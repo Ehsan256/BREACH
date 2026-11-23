@@ -1,0 +1,32 @@
+2026-11-16 sky / shared wind / Desert IBL checkpoint
+
+Incremental fingerprinted build: build_depth; build/ibl-final-build.log.
+Frozen review build: build_sky_ibl; binary-origin.json records both hashes.
+GNU strip --strip-debug --preserve-dates removes debug symbols only.
+verify-pe-runtime.py: ten mapped runtime sections and execution/ABI fields match.
+
+Final --alltests --mute: exit 0; all 47 suites pass; 4,350 PASS, zero FAIL.
+Includes 32 graphicstest PASS lines, eight vegetation checks and all pre-existing
+gameplay/network suites. The final headless manifest is 1,070 bytes after fixing
+the reporter's recursive provider-string serialization.
+
+Initial run: T46 zombie movement-window failure (map 2, frozen 1, worst 3185 us).
+The initial raw log is retained as initial-alltests-failed.log. Its process had
+already exited when the stuck metadata reporter was stopped. An isolated zombie
+rerun passes 183 checks (zombietest-rerun.log), followed by the complete passing
+quiet run (alltests.log / alltests.json). Cause of the initial failure is unknown.
+No gameplay implementation or assertion was changed in this checkpoint.
+
+Asset validation: 299 payloads, zero errors; scene/sky/dust embedded shader sources
+match their canonical GLSL. Capture validation: 34 PNG/log/manifest records, zero
+errors; all engine hashes match the frozen review binary. A deliberate invalid
+sky source is recorded only in sky-fallback; canonical and frozen valid sky
+sources match after restoring the backup. Its compile error is expected.
+
+Performance: 20 full-sweep rows and two separate same-binary map comparisons.
+Runs are serial, with no other Breach processes, compilation, captures or image
+review during measurement. Each benchmark frame waits for GPU completion after
+presentation. See report.md and ab-enabled/ / ab-night-enabled/.
+
+No changes were made in D:\Game\BREACH-main. Updated origin/main 3432ac4 is an
+ancestor of this branch; the fresh fetch still reports that revision.

@@ -1,0 +1,13 @@
+﻿{
+    "Source":  "D:\\Game\\BREACH\\build_depth",
+    "Destination":  "D:\\Game\\BREACH\\build_dead_trees",
+    "EngineSHA256":  "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B",
+    "ConfigBefore":  "absent",
+    "ConfigAfter":  "absent",
+    "VerifiedLocalAssetFiles":  986,
+    "AssetSetSHA256":  "2BEE40DDC64BD2C5E08886B8AA38E011FCDB4D8FC31F49A7CBF2917E58DD8BC7",
+    "RuntimePEReceipt":  "runtime-final.pe.json",
+    "DebugStripped":  true,
+    "DebugStripRequested":  true,
+    "AssetPolicy":  "Every source asset copied and hashed at its exact destination; no parent-folder fallback required"
+}

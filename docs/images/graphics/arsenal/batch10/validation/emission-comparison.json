@@ -1,0 +1,23 @@
+[
+  {
+    "normal": "medium/weapon-batch10-medium-w76-idle.png",
+    "control": "no-emission/weapon-batch10-no-emission-w76-idle.png",
+    "changed_pixels": 864,
+    "mean_absolute_channel_difference": 0.12277633101851852,
+    "maximum_channel_difference": 183
+  },
+  {
+    "normal": "medium/weapon-batch10-medium-w76-fire.png",
+    "control": "no-emission/weapon-batch10-no-emission-w76-fire.png",
+    "changed_pixels": 523,
+    "mean_absolute_channel_difference": 0.05223705150462963,
+    "maximum_channel_difference": 177
+  },
+  {
+    "normal": "preview/weapon-batch10-preview-w76-preview-stock.png",
+    "control": "preview-no-emission/weapon-batch10-preview-no-emission-w76-preview-stock.png",
+    "changed_pixels": 433,
+    "mean_absolute_channel_difference": 0.06920681423611111,
+    "maximum_channel_difference": 192
+  }
+]

@@ -1,0 +1,5 @@
+Tree Small 02 leaf maps and source UV coverage: Rico Cilliers / Poly Haven
+https://polyhaven.com/a/tree_small_02
+CC0 1.0 Universal: https://polyhaven.com/license
+Pinned source hashes and conversion: sources.json
+All runtime trunk, branch and leaf-card geometry is original BREACH. No source 3D positions or normals imported.

@@ -1,0 +1,15 @@
+{
+  "screenshots": 1,
+  "records": [
+    {
+      "file": "gfx-d2-fort-medium.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "ebbc099011e1d20ea378b9ab600105b3868a5186a534c2b53cb1f78144f6fce1",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    }
+  ],
+  "errors": []
+}

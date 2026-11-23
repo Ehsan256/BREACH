@@ -1,0 +1,508 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 4 MB, peak commit 4 MB
+[shipment] PvpRules check ok (id 7)
+[hands-test] PASS M4A1 CARBINE: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS M4A1 CARBINE: both actual wrists remain within bounded arm reach
+[hands-test] PASS M4A1 CARBINE: primary glove contact stays attached through ADS
+[hands-test] PASS M4A1 CARBINE: ready palms remain in gameplay camera framing
+[hands-test] PASS M4A1 CARBINE: actual index pad reaches its modeled trigger
+[hands-test] PASS M4A1 CARBINE: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS G22 SIDEARM: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS G22 SIDEARM: both actual wrists remain within bounded arm reach
+[hands-test] PASS G22 SIDEARM: primary glove contact stays attached through ADS
+[hands-test] PASS G22 SIDEARM: ready palms remain in gameplay camera framing
+[hands-test] PASS G22 SIDEARM: actual index pad reaches its modeled trigger
+[hands-test] PASS G22 SIDEARM: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS M134 MINIGUN: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS M134 MINIGUN: both actual wrists remain within bounded arm reach
+[hands-test] PASS M134 MINIGUN: primary glove contact stays attached through ADS
+[hands-test] PASS M134 MINIGUN: ready palms remain in gameplay camera framing
+[hands-test] PASS M134 MINIGUN: actual index pad reaches its modeled trigger
+[hands-test] PASS M134 MINIGUN: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS M24 SNIPER: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS M24 SNIPER: both actual wrists remain within bounded arm reach
+[hands-test] PASS M24 SNIPER: primary glove contact stays attached through ADS
+[hands-test] PASS M24 SNIPER: ready palms remain in gameplay camera framing
+[hands-test] PASS M24 SNIPER: actual index pad reaches its modeled trigger
+[hands-test] PASS M24 SNIPER: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS KATANA: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS KATANA: both actual wrists remain within bounded arm reach
+[hands-test] PASS KATANA: primary glove contact stays attached through ADS
+[hands-test] PASS KATANA: ready palms remain in gameplay camera framing
+[hands-test] PASS KATANA: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SPAS-12: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SPAS-12: both actual wrists remain within bounded arm reach
+[hands-test] PASS SPAS-12: primary glove contact stays attached through ADS
+[hands-test] PASS SPAS-12: ready palms remain in gameplay camera framing
+[hands-test] PASS SPAS-12: actual index pad reaches its modeled trigger
+[hands-test] PASS SPAS-12: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS M320 LAUNCHER: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS M320 LAUNCHER: both actual wrists remain within bounded arm reach
+[hands-test] PASS M320 LAUNCHER: primary glove contact stays attached through ADS
+[hands-test] PASS M320 LAUNCHER: ready palms remain in gameplay camera framing
+[hands-test] PASS M320 LAUNCHER: actual index pad reaches its modeled trigger
+[hands-test] PASS M320 LAUNCHER: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS MP7 SMG: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS MP7 SMG: both actual wrists remain within bounded arm reach
+[hands-test] PASS MP7 SMG: primary glove contact stays attached through ADS
+[hands-test] PASS MP7 SMG: ready palms remain in gameplay camera framing
+[hands-test] PASS MP7 SMG: actual index pad reaches its modeled trigger
+[hands-test] PASS MP7 SMG: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS AK-47: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS AK-47: both actual wrists remain within bounded arm reach
+[hands-test] PASS AK-47: primary glove contact stays attached through ADS
+[hands-test] PASS AK-47: ready palms remain in gameplay camera framing
+[hands-test] PASS AK-47: actual index pad reaches its modeled trigger
+[hands-test] PASS AK-47: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS DEAGLE .50: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS DEAGLE .50: both actual wrists remain within bounded arm reach
+[hands-test] PASS DEAGLE .50: primary glove contact stays attached through ADS
+[hands-test] PASS DEAGLE .50: ready palms remain in gameplay camera framing
+[hands-test] PASS DEAGLE .50: actual index pad reaches its modeled trigger
+[hands-test] PASS DEAGLE .50: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SPECTRE .300: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SPECTRE .300: both actual wrists remain within bounded arm reach
+[hands-test] PASS SPECTRE .300: primary glove contact stays attached through ADS
+[hands-test] PASS SPECTRE .300: ready palms remain in gameplay camera framing
+[hands-test] PASS SPECTRE .300: actual index pad reaches its modeled trigger
+[hands-test] PASS SPECTRE .300: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS BASTION 7.62: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS BASTION 7.62: both actual wrists remain within bounded arm reach
+[hands-test] PASS BASTION 7.62: primary glove contact stays attached through ADS
+[hands-test] PASS BASTION 7.62: ready palms remain in gameplay camera framing
+[hands-test] PASS BASTION 7.62: actual index pad reaches its modeled trigger
+[hands-test] PASS BASTION 7.62: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS THUNDER-12: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS THUNDER-12: both actual wrists remain within bounded arm reach
+[hands-test] PASS THUNDER-12: primary glove contact stays attached through ADS
+[hands-test] PASS THUNDER-12: ready palms remain in gameplay camera framing
+[hands-test] PASS THUNDER-12: actual index pad reaches its modeled trigger
+[hands-test] PASS THUNDER-12: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SANDSTORM .50: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SANDSTORM .50: both actual wrists remain within bounded arm reach
+[hands-test] PASS SANDSTORM .50: primary glove contact stays attached through ADS
+[hands-test] PASS SANDSTORM .50: ready palms remain in gameplay camera framing
+[hands-test] PASS SANDSTORM .50: actual index pad reaches its modeled trigger
+[hands-test] PASS SANDSTORM .50: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS M1 GARAND: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS M1 GARAND: both actual wrists remain within bounded arm reach
+[hands-test] PASS M1 GARAND: primary glove contact stays attached through ADS
+[hands-test] PASS M1 GARAND: ready palms remain in gameplay camera framing
+[hands-test] PASS M1 GARAND: actual index pad reaches its modeled trigger
+[hands-test] PASS M1 GARAND: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS M1A1 THOMPSON: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS M1A1 THOMPSON: both actual wrists remain within bounded arm reach
+[hands-test] PASS M1A1 THOMPSON: primary glove contact stays attached through ADS
+[hands-test] PASS M1A1 THOMPSON: ready palms remain in gameplay camera framing
+[hands-test] PASS M1A1 THOMPSON: actual index pad reaches its modeled trigger
+[hands-test] PASS M1A1 THOMPSON: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS M1911A1: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS M1911A1: both actual wrists remain within bounded arm reach
+[hands-test] PASS M1911A1: primary glove contact stays attached through ADS
+[hands-test] PASS M1911A1: ready palms remain in gameplay camera framing
+[hands-test] PASS M1911A1: actual index pad reaches its modeled trigger
+[hands-test] PASS M1911A1: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS KAR98K: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS KAR98K: both actual wrists remain within bounded arm reach
+[hands-test] PASS KAR98K: primary glove contact stays attached through ADS
+[hands-test] PASS KAR98K: ready palms remain in gameplay camera framing
+[hands-test] PASS KAR98K: actual index pad reaches its modeled trigger
+[hands-test] PASS KAR98K: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS MP40: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS MP40: both actual wrists remain within bounded arm reach
+[hands-test] PASS MP40: primary glove contact stays attached through ADS
+[hands-test] PASS MP40: ready palms remain in gameplay camera framing
+[hands-test] PASS MP40: actual index pad reaches its modeled trigger
+[hands-test] PASS MP40: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS WALTHER P38: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS WALTHER P38: both actual wrists remain within bounded arm reach
+[hands-test] PASS WALTHER P38: primary glove contact stays attached through ADS
+[hands-test] PASS WALTHER P38: ready palms remain in gameplay camera framing
+[hands-test] PASS WALTHER P38: actual index pad reaches its modeled trigger
+[hands-test] PASS WALTHER P38: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS RPG-7: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS RPG-7: both actual wrists remain within bounded arm reach
+[hands-test] PASS RPG-7: primary glove contact stays attached through ADS
+[hands-test] PASS RPG-7: ready palms remain in gameplay camera framing
+[hands-test] PASS RPG-7: actual index pad reaches its modeled trigger
+[hands-test] PASS RPG-7: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS KESTREL .45: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS KESTREL .45: both actual wrists remain within bounded arm reach
+[hands-test] PASS KESTREL .45: primary glove contact stays attached through ADS
+[hands-test] PASS KESTREL .45: ready palms remain in gameplay camera framing
+[hands-test] PASS KESTREL .45: actual index pad reaches its modeled trigger
+[hands-test] PASS KESTREL .45: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS TRIDENT 5.56: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS TRIDENT 5.56: both actual wrists remain within bounded arm reach
+[hands-test] PASS TRIDENT 5.56: primary glove contact stays attached through ADS
+[hands-test] PASS TRIDENT 5.56: ready palms remain in gameplay camera framing
+[hands-test] PASS TRIDENT 5.56: actual index pad reaches its modeled trigger
+[hands-test] PASS TRIDENT 5.56: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS ATLAS 7.62: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS ATLAS 7.62: both actual wrists remain within bounded arm reach
+[hands-test] PASS ATLAS 7.62: primary glove contact stays attached through ADS
+[hands-test] PASS ATLAS 7.62: ready palms remain in gameplay camera framing
+[hands-test] PASS ATLAS 7.62: actual index pad reaches its modeled trigger
+[hands-test] PASS ATLAS 7.62: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS FRONTIER .45-70: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS FRONTIER .45-70: both actual wrists remain within bounded arm reach
+[hands-test] PASS FRONTIER .45-70: primary glove contact stays attached through ADS
+[hands-test] PASS FRONTIER .45-70: ready palms remain in gameplay camera framing
+[hands-test] PASS FRONTIER .45-70: actual index pad reaches its modeled trigger
+[hands-test] PASS FRONTIER .45-70: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS COACH 12: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS COACH 12: both actual wrists remain within bounded arm reach
+[hands-test] PASS COACH 12: primary glove contact stays attached through ADS
+[hands-test] PASS COACH 12: ready palms remain in gameplay camera framing
+[hands-test] PASS COACH 12: actual index pad reaches its modeled trigger
+[hands-test] PASS COACH 12: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS MARSHAL .357: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS MARSHAL .357: both actual wrists remain within bounded arm reach
+[hands-test] PASS MARSHAL .357: primary glove contact stays attached through ADS
+[hands-test] PASS MARSHAL .357: ready palms remain in gameplay camera framing
+[hands-test] PASS MARSHAL .357: actual index pad reaches its modeled trigger
+[hands-test] PASS MARSHAL .357: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS AR-01 VANGUARD: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS AR-01 VANGUARD: both actual wrists remain within bounded arm reach
+[hands-test] PASS AR-01 VANGUARD: primary glove contact stays attached through ADS
+[hands-test] PASS AR-01 VANGUARD: ready palms remain in gameplay camera framing
+[hands-test] PASS AR-01 VANGUARD: actual index pad reaches its modeled trigger
+[hands-test] PASS AR-01 VANGUARD: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS AR-02 MORROW: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS AR-02 MORROW: both actual wrists remain within bounded arm reach
+[hands-test] PASS AR-02 MORROW: primary glove contact stays attached through ADS
+[hands-test] PASS AR-02 MORROW: ready palms remain in gameplay camera framing
+[hands-test] PASS AR-02 MORROW: actual index pad reaches its modeled trigger
+[hands-test] PASS AR-02 MORROW: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS AR-03 BASTION: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS AR-03 BASTION: both actual wrists remain within bounded arm reach
+[hands-test] PASS AR-03 BASTION: primary glove contact stays attached through ADS
+[hands-test] PASS AR-03 BASTION: ready palms remain in gameplay camera framing
+[hands-test] PASS AR-03 BASTION: actual index pad reaches its modeled trigger
+[hands-test] PASS AR-03 BASTION: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS AR-04 KESTREL: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS AR-04 KESTREL: both actual wrists remain within bounded arm reach
+[hands-test] PASS AR-04 KESTREL: primary glove contact stays attached through ADS
+[hands-test] PASS AR-04 KESTREL: ready palms remain in gameplay camera framing
+[hands-test] PASS AR-04 KESTREL: actual index pad reaches its modeled trigger
+[hands-test] PASS AR-04 KESTREL: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS AR-05 SABLE: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS AR-05 SABLE: both actual wrists remain within bounded arm reach
+[hands-test] PASS AR-05 SABLE: primary glove contact stays attached through ADS
+[hands-test] PASS AR-05 SABLE: ready palms remain in gameplay camera framing
+[hands-test] PASS AR-05 SABLE: actual index pad reaches its modeled trigger
+[hands-test] PASS AR-05 SABLE: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS AR-06 REDWOOD: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS AR-06 REDWOOD: both actual wrists remain within bounded arm reach
+[hands-test] PASS AR-06 REDWOOD: primary glove contact stays attached through ADS
+[hands-test] PASS AR-06 REDWOOD: ready palms remain in gameplay camera framing
+[hands-test] PASS AR-06 REDWOOD: actual index pad reaches its modeled trigger
+[hands-test] PASS AR-06 REDWOOD: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS AR-07 NOMAD: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS AR-07 NOMAD: both actual wrists remain within bounded arm reach
+[hands-test] PASS AR-07 NOMAD: primary glove contact stays attached through ADS
+[hands-test] PASS AR-07 NOMAD: ready palms remain in gameplay camera framing
+[hands-test] PASS AR-07 NOMAD: actual index pad reaches its modeled trigger
+[hands-test] PASS AR-07 NOMAD: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS AR-08 HALCYON: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS AR-08 HALCYON: both actual wrists remain within bounded arm reach
+[hands-test] PASS AR-08 HALCYON: primary glove contact stays attached through ADS
+[hands-test] PASS AR-08 HALCYON: ready palms remain in gameplay camera framing
+[hands-test] PASS AR-08 HALCYON: actual index pad reaches its modeled trigger
+[hands-test] PASS AR-08 HALCYON: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS AR-09 CINDER: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS AR-09 CINDER: both actual wrists remain within bounded arm reach
+[hands-test] PASS AR-09 CINDER: primary glove contact stays attached through ADS
+[hands-test] PASS AR-09 CINDER: ready palms remain in gameplay camera framing
+[hands-test] PASS AR-09 CINDER: actual index pad reaches its modeled trigger
+[hands-test] PASS AR-09 CINDER: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS AR-10 AEGIS: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS AR-10 AEGIS: both actual wrists remain within bounded arm reach
+[hands-test] PASS AR-10 AEGIS: primary glove contact stays attached through ADS
+[hands-test] PASS AR-10 AEGIS: ready palms remain in gameplay camera framing
+[hands-test] PASS AR-10 AEGIS: actual index pad reaches its modeled trigger
+[hands-test] PASS AR-10 AEGIS: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SMG-01 PIPER: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SMG-01 PIPER: both actual wrists remain within bounded arm reach
+[hands-test] PASS SMG-01 PIPER: primary glove contact stays attached through ADS
+[hands-test] PASS SMG-01 PIPER: ready palms remain in gameplay camera framing
+[hands-test] PASS SMG-01 PIPER: actual index pad reaches its modeled trigger
+[hands-test] PASS SMG-01 PIPER: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SMG-02 MANTIS: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SMG-02 MANTIS: both actual wrists remain within bounded arm reach
+[hands-test] PASS SMG-02 MANTIS: primary glove contact stays attached through ADS
+[hands-test] PASS SMG-02 MANTIS: ready palms remain in gameplay camera framing
+[hands-test] PASS SMG-02 MANTIS: actual index pad reaches its modeled trigger
+[hands-test] PASS SMG-02 MANTIS: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SMG-03 SWITCHBACK: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SMG-03 SWITCHBACK: both actual wrists remain within bounded arm reach
+[hands-test] PASS SMG-03 SWITCHBACK: primary glove contact stays attached through ADS
+[hands-test] PASS SMG-03 SWITCHBACK: ready palms remain in gameplay camera framing
+[hands-test] PASS SMG-03 SWITCHBACK: actual index pad reaches its modeled trigger
+[hands-test] PASS SMG-03 SWITCHBACK: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SMG-04 VESPER: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SMG-04 VESPER: both actual wrists remain within bounded arm reach
+[hands-test] PASS SMG-04 VESPER: primary glove contact stays attached through ADS
+[hands-test] PASS SMG-04 VESPER: ready palms remain in gameplay camera framing
+[hands-test] PASS SMG-04 VESPER: actual index pad reaches its modeled trigger
+[hands-test] PASS SMG-04 VESPER: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SMG-05 ROOK: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SMG-05 ROOK: both actual wrists remain within bounded arm reach
+[hands-test] PASS SMG-05 ROOK: primary glove contact stays attached through ADS
+[hands-test] PASS SMG-05 ROOK: ready palms remain in gameplay camera framing
+[hands-test] PASS SMG-05 ROOK: actual index pad reaches its modeled trigger
+[hands-test] PASS SMG-05 ROOK: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SMG-06 LUMEN: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SMG-06 LUMEN: both actual wrists remain within bounded arm reach
+[hands-test] PASS SMG-06 LUMEN: primary glove contact stays attached through ADS
+[hands-test] PASS SMG-06 LUMEN: ready palms remain in gameplay camera framing
+[hands-test] PASS SMG-06 LUMEN: actual index pad reaches its modeled trigger
+[hands-test] PASS SMG-06 LUMEN: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SMG-07 BADGER: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SMG-07 BADGER: both actual wrists remain within bounded arm reach
+[hands-test] PASS SMG-07 BADGER: primary glove contact stays attached through ADS
+[hands-test] PASS SMG-07 BADGER: ready palms remain in gameplay camera framing
+[hands-test] PASS SMG-07 BADGER: actual index pad reaches its modeled trigger
+[hands-test] PASS SMG-07 BADGER: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SMG-08 WISP: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SMG-08 WISP: both actual wrists remain within bounded arm reach
+[hands-test] PASS SMG-08 WISP: primary glove contact stays attached through ADS
+[hands-test] PASS SMG-08 WISP: ready palms remain in gameplay camera framing
+[hands-test] PASS SMG-08 WISP: actual index pad reaches its modeled trigger
+[hands-test] PASS SMG-08 WISP: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SG-01 MASTIFF: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SG-01 MASTIFF: both actual wrists remain within bounded arm reach
+[hands-test] PASS SG-01 MASTIFF: primary glove contact stays attached through ADS
+[hands-test] PASS SG-01 MASTIFF: ready palms remain in gameplay camera framing
+[hands-test] PASS SG-01 MASTIFF: actual index pad reaches its modeled trigger
+[hands-test] PASS SG-01 MASTIFF: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SG-02 BREACH: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SG-02 BREACH: both actual wrists remain within bounded arm reach
+[hands-test] PASS SG-02 BREACH: primary glove contact stays attached through ADS
+[hands-test] PASS SG-02 BREACH: ready palms remain in gameplay camera framing
+[hands-test] PASS SG-02 BREACH: actual index pad reaches its modeled trigger
+[hands-test] PASS SG-02 BREACH: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SG-03 RIPTIDE: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SG-03 RIPTIDE: both actual wrists remain within bounded arm reach
+[hands-test] PASS SG-03 RIPTIDE: primary glove contact stays attached through ADS
+[hands-test] PASS SG-03 RIPTIDE: ready palms remain in gameplay camera framing
+[hands-test] PASS SG-03 RIPTIDE: actual index pad reaches its modeled trigger
+[hands-test] PASS SG-03 RIPTIDE: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SG-04 IRONCLAD: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SG-04 IRONCLAD: both actual wrists remain within bounded arm reach
+[hands-test] PASS SG-04 IRONCLAD: primary glove contact stays attached through ADS
+[hands-test] PASS SG-04 IRONCLAD: ready palms remain in gameplay camera framing
+[hands-test] PASS SG-04 IRONCLAD: actual index pad reaches its modeled trigger
+[hands-test] PASS SG-04 IRONCLAD: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SG-05 UNDERTOW: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SG-05 UNDERTOW: both actual wrists remain within bounded arm reach
+[hands-test] PASS SG-05 UNDERTOW: primary glove contact stays attached through ADS
+[hands-test] PASS SG-05 UNDERTOW: ready palms remain in gameplay camera framing
+[hands-test] PASS SG-05 UNDERTOW: actual index pad reaches its modeled trigger
+[hands-test] PASS SG-05 UNDERTOW: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SG-06 THUNDERHEAD: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SG-06 THUNDERHEAD: both actual wrists remain within bounded arm reach
+[hands-test] PASS SG-06 THUNDERHEAD: primary glove contact stays attached through ADS
+[hands-test] PASS SG-06 THUNDERHEAD: ready palms remain in gameplay camera framing
+[hands-test] PASS SG-06 THUNDERHEAD: actual index pad reaches its modeled trigger
+[hands-test] PASS SG-06 THUNDERHEAD: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SR-01 LONGVIEW: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SR-01 LONGVIEW: both actual wrists remain within bounded arm reach
+[hands-test] PASS SR-01 LONGVIEW: primary glove contact stays attached through ADS
+[hands-test] PASS SR-01 LONGVIEW: ready palms remain in gameplay camera framing
+[hands-test] PASS SR-01 LONGVIEW: actual index pad reaches its modeled trigger
+[hands-test] PASS SR-01 LONGVIEW: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SR-02 GLACIER: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SR-02 GLACIER: both actual wrists remain within bounded arm reach
+[hands-test] PASS SR-02 GLACIER: primary glove contact stays attached through ADS
+[hands-test] PASS SR-02 GLACIER: ready palms remain in gameplay camera framing
+[hands-test] PASS SR-02 GLACIER: actual index pad reaches its modeled trigger
+[hands-test] PASS SR-02 GLACIER: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SR-03 MONARCH: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SR-03 MONARCH: both actual wrists remain within bounded arm reach
+[hands-test] PASS SR-03 MONARCH: primary glove contact stays attached through ADS
+[hands-test] PASS SR-03 MONARCH: ready palms remain in gameplay camera framing
+[hands-test] PASS SR-03 MONARCH: actual index pad reaches its modeled trigger
+[hands-test] PASS SR-03 MONARCH: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SR-04 NIGHTJAR: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SR-04 NIGHTJAR: both actual wrists remain within bounded arm reach
+[hands-test] PASS SR-04 NIGHTJAR: primary glove contact stays attached through ADS
+[hands-test] PASS SR-04 NIGHTJAR: ready palms remain in gameplay camera framing
+[hands-test] PASS SR-04 NIGHTJAR: actual index pad reaches its modeled trigger
+[hands-test] PASS SR-04 NIGHTJAR: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SR-05 PEREGRINE: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SR-05 PEREGRINE: both actual wrists remain within bounded arm reach
+[hands-test] PASS SR-05 PEREGRINE: primary glove contact stays attached through ADS
+[hands-test] PASS SR-05 PEREGRINE: ready palms remain in gameplay camera framing
+[hands-test] PASS SR-05 PEREGRINE: actual index pad reaches its modeled trigger
+[hands-test] PASS SR-05 PEREGRINE: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SR-06 COLOSSUS: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SR-06 COLOSSUS: both actual wrists remain within bounded arm reach
+[hands-test] PASS SR-06 COLOSSUS: primary glove contact stays attached through ADS
+[hands-test] PASS SR-06 COLOSSUS: ready palms remain in gameplay camera framing
+[hands-test] PASS SR-06 COLOSSUS: actual index pad reaches its modeled trigger
+[hands-test] PASS SR-06 COLOSSUS: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS LMG-01 ATLAS: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS LMG-01 ATLAS: both actual wrists remain within bounded arm reach
+[hands-test] PASS LMG-01 ATLAS: primary glove contact stays attached through ADS
+[hands-test] PASS LMG-01 ATLAS: ready palms remain in gameplay camera framing
+[hands-test] PASS LMG-01 ATLAS: actual index pad reaches its modeled trigger
+[hands-test] PASS LMG-01 ATLAS: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS LMG-02 GOLIATH: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS LMG-02 GOLIATH: both actual wrists remain within bounded arm reach
+[hands-test] PASS LMG-02 GOLIATH: primary glove contact stays attached through ADS
+[hands-test] PASS LMG-02 GOLIATH: ready palms remain in gameplay camera framing
+[hands-test] PASS LMG-02 GOLIATH: actual index pad reaches its modeled trigger
+[hands-test] PASS LMG-02 GOLIATH: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS LMG-03 DRUMLINE: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS LMG-03 DRUMLINE: both actual wrists remain within bounded arm reach
+[hands-test] PASS LMG-03 DRUMLINE: primary glove contact stays attached through ADS
+[hands-test] PASS LMG-03 DRUMLINE: ready palms remain in gameplay camera framing
+[hands-test] PASS LMG-03 DRUMLINE: actual index pad reaches its modeled trigger
+[hands-test] PASS LMG-03 DRUMLINE: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS LMG-04 FORGE: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS LMG-04 FORGE: both actual wrists remain within bounded arm reach
+[hands-test] PASS LMG-04 FORGE: primary glove contact stays attached through ADS
+[hands-test] PASS LMG-04 FORGE: ready palms remain in gameplay camera framing
+[hands-test] PASS LMG-04 FORGE: actual index pad reaches its modeled trigger
+[hands-test] PASS LMG-04 FORGE: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS LMG-05 TEMPEST: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS LMG-05 TEMPEST: both actual wrists remain within bounded arm reach
+[hands-test] PASS LMG-05 TEMPEST: primary glove contact stays attached through ADS
+[hands-test] PASS LMG-05 TEMPEST: ready palms remain in gameplay camera framing
+[hands-test] PASS LMG-05 TEMPEST: actual index pad reaches its modeled trigger
+[hands-test] PASS LMG-05 TEMPEST: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS LMG-06 BULWARK: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS LMG-06 BULWARK: both actual wrists remain within bounded arm reach
+[hands-test] PASS LMG-06 BULWARK: primary glove contact stays attached through ADS
+[hands-test] PASS LMG-06 BULWARK: ready palms remain in gameplay camera framing
+[hands-test] PASS LMG-06 BULWARK: actual index pad reaches its modeled trigger
+[hands-test] PASS LMG-06 BULWARK: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS HG-01 VIPER: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS HG-01 VIPER: both actual wrists remain within bounded arm reach
+[hands-test] PASS HG-01 VIPER: primary glove contact stays attached through ADS
+[hands-test] PASS HG-01 VIPER: ready palms remain in gameplay camera framing
+[hands-test] PASS HG-01 VIPER: actual index pad reaches its modeled trigger
+[hands-test] PASS HG-01 VIPER: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS HG-02 COBALT: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS HG-02 COBALT: both actual wrists remain within bounded arm reach
+[hands-test] PASS HG-02 COBALT: primary glove contact stays attached through ADS
+[hands-test] PASS HG-02 COBALT: ready palms remain in gameplay camera framing
+[hands-test] PASS HG-02 COBALT: actual index pad reaches its modeled trigger
+[hands-test] PASS HG-02 COBALT: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS HG-03 HAMMERFALL: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS HG-03 HAMMERFALL: both actual wrists remain within bounded arm reach
+[hands-test] PASS HG-03 HAMMERFALL: primary glove contact stays attached through ADS
+[hands-test] PASS HG-03 HAMMERFALL: ready palms remain in gameplay camera framing
+[hands-test] PASS HG-03 HAMMERFALL: actual index pad reaches its modeled trigger
+[hands-test] PASS HG-03 HAMMERFALL: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS HG-04 SPECTER: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS HG-04 SPECTER: both actual wrists remain within bounded arm reach
+[hands-test] PASS HG-04 SPECTER: primary glove contact stays attached through ADS
+[hands-test] PASS HG-04 SPECTER: ready palms remain in gameplay camera framing
+[hands-test] PASS HG-04 SPECTER: actual index pad reaches its modeled trigger
+[hands-test] PASS HG-04 SPECTER: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS HG-05 OUTRIDER: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS HG-05 OUTRIDER: both actual wrists remain within bounded arm reach
+[hands-test] PASS HG-05 OUTRIDER: primary glove contact stays attached through ADS
+[hands-test] PASS HG-05 OUTRIDER: ready palms remain in gameplay camera framing
+[hands-test] PASS HG-05 OUTRIDER: actual index pad reaches its modeled trigger
+[hands-test] PASS HG-05 OUTRIDER: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS HG-06 PALISADE: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS HG-06 PALISADE: both actual wrists remain within bounded arm reach
+[hands-test] PASS HG-06 PALISADE: primary glove contact stays attached through ADS
+[hands-test] PASS HG-06 PALISADE: ready palms remain in gameplay camera framing
+[hands-test] PASS HG-06 PALISADE: actual index pad reaches its modeled trigger
+[hands-test] PASS HG-06 PALISADE: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS RV-01 OUTLAW: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS RV-01 OUTLAW: both actual wrists remain within bounded arm reach
+[hands-test] PASS RV-01 OUTLAW: primary glove contact stays attached through ADS
+[hands-test] PASS RV-01 OUTLAW: ready palms remain in gameplay camera framing
+[hands-test] PASS RV-01 OUTLAW: actual index pad reaches its modeled trigger
+[hands-test] PASS RV-01 OUTLAW: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS RV-02 SUNDOWN: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS RV-02 SUNDOWN: both actual wrists remain within bounded arm reach
+[hands-test] PASS RV-02 SUNDOWN: primary glove contact stays attached through ADS
+[hands-test] PASS RV-02 SUNDOWN: ready palms remain in gameplay camera framing
+[hands-test] PASS RV-02 SUNDOWN: actual index pad reaches its modeled trigger
+[hands-test] PASS RV-02 SUNDOWN: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS RV-03 KINGSNAKE: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS RV-03 KINGSNAKE: both actual wrists remain within bounded arm reach
+[hands-test] PASS RV-03 KINGSNAKE: primary glove contact stays attached through ADS
+[hands-test] PASS RV-03 KINGSNAKE: ready palms remain in gameplay camera framing
+[hands-test] PASS RV-03 KINGSNAKE: actual index pad reaches its modeled trigger
+[hands-test] PASS RV-03 KINGSNAKE: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS RV-04 PILGRIM: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS RV-04 PILGRIM: both actual wrists remain within bounded arm reach
+[hands-test] PASS RV-04 PILGRIM: primary glove contact stays attached through ADS
+[hands-test] PASS RV-04 PILGRIM: ready palms remain in gameplay camera framing
+[hands-test] PASS RV-04 PILGRIM: actual index pad reaches its modeled trigger
+[hands-test] PASS RV-04 PILGRIM: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SP-01 JAVELIN: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SP-01 JAVELIN: both actual wrists remain within bounded arm reach
+[hands-test] PASS SP-01 JAVELIN: primary glove contact stays attached through ADS
+[hands-test] PASS SP-01 JAVELIN: ready palms remain in gameplay camera framing
+[hands-test] PASS SP-01 JAVELIN: actual index pad reaches its modeled trigger
+[hands-test] PASS SP-01 JAVELIN: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SP-02 CYCLONE: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SP-02 CYCLONE: both actual wrists remain within bounded arm reach
+[hands-test] PASS SP-02 CYCLONE: primary glove contact stays attached through ADS
+[hands-test] PASS SP-02 CYCLONE: ready palms remain in gameplay camera framing
+[hands-test] trigger gap SP-02 CYCLONE: 0.0234 m
+[hands-test] FAIL SP-02 CYCLONE: actual index pad reaches its modeled trigger
+[hands-test] PASS SP-02 CYCLONE: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SP-03 QUAKE: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SP-03 QUAKE: both actual wrists remain within bounded arm reach
+[hands-test] PASS SP-03 QUAKE: primary glove contact stays attached through ADS
+[hands-test] PASS SP-03 QUAKE: ready palms remain in gameplay camera framing
+[hands-test] PASS SP-03 QUAKE: actual index pad reaches its modeled trigger
+[hands-test] PASS SP-03 QUAKE: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS SP-04 ASTERION: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios
+[hands-test] PASS SP-04 ASTERION: both actual wrists remain within bounded arm reach
+[hands-test] PASS SP-04 ASTERION: primary glove contact stays attached through ADS
+[hands-test] PASS SP-04 ASTERION: ready palms remain in gameplay camera framing
+[hands-test] PASS SP-04 ASTERION: actual index pad reaches its modeled trigger
+[hands-test] PASS SP-04 ASTERION: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite
+[hands-test] PASS trigger finger configurations differ with actual weapon geometry
+[hands-test] PASS all weapons: world muzzle positions match two-thirds framing across viewmodel FOV, world zoom and camera rotation
+[hands-test] PASS muzzle and ejection directions use the same framing as positions
+[hands-test] PASS M134 opaque receiver, carry handle and reflex hood leave nine ADS sight rays unobstructed
+[hands-test] PASS M134 uses one separate transparent lens centred on the aiming axis at usable eye relief
+[hands-test] PASS M134 actual ADS pose keeps the reflex centred with consistent eye relief in every framing preset
+[hands-test] PASS Sandstorm scope has inward bore normals, outward exterior normals and separate flat rims
+[hands-test] PASS generated Sandstorm opaque triangles have consistent face winding
+[hands-test] PASS generated Sandstorm scope retains a genuinely open optical bore
+hand glove side 0: 2439 verts, 3654 tris
+hand glove side 1: 2439 verts, 3654 tris
+[hands-test] PASS the production glove skin has finite normalized vertices for both hands
+[hands-test] PASS finger posing deforms the actual glove mesh, not just test markers
+[hands-test] PASS foregrip attachments move and rotate the actual support hand
+[hands-test] PASS all magazine and cartridge contacts remain rigid in the visible glove frame
+[hands-test] PASS every reload family produces finite fixed-anatomy poses
+[hands-test] PASS reload cancellation returns the visible support hand without teleporting
+[hands-test] PASS empty, tactical and cancelled reloads preserve ammunition accounting
+[hands-test] PASS M24 and Kar98 hand targets follow their distinct rendered bolt knobs
+[hands-test] PASS KESTREL .45: modeled iron sights have clear aiming lane and centered ADS axis
+[hands-test] PASS TRIDENT 5.56: modeled iron sights have clear aiming lane and centered ADS axis
+[hands-test] PASS ATLAS 7.62: modeled iron sights have clear aiming lane and centered ADS axis
+[hands-test] PASS FRONTIER .45-70: modeled iron sights have clear aiming lane and centered ADS axis
+[hands-test] PASS COACH 12: modeled iron sights have clear aiming lane and centered ADS axis
+[hands-test] PASS MARSHAL .357: modeled iron sights have clear aiming lane and centered ADS axis
+[hands-test] PASS Frontier firing glove rides the lever through the complete cycle
+[hands-test] PASS remote Frontier lever and firing hand use the replicated action clock
+[hands-test] PASS Frontier lever opens down and forward away from its receiver
+[hands-test] PASS Coach opens its actual barrel assembly downwards around the breech hinge
+[hands-test] PASS Marshal cylinder clears the frame to the left for its speedloader
+[hands-test] PASS Trident bolt cycles immediately on all three rounds and settles during burst recovery
+[hands-test] PASS FRONTIER .45-70: actual skinned sleeves leave the ADS aiming lane clear
+[hands-test] PASS COACH 12: actual skinned sleeves leave the ADS aiming lane clear
+[hands-test] PASS switch preserves the outgoing gun and hand pose before incoming draw
+[hands-test] PASS holster finishes inside existing switch timing
+[hands-test] PASS M4A1 CARBINE: 30/60/144 FPS walk, sprint, ADS, reload-cancel and switch keep finite poses and bounded wrist steps
+[hands-test] PASS G22 SIDEARM: 30/60/144 FPS walk, sprint, ADS, reload-cancel and switch keep finite poses and bounded wrist steps
+[hands-test] PASS M24 SNIPER: 30/60/144 FPS walk, sprint, ADS, reload-cancel and switch keep finite poses and bounded wrist steps
+[hands-test] PASS BASTION 7.62: 30/60/144 FPS walk, sprint, ADS, reload-cancel and switch keep finite poses and bounded wrist steps
+[hands-test] PASS contextual device pose releases support contact without changing ammunition
+[hands-test] PASS aid and revive poses ease into and out of released support-hand contact
+[hands-test] PASS new life resets finger, bolt, contact and gadget presentation together
+[hands-test] 500 passed, 1 failed
+[mem] exit: working set 14 MB, peak working set 18 MB, commit 9 MB, peak commit 15 MB

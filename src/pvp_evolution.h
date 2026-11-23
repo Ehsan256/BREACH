@@ -1,9 +1,13 @@
 #pragma once
 #include "weapon_roster.h"
 
-// One kill with every weapon in the shared arsenal, ending with the katana.
-// These stable indices are the same on host and clients; the host owns the stage.
-static const int PVP_EVOLUTION_STAGES = MODERN_WEAPON_COUNT + EVOLUTION_EXTRA_COUNT;
+// Two independently shuffled gun rotations, followed by one final katana.
+// The host chooses 20, 30 or 40 guns per rotation before deploying.
+constexpr int PVP_EVOLUTION_ROTATIONS = 2;
+constexpr int PVP_EVOLUTION_STAGES = 41; // default: 20 guns twice, then katana
+constexpr int PVP_EVOLUTION_MAX_STAGES = 81;
+inline int pvpEvolutionGunCount(int count) { return count==30||count==40?count:20; }
+inline int pvpEvolutionStageCount(int count) { return PVP_EVOLUTION_ROTATIONS*pvpEvolutionGunCount(count)+1; }
 constexpr float PVP_EVOLUTION_COMBO_SECONDS=10.f;
 constexpr float PVP_EVOLUTION_PULSE_PERIOD=12.f;
 constexpr float PVP_EVOLUTION_PULSE_SECONDS=2.f;
@@ -19,6 +23,7 @@ struct PvpEvolutionRun {
 };
 int pvpEvolutionWeapon(int stage);
 int pvpEvolutionWeapon(int stage,unsigned seed);
+int pvpEvolutionWeapon(int stage,unsigned seed,int gunsPerRotation);
 unsigned pvpEvolutionNextSeed(unsigned previous);
 bool pvpEvolutionValidStage(int stage);
 // Applied by the host after ordinary hit validation/falloff and before armor.

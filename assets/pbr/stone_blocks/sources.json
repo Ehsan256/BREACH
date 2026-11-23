@@ -1,0 +1,54 @@
+{
+  "folder": "stone_blocks",
+  "provider": "Poly Haven",
+  "asset": "red_sandstone_wall",
+  "url": "https://polyhaven.com/a/red_sandstone_wall",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-15",
+  "authors": {
+    "Amal Kumar": "All"
+  },
+  "physical_size_m": [
+    2.0,
+    2.0
+  ],
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_sandstone_wall/red_sandstone_wall_diff_1k.jpg",
+      "md5": "8639968c2ce8b0b2e54cc6ca0c19cd76",
+      "sha256": "0b4baed4fa6357aa61c498b5425f46ed771d112270dc54cb7a7343a52f33a6ff"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_sandstone_wall/red_sandstone_wall_nor_gl_1k.jpg",
+      "md5": "0d2511d4d8ac1d48f417f7fc6345ffb6",
+      "sha256": "c7c1a1b7571bfda4fba36f1b93977620633e88188f35e70e86147cdfe486d16e"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/red_sandstone_wall/red_sandstone_wall_arm_1k.png",
+      "md5": "1c8175233e77524a0f9f53b9c56c5065",
+      "sha256": "90fa89d66699bae385b4468a5c5b8bd3b9f801f6d70cef9dec92f24137a0b041"
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_sandstone_wall/red_sandstone_wall_disp_1k.jpg",
+      "md5": "a39493e401096e01912e84879a8a777d",
+      "sha256": "9e4b14d3316844a507fc78d47bea9d77d37f842643e0613b600c4f8b303283fe"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "1K maps; +Y OpenGL normal; ORM=AO/roughness/metal; BC1 color+ORM / BC5 normal; full mip chain, linear-light color mips; DDS rows flipped; JPG/PNG fallback rows unchanged",
+  "runtime_sha256": {
+    "ao.jpg": "830bc77b80947ca129ba30fcd13770a0885d3f7c440cc72b0941c6e006ed238c",
+    "color.dds": "85cc3e8800a9440f5569faa5cafbaed74b72d01433dd62b13b556f081174f851",
+    "color.jpg": "a73acfe6b838ad13c3fc76d32149a45dae936119e6e981f979c976c298145662",
+    "height.jpg": "1dd3cc3911ea440afb4a198528fedd998cfd5655780c206282b4c3248b134a35",
+    "normal.dds": "86459ff3e85a7832d19b3d7a9030ef4fb767de915ec8f95bab73120188647f04",
+    "normal.jpg": "6dac4858e88adab45acb96f2fa9da1d87a634fb00e430625fdd963ac5917edca",
+    "orm.dds": "de43281c939b5d6e2757929a0ea5a582f58bf1e4a652838e0cf9fb08bb70253c",
+    "orm.png": "0f144c75db117d1e9d88cd5787337a3c249a19d7440261d78bcf5ff981c1cf40",
+    "rough.jpg": "fcd5c37283fce026b431be2f2f435e40eb386ac7d5401233d6778ae39db158fb"
+  }
+}

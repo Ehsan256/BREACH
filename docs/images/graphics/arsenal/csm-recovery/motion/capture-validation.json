@@ -1,0 +1,78 @@
+{
+  "screenshots": 8,
+  "records": [
+    {
+      "file": "gfx-d2-oasis-medium.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "9026e3b1e5b868c30c619933c6716a83a43b8ef53829aca34e99a333fb7c738e",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-oasis-medium-seq001.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "8da5332d552df1de319adbbdf3d1596f7cb411ca4e0767627ed6602d57b06fc5",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-oasis-medium-seq002.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "cd2132984d42275350cedb28f56a6808860ddf1ed2f9f9aebfdae4db4e805eb8",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-oasis-medium-seq003.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "cf8d4c4f7e16b7c0f8ec7b0bc1cbcddf5f3c4192de247fe12cc63a24b12ca8d9",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-oasis-medium-seq004.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "99d25ac788bacc0178ec4879019eaaa07932aaef62e59c106966e6cfac638e84",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-oasis-medium-seq005.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "07dd6d897ab73fd4822ea4ae5323c5288b7a5e69348144bbbaa860275d4fa6b9",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-oasis-medium-seq006.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "55e52aad03030536f63c8ac7090e88198abe496ea4594779d168a9707d3bd21c",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-oasis-medium-seq007.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "36af336459ee7edc5c5e119d9eabf1e81137ba7d521698b109c0a97a7851b988",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    }
+  ],
+  "errors": []
+}

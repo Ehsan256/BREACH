@@ -172,9 +172,15 @@ void Game::zombieThink(Enemy& e, float dt) {
 
     // progress watchdog: a chaser that has covered under 3 m net in 8 s (a walker does ~10 m) outside melee reach is jammed (geometry, a horde pile-up or a
     // side-to-side loop that the per-second stuck check never sees): put it on a fresh spawn point. Range-holders (spitter, anchor ...) stand still on purpose.
-    if (!e.passive && (e.zKind == ZK_SHAMBLER || e.zKind == ZK_RUNNER || e.zKind == ZK_BRUTE || e.zKind == ZK_TANK || e.zKind == ZK_EXPLODER || e.zKind == ZK_CRAWLER)) {
+    extern bool zombieVariantHoldsRange(const Enemy&,float);
+    if (!e.passive && !zombieVariantHoldsRange(e,dist) && (e.zKind == ZK_SHAMBLER || e.zKind == ZK_RUNNER || e.zKind == ZK_BRUTE || e.zKind == ZK_TANK || e.zKind == ZK_EXPLODER || e.zKind == ZK_CRAWLER)) {
+        // Start the timeout at actual progress, rather than at a periodic poll.
+        // An eight-second poll that included old movement could otherwise grant
+        // a newly jammed chaser another eight seconds without recovery.
         e.wdT += dt;
+        if(length2(Vec3(e.pos.x-e.wdPos.x,0,e.pos.z-e.wdPos.z))>=9.f){e.wdPos=e.pos;e.wdT=0;}
         if (e.wdT >= 8.0f) {
+            bool continueWatchdogRetry=false;
             if (dist > 3.5f && !(e.goalLevelMiss && tpos.y - e.pos.y > 1.2f) && e.climbLad < 0 && ((e.pos.x - e.wdPos.x) * (e.pos.x - e.wdPos.x) + (e.pos.z - e.wdPos.z) * (e.pos.z - e.wdPos.z)) < 9.0f && e.atkKind == 0) {
                 // A random authored spawn may be the very pocket we are
                 // recovering from. Reusing it restarts the same failed route
@@ -207,12 +213,21 @@ void Game::zombieThink(Enemy& e, float dt) {
                         replacement=candidate;found=true;break;
                     }
                 }
-                e.pos=replacement;
-                e.path.clear();e.pathIdx=0;e.repathT=0;e.stuckT=0;e.stuckRef=e.pos;e.goalLevelMiss=false;
-                e.stuckRun = 0; e.vel = Vec3(0, 0, 0);
-                aiSetState(e, AI_CHASE);
+                if(getenv("MW4_WATCHDOG_TRACE"))logLine("[zombie-recovery] id=%d found=%d from=%.2f,%.2f,%.2f to=%.2f,%.2f,%.2f target=%.2f,%.2f,%.2f",
+                    e.netId,found?1:0,jammed.x,jammed.y,jammed.z,replacement.x,replacement.y,replacement.z,tpos.x,tpos.y,tpos.z);
+                if(found) {
+                    e.pos=replacement;
+                    e.path.clear();e.pathIdx=0;e.repathT=0;e.stuckT=0;e.stuckRef=e.pos;e.goalLevelMiss=false;
+                    e.stuckRun = 0; e.vel = Vec3(0, 0, 0);
+                    aiSetState(e, AI_CHASE);
+                } else {
+                    // No valid destination means no progress was recovered. Keep
+                    // the ordinary stuck escalation and retry in two seconds.
+                    e.wdT=6.f;
+                    continueWatchdogRetry=true;
+                }
             }
-            e.wdPos = e.pos; e.wdT = 0.0f;
+            if(!continueWatchdogRetry){e.wdPos = e.pos; e.wdT = 0.0f;}
         }
     }
 

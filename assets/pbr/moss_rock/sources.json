@@ -1,0 +1,54 @@
+{
+  "folder": "moss_rock",
+  "provider": "Poly Haven",
+  "asset": "mossy_rock",
+  "url": "https://polyhaven.com/a/mossy_rock",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-15",
+  "authors": {
+    "Rob Tuytel": "All"
+  },
+  "physical_size_m": [
+    3.0,
+    3.0
+  ],
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_diff_1k.jpg",
+      "md5": "a57fbbf55269eb64f8d40708fe3af26c",
+      "sha256": "4dbf37f1b0465c9c8914213163923be159716f5b97fb6946437b6c5e143ef540"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_nor_gl_1k.jpg",
+      "md5": "59370f9b3d068271c2bccfb414dc325b",
+      "sha256": "232cdd6a9fdfd01bb8bb1f8f604c53dbca79fa0d3d7995edf85c9945757aa8df"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/mossy_rock/mossy_rock_arm_1k.png",
+      "md5": "05610fb2573581dce842e01ca7bc97a6",
+      "sha256": "23663445ab17fe559cc255161773f1d59d6dbd2a165b678f32bc4ad6cdbab8ee"
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_disp_1k.jpg",
+      "md5": "3c07ecfc79abd1591c57e29e2e68fcb0",
+      "sha256": "593ed7b5d842d1306e8d6094ac9f509af7616bed69af5ad26a5d46c651230149"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "1K maps; +Y OpenGL normal; ORM=AO/roughness/metal; BC1 color+ORM / BC5 normal; full mip chain, linear-light color mips; DDS rows flipped; JPG/PNG fallback rows unchanged",
+  "runtime_sha256": {
+    "ao.jpg": "49c6472a20cc70da7df6fa8794b865fe4de185ca47c48ad1f64070dae6611734",
+    "color.dds": "54d868549e1a9f9d28655c47eef91c821f1e79401fd47d7edada9673b7eb73cb",
+    "color.jpg": "a649fa22f5458459bad768bbf5535566d0137efaee4c4e6d5e2ca6bc5a580192",
+    "height.jpg": "9a0d18849539a83bf8a86b65176ee172b6210c45649b23883eefbd2ef2e6e9fa",
+    "normal.dds": "b80f1b8c83b6aef97d209a334d761da41325c70a2757566dd3d40551245b8fb3",
+    "normal.jpg": "eb9c43f85ced7fc199c62aaa0465d3af2d87e25dfaa676b7d9ca1931fc175e54",
+    "orm.dds": "3b1c4cff4e4be41568f3bc19d47ea472a9c21cd3ca42c03a8286d659309fbbb1",
+    "orm.png": "e06870ebc3bc00d9965268a270dfba624fe80ec670e620d20888a3ddb911678a",
+    "rough.jpg": "1f321ef2eba1bea54a1a82520a4246c5d05a1956490ecdb614243e69d5fb0857"
+  }
+}

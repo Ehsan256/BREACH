@@ -1,0 +1,15 @@
+{
+  "screenshots": 1,
+  "records": [
+    {
+      "file": "gfx-d2-tree-mid-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "f411701154fc02375c93637bc73ab68859e62cd027bf91fd638ee47f4bd5a047",
+      "engine_sha256": "30E0777859EC2ED63591D98E6D235EF4F45A0E27AD316E39583EEB2BDF326C45"
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,252 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[shipment] PvpRules check ok (id 7)
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 26 ms (verts 172236 -> 319716), chunks 94 in 36 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 92.4 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 42 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 93.4 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 29 ms (verts 172236 -> 319716), chunks 94 in 34 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 95.2 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 27 ms (verts 172236 -> 319716), chunks 94 in 34 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 91.7 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25984)
+net: hosting on udp 25984 (coop=0)
+[huntnet] PASS real UDP host binds
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25984)
+net: searching for host on udp 25984 (127.0.0.1)
+net: discovery ping from 127.0.0.1:54115
+net: host found, handshaking
+net: player 2 (SURVIVOR_TEST) joined team 1 from port 54115
+net: joined as id 2 team 1
+[huntnet] PASS initial two peers complete protocol handshake
+pvp: HUNT on FOUNDRY CROSSING (limit 1, time 600s)
+[huntnet] PASS ordinary PvP lifecycle starts Hunt
+[classic-ak] Loaded original local CS1.6 AK-47: 454 triangles, 1024x512 atlas, separate magazine and bolt
+pvp: HUNT on FOUNDRY CROSSING (limit 1, time 600s)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25984)
+net: searching for host on udp 25984 (127.0.0.1)
+net: discovery ping from 127.0.0.1:54116
+net: host found, handshaking
+net: player 3 (MEDIC_TEST) joined team 1 from port 54116
+net: joined as id 3 team 1
+pvp: HUNT on FOUNDRY CROSSING (limit 1, time 600s)
+[huntnet] PASS third player joins the running preparation as an escaper rather than spectator
+[huntnet] PASS preparation join retains the Hunter epoch and elapsed phase time
+[huntnet] startup host epoch=1 hunter=1, client on=1 epoch=1 hunter=1, medic on=1 epoch=1 hunter=1
+[huntnet] PASS all clients adopt Hunt epoch and roles
+[huntnet] PASS Hunter has 2000 health and 300 armor without global cap on host or clients
+[huntnet] PASS Survivor has stock class kit and no global support
+[huntnet] PASS Hunter cannot leave preparation area
+[huntnet] PASS preparation attacks cannot hurt Survivor
+[huntnet] PASS 60-second preparation releases same-life Hunter
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25984)
+net: searching for host on udp 25984 (127.0.0.1)
+net: discovery ping from 127.0.0.1:54117
+net: host found, handshaking
+net: player 4 (LATE_ESCAPER) joined team 1 from port 54117
+net: joined as id 4 team 1
+pvp: HUNT on FOUNDRY CROSSING (limit 1, time 600s)
+[huntnet] PASS four real Game peers agree on one Hunter and three living escapers after active late join
+[huntnet] PASS Hunt teleport grants acknowledge the same transport life used by movement packets
+[huntnet] PASS future-life correction cannot acknowledge or suppress the pending Hunt spawn grant
+[huntnet] PASS reordered reliable Hunt grant still advances transport life and resumes owner poses
+[huntnet] PASS movement regression locates four clear paths in the actual Hunt map
+[huntnet] PASS all four players move their host-owned bodies rather than leaving spawn ghosts
+[huntnet] PASS all four render replicas converge on the moved authoritative bodies
+[huntnet] PASS active late escaper receives a finite stock kit and usable class charges
+[huntnet] late movement start=(0.000,0.000,12.500) client=(0.000,0.000,11.116) host=(0.000,0.000,11.116) accepted=(0.000,0.000,11.116) budget=1.444 seq=141 life=1/1
+[huntnet] PASS late escaper can move through authoritative LAN validation
+[huntnet] PASS a real host shot misses the escaper's abandoned position
+[huntnet] PASS a real host shot damages the escaper at the new accepted position
+[huntnet] PASS late escaper fires an actual host-resolved shot and spends one finite round
+[huntnet] PASS late escaper uses the normal finite Scout ability on both peers
+[huntnet] PASS repeated live snapshots never regrant the late escaper life ammo or equipment
+net: resumed existing vulnerable slot 4
+net: player 4 (LATE_ESCAPER) joined team 0 from port 54118
+net: recovered existing slot 4 life 1 health 68.0
+[huntnet] PASS Hunt reconnect reclaims the moving identity and life without restoring spent supplies
+net: player 4 (LATE_ESCAPER) left
+[huntnet] PASS late escaper departure leaves the original Hunt running with its Hunter unchanged
+[huntnet] PASS client shot spends exactly one host-owned round
+[huntnet] PASS host ray resolves real client shot against armored Hunter
+[huntnet] PASS replayed accepted shot cannot consume or damage twice
+[huntnet] PASS legacy client-reported HP damage is rejected in Hunt
+[huntnet] teleport correction old=(0.000,0.000,12.500) client=(0.000,0.000,12.500) host=(0.000,0.000,12.500) accepted=(0.000,0.000,12.500) event=25 seen=25
+[huntnet] PASS teleport request is corrected to accepted position
+[huntnet] PASS replayed owner pose cannot mutate accepted movement or the host damage body
+[huntnet] PASS delayed correction cannot rewind a later Hunt teleport or correction
+[huntnet] PASS reload transfers finite reserve into magazine once
+[huntnet] PASS X plus immediate fire reconciles the rejected prediction while preserving an earlier real shot
+[huntnet] PASS appended filing-cabinet disguise replicates on host and both clients
+[huntnet] PASS remote free look does not rotate the authoritative disguise
+[huntnet] rotation full-turn target=0.029714 host=0.030000 owner=0.030000 observer=0.030000 predicted=0.030000 sent=0.029814 pending=0 held=0 RMB=0 request=15 accepted=15 peers=3 departedActive=0
+[huntnet] PASS held rotation crosses a full turn and agrees on host and both connected clients
+[huntnet] rotation reverse-turn target=2.982900 host=2.983000 owner=2.983000 observer=2.983000 predicted=2.983000 sent=2.983186 pending=0 held=0 RMB=0 request=24 accepted=24 peers=3 departedActive=0
+[huntnet] PASS reverse rotation retains an arbitrary released angle across UDP snapshots
+[huntnet] PASS released remote prop stays fixed without resetting form timing or ammunition
+[huntnet] PASS the turned non-circular prop updates its authoritative hit bounds
+[huntnet] before prop combat host hp=100.000000 armor=0.000000 life=2 vital=316 alive=1 status=0 pos=(0.000,0.000,12.500), client hp=100.000000 rowHp=100.000000 life=2 applied=2 wire=2 vital=316 state=1
+[huntnet] PASS disguised firearm and melee requests cannot spend ammunition or hurt the Hunter
+[huntnet] PASS shots above a prop miss the removed human head and torso
+[huntnet] after prop hitscan host hp=68.000000 armor=0.000000 life=2 vital=319 alive=1 status=0 pos=(0.000,0.000,12.500), client hp=68.000000 rowHp=68.000000 life=2 applied=2 wire=2 vital=319 state=1
+[huntnet] PASS rotated fixture geometry receives host-owned damage without a human headshot
+[huntnet] after covered prop blast host hp=68.000000 armor=0.000000 life=2 vital=319 alive=1 status=0 pos=(0.000,0.000,12.500), client hp=68.000000 rowHp=68.000000 life=2 applied=2 wire=2 vital=319 state=1
+[huntnet] PASS solid cover blocks host grenade damage to the disguised body
+[huntnet] after exposed prop blast host hp=56.590454 armor=0.000000 life=2 vital=321 alive=1 status=0 pos=(0.000,0.000,12.500), client hp=56.590000 rowHp=56.590000 life=2 applied=2 wire=2 vital=321 state=1
+[huntnet] PASS an exposed prop receives authoritative grenade damage on host and client
+[huntnet] PASS moving disguise keeps its real body synchronized through the normal pose transport
+[huntnet] PASS returning to human form preserves the current position and finite equipment
+[huntnet] PASS wall-separated hostile pose is withheld from receiving client
+[huntnet] PASS actual UDP hidden Hunter cannot reveal proximity through music or a stale cached position
+[huntnet] PASS shot blocked by real map walls cannot hit Hunter
+[huntnet] PASS visibility returning after cover restores the current body without an old-position ghost
+[huntnet] PASS a delayed hidden-state packet cannot erase a newer visible actor
+[huntnet] after downing shot host hp=30.000000 armor=0.000000 life=2 vital=337 alive=1 status=1 pos=(0.000,0.000,12.500), client hp=30.000000 rowHp=30.000000 life=2 applied=2 wire=2 vital=337 state=1
+[huntnet] PASS host bullet downs Survivor and replicates crawl health
+[huntnet] after held revive host hp=45.000000 armor=0.000000 life=3 vital=352 alive=1 status=0 pos=(0.000,0.000,12.500), client hp=45.000000 rowHp=45.000000 life=3 applied=3 wire=3 vital=352 state=1
+[huntnet] PASS authenticated held rescue revives once with same weapon economy
+[huntnet] PASS revive advances the owner transport life along with the host hit body
+Operator ghost_head: 4622 anatomical vertices, 8650 triangles
+Operator price_head: 4622 anatomical vertices, 8634 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator farah_wrap: 273 anatomical vertices, 478 triangles
+Operator farah_head: 4622 anatomical vertices, 8458 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Soldier model: ~33044 triangles, 31 draw calls per enemy
+Player killed on wave 0, score 0
+[huntnet] PASS second fatal bullet permanently eliminates the revived Survivor
+[huntnet] PASS manual and timed respawn cannot resurrect eliminated Survivor
+[huntnet] PASS eliminated peer stays connected throughout spectating
+[huntnet] PASS dead-to-living voice blocked including host receiver
+[huntnet] PASS dead Survivor follows eligible teammate without free camera
+[huntnet] PASS one living Survivor completes shared extraction victory over UDP
+[huntnet] PASS completed extraction identifies the successful Survivor to every result screen
+[huntnet] PASS remote Hunt results votes and readiness reach the shared lobby
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 32 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 84.7 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+pvp: HUNT on FOUNDRY CROSSING (limit 1, time 600s)
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 43 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 91.8 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+pvp: HUNT on FOUNDRY CROSSING (limit 1, time 600s)
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 32 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 84.6 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+pvp: HUNT on FOUNDRY CROSSING (limit 1, time 600s)
+[huntnet] PASS all-ready Hunt results start the next round with a remote 2000HP Hunter over UDP
+[huntnet] scan request hunter=3 phase=2 clock=60.649 target-moving=1 speed=3.417 range=4.315 jam-until=0.000
+[huntnet] scan stats host=1/1 client=1/1 travel=2.294 phase=2 life=1/1
+[huntnet] PASS scanner fixture moves its target through real positive-time gameplay
+[huntnet] PASS remote Hunter receives host-owned scanner attempt and success statistics
+[huntnet] PASS another client does not receive the Hunter's private detection statistics
+[huntnet] PASS E scan spends one of six charges and replicates coarse areas for moving and stationary escapers
+[huntnet] PASS repeated scan input during the six-second effect spends no extra charge
+net: resumed existing vulnerable slot 3
+net: player 3 (MEDIC_TEST) joined team 1 from port 65294
+net: recovered existing slot 3 life 1 health 2000.0
+[huntnet] PASS Hunter reconnect preserves five remaining scans and the accepted attempt
+[huntnet] PASS all six real UDP scans exhaust the round-owned budget consistently
+[huntnet] PASS exhausted scans stay unavailable and contacts expire without refilling
+pvp: HUNT on FOUNDRY CROSSING (limit 1, time 600s)
+[huntnet] PASS future-epoch reliable Hunt transitions wait for their matching PvP state
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 25 ms (verts 172236 -> 319716), chunks 94 in 33 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 84.3 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+pvp: HUNT on FOUNDRY CROSSING (limit 1, time 600s)
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 31 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 79.9 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+pvp: HUNT on FOUNDRY CROSSING (limit 1, time 600s)
+[huntnet] PASS rematch changes epoch and rotates Hunter fairly
+[huntnet] PASS Hunt rematch resets every participant's detection statistics
+[huntnet] PASS a new Hunt round restores exactly six scan charges
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25984)
+net: searching for host on udp 25984 (127.0.0.1)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25984)
+net: searching for host on udp 25984 (127.0.0.1)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25984)
+net: searching for host on udp 25984 (127.0.0.1)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25984)
+net: searching for host on udp 25984 (127.0.0.1)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25984)
+net: searching for host on udp 25984 (127.0.0.1)
+net: discovery ping from 127.0.0.1:57745
+net: discovery ping from 127.0.0.1:57746
+net: discovery ping from 127.0.0.1:57747
+net: discovery ping from 127.0.0.1:57748
+net: discovery ping from 127.0.0.1:57749
+net: host found, handshaking
+net: host found, handshaking
+net: host found, handshaking
+net: host found, handshaking
+net: host found, handshaking
+net: player 5 (GUEST_0) joined team 1 from port 57745
+net: player 6 (GUEST_1) joined team 0 from port 57746
+net: player 7 (GUEST_2) joined team 1 from port 57747
+net: player 8 (GUEST_3) joined team 0 from port 57748
+net: player 9 (GUEST_4) joined team 1 from port 57749
+net: joined as id 5 team 1
+net: joined as id 6 team 0
+net: joined as id 7 team 1
+net: joined as id 8 team 0
+net: joined as id 9 team 1
+[huntnet] PASS eight actual UDP peers fit the lobby with all five late guests admitted as escapers
+pvp: HUNT on FOUNDRY CROSSING (limit 1, time 600s)
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 31 ms (verts 172236 -> 319716), chunks 94 in 35 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 94.8 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+pvp: HUNT on FOUNDRY CROSSING (limit 1, time 600s)
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 27 ms (verts 172236 -> 319716), chunks 94 in 31 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 88.8 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+pvp: HUNT on FOUNDRY CROSSING (limit 1, time 600s)
+[huntnet] PASS full one-versus-seven round starts and sends bounded private states
+[huntnet] PASS full eight-player UDP state carries all seven private coarse scan contacts
+[huntnet] ---- 81 pass, 0 fail ----
+[mem] exit: working set 25 MB, peak working set 113 MB, commit 12 MB, peak commit 111 MB

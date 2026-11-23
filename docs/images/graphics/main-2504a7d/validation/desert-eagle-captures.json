@@ -1,0 +1,42 @@
+﻿[
+    {
+        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\desert-eagle-idle.log",
+        "Seconds":  6.69,
+        "Screenshot":  "D:\\Game\\BREACH\\build_main_graphics_45\\desert-eagle-idle.bmp",
+        "Arguments":  "--demo --static --mode 2 --map 0 --noai --weapon 9 --quality 1 --scale 1 --frames 90 --shot desert-eagle-idle.bmp --mute",
+        "Name":  "idle",
+        "ExitCode":  0,
+        "Environment":  "MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_ADS=0;MW4_DEAGLE_PROBE=idle",
+        "EngineSHA256":  "CDA082C9A1BFB8106AD92AC4BC1CE6ED7675D9B58FB8BAE5C88C82B9E110C69A"
+    },
+    {
+        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\desert-eagle-ads.log",
+        "Seconds":  6.69,
+        "Screenshot":  "D:\\Game\\BREACH\\build_main_graphics_45\\desert-eagle-ads.bmp",
+        "Arguments":  "--demo --static --mode 2 --map 0 --noai --weapon 9 --quality 1 --scale 1 --frames 90 --shot desert-eagle-ads.bmp --mute",
+        "Name":  "ads",
+        "ExitCode":  0,
+        "Environment":  "MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_ADS=1;MW4_DEAGLE_PROBE=ads",
+        "EngineSHA256":  "CDA082C9A1BFB8106AD92AC4BC1CE6ED7675D9B58FB8BAE5C88C82B9E110C69A"
+    },
+    {
+        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\desert-eagle-reload-release.log",
+        "Seconds":  7.35,
+        "Screenshot":  "D:\\Game\\BREACH\\build_main_graphics_45\\desert-eagle-reload-release.bmp",
+        "Arguments":  "--demo --static --mode 2 --map 0 --noai --weapon 9 --quality 1 --scale 1 --frames 90 --shot desert-eagle-reload-release.bmp --mute",
+        "Name":  "reload-release",
+        "ExitCode":  0,
+        "Environment":  "MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_ADS=0;MW4_RELOADT=0.799;MW4_DEAGLE_PROBE=reload-release",
+        "EngineSHA256":  "CDA082C9A1BFB8106AD92AC4BC1CE6ED7675D9B58FB8BAE5C88C82B9E110C69A"
+    },
+    {
+        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\desert-eagle-remote.log",
+        "Seconds":  8.63,
+        "Screenshot":  "D:\\Game\\BREACH\\build_main_graphics_45\\desert-eagle-remote.bmp",
+        "Arguments":  "--demo --mode 1 --map 20 --noai --weapon 9 --quality 1 --scale 1 --frames 180 --shot desert-eagle-remote.bmp --mute",
+        "Name":  "remote",
+        "ExitCode":  0,
+        "Environment":  "MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_ADS=0;MW4_PVP_PROBE=weapon;MW4_REMOTE_WEAPON=9;MW4_REMOTE_STOCK=1",
+        "EngineSHA256":  "CDA082C9A1BFB8106AD92AC4BC1CE6ED7675D9B58FB8BAE5C88C82B9E110C69A"
+    }
+]

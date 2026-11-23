@@ -70,20 +70,21 @@ void Net::blastHit(int owner,int target,float damage,float x,float z,int ownerTe
 
 static std::string throwLine(const char* op,int epoch,const Grenade& g,bool dud=false) {
     char b[512];
-    snprintf(b,sizeof b,"%s %d %d %d %d %d %d %d %d %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.2f %.2f %.2f %d %d",
+    snprintf(b,sizeof b,"%s %d %d %d %d %d %d %d %d %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.2f %.2f %.2f %d %d %d",
         op,epoch,g.throwId,g.throwOwner,g.owner,g.type,g.rocket?2:(int)g.impact,g.throwSeq,g.requestId,
-        g.pos.x,g.pos.y,g.pos.z,g.vel.x,g.vel.y,g.vel.z,g.fuse,g.radius,g.dmg,g.selfDmg,(int)dud,g.airLife);
+        g.pos.x,g.pos.y,g.pos.z,g.vel.x,g.vel.y,g.vel.z,g.fuse,g.radius,g.dmg,g.selfDmg,(int)dud,g.airLife,g.sourceWeapon);
     return b;
 }
-static bool readThrow(const std::string& line,int& epoch,Grenade& g,int& dud) {
+static bool readThrow(const std::string& line,int& epoch,Grenade& g,int& dud,bool riot) {
     int impact=0;
-    if(sscanf(line.c_str()+3,"%d %d %d %d %d %d %d %d %f %f %f %f %f %f %f %f %f %f %d %d",
+    const int fields=sscanf(line.c_str()+3,"%d %d %d %d %d %d %d %d %f %f %f %f %f %f %f %f %f %f %d %d %d",
        &epoch,&g.throwId,&g.throwOwner,&g.owner,&g.type,&impact,&g.throwSeq,&g.requestId,
-       &g.pos.x,&g.pos.y,&g.pos.z,&g.vel.x,&g.vel.y,&g.vel.z,&g.fuse,&g.radius,&g.dmg,&g.selfDmg,&dud,&g.airLife)!=20)return false;
-    g.impact=impact!=0;g.rocket=impact==2;g.origin=g.pos;g.armDist=g.rocket?0:(g.impact?LAUNCHER_ARM_DIST:0);
+       &g.pos.x,&g.pos.y,&g.pos.z,&g.vel.x,&g.vel.y,&g.vel.z,&g.fuse,&g.radius,&g.dmg,&g.selfDmg,&dud,&g.airLife,&g.sourceWeapon);
+    if(fields<20||g.sourceWeapon< -1||g.sourceWeapon>=WEAPON_COUNT||(g.sourceWeapon>=0&&(!impact||WEAPONS[g.sourceWeapon].kind!=2)))return false;
+    g.impact=impact!=0;g.rocket=impact==2;g.origin=g.pos;g.armDist=g.rocket?0:(g.impact?weaponLauncherProfile(grenadeWeaponId(g)).armDistance:0);
     if(g.rocket&&length2(g.vel)>1e-4f)g.heading=normalize(g.vel);
     return std::isfinite(g.pos.x+g.pos.y+g.pos.z+g.vel.x+g.vel.y+g.vel.z+g.fuse+g.radius+g.dmg+g.selfDmg)
-        && length(g.pos)<100000 && length(g.vel)<120 && g.type>=0 && g.type<GT_COUNT && g.type!=GT_DECOY && g.type!=GT_DRONE && g.type!=GT_GUNSHIP && g.type!=GT_ANTIAIR && g.type!=GT_SENTRY && g.type!=GT_DSHK && g.airLife>=0 && g.airLife<=10000000 && g.radius>0 && g.radius<=(g.rocket?20:10) && g.dmg>=0 && g.dmg<=1.e10f;
+        && length(g.pos)<100000 && length(g.vel)<120 && g.type>=0 && g.type<GT_COUNT && g.type!=GT_DECOY && g.type!=GT_DRONE && g.type!=GT_GUNSHIP && g.type!=GT_ANTIAIR && g.type!=GT_SENTRY && g.type!=GT_DSHK && g.airLife>=0 && g.airLife<=10000000 && g.radius>0 && g.radius<=(g.rocket?(riot?RIOT_BLAST_RADIUS*2:20.f):10.f) && g.dmg>=0 && g.dmg<=1.e10f;
 }
 void Game::throwReset() {
     static int epoch=0;
@@ -91,7 +92,7 @@ void Game::throwReset() {
     else throwEpoch=0;
     air=AirSupport();airEffectsReset();gunshipReset();palaceReset();combatReset();riotCoverReset();
     throwNext=1;throwRequest=0;throwJoined=-1;throwSync=0;throwDetonations=0;
-    throwDead.clear();throwRequests.clear();throwRate.clear();throwSmoke.clear();
+    throwDead.clear();throwRequests.clear();throwRate.clear();launcherFireRate.clear();throwSmoke.clear();
     // A client's authenticated snapshots can precede its initial/new PvP
     // snapshot. They were already ACKed by the transport and must survive this
     // local initialization; throwPump applies only the accepted host epoch.
@@ -100,7 +101,7 @@ void Game::throwReset() {
     remoteAnimations.clear();remoteGeneration=net.generation;
 }
 void Game::throwSubmit(Grenade& g) {
-    if(!net.active()){if(!g.throwOwner)g.throwOwner=pvpOn()?pvpLocalId():1;if(g.type==GT_AIR||rocketRiotOn())g.throwId=throwNext++;return;}
+    if(!net.active()){if(!g.throwOwner&&!(rocketRiotOn()&&g.owner))g.throwOwner=pvpOn()?pvpLocalId():1;if(g.type==GT_AIR||rocketRiotOn())g.throwId=throwNext++;return;}
     if(net.isHost()) {
         if(!throwEpoch)throwReset();
         // Only host-created Evolution bots may retain a non-human owner here.
@@ -120,10 +121,10 @@ void Game::throwPresent(const Grenade& source,bool dud,float smokeAge) {
     if(source.rocket){rpgBlastFx(source.pos,source.radius,length2(source.vel)>1e-4f?normalize(source.vel):Vec3(),false);return;}   // effects only; damage + RK impulses come from the host
     Grenade g=source;g.owner=0;
     throwEffectsOnly=true;
-    bool eh=explodeHurtEnemies,ph=explodeHurtPlayer;
+    bool eh=explodeHurtEnemies,ph=explodeHurtPlayer;const int previousWeapon=explodeWeapon;explodeWeapon=grenadeWeaponId(g);
     explodeHurtEnemies=explodeHurtPlayer=false;explodeIsLauncher=g.impact;
     detonateGrenade(g);
-    explodeIsLauncher=false;explodeHurtEnemies=eh;explodeHurtPlayer=ph;throwEffectsOnly=false;
+    explodeIsLauncher=false;explodeWeapon=previousWeapon;explodeHurtEnemies=eh;explodeHurtPlayer=ph;throwEffectsOnly=false;
     if(g.type==GT_SMOKE && !smokes.empty())smokes.back().age=smokeAge;
 }
 void Game::throwDetonate(Grenade& g,bool dud) {
@@ -163,9 +164,9 @@ void Game::throwDetonate(Grenade& g,bool dud) {
             if(huntOn())if(const auto* h=hunt.find(p.id)){at=h->pos;exposed=at+Vec3(0,1,0);if(h->prop>=0){const auto box=huntPropBounds(h->prop,at,h->propYaw);exposed=(box.mn+box.mx)*.5f;}}
             float d=length(at-g.pos);
             if(d<radius&&lineOfSight(g.pos+Vec3(0,.18f,0),exposed))
-                pvpDamage(owner,p.id,base*(1-d/radius),false,g.pos,g.impact?6:PVP_FRAG_WEAPON);
+                pvpDamage(owner,p.id,base*(1-d/radius),false,g.pos,g.impact?grenadeWeaponId(g):PVP_FRAG_WEAPON);
         }
-        structureBlast(g.pos,g.radius,g.dmg*(g.impact?1.f:PVP_FRAG_DAMAGE_MULTIPLIER),owner,g.impact?6:-2);
+        structureBlast(g.pos,g.radius,g.dmg*(g.impact?1.f:PVP_FRAG_DAMAGE_MULTIPLIER),owner,g.impact?grenadeWeaponId(g):-2);
         sentryBlast(g.pos,g.radius,g.dmg*(g.impact?1.f:PVP_FRAG_DAMAGE_MULTIPLIER),owner);
         return;
     }
@@ -196,16 +197,16 @@ void Game::throwDetonate(Grenade& g,bool dud) {
     if(pvpOn()&&g.type==GT_FRAG&&!g.impact&&!g.owner)damage*=PVP_FRAG_DAMAGE_MULTIPLIER;
     if(!g.owner) {
         bool savedCredit=creditKill;creditKill=g.throwOwner==net.myId();
-        NetPlayer* shooter=net.findById(g.throwOwner);hfx.shooter=shooter?shooter->name:std::string();hfx.shooterWeapon=shooter?shooter->weapon:-1;hfx.srcTag=g.impact?"M320":"FRAG";
+        NetPlayer* shooter=net.findById(g.throwOwner);hfx.shooter=shooter?shooter->name:std::string();hfx.shooterWeapon=g.impact?grenadeWeaponId(g):shooter?shooter->weapon:-1;hfx.srcTag=g.impact?WEAPON_SHORT[grenadeWeaponId(g)]:"FRAG";
         for(auto& e:enemies)if(e.alive){
             const bool pvpBot=pvpEvolutionOn()&&e.pvpBotId;
             const float range=pvpBot?radius:g.radius,base=pvpBot?damage:g.dmg;
             const float d=length(e.pos-g.pos);
             if(d<range&&lineOfSight(g.pos+Vec3(0,.18f,0),e.pos+Vec3(0,1,0))) {
                 if(pvpBot) {
-                    pvpDamage(g.throwOwner>0?g.throwOwner:-1,e.pvpBotId,base*(1-d/range),false,g.pos,g.impact?6:PVP_FRAG_WEAPON);
+                    pvpDamage(g.throwOwner>0?g.throwOwner:-1,e.pvpBotId,base*(1-d/range),false,g.pos,g.impact?grenadeWeaponId(g):PVP_FRAG_WEAPON);
                     if(const auto* target=pvpm.find(e.pvpBotId)){e.health=target->health;e.alive=target->alive;}
-                } else damageEnemy(e,base*(1-d/range),false,e.pos+Vec3(0,1,0),false,g.impact?6:-2);
+                } else damageEnemy(e,base*(1-d/range),false,e.pos+Vec3(0,1,0),false,g.impact?grenadeWeaponId(g):-2);
             }
         }
         creditKill=savedCredit;hfx.shooter.clear();hfx.shooterWeapon=-1;hfx.srcTag=nullptr;
@@ -215,11 +216,11 @@ void Game::throwDetonate(Grenade& g,bool dud) {
         if(huntOn())if(const auto* h=hunt.find(p.id)){at=h->pos;exposed=at+Vec3(0,1,0);if(h->prop>=0){const auto box=huntPropBounds(h->prop,at,h->propYaw);exposed=(box.mn+box.mx)*.5f;}}
         float d=length(at-g.pos);
         if(d<radius && lineOfSight(g.pos+Vec3(0,.18f,0),exposed)){
-            if(pvpOn())pvpDamage(g.throwOwner>0?g.throwOwner:-1,p.id,damage*(1-d/radius),false,g.pos,g.impact?6:PVP_FRAG_WEAPON);
-            else net.blastHit(g.throwOwner,p.id,damage*(1-d/radius),g.pos.x,g.pos.z,g.throwTeam,g.impact?6:-2);
+            if(pvpOn())pvpDamage(g.throwOwner>0?g.throwOwner:-1,p.id,damage*(1-d/radius),false,g.pos,g.impact?grenadeWeaponId(g):PVP_FRAG_WEAPON);
+            else net.blastHit(g.throwOwner,p.id,damage*(1-d/radius),g.pos.x,g.pos.z,g.throwTeam,g.impact?grenadeWeaponId(g):-2);
         }
     }
-    structureBlast(g.pos,g.radius,g.dmg*((pvpOn()&&!g.impact&&!g.owner)?PVP_FRAG_DAMAGE_MULTIPLIER:1.f),g.throwOwner,g.impact?6:-2);
+    structureBlast(g.pos,g.radius,g.dmg*((pvpOn()&&!g.impact&&!g.owner)?PVP_FRAG_DAMAGE_MULTIPLIER:1.f),g.throwOwner,g.impact?grenadeWeaponId(g):-2);
     sentryBlast(g.pos,g.radius,g.dmg*((pvpOn()&&!g.impact&&!g.owner)?PVP_FRAG_DAMAGE_MULTIPLIER:1.f),g.owner?-1:g.throwOwner);
 }
 void Game::throwPump() {
@@ -274,7 +275,7 @@ void Game::throwPump() {
     auto refund=[&](Grenade& g){
         if(!g.alive || !g.requestId || g.throwId || g.throwOwner!=net.myId())return;
         if(g.rocket)weapons[W_RPG].mag=std::min(weaponMagSize(weapons[W_RPG],W_RPG),weapons[W_RPG].mag+1);
-        else if(g.impact){for(int i=0;i<WEAPON_COUNT;i++)if(WEAPONS[i].kind==2){weapons[i].mag=std::min(weaponMagSize(weapons[i],i),weapons[i].mag+1);break;}}
+        else if(g.impact){const int weapon=grenadeWeaponId(g);weapons[weapon].mag=std::min(weaponMagSize(weapons[weapon],weapon),weapons[weapon].mag+1);}
         else if(g.type==GT_AIR){if(g.airLife==airLife(net.myId()))air.charges=std::min(1,air.charges+1);}
         else if(g.type==GT_FLASH)flashGren++;else if(g.type==GT_SMOKE)smokeGren++;else grenades++;
         g.alive=false;
@@ -312,7 +313,7 @@ void Game::throwPump() {
             }
             continue;
         }
-        Grenade g;int dud=0;if(!readThrow(s,epoch,g,dud))continue;
+        Grenade g;int dud=0;if(!readThrow(s,epoch,g,dud,rocketRiotOn()))continue;
         if(net.isHost()) {
             NetPlayer* p=net.findById(ev.sender);
             auto reject=[&](){std::string answer="TJ "+std::to_string(throwEpoch)+" "+std::to_string(g.requestId);if(g.type==GT_AIR){auto spent=air.spentLife.find(ev.sender);int remaining=spent!=air.spentLife.end()&&spent->second>=airLife(ev.sender)?0:1;answer+=" "+std::to_string(g.airLife)+" "+std::to_string(remaining);}net.sendThrowable(answer,true,ev.sender);};
@@ -322,12 +323,13 @@ void Game::throwPump() {
             if(rocketRiotOn()) {
                 const auto* shooter=pvpm.find(p->id);
                 const Vec3 eye(p->x,p->y+1.6f,p->z);const float speed=length(g.vel);
-                if(!shooter||!shooter->alive||pvpm.over||g.requestId<1||g.requestId>10000000||g.airLife!=shooter->life||p->weapon!=RIOT_WEAPON||!g.impact||g.rocket||g.type!=GT_FRAG||speed<48||speed>80||length(g.pos-eye)>2.4f||!lineOfSight(eye,g.pos)){reject();continue;}
+                const auto config=rocketRiotRocketConfig();
+                if(!shooter||!shooter->alive||pvpm.over||g.requestId<1||g.requestId>10000000||g.airLife!=shooter->life||p->weapon!=RIOT_WEAPON||!g.impact||!g.rocket||g.type!=GT_FRAG||speed<config.launchSpeed-12||speed>config.launchSpeed+12||length(g.pos-eye)>2.4f||!lineOfSight(eye,g.pos)){reject();continue;}
             }
             if(worldWarOn()&&(g.impact||(g.type!=GT_FRAG&&g.type!=GT_SMOKE&&g.type!=GT_AIR))){reject();continue;}
             if(pvpEvolutionOn()) {
                 const auto* assigned=pvpm.find(p->id);
-                if(!assigned||!assigned->alive||pvpm.over||!g.impact||g.type!=GT_FRAG||pvpm.evolutionWeapon(assigned->evolutionStage)!=6){reject();continue;}
+                if(!assigned||!assigned->alive||pvpm.over||!g.impact||g.type!=GT_FRAG||pvpm.evolutionWeapon(assigned->evolutionStage)!=p->weapon||WEAPONS[p->weapon].kind!=2){reject();continue;}
             }
             if(length(g.pos-Vec3(p->x,p->y+1.6f,p->z))>4 || g.fuse<.001f || g.fuse>4.01f || (g.impact && (WEAPONS[p->weapon].kind!=2 || g.type!=GT_FRAG || g.rocket!=(p->weapon==W_RPG))) || (g.rocket && rpgs.shotRate[ev.sender]>0) || throwRate[ev.sender]>0 || grenadesList.size()>=64){reject();continue;}
             if(g.type==GT_AIR&&(g.impact||length(g.vel)>25||!airReserve(ev.sender,g.airLife))){reject();continue;}
@@ -336,6 +338,9 @@ void Game::throwPump() {
                 if(g.impact||g.type>GT_SMOKE||length(g.vel)>26||!lineOfSight(eye,g.pos)||!huntConsumeGrenade(ev.sender,g.type)){reject();continue;}
                 g.fuse=g.type==GT_FRAG?std::max(grenadeFuse(g.type)-GRENADE_COOK_MAX,g.fuse):grenadeFuse(g.type);
             }
+            if(g.impact&&((g.sourceWeapon>=0&&g.sourceWeapon!=p->weapon)||(isArsenalLauncher(p->weapon)&&g.sourceWeapon!=p->weapon))){reject();continue;}
+            if(g.impact&&isArsenalLauncher(p->weapon)&&launcherFireRate[{ev.sender,p->weapon}]>0){reject();continue;}
+            g.sourceWeapon=g.impact?p->weapon:-1;
             g.owner=0;g.throwOwner=ev.sender;g.throwTeam=p->team;g.throwId=throwNext++;g.throwSeq=1;g.mirror=false;
             // Radius and player damage are fixed gameplay rules, never chosen by a request.
             g.radius=g.impact?7.2f:8;g.selfDmg=g.impact?150*(58.0f/165.0f):58;
@@ -345,21 +350,31 @@ void Game::throwPump() {
                 int level=upg.table[ev.sender].lvl[6];
                 g.dmg=(pvpEvolutionOn()?504.f:252.f)*scale*(gameMode==MODE_EXTRACTION?1.f:upgEffect(level,2).damage);
             }
+            if(g.impact&&isArsenalLauncher(g.sourceWeapon)) {
+                const auto profile=weaponLauncherProfile(g.sourceWeapon);
+                const float scale=gameMode==MODE_EXTRACTION?1.f:gunDamageMul()/upgDamageMul(curWeapon);
+                const int level=upg.table[ev.sender].lvl[g.sourceWeapon];
+                g.radius=profile.radius;g.selfDmg=profile.selfDamage;
+                g.dmg=profile.damage*scale*(gameMode==MODE_EXTRACTION?1.f:upgEffect(level,2).damage);
+                g.armDist=profile.armDistance;g.origin=g.pos;
+                const float speed=length(g.vel);if(speed>profile.speed+12)g.vel=g.vel*((profile.speed+12)/speed);
+            }
             if(g.type!=GT_FRAG)g.dmg=g.selfDmg=0;
             if(g.type==GT_AIR)g.fuse=grenadeFuse(GT_AIR);
             if(g.rocket) {   // RPG: every blast number comes from the host's rpg.cfg, the request only chooses the aim
-                const rpg::Config& rc=rpg::config();
+                const rpg::Config rc=rocketRiotOn()?rocketRiotRocketConfig():rpg::config();
                 g.radius=rc.radius;g.selfDmg=rc.damage;g.dmg=rc.enemyDamage*(gameMode==MODE_EXTRACTION?1.f:gunDamageMul());
                 g.armDist=rc.armDistance;g.origin=g.pos;g.rocketAge=0;g.restT=-1;
                 float sp=length(g.vel);if(sp>rc.launchSpeed+12)g.vel=g.vel*((rc.launchSpeed+12)/sp);
                 if(sp>1e-3f)g.heading=normalize(g.vel);
-                rpgs.shotRate[ev.sender]=rc.reloadTime*.7f;
+                rpgs.shotRate[ev.sender]=rocketRiotOn()?std::max(.10f,rocketRiotFireInterval()-(rocketRiotEventActive(RIOT_EVENT_INSTANT_RELOAD)?.02f:.08f)):rc.reloadTime*.7f;
             }
+            if(g.impact&&isArsenalLauncher(g.sourceWeapon))launcherFireRate[{ev.sender,g.sourceWeapon}]=60.f/(WEAPONS[g.sourceWeapon].rpm*upgEffect(upg.table[ev.sender].lvl[g.sourceWeapon],2).rpm)*.90f;
             if(rocketRiotOn()){
-                g.radius=RIOT_BLAST_RADIUS;g.dmg=RIOT_ENEMY_DAMAGE;g.selfDmg=RIOT_SELF_DAMAGE;g.armDist=0;g.origin=g.pos;g.fuse=4;
+                g.radius=rocketRiotBlastRadius();g.dmg=RIOT_ENEMY_DAMAGE;g.selfDmg=RIOT_SELF_DAMAGE;g.armDist=0;g.origin=g.pos;g.fuse=4;
                 pvpm.noteFire(g.throwOwner,false,false);
             }
-            throwRate[ev.sender]=rocketRiotOn()?RIOT_SHOT_INTERVAL:.2f;grenadesList.push_back(g);net.sendThrowable(throwLine("TS",throwEpoch,g));
+            throwRate[ev.sender]=rocketRiotOn()?std::max(.10f,rocketRiotFireInterval()-(rocketRiotEventActive(RIOT_EVENT_INSTANT_RELOAD)?.02f:.08f)):.2f;grenadesList.push_back(g);net.sendThrowable(throwLine("TS",throwEpoch,g));
         } else {
             if(epoch!=throwEpoch || g.throwId<=0)continue;
             if(s.compare(0,3,"TD ")==0) {
@@ -401,6 +416,7 @@ void Game::throwSyncState(float dt) {
     if(!net.active() || !net.isHost())return;
     if(!throwEpoch)throwReset();
     for(auto it=throwRate.begin();it!=throwRate.end();){if(!net.findById(it->first)){throwRequests.erase(it->first);it=throwRate.erase(it);}else{it->second=std::max(0.0f,it->second-dt);++it;}}
+    for(auto it=launcherFireRate.begin();it!=launcherFireRate.end();){it->second=std::max(0.f,it->second-dt);if(!net.findById(it->first.first)||it->second==0)it=launcherFireRate.erase(it);else ++it;}
     for(auto& r:rpgs.shotRate)r.second=std::max(0.0f,r.second-dt);
     for(auto it=throwSmoke.begin();it!=throwSmoke.end();){it->second.second+=dt;if(it->second.second>=SMOKE_LIFE)it=throwSmoke.erase(it);else ++it;}
     throwSync+=dt;bool joined=throwJoined!=net.peersJoinedCount();
@@ -420,7 +436,7 @@ void Game::updateGrenades(float dt) {
     for(auto& e:enemies)e.blindT=std::max(0.0f,e.blindT-dt);
     if(!net.active()){updateGrenadesStep(dt);return;} // retain solo trajectories and its existing simulation/RNG cadence
     if(net.active() && !net.isHost()) {
-        for(auto& g:grenadesList)if(g.alive){g.netAge+=dt;float t=std::min(.1f,g.netAge);Vec3 target=g.netPos+g.netVel*t+Vec3(0,-.5f*(g.rocket?0.f:(g.impact?11.f:15.f))*t*t,0);g.pos=lerp(g.pos,target,1-std::exp(-30*dt));if(g.rocket){if(length2(g.netVel)>.01f)g.heading=normalize(g.netVel);rpgTrail(g,dt);}if(g.netAge>3)g.alive=false;}
+        for(auto& g:grenadesList)if(g.alive){g.netAge+=dt;float t=std::min(.1f,g.netAge);Vec3 target=g.netPos+g.netVel*t+Vec3(0,-.5f*(g.rocket?0.f:(g.impact?weaponLauncherProfile(grenadeWeaponId(g)).gravity:15.f))*t*t,0);g.pos=lerp(g.pos,target,1-std::exp(-30*dt));if(g.rocket){if(length2(g.netVel)>.01f)g.heading=normalize(g.netVel);rpgTrail(g,dt);}if(g.netAge>3)g.alive=false;}
         grenadesList.erase(std::remove_if(grenadesList.begin(),grenadesList.end(),[](const Grenade& g){return !g.alive;}),grenadesList.end());
         return;
     }

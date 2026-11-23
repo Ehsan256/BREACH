@@ -1,0 +1,13 @@
+﻿{
+    "Source":  "D:\\Game\\BREACH\\build_depth",
+    "Destination":  "D:\\Game\\BREACH\\build_csm",
+    "EngineSHA256":  "55D2CD5AFD1D274FB3EDED71400707F6DCFBE6F1148F521E6E1473CD233B7421",
+    "ConfigBefore":  "absent",
+    "ConfigAfter":  "absent",
+    "VerifiedLocalAssetFiles":  681,
+    "AssetSetSHA256":  "E6309FD83C9F340BC88C7A4461B1566C0E94400CCB0C8ED4C28D94A6AEA3E618",
+    "RuntimePEReceipt":  "csm-latest-runtime.pe.json",
+    "DebugStripped":  true,
+    "DebugStripRequested":  true,
+    "AssetPolicy":  "Every source asset copied and hashed at its exact destination; no parent-folder fallback required"
+}

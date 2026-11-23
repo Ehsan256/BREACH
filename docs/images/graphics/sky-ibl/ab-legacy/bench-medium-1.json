@@ -1,0 +1,35 @@
+﻿{
+    "Tier":  "Medium",
+    "Run":  1,
+    "StartedUtc":  "2026-11-16T00:34:12.1722599Z",
+    "ConcurrentBreachPids":  [
+
+                             ],
+    "Resolution":  "1920x1080",
+    "Arguments":  "--bench 2 --weapon 0 --operator 0 --quality 1 --scale 0.85 --mute",
+    "Environment":  "MW4_RES=1920x1080;MW4_NOVSYNC=1;MW4_OLDSKY=1;MW4_OLDWEATHER=1;MW4_NOIBL=1",
+    "EngineSHA256":  "DA051C3EC33EF3894535A3DAA62B4E5F769C922A2A422CA7AA48E4E22990599E",
+    "ConfigSHA256":  "1CA4AF0ADA8B9FCD2D7BE341C63C1046CB99ECFE96296520D12E3A74D2C3F3CC",
+    "Assets":  {
+                   "shaders/scene.frag.glsl":  "07D41CB810719DDF7D2848AB0BF9920745A0CF4688821321053027492C3B7D81",
+                   "shaders/sky.frag.glsl":  "A043903C129465D743C1BFC9DF35CAEFB4AE71B20548B5AD08E8D399DD4088BF",
+                   "shaders/weather_dust.vert.glsl":  "E58AF50E0D5AC41B29834B30C7CA7F2500AE4494D720D3537B094CF2AF171DBB",
+                   "shaders/weather_dust.frag.glsl":  "D91763819B7217B81BE74248494A66133A25230F220E1AED5A213286AE564B59",
+                   "shaders/pbr.glsl":  "6396C96D3B294665E85A1D350305328C4198E1DDCECF0DAFB41D40A973191E55",
+                   "shaders/shadow.glsl":  "absent/embedded",
+                   "shaders/ibl.glsl":  "E4DB2BE5E874CDEA39DB10EDB05F0771AB59E6F297E214192DB521EAB30294C8",
+                   "shaders/fog.glsl":  "absent/embedded",
+                   "shaders/foliage.vert.glsl":  "2E9EF2403AD91E0DF3F3493489798E707E94F3EA7CE56DB86DA18D913D075DE9",
+                   "shaders/foliage.frag.glsl":  "D686706096B8349771A14A0DA65D0479DB967C6CF0296252A5C4C47F61B369F7",
+                   "shaders/foliage_shadow.frag.glsl":  "3169EFBB5F85330032CDFBD0464544BF22862AD4AB749EBCB3161F305477CC77",
+                   "shaders/foliage_alpha.glsl":  "695F070B39F9CA89DF097D5D1029305970E7C3D550EFD1C1E12AF39426FBB80A",
+                   "shaders/foliage_brdf.glsl":  "0BBB26E7D6D738232C979E64B909BCB4E8B03DCDD298FC8C0344288D264BE7D4",
+                   "shaders/foliage_shadow_filter.glsl":  "8D4CB98D3895D8603C417539BFC0D24E6FC8346CB1EE27A78CBFDE682791BF79",
+                   "pbr/sources.json":  "0E0194DFD07F6EBEE4EB526C5679C22F03237CA0EF2B3E0E2D49D950C695C7DF",
+                   "foliage/sources.json":  "737F9C516FA78A2BBAB6E94C6244E40814510A124E72E04EC1A56BE38AAA45DC",
+                   "models/manifest.json":  "250534773002CA1D1D67862036D364647770DF36B1A522385564A7D9C32356EE"
+               },
+    "Results":  [
+                    "bench: map=2 DESERT OUTPOST   q=1 scale=0.85 1920x1080 avg 13.60 ms (74 fps) p95 15.22 p99 15.86 worst 16.55 | draws 727 tris 1349K | gpu 10.83 ms [shadow 0.82 world 3.56 enemy 0.97 sky 1.17 fx 0.49 vm 0.49 post 3.33] | cpu update 0.100 submit 2.162 ms"
+                ]
+}

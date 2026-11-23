@@ -224,7 +224,7 @@ void Game::huntCombatInput(int id,const std::string& line){
     // ledger, so its prediction cannot subtract a round forever. Earlier real
     // shots remain spent; no local refill or blanket prediction reset is used.
     if(formLocked){huntSendAmmo(id);return;}
-    if(!hunt.fighting()||p->sprinting||!huntWeaponAllowed(id,w)||w!=s.selected||hunt.clock+.001f<s.fireAt||hunt.clock<s.equipUntil)return;
+    if(!hunt.fighting()||!huntWeaponAllowed(id,w)||w!=s.selected||hunt.clock+.001f<s.fireAt||hunt.clock<s.equipUntil)return;
     auto& ammo=s.ammo[w];if(ammo.mag<=0||ammo.reloading)return;
     const auto& def=WEAPONS[w];if(def.kind!=0)return;
     p->classLocked=true;p->holdTarget=-1;p->holdLease=0;ammo.mag--;s.fireAt=hunt.clock+60.f/def.rpm;

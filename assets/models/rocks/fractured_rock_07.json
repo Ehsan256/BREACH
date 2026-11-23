@@ -1,0 +1,40 @@
+{
+  "name": "fractured_rock_07",
+  "file": "models/rocks/fractured_rock_07.bmesh",
+  "source_url": "project:tools/gen-rocks.py",
+  "license": "Project original geometry",
+  "authors": {
+    "BREACH": "Fractured icosphere geometry, erosion, normals and LODs"
+  },
+  "atlas": "pbr/rock",
+  "bounds": [
+    [
+      -1.0,
+      -1.0,
+      -1.0
+    ],
+    [
+      1.0,
+      1.0,
+      1.0
+    ]
+  ],
+  "source_origin_m": [
+    0,
+    0,
+    0
+  ],
+  "lod_triangles": [
+    1280,
+    320,
+    80
+  ],
+  "lod_distances_m": [
+    0,
+    18,
+    40
+  ],
+  "lod_method": "independently sampled shared analytic fracture/erosion shape at three icosphere subdivisions",
+  "vertex_layout": "BMESH001 56-byte floats; wind weights zero; world triplanar UV intended",
+  "sha256": "f4ce41763180b34bb06d5b1b14d60995fbb8dc9e8680eb2cbf662c7ce014ee3f"
+}

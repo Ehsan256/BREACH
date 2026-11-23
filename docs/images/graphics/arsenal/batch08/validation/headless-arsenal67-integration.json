@@ -1,0 +1,108 @@
+﻿{
+    "EngineSHA256":  "C5E87FC92E62220F4135712C55C4F54C24CE08150F7C1970FBC27F562423E74B",
+    "Executable":  "D:\\Game\\BREACH\\build_depth\\Breach.exe",
+    "Environment":  "MW4_ARSENAL_EXPORT=D:\\Game\\BREACH\\build\\graphics-review\\arsenal-batch08\\native;",
+    "Priority":  "AboveNormal",
+    "ConfigBefore":  "# BREACH settings (edited by the in-game Settings menu; key_* are Windows virtual-key codes)\r\nsensitivity=1.000\r\ninvert_y=0\r\nfov=80.0\r\nviewmodel_fov=62.0\r\nviewmodel_preset=0\r\nviewmodel_x=0.000\r\nviewmodel_y=0.000\r\nviewmodel_z=0.000\r\nraw_input=1\r\nscope_sensitivity=1.00\r\nads_toggle=0\r\ncrouch_toggle=0\r\nsprint_toggle=0\r\ncamera_effects=1.00\r\nhud_scale=1.00\r\nhud_opacity=1.00\r\nrender_scale=1.00\r\nvolume_master=1.000\r\nvolume_sfx=1.000\r\nvolume_music=1.000\r\nvolume_voice=1.000\r\nquality=2\r\nauto_scale=1\r\nshow_fps=0\r\ncrosshair_style=0\r\ncrosshair_color=0\r\ncrosshair_size=1.00\r\ndamage_numbers=1\r\nauto_reload=1\r\nauto_upgrade=0\r\nprimary_weapon=-1\r\ncharacter_skin=0\r\nkey_forward=87\r\nkey_back=83\r\nkey_left=65\r\nkey_right=68\r\nkey_jump=32\r\nkey_crouch=17\r\nkey_sprint=16\r\nkey_reload=82\r\nkey_grenade=71\r\nkey_knife=86\r\nkey_fire=1\r\nkey_aim=2\r\nkey_weapon_menu=88\r\nkey_inspect=73\r\nkey_optic=66\r\nkey_suppressor=78\r\nkey_grip=72\r\nkey_grenade_type=89\r\nkey_signature=74\r\nkey_thermal=84\r\nkey_voice=75\r\nkey_throw_knife=67\r\nkey_rpg=220\r\nkey_squad_ping=4\r\nkey_coop_command=80\r\n",
+    "Results":  [
+                    {
+                        "Suite":  "reloadtest",
+                        "Arguments":  "--reloadtest --mute ",
+                        "StartedUtc":  "2026-11-16T20:01:10.0392389Z",
+                        "ElapsedSeconds":  4.02,
+                        "ExitCode":  1,
+                        "TimedOut":  false,
+                        "Success":  false,
+                        "Failure":  null,
+                        "Pass":  493,
+                        "Fail":  5,
+                        "FailureLines":  [
+                                             "[reloadtest] FAIL  arsenal: reload commits each magazine or shell exactly once and conserves ammunition  (weapon 62 empty 1 changes 1)",
+                                             "[reloadtest] FAIL  arsenal pistol: cycles the authored slide and ejects one matching case  (weapon 63 travel mm 10)",
+                                             "[reloadtest] FAIL  arsenal pistol: cycles the authored slide and ejects one matching case  (weapon 64 travel mm 9)",
+                                             "[reloadtest] FAIL  arsenal pistol: cycles the authored slide and ejects one matching case  (weapon 65 travel mm 12)",
+                                             "[reloadtest] FAIL  arsenal pistol: cycles the authored slide and ejects one matching case  (weapon 66 travel mm 10)"
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_depth\\headless-arsenal67-integration-reloadtest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "hands-test",
+                        "Arguments":  "--hands-test --mute ",
+                        "StartedUtc":  "2026-11-16T20:01:14.1199090Z",
+                        "ElapsedSeconds":  1.09,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  441,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_depth\\headless-arsenal67-integration-hands-test.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "armory-test",
+                        "Arguments":  "--armory-test --mute ",
+                        "StartedUtc":  "2026-11-16T20:01:15.2120909Z",
+                        "ElapsedSeconds":  4.17,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  180,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_depth\\headless-arsenal67-integration-armory-test.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "progtest",
+                        "Arguments":  "--progtest --mute ",
+                        "StartedUtc":  "2026-11-16T20:01:19.3788187Z",
+                        "ElapsedSeconds":  7.19,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  92,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_depth\\headless-arsenal67-integration-progtest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "graphicstest",
+                        "Arguments":  "--graphicstest --mute ",
+                        "StartedUtc":  "2026-11-16T20:01:26.5706036Z",
+                        "ElapsedSeconds":  5.57,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  84,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_depth\\headless-arsenal67-integration-graphicstest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    }
+                ]
+}

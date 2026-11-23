@@ -1,0 +1,199 @@
+﻿{
+    "EngineSHA256":  "07D650A5BF5D65BCD0FA2310C2DD9FB0A4271FF14AD1DFE3053A5B4EF2F26282",
+    "Executable":  "D:\\Game\\BREACH\\build_main_graphics_45\\Breach.exe",
+    "Environment":  "",
+    "Priority":  "AboveNormal",
+    "ConfigBefore":  null,
+    "Results":  [
+                    {
+                        "Suite":  "alltests",
+                        "Arguments":  "--alltests --mute ",
+                        "StartedUtc":  "2026-11-17T12:47:34.8529004Z",
+                        "ElapsedSeconds":  257.67,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  5686,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\headless-main-2504a7d-full-alltests.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "nettest",
+                        "Arguments":  "--nettest --mute ",
+                        "StartedUtc":  "2026-11-17T12:51:52.6110984Z",
+                        "ElapsedSeconds":  38.94,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  80,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\headless-main-2504a7d-full-nettest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "zombietest",
+                        "Arguments":  "--zombietest --mute ",
+                        "StartedUtc":  "2026-11-17T12:52:31.5509395Z",
+                        "ElapsedSeconds":  40.4,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  201,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\headless-main-2504a7d-full-zombietest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "rocket-riot-nettest",
+                        "Arguments":  "--rocket-riot-nettest --mute ",
+                        "StartedUtc":  "2026-11-17T12:53:11.9743684Z",
+                        "ElapsedSeconds":  26.62,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  37,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\headless-main-2504a7d-full-rocket-riot-nettest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "juggernaut-nettest",
+                        "Arguments":  "--juggernaut-nettest --mute ",
+                        "StartedUtc":  "2026-11-17T12:53:38.5962594Z",
+                        "ElapsedSeconds":  19.27,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  28,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\headless-main-2504a7d-full-juggernaut-nettest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "deagle-nettest",
+                        "Arguments":  "--deagle-nettest --mute ",
+                        "StartedUtc":  "2026-11-17T12:53:57.8700961Z",
+                        "ElapsedSeconds":  28.02,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  20,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\headless-main-2504a7d-full-deagle-nettest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "hunt-nettest",
+                        "Arguments":  "--hunt-nettest --mute ",
+                        "StartedUtc":  "2026-11-17T12:54:25.8965193Z",
+                        "ElapsedSeconds":  98.75,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  81,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\headless-main-2504a7d-full-hunt-nettest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "evolution-nettest",
+                        "Arguments":  "--evolution-nettest --mute ",
+                        "StartedUtc":  "2026-11-17T12:56:04.6533009Z",
+                        "ElapsedSeconds":  173.53,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  139,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\headless-main-2504a7d-full-evolution-nettest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "air-support-nettest",
+                        "Arguments":  "--air-support-nettest --mute ",
+                        "StartedUtc":  "2026-11-17T12:58:58.1873986Z",
+                        "ElapsedSeconds":  33.24,
+                        "ExitCode":  1,
+                        "TimedOut":  false,
+                        "Success":  false,
+                        "Failure":  null,
+                        "Pass":  24,
+                        "Fail":  1,
+                        "FailureLines":  [
+                                             "[airnet] FAIL respawn refills one marker with a new authoritative life"
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\headless-main-2504a7d-full-air-support-nettest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "rpg-test",
+                        "Arguments":  "--rpg-test --mute ",
+                        "StartedUtc":  "2026-11-17T12:59:31.4317203Z",
+                        "ElapsedSeconds":  0.1,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  27,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\headless-main-2504a7d-full-rpg-test.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    }
+                ]
+}

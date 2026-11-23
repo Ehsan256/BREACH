@@ -1,0 +1,12 @@
+{
+  "captures": 38,
+  "intentional_shader_exceptions": [
+    {
+      "capture": "d2-water-close",
+      "asset": "shaders/water.frag.glsl",
+      "intentional_bad_hash": "E57CCBD8043B002AACA1859031DA5C45FC4FB7A4EABAB56244E28BDC447F2D20",
+      "restored_hash": "25c8bfb3f40f737ef942433fe6881780897045c6a611c0509520e7ccdf8ffb85"
+    }
+  ],
+  "errors": []
+}

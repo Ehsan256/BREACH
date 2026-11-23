@@ -1,0 +1,54 @@
+{
+  "folder": "desert_sand",
+  "provider": "Poly Haven",
+  "asset": "dense_sand",
+  "url": "https://polyhaven.com/a/dense_sand",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-15",
+  "authors": {
+    "Dimitrios Savva": "All"
+  },
+  "physical_size_m": [
+    1.8,
+    1.8
+  ],
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dense_sand/dense_sand_diff_1k.jpg",
+      "md5": "1c3d2c1f41b24ea9133973f2dedd5fea",
+      "sha256": "0d2430c115167a2da3f60d60eb9ea2aa51e71472e2672f94c7f5df78342081ff"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dense_sand/dense_sand_nor_gl_1k.jpg",
+      "md5": "ade5aef220f7ad2904bf902ea02d003f",
+      "sha256": "776fe4f5008ee5043a709b0b63a9a7ec758f18ac5e62db65a0e99c04cc782617"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/dense_sand/dense_sand_arm_1k.png",
+      "md5": "b060cf4818e11feebc39515fbc0ab4d3",
+      "sha256": "2de75e30fded6789f3ad32bb9550ac5123dfdeee1f58e219cfc115d6342c17c8"
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dense_sand/dense_sand_disp_1k.jpg",
+      "md5": "b87dd37bcbb0299f34723a9a6c5a4b13",
+      "sha256": "d0bf37757e865513200b96d63cfb5357cd69c32ca48f4a5b7c8bc25f667cfc72"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "1K maps; +Y OpenGL normal; ORM=AO/roughness/metal; BC1 color+ORM / BC5 normal; full mip chain, linear-light color mips; DDS rows flipped; JPG/PNG fallback rows unchanged",
+  "runtime_sha256": {
+    "ao.jpg": "5ea7eaa951a2c8056ee87dc4824f7218df20d883a112d101a44e4830acdcb2a3",
+    "color.dds": "ddc85b20905570a0e0f282ae17b03f2ab5ef5b30cb2aa027ea7540f6bc83a19e",
+    "color.jpg": "dd68404b8eda411c938916a74a2f01b42094f18d37d02d38a40c2a664b444f22",
+    "height.jpg": "c1226e6a1899fd1ec4657eab5e97db039efc9cedd375bd05c19021656b983412",
+    "normal.dds": "0a46e3e830adde64e51aec1a4143b8a8f693e1493168b242f43ae6969eaa96f1",
+    "normal.jpg": "e47e90efb8d5b0b95b7d97e4644644b97b88a4ca09e93e9a09ff3ac37589b130",
+    "orm.dds": "35ef6ee722626ae1926bd1009c7c8f02774a6462659031602ba6900d012fcc8c",
+    "orm.png": "421037bca4b5fc3f62699150cc89078af39a64bb988a23e1c5eb6f6d43a50520",
+    "rough.jpg": "1caeda2a233420b0654569d2efaf8f1f80edc8b77fba7b707ecd1822d5daadb2"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "name": "column_cactus_01",
+  "file": "models/plants/column_cactus_01.bmesh",
+  "source_url": "project:tools/prepare-cacti.py",
+  "license": "Project original geometry",
+  "authors": {
+    "BREACH": "Ribbed stems, curved arms, taper caps, near-range spines and three LODs"
+  },
+  "atlas": "foliage/cactus_001",
+  "bounds": [
+    [
+      -0.7618967890739441,
+      -0.003752306569367647,
+      -0.22779452800750732
+    ],
+    [
+      0.76341712474823,
+      2.4000000953674316,
+      0.23414547741413116
+    ]
+  ],
+  "source_origin_m": [
+    0,
+    0,
+    0
+  ],
+  "lod_triangles": [
+    6170,
+    1600,
+    620
+  ],
+  "lod_distances_m": [
+    0,
+    18,
+    40
+  ],
+  "lod_method": "shared analytic stem/arm profiles, thinner ring/perimeter sampling; spines only LOD0",
+  "vertex_layout": "BMESH001 56-byte floats; zero wind; opaque one-sided skin and spines; UV V downward",
+  "sha256": "f5d57be6a51220893328944d9be9da039cab7cb0b3255fa5e62d83bac45cb99d"
+}

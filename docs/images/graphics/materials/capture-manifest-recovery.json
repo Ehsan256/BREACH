@@ -1,0 +1,7 @@
+{
+  "reason": "Flatten nested PowerShell ConvertFrom-Json array wrappers; preserve all existing capture records without rerendering or changing their fields.",
+  "original_sha256": "43b390c702953634b1a5f66432892816ea4462272d2ea3c8f0085812df246bed",
+  "recovered_sha256": "e361bc1732f48e242cca568602bac56f31d62d5361f135a1c5462ae6511d339e",
+  "records": 54,
+  "all_existing_pngs_covered": true
+}

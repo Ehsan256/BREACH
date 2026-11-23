@@ -1,0 +1,15 @@
+{
+  "screenshots": 1,
+  "records": [
+    {
+      "file": "gfx-d2-dead-mid-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "bc917f0d2eb56f8ffd71c9a67fb6317eb8cf3773e6c89e0a00d896c20feb57f2",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    }
+  ],
+  "errors": []
+}

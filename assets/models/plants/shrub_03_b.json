@@ -1,0 +1,41 @@
+{
+  "bounds": [
+    [
+      -0.09215152263641357,
+      0.0,
+      -0.06128007918596268
+    ],
+    [
+      0.09215152263641357,
+      0.35250383615493774,
+      0.06128007918596268
+    ]
+  ],
+  "source_origin_m": [
+    0.45717406272888184,
+    -0.0008460530661977828,
+    -0.0008299518376588821
+  ],
+  "lod_triangles": [
+    2134,
+    1416,
+    720
+  ],
+  "lod_distances_m": [
+    0,
+    18,
+    40
+  ],
+  "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+  "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+  "sha256": "4fc789ed89e5afb1a696a3ee70feb724d58a049520485c5c759f3584cbe3ec42",
+  "name": "shrub_03_b",
+  "file": "models/plants/shrub_03_b.bmesh",
+  "source_url": "https://polyhaven.com/a/shrub_03",
+  "license": "CC0-1.0",
+  "authors": {
+    "Rico Cilliers": "All"
+  },
+  "atlas": "foliage/shrub_03",
+  "source_gltf_sha256": "b76d7c14bc027e834e82d3f984c32b5d060e62908aa90ff9420a637ca253a8ea"
+}

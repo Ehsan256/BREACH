@@ -1,0 +1,42 @@
+{
+  "screenshots": 4,
+  "records": [
+    {
+      "file": "gfx-d2-fort-low.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "40a63b88b541ba5da58f67378eac92062b662588cdb669e61562f0178b28e2c3",
+      "engine_sha256": "C9BC2F63A668136302139B5A449C29AD4AD6B38759A652BCABB923E2155D402D"
+    },
+    {
+      "file": "gfx-d2-fort-medium.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "0c7318acdf0d4fb05c80e671a3afb5d890b30cf15771b827945c8b352d502938",
+      "engine_sha256": "C9BC2F63A668136302139B5A449C29AD4AD6B38759A652BCABB923E2155D402D"
+    },
+    {
+      "file": "gfx-d2-fort-high.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "abf38c15528e2a6d19dc37806d332cad712d862103216362921947b2d6ee5b51",
+      "engine_sha256": "C9BC2F63A668136302139B5A449C29AD4AD6B38759A652BCABB923E2155D402D"
+    },
+    {
+      "file": "gfx-d2-fort-ultra.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "1c1f098032a6ae411be9ae86e672d5757f14f424fc0e3db537328d81c8d29070",
+      "engine_sha256": "C9BC2F63A668136302139B5A449C29AD4AD6B38759A652BCABB923E2155D402D"
+    }
+  ],
+  "errors": []
+}

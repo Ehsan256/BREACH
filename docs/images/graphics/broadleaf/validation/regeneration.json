@@ -1,0 +1,20 @@
+{
+  "verified_files": 15,
+  "sha256": {
+    "assets/foliage/broadleaf_leaves/color.dds": "149860fc2f887ac7b3cba9ba0b8f5388ebabe78ad978d3bfb3de9b934c856fb6",
+    "assets/foliage/broadleaf_leaves/color.png": "7bc21d72c59e7e8fdf2dec9c21045fff97fc7f12757637a3691ca58f19e17b6f",
+    "assets/foliage/broadleaf_leaves/LICENSES.txt": "286cf8e64b93b019fb49e03176895239059ddbd0079050ef105ff61185c6b10c",
+    "assets/foliage/broadleaf_leaves/normal.dds": "f7e788d58cd9a37dd74af83fa82691e4bc2db64b12214a951b66820a7a85b3cb",
+    "assets/foliage/broadleaf_leaves/normal.jpg": "9c67bacb9ec0c97bf83d8d91fc9e844253969597443be2f304907378b95ab27c",
+    "assets/foliage/broadleaf_leaves/orm.dds": "e17d72d7ef47693afd0ac05e8cc9f9e359119a38337d707dd924b43c7b75d3f0",
+    "assets/foliage/broadleaf_leaves/orm.png": "c59ce5fe4c6d0af302fb194512cc19b677da5143c5f744b9a53d5d7b84628d92",
+    "assets/foliage/broadleaf_leaves/sources.json": "e548e6205cdcd85b40268eb3378fb2a195f39937eb7f19cdf98eb86775237aec",
+    "assets/foliage/sources.json": "b01c95aaac6f96248ec6190532c5ac8b4b5250fa9783df2d6dc9b7a6022c5a9d",
+    "assets/models/LICENSES.txt": "87eb415367b594b2c181b180a7b66da83e52898e67eec92851b8527e6bffa0d6",
+    "assets/models/manifest.json": "0292b344e8802d2f060663ec5aea4d2191e1da4a503d9ebee1b444633bf031f7",
+    "assets/models/plants/broadleaf_tree_1.bmesh": "9eed6c6cce2ab714783b8edf00074087cc36bce5d826f194f849982058cbcbfd",
+    "assets/models/plants/broadleaf_tree_1.json": "ffa3fdd62b2514742e71ab7046089f82e771ae33f96fa4a17aa8a7e5df4d92b8",
+    "assets/models/plants/broadleaf_tree_2.bmesh": "e5c2ec489a9e3a4579d38b6471805aaeab3de3e07ce72c5359aa550b3cc341d0",
+    "assets/models/plants/broadleaf_tree_2.json": "9dd79e8e690aa95f8c64f1d239a0933e84c018ac9e6b237d86774cbbfec698ad"
+  }
+}

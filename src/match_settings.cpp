@@ -17,6 +17,7 @@ template <size_t N> int nearest(const int (&a)[N], int v) {
 }
 
 void Config::clamp() {
+    if(evolutionGunsPerRotation!=30&&evolutionGunsPerRotation!=40)evolutionGunsPerRotation=20;
     maxPlayers = std::max(PLAYERS_MIN, std::min(PLAYERS_MAX, maxPlayers));
     roundSeconds = roundSeconds <= 0 ? 0 : ROUND_PRESETS[roundPresetIndex(roundSeconds)];
     freezeSeconds = freezeSeconds < 0 ? -1 : FREEZE_PRESETS[freezePresetIndex(freezeSeconds)];
@@ -24,7 +25,7 @@ void Config::clamp() {
 }
 bool Config::operator==(const Config& o) const {
     return maxPlayers == o.maxPlayers && roundSeconds == o.roundSeconds && freezeSeconds == o.freezeSeconds && friendlyFire == o.friendlyFire &&
-           infiniteAmmo == o.infiniteAmmo && evolutionChaos == o.evolutionChaos && infiniteWarmup == o.infiniteWarmup && autoBalance == o.autoBalance &&
+           infiniteAmmo == o.infiniteAmmo && evolutionChaos == o.evolutionChaos && evolutionGunsPerRotation==o.evolutionGunsPerRotation && infiniteWarmup == o.infiniteWarmup && autoBalance == o.autoBalance &&
            allowTeamSwitch == o.allowTeamSwitch && cheats == o.cheats && godMode == o.godMode;
 }
 

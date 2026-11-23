@@ -1,0 +1,151 @@
+{
+  "runtime_equal": true,
+  "original": {
+    "file": "build_depth\\mw4_engine.dll",
+    "sha256": "04d4109bd1a264fe496c0c9e9adbb307abfbe428f082007ca05a112c397a77f7",
+    "debug_stripped": false,
+    "header": {
+      "machine": 34404,
+      "flags": 8230,
+      "entrypoint": 4624,
+      "image_base": 13158514688,
+      "dll_characteristics": 352
+    },
+    "sections": {
+      ".text": {
+        "virtual_address": 4096,
+        "virtual_bytes": 11575376,
+        "flags": 1610612768,
+        "sha256": "5c8e50ca3e1b07ed24ffd3534a16fbffa2227f0ff0d49d864c34c249beeac1e0"
+      },
+      ".data": {
+        "virtual_address": 11583488,
+        "virtual_bytes": 155040,
+        "flags": 3221225536,
+        "sha256": "78c8cf9b7c885c9bb39bcf11f86266891cac957c3fe6fb7d6c57191d18b4823e"
+      },
+      ".rdata": {
+        "virtual_address": 11739136,
+        "virtual_bytes": 1026632,
+        "flags": 1073741888,
+        "sha256": "4cf273b2df5b80f9623ff2713cd7eafde4cbe14bc418afd3ff72c404db76559b"
+      },
+      ".pdata": {
+        "virtual_address": 12767232,
+        "virtual_bytes": 141780,
+        "flags": 1073741888,
+        "sha256": "1182c71aea07eac36c16d211f01c53c43460fd6aee95a78cf48e5855ab3c5bd1"
+      },
+      ".xdata": {
+        "virtual_address": 12910592,
+        "virtual_bytes": 393388,
+        "flags": 1073741888,
+        "sha256": "9f58297597c582c7853a3d8cb351e3c7e5c869e401d4c1b70346f9f8e863c2e1"
+      },
+      ".bss": {
+        "virtual_address": 13307904,
+        "virtual_bytes": 107136,
+        "flags": 3221225600,
+        "sha256": "60797dba29aa6d002cc02422db4301d01cc7e03141bff11aca61f2819a631a68"
+      },
+      ".edata": {
+        "virtual_address": 13418496,
+        "virtual_bytes": 73,
+        "flags": 1073741888,
+        "sha256": "937c3556b10b423af6a16b1d672b9a7f61e06dac5b54d0617decf023b63a42f5"
+      },
+      ".idata": {
+        "virtual_address": 13422592,
+        "virtual_bytes": 12140,
+        "flags": 1073741888,
+        "sha256": "64638b65fe52c1622dc41e82bddc85240ec48cb9824cc4e9510e27c443952dd1"
+      },
+      ".tls": {
+        "virtual_address": 13434880,
+        "virtual_bytes": 120,
+        "flags": 3221225536,
+        "sha256": "6edd9f6f9cc92cded36e6c4a580933f9c9f1b90562b46903b806f21902a1a54f"
+      },
+      ".reloc": {
+        "virtual_address": 13438976,
+        "virtual_bytes": 14284,
+        "flags": 1107296320,
+        "sha256": "21c57910d6921e42a6690b9f2115881b09bd2c0bdd04c2993b70c5fae8a49f17"
+      }
+    }
+  },
+  "copy": {
+    "file": "build_vegetation\\mw4_engine.dll",
+    "sha256": "c8a0bae6a806db96b4fb956005d55d3c4eb7a4fb182822ae303c77218cb32837",
+    "debug_stripped": true,
+    "header": {
+      "machine": 34404,
+      "flags": 8230,
+      "entrypoint": 4624,
+      "image_base": 13158514688,
+      "dll_characteristics": 352
+    },
+    "sections": {
+      ".text": {
+        "virtual_address": 4096,
+        "virtual_bytes": 11575376,
+        "flags": 1610612768,
+        "sha256": "5c8e50ca3e1b07ed24ffd3534a16fbffa2227f0ff0d49d864c34c249beeac1e0"
+      },
+      ".data": {
+        "virtual_address": 11583488,
+        "virtual_bytes": 155040,
+        "flags": 3221225536,
+        "sha256": "78c8cf9b7c885c9bb39bcf11f86266891cac957c3fe6fb7d6c57191d18b4823e"
+      },
+      ".rdata": {
+        "virtual_address": 11739136,
+        "virtual_bytes": 1026632,
+        "flags": 1073741888,
+        "sha256": "4cf273b2df5b80f9623ff2713cd7eafde4cbe14bc418afd3ff72c404db76559b"
+      },
+      ".pdata": {
+        "virtual_address": 12767232,
+        "virtual_bytes": 141780,
+        "flags": 1073741888,
+        "sha256": "1182c71aea07eac36c16d211f01c53c43460fd6aee95a78cf48e5855ab3c5bd1"
+      },
+      ".xdata": {
+        "virtual_address": 12910592,
+        "virtual_bytes": 393388,
+        "flags": 1073741888,
+        "sha256": "9f58297597c582c7853a3d8cb351e3c7e5c869e401d4c1b70346f9f8e863c2e1"
+      },
+      ".bss": {
+        "virtual_address": 13307904,
+        "virtual_bytes": 107136,
+        "flags": 3221225600,
+        "sha256": "60797dba29aa6d002cc02422db4301d01cc7e03141bff11aca61f2819a631a68"
+      },
+      ".edata": {
+        "virtual_address": 13418496,
+        "virtual_bytes": 73,
+        "flags": 1073741888,
+        "sha256": "937c3556b10b423af6a16b1d672b9a7f61e06dac5b54d0617decf023b63a42f5"
+      },
+      ".idata": {
+        "virtual_address": 13422592,
+        "virtual_bytes": 12140,
+        "flags": 1073741888,
+        "sha256": "64638b65fe52c1622dc41e82bddc85240ec48cb9824cc4e9510e27c443952dd1"
+      },
+      ".tls": {
+        "virtual_address": 13434880,
+        "virtual_bytes": 120,
+        "flags": 3221225536,
+        "sha256": "6edd9f6f9cc92cded36e6c4a580933f9c9f1b90562b46903b806f21902a1a54f"
+      },
+      ".reloc": {
+        "virtual_address": 13438976,
+        "virtual_bytes": 14284,
+        "flags": 1107296320,
+        "sha256": "21c57910d6921e42a6690b9f2115881b09bd2c0bdd04c2993b70c5fae8a49f17"
+      }
+    }
+  }
+}

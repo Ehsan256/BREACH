@@ -1,0 +1,22 @@
+Development build: build_depth, build/terrain-final-build.log (copied as build.log).
+Frozen runtime: build_terrain_rocks, debug symbols stripped after a byte-for-byte
+runtime section/header comparison; see runtime-copy.json and source-inputs.json.
+
+--alltests --mute: exit 0, 47 suites, 4,364 PASS lines, 0 FAIL, 227.72 seconds.
+--graphicstest: 54 checks (including 11 terrain, 3 material-array and 8 retained
+vegetation/rigid proxy checks); included in the full runner above.
+Targeted --stairtest: exit 0, 130 PASS, 0 FAIL.
+Targeted --ballistic-cover-test: exit 0, 142 PASS, 0 FAIL.
+Native static-model reader: 62 files, 0 errors.
+Asset provenance/payload/generated-shader validator: 300 payloads, 0 errors.
+Capture validator: 32 screenshot/log/manifest records, 0 errors.
+Final full serial benchmark sweep: 20 rows, no concurrent Breach instances.
+Additional full five-map HIGH native/enabled sequences: 10 rows, retained.
+
+--maptest is a separate generic audit, not a suite in --alltests. Its six
+failures on maps 25/26 reproduce with the frozen pre-change sky/IBL binary.
+Both complete raw logs are retained. No assertion was weakened.
+
+Intentional terrain shader failure is confined to frozen review assets. The
+native fallback renders, then the shader is restored byte-for-byte. The error
+log and capture-time shader fingerprint are expected evidence for that case.

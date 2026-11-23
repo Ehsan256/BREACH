@@ -10,6 +10,8 @@
 #include <vector>
 #include <cmath>
 #include <algorithm>
+#include <map>
+#include <tuple>
 
 void logLine(const char* fmt, ...);
 
@@ -36,6 +38,8 @@ struct SideData {
     std::vector<uint8_t> b0, b1;
     std::vector<float> w1;          // weight of the second bone (the first gets 1 - w1)
     std::vector<Vertex> out;
+    std::vector<uint32_t> cuffIndices, normalGroup;
+    std::vector<Vec3> cuffNormals;
     Mesh mesh;
     HandPose last{};
     bool posed=false;
@@ -119,6 +123,20 @@ void buildSide(int side,bool upload=true) {
 
     S.rest = mb.vertices;
     S.out = mb.vertices;
+    S.cuffIndices.clear();S.normalGroup.clear();
+    std::map<std::tuple<float,float,float>,uint32_t> normalGroups;
+    for(const auto& vertex:S.rest) {
+        const auto key=std::make_tuple(vertex.pos.x,vertex.pos.y,vertex.pos.z);
+        const auto found=normalGroups.emplace(key,uint32_t(normalGroups.size()));
+        S.normalGroup.push_back(found.first->second);
+    }
+    S.cuffNormals.resize(normalGroups.size());
+    for(size_t i=0;i+2<mb.indices.size();i+=3) {
+        const auto a=mb.indices[i],b=mb.indices[i+1],c=mb.indices[i+2];
+        if(S.rest[a].pos.y<0||S.rest[b].pos.y<0||S.rest[c].pos.y<0) {
+            S.cuffIndices.push_back(a);S.cuffIndices.push_back(b);S.cuffIndices.push_back(c);
+        }
+    }
     float cuffEnd=0;for(const auto& v:S.rest)cuffEnd=std::max(cuffEnd,-v.pos.y);
     S.cuffLength=std::max(.025f,cuffEnd-.003f);
     logLine("hand glove side %d: %d verts, %d tris", side, (int)mb.vertices.size(), (int)mb.indices.size() / 3);
@@ -179,30 +197,61 @@ HandPose fitViewTrigger(const HandPose& rest,const Vec3& target) {
     best.indexSplay=splay-baseSplay;return best;
 }
 
+namespace {
+// Extra rings are spent at the sewn cuff and articular crease, not uniformly
+// along a featureless tube. Distances are measured from the wrist on the bones.
+constexpr float SLEEVE_STATIONS[] = {
+    0,.008f,.016f,.024f,.032f,.040f,.048f,.056f,.066f,.080f,
+    .098f,.118f,.140f,.163f,.187f,.210f,.230f,.248f,.260f,.270f,
+    .280f,.289f,.297f,.304f,.310f,.316f,.323f,.331f,.340f,.350f,
+    .360f,.372f,.388f,.408f,.430f,.452f,.474f,.496f,.518f,.540f,
+    .560f,.578f,.594f,.607f,.617f,.625f,.632f,.637f,.640f
+};
+constexpr int SLEEVE_RINGS=sizeof(SLEEVE_STATIONS)/sizeof(SLEEVE_STATIONS[0]);
+float bell(float v,float center,float width) { const float x=(v-center)/width;return std::exp(-x*x); }
+struct SleeveSection { float t,width,depth; };
+constexpr SleeveSection SLEEVE_SECTIONS[] = {
+    {0,.0195f,.0155f},{.040f,.021f,.0165f},{.064f,.025f,.0195f},
+    {.110f,.031f,.024f},{.180f,.041f,.030f},{.225f,.044f,.033f},
+    {.275f,.039f,.031f},{.310f,.039f,.031f},{.355f,.042f,.035f},
+    {.420f,.051f,.043f},{.500f,.058f,.046f},{.590f,.063f,.050f},
+    {.640f,.066f,.052f}
+};
+}
+int viewArmSleeveRingCount() { return SLEEVE_RINGS; }
+float viewArmSleeveStation(int ring) { return SLEEVE_STATIONS[clampInt(ring,0,SLEEVE_RINGS-1)]; }
 static void buildSleeveRest(MeshBuilder& mb) {
-    std::vector<Ring> rings;
-    for(int i=0;i<=48;i++) {
-        float t=i*.64f/48;
-        // A fitted woven sleeve, rather than a uniformly inflated tube. The
-        // cloth opens gradually from its sewn cuff into the forearm and has
-        // enough elbow ease without ballooning either limb segment.
-        float r=t<.055f?lerpf(.020f,.026f,t/.055f):t<.17f?lerpf(.026f,.039f,(t-.055f)/.115f):t<.31f?lerpf(.039f,.037f,(t-.17f)/.14f):lerpf(.037f,.054f,(t-.31f)/.33f);
-        r*=tacticalHandsVariant()==3?.91f:tacticalHandsVariant()==2?1.025f:1.f;
-        const float depth=lerpf(.76f,.88f,smoothstepf(.055f,.13f,t));
-        Ring v;v.c={0,-t,0};v.u={1,0,0};v.v={0,0,1};v.a=r;v.b=r*depth;v.n=2.25f;v.shade=t<.025f?.65f:1.f;
-        rings.push_back(v);
+    std::vector<Ring> rings;rings.reserve(SLEEVE_RINGS);
+    const float fit=tacticalHandsVariant()==3?.91f:tacticalHandsVariant()==2?1.025f:1.f;
+    for(float t:SLEEVE_STATIONS) {
+        int k=0;while(k+2<int(sizeof(SLEEVE_SECTIONS)/sizeof(SLEEVE_SECTIONS[0]))&&t>SLEEVE_SECTIONS[k+1].t)++k;
+        const auto& a=SLEEVE_SECTIONS[k];const auto& b=SLEEVE_SECTIONS[k+1];
+        const float w=smoothstepf(a.t,b.t,t);
+        Ring ring;ring.c={0,-t,0};ring.u={1,0,0};ring.v={0,0,1};
+        ring.a=lerpf(a.width,b.width,w)*fit;ring.b=lerpf(a.depth,b.depth,w)*fit;
+        // An ulna-side plane and broad extensor surface read as a forearm
+        // under woven cloth. The cuff is flat across the wrist, not round.
+        ring.n=lerpf(2.7f,2.25f,smoothstepf(.045f,.14f,t));
+        ring.shade=t<.025f?.65f:1.f;rings.push_back(ring);
     }
-    const size_t start=mb.vertices.size(),ringWidth=dseg(24)+1;loftRings(mb,rings,24,{1,1,1},.30f,false,false);
-    for(size_t i=start;i<mb.vertices.size();++i){
-        auto& v=mb.vertices[i];const float around=float((i-start)%ringWidth)/(ringWidth-1),a=around*2*PI,t=-v.pos.y;
-        // Shallow, asymmetric fabric gathers and a longitudinal sewn seam.
-        // These are millimetres of cloth relief, not rings of swollen muscle.
-        const float cuffBand=.0013f*std::exp(-std::pow((t-.066f)/.008f,2));
-        const float cuffFold=.0009f*std::exp(-std::pow((t-.09f)/.025f,2))*std::sin(t*155+1.5f*std::sin(a));
-        const float elbowFold=.0011f*std::exp(-std::pow((t-.31f)/.055f,2))*std::sin(t*138+2*std::sin(a));
-        const float seam=.0008f*std::pow(std::max(0.f,std::cos(a-.48f)),32)*smoothstepf(.06f,.11f,t);
-        const float radial=std::sqrt(v.pos.x*v.pos.x+v.pos.z*v.pos.z),relief=cuffBand+cuffFold+elbowFold+seam;
-        if(radial>.001f){v.pos.x*=1+relief/radial;v.pos.z*=1+relief/radial;}
+    const size_t start=mb.vertices.size(),ringWidth=dseg(24)+1;
+    loftRings(mb,rings,24,{1,1,1},.30f,false,false);
+    for(size_t i=start;i<mb.vertices.size();++i) {
+        auto& v=mb.vertices[i];const float around=float((i-start)%ringWidth)/(ringWidth-1),angle=around*2*PI,t=-v.pos.y;
+        const float c=std::cos(angle),sn=std::sin(angle);
+        const float fore=bell(t,.215f,.073f),upper=bell(t,.49f,.11f);
+        // Broad asymmetric brachioradialis / extensor mass and triceps plane;
+        // these alter the silhouette before any material or normal map is used.
+        const float muscle=.0028f*fore*std::pow(std::max(0.f,std::cos(angle-.55f)),4)
+                         +.0021f*upper*std::cos(3*angle+.4f);
+        const float cuffBand=.0012f*bell(t,.066f,.007f);
+        const float gathers=.0011f*bell(t,.092f,.030f)*std::sin(t*145+1.1f*sn);
+        const float seam=.0011f*std::pow(std::max(0.f,std::cos(angle-2.35f)),32)*smoothstepf(.055f,.085f,t);
+        // The outer longitudinal seam and sparse oblique folds interrupt the
+        // plastic highlight without making a stack of circumferential rings.
+        const float drape=.0013f*upper*std::sin(t*67+2.2f*sn)*(.35f+.65f*c*c);
+        const float relief=muscle+cuffBand+gathers+seam+drape;
+        v.pos.x+=c*relief;v.pos.z+=sn*relief;
         v.uv.x=(8.5f+around*495)/1024;v.uv.y=(520.5f+clampf(t/.64f,0,1)*495)/1024;
     }
 }
@@ -248,28 +297,52 @@ static void skinGlove(int side,const HandPose& p) {
             nn = normalize(nn * (1.0f - w) + m1.transformDir(rn) * w);
         }
         if(rp.y<0&&g_cuff[side].angle>.000001f) {
-            // The original glove's cuff crosses the actual wrist joint. Bend
-            // that cuff into the forearm, leaving every palm/finger vertex
-            // (rest Y>=0) exactly where its established rig put it.
-            const auto& cuff=g_cuff[side];const float u=clampf(-rp.y/S.cuffLength,0,1);
-            // Mostly uniform bend rate avoids concentrating the fold at the
-            // middle of a short cuff. Ease both ends to preserve tangent
-            // continuity with the palm and the straight forearm.
-            constexpr float edge=.08f;
-            const float blend=u<edge?u*u/(2*edge*(1-edge)):u>1-edge?1-(1-u)*(1-u)/(2*edge*(1-edge)):(u-edge*.5f)/(1-edge);
-            const float angle=cuff.angle*blend;
-            const float derivative=u>0&&u<1?-std::min(1.f,std::min(u,1-u)/edge)/((1-edge)*S.cuffLength):0;
-            const Vec3 jacobian=cross(cuff.axis,pp)*(cuff.angle*derivative);
-            const float determinant=1+jacobian.y;
-            if(std::fabs(determinant)>.00001f)nn.y-=dot(jacobian,nn)/determinant;
-            auto rotate=[&](const Vec3& v){return v*std::cos(angle)+cross(cuff.axis,v)*std::sin(angle)+cuff.axis*dot(cuff.axis,v)*(1-std::cos(angle));};
-            pp=rotate(pp);nn=normalize(rotate(nn));
+            const auto& cuff=g_cuff[side];
+            auto bend=[&](const Vec3& point,float restY) {
+                const float u=clampf(-restY/S.cuffLength,0,1);
+                constexpr float edge=.08f;
+                const float weight=u<edge?u*u/(2*edge*(1-edge)):u>1-edge?1-(1-u)*(1-u)/(2*edge*(1-edge)):(u-edge*.5f)/(1-edge);
+                const float angle=cuff.angle*weight;
+                return point*std::cos(angle)+cross(cuff.axis,point)*std::sin(angle)+cuff.axis*dot(cuff.axis,point)*(1-std::cos(angle));
+            };
+            if(rp.y<=-S.cuffLength)pp=bend(pp,rp.y);
+            else {
+                // The authored marching-cubes sculpt has very thin triangles
+                // on a 2.8mm cage (build_tactical_hands.py). Sampling a curved
+                // map independently at their vertices can turn these slivers
+                // over even when the continuous deformation is invertible.
+                // Interpolate deformed cage rows instead; the rest topology,
+                // palm and every finger vertex remain exactly the same.
+                constexpr float cageOrigin=-.070f,cageStep=.0028f;
+                const float lo=cageOrigin+std::floor((rp.y-cageOrigin)/cageStep)*cageStep;
+                const float hi=lo+cageStep,weight=clampf((rp.y-lo)/cageStep,0,1);
+                Vec3 a=pp,b=pp;a.y+=lo-rp.y;b.y+=hi-rp.y;
+                pp=lerp(bend(a,lo),bend(b,hi),weight);
+            }
         }
         S.out[i].pos = pp;
         S.out[i].normal = nn;
         S.out[i].uv = S.rest[i].uv;
         S.out[i].color = S.rest[i].color;
     }
+    if(g_cuff[side].angle>.000001f) {
+        std::fill(S.cuffNormals.begin(),S.cuffNormals.end(),Vec3());
+        for(size_t i=0;i+2<S.cuffIndices.size();i+=3) {
+            const auto a=S.cuffIndices[i],b=S.cuffIndices[i+1],c=S.cuffIndices[i+2];
+            const Vec3 normal=cross(S.out[b].pos-S.out[a].pos,S.out[c].pos-S.out[a].pos);
+            S.cuffNormals[S.normalGroup[a]]+=normal;
+            S.cuffNormals[S.normalGroup[b]]+=normal;
+            S.cuffNormals[S.normalGroup[c]]+=normal;
+        }
+        // Weld normal sums across material islands; only cuff normals change.
+        // A smooth analytic normal is not a valid substitute for the actual
+        // bent triangle normal on the narrow cloth folds at this resolution.
+        for(size_t i=0;i<n;++i)if(S.rest[i].pos.y<0) {
+            const Vec3 normal=S.cuffNormals[S.normalGroup[i]];
+            if(length2(normal)>1.e-20f)S.out[i].normal=normalize(normal);
+        }
+    }
+
 }
 
 HandLandmarks viewHandLandmarks(int side,const HandPose& p,const Mat4& wrist) {
@@ -322,117 +395,265 @@ GLuint viewHandArmNormal(){return tacticalHandsTexture(1);}
 GLuint viewHandRoughTex(){return tacticalHandsTexture(2);}
 float viewHandFingerLength(int,int digit,int segment){digit=clampInt(digit,0,4);segment=clampInt(segment,0,2);return digit?DIGITS[digit-1].len[segment]:THUMB_LEN[segment];}
 
-// Fixed human dimensions. A bounded clavicle reach is allowed, but changing
-// gun scale / FOV / ADS never changes arm length. Invalid targets are reported
-// and clamped instead of stretching the forearm or teleporting the shoulder.
-ViewArmRig solveViewArm(int side,const Mat4& hand) {
-    ViewArmRig r;float sign=side==0?1.f:-1.f;
-    r.wrist=r.requestedWrist=hand.transformPoint({});r.shoulder={sign*.23f,-.38f,.10f};
-    Vec3 d=r.wrist-r.shoulder;float dist=length(d);Vec3 axis=dist>.0001f?d/dist:Vec3(0,0,-1);
-    float reach=r.forearm+r.upper-.018f;
-    r.protraction=clampf(dist-reach,0,.22f);r.shoulder+=axis*r.protraction;dist-=r.protraction;
-    if(dist>reach){r.reachError=dist-reach;dist=reach;r.wrist=r.shoulder+axis*dist;}
-    if(dist<.065f){r.reachError=.065f-dist;dist=.065f;r.wrist=r.shoulder+axis*dist;}
-    Vec3 pole={sign*.64f,-1.f,.18f};pole-=axis*dot(pole,axis);
-    if(length2(pole)<.0001f){pole=cross(axis,Vec3(1,0,0));if(length2(pole)<.0001f)pole=cross(axis,Vec3(0,0,1));}
-    pole=normalize(pole);const float along=(r.upper*r.upper-r.forearm*r.forearm+dist*dist)/(2*dist);
-    const Vec3 circle=r.shoulder+axis*along;const float radius=std::sqrt(std::max(0.f,r.upper*r.upper-along*along));
-    const Vec3 handY=normalize(hand.transformDir({0,1,0}));
-    if(radius>.00001f) {
-        // Select on the exact two-bone circle. Penalize actual anatomical
-        // problems, not an arbitrary angular cone: a back/down elbow may need
-        // a large swivel without becoming a high or cross-body elbow.
-        const Vec3 lateral=cross(axis,pole);
-        const float highLimit=clampf(r.wrist.y-.025f,-.28f,-.12f);
-        auto cost=[&](float angle) {
-            const Vec3 candidate=circle+(pole*std::cos(angle)+lateral*std::sin(angle))*radius;
-            const float wrist=1-clampf(dot((r.wrist-candidate)/r.forearm,handY),-1,1);
-            const float high=std::max(0.f,(candidate.y-highLimit)/.10f);
-            const float across=std::max(0.f,(-sign*candidate.x-.025f)/.10f);
-            const float forward=std::max(0.f,(r.wrist.z+.06f-candidate.z)/.10f);
-            return 3*wrist*wrist+1.5f*high*high+2*across*across+forward*forward+.02f*(1-std::cos(angle));
-        };
-        constexpr int steps=32;const float step=2*PI/steps;float best=0,bestCost=cost(0);
-        for(int i=0;i<steps;++i){const float angle=-PI+i*step,c=cost(angle);if(c<bestCost){bestCost=c;best=angle;}}
-        float lo=best-step,hi=best+step;
-        for(int i=0;i<18;++i){const float a=lo+(hi-lo)/3,b=hi-(hi-lo)/3;if(cost(a)<cost(b))hi=b;else lo=a;}
-        const float angle=(lo+hi)*.5f;pole=normalize(pole*std::cos(angle)+lateral*std::sin(angle));
+namespace {
+Vec3 armTurn(const Vec3& v,const Vec3& axis,float angle) {
+    return v*std::cos(angle)+cross(axis,v)*std::sin(angle)+axis*dot(axis,v)*(1-std::cos(angle));
+}
+Vec3 armSwing(const Vec3& v,const Vec3& from,const Vec3& to,const Vec3& fallback) {
+    const Vec3 axis=cross(from,to);const float sine=length(axis),cosine=clampf(dot(from,to),-1,1);
+    if(sine>.00001f)return armTurn(v,axis/sine,std::atan2(sine,cosine));
+    return cosine<0?armTurn(v,fallback,PI):v;
+}
+Vec3 bodyElbow(int side,const Vec3& axis,const Vec3& center,float radius,const Vec3& pole) {
+    if(radius<.00001f)return center;
+    const float sign=side==0?1.f:-1.f;
+    const Vec3 tangent=cross(axis,pole);
+    struct Plane { float a,b,c; };
+    // Clip the exact two-bone elbow circle against torso-space planes. This
+    // depends only on the wrist position and body, never glove orientation.
+    // A small margin keeps skin and numerical noise below the eye line and
+    // on the arm's own side of the chest.
+    const Plane planes[]={{radius*pole.y,radius*tangent.y,-.106f-center.y},
+                          {-sign*radius*pole.x,-sign*radius*tangent.x,.034f+sign*center.x}};
+    float candidates[7]={0};int count=1;
+    for(const auto& plane:planes) {
+        const float amplitude=std::sqrt(plane.a*plane.a+plane.b*plane.b);
+        if(amplitude<.000001f)continue;
+        const float angle=std::atan2(plane.b,plane.a),ratio=plane.c/amplitude;
+        if(ratio>=-1&&ratio<=1) {
+            const float offset=std::acos(ratio);
+            candidates[count++]=angle-offset;candidates[count++]=angle+offset;
+        }
+        candidates[count++]=angle+PI;
     }
-    r.elbow=circle+pole*radius;return r;
+    float best=0,bestAngle=1.e9f,fallback=0,fallbackCost=1.e9f;
+    for(int i=0;i<count;++i) {
+        const float angle=candidates[i],c=std::cos(angle),s=std::sin(angle);
+        float error=0;bool valid=true;
+        for(const auto& plane:planes) {
+            const float violation=std::max(0.f,plane.a*c+plane.b*s-plane.c);
+            valid&=violation<.000002f;error+=violation*violation;
+        }
+        const float distance=std::fabs(std::atan2(s,c));
+        if(valid&&distance<bestAngle){bestAngle=distance;best=angle;}
+        const float cost=error+.000001f*(1-c);
+        if(cost<fallbackCost){fallbackCost=cost;fallback=angle;}
+    }
+    const float angle=bestAngle<1.e8f?best:fallback;
+    return center+(pole*std::cos(angle)+tangent*std::sin(angle))*radius;
+}
+void relieveArmWrist(int side,const Mat4& hand,ViewArmRig& rig) {
+    const Vec3 handY=normalize(hand.transformDir({0,1,0}));
+    const Vec3 fore=normalize(rig.wrist-rig.elbow);
+    const float wristAngle=std::acos(clampf(dot(fore,handY),-1,1));
+    const float amount=smoothstepf(deg2rad(65.f),deg2rad(76.f),wristAngle);
+    if(amount<=0)return;
+    const Vec3 delta=rig.wrist-rig.shoulder;const float distance=length(delta);
+    const Vec3 axis=delta/std::max(.001f,distance);
+    const float along=(rig.upper*rig.upper-rig.forearm*rig.forearm+distance*distance)/(2*std::max(.001f,distance));
+    const Vec3 center=rig.shoulder+axis*along;const float radius=length(rig.elbow-center);
+    if(radius<.00001f)return;
+    const Vec3 pole=(rig.elbow-center)/radius,tangent=cross(axis,pole);
+    const float sign=side==0?1.f:-1.f;
+    struct Plane { float a,b,c; };
+    const Plane planes[]={{radius*pole.y,radius*tangent.y,-.106f-center.y},
+                          {-sign*radius*pole.x,-sign*radius*tangent.x,.034f+sign*center.x}};
+    constexpr float limit=.30f;
+    float cuts[7]={-limit,0,limit};int count=3;
+    for(const auto& plane:planes) {
+        const float amplitude=std::sqrt(plane.a*plane.a+plane.b*plane.b);
+        if(amplitude<.000001f||std::fabs(plane.c)>amplitude)continue;
+        const float phase=std::atan2(plane.b,plane.a),offset=std::acos(clampf(plane.c/amplitude,-1,1));
+        for(float root:{phase-offset,phase+offset}) {
+            const float angle=std::atan2(std::sin(root),std::cos(root));
+            if(angle> -limit&&angle<limit)cuts[count++]=angle;
+        }
+    }
+    std::sort(cuts,cuts+count);float lo=-limit,hi=limit;
+    for(int i=0;i+1<count;++i) {
+        const float mid=(cuts[i]+cuts[i+1])*.5f;bool feasible=true;
+        for(const auto& plane:planes)feasible&=plane.a*std::cos(mid)+plane.b*std::sin(mid)<=plane.c+.000002f;
+        if(!feasible) {
+            if(mid<0)lo=std::max(lo,cuts[i+1]);
+            else hi=std::min(hi,cuts[i]);
+        }
+    }
+    // Only extreme flexion recruits a little shoulder swivel. The tangent
+    // gradient is continuous, ignores axial wrist roll, and cannot select an
+    // opposite IK branch when the best unconstrained angle wraps at +/-PI.
+    // Normal wrist flexion and pronation leave the upper arm independent.
+    const float desired=std::atan2(-dot(tangent,handY),std::max(.15f,-dot(pole,handY)));
+    const float angle=clampf(desired,lo,hi)*amount;
+    rig.elbow=center+(pole*std::cos(angle)+tangent*std::sin(angle))*radius;
+}
+float armWristTwist(int side,const Mat4& hand,const ViewArmRig& rig) {
+    const Vec3 fore=normalize(rig.wrist-rig.elbow),neutralX=rig.hinge*(side==0?-1.f:1.f);
+    const Vec3 handY=normalize(hand.transformDir({0,1,0}));
+    Vec3 cuffX=armSwing(normalize(hand.transformDir({1,0,0})),handY,fore,neutralX);
+    cuffX=normalize(cuffX-fore*dot(cuffX,fore));
+    return std::atan2(dot(cross(neutralX,cuffX),fore),dot(neutralX,cuffX));
+}
+void armFrame(int side,const Mat4& hand,ViewArmRig& rig,const ViewArmRig* previous=nullptr,float dt=0) {
+    const Vec3 fore=normalize(rig.wrist-rig.elbow),upper=normalize(rig.elbow-rig.shoulder);
+    Vec3 hinge=cross(fore,upper);if(length2(hinge)>.000001f)rig.hinge=normalize(hinge);
+    constexpr float twistLimit=2.0943951f;
+    rig.forearmTwist=clampf(armWristTwist(side,hand,rig),-twistLimit,twistLimit);
+    if(previous) {
+        // A human radius cannot accumulate full turns. Keep a bounded rest
+        // roll and unwind it at a finite rate when a handling track crosses
+        // the angular seam, instead of winding the entire sleeve into a coil.
+        const float old=clampf(previous->forearmTwist,-twistLimit,twistLimit);
+        rig.forearmTwist=old+clampf(rig.forearmTwist-old,-10.f*clampf(dt,0,.05f),10.f*clampf(dt,0,.05f));
+    }
+}
+}
+Vec3 viewArmShoulder(int side) { return {side==0?.23f:-.23f,-.38f,.10f}; }
+ViewArmRig solveViewArm(int side,const Mat4& hand) {
+    ViewArmRig rig;const float sign=side==0?1.f:-1.f;
+    rig.wrist=rig.requestedWrist=hand.transformPoint({});rig.shoulder=viewArmShoulder(side);
+    Vec3 d=rig.wrist-rig.shoulder;float distance=length(d);const Vec3 axis=distance>.0001f?d/distance:Vec3(0,0,-1);
+    const float reach=rig.forearm+rig.upper-.018f;
+    rig.protraction=clampf(distance-reach,0,VIEW_ARM_MAX_PROTRACTION);
+    rig.shoulder+=axis*rig.protraction;distance-=rig.protraction;
+    if(distance>reach){rig.reachError=distance-reach;distance=reach;rig.wrist=rig.shoulder+axis*distance;}
+    // A human elbow cannot fold its forearm through the upper arm. This lower
+    // separation retains a small joint clearance at maximum flexion (~150deg).
+    constexpr float minimumReach=.168f;
+    if(distance<minimumReach){rig.reachError=minimumReach-distance;distance=minimumReach;rig.wrist=rig.shoulder+axis*distance;}
+    // Keep a definite outward/downward component in the body reference.
+    // A mostly rearward pole becomes antiparallel to the shoulder/wrist ray
+    // on close grips; its projection then switches between distant feasible
+    // elbow arcs. This reference stays on the anatomical outward branch.
+    Vec3 pole={sign*3.f,-1.2f,2.f};pole-=axis*dot(pole,axis);
+    if(length2(pole)<.0001f){pole=Vec3(sign,0,.35f)-axis*dot(Vec3(sign,0,.35f),axis);}
+    if(length2(pole)<.0001f)pole=cross(axis,Vec3(0,1,0));
+    pole=normalize(pole);
+    const float along=(rig.upper*rig.upper-rig.forearm*rig.forearm+distance*distance)/(2*distance);
+    const float radius=std::sqrt(std::max(0.f,rig.upper*rig.upper-along*along));
+    rig.elbow=bodyElbow(side,axis,rig.shoulder+axis*along,radius,pole);
+    relieveArmWrist(side,hand,rig);
+    rig.hinge=normalize(cross(axis,pole));armFrame(side,hand,rig);return rig;
 }
 ViewArmRig advanceViewArm(int side,const Mat4& hand,const ViewArmRig* previous,float dt) {
     auto rig=solveViewArm(side,hand);if(!previous)return rig;
-    const Vec3 axis=normalize(rig.wrist-rig.shoulder);const float dist=length(rig.wrist-rig.shoulder);
-    const float along=(rig.upper*rig.upper-rig.forearm*rig.forearm+dist*dist)/(2*std::max(.001f,dist));
-    const Vec3 center=rig.shoulder+axis*along;const float radius=length(rig.elbow-center);
-    Vec3 old=previous->elbow-center;old-=axis*dot(old,axis);
-    if(radius<.0001f||length2(old)<.000001f)return rig;
-    old=normalize(old);const Vec3 target=(rig.elbow-center)/radius;
-    const float cosine=clampf(dot(old,target),-1,1),angle=std::acos(cosine);
-    const float step=std::min(angle,16.f*clampf(dt,0,.05f));
-    Vec3 tangent=target-old*cosine;
-    if(length2(tangent)<.000001f)tangent=cross(axis,old);else tangent=normalize(tangent);
-    // Preserve both bone lengths while transporting the elbow around its
-    // circle. A different global IK minimum must never teleport the elbow.
-    rig.elbow=center+(old*std::cos(step)+tangent*std::sin(step))*radius;
-    return rig;
+    // Joint positions are a single-valued function of the already smoothed
+    // handling wrist. Reprojecting a historical elbow onto the constrained
+    // circle can latch different arcs at 30/60/240 FPS. Only the bounded cloth
+    // roll needs temporal state; it cannot change either bone or elbow branch.
+    armFrame(side,hand,rig,previous,dt);return rig;
+}
+// Intersect a positive radial ray with the authored, closed cloth section.
+// Sampling the profile periodically lets the distal outline follow the cuff
+// without rotating a longitudinal row of vertices through extra full turns.
+static float sleeveProfileRadius(const std::vector<Vertex>& rest,size_t start,size_t width,float rx,float rz,float fallback) {
+    for(size_t j=0;j+1<width;++j) {
+        const Vec3 a=rest[start+j].pos,b=rest[start+j+1].pos;
+        const float ex=b.x-a.x,ez=b.z-a.z,den=rx*ez-rz*ex;
+        if(std::fabs(den)<1.e-9f)continue;
+        const float along=(a.x*rz-a.z*rx)/den;
+        if(along<-.00001f||along>1.00001f)continue;
+        const float radius=(a.x*ez-a.z*ex)/den;
+        if(radius>0)return radius;
+    }
+    return fallback;
 }
 static void skinSleeve(int side,const Mat4& hand,const std::vector<Vertex>& rest,const std::vector<uint32_t>& indices,std::vector<Vertex>& out,const ViewArmRig* posed=nullptr) {
     const auto rig=posed?*posed:solveViewArm(side,hand);
-    const Vec3 handY=normalize(hand.transformDir({0,1,0})),handZ=normalize(hand.transformDir({0,0,1}));
     const Vec3 foreY=normalize(rig.wrist-rig.elbow),upperY=normalize(rig.elbow-rig.shoulder);
+    const Vec3 hinge=normalize(rig.hinge);const float mirror=side==0?-1.f:1.f;
+    const Vec3 foreX=hinge*mirror,foreZ=normalize(cross(foreX,foreY));
+    const Vec3 upperX=foreX,upperZ=normalize(cross(upperX,upperY));
+    const float cuffTwist=armWristTwist(side,hand,rig);
     const float bend=std::acos(clampf(dot(foreY,upperY),-1,1)),halfTan=std::tan(bend*.5f);
-    const float trim=clampf(.055f*halfTan,.012f,.12f),bendRadius=trim/std::max(.0001f,halfTan);
-    Vec3 hinge=cross(foreY,upperY);if(length2(hinge)<.000001f)hinge=handZ;hinge=normalize(hinge);
+    const float trim=clampf(.032f*halfTan,.008f,.116f),bendRadius=trim/std::max(.0001f,halfTan);
     const Vec3 arcStart=rig.elbow+foreY*trim,arcCenter=arcStart+cross(hinge,-foreY)*bendRadius;
-    auto turn=[](const Vec3& v,const Vec3& axis,float angle) {
-        return v*std::cos(angle)+cross(axis,v)*std::sin(angle)+axis*dot(axis,v)*(1-std::cos(angle));
-    };
-    Vec3 y=handY,z=handZ,x=normalize(cross(y,z));float previousT=-1;Vec3 center,inward;bool atElbow=false;
-    for(size_t i=0;i<rest.size();++i) {
-        const auto& v=rest[i];const float t=-v.pos.y;
-        if(std::fabs(t-previousT)>.00001f) {
-            previousT=t;Vec3 targetY;atElbow=false;
-            if(bend>.001f&&t>rig.forearm-trim&&t<rig.forearm+trim) {
-                // A compact circular elbow fillet connects straight limb
-                // sections. Unlike a whole-arm Bezier, it cannot bow the
-                // forearm or turn its midpoint into another apparent joint.
-                const float angle=bend*(t-(rig.forearm-trim))/(2*trim);
-                center=arcCenter+turn(arcStart-arcCenter,hinge,angle);
-                targetY=turn(foreY,hinge,angle);inward=normalize(arcCenter-center);atElbow=true;
-            } else if(t<=rig.forearm) {
-                center=rig.wrist-foreY*t;targetY=foreY;
-            } else {
-                center=rig.elbow-upperY*(t-rig.forearm);targetY=upperY;
-            }
-            // Transport one rigid cross-section; never linearly blend opposing
-            // bone matrices, which collapses the entire elbow diameter.
-            const Vec3 turn=cross(y,targetY);const float sine=length(turn),cosine=clampf(dot(y,targetY),-1,1);
-            if(sine>.00001f){const Vec3 axis=turn/sine;z=z*cosine+cross(axis,z)*sine+axis*dot(axis,z)*(1-cosine);}
-            y=targetY;z-=y*dot(y,z);if(length2(z)<.00001f)z=cross(x,y);z=normalize(z);x=normalize(cross(y,z));z=normalize(cross(x,y));
-        }
-        Vec3 radial=x*v.pos.x+z*v.pos.z;
+    // The outer articular panel stays over the real olecranon. A plain swept
+    // tube cuts the corner and makes the elbow disappear inside the sleeve.
+    const float jointOffset=bendRadius*(1/std::max(.1f,std::cos(bend*.5f))-1);
+    const float flex=smoothstepf(.15f,1.8f,bend);
+    const float creaseApron=std::min(.022f,std::max(.005f,.129f-trim));
+    const size_t ringWidth=rest.size()/SLEEVE_RINGS;
+    out.resize(rest.size());
+    for(size_t row=0;row<SLEEVE_RINGS;++row) {
+        const float t=SLEEVE_STATIONS[row];Vec3 center,x,z;
+        float cuffProfile=0,profileCos=1,profileSin=0;
+        Vec3 outside=normalize(cross(hinge,t<=rig.forearm?foreY:upperY));
+        float joint=0,arcFraction=0;
+        const float compression=1-smoothstepf(trim,trim+creaseApron,std::fabs(t-rig.forearm));
+        const bool atElbow=bend>.001f&&t>rig.forearm-trim&&t<rig.forearm+trim;
         if(atElbow) {
-            // Only inner crease cloth compresses at a very folded elbow. The
-            // outer contour and lateral width retain their full volume.
-            const float inner=dot(radial,inward),limit=.78f*bendRadius;
-            if(inner>limit)radial-=inward*(inner-limit);
+            arcFraction=(t-(rig.forearm-trim))/(2*trim);
+            const float angle=bend*arcFraction;
+            center=arcCenter+armTurn(arcStart-arcCenter,hinge,angle);
+            x=foreX;z=armTurn(foreZ,hinge,angle);outside=normalize(center-arcCenter);
+            joint=std::sin(PI*arcFraction);joint*=joint;
+        } else if(t<=rig.forearm) {
+            center=rig.wrist-foreY*t;
+            // The proximal ulna/elbow and the upper arm remain independent of
+            // wrist pronation. Most axial roll belongs to the distal radius.
+            const float twistEnd=std::min(.245f,rig.forearm-trim);
+            const float twistWeight=1-smoothstepf(.055f,twistEnd,t);
+            const float roll=rig.forearmTwist*twistWeight;
+            cuffProfile=1-smoothstepf(.040f,std::min(.19f,twistEnd),t);
+            profileCos=std::cos(cuffTwist-roll);profileSin=std::sin(cuffTwist-roll);
+            x=armTurn(foreX,foreY,roll);z=normalize(cross(x,foreY));
+        } else {center=rig.elbow-upperY*(t-rig.forearm);x=upperX;z=upperZ;}
+        for(size_t j=0;j<ringWidth;++j) {
+            const size_t i=row*ringWidth+j;const auto& vertex=rest[i];
+            Vec3 radial=x*vertex.pos.x+z*vertex.pos.z;
+            if(cuffProfile>0) {
+                // The glove and sleeve overlap rather than sharing vertices.
+                // Match the rotated cuff outline using positive radial shape
+                // interpolation. Blending scalar angles here creates a 2PI
+                // branch jump during ordinary reloads; unwrapping them forever
+                // instead coils the sleeve after repeated handling loops.
+                const float radius=std::sqrt(vertex.pos.x*vertex.pos.x+vertex.pos.z*vertex.pos.z);
+                if(radius>1.e-6f) {
+                    const float rx=(vertex.pos.x*profileCos-vertex.pos.z*profileSin)/radius;
+                    const float rz=(vertex.pos.z*profileCos+vertex.pos.x*profileSin)/radius;
+                    const float target=sleeveProfileRadius(rest,row*ringWidth,ringWidth,rx,rz,radius);
+                    radial=radial*lerpf(1.f,target/radius,cuffProfile);
+                }
+            }
+            const float inner=dot(radial,outside);
+            if(inner<0&&compression>0) {
+                // Blend into the straight cloth just outside the joint. A
+                // hard clamp at the arc boundary pops a ring inward as flex
+                // moves that boundary across it. The complete correction
+                // remains within 129mm of the elbow on either rigid segment.
+                const float compressed=std::min(-inner,.73f*bendRadius);
+                radial+=outside*((-compressed-inner)*compression);
+            }
+            if(atElbow) {
+                float outer=dot(radial,outside);const float lateral=dot(radial,hinge);
+                const float lateralFraction=clampf(std::fabs(lateral)/.043f,0,1);
+                if(outer>0) {
+                    // Broad lateral epicondyles and a small posterior tip,
+                    // rather than a swollen circular ball on a rubber tube.
+                    const float posterior=std::pow(clampf(outer/.032f,0,1),1.35f);
+                    radial+=outside*(joint*(jointOffset+.0055f*flex)*posterior);
+                } else {
+                    // Compression is confined to the inside of the hinge.
+                    // Preserve lateral width and keep the fabric off the arc
+                    // center so heavily folded poses cannot invert triangles.
+                    const float crease=.0016f*flex*joint*(1-lateralFraction*lateralFraction)*std::sin((t-rig.forearm)*185+1.2f*lateral/.043f);
+                    radial+=outside*crease;
+                }
+                radial+=hinge*(lateral*.075f*joint*flex);
+            }
+            out[i]=vertex;out[i].pos=center+radial;out[i].normal={};
         }
-        out[i].pos=center+radial;out[i].normal={};
     }
-    // Cloth normals must describe the final deformed triangles, including
-    // cuff gathers and the elbow crease, not a rotated straight-cylinder normal.
     for(size_t i=0;i+2<indices.size();i+=3) {
         const uint32_t a=indices[i],b=indices[i+1],c=indices[i+2];
-        const Vec3 n=cross(out[b].pos-out[a].pos,out[c].pos-out[a].pos);
-        out[a].normal+=n;out[b].normal+=n;out[c].normal+=n;
+        const Vec3 normal=cross(out[b].pos-out[a].pos,out[c].pos-out[a].pos);
+        out[a].normal+=normal;out[b].normal+=normal;out[c].normal+=normal;
     }
-    const size_t ringWidth=rest.size()/49;
     if(ringWidth>1)for(size_t start=0;start+ringWidth<=out.size();start+=ringWidth) {
-        const Vec3 n=out[start].normal+out[start+ringWidth-1].normal;
-        out[start].normal=out[start+ringWidth-1].normal=n;
+        const Vec3 normal=out[start].normal+out[start+ringWidth-1].normal;
+        out[start].normal=out[start+ringWidth-1].normal=normal;
     }
-    for(auto& v:out)v.normal=length2(v.normal)>.000000000001f?normalize(v.normal):Vec3(0,0,1);
+    for(auto& vertex:out)vertex.normal=length2(vertex.normal)>1.e-12f?normalize(vertex.normal):Vec3(0,0,1);
 }
 void buildPosedViewSleeve(MeshBuilder& mesh,int side,const Mat4& hand,const ViewArmRig* rig) {
     MeshBuilder rest;buildSleeveRest(rest);mesh=rest;

@@ -1,0 +1,5 @@
+﻿{
+    "Source":  "src/audio.cpp",
+    "SHA256":  "B8C4968CC2DFA25C8BC1AA64B2F0D0ECCB7BA7B83606C11B8E244032713ADB81",
+    "Validation":  "Offline audio: zero flagged items; combat reactions: 36 PASS"
+}

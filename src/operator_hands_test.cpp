@@ -6,26 +6,104 @@
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <utility>
 
 
 namespace {
-bool sleeveSurface(int side,const Mat4& wrist,const ViewArmRig& arm) {
+struct SleeveAudit {
+    bool surface=true,volume=true,straight=true;
+    float minimumArea=1,minimumWidth=1,maximumBow=0;
+};
+SleeveAudit sleeveSurface(int side,const Mat4& wrist,const ViewArmRig& arm) {
+    SleeveAudit audit;
     MeshBuilder mesh;buildPosedViewSleeve(mesh,side,wrist,&arm);
-    const size_t width=mesh.vertices.size()/49;if(width<4||mesh.vertices.size()%49)return false;
-    Vec3 centers[49];
-    for(size_t row=0;row<49;++row) {
+    const int rows=viewArmSleeveRingCount();
+    const size_t width=rows>0?mesh.vertices.size()/rows:0;
+    if(width<4||mesh.vertices.size()%rows){audit.surface=audit.volume=audit.straight=false;return audit;}
+    std::vector<Vec3> centers(rows);
+    const Vec3 fore=normalize(arm.wrist-arm.elbow),upper=normalize(arm.elbow-arm.shoulder);
+    int elbowSamples=0,straightSamples=0;
+    for(int row=0;row<rows;++row) {
         for(size_t j=0;j+1<width;++j)centers[row]+=mesh.vertices[row*width+j].pos;
         centers[row]=centers[row]/float(width-1);
+        const float t=viewArmSleeveStation(row);
+        // Outside the joint, a forearm is a straight bone inside a sleeve.
+        // Measure the rendered surface center instead of reimplementing its
+        // skinning or elbow interpolation.
+        if(t>.075f&&std::fabs(t-arm.forearm)>.13f) {
+            const Vec3 start=t<arm.forearm?arm.wrist:arm.elbow,axis=t<arm.forearm?fore:upper;
+            const Vec3 offset=centers[row]-start;
+            const float bow=length(offset-axis*dot(offset,axis));
+            audit.maximumBow=std::max(audit.maximumBow,bow);audit.straight&=bow<.002f;++straightSamples;
+        }
+        if(std::fabs(t-arm.forearm)<.04f) {
+            // Actual polygon area and width detect flattened elbows even when
+            // all IK landmarks and bone lengths still look correct.
+            Vec3 area;
+            for(size_t j=0;j+1<width;++j)area+=cross(mesh.vertices[row*width+j].pos-centers[row],mesh.vertices[row*width+(j+1)%(width-1)].pos-centers[row]);
+            const float sectionArea=length(area)*.5f;
+            audit.minimumArea=std::min(audit.minimumArea,sectionArea);
+            const Vec3 normal=normalize(area),x=normalize(mesh.vertices[row*width].pos-centers[row]),z=normalize(cross(normal,x));
+            float minimumWidth=1;
+            for(int sample=0;sample<12;++sample) {
+                const float angle=PI*sample/12;const Vec3 axis=x*std::cos(angle)+z*std::sin(angle);
+                float lo=100,hi=-100;
+                for(size_t j=0;j+1<width;++j){const float p=dot(mesh.vertices[row*width+j].pos-centers[row],axis);lo=std::min(lo,p);hi=std::max(hi,p);}
+                minimumWidth=std::min(minimumWidth,hi-lo);
+            }
+            audit.minimumWidth=std::min(audit.minimumWidth,minimumWidth);
+            audit.volume&=sectionArea>.0018f&&minimumWidth>.035f;++elbowSamples;
+        }
     }
-    for(const auto& v:mesh.vertices)if(!std::isfinite(v.pos.x+v.pos.y+v.pos.z+v.normal.x+v.normal.y+v.normal.z)||std::fabs(length(v.normal)-1)>.001f)return false;
+    audit.volume&=elbowSamples>=3;audit.straight&=straightSamples>=8;
+    for(const auto& v:mesh.vertices)if(!std::isfinite(v.pos.x+v.pos.y+v.pos.z+v.normal.x+v.normal.y+v.normal.z)||std::fabs(length(v.normal)-1)>.001f)audit.surface=false;
     for(size_t i=0;i+2<mesh.indices.size();i+=3) {
         const auto a=mesh.indices[i],b=mesh.indices[i+1],c=mesh.indices[i+2];
         const auto& va=mesh.vertices[a];const auto& vb=mesh.vertices[b];const auto& vc=mesh.vertices[c];
         const Vec3 n=cross(vb.pos-va.pos,vc.pos-va.pos);
         const Vec3 radial=(va.pos+vb.pos+vc.pos-centers[a/width]-centers[b/width]-centers[c/width])/3;
-        if(length2(n)<1.e-14f||dot(n,radial)<=0||dot(n,va.normal+vb.normal+vc.normal)<=0)return false;
+        if(length2(n)<1.e-14f||dot(n,radial)<=0||dot(n,va.normal+vb.normal+vc.normal)<=0)audit.surface=false;
     }
-    return true;
+    return audit;
+}
+struct CuffAudit { bool surface=true;float volumeRatio=0,minimumAreaRatio=1; };
+CuffAudit cuffSurface(int side,const HandPose& fingers,const Mat4& hand,const ViewArmRig& arm,const MeshBuilder& rest) {
+    CuffAudit audit;g_viewHands.poseArm(side,hand,&arm);
+    std::vector<Vertex> posed;viewHandSkinCpu(side,fingers,posed);
+    if(posed.size()!=rest.vertices.size()){audit.surface=false;return audit;}
+    double restVolume=0,posedVolume=0;int triangles=0;
+    for(size_t i=0;i+2<rest.indices.size();i+=3) {
+        const auto a=rest.indices[i],b=rest.indices[i+1],c=rest.indices[i+2];
+        const Vec3 ra=rest.vertices[a].pos,rb=rest.vertices[b].pos,rc=rest.vertices[c].pos;
+        if(ra.y>0&&rb.y>0&&rc.y>0)continue;
+        const auto& va=posed[a];const auto& vb=posed[b];const auto& vc=posed[c];
+        const Vec3 n=cross(vb.pos-va.pos,vc.pos-va.pos),rn=cross(rb-ra,rc-ra);
+        const float ratio=length(n)/std::max(1.e-12f,length(rn));
+        audit.minimumAreaRatio=std::min(audit.minimumAreaRatio,ratio);
+        audit.surface&=ratio>.02f&&dot(n,va.normal+vb.normal+vc.normal)>0;
+        // Clip the actual triangles at the authored wrist plane. Material
+        // seams do not all have a vertex exactly on that plane, so selecting
+        // only wholly negative-Y triangles would leave a jagged open cuff.
+        const Vec3 r[]={ra,rb,rc},p[]={va.pos,vb.pos,vc.pos};Vec3 clippedRest[4],clippedPose[4];int count=0;
+        for(int corner=0;corner<3;++corner) {
+            const int next=(corner+1)%3;
+            if(r[corner].y<=0){clippedRest[count]=r[corner];clippedPose[count++]=p[corner];}
+            if((r[corner].y<=0)!=(r[next].y<=0)) {
+                const float t=-r[corner].y/(r[next].y-r[corner].y);
+                clippedRest[count]=lerp(r[corner],r[next],t);clippedPose[count++]=lerp(p[corner],p[next],t);
+            }
+        }
+        // Close the cut to the wrist origin. Its cap triangles contribute zero
+        // to signed volume, with the same fixed anatomical cut in both meshes.
+        for(int j=1;j+1<count;++j) {
+            restVolume+=dot(clippedRest[0],cross(clippedRest[j],clippedRest[j+1]))/6.;
+            posedVolume+=dot(clippedPose[0],cross(clippedPose[j],clippedPose[j+1]))/6.;
+        }
+        ++triangles;
+    }
+    audit.volumeRatio=std::fabs(restVolume)>1.e-9f?float(posedVolume/restVolume):0;
+    audit.surface&=triangles>20&&audit.volumeRatio>.5f&&audit.volumeRatio<1.5f;
+    return audit;
 }
 }
 
@@ -95,14 +173,69 @@ int runOperatorHandsTests(Game&) {
         std::fprintf(armAudit,"\n");
     }
     const char* operators[]={"Ghost","Price","Soap","Farah","Default"};
-    for(int skin=0;skin<5;skin++) {
+    const char* selectedSkin=std::getenv("MW4_ARM_TEST_SKIN");
+    const int firstSkin=selectedSkin?clampInt(std::atoi(selectedSkin),0,4):0;
+    const int lastSkin=selectedSkin?firstSkin+1:5;
+    for(int skin=firstSkin;skin<lastSkin;skin++) {
     viewHandSelect(skin);g_set.skin=skin;
-    MeshBuilder cuffMesh[2];float cuffLength[2]={};
+    if(skin==firstSkin)for(int fps:{30,60,240}) {
+        bool continuous=true,periodic=true,surface=true;float maximumSpeed=0,returnError=0;
+        for(int side=0;side<2;++side) {
+            // An unchanged wrist position/direction isolates pronation from
+            // ordinary whole-arm movement. Cross the angular seam three times
+            // so a finite-pose test cannot miss a one-frame cloth flip or an
+            // unwrapped angle accumulating full turns between reloads.
+            const Mat4 base=Mat4::translation({side?-.20f:.20f,-.16f,-.37f})*Mat4::rotationX(-1.1f);
+            auto arm=solveViewArm(side,base);MeshBuilder first,previous;
+            buildPosedViewSleeve(first,side,base,&arm);previous=first;
+            for(int frame=1;frame<=fps*4;++frame) {
+                const float turns=std::min(3.f,frame/float(fps));
+                const Mat4 hand=base*Mat4::rotationY(2*PI*turns);
+                arm=advanceViewArm(side,hand,&arm,1.f/fps);
+                MeshBuilder mesh;buildPosedViewSleeve(mesh,side,hand,&arm);
+                continuous&=mesh.vertices.size()==previous.vertices.size();
+                if(mesh.vertices.size()==previous.vertices.size())for(size_t i=0;i<mesh.vertices.size();++i)
+                    maximumSpeed=std::max(maximumSpeed,length(mesh.vertices[i].pos-previous.vertices[i].pos)*fps);
+                if(frame%std::max(1,fps/4)==0)surface&=sleeveSurface(side,hand,arm).surface;
+                previous=std::move(mesh);
+            }
+            periodic&=previous.vertices.size()==first.vertices.size();
+            if(previous.vertices.size()==first.vertices.size())for(size_t i=0;i<first.vertices.size();++i)
+                returnError=std::max(returnError,length(previous.vertices[i].pos-first.vertices[i].pos));
+        }
+        if(maximumSpeed>=1.f||returnError>=.0001f||!surface)
+            logLine("[operatorhandstest] periodic sleeve %dFPS maximumVertexSpeed%.5fm/s returnError%.6fm surface%d",fps,maximumSpeed,returnError,int(surface));
+        char label[180];std::snprintf(label,sizeof label,"actual sleeve surface crosses repeated wrist-roll seams smoothly at%dFPS without winding or inverted faces",fps);
+        check(label,continuous&&periodic&&surface&&maximumSpeed<1.f&&returnError<.0001f);
+    }
+    MeshBuilder cuffMesh[2];
     for(int side=0;side<2;++side) {
         std::vector<uint8_t> a,b;std::vector<float> weights;tacticalHandsMesh(side,cuffMesh[side],a,b,weights);
-        for(const auto& v:cuffMesh[side].vertices)cuffLength[side]=std::max(cuffLength[side],-v.pos.y);
-        cuffLength[side]=std::max(.025f,cuffLength[side]-.003f);
     }
+    bool independentWrist=true,twistVisible=true;float upperDrift=0,elbowDrift=0;
+    for(int side=0;side<2;++side) {
+        const Mat4 hand=Mat4::translation({side?-.20f:.20f,-.16f,-.37f})*Mat4::rotationX(-1.1f);
+        const auto rig=solveViewArm(side,hand);MeshBuilder reference;buildPosedViewSleeve(reference,side,hand,&rig);
+        const size_t width=reference.vertices.size()/viewArmSleeveRingCount();
+        for(int gesture=0;gesture<4;++gesture) {
+            const bool twist=gesture<2;
+            const Mat4 posed=hand*(twist?Mat4::rotationY(gesture?1.1f:-1.1f):Mat4::rotationX(gesture==2?-.3f:.3f));
+            const auto moved=solveViewArm(side,posed);MeshBuilder mesh;buildPosedViewSleeve(mesh,side,posed,&moved);
+            elbowDrift=std::max(elbowDrift,length(moved.elbow-rig.elbow));
+            independentWrist&=mesh.vertices.size()==reference.vertices.size();float distalMotion=0;
+            if(mesh.vertices.size()!=reference.vertices.size())continue;
+            for(size_t i=0;i<mesh.vertices.size();++i) {
+                const float station=viewArmSleeveStation(int(i/width));
+                const float change=length(mesh.vertices[i].pos-reference.vertices[i].pos);
+                if(station>rig.forearm+.13f)upperDrift=std::max(upperDrift,change);
+                if(station>.075f&&station<.15f)distalMotion=std::max(distalMotion,change);
+            }
+            if(twist)twistVisible&=distalMotion>.005f;
+        }
+    }
+    if(upperDrift>.002f||elbowDrift>.002f)logLine("[operatorhandstest] isolated wrist skin%d upperarm drift%.6f elbow drift%.6f",skin,upperDrift,elbowDrift);
+    char isolatedLabel[180];std::snprintf(isolatedLabel,sizeof isolatedLabel,"%s: wrist flex and pronation leave the elbow and upper-arm surface stable",operators[skin]);
+    check(isolatedLabel,independentWrist&&twistVisible&&upperDrift<.002f&&elbowDrift<.002f);
     prog::g_prof.arsenalGadgets={{GT_FRAG,GT_FLASH,GT_SMOKE}};
     g.gadgetKit[0]=GT_FRAG;g.gadgetKit[1]=GT_FLASH;g.gadgetKit[2]=GT_SMOKE;
     for(int weapon=0;weapon<WEAPON_COUNT;weapon++) {
@@ -116,7 +249,9 @@ int runOperatorHandsTests(Game&) {
             // Pulling a trigger transitions to its fitted pose during fire;
             // inspect that exact pose independently of the relaxed idle finger.
             const auto trigger=viewHandLandmarks(0,profile.triggerPose,pose.wrist[0]);
-            ready&=finite(pad)&&length(trigger.joints[1][3]-g.vm.model.transformPoint(profile.trigger))<.018f;
+            const float triggerError=length(trigger.joints[1][3]-g.vm.model.transformPoint(profile.trigger));
+            if(triggerError>=.018f)logLine("[operatorhandstest] trigger fit skin%d weapon%d error%.6fm",skin,weapon,triggerError);
+            ready&=finite(pad)&&triggerError<.018f;
         }
         named("fixed anatomical fingers, reachable arms and valid skinned geometry at idle",ready);
 
@@ -181,9 +316,39 @@ int runOperatorHandsTests(Game&) {
         g.switchWeapon(next);const bool snapshot=g.vm.handling.holster&&g.vm.handling.holsterWeapon==weapon&&length(g.vm.handling.holsterHands[0].glove.transformPoint({})-outgoing.glove.transformPoint({}))<.001f;
         for(int frame=0;frame<90;frame++)tick();
         named("holster snapshots the outgoing pair and completes the next weapon draw",snapshot&&!g.vm.handling.holster&&g.curWeapon==next&&valid(handlingSample(g.vm.handling),true));
+        // Compare the real animation at equal wall-clock checkpoints. Sampling
+        // whole production updates catches frame-dependent transport hidden by
+        // a test that calls the arm solver with only static targets.
+        std::vector<HandlingPoseSample> referenceMotion;float rateWrist=0,rateElbow=0;
+        bool rateValid=true;
+        for(int fps:{240,60,30}) {
+            setup(weapon);std::vector<HandlingPoseSample> samples;
+            auto advanceFor=[&](float seconds) {
+                float elapsed=0;
+                while(seconds-elapsed>1.e-6f){const float dt=std::min(1.f/fps,seconds-elapsed);tick(dt);elapsed+=dt;}
+                const auto pose=handlingSample(g.vm.handling);rateValid&=valid(pose);samples.push_back(pose);
+            };
+            advanceFor(.75f);g.player.sprinting=true;g.player.vel={0,0,-7};advanceFor(.35f);
+            g.player.sprinting=false;g.player.vel={};advanceFor(.35f);
+            if(def.kind==0||def.kind==2) {
+                g.mouseDown[1]=g.mousePressed[1]=true;advanceFor(.5f);
+                g.mouseDown[1]=false;advanceFor(.5f);
+                auto& w=g.weapons[weapon];w.mag=0;w.reserve=def.magSize*3;g.startReload();
+                const float duration=w.rl.total;float previous=0;
+                for(float fraction:{.25f,.52f,.86f}){advanceFor((fraction-previous)*duration);previous=fraction;}
+            }
+            if(referenceMotion.empty())referenceMotion=samples;
+            else for(size_t i=0;i<samples.size();++i)for(int side=0;side<2;++side)if(samples[i].visible[side]&&referenceMotion[i].visible[side]) {
+                rateWrist=std::max(rateWrist,length(samples[i].wrist[side].transformPoint({})-referenceMotion[i].wrist[side].transformPoint({})));
+                rateElbow=std::max(rateElbow,length(samples[i].arms[side].elbow-referenceMotion[i].arms[side].elbow));
+            }
+        }
+        if(!rateValid||rateWrist>=.015f||rateElbow>=.02f)logLine("[operatorhandstest] frame-rate skin%d weapon%d wrist difference%.5f elbow difference%.5f valid%d",skin,weapon,rateWrist,rateElbow,int(rateValid));
+        named("equal-time sprint, aim and reload arms agree at 30, 60 and 240 FPS",rateValid&&rateWrist<.015f&&rateElbow<.02f);
         if(def.kind!=0&&def.kind!=2)continue;
 
-        bool reloads=true,contacts=true,ammo=true,cloth=true,cuffs=true,wrists=true;float worstWrist=1,minCuff=1,maxElbowStep=0;
+        bool reloads=true,contacts=true,ammo=true,cloth=true,cuffs=true,wrists=true,volume=true,straight=true,body=true,twist=true;
+        float worstWrist=1,minCuff=1,maxElbowStep=0,minElbowArea=1,minElbowWidth=1,maxBow=0,maxShoulder=0;
         for(bool empty:{false,true}) {
             setup(weapon);for(int frame=0;frame<30;frame++)tick();auto& w=g.weapons[weapon];
             const int capacity=weaponMagSize(w,weapon);w.mag=empty?0:capacity/2;w.reserve=capacity+17;
@@ -207,20 +372,24 @@ int runOperatorHandsTests(Game&) {
                     const Vec3 fore=normalize(arm.wrist-arm.elbow),hy=normalize(hand.transformDir({0,1,0}));
                     const float alignment=clampf(dot(fore,hy),-1,1);worstWrist=std::min(worstWrist,alignment);
                     wrists&=alignment>std::cos(70.f*PI/180);
-                    if(frames%(skin==0?4:12)==0) {
-                        const bool surface=sleeveSurface(side,hand,arm);
-                        if(cloth&&!surface)logLine("[operatorhandstest] sleeve fold skin%d weapon%d empty%d side%d phase%d t%.4f",skin,weapon,int(empty),side,w.rl.phase,w.rl.t);
-                        cloth&=surface;
-                        const Vec3 hx=normalize(hand.transformDir({1,0,0})),hz=normalize(hand.transformDir({0,0,1}));
-                        const Vec3 local{dot(fore,hx),alignment,dot(fore,hz)};
-                        Vec3 axis=cross(Vec3(0,1,0),local);if(length2(axis)>.000001f)axis=normalize(axis);else axis={1,0,0};
-                        const float angle=std::acos(alignment);
-                        for(const auto& v:cuffMesh[side].vertices)if(v.pos.y<0) {
-                            const float u=clampf(-v.pos.y/cuffLength[side],0,1);
-                            const float rate=u>0&&u<1?-std::min(1.f,std::min(u,1-u)/.08f)/(.92f*cuffLength[side]):0;
-                            const float jacobian=1+cross(axis,v.pos).y*angle*rate;
-                            minCuff=std::min(minCuff,jacobian);cuffs&=jacobian>.02f;
-                        }
+                    const float sign=side?-1.f:1.f;
+                    const float shoulderTravel=length(arm.shoulder-Vec3(sign*.23f,-.38f,.10f));
+                    maxShoulder=std::max(maxShoulder,shoulderTravel);
+                    // A few centimetres of clavicle travel is plausible; the
+                    // old 22 cm shoulder translation concealed unreachable
+                    // weapon contacts despite technically fixed bone lengths.
+                    body&=shoulderTravel<=.080f&&sign*arm.elbow.x>-.04f&&arm.elbow.y<-.10f;
+                    twist&=std::fabs(arm.forearmTwist)<2.10f;
+                    if(frames%4==0) {
+                        const auto surface=sleeveSurface(side,hand,arm);
+                        if(cloth&&!surface.surface)logLine("[operatorhandstest] sleeve fold skin%d weapon%d empty%d side%d phase%d t%.4f",skin,weapon,int(empty),side,w.rl.phase,w.rl.t);
+                        cloth&=surface.surface;volume&=surface.volume;straight&=surface.straight;
+                        minElbowArea=std::min(minElbowArea,surface.minimumArea);minElbowWidth=std::min(minElbowWidth,surface.minimumWidth);maxBow=std::max(maxBow,surface.maximumBow);
+                    }
+                    if(frames%12==0||(weapon==8&&w.rl.t>=duration*.52f&&w.rl.t-1.f/120<duration*.52f)) {
+                        const auto cuff=cuffSurface(side,pose.fingers[side],hand,arm,cuffMesh[side]);
+                        if(cuffs&&!cuff.surface)logLine("[operatorhandstest] skinned cuff skin%d weapon%d empty%d side%d phase%d t%.4f volumeRatio%.4f minimumTriangleAreaRatio%.5f",skin,weapon,int(empty),side,w.rl.phase,w.rl.t,cuff.volumeRatio,cuff.minimumAreaRatio);
+                        cuffs&=cuff.surface;minCuff=std::min(minCuff,cuff.volumeRatio);
                     }
                 }
                 previousPose=pose;
@@ -255,10 +424,13 @@ int runOperatorHandsTests(Game&) {
         }
         named("empty and tactical reloads retain fixed anatomy and real magazine contacts",reloads&&contacts);
         named("full reloads conserve ammunition and retain gameplay completion times",ammo);
-        if(!cloth||!cuffs||!wrists||maxElbowStep>.09f)logLine("[operatorhandstest] arm surface weapon%d skin%d worstWrist%.2f minimumCuffJacobian%.4f maxElbowStep%.4f",weapon,skin,std::acos(clampf(worstWrist,-1,1))*180/PI,minCuff,maxElbowStep);
+        if(!cloth||!cuffs||!wrists||!volume||!straight||!body||maxElbowStep>.09f)logLine("[operatorhandstest] arm surface weapon%d skin%d worstWrist%.2f minimumCuffVolumeRatio%.4f maxElbowStep%.4f elbowArea%.6f elbowWidth%.4f bow%.5f shoulderTravel%.4f",weapon,skin,std::acos(clampf(worstWrist,-1,1))*180/PI,minCuff,maxElbowStep,minElbowArea,minElbowWidth,maxBow,maxShoulder);
         named("entire reload keeps wrists within anatomical range",wrists);
         named("entire reload retains outward sleeve faces and posed normals",cloth);
-        named("entire reload keeps the cuff surface from folding inside out",cuffs);
+        named("entire reload keeps actual skinned cuff faces outward and preserves volume",cuffs);
+        named("entire reload retains elbow cross-section area and straight limb shafts",volume&&straight);
+        named("entire reload keeps the shoulder attached and elbow in a plausible body plane",body);
+        named("forearm pronation stays bounded instead of winding the sleeve through full turns",twist);
         named("entire reload transports the elbow without switching IK branches in one frame",maxElbowStep<.09f);
 
         // Interrupt through the real sprint input policy, including the
@@ -334,7 +506,9 @@ int runOperatorHandsTests(Game&) {
             ++inspectionSamples;
             for(const Vec3& local:{Vec3(0,0,-.45f),weaponHandling(0).primary.H,weaponHandling(0).geometry.seat}) {
                 const Vec3 p=g.vm.model.transformPoint(local);
-                inspectionVisible&=p.z<-.025f&&std::fabs(p.x)<-p.z*halfHeight*g.width/g.height*.95f&&std::fabs(p.y)<-p.z*halfHeight*.95f;
+                const bool visible=p.z<-.025f&&std::fabs(p.x)<-p.z*halfHeight*g.width/g.height*.95f&&std::fabs(p.y)<-p.z*halfHeight*.95f;
+                if(inspectionVisible&&!visible)logLine("[operatorhandstest] inspect viewport u%.3f local(%.3f,%.3f,%.3f) view(%.4f,%.4f,%.4f)",u,local.x,local.y,local.z,p.x,p.y,p.z);
+                inspectionVisible&=visible;
             }
         }
     }

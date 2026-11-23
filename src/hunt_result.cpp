@@ -1,6 +1,7 @@
 #include "game.h"
 #include "hunt_result.h"
 #include "models.h"
+#include "armory_preview.h"
 #include <algorithm>
 #include <cmath>
 
@@ -105,7 +106,8 @@ void Game::huntResultDraw(){
             if(id==ENEMY_FLASH_ID)return;shadowShader.setMat4("uModel",transform);
             if(id>=WORLD_WEAPON_ID&&id<WORLD_WEAPON_ID+WEAPON_COUNT*WORLD_WEAPON_STRIDE){
                 const int weapon=(id-WORLD_WEAPON_ID)/WORLD_WEAPON_STRIDE,slot=(id-WORLD_WEAPON_ID)%WORLD_WEAPON_STRIDE;
-                if(slot<3)vmGun[weapon][slot].draw();else if(slot==3)vmMag[weapon].draw();else if(slot==4)vmExtra[weapon].draw();else vmBastionCover.draw();
+                if(slot<3)vmGun[weapon][slot].draw();else if(slot==3)vmMag[weapon].draw();else if(slot==4)vmExtra[weapon].draw();else if(weapon==W_BASTION&&slot==5)vmBastionCover.draw();
+                else {armory::WeaponConfig config;config.weapon=weapon;drawArmoryWeaponShadow(*this,shadowShader,transform,config,slot);}
             }else enemyDrawMesh(id);
         });
         shadow.end(width,height);

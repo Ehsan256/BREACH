@@ -85,18 +85,36 @@ def export_uniform_parts(base, groups, male_target, output):
         print(name,len(positions),"vertices,",len(triangles),"triangles")
 
 
-def load_obj(path):
+def load_obj(path, with_attributes=False):
     vertices, faces, group = [], [], ""
+    coordinates, normals, attribute_faces = [], [], []
     for line in path.read_text().splitlines():
         fields = line.split()
         if not fields:
             continue
         if fields[0] == "v":
             vertices.append(tuple(map(float, fields[1:4])))
+        elif fields[0] == "vt":
+            coordinates.append(tuple(map(float, fields[1:3])))
+        elif fields[0] == "vn":
+            normals.append(tuple(map(float, fields[1:4])))
         elif fields[0] == "g":
             group = fields[1]
         elif fields[0] == "f":
             faces.append((group, [int(x.split("/")[0])-1 for x in fields[1:]]))
+            if with_attributes:
+                corners=[]
+                for field in fields[1:]:
+                    values=field.split('/')
+                    if len(values)!=3 or not all(values):raise ValueError('OBJ conversion requires position/UV/normal corners')
+                    corner=[]
+                    for value,count in zip(values,(len(vertices),len(coordinates),len(normals))):
+                        index=int(value);index=index-1 if index>0 else count+index
+                        if index<0 or index>=count:raise ValueError('OBJ corner index outside source arrays')
+                        corner.append(index)
+                    corners.append(tuple(corner))
+                attribute_faces.append((group,corners))
+    if with_attributes:return {'positions':vertices,'uv':coordinates,'normals':normals,'faces':attribute_faces}
     return vertices, faces
 
 

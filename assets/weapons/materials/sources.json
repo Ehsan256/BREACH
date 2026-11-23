@@ -1,0 +1,215 @@
+{
+  "materials": [
+    {
+      "id": "metal_black",
+      "licence": "CC0-1.0",
+      "author": "BREACH contributors",
+      "source": "tools/bake-arsenal-materials.py",
+      "size": [
+        256,
+        256
+      ],
+      "role": "sRGB colour multiplier times authored vertex tint; linear +Y normal; linear ORM",
+      "mean_roughness": 0.550799125967447,
+      "metallic": 0.32,
+      "runtime_sha256": {
+        "color.dds": "214037d5ea2c4027bcd4b4a94769a0ac93fe1a4ea0de91095d2a38f84a231fa0",
+        "color.jpg": "68e01d384fe294c7e7ba77f2e33d1945a2d3f9a00677b0e54ee5be320d05a065",
+        "normal.dds": "201e54671428407e63a8b3f848c5e23830211a8404189f4213bbc6f7e6291809",
+        "normal.jpg": "776242100d1cfad74712989fe8084560aec1ae01f1021050989491890b7089ed",
+        "orm.dds": "b918a2a234f64bd849add8ec57a208ad61f794d8042be709a48e5abec694476f",
+        "orm.png": "89fa7e48557007307a978ef3146ae54def20c3a89d321c891ad68a95d6c1a9b0"
+      }
+    },
+    {
+      "id": "metal_blued",
+      "licence": "CC0-1.0",
+      "author": "BREACH contributors",
+      "source": "tools/bake-arsenal-materials.py",
+      "size": [
+        256,
+        256
+      ],
+      "role": "sRGB colour multiplier times authored vertex tint; linear +Y normal; linear ORM",
+      "mean_roughness": 0.3887526353100351,
+      "metallic": 0.82,
+      "runtime_sha256": {
+        "color.dds": "23591b7b74642582fcaa14ee33820383683bbbf9110b62284337cf769c6b91ef",
+        "color.jpg": "9370ae7d09ddd2727ef24bee24144983f24cfb34616433dc880bdcf663bf0955",
+        "normal.dds": "a205ce43841f52a8e6c806c56a04b671d5bded09d76c00c6fd62ef2e1f5482cd",
+        "normal.jpg": "6569b10558e8f64f39b1576c592caa906cb500cbd2209c6078d11a7105fd4401",
+        "orm.dds": "623e71dd493847e0e545e0a956778899a1ad96766d81c6bfb6620689918e0125",
+        "orm.png": "c661f11f1013334e2b78549190a034803122d3bd9970fc5789650ca96376bc0c"
+      }
+    },
+    {
+      "id": "aluminum",
+      "licence": "CC0-1.0",
+      "author": "BREACH contributors",
+      "source": "tools/bake-arsenal-materials.py",
+      "size": [
+        256,
+        256
+      ],
+      "role": "sRGB colour multiplier times authored vertex tint; linear +Y normal; linear ORM",
+      "mean_roughness": 0.41692859383361425,
+      "metallic": 0.96,
+      "runtime_sha256": {
+        "color.dds": "5868fc9290f95776f994114daf194993121b45f2d589e3e4e73377a6969ca5e2",
+        "color.jpg": "b8857c3fb8faa57f1598449fe39e1f4a4c9f08c7b6eca648660ee50fa6840476",
+        "normal.dds": "813ef808e5fdad08f9bc174013e394b87a4bdbcf677a2e40eb80d6d96f05fa1d",
+        "normal.jpg": "2342b8c920f71bd8b8ced7dc3c953f2f06b50b619be361e0ff9c7a4245c65111",
+        "orm.dds": "ecf2f5f9e1d607c4438eb6c0ea3756b97cf5957132e2af6f2698b0365f8d43f9",
+        "orm.png": "a12137eab7e3952df2ace0dc8c1ade762eafb3f5a3da1f05a88558fe97b9c62f"
+      }
+    },
+    {
+      "id": "polymer_black",
+      "licence": "CC0-1.0",
+      "author": "BREACH contributors",
+      "source": "tools/bake-arsenal-materials.py",
+      "size": [
+        256,
+        256
+      ],
+      "role": "sRGB colour multiplier times authored vertex tint; linear +Y normal; linear ORM",
+      "mean_roughness": 0.7999911923181823,
+      "metallic": 0.0,
+      "runtime_sha256": {
+        "color.dds": "5074c9469d4762ce35575429b1a3df64b6c62b51ee4921b11cb4a55688acc4dc",
+        "color.jpg": "ffaec88590d068ec3d50df2154a0d2f0dd5b8a529e43c19940ca8eb9897662a5",
+        "normal.dds": "e1252ea161a2d231577ea4545c1cb978cd24af720fc599d2dd3df89db2ddf674",
+        "normal.jpg": "881dd72f4a9133975bef4f8c8553117489c0066a235689b36f26529ae642ec9f",
+        "orm.dds": "a06f78ba35245417d9449b01f29b30d0f805ead8af153b88c5004974eed513c0",
+        "orm.png": "cf1f436d2ebb4a49aece392edcc3cd1bd7463bf7ad0e14aadfd52962cc67b5e9"
+      }
+    },
+    {
+      "id": "polymer_tan",
+      "licence": "CC0-1.0",
+      "author": "BREACH contributors",
+      "source": "tools/bake-arsenal-materials.py",
+      "size": [
+        256,
+        256
+      ],
+      "role": "sRGB colour multiplier times authored vertex tint; linear +Y normal; linear ORM",
+      "mean_roughness": 0.7715517124958426,
+      "metallic": 0.0,
+      "runtime_sha256": {
+        "color.dds": "f10ca4425cceb6542049703963eb86fa0896812b3c2c2c3708cc495e7df71c31",
+        "color.jpg": "40852736350d2c1688d3c3a76f977340d3911b970bd604becec5a3fcfd465eef",
+        "normal.dds": "1c235a4ff2a134ac0e977103e6f66a5c997706756228953362ad4c4af8c3abbc",
+        "normal.jpg": "b6598701b802b6b4454c442112ab75f2e28bdfa02430065c9eeae27b71098ec7",
+        "orm.dds": "e2b5967326b011e800cd50178b1a9172a78c1707bd39cd5034511049384b1024",
+        "orm.png": "5566aea6484c731cc4dd4f79c90fa67f0235969e847deba5a8af673d23a201e6"
+      }
+    },
+    {
+      "id": "rubber",
+      "licence": "CC0-1.0",
+      "author": "BREACH contributors",
+      "source": "tools/bake-arsenal-materials.py",
+      "size": [
+        256,
+        256
+      ],
+      "role": "sRGB colour multiplier times authored vertex tint; linear +Y normal; linear ORM",
+      "mean_roughness": 0.910175681529638,
+      "metallic": 0.0,
+      "runtime_sha256": {
+        "color.dds": "a1b79c3815aef16775c3fba5c690a861efdf086c78584340450c46f15611c2bb",
+        "color.jpg": "24828a1d353a05eda47c58e527c561a4bd69243e70f3a64f76634fbbb3bd1720",
+        "normal.dds": "2ffc327c7206ff04c00c0dc32d6ac79034ee205c86334c6a556ebb006687ec90",
+        "normal.jpg": "90f3c456fc8a4f7c9c6cf43837bfd9cc5a65e5dd2ed86ddc4ddb1c9cc6613b2a",
+        "orm.dds": "277fcbcba4a76d8bcb01f5254174145cb79075ca12cf8f86cbf136cfab04cd01",
+        "orm.png": "7ee6fcf3c68c7f462aebaa2d48ff359f5fdf9c6984fbe5c519998aef8cee3073"
+      }
+    },
+    {
+      "id": "wood",
+      "licence": "CC0-1.0",
+      "author": "BREACH contributors",
+      "source": "tools/bake-arsenal-materials.py",
+      "size": [
+        256,
+        256
+      ],
+      "role": "sRGB colour multiplier times authored vertex tint; linear +Y normal; linear ORM",
+      "mean_roughness": 0.5750434451282154,
+      "metallic": 0.0,
+      "runtime_sha256": {
+        "color.dds": "b11e8ea887d680459270b6c934a60cc256ac18035685263cc0a1effb9a676893",
+        "color.jpg": "97c4a2538e26eff2c2727286ada79d865cd6ab350334c7337aad1f490dfd4930",
+        "normal.dds": "868098c3f771ef06b5120f245d0bd1d0e0dc63df01c699ae5dba1485c94ad8df",
+        "normal.jpg": "50ebadf9fca9a7491dc9c7179c09be26a27908baaa1025cf9f3a2698f691c54b",
+        "orm.dds": "fa4ab0a4b0c9b1f014cad94d014b6a974c3e632a3ebcf266277083ac6b2de4d0",
+        "orm.png": "ea05e19eded95efd2369a65a97726a63d79ade81b709a63d8aaa515e81504cf7"
+      }
+    },
+    {
+      "id": "glass",
+      "licence": "CC0-1.0",
+      "author": "BREACH contributors",
+      "source": "tools/bake-arsenal-materials.py",
+      "size": [
+        256,
+        256
+      ],
+      "role": "sRGB colour multiplier times authored vertex tint; linear +Y normal; linear ORM",
+      "mean_roughness": 0.12616530162253248,
+      "metallic": 0.0,
+      "runtime_sha256": {
+        "color.dds": "687569ad99a273d1c544a0c5906b8389e2da07b4515cffdcbd1ff34bdc79ee1b",
+        "color.jpg": "63a0956b8636b432184230c560435bed8ef42ffc5d6ad6d97151085e651f0e58",
+        "normal.dds": "a726e81940e483e15f53affb3387e997bfb884ce822e73487e23db12e23f8320",
+        "normal.jpg": "ce71d8b3cde855e96891f5053c4105c5d56e0425f5c0de90c042a661e3bb8123",
+        "orm.dds": "ff68f3c0bee8be2d8dd4036bfeb8887e8b62c346880670844e46c173c6578efd",
+        "orm.png": "62ef72f3ad32c66421b118ad4035fc56082d2ab929dbe37724e5397b626d844e"
+      }
+    },
+    {
+      "id": "painted_color",
+      "licence": "CC0-1.0",
+      "author": "BREACH contributors",
+      "source": "tools/bake-arsenal-materials.py",
+      "size": [
+        256,
+        256
+      ],
+      "role": "sRGB colour multiplier times authored vertex tint; linear +Y normal; linear ORM",
+      "mean_roughness": 0.6183472395407512,
+      "metallic": 0.04,
+      "runtime_sha256": {
+        "color.dds": "accdd25cc653a7fdb395114e9a6d1f9d4636ce5997f5b346c90cb3f0053af905",
+        "color.jpg": "970779a563dc4a17e0daf99b418de9045a24646ee4f0e30815062c6a462e4ea3",
+        "normal.dds": "0d98ebf8c7b2036422ce6de7f84ebdf2c036d901e82a16ac40183389869eba49",
+        "normal.jpg": "13bb60d0977fd935a780ccb721f2ece1dfdde931a01cf82d78e23651e71378c7",
+        "orm.dds": "6f9c8e7b0dc4b5e0559fa1127d7286aee195b7e82878a63f8b3181f6ffcdc2af",
+        "orm.png": "832e24cab6d0d4517d8506c4a095aa90c4d4b67abf2ecaa7e4de47d38fef32c6"
+      }
+    },
+    {
+      "id": "worn_edges",
+      "licence": "CC0-1.0",
+      "author": "BREACH contributors",
+      "source": "tools/bake-arsenal-materials.py",
+      "size": [
+        256,
+        256
+      ],
+      "role": "sRGB colour multiplier times authored vertex tint; linear +Y normal; linear ORM",
+      "mean_roughness": 0.46568290430835846,
+      "metallic": 0.94,
+      "runtime_sha256": {
+        "color.dds": "981177da7ef89ee76a9cf5c92960232c13fa9ed3ece0a945ad118004b5d15f3a",
+        "color.jpg": "33094e020c7686ebd980a4f441cca34e363271100f742810824d0027396eb1fb",
+        "normal.dds": "49f5f724d702cee6992ce4826373e1980d9e1f77048ae1f5aed2577b33ca138b",
+        "normal.jpg": "f7ec3432787afd99ae777739403c1cd147333fb143f61d4d3d53c7de86c7b70a",
+        "orm.dds": "f9d4775c51d637610fe9cb56a807c8591597f314ac4b978744798ef3e45c173c",
+        "orm.png": "8c2804e6fcbef9b0d5a9ee849c7b8e8ba76e3de9755f0a216d997e515a62919b"
+      }
+    }
+  ],
+  "conversion": "BC1 sRGB colour and linear ORM, BC5 linear normal; complete semantic mip chains; JPEG/PNG fallback"
+}

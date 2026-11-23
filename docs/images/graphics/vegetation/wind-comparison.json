@@ -1,0 +1,29 @@
+{
+  "method": "same fixed camera and frame count, wind enabled versus MW4_NOWIND=1; includes wind-deformed geometry and its shadows",
+  "samples": [
+    {
+      "pose": "plants-close",
+      "phase": "t0",
+      "mean_absolute_rgb": 4.621014595031738,
+      "fraction_pixels_delta_over_8": 0.09909481095679012
+    },
+    {
+      "pose": "plants-close",
+      "phase": "t2",
+      "mean_absolute_rgb": 4.93752908706665,
+      "fraction_pixels_delta_over_8": 0.09904369212962963
+    },
+    {
+      "pose": "palms-close",
+      "phase": "t0",
+      "mean_absolute_rgb": 5.0901007652282715,
+      "fraction_pixels_delta_over_8": 0.17987895447530863
+    },
+    {
+      "pose": "palms-close",
+      "phase": "t2",
+      "mean_absolute_rgb": 5.053966522216797,
+      "fraction_pixels_delta_over_8": 0.17959538966049382
+    }
+  ]
+}

@@ -160,7 +160,9 @@ bool dust2Load(Mesh* meshes,const char* directory,const MapBounds& bounds,const 
         std::ifstream file(dir+"world.bin",std::ios::binary);
         if(!file){dir="../"+dir;file.open(dir+"world.bin",std::ios::binary);}
         char magic[8];if(!file.read(magic,8)||std::string(magic,8)!="D2WORLD1")throw std::runtime_error("Missing or invalid "+dir+"world.bin");
-        static_assert(sizeof(Plane)==16&&sizeof(Node)==12&&sizeof(Vertex)==44,"Classic BSP binary layout mismatch");
+        // Disk layout stays fixed when runtime vertices gain tangent/AO fields.
+        struct DiskVertex {Vec3 pos,normal;Vec2 uv;Vec3 color;};
+        static_assert(sizeof(Plane)==16&&sizeof(Node)==12&&sizeof(DiskVertex)==44,"Classic BSP binary layout mismatch");
         readVector(file,planes,32767);readVector(file,nodes,65536);readVector(file,models,400);
         if(planes.empty()||nodes.empty()||models.empty())throw std::runtime_error("Empty classic BSP collision world");
         auto validChild=[](int c){return c<0?(c>=-15):(c<(int)nodes.size());};
@@ -174,8 +176,12 @@ bool dust2Load(Mesh* meshes,const char* directory,const MapBounds& bounds,const 
             unsigned nv,ni;read(file,nv);read(file,ni);
             if(nv>1000000||ni>3000000||ni%3)throw std::runtime_error("Invalid classic BSP mesh size");
             auto& b=builders[i];b.vertices.resize(nv);b.indices.resize(ni);
-            if(!file.read(reinterpret_cast<char*>(b.vertices.data()),nv*sizeof(Vertex))||
+            std::vector<DiskVertex> diskVertices(nv);
+            if(!file.read(reinterpret_cast<char*>(diskVertices.data()),nv*sizeof(DiskVertex))||
                !file.read(reinterpret_cast<char*>(b.indices.data()),ni*sizeof(uint32_t)))throw std::runtime_error("Truncated classic BSP mesh");
+            for(size_t v=0;v<nv;v++) {
+                const auto& d=diskVertices[v];b.vertices[v]={d.pos,d.normal,d.uv,d.color};
+            }
             for(const auto& v:b.vertices)if(!std::isfinite(v.pos.x)||!std::isfinite(v.pos.y)||!std::isfinite(v.pos.z)||!std::isfinite(v.uv.x)||!std::isfinite(v.uv.y))throw std::runtime_error("Invalid classic BSP vertex");
             for(auto idx:b.indices)if(idx>=nv)throw std::runtime_error("Invalid classic BSP triangle");
             for(size_t j=0;j<ni;j+=3) {
@@ -208,8 +214,12 @@ bool dust2Load(Mesh* meshes,const char* directory,const MapBounds& bounds,const 
                 if(atlas>=count||water>1||!std::isfinite(alpha)||alpha<0||alpha>1||nv<3||ni<3||ni%3||effectVertices>1000000||effectIndices>3000000)
                     throw std::runtime_error("Invalid classic BSP translucent mesh metadata");
                 MeshBuilder b;b.vertices.resize(nv);b.indices.resize(ni);
-                if(!effects.read(reinterpret_cast<char*>(b.vertices.data()),nv*sizeof(Vertex))||
+                std::vector<DiskVertex> diskVertices(nv);
+                if(!effects.read(reinterpret_cast<char*>(diskVertices.data()),nv*sizeof(DiskVertex))||
                    !effects.read(reinterpret_cast<char*>(b.indices.data()),ni*sizeof(uint32_t)))throw std::runtime_error("Truncated classic BSP translucent mesh");
+                for(size_t v=0;v<nv;v++) {
+                    const auto& d=diskVertices[v];b.vertices[v]={d.pos,d.normal,d.uv,d.color};
+                }
                 Vec3 center;
                 for(const auto& v:b.vertices) {
                     for(float value:{v.pos.x,v.pos.y,v.pos.z,v.normal.x,v.normal.y,v.normal.z,v.uv.x,v.uv.y,v.color.x,v.color.y,v.color.z})

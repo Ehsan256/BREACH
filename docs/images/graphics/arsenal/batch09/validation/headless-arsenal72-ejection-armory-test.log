@@ -1,0 +1,315 @@
+[mem] start: working set 8 MB, peak working set 8 MB, commit 4 MB, peak commit 4 MB
+[armorytest] ---- begin ----
+[armorytest] PASS ownership and attachment masks preserve IDs across 31/32 and 63/64 boundaries without wrapped shifts
+[armorytest] PASS registered-roster mask rejects future IDs without losing high ownership words
+[armorytest] PASS inventory, XP and upgrades reserve every ID in the 50-weapon expansion
+[armorytest] PASS fresh profile equips RPG with the zero number key
+[armorytest] PASS assigning a weapon swaps its old number slot without duplicate bindings
+[armorytest] PASS previously unbound arsenal gun can replace any numbered slot
+[armorytest] PASS invalid slots and faction weapons cannot corrupt modern bindings
+[armorytest] PASS custom weapon order survives profile serialization
+[armorytest] PASS existing version three profiles without weapon order retain safe defaults
+[armorytest] PASS malformed bindings repair duplicates while preserving valid assigned slots
+[armorytest] PASS three fresh loadouts preserve Arsenal deployment
+[armorytest] PASS all registered weapon IDs retain access and use existing names
+[armorytest] PASS explicit metadata covers melee, launcher and WWII
+[armorytest] PASS six Evolution weapons remain outside ordinary loadouts and bindings
+[armorytest] PASS mode and signature eligibility are separate from ownership
+[armorytest] PASS melee, launcher and WWII reject unsupported slots but retain stock
+[armorytest] PASS equipment remains a separate catalog with loadout rules
+[armorytest] PASS explicit item grants accept an unowned base weapon
+[armorytest] PASS ownership is independent across item types
+[armorytest] PASS ownership and compatibility are independent
+[armorytest] PASS unknown grants rejected
+[armorytest] PASS grip initially locked
+[armorytest] PASS grip remains locked below 200 XP
+[armorytest] PASS legacy grip threshold retained
+[armorytest] PASS optic XP grants do not grant the weapon
+[armorytest] PASS suppressor unlock is per-weapon at 600 XP
+[armorytest] PASS refresh never revokes earned or explicit grants
+[armorytest] PASS gameplay compatibility-only normalization ignores local ownership
+[armorytest] PASS owned normalization removes locked selections
+[armorytest] PASS wrong-slot, unknown and out-of-range selections normalize idempotently
+[armorytest] PASS unknown weapon falls back to a clean stock build
+[armorytest] PASS compatibility-only fallback does not consult account ownership
+[armorytest] PASS loadouts repair melee-in-gun-slot, duplicates and transient equipment
+[armorytest] PASS independent grants survive profile round trip
+[armorytest] PASS stock builds borrow real base balance and handling for every weapon
+[armorytest] PASS long barrel and extended magazine apply benefits and costs
+[armorytest] PASS cosmetics never influence effective stats
+[armorytest] PASS compact, lightweight and soft-point build has functional tradeoffs
+[armorytest] PASS stable stock, high velocity and quick magazine affect actual values
+[armorytest] PASS legacy optic, suppressor and grip resolve without balance drift
+[armorytest] PASS duplicate copies complete builds without changing activation
+[armorytest] PASS rename sanitizes and bounds-checks
+[armorytest] PASS deleting earlier slot keeps the active build selected
+[armorytest] PASS create and invalid activate are safe
+[armorytest] PASS loadout cap is enforced
+[armorytest] PASS deleting last loadout resets it to a playable default
+[armorytest] PASS Arsenal activation sentinel and invalid delete are safe
+[armorytest] PASS version 1 migrates all five used classes, active slot and legacy cosmetics losslessly
+[armorytest] PASS unused legacy slots four and five do not create extra loadouts
+[armorytest] PASS used fourth legacy class is retained independently
+[armorytest] PASS migrated current-version round trip is byte-stable
+[armorytest] PASS loadout and Arsenal gadget type IDs survive profile serialization
+[armorytest] PASS invalid and duplicate saved gadgets repair to distinct valid equipment
+[armorytest] PASS version 2 profiles migrate grenade choice and receive safe gadget defaults
+[armorytest] PASS incomplete current-version kit records reject without changing the profile
+[armorytest] PASS checksummed incomplete loadout is rejected without touching destination
+[armorytest] PASS duplicate, unknown grant and unrecognized record are rejected
+[armorytest] PASS malformed record, trailing data and truncated checksum are rejected
+[armorytest] PASS future profile version is rejected by parser
+[armorytest] PASS known-version out-of-range selections are repaired
+[armorytest] PASS first migration save preserves exact original in permanent v1 backup
+[armorytest] PASS subsequent saves preserve permanent migration backup
+profile: C:\Users\CNE\AppData\Local\Temp\opencode\armory-test-25032.dat is corrupt, trying the backup
+[armorytest] PASS corrupt recovery followed by save never clobbers good backup
+[armorytest] PASS future-version load is read-only and direct saves cannot overwrite it
+[armorytest] PASS future-version backup is protected when primary is missing
+profile: C:\Users\CNE\AppData\Local\Temp\opencode\armory-test-25032.dat is corrupt, trying the backup
+[armorytest] PASS truncated primary without backup loads safe Armory defaults
+[armorytest] PASS eight SMGs retain their category; Rook and Badger accept foregrips
+[armorytest] PASS SMG stock optics match their authored sights
+[armorytest] PASS tube shotguns retain their category and reject detachable magazines and pump-blocking foregrips
+[armorytest] PASS fifth batch uses authored optic, box-magazine and fixed bullpup stock compatibility
+[armorytest] PASS all six precision rifles retain scoped category and authored magazine/stock/underbarrel compatibility
+[armorytest] PASS six LMGs retain class optics and their fixed or configurable feed containers
+[armorytest] PASS six pistols use compact optics and their authored muzzle and magazine zones
+[armorytest] PASS revolvers preserve their fixed cylinders, open sights and compact optic adapters
+[armorytest] 74 passed, 0 failed
+[armory] PASS catalog, ownership, loadouts and persistence
+[armory-game-test] PASS stock gameplay preserves all twenty weapon baselines
+[armory-game-test] PASS legacy suppressor and grip apply once including ADS cost
+[armory-game-test] PASS empty-reload preview equals the actual configured magazine reload
+[armory-game-test] PASS extended-mag cancellation before commit conserves all rounds
+[armory-game-test] PASS large reload dt commits the starting capacity exactly once
+[armory-game-test] PASS cancelling after commit keeps the seated magazine
+[armory-game-test] PASS shell reload preview equals the actual configured full reload
+[armory-game-test] PASS shell opening, insert, charge and return share configured timing
+[armory-game-test] PASS shell cancellation keeps only inserts whose scaled commit time passed
+[armory-game-test] PASS large dt shell reload respects custom capacity and conserves ammo
+[shipment] PvpRules check ok (id 7)
+[armory-game-test] PASS RPG is on zero by default and unassigned guns remain in the quick menu
+[armory-game-test] PASS actual number-key input selects the customized RPG slot
+[armory-game-test] PASS wheel order follows the customized number slots
+[armory-game-test] PASS spawn equips both selected builds and tactical without removing the arsenal
+[armory-game-test] PASS held weapon consumes the complete spawned build including finish charm and every attachment
+[armory-game-test] PASS redeployment maps saved support gadget IDs into the co-op pool
+[armory-game-test] PASS saving a gadget picker updates only the active saved loadout
+[armory-game-test] PASS a saved picker kit survives match reset and deployment
+[armory-game-test] PASS restricted modes use available fallback gadgets without destroying the saved kit
+[armory-game-test] PASS the Arsenal sentinel restores its own persistent gadget kit
+[armory-game-test] PASS mobility, ADS, sprint handling and damage use the deployed resolver
+[armory-game-test] PASS menu edits and weapon switches neither mutate a deployed build nor refill ammo
+[armory-game-test] PASS two Game instances retain independent builds for the same weapon
+[armory-game-test] PASS next spawn applies the edited magazine without increasing reserve
+[armory-game-test] PASS katana melee selection makes the melee binding equip the existing blade
+[armory-game-test] PASS the selected katana uses its normal swing and combo path
+[armory-game-test] PASS knife melee selection preserves the quick stab without unequipping the gun
+[armory-game-test] PASS unconfigured weapons retain their deployment cosmetic snapshot
+Operator ghost_head: 4622 anatomical vertices, 8650 triangles
+Operator price_head: 4622 anatomical vertices, 8634 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator farah_wrap: 273 anatomical vertices, 478 triangles
+Operator farah_head: 4622 anatomical vertices, 8458 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Soldier model: ~33044 triangles, 31 draw calls per enemy
+[armory-game-test] PASS delayed lethal damage credits the firing weapon after a switch
+[armory-game-test] PASS live hitscan spends one round and applies effective damage and recoil
+[armory-game-test] PASS actual fire cooldown follows customized RPM
+[armory-game-test] PASS firing and HUD share the movement, ADS and bloom spread calculation
+[armory-game-test] PASS actual player movement responds to the equipped stock
+[armory-game-test] PASS wave upgrade purchase grants only the customized capacity delta
+[armory-game-test] PASS out-of-game Armory stats never inherit wave upgrades
+[armory-game-test] PASS remote reload pose does not inherit local upgrades
+[armory-game-test] PASS Extraction drops stale bonuses without changing its ammo ledger or saved selection
+pvp: WORLD WAR 2 on SAINT-MARTIN 1944 (limit 75, time 600s)
+[armory-game-test] PASS WWII retains faction-only stock weapons and preserves modern selection
+pvp: EVOLUTION on FOUNDRY CROSSING (limit 20, time 0s)
+[armory-game-test] PASS Evolution retains stage weapons without Armory bonuses
+[armory-game-test] PASS returning to an ordinary mode restores the selected modern build
+[armory-game-test] PASS explicit start-weapon override wins and clears stale builds
+[armory-game-test] PASS deployment regression map supports Evolution
+chunks: material triangles=65222 extent=87.2x87.2
+bake: ao 14 ms (verts 76616 -> 195054), chunks 6 in 0 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 180x180 cells (0.50m), 6918 ground-blocked, 28139 nodes (2668 above 1m, 102 reachable from spawn), 158 colliders
+[load] map=24 (SAINT-MARTIN 1944) buildLevel 32.3 ms | colliders 158, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -43..43 x -43..43
+pvp: WORLD WAR 2 on SAINT-MARTIN 1944 (limit 75, time 600s)
+[armory-game-test] PASS actual WWII deployment starts faction-only stock loadout
+[armory-game-test] PASS return-to-menu fixture retains the previous active match
+chunks: material triangles=65222 extent=87.2x87.2
+bake: ao 13 ms (verts 76616 -> 195054), chunks 6 in 0 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 180x180 cells (0.50m), 6918 ground-blocked, 28139 nodes (2668 above 1m, 102 reachable from spawn), 158 colliders
+[load] map=24 (SAINT-MARTIN 1944) buildLevel 30.6 ms | colliders 158, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -43..43 x -43..43
+[armory-game-test] PASS WWII-to-Survival deployment restores modern builds and ammunition
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 25 ms (verts 172236 -> 319716), chunks 94 in 33 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 85.6 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+pvp: EVOLUTION on FOUNDRY CROSSING (limit 20, time 0s)
+[armory-game-test] PASS actual Evolution deployment starts its stock stage loadout
+[armory-game-test] PASS return-to-menu fixture retains the previous active match
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 25 ms (verts 172236 -> 319716), chunks 94 in 31 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 84.0 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+[armory-game-test] PASS Evolution-to-Survival deployment restores modern builds and ammunition
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 25 ms (verts 172236 -> 319716), chunks 94 in 31 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 81.1 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+[armory-game-test] PASS actual Zombie deployment equips the secondary build first
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 35 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 86.3 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+[armory-game-test] PASS actual deployment honors the CLI weapon override
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25986)
+net: hosting on udp 25986 (coop=1)
+[armory-game-test] PASS Extraction Armory loopback host binds
+chunks: spatial triangles=239068 extent=131.0x395.0
+bake: ao 42 ms (verts 356140 -> 704856), chunks 279 in 72 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 192x788 cells (0.50m), 31860 ground-blocked, 162206 nodes (42934 above 1m, 12 reachable from spawn), 452 colliders
+[load] map=22 (BLACKWATER QUARANTINE) buildLevel 194.7 ms | colliders 452, ramps 0, lamps 32 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -46..46 x -350..40
+[armory-game-test] PASS Extraction host deployment retains appearance with exact campaign issue
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25986)
+net: searching for host on udp 25986 (127.0.0.1)
+net: discovery ping from 127.0.0.1:59776
+net: host found, handshaking
+net: player 2 (ARMORY_CLIENT) joined team 1 from port 59776
+net: joined as id 2 team 1
+[armory-game-test] PASS Extraction Armory client completes real handshake
+chunks: spatial triangles=239068 extent=131.0x395.0
+bake: ao 42 ms (verts 356140 -> 704856), chunks 279 in 69 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 192x788 cells (0.50m), 31860 ground-blocked, 162206 nodes (42934 above 1m, 12 reachable from spawn), 452 colliders
+[load] map=22 (BLACKWATER QUARANTINE) buildLevel 193.7 ms | colliders 452, ramps 0, lamps 32 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -46..46 x -350..40
+[armory-game-test] PASS Extraction client deployment configures both builds before the first snapshot
+[extraction] epoch=35632156 stage=0 players=1
+[armory-game-test] PASS first authoritative XR restores both saved sights and cosmetics before exact ledger issue
+[armory-game-test] PASS Extraction fixture spends a round through actual firing
+[armory-game-test] PASS later accepted XR snapshots preserve builds without reissuing spent ammunition
+[extraction] epoch=35633375 stage=0 players=1
+[armory-game-test] PASS new Extraction epoch restores builds and issues one fresh ammunition budget
+chunks: spatial triangles=239068 extent=131.0x395.0
+bake: ao 42 ms (verts 356140 -> 704856), chunks 279 in 73 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 192x788 cells (0.50m), 31860 ground-blocked, 162206 nodes (42934 above 1m, 12 reachable from spawn), 452 colliders
+[load] map=22 (BLACKWATER QUARANTINE) buildLevel 192.9 ms | colliders 452, ramps 0, lamps 32 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -46..46 x -350..40
+[extraction] epoch=35633375 stage=0 players=1
+[armory-game-test] PASS Extraction first snapshot preserves CLI primary and rare-weapon ledger budget
+[armory-game-test] PASS deployment fixture migrates all five used legacy classes
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 42 ms (verts 262236 -> 468573), chunks 132 in 46 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 124.8 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[armory-game-test] PASS each migrated legacy slot deploys its saved equipment while retaining the old class
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 42 ms (verts 262236 -> 468573), chunks 132 in 47 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 126.6 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[armory-game-test] PASS each migrated legacy slot deploys its saved equipment while retaining the old class
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 43 ms (verts 262236 -> 468573), chunks 132 in 45 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 126.1 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[armory-game-test] PASS each migrated legacy slot deploys its saved equipment while retaining the old class
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 43 ms (verts 262236 -> 468573), chunks 132 in 45 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 123.7 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[armory-game-test] PASS each migrated legacy slot deploys its saved equipment while retaining the old class
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 41 ms (verts 262236 -> 468573), chunks 132 in 45 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 121.6 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[armory-game-test] PASS each migrated legacy slot deploys its saved equipment while retaining the old class
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 42 ms (verts 262236 -> 468573), chunks 132 in 46 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 126.7 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[armory-game-test] PASS legacy-start sentinel honors the displayed start weapon despite a retained active legacy class
+[armory-game-test] PASS actual respawn also honors legacy-start without resurrecting the retained class
+[armory-game-test] ---- 67 pass, 0 fail ----
+[armory] PASS configured weapons in gameplay
+[armory-ui-test] action flow 0 failures
+[armory-ui-test] 190 checks, 0 failures
+[armory] PASS native layout and navigation
+[armory-net-test] PASS all seven slots, skin, charm and four stickers round-trip in 28 characters
+[armory-net-test] PASS malformed lengths and non-hex tokens fail without changing output
+[armory-net-test] PASS muzzle ID in optic slot is rejected
+[armory-net-test] PASS unknown attachment ID is rejected
+[armory-net-test] PASS unknown weapon ID is rejected
+[armory-net-test] PASS unknown cosmetic ID is rejected
+[armory-net-test] PASS valid firearm slots cannot be used on katana
+[armory-net-test] PASS stock retains base damage and magazine
+[armory-net-test] PASS cosmetic selection cannot affect damage ceiling
+[armory-net-test] PASS resolved suppressor and foregrip populate the legacy appearance cache
+[armory-net-test] PASS modern compatible build is accepted
+[armory-net-test] PASS Extraction rejects combat mods and Evolution rejects custom builds
+[armory-net-test] PASS Extraction allows a compatible optic, skin, charm and stickers with stock combat stats
+[armory-net-test] PASS additional rifles use modern matches while Extraction retains its finite campaign supply roster
+[armory-net-test] PASS Extraction rejects each compatible non-optic attachment independently
+[armory-net-test] PASS non-head neck ceiling allows the actual 1.5 damage multiplier
+[armory-net-test] PASS Evolution accepts exactly the current stock stage
+[armory-net-test] PASS all six new IDs round-trip and are allowed only at their assigned Evolution stage
+[armory-net-test] PASS WWII validates faction and rejects modern guns
+[armory-net-test] PASS signature weapon requires its operator except the Evolution stage
+[armory-net-test] PASS two owners retain independent full builds and appearance
+[armory-net-test] PASS an admitted peer cannot spoof another build owner
+[armory-net-test] PASS stale epoch, life and reordered snapshots cannot replace a build
+[armory-net-test] PASS malformed build and extra fields cannot change the accepted actor
+[armory-net-test] PASS non-head neck hit carries its fired weapon/build across a later weapon switch
+[armory-net-test] PASS damage inflation, air-support spoofing, sender spoofing and stale hit lives fail
+[armory-net-test] PASS separate same-shot pellet hits remain valid
+[armory-net-test] PASS reliable retransmission applies one pellet only once
+[armory-net-test] PASS bot hit after a weapon switch keeps explicit firing weapon, build, epoch and life
+[armory-net-test] PASS bot reports reject stale epoch/lives, spoofed owners, mismatched weapons and malformed builds
+[armory-net-test] PASS host mode policy gates snapshots and both hit transports
+[armory-net-test] PASS Extraction optic and cosmetics survive snapshots and both hit transports
+[armory-net-test] PASS client refuses appearance from a non-host sender
+[armory-net-test] PASS host relay supplies complete remote appearance without local inventory
+[armory-net-test] PASS eight fully configured actors fit the existing bounded packet packer
+[armory-net-test] ---- 35 pass, 0 fail ----
+[armory] PASS sender-specific network configurations
+[armory-preview-test] 485 checks, 0 failures
+[armory] PASS actual-model assembly and preview bounds
+[mem] exit: working set 66 MB, peak working set 182 MB, commit 58 MB, peak commit 200 MB

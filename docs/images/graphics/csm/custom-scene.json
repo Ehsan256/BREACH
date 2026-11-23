@@ -1,0 +1,11 @@
+{
+  "override": "D:\\Game\\BREACH\\build_cactus_water\\assets\\shaders\\scene.frag.glsl",
+  "files": {
+    "scene.frag.glsl": "07d41cb810719ddf7d2848ab0bf9920745a0cf4688821321053027492c3b7d81",
+    "pbr.glsl": "6396c96d3b294665e85a1d350305328c4198e1ddcecf0dafb41d40a973191e55",
+    "ibl.glsl": "e4db2be5e874cdea39db10edb05f0771ab59e6f297e214192db521eab30294c8",
+    "shadow.glsl": "absent",
+    "fog.glsl": "absent"
+  },
+  "contract": "pre-UBO canonical source; no BreachFrameConstants block; keeps individual uniforms"
+}

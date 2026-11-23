@@ -1,0 +1,15 @@
+{
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/KhronosGroup/OpenGL-Registry/main/api/GL/glcorearb.h",
+      "sha256": "65fae555a8b3b5709099837001e0c14228b3e45651e2d0fa2ad22649833921e1"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/KhronosGroup/OpenGL-Registry/main/api/GL/glext.h",
+      "sha256": "d7b6f15b1bb209e08bd6ada36983f8bb40429e66c24083aa2474d55205d97047"
+    }
+  ],
+  "compared": 51,
+  "not_in_reference": [],
+  "mismatches": []
+}

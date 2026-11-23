@@ -1,0 +1,172 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[settingstest] ---- begin ----
+[settingstest] PASS  save then load keeps every value  (wrote 1 same 1 keys 1)
+[settingstest] PASS  bad values are clamped, reserved / duplicate keys fall back to the defaults  (sens 3.00 fov 60 master 0.00 q 3 style 4 jump 32 fwd 87 left 65)
+[settingstest] PASS  viewmodel preset + X/Y/Z offsets: clamped on load, preset select sets FOV and clears offsets  (clamp 1 select 1 default 1)
+[settingstest] PASS  missing file gives the defaults (W A S D, SPACE, CTRL, SHIFT, R, G, V, mouse 1 / 2)  ()
+[settingstest] PASS  thermal defaults to T and push-to-talk to K as independent actions  ()
+[settingstest] PASS  legacy T and K conflicts move only those actions to their free defaults  ()
+[settingstest] PASS  legacy migration finds deterministic free keys when old defaults are occupied  ()
+[settingstest] PASS  migrated controls save and reload without another reassignment  ()
+[settingstest] PASS  a partially upgraded file retains its explicit voice binding and unrelated controls  ()
+[settingstest] PASS  explicit thermal and voice keys honor the saved custom layout  ()
+[settingstest] PASS  explicit duplicate thermal bindings retain ordinary invalid-file fallback  ()
+[settingstest] PASS  legacy Mouse3 combat binding survives adding squad ping  ()
+[settingstest] PASS  migrated ping and legacy combat bindings persist together  ()
+[settingstest] PASS  adding companion commands preserves an older P binding and assigns the command a free key  ()
+[settingstest] PASS  thermal rebinding warns before swapping and persists without changing voice  ()
+[shipment] PvpRules check ok (id 7)
+[settingstest] PASS  default binding: W moves, I does not  (default: W walks 4.45 m, I walks 0.00 m)
+[settingstest] PASS  rebound forward=I: I moves, W does not  (rebound: W walks 0.00 m, I walks 4.45 m)
+[settingstest] PASS  crouch: legacy C works at default, rebinding to X replaces it  ()
+[settingstest] PASS  sensitivity 2.0 doubles the turn rate; invert Y flips pitch  (yaw 0.2200 -> 0.4400, pitch 0.1100 -> 0.2200, inverted -0.2200)
+[settingstest] PASS  fire = F, aim = mouse 4: routed to mouseDown[], old buttons no longer fire  ()
+[settingstest] PASS  polish: resuming consumes menu input without firing, switching or throwing  ()
+[settingstest] PASS  polish: losing focus clears held and pending gameplay input  ()
+[settingstest] PASS  polish: held Escape does not toggle repeatedly and F11 repeats are ignored  ()
+[settingstest] PASS  polish: a deployed Blackwater operator cannot invalidate the issued loadout  ()
+[settingstest] PASS  polish: operator choice remains available before deployment  ()
+[settingstest] PASS  polish: medical treatment leaves sniper zoom smoothly without firing  ()
+[settingstest] PASS  polish: recovery also clears an active scope  ()
+[settingstest] PASS  polish: rescuing a teammate releases the scope overlay  ()
+[extraction] epoch=82096937 stage=0 players=1
+[settingstest] PASS  polish: downed update removes scope zoom while retaining the rescue window  ()
+[settingstest] PASS  polish: holding treatment at full health does not block the trigger  ()
+[settingstest] PASS  reload bound to L: R ignored, L reloads  ()
+[settingstest] PASS  auto reload OFF: an empty magazine stays empty until R  ()
+[settingstest] PASS  auto reload ON: an empty magazine reloads by itself  ()
+[settingstest] PASS  new bindings default to X (weapon menu), I (inspect), B (optic), N (suppressor), H (grip); primary defaults to -1  ()
+[settingstest] PASS  new bindings and primary weapon persist; primary is clamped, a reserved key falls back to X  ()
+[settingstest] PASS  operators: settings picker navigates and cancel keeps the saved choice  ()
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 28600)
+net: hosting on udp 28600 (coop=1)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 28600)
+net: searching for host on udp 28600 (127.0.0.1)
+net: discovery ping from 127.0.0.1:59359
+net: host found, handshaking
+net: player 2 (CLIENT) joined team 1 from port 59359
+net: joined as id 2 team 1
+[settingstest] PASS  operators: saved host and client choices reach both rosters  ()
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 28600)
+net: searching for host on udp 28600 (127.0.0.1)
+net: discovery ping from 127.0.0.1:59360
+net: host found, handshaking
+net: player 3 (LATE) joined team 1 from port 59360
+net: joined as id 3 team 1
+[settingstest] PASS  operators: late join receives all existing choices  ()
+[settingstest] PASS  operators: every choice synchronizes during a connected match  ()
+net: player 2 (CLIENT) left
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 28600)
+net: searching for host on udp 28600 (127.0.0.1)
+net: discovery ping from 127.0.0.1:59361
+net: host found, handshaking
+net: player 4 (CLIENT) joined team 0 from port 59361
+net: joined as id 4 team 0
+[settingstest] PASS  operators: reconnect republishes the selected operator  ()
+[settingstest] PASS  C10/C12/C13/I6/G14: new settings round-trip, clamp, and default when absent  ()
+[settingstest] PASS  resolution scale: 40/50/70/100 percent survive restart at every quality and governor setting  ()
+[settingstest] PASS  resolution scale: invalid file values clamp safely without changing quality or governor  ()
+[settingstest] PASS  resolution scale: saved invalid runtime values reload as finite supported settings  ()
+[settingstest] PASS  C9: a used key warns first (no change), swaps only when confirmed; free keys bind, reserved are refused  (conflict 0, warn 0, swap 0, free -1, reserved -2)
+[settingstest] PASS  C9: rebinding menu - first press warns, second press of the same key swaps  ()
+[settingstest] PASS  G15: five presets bundle quality + dynamic resolution + render scale, a hand edit reads as CUSTOM  ()
+[settingstest] PASS  Very Low and fullscreen survive config round trip with the smaller render-scale preset  ()
+[settingstest] PASS  selecting an ordinary preset exits Very Low without changing display mode  ()
+[settingstest] PASS  a custom Low scale is distinct from the Very Low material profile  ()
+[display] mode=fullscreen client=1920x1080
+[display] mode=windowed client=704x441
+[display] mode=windowed client=704x441
+[display] mode=fullscreen client=1920x1080
+[display] mode=windowed client=1920x1009
+[settingstest] PASS  display mode and Alt+Enter enter borderless fullscreen and restore the owned window  ()
+[settingstest] PASS  a borderless startup can restore a real resizable window  ()
+[settingstest] PASS  fullscreen round trip preserves a maximized window  ()
+[settingstest] PASS  GFX: iGPU / discrete / software GL_RENDERER classification, MEDIUM-0.85 iGPU default, frametime ring (classify ok (first bad case -1), preset ok, ring ok, governor ok)  ()
+[settingstest] PASS  C10: aimed-sensitivity multiplier only applies while aiming  (hip 0.2200, hip with 0.5x 0.2200, aimed 0.1100)
+[settingstest] PASS  C12: ADS hold - releasing the button ends the aim  ()
+[settingstest] PASS  C12: ADS toggle - press holds the aim, second press releases  ()
+[settingstest] PASS  C12: crouch toggle - stays crouched after release, second press stands up  ()
+[settingstest] PASS  C12: sprint toggle - keeps sprinting after the key is released, ends when you stop moving  ()
+[settingstest] PASS  C13: camera effects 0 = no bob, no shake (position and aim); 1 = full  ()
+[settingstest] PASS  C11: Q swaps to the last weapon and back, a corrupt index is repaired, quick-melee V keeps the weapon  (a1 b1 c1 d1 cur 0 before 0)
+[settingstest] PASS  C6: fall damage - floor (4.0 m) is free, 5.2 m ~10 hp, 8 m ~39 hp, only ~16 m kills  (4.0m 0 hp, 5.2m 11.4 hp, 8m 39.1 hp, 16m 98.4 hp)
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 44 ms (verts 262236 -> 468573), chunks 132 in 50 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 135.8 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+chunks: spatial triangles=163778 extent=177.0x173.0
+bake: ao 51 ms (verts 224868 -> 488886), chunks 104 in 58 ms
+[level dock] triangles=163778
+[level dock] colliders=326 free=14117 reachable=12876 (91%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=8
+NavGrid: 1332 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 8260 ground-blocked, 17354 nodes (4131 above 1m, 2202 reachable from spawn), 326 colliders
+[load] map=1 (DOCKYARD) buildLevel 151.0 ms | colliders 326, ramps 5, lamps 8 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -35..35 x -35..35
+[water-surface] disk 24.00 0.027 24.00 radius 4.40, visual basin 1.10m; native traversal/ballistics retained
+chunks: material triangles=66684 extent=106.0x95.4
+bake: ao 18 ms (verts 141410 -> 198972), chunks 6 in 0 ms
+[level desert] triangles=66684
+[level desert] colliders=317 free=14293 reachable=14293 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7014 ground-blocked, 18655 nodes (3872 above 1m, 1705 reachable from spawn), 317 colliders
+[load] map=2 (DESERT OUTPOST) buildLevel 145.3 ms | colliders 317, ramps 1, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+chunks: spatial triangles=183964 extent=190.0x190.0
+bake: ao 55 ms (verts 264064 -> 544188), chunks 183 in 72 ms
+[level night] triangles=183964
+[level night] colliders=416 free=12759 reachable=12759 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=31
+NavGrid: 1 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7202 ground-blocked, 20099 nodes (5869 above 1m, 3443 reachable from spawn), 416 colliders
+[load] map=3 (NIGHT DEPOT) buildLevel 177.8 ms | colliders 416, ramps 2, lamps 31 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+chunks: material triangles=146952 extent=80.0x80.0
+bake: ao 56 ms (verts 200600 -> 408240), chunks 5 in 0 ms
+[level tower] enemy spawn 10 (22.0,-16.0) blocked/unreachable
+[level tower] triangles=146952
+[level tower] colliders=562 free=11523 reachable=10856 (94%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=99
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[load] map=4 (BREACH TOWER) buildLevel 102.6 ms | colliders 562, ramps 0, lamps 99 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 3.2 | bounds -35..35 x -35..35
+[settingstest] PASS  C6: stair landings cost at most a few hp to drop from, and no spot in any map is lethal to fall from  (highest stair landing 6.40 m (24 hp), highest collider top 9.20 m (49 hp))
+[settingstest] PASS  C2: car trunk 1.0 m  (mantle=1 pos (0.00, 1.00, -0.76) grounded=1)
+[settingstest] PASS  C2: waist-high cover 1.2 m  (mantle=1 pos (0.00, 1.20, -0.76) grounded=1)
+[settingstest] PASS  C2: thin wall 1.0 m (vault)  (mantle=1 pos (0.00, 0.00, -1.36) grounded=1)
+[settingstest] PASS  C2: low step 0.4 m (walks, no mantle)  (mantle=0 pos (0.00, 0.40, -2.89) grounded=1)
+[settingstest] PASS  C2: tall wall 1.6 m (blocked)  (mantle=0 pos (0.00, 0.00, -0.24) grounded=1)
+[settingstest] PASS  C2: 1.0 m under a 1.9 m ceiling (blocked)  (mantle=0 pos (0.00, 0.00, -0.24) grounded=1)
+[settingstest] PASS  C15: 4 s hold revives, release resets, bleed-out kills at 30 s, bleed pauses while being revived  ()
+revive: teammate 3 revived (+40 hp)
+[settingstest] PASS  C15: holding F next to a downed teammate revives them in ~4 s; one out of reach is untouched and keeps bleeding  ()
+[settingstest] PASS  I10: pause menu asks before leaving (ESC / NO cancel, YES leaves); I2: Home / End / Up-wrap keyboard navigation  (restart id 40, asked 1 two 1 cancel 1 no 1 yes 1, End row 7, Home row 0, Up-wrap row 7)
+Operator ghost_head: 4622 anatomical vertices, 8650 triangles
+Operator price_head: 4622 anatomical vertices, 8634 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator farah_head: 4622 anatomical vertices, 8458 triangles
+[settingstest] PASS  operators: all four anatomical head assets load with full geometry  ()
+[settingstest] PASS  operators: head anatomy has finite normals, wrapped UVs and real facial depth  ()
+[settingstest] PASS  operators: four choices have distinct head geometry  ()
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+[settingstest] PASS  operators: anatomical uniform segments fit the existing animated bone lengths  ()
+[settingstest] PASS  operators: uniform surfaces have closed joints and no open seams  ()
+Operator ghost_head: 4622 anatomical vertices, 8650 triangles
+Operator price_head: 4622 anatomical vertices, 8634 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator farah_wrap: 273 anatomical vertices, 478 triangles
+Operator farah_head: 4622 anatomical vertices, 8458 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Soldier model: ~33044 triangles, 31 draw calls per enemy
+[settingstest] PASS  enemies: ordinary soldiers use the anatomical uniform body meshes  ()
+[settingstest] 78 passed, 0 failed
+[mem] exit: working set 47 MB, peak working set 126 MB, commit 25 MB, peak commit 146 MB

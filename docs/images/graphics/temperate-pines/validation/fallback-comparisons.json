@@ -1,0 +1,16 @@
+[
+  {
+    "control": "no-instancing",
+    "reference": "no-wind",
+    "changed_pixels": 0,
+    "mean_absolute_channel_difference": 0.0,
+    "maximum_channel_difference": 0
+  },
+  {
+    "control": "image-fallback",
+    "reference": "no-wind",
+    "changed_pixels": 1044499,
+    "mean_absolute_channel_difference": 1.1916287294238683,
+    "maximum_channel_difference": 204
+  }
+]

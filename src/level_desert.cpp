@@ -1,23 +1,66 @@
 #include "level_kit.h"
+#include "terrain_render.h"
+#include "water_surface.h"
+#include "vegetation.h"
 #include <cmath>
 
 // DESERT OUTPOST - adobe compound under a hard sun: crenellated walls with corner towers, a two-storey fort house with
 // roof access, a domed shrine with minaret, market stalls, tents under camo nets, an oasis, a rock plateau with a ramp,
 // wrecked military vehicles and sand dunes beyond the walls.
 
+namespace {
+struct TerrainMeshScope {
+    LevelKit& kit;MeshBuilder* previous;
+    TerrainMeshScope(LevelKit& k,MeshBuilder& target,bool enabled):kit(k),previous(k.meshOverride){if(enabled)kit.meshOverride=&target;}
+    ~TerrainMeshScope(){kit.meshOverride=previous;}
+};
+}
+
 void Game::buildLevelDesert() {
     LevelKit k(colliders, lamps, ramps);
     k.rngState = 0xDE5E27u;
+    k.desertPalette=getenv("MW4_OLDMATERIALS")==nullptr&&getenv("MW4_OLDPBR")==nullptr&&getenv("MW4_NOPBR")==nullptr;
+    // Render-only material review fixture: a one-metre cube, sphere and plane.
+    // Ordinary map construction never enters this opt-in capture path.
+    if(const char* sample=getenv("MW4_MATERIALCHECK")) {
+        int material=clampInt(atoi(sample),0,MAT_COUNT-1);k.desertPalette=false;
+        k.plane(material,{0,0,0},14,14,{1,1,1},materialDesc(material).repeatMeters,0);
+        k.box(material,{2,.5f,0},{1,1,1},{1,1,1},false,materialDesc(material).repeatMeters);
+        k.ellipsoid(material,Mat4::translation({-1.5f,1,0}),{1,1,1},{1,1,1},32,20,0,1,materialDesc(material).repeatMeters);
+        k.finish(levelMeshes);return;
+    }
+    if(const char* treeCheck=getenv("MW4_TREECHECK")) {
+        // Opt-in metric stage; ordinary maps do not acquire these trees yet.
+        k.desertPalette=false;
+        k.plane(MAT_GRASS_DIRT,{0,0,0},150,150,{1,1,1},materialDesc(MAT_GRASS_DIRT).repeatMeters,0);
+        const bool dead=strcmp(treeCheck,"dead")==0;
+        const bool broadleaf=strcmp(treeCheck,"broadleaf")==0;
+        for(unsigned variant=0;variant<2;variant++) {
+            unsigned seed=19;while(hashU(seed)%2!=variant)++seed;
+            const float height=dead?(variant?5.6f:8.6f):broadleaf?(variant?8.2f:6.6f):(variant?7.8f:9.5f);
+            vegetationAdd(dead?VEG_DEAD_TREE:broadleaf?VEG_BROADLEAF:VEG_TREE,{variant?3.f:-3.f,-.015f,0},height,seed);
+        }
+        k.box(MAT_WHITE,{0,.5f,0},{1,1,1},{.55f,.55f,.55f},false,1);
+        logLine("[tree-review] queued=%zu metric-reference=1m",vegetationCount());
+        k.finish(levelMeshes);return;
+    }
 
     const Vec3 adobe(0.86f, 0.72f, 0.54f), adobeDark(0.70f, 0.58f, 0.42f), adobeLight(0.94f, 0.82f, 0.64f);
     const Vec3 rockC(0.66f, 0.55f, 0.42f);
+    const int cliffMaterial=k.desertPalette?MAT_SANDSTONE:MAT_CONCRETE;
 
     // ---------------------------------------------------------------- ground
+    const bool terrain=terrainUseReplacement();
+    {
+    // Preserve the exact old bullet surfaces and every map RNG call while the
+    // visual ground becomes the layered heightfield. Walkers retain y=0 here.
+    TerrainMeshScope originalGround(k,k.retainedStaticPhysics,terrain);
     k.plane(MAT_GROUND, {0, 0, 0}, 150, 150, {0.98f, 0.86f, 0.62f}, 8.0f, 0.0f);
     k.plane(MAT_ASPHALT, {0, 0, -4}, 15, 66, {0.80f, 0.70f, 0.52f}, 5.0f, 0.012f);       // packed dirt road
     for (int i = 0; i < 12; i++) {
         k.plane(MAT_GROUND, {k.rr(-30, 30), 0, k.rr(-30, 30)}, k.rr(2, 5), k.rr(2, 5), {0.86f, 0.72f, 0.5f}, 4.0f, 0.014f);   // darker patches
         k.puddle({k.rr(-28, 28), 0, k.rr(-28, 28)}, k.rr(0.8f, 1.6f), k.rr(0.6f, 1.2f), k.rr(0, 3));
+    }
     }
     for (int i = 0; i < 3; i++) k.box(MAT_WHITE, {0, 0.02f, 22.0f - i * 16.0f}, {11.0f, 0.01f, 0.3f}, {1.0f, 0.9f, 0.62f}, false, 1.0f);
 
@@ -46,15 +89,19 @@ void Game::buildLevelDesert() {
     }
 
     // ---------------------------------------------------------------- dunes, mesas and distant outcrops
+    {
+    MeshBuilder discardedBackground;
+    TerrainMeshScope oldBackground(k,discardedBackground,terrain);
     for (int i = 0; i < 12; i++) {
         float a = i / 12.0f * 2.0f * PI + 0.3f;
         float d = 62.0f + k.rr(0, 14);
         k.ellipsoid(MAT_GROUND, Mat4::translation({std::cos(a) * d, -1.5f, std::sin(a) * d}) * Mat4::rotationY(a), {k.rr(18, 28), k.rr(6, 10), k.rr(10, 16)}, {0.98f, 0.84f, 0.6f}, 12, 8, 0.06f, i + 40, 8.0f);
     }
-    k.ellipsoid(MAT_CONCRETE, Mat4::translation({-62.0f, 4.0f, -40.0f}), {10.0f, 9.0f, 8.0f}, rockC * 0.9f, 12, 8, 0.12f, 77, 8.0f);
-    k.ellipsoid(MAT_CONCRETE, Mat4::translation({64.0f, 3.0f, -30.0f}), {9.0f, 7.0f, 9.0f}, rockC * 0.85f, 12, 8, 0.12f, 78, 8.0f);
-    k.box(MAT_CONCRETE, {-20.0f, 7.0f, -78.0f}, {26.0f, 14.0f, 10.0f}, rockC * 0.8f, false, 10.0f);
-    k.box(MAT_CONCRETE, {30.0f, 5.0f, -80.0f}, {30.0f, 10.0f, 10.0f}, rockC * 0.75f, false, 10.0f);
+    k.ellipsoid(cliffMaterial, Mat4::translation({-62.0f, 4.0f, -40.0f}), {10.0f, 9.0f, 8.0f}, rockC * 0.9f, 12, 8, 0.12f, 77, 8.0f);
+    k.ellipsoid(cliffMaterial, Mat4::translation({64.0f, 3.0f, -30.0f}), {9.0f, 7.0f, 9.0f}, rockC * 0.85f, 12, 8, 0.12f, 78, 8.0f);
+    k.box(cliffMaterial, {-20.0f, 7.0f, -78.0f}, {26.0f, 14.0f, 10.0f}, rockC * 0.8f, false, 10.0f);
+    k.box(cliffMaterial, {30.0f, 5.0f, -80.0f}, {30.0f, 10.0f, 10.0f}, rockC * 0.75f, false, 10.0f);
+    }
     // distant ruined buildings
     for (int i = 0; i < 4; i++) k.rbox(MAT_CONCRETE, Mat4::translation({-48.0f + i * 32.0f, 3.0f, 56.0f}), {10.0f, 6.0f + (i % 2) * 3.0f, 8.0f}, 0.5f, adobeDark, 1, 6.0f);
 
@@ -131,9 +178,14 @@ void Game::buildLevelDesert() {
 
     // ---------------------------------------------------------------- ROCK PLATEAU (north-west) with a long ramp
     {
-        k.rbox(MAT_CONCRETE, Mat4::translation({-30.0f, 1.2f, -31.0f}), {8.6f, 2.4f, 6.4f}, 0.45f, rockC, 2, 4.0f);
+        bool cliff=k.desertPalette&&vegetationUseRocks();
+        {
+        TerrainMeshScope retainedCliff(k,k.naturePhysics,cliff);
+        k.rbox(cliffMaterial, Mat4::translation({-30.0f, 1.2f, -31.0f}), {8.6f, 2.4f, 6.4f}, 0.45f, rockC, 2, 4.0f);
+        }
+        if(cliff)vegetationAddRock({-30,0,-31},{8.6f,2.4f,6.4f},0,rockC,0xc11ff01u,true);
         k.col.push_back({{-34.3f, 0, -34.2f}, {-25.7f, 2.4f, -27.8f}});
-        k.ramp(MAT_CONCRETE, {-22.7f, 0, -31.0f}, {5.9f, 0, 2.6f}, 1, 2.4f, rockC * 1.05f);
+        k.ramp(cliffMaterial, {-22.7f, 0, -31.0f}, {5.9f, 0, 2.6f}, 1, 2.4f, rockC * 1.05f);
         for (int i = 0; i < 4; i++) k.rock({-33.0f + i * 2.0f, 2.2f, -33.6f + (i & 1) * 0.6f}, {1.1f, 0.7f, 0.9f}, rockC * 0.95f, false);
         k.sandbagWall({-26.4f, 2.4f, -29.0f}, {-26.4f, 2.4f, -33.0f}, 2);
         k.rock({-26.0f, 0, -27.0f}, {1.8f, 1.2f, 1.4f}, rockC, true);
@@ -164,7 +216,12 @@ void Game::buildLevelDesert() {
     // ---------------------------------------------------------------- OASIS (south-east): pond, palms, bushes
     {
         const Vec3 oc(24.0f, 0, 24.0f);
-        k.cylM(MAT_METAL, Mat4::translation({oc.x, 0.02f, oc.z}), 4.4f, 0.015f, {0.12f, 0.36f, 0.42f}, 22, 3.0f, true);
+        bool water=waterSurfaceUseReplacement();
+        {
+            TerrainMeshScope retainedWater(k,k.retainedStaticPhysics,water);
+            k.cylM(k.desertPalette?MAT_WHITE:MAT_METAL, Mat4::translation({oc.x, 0.02f, oc.z}), 4.4f, 0.015f, {0.12f, 0.36f, 0.42f}, 22, 3.0f, true);
+        }
+        if(water)waterSurfaceAddDisk({oc.x,.0275f,oc.z},4.4f,1.1f);
         for (int i = 0; i < 10; i++) {
             float a = i * PI * 0.2f + 0.2f;
             k.rock({oc.x + std::cos(a) * 4.7f, 0, oc.z + std::sin(a) * 4.7f}, {k.rr(0.5f, 0.8f), k.rr(0.3f, 0.5f), k.rr(0.5f, 0.8f)}, rockC, false);

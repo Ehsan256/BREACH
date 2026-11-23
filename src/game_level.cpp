@@ -1,13 +1,20 @@
 #include "game.h"
+#include "material_loader.h"
+#include "depth_mesh.h"
+#include "vegetation.h"
+#include "weather.h"
+#include "environment_probe.h"
+#include "terrain_render.h"
+#include "water_surface.h"
 #include "face_atlas.h"
 #include "models.h"
 #include "mapdef.h"
 #include "level_kit.h"
 #include "classic_dust2.h"
-float weatherFogMul(int mapIdx, int quality);
 
 #include <cmath>
 #include <algorithm>
+#include <stdexcept>
 
 void Game::buildPropMeshes() {
     {
@@ -28,6 +35,11 @@ void Game::buildPropMeshes() {
 }
 
 void Game::buildLevel() {
+    releaseShadowDepthBatches();
+    LARGE_INTEGER t0, t1, freq;
+    QueryPerformanceCounter(&t0);
+    QueryPerformanceFrequency(&freq);
+    const long long meshBytesBefore = gfxMeshBytes;
     dust2Clear();
     ballisticWorld.clear();
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
@@ -49,13 +61,39 @@ void Game::buildLevel() {
     g_buildBallisticHook=[this,&pendingBallistics](const MeshBuilder* meshes,int count){
         buildBallisticWorld(meshes,count);pendingBallistics=std::move(ballisticWorld);
     };
-    md.build(*this);
-    structureBuild();
-    riotCoverBuild();
+    vegetationBeginMap(mapIndex==MAP_DESERT&&!getenv("MW4_MATERIALCHECK"));
+    terrainBeginMap(mapIndex,gfxQuality);
+    waterSurfaceBeginMap(mapIndex,gfxQuality);
+    {
+        DepthMeshCapture captureWorldPositions;
+        md.build(*this);
+        structureBuild();
+        riotCoverBuild();
+    }
+    vegetationPrepare(gfxQuality);
+    terrainBakeContactAO(gfxQuality,colliders);
+    weatherPrepare(mapIndex,gfxQuality);
+    prepareEnvironmentProbe(mapIndex,gfxQuality,skyShader,sunDir,skyNight,ambient);
+    if(glGenVertexArrays)for(int id=MAT_DESERT_SAND;id<MAT_COUNT;id++) {
+        if(!levelMeshes[id].indexCount)matMaps[id].destroy();
+        else if(!matMaps[id].physical&&!loadScannedMaterial(id,gfxQuality,matMaps[id]))
+            throw std::runtime_error(std::string("Missing required scanned material: ")+materialDesc(id).name);
+    }
+    if(glGenVertexArrays)for(int id=MAT_DESERT_SAND;id<MAT_COUNT;id++)if(levelMeshes[id].indexCount) {
+        physicalSceneShader(0);physicalSceneShader(1);break;
+    }
     g_buildBallisticHook=std::move(previousHook);
     buildCollisionGrid();
     buildNavGrid();
     ballisticWorld=std::move(pendingBallistics);
+    // graphics overhaul (Phase 0): load-time + resource accounting and a spawn marker the capture scripts can read
+    QueryPerformanceCounter(&t1);
+    logLine("[load] map=%d (%s) buildLevel %.1f ms | colliders %zu, ramps %zu, lamps %zu | meshUpload %lld KiB, textureUploadTotal %lld MiB, shaderCompile %.1f ms | spawn %.1f, %.1f, %.1f | bounds %.0f..%.0f x %.0f..%.0f",
+            (int)mapIndex, md.name, (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart,
+            colliders.size(), ramps.size(), lamps.size(),
+            (gfxMeshBytes - meshBytesBefore) / 1024, gfxTextureBytes / (1024 * 1024), gfxShaderCompileMs,
+            playerSpawn.x, playerSpawn.y, playerSpawn.z,
+            md.bounds.minX, md.bounds.maxX, md.bounds.minZ, md.bounds.maxZ);
 }
 
 void Game::buildBallisticWorld(const MeshBuilder* meshes,int count) {
@@ -121,6 +159,7 @@ void Game::updateShadowVP() {
     if (shadowBaseSize > 0 && shadow.tex) {
         int want = (int)std::ceil(shadowBaseSize * std::max(1.0f, span / 116.0f) / 256.0f) * 256;
         want = std::min(want, shadowBaseSize >= 2048 ? 4096 : 2048);
+        if(graphicsVeryLow())want=512;
         if (2.0f * shadowFitRadius < span) want = shadowBaseSize;      // the per-frame camera-fit box (game_render.cpp) needs no growth
         if (want != shadow.size) shadow.create(want);
     }
@@ -540,6 +579,7 @@ void Game::buildEnemyFaceAssets() {
 
 void Game::buildWeaponMeshes() {
     for (int i = 0; i < WEAPON_COUNT; i++) buildWeaponMesh(i);
+    prepareArsenalWorldLods(*this);
 }
 
 void Game::buildWeaponMesh(int which) {

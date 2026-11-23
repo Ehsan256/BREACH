@@ -1,6 +1,6 @@
-param([string]$Out = "build", [ValidateRange(1,32)][int]$MaxJobs = 3, [switch]$SkipOptionalMaps)
-# Incremental build: only recompiles .cpp files newer than their .o (or when any header changed). Use -Out <dir> for a private output dir.
-$ErrorActionPreference = "Stop"
+param([string]$Out = "build", [ValidateRange(1,32)][int]$MaxJobs = 3, [switch]$SkipOptionalMaps, [switch]$UsePch)
+# Incremental build: content fingerprints + compiler-recorded transitive headers. Use -Out <dir> for a private output dir.
+$ErrorActionPreference = "Continue"
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 if ($SkipOptionalMaps) {
@@ -17,6 +17,10 @@ if (!(Test-Path $gpp)) { $gpp = "g++" }
 $src = Join-Path $root "src"
 $out = if ([IO.Path]::IsPathRooted($Out)) { [IO.Path]::GetFullPath($Out) } else { [IO.Path]::GetFullPath((Join-Path $root $Out)) }
 New-Item -ItemType Directory -Force -Path $out | Out-Null
+try {
+    $buildLock = [System.IO.File]::Open((Join-Path $out '.build.lock'), [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+} catch { throw "Build output is already locked or unavailable: $out. $($_.Exception.Message)" }
+try {
 
 $common = @(
     "-std=c++17", "-O2", "-g", "-w",
@@ -26,29 +30,124 @@ $common = @(
 
 # every engine .cpp except the exe host
 $sources = Get-ChildItem $src -Filter *.cpp | Where-Object { $_.Name -ne "host.cpp" } | Sort-Object Name
-$newestHeader = (Get-ChildItem $src -Filter *.h | Measure-Object LastWriteTime -Maximum).Maximum
-$handFallback = Join-Path $src 'tactical_hand_fallback.inl'
+# Content fingerprints survive checkout timestamps and detect source edits during compilation.
+# An object completed after a header changes can otherwise look fresh while using an old Game layout.
+function Get-BuildInputs {
+    $inputs = @{}
+    Get-ChildItem $src -File -ErrorAction Stop | Where-Object { $_.Extension -in '.h', '.cpp', '.inl' } | ForEach-Object {
+        $inputs[$_.Name] = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256 -ErrorAction Stop).Hash
+    }
+    return $inputs
+}
+$inputPath = Join-Path $out '.build-inputs.json'
+$previousInputs = @{}
+if (Test-Path -LiteralPath $inputPath) {
+    (Get-Content -LiteralPath $inputPath -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $previousInputs[$_.Name] = $_.Value }
+}
+$buildInputs = Get-BuildInputs
+$compilerPath = (Get-Command $gpp -ErrorAction Stop).Source
+$compilerHash = (Get-FileHash -LiteralPath $compilerPath -Algorithm SHA256).Hash
+$compilerOptions = $common -join ' '
+$headersChanged = $previousInputs.Count -eq 0
+foreach ($name in $buildInputs.Keys) {
+    if (($name.EndsWith('.h') -or $name.EndsWith('.inl')) -and $buildInputs[$name] -ne $previousInputs[$name]) { $headersChanged = $true }
+}
+foreach ($name in $previousInputs.Keys) {
+    if (($name.EndsWith('.h') -or $name.EndsWith('.inl')) -and !$buildInputs.ContainsKey($name)) { $headersChanged = $true }
+}
+function Read-BuildDependencies([string]$DependencyPath) {
+    if (!(Test-Path -LiteralPath $DependencyPath)) { return @() }
+    $content = [System.IO.File]::ReadAllText($DependencyPath) -replace '\\\r?\n', ' '
+    $content = $content -replace '^object:\s*', ''
+    $dependencies = @()
+    foreach ($token in [regex]::Matches($content, '(?:\\.|[^\s])+')) {
+        $path = $token.Value -replace '\\ ', ' ' -replace '\\#', '#' -replace '\\:', ':'
+        $name = [System.IO.Path]::GetFileName($path)
+        if ($buildInputs.ContainsKey($name) -or $previousInputs.ContainsKey($name)) { $dependencies += $name }
+    }
+    return $dependencies
+}
 $objDir = Join-Path $out "obj"
 New-Item -ItemType Directory -Force -Path $objDir | Out-Null
 
+# Optional output-local PCH, only where game.h is already the first include.
+$pchHeader='';$pchDependencies=@()
+if($UsePch) {
+    $pchDirectory=Join-Path $objDir 'pch'
+    New-Item -ItemType Directory -Force -Path $pchDirectory | Out-Null
+    $pchHeader=Join-Path $pchDirectory 'game_pch.h'
+    $pchBinary=$pchHeader+'.gch';$pchDependencyPath=$pchHeader+'.d';$pchReceiptPath=$pchHeader+'.inputs.json'
+    $pchContent='#include "'+(Join-Path $src 'game.h').Replace('\','/')+'"'+"`n"
+    if(!(Test-Path -LiteralPath $pchHeader) -or [IO.File]::ReadAllText($pchHeader) -ne $pchContent){[IO.File]::WriteAllText($pchHeader,$pchContent)}
+    # Only headers actually included by game.h invalidate its PCH. Unrelated
+    # headers must not trigger a new PCH on every small feature change.
+    $pchInputs=@{}
+    foreach($name in @(Read-BuildDependencies $pchDependencyPath)) {
+        if($buildInputs.ContainsKey($name)){$pchInputs[$name]=$buildInputs[$name]}
+    }
+    $pchFresh=$false
+    if((Test-Path -LiteralPath $pchBinary) -and (Test-Path -LiteralPath $pchReceiptPath)) {
+        try {
+            $savedPch=Get-Content -LiteralPath $pchReceiptPath -Raw | ConvertFrom-Json
+            $pchFresh=$savedPch.Compiler -eq $compilerHash -and $savedPch.Options -eq $compilerOptions -and $savedPch.Header -eq $pchContent -and @($savedPch.Inputs.PSObject.Properties).Count -eq $pchInputs.Count
+            foreach($pchInput in $savedPch.Inputs.PSObject.Properties){if($pchInputs[$pchInput.Name] -ne $pchInput.Value){$pchFresh=$false;break}}
+            if($pchFresh){$pchFresh=(Get-FileHash -LiteralPath $pchBinary -Algorithm SHA256).Hash -eq $savedPch.BinarySHA256}
+        }catch{$pchFresh=$false}
+    }
+    if(!$pchFresh) {
+        Write-Host 'PCH game.h...'
+        & $gpp @common '-x' 'c++-header' '-c' '-MMD' '-MF' $pchDependencyPath '-MT' 'object' $pchHeader '-o' $pchBinary
+        if($LASTEXITCODE -ne 0){throw 'Precompiled game header failed; retry without -UsePch for the ordinary compiler path.'}
+        $pchInputs=@{}
+        foreach($name in @(Read-BuildDependencies $pchDependencyPath)) {
+            if($buildInputs.ContainsKey($name)){$pchInputs[$name]=$buildInputs[$name]}
+        }
+        @{Compiler=$compilerHash;Options=$compilerOptions;Header=$pchContent;Inputs=$pchInputs;BinarySHA256=(Get-FileHash -LiteralPath $pchBinary -Algorithm SHA256).Hash} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $pchReceiptPath -Encoding UTF8
+    }
+    $pchDependencies=@(Read-BuildDependencies $pchDependencyPath)
+    if(!($pchDependencies -contains 'game.h')){throw 'Precompiled header dependency receipt is incomplete.'}
+}
+
 $jobs = @(); $objects = @()
 foreach ($s in $sources) {
+    $pchEligible=$UsePch -and [IO.File]::ReadAllText($s.FullName).TrimStart([char]0xfeff) -match '^(?:\s|//[^\r\n]*\r?\n|/\*[\s\S]*?\*/)*#\s*include\s+"[Gg]ame\.h"'
+    $objectOptions=$compilerOptions+$(if($pchEligible){' | PCH '+$pchHeader}else{''})
     $obj = Join-Path $objDir ($s.BaseName + ".o")
     $objects += $obj
-    $stale = !(Test-Path $obj) -or ((Get-Item $obj).LastWriteTime -lt $s.LastWriteTime) -or ((Get-Item $obj).LastWriteTime -lt $newestHeader)
-    if (!$stale -and $s.BaseName -eq 'tactical_hands' -and (Test-Path -LiteralPath $handFallback)) {
-        $stale = (Get-Item -LiteralPath $obj).LastWriteTime -lt (Get-Item -LiteralPath $handFallback).LastWriteTime
+    $dependencyPath = $obj + '.d'
+    $objectInputPath = $obj + '.inputs.json'
+    $dependencies = @(Read-BuildDependencies $dependencyPath)
+    $stale = !(Test-Path $obj) -or !$dependencies.Count -or $buildInputs[$s.Name] -ne $previousInputs[$s.Name]
+    if ($headersChanged) {
+        foreach ($name in $dependencies) {
+            if ($buildInputs[$name] -ne $previousInputs[$name]) { $stale = $true; break }
+        }
+    }
+    # Receipts belong to individual successful compiles, even when another
+    # source fails or DLL linking fails. This avoids repeating an entire header
+    # rebuild after fixing one compiler error. Never infer freshness from time.
+    if (Test-Path -LiteralPath $objectInputPath) {
+        try {
+            $receipt = Get-Content -LiteralPath $objectInputPath -Raw | ConvertFrom-Json
+            $matches = $receipt.Compiler -eq $compilerHash -and $receipt.Options -eq $objectOptions -and (Test-Path -LiteralPath $obj)
+            $saved = @($receipt.Inputs.PSObject.Properties)
+            if (!$saved.Count -or !($saved.Name -contains $s.Name)) { $matches = $false }
+            foreach ($savedInput in $saved) {
+                if ($buildInputs[$savedInput.Name] -ne $savedInput.Value) { $matches = $false; break }
+            }
+            $stale = !$matches
+        } catch { $stale = $true }
     }
     if ($stale) {
         Write-Host "CC $($s.Name)"
         while (@($jobs | Where-Object { !$_.Process.HasExited }).Count -ge $MaxJobs) { Start-Sleep -Milliseconds 100 }
         $compileLog = Join-Path $objDir ($s.BaseName + '.compile.log')
-        $compileArgs = $common + @('-c', ('"' + $s.FullName + '"'), '-o', ('"' + $obj + '"'))
+        $compileArgs = $common + $(if($pchEligible){@('-include',('"'+$pchHeader+'"'),'-fpch-deps')}else{@()}) + @('-MMD', '-MF', ('"' + $dependencyPath + '"'), '-MT', 'object', '-c', ('"' + $s.FullName + '"'), '-o', ('"' + $obj + '"'))
         $compileProcess = Start-Process -FilePath $gpp -ArgumentList $compileArgs -WindowStyle Hidden -PassThru -RedirectStandardError $compileLog
         # Cache the process handle before fast compiles exit so ExitCode remains
         # available when the completed processes are collected below.
         $null = $compileProcess.Handle
-        $jobs += [pscustomobject]@{ Process = $compileProcess; File = $s.FullName; Log = $compileLog }
+        $jobs += [pscustomobject]@{ Process = $compileProcess; File = $s.FullName; Log = $compileLog; Object = $obj; Dependencies = $dependencyPath; Receipt = $objectInputPath; Options=$objectOptions; Pch=$pchEligible }
     }
 }
 $failed = $false
@@ -57,13 +156,57 @@ foreach ($j in $jobs) {
     if ((Get-Item -LiteralPath $j.Log).Length) { Get-Content -LiteralPath $j.Log | Write-Host }
     if ($j.Process.ExitCode -ne 0) { $failed = $true; Write-Host "COMPILE FAILED: $($j.File)" }
 }
+$finishedInputs = Get-BuildInputs
+if ($finishedInputs.Count -ne $buildInputs.Count) { throw 'Sources changed during compilation. Run the build again before testing.' }
+foreach ($name in $buildInputs.Keys) {
+    if ($buildInputs[$name] -ne $finishedInputs[$name]) { throw "Source changed during compilation: $name. Run the build again before testing." }
+}
+foreach ($j in $jobs) {
+    if ($j.Process.ExitCode -ne 0) {
+        # An old object may survive an unsuccessful compiler invocation.
+        @{ Compiler='FAILED'; Options=$j.Options; Inputs=@{} } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $j.Receipt -Encoding UTF8
+        continue
+    }
+    $objectInputs = @{}
+    $dependencies = @(Read-BuildDependencies $j.Dependencies)
+    if($j.Pch){$dependencies+=@($pchDependencies)}
+    if (!$dependencies.Count) { throw "Compiler dependencies unavailable: $($j.File)" }
+    foreach ($name in $dependencies) { $objectInputs[$name] = $buildInputs[$name] }
+    $objectInputs[[IO.Path]::GetFileName($j.File)] = $buildInputs[[IO.Path]::GetFileName($j.File)]
+    @{ Compiler=$compilerHash; Options=$j.Options; Inputs=$objectInputs } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $j.Receipt -Encoding UTF8
+}
 if ($failed) { throw "compile failed" }
 
-Write-Host "Linking mw4_engine.dll..."
-& $gpp @common "-shared" "-o" (Join-Path $out "mw4_engine.dll") $objects `
-    "-lopengl32" "-lgdi32" "-lwinmm" "-luser32" "-lole32" "-lgdiplus" "-lws2_32" "-liphlpapi" `
-    "-Wl,--out-implib,$(Join-Path $out 'libmw4_engine.a')"
-if ($LASTEXITCODE -ne 0) { throw "dll link failed" }
+$cachedCount=@($sources).Count-@($jobs).Count
+Write-Host "C++ files: $(@($jobs).Count) compiled, $cachedCount reused."
+$enginePath=Join-Path $out 'mw4_engine.dll'
+$importLibrary=Join-Path $out 'libmw4_engine.a'
+$linkReceiptPath=Join-Path $out '.engine-link.json'
+$linkLibraries=@('-lopengl32','-lgdi32','-lwinmm','-luser32','-lole32','-lgdiplus','-lws2_32','-liphlpapi')
+# Include the ordered object list: adding/removing a .cpp also changes the link.
+# File metadata detects replaced objects without hashing gigabytes on each run.
+function Link-FileStamp([string]$Path) {
+    $file=Get-Item -LiteralPath $Path -ErrorAction Stop
+    return "$($file.FullName)|$($file.Length)|$($file.LastWriteTimeUtc.Ticks)"
+}
+$objectStamps=@($objects | ForEach-Object {Link-FileStamp $_})
+$linkInputs=(@($compilerHash,$compilerOptions,'-shared',($linkLibraries -join ' '),$enginePath,$importLibrary)+$objectStamps) -join "`n"
+$linkFresh=$false
+if(!$jobs.Count -and (Test-Path -LiteralPath $enginePath) -and (Test-Path -LiteralPath $importLibrary) -and (Test-Path -LiteralPath $linkReceiptPath)) {
+    try {
+        $savedLink=Get-Content -LiteralPath $linkReceiptPath -Raw | ConvertFrom-Json
+        $linkFresh=$savedLink.Inputs -eq $linkInputs -and $savedLink.Engine -eq (Link-FileStamp $enginePath) -and $savedLink.ImportLibrary -eq (Link-FileStamp $importLibrary)
+    } catch {$linkFresh=$false}
+}
+if(!$linkFresh) {
+    Write-Host 'Linking mw4_engine.dll...'
+    & $gpp @common '-shared' '-o' $enginePath $objects @linkLibraries "-Wl,--out-implib,$importLibrary"
+    if ($LASTEXITCODE -ne 0) { throw 'dll link failed' }
+    @{Inputs=$linkInputs;Engine=(Link-FileStamp $enginePath);ImportLibrary=(Link-FileStamp $importLibrary)} | ConvertTo-Json | Set-Content -LiteralPath $linkReceiptPath -Encoding UTF8
+} else {
+    Write-Host 'Engine unchanged; linking skipped.'
+}
+$buildInputs | ConvertTo-Json | Set-Content -LiteralPath $inputPath -Encoding UTF8
 
 $exe = Join-Path $out "Breach.exe"
 $rc = Join-Path $src "breach.rc"
@@ -126,3 +269,4 @@ if ($out -ne $root) {
     Copy-Item -LiteralPath (Join-Path $root 'tools/import_cs16_ak.py') -Destination $repairTools -Force
 }
 Write-Host "Build complete: $out"
+} finally { $buildLock.Dispose() }

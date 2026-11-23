@@ -1,0 +1,25 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[shipment] PvpRules check ok (id 7)
+[deagletest] measured hitscan body 75.000 head 150.000 40m body 63.511
+[deagletest] PASS actual close hitscan deals 75 body / 150 head damage
+[deagletest] PASS actual distant shot follows bounded hand-cannon falloff
+[deagletest] PASS full damage inside18m, scarce long-range one-shots
+[classic-ak] Loaded original local CS1.6 AK-47: 454 triangles, 1024x512 atlas, separate magazine and bolt
+[deagletest] PASS holding a trigger fires exactly one round
+[deagletest] PASS a fresh trigger press fires the next round
+[deagletest] measured cadence 0.3375s
+[deagletest] PASS real input cannot exceed180RPM despite repeated trigger presses
+[deagletest] PASS dry fire preserves ammunition and visibly holds the empty slide
+[deagletest] PASS empty and tactical reloads commit/drop once across low and high frame rates
+[deagletest] PASS weighted reload takes1.95s or2.29s with empty slide release
+[deagletest] PASS cancellation on either side of commit cannot duplicate or lose ammunition
+[deagletest] PASS new reload preserves reachable fixed-length arm anatomy
+[deagletest] PASS primary grip and moving magazine remain attached to rendered glove contacts
+[deagletest] PASS canceling at strip, swap, seating or release returns without teleporting the support hand
+[deagletest] PASS remote reload and empty idle retain lockback until the thumb releases it
+[deagletest] PASS heavy rear action cycles rapidly then returns before the next shot
+[deagletest] PASS a shot after committed-reload cancellation owns the slide while the hand returns
+[deagletest] PASS distinct sharp recoil settles without persistent yaw or roll
+[deagletest] PASS successive semi-auto shots never inherit a rifle spray pattern
+[deagletest] end: 18 passed, 0 failed
+[mem] exit: working set 18 MB, peak working set 21 MB, commit 8 MB, peak commit 10 MB

@@ -13,7 +13,11 @@
 static Vec4 teamC(int t) { return pvpTeamColor(t); }
 
 float Game::modesReloadMul() const {
-    if(huntOn()||rocketRiotOn())return 1.f;
+    if(rocketRiotOn()) {
+        const auto& reload=weapons[RIOT_WEAPON].rl;
+        return reload.total>0?reload.total/RIOT_RELOAD_TIME:3.f;
+    }
+    if(huntOn())return 1.f;
     if(pvpEvolutionOn())return std::min(1.5f,evolutionChaosReloadMul()/pvpm.evolutionReloadScale(pvpLocalId()));
     return gameMode!=MODE_EXTRACTION && pvpm.active && !worldWarOn() ? 1.0f / perkReloadScale(perk) : 1.0f;
 }

@@ -1,0 +1,13 @@
+﻿{
+    "Source":  "D:\\Game\\BREACH\\build_depth",
+    "Destination":  "D:\\Game\\BREACH\\build_broadleaf",
+    "EngineSHA256":  "E0F129B78EC302636F61DC9456A2B5F948DD82413D2B9F81FC5A4E53E400DAB0",
+    "ConfigBefore":  "absent",
+    "ConfigAfter":  "absent",
+    "VerifiedLocalAssetFiles":  998,
+    "AssetSetSHA256":  "517CB69ACBA2AC418E3BCB13C62AA165B4E3A08B56E135EC15A7144877791BC4",
+    "RuntimePEReceipt":  "runtime.pe.json",
+    "DebugStripped":  true,
+    "DebugStripRequested":  true,
+    "AssetPolicy":  "Every source asset copied and hashed at its exact destination; no parent-folder fallback required"
+}

@@ -52,7 +52,10 @@ int runHandsTests(Game& g) {
             g_set.vmFov=fov;g.width=(int)(900*aspect);g.height=900;g.adsT=(float)aim;g.aiming=aim!=0;
             for(int n=0;n<30;n++)tick();
             auto pose=handlingSample(g.vm.handling);anatomy&=validPose(pose);
-            for(int side=0;side<2;side++)reachable&=pose.arms[side].reachError<.025f;
+            for(int side=0;side<2;side++) {
+                if(pose.arms[side].reachError>=.025f)logLine("[hands-test] reach %s side %d aim %d FOV %.0f aspect %.3f: %.4f m",WEAPONS[w].name,side,aim,fov,aspect,pose.arms[side].reachError);
+                reachable&=pose.arms[side].reachError<.025f;
+            }
             const Vec3 contact=pose.wrist[0].transformPoint({0,HAND_BAR_Y,profile.primary.s.radius});
             grips&=length(contact-g.vm.model.transformPoint(profile.primary.H))<.001f;
         }

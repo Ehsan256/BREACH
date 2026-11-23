@@ -1,0 +1,54 @@
+{
+  "folder": "painted_metal",
+  "provider": "Poly Haven",
+  "asset": "blue_metal_plate",
+  "url": "https://polyhaven.com/a/blue_metal_plate",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-15",
+  "authors": {
+    "Rob Tuytel": "All"
+  },
+  "physical_size_m": [
+    2.5,
+    2.5
+  ],
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_metal_plate/blue_metal_plate_diff_1k.jpg",
+      "md5": "a906d0e554596fb76c6969f2f644c5e6",
+      "sha256": "a0162bffce47d4a35613a12af22571b28c18412dc5805cbb69eac343554ef750"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_metal_plate/blue_metal_plate_nor_gl_1k.jpg",
+      "md5": "f14c0f01832f8b18c39f07e4b5d6f749",
+      "sha256": "970f0273c9e2e3b4fc8338bfd58a28c413b70ac4d1734d9dc8a136724bde56e6"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/blue_metal_plate/blue_metal_plate_arm_1k.png",
+      "md5": "ac570436def65ab0937e444c9d80729f",
+      "sha256": "9d049e208e52f6bd702a80cfa804786b5ea3fa7f0c70c668636f9f0e7eeafa62"
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_metal_plate/blue_metal_plate_disp_1k.jpg",
+      "md5": "0cf1d9b9c5ff797f9574c259ce54b80d",
+      "sha256": "a85c5d6584033acdd223feb7893ea7415f9f898e033da2966b71a6b50f0842c8"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "1K maps; +Y OpenGL normal; ORM=AO/roughness/metal; BC1 color+ORM / BC5 normal; full mip chain, linear-light color mips; DDS rows flipped; JPG/PNG fallback rows unchanged",
+  "runtime_sha256": {
+    "ao.jpg": "a066ebaadeeb398755f92d910ec560324c1eaf03e872bbcb6b913896924b1b28",
+    "color.dds": "d02d9b3ffeda6bbdc398fe79bfdb7f82236ff585a8fcab013a777b7baa1df355",
+    "color.jpg": "9b0471670b92972e65f2618e145215960e418ef6b957fd36865bf32758008a64",
+    "height.jpg": "5012809adf6b3be6cec153799036f1bee906d6e55c7eb4096be05351f824b878",
+    "normal.dds": "116b1ed814d2e5762417705f8f907ed5a64cb9b83ae48dab9cce152231d37b5a",
+    "normal.jpg": "da2afbc2f53c51c152a4db7c34e3655e21dded1c63470c8a599850ae01185795",
+    "orm.dds": "cd7591b6bc2750712e248220de62f1c1967d939ef26a4f93a44b9adeebcd64d9",
+    "orm.png": "1bac8393fb54a325e28d246cdc981e7c7f38c854083a22cb1976f5f03d406945",
+    "rough.jpg": "7022b1913413bd6269ee11e89afab49b3f7286af5e32da927f34f8b23f2ec4a8"
+  }
+}

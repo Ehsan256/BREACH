@@ -31,6 +31,7 @@ std::string legacy(const prog::Profile& p) {
     const size_t kit=s.find("gk ");
     if(kit!=std::string::npos)s.erase(kit,s.find('\n',kit)-kit+1);
     const size_t keys=s.find("wk ");if(keys!=std::string::npos)s.erase(keys,s.find('\n',keys)-keys+1);
+    const size_t roster=s.find("roster ");if(roster!=std::string::npos)s.erase(roster,s.find('\n',roster)-roster+1);
     s.replace(0, s.find('\n'), "BREACHPROF 1");
     return checksum(s);
 }
@@ -46,6 +47,16 @@ int runArmoryTests() {
     using prog::Profile;
     passed = failed = 0;
     logLine("[armorytest] ---- begin ----");
+    {
+        constexpr auto future=weaponBit(31)|weaponBit(32)|weaponBit(63)|weaponBit(64)|weaponBit(76);
+        static_assert(future.test(31)&&future.test(32)&&future.test(63)&&future.test(64)&&future.test(76),"Weapon IDs must cross storage words without aliasing");
+        WeaponBits bits=future;bits.set(32,false);bits.set(-1);bits.set(96);
+        check(bits.test(31)&&!bits.test(32)&&bits.test(63)&&bits.test(64)&&bits.test(76)&&!bits.test(0)&&!bits.test(95),
+              "ownership and attachment masks preserve IDs across 31/32 and 63/64 boundaries without wrapped shifts");
+        check(bool(future&weaponBitsBelow(77))&&!bool(future&~weaponBitsBelow(77))&&bool(future&~weaponBitsBelow(76)),
+              "registered-roster mask rejects future IDs without losing high ownership words");
+        check(WEAPON_CAP>=77&&prog::WPN_MAX>=77&&UPG_SLOTS>=77,"inventory, XP and upgrades reserve every ID in the 50-weapon expansion");
+    }
     {
         Profile p;
         check(p.weaponKeys[9]==W_RPG,"fresh profile equips RPG with the zero number key");
@@ -75,7 +86,7 @@ int runArmoryTests() {
         check(access, "all registered weapon IDs retain access and use existing names");
         check(weaponMeta(4)->category == MELEE && weaponMeta(6)->category == LAUNCHER && weaponMeta(19)->category == PISTOL && !weaponMeta(-1) && weaponMeta(W_RPG)->category == LAUNCHER && !weaponMeta(WEAPON_COUNT), "explicit metadata covers melee, launcher and WWII");
         bool evolutionOnly=true;
-        for(int w=W_KESTREL;w<WEAPON_COUNT;++w){
+        for(int w=W_KESTREL;w<W_KESTREL+EVOLUTION_EXTRA_COUNT;++w){
             evolutionOnly &= weaponMeta(w)->collection==EVOLUTION_COLLECTION && !eligible(w,0) && !eligible(w,0,true,0) && !operatorCanUseWeapon(w,0);
             auto keys=p.weaponKeys;evolutionOnly &= !assignWeaponKey(keys,0,w);
         }
@@ -195,7 +206,7 @@ int runArmoryTests() {
         check(prog::parse(prog::serialize(damagedKit),r)&&r.inventory.loadouts[0].gadgets[1]==GT_AIR&&r.inventory.loadouts[0].gadgets[0]!=r.inventory.loadouts[0].gadgets[2]&&r.inventory.loadouts[0].gadgets[2]!=GT_AIR,
             "invalid and duplicate saved gadgets repair to distinct valid equipment");
         std::string oldBody=bodyOf(text);oldBody.replace(0,oldBody.find('\n'),"BREACHPROF 2");
-        for(const std::string prefix:{"gk ","lg ","wk "})for(size_t pos=oldBody.find(prefix);pos!=std::string::npos;pos=oldBody.find(prefix))oldBody.erase(pos,oldBody.find('\n',pos)-pos+1);
+        for(const std::string prefix:{"gk ","lg ","wk ","roster ","owned_extra "})for(size_t pos=oldBody.find(prefix);pos!=std::string::npos;pos=oldBody.find(prefix))oldBody.erase(pos,oldBody.find('\n',pos)-pos+1);
         check(prog::parse(checksum(oldBody),r)&&r.inventory.loadouts[0].gadgets[0]==r.inventory.loadouts[0].grenade&&r.arsenalGadgets==std::array<int,3>{{GT_FRAG,GT_FLASH,GT_SMOKE}},
             "version 2 profiles migrate grenade choice and receive safe gadget defaults");
         auto missingKit=bodyOf(prog::serialize(gadgetProfile));size_t kitPos=missingKit.find("lg 0 ");missingKit.erase(kitPos,missingKit.find('\n',kitPos)-kitPos+1);
@@ -230,6 +241,57 @@ int runArmoryTests() {
         removeFiles(path); write(path, text.substr(0, text.size() / 2));
         check(prog::loadFrom(path, r) == prog::PL_CORRUPT_DEFAULTS && r.inventory.loadouts.size() == 3, "truncated primary without backup loads safe Armory defaults");
         removeFiles(path);
+    }
+    {
+        bool ok=true;
+        for(int w=W_ARSENAL_SMG_01;w<=W_ARSENAL_SMG_08;w++) {
+            const auto* meta=weaponMeta(w);
+            ok&=meta&&meta->category==SMG&&compatible(w,OPTIC,RED_DOT)&&compatible(w,MAGAZINE,EXTENDED_MAG);
+            ok&=compatible(w,UNDERBARREL,FOREGRIP)==(w==W_ARSENAL_SMG_05||w==W_ARSENAL_SMG_07);
+            ok&=weaponCanGrip(w)==(w==W_ARSENAL_SMG_05||w==W_ARSENAL_SMG_07);
+        }
+        check(ok,"eight SMGs retain their category; Rook and Badger accept foregrips");
+        check(weaponStockOptic(W_ARSENAL_SMG_01)==OPT_IRON&&weaponStockOptic(W_ARSENAL_SMG_03)==OPT_IRON&&
+            weaponStockOptic(W_ARSENAL_SMG_04)==OPT_REDDOT,"SMG stock optics match their authored sights");
+        bool pumps=true;
+        for(int w:{W_ARSENAL_SG_01,W_ARSENAL_SG_02,W_ARSENAL_SG_03,W_ARSENAL_SG_05,W_ARSENAL_SG_06}){
+            const auto* meta=weaponMeta(w);
+            pumps&=meta&&meta->category==SHOTGUN&&compatible(w,OPTIC,RED_DOT)&&!compatible(w,OPTIC,ACOG)&&
+                !compatible(w,MAGAZINE,EXTENDED_MAG)&&!compatible(w,MAGAZINE,QUICK_MAG)&&!weaponCanGrip(w);
+        }
+        check(pumps,"tube shotguns retain their category and reject detachable magazines and pump-blocking foregrips");
+        check(weaponMeta(W_ARSENAL_SR_01)->category==SNIPER&&weaponStockOptic(W_ARSENAL_SR_01)==OPT_SCOPE&&
+              compatible(W_ARSENAL_SR_01,OPTIC,ACOG)&&compatible(W_ARSENAL_SR_01,OPTIC,SCOPE)&&
+              compatible(W_ARSENAL_SG_04,MAGAZINE,EXTENDED_MAG)&&weaponCanGrip(W_ARSENAL_SG_04)&&
+              !compatible(W_ARSENAL_SG_03,STOCK,STABLE_STOCK)&&weaponStockOptic(W_ARSENAL_SG_06)==OPT_REDDOT,
+              "fifth batch uses authored optic, box-magazine and fixed bullpup stock compatibility");
+        bool precision=true;
+        for(int w=W_ARSENAL_SR_01;w<=W_ARSENAL_SR_06;w++)precision&=weaponMeta(w)->category==SNIPER&&weaponStockOptic(w)==OPT_SCOPE&&
+            compatible(w,OPTIC,SCOPE)&&compatible(w,OPTIC,ACOG)&&weaponCanGrip(w)==(w==W_ARSENAL_SR_05);
+        check(precision&&!compatible(W_ARSENAL_SR_03,MAGAZINE,EXTENDED_MAG)&&!compatible(W_ARSENAL_SR_03,STOCK,STABLE_STOCK),
+              "all six precision rifles retain scoped category and authored magazine/stock/underbarrel compatibility");
+        bool lmgs=true;
+        for(int w=W_ARSENAL_LMG_01;w<=W_ARSENAL_LMG_06;w++)lmgs&=weaponMeta(w)->category==LMG&&weaponStockOptic(w)==OPT_REDDOT&&
+            compatible(w,OPTIC,ACOG)&&weaponCanGrip(w)==(w==W_ARSENAL_LMG_01||w==W_ARSENAL_LMG_04||w==W_ARSENAL_LMG_05)&&
+            compatible(w,MAGAZINE,EXTENDED_MAG)==(w>=W_ARSENAL_LMG_04);
+        check(lmgs,"six LMGs retain class optics and their fixed or configurable feed containers");
+        bool pistols=true;
+        for(int w=W_ARSENAL_HG_01;w<=W_ARSENAL_HG_06;w++)pistols&=weaponMeta(w)->category==PISTOL&&weaponStockOptic(w)==(w==W_ARSENAL_HG_06?OPT_REDDOT:OPT_IRON)&&
+            compatible(w,OPTIC,RED_DOT)&&!compatible(w,OPTIC,ACOG)&&!compatible(w,OPTIC,SCOPE)&&!weaponCanGrip(w)&&
+            !compatible(w,STOCK,STABLE_STOCK)&&!compatible(w,BARREL,LONG_BARREL)&&
+            compatible(w,MUZZLE,SUPPRESSOR)==(w==W_ARSENAL_HG_01||w==W_ARSENAL_HG_06)&&compatible(w,MUZZLE,COMPENSATOR)==(w==W_ARSENAL_HG_01||w==W_ARSENAL_HG_06)&&
+            compatible(w,MAGAZINE,EXTENDED_MAG)==(w!=W_ARSENAL_HG_04);
+        check(pistols,"six pistols use compact optics and their authored muzzle and magazine zones");
+        bool revolvers=true;
+        for(int w=W_ARSENAL_RV_01;w<=W_ARSENAL_RV_04;w++)revolvers&=weaponMeta(w)->category==PISTOL&&weaponStockOptic(w)==OPT_IRON&&
+            compatible(w,OPTIC,RED_DOT)&&!compatible(w,OPTIC,ACOG)&&!compatible(w,MUZZLE,SUPPRESSOR)&&!compatible(w,MUZZLE,COMPENSATOR)&&
+            !compatible(w,MAGAZINE,EXTENDED_MAG)&&!compatible(w,MAGAZINE,QUICK_MAG)&&!compatible(w,BARREL,LONG_BARREL)&&!weaponCanGrip(w);
+        check(revolvers,"revolvers preserve their fixed cylinders, open sights and compact optic adapters");
+        bool heavy=true;
+        for(int w=W_ARSENAL_SP_01;w<=W_ARSENAL_SP_04;w++)heavy&=weaponStockOptic(w)==OPT_REDDOT&&compatible(w,OPTIC,ACOG)&&
+            !compatible(w,MUZZLE,SUPPRESSOR)&&!compatible(w,MAGAZINE,EXTENDED_MAG)&&!compatible(w,MAGAZINE,QUICK_MAG)&&!compatible(w,BARREL,LONG_BARREL)&&!weaponCanGrip(w);
+        check(heavy&&weaponMeta(W_ARSENAL_SP_01)->category==LAUNCHER&&weaponMeta(W_ARSENAL_SP_03)->category==LAUNCHER&&weaponMeta(W_ARSENAL_SP_02)->category==LMG&&weaponMeta(W_ARSENAL_SP_04)->category==ASSAULT_RIFLE,
+              "specialty weapons retain their class, fixed feed modules and authored optic bridges");
     }
     logLine("[armorytest] %d passed, %d failed", passed, failed);
     return failed;

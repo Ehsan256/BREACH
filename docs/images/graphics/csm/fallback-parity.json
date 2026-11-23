@@ -1,0 +1,20 @@
+[
+  {
+    "case": "allocation-fallback",
+    "mean_rgb_delta": 0.0,
+    "fraction_pixels_over_8": 0.0,
+    "pixel_identical": true
+  },
+  {
+    "case": "uniform-control",
+    "mean_rgb_delta": 0.0,
+    "fraction_pixels_over_8": 0.0,
+    "pixel_identical": true
+  },
+  {
+    "case": "custom-scene",
+    "mean_rgb_delta": 0.0,
+    "fraction_pixels_over_8": 0.0,
+    "pixel_identical": true
+  }
+]

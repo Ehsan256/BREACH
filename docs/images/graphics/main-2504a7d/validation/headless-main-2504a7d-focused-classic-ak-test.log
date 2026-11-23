@@ -1,0 +1,33 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[classic-ak] Loaded original local CS1.6 AK-47: 454 triangles, 1024x512 atlas, separate magazine and bolt
+[classicaktest] PASS AK balance remains 37 damage, 600 RPM and 30 rounds
+[shipment] PvpRules check ok (id 7)
+[classicaktest] PASS actual right mouse input raises stock irons without a scope mask
+[classicaktest] PASS releasing right mouse returns to hip fire
+[classicaktest] PASS the existing toggle-aim preference also works with the replacement AK
+[classicaktest] PASS holding the real trigger retains automatic fire and its 100ms cadence
+[classicaktest] measured RMB hitscan body damage 35.909
+[classicaktest] PASS RMB shot still hits the crosshair target with the existing AK damage falloff
+[classicaktest] PASS empty and tactical reloads commit and drop once across variable frame rates
+[classicaktest] PASS reload pacing stays 2.35 seconds tactical / 2.75 seconds empty
+[classicaktest] PASS interrupting reload before or after commit conserves ammunition
+[classicaktest] PASS AK ammunition commits at the original 1.880-second boundary regardless of local model installation
+[classicaktest] PASS reload blocks aiming even while right mouse remains held
+[classicaktest] PASS weapon-only original geometry includes separate wood, magazine and bolt
+[classicaktest] PASS hand and muzzle sockets use imported geometry
+[classicaktest] PASS stock notch and front post align in every framing preset
+[classicaktest] PASS original iron-sight line matches the gameplay ballistic axis
+[classicaktest] PASS attached reflex and ACOG sights remain centered after framing changes
+[classicaktest] PASS imported ADS hand contacts remain within human arm reach
+[classicaktest] maximum reload arm reach error 0.000000m
+[classicaktest] PASS rock-in reload keeps fixed-length arm anatomy
+[classicaktest] PASS gloves grip the moving magazine and charging handle without drifting
+[classicaktest] PASS strip, swap, insertion and handle-rack cancellation return smoothly
+[classicaktest] PASS remote empty reload racks the bolt and tactical reload leaves it closed
+[classicaktest] PASS remote fire cycles the original bolt; empty idle does not lock it open
+[classicaktest] PASS first-person bolt closes before the next shot and stays closed when empty
+[classicaktest] PASS firing after committed-reload cancellation owns the bolt while the hand returns
+[classicaktest] PASS right mouse cleanly interrupts inspection and restores the aiming pose
+[classicaktest] PASS weighted rifle recoil settles without lasting displacement
+[classicaktest] end: 26 passed, 0 failed
+[mem] exit: working set 18 MB, peak working set 18 MB, commit 7 MB, peak commit 8 MB

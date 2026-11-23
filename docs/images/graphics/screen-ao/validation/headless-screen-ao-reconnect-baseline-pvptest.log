@@ -1,0 +1,663 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[pvptest] ---- begin ----
+[pvptest] PASS  the five existing maps register no PvpRules (pvpOn stays false)  ()
+[pvptest] PASS  rules register / look up / clear by map index  ()
+[pvptest] PASS  domination is only offered with exactly three points  ()
+[pvptest] PASS  mirrored rules validate  ()
+[pvptest] PASS  unmirrored A / C travel times are rejected  (A / C travel times are not mirrored (4.4s vs 2.0s))
+[pvptest] PASS  a domination point inside a spawn safe zone is rejected  (a domination point sits inside a spawn safe zone)
+[pvptest] PASS  too few spawn candidates are rejected  (fewer than 4 spawn candidates for a team)
+[pvptest] PASS  spawn scoring never picks a point in enemy LOS when a safe one exists  (60 picks, 0 in enemy LOS, 3 distinct spawns used)
+[pvptest] PASS  only the hidden (south) candidates are used  ()
+[pvptest] PASS  rotation spreads the picks over the safe candidates  (60 picks, 0 in enemy LOS, 3 distinct spawns used)
+[pvptest] PASS  candidates inside the danger radius (hidden but 10 m away) are rejected  ()
+pvp: no safe spawn for BLUE (tier 2, 1 enemies) -> fallback #1
+[pvptest] PASS  no safe candidate: falls back to a point out of fire and logs it  (pvp: no safe spawn for BLUE (tier 2, 1 enemies) -> fallback #1)
+[pvptest] PASS  spawn history avoids immediate repeats  (24 FFA picks, no enemies)
+[pvptest] PASS  FFA draws from the FFA list, TDM from the team list  ()
+[pvptest] PASS  TDM: enemy kill credits killer and team score  ()
+[pvptest] PASS  TDM: team kill gives no credit  ()
+[pvptest] PASS  TDM: suicide / world death costs nothing, victim dies  ()
+[pvptest] PASS  a dead player cannot be killed twice  ()
+[pvptest] PASS  FFA: players on the same tag still kill each other, each kill scores for the killer only  ()
+[pvptest] PASS  FFA: suicide costs a point but never below zero  ()
+[pvptest] PASS  FFA: canDamage ignores team tags  ()
+[pvptest] PASS  TDM: canDamage blocks friendly fire only  ()
+[pvptest] PASS  team balancing alternates joiners  ()
+[pvptest] PASS  drone resupply: empty-stock kill earns one drone in every drone mode, never in Hunt / WWII  ()
+[pvptest] PASS  drone resupply: the mode gate excludes only Hunt and WWII  ()
+[pvptest] PASS  drone resupply: a team kill earns nothing  ()
+[pvptest] PASS  drone resupply: a suicide earns nothing  ()
+[pvptest] PASS  drone resupply: a dead killer earns nothing (the next spawn refills the stock anyway)  ()
+[pvptest] PASS  drone resupply: a multi-kill with an empty stock earns one drone, not one per kill  ()
+[pvptest] PASS  drone resupply: after the earned drone is launched the next kill earns another  ()
+[pvptest] PASS  drone resupply: a new life restores the full stock and resets the grant counter  ()
+[pvptest] PASS  TDM ends at the score limit with the right winner  ()
+[pvptest] PASS  no scoring after the match ended  ()
+[pvptest] PASS  END event carries the winner  ()
+[pvptest] PASS  FFA ends when a player reaches the limit  ()
+[pvptest] PASS  FFA headline names the winner  (A WINS)
+[pvptest] PASS  time limit ends the match, leader wins  ()
+[pvptest] PASS  a tie at the time limit is a draw  ()
+[pvptest] PASS  victim waits for the respawn delay  ()
+[pvptest] PASS  victim respawns after the delay at a chosen spawn  ()
+[pvptest] PASS  respawn grants 2 s protection: hits are vetoed  ()
+[pvptest] PASS  protection lasts 2.0 s and then ends  ()
+[pvptest] PASS  firing ends spawn protection early  ()
+[pvptest] PASS  a rising shot counter (LAN peer) also ends protection  ()
+[pvptest] PASS  own damage (fall) is never vetoed  ()
+[pvptest] PASS  one capturer fills a point at 1 / captureTime per second  (progress 0.50 after 4 s of 8)
+[pvptest] PASS  point A is captured after captureTime and credits the capturer  ()
+[pvptest] PASS  an owned point ticks 1 score per 5 s  (team score +2 over 10 s)
+[pvptest] PASS  a contested point does not move  ()
+[pvptest] PASS  the enemy neutralises, then captures an owned point  ()
+[pvptest] PASS  two capturers are 1.5x faster  (progress 0.75 after 4 s)
+[pvptest] PASS  dead players and players on another floor do not capture  ()
+[pvptest] PASS  mirrored holders of A and C score equally  ()
+[pvptest] PASS  domination ends at the score limit  ()
+[pvptest] PASS  summary: accuracy / headshot % / damage  ()
+[pvptest] PASS  summary: winning side first, MVP is the best winner  (BLUE WINS)
+[pvptest] PASS  summary: exactly one MVP  ()
+[pvptest] PASS  summary: players with no shots show no accuracy  ()
+[pvptest] PASS  PV state round trip  (PV 0 0 2 -1 0 -1 -1 0 600 7 3 3 -1 0 1 -80 -1 0 2 1 0 0 0 0 1 0 -100 0 0 2 1 4 0 0 1 15 -100 0 0 -1 -1)
+[pvptest] PASS  client applies the host snapshot  ()
+[pvptest] PASS  garbage / truncated state lines are rejected  ()
+[pvptest] PASS  PS spawn round trip  (PS 3 12.50 0.00 -7.25 1.500 20 0 0)
+[pvptest] PASS  PK kill round trip  (PK 2 5 1 42 7 1 6)
+[pvptest] PASS  state line fits one datagram with room for 16 players  (102 bytes for 2 players + 3 points)
+[pvptest] PASS  NET_PROTO is 44 (authenticated arsenal launcher identity; older peers refused)  ()
+[shipment] PvpRules check ok (id 7)
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 43 ms (verts 262236 -> 468573), chunks 132 in 46 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 127.7 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[pvptest] PASS  spawn selection with the real map lineOfSight never picks a seen point  (6 of 16 ring points safe, 0 violations, 3.3 us per pick (16 candidates x 2 enemies))
+[pvptest] PERF spawn pick 3.3 us (real LOS, 16 candidates, 2 enemies)
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 42 ms (verts 262236 -> 468573), chunks 132 in 47 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 124.8 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+pvp: FREE-FOR-ALL on BLACKOUT STREET (limit 3, time 0s)
+[pvptest] PASS  pvpStart works on a map with rules, refuses an unsupported mode  ()
+[pvptest] PASS  the local player starts protected  ()
+[pvptest] PASS  the local player was placed on a listed spawn  ()
+[pvptest] PASS  kill credit: rival scored, local death counted, kill feed names + team tag  ()
+[pvptest] PASS  after the respawn delay the local player waits for Space  ()
+[pvptest] PASS  gadget picker blocks the respawn request  ()
+[pvptest] PASS  Space requests an authoritative respawn  ()
+[pvptest] PASS  ...with protection  ()
+[pvptest] PASS  score limit ends the match through the Game path  ()
+[pvptest] PASS  summary headline from the game path  (RIVAL WINS)
+[pvptest] PASS  pvpStop leaves the game as before  ()
+[pvptest] PASS  idle pvpUpdate cost is negligible  (4.4 ns per idle pvpUpdate)
+[pvptest] PERF idle pvpUpdate 4.4 ns/frame
+[pvptest] PASS  active match tick cost is negligible  (0.00 us per tick, 8 players)
+[pvptest] PERF match tick 0.00 us (8 players)
+[pvptest] PASS  PvP confirmed feedback regressions  ()
+[pvpvisibility] PASS PvP visibility policy excludes ordinary co-op and Blackwater
+[pvpvisibility] PASS FFA never labels another player friendly even when numeric teams match
+[pvpvisibility] PASS only present living allies retain projected markers in PvP
+[pvpvisibility] PASS ordinary-mode projected marker policy is preserved
+[pvpvisibility] PASS north-up mapping preserves scale and centers rectangular maps
+[pvpvisibility] PASS off-map contacts remain inside marker-safe edges
+[pvpvisibility] PASS invalid coordinates never produce nonfinite HUD geometry
+[pvpvisibility] PASS map orientation matches real camera north west and south
+[pvpvisibility] PASS elevation distinguishes floors without flickering on ordinary steps
+[pvpvisibility] PASS radar candidates include living humans without UAV and exclude missing/dead peers
+[pvpvisibility] PASS radar uses interpolated human movement and facing rather than old match positions
+[pvpvisibility] PASS authoritative team changes override stale peer team tags
+[pvpvisibility] PASS same-team human contacts remain hostile in FFA
+[pvpvisibility] PASS raw non-cooperative FFA retains hostile human contacts
+[pvpvisibility] PASS a stale match roster cannot resurrect disconnected human contacts
+[pvpvisibility] PASS distant enemies become broad floorless world regions without exact contacts
+[pvpvisibility] PASS movement inside one region cannot reveal the enemy's path heading or floor
+[pvpvisibility] PASS several enemies in one region share a single anonymous patch
+[pvpvisibility] PASS negative map coordinates quantize into the correct stable region
+[pvpvisibility] PASS a nearby enemy reveals neither bearing exact range nor floor
+[pvpvisibility] PASS a nearby enemy reveals neither bearing exact range nor floor
+[pvpvisibility] PASS a nearby enemy reveals neither bearing exact range nor floor
+[pvpvisibility] PASS outside the proximity radius the broad area replaces the close warning
+[pvpvisibility] PASS a drone precisely reveals only its authorized targets while other threats stay vague
+[pvpvisibility] PASS authorized nearby drone targets receive an exact marker instead of an anonymous ring
+[pvpvisibility] PASS teammates retain exact positions and never trigger proximity warnings
+[pvpvisibility] PASS nonfinite radar input cannot generate an uncertain marker
+net: hosting on udp 0 (coop=0)
+[pvpvisibility] PASS headless render fixture opens an actual PvP host
+[pvpvisibility] PASS actual PvP HUD omits hostile projected health rectangles and preserves friendly ones
+[pvpvisibility] PASS friendly health markers display authoritative vitals over stale peer health
+[pvpvisibility] PASS actual FFA HUD has no friendly-looking opponent health rectangle
+[pvpvisibility] PASS actual HUD removes a teammate's world marker immediately on authoritative death
+[pvpvisibility] PASS actual minimap replaces a close enemy dot with a red circle around the local player
+[pvpvisibility] PASS nearby motion and upper floors leave the anonymous proximity shape unchanged
+[pvpvisibility] PASS actual minimap removes the proximity alert when its final enemy dies
+[pvpvisibility] PASS actual distant radar paints a region without an enemy dot or floor chevron
+[pvpvisibility] PASS actual distant motion inside a region does not move or reshape its patch
+[pvpvisibility] PASS a legacy UAV cannot bypass the drone's exclusive precise tracking
+[pvpvisibility] PASS an approved drone replaces the actual broad region with an exact target marker
+[pvpvisibility] PASS an old drone cannot precisely locate a respawned enemy on the actual minimap
+[pvpvisibility] PASS domination objectives are legible and colored relative to the local team
+[pvpvisibility] PASS tactical radar geometry stays finite and within its assigned HUD panel
+[pvpvisibility] PASS a proximity circle at the map edge stays clipped even on a tiny minimap
+[pvpvisibility] PASS partly off-map uncertainty regions stay clipped to a tiny minimap
+[pvpvisibility] PASS raw FFA also suppresses opponent projected rectangles
+net: hosting on udp 0 (coop=1)
+[pvpvisibility] PASS ordinary co-op keeps its prior projected player markers
+[pvpvisibility] end: 46 pass, 0 fail
+[pvptest] PASS  PvP visibility and rendered HUD regressions  ()
+[pvplifecycle] PASS PK preserves every weapon and non-weapon identity
+[pvplifecycle] PASS PK rejects missing out-of-range overflowing and trailing weapon data
+net: hosting on udp 0 (coop=0)
+[pvplifecycle] PASS ordering fixture opens a real ephemeral LAN host
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 52048)
+net: searching for host on udp 52048 (127.0.0.1)
+net: discovery ping from 127.0.0.1:52049
+net: host found, handshaking
+net: player 2 (LIFECYCLE_CLIEN) joined team 1 from port 52049
+net: joined as id 2 team 1
+[pvplifecycle] PASS ordering fixture completes the actual UDP handshake
+[pvplifecycle] PASS all nine PvP packet families reject an unrelated UDP sender
+[pvplifecycle] PASS the same snapshot is accepted from the connected authoritative host
+[pvplifecycle] PASS the newest snapshot prepass immediately advances remote network life
+[pvplifecycle] PASS client scoreboard retains current accuracy and headshots while kills stay match-owned
+[pvplifecycle] PASS snapshot-only death immediately hides the remote network actor
+[pvplifecycle] PASS a late alive snapshot cannot revive the same defeated life
+[pvplifecycle] PASS new-life vitals arriving before their snapshot restore the correct remote life
+[pvplifecycle] PASS old snapshot and old-life death vitals cannot kill the respawned remote actor
+[pvplifecycle] PASS new-life spawn replaces old interpolation even with unchanged owner sequence
+[pvplifecycle] PASS delayed old-life movement cannot pull a respawn back toward its corpse
+[pvplifecycle] PASS batched older live state cannot overwrite a newer death
+[pvplifecycle] PASS delayed host PK credits the launcher after the client switches weapons
+[pvplifecycle] PASS LAN kill feed retains actual launcher after shooter switches weapon
+[pvplifecycle] PASS replayed launcher PK cannot repeat player or weapon XP
+[pvplifecycle] PASS client melee frag air-support and non-weapon kills award player XP without weapon XP
+[pvplifecycle] PASS LAN feed distinguishes melee frag airstrike and world methods with headshot flag
+[pvplifecycle] PASS uncredited and other-player PK cannot award local progression
+[pvplifecycle] PASS kill replays beyond the bounded history cannot repeat XP or profile kill credit
+[pvplifecycle] PASS an unseen reordered kill inside the retained window is still credited once
+[pvplifecycle] PASS replaying the reordered kill cannot award it twice
+[pvplifecycle] PASS future match spawn and kill survive a frame before their epoch snapshot
+pvp: FREE-FOR-ALL on BLACKOUT STREET (limit 30, time 600s)
+[pvplifecycle] PASS the later restart snapshot consumes the retained first-life grant
+[pvplifecycle] PASS future kill confirmation is delivered once after adopting the new match
+Player killed on wave 0, score 0
+[pvplifecycle] PASS a same-life snapshot-only death still enters the local death state
+[pvplifecycle] PASS repeated death and stale live snapshot cannot recount death or revive its life
+[pvplifecycle] PASS a next-life snapshot without PS cannot acknowledge an unapplied local spawn
+[pvplifecycle] PASS a grant ahead of the local cooldown remains pending and marks its new match life alive
+[pvplifecycle] PASS a newer snapshot death cancels its pending grant and rejects a replayed dead-life PS
+[pvplifecycle] PASS an unapplied dead life cannot be revived by a delayed spawn assignment
+[pvplifecycle] PASS respawn intent targets the authoritative dead life even when the applied spawn trails it
+[pvplifecycle] PASS RCN for a not-yet-applied PvP life does not acknowledge its missing spawn
+[pvplifecycle] PASS same-life PvP reclaim restores the damaged body without refilling equipment
+[pvplifecycle] PASS old-epoch RCN cannot heal or teleport a current PvP life
+[pvplifecycle] PASS old-life RCN cannot roll back the applied spawn or restore stale health
+Player killed on wave 0, score 0
+[pvplifecycle] PASS a delayed same-life alive reclaim cannot heal or relocate a confirmed corpse
+[pvplifecycle] PASS leaving the session clears stale PvP messages and every authority callback
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 42 ms (verts 262236 -> 468573), chunks 132 in 47 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 131.3 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[pvplifecycle] PASS the real legacy map has no globally registered PvP manifest
+net: hosting on udp 0 (coop=0)
+pvp: TEAM DEATHMATCH on BLACKOUT STREET (limit 75, time 600s)
+[pvplifecycle] PASS human LAN on a legacy map starts the managed team match
+[pvplifecycle] PASS legacy fallback validates and uses the two-second respawn rules
+[pvplifecycle] PASS all fallback spawns are authored reachable positions clear of real map collision
+[pvplifecycle] PASS legacy deployment applies a healthy protected authoritative first life
+[pvplifecycle] PASS host feed publishes actual RPG and headshot method
+pvp: FREE-FOR-ALL on BLACKOUT STREET (limit 30, time 600s)
+[pvplifecycle] PASS legacy human LAN also supports managed free-for-all
+[pvplifecycle] PASS ending legacy PvP removes hooks without registering global map rules
+net: hosting on udp 0 (coop=1)
+[pvplifecycle] PASS the same legacy map cannot acquire fallback PvP during LAN co-op
+[pvplifecycle] PASS the same legacy map keeps its ordinary offline behavior
+[pvplifecycle] PASS offline launcher blast credits firing weapon after switch
+[pvplifecycle] PASS offline frag blast gives no weapon XP
+net: hosting on udp 0 (coop=0)
+Operator ghost_head: 4622 anatomical vertices, 8650 triangles
+Operator price_head: 4622 anatomical vertices, 8634 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator farah_wrap: 273 anatomical vertices, 478 triangles
+Operator farah_head: 4622 anatomical vertices, 8458 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Soldier model: ~33044 triangles, 31 draw calls per enemy
+[pvplifecycle] PASS host launcher blast credits firing weapon after switch
+[pvplifecycle] PASS host frag blast gives no weapon XP
+net: hosting on udp 0 (coop=1)
+[pvplifecycle] PASS co-op host launcher kill retains its firing weapon
+[pvplifecycle] PASS co-op host frag kill gives no weapon XP
+[pvplifecycle] PASS remote co-op launcher cannot award host XP
+[pvplifecycle] PASS remote co-op frag cannot award host XP
+[pvplifecycle] ---- 58 pass, 0 fail ----
+net: hosting on udp 0 (coop=1)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 52055)
+net: searching for host on udp 52055 (127.0.0.1)
+net: discovery ping from 127.0.0.1:52056
+net: host found, handshaking
+net: player 2 (RECONNECT_PLAYE) joined team 1 from port 52056
+net: joined as id 2 team 1
+[reconnect] PASS lossy duplicated initial UDP handshake issues a private host resume credential
+[reconnect] PASS packet outage reserves the existing vulnerable body and client enters reconnect
+[reconnect] PASS disconnected co-op body takes host damage without free healing
+[reconnect] PASS reserved bodies cannot submit stale gameplay inputs or firearm hits
+[reconnect] PASS client can replace UDP transport without leaving or redeploying
+net: resumed existing vulnerable slot 2
+net: player 2 (RECONNECT_PLAYE) joined team 1 from port 52057
+net: resumed existing vulnerable slot 2
+net: player 2 (RECONNECT_PLAYE) joined team 1 from port 52057
+net: recovered existing slot 2 life 0 health 30.0
+[reconnect] recovery status=2 id=2 body=1 reserved=0 localHP=30.0 hostHP=30.0
+[reconnect] PASS loss and duplicate packets resume the same slot at different update rates
+[reconnect] PASS reclaim restores damaged body health and position without respawn
+[reconnect] PASS reclaim preserves carried ammo gadgets upgrades and configured gun
+[reconnect] PASS a matching name and forged credential cannot steal an existing slot
+[reconnect] PASS the disconnected body can die before its owner returns
+[reconnect] PASS repeated lethal splash cannot announce a disconnected death twice
+net: resumed existing vulnerable slot 2
+net: player 2 (RECONNECT_PLAYE) joined team 1 from port 52059
+net: recovered existing slot 2 life 0 health 0.0
+Player killed on wave 0, score 0
+[reconnect] PASS reclaiming a dead body cannot grant movement a new life or ammunition
+net: player 2 (RECONNECT_PLAYE) reconnect grace expired
+[reconnect] PASS expired grace releases the reserved slot and invalidates its credential
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 52055)
+net: searching for host on udp 52055 (127.0.0.1)
+net: discovery ping from 127.0.0.1:52060
+net: host found, handshaking
+net: player 3 (EXPLICIT_LEAVE) joined team 1 from port 52060
+net: joined as id 3 team 1
+net: player 3 (EXPLICIT_LEAVE) left
+[reconnect] PASS explicit BYE removes its body immediately and cannot reclaim it
+[reconnect] 14 passed, 0 failed (loopback UDP; no physical two-PC claim)
+[pvptest] PASS  PvP lifecycle and sender authority regressions  ()
+[pvphealthtest] PASS protection rejects enemy self and world damage before armor or feedback
+[pvphealthtest] PASS friendly hit cannot change health score or hit feedback
+[pvphealthtest] PASS nonfinite negative zero and extreme damage fail without mutation
+[pvphealthtest] PASS world damage resolves authoritative armor and absolute local health
+[pvphealthtest] PASS self damage uses armor without awarding a kill
+[pvphealthtest] PASS raw lethal-looking enemy hit remains nonlethal after armor
+[pvphealthtest] PASS resolved lethal hit credits once after the final armor absorption
+[pvphealthtest] PASS spent target cannot emit another damage event or kill confirmation
+[pvphealthtest] PASS trusted projectile impact can credit its owner after owner death
+[pvphealthtest] PASS posthumous trusted impact still rejects a teammate
+[pvphealthtest] PASS unknown attacker cannot inject a trusted enemy hit
+Player killed on wave 0, score 0
+[pvphealthtest] PASS kill-volume prezero still reaches the authoritative lethal path
+[pvphealthtest] PASS host regeneration does not heal before its five-second delay
+[pvphealthtest] PASS delay boundary heals only the eligible half-frame
+[pvphealthtest] PASS ordinary PvP regeneration is sixteen health per second
+[pvphealthtest] PASS host regeneration perk applies its advertised double rate
+[pvphealthtest] PASS regeneration clamps to the normal health cap
+[pvphealthtest] PASS client vital tick never heals locally
+[pvphealthtest] PASS remote declared regeneration perk uses the same host-owned rate
+[pvphealthtest] PASS same-life perk declaration cannot switch after acceptance
+[pvphealthtest] PASS duplicate environmental request applies exactly once
+[pvphealthtest] PASS stale epoch life or malformed world requests preserve health
+[pvphealthtest] PASS valid PH applies absolute health and armor for current local life
+[pvphealthtest] PASS duplicate PH cannot reapply damage feedback or replace totals
+[pvphealthtest] PASS malformed stale and wrong-life PH reject atomically
+[pvphealthtest] PASS valid PF adds one confirmed hit marker without touching health
+[pvphealthtest] PASS PF replay cannot restart the marker or duplicate accuracy
+[pvphealthtest] PASS friendly stale and malformed PF cannot create feedback
+[pvphealthtest] PASS late nonlethal PF cannot replace known-dead victim kill feedback
+[pvphealthtest] PASS new life accepts a newer confirmed hit while old-life feedback stays rejected
+Player killed on wave 0, score 0
+[pvphealthtest] PASS lethal PH drives the actual local death exactly once
+[pvphealthtest] PASS newer same-life positive health cannot resurrect a confirmed dead player
+[pvphealthtest] PASS same-life live snapshot cannot undo a PH death
+[pvphealthtest] end: 33 pass, 0 fail
+[pvptest] PASS  PvP authoritative health regressions  ()
+[pvpdrone] PASS saved classes cannot carry the PvP drone into ordinary modes
+[pvpdrone] PASS original drone body rotors and lights produce finite bounded indexed 3D geometry
+[pvpdrone] PASS four-second scan event round trips names target lives and flight origin
+[pvpdrone] PASS malformed scan events reject atomically without changing accepted state
+[pvpdrone] PASS drone regression has a real PvP arena
+net: hosting on udp 0 (coop=1)
+net: hosting on udp 0 (coop=0)
+pvp: TEAM DEATHMATCH on BLACKOUT STREET (limit 75, time 600s)
+[pvpdrone] PASS real PvP frag impact deals exactly 2.5 times ordinary player damage
+net: hosting on udp 0 (coop=1)
+net: hosting on udp 0 (coop=0)
+pvp: TEAM DEATHMATCH on BLACKOUT STREET (limit 75, time 600s)
+[pvpdrone] PASS the PvP frag boost does not alter launcher damage
+net: hosting on udp 0 (coop=1)
+net: hosting on udp 0 (coop=0)
+pvp: TEAM DEATHMATCH on BLACKOUT STREET (limit 75, time 600s)
+[pvpdrone] PASS the PvP frag boost does not alter soldier grenade damage
+net: hosting on udp 0 (coop=0)
+pvp: TEAM DEATHMATCH on BLACKOUT STREET (limit 75, time 600s)
+net: hosting on udp 0 (coop=0)
+pvp: TEAM DEATHMATCH on BLACKOUT STREET (limit 75, time 600s)
+[pvpdrone] PASS flash and smoke remain non-damaging in PvP
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 32 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 82.3 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+net: hosting on udp 0 (coop=0)
+pvp: TEAM DEATHMATCH on FOUNDRY CROSSING (limit 75, time 600s)
+[pvpdrone] PASS a fresh PvP life has three selectable named drones
+[pvpdrone] PASS PvP cycles only the three equipped gadgets and wraps back to the first
+[pvpdrone] PASS changing the kit exposes selected support equipment without leaking unequipped gadgets
+[pvpdrone] PASS a held drone cannot cook detonate or consume its charge
+[pvpdrone] PASS releasing the drone consumes one charge and starts the launch animation
+[pvpdrone] PASS the host fixes the scan lifetime at exactly four seconds
+[pvpdrone] PASS drone box authority is limited to living captured enemies
+[pvpdrone] PASS a target death immediately removes its reveal
+[pvpdrone] PASS a target's new life cannot inherit an earlier drone reveal
+[pvpdrone] PASS repeat requests cannot consume again or extend the original deadline
+[pvpdrone] PASS scan is still active immediately before its deadline
+[pvpdrone] PASS the scan ends at its four-second deadline
+[pvpdrone] PASS replaying a rejected overlapping request after expiry cannot spend stock
+[pvpdrone] PASS a second independent scan consumes only the second drone
+[pvpdrone] PASS the third drone remains usable for another full four-second scan
+[pvpdrone] PASS a fourth launch is denied until the next life
+[pvpdrone] PASS an enemy kill with no drones left grants exactly one drone to the HUD and the authoritative stock
+[pvpdrone] PASS a kill while a drone is still in stock grants nothing
+[pvpdrone] PASS the earned drone launches a normal four-second scan
+[pvpdrone] PASS emptying the stock again makes the next kill earn another drone, even mid-scan
+[pvpdrone] PASS a non-player death never resupplies anyone
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 30 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 80.4 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+net: hosting on udp 0 (coop=0)
+pvp: TEAM DEATHMATCH on FOUNDRY CROSSING (limit 75, time 600s)
+[pvpdrone] PASS an early accepted acknowledgement keeps the launch pending for its scan
+[pvpdrone] PASS a delayed earlier scan cannot refill stock while a newer request is pending
+[pvpdrone] PASS the matching scan completes the pending request with one drone left
+[pvpdrone] PASS old acknowledgements and scan replay cannot refill spent drones
+[pvpdrone] PASS a rejected request restores its predicted charge without starting a scan
+[pvpdrone] PASS a final scan arriving before its acknowledgement spends once
+[pvpdrone] PASS late rejected acknowledgements cannot refund a newer accepted scan
+[pvpdrone] PASS a remote respawn snapshot resets the per-life inventory request revisions
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 29 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 80.0 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+net: hosting on udp 0 (coop=0)
+pvp: TEAM DEATHMATCH on FOUNDRY CROSSING (limit 75, time 600s)
+[pvpdrone] PASS an acknowledgement alone never grants enemy reveal
+[pvpdrone] PASS a missing scan event cannot lock the two remaining drones past its deadline
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 31 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 80.6 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+net: hosting on udp 0 (coop=0)
+pvp: TEAM DEATHMATCH on FOUNDRY CROSSING (limit 75, time 600s)
+[pvpdrone] PASS a host resupply line gives the empty killer one drone
+[pvpdrone] PASS a replayed resupply line cannot refund a launched drone
+[pvpdrone] PASS wrong-epoch other-owner stale-life future-life empty full zero-grant trailing and malformed resupply lines are rejected
+[pvpdrone] PASS a newer resupply line is accepted after the older one
+[pvpdrone] PASS a launch the host has not processed yet is still deducted from the resupplied stock
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 30 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 81.1 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+net: hosting on udp 0 (coop=0)
+pvp: TEAM DEATHMATCH on FOUNDRY CROSSING (limit 75, time 600s)
+[pvpdrone] PASS invalid owners and wrong-life requests cannot spend a fresh charge
+[pvpdrone] PASS paused input cannot deploy a drone
+[pvpdrone] PASS operator death disables an active scan immediately
+[pvpdrone] PASS ordinary equipped support gadgets cycle correctly and cannot deploy a drone
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 23 ms (verts 172236 -> 319716), chunks 94 in 31 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 83.4 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+net: hosting on udp 0 (coop=0)
+pvp: TEAM DEATHMATCH on FOUNDRY CROSSING (limit 75, time 600s)
+[dronerender] PASS drone renderer starts the managed PvP lifecycle
+[dronerender] PASS ordinary PvP still has no drone enemy box
+[dronerender] PASS a host-approved scan adds the actual enemy corner box
+[dronerender] PASS the owner's scan does not draw a teammate box
+[dronerender] PASS enemy boxes remain visible during the scan's fourth second
+[dronerender] PASS the recon box remains visible through occluding world geometry
+[dronerender] PASS an opponent outside the approved launch roster is not revealed
+[dronerender] PASS a defeated opponent immediately loses its recon box
+[dronerender] PASS the previous scan does not expose a new opponent life
+[dronerender] PASS enemy boxes and the scan card expire at the exact host deadline
+[dronerender] PASS the named exposure panel is visible in the first second of a four-second scan
+[dronerender] PASS the exposure warning disappears at its deadline
+[dronerender] PASS PvP gadget panel draws exactly the three equipped slots including anti-air
+[dronerender] PASS ordinary modes draw exactly the three equipped smoke and support gadgets
+[dronerender] end: 14 pass, 0 fail
+[pvpdrone] PASS drone rendered HUD and exposure regressions
+[pvpdrone] end: 50 pass, 0 fail
+[pvptest] PASS  PvP recon drone and frag regressions  ()
+[evolutiontest] PASS ladder showcases every real weapon exactly once, with katana last
+[evolutiontest] PASS 128 deterministic remixes retain all twenty unique weapons and exclude WWII and RPG
+[evolutiontest] PASS all three shotguns get five-times close damage with a smooth bounded six-to-twelve-meter taper
+[evolutiontest] PASS only the actual M320 receives the launcher multiplier
+[evolutiontest] PASS host accepts a bunched three-round burst and rejects an impossible fourth report
+[evolutiontest] PASS host burst budget refills at real cadence and resets on a new life
+[evolutiontest] PASS stage validation rejects out-of-bounds progression
+[evolutiontest] PASS shared remix contains every real weapon once with fixed rifle start and katana finale
+[evolutiontest] PASS Evolution treats same-colored players as enemies and uses individual rules
+[evolutiontest] PASS an unearned katana cannot kill or advance a rifle stage
+[evolutiontest] PASS all twenty valid weapon kills progress once and only final katana wins
+[evolutiontest] PASS replayed deaths never skip weapon stages
+[evolutiontest] PASS every weapon promotion and final result survive full snapshot encoding
+[evolutiontest] PASS Evolution kill streaks cannot grant combat rewards
+[evolutiontest] PASS end card identifies the individual winner
+[evolutiontest] PASS rematch replaces the shared weapon remix seed
+[evolutiontest] PASS rematch preserves chosen identity but resets all previous kills and stages
+[evolutiontest] PASS suicide cannot promote or roll back the current stage
+[evolutiontest] PASS Evolution retains the two-second death delay
+[evolutiontest] PASS respawn keeps the earned weapon stage
+[evolutiontest] PASS late previous-weapon projectiles cannot advance a promoted player
+[evolutiontest] PASS malformed stage in the network snapshot is rejected
+[evolutiontest] PASS valid promotion restores 25 health without adding armor or skipping a stage
+[evolutiontest] PASS replayed death cannot grant a second health reward or combo event
+[evolutiontest] PASS two timely weapon kills build the same-life combo
+[evolutiontest] PASS combo expires on match time without further kills
+[evolutiontest] PASS promotion health is capped and reports only the amount actually restored
+[evolutiontest] PASS a unique vulnerable racer two or more stages in becomes the bounty leader
+[evolutiontest] PASS defeating the pre-kill leader restores 50 total health and still promotes exactly once
+[evolutiontest] PASS a dead leader is never exposed on the bounty pulse
+[evolutiontest] PASS tied leaders are not arbitrarily singled out
+[evolutiontest] PASS spawn protection suppresses the leading player's bounty reveal
+[evolutiontest] PASS leader radar pulse lasts only the final two seconds of each twelve-second cycle
+[evolutiontest] PASS ordinary rifle stages have no Katana warning drone
+[evolutiontest] PASS a living final-stage racer is continuously marked outside bounty pulse time
+[evolutiontest] PASS all tied finalists remain marked including a protected respawn
+[evolutiontest] PASS authoritative death removes only the fallen finalist's warning drone
+[evolutiontest] PASS normal respawn restores the earned Katana warning immediately during protection
+[evolutiontest] PASS dead-health unspawned absent and invalid-stage actors cannot create ghost beacons
+[evolutiontest] PASS disconnect cannot retain a marked roster entry
+[evolutiontest] PASS victory and inactive match state suppress all finalist beacons
+[evolutiontest] PASS rematch clears final-stage warning state with the earned weapon ladder
+[evolutiontest] PASS Katana possession in every other PvP mode never creates an Evolution beacon
+[evolutiontest] PASS three enemy deaths at the same stage grant a bounded reload boost after respawn
+[evolutiontest] PASS the earned promotion clears comeback assistance immediately
+[evolutiontest] PASS suicide and world deaths cannot farm comeback reload assistance
+[evolutiontest] PASS a valid delayed projectile may advance a dead owner but never heals or resurrects them
+[evolutiontest] PASS malformed remix and reward extensions are rejected atomically
+[evolutiontest] PASS a client whose spawn grant arrives first can still adopt the host's initial remix
+[evolutiontest] PASS an established round refuses a different seed even in a higher-sequence state
+[evolutiontest] PASS higher-sequence state from an older life cannot overwrite current promotion or rewards
+[evolutiontest] PASS stage or reward rollback never overwrites a newer same-round racer
+[evolutiontest] PASS valid same-life progression still adopts after stale state was rejected
+[evolutiontest] PASS new round can legitimately replace the ladder and reset all earned progress
+[evolutiontest] PASS full eight-player remix snapshot fits the real UDP receive budget with long-match counters
+[evolutiontest] PASS ordinary FFA receives no Evolution healing combo reload or bounty behavior
+net: hosting on udp 0 (coop=0)
+[evolutiontest] PASS reset fixture starts a real host session
+pvp: EVOLUTION on FOUNDRY CROSSING (limit 20, time 0s)
+[evolutiontest] PASS new match clears local, network, and match kill/stat counters
+[evolutiontest] PASS network's cached pre-round kills do not reappear on its next tick
+[evolutiontest] PASS wrong weapon and unattributed hits are rejected before health mutation
+[evolutiontest] PASS assigned firearm damage reaches authoritative health
+[evolutiontest] PASS Evolution uses ordinary regeneration even if a peer reports a perk
+pvp: EVOLUTION on FOUNDRY CROSSING (limit 20, time 0s)
+[evolutiongame] PASS Evolution starts with a fresh M4 and three drones
+[evolutiongame] PASS unassigned weapons are empty and ordinary grenades unavailable
+[evolutiongame] PASS number-key and quick-menu switching cannot leave the ladder
+[evolutiongame] PASS quick knife cannot substitute for the assigned gun
+[evolutiongame] PASS frag input cannot create a hidden explosive
+[evolutiongame] PASS Evolution retains the existing drone ability
+[evolutiongame] PASS all operator signatures work across all four characters
+[evolutiongame] PASS promotion equips and supplies every actual weapon
+[evolutiongame] PASS final stage can perform the real katana swing
+[evolutiongame] PASS unchanged snapshots never refill a living player's ammunition
+[evolutiongame] PASS correcting a stale weapon selection cannot farm ammunition
+[evolutiongame] PASS respawn keeps earned stage and restores its ammo and drones
+[evolutiongame] PASS map pickups cannot override Evolution loadout
+[evolutiongame] PASS upgrade and perk advantages stay disabled
+pvp: EVOLUTION on FOUNDRY CROSSING (limit 20, time 0s)
+Player killed on wave 0, score 0
+pvp: no safe spawn for FFA (tier 3, 1 enemies) -> candidate #5
+Player killed on wave 0, score 0
+pvp: no safe spawn for FFA (tier 3, 1 enemies) -> candidate #9
+Player killed on wave 0, score 0
+pvp: no safe spawn for FFA (tier 3, 1 enemies) -> candidate #10
+[evolutiongame] PASS three real same-stage deaths unlock a twenty-percent shorter reload animation
+[evolutiongame] PASS real leader defeat promotes once heals local HUD health and removes comeback reload assistance
+[evolutiongame] PASS repeated fatal damage cannot grant another local heal or promotion
+[evolutiongame] PASS repeated identical reward state never restarts promotion feedback
+[evolutiongame] PASS a newly earned katana announces once without replaying on repeated snapshots
+[evolutiongame] PASS late-join presentation baselines existing rewards and finalists without false announcements
+[evolutiongame] PASS living remote finalist starts one periodic warning without spending recon charges
+[evolutiongame] PASS clock reconciliation and alarm-distance jitter cannot replay the same pulse
+[evolutiongame] PASS real fatal damage immediately clears the finalist beacon and alarm source
+[evolutiongame] PASS real respawn immediately reattaches the warning to the retained final stage
+[evolutiongame] PASS a newly received round seed replaces a stale same-stage weapon loadout
+pvp: EVOLUTION on FOUNDRY CROSSING (limit 20, time 0s)
+[evolutiongame] PASS Evolution launcher fires and reloads beyond its original finite life budget
+[evolutiongame] PASS unlimited launcher reserve still consumes one loaded round and honors cooldown
+[evolutiongame] PASS unlimited launcher reserve preserves timed reloads only when the magazine empties
+[evolutiongame] PASS an already exhausted Evolution launcher regains reserve without a free chamber
+[evolutiongame] PASS an exhausted Evolution launcher reloads its full magazine through the normal state machine
+[evolutiongame] PASS one real Trident tap commits exactly three shots after releasing the trigger
+[evolutiongame] PASS held Trident trigger repeats bounded three-round bursts with recovery gaps
+[evolutiongame] PASS reload cancels unspent Trident burst rounds without delayed shots
+[evolutiongame] PASS focus and menu input reset discard committed burst rounds
+[evolutiongame] PASS stage change discards the old burst instead of firing the promoted weapon
+Player killed on wave 0, score 0
+[evolutiongame] PASS actual death and respawn cannot retain pending burst shots from the previous life
+[evolutiongame] PASS all six new guns complete their own timed reload and conserve ammunition
+[evolutiongame] PASS Frontier interruption retains only individually inserted rounds
+[evolutiongame] PASS real host health receives five-times shotgun damage at six meters for every pellet gun
+[evolutiongame] PASS real host health receives ordinary shotgun damage at twelve meters
+[evolutiongame] PASS actual armed Evolution launcher blast applies its triple damage once with radius falloff
+[evolutiongame] PASS an unarmed launcher dud cannot apply the Evolution damage multiplier
+[evolutiongame] PASS triple launcher damage does not enlarge the valid blast radius
+[evolutiongame] PASS solid cover blocks the triple-damage launcher blast before health changes
+pvp: EVOLUTION on FOUNDRY CROSSING (limit 20, time 0s)
+Player killed on wave 0, score 0
+[evolutiongame] PASS a bot uses real katana swing timing to complete Evolution
+[evolutiongame] PASS bot finalist warning exists before its winning swing and ends with the round
+[evolutiongame] PASS the actual katana victory presents one bounded finish without replay
+[evolutiongame] PASS joining a finished race does not replay its winning strike
+[evolutiongame] PASS leaving Evolution restores ordinary weapon selection
+[evolutiongame] PASS leaving Evolution clears finalist combo and victory presentation state
+[evolutiongame] PASS Evolution preserves the chosen perk for later ordinary matches
+pvp: TEAM DEATHMATCH on FOUNDRY CROSSING (limit 75, time 600s)
+[evolutiongame] PASS normal PvP keeps its original shotgun damage
+[evolutiongame] PASS normal PvP rejects Evolution-only firearm damage
+[evolutiongame] PASS ordinary offline PvP flash still applies actual blindness
+[evolutiongame] PASS ordinary PvP launcher still consumes its finite reserve and runs dry
+[evolutiongame] ---- 55 pass, 0 fail ----
+[evolutiontest] PASS real Evolution input, loadout, drone and inventory regressions
+[evolutiontest] ---- 63 pass, 0 fail ----
+[pvptest] PASS  Evolution ladder and match counter reset regressions  ()
+[teamworktest] PASS 20+ confirmed damage earns one 50-point assist
+[teamworktest] PASS assists never increment kills or the match win score
+[teamworktest] PASS duplicate lethal callbacks do not award again
+[teamworktest] PASS tiny damage does not farm assists
+[teamworktest] PASS damage contributions expire after eight seconds
+pvp: no spawn candidates at all
+[teamworktest] PASS respawning clears prior-life contributions
+[teamworktest] PASS killer cannot assist their own kill
+[teamworktest] PASS friendly damage never earns assist credit
+[teamworktest] PASS departed players do not collect assists
+[teamworktest] PASS world deaths do not award enemy-kill medals
+[teamworktest] PASS a scanned teammate kill gives one recon award alongside damage assist
+[teamworktest] PASS scan expiry is exclusive
+[teamworktest] PASS scan must identify the current victim life
+pvp: no spawn candidates at all
+[teamworktest] PASS killing the last enemy who killed you awards revenge
+pvp: no spawn candidates at all
+[teamworktest] PASS revenge cannot repeat without another death
+[teamworktest] PASS saving a hurt teammate under recent attack awards savior
+[teamworktest] PASS savior requires a threat within three seconds
+[teamworktest] PASS healthy teammates do not produce false savior medals
+[teamworktest] PASS FFA damage assists work without team rewards changing victory
+[teamworktest] PASS Evolution progression is unaffected by teamwork rewards
+[teamworktest] PASS MVP recognizes support contributions
+[teamworktest] PASS new rounds reset all medals and support points
+pvp: TEAM DEATHMATCH on FOUNDRY CROSSING (limit 75, time 600s)
+[teamworktest] PASS real health path records post-armor damage
+[teamworktest] PASS rejected protected hits do not inflate contribution
+[teamworktest] PASS non-finite damage cannot earn rewards
+[teamworktest] ---- 25 pass, 0 fail ----
+[pvptest] PASS  PvP teamwork credit and medal regressions  ()
+pvp: TEAM DEATHMATCH on FOUNDRY CROSSING (limit 75, time 600s)
+[postmatchtest] PASS results controls cannot open in a live match
+[postmatchtest] PASS completed match offers current arena and two compatible choices
+[postmatchtest] PASS vote list contains supported maps
+[postmatchtest] PASS choices reject stale epochs, spoofed IDs and invalid values
+[postmatchtest] PASS team choice is staged for next round
+[postmatchtest] PASS a participant can ready for rematch
+[postmatchtest] PASS all ready begins five-second countdown
+[postmatchtest] PASS repeated input cannot toggle readiness
+[postmatchtest] PASS changing a vote cancels readiness and countdown
+[postmatchtest] PASS one unready player prevents starting
+[postmatchtest] PASS unready cancels an active countdown
+[postmatchtest] PASS tied map votes use deterministic rotation
+[postmatchtest] PASS results roster, votes and teams round-trip
+[postmatchtest] PASS malformed results state is rejected
+[postmatchtest] PASS scoreboard and controls fit supported aspect ratios
+[postmatchtest] PASS results keyboard team button reaches the validated request path
+[postmatchtest] PASS results Enter button toggles ready
+net: hosting on udp 0 (coop=0)
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 43 ms (verts 262236 -> 468573), chunks 132 in 47 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 129.0 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+pvp: EVOLUTION on BLACKOUT STREET (limit 20, time 0s)
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 43 ms (verts 262236 -> 468573), chunks 132 in 47 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 126.9 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+pvp: EVOLUTION on BLACKOUT STREET (limit 20, time 0s)
+[postmatchtest] PASS existing legacy LAN Evolution arenas can rematch
+[postmatchtest] ---- 18 pass, 0 fail ----
+[pvptest] PASS  PvP results and rematch regressions  ()
+[pvptest] ---- 87 pass, 0 fail ----
+[mem] exit: working set 33 MB, peak working set 112 MB, commit 22 MB, peak commit 119 MB

@@ -1,0 +1,150 @@
+{
+  "screenshots": 16,
+  "records": [
+    {
+      "file": "gfx-d2-dead-close-low.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "2e1e87d10c3fbd2746b815082e1fefb3c41185b0e20cb36d584a05115eaede5a",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-close-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "aa7b79b8b461730b9069d1b1d79e741e01709c5fa396c35134f34fd1d3e3873f",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-close-high.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "c53d3d9d2fbf8b9ee257c4987da22dc6d555dc735de74981792cfaa4720a47d5",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-close-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "6a31d5112392b1d604ad47056cd481737f1c0daf2e9c5c5ec27797cab0aa92f9",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-crown-low.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "19cd119046b5c42baced874d076a4317365030a2136e90ad980e0e9185ecca73",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-crown-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "90a59c00ba7f7c519e18e4b85443ac6e0f830213980cf07114b724cd04aaeb74",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-crown-high.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "450534b02af071e69ee9f25dfc6adb1627c1523eba287217374d64ee26c13f73",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-crown-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "a168d944ba4e836ca916b8c94e4ecbedc0d1403f46f3d6b3008a89aef167678c",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-mid-low.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "ed2a8d67bb5cf4d263df88ccf47d78ea5299221ffe7bbdb056797ac985b9b9cd",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-mid-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "fba6c75a83fe08afa79efe8e3612778eb008de2e8163d1c60ee4722e2031ec50",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-mid-high.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "7a48dacb6523a77fc404be634a00b4d7354520d6f870ffa712a000dccf919df3",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-mid-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "83aaa55b261bac8eec1155a0b8c6b70d500c2c0987577fa8c2dcff7fa03b04bd",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-far-low.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "fbca286c7e701abe0ab70fca159cc5123704fcea313108164b2e4f0c8d5c4b9f",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-far-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "cdb711d4d685e26fe1e75f93cfa7a2138c9456f17d83e7336cd6070c32c4abf9",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-far-high.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "daaabcf9753a98827567b361aa904d5c0022822018a8468d586dfca20a1c1784",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-far-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "505dc672aabc971a91a795eaa6dcce9902756217eb3670043ce396a8fa7dfe69",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    }
+  ],
+  "errors": []
+}

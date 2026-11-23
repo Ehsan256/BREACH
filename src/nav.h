@@ -47,9 +47,11 @@ public:
     typedef std::function<float(float, float, float)> GroundFn;
     // blockFn(x, z, feetY) -> would a walker standing at feetY be stopped by the world there (Game::circleBlocked).
     typedef std::function<bool(float, float, float)> BlockFn;
+    // Optional terrain floor, independent of elevated collider/ramp layers.
+    typedef std::function<float(float,float)> BaseGroundFn;
 
     void build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& ramps = {}, float inflate = 0.42f,
-               float stepHeight = 0.5f, float bodyHeight = 1.8f, GroundFn groundFn = nullptr, BlockFn blockFn = nullptr);
+               float stepHeight = 0.5f, float bodyHeight = 1.8f, GroundFn groundFn = nullptr, BlockFn blockFn = nullptr, BaseGroundFn baseGroundFn = nullptr);
 
     bool ready() const { return !blk.empty(); }
     int  blockedCount() const;          // cells with no ground-level surface (legacy meaning)
@@ -66,7 +68,7 @@ public:
     Vec3 cellCenter(int cx, int cz) const;
     bool blockedCell(int cx, int cz) const;             // ground-level blocked
     float heightAt(float x, float z) const;             // walkable ground-level surface height at (x,z)
-    bool blockedAt(float x, float z) const { return blockedAt(x, z, 0.0f); }
+    bool blockedAt(float x, float z) const { return blockedAt(x, z, heightAt(x,z)); }
     bool blockedAt(float x, float z, float y) const;    // no walkable surface within ~1.3 m of height y
     bool walkable(const Vec3& p) const { return !blockedAt(p.x, p.z, p.y); }
 
@@ -88,6 +90,7 @@ public:
     float pathLength(const Vec3& from, const std::vector<Vec3>& path, int fromIdx = 0) const;
 
 private:
+    std::vector<float> baseGround;
     std::vector<unsigned char> blk;      // 1 = no ground-level surface (legacy)
     std::vector<unsigned char> nLay;     // layers per cell
     std::vector<float> lay;              // [cell*MAXL + layer] surface height, ascending

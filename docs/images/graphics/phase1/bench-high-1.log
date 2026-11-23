@@ -1,0 +1,143 @@
+[mem] start: working set 8 MB, peak working set 8 MB, commit 3 MB, peak commit 3 MB
+profile: loaded (status 1) level 1 xp 0
+[shipment] PvpRules check ok (id 7)
+bench: timing=wall-unclamped actors=passive-npc count=14
+GL_VERSION: 3.3.0 - Build 30.0.101.1109
+GL_RENDERER: Intel(R) UHD Graphics 730
+[gfx] version=3.3.0 - Build 30.0.101.1109 renderer=Intel(R) UHD Graphics 730 vendor=Intel glsl=3.30 - Build 30.0.101.1109
+[gfx] extensions 245: s3tc=1 rgtc=1 bptc=1 aniso=1 texstorage=1 timerquery=1 meminfo_nvx=0
+[gfx] entry points: instancing=1 ubo=1 compressed=1 texstorage=1 blit=1 drawbuffers=1 fbtex=1 stringi=1 maprange=1
+[gfx] vram unavailable (no NVX/ATI memory extension); upload counters are not resident VRAM
+[gfx] extension list: GL_3DFX_texture_compression_FXT1 GL_AMD_depth_clamp_separate GL_AMD_vertex_shader_layer GL_AMD_vertex_shader_viewport_index GL_ARB_ES2_compatibility GL_ARB_ES3_1_compatibility GL_ARB_ES3_compatibility GL_ARB_arrays_of_arrays GL_ARB_base_instance GL_ARB_bindless_texture GL_ARB_blend_func_extended GL_ARB_buffer_storage GL_ARB_cl_event GL_ARB_clear_buffer_object GL_ARB_clear_texture GL_ARB_clip_control GL_ARB_color_buffer_float GL_ARB_compressed_texture_pixel_storage GL_ARB_compute_shader GL_ARB_conditional_render_inverted GL_ARB_conservative_depth GL_ARB_copy_buffer GL_ARB_copy_image GL_ARB_cull_distance GL_ARB_debug_output GL_ARB_depth_buffer_float GL_ARB_depth_clamp GL_ARB_depth_texture GL_ARB_derivative_control GL_ARB_direct_state_access GL_ARB_draw_buffers GL_ARB_draw_buffers_blend GL_ARB_draw_elements_base_vertex GL_ARB_draw_indirect GL_ARB_draw_instanced GL_ARB_enhanced_layouts GL_ARB_explicit_attrib_location GL_ARB_explicit_uniform_location GL_ARB_fragment_coord_conventions GL_ARB_fragment_layer_viewport GL_ARB_fragment_program GL_ARB_fragment_program_shadow GL_ARB_fragment_shader GL_ARB_fragment_shader_interlock GL_ARB_framebuffer_no_attachments GL_ARB_framebuffer_object GL_ARB_framebuffer_sRGB GL_ARB_geometry_shader4 GL_ARB_get_program_binary GL_ARB_get_texture_sub_image GL_ARB_gl_spirv GL_ARB_gpu_shader5 GL_ARB_gpu_shader_fp64 GL_ARB_half_float_pixel GL_ARB_half_float_vertex GL_ARB_indirect_parameters GL_ARB_instanced_arrays GL_ARB_internalformat_query GL_ARB_internalformat_query2 GL_ARB_invalidate_subdata GL_ARB_map_buffer_alignment GL_ARB_map_buffer_range GL_ARB_multi_bind GL_ARB_multi_draw_indirect GL_ARB_multisample GL_ARB_multitexture GL_ARB_occlusion_query GL_ARB_occlusion_query2 GL_ARB_pipeline_statistics_query GL_ARB_pixel_buffer_object GL_ARB_point_parameters GL_ARB_point_sprite GL_ARB_polygon_offset_clamp GL_ARB_post_depth_coverage GL_ARB_program_interface_query GL_ARB_provoking_vertex GL_ARB_query_buffer_object GL_ARB_robust_buffer_access_behavior GL_ARB_robustness GL_ARB
+GPU class 1 (Intel(R) UHD Graphics 730)
+pbr ground: 1024x1024 mean lum 0.338 gain 0.89
+pbr asphalt: 1024x1024 mean lum 0.032 gain 3.44
+pbr concrete: 1024x1024 mean lum 0.299 gain 1.34
+pbr metal: 1024x1024 mean lum 0.238 gain 1.05
+pbr wood: 1024x1024 mean lum 0.082 gain 3.88
+pbr sand: 1024x1024 mean lum 0.242 gain 1.65
+[load] materialTextures 490.1 ms | textureUpload 72.00 MiB (six world sets, including mips)
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 48 ms (verts 262236 -> 468573), chunks 132 in 96 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 201.2 ms | colliders 493, ramps 1, lamps 12 | meshUpload 57876 KiB, textureUploadTotal 75 MiB, shaderCompile 560.8 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+gun-material: phase=loading kind=0 generated=34.78 ms
+gun-material: phase=loading kind=2 generated=56.15 ms
+gun-material: phase=loading kind=4 generated=36.97 ms
+gun-material: phase=loading kind=5 generated=53.04 ms
+gun-material: phase=loading kind=7 generated=51.94 ms
+gun-material: phase=loading kind=3 generated=54.90 ms
+gun-material: phase=loading kind=6 generated=56.28 ms
+gun-material: phase=loading kind=1 generated=65.17 ms
+gun-material: phase=loading kind=12 generated=51.08 ms
+gun-material: phase=loading kind=8 generated=70.44 ms
+gun-material: phase=loading kind=11 generated=71.02 ms
+gun-material: phase=loading kind=9 generated=80.96 ms
+gun-material: phase=loading kind=10 generated=68.06 ms
+Face sheet loaded: ..\assets\faces.png (1312x1199) -> 1280x1024 padded atlas
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Face meshes built: 20/20 (sheet ok)
+Operator ghost_head: 4622 anatomical vertices, 8650 triangles
+Operator price_head: 4622 anatomical vertices, 8634 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator farah_wrap: 273 anatomical vertices, 478 triangles
+Operator farah_head: 4622 anatomical vertices, 8458 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Soldier model: ~33044 triangles, 31 draw calls per enemy
+actor-assets: phase=loading rig=605.90 ms
+actor-assets: phase=loading surface=0 ready=1 44.18 ms
+actor-assets: phase=loading surface=1 ready=1 40.86 ms
+actor-assets: phase=loading surface=2 ready=1 41.93 ms
+actor-assets: phase=loading surface=3 ready=1 39.86 ms
+actor-assets: phase=loading surface=4 ready=1 50.33 ms
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 54 ms (verts 262236 -> 468573), chunks 132 in 149 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 296.1 ms | colliders 493, ramps 1, lamps 12 | meshUpload 57876 KiB, textureUploadTotal 164 MiB, shaderCompile 743.9 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[weapon-capture] selected=0 name=M4A1 CARBINE
+Demo mode active, screenshot frame 0
+MW4 engine running 1920x1080
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 58 ms (verts 262236 -> 468573), chunks 132 in 103 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 236.3 ms | colliders 493, ramps 1, lamps 12 | meshUpload 57876 KiB, textureUploadTotal 164 MiB, shaderCompile 743.9 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+bench: map 0 (BLACKOUT STREET) start actors=passive-npc count=14 pvp=0
+hand glove side 0: 3342 verts, 5156 tris
+hand glove side 1: 3342 verts, 5156 tris
+cpu-perf: input avg 0.006 max 1.167 | update avg 0.102 max 0.355 | render-submit avg 2.376 max 102.823 | present avg 15.683 max 26.815 ms
+bench: map=0 BLACKOUT STREET  q=2 scale=1.00 1920x1080 avg 16.72 ms (60 fps) p95 19.45 p99 20.29 worst 20.73 | draws 705 tris 1371K | gpu 14.37 ms [shadow 1.37 world 5.04 enemy 0.76 sky 1.84 fx 0.86 vm 0.58 post 3.92] | cpu update 0.103 submit 1.902 ms
+chunks: spatial triangles=163778 extent=177.0x173.0
+bake: ao 49 ms (verts 224868 -> 488886), chunks 104 in 83 ms
+[level dock] triangles=163778
+[level dock] colliders=326 free=14117 reachable=12876 (91%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=8
+NavGrid: 1332 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 8260 ground-blocked, 17354 nodes (4131 above 1m, 2202 reachable from spawn), 326 colliders
+[load] map=1 (DOCKYARD) buildLevel 184.6 ms | colliders 326, ramps 5, lamps 8 | meshUpload 56087 KiB, textureUploadTotal 164 MiB, shaderCompile 769.8 ms | spawn 0.0, 0.0, 27.0 | bounds -35..35 x -35..35
+bench: map 1 (DOCKYARD) start actors=passive-npc count=14 pvp=0
+cpu-perf: input avg 0.001 max 0.108 | update avg 0.102 max 0.254 | render-submit avg 1.923 max 6.768 | present avg 14.616 max 19.071 ms
+cpu-perf: input avg 0.001 max 0.103 | update avg 0.101 max 0.282 | render-submit avg 1.783 max 10.049 | present avg 15.072 max 17.148 ms
+bench: map=1 DOCKYARD         q=2 scale=1.00 1920x1080 avg 16.66 ms (60 fps) p95 18.55 p99 19.00 worst 19.69 | draws 678 tris 1374K | gpu 14.50 ms [shadow 1.20 world 4.92 enemy 1.06 sky 1.66 fx 0.87 vm 0.60 post 4.20] | cpu update 0.103 submit 1.745 ms
+chunks: spatial triangles=108469 extent=183.6x191.7
+bake: ao 27 ms (verts 180256 -> 313551), chunks 136 in 65 ms
+[level desert] triangles=108469
+[level desert] colliders=317 free=14293 reachable=14293 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+[material] desert_sand 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 2.7 MiB + legacy estimate 72 MiB / budget 384 MiB
+[material] stucco 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 5.3 MiB + legacy estimate 72 MiB / budget 384 MiB
+[material] sandstone 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 8.0 MiB + legacy estimate 72 MiB / budget 384 MiB
+[material] rock 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 10.7 MiB + legacy estimate 72 MiB / budget 384 MiB
+[material] dry_soil 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 13.3 MiB + legacy estimate 72 MiB / budget 384 MiB
+[material] palm_bark 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 16.0 MiB + legacy estimate 72 MiB / budget 384 MiB
+[material] painted_metal 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 18.7 MiB + legacy estimate 72 MiB / budget 384 MiB
+[material] canvas 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 21.3 MiB + legacy estimate 72 MiB / budget 384 MiB
+[material] wood_planks 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 24.0 MiB + legacy estimate 72 MiB / budget 384 MiB
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7014 ground-blocked, 18655 nodes (3872 above 1m, 1705 reachable from spawn), 317 colliders
+[load] map=2 (DESERT OUTPOST) buildLevel 599.7 ms | colliders 317, ramps 1, lamps 4 | meshUpload 40417 KiB, textureUploadTotal 188 MiB, shaderCompile 1139.7 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+bench: map 2 (DESERT OUTPOST) start actors=passive-npc count=14 pvp=0
+cpu-perf: input avg 0.001 max 0.081 | update avg 0.102 max 0.291 | render-submit avg 1.784 max 7.532 | present avg 15.271 max 37.450 ms
+cpu-perf: input avg 0.001 max 0.091 | update avg 0.099 max 0.235 | render-submit avg 1.858 max 7.670 | present avg 14.859 max 16.636 ms
+bench: map=2 DESERT OUTPOST   q=2 scale=1.00 1920x1080 avg 17.15 ms (58 fps) p95 18.72 p99 19.21 worst 22.69 | draws 698 tris 1290K | gpu 14.83 ms [shadow 1.12 world 5.65 enemy 0.84 sky 1.64 fx 1.09 vm 0.59 post 3.91] | cpu update 0.103 submit 1.916 ms
+chunks: spatial triangles=183964 extent=190.0x190.0
+bake: ao 56 ms (verts 264064 -> 544188), chunks 183 in 112 ms
+[level night] triangles=183964
+[level night] colliders=416 free=12759 reachable=12759 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=31
+NavGrid: 1 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7202 ground-blocked, 20099 nodes (5869 above 1m, 3443 reachable from spawn), 416 colliders
+[load] map=3 (NIGHT DEPOT) buildLevel 233.8 ms | colliders 416, ramps 2, lamps 31 | meshUpload 65180 KiB, textureUploadTotal 188 MiB, shaderCompile 1139.7 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+bench: map 3 (NIGHT DEPOT) start actors=passive-npc count=14 pvp=0
+cpu-perf: input avg 0.002 max 0.222 | update avg 0.103 max 0.242 | render-submit avg 2.067 max 10.235 | present avg 16.582 max 32.871 ms
+cpu-perf: input avg 0.002 max 0.126 | update avg 0.102 max 0.274 | render-submit avg 2.016 max 9.670 | present avg 15.986 max 19.588 ms
+bench: map=3 NIGHT DEPOT      q=2 scale=1.00 1920x1080 avg 18.38 ms (54 fps) p95 20.71 p99 21.40 worst 21.92 | draws 791 tris 1415K | gpu 16.02 ms [shadow 1.55 world 6.44 enemy 0.97 sky 1.38 fx 1.11 vm 0.60 post 3.98] | cpu update 0.103 submit 1.963 ms
+chunks: material triangles=146952 extent=80.0x80.0
+bake: ao 69 ms (verts 200600 -> 408240), chunks 5 in 0 ms
+[level tower] enemy spawn 10 (22.0,-16.0) blocked/unreachable
+[level tower] triangles=146952
+[level tower] colliders=562 free=11523 reachable=10856 (94%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=99
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[load] map=4 (BREACH TOWER) buildLevel 178.5 ms | colliders 562, ramps 0, lamps 99 | meshUpload 51840 KiB, textureUploadTotal 188 MiB, shaderCompile 1139.7 ms | spawn 0.0, 0.0, 3.2 | bounds -35..35 x -35..35
+bench: map 4 (BREACH TOWER) start actors=passive-npc count=14 pvp=0
+cpu-perf: input avg 0.001 max 0.101 | update avg 0.107 max 0.356 | render-submit avg 1.655 max 3.886 | present avg 16.180 max 23.029 ms
+cpu-perf: input avg 0.001 max 0.083 | update avg 0.106 max 0.411 | render-submit avg 1.465 max 14.254 | present avg 14.692 max 17.430 ms
+bench: map=4 BREACH TOWER     q=2 scale=1.00 1920x1080 avg 16.44 ms (61 fps) p95 17.44 p99 17.77 worst 18.99 | draws 402 tris 832K | gpu 14.63 ms [shadow 0.00 world 8.62 enemy 1.04 sky 0.03 fx 0.00 vm 0.58 post 4.36] | cpu update 0.110 submit 1.455 ms
+bench: done
+MW4 engine shutdown
+[mem] exit: working set 79 MB, peak working set 887 MB, commit 37 MB, peak commit 859 MB

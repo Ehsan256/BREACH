@@ -1,5 +1,6 @@
 // Main-menu profile: career/challenges, an Armory route, identity and progression requirements.
 #include "game.h"
+#include "menu_navigation.h"
 #include "hud_layout.h"
 #include <algorithm>
 #include <cmath>
@@ -123,7 +124,7 @@ void Game::progProfileFrame(float dt) {
     ProgUi::buildRows(*this, rows);
     int n = (int)rows.size();
     prt.uiRow = n ? clampInt(prt.uiRow, 0, n - 1) : 0;
-    const float px = W * 0.07f, py = H * 0.25f, rowH = 34.0f * us, listW = std::min(W * 0.46f, 640.0f * us);
+    const float px = W * 0.07f, py = 218.f * menuUiScale(W,H), rowH = 34.0f * us, listW = std::min(W * 0.46f, 640.0f * us);
 
     if (pressed['Q'] || pressed['E']) {
         prt.uiTab = ((prt.uiTab + (pressed['E'] ? 1 : 3)) % 4);
@@ -142,7 +143,7 @@ void Game::progProfileFrame(float dt) {
     if (clicked) {
         for (int t = 0; t < 4; t++) {
             float tx = px + t * 150.0f * us;
-            if (mu.mx >= tx && mu.mx < tx + 140.0f * us && mu.my >= H * 0.17f && mu.my < H * 0.17f + 30.0f * us) {
+            if (mu.mx >= tx && mu.mx < tx + 140.0f * us && mu.my >= 164.f * menuUiScale(W,H) && mu.my < 164.f * menuUiScale(W,H) + 30.0f * us) {
                 prt.uiTab = t; prt.uiRow = 0; snd(SND_UI_CLICK, 0.5f);
                 if (t==1) { armoryOpen(7); return; }
                 if (t == 2) { prt.browse[0] = g_prof.camo[clampInt(prt.uiWeapon, 0, MODERN_WEAPON_COUNT - 1)]; prt.browse[1] = g_set.skin; prt.browse[2] = g_prof.charm; prt.browse[3] = g_prof.emblem; prt.browse[4] = g_prof.title; }
@@ -153,8 +154,12 @@ void Game::progProfileFrame(float dt) {
             float ry = py + i * rowH;
             if (mu.mx >= px && mu.mx < px + listW && mu.my >= ry && mu.my < ry + rowH) {
                 prt.uiRow = i;
-                bool right = mu.mx > px + listW * 0.55f;
-                ProgUi::adjustRow(*this, i, right ? +1 : -1, mu.mx > px + listW * 0.80f);   // far right = apply, middle = next, left = previous
+                if(prt.uiTab==2&&i<3) {
+                    const float local=(mu.mx-px)/listW;
+                    if(local>=.84f)ProgUi::adjustRow(*this,i,+1,true);
+                    else if(local>=.74f)ProgUi::adjustRow(*this,i,+1,false);
+                    else if(local>=.64f)ProgUi::adjustRow(*this,i,-1,false);
+                } else ProgUi::adjustRow(*this,i,+1,true);
                 snd(SND_UI_CLICK, 0.5f);
             }
         }
@@ -177,18 +182,18 @@ void Game::progProfileDraw() {
     auto F = [&](Vec4 c) { c.w *= fade; return c; };
     hud.rect(0, 0, W, H, Vec4(0.015f, 0.02f, 0.02f, 0.62f));
     hud.rect(0, 0, W, 96, Vec4(0.01f, 0.01f, 0.01f, 0.40f));
-    hud.centered(fontBig, cx, H * 0.045f, 0.95f, F(WHT), "PROFILE");
-    hud.rect(cx - 60, std::max(H * 0.125f, H * 0.045f + 80.0f), 120, 2, Vec4(0.95f, 0.62f, 0.24f, 0.8f * fade));
-    const float px = W * 0.07f, py = H * 0.25f, rowH = 34.0f * us, listW = std::min(W * 0.46f, 640.0f * us);
+    hud.text(fontBig, W*.07f, 82.f*menuUiScale(W,H), .62f*menuUiScale(W,H), F(WHT), "PROFILE");
+
+    const float px = W * 0.07f, py = 218.f * menuUiScale(W,H), rowH = 34.0f * us, listW = std::min(W * 0.46f, 640.0f * us);
     // tabs
     for (int t = 0; t < 4; t++) {
-        float tx = px + t * 150.0f * us, ty = H * 0.17f;
+        float tx = px + t * 150.0f * us, ty = 164.f * menuUiScale(W,H);
         bool on = t == R.uiTab;
         hud.rect(tx, ty, 140.0f * us, 30.0f * us, on ? Vec4(0.80f, 0.52f, 0.20f, 0.92f * fade) : Vec4(0.10f, 0.13f, 0.13f, 0.75f * fade));
         hud.centered(fontSmall, tx + 70.0f * us, ty + 4.0f * us, 0.44f * us, on ? F(Vec4(0.06f, 0.05f, 0.04f, 1)) : F(DIM), TAB_TITLES[t]);
     }
-    hud.text(fontSmall, px - 28, H * 0.17f + 4, 0.5f * us, F(DIM), "Q");
-    hud.text(fontSmall, px + 4 * 150.0f * us - 6, H * 0.17f + 4, 0.5f * us, F(DIM), "E");
+    hud.text(fontSmall, px - 28, 164.f * menuUiScale(W,H) + 4, 0.5f * us, F(DIM), "Q");
+    hud.text(fontSmall, px + 4 * 150.0f * us - 6, 164.f * menuUiScale(W,H) + 4, 0.5f * us, F(DIM), "E");
 
     const float rx = px + listW + 40.0f * us, rw = W - rx - W * 0.07f;
     if (R.uiTab == 0) {
@@ -253,8 +258,18 @@ void Game::progProfileDraw() {
             Vec4 vc = rows[i].enabled ? AMB : Vec4(0.42f, 0.46f, 0.45f, 1);
             if (v.find("LOCKED") != std::string::npos) vc = RED;
             else if (v.find("EQUIPPED") != std::string::npos || v.find("ACTIVE") != std::string::npos) vc = GRN;
-            float vs = hudFit(0.46f * us, fontSmall.measure(v, 0.46f * us), listW * 0.5f);
-            hud.text(fontSmall, px + listW - fontSmall.measure(v, vs), ry + 5.0f * us, vs, F(vc), v);
+            float vs = hudFit(0.46f * us, fontSmall.measure(v, 0.46f * us), listW * (R.uiTab==2&&i<3?.32f:.5f));
+            const float end=R.uiTab==2&&i<3?px+listW*.61f:px+listW;
+            hud.text(fontSmall,end-fontSmall.measure(v,vs),ry+5.f*us,vs,F(vc),v);
+            if(R.uiTab==2&&i<3) {
+                const float starts[]={.64f,.74f,.84f},ends[]={.73f,.83f,1.f};
+                const char* labels[]={"<",">","APPLY"};
+                for(int button=0;button<3;button++) {
+                    float bx=px+listW*starts[button],bw=listW*(ends[button]-starts[button]);
+                    hud.rect(bx,ry,bw,rowH-2,F(Vec4(.10f,.13f,.13f,1)));
+                    hud.centered(fontSmall,bx+bw*.5f,ry+5*us,.34f*us,F(WHT),labels[button]);
+                }
+            }
         }
         // preview panel
         float ph = std::min(H * 0.6f, 420.0f * us);
