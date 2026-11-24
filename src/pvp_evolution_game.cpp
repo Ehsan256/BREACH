@@ -27,7 +27,7 @@ void raceRing(HUD& hud,float x,float y,float radius,float phase,float alpha,cons
 
 bool Game::pvpEvolutionOn() const { return pvpOn() && pvpm.mode==PVP_EVOLUTION; }
 bool Game::pvpEvolutionAllowedWeapon(int weapon) const {
-    if(rocketRiotOn())return weapon==RIOT_WEAPON;
+    if(rocketArenaOn())return weapon==RIOT_WEAPON;
     // Explicit offline screenshot fixtures inspect the exclusive roster using
     // the real update/render path; live matches still enforce assigned stages.
     if(demo&&!net.active()&&!pvpOn()&&!shotPath.empty()&&isEvolutionWeapon(weapon))return true;

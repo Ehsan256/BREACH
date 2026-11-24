@@ -46,7 +46,17 @@ void eventIcon(HUD& h,float x,float y,float r,int kind,const Vec4& color) {
 }
 
 void Game::rocketRiotHud() {
-    if(!rocketRiotOn()||pvpm.over||state==ST_MENU)return;
+    if(!rocketArenaOn()||pvpm.over||state==ST_MENU)return;
+    const bool knockoutMode=knockoutOn();
+    const bool kickoff=knockoutMode&&knockout.kickoff>0;
+    auto eventHint=[&](){
+        if(knockoutMode)switch(riotEvents.kind){
+        case RIOT_EVENT_DOUBLE_EXPLOSIONS:return "9 METRE BLASTS / FIND SOLID COVER";
+        case RIOT_EVENT_LOW_GRAVITY:return "DOUBLE JUMP HEIGHT / SLOW FALLS";
+        case RIOT_EVENT_EARTHQUAKE:return "EXTREME QUAKES / KEEP YOUR FOOTING";
+        }
+        return rocketRiotEventHint(riotEvents.kind);
+    };
     const auto L=hudLayout((float)width,(float)height);const float u=L.ui;
     const auto* me=pvpm.find(pvpLocalId());const int kills=me?me->kills:0;
     int best=0;for(const auto& p:pvpm.pl)if(p.present&&p.id!=pvpLocalId())best=std::max(best,p.kills);
@@ -69,15 +79,16 @@ void Game::rocketRiotHud() {
     hud.rect(panel.x,panel.y,panel.w,panel.h,{.012f,.023f,.032f,.94f});
     hud.rect(panel.x,panel.y,3*u,panel.h,ink);
     eventIcon(hud,panel.x+23*u,panel.y+22*u,13*u,phase?riotEvents.kind:RIOT_EVENT_NONE,ink);
-    const char* title=pvpm.riotWaiting?"ROCKET RIOT / GET READY":phase?rocketRiotEventName(riotEvents.kind):"ROCKET RIOT / OPEN SEASON";
+    const char* title=pvpm.riotWaiting?(knockoutMode?"STADIUM / GET READY":"ROCKET RIOT / GET READY"):kickoff?"STADIUM / KICKOFF":phase?rocketRiotEventName(riotEvents.kind):knockoutMode?"STADIUM / OPEN PLAY":"ROCKET RIOT / OPEN SEASON";
     hud.text(fontSmall,panel.x+45*u,panel.y+6*u,.37f*u,white,title);
     float seconds=pvpm.riotWaiting?0:std::max(0.f,(phase==1?riotEvents.beginsAt:phase==2?riotEvents.endsAt:riotEvents.nextAt)-riotEvents.clock);
     char timer[40];std::snprintf(timer,sizeof timer,"%s %02d",phase==1?"IN":phase==2?"LEFT":"NEXT",(int)std::ceil(seconds));
-    if(!pvpm.riotWaiting)hud.text(fontSmall,panel.r()-fontSmall.measure(timer,.27f*u)-10*u,panel.y+10*u,.27f*u,ink,timer);
-    const char* hint=pvpm.riotWaiting?"WAITING FOR TWO PLAYERS":phase?rocketRiotEventHint(riotEvents.kind):"MOST KILLS WINS / WATCH THE NEXT EVENT";
+    if(!pvpm.riotWaiting&&!kickoff)hud.text(fontSmall,panel.r()-fontSmall.measure(timer,.27f*u)-10*u,panel.y+10*u,.27f*u,ink,timer);
+    const char* hint=pvpm.riotWaiting?(knockoutMode?"WAITING FOR BOTH TEAMS":"WAITING FOR TWO PLAYERS"):kickoff?"EVENT CLOCK PAUSED FOR KICKOFF":phase?eventHint():knockoutMode?"GOAL +5 / ENEMY KILL +1 / WATCH THE NEXT EVENT":"MOST KILLS WINS / WATCH THE NEXT EVENT";
     hud.text(fontSmall,panel.x+45*u,panel.y+25*u,.25f*u,ink,hint);
     const float duration=phase==1?std::max(.01f,riotEvents.beginsAt-riotEvents.warningAt):phase==2?std::max(.01f,riotEvents.endsAt-riotEvents.beginsAt):6.f;
     if(phase)hud.rect(panel.x,panel.b()-2*u,panel.w*clampf(seconds/duration,0,1),2*u,ink);
+    if(!knockoutMode) {
     hud.centered(fontSmall,width*.5f,L[HE_OBJECTIVE].y+7*u,.29f*u,pvpm.riotOvertime?red:dim,
         pvpm.riotOvertime?"SUDDEN DEATH / TAKE THE KILL LEAD":"FIVE MINUTES / MOST KILLS WINS");
 
@@ -91,6 +102,7 @@ void Game::rocketRiotHud() {
     if(riotScorePulse>0)hud.text(fontSmall,card.r()-40*u,card.y+(32-12*(1-riotScorePulse/.65f))*u,.58f*u,{cyan.x,cyan.y,cyan.z,riotScorePulse/.65f},"+1");
     hud.text(fontSmall,card.x+11*u,card.y+87*u,.25f*u,riot.jumpFlash>0?cyan:dim,riot.jumpFlash>0?"BLAST JUMP / AIRBORNE":"AIM DOWN / BLAST TO JUMP");
     hud.text(fontSmall,card.x+11*u,card.y+100*u,.22f*u,dim,"EVENTS AFFECT EVERY PLAYER");
+    }
 
     if(rocketRiotEventActive(RIOT_EVENT_ROCKET_RAIN))for(const auto& strike:riotEvents.rain) {
         if(riotEvents.clock>strike.launchAt+.9f)continue;
@@ -102,7 +114,7 @@ void Game::rocketRiotHud() {
         char text[32];std::snprintf(text,sizeof text,"%s %.1fs",riotEvents.clock<strike.launchAt?"CLEAR AREA":"INCOMING",std::max(0.f,strike.launchAt+.6f-riotEvents.clock));
         hud.centered(fontSmall,x,y+15*u,.25f*u,red,text);
     }
-    if(phase&&riotAnnounce>0&&!pvpm.riotWaiting&&state==ST_PLAY&&!hfx.pvpKill.active()&&!keys[VK_TAB]) {
+    if(phase&&riotAnnounce>0&&!pvpm.riotWaiting&&(!knockoutMode||(!kickoff&&knockout.goalPulse<=0))&&state==ST_PLAY&&!hfx.pvpKill.active()&&!keys[VK_TAB]) {
         const auto& b=L[HE_BANNER];const float enter=smoothstepf(0,.22f,2.6f-riotAnnounce),alpha=std::min(enter,riotAnnounce/.6f);
         const float y=b.y-(1-enter)*10*u;
         hud.rect(b.x,y,b.w,78*u,{.012f,.026f,.037f,.94f*alpha});
@@ -110,7 +122,7 @@ void Game::rocketRiotHud() {
         eventIcon(hud,b.x+32*u,y+39*u,19*u,riotEvents.kind,{ink.x,ink.y,ink.z,alpha});
         hud.text(fontSmall,b.x+64*u,y+9*u,.26f*u,{ink.x,ink.y,ink.z,alpha},phase==1?"INCOMING ARENA EVENT":"ARENA EVENT ACTIVE");
         hud.text(fontSmall,b.x+64*u,y+27*u,.57f*u,{white.x,white.y,white.z,alpha},rocketRiotEventName(riotEvents.kind));
-        hud.text(fontSmall,b.x+64*u,y+57*u,.25f*u,{ink.x,ink.y,ink.z,alpha},rocketRiotEventHint(riotEvents.kind));
+        hud.text(fontSmall,b.x+64*u,y+57*u,.25f*u,{ink.x,ink.y,ink.z,alpha},eventHint());
     }
 }
 
@@ -133,7 +145,7 @@ void Game::rocketRiotDrawWorld() {
         const float warned=clampf((strike.launchAt-riotEvents.clock)/1.35f,0,1);
         const Vec3 color=lerp(Vec3(1,.25f,.08f),Vec3(1,.67f,.14f),warned);
         sceneShader.set3f("uBaseColor",color);sceneShader.set1f("uEmissive",.65f);
-        sceneShader.setMat4("uModel",Mat4::translation(strike.target+Vec3(0,.055f,0))*Mat4::scaling({RIOT_BLAST_RADIUS,1,RIOT_BLAST_RADIUS}));ring.draw();
+        sceneShader.setMat4("uModel",Mat4::translation(strike.target+Vec3(0,.055f,0))*Mat4::scaling({rocketRiotBlastRadius(),1,rocketRiotBlastRadius()}));ring.draw();
         sceneShader.setMat4("uModel",Mat4::translation(strike.target+Vec3(0,.060f,0))*Mat4::scaling({.7f+warned*1.7f,1,.7f+warned*1.7f}));ring.draw();
     }
     sceneShader.set1f("uEmissive",0);sceneShader.set3f("uBaseColor",1,1,1);
