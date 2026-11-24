@@ -15,6 +15,12 @@ including the 50 additions. Settings → Video includes **Display Mode** and
 **Very Low**; **F11** or **Alt+Enter** switches fullscreen/windowed.
 [Delivery cutoff and remaining graphics work](docs/GRAPHICS_REMAINING.md).
 
+[Shotgun Knockout](docs/SHOTGUN_KNOCKOUT.md) adds a red-versus-blue RPG ball match in
+**Thunderdome Stadium**. Select **Play → Game Mode → Shotgun Knockout**, choose your
+team, then deploy with bots or host a LAN match. Goals score five points and
+kills score one; bigger rocket jumps and all ten Rocket Riot events keep the
+five-minute round moving. LAN players need matching rebuilt versions.
+
 Evolution hosts can choose **20, 30 or 40 guns per rotation** in
 **Match Settings → Match** before deploying. Two random rotations draw from the
 full gun roster, followed by the final Katana stage (41/61/81 stages total).

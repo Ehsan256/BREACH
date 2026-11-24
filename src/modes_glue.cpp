@@ -13,7 +13,7 @@
 static Vec4 teamC(int t) { return pvpTeamColor(t); }
 
 float Game::modesReloadMul() const {
-    if(rocketRiotOn()) {
+    if(rocketArenaOn()) {
         const auto& reload=weapons[RIOT_WEAPON].rl;
         return reload.total>0?reload.total/RIOT_RELOAD_TIME:3.f;
     }
@@ -21,12 +21,12 @@ float Game::modesReloadMul() const {
     if(pvpEvolutionOn())return std::min(1.5f,evolutionChaosReloadMul()/pvpm.evolutionReloadScale(pvpLocalId()));
     return gameMode!=MODE_EXTRACTION && pvpm.active && !worldWarOn() ? 1.0f / perkReloadScale(perk) : 1.0f;
 }
-float Game::modesSprintMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn() || rocketRiotOn()) ? perkSprintScale(perk) : 1.0f; }
-float Game::modesRegenMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn() || rocketRiotOn()) ? perkRegenScale(perk) : 1.0f; }
-float Game::modesStepMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn() || rocketRiotOn()) ? perkStepScale(perk) : 1.0f; }
+float Game::modesSprintMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn() || rocketArenaOn()) ? perkSprintScale(perk) : 1.0f; }
+float Game::modesRegenMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn() || rocketArenaOn()) ? perkRegenScale(perk) : 1.0f; }
+float Game::modesStepMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn() || rocketArenaOn()) ? perkStepScale(perk) : 1.0f; }
 
 void Game::modesScavenge() {
-    if((huntOn() || pvpEvolutionOn() || worldWarOn() || rocketRiotOn()))return;
+    if((huntOn() || pvpEvolutionOn() || worldWarOn() || rocketArenaOn()))return;
     if(gameMode==MODE_EXTRACTION)return;
     float f = perkScavengeAmmo(perk);
     if (!pvpm.active || f <= 0) return;
@@ -131,7 +131,7 @@ void Game::modesUpdate(float dt, bool authority) {
 
 // ------------------------------------------------------------------------------------------------------------------ HUD
 void Game::modesDrawHud() {
-    if (huntOn()||rocketRiotOn()||!pvpm.active) return;
+    if (huntOn()||rocketArenaOn()||!pvpm.active) return;
     const ModeState& ms = pvpm.ms;
     float W = (float)width, H = (float)height, cx = W * 0.5f, ui = hudUi(W, H);
     const HudLayout HL = hudLayout(W, H);
@@ -172,7 +172,7 @@ void Game::modesDrawHud() {
         C(oy + 15.0f * ui, 0.4f, ms.hpOwner >= 0 ? teamC(ms.hpOwner) : dim, ms.hpContested ? "CONTESTED" : (ms.hpOwner >= 0 ? std::string(pvpTeamName(ms.hpOwner,pvpm.mode)) + " HOLD THE HILL" : std::string("UNCLAIMED")));
     }
     // streak / perk column under the minimap (powerups zone)
-    if((huntOn() || pvpEvolutionOn() || worldWarOn() || rocketRiotOn()))return;
+    if((huntOn() || pvpEvolutionOn() || worldWarOn() || rocketArenaOn()))return;
     float px = HL[HE_POWERUPS].x, py = HL[HE_POWERUPS].y;
     float y = py;
     if (perk > 0) { hud.text(fontSmall, px, y, 0.4f * ui, dim, std::string("PERK  ") + PERK_NAMES[perk]); y += 14.0f * ui; }

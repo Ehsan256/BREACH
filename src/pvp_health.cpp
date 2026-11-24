@@ -20,7 +20,7 @@ void Game::pvpApplyVitals(float health,float armor,bool feedback,const Vec3& sou
     }
     player.health=health;player.armor=armor;
     if(health<=0&&state!=ST_DEAD) {
-        if(pvpm.mode!=PVP_SND&&!huntOn()&&!juggernautOn()&&!rocketRiotOn())if(auto* local=pvpm.find(pvpLocalId()))local->respawnRequested=false;
+        if(pvpm.mode!=PVP_SND&&!huntOn()&&!juggernautOn()&&!rocketArenaOn())if(auto* local=pvpm.find(pvpLocalId()))local->respawnRequested=false;
         const bool previous=pvpApplyingVitals;pvpApplyingVitals=true;
         killPlayer();pvpApplyingVitals=previous;
     }
@@ -28,7 +28,8 @@ void Game::pvpApplyVitals(float health,float armor,bool feedback,const Vec3& sou
 
 bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& source,int weapon) {
     if(!pvpOn()||pvpm.over||(net.active()&&!net.isHost())||!std::isfinite(damage)||damage<=0||damage>50000||!finiteSource(source))return false;
-    if(rocketRiotOn()&&attacker>=0&&weapon!=RIOT_WEAPON)return false;
+    if(knockoutOn()&&knockoutWaiting())return false;
+    if(rocketArenaOn()&&attacker>=0&&weapon!=RIOT_WEAPON)return false;
     PvpPlayer* target=pvpm.find(victim);
     if(!target||!target->alive||target->health<=0||pvpm.isProtected(victim))return false;
     if(victim==pvpLocalId()&&!net.active()&&matchApplied.godActive())return false;   // match settings cheat: god mode
@@ -153,13 +154,13 @@ void Game::pvpTickVitals(float dt) {
     }
     for(auto& p:pvpm.pl)if(p.present) {
         const float previous=p.health;
-        if(p.id==pvpLocalId()){p.regenPerk=(pvpEvolutionOn()||worldWarOn()||rocketRiotOn())?0:clampInt(perk,0,PERK_COUNT-1);p.perkLife=p.life;}
+        if(p.id==pvpLocalId()){p.regenPerk=(pvpEvolutionOn()||worldWarOn()||rocketArenaOn())?0:clampInt(perk,0,PERK_COUNT-1);p.perkLife=p.life;}
         if(p.alive&&!pvpm.over) {
             // Only the part of this frame after the five-second delay heals.
             const float before=p.lastDamage;p.lastDamage=std::min(99.f,p.lastDamage+dt);
             float healingTime=std::min(dt,std::max(0.f,p.lastDamage-5.f));
             if(before>=5)healingTime=dt;
-            if(p.health>0&&p.health<100)p.health=std::min(100.f,p.health+16.f*healingTime*perkRegenScale(!pvpEvolutionOn()&&!worldWarOn()&&!rocketRiotOn()&&p.perkLife==p.life?p.regenPerk:0));
+            if(p.health>0&&p.health<100)p.health=std::min(100.f,p.health+16.f*healingTime*perkRegenScale(!pvpEvolutionOn()&&!worldWarOn()&&!rocketArenaOn()&&p.perkLife==p.life?p.regenPerk:0));
         }
         if(auto* peer=net.findById(p.id)){peer->health=p.health;peer->alive=p.alive&&p.health>0;}
         if(p.id==pvpLocalId())pvpApplyVitals(p.health,p.armor,false,p.pos);
@@ -205,7 +206,7 @@ void Game::pvpWorldRequests() {
         if(it->line.rfind("MI R ",0)==0) {
             std::istringstream in(it->line);std::string mi,kind,extra;int epoch,life,choice;
             auto* p=pvpm.find(it->player);
-            if((in>>mi>>kind>>epoch>>life>>choice)&&!(in>>extra)&&p&&p->alive&&epoch==pvpm.epoch&&life==p->life&&choice>=0&&choice<PERK_COUNT&&p->perkLife!=life){p->regenPerk=(pvpEvolutionOn()||worldWarOn()||rocketRiotOn())?0:choice;p->perkLife=life;}
+            if((in>>mi>>kind>>epoch>>life>>choice)&&!(in>>extra)&&p&&p->alive&&epoch==pvpm.epoch&&life==p->life&&choice>=0&&choice<PERK_COUNT&&p->perkLife!=life){p->regenPerk=(pvpEvolutionOn()||worldWarOn()||rocketArenaOn())?0:choice;p->perkLife=life;}
             it=net.evModeIn.erase(it);continue;
         }
         if(it->line.rfind("MI H ",0)!=0){++it;continue;}

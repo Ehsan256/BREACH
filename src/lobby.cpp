@@ -7,10 +7,11 @@
 #include <cstdlib>
 #include <cstring>
 
-const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM DEATHMATCH", "FREE FOR ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EXTRACTION", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "JUGGERNAUT RELAY", "ROCKET RIOT" };
+const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM DEATHMATCH", "FREE FOR ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EXTRACTION", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "JUGGERNAUT RELAY", "ROCKET RIOT", "SHOTGUN KNOCKOUT" };
 
 int lobbyModeForPvp(int mode) {
     switch(mode) {
+        case PVP_KNOCKOUT:return LM_KNOCKOUT;
         case PVP_ROCKET_RIOT:return LM_ROCKET_RIOT;
         case PVP_JUGGERNAUT:return LM_JUGGERNAUT;
         case PVP_HUNT:return LM_HUNT;
@@ -26,7 +27,7 @@ int lobbyModeForPvp(int mode) {
     }
 }
 bool lobbyUsesTeams(int mode) {
-    return mode==LM_TDM||mode==LM_DOM||mode==LM_SND||mode==LM_KC||mode==LM_HP||mode==LM_WW2||mode==LM_CASTEL;
+    return mode==LM_TDM||mode==LM_DOM||mode==LM_SND||mode==LM_KC||mode==LM_HP||mode==LM_WW2||mode==LM_CASTEL||mode==LM_KNOCKOUT;
 }
 
 double lobbyClock() {

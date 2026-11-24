@@ -328,6 +328,7 @@ void Game::update(float dt) {
     if(demo)huntNativeProbe(*this,dt);
     if(demo)juggernautNativeProbe(*this,dt);
     if(demo)rocketRiotNativeProbe(*this,dt);
+    if(demo)knockoutNativeProbe(*this,dt);
     if(demo)airstrikeNativeProbe(*this,dt);
     if(demo)thermalNativeProbe(*this,dt);
     if(demo)evolutionDecoyNativeProbe(*this,dt);
@@ -397,7 +398,7 @@ void Game::update(float dt) {
         if (net.active()) {
             // Opening the pause menu cannot anchor a live Riot player against
             // a blast. Resolve its existing airborne velocity without input.
-            if(rocketRiotOn()&&(!player.onGround||player.vel.x*player.vel.x+player.vel.z*player.vel.z>.1f||rocketRiotEventActive(RIOT_EVENT_BOUNCY_WORLD)||rocketRiotEventActive(RIOT_EVENT_EARTHQUAKE))){clearGameplayInput();updatePlayer(dt);}
+            if(rocketArenaOn()&&(!player.onGround||player.vel.x*player.vel.x+player.vel.z*player.vel.z>.1f||rocketRiotEventActive(RIOT_EVENT_BOUNCY_WORLD)||rocketRiotEventActive(RIOT_EVENT_EARTHQUAKE))){clearGameplayInput();updatePlayer(dt);}
             netPushLocal();
             net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;}
             netHandleEvents();updateGrenades(dt);flashBlind=std::max(0.0f,flashBlind-dt);updateFX(dt);updateTimers(dt);
@@ -705,7 +706,7 @@ void Game::updatePlayer(float dt) {
 
     const float GRAVITY = 20.0f*evolutionChaosGravityScale()*rocketRiotGravityScale(), JUMP_SPEED = rocketRiotJumpSpeed();
     const float GROUND_ACCEL = refined?10.0f:6.0f, AIR_ACCEL = 12.0f, AIR_WISH_CAP = 0.76f;
-    const float FRICTION = refined?8.5f:6.0f, STOP_SPEED = 1.9f*riotSpeed, MAX_AIR_SPEED = 11.5f*riotSpeed;
+    const float FRICTION = refined?8.5f:6.0f, STOP_SPEED = 1.9f*riotSpeed, MAX_AIR_SPEED = (knockoutOn()?16.f:11.5f)*riotSpeed;
     // fall damage: fallDamage() in collision.h (C6)
 
     float wishLen = std::min(1.0f, length(wish));
@@ -819,7 +820,7 @@ void Game::updatePlayer(float dt) {
                 audio.play(SND_LAND, lv, 0.0f, rndRange(0.94f, 1.06f));
                 audio.play((SoundId)stepSoundAt(player.pos), lv * 0.55f, 0.0f, rndRange(0.85f, 0.95f));
             }
-            if (impact > FALL_SAFE_SPEED && !rocketRiotOn())
+            if (impact > FALL_SAFE_SPEED && !rocketArenaOn())
                 damagePlayer(fallDamage(impact), player.pos + Vec3(0, 0.1f, 0));
             newY = gA;
             player.vel.y = 0.0f;
@@ -925,7 +926,7 @@ void Game::updateWeapons(float dt) {
         vmFlash=muzzleLightT=0;updateAds(dt);updateViewmodel(dt);return;
     }
     if (!pvpEvolutionAllowedWeapon(curWeapon)) {
-        if(rocketRiotOn()){rocketRiotLoadout();}
+        if(rocketArenaOn()){rocketRiotLoadout();}
         else if(worldWarOn()){worldWarLoadout();}
         else if(pvpEvolutionOn()){pvpEvolutionSyncLoadout();}
         else {
@@ -938,7 +939,7 @@ void Game::updateWeapons(float dt) {
     const WeaponDef& def = WEAPONS[curWeapon];
     // The Evolution launcher stage must remain playable after missed shots.
     // Replenish reserve only: the chamber, reload animation and fire rate stay real.
-    if(rocketRiotOn())w.reserve=32;
+    if(rocketArenaOn())w.reserve=32;
     else if(pvpEvolutionOn()&&def.kind==2)w.reserve=weaponMaxReserve(w,curWeapon);
 
     if (!vm.dbgInit) {      // debug hooks: MW4_RELOADT=0..1 freezes the reload at that fraction, MW4_VMDBG=nofire,sprint
@@ -994,7 +995,7 @@ void Game::updateWeapons(float dt) {
 
     if (w.reloading) {const int mag=w.mag,reserve=w.reserve;handleReloadEvents(reloadAdvance(w, curWeapon, dt * modesReloadMul()));if(huntOn()){w.mag=mag;w.reserve=reserve;}}
     else if (w.rl.phase != RP_NONE) reloadCancel(w);
-    if(rocketRiotOn())w.mag=std::min(w.mag,1); // One live round; refill only through the real reload action.
+    if(rocketArenaOn())w.mag=std::min(w.mag,1); // One live round; refill only through the real reload action.
 
     bool adsIn = inputToggled(g_set.adsToggle, adsLatch, mouseDown[1], mousePressed[1]);   // C12: hold or toggle
     const bool droneHands=pvpOn()&&(pvpDroneLaunchT>0||evoDecoy.launchT>0||(cooking&&(grenadeType==GT_DRONE||grenadeType==GT_DECOY)));
@@ -1035,7 +1036,7 @@ void Game::updateWeapons(float dt) {
     if(!waveSupport.open) {
     if (actPressed(ACT_RELOAD)) startReload();          // ignored while a reload is running / mag full / no reserve
     updateGrenadeInput(dt);                              // G hold = cook / aim, release = throw; Y = gadget type
-    if(!rocketRiotOn())updateKnifeInput(dt);              // Rocket Riot has only the launcher.
+    if(!rocketArenaOn())updateKnifeInput(dt);              // Rocket Riot has only the launcher.
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy())return; // Linking takes the hands before same-frame weapon actions.
     if (actPressed(ACT_KNIFE)) {
         if (armoryMelee == 1 && curWeapon != 4 && !worldWarOn() && !pvpEvolutionOn() && gameMode != MODE_EXTRACTION) switchWeapon(4);
@@ -1162,7 +1163,8 @@ void Game::updateWeaponMenu(float dt) {
 }
 
 void Game::tryFire() {
-    if(rocketRiotOn()&&(curWeapon!=RIOT_WEAPON||pvpm.over))return;
+    if(knockoutOn()&&knockoutWaiting())return;
+    if(rocketArenaOn()&&(curWeapon!=RIOT_WEAPON||pvpm.over))return;
     if(huntOn()&&(!huntCanAct(pvpLocalId())||!hunt.fighting()||disguiseBlocksCombat(hunt,pvpLocalId())))return;
     if(gunshipOperator(gunshipLocalId())||gunship.blockFire||antiAirHandsBusy()||antiAir.equipBlend>.02f||antiAir.blockFire)return;
     if(pvpOn()&&(pvpDroneLaunchT>0||evoDecoy.launchT>0||(cooking&&(grenadeType==GT_DRONE||grenadeType==GT_DECOY))))return;
@@ -1172,7 +1174,7 @@ void Game::tryFire() {
     const int shotWeapon=dshk.on?PVP_DSHK_WEAPON:curWeapon;
     WeaponState& w = weapons[curWeapon];
     if(curWeapon==W_TRIDENT&&w.cooldown>0)return;
-    if(rocketRiotOn()&&(w.cooldown>0||w.reloading))return;
+    if(rocketArenaOn()&&(w.cooldown>0||w.reloading))return;
     const bool mounted = dshk.on;                          // DShK 38 emplacement: own table, no magazine
     if(mounted&&(dshk.ammo<=0||dshk.overheated||dshk.fireCd>.0001f||(net.active()&&!net.isHost())))return;
     struct ShotTagRestore { HudFx& feedback;const char* tag;~ShotTagRestore(){feedback.srcTag=tag;} } restoreShotTag{hfx,hfx.srcTag};
@@ -1432,11 +1434,11 @@ void Game::tryFire() {
     if (isPumpWeapon(curWeapon)) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
 
     if(mounted)dshkShot();
-    else if (rocketRiotOn() || !matchApplied.infiniteAmmo) w.mag--;
+    else if (rocketArenaOn() || !matchApplied.infiniteAmmo) w.mag--;
     w.cooldown = weaponShotCooldown(w,curWeapon,def.rpm * (mounted ? 1.0f : upgRpmMul(curWeapon)));
     // Match the accelerated reload, including a sprint-cancel after the round
     // commits. A locally accepted follow-up must also pass host rate limits.
-    if(rocketRiotOn())w.cooldown=rocketRiotFireInterval();
+    if(rocketArenaOn())w.cooldown=rocketRiotFireInterval();
     vmKick = 1.0f;
     vmFlash = supp ? 0.0f : 0.055f;
     vmFire(def.recoil * upgRecoilMul(curWeapon));
@@ -1522,7 +1524,7 @@ void Game::grenadeThrowInit(Vec3& pos, Vec3& vel) const {
 }
 
 int Game::grenadeCount(int type) const {
-    if(rocketRiotOn())return 0;
+    if(rocketArenaOn())return 0;
     if(knifeModeOn())return 0;                           // knife duel: blades only
     if(worldWarOn()&&(type==GT_DRONE||type==GT_FLASH))return 0;
     if(pvpEvolutionOn()&&type!=GT_DRONE&&type!=GT_DECOY)return 0;
@@ -1554,7 +1556,7 @@ void Game::cycleGrenadeType() {
 }
 
 void Game::throwGrenade() {
-    if(rocketRiotOn())return;
+    if(rocketArenaOn())return;
     if(knifeModeOn()||knifeBusy())return;
     if(huntOn()&&(!huntCanAct(pvpLocalId())||grenadeType>GT_SMOKE||disguiseBlocksCombat(hunt,pvpLocalId())))return;
     if (meleeTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
@@ -1604,7 +1606,7 @@ void Game::throwGrenade() {
 
 // G: hold = pin out (frag cooks), release = throw. A tap that begins and ends inside one frame throws at once.
 void Game::updateGrenadeInput(float dt) {
-    if(rocketRiotOn()){cooking=false;cookT=0;return;}
+    if(rocketArenaOn()){cooking=false;cookT=0;return;}
     if (state != ST_PLAY) { cooking = false; cookT = 0; return; }
     const bool press = actPressed(ACT_GRENADE), down = actDown(ACT_GRENADE);
     if (actPressed(ACT_GRENADE_TYPE) && !cooking) cycleGrenadeType();
@@ -1771,7 +1773,7 @@ void Game::runActionQueue(float dt) {
 }
 
 void Game::melee() {
-    if(rocketRiotOn())return;
+    if(rocketArenaOn())return;
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy()||antiAir.equipBlend>.02f)return;
     if(pvpEvolutionOn()&&curWeapon!=4)return;
     if(knifeModeOn()||knifeBusy())return;
@@ -1820,7 +1822,7 @@ void Game::melee() {
 }
 
 void Game::meleeStrike() {
-    if(rocketRiotOn())return;
+    if(rocketArenaOn())return;
     if(huntOn()){if(huntCanAct(pvpLocalId())&&!disguiseBlocksCombat(hunt,pvpLocalId()))huntWeaponIntent(4,curWeapon);return;}
     if (player.health <= 0 || state != ST_PLAY) return;
     const bool katana = curWeapon == 4;

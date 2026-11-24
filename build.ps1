@@ -1,4 +1,4 @@
-param([string]$Out = "build", [ValidateRange(1,32)][int]$MaxJobs = 3, [switch]$SkipOptionalMaps, [switch]$UsePch)
+param([string]$Out = "build", [ValidateRange(1,32)][int]$MaxJobs = 3, [switch]$SkipOptionalMaps, [switch]$UsePch, [switch]$StripDebug)
 # Incremental build: content fingerprints + compiler-recorded transitive headers. Use -Out <dir> for a private output dir.
 $ErrorActionPreference = "Continue"
 
@@ -183,6 +183,8 @@ $enginePath=Join-Path $out 'mw4_engine.dll'
 $importLibrary=Join-Path $out 'libmw4_engine.a'
 $linkReceiptPath=Join-Path $out '.engine-link.json'
 $linkLibraries=@('-lopengl32','-lgdi32','-lwinmm','-luser32','-lole32','-lgdiplus','-lws2_32','-liphlpapi')
+# Optional distribution build: preserve exports and runtime code, omit bulky DWARF sections.
+if($StripDebug){$linkLibraries+= '-Wl,--strip-debug'}
 # Include the ordered object list: adding/removing a .cpp also changes the link.
 # File metadata detects replaced objects without hashing gigabytes on each run.
 function Link-FileStamp([string]$Path) {

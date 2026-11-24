@@ -11,7 +11,7 @@
 #include <map>
 #include <sstream>
 
-const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "THE TRAIN", "THROWING KNIVES", "JUGGERNAUT RELAY", "ROCKET RIOT" };
+const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "THE TRAIN", "THROWING KNIVES", "JUGGERNAUT RELAY", "ROCKET RIOT", "SHOTGUN KNOCKOUT" };
 static const char* killMethodLabel(int weapon) {
     if(weapon>=0&&weapon<WEAPON_COUNT)return WEAPON_SHORT[weapon];
     if(weapon==KNIFE_WEAPON)return "THROWN KNIFE";
@@ -36,7 +36,8 @@ const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "RED ARMS THE DEAD END - BLUE HOLDS F AT THE BRAKES - TEN MINUTES",
     "KNIVES ONLY - ONE HIT KILLS - RECOVER YOUR BLADES FROM WALLS AND FLOORS - FIRST TO 20",
     "+1 PER SECOND AS JUGGERNAUT - +25 TO TAKE THE ROLE - ALL WEAPONS AND GADGETS - MOST POINTS WINS",
-    "RPG-7 ONLY - MOST KILLS IN FIVE MINUTES WINS - SHARED ARENA EVENTS - ROCKET JUMP TO THE ROOFS"
+    "RPG-7 ONLY - MOST KILLS IN FIVE MINUTES WINS - SHARED ARENA EVENTS - ROCKET JUMP TO THE ROOFS",
+    "RED VS BLUE - GOALS +5 / KILLS +1 - FIVE MINUTES - RPG STADIUM CHAOS"
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -50,11 +51,12 @@ void pvpRegisterRules(int mapIndex, const PvpRules& r) {
     c.huntAuthored=huntMapFor(mapIndex)!=nullptr;
     if(c.huntAuthored)c.modeMask|=1u<<PVP_HUNT;else c.modeMask&=~(1u<<PVP_HUNT);
     if(!c.trainAuthored)c.modeMask &= ~(1u << PVP_TRAIN);
+    if(!c.knockoutAuthored)c.modeMask &= ~(1u << PVP_KNOCKOUT);
     if(!c.riotAuthored)c.modeMask &= ~(1u << PVP_ROCKET_RIOT);
     // Legacy arenas derive objectives for these modes. Pool Day deliberately
     // supplies a limited mask; its compact original layout has no bomb sites.
-    if(!c.trainAuthored&&!c.riotAuthored&&mapIndex!=poolMapId())c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP) | (1u << PVP_KNIVES);
-    if(!c.trainAuthored&&!c.riotAuthored&&!c.ffa.empty())c.modeMask|=1u<<PVP_JUGGERNAUT;
+    if(!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&mapIndex!=poolMapId())c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP) | (1u << PVP_KNIVES);
+    if(!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&!c.ffa.empty())c.modeMask|=1u<<PVP_JUGGERNAUT;
     else c.modeMask&=~(1u<<PVP_JUGGERNAUT);
     rulesTable()[mapIndex] = c;
 }
@@ -69,7 +71,7 @@ static float dist2d(const Vec3& a, const Vec3& b) { float dx = a.x - b.x, dz = a
 bool pvpValidateRules(const PvpRules& r, std::string& err, const std::function<float(const Vec3&, const Vec3&)>& pathTime) {
     auto T = [&](const Vec3& a, const Vec3& b) { return pathTime ? pathTime(a, b) : dist2d(a, b) / 5.0f; };
     char b[160];
-    if (!(r.modeMask & 3) && !r.riotAuthored) { err = "no TDM / FFA support (every ordinary map must support both)"; return false; }
+    if (!(r.modeMask & 3) && !r.riotAuthored && !r.knockoutAuthored) { err = "no TDM / FFA support (every ordinary map must support both)"; return false; }
     if (!r.riotAuthored && (r.team[0].size() < 4 || r.team[1].size() < 4)) { err = "fewer than 4 spawn candidates for a team"; return false; }
     if (r.ffa.size() < 8) { err = "fewer than 8 FFA spawn candidates"; return false; }
     if (r.fallback.empty()) { err = "no fallback spawn list"; return false; }
@@ -104,6 +106,12 @@ bool pvpValidateRules(const PvpRules& r, std::string& err, const std::function<f
     if(r.modeMask & (1u << PVP_ROCKET_RIOT)) {
         if(!r.supports(PVP_ROCKET_RIOT)||!std::isfinite(r.riotRotate+r.riotVertical)) { err="Rocket Riot needs authored zones and valid timing";return false; }
         for(const auto& p:r.points)if(!std::isfinite(p.pos.x+p.pos.y+p.pos.z+p.radius)||p.radius<1||p.radius>20) { err="Rocket Riot zone has invalid position or radius";return false; }
+    }
+    if(r.modeMask & (1u << PVP_KNOCKOUT)) {
+        if(!r.supports(PVP_KNOCKOUT)||r.timeLimit[PVP_KNOCKOUT]!=300||r.scoreLimit[PVP_KNOCKOUT]!=0){err="Knockout needs its authored stadium and five-minute team rules";return false;}
+        for(int team=0;team<2;team++)for(const auto& spawn:r.team[team]) {
+            if(!std::isfinite(spawn.pos.x+spawn.pos.y+spawn.pos.z+spawn.yaw)||spawn.pos.x*spawn.pos.x+spawn.pos.z*spawn.pos.z>38.f*38.f||(team?spawn.pos.z<=0:spawn.pos.z>=0)){err="Knockout spawn outside its protected home half";return false;}
+        }
     }
     err.clear();
     return true;
@@ -152,7 +160,7 @@ PvpSpawnResult pvpPickSpawn(const PvpRules& r, int mode, int team, const std::ve
     for (size_t i = 0; i < primary.size(); i++)
         if ((mode!=PVP_CASTEL || r.castleHome(team,primary[i].pos)) && (mode!=PVP_TRAIN || TrainLayout::insideHome(primary[i].pos,team))) eval(primary[i], (int)i, false);
     size_t nPrimary = all.size();
-    if (mode!=PVP_CASTEL && mode!=PVP_TRAIN) for (size_t i = 0; i < r.fallback.size(); i++) eval(r.fallback[i], (int)i, true);
+    if (mode!=PVP_CASTEL && mode!=PVP_TRAIN && mode!=PVP_KNOCKOUT) for (size_t i = 0; i < r.fallback.size(); i++) eval(r.fallback[i], (int)i, true);
 
     std::vector<const C*> pool;
     int tier = 1;
@@ -208,7 +216,7 @@ bool PvpMatch::start(const PvpRules& r, int m) {
     teamScore[0] = teamScore[1] = 0;
     castleCarrier[0] = castleCarrier[1] = -1;
     juggernautId=juggernautLast=-1;juggernautEvent=0;juggernautHealth=600;juggernautSecond=0;
-    riotZone=riotEvent=0;riotOccupant=-1;riotContested=riotOvertime=false;riotWaiting=true;riotZoneLeft=r.riotRotate;riotProgress=0;
+    riotZone=riotEvent=0;riotOccupant=-1;riotContested=riotOvertime=false;riotWaiting=true;riotZoneLeft=m==PVP_KNOCKOUT?0:r.riotRotate;riotProgress=0;
     pl = keep;
     if(m==PVP_JUGGERNAUT)for(auto& p:pl)p.team=0;
     pts.assign(m == PVP_DOM ? r.points.size() : 0, PvpPointState());
@@ -240,6 +248,7 @@ void PvpMatch::removePlayer(int id) {
         if(over&&id==juggernautId){juggernautId=-1;++juggernautEvent;for(auto& p:pl)p.team=0;}
         else juggernautAssign();
     }
+    if(mode==PVP_KNOCKOUT)knockoutTick(0);
     if(mode==PVP_ROCKET_RIOT) {
         riotWaiting=riotParticipants()<2;
         if(riotWaiting||riotOccupant==id){riotOccupant=-1;riotProgress=0;riotContested=false;}
@@ -370,7 +379,7 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     if (!v || !v->alive) return kr;
     PvpPlayer* k = killer == victim ? nullptr : find(killer);
     if(mode==PVP_JUGGERNAUT&&k&&k->life<=0)return kr;
-    if(mode==PVP_ROCKET_RIOT&&k&&(k->life<=0||weapon!=RIOT_WEAPON||isProtected(victim)))return kr;
+    if(pvpRocketArenaMode(mode)&&k&&(k->life<=0||weapon!=RIOT_WEAPON||isProtected(victim)))return kr;
     // Reject obsolete firearm/projectile kills after promotion. A single
     // launcher blast may promote its owner once, never skip several stages.
     if (mode == PVP_EVOLUTION && k && weapon != evolutionWeapon(k->evolutionStage)) return kr;
@@ -380,8 +389,8 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     const bool evolutionBounty=mode==PVP_EVOLUTION&&k&&k->alive&&evolutionLeader()==victim;
     kr.valid = true;
     castleRelease(victim);
-    v->alive = false; v->health=0; v->deaths++; v->respawnAt = (mode == PVP_SND||mode==PVP_HUNT) ? -1.0f : t + ((mode==PVP_JUGGERNAUT||mode==PVP_ROCKET_RIOT)?2.f:(rules ? rules->respawnDelay : 2.0f)); v->protectUntil = 0;
-    if(mode==PVP_ROCKET_RIOT){v->respawnRequested=true;if(riotOccupant==victim){riotOccupant=-1;riotProgress=0;}}
+    v->alive = false; v->health=0; v->deaths++; v->respawnAt = (mode == PVP_SND||mode==PVP_HUNT) ? -1.0f : t + ((mode==PVP_JUGGERNAUT||pvpRocketArenaMode(mode))?2.f:(rules ? rules->respawnDelay : 2.0f)); v->protectUntil = 0;
+    if(pvpRocketArenaMode(mode)){v->respawnRequested=true;if(riotOccupant==victim){riotOccupant=-1;riotProgress=0;}}
     if(mode==PVP_EVOLUTION){v->evolution.combo=0;v->evolution.comboUntil=0;}
     PvpEvent ev; ev.type = PvpEvent::KILL; ev.a = k ? k->id : -1; ev.b = victim; ev.head = head;
     if (!k) {
@@ -391,12 +400,12 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
         kr.teamKill = true; k->teamKills++;
     } else {
         kr.credited = true;
-        if(mode!=PVP_JUGGERNAUT&&mode!=PVP_ROCKET_RIOT)kr.medals=pvpAwardTeamwork(*this,killer,victim);
+        if(mode!=PVP_JUGGERNAUT&&!pvpRocketArenaMode(mode))kr.medals=pvpAwardTeamwork(*this,killer,victim);
         k->kills++;
         // Recon drone resupply: a living killer with an empty drone stock earns exactly one new drone.
         if (mode!=PVP_JUGGERNAUT && pvpDronesInMode(mode) && k->alive && k->health > 0 && k->droneCharges <= 0) { k->droneCharges = 1; ++k->droneGrant; kr.droneGranted = true; }
         if (head) k->headshots++;
-        if (mode == PVP_TDM || mode == PVP_WW2) { teamScore[k->team]++; k->score++; kr.killerScore = 1; }
+        if (mode == PVP_TDM || mode == PVP_WW2 || mode == PVP_KNOCKOUT) { teamScore[k->team]++; k->score++; kr.killerScore = 1; }
         else if (mode == PVP_FFA || mode == PVP_KNIVES) { k->score++; kr.killerScore = 1; }
         else if (mode == PVP_JUGGERNAUT) {
             if(killedJuggernaut&&juggernautParticipants()>=2){k->score+=PVP_JUGGERNAUT_KILL_POINTS;kr.killerScore=PVP_JUGGERNAUT_KILL_POINTS;}
@@ -419,7 +428,7 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     }
     v->teamwork.lastKiller=kr.credited?killer:0;
     v->teamwork.incoming.clear();
-    if (mode!=PVP_ROCKET_RIOT&&(kr.suicide || kr.teamKill || kr.credited)) ms.onKill(*this, kr.credited ? killer : -1, victim);
+    if (!pvpRocketArenaMode(mode)&&(kr.suicide || kr.teamKill || kr.credited)) ms.onKill(*this, kr.credited ? killer : -1, victim);
     events.push_back(ev);
     if(killedJuggernaut)juggernautAssign(kr.credited?killer:-1);
     checkEnd();
@@ -469,9 +478,30 @@ void PvpMatch::tickDomination(float dt) {
         }
     }
 }
+int PvpMatch::knockoutParticipants(int team) const {
+    int n=0;for(const auto& p:pl)if(p.present&&p.connected&&p.life>0&&p.team==team)++n;return n;
+}
+void PvpMatch::knockoutTick(float dt) {
+    if(mode!=PVP_KNOCKOUT)return;
+    riotWaiting=knockoutParticipants(0)==0||knockoutParticipants(1)==0;
+    riotZone=0;riotOccupant=-1;riotContested=false;riotProgress=0;riotZoneLeft=0;
+    if(!riotWaiting&&!infiniteWarmup)timeLeft=std::max(0.f,timeLeft-dt);
+}
+bool PvpMatch::knockoutGoal(int team,int scorer) {
+    if(!active||over||mode!=PVP_KNOCKOUT||team<0||team>1||!knockoutParticipants(0)||!knockoutParticipants(1))return false;
+    teamScore[team]+=5;
+    if(auto* p=find(scorer))if(p->present&&p->team==team){p->score+=5;p->objective++;}
+    checkEnd();return true;
+}
 void PvpMatch::checkEnd() {
     if (!active || over || !rules || infiniteWarmup) return;
     if(mode==PVP_HUNT||mode==PVP_TRAIN)return;
+    if(mode==PVP_KNOCKOUT) {
+        if(!knockoutParticipants(0)||!knockoutParticipants(1)||timeLeft>0)return;
+        if(teamScore[0]==teamScore[1]){riotOvertime=true;return;}
+        over=true;winnerTeam=teamScore[0]>teamScore[1]?0:1;winnerPlayer=-1;
+        PvpEvent e;e.type=PvpEvent::END;e.a=winnerTeam;e.b=-1;events.push_back(e);return;
+    }
     if(mode==PVP_ROCKET_RIOT) {
         if(riotParticipants()<2)return;
         const PvpPlayer* best=nullptr;bool tied=false;
@@ -555,7 +585,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     }
     int h = pvpIndividualMode(mode) ? 2 : (p->team ? 1 : 0);
     out.spawn = pvpPickSpawn(*rules, mode, p->team, enemies, friends, los, hist[h]);
-    if ((mode==PVP_CASTEL||mode==PVP_TRAIN) && out.spawn.index<0) { p->alive=false; p->respawnAt=t+1; return out; }
+    if ((mode==PVP_CASTEL||mode==PVP_TRAIN||mode==PVP_KNOCKOUT) && out.spawn.index<0) { p->alive=false; p->respawnAt=t+1; return out; }
     castleRelease(id);
     p->alive = true; p->respawnAt = -1;
     p->teamwork.incoming.clear();
@@ -576,9 +606,9 @@ std::vector<PvpRespawn> PvpMatch::tick(float dt, const PvpLosFn& los) {
     const float relayElapsed=relayClock?(infiniteWarmup?dt:std::min(dt,timeLeft)):0;
     // Cap scoring at the exact round boundary, including a long final frame.
     if(mode==PVP_JUGGERNAUT) { t+=relayElapsed;juggernautTick(relayElapsed);t+=dt-relayElapsed; }
-    else { t += dt;if(mode==PVP_ROCKET_RIOT)riotTick(dt,los); }
+    else { t += dt;if(mode==PVP_ROCKET_RIOT)riotTick(dt,los);else if(mode==PVP_KNOCKOUT)knockoutTick(dt); }
     if(mode==PVP_EVOLUTION)for(auto& p:pl)if(p.evolution.combo&&t>=p.evolution.comboUntil){p.evolution.combo=0;p.evolution.comboUntil=0;}
-    if (mode!=PVP_TRAIN && mode!=PVP_ROCKET_RIOT && !infiniteWarmup && rules->timeLimit[mode] > 0 && (mode!=PVP_JUGGERNAUT||relayClock)) timeLeft = std::max(0.0f, timeLeft - dt);
+    if (mode!=PVP_TRAIN && !pvpRocketArenaMode(mode) && !infiniteWarmup && rules->timeLimit[mode] > 0 && (mode!=PVP_JUGGERNAUT||relayClock)) timeLeft = std::max(0.0f, timeLeft - dt);
     tickDomination(dt);
     tickCastel(los);
     std::vector<int> mr = ms.tickMode(*this, dt, los);
@@ -586,7 +616,7 @@ std::vector<PvpRespawn> PvpMatch::tick(float dt, const PvpLosFn& los) {
     checkEnd();
     if (over) return out;
     for (auto& p : pl)
-        if (p.present && !p.alive && p.respawnAt >= 0 && (p.respawnRequested||mode==PVP_ROCKET_RIOT) && t >= p.respawnAt && mode != PVP_SND) out.push_back(spawnNow(p.id, los));
+        if (p.present && !p.alive && p.respawnAt >= 0 && (p.respawnRequested||pvpRocketArenaMode(mode)) && t >= p.respawnAt && mode != PVP_SND) out.push_back(spawnNow(p.id, los));
     if(mode==PVP_JUGGERNAUT&&juggernautId<0)juggernautAssign();
     return out;
 }
@@ -681,6 +711,7 @@ void PvpMatch::apply(const PvpSnapshot& s) {
         p->evolution=q.evolution;
         if(mode==PVP_CASTEL)p->objective=over&&winnerPlayer==p->id?1:0;
         if(mode==PVP_ROCKET_RIOT){p->score=q.kills;p->objective=0;}
+        if(mode==PVP_KNOCKOUT)p->objective=std::max(0,(q.score-q.kills)/5);
         if(q.life>p->life) {
             p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=p->droneGrant=0;
             p->droneLife=0;p->droneUntil=0;p->droneTargets.clear();
@@ -712,7 +743,7 @@ std::string pvpEncodeState(const PvpSnapshot& s) {
         }
     }
     if(s.mode==PVP_JUGGERNAUT)o << " JG 1 " << s.juggernautId << ' ' << s.juggernautEvent << ' ' << s.juggernautHealth;
-    if(s.mode==PVP_ROCKET_RIOT)o << " RR 1 " << s.riotZone << ' ' << s.riotEvent << ' ' << s.riotOccupant << ' ' << (s.riotContested?1:0) << ' ' << (s.riotOvertime?1:0) << ' ' << (s.riotWaiting?1:0) << ' ' << (int)std::lround(s.riotZoneLeft*1000.f) << ' ' << std::min(999,(int)std::floor(s.riotProgress*1000.f));
+    if(pvpRocketArenaMode(s.mode))o << " RR 1 " << s.riotZone << ' ' << s.riotEvent << ' ' << s.riotOccupant << ' ' << (s.riotContested?1:0) << ' ' << (s.riotOvertime?1:0) << ' ' << (s.riotWaiting?1:0) << ' ' << (int)std::lround(s.riotZoneLeft*1000.f) << ' ' << std::min(999,(int)std::floor(s.riotProgress*1000.f));
     return o.str();
 }
 bool pvpDecodeState(const char* line, PvpSnapshot& out) {
@@ -775,13 +806,17 @@ bool pvpDecodeState(const char* line, PvpSnapshot& out) {
         }
         if(s.juggernautId>0&&(owners!=1||(!s.over&&participants<2)||s.juggernautEvent==0))return false;
     }
-    if(s.mode==PVP_ROCKET_RIOT) {
+    if(pvpRocketArenaMode(s.mode)) {
         std::string extension;int version=0,contested=0,overtime=0,waiting=0,left=0,progress=0;
         if(std::strlen(line)>=1000||!(in>>extension>>version>>s.riotZone>>s.riotEvent>>s.riotOccupant>>contested>>overtime>>waiting>>left>>progress)||extension!="RR"||version!=1)return false;
         if(s.riotZone<0||s.riotZone>=8||s.riotEvent<0||s.riotEvent>1000000||s.riotOccupant< -1||s.riotOccupant==0||s.riotOccupant>1000000||
            contested<0||contested>1||overtime<0||overtime>1||waiting<0||waiting>1||left<0||left>300000||progress<0||progress>=1000)return false;
-        if(s.winnerTeam!=-1||s.winnerPlayer< -1||s.winnerPlayer==0||s.winnerPlayer>1000000||s.teamScore[0]||s.teamScore[1]||!s.pts.empty()||(!s.over&&s.winnerPlayer!=-1)||
-           (overtime&&tl10>0)||(waiting&&contested)||((waiting||contested)&&(s.riotOccupant!=-1||progress))||(s.riotOccupant==-1&&progress))return false;
+        if(!s.pts.empty()||(overtime&&tl10>0)||(waiting&&contested)||((waiting||contested)&&(s.riotOccupant!=-1||progress))||(s.riotOccupant==-1&&progress))return false;
+        if(s.mode==PVP_KNOCKOUT) {
+            if(s.winnerPlayer!=-1||s.winnerTeam< -1||s.winnerTeam>1||(!s.over&&s.winnerTeam!=-1)||
+               s.teamScore[0]<0||s.teamScore[1]<0||s.teamScore[0]>1000000||s.teamScore[1]>1000000||
+               s.riotZone||s.riotOccupant!=-1||contested||left||progress)return false;
+        } else if(s.winnerTeam!=-1||s.winnerPlayer< -1||s.winnerPlayer==0||s.winnerPlayer>1000000||s.teamScore[0]||s.teamScore[1]||(!s.over&&s.winnerPlayer!=-1))return false;
         int owners=0,participants=0;
         for(const auto& p:s.pl) {
             if(p.id>1000000||p.kills>100000||p.deaths>100000||p.score>1000000||p.life>100000||p.protect>60||p.respawn>60||p.evolutionStage)return false;
@@ -789,6 +824,11 @@ bool pvpDecodeState(const char* line, PvpSnapshot& out) {
             if(p.id==s.riotOccupant){if(!p.alive||p.life<=0||p.protect>0)return false;++owners;}
         }
         if((s.riotOccupant>0&&owners!=1)||(!waiting&&participants<2))return false;
+        if(s.mode==PVP_KNOCKOUT) {
+            int teams[2]={0,0};for(const auto& p:s.pl)if(p.life>0)++teams[p.team];
+            if(!s.over&&!waiting&&(!teams[0]||!teams[1]))return false;
+            if(s.over&&(s.winnerTeam<0?s.teamScore[0]!=s.teamScore[1]:s.teamScore[s.winnerTeam]<=s.teamScore[1-s.winnerTeam]))return false;
+        }
         s.riotContested=contested!=0;s.riotOvertime=overtime!=0;s.riotWaiting=waiting!=0;s.riotZoneLeft=left/1000.f;s.riotProgress=progress/1000.f;
     }
     std::string extra; if(in>>extra)return false;
@@ -844,7 +884,7 @@ bool Game::pvpStart(int mode) {
     // Legacy maps have LAN spawn positions but no objective-mode manifest.
     // Give human matches the same lifecycle without registering PvP rules for
     // later solo/co-op sessions on those maps.
-    if(!r&&mode!=PVP_HUNT&&mode!=PVP_ROCKET_RIOT&&net.active()&&!net.coop()&&gameMode!=MODE_EXTRACTION) {
+    if(!r&&mode!=PVP_HUNT&&!pvpRocketArenaMode(mode)&&net.active()&&!net.coop()&&gameMode!=MODE_EXTRACTION) {
         static std::map<int,PvpRules> legacy;
         PvpRules fallback;fallback.modeMask=(1u<<PVP_TDM)|(1u<<PVP_FFA)|(1u<<PVP_EVOLUTION)|(1u<<PVP_KNIVES)|(1u<<PVP_JUGGERNAUT);
         for(int i=0;i<9;i++) {
@@ -859,10 +899,10 @@ bool Game::pvpStart(int mode) {
     pvpm.pl.clear();
     pvpm.evolutionGunsPerRotation=pvpEvolutionGunCount(matchApplied.evolutionGunsPerRotation);
     if(!pvpm.start(*msRulesFor(*r,mode),mode))return false;
-    pvpm.friendlyFire=matchApplied.friendlyFire;pvpm.infiniteWarmup=matchApplied.infiniteWarmup;
+    pvpm.friendlyFire=mode==PVP_KNOCKOUT?false:matchApplied.friendlyFire;pvpm.infiniteWarmup=matchApplied.infiniteWarmup;
     thermalEnabled=false;
     juggernautAppliedEvent=juggernautAppliedEpoch=juggernautSeenEvent=-1;juggernautAnnounce=0;
-    rocketRiotReset();
+    rocketRiotReset();knockoutReset();
     // A joining client adopts the host's shuffle in its first PV snapshot.
     // Seed zero is only this uninitialized local state, never a hosted round.
     if(net.active()&&!net.isHost())pvpm.evolutionSeed=0;
@@ -897,7 +937,7 @@ bool Game::pvpStart(int mode) {
         net.pvpHealth=true; net.pvpEpoch=pvpm.epoch;
         for(auto& p:net.players()){p.pvpLife=p.ownerLife=0;}
         net.hitGate = [this](int s, int t, float d, bool head, int weapon) {
-            if(rocketRiotOn())return false; // Only host-simulated launcher blasts may issue Riot damage.
+            if(rocketArenaOn())return false; // Only host-simulated launcher blasts may issue Riot damage.
             if(worldWarOn()) {
                 // Grenade damage enters pvpDamage from the host simulation, never HP.
                 if(weapon<0&&weapon!=-2&&weapon!=KNIFE_WEAPON)return false;
@@ -920,11 +960,11 @@ bool Game::pvpStart(int mode) {
     logLine("pvp: %s on %s (limit %d, time %.0fs)", PVP_MODE_NAMES[mode], mapDisplayName((int)mapIndex), mode==PVP_EVOLUTION?pvpm.evolutionStageCount():r->scoreLimit[mode], r->timeLimit[mode]);
     if(mode==PVP_HUNT){huntReset();if(!huntStart()){pvpm.active=false;return false;}}
     else if(!net.active()||net.isHost())pvpSpawnLocal();
-    if(rocketRiotOn())rocketRiotLoadout();
+    if(rocketArenaOn())rocketRiotLoadout();
     return true;
 }
 void Game::pvpStop() {
-    rocketRiotReset();
+    rocketRiotReset();knockoutReset();
     trainReset();
     huntWorldStop();
     huntNetReset();
@@ -950,7 +990,7 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     PvpKillResult kr = pvpm.kill(killer, victim, head, weapon);
     if (!kr.valid) return;
     const bool botVictim=std::any_of(botRoster.begin(),botRoster.end(),[&](const auto& bot){return bot.id==victim;});
-    if(!botVictim&&pvpm.mode!=PVP_SND&&!huntOn()&&!juggernautOn()&&!rocketRiotOn())if(auto* victimState=pvpm.find(victim))victimState->respawnRequested=false;
+    if(!botVictim&&pvpm.mode!=PVP_SND&&!huntOn()&&!juggernautOn()&&!rocketArenaOn())if(auto* victimState=pvpm.find(victim))victimState->respawnRequested=false;
     if(juggernautOn())juggernautUpdate(0);
     pvpTeamworkMedals(kr.medals);
     if(kr.droneGranted)pvpDroneResupplied(killer);
@@ -973,7 +1013,7 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if (net.isHost()) { net.sendPvp(pvpEncodeKill(killer, victim, head,pvpm.epoch,event,kr.credited,weapon), true); if(!huntOn()&&!evoReplayActive())progKillcamOnKill(killer, victim); }
 }
 void Game::pvpFeedKill(const std::string& killer, const std::string& victim, int kTeam, int vTeam, bool head, bool byYou, bool victimYou) {
-    if (byYou && !pvpEvolutionOn()&&!huntOn()&&!juggernautOn()&&!rocketRiotOn()) modesScavenge();
+    if (byYou && !pvpEvolutionOn()&&!huntOn()&&!juggernautOn()&&!rocketArenaOn()) modesScavenge();
     addKillFeed(killer, victimYou ? std::string("YOU") : victim, "", head, byYou, victimYou);
     if (!hfx.killFeed.empty() && pvpm.teamMode()) { hfx.killFeed.front().kTeam = kTeam; hfx.killFeed.front().vTeam = vTeam; }
 }
@@ -1003,7 +1043,7 @@ void Game::pvpApplyLocalSpawn() {
 bool Game::pvpLocalMayRespawn() const {
     if(!pvpm.active)return true;
     return !pvpm.over&&pvpGrant&&pvpGrantLife>pvpAppliedLife&&
-        (state!=ST_DEAD||pvpAppliedLife==0||pvpm.mode==PVP_SND||huntOn()||player.deathTimer+.0001f>=((juggernautOn()||rocketRiotOn())?2.f:pvpm.rules->respawnDelay));
+        (state!=ST_DEAD||pvpAppliedLife==0||pvpm.mode==PVP_SND||huntOn()||player.deathTimer+.0001f>=((juggernautOn()||rocketArenaOn())?2.f:pvpm.rules->respawnDelay));
 }
 void Game::pvpQueueSpawnResend(int id,int life,const std::string& line) {
     if(!net.active()||!net.isHost()||id==pvpLocalId()||life<=0||line.empty())return;
@@ -1088,7 +1128,7 @@ void Game::pvpUpdate(float dt) {
             PvpPlayer* q = pvpm.find(p.id);
             if (!q) continue;
             q->name=p.name;
-            if((juggernautOn()||rocketRiotOn())&&authority)q->connected=!p.disconnected;
+            if((juggernautOn()||rocketArenaOn())&&authority)q->connected=!p.disconnected;
             // A respawn grant may arrive before the peer publishes its new
             // body. Preserve the assignment in every mode until movement
             // acknowledges this life, including ordinary TDM/FFA respawns.
@@ -1106,7 +1146,8 @@ void Game::pvpUpdate(float dt) {
                     }
                     pvpSyncVitals(p.id);pvpSyncT=0;
                     if(pvpEvolutionOn())net.sendPvp(evolutionChaosEncode(evoChaos),true);
-                    if(rocketRiotOn())net.sendPvp(rocketRiotEventsEncode(riotEvents),true);
+                    if(rocketArenaOn())net.sendPvp(rocketRiotEventsEncode(riotEvents),true);
+                    if(knockoutOn())net.sendPvp(knockoutSnapshot(),true);
                 }
             }
         }
@@ -1170,7 +1211,7 @@ void Game::pvpUpdate(float dt) {
         pvpTickVitals(dt);
         if(trainOn())trainUpdate(dt);
         pvpm.t += dt;                                          // client clock runs between snapshots
-        if (!trainOn() && (!juggernautOn()||pvpm.juggernautId>0) && (!rocketRiotOn()||!pvpm.riotWaiting) && pvpm.timeLeft > 0 && !pvpm.over) pvpm.timeLeft = std::max(0.0f, pvpm.timeLeft - dt);
+        if (!trainOn() && (!juggernautOn()||pvpm.juggernautId>0) && (!rocketArenaOn()||!pvpm.riotWaiting) && pvpm.timeLeft > 0 && !pvpm.over) pvpm.timeLeft = std::max(0.0f, pvpm.timeLeft - dt);
         // Rocket Riot has no capture-zone timer; its event clock is synchronized separately.
     }
     // Future-match grants can beat an unreliable initial snapshot. Keep them
@@ -1221,14 +1262,15 @@ void Game::pvpUpdate(float dt) {
     // Spawn assignments are applied before health messages, even when UDP reordered them.
     if(state==ST_DEAD&&pvpLocalMayRespawn())respawnPlayer();
     if(!authority)for(auto& ln:net.evPvp) {
-        if(ln.rfind("ER ",0)==0||ln.rfind("ED ",0)==0||ln.rfind("EC ",0)==0||ln.rfind("REVT ",0)==0||ln.rfind("EVR ",0)==0) {
+        if(ln.rfind("ER ",0)==0||ln.rfind("ED ",0)==0||ln.rfind("EC ",0)==0||ln.rfind("REVT ",0)==0||ln.rfind("KO ",0)==0||ln.rfind("EVR ",0)==0) {
             int epoch=0;char kind=0;
             if(ln.rfind("EC ",0)==0)sscanf(ln.c_str(),"EC %d",&epoch);
             else if(ln.rfind("REVT ",0)==0)sscanf(ln.c_str(),"REVT %d",&epoch);
+            else if(ln.rfind("KO ",0)==0)sscanf(ln.c_str(),"KO %d",&epoch);
             else if(ln.rfind("EVR ",0)==0)sscanf(ln.c_str(),"EVR %c %d",&kind,&epoch);
             else sscanf(ln.c_str()+3,"%c %d",&kind,&epoch);
             if(epoch>pvpm.epoch){if(pendingEpoch.size()<96)pendingEpoch.push_back(ln);continue;}
-            evoDecoyRead(ln.c_str());evolutionChaosRead(ln);rocketRiotEventsRead(ln);evoReplayRead(ln.c_str());evoRivalryRead(ln.c_str());
+            evoDecoyRead(ln.c_str());evolutionChaosRead(ln);rocketRiotEventsRead(ln);knockoutRead(0,ln);evoReplayRead(ln.c_str());evoRivalryRead(ln.c_str());
             continue;
         }
         int rewardEpoch=0;
@@ -1252,7 +1294,7 @@ void Game::pvpUpdate(float dt) {
         }
     }
     if(juggernautOn())juggernautUpdate(0);
-    evoDecoyUpdate(dt);evolutionChaosUpdate(dt);rocketRiotEventsUpdate(dt);evoReplayUpdate(dt);evoRivalryUpdate(dt);
+    evoDecoyUpdate(dt);evolutionChaosUpdate(dt);rocketRiotEventsUpdate(dt);knockoutUpdate(dt);evoReplayUpdate(dt);evoRivalryUpdate(dt);
     pvpTeamworkUpdate(dt);
     pvpPostUpdate(dt);
     net.evPvp=std::move(pendingEpoch);

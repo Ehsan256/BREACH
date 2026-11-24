@@ -26,7 +26,7 @@ void Game::pvpDrawSummary() {
     for(const auto& row:summary.rows)if(row.mvp)
         text(left,l.y+108*u,.42f,gold,juggernautOn()?"RELAY CHAMPION  "+row.name+"  /  "+std::to_string(row.score)+" POINTS  /  "+std::to_string(row.objective)+" SECONDS ARMORED":"MVP  "+row.name+"  /  KILLS "+std::to_string(row.kills)+"  /  ASSISTS "+std::to_string(row.teamwork.assists+row.teamwork.recon));
     const float cols[]={400,465,535,605,695,800,905,1098};
-    const char* labels[]={"KILLS","DEATHS","ASSISTS","RECON","DAMAGE","SCORE",rocketRiotOn()?"ACCURACY %":juggernautOn()?"HOLD SEC":"SUPPORT","NEXT ROUND"};
+    const char* labels[]={"KILLS","DEATHS","ASSISTS","RECON","DAMAGE","SCORE",knockoutOn()?"GOALS":rocketRiotOn()?"ACCURACY %":juggernautOn()?"HOLD SEC":"SUPPORT","NEXT ROUND"};
     text(left,l.tableY-20*u,.31f,dim,"PLAYER");
     for(int j=0;j<8;j++)right(l.x+cols[j]*u,l.tableY-20*u,.31f,dim,labels[j]);
     const int pages=std::max(1,((int)summary.rows.size()+l.rows-1)/l.rows),page=clampInt(pvpPost.page,0,pages-1);
@@ -35,7 +35,7 @@ void Game::pvpDrawSummary() {
         Vec4 color=row.team<0?white:pvpTeamColor(row.team);
         hud.rect(left,y-2*u,l.w-40*u,l.row-1*u,row.mvp?Vec4(.95f,.7f,.25f,.12f):row.id==pvpLocalId()?Vec4(.65f,.85f,1,.09f):Vec4(1,1,1,.025f));
         text(left+8*u,y+2*u,.40f,color,fit(row.name+(row.id==pvpLocalId()?" (YOU)":"")+(row.mvp?" *":""),305*u,.40f));
-        const int values[]={row.kills,row.deaths,row.teamwork.assists,row.teamwork.recon,row.damage,row.score,rocketRiotOn()?std::max(0,row.accuracy):juggernautOn()?row.objective:row.teamwork.bonus};
+        const int values[]={row.kills,row.deaths,row.teamwork.assists,row.teamwork.recon,row.damage,row.score,knockoutOn()?row.objective:rocketRiotOn()?std::max(0,row.accuracy):juggernautOn()?row.objective:row.teamwork.bonus};
         for(int j=0;j<7;j++)right(l.x+cols[j]*u,y+2*u,.40f,j==6?gold:white,std::to_string(values[j]));
         const NetLobbyPlayer* next=nullptr;for(const auto& p:pvpPost.lobby.p)if(p.id==row.id)next=&p;
         std::string status=net.active()?"LEFT":"BOT";Vec4 sc=dim;
@@ -43,7 +43,7 @@ void Game::pvpDrawSummary() {
         right(l.x+cols[7]*u,y+3*u,.30f,sc,status);
     }
     const auto* local=pvpm.find(pvpLocalId());
-    if(local)text(left,l.y+360*u,.32f,gold,rocketRiotOn()?"YOUR RIOT:  "+std::to_string(local->kills)+" KILLS / MOST KILLS WINS":juggernautOn()?"YOUR RELAY:  "+std::to_string(local->score)+" POINTS   /   "+std::to_string(local->objective)+" SECONDS ARMORED   /   +25 PER JUGGERNAUT DEFEAT":"YOUR MEDALS:  "+std::to_string(local->teamwork.revenge)+" REVENGE   /   "+std::to_string(local->teamwork.savior)+" SAVIOR   /   +"+std::to_string(local->teamwork.bonus)+" SUPPORT");
+    if(local)text(left,l.y+360*u,.32f,gold,knockoutOn()?"YOUR KNOCKOUT: "+std::to_string(local->score)+" POINTS / "+std::to_string(local->objective)+" GOALS / "+std::to_string(local->kills)+" KILLS":rocketRiotOn()?"YOUR RIOT:  "+std::to_string(local->kills)+" KILLS / MOST KILLS WINS":juggernautOn()?"YOUR RELAY:  "+std::to_string(local->score)+" POINTS   /   "+std::to_string(local->objective)+" SECONDS ARMORED   /   +25 PER JUGGERNAUT DEFEAT":"YOUR MEDALS:  "+std::to_string(local->teamwork.revenge)+" REVENGE   /   "+std::to_string(local->teamwork.savior)+" SAVIOR   /   +"+std::to_string(local->teamwork.bonus)+" SUPPORT");
     if(pages>1)right(l.x+l.w-20*u,l.y+360*u,.30f,dim,"LEFT / RIGHT   PAGE "+std::to_string(page+1)+" / "+std::to_string(pages));
     }
     if(!huntStage){
