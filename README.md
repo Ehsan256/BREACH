@@ -21,6 +21,12 @@ team, then deploy with bots or host a LAN match. Goals score five points and
 kills score one; bigger rocket jumps and all ten Rocket Riot events keep the
 five-minute round moving. LAN players need matching rebuilt versions.
 
+[Christmas Nightmare](docs/CHRISTMAS_NIGHTMARE.md) adds an enormous snowy escape
+route: one Santa hunts from an autonomous reindeer sleigh while gingerbread
+players sprint between shelters, throw snowballs to blur his view, and reach a
+warm Christmas house. Everyone takes a Santa turn; individual points decide the
+winner. Select **Play → Game Mode → Christmas Nightmare**, or host it over LAN.
+
 Evolution hosts can choose **20, 30 or 40 guns per rotation** in
 **Match Settings → Match** before deploying. Two random rotations draw from the
 full gun roster, followed by the final Katana stage (41/61/81 stages total).
@@ -62,7 +68,7 @@ connected player. See [companion tactics](docs/coop-tactics.md),
 Menu rebuild: choose a game mode directly, then choose a compatible map using
 battlefield thumbnails. LAN players wait in the lobby until the host selects
 Start Match. The host can edit match rules and manage PvP bots. Both peers need
-network protocol **47**. Ordinary PvP respawn requires **Space** after the cooldown; **Y** on
+network protocol **49**. Ordinary PvP respawn requires **Space** after the cooldown; **Y** on
 the death screen opens the illustrated three-gadget selector. Save gadgets with
 Enter, then press Space to return to the match. Hunt and round-based modes retain
 their own life rules. Juggernaut Relay and Rocket Riot automatically respawn players after two seconds.

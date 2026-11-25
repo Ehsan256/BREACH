@@ -9,7 +9,7 @@
 using namespace matchset;
 
 namespace {
-bool fixedMapMode(int mode) { return mode == PVP_HUNT || mode == PVP_TRAIN || mode == PVP_CASTEL || mode == PVP_JUGGERNAUT || pvpRocketArenaMode(mode); }
+bool fixedMapMode(int mode) { return mode == PVP_HUNT || mode == PVP_TRAIN || mode == PVP_CASTEL || mode == PVP_JUGGERNAUT || pvpFixedArenaMode(mode); }
 void applyRuleOverrides(PvpRules& r, const Config& s, int mode) {
     if (s.roundSeconds > 0) {
         if (mode == PVP_SND) r.sndRound = (float)s.roundSeconds;
@@ -261,7 +261,7 @@ void Game::msApplyDraft() {
     matchApplied = d; matchDraft = d;
     if(gameMode==MODE_ZOMBIE)while(msBotCount()>botCap(d.maxPlayers,msHumanCount())&&!botRoster.empty())msRemoveBot(botRoster.back().id);
     if (pvpOn()) {
-        pvpm.friendlyFire = knockoutOn()?false:d.friendlyFire; pvpm.infiniteWarmup = d.infiniteWarmup;
+        pvpm.friendlyFire = (knockoutOn()||christmasOn())?false:d.friendlyFire; pvpm.infiniteWarmup = d.infiniteWarmup;
         // Round / freeze overrides: rebuild the per-match rules copy and shift the running clock by the difference.
         const PvpRules* base = (pvpm.rules == &matchRules) ? pvpRulesForMap(mapIndex) : pvpm.rules;
         if (base && !huntOn() && (d.roundSeconds != old.roundSeconds || d.freezeSeconds != old.freezeSeconds)) {
@@ -337,7 +337,8 @@ bool Game::msRestartRound() {
 
 bool Game::msEndMatch() {
     if (!pvpOn() || huntOn() || (net.active()&&!net.isHost()) || pvpm.over) return false;
-    pvpm.forceEnd();
+    if(christmasOn()){christmas.finish();christmasReconcile();christmasRt.send=0;}
+    else pvpm.forceEnd();
     msUi.open = false;
     state = ST_PLAY; captureMouse(true); clearGameplayInput();   // the end-of-match card takes over from here
     return true;
@@ -345,7 +346,7 @@ bool Game::msEndMatch() {
 
 bool Game::msChangeMap(int map) {
     if ((net.active()&&(!net.isHost()||!pvpOn())) || map < 0 || map >= mapDefCount()) return false;
-    if(!pvpOn()&&(map==rocketRiotMapId()||map==knockoutMapId())&&gameMode!=MODE_PRACTICE)return false;
+    if(!pvpOn()&&(map==rocketRiotMapId()||map==knockoutMapId()||map==christmasMapId())&&gameMode!=MODE_PRACTICE)return false;
     msUi.open = false;
     if (pvpOn()) {
         if (!pvpLaunchRematch(map, pvpm.mode, {})) { state = ST_PLAY; captureMouse(true); return false; }
@@ -366,15 +367,15 @@ bool Game::msChangeMode(int pvpMode, int pveMode) {
             pvpSel = pvpMode;
             return true;
         }
-        if(pvpRocketArenaMode(pvpMode))mapIndex=pvpMode==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();
-        else if(mapIndex==rocketRiotMapId()||mapIndex==knockoutMapId())return false;
+        if(pvpFixedArenaMode(pvpMode))mapIndex=pvpMode==PVP_CHRISTMAS?(MapId)christmasMapId():pvpMode==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();
+        else if(mapIndex==rocketRiotMapId()||mapIndex==knockoutMapId()||mapIndex==christmasMapId())return false;
         gameMode = MODE_DEATHMATCH; pvpSel = pvpMode;
         state = ST_PLAY; deploy();
         return true;
     }
     if (pvpOn()) { pvpStop(); }
     gameMode = (GameMode)pveMode; hostilesEnabled = true;
-    if((mapIndex==rocketRiotMapId()||mapIndex==knockoutMapId())&&gameMode!=MODE_PRACTICE)mapIndex=0;
+    if((mapIndex==rocketRiotMapId()||mapIndex==knockoutMapId()||mapIndex==christmasMapId())&&gameMode!=MODE_PRACTICE)mapIndex=0;
     state = ST_PLAY; deploy();
     return true;
 }

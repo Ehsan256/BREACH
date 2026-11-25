@@ -51,6 +51,8 @@
 #include "rocket_riot_cover.h"
 #include "rocket_riot_game.h"
 #include "knockout.h"
+#include "christmas_game.h"
+#include "level_christmas.h"
 #include "level_knockout.h"
 #include "rocket_riot_events.h"
 #include "rocket_riot_movement.h"
@@ -711,6 +713,12 @@ class Game {
     friend int runKnockoutIntegrationTests(Game&);
     friend void knockoutNativeProbe(Game&,float);
     friend void buildKnockoutLevel(Game&);
+    friend void buildChristmasLevel(Game&);
+    friend int runChristmasTests(Game&);
+    friend int runChristmasGameTests(Game&);
+    friend int runChristmasNetTests(Game&);
+    friend int runChristmasWorldTests(Game&);
+    friend void christmasNativeProbe(Game&,float);
     friend void rocketRiotNativeProbe(Game&,float);
     friend void buildRocketRiotLevel(Game&);
     friend int runHuntGameTests(Game&);
@@ -788,6 +796,25 @@ private:
     RocketRiotRuntime riot;
     RiotEventState riotEvents;
     RiotMovementState riotMovement;
+    ChristmasState christmas;
+    ChristmasRuntime christmasRt;
+    bool christmasOn() const;
+    bool christmasSanta(int id=-1) const;
+    bool christmasCanFire(int id=-1) const;
+    void christmasReset();
+    void christmasUpdate(float dt);
+    void christmasReconcile();
+    void christmasControls(float dt);
+    bool christmasMoveLocal(float dt);
+    void christmasBots(float dt);
+    bool christmasRequest(int sender,const std::string& line);
+    bool christmasRead(const std::string& line);
+    void christmasDrawWorld();
+    void christmasDrawShadows(Shader& shader);
+    bool christmasDrawViewmodel();
+    void christmasHud();
+    void christmasPost();
+    void christmasAudioUpdate(float dt);
     KnockoutState knockout;
     bool knockoutOn() const;
     bool knockoutWaiting() const;

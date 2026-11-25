@@ -217,7 +217,7 @@ void Game::deploy() {
     const bool offlinePvp = !net.active() && gameMode == MODE_DEATHMATCH && pvpRulesForMap(mapIndex);
     const bool lanPvpHost = net.active() && !net.coop() && net.isHost();
     if (gameMode != MODE_EXTRACTION && (offlinePvp || lanPvpHost) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
-    if(pvpOn()&&(!net.active()||net.isHost())&&!demo)startPvpBots();
+    if(pvpOn()&&!christmasOn()&&(!net.active()||net.isHost())&&!demo)startPvpBots();
     if (gameMode == MODE_EXTRACTION) { extractionStart(); }
     else if (gameMode == MODE_PRACTICE || !hostilesEnabled) {
         wave = 0;
@@ -329,6 +329,8 @@ void Game::update(float dt) {
     if(demo)juggernautNativeProbe(*this,dt);
     if(demo)rocketRiotNativeProbe(*this,dt);
     if(demo)knockoutNativeProbe(*this,dt);
+    if(demo)christmasNativeProbe(*this,dt);
+    christmasAudioUpdate(dt);
     if(demo)airstrikeNativeProbe(*this,dt);
     if(demo)thermalNativeProbe(*this,dt);
     if(demo)evolutionDecoyNativeProbe(*this,dt);
@@ -342,6 +344,7 @@ void Game::update(float dt) {
         static int s_mode = -99, s_wave = 0; static bool s_clear = false; static float s_int = -1.0f;
         int m; float ti = 0.0f;
         if (state == ST_MENU) m = 0;
+        else if (christmasOn()) m = MUSIC_OFF;
         else if (gameMode == MODE_EXTRACTION) {
             float danger = 0;
             for (const auto& e : enemies) if (e.alive && e.creature >= 0) {
@@ -462,6 +465,7 @@ void Game::update(float dt) {
 
     thermalInput();
     huntLocalControls(dt);
+    christmasControls(dt);
     updatePlayer(dt);
     if (huntOn()&&(!net.active()||net.isHost())) { int flags=(player.crouched?WP_CROUCH:0)|(player.sprinting?WP_SPRINT:0);huntMoveAccept(pvpLocalId(),player.pos,player.yaw,player.pitch,flags); }
     if (demo && !demoStatic) {
@@ -546,6 +550,7 @@ void Game::updatePlayer(float dt) {
     player.pitch = clampf(player.pitch, -1.52f, 1.52f);
 
     if(huntOn())huntRotateLocal(-mouseDX*sens,dt);
+    if(christmasMoveLocal(dt)){mouseDX=mouseDY=0;return;}
 
     const bool refined=refinedMotionEnabled();
     const float lookStep=refined?(dt>0?1.f/(60.f*std::max(dt,1.f/240.f)):0.f):1.f;
@@ -583,7 +588,8 @@ void Game::updatePlayer(float dt) {
         !(huntPlayer&&huntPlayer->status==HUNT_DOWNED)&&!player.launch.active&&
         player.rootT<=0&&player.mantleT<=0&&trav.onLadder<0&&!trav.waterAt(player.pos)&&!antiAirHandsBusy();
     // host stamina rule (match settings): none = always empty, infinite = always full, else a tank of that percent
-    if(matchApplied.staminaNone()){player.stamina=0;player.staminaDelay=1.f;}
+    if(christmasOn())player.stamina=1;
+    else if(matchApplied.staminaNone()){player.stamina=0;player.staminaDelay=1.f;}
     else if(matchApplied.staminaInfinite())player.stamina=1;
     const float staminaScale=matchApplied.staminaScale();
     const float slideCost=std::min(1.f,.12f*staminaScale);
@@ -652,7 +658,8 @@ void Game::updatePlayer(float dt) {
         player.staminaDelay = std::max(0.0f, player.staminaDelay - dt);
         if (player.staminaDelay <= 0) player.stamina = std::min(1.0f, player.stamina + dt * 0.16f * staminaScale);
     }
-    if (matchApplied.staminaNone()) player.stamina = 0;
+    if (christmasOn()) player.stamina = 1;
+    else if (matchApplied.staminaNone()) player.stamina = 0;
     else if (matchApplied.staminaInfinite()) player.stamina = 1;
 
     // ---- Source/CS-style movement (metres, seconds) ----
@@ -898,6 +905,8 @@ void Game::updateLocomotion(float dt) {
 }
 
 void Game::updateWeapons(float dt) {
+    if(christmasOn()&&!christmasSanta()){aiming=mouseDown[1];adsT=aiming?1.f:0.f;scopeFade=0;vmFlash=muzzleLightT=0;return;}
+    if(christmasOn())weapons[curWeapon].reserve=weaponMaxReserve(weapons[curWeapon],curWeapon);
     rocketRiotUpdate(dt);
     if(coopTactics.wheel){aiming=adsLatch=false;updateAds(dt);return;}
     if(antiAirHandsBusy()) {
@@ -1170,6 +1179,7 @@ void Game::updateWeaponMenu(float dt) {
 }
 
 void Game::tryFire() {
+    if(christmasOn()&&!christmasCanFire())return;
     if(knockoutOn()&&knockoutWaiting())return;
     if(rocketArenaOn()&&(curWeapon!=RIOT_WEAPON||pvpm.over))return;
     if(huntOn()&&(!huntCanAct(pvpLocalId())||!hunt.fighting()||disguiseBlocksCombat(hunt,pvpLocalId())))return;
@@ -1204,6 +1214,9 @@ void Game::tryFire() {
     Vec3 f = cameraForward();
     Vec3 r = cameraRight();
     Vec3 u = normalize(cross(r, f));
+    // Hit reports carry aim at the instant of firing. Cache this frame's
+    // mouse input before the normal end-of-frame network publication.
+    if(net.active()&&!net.isHost()&&!net.coop()&&!huntOn())netPushLocal();
     auto randomDir = [&]() {
         float ang = rnd01() * 2.0f * PI;
         float rad = std::sqrt(rnd01()) * spread;
@@ -1531,7 +1544,7 @@ void Game::grenadeThrowInit(Vec3& pos, Vec3& vel) const {
 }
 
 int Game::grenadeCount(int type) const {
-    if(rocketArenaOn())return 0;
+    if(rocketArenaOn()||christmasOn())return 0;
     if(knifeModeOn())return 0;                           // knife duel: blades only
     if(worldWarOn()&&(type==GT_DRONE||type==GT_FLASH))return 0;
     if(pvpEvolutionOn()&&type!=GT_DRONE&&type!=GT_DECOY)return 0;
@@ -1563,7 +1576,7 @@ void Game::cycleGrenadeType() {
 }
 
 void Game::throwGrenade() {
-    if(rocketArenaOn())return;
+    if(rocketArenaOn()||christmasOn())return;
     if(knifeModeOn()||knifeBusy())return;
     if(huntOn()&&(!huntCanAct(pvpLocalId())||grenadeType>GT_SMOKE||disguiseBlocksCombat(hunt,pvpLocalId())))return;
     if (meleeTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
@@ -1613,7 +1626,7 @@ void Game::throwGrenade() {
 
 // G: hold = pin out (frag cooks), release = throw. A tap that begins and ends inside one frame throws at once.
 void Game::updateGrenadeInput(float dt) {
-    if(rocketArenaOn()){cooking=false;cookT=0;return;}
+    if(rocketArenaOn()||christmasOn()){cooking=false;cookT=0;return;}
     if (state != ST_PLAY) { cooking = false; cookT = 0; return; }
     const bool press = actPressed(ACT_GRENADE), down = actDown(ACT_GRENADE);
     if (actPressed(ACT_GRENADE_TYPE) && !cooking) cycleGrenadeType();
@@ -1793,7 +1806,7 @@ void Game::runActionQueue(float dt) {
 }
 
 void Game::melee() {
-    if(rocketArenaOn())return;
+    if(rocketArenaOn()||(christmasOn()&&!christmasCanFire()))return;
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy()||antiAir.equipBlend>.02f)return;
     if(pvpEvolutionOn()&&curWeapon!=4)return;
     if(knifeModeOn()||knifeBusy())return;
@@ -1842,7 +1855,7 @@ void Game::melee() {
 }
 
 void Game::meleeStrike() {
-    if(rocketArenaOn())return;
+    if(rocketArenaOn()||(christmasOn()&&!christmasCanFire()))return;
     if(huntOn()){if(huntCanAct(pvpLocalId())&&!disguiseBlocksCombat(hunt,pvpLocalId()))huntWeaponIntent(4,curWeapon);return;}
     if (player.health <= 0 || state != ST_PLAY) return;
     const bool katana = curWeapon == 4;
@@ -2753,7 +2766,7 @@ void Game::updateCasings(float dt) {
 
 void Game::updatePickups(float dt) {
     if(huntOn())return;
-    if(pvpEvolutionOn()||worldWarOn()){pickups.clear();return;}
+    if(pvpEvolutionOn()||worldWarOn()||christmasOn()){pickups.clear();return;}
     if(gameMode==MODE_EXTRACTION) { pickups.clear(); return; } // Campaign caches are authoritative and finite.
     for (auto& p : pickups) {
         p.life -= dt;

@@ -78,6 +78,8 @@ public:
     bool initOffline(bool withAmbient = false, bool withRecordedMusic = true); // no sound device
     void playVariation(SoundId id, int variation, float volume = 1.0f, float pan = 0.0f, float pitch = 1.0f);
     void renderOffline(short* out, int frames);                 // interleaved stereo s16
+    void playModeSample(const std::vector<short>& pcm,int sourceRate,int cue,float volume=1,float pan=0,int bus=1);
+    void stopModeSamples();
     void resetVoices();                                         // silence everything, reset limiter/duck state
     int  variationCount(SoundId id) const;
     const std::vector<short>& variationData(SoundId id, int variation) const;

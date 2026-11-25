@@ -320,6 +320,7 @@ void Game::throwPump() {
             if(!p || !p->alive || (gunshipOperator(ev.sender)||antiAirOperator(ev.sender)) || (gameMode==MODE_EXTRACTION&&!extractionActive(p->id)) || epoch!=throwEpoch){reject();continue;}
             if(g.requestId<=throwRequests[ev.sender])continue;
             throwRequests[ev.sender]=g.requestId;
+            if(christmasOn()&&(!christmasCanFire(ev.sender)||!g.impact||g.type!=GT_FRAG)){reject();continue;}
             if(rocketArenaOn()) {
                 const auto* shooter=pvpm.find(p->id);
                 const Vec3 eye(p->x,p->y+1.6f,p->z);const float speed=length(g.vel);

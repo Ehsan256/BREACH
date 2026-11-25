@@ -1,0 +1,29 @@
+#pragma once
+#include "christmas.h"
+#include <map>
+#include <string>
+#include <vector>
+
+// Fragmented mode snapshots travel through the existing authenticated PvP
+// channel. Only a complete, current sequence may replace playable state.
+struct ChristmasAssembly {
+    int epoch=0,seq=0,total=0;
+    float age=0;
+    std::vector<std::string> pieces;
+    bool accept(const std::string&,int currentEpoch,std::string& completed);
+};
+struct ChristmasRuntime {
+    ChristmasAssembly assembly;
+    int request=0,appliedTurn=-1,appliedLife=-1,lastEvent=-1;
+    float send=0,throwAnim=0,refillHold=0,botShot=0,announcement=0;
+    std::map<int,int> botWaypoint;
+    std::map<int,float> botWait;
+    std::map<int,Vec3> renderPositions;
+    std::string announcementText;
+};
+std::vector<std::string> christmasPackets(const ChristmasState&);
+class Game;
+int runChristmasGameTests(Game&);
+int runChristmasNetTests(Game&);
+int runChristmasAudioTests();
+void christmasNativeProbe(Game&,float);

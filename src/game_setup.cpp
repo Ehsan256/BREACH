@@ -956,6 +956,11 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--pool-test")){extern int runPoolTests(Game&);return runPoolTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--knife-test")){extern int runKnifeTests(Game&);return runKnifeTests(*this)?1:0;}   // throwing knives (knife_test.cpp)
     if(cmdline&&strstr(cmdline,"--hands-test"))return runHandsTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--christmas-test"))return runChristmasTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--christmas-audio-test"))return runChristmasAudioTests()?1:0;
+    if(cmdline&&strstr(cmdline,"--christmas-game-test"))return runChristmasGameTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--christmas-nettest"))return runChristmasNetTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--christmas-world-test"))return runChristmasWorldTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--knockout-test"))return runKnockoutTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--knockout-nettest"))return runKnockoutNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--knockout-combat-test"))return runKnockoutCombatTests(*this)?1:0;

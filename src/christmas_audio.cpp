@@ -1,0 +1,92 @@
+#include "game.h"
+#include "christmas_audio.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <map>
+
+// The caller owns immutable PCM for the lifetime of the voice. Christmas uses
+// process-lifetime static banks; no stream thread or parallel audio device.
+void Audio::playModeSample(const std::vector<short>& pcm,int sourceRate,int cue,float volume,float pan,int bus){
+    if(!initialized||pcm.empty()||sourceRate<8000||sourceRate>192000||cue<0||cue>255||bus<0||bus>2||!std::isfinite(volume+pan)||volume<=0)return;
+    EnterCriticalSection(&lock);
+    const int id=10000+cue;
+    for(auto& v:voices)if(v.active&&(v.id==id||(v.id>=10000&&v.id<=10255&&v.cat==bus&&bus>0)))v.killing=true;
+    Voice v;v.data=&pcm;v.step=double(sourceRate)/sampleRate;v.id=id;v.cat=bus;v.active=true;v.order=++voiceOrder;
+    pan=clampf(pan,-1,1);volume=clampf(volume,0,1);
+    v.volL=volume*(pan>0?1-pan*.7f:1);v.volR=volume*(pan<0?1+pan*.7f:1);v.lpCoef=1;addVoice(v);
+    LeaveCriticalSection(&lock);
+}
+void Audio::stopModeSamples(){if(!lockInit)return;EnterCriticalSection(&lock);for(auto& v:voices)if(v.active&&v.id>=10000&&v.id<=10255)v.killing=true;LeaveCriticalSection(&lock);}
+
+namespace {
+struct Clip{std::vector<short> pcm;int rate=22050;bool tried=false;};
+std::array<Clip,8> clips;
+const char* names[8]={"laugh","taunt","snowhit","intro","crunch","home","winter-score","home-score"};
+bool load(Clip& c,const char* name){
+    if(c.tried)return !c.pcm.empty();c.tried=true;
+    for(const char* root:{"assets/christmas/audio/","../assets/christmas/audio/"}){
+        std::string path=std::string(root)+name+".wav";FILE* f=std::fopen(path.c_str(),"rb");if(!f)continue;
+        std::fseek(f,0,SEEK_END);long size=std::ftell(f);std::rewind(f);if(size<44||size>4000000){std::fclose(f);continue;}
+        std::vector<unsigned char> data(size);size_t n=std::fread(data.data(),1,size,f);std::fclose(f);if(n!=(size_t)size||std::memcmp(data.data(),"RIFF",4)||std::memcmp(data.data()+8,"WAVE",4))continue;
+        auto u16=[&](size_t p){return unsigned(data[p])|(unsigned(data[p+1])<<8);};
+        auto u32=[&](size_t p){return unsigned(data[p])|(unsigned(data[p+1])<<8)|(unsigned(data[p+2])<<16)|(unsigned(data[p+3])<<24);};
+        bool fmt=false;size_t start=0,count=0;
+        for(size_t p=12;p+8<=data.size();){unsigned bytes=u32(p+4);if(bytes>data.size()-p-8)break;
+            if(!std::memcmp(data.data()+p,"fmt ",4)&&bytes>=16){fmt=u16(p+8)==1&&u16(p+10)==1&&u16(p+22)==16;c.rate=(int)u32(p+12);}
+            if(!std::memcmp(data.data()+p,"data",4)){start=p+8;count=bytes/2;}
+            p+=8+bytes+(bytes&1);
+        }
+        if(!fmt||!count||c.rate<8000||c.rate>48000)continue;
+        c.pcm.resize(count);for(size_t i=0;i<count;i++)c.pcm[i]=(short)u16(start+i*2);
+        logLine("[christmas-audio] loaded %s %.2fs",name,count/double(c.rate));return true;
+    }
+    logLine("[christmas-audio] missing %s",name);return false;
+}
+struct Heard{int epoch=-1,turn=-1,status=-1;float music=0,voice=0,snowPulse=0;bool inside=false;};
+std::map<Game*,Heard> heard;
+}
+
+void Game::christmasAudioUpdate(float dt){
+    if(!christmasOn()||mute||state==ST_MENU){auto it=heard.find(this);if(it!=heard.end()){audio.stopModeSamples();heard.erase(it);}return;}
+    if(!audio.ready())return;audio.setMusicMode(MUSIC_OFF);
+    auto& h=heard[this];const auto* me=christmas.find(pvpLocalId());const bool inside=christmasHouseContains(player.pos);
+    h.music-=dt;h.voice-=dt;
+    auto play=[&](int index,float volume,float pan=0){auto& c=clips[index];if(!load(c,names[index]))return false;audio.playModeSample(c.pcm,c.rate,index,volume,pan,index>=6?2:1);return true;};
+    if(h.epoch!=christmas.epoch){audio.stopModeSamples();h=Heard();h.epoch=christmas.epoch;}
+    if(h.music<=0||inside!=h.inside){play(inside?7:6,inside?.38f:.24f);h.music=11.8f;h.inside=inside;}
+    const Vec3 offset=christmas.renderSleigh-cameraPos();const float distance=length(offset);
+    const float pan=distance>.1f?dot(offset/distance,cameraRight()):0;
+    const float carry=christmas.isSanta(pvpLocalId())?.65f:clampf(1-distance/250.f,.2f,.8f);
+    if(h.turn!=christmas.turn&&christmas.started){play(3,.7f,pan);h.turn=christmas.turn;h.voice=7;}
+    else if(christmas.snowHitPulse>h.snowPulse+.035f&&h.voice<1){play(2,carry,pan);h.voice=4;}
+    else if(me&&me->status==CHRISTMAS_ESCAPED&&h.status!=CHRISTMAS_ESCAPED){play(5,.78f);h.voice=7;}
+    else if(h.voice<=0&&christmas.fighting()){
+        const bool laugh=((int)(christmas.clock/24)+christmas.turn)%3!=1;play(laugh?0:1,carry,pan);h.voice=laugh?26.f:17.f;
+    }
+    h.status=me?me->status:-1;h.snowPulse=christmas.snowHitPulse;
+}
+
+int runChristmasAudioTests(){
+    int passed=0,failed=0;auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[christmasaudio] %s %s",ok?"PASS":"FAIL",name);};
+    for(int i=0;i<8;i++){
+        const bool exists=load(clips[i],names[i]);int peak=0;double energy=0;for(short x:clips[i].pcm){peak=std::max(peak,std::abs(int(x)));energy+=double(x)*x;}
+        const double seconds=clips[i].pcm.size()/double(clips[i].rate);
+        check(names[i],exists&&seconds>1&&seconds<16&&peak>500&&peak<30000&&energy>1e8);
+    }
+    Audio mixer;check("offline mixer initializes",mixer.initOffline(false,false));
+    if(!mixer.ready())return failed;
+    mixer.setMusicMode(MUSIC_OFF);mixer.setAmbientVolume(0);mixer.setReverbAmount(0);
+    std::vector<short> out(mixer.sampleRateHz()*2*3);
+    auto rms=[&](){mixer.renderOffline(out.data(),(int)out.size()/2);double total=0;for(short x:out)total+=double(x)*x;return std::sqrt(total/std::max(size_t(1),out.size()));};
+    auto play=[&](int i,int bus){mixer.playModeSample(clips[i].pcm,clips[i].rate,i,.7f,0,bus);};
+    mixer.setMasterVolume(1);mixer.setSfxVolume(1);mixer.setVoiceVolume(1);mixer.setMusicVolume(1);mixer.resetVoices();play(0,1);check("Santa speech renders nonzero through the voice bus",rms()>50);
+    mixer.setVoiceVolume(0);mixer.resetVoices();play(0,1);check("voice slider mutes Santa speech",rms()<2);
+    mixer.setMusicVolume(1);mixer.resetVoices();play(6,2);check("original bell score uses music bus independently of voice volume",rms()>25);
+    mixer.setMusicVolume(0);mixer.resetVoices();play(6,2);check("music slider mutes Christmas score",rms()<2);
+    mixer.setVoiceVolume(1);mixer.setMasterVolume(0);mixer.resetVoices();play(0,1);check("master slider mutes custom cues",rms()<2);
+    mixer.setMasterVolume(1);mixer.setSfxVolume(0);mixer.resetVoices();play(4,0);check("custom effect bus respects SFX volume",rms()<2);
+    mixer.setSfxVolume(1);mixer.resetVoices();play(0,1);play(6,2);mixer.stopModeSamples();rms();check("leaving mode fades and releases its audio voices",mixer.activeVoiceCount()==0);
+    mixer.resetVoices();mixer.playModeSample({},22050,1,1,0,1);mixer.playModeSample(clips[0].pcm,0,1,1,0,1);mixer.playModeSample(clips[0].pcm,22050,1,1,0,3);check("invalid PCM requests never enter mixer",mixer.activeVoiceCount()==0);
+    mixer.shutdown();logLine("[christmasaudio] %d pass, %d fail",passed,failed);return failed;
+}
