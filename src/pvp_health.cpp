@@ -32,6 +32,9 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if(christmasOn()){
         const auto* cookie=christmas.find(victim);
         if(!christmas.fighting()||!cookie||!cookie->connected||cookie->status!=CHRISTMAS_ALIVE||christmas.isSanta(victim)||christmasHouseContains(cookie->pos)||(attacker>=0&&!christmas.isSanta(attacker)))return false;
+        // Freeze stops new direct gun hits; a rocket already in flight keeps
+        // its host-owned impact and must not disappear when its owner is hit.
+        if(christmas.santaFreeze>0&&attacker>=0&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0)return false;
     }
     if(rocketArenaOn()&&attacker>=0&&weapon!=RIOT_WEAPON)return false;
     PvpPlayer* target=pvpm.find(victim);
@@ -62,6 +65,11 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         const float distance=shooter?length(target->pos-shooter->pos):length(target->pos-source);
         damage*=pvpEvolutionDamageMultiplier(weapon,distance);
     }
+    float icingAbsorbed=0;
+    if(christmasOn()){
+        const float remaining=christmas.absorbGuard(victim,damage);icingAbsorbed=damage-remaining;damage=remaining;
+        if(icingAbsorbed>0&&victim==pvpLocalId()){hfx.armorFlash=std::max(hfx.armorFlash,.5f);audio.play(SND_HURT,.25f);}
+    }
     const float soaked=(weapon==AIR_WEAPON||weapon==GUNSHIP_WEAPON)?0.f:std::min(target->armor,damage*(huntOn()&&hunt.hunter(victim)?.75f:ARMOR_ABSORB));
     const float healthLost=std::min(target->health,damage-soaked);
     target->armor=std::max(0.f,target->armor-soaked);target->health=std::max(0.f,target->health-healthLost);
@@ -75,7 +83,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if(target->health<=0&&!downed){if(huntOn())if(auto* h=hunt.find(attacker))h->eliminations++;pvpHandleKill(attacker,victim,head,weapon);}
     pvpSyncVitals(victim,true,source,healthLost+soaked,head);
     if(target->health>0&&enemyHit) {
-        const bool armored=soaked>0;
+        const bool armored=soaked>0||icingAbsorbed>0;
         if(attacker==pvpLocalId()) {
             target->hitFeedbackSeq=target->vitalSeq;hudFxBulletHit();hudFxHitmarker(head,false);
             if(gameTime-hfx.lastHitSnd>.045f){hfx.lastHitSnd=gameTime;hudFxHitConfirm(head,false,armored);}

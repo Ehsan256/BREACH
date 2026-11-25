@@ -11,6 +11,14 @@
 #include <map>
 #include <sstream>
 
+// PH/PF sequences belong to a life. A reliable health packet for the new
+// life can follow PV or PS before a mode-specific body snapshot (such as CX).
+// Reset at the first life adoption, never on a repeated same-life snapshot.
+static void resetPvpLifeVitals(PvpPlayer& p) {
+    p.vitalSeq=p.hitFeedbackSeq=p.impactSeq=p.impactLife=0;
+    p.impactDamage=0;p.impactHead=false;p.impactSource={};
+}
+
 const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "THE TRAIN", "THROWING KNIVES", "JUGGERNAUT RELAY", "ROCKET RIOT", "SHOTGUN KNOCKOUT", "CHRISTMAS NIGHTMARE" };
 static const char* killMethodLabel(int weapon) {
     if(weapon>=0&&weapon<WEAPON_COUNT)return WEAPON_SHORT[weapon];
@@ -715,6 +723,7 @@ void PvpMatch::apply(const PvpSnapshot& s) {
         if(mode==PVP_ROCKET_RIOT){p->score=q.kills;p->objective=0;}
         if(mode==PVP_KNOCKOUT)p->objective=std::max(0,(q.score-q.kills)/5);
         if(q.life>p->life) {
+            resetPvpLifeVitals(*p);
             p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=p->droneGrant=0;
             p->droneLife=0;p->droneUntil=0;p->droneTargets.clear();
         }
@@ -1039,7 +1048,7 @@ void Game::pvpApplyLocalSpawn() {
     knifeRefill();
     pvpDroneCharges=PVP_DRONE_CHARGES;pvpDroneRequest=pvpDronePending=0;pvpDroneLaunchT=pvpDroneScanUntil=pvpDroneExposedUntil=0;pvpDroneExposedBy.clear();
     if(auto* p=pvpm.find(pvpLocalId())){p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=p->droneGrant=0;p->droneUntil=0;p->droneTargets.clear();}
-    if(auto* p=pvpm.find(pvpLocalId())) {p->life=pvpAppliedLife;p->alive=true;p->respawnAt=-1;spawnShield=std::max(0.f,p->protectUntil-pvpm.t);}
+    if(auto* p=pvpm.find(pvpLocalId())) {if(pvpAppliedLife>p->life)resetPvpLifeVitals(*p);p->life=pvpAppliedLife;p->alive=true;p->respawnAt=-1;spawnShield=std::max(0.f,p->protectUntil-pvpm.t);}
     if(auto* p=net.findById(pvpLocalId())){p->pvpLife=pvpAppliedLife;p->ownerLife=pvpAppliedLife;p->alive=true;p->health=100;}
     player.pos = pvpSpawn.pos;
     player.yaw = pvpSpawn.yaw;
@@ -1252,7 +1261,7 @@ void Game::pvpUpdate(float dt) {
                     pvpApplyingVitals=true;killPlayer();pvpApplyingVitals=false;
                 }
                 pvpSpawn=sp;pvpGrant=true;pvpGrantLife=life;
-                if(auto* q=pvpm.find(me)){q->life=life;q->alive=true;q->respawnAt=-1;q->protectUntil=pvpm.t+pr;}
+                if(auto* q=pvpm.find(me)){if(life>q->life)resetPvpLifeVitals(*q);q->life=life;q->alive=true;q->respawnAt=-1;q->protectUntil=pvpm.t+pr;}
                 // Initial deployment and S&D round starts also consume their grant now.
                 if(state!=ST_DEAD)respawnPlayer();
             }

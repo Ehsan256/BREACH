@@ -674,6 +674,7 @@ void Game::updatePlayer(float dt) {
     const float weaponMove = weaponMovementMul(weapons[curWeapon], curWeapon);
     maxSpeed *= antiAirHandsBusy() ? .8f : weaponMove;
     if(huntOn())maxSpeed*=huntMoveScale(pvpLocalId());
+    if(christmasOn())maxSpeed*=christmas.moveScale(pvpLocalId());
     maxSpeed *= pvpm.evolutionRushScale(pvpLocalId());
     const float riotSpeed=rocketRiotMoveScale();
     maxSpeed *= riotSpeed;
