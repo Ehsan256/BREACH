@@ -13,6 +13,8 @@ int runChristmasTests(Game&){
     };
     auto make=[&](std::vector<int> roster=std::vector<int>{1,2}){ChristmasState s;s.reset(71,8652);s.start(roster);return s;};
     auto cookie=[](const ChristmasState& s){for(const auto& p:s.players)if(!s.isSanta(p.id)&&p.connected)return p.id;return -1;};
+    check("the journey is thirty percent longer without changing its width",std::fabs(CHRISTMAS_WORLD_HALF_Z*2-1170)<.001f&&CHRISTMAS_WORLD_HALF_X*2==300&&std::fabs((CHRISTMAS_FINISH_Z-CHRISTMAS_START_Z)-1085.5f)<.001f);
+    check("the shared stretch changes only longitudinal positions",length(christmasStretchZ({7,8,100})-Vec3(7,8,130))<.001f);
     ChristmasState s;s.reset(71,123);
     check("a single player cannot consume a Santa rotation",!s.start({1})&&!s.started&&s.phase==CHRISTMAS_WAITING);
     check("invalid player identities cannot start a rotation",!s.start({0,1})&&!s.start({-2,1})&&!s.start({1,1000001}));
@@ -26,7 +28,8 @@ int runChristmasTests(Game&){
     advance(s,7.9f);check("preparation cannot finish early",s.phase==CHRISTMAS_PREPARATION);
     advance(s,.2f);check("five-minute survival turn starts after preparation",s.fighting()&&s.phaseLeft>299.8f&&s.phaseLeft<=300);
     check("Santa cannot accept a walking position supplied by a client",!s.pose(firstSanta,{0,0,0})&&s.find(firstSanta)->pos.y>=24);
-    check("cookie body rejects non-finite and out-of-world poses",!s.pose(firstCookie,{151,0,0})&&!s.pose(firstCookie,{0,0,451})&&!s.pose(firstCookie,{0,std::numeric_limits<float>::quiet_NaN(),0}));
+    check("cookie body rejects non-finite and out-of-world poses",!s.pose(firstCookie,{CHRISTMAS_WORLD_HALF_X+1,0,0})&&!s.pose(firstCookie,{0,0,CHRISTMAS_WORLD_HALF_Z+1})&&!s.pose(firstCookie,{0,std::numeric_limits<float>::quiet_NaN(),0}));
+    check("the expanded corridor accepts positions outside the former boundary",s.pose(firstCookie,{0,0,500})&&s.find(firstCookie)->pos.z==500);
 
     s.pose(firstCookie,{0,0,-250});s.tick(.025f);
     check("crossing progress coordinates outside shelters cannot farm points",s.find(firstCookie)->score==0);
@@ -48,7 +51,9 @@ int runChristmasTests(Game&){
     check("rapid spawn farming cannot award Santa another ten points",s.find(firstSanta)->score==10&&s.find(firstCookie)->deaths==2);
     advance(s,10.1f);s.fatal(firstCookie,firstSanta);
     check("a later valid elimination can score again",s.find(firstSanta)->score==20&&s.find(firstSanta)->kills==2);
-    advance(s,2.1f);s.pose(firstCookie,{0,0,420});
+    advance(s,2.1f);s.pose(firstCookie,{0,0,420});s.tick(.025f);
+    check("the old house location no longer completes the longer journey",!s.escaped(firstCookie)&&s.find(firstCookie)->score==50);
+    s.pose(firstCookie,{0,0,CHRISTMAS_FINISH_Z+1});
     check("house threshold protects arrivals before the next update",!s.fatal(firstCookie,firstSanta));s.tick(.025f);
     check("reaching the warm house wins the individual escape",s.escaped(firstCookie)&&s.find(firstCookie)->score==150&&s.find(firstCookie)->escapes==1);
     advance(s,.2f);check("arrivals cannot receive escape points twice",s.find(firstCookie)->score==150&&s.find(firstCookie)->escapes==1);
@@ -94,9 +99,10 @@ int runChristmasTests(Game&){
     auto wall=make();advance(wall,8.1f);const int wc=cookie(wall);wall.pose(wc,{0,0,0});wall.sleighPos={0,32,0};wall.flightTarget=wall.sleighPos;wall.nextFlight=100;wall.throwSnow(wc,1,hand,{0,1,0});
     advance(wall,.7f,[](const Vec3&,const Vec3& b){return b.y<5;});
     check("shelter roofs intercept snowballs before Santa",wall.blur==0&&wall.balls.empty());
-    auto flight=make({1,2,3});advance(flight,8.1f);bool bounds=true,smooth=true;float travel=0;Vec3 previous=flight.sleighPos;
-    for(int i=0;i<8000;i++){flight.tick(.025f);const auto p=flight.sleighPos;bounds&=std::fabs(p.x)<=120.01f&&std::fabs(p.z)<=400.01f&&p.y>=23.99f&&p.y<=42.01f&&length(flight.sleighVel)<=28.01f;const float d=length(p-previous);smooth&=d<=.701f;travel+=d;previous=p;}
+    auto flight=make({1,2,3});advance(flight,8.1f);bool bounds=true,smooth=true,expandedFlight=false;float travel=0;Vec3 previous=flight.sleighPos;
+    for(int i=0;i<8000;i++){flight.tick(.025f);const auto p=flight.sleighPos;bounds&=std::fabs(p.x)<=CHRISTMAS_FLIGHT_HALF_X+.01f&&std::fabs(p.z)<=CHRISTMAS_FLIGHT_HALF_Z+.01f&&p.y>=23.99f&&p.y<=42.01f&&length(flight.sleighVel)<=28.01f;expandedFlight|=std::fabs(p.z)>400;const float d=length(p-previous);smooth&=d<=.701f;travel+=d;previous=p;}
     check("autonomous sleigh stays within authored flight limits",bounds);
+    check("autonomous sleigh patrols the extended ends of the route",expandedFlight);
     check("autonomous flight has continuous movement rather than teleports",smooth&&travel>1000);
     check("Santa's damage body follows the sleigh",length(flight.find(flight.santaId)->pos-flight.sleighPos)<.001f);
 
@@ -110,6 +116,8 @@ int runChristmasTests(Game&){
     auto bad=wire;bad.players[1].id=bad.players[0].id;check("duplicate player identifiers are rejected atomically",invalid(bad));
     bad=wire;bad.order[1]=bad.order[0];check("duplicate Santa turns are rejected",invalid(bad));
     bad=wire;bad.sleighPos.y=100;check("forged aircraft altitude is rejected",invalid(bad));
+    bad=wire;bad.sleighPos.z=CHRISTMAS_FLIGHT_HALF_Z+1;check("snapshots reject aircraft outside the extended flight corridor",invalid(bad));
+    bad=wire;bad.players[0].pos.z=CHRISTMAS_WORLD_HALF_Z+1;check("snapshots reject players outside the extended map",invalid(bad));
     bad=wire;bad.players[0].snowballs=99;check("unbounded snowball inventories are rejected",invalid(bad));
     bad=wire;bad.blur=100;check("unbounded screen impairment is rejected",invalid(bad));
     bad=wire;bad.players[0].pos.x=std::numeric_limits<float>::infinity();check("infinite player geometry is rejected",invalid(bad));

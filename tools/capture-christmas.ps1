@@ -22,7 +22,7 @@ function Get-ChristmasHash([string]$Path){
         return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','')
     } finally {if($sha){$sha.Dispose()};if($stream){$stream.Dispose()}}
 }
-$cases=@('valley','departure','shelter','house-exterior','house-interior','cookie-front','cookie-side','sleigh','santa-close','santa-fps','blur-clear','blur-hit')
+$cases=@('valley','departure','shelter','house-exterior','house-interior','cookie-front','cookie-side','sleigh','santa-close','santa-fps','blur-clear','blur-hit','shelter-intact','shelter-bullets','shelter-rpg','shelter-destroyed','freight','market','mill')
 $requested=@($Only|ForEach-Object {$_ -split ','}|Where-Object {$_})
 if(!$requested.Count){$requested=$cases}
 foreach($name in $requested){if($name -notin $cases){throw "Unknown scene: $name. Available: $($cases -join ', ')"}}

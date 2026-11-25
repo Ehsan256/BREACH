@@ -14,7 +14,7 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-    static const int NET_PROTO = 49;     // Team stadium ball authority and shared arena event rules.
+    static const int NET_PROTO = 50;     // Expanded Christmas valley and turn-scoped shelter destruction.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -249,6 +249,7 @@ public:
     struct ThrowableEvent { int sender=0; std::string line; };
     std::vector<ThrowableEvent> evThrowable;
     void sendThrowable(const std::string& line,bool reliable=true,int recipient=0);
+    int reliablePendingMax() const;
     unsigned generation=0;
 
     // team power-ups / projectile replication (host sends, clients receive)

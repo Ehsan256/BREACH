@@ -7,8 +7,8 @@
 
 namespace {
 bool finiteVec(const Vec3& p){return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z);}
-bool groundBounds(const Vec3& p){return finiteVec(p)&&std::fabs(p.x)<=150&&p.y>=-5&&p.y<=65&&std::fabs(p.z)<=450;}
-bool flightBounds(const Vec3& p){return finiteVec(p)&&std::fabs(p.x)<=120.01f&&p.y>=23.99f&&p.y<=42.01f&&std::fabs(p.z)<=400.01f;}
+bool groundBounds(const Vec3& p){return finiteVec(p)&&std::fabs(p.x)<=CHRISTMAS_WORLD_HALF_X&&p.y>=-5&&p.y<=65&&std::fabs(p.z)<=CHRISTMAS_WORLD_HALF_Z;}
+bool flightBounds(const Vec3& p){return finiteVec(p)&&std::fabs(p.x)<=CHRISTMAS_FLIGHT_HALF_X+.01f&&p.y>=23.99f&&p.y<=42.01f&&std::fabs(p.z)<=CHRISTMAS_FLIGHT_HALF_Z+.01f;}
 unsigned randomStep(unsigned& seed){seed=hashU(seed+0x9e3779b9u);return seed;}
 float randomFloat(unsigned& seed){return (randomStep(seed)&0xffffff)/16777215.f;}
 void cap(Vec3& v,float maximum){const float n=length(v);if(n>maximum)v*=maximum/n;}
@@ -21,8 +21,8 @@ void flightTick(ChristmasState& s,float dt){
         std::vector<const ChristmasPlayer*> targets;
         for(const auto& p:s.players)if(p.connected&&!s.isSanta(p.id)&&p.status==CHRISTMAS_ALIVE)targets.push_back(&p);
         const float r=randomFloat(s.seed);
-        if(!targets.empty()&&r<.72f){const auto* p=targets[randomStep(s.seed)%targets.size()];s.flightTarget={clampf(p->pos.x+(randomFloat(s.seed)-.5f)*140,-108,108),30+randomFloat(s.seed)*10,clampf(p->pos.z+(randomFloat(s.seed)-.5f)*150,-390,390)};}
-        else{s.flightTarget={-105+randomFloat(s.seed)*210,27+randomFloat(s.seed)*13,-390+randomFloat(s.seed)*780};}
+        if(!targets.empty()&&r<.72f){const auto* p=targets[randomStep(s.seed)%targets.size()];s.flightTarget={clampf(p->pos.x+(randomFloat(s.seed)-.5f)*140,-108,108),30+randomFloat(s.seed)*10,clampf(p->pos.z+christmasZ((randomFloat(s.seed)-.5f)*150),christmasZ(-390),christmasZ(390))};}
+        else{s.flightTarget={-105+randomFloat(s.seed)*210,27+randomFloat(s.seed)*13,christmasZ(-390+randomFloat(s.seed)*780)};}
         s.nextFlight=5+randomFloat(s.seed)*4;
     }
     const Vec3 delta=s.flightTarget-s.sleighPos;
@@ -30,8 +30,8 @@ void flightTick(ChristmasState& s,float dt){
     wanted.y=clampf(delta.y*1.5f+std::sin(s.flightTime*.7f)*1.2f,-3.5f,3.5f);
     Vec3 acceleration=wanted-s.sleighVel;cap(acceleration,10.f);s.sleighVel+=acceleration*dt;cap(s.sleighVel,28.f);
     s.sleighPos+=s.sleighVel*dt;
-    if(std::fabs(s.sleighPos.x)>120){s.sleighPos.x=clampf(s.sleighPos.x,-120,120);s.sleighVel.x*=-.5f;}
-    if(std::fabs(s.sleighPos.z)>400){s.sleighPos.z=clampf(s.sleighPos.z,-400,400);s.sleighVel.z*=-.5f;}
+    if(std::fabs(s.sleighPos.x)>CHRISTMAS_FLIGHT_HALF_X){s.sleighPos.x=clampf(s.sleighPos.x,-CHRISTMAS_FLIGHT_HALF_X,CHRISTMAS_FLIGHT_HALF_X);s.sleighVel.x*=-.5f;}
+    if(std::fabs(s.sleighPos.z)>CHRISTMAS_FLIGHT_HALF_Z){s.sleighPos.z=clampf(s.sleighPos.z,-CHRISTMAS_FLIGHT_HALF_Z,CHRISTMAS_FLIGHT_HALF_Z);s.sleighVel.z*=-.5f;}
     if(s.sleighPos.y<24||s.sleighPos.y>42){s.sleighPos.y=clampf(s.sleighPos.y,24,42);s.sleighVel.y*=-.5f;}
     if(s.sleighVel.x*s.sleighVel.x+s.sleighVel.z*s.sleighVel.z>.04f)s.sleighYaw=std::atan2(-s.sleighVel.x,-s.sleighVel.z);
     if(auto* p=s.find(s.santaId))p->pos=s.sleighPos;
@@ -50,8 +50,8 @@ void snowTick(ChristmasState& s,float dt,const Vec3& santaBefore,const Christmas
 }
 }
 
-Vec3 christmasCookieSpawn(int id){return {float((id%5)-2)*2.3f,0,CHRISTMAS_START_Z-float((id/5)%3)*2.2f};}
-bool christmasHouseContains(const Vec3& p){return finiteVec(p)&&std::fabs(p.x)<=12&&p.y>=-.1f&&p.y<=5&&p.z>=CHRISTMAS_FINISH_Z&&p.z<=440;}
+Vec3 christmasCookieSpawn(int id){return {float((id%5)-2)*2.3f,0,CHRISTMAS_START_Z-christmasZ(float((id/5)%3)*2.2f)};}
+bool christmasHouseContains(const Vec3& p){return finiteVec(p)&&std::fabs(p.x)<=12&&p.y>=-.1f&&p.y<=5&&p.z>=CHRISTMAS_FINISH_Z&&p.z<=CHRISTMAS_HOUSE_BACK_Z;}
 const char* christmasPhaseName(int phase){static const char* names[]={"WAITING FOR PLAYERS","THE SLEIGH IS COMING","RUN, LITTLE COOKIES","NEXT SANTA","CHRISTMAS CHAMPION"};return phase>=0&&phase<=CHRISTMAS_FINISHED?names[phase]:names[0];}
 ChristmasPlayer* ChristmasState::find(int id){for(auto& p:players)if(p.id==id)return &p;return nullptr;}
 const ChristmasPlayer* ChristmasState::find(int id)const{for(const auto& p:players)if(p.id==id)return &p;return nullptr;}
@@ -87,7 +87,7 @@ void ChristmasState::beginNextTurn(){
     if(santaId<0){santaId=previousSanta;finish();return;}
     ++turn;phase=CHRISTMAS_PREPARATION;phaseLeft=CHRISTMAS_PREP_SECONDS;blur=snowHitPulse=0;lastSnowHit=-1;balls.clear();
     for(auto& p:players){p.progressMask=0;p.lastKillAward=-100;if(p.connected)resetLife(p);}
-    find(santaId)->served=true;sleighPos={-35,32,-340};sleighVel={};flightTime=nextFlight=0;renderSleigh=sleighPos;find(santaId)->pos=sleighPos;
+    find(santaId)->served=true;sleighPos=christmasStretchZ({-35,32,-340});sleighVel={};flightTime=nextFlight=0;renderSleigh=sleighPos;find(santaId)->pos=sleighPos;
     paused=connectedCount()<2;++event;
 }
 void ChristmasState::endTurn(){if(phase!=CHRISTMAS_ACTIVE&&phase!=CHRISTMAS_PREPARATION)return;phase=CHRISTMAS_INTERMISSION;phaseLeft=CHRISTMAS_INTERVAL_SECONDS;blur=0;balls.clear();++event;}

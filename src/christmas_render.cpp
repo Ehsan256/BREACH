@@ -22,6 +22,11 @@ void disk(HUD& hud,float x,float y,float r,float stroke,Vec4 color){for(int i=0;
 float wrap(float x,float limit){return x-std::floor(x/limit)*limit;}
 struct Frost {Shader shader;GLuint texture=0,vao=0;int w=0,h=0;bool attempted=false;};
 Frost frost;
+struct SnowRoofCache {
+    const Game* owner=nullptr;unsigned generation=0,revision=0;
+    std::map<std::pair<int,int>,float> roofHeight;
+};
+SnowRoofCache snowRoofs;
 }
 
 void Game::christmasDrawWorld(){
@@ -77,16 +82,31 @@ void Game::christmasDrawWorld(){
         sceneShader.set1f("uEmissive",.09f);
     }
     // Camera-centered deterministic flurries remain dense without generating
-    // particles across the full900m valley. A single streamed batch per frame.
+    // particles across the full valley. A single streamed batch per frame.
     static Mesh snow;MeshBuilder flakes;const Vec3 eye=cameraPos(),right=cameraRight(),up=normalize(cross(right,cameraForward()));
+    if(snowRoofs.owner!=this||snowRoofs.generation!=christmasStructures.generation||snowRoofs.revision!=christmasStructures.visualRevision||snowRoofs.roofHeight.size()>4096){
+        snowRoofs.owner=this;snowRoofs.generation=christmasStructures.generation;snowRoofs.revision=christmasStructures.visualRevision;snowRoofs.roofHeight.clear();
+    }
     const int count=gfxQuality<=0?180:gfxQuality==1?320:520;
     flakes.vertices.reserve(count*4);flakes.indices.reserve(count*6);
     for(int i=0;i<count;i++){
         const float seed=i*17.173f,x=wrap(std::sin(seed)*517+gameTime*(.5f+(i%7)*.08f)-eye.x,72)-36+eye.x;
         const float z=wrap(std::cos(seed*1.31f)*313+gameTime*.55f-eye.z,72)-36+eye.z;
         const float y=wrap(i*7.773f-gameTime*(1.15f+(i%9)*.19f)-eye.y,28)-9+eye.y;
-        if(y<.15f||christmasHouseContains({x,0,z}))continue;
-        bool roof=false;for(auto p:CHRISTMAS_SHELTERS)if(std::fabs(x-p.x)<12&&std::fabs(z-p.z)<14&&y<6){roof=true;break;}if(roof)continue;
+        if(y<.15f)continue;
+        // Query actual current cover instead of five permanent shelter boxes.
+        // A small spatial cache keeps snowfall cheap and invalidates on breaches.
+        if(y<25){
+            const std::pair<int,int> cell{(int)std::floor(x/.65f),(int)std::floor(z/.65f)};
+            auto found=snowRoofs.roofHeight.find(cell);
+            if(found==snowRoofs.roofHeight.end()){
+                float distance=48;Vec3 normal;
+                const Vec3 top{(cell.first+.5f)*.65f,48,(cell.second+.5f)*.65f};
+                const bool covered=rayWorld(top,{0,-1,0},48,distance,normal);
+                found=snowRoofs.roofHeight.emplace(cell,covered?48-distance:0).first;
+            }
+            if(y<found->second)continue;
+        }
         Vec3 at(x+std::sin(gameTime*.8f+i)*.45f,y,z);const float r=.025f+(i%5)*.007f;
         Vec3 a=right*r,b=up*r;const float light=.65f+.35f*(i%3)/2;
         flakes.addQuad(at-a-b,at+a-b,at+a+b,at-a+b,cameraForward()*-1,{0,0},{1,0},{1,1},{0,1},Vec3(.73f,.84f,1.f)*light);
@@ -153,7 +173,9 @@ void Game::christmasHud(){
     char label[100];const int secs=std::max(0,(int)std::ceil(christmas.phaseLeft));std::snprintf(label,sizeof label,"%02d:%02d   /   SANTA %d OF %d",secs/60,secs%60,std::max(1,christmas.turn),(int)christmas.order.size());
     hud.centered(fontBig,status.cx(),status.y+25*u,fit(fontBig,label,.42f*u,status.w-15*u),white,label);
     hud.rect(L[HE_OBJECTIVE].x,L[HE_OBJECTIVE].y,L[HE_OBJECTIVE].w,L[HE_OBJECTIVE].h,{.018f,.035f,.055f,.93f});
-    hud.centered(fontSmall,status.cx(),L[HE_OBJECTIVE].y+8*u,.30f*u,santa?red:green,santa?"HUNT THE COOKIES / REINDEER FLY FOR YOU":"REACH THE WARM HOUSE / STAY UNDER COVER");
+    const bool syncing=net.active()&&!net.isHost()&&!christmasStructures.ready;
+    const char* objective=syncing?"SYNCHRONIZING SHELTERS / PLEASE WAIT":santa?"BREAK THEIR COVER / HUNT THE COOKIES":"SHELTERS CAN BREAK / KEEP MOVING HOME";
+    hud.centered(fontSmall,status.cx(),L[HE_OBJECTIVE].y+8*u,fit(fontSmall,objective,.30f*u,L[HE_OBJECTIVE].w-16*u),santa?red:green,objective);
     const auto& card=L[HE_TEAMMATES];hud.rect(card.x,card.y,card.w,133*u,{.018f,.035f,.055f,.94f});hud.rect(card.x,card.y,3*u,133*u,santa?red:green);
     std::snprintf(label,sizeof label,"%d POINTS",me?me->score:0);hud.text(fontBig,card.x+10*u,card.y+8*u,.47f*u,goldInk,label);
     hud.text(fontSmall,card.x+10*u,card.y+47*u,.31f*u,white,santa?"YOU ARE SANTA":"YOU ARE GINGERBREAD");

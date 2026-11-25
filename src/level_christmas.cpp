@@ -1,28 +1,35 @@
-// Original 900m winter journey. Buildings are authored as open, traversable
-// shells; solid pitched roofs and rock canopies are actual ballistic cover.
+// Original 1170m winter journey. The final house is permanent sanctuary;
+// every other constructed shelter has layered, locally destructible cover.
 #include "game.h"
 #include "level_kit.h"
 #include "level_christmas.h"
+#include "level_christmas_structures.h"
+#include "christmas_structure.h"
 #include <algorithm>
 #include <cmath>
 
-int christmasMapId(){return 30;}
-const std::vector<Vec3>& christmasShelters(){
+namespace {
+const std::vector<Vec3>& authoredShelters(){
     static const std::vector<Vec3> p={{-28,0,-300},{35,0,-150},{-38,0,0},{30,0,150},{-20,0,300}};
     return p;
 }
-const std::vector<Vec3>& christmasSnowPiles(){
+const std::vector<Vec3>& authoredSnowPiles(){
     static const std::vector<Vec3> p={{-9,0,-412},{-33,0,-304},{40,0,-145},{-43,0,4},{35,0,154},{-25,0,304},{9,0,400},
-        {16,0,-365},{-8,0,-230},{14,0,-78},{-18,0,77},{9,0,225},{-8,0,362}};
+        {16,0,-365},{-8,0,-230},{14,0,-78},{-18,0,77},{9,0,225},{-8,0,362},
+        {-48,0,-360},{86,0,-265},{50,0,52},{-78,0,185},{71,0,244},{68,0,346}};
     return p;
-}
+}}
+int christmasMapId(){return 30;}
+const std::vector<Vec3>& christmasShelters(){static const std::vector<Vec3> p=[](){auto v=authoredShelters();for(auto& p:v)p=christmasStretchZ(p);return v;}();return p;}
+const std::vector<Vec3>& christmasSnowPiles(){static const std::vector<Vec3> p=[](){auto v=authoredSnowPiles();for(auto& p:v)p=christmasStretchZ(p);return v;}();return p;}
+const std::vector<Vec3>& christmasDistricts(){static const std::vector<Vec3> p=[](){std::vector<Vec3> v={{-48,0,-365},{86,0,-267},{51,0,52},{-79,0,184},{71,0,243},{69,0,345}};for(auto& p:v)p=christmasStretchZ(p);return v;}();return p;}
 const std::vector<Vec3>& christmasRoute(){
-    static const std::vector<Vec3> p=[](){std::vector<Vec3> v={{0,0,-420}};for(const auto& c:christmasShelters()){
+    static const std::vector<Vec3> p=[](){std::vector<Vec3> v={{0,0,-420}};for(const auto& c:authoredShelters()){
         v.push_back(c+Vec3(0,0,-28));v.push_back(c);v.push_back(c+Vec3(0,0,28));}
-        v.push_back({0,0,400});v.push_back({0,0,426});return v;}();
+        v.push_back({0,0,400});v.push_back({0,0,426});for(auto& p:v)p=christmasStretchZ(p);return v;}();
     return p;
 }
-bool christmasInsideHouse(const Vec3& p){return std::isfinite(p.x+p.y+p.z)&&std::fabs(p.x)<11.5f&&p.z>415&&p.z<439.5f&&p.y>=-.15f&&p.y<7.5f;}
+bool christmasInsideHouse(const Vec3& p){return std::isfinite(p.x+p.y+p.z)&&std::fabs(p.x)<11.5f&&p.z>christmasZ(415)&&p.z<christmasZ(439.5f)&&p.y>=-.15f&&p.y<7.5f;}
 
 namespace {
 const Vec3 snow(.87f,.94f,1.0f),snowShade(.72f,.82f,.93f),rock(.37f,.43f,.52f),pine(.075f,.17f,.13f),
@@ -98,6 +105,7 @@ void ridge(LevelKit& k,Vec3 p,float w,float h,float depth,unsigned seed){
     }
 }
 void snowRoof(LevelKit& k,Vec3 c,float w,float d,float eave,float rise,bool solid=true){
+    ChristmasStructureCapture destructible(k);
     k.prism(MAT_ROOF_TILES,Mat4::translation(c),{{-w/2,eave},{w/2,eave},{0,eave+rise}},d,red,2.5f);
     // A thin cap follows the roof planes; the underside remains dark timber.
     const Vec3 p=c+Vec3(0,eave+rise+.15f,0);
@@ -153,6 +161,7 @@ void wreath(LevelKit& k,Vec3 p,float radius){
     k.rbox(MAT_WHITE,Mat4::translation(p+Vec3(.13f,radius*.76f,-.10f))*Mat4::rotationZ(.25f),{.26f,.18f,.075f},.035f,red);
 }
 void cabin(LevelKit& k,Vec3 c,float w,float d,float h,Vec3 paint,bool rearDoor=true){
+    ChristmasStructureCapture destructible(k);
     const float x0=c.x-w/2,x1=c.x+w/2,z0=c.z-d/2,z1=c.z+d/2;
     std::vector<LevelKit::ShellOpening> openings={{0,c.x-2.2f,c.x+2.2f,0,3.1f}};
     if(rearDoor)openings.push_back({1,c.x-2.2f,c.x+2.2f,0,3.1f});
@@ -173,6 +182,7 @@ void cabin(LevelKit& k,Vec3 c,float w,float d,float h,Vec3 paint,bool rearDoor=t
     drift(k,{x1+.3f,0,z0+2},{2.3f,.9f,3.5f},62);
 }
 void shelter(LevelKit& k,Vec3 c,float w,float d,float h,int style){
+    ChristmasStructureCapture destructible(k);
     const Vec3 paint=style%2?Vec3(.18f,.27f,.26f):Vec3(.39f,.21f,.13f);
     snowRoof(k,c,w,d,h,h*.47f);
     for(int x:{-1,1})for(int z:{-1,1}){
@@ -240,7 +250,97 @@ void person(LevelKit& k,Vec3 p,float scale,float yaw,int costume,bool seated){
     k.ellipsoid(MAT_WHITE,m*Mat4::translation({0,hip+1.37f,0}),{.07f,.07f,.07f},cream,8,5,.07f,12,1);
     k.torus(MAT_CANVAS,m*Mat4::translation({0,hip+.79f,0}),.18f,.055f,red,12,5);
 }
+void trail(LevelKit& k,Vec3 a,Vec3 b,float width=5){
+    Vec3 direction=normalize(b-a),side(-direction.z,0,direction.x);a.y=b.y=.018f;
+    k.mesh(MAT_WHITE).addQuad(a-side*width*.5f,b-side*width*.5f,b+side*width*.5f,a+side*width*.5f,{0,1,0},{0,0},{0,length(b-a)/4},{1,length(b-a)/4},{1,0},{.69f,.79f,.90f});
+}
+void freightDistrict(LevelKit& k){
+    // A genuine alternate route: freight cars break long sightlines, while
+    // loading platforms and their covered gantry connect to the main trail.
+    trail(k,{0,0,-410},{-68,0,-400},6);trail(k,{-68,0,-400},{-68,0,-335},7);trail(k,{-68,0,-335},{-30,0,-320},6);
+    for(float x:{-92.f,-68.f}){
+        for(int side:{-1,1})k.box(MAT_METAL,{x+side*1.2f,.08f,-370},{.12f,.16f,81},{.24f,.28f,.30f},false);
+        for(int i=0;i<36;i++)k.box(MAT_WOOD_PLANKS,{x,.04f,-410+i*2.3f},{3.2f,.08f,.30f},wood*.55f,false);
+    }
+    for(int i=0;i<4;i++){
+        ChristmasStructureCapture carriage(k);const Vec3 c(i%2?-92.f:-68.f,0,-395+(i/2)*33.f);
+        if(i%2)k.flatcar(c,0,{.30f,.17f,.10f});else k.boxcar(c,0,{.18f,.32f,.28f});
+        for(int j=0;j<3;j++)k.crate(c+Vec3(0,1.7f,-3.4f+j*3.1f),1.4f,.12f*j,true);
+        drift(k,c+Vec3(0,i%2?1.16f:3.1f,0),{1.5f,.32f,5.7f},421+i);
+    }
+    {ChristmasStructureCapture loading(k);shelter(k,{-48,0,-365},11,22,4.8f,1);
+        for(int i=0;i<3;i++){k.crate({-51,.6f,-371+i*5.f},1.2f,.1f*i,true);gift(k,{-45,0,-371+i*5.f},.85f,i);}
+        k.box(MAT_WOOD_PLANKS,{-48,.18f,-365},{10,.36f,22},wood,true);
+    }
+    for(int i=0;i<5;i++){ChristmasStructureCapture cargo(k);k.crate({-84,.8f,-410+i*15.f},1.6f,.15f*i,true);drift(k,{-84,1.65f,-410+i*15.f},{1,.25f,1},221+i);}
+}
+void millDistrict(LevelKit& k){
+    trail(k,{-15,0,-268},{70,0,-268},7);trail(k,{70,0,-268},{74,0,-207},5);trail(k,{74,0,-207},{35,0,-182},5);
+    {ChristmasStructureCapture mill(k);cabin(k,{86,0,-267},27,27,6.2f,{.36f,.29f,.22f});
+        // Mill wheel: hub, rim, spokes and scoops share the building's cells.
+        const Mat4 wheel=Mat4::translation({101,4.1f,-267})*Mat4::rotationZ(PI*.5f);
+        k.torus(MAT_WOOD_PLANKS,wheel,3.6f,.24f,wood,24,6);
+        k.cylM(MAT_METAL,wheel,.40f,1.0f,{.20f,.24f,.24f},12,1,true);
+        for(int i=0;i<12;i++){
+            const float a=i*2*PI/12;Vec3 tip(101,4.1f+std::cos(a)*3.5f,-267+std::sin(a)*3.5f);
+            k.tube(MAT_WOOD_PLANKS,{101,4.1f,-267},tip,.10f,wood,false,6);
+            k.boxM(MAT_WOOD_PLANKS,Mat4::translation(tip)*Mat4::rotationX(a),{1.2f,.16f,.55f},wood*.7f,1);
+        }
+        k.box(MAT_STONE_BLOCKS,{101,.5f,-267},{1.4f,1,8.5f},rock,true);
+        lightString(k,{73,5,-281},{99,5,-281},18,.5f);
+    }
+    {ChristmasStructureCapture sawing(k);shelter(k,{67,0,-235},12,17,4.1f,0);
+        for(int i=0;i<3;i++){k.box(MAT_WOOD_PLANKS,{64+i*2.2f,1.1f,-235},{1.8f,.25f,13},wood,true);k.tube(MAT_BARK,{64+i*2.2f,1.65f,-239},{64+i*2.2f,1.65f,-231},.42f,bark,true,10);}
+    }
+}
+void marketDistrict(LevelKit& k){
+    trail(k,{-30,0,18},{28,0,38},6);trail(k,{28,0,38},{78,0,80},6);trail(k,{78,0,80},{20,0,112},6);
+    for(int row=0;row<2;row++)for(int i=0;i<3;i++){
+        ChristmasStructureCapture stall(k);Vec3 c(29+i*22.f,0,32+row*41.f);shelter(k,c,9,10,3.6f,i+row);
+        k.box(MAT_WOOD_PLANKS,c+Vec3(0,.8f,2.5f),{7,1.6f,1.2f},wood,true);
+        for(int j=0;j<5;j++)gift(k,c+Vec3(-2.6f+j*1.3f,1.6f,2.5f),.48f+(j%2)*.12f,i+j);
+        wreath(k,c+Vec3(0,3.9f,-5.6f),.55f);
+    }
+    {ChristmasStructureCapture bakery(k);cabin(k,{100,0,50},16,20,4.8f,{.48f,.25f,.18f});
+        k.box(MAT_STONE_BLOCKS,{96,1.5f,57},{4,3,3},rock,true);snowRoof(k,{96,0,57},4.8f,3.8f,3,1.3f);
+    }
+    for(int side:{-1,1}){ChristmasStructureCapture fence(k);k.fenceLine({24,0,52+side*7.f},{82,0,52+side*7.f},1.4f,wood,{{24,34}},true);}
+    {ChristmasStructureCapture streetLights(k);lightString(k,{24,5,51},{81,5,51},28,.8f);
+    for(float x:{24.f,81.f})k.cyl(MAT_BARK,{x,0,51},.22f,5.3f,bark,true,8);}
+}
+void lakeDistrict(LevelKit& k){
+    trail(k,{30,0,130},{-65,0,116},6);trail(k,{-65,0,116},{-76,0,188},5);trail(k,{-76,0,188},{12,0,215},6);
+    {ChristmasStructureCapture boathouse(k);cabin(k,{-79,0,184},21,25,5.1f,{.19f,.29f,.35f});
+        for(int i=0;i<3;i++){
+            Vec3 c(-85+i*6.f,.30f,172);k.ellipsoid(MAT_WOOD_PLANKS,Mat4::translation(c),{1.1f,.38f,3.4f},wood,12,5,0,0,1);
+            k.box(MAT_WOOD_PLANKS,c+Vec3(0,.25f,0),{1.6f,.12f,.35f},cream,false);
+        }
+    }
+    {ChristmasStructureCapture dock(k);k.box(MAT_WOOD_PLANKS,{-70,.14f,143},{5,.28f,36},wood,true);
+        for(int i=0;i<7;i++)for(int side:{-1,1}){Vec3 p(-70+side*2.2f,0,128+i*5.f);k.cyl(MAT_BARK,p,.13f,1.4f,bark,true,8);drift(k,p+Vec3(0,1.42f,0),{.2f,.12f,.2f},110+i);}
+        shelter(k,{-70,0,131},8,10,3.4f,1);
+    }
+    for(int i=0;i<6;i++){ChristmasStructureCapture iceFishing(k);const Vec3 p(-45+(i%3)*11.f,0,135+(i/3)*24.f);k.box(MAT_WOOD_PLANKS,p+Vec3(0,.65f,0),{1.6f,1.3f,1.1f},wood,true);k.cyl(MAT_WHITE,p+Vec3(2,.02f,0),.8f,.025f,{.09f,.18f,.24f},false,14);}
+}
+void gardenDistrict(LevelKit& k){
+    trail(k,{14,0,218},{71,0,220},5);trail(k,{71,0,220},{71,0,273},6);trail(k,{71,0,273},{-12,0,281},6);
+    for(int row=0;row<2;row++)for(int i=0;i<3;i++){
+        ChristmasStructureCapture bed(k);Vec3 p(59+i*14.f,0,225+row*35.f);
+        k.box(MAT_STONE_BLOCKS,p+Vec3(0,.48f,0),{9,.96f,16},rock,true);
+        k.box(MAT_WHITE,p+Vec3(0,1.02f,0),{9.2f,.16f,16.2f},snow,false);
+        for(int j=0;j<4;j++)k.bush(p+Vec3(0,1.1f,-5+j*3.1f),.6f,{.20f,.31f,.25f});
+    }
+    {ChristmasStructureCapture gazebo(k);shelter(k,{71,0,243},12,12,4.5f,1);wreath(k,{71,4.5f,236.8f},.7f);}
+    {ChristmasStructureCapture gate(k);k.arch({71,0,280},0,12,4.4f,.8f,.8f,wood);lightString(k,{65,4.2f,280},{77,4.2f,280},12,.25f);}
+    {ChristmasStructureCapture greenhouse(k);cabin(k,{108,0,245},13,22,4.2f,{.25f,.34f,.26f});}
+    // Last alternative lane has readable snow walls and a festive covered
+    // tram stop, joining the destination avenue before the invulnerable home.
+    trail(k,{-15,0,335},{68,0,340},6);trail(k,{68,0,340},{20,0,394},6);
+    {ChristmasStructureCapture tram(k);shelter(k,{69,0,345},13,21,4.7f,0);for(int i=0;i<3;i++)k.box(MAT_WOOD_PLANKS,{73,.55f,338+i*5.f},{1.3f,1.1f,3},wood,true);}
+    for(int side:{-1,1}){ChristmasStructureCapture lane(k);k.fenceLine({54+side*10.f,0,362},{35+side*10.f,0,386},1.6f,wood,{},true);}
+}
 void house(LevelKit& k){
+    ChristmasStructureCapture sanctuary(k,true);
     const Vec3 c(0,0,427);const float x0=-12,x1=12,z0=414,z1=440;
     // Broad open doorway and full solid ceiling make arrival visually clear,
     // accessible to every cookie, and protected from any overhead weapon.
@@ -309,7 +409,7 @@ void house(LevelKit& k){
 }
 
 void buildChristmasLevel(Game& g){
-    LevelKit k(g.colliders,g.lamps,g.ramps);k.rngState=0xDEC251u;ground(k);
+    christmasStructureLayoutReset();LevelKit k(g.colliders,g.lamps,g.ramps);k.rngState=0xDEC251u;ground(k);
     // Natural boundaries: craggy snowbanks over matching full-height blockers.
     // Four continuous physical edges guarantee the huge map cannot be escaped.
     for(int side:{-1,1}){
@@ -324,24 +424,28 @@ void buildChristmasLevel(Game& g){
     for(int i=0;i<6;i++)for(int side:{-1,1})ridge(k,{-145+i*58.f,-2,side*459.f},40,25,16,541+i);
     // Mixed forest clumps leave broad, deliberate crossing lanes. Vary trunk,
     // height and branch phase, rather than repeating an asset on a grid.
-    for(int i=0;i<160;i++){
+    for(int i=0;i<260;i++){
         float z=k.rr(-438,435),x=k.rr(-137,137);
         if(std::fabs(x-pathX(z))<19)continue;
-        bool close=false;for(auto& p:christmasShelters())if(length(Vec3(x,0,z)-p)<29)close=true;
+        bool close=false;for(auto& p:authoredShelters())if(length(Vec3(x,0,z)-p)<29)close=true;
+        if((x<-45&&z<-310)||(x>50&&z>-305&&z<-235)||(x>15&&z>10&&z<100)||(x<-45&&z>115&&z<215)||(x>50&&z>205&&z<375))close=true;
         if(z>380&&std::fabs(x)<36)close=true;
         if(!close)fir(k,{x,0,z},k.rr(7,15),731+i,true);
     }
     // Cookie station: protective departure hall with a mouth toward the route.
-    shelter(k,{0,0,-421},24,25,6,0);
+    {ChristmasStructureCapture departure(k);shelter(k,{0,0,-421},24,25,6,0);
     for(int side:{-1,1}){
+        ChristmasStructureCapture destructible(k);
         k.box(MAT_WOOD_PLANKS,{side*15,2.5f,-430},{5,5,18},{.36f,.18f,.10f},true);
         snowRoof(k,{side*15.f,0,-430},7,20,5,2);
         lantern(k,{side*10.f,0,-407},4);
     }
     lightString(k,{-11,5,-407},{11,5,-407},22,.8f);
+    }
 
     // 1: logging refuge. Split log ends, working gantry and low timber cover.
-    Vec3 p=christmasShelters()[0];shelter(k,p,19,26,6.2f,0);
+    Vec3 p=authoredShelters()[0];shelter(k,p,19,26,6.2f,0);
+    {ChristmasStructureCapture timberYard(k);
     for(int side:{-1,1})for(int row=0;row<3;row++)for(int i=0;i<4-row;i++){
         Vec3 a=p+Vec3(side*(13.f+i*.90f),.47f+row*.78f,-7),b=a+Vec3(0,0,14);
         k.tube(MAT_BARK,a,b,.46f,bark,true,10);
@@ -351,68 +455,73 @@ void buildChristmasLevel(Game& g){
     k.tube(MAT_METAL,p+Vec3(15,0,7),p+Vec3(15,12,7),.22f,{.24f,.29f,.31f},true,10);
     k.tube(MAT_METAL,p+Vec3(15,12,7),p+Vec3(3,12,7),.18f,{.24f,.29f,.31f},false,8);
     k.tube(MAT_RUBBER,p+Vec3(3,12,7),p+Vec3(3,7.3f,7),.045f,{.08f,.09f,.10f},false,5);
+    }
     cabin(k,{-80,0,-320},16,13,4.8f,{.25f,.31f,.28f});
 
     // 2: covered bridge through a frozen stream. Crossing beneath the snow
     // roof is safe overhead; going around it is shorter but visibly exposed.
-    p=christmasShelters()[1];
+    p=authoredShelters()[1];
     for(float x=-145;x<145;x+=10)k.plane(MAT_WHITE,{x+5,0,-150+5*std::sin(x*.025f)},10,28,{.30f,.37f,.43f},2,.022f);
-    shelter(k,p,15,36,5.6f,1);
+    {ChristmasStructureCapture bridge(k);shelter(k,p,15,36,5.6f,1);
     k.plane(MAT_WOOD_PLANKS,p,14,36,wood*.8f,2,.04f);
     for(int side:{-1,1})for(int i=0;i<6;i++){
         Vec3 q=p+Vec3(side*6.9f,0,-15+i*6.f);
         k.cyl(MAT_WOOD_PLANKS,q,.18f,5.6f,wood,true,8);
         if(i<5)k.tube(MAT_WOOD_PLANKS,q+Vec3(0,1.0f,0),q+Vec3(0,4.8f,6),.11f,wood,false,6);
     }
+    }
     for(int side:{-1,1})cabin(k,{side*76.f,0,-140},12,14,4.3f,side<0?Vec3(.26f,.30f,.35f):Vec3(.39f,.18f,.12f));
 
     // 3: village refuge. A snow-covered chapel with side aisles and a bell
     // tower, surrounded by differently proportioned enterable homes.
-    p=christmasShelters()[2];cabin(k,p,23,31,7.0f,{.50f,.47f,.40f});
+    p=authoredShelters()[2];cabin(k,p,23,31,7.0f,{.50f,.47f,.40f});
+    {ChristmasStructureCapture bellTower(k);
     k.box(MAT_STONE_BLOCKS,p+Vec3(-9,8,-13),{5,16,5},{.43f,.46f,.47f},true);
     snowRoof(k,p+Vec3(-9,0,-13),6.3f,6.3f,16,7);
     k.torus(MAT_WHITE,Mat4::translation(p+Vec3(-9,12,-15.53f))*Mat4::rotationX(PI*.5f),1.25f,.10f,gold,24,6);
     k.box(MAT_WHITE,p+Vec3(-9,12.4f,-15.65f),{.07f,.8f,.06f},cream,false);
     k.box(MAT_WHITE,p+Vec3(-8.65f,12,-15.65f),{.7f,.07f,.06f},cream,false);
+    }
     for(int i=0;i<4;i++){
         float x=i%2?65.f:-91.f,z=-35+(i/2)*68.f;
         cabin(k,{x,0,z},15+i%2*4.f,14+i%3*3.f,4.2f+i%2,{.30f+i*.035f,.23f+i*.025f,.18f+i*.025f});
     }
     for(int i=0;i<3;i++)lantern(k,{-8,0,-28+i*27.f},4.5f);
-    lightString(k,{-30,5,-23},{17,5,-23},30,1.3f);
+    {ChristmasStructureCapture villageLights(k);lightString(k,{-30,5,-23},{17,5,-23},30,1.3f);
+        for(float x:{-30.f,17.f})k.cyl(MAT_BARK,{x,0,-23},.17f,5.5f,bark,true,8);}
 
     // 4: ice grotto. A genuine overhead rock roof, with an open tunnel and
     // flanking glacier fins. The frozen lake is solid and cannot drown players.
-    p=christmasShelters()[3];
+    p=authoredShelters()[3];
     for(int i=0;i<18;i++){
         float a=i*2*PI/18;k.plane(MAT_WHITE,{-48+std::cos(a)*22,0,148+std::sin(a)*26},21,21,{.31f,.39f,.46f},3,.025f);
     }
-    k.box(MAT_ROCK,p+Vec3(0,7.2f,0),{22,2.8f,30},rock,true,3);
+    {ChristmasStructureCapture grotto(k);k.box(MAT_ROCK,p+Vec3(0,7.2f,0),{22,2.8f,30},rock,true,3);
     drift(k,p+Vec3(0,9.1f,0),{14,3.5f,18},481);
     for(int side:{-1,1}){
         k.box(MAT_ROCK,p+Vec3(side*10,3.7f,0),{4,7.4f,30},rock,true,3);
         for(int i=0;i<4;i++)k.ellipsoid(MAT_ROCK,Mat4::translation(p+Vec3(side*11,4,-12+i*8.f)),{4.2f,5.3f,5},rock,10,7,.18f,931+i,3);
         for(int i=0;i<6;i++)k.lathe(MAT_WHITE,Mat4::translation(p+Vec3(side*9,6.1f,-12+i*5.f)),{{.06f,-2.1f-k.rr(0,.8f)},{.22f,-.3f},{.36f,0}},6,{.53f,.77f,.94f},1);
     }
+    lantern(k,p+Vec3(6,0,-11),3.4f);lantern(k,p+Vec3(-6,0,11),3.4f);}
     for(int i=0;i<7;i++){
         Vec3 q(-51+i*6.f,.035f,143+3*std::sin(i));
         k.tube(MAT_WHITE,q,q+Vec3(8,0,6),.025f,{.74f,.86f,.95f},false,4);
         k.tube(MAT_WHITE,q+Vec3(4,0,3),q+Vec3(1,0,8),.02f,{.74f,.86f,.95f},false,4);
     }
-    lantern(k,p+Vec3(6,0,-11),3.4f);lantern(k,p+Vec3(-6,0,11),3.4f);
 
     // 5: the last market pavilion, with an enormous lit tree and gift stalls.
-    p=christmasShelters()[4];shelter(k,p,24,26,7.2f,1);
+    p=authoredShelters()[4];shelter(k,p,24,26,7.2f,1);
     for(int side:{-1,1}){
         cabin(k,{p.x+side*28,0,298},14,11,4.4f,side<0?red:Vec3(.09f,.30f,.21f));
         for(int i=0;i<5;i++)gift(k,p+Vec3(side*9,0,-8+i*3.f),.7f+.18f*(i%2),i);
     }
     tree(k,{36,0,316},11);
-    lightString(k,{-52,6,282},{35,6,282},45,1.6f);
-    lightString(k,{-52,6,326},{35,6,326},45,1.6f);
+    for(float z:{282.f,326.f}){ChristmasStructureCapture marketLights(k);lightString(k,{-52,6,z},{35,6,z},45,1.6f);for(float x:{-52.f,35.f})k.cyl(MAT_BARK,{x,0,z},.19f,6.4f,bark,true,8);}
     // Intermediate roofs make every leg a series of risky, readable dashes.
     // Alternating offsets support different routes without repeating all hubs.
     for(int i=0;i<12;i++){
+        ChristmasStructureCapture waystation(k);
         float z=-372+i*66.f;float x=pathX(z)+(i%2?13.f:-13.f);
         if(i%3==0){shelter(k,{x,0,z},9,12,3.6f,i);}
         else if(i%3==1){
@@ -426,31 +535,41 @@ void buildChristmasLevel(Game& g){
         }
         lantern(k,{pathX(z)+7,0,z+9},2.8f,false);
     }
-    for(int i=0;i<(int)christmasSnowPiles().size();i++){
-        const Vec3 q=christmasSnowPiles()[i];drift(k,q,{1.55f,.75f,1.2f},122+i);
+    for(int i=0;i<(int)authoredSnowPiles().size();i++){
+        const Vec3 q=authoredSnowPiles()[i];drift(k,q,{1.55f,.75f,1.2f},122+i);
         k.cyl(MAT_WOOD_PLANKS,q+Vec3(1.65f,0,0),.06f,1.4f,wood,false,6);
         k.box(MAT_WHITE,q+Vec3(1.65f,1.45f,0),{.65f,.40f,.08f},{.22f,.72f,.88f},false);
         for(int s:{-1,1})k.tube(MAT_WHITE,q+Vec3(1.65f+s*.18f,1.45f,-.055f),q+Vec3(1.65f-s*.18f,1.45f,-.055f),.017f,snow,false,4);
     }
+    freightDistrict(k);millDistrict(k);marketDistrict(k);lakeDistrict(k);gardenDistrict(k);
     house(k);
     // Destination avenue: warm lights become denser as safety approaches.
     for(int side:{-1,1}){
         fir(k,{side*24.f,0,388},14,762+side,false);
         lightString(k,{side*24.f,6,388},{side*8.f,5,407},24,.7f);
     }
+    // Stretch static and dynamic authored coordinates through the same one
+    // metre contract. Dynamic slices were already transformed when captured.
+    for(auto& mesh:k.mb)for(auto& v:mesh.vertices){v.pos=christmasStretchZ(v.pos);v.normal.z/=CHRISTMAS_Z_SCALE;v.normal=normalize(v.normal);}
+    for(auto& v:k.glowMb.vertices){v.pos=christmasStretchZ(v.pos);v.normal.z/=CHRISTMAS_Z_SCALE;v.normal=normalize(v.normal);}
+    for(auto& c:k.col){c.mn=christmasStretchZ(c.mn);c.mx=christmasStretchZ(c.mx);}
+    for(auto& lamp:k.lamps)lamp.pos=christmasStretchZ(lamp.pos);
+    for(auto& r:k.ramps){r.pos=christmasStretchZ(r.pos);r.size.z*=CHRISTMAS_Z_SCALE;}
+    surfZonesReset();surfZoneAdd(0,0,300,1170,MAT_GROUND);
+    surfZoneAdd(0,christmasZ(427),23.4f,christmasZ(25.4f),MAT_WOOD,.015f);
     k.finish(g.levelMeshes);k.finishGlow(g.glowMesh);
 }
 
 void christmasDefine(MapDef& d){
     d.key="christmas_valley";d.name="CHRISTMAS NIGHTMARE - FROSTLIGHT VALLEY";d.build=buildChristmasLevel;
-    d.bounds={-150,-450,150,450};d.modes=MM_TDM|MM_PRACTICE;
+    d.bounds={-150,-CHRISTMAS_WORLD_HALF_Z,150,CHRISTMAS_WORLD_HALF_Z};d.modes=MM_TDM|MM_PRACTICE;
     d.light={{.075f,.12f,.20f},.0020f,normalize(Vec3(-.35f,.79f,-.42f)),{.36f,.48f,.66f},{.24f,.30f,.39f},.98f,false,6,1.0f,19,1.2f};
-    d.meta={"amb_highrise_wind_height","thumb_christmas","A nine-hundred-metre winter escape beneath a nightmare sleigh. Follow the warm lights home.","christmas|snow|journey|asymmetric|rotation"};
+    d.meta={"amb_highrise_wind_height","thumb_christmas","A 1.17-kilometre winter escape through collapsing shelters, freight sidings and festive villages.","christmas|snow|journey|asymmetric|rotation|destruction"};
     for(int i=0;i<16;i++){
-        Vec3 p((i%4-1.5f)*2.4f,0,-424+(i/4)*2.6f);d.ffaSpawns.push_back(p);d.teamA.push_back(p);d.teamB.push_back(p);
+        Vec3 p=christmasStretchZ({(i%4-1.5f)*2.4f,0,-424+(i/4)*2.6f});d.ffaSpawns.push_back(p);d.teamA.push_back(p);d.teamB.push_back(p);
         if(i<9)d.lanSpawns[i]=p;
     }
-    d.playerSpawn={0,0,-420};
+    d.playerSpawn={0,0,CHRISTMAS_START_Z};
     PvpRules r;r.christmasAuthored=true;r.modeMask=1u<<PVP_CHRISTMAS;r.timeLimit[PVP_CHRISTMAS]=0;r.scoreLimit[PVP_CHRISTMAS]=0;
     r.protectTime=2;r.respawnDelay=2;r.losRange=60;r.dangerRadius=5;
     for(auto& p:d.ffaSpawns){r.ffa.push_back({p,PI});r.team[0].push_back({p,PI});r.team[1].push_back({p,PI});}

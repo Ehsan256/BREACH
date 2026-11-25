@@ -52,6 +52,7 @@
 #include "rocket_riot_game.h"
 #include "knockout.h"
 #include "christmas_game.h"
+#include "christmas_structure.h"
 #include "level_christmas.h"
 #include "level_knockout.h"
 #include "rocket_riot_events.h"
@@ -718,6 +719,8 @@ class Game {
     friend int runChristmasGameTests(Game&);
     friend int runChristmasNetTests(Game&);
     friend int runChristmasWorldTests(Game&);
+    friend int runChristmasStructureTests(Game&);
+    friend int runChristmasStructureNetTests(Game&);
     friend void christmasNativeProbe(Game&,float);
     friend void rocketRiotNativeProbe(Game&,float);
     friend void buildRocketRiotLevel(Game&);
@@ -798,6 +801,20 @@ private:
     RiotMovementState riotMovement;
     ChristmasState christmas;
     ChristmasRuntime christmasRt;
+    ChristmasStructures christmasStructures;
+    void christmasStructureBuild();
+    void christmasStructureReset();
+    void christmasStructureUpdate(float dt);
+    int christmasStructureRay(const Vec3& origin,const Vec3& dir,float range,float& distance) const;
+    bool christmasStructureShot(int owner,int life,int request,int piece,int weapon,const Vec3& origin,const Vec3& dir);
+    bool christmasStructureShoot(int piece,int weapon,const Vec3& origin,const Vec3& dir);
+    void christmasStructureBlast(const Vec3& pos,float radius,float damage,int owner,int weapon);
+    bool christmasStructureDamage(int piece,float damage,const Vec3& source);
+    void christmasStructureApply(int piece,float health,unsigned seq,bool effects);
+    void christmasStructureSync(bool reliable,bool full=false);
+    bool christmasStructureRead(int sender,const std::string& line);
+    void christmasStructureDrawWorld();
+    void christmasStructureDrawShadows();
     bool christmasOn() const;
     bool christmasSanta(int id=-1) const;
     bool christmasCanFire(int id=-1) const;

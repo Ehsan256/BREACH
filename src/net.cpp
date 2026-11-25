@@ -1301,6 +1301,14 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         logLine("net: %s", kickedText.c_str());
         return;
     }
+    if(line[0]=='C' && line[1] && line[2]==' ' && strchr("RDBQ",line[1])) {
+        NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
+        const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
+        const bool request=line[1]=='R'||line[1]=='Q';
+        if(strlen(line)<=700&&evThrowable.size()<256&&((m_role==NET_HOST&&sender&&request)||(m_role==NET_CLIENT&&hostSource&&!request)))
+            evThrowable.push_back({sender?sender->id:0,line});
+        return;
+    }
     if(line[0]=='Q' && line[1] && line[2]==' ' && strchr("RS",line[1])) {
         NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
         const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;

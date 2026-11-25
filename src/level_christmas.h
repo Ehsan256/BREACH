@@ -9,5 +9,6 @@ void buildChristmasLevel(Game&);
 const std::vector<Vec3>& christmasShelters();
 const std::vector<Vec3>& christmasSnowPiles();
 const std::vector<Vec3>& christmasRoute();
+const std::vector<Vec3>& christmasDistricts();
 bool christmasInsideHouse(const Vec3&);
 int runChristmasWorldTests(Game&);
