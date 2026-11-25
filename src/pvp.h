@@ -22,9 +22,10 @@ constexpr int PVP_DSHK_WEAPON = -7; // Only host-simulated emplacement fire may 
 #include <string>
 #include <vector>
 
-enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_HUNT, PVP_TRAIN, PVP_KNIVES, PVP_JUGGERNAUT, PVP_ROCKET_RIOT, PVP_COUNT };
+enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_HUNT, PVP_TRAIN, PVP_KNIVES, PVP_JUGGERNAUT, PVP_ROCKET_RIOT, PVP_KNOCKOUT, PVP_COUNT };
+inline bool pvpRocketArenaMode(int mode) { return mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT; }
 inline bool pvpIndividualMode(int mode) { return mode == PVP_FFA || mode == PVP_EVOLUTION || mode == PVP_KNIVES || mode == PVP_JUGGERNAUT || mode == PVP_ROCKET_RIOT; }
-inline bool pvpDronesInMode(int mode) { return mode != PVP_HUNT && mode != PVP_WW2 && mode != PVP_ROCKET_RIOT; }
+inline bool pvpDronesInMode(int mode) { return mode != PVP_HUNT && mode != PVP_WW2 && !pvpRocketArenaMode(mode); }
 extern const char* const PVP_MODE_NAMES[PVP_COUNT];
 extern const char* const PVP_MODE_DESC[PVP_COUNT];
 static const int PVP_MAX_PLAYERS = 16;
@@ -38,8 +39,8 @@ struct PvpPoint { Vec3 pos; float radius = 4.5f; char name = 'A'; };
 
 struct PvpRules {
     unsigned modeMask = 127;                        // bit per PvpMode this map supports
-    int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250, PVP_EVOLUTION_STAGES, 75, 1, 1, 1, 20, 0, 0 };
-    float timeLimit[PVP_COUNT] = { 600, 600, 600, 0, 600, 600, 0, 600, 0, 600, 600, 480, 300, 300 }; // Evolution ends only with the final katana kill
+    int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250, PVP_EVOLUTION_STAGES, 75, 1, 1, 1, 20, 0, 0, 0 };
+    float timeLimit[PVP_COUNT] = { 600, 600, 600, 0, 600, 600, 0, 600, 0, 600, 600, 480, 300, 300, 300 }; // Evolution ends only with the final katana kill
     float protectTime = 2.0f;                       // spawn protection after (re)spawn; ends early when the protected player fires
     float respawnDelay = 2.0f;
     float dangerRadius = 12.0f;                     // candidates closer than this to a living enemy are rejected
@@ -61,6 +62,7 @@ struct PvpRules {
     bool huntAuthored = false;
     bool trainAuthored = false;
     bool riotAuthored = false;
+    bool knockoutAuthored = false;
     float riotRotate = 25.f, riotVertical = 1.8f;
     Vec3 castleFlag[2], castleHomeMin[2], castleHomeMax[2];
     float castleCaptureRadius = 1.5f, castleCaptureVertical = .8f;
@@ -71,6 +73,7 @@ struct PvpRules {
     }
     bool supports(int mode) const {
         if (mode < 0 || mode >= PVP_COUNT || !(modeMask & (1u << mode))) return false;
+        if (mode == PVP_KNOCKOUT && (!knockoutAuthored || team[0].empty() || team[1].empty())) return false;
         if (mode == PVP_HUNT && !huntAuthored) return false;
         if (mode == PVP_TRAIN && !trainAuthored) return false;
         if (mode == PVP_JUGGERNAUT && (trainAuthored || ffa.empty())) return false;
@@ -242,6 +245,9 @@ struct PvpMatch {
     // fewest role acquisitions. A grant changes vitals, never life or equipment.
     bool juggernautAssign(int preferred = -1);
     void juggernautTick(float dt);
+    int knockoutParticipants(int team) const;
+    void knockoutTick(float dt);
+    bool knockoutGoal(int team,int scorer);
     int riotParticipants() const;
     void riotTick(float dt, const PvpLosFn& los);
     int evolutionStageCount() const { return pvpEvolutionStageCount(evolutionGunsPerRotation); }

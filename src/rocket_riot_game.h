@@ -12,6 +12,9 @@ constexpr float RIOT_ENEMY_DAMAGE = 260.f;
 constexpr float RIOT_SELF_DAMAGE = 12.f;
 constexpr float RIOT_MAX_HORIZONTAL = 11.5f;
 constexpr float RIOT_MAX_VERTICAL = 14.5f;
+constexpr float KNOCKOUT_RPG_RADIUS = RIOT_BLAST_RADIUS * .5f;
+constexpr float KNOCKOUT_MAX_HORIZONTAL = 16.f;
+constexpr float KNOCKOUT_MAX_VERTICAL = 20.f;
 constexpr float RIOT_RELOAD_TIME = 3.4f / 3.f;
 constexpr float RIOT_SHOT_INTERVAL = RIOT_RELOAD_TIME - .08f; // bounded network jitter allowance
 rpg::Config rocketRiotRocketConfig();
@@ -21,6 +24,6 @@ struct RocketRiotRuntime {
     std::map<int,int> impulseSeen; // projectile -> serial, cleared on life changes
     float jumpFlash=0;
 };
-Vec3 rocketRiotImpulse(const Vec3& blast,const Vec3& base,bool self,float radius=RIOT_BLAST_RADIUS);
+Vec3 rocketRiotImpulse(const Vec3& blast,const Vec3& base,bool self,float radius=RIOT_BLAST_RADIUS,bool knockout=false);
 class Game;
 int runRocketRiotGameTests(Game&);

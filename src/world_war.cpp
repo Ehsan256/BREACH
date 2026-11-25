@@ -10,7 +10,7 @@ int Game::worldWarTeam() const {
     return p&&worldWarOn()?p->team:std::max(0,net.preferredTeam());
 }
 int Game::weaponSlot(int row) const {
-    if(rocketRiotOn())return row==0?RIOT_WEAPON:-1;
+    if(rocketArenaOn())return row==0?RIOT_WEAPON:-1;
     if(juggernautOn())return row>=0&&row<WEAPON_COUNT?row:-1;
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(!p||row<0||row>1)return -1;const auto kit=huntKit(hunt.hunter(p->id),p->klass);return row?kit.secondary:kit.primary;}
     if(worldWarOn())return worldWarWeapon(worldWarTeam(),row);
@@ -23,7 +23,7 @@ int Game::weaponSlot(int row) const {
     }
     return W_RPG;
 }
-int Game::weaponRows() const { return rocketRiotOn()?1:juggernautOn()?WEAPON_COUNT:huntOn()?2:worldWarOn()?3:STANDARD_WEAPON_COUNT+2; }
+int Game::weaponRows() const { return rocketArenaOn()?1:juggernautOn()?WEAPON_COUNT:huntOn()?2:worldWarOn()?3:STANDARD_WEAPON_COUNT+2; }
 int Game::nextMatchWeapon(int w,int dir) const {
     if(huntOn())return w==weaponSlot(0)?weaponSlot(1):weaponSlot(0);
     if(!worldWarOn()) {
@@ -42,7 +42,7 @@ std::vector<int> Game::quickWeaponList() const {
         if(std::find(out.begin(),out.end(),w)==out.end())out.push_back(w);
     };
     for(int row=0;row<weaponRows();row++)add(weaponSlot(row));
-    if(!huntOn()&&!worldWarOn()&&!rocketRiotOn()&&!pvpEvolutionOn()&&gameMode!=MODE_EXTRACTION) {
+    if(!huntOn()&&!worldWarOn()&&!rocketArenaOn()&&!pvpEvolutionOn()&&gameMode!=MODE_EXTRACTION) {
         add(curWeapon);add(lastWeapon);
         for(int w=0;w<WEAPON_COUNT;w++)if(weapons[w].armoryConfigured)add(w);
     }
