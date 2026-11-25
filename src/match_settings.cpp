@@ -22,11 +22,12 @@ void Config::clamp() {
     roundSeconds = roundSeconds <= 0 ? 0 : ROUND_PRESETS[roundPresetIndex(roundSeconds)];
     freezeSeconds = freezeSeconds < 0 ? -1 : FREEZE_PRESETS[freezePresetIndex(freezeSeconds)];
     if (!cheats) godMode = false;
+    stamina = std::max(STAMINA_NONE, std::min(STAMINA_INFINITE, stamina));
 }
 bool Config::operator==(const Config& o) const {
     return maxPlayers == o.maxPlayers && roundSeconds == o.roundSeconds && freezeSeconds == o.freezeSeconds && friendlyFire == o.friendlyFire &&
            infiniteAmmo == o.infiniteAmmo && evolutionChaos == o.evolutionChaos && evolutionGunsPerRotation==o.evolutionGunsPerRotation && infiniteWarmup == o.infiniteWarmup && autoBalance == o.autoBalance &&
-           allowTeamSwitch == o.allowTeamSwitch && cheats == o.cheats && godMode == o.godMode;
+           allowTeamSwitch == o.allowTeamSwitch && cheats == o.cheats && godMode == o.godMode && stamina == o.stamina;
 }
 
 int roundPresetCount() { return (int)(sizeof(ROUND_PRESETS) / sizeof(int)); }

@@ -22,7 +22,7 @@ bool refinedMotionEnabled() {
     return enabled;
 }
 
-static const float LAUNCHER_DMG = 504.0f;        // M320 blast damage
+static const float LAUNCHER_DMG = 1008.0f;       // M320 blast damage (doubled)
 static const float LAUNCHER_RADIUS = 7.2f;
 static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast damage for the player's own self damage
 
@@ -582,11 +582,16 @@ void Game::updatePlayer(float dt) {
     const bool slideAllowed=state==ST_PLAY&&player.health>0&&player.onGround&&!huntOn()&&!disguised&&
         !(huntPlayer&&huntPlayer->status==HUNT_DOWNED)&&!player.launch.active&&
         player.rootT<=0&&player.mantleT<=0&&trav.onLadder<0&&!trav.waterAt(player.pos)&&!antiAirHandsBusy();
+    // host stamina rule (match settings): none = always empty, infinite = always full, else a tank of that percent
+    if(matchApplied.staminaNone()){player.stamina=0;player.staminaDelay=1.f;}
+    else if(matchApplied.staminaInfinite())player.stamina=1;
+    const float staminaScale=matchApplied.staminaScale();
+    const float slideCost=std::min(1.f,.12f*staminaScale);
     if(!slideAllowed||flatSpeed<2.8f||actPressed(ACT_JUMP))player.slideT=0;
-    else if(actPressed(ACT_SLIDE)&&player.slideCooldown<=0&&flatSpeed>=4.8f&&player.stamina>=.12f&&
+    else if(actPressed(ACT_SLIDE)&&player.slideCooldown<=0&&flatSpeed>=4.8f&&player.stamina>=slideCost&&!matchApplied.staminaNone()&&
             (player.sprinting||actDown(ACT_SPRINT)||sprintLatch)) {
         player.slideT=.72f;player.slideCooldown=1.25f;
-        player.stamina=std::max(0.f,player.stamina-.12f);player.staminaDelay=1.f;
+        player.stamina=std::max(0.f,player.stamina-slideCost);player.staminaDelay=1.f;
     }
     player.slidePose+=(float(player.slideT>0)-player.slidePose)*(1-std::exp(-16.f*dt));
     bool wantCrouch = inputToggled(g_set.crouchToggle, crouchLatch, actDown(ACT_CROUCH), actPressed(ACT_CROUCH));   // C12: hold or toggle
@@ -641,12 +646,14 @@ void Game::updatePlayer(float dt) {
     player.sprinting = wantSprint && length2(wish) > 0.01f;
 
     if (player.sprinting) {
-        player.stamina = std::max(0.0f, player.stamina - dt * 0.23f);
+        player.stamina = std::max(0.0f, player.stamina - dt * 0.115f * staminaScale);
         player.staminaDelay = 1.0f;
     } else {
         player.staminaDelay = std::max(0.0f, player.staminaDelay - dt);
-        if (player.staminaDelay <= 0) player.stamina = std::min(1.0f, player.stamina + dt * 0.16f);
+        if (player.staminaDelay <= 0) player.stamina = std::min(1.0f, player.stamina + dt * 0.16f * staminaScale);
     }
+    if (matchApplied.staminaNone()) player.stamina = 0;
+    else if (matchApplied.staminaInfinite()) player.stamina = 1;
 
     // ---- Source/CS-style movement (metres, seconds) ----
     bool walk = (keys[VK_MENU] || (actDown(ACT_SPRINT) && iz <= 0.1f)) && !wantCrouch && !player.sprinting;
@@ -1610,6 +1617,19 @@ void Game::updateGrenadeInput(float dt) {
     if (state != ST_PLAY) { cooking = false; cookT = 0; return; }
     const bool press = actPressed(ACT_GRENADE), down = actDown(ACT_GRENADE);
     if (actPressed(ACT_GRENADE_TYPE) && !cooking) cycleGrenadeType();
+    // Out of the selected utility: G jumps to the next one that still has charges and uses it right away.
+    if (press && !cooking && grenadeCount(grenadeType) <= 0 && gadgetSlots() > 1 && !(grenadeType == GT_DSHK && dshk.on) && !antiAirHandsBusy()) {
+        int cur = 0; for (int i = 0; i < gadgetSlots(); i++) if (gadgetSlot(i) == grenadeType) { cur = i; break; }
+        for (int i = 1; i < gadgetSlots(); i++) {
+            const int cand = gadgetSlot((cur + i) % gadgetSlots());
+            if (grenadeCount(cand) > 0) {
+                grenadeType = cand;
+                char b[48]; snprintf(b, sizeof b, "%s: %s (%d)", pvpOn() ? "GADGET" : "GRENADE", grenadeName(grenadeType), grenadeCount(grenadeType));
+                addFeed(b, Vec3(0.75f, 0.9f, 0.7f));
+                break;
+            }
+        }
+    }
     if(grenadeType==GT_ANTIAIR){cooking=false;cookT=0;if(press)antiAirToggle();return;}
     if(grenadeType==GT_GUNSHIP){cooking=false;cookT=0;if(press)gunshipLaunch();return;}
     if (press && !cooking) {

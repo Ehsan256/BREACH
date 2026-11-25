@@ -44,7 +44,7 @@ bool validWeapon(int w) { return weaponMeta(w) != nullptr; }
 bool indexOk(const Inventory& i, int n) { return n >= 0 && n < (int)i.loadouts.size(); }
 bool loadoutWeapon(int w) {
     const auto* m = weaponMeta(w);
-    return m && m->category != MELEE && m->collection != WORLD_WAR_II && m->collection != EVOLUTION_COLLECTION;
+    return m && !isRemovedWeapon(w) && m->category != MELEE && m->collection != WORLD_WAR_II && m->collection != EVOLUTION_COLLECTION;
 }
 int fallback(const Inventory* inv, int avoid = -1) {
     for (const auto& m : weaponDefs())
@@ -173,6 +173,7 @@ bool eligible(int w, int op, bool ww, int team) {
     const auto* m = weaponMeta(w);
     if (!m) return false;
     if (ww) return m->collection == WORLD_WAR_II && (team == 0 || team == 1) && worldWarCanUseWeapon(w, team);
+    if (isRemovedWeapon(w)) return false;
     return m->collection == STANDARD || (m->collection == SIGNATURE && op == m->operatorId);
 }
 Inventory::Inventory() {

@@ -14,7 +14,7 @@ enum Id {
     C_NONE = 0,
     C_TAB0 = 10,                                             // 10..13
     B_TEAM = 100, B_SKILL, B_ADD, B_ADD_A, B_ADD_B, B_REMOVE, B_COUNT, B_CLEAR, B_BALANCE,
-    M_MAXP = 200, M_ROUND, M_FREEZE, M_FF, M_AMMO, M_WARM, M_BAL, M_SWITCH, M_CHEATS, M_GOD, M_EVO_CHAOS, M_EVO_GUNS,
+    M_MAXP = 200, M_ROUND, M_FREEZE, M_FF, M_AMMO, M_WARM, M_BAL, M_SWITCH, M_CHEATS, M_GOD, M_EVO_CHAOS, M_EVO_GUNS, M_STAMINA,
     G_RESTART_MATCH = 300, G_RESTART_ROUND, G_END, G_MAP, G_MAP_GO, G_MODE, G_MODE_GO,
     T_SWITCH = 400,                                          // + row index
     T_KICK = 500,                                            // + row index
@@ -153,6 +153,10 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
         if((g.pvpOn()?g.pvpm.mode:g.pvpSel)!=PVP_EVOLUTION)row(M_FREEZE, K_CHOICE, "FREEZE TIME", d.freezeSeconds < 0 ? "MAP DEFAULT" : std::to_string(d.freezeSeconds) + " S", editable && g.msRoundBased(), editable ? "ONLY MODES WITH A ROUND FREEZE (SEARCH & DESTROY)" : lockWhy, d.freezeSeconds != a.freezeSeconds);
         row(M_FF, K_TOGGLE, "FRIENDLY FIRE", onoff(d.friendlyFire), editable && pvp && (g.pvpOn()?g.pvpm.teamMode():!pvpIndividualMode(g.pvpSel)), editable ? "TEAM MODES ONLY" : lockWhy, d.friendlyFire != a.friendlyFire, false, d.friendlyFire);
         row(M_AMMO, K_TOGGLE, "INFINITE AMMO", onoff(d.infiniteAmmo), editable, lockWhy, d.infiniteAmmo != a.infiniteAmmo, false, d.infiniteAmmo);
+        {
+            const std::string st = d.stamina <= STAMINA_NONE ? "NONE (NO SPRINT)" : d.stamina >= STAMINA_INFINITE ? "INFINITE" : std::to_string(d.stamina) + "%";
+            row(M_STAMINA, K_CHOICE, "STAMINA", st, editable, lockWhy, d.stamina != a.stamina);
+        }
         if((g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_EVOLUTION)
             row(M_EVO_GUNS,K_CHOICE,"GUNS PER ROTATION",std::to_string(d.evolutionGunsPerRotation)+" / 2 ROTATIONS + FINAL KATANA",editable&&g.state==ST_MENU,
                 editable?"CHOOSE BEFORE DEPLOYING / RANDOM FROM ALL GUNS":lockWhy,d.evolutionGunsPerRotation!=a.evolutionGunsPerRotation);
@@ -354,6 +358,14 @@ void Game::matchModalFrame(float dt) {
         case M_FREEZE: d.freezeSeconds = freezePresetValue(cycle(freezePresetIndex(d.freezeSeconds), freezePresetCount())); break;
         case M_FF: d.friendlyFire = !d.friendlyFire; break;
         case M_AMMO: d.infiniteAmmo = !d.infiniteAmmo; break;
+        case M_STAMINA: {
+            // arrow keys step by 1, mouse clicks by 5; NONE (0) .. 1..100 .. INFINITE (101) wraps around
+            const int step = adjust ? 1 : 5, v = d.stamina;
+            if (v >= STAMINA_INFINITE) d.stamina = dir > 0 ? STAMINA_NONE : STAMINA_DEFAULT;
+            else if (v <= STAMINA_NONE && dir < 0) d.stamina = STAMINA_INFINITE;
+            else d.stamina = clampInt(v + dir * step, STAMINA_NONE, STAMINA_INFINITE);
+            break;
+        }
         case M_EVO_GUNS: if(state==ST_MENU)d.evolutionGunsPerRotation=20+10*((((d.evolutionGunsPerRotation-20)/10+dir)%3+3)%3); break;
         case M_EVO_CHAOS: if(state==ST_MENU)d.evolutionChaos=!d.evolutionChaos; break;
         case M_WARM: d.infiniteWarmup = !d.infiniteWarmup; break;
