@@ -722,6 +722,7 @@ class Game {
     friend int runChristmasStructureTests(Game&);
     friend int runChristmasStructureNetTests(Game&);
     friend void christmasNativeProbe(Game&,float);
+    friend bool christmasLanSoakProbe(Game&,float);
     friend void rocketRiotNativeProbe(Game&,float);
     friend void buildRocketRiotLevel(Game&);
     friend int runHuntGameTests(Game&);

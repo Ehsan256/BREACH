@@ -35,7 +35,7 @@ bool Game::christmasSanta(int id)const{return christmasOn()&&christmas.isSanta(i
 bool Game::christmasCanFire(int id)const{
     // A joining client cannot trace against an incomplete building baseline.
     // The host remains authoritative for every remote player's attacks.
-    return (!net.active()||net.isHost()||christmasStructures.ready)&&christmasSanta(id)&&christmas.fighting()&&!pvpm.over;
+    return (!net.active()||net.isHost()||christmasStructures.ready)&&christmasSanta(id)&&christmas.fighting()&&christmas.santaFreeze<=0&&!pvpm.over;
 }
 void Game::christmasReset(){christmas=ChristmasState();christmasRt=ChristmasRuntime();}
 
@@ -51,6 +51,7 @@ bool Game::christmasRequest(int sender,const std::string& line){
     else if(kind==1&&request>cp->lastRequest&&request<=10000000&&snowPile(cp->pos)){
         if(christmas.refillSnow(sender))christmas.find(sender)->lastRequest=request;
     }
+    else if(kind==2||kind==3)christmas.useAbility(sender,request,kind);
     return true;
 }
 bool Game::christmasRead(const std::string& line){
@@ -71,6 +72,8 @@ void Game::christmasControls(float dt){
         if(net.active()&&!net.isHost())net.sendModeInput(line);else christmasRequest(pvpLocalId(),line);
     };
     if(mousePressed[0]&&cp->snowballs>0&&cp->throwReady<=0){submit(0);christmasRt.throwAnim=.45f;audio.play(SND_WHIZ,.45f);}
+    if(pressed['Q']&&cp->rushCooldown<=0)submit(2);
+    if(pressed['E']&&cp->guardCooldown<=0)submit(3);
     if(keys['F']&&snowPile(player.pos)&&length(player.vel)<1.5f){
         christmasRt.refillHold+=dt;
         if(christmasRt.refillHold>=.6f){submit(1);christmasRt.refillHold=0;}
@@ -114,7 +117,7 @@ void Game::christmasReconcile(){
         q->connected=cp.connected;q->present=cp.connected;q->team=christmas.isSanta(cp.id)?1:0;
         q->score=cp.score;q->objective=cp.escapes;q->kills=cp.kills;q->deaths=cp.deaths;
         const bool fresh=cp.life>q->life;
-        if(fresh){q->life=cp.life;q->health=100;q->armor=0;q->vitalSeq=0;q->protectUntil=pvpm.t+3;q->alive=true;q->respawnAt=-1;}
+        if(fresh){q->life=cp.life;q->health=100;q->armor=0;q->vitalSeq=q->hitFeedbackSeq=q->impactSeq=q->impactLife=0;q->impactDamage=0;q->impactHead=false;q->impactSource={};q->protectUntil=pvpm.t+3;q->alive=true;q->respawnAt=-1;}
         q->pos=cp.pos;
         if(cp.status==CHRISTMAS_RESPAWNING){q->alive=false;q->health=0;q->respawnAt=-1;}
         else if(cp.life>0)q->alive=cp.connected;
@@ -154,7 +157,9 @@ void Game::christmasBots(float dt){
         Vec3 delta=target-cp.pos;delta.y=0;
         if(length(delta)<1.2f&&size_t(way)+1<route.size()){const bool shelter=way>=2&&way<=14&&way%3==2;++way;if(shelter){wait=1.8f;christmas.refillSnow(cp.id);}continue;}
         const Vec3 dir=length2(delta)>.01f?normalize(delta):Vec3();
-        Vec3 pos=cp.pos;moveCircle(pos,.36f,dir*(7.8f*dt),1.8f);
+        if(length(delta)>18&&cp.rushCooldown<=0)christmas.useAbility(cp.id,cp.lastRequest+1,2);
+        if(cp.guardCooldown<=0&&length(christmas.sleighPos-cp.pos)<60&&lineOfSight(christmas.sleighPos,cp.pos+Vec3(0,1,0)))christmas.useAbility(cp.id,cp.lastRequest+1,3);
+        Vec3 pos=cp.pos;moveCircle(pos,.36f,dir*std::min(length(delta),7.8f*christmas.moveScale(cp.id)*dt),1.8f);
         if(length2(pos-cp.pos)<.01f*dt*dt){Vec3 side{-dir.z,0,dir.x};if(cp.id%2)side=side*-1;moveCircle(pos,.36f,side*(7.f*dt),1.8f);}
         pos.y=groundHeightAt(pos.x,pos.z,.36f,pos.y,.5f);christmas.pose(cp.id,pos);
         for(auto& e:enemies)if(e.pvpBotId==cp.id){if(length2(dir)>.01f)e.yaw=std::atan2(-dir.x,-dir.z);break;}
@@ -163,7 +168,7 @@ void Game::christmasBots(float dt){
             christmas.throwSnow(cp.id,cp.lastRequest+1,origin,normalize(aim),[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
         }
     }
-    if(isBot(botRoster,christmas.santaId)){
+    if(isBot(botRoster,christmas.santaId)&&christmas.santaFreeze<=0){
         christmasRt.botShot-=dt;
         if(christmasRt.botShot<=0){
             christmasRt.botShot=.55f;const ChristmasPlayer* target=nullptr;float closest=160,impactDistance=0;int blockingStructure=-1;
@@ -182,7 +187,7 @@ void Game::christmasBots(float dt){
                 addTracer(muzzle,muzzle+aim*impactDistance);
                 for(auto& e:enemies)if(e.pvpBotId==christmas.santaId){e.yaw=std::atan2(-aim.x,-aim.z);e.operatorPitch=std::asin(clampf(aim.y,-1,1));break;}
                 audio.playAt(SND_RIFLE,muzzle,cameraPos(),cameraRight(),.65f);
-                if(christmas.blur<=0){
+                if(christmas.blur<=0&&christmas.santaFreeze<=0){
                     // The pre-shot first blocker owns this hit. A shot opening
                     // one layer never also hurts the cookie behind that layer.
                     if(blockingStructure>=0){if(structureDamage(blockingStructure,18,muzzle))structureSync(true);}
@@ -198,7 +203,8 @@ void Game::christmasUpdate(float dt){
     if(net.active()&&!net.isHost()){
         christmas.receivedAge+=dt;
         christmas.renderSleigh=lerp(christmas.renderSleigh,christmas.sleighPos+christmas.sleighVel*std::min(.08f,christmas.receivedAge),1-std::exp(-dt*18));
-        christmas.blur=std::max(0.f,christmas.blur-dt);
+        if(!christmas.paused){christmas.blur=std::max(0.f,christmas.blur-dt);christmas.santaFreeze=std::max(0.f,christmas.santaFreeze-dt);}
+        if(christmas.fighting())for(auto& cp:christmas.players){cp.rushLeft=std::max(0.f,cp.rushLeft-dt);cp.rushCooldown=std::max(0.f,cp.rushCooldown-dt);cp.guardLeft=std::max(0.f,cp.guardLeft-dt);cp.guardCooldown=std::max(0.f,cp.guardCooldown-dt);cp.guardPulse=std::max(0.f,cp.guardPulse-dt);if(cp.guardLeft<=0)cp.guardHealth=0;}
         for(const auto& cp:christmas.players)christmasRt.renderPositions[cp.id]=lerp(christmasRt.renderPositions[cp.id],cp.pos,1-std::exp(-dt*16));
         return;
     }

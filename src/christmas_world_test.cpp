@@ -72,6 +72,46 @@ int runChristmasWorldTests(Game&){
         contained&=std::fabs(x.x)<150&&std::fabs(z.z)<CHRISTMAS_WORLD_HALF_Z;
     }
     check("snowbank perimeter keeps grounded players in the map",contained);
+    // Previously the mountains were only visual triangle fans, with a box
+    // behind their foothills. Test the actual rendered slopes inside that old
+    // boundary, not just whether players eventually stop at the map edge.
+    bool slopes=true,raySlopes=true,solidInterior=true;int slopeSamples=0;
+    for(int side:{-1,1})for(float z=-570;z<=570;z+=11.3f)for(float x=132;x<=148;x+=3.1f){
+        Vec3 normal;const float h=christmasMountainSupport(side*x,z,0,&normal);if(h<2||h>38)continue;
+        ++slopeSamples;slopes&=g.circleBlocked(side*x,z,0,.34f,1.8f,.45f);
+        float t=100;Vec3 n;const Vec3 at(side*x,h,z);
+        raySlopes&=christmasMountainRay({side*x,100,z},{0,-1,0},100,t,n)&&std::fabs(t-(100-h))<.015f;
+        t=1;raySlopes&=christmasMountainRay(at+normal*.4f,-normal,1,t,n)&&std::fabs(t-.4f)<.03f;
+        t=100;raySlopes&=g.rayWorld({side*x,100,z},{0,-1,0},100,t,n)&&t<=100-h+.03f;
+        t=100;raySlopes&=g.rayBallistic({side*x,100,z},{0,-1,0},100,t,n)&&t<=100-h+.03f;
+        solidInterior&=!g.lineOfSight(at+Vec3(0,4,0),{side*x,.7f,z});
+    }
+    check("visible mountain interiors before the old perimeter wall block cookie capsules",slopeSamples>200&&slopes);
+    check("mountain ground and oblique rays agree with rendered faces and ballistic cover",slopeSamples>200&&raySlopes);
+    check("Santa line of sight cannot pass into solid mountain interiors",slopeSamples>200&&solidInterior);
+    bool sweeps=true;int sweepSamples=0;
+    for(int side:{-1,1})for(float z=-565;z<=565;z+=13.7f){
+        Vec3 body(side*123.f,0,z);if(g.circleBlocked(body.x,body.z,0,.34f,1.8f,.45f))continue;
+        ++sweepSamples;
+        for(int i=0;i<85;i++){
+            const float previousY=body.y;g.moveCircle(body,.34f,{side*.45f,0,(i%2?.12f:-.12f)},1.8f,.45f);
+            const float support=christmasMountainSupport(body.x,body.z,.34f);
+            sweeps&=support<=previousY+.451f;
+            body.y=g.groundHeightAt(body.x,body.z,.34f,body.y,.45f);
+            sweeps&=body.y+.002f>=support;
+        }
+    }
+    check("grounded diagonal sweeps across both mountain flanks never enter hidden geometry",sweepSamples>100&&sweeps);
+    bool endRidges=true;int endSamples=0;
+    for(int side:{-1,1})for(float x=-142;x<=142;x+=5.3f)for(float z=575;z<=590;z+=2.1f){
+        const float h=christmasMountainSupport(x,side*z);if(h<1.8f)continue;
+        ++endSamples;endRidges&=g.circleBlocked(x,side*z,0,.34f,1.8f,.45f);
+        float t=70;Vec3 n;endRidges&=g.rayWorld({x,70,side*z},{0,-1,0},70,t,n)&&t<=70-h+.02f;
+    }
+    check("north south ridges and corner overlaps are solid after the map stretch",endSamples>100&&endRidges);
+    bool openRoute=true;for(auto p:christmasRoute())openRoute&=christmasMountainSupport(p.x,p.z,1)==0;
+    for(auto p:christmasDistricts())openRoute&=christmasMountainSupport(p.x,p.z,1)==0;
+    check("mountain collision leaves every route district and final house entrance clear",openRoute&&christmasMountainSupport(0,christmasZ(415),2)==0);
     bool chunks=g_levelChunks.size()>30;for(const auto& c:g_levelChunks)chunks&=std::fabs(c.mn.x)<10000&&std::fabs(c.mx.z)<10000;
     check("warm point lighting and finite spatial chunk bounds are actually built",g.lamps.size()>=12&&chunks);
     // GPU upload is intentionally absent in headless mode; use the author's

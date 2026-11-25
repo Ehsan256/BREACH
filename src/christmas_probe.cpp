@@ -5,14 +5,17 @@
 #include <cstdlib>
 #include <cmath>
 
+bool christmasLanSoakProbe(Game&,float);
 // Explicit visual fixtures. Gameplay claims come from the state/game/network
 // tests; these views inspect the production renderer, meshes and snow-hit FX.
 void christmasNativeProbe(Game& g,float dt){
+    if(christmasLanSoakProbe(g,dt))return;
     const char* selected=std::getenv("MW4_CHRISTMAS_PROBE");if(!selected||!*selected||!g.demo)return;
     static Game* active=nullptr;static int frame=0;static bool launched=false,damaged=false;static int damageGroup=-1,requests=0;
     if(active!=&g){active=&g;frame=0;launched=damaged=false;damageGroup=-1;requests=0;}++frame;
     const std::string scene=selected;
     const bool fps=scene=="santa-fps"||scene=="blur-clear"||scene=="blur-hit";
+    const bool cookieView=scene=="cookie-route"||scene=="cookie-powers";
     const bool structureView=scene=="shelter-intact"||scene=="shelter-bullets"||scene=="shelter-rpg"||scene=="shelter-destroyed";
     const int santa=fps||structureView?1:2;
     if(frame==1){
@@ -26,7 +29,7 @@ void christmasNativeProbe(Game& g,float dt){
         g.christmas.phase=CHRISTMAS_ACTIVE;g.christmas.phaseLeft=248;g.christmas.paused=false;
         for(auto& p:g.christmas.players){p.served=p.id==santa;p.status=CHRISTMAS_ALIVE;p.life=std::max(1,p.life);}
         g.christmasReconcile();g.demoStatic=true;g.hostilesEnabled=false;g.toSpawn=0;g.enemies.clear();g.botRoster.clear();g.pvpBotCount=0;
-        g.deployFade=0;g.spawnShield=0;g.state=ST_PLAY;g.freecam=!fps;
+        g.deployFade=0;g.spawnShield=0;g.state=ST_PLAY;g.freecam=!(fps||cookieView);
         g.curWeapon=0;g.weapons[0].mag=WEAPONS[0].magSize;g.weapons[0].reserve=WEAPONS[0].maxReserve;
         g.christmasRt.announcement=0;g.christmasRt.throwAnim=0;
         logLine("[christmasnative] initialized scene=%s using original valley and real character renderers",selected);
@@ -46,6 +49,7 @@ void christmasNativeProbe(Game& g,float dt){
     if(scene=="freight"){eye={-25,6,-399};look={-73,3,-367};cookie={-48,0,-365};other={-58,0,-388};sleigh={-70,33,-370};}
     if(scene=="market"){eye={16,5,7};look={61,3,61};cookie={51,0,52};other={30,0,14};sleigh={45,32,40};}
     if(scene=="mill"){eye={54,4,-298};look={87,5,-263};cookie={78,0,-275};other={65,0,-292};sleigh={75,32,-260};}
+    if(cookieView){eye={0,1.7f,-406};look={-28,1.2f,-300};other={0,0,-406};cookie={-2,0,-399};sleigh={-18,32,-395};}
     eye=christmasStretchZ(eye);look=christmasStretchZ(look);sleigh=christmasStretchZ(sleigh);cookie=christmasStretchZ(cookie);other=christmasStretchZ(other);
     auto& s=g.christmas;s.phase=CHRISTMAS_ACTIVE;s.phaseLeft=248;s.paused=false;s.santaId=santa;
     s.sleighPos=s.renderSleigh=sleigh;s.sleighVel={};s.sleighYaw=0;s.flightTarget=sleigh;s.nextFlight=s.clock+50;
@@ -67,9 +71,13 @@ void christmasNativeProbe(Game& g,float dt){
         g.christmasRt.renderPositions[cp.id]=cp.pos;
     }
     const Vec3 delta=look-eye;const float yaw=std::atan2(-delta.x,-delta.z),pitch=std::atan2(delta.y,std::sqrt(delta.x*delta.x+delta.z*delta.z));
-    g.freecam=!fps;g.freecamPos=eye;g.freecamYaw=yaw;g.freecamPitch=pitch;
+    g.freecam=!(fps||cookieView);g.freecamPos=eye;g.freecamYaw=yaw;g.freecamPitch=pitch;
     g.player.yaw=yaw;g.player.pitch=pitch;g.player.recoilYaw=g.player.recoilPitch=0;g.player.shake=g.player.camRoll=g.player.camBob=0;
     g.christmasRt.announcement=0;g.mouseDown[0]=g.mouseDown[1]=false;
+    if(scene=="cookie-powers"&&!launched&&frame>=20){
+        for(int id:{1,3}){auto* cp=s.find(id);if(cp){s.useAbility(id,cp->lastRequest+1,2);s.useAbility(id,cp->lastRequest+1,3);}}
+        launched=true;
+    }
     if(structureView&&!damaged&&frame>=8){
         const auto& defs=christmasStructureLayout();const Vec3 target=christmasStretchZ({-28,6.1f,-300});
         Vec3 shot=normalize(target-eye);float distance=100;int cell=g.structureRay(eye,shot,100,distance);
@@ -110,7 +118,8 @@ void christmasNativeProbe(Game& g,float dt){
         if(scene=="shelter-bullets"||scene=="shelter-rpg")structureOk&=destroyed>0&&destroyed<total;
         if(scene=="shelter-destroyed")structureOk&=destroyed==total&&!covered;
         if(structureView)logLine("[christmasnative] structure scene=%s group=%d destroyed=%zu total=%zu overheadCover=%d requests=%d",selected,damageGroup,destroyed,total,int(covered),requests);
-        const bool good=g.christmasOn()&&g.mapIndex==christmasMapId()&&s.connectedCount()==3&&s.fighting()&&s.santaId==santa&&hit&&clear&&structureOk;
+        const auto* cp=s.find(1);const bool powers=scene!="cookie-powers"||(cp&&cp->rushLeft>0&&cp->guardLeft>0&&cp->guardHealth>0);
+        const bool good=g.christmasOn()&&g.mapIndex==christmasMapId()&&s.connectedCount()==3&&s.fighting()&&s.santaId==santa&&hit&&clear&&structureOk&&powers;
         logLine("[christmasnative] %s final mode=%d map=%d santa=%d participants=%d phase=%d paused=%d blur=%.4f snowHit=%d chunks=%zu lamps=%zu scene=%s",
             good?"PASS":"FAIL",g.pvpm.mode,g.mapIndex,s.santaId,s.connectedCount(),s.phase,int(s.paused),s.blur,s.lastSnowHit,g_levelChunks.size(),g.lamps.size(),selected);
     }

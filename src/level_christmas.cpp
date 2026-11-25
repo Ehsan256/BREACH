@@ -97,11 +97,19 @@ void ridge(LevelKit& k,Vec3 p,float w,float h,float depth,unsigned seed){
         float a=2*PI*i/seg;top.push_back(p+Vec3(std::cos(a)*w*(.85f+.2f*hashf(seed+i)),h*(.06f+.12f*hashf(seed+3*i)),std::sin(a)*depth));
     }
     Vec3 peak=p+Vec3(w*.15f,h,depth*.12f);
+    const float base=std::min(-4.f,p.y-2.f);
+    christmasMountainAdd(top,peak,base);
     for(int i=0;i<seg;i++){
         Vec3 a=top[i],b=top[(i+1)%seg];const Vec3 n=normalize(cross(b-peak,a-peak));
         const Vec3 midA=lerp(a,peak,.56f),midB=lerp(b,peak,.56f);
         k.mesh(MAT_ROCK).addQuad(a,midA,midB,b,n,{0,0},{0,h*.56f},{w,h*.56f},{w,0},rock);
         triangle(k.mesh(MAT_WHITE),midA,midB,peak,n,snowShade);
+        // Close the elevated irregular rim down into the snow. These skirts
+        // use the same triangles as the solid movement/vision mountain hull.
+        const Vec3 bottomA(a.x,base,a.z),bottomB(b.x,base,b.z);
+        const Vec3 outward=normalize(Vec3((a.x+b.x)*.5f-p.x,0,(a.z+b.z)*.5f-p.z));
+        triangle(k.mesh(MAT_ROCK),a,b,bottomB,outward,rock);
+        triangle(k.mesh(MAT_ROCK),a,bottomB,bottomA,outward,rock);
     }
 }
 void snowRoof(LevelKit& k,Vec3 c,float w,float d,float eave,float rise,bool solid=true){
@@ -409,9 +417,9 @@ void house(LevelKit& k){
 }
 
 void buildChristmasLevel(Game& g){
-    christmasStructureLayoutReset();LevelKit k(g.colliders,g.lamps,g.ramps);k.rngState=0xDEC251u;ground(k);
-    // Natural boundaries: craggy snowbanks over matching full-height blockers.
-    // Four continuous physical edges guarantee the huge map cannot be escaped.
+    christmasStructureLayoutReset();christmasMountainsReset();LevelKit k(g.colliders,g.lamps,g.ramps);k.rngState=0xDEC251u;ground(k);
+    // Actual ridge faces own their sloped collision. The outer perimeter is
+    // only a last boundary behind those visible, solid mountains.
     for(int side:{-1,1}){
         k.addCol({side<0?-156.f:149.f,-1,-456},{side<0?-149.f:156.f,48,456});
         for(int i=0;i<30;i++){
