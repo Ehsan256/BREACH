@@ -31,8 +31,9 @@ bool Game::katanaPowerAttack() {
     if(weapon.reloading||weapon.switchTimer>0||weapon.cooldown>0||throwTimer>0||meleeTimer>0||cooking||vm.inspectT>0||katanaDashT>0)return false;
     if(gameMode==MODE_EXTRACTION&&(ex.result||!extractionActive(extractionLocalId())))return false;
     if(katanaDashCooldown>0) {addFeed("KATANA POWER ATTACK RECHARGING",{.8f,.85f,.9f});return false;}
-    if(player.stamina+1e-5f<dashCost) {addFeed("POWER ATTACK NEEDS 20% STAMINA",{1,.8f,.35f});return false;}
-    player.stamina=std::max(0.f,player.stamina-dashCost);player.staminaDelay=1;
+    const float cost=std::min(1.f,dashCost*matchApplied.staminaScale());   // host stamina rule: 0 when infinite, larger when the tank is smaller
+    if(matchApplied.staminaNone()||player.stamina+1e-5f<cost) {addFeed(matchApplied.staminaNone()?"STAMINA IS DISABLED IN THIS MATCH":"POWER ATTACK NEEDS 20% STAMINA",{1,.8f,.35f});return false;}
+    player.stamina=std::max(0.f,player.stamina-cost);player.staminaDelay=1;
     // One attack counter, regardless of the number of cleave victims. Besides
     // accuracy, the normal PvP stats path uses this to end spawn protection.
     hfx.stats.shotsFired++;

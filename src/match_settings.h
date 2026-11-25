@@ -11,6 +11,8 @@ namespace matchset {
 constexpr int PLAYERS_MIN = 2, PLAYERS_MAX = 16, PLAYERS_DEFAULT = 8;   // humans + bots in an offline match
 constexpr int BOT_ID_BASE = 20;                                          // PvP player ids 20.. belong to offline bots (pvp_bots.cpp)
 
+constexpr int STAMINA_NONE = 0, STAMINA_DEFAULT = 100, STAMINA_INFINITE = 101;
+
 enum TeamPick { PICK_A = 0, PICK_B = 1, PICK_RANDOM = 2 };
 enum Skill { SKILL_EASY = 0, SKILL_NORMAL, SKILL_HARD, SKILL_EXPERT, SKILL_COUNT };
 extern const char* const SKILL_NAMES[SKILL_COUNT];
@@ -28,6 +30,11 @@ struct Config {
     bool allowTeamSwitch = true;
     bool cheats = false;
     bool godMode = false;         // only effective while cheats are on
+    int  stamina = STAMINA_DEFAULT; // host rule: STAMINA_NONE (no sprint/slide/dash), 1..100 = percent of normal capacity, STAMINA_INFINITE
+    // multiplier applied to every stamina drain / cost / regen: 0 = free (infinite), 1 = normal, 100 = a 1% tank
+    float staminaScale() const { return stamina >= STAMINA_INFINITE ? 0.f : stamina <= 0 ? 1.f : 100.f / (float)stamina; }
+    bool staminaNone() const { return stamina <= STAMINA_NONE; }
+    bool staminaInfinite() const { return stamina >= STAMINA_INFINITE; }
     void clamp();
     bool godActive() const { return cheats && godMode; }
     bool operator==(const Config& o) const;
