@@ -314,7 +314,12 @@ bool Game::rayBallistic(const Vec3& ro,const Vec3& rd,float maxT,float& tHit,Vec
     float groundT;Vec3 groundNormal;
     if(terrainRayForMap(mapIndex,ro,rd,nearest,groundT,groundNormal)&&groundT<nearest){nearest=groundT;normal=groundNormal;hit=true;}
     float partDistance=nearest;int part=structureRay(ro,rd,nearest,partDistance);
-    if(part>=0){nearest=partDistance;const auto& d=palaceStructureLayout()[part];normal=enteringNormal({d.center-d.size*.5f,d.center+d.size*.5f},ro,rd,nearest);hit=true;}
+    if(part>=0){
+        nearest=partDistance;
+        if(mapIndex==christmasMapId())normal=enteringNormal(christmasStructureLayout()[part].bounds,ro,rd,nearest);
+        else {const auto& d=palaceStructureLayout()[part];normal=enteringNormal({d.center-d.size*.5f,d.center+d.size*.5f},ro,rd,nearest);}
+        hit=true;
+    }
     if(trainEnvironmentRay(ro,rd,nearest,nearest,normal))hit=true;
     float buildT=0;if(coopBuildRay(ro,rd,nearest,buildT)>=0){nearest=buildT;normal=-rd;hit=true;}
     if(hit)tHit=nearest;return hit;

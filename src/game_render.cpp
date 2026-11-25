@@ -229,7 +229,7 @@ void Game::render() {
         // the seated operator's ordinary camera/body position on the ground.
         camPos = aerial?gunshipCameraPos():cameraPos();
         fwd = aerial?gunshipCameraForward():cameraForward();
-        proj = Mat4::perspective(deg2rad(evoReplayActive()&&evoReplay.ready&&evoReplay.started?58.f:aerial?gunshipFov():fovNow), (float)width / height, aerial?.3f:.045f, aerial?800.f:400.f);
+        proj = Mat4::perspective(deg2rad(evoReplayActive()&&evoReplay.ready&&evoReplay.started?58.f:aerial?gunshipFov():fovNow), (float)width / height, aerial?.3f:.045f, christmasOn()?1450.f:aerial?800.f:400.f);
     }
     Vec3 camUp(0, 1, 0);
     const float camRollNow = evoReplayActive()?0:player.camRoll + (state == ST_PLAY && !aerial && !freecam ? rpg::cameraRoll(player.launch) * g_set.fxScale : 0.0f);   // + RPG launch tumble
@@ -431,6 +431,7 @@ void Game::render() {
     if(huntResultActive())huntResultDraw();
     stage("post");
 
+    christmasPost();
     // ---- hud
     if (!(dbg & 64)) {
         hud.begin(width, height);
@@ -492,6 +493,7 @@ void Game::drawSky(const Vec3& fwd) {
 void Game::drawShadowCasters() {
     shadowShader.use();
     shadowShader.setMat4("uVP", shadowVP);
+    christmasDrawShadows(shadowShader);
     airDrawShadows();
     gunshipDrawShadows();
     structureDrawShadows();riotCoverDrawShadows();trainDrawShadows();
@@ -520,7 +522,7 @@ void Game::drawShadowCasters() {
     vegetationDrawShadow(g_vegetationFrame,shadowShader);
     shadowShader.use();
     if(evoReplayActive())evoReplayDrawActors(true);
-    if(!evoReplayActive())for (auto& e : enemies) {
+    if(!evoReplayActive()&&!christmasOn())for (auto& e : enemies) {
 
         if (!enemyInFrustum(g_shadowFrustum, e)) continue;                  // outside the shadow box: cannot shade anything visible
         float casterScale=e.scale>.1f?e.scale:1.f,casterRadius=2.2f*casterScale+.3f;
@@ -773,6 +775,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     // (enemy animation state is advanced in updateEnemies - logic tick, so stride follows real distance travelled)
     const Vec3 ecam = gunshipActive()?gunshipCameraPos():cameraPos();
     for (auto& e : enemies) {
+        if(christmasOn()&&e.pvpBotId)continue;
         if (!enemyInFrustum(g_camFrustum, e)) continue;          // outside the view frustum: skip all its part draws
         if(e.creature>=0) {
             // Imported UV surfaces need the normal/roughness material variant.
@@ -865,7 +868,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     sceneShader.set1i("uOperatorSurface", 0);
     sceneShader.set1f("uHeat",0.f);
     drawNetPlayers();
-    juggernautDrawWorld();rocketRiotDrawWorld();knockoutDrawWorld();
+    juggernautDrawWorld();rocketRiotDrawWorld();knockoutDrawWorld();christmasDrawWorld();
     sceneShader.set1f("uHeat",0.f);
     pvpDrawDroneWorld();evoDecoyDrawWorld();evolutionChaosDrawWorld();
     airDrawWorld();
@@ -901,6 +904,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         sceneShader.set1f("uSpecular", 0.025f);
         sceneShader.set1i("uFaceMask", 1);
         for (auto& e : enemies) {
+        if(christmasOn()&&e.pvpBotId)continue;
             if (e.operatorId >= 0 || e.creature>=0) continue;
             if (!enemyInFrustum(g_camFrustum, e)) continue;
             int fid = clampInt(enemyFaceFor(e), 0, FACE_COUNT - 1);
@@ -942,7 +946,7 @@ void Game::drawHUD(const Mat4& vp) {
         drawMenu();
         return;
     }
-    if(pvpOn()&&pvpm.over){if(evoReplayActive())evoReplayDrawHud();else if(trainOn()&&trainRt.resultAge<3.2f)trainDrawHud(vp);else if(pvpEvolutionOn()&&evolutionVictoryT>gameTime)pvpEvolutionHud();else pvpDrawSummary();return;}
+    if(pvpOn()&&pvpm.over){if(christmasOn())christmasHud();else if(evoReplayActive())evoReplayDrawHud();else if(trainOn()&&trainRt.resultAge<3.2f)trainDrawHud(vp);else if(pvpEvolutionOn()&&evolutionVictoryT>gameTime)pvpEvolutionHud();else pvpDrawSummary();return;}
     if (state == ST_PAUSE && !(gameMode==MODE_EXTRACTION && ex.result)) {
         drawPause();
         if (keys[VK_TAB]) drawScoreboard();
@@ -984,7 +988,7 @@ void Game::drawHUD(const Mat4& vp) {
     { extern void tutorialDraw(Game&); tutorialDraw(*this); }   // tutorial prompt in the HUD prompt zone (tutorial_game.cpp)
     if(antiAirHandsBusy()&&state==ST_PLAY) {
         drawMinimap();antiAirDrawHud(vp);drawHudFx(vp);airDrawHud(vp);
-        if(pvpOn()){pvpDrawHud();pvpDrawDroneHud(vp);}
+        if(pvpOn()&&!christmasOn()){pvpDrawHud();pvpDrawDroneHud(vp);}
         if(gameMode==MODE_EXTRACTION)extractionDrawHud(vp);
         thermalHint();
         if(keys[VK_TAB])drawScoreboard();return;
@@ -996,7 +1000,7 @@ void Game::drawHUD(const Mat4& vp) {
     const bool lens = scopeFade > 0.5f;
     if (!lens) {
         if(!huntOn())drawCompass();
-        if (!wpnMenuOpen) drawMinimap();      // the X menu owns the left column
+        if (!wpnMenuOpen && !christmasOn()) drawMinimap();      // the X menu owns the left column
     }
 
     if (net.active()) {
@@ -1117,7 +1121,7 @@ void Game::drawHUD(const Mat4& vp) {
         } else if(pvpEvolutionOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"EVOLUTION / ASSIGNED WEAPON");
         if(juggernautOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"X / ALL "+num(WEAPON_COUNT)+" WEAPONS  -  SCROLL TO SELECT");
         if(rocketArenaOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"RPG-7 ONLY / UNLIMITED RESERVE");
-        for (int row=0;!huntOn()&&!pvpEvolutionOn()&&!juggernautOn()&&!rocketArenaOn()&&row<weaponRows();row++) {
+        for (int row=0;!christmasOn()&&!huntOn()&&!pvpEvolutionOn()&&!juggernautOn()&&!rocketArenaOn()&&row<weaponRows();row++) {
             int i=weaponSlot(row);
             float x = SL.x + row * cw;
             bool cur = i == curWeapon;
@@ -1353,8 +1357,8 @@ void Game::drawHUD(const Mat4& vp) {
         }
     }
     airDrawHud(vp);
-    palaceDrawHud();castelDrawHud(vp);trainDrawHud(vp);huntHud();juggernautHud();rocketRiotHud();knockoutHud();
-    if (pvpOn()) { pvpDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
+    palaceDrawHud();castelDrawHud(vp);trainDrawHud(vp);huntHud();juggernautHud();rocketRiotHud();knockoutHud();christmasHud();
+    if (pvpOn()&&!christmasOn()) { pvpDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
     thermalHint();
     if (keys[VK_TAB] || (hfx.dbg & 2)) drawScoreboard();       // hold Tab: live scoreboard in every mode
     if(net.status()==NET_LOST||net.status()==NET_FAILED) {
@@ -1401,6 +1405,7 @@ void Game::drawCompass() {
     Vec3 right = cameraRight();
     Vec3 cp = cameraPos();
     for (auto& e : enemies) {
+        if(christmasOn()&&e.pvpBotId)continue;
         if (!e.alive || e.coopBotId) continue;
         Vec3 to = e.pos + Vec3(0, 1.2f, 0) - cp;
         if (length2(to) > 70.0f * 70.0f) continue;

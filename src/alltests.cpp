@@ -63,7 +63,7 @@ extern int runGraphicsTests();
 extern int runEvolutionReplayTests(Game&);
 extern int runClassicAkAssetTests();
 extern int runOperatorHandsAssetTests();
-static const int NSUITES = 66;
+static const int NSUITES = 71;
 int Game::runAllTests() {
     struct Suite { const char* name; int rc; int pass, fail; };
     Suite s[NSUITES] = { {"coltest", 0, 0, 0}, {"reloadtest", 0, 0, 0}, {"zombietest", 0, 0, 0}, {"settingstest", 0, 0, 0}, {"stairtest", 0, 0, 0}, {"traveltest", 0, 0, 0}, {"pvptest", 0, 0, 0}, {"hudtest", 0, 0, 0}, {"upgradetest", 0, 0, 0}, {"lobbytest", 0, 0, 0}, {"padtest", 0, 0, 0}, {"tutorialtest", 0, 0, 0}, {"bottest", 0, 0, 0}, {"modetest", 0, 0, 0}, {"progtest", 0, 0, 0}, {"extractiontest", 0, 0, 0}, {"polishtest", 0, 0, 0}, {"experiencetest", 0, 0, 0}, {"ww2", 0, 0, 0}, {"airsupport", 0, 0, 0}, {"gunship", 0, 0, 0}, {"armory", 0, 0, 0}, {"menutest", 0, 0, 0}, {"antiair", 0, 0, 0} };
@@ -88,6 +88,8 @@ int Game::runAllTests() {
     s[60]={"riotevents",0,0,0};s[61]={"riotmovement",0,0,0};
     s[62]={"graphicstest",0,0,0};
     s[63]={"knockout",0,0,0};s[64]={"knockoutcombat",0,0,0};s[65]={"knockoutintegration",0,0,0};
+    s[66]={"christmas",0,0,0};s[67]={"christmasgame",0,0,0};s[68]={"christmasworld",0,0,0};s[69]={"christmasaudio",0,0,0};
+    s[70]={"christmasstructure",0,0,0};
     for (int i = 0; i < NSUITES; i++) {
         long from = logSize();
         logLine("[alltests] running %s", s[i].name);
@@ -148,6 +150,11 @@ int Game::runAllTests() {
             case 63: s[i].rc=runKnockoutTests(*this);break;
             case 64: s[i].rc=runKnockoutCombatTests(*this);break;
             case 65: s[i].rc=runKnockoutIntegrationTests(*this);break;
+            case 66: s[i].rc=runChristmasTests(*this);break;
+            case 67: s[i].rc=runChristmasGameTests(*this);break;
+            case 68: s[i].rc=runChristmasWorldTests(*this);break;
+            case 69: s[i].rc=runChristmasAudioTests();break;
+            case 70: s[i].rc=runChristmasStructureTests(*this);break;
             case 62: s[i].rc=runGraphicsTests();break;
             case 39: s[i].rc=runPlayerRecoveryTests(*this);break;
             case 24: s[i].rc=runWoodenPalaceTests(*this);break;
