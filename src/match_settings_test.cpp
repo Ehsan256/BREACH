@@ -25,6 +25,12 @@ int runMatchSettingsTests(Game&) {
         std::vector<BotSlot> r; for (int i = 0; i < PLAYERS_MAX; i++) { BotSlot b; b.id = nextBotId(r); r.push_back(b); }
         check(nextBotId(r) == -1 && r.front().id == BOT_ID_BASE && botCap(8, 1) == 7 && botCap(2, 1) == 1, "bot ids and caps");
         check(roundPresetValue(roundPresetIndex(0)) == 0 && roundPresetValue(roundPresetIndex(600)) == 600 && freezePresetValue(0) == -1, "presets");
+        Config st; check(st.stamina == STAMINA_DEFAULT && st.staminaScale() == 1.f && !st.staminaNone() && !st.staminaInfinite(), "stamina defaults to a normal tank");
+        st.stamina = 50; check(std::fabs(st.staminaScale() - 2.f) < 1e-5f && Config() != st, "50% stamina drains twice as fast");
+        st.stamina = STAMINA_INFINITE; check(st.staminaInfinite() && st.staminaScale() == 0.f, "infinite stamina is free");
+        st.stamina = STAMINA_NONE; check(st.staminaNone(), "stamina can be disabled");
+        st.stamina = 500; st.clamp(); check(st.stamina == STAMINA_INFINITE, "stamina clamps into range");
+        st.stamina = -4; st.clamp(); check(st.stamina == STAMINA_NONE, "negative stamina clamps to none");
     }
     // ---- live match on a synthetic arena (same fixture style as the offline bot experience test)
     const auto profile = prog::g_prof; const bool dirty = prog::g_profDirty, readOnly = prog::g_profReadOnly;

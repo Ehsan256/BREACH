@@ -138,6 +138,7 @@ void border(HUD& h, UiRect r, const Vec4& color) {
 std::vector<int> uiWeaponList(const UiState& u, const Inventory& inv) {
     std::vector<int> out;
     for (const auto& w : weaponDefs()) {
+        if (isRemovedWeapon(w.weapon)) continue;
         std::string name=weaponName(w.weapon);
         if(!u.search.empty()&&name.find(u.search)==std::string::npos)continue;
         bool owned=ownsWeapon(inv,w.weapon);

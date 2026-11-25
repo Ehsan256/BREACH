@@ -290,6 +290,7 @@ void Game::msApplyDraft() {
     if (d.freezeSeconds != old.freezeSeconds) note("FREEZE TIME");
     if (d.friendlyFire != old.friendlyFire) note(d.friendlyFire ? "FRIENDLY FIRE ON" : "FRIENDLY FIRE OFF");
     if (d.infiniteAmmo != old.infiniteAmmo) note(d.infiniteAmmo ? "INFINITE AMMO ON" : "INFINITE AMMO OFF");
+    if (d.stamina != old.stamina) note(d.stamina <= STAMINA_NONE ? "STAMINA OFF" : d.stamina >= STAMINA_INFINITE ? "INFINITE STAMINA" : ("STAMINA " + std::to_string(d.stamina) + "%").c_str());
     if(d.evolutionGunsPerRotation!=old.evolutionGunsPerRotation)note("EVOLUTION ROTATION SIZE");
     if (d.evolutionChaos != old.evolutionChaos) note(d.evolutionChaos ? "ARENA CHAOS ON" : "ARENA CHAOS OFF");
     if (d.infiniteWarmup != old.infiniteWarmup) note(d.infiniteWarmup ? "INFINITE WARMUP ON" : "INFINITE WARMUP OFF");

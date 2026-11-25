@@ -43,7 +43,10 @@ inline bool worldWarCanUseWeapon(int w, int team) { return w >= worldWarWeapon(t
 enum SignatureWeapon { W_SPECTRE = 10, W_BASTION, W_THUNDER, W_SANDSTORM };
 inline int signatureWeapon(int skin) { return STANDARD_WEAPON_COUNT + (skin >= 0 && skin < SIGNATURE_COUNT ? skin : 0); }
 inline bool isSignatureWeapon(int w) { return w >= STANDARD_WEAPON_COUNT && w < MODERN_WEAPON_COUNT; }
+// Retired weapons: M1911A1, P38, HG-01..06, RV-01, RV-04 and SP-03 Quake. IDs stay reserved so saves and net ids remain valid.
+inline bool isRemovedWeapon(int w) { return w == W_M1911 || w == W_P38 || isArsenalPistol(w) || w == W_ARSENAL_RV_01 || w == W_ARSENAL_RV_04 || w == W_ARSENAL_SP_03; }
 inline bool operatorCanUseWeapon(int w, int skin) {
+    if (isRemovedWeapon(w)) return false;
     return isArsenalWeapon(w) || w == W_RPG || (w >= 0 && w < MODERN_WEAPON_COUNT && (w < STANDARD_WEAPON_COUNT || w == signatureWeapon(skin)));
 }
 inline int nextOperatorWeapon(int w, int dir, int skin) {
