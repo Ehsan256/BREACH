@@ -102,7 +102,7 @@ void Game::sentryNetPump() {
     }
 }
 bool Game::sentryDeploy(int owner,int epoch,int life,int request,const Vec3& pos,float yaw) {
-    if(rocketArenaOn())return false;
+    if(rocketArenaOn()||christmasOn())return false;
     if(!pvpOn()||(net.active()&&!net.isHost())||epoch!=throwEpoch||life!=airLife(owner)||life<=0||request<=0||request>10000000||!finite(pos)||!std::isfinite(yaw))return false;
     const auto* p=pvpm.find(owner);if(!p||!p->alive||!p->present||pvpm.over||length2(p->pos-pos)>3.5f*3.5f||pos.x<bounds.minX||pos.x>bounds.maxX||pos.z<bounds.minZ||pos.z>bounds.maxZ)return false;
     if(circleBlocked(pos.x,pos.z,pos.y,.35f,1.6f,0)||std::fabs(pos.y-groundHeightAt(pos.x,pos.z,.35f,pos.y))>.35f||!lineOfSight(p->pos+Vec3(0,1.5f,0),pos+Vec3(0,1,0)))return false;

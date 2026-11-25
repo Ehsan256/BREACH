@@ -115,7 +115,7 @@ void Game::netPushLocal() {
     net.localArmory=[this](int weapon) {
         int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);
         armory::WeaponConfig c;c.weapon=w;
-        if(huntOn()||worldWarOn()||pvpEvolutionOn()||rocketArenaOn())return c;
+        if(huntOn()||christmasOn()||worldWarOn()||pvpEvolutionOn()||rocketArenaOn())return c;
         const auto& ws=weapons[w];
         c=armoryAppearance(ws,w);
         if(gameMode==MODE_EXTRACTION)for(int slot=armory::MUZZLE;slot<armory::SLOT_COUNT;++slot)c.attachments[slot]=armory::ATT_STOCK;
@@ -124,7 +124,7 @@ void Game::netPushLocal() {
     net.armoryGate=[this](int shooter,const armory::WeaponConfig& c) {
         const auto* peer=net.findById(shooter);if(!peer)return false;
         if(huntOn())return huntWeaponAllowed(shooter,c.weapon)&&netArmoryAllowed(c,ARMORY_NET_EVOLUTION,peer->skin,peer->team,c.weapon);
-        auto policy=rocketArenaOn()?ARMORY_NET_ROCKET_RIOT:juggernautOn()?ARMORY_NET_JUGGERNAUT:worldWarOn()?ARMORY_NET_WW2:pvpEvolutionOn()?ARMORY_NET_EVOLUTION:gameMode==MODE_EXTRACTION?ARMORY_NET_EXTRACTION:ARMORY_NET_MODERN;
+        auto policy=christmasOn()?ARMORY_NET_JUGGERNAUT:rocketArenaOn()?ARMORY_NET_ROCKET_RIOT:juggernautOn()?ARMORY_NET_JUGGERNAUT:worldWarOn()?ARMORY_NET_WW2:pvpEvolutionOn()?ARMORY_NET_EVOLUTION:gameMode==MODE_EXTRACTION?ARMORY_NET_EXTRACTION:ARMORY_NET_MODERN;
         const auto* p=pvpm.find(shooter);
         return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpm.evolutionWeapon(p->evolutionStage):-1);
     };
@@ -560,6 +560,7 @@ void Game::projectToScreen(const Mat4& vp, const Vec3& p, float& x, float& y, bo
 }
 
 void Game::drawNetPlayers() {
+    if(christmasOn())return;
     if (!net.active()&&!gunshipActive()&&!benchActive()) return;
     const RemoteActorView actorView(sceneFrame.vp);
     sceneShader.use();

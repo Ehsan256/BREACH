@@ -16,6 +16,7 @@ int menuArtworkMap(int row,int current) {
     if(row==RID_WW2||row==500+PVP_WW2)return worldWarMapId();
     if(row==RID_HUNT||row==500+PVP_HUNT)return huntDefaultMap();
     if(row==RID_JUGGERNAUT||row==500+PVP_JUGGERNAUT)return menuJuggernautMap();
+    if(row==500+PVP_CHRISTMAS)return christmasMapId();
     if(row==500+PVP_KNOCKOUT)return knockoutMapId();
     if(row==RID_ROCKET_RIOT||row==500+PVP_ROCKET_RIOT)return rocketRiotMapId();
     if(row==RID_EXTRACTION||row==RID_MODE0+MODE_EXTRACTION){extern int extractionMapId();return extractionMapId();}
@@ -71,6 +72,7 @@ void modeObjective(HUD& hud,int row,float x,float y,float size) {
     else if(mode==PVP_DOM) {diamond(12,24,7);diamond(24,24,7);diamond(36,24,7);}
     else if(mode==PVP_SND) {rect(15,18,20,19);line(22,18,22,12);line(22,12,30,9);line(30,9,35,12);hud.rect(x+23*u,y+24*u,4*u,7*u,amber);}
     else if(mode==PVP_KC) {line(12,12,25,12);line(25,12,29,17);line(29,17,29,33);line(29,33,12,33);line(12,33,12,12);rect(15,16,3,3);line(23,27,29,33);line(29,33,38,21);}
+    else if(mode==PVP_CHRISTMAS){diamond(24,17,11);line(24,3,24,44);line(6,18,42,30);line(6,30,42,18);rect(12,36,24,6);}
     else if(mode==PVP_KNOCKOUT) {diamond(24,24,13);rect(4,15,6,18);rect(38,15,6,18);line(16,24,32,24);line(24,16,24,32);}
     else if(mode==PVP_ROCKET_RIOT) {diamond(24,24,18);rect(20,13,8,20);line(20,13,24,7);line(24,7,28,13);line(20,31,16,38);line(28,31,32,38);line(24,35,24,42);}else if(mode==PVP_HP) {diamond(24,24,15);diamond(24,24,8);rect(21,21,6,6);}
     else if(mode==PVP_EVOLUTION) {for(int i=0;i<3;i++){line(12,31-i*8,24,23-i*8);line(24,23-i*8,36,31-i*8);}}
@@ -107,6 +109,7 @@ const char* modeHelp(int mode) {
 
 std::string Game::menuHelp(int id) const {
     if(id==RID_JUGGERNAUT||id==500+PVP_JUGGERNAUT)return "Five-minute relay. Survive as the armored Juggernaut for +1 point each second. Defeat the Juggernaut for +25 and take the armor. Challengers cooperate until the role changes. Highest personal score wins. Any weapon and every gadget are allowed; respawn after two seconds.";
+    if(id==500+PVP_CHRISTMAS)return "A 900-metre frozen valley. Every player takes one turn as a flying nightmare Santa. Cookies run between shelters, throw snowballs to frost Santa\'s vision and reach the warm Christmas house. Escapes +100, shelters +10, Santa eliminations +10. Death sends cookies to the start.";
     if(id==500+PVP_KNOCKOUT)return "Red versus blue in a floodlit stadium. Blast the ball into the enemy goal for five points; enemy kills add one. Five minutes, two-second respawns, bigger rocket jumps, unlimited RPG reserve and ten shared chaos events. Ties enter sudden-death overtime.";
     if(id==RID_ROCKET_RIOT||id==500+PVP_ROCKET_RIOT)return "RPG-7 rockets, fast reloads and unlimited reserve. Most kills after five minutes wins; tied leaders enter sudden death. Shared arena events bring blackout, rocket rain and changing movement rules. Reduced self-damage enables rocket jumps, and blasts destroy wooden cover.";
     if(id>=500&&id<500+PVP_COUNT)return PVP_MODE_DESC[id-500];

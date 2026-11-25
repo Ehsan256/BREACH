@@ -29,6 +29,10 @@ void Game::pvpApplyVitals(float health,float armor,bool feedback,const Vec3& sou
 bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& source,int weapon) {
     if(!pvpOn()||pvpm.over||(net.active()&&!net.isHost())||!std::isfinite(damage)||damage<=0||damage>50000||!finiteSource(source))return false;
     if(knockoutOn()&&knockoutWaiting())return false;
+    if(christmasOn()){
+        const auto* cookie=christmas.find(victim);
+        if(!christmas.fighting()||!cookie||!cookie->connected||cookie->status!=CHRISTMAS_ALIVE||christmas.isSanta(victim)||christmasHouseContains(cookie->pos)||(attacker>=0&&!christmas.isSanta(attacker)))return false;
+    }
     if(rocketArenaOn()&&attacker>=0&&weapon!=RIOT_WEAPON)return false;
     PvpPlayer* target=pvpm.find(victim);
     if(!target||!target->alive||target->health<=0||pvpm.isProtected(victim))return false;
@@ -43,8 +47,8 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         // receives trusted, already-launched grenades and deployed sentries,
         // whose owner may have died before impact.
         if(!shooter||(attacker!=victim&&weapon!=GUNSHIP_WEAPON&&pvpm.sameSide(*shooter,*target)&&!pvpm.friendlyFire))return false;
-        if(!juggernautOn()&&!pvpEvolutionOn()&&weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
-        if(isEvolutionWeapon(weapon)&&!pvpEvolutionOn()&&!juggernautOn())return false;
+        if(!christmasOn()&&!juggernautOn()&&!pvpEvolutionOn()&&weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
+        if(isEvolutionWeapon(weapon)&&!pvpEvolutionOn()&&!juggernautOn()&&!christmasOn())return false;
         if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage))return false;
     }
     if((pvpEvolutionOn()||juggernautOn())&&weapon==W_TRIDENT&&attacker!=victim) {
@@ -140,7 +144,7 @@ bool Game::pvpReadVitals(const char* line) {
 
 void Game::pvpTickVitals(float dt) {
     if(!pvpOn()||!std::isfinite(dt)||dt<=0)return;
-    if(huntOn())return; // Hunt healing is a finite, host-owned class/world resource.
+    if(huntOn()||christmasOn())return; // Hunt healing is a finite, host-owned class/world resource.
     dt=std::min(dt,.1f);
     if(net.active()&&!net.isHost()) {
         if(auto* me=pvpm.find(pvpLocalId()))if(me->life==pvpAppliedLife&&me->life>0&&me->alive) {
@@ -185,7 +189,7 @@ bool Game::pvpPickupVitals(int id,int type,float armor) {
 
 void Game::pvpWorldRequests() {
     if(!pvpOn()||!net.isHost())return;
-    if(huntOn()){net.evModeIn.erase(std::remove_if(net.evModeIn.begin(),net.evModeIn.end(),[](const auto& e){return e.line.rfind("MI R ",0)==0||e.line.rfind("MI H ",0)==0;}),net.evModeIn.end());return;}
+    if(huntOn()||christmasOn()){net.evModeIn.erase(std::remove_if(net.evModeIn.begin(),net.evModeIn.end(),[](const auto& e){return e.line.rfind("MI R ",0)==0||e.line.rfind("MI H ",0)==0;}),net.evModeIn.end());return;}
     for(auto it=net.evModeIn.begin();it!=net.evModeIn.end();) {
         if(it->line.rfind("MI TEAM ",0)==0) {
             std::istringstream in(it->line);std::string mi,kind,extra;int epoch,life,team;

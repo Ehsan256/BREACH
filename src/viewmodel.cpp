@@ -2176,6 +2176,7 @@ void Game::updateViewmodel(float dtIn) {
 
 // ---------------------------------------------------------------- draw
 void Game::drawViewmodel(const Mat4& proj) {
+    if(christmasDrawViewmodel())return;
     viewHandSelect(viewHandSkin());
     if (!vm.extrasBuilt) buildViewmodelExtras();
     if (!vm.poseValid) updateViewmodel(0.0f);

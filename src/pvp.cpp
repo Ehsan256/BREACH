@@ -11,7 +11,7 @@
 #include <map>
 #include <sstream>
 
-const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "THE TRAIN", "THROWING KNIVES", "JUGGERNAUT RELAY", "ROCKET RIOT", "SHOTGUN KNOCKOUT" };
+const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "THE TRAIN", "THROWING KNIVES", "JUGGERNAUT RELAY", "ROCKET RIOT", "SHOTGUN KNOCKOUT", "CHRISTMAS NIGHTMARE" };
 static const char* killMethodLabel(int weapon) {
     if(weapon>=0&&weapon<WEAPON_COUNT)return WEAPON_SHORT[weapon];
     if(weapon==KNIFE_WEAPON)return "THROWN KNIFE";
@@ -37,7 +37,8 @@ const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "KNIVES ONLY - ONE HIT KILLS - RECOVER YOUR BLADES FROM WALLS AND FLOORS - FIRST TO 20",
     "+1 PER SECOND AS JUGGERNAUT - +25 TO TAKE THE ROLE - ALL WEAPONS AND GADGETS - MOST POINTS WINS",
     "RPG-7 ONLY - MOST KILLS IN FIVE MINUTES WINS - SHARED ARENA EVENTS - ROCKET JUMP TO THE ROOFS",
-    "RED VS BLUE - GOALS +5 / KILLS +1 - FIVE MINUTES - RPG STADIUM CHAOS"
+    "RED VS BLUE - GOALS +5 / KILLS +1 - FIVE MINUTES - RPG STADIUM CHAOS",
+    "EVERYONE GETS ONE SANTA TURN - COOKIES RACE TO THE CHRISTMAS HOUSE - MOST POINTS WINS"
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -51,12 +52,13 @@ void pvpRegisterRules(int mapIndex, const PvpRules& r) {
     c.huntAuthored=huntMapFor(mapIndex)!=nullptr;
     if(c.huntAuthored)c.modeMask|=1u<<PVP_HUNT;else c.modeMask&=~(1u<<PVP_HUNT);
     if(!c.trainAuthored)c.modeMask &= ~(1u << PVP_TRAIN);
+    if(!c.christmasAuthored)c.modeMask &= ~(1u << PVP_CHRISTMAS);
     if(!c.knockoutAuthored)c.modeMask &= ~(1u << PVP_KNOCKOUT);
     if(!c.riotAuthored)c.modeMask &= ~(1u << PVP_ROCKET_RIOT);
     // Legacy arenas derive objectives for these modes. Pool Day deliberately
     // supplies a limited mask; its compact original layout has no bomb sites.
-    if(!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&mapIndex!=poolMapId())c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP) | (1u << PVP_KNIVES);
-    if(!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&!c.ffa.empty())c.modeMask|=1u<<PVP_JUGGERNAUT;
+    if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&mapIndex!=poolMapId())c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP) | (1u << PVP_KNIVES);
+    if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&!c.ffa.empty())c.modeMask|=1u<<PVP_JUGGERNAUT;
     else c.modeMask&=~(1u<<PVP_JUGGERNAUT);
     rulesTable()[mapIndex] = c;
 }
@@ -71,7 +73,7 @@ static float dist2d(const Vec3& a, const Vec3& b) { float dx = a.x - b.x, dz = a
 bool pvpValidateRules(const PvpRules& r, std::string& err, const std::function<float(const Vec3&, const Vec3&)>& pathTime) {
     auto T = [&](const Vec3& a, const Vec3& b) { return pathTime ? pathTime(a, b) : dist2d(a, b) / 5.0f; };
     char b[160];
-    if (!(r.modeMask & 3) && !r.riotAuthored && !r.knockoutAuthored) { err = "no TDM / FFA support (every ordinary map must support both)"; return false; }
+    if (!(r.modeMask & 3) && !r.riotAuthored && !r.knockoutAuthored && !r.christmasAuthored) { err = "no TDM / FFA support (every ordinary map must support both)"; return false; }
     if (!r.riotAuthored && (r.team[0].size() < 4 || r.team[1].size() < 4)) { err = "fewer than 4 spawn candidates for a team"; return false; }
     if (r.ffa.size() < 8) { err = "fewer than 8 FFA spawn candidates"; return false; }
     if (r.fallback.empty()) { err = "no fallback spawn list"; return false; }
@@ -495,7 +497,7 @@ bool PvpMatch::knockoutGoal(int team,int scorer) {
 }
 void PvpMatch::checkEnd() {
     if (!active || over || !rules || infiniteWarmup) return;
-    if(mode==PVP_HUNT||mode==PVP_TRAIN)return;
+    if(mode==PVP_HUNT||mode==PVP_TRAIN||mode==PVP_CHRISTMAS)return;
     if(mode==PVP_KNOCKOUT) {
         if(!knockoutParticipants(0)||!knockoutParticipants(1)||timeLeft>0)return;
         if(teamScore[0]==teamScore[1]){riotOvertime=true;return;}
@@ -600,7 +602,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
 std::vector<PvpRespawn> PvpMatch::tick(float dt, const PvpLosFn& los) {
     std::vector<PvpRespawn> out;
     if (!active || over || !rules) return out;
-    if(mode==PVP_HUNT)return out; // Hunt owns its phase clock and never schedules respawns.
+    if(mode==PVP_HUNT||mode==PVP_CHRISTMAS)return out; // Hunt owns its phase clock and never schedules respawns.
     if(!std::isfinite(dt)||dt<0)return out;
     const bool relayClock=mode==PVP_JUGGERNAUT&&juggernautParticipants()>=2;
     const float relayElapsed=relayClock?(infiniteWarmup?dt:std::min(dt,timeLeft)):0;
@@ -899,10 +901,10 @@ bool Game::pvpStart(int mode) {
     pvpm.pl.clear();
     pvpm.evolutionGunsPerRotation=pvpEvolutionGunCount(matchApplied.evolutionGunsPerRotation);
     if(!pvpm.start(*msRulesFor(*r,mode),mode))return false;
-    pvpm.friendlyFire=mode==PVP_KNOCKOUT?false:matchApplied.friendlyFire;pvpm.infiniteWarmup=matchApplied.infiniteWarmup;
+    pvpm.friendlyFire=(mode==PVP_KNOCKOUT||mode==PVP_CHRISTMAS)?false:matchApplied.friendlyFire;pvpm.infiniteWarmup=matchApplied.infiniteWarmup;
     thermalEnabled=false;
     juggernautAppliedEvent=juggernautAppliedEpoch=juggernautSeenEvent=-1;juggernautAnnounce=0;
-    rocketRiotReset();knockoutReset();
+    rocketRiotReset();knockoutReset();christmasReset();
     // A joining client adopts the host's shuffle in its first PV snapshot.
     // Seed zero is only this uninitialized local state, never a hosted round.
     if(net.active()&&!net.isHost())pvpm.evolutionSeed=0;
@@ -937,6 +939,7 @@ bool Game::pvpStart(int mode) {
         net.pvpHealth=true; net.pvpEpoch=pvpm.epoch;
         for(auto& p:net.players()){p.pvpLife=p.ownerLife=0;}
         net.hitGate = [this](int s, int t, float d, bool head, int weapon) {
+            if(christmasOn()&&!christmasCanFire(s))return false;
             if(rocketArenaOn())return false; // Only host-simulated launcher blasts may issue Riot damage.
             if(worldWarOn()) {
                 // Grenade damage enters pvpDamage from the host simulation, never HP.
@@ -959,12 +962,13 @@ bool Game::pvpStart(int mode) {
     pvpSyncT = 0;
     logLine("pvp: %s on %s (limit %d, time %.0fs)", PVP_MODE_NAMES[mode], mapDisplayName((int)mapIndex), mode==PVP_EVOLUTION?pvpm.evolutionStageCount():r->scoreLimit[mode], r->timeLimit[mode]);
     if(mode==PVP_HUNT){huntReset();if(!huntStart()){pvpm.active=false;return false;}}
+    else if(mode==PVP_CHRISTMAS)christmasUpdate(0);
     else if(!net.active()||net.isHost())pvpSpawnLocal();
     if(rocketArenaOn())rocketRiotLoadout();
     return true;
 }
 void Game::pvpStop() {
-    rocketRiotReset();knockoutReset();
+    rocketRiotReset();knockoutReset();christmasReset();
     trainReset();
     huntWorldStop();
     huntNetReset();
@@ -987,6 +991,7 @@ void Game::pvpStop() {
 }
 void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if (!pvpm.active) return;
+    if(christmasOn()&&!christmas.fatal(victim,killer))return;
     PvpKillResult kr = pvpm.kill(killer, victim, head, weapon);
     if (!kr.valid) return;
     const bool botVictim=std::any_of(botRoster.begin(),botRoster.end(),[&](const auto& bot){return bot.id==victim;});
@@ -1018,7 +1023,7 @@ void Game::pvpFeedKill(const std::string& killer, const std::string& victim, int
     if (!hfx.killFeed.empty() && pvpm.teamMode()) { hfx.killFeed.front().kTeam = kTeam; hfx.killFeed.front().vTeam = vTeam; }
 }
 void Game::pvpSpawnLocal() {
-    if(huntOn())return;
+    if(huntOn()||christmasOn())return;
     const PvpPlayer* p = pvpm.find(pvpLocalId());
     if (!p || !pvpm.rules) return;
     PvpRespawn rs = pvpm.spawnNow(pvpLocalId(), [this](const Vec3& a, const Vec3& b) { return lineOfSight(a, b); });
@@ -1043,7 +1048,7 @@ void Game::pvpApplyLocalSpawn() {
 bool Game::pvpLocalMayRespawn() const {
     if(!pvpm.active)return true;
     return !pvpm.over&&pvpGrant&&pvpGrantLife>pvpAppliedLife&&
-        (state!=ST_DEAD||pvpAppliedLife==0||pvpm.mode==PVP_SND||huntOn()||player.deathTimer+.0001f>=((juggernautOn()||rocketArenaOn())?2.f:pvpm.rules->respawnDelay));
+        (state!=ST_DEAD||pvpAppliedLife==0||pvpm.mode==PVP_SND||huntOn()||christmasOn()||player.deathTimer+.0001f>=((juggernautOn()||rocketArenaOn())?2.f:pvpm.rules->respawnDelay));
 }
 void Game::pvpQueueSpawnResend(int id,int life,const std::string& line) {
     if(!net.active()||!net.isHost()||id==pvpLocalId()||life<=0||line.empty())return;
@@ -1083,7 +1088,7 @@ void Game::pvpUpdate(float dt) {
             if(pvpm.epoch>0&&newest.epoch>pvpm.epoch)pvpStart(newest.mode);
             if(newest.seq>pvpSeenSnapshot){
                 pvpSeenSnapshot=newest.seq;pvpm.apply(newest);net.pvpEpoch=pvpm.epoch;
-                for(auto& q:pvpm.pl)if(auto* np=net.findById(q.id)){if(q.id==me&&q.team!=net.myTeam()&&!juggernautOn())msPendingLocalRespawn=true;net.applyPvpTeam(q.id,q.team);np->alive=q.alive;if(q.id!=me)np->pvpLife=q.life;if(np->name!="PLAYER")q.name=np->name;}
+                for(auto& q:pvpm.pl)if(auto* np=net.findById(q.id)){if(q.id==me&&q.team!=net.myTeam()&&!juggernautOn()&&!christmasOn())msPendingLocalRespawn=true;net.applyPvpTeam(q.id,q.team);np->alive=q.alive;if(q.id!=me)np->pvpLife=q.life;if(np->name!="PLAYER")q.name=np->name;}
             }
         }
         // Death is persistent host state, not a one-shot notification. If the
@@ -1124,11 +1129,17 @@ void Game::pvpUpdate(float dt) {
         if(authority)msReserveHumanSlots();
         for (auto& p : net.players()) {
             if (p.local) continue;
+            if(authority&&christmasOn()){
+                if(p.disconnected)continue;
+                // Christmas retains the score/rotation slot of a departed
+                // player. Reclaim that record rather than duplicating it.
+                if(!pvpm.find(p.id))for(auto& q:pvpm.pl)if(q.id==p.id){q.present=q.connected=true;break;}
+            }
             if (authority && !pvpm.find(p.id)) pvpm.addPlayer(p.id, p.team, p.name);
             PvpPlayer* q = pvpm.find(p.id);
             if (!q) continue;
             q->name=p.name;
-            if((juggernautOn()||rocketArenaOn())&&authority)q->connected=!p.disconnected;
+            if((juggernautOn()||rocketArenaOn()||christmasOn())&&authority)q->connected=!p.disconnected;
             // A respawn grant may arrive before the peer publishes its new
             // body. Preserve the assignment in every mode until movement
             // acknowledges this life, including ordinary TDM/FFA respawns.
@@ -1137,7 +1148,7 @@ void Game::pvpUpdate(float dt) {
             if(!pvpm.over&&!authority&&p.pvpLife==q->life){q->shots=p.shots;q->hits=p.hits;q->headshots=p.headshots;}
             if (authority) {
                 if(!pvpm.over)pvpm.setStats(p.id, p.shots, p.hits, p.headshots);
-                if(q->life==0&&!pvpm.over&&!huntOn()) {
+                if(q->life==0&&!pvpm.over&&!huntOn()&&!christmasOn()) {
                     const auto rs=pvpm.spawnNow(p.id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
                     p.pvpLife=q->life;p.alive=true;p.health=100;
                     if(rs.spawn.index>=0) {
@@ -1155,11 +1166,12 @@ void Game::pvpUpdate(float dt) {
             std::none_of(botRoster.begin(),botRoster.end(),[&](const auto& bot){return bot.id==q.id;}))pvpm.removePlayer(q.id);
     }
     if(huntOn())huntUpdate(dt);
+    if(christmasOn())christmasUpdate(dt);
     if (authority) {
         if(juggernautOn())juggernautUpdate(0);
         pvpWorldRequests();pvpTickVitals(dt);
-        if(!huntOn())updatePvpBots(dt);
-        if (!huntOn()&&state == ST_DEAD && !pvpGrant) { const PvpPlayer* lp = pvpm.find(me); if (lp && lp->alive) pvpHandleKill(-1, me, false); }
+        if(!huntOn()&&!christmasOn())updatePvpBots(dt);
+        if (!huntOn()&&!christmasOn()&&state == ST_DEAD && !pvpGrant) { const PvpPlayer* lp = pvpm.find(me); if (lp && lp->alive) pvpHandleKill(-1, me, false); }
         auto los = [this](const Vec3& a, const Vec3& b) { return lineOfSight(a, b); };
         std::vector<PvpRespawn> rs = pvpm.tick(dt, los);
         for (auto& r : rs) {
@@ -1211,7 +1223,7 @@ void Game::pvpUpdate(float dt) {
         pvpTickVitals(dt);
         if(trainOn())trainUpdate(dt);
         pvpm.t += dt;                                          // client clock runs between snapshots
-        if (!trainOn() && (!juggernautOn()||pvpm.juggernautId>0) && (!rocketArenaOn()||!pvpm.riotWaiting) && pvpm.timeLeft > 0 && !pvpm.over) pvpm.timeLeft = std::max(0.0f, pvpm.timeLeft - dt);
+        if (!christmasOn() && !trainOn() && (!juggernautOn()||pvpm.juggernautId>0) && (!rocketArenaOn()||!pvpm.riotWaiting) && pvpm.timeLeft > 0 && !pvpm.over) pvpm.timeLeft = std::max(0.0f, pvpm.timeLeft - dt);
         // Rocket Riot has no capture-zone timer; its event clock is synchronized separately.
     }
     // Future-match grants can beat an unreliable initial snapshot. Keep them
@@ -1224,7 +1236,7 @@ void Game::pvpUpdate(float dt) {
             if(pvpm.epoch>0&&s.epoch>pvpm.epoch){pvpStart(s.mode);}
             if((pvpm.epoch==0 || s.epoch==pvpm.epoch) && s.seq>pvpSeenSnapshot) {
                 pvpSeenSnapshot=s.seq;pvpm.apply(s);net.pvpEpoch=pvpm.epoch;
-                for(auto& q:pvpm.pl)if(auto* np=net.findById(q.id)){if(q.id==me&&q.team!=net.myTeam()&&!juggernautOn())msPendingLocalRespawn=true;net.applyPvpTeam(q.id,q.team);np->alive=q.alive;if(q.id!=me)np->pvpLife=q.life;if(np->name!="PLAYER")q.name=np->name;}
+                for(auto& q:pvpm.pl)if(auto* np=net.findById(q.id)){if(q.id==me&&q.team!=net.myTeam()&&!juggernautOn()&&!christmasOn())msPendingLocalRespawn=true;net.applyPvpTeam(q.id,q.team);np->alive=q.alive;if(q.id!=me)np->pvpLife=q.life;if(np->name!="PLAYER")q.name=np->name;}
             }
         }
         else if (!authority && pvpDecodeSpawn(ln.c_str(), id, sp, pr,&ep,&life)) {
@@ -1236,7 +1248,7 @@ void Game::pvpUpdate(float dt) {
                 const auto* local=pvpm.find(me);
                 if(local&&(life<local->life||(life==local->life&&!local->alive)))continue;
                 if(pvpAppliedLife>0&&state!=ST_DEAD&&pvpm.mode!=PVP_SND&&local&&local->life<life){if(pendingEpoch.size()<64)pendingEpoch.push_back(ln);continue;}
-                if(pvpAppliedLife>0&&state!=ST_DEAD&&pvpm.mode!=PVP_SND&&!msPendingLocalRespawn) {
+                if(pvpAppliedLife>0&&state!=ST_DEAD&&pvpm.mode!=PVP_SND&&!christmasOn()&&!msPendingLocalRespawn) {
                     pvpApplyingVitals=true;killPlayer();pvpApplyingVitals=false;
                 }
                 pvpSpawn=sp;pvpGrant=true;pvpGrantLife=life;
@@ -1262,6 +1274,7 @@ void Game::pvpUpdate(float dt) {
     // Spawn assignments are applied before health messages, even when UDP reordered them.
     if(state==ST_DEAD&&pvpLocalMayRespawn())respawnPlayer();
     if(!authority)for(auto& ln:net.evPvp) {
+        if(ln.rfind("CX ",0)==0){int ep=0;sscanf(ln.c_str(),"CX %d",&ep);if(ep>pvpm.epoch){if(pendingEpoch.size()<96)pendingEpoch.push_back(ln);}else christmasRead(ln);continue;}
         if(ln.rfind("ER ",0)==0||ln.rfind("ED ",0)==0||ln.rfind("EC ",0)==0||ln.rfind("REVT ",0)==0||ln.rfind("KO ",0)==0||ln.rfind("EVR ",0)==0) {
             int epoch=0;char kind=0;
             if(ln.rfind("EC ",0)==0)sscanf(ln.c_str(),"EC %d",&epoch);
@@ -1293,6 +1306,7 @@ void Game::pvpUpdate(float dt) {
             } else pvpDroneRead(ln.c_str());
         }
     }
+    if(christmasOn())christmasReconcile();
     if(juggernautOn())juggernautUpdate(0);
     evoDecoyUpdate(dt);evolutionChaosUpdate(dt);rocketRiotEventsUpdate(dt);knockoutUpdate(dt);evoReplayUpdate(dt);evoRivalryUpdate(dt);
     pvpTeamworkUpdate(dt);
