@@ -11,6 +11,8 @@ constexpr unsigned char breachedFlags=CF_NO_PLAYER|CF_NO_BULLET|CF_NO_VISION|CF_
 }
 
 void Game::structureBuild() {
+    christmasStructureBuild();
+    if(mapIndex==christmasMapId()){palaceStructures=PalaceStructures();return;}
     unsigned generation=palaceStructures.generation+1;palaceStructures=PalaceStructures();
     palaceStructures.generation=generation;palaceStructures.map=mapIndex;palaceStructures.epoch=throwEpoch;
     if(!palaceOn())return;
@@ -20,6 +22,13 @@ void Game::structureBuild() {
     }
 }
 void Game::structureReset() {
+    if(mapIndex==christmasMapId()){
+        // A delayed throwable epoch update may follow an already committed
+        // Christmas role/cover snapshot. Only the role generation can restore
+        // its buildings; transport housekeeping must not repair live holes.
+        if(christmasStructures.epoch!=christmas.epoch||christmasStructures.turn!=christmas.turn)christmasStructureReset();
+        return;
+    }
     if(!palaceOn()){palaceStructures.items.clear();palaceStructures.map=mapIndex;return;}
     if(palaceStructures.map!=mapIndex||palaceStructures.items.size()!=palaceStructureLayout().size())return;
     palaceStructures.epoch=throwEpoch;palaceStructures.shooters.clear();palaceStructures.request=0;
@@ -34,6 +43,7 @@ void Game::structureReset() {
     palaceStructures.navDelay=0;
 }
 int Game::structureRay(const Vec3& origin,const Vec3& direction,float range,float& distance) const {
+    if(mapIndex==christmasMapId())return christmasStructureRay(origin,direction,range,distance);
     distance=range;if(!palaceOn()||!finitePoint(origin)||!finitePoint(direction)||!std::isfinite(range)||range<=0)return -1;
     int found=-1;const auto& defs=palaceStructureLayout();
     for(size_t i=0;i<palaceStructures.items.size()&&i<defs.size();i++) {
@@ -44,6 +54,7 @@ int Game::structureRay(const Vec3& origin,const Vec3& direction,float range,floa
     return found;
 }
 void Game::structureApply(int index,float health,int sequence,bool effects) {
+    if(mapIndex==christmasMapId()){if(sequence>0)christmasStructureApply(index,health,(unsigned)sequence,effects);return;}
     if(!palaceOn()||index<0||index>=(int)palaceStructures.items.size()||!std::isfinite(health))return;
     auto& piece=palaceStructures.items[index];const auto& def=palaceStructureLayout()[index];
     if(sequence<=piece.seq||health>piece.health+.01f||health<0||health>def.health)return;
@@ -76,12 +87,14 @@ void Game::structureApply(int index,float health,int sequence,bool effects) {
     }
 }
 bool Game::structureDamage(int index,float damage,const Vec3& source) {
+    if(mapIndex==christmasMapId())return christmasStructureDamage(index,damage,source);
     if(!palaceOn()||(net.active()&&!net.isHost())||(pvpOn()&&pvpm.over)||!finitePoint(source)||
        !std::isfinite(damage)||damage<=0||damage>25000||index<0||index>=(int)palaceStructures.items.size())return false;
     auto& piece=palaceStructures.items[index];if(piece.stage==2)return false;
     structureApply(index,std::max(0.f,piece.health-damage),piece.seq+1,true);return true;
 }
 bool Game::structureShot(int owner,int life,int request,int index,int weapon,const Vec3& origin,const Vec3& direction) {
+    if(mapIndex==christmasMapId())return christmasStructureShot(owner,life,request,index,weapon,origin,direction);
     if(!palaceOn()||(net.active()&&!net.isHost())||state==ST_MENU||(pvpOn()&&pvpm.over)||
        weapon<0||weapon>=WEAPON_COUNT||WEAPONS[weapon].kind!=0||index<0||index>=(int)palaceStructures.items.size()||
        life<=0||life!=airLife(owner)||request<=0||request>10000000||!finitePoint(origin)||!finitePoint(direction)||
@@ -118,6 +131,7 @@ bool Game::structureShot(int owner,int life,int request,int index,int weapon,con
     bool changed=structureDamage(index,damage,origin);if(changed)structureSync(true);return changed;
 }
 bool Game::structureShoot(int index,int weapon,const Vec3& origin,const Vec3& direction) {
+    if(mapIndex==christmasMapId())return christmasStructureShoot(index,weapon,origin,direction);
     if(!palaceOn())return false;const int request=++palaceStructures.request,owner=gunshipLocalId();
     if(net.active()&&!net.isHost()) {
         std::ostringstream out;out<<std::fixed<<std::setprecision(5)<<"DR "<<throwEpoch<<' '<<airLife(owner)<<' '<<request<<' '<<index<<' '<<weapon<<' '
@@ -127,6 +141,7 @@ bool Game::structureShoot(int index,int weapon,const Vec3& origin,const Vec3& di
     return structureShot(owner,airLife(owner),request,index,weapon,origin,direction);
 }
 void Game::structureBlast(const Vec3& pos,float radius,float damage,int owner,int weapon) {
+    if(mapIndex==christmasMapId()){christmasStructureBlast(pos,radius,damage,owner,weapon);return;}
     if(!palaceOn()||(net.active()&&!net.isHost())||(pvpOn()&&pvpm.over)||!finitePoint(pos)||
        !std::isfinite(radius+damage)||radius<=0||radius>40||damage<=0||damage>10000)return;
     const float multiplier=weapon==AIR_WEAPON?10.f:weapon==GUNSHIP_WEAPON?4.f:2.1f;
@@ -145,6 +160,7 @@ void Game::structureBlast(const Vec3& pos,float radius,float damage,int owner,in
     (void)owner;
 }
 void Game::structureUpdate(float dt) {
+    if(mapIndex==christmasMapId()){christmasStructureUpdate(dt);return;}
     if(!palaceOn()||!std::isfinite(dt)||dt<0)return;
     dt=std::min(dt,.1f);palaceStructures.sync+=dt;palaceStructures.baseline+=dt;
     for(auto& p:palaceStructures.items)p.hitFlash=std::max(0.f,p.hitFlash-dt);
@@ -159,6 +175,7 @@ void Game::structureUpdate(float dt) {
     if(net.isHost())structureSync(false,palaceStructures.baseline>=2.f);
 }
 void Game::structureSync(bool reliable,bool full) {
+    if(mapIndex==christmasMapId()){christmasStructureSync(reliable,full);return;}
     if(!palaceOn()||!net.active()||!net.isHost()||(!reliable&&!full&&palaceStructures.sync<.1f))return;
     palaceStructures.sync=0;if(full)palaceStructures.baseline=0;
     std::vector<int> pending;for(size_t i=0;i<palaceStructures.items.size();i++) {
@@ -172,6 +189,7 @@ void Game::structureSync(bool reliable,bool full) {
     }
 }
 bool Game::structureRead(int sender,const std::string& line) {
+    if(mapIndex==christmasMapId())return christmasStructureRead(sender,line);
     if(!palaceOn()||!net.active()||line.size()>700)return false;
     std::istringstream in(line);std::string tag,extra;int epoch;
     if(!(in>>tag>>epoch)||epoch!=throwEpoch)return false;

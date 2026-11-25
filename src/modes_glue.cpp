@@ -83,6 +83,7 @@ void Game::modesHostHit(const ModeHit& h) {
 }
 
 void Game::modesUpdate(float dt, bool authority) {
+    if(christmasOn()){net.evModeIn.clear();return;}
     if (huntOn()||!pvpm.active) return;
     ModeState& ms = pvpm.ms;
     int me = pvpLocalId();
@@ -326,6 +327,7 @@ void Game::modesMinimap(float mx, float my, float msz, float span, float padX, f
 
 // ------------------------------------------------------------------------------------------------------------------ world markers
 void Game::modesDrawWorld() {
+    if(christmasOn()){net.evModeIn.clear();return;}
     if (huntOn()||!pvpm.active) return;
     const ModeState& ms = pvpm.ms;
     int me = pvpLocalId();

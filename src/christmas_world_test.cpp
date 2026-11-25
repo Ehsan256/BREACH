@@ -1,0 +1,88 @@
+#include "game.h"
+#include "level_christmas.h"
+#include "mapdef.h"
+#include "level_kit.h"
+#include "christmas_structure.h"
+#include <cmath>
+#include <memory>
+extern size_t g_kitLastIndices;
+
+int runChristmasWorldTests(Game&){
+    int passed=0,failed=0;
+    auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[christmasworld] %s %s",ok?"PASS":"FAIL",name);};
+    auto fixture=std::make_unique<Game>();auto& g=*fixture;g.mute=true;
+    const auto* d=mapDefByKey("christmas_valley");
+    check("dedicated winter valley registered without replacing existing map ids",d&&d->id==30&&std::string(mapDef(29).key)=="knockout_stadium");
+    if(!d)return failed;
+    check("journey is thirty percent larger with three-hundred by1170 metre bounds",d->bounds.maxX-d->bounds.minX==300&&d->bounds.maxZ-d->bounds.minZ==1170);
+    const auto* r=pvpRulesForMap(d->id);std::string error;
+    check("authored Christmas rules validate",r&&r->christmasAuthored&&pvpValidateRules(*r,error));
+    if(!error.empty())logLine("[christmasworld] rules: %s",error.c_str());
+    bool isolated=r!=nullptr;for(int m=0;m<PVP_COUNT;m++)isolated&=r&&r->supports(m)==(m==PVP_CHRISTMAS);
+    check("valley only permits the dedicated PvP objective",isolated);
+    g.mapIndex=d->id;g.buildLevel();
+    bool valid=true;for(const auto& b:g.colliders)valid&=std::isfinite(b.mn.x+b.mn.y+b.mn.z+b.mx.x+b.mx.y+b.mx.z)&&b.mn.x<b.mx.x&&b.mn.y<b.mx.y&&b.mn.z<b.mx.z;
+    check("all physical collision boxes finite with positive extents",valid);
+    check("enormous map avoids allocating the generic half-metre navigation grid",!g.nav.ready());
+    bool spawns=true;for(const auto& p:d->ffaSpawns)spawns&=!g.circleBlocked(p.x,p.z,p.y,.34f,1.8f,.45f)&&p.z<christmasZ(-410);
+    check("all sixteen start positions have capsule clearance and return to the beginning",spawns&&d->ffaSpawns.size()==16);
+    check("five shelter checkpoints use the same expanded coordinate contract",christmasShelters().size()==5&&christmasShelters().front().z==christmasZ(-300)&&christmasShelters().back().z==christmasZ(300));
+    for(int i=0;i<(int)christmasShelters().size();i++){
+        const Vec3 p=christmasShelters()[i];char label[180];
+        snprintf(label,sizeof label,"shelter %d has grounded body clearance and real overhead ballistic cover",i+1);
+        check(label,!g.circleBlocked(p.x,p.z,0,.34f,1.8f,.45f)&&!g.lineOfSight(p+Vec3(0,32,0),p+Vec3(0,1,0)));
+        bool pile=false;for(auto q:christmasSnowPiles())if(length(q-p)<9&&!g.circleBlocked(q.x,q.z,0,.34f,1.8f,.45f))pile=true;
+        snprintf(label,sizeof label,"shelter %d has accessible visible snowball replenishment within nine metres",i+1);check(label,pile);
+    }
+    // Trace directly across the authored snow surface at every representative
+    // roof joint. Neither endpoint reaches the old flat ceiling below, so a
+    // misplaced or separated stepped collision slab cannot hide the failure.
+    bool roofSeams=true;const Vec3 logging=CHRISTMAS_SHELTERS[0];
+    const float roofHalf=9.5f,rise=6.2f*.47f;
+    for(int i=1;i<16;i++){
+        float x=-roofHalf+i*(19.f/16.f);const float y=6.2f+rise*(1-std::fabs(x)/roofHalf)+.15f;
+        const Vec3 seam=logging+Vec3(x,y,3.17f);
+        roofSeams&=!g.lineOfSight(seam+Vec3(-.8f,.42f,-.6f),seam+Vec3(.8f,-.42f,.6f));
+    }
+    check("pristine sloped roof cells block oblique rays across every sampled width seam",roofSeams);
+    roofSeams=true;for(int i=3;i<25;i++){
+        const float z=-christmasZ(13)+i*(christmasZ(26)/28.f),x=2.17f;
+        const Vec3 seam=logging+Vec3(x,6.2f+rise*(1-std::fabs(x)/roofHalf)+.15f,z);
+        roofSeams&=!g.lineOfSight(seam+Vec3(-.1f,.35f,-.8f),seam+Vec3(.1f,-.35f,.8f));
+    }
+    check("pristine sloped roof cells block oblique rays across every sampled length seam",roofSeams);
+    Vec3 body=christmasRoute().front();float travelled=0;bool route=true;
+    for(size_t i=1;i<christmasRoute().size();i++){
+        const Vec3 target=christmasRoute()[i];int steps=0;
+        while(length(Vec3(target.x-body.x,0,target.z-body.z))>.13f&&steps++<2000){
+            Vec3 delta=target-body;delta.y=0;const float distance=length(delta);delta=delta/std::max(.001f,distance)*std::min(.18f,distance);
+            const Vec3 before=body;g.moveCircle(body,.34f,delta,1.8f,.45f);travelled+=length(body-before);
+            if(length(body-before)<.004f){route=false;logLine("[christmasworld] route blocked segment=%zu at=(%.2f,%.2f,%.2f) target=(%.2f,%.2f,%.2f)",i,body.x,body.y,body.z,target.x,target.y,target.z);break;}
+        }
+        if(steps>=2000||!route){route=false;break;}
+    }
+    check("real player capsule traverses over1100m through all shelters into the final house",route&&christmasInsideHouse(body)&&travelled>1100);
+    check("the arrival house blocks real overhead fire",!g.lineOfSight(christmasStretchZ({0,35,426}),christmasStretchZ({0,1,426})));
+    check("the warm house has a clear walk-in doorway",g.lineOfSight(christmasStretchZ({0,1,405}),christmasStretchZ({0,1,426}))&&!g.circleBlocked(0,christmasZ(426),0,.34f,1.8f,.45f));
+    check("open crossing remains vulnerable to the flying hunter",g.lineOfSight(christmasStretchZ({0,32,-225}),christmasStretchZ({0,1,-225})));
+    check("safe interior volume rejects old house and outside coordinates",christmasInsideHouse(christmasStretchZ({0,0,426}))&&!christmasInsideHouse({0,0,426})&&!christmasInsideHouse(christmasStretchZ({0,0,413}))&&!christmasInsideHouse(christmasStretchZ({13,0,426}))&&!christmasInsideHouse(christmasStretchZ({0,24,426})));
+    bool contained=true;for(int side:{-1,1}){
+        Vec3 x(side*145.f,0,0),z(0,0,side*christmasZ(445.f));
+        for(int i=0;i<70;i++){g.moveCircle(x,.34f,{side*.2f,0,0},1.8f,.45f);g.moveCircle(z,.34f,{0,0,side*.2f},1.8f,.45f);}
+        contained&=std::fabs(x.x)<150&&std::fabs(z.z)<CHRISTMAS_WORLD_HALF_Z;
+    }
+    check("snowbank perimeter keeps grounded players in the map",contained);
+    bool chunks=g_levelChunks.size()>30;for(const auto& c:g_levelChunks)chunks&=std::fabs(c.mn.x)<10000&&std::fabs(c.mx.z)<10000;
+    check("warm point lighting and finite spatial chunk bounds are actually built",g.lamps.size()>=12&&chunks);
+    // GPU upload is intentionally absent in headless mode; use the author's
+    // actual CPU index count instead of empty GPU mesh handles.
+    size_t triangles=g_kitLastIndices/3;const auto& defs=christmasStructureLayout();
+    for(const auto& d:defs)for(const auto& s:d.surfaces)triangles+=s.mesh.indices.size()/3;
+    bool districts=christmasDistricts().size()==6;for(auto p:christmasDistricts())districts&=!g.circleBlocked(p.x,p.z,p.y,.34f,1.8f,.45f);
+    check("six new usable districts have grounded player clearance",districts);
+    bool sanctuary=true;for(const auto& d:defs)if(d.bounds.mx.x>-12&&d.bounds.mn.x<12&&d.bounds.mx.z>christmasZ(414)&&d.bounds.mn.z<christmasZ(440))sanctuary=false;
+    check("the final warm house has no dynamic destruction cells",sanctuary&&!defs.empty());
+    logLine("[christmasworld] world metrics: %zu colliders, %zu cells, %zu lights, %zu chunks, %zu total authored triangles, route %.1fm",g.colliders.size(),defs.size(),g.lamps.size(),g_levelChunks.size(),triangles,travelled);
+    check("static plus dynamic geometry stays under two million triangles and bounded cells",triangles>20000&&triangles<2000000&&defs.size()<=CHRISTMAS_STRUCTURE_LIMIT&&g.colliders.size()<CHRISTMAS_STRUCTURE_LIMIT+1800);
+    logLine("[christmasworld] %d pass, %d fail",passed,failed);return failed;
+}

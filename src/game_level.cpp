@@ -74,17 +74,21 @@ void Game::buildLevel() {
     terrainBakeContactAO(gfxQuality,colliders);
     weatherPrepare(mapIndex,gfxQuality);
     prepareEnvironmentProbe(mapIndex,gfxQuality,skyShader,sunDir,skyNight,ambient);
+    std::vector<bool> materialUsed(MAT_COUNT,false);
+    for(int id=0;id<MAT_COUNT;id++)materialUsed[id]=levelMeshes[id].indexCount>0;
+    if(mapIndex==christmasMapId())for(const auto& cell:christmasStructureLayout())for(const auto& surface:cell.surfaces)
+        if(surface.material>=0&&surface.material<MAT_COUNT&&!surface.mesh.indices.empty())materialUsed[surface.material]=true;
     if(glGenVertexArrays)for(int id=MAT_DESERT_SAND;id<MAT_COUNT;id++) {
-        if(!levelMeshes[id].indexCount)matMaps[id].destroy();
+        if(!materialUsed[id])matMaps[id].destroy();
         else if(!matMaps[id].physical&&!loadScannedMaterial(id,gfxQuality,matMaps[id]))
             throw std::runtime_error(std::string("Missing required scanned material: ")+materialDesc(id).name);
     }
-    if(glGenVertexArrays)for(int id=MAT_DESERT_SAND;id<MAT_COUNT;id++)if(levelMeshes[id].indexCount) {
+    if(glGenVertexArrays)for(int id=MAT_DESERT_SAND;id<MAT_COUNT;id++)if(materialUsed[id]) {
         physicalSceneShader(0);physicalSceneShader(1);break;
     }
     g_buildBallisticHook=std::move(previousHook);
     buildCollisionGrid();
-    buildNavGrid();
+    if(mapIndex==christmasMapId())nav=NavGrid();else buildNavGrid(); // Christmas uses authored route steering, not a million-cell arena grid.
     ballisticWorld=std::move(pendingBallistics);
     // graphics overhaul (Phase 0): load-time + resource accounting and a spawn marker the capture scripts can read
     QueryPerformanceCounter(&t1);

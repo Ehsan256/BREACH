@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <cctype>
 #include <cctype>
+#include <sstream>
 
 void logLine(const char* fmt, ...);
 
@@ -1300,6 +1301,14 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         logLine("net: %s", kickedText.c_str());
         return;
     }
+    if(line[0]=='C' && line[1] && line[2]==' ' && strchr("RDBQ",line[1])) {
+        NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
+        const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
+        const bool request=line[1]=='R'||line[1]=='Q';
+        if(strlen(line)<=700&&evThrowable.size()<256&&((m_role==NET_HOST&&sender&&request)||(m_role==NET_CLIENT&&hostSource&&!request)))
+            evThrowable.push_back({sender?sender->id:0,line});
+        return;
+    }
     if(line[0]=='Q' && line[1] && line[2]==' ' && strchr("RS",line[1])) {
         NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
         const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
@@ -1455,7 +1464,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             return;
         }
     }
-    if ((strncmp(line,"ER ",3)==0 || strncmp(line,"ED ",3)==0 || strncmp(line,"EC ",3)==0 || strncmp(line,"REVT ",5)==0 || strncmp(line,"KO ",3)==0 || strncmp(line,"EVR ",4)==0 || strncmp(line,"SQP ",4)==0 || strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line,"PR ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0 || strncmp(line, "PX ", 3) == 0) && m_role == NET_CLIENT) {
+    if ((strncmp(line,"ER ",3)==0 || strncmp(line,"ED ",3)==0 || strncmp(line,"EC ",3)==0 || strncmp(line,"REVT ",5)==0 || strncmp(line,"CX ",3)==0 || strncmp(line,"KO ",3)==0 || strncmp(line,"EVR ",4)==0 || strncmp(line,"SQP ",4)==0 || strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line,"PR ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0 || strncmp(line, "PX ", 3) == 0) && m_role == NET_CLIENT) {
         if(!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port||strlen(line)>1000)return;
         // Both the reliable rematch command and its repeated state snapshot
         // can cause a map build. Refuse missing assets before queuing either.
@@ -1675,13 +1684,27 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     }
     if (strncmp(line, "HP ", 3) == 0 && m_role == NET_HOST) {
         if(huntActive)return; // Hunt resolves authenticated shot intents against host collision and ammo.
-        int shooter = 0, target = 0, head = 0,ep=0,sl=0,tl=0,cleave=0,weapon=-1;char token[29]={},trailing=0;
+        int shooter = 0, target = 0, head = 0,ep=0,sl=0,tl=0,cleave=0,weapon=-1,consumed=0;char token[29]={};
         float dmg = 0;
         armory::WeaponConfig config;
-        int fields=sscanf(line, "HP %d %d %f %d %d %d %d %d %d %28s %c", &shooter, &target, &dmg, &head,&ep,&sl,&tl,&cleave,&weapon,token,&trailing);
+        int fields=sscanf(line, "HP %d %d %f %d %d %d %d %d %d %28s%n", &shooter, &target, &dmg, &head,&ep,&sl,&tl,&cleave,&weapon,token,&consumed);
         if(fields!=10 || cleave<0 || cleave>1 || (weapon < -2 && weapon != KNIFE_WEAPON) || weapon >= WEAPON_COUNT || head<0 || head>1 || (cleave&&weapon!=4)||
            !netArmoryDecode(token,config)||(weapon>=0&&config.weapon!=weapon))return;
         if(!std::isfinite(dmg)||dmg<=0||dmg>50000)return;
+        // The reliable hit can precede the next 20 Hz movement report. Carry
+        // aim at fire while retaining host-owned position, identity and life.
+        // Legacy reports omit both angles; partial or extra fields are invalid.
+        float shotYaw=0,shotPitch=0;bool hasShotAim=false;std::istringstream aim(line+consumed);aim>>std::ws;
+        if(!aim.eof()){
+            std::string extra;hasShotAim=true;
+            if(!(aim>>shotYaw>>shotPitch)||(aim>>extra)||!std::isfinite(shotYaw)||!std::isfinite(shotPitch)||
+               std::fabs(shotYaw)>3.141603f||std::fabs(shotPitch)>1.570807f)return;
+        }
+        auto acceptsShotAim=[&](NetPlayer* sp,NetPlayer* tp){
+            if(!hasShotAim||!sp)return lagCompAccept(sp,tp,now);
+            NetPlayer fired=*sp;fired.yaw=shotYaw;fired.pitch=shotPitch;
+            return lagCompAccept(&fired,tp,now);
+        };
         if(from.sin_family){
             NetPlayer* sender=findByAddr(from);auto* victim=find(target);
             if(!sender||sender->id!=shooter||!sender->alive||!victim||ep!=pvpEpoch||sl!=sender->pvpLife||tl!=victim->pvpLife||
@@ -1697,7 +1720,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             if(ep!=pvpEpoch||!sp||!tp||sl!=sp->pvpLife||tl!=tp->pvpLife||!sp->alive||!tp->alive)return;
             if(cleave || weapon==4) {
                 if(!katanaAccept(sp,tp,dmg,head!=0,cleave!=0,now))return;
-            } else if(from.sin_family && weapon!=KNIFE_WEAPON && !lagCompAccept(sp,tp,now))return;
+            } else if(from.sin_family && weapon!=KNIFE_WEAPON && !acceptsShotAim(sp,tp))return;
         } else if(cleave||weapon==4) {
             if(!katanaAccept(find(shooter),find(target),dmg,head!=0,cleave!=0,now))return;
         }
@@ -1721,7 +1744,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         NetPlayer* tp = find(target);
         NetPlayer* sp = find(shooter);
         if (!tp || !tp->alive) return;
-        if (!cleave&&weapon!=4&&weapon!=KNIFE_WEAPON&&!lagCompAccept(sp, tp, now)) return;      // firearm aim plausibility; katana uses its area cone above
+        if (!cleave&&weapon!=4&&weapon!=KNIFE_WEAPON&&!acceptsShotAim(sp,tp)) return;      // firearm aim plausibility; katana uses its area cone above
         if (sp && sp->team == tp->team && !m_ffa) return;
         tp->health -= dmg;
         if (tp->health <= 0.0f) {
@@ -1964,8 +1987,10 @@ void Net::hitPlayer(int targetId, float dmg, bool head, bool cleave, int weapon)
     const auto config=localArmoryConfig(cleave?4:weapon);
     if(weapon==-1)weapon=config.weapon;
     const auto token=netArmoryEncode(config);
-    char msg[160];
-    snprintf(msg, sizeof(msg), "HP %d %d %.1f %d %d %d %d %d %d %s", m_id, targetId, dmg, head ? 1 : 0,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,find(targetId)?find(targetId)->pvpLife:0,cleave?1:0,weapon,token.c_str());
+    if(!std::isfinite(m_local[3])||!std::isfinite(m_local[4])||std::fabs(m_local[4])>1.570807f)return;
+    const float shotYaw=std::remainder(m_local[3],6.28318530718f);
+    char msg[192];
+    snprintf(msg, sizeof(msg), "HP %d %d %.1f %d %d %d %d %d %d %s %.6f %.6f", m_id, targetId, dmg, head ? 1 : 0,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,find(targetId)?find(targetId)->pvpLife:0,cleave?1:0,weapon,token.c_str(),shotYaw,m_local[4]);
     if (m_role == NET_CLIENT) {
         sendRel(m_hostAddr, msg);
     } else if (m_role == NET_HOST) {

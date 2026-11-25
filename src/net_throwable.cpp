@@ -38,10 +38,13 @@ bool deferredAirKey(const std::string& line,DeferredAirKey& key) {
 }
 
 // Client requests share the authenticated throwable transport; snapshots are host-owned.
+int Net::reliablePendingMax() const {
+    int pending=0;for(const auto& peer:m_rel)pending=std::max(pending,peer.tx.pending());return pending;
+}
 void Net::sendThrowable(const std::string& line,bool reliable,int recipient) {
     if(!active() || line.size()>700)return;
     if(!isHost()) {
-        if(line.compare(0,3,"TR ")==0||line.compare(0,3,"GR ")==0||line.compare(0,3,"WR ")==0||line.compare(0,3,"DR ")==0)sendRel(m_hostAddr,line);
+        if(line.compare(0,3,"TR ")==0||line.compare(0,3,"GR ")==0||line.compare(0,3,"WR ")==0||line.compare(0,3,"DR ")==0||line.compare(0,3,"CR ")==0||line.compare(0,3,"CQ ")==0)sendRel(m_hostAddr,line);
         else if(line.compare(0,3,"AR ")==0||line.compare(0,3,"QR ")==0){if(reliable)sendRel(m_hostAddr,line);else sendTo(m_hostAddr,line);}
         return;
     }
@@ -282,6 +285,7 @@ void Game::throwPump() {
     };
     for(auto& ev:net.evThrowable) {
         const std::string& s=ev.line;int epoch=0,id=0;
+        if(s.compare(0,3,"CR ")==0||s.compare(0,3,"CD ")==0||s.compare(0,3,"CB ")==0||s.compare(0,3,"CQ ")==0){christmasStructureRead(ev.sender,s);continue;}
         if(s.rfind("RI ",0)==0){if(!rocketRiotRead(ev.sender,s))deferRiot(ev);continue;}
         if(s.rfind("RCV ",0)==0){riotCoverRead(ev.sender,s);continue;}
         if(s.compare(0,3,"RK ")==0){rpgRead(ev.sender,s);continue;}
@@ -320,6 +324,7 @@ void Game::throwPump() {
             if(!p || !p->alive || (gunshipOperator(ev.sender)||antiAirOperator(ev.sender)) || (gameMode==MODE_EXTRACTION&&!extractionActive(p->id)) || epoch!=throwEpoch){reject();continue;}
             if(g.requestId<=throwRequests[ev.sender])continue;
             throwRequests[ev.sender]=g.requestId;
+            if(christmasOn()&&(!christmasCanFire(ev.sender)||!g.impact||g.type!=GT_FRAG)){reject();continue;}
             if(rocketArenaOn()) {
                 const auto* shooter=pvpm.find(p->id);
                 const Vec3 eye(p->x,p->y+1.6f,p->z);const float speed=length(g.vel);
