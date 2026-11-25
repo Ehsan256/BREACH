@@ -55,7 +55,7 @@ float Game::rpgNextSeed() {
 
 // ---------------------------------------------------------------------------------------------- firing
 void Game::rpgFire(const Vec3& muzzle, const Vec3& aimDir, const Vec3& eye) {
-    const rpg::Config c = rocketRiotOn()?rocketRiotRocketConfig():rpg::config();
+    const rpg::Config c = rocketArenaOn()?rocketRiotRocketConfig():rpg::config();
     // The viewmodel muzzle may extend through a close wall. Spawn on the
     // shooter's side of that wall, so the first sweep can actually hit it.
     Vec3 launch = muzzle;
@@ -69,6 +69,8 @@ void Game::rpgFire(const Vec3& muzzle, const Vec3& aimDir, const Vec3& eye) {
     float dist = rayBallistic(eye, aimDir, 120.0f, tHit, n) ? tHit : 90.0f;
     float et = 0, mult = 1; int ei = -1;
     if (rayEnemy(eye, aimDir, dist, et, ei, mult)) dist = et;
+    Vec3 ballAim;
+    if (knockoutOn() && knockoutBallHit(eye, eye + aimDir * dist, ballAim)) dist = length(ballAim - eye);
     dist = std::max(dist, 2.0f);
     const float tFlight = dist / std::max(1.0f, 0.5f * (c.launchSpeed + c.speed));
     Vec3 target = eye + aimDir * dist + Vec3(0, 0.5f * c.gravity * tFlight * tFlight, 0);
@@ -82,12 +84,12 @@ void Game::rpgFire(const Vec3& muzzle, const Vec3& aimDir, const Vec3& eye) {
     g.rocket = true; g.impact = true; g.type = GT_FRAG;
     g.fuse = std::min(4.0f, c.lifetime);            // the wire format bounds the fuse; the rocket uses rocketAge / lifetime
     g.radius = c.radius;
-    if(rocketRiotOn())g.radius=rocketRiotBlastRadius();
+    if(rocketArenaOn())g.radius=rocketRiotBlastRadius();
     g.dmg = c.enemyDamage * gunDamageMul();
     g.selfDmg = c.damage;
     g.armDist = c.armDistance;
     g.heading = dir;
-    if(rocketRiotOn()) {
+    if(rocketArenaOn()) {
         g.dmg=RIOT_ENEMY_DAMAGE;g.selfDmg=RIOT_SELF_DAMAGE;
         if(const auto* me=pvpm.find(pvpLocalId()))g.airLife=me->life;
         hfx.stats.shotsFired++;
@@ -125,7 +127,7 @@ void Game::rpgFire(const Vec3& muzzle, const Vec3& aimDir, const Vec3& eye) {
 
 // ---------------------------------------------------------------------------------------------- flight
 bool Game::rpgStepRocket(Grenade& g, float dt, bool authority) {
-    const rpg::Config c = rocketRiotOn()?rocketRiotRocketConfig():rpg::config();
+    const rpg::Config c = rocketArenaOn()?rocketRiotRocketConfig():rpg::config();
     (void)authority;
     if (g.restT >= 0.0f) {                       // detonation delay: rests on the impact point, fizzing
         g.restT -= dt; g.pos = g.restAt; g.vel = Vec3();
@@ -142,8 +144,14 @@ bool Game::rpgStepRocket(Grenade& g, float dt, bool authority) {
     bool boom = false;
     Vec3 at = f.pos;
     if (len > 1e-6f) {
-        float tHit = 0; Vec3 n;
-        if (rayWorld(prev, d / len, len + 0.06f, tHit, n)) {
+        float tHit = 0; Vec3 n, ballContact;
+        const bool worldContact = rayWorld(prev, d / len, len + 0.06f, tHit, n);
+        const bool ballContacted = knockoutOn() && knockoutBallHit(prev, f.pos, ballContact);
+        if (ballContacted && (!worldContact || length2(ballContact - prev) < tHit * tHit)) {
+            // Sweep the actual ball surface, then stop on the incoming side.
+            // Comparing first contacts prevents a ball behind cover absorbing a rocket.
+            boom = true; at = ballContact - d / len * .04f;
+        } else if (worldContact) {
             boom = true;
             at = prev + (d / len) * std::max(0.0f, tHit - 0.05f) + n * 0.25f;   // blast centre just in front of the surface
         }
@@ -176,6 +184,11 @@ bool Game::rpgStepRocket(Grenade& g, float dt, bool authority) {
         if (segDist2(prev, f.pos, player.pos, player.pos + Vec3(0, 1.8f, 0)) < 0.3f) { boom = true; at = f.pos; }
     if (!boom && net.active()) for (auto& p : net.players()) if (p.alive && p.id != g.throwOwner && net.blastEligible(g.throwOwner, p.id, g.throwTeam)) {
         Vec3 base = p.local ? player.pos : Vec3(p.x, p.y, p.z);
+        if(rocketArenaOn()&&!p.local) {
+            const auto* life=pvpm.find(p.id);
+            if(!life||!life->present||!life->alive)continue;
+            base=life->pos;
+        }
         if (segDist2(prev, f.pos, base, base + Vec3(0, 1.8f, 0)) < 0.3f) { boom = true; at = f.pos; break; }
     }
     const bool expired = g.rocketAge >= c.lifetime;
@@ -498,7 +511,7 @@ bool Game::rpgMoveLaunched(float dt, float hull, float radius) {
                                 frr(0.6f, 1.1f), 0.25f, frr(0.9f, 1.5f), 0.35f, 0, 3);
                 p.drag = 3.0f; fx.ps.push_back(p);
             }
-            if (impact > FALL_SAFE_SPEED && !rocketRiotOn()) { // Riot keeps its no-fall-damage rule on this flight path too.
+            if (impact > FALL_SAFE_SPEED && !rocketArenaOn()) { // Riot keeps its no-fall-damage rule on this flight path too.
                 float dmg = std::min(fallDamage(impact) * 0.5f, std::max(0.0f, player.health - 1.0f));
                 if (dmg > 0.5f) damagePlayer(dmg, player.pos + Vec3(0, 0.1f, 0));
             }

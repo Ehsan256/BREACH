@@ -50,6 +50,8 @@
 #include "palace_structure.h"
 #include "rocket_riot_cover.h"
 #include "rocket_riot_game.h"
+#include "knockout.h"
+#include "level_knockout.h"
 #include "rocket_riot_events.h"
 #include "rocket_riot_movement.h"
 #include "combat_reactions.h"
@@ -703,6 +705,12 @@ class Game {
     friend int runRocketRiotMovementTests(Game&);
     friend int runRocketRiotNetTests(Game&);
     friend int runRocketRiotArenaTests(Game&);
+    friend int runKnockoutTests(Game&);
+    friend int runKnockoutNetTests(Game&);
+    friend int runKnockoutCombatTests(Game&);
+    friend int runKnockoutIntegrationTests(Game&);
+    friend void knockoutNativeProbe(Game&,float);
+    friend void buildKnockoutLevel(Game&);
     friend void rocketRiotNativeProbe(Game&,float);
     friend void buildRocketRiotLevel(Game&);
     friend int runHuntGameTests(Game&);
@@ -780,6 +788,18 @@ private:
     RocketRiotRuntime riot;
     RiotEventState riotEvents;
     RiotMovementState riotMovement;
+    KnockoutState knockout;
+    bool knockoutOn() const;
+    bool knockoutWaiting() const;
+    void knockoutReset();
+    void knockoutUpdate(float dt);
+    void knockoutBlast(const Vec3& pos,float radius,int owner,int projectile);
+    bool knockoutRead(int sender,const std::string& line);
+    std::string knockoutSnapshot() const;
+    void knockoutScoreGoal(int team);
+    bool knockoutBallHit(const Vec3& from,const Vec3& to,Vec3& hit) const;
+    void knockoutDrawWorld();
+    void knockoutHud();
     bool rocketRiotEventActive(int kind) const;
     float rocketRiotBlackoutBlend() const;
     float rocketRiotBlastRadius() const;
@@ -794,6 +814,7 @@ private:
     Vec3 rocketRiotQuakeVelocity() const;
     float rocketRiotQuakeRoll() const;
     bool rocketRiotOn() const;
+    bool rocketArenaOn() const;
     void rocketRiotLoadout();
     void rocketRiotReset();
     void rocketRiotUpdate(float dt);

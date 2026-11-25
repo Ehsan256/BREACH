@@ -588,7 +588,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     difficulty = (Difficulty)clampInt(numArg("--diff ", 1), 0, DIFF_COUNT - 1);
     pvpSel=clampInt(numArg("--pvp-mode ",PVP_TDM),0,PVP_COUNT-1);
     if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CASTEL)mapIndex=woodenPalaceMapId();
-    if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_ROCKET_RIOT)mapIndex=rocketRiotMapId();
+    if(gameMode==MODE_DEATHMATCH&&pvpRocketArenaMode(pvpSel))mapIndex=pvpSel==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();
     if(cmdline&&strstr(cmdline,"--team blue"))net.setPreferredTeam(0);
     if(cmdline&&strstr(cmdline,"--team red"))net.setPreferredTeam(1);
     startWeapon = numArg("--weapon ", g_set.primary);     // ARSENAL choice (breach.cfg) unless --weapon N overrides it for this run
@@ -956,6 +956,10 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--pool-test")){extern int runPoolTests(Game&);return runPoolTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--knife-test")){extern int runKnifeTests(Game&);return runKnifeTests(*this)?1:0;}   // throwing knives (knife_test.cpp)
     if(cmdline&&strstr(cmdline,"--hands-test"))return runHandsTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--knockout-test"))return runKnockoutTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--knockout-nettest"))return runKnockoutNetTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--knockout-combat-test"))return runKnockoutCombatTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--knockout-integration-test"))return runKnockoutIntegrationTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--rocket-riot-event-test"))return runRocketRiotEventTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--rocket-riot-event-nettest"))return runRocketRiotEventNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--rocket-riot-movement-test"))return runRocketRiotMovementTests(*this)?1:0;

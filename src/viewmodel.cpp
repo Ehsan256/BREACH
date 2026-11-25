@@ -956,7 +956,7 @@ void Game::startReload() {
     if(huntOn()&&(!huntCanAct(pvpLocalId())||huntPlayerDisguised(hunt,pvpLocalId())))return;
     WeaponState& w = weapons[curWeapon];
     if (state != ST_PLAY || knifeModeOn() || knifeBusy()) return;
-    if(rocketRiotOn()&&curWeapon==RIOT_WEAPON&&rocketRiotEventActive(RIOT_EVENT_INSTANT_RELOAD)) {
+    if(rocketArenaOn()&&curWeapon==RIOT_WEAPON&&rocketRiotEventActive(RIOT_EVENT_INSTANT_RELOAD)) {
         reloadCancel(w);w.mag=1;w.reserve=32;return;
     }
     if (w.switchTimer > 0.2f || throwTimer > 0.0f || meleeTimer > 0.0f) {         // hands are busy: B6 buffers the request
