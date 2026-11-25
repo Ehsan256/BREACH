@@ -1,6 +1,7 @@
 #include "game.h"
 #include "level_christmas.h"
 #include "level_kit.h"
+#include "christmas_structure.h"
 #include <cstdlib>
 #include <cmath>
 
@@ -8,11 +9,12 @@
 // tests; these views inspect the production renderer, meshes and snow-hit FX.
 void christmasNativeProbe(Game& g,float dt){
     const char* selected=std::getenv("MW4_CHRISTMAS_PROBE");if(!selected||!*selected||!g.demo)return;
-    static Game* active=nullptr;static int frame=0;static bool launched=false;
-    if(active!=&g){active=&g;frame=0;launched=false;}++frame;
+    static Game* active=nullptr;static int frame=0;static bool launched=false,damaged=false;static int damageGroup=-1,requests=0;
+    if(active!=&g){active=&g;frame=0;launched=damaged=false;damageGroup=-1;requests=0;}++frame;
     const std::string scene=selected;
     const bool fps=scene=="santa-fps"||scene=="blur-clear"||scene=="blur-hit";
-    const int santa=fps?1:2;
+    const bool structureView=scene=="shelter-intact"||scene=="shelter-bullets"||scene=="shelter-rpg"||scene=="shelter-destroyed";
+    const int santa=fps||structureView?1:2;
     if(frame==1){
         if(g.mapIndex!=christmasMapId()){g.mapIndex=christmasMapId();g.buildLevel();}
         if(!g.net.host(0,false,g.mapIndex,"CHRISTMAS_CAPTURE")){logLine("[christmasnative] FAIL private host bind");return;}
@@ -40,6 +42,11 @@ void christmasNativeProbe(Game& g,float dt){
     if(scene=="sleigh"){eye={10,32,-397};look={0,31,-378};cookie={0,0,-360};other={-4,0,-358};}
     if(scene=="santa-close"){eye={2.4f,32.2f,-383.2f};look={0,32.3f,-380};cookie={0,0,-360};other={-4,0,-358};}
     if(fps){sleigh={0,32,-385};eye=sleigh+Vec3(0,1.25f,0);look={0,0,-417};cookie={0,0,-417};other={-7,0,-413};}
+    if(structureView){eye={-52,18,-325};look={-28,6.8f,-300};cookie={-28,0,-300};other={-12,0,-335};sleigh={-18,32,-320};}
+    if(scene=="freight"){eye={-25,6,-399};look={-73,3,-367};cookie={-48,0,-365};other={-58,0,-388};sleigh={-70,33,-370};}
+    if(scene=="market"){eye={16,5,7};look={61,3,61};cookie={51,0,52};other={30,0,14};sleigh={45,32,40};}
+    if(scene=="mill"){eye={54,4,-298};look={87,5,-263};cookie={78,0,-275};other={65,0,-292};sleigh={75,32,-260};}
+    eye=christmasStretchZ(eye);look=christmasStretchZ(look);sleigh=christmasStretchZ(sleigh);cookie=christmasStretchZ(cookie);other=christmasStretchZ(other);
     auto& s=g.christmas;s.phase=CHRISTMAS_ACTIVE;s.phaseLeft=248;s.paused=false;s.santaId=santa;
     s.sleighPos=s.renderSleigh=sleigh;s.sleighVel={};s.sleighYaw=0;s.flightTarget=sleigh;s.nextFlight=s.clock+50;
     if(scene!="blur-hit")s.blur=s.snowHitPulse=0;
@@ -63,6 +70,29 @@ void christmasNativeProbe(Game& g,float dt){
     g.freecam=!fps;g.freecamPos=eye;g.freecamYaw=yaw;g.freecamPitch=pitch;
     g.player.yaw=yaw;g.player.pitch=pitch;g.player.recoilYaw=g.player.recoilPitch=0;g.player.shake=g.player.camRoll=g.player.camBob=0;
     g.christmasRt.announcement=0;g.mouseDown[0]=g.mouseDown[1]=false;
+    if(structureView&&!damaged&&frame>=8){
+        const auto& defs=christmasStructureLayout();const Vec3 target=christmasStretchZ({-28,6.1f,-300});
+        Vec3 shot=normalize(target-eye);float distance=100;int cell=g.structureRay(eye,shot,100,distance);
+        if(cell>=0)damageGroup=defs[cell].shelter;
+        if(scene=="shelter-bullets"){
+            // Real authoritative firearm requests drill three neighboring
+            // openings. Advance the firing clock, not damage/health directly.
+            for(float offset:{-1.3f,0.f,1.3f})for(int attempt=0;attempt<7;attempt++){
+                Vec3 direction=normalize(target+Vec3(offset,0,0)-eye);float at=100;int hit=g.structureRay(eye,direction,100,at);if(hit<0||defs[hit].shelter!=damageGroup)break;
+                g.gameTime+=.25f;g.structureShot(1,g.airLife(1),++requests,hit,0,eye,direction);
+            }
+        }else if(scene=="shelter-rpg"&&cell>=0){
+            // The normal blast path samples occlusion before breaking cells,
+            // leaving deeper layers and distant walls standing after impact.
+            g.structureBlast(eye+shot*std::max(0.f,distance-.04f),rpg::config().radius,rpg::config().damage,1,W_RPG);
+        }else if(scene=="shelter-destroyed"&&damageGroup>=0){
+            // Explicit final-stage inspection: clear this building through
+            // production damage calls. This is not a claim that one shot
+            // destroys a shelter; the bullet/RPG fixtures verify progression.
+            for(size_t i=0;i<defs.size();i++)if(defs[i].shelter==damageGroup)g.structureDamage((int)i,defs[i].health+1,eye);
+        }
+        damaged=true;
+    }
     if(scene=="blur-hit"&&!launched&&g.frameNo>=g.shotFrame-8){
         // Seed a projectile immediately before a genuine swept collision.
         // This intentionally bypasses the long throw setup for a reproducible
@@ -72,7 +102,15 @@ void christmasNativeProbe(Game& g,float dt){
     if(g.frameNo==g.shotFrame-1){
         const bool hit=scene!="blur-hit"||(s.blur>1.5f&&s.lastSnowHit==3);
         const bool clear=scene!="blur-clear"||s.blur==0;
-        const bool good=g.christmasOn()&&g.mapIndex==christmasMapId()&&s.connectedCount()==3&&s.fighting()&&s.santaId==santa&&hit&&clear;
+        size_t destroyed=0,total=0;const auto& defs=christmasStructureLayout();
+        for(size_t i=0;i<defs.size()&&i<g.christmasStructures.items.size();i++)if(defs[i].shelter==damageGroup){++total;destroyed+=g.christmasStructures.items[i].health<=0;}
+        const Vec3 hub=CHRISTMAS_SHELTERS[0];const bool covered=!g.lineOfSight(hub+Vec3(0,32,0),hub+Vec3(0,1,0));
+        bool structureOk=!structureView||(damageGroup>=0&&total>0);
+        if(scene=="shelter-intact")structureOk&=destroyed==0&&covered;
+        if(scene=="shelter-bullets"||scene=="shelter-rpg")structureOk&=destroyed>0&&destroyed<total;
+        if(scene=="shelter-destroyed")structureOk&=destroyed==total&&!covered;
+        if(structureView)logLine("[christmasnative] structure scene=%s group=%d destroyed=%zu total=%zu overheadCover=%d requests=%d",selected,damageGroup,destroyed,total,int(covered),requests);
+        const bool good=g.christmasOn()&&g.mapIndex==christmasMapId()&&s.connectedCount()==3&&s.fighting()&&s.santaId==santa&&hit&&clear&&structureOk;
         logLine("[christmasnative] %s final mode=%d map=%d santa=%d participants=%d phase=%d paused=%d blur=%.4f snowHit=%d chunks=%zu lamps=%zu scene=%s",
             good?"PASS":"FAIL",g.pvpm.mode,g.mapIndex,s.santaId,s.connectedCount(),s.phase,int(s.paused),s.blur,s.lastSnowHit,g_levelChunks.size(),g.lamps.size(),selected);
     }

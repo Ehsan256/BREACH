@@ -961,6 +961,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline&&strstr(cmdline,"--christmas-game-test"))return runChristmasGameTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--christmas-nettest"))return runChristmasNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--christmas-world-test"))return runChristmasWorldTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--christmas-structure-test"))return runChristmasStructureTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--christmas-structure-nettest"))return runChristmasStructureNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--knockout-test"))return runKnockoutTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--knockout-nettest"))return runKnockoutNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--knockout-combat-test"))return runKnockoutCombatTests(*this)?1:0;
