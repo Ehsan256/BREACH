@@ -1615,6 +1615,19 @@ void Game::updateGrenadeInput(float dt) {
     if (state != ST_PLAY) { cooking = false; cookT = 0; return; }
     const bool press = actPressed(ACT_GRENADE), down = actDown(ACT_GRENADE);
     if (actPressed(ACT_GRENADE_TYPE) && !cooking) cycleGrenadeType();
+    // Out of the selected utility: G jumps to the next one that still has charges and uses it right away.
+    if (press && !cooking && grenadeCount(grenadeType) <= 0 && gadgetSlots() > 1 && !(grenadeType == GT_DSHK && dshk.on) && !antiAirHandsBusy()) {
+        int cur = 0; for (int i = 0; i < gadgetSlots(); i++) if (gadgetSlot(i) == grenadeType) { cur = i; break; }
+        for (int i = 1; i < gadgetSlots(); i++) {
+            const int cand = gadgetSlot((cur + i) % gadgetSlots());
+            if (grenadeCount(cand) > 0) {
+                grenadeType = cand;
+                char b[48]; snprintf(b, sizeof b, "%s: %s (%d)", pvpOn() ? "GADGET" : "GRENADE", grenadeName(grenadeType), grenadeCount(grenadeType));
+                addFeed(b, Vec3(0.75f, 0.9f, 0.7f));
+                break;
+            }
+        }
+    }
     if(grenadeType==GT_ANTIAIR){cooking=false;cookT=0;if(press)antiAirToggle();return;}
     if(grenadeType==GT_GUNSHIP){cooking=false;cookT=0;if(press)gunshipLaunch();return;}
     if (press && !cooking) {
