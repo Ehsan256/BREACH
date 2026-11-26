@@ -10,9 +10,11 @@
 // LevelKit geometry: these cells are the sole visual and physical shell.
 struct ChristmasStructureSurface { int material=0; MeshBuilder mesh; bool glow=false; };
 struct ChristmasStructureLamp { Vec3 pos,color; };
+enum ChristmasStructureKind { CHS_NORMAL,CHS_HOUSE,CHS_DOOR,CHS_PORTAL,CHS_BARRICADE };
 struct ChristmasStructureDef {
     AABB bounds;
     int shelter=0,layer=0,material=0;
+    int kind=CHS_NORMAL,defense=-1;
     float health=70;
     Vec3 tint={.48f,.31f,.17f};
     std::vector<ChristmasStructureSurface> surfaces;
@@ -31,12 +33,13 @@ struct ChristmasStructureChunk { AABB bounds; std::vector<int> cells; unsigned r
 struct ChristmasStructureShooter { int life=0,request=0; float firedAt=-10000; };
 struct ChristmasStructureAssembly {
     unsigned revision=0,layout=0;
-    int epoch=-1,turn=-1,total=0,parts=0,received=0;
+    int epoch=-1,turn=-1,stageSerial=0,total=0,parts=0,received=0;
     std::vector<std::string> text;
     float age=0;
 };
 struct ChristmasStructures {
     int map=-1,epoch=-1,turn=-1,request=0;
+    int stageSerial=0,appliedStage=-1;
     unsigned generation=0,visualRevision=0,revision=0,layout=0;
     bool ready=false,navDirty=false,fullQueued=false;
     float sync=0,repair=0,navDelay=0,soundTime=-100;
@@ -50,6 +53,11 @@ struct ChristmasStructures {
     std::vector<std::string> deferred;
     std::vector<std::string> outgoing;
     size_t outgoingAt=0;
+    std::vector<int> house,doors,portals;
+    std::vector<int> barriers[3];
+    std::map<int,int> defenseRequests;
+    std::map<int,float> defenseCooldown;
+    float houseHealth=0,houseMaximum=0;
 };
 // Baselines are byte durability RLE (0 destroyed, 255 pristine), bounded and
 // decoded atomically. Exposed for malformed/reordered snapshot regression tests.

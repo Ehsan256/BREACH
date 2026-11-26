@@ -15,7 +15,7 @@ float restored(unsigned char byte,float maximum){return maximum*(byte/255.f);}
 void extend(AABB& a,const AABB& b){a.mn=minv(a.mn,b.mn);a.mx=maxv(a.mx,b.mx);}
 unsigned fingerprint(const std::vector<ChristmasStructureDef>& defs){
     unsigned h=2166136261u;auto add=[&](unsigned v){for(int j=0;j<4;j++){h^=(v>>(j*8))&255;h*=16777619u;}};add((unsigned)defs.size());
-    for(const auto& d:defs){for(float x:{d.bounds.mn.x,d.bounds.mn.y,d.bounds.mn.z,d.bounds.mx.x,d.bounds.mx.y,d.bounds.mx.z,d.health})add((unsigned)(int)std::lround(x*1000));add(d.shelter);add(d.layer);add(d.material);}
+    for(const auto& d:defs){for(float x:{d.bounds.mn.x,d.bounds.mn.y,d.bounds.mn.z,d.bounds.mx.x,d.bounds.mx.y,d.bounds.mx.z,d.health})add((unsigned)(int)std::lround(x*1000));add(d.shelter);add(d.layer);add(d.material);add(d.kind);add(d.defense);}
     return h?h:1;
 }
 void hex(std::string& out,unsigned x,int digits){const char* chars="0123456789abcdef";for(int i=digits-1;i>=0;i--)out+=chars[(x>>(i*4))&15];}
@@ -47,6 +47,10 @@ void Game::christmasStructureBuild(){
     s.items.reserve(defs.size());
     for(size_t i=0;i<defs.size();i++){
         const auto& d=defs[i];ChristmasStructurePiece p;p.health=d.health;p.collider=(int)colliders.size();AABB box=d.bounds;box.mat=d.material;box.flags=0;colliders.push_back(box);
+        if(d.kind==CHS_HOUSE){s.house.push_back((int)i);s.houseMaximum+=d.health;}
+        else if(d.kind==CHS_DOOR)s.doors.push_back((int)i);
+        else if(d.kind==CHS_PORTAL)s.portals.push_back((int)i);
+        else if(d.kind==CHS_BARRICADE&&d.defense>=0&&d.defense<3)s.barriers[d.defense].push_back((int)i);
         auto group=groupIds.find(d.shelter);int g;
         if(group==groupIds.end()){g=(int)s.groups.size();groupIds[d.shelter]=g;s.groups.push_back({d.bounds,{}});}else g=group->second;
         s.groups[g].cells.push_back((int)i);extend(s.groups[g].bounds,d.bounds);
@@ -61,15 +65,17 @@ void Game::christmasStructureBuild(){
 void Game::christmasStructureReset(){
     auto& s=christmasStructures;if(mapIndex!=christmasMapId()){s=ChristmasStructures();return;}
     const auto& defs=christmasStructureLayout();if(s.map!=mapIndex||s.items.size()!=defs.size())return;
-    auto deferred=std::move(s.deferred);s.epoch=christmas.epoch;s.turn=christmas.turn;s.request=0;s.revision=0;s.generation++;s.visualRevision++;
+    auto deferred=std::move(s.deferred);s.epoch=christmas.epoch;s.turn=christmas.turn;s.stageSerial=christmas.stageSerial;s.appliedStage=-1;s.request=0;s.revision=0;s.generation++;s.visualRevision++;
     s.ready=!net.active()||net.isHost();s.dirty.clear();s.shooters.clear();s.requests.clear();s.sync=s.repair=s.navDelay=0;
     s.assembly=ChristmasStructureAssembly();s.outgoing.clear();s.outgoingAt=0;s.fullQueued=false;
+    s.defenseRequests.clear();s.defenseCooldown.clear();s.houseHealth=s.houseMaximum;
     for(size_t i=0;i<s.items.size();i++){
-        auto& p=s.items[i];s.navDirty|=p.health<=0;p.health=defs[i].health;p.seq=0;
-        if(p.collider>=0&&p.collider<(int)colliders.size())colliders[p.collider].flags=0;
+        auto& p=s.items[i];s.navDirty|=p.health<=0;p.health=(defs[i].kind==CHS_DOOR||defs[i].kind==CHS_BARRICADE)?0:defs[i].health;p.seq=0;
+        if(p.collider>=0&&p.collider<(int)colliders.size())colliders[p.collider].flags=p.health>0?0:goneFlags;
         for(size_t j=0;j<p.lamps.size();j++)if(p.lamps[j]<(int)lamps.size())lamps[p.lamps[j]].color=defs[i].lamps[j].color;
     }
     for(auto& c:s.chunks)c.revision++;
+    christmasSiegeWorldUpdate(0);
     for(const auto& line:deferred)christmasStructureRead(0,line);
     if(net.active())christmasStructureSync(true,true);
 }
@@ -83,16 +89,17 @@ int Game::christmasStructureRay(const Vec3& ro,const Vec3& rd,float range,float&
 void Game::christmasStructureApply(int index,float health,unsigned sequence,bool effects){
     auto& s=christmasStructures;const auto& defs=christmasStructureLayout();
     if(mapIndex!=christmasMapId()||index<0||index>=(int)s.items.size()||!std::isfinite(health)||health<0||health>defs[index].health)return;
-    auto& p=s.items[index];if(sequence<=p.seq||health>p.health+.001f)return;
-    const bool gone=p.health>0&&health<=0;const int oldBand=(int)(p.health/std::max(1.f,defs[index].health)*3.99f);
+    auto& p=s.items[index];if(sequence<=p.seq||(health>p.health+.001f&&defs[index].kind!=CHS_BARRICADE&&defs[index].kind!=CHS_DOOR))return;
+    const bool gone=p.health>0&&health<=0,rebuilt=p.health<=0&&health>0;const int oldBand=(int)(p.health/std::max(1.f,defs[index].health)*3.99f);
+    if(defs[index].kind==CHS_HOUSE)s.houseHealth+=health-p.health;
     p.health=health;p.seq=sequence;s.revision=std::max(s.revision,sequence);
     if(!net.active()||net.isHost())s.dirty.insert(index);
-    if(gone||oldBand!=(int)(health/std::max(1.f,defs[index].health)*3.99f)){s.visualRevision++;s.chunks[p.chunk].revision++;}
-    if(gone){
+    if(gone||rebuilt||oldBand!=(int)(health/std::max(1.f,defs[index].health)*3.99f)){s.visualRevision++;s.chunks[p.chunk].revision++;}
+    if(gone||rebuilt){
         const int base=index-defs[index].layer;
         if(base>=0&&base+2<(int)s.items.size())for(int layer=0;layer<3;layer++)s.chunks[s.items[base+layer].chunk].revision++;
-        if(p.collider>=0&&p.collider<(int)colliders.size())colliders[p.collider].flags=goneFlags;
-        for(int l:p.lamps)if(l>=0&&l<(int)lamps.size())lamps[l].color=Vec3(0);
+        if(p.collider>=0&&p.collider<(int)colliders.size())colliders[p.collider].flags=gone?goneFlags:0;
+        for(size_t j=0;j<p.lamps.size();j++)if(p.lamps[j]>=0&&p.lamps[j]<(int)lamps.size())lamps[p.lamps[j]].color=gone?Vec3(0):defs[index].lamps[j].color;
         s.navDirty|=defs[index].bounds.mn.y<3;
     }
     if(!effects||!gone||length2(defs[index].bounds.center()-cameraPos())>130.f*130.f)return;
@@ -105,14 +112,16 @@ void Game::christmasStructureApply(int index,float health,unsigned sequence,bool
     }
 }
 bool Game::christmasStructureDamage(int index,float damage,const Vec3& source){
-    auto& s=christmasStructures;if(mapIndex!=christmasMapId()||(net.active()&&!net.isHost())||(pvpOn()&&pvpm.over)||!finite(source)||!std::isfinite(damage)||damage<=0||damage>25000||index<0||index>=(int)s.items.size()||s.items[index].health<=0)return false;
+    auto& s=christmasStructures;if(mapIndex!=christmasMapId()||(net.active()&&!net.isHost())||(pvpOn()&&pvpm.over)||(christmasOn()&&!christmas.fighting())||!finite(source)||!std::isfinite(damage)||damage<=0||damage>25000||index<0||index>=(int)s.items.size()||s.items[index].health<=0)return false;
+    const auto& def=christmasStructureLayout()[index];
+    if(def.kind==CHS_PORTAL||(def.kind!=CHS_NORMAL&&christmas.stage==CHRISTMAS_HUNT))return false;
     const float max=christmasStructureLayout()[index].health;float hp=std::max(0.f,s.items[index].health-damage);
     unsigned char byte=hp>0?(unsigned char)std::max(1,(int)durability(hp,max)):0;
     christmasStructureApply(index,restored(byte,max),s.revision+1,true);return true;
 }
 bool Game::christmasStructureShot(int owner,int life,int request,int index,int weapon,const Vec3& origin,const Vec3& direction){
     auto& s=christmasStructures;
-    if(mapIndex!=christmasMapId()||(net.active()&&!net.isHost())||state==ST_MENU||(pvpOn()&&pvpm.over)||(christmasOn()&&!christmasCanFire(owner))||weapon<0||weapon>=WEAPON_COUNT||WEAPONS[weapon].kind!=0||index<0||index>=(int)s.items.size()||life<=0||life!=airLife(owner)||request<=0||request>10000000||!finite(origin)||!finite(direction)||length(direction)<.98f||length(direction)>1.02f||s.items[index].health<=0)return false;
+    if(mapIndex!=christmasMapId()||(net.active()&&!net.isHost())||state==ST_MENU||(pvpOn()&&pvpm.over)||(christmasOn()&&(!christmasCanFire(owner)||!christmasWeaponAllowed(owner,weapon)))||weapon<0||weapon>=WEAPON_COUNT||WEAPONS[weapon].kind!=0||index<0||index>=(int)s.items.size()||life<=0||life!=airLife(owner)||request<=0||request>10000000||!finite(origin)||!finite(direction)||length(direction)<.98f||length(direction)>1.02f||s.items[index].health<=0)return false;
     Vec3 eye;int held;
     if(owner==gunshipLocalId()){
         if(player.health<=0||state!=ST_PLAY||gunshipActive()||antiAirHandsBusy())return false;eye=cameraPos();held=curWeapon;
@@ -123,10 +132,12 @@ bool Game::christmasStructureShot(int owner,int life,int request,int index,int w
     // The request carries aim at the shot. A later 20Hz motion snapshot must
     // not invalidate a legitimate flick shot; origin/life/weapon stay owned by
     // the host, and the complete first-blocker ray is validated below.
-    if(held!=weapon||length(origin-eye)>2.5f)return false;
+    const Vec3 offset=origin-eye;const float offsetLength=length(offset);float obstruction=offsetLength;Vec3 obstructionNormal;
+    if(held!=weapon||offsetLength>2.5f||(offsetLength>.015f&&rayWorld(eye,offset/offsetLength,offsetLength-.015f,obstruction,obstructionNormal)))return false;
     if(pvpOn()){const auto* body=pvpm.find(owner);if(!body||!body->alive||!body->present)return false;}
     const auto& w=WEAPONS[weapon];auto& shot=s.shooters[owner];
-    if(shot.life==life&&(request<=shot.request||gameTime-shot.firedAt<60.f/std::max(60.f,w.rpm)*.68f))return false;
+    const float interval=christmasOn()&&christmas.stage!=CHRISTMAS_HUNT?(christmas.stage==CHRISTMAS_SIEGE?.25f:.42f):60.f/std::max(60.f,w.rpm)*.68f;
+    if(shot.life==life&&(request<=shot.request||gameTime-shot.firedAt<interval))return false;
     Vec3 dir=normalize(direction),normal;float world=w.range,at=0;rayBallistic(origin,dir,w.range,world,normal);
     if(christmasStructureRay(origin,dir,world+.004f,at)!=index||at>w.range)return false;
     if(pvpOn())for(const auto& p:pvpm.pl)if(p.id!=owner&&p.present&&p.alive){float a,b;if(rayAABB(origin,dir,{p.pos+Vec3(-.38f,0,-.38f),p.pos+Vec3(.38f,1.9f,.38f)},a,b)&&a>.001f&&a<at)return false;}
@@ -136,17 +147,21 @@ bool Game::christmasStructureShot(int owner,int life,int request,int index,int w
     // Structural chipping consumes the one intersected tile. Weapon health
     // damage remains unchanged; every deeper physical layer still needs its
     // own valid shot and an ordinary firearm cannot erase a whole roof.
-    const bool changed=christmasStructureDamage(index,std::max(damage,s.items[index].health),origin);if(changed)christmasStructureSync(true);return changed;
+    const bool chip=christmasStructureLayout()[index].kind==CHS_NORMAL;
+    const bool changed=christmasStructureDamage(index,chip?std::max(damage,s.items[index].health):damage,origin);if(changed)christmasStructureSync(true);return changed;
 }
 bool Game::christmasStructureShoot(int index,int weapon,const Vec3& ro,const Vec3& rd){
     auto& s=christmasStructures;if(mapIndex!=christmasMapId())return false;const int owner=gunshipLocalId(),request=++s.request;
     if(net.active()&&!net.isHost()){
-        std::ostringstream out;out<<std::fixed<<std::setprecision(5)<<"CR "<<s.epoch<<' '<<s.turn<<' '<<s.layout<<' '<<airLife(owner)<<' '<<request<<' '<<index<<' '<<weapon<<' '<<ro.x<<' '<<ro.y<<' '<<ro.z<<' '<<rd.x<<' '<<rd.y<<' '<<rd.z;
+        std::ostringstream out;out<<std::fixed<<std::setprecision(5)<<"CR "<<s.epoch<<' '<<s.turn<<' '<<s.stageSerial<<' '<<s.layout<<' '<<airLife(owner)<<' '<<request<<' '<<index<<' '<<weapon<<' '<<ro.x<<' '<<ro.y<<' '<<ro.z<<' '<<rd.x<<' '<<rd.y<<' '<<rd.z;
         net.sendThrowable(out.str(),true);return true;
     }return christmasStructureShot(owner,airLife(owner),request,index,weapon,ro,rd);
 }
 void Game::christmasStructureBlast(const Vec3& pos,float radius,float damage,int owner,int weapon){
     auto& s=christmasStructures;if(mapIndex!=christmasMapId()||(net.active()&&!net.isHost())||(pvpOn()&&pvpm.over)||!finite(pos)||!std::isfinite(radius+damage)||radius<=0||radius>40||damage<=0||damage>10000)return;
+    // A launched Hunt rocket can still land during a brief snow stun, but it
+    // must never cross a phase/round boundary or become a cookie-owned attack.
+    if(christmasOn()&&(!christmas.fighting()||christmas.stage!=CHRISTMAS_HUNT||!christmas.isSanta(owner)||!christmas.alive(owner)))return;
     const auto& defs=christmasStructureLayout();std::vector<int> targets;
     // Gather every exposed cell against the original collision scene before
     // changing anything. Each intact physical layer shields the next layer.
@@ -187,7 +202,7 @@ void Game::christmasStructureUpdate(float dt){
 void Game::christmasStructureSync(bool reliable,bool full){
     auto& s=christmasStructures;if(mapIndex!=christmasMapId()||!net.active()||s.items.empty())return;
     if(!net.isHost()){
-        if(full){net.sendThrowable("CQ "+std::to_string(s.epoch)+" "+std::to_string(s.turn)+" "+std::to_string(s.layout),true);s.repair=0;}return;
+        if(full){net.sendThrowable("CQ "+std::to_string(s.epoch)+" "+std::to_string(s.turn)+" "+std::to_string(s.stageSerial)+" "+std::to_string(s.layout),true);s.repair=0;}return;
     }
     if(full){
         s.repair=0;
@@ -195,7 +210,7 @@ void Game::christmasStructureSync(bool reliable,bool full){
         else{
             std::vector<unsigned char> bytes;bytes.reserve(s.items.size());const auto& defs=christmasStructureLayout();for(size_t i=0;i<s.items.size();i++)bytes.push_back(durability(s.items[i].health,defs[i].health));
             std::string packed=christmasStructureEncode(bytes);const int parts=(int)((packed.size()+559)/560);s.outgoing.clear();s.outgoingAt=0;
-            for(int n=0;n<parts;n++){std::ostringstream out;out<<"CB "<<s.epoch<<' '<<s.turn<<' '<<s.layout<<' '<<s.revision<<' '<<s.items.size()<<' '<<parts<<' '<<n<<' '<<packed.substr(n*560,560);s.outgoing.push_back(out.str());}
+            for(int n=0;n<parts;n++){std::ostringstream out;out<<"CB "<<s.epoch<<' '<<s.turn<<' '<<s.stageSerial<<' '<<s.layout<<' '<<s.revision<<' '<<s.items.size()<<' '<<parts<<' '<<n<<' '<<packed.substr(n*560,560);s.outgoing.push_back(out.str());}
         }
     }
     if(s.sync<.08f||net.reliablePendingMax()>24)return;s.sync=0;
@@ -203,7 +218,7 @@ void Game::christmasStructureSync(bool reliable,bool full){
     if(s.outgoingAt<s.outgoing.size()){net.sendThrowable(s.outgoing[s.outgoingAt++],true);--budget;}
     while(!s.dirty.empty()&&budget>0){
         --budget;
-        std::ostringstream out;size_t count=std::min(size_t(48),s.dirty.size());out<<"CD "<<s.epoch<<' '<<s.turn<<' '<<s.layout<<' '<<s.revision<<' '<<count;
+        std::ostringstream out;size_t count=std::min(size_t(48),s.dirty.size());out<<"CD "<<s.epoch<<' '<<s.turn<<' '<<s.stageSerial<<' '<<s.layout<<' '<<s.revision<<' '<<count;
         for(size_t j=0;j<count;j++){int i=*s.dirty.begin();s.dirty.erase(s.dirty.begin());out<<' '<<i<<' '<<(int)durability(s.items[i].health,christmasStructureLayout()[i].health);}net.sendThrowable(out.str(),true);
     }
     // Keep a complete large-world baseline below reliable-queue capacity.
@@ -212,10 +227,10 @@ void Game::christmasStructureSync(bool reliable,bool full){
 }
 bool Game::christmasStructureRead(int sender,const std::string& line){
     auto& s=christmasStructures;if(mapIndex!=christmasMapId()||!net.active()||line.size()>700)return false;
-    std::istringstream in(line);std::string tag,extra;int epoch,turn;unsigned layout;
-    if(!(in>>tag>>epoch>>turn>>layout)||layout!=s.layout||epoch<0||turn<0||turn>16)return false;
-    if(epoch!=s.epoch||turn!=s.turn){
-        if(!net.isHost()&&sender==0&&(tag=="CB"||tag=="CD")&&epoch>=s.epoch&&epoch<=std::max(s.epoch+1,pvpm.epoch)&&(epoch>s.epoch||turn>s.turn)&&s.deferred.size()<512){
+    std::istringstream in(line);std::string tag,extra;int epoch,turn,stageSerial;unsigned layout;
+    if(!(in>>tag>>epoch>>turn>>stageSerial>>layout)||layout!=s.layout||epoch<0||turn<0||turn>100000||stageSerial<0||stageSerial>1000000)return false;
+    if(epoch!=s.epoch||turn!=s.turn||stageSerial!=s.stageSerial){
+        if(!net.isHost()&&sender==0&&(tag=="CB"||tag=="CD")&&epoch>=s.epoch&&epoch<=std::max(s.epoch+1,pvpm.epoch)&&(epoch>s.epoch||turn>s.turn||(turn==s.turn&&stageSerial>s.stageSerial))&&s.deferred.size()<512){
             if(std::find(s.deferred.begin(),s.deferred.end(),line)==s.deferred.end())s.deferred.push_back(line);return true;
         }return false;
     }
@@ -234,9 +249,9 @@ bool Game::christmasStructureRead(int sender,const std::string& line){
     }
     if(tag!="CB")return false;int total,parts,part;std::string packed;
     if(!(in>>total>>parts>>part>>packed)||in>>extra||total!=(int)s.items.size()||total<1||total>CHRISTMAS_STRUCTURE_LIMIT||parts<1||parts>256||part<0||part>=parts||packed.empty()||packed.size()>560)return false;
-    auto& a=s.assembly;if(a.epoch==epoch&&a.turn==turn&&rev<a.revision)return false;
-    if(a.epoch!=epoch||a.turn!=turn||rev>a.revision||a.text.empty()){
-        a=ChristmasStructureAssembly();a.epoch=epoch;a.turn=turn;a.layout=layout;a.revision=rev;a.total=total;a.parts=parts;a.text.resize(parts);
+    auto& a=s.assembly;if(a.epoch==epoch&&a.turn==turn&&a.stageSerial==stageSerial&&rev<a.revision)return false;
+    if(a.epoch!=epoch||a.turn!=turn||a.stageSerial!=stageSerial||rev>a.revision||a.text.empty()){
+        a=ChristmasStructureAssembly();a.epoch=epoch;a.turn=turn;a.stageSerial=stageSerial;a.layout=layout;a.revision=rev;a.total=total;a.parts=parts;a.text.resize(parts);
     }
     if(a.parts!=parts||a.total!=total)return false;
     if(!a.text[part].empty()&&a.text[part]!=packed)return false;
@@ -245,9 +260,9 @@ bool Game::christmasStructureRead(int sender,const std::string& line){
     std::string complete;for(const auto& text:a.text)complete+=text;std::vector<unsigned char> bytes;
     if(!christmasStructureDecode(complete,s.items.size(),bytes))return false;
     // Commit only a complete, validated generation. Later cell deltas survive
-    // an older baseline; baselines can never resurrect already-broken cells.
+    // an older baseline. Only authored doors and barricades can be rebuilt.
     const auto& defs=christmasStructureLayout();for(size_t i=0;i<bytes.size();i++)if(s.items[i].seq<=rev){
-        float hp=restored(bytes[i],defs[i].health);if(hp<s.items[i].health-.001f)christmasStructureApply((int)i,hp,rev,false);
+        float hp=restored(bytes[i],defs[i].health);if(hp<s.items[i].health-.001f||((defs[i].kind==CHS_BARRICADE||defs[i].kind==CHS_DOOR)&&hp>s.items[i].health+.001f))christmasStructureApply((int)i,hp,rev,false);
     }
     s.revision=std::max(s.revision,rev);s.ready=true;s.repair=0;return true;
 }

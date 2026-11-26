@@ -136,7 +136,7 @@ void fitRoofLayers(const std::vector<Grid>& grids){
 
 const std::vector<ChristmasStructureDef>& christmasStructureLayout(){return layout;}
 void christmasStructureLayoutReset(){layout.clear();buildingId=0;captureDepth=0;}
-ChristmasStructureCapture::ChristmasStructureCapture(LevelKit& k,bool immune):kit(k){
+ChristmasStructureCapture::ChristmasStructureCapture(LevelKit& k,bool immune,int role,int point):kit(k),kind(role),defense(point){
     owner=captureDepth++==0&&!immune;if(!owner)return;
     for(int m=0;m<MAT_COUNT;m++){vertices[m]=k.mb[m].vertices.size();indices[m]=k.mb[m].indices.size();}
     colliders=k.col.size();lamps=k.lamps.size();glowVertices=k.glowMb.vertices.size();glowIndices=k.glowMb.indices.size();
@@ -149,11 +149,17 @@ ChristmasStructureCapture::~ChristmasStructureCapture(){
         if(size.x<.001f||size.y<.001f||size.z<.001f)continue;
         Grid g;g.bounds=bounds;g.axis=size.x<size.y?(size.x<size.z?0:2):(size.y<size.z?1:2);
         g.u=(g.axis+1)%3;g.v=(g.axis+2)%3;g.nu=std::max(1,(int)std::ceil(component(size,g.u)/tileSpan));g.nv=std::max(1,(int)std::ceil(component(size,g.v)/tileSpan));g.first=layout.size();
+        // Entry panels break in full-height strips. A chest-height attack can
+        // therefore create a walkable opening instead of a crawl-only hole.
+        if(kind==CHS_DOOR||kind==CHS_BARRICADE){if(g.u==1)g.nu=1;if(g.v==1)g.nv=1;}
         const int parent=materialDesc(bounds.mat).physicalParent;
         const int mat=parent==MAT_WOOD?(bounds.mat==MAT_BARK||bounds.mat==MAT_PALM_BARK?bounds.mat:MAT_WOOD_PLANKS):parent==MAT_METAL?MAT_PAINTED_METAL:MAT_STONE_BLOCKS;
         const Vec3 tint=parent==MAT_WOOD?Vec3(.43f,.28f,.16f):parent==MAT_METAL?Vec3(.22f,.28f,.29f):Vec3(.47f,.49f,.50f);
         for(int v=0;v<g.nv;v++)for(int u=0;u<g.nu;u++)for(int layer=0;layer<3;layer++){
             ChristmasStructureDef d;d.bounds=bounds;d.shelter=group;d.layer=layer;d.material=mat;d.tint=tint;d.health=layer==1?(parent==MAT_WOOD?28.f:45.f):14.f;
+            d.kind=kind;d.defense=defense;
+            if(kind==CHS_BARRICADE)d.health=layer==1?90.f:45.f;
+            else if(kind==CHS_DOOR)d.health=layer==1?75.f:35.f;
             component(d.bounds.mn,g.u)+=component(size,g.u)*u/g.nu;component(d.bounds.mx,g.u)=component(bounds.mn,g.u)+component(size,g.u)*(u+1)/g.nu;
             component(d.bounds.mn,g.v)+=component(size,g.v)*v/g.nv;component(d.bounds.mx,g.v)=component(bounds.mn,g.v)+component(size,g.v)*(v+1)/g.nv;
             component(d.bounds.mn,g.axis)+=component(size,g.axis)*layer/3;component(d.bounds.mx,g.axis)=component(bounds.mn,g.axis)+component(size,g.axis)*(layer+1)/3;

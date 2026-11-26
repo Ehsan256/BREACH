@@ -21,6 +21,7 @@ static void resetPvpLifeVitals(PvpPlayer& p) {
 
 const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "THE TRAIN", "THROWING KNIVES", "JUGGERNAUT RELAY", "ROCKET RIOT", "SHOTGUN KNOCKOUT", "CHRISTMAS NIGHTMARE" };
 static const char* killMethodLabel(int weapon) {
+    if(weapon==CHRISTMAS_COOKIE_WEAPON)return "COOKIE GUN";
     if(weapon>=0&&weapon<WEAPON_COUNT)return WEAPON_SHORT[weapon];
     if(weapon==KNIFE_WEAPON)return "THROWN KNIFE";
     if(weapon==GUNSHIP_WEAPON)return "GUNSHIP";
@@ -46,7 +47,7 @@ const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "+1 PER SECOND AS JUGGERNAUT - +25 TO TAKE THE ROLE - ALL WEAPONS AND GADGETS - MOST POINTS WINS",
     "RPG-7 ONLY - MOST KILLS IN FIVE MINUTES WINS - SHARED ARENA EVENTS - ROCKET JUMP TO THE ROOFS",
     "RED VS BLUE - GOALS +5 / KILLS +1 - FIVE MINUTES - RPG STADIUM CHAOS",
-    "EVERYONE GETS ONE SANTA TURN - COOKIES RACE TO THE CHRISTMAS HOUSE - MOST POINTS WINS"
+    "HUNT / HOUSE SIEGE / HONEY LAKE ESCAPE - DEFEND TOGETHER - EVERYONE ROTATES AS SANTA"
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -393,7 +394,7 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     // Reject obsolete firearm/projectile kills after promotion. A single
     // launcher blast may promote its owner once, never skip several stages.
     if (mode == PVP_EVOLUTION && k && weapon != evolutionWeapon(k->evolutionStage)) return kr;
-    if(k && weapon>=0 && mode!=PVP_JUGGERNAUT && mode!=PVP_EVOLUTION && (mode==PVP_WW2?!worldWarCanUseWeapon(weapon,k->team):isWorldWarWeapon(weapon)))return kr;
+    if(k && weapon>=0 && mode!=PVP_JUGGERNAUT && mode!=PVP_EVOLUTION && mode!=PVP_CHRISTMAS && (mode==PVP_WW2?!worldWarCanUseWeapon(weapon,k->team):isWorldWarWeapon(weapon)))return kr;
     const bool killedJuggernaut=mode==PVP_JUGGERNAUT&&victim==juggernautId;
     if(mode==PVP_JUGGERNAUT&&k&&isProtected(victim))return kr;
     const bool evolutionBounty=mode==PVP_EVOLUTION&&k&&k->alive&&evolutionLeader()==victim;
@@ -870,7 +871,7 @@ bool pvpDecodeKill(const char* line, int& killer, int& victim, bool& head,int* e
     std::istringstream in(line+3);std::string extra;
     int h=0,ep=0,ev=0,cr=0,w=-1;
     if(!(in>>killer>>victim>>h>>ep>>ev>>cr>>w) || in>>extra)return false;
-    if(victim<=0||ep<0||ev<0||h<0||h>1||cr<0||cr>1||(w<GUNSHIP_WEAPON&&w!=KNIFE_WEAPON&&w!=PVP_FRAG_WEAPON&&w!=PVP_DSHK_WEAPON)||w>=WEAPON_COUNT)return false;
+    if(victim<=0||ep<0||ev<0||h<0||h>1||cr<0||cr>1||(w<GUNSHIP_WEAPON&&w!=KNIFE_WEAPON&&w!=PVP_FRAG_WEAPON&&w!=PVP_DSHK_WEAPON&&w!=CHRISTMAS_COOKIE_WEAPON)||w>=WEAPON_COUNT)return false;
     if(epoch)*epoch=ep;if(event)*event=ev;if(credited)*credited=cr!=0;if(weapon)*weapon=w;
     head = h != 0;
     return true;
@@ -948,7 +949,7 @@ bool Game::pvpStart(int mode) {
         net.pvpHealth=true; net.pvpEpoch=pvpm.epoch;
         for(auto& p:net.players()){p.pvpLife=p.ownerLife=0;}
         net.hitGate = [this](int s, int t, float d, bool head, int weapon) {
-            if(christmasOn()&&!christmasCanFire(s))return false;
+            if(christmasOn()){christmasRemoteHit(s,t,d,head,weapon);return false;}
             if(rocketArenaOn())return false; // Only host-simulated launcher blasts may issue Riot damage.
             if(worldWarOn()) {
                 // Grenade damage enters pvpDamage from the host simulation, never HP.
@@ -1252,6 +1253,14 @@ void Game::pvpUpdate(float dt) {
             if(ep>pvpm.epoch&&pvpm.epoch>0){if(pendingEpoch.size()<64)pendingEpoch.push_back(ln);continue;}
             if(pvpm.epoch==0){pvpm.epoch=ep;net.pvpEpoch=ep;}
             if(ep==pvpm.epoch && id==me && life>pvpAppliedLife && life>pvpGrantLife) {
+                if(christmasOn()){
+                    // A PS may overtake the fragmented campaign snapshot.
+                    // Preserve genuine future-life grants, but wait for the
+                    // role owner to establish whether this life can play.
+                    const auto* role=christmas.epoch==ep?christmas.find(me):nullptr;
+                    if(!role||role->life<life){if(pendingEpoch.size()<64)pendingEpoch.push_back(ln);continue;}
+                    if(role->life!=life||!role->connected||role->status!=CHRISTMAS_ALIVE)continue;
+                }
                 // A live team change needs its authoritative team snapshot
                 // before applying a new life; PS can overtake that snapshot.
                 const auto* local=pvpm.find(me);

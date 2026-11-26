@@ -1,126 +1,320 @@
 # Christmas Nightmare
 
-Select **Play → Game Mode → Christmas Nightmare** to enter **Christmas Valley**.
-The mode also appears in the LAN host lobby. All peers need the same rebuilt
-version (network protocol 51). Normal builds include the new map, character
-meshes, texture atlas, and audio; no separate map installer is needed.
+Select **Play / Game Mode / Christmas Nightmare**, or host it in the LAN lobby.
+All peers need the same rebuilt version. Builds bundle the map, original
+character and weapon meshes, texture atlas and twenty audio clips.
 
-## The chase
+## The three-stage round
 
-One participant becomes Santa in an automatically piloted sleigh. Everyone else
-becomes a gingerbread runner. Cross a 300 × 1,170 metre snow valley, using covered
-shelters to break Santa's line of sight, and reach the Christmas house at the
-north end. The five main shelters connect a logging camp, covered crossing,
-village, ice grotto, and Christmas market. Smaller refuges fill the long gaps.
-The final house contains a decorated tree, fireplace, gifts, and family figures.
-The route is 30% longer than the original valley, with freight sidings, a
-waterwheel sawmill, market and bakery stalls, a boathouse, a fenced garden and
-greenhouse, and a tram-stop flank. These provide additional paths and temporary
-cover between the five scoring checkpoints.
+| Stage | Duration | Cookies | Santa |
+| --- | --- | --- | --- |
+| The Hunt | 5 minutes | Follow the snowy shelter route and reach the house | Automatically piloted sleigh, existing weapons |
+| House Siege | 3 minutes after 8 seconds of preparation | Collect cookie guns, prepare defenses and fight | On foot, 1,000 health, indoor firearm |
+| Magical Cookie Land | 2 minutes | Escape to the Honey Lake; snowballs only | On foot with one weak basic pistol |
 
-## Destructible shelters
+Hunt arrivals earn 100 points once per cookie, with an individual named banner
+and the spoken line **A COOKIE HAS REACHED THE HOUSE!**. Arrivals remain alive
+and mobile, collecting weapons and preparing the house. At Hunt timeout,
+remaining living cookies move to the house with their health and life intact.
+Hunt deaths respawn after two seconds at the valley start. Siege and Kingdom
+deaths remove a cookie for that round.
 
-Shelter walls, roofs, supports, attached trim, snow caps and lights belong to
-the destruction system. Each structural tile has three physical layers.
-Bullets remove the first layer they actually hit, making a small local opening;
-subsequent shots can drill through the exposed inner layers. RPGs strip a wider
-patch of exposed tiles. Blast visibility is evaluated before any cells are
-removed, so one explosion cannot tunnel through all layers in the same frame.
-Player damage remains governed by the existing weapon rules.
+All house walls, roof tiles, doors and window surrounds can break progressively
+in the siege. Santa uses the indoor rifle to remove the nearest layer and
+gradually open the house. **F** collects supplies, repairs nearby barricades
+and sets traps. The
+HUD shows house integrity, materials, trap state and the nearest interaction's
+cost and health. Every defense resets on the next round.
 
-Broken geometry releases its movement, sight and projectile collision at the
-same time, with short-lived splinters and snow dust. Attached lamps go out when
-their support is destroyed, and snowfall can pass through roof openings.
-The destination house is deliberately excluded and always remains protected.
-All shelters are restored at the start of every Santa turn and every rematch.
-Offline Santa bots can also shoot through successive layers of cover.
+Cookies have three original firearms, each dealing exactly **20 damage** to
+Santa per successful hit: Gingerbread Blaster (10 rounds), Candy Cane Repeater
+(16) and Marshmallow Launcher (4). Each has its own ammunition, cadence and
+reload. **1-3** select owned guns, **4** selects empty hands during the siege
+(and snow during the Hunt/Kingdom), **R** reloads, **right mouse** aims and **F**
+collects a nearby weapon. Six pickup stations can be
+claimed once per player per round. Santa needs 50 successful cookie hits from
+full health. Defeating Santa wins immediately; eliminating every cookie gives
+Santa the win.
 
-The host owns destruction. Shot requests carry the match, turn, life and
-layout identity; duplicate or stale requests cannot damage a repaired shelter.
-Small reliable updates share new holes, while bounded, compressed full states
-bring late joiners up to date. A complete baseline is validated before it
-changes collision, and an older baseline cannot undo newer damage. Geometry
-updates use the existing reliable channel with queue backpressure.
+At siege timeout, **THE COOKIE KINGDOM HAS OPENED!** announces the back portal.
+Existing damage is preserved. Cookie guns are removed and snowballs slow and
+briefly stagger the pursuer. Beyond the gate are a golden landscape, honey
+village, candy cover, bridges, hiding routes and the Honey Lake. Route guidance
+points toward the escape. Entering the lake creates a golden splash and makes
+that cookie safe. All remaining cookies escaping ends the round immediately.
+At timeout, unresolved cookies are lost; any successful escape wins for the
+cookie team, otherwise Santa wins.
 
-Destruction uses clipped authored surfaces on approximately 1.25 metre tiles,
-not arbitrary fracture simulation. Individual tiles can all be removed;
-unsupported roofs do not cause an automatic whole-building collapse. This
-keeps progressive destruction predictable and prevents a single hit from
-erasing an entire refuge.
+## Movement, cover and abilities
 
-Santa can look, aim, fire, reload, and switch through the full weapon roster.
-The reindeer choose changing flight targets across the valley and around active
-runners; movement keys do not steer them. Reserve ammunition is replenished,
-but ordinary reloads still apply. Gadgets are disabled for this mode.
+The Hunt retains its snowy valley, five shelters and mint route guidance.
+Mountain triangles and closed rock skirts provide movement, sight and bullet
+collision. Hunt shelters use layered destruction cells: bullets drill small openings
+and RPGs break wider exposed patches. Unsupported roofs do not
+automatically collapse. Freed cells stop blocking movement and bullets in the
+same update, lamps detach, and snowfall passes through roof openings.
 
-Cookies run normally with unlimited sprint stamina. **Left mouse** throws a
-snowball; aim ahead of the moving sleigh. **Hold F** while stationary beside a
-snow pile to refill. Cookies start with five snowballs and can carry eight.
-A hit blurs Santa's view for **3.5 seconds**, with repeated hits capped at
-**6 seconds**, and freezes new weapon fire for **1 second**.
-Already launched rockets remain dangerous. A successful hit earns two points,
-with a two-second award cooldown and a maximum of ten snowball points per Santa
-turn. Shelters block both gunfire and snowballs. Snowballs distract Santa;
-they do not kill him.
-
-Cookies also have two reusable abilities:
+Cookies have unlimited sprint stamina. **Left mouse** throws snow; **hold F**
+at a snow pile packs more. A Hunt snowball blurs Santa for 3.5 seconds (stacked
+maximum 6) and freezes new fire for 1 second. Kingdom hits use a shorter slow
+and stagger. Already launched projectiles continue. Snowballs do not damage
+Santa. Distraction points have cooldown and per-round limits.
 
 | Key | Ability | Effect | Cooldown |
 | --- | --- | --- | --- |
-| Q | Sugar Rush | 1.65x movement speed for 3 seconds | 12 seconds |
-| E | Icing Guard | Absorbs up to 45 damage for 4 seconds; excess damage passes through | 20 seconds |
+| Q | Sugar Rush | 1.65x movement for 3 seconds | 12 seconds |
+| E | Icing Guard | Absorbs up to 45 damage for 4 seconds | 20 seconds |
 
-The host validates abilities and replicates their timers and shield strength.
-Death and Santa rotation clear the effects; a fresh life restores readiness.
-The HUD shows cooldowns and remaining protection, while visible icing crystals
-and a gold trail show active abilities to other players. Cookie bots use them
-too. A direction arrow names the next shelter or final house; mint breadcrumbs
-follow the walk-tested route and recompute after a death or detour.
+Icing crystals, gold trails and HUD timers communicate active abilities.
+Health, shields, pickups, damage and ammunition remain host-owned. Custom
+requests carry match, life and stage identity; stale requests cannot affect a
+new phase or repaired structure.
 
-The mountain slopes now have collision derived from their actual triangles,
-including closed rock skirts at their formerly open lower edges. Movement,
-ground support, sight and bullets agree with those visible slopes.
+## Results and continuous rotation
 
-Cookies have 100 health. Death starts a two-second respawn countdown and returns
-the player to the beginning, with three seconds of spawn protection. Reaching
-the house completes that player's escape and protects them for the remainder
-of the turn. Dead cookies do not keep their position along the route.
+The shared result screen freezes combat for six seconds, shows team victory
+and points, escapes and Santa kills, then starts the next Hunt automatically.
+Everyone serves as Santa before the next shuffled cycle. The same Santa never
+immediately repeats when another participant is available. Late joins enter
+a Hunt as cookies; later-stage joins wait safely for the next round.
+Disconnects resolve encounters without replaying scored events.
 
-## Rotation and points
-
-Each Santa turn has eight seconds of preparation and up to five minutes of
-chasing, followed by a six-second intermission. Initial Santa order is shuffled.
-Every connected participant gets one Santa turn per match rotation. A late
-joiner enters as a cookie and is added to the remaining rotation. A Santa
-disconnect ends that turn; fewer than two participants pauses the chase.
-
-| Action | Points |
-| --- | ---: |
-| Reach each main shelter for the first time in a turn | 10 |
-| Escape into the final house | 100 |
-| Eliminate a cookie as Santa | 10 |
-
-Repeated shelter visits and repeated arrivals do not award points. Santa's
-score has a ten-second per-victim cooldown to discourage farming respawns.
-The highest total wins after the complete rotation; tied leaders draw.
-The final board shows points, escapes, and Santa eliminations. Press **Enter**
-to ready for a rematch or **Esc** to leave.
-
-Offline matches include bots that follow the shelter route, collect snow,
-throw snowballs, and take turns as Santa. LAN uses the existing authenticated
-UDP lobby, player movement, weapon damage, health, and respawn systems. The host
-owns roles, score, flight, snowball impacts, escape status, and phase timing.
-Christmas snapshots are fragmented to stay below the existing packet limit;
-clients assemble and validate complete snapshots before applying them.
+Shelter progress, arrival, escape, Santa eliminations and team victories earn
+points. Arrival serials persist across rounds so repeated snapshots do not
+replay old celebrations.
 
 ## Art and sound
 
-The cookie bodies, icing, articulated limbs, Santa, sleigh, and reindeer use
-original three-dimensional meshes. The material atlas and bundled voice/music
-assets are documented in [the asset provenance](../assets/christmas/README.md).
-Santa's taunts and “YOHOHOHO!” use the voice volume control; original winter and
-home scores use music volume. Cookie blur is a framebuffer effect, with frost
-around the edges, and does not require higher graphics settings.
+Biscuit characters, icing, Santa anatomy/clothing, sleigh and reindeer are
+actual 3D meshes. Santa walks with articulated legs and aiming arms in stages
+2 and 3. Three cookie firearms have distinct cached bodies, feeds and actions,
+attached biscuit grips, recoil and reload motion. Models are never rebuilt
+every rendered frame.
+
+The Kingdom blends golden lighting and warm fog, gold motes, portal sparks,
+floating cookies and lake splashes. A golden score becomes urgent in the last
+30 seconds. Speech includes arrivals, phases, proximity taunts and team
+results; effects include wood cracks, footsteps, portal and honey splash.
+Voice, music and effects follow their respective volume sliders. See the
+[asset provenance](../assets/christmas/README.md) for original geometry,
+textures and offline audio generation.
+
+## Campaign audit (26 November 2026)
+
+The audit fixes the following reproduced failures and code-path defects:
+
+- Invalidated collision grids used a stale box/ramp boundary. Appending a
+  collider then using the fallback ray query could index a nonexistent ramp
+  and crash. Fallback queries now use the current collider array.
+- Late Siege/Kingdom joins could receive a live spawn before their eliminated
+  role arrived. Hosts no longer grant spectator spawns; clients buffer genuine
+  future-life grants until matching living role metadata arrives.
+- Frozen phases accepted remote movement. Pose updates now respect preparation,
+  results, one-player pauses and Santa's protected siege preparation.
+- Retained disconnected identities could fill the campaign roster forever.
+  Retirement preserves active escape outcomes and in-flight projectile owners,
+  then permits finished-result retirement so a paused full lobby can recover.
+- Snowballs launched beyond projectile bounds could invalidate snapshots.
+  Snow/ability/house requests now also carry stage identity and consume refused
+  clicks so retransmission cannot activate them after a cooldown or refill.
+- Cookie fire used the previous frame's aim; reload ignored rebound keys, and
+  the early weapon-update return retained recoil, flash and sniper zoom state.
+  These now use current input, rebound reload actions and a dedicated smooth
+  camera/aim update. Saved gun attachments cannot contradict stock LAN stats.
+- Remote Santa reports now check authoritative cover, range and ground-stage
+  cadence. Visibility includes standing heads above cover and respects crouch.
+  Escaped bodies no longer appear as living targets or block weapon traces.
+- Structural impacts could damage cover outside combat. House interactions now
+  require visibility; repair checks the full player hull; Kingdom clears the
+  front barricade; bots breach the doorway before chasing indoor defenders and
+  can pursue cookies back outside.
+- Stage weapons, snow poses, arrival speech and escape effects follow current
+  life/stage state. Repairs and baselines no longer sound like wood damage.
+  Shutdown releases the campaign's cached graphics/audio resources.
+
+All LAN participants must rebuild together: protocol **53** rejects builds
+without stage-bound action inputs.
+
+Final review engine SHA-256:
+`FE08086B029F7CD890E873988C677F09878088F48294F77296814B1E3C3FAAE7`.
+All **578** recorded source/header fingerprints match the build.
+
+The final focused run passes **596 checks, zero failures**: health ordering 41,
+rules 183, world 42, game/campaign 85, input/spawn audit 39, audio 29, presentation 18,
+destruction 55, destruction UDP 36 and campaign UDP 68. It includes actual remote
+RPG launch/impact, blocked and visible firearm hits, duplicate/cooldown rejection,
+all three cookie weapons, eliminated joins and reordered valid respawns.
+Receipt: `build_christmas_review/headless-christmas-audit-final.json`.
+
+Targeted standalone before/after runs reproduced movement/boundary and roster
+failures before their fixes. Seeded lifecycle/codec testing exercises 3,600
+operations in the committed rules suite; a separate 160,000-operation harness
+also passed. These do not replace rendered testing or human playtesting.
+
+Another **27 regression suites pass 2,101 checks**, covering normal PvP UDP,
+lobbies, match settings, structures, Rocket Riot, Knockout, Juggernaut, Hunt,
+Train, Castel, Palace, Extraction, gunships, air support, anti-air, traversal,
+HUD, WWII and PvE balance. The outdated WWII assertion now checks the actual
+two-rotation Evolution ladder instead of assuming twenty stages.
+Receipt: `build_christmas_review/headless-christmas-audit-regressions.json`.
+
+Three additional suites are **not green**; they are not included in that total:
+
+| Suite | Current passed/failed | Existing baseline passed/failed |
+| --- | ---: | ---: |
+| Network general | 79 / 1 | 79 / 1 |
+| PvP aggregate | 449 / 26 | 440 / 27 |
+| Evolution standalone | 97 / 21 | 101 / 17 |
+
+The unchanged `02846b2` baseline also fails these suites. Its recorded hashes
+match that commit's networking, PvP and Evolution sources. The lobby fixture
+omits the required stamina field from `LCFG`, so the parser rejects its malformed
+packet before the test's unavailable-map check. Evolution fixtures still assume
+one twenty-stage ladder and a fixed opening rifle, while the current game uses
+two randomized rotations. Their failure counts vary with selection: two further
+baseline Evolution runs produced 103/15 and 100/18. This audit does not claim
+those broader suites pass or that every varying assertion has been resolved.
+Baseline receipts: `build_christmas_baseline/headless-christmas-audit-preexisting.json`,
+`headless-christmas-audit-preexisting-evo2.json` and
+`headless-christmas-audit-preexisting-evo3.json` in that same directory.
+
+### Final rendered LAN checks
+
+Two sequential runs used the final engine hash above, with three independent
+BREACH processes, OpenGL contexts and actual localhost UDP connections:
+
+| Transport | Host checks | Client 1 | Client 2 | Failures |
+| --- | ---: | ---: | ---: | ---: |
+| Normal | 65 | 51 | 51 | 0 |
+| 10% outgoing loss, 12% duplication on every socket | 66 | 52 | 52 | 0 |
+
+That is **167 normal and 170 impaired assertions**, excluding summary rows.
+Every peer observed three complete Hunt/Siege/Kingdom rounds, the next Hunt,
+four shelter restorations, three destruction events, nine health-preservation
+observations and all three shared results. Every player served Santa once
+before the next rotation. The impaired run recorded actual reliable retries:
+3,726 on the host, 71 on client 1 and 62 on client 2.
+
+The extended fixture uses ordinary movement controls for two cookie spawn
+stretches per participant (32.0-35.2 metres in total), ordinary **F**, fire and
+**R** inputs for pickups/shots/reloads, and ordinary movement into the Honey
+Lake. First-person cookie grips, recoil and full reload playback render while
+the gun is owned. Each peer verifies that magazines refill by consuming finite
+reserve ammunition. Initial damage/destruction is seeded through authoritative
+gameplay functions; middle-route positions and phase deadlines are scripted.
+File barriers only wait for already-observed UDP state and do not transport
+health, ammunition, roles or mission state.
+
+| Run | Host peak/final MiB | Client 1 peak/final MiB | Client 2 peak/final MiB |
+| --- | ---: | ---: | ---: |
+| Normal | 1970.6 / 1833.8 | 1988.4 / 1955.8 | 1974.8 / 1828.0 |
+| Impaired | 2039.1 / 1816.3 | 1983.5 / 1809.1 | 2012.1 / 1871.7 |
+
+The existing repeated-weapon-cache assertion passed in all six processes;
+post-warmup committed-memory limits passed, and every process exited normally.
+Receipts and individual logs/screenshots:
+
+- `build_christmas_review/christmas-lan-native-3979fd6713/manifest.json`
+- `build_christmas_review/christmas-lan-native-30e853effe/manifest.json`
+
+Repeat with `tools/test-christmas-lan-render.ps1 -Build build_christmas_review`,
+then the same command with `-Impaired`. These are automated local networking
+and rendering checks, not separate-PC LAN, human balance, complete-route input
+playthroughs or FPS benchmarks. Packet duplication/loss is injected through the
+existing transport test hook; these native runs do not inject packet reordering.
+
+Eight additional native captures were inspected on the final engine: the three
+cookie guns, reload pose, grounded Santa, Kingdom, shared victory and individual
+house arrival. The views confirm current equipment, readable health/ammunition,
+protected-house ability labels and hidden escaped bodies. All eight processes
+exited successfully. Receipt: `build_christmas_review/christmas-q1-captures.json`
+(filter by the final engine hash; earlier captures retain their older hashes).
+
+## Initial three-stage campaign validation (before audit)
+
+The Windows build on `feature/christmas-siege-kingdom` completed and its final
+review engine SHA-256 is:
+`E3CD2008E7BBFA7419F9E5D09FFC815229F30E6ADF7E76B6858F8D0B1D0FA232`.
+The earlier delivery records below are retained history, not current results.
+
+The final build passes **495 focused checks with zero failures**:
+
+| Suite | Passed | Coverage |
+| --- | ---: | --- |
+| Rules | 159 | Three phases, fair continuous rotation, health preservation, wins, late joins, disconnected respawns and snapshots |
+| World | 42 | Real capsule traversal, Kingdom routes, house/portal/lake geometry and mountain collision |
+| Game integration | 82 | Real attacks, all three cookie guns, finite magazines/reloads, stage equipment, defenses, projectile bounds and bot progression |
+| Audio | 29 | All twenty bundled WAV files and actual offline mixer routing/volume/cleanup |
+| Health ordering | 41 | Current/new-life health application and stale/duplicate rejection |
+| Shelter destruction | 43 | Progressive damage, stage protection, repair and restoration |
+| Destruction UDP | 34 | Shared holes, baselines, stage/life validation and reset |
+| Mode UDP | 65 | Three actual game instances, stage input, health, pickups, disconnects and synchronized campaign transitions |
+
+Receipt: `build_christmas_review/headless-campaign-final.json`.
+
+Another **26 regression suites pass 2,019 checks** on the final build, covering
+other modes and their shared networking/gameplay systems. One additional WWII
+suite reports 81 passes and one failure: its old assertion expects Evolution
+to have twenty stages, while the unchanged registry has 41 (twenty guns twice,
+then Katana). The exact 81/1 result reproduces on the untouched main baseline
+`02846b2`; both `world_war_test.cpp` and `pvp_evolution.h` match that baseline by
+SHA-256 and were not changed for this feature. This pre-existing fixture failure
+is reported separately, not counted among the passing suites. Receipts:
+`build_christmas_review/headless-campaign-regressions.json` and
+`build_christmas_baseline/headless-campaign-ww2-baseline.json`.
+
+The final rendered LAN soak passes **146 assertions** (58 host, 44 per client),
+excluding its three summary rows. Three independent processes each use a real
+OpenGL context and the existing localhost UDP connection. Every peer observes
+three complete Hunt/Siege/Kingdom rounds and a fresh fourth Hunt: ten stage
+states, four shelter restorations, three live destruction states, nine health
+and preservation checks, and three shared cookie victories. All participants
+serve as Santa before the next cycle. Authenticated weapon pickup/fire requests
+consume ammunition and a host-traced bullet damages ground Santa. The damaged
+cookie's 78 health survives both stage transitions; Kingdom clears firearms,
+lake arrival resolves the shared result, and the winner freeze rejects damage.
+Every peer remains connected through the final assertions.
+
+| Rendered peer | Warm private MiB | Final private MiB | Peak private MiB |
+| --- | ---: | ---: | ---: |
+| Host | 1,873.4 | 1,710.5 | 1,950.6 |
+| Client 1 | 1,822.2 | 1,879.3 | 1,962.5 |
+| Client 2 | 1,878.4 | 1,922.3 | 1,972.6 |
+
+Repeated weapon-cache requests retain their GPU handles and allocate zero
+additional mesh bytes. Post-warmup memory stays within the tested 384 MiB
+allowance. Receipt:
+`build_christmas_review/christmas-lan-native-d0ff6bccd8/manifest.json`.
+
+**Twelve native captures passed and were inspected on that same engine hash**:
+three cookie firearms, reload pose, ground Santa, the siege house, Kingdom,
+back gate, Honey Lake, shared result, individual arrival and the original Hunt
+route. This review corrected oversized first-person gun framing, legacy ammo
+labels showing through replacement panels, the camera-fixture health value,
+arrival timing, a blocked-looking portal view and the overly saturated world
+presentation. Final images show attached cookie grips and a visible reload,
+readable 820/1000 Santa health, the named arrival banner, amber/plum Kingdom
+sky, the clear back passage, urgent lake timer and team standings. Native
+receipts and asset hashes: `build_christmas_review/christmas-q1-captures.json`
+(select entries with the final engine hash; older captures retain older hashes).
+
+This is actual rendered localhost UDP testing on one PC, using scripted player
+positions and shortened deadlines. It does not establish physical LAN latency,
+human multiplayer balance or sustained FPS. Fixed-frame captures are not a
+frame-rate benchmark. The art is original procedural 3D with a generated
+surface atlas, not scanned/purchased character assets; the golden honey water
+is stylized opaque geometry, not a fluid simulation. Speech is bundled offline
+Windows TTS, with original synthesized music/effects. All twenty audio files
+were generated and validated; no missing external asset or online service is
+required at runtime.
+
+Implementation entry points: `christmas.cpp` and `christmas_game.cpp` own the
+campaign/runtime; `christmas_combat.cpp` and `christmas_ground_bots.cpp` own the
+mode weapons and ground AI; `level_christmas.cpp`, `christmas_siege_world.cpp`
+and the structure files own the new realm and defenses; `christmas_render.cpp`,
+`christmas_models.cpp`, `christmas_audio.cpp` and the sky shaders provide the
+presentation. `christmas_probe.cpp`, `christmas_lan_soak.cpp` and the two native
+PowerShell tools provide repeatable rendered verification.
 
 ## Repeatable verification
 

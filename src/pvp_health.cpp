@@ -31,7 +31,21 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if(knockoutOn()&&knockoutWaiting())return false;
     if(christmasOn()){
         const auto* cookie=christmas.find(victim);
-        if(!christmas.fighting()||!cookie||!cookie->connected||cookie->status!=CHRISTMAS_ALIVE||christmas.isSanta(victim)||christmasHouseContains(cookie->pos)||(attacker>=0&&!christmas.isSanta(attacker)))return false;
+        if(!christmas.fighting()||!cookie||!cookie->connected||cookie->status!=CHRISTMAS_ALIVE)return false;
+        if(christmas.isSanta(victim)){
+            // Only a validated, host-traced cookie firearm can hurt Santa.
+            // No headshot multiplier, armor or client-reported damage alters
+            // the fifty-hit siege contract.
+            if(christmas.stage!=CHRISTMAS_SIEGE||weapon!=CHRISTMAS_COOKIE_WEAPON||!christmas.alive(attacker)||christmas.isSanta(attacker))return false;
+            damage=20;head=false;
+        }else{
+            if(christmas.stage==CHRISTMAS_HUNT&&christmasHouseContains(cookie->pos))return false;
+            if(attacker>=0&&!christmas.isSanta(attacker))return false;
+            if(christmas.stage!=CHRISTMAS_HUNT&&attacker>=0){
+                if(!christmasWeaponAllowed(attacker,weapon))return false;
+                damage=christmas.stage==CHRISTMAS_SIEGE?22.f:12.f;head=false;
+            }
+        }
         // Freeze stops new direct gun hits; a rocket already in flight keeps
         // its host-owned impact and must not disappear when its owner is hit.
         if(christmas.santaFreeze>0&&attacker>=0&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0)return false;
@@ -73,6 +87,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     const float soaked=(weapon==AIR_WEAPON||weapon==GUNSHIP_WEAPON)?0.f:std::min(target->armor,damage*(huntOn()&&hunt.hunter(victim)?.75f:ARMOR_ABSORB));
     const float healthLost=std::min(target->health,damage-soaked);
     target->armor=std::max(0.f,target->armor-soaked);target->health=std::max(0.f,target->health-healthLost);
+    if(christmasOn()&&christmas.isSanta(victim))christmas.santaHealth=target->health;
     target->lastDamage=0;
     const auto* scorer=pvpm.find(attacker);const bool enemyHit=scorer&&attacker!=victim&&!pvpm.sameSide(*scorer,*target);
     if(enemyHit){pvpm.noteDamage(attacker,healthLost+soaked);pvpRecordContribution(pvpm,attacker,victim,healthLost+soaked);}
