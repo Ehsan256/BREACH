@@ -1,5 +1,7 @@
 #include "game.h"
 #include "christmas_models.h"
+#include "christmas_audio.h"
+#include "christmas_presentation.h"
 #include "christmas_guidance.h"
 #include "hud_layout.h"
 #include "weapon_presentation.h"
@@ -24,6 +26,7 @@ void disk(HUD& hud,float x,float y,float r,float stroke,Vec4 color){for(int i=0;
 float wrap(float x,float limit){return x-std::floor(x/limit)*limit;}
 struct Frost {Shader shader;GLuint texture=0,vao=0;int w=0,h=0;bool attempted=false;};
 Frost frost;
+Mesh snow;
 struct SnowRoofCache {
     const Game* owner=nullptr;unsigned generation=0,revision=0;
     std::map<std::pair<int,int>,float> roofHeight;
@@ -31,25 +34,34 @@ struct SnowRoofCache {
 SnowRoofCache snowRoofs;
 struct StageVisual {
     int epoch=-1,turn=-1,stage=-1;float stageAt=0,arrivalAt=0;
-    std::map<int,int> arrivals,status;
+    ChristmasPresentationEvents events;
     std::deque<int> queue;
     std::vector<std::pair<Vec3,float>> splashes;
 };
 std::map<const Game*,StageVisual> stageVisuals;
 StageVisual& stageVisual(const Game* game,const ChristmasState& state,float now){
     auto& v=stageVisuals[game];
-    if(v.epoch!=state.epoch){v=StageVisual();v.epoch=state.epoch;for(const auto& p:state.players){v.arrivals[p.id]=p.arrivalSerial;v.status[p.id]=p.status;}}
+    if(v.epoch!=state.epoch){v=StageVisual();v.epoch=state.epoch;}
     if(v.turn!=state.turn){v.turn=state.turn;v.stage=-1;v.queue.clear();v.splashes.clear();}
     if(v.stage!=state.stage){v.stage=state.stage;v.stageAt=now;}
-    for(const auto& p:state.players){
-        if(p.arrivalSerial>v.arrivals[p.id]){v.arrivals[p.id]=p.arrivalSerial;if(v.queue.empty())v.arrivalAt=now;v.queue.push_back(p.id);}
-        if(p.status==CHRISTMAS_ESCAPED&&v.status[p.id]!=CHRISTMAS_ESCAPED)v.splashes.push_back({p.pos,now});
-        v.status[p.id]=p.status;
-    }
+    v.events.observe(state);
+    for(int id:v.events.arrivals){if(v.queue.empty())v.arrivalAt=now;v.queue.push_back(id);}
+    for(int id:v.events.escapes)if(const auto* p=state.find(id))v.splashes.push_back({p->pos,now});
+    if(state.roundWinner>=0)v.queue.clear();
     if(!v.queue.empty()&&now-v.arrivalAt>3.1f){v.queue.pop_front();v.arrivalAt=now;}
     v.splashes.erase(std::remove_if(v.splashes.begin(),v.splashes.end(),[&](const auto& p){return now-p.second>2.4f;}),v.splashes.end());
     return v;
 }
+}
+
+void christmasReleasePresentation(Game* owner){
+    stageVisuals.erase(owner);
+    for(auto i=motions.begin();i!=motions.end();)if(i->first.first==owner)i=motions.erase(i);else ++i;
+    snowRoofs=SnowRoofCache();snow.destroy();
+    if(frost.texture)glDeleteTextures(1,&frost.texture);
+    if(frost.vao)glDeleteVertexArrays(1,&frost.vao);
+    frost.shader.destroy();
+    frost=Frost();christmasDestroyModels();christmasReleaseAudio(owner);
 }
 
 void Game::christmasDrawWorld(){
@@ -60,12 +72,12 @@ void Game::christmasDrawWorld(){
     auto& visual=stageVisual(this,christmas,gameTime);
     const float visualAge=net.active()&&!net.isHost()?clampf(christmas.receivedAge,0,.12f):0;
     for(const auto& p:christmas.players){
-        if(!p.connected||p.id==christmas.santaId||(p.id==local&&!freecam)||p.status==CHRISTMAS_RESPAWNING||p.status==CHRISTMAS_ELIMINATED)continue;
+        if(!christmasActorVisible(christmas,&p)||p.id==christmas.santaId||(p.id==local&&!freecam))continue;
         auto found=christmasRt.renderPositions.find(p.id);Vec3 at=net.active()&&!net.isHost()&&found!=christmasRt.renderPositions.end()?found->second:p.pos;
         if(length2(at-cameraPos())>450.f*450.f)continue;
         float yaw=0;if(auto* peer=net.findById(p.id))yaw=peer->rYaw;else for(const auto& e:enemies)if(e.pvpBotId==p.id){yaw=e.yaw;break;}
         auto& pose=motion(this,p.id,at,yaw,gameTime);
-        const float throwing=p.id==local?clampf(christmasRt.throwAnim/.55f,0,1):clampf((p.throwReady-visualAge)/.8f,0,1);
+        const float throwing=!christmasSnowPoseAllowed(christmas,&p)?0:p.id==local?clampf(christmasRt.throwAnim/.55f,0,1):clampf((p.throwReady-visualAge)/.8f,0,1);
         christmasCookieModel(sceneShader,Mat4::translation(at)*Mat4::rotationY(yaw),pose.phase,pose.stride,std::sin(throwing*PI),p.id);
         if(p.cookieGun>0&&christmas.stage!=CHRISTMAS_KINGDOM)christmasCookieGun(sceneShader,Mat4::translation(at+Vec3(0,1.05f,0))*Mat4::rotationY(yaw)*Mat4::translation({.18f,0,-.35f})*Mat4::scaling(Vec3(.78f)),p.cookieGun,p.gunReload>0?1-std::max(0.f,p.gunReload-visualAge)/christmasGun(p.cookieGun).reload:0,clampf((p.gunCooldown-visualAge)/christmasGun(p.cookieGun).interval,0,1));
         // Small orbiting icing crystals communicate protection to Santa and
@@ -86,7 +98,7 @@ void Game::christmasDrawWorld(){
         }
         sceneShader.set1f("uEmissive",0);sceneShader.set3f("uBaseColor",1,1,1);
     }
-    if(christmas.started&&christmas.santaId>0){
+    if(christmasActorVisible(christmas,christmas.find(christmas.santaId))){
         const auto* peer=net.findById(christmas.santaId);float aimYaw=peer?peer->rYaw:christmas.sleighYaw,aimPitch=peer?peer->motion.pitch:0;
         if(!peer)for(const auto& e:enemies)if(e.pvpBotId==christmas.santaId){aimYaw=e.yaw;aimPitch=e.operatorPitch;break;}
         if(christmas.santaId==local){aimYaw=player.yaw;aimPitch=player.pitch;}
@@ -100,8 +112,8 @@ void Game::christmasDrawWorld(){
             int weapon=peer?peer->weapon:0;for(const auto& e:enemies)if(e.pvpBotId==christmas.santaId)weapon=e.operatorWeapon;
             // Held-weapon drawing lazily creates the cached mesh. Rebuilding
             // it for every Santa frame leaked GPU buffers on cookie clients.
-            weapon=clampInt(weapon,0,WEAPON_COUNT-1);
-            WeaponPresentation presentation=peer?peer->presentation:WeaponPresentation();auto pose=worldWeaponPose(weapon,presentation);
+            const int reported=weapon;weapon=clampInt(christmasVisibleSantaWeapon(christmas,weapon),0,WEAPON_COUNT-1);
+            WeaponPresentation presentation=peer&&reported==weapon?peer->presentation:WeaponPresentation();auto pose=worldWeaponPose(weapon,presentation);
             Mat4 gun=Mat4::translation(santaAt+Vec3(0,christmas.stage==CHRISTMAS_HUNT?1.25f:1.37f,0))*Mat4::rotationY(aimYaw)*Mat4::rotationX(aimPitch)*Mat4::translation({.16f,-.05f,-.30f});
             for(int slot=0;slot<3;slot++)drawHeldWeaponPart(gun*pose.gun,WORLD_WEAPON_ID+weapon*WORLD_WEAPON_STRIDE+slot,presentation);
             if(pose.drawMagazine)drawHeldWeaponPart(gun*pose.magazine,WORLD_WEAPON_ID+weapon*WORLD_WEAPON_STRIDE+3,presentation);
@@ -152,7 +164,7 @@ void Game::christmasDrawWorld(){
     }
     // Camera-centered deterministic flurries remain dense without generating
     // particles across the full valley. A single streamed batch per frame.
-    static Mesh snow;MeshBuilder flakes;const Vec3 eye=cameraPos(),right=cameraRight(),up=normalize(cross(right,cameraForward()));
+    MeshBuilder flakes;const Vec3 eye=cameraPos(),right=cameraRight(),up=normalize(cross(right,cameraForward()));
     if(snowRoofs.owner!=this||snowRoofs.generation!=christmasStructures.generation||snowRoofs.revision!=christmasStructures.visualRevision||snowRoofs.roofHeight.size()>4096){
         snowRoofs.owner=this;snowRoofs.generation=christmasStructures.generation;snowRoofs.revision=christmasStructures.visualRevision;snowRoofs.roofHeight.clear();
     }
@@ -192,7 +204,7 @@ void Game::christmasDrawWorld(){
 void Game::christmasDrawShadows(Shader& shader){
     if(!christmasOn())return;shader.use();
     for(const auto& p:christmas.players){
-        if(!p.connected||p.id==christmas.santaId||p.status==CHRISTMAS_RESPAWNING||p.status==CHRISTMAS_ELIMINATED||length2(p.pos-cameraPos())>90*90)continue;
+        if(!christmasActorVisible(christmas,&p)||p.id==christmas.santaId||length2(p.pos-cameraPos())>90*90)continue;
         auto found=christmasRt.renderPositions.find(p.id);Vec3 at=net.active()&&!net.isHost()&&found!=christmasRt.renderPositions.end()?found->second:p.pos;
         float yaw=0;if(auto* peer=net.findById(p.id))yaw=peer->rYaw;else for(const auto& e:enemies)if(e.pvpBotId==p.id){yaw=e.yaw;break;}
         auto& pose=motion(this,p.id,at,yaw,gameTime);
@@ -200,7 +212,7 @@ void Game::christmasDrawShadows(Shader& shader){
     }
     const auto* santa=christmas.find(christmas.santaId);Vec3 santaAt=christmas.stage==CHRISTMAS_HUNT||!santa?christmas.renderSleigh:santa->pos;
     if(christmas.stage!=CHRISTMAS_HUNT&&net.active()&&!net.isHost()){auto found=christmasRt.renderPositions.find(christmas.santaId);if(found!=christmasRt.renderPositions.end())santaAt=found->second;}
-    if(christmas.started&&length2(santaAt-cameraPos())<130*130){
+    if(christmasActorVisible(christmas,santa)&&length2(santaAt-cameraPos())<130*130){
         const auto* peer=net.findById(christmas.santaId);float yaw=peer?peer->rYaw:christmas.sleighYaw,pitch=peer?peer->motion.pitch:0;
         if(!peer)for(const auto& e:enemies)if(e.pvpBotId==christmas.santaId){yaw=e.yaw;pitch=e.operatorPitch;break;}
         if(christmas.santaId==pvpLocalId()){yaw=player.yaw;pitch=player.pitch;}
@@ -217,7 +229,7 @@ bool Game::christmasDrawViewmodel(){
     vmShader.use();vmShader.setMat4("uVP",projection);vmShader.set1i("uUseTex",0);vmShader.set1i("uUseNormal",0);vmShader.set1i("uUseRough",0);vmShader.set1i("uTex",0);vmShader.set1i("uGlass",0);
     vmShader.set1i("uTonemap",postEnabled&&gfxQuality>0?0:1);vmShader.set1f("uRough",.87f);vmShader.set1f("uMetal",0);vmShader.set1f("uFlashIntensity",0);
     vmShader.set1f("uLightScale",std::max(.55f,vmLightScale));vmShader.set3f("uBaseColor",1,1,1);
-    const float throwing=std::sin(clampf(christmasRt.throwAnim/.55f,0,1)*PI);
+    const float throwing=christmasSnowPoseAllowed(christmas,me)?std::sin(clampf(christmasRt.throwAnim/.55f,0,1)*PI):0;
     const float visualAge=net.active()&&!net.isHost()?clampf(christmas.receivedAge,0,.12f):0;
     if(me->cookieGun>0&&christmas.stage!=CHRISTMAS_KINGDOM)christmasCookieGunHands(vmShader,me->cookieGun,gameTime,clampf(length(player.vel)/7,0,1),me->gunReload>0?1-std::max(0.f,me->gunReload-visualAge)/christmasGun(me->cookieGun).reload:0,clampf((me->gunCooldown-visualAge)/.12f,0,1),aiming);
     else christmasCookieHands(vmShader,gameTime,clampf(length(player.vel)/7,0,1),throwing,christmas.stage!=CHRISTMAS_SIEGE&&me->snowballs>0&&christmasRt.throwAnim<.12f);
@@ -305,7 +317,7 @@ void Game::christmasHud(){
         text(ammo.x+12*u,ammo.y+5*u,ammo.w-24*u,gun?christmasGun(gun).name:siege?"COOKIE HANDS":"FRESHLY PACKED SNOW",.33f,white);
         if(gun)std::snprintf(label,sizeof label,"%d / %d",me->cookieMag[gun-1],me->cookieReserve[gun-1]);else if(siege)std::snprintf(label,sizeof label,"--");else std::snprintf(label,sizeof label,"%d / %d",me->snowballs,CHRISTMAS_SNOW_MAX);
         hud.text(fontBig,ammo.x+12*u,ammo.y+30*u,.76f*u,accent,label);
-        text(ammo.x+12*u,gadget.y+2*u,ammo.w-24*u,gun?"CLICK FIRE / RMB AIM / R RELOAD":siege?"F / COLLECT A COOKIE GUN":"LEFT CLICK / THROW AT SANTA",.27f,dim);
+        text(ammo.x+12*u,gadget.y+2*u,ammo.w-24*u,gun?(siege?"CLICK FIRE / RMB AIM / R RELOAD":"READY FOR SIEGE / 4 TO HOLD SNOW"):siege?"F / COLLECT A COOKIE GUN":"LEFT CLICK / THROW AT SANTA",.27f,dim);
         text(ammo.x+12*u,gadget.y+25*u,ammo.w-24*u,kingdom?"HOLD F AT SUGAR PILES":siege?"1-3 GUNS / 4 HANDS / F COLLECT":gun?"1-3 GUNS / 4 SNOW / F COLLECT":"F: PACK SNOW / COLLECT IN HOUSE",.25f,dim);
         if(gun&&me->gunReload>0){float filled=1-me->gunReload/christmasGun(gun).reload;hud.rect(ammo.x+12*u,ammo.y+24*u,(ammo.w-24*u)*clampf(filled,0,1),3*u,goldInk);}
         std::string prompt=christmasHousePrompt(me->id);
@@ -313,9 +325,10 @@ void Game::christmasHud(){
         if(!prompt.empty()&&me->status==CHRISTMAS_ALIVE){const auto& area=L[HE_PROMPT];hud.rect(area.x,area.y,area.w,area.h,bg);hud.centered(fontSmall,area.cx(),area.y+5*u,fit(fontSmall,prompt,.32f*u,area.w-16*u),green,prompt);}
         const auto& area=L[HE_POWERUPS];const float y0=std::max(area.y,card.y+145*u);
         for(int i=0;i<2;++i){bool rush=i==0;float left=rush?me->rushLeft:me->guardLeft,cooldown=rush?me->rushCooldown:me->guardCooldown,duration=rush?CHRISTMAS_RUSH_SECONDS:CHRISTMAS_GUARD_SECONDS,wait=rush?CHRISTMAS_RUSH_COOLDOWN:CHRISTMAS_GUARD_COOLDOWN;
-            const Vec4 ink=rush?goldInk:green;const float y=y0+i*70*u;bool usable=christmas.fighting()&&me->status==CHRISTMAS_ALIVE&&!syncing;
+            const bool sheltered=christmas.stage==CHRISTMAS_HUNT&&christmasHouseContains(me->pos);
+            const Vec4 ink=rush?goldInk:green;const float y=y0+i*70*u;bool usable=christmas.fighting()&&me->status==CHRISTMAS_ALIVE&&!syncing&&!sheltered;
             hud.rect(area.x,y,area.w,64*u,bg);hud.rect(area.x,y,3*u,64*u,usable?ink:dim);text(area.x+10*u,y+7*u,area.w-20*u,rush?"[Q] SUGAR RUSH":"[E] ICING GUARD",.30f,ink);
-            if(!usable)std::snprintf(label,sizeof label,"WAIT FOR THE CHASE");else if(left>0&&rush)std::snprintf(label,sizeof label,"BOOST %.1fs",left);else if(left>0)std::snprintf(label,sizeof label,"%d ICING HP / %.1fs",int(me->guardHealth),left);else if(cooldown>0)std::snprintf(label,sizeof label,"READY IN %.0fs",std::ceil(cooldown));else std::snprintf(label,sizeof label,rush?"READY / SPEED BURST":"READY / ABSORB 45 DAMAGE");
+            if(!usable)std::snprintf(label,sizeof label,sheltered?"SAFE HOUSE / WAIT FOR SIEGE":"WAIT FOR THE CHASE");else if(left>0&&rush)std::snprintf(label,sizeof label,"BOOST %.1fs",left);else if(left>0)std::snprintf(label,sizeof label,"%d ICING HP / %.1fs",int(me->guardHealth),left);else if(cooldown>0)std::snprintf(label,sizeof label,"READY IN %.0fs",std::ceil(cooldown));else std::snprintf(label,sizeof label,rush?"READY / SPEED BURST":"READY / ABSORB 45 DAMAGE");
             text(area.x+10*u,y+28*u,area.w-20*u,label,.26f,usable?white:dim);float fill=!usable?0:left>0?left/duration:1-cooldown/wait;hud.rect(area.x+10*u,y+53*u,area.w-20*u,3*u,{.13f,.21f,.24f,1});hud.rect(area.x+10*u,y+53*u,(area.w-20*u)*clampf(fill,0,1),3*u,ink);
         }
         if(me->guardLeft>0&&me->guardHealth>0)for(int side:{-1,1}){float x=width*.5f+side*48*u;hud.line(x,height*.5f-15*u,x+side*8*u,height*.5f,2*u,{mint,.6f});hud.line(x+side*8*u,height*.5f,x,height*.5f+15*u,2*u,{mint,.6f});}

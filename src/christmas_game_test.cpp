@@ -86,7 +86,7 @@ int runChristmasGameTests(Game&){
     check("mode and ordinary PvP scores reconcile to the same awarded points",g.pvpm.find(other)->score==g.christmas.find(other)->score&&g.pvpm.find(local)->deaths==1);
     pose(local,CHRISTMAS_SHELTERS[0]);advance(.025f);
     check("an actual player body earns authored shelter progress",g.christmas.find(local)->score==10&&g.pvpm.find(local)->score==10);
-    const auto input=[&](int id,int request,int kind,const Vec3& d=Vec3(0,1,0)){const auto* p=g.christmas.find(id);return "MI CS "+std::to_string(g.pvpm.epoch)+" "+std::to_string(p->life)+" "+std::to_string(request)+" "+std::to_string(kind)+" "+std::to_string(d.x)+" "+std::to_string(d.y)+" "+std::to_string(d.z);};
+    const auto input=[&](int id,int request,int kind,const Vec3& d=Vec3(0,1,0)){const auto* p=g.christmas.find(id);return "MI CS "+std::to_string(g.pvpm.epoch)+" "+std::to_string(p->life)+" "+std::to_string(g.christmas.stageSerial)+" "+std::to_string(request)+" "+std::to_string(kind)+" "+std::to_string(d.x)+" "+std::to_string(d.y)+" "+std::to_string(d.z);};
     auto* cp=g.christmas.find(local);cp->snowballs=2;pose(local,christmasSnowPiles().at(7));
     g.christmasRequest(local,input(local,10,1));
     check("authored snow piles between shelters actually replenish stock",g.christmas.find(local)->snowballs==5);

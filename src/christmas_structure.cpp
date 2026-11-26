@@ -112,7 +112,7 @@ void Game::christmasStructureApply(int index,float health,unsigned sequence,bool
     }
 }
 bool Game::christmasStructureDamage(int index,float damage,const Vec3& source){
-    auto& s=christmasStructures;if(mapIndex!=christmasMapId()||(net.active()&&!net.isHost())||(pvpOn()&&pvpm.over)||!finite(source)||!std::isfinite(damage)||damage<=0||damage>25000||index<0||index>=(int)s.items.size()||s.items[index].health<=0)return false;
+    auto& s=christmasStructures;if(mapIndex!=christmasMapId()||(net.active()&&!net.isHost())||(pvpOn()&&pvpm.over)||(christmasOn()&&!christmas.fighting())||!finite(source)||!std::isfinite(damage)||damage<=0||damage>25000||index<0||index>=(int)s.items.size()||s.items[index].health<=0)return false;
     const auto& def=christmasStructureLayout()[index];
     if(def.kind==CHS_PORTAL||(def.kind!=CHS_NORMAL&&christmas.stage==CHRISTMAS_HUNT))return false;
     const float max=christmasStructureLayout()[index].health;float hp=std::max(0.f,s.items[index].health-damage);
@@ -132,7 +132,8 @@ bool Game::christmasStructureShot(int owner,int life,int request,int index,int w
     // The request carries aim at the shot. A later 20Hz motion snapshot must
     // not invalidate a legitimate flick shot; origin/life/weapon stay owned by
     // the host, and the complete first-blocker ray is validated below.
-    if(held!=weapon||length(origin-eye)>2.5f)return false;
+    const Vec3 offset=origin-eye;const float offsetLength=length(offset);float obstruction=offsetLength;Vec3 obstructionNormal;
+    if(held!=weapon||offsetLength>2.5f||(offsetLength>.015f&&rayWorld(eye,offset/offsetLength,offsetLength-.015f,obstruction,obstructionNormal)))return false;
     if(pvpOn()){const auto* body=pvpm.find(owner);if(!body||!body->alive||!body->present)return false;}
     const auto& w=WEAPONS[weapon];auto& shot=s.shooters[owner];
     const float interval=christmasOn()&&christmas.stage!=CHRISTMAS_HUNT?(christmas.stage==CHRISTMAS_SIEGE?.25f:.42f):60.f/std::max(60.f,w.rpm)*.68f;
@@ -158,6 +159,9 @@ bool Game::christmasStructureShoot(int index,int weapon,const Vec3& ro,const Vec
 }
 void Game::christmasStructureBlast(const Vec3& pos,float radius,float damage,int owner,int weapon){
     auto& s=christmasStructures;if(mapIndex!=christmasMapId()||(net.active()&&!net.isHost())||(pvpOn()&&pvpm.over)||!finite(pos)||!std::isfinite(radius+damage)||radius<=0||radius>40||damage<=0||damage>10000)return;
+    // A launched Hunt rocket can still land during a brief snow stun, but it
+    // must never cross a phase/round boundary or become a cookie-owned attack.
+    if(christmasOn()&&(!christmas.fighting()||christmas.stage!=CHRISTMAS_HUNT||!christmas.isSanta(owner)||!christmas.alive(owner)))return;
     const auto& defs=christmasStructureLayout();std::vector<int> targets;
     // Gather every exposed cell against the original collision scene before
     // changing anything. Each intact physical layer shields the next layer.

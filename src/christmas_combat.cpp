@@ -21,6 +21,33 @@ bool Game::christmasWeaponAllowed(int id,int weapon)const{
     return christmas.stage==CHRISTMAS_HUNT||weapon==(christmas.stage==CHRISTMAS_SIEGE?0:1);
 }
 
+bool Game::christmasRemoteHit(int shooter,int target,float damage,bool head,int weapon){
+    if(!christmasOn()||(net.active()&&!net.isHost())||!christmasCanFire(shooter))return false;
+    const auto* source=christmas.find(shooter);const auto* victim=christmas.find(target);
+    if(!source||!victim||!source->connected||!victim->connected||source->status!=CHRISTMAS_ALIVE||
+       victim->status!=CHRISTMAS_ALIVE||target==shooter)return false;
+    if(christmas.stage!=CHRISTMAS_HUNT&&!christmasWeaponAllowed(shooter,weapon))return false;
+    // The transport validates ownership and at-fire aim. The mode additionally
+    // validates current cover and the deliberately slower ground-stage cadence.
+    const auto* peer=net.findById(shooter);
+    const float eye=christmas.stage==CHRISTMAS_HUNT?1.25f:(peer&&(peer->presentation.flags&WP_CROUCH)?1.12f:1.7f);
+    const Vec3 origin=source->pos+Vec3(0,eye,0);
+    if(weapon>=WEAPON_COUNT||(weapon>=0&&WEAPONS[weapon].kind==2))return false;
+    const float maximum=weapon<0?3.5f:WEAPONS[weapon].range+1.f;
+    if(length2(victim->pos-source->pos)>maximum*maximum)return false;
+    const auto* targetPeer=net.findById(target);
+    const bool crouched=target==pvpLocalId()?player.crouched:(targetPeer&&(targetPeer->presentation.flags&WP_CROUCH));
+    bool visible=false;
+    for(float height:{.35f,crouched?.75f:1.f,crouched?1.12f:1.78f})if(lineOfSight(origin,victim->pos+Vec3(0,height,0))){visible=true;break;}
+    if(!visible)return false;
+    if(christmas.stage!=CHRISTMAS_HUNT){
+        auto at=christmasRt.remoteShotReady.find(shooter);
+        if(at!=christmasRt.remoteShotReady.end()&&christmas.clock+.015f<at->second)return false;
+        christmasRt.remoteShotReady[shooter]=christmas.clock+(christmas.stage==CHRISTMAS_SIEGE?.25f:.42f);
+    }
+    return pvpDamage(shooter,target,damage,head,origin,weapon);
+}
+
 bool Game::christmasCombatRequest(int sender,const std::string& line){
     if(line.rfind("MI CG ",0)!=0)return false;
     if(!christmasOn()||(net.active()&&!net.isHost()))return true;
@@ -73,7 +100,7 @@ void Game::christmasCombatControls(float dt){
     if(pressed['F'])for(size_t i=0;i<christmasGunPickups().size();++i)if(!(cp->lootMask&(1<<i))&&length(player.pos-christmasGunPickups()[i].pos)<2.8f){submit(2,int(i));break;}
     for(int i=0;i<=3;++i)if(pressed[i?'0'+i:'4'])submit(3,i);
     if(cp->cookieGun>0){
-        if(pressed['R'])submit(1,0);
+        if(actPressed(ACT_RELOAD))submit(1,0);
         const auto& def=christmasGun(cp->cookieGun);
         const bool trigger=cp->cookieGun==2?mouseDown[0]:mousePressed[0];
         if(trigger&&christmasRt.triggerWait<=0&&cp->gunReload<=0&&christmas.stage==CHRISTMAS_SIEGE&&christmas.prepLeft<=0){

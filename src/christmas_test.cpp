@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <set>
 
 void logLine(const char*,...);
@@ -35,6 +36,11 @@ int runChristmasTests(Game&){
     const int firstSanta=s.santaId,firstCookie=cookie(s);
     check("Santa begins on the sleigh and cookies begin at the route entrance",s.find(firstSanta)->pos.y>=24&&s.find(firstCookie)->pos.z<=CHRISTMAS_START_Z);
     check("preparation blocks deaths and snowball attacks",!s.fatal(firstCookie,firstSanta)&&!s.throwSnow(firstCookie,1,s.find(firstCookie)->pos+Vec3(0,1.3f,0),{0,1,0}));
+    auto frozenPose=make({1,2,3});const int frozenCookie=cookie(frozenPose);const Vec3 frozenSpawn=frozenPose.find(frozenCookie)->pos;
+    check("authoritative movement cannot bypass the initial preparation freeze",!frozenPose.pose(frozenCookie,christmasHouseSpawn(frozenCookie))&&length(frozenPose.find(frozenCookie)->pos-frozenSpawn)<.001f);
+    advance(frozenPose,8.1f);frozenPose.endTurn(0);const Vec3 frozenResult=frozenPose.find(frozenCookie)->pos;
+    check("delayed owner movement cannot move a frozen round-result body",!frozenPose.pose(frozenCookie,{0,0,530})&&length(frozenPose.find(frozenCookie)->pos-frozenResult)<.001f);
+    frozenPose.finish();check("finished campaigns reject further body movement",!frozenPose.pose(frozenCookie,{0,0,530}));
     advance(s,7.9f);check("preparation cannot finish early",s.phase==CHRISTMAS_PREPARATION);
     advance(s,.2f);check("five-minute survival turn starts after preparation",s.fighting()&&s.phaseLeft>299.8f&&s.phaseLeft<=300);
     check("Santa cannot accept a walking position supplied by a client",!s.pose(firstSanta,{0,0,0})&&s.find(firstSanta)->pos.y>=24);
@@ -118,6 +124,11 @@ int runChristmasTests(Game&){
     auto wall=make();advance(wall,8.1f);const int wc=cookie(wall);wall.pose(wc,{0,0,0});wall.sleighPos={0,32,0};wall.flightTarget=wall.sleighPos;wall.nextFlight=100;wall.throwSnow(wc,1,hand,{0,1,0});
     advance(wall,.7f,[](const Vec3&,const Vec3& b){return b.y<5;});
     check("shelter roofs intercept snowballs before Santa",wall.blur==0&&wall.balls.empty());
+    auto boundaryThrow=make();advance(boundaryThrow,8.1f);const int boundaryCookie=cookie(boundaryThrow);boundaryThrow.pose(boundaryCookie,{0,64,0});
+    check("a legal boundary body cannot launch a snowball above snapshot limits",!boundaryThrow.throwSnow(boundaryCookie,1,{0,65.3f,0},{0,1,0})&&boundaryThrow.balls.empty());
+    boundaryThrow.pose(boundaryCookie,{CHRISTMAS_WORLD_HALF_X,0,0});
+    check("a nearby launch origin outside the map is rejected before publication",!boundaryThrow.throwSnow(boundaryCookie,2,{CHRISTMAS_WORLD_HALF_X+.1f,1.3f,0},{0,1,0})&&boundaryThrow.balls.empty());
+    boundaryThrow.seq=1;ChristmasState boundaryRead;check("boundary throw rejection leaves an immediately valid network snapshot",christmasDecode(christmasEncode(boundaryThrow),boundaryThrow.epoch,boundaryRead));
     auto abilities=make({1,2,3});const int ac=cookie(abilities);
     check("cookie abilities cannot activate during preparation",!abilities.useAbility(ac,1,2)&&!abilities.useAbility(ac,1,3));
     advance(abilities,8.1f);
@@ -152,7 +163,9 @@ int runChristmasTests(Game&){
     check("Hunt timeout enters a separate protected house preparation",campaign.stage==CHRISTMAS_SIEGE&&campaign.stageSerial==oldStage+1&&campaign.phaseLeft==180&&campaign.prepLeft==8&&!campaign.fighting());
     check("living cookies preserve their life and supplies during the house teleport",campaign.find(cc)->life==aliveLife&&campaign.find(cc)->teleportSerial==oldTeleport+1&&campaign.find(cc)->arrived&&campaign.find(cc)->materials==3&&campaign.find(cc)->cookieMag[0]==2&&length(campaign.find(cc)->pos-christmasHouseSpawn(cc))<.001f);
     check("a pending Hunt respawn is restored once without an arrival bonus",campaign.alive(other)&&campaign.find(other)->life==deadLife+1&&!campaign.find(other)->arrived&&campaign.find(other)->score==0&&christmasHouseContains(campaign.find(other)->pos));
-    check("Santa becomes a grounded thousand-health siege opponent",campaign.santaHealth==1000&&length(campaign.sleighPos-christmasSantaGroundSpawn())<.001f&&campaign.pose(cs,{3,0,527}));
+    check("Santa becomes a grounded thousand-health siege opponent",campaign.santaHealth==1000&&length(campaign.sleighPos-christmasSantaGroundSpawn())<.001f);
+    check("Santa cannot bypass protected preparation with a remote walking pose",!campaign.pose(cs,{0,0,552})&&length(campaign.find(cs)->pos-christmasSantaGroundSpawn())<.001f);
+    check("cookies can still move around the house during siege preparation",campaign.pose(cc,christmasHouseSpawn(cc)+Vec3(0,0,1)));
     check("protected siege preparation blocks all fatal hits and stage skipping",!campaign.fatal(cc,cs)&&!campaign.damageSanta(20));campaign.beginStage(CHRISTMAS_KINGDOM);
     check("stage transitions cannot be invoked early or duplicated",campaign.stage==CHRISTMAS_SIEGE&&campaign.stageSerial==oldStage+1);
     advance(campaign,7.9f);check("siege preparation does not consume its combat timer",campaign.prepLeft>0&&campaign.phaseLeft==180&&!campaign.fighting());
@@ -204,6 +217,75 @@ int runChristmasTests(Game&){
     check("the next Santa clears departed escapes so they cannot win a later turn",departedEscape.stage==CHRISTMAS_HUNT&&departedEscape.escapedCookies()==0&&departedEscape.find(departedWinner)->status==CHRISTMAS_ELIMINATED);
     auto noEscape=siegeState();noEscape.phaseLeft=.025f;noEscape.tick(.025f);noEscape.phaseLeft=.025f;noEscape.tick(.025f);
     check("kingdom timeout with no escape awards Santa the round",noEscape.roundWinner==1&&noEscape.liveCookies()==0);
+
+    std::vector<int> churnRoster;for(int id=1;id<=16;++id)churnRoster.push_back(id);
+    auto churn=make(churnRoster);const int retiredSanta=churn.santaId;churn.endTurn();advance(churn,6.1f);
+    const int retainedSanta=churn.santaId;churn.find(retainedSanta)->score=27;churn.disconnect(retiredSanta);churn.seq=1;ChristmasState churnRead;
+    christmasDecode(christmasEncode(churn),churn.epoch,churnRead);const int oldCursor=churn.nextTurn;churn.lastSnowHit=retiredSanta;
+    check("a seventeenth historical identity can use a departed player's roster slot",churn.admit(17)&&churn.players.size()==16&&churn.order.size()==16&&!churn.find(retiredSanta)&&churn.find(17));
+    check("reclaiming a served prefix preserves the current Santa and fair queue",churn.santaId==retainedSanta&&churn.find(retainedSanta)->score==27&&churn.find(retainedSanta)->served&&churn.nextTurn==oldCursor-1&&churn.lastSnowHit==-1);
+    churn.seq=2;check("clients accept a bounded roster retirement without rolling back rotation",christmasDecode(christmasEncode(churn),churn.epoch,churnRead)&&!churnRead.find(retiredSanta)&&churnRead.find(17));
+    auto badCursor=churn;badCursor.seq=3;--badCursor.nextTurn;
+    check("queue retirement cannot conceal an unexplained rotation cursor rollback",!christmasDecode(christmasEncode(badCursor),churn.epoch,churnRead)&&churnRead.seq==2);
+    bool churnBounded=true;for(int newcomer=18;newcomer<=64;++newcomer){int leavingId=-1;for(const auto& p:churn.players)if(p.id!=churn.santaId&&p.connected){leavingId=p.id;break;}churn.disconnect(leavingId);churnBounded&=churn.admit(newcomer)&&churn.players.size()==16&&churn.order.size()==16;++churn.seq;churnBounded&=christmasDecode(christmasEncode(churn),churn.epoch,churnRead);}
+    check("repeated join and leave cycles cannot exhaust or grow the campaign roster",churnBounded&&churn.find(retainedSanta)&&churn.find(retainedSanta)->score==27);
+    auto escapedChurn=make(churnRoster);advance(escapedChurn,8.1f);escapedChurn.phaseLeft=.025f;escapedChurn.tick(.025f);advance(escapedChurn,8.1f);escapedChurn.phaseLeft=.025f;escapedChurn.tick(.025f);
+    const int savedEscape=cookie(escapedChurn);int departedOther=-1;for(const auto& p:escapedChurn.players)if(p.id!=escapedChurn.santaId&&p.id!=savedEscape){departedOther=p.id;break;}
+    escapedChurn.pose(savedEscape,{0,0,960});escapedChurn.tick(.025f);escapedChurn.disconnect(savedEscape);escapedChurn.disconnect(departedOther);
+    check("roster reclamation retains a departed current-round escape over other records",escapedChurn.admit(17)&&escapedChurn.find(savedEscape)&&!escapedChurn.find(departedOther)&&escapedChurn.escapedCookies()==1);
+    escapedChurn.endTurn(0);advance(escapedChurn,6.1f);
+    check("completed prior-round escapes become reclaimable without leaking victory",escapedChurn.admit(18)&&!escapedChurn.find(savedEscape)&&escapedChurn.escapedCookies()==0&&escapedChurn.roundWinner==-1);
+    auto departedTeam=make(churnRoster);advance(departedTeam,8.1f);departedTeam.phaseLeft=.025f;departedTeam.tick(.025f);advance(departedTeam,8.1f);departedTeam.phaseLeft=.025f;departedTeam.tick(.025f);
+    const int remainingHost=departedTeam.santaId,wonTurn=departedTeam.turn;departedTeam.find(remainingHost)->score=42;
+    for(const auto& p:departedTeam.players)if(p.id!=remainingHost)departedTeam.pose(p.id,{0,0,960});departedTeam.tick(.025f);
+    for(const auto& p:departedTeam.players)if(p.id!=remainingHost)departedTeam.disconnect(p.id);
+    departedTeam.seq=1;ChristmasState departedTeamRead;
+    check("a full escaped team may depart with the round result committed",departedTeam.phase==CHRISTMAS_INTERMISSION&&departedTeam.roundWinner==0&&departedTeam.escapedCookies()==15&&departedTeam.connectedCount()==1&&departedTeam.paused&&christmasDecode(christmasEncode(departedTeam),departedTeam.epoch,departedTeamRead));
+    check("a newcomer can replace a departed escape after the result is committed",departedTeam.admit(17)&&departedTeam.players.size()==16&&departedTeam.order.size()==16&&departedTeam.roundWinner==0&&departedTeam.find(remainingHost)->score==42);
+    departedTeam.seq=2;
+    check("clients accept post-result escape retirement without changing the winner",christmasDecode(christmasEncode(departedTeam),departedTeam.epoch,departedTeamRead)&&departedTeamRead.find(17)&&departedTeamRead.roundWinner==0);
+    advance(departedTeam,6.1f);departedTeam.seq=3;
+    check("a new teammate releases the paused result and starts the next Santa turn",!departedTeam.paused&&departedTeam.turn==wonTurn+1&&departedTeam.stage==CHRISTMAS_HUNT&&departedTeam.phase==CHRISTMAS_PREPARATION&&departedTeam.santaId==17&&christmasDecode(christmasEncode(departedTeam),departedTeam.epoch,departedTeamRead));
+    int freeSlot=-1;for(const auto& p:churn.players)if(p.id!=retainedSanta){freeSlot=p.id;break;}churn.disconnect(freeSlot);
+    check("an evicted identity restarts above its retained PvP life",churn.admit(retiredSanta,37)&&churn.find(retiredSanta)->life==38&&churn.find(retiredSanta)->score==0);
+    auto* retained=churn.find(retiredSanta);retained->score=19;retained->lastRequest=812;retained->served=true;churn.disconnect(retiredSanta);churn.admit(retiredSanta,38);
+    check("a retained reconnect preserves earned score consumed inputs and served status",churn.find(retiredSanta)->score==19&&churn.find(retiredSanta)->lastRequest==812&&churn.find(retiredSanta)->served&&churn.find(retiredSanta)->life==39);
+    auto projectileChurn=make(churnRoster);advance(projectileChurn,8.1f);const int projectileDeparted=cookie(projectileChurn);int otherDeparted=-1;
+    for(const auto& p:projectileChurn.players)if(p.id!=projectileChurn.santaId&&p.id!=projectileDeparted){otherDeparted=p.id;break;}
+    check("a genuinely full live campaign rejects an extra participant atomically",!projectileChurn.admit(17)&&projectileChurn.players.size()==16&&projectileChurn.order.size()==16);
+    projectileChurn.throwSnow(projectileDeparted,1,projectileChurn.find(projectileDeparted)->pos+Vec3(0,1.3f,0),{0,1,0});projectileChurn.disconnect(projectileDeparted);projectileChurn.disconnect(otherDeparted);
+    check("retirement keeps in-flight projectile owners until their references expire",projectileChurn.admit(17)&&projectileChurn.find(projectileDeparted)&&!projectileChurn.find(otherDeparted)&&projectileChurn.balls.size()==1);
+
+    // Reproduce asynchronous combinations rather than mirroring individual
+    // branches: joins, deaths, freezes, results and phase boundaries followed
+    // immediately by both a fresh decoder and an existing client's decoder.
+    bool sequenceInvariant=true;int sequenceSteps=0;
+    for(unsigned scenario=1;scenario<=12&&sequenceInvariant;++scenario){
+        ChristmasState randomState,randomRead;unsigned randomSeed=scenario;std::map<int,int> knownLives;
+        randomState.reset(500+scenario,scenario);randomState.start({1,2,3,4});
+        for(int step=0;step<300&&sequenceInvariant;++step){
+            randomSeed=hashU(randomSeed+0x9e3779b9u);const int id=1+randomSeed%24,action=(randomSeed>>8)%12;const auto* participant=randomState.find(id);
+            switch(action){
+                case 0:randomState.tick(.25f);break;
+                case 1:randomState.disconnect(id);break;
+                case 2:randomState.admit(id,knownLives[id]);break;
+                case 3:randomState.fatal(id,randomState.santaId);break;
+                case 4:if(randomState.phase==CHRISTMAS_ACTIVE||randomState.phase==CHRISTMAS_PREPARATION||randomState.phase==CHRISTMAS_INTERMISSION){if(randomState.prepLeft>0)randomState.prepLeft=.025f;else randomState.phaseLeft=.025f;}randomState.tick(.025f);break;
+                case 5:randomState.pose(id,(randomSeed&1)?christmasHouseSpawn(id):Vec3(0,0,randomState.stage==CHRISTMAS_KINGDOM?960:-100));break;
+                case 6:if(participant)randomState.throwSnow(id,participant->lastRequest+1,participant->pos+Vec3(0,1.3f,0),{0,1,0});break;
+                case 7:if(participant)randomState.useAbility(id,participant->lastRequest+1,2+((randomSeed>>16)&1));break;
+                case 8:randomState.refillSnow(id);break;
+                case 9:if((randomSeed&7)==0)randomState.endTurn((randomSeed>>16)%2);else randomState.tick(.1f);break;
+                case 10:if((randomSeed&31)==0){randomState.finish();randomState.reset(randomState.epoch+100,randomSeed);randomState.start({1,2,3,4});randomRead=ChristmasState();knownLives.clear();}break;
+                case 11:randomState.pose(id,{float(int((randomSeed>>16)%301)-150),0,float(int((randomSeed>>2)%1101)-550)});break;
+            }
+            for(const auto& p:randomState.players)knownLives[p.id]=p.life;
+            ++randomState.seq;++sequenceSteps;ChristmasState freshRead;const auto current=christmasEncode(randomState);
+            sequenceInvariant=randomState.players.size()<=16&&randomState.order.size()<=16&&current.size()<=14000&&christmasDecode(current,randomState.epoch,freshRead)&&christmasDecode(current,randomState.epoch,randomRead);
+            if(!sequenceInvariant)logLine("[christmas] invariant scenario=%u step=%d action=%d id=%d stage=%d phase=%d turn=%d cycle=%d connected=%d",scenario,step,action,id,randomState.stage,randomState.phase,randomState.turn,randomState.cycle,randomState.connectedCount());
+        }
+    }
+    check("3600 seeded lifecycle operations retain valid bounded incremental snapshots",sequenceInvariant&&sequenceSteps==3600);
 
     auto wire=make({1,2,3});advance(wire,8.1f);wire.seq=1;wire.players[0].lastRequest=47;ChristmasState decoded;
     const auto packet=christmasEncode(wire);

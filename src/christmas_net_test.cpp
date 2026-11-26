@@ -41,7 +41,7 @@ int runChristmasNetTests(Game&){
     if(!h.net.host(port,false,map->id,"CHRISTMAS_HOST")){check("bind real UDP Christmas host",false);cleanup();return fail;}
     c.net.beginJoin(port,"127.0.0.1","CHRISTMAS_RED");
     DWORD until=GetTickCount()+1100;do{h.net.update(0);c.net.update(0);Sleep(2);}while((int)(until-GetTickCount())>0);
-    check("matching builds connect over actual localhost UDP",NET_PROTO==52&&c.net.status()==NET_READY&&h.net.peerCount()==2);
+    check("matching builds connect over actual localhost UDP",NET_PROTO==53&&c.net.status()==NET_READY&&h.net.peerCount()==2);
     if(c.net.status()!=NET_READY){cleanup();return fail;}
     const int hid=h.net.myId(),cid=c.net.myId();int oid=-1;bool lateJoined=false,clientLeft=false;
     h.net.configureSession(map->id,false,0,MODE_DEATHMATCH,PVP_CHRISTMAS,1,0,false,h.matchApplied);
@@ -97,7 +97,7 @@ int runChristmasNetTests(Game&){
     check("all clients finish their authoritative building baseline before movement fixtures",c.christmasStructures.ready&&o.christmasStructures.ready);
     if(!h.christmas.find(oid)){cleanup();return fail;}
     prepareBodies(cid);c.player.pos=christmasStretchZ({0,0,-370});c.player.vel={};c.netPushLocal();advance(.2f);
-    const auto snowRequest=[&](int request,int life,int kind=0){return "MI CS "+std::to_string(h.pvpm.epoch)+" "+std::to_string(life)+" "+std::to_string(request)+" "+std::to_string(kind)+" 0 1 0";};
+    const auto snowRequest=[&](int request,int life,int kind=0){return "MI CS "+std::to_string(h.pvpm.epoch)+" "+std::to_string(life)+" "+std::to_string(h.christmas.stageSerial)+" "+std::to_string(request)+" "+std::to_string(kind)+" 0 1 0";};
     const int snowLife=h.christmas.find(cid)->life,stock=h.christmas.find(cid)->snowballs;
     c.net.sendModeInput(snowRequest(1,snowLife));drain(250);
     check("authenticated remote snow throw consumes one host-owned snowball",h.christmas.balls.size()==1&&h.christmas.find(cid)->snowballs==stock-1);
@@ -121,7 +121,7 @@ int runChristmasNetTests(Game&){
         h.christmas.find(cid)->guardHealth,c.christmas.find(cid)->guardHealth,o.christmas.find(cid)->guardHealth,h.christmas.find(cid)->guardLeft,c.christmas.find(cid)->guardLeft,o.christmas.find(cid)->guardLeft,h.net.reliablePendingMax());
     check("shield break passes excess damage to host and client health consistently",breached&&h.pvpm.find(cid)->health==cookieHealth-25&&c.player.health==cookieHealth-25&&o.pvpm.find(cid)->health==cookieHealth-25&&c.christmas.find(cid)->guardHealth==0);
     c.net.sendModeInput(snowRequest(4,snowLife,3));c.net.sendModeInput(snowRequest(5,snowLife-1,3));c.net.sendModeInput(snowRequest(6,snowLife,3));drain(200);
-    check("duplicate old-life and cooldown inputs cannot refill broken icing",h.christmas.find(cid)->guardHealth==0&&c.christmas.find(cid)->guardHealth==0&&h.christmas.find(cid)->lastRequest==4);
+    check("duplicate old-life and cooldown inputs cannot refill broken icing",h.christmas.find(cid)->guardHealth==0&&c.christmas.find(cid)->guardHealth==0&&h.christmas.find(cid)->lastRequest==6);
     advance(4.1f);check("ability durations end while their cooldowns remain shared",h.christmas.find(cid)->rushLeft==0&&c.christmas.find(cid)->rushLeft==0&&o.christmas.find(cid)->guardLeft==0&&c.christmas.find(cid)->rushCooldown>0&&o.christmas.find(cid)->guardCooldown>0);
     auto forged=h.christmas;forged.seq+=500;forged.players[0].score+=500;
     for(const auto& p:christmasPackets(forged))c.net.sendModeInput(p);drain(220);
@@ -227,6 +227,35 @@ int runChristmasNetTests(Game&){
     o.curWeapon=0;o.netPushLocal();h.christmas.santaFreeze=0;h.christmasRt.send=0;drain(150);
     o.net.sendModeInput(hpReport);drain(180);
     check("legacy hit reports still use the published authoritative aim",h.player.health==safeHealth-1&&o.pvpm.find(hid)->health==h.player.health);
+    h.christmas.phaseLeft=.025f;advance(.05f);
+    advance(h.christmas.prepLeft+.1f);
+    for(int i=0;i<40&&(!o.christmasStructures.ready||h.christmasRt.teleportPending[oid]);++i)advance(.05f);
+    auto groundBodies=[&](Vec3 cookie,Vec3 attacker){
+        h.player.pos=cookie;h.player.vel={};o.player.pos=attacker;o.player.vel={};
+        h.netPushLocal();o.netPushLocal();advance(.3f);
+        for(auto& p:h.pvpm.pl)p.protectUntil=0;h.spawnShield=o.spawnShield=0;
+    };
+    auto groundReport=[&](int weapon){
+        const auto* s=h.christmas.find(oid);const auto* t=h.christmas.find(hid);
+        const Vec3 d=normalize(t->pos-s->pos);armory::WeaponConfig config;config.weapon=weapon;
+        std::ostringstream out;out<<"HP "<<oid<<' '<<hid<<" 1 0 "<<h.pvpm.epoch<<' '<<s->life<<' '<<t->life<<" 0 "<<weapon<<' '<<netArmoryEncode(config)<<' '<<std::atan2(-d.x,-d.z)<<" 0";
+        return out.str();
+    };
+    o.curWeapon=0;groundBodies({0,0,546},{16,0,546});
+    const float coveredHealth=h.player.health;const int coveredChecked=h.net.lagCompChecked;
+    o.net.sendModeInput(groundReport(0));drain(200);
+    check("authenticated ground Santa hit reports cannot cross an intact house wall",h.player.health==coveredHealth&&h.net.lagCompChecked==coveredChecked+1&&!h.lineOfSight(h.christmas.find(oid)->pos+Vec3(0,1.6f,0),h.player.pos+Vec3(0,1,0)));
+    groundBodies({0,0,522},{0,0,532});
+    const float beforeGround=h.player.health;const auto repeatedGround=groundReport(0);
+    logLine("[christmasnet] ground fixture source=(%.3f,%.3f,%.3f) target=(%.3f,%.3f,%.3f) phase=%d prep=%.3f freeze=%.3f fighting=%d los=%d packet=%s",h.christmas.find(oid)->pos.x,h.christmas.find(oid)->pos.y,h.christmas.find(oid)->pos.z,h.christmas.find(hid)->pos.x,h.christmas.find(hid)->pos.y,h.christmas.find(hid)->pos.z,h.christmas.phase,h.christmas.prepLeft,h.christmas.santaFreeze,int(h.christmas.fighting()),int(h.lineOfSight(h.christmas.find(oid)->pos+Vec3(0,1.6f,0),h.player.pos+Vec3(0,1,0))),repeatedGround.c_str());
+    const int groundChecked=h.net.lagCompChecked,groundRejected=h.net.lagCompRejected;
+    o.net.sendModeInput(repeatedGround);drain(180);const float oneHit=h.player.health;
+    o.net.sendModeInput(repeatedGround);o.net.sendModeInput(repeatedGround);drain(180);
+    logLine("[christmasnet] ground first/spam hp=%.3f/%.3f/%.3f peer=%.3f checked=%d rejected=%d ready=%.3f clock=%.3f",beforeGround,oneHit,h.player.health,o.pvpm.find(hid)->health,h.net.lagCompChecked-groundChecked,h.net.lagCompRejected-groundRejected,h.christmasRt.remoteShotReady[oid],h.christmas.clock);
+    check("ground Santa's accepted shot deals22 and rapid reports cannot duplicate it",std::fabs(oneHit-(beforeGround-22))<.001f&&h.player.health==oneHit&&std::fabs(o.pvpm.find(hid)->health-oneHit)<.001f);
+    advance(.26f);o.net.sendModeInput(groundReport(0));drain(180);
+    logLine("[christmasnet] ground next hp=%.3f peer=%.3f checked=%d rejected=%d ready=%.3f clock=%.3f",h.player.health,o.pvpm.find(hid)->health,h.net.lagCompChecked-groundChecked,h.net.lagCompRejected-groundRejected,h.christmasRt.remoteShotReady[oid],h.christmas.clock);
+    check("a subsequent ground Santa hit works after its real cooldown",std::fabs(h.player.health-(oneHit-22))<.001f&&std::fabs(o.pvpm.find(hid)->health-h.player.health)<.001f);
     h.christmas.endTurn();h.christmasRt.send=0;advance(6.1f);
     check("completed role rotation starts another fair cycle on both peers",h.christmas.phase==CHRISTMAS_PREPARATION&&o.christmas.phase==CHRISTMAS_PREPARATION&&h.christmas.cycle==2&&o.christmas.cycle==2&&h.christmas.santaId==hid&&o.christmas.santaId==hid&&!h.pvpm.over&&!o.pvpm.over);
     const int oldEpoch=h.pvpm.epoch;h.pvpStart(PVP_CHRISTMAS);drain(1000);

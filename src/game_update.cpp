@@ -465,8 +465,8 @@ void Game::update(float dt) {
 
     thermalInput();
     huntLocalControls(dt);
-    christmasControls(dt);
     updatePlayer(dt);
+    christmasControls(dt);
     if (huntOn()&&(!net.active()||net.isHost())) { int flags=(player.crouched?WP_CROUCH:0)|(player.sprinting?WP_SPRINT:0);huntMoveAccept(pvpLocalId(),player.pos,player.yaw,player.pitch,flags); }
     if (demo && !demoStatic) {
         player.yaw = 0.04f + std::sin(gameTime * 0.3f) * 0.012f;
@@ -906,7 +906,20 @@ void Game::updateLocomotion(float dt) {
 }
 
 void Game::updateWeapons(float dt) {
-    if(christmasOn()&&!christmasSanta()){aiming=mouseDown[1];adsT=aiming?1.f:0.f;scopeFade=0;vmFlash=muzzleLightT=0;return;}
+    if(christmasOn()&&!christmasSanta()){
+        const auto* cp=christmas.find(pvpLocalId());
+        const bool usable=cp&&cp->connected&&cp->status==CHRISTMAS_ALIVE&&cp->cookieGun>0&&
+            cp->gunReload<=0&&christmas.phase==CHRISTMAS_ACTIVE&&!christmas.paused&&state==ST_PLAY&&
+            (!net.active()||net.isHost()||christmasStructures.ready);
+        const bool adsIn=inputToggled(g_set.adsToggle,adsLatch,mouseDown[1],mousePressed[1]);
+        aiming=usable&&adsIn;if(!usable)adsLatch=false;
+        adsT+=(float(aiming)-adsT)*(1-std::exp(-dt*14));
+        vm.fovBase+=(g_set.fov-vm.fovBase)*(1-std::exp(-dt*10));
+        vm.zoomFov=std::max(45.f,g_set.fov-12.f);vm.scoped=false;scopeFade=0;
+        player.recoilPitch*=std::exp(-dt*10);player.recoilYaw*=std::exp(-dt*10);
+        vmKick*=std::exp(-dt*13);flashBlind=std::max(0.f,flashBlind-dt);
+        vmFlash=muzzleLightT=0;wheelQueue=0;return;
+    }
     if(christmasOn()){
         if(christmas.stage!=CHRISTMAS_HUNT&&!christmasWeaponAllowed(pvpLocalId(),curWeapon))curWeapon=lastWeapon=christmas.stage==CHRISTMAS_SIEGE?0:1;
         weapons[curWeapon].reserve=weaponMaxReserve(weapons[curWeapon],curWeapon);
@@ -1266,6 +1279,7 @@ void Game::tryFire() {
         if (net.active() && !net.coop()) {
             for (auto& np : net.players()) {
                 if (np.local || !np.alive || (!net.ffa() && np.team == net.myTeam())) continue;
+                if(christmasOn()){const auto* cp=christmas.find(np.id);if(!cp||!cp->connected||cp->status!=CHRISTMAS_ALIVE)continue;}
                 Vec3 base(np.rx, np.ry, np.rz);
                 // The wider torso must end at the head's lower boundary;
                 // otherwise it intercepts face-height rays before the head.

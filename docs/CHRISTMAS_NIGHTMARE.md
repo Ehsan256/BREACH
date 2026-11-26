@@ -99,7 +99,138 @@ Voice, music and effects follow their respective volume sliders. See the
 [asset provenance](../assets/christmas/README.md) for original geometry,
 textures and offline audio generation.
 
-## Current three-stage campaign validation (26 November 2026)
+## Campaign audit (26 November 2026)
+
+The audit fixes the following reproduced failures and code-path defects:
+
+- Invalidated collision grids used a stale box/ramp boundary. Appending a
+  collider then using the fallback ray query could index a nonexistent ramp
+  and crash. Fallback queries now use the current collider array.
+- Late Siege/Kingdom joins could receive a live spawn before their eliminated
+  role arrived. Hosts no longer grant spectator spawns; clients buffer genuine
+  future-life grants until matching living role metadata arrives.
+- Frozen phases accepted remote movement. Pose updates now respect preparation,
+  results, one-player pauses and Santa's protected siege preparation.
+- Retained disconnected identities could fill the campaign roster forever.
+  Retirement preserves active escape outcomes and in-flight projectile owners,
+  then permits finished-result retirement so a paused full lobby can recover.
+- Snowballs launched beyond projectile bounds could invalidate snapshots.
+  Snow/ability/house requests now also carry stage identity and consume refused
+  clicks so retransmission cannot activate them after a cooldown or refill.
+- Cookie fire used the previous frame's aim; reload ignored rebound keys, and
+  the early weapon-update return retained recoil, flash and sniper zoom state.
+  These now use current input, rebound reload actions and a dedicated smooth
+  camera/aim update. Saved gun attachments cannot contradict stock LAN stats.
+- Remote Santa reports now check authoritative cover, range and ground-stage
+  cadence. Visibility includes standing heads above cover and respects crouch.
+  Escaped bodies no longer appear as living targets or block weapon traces.
+- Structural impacts could damage cover outside combat. House interactions now
+  require visibility; repair checks the full player hull; Kingdom clears the
+  front barricade; bots breach the doorway before chasing indoor defenders and
+  can pursue cookies back outside.
+- Stage weapons, snow poses, arrival speech and escape effects follow current
+  life/stage state. Repairs and baselines no longer sound like wood damage.
+  Shutdown releases the campaign's cached graphics/audio resources.
+
+All LAN participants must rebuild together: protocol **53** rejects builds
+without stage-bound action inputs.
+
+Final review engine SHA-256:
+`FE08086B029F7CD890E873988C677F09878088F48294F77296814B1E3C3FAAE7`.
+All **578** recorded source/header fingerprints match the build.
+
+The final focused run passes **596 checks, zero failures**: health ordering 41,
+rules 183, world 42, game/campaign 85, input/spawn audit 39, audio 29, presentation 18,
+destruction 55, destruction UDP 36 and campaign UDP 68. It includes actual remote
+RPG launch/impact, blocked and visible firearm hits, duplicate/cooldown rejection,
+all three cookie weapons, eliminated joins and reordered valid respawns.
+Receipt: `build_christmas_review/headless-christmas-audit-final.json`.
+
+Targeted standalone before/after runs reproduced movement/boundary and roster
+failures before their fixes. Seeded lifecycle/codec testing exercises 3,600
+operations in the committed rules suite; a separate 160,000-operation harness
+also passed. These do not replace rendered testing or human playtesting.
+
+Another **27 regression suites pass 2,101 checks**, covering normal PvP UDP,
+lobbies, match settings, structures, Rocket Riot, Knockout, Juggernaut, Hunt,
+Train, Castel, Palace, Extraction, gunships, air support, anti-air, traversal,
+HUD, WWII and PvE balance. The outdated WWII assertion now checks the actual
+two-rotation Evolution ladder instead of assuming twenty stages.
+Receipt: `build_christmas_review/headless-christmas-audit-regressions.json`.
+
+Three additional suites are **not green**; they are not included in that total:
+
+| Suite | Current passed/failed | Existing baseline passed/failed |
+| --- | ---: | ---: |
+| Network general | 79 / 1 | 79 / 1 |
+| PvP aggregate | 449 / 26 | 440 / 27 |
+| Evolution standalone | 97 / 21 | 101 / 17 |
+
+The unchanged `02846b2` baseline also fails these suites. Its recorded hashes
+match that commit's networking, PvP and Evolution sources. The lobby fixture
+omits the required stamina field from `LCFG`, so the parser rejects its malformed
+packet before the test's unavailable-map check. Evolution fixtures still assume
+one twenty-stage ladder and a fixed opening rifle, while the current game uses
+two randomized rotations. Their failure counts vary with selection: two further
+baseline Evolution runs produced 103/15 and 100/18. This audit does not claim
+those broader suites pass or that every varying assertion has been resolved.
+Baseline receipts: `build_christmas_baseline/headless-christmas-audit-preexisting.json`,
+`headless-christmas-audit-preexisting-evo2.json` and
+`headless-christmas-audit-preexisting-evo3.json` in that same directory.
+
+### Final rendered LAN checks
+
+Two sequential runs used the final engine hash above, with three independent
+BREACH processes, OpenGL contexts and actual localhost UDP connections:
+
+| Transport | Host checks | Client 1 | Client 2 | Failures |
+| --- | ---: | ---: | ---: | ---: |
+| Normal | 65 | 51 | 51 | 0 |
+| 10% outgoing loss, 12% duplication on every socket | 66 | 52 | 52 | 0 |
+
+That is **167 normal and 170 impaired assertions**, excluding summary rows.
+Every peer observed three complete Hunt/Siege/Kingdom rounds, the next Hunt,
+four shelter restorations, three destruction events, nine health-preservation
+observations and all three shared results. Every player served Santa once
+before the next rotation. The impaired run recorded actual reliable retries:
+3,726 on the host, 71 on client 1 and 62 on client 2.
+
+The extended fixture uses ordinary movement controls for two cookie spawn
+stretches per participant (32.0-35.2 metres in total), ordinary **F**, fire and
+**R** inputs for pickups/shots/reloads, and ordinary movement into the Honey
+Lake. First-person cookie grips, recoil and full reload playback render while
+the gun is owned. Each peer verifies that magazines refill by consuming finite
+reserve ammunition. Initial damage/destruction is seeded through authoritative
+gameplay functions; middle-route positions and phase deadlines are scripted.
+File barriers only wait for already-observed UDP state and do not transport
+health, ammunition, roles or mission state.
+
+| Run | Host peak/final MiB | Client 1 peak/final MiB | Client 2 peak/final MiB |
+| --- | ---: | ---: | ---: |
+| Normal | 1970.6 / 1833.8 | 1988.4 / 1955.8 | 1974.8 / 1828.0 |
+| Impaired | 2039.1 / 1816.3 | 1983.5 / 1809.1 | 2012.1 / 1871.7 |
+
+The existing repeated-weapon-cache assertion passed in all six processes;
+post-warmup committed-memory limits passed, and every process exited normally.
+Receipts and individual logs/screenshots:
+
+- `build_christmas_review/christmas-lan-native-3979fd6713/manifest.json`
+- `build_christmas_review/christmas-lan-native-30e853effe/manifest.json`
+
+Repeat with `tools/test-christmas-lan-render.ps1 -Build build_christmas_review`,
+then the same command with `-Impaired`. These are automated local networking
+and rendering checks, not separate-PC LAN, human balance, complete-route input
+playthroughs or FPS benchmarks. Packet duplication/loss is injected through the
+existing transport test hook; these native runs do not inject packet reordering.
+
+Eight additional native captures were inspected on the final engine: the three
+cookie guns, reload pose, grounded Santa, Kingdom, shared victory and individual
+house arrival. The views confirm current equipment, readable health/ammunition,
+protected-house ability labels and hidden escaped bodies. All eight processes
+exited successfully. Receipt: `build_christmas_review/christmas-q1-captures.json`
+(filter by the final engine hash; earlier captures retain their older hashes).
+
+## Initial three-stage campaign validation (before audit)
 
 The Windows build on `feature/christmas-siege-kingdom` completed and its final
 review engine SHA-256 is:

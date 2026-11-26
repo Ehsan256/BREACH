@@ -949,7 +949,7 @@ bool Game::pvpStart(int mode) {
         net.pvpHealth=true; net.pvpEpoch=pvpm.epoch;
         for(auto& p:net.players()){p.pvpLife=p.ownerLife=0;}
         net.hitGate = [this](int s, int t, float d, bool head, int weapon) {
-            if(christmasOn()&&(!christmasCanFire(s)||(christmas.stage!=CHRISTMAS_HUNT&&!christmasWeaponAllowed(s,weapon))))return false;
+            if(christmasOn()){christmasRemoteHit(s,t,d,head,weapon);return false;}
             if(rocketArenaOn())return false; // Only host-simulated launcher blasts may issue Riot damage.
             if(worldWarOn()) {
                 // Grenade damage enters pvpDamage from the host simulation, never HP.
@@ -1253,6 +1253,14 @@ void Game::pvpUpdate(float dt) {
             if(ep>pvpm.epoch&&pvpm.epoch>0){if(pendingEpoch.size()<64)pendingEpoch.push_back(ln);continue;}
             if(pvpm.epoch==0){pvpm.epoch=ep;net.pvpEpoch=ep;}
             if(ep==pvpm.epoch && id==me && life>pvpAppliedLife && life>pvpGrantLife) {
+                if(christmasOn()){
+                    // A PS may overtake the fragmented campaign snapshot.
+                    // Preserve genuine future-life grants, but wait for the
+                    // role owner to establish whether this life can play.
+                    const auto* role=christmas.epoch==ep?christmas.find(me):nullptr;
+                    if(!role||role->life<life){if(pendingEpoch.size()<64)pendingEpoch.push_back(ln);continue;}
+                    if(role->life!=life||!role->connected||role->status!=CHRISTMAS_ALIVE)continue;
+                }
                 // A live team change needs its authoritative team snapshot
                 // before applying a new life; PS can overtake that snapshot.
                 const auto* local=pvpm.find(me);
