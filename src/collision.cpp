@@ -212,7 +212,9 @@ bool Game::rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit,
     if(mapIndex==christmasMapId()&&christmasMountainRay(ro,rd,best,best,normal)){
         hit=true;if(anyHit){tHit=best;return true;}
     }
-    const int nb = g.nBoxes;
+    // An invalidated grid may describe an older collider array. The fallback
+    // traverses the current arrays, so it must use their current partition.
+    const int nb = g.valid ? g.nBoxes : (int)colliders.size();
 
     auto testItem = [&](int id) {
         if (id < nb) {
@@ -467,6 +469,7 @@ bool Game::rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int
         if(e.pvpBotId&&pvpOn()) {
             const auto* me=pvpm.find(pvpLocalId());const auto* bot=pvpm.find(e.pvpBotId);
             if(!bot||!bot->alive||(me&&pvpm.sameSide(*me,*bot)&&!pvpm.friendlyFire))continue;
+            if(christmasOn()){const auto* cp=christmas.find(e.pvpBotId);if(!cp||!cp->connected||cp->status!=CHRISTMAS_ALIVE)continue;}
         }
 
         if(e.creature>=0) { float t,m; if(extractionRay(e,ro,rd,best,t,m)) {best=t;bestIdx=i;bestMult=m;} continue; }

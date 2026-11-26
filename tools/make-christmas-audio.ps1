@@ -12,7 +12,13 @@ try {
         @('snowhit','Microsoft David Desktop','Who put snow in my beard?',0),
         @('intro','Microsoft David Desktop','The sleigh has no brakes. Merry Christmas!',-1),
         @('crunch','Microsoft David Desktop','Crunch time!',-1),
-        @('home','Microsoft Zira Desktop','You made it! Come in. The cocoa is warm.',0)
+        @('home','Microsoft Zira Desktop','You made it! Come in. The cocoa is warm.',0),
+        @('arrival','Microsoft Zira Desktop','A cookie has reached the house!',1),
+        @('siege','Microsoft David Desktop','The door is closed? How rude! Santa is coming inside!',-1),
+        @('kingdom','Microsoft Zira Desktop','The cookie kingdom has opened!',1),
+        @('cookie-win','Microsoft Zira Desktop','Sweet victory! The cookies win!',1),
+        @('santa-win','Microsoft David Desktop','Ho ho ho! Santa wins. Save me some cocoa!',-1),
+        @('kingdom-taunt','Microsoft David Desktop','Golden crumbs! You can run, but I can still smell you!',0)
     )
     foreach($line in $lines){
         $speaker.SelectVoice($line[1]);$speaker.Rate=[int]$line[3];$speaker.Volume=90

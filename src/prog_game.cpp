@@ -46,6 +46,9 @@ void Game::progSpawnApply() {
         armory::normalize(w.configuration);
         w.armoryConfigured = false;
     }
+    // The campaign advertises stock weapon statistics on the LAN. Saved
+    // loadout attachments must not silently change Santa's local gun stats.
+    if(christmasOn())return;
     if(worldWarOn()){
         worldWarLoadout(true);
         bool equipped=false;for(int s=0;s<gadgetSlots();s++)if(gadgetSlot(s)==grenadeType)equipped=true;

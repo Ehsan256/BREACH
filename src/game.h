@@ -52,6 +52,7 @@
 #include "rocket_riot_game.h"
 #include "knockout.h"
 #include "christmas_game.h"
+#include "christmas_combat.h"
 #include "christmas_structure.h"
 #include "level_christmas.h"
 #include "level_knockout.h"
@@ -717,6 +718,8 @@ class Game {
     friend void buildChristmasLevel(Game&);
     friend int runChristmasTests(Game&);
     friend int runChristmasGameTests(Game&);
+    friend int runChristmasCampaignTests(Game&);
+    friend int runChristmasAuditGameTests(Game&);
     friend int runChristmasNetTests(Game&);
     friend int runChristmasWorldTests(Game&);
     friend int runChristmasStructureTests(Game&);
@@ -819,12 +822,22 @@ private:
     bool christmasOn() const;
     bool christmasSanta(int id=-1) const;
     bool christmasCanFire(int id=-1) const;
+    bool christmasWeaponAllowed(int id,int weapon) const;
+    bool christmasCombatRequest(int sender,const std::string& line);
+    void christmasCombatUpdate(float dt);
+    void christmasCombatControls(float dt);
+    bool christmasRemoteHit(int shooter,int target,float damage,bool head,int weapon);
+    void christmasSiegeWorldUpdate(float dt);
+    bool christmasHouseInteract(int id,int request);
+    std::string christmasHousePrompt(int id) const;
+    float christmasHouseIntegrity() const;
     void christmasReset();
     void christmasUpdate(float dt);
     void christmasReconcile();
     void christmasControls(float dt);
     bool christmasMoveLocal(float dt);
     void christmasBots(float dt);
+    void christmasGroundBots(float dt);
     bool christmasRequest(int sender,const std::string& line);
     bool christmasRead(const std::string& line);
     void christmasDrawWorld();

@@ -131,22 +131,24 @@ void Game::sceneUploadFrame() {
     S.setMat4("uModel", Mat4());
     S.set1i("uTex", 0);
     const float blackout=rocketRiotBlackoutBlend();
+    const float honey=christmasOn()&&christmas.stage==CHRISTMAS_KINGDOM?clampf((sceneFrame.camPos.z-CHRISTMAS_HOUSE_BACK_Z)/35.f,0,1):0;
+    const Vec3 stageSun=lerp(sunColor,Vec3(1.15f,.82f,.39f),honey),stageAmbient=lerp(ambient,Vec3(.24f,.19f,.105f),honey),stageFog=lerp(fogColor,Vec3(.34f,.23f,.095f),honey);
     S.set1i("uPhysicalMaterial",0);
     S.set1i("uLegacyShading",getenv("MW4_OLDPBR")?1:0);
     S.set1i("uAntiTile",gfxQuality>0&&!getenv("MW4_NOTILING")?1:0);
     if(!sharedFrame){
         S.set3f("uLightDir", L);
         S.set3f("uBounceDir", normalize(Vec3(-L.x, 0.15f, -L.z)));
-        S.set3f("uLightColor", sunColor*(waveEncounterLight()*lerpf(1.f,.006f,blackout)));
-        S.set3f("uAmbient", lerp(ambient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout));
+        S.set3f("uLightColor", stageSun*(waveEncounterLight()*lerpf(1.f,.006f,blackout)));
+        S.set3f("uAmbient", lerp(stageAmbient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout));
     }
-    bindEnvironmentProbe(S,lerp(ambient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout));
+    bindEnvironmentProbe(S,lerp(stageAmbient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout));
     screenAoBind(S);
     cascadedShadowUniforms(S,g_vegetationFrame.cascades);
     if(!sharedFrame){
         S.set3f("uViewPos", sceneFrame.camPos);
-        S.set3f("uFogColor", lerp(fogColor,Vec3(.002f,.0035f,.006f),blackout));
-        S.set1f("uFogDensity", waveEncounterFog());
+        S.set3f("uFogColor", lerp(stageFog,Vec3(.002f,.0035f,.006f),blackout));
+        S.set1f("uFogDensity", lerpf(waveEncounterFog(),.0042f,honey));
         S.setMat4("uShadowVP", shadowVP);
         S.set1i("uShadowOn", (shadow.tex && !noSun) ? 1 : 0);
         S.set1f("uShadowTexel", shadow.size > 0 ? 1.0f / (float)shadow.size : 1.0f / 1024.0f);
@@ -252,6 +254,13 @@ void Game::render() {
     g_vegetationFrame.lightColor=sunColor*(waveEncounterLight()*lerpf(1.f,.006f,blackout));
     g_vegetationFrame.ambient=lerp(ambient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout);
     g_vegetationFrame.fogColor=lerp(fogColor,Vec3(.002f,.0035f,.006f),blackout);g_vegetationFrame.fogDensity=waveEncounterFog();
+    if(christmasOn()&&christmas.stage==CHRISTMAS_KINGDOM){
+        const float honey=clampf((camPos.z-CHRISTMAS_HOUSE_BACK_Z)/35.f,0,1);
+        g_vegetationFrame.lightColor=lerp(g_vegetationFrame.lightColor,Vec3(1.15f,.82f,.39f),honey);
+        g_vegetationFrame.ambient=lerp(g_vegetationFrame.ambient,Vec3(.24f,.19f,.105f),honey);
+        g_vegetationFrame.fogColor=lerp(g_vegetationFrame.fogColor,Vec3(.34f,.23f,.095f),honey);
+        g_vegetationFrame.fogDensity=lerpf(g_vegetationFrame.fogDensity,.0042f,honey);
+    }
     g_vegetationFrame.time=gameTime;g_vegetationFrame.quality=gfxQuality;
     g_vegetationFrame.wind=weatherWind(mapIndex,gameTime);
     g_vegetationFrame.shadowTexture=shadow.tex;g_vegetationFrame.shadowSize=shadow.size;
@@ -315,7 +324,7 @@ void Game::render() {
             lastW=expectedW;lastH=expectedH;lastQ=gfxQuality;lastOutW=width;lastOutH=height;
         }
     }
-    const Vec3 frameFog=lerp(fogColor,Vec3(.002f,.0035f,.006f),blackout);
+    const Vec3 frameFog=g_vegetationFrame.fogColor;
     if(aerial)glClearColor(.02f,.035f,.05f,1.f);else glClearColor(frameFog.x, frameFog.y, frameFog.z, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glDisable(GL_SCISSOR_TEST);
@@ -477,6 +486,7 @@ void Game::drawSky(const Vec3& fwd) {
     skyShader.set3f("uSunDir", sunDir);
     skyShader.set1i("uTonemap", postEnabled && gfxQuality > 0 ? 0 : 1);
     skyShader.set1f("uNight", skyNight);
+    skyShader.set1f("uKingdom",christmasOn()&&christmas.stage==CHRISTMAS_KINGDOM?clampf((cameraPos().z-CHRISTMAS_HOUSE_BACK_Z+18.f)/45.f,0,1):0.f);
     skyShader.set1f("uBlackout",rocketRiotBlackoutBlend());
     skyShader.set1i("uThermal",sceneThermalActive()?1:0);
     skyShader.set1i("uClassic",dust2Active()?1:0);
