@@ -8,6 +8,9 @@ constexpr int CHRISTMAS_MAX_PLAYERS=16,CHRISTMAS_MAX_SNOWBALLS=32;
 constexpr int CHRISTMAS_SNOW_START=5,CHRISTMAS_SNOW_MAX=8;
 constexpr float CHRISTMAS_TURN_SECONDS=300.f,CHRISTMAS_PREP_SECONDS=8.f,CHRISTMAS_INTERVAL_SECONDS=6.f;
 constexpr float CHRISTMAS_RESPAWN_SECONDS=2.f,CHRISTMAS_SNOW_SPEED=65.f,CHRISTMAS_SNOW_GRAVITY=12.f;
+constexpr float CHRISTMAS_RUSH_SECONDS=3.f,CHRISTMAS_RUSH_COOLDOWN=12.f,CHRISTMAS_RUSH_SPEED=1.65f;
+constexpr float CHRISTMAS_GUARD_SECONDS=4.f,CHRISTMAS_GUARD_COOLDOWN=20.f,CHRISTMAS_GUARD_HEALTH=45.f;
+constexpr float CHRISTMAS_SNOW_BLUR=3.5f,CHRISTMAS_MAX_BLUR=6.f,CHRISTMAS_SNOW_FREEZE=1.f;
 // One transform keeps authored geometry, gameplay regions and network bounds
 // aligned as the journey grows. Weapon ranges and movement speeds are metres.
 constexpr float CHRISTMAS_Z_SCALE=1.3f;
@@ -27,6 +30,8 @@ struct ChristmasPlayer {
     int progressMask=0,snowballs=CHRISTMAS_SNOW_START,lastRequest=0;
     bool connected=true,served=false;
     float respawn=0,throwReady=0,refillReady=0,lastKillAward=-100;
+    float rushLeft=0,rushCooldown=0,guardLeft=0,guardCooldown=0,guardHealth=0,guardPulse=0,snowAwardCooldown=0;
+    int snowAwards=0; // At most ten distraction points per turn, even across deaths.
     Vec3 pos;
 };
 struct ChristmasSnowball { int id=0,owner=0,life=0;Vec3 pos,vel;float age=0; };
@@ -35,7 +40,7 @@ struct ChristmasState {
     int nextTurn=0,nextBall=1,lastSnowHit=-1;
     unsigned seed=1;
     bool paused=true,started=false;
-    float clock=0,phaseLeft=0,blur=0,snowHitPulse=0;
+    float clock=0,phaseLeft=0,blur=0,snowHitPulse=0,santaFreeze=0;
     Vec3 sleighPos=christmasStretchZ({-35,32,-340}),sleighVel,flightTarget=christmasStretchZ({35,32,-330});
     float sleighYaw=0,flightTime=0,nextFlight=0;
     std::vector<ChristmasPlayer> players;
@@ -60,6 +65,9 @@ struct ChristmasState {
     bool fatal(int victim,int killer);
     bool throwSnow(int id,int request,const Vec3& origin,const Vec3& direction,const ChristmasLOS& los={});
     bool refillSnow(int id);
+    bool useAbility(int id,int request,int kind); // 2 sugar rush, 3 icing guard
+    float moveScale(int id)const;
+    float absorbGuard(int id,float damage); // Returns remaining damage.
     void tick(float dt,const ChristmasLOS& los={});
     void finish();
     void endTurn();
