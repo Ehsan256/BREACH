@@ -587,6 +587,11 @@ void Game::buildWeaponMeshes() {
 }
 
 void Game::buildWeaponMesh(int which) {
+    if(which<0||which>=WEAPON_COUNT)return;
+    // A render-time ensure must not replace live GL names every frame. The
+    // Christmas Santa observer used to do this and orphan an entire gun's
+    // buffers on every draw, eventually exhausting system/driver memory.
+    for(const auto& part:vmGun[which])if(part.vao)return;
     MeshBuilder b[VMM_COUNT];
     buildWeaponModel(which, b);       // models_weapons.cpp
     Mesh* dst = vmGun[which];

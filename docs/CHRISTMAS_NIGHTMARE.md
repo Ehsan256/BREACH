@@ -2,7 +2,7 @@
 
 Select **Play → Game Mode → Christmas Nightmare** to enter **Christmas Valley**.
 The mode also appears in the LAN host lobby. All peers need the same rebuilt
-version (network protocol 50). Normal builds include the new map, character
+version (network protocol 51). Normal builds include the new map, character
 meshes, texture atlas, and audio; no separate map installer is needed.
 
 ## The chase
@@ -56,9 +56,30 @@ but ordinary reloads still apply. Gadgets are disabled for this mode.
 Cookies run normally with unlimited sprint stamina. **Left mouse** throws a
 snowball; aim ahead of the moving sleigh. **Hold F** while stationary beside a
 snow pile to refill. Cookies start with five snowballs and can carry eight.
-A hit blurs Santa's view for two seconds, with repeated hits capped at four
-seconds. Shelters block both gunfire and snowballs. Snowballs distract Santa;
+A hit blurs Santa's view for **3.5 seconds**, with repeated hits capped at
+**6 seconds**, and freezes new weapon fire for **1 second**.
+Already launched rockets remain dangerous. A successful hit earns two points,
+with a two-second award cooldown and a maximum of ten snowball points per Santa
+turn. Shelters block both gunfire and snowballs. Snowballs distract Santa;
 they do not kill him.
+
+Cookies also have two reusable abilities:
+
+| Key | Ability | Effect | Cooldown |
+| --- | --- | --- | --- |
+| Q | Sugar Rush | 1.65x movement speed for 3 seconds | 12 seconds |
+| E | Icing Guard | Absorbs up to 45 damage for 4 seconds; excess damage passes through | 20 seconds |
+
+The host validates abilities and replicates their timers and shield strength.
+Death and Santa rotation clear the effects; a fresh life restores readiness.
+The HUD shows cooldowns and remaining protection, while visible icing crystals
+and a gold trail show active abilities to other players. Cookie bots use them
+too. A direction arrow names the next shelter or final house; mint breadcrumbs
+follow the walk-tested route and recompute after a death or detour.
+
+The mountain slopes now have collision derived from their actual triangles,
+including closed rock skirts at their formerly open lower edges. Movement,
+ground support, sight and bullets agree with those visible slopes.
 
 Cookies have 100 health. Death starts a two-second respawn countdown and returns
 the player to the beginning, with three seconds of spawn protection. Reaching
@@ -243,3 +264,82 @@ recorded hash; those are not counted as new validation.
 The graphics captures use a fixed simulation step and are not frame-rate
 benchmarks. Multiplayer validation used actual local UDP host/client instances;
 separate physical LAN machines and human balance sessions were not tested.
+
+## LAN memory repair and cookie abilities
+
+The reported round-two crash was traced to the rendered Santa weapon. Every
+cookie observer called `buildWeaponMesh` on every frame. That function uploaded
+new vertex/index buffers and replaced existing GL names without releasing them.
+The play-build crash report recorded `std::bad_alloc` at roughly 32 GB committed
+memory; an unchanged-build rendered fixture reproduced continuous growth even
+with its turn frozen. The round transition was not required to trigger the leak.
+
+Santa now uses the normal lazy held-weapon cache, and `buildWeaponMesh` itself
+returns when that weapon already owns live meshes. Repeated draws reuse the
+same GPU objects. An opt-in rendered LAN regression checks mesh handles and
+upload counts, observes all Santa turns, damages and restores shelter cover,
+readies all peers through real rematches, and records committed memory.
+
+The new shield test also exposed a life-ordering issue: a player snapshot could
+advance a client's life before the spawn/Christmas state arrived, retaining
+the previous life's high vital sequence. The first health packet of the new
+life was then rejected as old. A deterministic regression reproduces that
+ordering with a previous sequence of 31 and a new-life sequence of 1, alongside
+old-life and duplicate-packet rejection checks. Adopting a genuinely newer life
+now clears health, hit-feedback and impact sequence metadata. Repeated packets
+for the same life keep their sequence guards intact.
+
+Run that regression after building:
+
+```powershell
+./tools/test-christmas-lan-render.ps1 -Build ./build_christmas_review
+```
+
+The new abilities use the existing authenticated mode-input channel. Cooldowns,
+shield consumption, snowball rewards and Santa's firing restriction are host
+owned. The updated tests include actual input and movement, damage that exceeds
+the shield, replayed requests, current-life validation, and remote gun/launcher
+requests during the snow freeze. Mountain regressions compare movement and
+ballistic rays against the rendered slopes and exercise diagonal edge/corner
+crossings without blocking the main escape route.
+
+The repair build passes **350 focused checks**: rules 103, world 36, actual game
+integration 50, audio 17, destruction 28, destruction UDP 26, mode UDP 49 and
+health ordering 41. The new ordering regression failed deterministically before
+the fix; the final run accepts valid damage while rejecting old-life and
+duplicate health packets. Receipt: `headless-christmas-lan-final.json`.
+
+Another **25 regression suites pass 2,003 checks**, covering ordinary PvP LAN,
+Palace destruction/LAN, lobby/settings, Rocket Riot, Knockout, Juggernaut, Hunt,
+Train, Castel, Wooden Palace, Extraction, gunship, air support, anti-air,
+traversal and HUD layout. Receipt: `headless-christmas-lan-regressions.json`.
+An additional Armory suite reports 176 passes and 25 failures. All 25 failure
+lines reproduce exactly, in order, on the isolated pre-change main build
+`02846b2` (543 matching source hashes, zero mismatches). Its five Armory test
+files are unchanged through main `9db9037`. These existing loadout/UI fixtures
+are not counted among the passing regression suites. Baseline receipt:
+`build_christmas_baseline/headless-christmas-armory-baseline.json`.
+
+Final repair engine SHA-256:
+`22DD148B6B78277BBAA2C3D5A597B487A94C1FFC9EC94DF346A08C5EBF7EC39A`.
+
+On that exact DLL, the rendered LAN soak passes **119 checks** across three
+independent game processes. Each observes nine Santa turns across three match
+epochs, including two real ready/rematch launches, nine shelter damage states
+and nine restorations. Every peer remains connected through final validation.
+Final private memory is 1,668.0 / 1,676.1 / 1,673.7 MiB, compared with warm values
+of 1,643.9 / 1,648.4 / 1,643.4 MiB; the peak across the three is 1,801.1 MiB.
+Repeated weapon-cache requests preserve the same GPU handles and upload zero
+additional mesh bytes. Receipt:
+`build_christmas_review/christmas-lan-native-794594291a/manifest.json`.
+
+Four final native captures (`cookie-route`, `cookie-powers`, `blur-hit`, and
+`valley`) pass on that DLL and were inspected. They show readable ability
+timers, active icing cues, shelter bearing/distance and visible route markers,
+the stronger snow impairment with a legible HUD, and the closed mountain rim.
+Their hashes and fixture results are in `christmas-q1-captures.json`; other
+entries in that manifest retain their earlier build hashes.
+
+This is actual rendered localhost UDP testing on one PC, with shortened turn
+deadlines for the regression. Separate physical PCs and human match balance
+have not been tested. Fixed-step captures are not a frame-rate benchmark.

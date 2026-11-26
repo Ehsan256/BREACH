@@ -41,7 +41,7 @@ int runChristmasNetTests(Game&){
     if(!h.net.host(port,false,map->id,"CHRISTMAS_HOST")){check("bind real UDP Christmas host",false);cleanup();return fail;}
     c.net.beginJoin(port,"127.0.0.1","CHRISTMAS_RED");
     DWORD until=GetTickCount()+1100;do{h.net.update(0);c.net.update(0);Sleep(2);}while((int)(until-GetTickCount())>0);
-    check("matching builds connect over actual localhost UDP",NET_PROTO==50&&c.net.status()==NET_READY&&h.net.peerCount()==2);
+    check("matching builds connect over actual localhost UDP",NET_PROTO==51&&c.net.status()==NET_READY&&h.net.peerCount()==2);
     if(c.net.status()!=NET_READY){cleanup();return fail;}
     const int hid=h.net.myId(),cid=c.net.myId();int oid=-1;bool lateJoined=false,clientLeft=false;
     h.net.configureSession(map->id,false,0,MODE_DEATHMATCH,PVP_CHRISTMAS,1,0,false,h.matchApplied);
@@ -103,10 +103,26 @@ int runChristmasNetTests(Game&){
     check("authenticated remote snow throw consumes one host-owned snowball",h.christmas.balls.size()==1&&h.christmas.find(cid)->snowballs==stock-1);
     c.net.sendModeInput(snowRequest(1,snowLife));drain(180);
     check("retransmitted throw input cannot duplicate stock or projectiles",h.christmas.balls.size()==1&&h.christmas.find(cid)->snowballs==stock-1);
-    advance(.65f);check("remote snowball hits Santa and synchronizes temporary impairment",h.christmas.blur>1.5f&&c.christmas.blur>1.3f&&o.christmas.blur>1.3f&&h.christmas.lastSnowHit==cid&&h.christmas.balls.empty());
-    advance(2.3f);check("temporary snow blindness expires on every connected peer",h.christmas.blur==0&&c.christmas.blur<.01f&&o.christmas.blur<.01f);
+    const int distractionBefore=h.christmas.find(cid)->score;
+    advance(.65f);check("remote snowball hits Santa and synchronizes stronger impairment",h.christmas.blur>3&&c.christmas.blur>2.8f&&o.christmas.blur>2.8f&&h.christmas.lastSnowHit==cid&&h.christmas.balls.empty());
+    check("remote snow hit briefly freezes Santa and rewards its authenticated owner",h.christmas.santaFreeze>0&&c.christmas.santaFreeze>0&&!h.christmasCanFire()&&h.christmas.find(cid)->score==distractionBefore+2&&c.christmas.find(cid)->score==distractionBefore+2);
+    advance(3.8f);check("temporary snow blindness and freeze expire on every connected peer",h.christmas.blur==0&&c.christmas.blur<.01f&&o.christmas.blur<.01f&&h.christmas.santaFreeze==0&&h.christmasCanFire());
     c.net.sendModeInput(snowRequest(2,snowLife-1));drain(180);
     check("an old life cannot throw into the new life",h.christmas.balls.empty()&&h.christmas.find(cid)->snowballs==stock-1);
+    c.net.sendModeInput(snowRequest(3,snowLife,2));c.net.sendModeInput(snowRequest(4,snowLife,3));drain(250);
+    check("remote Q and E abilities replicate to host owner and observer",h.christmas.find(cid)->rushLeft>0&&c.christmas.find(cid)->rushLeft>0&&o.christmas.find(cid)->rushLeft>0&&h.christmas.find(cid)->guardHealth==45&&c.christmas.find(cid)->guardHealth==45&&o.christmas.find(cid)->guardHealth==45);
+    const float cookieHealth=h.pvpm.find(cid)->health;
+    const bool guarded=h.pvpDamage(hid,cid,30,false,h.christmas.sleighPos,0);drain(200);
+    check("host shield absorption preserves the same health on all peers",guarded&&h.pvpm.find(cid)->health==cookieHealth&&c.player.health==cookieHealth&&h.christmas.find(cid)->guardHealth==15&&c.christmas.find(cid)->guardHealth==15&&o.christmas.find(cid)->guardHealth==15);
+    const bool breached=h.pvpDamage(hid,cid,40,false,h.christmas.sleighPos,0);drain(200);
+    logLine("[christmasnet] icing break admitted=%d expected=%.3f health host/ownerRecord/owner/observer=%.3f/%.3f/%.3f/%.3f life=%d/%d/%d vitalSeq=%d/%d/%d guardHP=%.3f/%.3f/%.3f guardTime=%.3f/%.3f/%.3f relPending=%d",
+        int(breached),cookieHealth-25,h.pvpm.find(cid)->health,c.pvpm.find(cid)->health,c.player.health,o.pvpm.find(cid)->health,
+        h.pvpm.find(cid)->life,c.pvpm.find(cid)->life,o.pvpm.find(cid)->life,h.pvpm.find(cid)->vitalSeq,c.pvpm.find(cid)->vitalSeq,o.pvpm.find(cid)->vitalSeq,
+        h.christmas.find(cid)->guardHealth,c.christmas.find(cid)->guardHealth,o.christmas.find(cid)->guardHealth,h.christmas.find(cid)->guardLeft,c.christmas.find(cid)->guardLeft,o.christmas.find(cid)->guardLeft,h.net.reliablePendingMax());
+    check("shield break passes excess damage to host and client health consistently",breached&&h.pvpm.find(cid)->health==cookieHealth-25&&c.player.health==cookieHealth-25&&o.pvpm.find(cid)->health==cookieHealth-25&&c.christmas.find(cid)->guardHealth==0);
+    c.net.sendModeInput(snowRequest(4,snowLife,3));c.net.sendModeInput(snowRequest(5,snowLife-1,3));c.net.sendModeInput(snowRequest(6,snowLife,3));drain(200);
+    check("duplicate old-life and cooldown inputs cannot refill broken icing",h.christmas.find(cid)->guardHealth==0&&c.christmas.find(cid)->guardHealth==0&&h.christmas.find(cid)->lastRequest==4);
+    advance(4.1f);check("ability durations end while their cooldowns remain shared",h.christmas.find(cid)->rushLeft==0&&c.christmas.find(cid)->rushLeft==0&&o.christmas.find(cid)->guardLeft==0&&c.christmas.find(cid)->rushCooldown>0&&o.christmas.find(cid)->guardCooldown>0);
     auto forged=h.christmas;forged.seq+=500;forged.players[0].score+=500;
     for(const auto& p:christmasPackets(forged))c.net.sendModeInput(p);drain(220);
     check("clients cannot publish Christmas state or forge score",h.christmas.find(forged.players[0].id)->score!=forged.players[0].score);
@@ -142,6 +158,14 @@ int runChristmasNetTests(Game&){
     SOCKET intruder=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);
     if(intruder!=INVALID_SOCKET){sockaddr_in address{};address.sin_family=AF_INET;address.sin_port=htons(port);address.sin_addr.s_addr=inet_addr("127.0.0.1");const auto forgedAim=hpReport+" 3.141593 -1.0";sendto(intruder,forgedAim.c_str(),int(forgedAim.size()),0,reinterpret_cast<const sockaddr*>(&address),sizeof(address));closesocket(intruder);drain(180);}
     check("an unauthenticated socket cannot spoof Santa shot aim",intruder!=INVALID_SOCKET&&h.player.health==safeHealth&&h.net.lagCompRejected==rejectedBefore+1);
+    h.christmas.santaFreeze=.8f;h.christmasRt.send=0;drain(150);const int frozenChecked=h.net.lagCompChecked;
+    o.net.sendModeInput(hpReport);drain(180);
+    check("an authenticated valid remote gun hit cannot bypass the snow freeze",h.player.health==safeHealth&&h.net.lagCompChecked==frozenChecked+1&&h.net.lagCompRejected==rejectedBefore+1&&!o.christmasCanFire());
+    o.curWeapon=W_RPG;o.netPushLocal();drain(150);const auto rocketsBefore=h.grenadesList.size();
+    Grenade frozenRocket;frozenRocket.type=GT_FRAG;frozenRocket.rocket=frozenRocket.impact=true;frozenRocket.sourceWeapon=W_RPG;frozenRocket.pos=o.cameraPos();frozenRocket.vel={0,0,rpg::config().launchSpeed};frozenRocket.radius=rpg::config().radius;frozenRocket.dmg=rpg::config().enemyDamage;
+    o.throwSubmit(frozenRocket);drain(180);
+    check("an authenticated remote launcher request is rejected during the freeze",h.throwRequests[oid]==frozenRocket.requestId&&h.grenadesList.size()==rocketsBefore);
+    o.curWeapon=0;o.netPushLocal();h.christmas.santaFreeze=0;h.christmasRt.send=0;drain(150);
     o.net.sendModeInput(hpReport);drain(180);
     check("legacy hit reports still use the published authoritative aim",h.player.health==safeHealth-1&&o.pvpm.find(hid)->health==h.player.health);
     h.christmas.endTurn();h.christmasRt.send=0;advance(6.1f);

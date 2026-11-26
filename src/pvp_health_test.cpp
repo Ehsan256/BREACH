@@ -99,6 +99,28 @@ int runPvpHealthTests(Game&) {
     check("newer same-life positive health cannot resurrect a confirmed dead player",!g.pvpReadVitals("PH 77 1 1 3 100 100 4 0")&&g.state==ST_DEAD&&g.player.health==0&&g.pvpm.find(1)->health==0);
     auto staleAlive=g.pvpm.snapshot();for(auto& p:staleAlive.pl)if(p.id==1)p.alive=true;g.pvpm.apply(staleAlive);
     check("same-life live snapshot cannot undo a PH death",!g.pvpm.find(1)->alive&&g.player.health==0);
+    for(int mode:{PVP_TDM,PVP_CHRISTMAS}){
+        reset();g.net.m_role=NET_CLIENT;g.pvpm.mode=mode;
+        auto* local=g.pvpm.find(1);local->vitalSeq=31;local->hitFeedbackSeq=29;local->impactSeq=31;local->impactLife=1;local->health=0;local->alive=false;
+        auto nextLife=g.pvpm.snapshot();for(auto& p:nextLife.pl)if(p.id==1){p.life=2;p.alive=true;}
+        // Reproduce UDP ordering: PV advances the life before CX/PS applies
+        // its body. The old life's high sequence must not reject PH(2,1).
+        g.pvpm.apply(nextLife);g.pvpAppliedLife=2;g.state=ST_PLAY;g.player.health=100;
+        if(mode==PVP_CHRISTMAS){g.christmas.reset(77,1);g.christmas.start({1,2,3});g.christmas.find(1)->life=2;g.christmasReconcile();}
+        const bool accepted=g.pvpReadVitals("PH 77 1 2 1 75 0 4 0");
+        logLine("[pvphealthtest] life reorder mode=%d accepted=%d health=%.1f seq=%d life=%d",mode,int(accepted),g.player.health,g.pvpm.find(1)->vitalSeq,g.pvpm.find(1)->life);
+        check(mode==PVP_CHRISTMAS?"PV before CX accepts the first health packet of a new Christmas life":"PV accepts a new-life health sequence below the previous-life sequence",accepted&&g.player.health==75&&g.pvpm.find(1)->health==75&&g.pvpm.find(1)->vitalSeq==1);
+        const float feedback=g.hfx.stats.damageTaken;
+        check(mode==PVP_CHRISTMAS?"Christmas old-life and duplicate health packets cannot undo new damage":"ordinary PvP old-life and duplicate health packets remain rejected",!g.pvpReadVitals("PH 77 1 1 99 100 0 4 0")&&!g.pvpReadVitals("PH 77 1 2 1 100 0 4 0")&&g.player.health==75&&g.hfx.stats.damageTaken==feedback);
+        g.pvpm.apply(nextLife);
+        check(mode==PVP_CHRISTMAS?"repeated Christmas life snapshots cannot reopen spent health sequences":"repeated ordinary life snapshots cannot reopen spent health sequences",!g.pvpReadVitals("PH 77 1 2 1 100 0 4 0")&&g.pvpm.find(1)->vitalSeq==1&&g.player.health==75);
+    }
+    reset();g.net.m_role=NET_CLIENT;g.pvpm.find(1)->vitalSeq=31;g.pvpm.find(1)->impactSeq=31;g.pvpm.find(1)->impactLife=1;
+    g.pvpGrant=true;g.pvpGrantLife=2;g.pvpSpawn={{0,0,0},0};g.pvpApplyLocalSpawn();
+    check("a local spawn grant before PV resets the health sequence once",g.pvpReadVitals("PH 77 1 2 1 70 0 4 0")&&g.player.health==70&&g.pvpm.find(1)->impactLife==0);
+    reset();g.net.m_role=NET_CLIENT;g.pvpm.mode=PVP_CHRISTMAS;g.pvpm.find(1)->vitalSeq=31;g.pvpm.find(1)->hitFeedbackSeq=29;g.pvpm.find(1)->impactSeq=31;g.pvpm.find(1)->impactLife=1;
+    g.christmas.reset(77,1);g.christmas.start({1,2,3});g.christmas.find(1)->life=2;g.pvpAppliedLife=2;g.christmasReconcile();
+    check("CX before PV clears health hit-marker and impact metadata for the new life",g.pvpReadVitals("PH 77 1 2 1 65 0 4 0")&&g.player.health==65&&g.pvpm.find(1)->hitFeedbackSeq==0&&g.pvpm.find(1)->impactLife==0);
     g.net.m_role=NET_OFF;g.pvpStop();
     prog::g_prof=savedProfile;prog::g_profDirty=savedDirty;prog::g_profReadOnly=savedReadOnly;
     logLine("[pvphealthtest] end: %d pass, %d fail",pass,fail);return fail;
