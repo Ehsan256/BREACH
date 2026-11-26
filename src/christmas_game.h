@@ -24,6 +24,7 @@ struct ChristmasRuntime {
     float send=0,throwAnim=0,refillHold=0,botShot=0,announcement=0;
     std::map<int,int> botWaypoint;
     std::map<int,float> botWait;
+    std::map<int,float> remoteShotReady;
     std::map<int,Vec3> renderPositions;
     std::string announcementText;
 };

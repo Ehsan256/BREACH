@@ -35,6 +35,9 @@ struct ChristmasPlayer {
     bool arrived=false;
     int arrivalSerial=0,teleportSerial=0;
     float respawn=0,throwReady=0,refillReady=0,lastKillAward=-100;
+    // Host-only retirement order; retained wire state stays bounded to16.
+    int departedTurn=0;
+    float departedAt=0;
     float rushLeft=0,rushCooldown=0,guardLeft=0,guardCooldown=0,guardHealth=0,guardPulse=0,snowAwardCooldown=0;
     int snowAwards=0; // At most ten distraction points per turn, even across deaths.
     int cookieGun=0,cookieOwned=0,cookieMag[3]={0,0,0},cookieReserve[3]={0,0,0},lootMask=0;
@@ -76,7 +79,7 @@ struct ChristmasState {
     int escapedCookies()const;
     void reset(int newEpoch,unsigned randomSeed=1);
     bool start(const std::vector<int>& roster);
-    bool admit(int id);
+    bool admit(int id,int previousLife=0);
     bool disconnect(int id);
     bool pose(int id,const Vec3& position);
     bool fatal(int victim,int killer);

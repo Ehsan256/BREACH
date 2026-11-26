@@ -12,3 +12,5 @@ void christmasCookieHands(Shader&,float time,float speed,float throwPose,bool ho
 const Mesh& christmasSnowballMesh();
 bool christmasValidateModels(int& vertices,int& triangles);
 void christmasDestroyModels();
+class Game;
+void christmasReleasePresentation(Game* owner);

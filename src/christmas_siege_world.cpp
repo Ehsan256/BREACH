@@ -10,8 +10,21 @@ const Vec3 supplies[]={{-7,0,549},{7,0,556},{-5,0,565}};
 const Vec3 barriers[]={{0,0,539.89f},{-11.45f,0,551.98f},{11.45f,0,551.98f}};
 const Vec3 traps[]={{0,0,543},{0,0,560}};
 struct Interaction {int kind=-1,index=-1;float distance=3.0f;};
-Interaction nearby(const ChristmasPlayer& p){
-    Interaction found;auto inspect=[&](Vec3 at,int kind,int index){Vec3 delta=p.pos-at;const float distance=length(delta);if(distance<found.distance){found={kind,index,distance};}};
+template<class Trace> Interaction nearby(const ChristmasPlayer& p,const Trace& trace){
+    Interaction found;auto inspect=[&](Vec3 at,int kind,int index){
+        const float distance=length(p.pos-at);if(distance>=found.distance)return;
+        const Vec3 eye=p.pos+Vec3(0,1.4f,0),target=at+Vec3(0,kind==2?.18f:1.45f,0),delta=target-eye;
+        const float range=length(delta);float wall=range,hit=range;
+        const int cell=range>.001f?trace(eye,delta/range,range,kind,wall,hit):-1;
+        bool visible=wall>=range-.015f;
+        // An existing barricade is itself the interaction target. Accept its
+        // near face while still rejecting a different panel in front of it.
+        if(!visible&&kind==1){
+            const auto& defs=christmasStructureLayout();
+            visible=cell>=0&&defs[cell].kind==CHS_BARRICADE&&defs[cell].defense==index&&hit<=wall+.003f;
+        }
+        if(visible)found={kind,index,distance};
+    };
     for(int i=0;i<3;i++)if(!(p.houseSupplyMask&(1<<i)))inspect(supplies[i],0,i);
     for(int i=0;i<3;i++)inspect(barriers[i],1,i);
     for(int i=0;i<2;i++)inspect(traps[i],2,i);
@@ -31,7 +44,12 @@ void Game::christmasSiegeWorldUpdate(float dt){
         if(!first){s.assembly=ChristmasStructureAssembly();s.outgoing.clear();s.outgoingAt=0;s.fullQueued=false;s.ready=authority;s.repair=0;}
         if(authority){
             for(int index:s.doors){const float hp=christmas.stage==CHRISTMAS_SIEGE?defs[index].health:0;if(std::fabs(hp-s.items[index].health)>.001f)christmasStructureApply(index,hp,s.revision+1,false);}
-            if(christmas.stage==CHRISTMAS_KINGDOM)for(int index:s.portals)if(s.items[index].health>0)christmasStructureApply(index,0,s.revision+1,false);
+            if(christmas.stage==CHRISTMAS_KINGDOM){
+                for(int index:s.portals)if(s.items[index].health>0)christmasStructureApply(index,0,s.revision+1,false);
+                // The chase starts with one continuous entry/exit lane. A
+                // surviving defense must not imprison Santa behind the house.
+                for(int index:s.barriers[0])if(s.items[index].health>0)christmasStructureApply(index,0,s.revision+1,false);
+            }
         }
         auto deferred=std::move(s.deferred);s.deferred.clear();for(const auto& packet:deferred)christmasStructureRead(0,packet);
         if(net.active())christmasStructureSync(true,true);
@@ -50,7 +68,7 @@ float Game::christmasHouseIntegrity()const{
 }
 std::string Game::christmasHousePrompt(int id)const{
     const auto* p=christmas.find(id);if(!housePlayer(christmas,p))return {};
-    const auto action=nearby(*p);if(action.kind<0)return {};
+    const auto action=nearby(*p,[&](Vec3 eye,Vec3 dir,float range,int kind,float& wall,float& hit){Vec3 normal;rayWorld(eye,dir,range,wall,normal);return kind==1?christmasStructureRay(eye,dir,range+.002f,hit):-1;});if(action.kind<0)return {};
     char text[140];
     if(action.kind==0){std::snprintf(text,sizeof text,"F  COLLECT 3 TIMBER / MATERIALS %d / 9",p->materials);return text;}
     if(action.kind==2){if(christmas.trapSpentMask&(1<<action.index))return "TRAP SPENT / NEXT ROUND";if(christmas.trapsMask&(1<<action.index))return "FROST TRAP ARMED";return p->materials>=2?"F  ARM FROST TRAP / 2 TIMBER":"FROST TRAP NEEDS 2 TIMBER";}
@@ -64,14 +82,15 @@ bool Game::christmasHouseInteract(int id,int request){
     if(!christmasOn()||(net.active()&&!net.isHost()))return false;
     auto* p=christmas.find(id);if(!housePlayer(christmas,p)||request<=p->lastRequest||request>10000000)return false;
     auto& s=christmasStructures;auto cooldown=s.defenseCooldown.find(id);if(cooldown!=s.defenseCooldown.end()&&gameTime<cooldown->second)return false;
-    const auto action=nearby(*p);if(action.kind<0)return false;bool changed=false;
+    const auto action=nearby(*p,[&](Vec3 eye,Vec3 dir,float range,int kind,float& wall,float& hit){Vec3 normal;rayWorld(eye,dir,range,wall,normal);return kind==1?christmasStructureRay(eye,dir,range+.002f,hit):-1;});if(action.kind<0)return false;bool changed=false;
     if(action.kind==0&&p->materials<9){p->materials=std::min(9,p->materials+3);p->houseSupplyMask|=1<<action.index;changed=true;}
     else if(action.kind==2&&p->materials>=2&&!(christmas.trapsMask&(1<<action.index))&&!(christmas.trapSpentMask&(1<<action.index))){p->materials-=2;christmas.trapsMask|=1<<action.index;changed=true;}
     else if(action.kind==1&&p->materials>0){
         const auto& defs=christmasStructureLayout();bool needsRepair=false,occupied=false;
         for(int index:s.barriers[action.index])if(s.items[index].health<defs[index].health-.01f){needsRepair=true;const auto& box=defs[index].bounds;
             if(s.items[index].health<=0)for(const auto& body:christmas.players)if(body.connected&&body.status==CHRISTMAS_ALIVE){
-                const Vec3 q(clampf(body.pos.x,box.mn.x,box.mx.x),clampf(body.pos.y+1,box.mn.y,box.mx.y),clampf(body.pos.z,box.mn.z,box.mx.z));if(length2(q-(body.pos+Vec3(0,1,0)))<.42f*.42f)occupied=true;
+                const float dx=clampf(body.pos.x,box.mn.x,box.mx.x)-body.pos.x,dz=clampf(body.pos.z,box.mn.z,box.mx.z)-body.pos.z;
+                if(body.pos.y<box.mx.y&&body.pos.y+1.8f>box.mn.y&&dx*dx+dz*dz<.42f*.42f)occupied=true;
             }
         }
         if(needsRepair&&!occupied){--p->materials;for(int index:s.barriers[action.index])if(s.items[index].health<defs[index].health-.001f)christmasStructureApply(index,defs[index].health,s.revision+1,false);changed=true;christmasStructureSync(true);}

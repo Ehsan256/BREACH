@@ -719,6 +719,7 @@ class Game {
     friend int runChristmasTests(Game&);
     friend int runChristmasGameTests(Game&);
     friend int runChristmasCampaignTests(Game&);
+    friend int runChristmasAuditGameTests(Game&);
     friend int runChristmasNetTests(Game&);
     friend int runChristmasWorldTests(Game&);
     friend int runChristmasStructureTests(Game&);
@@ -825,6 +826,7 @@ private:
     bool christmasCombatRequest(int sender,const std::string& line);
     void christmasCombatUpdate(float dt);
     void christmasCombatControls(float dt);
+    bool christmasRemoteHit(int shooter,int target,float damage,bool head,int weapon);
     void christmasSiegeWorldUpdate(float dt);
     bool christmasHouseInteract(int id,int request);
     std::string christmasHousePrompt(int id) const;

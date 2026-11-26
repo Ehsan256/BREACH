@@ -64,8 +64,14 @@ int runChristmasCampaignTests(Game& g){
     setup();siege();tick(8.1f);pose(local,{0,0,546});for(auto& p:g.pvpm.pl)p.protectUntil=0;
     for(int i=0;i<5;++i)g.pvpDamage(santa,local,22,false,{0,0,550},0);
     check("siege elimination has no respawn and awards Santa the round",g.christmas.find(local)->status==CHRISTMAS_ELIMINATED&&g.state==ST_DEAD&&g.christmas.roundWinner==1&&g.christmas.phase==CHRISTMAS_INTERMISSION);
-    setup();siege();tick(8.1f);pose(local,{0,0,552});g.pvpm.find(local)->protectUntil=100000;
-    for(int i=0;i<600&&g.christmas.find(santa)->pos.z<542;++i){g.gameTime+=.05f;g.christmasGroundBots(.05f);tick(.05f);}
-    check("offline Santa physically breaches the front door and enters on foot",g.christmas.find(santa)->pos.z>541&&g.christmas.find(santa)->pos.y<1);
+    for(float defenderX:{0.f,-7.f,7.f}){
+        setup();siege();tick(8.1f);pose(local,{defenderX,0,550});g.pvpm.find(local)->protectUntil=100000;
+        for(int i=0;i<600&&g.christmas.find(santa)->pos.z<542;++i){g.gameTime+=.05f;g.christmasGroundBots(.05f);tick(.05f);}
+        const auto at=g.christmas.find(santa)->pos;
+        check(defenderX<0?"offline Santa enters through the real doorway when a cookie hides on the left":defenderX>0?"offline Santa enters through the real doorway when a cookie hides on the right":"offline Santa physically breaches the front door and enters on foot",at.z>541&&at.y<1&&std::fabs(at.x)<3);
+    }
+    pose(local,{0,0,522});
+    for(int i=0;i<160&&g.christmas.find(santa)->pos.z>526;++i){g.gameTime+=.05f;g.christmasGroundBots(.05f);tick(.05f);}
+    check("Santa can leave the breached doorway to pursue a courtyard cookie",g.christmas.find(santa)->pos.z<526&&g.christmas.find(santa)->pos.y<1);
     g.pvpStop();logLine("[christmascampaign] ---- %d pass, %d fail ----",pass,fail);return fail;
 }

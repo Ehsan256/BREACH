@@ -1,5 +1,6 @@
 #include "game.h"
 #include "christmas_audio.h"
+#include "christmas_presentation.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -47,18 +48,19 @@ bool load(Clip& c,const char* name){
 struct Heard{
     int epoch=-1,turn=-1,status=-1,stage=-1,result=-1,musicCue=-1;
     float music=0,voice=0,snowPulse=0,step=0,wood=0;
-    unsigned revision=0;Vec3 santaPos;bool havePosition=false;
-    std::map<int,int> arrivals,lifeState;std::deque<int> arrivalQueue;
+    unsigned revision=0,generation=0;int structureStage=-1,coverHealth=0;Vec3 santaPos;bool havePosition=false,haveCover=false;
+    ChristmasPresentationEvents events;std::deque<int> arrivalQueue;
 };
 std::map<Game*,Heard> heard;
 }
+
+void christmasReleaseAudio(Game* owner){heard.erase(owner);}
 
 void Game::christmasAudioUpdate(float dt){
     if(!christmasOn()||mute||state==ST_MENU){auto it=heard.find(this);if(it!=heard.end()){audio.stopModeSamples();heard.erase(it);}return;}
     if(!audio.ready())return;audio.setMusicMode(MUSIC_OFF);
     auto& h=heard[this];const auto* me=christmas.find(pvpLocalId());const bool inside=christmasHouseContains(player.pos);
-    if(h.epoch!=christmas.epoch){audio.stopModeSamples();h=Heard();h.epoch=christmas.epoch;for(const auto& cp:christmas.players){h.arrivals[cp.id]=cp.arrivalSerial;h.lifeState[cp.id]=cp.status;}}
-    if(h.turn!=christmas.turn){audio.stopModeSamples();auto arrivals=std::move(h.arrivals);h=Heard();h.epoch=christmas.epoch;h.turn=christmas.turn;h.arrivals=std::move(arrivals);}
+    if(h.epoch!=christmas.epoch||h.turn!=christmas.turn){audio.stopModeSamples();h=Heard();h.epoch=christmas.epoch;h.turn=christmas.turn;}
     h.music-=dt;h.voice-=dt;h.step-=dt;h.wood-=dt;
     auto play=[&](int index,float volume,float pan=0){auto& c=clips[index];if(!load(c,names[index]))return false;const int bus=index==6||index==7||index==14||index==15?2:index>=16?0:1;audio.playModeSample(c.pcm,c.rate,index,volume,pan,bus);return true;};
     const int score=christmas.stage==CHRISTMAS_KINGDOM?(christmas.phaseLeft<=30?15:14):inside?7:6;
@@ -66,11 +68,10 @@ void Game::christmasAudioUpdate(float dt){
     const auto* sp=christmas.find(christmas.santaId);const Vec3 at=christmas.stage==CHRISTMAS_HUNT||!sp?christmas.renderSleigh:sp->pos;
     const Vec3 offset=at-cameraPos();const float distance=length(offset),pan=distance>.1f?dot(offset/distance,cameraRight()):0;
     const float carry=christmas.isSanta(pvpLocalId())?.65f:clampf(1-distance/(christmas.stage==CHRISTMAS_HUNT?250.f:65.f),.05f,.8f);
-    for(const auto& cp:christmas.players){
-        if(cp.arrivalSerial>h.arrivals[cp.id]){h.arrivals[cp.id]=cp.arrivalSerial;h.arrivalQueue.push_back(cp.id);}
-        if(cp.status==CHRISTMAS_ESCAPED&&h.lifeState[cp.id]!=CHRISTMAS_ESCAPED){float d=length(cp.pos-cameraPos());play(17,clampf(1-d/90.f,.12f,.75f));}
-        h.lifeState[cp.id]=cp.status;
-    }
+    h.events.observe(christmas);
+    for(int id:h.events.arrivals)h.arrivalQueue.push_back(id);
+    for(int id:h.events.escapes)if(const auto* cp=christmas.find(id)){float d=length(cp->pos-cameraPos());play(17,clampf(1-d/90.f,.12f,.75f));}
+    if(christmas.roundWinner>=0)h.arrivalQueue.clear();
     if(h.stage!=christmas.stage&&christmas.started){
         h.stage=christmas.stage;play(christmas.stage==CHRISTMAS_HUNT?3:christmas.stage==CHRISTMAS_SIEGE?9:10,.74f);h.voice=christmas.stage==CHRISTMAS_SIEGE?8.f:christmas.stage==CHRISTMAS_HUNT?6.f:3.f;
         if(christmas.stage==CHRISTMAS_KINGDOM)play(16,.65f);
@@ -83,8 +84,14 @@ void Game::christmasAudioUpdate(float dt){
         if(distance<80||christmas.stage==CHRISTMAS_HUNT||christmas.isSanta(pvpLocalId()))play(cue,carry,pan);
         h.voice=christmas.stage==CHRISTMAS_KINGDOM?12.f:laugh?26.f:17.f;
     }
-    if(christmas.stage!=CHRISTMAS_HUNT&&christmas.fighting()&&h.havePosition&&length2(at-h.santaPos)>.0003f&&h.step<=0&&distance<38){play(19,clampf(1-distance/38.f,0,.65f),pan);h.step=.46f;}
-    if(h.revision!=christmasStructures.visualRevision&&h.wood<=0&&inside){play(18,.38f);h.wood=.5f;}
+    if(christmasActorVisible(christmas,sp)&&christmas.stage!=CHRISTMAS_HUNT&&christmas.fighting()&&h.havePosition&&length2(at-h.santaPos)>.0003f&&h.step<=0&&distance<38){play(19,clampf(1-distance/38.f,0,.65f),pan);h.step=.46f;}
+    if(!h.haveCover||h.revision!=christmasStructures.visualRevision||h.generation!=christmasStructures.generation||h.structureStage!=christmas.stageSerial){
+        int health=0;for(const auto& piece:christmasStructures.items)health+=piece.health;
+        // A baseline, repaired wall or new stage is silent. Only actual lost
+        // cover health produces breaking wood; this avoids a crack on entry.
+        if(h.haveCover&&h.generation==christmasStructures.generation&&h.structureStage==christmas.stageSerial&&health<h.coverHealth&&h.wood<=0&&inside){play(18,.38f);h.wood=.5f;}
+        h.haveCover=true;h.coverHealth=health;h.generation=christmasStructures.generation;h.structureStage=christmas.stageSerial;
+    }
     h.revision=christmasStructures.visualRevision;h.santaPos=at;h.havePosition=true;
     h.status=me?me->status:-1;h.snowPulse=christmas.snowHitPulse;
 }

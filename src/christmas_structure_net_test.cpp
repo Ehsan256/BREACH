@@ -23,7 +23,7 @@ int runChristmasStructureNetTests(Game&){
     if(!h.net.active()){cleanup();return fail;}
     c.net.beginJoin(port,"127.0.0.1","REMOTE_SANTA");DWORD deadline=GetTickCount()+1000;
     do{h.net.update(0);c.net.update(0);Sleep(2);}while((int)(deadline-GetTickCount())>0);
-    check("matching destruction builds complete a real LAN handshake",NET_PROTO==52&&c.net.status()==NET_READY);
+    check("matching destruction builds complete a real LAN handshake",NET_PROTO==53&&c.net.status()==NET_READY);
     if(c.net.status()!=NET_READY){cleanup();return fail;}
     const int hid=h.net.myId(),cid=c.net.myId();
     auto step=[&](float dt,bool hostGame=true){if(hostGame){h.frameTime=dt;h.update(dt);}else h.net.update(0);c.frameTime=dt;c.update(dt);if(joined){o.frameTime=dt;o.update(dt);}Sleep(2);};
@@ -53,12 +53,20 @@ int runChristmasStructureNetTests(Game&){
     const int priorTurn=h.christmas.turn,priorLife=h.airLife(cid);const auto oldRequest=request(priorTurn,priorLife,1,roof);
     const int afterShot=broken(h);c.net.sendThrowable(oldRequest,true);drain(180);
     check("replayed remote structural shots cannot remove another layer",broken(h)==afterShot);
-    float hit=40;const int next=h.structureRay(shotOrigin,shotDir,40,hit);const Vec3 impact=shotOrigin+shotDir*hit-shotDir*.035f;
-    Grenade rocket;rocket.type=GT_FRAG;rocket.impact=rocket.rocket=rocket.alive=true;rocket.throwOwner=cid;rocket.sourceWeapon=W_RPG;rocket.pos=impact;rocket.heading=shotDir;rocket.radius=rpg::config().radius;rocket.dmg=rpg::config().enemyDamage;rocket.selfDmg=rpg::config().damage;
-    h.throwDetonate(rocket,false);advance(.2f);
+    float hit=40;const int next=h.structureRay(shotOrigin,shotDir,40,hit);
+    // Launch on the remote player and let the authenticated TR path assign the
+    // host projectile's owner/id. A fabricated id-zero host rocket is correctly
+    // attributed to the host cookie by throwSubmit, not to remote Santa.
+    c.clearGameplayInput();c.curWeapon=W_RPG;c.weapons[W_RPG]=WeaponState();c.weapons[W_RPG].mag=WEAPONS[W_RPG].magSize;c.weapons[W_RPG].reserve=WEAPONS[W_RPG].maxReserve;
+    shotDir=normalize(target-c.cameraPos());c.player.yaw=std::atan2(-shotDir.x,-shotDir.z);c.player.pitch=std::asin(shotDir.y);c.player.recoilPitch=c.player.recoilYaw=0;c.adsT=1;c.aiming=true;c.bloom=0;
+    c.netPushLocal();drain(120);const int rocketMag=c.weapons[W_RPG].mag;c.tryFire();drain(180);
+    const bool acceptedRocket=c.weapons[W_RPG].mag==rocketMag-1&&std::any_of(h.grenadesList.begin(),h.grenadesList.end(),[&](const Grenade& g){return g.alive&&g.rocket&&g.throwOwner==cid&&g.throwId>0;});
+    check("an actual remote RPG trigger creates an authenticated Santa-owned projectile",acceptedRocket);
+    advance(1.5f);
     for(int n=0;n<80&&!equal(h,c);++n)advance(.05f);
     check("host simulated RPG impacts synchronize a broader localized opening",next>=0&&broken(h)>afterShot+1&&equal(h,c));
     check("RPG damage does not flatten the entire structural registry",broken(h)<(int)h.christmasStructures.items.size()/8);
+    c.curWeapon=0;c.netPushLocal();drain(120);
 
     joined=true;o.net.beginJoin(port,"127.0.0.1","LATE_ROOF_OBSERVER");drain(500);
     for(int n=0;n<100&&(!o.christmasOn()||!o.christmasStructures.ready||!equal(h,o));++n)advance(.05f);
@@ -126,7 +134,7 @@ int runChristmasStructureNetTests(Game&){
     check("delayed Hunt baselines cannot remove freshly activated Siege doors",door>=0&&equal(h,c)&&equal(h,o)&&c.christmasStructures.items[door].health>0);
     Game& builder=h.christmas.isSanta(cid)?o:c;const int builderId=builder.net.myId();
     auto placeBuilder=[&](Vec3 p){builder.player.pos=p;builder.player.vel={};builder.netPushLocal();advance(.2f);};
-    auto interact=[&](int request){builder.net.sendModeInput("MI CS "+std::to_string(h.christmas.epoch)+" "+std::to_string(h.christmas.find(builderId)->life)+" "+std::to_string(request)+" 6 0 0 -1");advance(.6f);};
+    auto interact=[&](int request){builder.net.sendModeInput("MI CS "+std::to_string(h.christmas.epoch)+" "+std::to_string(h.christmas.find(builderId)->life)+" "+std::to_string(h.christmas.stageSerial)+" "+std::to_string(request)+" 6 0 0 -1");advance(.6f);};
     placeBuilder({-7,0,549});interact(1001);
     check("remote cookies collect finite timber through authenticated mode input",h.christmas.find(builderId)->materials==3&&builder.christmas.find(builderId)->materials==3);
     placeBuilder({0,0,540.9f});interact(1002);
@@ -146,5 +154,6 @@ int runChristmasStructureNetTests(Game&){
     check("future-stage destruction waits for the authoritative phase snapshot",c.christmas.stageSerial==siegeSerial&&o.christmas.stageSerial==siegeSerial&&!c.lineOfSight({0,1,568},{0,1,600}));
     ++h.christmas.seq;for(const auto& packet:christmasPackets(h.christmas))h.net.sendPvp(packet,true);drain(300,false);
     check("Kingdom phase opens the same physical passage on every peer",c.christmas.stage==CHRISTMAS_KINGDOM&&o.christmas.stage==CHRISTMAS_KINGDOM&&equal(h,c)&&equal(h,o)&&c.lineOfSight({0,1,568},{0,1,600})&&o.lineOfSight({0,1,568},{0,1,600}));
+    check("the previously fortified front lane opens on all three peers for the chase",barricade>=0&&h.christmasStructures.items[barricade].health==0&&c.christmasStructures.items[barricade].health==0&&o.christmasStructures.items[barricade].health==0&&h.lineOfSight({0,1,537},{0,1,545})&&c.lineOfSight({0,1,537},{0,1,545})&&o.lineOfSight({0,1,537},{0,1,545}));
     cleanup();logLine("[christmasstructurenet] ---- %d pass, %d fail ----",pass,fail);return fail;
 }

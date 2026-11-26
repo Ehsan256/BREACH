@@ -72,11 +72,28 @@ int ChristmasState::remainingTurns()const{int n=phase==CHRISTMAS_PREPARATION||ph
 int ChristmasState::liveCookies()const{int n=0;for(const auto& p:players)if(p.connected&&!isSanta(p.id)&&(p.status==CHRISTMAS_ALIVE||(stage==CHRISTMAS_HUNT&&p.status==CHRISTMAS_RESPAWNING)))++n;return n;}
 int ChristmasState::escapedCookies()const{int n=0;for(const auto& p:players)if(!isSanta(p.id)&&p.status==CHRISTMAS_ESCAPED)++n;return n;}
 void ChristmasState::reset(int e,unsigned randomSeed){*this=ChristmasState();epoch=e;seed=randomSeed?randomSeed:1;}
-bool ChristmasState::admit(int id){
-    if(id<=0||id>1000000||phase==CHRISTMAS_FINISHED)return false;
+bool ChristmasState::admit(int id,int previousLife){
+    if(id<=0||id>1000000||previousLife<0||previousLife>=100000||phase==CHRISTMAS_FINISHED)return false;
     if(auto* p=find(id)){if(p->connected)return false;p->connected=true;if(stage==CHRISTMAS_HUNT&&p->status!=CHRISTMAS_ESCAPED)resetLife(*p);++event;return true;}
-    if(players.size()>=CHRISTMAS_MAX_PLAYERS)return false;
-    ChristmasPlayer p;p.id=id;p.pos=christmasCookieSpawn(id);if(started){resetLife(p);if(stage!=CHRISTMAS_HUNT){p.status=CHRISTMAS_ELIMINATED;p.pos=christmasHouseSpawn(id);}}players.push_back(p);
+    if(players.size()>=CHRISTMAS_MAX_PLAYERS){
+        auto retired=players.end();
+        for(auto it=players.begin();it!=players.end();++it){
+            // Active Kingdom needs departed escapes to decide its team result.
+            // Once committed, retaining every escape could strand a full lobby
+            // with one host: no slot for the newcomer needed to unpause it.
+            const bool pendingEscape=it->status==CHRISTMAS_ESCAPED&&!(phase==CHRISTMAS_INTERMISSION&&roundWinner>=0);
+            if(it->connected||isSanta(it->id)||pendingEscape)continue;
+            if(std::any_of(balls.begin(),balls.end(),[&](const auto& b){return b.owner==it->id;})||std::any_of(marshmallows.begin(),marshmallows.end(),[&](const auto& b){return b.owner==it->id;}))continue;
+            if(retired==players.end()||it->departedTurn<retired->departedTurn||(it->departedTurn==retired->departedTurn&&it->departedAt<retired->departedAt))retired=it;
+        }
+        if(retired==players.end())return false;
+        const int retiredId=retired->id;
+        const auto queued=std::find(order.begin(),order.end(),retiredId);
+        if(queued!=order.end()){if(std::distance(order.begin(),queued)<nextTurn)--nextTurn;order.erase(queued);}
+        if(lastSnowHit==retiredId){lastSnowHit=-1;snowHitPulse=0;}
+        players.erase(retired);
+    }
+    ChristmasPlayer p;p.id=id;p.life=previousLife;p.pos=christmasCookieSpawn(id);if(started){resetLife(p);if(stage!=CHRISTMAS_HUNT){p.status=CHRISTMAS_ELIMINATED;p.pos=christmasHouseSpawn(id);}}players.push_back(p);
     if(started)order.push_back(id);++event;return true;
 }
 bool ChristmasState::start(const std::vector<int>& roster){
@@ -119,8 +136,8 @@ void ChristmasState::endTurn(int winningTeam){
     ++event;
 }
 void ChristmasState::finish(){phase=CHRISTMAS_FINISHED;phaseLeft=0;prepLeft=0;paused=false;balls.clear();marshmallows.clear();blur=santaFreeze=0;winner=-1;int top=-1;for(const auto& p:players)if(p.connected){if(p.score>top){top=p.score;winner=p.id;}else if(p.score==top)winner=-1;}++event;}
-bool ChristmasState::disconnect(int id){auto* p=find(id);if(!p||!p->connected)return false;p->connected=false;++event;if(isSanta(id))endTurn(0);else if(stage!=CHRISTMAS_HUNT&&liveCookies()==0)endTurn(escapedCookies()>0?0:1);paused=connectedCount()<2;return true;}
-bool ChristmasState::pose(int id,const Vec3& position){auto* p=find(id);if(!p||!p->connected||(isSanta(id)&&stage==CHRISTMAS_HUNT)||p->status!=CHRISTMAS_ALIVE||!stageBounds(stage,position))return false;p->pos=position;if(isSanta(id)){sleighPos=renderSleigh=position;sleighVel={};}return true;}
+bool ChristmasState::disconnect(int id){auto* p=find(id);if(!p||!p->connected)return false;p->connected=false;p->departedTurn=turn;p->departedAt=clock;++event;if(isSanta(id))endTurn(0);else if(stage!=CHRISTMAS_HUNT&&liveCookies()==0)endTurn(escapedCookies()>0?0:1);paused=connectedCount()<2;return true;}
+bool ChristmasState::pose(int id,const Vec3& position){auto* p=find(id);if(phase!=CHRISTMAS_ACTIVE||paused||!p||!p->connected||(isSanta(id)&&(stage==CHRISTMAS_HUNT||prepLeft>0))||p->status!=CHRISTMAS_ALIVE||!stageBounds(stage,position))return false;p->pos=position;if(isSanta(id)){sleighPos=renderSleigh=position;sleighVel={};}return true;}
 void ChristmasState::beginStage(int nextStage){
     if(phase!=CHRISTMAS_ACTIVE||prepLeft>0||phaseLeft>.0001f||nextStage!=stage+1||nextStage>CHRISTMAS_KINGDOM)return;
     stage=nextStage;++stageSerial;balls.clear();marshmallows.clear();blur=snowHitPulse=santaFreeze=0;lastSnowHit=-1;
@@ -147,7 +164,7 @@ bool ChristmasState::fatal(int victim,int killer){
 }
 bool ChristmasState::damageSanta(float damage){if(!fighting()||stage==CHRISTMAS_HUNT||!alive(santaId)||!std::isfinite(damage)||damage<=0||damage>50000)return false;santaHealth=std::max(0.f,santaHealth-damage);++event;if(santaHealth<=0)fatal(santaId,-1);return true;}
 bool ChristmasState::throwSnow(int id,int request,const Vec3& origin,const Vec3& direction,const ChristmasLOS& los){
-    auto* p=find(id);if(!fighting()||stage==CHRISTMAS_SIEGE||!p||!alive(id)||isSanta(id)||p->snowballs<=0||p->throwReady>0||request<=p->lastRequest||request>10000000||balls.size()>=CHRISTMAS_MAX_SNOWBALLS||!finiteVec(origin)||!finiteVec(direction))return false;
+    auto* p=find(id);if(!fighting()||stage==CHRISTMAS_SIEGE||!p||!alive(id)||isSanta(id)||p->snowballs<=0||p->throwReady>0||request<=p->lastRequest||request>10000000||balls.size()>=CHRISTMAS_MAX_SNOWBALLS||!groundBounds(origin)||!finiteVec(direction))return false;
     const Vec3 eye=p->pos+Vec3(0,1.3f,0);const float magnitude=length(direction);
     if(length(origin-eye)>1.5f||magnitude<.95f||magnitude>1.05f||(los&&!los(eye,origin)))return false;
     p->lastRequest=request;--p->snowballs;p->throwReady=.8f;
@@ -271,7 +288,8 @@ bool christmasDecode(const std::string& line,int epoch,ChristmasState& out){
     }
     if(in>>extra)return false;
     const bool same=out.epoch==epoch;
-    if(same&&(s.seq<=out.seq||s.clock<out.clock-.01f||s.turn<out.turn||s.event<out.event||s.stageSerial<out.stageSerial||s.cycle<out.cycle||(s.cycle==out.cycle&&s.nextTurn<out.nextTurn)||(s.turn==out.turn&&s.stage<out.stage)))return false;
+    int retiredPrefix=0;if(same&&s.cycle==out.cycle)for(int i=0;i<out.nextTurn&&i<int(out.order.size());++i)if(!s.find(out.order[i]))++retiredPrefix;
+    if(same&&(s.seq<=out.seq||s.clock<out.clock-.01f||s.turn<out.turn||s.event<out.event||s.stageSerial<out.stageSerial||s.cycle<out.cycle||(s.cycle==out.cycle&&s.nextTurn<out.nextTurn-retiredPrefix)||(s.turn==out.turn&&s.stage<out.stage)))return false;
     if(same&&((s.turn==out.turn&&s.santaId!=out.santaId)||((s.turn>out.turn||s.stage!=out.stage)&&s.stageSerial<=out.stageSerial)||(s.cycle>out.cycle&&s.turn<=out.turn)))return false;
     if(same)for(const auto& p:s.players)if(const auto* previous=out.find(p.id)){if(p.score<previous->score||p.life<previous->life||p.kills<previous->kills||p.escapes<previous->escapes||p.deaths<previous->deaths||p.arrivalSerial<previous->arrivalSerial||p.teleportSerial<previous->teleportSerial||p.lastRequest<previous->lastRequest||(s.cycle==out.cycle&&previous->served&&!p.served)||(s.turn==out.turn&&previous->arrived&&!p.arrived))return false;}
     s.renderSleigh=same&&s.stageSerial==out.stageSerial?out.renderSleigh:s.sleighPos;s.receivedAge=0;out=std::move(s);return true;

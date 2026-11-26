@@ -19,6 +19,7 @@
 #include "classic_ak.h"
 #include "viewhand.h"
 #include "level_rocket_riot.h"
+#include "christmas_models.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -857,6 +858,7 @@ void Game::saveScreenshot(const char* path) {
 }
 
 void Game::shutdown() {
+    christmasReleasePresentation(this);
     screenAoRelease();
     basicWorldRelease();
     extern void dust2Clear();dust2Clear();
@@ -958,6 +960,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline&&strstr(cmdline,"--hands-test"))return runHandsTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--christmas-test"))return runChristmasTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--christmas-audio-test"))return runChristmasAudioTests()?1:0;
+    if(cmdline&&strstr(cmdline,"--christmas-presentation-test")){extern int runChristmasPresentationTests();return runChristmasPresentationTests()?1:0;}
+    if(cmdline&&strstr(cmdline,"--christmas-audit-test")){extern int runChristmasAuditGameTests(Game&);return runChristmasAuditGameTests(*this)?1:0;}
     if(cmdline&&strstr(cmdline,"--christmas-game-test"))return runChristmasGameTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--christmas-nettest"))return runChristmasNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--christmas-world-test"))return runChristmasWorldTests(*this)?1:0;
