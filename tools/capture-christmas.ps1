@@ -22,7 +22,7 @@ function Get-ChristmasHash([string]$Path){
         return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','')
     } finally {if($sha){$sha.Dispose()};if($stream){$stream.Dispose()}}
 }
-$cases=@('valley','departure','shelter','house-exterior','house-interior','cookie-front','cookie-side','cookie-route','cookie-powers','sleigh','santa-close','santa-fps','blur-clear','blur-hit','shelter-intact','shelter-bullets','shelter-rpg','shelter-destroyed','freight','market','mill')
+$cases=@('valley','departure','shelter','house-exterior','house-interior','cookie-front','cookie-side','cookie-route','cookie-powers','sleigh','santa-close','santa-fps','blur-clear','blur-hit','shelter-intact','shelter-bullets','shelter-rpg','shelter-destroyed','freight','market','mill','siege-blaster','siege-repeater','siege-launcher','siege-reload','siege-santa','siege-house','kingdom','kingdom-gate','kingdom-lake','kingdom-win','arrival')
 $requested=@($Only|ForEach-Object {$_ -split ','}|Where-Object {$_})
 if(!$requested.Count){$requested=$cases}
 foreach($name in $requested){if($name -notin $cases){throw "Unknown scene: $name. Available: $($cases -join ', ')"}}
@@ -46,7 +46,7 @@ try {
         $shot="$prefix-$name$suffix.bmp";$log=Join-Path $buildRoot 'mw4.log'
         if(Test-Path -LiteralPath $log){Clear-Content -LiteralPath $log}
         $settings="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_CHRISTMAS_PROBE=$name;MW4_SHOTDT=0.016666667"
-        if($name -notin @('santa-fps','blur-clear','blur-hit','cookie-route','cookie-powers')){$settings+=';MW4_DBG=32'}
+        if($name -notin @('santa-fps','blur-clear','blur-hit','cookie-route','cookie-powers','siege-blaster','siege-repeater','siege-launcher','siege-reload','kingdom','kingdom-lake','kingdom-win','arrival')){$settings+=';MW4_DBG=32'}
         $scaleText=$Scale.ToString('0.00',[Globalization.CultureInfo]::InvariantCulture)
         $arguments="--demo --static --noai --mode 2 --map 30 --weapon 0 --quality $Quality --noscale --scale $scaleText --frames $Frames --shot $shot --mute"
         $started=Get-Date

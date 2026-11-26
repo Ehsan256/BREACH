@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include <deque>
 
 // The caller owns immutable PCM for the lifetime of the voice. Christmas uses
 // process-lifetime static banks; no stream thread or parallel audio device.
@@ -21,8 +22,8 @@ void Audio::stopModeSamples(){if(!lockInit)return;EnterCriticalSection(&lock);fo
 
 namespace {
 struct Clip{std::vector<short> pcm;int rate=22050;bool tried=false;};
-std::array<Clip,8> clips;
-const char* names[8]={"laugh","taunt","snowhit","intro","crunch","home","winter-score","home-score"};
+std::array<Clip,20> clips;
+const char* names[20]={"laugh","taunt","snowhit","intro","crunch","home","winter-score","home-score","arrival","siege","kingdom","cookie-win","santa-win","kingdom-taunt","kingdom-score","kingdom-urgent","portal","honey-splash","wood-crack","santa-step"};
 bool load(Clip& c,const char* name){
     if(c.tried)return !c.pcm.empty();c.tried=true;
     for(const char* root:{"assets/christmas/audio/","../assets/christmas/audio/"}){
@@ -43,7 +44,12 @@ bool load(Clip& c,const char* name){
     }
     logLine("[christmas-audio] missing %s",name);return false;
 }
-struct Heard{int epoch=-1,turn=-1,status=-1;float music=0,voice=0,snowPulse=0;bool inside=false;};
+struct Heard{
+    int epoch=-1,turn=-1,status=-1,stage=-1,result=-1,musicCue=-1;
+    float music=0,voice=0,snowPulse=0,step=0,wood=0;
+    unsigned revision=0;Vec3 santaPos;bool havePosition=false;
+    std::map<int,int> arrivals,lifeState;std::deque<int> arrivalQueue;
+};
 std::map<Game*,Heard> heard;
 }
 
@@ -51,25 +57,41 @@ void Game::christmasAudioUpdate(float dt){
     if(!christmasOn()||mute||state==ST_MENU){auto it=heard.find(this);if(it!=heard.end()){audio.stopModeSamples();heard.erase(it);}return;}
     if(!audio.ready())return;audio.setMusicMode(MUSIC_OFF);
     auto& h=heard[this];const auto* me=christmas.find(pvpLocalId());const bool inside=christmasHouseContains(player.pos);
-    h.music-=dt;h.voice-=dt;
-    auto play=[&](int index,float volume,float pan=0){auto& c=clips[index];if(!load(c,names[index]))return false;audio.playModeSample(c.pcm,c.rate,index,volume,pan,index>=6?2:1);return true;};
-    if(h.epoch!=christmas.epoch){audio.stopModeSamples();h=Heard();h.epoch=christmas.epoch;}
-    if(h.music<=0||inside!=h.inside){play(inside?7:6,inside?.38f:.24f);h.music=11.8f;h.inside=inside;}
-    const Vec3 offset=christmas.renderSleigh-cameraPos();const float distance=length(offset);
-    const float pan=distance>.1f?dot(offset/distance,cameraRight()):0;
-    const float carry=christmas.isSanta(pvpLocalId())?.65f:clampf(1-distance/250.f,.2f,.8f);
-    if(h.turn!=christmas.turn&&christmas.started){play(3,.7f,pan);h.turn=christmas.turn;h.voice=7;}
-    else if(christmas.snowHitPulse>h.snowPulse+.035f&&h.voice<1){play(2,carry,pan);h.voice=4;}
-    else if(me&&me->status==CHRISTMAS_ESCAPED&&h.status!=CHRISTMAS_ESCAPED){play(5,.78f);h.voice=7;}
-    else if(h.voice<=0&&christmas.fighting()){
-        const bool laugh=((int)(christmas.clock/24)+christmas.turn)%3!=1;play(laugh?0:1,carry,pan);h.voice=laugh?26.f:17.f;
+    if(h.epoch!=christmas.epoch){audio.stopModeSamples();h=Heard();h.epoch=christmas.epoch;for(const auto& cp:christmas.players){h.arrivals[cp.id]=cp.arrivalSerial;h.lifeState[cp.id]=cp.status;}}
+    if(h.turn!=christmas.turn){audio.stopModeSamples();auto arrivals=std::move(h.arrivals);h=Heard();h.epoch=christmas.epoch;h.turn=christmas.turn;h.arrivals=std::move(arrivals);}
+    h.music-=dt;h.voice-=dt;h.step-=dt;h.wood-=dt;
+    auto play=[&](int index,float volume,float pan=0){auto& c=clips[index];if(!load(c,names[index]))return false;const int bus=index==6||index==7||index==14||index==15?2:index>=16?0:1;audio.playModeSample(c.pcm,c.rate,index,volume,pan,bus);return true;};
+    const int score=christmas.stage==CHRISTMAS_KINGDOM?(christmas.phaseLeft<=30?15:14):inside?7:6;
+    if(h.music<=0||score!=h.musicCue){play(score,score>=14?.27f:inside?.38f:.24f);h.music=11.8f;h.musicCue=score;}
+    const auto* sp=christmas.find(christmas.santaId);const Vec3 at=christmas.stage==CHRISTMAS_HUNT||!sp?christmas.renderSleigh:sp->pos;
+    const Vec3 offset=at-cameraPos();const float distance=length(offset),pan=distance>.1f?dot(offset/distance,cameraRight()):0;
+    const float carry=christmas.isSanta(pvpLocalId())?.65f:clampf(1-distance/(christmas.stage==CHRISTMAS_HUNT?250.f:65.f),.05f,.8f);
+    for(const auto& cp:christmas.players){
+        if(cp.arrivalSerial>h.arrivals[cp.id]){h.arrivals[cp.id]=cp.arrivalSerial;h.arrivalQueue.push_back(cp.id);}
+        if(cp.status==CHRISTMAS_ESCAPED&&h.lifeState[cp.id]!=CHRISTMAS_ESCAPED){float d=length(cp.pos-cameraPos());play(17,clampf(1-d/90.f,.12f,.75f));}
+        h.lifeState[cp.id]=cp.status;
     }
+    if(h.stage!=christmas.stage&&christmas.started){
+        h.stage=christmas.stage;play(christmas.stage==CHRISTMAS_HUNT?3:christmas.stage==CHRISTMAS_SIEGE?9:10,.74f);h.voice=christmas.stage==CHRISTMAS_SIEGE?8.f:christmas.stage==CHRISTMAS_HUNT?6.f:3.f;
+        if(christmas.stage==CHRISTMAS_KINGDOM)play(16,.65f);
+    }else if(christmas.roundWinner>=0&&h.result!=christmas.roundWinner){h.result=christmas.roundWinner;play(christmas.roundWinner==0?11:12,.78f);h.voice=8;}
+    else if(!h.arrivalQueue.empty()&&h.voice<=0){play(8,.8f);h.arrivalQueue.pop_front();h.voice=2.8f;}
+    else if(christmas.snowHitPulse>h.snowPulse+.035f&&h.voice<1){play(2,carry,pan);h.voice=3.5f;}
+    else if(me&&me->status==CHRISTMAS_ESCAPED&&h.status!=CHRISTMAS_ESCAPED&&h.voice<=0){play(5,.78f);h.voice=6;}
+    else if(h.voice<=0&&christmas.fighting()){
+        const bool laugh=((int)(christmas.clock/24)+christmas.turn)%3!=1;const int cue=christmas.stage==CHRISTMAS_KINGDOM?13:laugh?0:1;
+        if(distance<80||christmas.stage==CHRISTMAS_HUNT||christmas.isSanta(pvpLocalId()))play(cue,carry,pan);
+        h.voice=christmas.stage==CHRISTMAS_KINGDOM?12.f:laugh?26.f:17.f;
+    }
+    if(christmas.stage!=CHRISTMAS_HUNT&&christmas.fighting()&&h.havePosition&&length2(at-h.santaPos)>.0003f&&h.step<=0&&distance<38){play(19,clampf(1-distance/38.f,0,.65f),pan);h.step=.46f;}
+    if(h.revision!=christmasStructures.visualRevision&&h.wood<=0&&inside){play(18,.38f);h.wood=.5f;}
+    h.revision=christmasStructures.visualRevision;h.santaPos=at;h.havePosition=true;
     h.status=me?me->status:-1;h.snowPulse=christmas.snowHitPulse;
 }
 
 int runChristmasAudioTests(){
     int passed=0,failed=0;auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[christmasaudio] %s %s",ok?"PASS":"FAIL",name);};
-    for(int i=0;i<8;i++){
+    for(int i=0;i<(int)clips.size();i++){
         const bool exists=load(clips[i],names[i]);int peak=0;double energy=0;for(short x:clips[i].pcm){peak=std::max(peak,std::abs(int(x)));energy+=double(x)*x;}
         const double seconds=clips[i].pcm.size()/double(clips[i].rate);
         check(names[i],exists&&seconds>1&&seconds<16&&peak>500&&peak<30000&&energy>1e8);

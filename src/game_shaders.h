@@ -730,6 +730,7 @@ uniform float uTime;
 uniform vec3 uSunDir;
 uniform int uTonemap;
 uniform float uNight;
+uniform float uKingdom;
 uniform float uBlackout;
 uniform int uThermal;
 uniform int uClassic;
@@ -848,7 +849,15 @@ void main(){
         frag=vec4(uTonemap==1?col:pow(col,vec3(2.2)),1.0);return;
     }
     if(uNight > 0.5){
-        vec3 nc = blackoutSky(nightSky(ray),ray);
+        vec3 nc = nightSky(ray);
+        if(uKingdom > 0.0){
+            float h=max(ray.y,0.0);
+            vec3 amber=mix(vec3(.32,.15,.055),vec3(.052,.021,.078),smoothstep(0.0,.65,h));
+            float glow=max(0.0,dot(nc,vec3(.2126,.7152,.0722))-.025);
+            amber+=vec3(1.0,.76,.36)*glow*.48;
+            nc=mix(nc,amber,clamp(uKingdom,0.0,1.0));
+        }
+        nc=blackoutSky(nc,ray);
         if(uTonemap == 1) nc = pow(acesTM(nc * 1.15), vec3(0.4545));
         frag = vec4(max(nc, 0.0), 1.0);
         return;

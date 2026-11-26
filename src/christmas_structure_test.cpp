@@ -32,7 +32,7 @@ int runChristmasStructureTests(Game&){
         if(auto* p=g.pvpm.find(cookie)){p->pos={110,0,0};p->health=100;p->armor=0;p->alive=true;p->protectUntil=0;}
         g.christmasRt.botShot=10000;g.clearGameplayInput();g.enemies.clear();g.fx.ps.clear();
     };
-    auto countBroken=[&](int shelter=-1){size_t n=0;for(size_t i=0;i<defs.size();++i)if((shelter<0||defs[i].shelter==shelter)&&g.christmasStructures.items[i].health<=0)++n;return n;};
+    auto countBroken=[&](int shelter=-1){size_t n=0;for(size_t i=0;i<defs.size();++i)if(defs[i].kind!=CHS_DOOR&&defs[i].kind!=CHS_BARRICADE&&(shelter<0||defs[i].shelter==shelter)&&g.christmasStructures.items[i].health<=0)++n;return n;};
     auto aim=[&](int weapon,Vec3 eye,Vec3 target){
         g.curWeapon=weapon;g.weapons[weapon]=WeaponState();g.weapons[weapon].mag=WEAPONS[weapon].magSize;g.weapons[weapon].reserve=WEAPONS[weapon].maxReserve;
         g.player.eye=g.player.eyeTarget=1.25f;g.player.pos=eye-Vec3(0,1.25f,0);g.christmas.sleighPos=g.player.pos;g.christmas.find(owner)->pos=g.player.pos;
@@ -44,8 +44,7 @@ int runChristmasStructureTests(Game&){
     for(const auto& d:defs){finite&=std::isfinite(d.bounds.mn.x+d.bounds.mn.y+d.bounds.mn.z+d.bounds.mx.x+d.bounds.mx.y+d.bounds.mx.z)&&d.bounds.mn.x<d.bounds.mx.x&&d.bounds.mn.y<d.bounds.mx.y&&d.bounds.mn.z<d.bounds.mx.z;shelters.insert(d.shelter);layers.insert(d.layer);}
     check("all captured structural cells have finite positive collision bounds",finite);
     check("many complete shelters use multiple physical layers within the bounded registry",shelters.size()>=20&&layers.size()>=3&&defs.size()<=CHRISTMAS_STRUCTURE_LIMIT&&defs.size()==g.christmasStructures.items.size());
-    bool homeStatic=true;for(const auto& d:defs)if(d.bounds.mx.z>CHRISTMAS_FINISH_Z&&d.bounds.mn.z<christmasZ(440)&&d.bounds.mx.x>-12&&d.bounds.mn.x<12)homeStatic=false;
-    check("the destination house is excluded from destructible cells",homeStatic);
+    check("the destination house has stage-protected captured structural cells",!g.christmasStructures.house.empty()&&g.christmasHouseIntegrity()==1&&g.christmas.stage==CHRISTMAS_HUNT);
     const Vec3 hub=CHRISTMAS_SHELTERS[0];Vec3 origin=hub+Vec3(2.17f,32,1.73f),dir(0,-1,0);float distance=40;Vec3 normal;
     int first=g.structureRay(origin,dir,31,distance);
     check("a Santa shot traces the physical shelter roof before reaching a cookie",first>=0&&g.rayBallistic(origin,dir,31,distance,normal)&&distance<30);
@@ -99,11 +98,39 @@ int runChristmasStructureTests(Game&){
     check("even repeated maximum explosions leave the final house protected",!g.lineOfSight(above,home)&&g.rayBallistic(above,{0,-1,0},33,distance,normal));
     ++g.christmas.turn;g.christmasReconcile();
     check("the next Santa turn restores every shelter cell without growing collision storage",countBroken()==0&&g.colliders.size()==colliderCount&&!g.lineOfSight(origin,origin+dir*30)&&g.christmasStructures.turn==g.christmas.turn);
-    bool zeroSeq=true;for(auto& p:g.christmasStructures.items)zeroSeq&=p.seq==0&&p.health>0;
+    bool zeroSeq=true;for(size_t i=0;i<defs.size();i++)zeroSeq&=g.christmasStructures.items[i].seq==0&&(g.christmasStructures.items[i].health>0||defs[i].kind==CHS_DOOR||defs[i].kind==CHS_BARRICADE);
     check("round restoration clears per-cell sequence and damage history",zeroSeq);
     const auto started=GetTickCount64();for(int n=0;n<1000;n++){float d=32;g.structureRay(origin+Vec3((n%17)*.07f,0,(n%13)*.09f),dir,31,d);}
     logLine("[christmasstructure] 1000 localized roof queries: %llu ms, cells=%zu buildings=%zu",(unsigned long long)(GetTickCount64()-started),defs.size(),shelters.size());
     check("Christmas destruction does not create a million-cell generic navigation grid",!g.nav.ready());
+    // The same preserved house switches from sanctuary to physical siege.
+    const int wall=g.christmasStructures.house.front();
+    check("Hunt attacks cannot damage the captured sanctuary",!g.structureDamage(wall,1000,defs[wall].bounds.center())&&g.christmasHouseIntegrity()==1);
+    g.christmas.stage=CHRISTMAS_SIEGE;++g.christmas.stageSerial;g.christmas.prepLeft=0;g.christmasSiegeWorldUpdate(0);
+    check("Siege activates solid full-height entrance doors",!g.christmasStructures.doors.empty()&&!g.lineOfSight({0,1,532},{0,1,545}));
+    Vec3 entry(0,0,532);int doorShots=0;
+    for(;doorShots<30;doorShots++){float t=20;const int hit=g.structureRay({0,1.05f,532},{0,0,1},20,t);if(hit<0||defs[hit].kind!=CHS_DOOR)break;g.structureDamage(hit,35,{0,1.05f,532});}
+    for(int i=0;i<75;i++)g.moveCircle(entry,.34f,{0,0,.18f},1.8f,.45f);
+    check("repeated chest-height attacks make an actual walkable door breach",doorShots>=3&&doorShots<20&&entry.z>541);
+    check("Siege wall damage changes the cached house integrity",g.structureDamage(wall,defs[wall].health,{0,1,535})&&g.christmasHouseIntegrity()<1);
+    auto* defender=g.christmas.find(cookie);defender->status=CHRISTMAS_ALIVE;defender->connected=true;defender->materials=0;defender->houseSupplyMask=0;defender->lastRequest=0;defender->pos={-7,0,549};g.gameTime+=1;
+    check("nearby timber supplies grant finite materials",g.christmasHouseInteract(cookie,1)&&defender->materials==3&&defender->houseSupplyMask==1);
+    check("duplicate supply requests cannot grant resources twice",!g.christmasHouseInteract(cookie,1)&&defender->materials==3);
+    defender->pos={0,0,540.9f};g.gameTime+=1;
+    check("one timber builds a real front barricade",g.christmasHouseInteract(cookie,2)&&defender->materials==2&&!g.lineOfSight({0,1,538},{0,1,542}));
+    int barrier=g.christmasStructures.barriers[0].front();g.structureDamage(barrier,10000,defs[barrier].bounds.center());const unsigned damagedSeq=g.christmasStructures.items[barrier].seq;g.gameTime+=1;
+    check("selected barricades can be repaired with another finite material",g.christmasHouseInteract(cookie,3)&&defender->materials==1&&g.christmasStructures.items[barrier].health==defs[barrier].health&&g.christmasStructures.items[barrier].seq>damagedSeq);
+    g.christmasStructureApply(barrier,0,damagedSeq,false);check("old damage cannot undo a newer authoritative repair",g.christmasStructures.items[barrier].health>0);
+    defender->pos={7,0,556};g.gameTime+=1;g.christmasHouseInteract(cookie,4);defender->pos={0,0,560};g.gameTime+=1;
+    check("cookies arm a finite frost trap at a real entry position",g.christmasHouseInteract(cookie,5)&&defender->materials==2&&(g.christmas.trapsMask&2));
+    g.christmas.find(owner)->pos={0,0,560};g.christmasSiegeWorldUpdate(.025f);
+    check("Santa triggers the trap once and receives a timed slowdown",(g.christmas.trapSpentMask&2)&&!(g.christmas.trapsMask&2)&&g.christmas.trapSlowLeft==3);
+    g.gameTime+=1;check("a spent trap cannot be farmed or rearmed",!g.christmasHouseInteract(cookie,6));
+    check("the back passage stays sealed through Siege",!g.lineOfSight({0,1,568},{0,1,600}));
+    const float damagedHouse=g.christmasHouseIntegrity();g.christmas.stage=CHRISTMAS_KINGDOM;++g.christmas.stageSerial;g.christmasSiegeWorldUpdate(0);
+    check("Kingdom opens portal and front door without repairing siege damage",g.lineOfSight({0,1,568},{0,1,600})&&g.christmasHouseIntegrity()==damagedHouse);
+    g.christmas.stage=CHRISTMAS_HUNT;++g.christmas.turn;++g.christmas.stageSerial;g.christmasStructureReset();
+    check("next round restores house and seals magical passage",g.christmasHouseIntegrity()==1&&!g.lineOfSight({0,1,568},{0,1,600}));
     g.pvpStop();g.mapIndex=0;g.buildLevel();g.structureReset();
     check("leaving the valley clears its dynamic runtime from other game modes",g.christmasStructures.items.empty());
     logLine("[christmasstructure] %d passed, %d failed",pass,fail);return fail;

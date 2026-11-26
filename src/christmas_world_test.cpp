@@ -6,6 +6,7 @@
 #include <cmath>
 #include <memory>
 extern size_t g_kitLastIndices;
+const std::vector<Vec3>& christmasKingdomSideRoute(int side);
 
 int runChristmasWorldTests(Game&){
     int passed=0,failed=0;
@@ -14,7 +15,7 @@ int runChristmasWorldTests(Game&){
     const auto* d=mapDefByKey("christmas_valley");
     check("dedicated winter valley registered without replacing existing map ids",d&&d->id==30&&std::string(mapDef(29).key)=="knockout_stadium");
     if(!d)return failed;
-    check("journey is thirty percent larger with three-hundred by1170 metre bounds",d->bounds.maxX-d->bounds.minX==300&&d->bounds.maxZ-d->bounds.minZ==1170);
+    check("winter journey remains intact with northern kingdom extension",d->bounds.maxX-d->bounds.minX==300&&d->bounds.minZ==-585&&d->bounds.maxZ==1060);
     const auto* r=pvpRulesForMap(d->id);std::string error;
     check("authored Christmas rules validate",r&&r->christmasAuthored&&pvpValidateRules(*r,error));
     if(!error.empty())logLine("[christmasworld] rules: %s",error.c_str());
@@ -67,7 +68,7 @@ int runChristmasWorldTests(Game&){
     check("open crossing remains vulnerable to the flying hunter",g.lineOfSight(christmasStretchZ({0,32,-225}),christmasStretchZ({0,1,-225})));
     check("safe interior volume rejects old house and outside coordinates",christmasInsideHouse(christmasStretchZ({0,0,426}))&&!christmasInsideHouse({0,0,426})&&!christmasInsideHouse(christmasStretchZ({0,0,413}))&&!christmasInsideHouse(christmasStretchZ({13,0,426}))&&!christmasInsideHouse(christmasStretchZ({0,24,426})));
     bool contained=true;for(int side:{-1,1}){
-        Vec3 x(side*145.f,0,0),z(0,0,side*christmasZ(445.f));
+        Vec3 x(side*145.f,0,0),z(0,0,side<0?-christmasZ(445.f):christmasZ(436.5f));
         for(int i=0;i<70;i++){g.moveCircle(x,.34f,{side*.2f,0,0},1.8f,.45f);g.moveCircle(z,.34f,{0,0,side*.2f},1.8f,.45f);}
         contained&=std::fabs(x.x)<150&&std::fabs(z.z)<CHRISTMAS_WORLD_HALF_Z;
     }
@@ -120,8 +121,36 @@ int runChristmasWorldTests(Game&){
     for(const auto& d:defs)for(const auto& s:d.surfaces)triangles+=s.mesh.indices.size()/3;
     bool districts=christmasDistricts().size()==6;for(auto p:christmasDistricts())districts&=!g.circleBlocked(p.x,p.z,p.y,.34f,1.8f,.45f);
     check("six new usable districts have grounded player clearance",districts);
-    bool sanctuary=true;for(const auto& d:defs)if(d.bounds.mx.x>-12&&d.bounds.mn.x<12&&d.bounds.mx.z>christmasZ(414)&&d.bounds.mn.z<christmasZ(440))sanctuary=false;
-    check("the final warm house has no dynamic destruction cells",sanctuary&&!defs.empty());
+    check("house walls and doors are captured for stage-specific siege destruction",!g.christmasStructures.house.empty()&&!g.christmasStructures.doors.empty()&&g.christmasHouseIntegrity()==1);
+    bool sealed=true;for(float x:{-110.f,-45.f,0.f,45.f,110.f}){Vec3 p(x,0,570);for(int i=0;i<80;i++)g.moveCircle(p,.34f,{0,0,.2f},1.8f,.45f);sealed&=p.z<574;}
+    check("Hunt portal cannot be bypassed through exterior flanks",sealed&&!g.lineOfSight({0,1,568},{0,1,600}));
+    g.christmas.stage=CHRISTMAS_SIEGE;++g.christmas.stageSerial;g.christmasSiegeWorldUpdate(0);
+    check("Siege keeps kingdom sealed and activates the front door",!g.lineOfSight({0,1,568},{0,1,600})&&!g.lineOfSight({0,1,532},{0,1,545}));
+    g.christmas.stage=CHRISTMAS_KINGDOM;++g.christmas.stageSerial;g.christmasSiegeWorldUpdate(0);
+    check("Kingdom opens both entry doors for the chase",g.lineOfSight({0,1,568},{0,1,600})&&g.lineOfSight({0,1,532},{0,1,545}));
+    Vec3 runner=christmasKingdomRoute().front();bool escapeRoute=true;float kingdomDistance=0;
+    for(size_t i=1;i<christmasKingdomRoute().size();i++){
+        const auto target=christmasKingdomRoute()[i];int steps=0;
+        while(length(Vec3(target.x-runner.x,0,target.z-runner.z))>.13f&&steps++<2200){
+            Vec3 delta=target-runner;delta.y=0;const float distance=length(delta);delta=delta/std::max(.001f,distance)*std::min(.18f,distance);
+            const Vec3 before=runner;g.moveCircle(runner,.34f,delta,1.8f,.45f);runner.y=g.groundHeightAt(runner.x,runner.z,.34f,runner.y,.45f);kingdomDistance+=length(runner-before);
+            if(length(runner-before)<.004f){escapeRoute=false;logLine("[christmasworld] kingdom blocked segment=%zu at=(%.2f,%.2f,%.2f) target=(%.2f,%.2f,%.2f)",i,runner.x,runner.y,runner.z,target.x,target.y,target.z);break;}
+        }if(steps>=2200||!escapeRoute){escapeRoute=false;break;}
+    }
+    check("real cookie capsule traverses kingdom turns bridges and the lake shore",escapeRoute&&christmasHoneyLakeContains(runner)&&kingdomDistance>400&&kingdomDistance<650);
+    bool sideRoutes=true;
+    for(int side:{-1,1}){
+        const auto& lane=christmasKingdomSideRoute(side);Vec3 at=lane.front();
+        for(size_t i=1;i<lane.size();i++){
+            int steps=0;while(length(Vec3(lane[i].x-at.x,0,lane[i].z-at.z))>.13f&&steps++<2200){
+                Vec3 delta=lane[i]-at;delta.y=0;const float distance=length(delta);delta=delta/std::max(.001f,distance)*std::min(.18f,distance);
+                const Vec3 before=at;g.moveCircle(at,.34f,delta,1.8f,.45f);at.y=g.groundHeightAt(at.x,at.z,.34f,at.y,.45f);
+                if(length(at-before)<.004f){sideRoutes=false;logLine("[christmasworld] side route blocked side=%d segment=%zu at=(%.2f,%.2f,%.2f)",side,i,at.x,at.y,at.z);break;}
+            }if(steps>=2200||!sideRoutes){sideRoutes=false;break;}
+        }sideRoutes&=christmasHoneyLakeContains(at);
+    }
+    check("both covered flank routes cross their real bridges and reach the lake",sideRoutes);
+    check("honey lake trigger matches the authored luminous final shoreline",christmasHoneyLakeContains({0,0,954})&&!christmasHoneyLakeContains({0,0,920})&&!christmasHoneyLakeContains({90,0,960}));
     logLine("[christmasworld] world metrics: %zu colliders, %zu cells, %zu lights, %zu chunks, %zu total authored triangles, route %.1fm",g.colliders.size(),defs.size(),g.lamps.size(),g_levelChunks.size(),triangles,travelled);
     check("static plus dynamic geometry stays under two million triangles and bounded cells",triangles>20000&&triangles<2000000&&defs.size()<=CHRISTMAS_STRUCTURE_LIMIT&&g.colliders.size()<CHRISTMAS_STRUCTURE_LIMIT+1800);
     logLine("[christmasworld] %d pass, %d fail",passed,failed);return failed;

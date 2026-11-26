@@ -9,6 +9,8 @@ void buildChristmasLevel(Game&);
 const std::vector<Vec3>& christmasShelters();
 const std::vector<Vec3>& christmasSnowPiles();
 const std::vector<Vec3>& christmasRoute();
+const std::vector<Vec3>& christmasKingdomRoute();
+const std::vector<int>& christmasPortalColliders();
 const std::vector<Vec3>& christmasDistricts();
 bool christmasInsideHouse(const Vec3&);
 // The visible mountain faces also own movement, ground and sight collision.
