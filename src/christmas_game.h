@@ -15,6 +15,12 @@ struct ChristmasAssembly {
 struct ChristmasRuntime {
     ChristmasAssembly assembly;
     int request=0,appliedTurn=-1,appliedLife=-1,lastEvent=-1;
+    int appliedStage=-1;
+    std::map<int,int> teleports,shotsSeen;
+    std::map<int,bool> teleportPending;
+    std::map<int,unsigned> teleportMoveSeq;
+    float triggerWait=0;
+    unsigned lastCritical=0;
     float send=0,throwAnim=0,refillHold=0,botShot=0,announcement=0;
     std::map<int,int> botWaypoint;
     std::map<int,float> botWait;

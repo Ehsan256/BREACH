@@ -48,7 +48,7 @@ int runChristmasGameTests(Game&){
     advance(8.1f);g.spawnShield=0;for(auto& p:g.pvpm.pl)p.protectUntil=0;
     const Vec3 sheltered=CHRISTMAS_SHELTERS[0]+Vec3(0,0,8),botMuzzle=sheltered+Vec3(8,29.4f,0);
     pose(local,sheltered);g.christmas.sleighPos=botMuzzle-Vec3(0,1.4f,0);g.christmasReconcile();
-    const auto brokenCells=[&](){return std::count_if(g.christmasStructures.items.begin(),g.christmasStructures.items.end(),[](const auto& p){return p.health<=0;});};
+    const auto brokenCells=[&](){int count=0;const auto& defs=christmasStructureLayout();for(size_t i=0;i<g.christmasStructures.items.size();++i)if(defs[i].kind==CHS_NORMAL&&g.christmasStructures.items[i].health<=0)++count;return count;};
     const int beforeBroken=brokenCells();const bool startedSheltered=!g.lineOfSight(botMuzzle,sheltered+Vec3(0,1,0));bool coverProtected=true;
     g.christmasRt.botShot=0;
     for(int volley=0;volley<40&&!g.lineOfSight(botMuzzle,sheltered+Vec3(0,1,0));++volley){g.gameTime+=.56f;g.christmasBots(.56f);coverProtected&=g.player.health==100;}
@@ -75,7 +75,7 @@ int runChristmasGameTests(Game&){
     check("Q sugar rush increases real collision-based movement",g.christmas.find(local)->rushLeft>0&&ordinaryRun>.5f&&sugarRun>ordinaryRun*1.45f&&sugarRun<ordinaryRun*1.85f);
     pose(local,runStart);g.player.vel={};g.christmas.find(local)->rushLeft=0;
     check("real Santa damage lowers the local health and adds feedback",g.pvpDamage(other,local,35,false,g.christmas.sleighPos,0)&&g.player.health==65&&g.pvpm.find(local)->health==65&&g.player.damageFlash>0);
-    check("cookie firearms cannot damage Santa",!g.pvpDamage(local,other,500,false,g.player.pos,0)&&g.pvpm.find(other)->health==100);
+    check("cookie firearms cannot damage Santa during the Hunt",!g.pvpDamage(local,other,500,false,g.player.pos,0)&&g.pvpm.find(other)->health==1000);
     const int oldLife=g.pvpAppliedLife;
     check("lethal Santa damage enters the actual death state",g.pvpDamage(other,local,65,false,g.christmas.sleighPos,0)&&g.state==ST_DEAD&&g.player.health==0&&g.christmas.find(local)->status==CHRISTMAS_RESPAWNING);
     const int earned=g.christmas.find(other)->score;
@@ -99,7 +99,8 @@ int runChristmasGameTests(Game&){
     check("cookie trigger cannot bypass the firearm restriction",g.weapons[g.curWeapon].mag==magazine);
     pose(local,christmasStretchZ({0,0,420}));g.spawnShield=0;g.pvpm.find(local)->protectUntil=0;
     check("the warm house blocks incoming damage at its threshold",!g.pvpDamage(other,local,500,false,g.christmas.sleighPos,0));advance(.025f);
-    check("safe arrival awards an individual escape and ends a completed turn",g.christmas.escaped(local)&&g.christmas.find(local)->escapes==1&&g.christmas.find(local)->score==110&&g.christmas.phase==CHRISTMAS_INTERMISSION);
+    check("safe arrival awards once and leaves the Hunt running for house preparation",g.christmas.find(local)->arrived&&!g.christmas.escaped(local)&&g.christmas.find(local)->score==110&&g.christmas.phase==CHRISTMAS_ACTIVE);
+    g.christmas.endTurn();
     const int firstSanta=g.christmas.santaId;advance(6.1f);
     check("next Santa receives the flying role and every cookie a fresh life",g.christmas.turn==2&&g.christmas.santaId!=firstSanta&&g.christmasSanta()&&g.player.pos.y>=24&&g.pvpm.find(local)->team==1&&g.pvpm.find(other)->team==0);
     check("the next Santa turn repairs shelter cells and their protection",brokenCells()==0&&!g.lineOfSight(botMuzzle,sheltered+Vec3(0,1,0)));
@@ -134,17 +135,16 @@ int runChristmasGameTests(Game&){
     check("lethal Santa damage interrupts a bot midway through its route",g.pvpDamage(local,other,500,false,g.christmas.sleighPos,0)&&g.christmas.find(other)->status==CHRISTMAS_RESPAWNING);
     advance(2.025f);
     check("a fresh bot life restarts its route from the entrance",g.christmas.find(other)->life==botLife+1&&g.christmas.find(other)->pos.z<=CHRISTMAS_START_Z+1&&g.christmasRt.botWaypoint[other]<=1&&g.christmasRt.botWait[other]==0);
-    float journey=0;while(journey<260&&g.christmas.phase==CHRISTMAS_ACTIVE){advance(.1f);journey+=.1f;}
+    float journey=0;while(journey<260&&!g.christmas.find(other)->arrived){advance(.1f);journey+=.1f;}
     const auto* arrived=g.christmas.find(other);
     logLine("[christmasgame] bot route %.1fs position %.1f %.1f %.1f waypoint=%d milestones=%d",journey,arrived->pos.x,arrived->pos.y,arrived->pos.z,g.christmasRt.botWaypoint[other],arrived->progressMask);
-    check("respawned bot navigates all five real shelters and reaches the house",arrived->status==CHRISTMAS_ESCAPED&&arrived->progressMask==31&&arrived->escapes==1&&arrived->score==160+2*arrived->snowAwards&&g.christmas.phase==CHRISTMAS_INTERMISSION);
-    const int rounds=g.christmas.turn;if(g.christmas.phase==CHRISTMAS_ACTIVE){g.christmas.phaseLeft=.01f;advance(.05f);}advance(6.1f);
-    int highest=-1;for(const auto& p:g.christmas.players)if(p.connected)highest=std::max(highest,p.score);
-    const auto* winner=g.christmas.find(g.pvpm.winnerPlayer);
-    check("completed rotation ends with the highest individual score",g.christmas.phase==CHRISTMAS_FINISHED&&g.pvpm.over&&winner&&winner->score==highest&&g.christmas.turn==rounds);
+    check("respawned bot navigates all five real shelters and reaches the house",arrived->arrived&&arrived->status==CHRISTMAS_ALIVE&&arrived->progressMask==31&&arrived->score==160+2*arrived->snowAwards&&g.christmas.phase==CHRISTMAS_ACTIVE);
+    const int rounds=g.christmas.turn;g.christmas.endTurn();advance(6.1f);
+    check("completed rotation starts another fair cycle automatically",g.christmas.phase==CHRISTMAS_PREPARATION&&!g.pvpm.over&&g.christmas.cycle>=2&&g.christmas.turn==rounds+1);
     check("a completed rotation can start a fresh match",g.pvpStart(PVP_CHRISTMAS)&&g.christmas.phase==CHRISTMAS_PREPARATION);
     g.msEndMatch();advance(.1f);
     check("host End Match remains finished after the next mode update",g.christmas.phase==CHRISTMAS_FINISHED&&g.pvpm.over);
     g.pvpStop();check("leaving Christmas clears its state and restores ordinary mode eligibility",!g.christmasOn()&&!g.christmas.started&&g.christmas.players.empty());
-    logLine("[christmasgame] ---- %d pass, %d fail ----",pass,fail);return fail;
+    logLine("[christmasgame] ---- %d pass, %d fail ----",pass,fail);
+    extern int runChristmasCampaignTests(Game&);return fail+runChristmasCampaignTests(g);
 }

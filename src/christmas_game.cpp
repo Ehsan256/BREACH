@@ -40,6 +40,7 @@ bool Game::christmasCanFire(int id)const{
 void Game::christmasReset(){christmas=ChristmasState();christmasRt=ChristmasRuntime();}
 
 bool Game::christmasRequest(int sender,const std::string& line){
+    if(christmasCombatRequest(sender,line))return true;
     if(line.rfind("MI CS ",0)!=0)return false;
     if(!christmasOn()||(net.active()&&!net.isHost()))return true;
     std::istringstream in(line);std::string mi,cs,extra;int ep,life,request,kind;Vec3 direction;
@@ -47,11 +48,12 @@ bool Game::christmasRequest(int sender,const std::string& line){
     const auto* cp=christmas.find(sender);const auto* body=pvpm.find(sender);
     if(!cp||!body||!cp->connected||cp->life!=life||body->life!=life||!body->alive||!christmas.alive(sender)||christmas.isSanta(sender))return true;
     auto los=[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);};
-    if(kind==0)christmas.throwSnow(sender,request,cp->pos+Vec3(0,1.4f,0),direction,los);
+    if(kind==0&&cp->cookieGun==0)christmas.throwSnow(sender,request,cp->pos+Vec3(0,1.4f,0),direction,los);
     else if(kind==1&&request>cp->lastRequest&&request<=10000000&&snowPile(cp->pos)){
         if(christmas.refillSnow(sender))christmas.find(sender)->lastRequest=request;
     }
     else if(kind==2||kind==3)christmas.useAbility(sender,request,kind);
+    else if(kind==6)christmasHouseInteract(sender,request);
     return true;
 }
 bool Game::christmasRead(const std::string& line){
@@ -65,15 +67,17 @@ void Game::christmasControls(float dt){
     if(!christmasOn())return;
     thermalEnabled=false;christmasRt.throwAnim=std::max(0.f,christmasRt.throwAnim-dt);
     if(net.active()&&!net.isHost()&&!christmasStructures.ready){christmasRt.refillHold=0;wpnMenuOpen=false;return;}
-    const auto* cp=christmas.find(pvpLocalId());if(!cp||!christmas.fighting()||state!=ST_PLAY||cp->status!=CHRISTMAS_ALIVE||christmasSanta())return;
+    christmasCombatControls(dt);
+    const auto* cp=christmas.find(pvpLocalId());if(!cp||christmas.phase!=CHRISTMAS_ACTIVE||christmas.paused||state!=ST_PLAY||cp->status!=CHRISTMAS_ALIVE||christmasSanta())return;
     auto submit=[&](int kind){
         const Vec3 direction=cameraForward();char line[180];
         snprintf(line,sizeof line,"MI CS %d %d %d %d %.6f %.6f %.6f",pvpm.epoch,cp->life,++christmasRt.request,kind,direction.x,direction.y,direction.z);
         if(net.active()&&!net.isHost())net.sendModeInput(line);else christmasRequest(pvpLocalId(),line);
     };
-    if(mousePressed[0]&&cp->snowballs>0&&cp->throwReady<=0){submit(0);christmasRt.throwAnim=.45f;audio.play(SND_WHIZ,.45f);}
+    if(mousePressed[0]&&christmas.stage!=CHRISTMAS_SIEGE&&cp->cookieGun==0&&cp->snowballs>0&&cp->throwReady<=0){submit(0);christmasRt.throwAnim=.45f;audio.play(SND_WHIZ,.45f);}
     if(pressed['Q']&&cp->rushCooldown<=0)submit(2);
     if(pressed['E']&&cp->guardCooldown<=0)submit(3);
+    if(pressed['F']&&!christmasHousePrompt(cp->id).empty())submit(6);
     if(keys['F']&&snowPile(player.pos)&&length(player.vel)<1.5f){
         christmasRt.refillHold+=dt;
         if(christmasRt.refillHold>=.6f){submit(1);christmasRt.refillHold=0;}
@@ -84,12 +88,13 @@ bool Game::christmasMoveLocal(float){
     if(!christmasOn())return false;
     const auto* cp=christmas.find(pvpLocalId());
     const bool awaitingBuildings=net.active()&&!net.isHost()&&!christmasStructures.ready;
-    const bool stop=awaitingBuildings||!cp||!christmas.fighting()||christmasSanta()||cp->status!=CHRISTMAS_ALIVE;
+    const bool flying=christmasSanta()&&christmas.stage==CHRISTMAS_HUNT;
+    const bool stop=awaitingBuildings||!cp||christmas.phase!=CHRISTMAS_ACTIVE||christmas.paused||flying||(christmasSanta()&&christmas.prepLeft>0)||cp->status!=CHRISTMAS_ALIVE;
     if(!stop){player.stamina=1;return false;}
-    if(christmasSanta())player.pos=net.active()&&!net.isHost()?christmas.renderSleigh:christmas.sleighPos;
+    if(flying)player.pos=net.active()&&!net.isHost()?christmas.renderSleigh:christmas.sleighPos;
     else if(cp)player.pos=cp->pos;
     player.vel={};player.onGround=true;player.walking=player.sprinting=player.crouched=false;
-    player.eye=player.eyeTarget=christmasSanta()?1.25f:1.7f;player.eyeV=0;player.camBob=player.camRoll=0;
+    player.eye=player.eyeTarget=flying?1.25f:1.7f;player.eyeV=0;player.camBob=player.camRoll=0;
     return true;
 }
 
@@ -99,7 +104,8 @@ void Game::christmasReconcile(){
     pvpm.t=christmas.clock;pvpm.timeLeft=christmas.phaseLeft;
     pvpm.over=christmas.phase==CHRISTMAS_FINISHED;pvpm.winnerPlayer=christmas.winner;pvpm.winnerTeam=-1;
     if(christmasRt.appliedTurn!=christmas.turn){
-        christmasRt.appliedTurn=christmas.turn;christmasRt.botWaypoint.clear();christmasRt.botWait.clear();
+        christmasRt.appliedTurn=christmas.turn;christmasRt.botWaypoint.clear();christmasRt.botWait.clear();christmasRt.shotsSeen.clear();christmasRt.teleports.clear();christmasRt.teleportPending.clear();christmasRt.teleportMoveSeq.clear();
+        for(const auto& cp:christmas.players)christmasRt.shotsSeen[cp.id]=cp.gunShot;
         christmasStructureReset();
         grenadesList.clear();pvpSpawnResend.clear();rpgs.shotRate.clear();
         for(auto& w:weapons){w=WeaponState();}
@@ -107,7 +113,20 @@ void Game::christmasReconcile(){
         curWeapon=lastWeapon=0;actQueue=ActionQueue();vm.poseValid=false;wpnMenuOpen=false;
         christmasRt.announcement=3;christmasRt.announcementText=christmasSanta()?"YOU ARE SANTA - YOHOHOHO!":"RUN TO THE CHRISTMAS HOUSE";
     }
+    if(christmasRt.appliedStage!=christmas.stageSerial){
+        christmasRt.appliedStage=christmas.stageSerial;christmasRt.botWaypoint.clear();christmasRt.triggerWait=0;
+        // Projectiles cannot carry the Hunt's explosive arsenal into a house
+        // siege or the pistol-only pursuit. Health and life remain untouched.
+        grenadesList.clear();pvpSpawnResend.clear();rpgs.shotRate.clear();
+        actQueue=ActionQueue();wpnMenuOpen=false;vm.poseValid=false;
+        if(christmasSanta()&&christmas.stage!=CHRISTMAS_HUNT){
+            curWeapon=lastWeapon=christmas.stage==CHRISTMAS_SIEGE?0:1;
+            weapons[curWeapon]=WeaponState();weapons[curWeapon].mag=WEAPONS[curWeapon].magSize;weapons[curWeapon].reserve=WEAPONS[curWeapon].maxReserve;
+        }
+    }
+    christmasSiegeWorldUpdate(0);
     for(const auto& cp:christmas.players){
+        if(cp.id==pvpLocalId())christmasRt.request=std::max(christmasRt.request,cp.lastRequest);
         // Ordinary find() hides absent players. Reuse their retained record so
         // every disconnected snapshot cannot append another invisible body.
         auto record=std::find_if(pvpm.pl.begin(),pvpm.pl.end(),[&](const PvpPlayer& p){return p.id==cp.id;});
@@ -117,31 +136,40 @@ void Game::christmasReconcile(){
         q->connected=cp.connected;q->present=cp.connected;q->team=christmas.isSanta(cp.id)?1:0;
         q->score=cp.score;q->objective=cp.escapes;q->kills=cp.kills;q->deaths=cp.deaths;
         const bool fresh=cp.life>q->life;
-        if(fresh){q->life=cp.life;q->health=100;q->armor=0;q->vitalSeq=q->hitFeedbackSeq=q->impactSeq=q->impactLife=0;q->impactDamage=0;q->impactHead=false;q->impactSource={};q->protectUntil=pvpm.t+3;q->alive=true;q->respawnAt=-1;}
+        if(fresh){q->life=cp.life;q->health=pvpMaxHealth(cp.id);q->armor=0;q->vitalSeq=q->hitFeedbackSeq=q->impactSeq=q->impactLife=0;q->impactDamage=0;q->impactHead=false;q->impactSource={};q->protectUntil=pvpm.t+3;q->alive=true;q->respawnAt=-1;}
+        if(christmas.isSanta(cp.id)&&!authority&&q->vitalSeq==0)q->health=christmas.santaHealth;
         q->pos=cp.pos;
-        if(cp.status==CHRISTMAS_RESPAWNING){q->alive=false;q->health=0;q->respawnAt=-1;}
+        if(cp.status==CHRISTMAS_RESPAWNING||cp.status==CHRISTMAS_ELIMINATED){q->alive=false;q->health=0;q->respawnAt=-1;}
         else if(cp.life>0)q->alive=cp.connected;
         if(!cp.connected)q->alive=false;
         if(auto* peer=net.findById(cp.id)){
             if(authority&&peer->team!=q->team)net.setAssignedTeam(cp.id,q->team);else if(!authority)net.applyPvpTeam(cp.id,q->team);
             peer->pvpLife=cp.life;peer->alive=q->alive;peer->health=q->health;
-            if(christmas.isSanta(cp.id)||fresh){peer->x=peer->rx=cp.pos.x;peer->y=peer->ry=cp.pos.y;peer->z=peer->rz=cp.pos.z;}
+            if((christmas.isSanta(cp.id)&&christmas.stage==CHRISTMAS_HUNT)||fresh){peer->x=peer->rx=cp.pos.x;peer->y=peer->ry=cp.pos.y;peer->z=peer->rz=cp.pos.z;}
         }
-        if(cp.id==pvpLocalId()&&cp.life>pvpAppliedLife&&cp.status!=CHRISTMAS_RESPAWNING&&!pvpm.over){
+        if(cp.id==pvpLocalId()&&cp.life>pvpAppliedLife&&cp.status==CHRISTMAS_ALIVE&&!pvpm.over){
             pvpSpawn={cp.pos,christmas.isSanta(cp.id)?christmas.sleighYaw:PI};pvpGrant=true;pvpGrantLife=cp.life;msPendingLocalRespawn=false;
-            respawnPlayer();player.health=100;player.armor=0;spawnShield=3;
+            respawnPlayer();player.health=q->health;player.armor=0;spawnShield=3;
             grenades=flashGren=smokeGren=0;gunship.charges=0;thermalEnabled=false;
         } else if(authority&&fresh&&net.active()&&cp.id!=pvpLocalId()){
             const auto line=pvpEncodeSpawn(cp.id,{cp.pos,christmas.isSanta(cp.id)?christmas.sleighYaw:PI},3,pvpm.epoch,cp.life);net.sendPvp(line,true);pvpQueueSpawnResend(cp.id,cp.life,line);pvpSyncVitals(cp.id);
         }
-        if(cp.id==pvpLocalId()&&christmas.isSanta(cp.id)){
+        if(cp.id==pvpLocalId()&&christmas.isSanta(cp.id)&&christmas.stage==CHRISTMAS_HUNT){
             player.pos=net.active()&&!net.isHost()?christmas.renderSleigh:christmas.sleighPos;player.vel={};
         }
+        if(christmasRt.teleports[cp.id]!=cp.teleportSerial){
+            christmasRt.teleports[cp.id]=cp.teleportSerial;
+            christmasRt.teleportPending[cp.id]=authority&&net.active()&&cp.id!=pvpLocalId()&&!isBot(botRoster,cp.id);
+            if(cp.id==pvpLocalId()){player.pos=cp.pos;player.vel={};player.onGround=true;player.yaw=PI;player.pitch=0;player.mantleT=player.slideT=player.rootT=0;}
+            if(auto* peer=net.findById(cp.id)){christmasRt.teleportMoveSeq[cp.id]=peer->moveSeq;peer->x=peer->rx=cp.pos.x;peer->y=peer->ry=cp.pos.y;peer->z=peer->rz=cp.pos.z;}
+            christmasRt.renderPositions[cp.id]=cp.pos;
+        }
+        if(cp.id==pvpLocalId()&&cp.status==CHRISTMAS_ELIMINATED&&state!=ST_DEAD)pvpApplyVitals(0,0,false,cp.pos);
         if(isBot(botRoster,cp.id)){
             if(fresh){christmasRt.botWaypoint[cp.id]=0;christmasRt.botWait[cp.id]=0;}
             auto it=std::find_if(enemies.begin(),enemies.end(),[&](const Enemy& e){return e.pvpBotId==cp.id;});
             if(it==enemies.end()){Enemy e;e.pvpBotId=cp.id;e.passive=true;e.operatorId=0;e.operatorWeapon=0;e.netId=99000+cp.id;enemies.push_back(e);it=enemies.end()-1;}
-            it->pos=cp.pos;it->alive=q->alive;it->health=q->health;it->maxHealth=100;it->pvpBotLife=cp.life;it->scale=1;
+            it->pos=cp.pos;it->alive=q->alive;it->health=q->health;it->maxHealth=pvpMaxHealth(cp.id);it->pvpBotLife=cp.life;it->scale=1;
         }
         auto& rendered=christmasRt.renderPositions[cp.id];
         if(fresh||length2(rendered-cp.pos)>900)rendered=cp.pos;
@@ -149,7 +177,8 @@ void Game::christmasReconcile(){
 }
 
 void Game::christmasBots(float dt){
-    if(!christmas.fighting()||dt<=0)return;
+    if(christmas.phase!=CHRISTMAS_ACTIVE||christmas.paused||dt<=0)return;
+    if(christmas.stage!=CHRISTMAS_HUNT){christmasGroundBots(dt);return;}
     for(auto& cp:christmas.players)if(cp.connected&&isBot(botRoster,cp.id)&&!christmas.isSanta(cp.id)&&cp.status==CHRISTMAS_ALIVE){
         auto& way=christmasRt.botWaypoint[cp.id];auto& wait=christmasRt.botWait[cp.id];
         const auto& route=christmasRoute();const Vec3 target=route[std::min(size_t(way),route.size()-1)];
@@ -206,6 +235,7 @@ void Game::christmasUpdate(float dt){
         if(!christmas.paused){christmas.blur=std::max(0.f,christmas.blur-dt);christmas.santaFreeze=std::max(0.f,christmas.santaFreeze-dt);}
         if(christmas.fighting())for(auto& cp:christmas.players){cp.rushLeft=std::max(0.f,cp.rushLeft-dt);cp.rushCooldown=std::max(0.f,cp.rushCooldown-dt);cp.guardLeft=std::max(0.f,cp.guardLeft-dt);cp.guardCooldown=std::max(0.f,cp.guardCooldown-dt);cp.guardPulse=std::max(0.f,cp.guardPulse-dt);if(cp.guardLeft<=0)cp.guardHealth=0;}
         for(const auto& cp:christmas.players)christmasRt.renderPositions[cp.id]=lerp(christmasRt.renderPositions[cp.id],cp.pos,1-std::exp(-dt*16));
+        christmasCombatUpdate(dt);christmasSiegeWorldUpdate(dt);
         return;
     }
     if(christmas.epoch!=pvpm.epoch)christmas.reset(pvpm.epoch,unsigned(GetTickCount())^unsigned(pvpm.epoch*7919));
@@ -219,19 +249,32 @@ void Game::christmasUpdate(float dt){
     for(auto& cp:christmas.players){
         const auto* q=pvpm.find(cp.id);const auto* peer=net.findById(cp.id);
         if(cp.id!=pvpLocalId()&&!isBot(botRoster,cp.id)&&(!q||!q->present||!q->connected||(net.active()&&(!peer||peer->disconnected)))){christmas.disconnect(cp.id);continue;}
-        if(!q||cp.life!=q->life||isBot(botRoster,cp.id)||christmas.isSanta(cp.id))continue;
+        if(!q||cp.life!=q->life||isBot(botRoster,cp.id)||(christmas.isSanta(cp.id)&&christmas.stage==CHRISTMAS_HUNT))continue;
         Vec3 pos=cp.id==pvpLocalId()?player.pos:q->pos;
+        if(christmasRt.teleportPending[cp.id]){
+            if(!peer||peer->ownerLife!=cp.life||peer->moveSeq==christmasRt.teleportMoveSeq[cp.id]||length2(Vec3(peer->x,peer->y,peer->z)-cp.pos)>64)continue;
+            christmasRt.teleportPending[cp.id]=false;
+            pos={peer->x,peer->y,peer->z};
+        }
         // The normal network owns cookie movement. Mode progress accepts only
         // bounded bodies from the current life, never stale respawn packets.
         if(!peer||peer->ownerLife==cp.life)christmas.pose(cp.id,pos);
     }
     for(auto it=net.evModeIn.begin();it!=net.evModeIn.end();)if(christmasRequest(it->player,it->line))it=net.evModeIn.erase(it);else ++it;
-    christmasBots(dt);const int event=christmas.event;
+    christmasSiegeWorldUpdate(dt);christmasBots(dt);christmasCombatUpdate(dt);const int event=christmas.event;
     christmas.tick(dt,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});christmasReconcile();
     christmasRt.send-=dt;
-    if(net.isHost()&&(christmasRt.send<=0||event!=christmas.event||christmasRt.lastEvent!=christmas.event)){
-        const bool reliable=christmasRt.lastEvent!=christmas.event;++christmas.seq;
+    unsigned critical=hashU(unsigned(christmas.turn*31+christmas.stageSerial*101+christmas.phase*13+int(christmas.paused)));
+    for(const auto& cp:christmas.players)critical=hashU(critical^unsigned(cp.id*17+cp.life*131+cp.status*7+cp.teleportSerial*19+cp.arrivalSerial*37+cp.lootMask*41+int(cp.connected)));
+    if(net.isHost()&&(christmasRt.send<=0||critical!=christmasRt.lastCritical)){
+        // Shots and particles are presentation snapshots, capped at 10 Hz.
+        // Only durable transitions need immediate reliable retransmission.
+        const bool reliable=critical!=christmasRt.lastCritical;christmasRt.lastCritical=critical;++christmas.seq;
         for(const auto& packet:christmasPackets(christmas))net.sendPvp(packet,reliable);
+        // PH can arrive before the matching role/life CX during a rotation.
+        // Periodic authoritative vitals repair that ordering without resetting
+        // any same-life health or replaying damage.
+        if(christmas.seq%5==0)for(const auto& cp:christmas.players)if(cp.connected)pvpSyncVitals(cp.id);
         christmasRt.send=.1f;christmasRt.lastEvent=christmas.event;
     }
 }

@@ -7,7 +7,8 @@
 namespace {
 enum Part { COOKIE_BODY,COOKIE_HEAD,COOKIE_ARM,COOKIE_LEG,COOKIE_ICING,COOKIE_FACE,COOKIE_SMILE,COOKIE_MOUTH,
     SANTA_COAT,SANTA_FACE,SANTA_BEARD,SANTA_HAT,SANTA_FUR,SANTA_ARMS,SANTA_GLOVES,SANTA_CUFF,SANTA_BOOTS,SANTA_BELT,
-    SLEIGH_WOOD,SLEIGH_GOLD,SLEIGH_SEAT,SLEIGH_REINS,DEER_BODY,DEER_HEAD,DEER_HORN,DEER_UPPER,DEER_LOWER,DEER_HOOF,DEER_HARNESS,SNOWBALL,PART_COUNT };
+    SLEIGH_WOOD,SLEIGH_GOLD,SLEIGH_SEAT,SLEIGH_REINS,DEER_BODY,DEER_HEAD,DEER_HORN,DEER_UPPER,DEER_LOWER,DEER_HOOF,DEER_HARNESS,SNOWBALL,
+    SANTA_LEG,BLASTER_BODY,BLASTER_MAG,BLASTER_ACTION,REPEATER_BODY,REPEATER_MAG,REPEATER_ACTION,MALLOW_BODY,MALLOW_MAG,MALLOW_ACTION,PART_COUNT };
 std::array<Mesh,PART_COUNT> parts;
 std::array<MeshBuilder,PART_COUNT> source;
 bool authored=false,uploaded=false,textureAttempted=false;
@@ -148,8 +149,39 @@ void author(){
     source[DEER_HARNESS].addSphere({0,.63f,-.64f},Vec3(.08f),gold,16,10);
     source[SNOWBALL].addSphere({},Vec3(.17f),{.86f,.94f,1},24,16);
     for(auto& v:source[SNOWBALL].vertices){float n=1+.025f*std::sin(v.pos.x*83)*std::cos(v.pos.z*67+v.pos.y*31);v.pos=v.pos*n;}
+    loft(source[SANTA_LEG],{{-.42f,.11f,.12f},{-.22f,.12f,.13f},{0,.14f,.15f}}, {.35f,.025f,.035f},24,.016f);
+    // Three original readable silhouettes: a short iced biscuit pistol, a
+    // striped long-barrel repeater and a drum-fed confectionery launcher.
+    // Body, feed and action are separate cached meshes for real reload motion.
+    for(int gun=0;gun<3;++gun){
+        const int body=BLASTER_BODY+gun*3,mag=body+1,action=body+2;
+        const float barrel=gun==0?.42f:gun==1?.72f:.57f;
+        const Vec3 finish=gun==0?Vec3(.60f,.29f,.09f):gun==1?Vec3(.80f,.035f,.055f):Vec3(.20f,.39f,.40f);
+        source[body].addRoundedBox({0,0,-.12f},{gun==2?.25f:.17f,.19f,barrel},.035f,finish,4);
+        source[body].addRoundedBox({0,-.17f,.08f},{.13f,.28f,.15f},.023f,{.30f,.12f,.045f},3);
+        source[body].addRoundedBox({0,-.10f,-.10f},{.16f,.025f,.24f},.008f,gold,2);
+        tube(source[body],{{-.07f,-.1f,.0f},{-.07f,-.24f,-.04f},{-.07f,-.23f,-.18f},{-.07f,-.1f,-.20f}},.015f,gold,8);
+        tube(source[body],{{0,.02f,-barrel*.5f},{0,.02f,-barrel*.5f-.17f}},gun==2?.095f:.038f,{.10f,.07f,.05f},20);
+        source[body].addRoundedBox({0,.12f,-.10f},{.13f,.018f,barrel*.82f},.007f,white,2);
+        for(float end:{.07f,-barrel*.5f})source[body].addRoundedBox({0,.16f,end},{.035f,.07f,.035f},.008f,gold,2);
+        if(gun==1){
+            source[body].addRoundedBox({0,-.02f,.33f},{.13f,.22f,.40f},.035f,white,4);
+            for(int i=0;i<8;++i){float z=-.46f+i*.084f;source[body].addRoundedBox({0,.015f,z},{.185f,.205f,.032f},.009f,i%2?white:Vec3(.65f,.015f,.025f),2);}
+        }
+        if(gun==2){
+            MeshBuilder drum;loft(drum,{{-.16f,.15f,.15f},{-.14f,.18f,.18f},{.14f,.18f,.18f},{.16f,.15f,.15f}},white,32);
+            transformed(source[mag],drum,Mat4::translation({0,-.13f,-.17f})*Mat4::rotationZ(PI*.5f));
+            for(int i=0;i<6;++i){float a=i*PI/3;source[mag].addSphere({.165f,-.13f+std::cos(a)*.105f,-.17f+std::sin(a)*.105f},{.018f,.04f,.04f},i%2?gold:Vec3(.85f,.32f,.42f),12,8);}
+        }else source[mag].addRoundedBox({0,-.30f,-.04f},{.115f,gun==1?.37f:.23f,.15f},.022f,gun==1?white:Vec3(.35f,.16f,.05f),3);
+        source[action].addRoundedBox({.09f,.06f,-.04f},{.04f,.045f,.16f},.009f,gold,3);
+        // Icing edging and tiny raised rivets remain geometry from every angle.
+        for(int side:{-1,1}){
+            tube(source[body],{{side*.091f,.07f,.04f},{side*.091f,.07f,-barrel*.42f}},.009f,white,8);
+            for(int i=0;i<3;++i)source[body].addSphere({side*(gun==2?.13f:.091f),-.02f,-.05f-i*.085f},{.009f,.018f,.018f},gold,10,7);
+        }
+    }
     for(int p:{COOKIE_BODY,COOKIE_HEAD,COOKIE_ARM,COOKIE_LEG})uvTile(source[p],0);
-    for(int p:{SANTA_COAT,SANTA_HAT,SANTA_ARMS})uvTile(source[p],1);
+    for(int p:{SANTA_COAT,SANTA_HAT,SANTA_ARMS,SANTA_LEG})uvTile(source[p],1);
     for(int p:{SANTA_BEARD,SANTA_FUR,SANTA_CUFF})uvTile(source[p],2);
     for(int p:{SANTA_BOOTS,SANTA_GLOVES})uvTile(source[p],3);
 }
@@ -211,6 +243,47 @@ void christmasCookieHands(Shader& s,float t,float speed,float throwing,bool hold
     for(int side:{-1,1}){Mat4 hand=Mat4::translation({side*.22f,-.32f+bob+throwing*.15f,-.48f-throwing*.23f})*Mat4::rotationX(-1.25f+throwing)*Mat4::rotationZ(side*-.15f)*Mat4::scaling({.7f,.9f,.8f});emit(s,COOKIE_ARM,hand,false);}
     if(holding)emit(s,SNOWBALL,Mat4::translation({.13f,-.20f+bob+throwing*.2f,-.59f-throwing*.3f})*Mat4::scaling(Vec3(.65f)),false);
     s.set1i("uUseTex",0);
+}
+void christmasSantaWalker(Shader& s,const Mat4& base,float phase,float stride,float pitch,bool shadow){
+    init();if(!uploaded)return;stride=clampf(stride,0,1);
+    // A full-size runner takes longer strides than the short cookie legs.
+    phase*=.48f;
+    if(!shadow){s.set3f("uBaseColor",1,1,1);s.set1f("uEmissive",0);s.set1f("uHeat",1);}
+    const float bounce=std::fabs(std::sin(phase))*.025f*stride;
+    const Mat4 body=base*Mat4::translation({0,bounce+.12f,0})*Mat4::rotationZ(std::sin(phase)*.02f*stride);
+    for(int p:{SANTA_COAT,SANTA_FACE,SANTA_BEARD,SANTA_HAT,SANTA_FUR,SANTA_BELT})emit(s,p,body,shadow);
+    for(int side:{-1,1}){
+        const float step=std::sin(phase+(side>0?PI:0))*stride;
+        const Mat4 thigh=base*Mat4::translation({side*.19f,.70f+bounce,0})*Mat4::rotationX(step*.55f);
+        emit(s,SANTA_LEG,thigh,shadow);
+        const Mat4 boot=thigh*Mat4::translation({0,-.42f,0})*Mat4::rotationX(std::max(0.f,-step)*.45f)*Mat4::translation({0,-.22f,0})*Mat4::scaling({.85f,.60f,.85f});
+        emit(s,SANTA_BOOTS,boot,shadow);
+        const Vec3 shoulder(side*.33f,1.45f,0),elbow(side>0?Vec3(.40f,1.15f,0):Vec3(-.29f,1.20f,-.22f));
+        const Vec3 pivot(0,1.37f,0),grip=pivot+Mat4::rotationX(pitch).transformDir((side>0?Vec3(.16f,1.30f,-.30f):Vec3(.04f,1.32f,-.58f))-pivot);
+        emit(s,SANTA_ARMS,base*alongY(shoulder,elbow)*Mat4::scaling({1,length(elbow-shoulder)/.57f,1}),shadow);
+        emit(s,SANTA_ARMS,base*alongY(elbow,grip)*Mat4::scaling({.72f,length(grip-elbow)/.57f,.72f}),shadow);
+        const Mat4 wrist=base*alongY(grip,grip+(grip-elbow));emit(s,SANTA_CUFF,wrist,shadow);emit(s,SANTA_GLOVES,wrist*Mat4::translation({0,.055f,0}),shadow);
+    }
+    if(!shadow)s.set1i("uUseTex",0);
+}
+void christmasCookieGun(Shader& s,const Mat4& base,int gun,float reload,float recoil,bool shadow){
+    init();if(!uploaded||gun<1||gun>3)return;
+    const int part=BLASTER_BODY+(gun-1)*3;const float lift=std::sin(clampf(reload,0,1)*PI);
+    emit(s,part,base,shadow);
+    emit(s,part+1,base*Mat4::translation({-.025f*lift,-.23f*lift,.06f*lift})*Mat4::rotationZ(-lift*.2f),shadow);
+    emit(s,part+2,base*Mat4::translation({0,0,.06f*recoil}),shadow);
+    if(!shadow)s.set1i("uUseTex",0);
+}
+void christmasCookieGunHands(Shader& s,int gun,float t,float speed,float reload,float recoil,bool aiming){
+    init();if(!uploaded)return;
+    const float lift=std::sin(clampf(reload,0,1)*PI),bob=std::sin(t*9)*.012f*speed;
+    const Mat4 base=Mat4::translation({(aiming?0.f:.24f)-.10f*lift,(aiming?-.144f:-.22f)+bob+.14f*lift,-.82f+.05f*recoil})*Mat4::rotationX(-recoil*.09f+lift*.13f)*Mat4::rotationY(-lift*.25f)*Mat4::rotationZ(-lift*.45f)*Mat4::scaling(Vec3(.80f));
+    christmasCookieGun(s,base,gun,reload,recoil);
+    // The support hand follows the moving feed, then returns beneath the
+    // barrel. The trigger hand stays attached to the grip throughout.
+    const Mat4 trigger=base*Mat4::translation({.045f,-.26f,.12f})*Mat4::rotationX(-.35f)*Mat4::rotationZ(-.12f)*Mat4::scaling({.56f,.68f,.65f});
+    const Mat4 support=base*Mat4::translation({-.10f-.025f*lift,-.22f-.22f*lift,-.23f+.26f*lift})*Mat4::rotationX(-1.16f+lift*.65f)*Mat4::rotationZ(.2f)*Mat4::scaling({.55f,.64f,.65f});
+    emit(s,COOKIE_ARM,trigger,false);emit(s,COOKIE_ARM,support,false);s.set1i("uUseTex",0);
 }
 const Mesh& christmasSnowballMesh(){init();return parts[SNOWBALL];}
 bool christmasValidateModels(int& vertices,int& triangles){author();vertices=triangles=0;for(const auto& b:source){if(b.vertices.empty()||b.indices.empty()||b.indices.size()%3)return false;vertices+=(int)b.vertices.size();triangles+=(int)b.indices.size()/3;for(auto i:b.indices)if(i>=b.vertices.size())return false;for(const auto& v:b.vertices)if(!std::isfinite(v.pos.x+v.pos.y+v.pos.z+v.normal.x+v.normal.y+v.normal.z)||length2(v.normal)<.1f)return false;}return true;}

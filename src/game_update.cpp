@@ -223,7 +223,7 @@ void Game::deploy() {
         wave = 0;
         toSpawn = 0;
         bannerTimer = 4.0f;
-        addFeed(hostilesEnabled ? "FREE ROAM - PRACTICE" : "HOSTILES DISABLED", Vec3(0.45f, 0.9f, 1.0f));
+        if (!christmasOn()) addFeed(hostilesEnabled ? "FREE ROAM - PRACTICE" : "HOSTILES DISABLED", Vec3(0.45f, 0.9f, 1.0f));
     } else if (gameMode == MODE_DEATHMATCH) {
         wave = 1;
         toSpawn = 0;
@@ -907,7 +907,10 @@ void Game::updateLocomotion(float dt) {
 
 void Game::updateWeapons(float dt) {
     if(christmasOn()&&!christmasSanta()){aiming=mouseDown[1];adsT=aiming?1.f:0.f;scopeFade=0;vmFlash=muzzleLightT=0;return;}
-    if(christmasOn())weapons[curWeapon].reserve=weaponMaxReserve(weapons[curWeapon],curWeapon);
+    if(christmasOn()){
+        if(christmas.stage!=CHRISTMAS_HUNT&&!christmasWeaponAllowed(pvpLocalId(),curWeapon))curWeapon=lastWeapon=christmas.stage==CHRISTMAS_SIEGE?0:1;
+        weapons[curWeapon].reserve=weaponMaxReserve(weapons[curWeapon],curWeapon);
+    }
     rocketRiotUpdate(dt);
     if(coopTactics.wheel){aiming=adsLatch=false;updateAds(dt);return;}
     if(antiAirHandsBusy()) {
@@ -1457,6 +1460,7 @@ void Game::tryFire() {
     if(mounted)dshkShot();
     else if (rocketArenaOn() || !matchApplied.infiniteAmmo) w.mag--;
     w.cooldown = weaponShotCooldown(w,curWeapon,def.rpm * (mounted ? 1.0f : upgRpmMul(curWeapon)));
+    if(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)w.cooldown=christmas.stage==CHRISTMAS_SIEGE?.25f:.42f;
     // Match the accelerated reload, including a sprint-cancel after the round
     // commits. A locally accepted follow-up must also pass host rate limits.
     if(rocketArenaOn())w.cooldown=rocketRiotFireInterval();
@@ -1807,7 +1811,7 @@ void Game::runActionQueue(float dt) {
 }
 
 void Game::melee() {
-    if(rocketArenaOn()||(christmasOn()&&!christmasCanFire()))return;
+    if(rocketArenaOn()||(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire())))return;
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy()||antiAir.equipBlend>.02f)return;
     if(pvpEvolutionOn()&&curWeapon!=4)return;
     if(knifeModeOn()||knifeBusy())return;
@@ -1856,7 +1860,7 @@ void Game::melee() {
 }
 
 void Game::meleeStrike() {
-    if(rocketArenaOn()||(christmasOn()&&!christmasCanFire()))return;
+    if(rocketArenaOn()||(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire())))return;
     if(huntOn()){if(huntCanAct(pvpLocalId())&&!disguiseBlocksCombat(hunt,pvpLocalId()))huntWeaponIntent(4,curWeapon);return;}
     if (player.health <= 0 || state != ST_PLAY) return;
     const bool katana = curWeapon == 4;

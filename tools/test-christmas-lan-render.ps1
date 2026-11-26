@@ -1,10 +1,10 @@
 param(
     [Parameter(Mandatory=$true)][string]$Build,
     [ValidateRange(0,3)][int]$Quality=1,
-    [ValidateRange(120,900)][int]$TimeoutSeconds=240
+    [ValidateRange(120,900)][int]$TimeoutSeconds=420
 )
 # Three independent processes/GL contexts use real localhost UDP. Turn timers
-# are shortened by an opt-in fixture, and normal ready/rematch packets are used.
+# are shortened by an opt-in fixture; complete Hunt/Siege/Kingdom rounds rotate.
 # No visible desktop, input injection, normal play build, or saved user profile.
 $ErrorActionPreference='Stop'
 $buildRoot=(Resolve-Path -LiteralPath $Build).Path
@@ -41,7 +41,7 @@ try {
         $null=New-Item -ItemType Junction -Path (Join-Path $runtime 'assets') -Target (Join-Path $buildRoot 'assets')
         $config=Join-Path $runtime 'launch.json'
         $exe=Join-Path $runtime 'Breach.exe'
-        $args="--demo --static --noai --mode 2 --map 30 --weapon 0 --quality $Quality --noscale --scale 1 --frames 4000 --shot christmas-lan-$role.bmp --mute"
+        $args="--demo --static --noai --mode 2 --map 30 --weapon 0 --quality $Quality --noscale --scale 1 --frames 5000 --shot christmas-lan-$role.bmp --mute"
         $settings="MW4_RES=960x540;MW4_VMDBG=nofire;MW4_SHOTDT=0.1;MW4_DBG=32;MW4_CHRISTMAS_SOAK=$role;MW4_CHRISTMAS_SOAK_PORT=$port;MW4_CHRISTMAS_SOAK_SYNC=$syncRoot"
         @{GraphicsHelper=(Join-Path $PSScriptRoot 'graphics-common.ps1');Executable=$exe;Directory=$runtime;Arguments=$args;Settings=$settings;Timeout=($TimeoutSeconds*1000)}|ConvertTo-Json|Set-Content -LiteralPath $config -Encoding UTF8
         $stdout=Join-Path $runtime 'runner.out';$stderr=Join-Path $runtime 'runner.err'
