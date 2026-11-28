@@ -1140,7 +1140,6 @@ void Game::pvpUpdate(float dt) {
         for (auto& p : net.players()) {
             if (p.local) continue;
             if(authority&&christmasOn()){
-                if(p.disconnected)continue;
                 // Christmas retains the score/rotation slot of a departed
                 // player. Reclaim that record rather than duplicating it.
                 if(!pvpm.find(p.id))for(auto& q:pvpm.pl)if(q.id==p.id){q.present=q.connected=true;break;}
@@ -1149,11 +1148,14 @@ void Game::pvpUpdate(float dt) {
             PvpPlayer* q = pvpm.find(p.id);
             if (!q) continue;
             q->name=p.name;
-            if((juggernautOn()||rocketArenaOn()||christmasOn())&&authority)q->connected=!p.disconnected;
+            // A retained Christmas peer still owns a vulnerable body during
+            // transport recovery. Only BYE or expired grace removes its slot.
+            if(authority&&christmasOn())q->connected=true;
+            else if((juggernautOn()||rocketArenaOn())&&authority)q->connected=!p.disconnected;
             // A respawn grant may arrive before the peer publishes its new
             // body. Preserve the assignment in every mode until movement
             // acknowledges this life, including ordinary TDM/FFA respawns.
-            if(!authority || q->life<=0 || p.ownerLife==q->life)
+            if((!authority || q->life<=0 || p.ownerLife==q->life)&&!(authority&&christmasOn()&&p.disconnected))
                 q->pos = Vec3(p.x, p.y, p.z);
             if(!pvpm.over&&!authority&&p.pvpLife==q->life){q->shots=p.shots;q->hits=p.hits;q->headshots=p.headshots;}
             if (authority) {

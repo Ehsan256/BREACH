@@ -104,13 +104,18 @@ bool Game::christmasMoveLocal(float){
 
 void Game::christmasReconcile(){
     if(!christmasOn()||christmas.epoch!=pvpm.epoch)return;
-    // Roster slots can retire after many distinct LAN joins. Retained players
-    // keep their replay/cooldown state; only identities absent from CX leave
-    // these presentation and input caches.
-    auto retireAbsent=[this](auto& entries){for(auto it=entries.begin();it!=entries.end();)if(!christmas.find(it->first))it=entries.erase(it);else ++it;};
+    // A snapshot can skip retirement and already contain a new admission for
+    // the same ID. Never carry the retired record's shot or cooldown cursors
+    // into that new record, while preserving ordinary reconnect/life cursors.
+    auto retireAbsent=[this](auto& entries){for(auto it=entries.begin();it!=entries.end();){
+        const auto* cp=christmas.find(it->first);const auto seen=christmasRt.admissions.find(it->first);
+        if(!cp||(seen!=christmasRt.admissions.end()&&seen->second!=cp->admission))it=entries.erase(it);else ++it;
+    }};
     retireAbsent(christmasRt.teleports);retireAbsent(christmasRt.shotsSeen);retireAbsent(christmasRt.teleportPending);retireAbsent(christmasRt.teleportMoveSeq);
     retireAbsent(christmasRt.botWaypoint);retireAbsent(christmasRt.botWait);retireAbsent(christmasRt.remoteShotReady);retireAbsent(christmasRt.renderPositions);
     retireAbsent(christmasStructures.shooters);retireAbsent(christmasStructures.requests);retireAbsent(christmasStructures.defenseRequests);retireAbsent(christmasStructures.defenseCooldown);
+    retireAbsent(christmasRt.admissions);
+    for(const auto& cp:christmas.players)christmasRt.admissions[cp.id]=cp.admission;
     const bool authority=!net.active()||net.isHost();
     pvpm.t=christmas.clock;pvpm.timeLeft=christmas.phaseLeft;
     pvpm.over=christmas.phase==CHRISTMAS_FINISHED;pvpm.winnerPlayer=christmas.winner;pvpm.winnerTeam=-1;
@@ -267,7 +272,10 @@ void Game::christmasUpdate(float dt){
     for(const auto& p:pvpm.pl){if(p.present&&p.connected)christmas.admit(p.id,p.life);}
     for(auto& cp:christmas.players){
         const auto* q=pvpm.find(cp.id);const auto* peer=net.findById(cp.id);
-        if(cp.id!=pvpLocalId()&&!isBot(botRoster,cp.id)&&(!q||!q->present||!q->connected||(net.active()&&(!peer||peer->disconnected)))){christmas.disconnect(cp.id);continue;}
+        if(cp.id!=pvpLocalId()&&!isBot(botRoster,cp.id)&&(!q||!q->present||!q->connected||(net.active()&&!peer))){christmas.disconnect(cp.id);continue;}
+        // Preserve the last authoritative body while the transport proves its
+        // retained identity. It can still be hit; stale poses cannot move it.
+        if(peer&&peer->disconnected)continue;
         if(!q||cp.life!=q->life||isBot(botRoster,cp.id)||(christmas.isSanta(cp.id)&&christmas.stage==CHRISTMAS_HUNT))continue;
         Vec3 pos=cp.id==pvpLocalId()?player.pos:q->pos;
         if(christmasRt.teleportPending[cp.id]){

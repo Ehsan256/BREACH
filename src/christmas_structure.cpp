@@ -140,7 +140,12 @@ bool Game::christmasStructureShot(int owner,int life,int request,int index,int w
     if(shot.life==life&&(request<=shot.request||gameTime-shot.firedAt<interval))return false;
     Vec3 dir=normalize(direction),normal;float world=w.range,at=0;rayBallistic(origin,dir,w.range,world,normal);
     if(christmasStructureRay(origin,dir,world+.004f,at)!=index||at>w.range)return false;
-    if(pvpOn())for(const auto& p:pvpm.pl)if(p.id!=owner&&p.present&&p.alive){float a,b;if(rayAABB(origin,dir,{p.pos+Vec3(-.38f,0,-.38f),p.pos+Vec3(.38f,1.9f,.38f)},a,b)&&a>.001f&&a<at)return false;}
+    if(pvpOn())for(const auto& p:pvpm.pl)if(p.id!=owner&&p.present&&p.alive){
+        // Escaped cookies retain a PvP life for scores and snapshots, but no
+        // longer have a visible or hittable body in the campaign.
+        if(christmasOn()){const auto* cp=christmas.find(p.id);if(!cp||!cp->connected||cp->status!=CHRISTMAS_ALIVE)continue;}
+        float a,b;if(rayAABB(origin,dir,{p.pos+Vec3(-.38f,0,-.38f),p.pos+Vec3(.38f,1.9f,.38f)},a,b)&&a>.001f&&a<at)return false;
+    }
     shot={life,request,gameTime};float damage=std::min(110.f,w.damage)*weaponFalloff(w,at);
     if(w.pellets>1)damage*=std::min(10,w.pellets)*(at<12?1.4f:.65f);
     if(pvpOn())pvpm.noteFire(owner,false,false);
