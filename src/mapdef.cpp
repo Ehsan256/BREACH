@@ -205,6 +205,7 @@ std::vector<MapDef>& registry() {
     { MapDef d;d.id=(int)R.size();rocketRiotDefine(d);R.push_back(d); }
     { MapDef d;d.id=(int)R.size();knockoutDefine(d);R.push_back(d); }
     { MapDef d;d.id=(int)R.size();christmasDefine(d);R.push_back(d); }
+    { MapDef d;d.id=(int)R.size();cookieLandDefine(d);R.push_back(d); }
     return R;
 }
 }

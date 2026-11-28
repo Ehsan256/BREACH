@@ -22,6 +22,7 @@ const std::vector<Vec3>& authoredSnowPiles(){
     return p;
 }}
 int christmasMapId(){return 30;}
+int cookieLandMapId(){return 31;}
 const std::vector<int>& christmasPortalColliders(){return portalColliders;}
 const std::vector<Vec3>& christmasKingdomRoute(){
     static const std::vector<Vec3> route={{0,0,558},{0,0,572},{0,0,600},{-23,0,633},{-23,0,662},{25,0,672},{25,0,703},{25,0,738},{-23,0,784},{-23,0,819},{-23,0,850},{24,0,864},{24,0,906},{0,0,954}};
@@ -733,5 +734,56 @@ void christmasDefine(MapDef& d){
     PvpRules r;r.christmasAuthored=true;r.modeMask=1u<<PVP_CHRISTMAS;r.timeLimit[PVP_CHRISTMAS]=0;r.scoreLimit[PVP_CHRISTMAS]=0;
     r.protectTime=2;r.respawnDelay=2;r.losRange=60;r.dangerRadius=5;
     for(auto& p:d.ffaSpawns){r.ffa.push_back({p,PI});r.team[0].push_back({p,PI});r.team[1].push_back({p,PI});}
+    r.fallback=r.ffa;pvpRegisterRules(d.id,r);
+}
+
+void buildCookieLandLayout(LevelKit& k){
+    // Reuse the actual golden realm, without the winter journey, house,
+    // campaign gates or destructible siege state. This layout is also tested
+    // without a renderer so every spawn can be checked against real geometry.
+    christmasStructureLayoutReset();christmasMountainsReset();portalColliders.clear();
+    k.rngState=0xDEC251u;
+    kingdom(k);
+    // Seal the former campaign entrance with a visible biscuit wall.
+    k.box(MAT_SAND,{0,7,442},{300,14,2},{.69f,.37f,.12f},true,3);
+    k.box(MAT_WHITE,{0,14.2f,442},{300,.6f,2.4f},{.95f,.85f,.64f},false,3);
+    k.addCol({-153,-2,440},{153,60,443});
+    for(auto& mesh:k.mb)for(auto& v:mesh.vertices){v.pos=christmasStretchZ(v.pos);v.normal.z/=CHRISTMAS_Z_SCALE;v.normal=normalize(v.normal);}
+    for(auto& v:k.glowMb.vertices){v.pos=christmasStretchZ(v.pos);v.normal.z/=CHRISTMAS_Z_SCALE;v.normal=normalize(v.normal);}
+    for(auto& c:k.col){c.mn=christmasStretchZ(c.mn);c.mx=christmasStretchZ(c.mx);}
+    for(auto& lamp:k.lamps)lamp.pos=christmasStretchZ(lamp.pos);
+    for(auto& r:k.ramps){r.pos=christmasStretchZ(r.pos);r.size.z*=CHRISTMAS_Z_SCALE;}
+    surfZonesReset();surfZoneAdd(0,christmasZ(628.5f),296,christmasZ(373),MAT_SAND);
+}
+
+void buildCookieLandLevel(Game& g){
+    LevelKit k(g.colliders,g.lamps,g.ramps);
+    buildCookieLandLayout(k);
+    k.finish(g.levelMeshes);k.finishGlow(g.glowMesh);
+}
+
+const std::vector<Vec3>& cookieLandSpawns(){
+    static const std::vector<Vec3> spawns=[](){std::vector<Vec3> out;
+    for(int i=0;i<6;i++){
+        const float z=490+i*39.f,side=i%2?1.f:-1.f;
+        // Both ends of each castle and its opposite covered garden form
+        // separated spawn pockets; all use the normal enemy-aware selector.
+        const Vec3 pockets[]={{side*46,0,z-14},{side*46,0,z+14},{-side*85,0,z-6},{-side*85,0,z+18}};
+        for(const auto& p:pockets)out.push_back(christmasStretchZ(p));
+    }
+    return out;}();return spawns;
+}
+
+void cookieLandDefine(MapDef& d){
+    d.key="cookie_land";d.name="MAGICAL COOKIE LAND";d.build=buildCookieLandLevel;
+    d.bounds={-148,christmasZ(443),148,christmasZ(815)};d.modes=MM_FFA|MM_PRACTICE;
+    d.light={{.34f,.23f,.095f},.0042f,normalize(Vec3(-.35f,.79f,-.42f)),{1.15f,.82f,.39f},{.24f,.19f,.105f},0,false,6,1.f,19,1.2f};
+    d.meta={"amb_highrise_wind_height","thumb_cookie_land","Evolution among biscuit castles, candy gardens and the golden honey lake.","cookie|candy|evolution|arena"};
+    PvpRules r;r.modeMask=1u<<PVP_EVOLUTION;r.protectTime=2;r.respawnDelay=2;r.dangerRadius=16;r.losRange=100;
+    d.ffaSpawns=cookieLandSpawns();
+    for(const auto& p:d.ffaSpawns){r.ffa.push_back({p,p.x<0?-PI*.5f:PI*.5f});(p.x<0?d.teamA:d.teamB).push_back(p);}
+    d.playerSpawn=d.ffaSpawns[12];
+    for(int i=0;i<9;i++)d.lanSpawns[i]=d.ffaSpawns[(i*7)%d.ffaSpawns.size()];
+    for(const auto& s:r.ffa)r.team[s.pos.x<0?0:1].push_back(s);
     r.fallback=r.ffa;pvpRegisterRules(d.id,r);
 }

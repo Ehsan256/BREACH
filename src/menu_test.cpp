@@ -31,6 +31,18 @@ int Game::runMenuTests() {
     };
     auto rows=[&]() { std::vector<MenuRow> r; t.menuBuildRows(r); return r; };
     auto select=[&](int id) { auto r=rows(); for(int i=0;i<(int)r.size();i++)if(r[i].id==id) { t.mu.row=i; return true; } return false; };
+    {
+        reset(PG_MAPS);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_EVOLUTION;
+        check("Evolution offers the standalone Cookie Land arena",select(RID_MAP0+cookieLandMapId()));
+        check("Evolution does not offer the gated Christmas campaign",!select(RID_MAP0+christmasMapId()));
+        const auto* rule=pvpRulesForMap(cookieLandMapId());std::string error;
+        check("Cookie Land has valid Evolution rules and 24 FFA spawn pockets",rule&&rule->modeMask==(1u<<PVP_EVOLUTION)&&rule->ffa.size()==24&&pvpValidateRules(*rule,error));
+        t.pvpSel=PVP_CHRISTMAS;
+        check("Christmas still offers its campaign map, not the arena",select(RID_MAP0+christmasMapId())&&!select(RID_MAP0+cookieLandMapId()));
+        t.gameMode=MODE_PRACTICE;
+        check("Cookie Land is available for practice",select(RID_MAP0+cookieLandMapId()));
+        reset(PG_MAPS);
+    }
     auto key=[&](int vk) {
         std::memset(t.pressed,0,sizeof(t.pressed)); t.pressed[vk]=true;
         t.menuFrame(.016f,t.state==ST_PAUSE); std::memset(t.pressed,0,sizeof(t.pressed));
