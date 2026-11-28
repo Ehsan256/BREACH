@@ -65,7 +65,9 @@ and RPGs break wider exposed patches. Unsupported roofs do not
 automatically collapse. Freed cells stop blocking movement and bullets in the
 same update, lamps detach, and snowfall passes through roof openings.
 
-Cookies have unlimited sprint stamina. **Left mouse** throws snow; **hold F**
+Cookies have unlimited sprint stamina and permanent **1.65x movement speed**
+throughout Phase 1, including after respawning. The former Q Sugar Rush
+ability is removed; later phases use normal movement speed. **Left mouse** throws snow; **hold F**
 at a snow pile packs more. A Hunt snowball blurs Santa for 3.5 seconds (stacked
 maximum 6) and freezes new fire for 1 second. Kingdom hits use a shorter slow
 and stagger. Already launched projectiles continue. Snowballs do not damage
@@ -73,13 +75,21 @@ Santa. Distraction points have cooldown and per-round limits.
 
 | Key | Ability | Effect | Cooldown |
 | --- | --- | --- | --- |
-| Q | Sugar Rush | 1.65x movement for 3 seconds | 12 seconds |
 | E | Icing Guard | Absorbs up to 45 damage for 4 seconds | 20 seconds |
 
-Icing crystals, gold trails and HUD timers communicate active abilities.
+Icing crystals and HUD timers communicate the remaining shield ability.
 Health, shields, pickups, damage and ammunition remain host-owned. Custom
 requests carry match, life and stage identity; stale requests cannot affect a
 new phase or repaired structure.
+
+Santa has **two tracker dogs per Hunt**, thrown with **G**. Each dog selects
+one living cookie, preferring a different target if another dog is already
+tracking. It drops from the sleigh, chases with world collision and reveals
+that cookie through cover with a locator and map marker. The target sees an
+exposure warning. Dogs deal no damage and vanish after **five seconds**; death,
+disconnection, a new life or the end of the Hunt cancels tracking. Charges do
+not refill until the next Santa turn. The host owns launches and targets;
+clients receive bounded dog state through the existing campaign channel.
 
 ## Results and continuous rotation
 
@@ -112,6 +122,20 @@ results; effects include wood cracks, footsteps, portal and honey splash.
 Voice, music and effects follow their respective volume sliders. See the
 [asset provenance](../assets/christmas/README.md) for original geometry,
 textures and offline audio generation.
+
+## Hunt speed and tracker update (28 November 2026)
+
+Permanent Hunt speed replaces Q. Tracker dogs use original cached, articulated
+3D geometry, airborne launch movement, ground collision, shadows and remote
+position interpolation. Protocol 56 and campaign snapshot version 5 require
+matching builds across the lobby.
+
+Validation: 222 standalone rules checks pass, covering permanent speed,
+role/phase restrictions, exactly two dog charges, duplicate inputs, target-life
+changes, five-second expiry and malformed snapshots. Changed sources pass
+C++ syntax checks. Updated gameplay and socket regressions are included but
+were not executed; there is no new full game build or rendered LAN validation
+for this update, following the request to push without rebuilding.
 
 ## Timed Siege update (28 November 2026)
 
