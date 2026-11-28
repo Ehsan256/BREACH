@@ -16,8 +16,11 @@ Hunt arrivals earn 100 points once per cookie, with an individual named banner
 and the spoken line **A COOKIE HAS REACHED THE HOUSE!**. Arrivals remain alive
 and mobile, collecting weapons and preparing the house. At Hunt timeout,
 remaining living cookies move to the house with their health and life intact.
-Hunt deaths respawn after two seconds at the valley start. Siege and Kingdom
-deaths remove a cookie for that round.
+Hunt deaths respawn after two seconds at the valley start. During Siege, every
+kill awards points and both roles respawn after two seconds: Santa outside the
+front entrance and cookies inside the house. Siege always runs to its timer;
+kills and cookie wipes do not end it. Kingdom deaths remain permanent for the
+round. Pending Siege respawns complete when Kingdom opens.
 
 All house walls, roof tiles, doors and window surrounds can break progressively
 in the siege. Santa uses the indoor rifle to remove the nearest layer and
@@ -26,15 +29,23 @@ and sets traps. The
 HUD shows house integrity, materials, trap state and the nearest interaction's
 cost and health. Every defense resets on the next round.
 
-Cookies have three original firearms, each dealing exactly **20 damage** to
+Cookies have three original firearms, each dealing exactly **60 damage** to
 Santa per successful hit: Gingerbread Blaster (10 rounds), Candy Cane Repeater
 (16) and Marshmallow Launcher (4). Each has its own ammunition, cadence and
 reload. **1-3** select owned guns, **4** selects empty hands during the siege
 (and snow during the Hunt/Kingdom), **R** reloads, **right mouse** aims and **F**
 collects a nearby weapon. Six pickup stations can be
-claimed once per player per round. Santa needs 50 successful cookie hits from
-full health. Defeating Santa wins immediately; eliminating every cookie gives
-Santa the win.
+claimed once per player per round. Santa takes 17 successful cookie hits from
+full health. A cookie earns 50 points for killing Santa; Santa earns 10 per
+cookie kill. Duplicate death events cannot award points twice. Respawning
+cookies retain their collected weapons with fresh magazines and finite reserves;
+a cookie without a gun receives a blaster. Timber and supply claims do not reset
+on death. Living players retain their current health when Kingdom begins.
+
+The front barricade starts built in every Siege. Its full-height panels overlap
+both doorway jambs, closing the former gaps around the fence inside the room.
+Santa must destroy a walkable breach; cookies can repair it with timber.
+The front lane opens when Kingdom begins.
 
 At siege timeout, **THE COOKIE KINGDOM HAS OPENED!** announces the back portal.
 Existing damage is preserved. Cookie guns are removed and snowballs slow and
@@ -101,6 +112,21 @@ results; effects include wood cracks, footsteps, portal and honey splash.
 Voice, music and effects follow their respective volume sliders. See the
 [asset provenance](../assets/christmas/README.md) for original geometry,
 textures and offline audio generation.
+
+## Timed Siege update (28 November 2026)
+
+Cookie damage, scoring, respawns, stage-boundary handling and the sealed front
+barricade now use the rules above. All LAN players need protocol 55 builds;
+older layouts and respawn rules cannot join.
+
+Validation: 200 standalone rules checks passed, including 84 complete timed
+rounds with repeated deaths, respawns, score accounting and snapshot decoding
+for two, four and eight participants. Changed gameplay and integration-test
+sources passed C++ syntax checks. The existing campaign, collision and LAN
+regressions were updated for the new rules but were not executed in the game.
+No full game build or rendered LAN session was run for this update, following
+the request to push without another build. Earlier results below refer to
+previous versions.
 
 ## PvP round audit (28 November 2026)
 

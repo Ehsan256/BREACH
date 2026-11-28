@@ -35,9 +35,9 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if(christmas.isSanta(victim)){
             // Only a validated, host-traced cookie firearm can hurt Santa.
             // No headshot multiplier, armor or client-reported damage alters
-            // the fifty-hit siege contract.
+            // the configured cookie weapon damage.
             if(christmas.stage!=CHRISTMAS_SIEGE||weapon!=CHRISTMAS_COOKIE_WEAPON||!christmas.alive(attacker)||christmas.isSanta(attacker))return false;
-            damage=20;head=false;
+            damage=CHRISTMAS_COOKIE_DAMAGE;head=false;
         }else{
             if(christmas.stage==CHRISTMAS_HUNT&&christmasHouseContains(cookie->pos))return false;
             if(attacker>=0&&!christmas.isSanta(attacker))return false;

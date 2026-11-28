@@ -87,7 +87,7 @@ bool Game::christmasCombatRequest(int sender,const std::string& line){
         float hit=world;const auto* santa=christmas.find(christmas.santaId);
         if(santa&&santaIntersect(origin,direction,santa->pos,.48f,world,hit)){
             cp->gunTo=origin+direction*hit;
-            if(pvpDamage(sender,christmas.santaId,20,false,origin,CHRISTMAS_COOKIE_WEAPON))cp->gunHit=1;
+            if(pvpDamage(sender,christmas.santaId,CHRISTMAS_COOKIE_DAMAGE,false,origin,CHRISTMAS_COOKIE_WEAPON))cp->gunHit=1;
         }else cp->gunTo=origin+direction*world;
     }
     ++christmas.event;return true;
@@ -135,7 +135,7 @@ void Game::christmasCombatUpdate(float dt){
             }
         }
         auto& balls=christmas.marshmallows;balls.erase(std::remove_if(balls.begin(),balls.end(),[](const auto& b){return b.age>=4;}),balls.end());
-        for(int owner:hits)if(const auto* cp=christmas.find(owner))if(pvpDamage(owner,christmas.santaId,20,false,cp->pos,CHRISTMAS_COOKIE_WEAPON)&&christmas.fighting())christmas.santaFreeze=std::max(christmas.santaFreeze,.35f);
+        for(int owner:hits)if(const auto* cp=christmas.find(owner))if(pvpDamage(owner,christmas.santaId,CHRISTMAS_COOKIE_DAMAGE,false,cp->pos,CHRISTMAS_COOKIE_WEAPON)&&christmas.fighting())christmas.santaFreeze=std::max(christmas.santaFreeze,.35f);
     }
     if(!net.active()||net.isHost())if(const auto* santa=pvpm.find(christmas.santaId))christmas.santaHealth=santa->health;
     for(const auto& cp:christmas.players){

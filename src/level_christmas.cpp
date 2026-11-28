@@ -439,12 +439,16 @@ void houseDefenses(LevelKit& k){
         k.torus(MAT_WHITE,Mat4::translation({0,2.7f,439.78f})*Mat4::rotationX(PI*.5f),1.55f,.12f,{1.6f,.69f,.12f},32,6);
         for(int i=0;i<8;i++){float a=i*PI*.25f;k.box(MAT_WHITE,{std::sin(a)*1.55f,2.7f+std::cos(a)*1.55f,439.76f},{.18f,.18f,.04f},warm,false);}
     }
-    const Vec3 defenses[]={{0,0,415.3f},{-11.45f,0,424.6f},{11.45f,0,424.6f}};
+    const Vec3 defenses[]={{0,0,414.1f},{-11.45f,0,424.6f},{11.45f,0,424.6f}};
     for(int point=0;point<3;point++){ChristmasStructureCapture barrier(k,false,CHS_BARRICADE,point);const Vec3 c=defenses[point];
-        for(int row=0;row<3;row++)k.box(MAT_WOOD_PLANKS,c+Vec3(0,.55f+row*.83f,0),point==0?Vec3(5.5f,.65f,.28f):Vec3(.28f,.65f,4.6f),{.64f,.38f,.18f},false,2);
-        const Vec3 size=point==0?Vec3(5.5f,2.8f,.28f):Vec3(.28f,2.8f,4.6f);
-        k.addCol(c+Vec3(0,1.4f,0)-size*.5f,c+Vec3(0,1.4f,0)+size*.5f);k.col.back().mat=MAT_WOOD_PLANKS;
-        for(int sign:{-1,1})k.box(MAT_PAINTED_METAL,c+(point==0?Vec3(sign*1.95f,1.4f,-.16f):Vec3(sign*.16f,1.4f,1.55f)),point==0?Vec3(.14f,2.8f,.09f):Vec3(.09f,2.8f,.14f),{.25f,.18f,.12f},false);
+        // Front panels overlap the doorway jambs in the wall plane. The old
+        // narrow fence sat inside the room with walkable gaps around both ends.
+        const float height=point==0?4.8f:2.8f,width=point==0?6.6f:4.6f,thickness=.40f;
+        const int rows=point==0?8:5;
+        for(int row=0;row<rows;row++)k.box(MAT_WOOD_PLANKS,c+Vec3(0,(row+.5f)*height/rows,0),point==0?Vec3(width,height/rows,thickness):Vec3(thickness,height/rows,width),{.64f,.38f,.18f},false,2);
+        const Vec3 size=point==0?Vec3(width,height,thickness):Vec3(thickness,height,width);
+        k.addCol(c+Vec3(0,height*.5f,0)-size*.5f,c+Vec3(0,height*.5f,0)+size*.5f);k.col.back().mat=MAT_WOOD_PLANKS;
+        for(int sign:{-1,1})k.box(MAT_PAINTED_METAL,c+(point==0?Vec3(sign*2.6f,height*.5f,-.23f):Vec3(sign*.23f,height*.5f,1.55f)),point==0?Vec3(.14f,height,.09f):Vec3(.09f,height,.14f),{.25f,.18f,.12f},false);
     }
     const Vec3 supplies[]={{-7,0,549/CHRISTMAS_Z_SCALE},{7,0,556/CHRISTMAS_Z_SCALE},{-5,0,565/CHRISTMAS_Z_SCALE}};
     for(int i=0;i<3;i++){auto p=supplies[i];k.crate(p+Vec3(0,.45f,0),.9f,.08f*i,true);k.box(MAT_WHITE,p+Vec3(0,.96f,0),{.55f,.08f,.7f},{.25f,.95f,.65f},false);for(int j=0;j<4;j++)k.box(MAT_WOOD_PLANKS,p+Vec3(.08f*j,1.05f+j*.08f,0),{1.1f,.06f,.23f},wood,false);}
