@@ -35,7 +35,6 @@ void Game::christmasGroundBots(float dt){
             if(route.empty())continue;at=clampInt(at,0,int(route.size())-1);
             if(length(cp.pos-route[at])<2&&at+1<int(route.size()))++at;
             walk(cp,route[at],7.8f*christmas.moveScale(cp.id));
-            if(cp.rushCooldown<=0)christmas.useAbility(cp.id,cp.lastRequest+1,2);
             const auto* santa=christmas.find(christmas.santaId);
             if(santa&&cp.snowballs>0&&cp.throwReady<=0&&length(cp.pos-santa->pos)<24&&christmas.santaFreeze<=0){
                 const Vec3 eye=cp.pos+Vec3(0,1.4f,0);Vec3 aim=santa->pos+Vec3(0,1,0)-eye;aim.y+=.12f*length(aim);

@@ -8,7 +8,7 @@ namespace {
 enum Part { COOKIE_BODY,COOKIE_HEAD,COOKIE_ARM,COOKIE_LEG,COOKIE_ICING,COOKIE_FACE,COOKIE_SMILE,COOKIE_MOUTH,
     SANTA_COAT,SANTA_FACE,SANTA_BEARD,SANTA_HAT,SANTA_FUR,SANTA_ARMS,SANTA_GLOVES,SANTA_CUFF,SANTA_BOOTS,SANTA_BELT,
     SLEIGH_WOOD,SLEIGH_GOLD,SLEIGH_SEAT,SLEIGH_REINS,DEER_BODY,DEER_HEAD,DEER_HORN,DEER_UPPER,DEER_LOWER,DEER_HOOF,DEER_HARNESS,SNOWBALL,
-    SANTA_LEG,BLASTER_BODY,BLASTER_MAG,BLASTER_ACTION,REPEATER_BODY,REPEATER_MAG,REPEATER_ACTION,MALLOW_BODY,MALLOW_MAG,MALLOW_ACTION,PART_COUNT };
+    SANTA_LEG,BLASTER_BODY,BLASTER_MAG,BLASTER_ACTION,REPEATER_BODY,REPEATER_MAG,REPEATER_ACTION,MALLOW_BODY,MALLOW_MAG,MALLOW_ACTION,DOG_BODY,DOG_HEAD,DOG_LEG,DOG_TAIL,PART_COUNT };
 std::array<Mesh,PART_COUNT> parts;
 std::array<MeshBuilder,PART_COUNT> source;
 bool authored=false,uploaded=false,textureAttempted=false;
@@ -180,6 +180,21 @@ void author(){
             for(int i=0;i<3;++i)source[body].addSphere({side*(gun==2?.13f:.091f),-.02f,-.05f-i*.085f},{.009f,.018f,.018f},gold,10,7);
         }
     }
+    // A compact working dog with a tapered chest, muzzle, pointed ears,
+    // articulated legs and a red tracking harness. Cached with the other rigs.
+    const Vec3 fur(.28f,.17f,.085f),saddle(.075f,.052f,.036f);
+    loft(source[DOG_BODY],{{.40f,.12f,.37f},{.50f,.22f,.52f},{.72f,.24f,.53f},{.90f,.17f,.43f},{.96f,.07f,.28f}},fur,24,.025f);
+    loft(source[DOG_BODY],{{.72f,.16f,.19f,0,-.38f},{.97f,.18f,.20f,0,-.44f},{1.16f,.13f,.13f,0,-.48f}},saddle,20);
+    source[DOG_BODY].addRoundedBox({0,.82f,-.18f},{.49f,.16f,.40f},.04f,{.58f,.025f,.035f},3);
+    loft(source[DOG_HEAD],{{-.10f,.12f,.19f},{0,.18f,.24f},{.17f,.15f,.18f},{.22f,.08f,.11f}},fur,24);
+    source[DOG_HEAD].addRoundedBox({0,-.025f,-.24f},{.21f,.17f,.34f},.065f,fur,3);
+    source[DOG_HEAD].addRoundedBox({0,-.015f,-.405f},{.16f,.10f,.075f},.025f,dark,3);
+    for(int side:{-1,1}){
+        loft(source[DOG_HEAD],{{.11f,.07f,.085f,side*.12f,.015f},{.24f,.065f,.055f,side*.13f,.02f},{.42f,.008f,.008f,side*.14f,.01f}},saddle,12);
+        source[DOG_HEAD].addSphere({side*.132f,.10f,-.16f},{.025f,.024f,.018f},gold,10,6);
+    }
+    loft(source[DOG_LEG],{{-.60f,.045f,.085f,0,-.04f},{-.52f,.05f,.07f},{-.30f,.055f,.065f,0,.045f},{0,.09f,.095f}},fur,14);
+    tube(source[DOG_TAIL],{{0,0,0},{0,.06f,.18f},{0,.02f,.40f},{0,-.13f,.58f}},.045f,saddle,10);
     for(int p:{COOKIE_BODY,COOKIE_HEAD,COOKIE_ARM,COOKIE_LEG})uvTile(source[p],0);
     for(int p:{SANTA_COAT,SANTA_HAT,SANTA_ARMS,SANTA_LEG})uvTile(source[p],1);
     for(int p:{SANTA_BEARD,SANTA_FUR,SANTA_CUFF})uvTile(source[p],2);
@@ -284,6 +299,18 @@ void christmasCookieGunHands(Shader& s,int gun,float t,float speed,float reload,
     const Mat4 trigger=base*Mat4::translation({.045f,-.26f,.12f})*Mat4::rotationX(-.35f)*Mat4::rotationZ(-.12f)*Mat4::scaling({.56f,.68f,.65f});
     const Mat4 support=base*Mat4::translation({-.10f-.025f*lift,-.22f-.22f*lift,-.23f+.26f*lift})*Mat4::rotationX(-1.16f+lift*.65f)*Mat4::rotationZ(.2f)*Mat4::scaling({.55f,.64f,.65f});
     emit(s,COOKIE_ARM,trigger,false);emit(s,COOKIE_ARM,support,false);s.set1i("uUseTex",0);
+}
+void christmasDogModel(Shader& s,const Mat4& base,float age,bool airborne,bool shadow){
+    init();if(!uploaded)return;
+    const float phase=age*18,bob=airborne?0:std::sin(phase*2)*.035f;
+    const Mat4 root=base*Mat4::translation({0,bob,0});
+    emit(s,DOG_BODY,root,shadow);
+    emit(s,DOG_HEAD,root*Mat4::translation({0,1.10f,-.53f})*Mat4::rotationX(airborne?.13f:std::sin(phase)*.03f),shadow);
+    for(int leg=0;leg<4;++leg){const float swing=airborne?.50f:std::sin(phase+(leg==0||leg==3?0:PI))*.65f;
+        emit(s,DOG_LEG,root*Mat4::translation({leg%2?.17f:-.17f,.59f,leg<2?-.34f:.35f})*Mat4::rotationX(swing),shadow);
+    }
+    emit(s,DOG_TAIL,root*Mat4::translation({0,.70f,.47f})*Mat4::rotationY(std::sin(age*9)*.25f),shadow);
+    if(!shadow)s.set1i("uUseTex",0);
 }
 const Mesh& christmasSnowballMesh(){init();return parts[SNOWBALL];}
 bool christmasValidateModels(int& vertices,int& triangles){author();vertices=triangles=0;for(const auto& b:source){if(b.vertices.empty()||b.indices.empty()||b.indices.size()%3)return false;vertices+=(int)b.vertices.size();triangles+=(int)b.indices.size()/3;for(auto i:b.indices)if(i>=b.vertices.size())return false;for(const auto& v:b.vertices)if(!std::isfinite(v.pos.x+v.pos.y+v.pos.z+v.normal.x+v.normal.y+v.normal.z)||length2(v.normal)<.1f)return false;}return true;}

@@ -4,6 +4,21 @@ Select **Play / Game Mode / Christmas Nightmare**, or host it in the LAN lobby.
 All peers need the same rebuilt version. Builds bundle the map, original
 character and weapon meshes, texture atlas and twenty audio clips.
 
+## Cookie Land in Evolution
+
+Select **Evolution / Map / MAGICAL COOKIE LAND** for the standalone golden
+realm. It reuses the actual biscuit castles, candy gardens, bridges and honey
+lake, with 24 free-for-all spawn pockets and normal Evolution rules. The winter
+journey, phase gates and Christmas objectives are absent. Practice also offers
+this map. LAN hosts and clients need the same updated build (protocol 57).
+
+`tools/test-cookie-land.ps1` checks the production geometry without launching
+the renderer: all 8 checks pass, covering spawn clearance, spacing, walkable
+connectivity, perimeter collision, valid mesh indices and clean rebuilds.
+Changed game sources and menu regressions pass syntax checks. The new menu
+regressions, rendered gameplay and LAN matches have not been run for this map;
+no full game rebuild was performed for this addition.
+
 ## The three-stage round
 
 | Stage | Duration | Cookies | Santa |
@@ -16,8 +31,11 @@ Hunt arrivals earn 100 points once per cookie, with an individual named banner
 and the spoken line **A COOKIE HAS REACHED THE HOUSE!**. Arrivals remain alive
 and mobile, collecting weapons and preparing the house. At Hunt timeout,
 remaining living cookies move to the house with their health and life intact.
-Hunt deaths respawn after two seconds at the valley start. Siege and Kingdom
-deaths remove a cookie for that round.
+Hunt deaths respawn after two seconds at the valley start. During Siege, every
+kill awards points and both roles respawn after two seconds: Santa outside the
+front entrance and cookies inside the house. Siege always runs to its timer;
+kills and cookie wipes do not end it. Kingdom deaths remain permanent for the
+round. Pending Siege respawns complete when Kingdom opens.
 
 All house walls, roof tiles, doors and window surrounds can break progressively
 in the siege. Santa uses the indoor rifle to remove the nearest layer and
@@ -26,15 +44,23 @@ and sets traps. The
 HUD shows house integrity, materials, trap state and the nearest interaction's
 cost and health. Every defense resets on the next round.
 
-Cookies have three original firearms, each dealing exactly **20 damage** to
+Cookies have three original firearms, each dealing exactly **60 damage** to
 Santa per successful hit: Gingerbread Blaster (10 rounds), Candy Cane Repeater
 (16) and Marshmallow Launcher (4). Each has its own ammunition, cadence and
 reload. **1-3** select owned guns, **4** selects empty hands during the siege
 (and snow during the Hunt/Kingdom), **R** reloads, **right mouse** aims and **F**
 collects a nearby weapon. Six pickup stations can be
-claimed once per player per round. Santa needs 50 successful cookie hits from
-full health. Defeating Santa wins immediately; eliminating every cookie gives
-Santa the win.
+claimed once per player per round. Santa takes 17 successful cookie hits from
+full health. A cookie earns 50 points for killing Santa; Santa earns 10 per
+cookie kill. Duplicate death events cannot award points twice. Respawning
+cookies retain their collected weapons with fresh magazines and finite reserves;
+a cookie without a gun receives a blaster. Timber and supply claims do not reset
+on death. Living players retain their current health when Kingdom begins.
+
+The front barricade starts built in every Siege. Its full-height panels overlap
+both doorway jambs, closing the former gaps around the fence inside the room.
+Santa must destroy a walkable breach; cookies can repair it with timber.
+The front lane opens when Kingdom begins.
 
 At siege timeout, **THE COOKIE KINGDOM HAS OPENED!** announces the back portal.
 Existing damage is preserved. Cookie guns are removed and snowballs slow and
@@ -54,7 +80,9 @@ and RPGs break wider exposed patches. Unsupported roofs do not
 automatically collapse. Freed cells stop blocking movement and bullets in the
 same update, lamps detach, and snowfall passes through roof openings.
 
-Cookies have unlimited sprint stamina. **Left mouse** throws snow; **hold F**
+Cookies have unlimited sprint stamina and permanent **1.65x movement speed**
+throughout Phase 1, including after respawning. The former Q Sugar Rush
+ability is removed; later phases use normal movement speed. **Left mouse** throws snow; **hold F**
 at a snow pile packs more. A Hunt snowball blurs Santa for 3.5 seconds (stacked
 maximum 6) and freezes new fire for 1 second. Kingdom hits use a shorter slow
 and stagger. Already launched projectiles continue. Snowballs do not damage
@@ -62,13 +90,21 @@ Santa. Distraction points have cooldown and per-round limits.
 
 | Key | Ability | Effect | Cooldown |
 | --- | --- | --- | --- |
-| Q | Sugar Rush | 1.65x movement for 3 seconds | 12 seconds |
 | E | Icing Guard | Absorbs up to 45 damage for 4 seconds | 20 seconds |
 
-Icing crystals, gold trails and HUD timers communicate active abilities.
+Icing crystals and HUD timers communicate the remaining shield ability.
 Health, shields, pickups, damage and ammunition remain host-owned. Custom
 requests carry match, life and stage identity; stale requests cannot affect a
 new phase or repaired structure.
+
+Santa has **two tracker dogs per Hunt**, thrown with **G**. Each dog selects
+one living cookie, preferring a different target if another dog is already
+tracking. It drops from the sleigh, chases with world collision and reveals
+that cookie through cover with a locator and map marker. The target sees an
+exposure warning. Dogs deal no damage and vanish after **five seconds**; death,
+disconnection, a new life or the end of the Hunt cancels tracking. Charges do
+not refill until the next Santa turn. The host owns launches and targets;
+clients receive bounded dog state through the existing campaign channel.
 
 ## Results and continuous rotation
 
@@ -101,6 +137,35 @@ results; effects include wood cracks, footsteps, portal and honey splash.
 Voice, music and effects follow their respective volume sliders. See the
 [asset provenance](../assets/christmas/README.md) for original geometry,
 textures and offline audio generation.
+
+## Hunt speed and tracker update (28 November 2026)
+
+Permanent Hunt speed replaces Q. Tracker dogs use original cached, articulated
+3D geometry, airborne launch movement, ground collision, shadows and remote
+position interpolation. Protocol 56 and campaign snapshot version 5 require
+matching builds across the lobby.
+
+Validation: 222 standalone rules checks pass, covering permanent speed,
+role/phase restrictions, exactly two dog charges, duplicate inputs, target-life
+changes, five-second expiry and malformed snapshots. Changed sources pass
+C++ syntax checks. Updated gameplay and socket regressions are included but
+were not executed; there is no new full game build or rendered LAN validation
+for this update, following the request to push without rebuilding.
+
+## Timed Siege update (28 November 2026)
+
+Cookie damage, scoring, respawns, stage-boundary handling and the sealed front
+barricade now use the rules above. All LAN players need protocol 55 builds;
+older layouts and respawn rules cannot join.
+
+Validation: 200 standalone rules checks passed, including 84 complete timed
+rounds with repeated deaths, respawns, score accounting and snapshot decoding
+for two, four and eight participants. Changed gameplay and integration-test
+sources passed C++ syntax checks. The existing campaign, collision and LAN
+regressions were updated for the new rules but were not executed in the game.
+No full game build or rendered LAN session was run for this update, following
+the request to push without another build. Earlier results below refer to
+previous versions.
 
 ## PvP round audit (28 November 2026)
 

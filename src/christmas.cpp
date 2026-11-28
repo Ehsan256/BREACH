@@ -18,6 +18,19 @@ void award(ChristmasPlayer& p,int value){p.score=std::min(1000000,p.score+value)
 bool sweptHit(const Vec3& a,const Vec3& b,float radius){const Vec3 d=b-a;const float n=length2(d);const float t=n>1e-8f?clampf(-dot(a,d)/n,0,1):0;return length2(a+d*t)<=radius*radius;}
 void clearGuns(ChristmasPlayer& p){p.cookieGun=p.cookieOwned=p.lootMask=p.gunHit=0;p.gunCooldown=p.gunReload=0;for(int i=0;i<3;i++)p.cookieMag[i]=p.cookieReserve[i]=0;p.gunFrom=p.gunTo={};}
 void resetLife(ChristmasPlayer& p){++p.life;p.status=CHRISTMAS_ALIVE;p.respawn=0;p.snowballs=CHRISTMAS_SNOW_START;p.throwReady=p.refillReady=0;p.rushLeft=p.rushCooldown=p.guardLeft=p.guardCooldown=p.guardHealth=p.guardPulse=p.snowAwardCooldown=0;p.pos=christmasCookieSpawn(p.id);clearGuns(p);}
+void respawnSiege(ChristmasState& s,ChristmasPlayer& p){
+    const int owned=p.cookieOwned,selected=p.cookieGun,loot=p.lootMask;
+    resetLife(p);++p.teleportSerial;
+    p.pos=s.isSanta(p.id)?christmasSantaGroundSpawn():christmasHouseSpawn(p.id);
+    if(s.isSanta(p.id)){s.santaHealth=CHRISTMAS_SANTA_HEALTH;s.sleighPos=s.renderSleigh=p.pos;s.sleighVel={};s.santaFreeze=s.blur=s.trapSlowLeft=0;}
+    else{
+        // Keep earned weapons and finite station claims; each life has a fresh
+        // combat supply, including a blaster if the cookie died before looting.
+        p.cookieOwned=owned?owned:1;p.cookieGun=selected;p.lootMask=loot;
+        if(!p.cookieGun)for(int i=0;i<3;++i)if(p.cookieOwned&(1<<i)){p.cookieGun=i+1;break;}
+        for(int i=0;i<3;++i)if(p.cookieOwned&(1<<i)){p.cookieMag[i]=christmasGun(i+1).capacity;p.cookieReserve[i]=christmasGun(i+1).reserve;}
+    }
+}
 void tickGun(ChristmasPlayer& p,float step){p.gunCooldown=std::max(0.f,p.gunCooldown-step);if(p.gunReload>0){p.gunReload=std::max(0.f,p.gunReload-step);if(p.gunReload<=0&&p.cookieGun>=1&&p.cookieGun<=3){const int gun=p.cookieGun-1,amount=std::min(std::max(0,christmasGun(p.cookieGun).capacity-p.cookieMag[gun]),p.cookieReserve[gun]);p.cookieMag[gun]+=amount;p.cookieReserve[gun]-=amount;}}}
 void flightTick(ChristmasState& s,float dt){
     s.flightTime+=dt;s.nextFlight-=dt;
@@ -69,7 +82,7 @@ bool ChristmasState::alive(int id)const{const auto* p=find(id);return p&&p->conn
 bool ChristmasState::escaped(int id)const{const auto* p=find(id);return p&&p->status==CHRISTMAS_ESCAPED;}
 int ChristmasState::connectedCount()const{return int(std::count_if(players.begin(),players.end(),[](const ChristmasPlayer& p){return p.connected;}));}
 int ChristmasState::remainingTurns()const{int n=phase==CHRISTMAS_PREPARATION||phase==CHRISTMAS_ACTIVE?1:0;for(const auto& p:players)if(p.connected&&!p.served)++n;return n;}
-int ChristmasState::liveCookies()const{int n=0;for(const auto& p:players)if(p.connected&&!isSanta(p.id)&&(p.status==CHRISTMAS_ALIVE||(stage==CHRISTMAS_HUNT&&p.status==CHRISTMAS_RESPAWNING)))++n;return n;}
+int ChristmasState::liveCookies()const{int n=0;for(const auto& p:players)if(p.connected&&!isSanta(p.id)&&(p.status==CHRISTMAS_ALIVE||(stage!=CHRISTMAS_KINGDOM&&p.status==CHRISTMAS_RESPAWNING)))++n;return n;}
 int ChristmasState::escapedCookies()const{int n=0;for(const auto& p:players)if(!isSanta(p.id)&&p.status==CHRISTMAS_ESCAPED)++n;return n;}
 void ChristmasState::reset(int e,unsigned randomSeed){*this=ChristmasState();epoch=e;seed=randomSeed?randomSeed:1;}
 bool ChristmasState::admit(int id,int previousLife){
@@ -122,6 +135,7 @@ void ChristmasState::beginNextTurn(){
         if(santaId<0){santaId=previousSanta;phase=CHRISTMAS_WAITING;phaseLeft=0;paused=true;return;}
     }
     if(cycle<=0)cycle=1;
+    dogs.clear();dogCharges=2;
     ++turn;++stageSerial;stage=CHRISTMAS_HUNT;prepLeft=0;roundWinner=-1;santaHealth=CHRISTMAS_SANTA_HEALTH;trapsMask=trapSpentMask=0;trapSlowLeft=0;
     phase=CHRISTMAS_PREPARATION;phaseLeft=CHRISTMAS_PREP_SECONDS;blur=snowHitPulse=santaFreeze=0;lastSnowHit=-1;balls.clear();marshmallows.clear();
     for(auto& p:players){p.progressMask=0;p.snowAwards=0;p.arrived=false;p.materials=p.houseSupplyMask=0;p.lastKillAward=-100;if(p.connected)resetLife(p);else{p.pos=christmasCookieSpawn(p.id);p.status=CHRISTMAS_ELIMINATED;p.respawn=0;clearGuns(p);}}
@@ -130,17 +144,17 @@ void ChristmasState::beginNextTurn(){
 }
 void ChristmasState::endTurn(int winningTeam){
     if((phase!=CHRISTMAS_ACTIVE&&phase!=CHRISTMAS_PREPARATION)||winningTeam< -1||winningTeam>1)return;
-    roundWinner=winningTeam;phase=CHRISTMAS_INTERMISSION;phaseLeft=CHRISTMAS_INTERVAL_SECONDS;prepLeft=0;blur=santaFreeze=0;balls.clear();marshmallows.clear();
+    dogs.clear();roundWinner=winningTeam;phase=CHRISTMAS_INTERMISSION;phaseLeft=CHRISTMAS_INTERVAL_SECONDS;prepLeft=0;blur=santaFreeze=0;balls.clear();marshmallows.clear();
     if(winningTeam==1){if(auto* santa=find(santaId))award(*santa,100);}
     else if(winningTeam==0)for(auto& p:players)if(p.connected&&!isSanta(p.id))award(p,50);
     ++event;
 }
-void ChristmasState::finish(){phase=CHRISTMAS_FINISHED;phaseLeft=0;prepLeft=0;paused=false;balls.clear();marshmallows.clear();blur=santaFreeze=0;winner=-1;int top=-1;for(const auto& p:players)if(p.connected){if(p.score>top){top=p.score;winner=p.id;}else if(p.score==top)winner=-1;}++event;}
-bool ChristmasState::disconnect(int id){auto* p=find(id);if(!p||!p->connected)return false;p->connected=false;p->departedTurn=turn;p->departedAt=clock;++event;if(isSanta(id))endTurn(0);else if(stage!=CHRISTMAS_HUNT&&liveCookies()==0)endTurn(escapedCookies()>0?0:1);paused=connectedCount()<2;return true;}
+void ChristmasState::finish(){dogs.clear();phase=CHRISTMAS_FINISHED;phaseLeft=0;prepLeft=0;paused=false;balls.clear();marshmallows.clear();blur=santaFreeze=0;winner=-1;int top=-1;for(const auto& p:players)if(p.connected){if(p.score>top){top=p.score;winner=p.id;}else if(p.score==top)winner=-1;}++event;}
+bool ChristmasState::disconnect(int id){auto* p=find(id);if(!p||!p->connected)return false;p->connected=false;p->departedTurn=turn;p->departedAt=clock;++event;if(isSanta(id))endTurn(0);else if(stage==CHRISTMAS_KINGDOM&&liveCookies()==0)endTurn(escapedCookies()>0?0:1);paused=connectedCount()<2;return true;}
 bool ChristmasState::pose(int id,const Vec3& position){auto* p=find(id);if(phase!=CHRISTMAS_ACTIVE||paused||!p||!p->connected||(isSanta(id)&&(stage==CHRISTMAS_HUNT||prepLeft>0))||p->status!=CHRISTMAS_ALIVE||!stageBounds(stage,position))return false;p->pos=position;if(isSanta(id)){sleighPos=renderSleigh=position;sleighVel={};}return true;}
 void ChristmasState::beginStage(int nextStage){
     if(phase!=CHRISTMAS_ACTIVE||prepLeft>0||phaseLeft>.0001f||nextStage!=stage+1||nextStage>CHRISTMAS_KINGDOM)return;
-    stage=nextStage;++stageSerial;balls.clear();marshmallows.clear();blur=snowHitPulse=santaFreeze=0;lastSnowHit=-1;
+    dogs.clear();dogCharges=0;stage=nextStage;++stageSerial;balls.clear();marshmallows.clear();blur=snowHitPulse=santaFreeze=0;lastSnowHit=-1;
     if(stage==CHRISTMAS_SIEGE){
         phaseLeft=CHRISTMAS_SIEGE_SECONDS;prepLeft=CHRISTMAS_PREP_SECONDS;
         for(auto& p:players){
@@ -151,16 +165,26 @@ void ChristmasState::beginStage(int nextStage){
         sleighPos=renderSleigh=christmasSantaGroundSpawn();sleighVel={};
     }else{
         phaseLeft=CHRISTMAS_KINGDOM_SECONDS;prepLeft=0;
-        for(auto& p:players){clearGuns(p);if(p.connected&&p.status==CHRISTMAS_ALIVE&&!isSanta(p.id))p.snowballs=CHRISTMAS_SNOW_MAX;}
+        for(auto& p:players){
+            // A death at the Siege deadline must not strand a player without
+            // a respawn in the no-respawn chase. Resolve that pending life now.
+            if(p.status==CHRISTMAS_RESPAWNING){if(p.connected)respawnSiege(*this,p);else{p.status=CHRISTMAS_ELIMINATED;p.respawn=0;}}
+            clearGuns(p);if(p.connected&&p.status==CHRISTMAS_ALIVE&&!isSanta(p.id))p.snowballs=CHRISTMAS_SNOW_MAX;
+        }
     }
     ++event;
 }
 bool ChristmasState::fatal(int victim,int killer){
     auto* p=find(victim);if(!fighting()||!p||!p->connected||p->status!=CHRISTMAS_ALIVE||(stage==CHRISTMAS_HUNT&&(isSanta(victim)||christmasHouseContains(p->pos))))return false;
-    p->status=stage==CHRISTMAS_HUNT?CHRISTMAS_RESPAWNING:CHRISTMAS_ELIMINATED;p->respawn=stage==CHRISTMAS_HUNT?CHRISTMAS_RESPAWN_SECONDS:0;p->rushLeft=p->guardLeft=p->guardHealth=0;++p->deaths;
-    if(isSanta(victim)){santaHealth=0;endTurn(0);return true;}
-    auto* attacker=find(killer);if(attacker&&attacker->connected&&killer==santaId&&clock-p->lastKillAward>=10){award(*attacker,10);++attacker->kills;p->lastKillAward=clock;}
-    ++event;if(stage!=CHRISTMAS_HUNT&&liveCookies()==0)endTurn(escapedCookies()>0?0:1);return true;
+    const bool respawns=stage!=CHRISTMAS_KINGDOM;
+    p->status=respawns?CHRISTMAS_RESPAWNING:CHRISTMAS_ELIMINATED;p->respawn=respawns?CHRISTMAS_RESPAWN_SECONDS:0;p->rushLeft=p->guardLeft=p->guardHealth=0;p->gunReload=0;++p->deaths;
+    auto* attacker=find(killer);
+    if(attacker&&attacker->connected&&killer!=victim&&isSanta(killer)!=isSanta(victim)&&
+       (stage==CHRISTMAS_SIEGE||clock-p->lastKillAward>=10)){
+        award(*attacker,isSanta(victim)?50:10);++attacker->kills;p->lastKillAward=clock;
+    }
+    if(isSanta(victim)){santaHealth=0;if(stage!=CHRISTMAS_SIEGE){endTurn(0);return true;}}
+    ++event;if(stage==CHRISTMAS_KINGDOM&&liveCookies()==0)endTurn(escapedCookies()>0?0:1);return true;
 }
 bool ChristmasState::damageSanta(float damage){if(!fighting()||stage==CHRISTMAS_HUNT||!alive(santaId)||!std::isfinite(damage)||damage<=0||damage>50000)return false;santaHealth=std::max(0.f,santaHealth-damage);++event;if(santaHealth<=0)fatal(santaId,-1);return true;}
 bool ChristmasState::throwSnow(int id,int request,const Vec3& origin,const Vec3& direction,const ChristmasLOS& los){
@@ -174,12 +198,28 @@ bool ChristmasState::refillSnow(int id){auto* p=find(id);if(!fighting()||!p||!al
 bool ChristmasState::useAbility(int id,int request,int kind){
     auto* p=find(id);
     if(!fighting()||!p||!alive(id)||isSanta(id)||(stage==CHRISTMAS_HUNT&&christmasHouseContains(p->pos))||request<=p->lastRequest||request>10000000)return false;
-    if(kind==2){if(p->rushCooldown>0)return false;p->rushLeft=CHRISTMAS_RUSH_SECONDS;p->rushCooldown=CHRISTMAS_RUSH_COOLDOWN;}
-    else if(kind==3){if(p->guardCooldown>0)return false;p->guardLeft=CHRISTMAS_GUARD_SECONDS;p->guardCooldown=CHRISTMAS_GUARD_COOLDOWN;p->guardHealth=CHRISTMAS_GUARD_HEALTH;p->guardPulse=0;}
+    if(kind==3){if(p->guardCooldown>0)return false;p->guardLeft=CHRISTMAS_GUARD_SECONDS;p->guardCooldown=CHRISTMAS_GUARD_COOLDOWN;p->guardHealth=CHRISTMAS_GUARD_HEALTH;p->guardPulse=0;}
     else return false;
     p->lastRequest=request;++event;return true;
 }
-float ChristmasState::moveScale(int id)const{const auto* p=find(id);if(!fighting()||!alive(id)||!p)return 1;if(isSanta(id))return santaFreeze>0?.35f:trapSlowLeft>0?.5f:1.f;return p->rushLeft>0?CHRISTMAS_RUSH_SPEED:1.f;}
+bool ChristmasState::throwDog(int id,int request,const Vec3& direction){
+    auto* owner=find(id);
+    if(!fighting()||stage!=CHRISTMAS_HUNT||!isSanta(id)||!alive(id)||!owner||dogCharges<=0||dogs.size()>=2||request<=owner->lastRequest||request>10000000||!finiteVec(direction)||std::fabs(length2(direction)-1)>.02f)return false;
+    const ChristmasPlayer* target=nullptr;float best=1e30f;
+    for(const auto& p:players)if(p.connected&&!isSanta(p.id)&&p.status==CHRISTMAS_ALIVE){
+        const Vec3 offset=p.pos-owner->pos;const float distance=length(offset);
+        const float score=distance*(1.4f-.4f*dot(normalize(offset),direction))+(dogReveals(p.id)?10000.f:0.f);
+        if(score<best){target=&p;best=score;}
+    }
+    if(!target)return false;
+    ChristmasDog dog;dog.id=3-dogCharges;dog.target=target->id;dog.life=target->life;dog.pos=owner->pos+Vec3(0,1.2f,0);dog.vel=direction*24+Vec3(0,4,0);dog.yaw=std::atan2(-direction.x,-direction.z);
+    dog.renderPos=dog.pos;dogs.push_back(dog);--dogCharges;owner->lastRequest=request;++event;return true;
+}
+bool ChristmasState::dogReveals(int id)const{
+    if(!fighting()||stage!=CHRISTMAS_HUNT||!alive(id))return false;
+    const auto* p=find(id);for(const auto& dog:dogs)if(dog.target==id&&dog.life==p->life&&dog.age<CHRISTMAS_DOG_SECONDS)return true;return false;
+}
+float ChristmasState::moveScale(int id)const{const auto* p=find(id);if(!fighting()||!alive(id)||!p)return 1;if(isSanta(id))return santaFreeze>0?.35f:trapSlowLeft>0?.5f:1.f;return stage==CHRISTMAS_HUNT?CHRISTMAS_RUSH_SPEED:1.f;}
 float ChristmasState::absorbGuard(int id,float damage){
     auto* p=find(id);if(!std::isfinite(damage)||damage<=0||!fighting()||!alive(id)||isSanta(id)||!p||p->guardLeft<=0||p->guardHealth<=0)return damage;
     const float absorbed=std::min(damage,p->guardHealth);p->guardHealth-=absorbed;p->guardPulse=.35f;
@@ -198,15 +238,18 @@ void ChristmasState::tick(float dt,const ChristmasLOS& los){
         const Vec3 previous=sleighPos;if(stage==CHRISTMAS_HUNT)flightTick(*this,step);
         if(phase==CHRISTMAS_PREPARATION){if(phaseLeft<=.0001f){phase=CHRISTMAS_ACTIVE;phaseLeft=CHRISTMAS_TURN_SECONDS;++event;}continue;}
         if(phase!=CHRISTMAS_ACTIVE)continue;
+        for(auto& dog:dogs)dog.age+=step;
+        const auto count=dogs.size();dogs.erase(std::remove_if(dogs.begin(),dogs.end(),[&](const auto& dog){const auto* target=find(dog.target);return dog.age>=CHRISTMAS_DOG_SECONDS||!target||!alive(dog.target)||target->life!=dog.life;}),dogs.end());if(dogs.size()!=count)++event;
         trapSlowLeft=std::max(0.f,trapSlowLeft-step);snowTick(*this,step,previous,los);
         for(auto& p:players){
-            if(!p.connected||isSanta(p.id))continue;
+            if(!p.connected)continue;
+            if(p.status==CHRISTMAS_RESPAWNING&&stage!=CHRISTMAS_KINGDOM){p.respawn=std::max(0.f,p.respawn-step);if(p.respawn<=.0001f){if(stage==CHRISTMAS_SIEGE)respawnSiege(*this,p);else resetLife(p);++event;}}
+            if(isSanta(p.id))continue;
             p.throwReady=std::max(0.f,p.throwReady-step);p.refillReady=std::max(0.f,p.refillReady-step);
             p.rushLeft=std::max(0.f,p.rushLeft-step);p.rushCooldown=std::max(0.f,p.rushCooldown-step);
             p.guardLeft=std::max(0.f,p.guardLeft-step);p.guardCooldown=std::max(0.f,p.guardCooldown-step);p.guardPulse=std::max(0.f,p.guardPulse-step);
             p.snowAwardCooldown=std::max(0.f,p.snowAwardCooldown-step);if(p.guardLeft<=0)p.guardHealth=0;
             const float beforeReload=p.gunReload;tickGun(p,step);if(beforeReload>0&&p.gunReload<=0)++event;
-            if(p.status==CHRISTMAS_RESPAWNING&&stage==CHRISTMAS_HUNT){p.respawn=std::max(0.f,p.respawn-step);if(p.respawn<=.0001f){resetLife(p);++event;}}
             if(p.status==CHRISTMAS_ALIVE){
                 if(stage==CHRISTMAS_HUNT){
                     for(int checkpoint=0;checkpoint<5;++checkpoint){const Vec3 d=p.pos-CHRISTMAS_SHELTERS[checkpoint];if(d.x*d.x+d.z*d.z<=49&&std::fabs(d.y)<=5&&!(p.progressMask&(1<<checkpoint))){p.progressMask|=1<<checkpoint;award(p,10);++event;}}
@@ -214,8 +257,8 @@ void ChristmasState::tick(float dt,const ChristmasLOS& los){
                 }else if(stage==CHRISTMAS_KINGDOM&&christmasHoneyLakeContains(p.pos)){p.status=CHRISTMAS_ESCAPED;++p.escapes;award(p,100);++event;}
             }
         }
-        if(stage!=CHRISTMAS_HUNT&&santaHealth<=0){fatal(santaId,-1);continue;}
-        if(stage!=CHRISTMAS_HUNT&&liveCookies()==0){endTurn(escapedCookies()>0?0:1);continue;}
+        if(stage==CHRISTMAS_KINGDOM&&santaHealth<=0){fatal(santaId,-1);continue;}
+        if(stage==CHRISTMAS_KINGDOM&&liveCookies()==0){endTurn(escapedCookies()>0?0:1);continue;}
         if(phaseLeft<=.0001f){
             if(stage<CHRISTMAS_KINGDOM)beginStage(stage+1);
             else {for(auto& p:players)if(p.connected&&!isSanta(p.id)&&p.status==CHRISTMAS_ALIVE){p.status=CHRISTMAS_ELIMINATED;++p.deaths;p.rushLeft=p.guardLeft=p.guardHealth=0;}endTurn(escapedCookies()>0?0:1);}
@@ -224,7 +267,7 @@ void ChristmasState::tick(float dt,const ChristmasLOS& los){
 }
 
 std::string christmasEncode(const ChristmasState& s){
-    std::ostringstream out;out<<std::fixed<<std::setprecision(3)<<"CX "<<s.epoch<<" 4 "<<s.seq<<' '<<s.phase<<' '<<s.turn<<' '<<s.santaId<<' '<<s.winner<<' '<<s.event<<' '
+    std::ostringstream out;out<<std::fixed<<std::setprecision(3)<<"CX "<<s.epoch<<" 5 "<<s.seq<<' '<<s.phase<<' '<<s.turn<<' '<<s.santaId<<' '<<s.winner<<' '<<s.event<<' '
         <<int(s.paused)<<' '<<int(s.started)<<' '<<s.clock<<' '<<s.phaseLeft<<' '<<s.blur<<' '<<s.snowHitPulse<<' '<<s.lastSnowHit<<' '<<s.santaFreeze<<' '
         <<s.stage<<' '<<s.stageSerial<<' '<<s.prepLeft<<' '<<s.santaHealth<<' '<<s.roundWinner<<' '<<s.cycle<<' '<<s.trapsMask<<' '<<s.trapSpentMask<<' '<<s.trapSlowLeft<<' '
         <<s.sleighPos.x<<' '<<s.sleighPos.y<<' '<<s.sleighPos.z<<' '<<s.sleighVel.x<<' '<<s.sleighVel.y<<' '<<s.sleighVel.z<<' '<<s.sleighYaw<<' '
@@ -235,6 +278,7 @@ std::string christmasEncode(const ChristmasState& s){
         <<' '<<p.lootMask<<' '<<p.gunCooldown<<' '<<p.gunReload<<' '<<p.gunShot<<' '<<p.gunHit<<' '<<p.gunFrom.x<<' '<<p.gunFrom.y<<' '<<p.gunFrom.z<<' '<<p.gunTo.x<<' '<<p.gunTo.y<<' '<<p.gunTo.z<<' '<<p.materials<<' '<<p.houseSupplyMask;
     out<<' '<<s.balls.size();for(const auto& b:s.balls)out<<' '<<b.id<<' '<<b.owner<<' '<<b.life<<' '<<b.pos.x<<' '<<b.pos.y<<' '<<b.pos.z<<' '<<b.vel.x<<' '<<b.vel.y<<' '<<b.vel.z<<' '<<b.age;
     out<<' '<<s.marshmallows.size();for(const auto& b:s.marshmallows)out<<' '<<b.id<<' '<<b.owner<<' '<<b.life<<' '<<b.stageSerial<<' '<<b.pos.x<<' '<<b.pos.y<<' '<<b.pos.z<<' '<<b.vel.x<<' '<<b.vel.y<<' '<<b.vel.z<<' '<<b.age;
+    out<<' '<<s.dogCharges<<' '<<s.dogs.size();for(const auto& dog:s.dogs)out<<' '<<dog.id<<' '<<dog.target<<' '<<dog.life<<' '<<dog.age<<' '<<dog.yaw<<' '<<dog.pos.x<<' '<<dog.pos.y<<' '<<dog.pos.z<<' '<<dog.vel.x<<' '<<dog.vel.y<<' '<<dog.vel.z;
     return out.str();
 }
 bool christmasDecode(const std::string& line,int epoch,ChristmasState& out){
@@ -243,7 +287,7 @@ bool christmasDecode(const std::string& line,int epoch,ChristmasState& out){
     if(!(in>>tag>>s.epoch>>version>>s.seq>>s.phase>>s.turn>>s.santaId>>s.winner>>s.event>>paused>>started>>s.clock>>s.phaseLeft>>s.blur>>s.snowHitPulse>>s.lastSnowHit>>s.santaFreeze
         >>s.stage>>s.stageSerial>>s.prepLeft>>s.santaHealth>>s.roundWinner>>s.cycle>>s.trapsMask>>s.trapSpentMask>>s.trapSlowLeft
         >>s.sleighPos.x>>s.sleighPos.y>>s.sleighPos.z>>s.sleighVel.x>>s.sleighVel.y>>s.sleighVel.z>>s.sleighYaw>>s.nextTurn>>count))return false;
-    if(tag!="CX"||s.epoch!=epoch||version!=4||s.seq<=0||s.seq>10000000||s.phase<CHRISTMAS_WAITING||s.phase>CHRISTMAS_FINISHED||s.turn<0||s.turn>100000||s.event<0||s.event>10000000||paused<0||paused>1||started<0||started>1||count<0||count>16||s.nextTurn<0||s.nextTurn>count)return false;
+    if(tag!="CX"||s.epoch!=epoch||version!=5||s.seq<=0||s.seq>10000000||s.phase<CHRISTMAS_WAITING||s.phase>CHRISTMAS_FINISHED||s.turn<0||s.turn>100000||s.event<0||s.event>10000000||paused<0||paused>1||started<0||started>1||count<0||count>16||s.nextTurn<0||s.nextTurn>count)return false;
     const auto bounded=[](float value,float maximum){return std::isfinite(value)&&value>=0&&value<=maximum+.01f;};
     if(s.stage<CHRISTMAS_HUNT||s.stage>CHRISTMAS_KINGDOM||s.stageSerial<0||s.stageSerial>1000000||s.cycle<0||s.cycle>100000||s.roundWinner< -1||s.roundWinner>1||s.trapsMask<0||s.trapsMask>3||s.trapSpentMask<0||s.trapSpentMask>3||!bounded(s.trapSlowLeft,3)||!bounded(s.prepLeft,CHRISTMAS_PREP_SECONDS)||!bounded(s.santaHealth,CHRISTMAS_SANTA_HEALTH))return false;
     if(!bounded(s.clock,36000000)||!bounded(s.phaseLeft,CHRISTMAS_TURN_SECONDS)||!bounded(s.blur,CHRISTMAS_MAX_BLUR)||!bounded(s.santaFreeze,CHRISTMAS_SNOW_FREEZE)||!bounded(s.snowHitPulse,1)||(s.stage==CHRISTMAS_HUNT?!flightBounds(s.sleighPos):!stageBounds(s.stage,s.sleighPos))||!finiteVec(s.sleighVel)||length(s.sleighVel)>28.01f||!std::isfinite(s.sleighYaw)||std::fabs(s.sleighYaw)>PI+.01f)return false;
@@ -268,7 +312,7 @@ bool christmasDecode(const std::string& line,int epoch,ChristmasState& out){
         const int reserveCaps[]={60,80,32};for(int gun=0;gun<3;gun++)if(p.cookieMag[gun]<0||p.cookieMag[gun]>christmasGun(gun+1).capacity||p.cookieReserve[gun]<0||p.cookieReserve[gun]>reserveCaps[gun])return false;
         for(int gun=0;gun<3;gun++)if(!(p.cookieOwned&(1<<gun))&&(p.cookieMag[gun]||p.cookieReserve[gun]))return false;
         if(p.gunReload>0&&p.cookieGun==0)return false;
-        if((s.stage!=CHRISTMAS_HUNT&&p.status==CHRISTMAS_RESPAWNING)||(s.stage==CHRISTMAS_KINGDOM&&(p.cookieGun||p.cookieOwned||p.gunReload>0)))return false;
+        if((s.stage==CHRISTMAS_KINGDOM&&p.status==CHRISTMAS_RESPAWNING)||(s.stage==CHRISTMAS_KINGDOM&&(p.cookieGun||p.cookieOwned||p.gunReload>0)))return false;
         p.connected=connected!=0;p.served=served!=0;p.arrived=arrived!=0;s.players.push_back(p);
     }
     for(int id:s.order)if(!s.find(id))return false;
@@ -286,11 +330,22 @@ bool christmasDecode(const std::string& line,int epoch,ChristmasState& out){
         ChristmasMarshmallow b;if(!(in>>b.id>>b.owner>>b.life>>b.stageSerial>>b.pos.x>>b.pos.y>>b.pos.z>>b.vel.x>>b.vel.y>>b.vel.z>>b.age))return false;
         const auto* p=s.find(b.owner);if(s.stage!=CHRISTMAS_SIEGE||b.id<=0||b.id>10000000||!projectiles.insert(b.id).second||!p||b.owner==s.santaId||b.life<=0||b.life>p->life||b.stageSerial!=s.stageSerial||!groundBounds(b.pos)||!finiteVec(b.vel)||length(b.vel)>60.01f||!bounded(b.age,4))return false;s.marshmallows.push_back(b);
     }
+    if(!(in>>s.dogCharges>>count)||s.dogCharges<0||s.dogCharges>2||count<0||count>2||count>2-s.dogCharges||(s.stage!=CHRISTMAS_HUNT&&(s.dogCharges||count)))return false;
+    std::set<int> dogIds;
+    for(int i=0;i<count;++i){ChristmasDog dog;
+        if(!(in>>dog.id>>dog.target>>dog.life>>dog.age>>dog.yaw>>dog.pos.x>>dog.pos.y>>dog.pos.z>>dog.vel.x>>dog.vel.y>>dog.vel.z))return false;
+        const auto* target=s.find(dog.target);
+        if(dog.id<1||dog.id>2-s.dogCharges||!dogIds.insert(dog.id).second||!target||dog.target==s.santaId||dog.life<=0||dog.life>target->life||!bounded(dog.age,CHRISTMAS_DOG_SECONDS)||!std::isfinite(dog.yaw)||std::fabs(dog.yaw)>PI+.01f||!groundBounds(dog.pos)||!finiteVec(dog.vel)||length(dog.vel)>85)return false;
+        dog.renderPos=dog.pos;
+        if(out.epoch==s.epoch&&out.turn==s.turn)for(const auto& old:out.dogs)if(old.id==dog.id){if(old.target!=dog.target||old.life!=dog.life)return false;dog.renderPos=old.renderPos;dog.age=std::max(dog.age,old.age);}
+        s.dogs.push_back(dog);
+    }
     if(in>>extra)return false;
     const bool same=out.epoch==epoch;
     int retiredPrefix=0;if(same&&s.cycle==out.cycle)for(int i=0;i<out.nextTurn&&i<int(out.order.size());++i){const auto* next=s.find(out.order[i]);const auto* previous=out.find(out.order[i]);if(!next||(previous&&next->admission!=previous->admission))++retiredPrefix;}
     if(same&&(s.seq<=out.seq||s.clock<out.clock-.01f||s.turn<out.turn||s.event<out.event||s.stageSerial<out.stageSerial||s.cycle<out.cycle||(s.cycle==out.cycle&&s.nextTurn<out.nextTurn-retiredPrefix)||(s.turn==out.turn&&s.stage<out.stage)))return false;
     if(same&&((s.turn==out.turn&&s.santaId!=out.santaId)||((s.turn>out.turn||s.stage!=out.stage)&&s.stageSerial<=out.stageSerial)||(s.cycle>out.cycle&&s.turn<=out.turn)))return false;
+    if(same&&s.turn==out.turn&&s.dogCharges>out.dogCharges)return false;
     if(same)for(const auto& p:s.players)if(const auto* previous=out.find(p.id)){
         if(p.admission<previous->admission||p.life<previous->life)return false;
         if(p.admission!=previous->admission){

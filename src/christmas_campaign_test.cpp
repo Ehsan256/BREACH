@@ -16,7 +16,7 @@ int runChristmasCampaignTests(Game& g){
         for(auto& p:g.pvpm.pl)p.protectUntil=0;g.spawnShield=0;
     };
     auto pose=[&](int id,Vec3 position){g.christmas.pose(id,position);if(auto* p=g.pvpm.find(id))p->pos=position;if(id==local)g.player.pos=position;};
-    auto tick=[&](float seconds){while(seconds>0){float step=std::min(.025f,seconds);g.christmas.tick(step,[&](const Vec3& a,const Vec3& b){return g.lineOfSight(a,b);});g.christmasCombatUpdate(step);g.christmasReconcile();seconds-=step;}};
+    auto tick=[&](float seconds){while(seconds>0){float step=std::min(.025f,seconds);g.christmas.tick(step,[&](const Vec3& a,const Vec3& b){return g.lineOfSight(a,b);});g.christmasReconcile();g.christmasCombatUpdate(step);seconds-=step;}};
     auto request=[&](int kind,int index,Vec3 direction=Vec3(0,0,1)){const auto* cp=g.christmas.find(local);std::ostringstream line;line<<"MI CG "<<g.christmas.epoch<<' '<<cp->life<<' '<<g.christmas.stageSerial<<' '<<cp->lastRequest+1<<' '<<kind<<' '<<index<<' '<<direction.x<<' '<<direction.y<<' '<<direction.z;g.christmasRequest(local,line.str());return line.str();};
     auto siege=[&](){g.christmas.phaseLeft=.01f;tick(.025f);};
     setup();g.player.health=g.pvpm.find(local)->health=73;const int life=g.christmas.find(local)->life;
@@ -33,29 +33,30 @@ int runChristmasCampaignTests(Game& g){
     check("a cookie bullet cannot damage Santa through an intact house wall",covered&&g.pvpm.find(santa)->health==1000);
     tick(.35f);pose(santa,{0,0,550});
     const auto first=request(0,0);const float firstHp=g.pvpm.find(santa)->health;g.christmasRequest(local,first);
-    check("a host-traced blaster bullet removes exactly twenty Santa health",firstHp==980&&g.pvpm.find(santa)->health==980);
-    const int mag=g.christmas.find(local)->cookieMag[0];request(0,0);check("cooldown rejects another shot before recovery",g.christmas.find(local)->cookieMag[0]==mag&&g.pvpm.find(santa)->health==980);
-    for(int hit=1;hit<49;++hit){tick(.35f);if(g.christmas.find(local)->cookieMag[0]==0){request(1,0);tick(1.51f);}request(0,0);}
-    check("forty-nine actual hits leave Santa alive on twenty health",g.pvpm.find(santa)->health==20&&g.christmas.phase==CHRISTMAS_ACTIVE);
+    check("a host-traced blaster bullet removes exactly sixty Santa health",firstHp==940&&g.pvpm.find(santa)->health==940);
+    const int mag=g.christmas.find(local)->cookieMag[0];request(0,0);check("cooldown rejects another shot before recovery",g.christmas.find(local)->cookieMag[0]==mag&&g.pvpm.find(santa)->health==940);
+    for(int hit=1;hit<16;++hit){tick(.35f);if(g.christmas.find(local)->cookieMag[0]==0){request(1,0);tick(1.51f);}request(0,0);}
+    check("sixteen actual hits leave Santa alive on forty health",g.pvpm.find(santa)->health==40&&g.christmas.phase==CHRISTMAS_ACTIVE);
     tick(.35f);if(g.christmas.find(local)->cookieMag[0]==0){request(1,0);tick(1.51f);}request(0,0);
-    check("fiftieth hit ends the siege with one cookie-team victory",g.pvpm.find(santa)->health==0&&g.christmas.roundWinner==0&&g.christmas.phase==CHRISTMAS_INTERMISSION);
+    check("seventeenth hit kills Santa for points without ending Siege",g.pvpm.find(santa)->health==0&&g.christmas.roundWinner==-1&&g.christmas.find(santa)->status==CHRISTMAS_RESPAWNING&&g.christmas.find(local)->kills==1);
     int killerId=0,victimId=0,method=0;bool headshot=false;
     const auto kill=pvpEncodeKill(local,santa,false,g.pvpm.epoch,1,true,CHRISTMAS_COOKIE_WEAPON);
     check("cookie gun final kill remains valid on the existing kill-feed wire",pvpDecodeKill(kill.c_str(),killerId,victimId,headshot,nullptr,nullptr,nullptr,&method)&&killerId==local&&victimId==santa&&method==CHRISTMAS_COOKIE_WEAPON);
-    check("victory freezes movement and combat",g.christmasMoveLocal(.025f)&&!g.pvpDamage(santa,local,22,false,{0,0,550},0));
-    const int completed=g.christmas.turn;tick(6.1f);check("the next round returns to Hunt with a different Santa",g.christmas.turn==completed+1&&g.christmas.stage==CHRISTMAS_HUNT&&g.christmas.santaId==local);
+    const int slainLife=g.christmas.find(santa)->life;tick(1.9f);
+    check("Santa remains dead during the respawn countdown",!g.pvpm.find(santa)->alive);
+    tick(.2f);check("Santa respawns outside while Siege keeps running",g.christmas.stage==CHRISTMAS_SIEGE&&g.christmas.find(santa)->life==slainLife+1&&g.pvpm.find(santa)->health==1000&&g.pvpm.find(santa)->alive&&length(g.pvpm.find(santa)->pos-christmasSantaGroundSpawn())<.01f);
 
     setup();siege();tick(8.1f);pose(local,{0,0,546});pose(santa,{0,0,550});for(auto& p:g.pvpm.pl)p.protectUntil=0;
     auto* cp=g.christmas.find(local);cp->arrived=true;cp->cookieOwned=7;cp->cookieGun=3;cp->cookieMag[2]=4;cp->cookieReserve[2]=12;
     request(0,0);check("marshmallow trigger creates a real projectile",g.christmas.marshmallows.size()==1&&g.pvpm.find(santa)->health==1000);tick(.2f);
-    check("swept marshmallow direct impact deals twenty damage exactly once",g.christmas.marshmallows.empty()&&g.pvpm.find(santa)->health==980);tick(.2f);check("spent projectile cannot hit again",g.pvpm.find(santa)->health==980);
+    check("swept marshmallow direct impact deals sixty damage exactly once",g.christmas.marshmallows.empty()&&g.pvpm.find(santa)->health==940);tick(.2f);check("spent projectile cannot hit again",g.pvpm.find(santa)->health==940);
     ChristmasMarshmallow highShot;highShot.id=g.christmas.nextBall++;highShot.owner=local;highShot.life=g.christmas.find(local)->life;highShot.stageSerial=g.christmas.stageSerial;highShot.pos={0,64.9f,550};highShot.vel={0,38,0};g.christmas.marshmallows.push_back(highShot);
     tick(.025f);ChristmasState afterHighShot;g.christmas.seq=std::max(1,g.christmas.seq+1);
     check("upward marshmallows expire at map bounds without invalidating campaign snapshots",g.christmas.marshmallows.empty()&&christmasDecode(christmasEncode(g.christmas),g.christmas.epoch,afterHighShot));
     cp=g.christmas.find(local);cp->cookieMag[1]=16;request(3,2);tick(1.11f);request(0,0);
-    check("repeater uses its own magazine and twenty-point damage path",cp->cookieMag[1]==15&&g.pvpm.find(santa)->health==960);
+    check("repeater uses its own magazine and sixty-point damage path",cp->cookieMag[1]==15&&g.pvpm.find(santa)->health==880);
     g.player.health=g.pvpm.find(local)->health=61;g.christmas.phaseLeft=.01f;tick(.025f);
-    check("siege timeout preserves both teams' health into the kingdom",g.christmas.stage==CHRISTMAS_KINGDOM&&g.player.health==61&&g.pvpm.find(santa)->health==960&&g.christmas.roundWinner==-1);
+    check("siege timeout preserves both teams' health into the kingdom",g.christmas.stage==CHRISTMAS_KINGDOM&&g.player.health==61&&g.pvpm.find(santa)->health==880&&g.christmas.roundWinner==-1);
     check("kingdom strips cookie firearms and gives Santa only a pistol",g.christmas.find(local)->cookieGun==0&&g.christmas.marshmallows.empty()&&g.christmasWeaponAllowed(santa,1)&&!g.christmasWeaponAllowed(santa,0)&&!g.christmasWeaponAllowed(local,1));
     check("wrong-stage powerful weapon reports cannot damage cookies",!g.pvpDamage(santa,local,999,false,{0,0,550},W_RPG)&&g.player.health==61);
     check("kingdom pistol has bounded twelve-point damage",g.pvpDamage(santa,local,999,false,{0,0,550},1)&&g.player.health==49);
@@ -63,7 +64,9 @@ int runChristmasCampaignTests(Game& g){
     check("honey lake escape wins and prevents subsequent damage",g.christmas.escaped(local)&&g.christmas.roundWinner==0&&!g.pvpDamage(santa,local,999,false,{0,0,950},1));
     setup();siege();tick(8.1f);pose(local,{0,0,546});for(auto& p:g.pvpm.pl)p.protectUntil=0;
     for(int i=0;i<5;++i)g.pvpDamage(santa,local,22,false,{0,0,550},0);
-    check("siege elimination has no respawn and awards Santa the round",g.christmas.find(local)->status==CHRISTMAS_ELIMINATED&&g.state==ST_DEAD&&g.christmas.roundWinner==1&&g.christmas.phase==CHRISTMAS_INTERMISSION);
+    check("cookie death preserves the active timed Siege",g.christmas.find(local)->status==CHRISTMAS_RESPAWNING&&g.state==ST_DEAD&&g.christmas.roundWinner==-1&&g.christmas.phase==CHRISTMAS_ACTIVE);
+    const int deadCookieLife=g.christmas.find(local)->life;tick(2.1f);
+    check("cookie respawns inside on a new synchronized life",g.christmas.find(local)->life==deadCookieLife+1&&g.state==ST_PLAY&&g.player.health==100&&christmasHouseContains(g.player.pos)&&g.christmas.find(local)->cookieMag[0]==10);
     for(float defenderX:{0.f,-7.f,7.f}){
         setup();siege();tick(8.1f);pose(local,{defenderX,0,550});g.pvpm.find(local)->protectUntil=100000;
         for(int i=0;i<600&&g.christmas.find(santa)->pos.z<542;++i){g.gameTime+=.05f;g.christmasGroundBots(.05f);tick(.05f);}

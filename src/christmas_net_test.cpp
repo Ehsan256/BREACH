@@ -41,7 +41,7 @@ int runChristmasNetTests(Game&){
     if(!h.net.host(port,false,map->id,"CHRISTMAS_HOST")){check("bind real UDP Christmas host",false);cleanup();return fail;}
     c.net.beginJoin(port,"127.0.0.1","CHRISTMAS_RED");
     DWORD until=GetTickCount()+1100;do{h.net.update(0);c.net.update(0);Sleep(2);}while((int)(until-GetTickCount())>0);
-    check("matching builds connect over actual localhost UDP",NET_PROTO==54&&c.net.status()==NET_READY&&h.net.peerCount()==2);
+    check("matching builds connect over actual localhost UDP",NET_PROTO==56&&c.net.status()==NET_READY&&h.net.peerCount()==2);
     if(c.net.status()!=NET_READY){cleanup();return fail;}
     const int hid=h.net.myId(),cid=c.net.myId();int oid=-1;bool lateJoined=false,clientLeft=false;
     h.net.configureSession(map->id,false,0,MODE_DEATHMATCH,PVP_CHRISTMAS,1,0,false,h.matchApplied);
@@ -110,7 +110,7 @@ int runChristmasNetTests(Game&){
     c.net.sendModeInput(snowRequest(2,snowLife-1));drain(180);
     check("an old life cannot throw into the new life",h.christmas.balls.empty()&&h.christmas.find(cid)->snowballs==stock-1);
     c.net.sendModeInput(snowRequest(3,snowLife,2));c.net.sendModeInput(snowRequest(4,snowLife,3));advance(.15f);
-    check("remote Q and E abilities replicate to host owner and observer",h.christmas.find(cid)->rushLeft>0&&c.christmas.find(cid)->rushLeft>0&&o.christmas.find(cid)->rushLeft>0&&h.christmas.find(cid)->guardHealth==45&&c.christmas.find(cid)->guardHealth==45&&o.christmas.find(cid)->guardHealth==45);
+    check("remote Q is disabled and E protection replicates to all peers",h.christmas.find(cid)->rushLeft==0&&c.christmas.find(cid)->rushLeft==0&&o.christmas.find(cid)->rushLeft==0&&h.christmas.find(cid)->guardHealth==45&&c.christmas.find(cid)->guardHealth==45&&o.christmas.find(cid)->guardHealth==45);
     const float cookieHealth=h.pvpm.find(cid)->health;
     const bool guarded=h.pvpDamage(hid,cid,30,false,h.christmas.sleighPos,0);advance(.15f);
     check("host shield absorption preserves the same health on all peers",guarded&&h.pvpm.find(cid)->health==cookieHealth&&c.player.health==cookieHealth&&h.christmas.find(cid)->guardHealth==15&&c.christmas.find(cid)->guardHealth==15&&o.christmas.find(cid)->guardHealth==15);
@@ -122,11 +122,23 @@ int runChristmasNetTests(Game&){
     check("shield break passes excess damage to host and client health consistently",breached&&h.pvpm.find(cid)->health==cookieHealth-25&&c.player.health==cookieHealth-25&&o.pvpm.find(cid)->health==cookieHealth-25&&c.christmas.find(cid)->guardHealth==0);
     c.net.sendModeInput(snowRequest(4,snowLife,3));c.net.sendModeInput(snowRequest(5,snowLife-1,3));c.net.sendModeInput(snowRequest(6,snowLife,3));drain(200);
     check("duplicate old-life and cooldown inputs cannot refill broken icing",h.christmas.find(cid)->guardHealth==0&&c.christmas.find(cid)->guardHealth==0&&h.christmas.find(cid)->lastRequest==6);
-    advance(4.1f);check("ability durations end while their cooldowns remain shared",h.christmas.find(cid)->rushLeft==0&&c.christmas.find(cid)->rushLeft==0&&o.christmas.find(cid)->guardLeft==0&&c.christmas.find(cid)->rushCooldown>0&&o.christmas.find(cid)->guardCooldown>0);
+    advance(4.1f);check("ability durations end while their cooldowns remain shared",h.christmas.find(cid)->rushLeft==0&&c.christmas.find(cid)->rushLeft==0&&o.christmas.find(cid)->guardLeft==0&&c.christmas.moveScale(cid)==CHRISTMAS_RUSH_SPEED&&o.christmas.find(cid)->guardCooldown>0);
     auto forged=h.christmas;forged.seq+=500;forged.players[0].score+=500;
     for(const auto& p:christmasPackets(forged))c.net.sendModeInput(p);drain(220);
     check("clients cannot publish Christmas state or forge score",h.christmas.find(forged.players[0].id)->score!=forged.players[0].score);
     const int beforeEscapeScore=h.christmas.find(cid)->score;
+    // G uses the same authenticated mode input and replicated campaign state.
+    const auto dogRequest=[&](int id,int request){const auto* role=h.christmas.find(id);return "MI CS "+std::to_string(h.pvpm.epoch)+" "+std::to_string(role->life)+" "+std::to_string(h.christmas.stageSerial)+" "+std::to_string(request)+" 7 0 0 1";};
+    c.net.sendModeInput(dogRequest(cid,h.christmas.find(cid)->lastRequest+1));advance(.1f);
+    check("a cookie cannot spend Santa's tracker dogs",h.christmas.dogCharges==2&&h.christmas.dogs.empty());
+    h.pressed['G']=true;h.christmasControls(.025f);h.pressed['G']=false;advance(.15f);
+    check("G launches one dog and replicates its target to both clients",h.christmas.dogCharges==1&&c.christmas.dogCharges==1&&o.christmas.dogCharges==1&&h.christmas.dogs.size()==1&&c.christmas.dogs.size()==1&&o.christmas.dogs.size()==1&&h.christmas.dogs[0].target==c.christmas.dogs[0].target);
+    h.christmasRequest(hid,dogRequest(hid,h.christmas.find(hid)->lastRequest));
+    check("replayed dog input cannot create a second tracker",h.christmas.dogCharges==1&&h.christmas.dogs.size()==1);
+    h.pressed['G']=true;h.christmasControls(.025f);h.pressed['G']=false;advance(.15f);
+    check("second G uses the final dog on all peers",h.christmas.dogCharges==0&&c.christmas.dogCharges==0&&o.christmas.dogCharges==0&&h.christmas.dogs.size()==2);
+    advance(5.1f);
+    check("both tracking reveals expire on host owner and observer",h.christmas.dogs.empty()&&c.christmas.dogs.empty()&&o.christmas.dogs.empty()&&!h.christmas.dogReveals(cid)&&h.christmas.dogCharges==0);
     c.player.pos=christmasStretchZ({0,0,420});c.player.vel={};c.netPushLocal();
     // Owner movement is sent at 20 Hz. Keep advancing gameplay after the
     // pose arrives: a transport-only dt=0 drain cannot award an escape.
@@ -176,16 +188,16 @@ int runChristmasNetTests(Game&){
     const Vec3 cookieOrigin=h.christmas.find(cid)->pos+Vec3(0,1.4f,0),santaTarget=h.christmas.find(hid)->pos+Vec3(0,1.1f,0);
     const auto firstCookieShot=gunRequest(0,0,normalize(santaTarget-cookieOrigin));c.net.sendModeInput(firstCookieShot);advance(.15f);
     logLine("[christmasnet] siege shot health=%.1f/%.1f/%.1f state=%.1f mag=%d hit=%d cookie=(%.2f,%.2f,%.2f) Santa=(%.2f,%.2f,%.2f)",h.player.health,c.pvpm.find(hid)->health,o.pvpm.find(hid)->health,h.christmas.santaHealth,h.christmas.find(cid)->cookieMag[0],h.christmas.find(cid)->gunHit,cookieOrigin.x,cookieOrigin.y,cookieOrigin.z,santaTarget.x,santaTarget.y,santaTarget.z);
-    check("a real remote cookie blaster hit deals exactly twenty Santa health everywhere",h.player.health==980&&c.pvpm.find(hid)->health==980&&o.pvpm.find(hid)->health==980&&h.christmas.santaHealth==980&&c.christmas.santaHealth==980&&h.christmas.find(cid)->cookieMag[0]==9&&c.christmas.find(cid)->cookieMag[0]==9);
+    check("a real remote cookie blaster hit deals exactly sixty Santa health everywhere",h.player.health==940&&c.pvpm.find(hid)->health==940&&o.pvpm.find(hid)->health==940&&h.christmas.santaHealth==940&&c.christmas.santaHealth==940&&h.christmas.find(cid)->cookieMag[0]==9&&c.christmas.find(cid)->cookieMag[0]==9);
     c.net.sendModeInput(firstCookieShot);advance(.4f);
-    check("reliable replay cannot duplicate a cookie bullet after its cooldown",h.player.health==980&&h.christmas.find(cid)->cookieMag[0]==9);
+    check("reliable replay cannot duplicate a cookie bullet after its cooldown",h.player.health==940&&h.christmas.find(cid)->cookieMag[0]==9);
     const int siegeSerial=h.christmas.stageSerial;const Vec3 kingdomStart=c.player.pos;
     h.christmas.phaseLeft=.025f;advance(.05f);
     for(int i=0;i<20&&(c.christmas.stage!=CHRISTMAS_KINGDOM||o.christmas.stage!=CHRISTMAS_KINGDOM);i++)advance(.05f);
-    check("kingdom opens on every peer without healing or respawning living players",h.christmas.stage==CHRISTMAS_KINGDOM&&c.christmas.stage==CHRISTMAS_KINGDOM&&o.christmas.stage==CHRISTMAS_KINGDOM&&h.player.health==980&&c.player.health==preservedHealth&&h.christmas.find(cid)->life==preservedLife&&length(c.player.pos-kingdomStart)<1&&h.christmas.find(cid)->teleportSerial==1);
+    check("kingdom opens on every peer without healing or respawning living players",h.christmas.stage==CHRISTMAS_KINGDOM&&c.christmas.stage==CHRISTMAS_KINGDOM&&o.christmas.stage==CHRISTMAS_KINGDOM&&h.player.health==940&&c.player.health==preservedHealth&&h.christmas.find(cid)->life==preservedLife&&length(c.player.pos-kingdomStart)<1&&h.christmas.find(cid)->teleportSerial==1);
     check("kingdom removes cookie guns and restricts grounded Santa to his basic pistol",h.christmas.find(cid)->cookieOwned==0&&c.christmas.find(cid)->cookieOwned==0&&o.christmas.find(cid)->cookieOwned==0&&h.christmas.find(cid)->snowballs==8&&h.christmasWeaponAllowed(hid,1)&&!h.christmasWeaponAllowed(hid,0)&&!h.christmasWeaponAllowed(hid,W_RPG));
     c.net.sendModeInput(gunRequest(0,0,{0,0,1},siegeSerial));c.net.sendModeInput(gunRequest(2,0));advance(.15f);
-    check("old-stage firing and kingdom pickup requests cannot restore cookie firearms",h.player.health==980&&h.christmas.find(cid)->cookieOwned==0&&h.christmas.marshmallows.empty());
+    check("old-stage firing and kingdom pickup requests cannot restore cookie firearms",h.player.health==940&&h.christmas.find(cid)->cookieOwned==0&&h.christmas.marshmallows.empty());
     for(int i=0;i<40&&(!c.christmasStructures.ready||!o.christmasStructures.ready);++i)advance(.05f);
     check("kingdom geometry baseline is applied before the lake movement fixture",c.christmasStructures.ready&&o.christmasStructures.ready);
     c.player.pos={0,0,960};c.player.vel={};c.netPushLocal();advance(.3f);

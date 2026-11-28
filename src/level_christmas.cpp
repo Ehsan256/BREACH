@@ -22,6 +22,7 @@ const std::vector<Vec3>& authoredSnowPiles(){
     return p;
 }}
 int christmasMapId(){return 30;}
+int cookieLandMapId(){return 31;}
 const std::vector<int>& christmasPortalColliders(){return portalColliders;}
 const std::vector<Vec3>& christmasKingdomRoute(){
     static const std::vector<Vec3> route={{0,0,558},{0,0,572},{0,0,600},{-23,0,633},{-23,0,662},{25,0,672},{25,0,703},{25,0,738},{-23,0,784},{-23,0,819},{-23,0,850},{24,0,864},{24,0,906},{0,0,954}};
@@ -439,12 +440,16 @@ void houseDefenses(LevelKit& k){
         k.torus(MAT_WHITE,Mat4::translation({0,2.7f,439.78f})*Mat4::rotationX(PI*.5f),1.55f,.12f,{1.6f,.69f,.12f},32,6);
         for(int i=0;i<8;i++){float a=i*PI*.25f;k.box(MAT_WHITE,{std::sin(a)*1.55f,2.7f+std::cos(a)*1.55f,439.76f},{.18f,.18f,.04f},warm,false);}
     }
-    const Vec3 defenses[]={{0,0,415.3f},{-11.45f,0,424.6f},{11.45f,0,424.6f}};
+    const Vec3 defenses[]={{0,0,414.1f},{-11.45f,0,424.6f},{11.45f,0,424.6f}};
     for(int point=0;point<3;point++){ChristmasStructureCapture barrier(k,false,CHS_BARRICADE,point);const Vec3 c=defenses[point];
-        for(int row=0;row<3;row++)k.box(MAT_WOOD_PLANKS,c+Vec3(0,.55f+row*.83f,0),point==0?Vec3(5.5f,.65f,.28f):Vec3(.28f,.65f,4.6f),{.64f,.38f,.18f},false,2);
-        const Vec3 size=point==0?Vec3(5.5f,2.8f,.28f):Vec3(.28f,2.8f,4.6f);
-        k.addCol(c+Vec3(0,1.4f,0)-size*.5f,c+Vec3(0,1.4f,0)+size*.5f);k.col.back().mat=MAT_WOOD_PLANKS;
-        for(int sign:{-1,1})k.box(MAT_PAINTED_METAL,c+(point==0?Vec3(sign*1.95f,1.4f,-.16f):Vec3(sign*.16f,1.4f,1.55f)),point==0?Vec3(.14f,2.8f,.09f):Vec3(.09f,2.8f,.14f),{.25f,.18f,.12f},false);
+        // Front panels overlap the doorway jambs in the wall plane. The old
+        // narrow fence sat inside the room with walkable gaps around both ends.
+        const float height=point==0?4.8f:2.8f,width=point==0?6.6f:4.6f,thickness=.40f;
+        const int rows=point==0?8:5;
+        for(int row=0;row<rows;row++)k.box(MAT_WOOD_PLANKS,c+Vec3(0,(row+.5f)*height/rows,0),point==0?Vec3(width,height/rows,thickness):Vec3(thickness,height/rows,width),{.64f,.38f,.18f},false,2);
+        const Vec3 size=point==0?Vec3(width,height,thickness):Vec3(thickness,height,width);
+        k.addCol(c+Vec3(0,height*.5f,0)-size*.5f,c+Vec3(0,height*.5f,0)+size*.5f);k.col.back().mat=MAT_WOOD_PLANKS;
+        for(int sign:{-1,1})k.box(MAT_PAINTED_METAL,c+(point==0?Vec3(sign*2.6f,height*.5f,-.23f):Vec3(sign*.23f,height*.5f,1.55f)),point==0?Vec3(.14f,height,.09f):Vec3(.09f,height,.14f),{.25f,.18f,.12f},false);
     }
     const Vec3 supplies[]={{-7,0,549/CHRISTMAS_Z_SCALE},{7,0,556/CHRISTMAS_Z_SCALE},{-5,0,565/CHRISTMAS_Z_SCALE}};
     for(int i=0;i<3;i++){auto p=supplies[i];k.crate(p+Vec3(0,.45f,0),.9f,.08f*i,true);k.box(MAT_WHITE,p+Vec3(0,.96f,0),{.55f,.08f,.7f},{.25f,.95f,.65f},false);for(int j=0;j<4;j++)k.box(MAT_WOOD_PLANKS,p+Vec3(.08f*j,1.05f+j*.08f,0),{1.1f,.06f,.23f},wood,false);}
@@ -729,5 +734,56 @@ void christmasDefine(MapDef& d){
     PvpRules r;r.christmasAuthored=true;r.modeMask=1u<<PVP_CHRISTMAS;r.timeLimit[PVP_CHRISTMAS]=0;r.scoreLimit[PVP_CHRISTMAS]=0;
     r.protectTime=2;r.respawnDelay=2;r.losRange=60;r.dangerRadius=5;
     for(auto& p:d.ffaSpawns){r.ffa.push_back({p,PI});r.team[0].push_back({p,PI});r.team[1].push_back({p,PI});}
+    r.fallback=r.ffa;pvpRegisterRules(d.id,r);
+}
+
+void buildCookieLandLayout(LevelKit& k){
+    // Reuse the actual golden realm, without the winter journey, house,
+    // campaign gates or destructible siege state. This layout is also tested
+    // without a renderer so every spawn can be checked against real geometry.
+    christmasStructureLayoutReset();christmasMountainsReset();portalColliders.clear();
+    k.rngState=0xDEC251u;
+    kingdom(k);
+    // Seal the former campaign entrance with a visible biscuit wall.
+    k.box(MAT_SAND,{0,7,442},{300,14,2},{.69f,.37f,.12f},true,3);
+    k.box(MAT_WHITE,{0,14.2f,442},{300,.6f,2.4f},{.95f,.85f,.64f},false,3);
+    k.addCol({-153,-2,440},{153,60,443});
+    for(auto& mesh:k.mb)for(auto& v:mesh.vertices){v.pos=christmasStretchZ(v.pos);v.normal.z/=CHRISTMAS_Z_SCALE;v.normal=normalize(v.normal);}
+    for(auto& v:k.glowMb.vertices){v.pos=christmasStretchZ(v.pos);v.normal.z/=CHRISTMAS_Z_SCALE;v.normal=normalize(v.normal);}
+    for(auto& c:k.col){c.mn=christmasStretchZ(c.mn);c.mx=christmasStretchZ(c.mx);}
+    for(auto& lamp:k.lamps)lamp.pos=christmasStretchZ(lamp.pos);
+    for(auto& r:k.ramps){r.pos=christmasStretchZ(r.pos);r.size.z*=CHRISTMAS_Z_SCALE;}
+    surfZonesReset();surfZoneAdd(0,christmasZ(628.5f),296,christmasZ(373),MAT_SAND);
+}
+
+void buildCookieLandLevel(Game& g){
+    LevelKit k(g.colliders,g.lamps,g.ramps);
+    buildCookieLandLayout(k);
+    k.finish(g.levelMeshes);k.finishGlow(g.glowMesh);
+}
+
+const std::vector<Vec3>& cookieLandSpawns(){
+    static const std::vector<Vec3> spawns=[](){std::vector<Vec3> out;
+    for(int i=0;i<6;i++){
+        const float z=490+i*39.f,side=i%2?1.f:-1.f;
+        // Both ends of each castle and its opposite covered garden form
+        // separated spawn pockets; all use the normal enemy-aware selector.
+        const Vec3 pockets[]={{side*46,0,z-14},{side*46,0,z+14},{-side*85,0,z-6},{-side*85,0,z+18}};
+        for(const auto& p:pockets)out.push_back(christmasStretchZ(p));
+    }
+    return out;}();return spawns;
+}
+
+void cookieLandDefine(MapDef& d){
+    d.key="cookie_land";d.name="MAGICAL COOKIE LAND";d.build=buildCookieLandLevel;
+    d.bounds={-148,christmasZ(443),148,christmasZ(815)};d.modes=MM_FFA|MM_PRACTICE;
+    d.light={{.34f,.23f,.095f},.0042f,normalize(Vec3(-.35f,.79f,-.42f)),{1.15f,.82f,.39f},{.24f,.19f,.105f},0,false,6,1.f,19,1.2f};
+    d.meta={"amb_highrise_wind_height","thumb_cookie_land","Evolution among biscuit castles, candy gardens and the golden honey lake.","cookie|candy|evolution|arena"};
+    PvpRules r;r.modeMask=1u<<PVP_EVOLUTION;r.protectTime=2;r.respawnDelay=2;r.dangerRadius=16;r.losRange=100;
+    d.ffaSpawns=cookieLandSpawns();
+    for(const auto& p:d.ffaSpawns){r.ffa.push_back({p,p.x<0?-PI*.5f:PI*.5f});(p.x<0?d.teamA:d.teamB).push_back(p);}
+    d.playerSpawn=d.ffaSpawns[12];
+    for(int i=0;i<9;i++)d.lanSpawns[i]=d.ffaSpawns[(i*7)%d.ffaSpawns.size()];
+    for(const auto& s:r.ffa)r.team[s.pos.x<0?0:1].push_back(s);
     r.fallback=r.ffa;pvpRegisterRules(d.id,r);
 }
