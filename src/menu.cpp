@@ -23,6 +23,7 @@ int menuJuggernautMap() {
     return 0;
 }
 static bool menuRiotMapAllowed(int map,int mode,int pvp) {
+    if(map==cookieLandMapId())return mode==MODE_PRACTICE||(mode==MODE_DEATHMATCH&&pvp==PVP_EVOLUTION);
     return (map!=christmasMapId()||mode==MODE_PRACTICE||(mode==MODE_DEATHMATCH&&pvp==PVP_CHRISTMAS)) && (map!=rocketRiotMapId()||mode==MODE_PRACTICE||(mode==MODE_DEATHMATCH&&pvp==PVP_ROCKET_RIOT)) && (map!=knockoutMapId()||mode==MODE_PRACTICE||(mode==MODE_DEATHMATCH&&pvp==PVP_KNOCKOUT));
 }
 

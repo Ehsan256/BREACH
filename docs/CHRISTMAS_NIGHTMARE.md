@@ -4,6 +4,21 @@ Select **Play / Game Mode / Christmas Nightmare**, or host it in the LAN lobby.
 All peers need the same rebuilt version. Builds bundle the map, original
 character and weapon meshes, texture atlas and twenty audio clips.
 
+## Cookie Land in Evolution
+
+Select **Evolution / Map / MAGICAL COOKIE LAND** for the standalone golden
+realm. It reuses the actual biscuit castles, candy gardens, bridges and honey
+lake, with 24 free-for-all spawn pockets and normal Evolution rules. The winter
+journey, phase gates and Christmas objectives are absent. Practice also offers
+this map. LAN hosts and clients need the same updated build (protocol 57).
+
+`tools/test-cookie-land.ps1` checks the production geometry without launching
+the renderer: all 8 checks pass, covering spawn clearance, spacing, walkable
+connectivity, perimeter collision, valid mesh indices and clean rebuilds.
+Changed game sources and menu regressions pass syntax checks. The new menu
+regressions, rendered gameplay and LAN matches have not been run for this map;
+no full game rebuild was performed for this addition.
+
 ## The three-stage round
 
 | Stage | Duration | Cookies | Santa |
