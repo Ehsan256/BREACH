@@ -46,7 +46,14 @@ bool Game::christmasRequest(int sender,const std::string& line){
     std::istringstream in(line);std::string mi,cs,extra;int ep,life,stage,request,kind;Vec3 direction;
     if(!(in>>mi>>cs>>ep>>life>>stage>>request>>kind>>direction.x>>direction.y>>direction.z)||in>>extra||ep!=pvpm.epoch||stage!=christmas.stageSerial)return true;
     const auto* cp=christmas.find(sender);const auto* body=pvpm.find(sender);
-    if(!cp||!body||!cp->connected||cp->life!=life||body->life!=life||!body->alive||!christmas.alive(sender)||christmas.isSanta(sender)||request<=cp->lastRequest||request>10000000)return true;
+    if(!cp||!body||!cp->connected||cp->life!=life||body->life!=life||!body->alive||!christmas.alive(sender)||request<=cp->lastRequest||request>10000000)return true;
+    if(christmas.isSanta(sender)){
+        if(kind==7&&christmas.throwDog(sender,request,direction)){
+            christmasRt.throwAnim=.45f;audio.playAt(SND_WHIZ,cp->pos,cameraPos(),cameraRight(),.5f);
+        }
+        if(auto* current=christmas.find(sender))current->lastRequest=std::max(current->lastRequest,request);
+        return true;
+    }
     auto los=[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);};
     if(kind==0&&cp->cookieGun==0)christmas.throwSnow(sender,request,cp->pos+Vec3(0,1.4f,0),direction,los);
     else if(kind==1&&request>cp->lastRequest&&request<=10000000&&snowPile(cp->pos)){
@@ -72,14 +79,14 @@ void Game::christmasControls(float dt){
     if(net.active()&&!net.isHost()&&!christmasStructures.ready){christmasRt.refillHold=0;wpnMenuOpen=false;return;}
     if(!net.active()||net.isHost())christmas.pose(pvpLocalId(),player.pos);
     christmasCombatControls(dt);
-    const auto* cp=christmas.find(pvpLocalId());if(!cp||christmas.phase!=CHRISTMAS_ACTIVE||christmas.paused||state!=ST_PLAY||cp->status!=CHRISTMAS_ALIVE||christmasSanta())return;
+    const auto* cp=christmas.find(pvpLocalId());if(!cp||christmas.phase!=CHRISTMAS_ACTIVE||christmas.paused||state!=ST_PLAY||cp->status!=CHRISTMAS_ALIVE)return;
     auto submit=[&](int kind){
         const Vec3 direction=cameraForward();char line[180];
         snprintf(line,sizeof line,"MI CS %d %d %d %d %d %.6f %.6f %.6f",pvpm.epoch,cp->life,christmas.stageSerial,++christmasRt.request,kind,direction.x,direction.y,direction.z);
         if(net.active()&&!net.isHost())net.sendModeInput(line);else christmasRequest(pvpLocalId(),line);
     };
+    if(christmasSanta()){if(pressed['G']&&christmas.stage==CHRISTMAS_HUNT&&christmas.dogCharges>0)submit(7);return;}
     if(mousePressed[0]&&christmas.stage!=CHRISTMAS_SIEGE&&cp->cookieGun==0&&cp->snowballs>0&&cp->throwReady<=0){submit(0);christmasRt.throwAnim=.45f;audio.play(SND_WHIZ,.45f);}
-    if(pressed['Q']&&cp->rushCooldown<=0)submit(2);
     if(pressed['E']&&cp->guardCooldown<=0)submit(3);
     if(pressed['F']&&!christmasHousePrompt(cp->id).empty())submit(6);
     if(keys['F']&&snowPile(player.pos)&&length(player.vel)<1.5f){
@@ -211,7 +218,6 @@ void Game::christmasBots(float dt){
         Vec3 delta=target-cp.pos;delta.y=0;
         if(length(delta)<1.2f&&size_t(way)+1<route.size()){const bool shelter=way>=2&&way<=14&&way%3==2;++way;if(shelter){wait=1.8f;christmas.refillSnow(cp.id);}continue;}
         const Vec3 dir=length2(delta)>.01f?normalize(delta):Vec3();
-        if(length(delta)>18&&cp.rushCooldown<=0)christmas.useAbility(cp.id,cp.lastRequest+1,2);
         if(cp.guardCooldown<=0&&length(christmas.sleighPos-cp.pos)<60&&lineOfSight(christmas.sleighPos,cp.pos+Vec3(0,1,0)))christmas.useAbility(cp.id,cp.lastRequest+1,3);
         Vec3 pos=cp.pos;moveCircle(pos,.36f,dir*std::min(length(delta),7.8f*christmas.moveScale(cp.id)*dt),1.8f);
         if(length2(pos-cp.pos)<.01f*dt*dt){Vec3 side{-dir.z,0,dir.x};if(cp.id%2)side=side*-1;moveCircle(pos,.36f,side*(7.f*dt),1.8f);}
@@ -256,6 +262,7 @@ void Game::christmasUpdate(float dt){
     christmasRt.announcement=std::max(0.f,christmasRt.announcement-dt);
     if(net.active()&&!net.isHost()){
         christmas.receivedAge+=dt;
+        if(!christmas.paused)for(auto& dog:christmas.dogs){dog.age=std::min(CHRISTMAS_DOG_SECONDS,dog.age+dt);dog.renderPos=lerp(dog.renderPos,dog.pos,1-std::exp(-dt*20));}
         christmas.renderSleigh=lerp(christmas.renderSleigh,christmas.sleighPos+christmas.sleighVel*std::min(.08f,christmas.receivedAge),1-std::exp(-dt*18));
         if(!christmas.paused){christmas.blur=std::max(0.f,christmas.blur-dt);christmas.santaFreeze=std::max(0.f,christmas.santaFreeze-dt);}
         if(christmas.fighting())for(auto& cp:christmas.players){cp.rushLeft=std::max(0.f,cp.rushLeft-dt);cp.rushCooldown=std::max(0.f,cp.rushCooldown-dt);cp.guardLeft=std::max(0.f,cp.guardLeft-dt);cp.guardCooldown=std::max(0.f,cp.guardCooldown-dt);cp.guardPulse=std::max(0.f,cp.guardPulse-dt);if(cp.guardLeft<=0)cp.guardHealth=0;}
@@ -290,9 +297,33 @@ void Game::christmasUpdate(float dt){
     }
     for(auto it=net.evModeIn.begin();it!=net.evModeIn.end();)if(christmasRequest(it->player,it->line))it=net.evModeIn.erase(it);else ++it;
     christmasSiegeWorldUpdate(dt);christmasBots(dt);christmasCombatUpdate(dt);const int event=christmas.event;
+    // Two bounded host-owned trackers use the same world collision as players.
+    // The initial throw falls from the sleigh; grounded dogs steer around cover.
+    if(christmas.fighting())for(auto& dog:christmas.dogs){
+        const auto* target=christmas.find(dog.target);if(!target||!christmas.alive(dog.target)||target->life!=dog.life)continue;
+        const int steps=std::max(1,int(std::ceil(dt/.025f)));const float step=dt/steps;
+        for(int i=0;i<steps;++i){
+            Vec3 toward=target->pos-dog.pos;toward.y=0;const float distance=length(toward);if(distance>.02f)toward=toward/distance;
+            const float floor=groundHeightAt(dog.pos.x,dog.pos.z,.23f,dog.pos.y,.25f);
+            if(dog.pos.y>floor+.08f){
+                dog.vel.x=lerpf(dog.vel.x,toward.x*24,step*3);dog.vel.z=lerpf(dog.vel.z,toward.z*24,step*3);dog.vel.y=std::max(-60.f,dog.vel.y-38*step);
+                const Vec3 delta=dog.vel*step;float hit=length(delta);Vec3 normal;
+                if(hit>.001f&&rayBallistic(dog.pos+Vec3(0,.3f,0),delta/hit,hit,hit,normal)){dog.pos+=normalize(delta)*std::max(0.f,hit-.03f);dog.vel={};}
+                else dog.pos+=delta;
+                const float ground=groundHeightAt(dog.pos.x,dog.pos.z,.23f,dog.pos.y,.3f);if(dog.pos.y<ground){dog.pos.y=ground;dog.vel={};}
+            }else{
+                dog.pos.y=floor;dog.vel={};Vec3 best=dog.pos;float progress=-1e20f;
+                for(float angle:{0.f,.65f,-.65f,1.3f,-1.3f}){Vec3 dir=Mat4::rotationY(angle).transformDir(toward),trial=dog.pos;moveCircle(trial,.23f,dir*std::min(std::max(0.f,distance-.8f),20.f*step),1.5f,.3f);const float gain=dot(trial-dog.pos,toward);if(gain>progress){progress=gain;best=trial;}}
+                dog.pos=best;dog.pos.y=groundHeightAt(best.x,best.z,.23f,best.y,.3f);
+            }
+            if(distance>.02f)dog.yaw=std::atan2(-toward.x,-toward.z);
+            dog.pos.x=clampf(dog.pos.x,-CHRISTMAS_WORLD_HALF_X,CHRISTMAS_WORLD_HALF_X);dog.pos.z=clampf(dog.pos.z,-CHRISTMAS_WORLD_HALF_Z,CHRISTMAS_HOUSE_BACK_Z);dog.pos.y=clampf(dog.pos.y,0,65);
+        }
+    }
     christmas.tick(dt,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});christmasReconcile();
     christmasRt.send-=dt;
     unsigned critical=hashU(unsigned(christmas.turn*31+christmas.stageSerial*101+christmas.phase*13+int(christmas.paused)));
+    critical=hashU(critical^unsigned(christmas.dogCharges*73+christmas.dogs.size()*199));
     for(const auto& cp:christmas.players)critical=hashU(critical^unsigned(cp.id*17+cp.life*131+cp.status*7+cp.teleportSerial*19+cp.arrivalSerial*37+cp.lootMask*41+int(cp.connected)));
     if(net.isHost()&&(christmasRt.send<=0||critical!=christmasRt.lastCritical)){
         // Shots and particles are presentation snapshots, capped at 10 Hz.

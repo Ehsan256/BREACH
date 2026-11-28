@@ -63,7 +63,7 @@ int runChristmasAuditGameTests(Game& g){
     check("a cooldown-refused click still consumes its authenticated request",cp->rushLeft==0&&cp->lastRequest==102);
     tick(1.1f);g.christmasRequest(local,refusedRush);
     check("replaying the refused click after cooldown cannot activate a new rush",cp->rushLeft==0&&cp->lastRequest==102);
-    g.christmasRequest(local,modeRequest(103,2,stage));check("a fresh click still activates after the legitimate cooldown",cp->rushLeft==CHRISTMAS_RUSH_SECONDS&&cp->lastRequest==103);
+    g.christmasRequest(local,modeRequest(103,2,stage));check("removed rush stays unavailable even after a fresh click",cp->rushLeft==0&&cp->lastRequest==103);
     g.christmas.phaseLeft=.025f;tick(.025f);cp=g.christmas.find(local);cp->snowballs=0;
     const auto refusedSnow=modeRequest(104,0,g.christmas.stageSerial);g.christmasRequest(local,refusedSnow);cp->snowballs=3;g.christmasRequest(local,refusedSnow);
     check("an empty-stock throw cannot become a delayed free throw after replenishment",g.christmas.balls.empty()&&cp->snowballs==3&&cp->lastRequest==104);

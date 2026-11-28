@@ -10,6 +10,7 @@ constexpr float CHRISTMAS_TURN_SECONDS=300.f,CHRISTMAS_PREP_SECONDS=8.f,CHRISTMA
 constexpr float CHRISTMAS_SIEGE_SECONDS=180.f,CHRISTMAS_KINGDOM_SECONDS=120.f,CHRISTMAS_SANTA_HEALTH=1000.f;
 constexpr float CHRISTMAS_RESPAWN_SECONDS=2.f,CHRISTMAS_SNOW_SPEED=65.f,CHRISTMAS_SNOW_GRAVITY=12.f;
 constexpr float CHRISTMAS_RUSH_SECONDS=3.f,CHRISTMAS_RUSH_COOLDOWN=12.f,CHRISTMAS_RUSH_SPEED=1.65f;
+constexpr float CHRISTMAS_DOG_SECONDS=5.f;
 constexpr float CHRISTMAS_GUARD_SECONDS=4.f,CHRISTMAS_GUARD_COOLDOWN=20.f,CHRISTMAS_GUARD_HEALTH=45.f;
 constexpr float CHRISTMAS_SNOW_BLUR=3.5f,CHRISTMAS_MAX_BLUR=6.f,CHRISTMAS_SNOW_FREEZE=1.f;
 // One transform keeps authored geometry, gameplay regions and network bounds
@@ -49,9 +50,11 @@ struct ChristmasPlayer {
 };
 struct ChristmasSnowball { int id=0,owner=0,life=0;Vec3 pos,vel;float age=0; };
 struct ChristmasMarshmallow { int id=0,owner=0,life=0,stageSerial=0;Vec3 pos,vel;float age=0; };
+struct ChristmasDog { int id=0,target=-1,life=0;float age=0,yaw=0;Vec3 pos,vel,renderPos; };
 struct ChristmasState {
     int epoch=0,seq=0,phase=CHRISTMAS_WAITING,turn=0,santaId=-1,winner=-1,event=0;
     int nextTurn=0,nextBall=1,lastSnowHit=-1;
+    int dogCharges=2;std::vector<ChristmasDog> dogs;
     int stage=CHRISTMAS_HUNT,stageSerial=0,roundWinner=-1,cycle=0;
     float prepLeft=0,santaHealth=CHRISTMAS_SANTA_HEALTH;
     int trapsMask=0,trapSpentMask=0;
@@ -87,7 +90,9 @@ struct ChristmasState {
     bool damageSanta(float damage);
     bool throwSnow(int id,int request,const Vec3& origin,const Vec3& direction,const ChristmasLOS& los={});
     bool refillSnow(int id);
-    bool useAbility(int id,int request,int kind); // 2 sugar rush, 3 icing guard
+    bool useAbility(int id,int request,int kind); // 3 icing guard; former rush requests are rejected.
+    bool throwDog(int id,int request,const Vec3& direction);
+    bool dogReveals(int id)const;
     float moveScale(int id)const;
     float absorbGuard(int id,float damage); // Returns remaining damage.
     void tick(float dt,const ChristmasLOS& los={});
