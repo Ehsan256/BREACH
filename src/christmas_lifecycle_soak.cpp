@@ -24,7 +24,7 @@ struct Lifecycle {
     float injuryObserved=-1;
     std::string role,leavingRole;
     std::map<int,std::string> identity;
-    std::map<int,int> shotsBefore;
+    std::map<int,int> shotsBefore,siegeLives;
     std::set<int> firstSantas;
     std::set<std::pair<int,int>> rounds;
     std::vector<std::string> oldPackets;
@@ -98,7 +98,7 @@ bool christmasLifecycleProbe(Game& g,float){
             if(!rematch&&s.turn==5){for(auto it=cookies.rbegin();it!=cookies.rend();++it)if(life.identity[*it]!="host"){life.leaveId=life.oldLeaveId=*it;life.leavingRole=life.identity[*it];break;}}
             logLine("[christmas-lifecycle] round role=%s epoch=%d turn=%d santa=%d roster=%d",role,s.epoch,s.turn,s.santaId,s.connectedCount());
         }
-        if(life.stage!=s.stage){life.stage=s.stage;life.stageFrame=life.frame;life.stageSince=wall;logLine("[christmas-lifecycle] stage role=%s key=%d stage=%d serial=%d",role,key,s.stage,s.stageSerial);}
+        if(life.stage!=s.stage){life.stage=s.stage;if(s.stage==CHRISTMAS_SIEGE){life.siegeLives.clear();for(const auto& p:s.players)life.siegeLives[p.id]=p.life;}life.stageFrame=life.frame;life.stageSince=wall;logLine("[christmas-lifecycle] stage role=%s key=%d stage=%d serial=%d",role,key,s.stage,s.stageSerial);}
         const int age=life.frame-life.stageFrame;
         g.clearGameplayInput();g.vm.dbgInit=true;g.vm.dbgFlags=0;g.player.vel={};
         const auto* santa=s.find(s.santaId);
@@ -187,35 +187,37 @@ bool christmasLifecycleProbe(Game& g,float){
                 if(defeatSanta){
                     const auto& pickup=christmasGunPickups()[std::min(rank,2)];
                     if(!me->cookieOwned){g.player.pos=pickup.pos;if(age%6==0&&length(me->pos-pickup.pos)<.6f)g.pressed['F']=true;}
-                    else {g.player.pos={float(rank-1)*2,0,548};g.freecam=false;const Vec3 d=normalize(Vec3(0,1.1f,552)-(g.player.pos+Vec3(0,1.4f,0)));g.player.yaw=std::atan2(-d.x,-d.z);g.player.pitch=std::asin(d.y);g.mouseDown[0]=g.mousePressed[0]=true;if(me->cookieMag[me->cookieGun-1]==0&&me->gunReload<=0)g.pressed[g_set.key[ACT_RELOAD]]=true;}
+                    else if(!exists(path("host",key,"siege-respawn"))){g.player.pos={float(rank-1)*2,0,548};g.freecam=false;const Vec3 d=normalize(Vec3(0,1.1f,552)-(g.player.pos+Vec3(0,1.4f,0)));g.player.yaw=std::atan2(-d.x,-d.z);g.player.pitch=std::asin(d.y);g.mouseDown[0]=g.mousePressed[0]=true;if(me->cookieMag[me->cookieGun-1]==0&&me->gunReload<=0)g.pressed[g_set.key[ACT_RELOAD]]=true;}
                 }else g.player.pos={float(rank-1)*2,0,548};
             }
             if(defeatSanta){
                 bool fired=true;for(const auto& p:s.players)if(p.connected&&p.id!=s.santaId)fired&=p.cookieGun>0&&p.gunShot>life.shotsBefore[p.id];
                 if(fired&&!exists(path(life.role,key,"three-guns"))){verify("all three cookie weapons fire through real controls and UDP",true);mark(life.role,key,"three-guns");}
-            }else if((!rematch&&s.turn==1)||rematch){if(local==s.santaId)for(int id:cookies)if(s.alive(id)){aimFire(id);break;}}
+            }else if((!rematch&&s.turn==1)||rematch){if(local==s.santaId)for(int id:cookies)if(s.alive(id)&&s.find(id)->life==life.siegeLives[id]){aimFire(id);break;}}
             else if(life.host&&(!(!rematch&&s.turn==5)||exists(path("host",5,"late-ready"))))s.phaseLeft=.00001f;
+            const bool respawnCase=defeatSanta||(!rematch&&s.turn==1)||rematch;
+            if(respawnCase){
+                bool respawned=true;
+                for(const auto& p:s.players)if(p.connected&&(defeatSanta?p.id==s.santaId:p.id!=s.santaId))respawned&=p.status==CHRISTMAS_ALIVE&&p.life==life.siegeLives[p.id]+1;
+                if(respawned&&!exists(path(life.role,key,"siege-respawn"))){verify("Siege kills respawn without ending the timed stage",s.roundWinner==-1&&s.fighting());mark(life.role,key,"siege-respawn");}
+                if(life.host&&all(key,"siege-respawn")&&(!defeatSanta||all(key,"three-guns")))s.phaseLeft=.00001f;
+            }
         }
         if(s.fighting()&&proceed&&s.stage==CHRISTMAS_KINGDOM){
             if(me&&local==s.santaId)g.player.pos={0,0,552};
             const int escapeId=life.victim;
             if(me&&local!=s.santaId&&me->status==CHRISTMAS_ALIVE){
-                if(s.turn==4&&local==escapeId){g.player.pos={0,0,960};}
+                if((!rematch&&s.turn==2)||(s.turn==4&&local==escapeId)){g.player.pos={0,0,960};}
                 else {const int rank=int(std::find(cookies.begin(),cookies.end(),local)-cookies.begin());g.player.pos={float(rank-1)*2,0,548};}
             }
-            if(s.turn==3||s.turn==4){if(local==s.santaId)for(int id:cookies)if(s.alive(id)&&(s.turn!=4||id!=escapeId)){aimFire(id);break;}}
+            if(s.turn==1||s.turn==3||s.turn==4||rematch){if(local==s.santaId)for(int id:cookies)if(s.alive(id)&&(s.turn!=4||id!=escapeId)){aimFire(id);break;}}
             else if(life.host&&s.turn==5)s.phaseLeft=.00001f;
         }
         if(s.phase==CHRISTMAS_INTERMISSION){
-            if(!rematch&&s.turn==2){
-                bool fired=true;for(const auto& p:s.players)if(p.connected&&p.id!=s.santaId)fired&=p.cookieGun>0&&p.gunShot>life.shotsBefore[p.id];
-                if(fired)mark(life.role,key,"three-guns");
-                if(!all(key,"three-guns")){if(life.host)s.phaseLeft=4.f;return true;}
-            }
             if(!life.resultSeen){
                 const int expected=(!rematch&&(s.turn==2||s.turn==4))?0:1;
                 verify("all peers agree on the scripted mixed team result",s.roundWinner==expected);
-                if(!rematch&&s.turn==2){verify("all three cookie weapons were observed before Santa fell",all(key,"three-guns"));verify("defeated Santa has zero authoritative and owner health",s.santaHealth==0&&santa&&santa->status==CHRISTMAS_ELIMINATED&&g.pvpm.find(s.santaId)&&g.pvpm.find(s.santaId)->health<=0&&(local!=s.santaId||(g.state==ST_DEAD&&g.player.health<=0)));}
+                if(!rematch&&s.turn==2){verify("all three guns and Santa respawn precede Kingdom victory",all(key,"three-guns")&&all(key,"siege-respawn")&&s.escapedCookies()==3);}
                 else {verify("no unresolved cookie remains alive after the result",s.liveCookies()==0);if(s.turn==4&&!rematch)verify("one escape and two eliminated cookies still win as a team",s.escapedCookies()==1);else verify("Santa victory has no escaped cookie",s.escapedCookies()==0);}
                 if(me&&me->status==CHRISTMAS_ELIMINATED)verify("eliminated local player stays dead through the result",g.state==ST_DEAD&&g.player.health<=0);
                 life.resultSeen=true;++life.results;mark(life.role,key,"result");
@@ -236,7 +238,7 @@ bool christmasLifecycleProbe(Game& g,float){
                 verify("four original players each served Santa in the first rotation",life.firstSantas.size()==4);
                 verify("mixed lethal results survive a complete second match round",life.results==6&&life.rounds.size()>=8&&s.epoch>life.firstEpoch&&s.roundWinner==-1);
                 int points=0,kills=0,deaths=0;for(const auto& p:s.players)if(p.connected){points+=p.score;kills+=p.kills;deaths+=p.deaths;}
-                verify("old epoch traffic cannot restore old scores or equipment",s.connectedCount()==4&&s.stage==CHRISTMAS_HUNT&&g.net.status()==NET_READY&&points==130&&kills==3&&deaths==3);
+                verify("old epoch traffic cannot restore old scores or equipment",s.connectedCount()==4&&s.stage==CHRISTMAS_HUNT&&g.net.status()==NET_READY&&points==160&&kills==6&&deaths==6);
                 verify("all four real sockets remain connected after recovery and rematch",g.net.peerCount()==4);
                 verify("lifecycle committed memory remains bounded",life.warm>0&&memoryBytes()<life.warm+size_t(512)*1024*1024);
                 if(life.impaired)verify("impaired lifecycle used real reliable retransmissions",life.lastResends>0);

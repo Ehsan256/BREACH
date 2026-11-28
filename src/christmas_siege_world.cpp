@@ -7,7 +7,7 @@
 namespace {
 constexpr unsigned char noCollision=CF_NO_PLAYER|CF_NO_BULLET|CF_NO_VISION|CF_NO_NAV;
 const Vec3 supplies[]={{-7,0,549},{7,0,556},{-5,0,565}};
-const Vec3 barriers[]={{0,0,539.89f},{-11.45f,0,551.98f},{11.45f,0,551.98f}};
+const Vec3 barriers[]={{0,0,538.33f},{-11.45f,0,551.98f},{11.45f,0,551.98f}};
 const Vec3 traps[]={{0,0,543},{0,0,560}};
 struct Interaction {int kind=-1,index=-1;float distance=3.0f;};
 template<class Trace> Interaction nearby(const ChristmasPlayer& p,const Trace& trace){
@@ -44,6 +44,11 @@ void Game::christmasSiegeWorldUpdate(float dt){
         if(!first){s.assembly=ChristmasStructureAssembly();s.outgoing.clear();s.outgoingAt=0;s.fullQueued=false;s.ready=authority;s.repair=0;}
         if(authority){
             for(int index:s.doors){const float hp=christmas.stage==CHRISTMAS_SIEGE?defs[index].health:0;if(std::fabs(hp-s.items[index].health)>.001f)christmasStructureApply(index,hp,s.revision+1,false);}
+            if(christmas.stage==CHRISTMAS_SIEGE){
+                // Every siege starts with a real front defense, including when
+                // no cookie reached the house early enough to build it.
+                for(int index:s.barriers[0])if(s.items[index].health<defs[index].health)christmasStructureApply(index,defs[index].health,s.revision+1,false);
+            }
             if(christmas.stage==CHRISTMAS_KINGDOM){
                 for(int index:s.portals)if(s.items[index].health>0)christmasStructureApply(index,0,s.revision+1,false);
                 // The chase starts with one continuous entry/exit lane. A

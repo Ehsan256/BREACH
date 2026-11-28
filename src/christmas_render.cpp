@@ -281,7 +281,7 @@ void Game::christmasHud(){
     std::snprintf(label,sizeof label,"%d POINTS",me?me->score:0);hud.text(fontBig,card.x+10*u,card.y+8*u,.47f*u,goldInk,label);
     text(card.x+10*u,card.y+47*u,card.w-18*u,santa?"YOU ARE SANTA":"YOU ARE A COOKIE",.31f,white);
     std::snprintf(label,sizeof label,"%d ALIVE  /  %d ESCAPED",christmas.liveCookies(),christmas.escapedCookies());text(card.x+10*u,card.y+70*u,card.w-18*u,label,.29f,dim);
-    text(card.x+10*u,card.y+92*u,card.w-18*u,kingdom?"THE LAKE IS YOUR ONLY ESCAPE":siege?"NO RESPAWNS / PROTECT YOUR TEAM":"REACH HOME EARLY TO PREPARE",.26f,dim);
+    text(card.x+10*u,card.y+92*u,card.w-18*u,kingdom?"THE LAKE IS YOUR ONLY ESCAPE":siege?"RESPAWN / SCORE UNTIL KINGDOM":"REACH HOME EARLY TO PREPARE",.26f,dim);
     std::snprintf(label,sizeof label,"CYCLE %d / NEW SANTA EVERY ROUND",std::max(1,christmas.cycle));text(card.x+10*u,card.y+113*u,card.w-18*u,label,.24f,accent);
     const auto& map=L[HE_MINIMAP];hud.rect(map.x,map.y,map.w,map.h,bg);
     text(map.x+9*u,map.y+8*u,map.w-18*u,kingdom?"THE GOLDEN WAY OUT":siege?"HOUSE DEFENSE":"THE LONG WAY HOME",.29f,white);
@@ -363,7 +363,7 @@ void Game::christmasHud(){
     else if(christmas.paused){title="WAITING FOR ANOTHER PLAYER";subtitle="THE CHASE RESUMES WHEN BOTH ROLES ARE PRESENT";}
     else if(me&&me->status==CHRISTMAS_ELIMINATED){title="CRUMBLED / OUT THIS ROUND";subtitle="WATCH YOUR TEAM / YOU RETURN NEXT ROUND";}
     else if(me&&me->status==CHRISTMAS_ESCAPED){title="SWEET ESCAPE!";subtitle="SAFE IN THE HONEY LAKE / CHEER ON YOUR TEAM";}
-    else if(me&&me->status==CHRISTMAS_RESPAWNING){title="CRUMBLED";subtitle="BACK TO START IN "+std::to_string(std::max(1,(int)std::ceil(me->respawn)));}
+    else if(me&&me->status==CHRISTMAS_RESPAWNING){title="CRUMBLED";subtitle=std::string(siege?(santa?"OUTSIDE HOUSE IN ":"INSIDE HOUSE IN "):"BACK TO START IN ")+std::to_string(std::max(1,(int)std::ceil(me->respawn)));}
     else if(christmas.phase==CHRISTMAS_PREPARATION){title="THE SLEIGH IS COMING";subtitle="FIND SHELTER / THE HOUSE IS AT THE FAR END OF THE VALLEY";}
     else if(!visual.queue.empty()){title="A COOKIE HAS REACHED THE HOUSE!";const auto* who=pvpm.find(visual.queue.front());subtitle=(who?who->name:"COOKIE "+std::to_string(visual.queue.front()))+"  /  +100 POINTS / PREPARING DEFENSES";}
     else if(gameTime-visual.stageAt<4&&christmas.stage!=CHRISTMAS_HUNT){title=kingdom?"THE COOKIE KINGDOM HAS OPENED!":"SANTA IS COMING INSIDE!";subtitle=kingdom?"THROUGH THE GOLDEN GATE / REACH THE HONEY LAKE":"ARM UP / REPAIR COVER / HOLD THE HOUSE";}

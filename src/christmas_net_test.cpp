@@ -41,7 +41,7 @@ int runChristmasNetTests(Game&){
     if(!h.net.host(port,false,map->id,"CHRISTMAS_HOST")){check("bind real UDP Christmas host",false);cleanup();return fail;}
     c.net.beginJoin(port,"127.0.0.1","CHRISTMAS_RED");
     DWORD until=GetTickCount()+1100;do{h.net.update(0);c.net.update(0);Sleep(2);}while((int)(until-GetTickCount())>0);
-    check("matching builds connect over actual localhost UDP",NET_PROTO==54&&c.net.status()==NET_READY&&h.net.peerCount()==2);
+    check("matching builds connect over actual localhost UDP",NET_PROTO==55&&c.net.status()==NET_READY&&h.net.peerCount()==2);
     if(c.net.status()!=NET_READY){cleanup();return fail;}
     const int hid=h.net.myId(),cid=c.net.myId();int oid=-1;bool lateJoined=false,clientLeft=false;
     h.net.configureSession(map->id,false,0,MODE_DEATHMATCH,PVP_CHRISTMAS,1,0,false,h.matchApplied);
@@ -176,16 +176,16 @@ int runChristmasNetTests(Game&){
     const Vec3 cookieOrigin=h.christmas.find(cid)->pos+Vec3(0,1.4f,0),santaTarget=h.christmas.find(hid)->pos+Vec3(0,1.1f,0);
     const auto firstCookieShot=gunRequest(0,0,normalize(santaTarget-cookieOrigin));c.net.sendModeInput(firstCookieShot);advance(.15f);
     logLine("[christmasnet] siege shot health=%.1f/%.1f/%.1f state=%.1f mag=%d hit=%d cookie=(%.2f,%.2f,%.2f) Santa=(%.2f,%.2f,%.2f)",h.player.health,c.pvpm.find(hid)->health,o.pvpm.find(hid)->health,h.christmas.santaHealth,h.christmas.find(cid)->cookieMag[0],h.christmas.find(cid)->gunHit,cookieOrigin.x,cookieOrigin.y,cookieOrigin.z,santaTarget.x,santaTarget.y,santaTarget.z);
-    check("a real remote cookie blaster hit deals exactly twenty Santa health everywhere",h.player.health==980&&c.pvpm.find(hid)->health==980&&o.pvpm.find(hid)->health==980&&h.christmas.santaHealth==980&&c.christmas.santaHealth==980&&h.christmas.find(cid)->cookieMag[0]==9&&c.christmas.find(cid)->cookieMag[0]==9);
+    check("a real remote cookie blaster hit deals exactly sixty Santa health everywhere",h.player.health==940&&c.pvpm.find(hid)->health==940&&o.pvpm.find(hid)->health==940&&h.christmas.santaHealth==940&&c.christmas.santaHealth==940&&h.christmas.find(cid)->cookieMag[0]==9&&c.christmas.find(cid)->cookieMag[0]==9);
     c.net.sendModeInput(firstCookieShot);advance(.4f);
-    check("reliable replay cannot duplicate a cookie bullet after its cooldown",h.player.health==980&&h.christmas.find(cid)->cookieMag[0]==9);
+    check("reliable replay cannot duplicate a cookie bullet after its cooldown",h.player.health==940&&h.christmas.find(cid)->cookieMag[0]==9);
     const int siegeSerial=h.christmas.stageSerial;const Vec3 kingdomStart=c.player.pos;
     h.christmas.phaseLeft=.025f;advance(.05f);
     for(int i=0;i<20&&(c.christmas.stage!=CHRISTMAS_KINGDOM||o.christmas.stage!=CHRISTMAS_KINGDOM);i++)advance(.05f);
-    check("kingdom opens on every peer without healing or respawning living players",h.christmas.stage==CHRISTMAS_KINGDOM&&c.christmas.stage==CHRISTMAS_KINGDOM&&o.christmas.stage==CHRISTMAS_KINGDOM&&h.player.health==980&&c.player.health==preservedHealth&&h.christmas.find(cid)->life==preservedLife&&length(c.player.pos-kingdomStart)<1&&h.christmas.find(cid)->teleportSerial==1);
+    check("kingdom opens on every peer without healing or respawning living players",h.christmas.stage==CHRISTMAS_KINGDOM&&c.christmas.stage==CHRISTMAS_KINGDOM&&o.christmas.stage==CHRISTMAS_KINGDOM&&h.player.health==940&&c.player.health==preservedHealth&&h.christmas.find(cid)->life==preservedLife&&length(c.player.pos-kingdomStart)<1&&h.christmas.find(cid)->teleportSerial==1);
     check("kingdom removes cookie guns and restricts grounded Santa to his basic pistol",h.christmas.find(cid)->cookieOwned==0&&c.christmas.find(cid)->cookieOwned==0&&o.christmas.find(cid)->cookieOwned==0&&h.christmas.find(cid)->snowballs==8&&h.christmasWeaponAllowed(hid,1)&&!h.christmasWeaponAllowed(hid,0)&&!h.christmasWeaponAllowed(hid,W_RPG));
     c.net.sendModeInput(gunRequest(0,0,{0,0,1},siegeSerial));c.net.sendModeInput(gunRequest(2,0));advance(.15f);
-    check("old-stage firing and kingdom pickup requests cannot restore cookie firearms",h.player.health==980&&h.christmas.find(cid)->cookieOwned==0&&h.christmas.marshmallows.empty());
+    check("old-stage firing and kingdom pickup requests cannot restore cookie firearms",h.player.health==940&&h.christmas.find(cid)->cookieOwned==0&&h.christmas.marshmallows.empty());
     for(int i=0;i<40&&(!c.christmasStructures.ready||!o.christmasStructures.ready);++i)advance(.05f);
     check("kingdom geometry baseline is applied before the lake movement fixture",c.christmasStructures.ready&&o.christmasStructures.ready);
     c.player.pos={0,0,960};c.player.vel={};c.netPushLocal();advance(.3f);

@@ -77,7 +77,7 @@ int runChristmasAuditGameTests(Game& g){
     const float beforeHealth=g.pvpm.find(santa)->health;g.update(.025f);g.botRoster=savedBots;g.mousePressed[0]=g.mouseDown[0]=false;
     cp=g.christmas.find(local);const Vec3 shotDirection=normalize(cp->gunTo-cp->gunFrom);
     logLine("[christmasaudit] same-frame yaw=%.5f dir=(%.3f,%.3f,%.3f) health=%.1f->%.1f mag=%d hit=%d",g.player.yaw,shotDirection.x,shotDirection.y,shotDirection.z,beforeHealth,g.pvpm.find(santa)->health,cp->cookieMag[0],cp->gunHit);
-    check("same-frame mouse movement and click aim the bullet at the newly faced target",g.mouseDX==0&&cp->cookieMag[0]==9&&shotDirection.x>.98f&&cp->gunHit==1&&g.pvpm.find(santa)->health==beforeHealth-20);
+    check("same-frame mouse movement and click aim the bullet at the newly faced target",g.mouseDX==0&&cp->cookieMag[0]==9&&shotDirection.x>.98f&&cp->gunHit==1&&g.pvpm.find(santa)->health==beforeHealth-CHRISTMAS_COOKIE_DAMAGE);
 
     g.christmasRt.shotsSeen[999999]=50;g.christmasRt.remoteShotReady[999999]=99;g.christmasStructures.defenseRequests[999999]=99;g.christmasRt.shotsSeen[local]=cp->gunShot;
     g.christmasReconcile();check("retired identities leave no input or presentation cache behind",!g.christmasRt.shotsSeen.count(999999)&&!g.christmasRt.remoteShotReady.count(999999)&&!g.christmasStructures.defenseRequests.count(999999)&&g.christmasRt.shotsSeen.count(local));

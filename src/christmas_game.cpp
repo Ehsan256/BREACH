@@ -169,6 +169,7 @@ void Game::christmasReconcile(){
             pvpSpawn={cp.pos,christmas.isSanta(cp.id)?christmas.sleighYaw:PI};pvpGrant=true;pvpGrantLife=cp.life;msPendingLocalRespawn=false;
             respawnPlayer();player.health=q->health;player.armor=0;spawnShield=3;
             grenades=flashGren=smokeGren=0;gunship.charges=0;thermalEnabled=false;
+            if(christmas.isSanta(cp.id)&&christmas.stage!=CHRISTMAS_HUNT)curWeapon=lastWeapon=christmas.stage==CHRISTMAS_SIEGE?0:1;
         } else if(authority&&fresh&&net.active()&&cp.id!=pvpLocalId()){
             // Late Siege/Kingdom joins receive a life for synchronization,
             // but remain eliminated until the next turn. Never grant that

@@ -5,6 +5,7 @@
 // Christmas firearms use the existing authenticated mode-input transport.
 // Their ammunition is deliberately separate from the unrestricted Hunt kit.
 constexpr int CHRISTMAS_COOKIE_WEAPON=-30;
+constexpr float CHRISTMAS_COOKIE_DAMAGE=60.f;
 struct ChristmasGunDef { const char* name; int capacity,reserve; float interval,reload,spread; };
 inline const ChristmasGunDef& christmasGun(int gun){
     static const ChristmasGunDef guns[3]={
