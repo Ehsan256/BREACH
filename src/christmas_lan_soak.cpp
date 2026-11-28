@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <sstream>
 #include <psapi.h>
+bool christmasLifecycleProbe(Game&,float);
 
 namespace {
 size_t privateBytes(){
@@ -37,7 +38,8 @@ bool damagedShelter(const ChristmasStructures& pieces){const auto& defs=christma
 // UDP ownership, input requests, mode/cover snapshots and health messages. Only
 // movement, button presses and phase deadlines are automated. Marker files are
 // barriers AFTER each peer observes network state, never a state transport.
-bool christmasLanSoakProbe(Game& g,float){
+bool christmasLanSoakProbe(Game& g,float dt){
+    if(christmasLifecycleProbe(g,dt))return true;
     const char* role=std::getenv("MW4_CHRISTMAS_SOAK");if(!role||!*role||!g.demo)return false;
     if(soak.owner!=&g){soak=Soak();soak.owner=&g;soak.host=std::string(role)=="host";}++soak.frame;
     if(soak.frame==1){

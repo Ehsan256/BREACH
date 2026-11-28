@@ -287,6 +287,75 @@ int runChristmasTests(Game&){
     }
     check("3600 seeded lifecycle operations retain valid bounded incremental snapshots",sequenceInvariant&&sequenceSteps==3600);
 
+    // A normal session can last many Santa rotations. Run whole clocks, not
+    // shortened phase fixtures, with exact independent score/life accounting.
+    for(int playerCount:{2,4,8}){
+        std::vector<int> roster;for(int id=1;id<=playerCount;++id)roster.push_back(id);
+        auto repeat=make(roster);ChristmasState observer;std::set<int> cycleSantas;
+        bool correct=true;int completed=0,lastSanta=-1;
+        auto publish=[&](){++repeat.seq;ChristmasState fresh;correct&=christmasDecode(christmasEncode(repeat),repeat.epoch,fresh)&&christmasDecode(christmasEncode(repeat),repeat.epoch,observer);};
+        auto until=[&](const std::function<bool()>& pending){int ticks=0;while(pending()&&ticks++<13000)repeat.tick(.025f);correct&=!pending();};
+        for(int round=0;round<playerCount*6&&correct;++round){
+            const int santa=repeat.santaId,first=cookie(repeat),turn=repeat.turn;
+            correct&=repeat.phase==CHRISTMAS_PREPARATION&&repeat.stage==CHRISTMAS_HUNT&&repeat.roundWinner==-1&&repeat.santaHealth==1000&&cycleSantas.insert(santa).second;
+            if(round%playerCount==0)correct&=santa!=lastSanta;
+            std::map<int,int> scores,kills,deaths,lives,arrivals,teleports;
+            for(const auto& p:repeat.players){scores[p.id]=p.score;kills[p.id]=p.kills;deaths[p.id]=p.deaths;lives[p.id]=p.life;arrivals[p.id]=p.arrivalSerial;teleports[p.id]=p.teleportSerial;}
+            publish();until([&](){return repeat.phase==CHRISTMAS_PREPARATION;});
+            for(int id:roster)if(id!=santa)repeat.pose(id,CHRISTMAS_SHELTERS[0]);repeat.tick(.025f);
+            for(int id:roster)if(id!=santa)repeat.pose(id,christmasHouseSpawn(id));repeat.tick(.025f);
+            for(int id:roster)if(id!=santa){scores[id]+=110;++arrivals[id];}
+            repeat.pose(first,{0,0,500});correct&=repeat.fatal(first,santa);scores[santa]+=10;++kills[santa];++deaths[first];
+            until([&](){return repeat.find(first)->status==CHRISTMAS_RESPAWNING;});++lives[first];
+            repeat.pose(first,CHRISTMAS_SHELTERS[0]);repeat.tick(.025f);repeat.pose(first,christmasHouseSpawn(first));repeat.tick(.025f);publish();
+            until([&](){return repeat.stage==CHRISTMAS_HUNT;});
+            correct&=repeat.stage==CHRISTMAS_SIEGE&&repeat.prepLeft>7.9f&&repeat.phaseLeft==180;
+            for(int id:roster)++teleports[id];publish();until([&](){return repeat.prepLeft>0;});
+            const int ending=round%6;int winningTeam=0;
+            if(ending==0){for(int hit=0;hit<50;++hit)correct&=repeat.damageSanta(20);++deaths[santa];}
+            else if(ending==1){for(int id:roster)if(id!=santa){correct&=repeat.fatal(id,santa);scores[santa]+=10;++kills[santa];++deaths[id];}winningTeam=1;}
+            else if(ending==5){correct&=repeat.disconnect(santa)&&repeat.phase==CHRISTMAS_INTERMISSION&&repeat.admit(santa);}
+            else{
+                until([&](){return repeat.stage==CHRISTMAS_SIEGE;});correct&=repeat.stage==CHRISTMAS_KINGDOM;publish();
+                if(ending==2){for(int id:roster)if(id!=santa){repeat.pose(id,{0,0,960});scores[id]+=100;}repeat.tick(.025f);}
+                else if(ending==3){until([&](){return repeat.phase==CHRISTMAS_ACTIVE;});for(int id:roster)if(id!=santa)++deaths[id];winningTeam=1;}
+                else{repeat.pose(first,{0,0,960});repeat.tick(.025f);scores[first]+=100;for(int id:roster)if(id!=santa&&id!=first){correct&=repeat.fatal(id,santa);scores[santa]+=10;++kills[santa];++deaths[id];}}
+            }
+            if(winningTeam==1)scores[santa]+=100;else for(int id:roster)if(id!=santa)scores[id]+=50;
+            correct&=repeat.phase==CHRISTMAS_INTERMISSION&&repeat.roundWinner==winningTeam&&repeat.turn==turn;
+            // Replayed completion/death calls cannot change the committed win.
+            repeat.endTurn(1-winningTeam);repeat.fatal(first,santa);repeat.damageSanta(1000);
+            for(const auto& p:repeat.players)correct&=p.score==scores[p.id]&&p.kills==kills[p.id]&&p.deaths==deaths[p.id]&&p.life==lives[p.id]&&p.arrivalSerial==arrivals[p.id]&&p.teleportSerial==teleports[p.id];
+            publish();until([&](){return repeat.phase==CHRISTMAS_INTERMISSION;});
+            for(const auto& p:repeat.players)correct&=p.life==lives[p.id]+1&&p.status==CHRISTMAS_ALIVE&&!p.arrived&&p.cookieOwned==0&&p.snowballs==CHRISTMAS_SNOW_START;
+            correct&=repeat.turn==turn+1;++completed;lastSanta=santa;
+            if((round+1)%playerCount==0){correct&=cycleSantas.size()==size_t(playerCount)&&repeat.cycle==(round+1)/playerCount+1;cycleSantas.clear();}
+            if(!correct)logLine("[christmas] repeat failure roster=%d round=%d ending=%d phase=%d stage=%d turn=%d cycle=%d",playerCount,round,ending,repeat.phase,repeat.stage,repeat.turn,repeat.cycle);
+        }
+        check(playerCount==2?"two players complete six full fair cycles with exact scores and lives":playerCount==4?"four players complete six full fair cycles with exact scores and lives":"eight players complete six full fair cycles with exact scores and lives",correct&&completed==playerCount*6);
+    }
+
+    auto skippedRetirement=make(churnRoster);advance(skippedRetirement,8.1f);
+    const int reappearing=cookie(skippedRetirement);int replacement=-1;for(const auto& p:skippedRetirement.players)if(p.id!=skippedRetirement.santaId&&p.id!=reappearing){replacement=p.id;break;}
+    skippedRetirement.pose(reappearing,CHRISTMAS_SHELTERS[0]);skippedRetirement.tick(.025f);const int priorLife=skippedRetirement.find(reappearing)->life;
+    skippedRetirement.seq=1;ChristmasState missedRemoval;christmasDecode(christmasEncode(skippedRetirement),71,missedRemoval);
+    skippedRetirement.disconnect(reappearing);skippedRetirement.admit(17);skippedRetirement.disconnect(replacement);skippedRetirement.admit(reappearing,priorLife);skippedRetirement.seq=4;
+    check("a client missing retirement accepts the returning identity without freezing CX",christmasDecode(christmasEncode(skippedRetirement),71,missedRemoval)&&missedRemoval.find(reappearing)->life==priorLife+1&&missedRemoval.find(reappearing)->score==0);
+    const int reappearedAdmission=skippedRetirement.find(reappearing)->admission;
+    skippedRetirement.find(reappearing)->score=18;skippedRetirement.find(reappearing)->lastRequest=57;skippedRetirement.disconnect(reappearing);skippedRetirement.admit(reappearing);skippedRetirement.seq=5;
+    check("retained reconnects preserve their admission and accumulated replay counters",skippedRetirement.find(reappearing)->admission==reappearedAdmission&&skippedRetirement.find(reappearing)->score==18&&skippedRetirement.find(reappearing)->lastRequest==57&&christmasDecode(christmasEncode(skippedRetirement),71,missedRemoval));
+    auto rollback=skippedRetirement;rollback.seq=6;++rollback.find(reappearing)->life;rollback.find(reappearing)->score=0;rollback.find(reappearing)->lastRequest=0;
+    check("ordinary new lives cannot disguise score or input counter rollback",!christmasDecode(christmasEncode(rollback),71,missedRemoval)&&missedRemoval.find(reappearing)->score==18&&missedRemoval.find(reappearing)->lastRequest==57);
+    rollback=skippedRetirement;rollback.seq=6;--rollback.find(reappearing)->admission;
+    check("an older roster admission cannot replace a rejoined identity",!christmasDecode(christmasEncode(rollback),71,missedRemoval));
+    rollback=skippedRetirement;rollback.seq=6;rollback.find(reappearing)->admission=++rollback.event;
+    check("a new admission requires a genuinely newer player life",!christmasDecode(christmasEncode(rollback),71,missedRemoval));
+    auto prefixReturn=make(churnRoster);const int formerSanta=prefixReturn.santaId;prefixReturn.endTurn(1);advance(prefixReturn,6.1f);
+    prefixReturn.seq=1;ChristmasState prefixObserver;christmasDecode(christmasEncode(prefixReturn),71,prefixObserver);const int prefixLife=prefixReturn.find(formerSanta)->life,previousCursor=prefixReturn.nextTurn;
+    prefixReturn.disconnect(formerSanta);prefixReturn.admit(17);int nextRetired=-1;for(const auto& p:prefixReturn.players)if(p.id!=prefixReturn.santaId&&p.id!=17){nextRetired=p.id;break;}
+    prefixReturn.disconnect(nextRetired);prefixReturn.admit(formerSanta,prefixLife);prefixReturn.seq=4;
+    check("a retired and rejoined served prefix can move to the back between snapshots",prefixReturn.nextTurn==previousCursor-1&&prefixReturn.order.back()==formerSanta&&!prefixReturn.find(formerSanta)->served&&christmasDecode(christmasEncode(prefixReturn),71,prefixObserver)&&prefixObserver.nextTurn==prefixReturn.nextTurn);
+
     auto wire=make({1,2,3});advance(wire,8.1f);wire.seq=1;wire.players[0].lastRequest=47;ChristmasState decoded;
     const auto packet=christmasEncode(wire);
     check("full multiplayer state round-trips rotation roles and transforms",christmasDecode(packet,71,decoded)&&decoded.order==wire.order&&decoded.santaId==wire.santaId&&decoded.phase==wire.phase&&length(decoded.sleighPos-wire.sleighPos)<.002f);
@@ -296,6 +365,9 @@ int runChristmasTests(Game&){
     check("trailing snapshot data is rejected",!christmasDecode(packet+" garbage",71,decoded));
     auto invalid=[&](ChristmasState bad){bad.seq=2;const int old=decoded.seq;const auto count=decoded.players.size();return !christmasDecode(christmasEncode(bad),71,decoded)&&decoded.seq==old&&decoded.players.size()==count;};
     auto bad=wire;bad.players[1].id=bad.players[0].id;check("duplicate player identifiers are rejected atomically",invalid(bad));
+    bad=wire;bad.players[1].admission=bad.players[0].admission;check("duplicate roster admission serials are rejected atomically",invalid(bad));
+    bad=wire;bad.players[0].admission=0;check("uninitialized roster admissions are rejected atomically",invalid(bad));
+    bad=wire;bad.players[0].admission=wire.event+1;check("future admissions cannot exceed the authoritative event serial",invalid(bad));
     bad=wire;bad.order[1]=bad.order[0];check("duplicate Santa turns are rejected",invalid(bad));
     bad=wire;bad.sleighPos.y=100;check("forged aircraft altitude is rejected",invalid(bad));
     bad=wire;bad.sleighPos.z=CHRISTMAS_FLIGHT_HALF_Z+1;check("snapshots reject aircraft outside the extended flight corridor",invalid(bad));

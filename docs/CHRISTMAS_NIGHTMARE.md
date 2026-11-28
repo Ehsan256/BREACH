@@ -77,7 +77,10 @@ and points, escapes and Santa kills, then starts the next Hunt automatically.
 Everyone serves as Santa before the next shuffled cycle. The same Santa never
 immediately repeats when another participant is available. Late joins enter
 a Hunt as cookies; later-stage joins wait safely for the next round.
-Disconnects resolve encounters without replaying scored events.
+Temporary transport outages retain the player's vulnerable body, life, score,
+role and ammunition during the existing reconnect grace. Leaving the lobby or
+exceeding that grace commits departure and resolves encounters without
+replaying scored events.
 
 Shelter progress, arrival, escape, Santa eliminations and team victories earn
 points. Arrival serials persist across rounds so repeated snapshots do not
@@ -98,6 +101,45 @@ results; effects include wood cracks, footsteps, portal and honey splash.
 Voice, music and effects follow their respective volume sliders. See the
 [asset provenance](../assets/christmas/README.md) for original geometry,
 textures and offline audio generation.
+
+## PvP round audit (28 November 2026)
+
+This follow-up separates a temporarily reserved network peer from a final
+departure. Previously, the reservation between authenticated reconnect packets
+could end Santa's round or reset a cookie's life. A reserved body now remains
+in the host's campaign and can still take damage; stale movement is ignored
+until recovery. Explicit departures retain their existing round rules.
+
+Bounded roster retirement now assigns a distinct admission serial. If clients
+miss the intermediate removal of a player, a new record using the same ID no
+longer makes them reject every subsequent campaign snapshot. Life and replay
+guards remain in place for ordinary respawns and reconnects. Input, cooldown,
+shot and presentation caches discard the retired admission. All peers must use
+protocol 54; older builds cannot join this version.
+
+Escaped cookies no longer leave an invisible body blocking structural shots.
+Their scoreboard record remains, but only living campaign bodies obstruct
+Santa's bullets.
+
+The four-process lifecycle fixture is available with:
+
+```powershell
+./tools/test-christmas-lan-render.ps1 -Build ./build_christmas_review -Lifecycle
+./tools/test-christmas-lan-render.ps1 -Build ./build_christmas_review -Lifecycle -Impaired
+```
+
+It scripts placements and stage deadlines while using real rendered processes,
+UDP, weapon controls, health, deaths, respawns and the normal rematch launch.
+Its scenarios include mixed team results, a timed outgoing network blackout,
+a fresh Siege join and old-match packet replay.
+
+Validation completed before the requested immediate push: the standalone
+campaign rules suite passed 195 checks, including 84 full-clock rounds across
+two, four and eight participants. The review build compiled and linked
+successfully. The later fixture-only synchronization adjustments have not
+been rebuilt. The new Game integration/socket regressions and four-process
+lifecycle fixture have not been run; earlier audit receipts below refer to
+their earlier builds, not this revision. Full LAN verification remains pending.
 
 ## Campaign audit (26 November 2026)
 

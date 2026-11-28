@@ -30,6 +30,7 @@ using ChristmasLOS=std::function<bool(const Vec3&,const Vec3&)>;
 
 struct ChristmasPlayer {
     int id=0,life=0,status=CHRISTMAS_ALIVE,score=0,kills=0,escapes=0,deaths=0;
+    int admission=0; // New roster record only; ordinary reconnects/lives retain it.
     int progressMask=0,snowballs=CHRISTMAS_SNOW_START,lastRequest=0;
     bool connected=true,served=false;
     bool arrived=false;

@@ -41,7 +41,7 @@ int runChristmasNetTests(Game&){
     if(!h.net.host(port,false,map->id,"CHRISTMAS_HOST")){check("bind real UDP Christmas host",false);cleanup();return fail;}
     c.net.beginJoin(port,"127.0.0.1","CHRISTMAS_RED");
     DWORD until=GetTickCount()+1100;do{h.net.update(0);c.net.update(0);Sleep(2);}while((int)(until-GetTickCount())>0);
-    check("matching builds connect over actual localhost UDP",NET_PROTO==53&&c.net.status()==NET_READY&&h.net.peerCount()==2);
+    check("matching builds connect over actual localhost UDP",NET_PROTO==54&&c.net.status()==NET_READY&&h.net.peerCount()==2);
     if(c.net.status()!=NET_READY){cleanup();return fail;}
     const int hid=h.net.myId(),cid=c.net.myId();int oid=-1;bool lateJoined=false,clientLeft=false;
     h.net.configureSession(map->id,false,0,MODE_DEATHMATCH,PVP_CHRISTMAS,1,0,false,h.matchApplied);
@@ -261,5 +261,54 @@ int runChristmasNetTests(Game&){
     const int oldEpoch=h.pvpm.epoch;h.pvpStart(PVP_CHRISTMAS);drain(1000);
     for(const auto& p:oldPackets)h.net.sendPvp(p,true);drain(200);
     check("a rematch uses a fresh epoch and rejects old Christmas rewards",h.pvpm.epoch>oldEpoch&&o.christmas.epoch==h.pvpm.epoch&&o.christmas.turn==1&&o.christmas.find(oid)->score==0);
+
+    // Real transport recovery retains the endpoint's existing campaign body.
+    // Inspect the interval between authenticated HELLO and RCA: Net marks it
+    // disconnected there, but that reservation is not a campaign departure.
+    struct Recovery {bool started=false,reserved=false,stable=true,damaged=false,ready=false;};
+    auto reconnect=[&](Game& remote,int id,bool damageDuringGrace){
+        Recovery result;const auto before=*h.christmas.find(id);const int turn=h.christmas.turn,santaId=h.christmas.santaId;
+        result.started=remote.net.reconnectTransport();const DWORD deadline=GetTickCount()+6500;
+        while(result.started&&(int)(deadline-GetTickCount())>0){
+            h.frameTime=0;h.update(0);
+            const auto* peer=h.net.findById(id);const auto* role=h.christmas.find(id);
+            if(peer&&peer->disconnected){
+                result.reserved=true;
+                result.stable&=role&&role->connected&&role->status==CHRISTMAS_ALIVE&&role->life==before.life&&role->admission==before.admission&&role->score==before.score&&h.christmas.turn==turn&&h.christmas.santaId==santaId&&h.christmas.phase==CHRISTMAS_ACTIVE;
+                if(damageDuringGrace&&!result.damaged)result.damaged=h.pvpDamage(hid,id,22,false,h.player.pos,0);
+            }
+            if(!clientLeft){c.frameTime=0;c.update(0);}if(lateJoined){o.frameTime=0;o.update(0);}Sleep(2);
+            peer=h.net.findById(id);
+            if(result.reserved&&remote.net.status()==NET_READY&&peer&&!peer->disconnected){result.ready=true;break;}
+        }
+        drain(350);
+        logLine("[christmasnet] recovery id=%d started=%d reserved=%d stable=%d damaged=%d ready=%d turn=%d/%d life=%d/%d ownerState=%d ownerHP=%.1f",id,int(result.started),int(result.reserved),int(result.stable),int(result.damaged),int(result.ready),turn,h.christmas.turn,before.life,h.christmas.find(id)?h.christmas.find(id)->life:-1,int(remote.state),remote.player.health);
+        return result;
+    };
+    if(h.christmas.santaId!=hid){h.christmas.endTurn();h.christmasRt.send=0;advance(6.1f);}
+    if(h.christmas.phase==CHRISTMAS_PREPARATION)advance(8.1f);
+    h.christmas.phaseLeft=.025f;advance(.05f);advance(h.christmas.prepLeft+.1f);
+    for(int i=0;i<60&&(!o.christmasStructures.ready||h.christmasRt.teleportPending[oid]);++i)advance(.05f);
+    o.player.pos=christmasGunPickups()[0].pos;o.player.vel={};o.netPushLocal();advance(.3f);
+    const auto* recoveringCookie=h.christmas.find(oid);
+    o.net.sendModeInput("MI CG "+std::to_string(h.pvpm.epoch)+" "+std::to_string(recoveringCookie->life)+" "+std::to_string(h.christmas.stageSerial)+" "+std::to_string(recoveringCookie->lastRequest+1)+" 2 0 0 0 -1");advance(.15f);
+    o.player.pos={0,0,522};o.player.vel={};o.netPushLocal();h.player.pos=christmasSantaGroundSpawn();h.player.vel={};h.netPushLocal();advance(.3f);
+    for(auto& p:h.pvpm.pl)p.protectUntil=0;h.spawnShield=o.spawnShield=0;
+    const bool initialDamage=h.pvpDamage(hid,oid,22,false,h.player.pos,0);drain(180);
+    const auto cookieBeforeRecovery=*h.christmas.find(oid);
+    check("recovery fixture has a damaged live Siege cookie with finite firearm inventory",h.christmas.santaId==hid&&h.christmas.stage==CHRISTMAS_SIEGE&&initialDamage&&std::fabs(o.player.health-78)<.001f&&cookieBeforeRecovery.cookieOwned==1&&cookieBeforeRecovery.cookieMag[0]==10&&cookieBeforeRecovery.cookieReserve[0]==30);
+    const Recovery cookieRecovery=reconnect(o,oid,true);
+    const auto* cookieRecovered=h.christmas.find(oid);
+    check("real socket recovery preserves a live cookie's campaign reservation",cookieRecovery.started&&cookieRecovery.reserved&&cookieRecovery.stable&&cookieRecovery.ready);
+    check("a reserved recovering cookie remains vulnerable to authoritative damage",cookieRecovery.damaged&&std::fabs(h.pvpm.find(oid)->health-56)<.001f&&std::fabs(o.player.health-56)<.001f);
+    check("Siege recovery restores the same life score and ammunition without a respawn",cookieRecovered&&cookieRecovered->life==cookieBeforeRecovery.life&&cookieRecovered->admission==cookieBeforeRecovery.admission&&cookieRecovered->score==cookieBeforeRecovery.score&&o.pvpAppliedLife==cookieBeforeRecovery.life&&o.state==ST_PLAY&&cookieRecovered->cookieOwned==cookieBeforeRecovery.cookieOwned&&cookieRecovered->cookieMag[0]==cookieBeforeRecovery.cookieMag[0]&&cookieRecovered->cookieReserve[0]==cookieBeforeRecovery.cookieReserve[0]&&o.christmas.find(oid)->cookieMag[0]==cookieBeforeRecovery.cookieMag[0]);
+    h.christmas.endTurn(0);h.christmasRt.send=0;advance(6.1f);advance(8.1f);
+    const int santaTurn=h.christmas.turn;const auto santaBeforeRecovery=*h.christmas.find(oid);const float santaHealth=h.pvpm.find(oid)->health;
+    check("recovery fixture rotates the remote human into active Santa",h.christmas.santaId==oid&&o.christmas.santaId==oid&&h.christmas.fighting());
+    const Recovery santaRecovery=reconnect(o,oid,false);
+    check("remote Santa recovery does not end or restart the current turn",santaRecovery.started&&santaRecovery.reserved&&santaRecovery.stable&&santaRecovery.ready&&h.christmas.turn==santaTurn&&h.christmas.santaId==oid&&h.christmas.roundWinner==-1&&h.christmas.fighting()&&o.state==ST_PLAY);
+    check("remote Santa keeps the same admission life health and score after reconnect",h.christmas.find(oid)->admission==santaBeforeRecovery.admission&&h.christmas.find(oid)->life==santaBeforeRecovery.life&&h.christmas.find(oid)->score==santaBeforeRecovery.score&&o.pvpAppliedLife==santaBeforeRecovery.life&&std::fabs(o.player.health-santaHealth)<.001f);
+    o.net.leave();lateJoined=false;drain(450);
+    check("an actual Santa BYE commits departure and pauses the remaining host",!h.net.findById(oid)&&!h.christmas.find(oid)->connected&&h.christmas.phase==CHRISTMAS_INTERMISSION&&h.christmas.roundWinner==0&&h.christmas.turn==santaTurn&&h.christmas.paused&&h.christmas.connectedCount()==1);
     cleanup();logLine("[christmasnet] ---- %d pass, %d fail ----",pass,fail);return fail;
 }

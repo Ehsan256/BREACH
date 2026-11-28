@@ -81,6 +81,10 @@ int runChristmasAuditGameTests(Game& g){
 
     g.christmasRt.shotsSeen[999999]=50;g.christmasRt.remoteShotReady[999999]=99;g.christmasStructures.defenseRequests[999999]=99;g.christmasRt.shotsSeen[local]=cp->gunShot;
     g.christmasReconcile();check("retired identities leave no input or presentation cache behind",!g.christmasRt.shotsSeen.count(999999)&&!g.christmasRt.remoteShotReady.count(999999)&&!g.christmasStructures.defenseRequests.count(999999)&&g.christmasRt.shotsSeen.count(local));
+    g.christmasRt.shotsSeen[local]=77;g.christmasRt.remoteShotReady[local]=99;g.christmasStructures.requests[local]=99;g.christmasStructures.defenseRequests[local]=99;
+    g.christmasReconcile();check("same admission preserves replay and cooldown cursors",g.christmasRt.shotsSeen[local]==77&&g.christmasRt.remoteShotReady[local]==99&&g.christmasStructures.requests[local]==99&&g.christmasStructures.defenseRequests[local]==99);
+    cp=g.christmas.find(local);cp->admission=++g.christmas.event;g.christmasReconcile();
+    check("reused identity clears old admission input and shot cursors without needing an absent snapshot",!g.christmasRt.shotsSeen.count(local)&&!g.christmasRt.remoteShotReady.count(local)&&!g.christmasStructures.requests.count(local)&&!g.christmasStructures.defenseRequests.count(local)&&g.christmasRt.admissions[local]==cp->admission);
 
     setup();g.startWeapon=g_set.primary=0;prog::g_prof.inventory.active=0;
     auto& savedBuild=prog::g_prof.inventory.loadouts[0].build[0];savedBuild.weapon=0;

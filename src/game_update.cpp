@@ -304,6 +304,7 @@ void Game::startWave() {
 void Game::update(float dt) {
     if(hostHandoffTick())return; // Explicit transfer freezes simulation, never equipment or life state.
     if(net.status()==NET_LOST||net.status()==NET_FAILED) {
+        if(demo)christmasLifecycleProbe(*this,dt);
         if(net.status()==NET_LOST){net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;}netHandleEvents();}
         if(state==ST_PAUSE)updatePause(dt);else if(state==ST_MENU)updateMenu(dt);
         clearGameplayInput();
