@@ -500,11 +500,14 @@ function emitPatch(brush, xf) {
         }
     }
     // Quad normals let a curved patch shade smoothly while keeping its edges.
+    // Radiant orders a mesh's rows and columns so that cross(rowDir, colDir) is
+    // the front face; using the opposite order culls the yard floor, which is a
+    // patch (the ~3 m awning trims are authored the other way and stay down).
     const qn = [];
     for (let r = 0; r + 1 < w.length; r++) {
         qn.push([]);
         for (let c = 0; c + 1 < cols; c++) {
-            const p0 = w[r][c], p1 = w[r][c + 1], p2 = w[r + 1][c + 1];
+            const p0 = w[r][c], p1 = w[r + 1][c], p2 = w[r][c + 1];
             const n = [
                 (p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1]),
                 (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2]),
@@ -525,7 +528,7 @@ function emitPatch(brush, xf) {
         }
     }
     for (let r = 0; r + 1 < w.length; r++) for (let c = 0; c + 1 < cols; c++) {
-        const quad = [[r, c], [r, c + 1], [r + 1, c + 1], [r + 1, c]];
+        const quad = [[r, c], [r + 1, c], [r + 1, c + 1], [r, c + 1]];
         const e = quad.map(([rr, cc]) => {
             const p = toEngine(w[rr][cc]);
             let n = engineNormal(vn[rr][cc]);
@@ -533,9 +536,8 @@ function emitPatch(brush, xf) {
             n = l > 1e-9 ? [n[0] / l, n[1] / l, n[2] / l] : [0, 1, 0];
             return { p, n };
         });
-        const uvN = qn[r][c] ? engineNormal(qn[r][c]) : null;
-        tri(info.mat, brush.mat, e[0], e[1], e[2], scale, color, uvN);
-        tri(info.mat, brush.mat, e[0], e[2], e[3], scale, color, uvN);
+        tri(info.mat, brush.mat, e[0], e[1], e[2], scale, color);
+        tri(info.mat, brush.mat, e[0], e[2], e[3], scale, color);
     }
 }
 
@@ -556,7 +558,7 @@ function pushTri(mat, name, a, b, c, n, scale, color) {
     stats.vertices += 3;
 }
 
-function tri(mat, name, a, b, c, scale, color, uvN) {
+function tri(mat, name, a, b, c, scale, color) {
     // Same winding rule as MeshBuilder::addGrid: follow the averaged vertex normal.
     const g = crossOf(a.p, b.p, c.p);
     const twiceArea = Math.hypot(g[0], g[1], g[2]);
@@ -574,8 +576,10 @@ function tri(mat, name, a, b, c, scale, color, uvN) {
     const flip = g[0] * (n0[0] + n1[0] + n2[0]) + g[1] * (n0[1] + n1[1] + n2[1]) +
                  g[2] * (n0[2] + n1[2] + n2[2]) < 0;
     // UVs share one projection basis per triangle: per-vertex normals can pick
-    // different dominant axes and collapse the UV area to zero.
-    const basis = uvN || gn;
+    // different dominant axes and collapse the UV area to zero, and a warped
+    // quad's normal can be wrong for its second triangle. The triangle's own
+    // geometric normal always gives a non-zero projected area.
+    const basis = gn;
     const verts = [
         { p: a.p, n: n0, uv: uvOf(a.p, basis, scale) },
         { p: b.p, n: n1, uv: uvOf(b.p, basis, scale) },
