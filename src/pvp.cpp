@@ -3,6 +3,7 @@
 #include "game.h"
 #include "modes.h"
 #include "level_pool.h"
+#include "level_christmas.h"
 
 #include <algorithm>
 #include <cmath>
@@ -69,6 +70,9 @@ void pvpRegisterRules(int mapIndex, const PvpRules& r) {
     if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&mapIndex!=poolMapId())c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP) | (1u << PVP_KNIVES);
     if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&!c.ffa.empty())c.modeMask|=1u<<PVP_JUGGERNAUT;
     else c.modeMask&=~(1u<<PVP_JUGGERNAUT);
+    // Cookie Land is the campaign realm offered as an Evolution arena. Do
+    // not synthesize bomb sites, team objectives or Christmas stage rules.
+    if(mapIndex==cookieLandMapId())c.modeMask&=1u<<PVP_EVOLUTION;
     rulesTable()[mapIndex] = c;
 }
 void pvpClearRules(int mapIndex) { rulesTable().erase(mapIndex); }
@@ -82,7 +86,7 @@ static float dist2d(const Vec3& a, const Vec3& b) { float dx = a.x - b.x, dz = a
 bool pvpValidateRules(const PvpRules& r, std::string& err, const std::function<float(const Vec3&, const Vec3&)>& pathTime) {
     auto T = [&](const Vec3& a, const Vec3& b) { return pathTime ? pathTime(a, b) : dist2d(a, b) / 5.0f; };
     char b[160];
-    if (!(r.modeMask & 3) && !r.riotAuthored && !r.knockoutAuthored && !r.christmasAuthored) { err = "no TDM / FFA support (every ordinary map must support both)"; return false; }
+    if (!(r.modeMask & (3u | (1u << PVP_EVOLUTION))) && !r.riotAuthored && !r.knockoutAuthored && !r.christmasAuthored) { err = "no TDM / FFA / Evolution support"; return false; }
     if (!r.riotAuthored && (r.team[0].size() < 4 || r.team[1].size() < 4)) { err = "fewer than 4 spawn candidates for a team"; return false; }
     if (r.ffa.size() < 8) { err = "fewer than 8 FFA spawn candidates"; return false; }
     if (r.fallback.empty()) { err = "no fallback spawn list"; return false; }

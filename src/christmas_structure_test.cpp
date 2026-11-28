@@ -131,14 +131,22 @@ int runChristmasStructureTests(Game&){
     check("Hunt attacks cannot damage the captured sanctuary",!g.structureDamage(wall,1000,defs[wall].bounds.center())&&g.christmasHouseIntegrity()==1);
     g.christmas.stage=CHRISTMAS_SIEGE;++g.christmas.stageSerial;g.christmas.prepLeft=0;g.christmasSiegeWorldUpdate(0);
     check("Siege activates solid full-height entrance doors",!g.christmasStructures.doors.empty()&&!g.lineOfSight({0,1,532},{0,1,545}));
+    bool sealed=true;
+    // Check the center and the old bypasses at each side of the doorway,
+    // including a jumping capsule. Intact geometry must block every entry.
+    for(float x:{-3.15f,-2.8f,0.f,2.8f,3.15f})for(float y:{0.f,1.5f,2.9f}){
+        Vec3 body{x,y,535};for(int step=0;step<50;++step)g.moveCircle(body,.34f,{0,0,.16f},1.8f,.45f);
+        sealed&=body.z<539;
+    }
+    check("front barricade seals the jambs and jump-height entry",sealed);
     const float pristineHouse=g.christmasHouseIntegrity();g.christmas.prepLeft=3;
     check("Siege setup time protects house panels from direct damage",!g.structureDamage(wall,1000,defs[wall].bounds.center())&&g.christmasHouseIntegrity()==pristineHouse);g.christmas.prepLeft=0;
     g.structureBlast(defs[wall].bounds.center(),7,1000,owner,W_RPG);
     check("expired Hunt explosives cannot carry structural damage into Siege",g.christmasHouseIntegrity()==pristineHouse);
     Vec3 entry(0,0,532);int doorShots=0;
-    for(;doorShots<30;doorShots++){float t=20;const int hit=g.structureRay({0,1.05f,532},{0,0,1},20,t);if(hit<0||defs[hit].kind!=CHS_DOOR)break;g.structureDamage(hit,35,{0,1.05f,532});}
+    for(;doorShots<40;doorShots++){float t=20;const int hit=g.structureRay({0,1.05f,532},{0,0,1},20,t);if(hit<0||(defs[hit].kind!=CHS_DOOR&&defs[hit].kind!=CHS_BARRICADE))break;g.structureDamage(hit,35,{0,1.05f,532});}
     for(int i=0;i<75;i++)g.moveCircle(entry,.34f,{0,0,.18f},1.8f,.45f);
-    check("repeated chest-height attacks make an actual walkable door breach",doorShots>=3&&doorShots<20&&entry.z>541);
+    check("repeated chest-height attacks make an actual walkable door breach",doorShots>=3&&doorShots<30&&entry.z>541);
     check("Siege wall damage changes the cached house integrity",g.structureDamage(wall,defs[wall].health,{0,1,535})&&g.christmasHouseIntegrity()<1);
     auto* defender=g.christmas.find(cookie);defender->status=CHRISTMAS_ALIVE;defender->connected=true;defender->materials=0;defender->houseSupplyMask=0;defender->lastRequest=0;defender->pos={-7,0,549};g.gameTime+=1;
     defender->pos={-5,0,549};g.colGrid.valid=false;g.colliders.push_back({{-6.2f,0,548.4f},{-5.8f,2.5f,549.6f}});

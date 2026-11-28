@@ -71,8 +71,9 @@ int runChristmasGameTests(Game&){
     g.player.health=g.pvpm.find(local)->health=100;
     const Vec3 runStart=christmasStretchZ({0,0,-360});
     auto run=[&](){g.player.pos=runStart;g.player.vel={};g.player.yaw=PI;g.player.pitch=0;g.player.onGround=true;g.player.rootT=g.player.mantleT=g.player.slideT=0;g.clearGameplayInput();g.keys[g_set.key[ACT_FORWARD]]=true;for(int i=0;i<20;i++)g.updatePlayer(.025f);g.clearGameplayInput();return length(g.player.pos-runStart);};
-    const float ordinaryRun=run();g.pressed['Q']=true;g.christmasControls(.025f);g.pressed['Q']=false;const float sugarRun=run();
-    check("Q sugar rush increases real collision-based movement",g.christmas.find(local)->rushLeft>0&&ordinaryRun>.5f&&sugarRun>ordinaryRun*1.45f&&sugarRun<ordinaryRun*1.85f);
+    const float permanentRun=run();g.pressed['Q']=true;g.christmasControls(.025f);g.pressed['Q']=false;const float qRun=run();
+    g.christmas.stage=CHRISTMAS_SIEGE;const float ordinaryRun=run();g.christmas.stage=CHRISTMAS_HUNT;
+    check("permanent Hunt speed affects real collision movement and Q cannot stack it",g.christmas.find(local)->rushLeft==0&&ordinaryRun>.5f&&permanentRun>ordinaryRun*1.45f&&permanentRun<ordinaryRun*1.85f&&std::fabs(qRun-permanentRun)<.01f);
     pose(local,runStart);g.player.vel={};g.christmas.find(local)->rushLeft=0;
     check("real Santa damage lowers the local health and adds feedback",g.pvpDamage(other,local,35,false,g.christmas.sleighPos,0)&&g.player.health==65&&g.pvpm.find(local)->health==65&&g.player.damageFlash>0);
     check("cookie firearms cannot damage Santa during the Hunt",!g.pvpDamage(local,other,500,false,g.player.pos,0)&&g.pvpm.find(other)->health==1000);

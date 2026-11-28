@@ -716,6 +716,7 @@ class Game {
     friend void knockoutNativeProbe(Game&,float);
     friend void buildKnockoutLevel(Game&);
     friend void buildChristmasLevel(Game&);
+    friend void buildCookieLandLevel(Game&);
     friend int runChristmasTests(Game&);
     friend int runChristmasGameTests(Game&);
     friend int runChristmasCampaignTests(Game&);

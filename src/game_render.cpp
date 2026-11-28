@@ -486,7 +486,7 @@ void Game::drawSky(const Vec3& fwd) {
     skyShader.set3f("uSunDir", sunDir);
     skyShader.set1i("uTonemap", postEnabled && gfxQuality > 0 ? 0 : 1);
     skyShader.set1f("uNight", skyNight);
-    skyShader.set1f("uKingdom",christmasOn()&&christmas.stage==CHRISTMAS_KINGDOM?clampf((cameraPos().z-CHRISTMAS_HOUSE_BACK_Z+18.f)/45.f,0,1):0.f);
+    skyShader.set1f("uKingdom",mapIndex==cookieLandMapId()?1.f:christmasOn()&&christmas.stage==CHRISTMAS_KINGDOM?clampf((cameraPos().z-CHRISTMAS_HOUSE_BACK_Z+18.f)/45.f,0,1):0.f);
     skyShader.set1f("uBlackout",rocketRiotBlackoutBlend());
     skyShader.set1i("uThermal",sceneThermalActive()?1:0);
     skyShader.set1i("uClassic",dust2Active()?1:0);

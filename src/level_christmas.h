@@ -2,8 +2,14 @@
 #include "math.h"
 #include <vector>
 struct MapDef;
+struct LevelKit;
 class Game;
 int christmasMapId();
+int cookieLandMapId();
+void cookieLandDefine(MapDef&);
+void buildCookieLandLayout(LevelKit&);
+void buildCookieLandLevel(Game&);
+const std::vector<Vec3>& cookieLandSpawns();
 void christmasDefine(MapDef&);
 void buildChristmasLevel(Game&);
 const std::vector<Vec3>& christmasShelters();

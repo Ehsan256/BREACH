@@ -133,19 +133,51 @@ int runChristmasTests(Game&){
     check("cookie abilities cannot activate during preparation",!abilities.useAbility(ac,1,2)&&!abilities.useAbility(ac,1,3));
     advance(abilities,8.1f);
     check("Santa cannot borrow cookie abilities",!abilities.useAbility(abilities.santaId,1,2)&&!abilities.useAbility(abilities.santaId,1,3));
-    check("sugar rush grants a bounded three-second speed boost",abilities.useAbility(ac,1,2)&&abilities.moveScale(ac)==CHRISTMAS_RUSH_SPEED&&abilities.find(ac)->rushLeft==3&&abilities.find(ac)->rushCooldown==12);
-    check("ability replay and cooldown cannot refresh an active rush",!abilities.useAbility(ac,1,2)&&!abilities.useAbility(ac,2,2)&&abilities.find(ac)->rushLeft==3);
+    check("Hunt has permanent rush speed without activating an ability",!abilities.useAbility(ac,1,2)&&abilities.moveScale(ac)==CHRISTMAS_RUSH_SPEED&&abilities.find(ac)->rushLeft==0&&abilities.find(ac)->rushCooldown==0);
+    check("removed rush requests cannot change speed or consume a cooldown",!abilities.useAbility(ac,1,2)&&!abilities.useAbility(ac,2,2)&&abilities.find(ac)->rushLeft==0);
     check("icing guard can combine with a rush but does not multiply speed",abilities.useAbility(ac,2,3)&&abilities.find(ac)->guardHealth==45&&abilities.moveScale(ac)==CHRISTMAS_RUSH_SPEED);
     check("guard absorbs actual damage and preserves its remaining budget",abilities.absorbGuard(ac,30)==0&&abilities.find(ac)->guardHealth==15&&abilities.find(ac)->guardPulse>0);
     check("a stronger hit breaks icing and passes excess damage through",abilities.absorbGuard(ac,40)==25&&abilities.find(ac)->guardHealth==0&&abilities.find(ac)->guardLeft==0&&abilities.absorbGuard(ac,12)==12);
     check("guard cannot be instantly refreshed by another request",!abilities.useAbility(ac,3,3)&&abilities.find(ac)->guardCooldown==20);
-    advance(abilities,3.1f);check("rush expires into an ordinary walking speed",abilities.moveScale(ac)==1&&abilities.find(ac)->rushLeft==0&&abilities.find(ac)->rushCooldown>8);
-    advance(abilities,17.1f);check("both ability cooldowns recover without pickup farming",abilities.useAbility(ac,3,2)&&abilities.useAbility(ac,4,3));
+    advance(abilities,3.1f);check("Hunt speed stays boosted beyond the old rush duration",abilities.moveScale(ac)==CHRISTMAS_RUSH_SPEED&&abilities.find(ac)->rushLeft==0&&abilities.find(ac)->rushCooldown==0);
+    advance(abilities,17.1f);check("icing cooldown recovers while Hunt speed remains permanent",!abilities.useAbility(ac,3,2)&&abilities.useAbility(ac,4,3)&&abilities.moveScale(ac)==CHRISTMAS_RUSH_SPEED);
     advance(abilities,4.1f);check("unused icing expires without becoming permanent armor",abilities.find(ac)->guardLeft==0&&abilities.find(ac)->guardHealth==0&&abilities.absorbGuard(ac,20)==20);
     abilities.find(ac)->snowAwards=5;abilities.fatal(ac,abilities.santaId);
     check("death cancels active abilities and rejects dead inputs",abilities.find(ac)->rushLeft==0&&abilities.find(ac)->guardHealth==0&&!abilities.useAbility(ac,5,2));
-    advance(abilities,2.1f);check("respawn restores abilities without resetting per-turn snow reward cap",abilities.find(ac)->rushCooldown==0&&abilities.find(ac)->guardCooldown==0&&abilities.find(ac)->snowAwards==5&&abilities.useAbility(ac,5,2));
+    advance(abilities,2.1f);check("respawn restores abilities without resetting per-turn snow reward cap",abilities.find(ac)->rushCooldown==0&&abilities.find(ac)->guardCooldown==0&&abilities.find(ac)->snowAwards==5&&abilities.moveScale(ac)==CHRISTMAS_RUSH_SPEED);
     abilities.endTurn();advance(abilities,6.1f);check("Santa rotation clears all ability effects and snow reward caps",abilities.find(ac)->rushLeft==0&&abilities.find(ac)->guardHealth==0&&abilities.find(ac)->snowAwards==0&&abilities.santaFreeze==0);
+    auto tracking=make({1,2,3});const int handler=tracking.santaId,tracked=cookie(tracking);
+    check("dogs cannot deploy during preparation",!tracking.throwDog(handler,1,{0,0,1})&&tracking.dogCharges==2);
+    advance(tracking,8.1f);
+    check("cookies cannot deploy Santa's dogs",!tracking.throwDog(tracked,1,{0,0,1}));
+    check("invalid launch vectors cannot spend a dog",!tracking.throwDog(handler,1,{0,0,10})&&tracking.dogCharges==2);
+    check("Santa's first throw creates one five-second tracker",tracking.throwDog(handler,1,{0,0,1})&&tracking.dogCharges==1&&tracking.dogs.size()==1&&tracking.dogReveals(tracking.dogs[0].target));
+    check("reliable duplicate dog input cannot spend another charge",!tracking.throwDog(handler,1,{0,0,1})&&tracking.dogCharges==1);
+    tracking.seq=1;ChristmasState dogObserver;
+    check("tracker positions and target life replicate through CX",christmasDecode(christmasEncode(tracking),71,dogObserver)&&dogObserver.dogs.size()==1&&dogObserver.dogReveals(tracking.dogs[0].target));
+    check("the second dog prefers a different living cookie",tracking.throwDog(handler,2,{0,0,1})&&tracking.dogCharges==0&&tracking.dogs.size()==2&&tracking.dogs[0].target!=tracking.dogs[1].target);
+    check("Santa cannot throw a third dog",!tracking.throwDog(handler,3,{0,0,1}));
+    tracking.seq=2;check("two concurrent dogs fit a valid snapshot",christmasDecode(christmasEncode(tracking),71,dogObserver)&&dogObserver.dogs.size()==2);
+    auto badDog=tracking;badDog.seq=3;badDog.dogCharges=1;badDog.dogs.pop_back();
+    check("later snapshots cannot refund a spent dog",!christmasDecode(christmasEncode(badDog),71,dogObserver));
+    badDog=tracking;badDog.seq=3;badDog.dogs[1].id=badDog.dogs[0].id;
+    check("duplicate dog identifiers are rejected",!christmasDecode(christmasEncode(badDog),71,dogObserver));
+    badDog=tracking;badDog.seq=3;badDog.dogs[0].target=handler;
+    check("dogs cannot expose Santa as a cookie",!christmasDecode(christmasEncode(badDog),71,dogObserver));
+    badDog=tracking;badDog.seq=3;badDog.dogs[0].vel={100,0,0};
+    check("unbounded dog velocity is rejected atomically",!christmasDecode(christmasEncode(badDog),71,dogObserver));
+    badDog=tracking;badDog.seq=3;badDog.dogs[0].age=6;
+    check("a tracker cannot extend its five-second lifetime",!christmasDecode(christmasEncode(badDog),71,dogObserver));
+    badDog=tracking;badDog.seq=3;badDog.dogs[0].target=tracking.dogs[1].target;
+    check("a running dog cannot silently switch to a different target",!christmasDecode(christmasEncode(badDog),71,dogObserver));
+    advance(tracking,4.9f);check("dog reveal lasts almost five seconds",tracking.dogs.size()==2&&tracking.dogReveals(tracking.dogs[0].target));
+    advance(tracking,.11f);check("dogs and all reveals expire after five seconds without refund",tracking.dogs.empty()&&!tracking.dogReveals(tracked)&&tracking.dogCharges==0);
+    tracking.endTurn();advance(tracking,6.1f);check("the next Santa receives exactly two fresh dogs",tracking.dogCharges==2&&tracking.dogs.empty());
+    advance(tracking,8.1f);tracking.throwDog(tracking.santaId,1,{0,0,1});const int prey=tracking.dogs[0].target;
+    tracking.fatal(prey,tracking.santaId);check("death immediately removes a cookie's reveal",!tracking.dogReveals(prey));advance(tracking,2.1f);check("a respawn cannot inherit an old-life tracker",tracking.dogs.empty()&&!tracking.dogReveals(prey)&&tracking.dogCharges==1);
+    tracking.throwDog(tracking.santaId,2,{0,0,1});tracking.disconnect(tracking.dogs[0].target);tracking.tick(.025f);check("departed targets cannot leave tracking ghosts",tracking.dogs.empty());
+    tracking.phaseLeft=.025f;tracking.tick(.025f);advance(tracking,8.1f);
+    check("Phase 2 removes dogs and restores ordinary cookie speed",tracking.stage==CHRISTMAS_SIEGE&&tracking.dogCharges==0&&tracking.dogs.empty()&&!tracking.throwDog(tracking.santaId,3,{0,0,1})&&tracking.moveScale(cookie(tracking))==1);
     auto flight=make({1,2,3});advance(flight,8.1f);bool bounds=true,smooth=true,expandedFlight=false;float travel=0;Vec3 previous=flight.sleighPos;
     for(int i=0;i<8000;i++){flight.tick(.025f);const auto p=flight.sleighPos;bounds&=std::fabs(p.x)<=CHRISTMAS_FLIGHT_HALF_X+.01f&&std::fabs(p.z)<=CHRISTMAS_FLIGHT_HALF_Z+.01f&&p.y>=23.99f&&p.y<=42.01f&&length(flight.sleighVel)<=28.01f;expandedFlight|=std::fabs(p.z)>400;const float d=length(p-previous);smooth&=d<=.701f;travel+=d;previous=p;}
     check("autonomous sleigh stays within authored flight limits",bounds);
@@ -171,9 +203,9 @@ int runChristmasTests(Game&){
     advance(campaign,7.9f);check("siege preparation does not consume its combat timer",campaign.prepLeft>0&&campaign.phaseLeft==180&&!campaign.fighting());
     check("house preparation completes magazines using each gun's actual capacity",campaign.find(cc)->cookieMag[0]==10&&campaign.find(cc)->cookieReserve[0]==7&&campaign.find(cc)->gunReload==0);
     advance(campaign,.2f);check("the three-minute siege begins only after protection ends",campaign.fighting()&&campaign.phaseLeft<180&&campaign.phaseLeft>179.8f);
-    check("the house is vulnerable during siege and death is permanent",campaign.fatal(other,cs)&&campaign.find(other)->status==CHRISTMAS_ELIMINATED&&campaign.find(other)->respawn==0);
+    check("siege death queues a two-second respawn",campaign.fatal(other,cs)&&campaign.find(other)->status==CHRISTMAS_RESPAWNING&&campaign.find(other)->respawn==2);
     campaign.disconnect(other);campaign.admit(other);advance(campaign,2.1f);
-    check("reconnecting cannot revive an eliminated siege cookie",campaign.find(other)->status==CHRISTMAS_ELIMINATED&&campaign.find(other)->life==deadLife+1);
+    check("reconnecting preserves the scheduled siege respawn",campaign.find(other)->status==CHRISTMAS_ALIVE&&campaign.find(other)->life==deadLife+2&&christmasHouseContains(campaign.find(other)->pos));
     check("joining after the Hunt spectates until the next Santa",campaign.admit(9)&&campaign.find(9)->status==CHRISTMAS_ELIMINATED);
     check("the magical realm stays sealed before kingdom and siege has no snow attacks",!campaign.pose(cc,{0,0,600})&&!campaign.throwSnow(cc,100,campaign.find(cc)->pos+Vec3(0,1.3f,0),{0,0,-1}));
     campaign.damageSanta(20);campaign.trapSlowLeft=2;check("a house trap slows grounded Santa without granting invulnerability",campaign.santaHealth==980&&campaign.moveScale(cs)==.5f);
@@ -183,7 +215,7 @@ int runChristmasTests(Game&){
     check("kingdom permits movement through the opened realm",campaign.pose(cc,{0,0,700})&&campaign.pose(cs,{0,0,690}));
     ChristmasSnowball kingdomBall;kingdomBall.id=campaign.nextBall++;kingdomBall.owner=cc;kingdomBall.life=aliveLife;kingdomBall.pos=campaign.sleighPos+Vec3(0,1,0);campaign.balls.push_back(kingdomBall);campaign.tick(.025f);
     check("grounded Santa receives a brief readable snow stagger rather than Hunt stun",campaign.santaFreeze<=.451f&&campaign.santaFreeze>.4f&&campaign.blur<=1.11f&&campaign.moveScale(cs)==.35f);
-    campaign.pose(cc,{0,0,960});campaign.tick(.025f);
+    campaign.fatal(other,cs);campaign.pose(cc,{0,0,960});campaign.tick(.025f);
     check("Honey Lake completes a real escape and awards a single round victory",campaign.escaped(cc)&&campaign.find(cc)->escapes==1&&campaign.roundWinner==0&&campaign.phase==CHRISTMAS_INTERMISSION&&campaign.find(cc)->score>=250);
     const int escapeScore=campaign.find(cc)->score;campaign.endTurn(0);campaign.fatal(cc,cs);
     check("escaped cookies cannot move or be damaged and victory cannot score twice",!campaign.pose(cc,{0,0,900})&&campaign.find(cc)->score==escapeScore);
@@ -197,13 +229,23 @@ int runChristmasTests(Game&){
     check("departed Hunt respawns cannot poison every client's siege snapshot",christmasDecode(christmasEncode(departedRespawn),71,departedRead)&&departedRead.stage==CHRISTMAS_SIEGE&&departedRead.find(departedCookie)->status==CHRISTMAS_ELIMINATED);
     departedRespawn.admit(departedCookie);departedRespawn.seq=2;
     check("reconnecting after a departed Hunt death cannot gain a siege revival",departedRespawn.find(departedCookie)->status==CHRISTMAS_ELIMINATED&&departedRespawn.find(departedCookie)->life==departedLife&&christmasDecode(christmasEncode(departedRespawn),71,departedRead)&&departedRead.find(departedCookie)->connected);
-    auto santaDefeat=siegeState();const int defeatCookie=cookie(santaDefeat);bool exactDamage=true;
-    for(int i=0;i<49;i++)exactDamage&=santaDefeat.damageSanta(20);
-    check("forty-nine valid cookie hits leave Santa alive at twenty health",exactDamage&&santaDefeat.santaHealth==20&&santaDefeat.fighting());
-    santaDefeat.damageSanta(20);const int winScore=santaDefeat.find(defeatCookie)->score;
-    check("the fiftieth twenty-damage hit wins immediately with no repeated rewards",santaDefeat.santaHealth==0&&santaDefeat.roundWinner==0&&santaDefeat.phase==CHRISTMAS_INTERMISSION&&!santaDefeat.damageSanta(20)&&santaDefeat.find(defeatCookie)->score==winScore);
+    auto santaDefeat=siegeState();const int defeatCookie=cookie(santaDefeat),sl=santaDefeat.find(santaDefeat.santaId)->life;
+    for(int i=0;i<16;i++)santaDefeat.damageSanta(CHRISTMAS_COOKIE_DAMAGE);
+    check("sixteen cookie hits leave Santa on forty health",santaDefeat.santaHealth==40&&santaDefeat.fighting());
+    santaDefeat.fatal(santaDefeat.santaId,defeatCookie);const float siegeClock=santaDefeat.phaseLeft;
+    check("Santa death scores once without ending Siege",santaDefeat.roundWinner==-1&&santaDefeat.fighting()&&santaDefeat.find(defeatCookie)->score==50&&santaDefeat.find(defeatCookie)->kills==1&&!santaDefeat.fatal(santaDefeat.santaId,defeatCookie));
+    advance(santaDefeat,1.9f);check("Santa cannot respawn before two seconds",!santaDefeat.alive(santaDefeat.santaId)&&santaDefeat.find(santaDefeat.santaId)->life==sl);
+    advance(santaDefeat,.2f);check("Santa respawns outside with full health and the same ticking Siege",santaDefeat.alive(santaDefeat.santaId)&&santaDefeat.find(santaDefeat.santaId)->life==sl+1&&santaDefeat.santaHealth==1000&&length(santaDefeat.find(santaDefeat.santaId)->pos-christmasSantaGroundSpawn())<.001f&&santaDefeat.phaseLeft<siegeClock-2&&santaDefeat.stage==CHRISTMAS_SIEGE);
     auto wipe=siegeState();const int wipeSanta=wipe.santaId;for(const auto& p:wipe.players)if(p.id!=wipeSanta)wipe.fatal(p.id,wipeSanta);
-    check("eliminating all siege cookies awards Santa the round",wipe.roundWinner==1&&wipe.phase==CHRISTMAS_INTERMISSION&&wipe.liveCookies()==0);
+    check("a cookie wipe keeps the Siege running",wipe.roundWinner==-1&&wipe.fighting()&&wipe.liveCookies()==2);
+    advance(wipe,2.1f);bool restored=true;for(const auto& p:wipe.players)if(p.id!=wipeSanta)restored&=p.status==CHRISTMAS_ALIVE&&christmasHouseContains(p.pos)&&p.cookieGun==1&&p.cookieMag[0]==10;
+    check("all cookies respawn inside with a usable weapon",restored&&wipe.find(wipeSanta)->score==20&&wipe.find(wipeSanta)->kills==2);
+    auto* hands=wipe.find(cookie(wipe));hands->cookieOwned=2;hands->cookieGun=0;hands->lootMask=2;hands->lastRequest=123;
+    wipe.fatal(hands->id,wipeSanta);advance(wipe,2.1f);wipe.seq=1;ChristmasState gearWire;
+    check("respawning from empty hands selects an owned gun and preserves pickup replay guards",hands->cookieGun==2&&hands->cookieMag[1]==16&&hands->cookieReserve[1]==32&&hands->lootMask==2&&hands->lastRequest==123&&christmasDecode(christmasEncode(wipe),71,gearWire));
+    auto* gear=wipe.find(cookie(wipe));gear->cookieOwned=7;gear->cookieGun=3;gear->lootMask=63;gear->houseSupplyMask=7;gear->materials=2;
+    wipe.fatal(gear->id,wipeSanta);wipe.fatal(wipeSanta,gear->id);wipe.phaseLeft=.025f;wipe.tick(.025f);
+    check("deaths at the Siege deadline restore pending lives before Kingdom",wipe.stage==CHRISTMAS_KINGDOM&&wipe.alive(gear->id)&&wipe.alive(wipeSanta)&&wipe.santaHealth==1000&&gear->cookieOwned==0&&gear->snowballs==8&&gear->materials==2&&gear->houseSupplyMask==7);
     auto timeout=siegeState();timeout.phaseLeft=.025f;timeout.tick(.025f);const int rescued=cookie(timeout);timeout.pose(rescued,{0,0,960});timeout.tick(.025f);
     check("one lake arrival leaves remaining kingdom cookies time to escape",timeout.escaped(rescued)&&timeout.fighting());
     timeout.phaseLeft=.025f;timeout.tick(.025f);bool unresolvedGone=true;for(const auto& p:timeout.players)if(p.id!=timeout.santaId)unresolvedGone&=p.status==CHRISTMAS_ESCAPED||p.status==CHRISTMAS_ELIMINATED;
@@ -287,52 +329,28 @@ int runChristmasTests(Game&){
     }
     check("3600 seeded lifecycle operations retain valid bounded incremental snapshots",sequenceInvariant&&sequenceSteps==3600);
 
-    // A normal session can last many Santa rotations. Run whole clocks, not
-    // shortened phase fixtures, with exact independent score/life accounting.
-    for(int playerCount:{2,4,8}){
-        std::vector<int> roster;for(int id=1;id<=playerCount;++id)roster.push_back(id);
-        auto repeat=make(roster);ChristmasState observer;std::set<int> cycleSantas;
-        bool correct=true;int completed=0,lastSanta=-1;
-        auto publish=[&](){++repeat.seq;ChristmasState fresh;correct&=christmasDecode(christmasEncode(repeat),repeat.epoch,fresh)&&christmasDecode(christmasEncode(repeat),repeat.epoch,observer);};
-        auto until=[&](const std::function<bool()>& pending){int ticks=0;while(pending()&&ticks++<13000)repeat.tick(.025f);correct&=!pending();};
-        for(int round=0;round<playerCount*6&&correct;++round){
-            const int santa=repeat.santaId,first=cookie(repeat),turn=repeat.turn;
-            correct&=repeat.phase==CHRISTMAS_PREPARATION&&repeat.stage==CHRISTMAS_HUNT&&repeat.roundWinner==-1&&repeat.santaHealth==1000&&cycleSantas.insert(santa).second;
-            if(round%playerCount==0)correct&=santa!=lastSanta;
-            std::map<int,int> scores,kills,deaths,lives,arrivals,teleports;
-            for(const auto& p:repeat.players){scores[p.id]=p.score;kills[p.id]=p.kills;deaths[p.id]=p.deaths;lives[p.id]=p.life;arrivals[p.id]=p.arrivalSerial;teleports[p.id]=p.teleportSerial;}
-            publish();until([&](){return repeat.phase==CHRISTMAS_PREPARATION;});
-            for(int id:roster)if(id!=santa)repeat.pose(id,CHRISTMAS_SHELTERS[0]);repeat.tick(.025f);
-            for(int id:roster)if(id!=santa)repeat.pose(id,christmasHouseSpawn(id));repeat.tick(.025f);
-            for(int id:roster)if(id!=santa){scores[id]+=110;++arrivals[id];}
-            repeat.pose(first,{0,0,500});correct&=repeat.fatal(first,santa);scores[santa]+=10;++kills[santa];++deaths[first];
-            until([&](){return repeat.find(first)->status==CHRISTMAS_RESPAWNING;});++lives[first];
-            repeat.pose(first,CHRISTMAS_SHELTERS[0]);repeat.tick(.025f);repeat.pose(first,christmasHouseSpawn(first));repeat.tick(.025f);publish();
-            until([&](){return repeat.stage==CHRISTMAS_HUNT;});
-            correct&=repeat.stage==CHRISTMAS_SIEGE&&repeat.prepLeft>7.9f&&repeat.phaseLeft==180;
-            for(int id:roster)++teleports[id];publish();until([&](){return repeat.prepLeft>0;});
-            const int ending=round%6;int winningTeam=0;
-            if(ending==0){for(int hit=0;hit<50;++hit)correct&=repeat.damageSanta(20);++deaths[santa];}
-            else if(ending==1){for(int id:roster)if(id!=santa){correct&=repeat.fatal(id,santa);scores[santa]+=10;++kills[santa];++deaths[id];}winningTeam=1;}
-            else if(ending==5){correct&=repeat.disconnect(santa)&&repeat.phase==CHRISTMAS_INTERMISSION&&repeat.admit(santa);}
-            else{
-                until([&](){return repeat.stage==CHRISTMAS_SIEGE;});correct&=repeat.stage==CHRISTMAS_KINGDOM;publish();
-                if(ending==2){for(int id:roster)if(id!=santa){repeat.pose(id,{0,0,960});scores[id]+=100;}repeat.tick(.025f);}
-                else if(ending==3){until([&](){return repeat.phase==CHRISTMAS_ACTIVE;});for(int id:roster)if(id!=santa)++deaths[id];winningTeam=1;}
-                else{repeat.pose(first,{0,0,960});repeat.tick(.025f);scores[first]+=100;for(int id:roster)if(id!=santa&&id!=first){correct&=repeat.fatal(id,santa);scores[santa]+=10;++kills[santa];++deaths[id];}}
+    // Exercise full clocks through repeated respawning Sieges and fair roles.
+    for(int count:{2,4,8}){
+        std::vector<int> roster;for(int id=1;id<=count;++id)roster.push_back(id);
+        auto repeat=make(roster);ChristmasState observer;bool ok=true;std::set<int> served;
+        auto until=[&](const std::function<bool()>& pending){int n=0;while(pending()&&n++<24000)repeat.tick(.025f);ok&=!pending();};
+        auto publish=[&](){++repeat.seq;ok&=christmasDecode(christmasEncode(repeat),repeat.epoch,observer);};
+        for(int round=0;round<count*6&&ok;++round){
+            const int santa=repeat.santaId,ck=cookie(repeat);ok&=served.insert(santa).second;publish();
+            until([&](){return repeat.stage==CHRISTMAS_HUNT||repeat.prepLeft>0;});
+            for(int fight=0;fight<3;++fight){
+                const int sl=repeat.find(santa)->life,cl=repeat.find(ck)->life,ss=repeat.find(santa)->score,cs=repeat.find(ck)->score;
+                ok&=repeat.fatal(santa,ck)&&repeat.fatal(ck,santa);publish();
+                ok&=repeat.fighting()&&repeat.roundWinner==-1;advance(repeat,2.1f);publish();
+                ok&=repeat.find(santa)->life==sl+1&&repeat.find(ck)->life==cl+1&&repeat.find(santa)->score==ss+10&&repeat.find(ck)->score==cs+50&&christmasHouseContains(repeat.find(ck)->pos)&&!christmasHouseContains(repeat.find(santa)->pos);
             }
-            if(winningTeam==1)scores[santa]+=100;else for(int id:roster)if(id!=santa)scores[id]+=50;
-            correct&=repeat.phase==CHRISTMAS_INTERMISSION&&repeat.roundWinner==winningTeam&&repeat.turn==turn;
-            // Replayed completion/death calls cannot change the committed win.
-            repeat.endTurn(1-winningTeam);repeat.fatal(first,santa);repeat.damageSanta(1000);
-            for(const auto& p:repeat.players)correct&=p.score==scores[p.id]&&p.kills==kills[p.id]&&p.deaths==deaths[p.id]&&p.life==lives[p.id]&&p.arrivalSerial==arrivals[p.id]&&p.teleportSerial==teleports[p.id];
-            publish();until([&](){return repeat.phase==CHRISTMAS_INTERMISSION;});
-            for(const auto& p:repeat.players)correct&=p.life==lives[p.id]+1&&p.status==CHRISTMAS_ALIVE&&!p.arrived&&p.cookieOwned==0&&p.snowballs==CHRISTMAS_SNOW_START;
-            correct&=repeat.turn==turn+1;++completed;lastSanta=santa;
-            if((round+1)%playerCount==0){correct&=cycleSantas.size()==size_t(playerCount)&&repeat.cycle==(round+1)/playerCount+1;cycleSantas.clear();}
-            if(!correct)logLine("[christmas] repeat failure roster=%d round=%d ending=%d phase=%d stage=%d turn=%d cycle=%d",playerCount,round,ending,repeat.phase,repeat.stage,repeat.turn,repeat.cycle);
+            until([&](){return repeat.stage==CHRISTMAS_SIEGE;});publish();
+            for(int id:roster)if(id!=santa)repeat.pose(id,{0,0,960});repeat.tick(.025f);publish();
+            ok&=repeat.phase==CHRISTMAS_INTERMISSION&&repeat.roundWinner==0;
+            until([&](){return repeat.phase==CHRISTMAS_INTERMISSION;});publish();
+            if((round+1)%count==0){ok&=served.size()==size_t(count);served.clear();}
         }
-        check(playerCount==2?"two players complete six full fair cycles with exact scores and lives":playerCount==4?"four players complete six full fair cycles with exact scores and lives":"eight players complete six full fair cycles with exact scores and lives",correct&&completed==playerCount*6);
+        check(count==2?"two players complete six full cycles with repeated Siege respawns":count==4?"four players complete six full cycles with repeated Siege respawns":"eight players complete six full cycles with repeated Siege respawns",ok);
     }
 
     auto skippedRetirement=make(churnRoster);advance(skippedRetirement,8.1f);

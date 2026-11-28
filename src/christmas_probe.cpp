@@ -90,7 +90,7 @@ void christmasNativeProbe(Game& g,float dt){
     g.player.yaw=yaw;g.player.pitch=pitch;g.player.recoilYaw=g.player.recoilPitch=0;g.player.shake=g.player.camRoll=g.player.camBob=0;
     g.christmasRt.announcement=0;g.mouseDown[0]=g.mouseDown[1]=false;
     if(scene=="cookie-powers"&&!launched&&frame>=20){
-        for(int id:{1,3}){auto* cp=s.find(id);if(cp){s.useAbility(id,cp->lastRequest+1,2);s.useAbility(id,cp->lastRequest+1,3);}}
+        for(int id:{1,3}){auto* cp=s.find(id);if(cp){s.useAbility(id,cp->lastRequest+1,3);}}
         launched=true;
     }
     if(structureView&&!damaged&&frame>=8){
@@ -133,7 +133,7 @@ void christmasNativeProbe(Game& g,float dt){
         if(scene=="shelter-bullets"||scene=="shelter-rpg")structureOk&=destroyed>0&&destroyed<total;
         if(scene=="shelter-destroyed")structureOk&=destroyed==total&&!covered;
         if(structureView)logLine("[christmasnative] structure scene=%s group=%d destroyed=%zu total=%zu overheadCover=%d requests=%d",selected,damageGroup,destroyed,total,int(covered),requests);
-        const auto* cp=s.find(1);const bool powers=scene!="cookie-powers"||(cp&&cp->rushLeft>0&&cp->guardLeft>0&&cp->guardHealth>0);
+        const auto* cp=s.find(1);const bool powers=scene!="cookie-powers"||(cp&&g.christmas.moveScale(cp->id)==CHRISTMAS_RUSH_SPEED&&cp->guardLeft>0&&cp->guardHealth>0);
         const bool arrival=scene!="arrival"||(cp&&cp->arrived&&cp->arrivalSerial>0);
         const bool good=arrival&&g.christmasOn()&&g.mapIndex==christmasMapId()&&s.connectedCount()==3&&(s.fighting()||scene=="kingdom-win")&&s.santaId==santa&&hit&&clear&&structureOk&&powers;
         logLine("[christmasnative] %s final mode=%d map=%d santa=%d participants=%d phase=%d paused=%d blur=%.4f snowHit=%d chunks=%zu lamps=%zu scene=%s",
