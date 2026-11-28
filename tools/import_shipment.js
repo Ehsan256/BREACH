@@ -499,6 +499,14 @@ function emitPatch(brush, xf) {
             return;
         }
     }
+    // The engine's walkable floor is the implicit y = 0 plane, so a ground patch
+    // that sits on it is pinned there: the source's dirt mounds (up to ~0.9 m)
+    // would otherwise put the visual surface above the player's feet. Patches a
+    // metre or more away - the harbour bed, the 3 m awning trims - keep their
+    // authored height.
+    const groundFloor = [M.GROUND, M.ASPHALT, M.GRAVEL, M.GRASS_DIRT, M.DRY_SOIL, M.MUD, M.SAND]
+        .includes(info.mat) && w.every((row) => row.every((p) => Math.abs(p[2] - FLOOR_Z) < 40));
+    if (groundFloor) for (const row of w) for (const p of row) p[2] = FLOOR_Z;
     // Quad normals let a curved patch shade smoothly while keeping its edges.
     // Radiant orders a mesh's rows and columns so that cross(rowDir, colDir) is
     // the front face; using the opposite order culls the yard floor, which is a
