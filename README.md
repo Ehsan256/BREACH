@@ -76,7 +76,8 @@ participants, subject to the host's configured limit.
 Needs the w64devkit toolchain at `%USERPROFILE%\tools\w64devkit` (or `g++`/`windres` on PATH).
 Double-click `build.bat` to install the toolchain if needed and build the game.
 It calls `install-pool-map.bat` automatically before compiling, without an
-extra keypress. Friends only need to run `build.bat`; map setup failure stops
+extra keypress, and converts the `mp_shipment` Radiant source when that archive
+is present locally. Friends only need to run `build.bat`; map setup failure stops
 the build and reports an error.
 
     powershell -File build.ps1            # builds build\Breach.exe + build\mw4_engine.dll
@@ -111,6 +112,15 @@ repairs and copies the map without recompiling. Developers can explicitly skip
 optional setup with `build.ps1 -SkipOptionalMaps` or
 `build.bat --skip-optional-maps`; that does not install missing map files.
 
+**SHIPMENT - SOURCE** is the other optional local map: put
+`mp_shipment_map_source.rar` in `Downloads` and run
+`install-shipment-map.bat`. The archive carries Radiant brush work only, so the
+installer extracts it with the Windows `tar` tool and converts it with
+`node tools/import_shipment.js` into BREACH-native triangles, collision and
+spawns. Converted files stay in git-ignored `assets/maps/mp_shipment/`, and the
+map simply stays hidden when the archive is missing. See
+[SHIPMENT - SOURCE](docs/shipment-source-map.md).
+
 Run `build\Breach.exe` (keep its `assets\` folder beside the exe).
 CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--alltests`.
 
@@ -126,6 +136,7 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 - [Air support](docs/air-support.md): one purple-smoke marker per spawn, a four-second warning and a 10-metre bombardment zone. Available in supported PvP, WWII, Survival, Zombie, Practice and Extraction; excluded from Evolution and Rocket Riot.
 - Maps: Blackout Street, Dockyard, Desert Outpost, Night Depot, Breach Tower.
 - [Pool Day - Classic](docs/pool-day-map.md): local import of Squall's original `fy_pool_day.bsp`, with original textures, pools and collision. Supports casual PvP, Evolution and practice. The build installs it on each PC; converted third-party map assets remain excluded from Git.
+- [SHIPMENT - SOURCE](docs/shipment-source-map.md): the original Call of Duty `mp_shipment` Radiant brush source, converted locally into engine geometry and AABB collision (container lanes, walled yard). Supports Practice, Deathmatch, Team Deathmatch, Free For All, Kill Confirmed and Knives. The existing **CLAMP YARD** map keeps its own `shipment` key. Converted third-party map data stays excluded from Git.
 - Difficulty: Recruit, Regular, Veteran, Elite. Ten weapons (M4A1, G22, M134, M24, katana, SPAS, M320, MP7, AK47, Deagle).
 - LAN co-op: host or join from the Multiplayer menu; both builds must have the same network protocol version (see docs).
 - [LAN synchronization](docs/lan-synchronization.md): buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need matching builds; the current protocol is **46**.
@@ -167,6 +178,7 @@ Headless, no window, no GPU needed:
     Breach.exe --settingstest --mute      # breach.cfg and key bindings
     Breach.exe --stairtest --mute         # stairs and landings on every map
     Breach.exe --maptest --mute           # map bounds, spawn clearance/reachability and PvP layouts
+    Breach.exe --shipment-source-test --mute # imported mp_shipment colliders, starts, lanes and walls
     Breach.exe --menu-test --mute         # navigation, safe activation, scrolling and responsive menu targets
     Breach.exe --ww2-test --mute          # WWII loadouts, faction restrictions, weapons, map and round lifecycle
     Breach.exe --ww2-nettest --mute       # real loopback UDP combat with all six WWII weapons
@@ -199,9 +211,11 @@ Settings (sensitivity, FOV, volumes, quality, crosshair, key bindings, damage nu
 Choose Ghost, Captain Price, Soap, or Farah from **Settings > Gameplay > Multiplayer Character** or the multiplayer lobby's **Character** row;
 the choice is shared with LAN players and changes appearance only.
 `powershell -File package.ps1` makes a clean build and writes `dist\Breach\` + `dist\Breach.zip` (exe, dll, assets, README.txt, CREDITS.md, firewall script).
-The package includes tracked Dust II assets and a standalone Pool Day repair
-installer. Pool Day's local converted files are excluded; each player runs
-`install-pool-map.bat` from the extracted game folder before joining that map.
+The package includes tracked Dust II assets and standalone Pool Day and
+SHIPMENT - SOURCE repair installers. Their locally converted files are excluded;
+each player runs `install-pool-map.bat` (and, with the map source archive,
+`install-shipment-map.bat`) from the extracted game folder before joining those
+maps.
 
 See [combat balance and Blackwater supplies](docs/combat-balance.md) for weapon roles, wave milestones, finite ammunition and the articulated first-person arms.
 

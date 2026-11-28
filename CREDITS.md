@@ -32,6 +32,26 @@ Original archive checksums, converted-file checksums, source URLs, complete lice
 - Open items: licence of `faces.png` (reference sheet owner) and provenance of `operators.png`. Names such as "Captain Price", "Soap", "Ghost", "Farah" and real firearm names (M4A1, AK47, Deagle, MP7, SPAS) are third-party marks; fine for a hobby build, review before any commercial release.
 - The in-game Credits screen (plan I12) is not part of this change; this file is its source text.
 
+## Locally imported maps (not shipped)
+
+Two optional arenas are built from third-party map data that the player supplies
+and that is never redistributed with BREACH or committed to Git:
+
+- **Pool Day - Classic** (`assets/maps/pool_day/`) is converted from Squall's
+  original `fy_pool_day.bsp` by `tools/import_pool.py`. The original map's
+  licence and attribution remain with the source archive; see
+  [docs/pool-day-map.md](docs/pool-day-map.md).
+- **SHIPMENT - SOURCE** (`assets/maps/mp_shipment/`) is converted from the
+  Call of Duty `mp_shipment` Radiant map source archive
+  (`mp_shipment_map_source.rar`) by `tools/import_shipment.js`. The archive
+  carries brush work only - no BSP, textures or models - so the converter emits
+  BREACH-native triangles, AABB collision and the authored spawn table, and the
+  game draws them with its own procedural materials. The map geometry remains
+  the property of its original authors; keep the source archive for provenance.
+  See [docs/shipment-source-map.md](docs/shipment-source-map.md).
+
+Both folders are git-ignored. A build without them simply hides those maps.
+
 ## Graphics overhaul material sources
 
 Powered by [Poly Haven](https://polyhaven.com/our-api). Twenty additional scanned

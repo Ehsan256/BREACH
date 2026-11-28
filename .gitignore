@@ -15,6 +15,8 @@ __pycache__/
 
 # Optional third-party Pool Day assets are imported locally, not redistributed.
 /assets/maps/pool_day/
+# Converted mp_shipment Radiant source (third-party brush work) is a local import.
+/assets/maps/mp_shipment/
 # Original Counter-Strike models and converted textures are local imports.
 /assets/weapons/cs16_ak47/
 __pycache__/
