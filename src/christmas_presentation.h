@@ -10,7 +10,7 @@ int christmasVisibleSantaWeapon(const ChristmasState&,int reportedWeapon);
 
 struct ChristmasPresentationEvents {
     int epoch=-1,turn=-1;
-    std::map<int,int> arrivalSerial,status;
+    std::map<int,int> admission,arrivalSerial,status;
     std::vector<int> arrivals,escapes;
     // First observation is a baseline. Later repeated snapshots must not
     // replay arrivals, splashes or speech; a new round starts a new baseline.

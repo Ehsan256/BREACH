@@ -95,6 +95,12 @@ int runChristmasStructureTests(Game&){
     g.structureBlast(impact,7,1000,cookie,W_RPG);
     check("cookie-owned explosives cannot damage Hunt shelters",countBroken()==prior);
 
+    fresh();aim(0,origin,origin+dir*30);first=g.structureRay(origin,dir,31,distance);
+    g.christmas.find(cookie)->pos=g.pvpm.find(cookie)->pos=origin+dir*5;
+    check("a living cookie in the firing lane blocks a structural shot",first>=0&&!g.structureShot(owner,g.airLife(owner),1,first,0,origin,dir)&&countBroken()==0);
+    g.christmas.find(cookie)->status=CHRISTMAS_ESCAPED;
+    check("an escaped cookie's retained PvP body cannot block structural fire",g.pvpm.find(cookie)->alive&&g.structureShot(owner,g.airLife(owner),2,first,0,origin,dir)&&countBroken()==1);
+
     fresh();aim(0,origin,origin+dir*30);const Vec3 forgedOrigin=origin+Vec3(1.4f,0,0);
     const int forgedCell=g.structureRay(forgedOrigin,dir,31,distance);const size_t beforeOrigin=countBroken();
     const bool gridReady=g.colGrid.valid;g.colGrid.valid=false;g.colliders.push_back({origin+Vec3(.5f,-.5f,-.5f),origin+Vec3(.7f,.5f,.5f)});

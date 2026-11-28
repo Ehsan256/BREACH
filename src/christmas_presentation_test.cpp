@@ -36,6 +36,13 @@ int runChristmasPresentationTests(){
     check("one actual escape emits one splash event",events.escapes==std::vector<int>{cookie->id});
     events.observe(s);
     check("duplicate escape snapshots cannot repeat splash audio",events.escapes.empty());
+    cookie->status=CHRISTMAS_ALIVE;events.observe(s);
+    ++cookie->admission;cookie->arrivalSerial=0;cookie->status=CHRISTMAS_ESCAPED;events.observe(s);
+    check("reused identity seeds a new admission without replaying an old splash",events.escapes.empty()&&events.arrivals.empty());
+    cookie->status=CHRISTMAS_ALIVE;events.observe(s);++cookie->arrivalSerial;events.observe(s);
+    check("new admission arrivals are not suppressed by retired counters",events.arrivals==std::vector<int>{cookie->id});
+    events.admission[999999]=1;events.arrivalSerial[999999]=5;events.status[999999]=CHRISTMAS_ESCAPED;events.observe(s);
+    check("retired presentation records cannot accumulate across joins",!events.admission.count(999999)&&!events.arrivalSerial.count(999999)&&!events.status.count(999999));
     ++s.turn;events.observe(s);
     check("new round discards previous result events",events.escapes.empty()&&events.arrivals.empty());
     ++s.epoch;events.observe(s);
