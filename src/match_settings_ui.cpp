@@ -14,7 +14,7 @@ enum Id {
     C_NONE = 0,
     C_TAB0 = 10,                                             // 10..13
     B_TEAM = 100, B_SKILL, B_ADD, B_ADD_A, B_ADD_B, B_REMOVE, B_COUNT, B_CLEAR, B_BALANCE,
-    M_MAXP = 200, M_ROUND, M_FREEZE, M_FF, M_AMMO, M_WARM, M_BAL, M_SWITCH, M_CHEATS, M_GOD, M_EVO_CHAOS, M_EVO_GUNS, M_STAMINA,
+    M_MAXP = 200, M_ROUND, M_FREEZE, M_FF, M_AMMO, M_WARM, M_BAL, M_SWITCH, M_CHEATS, M_GOD, M_EVO_CHAOS, M_EVO_GUNS, M_EVO_RECON, M_STAMINA,
     G_RESTART_MATCH = 300, G_RESTART_ROUND, G_END, G_MAP, G_MAP_GO, G_MODE, G_MODE_GO,
     T_SWITCH = 400,                                          // + row index
     T_KICK = 500,                                            // + row index
@@ -160,6 +160,9 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
         if((g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_EVOLUTION)
             row(M_EVO_GUNS,K_CHOICE,"GUNS PER ROTATION",std::to_string(d.evolutionGunsPerRotation)+" / 2 ROTATIONS + FINAL KATANA",editable&&g.state==ST_MENU,
                 editable?"CHOOSE BEFORE DEPLOYING / RANDOM FROM ALL GUNS":lockWhy,d.evolutionGunsPerRotation!=a.evolutionGunsPerRotation);
+        if((g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_EVOLUTION)
+            row(M_EVO_RECON,K_CHOICE,"EVOLUTION RECON",d.evolutionDogs?"DOGS / 3 PER LIFE":"DRONES / CLASSIC",editable&&g.state==ST_MENU,
+                editable?"DOGS MUST REACH A TARGET / SHOOT THEM TO STOP THE REVEAL":lockWhy,d.evolutionDogs!=a.evolutionDogs);
         if((g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_EVOLUTION)
             row(M_EVO_CHAOS,K_TOGGLE,"EVOLUTION ARENA CHAOS",onoff(d.evolutionChaos),editable&&g.state==ST_MENU,
                 editable?"CHOOSE IN THE LOBBY BEFORE DEPLOYING":lockWhy,d.evolutionChaos!=a.evolutionChaos,false,d.evolutionChaos);
@@ -367,6 +370,7 @@ void Game::matchModalFrame(float dt) {
             break;
         }
         case M_EVO_GUNS: if(state==ST_MENU)d.evolutionGunsPerRotation=20+10*((((d.evolutionGunsPerRotation-20)/10+dir)%3+3)%3); break;
+        case M_EVO_RECON: if(state==ST_MENU)d.evolutionDogs=!d.evolutionDogs; break;
         case M_EVO_CHAOS: if(state==ST_MENU)d.evolutionChaos=!d.evolutionChaos; break;
         case M_WARM: d.infiniteWarmup = !d.infiniteWarmup; break;
         case M_SWITCH: d.allowTeamSwitch = !d.allowTeamSwitch; break;

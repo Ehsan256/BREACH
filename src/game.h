@@ -15,6 +15,7 @@
 #include "hud_fx.h"
 #include "pvp.h"
 #include "evolution_decoy.h"
+#include "evolution_dogs.h"
 #include "evolution_chaos.h"
 #include "evolution_replay.h"
 #include "evolution_rivalry.h"
@@ -764,6 +765,10 @@ class Game {
     friend int runPvpEvolutionNetTests(Game&);
     friend int runPvpEvolutionGameTests(Game&);
     friend struct EvolutionDecoyAccess;
+    friend struct EvolutionDogAccess;
+    friend int runEvolutionDogTests(Game&);
+    friend int runEvolutionDogNetTests(Game&);
+    friend void evolutionDogProbe(Game&,float);
     friend int runEvolutionReplayTests(Game&);
     friend void evoReplayNativeProbe(Game&,float);
     friend int runEvolutionChaosTests(Game&);
@@ -1311,6 +1316,20 @@ private:
     bool pvpEvolutionAllowedWeapon(int weapon) const;
     void pvpEvolutionSyncLoadout(bool force=false);
     void pvpEvolutionHud();
+    EvoDogState evoDogs;
+    bool evoDogsOn() const;
+    int evoDogsCharges() const;
+    void evoDogsReset();
+    void evoDogsUpdate(float dt);
+    void evoDogsRelease();
+    bool evoDogsActivate(int owner,int life,int request);
+    bool evoDogsRead(const char*);
+    bool evoDogsReveal(int owner,int target) const;
+    bool evoDogsShot(Vec3 origin,Vec3 dir,float range,int weapon,int request,int pellet,float& hit);
+    bool evoDogsHit(int shooter,int life,int weapon,int request,int pellet,Vec3 origin,Vec3 dir,float range);
+    void evoDogsBlast(Vec3 origin,float radius,float damage,int weapon,int owner);
+    void evoDogsDraw(Shader&,bool shadow=false);
+    void evoDogsHud();
     EvoDecoyState evoDecoy;
     void evoDecoyReset();
     void evoDecoyUpdate(float dt);

@@ -169,6 +169,7 @@ void Game::throwDetonate(Grenade& g,bool dud) {
             if(d<radius&&lineOfSight(g.pos+Vec3(0,.18f,0),exposed))
                 pvpDamage(owner,p.id,base*(1-d/radius),false,g.pos,g.impact?grenadeWeaponId(g):PVP_FRAG_WEAPON);
         }
+        evoDogsBlast(g.pos,radius,base,g.impact?grenadeWeaponId(g):PVP_FRAG_WEAPON,owner);
         structureBlast(g.pos,g.radius,g.dmg*(g.impact?1.f:PVP_FRAG_DAMAGE_MULTIPLIER),owner,g.impact?grenadeWeaponId(g):-2);
         sentryBlast(g.pos,g.radius,g.dmg*(g.impact?1.f:PVP_FRAG_DAMAGE_MULTIPLIER),owner);
         return;
@@ -223,6 +224,7 @@ void Game::throwDetonate(Grenade& g,bool dud) {
             else net.blastHit(g.throwOwner,p.id,damage*(1-d/radius),g.pos.x,g.pos.z,g.throwTeam,g.impact?grenadeWeaponId(g):-2);
         }
     }
+    evoDogsBlast(g.pos,radius,damage,g.impact?grenadeWeaponId(g):PVP_FRAG_WEAPON,g.throwOwner);
     structureBlast(g.pos,g.radius,g.dmg*((pvpOn()&&!g.impact&&!g.owner)?PVP_FRAG_DAMAGE_MULTIPLIER:1.f),g.throwOwner,g.impact?grenadeWeaponId(g):-2);
     sentryBlast(g.pos,g.radius,g.dmg*((pvpOn()&&!g.impact&&!g.owner)?PVP_FRAG_DAMAGE_MULTIPLIER:1.f),g.owner?-1:g.throwOwner);
 }

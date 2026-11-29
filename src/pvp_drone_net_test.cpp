@@ -125,13 +125,16 @@ int runPvpDroneNetTests(Game&) {
             for(int i=0;i<3;i++)h.net.sendToPlayer(cid,resupply);drain(300);
             check("replaying the resupply packet cannot refund the launched drone",c.pvpDroneCharges==0&&c.pvpm.find(cid)->droneCharges==0&&h.pvpm.find(cid)->droneCharges==0);
             advance(4.2f);
-            until([&]{return h.pvpm.find(enemyId)&&h.pvpm.find(enemyId)->alive;},3000);
+            Game& eliminated=enemyId==hid?h:a;eliminated.pressed[VK_SPACE]=true;step(.02f);eliminated.pressed[VK_SPACE]=false;
+            check("the eliminated opponent explicitly respawns before the blast fixture",until([&]{return h.pvpm.find(enemyId)&&h.pvpm.find(enemyId)->alive&&eliminated.state==ST_PLAY;},3000));
         }
     }
     const int oldLife=c.pvpAppliedLife;
     h.pvpDamage(h.net.myId(),cid,500,false,h.player.pos,0);until([&]{return c.state==ST_DEAD;});
     check("death does not leave the scanner active",c.state==ST_DEAD&&!c.pvpDroneScanning());
-    advance(2.1f);until([&]{return c.state==ST_PLAY&&c.pvpAppliedLife==oldLife+1;});
+    // Ordinary PvP now waits for an explicit respawn key after the countdown.
+    advance(2.1f);c.pressed[VK_SPACE]=true;step(.02f);c.pressed[VK_SPACE]=false;
+    until([&]{return c.state==ST_PLAY&&c.pvpAppliedLife==oldLife+1;});
     check("one new life restores exactly three drones with no old reveal",c.state==ST_PLAY&&c.pvpDroneCharges==3&&!c.pvpDroneScanning()&&c.pvpAppliedLife==oldLife+1);
     for(const auto& line:firstEvents)h.net.sendPvp(line,true);
     h.net.sendToPlayer(cid,"PA "+std::to_string(c.pvpm.epoch)+" "+std::to_string(cid)+" "+std::to_string(oldLife)+" "+std::to_string(request)+" 2 1 "+std::to_string((int)std::lround(deadline*1000.f)));drain(250);
