@@ -58,7 +58,7 @@ int runRocketRiotGameTests(Game&) {
     while(cancelWeapon.mag==0&&cancelElapsed<RIOT_RELOAD_TIME){g.updateWeapons(.005f);cancelElapsed+=.005f;}
     const bool committedBeforeEnd=cancelWeapon.mag==1&&cancelWeapon.reloading&&cancelElapsed<1.f;
     g.player.sprinting=true;g.updateWeapons(.001f);cancelElapsed+=.001f;g.player.sprinting=false;
-    const bool cancelledAfterCommit=!cancelWeapon.reloading&&cancelWeapon.mag==1;
+    const bool sprintContinuesAfterCommit=cancelWeapon.reloading&&cancelWeapon.mag==1;
     g.tryFire();
     const bool directBlocked=cancelWeapon.cooldown>0&&cancelWeapon.mag==1&&g.grenadesList.size()==1;
     g.mousePressed[0]=true;g.updateWeapons(.005f);cancelElapsed+=.005f;g.mousePressed[0]=false;
@@ -68,7 +68,7 @@ int runRocketRiotGameTests(Game&) {
         if(cancelElapsed<RIOT_RELOAD_TIME-.001f)nativeBlocked&=g.grenadesList.size()==1;
     }
     g.tryFire();
-    check("sprint cancel after round commit cannot bypass the full Riot shot interval",committedBeforeEnd&&cancelledAfterCommit&&directBlocked&&nativeBlocked&&cancelElapsed>=RIOT_RELOAD_TIME-.005f&&g.grenadesList.size()==2&&cancelWeapon.mag==0);
+    check("sprinting after round commit finishes the reload and respects the full Riot shot interval",committedBeforeEnd&&sprintContinuesAfterCommit&&directBlocked&&nativeBlocked&&cancelElapsed>=RIOT_RELOAD_TIME-.005f&&g.grenadesList.size()==2&&cancelWeapon.mag==0);
 
     ready();auto self=round({0,.08f,0},local);g.throwDetonate(self);
     check("pointblank floor blast is armed and costs at most twelve health",g.player.health>=88&&g.player.health<100&&g.riot.blasts==1);

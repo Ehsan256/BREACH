@@ -287,7 +287,7 @@ static void foundryTeams(std::vector<Vec3>& a, std::vector<Vec3>& b) {
 PvpRules foundryRules(const MapDef& d) {
     PvpRules r;
     std::vector<Vec3> a, b; foundryTeams(a, b);
-    r.modeMask = 7;
+    r.modeMask = 7 | (1u << PVP_INFECTION);
     r.scoreLimit[PVP_TDM] = 75; r.scoreLimit[PVP_FFA] = 30; r.scoreLimit[PVP_DOM] = 200;
     for (auto& p : a) r.team[0].push_back({ p, 0.0f });          // yaw 0 = facing +x (east) as elsewhere in the PvP rules
     for (auto& p : b) r.team[1].push_back({ p, PI_ });

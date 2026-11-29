@@ -67,6 +67,7 @@ void Game::spawnPvpBot(const matchset::BotSlot& slot) {
     enemies.push_back(e);auto& w=pvpBotWeapons[id];w=WeaponState();w.mag=rocketArenaOn()?1:WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
 }
 void Game::startPvpBots() {
+    if (infectionOn()) return;
     if(huntOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
     const auto* local=pvpm.find(pvpLocalId());
     const int localTeam=local?local->team:0;

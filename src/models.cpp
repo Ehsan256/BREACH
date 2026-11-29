@@ -1019,7 +1019,16 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             float u=e.presentation.actionU/1000.f;
             if(e.presentation.flags&WP_INSPECT){rrol+=.75f*std::sin(PI*u);ry-=.45f*std::sin(PI*u);}
             if(e.presentation.flags&WP_THROW){rp.y-=.2f;rpit-=.7f;}
-            if(e.presentation.flags&WP_MELEE){rpit-=1.2f*std::sin(PI*u);ry+=.8f*std::sin(PI*u);}
+            if(e.replayCut>=0) {
+                const float side=e.replayCut%2?-1.f:1.f;
+                const float swing=smoothstepf(.09f,.63f,u);
+                const float envelope=std::sin(PI*u);
+                const float overhead=e.replayCut==2?1.f:0.f;
+                rp+=Vec3(side*.18f*(1-2*swing),.12f+.12f*overhead,-.15f)*envelope;
+                ry+=side*lerpf(-1.12f,1.4f,swing)*envelope;
+                rpit+=lerpf(.38f+.95f*overhead,-.90f,swing)*envelope;
+                rrol+=side*.36f*envelope;
+            } else if(e.presentation.flags&WP_MELEE){rpit-=1.2f*std::sin(PI*u);ry+=.8f*std::sin(PI*u);}
             if(e.presentation.flags&WP_EQUIP){rp.y-=e.presentation.actionU*.0003f;}
         }
         Mat4 heldM = torsoM * T(rp) * RY(ry) * RX(rpit) * RZ(rrol);

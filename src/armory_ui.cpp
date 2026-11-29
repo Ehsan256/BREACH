@@ -264,7 +264,7 @@ std::vector<UiControl> uiControls(const UiState& u, const prog::Profile& p, cons
 } // namespace armory
 
 bool Game::deathLoadoutAllowed() const {
-    return !christmasOn()&&!pvpEvolutionOn()&&!worldWarOn()&&!huntOn()&&!rocketArenaOn()&&!juggernautOn()&&
+    return !infectionOn()&&!christmasOn()&&!pvpEvolutionOn()&&!worldWarOn()&&!huntOn()&&!rocketArenaOn()&&!juggernautOn()&&
         gameMode!=MODE_EXTRACTION&&!(pvpOn()&&pvpm.mode==PVP_KNIVES);
 }
 bool Game::armoryVisible() const { return (state==ST_DEAD&&deathLoadoutOpen) || (state==ST_MENU && mu.page==4) || (state==ST_PAUSE && mu.pausePage==2); }

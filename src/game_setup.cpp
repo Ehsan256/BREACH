@@ -131,7 +131,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             return TRUE;
         case WM_MOUSEWHEEL:
             if (armoryVisible()) armoryUi.wheel += (short)HIWORD(wp) / WHEEL_DELTA;
-            else if (state==ST_MENU || state==ST_PAUSE) mu.wheel += (short)HIWORD(wp) / WHEEL_DELTA;
+            else if (state==ST_MENU || pauseMenuOpen()) mu.wheel += (short)HIWORD(wp) / WHEEL_DELTA;
             else if (state == ST_PLAY) {
                 int dir = ((short)HIWORD(wp) > 0) ? +1 : -1;          // wheel up = next weapon, down = previous
                 if (curWeapon == 3 && vm.scoped) vm.zoomStep = dir > 0 ? 1 : 0;   // sniper scope: wheel = 4x / 8x
@@ -341,6 +341,7 @@ void Game::clearGameplayInput() {
     for (int i=0;i<3;i++) mouseDown[i]=mousePressed[i]=false;
     mouseDX=mouseDY=0;wheelQueue=0;clicked=false;
     adsLatch=sprintLatch=false;fireBufT=0;actQueue=ActionQueue();
+    player.slideBuffer=0;
     for(auto& weapon:weapons)weaponBurstCancel(weapon);
 }
 
@@ -484,6 +485,7 @@ bool Game::initResources() {
     texVignette = ::texVignette(256);
     texScopeMask = ::texScope(512);
     texCamo = genCamoTexture(256);
+    infectionBuildMaterials();
 
     buildPropMeshes();
     buildLevel();
@@ -1026,6 +1028,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline&&strstr(cmdline,"--evolutionchaostest"))return runEvolutionChaosTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutionchaosnettest"))return runEvolutionChaosNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutionreplaytest")){extern int runEvolutionReplayTests(Game&);return runEvolutionReplayTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--infection-test")) { extern int runInfectionTests(Game&); return runInfectionTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--pvptest")) return runPvpTests(*this) ? 1 : 0;   // headless PvP test (pvp_test.cpp)
     if (cmdline && strstr(cmdline, "--pvp-health-test")) { extern int runPvpHealthTests(Game&); return runPvpHealthTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--pvp-nettest")) return runPvpNetTests(*this) ? 1 : 0;

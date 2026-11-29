@@ -60,6 +60,7 @@ layout(std140) uniform BreachFrameConstants {
 #define uSpotPos frameSpotPositionIntensity.xyz
 #define uSpotI frameSpotPositionIntensity.w
 #define uSpotDir frameSpotDirection.xyz
+#define uSpotRange frameSpotDirection.w
 #define uIblOn frameCounts.y
 #define uIblSpecular frameCounts.z
 #define uIblGain frameIblParameters.x
@@ -78,7 +79,7 @@ uniform float uShadowTexel,uShadowSpan,uShadowFit;
 uniform int uShadowOn,uShadowTaps,uTonemap,uThermal,uPointCount;
 uniform vec4 uPointPos[12];
 uniform vec3 uPointColor[12],uSpotPos,uSpotDir;
-uniform float uSpotI;
+uniform float uSpotI,uSpotRange;
 uniform int uCascadeCount;
 uniform mat4 uCascadeVP[4];
 uniform vec4 uCascadeRect[4],uCascadeSample[4],uCascadeSplits;
@@ -384,6 +385,7 @@ void main() {
         vec3 delta=uSpotPos-vWorld;float distanceToLight=length(delta);vec3 L=delta/max(distanceToLight,.001);
         float cone=smoothstep(.84,.955,dot(-L,uSpotDir));
         float attenuation=clamp(1.6-distanceToLight/28.0,0.0,1.0)/(1.0+.045*distanceToLight*distanceToLight);
+        if(uSpotRange>0.0) attenuation *= 1.0-smoothstep(uSpotRange*.68,uSpotRange,distanceToLight);
         color+=pbrBrdf(base,metal,rough,N,V,L)*vec3(1,.93,.78)*(PBR_PI*4.2*cone*attenuation*uSpotI);
     }
 #endif

@@ -41,7 +41,7 @@ int runChristmasNetTests(Game&){
     if(!h.net.host(port,false,map->id,"CHRISTMAS_HOST")){check("bind real UDP Christmas host",false);cleanup();return fail;}
     c.net.beginJoin(port,"127.0.0.1","CHRISTMAS_RED");
     DWORD until=GetTickCount()+1100;do{h.net.update(0);c.net.update(0);Sleep(2);}while((int)(until-GetTickCount())>0);
-    check("matching builds connect over actual localhost UDP",NET_PROTO==59&&c.net.status()==NET_READY&&h.net.peerCount()==2);
+    check("matching builds connect over actual localhost UDP",NET_PROTO==62&&c.net.status()==NET_READY&&h.net.peerCount()==2);
     if(c.net.status()!=NET_READY){cleanup();return fail;}
     const int hid=h.net.myId(),cid=c.net.myId();int oid=-1;bool lateJoined=false,clientLeft=false;
     h.net.configureSession(map->id,false,0,MODE_DEATHMATCH,PVP_CHRISTMAS,1,0,false,h.matchApplied);

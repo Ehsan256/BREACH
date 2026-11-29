@@ -31,7 +31,8 @@ void Game::huntTeleport(int id,const HuntSpawn& spawn,bool newLife){
     if(id==pvpLocalId()){
         player.pos=spawn.pos;player.yaw=spawn.yaw;player.pitch=0;player.vel={};player.health=q->health;player.armor=q->armor;player.deathTimer=0;
         pvpAppliedLife=pvpGrantLife=q->life;pvpGrant=false;spawnShield=0;
-        if(h->status<=HUNT_DOWNED){state=ST_PLAY;captureMouse(shotPath.empty()&&!demo);}prt.camOn=false;prt.kc.skip();
+        if(h->status<=HUNT_DOWNED&&state!=ST_PAUSE)leaveDeadState(shotPath.empty()&&!demo);
+        prt.camOn=false;prt.kc.skip();
     }
     if(net.isHost()){
         // Hunt's reliable teleport advances the life without the ordinary
@@ -57,11 +58,11 @@ void Game::huntApplyLocal(){
     if(net.active()&&!net.isHost()&&hunt.started&&hunt.phase==HUNT_PREPARATION&&!hunt.hunter(id)&&!hunt.classRequestSent&&!h->classLocked&&h->klass!=hunt.localClass){hunt.classRequestSent=true;huntSendInput(HUNT_SELECT_CLASS,hunt.localClass);}
     if(hunt.started&&h->admitted&&(hunt.appliedEpoch!=hunt.epoch||hunt.appliedClass!=h->klass)){huntApplyLoadout(id);hunt.appliedLife=q->life;}
     if(h->status<=HUNT_DOWNED&&h->admitted&&hunt.phase!=HUNT_FINISHED){
-        if(state==ST_DEAD&&q->alive&&q->health>0){state=ST_PLAY;captureMouse(shotPath.empty()&&!demo);prt.camOn=false;prt.kc.skip();}
+        if(state==ST_DEAD&&q->alive&&q->health>0){leaveDeadState(shotPath.empty()&&!demo);prt.camOn=false;prt.kc.skip();}
         player.health=q->health;player.armor=q->armor;
         if(h->status==HUNT_DOWNED){player.crouched=true;player.sprinting=false;aiming=false;mouseDown[0]=mouseDown[1]=false;mousePressed[0]=mousePressed[1]=false;player.eyeTarget=.52f;}
         else if(hunt.hunter(id)&&hunt.phase==HUNT_PREPARATION){player.vel={};mouseDown[0]=mouseDown[1]=false;}
-    }else if(!q->alive||h->status>=HUNT_ELIMINATED){player.health=0;player.vel={};if(state!=ST_DEAD){state=ST_DEAD;player.deathTimer=0;captureMouse(false);}}
+    }else if(!q->alive||h->status>=HUNT_ELIMINATED){player.health=0;player.vel={};if(state!=ST_DEAD)enterDeadState();}
     if(h->disorientedUntil>hunt.clock){flashBlind=std::max(flashBlind,std::min(1.7f,h->disorientedUntil-hunt.clock));player.shake=std::max(player.shake,.16f);}
 }
 bool Game::huntOnFatal(int id){

@@ -15,12 +15,12 @@ enum Id {
     C_TAB0 = 10,                                             // 10..13
     B_TEAM = 100, B_SKILL, B_ADD, B_ADD_A, B_ADD_B, B_REMOVE, B_COUNT, B_CLEAR, B_BALANCE,
     M_MAXP = 200, M_ROUND, M_FREEZE, M_FF, M_AMMO, M_WARM, M_BAL, M_SWITCH, M_CHEATS, M_GOD, M_EVO_CHAOS, M_EVO_GUNS, M_EVO_RECON, M_STAMINA,
-    G_RESTART_MATCH = 300, G_RESTART_ROUND, G_END, G_MAP, G_MAP_GO, G_MODE, G_MODE_GO,
+    G_RESTART_MATCH = 300, G_RESTART_ROUND, G_END, G_MAP, G_MAP_GO, G_MODE, G_MODE_GO, G_DELAY, G_SCHEDULE,
     T_SWITCH = 400,                                          // + row index
     T_KICK = 500,                                            // + row index
     F_APPLY = 900, F_RESET, F_CLOSE, F_YES, F_NO
 };
-enum Confirm { CF_NONE = 0, CF_RESTART_MATCH, CF_RESTART_ROUND, CF_END, CF_MAP, CF_MODE, CF_CLEAR };
+enum Confirm { CF_NONE = 0, CF_RESTART_MATCH, CF_RESTART_ROUND, CF_END, CF_MAP, CF_MODE, CF_CLEAR, CF_SCHEDULE };
 
 struct Ctl {
     int id = C_NONE, kind = K_INFO;
@@ -49,6 +49,13 @@ static std::vector<int> msMapCandidates(const Game& g) {
     const bool pvp = g.pvpOn();
     for (int m = 0; m < mapDefCount(); m++) {
         const bool current = m == (int)g.mapIndex;
+        if(g.net.active()&&pvp) {
+            for(int mode=0;mode<PVP_COUNT;++mode)if(g.canScheduleMatchChange(m,mode)) {
+                out.push_back(m);
+                break;
+            }
+            continue;
+        }
         if (mapDef(m).hidden && !current) continue;
         const PvpRules* r = pvpRulesForMap(m);
         if (pvp) { if (!r || !r->supports(g.pvpm.mode)) continue; }
@@ -59,9 +66,17 @@ static std::vector<int> msMapCandidates(const Game& g) {
 }
 static std::vector<std::pair<std::pair<int, int>, std::string>> msModeCandidates(const Game& g) {
     std::vector<std::pair<std::pair<int, int>, std::string>> out;   // ((pvp mode or -1, pve mode or -1), name)
+    if(g.net.active()&&g.pvpOn()) {
+        const auto maps=msMapCandidates(g);
+        if(g.msUi.mapSel<0||g.msUi.mapSel>=int(maps.size()))return out;
+        const int map=maps[g.msUi.mapSel];
+        for(int mode=0;mode<PVP_COUNT;++mode)
+            if(g.canScheduleMatchChange(map,mode))out.push_back({{mode,-1},PVP_MODE_NAMES[mode]});
+        return out;
+    }
     const PvpRules* r = pvpRulesForMap((int)g.mapIndex);
     if (r) for (int m = 0; m < PVP_COUNT; m++)
-        if (m != PVP_HUNT && m != PVP_TRAIN && m != PVP_CASTEL && r->supports(m)) out.push_back({ { m, -1 }, PVP_MODE_NAMES[m] });
+        if (m != PVP_HUNT && m != PVP_INFECTION && m != PVP_TRAIN && m != PVP_CASTEL && r->supports(m)) out.push_back({ { m, -1 }, PVP_MODE_NAMES[m] });
     if(!g.net.active()) {
         out.push_back({ { -1, MODE_SURVIVAL }, "SURVIVAL" });
         out.push_back({ { -1, MODE_ZOMBIE }, "ZOMBIE" });
@@ -198,26 +213,36 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
         info(team ? "CLICK A ROW: MOVE THAT PLAYER TO THE OTHER TEAM.   RIGHT-CLICK A BOT: KICK IT." : "FREE FOR ALL - EVERYONE FIGHTS ALONE.", DIM);
         info("SPECTATING IS NOT AVAILABLE IN OFFLINE MATCHES.", DIM);
     } else {   // ------------------------------------------------------------------------------ GAMEPLAY
+        const bool lanPvp=g.net.active()&&g.pvpOn();
         const bool online = g.net.active()&&(!g.net.isHost()||!g.pvpOn());
+        const bool pending=g.matchChange.active();
         header("MATCH CONTROL");
-        row(G_RESTART_MATCH, K_BUTTON, "RESTART MATCH", "", !online, "LAN MATCH - THE HOST RESTARTS IT", false, true);
+        row(G_RESTART_MATCH, K_BUTTON, "RESTART MATCH", "", !online&&!pending, pending?"MATCH CHANGE SCHEDULED":"LAN MATCH - THE HOST RESTARTS IT", false, true);
         row(G_RESTART_ROUND, K_BUTTON, "RESTART ROUND", "", !online && g.msRoundBased() && !g.pvpm.over, online ? "LAN MATCH" : "ROUND-BASED MODES ONLY (SEARCH & DESTROY)", false, true);
         row(G_END, K_BUTTON, "END MATCH (LEADER WINS)", "", !online && g.pvpOn() && !g.huntOn() && !g.pvpm.over, online ? "LAN MATCH" : "PVP MATCHES ONLY - USE RETURN TO MAIN MENU TO LEAVE", false, true);
         header("MAP AND MODE");
-        std::string why; const bool sw = msModeSwitchable(g, &why);
-        auto maps = msMapCandidates(g);
-        auto modes = msModeCandidates(g);
+        std::string why;
+        const bool sw = lanPvp ? !online&&!pending&&!g.pvpm.over : msModeSwitchable(g, &why);
+        if(lanPvp&&!sw)why=pending?"MATCH CHANGE SCHEDULED":"ONLY THE HOST CAN CHANGE THE MATCH";
+        const auto maps = msMapCandidates(g);
         auto& u = g.msUi;
         if (u.mapSel < 0 || u.mapSel >= (int)maps.size()) { u.mapSel = 0; for (int i = 0; i < (int)maps.size(); i++) if (maps[i] == (int)g.mapIndex) u.mapSel = i; }
-        if (u.modeSel < 0 || u.modeSel >= (int)modes.size()) u.modeSel = 0;
-        const bool mapFixed = !sw || (g.pvpOn() && g.pvpm.mode == PVP_CASTEL);
-        row(G_MAP, K_CHOICE, "MAP", maps.empty() ? "-" : mapDisplayName(maps[u.mapSel]), sw && maps.size() > 1, sw ? "NO OTHER MAP SUPPORTS THIS MODE" : why);
-        row(G_MAP_GO, K_BUTTON, "CHANGE MAP AND RESTART", "", sw && !maps.empty() && maps[u.mapSel] != (int)g.mapIndex, sw ? "PICK A DIFFERENT MAP FIRST" : why, false, true);
-        (void)mapFixed;
-        row(G_MODE, K_CHOICE, "GAME MODE", modes.empty() ? "-" : modes[u.modeSel].second, sw, why);
+        const auto modes = msModeCandidates(g);
+        if (u.modeSel < 0 || u.modeSel >= (int)modes.size()) {
+            u.modeSel=0;
+            if(lanPvp)for(int i=0;i<int(modes.size());++i)if(modes[i].first.first==g.pvpm.mode)u.modeSel=i;
+        }
+        const bool sameMap=maps.empty()||maps[u.mapSel]==g.mapIndex;
+        row(G_MAP, K_CHOICE, "MAP", maps.empty() ? "-" : mapDisplayName(maps[u.mapSel]), sw && maps.size() > 1, sw ? "NO OTHER MAP AVAILABLE" : why);
+        if(!lanPvp)row(G_MAP_GO, K_BUTTON, "CHANGE MAP AND RESTART", "", sw && !sameMap, sw ? "PICK A DIFFERENT MAP FIRST" : why, false, true);
+        row(G_MODE, K_CHOICE, "GAME MODE", modes.empty() ? "-" : modes[u.modeSel].second, sw && modes.size()>1, sw ? "ONE MODE AVAILABLE ON THIS MAP" : why);
         bool sameMode = false;
         if (!modes.empty()) { const auto& m = modes[u.modeSel].first; sameMode = m.first >= 0 ? (g.pvpOn() && g.pvpm.mode == m.first) : (!g.pvpOn() && (int)g.gameMode == m.second); }
-        row(G_MODE_GO, K_BUTTON, "CHANGE MODE AND RESTART", "", sw && !modes.empty() && !sameMode, sw ? "PICK A DIFFERENT MODE FIRST" : why, false, true);
+        if(lanPvp) {
+            row(G_DELAY,K_CHOICE,"SWITCH COUNTDOWN",std::to_string(u.changeDelay)+"S",sw,why);
+            row(G_SCHEDULE,K_BUTTON,"SCHEDULE MATCH CHANGE","",sw&&!maps.empty()&&!modes.empty()&&(!sameMap||!sameMode),
+                sw?"PICK A DIFFERENT MAP OR MODE FIRST":why,false,true);
+        } else row(G_MODE_GO, K_BUTTON, "CHANGE MODE AND RESTART", "", sw && !modes.empty() && !sameMode, sw ? "PICK A DIFFERENT MODE FIRST" : why, false, true);
     }
     // footer
     {
@@ -241,6 +266,7 @@ static const char* confirmText(int c) {
         case CF_END: return "END THE MATCH NOW? THE CURRENT LEADER WINS.";
         case CF_MAP: return "CHANGE MAP? THE MATCH RESTARTS ON THE NEW MAP.";
         case CF_MODE: return "CHANGE GAME MODE? THE MATCH RESTARTS.";
+        case CF_SCHEDULE: return "START COUNTDOWN? A NEW MATCH BEGINS AT ZERO.";
         case CF_CLEAR: return "REMOVE ALL BOTS FROM THE MATCH?";
     }
     return "";
@@ -250,14 +276,14 @@ void Game::matchModalOpen(bool direct) {
     const int tab = msUi.tab;
     msUi = MatchUi(); msUi.tab = tab; msUi.open = true; msUi.direct = direct;
     msUi.botTeamPick = PICK_RANDOM; msUi.botSkill = clampInt(difficulty, 0, SKILL_COUNT - 1);
-    msUi.mapSel = -1; msUi.confirmFocus = 1;
+    msUi.mapSel = -1; msUi.modeSel = -1; msUi.confirmFocus = 1;
     matchDraft = matchApplied;
     if (direct && state == ST_PLAY) { state = ST_PAUSE; mu.pausePage = 0; mu.confirm = 0; captureMouse(false); clearGameplayInput(); if (!mute) audio.play(SND_UI, .5f); }
 }
 void Game::matchModalClose() {
     const bool direct = msUi.direct;
     msUi.open = false;
-    if (direct) { state = ST_PLAY; captureMouse(true); clearGameplayInput(); }
+    if (direct) { resumeFromPause(); }
     else { mu.pausePage = 0; mu.row = 1; mu.selY = -1; mu.pageT = 0; }
     if (!mute) audio.play(SND_UI, .5f);
 }
@@ -292,6 +318,16 @@ void Game::matchModalFrame(float dt) {
                     case CF_END: msEndMatch(); return;
                     case CF_MAP: { auto maps = msMapCandidates(*this); if (u.mapSel >= 0 && u.mapSel < (int)maps.size()) msChangeMap(maps[u.mapSel]); return; }
                     case CF_MODE: { auto m = msModeCandidates(*this); if (u.modeSel >= 0 && u.modeSel < (int)m.size()) msChangeMode(m[u.modeSel].first.first, m[u.modeSel].first.second); return; }
+                    case CF_SCHEDULE: {
+                        const auto maps=msMapCandidates(*this);
+                        const auto modes=msModeCandidates(*this);
+                        if(u.mapSel>=0&&u.mapSel<int(maps.size())&&u.modeSel>=0&&u.modeSel<int(modes.size())&&
+                           scheduleMatchChange(maps[u.mapSel],modes[u.modeSel].first.first,u.changeDelay)) {
+                            u.open=false;
+                            resumeFromPause();
+                        } else msNotice("UNABLE TO SCHEDULE MATCH CHANGE",false);
+                        return;
+                    }
                     case CF_CLEAR: { int n = msRemoveAllBots(); msNotice(std::to_string(n) + " BOT" + (n == 1 ? "" : "S") + " REMOVED", true); break; }
                 }
             }
@@ -379,10 +415,17 @@ void Game::matchModalFrame(float dt) {
         case G_RESTART_MATCH: u.pendingConfirm = CF_RESTART_MATCH; u.confirmFocus = 1; break;
         case G_RESTART_ROUND: u.pendingConfirm = CF_RESTART_ROUND; u.confirmFocus = 1; break;
         case G_END: u.pendingConfirm = CF_END; u.confirmFocus = 1; break;
-        case G_MAP: { int n = (int)msMapCandidates(*this).size(); if (n) u.mapSel = cycle(u.mapSel, n); break; }
+        case G_MAP: {
+            int n = (int)msMapCandidates(*this).size();
+            if(n)u.mapSel=cycle(u.mapSel,n);
+            if(net.active())u.modeSel=-1;
+            break;
+        }
         case G_MODE: { int n = (int)msModeCandidates(*this).size(); if (n) u.modeSel = cycle(u.modeSel, n); break; }
         case G_MAP_GO: u.pendingConfirm = CF_MAP; u.confirmFocus = 1; break;
         case G_MODE_GO: u.pendingConfirm = CF_MODE; u.confirmFocus = 1; break;
+        case G_DELAY: u.changeDelay=5*(1+cycle(u.changeDelay/5-1,6)); break;
+        case G_SCHEDULE: u.pendingConfirm=CF_SCHEDULE; u.confirmFocus=1; break;
         case F_APPLY: msApplyDraft(); break;
         case F_RESET: msResetDraft(); break;
         case F_CLOSE: matchModalClose(); return;

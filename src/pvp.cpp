@@ -11,6 +11,7 @@
 #include <cstring>
 #include <map>
 #include <sstream>
+#include <tuple>
 
 // PH/PF sequences belong to a life. A reliable health packet for the new
 // life can follow PV or PS before a mode-specific body snapshot (such as CX).
@@ -20,7 +21,7 @@ static void resetPvpLifeVitals(PvpPlayer& p) {
     p.impactDamage=0;p.impactHead=false;p.impactSource={};
 }
 
-const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "THE TRAIN", "THROWING KNIVES", "JUGGERNAUT RELAY", "ROCKET RIOT", "SHOTGUN KNOCKOUT", "CHRISTMAS NIGHTMARE" };
+const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "THE TRAIN", "THROWING KNIVES", "JUGGERNAUT RELAY", "ROCKET RIOT", "SHOTGUN KNOCKOUT", "CHRISTMAS NIGHTMARE", "INFECTION" };
 static const char* killMethodLabel(int weapon) {
     if(weapon==CHRISTMAS_COOKIE_WEAPON)return "COOKIE GUN";
     if(weapon>=0&&weapon<WEAPON_COUNT)return WEAPON_SHORT[weapon];
@@ -48,7 +49,8 @@ const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "+1 PER SECOND AS JUGGERNAUT - +25 TO TAKE THE ROLE - ALL WEAPONS AND GADGETS - MOST POINTS WINS",
     "RPG-7 ONLY - MOST KILLS IN FIVE MINUTES WINS - SHARED ARENA EVENTS - ROCKET JUMP TO THE ROOFS",
     "RED VS BLUE - GOALS +5 / KILLS +1 - FIVE MINUTES - RPG STADIUM CHAOS",
-    "HUNT / HOUSE SIEGE / HONEY LAKE ESCAPE - DEFEND TOGETHER - EVERYONE ROTATES AS SANTA"
+    "HUNT / HOUSE SIEGE / HONEY LAKE ESCAPE - DEFEND TOGETHER - EVERYONE ROTATES AS SANTA",
+    "SURVIVE THE OUTBREAK OR INFECT EVERY SURVIVOR - 2 TO 8 PLAYERS"
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -132,7 +134,7 @@ bool pvpValidateRules(const PvpRules& r, std::string& err, const std::function<f
     return true;
 }
 
-const char* pvpTeamName(int team,int mode) { if(mode==PVP_JUGGERNAUT)return team==0?"CHALLENGERS":team==1?"JUGGERNAUT":"SPECTATOR";if(mode==PVP_HUNT)return team==0?"SURVIVORS":team==1?"HUNTER":"SPECTATOR";if(mode==PVP_WW2)return team==0?"ALLIES":team==1?"AXIS":"SPECTATOR";return team == 0 ? "BLUE" : team == 1 ? "RED" : "FFA"; }
+const char* pvpTeamName(int team,int mode) { if(mode==PVP_JUGGERNAUT)return team==0?"CHALLENGERS":team==1?"JUGGERNAUT":"SPECTATOR";if(mode==PVP_INFECTION)return team==0?"SURVIVORS":team==1?"INFECTED":"SPECTATOR";if(mode==PVP_HUNT)return team==0?"SURVIVORS":team==1?"HUNTER":"SPECTATOR";if(mode==PVP_WW2)return team==0?"ALLIES":team==1?"AXIS":"SPECTATOR";return team == 0 ? "BLUE" : team == 1 ? "RED" : "FFA"; }
 Vec4 pvpTeamColor(int team) {
     if (team == 0) return Vec4(0.45f, 0.68f, 1.0f, 1.0f);
     if (team == 1) return Vec4(1.0f, 0.30f, 0.30f, 1.0f);
@@ -233,7 +235,9 @@ bool PvpMatch::start(const PvpRules& r, int m) {
     juggernautId=juggernautLast=-1;juggernautEvent=0;juggernautHealth=600;juggernautSecond=0;
     riotZone=riotEvent=0;riotOccupant=-1;riotContested=riotOvertime=false;riotWaiting=true;riotZoneLeft=m==PVP_KNOCKOUT?0:r.riotRotate;riotProgress=0;
     pl = keep;
-    if(m==PVP_JUGGERNAUT)for(auto& p:pl)p.team=0;
+    infection = InfectionRound();
+    if (m == PVP_INFECTION) { timeLeft = 0; friendlyFire = false; }
+    if(m==PVP_JUGGERNAUT||m==PVP_INFECTION)for(auto& p:pl)p.team=0;
     pts.assign(m == PVP_DOM ? r.points.size() : 0, PvpPointState());
     for (auto& h : hist) h = PvpSpawnHistory();
     events.clear();
@@ -252,7 +256,7 @@ PvpPlayer& PvpMatch::addPlayer(int id, int team, const std::string& name) {
         for (auto& q : pl) if (q.present) n[q.team ? 1 : 0]++;
         team = n[1] < n[0] ? 1 : 0;
     }
-    p.team = mode==PVP_JUGGERNAUT ? 0 : team ? 1 : 0;
+    p.team = mode == PVP_INFECTION ? (infection.phase == INFECTION_ACTIVE ? INFECTION_INFECTED : INFECTION_SURVIVOR) : mode==PVP_JUGGERNAUT ? 0 : team ? 1 : 0;
     pl.push_back(p);
     return pl.back();
 }
@@ -263,6 +267,10 @@ void PvpMatch::removePlayer(int id) {
         if(over&&id==juggernautId){juggernautId=-1;++juggernautEvent;for(auto& p:pl)p.team=0;}
         else juggernautAssign();
     }
+    if (mode == PVP_INFECTION) {
+        if (infection.first == id) infection.first = -1;
+        infectionCheckEnd();
+    }
     if(mode==PVP_KNOCKOUT)knockoutTick(0);
     if(mode==PVP_ROCKET_RIOT) {
         riotWaiting=riotParticipants()<2;
@@ -271,7 +279,7 @@ void PvpMatch::removePlayer(int id) {
 }
 bool PvpMatch::isProtected(int id) const { const PvpPlayer* p = find(id); return p && p->alive && t < p->protectUntil; }
 bool PvpMatch::canDamage(int attacker, int victim) const {
-    if (!active || over) return false;
+    if (!active || over || (mode == PVP_INFECTION && infection.phase != INFECTION_ACTIVE)) return false;
     const PvpPlayer* a = find(attacker); const PvpPlayer* v = find(victim);
     if (!a || !v || !a->alive || !v->alive) return false;
     if (a->id == v->id) return true;                         // self damage (fall, own grenade) is allowed
@@ -392,6 +400,7 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     if (!active || over) return kr;
     PvpPlayer* v = find(victim);
     if (!v || !v->alive) return kr;
+    if (mode == PVP_INFECTION) return infectionKill(killer, *v, weapon);
     PvpPlayer* k = killer == victim ? nullptr : find(killer);
     if(mode==PVP_JUGGERNAUT&&k&&k->life<=0)return kr;
     if(pvpRocketArenaMode(mode)&&k&&(k->life<=0||weapon!=RIOT_WEAPON||isProtected(victim)))return kr;
@@ -575,6 +584,7 @@ void PvpMatch::checkEnd() {
 }
 void PvpMatch::forceEnd() {
     if (!active || over) return;
+    if (mode == PVP_INFECTION) { infectionFinish(infectionCount(INFECTION_SURVIVOR) ? INFECTION_SURVIVOR : INFECTION_INFECTED); return; }
     if (pvpIndividualMode(mode)) {
         const PvpPlayer* best = nullptr; bool tie = false;
         for (auto& p : pl) {
@@ -600,11 +610,12 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     }
     int h = pvpIndividualMode(mode) ? 2 : (p->team ? 1 : 0);
     out.spawn = pvpPickSpawn(*rules, mode, p->team, enemies, friends, los, hist[h]);
-    if ((mode==PVP_CASTEL||mode==PVP_TRAIN||mode==PVP_KNOCKOUT) && out.spawn.index<0) { p->alive=false; p->respawnAt=t+1; return out; }
+    if ((mode==PVP_CASTEL||mode==PVP_TRAIN||mode==PVP_KNOCKOUT||mode==PVP_INFECTION) && out.spawn.index<0) { p->alive=false; p->respawnAt=t+1; return out; }
     castleRelease(id);
     p->alive = true; p->respawnAt = -1;
     p->teamwork.incoming.clear();
     ++p->life; ++p->vitalSeq; p->health=100; p->armor=0; p->lastDamage=99;
+    if (mode == PVP_INFECTION) { p->health = infectionHealth(id); p->infection.nextStrike = 0; }
     if(mode==PVP_EVOLUTION){p->evolution.combo=0;p->evolution.comboUntil=0;}
     p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=p->droneGrant=0;p->droneLife=0;p->droneUntil=0;p->droneTargets.clear();
     p->protectUntil = t + rules->protectTime;
@@ -617,6 +628,7 @@ std::vector<PvpRespawn> PvpMatch::tick(float dt, const PvpLosFn& los) {
     if (!active || over || !rules) return out;
     if(mode==PVP_HUNT||mode==PVP_CHRISTMAS)return out; // Hunt owns its phase clock and never schedules respawns.
     if(!std::isfinite(dt)||dt<0)return out;
+    if (mode == PVP_INFECTION) return infectionTick(dt, los);
     const bool relayClock=mode==PVP_JUGGERNAUT&&juggernautParticipants()>=2;
     const float relayElapsed=relayClock?(infiniteWarmup?dt:std::min(dt,timeLeft)):0;
     // Cap scoring at the exact round boundary, including a long final frame.
@@ -646,7 +658,7 @@ PvpSummary PvpMatch::summary() const {
         PvpRow r;
         r.teamwork=p.teamwork;r.teamwork.incoming.clear();
         r.id = p.id; r.team = pvpIndividualMode(mode) ? -1 : p.team; r.kills = p.kills; r.deaths = p.deaths; r.score = mode==PVP_ROCKET_RIOT?p.kills:p.score;
-        r.name = p.name; r.objective = p.objective; r.damage = (int)std::lround(p.damage);
+        r.name = p.name; r.infection = p.infection; r.objective = p.objective; r.damage = (int)std::lround(p.damage);
         r.accuracy = p.shots > 0 ? clampInt((int)std::lround(100.0f * p.hits / p.shots), 0, 100) : -1;
         r.headshotPct = p.kills > 0 ? clampInt((int)std::lround(100.0f * p.headshots / p.kills), 0, 100) : -1;
         r.winnerSide = s.draw ? true : (pvpIndividualMode(mode) ? p.id == winnerPlayer : p.team == winnerTeam);
@@ -665,9 +677,15 @@ PvpSummary PvpMatch::summary() const {
         float pts = r.kills * 100.0f + (r.headshotPct >= 0 ? r.kills * r.headshotPct * 0.25f : 0.0f) + r.damage * 0.5f + r.objective * 150.0f - r.deaths * 30.0f + r.teamwork.bonus;
         if (pts > bestPts) { bestPts = pts; s.mvpId = r.id; }
     }
+    if (mode == PVP_INFECTION && !s.rows.empty()) {
+        auto rank = [](const PvpRow& r) { return std::make_tuple(r.score, r.infection.infections, std::lround(r.infection.survived*10), r.damage, -r.id); };
+        std::sort(s.rows.begin(), s.rows.end(), [&](const auto& a, const auto& b) { return rank(a) > rank(b); });
+        s.mvpId = s.rows.front().id;
+    }
     for (auto& r : s.rows) r.mvp = r.id == s.mvpId;
     if (!over) s.headline = "MATCH IN PROGRESS";
     else if (s.draw) s.headline = "DRAW";
+    else if (mode == PVP_INFECTION) s.headline = winnerTeam == INFECTION_INFECTED ? "INFECTION COMPLETE" : "HUMANITY SURVIVES";
     else if (pvpIndividualMode(mode)) { const PvpPlayer* w = find(winnerPlayer); s.headline = (w ? w->name : std::string("PLAYER")) + " WINS"; }
     else s.headline = std::string(pvpTeamName(winnerTeam,mode)) + " WINS";
     return s;
@@ -676,6 +694,7 @@ PvpSummary PvpMatch::summary() const {
 PvpSnapshot PvpMatch::snapshot() const {
     PvpSnapshot s;
     s.epoch=epoch;
+    s.infection = infection;
     s.evolutionSeed=evolutionSeed;
     s.evolutionGunsPerRotation=evolutionGunsPerRotation;
     s.mode = mode; s.over = over; s.winnerTeam = winnerTeam; s.winnerPlayer = winnerPlayer; s.t = t; s.timeLeft = timeLeft;
@@ -691,6 +710,9 @@ PvpSnapshot PvpMatch::snapshot() const {
         q.protect = p.alive ? std::max(0.0f, p.protectUntil - t) : 0.0f;
         q.respawn=p.respawnAt<0?-1:std::max(0.f,p.respawnAt-t); q.life=p.life; q.evolutionStage=p.evolutionStage;
         q.evolution=p.evolution;
+        q.infection = p.infection;
+        q.connected = p.connected;
+        q.damage = (int)std::lround(p.damage);
         s.pl.push_back(q);
     }
     return s;
@@ -705,6 +727,7 @@ void PvpMatch::apply(const PvpSnapshot& s) {
     // first); established rounds never reinterpret earned stages as new guns.
     if(sameEvolution&&evolutionSeed&&(s.evolutionSeed!=evolutionSeed||s.evolutionGunsPerRotation!=evolutionGunsPerRotation))return;
     epoch=s.epoch;
+    infection = s.infection;
     evolutionSeed=s.evolutionSeed;
     evolutionGunsPerRotation=s.evolutionGunsPerRotation;
     mode = clampInt(s.mode, 0, PVP_COUNT - 1);
@@ -724,6 +747,7 @@ void PvpMatch::apply(const PvpSnapshot& s) {
         if(sameEvolution&&(q.life<p->life||q.evolutionStage<p->evolutionStage||q.evolution.event<p->evolution.event))continue;
         p->team = q.team; p->kills = q.kills; p->deaths = q.deaths; p->score = q.score; p->evolutionStage=q.evolutionStage;
         p->evolution=q.evolution;
+        if (mode == PVP_INFECTION) { p->infection = q.infection; p->connected = q.connected; p->damage = (float)q.damage; }
         if(mode==PVP_CASTEL)p->objective=over&&winnerPlayer==p->id?1:0;
         if(mode==PVP_ROCKET_RIOT){p->score=q.kills;p->objective=0;}
         if(mode==PVP_KNOCKOUT)p->objective=std::max(0,(q.score-q.kills)/5);
@@ -760,6 +784,7 @@ std::string pvpEncodeState(const PvpSnapshot& s) {
     }
     if(s.mode==PVP_JUGGERNAUT)o << " JG 1 " << s.juggernautId << ' ' << s.juggernautEvent << ' ' << s.juggernautHealth;
     if(pvpRocketArenaMode(s.mode))o << " RR 1 " << s.riotZone << ' ' << s.riotEvent << ' ' << s.riotOccupant << ' ' << (s.riotContested?1:0) << ' ' << (s.riotOvertime?1:0) << ' ' << (s.riotWaiting?1:0) << ' ' << (int)std::lround(s.riotZoneLeft*1000.f) << ' ' << std::min(999,(int)std::floor(s.riotProgress*1000.f));
+    if (s.mode == PVP_INFECTION) infectionEncode(o, s);
     return o.str();
 }
 bool pvpDecodeState(const char* line, PvpSnapshot& out) {
@@ -847,6 +872,7 @@ bool pvpDecodeState(const char* line, PvpSnapshot& out) {
         }
         s.riotContested=contested!=0;s.riotOvertime=overtime!=0;s.riotWaiting=waiting!=0;s.riotZoneLeft=left/1000.f;s.riotProgress=progress/1000.f;
     }
+    if (s.mode == PVP_INFECTION && !infectionDecode(in, s)) return false;
     std::string extra; if(in>>extra)return false;
     out = s;
     return true;
@@ -897,6 +923,24 @@ bool Game::pvpStart(int mode) {
         for(const auto& s:map->survivors)rules.team[0].push_back({s.pos,s.yaw});rules.team[1].push_back({map->prison.pos,map->prison.yaw});
         rules.ffa=rules.team[0];rules.fallback=rules.team[0];authored[mapIndex]=rules;r=&authored[mapIndex];
     }
+    if (mode == PVP_INFECTION) {
+        if (!net.active() || net.coop() || !infectionMapSupported(mapIndex)) return false;
+        pvpBotCount = 0;
+        infectionSupplyEvent = 0;
+        botRoster.clear();
+        if (!r) {
+            static PvpRules nightRules;
+            if (nightRules.fallback.empty()) {
+                nightRules.modeMask = 1u << PVP_INFECTION;
+                for (int i = 0; i < 9; ++i) {
+                    const PvpSpawn spawn{spawnPoints[i], i % 2 ? PI : 0.f};
+                    nightRules.team[i % 2].push_back(spawn);
+                    nightRules.fallback.push_back(spawn);
+                }
+            }
+            r = &nightRules;
+        }
+    }
     // Legacy maps have LAN spawn positions but no objective-mode manifest.
     // Give human matches the same lifecycle without registering PvP rules for
     // later solo/co-op sessions on those maps.
@@ -915,7 +959,8 @@ bool Game::pvpStart(int mode) {
     pvpm.pl.clear();
     pvpm.evolutionGunsPerRotation=pvpEvolutionGunCount(matchApplied.evolutionGunsPerRotation);
     if(!pvpm.start(*msRulesFor(*r,mode),mode))return false;
-    pvpm.friendlyFire=(mode==PVP_KNOCKOUT||mode==PVP_CHRISTMAS)?false:matchApplied.friendlyFire;pvpm.infiniteWarmup=matchApplied.infiniteWarmup;
+    matchChange=MatchChange();
+    pvpm.friendlyFire=(mode==PVP_KNOCKOUT||mode==PVP_CHRISTMAS||mode==PVP_INFECTION)?false:matchApplied.friendlyFire;pvpm.infiniteWarmup=matchApplied.infiniteWarmup;
     thermalEnabled=false;
     juggernautAppliedEvent=juggernautAppliedEpoch=juggernautSeenEvent=-1;juggernautAnnounce=0;
     rocketRiotReset();knockoutReset();christmasReset();
@@ -973,6 +1018,10 @@ bool Game::pvpStart(int mode) {
         net.killHook=nullptr;
         net.damageAuthority=[this](int id,float d,float x,float z){pvpDamage(-1,id,d,false,Vec3(x,0,z));return true;};
     }
+    if (infectionOn() && net.isHost()) {
+        for (const auto& p : pvpm.pl) net.applyPvpTeam(p.id, p.team);
+    }
+    if (infectionOn()) infectionPlaceSupplies();
     pvpSyncT = 0;
     logLine("pvp: %s on %s (limit %d, time %.0fs)", PVP_MODE_NAMES[mode], mapDisplayName((int)mapIndex), mode==PVP_EVOLUTION?pvpm.evolutionStageCount():r->scoreLimit[mode], r->timeLimit[mode]);
     if(mode==PVP_HUNT){huntReset();if(!huntStart()){pvpm.active=false;return false;}}
@@ -992,7 +1041,7 @@ void Game::pvpStop() {
     pvpm.active = false;
     air=AirSupport();airEffectsReset();
     worldWarLoadout();
-    pvpPost=PvpPostMatch();hfx.pvpMedals=PvpMedalFeedback();
+    pvpPost=PvpPostMatch();matchChange=MatchChange();hfx.pvpMedals=PvpMedalFeedback();
     net.hitGate = nullptr;
     net.killHook = nullptr;
     net.setFfa(false);
@@ -1009,11 +1058,12 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     PvpKillResult kr = pvpm.kill(killer, victim, head, weapon);
     if (!kr.valid) return;
     const bool botVictim=std::any_of(botRoster.begin(),botRoster.end(),[&](const auto& bot){return bot.id==victim;});
-    if(!botVictim&&pvpm.mode!=PVP_SND&&!huntOn()&&!juggernautOn()&&!rocketArenaOn())if(auto* victimState=pvpm.find(victim))victimState->respawnRequested=false;
+    if(!botVictim&&pvpm.mode!=PVP_SND&&!huntOn()&&!juggernautOn()&&!rocketArenaOn()&&!infectionOn())if(auto* victimState=pvpm.find(victim))victimState->respawnRequested=false;
     if(juggernautOn())juggernautUpdate(0);
     pvpTeamworkMedals(kr.medals);
     if(kr.droneGranted)pvpDroneResupplied(killer);
     const PvpPlayer* k = pvpm.find(killer); const PvpPlayer* v = pvpm.find(victim);
+    if (infectionOn() && v) { net.applyPvpTeam(victim, v->team); pvpSyncT = 0; }
     // Match rules grant Evolution momentum once, before this authoritative
     // health message. Replayed kill packets never enter the reward path.
     if(pvpEvolutionOn()&&kr.credited&&k&&k->alive&&k->health>0)pvpSyncVitals(killer,false);
@@ -1029,7 +1079,7 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if(auto* np=net.findById(victim)){np->health=0;np->alive=false;np->deaths=v?v->deaths:np->deaths;}
     if(auto* np=net.findById(killer))if(k)np->kills=k->kills;
     pvpSyncT=0;
-    if (net.isHost()) { net.sendPvp(pvpEncodeKill(killer, victim, head,pvpm.epoch,event,kr.credited,weapon), true); if(!huntOn()&&!evoReplayActive())progKillcamOnKill(killer, victim); }
+    if (net.isHost()) { net.sendPvp(pvpEncodeKill(killer, victim, head,pvpm.epoch,event,kr.credited,weapon), true); if(!huntOn()&&!infectionOn()&&!evoReplayActive())progKillcamOnKill(killer, victim); }
 }
 void Game::pvpFeedKill(const std::string& killer, const std::string& victim, int kTeam, int vTeam, bool head, bool byYou, bool victimYou) {
     if (byYou && !pvpEvolutionOn()&&!huntOn()&&!juggernautOn()&&!rocketArenaOn()) modesScavenge();
@@ -1062,7 +1112,7 @@ void Game::pvpApplyLocalSpawn() {
 bool Game::pvpLocalMayRespawn() const {
     if(!pvpm.active)return true;
     return !pvpm.over&&pvpGrant&&pvpGrantLife>pvpAppliedLife&&
-        (state!=ST_DEAD||pvpAppliedLife==0||pvpm.mode==PVP_SND||huntOn()||christmasOn()||player.deathTimer+.0001f>=((juggernautOn()||rocketArenaOn())?2.f:pvpm.rules->respawnDelay));
+        (state!=ST_DEAD||pvpAppliedLife==0||pvpm.mode==PVP_SND||huntOn()||christmasOn()||infectionOn()||player.deathTimer+.0001f>=((juggernautOn()||rocketArenaOn())?2.f:pvpm.rules->respawnDelay));
 }
 void Game::pvpQueueSpawnResend(int id,int life,const std::string& line) {
     if(!net.active()||!net.isHost()||id==pvpLocalId()||life<=0||line.empty())return;
@@ -1116,7 +1166,8 @@ void Game::pvpUpdate(float dt) {
             }
         }
     }
-    const bool respawnInput=state==ST_DEAD&&!deathLoadoutOpen&&!pressed['L']&&!gadgetPickOpen&&!actPressed(ACT_GRENADE_TYPE)&&pvpm.mode!=PVP_SND&&!huntOn()&&pvpm.rules;
+    if(updateMatchChange(dt))return;
+    const bool respawnInput=state==ST_DEAD&&!deadPause&&!deathLoadoutOpen&&!pressed['L']&&!gadgetPickOpen&&!actPressed(ACT_GRENADE_TYPE)&&pvpm.mode!=PVP_SND&&!huntOn()&&!infectionOn()&&pvpm.rules;
     if(respawnInput&&pressed[VK_SPACE]) {
         if(auto* local=pvpm.find(me)) {
             // Remember one tap, including taps made during the countdown.
@@ -1133,7 +1184,7 @@ void Game::pvpUpdate(float dt) {
         if(local->respawnRequested&&requestLife>0&&(pressed[VK_SPACE]||(int)(gameTime*4)!=(int)((gameTime-dt)*4)))
             net.sendModeInput("MI RESP "+std::to_string(pvpm.epoch)+" "+std::to_string(requestLife));
     }
-    if(!huntOn())progHostKillcam(dt);
+    if(!huntOn()&&!infectionOn())progHostKillcam(dt);
     // roster + positions + stats
     if (PvpPlayer* lp = pvpm.find(me)) {
         lp->pos = player.pos;
@@ -1155,7 +1206,7 @@ void Game::pvpUpdate(float dt) {
             // A retained Christmas peer still owns a vulnerable body during
             // transport recovery. Only BYE or expired grace removes its slot.
             if(authority&&christmasOn())q->connected=true;
-            else if((juggernautOn()||rocketArenaOn())&&authority)q->connected=!p.disconnected;
+            else if((juggernautOn()||rocketArenaOn()||infectionOn())&&authority)q->connected=!p.disconnected;
             // A respawn grant may arrive before the peer publishes its new
             // body. Preserve the assignment in every mode until movement
             // acknowledges this life, including ordinary TDM/FFA respawns.
@@ -1166,7 +1217,8 @@ void Game::pvpUpdate(float dt) {
                 if(!pvpm.over)pvpm.setStats(p.id, p.shots, p.hits, p.headshots);
                 if(q->life==0&&!pvpm.over&&!huntOn()&&!christmasOn()) {
                     const auto rs=pvpm.spawnNow(p.id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
-                    p.pvpLife=q->life;p.alive=true;p.health=100;
+                    p.pvpLife=q->life;p.alive=q->alive;p.health=q->health;
+                    if (infectionOn()) net.applyPvpTeam(p.id, q->team);
                     if(rs.spawn.index>=0) {
                         const auto line=pvpEncodeSpawn(p.id,rs.spawn.spawn,pvpm.rules->protectTime,pvpm.epoch,q->life);
                         net.sendPvp(line,true);pvpQueueSpawnResend(p.id,q->life,line);
@@ -1186,20 +1238,32 @@ void Game::pvpUpdate(float dt) {
     if (authority) {
         if(juggernautOn())juggernautUpdate(0);
         pvpWorldRequests();pvpTickVitals(dt);
-        if(!huntOn()&&!christmasOn())updatePvpBots(dt);
+        if(!huntOn()&&!christmasOn()&&!infectionOn())updatePvpBots(dt);
         if (!huntOn()&&!christmasOn()&&state == ST_DEAD && !pvpGrant) { const PvpPlayer* lp = pvpm.find(me); if (lp && lp->alive) pvpHandleKill(-1, me, false); }
         auto los = [this](const Vec3& a, const Vec3& b) { return lineOfSight(a, b); };
         std::vector<PvpRespawn> rs = pvpm.tick(dt, los);
+        if (infectionOn()) {
+            for (const auto& p : pvpm.pl) if (p.present) net.applyPvpTeam(p.id, p.team);
+            infectionFieldUpdate();
+            infectionSupplyUpdate();
+        }
         for (auto& r : rs) {
             if (r.spawn.index < 0) continue;
             auto* q=pvpm.find(r.id);if(!q)continue;
             if(auto* np=net.findById(r.id)){np->pvpLife=q->life;np->alive=true;np->health=q->health;}
-            if (r.id == me) { pvpSpawn = r.spawn.spawn; pvpGrant = true;pvpGrantLife=q->life;if(state!=ST_DEAD)respawnPlayer(); }
+            if (r.id == me) {
+                pvpSpawn = r.spawn.spawn; pvpGrant = true; pvpGrantLife = q->life;
+                if (state != ST_DEAD) {
+                    const bool keepPause = infectionOn() && state == ST_PAUSE;
+                    if (keepPause) deadPause = true;
+                    respawnPlayer();
+                }
+            }
             else if (net.active()) {
                 const auto line=pvpEncodeSpawn(r.id, r.spawn.spawn, std::max(0.f,q->protectUntil-pvpm.t),pvpm.epoch,q->life);
                 net.sendPvp(line, true);pvpQueueSpawnResend(r.id,q->life,line);
             }
-            if(r.id!=me)pvpSyncVitals(r.id);
+            if(r.id!=me || infectionOn())pvpSyncVitals(r.id);
         }
         if(juggernautOn())juggernautUpdate(dt);
         // Believable spawn positions must survive a lost/dropped reliable
@@ -1259,6 +1323,10 @@ void Game::pvpUpdate(float dt) {
             if(ep>pvpm.epoch&&pvpm.epoch>0){if(pendingEpoch.size()<64)pendingEpoch.push_back(ln);continue;}
             if(pvpm.epoch==0){pvpm.epoch=ep;net.pvpEpoch=ep;}
             if(ep==pvpm.epoch && id==me && life>pvpAppliedLife && life>pvpGrantLife) {
+                if (infectionOn()) {
+                    const auto* role = pvpm.find(me);
+                    if (!role || role->life < life) { if (pendingEpoch.size() < 64) pendingEpoch.push_back(ln); continue; }
+                }
                 if(christmasOn()){
                     // A PS may overtake the fragmented campaign snapshot.
                     // Preserve genuine future-life grants, but wait for the
@@ -1278,7 +1346,10 @@ void Game::pvpUpdate(float dt) {
                 pvpSpawn=sp;pvpGrant=true;pvpGrantLife=life;
                 if(auto* q=pvpm.find(me)){if(life>q->life)resetPvpLifeVitals(*q);q->life=life;q->alive=true;q->respawnAt=-1;q->protectUntil=pvpm.t+pr;}
                 // Initial deployment and S&D round starts also consume their grant now.
-                if(state!=ST_DEAD)respawnPlayer();
+                if (state != ST_DEAD) {
+                    if (infectionOn() && state == ST_PAUSE) deadPause = true;
+                    respawnPlayer();
+                }
             }
         }
         else if (!authority && modeDecode(ln.c_str(), pvpm)) {}
@@ -1297,6 +1368,7 @@ void Game::pvpUpdate(float dt) {
     }
     // Spawn assignments are applied before health messages, even when UDP reordered them.
     if(state==ST_DEAD&&pvpLocalMayRespawn())respawnPlayer();
+    if (infectionOn()) infectionPresentation();
     if(!authority)for(auto& ln:net.evPvp) {
         if(ln.rfind("CX ",0)==0){int ep=0;sscanf(ln.c_str(),"CX %d",&ep);if(ep>pvpm.epoch){if(pendingEpoch.size()<96)pendingEpoch.push_back(ln);}else christmasRead(ln);continue;}
         if(ln.rfind("KD ",0)==0||ln.rfind("ER ",0)==0||ln.rfind("ED ",0)==0||ln.rfind("EC ",0)==0||ln.rfind("REVT ",0)==0||ln.rfind("KO ",0)==0||ln.rfind("EVR ",0)==0) {

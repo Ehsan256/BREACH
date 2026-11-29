@@ -22,7 +22,7 @@ int runRocketRiotTests() {
         m.tick(0,clear);
     };
     auto decode=[](const PvpSnapshot& s){PvpSnapshot out;return pvpDecodeState(pvpEncodeState(s).c_str(),out);};
-    check("mode IDs append without moving Juggernaut or older modes",PVP_ROCKET_RIOT==13&&PVP_JUGGERNAUT==12&&PVP_COUNT==16&&PVP_KNOCKOUT==14&&PVP_CHRISTMAS==15);
+    check("mode IDs append without moving Juggernaut or older modes",PVP_ROCKET_RIOT==13&&PVP_JUGGERNAUT==12&&PVP_INFECTION==16&&PVP_COUNT==17&&PVP_KNOCKOUT==14&&PVP_CHRISTMAS==15);
     check("individual match uses a five-minute clock and no early score target",pvpIndividualMode(PVP_ROCKET_RIOT)&&rules.timeLimit[PVP_ROCKET_RIOT]==300&&rules.scoreLimit[PVP_ROCKET_RIOT]==0&&!pvpDronesInMode(PVP_ROCKET_RIOT));
     std::string error;
     check("authored Riot-only arena validates without pretending to be TDM",pvpValidateRules(rules,error));

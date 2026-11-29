@@ -369,5 +369,158 @@ int runPvpNetTests(Game&) {
     float beforeHead=c.player.health;aimedRound(1.72f);float headLoss=beforeHead-c.player.health;
     logLine("[pvpnettest] aimed classification bodyBefore=%.2f bodyLoss=%.2f headBefore=%.2f headLoss=%.2f headFlag=%d health=%.2f armor=%.2f state=%d",beforeBody,bodyLoss,beforeHead,headLoss,h.hfx.hmHead?1:0,c.player.health,c.player.armor,c.state);
     check("actual face-height round classifies headshot before wider torso",headLoss>bodyLoss*1.5f&&h.hfx.hmHead);
+
+    h.inputKey(VK_ESCAPE,true,false);
+    h.matchModalOpen(false);
+    h.msUi.tab=3;
+    const bool hostKilled=h.pvpDamage(cid,hid,1000,false,c.player.pos,0);
+    check("host death preserves the selected Match Settings page",
+          hostKilled&&h.state==ST_DEAD&&h.matchModalVisible()&&h.msUi.tab==3);
+    h.matchModalClose();
+    h.inputKey(VK_ESCAPE,true,false);
+    check("closing the pause menu returns the host to spectating",h.state==ST_DEAD&&!h.pauseMenuOpen());
+    h.inputKey(VK_ESCAPE,true,false);
+    check("Esc reopens the menu while the multiplayer host is dead",h.state==ST_DEAD&&h.pauseMenuOpen());
+
+    const MapDef* next=mapDefByKey(std::string(map->key)=="shipment"?"foundry":"shipment");
+    const int oldEpoch=h.pvpm.epoch;
+    check("only the host can schedule a compatible map and mode together",
+          next&&!c.scheduleMatchChange(next->id,PVP_TDM,5)&&!h.scheduleMatchChange(next->id,PVP_CHRISTMAS,5)&&
+          h.scheduleMatchChange(next->id,PVP_TDM,5)&&!h.scheduleMatchChange(next->id,PVP_TDM,5));
+    advance(1.f);
+    check("the countdown reaches both peers while the same match is still running",
+          next&&h.pvpm.epoch==oldEpoch&&c.pvpm.epoch==oldEpoch&&a.pvpm.epoch==oldEpoch&&
+          c.matchChange.map==next->id&&a.matchChange.map==next->id&&
+          c.matchChange.remaining>3.f&&c.matchChange.remaining<5.f&&h.pauseMenuOpen());
+    advance(4.25f);
+    check("everyone enters the new match with the same epoch and roster when time expires",
+          next&&h.pvpm.epoch>oldEpoch&&h.pvpm.epoch==c.pvpm.epoch&&h.pvpm.epoch==a.pvpm.epoch&&
+          h.mapIndex==next->id&&c.mapIndex==next->id&&a.mapIndex==next->id&&
+          h.pvpm.mode==PVP_TDM&&c.pvpm.mode==PVP_TDM&&a.pvpm.mode==PVP_TDM&&
+          h.net.peerCount()==3&&h.state==ST_PLAY&&!h.pauseMenuOpen()&&!c.matchChange.active());
+    auto fourthGame = std::make_unique<Game>();
+    Game& d = *fourthGame;
+    d.mapIndex = h.mapIndex; d.gameMode = MODE_PRACTICE;
+    d.buildLevel(); d.resetGame(); d.state = ST_PLAY; d.hostilesEnabled = false;
+    d.net.beginJoin(port, "127.0.0.1", "INFECTION_FOURTH");
+    auto infectionStep = [&](float dt, int count) {
+        for (int i = 0; i < count; ++i) {
+            step(dt);
+            d.frameTime = dt; d.update(dt);
+        }
+    };
+    infectionStep(.02f, 130);
+    check("a fourth real peer joins before the Infection round", d.net.status() == NET_READY && h.net.peerCount() == 4);
+    const auto* depot = mapDefByKey("night");
+    const bool launched = depot && h.pvpLaunchRematch(depot->id, PVP_INFECTION, {});
+    check("existing rematch launches four-player Infection on Night Depot", launched);
+    if (launched && h.net.peerCount() == 4) {
+        infectionStep(.02f, 160);
+        check("all four peers synchronize the preparation phase and finite equipment",
+              c.infectionOn() && a.infectionOn() && d.infectionOn() &&
+              h.pvpm.infection.phase == INFECTION_PREPARING && d.pvpm.infection.phase == INFECTION_PREPARING &&
+              d.pvpm.infectionCount(INFECTION_SURVIVOR) == 4 && d.grenadeCount(GT_FRAG) == 0 &&
+              d.weapons[d.curWeapon].reserve == 2 * weaponMagSize(d.weapons[d.curWeapon], d.curWeapon));
+        infectionStep(.02f, 485);
+        const int zero = h.pvpm.infection.first;
+        const bool shared = zero > 0 && h.pvpm.infectionCount(INFECTION_INFECTED) == 1 &&
+            c.pvpm.infection.first == zero && a.pvpm.infection.first == zero && d.pvpm.infection.first == zero;
+        check("four peers see one authoritative Patient Zero and the four-minute round", shared &&
+              h.pvpm.timeLeft > 230 && h.pvpm.infectionHealth(zero) == 200);
+        if (shared) {
+            Game* hunter = nullptr;
+            Game* victim = nullptr;
+            for (auto* game : {&h,&c,&a,&d}) {
+                if (game->pvpLocalId() == zero) hunter = game;
+                else if (!victim && game != &h) victim = game;
+            }
+            const int victimId = victim->pvpLocalId();
+            const Vec3 panel = victim->infectionBreakerPos(0);
+            victim->player.pos = panel - Vec3(0,.86f,0);
+            victim->player.vel = {};
+            victim->netPushLocal();
+            infectionStep(.02f,25);
+            victim->pressed['E'] = true;
+            infectionStep(.02f,28);
+            check("a remote Survivor powers a nearby sector for everyone", h.pvpm.infection.breakerSite==0 &&
+                d.pvpm.infection.breakerSite==0 && h.pvpm.infection.breakerUntil>h.pvpm.t+13);
+            check("the server rejects repeated breaker use and Infected requests",
+                !h.infectionFieldAction(victimId,h.pvpm.epoch,victim->pvpAppliedLife,'B') &&
+                !h.infectionFieldAction(zero,h.pvpm.epoch,hunter->pvpAppliedLife,'D'));
+            const float cacheReady = h.infectionCacheReady[0];
+            const auto numberOfCaches = [&]() {
+                return std::count_if(h.pickups.begin(),h.pickups.end(),[](const auto& p) { return p.life>0 && p.infectionCacheSite==0; });
+            };
+            check("collecting a route cache schedules one timed ammunition restock",
+                cacheReady>h.pvpm.t+43 && numberOfCaches()==0);
+            Vec3 central(-2,0,25);
+            for (auto* game : {hunter,victim}) {
+                game->player.pos = central;
+                game->player.vel = {};
+                game->player.yaw = game == hunter ? 0.f : PI;
+                game->player.pitch = -.21f;
+                game->netPushLocal();
+                central.z -= 1.7f;
+            }
+            infectionStep(0, 110);
+            h.infectionCacheReady[0] = h.pvpm.t;
+            infectionStep(.02f,9);
+            h.infectionCacheCollected(0);
+            check("a spent cache can refill only once in the round", h.infectionCacheRefilled[0] &&
+                h.infectionCacheReady[0]==0 && numberOfCaches()==1);
+            victim->net.sendModeInput("MI IF "+std::to_string(h.pvpm.epoch)+" "+std::to_string(victim->pvpAppliedLife)+" D");
+            infectionStep(.02f,25);
+            const auto* thrown = d.pvpm.find(victimId);
+            check("the host sends a single bottle landing location to all peers", thrown && thrown->infection.bottleAt>0 &&
+                length(thrown->infection.bottlePos-victim->player.pos) <= infectionConfig().bottleRange+.2f &&
+                length(thrown->infection.bottlePos-victim->player.pos) > 2 &&
+                !h.infectionFieldAction(victimId,h.pvpm.epoch,victim->pvpAppliedLife,'D'));
+            const auto* target = h.pvpm.find(victimId);
+            check("host rejects firearm damage from the Infected team", target &&
+                  !h.pvpDamage(zero, victimId, 30, false, hunter->player.pos, 0));
+            const int oldLife = victim->pvpAppliedLife;
+            victim->flashOn = true;
+            victim->flashLevel = 1;
+            infectionStep(.02f, 24);
+            check("a Survivor flashlight is relayed to the Infected client", hunter->net.findById(victimId) &&
+                  (hunter->net.findById(victimId)->presentation.flags & WP_FLASHLIGHT));
+            hunter->mousePressed[0] = true;
+            infectionStep(.02f, 11);
+            const auto* warning = victim->net.findById(zero);
+            check("claw wind-up reaches the Survivor before any damage is applied", warning &&
+                  (warning->presentation.flags & WP_MELEE) && h.pvpm.infection.conversion == 0 && victim->state == ST_PLAY);
+            infectionStep(.02f, 11);
+            infectionStep(0, 130);
+            check("the existing melee input converts a Survivor over UDP", h.pvpm.infection.conversion == 1 &&
+                  h.pvpm.find(victimId)->team == INFECTION_INFECTED && victim->state == ST_DEAD);
+            infectionStep(.02f, 125);
+            check("the converted client automatically spawns with Infected health and no ammunition",
+                  victim->state == ST_PLAY && victim->pvpAppliedLife > oldLife && victim->player.health == 150 &&
+                  victim->weapons[victim->curWeapon].mag == 0 && d.pvpm.infectionCount(INFECTION_INFECTED) == 2 &&
+                  !victim->flashOn && victim->infectionFlashlightIntensity() == 0);
+            for (const auto& p : h.pvpm.pl) if (p.present && p.team == INFECTION_SURVIVOR) h.pvpDamage(-1,p.id,1000,false,p.pos);
+            infectionStep(0, 125);
+            check("all peers reach the same winner, score table, and MVP",
+                  h.pvpm.over && h.pvpm.winnerTeam == INFECTION_INFECTED && c.pvpm.over && a.pvpm.over && d.pvpm.over &&
+                  d.pvpm.summary().mvpId == h.pvpm.summary().mvpId &&
+                  std::fabs(d.pvpm.infection.firstConversion-h.pvpm.infection.firstConversion)<.051f &&
+                  std::fabs(d.pvpm.infection.lastSurvivorAt-h.pvpm.infection.lastSurvivorAt)<.051f);
+            const int oldInfectionEpoch = h.pvpm.epoch;
+            const auto* foundry = mapDefByKey("foundry");
+            check("Infection rematches on Foundry Crossing with the same four connections",
+                  foundry && h.pvpLaunchRematch(foundry->id, PVP_INFECTION, {}));
+            infectionStep(.02f, 565);
+            check("the rematch publishes a new epoch and a different Patient Zero", h.net.peerCount() == 4 &&
+                  h.pvpm.epoch > oldInfectionEpoch && d.pvpm.epoch == h.pvpm.epoch && h.pvpm.infection.first > 0 &&
+                  h.pvpm.infection.first != zero && d.pvpm.infection.first == h.pvpm.infection.first &&
+                  foundry && d.mapIndex == foundry->id && d.mapPickups.size() == 4);
+            if (h.infectionOn() && !h.pvpm.over) h.pvpm.timeLeft = .18f;
+            infectionStep(.02f,40);
+            check("the four-client Foundry round can finish with a Survivor victory",
+                h.pvpm.over && h.pvpm.winnerTeam==INFECTION_SURVIVOR && d.pvpm.over &&
+                d.pvpm.winnerTeam==INFECTION_SURVIVOR);
+        }
+    }
+    d.pvpStop(); d.net.leave();
     cleanup();logLine("[pvpnettest] end: %d pass, %d fail",passed,failed);return failed;
 }

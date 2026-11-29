@@ -169,6 +169,29 @@ int Game::runSettingsTests() {
         report("crouch: legacy C works at default, rebinding to X replaces it", c1 && !c2 && c3);
         g_set = Settings();
     }
+    {
+        for(bool toggle:{false,true}) {
+            g_set.sprintToggle=toggle;
+            resetP();
+            keys['W']=keys[VK_SHIFT]=keys['C']=true;
+            pressed[VK_SHIFT]=pressed['C']=true;
+            updatePlayer(DT);
+            const bool buffered=player.slideBuffer>0&&player.sprinting&&!player.crouched;
+            pressed[VK_SHIFT]=pressed['C']=false;
+            if(toggle)keys[VK_SHIFT]=false;
+            bool started=false;
+            for(int i=0;i<15&&!started;++i) {
+                const float previousSpeed=length(Vec3(player.vel.x,0,player.vel.z));
+                updatePlayer(DT);
+                if(player.slideT>0)started=player.crouched&&length(Vec3(player.vel.x,0,player.vel.z))<=previousSpeed;
+            }
+            for(int i=0;i<60;++i)updatePlayer(DT);
+            const bool resumed=player.slideT<=0&&player.sprinting&&!player.crouched;
+            report(toggle?"slide input works with sprint toggle and returns to sprint":"simultaneous Shift and C buffers a slide and returns to held sprint",
+                   buffered&&started&&resumed);
+        }
+        g_set=Settings();
+    }
 
     // mouse sensitivity + invert Y
     {

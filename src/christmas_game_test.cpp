@@ -19,7 +19,7 @@ int runChristmasGameTests(Game&){
     check("authored character geometry has finite vertices and valid triangle indices",modelValid&&vertices>0&&triangles>0);
     logLine("[christmasgame] authored model vertices=%d triangles=%d",vertices,triangles);
     const auto* map=mapDefByKey("christmas_valley");
-    check("Christmas appends identifiers without renumbering existing modes",PVP_CHRISTMAS==15&&PVP_KNOCKOUT==14&&PVP_ROCKET_RIOT==13&&PVP_COUNT==16&&map&&map->id==30);
+    check("Christmas appends identifiers without renumbering existing modes",PVP_CHRISTMAS==15&&PVP_KNOCKOUT==14&&PVP_ROCKET_RIOT==13&&PVP_INFECTION==16&&PVP_COUNT==17&&map&&map->id==30);
     if(!map)return ++fail;
     g.menuActivate(500+PVP_CHRISTMAS);
     check("menu selects the dedicated snowy journey",g.pvpSel==PVP_CHRISTMAS&&g.mapIndex==map->id&&g.gameMode==MODE_DEATHMATCH&&g.netMode==1);

@@ -85,7 +85,7 @@ uniform float uEmissive;     // > 0: unlit additive pass (light pools / beams / 
 uniform int uBakedMap;       // classic BSP surfaces contain their own illumination
 uniform vec3 uSpotPos;       // flashlight: one cheap cone light (no shadow); uSpotI = 0 means off
 uniform vec3 uSpotDir;
-uniform float uSpotI;
+uniform float uSpotI,uSpotRange;
 out vec4 frag;
 
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -286,6 +286,7 @@ void main(){
         float cone = smoothstep(0.84, 0.955, cd);
         if(cone > 0.0){
             float satt = clamp(1.6 - sdist / 28.0, 0.0, 1.0) / (1.0 + 0.045 * sdist * sdist);
+            if(uSpotRange>0.0) satt *= 1.0-smoothstep(uSpotRange*.68,uSpotRange,sdist);
             float nlS = max(dot(N, Ls), 0.0);
             vec3 fc = vec3(1.0, 0.93, 0.78);
             float core = 1.0 + 0.7 * smoothstep(0.972, 0.996, cd);

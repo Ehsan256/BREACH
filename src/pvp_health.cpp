@@ -51,6 +51,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if(christmas.santaFreeze>0&&attacker>=0&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0)return false;
     }
     if(rocketArenaOn()&&attacker>=0&&weapon!=RIOT_WEAPON)return false;
+    if (infectionOn() && pvpm.infection.phase != INFECTION_ACTIVE) return false;
     PvpPlayer* target=pvpm.find(victim);
     if(!target||!target->alive||target->health<=0||pvpm.isProtected(victim))return false;
     if(victim==pvpLocalId()&&!net.active()&&matchApplied.godActive())return false;   // match settings cheat: god mode
@@ -58,6 +59,20 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     // death. Direct shots/melee still require an active, living participant.
     if(huntOn()&&(!hunt.fighting()||!hunt.participant(victim)||(attacker>=0&&weapon!=-1&&weapon!=PVP_FRAG_WEAPON&&!huntCanAct(attacker))))return false;
     if(huntOn()){const auto* h=hunt.find(victim);if(h&&h->protectionUntil>hunt.clock)return false;}
+    if (infectionOn()) {
+        if (!target->connected) return false;
+        if (attacker >= 0) {
+            auto* shooter = pvpm.find(attacker);
+            if (!shooter || !shooter->connected || !shooter->alive || pvpm.sameSide(*shooter, *target)) return false;
+            if (shooter->team == INFECTION_INFECTED || weapon == -2) {
+                if (weapon != -2 || head || length2(target->pos - shooter->pos) > 3.2f * 3.2f || !katanaCover(attacker, victim)) return false;
+                if (pvpm.t < shooter->infection.nextStrike) return false;
+                shooter->infection.nextStrike = pvpm.t + infectionConfig().meleeCooldown;
+                pvpm.noteFire(attacker, false, false);
+                if (shooter->team == INFECTION_INFECTED) damage = infectionConfig().meleeDamage;
+            } else if (weapon < 0 || weapon >= WEAPON_COUNT || WEAPONS[weapon].kind != 0 || weapon == 2 || isArsenalLmg(weapon)) return false;
+        }
+    }
     if(attacker>=0) {
         const auto* shooter=pvpm.find(attacker);
         // Raw player hit reports reject dead shooters in Net. This entry also
@@ -182,7 +197,7 @@ void Game::pvpTickVitals(float dt) {
     for(auto& p:pvpm.pl)if(p.present) {
         const float previous=p.health;
         if(p.id==pvpLocalId()){p.regenPerk=(pvpEvolutionOn()||worldWarOn()||rocketArenaOn())?0:clampInt(perk,0,PERK_COUNT-1);p.perkLife=p.life;}
-        if(p.alive&&!pvpm.over) {
+        if(p.alive&&!pvpm.over&&!infectionOn()) {
             // Only the part of this frame after the five-second delay heals.
             const float before=p.lastDamage;p.lastDamage=std::min(99.f,p.lastDamage+dt);
             float healingTime=std::min(dt,std::max(0.f,p.lastDamage-5.f));
@@ -200,6 +215,7 @@ bool Game::pvpPickupVitals(int id,int type,float armor) {
     if(!pvpOn()||pvpm.over||(net.active()&&!net.isHost())||type<0||type>3||!std::isfinite(armor)||armor<0||armor>ARMOR_MAX)return false;
     if(huntOn())return false;
     auto* p=pvpm.find(id);if(!p||!p->alive||p->health<=0)return false;
+    if (infectionOn() && (p->team == INFECTION_INFECTED || pvpm.infection.phase != INFECTION_ACTIVE || type == 3)) return false;
     const float maxHealth=pvpMaxHealth(id),maxArmor=pvpMaxArmor(id);
     if(type==1&&p->health>=maxHealth)return false;
     if(type==3&&(p->armor>=maxArmor-.5f||armor<=0))return false;
@@ -214,6 +230,7 @@ void Game::pvpWorldRequests() {
     if(!pvpOn()||!net.isHost())return;
     if(huntOn()||christmasOn()){net.evModeIn.erase(std::remove_if(net.evModeIn.begin(),net.evModeIn.end(),[](const auto& e){return e.line.rfind("MI R ",0)==0||e.line.rfind("MI H ",0)==0;}),net.evModeIn.end());return;}
     for(auto it=net.evModeIn.begin();it!=net.evModeIn.end();) {
+        if(!infectionOn() && it->line.rfind("MI IF ",0)==0) { it=net.evModeIn.erase(it); continue; }
         if(it->line.rfind("MI TEAM ",0)==0) {
             std::istringstream in(it->line);std::string mi,kind,extra;int epoch,life,team;
             const auto* p=pvpm.find(it->player);
