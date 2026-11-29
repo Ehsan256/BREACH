@@ -196,7 +196,7 @@ Track buildTrack(int wi, bool empty) {
         add(M(RP_CHARGE,.84f).h(G.gripL).b(0,0));
         add(M(RP_CHARGE,1).h(G.gripL).b(0,0));
         add(K(RP_RETURN,1));
-    } else if(wi==W_ARSENAL_SP_01) {
+    } else if(isSingleLoadLauncher(wi)) {
         const Vec3 mouth=G.seat+Vec3(0,0,-.32f),pouch(-.24f,-.35f,-.32f);
         auto M=[&](int phase,float u){return K(phase,u).g(.08f,.04f,-.12f).gr(.18f,.95f,-.45f);};
         add(K(RP_MAG_OUT,0));add(M(RP_MAG_OUT,.60f).h(G.gripL));add(M(RP_MAG_OUT,1).h(pouch));
@@ -224,16 +224,17 @@ Track buildTrack(int wi, bool empty) {
         // machine, but their paths and charging contacts are gun-local.
         const ReloadProfile& profile=reloadProfile(wi);
         const bool rear=wi==W_TRIDENT||(isArsenalWeapon(wi)&&arsenalGeometry(arsenalWeaponSpec(wi)).bullpup);
-        const bool topFeed=wi==W_ARSENAL_LMG_02;
+        const bool topFeed=isTopFedWeapon(wi);
         const bool heavy=wi==W_ATLAS||wi==W_ARSENAL_AR_03||(isArsenalLmg(wi)&&wi!=W_ARSENAL_LMG_05);
         const Vec3 grab=G.grabP,hold=G.grabR,charge=G.chargeP;
         const bool sideFeed=wi==W_ARSENAL_SP_02||wi==W_ARSENAL_SP_04;
-        const Vec3 withdrawal=sideFeed?Vec3(wi==W_ARSENAL_SP_02?.23f:-.22f,-.015f,.02f):Vec3(rear?-.055f:-.018f,topFeed?.24f:isArsenalLmg(wi)&&heavy?-.24f:heavy?-.20f:-.17f,.025f);
+        const Vec3 withdrawal=wi==W_EXP_LONGHORN?Vec3(.158f,.180f,0):sideFeed?Vec3(wi==W_ARSENAL_SP_02?.23f:-.22f,-.015f,.02f):Vec3(rear?-.055f:-.018f,topFeed?.24f:isArsenalLmg(wi)&&heavy?-.24f:heavy?-.20f:-.17f,.025f);
         const Vec3 pull=grab+withdrawal;
         const Vec3 pouch(-.25f,-.46f,rear?-.38f:heavy?-.35f:-.25f);
         // Present the receiver and the underside to the eye. Rotating toward
         // the shoulder made the nearby butt pad hide the entire loading hand.
-        const float roll=rear?-.42f:heavy?-.30f:-.24f;
+        const float individuality=isExpansionWeapon(wi)?float((wi-W_EXP_HARRIER)%5)*.018f:0.f;
+        const float roll=(topFeed&&isExpansionWeapon(wi)?.24f:rear?-.42f:heavy?-.30f:-.24f)-individuality;
         const bool arsenal=isArsenalWeapon(wi);
         auto M=[&](int phase,float u){return K(phase,u).g(arsenal?-.055f:.035f,arsenal?-.005f:.018f,arsenal?-.18f:.035f).gr(.05f,wi==W_ARSENAL_SP_04?.55f:arsenal?-.32f:.38f,roll).b(empty?1.f:0.f,0);};
         add(K(RP_MAG_OUT,0).b(empty?1.f:0.f,0));
@@ -243,7 +244,7 @@ Track buildTrack(int wi, bool empty) {
         add(M(RP_MAG_SWAP,profile.dropAt).h(pull+Vec3(-.05f,-.10f,.04f)).hr(hold));
         add(M(RP_MAG_SWAP,profile.grabAt).h(pouch).hr(-1.35f,.10f,0));
         add(M(RP_MAG_SWAP,1).h(pull).hr(hold));
-        add(M(RP_MAG_IN,.65f).h(grab+(sideFeed?withdrawal*.32f:Vec3(0,topFeed?.075f:-.075f,0))).hr(hold));
+        add(M(RP_MAG_IN,.65f).h(grab+((sideFeed||wi==W_EXP_LONGHORN)?withdrawal*.32f:Vec3(0,topFeed?.075f:-.075f,0))).hr(hold));
         add(M(RP_MAG_IN,.88f).h(grab).hr(hold));
         add(M(RP_MAG_IN,1).h(grab).hr(hold));
         if(empty||profile.chargeAlways) {
@@ -931,7 +932,7 @@ void Game::handleReloadEvents(int ev) {
     if (ev & RE_BOLT_OPEN) audio.play(SND_BOLT, 0.55f, 0.0f, 0.95f);
     if (ev & RE_MAG_CLEAR) {
         audio.play(SND_MAG_OUT, wi == 2 ? 0.70f : 0.55f, 0.0f, (wi == 2 || (wi == 6 || wi == W_RPG)) ? 0.8f : (shell ? 1.2f : 1.0f));
-        if (wi == 6||wi==W_ARSENAL_SP_01) ejectCasing();            // RPG rockets leave no ejected 40 mm case.
+        if (wi == 6||isSingleLoadLauncher(wi)) ejectCasing();            // RPG rockets leave no ejected 40 mm case.
         if(wi==W_COACH||wi==W_MARSHAL||isArsenalRevolver(wi)) {
             const int spent=clampInt(weaponMagSize(weapons[wi],wi)-weapons[wi].mag,0,WEAPONS[wi].magSize);
             for(int n=0;n<spent;n++)ejectCasing();
@@ -1029,6 +1030,15 @@ void Game::vmFire(float strength) {
         vm.kickRXv+=2.75f*k*adsK;
         vm.kickRZv-=.28f*k*adsK;
         if(!(weapons[9].suppressor&&weaponCanSuppress(9)))vm.tailT=.13f;
+        return;
+    }
+    if(isExpansionWeapon(curWeapon)) {
+        const float back[]={1.65f,2.65f,1.80f,1.45f,2.05f,1.05f,1.40f,1.20f,1.65f,2.85f,2.25f,3.10f,2.45f,3.25f,2.90f,2.15f,1.95f,2.40f,3.30f,2.70f};
+        const float rise[]={1.05f,1.75f,1.15f,.95f,1.35f,.65f,.90f,.78f,1.05f,2.35f,1.75f,2.65f,1.85f,2.70f,2.45f,1.35f,1.20f,1.70f,2.50f,2.15f};
+        const int i=curWeapon-W_EXP_HARRIER;const float side=.10f+.025f*(i%4);
+        vm.kickZv+=back[i]*k*adsK;vm.kickRXv+=rise[i]*k*adsK;
+        vm.kickRYv+=rndRange(-1.f,1.f)*side*k;vm.kickRZv+=(i%2?-1:1)*side*k;
+        if(!isArsenalSmg(curWeapon))vm.tailT=.09f+.01f*(i%4);
         return;
     }
     if(isEvolutionWeapon(curWeapon)) {

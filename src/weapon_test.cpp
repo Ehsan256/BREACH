@@ -75,7 +75,7 @@ int Game::runReloadTests() {
     auto press = [&](char c) { pressed[(unsigned char)c] = true; };
     auto W = [&](int i) -> WeaponState& { return weapons[i]; };
     auto setAmmo = [&](int wi, int mag, int reserve) { weapons[wi].mag = mag; weapons[wi].reserve = reserve; };
-    auto selectWeapon = [&](int wi) { curWeapon = wi; weapons[wi].switchTimer = 0; adsT = 0; };
+    auto selectWeapon = [&](int wi) { demo=isExpansionWeapon(wi);shotPath=demo?"headless-weapon-fixture":"";curWeapon = wi; weapons[wi].switchTimer = 0; adsT = 0; };
     auto total = [&](int wi) { return weapons[wi].mag + weapons[wi].reserve; };
 
     // run a full reload from R press to the end; returns elapsed seconds, counts ammo-changing ticks
@@ -683,7 +683,7 @@ int Game::runReloadTests() {
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: legacy IDs and fifty arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 77 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
+        report("weapon table: legacy IDs and seventy arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 97 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
                WEAPONS[7].automatic && !WEAPONS[9].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint

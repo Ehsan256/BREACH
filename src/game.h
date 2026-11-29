@@ -99,7 +99,7 @@ int mapDefCount();                         // all registered maps incl. hidden
 int mapMenuStep(int cur, int dir);         // next menu-visible map in direction dir (+1 / -1)
 #include "weapon_roster.h"
 #include "world_war.h"
-static const char* WEAPON_SHORT[] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK", "SMG-06 LUMEN", "SMG-07 BADGER", "SMG-08 WISP", "SG-01 MASTIFF", "SG-02 BREACH", "SG-03 RIPTIDE", "SG-04 IRONCLAD", "SG-05 UNDERTOW", "SG-06 THUNDERHEAD", "SR-01 LONGVIEW", "SR-02 GLACIER", "SR-03 MONARCH", "SR-04 NIGHTJAR", "SR-05 PEREGRINE", "SR-06 COLOSSUS", "LMG-01 ATLAS", "LMG-02 GOLIATH", "LMG-03 DRUMLINE", "LMG-04 FORGE", "LMG-05 TEMPEST", "LMG-06 BULWARK", "HG-01 VIPER", "HG-02 COBALT", "HG-03 HAMMERFALL", "HG-04 SPECTER", "HG-05 OUTRIDER", "HG-06 PALISADE", "RV-01 OUTLAW", "RV-02 SUNDOWN", "RV-03 KINGSNAKE", "RV-04 PILGRIM", "SP-01 JAVELIN", "SP-02 CYCLONE", "SP-03 QUAKE", "SP-04 ASTERION" };
+static const char* WEAPON_SHORT[] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK", "SMG-06 LUMEN", "SMG-07 BADGER", "SMG-08 WISP", "SG-01 MASTIFF", "SG-02 BREACH", "SG-03 RIPTIDE", "SG-04 IRONCLAD", "SG-05 UNDERTOW", "SG-06 THUNDERHEAD", "SR-01 LONGVIEW", "SR-02 GLACIER", "SR-03 MONARCH", "SR-04 NIGHTJAR", "SR-05 PEREGRINE", "SR-06 COLOSSUS", "LMG-01 ATLAS", "LMG-02 GOLIATH", "LMG-03 DRUMLINE", "LMG-04 FORGE", "LMG-05 TEMPEST", "LMG-06 BULWARK", "HG-01 VIPER", "HG-02 COBALT", "HG-03 HAMMERFALL", "HG-04 SPECTER", "HG-05 OUTRIDER", "HG-06 PALISADE", "RV-01 OUTLAW", "RV-02 SUNDOWN", "RV-03 KINGSNAKE", "RV-04 PILGRIM", "SP-01 JAVELIN", "SP-02 CYCLONE", "SP-03 QUAKE", "SP-04 ASTERION", "AR-11 HARRIER", "BR-12 IRONWOLF", "BP-13 NIGHTFALL", "CAR-14 SIDEWINDER", "AR-15 LANCER", "SM-09 FIREFLY", "SM-10 RICOCHET", "PDW-11 HORNET", "SM-12 WHIRLWIND", "SG-07 DOORBREAKER", "SG-08 JACKHAMMER", "SG-09 SAWBUCK", "DMR-07 SENTINEL", "SR-08 WHITEOUT", "SR-09 BLACKFIN", "LM-07 CITADEL", "LM-08 CHAINSAW", "LM-09 LONGHORN", "SP-05 MANTICORE", "SP-06 FUSEBOX" };
 static_assert(sizeof(WEAPON_SHORT)/sizeof(WEAPON_SHORT[0])==WEAPON_COUNT,"Every weapon needs a short name");
 
 static const int FACE_COUNT = 20;
@@ -226,10 +226,30 @@ static const WeaponDef WEAPONS[] = {
     { "RV-02 SUNDOWN", 6, 36, 72, 59, 240, false, deg2rad(3.70f), deg2rad(.40f), 2.65f, 1.20f, 110, 67, 0, 1, 0, 12, 55, .57f, 2.0f, .72f },
     { "RV-03 KINGSNAKE", 6, 24, 48, 96, 135, false, deg2rad(4.20f), deg2rad(.20f), 3.65f, 2.30f, 230, 58, 0, 1, 1, 25, 110, .70f, 2.0f, .72f },
     { "RV-04 PILGRIM", 6, 36, 72, 64, 195, false, deg2rad(3.20f), deg2rad(.25f), 2.85f, 1.25f, 145, 64, 0, 1, 1, 18, 75, .63f, 2.0f, .72f },
-    { "SP-01 JAVELIN", 1, 5, 10, 640, 30, false, deg2rad(5.0f), deg2rad(.70f), 3.80f, 3.10f, 650, 58, 2, 1, 0, 50, 250, .70f, 1.0f, 1.0f },
+    { "SP-01 JAVELIN", 1, 5, 10, 3200, 30, false, deg2rad(5.0f), deg2rad(.70f), 3.80f, 3.10f, 650, 58, 2, 1, 0, 50, 250, .70f, 1.0f, 1.0f },
     { "SP-02 CYCLONE", 160, 320, 640, 24, 1100, true, deg2rad(3.90f), deg2rad(.65f), 6.40f, .85f, 250, 56, 0, 1, 1, 30, 120, .60f, 2.0f, .72f },
     { "SP-03 QUAKE", 6, 18, 36, 360, 100, false, deg2rad(5.10f), deg2rad(.85f), 4.50f, 2.40f, 250, 58, 2, 1, 0, 35, 140, .70f, 1.0f, 1.0f },
-    { "SP-04 ASTERION", 30, 90, 180, 54, 360, true, deg2rad(2.40f), deg2rad(.16f), 3.20f, .85f, 500, 54, 0, 1, 1, 65, 240, .82f, 2.2f, .72f }
+    { "SP-04 ASTERION", 30, 90, 180, 54, 360, true, deg2rad(2.40f), deg2rad(.16f), 3.20f, .85f, 500, 54, 0, 1, 1, 65, 240, .82f, 2.2f, .72f },
+    { "AR-11 HARRIER", 30, 120, 240, 30.0f, 780.0f, true, deg2rad(2.0f), deg2rad(0.18f), 2.2f, 0.95f, 260.0f, 58.0f, 0, 1, 1, 25.0f, 115.0f, 0.65f, 2.0f, 0.72f },
+    { "BR-12 IRONWOLF", 20, 80, 160, 58.0f, 300.0f, false, deg2rad(2.7f), deg2rad(0.13f), 2.65f, 1.65f, 400.0f, 56.0f, 0, 1, 1, 45.0f, 180.0f, 0.72f, 2.0f, 0.78f },
+    { "BP-13 NIGHTFALL", 36, 108, 216, 32.0f, 700.0f, true, deg2rad(2.1f), deg2rad(0.17f), 2.9f, 1.1f, 280.0f, 58.0f, 0, 1, 1, 30.0f, 140.0f, 0.68f, 2.0f, 0.72f },
+    { "CAR-14 SIDEWINDER", 25, 100, 200, 35.0f, 650.0f, true, deg2rad(2.4f), deg2rad(0.22f), 2.1f, 1.15f, 220.0f, 60.0f, 0, 1, 1, 20.0f, 100.0f, 0.62f, 2.0f, 0.72f },
+    { "AR-15 LANCER", 24, 96, 192, 42.0f, 480.0f, true, deg2rad(2.3f), deg2rad(0.12f), 2.5f, 1.3f, 340.0f, 56.0f, 0, 1, 1, 40.0f, 160.0f, 0.7f, 2.0f, 0.75f },
+    { "SM-09 FIREFLY", 40, 160, 320, 20.0f, 1100.0f, true, deg2rad(2.0f), deg2rad(0.38f), 1.8f, 0.55f, 130.0f, 62.0f, 0, 1, 1, 12.0f, 55.0f, 0.5f, 1.8f, 0.7f },
+    { "SM-10 RICOCHET", 28, 112, 224, 30.0f, 750.0f, true, deg2rad(1.9f), deg2rad(0.3f), 2.15f, 0.7f, 170.0f, 62.0f, 0, 1, 1, 18.0f, 75.0f, 0.55f, 1.9f, 0.7f },
+    { "PDW-11 HORNET", 50, 150, 300, 21.0f, 900.0f, true, deg2rad(1.8f), deg2rad(0.26f), 2.6f, 0.58f, 180.0f, 60.0f, 0, 1, 1, 20.0f, 90.0f, 0.58f, 2.0f, 0.7f },
+    { "SM-12 WHIRLWIND", 64, 128, 256, 23.0f, 820.0f, true, deg2rad(2.5f), deg2rad(0.34f), 3.2f, 0.68f, 160.0f, 60.0f, 0, 1, 1, 16.0f, 70.0f, 0.52f, 1.9f, 0.7f },
+    { "SG-07 DOORBREAKER", 6, 24, 48, 12.0f, 75.0f, false, deg2rad(6.5f), deg2rad(3.8f), 3.4f, 2.5f, 35.0f, 64.0f, 0, 8, 0, 6.0f, 24.0f, 0.12f, 1.3f, 0.8f },
+    { "SG-08 JACKHAMMER", 10, 30, 60, 9.0f, 230.0f, true, deg2rad(7.2f), deg2rad(4.4f), 3.3f, 1.8f, 30.0f, 64.0f, 0, 8, 1, 5.0f, 22.0f, 0.12f, 1.3f, 0.8f },
+    { "SG-09 SAWBUCK", 4, 20, 40, 17.0f, 65.0f, false, deg2rad(8.2f), deg2rad(5.0f), 2.8f, 3.0f, 26.0f, 65.0f, 0, 6, 0, 4.0f, 18.0f, 0.1f, 1.3f, 0.8f },
+    { "DMR-07 SENTINEL", 16, 64, 128, 65.0f, 240.0f, false, deg2rad(3.2f), deg2rad(0.07f), 2.9f, 1.8f, 480.0f, 36.0f, 0, 1, 2, 60.0f, 230.0f, 0.78f, 2.0f, 0.82f },
+    { "SR-08 WHITEOUT", 5, 25, 50, 145.0f, 48.0f, false, deg2rad(4.1f), deg2rad(0.025f), 3.3f, 2.9f, 650.0f, 24.0f, 0, 1, 2, 90.0f, 320.0f, 0.84f, 2.4f, 0.85f },
+    { "SR-09 BLACKFIN", 7, 28, 56, 120.0f, 60.0f, false, deg2rad(3.8f), deg2rad(0.04f), 3.1f, 2.5f, 550.0f, 28.0f, 0, 1, 2, 75.0f, 280.0f, 0.82f, 2.4f, 0.85f },
+    { "LM-07 CITADEL", 75, 150, 300, 31.0f, 670.0f, true, deg2rad(3.2f), deg2rad(0.36f), 4.4f, 1.1f, 300.0f, 58.0f, 0, 1, 1, 35.0f, 150.0f, 0.65f, 2.0f, 0.72f },
+    { "LM-08 CHAINSAW", 100, 200, 400, 25.0f, 900.0f, true, deg2rad(3.8f), deg2rad(0.48f), 5.4f, 0.9f, 260.0f, 60.0f, 0, 1, 1, 28.0f, 130.0f, 0.58f, 2.0f, 0.72f },
+    { "LM-09 LONGHORN", 40, 120, 240, 42.0f, 460.0f, true, deg2rad(3.1f), deg2rad(0.25f), 3.6f, 1.5f, 360.0f, 56.0f, 0, 1, 1, 45.0f, 180.0f, 0.7f, 2.0f, 0.75f },
+    { "SP-05 MANTICORE", 1, 5, 10, 450.0f, 28.0f, false, deg2rad(4.8f), deg2rad(0.65f), 3.7f, 3.0f, 600.0f, 58.0f, 2, 1, 1, 50.0f, 240.0f, 0.7f, 1.0f, 1.0f },
+    { "SP-06 FUSEBOX", 1, 8, 16, 260.0f, 45.0f, false, deg2rad(4.8f), deg2rad(0.85f), 2.5f, 2.3f, 240.0f, 60.0f, 2, 1, 1, 25.0f, 100.0f, 0.7f, 1.0f, 1.0f }
 };
 static_assert(sizeof(WEAPONS)/sizeof(WEAPONS[0])==WEAPON_COUNT,"Every weapon needs gameplay stats");
 
