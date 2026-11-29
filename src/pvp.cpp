@@ -937,7 +937,7 @@ bool Game::pvpStart(int mode) {
     pvpAppliedLife=pvpGrantLife=pvpKillSeq=pvpSnapshotSeq=pvpDamageRequest=0;
     pvpSeenSnapshot=-1; pvpSeenKills.clear(); hfx.pvpKill.reset();
     pvpDroneReset();
-    evoDecoyReset();evolutionChaosReset();evoReplayReset();evoRivalryReset();
+    evoDogsReset();evoDecoyReset();evolutionChaosReset();evoReplayReset();evoRivalryReset();
     throwReset();grenadesList.clear();
     // A new host epoch is also a new scoreboard. Clients can adopt it without
     // resetGame(), so clear all match-local counters here, including Net caches.
@@ -1001,7 +1001,7 @@ void Game::pvpStop() {
     pvpGrant=false;pvpAppliedLife=pvpGrantLife=0;hfx.pvpKill.reset();
     pvpSpawnResend.clear();pvpSpawnResendT=0;
     pvpDroneReset();
-    evoDecoyReset();evolutionChaosReset();evoReplayReset();evoRivalryReset();
+    evoDogsReset();evoDecoyReset();evolutionChaosReset();evoReplayReset();evoRivalryReset();
 }
 void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if (!pvpm.active) return;
@@ -1299,7 +1299,7 @@ void Game::pvpUpdate(float dt) {
     if(state==ST_DEAD&&pvpLocalMayRespawn())respawnPlayer();
     if(!authority)for(auto& ln:net.evPvp) {
         if(ln.rfind("CX ",0)==0){int ep=0;sscanf(ln.c_str(),"CX %d",&ep);if(ep>pvpm.epoch){if(pendingEpoch.size()<96)pendingEpoch.push_back(ln);}else christmasRead(ln);continue;}
-        if(ln.rfind("ER ",0)==0||ln.rfind("ED ",0)==0||ln.rfind("EC ",0)==0||ln.rfind("REVT ",0)==0||ln.rfind("KO ",0)==0||ln.rfind("EVR ",0)==0) {
+        if(ln.rfind("KD ",0)==0||ln.rfind("ER ",0)==0||ln.rfind("ED ",0)==0||ln.rfind("EC ",0)==0||ln.rfind("REVT ",0)==0||ln.rfind("KO ",0)==0||ln.rfind("EVR ",0)==0) {
             int epoch=0;char kind=0;
             if(ln.rfind("EC ",0)==0)sscanf(ln.c_str(),"EC %d",&epoch);
             else if(ln.rfind("REVT ",0)==0)sscanf(ln.c_str(),"REVT %d",&epoch);
@@ -1307,7 +1307,7 @@ void Game::pvpUpdate(float dt) {
             else if(ln.rfind("EVR ",0)==0)sscanf(ln.c_str(),"EVR %c %d",&kind,&epoch);
             else sscanf(ln.c_str()+3,"%c %d",&kind,&epoch);
             if(epoch>pvpm.epoch){if(pendingEpoch.size()<96)pendingEpoch.push_back(ln);continue;}
-            evoDecoyRead(ln.c_str());evolutionChaosRead(ln);rocketRiotEventsRead(ln);knockoutRead(0,ln);evoReplayRead(ln.c_str());evoRivalryRead(ln.c_str());
+            evoDogsRead(ln.c_str());evoDecoyRead(ln.c_str());evolutionChaosRead(ln);rocketRiotEventsRead(ln);knockoutRead(0,ln);evoReplayRead(ln.c_str());evoRivalryRead(ln.c_str());
             continue;
         }
         int rewardEpoch=0;
@@ -1332,7 +1332,7 @@ void Game::pvpUpdate(float dt) {
     }
     if(christmasOn())christmasReconcile();
     if(juggernautOn())juggernautUpdate(0);
-    evoDecoyUpdate(dt);evolutionChaosUpdate(dt);rocketRiotEventsUpdate(dt);knockoutUpdate(dt);evoReplayUpdate(dt);evoRivalryUpdate(dt);
+    evoDogsUpdate(dt);evoDecoyUpdate(dt);evolutionChaosUpdate(dt);rocketRiotEventsUpdate(dt);knockoutUpdate(dt);evoReplayUpdate(dt);evoRivalryUpdate(dt);
     pvpTeamworkUpdate(dt);
     pvpPostUpdate(dt);
     net.evPvp=std::move(pendingEpoch);
