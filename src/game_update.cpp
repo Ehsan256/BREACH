@@ -191,7 +191,7 @@ void Game::deploy() {
         mapIndex = (MapId)clampInt(net.netMap(), 0, mapDefCount() - 1);
         hostilesEnabled = net.coop();
     }
-    if(state==ST_MENU&&!net.active()){const bool chaos=matchApplied.evolutionChaos;msScopeReset();matchApplied.evolutionChaos=chaos;}
+    if(state==ST_MENU&&!net.active()){const bool chaos=matchApplied.evolutionChaos,dogs=matchApplied.evolutionDogs;msScopeReset();matchApplied.evolutionChaos=chaos;matchApplied.evolutionDogs=dogs;}
     pvpStop();                 // Retire the previous match before resetting and applying this deployment's loadout.
     applyDifficulty();
     showLoading(mapDisplayName((int)mapIndex));   // menu.cpp: draw one frame (tip card) before the heavy level build
@@ -337,6 +337,7 @@ void Game::update(float dt) {
     if(demo)evolutionDecoyNativeProbe(*this,dt);
     if(demo)evolutionArcadeNativeProbe(*this,dt);
     if(demo)evolutionChaosNativeProbe(*this,dt);
+    if(demo)evolutionDogProbe(*this,dt);
     if(demo)evoReplayNativeProbe(*this,dt);
     gunshipUpdate(dt);
     antiAirUpdate(dt);
@@ -1336,7 +1337,9 @@ void Game::tryFire() {
         const int structure=structureRay(ro,dir,std::min(maxT+.002f,std::min(eh?et:1.e9f,pt)),structureT);
         float emplacementT=0;
         const int emplacement=sentryRay(ro,dir,std::min(maxT,std::min(eh?et:1.e9f,std::min(pt,std::min(prop>=0?propT:1.e9f,structure>=0?structureT:1.e9f)))),emplacementT);
-        evoDecoyShot(ro,dir,std::min(maxT,std::min(eh?et:1.e9f,std::min(pt,std::min(prop>=0?propT:1.e9f,std::min(structure>=0?structureT:1.e9f,emplacement?emplacementT:1.e9f))))),shotWeapon,emplacementRequest,pellet);
+        const float obstacle=std::min(maxT,std::min(eh?et:1.e9f,std::min(pt,std::min(prop>=0?propT:1.e9f,std::min(structure>=0?structureT:1.e9f,emplacement?emplacementT:1.e9f)))));
+        float dogHit;if(evoDogsShot(ro,dir,obstacle,shotWeapon,emplacementRequest,pellet,dogHit))return ro+dir*dogHit;
+        evoDecoyShot(ro,dir,obstacle,shotWeapon,emplacementRequest,pellet);
         if(emplacement) {
             sentrySubmit(emplacement,shotWeapon,0,pellet,emplacementRequest,ro,dir);
             const Vec3 impact=ro+dir*emplacementT;addImpact(impact,-dir,false);return impact;
@@ -1569,7 +1572,7 @@ int Game::grenadeCount(int type) const {
     if(worldWarOn()&&(type==GT_DRONE||type==GT_FLASH))return 0;
     if(pvpEvolutionOn()&&type!=GT_DRONE&&type!=GT_DECOY)return 0;
     if(type==GT_DECOY)return evoDecoyCharges();
-    if(type==GT_DRONE)return pvpOn()?pvpDroneCharges:0;
+    if(type==GT_DRONE)return evoDogsOn()?evoDogsCharges():pvpOn()?pvpDroneCharges:0;
     if(type==GT_DSHK)return dshkAvailable()?dshk.charges:0;
     if(type==GT_SENTRY)return pvpOn()&&!huntOn()&&!worldWarOn()&&!pvpm.over?sentryCharges:0;
     if(type==GT_ANTIAIR)return antiAirAvailable()?antiAirCount():0;
@@ -1591,7 +1594,7 @@ void Game::cycleGrenadeType() {
     }
     grenadeType=gadgetSlot(slot);
     audio.play(SND_UI_HOVER, 0.35f);
-    char b[48]; snprintf(b, sizeof b, "%s: %s (%d)",pvpOn()?"GADGET":"GRENADE",grenadeName(grenadeType),grenadeCount(grenadeType));
+    char b[48]; snprintf(b, sizeof b, "%s: %s (%d)",pvpOn()?"GADGET":"GRENADE",(evoDogsOn()&&grenadeType==GT_DRONE?"TRACKER DOG":grenadeName(grenadeType)),grenadeCount(grenadeType));
     addFeed(b, Vec3(0.75f, 0.9f, 0.7f));
 }
 
@@ -1657,7 +1660,7 @@ void Game::updateGrenadeInput(float dt) {
             const int cand = gadgetSlot((cur + i) % gadgetSlots());
             if (grenadeCount(cand) > 0) {
                 grenadeType = cand;
-                char b[48]; snprintf(b, sizeof b, "%s: %s (%d)", pvpOn() ? "GADGET" : "GRENADE", grenadeName(grenadeType), grenadeCount(grenadeType));
+                char b[48]; snprintf(b, sizeof b, "%s: %s (%d)", pvpOn() ? "GADGET" : "GRENADE", (evoDogsOn()&&grenadeType==GT_DRONE?"TRACKER DOG":grenadeName(grenadeType)), grenadeCount(grenadeType));
                 addFeed(b, Vec3(0.75f, 0.9f, 0.7f));
                 break;
             }
@@ -1887,6 +1890,7 @@ void Game::meleeStrike() {
     const float baseDmg = katana ? 85.0f : 55.0f;
     const float halfCos = std::cos(deg2rad(stage == 2 ? 65.0f : 55.0f));
 
+    float dogHit;if(katana&&evoDogsShot(ro,f,reach,4,++sentryRuntime.request,0,dogHit)){katanaChain=0;return;}
     struct Hit { int idx; float dist; };
     Hit hits[4];
     float emplacementDistance=0;
@@ -2648,6 +2652,10 @@ void Game::updateGrenadesStep(float dt) {
             if (len > 1e-5f) {
                 float tHit = 0; Vec3 n;
                 if (rayWorld(prev, d / len, len + 0.06f, tHit, n)) { boom = true; at = prev + (d / len) * std::max(0.0f, tHit - 0.08f); }
+            }
+            if(evoDogsOn()&&len>.001f){
+                float limit=boom?std::min(len,length(at-prev)):len;
+                for(const auto& pair:evoDogs.owners)if(pair.first!=g.throwOwner)for(const auto& dog:pair.second.dogs){float hit;if(evoDogRay(dog,prev,d/len,limit,hit)){limit=hit;boom=true;at=prev+d/len*std::max(0.f,hit-.04f);}}
             }
             if (!boom) {
                 for (auto& e : enemies) {

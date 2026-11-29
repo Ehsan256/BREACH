@@ -1466,11 +1466,12 @@ void Game::updateViewmodel(float dtIn) {
         if (g_dbgThrow > -1.0f) throwTimer = 0.62f * (1.0f - clampf(g_dbgThrow, 0.0f, 0.999f));
     }
     const bool decoyDevice=pvpEvolutionOn()&&(evoDecoy.launchT>0||(pvpDroneLaunchT<=0&&grenadeType==GT_DECOY));
-    const bool droneHeld=pvpOn()&&cooking&&((grenadeType==GT_DRONE&&pvpDroneCharges>0)||(grenadeType==GT_DECOY&&evoDecoyCharges()>0));
+    const bool droneHeld=pvpOn()&&cooking&&((grenadeType==GT_DRONE&&!evoDogsOn()&&pvpDroneCharges>0)||(grenadeType==GT_DECOY&&evoDecoyCharges()>0));
     const bool droneDeploy=pvpOn()&&(pvpDroneLaunchT>0||evoDecoy.launchT>0);
+    const bool dogDeploy=evoDogsOn()&&evoDogs.launchT>0;
     const float deviceDuration=decoyDevice?.58f:PVP_DRONE_LAUNCH_SECONDS;
     const float deviceRemaining=decoyDevice?evoDecoy.launchT:pvpDroneLaunchT;
-    if (throwTimer > 0.0f && knifeThrowT <= 0.0f && !droneDeploy) {
+    if (throwTimer > 0.0f && knifeThrowT <= 0.0f && !droneDeploy && !dogDeploy) {
         float u = clampf(1.0f - throwTimer / 0.62f, 0.0f, 1.0f);
         float k = sm01(u / 0.22f) * (1.0f - sm01((u - 0.55f) / 0.45f));
         pos.y -= k * 0.26f; rotZ += k * 0.5f; rotX += k * 0.15f;
@@ -1479,6 +1480,11 @@ void Game::updateViewmodel(float dtIn) {
         float u=droneHeld?0:clampf(1-deviceRemaining/deviceDuration,0,1);
         float lower=droneHeld?1:1-sm01((u-.55f)/.45f);
         pos.y-=.23f*lower;pos.x+=.07f*lower;rotZ+=.24f*lower;rotX+=.10f*lower;
+    }
+
+    if(dogDeploy){
+        const float progress=clampf(1-evoDogs.launchT/.42f,0,1),motion=std::sin(progress*PI);
+        pos.y-=.12f*motion;rotZ+=.08f*motion;
     }
 
     vm.knifeVis = 0.0f;
@@ -1837,7 +1843,7 @@ void Game::updateViewmodel(float dtIn) {
 
     // ---- grenade throw: the gun hand leaves the gun, takes the grenade (pin pulled), winds back, throws and opens
     vm.handling.grenadeOn = false; vm.handling.throwHand.on = false; vm.handling.throwHandL.on = false; vm.handling.pinOn = false;
-    if (throwTimer > 0.0f && knifeThrowT <= 0.0f && !droneDeploy) {
+    if (throwTimer > 0.0f && knifeThrowT <= 0.0f && !droneDeploy && !dogDeploy) {
         float u = clampf(1.0f - throwTimer / 0.62f, 0.0f, 1.0f);
         struct K { float u; Vec3 p; };
         static const K ks[] = {{0.0f, Vec3(0.32f, -0.42f, -0.34f)}, {0.20f, Vec3(0.20f, -0.17f, -0.45f)}, {0.50f, Vec3(0.30f, -0.10f, -0.28f)},
@@ -1880,6 +1886,15 @@ void Game::updateViewmodel(float dtIn) {
         vm.handling.hands[1].on=false;vm.handling.throwHand.on=false;vm.handling.grenadeOn=vm.handling.pinOn=false;
         vm.handling.droneOn=droneHeld||age<.30f;
         vm.handling.drone=Mat4::translation(palm+Vec3(0,decoyDevice?.036f:.066f,-.035f))*Mat4::rotationX(decoyDevice?-.12f:-.04f)*Mat4::scaling(Vec3(.64f));
+    }
+    // Tracker command: sweep the support palm forward, then return to the grip.
+    // This gesture has no grenade, pin pull or airborne quadcopter.
+    if(dogDeploy){
+        const float u=clampf(1-evoDogs.launchT/.42f,0,1),send=sm01(u/.40f),back=sm01((u-.5f)/.5f);
+        const Vec3 palm=lerp(Vec3(-.18f,-.28f,-.40f),Vec3(-.12f,-.13f,-.64f),send)+Vec3(-.12f,-.24f,.20f)*back;
+        HandSock command={Vec3(-1,0,0),Vec3(0,1,0),0,.08f,1.f,HP_OPEN};
+        vm.handling.throwHandL.on=true;vm.handling.throwHandL.glove=handFrame(1,command,palm);vm.handling.throwHandL.pose=handPreset(HP_OPEN);
+        vm.handling.hands[1].on=false;vm.handling.throwHand.on=false;vm.handling.grenadeOn=vm.handling.pinOn=vm.handling.droneOn=false;
     }
     {   // (kept for the headless tests: grip-point frames of the two hands, rigid with the gun / the reload tracks)
         Vec3 hp(P.v[HPX], P.v[HPY], P.v[HPZ]), hrot(P.v[HRX], P.v[HRY], P.v[HRZ]);

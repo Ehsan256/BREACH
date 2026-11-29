@@ -166,6 +166,10 @@ bool Game::rpgStepRocket(Grenade& g, float dt, bool authority) {
             }
         }
     }
+    if(evoDogsOn()&&len>.001f){
+        float limit=boom?std::min(len,length(at-prev)):len;
+        for(const auto& pair:evoDogs.owners)if(pair.first!=g.throwOwner)for(const auto& dog:pair.second.dogs){float hit;if(evoDogRay(dog,prev,d/len,limit,hit)){limit=hit;boom=true;at=prev+d/len*std::max(0.f,hit-.04f);}}
+    }
     if (!boom) {                                  // ground (terrain, ramps, upper floors)
         float gy = groundHeightAt(f.pos.x, f.pos.z, 0.05f, prev.y + 0.3f, 0.6f);
         if (f.pos.y <= gy + 0.05f) { boom = true; at = Vec3(f.pos.x, gy + 0.25f, f.pos.z); }
@@ -377,6 +381,7 @@ void Game::rpgBlast(Grenade& g, const Vec3& at) {
         if (d >= R || d < 1e-3f) continue;
         o.vel += dv / d * (14.0f * rpg::falloff(d, R, c.knockbackFalloff)) + Vec3(0, 3.0f * rpg::falloff(d, R, 1), 0);
     }
+    evoDogsBlast(at,R,rpg::playerDamage(0,false,c),W_RPG,owner);
     structureBlast(at, R, c.enemyDamage, owner, W_RPG);
     sentryBlast(at,R,c.enemyDamage,g.owner?-1:owner);
 }

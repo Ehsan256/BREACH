@@ -3,7 +3,7 @@
 
 // Original bevelled and lofted character geometry. Textures contain surfaces,
 // never photographs of faces; all silhouettes, icing and anatomy are 3D.
-void christmasDogModel(Shader&,const Mat4&,float age,bool airborne,bool shadow=false);
+void christmasDogModel(Shader&,const Mat4&,float age,bool airborne,bool shadow=false,float stride=1,bool tactical=false);
 void christmasCookieModel(Shader&,const Mat4&,float phase,float stride,float throwPose,int variant,bool shadow=false);
 void christmasSantaRig(Shader&,const Mat4&,float time,float aimYaw,float aimPitch,bool body,bool shadow=false);
 void christmasSantaWalker(Shader&,const Mat4&,float phase,float stride,float aimPitch,bool shadow=false);

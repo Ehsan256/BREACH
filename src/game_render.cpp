@@ -503,7 +503,7 @@ void Game::drawSky(const Vec3& fwd) {
 void Game::drawShadowCasters() {
     shadowShader.use();
     shadowShader.setMat4("uVP", shadowVP);
-    christmasDrawShadows(shadowShader);
+    christmasDrawShadows(shadowShader);evoDogsDraw(shadowShader,true);
     airDrawShadows();
     gunshipDrawShadows();
     structureDrawShadows();riotCoverDrawShadows();trainDrawShadows();
@@ -880,7 +880,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     drawNetPlayers();
     juggernautDrawWorld();rocketRiotDrawWorld();knockoutDrawWorld();christmasDrawWorld();
     sceneShader.set1f("uHeat",0.f);
-    pvpDrawDroneWorld();evoDecoyDrawWorld();evolutionChaosDrawWorld();
+    pvpDrawDroneWorld();evoDogsDraw(sceneShader);evoDecoyDrawWorld();evolutionChaosDrawWorld();
     airDrawWorld();
     gunshipDrawWorld();
     antiAirDrawWorld();
@@ -1208,7 +1208,7 @@ void Game::drawHUD(const Mat4& vp) {
             }
             Vec4 nc = sel ? C_WHITE : C_DIM;
             if (n <= 0) nc = Vec4(nc.x * 0.6f, nc.y * 0.6f, nc.z * 0.6f, 0.8f);
-            const char* label=t==GT_AIR?"SUPPORT":t==GT_GUNSHIP?"C130":grenadeName(t);
+            const char* label=t==GT_DRONE&&evoDogsOn()?"TRACKER DOG":t==GT_AIR?"SUPPORT":t==GT_GUNSHIP?"C130":grenadeName(t);
             float labelScale=hudFit(.40f*ui,fontSmall.measure(label,.40f*ui),gcw-(t==GT_GUNSHIP&&gunshipBroken(gunshipLocalId())?27:12)*ui);
             hud.text(fontSmall, x + 6 * ui, cy0 + 3 * ui, labelScale, nc, label);
             if(t==GT_GUNSHIP&&gunshipBroken(gunshipLocalId())) {
@@ -1320,7 +1320,7 @@ void Game::drawHUD(const Mat4& vp) {
                                 " GRENADE TYPE   " + keyName(g_set.key[ACT_KNIFE]) + " KNIFE   " + keyName(g_set.key[ACT_THROWKNIFE]) + " THROW KNIFE   " + keyName(g_set.key[ACT_WEAPON_MENU]) + " WEAPONS   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
                 if(knifeModeOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   HOLD "+keyName(g_set.key[ACT_THROWKNIFE])+" AIM / RELEASE TO THROW   WALK OVER BLADES TO RECOVER THEM   TAB SCORES   F1 HIDE";
                 if(rocketArenaOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   AIM DOWN / FIRE TO BLAST JUMP   "+std::string(knockoutOn()?"GOAL +5 / KILL +1":"MOST KILLS WINS")+"   TAB SCORES   F1 HIDE";
-                if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" GADGET   "+keyName(g_set.key[ACT_GRENADE_TYPE])+" DRONE / DECOY   "+keyName(g_set.key[ACT_KNIFE])+" FINAL KATANA   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
+                if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" GADGET   "+keyName(g_set.key[ACT_GRENADE_TYPE])+(evoDogsOn()?" DOG / DECOY   ":" DRONE / DECOY   ")+keyName(g_set.key[ACT_KNIFE])+" FINAL KATANA   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
                 float sc = hudFit(0.42f * ui, fontSmall.measure(t, 0.42f * ui), HP.w - 16 * ui);
                 hud.rect(HP.cx() - fontSmall.measure(t, sc) * 0.5f - 8 * ui, HP.y, fontSmall.measure(t, sc) + 16 * ui, HP.h, Vec4(0.02f, 0.03f, 0.03f, 0.55f));
                 hud.centered(fontSmall, HP.cx(), HP.y + 2 * ui, sc, Vec4(0.86f, 0.90f, 0.88f, intro ? clampf((22.0f - gameTime) / 3.0f, 0.0f, 1.0f) : 1.0f), t);
@@ -1566,7 +1566,7 @@ void Game::drawMinimap() {
     if (!local) modesMinimap(mx, my, ms, mapSpan, padX, padZ);
     if(pvp) {
         localArrow();
-        hud.text(fontSmall,frameX+5*ui,frameY+3*ui,.27f*ui,{.72f,.82f,.8f,1},pvpDroneScanning()?"DRONE SCAN":"AREA RADAR");
+        hud.text(fontSmall,frameX+5*ui,frameY+3*ui,.27f*ui,{.72f,.82f,.8f,1},pvpDroneScanning()?(evoDogsOn()?"DOG TRACK":"DRONE SCAN"):"AREA RADAR");
         hud.centered(fontSmall,frameX+frameSize-10*ui,frameY+2*ui,.33f*ui,{1,.8f,.35f,1},"N");
         float metres=mapSpan<=40?5:mapSpan>150?25:10,bar=metres/mapSpan*ms;
         float sy=frameY+frameSize-5*ui,sx=frameX+5*ui;

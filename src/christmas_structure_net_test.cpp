@@ -23,7 +23,7 @@ int runChristmasStructureNetTests(Game&){
     if(!h.net.active()){cleanup();return fail;}
     c.net.beginJoin(port,"127.0.0.1","REMOTE_SANTA");DWORD deadline=GetTickCount()+1000;
     do{h.net.update(0);c.net.update(0);Sleep(2);}while((int)(deadline-GetTickCount())>0);
-    check("matching destruction builds complete a real LAN handshake",NET_PROTO==58&&c.net.status()==NET_READY);
+    check("matching destruction builds complete a real LAN handshake",NET_PROTO==59&&c.net.status()==NET_READY);
     if(c.net.status()!=NET_READY){cleanup();return fail;}
     const int hid=h.net.myId(),cid=c.net.myId();
     auto step=[&](float dt,bool hostGame=true){if(hostGame){h.frameTime=dt;h.update(dt);}else h.net.update(0);c.frameTime=dt;c.update(dt);if(joined){o.frameTime=dt;o.update(dt);}Sleep(2);};

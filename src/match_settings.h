@@ -23,6 +23,7 @@ struct Config {
     int  freezeSeconds = -1;      // -1 = the map / mode default (Search & Destroy freeze phase)
     bool friendlyFire = false;
     bool infiniteAmmo = false;
+    bool evolutionDogs = false; // host choice before deploy: tracker dogs replace recon drones
     bool evolutionChaos = false;  // opt-in Evolution events; locked after deploy, retained by rematch
     int evolutionGunsPerRotation = 20; // host lobby choice: 20, 30 or 40; two rotations, then katana
     bool infiniteWarmup = false;  // the match never ends (no clock, no score limit) so players can practise
