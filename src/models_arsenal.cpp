@@ -14,6 +14,7 @@ const ArsenalGeometry& arsenalGeometry(int number) {
     if(number>=37&&number<=42)return arsenalPistolGeometry(number-36);
     if(number>=43&&number<=46)return arsenalRevolverGeometry(number-42);
     if(number>=47&&number<=50)return arsenalHeavyGeometry(number-46);
+    if(number>=51&&number<=70)return arsenalExpansionGeometry(number-50);
     throw std::out_of_range("Unbuilt arsenal geometry");
 }
 const ArsenalModel& arsenalModel(int number,int lod) {
@@ -25,6 +26,7 @@ const ArsenalModel& arsenalModel(int number,int lod) {
     if(number>=37&&number<=42)return arsenalPistolModel(number-36,lod);
     if(number>=43&&number<=46)return arsenalRevolverModel(number-42,lod);
     if(number>=47&&number<=50)return arsenalHeavyModel(number-46,lod);
+    if(number>=51&&number<=70)return arsenalExpansionModel(number-50,lod);
     throw std::out_of_range("Unbuilt arsenal model");
 }
 namespace {

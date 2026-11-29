@@ -953,6 +953,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--ww2-nettest"))return runWorldWarNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--ww2-test"))return runWorldWarTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--evolution-nettest"))return runPvpEvolutionNetTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--evolution-expansion-test")){extern int runEvolutionExpansionTests();return runEvolutionExpansionTests()?1:0;}
+    if(cmdline && strstr(cmdline,"--arsenal-model-test")){extern int runArsenalModelTests();return runArsenalModelTests()?1:0;}
     if(cmdline && strstr(cmdline,"--evolution-test"))return runPvpEvolutionTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--sirocco-test")){extern int runSiroccoTests(Game&);return runSiroccoTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--pool-test")){extern int runPoolTests(Game&);return runPoolTests(*this)?1:0;}

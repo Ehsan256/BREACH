@@ -202,7 +202,11 @@ if(!$jobs.Count -and (Test-Path -LiteralPath $enginePath) -and (Test-Path -Liter
 }
 if(!$linkFresh) {
     Write-Host 'Linking mw4_engine.dll...'
-    & $gpp @common '-shared' '-o' $enginePath $objects @linkLibraries "-Wl,--out-implib,$importLibrary"
+    # Hundreds of absolute object paths exceed Windows' command-line limit
+    # in longer review/worktree paths. GCC reads the same list from a response file.
+    $linkObjectList=Join-Path $objDir 'link-objects.rsp'
+    [IO.File]::WriteAllLines($linkObjectList,@($objects | ForEach-Object {'"'+$_.Replace('\','/')+'"'}),[Text.UTF8Encoding]::new($false))
+    & $gpp @common '-shared' '-o' $enginePath ('@'+$linkObjectList) @linkLibraries "-Wl,--out-implib,$importLibrary"
     if ($LASTEXITCODE -ne 0) { throw 'dll link failed' }
     @{Inputs=$linkInputs;Engine=(Link-FileStamp $enginePath);ImportLibrary=(Link-FileStamp $importLibrary)} | ConvertTo-Json | Set-Content -LiteralPath $linkReceiptPath -Encoding UTF8
 } else {

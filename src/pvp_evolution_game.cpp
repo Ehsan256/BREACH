@@ -31,7 +31,7 @@ bool Game::pvpEvolutionAllowedWeapon(int weapon) const {
     if(rocketArenaOn())return weapon==RIOT_WEAPON;
     // Explicit offline screenshot fixtures inspect the exclusive roster using
     // the real update/render path; live matches still enforce assigned stages.
-    if(demo&&!net.active()&&!pvpOn()&&!shotPath.empty()&&isEvolutionWeapon(weapon))return true;
+    if(demo&&!net.active()&&!pvpOn()&&!shotPath.empty()&&(isEvolutionWeapon(weapon)||isExpansionWeapon(weapon)))return true;
     if(juggernautOn())return weapon>=0&&weapon<WEAPON_COUNT;
     if(huntOn())return huntWeaponAllowed(pvpLocalId(),weapon);
     if(worldWarOn())return worldWarCanUseWeapon(weapon,worldWarTeam());

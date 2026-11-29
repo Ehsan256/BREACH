@@ -2,12 +2,13 @@ param(
     [Parameter(Mandatory=$true)][string]$Build,
     [ValidateSet('Before','After')][string]$Phase='After',
     [string[]]$Only=@(),
-    [ValidateRange(0,76)][int[]]$WeaponIds=@(),
+    [ValidateRange(0,96)][int[]]$WeaponIds=@(),
     [ValidateRange(0,3)][int]$Quality=1,
     [ValidateRange(0,28)][int]$Map=0,
     [ValidatePattern('^[0-9]{3,4}x[0-9]{3,4}$')][string]$Resolution='1280x720',
     [ValidatePattern('^[a-zA-Z0-9_-]*$')][string]$Label='',
     [ValidateRange(15,600)][int]$FireFrames=60,
+    [ValidateRange(30,600)][int]$PoseFrames=90,
     [string]$ExtraEnvironment='',
     [switch]$RequirePbr,
     [switch]$Preview,
@@ -191,7 +192,7 @@ try {
         $modeArgs=if($case.Probe){'--mode 1 --map 20'}elseif($weapon -ge 14 -and $weapon -le 19){if($weapon -ge 17){'--mode 1 --pvp-mode 7 --map 24 --team red'}else{'--mode 1 --pvp-mode 7 --map 24 --team blue'}}else{"--mode 2 --map $Map"}
         if($case.World){$modeArgs="--mode 0 --map $Map"}
         $staticFlag=if($case.Fire){''}else{'--static'}
-        $frames=if($case.Frames){$case.Frames}elseif($case.Fire){$FireFrames}else{90}
+        $frames=if($case.Frames){$case.Frames}elseif($case.Fire){$FireFrames}else{$PoseFrames}
         $renderWeapon=if($case.World){4}else{$weapon}
         $worldArgs=if($case.World){'--face 0'}else{''}
         $arguments="--demo $staticFlag --noai $modeArgs --weapon $renderWeapon --operator $operator --quality $Quality --scale 1 --frames $frames --shot $shot --mute $worldArgs"
