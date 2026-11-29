@@ -31,6 +31,7 @@ using Tune=HandlingTune;
 using Geo=HandlingGeometry;
 const float KATANA_LEFT_Z=.062f, KATANA_RIGHT_Z=-.112f;
 float lmgMagazineContactX(int w) {
+    if(isExpansionWeapon(w))return w==W_EXP_LONGHORN?-.027f:w==W_EXP_CITADEL?-.067f:-.075f;
     // Outer rib/hub faces at the grasp height, including the future sixth box.
     const float contact[]={-.072f,-.063f,-.069f,-.072f,-.051f,-.094f};
     return contact[clampInt(w-W_ARSENAL_LMG_01,0,5)];
@@ -90,6 +91,8 @@ const HandSock& leftSock(int w) {
         t[W_MARSHAL]=t[1];
         for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)if(isArsenalHandgun(w)){t[w]=t[1];t[w].a=rightSock(w).s.a;}
         for(int w=W_ARSENAL_SP_01;w<=W_ARSENAL_SP_03;w++){t[w]={{0,std::cos(-.10f),std::sin(-.10f)},{1,0,0},0,0,1,HP_VGRIP};t[w].radius=.033f;}
+        for(int w:{W_EXP_CHAINSAW,W_EXP_MANTICORE,W_EXP_FUSEBOX}){t[w]={{0,1,0},{1,0,0},0,0,1,HP_VGRIP};t[w].radius=.026f;}
+        t[W_EXP_DOORBREAKER].preset=t[W_EXP_SAWBUCK].preset=HP_PUMP;
         t[W_ARSENAL_SP_04]={{0,0,-1},{0,1,0},0,0,1,HP_WRAP};t[W_ARSENAL_SP_04].radius=.045f;
         t[5].preset = HP_PUMP;
         t[W_ARSENAL_SG_01].preset=t[W_ARSENAL_SG_02].preset=HP_PUMP;
@@ -297,11 +300,17 @@ const Geo& geoFor(int w) {
                 g[w].slideP=d.charge;g[w].slideTravel=travel[i];
             }
             if(isArsenalRevolver(w)){g[w].seatTilt=0;g[w].grabP=d.magazineSeat+Vec3(-.105f,0,.08f);g[w].grabR={};g[w].slideTravel=0;}
-            if(w==W_ARSENAL_SP_01){g[w].roundsMag=true;g[w].grabP=d.magazineSeat;g[w].grabR={};g[w].reach=1.10f;}
+            if(isSingleLoadLauncher(w)){g[w].roundsMag=true;g[w].grabP=d.magazineSeat;g[w].grabR={};g[w].reach=1.10f;}
             if(w==W_ARSENAL_SP_02)g[w].grabP=d.magazineSeat+Vec3(.067f,0,0);
             if(w==W_ARSENAL_SP_03)g[w].grabP=d.magazineSeat+Vec3(-.076f,0,0);
             if(w==W_ARSENAL_SP_04){g[w].grabP=d.magazineSeat+Vec3(-.050f,0,0);g[w].slideTravel=.006f;}
             if(isTubeFedShotgun(w)){g[w].roundsMag=true;g[w].grabP=d.magazineSeat;g[w].grabR={};}
+            if(isExpansionWeapon(w)){
+                g[w].slideTravel=isPumpWeapon(w)||isBoltActionWeapon(w)?0:w==W_EXP_FIREFLY?.038f:.060f;
+                if(isTopFedWeapon(w)){g[w].grabP=d.magazineSeat+Vec3(-.04f,.025f,0);g[w].grabR={0,0,0};}
+                if(isArsenalLmg(w))g[w].grabP=d.magazineSeat+Vec3(lmgMagazineContactX(w),0,0);
+                if(w==W_EXP_LONGHORN)g[w].grabP=d.magazineSeat+Vec3(-.014f,.045f,0);
+            }
         }
         // The palms grasp the rear portion of these long support surfaces.
         // Their authored centre remains the component's modeling origin.
@@ -443,7 +452,7 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             p.magazineSocket.radius=p.geometry.pistolHand?.021f:.029f;
             p.magazineContact={0,-.018f,0};
             if(isArsenalRevolver(w)){p.magazineContact={0,0,.045f};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=.020f;p.magazinePose=handPreset(HP_CUP);}
-            if(w==W_ARSENAL_SP_01){p.magazineContact={};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=.035f;}
+            if(isSingleLoadLauncher(w)){p.magazineContact={};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=.035f;}
             if(w==W_ARSENAL_SP_02){p.magazineContact={.067f,0,0};p.magazineSocket.n0={-1,0,0};p.magazineSocket.radius=.035f;}
             if(w==W_ARSENAL_SP_03){p.magazineContact={-.076f,0,0};p.magazineSocket.radius=.032f;p.magazinePose=handPreset(HP_CUP);}
             if(w==W_ARSENAL_SP_04){p.magazineContact={-.050f,0,0};p.magazineSocket.radius=.027f;}
@@ -453,6 +462,8 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
                 p.magazineSocket.radius=w==W_ARSENAL_LMG_03?.032f:.028f;
                 if(w==W_ARSENAL_LMG_03)p.magazinePose=handPreset(HP_CUP);
             }
+            if(isExpansionWeapon(w)&&isTopFedWeapon(w)){p.magazineContact={-.04f,.025f,0};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={-1,0,0};p.magazineSocket.radius=.025f;}
+            if(w==W_EXP_LONGHORN){p.magazineContact={-.014f,.045f,0};p.magazineSocket.n0={-.752f,.659f,0};}
             if(classic){p.trigger=classic->trigger;p.magazineContact=classic->magazineContact;p.magazineSocket.radius=.020f;}
             if(w==2){p.magazineContact={-.117f,0,0};p.magazineSocket.radius=.019f;}
             if(w==W_BASTION){p.magazineContact={-.065f,-.015f,0};p.magazineSocket.radius=.024f;}
@@ -497,7 +508,7 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
                 const auto& d=arsenalGeometry(arsenalWeaponSpec(w));p.mass=d.mass;p.trigger=d.primaryGrip+Vec3(0,.04f,-.06f);
                 if(isArsenalPistol(w))p.trigger={0,-.062f,d.primaryGrip.z-.090f};
                 if(isArsenalRevolver(w))p.trigger={0,-.052f,d.primaryGrip.z-.086f};
-                if(isArsenalHeavy(w))p.trigger={0,-.075f,d.primaryGrip.z-.088f};
+                if(isArsenalHeavy(w)&&!isExpansionWeapon(w))p.trigger={0,-.075f,d.primaryGrip.z-.088f};
             }
             // Bring the hip stance into human reach. ADS remains on the exact
             // modeled sight axis; framing does not change aim or projectile rays.
@@ -513,6 +524,10 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             // ready heights keep the firing hand visible without scaling it.
             const float readyLift[WEAPON_COUNT]={0,0,.13f,.07f,.16f,.07f,0,0,.13f,0,.06f,.13f,.08f,.18f,0,.07f,0,0,0,0};
             p.tune.hip.y+=readyLift[w];
+            if(isExpansionWeapon(w)){
+                const float lift[]={0,.075f,0,0,.025f,0,0,0,0,0,0,0,.09f,.145f,0,.09f,0,.135f,.165f,.04f};
+                p.tune.hip.y+=lift[w-W_EXP_HARRIER];
+            }
             if(w==W_ARSENAL_SG_05)p.tune.hip.y+=.025f;
             // The firing palm must remain in frame after the shorter arm rig
             // brings long receivers back toward the chest. Raise the shared
