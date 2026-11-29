@@ -1019,6 +1019,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--matchsettingstest")) { extern int runMatchSettingsTests(Game&); return runMatchSettingsTests(*this) ? 1 : 0; }
     if(cmdline&&strstr(cmdline,"--evolutionarcadetest"))return runEvolutionArcadeTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutionarcadenettest"))return runEvolutionArcadeNetTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--evolutiondognettest"))return runEvolutionDogNetTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--evolutiondogtest"))return runEvolutionDogTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutiondecoytest"))return runEvolutionDecoyTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutiondecoynettest"))return runEvolutionDecoyNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutionchaostest"))return runEvolutionChaosTests(*this)?1:0;

@@ -1105,7 +1105,7 @@ void Game::pvpDrawHud() {
     if (!pvpm.active || huntOn()) return;
     if(juggernautOn()&&(wpnMenuOpen||gadgetPickOpen||upg.open))return;
     pvpEvolutionHud();
-    evoRivalryDrawHud();evolutionChaosDrawHud();evoDecoyDrawHud();
+    evoRivalryDrawHud();evolutionChaosDrawHud();evoDecoyDrawHud();evoDogsHud();
     float W = (float)width, H = (float)height, cx = W * 0.5f;
     float ui = hudUi(W, H);
     std::vector<HfxText> small;

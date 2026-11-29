@@ -8,7 +8,7 @@ namespace {
 enum Part { COOKIE_BODY,COOKIE_HEAD,COOKIE_ARM,COOKIE_LEG,COOKIE_ICING,COOKIE_FACE,COOKIE_SMILE,COOKIE_MOUTH,
     SANTA_COAT,SANTA_FACE,SANTA_BEARD,SANTA_HAT,SANTA_FUR,SANTA_ARMS,SANTA_GLOVES,SANTA_CUFF,SANTA_BOOTS,SANTA_BELT,
     SLEIGH_WOOD,SLEIGH_GOLD,SLEIGH_SEAT,SLEIGH_REINS,DEER_BODY,DEER_HEAD,DEER_HORN,DEER_UPPER,DEER_LOWER,DEER_HOOF,DEER_HARNESS,SNOWBALL,
-    SANTA_LEG,BLASTER_BODY,BLASTER_MAG,BLASTER_ACTION,REPEATER_BODY,REPEATER_MAG,REPEATER_ACTION,MALLOW_BODY,MALLOW_MAG,MALLOW_ACTION,DOG_BODY,DOG_HEAD,DOG_LEG,DOG_TAIL,PART_COUNT };
+    SANTA_LEG,BLASTER_BODY,BLASTER_MAG,BLASTER_ACTION,REPEATER_BODY,REPEATER_MAG,REPEATER_ACTION,MALLOW_BODY,MALLOW_MAG,MALLOW_ACTION,DOG_BODY,DOG_HEAD,DOG_LEG,DOG_LOWER,DOG_PAW,DOG_HARNESS,DOG_TAIL,PART_COUNT };
 std::array<Mesh,PART_COUNT> parts;
 std::array<MeshBuilder,PART_COUNT> source;
 bool authored=false,uploaded=false,textureAttempted=false;
@@ -185,15 +185,26 @@ void author(){
     const Vec3 fur(.28f,.17f,.085f),saddle(.075f,.052f,.036f);
     loft(source[DOG_BODY],{{.40f,.12f,.37f},{.50f,.22f,.52f},{.72f,.24f,.53f},{.90f,.17f,.43f},{.96f,.07f,.28f}},fur,24,.025f);
     loft(source[DOG_BODY],{{.72f,.16f,.19f,0,-.38f},{.97f,.18f,.20f,0,-.44f},{1.16f,.13f,.13f,0,-.48f}},saddle,20);
-    source[DOG_BODY].addRoundedBox({0,.82f,-.18f},{.49f,.16f,.40f},.04f,{.58f,.025f,.035f},3);
+    source[DOG_HARNESS].addRoundedBox({0,.82f,-.18f},{.49f,.16f,.40f},.04f,{.65f,.65f,.65f},3);
+    for(int side:{-1,1}){
+        tube(source[DOG_HARNESS],{{side*.19f,.84f,-.40f},{side*.25f,.63f,-.38f},{side*.16f,.46f,-.35f}},.026f,{.35f,.36f,.32f},10);
+        source[DOG_HARNESS].addRoundedBox({side*.253f,.72f,-.26f},{.025f,.07f,.09f},.008f,{.70f,.72f,.68f},2);
+        tube(source[DOG_BODY],{{side*.12f,.88f,.27f},{side*.21f,.77f,.34f},{side*.18f,.54f,.38f}},.045f,saddle,10);
+    }
+    source[DOG_HARNESS].addRoundedBox({0,.93f,-.17f},{.13f,.09f,.15f},.018f,{.12f,.14f,.13f},3);
     loft(source[DOG_HEAD],{{-.10f,.12f,.19f},{0,.18f,.24f},{.17f,.15f,.18f},{.22f,.08f,.11f}},fur,24);
     source[DOG_HEAD].addRoundedBox({0,-.025f,-.24f},{.21f,.17f,.34f},.065f,fur,3);
     source[DOG_HEAD].addRoundedBox({0,-.015f,-.405f},{.16f,.10f,.075f},.025f,dark,3);
     for(int side:{-1,1}){
         loft(source[DOG_HEAD],{{.11f,.07f,.085f,side*.12f,.015f},{.24f,.065f,.055f,side*.13f,.02f},{.42f,.008f,.008f,side*.14f,.01f}},saddle,12);
-        source[DOG_HEAD].addSphere({side*.132f,.10f,-.16f},{.025f,.024f,.018f},gold,10,6);
+        source[DOG_HEAD].addSphere({side*.132f,.10f,-.16f},{.025f,.024f,.018f},dark,10,6);
+        source[DOG_HEAD].addSphere({side*.142f,.105f,-.17f},{.012f,.011f,.009f},{.38f,.23f,.07f},10,6);
+        tube(source[DOG_HEAD],{{side*.075f,-.09f,-.36f},{side*.105f,-.08f,-.22f},{side*.12f,-.06f,-.13f}},.008f,dark,8);
     }
-    loft(source[DOG_LEG],{{-.60f,.045f,.085f,0,-.04f},{-.52f,.05f,.07f},{-.30f,.055f,.065f,0,.045f},{0,.09f,.095f}},fur,14);
+    loft(source[DOG_LEG],{{-.30f,.055f,.065f,0,.035f},{-.16f,.075f,.080f},{0,.09f,.095f}},fur,16);
+    loft(source[DOG_LOWER],{{-.27f,.038f,.05f,0,-.025f},{-.10f,.042f,.052f},{0,.055f,.065f}},fur,14);
+    source[DOG_PAW].addRoundedBox({0,-.025f,-.045f},{.105f,.09f,.17f},.035f,fur,3);
+    for(int toe=-1;toe<=1;toe++)source[DOG_PAW].addRoundedBox({toe*.03f,-.02f,-.123f},{.018f,.027f,.03f},.008f,dark,2);
     tube(source[DOG_TAIL],{{0,0,0},{0,.06f,.18f},{0,.02f,.40f},{0,-.13f,.58f}},.045f,saddle,10);
     for(int p:{COOKIE_BODY,COOKIE_HEAD,COOKIE_ARM,COOKIE_LEG})uvTile(source[p],0);
     for(int p:{SANTA_COAT,SANTA_HAT,SANTA_ARMS,SANTA_LEG})uvTile(source[p],1);
@@ -300,14 +311,21 @@ void christmasCookieGunHands(Shader& s,int gun,float t,float speed,float reload,
     const Mat4 support=base*Mat4::translation({-.10f-.025f*lift,-.22f-.22f*lift,-.23f+.26f*lift})*Mat4::rotationX(-1.16f+lift*.65f)*Mat4::rotationZ(.2f)*Mat4::scaling({.55f,.64f,.65f});
     emit(s,COOKIE_ARM,trigger,false);emit(s,COOKIE_ARM,support,false);s.set1i("uUseTex",0);
 }
-void christmasDogModel(Shader& s,const Mat4& base,float age,bool airborne,bool shadow){
-    init();if(!uploaded)return;
-    const float phase=age*18,bob=airborne?0:std::sin(phase*2)*.035f;
+void christmasDogModel(Shader& s,const Mat4& base,float age,bool airborne,bool shadow,float stride,bool tactical){
+    init();if(!uploaded)return;stride=clampf(stride,0,1);
+    const float phase=age*18,bob=airborne?0:std::sin(phase*2)*.022f*stride;
     const Mat4 root=base*Mat4::translation({0,bob,0});
     emit(s,DOG_BODY,root,shadow);
+    if(!shadow)s.set3f("uBaseColor",tactical?.45f:.90f,tactical?.58f:.10f,tactical?.42f:.09f);
+    emit(s,DOG_HARNESS,root,shadow);
+    if(!shadow)s.set3f("uBaseColor",1,1,1);
     emit(s,DOG_HEAD,root*Mat4::translation({0,1.10f,-.53f})*Mat4::rotationX(airborne?.13f:std::sin(phase)*.03f),shadow);
-    for(int leg=0;leg<4;++leg){const float swing=airborne?.50f:std::sin(phase+(leg==0||leg==3?0:PI))*.65f;
-        emit(s,DOG_LEG,root*Mat4::translation({leg%2?.17f:-.17f,.59f,leg<2?-.34f:.35f})*Mat4::rotationX(swing),shadow);
+    for(int leg=0;leg<4;++leg){const float swing=airborne?.50f:std::sin(phase+(leg==0||leg==3?0:PI))*.60f*stride;
+        const Mat4 hip=root*Mat4::translation({leg%2?.17f:-.17f,.59f,leg<2?-.34f:.35f})*Mat4::rotationX(swing);
+        const float knee=airborne?.6f:std::max(0.f,-swing)*1.3f;
+        const Mat4 shin=hip*Mat4::translation({0,-.30f,.035f})*Mat4::rotationX(knee);
+        emit(s,DOG_LEG,hip,shadow);emit(s,DOG_LOWER,shin,shadow);
+        emit(s,DOG_PAW,shin*Mat4::translation({0,-.27f,-.025f})*Mat4::rotationX(-swing-knee),shadow);
     }
     emit(s,DOG_TAIL,root*Mat4::translation({0,.70f,.47f})*Mat4::rotationY(std::sin(age*9)*.25f),shadow);
     if(!shadow)s.set1i("uUseTex",0);
