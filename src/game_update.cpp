@@ -32,6 +32,8 @@ static bool disguiseBlocksCombat(const HuntState& hunt,int id) {
 }
 
 void Game::resetGame() {
+    deadPause=false;
+    msUi.open=false;
     sentryRuntime=SentryRuntime();
     pveBalance=pve::State();
     runProgress=RunProgress();
@@ -142,6 +144,12 @@ void Game::applyDifficulty() {
 }
 
 void Game::deploy() {
+    if (gameMode == MODE_DEATHMATCH && pvpSel == PVP_INFECTION && (!net.active() || net.isHost())) {
+        netMode = 1;
+        pvpBotCount = 0;
+        if (!infectionMapSupported(mapIndex)) mapIndex = MAP_NIGHT;
+        if (net.isHost() && (net.coop() || net.netMap() != mapIndex)) { menuSetRole(1); if (!net.isHost()) return; }
+    }
     if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_TRAIN&&(!net.active()||net.isHost())){
         netMode=1;mapIndex=trainMapId();
         if(net.isHost()&&(net.coop()||net.netMap()!=mapIndex)){menuSetRole(1);if(!net.isHost())return;}
@@ -306,7 +314,7 @@ void Game::update(float dt) {
     if(net.status()==NET_LOST||net.status()==NET_FAILED) {
         if(demo)christmasLifecycleProbe(*this,dt);
         if(net.status()==NET_LOST){net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;}netHandleEvents();}
-        if(state==ST_PAUSE)updatePause(dt);else if(state==ST_MENU)updateMenu(dt);
+        if(pauseMenuOpen())updatePause(dt);else if(state==ST_MENU)updateMenu(dt);
         clearGameplayInput();
         return;
     }
@@ -346,6 +354,12 @@ void Game::update(float dt) {
         static int s_mode = -99, s_wave = 0; static bool s_clear = false; static float s_int = -1.0f;
         int m; float ti = 0.0f;
         if (state == ST_MENU) m = 0;
+        else if (infectionOn()) {
+            if (pvpm.infection.phase == INFECTION_ACTIVE && gameTime >= infectionOutbreakAudioAt) {
+                m = MUSIC_INFECTION;
+                ti = pvpm.infection.last > 0 ? 0.f : 1.f;
+            } else m = MUSIC_OFF;
+        }
         else if (christmasOn()) m = MUSIC_OFF;
         else if (gameMode == MODE_EXTRACTION) {
             float danger = 0;
@@ -399,11 +413,12 @@ void Game::update(float dt) {
     }
     if (state == ST_PAUSE) {
         updatePause(dt);
+        if(state==ST_MENU)return;
         if(net.handoffBusy()){clearGameplayInput();return;}
         if (net.active()) {
             // Opening the pause menu cannot anchor a live Riot player against
             // a blast. Resolve its existing airborne velocity without input.
-            if(rocketArenaOn()&&(!player.onGround||player.vel.x*player.vel.x+player.vel.z*player.vel.z>.1f||rocketRiotEventActive(RIOT_EVENT_BOUNCY_WORLD)||rocketRiotEventActive(RIOT_EVENT_EARTHQUAKE))){clearGameplayInput();updatePlayer(dt);}
+            if(state==ST_PAUSE&&rocketArenaOn()&&(!player.onGround||player.vel.x*player.vel.x+player.vel.z*player.vel.z>.1f||rocketRiotEventActive(RIOT_EVENT_BOUNCY_WORLD)||rocketRiotEventActive(RIOT_EVENT_EARTHQUAKE))){clearGameplayInput();updatePlayer(dt);}
             netPushLocal();
             net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;}
             netHandleEvents();updateGrenades(dt);flashBlind=std::max(0.0f,flashBlind-dt);updateFX(dt);updateTimers(dt);
@@ -420,7 +435,7 @@ void Game::update(float dt) {
             player.pitch = lerpf(player.pitch, -0.55f, std::min(1.0f, dt * 2.0f));
         }
         player.landDip = lerpf(player.landDip, 0.0f, dt * 2.0f);
-        if(!deathLoadoutOpen) { if(huntOn())huntSpectate(dt);else if(gameMode==MODE_EXTRACTION)extractionLifeCamera(dt);else progDeadUpdate(dt); }      // killcam / spectate / free cam camera (prog_game.cpp)
+        if(!deathLoadoutOpen&&!deadPause) { if(huntOn())huntSpectate(dt);else if(gameMode==MODE_EXTRACTION)extractionLifeCamera(dt);else if(!infectionOn())progDeadUpdate(dt); }      // killcam / spectate / free cam camera (prog_game.cpp)
         updateFX(dt);
         if (net.active()) {   // keep syncing while dead: otherwise a dead host freezes every client's world
             netPushLocal();
@@ -436,6 +451,7 @@ void Game::update(float dt) {
         updateEnemies(dt);
         updateTimers(dt);
         if(state!=ST_DEAD) { deathLoadoutOpen=false;armoryFocusLost();return; }
+        if(deadPause) { updatePause(dt); return; }
         bool loadoutClick=false;
         POINT cursor;
         if(!deathLoadoutOpen&&pressed[VK_LBUTTON]&&hwnd&&GetCursorPos(&cursor)&&ScreenToClient(hwnd,&cursor)) {
@@ -497,7 +513,7 @@ void Game::update(float dt) {
 
     fovNow = currentFov();      // already smoothed in updateAds so zoom stays in sync with the gun
 
-    if (gameMode!=MODE_EXTRACTION && (!net.active() || net.isHost())) {
+    if (gameMode!=MODE_EXTRACTION && !infectionOn() && (!net.active() || net.isHost())) {
         supplyTimer -= dt;
         if (supplyTimer <= 0.0f) {
             spawnSupplyDrop();
@@ -583,26 +599,48 @@ void Game::updatePlayer(float dt) {
     // wider corners, so returning to human cannot strand the player in a wall.
     const float PR = disguised?.53f:.36f;
     const float HULL_STAND = 1.80f, HULL_CROUCH = 1.25f;     // collision hull heights
+    float ix = float(actDown(ACT_RIGHT))-float(actDown(ACT_LEFT));
+    float iz = float(actDown(ACT_FORWARD))-float(actDown(ACT_BACK));
+    // Reverse only movement intent during Riot's shared event.
+    if(rocketRiotEventActive(RIOT_EVENT_REVERSE_CONTROLS)){ix=-ix;iz=-iz;}
+    if(wpnMenuOpen)ix=iz=0;
+    if(gameMode==MODE_EXTRACTION)player.rootT=std::max(0.f,exLife.slots[extractionLocalId()].recovery);
+    if(player.rootT>0){ix=iz=0;player.vel.x=player.vel.z=0;}
+    const bool sprintIn=inputToggled(g_set.sprintToggle,sprintLatch,actDown(ACT_SPRINT),actPressed(ACT_SPRINT));
+    const bool jump=actDown(ACT_JUMP);
     player.slideCooldown=std::max(0.f,player.slideCooldown-dt);
     player.slideT=std::max(0.f,player.slideT-dt);
+    player.slideBuffer=std::max(0.f,player.slideBuffer-dt);
     const float flatSpeed=length(Vec3(player.vel.x,0,player.vel.z));
     const bool slideAllowed=state==ST_PLAY&&player.health>0&&player.onGround&&!huntOn()&&!disguised&&
         !(huntPlayer&&huntPlayer->status==HUNT_DOWNED)&&!player.launch.active&&
-        player.rootT<=0&&player.mantleT<=0&&trav.onLadder<0&&!trav.waterAt(player.pos)&&!antiAirHandsBusy();
+        player.rootT<=0&&player.mantleT<=0&&trav.onLadder<0&&!trav.waterAt(player.pos)&&!antiAirHandsBusy()&&!wpnMenuOpen&&!jump;
     // host stamina rule (match settings): none = always empty, infinite = always full, else a tank of that percent
     if(christmasOn())player.stamina=1;
     else if(matchApplied.staminaNone()){player.stamina=0;player.staminaDelay=1.f;}
     else if(matchApplied.staminaInfinite())player.stamina=1;
     const float staminaScale=matchApplied.staminaScale();
     const float slideCost=std::min(1.f,.12f*staminaScale);
-    if(!slideAllowed||flatSpeed<2.8f||actPressed(ACT_JUMP))player.slideT=0;
-    else if(actPressed(ACT_SLIDE)&&player.slideCooldown<=0&&flatSpeed>=4.8f&&player.stamina>=slideCost&&!matchApplied.staminaNone()&&
-            (player.sprinting||actDown(ACT_SPRINT)||sprintLatch)) {
-        player.slideT=.72f;player.slideCooldown=1.25f;
-        player.stamina=std::max(0.f,player.stamina-slideCost);player.staminaDelay=1.f;
+    if(!slideAllowed||flatSpeed<2.6f)player.slideT=0;
+    const bool canBufferSlide=slideAllowed&&iz>.1f&&!aiming&&!matchApplied.staminaNone();
+    if(!canBufferSlide)player.slideBuffer=0;
+    else if(actPressed(ACT_SLIDE)&&!player.crouched&&player.slideCooldown<=0)player.slideBuffer=.22f;
+    if(player.slideBuffer>0&&sprintIn&&flatSpeed>=4.5f&&player.stamina>=slideCost) {
+        player.slideT=.70f;
+        player.slideCooldown=1.15f;
+        player.slideBuffer=0;
+        player.stamina=std::max(0.f,player.stamina-slideCost);
+        player.staminaDelay=1.f;
     }
     player.slidePose+=(float(player.slideT>0)-player.slidePose)*(1-std::exp(-16.f*dt));
-    bool wantCrouch = inputToggled(g_set.crouchToggle, crouchLatch, actDown(ACT_CROUCH), actPressed(ACT_CROUCH));   // C12: hold or toggle
+    // The default C binding also serves as a legacy crouch alias. Keep it
+    // from dropping the player to crouch speed while a sprint slide builds.
+    const int crouchKey=g_set.key[ACT_CROUCH];
+    const bool slideOwnsAlias=g_set.key[ACT_SLIDE]==settingsAltKey(ACT_CROUCH)&&
+        ((canBufferSlide&&sprintIn)||player.slideT>0);
+    const bool crouchDown=slideOwnsAlias?keys[crouchKey]:actDown(ACT_CROUCH);
+    const bool crouchPressed=slideOwnsAlias?pressed[crouchKey]:actPressed(ACT_CROUCH);
+    bool wantCrouch=inputToggled(g_set.crouchToggle,crouchLatch,crouchDown,crouchPressed);
     if(player.slideT>0)wantCrouch=true;
     if (!wantCrouch && player.crouched) {
         // only stand up when there is headroom for the standing hull
@@ -627,30 +665,15 @@ void Game::updatePlayer(float dt) {
         if (std::fabs(player.eyeTarget - player.eye) < 0.0005f && std::fabs(player.eyeV) < 0.01f) { player.eye = player.eyeTarget; player.eyeV = 0.0f; }
     }
 
-    float ix = 0, iz = 0;
-    if (actDown(ACT_FORWARD)) iz += 1.0f;
-    if (actDown(ACT_BACK)) iz -= 1.0f;
-    if (actDown(ACT_RIGHT)) ix += 1.0f;
-    if (actDown(ACT_LEFT)) ix -= 1.0f;
-    // Reverse only movement intent: looking, aiming, menus and action bindings
-    // retain their ordinary meanings for the entire shared event.
-    if(rocketRiotEventActive(RIOT_EVENT_REVERSE_CONTROLS)){ix=-ix;iz=-iz;}
-    if(wpnMenuOpen)ix=iz=0;
-    // Extraction owns its recovery clock and skips the zombie-special timer
-    // update. Keeping the previous maximum made one revive root permanent.
-    if(gameMode==MODE_EXTRACTION)player.rootT=std::max(0.f,exLife.slots[extractionLocalId()].recovery);
-    if (player.rootT > 0.0f) { ix = iz = 0; player.vel.x = player.vel.z = 0; }   // anchor root: can still look and shoot
-
     Vec3 fwd(-std::sin(player.yaw), 0, -std::cos(player.yaw));
     Vec3 right(std::cos(player.yaw), 0, -std::sin(player.yaw));
     Vec3 wish = fwd * iz + right * ix;
     if (length2(wish) > 1.0f) wish = normalize(wish);
 
-    bool sprintIn = inputToggled(g_set.sprintToggle, sprintLatch, actDown(ACT_SPRINT), actPressed(ACT_SPRINT));   // C12
     if (g_set.sprintToggle && (iz <= 0.1f && player.onGround && length2(Vec3(player.vel.x, 0, player.vel.z)) < 0.25f && sprintAge > 0.25f)) sprintLatch = false;   // stopped: the latch ends (a press while standing waits for forward)
     sprintAge = sprintLatch ? (iz > 0.1f ? sprintAge + dt : sprintAge) : 0.0f;
     bool wantSprint = sprintIn && !antiAirHandsBusy() && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f && player.rootT <= 0.0f;
-    if (g_set.sprintToggle && (aiming || wantCrouch || player.stamina <= 0.04f)) sprintLatch = false;
+    if (g_set.sprintToggle && (aiming || (wantCrouch&&player.slideT<=0) || player.stamina <= 0.04f)) sprintLatch = false;
     player.sprinting = wantSprint && length2(wish) > 0.01f;
 
     if (player.sprinting) {
@@ -676,6 +699,10 @@ void Game::updatePlayer(float dt) {
     const float weaponMove = weaponMovementMul(weapons[curWeapon], curWeapon);
     maxSpeed *= antiAirHandsBusy() ? .8f : weaponMove;
     if(huntOn())maxSpeed*=huntMoveScale(pvpLocalId());
+    if (infectionOn()) {
+        maxSpeed *= pvpm.infectionSpeed(pvpLocalId());
+        if (infectionInfected(pvpLocalId()) && meleeTimer > 0) maxSpeed *= meleeStruck ? .84f : .68f;
+    }
     if(christmasOn())maxSpeed*=christmas.moveScale(pvpLocalId());
     maxSpeed *= pvpm.evolutionRushScale(pvpLocalId());
     const float riotSpeed=rocketRiotMoveScale();
@@ -739,7 +766,7 @@ void Game::updatePlayer(float dt) {
         audio.play(SND_JUMP,.30f,0,1.1f);
     }
     // jump (before friction so chained hops keep their speed, like Source)
-    if (actDown(ACT_JUMP) && player.onGround && player.rootT <= 0.0f) {
+    if (jump && player.onGround && player.rootT <= 0.0f) {
         float hs = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
         float cap = std::max(maxSpeed, 5.3f) * 1.12f;   // take-off speed cap (anti-bhop runaway)
         if (hs > cap) { player.vel.x *= cap / hs; player.vel.z *= cap / hs; }
@@ -759,10 +786,18 @@ void Game::updatePlayer(float dt) {
         if (spd < 0.05f) {
             player.vel.x = player.vel.z = 0;
         } else {
-            float drop = std::max(spd, STOP_SPEED) * (player.slideT>0?2.2f:FRICTION) * dt;
-            float ns = std::max(0.0f, spd - drop) / spd;
-            player.vel.x *= ns;
-            player.vel.z *= ns;
+            const float drop = std::max(spd, STOP_SPEED) * (player.slideT>0?1.45f:FRICTION) * dt;
+            const float speed=std::max(0.f,spd-drop);
+            if(player.slideT>0) {
+                Vec3 direction=Vec3(player.vel.x,0,player.vel.z)/spd;
+                if(dot(direction,wishDir)>0)
+                    direction=normalize(lerp(direction,wishDir,std::min(.10f,1.5f*dt)));
+                player.vel.x=direction.x*speed;
+                player.vel.z=direction.z*speed;
+            } else {
+                player.vel.x*=speed/spd;
+                player.vel.z*=speed/spd;
+            }
         }
         float cur = player.vel.x * wishDir.x + player.vel.z * wishDir.z;
         float add = wishSpeed - cur;
@@ -846,6 +881,8 @@ void Game::updatePlayer(float dt) {
         player.pos.y = newY;
     }
     }
+    if(player.slideT>0&&(!player.onGround||player.vel.x*player.vel.x+player.vel.z*player.vel.z<2.6f*2.6f))
+        player.slideT=0;
     if(player.health<=0)break;
     }
     player.camStep *= std::exp(-14.0f * dt);
@@ -908,6 +945,7 @@ void Game::updateLocomotion(float dt) {
 }
 
 void Game::updateWeapons(float dt) {
+    if (infectionOn()) infectionFieldInput();
     if(christmasOn()&&!christmasSanta()){
         const auto* cp=christmas.find(pvpLocalId());
         const bool usable=cp&&cp->connected&&cp->status==CHRISTMAS_ALIVE&&cp->cookieGun>0&&
@@ -959,6 +997,23 @@ void Game::updateWeapons(float dt) {
         // A live prop uses held RMB to turn; it still cannot aim or fire.
         if(!huntCanAct(pvpLocalId())||!huntPlayerDisguised(hunt,pvpLocalId()))mouseDown[1]=false;
         vmFlash=muzzleLightT=0;updateAds(dt);updateViewmodel(dt);return;
+    }
+    if (infectionOn() && (!infectionCanFight() || infectionInfected(pvpLocalId()))) {
+        aiming = adsLatch = false;
+        adsT = scopeFade = 0;
+        if (infectionCanFight()) {
+            if (mousePressed[0] || actPressed(ACT_KNIFE)) melee();
+            if (meleeTimer > 0) {
+                meleeTimer = std::max(0.f, meleeTimer - dt);
+                if (!meleeStruck && meleeDur - meleeTimer >= infectionConfig().clawWindup) {
+                    meleeStruck = true;
+                    audio.play(SND_KNIFE, .55f, 0, .82f);
+                    meleeStrike();
+                }
+            }
+        }
+        updateViewmodel(dt);
+        return;
     }
     if (!pvpEvolutionAllowedWeapon(curWeapon)) {
         if(rocketArenaOn()){rocketRiotLoadout();}
@@ -1024,9 +1079,6 @@ void Game::updateWeapons(float dt) {
         if (katanaChainT <= 0.0f) katanaChain = 0;      // combo window closed: the next swing is a cold slash
     }
 
-    // starting a sprint cancels the reload (ammo untouched unless it was already committed)
-    if (player.sprinting && !vm.prevSprinting && w.reloading && !w.rl.dbgFrozen) {if(huntOn())huntWeaponIntent(2,curWeapon);reloadCancel(w);}
-    vm.prevSprinting = player.sprinting;
 
     if (w.reloading) {const int mag=w.mag,reserve=w.reserve;handleReloadEvents(reloadAdvance(w, curWeapon, dt * modesReloadMul()));if(huntOn()){w.mag=mag;w.reserve=reserve;}}
     else if (w.rl.phase != RP_NONE) reloadCancel(w);
@@ -1071,10 +1123,10 @@ void Game::updateWeapons(float dt) {
     if(!waveSupport.open) {
     if (actPressed(ACT_RELOAD)) startReload();          // ignored while a reload is running / mag full / no reserve
     updateGrenadeInput(dt);                              // G hold = cook / aim, release = throw; Y = gadget type
-    if(!rocketArenaOn())updateKnifeInput(dt);              // Rocket Riot has only the launcher.
+    if(!rocketArenaOn()&&!infectionOn())updateKnifeInput(dt);              // Rocket Riot has only the launcher.
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy())return; // Linking takes the hands before same-frame weapon actions.
     if (actPressed(ACT_KNIFE)) {
-        if (armoryMelee == 1 && curWeapon != 4 && !worldWarOn() && !pvpEvolutionOn() && gameMode != MODE_EXTRACTION) switchWeapon(4);
+        if (armoryMelee == 1 && curWeapon != 4 && !infectionOn() && !worldWarOn() && !pvpEvolutionOn() && gameMode != MODE_EXTRACTION) switchWeapon(4);
         else melee();
     }
     if (actPressed(ACT_INSPECT) && state == ST_PLAY && !wpnMenuOpen && !w.reloading && !aiming && !player.sprinting && vm.inspectT <= 0.0f &&
@@ -1112,7 +1164,7 @@ void Game::updateWeapons(float dt) {
     // AUTO RELOAD: an empty magazine with ammo in reserve starts a reload 0.25 s later, once per empty event
     {
         bool can = g_set.autoReload && vm.dbgReload < 0.0f && (cdef.kind == 0 || cdef.kind == 2) && cdef.magSize > 0 && cw.mag <= 0 && cw.reserve > 0 &&
-                   !cw.reloading && cw.switchTimer <= 0.0f && throwTimer <= 0.0f && meleeTimer <= 0.0f && !player.sprinting && state == ST_PLAY;
+                   !cw.reloading && cw.switchTimer <= 0.0f && throwTimer <= 0.0f && meleeTimer <= 0.0f && state == ST_PLAY;
         if (can) {
             cw.emptyT += dt;
             if (cw.emptyT >= 0.25f) { cw.emptyT = 0.0f; startReload(); }
@@ -1198,6 +1250,7 @@ void Game::updateWeaponMenu(float dt) {
 }
 
 void Game::tryFire() {
+    if (infectionOn() && (!infectionCanFight() || infectionInfected(pvpLocalId()) || !infectionWeaponAllowed(curWeapon))) return;
     if(christmasOn()&&!christmasCanFire())return;
     if(knockoutOn()&&knockoutWaiting())return;
     if(rocketArenaOn()&&(curWeapon!=RIOT_WEAPON||pvpm.over))return;
@@ -1476,11 +1529,10 @@ void Game::tryFire() {
     if (isPumpWeapon(curWeapon)) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
 
     if(mounted)dshkShot();
-    else if (rocketArenaOn() || !matchApplied.infiniteAmmo) w.mag--;
+    else if (rocketArenaOn() || infectionOn() || !matchApplied.infiniteAmmo) w.mag--;
     w.cooldown = weaponShotCooldown(w,curWeapon,def.rpm * (mounted ? 1.0f : upgRpmMul(curWeapon)));
     if(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)w.cooldown=christmas.stage==CHRISTMAS_SIEGE?.25f:.42f;
-    // Match the accelerated reload, including a sprint-cancel after the round
-    // commits. A locally accepted follow-up must also pass host rate limits.
+    // Match the accelerated reload so local follow-ups pass host rate limits.
     if(rocketArenaOn())w.cooldown=rocketRiotFireInterval();
     vmKick = 1.0f;
     vmFlash = supp ? 0.0f : 0.055f;
@@ -1567,7 +1619,7 @@ void Game::grenadeThrowInit(Vec3& pos, Vec3& vel) const {
 }
 
 int Game::grenadeCount(int type) const {
-    if(rocketArenaOn()||christmasOn())return 0;
+    if(rocketArenaOn()||christmasOn()||infectionOn())return 0;
     if(knifeModeOn())return 0;                           // knife duel: blades only
     if(worldWarOn()&&(type==GT_DRONE||type==GT_FLASH))return 0;
     if(pvpEvolutionOn()&&type!=GT_DRONE&&type!=GT_DECOY)return 0;
@@ -1599,7 +1651,7 @@ void Game::cycleGrenadeType() {
 }
 
 void Game::throwGrenade() {
-    if(rocketArenaOn()||christmasOn())return;
+    if(rocketArenaOn()||christmasOn()||infectionOn())return;
     if(knifeModeOn()||knifeBusy())return;
     if(huntOn()&&(!huntCanAct(pvpLocalId())||grenadeType>GT_SMOKE||disguiseBlocksCombat(hunt,pvpLocalId())))return;
     if (meleeTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
@@ -1649,7 +1701,7 @@ void Game::throwGrenade() {
 
 // G: hold = pin out (frag cooks), release = throw. A tap that begins and ends inside one frame throws at once.
 void Game::updateGrenadeInput(float dt) {
-    if(rocketArenaOn()||christmasOn()){cooking=false;cookT=0;return;}
+    if(rocketArenaOn()||christmasOn()||infectionOn()){cooking=false;cookT=0;return;}
     if (state != ST_PLAY) { cooking = false; cookT = 0; return; }
     const bool press = actPressed(ACT_GRENADE), down = actDown(ACT_GRENADE);
     if (actPressed(ACT_GRENADE_TYPE) && !cooking) cycleGrenadeType();
@@ -1829,6 +1881,7 @@ void Game::runActionQueue(float dt) {
 }
 
 void Game::melee() {
+    if (infectionOn() && (!infectionCanFight() || (infectionInfected(pvpLocalId()) && gameTime < infectionAttackAt))) return;
     if(rocketArenaOn()||(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire())))return;
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy()||antiAir.equipBlend>.02f)return;
     if(pvpEvolutionOn()&&curWeapon!=4)return;
@@ -1842,10 +1895,12 @@ void Game::melee() {
     // KATANA_CHAIN_WIN and the previous one connected. Whiffing or waiting resets the chain.
     const int stage0 = katana0 ? clampInt(katanaChain, 0, 2) : 3;
     meleeStage = stage0;
-    meleeDur = (katana0 && stage0 > 0) ? 0.34f : 0.50f;
+    const bool claw = infectionInfected(pvpLocalId());
+    meleeDur = claw ? infectionConfig().clawDuration : (katana0 && stage0 > 0) ? .34f : .50f;
     meleeTimer = meleeDur;
 
     meleeStruck = false;
+    if (infectionInfected(pvpLocalId())) infectionAttackAt = gameTime + infectionConfig().meleeCooldown;
     {   // B21: lunge + aim assist. A target inside a 10 degree cone pulls the swing onto it and the player steps toward it.
         // Reach, damage and timings are untouched (katana numbers stay): the step just brings the target into the existing reach.
         const float reach0 = katana0 ? (stage0 == 1 ? 3.9f : 3.3f) : 2.7f;
@@ -1874,10 +1929,11 @@ void Game::melee() {
         }
     }
     vm.knifeSlash = !vm.knifeSlash;         // alternate straight stab / diagonal slash (commando knife viewmodel)
-    if (audio.ready()) audio.play(SND_KNIFE, 0.45f, 0.0f, 1.15f);
+    if (audio.ready()) audio.play(claw ? SND_ZOMBIE_GROWL : SND_KNIFE, .45f, 0, claw ? 1.34f : 1.15f);
 }
 
 void Game::meleeStrike() {
+    if (infectionOn() && !infectionCanFight()) return;
     if(rocketArenaOn()||(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire())))return;
     if(huntOn()){if(huntCanAct(pvpLocalId())&&!disguiseBlocksCombat(hunt,pvpLocalId()))huntWeaponIntent(4,curWeapon);return;}
     if (player.health <= 0 || state != ST_PLAY) return;
@@ -1888,7 +1944,7 @@ void Game::meleeStrike() {
     const float reach = katana ? (stage == 1 ? 3.9f : 3.3f) : 2.7f;
     const float dmgMul = katana ? (stage == 0 ? 1.0f : (stage == 1 ? 320.0f / 240.0f : 2.0f)) : 1.0f;
     const float baseDmg = katana ? 85.0f : 55.0f;
-    const float halfCos = std::cos(deg2rad(stage == 2 ? 65.0f : 55.0f));
+    const float halfCos = std::cos(deg2rad(infectionInfected(pvpLocalId()) ? 44.f : stage == 2 ? 65.f : 55.f));
 
     float dogHit;if(katana&&evoDogsShot(ro,f,reach,4,++sentryRuntime.request,0,dogHit)){katanaChain=0;return;}
     struct Hit { int idx; float dist; };
@@ -2592,11 +2648,23 @@ void Game::killPlayer() {
     netDeaths++;
     progDeath();
     hudFxPlayerDied(trav.takeCause());     // kill feed line + streak reset ("FELL" from a kill volume, else empty)
-    player.deathTimer = 0;
-    state = ST_DEAD;
-    captureMouse(false);
+    enterDeadState();
     audio.play(SND_HURT, 0.9f);
     logLine("Player killed on wave %d, score %d", wave, score);
+}
+
+void Game::enterDeadState() {
+    deadPause=state==ST_PAUSE&&net.active()&&gameMode!=MODE_EXTRACTION;
+    player.deathTimer=0;
+    state=ST_DEAD;
+    captureMouse(false);
+    if(deadPause)clearGameplayInput();
+}
+
+void Game::leaveDeadState(bool grabMouse) {
+    state=deadPause?ST_PAUSE:ST_PLAY;
+    deadPause=false;
+    captureMouse(grabMouse&&state==ST_PLAY);
 }
 
 // squared distance between segments p1-q1 and p2-q2 (launcher swept hit test)
@@ -2802,16 +2870,22 @@ void Game::updatePickups(float dt) {
         if(pvpOn()&&p.life<=0)continue;
         if ((p.granted && state == ST_PLAY) || (length(player.pos - p.pos) < 1.5f && state == ST_PLAY && !(p.type == 3 && player.armor >= (pvpOn()?pvpMaxArmor(pvpLocalId()):ARMOR_MAX) - 0.5f) && pickupNetGate(p))) {
             if(pvpOn()&&(!net.active()||net.isHost())&&!pvpPickupVitals(pvpLocalId(),p.type,p.armor))continue;
+            if (infectionOn() && net.isHost()) {
+                if (p.infectionDrop) infectionDropCollected(pvpLocalId());
+                infectionCacheCollected(p.infectionCacheSite);
+            }
             if (p.type == 3) {
                 if(!pvpOn())player.armor = std::min(ARMOR_MAX, player.armor + p.armor);
             } else if (p.type == 0) {
                 for (int i = 0; i < WEAPON_COUNT; i++)
-                    weapons[i].reserve = std::min(weaponMaxReserve(weapons[i], i), weapons[i].reserve + weaponMagSize(weapons[i], i) * 3);
+                    if (!infectionOn() || infectionWeaponAllowed(i))
+                        weapons[i].reserve = std::min(weaponMaxReserve(weapons[i], i), weapons[i].reserve + weaponMagSize(weapons[i], i) * (infectionOn() ? 2 : 3));
             } else if (p.type == 1) {
                 if(!pvpOn())player.health = std::min(100.0f, player.health + 35.0f);
             } else {
                 for (int i = 0; i < WEAPON_COUNT; i++)
-                    weapons[i].reserve = std::min(weaponMaxReserve(weapons[i], i), weapons[i].reserve + WEAPONS[i].startReserve / 2);
+                    if (!infectionOn() || infectionWeaponAllowed(i))
+                        weapons[i].reserve = std::min(weaponMaxReserve(weapons[i], i), weapons[i].reserve + WEAPONS[i].startReserve / 2);
                 if(!pvpOn()) {
                     player.health = std::min(100.0f, player.health + 25.0f);
                     if (p.armor > 0.0f) player.armor = std::min(ARMOR_MAX, player.armor + p.armor);
@@ -2994,7 +3068,12 @@ void Game::updateTimers(float dt) {
     for (auto& d : dmgInds) d.t -= dt;
     dmgInds.erase(std::remove_if(dmgInds.begin(), dmgInds.end(), [](const DamageInd& d) { return d.t <= 0; }), dmgInds.end());
 
-    if (audio.ready()) audio.setAmbientVolume(state == ST_PLAY ? 0.12f : 0.075f);
+    if (audio.ready()) {
+        float ambientGain = state == ST_PLAY ? .12f : .075f;
+        if (infectionOn() && pvpm.infection.phase == INFECTION_ACTIVE)
+            ambientGain = gameTime < infectionOutbreakAudioAt ? 0.f : .06f;
+        audio.setAmbientVolume(ambientGain);
+    }
 }
 
 Vec3 Game::cameraPos() const {
@@ -3055,7 +3134,8 @@ void Game::updatePointLights() {
     pointCount = 0;
     static const bool unlimited=getenv("MW4_NOLIGHTCAPS")!=nullptr;
     const int caps[]={2,4,6,12};
-    const float blackout=rocketRiotBlackoutBlend();
+    const bool infectionBlackout = infectionOn() && pvpm.infection.event == INFECTION_BLACKOUT;
+    const float blackout = infectionBlackout ? .85f : rocketRiotBlackoutBlend();
     const int budget=unlimited?12:blackout>0?std::max(4,caps[clampInt(gfxQuality,0,3)]):caps[clampInt(gfxQuality,0,3)];
     auto add = [&](const Vec3& p, const Vec3& c, float radius) {
         if (pointCount >= budget) return;
@@ -3068,6 +3148,24 @@ void Game::updatePointLights() {
         pointColor[i * 3 + 1] = c.y;
         pointColor[i * 3 + 2] = c.z;
     };
+    if (infectionOn()) {
+        const Vec3 eye = cameraPos();
+        int count;
+        const auto* routes = infectionRoutes(mapIndex, count);
+        const int powered = pvpm.infection.breakerSite;
+        if (powered >= 0 && powered < count && pvpm.t < pvpm.infection.breakerUntil) {
+            const Vec3 source = routes[powered].pickup + Vec3(0,2.1f,0);
+            if (length2(source-eye)<19.f*19.f && lineOfSight(eye,source))
+                add(source,Vec3(3.4f,2.85f,1.72f),11.f);
+        }
+        int nearest = -1;
+        float dist = 12.f*12.f;
+        for (int i = 0; i < count; ++i) {
+            const float d = length2(routes[i].light-eye);
+            if (d < dist && lineOfSight(eye,routes[i].light)) { nearest = i; dist = d; }
+        }
+        if (nearest >= 0) add(routes[nearest].light, Vec3(1.18f,.72f,.26f) * (infectionBlackout ? .50f : .90f), 5.f);
+    }
     // During blackout the static power is out. Reserve the small light budget
     // for nearby visible blasts, even on the day map's cheapest preset. Rank
     // by influence rather than FIFO so a distant fireball cannot hide a local
@@ -3124,6 +3222,7 @@ void Game::updatePointLights() {
 }
 
 void Game::toggleFlashlight() {
+    if (infectionInfected(pvpLocalId())) return;
     flashOn = !flashOn;
     audio.play(SND_UI_CLICK, 0.55f, flashOn ? 0.15f : -0.1f);       // battery-free: just a switch click
     addFeed(flashOn ? "FLASHLIGHT ON" : "FLASHLIGHT OFF", Vec3(1.0f, 0.92f, 0.65f));

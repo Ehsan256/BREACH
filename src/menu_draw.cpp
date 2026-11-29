@@ -16,6 +16,7 @@ int menuArtworkMap(int row,int current) {
     if(row==RID_WW2||row==500+PVP_WW2)return worldWarMapId();
     if(row==RID_HUNT||row==500+PVP_HUNT)return huntDefaultMap();
     if(row==RID_JUGGERNAUT||row==500+PVP_JUGGERNAUT)return menuJuggernautMap();
+    if (row == 500 + PVP_INFECTION) return MAP_NIGHT;
     if(row==500+PVP_CHRISTMAS)return christmasMapId();
     if(row==500+PVP_KNOCKOUT)return knockoutMapId();
     if(row==RID_ROCKET_RIOT||row==500+PVP_ROCKET_RIOT)return rocketRiotMapId();
@@ -72,6 +73,7 @@ void modeObjective(HUD& hud,int row,float x,float y,float size) {
     else if(mode==PVP_DOM) {diamond(12,24,7);diamond(24,24,7);diamond(36,24,7);}
     else if(mode==PVP_SND) {rect(15,18,20,19);line(22,18,22,12);line(22,12,30,9);line(30,9,35,12);hud.rect(x+23*u,y+24*u,4*u,7*u,amber);}
     else if(mode==PVP_KC) {line(12,12,25,12);line(25,12,29,17);line(29,17,29,33);line(29,33,12,33);line(12,33,12,12);rect(15,16,3,3);line(23,27,29,33);line(29,33,38,21);}
+    else if (mode == PVP_INFECTION) { line(7,36,15,12); line(19,40,27,8); line(31,36,40,11); }
     else if(mode==PVP_CHRISTMAS){diamond(24,17,11);line(24,3,24,44);line(6,18,42,30);line(6,30,42,18);rect(12,36,24,6);}
     else if(mode==PVP_KNOCKOUT) {diamond(24,24,13);rect(4,15,6,18);rect(38,15,6,18);line(16,24,32,24);line(24,16,24,32);}
     else if(mode==PVP_ROCKET_RIOT) {diamond(24,24,18);rect(20,13,8,20);line(20,13,24,7);line(24,7,28,13);line(20,31,16,38);line(28,31,32,38);line(24,35,24,42);}else if(mode==PVP_HP) {diamond(24,24,15);diamond(24,24,8);rect(21,21,6,6);}

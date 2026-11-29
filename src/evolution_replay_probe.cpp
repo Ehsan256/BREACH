@@ -41,7 +41,7 @@ void evoReplayNativeProbe(Game& g,float dt) {
             if(!accepted||!g.evoReplay.ready){logLine("[evo-replay-probe] FAILED actual fatal damage=%d recorded=%d",accepted?1:0,g.evoReplay.ready?1:0);g.shotFrame=g.frameNo+1;return;}
             g.evolutionVictoryT=0;g.evoReplayUpdate(0);
             const float impactAge=std::max(0.f,g.evoReplay.clip.impact-.45f)+std::min(g.evoReplay.clip.impact,.45f)/.28f;
-            g.shotFrame=g.frameNo+(int)std::ceil((impactAge+.13f)*60.f);
+            g.shotFrame=g.frameNo+(int)std::ceil((impactAge+.82f)*60.f);
             logLine("[evo-replay-probe] recorded=%d damageAccepted=1 winner=%d frames=%d impact=%.3f screenshotFrame=%d",g.evoReplay.ready?1:0,g.pvpm.winnerPlayer,(int)g.evoReplay.clip.frames.size(),g.evoReplay.clip.impact,g.shotFrame);
         }
     }else if(!reported&&g.frameNo>=g.shotFrame-1){

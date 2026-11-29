@@ -29,6 +29,7 @@ bool Game::msBotsAvailable(std::string* why) const {
     if (net.active()&&!net.isHost()) { if (why) *why = "ONLY THE HOST CAN MANAGE BOTS"; return false; }
     if(gameMode==MODE_ZOMBIE)return true;
     if (!pvpOn()) { if (why) *why = "THIS MODE HAS NO TEAM BOTS - ITS ENEMIES COME FROM THE WAVE DIRECTOR"; return false; }
+    if (infectionOn()) { if (why) *why = "INFECTION REQUIRES HUMAN PLAYERS"; return false; }
     if (huntOn()) { if (why) *why = "HUNT IS A HUMAN-ONLY MODE"; return false; }
     if (!pvpm.rules) return false;
     return true;
@@ -199,7 +200,7 @@ int Game::msBalanceBots() {
 }
 
 bool Game::msSwitchLocalTeam() {
-    if (!pvpOn() || pvpm.over || huntOn() || !pvpm.teamMode() || !matchApplied.allowTeamSwitch || (pvpm.mode==PVP_SND&&pvpm.ms.roundLive)) return false;
+    if (!pvpOn() || pvpm.over || huntOn() || infectionOn() || !pvpm.teamMode() || !matchApplied.allowTeamSwitch || (pvpm.mode==PVP_SND&&pvpm.ms.roundLive)) return false;
     auto* me = pvpm.find(pvpLocalId());
     if (!me) return false;
     const int team = me->team ? 0 : 1;
@@ -219,7 +220,7 @@ bool Game::msSwitchLocalTeam() {
 }
 
 bool Game::msSwitchPlayerTeam(int id,int team) {
-    if(!pvpOn()||!net.isHost()||pvpm.over||huntOn()||!pvpm.teamMode()||!matchApplied.allowTeamSwitch||team<0||team>1||
+    if(!pvpOn()||!net.isHost()||pvpm.over||huntOn()||infectionOn()||!pvpm.teamMode()||!matchApplied.allowTeamSwitch||team<0||team>1||
        (pvpm.mode==PVP_SND&&pvpm.ms.roundLive))return false;
     auto* p=pvpm.find(id);if(!p||!net.findById(id)||p->team==team)return false;
     auto& ms=pvpm.ms;
@@ -261,7 +262,7 @@ void Game::msApplyDraft() {
     matchApplied = d; matchDraft = d;
     if(gameMode==MODE_ZOMBIE)while(msBotCount()>botCap(d.maxPlayers,msHumanCount())&&!botRoster.empty())msRemoveBot(botRoster.back().id);
     if (pvpOn()) {
-        pvpm.friendlyFire = (knockoutOn()||christmasOn())?false:d.friendlyFire; pvpm.infiniteWarmup = d.infiniteWarmup;
+        pvpm.friendlyFire = (knockoutOn()||christmasOn()||infectionOn())?false:d.friendlyFire; pvpm.infiniteWarmup = d.infiniteWarmup;
         // Round / freeze overrides: rebuild the per-match rules copy and shift the running clock by the difference.
         const PvpRules* base = (pvpm.rules == &matchRules) ? pvpRulesForMap(mapIndex) : pvpm.rules;
         if (base && !huntOn() && (d.roundSeconds != old.roundSeconds || d.freezeSeconds != old.freezeSeconds)) {
@@ -315,7 +316,7 @@ void Game::msResetDraft() {
 
 // ---------------------------------------------------------------------------------------------------------------- actions
 bool Game::msRestartMatch() {
-    if (net.active()&&(!net.isHost()||!pvpOn())) return false;
+    if (net.active()&&(!net.isHost()||!pvpOn()||matchChange.active())) return false;
     msUi.open = false;
     if (pvpOn()) {
         const int mode = pvpm.mode;
@@ -347,6 +348,7 @@ bool Game::msEndMatch() {
 
 bool Game::msChangeMap(int map) {
     if ((net.active()&&(!net.isHost()||!pvpOn())) || map < 0 || map >= mapDefCount()) return false;
+    if(net.active())return scheduleMatchChange(map,pvpm.mode,msUi.changeDelay);
     if(!pvpOn()&&(map==rocketRiotMapId()||map==knockoutMapId()||map==christmasMapId())&&gameMode!=MODE_PRACTICE)return false;
     msUi.open = false;
     if (pvpOn()) {
@@ -361,6 +363,7 @@ bool Game::msChangeMap(int map) {
 
 bool Game::msChangeMode(int pvpMode, int pveMode) {
     if (net.active()&&(!net.isHost()||!pvpOn()||pvpMode<0)) return false;
+    if(net.active())return scheduleMatchChange(mapIndex,pvpMode,msUi.changeDelay);
     msUi.open = false;
     if (pvpMode >= 0) {
         if (pvpOn()) {

@@ -853,20 +853,35 @@ WorldWeaponPose worldWeaponPose(int wi,const WeaponPresentation& state) {
 
 #define VM_FOV (g_set.vmFov)   // separate viewmodel FOV (settings): zooming the world must not stretch the gun
 
+namespace {
+struct ViewmodelFraming { float scale=1, x=0, y=0; };
+
+ViewmodelFraming viewmodelFraming(int weapon,float ads) {
+    const float hip=1-adsCurve(ads);
+    // Shift the viewmodel projection so the gun and hands retain their
+    // authored geometry and the frame returns to center along the sight axis.
+    if(weapon==W_SANDSTORM||weapon==W_RPG||weapon==W_ARSENAL_SP_01)
+        return {1-.19f*hip,.072f*hip,-.28f*hip};
+    if(weapon==2||weapon==3||weapon==6||weapon==W_BASTION||isArsenalLmg(weapon)||isArsenalPrecision(weapon))
+        return {1-.10f*hip,.047f*hip,-.15f*hip};
+    return {};
+}
+}
+
 Vec3 Game::vmToWorld(const Vec3& p) const {
-    Vec3 eye = cameraPos(), f = cameraForward();
-    Vec3 s = normalize(cross(f, Vec3(0, 1, 0)));
-    Vec3 u = cross(s, f);
-    float r = VM_SCREEN_SCALE * std::tan(deg2rad(fovNow) * 0.5f) / std::tan(deg2rad(VM_FOV) * 0.5f);   // same screen position under the zoomed world projection
-    return eye + (s * p.x + u * p.y) * r - f * p.z;
+    return cameraPos()+vmDirToWorld(p);
 }
 
 Vec3 Game::vmDirToWorld(const Vec3& d) const {
     Vec3 f = cameraForward();
     Vec3 s = normalize(cross(f, Vec3(0, 1, 0)));
     Vec3 u = cross(s, f);
-    float r = VM_SCREEN_SCALE * std::tan(deg2rad(fovNow) * 0.5f) / std::tan(deg2rad(VM_FOV) * 0.5f);
-    return (s * d.x + u * d.y) * r - f * d.z;
+    const auto framing=viewmodelFraming(curWeapon,adsT);
+    const float worldTan=std::tan(deg2rad(fovNow)*.5f);
+    const float r=VM_SCREEN_SCALE*framing.scale*worldTan/std::tan(deg2rad(VM_FOV)*.5f);
+    const float aspect=height>0?float(width)/height:16.f/9.f;
+    const Vec3 shift=(s*(framing.x*aspect)+u*framing.y)*worldTan;
+    return (s*d.x+u*d.y)*r-(f+shift)*d.z;
 }
 
 void Game::buildViewmodelExtras() {
@@ -1301,7 +1316,7 @@ void Game::updateViewmodel(float dtIn) {
     if ((vm.dbgFlags & 2) && !w.reloading && !aiming) sprintTarget = 1.0f;     // MW4_VMDBG=sprint: hold the full sprint pose without moving
     spring(vm.sprint, vm.sprintV, sprintTarget, (sprintTarget > vm.sprint ? 9.0f : 14.0f)/std::sqrt(carriedMass), dt);
     vm.sprint = clampf(vm.sprint, -0.05f, 1.05f);
-    float sp = sm01(vm.sprint) * (1.0f - adsE);
+    float sp = sm01(vm.sprint) * (1.0f - adsE) * (1.0f-sm01(vm.reloadBlend));
     float reloadTarget=(w.reloading&&(def.kind==0||def.kind==2)&&wi!=4)?1.f:0.f;
     vm.reloadBlend+=(reloadTarget-vm.reloadBlend)*(1-std::exp(-dt*7));
 
@@ -1331,8 +1346,9 @@ void Game::updateViewmodel(float dtIn) {
     rotZ+=.025f*aimArc/std::sqrt(carriedMass);
 
     // A stable low ready retains both weapon contacts through the ground slide.
-    pos.y-=.045f*player.slidePose;pos.z+=.025f*player.slidePose;
-    rotZ-=.055f*player.slidePose*(1-adsE)*motionStrength;
+    const float lowSlide=player.slidePose*(1-adsE);
+    pos.y-=.045f*lowSlide;pos.z+=.025f*lowSlide;
+    rotZ-=.055f*lowSlide*motionStrength;
     float breathK = (1.0f - adsE * (refined?.95f:.85f))*motionStrength;
     pos.x += std::sin(gameTime * 1.15f) * 0.0016f * breathK;
     pos.y += std::sin(gameTime * 1.70f) * 0.0022f * breathK;
@@ -1517,7 +1533,9 @@ void Game::updateViewmodel(float dtIn) {
         vm.katanaStrike = strike; vm.katanaRoll = roll;
     } else if (meleeTimer > 0.0f) {
         // commando knife: the equipped gun dips out of the way, the knife hand slashes / stabs
-        float k = clampf(1.0f - meleeTimer / MELEE_TIME, 0.0f, 1.0f);
+        const bool claw = infectionInfected(pvpLocalId());
+        float k = clampf(1.f - meleeTimer / (claw ? std::max(meleeDur,.01f) : MELEE_TIME), 0.f, 1.f);
+        if (claw) k = infectionClawPose(k,.56f);
         // equipped gun lowered off screen while the knife is up
         float drop = sm01(k / 0.16f) * (1.0f - sm01((k - 0.72f) / 0.26f));
         pos.x += drop * 0.36f; pos.y -= drop * 0.68f; pos.z += drop * 0.20f;
@@ -2206,6 +2224,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     if (!vm.extrasBuilt) buildViewmodelExtras();
     if (!vm.poseValid) updateViewmodel(0.0f);
     const int wi = curWeapon;
+    const bool infected = infectionInfected(pvpLocalId());
     const armory::WeaponConfig appearance=armoryAppearance(weapons[wi],wi);
     const WeaponDef& def = WEAPONS[wi];
     const Geo& geo = geoFor(wi);
@@ -2225,8 +2244,11 @@ void Game::drawViewmodel(const Mat4& proj) {
     if (scopeFade > 0.5f) return;                      // full-screen scope: no gun model
     (void)proj;
     Mat4 vmProj = Mat4::perspective(deg2rad(VM_FOV), (float)width / (float)height, 0.02f, 20.0f);
-    vmProj.m[0] *= VM_SCREEN_SCALE;
-    vmProj.m[5] *= VM_SCREEN_SCALE;
+    const auto framing=viewmodelFraming(wi,adsT);
+    vmProj.m[0] *= VM_SCREEN_SCALE*framing.scale;
+    vmProj.m[5] *= VM_SCREEN_SCALE*framing.scale;
+    vmProj.m[8] -= framing.x;
+    vmProj.m[9] -= framing.y;
     vmShader.use();
     vmShader.setMat4("uVP", vmProj);
     vmShader.setMat4("uModel", model);
@@ -2327,7 +2349,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     const Vec3 gunTint(1, 1, 1);   // guns never change colour (upgrades included)
     static const bool hideGun = getenv("MW4_VMHIDE") && strstr(getenv("MW4_VMHIDE"), "gun");      // debug: gloves only
     for (int i = 0; i < VMM_COUNT; i++) {
-        if (!meshes[i].indexCount || (hideGun && i < 3)) continue;
+        if (!meshes[i].indexCount || infected || (hideGun && i < 3)) continue;
         if(i<3){drawArmoryWeaponPart(*this,vmShader,model,appearance,i);continue;}
         vmShader.set3f("uBaseColor", i < 3 ? gunTint : Vec3(1, 1, 1));       // metal/wood parts only, hands and sleeves keep their colour
         glActiveTexture(GL_TEXTURE0);
@@ -2370,13 +2392,14 @@ void Game::drawViewmodel(const Mat4& proj) {
             { static const char* hv2 = getenv("MW4_VMHIDE"); if (hv2 && ((side == 1 && strstr(hv2, "left")) || (side == 0 && strstr(hv2, "right")))) return; }     // debug: hide one hand
             const auto& arm=vm.handling.arms[side];
             g_viewHands.poseArm(side,h.glove,length2(arm.requestedWrist-h.glove.transformPoint({}))<1.e-8f?&arm:nullptr);g_viewHands.pose(side, h.pose);
-            drawPart(g_viewHands.glove(side),DV*h.glove,viewHandGloveTex(),.82f,viewHandGloveNormal(),viewHandRoughTex());
+            if (infected) vmShader.set3f("uBaseColor", Vec3(.59f,.67f,.61f));
+            drawPart(g_viewHands.glove(side),DV*h.glove,infected?infectionSkinTex.id:viewHandGloveTex(),.82f,infected?0:viewHandGloveNormal(),viewHandRoughTex());
             static const char* hv = getenv("MW4_VMHIDE");          // debug: MW4_VMHIDE=sleeve hides the forearms so the gloves can be judged
             if (!(hv && strstr(hv, "sleeve"))) {
                 const GLuint armTexture=viewHandArmTex();
                 const bool periodTint=worldWarOn()&&!armTexture;
-                vmShader.set3f("uBaseColor",periodTint?(worldWarTeam()==1?Vec3(.16f,.21f,.18f):Vec3(.28f,.25f,.14f)):Vec3(1));
-                drawPart(g_viewHands.sleeve(side),DV,armTexture?armTexture:worldWarOn()?texWhite.id:texCamo.id,.78f,viewHandArmNormal(),viewHandRoughTex());
+                vmShader.set3f("uBaseColor",infected?Vec3(.40f,.48f,.40f):periodTint?(worldWarTeam()==1?Vec3(.16f,.21f,.18f):Vec3(.28f,.25f,.14f)):Vec3(1));
+                drawPart(g_viewHands.sleeve(side),DV,infected?infectionClothTex.id:armTexture?armTexture:worldWarOn()?texWhite.id:texCamo.id,.78f,viewHandArmNormal(),viewHandRoughTex());
                 vmShader.set3f("uBaseColor",Vec3(1));
             }
         };
@@ -2386,6 +2409,7 @@ void Game::drawViewmodel(const Mat4& proj) {
         if (vm.handling.throwHandL.on) drawHand(1, vm.handling.throwHandL);
         if (vm.handling.knifeHand.on) drawHand(0, vm.handling.knifeHand);
         vmShader.set1i("uUseRough",0);
+        if (infected) { glActiveTexture(GL_TEXTURE0); return; }
         if (vm.handling.pinOn) {
             static Mesh pm;
             if (!pm.indexCount) {

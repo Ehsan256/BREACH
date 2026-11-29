@@ -123,7 +123,7 @@ void waterSurfaceDraw(const VegetationFrame& frame) {
     if(!sharedFrame){
         int count=frame.pointPositions&&frame.pointColors?clampInt(frame.pointCount,0,12):0;shader.set1i("uPointCount",count);
         if(count){glUniform4fv(shader.u("uPointPos"),count,frame.pointPositions);glUniform3fv(shader.u("uPointColor"),count,frame.pointColors);}
-        shader.set3f("uSpotPos",frame.spotPosition);shader.set3f("uSpotDir",frame.spotDirection);shader.set1f("uSpotI",frame.spotIntensity);
+        shader.set3f("uSpotPos",frame.spotPosition);shader.set3f("uSpotDir",frame.spotDirection);shader.set1f("uSpotI",frame.spotIntensity);shader.set1f("uSpotRange",frame.spotRange);
     }
     glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,bed.albedo.id);
     glEnable(GL_DEPTH_TEST);glEnable(GL_CULL_FACE);glDisable(GL_BLEND);

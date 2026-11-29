@@ -1293,19 +1293,19 @@ struct MusicGen {
 // The final 1.5 seconds overlap the beginning, including when the source is not a loop.
 // ---------------------------------------------------------------------------------------
 struct RecordedScore {
-    static constexpr int RATE = 22050, TRACKS = 3;
+    static constexpr int RATE = 22050, BLACKWATER_TRACKS = 3, TRACKS = 4;
     struct Track { std::vector<short> pcm; double pos = 0; float gain = 0; } tracks[TRACKS];
     int target = -1, mode = MUSIC_OFF;
     float intensity = 0, intensitySm = 0, presence = 0;
     float kUp = 0, kDown = 0, kIntensity = 0;
     double step = 0.5;
 
-    static bool load(const std::string& path, std::vector<short>& out) {
+    static bool load(const std::string& path, std::vector<short>& out, int maxSeconds = 180) {
         FILE* f = fopen(path.c_str(), "rb");
         if (!f) return false;
         fseek(f, 0, SEEK_END); long len = ftell(f); fseek(f, 0, SEEK_SET);
-        // Maximum three minutes per track, no compressed or arbitrary-format decoder.
-        if (len < 44 || len > RATE * 4 * 180 + 4096) { fclose(f); return false; }
+        // Bound file size before allocating or decoding PCM.
+        if (len < 44 || len > RATE * 4 * maxSeconds + 4096) { fclose(f); return false; }
         std::vector<unsigned char> bytes((size_t)len);
         bool read = fread(bytes.data(), 1, bytes.size(), f) == bytes.size(); fclose(f);
         if (!read || memcmp(bytes.data(), "RIFF", 4) || memcmp(bytes.data()+8, "WAVE", 4)) return false;
@@ -1319,7 +1319,7 @@ struct RecordedScore {
                 format = n >= 16 && u16(data)==1 && u16(data+2)==2 &&
                          u32(data+4)==RATE && u16(data+12)==4 && u16(data+14)==16;
             } else if (!memcmp(bytes.data()+p, "data", 4)) {
-                if (!format || n < RATE*4 || n > RATE*4*180 || n%4) return false;
+                if (!format || n < RATE*4 || n > (size_t)RATE*4*maxSeconds || n%4) return false;
                 out.resize(n/2); memcpy(out.data(), bytes.data()+data, n); return true;
             }
             p = data + n + (n & 1);
@@ -1338,12 +1338,16 @@ struct RecordedScore {
         const std::string roots[] = {dir+"assets/extraction/audio/", dir+"../assets/extraction/audio/",
                                      "assets/extraction/audio/", "../assets/extraction/audio/"};
         const char* names[] = {"factory.wav", "insistent.wav", "caverns.wav"};
-        for (int t=0; t<TRACKS; ++t) for (const auto& root:roots)
+        for (int t=0; t<BLACKWATER_TRACKS; ++t) for (const auto& root:roots)
             if (load(root+names[t], tracks[t].pcm)) break;
+        const std::string infectionPath = "assets/infection/audio/post_apocalyptic_wastelands.wav";
+        for (const auto& prefix : {dir, dir+"../", std::string(), std::string("../")})
+            if (load(prefix+infectionPath, tracks[BLACKWATER_TRACKS].pcm, 330)) break;
     }
     bool setMode(int m) {
+        if (m == MUSIC_INFECTION && mode != MUSIC_INFECTION) tracks[BLACKWATER_TRACKS].pos = 0;
         mode = m;
-        int t = m == MUSIC_EXPLORATION ? 0 : m == MUSIC_THREAT || m == MUSIC_EVACUATION ? 1 : m == MUSIC_CONTAINMENT ? 2 : -1;
+        int t = m == MUSIC_INFECTION ? BLACKWATER_TRACKS : m == MUSIC_EXPLORATION ? 0 : m == MUSIC_THREAT || m == MUSIC_EVACUATION ? 1 : m == MUSIC_CONTAINMENT ? 2 : -1;
         target = t >= 0 && !tracks[t].pcm.empty() ? t : -1;
         return target >= 0;
     }
@@ -1355,7 +1359,7 @@ struct RecordedScore {
         left=right=0;
         intensitySm += (intensity-intensitySm)*kIntensity;
         presence += ((target>=0?1.0f:0.0f)-presence)*kDown;
-        float level = .62f + .25f*intensitySm;
+        float level = mode == MUSIC_INFECTION ? .19f + .22f*intensitySm : .62f + .25f*intensitySm;
         if (mode==MUSIC_EVACUATION) level=.90f;
         for (int i=0;i<TRACKS;++i) {
             Track& t=tracks[i];
@@ -2105,7 +2109,7 @@ void Audio::setVoiceVolume(float v)  { if (!lockInit) return; EnterCriticalSecti
 void Audio::setMusicMode(int mode) {
     if (!lockInit || !mus) return;
     EnterCriticalSection(&lock);
-    mode = std::max((int)MUSIC_OFF, std::min(mode, (int)MUSIC_EVACUATION));
+    mode = std::max((int)MUSIC_OFF, std::min(mode, (int)MUSIC_INFECTION));
     bool scoreOn = recorded && recorded->setMode(mode);
     int fallback = mode >= MUSIC_CONTAINMENT ? MUSIC_BOSS : mode >= MUSIC_EXPLORATION ? MUSIC_COMBAT : mode;
     mus->mode = scoreOn ? MUSIC_OFF : fallback;
@@ -2122,10 +2126,10 @@ void Audio::setMusicIntensity(float v) {  // 0..1, smoothed in the generator
 bool Audio::isSampled(SoundId id) const { return id >= 0 && id < (int)sampledFlag.size() && sampledFlag[id]; }
 
 int Audio::blackwaterTrackCount() const {
-    int n=0; if(recorded) for(const auto& t:recorded->tracks) if(!t.pcm.empty())++n; return n;
+    int n=0; if(recorded) for(int i=0; i<RecordedScore::BLACKWATER_TRACKS; ++i) if(!recorded->tracks[i].pcm.empty())++n; return n;
 }
 size_t Audio::blackwaterMemoryBytes() const {
-    size_t n=0; if(recorded)for(const auto& t:recorded->tracks)n+=t.pcm.size()*sizeof(short);return n;
+    size_t n=0; if(recorded)for(int i=0; i<RecordedScore::BLACKWATER_TRACKS; ++i)n+=recorded->tracks[i].pcm.size()*sizeof(short);return n;
 }
 double Audio::blackwaterPlayheadSeconds(int track) const {
     return recorded && track>=0 && track<RecordedScore::TRACKS ? recorded->tracks[track].pos/RecordedScore::RATE : -1;

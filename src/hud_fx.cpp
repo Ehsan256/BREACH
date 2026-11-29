@@ -1102,6 +1102,7 @@ static void drawPvpElimination(HUD& hud,const Font& big,const Font& small,const 
 }
 
 void Game::pvpDrawHud() {
+    if (infectionOn()) { infectionHud(); return; }
     if (!pvpm.active || huntOn()) return;
     if(juggernautOn()&&(wpnMenuOpen||gadgetPickOpen||upg.open))return;
     pvpEvolutionHud();

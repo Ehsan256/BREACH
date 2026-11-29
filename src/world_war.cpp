@@ -10,6 +10,7 @@ int Game::worldWarTeam() const {
     return p&&worldWarOn()?p->team:std::max(0,net.preferredTeam());
 }
 int Game::weaponSlot(int row) const {
+    if (infectionOn()) return row == 0 ? infectionPrimary : row == 1 ? infectionSecondary : -1;
     if(rocketArenaOn())return row==0?RIOT_WEAPON:-1;
     if(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)return row==0?(christmas.stage==CHRISTMAS_SIEGE?0:1):-1;
     if(juggernautOn()||christmasOn())return row>=0&&row<WEAPON_COUNT?row:-1;
@@ -24,7 +25,7 @@ int Game::weaponSlot(int row) const {
     }
     return W_RPG;
 }
-int Game::weaponRows() const { return rocketArenaOn()||(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)?1:(juggernautOn()||christmasOn())?WEAPON_COUNT:huntOn()?2:worldWarOn()?3:STANDARD_WEAPON_COUNT+2; }
+int Game::weaponRows() const { if (infectionOn()) return 2; return rocketArenaOn()||(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)?1:(juggernautOn()||christmasOn())?WEAPON_COUNT:huntOn()?2:worldWarOn()?3:STANDARD_WEAPON_COUNT+2; }
 int Game::nextMatchWeapon(int w,int dir) const {
     if(huntOn())return w==weaponSlot(0)?weaponSlot(1):weaponSlot(0);
     if(!worldWarOn()) {

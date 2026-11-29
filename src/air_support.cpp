@@ -102,7 +102,7 @@ bool Game::airPrepareStrike(AirStrike& s,const GunshipFlight& flight){
     return valid>0;
 }
 
-int Game::gadgetPoolSize() const {return christmasOn()||rocketArenaOn()||knifeModeOn()?0:huntOn()?3:pvpEvolutionOn()?2:juggernautOn()?GT_COUNT:worldWarOn()?5:pvpOn()?9:7;}
+int Game::gadgetPoolSize() const {return infectionOn()||christmasOn()||rocketArenaOn()||knifeModeOn()?0:huntOn()?3:pvpEvolutionOn()?2:juggernautOn()?GT_COUNT:worldWarOn()?5:pvpOn()?9:7;}
 int Game::gadgetPoolSlot(int slot) const {
     if(juggernautOn())return clampInt(slot,0,GT_COUNT-1);
     if(huntOn())return clampInt(slot,GT_FRAG,GT_SMOKE);
@@ -220,7 +220,7 @@ void Game::gadgetPickDraw(float W,float H){
     hud.centered(fontSmall,cx,by+bh*.5f-6*ui,.6f*ui,n==3?C_WHITE:C_DIM,"SAVE GADGETS");
     hud.centered(fontSmall,cx,by+bh+22*ui,.42f*ui,C_DIM,padAvailable()?"D-PAD MOVE   A SELECT   X SAVE   B CANCEL":"ARROWS MOVE   SPACE SELECT   ENTER SAVE   Y CANCEL");
 }
-bool Game::airAvailable() const {return !christmasOn()&&!rocketArenaOn()&&!knifeModeOn()&&!huntOn()&&!pvpEvolutionOn()&&!(pvpOn()&&pvpm.over)&&!(gameMode==MODE_EXTRACTION&&ex.result);}
+bool Game::airAvailable() const {return !infectionOn()&&!christmasOn()&&!rocketArenaOn()&&!knifeModeOn()&&!huntOn()&&!pvpEvolutionOn()&&!(pvpOn()&&pvpm.over)&&!(gameMode==MODE_EXTRACTION&&ex.result);}
 bool Game::airRay(const Vec3& origin,const Vec3& direction,float limit,float& distance,Vec3& normal) const {
     // GoldSource movement hulls seal the sky and the exterior as solid. Aerial
     // sensors and falling ordnance instead query its actual visible surfaces;

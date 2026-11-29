@@ -43,7 +43,7 @@ FrameConstants buildFrameConstants(const VegetationFrame& frame) {
         const float* p=frame.pointPositions+i*4;const float* c=frame.pointColors+i*3;
         data.pointPositions[i]={p[0],p[1],p[2],p[3]};data.pointColors[i]={c[0],c[1],c[2],0};
     }
-    data.spotPositionIntensity=Vec4(frame.spotPosition,frame.spotIntensity);data.spotDirection=Vec4(frame.spotDirection,0);
+    data.spotPositionIntensity=Vec4(frame.spotPosition,frame.spotIntensity);data.spotDirection=Vec4(frame.spotDirection,frame.spotRange);
     auto environment=environmentProbeFrame(frame.ambient);data.counts[1]=environment.available?1:0;data.counts[2]=environment.specular?1:0;
     data.iblParameters={environment.gain,environment.maxLod,0,0};
     for(int i=0;i<9;i++)data.iblCoefficients[i]=Vec4(environment.coefficients[i],0);

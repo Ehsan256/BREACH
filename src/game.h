@@ -291,7 +291,7 @@ struct PlayerState {
     float health = 100, lastDamage = 99;
     float armor = 0;                   // 0..ARMOR_MAX vest points: absorbs ARMOR_ABSORB of every hit until depleted (damagePlayer)
     float stamina = 1, staminaDelay = 0;
-    float slideT = 0, slideCooldown = 0, slidePose = 0; // bounded crouch slide; no added speed
+    float slideT = 0, slideCooldown = 0, slidePose = 0, slideBuffer = 0;
     float bobPhase = 0, bobAmt = 0;
     float stepDist = 0;
     float shake = 0;
@@ -429,6 +429,7 @@ struct Enemy {
     int animStepsHeard = 0;      // footsteps already turned into sound
     // --- spring-damper animation state (models.cpp enemyAnimUpdate; pose parameters are critically damped so states blend without popping) ---
     float animAge = 0;           // seconds since the first anim update (zombie rise-from-ground)
+    int replayCut = -1;          // render-only katana choreography
     float animReach = 0, animReachV = 0;       // zombie arm raise 0 (hanging) .. 1 (reaching), spring
     float animHdY = 0, animHdYV = 0;           // head yaw lead / lag on turns (spring)
     float animHdP = 0, animHdPV = 0;           // head pitch follow-through (spring, kicked by hits)
@@ -530,7 +531,7 @@ struct ViewmodelState {
     float aidBlend=0, aidVelocity=0; // local first-person treatment transition
     float wall = 0, wallV = 0;                                  // near-wall pull back blend
     float lastYaw = 0, lastPitch = 0;
-    bool  lastInit = false, prevSprinting = false;
+    bool  lastInit = false;
     float tailT = 0;                                            // pending rifle report tail
     bool  poseValid = false;
     // ---- results consumed by drawViewmodel / tryFire / events
@@ -633,6 +634,8 @@ struct Pickup {
     float phase = 0;
     float armor = 0;               // armor points granted on pickup (vest, or an armored supply crate)
     int netId = 0;                 // LAN: host-assigned id (game_net.cpp); 0 = local only
+    bool infectionDrop = false;
+    int infectionCacheSite = -1;
     bool granted = false;          // LAN client: the host confirmed our claim
     float claimT = 0;              // LAN client: seconds until the next claim request
 };
@@ -1203,6 +1206,42 @@ private:
     void thermalInput();
     // PvP modes (pvp.cpp / pvp.h): inert unless the current map registered PvpRules and pvpStart() succeeded
     PvpMatch pvpm;
+    bool infectionOn() const { return pvpOn() && pvpm.mode == PVP_INFECTION; }
+    bool infectionInfected(int id) const;
+    bool infectionCanFight() const;
+    bool infectionWeaponAllowed(int weapon) const;
+    void infectionSpawnLoadout();
+    void infectionPresentation();
+    void infectionHud();
+    float infectionDarkness() const;
+    float infectionSight() const;
+    void infectionSupplyUpdate();
+    bool infectionSupplyPosition(int index, Vec3& pos) const;
+    void infectionDropCollected(int id);
+    void infectionBuildMaterials();
+    void infectionDrawLighting();
+    void infectionPlaceSupplies();
+    float infectionFlashlightIntensity() const;
+    void infectionFieldInput();
+    void infectionFieldUpdate();
+    void infectionFieldAudio();
+    bool infectionFieldAction(int id, int epoch, int life, char action);
+    int infectionNearbyBreaker(const Vec3& pos) const;
+    Vec3 infectionBreakerPos(int site) const;
+    void infectionCacheCollected(int site);
+    std::array<float,8> infectionCacheReady{};
+    std::array<bool,8> infectionCacheRefilled{};
+    std::vector<int> infectionHeardBottles;
+    int infectionClockCue = -1, infectionClockPhase = -1;
+    float infectionHeardBreakerUntil = 0;
+    friend int runInfectionTests(Game&);
+    Texture infectionSkinTex, infectionClothTex;
+    int infectionSeenEpoch = -1, infectionSeenPhase = -1, infectionSeenConversion = 0;
+    int infectionSeenEvent = 0, infectionSeenLast = -1, infectionSeenSurvivors = -1, infectionSupplyEvent = 0;
+    float infectionAttackAt = 0, infectionOutbreakAudioAt = 0;
+    int infectionPrimary = 0, infectionSecondary = 1;
+    int infectionNextMode = -1, infectionNextMap = -1;
+    void infectionCycleResultMode();
     bool juggernautOn() const;
     void juggernautUpdate(float dt);
     void juggernautHud();
@@ -1269,6 +1308,15 @@ private:
     void huntRotateLocal(float deltaYaw,float dt);
     void huntSpectate(float dt);
     PvpPostMatch pvpPost;
+    struct MatchChange {
+        int map = -1, mode = -1, sequence = 0;
+        float remaining = 0, sync = 0;
+        bool active() const { return map >= 0; }
+    } matchChange;
+    bool canScheduleMatchChange(int map, int mode) const;
+    bool scheduleMatchChange(int map, int mode, int seconds);
+    bool updateMatchChange(float dt);
+    void drawMatchChange();
     int pvpMedalSeq=0,pvpSeenMedal=0,pvpTeamworkSeq=0;
     float pvpTeamworkSync=0;
     void pvpTeamworkUpdate(float dt);
@@ -1360,6 +1408,7 @@ private:
     bool evoReplaySkip();
     void evoReplayDrawActors(bool shadow=false);
     void evoReplayDrawHud();
+    void evoReplayDrawCuts(float bars);
     EvoRivalryState evoRivalry;
     void evoRivalryReset();
     void evoRivalryUpdate(float dt);
@@ -1460,9 +1509,10 @@ private:
     int  pvpBotSkill(int id) const;
     // ---- in-match settings modal (match_settings_game.cpp: rules and actions, match_settings_ui.cpp: the modal)
     struct MatchUi {
-        bool open=false, direct=false;      // direct: opened with F10 from play (closing resumes instead of returning to the pause menu)
+        bool open=false, direct=false;      // direct: opened with F8 from play
         int tab=0, hover=-1, pendingConfirm=0, scroll=0, wheelAcc=0, mapSel=0, modeSel=0, confirmFocus=1;
         int botTeamPick=matchset::PICK_RANDOM, botSkill=matchset::SKILL_NORMAL, botBatch=1;
+        int changeDelay=10;
         float openT=0, noticeT=0, flash=0;
         std::string notice; bool noticeGood=true;
         float mx=0, my=0;
@@ -1473,7 +1523,12 @@ private:
     MatchUi msUi;
     friend struct MatchModalAccess;
     bool msPendingLocalRespawn=false;
-    bool matchModalVisible() const { return state==ST_PAUSE && msUi.open; }
+    bool deadPause=false;
+    bool pauseMenuOpen() const { return state==ST_PAUSE || (state==ST_DEAD && deadPause); }
+    bool matchModalVisible() const { return pauseMenuOpen() && msUi.open; }
+    void enterDeadState();
+    void leaveDeadState(bool grabMouse);
+    void resumeFromPause();
     void matchModalOpen(bool direct);
     void matchModalClose();
     void matchModalFrame(float dt);         // input + notices (called from menuFrame while the modal is open)

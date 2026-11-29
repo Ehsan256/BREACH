@@ -47,7 +47,7 @@ SoundId weaponFireSound(int weapon);
 // Existing mode values stay stable; the Blackwater score uses its own recordings.
 enum AudioMusicMode {
     MUSIC_OFF = -1, MUSIC_MENU = 0, MUSIC_COMBAT = 1, MUSIC_CALM = 2, MUSIC_BOSS = 3,
-    MUSIC_EXPLORATION = 4, MUSIC_THREAT = 5, MUSIC_CONTAINMENT = 6, MUSIC_EVACUATION = 7
+    MUSIC_EXPLORATION = 4, MUSIC_THREAT = 5, MUSIC_CONTAINMENT = 6, MUSIC_EVACUATION = 7, MUSIC_INFECTION = 8
 };
 struct MusicGen;
 struct RecordedScore;

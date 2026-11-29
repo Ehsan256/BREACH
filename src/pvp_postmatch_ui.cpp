@@ -22,11 +22,11 @@ void Game::pvpDrawSummary() {
     text(left,l.y+17*u,.34f,dim,"MATCH COMPLETE / STAY TOGETHER");
     text(left,l.y+39*u,.87f,accent,fit(summary.headline,700*u,.87f));
     text(left,l.y+81*u,.36f,dim,std::string(PVP_MODE_NAMES[pvpm.mode])+"  /  "+(trainOn()?trainOutcomeName(train.outcome):mapDisplayName(mapIndex)));
-    if(pvpm.teamMode())right(l.x+l.w-20*u,l.y+43*u,.85f,white,std::to_string(summary.teamScore[0])+" : "+std::to_string(summary.teamScore[1]));
+    if(pvpm.teamMode()&&!infectionOn())right(l.x+l.w-20*u,l.y+43*u,.85f,white,std::to_string(summary.teamScore[0])+" : "+std::to_string(summary.teamScore[1]));
     for(const auto& row:summary.rows)if(row.mvp)
         text(left,l.y+108*u,.42f,gold,juggernautOn()?"RELAY CHAMPION  "+row.name+"  /  "+std::to_string(row.score)+" POINTS  /  "+std::to_string(row.objective)+" SECONDS ARMORED":"MVP  "+row.name+"  /  KILLS "+std::to_string(row.kills)+"  /  ASSISTS "+std::to_string(row.teamwork.assists+row.teamwork.recon));
     const float cols[]={400,465,535,605,695,800,905,1098};
-    const char* labels[]={"KILLS","DEATHS","ASSISTS","RECON","DAMAGE","SCORE",christmasOn()?"ESCAPES":knockoutOn()?"GOALS":rocketRiotOn()?"ACCURACY %":juggernautOn()?"HOLD SEC":"SUPPORT","NEXT ROUND"};
+    const char* labels[]={"KILLS","DEATHS",infectionOn()?"INFECTED":"ASSISTS",infectionOn()?"SURVIVED (S)":"RECON",infectionOn()?"HUNTED (S)":"DAMAGE","SCORE",infectionOn()?"DROPS":christmasOn()?"ESCAPES":knockoutOn()?"GOALS":rocketRiotOn()?"ACCURACY %":juggernautOn()?"HOLD SEC":"SUPPORT","NEXT ROUND"};
     text(left,l.tableY-20*u,.31f,dim,"PLAYER");
     for(int j=0;j<8;j++)right(l.x+cols[j]*u,l.tableY-20*u,.31f,dim,labels[j]);
     const int pages=std::max(1,((int)summary.rows.size()+l.rows-1)/l.rows),page=clampInt(pvpPost.page,0,pages-1);
@@ -34,8 +34,8 @@ void Game::pvpDrawSummary() {
         const auto& row=summary.rows[page*l.rows+i];const float y=l.tableY+i*l.row;
         Vec4 color=row.team<0?white:pvpTeamColor(row.team);
         hud.rect(left,y-2*u,l.w-40*u,l.row-1*u,row.mvp?Vec4(.95f,.7f,.25f,.12f):row.id==pvpLocalId()?Vec4(.65f,.85f,1,.09f):Vec4(1,1,1,.025f));
-        text(left+8*u,y+2*u,.40f,color,fit(row.name+(row.id==pvpLocalId()?" (YOU)":"")+(row.mvp?" *":""),305*u,.40f));
-        const int values[]={row.kills,row.deaths,row.teamwork.assists,row.teamwork.recon,row.damage,row.score,(christmasOn()||knockoutOn())?row.objective:rocketRiotOn()?std::max(0,row.accuracy):juggernautOn()?row.objective:row.teamwork.bonus};
+        text(left+8*u,y+2*u,.40f,color,fit(row.name+(infectionOn()?(row.infection.wasFirst?" [ZERO]":row.infection.wasLast?" [LAST]":""):"")+(row.id==pvpLocalId()?" (YOU)":"")+(row.mvp?" *":""),305*u,.40f));
+        const int values[]={row.kills,row.deaths,infectionOn()?row.infection.infections:row.teamwork.assists,infectionOn()?(int)row.infection.survived:row.teamwork.recon,infectionOn()?(int)row.infection.infectedTime:row.damage,row.score,infectionOn()?row.infection.supplies:(christmasOn()||knockoutOn())?row.objective:rocketRiotOn()?std::max(0,row.accuracy):juggernautOn()?row.objective:row.teamwork.bonus};
         for(int j=0;j<7;j++)right(l.x+cols[j]*u,y+2*u,.40f,j==6?gold:white,std::to_string(values[j]));
         const NetLobbyPlayer* next=nullptr;for(const auto& p:pvpPost.lobby.p)if(p.id==row.id)next=&p;
         std::string status=net.active()?"LEFT":"BOT";Vec4 sc=dim;
@@ -43,11 +43,18 @@ void Game::pvpDrawSummary() {
         right(l.x+cols[7]*u,y+3*u,.30f,sc,status);
     }
     const auto* local=pvpm.find(pvpLocalId());
-    if(local)text(left,l.y+360*u,.32f,gold,knockoutOn()?"YOUR KNOCKOUT: "+std::to_string(local->score)+" POINTS / "+std::to_string(local->objective)+" GOALS / "+std::to_string(local->kills)+" KILLS":rocketRiotOn()?"YOUR RIOT:  "+std::to_string(local->kills)+" KILLS / MOST KILLS WINS":juggernautOn()?"YOUR RELAY:  "+std::to_string(local->score)+" POINTS   /   "+std::to_string(local->objective)+" SECONDS ARMORED   /   +25 PER JUGGERNAUT DEFEAT":"YOUR MEDALS:  "+std::to_string(local->teamwork.revenge)+" REVENGE   /   "+std::to_string(local->teamwork.savior)+" SAVIOR   /   +"+std::to_string(local->teamwork.bonus)+" SUPPORT");
+    if(local&&!infectionOn())text(left,l.y+360*u,.32f,gold,knockoutOn()?"YOUR KNOCKOUT: "+std::to_string(local->score)+" POINTS / "+std::to_string(local->objective)+" GOALS / "+std::to_string(local->kills)+" KILLS":rocketRiotOn()?"YOUR RIOT:  "+std::to_string(local->kills)+" KILLS / MOST KILLS WINS":juggernautOn()?"YOUR RELAY:  "+std::to_string(local->score)+" POINTS   /   "+std::to_string(local->objective)+" SECONDS ARMORED   /   +25 PER JUGGERNAUT DEFEAT":"YOUR MEDALS:  "+std::to_string(local->teamwork.revenge)+" REVENGE   /   "+std::to_string(local->teamwork.savior)+" SAVIOR   /   +"+std::to_string(local->teamwork.bonus)+" SUPPORT");
+    if(infectionOn()) {
+        const auto& round = pvpm.infection;
+        const auto seconds = [](float v) { return std::to_string((int)std::lround(v)) + "s"; };
+        const std::string first = round.firstConversion < 0 ? "NONE" : seconds(round.firstConversion);
+        const std::string chase = round.lastSurvivorAt < 0 ? "NONE" : seconds(round.elapsed-round.lastSurvivorAt);
+        text(left,l.y+360*u,.32f,gold,"FIRST CONVERSION "+first+"   /   LAST SURVIVOR CHASE "+chase);
+    }
     if(pages>1)right(l.x+l.w-20*u,l.y+360*u,.30f,dim,"LEFT / RIGHT   PAGE "+std::to_string(page+1)+" / "+std::to_string(pages));
     }
     if(!huntStage){
-    text(left,l.voteY,.35f,white,"VOTE FOR THE NEXT MAP");
+    text(left,l.voteY,.35f,white,infectionOn()?"CHANGE MAP / VOTE FOR THE NEXT ROUND":"VOTE FOR THE NEXT MAP");
     int winner=pvpPost.lobby.winner();
     for(int i=0;i<(int)pvpPost.lobby.maps.size();i++) {
         int map=pvpPost.lobby.maps[i],votes=0;for(const auto& p:pvpPost.lobby.p)if(p.vote==i)++votes;
@@ -58,18 +65,28 @@ void Game::pvpDrawSummary() {
         text(x+13*u,y+38*u,.30f,selected?green:dim,"VOTES: "+std::to_string(votes)+(selected?" / YOUR PICK":"")+(map==mapIndex?" / REMATCH":"")+(i==winner?" / LEADING":""));
     }
     if(pvpPost.lobby.maps.empty())text(left,l.voteY+45*u,.40f,dim,"WAITING FOR HOST CHOICES...");
-    if(!pvpEvolutionOn())text(left,l.teamY,.32f,dim,huntSummary?"HUNTER ROLE ROTATES BETWEEN ROUNDS":rocketRiotOn()?"NEW RIOT / KILLS RESET / EVENTS RESHUFFLED / COVER RESTORED":juggernautOn()?"NEW RELAY / SCORES AND OWNERSHIP RESET / ANY WEAPON AND ALL GADGETS":pvpm.teamMode()?"YOUR TEAM NEXT ROUND":"FREE-FOR-ALL / EVERY PLAYER FOR THEMSELVES");
-    if(pvpm.teamMode()&&!huntSummary)for(int team=0;team<2;team++) {
+    if(!pvpEvolutionOn())text(left,l.teamY,.32f,dim,infectionOn()?"PATIENT ZERO IS DRAWN AT OUTBREAK":huntSummary?"HUNTER ROLE ROTATES BETWEEN ROUNDS":rocketRiotOn()?"NEW RIOT / KILLS RESET / EVENTS RESHUFFLED / COVER RESTORED":juggernautOn()?"NEW RELAY / SCORES AND OWNERSHIP RESET / ANY WEAPON AND ALL GADGETS":pvpm.teamMode()?"YOUR TEAM NEXT ROUND":"FREE-FOR-ALL / EVERY PLAYER FOR THEMSELVES");
+    if(pvpm.teamMode()&&!huntSummary&&!infectionOn())for(int team=0;team<2;team++) {
         float x=l.x+(20+team*180)*u,y=l.teamY+20*u;const bool selected=me&&me->team==team;
         hud.rect(x,y,170*u,32*u,selected?Vec4(.13f,.21f,.29f,1):Vec4(.05f,.08f,.105f,1));
         if(selected)hud.rect(x,y+30*u,170*u,2*u,pvpTeamColor(team));
         text(x+12*u,y+6*u,.39f,pvpTeamColor(team),std::string(team?"[R] ":"[B] ")+pvpTeamName(team,pvpm.mode)+(selected?"  SELECTED":""));
     }
     }
+    if (infectionOn() && net.isHost()) {
+        const float y = l.teamY+20*u;
+        hud.rect(left,y,395*u,32*u,{.07f,.13f,.15f,1});
+        text(left+10*u,y+6*u,.37f,white,infectionNextMode<0?"[M] CHANGE GAME MODE":
+            fit(std::string("[M] ")+PVP_MODE_NAMES[infectionNextMode]+" / "+mapDisplayName(infectionNextMap),375*u,.37f));
+        if (infectionNextMode >= 0) {
+            hud.rect(left+405*u,y,145*u,32*u,{.08f,.26f,.23f,1});
+            text(left+415*u,y+6*u,.37f,green,"[G] START MODE");
+        }
+    }
     const int total=(int)pvpPost.lobby.p.size(),ready=pvpPost.lobby.readyCount();
     right(l.x+l.w-20*u,huntStage?l.readyY-18*u:l.teamY+24*u,.38f,dim,std::to_string(ready)+" / "+std::to_string(total)+" READY");
     const bool disconnected=net.active()&&net.status()!=NET_READY;
-    std::string button=me&&me->ready?"[ENTER] READY / CLICK TO CANCEL":"[ENTER] READY FOR REMATCH";
+    std::string button=me&&me->ready?"[ENTER] READY / CLICK TO CANCEL":infectionOn()?"[ENTER] PLAY AGAIN / READY":"[ENTER] READY FOR REMATCH";
     if(pvpPost.lobby.countdown>=0)button="NEXT ROUND IN "+std::to_string((int)std::ceil(pvpPost.lobby.countdown))+" / [ENTER] CANCEL READY";
     if(disconnected)button="HOST DISCONNECTED / [ENTER] RETURN TO MENU";
     hud.rect(left,l.readyY,l.w-40*u,43*u,disconnected?Vec4(.25f,.07f,.06f,1):Vec4(.08f,.26f,.23f,1));
