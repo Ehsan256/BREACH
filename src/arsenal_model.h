@@ -5,7 +5,7 @@
 
 // Production IDs are append-only; these builders do not register gameplay IDs.
 enum ArsenalMaterial {ARS_METAL=0,ARS_POLYMER=1,ARS_RUBBER=2,ARS_GLASS=3};
-constexpr int ARSENAL_AUTHORED_COUNT=50;
+constexpr int ARSENAL_AUTHORED_COUNT=70;
 struct ArsenalPart {
     std::string name;
     int material=ARS_METAL;
@@ -41,3 +41,6 @@ const ArsenalGeometry& arsenalRevolverGeometry(int number);
 const ArsenalModel& arsenalRevolverModel(int number,int lod);
 const ArsenalGeometry& arsenalHeavyGeometry(int number);
 const ArsenalModel& arsenalHeavyModel(int number,int lod);
+
+const ArsenalGeometry& arsenalExpansionGeometry(int number);
+const ArsenalModel& arsenalExpansionModel(int number,int lod);

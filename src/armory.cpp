@@ -7,20 +7,20 @@ namespace armory {
 void normalizeWeaponKeys(std::array<int,10>& keys) {
     bool used[WEAPON_CAP]={};
     for(int& w:keys) {
-        if(w<0||w>=WEAPON_CAP||!weaponMeta(w)||isWorldWarWeapon(w)||isSignatureWeapon(w)||isEvolutionWeapon(w)||used[w])w=-1;
+        if(w<0||w>=WEAPON_CAP||!weaponMeta(w)||isWorldWarWeapon(w)||isSignatureWeapon(w)||(isEvolutionWeapon(w)||isExpansionWeapon(w))||used[w])w=-1;
         else used[w]=true;
     }
     for(int& w:keys)if(w<0)for(int candidate=0;candidate<WEAPON_COUNT;candidate++)
-        if(weaponMeta(candidate)&&!isWorldWarWeapon(candidate)&&!isSignatureWeapon(candidate)&&!isEvolutionWeapon(candidate)&&!used[candidate]){w=candidate;used[w]=true;break;}
+        if(weaponMeta(candidate)&&!isWorldWarWeapon(candidate)&&!isSignatureWeapon(candidate)&&!isEvolutionWeapon(candidate)&&!isExpansionWeapon(candidate)&&!used[candidate]){w=candidate;used[w]=true;break;}
 }
 bool assignWeaponKey(std::array<int,10>& keys,int slot,int weapon) {
-    if(slot<0||slot>=10||!weaponMeta(weapon)||isWorldWarWeapon(weapon)||isSignatureWeapon(weapon)||isEvolutionWeapon(weapon))return false;
+    if(slot<0||slot>=10||!weaponMeta(weapon)||isWorldWarWeapon(weapon)||isSignatureWeapon(weapon)||isEvolutionWeapon(weapon)||isExpansionWeapon(weapon))return false;
     normalizeWeaponKeys(keys);
     const int old=keys[slot];
     for(int i=0;i<10;i++)if(i!=slot&&keys[i]==weapon){keys[i]=old;break;}
     keys[slot]=weapon;return true;
 }
-static_assert(WEAPON_COUNT == 77 && WEAPON_COUNT <= WEAPON_CAP, "Update the explicit Armory roster when adding weapons");
+static_assert(WEAPON_COUNT == 97 && WEAPON_COUNT <= WEAPON_CAP, "Update the explicit Armory roster when adding weapons");
 namespace {
 constexpr WeaponBits bit(int w) { return weaponBit(w); }
 constexpr WeaponBits arsenalRifles=weaponBitsBelow(std::min(WEAPON_COUNT,PRE_ARSENAL_WEAPON_COUNT+10))&~weaponBitsBelow(PRE_ARSENAL_WEAPON_COUNT);
@@ -91,7 +91,27 @@ const std::vector<WeaponMeta>& weaponDefs() {
         {W_ARSENAL_HG_05,PISTOL,STANDARD,-1},{W_ARSENAL_HG_06,PISTOL,STANDARD,-1},
         {W_ARSENAL_RV_01,PISTOL,STANDARD,-1},{W_ARSENAL_RV_02,PISTOL,STANDARD,-1},{W_ARSENAL_RV_03,PISTOL,STANDARD,-1},{W_ARSENAL_RV_04,PISTOL,STANDARD,-1},
         {W_ARSENAL_SP_01,LAUNCHER,STANDARD,-1},{W_ARSENAL_SP_02,LMG,STANDARD,-1},
-        {W_ARSENAL_SP_03,LAUNCHER,STANDARD,-1},{W_ARSENAL_SP_04,ASSAULT_RIFLE,STANDARD,-1}
+        {W_ARSENAL_SP_03,LAUNCHER,STANDARD,-1},{W_ARSENAL_SP_04,ASSAULT_RIFLE,STANDARD,-1},
+        {W_EXP_HARRIER,ASSAULT_RIFLE,EVOLUTION_COLLECTION,-1},
+        {W_EXP_IRONWOLF,ASSAULT_RIFLE,EVOLUTION_COLLECTION,-1},
+        {W_EXP_NIGHTFALL,ASSAULT_RIFLE,EVOLUTION_COLLECTION,-1},
+        {W_EXP_SIDEWINDER,ASSAULT_RIFLE,EVOLUTION_COLLECTION,-1},
+        {W_EXP_LANCER,ASSAULT_RIFLE,EVOLUTION_COLLECTION,-1},
+        {W_EXP_FIREFLY,SMG,EVOLUTION_COLLECTION,-1},
+        {W_EXP_RICOCHET,SMG,EVOLUTION_COLLECTION,-1},
+        {W_EXP_HORNET,SMG,EVOLUTION_COLLECTION,-1},
+        {W_EXP_WHIRLWIND,SMG,EVOLUTION_COLLECTION,-1},
+        {W_EXP_DOORBREAKER,SHOTGUN,EVOLUTION_COLLECTION,-1},
+        {W_EXP_JACKHAMMER,SHOTGUN,EVOLUTION_COLLECTION,-1},
+        {W_EXP_SAWBUCK,SHOTGUN,EVOLUTION_COLLECTION,-1},
+        {W_EXP_SENTINEL,SNIPER,EVOLUTION_COLLECTION,-1},
+        {W_EXP_WHITEOUT,SNIPER,EVOLUTION_COLLECTION,-1},
+        {W_EXP_BLACKFIN,SNIPER,EVOLUTION_COLLECTION,-1},
+        {W_EXP_CITADEL,LMG,EVOLUTION_COLLECTION,-1},
+        {W_EXP_CHAINSAW,LMG,EVOLUTION_COLLECTION,-1},
+        {W_EXP_LONGHORN,LMG,EVOLUTION_COLLECTION,-1},
+        {W_EXP_MANTICORE,LAUNCHER,EVOLUTION_COLLECTION,-1},
+        {W_EXP_FUSEBOX,LAUNCHER,EVOLUTION_COLLECTION,-1}
     };
     return defs;
 }

@@ -65,7 +65,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         // whose owner may have died before impact.
         if(!shooter||(attacker!=victim&&weapon!=GUNSHIP_WEAPON&&pvpm.sameSide(*shooter,*target)&&!pvpm.friendlyFire))return false;
         if(!christmasOn()&&!juggernautOn()&&!pvpEvolutionOn()&&weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
-        if(isEvolutionWeapon(weapon)&&!pvpEvolutionOn()&&!juggernautOn()&&!christmasOn())return false;
+        if((isEvolutionWeapon(weapon)||isExpansionWeapon(weapon))&&!pvpEvolutionOn()&&!juggernautOn()&&!christmasOn())return false;
         if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage))return false;
     }
     if((pvpEvolutionOn()||juggernautOn())&&weapon==W_TRIDENT&&attacker!=victim) {

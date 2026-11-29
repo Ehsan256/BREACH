@@ -6,8 +6,8 @@
   },
   "scope": "Production catalog only: no gameplay weapon/model is registered by this file.",
   "legacy_weapon_count": 27,
-  "target_weapon_count": 77,
-  "registered_weapon_count": 77,
+  "target_weapon_count": 97,
+  "registered_weapon_count": 97,
   "legacy_ids": [
     {
       "id": 0,
@@ -5273,6 +5273,510 @@
         "path": "assets/weapons/models/sp_04.json",
         "sha256": "a52b9350146d8a36b565f1bb8934ca2139ca97881014d0783b093cce65ed6091"
       }
+    },
+    {
+      "spec_number": 51,
+      "code": "AR-11",
+      "name": "Harrier",
+      "display_name": "AR-11 HARRIER",
+      "category": "ASSAULT_RIFLE",
+      "planned_weapon_id": 77,
+      "batch": 11,
+      "symbol": "W_EXP_HARRIER",
+      "asset_slug": "ar_11_harrier",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Suppressed forged receiver, adjustable stock and curved magazine",
+        "shape_brief": "Suppressed forged receiver, adjustable stock and curved magazine",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 52,
+      "code": "BR-12",
+      "name": "Ironwolf",
+      "display_name": "BR-12 IRONWOLF",
+      "category": "ASSAULT_RIFLE",
+      "planned_weapon_id": 78,
+      "batch": 11,
+      "symbol": "W_EXP_IRONWOLF",
+      "asset_slug": "br_12_ironwolf",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Stamped battle rifle with walnut furniture and straight magazine",
+        "shape_brief": "Stamped battle rifle with walnut furniture and straight magazine",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 53,
+      "code": "BP-13",
+      "name": "Nightfall",
+      "display_name": "BP-13 NIGHTFALL",
+      "category": "ASSAULT_RIFLE",
+      "planned_weapon_id": 79,
+      "batch": 11,
+      "symbol": "W_EXP_NIGHTFALL",
+      "asset_slug": "bp_13_nightfall",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Rear-magazine bullpup with a broad cheek rest",
+        "shape_brief": "Rear-magazine bullpup with a broad cheek rest",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 54,
+      "code": "CAR-14",
+      "name": "Sidewinder",
+      "display_name": "CAR-14 SIDEWINDER",
+      "category": "ASSAULT_RIFLE",
+      "planned_weapon_id": 80,
+      "batch": 11,
+      "symbol": "W_EXP_SIDEWINDER",
+      "asset_slug": "car_14_sidewinder",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Open-frame carbine with a folding stock",
+        "shape_brief": "Open-frame carbine with a folding stock",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 55,
+      "code": "AR-15",
+      "name": "Lancer",
+      "display_name": "AR-15 LANCER",
+      "category": "ASSAULT_RIFLE",
+      "planned_weapon_id": 81,
+      "batch": 11,
+      "symbol": "W_EXP_LANCER",
+      "asset_slug": "ar_15_lancer",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Precision-stock automatic rifle with long free-float guard",
+        "shape_brief": "Precision-stock automatic rifle with long free-float guard",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 56,
+      "code": "SM-09",
+      "name": "Firefly",
+      "display_name": "SM-09 FIREFLY",
+      "category": "SMG",
+      "planned_weapon_id": 82,
+      "batch": 12,
+      "symbol": "W_EXP_FIREFLY",
+      "asset_slug": "sm_09_firefly",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Compact tubular machine pistol with wire stock",
+        "shape_brief": "Compact tubular machine pistol with wire stock",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 57,
+      "code": "SM-10",
+      "name": "Ricochet",
+      "display_name": "SM-10 RICOCHET",
+      "category": "SMG",
+      "planned_weapon_id": 83,
+      "batch": 12,
+      "symbol": "W_EXP_RICOCHET",
+      "asset_slug": "sm_10_ricochet",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Angular compact receiver with curved magazine and folding stock",
+        "shape_brief": "Angular compact receiver with curved magazine and folding stock",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 58,
+      "code": "PDW-11",
+      "name": "Hornet",
+      "display_name": "PDW-11 HORNET",
+      "category": "SMG",
+      "planned_weapon_id": 84,
+      "batch": 12,
+      "symbol": "W_EXP_HORNET",
+      "asset_slug": "pdw_11_hornet",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Horizontal top-fed bullpup PDW",
+        "shape_brief": "Horizontal top-fed bullpup PDW",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 59,
+      "code": "SM-12",
+      "name": "Whirlwind",
+      "display_name": "SM-12 WHIRLWIND",
+      "category": "SMG",
+      "planned_weapon_id": 85,
+      "batch": 12,
+      "symbol": "W_EXP_WHIRLWIND",
+      "asset_slug": "sm_12_whirlwind",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Tubular SMG with two drums and wire stock",
+        "shape_brief": "Tubular SMG with two drums and wire stock",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 60,
+      "code": "SG-07",
+      "name": "Doorbreaker",
+      "display_name": "SG-07 DOORBREAKER",
+      "category": "SHOTGUN",
+      "planned_weapon_id": 86,
+      "batch": 12,
+      "symbol": "W_EXP_DOORBREAKER",
+      "asset_slug": "sg_07_doorbreaker",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Pump shotgun with ribbed sliding fore-end",
+        "shape_brief": "Pump shotgun with ribbed sliding fore-end",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 61,
+      "code": "SG-08",
+      "name": "Jackhammer",
+      "display_name": "SG-08 JACKHAMMER",
+      "category": "SHOTGUN",
+      "planned_weapon_id": 87,
+      "batch": 13,
+      "symbol": "W_EXP_JACKHAMMER",
+      "asset_slug": "sg_08_jackhammer",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Bullpup automatic shotgun with detachable drum",
+        "shape_brief": "Bullpup automatic shotgun with detachable drum",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 62,
+      "code": "SG-09",
+      "name": "Sawbuck",
+      "display_name": "SG-09 SAWBUCK",
+      "category": "SHOTGUN",
+      "planned_weapon_id": 88,
+      "batch": 13,
+      "symbol": "W_EXP_SAWBUCK",
+      "asset_slug": "sg_09_sawbuck",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Short walnut pump shotgun",
+        "shape_brief": "Short walnut pump shotgun",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 63,
+      "code": "DMR-07",
+      "name": "Sentinel",
+      "display_name": "DMR-07 SENTINEL",
+      "category": "SNIPER",
+      "planned_weapon_id": 89,
+      "batch": 13,
+      "symbol": "W_EXP_SENTINEL",
+      "asset_slug": "dmr_07_sentinel",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Semi-automatic precision rifle with adjustable cheek rest",
+        "shape_brief": "Semi-automatic precision rifle with adjustable cheek rest",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 64,
+      "code": "SR-08",
+      "name": "Whiteout",
+      "display_name": "SR-08 WHITEOUT",
+      "category": "SNIPER",
+      "planned_weapon_id": 90,
+      "batch": 13,
+      "symbol": "W_EXP_WHITEOUT",
+      "asset_slug": "sr_08_whiteout",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Open chassis bolt-action with folded bipod and pale furniture",
+        "shape_brief": "Open chassis bolt-action with folded bipod and pale furniture",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 65,
+      "code": "SR-09",
+      "name": "Blackfin",
+      "display_name": "SR-09 BLACKFIN",
+      "category": "SNIPER",
+      "planned_weapon_id": 91,
+      "batch": 13,
+      "symbol": "W_EXP_BLACKFIN",
+      "asset_slug": "sr_09_blackfin",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Compact rear-magazine bolt-action bullpup",
+        "shape_brief": "Compact rear-magazine bolt-action bullpup",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 66,
+      "code": "LM-07",
+      "name": "Citadel",
+      "display_name": "LM-07 CITADEL",
+      "category": "LMG",
+      "planned_weapon_id": 92,
+      "batch": 14,
+      "symbol": "W_EXP_CITADEL",
+      "asset_slug": "lm_07_citadel",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Box-fed support gun with adjustable stock and folded bipod",
+        "shape_brief": "Box-fed support gun with adjustable stock and folded bipod",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 67,
+      "code": "LM-08",
+      "name": "Chainsaw",
+      "display_name": "LM-08 CHAINSAW",
+      "category": "LMG",
+      "planned_weapon_id": 93,
+      "batch": 14,
+      "symbol": "W_EXP_CHAINSAW",
+      "asset_slug": "lm_08_chainsaw",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Open-frame machine gun with ammunition box and forward grip",
+        "shape_brief": "Open-frame machine gun with ammunition box and forward grip",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 68,
+      "code": "LM-09",
+      "name": "Longhorn",
+      "display_name": "LM-09 LONGHORN",
+      "category": "LMG",
+      "planned_weapon_id": 94,
+      "batch": 14,
+      "symbol": "W_EXP_LONGHORN",
+      "asset_slug": "lm_09_longhorn",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Walnut support gun with upward-loading magazine",
+        "shape_brief": "Walnut support gun with upward-loading magazine",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 69,
+      "code": "SP-05",
+      "name": "Manticore",
+      "display_name": "SP-05 MANTICORE",
+      "category": "LAUNCHER",
+      "planned_weapon_id": 95,
+      "batch": 14,
+      "symbol": "W_EXP_MANTICORE",
+      "asset_slug": "sp_05_manticore",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Long shoulder launcher with open bore and front-loaded round",
+        "shape_brief": "Long shoulder launcher with open bore and front-loaded round",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
+    },
+    {
+      "spec_number": 70,
+      "code": "SP-06",
+      "name": "Fusebox",
+      "display_name": "SP-06 FUSEBOX",
+      "category": "LAUNCHER",
+      "planned_weapon_id": 96,
+      "batch": 14,
+      "symbol": "W_EXP_FUSEBOX",
+      "asset_slug": "sp_06_fusebox",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Compact folding-stock launcher with short front-loaded round",
+        "shape_brief": "Compact folding-stock launcher with short front-loaded round",
+        "surface_details": "Beveled receivers, recessed ports, mechanical controls, open muzzle and sights, textured grips and separate moving assemblies.",
+        "materials": "Shared PBR steel, polymer or walnut, rubber and sight glass."
+      },
+      "native_source": "src/models_arsenal_expansion.cpp",
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ]
     }
+  ],
+  "additional_sources": [
+    "docs/weapons/evolution-expansion.json",
+    "src/models_arsenal_expansion.cpp"
   ]
 }

@@ -50,8 +50,8 @@ int runArmoryTests() {
     {
         constexpr auto future=weaponBit(31)|weaponBit(32)|weaponBit(63)|weaponBit(64)|weaponBit(76);
         static_assert(future.test(31)&&future.test(32)&&future.test(63)&&future.test(64)&&future.test(76),"Weapon IDs must cross storage words without aliasing");
-        WeaponBits bits=future;bits.set(32,false);bits.set(-1);bits.set(96);
-        check(bits.test(31)&&!bits.test(32)&&bits.test(63)&&bits.test(64)&&bits.test(76)&&!bits.test(0)&&!bits.test(95),
+        WeaponBits bits=future;bits.set(32,false);bits.set(-1);bits.set(WEAPON_STORAGE_CAP);bits.set(96);
+        check(bits.test(31)&&!bits.test(32)&&bits.test(63)&&bits.test(64)&&bits.test(76)&&bits.test(96)&&!bits.test(0)&&!bits.test(95),
               "ownership and attachment masks preserve IDs across 31/32 and 63/64 boundaries without wrapped shifts");
         check(bool(future&weaponBitsBelow(77))&&!bool(future&~weaponBitsBelow(77))&&bool(future&~weaponBitsBelow(76)),
               "registered-roster mask rejects future IDs without losing high ownership words");
