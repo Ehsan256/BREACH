@@ -421,6 +421,20 @@ int runPvpNetTests(Game&) {
               h.pvpm.infection.phase == INFECTION_PREPARING && d.pvpm.infection.phase == INFECTION_PREPARING &&
               d.pvpm.infectionCount(INFECTION_SURVIVOR) == 4 && d.grenadeCount(GT_FRAG) == 0 &&
               d.weapons[d.curWeapon].reserve == 2 * weaponMagSize(d.weapons[d.curWeapon], d.curWeapon));
+        d.pressed['F'] = true;
+        infectionStep(.02f,1);
+        d.pressed['F'] = false;
+        infectionStep(.02f,13);
+        const auto* preparing = h.net.findById(d.pvpLocalId());
+        check("a Survivor can use the flashlight during preparation",
+              d.pvpm.infection.phase == INFECTION_PREPARING && d.flashOn &&
+              d.infectionFlashlightIntensity() > .8f && preparing && (preparing->presentation.flags & WP_FLASHLIGHT));
+        d.pressed['F'] = true;
+        infectionStep(.02f,1);
+        d.pressed['F'] = false;
+        infectionStep(.02f,13);
+        check("the flashlight can be switched back off for a stealthy opening",
+              !d.flashOn && d.infectionFlashlightIntensity() < .05f);
         infectionStep(.02f, 485);
         const int zero = h.pvpm.infection.first;
         const bool shared = zero > 0 && h.pvpm.infectionCount(INFECTION_INFECTED) == 1 &&

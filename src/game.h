@@ -890,6 +890,7 @@ private:
     void knockoutHud();
     bool rocketRiotEventActive(int kind) const;
     float rocketRiotBlackoutBlend() const;
+    float worldBlackoutBlend() const;
     float rocketRiotBlastRadius() const;
     float rocketRiotReloadTime() const;
     float rocketRiotFireInterval() const;
@@ -1213,7 +1214,9 @@ private:
     void infectionSpawnLoadout();
     void infectionPresentation();
     void infectionHud();
-    float infectionDarkness() const;
+    InfectionLighting infectionLightingForLocal() const;
+    InfectionFlashlight infectionFlashlight;
+    float infectionFlashlightTarget(float dt);
     float infectionSight() const;
     void infectionSupplyUpdate();
     bool infectionSupplyPosition(int index, Vec3& pos) const;
@@ -1234,6 +1237,7 @@ private:
     std::vector<int> infectionHeardBottles;
     int infectionClockCue = -1, infectionClockPhase = -1;
     float infectionHeardBreakerUntil = 0;
+    float infectionNextHeartbeat = 0;
     friend int runInfectionTests(Game&);
     Texture infectionSkinTex, infectionClothTex;
     int infectionSeenEpoch = -1, infectionSeenPhase = -1, infectionSeenConversion = 0;

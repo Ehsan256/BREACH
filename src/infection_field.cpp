@@ -112,6 +112,21 @@ void Game::infectionFieldAudio() {
     }
     if (!active) return;
     const Vec3 eye = cameraPos(), right = cameraRight();
+    if (audio.ready() && state == ST_PLAY && player.health > 35 && !infectionInfected(pvpLocalId()) &&
+        gameTime >= infectionNextHeartbeat) {
+        float nearest = 8.f;
+        for (const auto& p : pvpm.pl) {
+            if (!p.present || !p.connected || !p.alive || p.team != INFECTION_INFECTED) continue;
+            const Vec3 chest = p.pos + Vec3(0,1.25f,0);
+            const float distance = length(chest-eye);
+            if (distance < nearest && lineOfSight(eye,chest)) nearest = distance;
+        }
+        if (nearest < 8.f) {
+            const float pressure = 1-clampf((nearest-1.5f)/6.5f,0,1);
+            audio.play(SND_HEARTBEAT, .17f + .20f*pressure, 0, .92f + .16f*pressure);
+            infectionNextHeartbeat = gameTime + lerpf(1.38f,.8f,pressure);
+        } else infectionNextHeartbeat = gameTime + .17f;
+    }
     if (round.breakerSite >= 0 && round.breakerUntil > infectionHeardBreakerUntil &&
         pvpm.t >= round.breakerUntil-infectionConfig().breakerDuration-.1f) {
         infectionHeardBreakerUntil = round.breakerUntil;

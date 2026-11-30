@@ -2266,7 +2266,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     viewToWorld=viewToWorld*rigidInv(DV);
     vmShader.setMat4("uViewToWorld",viewToWorld);
     vmShader.set3f("uPbrLightDir",rigidInv(viewToWorld).transformDir(normalize(sunDir)));
-    const float blackout=rocketRiotBlackoutBlend();
+    const float blackout=infected ? 0.f : worldBlackoutBlend();
     vmShader.set3f("uPbrLightColor",noSun?Vec3(0):sunColor*(waveEncounterLight()*lerpf(1.f,.006f,blackout)));
     const Vec3 handAmbient=lerp(ambient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout);
     vmShader.set3f("uPbrAmbient",handAmbient+Vec3(flashLevel*.08f));

@@ -750,10 +750,13 @@ void Game::drawNetPlayers() {
         if(tmp.juggernautArmor||infected)look=enemyLookForEnemy(tmp);
         if (infected) {
             const bool first = p.id == pvpm.infection.first;
-            look.col[SL_SKIN] = first ? Vec3(.68f,.53f,.39f) : Vec3(.55f,.66f,.59f);
-            look.col[SL_UNI] = first ? Vec3(.73f,.38f,.11f) : p.id%2 ? Vec3(.25f,.43f,.41f) : Vec3(.48f,.46f,.27f);
-            look.col[SL_UNI2] = look.col[SL_UNI] * .66f;
-            look.col[SL_ACCENT] = first ? Vec3(1.45f,.55f,.12f) : Vec3(.72f,.79f,.58f);
+            look.col[SL_SKIN] = first ? Vec3(.39f,.37f,.33f) : Vec3(.31f,.35f,.32f);
+            look.col[SL_UNI] = first ? Vec3(.10f,.14f,.18f) : p.id%2 ? Vec3(.10f,.15f,.12f) : Vec3(.16f,.12f,.10f);
+            look.col[SL_UNI2] = Vec3(.097f,.083f,.069f);
+            look.col[SL_GEAR] = Vec3(.035f,.016f,.024f);
+            look.col[SL_GLOVE] = look.col[SL_SKIN] * .68f;
+            look.col[SL_ACCENT] = Vec3(.60f,.57f,.50f);
+            look.col[SL_METAL] = Vec3(.42f,.37f,.29f);
         }
         // Keep operator identity; team labels and name markers identify friendlies.
         if(huntOn()){const auto* hp=hunt.find(p.id);if(hp&&hp->status==HUNT_DOWNED){tmp.presentation.flags=WP_CROUCH;tmp.animCrouch=1;}}
@@ -761,7 +764,7 @@ void Game::drawNetPlayers() {
         int lastSlot=-1,lastSurface=-1;
         GLuint lastTexture=0;
         bool lastWhite=false;
-        drawEnemyParts(tmp, [&](const Mat4& m, int id) {
+        enemyEmitParts(tmp, gameTime, !faceSheetOk, [&](const Mat4& m, int id) {
             if(launcher&&id>=WORLD_WEAPON_ID+6*WORLD_WEAPON_STRIDE&&id<WORLD_WEAPON_ID+7*WORLD_WEAPON_STRIDE) {
                 if(id==WORLD_WEAPON_ID+6*WORLD_WEAPON_STRIDE)antiAirDrawHeld(m,p.id);
                 lastSlot=-1;
@@ -779,10 +782,10 @@ void Game::drawNetPlayers() {
             int slot = enemyMeshSlot(id);
             GLuint headTex = operatorHeadTextureForMesh(id);
             bool cloth = slot==SL_UNI || slot==SL_UNI2 || slot==SL_VEST || slot==SL_HELM;
-            GLuint surfaceTex = infected ? (slot == SL_SKIN ? infectionSkinTex.id : cloth ? infectionClothTex.id : 0) :
+            GLuint surfaceTex = infected ? ((slot == SL_SKIN || slot == SL_GLOVE) ? infectionSkinTex.id : cloth ? infectionClothTex.id : 0) :
                 headTex ? headTex : (cloth && !worldWarOn() ? texCamo.id : 0);
             const bool signature=id>=SIGNATURE_WORLD_ID&&id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3;
-            const int surfaceKind=signature?0:headTex&&slot==SL_HELM?3:slot==SL_ACCENT?0:slot==SL_SKIN?1:2;
+            const int surfaceKind=signature||infected?0:headTex&&slot==SL_HELM?3:slot==SL_ACCENT?0:slot==SL_SKIN?1:2;
             const bool white=(!infected&&headTex)||signature;
             if(slot!=lastSlot||surfaceTex!=lastTexture||surfaceKind!=lastSurface||white!=lastWhite) {
                 lastSlot=slot;lastTexture=surfaceTex;lastSurface=surfaceKind;lastWhite=white;
@@ -792,12 +795,12 @@ void Game::drawNetPlayers() {
                 if(cloth) { glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D,matMaps[MAT_SAND].normal.id); }
                 sceneShader.set1i("uOperatorSurface",surfaceKind);
                 EnemySurface surface = enemySurfaceForSlot(slot);
-                sceneShader.set1f("uRoughness", surface.roughness);
-                sceneShader.set1f("uSpecular", surface.specular);
+                sceneShader.set1f("uRoughness", infected ? .86f : surface.roughness);
+                sceneShader.set1f("uSpecular", infected ? .015f : surface.specular);
                 sceneShader.set3f("uBaseColor",white?Vec3(1,1,1):look.col[slot]);
             }
             enemyDrawMesh(id);
-        });
+        }, infected);
     }
     sceneShader.set1i("uOperatorSurface", 0);
     sceneShader.set1i("uUseTex", 0);

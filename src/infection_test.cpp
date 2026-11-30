@@ -20,6 +20,40 @@ int runInfectionTests(Game& game) {
     rules.fallback = rules.team[0];
     PvpLosFn los = [](const Vec3&, const Vec3&) { return false; };
     const auto& config = infectionConfig();
+    const auto survivorLight = infectionLighting(false,false);
+    const auto blackoutLight = infectionLighting(false,true);
+    const auto hunterLight = infectionLighting(true,false);
+    check("Survivors use full Chaos blackout with ordinary map lights disabled at all times",
+        survivorLight.darkness == 1.f && survivorLight.mapLampGain == 0 &&
+        blackoutLight.darkness == 1.f && blackoutLight.mapLampGain == 0 &&
+        blackoutLight.fogDensity == survivorLight.fogDensity);
+    check("Infected keep their longer sight and distinct low-light view",
+        hunterLight.sight == 45 && hunterLight.darkness < survivorLight.darkness && hunterLight.mapLampGain == 1.f &&
+        hunterLight.fogDensity < survivorLight.fogDensity);
+    check("the Survivor flashlight only covers a close pool aimed toward the ground",
+        config.flashlightRange == 7.5f && config.flashlightRange < survivorLight.sight && config.flashlightDownTilt > .1f);
+    check("emergency lamp dips are localized and keep a visible minimum",
+        infectionEmergencyLamp(8.6f,0) > .5f && infectionEmergencyLamp(8.6f,0) < .6f &&
+        infectionEmergencyLamp(8.6f,1) == 1.f && infectionEmergencyLamp(9.3f,0) == 1.f);
+    InfectionFlashlight flashlight;
+    constexpr unsigned flashSeed = 17;
+    bool warningFlicker = false;
+    float used = 0;
+    while (flashlight.outage == 0 && used < 39.f) {
+        const float glow = flashlight.advance(true,.01f,flashSeed);
+        warningFlicker |= glow > 0 && glow < .5f;
+        used += .01f;
+    }
+    check("continuous beam use warns before a short outage", warningFlicker && used >= 24.f && used <= 38.02f &&
+        flashlight.outage >= 1.5f && flashlight.outage <= 2.5f);
+    const float off = flashlight.advance(false,.2f,flashSeed);
+    const float switchedBack = flashlight.advance(true,.2f,flashSeed);
+    const float recovered = flashlight.advance(true,flashlight.outage+.01f,flashSeed);
+    check("toggling cannot bypass the outage and the beam restores automatically",
+        off == 0 && switchedBack == 0 && recovered == 1.f && flashlight.cycle == 1);
+    const float restoredUse = flashlight.used;
+    check("keeping the beam off pauses the failure interval",
+        flashlight.advance(false,20.f,flashSeed) == 0 && flashlight.used == restoredUse);
     const auto* foundry = mapDefByKey("foundry");
     const auto* foundryRules = foundry ? pvpRulesForMap(foundry->id) : nullptr;
     check("Night Depot and Foundry Crossing are supported", infectionMapSupported(MAP_NIGHT) &&

@@ -19,17 +19,29 @@ struct InfectionConfig {
     float preparation = 10, infectedHealth = 150, infectedRespawn = 2;
     float infectedSpeed = 1.2f, openingSpeed = 1.25f, meleeDamage = 100, meleeCooldown = .8f;
     float clawWindup = .36f, clawDuration = .58f;
-    float flashlightRange = 10, flashlightVisibility = 32;
+    float flashlightRange = 7.5f, flashlightVisibility = 32, flashlightDownTilt = .18f;
     float lastHealth = 125, lastSpeed = 1.1f, firstDuelReveal = 40, revealInterval = 20, revealDuration = 3;
     float revealWarning = 3, bottleRange = 12, breakerDuration = 15, breakerCooldown = 35;
     float cacheRefillDelay = 45, quietFinalSeconds = 25;
-    float survivorSight = 15, infectedSight = 45;
+    float survivorSight = 9.5f, infectedSight = 45;
     bool events = true;
     float firstEvent = 60, eventCooldown = 45;
 };
 
 const InfectionConfig& infectionConfig();
 bool infectionMapSupported(int map);
+
+struct InfectionLighting {
+    float darkness, sight, fogDensity, mapLampGain;
+};
+InfectionLighting infectionLighting(bool infected, bool blackout);
+float infectionEmergencyLamp(float clock, int site);
+
+struct InfectionFlashlight {
+    float used = 0, outage = 0;
+    unsigned cycle = 0;
+    float advance(bool switchedOn, float dt, unsigned seed);
+};
 
 struct InfectionRoute {
     const char* name;
