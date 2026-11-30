@@ -2,8 +2,9 @@
 // and from the standalone --shipment-source-test switch.
 //
 // This map is imported third-party brush work, not a procedurally authored arena:
-// tools/import_shipment.js turns the Radiant source into triangles plus one AABB
-// per brush. The generic PvP layout checks project every route onto a single floor
+// tools/import_shipment.js turns the Radiant source into triangles plus tight AABB
+// collision (yawed brushes are cut into thin slabs so they follow the wall). The
+// generic PvP layout checks project every route onto a single floor
 // and expect LevelKit stair metadata and three authored domination points, none of
 // which an imported layout can provide (it is a walled container yard with no DOM
 // mode). Mirroring the Pool Day precedent, the imported map is validated against
@@ -21,6 +22,7 @@
 #undef private
 #include "level_shipment_source.h"
 #include "level_kit.h"
+#include "vegetation.h"
 #include "pvp.h"
 
 namespace {
@@ -125,20 +127,28 @@ int runShipmentSourceTests(Game& g) {
     g.mapIndex = d->id;
     g.buildLevel();
 
-    sheet.check("brush precision: AABB colliders imported", g.colliders.size() >= 400 && g.colliders.size() <= 520,
+    // Yawed brushes are cut into thin slabs so their AABBs follow the wall instead
+    // of fattening into the container interior, which raises the box count.
+    sheet.check("brush precision: AABB colliders imported", g.colliders.size() >= 600 && g.colliders.size() <= 900,
                 std::to_string(g.colliders.size()) + " colliders");
+
+    // --- yard grass: the dry floor gets a decorative instanced tuft field
+    const size_t grassTufts = vegetationCount();
+    sheet.check("the dry yard grows an instanced grass field", vegetationUseInstances()
+                && grassTufts >= 250 && grassTufts <= 900, std::to_string(grassTufts) + " tufts");
     bool finite = true;
     for (const AABB& c : g.colliders)
         for (float v : { c.mn.x, c.mn.y, c.mn.z, c.mx.x, c.mx.y, c.mx.z })
             if (!std::isfinite(v) || c.mn.x > c.mx.x || c.mn.y > c.mx.y || c.mn.z > c.mx.z) finite = false;
     sheet.check("every collider is finite and well formed", finite);
-    int containerTops = 0;
+    int containerShells = 0;
     for (const AABB& c : g.colliders) {
-        float area = (c.mx.x - c.mn.x) * (c.mx.z - c.mn.z);
-        if (c.mx.y > 2.5f && c.mn.y < 0.2f && area > 4.0f && area < 200.0f) containerTops++;
+        const float height = c.mx.y - c.mn.y;
+        const float area = (c.mx.x - c.mn.x) * (c.mx.z - c.mn.z);
+        if (height >= 2.3f && area >= 2.0f) containerShells++;
     }
-    sheet.check("container shells provide full-height cover", containerTops >= 12,
-                std::to_string(containerTops) + " boxes over 2.5 m");
+    sheet.check("container shells provide full-height cover", containerShells >= 40,
+                std::to_string(containerShells) + " boxes over 2.3 m");
 
     sheet.check("playable bounds follow the authored arena", g.bounds.minX == d->bounds.minX - 1.0f
                 && g.bounds.maxX == d->bounds.maxX + 1.0f && g.bounds.minZ == d->bounds.minZ - 1.0f
@@ -254,14 +264,126 @@ int runShipmentSourceTests(Game& g) {
                     "ended at " + std::to_string(p.x) + " " + std::to_string(p.z));
     }
 
+    // --- open containers: enter from the aisle and walk the interior.
+    // The five authored `_open` prefabs inside the yard, as world centre (x, z)
+    // plus the Radiant yaw. Two are throughput containers; the other three are
+    // capped at one end by an authored container-material brush, so the test
+    // checks the whole interior is reachable from the entrance that exists
+    // rather than pretending every open prefab is a tunnel.
+    struct OpenContainer { float x, z, yaw; };
+    const OpenContainer openContainers[] = {
+        {   0.940f, -16.967f, 244.1f },
+        {  -0.279f,  13.868f, 105.4f },
+        {   4.877f,  -4.470f, 270.0f },
+        {  17.272f,  -2.438f, 180.0f },
+        { -15.443f,  -2.032f,   0.0f },
+    };
+    struct Corridor { bool centre = false, nearAisle = false, farAisle = false; float span = 0; };
+    // Fine 8 cm walk grid in container-local coordinates: the capsule's own
+    // collision test, bounded to the hull so a route can never cheat around the
+    // outside of the container.
+    auto walkCorridor = [&](const OpenContainer& c) {
+        Corridor out;
+        const float half = 4.4f, halfWidth = 1.34f, cell = 0.08f, footY = 0.26f;
+        const float th = c.yaw * 3.14159265f / 180.0f;
+        const Vec3 axis(-std::sin(th), 0.0f, -std::cos(th));
+        const Vec3 perp(-axis.z, 0.0f, axis.x);
+        const int nu = (int)std::lround(2 * half / cell) + 1;
+        const int nv = (int)std::lround(2 * halfWidth / cell) + 1;
+        auto at = [&](int i, int j) {
+            return Vec3(c.x, footY, c.z) + axis * (-half + i * cell) + perp * (-halfWidth + j * cell);
+        };
+        auto idx = [&](int i, int j) { return (size_t)j * (size_t)nu + (size_t)i; };
+        std::vector<char> freeCell((size_t)nu * nv, 0);
+        for (int j = 0; j < nv; j++)
+            for (int i = 0; i < nu; i++) {
+                const Vec3 p = at(i, j);
+                freeCell[idx(i, j)] = !g.circleBlocked(p.x, p.z, footY, 0.32f, 1.7f, 0.35f);
+            }
+        const int ci = nu / 2, cj = nv / 2;
+        out.centre = freeCell[idx(ci, cj)] != 0;
+        if (!out.centre) return out;
+        std::vector<char> seen((size_t)nu * nv, 0);
+        std::deque<int> q;
+        seen[idx(ci, cj)] = 1;
+        q.push_back((int)idx(ci, cj));
+        while (!q.empty()) {
+            const int cur = q.front();
+            q.pop_front();
+            const int i = cur % nu, j = cur / nu;
+            const int di[4] = { 1, -1, 0, 0 }, dj[4] = { 0, 0, 1, -1 };
+            for (int d = 0; d < 4; d++) {
+                const int ni = i + di[d], nj = j + dj[d];
+                if (ni < 0 || nj < 0 || ni >= nu || nj >= nv) continue;
+                const size_t next = idx(ni, nj);
+                if (seen[next] || !freeCell[next]) continue;
+                seen[next] = 1;
+                q.push_back((int)next);
+            }
+        }
+        float lo = 1e9f, hi = -1e9f;
+        for (int j = 0; j < nv; j++)
+            for (int i = 0; i < nu; i++) {
+                if (!seen[idx(i, j)]) continue;
+                const float u = -half + i * cell;
+                lo = std::min(lo, u);
+                hi = std::max(hi, u);
+                if (u <= -3.6f) out.nearAisle = true;
+                if (u >=  3.6f) out.farAisle = true;
+            }
+        out.span = hi - lo;
+        return out;
+    };
+
+    int interiorReached = 0, throughContainers = 0;
+    for (const OpenContainer& c : openContainers) {
+        const Corridor walk = walkCorridor(c);
+        if (walk.centre && (walk.nearAisle || walk.farAisle) && walk.span >= 6.8f) interiorReached++;
+        else logLine("[shipment-source] container %.3f %.3f not walkable: centre %d span %.2f aisles %d/%d",
+                     c.x, c.z, walk.centre ? 1 : 0, walk.span, walk.nearAisle ? 1 : 0, walk.farAisle ? 1 : 0);
+        if (walk.nearAisle && walk.farAisle) throughContainers++;
+    }
+    sheet.check("every open container interior is walkable from its entrance", interiorReached == 5,
+                std::to_string(interiorReached) + "/5 walkable");
+    sheet.check("the uncapped containers can be crossed end to end", throughContainers >= 2,
+                std::to_string(throughContainers) + " through containers");
+
+    // Side walls must still stop a player: from the centre, a 3.2 m sideways push
+    // may only reach the inner wall (about 0.83 m after the 0.34 m hull radius).
+    int solidSides = 0;
+    for (const OpenContainer& c : openContainers) {
+        const float th = c.yaw * 3.14159265f / 180.0f;
+        const Vec3 perp(std::cos(th), 0.0f, -std::sin(th));
+        Vec3 p(c.x, 0.26f, c.z);
+        for (int i = 0; i < 80; i++) g.moveCircle(p, 0.34f, perp * 0.04f, 1.8f, 0.5f);
+        const float lateral = std::sqrt((p.x - c.x) * (p.x - c.x) + (p.z - c.z) * (p.z - c.z));
+        if (lateral >= 0.45f && lateral <= 1.05f) solidSides++;
+        else logLine("[shipment-source] container %.3f %.3f side push %.2f m", c.x, c.z, lateral);
+    }
+    sheet.check("open container side walls still stop the player", solidSides == 5,
+                std::to_string(solidSides) + "/5 solid");
+
+    // Closed containers are solid volumes: their centre must reject a capsule.
+    const Vec3 closedContainers[] = {
+        { -0.20f, 0.26f, -13.31f }, { -0.53f, 0.26f, 10.49f }, { 4.88f, 0.26f, 1.22f },
+        { -4.88f, 0.26f, -4.47f }, { 14.63f, 0.26f, -2.44f },
+    };
+    int closedSolid = 0;
+    for (const Vec3& p : closedContainers)
+        closedSolid += g.circleBlocked(p.x, p.z, p.y, 0.30f, 1.7f, 0.35f) ? 1 : 0;
+    sheet.check("closed container bodies remain solid", closedSolid == 5,
+                std::to_string(closedSolid) + "/5 solid");
+
     // --- rebuilding is deterministic and switching away clears the import
-    const size_t firstCount = g.colliders.size();
+    const size_t firstCount = g.colliders.size(), firstGrass = vegetationCount();
     g.buildLevel();
     sheet.check("rebuilding the map is deterministic", g.colliders.size() == firstCount
+                && vegetationCount() == firstGrass
                 && length(g.playerSpawn - d->playerSpawn) < 1.0e-4f, std::to_string(g.colliders.size()) + " colliders");
     g.mapIndex = MAP_STREET;
     g.buildLevel();
     sheet.check("switching to a native map clears the imported colliders", g.colliders.size() != firstCount);
+    sheet.check("switching to a native map clears the yard grass", !vegetationUseInstances() && vegetationCount() == 0);
 
     g.player = oldPlayer;
     g.gameMode = oldMode;

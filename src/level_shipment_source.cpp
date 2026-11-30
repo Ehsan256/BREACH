@@ -5,6 +5,7 @@
 // the yard floor at y = 0, so the engine's implicit ground plane is the yard.
 #include "level_shipment_source.h"
 #include "level_kit.h"
+#include "vegetation.h"
 #include "pvp.h"
 #include <fstream>
 #include <string>
@@ -38,7 +39,7 @@ const Vec3 kTeamB[] = {
 };
 const Vec3 kFfa[] = {
     XZ(3.886f, 14.910f), XZ(-5.343f, 13.485f), XZ(-18.085f, 2.337f), XZ(-17.577f, -6.604f),
-    XZ(16.967f, 2.134f), XZ(16.866f, -7.823f), XZ(-2.894f, -15.256f), XZ(4.763f, -18.669f),
+    XZ(16.967f, 2.134f), XZ(16.866f, -7.823f), XZ(-2.616f, -15.672f), XZ(4.013f, -18.669f),
 };
 const Vec3 kPlayer = XZ(0.0f, 6.909f);
 const float kTeamAYaw = 42.0f * kDeg, kTeamBYaw = 220.0f * kDeg;
@@ -112,6 +113,45 @@ void loadWorld(LevelKit& k) {
     }
     if (file.peek() != std::ifstream::traits_type::eof()) throw std::runtime_error("Trailing SHIPW data");
 }
+
+// Yard grass. The source floor is me_ground_drygrass_dec, so the imported map
+// gets a deterministic field of straw tufts instead of the engine's bare
+// ground plane. Everything here is decorative: it never enters collision,
+// navigation or ballistics. The builder runs after loadWorld, so every tuft can
+// skip the imported collider footprints and the authored spawn points.
+void scatterYardGrass(const std::vector<AABB>& colliders) {
+    if (!vegetationUseInstances()) return;
+    const float x0 = -19.2f, x1 = 18.6f, z0 = -19.5f, z1 = 16.0f;   // arena interior, inset from the walls
+    const float spacing = 1.15f, colPad = 0.18f, spawnClear = 1.35f;
+    const Vec3* spawnSets[] = { kTeamA, kTeamB, kFfa, &kPlayer };
+    const size_t spawnCounts[] = { std::size(kTeamA), std::size(kTeamB), std::size(kFfa), 1 };
+    for (int ix = 0; x0 + ix * spacing <= x1; ix++) {
+        for (int iz = 0; z0 + iz * spacing <= z1; iz++) {
+            const unsigned seed = hashU(unsigned(ix) * 73856093u ^ unsigned(iz) * 19349663u ^ 0x5A17B00Du);
+            // Thin the grid into irregular patches rather than a lawn.
+            if (hashf(seed + 3) > 0.78f) continue;
+            const float px = x0 + ix * spacing + (hashf(seed + 1) - 0.5f) * spacing * 0.85f;
+            const float pz = z0 + iz * spacing + (hashf(seed + 2) - 0.5f) * spacing * 0.85f;
+            bool skip = false;
+            for (int s = 0; s < 4 && !skip; s++)
+                for (size_t i = 0; i < spawnCounts[s]; i++) {
+                    const float dx = px - spawnSets[s][i].x, dz = pz - spawnSets[s][i].z;
+                    if (dx * dx + dz * dz < spawnClear * spawnClear) { skip = true; break; }
+                }
+            for (const AABB& c : colliders) {
+                if (skip) break;
+                if (c.mx.y > 0.25f && c.mn.y < 2.6f
+                    && px > c.mn.x - colPad && px < c.mx.x + colPad
+                    && pz > c.mn.z - colPad && pz < c.mx.z + colPad) skip = true;
+            }
+            if (skip) continue;
+            const float pick = hashf(seed + 4);
+            const VegetationKind kind = pick < 0.60f ? VEG_DRY_GRASS : (pick < 0.88f ? VEG_GRASS : VEG_TALL_GRASS);
+            const float size = 0.34f + 0.42f * hashf(seed + 5);
+            vegetationAdd(kind, Vec3(px, 0.0f, pz), size, seed + 6);
+        }
+    }
+}
 }   // namespace
 
 bool shipmentSourceAssetsAvailable() {
@@ -151,6 +191,7 @@ void shipmentSourceFillDef(MapDef& d) {
 void shipmentSourceBuild(Game& g) {
     LevelKit k(g.colliders, g.lamps, g.ramps);
     loadWorld(k);
+    scatterYardGrass(g.colliders);   // after the colliders load, before AO/chunk baking
     k.finish(g.levelMeshes);      // uploads meshes, bakes AO, builds chunks and the ballistic world
 }
 
