@@ -1028,6 +1028,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline&&strstr(cmdline,"--evolutionchaostest"))return runEvolutionChaosTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutionchaosnettest"))return runEvolutionChaosNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutionreplaytest")){extern int runEvolutionReplayTests(Game&);return runEvolutionReplayTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--infection-expansion-test")) { extern int runInfectionExpansionTests(Game&); return runInfectionExpansionTests(*this) ? 1 : 0; }
+    if (cmdline && strstr(cmdline, "--infection-expansion-nettest")) { extern int runInfectionExpansionNetTests(Game&); return runInfectionExpansionNetTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--infection-test")) { extern int runInfectionTests(Game&); return runInfectionTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--pvptest")) return runPvpTests(*this) ? 1 : 0;   // headless PvP test (pvp_test.cpp)
     if (cmdline && strstr(cmdline, "--pvp-health-test")) { extern int runPvpHealthTests(Game&); return runPvpHealthTests(*this) ? 1 : 0; }

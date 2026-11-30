@@ -64,12 +64,14 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if (attacker >= 0) {
             auto* shooter = pvpm.find(attacker);
             if (!shooter || !shooter->connected || !shooter->alive || pvpm.sameSide(*shooter, *target)) return false;
-            if (shooter->team == INFECTION_INFECTED || weapon == -2) {
+            if(weapon==INFECTION_POISON_WEAPON) {
+                if(!infectionApplyingPoison||shooter->team!=INFECTION_INFECTED)return false;
+            } else if (shooter->team == INFECTION_INFECTED || weapon == -2) {
                 if (weapon != -2 || head || length2(target->pos - shooter->pos) > 3.2f * 3.2f || !katanaCover(attacker, victim)) return false;
                 if (pvpm.t < shooter->infection.nextStrike) return false;
-                shooter->infection.nextStrike = pvpm.t + infectionConfig().meleeCooldown;
+                shooter->infection.nextStrike = pvpm.t + infectionClassDef(shooter->infection.kind).cooldown;
                 pvpm.noteFire(attacker, false, false);
-                if (shooter->team == INFECTION_INFECTED) damage = infectionConfig().meleeDamage;
+                if (shooter->team == INFECTION_INFECTED) damage = infectionClassDef(shooter->infection.kind).damage;
             } else if (weapon < 0 || weapon >= WEAPON_COUNT || WEAPONS[weapon].kind != 0 || weapon == 2 || isArsenalLmg(weapon)) return false;
         }
     }
@@ -126,7 +128,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     return true;
 }
 
-void Game::pvpSyncVitals(int id,bool feedback,const Vec3& source,float impact,bool head) {
+void Game::pvpSyncVitals(int id,bool feedback,const Vec3& source,float impact,bool head,bool reliable) {
     if(!pvpOn()||(net.active()&&!net.isHost()))return;
     PvpPlayer* p=pvpm.find(id);if(!p)return;
     p->health=clampf(p->health,0,pvpMaxHealth(id));p->armor=clampf(p->armor,0,pvpMaxArmor(id));
@@ -140,7 +142,7 @@ void Game::pvpSyncVitals(int id,bool feedback,const Vec3& source,float impact,bo
         const Vec3 origin=recent?p->impactSource:source;
         out<<"PH "<<pvpm.epoch<<' '<<id<<' '<<p->life<<' '<<p->vitalSeq<<' '<<p->health<<' '<<p->armor<<' '<<origin.x<<' '<<origin.z
            <<' '<<(recent?p->impactDamage:0.f)<<' '<<(recent&&p->impactHead?1:0)<<' '<<(recent?p->impactSeq:0);
-        net.sendPvp(out.str(),true);
+        net.sendPvp(out.str(),reliable);
     }
 }
 
@@ -207,7 +209,7 @@ void Game::pvpTickVitals(float dt) {
         if(auto* peer=net.findById(p.id)){peer->health=p.health;peer->alive=p.alive&&p.health>0;}
         if(p.id==pvpLocalId())pvpApplyVitals(p.health,p.armor,false,p.pos);
         p.vitalRefresh-=dt;
-        if(p.vitalRefresh<=0||(previous<100&&p.health>=100))pvpSyncVitals(p.id);
+        if(p.vitalRefresh<=0||(previous<100&&p.health>=100))pvpSyncVitals(p.id,false,Vec3(),0,false,!infectionOn());
     }
 }
 
@@ -230,7 +232,7 @@ void Game::pvpWorldRequests() {
     if(!pvpOn()||!net.isHost())return;
     if(huntOn()||christmasOn()){net.evModeIn.erase(std::remove_if(net.evModeIn.begin(),net.evModeIn.end(),[](const auto& e){return e.line.rfind("MI R ",0)==0||e.line.rfind("MI H ",0)==0;}),net.evModeIn.end());return;}
     for(auto it=net.evModeIn.begin();it!=net.evModeIn.end();) {
-        if(!infectionOn() && it->line.rfind("MI IF ",0)==0) { it=net.evModeIn.erase(it); continue; }
+        if(!infectionOn() && (it->line.rfind("MI IF ",0)==0||it->line.rfind("MI IC ",0)==0||it->line.rfind("MI IS ",0)==0)) { it=net.evModeIn.erase(it); continue; }
         if(it->line.rfind("MI TEAM ",0)==0) {
             std::istringstream in(it->line);std::string mi,kind,extra;int epoch,life,team;
             const auto* p=pvpm.find(it->player);

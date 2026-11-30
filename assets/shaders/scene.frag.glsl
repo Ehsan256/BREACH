@@ -13,6 +13,7 @@ uniform sampler2D uTex;
 uniform sampler2DShadow uShadowMap;
 uniform sampler2D uNormalMap;
 uniform sampler2D uRoughMap;
+uniform float uFogMax=.88;
 uniform int uPhysicalMaterial;
 uniform int uLegacyShading;
 uniform int uNormalRG;
@@ -97,7 +98,7 @@ void main(){
     }
     if(uEmissive > 0.0){
         float efd = camDist * uFogDensity * 0.60;
-        float efog = clamp(1.0 - exp(-efd * efd), 0.0, 0.88);
+        float efog = clamp(1.0 - exp(-efd * efd), 0.0, uFogMax);
         frag = vec4(uBaseColor * vColor * (uEmissive * (1.0 - efog)), 1.0);
         return;
     }
@@ -212,9 +213,10 @@ void main(){
         float sdist = length(sdv);
         vec3 Ls = sdv / max(sdist, 0.001);
         float cd = dot(-Ls, uSpotDir);
-        float cone = smoothstep(0.84, 0.955, cd);
+        float cone = uSpotRange>0.0 ? smoothstep(.966,.994,cd) : smoothstep(.84,.955,cd);
         if(cone > 0.0){
             float satt = clamp(1.6 - sdist / 28.0, 0.0, 1.0) / (1.0 + 0.045 * sdist * sdist);
+            if(uSpotRange>0.0) satt *= 1.0-smoothstep(uSpotRange*.68,uSpotRange,sdist);
             float nlS = max(dot(N, Ls), 0.0);
             vec3 fc = vec3(1.0, 0.93, 0.78);
             float core = 1.0 + 0.7 * smoothstep(0.972, 0.996, cd);
@@ -245,7 +247,7 @@ void main(){
     float sa2 = sa * sa;
     float sunAmt = sa2 * sa2 * sa;                   // ^5
     vec3 fogCol = uFogColor + uLightColor * 0.10 * sunAmt;
-    col = mix(col, fogCol, clamp(fog, 0.0, 0.88));
+    col = mix(col, fogCol, clamp(fog, 0.0, uFogMax));
 
     float fa = 1.0;
 #ifdef F_OPSURF

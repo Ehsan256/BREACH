@@ -36,7 +36,9 @@ int Game::runMenuTests() {
         check("Evolution offers the standalone Cookie Land arena",select(RID_MAP0+cookieLandMapId()));
         check("Evolution does not offer the gated Christmas campaign",!select(RID_MAP0+christmasMapId()));
         const auto* rule=pvpRulesForMap(cookieLandMapId());std::string error;
-        check("Cookie Land has valid Evolution rules and 24 FFA spawn pockets",rule&&rule->modeMask==(1u<<PVP_EVOLUTION)&&rule->ffa.size()==24&&pvpValidateRules(*rule,error));
+        check("Cookie Land has valid Evolution rules and 24 FFA spawn pockets",rule&&rule->modeMask==((1u<<PVP_EVOLUTION)|(1u<<PVP_INFECTION))&&rule->ffa.size()==24&&pvpValidateRules(*rule,error));
+        t.pvpSel=PVP_INFECTION;
+        check("Infection offers Cookie Land, Wooden Palace and The Train",select(RID_MAP0+cookieLandMapId())&&select(RID_MAP0+25)&&select(RID_MAP0+26));
         t.pvpSel=PVP_CHRISTMAS;
         check("Christmas still offers its campaign map, not the arena",select(RID_MAP0+christmasMapId())&&!select(RID_MAP0+cookieLandMapId()));
         t.gameMode=MODE_PRACTICE;

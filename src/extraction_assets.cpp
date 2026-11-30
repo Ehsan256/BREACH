@@ -202,6 +202,8 @@ std::map<uint64_t,Instance> instances;
 uint64_t key(const Enemy& e){uint32_t seed=0;std::memcpy(&seed,&e.seed,4);return (uint64_t(uint32_t(e.netId))<<32)|(seed^uint32_t(e.creature*0x45d9f3b));}
 }
 
+void extractionPrepareInfectionAssets(){for(int kind:{XC_SPITTER,XC_BRUTE}){load(kind);material(kind);}}
+
 bool extractionValidateAssetBytes(const std::vector<uint8_t>& bytes,std::string* error){Asset a;return parse(bytes,a,error);}
 bool extractionSampleImported(const Enemy& e,float time,std::vector<Vertex>& vertices,std::vector<uint32_t>* indices){Asset* a=load(e.creature);if(!a)return false;if(indices)*indices=a->indices;thread_local std::vector<Vertex> secondary;return evaluate(e,time,*a,vertices,secondary);}
 Vec3 extractionAttackMouth(const Enemy& e){

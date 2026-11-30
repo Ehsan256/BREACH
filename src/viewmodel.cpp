@@ -1535,7 +1535,7 @@ void Game::updateViewmodel(float dtIn) {
         // commando knife: the equipped gun dips out of the way, the knife hand slashes / stabs
         const bool claw = infectionInfected(pvpLocalId());
         float k = clampf(1.f - meleeTimer / (claw ? std::max(meleeDur,.01f) : MELEE_TIME), 0.f, 1.f);
-        if (claw) k = infectionClawPose(k,.56f);
+        if (claw) k = infectionClawPose(k,.56f,pvpm.find(pvpLocalId())?pvpm.find(pvpLocalId())->infection.kind:0);
         // equipped gun lowered off screen while the knife is up
         float drop = sm01(k / 0.16f) * (1.0f - sm01((k - 0.72f) / 0.26f));
         pos.x += drop * 0.36f; pos.y -= drop * 0.68f; pos.z += drop * 0.20f;

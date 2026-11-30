@@ -8,13 +8,14 @@
 #include <cstdint>
 #include "netx.h"
 #include "net_motion.h"
+#include "net_pvp_snapshot.h"
 #include "weapon_presentation.h"
 #include "armory_net.h"
 #include "match_settings.h"
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-    static const int NET_PROTO = 62;     // Infection field actions, noise and Last Survivor warning.
+    static const int NET_PROTO = 63;     // Infection classes, poison and bounded multipart PvP snapshots.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -457,6 +458,7 @@ private:
     long long m_winTxB = 0, m_winRxB = 0, m_winTxP = 0, m_winRxP = 0;
     float m_winT = 0;
     NetStats m_stats;
+    NetPvpAssembly m_pvpAssembly;
     std::string m_lobbyBody;
     // extras state
     std::string m_password, m_joinPw, m_secret = "breach", m_authNonce;

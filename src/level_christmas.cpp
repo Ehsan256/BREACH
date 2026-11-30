@@ -779,7 +779,7 @@ void cookieLandDefine(MapDef& d){
     d.bounds={-148,christmasZ(443),148,christmasZ(815)};d.modes=MM_FFA|MM_PRACTICE;
     d.light={{.34f,.23f,.095f},.0042f,normalize(Vec3(-.35f,.79f,-.42f)),{1.15f,.82f,.39f},{.24f,.19f,.105f},0,false,6,1.f,19,1.2f};
     d.meta={"amb_highrise_wind_height","thumb_cookie_land","Evolution among biscuit castles, candy gardens and the golden honey lake.","cookie|candy|evolution|arena"};
-    PvpRules r;r.modeMask=1u<<PVP_EVOLUTION;r.protectTime=2;r.respawnDelay=2;r.dangerRadius=16;r.losRange=100;
+    PvpRules r;r.modeMask=(1u<<PVP_EVOLUTION)|(1u<<PVP_INFECTION);r.protectTime=2;r.respawnDelay=2;r.dangerRadius=16;r.losRange=100;
     d.ffaSpawns=cookieLandSpawns();
     for(const auto& p:d.ffaSpawns){r.ffa.push_back({p,p.x<0?-PI*.5f:PI*.5f});(p.x<0?d.teamA:d.teamB).push_back(p);}
     d.playerSpawn=d.ffaSpawns[12];
