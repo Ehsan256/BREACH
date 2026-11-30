@@ -26,7 +26,7 @@ float Game::modesRegenMul() const { return pvpm.active && !(huntOn() || pvpEvolu
 float Game::modesStepMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn() || rocketArenaOn()) ? perkStepScale(perk) : 1.0f; }
 
 void Game::modesScavenge() {
-    if((huntOn() || pvpEvolutionOn() || worldWarOn() || rocketArenaOn()))return;
+    if(huntOn() || pvpEvolutionOn() || worldWarOn() || rocketArenaOn() || infectionOn())return;
     if(gameMode==MODE_EXTRACTION)return;
     float f = perkScavengeAmmo(perk);
     if (!pvpm.active || f <= 0) return;

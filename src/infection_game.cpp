@@ -70,6 +70,16 @@ float Game::infectionFlashlightTarget(float dt) {
     if (!local || !local->alive || local->team == INFECTION_INFECTED || pvpm.over) return 0;
     if (pvpm.infection.phase != INFECTION_ACTIVE) return flashOn ? 1.f : 0.f;
 
+    const auto& round = pvpm.infection;
+    if (round.breakerSite >= 0 && round.breakerUntil > pvpm.t) {
+        const Vec3 panel = infectionBreakerPos(round.breakerSite);
+        if (length2(panel-player.pos) < 25 && lineOfSight(cameraPos(),panel)) {
+            infectionFlashlight.outage = 0;
+            infectionFlashlight.used = std::max(0.f,infectionFlashlight.used-dt*2);
+            return flashOn ? 1.f : 0.f;
+        }
+    }
+
     const auto cycle = infectionFlashlight.cycle;
     const unsigned seed = unsigned(pvpm.epoch)*31u + unsigned(me)*101u;
     const float target = infectionFlashlight.advance(flashOn, dt, seed);
@@ -83,7 +93,7 @@ void Game::infectionPlaceSupplies() {
     mapPickups.clear();
     pickups.clear();
     infectionCacheReady.fill(0);
-    infectionCacheRefilled.fill(false);
+    infectionRestockEvent = 0;
     for (int i = 0; i < count; ++i) {
         const auto& route = routes[i];
         if (circleBlocked(route.pickup.x, route.pickup.z, route.pickup.y, .35f, 1.8f, 0)) {
@@ -94,7 +104,7 @@ void Game::infectionPlaceSupplies() {
         if (net.isHost()) {
             spawnPickup(route.pickup, route.pickupType);
             pickups.back().life = 900;
-            if (route.pickupType == 0) pickups.back().infectionCacheSite = (int)mapPickups.size()-1;
+            pickups.back().infectionCacheSite = (int)mapPickups.size()-1;
         }
     }
 }
@@ -110,6 +120,14 @@ void Game::infectionDrawLighting() {
     sceneShader.set1i("uUseNormal", 0);
     sceneShader.set1f("uEmissive", 1);
     const auto& round = pvpm.infection;
+    for (const auto& p : pvpm.pl) {
+        const auto& flare = p.infection;
+        if (!p.present || flare.device != INFECTION_DEVICE_FLARE || flare.deviceUntil <= pvpm.t ||
+            length2(flare.devicePos-eye) > sight*sight) continue;
+        sceneShader.set3f("uBaseColor",Vec3(2.8f,.88f,.24f)*clampf(flare.deviceUntil-pvpm.t,0,1));
+        sceneShader.setMat4("uModel",Mat4::translation(flare.devicePos)*Mat4::scaling({.21f,.085f,.085f}));
+        cubeMesh.draw();
+    }
     for (int i = 0; i < count; ++i) {
         if (length2(routes[i].light-eye) > sight*sight) continue;
         const bool powered = round.breakerSite == i && pvpm.t < round.breakerUntil;
@@ -156,12 +174,15 @@ void Game::infectionDrawLighting() {
             if (distance > config.flashlightVisibility) continue;
             float hitDistance = 0;
             Vec3 normal;
-            const bool hit = rayBallistic(lens, forward, config.flashlightRange, hitDistance, normal);
-            const float ray = hit ? std::max(0.f, hitDistance-.08f) : config.flashlightRange;
+            const bool wide=(peer.presentation.flags&WP_WIDE_LIGHT)!=0;
+            const float range=wide?config.wideFlashlightRange:config.flashlightRange;
+            const bool hit = rayBallistic(lens, forward, range, hitDistance, normal);
+            const float ray = hit ? std::max(0.f, hitDistance-.08f) : range;
             const float fade = 1-smoothstepf(config.flashlightVisibility*.68f, config.flashlightVisibility, distance);
             if (ray > .35f) {
                 sceneShader.set3f("uBaseColor", Vec3(.16f,.18f,.18f)*fade);
-                sceneShader.setMat4("uModel", Mat4::translation(lens+forward*(ray*.47f)) * aim * Mat4::scaling({.19f,.19f,ray*.91f}));
+                const float width=wide?.39f:.19f;
+                sceneShader.setMat4("uModel", Mat4::translation(lens+forward*(ray*.47f)) * aim * Mat4::scaling({width,width,ray*.91f}));
                 sphereMesh.draw();
             }
             sceneShader.set3f("uBaseColor", Vec3(.74f,.78f,.69f)*fade);
@@ -171,6 +192,7 @@ void Game::infectionDrawLighting() {
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
     }
+    infectionWorldDraw();
     sceneShader.set1f("uEmissive", 0);
     sceneShader.setMat4("uModel", Mat4());
 }
@@ -195,19 +217,34 @@ void Game::infectionSpawnLoadout() {
         auto& w = weapons[i];
         const bool issued = !infected && infectionWeaponAllowed(i);
         w.mag = issued ? weaponMagSize(w, i) : 0;
-        w.reserve = issued ? weaponMagSize(w, i) * 2 : 0;
+        w.reserve = 0;
         w.cooldown = w.switchTimer = 0;
     }
+    if (!infected) infectionGiveAmmo(infectionConfig().primaryReserves,infectionConfig().secondaryReserves);
     grenades = flashGren = smokeGren = knives = 0;
     aiming = adsLatch = false;
     adsT = scopeFade = vmFlash = 0;
     wpnMenuOpen = gadgetPickOpen = false;
     meleeTimer = throwTimer = infectionAttackAt = 0;
+    infectionLunge=false;
+    infectionAttackCharge=infectionEHold=0;
+    infectionTransfer={};
     if (infected) { flashOn = false; flashLevel = 0; }
     actQueue = ActionQueue();
     vm.poseValid = false;
     if (const auto* local = pvpm.find(pvpLocalId()); local && local->alive)
         player.health = net.isHost() ? local->health : pvpm.infectionHealth(local->id);
+}
+
+void Game::infectionGiveAmmo(int primaryMags, int secondaryMags) {
+    if (infectionInfected(pvpLocalId())) return;
+    for (const int weapon : {infectionPrimary,infectionSecondary}) {
+        auto& state = weapons[weapon];
+        const int mag = weaponMagSize(state,weapon);
+        const int mags = weapon == infectionPrimary ? primaryMags : secondaryMags;
+        const int capacity = std::max(weaponMaxReserve(state,weapon),mag*7);
+        state.reserve = std::min(capacity,state.reserve + mags*mag);
+    }
 }
 
 bool Game::infectionSupplyPosition(int index, Vec3& pos) const {
@@ -231,19 +268,29 @@ void Game::infectionSupplyUpdate() {
     const int options = !mapPickups.empty() ? (int)mapPickups.size() :
         (int)(pvpm.rules->ffa.empty() ? pvpm.rules->fallback.size() : pvpm.rules->ffa.size());
     const int start = options ? (int)(rnd01() * options) % options : 0;
+    float best = -1e9f;
+    Vec3 drop;
     for (int i = 0; i < options; ++i) {
         const int index = (start+i) % options;
         Vec3 position;
         if (!infectionSupplyPosition(index, position) ||
             circleBlocked(position.x, position.z, position.y, .35f, 1.8f, 0) ||
             trav.deepAt(position.x, position.z, position.y)) continue;
-        spawnPickup(position, 2);
-        pickups.back().life = std::max(.1f, round.eventUntil - pvpm.t);
-        pickups.back().infectionDrop = true;
-        round.supplySite = index;
-        return;
+        float infected = 40, survivor = 40;
+        for (const auto& p : pvpm.pl) if (p.present && p.connected && p.alive) {
+            auto& closest = p.team == INFECTION_INFECTED ? infected : survivor;
+            closest = std::min(closest,length(p.pos-position));
+        }
+        const bool occupied = std::any_of(pickups.begin(),pickups.end(),[&](const Pickup& p) {
+            return p.life > 0 && length2(p.pos-position) < 4.f;
+        });
+        const float score = infected - .6f*std::fabs(survivor-11.f) - (occupied ? 8.f : 0.f);
+        if (score > best) { best = score; drop = position; round.supplySite = index; }
     }
-    round.event = INFECTION_NO_EVENT;
+    if (round.supplySite < 0) { round.event = INFECTION_NO_EVENT; return; }
+    spawnPickup(drop,2);
+    pickups.back().life = std::max(.1f,round.eventUntil-pvpm.t);
+    pickups.back().infectionDrop = true;
 }
 
 void Game::infectionDropCollected(int id) {
@@ -266,9 +313,13 @@ void Game::infectionPresentation() {
         infectionSeenConversion = round.conversion;
         infectionSeenEvent = 0;
         infectionHeardBottles.clear();
+        infectionHeardDevices.clear();
         infectionHeardBreakerUntil = 0;
         infectionNextHeartbeat = 0;
         infectionFlashlight = {};
+        infectionAmmoSeen = 0;
+        infectionEmergencyAmmoAt = 0;
+        infectionTicketsSeen = -1;
         infectionClockPhase = infectionClockCue = -1;
     }
     if (infectionSeenPhase != round.phase) {
@@ -287,10 +338,15 @@ void Game::infectionPresentation() {
             const auto* finalist = pvpm.find(round.last);
             const int opening = round.firstConversion >= 0 ? infectionNearestRoute(mapIndex,round.firstClawPos) : -1;
             const int ending = finalist != nullptr ? infectionNearestRoute(mapIndex,finalist->pos) : -1;
-            logLine("infection balance: map=%s players=%d firstClawSeconds=%.1f firstSector=%s lastSurvivorSeconds=%.1f finalSector=%s winner=%s",
+            auto& results=infectionWinCounts[clampInt(round.playersAtStart,0,8)];
+            if (pvpm.winnerTeam>=0 && pvpm.winnerTeam<=1) ++results[pvpm.winnerTeam];
+            logLine("infection balance: map=%s players=%d firstClawSeconds=%.1f firstSector=%s lastSurvivorSeconds=%.1f finalSector=%s winner=%s outcome=%d ticketsUsed=%d",
                 mapDisplayName(mapIndex), round.playersAtStart, round.firstConversion, opening>=0?routes[opening].name:"none",
                 chase,ending>=0?routes[ending].name:"none",
-                pvpTeamName(pvpm.winnerTeam,PVP_INFECTION));
+                pvpTeamName(pvpm.winnerTeam,PVP_INFECTION),round.outcome,round.ticketsUsed);
+            logLine("infection timeline: map=%s players=%d first=%.1f reservesSpent=%.1f ended=%.1f outcome=%d sessionSurvivorWins=%d sessionHordeWins=%d",
+                mapDisplayName(mapIndex),round.playersAtStart,round.firstConversion,round.reservesSpentAt,
+                round.elapsed,round.outcome,results[0],results[1]);
         }
     }
     if (infectionSeenConversion != round.conversion) {
@@ -308,16 +364,35 @@ void Game::infectionPresentation() {
         addFeed(round.last == me ? "YOU ARE THE LAST SURVIVOR" : "LAST SURVIVOR!", alarm);
         audio.play(SND_WAVE_START, .45f, 0, .75f);
         if (round.last == me && local && !infectionInfected(me) && round.playersAtStart > 2)
-            for (int weapon : {infectionPrimary, infectionSecondary})
-                weapons[weapon].reserve = std::min(weaponMaxReserve(weapons[weapon], weapon),
-                    weapons[weapon].reserve + weaponMagSize(weapons[weapon], weapon));
+            infectionGiveAmmo(2,2);
     }
     if (infectionSeenEvent != round.eventSerial && round.event != INFECTION_NO_EVENT) {
-        static const char* names[] = {"", "SUPPLY DROP INCOMING", "DOUBLE SPEED", "BLACKOUT", "DOUBLE POINTS"};
         infectionSeenEvent = round.eventSerial;
-        addFeed(names[round.event], alarm);
+        addFeed(infectionEventName(round.event), alarm);
         if (round.event == INFECTION_BLACKOUT) audio.play(SND_ENERGY, .43f, 0, .52f);
         else audio.play(SND_POWERUP, .4f);
+    }
+    if (round.phase == INFECTION_ACTIVE && infectionTicketsSeen != round.tickets) {
+        if (infectionTicketsSeen > 0 && round.tickets <= 1) {
+            addFeed(round.tickets == 0 ? "INFECTED RESERVES SPENT" : "ONE INFECTED REINFORCEMENT LEFT",alarm);
+            audio.play(SND_UI_CLICK,.35f,0,.62f);
+        }
+        infectionTicketsSeen = round.tickets;
+    }
+    if (local && local->alive && local->team == INFECTION_SURVIVOR && round.phase == INFECTION_ACTIVE) {
+        const int grants = local->infection.ammoGrants - infectionAmmoSeen;
+        if (grants > 0) {
+            infectionAmmoSeen = local->infection.ammoGrants;
+            infectionGiveAmmo(grants,grants);
+            addFeed("AMMO SCAVENGED",Vec3(.55f,.88f,.72f));
+        }
+        if (state == ST_PLAY && pvpm.t >= infectionEmergencyAmmoAt &&
+            weapons[infectionPrimary].mag + weapons[infectionPrimary].reserve == 0 &&
+            weapons[infectionSecondary].mag + weapons[infectionSecondary].reserve == 0) {
+            infectionGiveAmmo(0,1);
+            infectionEmergencyAmmoAt = pvpm.t+35;
+            addFeed("EMERGENCY SIDEARM MAGAZINE",alarm);
+        }
     }
     infectionFieldAudio();
 }
@@ -329,6 +404,11 @@ void Game::infectionHud() {
     const float u = hudUi((float)width, (float)height);
     const float x = width * .5f, y = hudLayout((float)width, (float)height)[HE_STATUS].y;
     const Vec4 pale(.80f, .91f, .93f, 1), red(1, .47f, .37f, 1);
+    const auto direction = [&](const Vec3& position) {
+        const Vec3 delta = position-player.pos;
+        const float relative = std::remainder(std::atan2(-delta.x,-delta.z)-player.yaw,2*PI);
+        return std::fabs(relative) < .4f ? "AHEAD" : std::fabs(relative) > 2.5f ? "BEHIND" : relative > 0 ? "LEFT" : "RIGHT";
+    };
     const int seconds = (int)std::ceil(pvpm.timeLeft);
     char timer[20];
     std::snprintf(timer, sizeof timer, "%02d:%02d", seconds / 60, seconds % 60);
@@ -339,6 +419,12 @@ void Game::infectionHud() {
     hud.centered(fontSmall, x, y+34*u, .29f*u, pale, phase);
     hud.centered(fontSmall, x-124*u, y+10*u, .33f*u, pale, "SURVIVORS " + std::to_string(pvpm.infectionCount(INFECTION_SURVIVOR)));
     hud.centered(fontSmall, x+124*u, y+10*u, .33f*u, red, "INFECTED " + std::to_string(pvpm.infectionCount(INFECTION_INFECTED)));
+    if (round.phase == INFECTION_ACTIVE) {
+        const std::string power = round.breakerSite >= 0 && round.breakerUntil > pvpm.t ?
+            " / PWR "+std::to_string((int)std::ceil(round.breakerUntil-pvpm.t))+"s" : "";
+        hud.centered(fontSmall,x+124*u,y+30*u,.25f*u,round.tickets <= 1 ? red : pale,
+            "RESERVES "+std::to_string(round.tickets)+power);
+    }
     const int sector = infectionNearestRoute(mapIndex,player.pos);
     if (sector >= 0) {
         int count;
@@ -349,44 +435,117 @@ void Game::infectionHud() {
         const char* role = round.first == local->id ? "PATIENT ZERO" : infected ? "INFECTED" : round.last == local->id ? "LAST SURVIVOR" : "SURVIVOR";
         std::string action;
         if (infected && local->alive) {
-            action = meleeTimer > 0 && !meleeStruck ? " / WIND-UP" : gameTime < infectionAttackAt ? " / RECOVERING" : " / LMB CLAW";
-            const float ready = 1-clampf((infectionAttackAt-gameTime)/infectionConfig().meleeCooldown,0,1);
+            action = infectionListening()?" / LISTENING":infectionAttackCharge>0?" / HOLD TO LUNGE":
+                meleeTimer > 0 && !meleeStruck ? (infectionLunge?" / LUNGE":" / WIND-UP") :
+                gameTime < infectionAttackAt ? " / RECOVERING" : " / LMB CLAW";
+            const float ready = 1-clampf((infectionAttackAt-gameTime)/
+                (infectionLunge?infectionConfig().lungeCooldown:infectionConfig().meleeCooldown),0,1);
             hud.rect(x-42*u,y+77*u,84*u,2*u,{.23f,.13f,.115f,1});
             hud.rect(x-42*u,y+77*u,84*u*ready,2*u,red);
+            const auto& device = local->infection;
+            const float nextHowl = device.device == INFECTION_DEVICE_HOWL ?
+                device.deviceUntil+infectionConfig().howlCooldown-infectionConfig().howlDuration : device.deviceUntil;
+            const int cooldown = (int)std::ceil(nextHowl-pvpm.t);
+            hud.centered(fontSmall,x,y+130*u,.33f*u,pale,cooldown > 0 ? "HOWL READY IN "+std::to_string(cooldown)+"s" :
+                keyName(g_set.key[ACT_GRENADE])+" / RALLY HOWL");
         }
         if (!infected && local->alive && flashOn && infectionFlashlight.outage > 0)
-            action = " / FLASHLIGHT FAULT";
+            action = " / F TAP TO RESTORE LIGHT";
         if (!local->alive && local->respawnAt >= 0 && !pvpm.over)
             action = " / RESPAWN " + std::to_string(std::max(0, (int)std::ceil(local->respawnAt-pvpm.t))) + "s";
+        else if (!local->alive && infected && !pvpm.over) action = " / ELIMINATED";
         hud.centered(fontSmall, x, y+60*u, .34f*u, infected ? red : pale, std::string(role)+" / "+std::to_string(local->score)+" PTS"+action);
+        if (!local->alive && local->infection.reinforcement && !pvpm.over) {
+            const auto entrances=pvpm.infectionEntrances(local->id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
+            int count;
+            const auto* routes=infectionRoutes(mapIndex,count);
+            if (entrances.size()==2 && count>0) {
+                const int a=infectionNearestRoute(mapIndex,entrances[0].pos);
+                const int b=infectionNearestRoute(mapIndex,entrances[1].pos);
+                std::string choices=std::string(local->infection.entrance!=2?"[1] ":"1 ")+routes[a].name+
+                    "  /  "+(local->infection.entrance==2?"[2] ":"2 ")+routes[b].name;
+                hud.centered(fontSmall,x,y+130*u,.32f*u,pale,choices);
+            }
+        }
+        if (!infected && local->alive && round.phase==INFECTION_PREPARING && !infectionField.alarmUsed &&
+            infectionDoorNear(player.pos)>=0)
+            hud.centered(fontSmall,x,y+130*u,.33f*u,pale,"E / HANG THE TEAM'S CAN ALARM");
         if (!infected && local->alive && round.phase == INFECTION_ACTIVE) {
             const float revealIn = round.nextReveal - pvpm.t;
             const bool warning = round.last == local->id && revealIn > 0 && revealIn <= infectionConfig().revealWarning;
             const int breaker = infectionNearbyBreaker(player.pos);
             std::string prompt;
+            int count;
+            const auto* routes=infectionRoutes(mapIndex,count);
+            const int rescue=infectionField.rescueSite;
+            const bool nearRescue=rescue>=0 && rescue<count && length2(player.pos-routes[rescue].approach[1])<9;
+            const bool dropped=std::any_of(infectionField.droppedAmmo.begin(),infectionField.droppedAmmo.end(),[&](const InfectionMark& mark){
+                return mark.until>pvpm.t && length2(mark.pos-player.pos)<5 && lineOfSight(cameraPos(),mark.pos+Vec3(0,.65f,0));
+            });
             if (warning) prompt = "LOCATION PULSE IN "+std::to_string((int)std::ceil(revealIn))+"s / MOVE";
-            else if (breaker >= 0 && pvpm.t >= round.breakerReady) prompt = "E / POWER THIS SECTOR";
+            else if (infectionBraced()) prompt = "BRACING / "+std::to_string(infectionField.doorHealth)+" CLAW HITS LEFT";
+            else if (dropped) prompt = "E / RECOVER TEAM AMMO";
+            else if (nearRescue && round.last==local->id && infectionField.rescueAt<=0 &&
+                pvpm.timeLeft>infectionConfig().rescueWait+infectionConfig().rescueBoard+1) prompt = "E / CALL RESCUE LIFT";
+            else if (infectionDoorNear(player.pos)>=0 && infectionField.doorHealth>0) prompt = "HOLD E / BRACE SHUTTER";
+            else if (breaker >= 0 && pvpm.t >= round.breakerReady) prompt = "E / POWER AND RESUPPLY";
             else if (breaker >= 0 && round.breakerSite != breaker) prompt = "BREAKER RESET "+std::to_string((int)std::ceil(round.breakerReady-pvpm.t))+"s";
-            else if (weapons[curWeapon].reserve == 0 && weapons[curWeapon].mag <= 2)
-                prompt = curWeapon == infectionPrimary ? "LOW AMMO / 2 FOR SIDEARM" : "LOW AMMO / FIND A CACHE";
-            else if (local->infection.bottleAt <= 0) prompt = keyName(g_set.key[ACT_GRENADE])+" / THROW BOTTLE";
+            else if (weapons[curWeapon].reserve == 0 && weapons[curWeapon].mag <= 2) {
+                const Pickup* cache = nullptr;
+                float distance = 27.f*27.f;
+                for (const auto& pickup : pickups) {
+                    const float d2 = length2(pickup.pos-player.pos);
+                    if (pickup.life > 0 && (pickup.type == 0 || pickup.type == 2) && d2 < distance) { cache = &pickup; distance = d2; }
+                }
+                prompt = cache ? "AMMO "+std::to_string((int)std::ceil(std::sqrt(distance)))+"m / "+direction(cache->pos) :
+                    curWeapon == infectionPrimary && weapons[infectionSecondary].mag+weapons[infectionSecondary].reserve > 0 ?
+                    "LOW AMMO / 2 FOR SIDEARM" : "LOW AMMO / CHECK SUPPLY ROUTES";
+            } else {
+                if (local->infection.bottleAt <= 0) prompt = keyName(g_set.key[ACT_GRENADE])+" / BOTTLE";
+                if (local->infection.device != INFECTION_DEVICE_FLARE) {
+                    if (!prompt.empty()) prompt += "    ";
+                    prompt += keyName(g_set.key[ACT_GRENADE_TYPE])+" / FLARE";
+                }
+                if (!prompt.empty()) prompt += "    ";
+                prompt += "V / RADIO";
+            }
             if (!prompt.empty()) hud.centered(fontSmall,x,y+130*u,.33f*u,warning?red:pale,prompt);
         }
     }
     if (round.event) {
-        static const char* events[] = {"", "SUPPLY DROP", "DOUBLE SPEED", "BLACKOUT", "DOUBLE POINTS"};
-        hud.centered(fontSmall, x, y+84*u, .32f*u, red, std::string(events[round.event])+" / "+std::to_string(std::max(0,(int)std::ceil(round.eventUntil-pvpm.t)))+"s");
+        hud.centered(fontSmall, x, y+84*u, .32f*u, red, std::string(infectionEventName(round.event))+" / "+std::to_string(std::max(0,(int)std::ceil(round.eventUntil-pvpm.t)))+"s");
     }
-    if (round.breakerSite >= 0 && pvpm.t < round.breakerUntil)
-        hud.centered(fontSmall,x+122*u,y+39*u,.22f*u,pale,
-            "POWER "+std::to_string((int)std::ceil(round.breakerUntil-pvpm.t))+"s");
+    if (round.phase==INFECTION_ACTIVE) {
+        int count;
+        const auto* routes=infectionRoutes(mapIndex,count);
+        const auto cue=infectionArenaCue(mapIndex,round.elapsed);
+        const int rescue=infectionField.rescueSite;
+        if (rescue>=0 && rescue<count && (infectionField.rescueAt>0 || (!infected && round.last==pvpLocalId()))) {
+            std::string message=infectionField.rescueAt<=0?"RESCUE CALL POINT":
+                infectionField.rescueAt>pvpm.t?"LIFT ARRIVES IN "+std::to_string((int)std::ceil(infectionField.rescueAt-pvpm.t))+"s":
+                infectionField.boardingSince>0?"BOARDING":"LIFT READY";
+            hud.centered(fontSmall,x,y+153*u,.32f*u,pale,message+" / "+routes[rescue].name+" / "+direction(routes[rescue].approach[1]));
+        } else if (cue.name && (cue.warning>0 || cue.active>0) && cue.site>=0 && cue.site<count &&
+            length2(player.pos-routes[cue.site].light)<38.f*38.f) {
+            hud.centered(fontSmall,x,y+153*u,.30f*u,pale,std::string(cue.name)+(cue.warning>0?" / INCOMING":""));
+        }
+        if (!infected && infectionRadioUntil>pvpm.t && infectionRadioSite>=0 && infectionRadioSite<count)
+            hud.centered(fontSmall,x,y+174*u,.30f*u,pale,std::string("RADIO / ")+routes[infectionRadioSite].name+
+                " / "+direction(routes[infectionRadioSite].pickup));
+        if (infected && local && local->alive && round.first==local->id && !infectionField.spoilUsed &&
+            sector>=0 && sector<count && routes[sector].pickupType==0 && length2(player.pos-routes[sector].pickup)<5.4f)
+            hud.centered(fontSmall,x,y+174*u,.30f*u,red,"E / RIG THIS AMMO CACHE");
+    }
     Vec3 objective;
     const bool reveal = infected && round.revealUntil > pvpm.t;
     if (reveal) objective = round.reveal;
     if (reveal || (round.event == INFECTION_SUPPLY_DROP && infectionSupplyPosition(round.supplySite, objective))) {
-        const Vec3 delta = objective-player.pos;
-        const float relative = std::remainder(std::atan2(-delta.x, -delta.z)-player.yaw, 2*PI);
-        const char* direction = std::fabs(relative) < .4f ? "AHEAD" : std::fabs(relative) > 2.5f ? "BEHIND" : relative > 0 ? "LEFT" : "RIGHT";
-        hud.centered(fontSmall, x, y+108*u, .34f*u, red, std::string(reveal?"LAST KNOWN AREA / ":"SUPPLIES / ")+direction);
+        hud.centered(fontSmall, x, y+108*u, .34f*u, red, std::string(reveal?"LAST KNOWN AREA / ":"SUPPLIES / ")+direction(objective));
+    } else if (infected && local && local->alive) {
+        const InfectionPlayer* howl = nullptr;
+        for (const auto& p : pvpm.pl) if (p.id != local->id && p.present && p.alive && p.connected &&
+            p.infection.device == INFECTION_DEVICE_HOWL && p.infection.deviceUntil > pvpm.t &&
+            (!howl || p.infection.deviceUntil > howl->deviceUntil)) howl = &p.infection;
+        if (howl) hud.centered(fontSmall,x,y+108*u,.34f*u,red,std::string("ALLY HOWL / ")+direction(howl->devicePos));
     }
 }

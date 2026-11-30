@@ -158,7 +158,7 @@ ChristmasStructureCapture::~ChristmasStructureCapture(){
         for(int v=0;v<g.nv;v++)for(int u=0;u<g.nu;u++)for(int layer=0;layer<3;layer++){
             ChristmasStructureDef d;d.bounds=bounds;d.shelter=group;d.layer=layer;d.material=mat;d.tint=tint;d.health=layer==1?(parent==MAT_WOOD?28.f:45.f):14.f;
             d.kind=kind;d.defense=defense;
-            if(kind==CHS_BARRICADE)d.health=layer==1?90.f:45.f;
+            if(kind==CHS_BARRICADE)d.health=layer==1?108.f:54.f;
             else if(kind==CHS_DOOR)d.health=layer==1?75.f:35.f;
             component(d.bounds.mn,g.u)+=component(size,g.u)*u/g.nu;component(d.bounds.mx,g.u)=component(bounds.mn,g.u)+component(size,g.u)*(u+1)/g.nu;
             component(d.bounds.mn,g.v)+=component(size,g.v)*v/g.nv;component(d.bounds.mx,g.v)=component(bounds.mn,g.v)+component(size,g.v)*(v+1)/g.nv;

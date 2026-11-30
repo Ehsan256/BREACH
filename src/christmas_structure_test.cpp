@@ -153,12 +153,12 @@ int runChristmasStructureTests(Game&){
     check("timber cannot be collected through an obstructing panel",!g.christmasHouseInteract(cookie,1)&&defender->materials==0&&defender->houseSupplyMask==0);g.colliders.pop_back();g.colGrid.valid=gridReady;defender->pos={-7,0,549};
     check("nearby timber supplies grant finite materials",g.christmasHouseInteract(cookie,1)&&defender->materials==3&&defender->houseSupplyMask==1);
     check("duplicate supply requests cannot grant resources twice",!g.christmasHouseInteract(cookie,1)&&defender->materials==3);
-    defender->pos={0,0,540.9f};g.gameTime+=1;
+    defender->pos={0,0,540.3f};g.gameTime+=1;
     check("one timber builds a real front barricade",g.christmasHouseInteract(cookie,2)&&defender->materials==2&&!g.lineOfSight({0,1,538},{0,1,542}));
     int barrier=g.christmasStructures.barriers[0].front();g.structureDamage(barrier,10000,defs[barrier].bounds.center());const unsigned damagedSeq=g.christmasStructures.items[barrier].seq;g.gameTime+=1;
     const Vec3 priorSanta=g.christmas.find(owner)->pos;g.christmas.find(owner)->pos=defs[barrier].bounds.center();g.christmas.find(owner)->pos.y=2.65f;
     check("a repaired barricade cannot intersect a jumping player's feet",!g.christmasHouseInteract(cookie,3)&&defender->materials==2&&g.christmasStructures.items[barrier].health==0);g.christmas.find(owner)->pos=priorSanta;
-    check("selected barricades can be repaired with another finite material",g.christmasHouseInteract(cookie,3)&&defender->materials==1&&g.christmasStructures.items[barrier].health==defs[barrier].health&&g.christmasStructures.items[barrier].seq>damagedSeq);
+    check("one timber repairs 55 percent of a destroyed section during combat",g.christmasHouseInteract(cookie,3)&&defender->materials==1&&std::fabs(g.christmasStructures.items[barrier].health/defs[barrier].health-.55f)<.005f&&g.christmasStructures.items[barrier].seq>damagedSeq);
     g.christmasStructureApply(barrier,0,damagedSeq,false);check("old damage cannot undo a newer authoritative repair",g.christmasStructures.items[barrier].health>0);
     defender->pos={7,0,556};g.gameTime+=1;g.christmasHouseInteract(cookie,4);defender->pos={0,0,560};g.gameTime+=1;
     check("cookies arm a finite frost trap at a real entry position",g.christmasHouseInteract(cookie,5)&&defender->materials==2&&(g.christmas.trapsMask&2));

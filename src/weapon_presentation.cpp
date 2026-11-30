@@ -12,7 +12,7 @@ void setGunMaterialQuality(int quality){weaponMaterialQuality=clampInt(quality,0
 void releaseArsenalMaterials(){for(auto& tier:arsenalFinishes)for(auto& maps:tier)maps.destroy();for(auto& tier:finishTried)for(bool& tried:tier)tried=false;}
 
 bool validWeaponPresentation(const WeaponPresentation& p) {
-    return p.flags>=0&&p.flags<=(WP_SLIDE*2-1)&&p.camo>=0&&p.camo<=11&&p.phase>=0&&p.phase<RP_COUNT&&
+    return p.flags>=0&&p.flags<=(WP_SPARE_SIDEARM*2-1)&&p.camo>=0&&p.camo<=11&&p.phase>=0&&p.phase<RP_COUNT&&
         p.phaseU>=0&&p.phaseU<=1000&&p.shellCount>=0&&p.shellCount<=64&&p.actionU>=0&&p.actionU<=1000&&p.shot>=0;
 }
 int arsenalMaterialFinish(int number,int slot) {

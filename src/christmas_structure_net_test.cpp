@@ -23,7 +23,7 @@ int runChristmasStructureNetTests(Game&){
     if(!h.net.active()){cleanup();return fail;}
     c.net.beginJoin(port,"127.0.0.1","REMOTE_SANTA");DWORD deadline=GetTickCount()+1000;
     do{h.net.update(0);c.net.update(0);Sleep(2);}while((int)(deadline-GetTickCount())>0);
-    check("matching destruction builds complete a real LAN handshake",NET_PROTO==62&&c.net.status()==NET_READY);
+    check("matching destruction builds complete a real LAN handshake",NET_PROTO==64&&c.net.status()==NET_READY);
     if(c.net.status()!=NET_READY){cleanup();return fail;}
     const int hid=h.net.myId(),cid=c.net.myId();
     auto step=[&](float dt,bool hostGame=true){if(hostGame){h.frameTime=dt;h.update(dt);}else h.net.update(0);c.frameTime=dt;c.update(dt);if(joined){o.frameTime=dt;o.update(dt);}Sleep(2);};
@@ -135,17 +135,19 @@ int runChristmasStructureNetTests(Game&){
     Game& builder=h.christmas.isSanta(cid)?o:c;const int builderId=builder.net.myId();
     auto placeBuilder=[&](Vec3 p){builder.player.pos=p;builder.player.vel={};builder.netPushLocal();advance(.2f);};
     auto interact=[&](int request){builder.net.sendModeInput("MI CS "+std::to_string(h.christmas.epoch)+" "+std::to_string(h.christmas.find(builderId)->life)+" "+std::to_string(h.christmas.stageSerial)+" "+std::to_string(request)+" 6 0 0 -1");advance(.6f);};
+    const int startingTimber=h.christmas.find(builderId)->materials;
     placeBuilder({-7,0,549});interact(1001);
-    check("remote cookies collect finite timber through authenticated mode input",h.christmas.find(builderId)->materials==3&&builder.christmas.find(builderId)->materials==3);
-    placeBuilder({0,0,540.9f});interact(1002);
+    check("remote cookies collect finite timber through authenticated mode input",h.christmas.find(builderId)->materials==startingTimber+3&&builder.christmas.find(builderId)->materials==startingTimber+3);
+    for(int index:h.christmasStructures.barriers[0])h.structureDamage(index,10000,defs[index].bounds.center());
+    placeBuilder({0,0,540.3f});interact(1002);
     const int barricade=h.christmasStructures.barriers[0].empty()?-1:h.christmasStructures.barriers[0].front();
     for(int n=0;n<80&&(!equal(h,c)||!equal(h,o));n++)advance(.05f);
-    check("remote barricade construction synchronizes health and real collision",barricade>=0&&h.christmas.find(builderId)->materials==2&&equal(h,c)&&equal(h,o)&&h.christmasStructures.items[barricade].health>0);
+    check("remote barricade construction synchronizes health and real collision",barricade>=0&&h.christmas.find(builderId)->materials==startingTimber+2&&equal(h,c)&&equal(h,o)&&h.christmasStructures.items[barricade].health>0);
     if(barricade>=0){
         h.structureDamage(barricade,10000,defs[barricade].bounds.center());const unsigned breakSequence=h.christmasStructures.revision;advance(.3f);
         const auto staleBreak=delta(h.christmas.turn,breakSequence,barricade);interact(1003);
         for(int n=0;n<80&&(!equal(h,c)||!equal(h,o));n++)advance(.05f);
-        check("remote repairs restore the same collider on every peer",h.christmas.find(builderId)->materials==1&&equal(h,c)&&equal(h,o)&&c.christmasStructures.items[barricade].health>0&&!(c.colliders[c.christmasStructures.items[barricade].collider].flags&CF_NO_PLAYER));
+        check("remote repairs restore the same collider on every peer",h.christmas.find(builderId)->materials==startingTimber+1&&equal(h,c)&&equal(h,o)&&c.christmasStructures.items[barricade].health>0&&!(c.colliders[c.christmasStructures.items[barricade].collider].flags&CF_NO_PLAYER));
         h.net.sendThrowable(staleBreak,true);drain(180);
         check("reordered damage cannot undo a newer remote repair",equal(h,c)&&equal(h,o)&&c.christmasStructures.items[barricade].health>0);
     }

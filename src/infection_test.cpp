@@ -54,6 +54,13 @@ int runInfectionTests(Game& game) {
     const float restoredUse = flashlight.used;
     check("keeping the beam off pauses the failure interval",
         flashlight.advance(false,20.f,flashSeed) == 0 && flashlight.used == restoredUse);
+    flashlight.outage=2;
+    check("one tap shortens an outage and the second tap cannot restart it",
+        flashlight.tap() && !flashlight.tap() && flashlight.advance(true,.1f,flashSeed)==0 &&
+        flashlight.advance(true,.1f,flashSeed)==1 && config.wideFlashlightRange<config.flashlightRange);
+    check("Hunt Surge cannot overlap a duel pulse and is available after it",
+        !infectionSurgeAllowed(51,13,60,43,2) && !infectionSurgeAllowed(61,13,80,63,2) &&
+        infectionSurgeAllowed(63,13,80,63,2) && infectionSurgeAllowed(51,13,60,43,3));
     const auto* foundry = mapDefByKey("foundry");
     const auto* foundryRules = foundry ? pvpRulesForMap(foundry->id) : nullptr;
     check("Night Depot and Foundry Crossing are supported", infectionMapSupported(MAP_NIGHT) &&
@@ -62,12 +69,21 @@ int runInfectionTests(Game& game) {
     check("the longer claw wind-up lines up with the impact pose",
         std::fabs(infectionClawPose(config.clawWindup/config.clawDuration,.57f)-.57f)<.001f &&
         infectionClawPose(.3f,.57f)<.57f && config.clawWindup<config.clawDuration && config.clawDuration<config.meleeCooldown);
-    for (int map : {int(MAP_NIGHT), foundry ? foundry->id : -1}) {
-        if (map < 0) continue;
+    int mapCount = 0;
+    std::vector<std::string> arenaCues;
+    for (int map = 0; map < mapDefCount(); ++map) {
+        if (!infectionMapSupported(map)) continue;
+        ++mapCount;
         game.mapIndex = (MapId)map;
         game.buildLevel();
         int count;
         const auto* routes = infectionRoutes(map, count);
+        const auto warning=infectionArenaCue(map,25.5f), running=infectionArenaCue(map,28.f),
+            ended=infectionArenaCue(map,34.f);
+        check("arena scare warns, runs and clears at an authored route",
+            warning.name && warning.site>=0 && warning.site<count && warning.warning>0 && !warning.active &&
+            running.active>0 && !ended.active && !ended.warning);
+        arenaCues.push_back(warning.name?warning.name:"");
         int ammunition = 0;
         for (int i = 0; i < count; ++i) {
             const auto& route = routes[i];
@@ -90,7 +106,71 @@ int runInfectionTests(Game& game) {
         }
         game.infectionPlaceSupplies();
         check("verified map layout supplies at least three separate ammo routes", ammunition>=3 && int(game.mapPickups.size())==count);
+        const auto before=game.colliders.size();
+        bool shutters=true;
+        for (int door=0;door<2;++door) {
+            const auto at=game.infectionDoorPos(door);
+            shutters &= !game.circleBlocked(at.x,at.z,at.y,.34f,1.8f,0);
+        }
+        game.pvpm.start(rules,PVP_INFECTION);
+        game.pvpm.epoch=map+1;
+        game.pvpm.infection.phase=INFECTION_PREPARING;
+        const bool hadBallistics=game.ballisticWorld.ready();
+        game.infectionSyncDoors();
+        const int open=game.infectionOpenDoor;
+        const auto at=game.infectionDoorPos(open), sealed=game.infectionDoorPos(1-open);
+        const bool first = game.colliders.size()==before+2 &&
+            !game.circleBlocked(at.x,at.z,at.y,.34f,1.8f,0) && game.circleBlocked(sealed.x,sealed.z,sealed.y,.34f,1.8f,0);
+        ++game.pvpm.epoch;
+        game.infectionSyncDoors();
+        const bool second = game.infectionOpenDoor!=open && game.colliders.size()==before+2 &&
+            game.circleBlocked(at.x,at.z,at.y,.34f,1.8f,0) && !game.circleBlocked(sealed.x,sealed.z,sealed.y,.34f,1.8f,0);
+        game.infectionWorldStop();
+        const std::string label=std::string(mapDisplayName(map))+" toggles usable shutters and clears them on mode exit";
+        check(label.c_str(),shutters && first && second && game.colliders.size()==before &&
+            game.ballisticWorld.ready()==hadBallistics);
+        game.pvpm.active=false;
     }
+    check("all six supported Infection arenas have authored supplies",mapCount==6);
+    std::sort(arenaCues.begin(),arenaCues.end());
+    check("each arena has a distinct signature cue",arenaCues.size()==6 &&
+        std::adjacent_find(arenaCues.begin(),arenaCues.end())==arenaCues.end());
+    game.pvpm.start(rules,PVP_INFECTION);
+    game.pvpm.addPlayer(1,0,"A");
+    game.pvpm.addPlayer(2,0,"B");
+    game.pvpm.tick(config.preparation,los);
+    game.infectionField.rescueEnabled=true;
+    game.pvpm.timeLeft=40;
+    game.infectionWorldUpdate();
+    int rescueCount;
+    const auto* rescueRoutes=infectionRoutes(game.mapIndex,rescueCount);
+    const int rescueSite=game.infectionField.rescueSite;
+    if (rescueSite<0 || rescueSite>=rescueCount) check("rescue selects a live arena extraction site",false);
+    else {
+        const int id=game.pvpm.infection.last;
+        auto* finalist=game.pvpm.find(id);
+        const auto pad=rescueRoutes[rescueSite].approach[1];
+        if(id==game.pvpLocalId()) game.player.pos=pad;
+        finalist->pos=pad;
+        const bool called=game.infectionWorldAction(id,finalist->life,'U',0,0,0);
+        game.pvpm.t+=config.rescueWait+.05f;
+        game.infectionWorldUpdate();
+        if(id==game.pvpLocalId()) game.player.pos=pad+Vec3(5,0,0);
+        finalist->pos=pad+Vec3(5,0,0);
+        game.pvpm.t+=1;
+        game.infectionWorldUpdate();
+        const bool interrupted=game.infectionField.boardingSince==0 && !game.pvpm.over;
+        if(id==game.pvpLocalId()) game.player.pos=pad;
+        finalist->pos=pad;
+        game.infectionWorldUpdate();
+        game.pvpm.t+=config.rescueBoard+.05f;
+        game.infectionWorldUpdate();
+        check("optional rescue waits for uninterrupted boarding and resolves a Survivor win",
+            called && interrupted && game.pvpm.over && game.pvpm.winnerTeam==INFECTION_SURVIVOR &&
+            game.pvpm.infection.outcome==INFECTION_OUTCOME_RESCUED);
+    }
+    game.infectionWorldStop();
+    game.pvpm.active=false;
     for (int count = 2; count <= 8; ++count) {
         PvpMatch match;
         check("Infection accepts its map rules", match.start(rules, PVP_INFECTION));
@@ -150,6 +230,69 @@ int runInfectionTests(Game& game) {
     disconnect.tick(config.preparation, los);
     disconnect.removePlayer(disconnect.infection.first);
     check("disconnecting the sole infected resolves the round", disconnect.over && disconnect.winnerTeam == INFECTION_SURVIVOR);
+
+    for (int seats = 2; seats <= 8; ++seats) {
+        PvpMatch horde;
+        horde.start(rules,PVP_INFECTION);
+        for (int id=1; id<=seats; ++id) horde.addPlayer(id,0,"Player");
+        horde.tick(config.preparation,los);
+        const int hunter = horde.infection.first, defender = hunter==1 ? 2 : 1;
+        const int budget = infectionReinforcementBudget(seats,INFECTION_BALANCED);
+        bool correct = horde.infection.tickets == budget;
+        const float delay = config.lobbies[seats-2].openingRespawn;
+        for (int i=0; i<budget; ++i) {
+            horde.find(hunter)->protectUntil = 0;
+            correct &= horde.kill(defender,hunter,false,0).credited && horde.infection.tickets==budget-i-1 &&
+                !horde.kill(defender,hunter,false,0).valid;
+            correct &= horde.tick(delay*.5f,los).empty() && !horde.over && !horde.find(hunter)->alive;
+            correct &= horde.tick(delay,los).size()==1 && horde.find(hunter)->alive;
+        }
+        const int late = seats+1;
+        if (seats < 8) {
+            horde.addPlayer(late,0,"Late");
+            correct &= horde.spawnNow(late,los).spawn.index<0 && !horde.find(late)->alive;
+        }
+        horde.find(hunter)->protectUntil = 0;
+        correct &= horde.kill(defender,hunter,false,0).credited && horde.over && horde.timeLeft>0 &&
+            horde.winnerTeam==INFECTION_SURVIVOR && horde.infection.outcome==INFECTION_OUTCOME_EXHAUSTED &&
+            horde.find(defender)->infection.ammoGrants==budget+1 && horde.tick(5,los).empty();
+        check("each lobby size spends exactly its shared reserves and awards an early Survivor victory",correct);
+    }
+    check("host presets adjust the starting reinforcement pool without making it infinite",
+        infectionReinforcementBudget(4,INFECTION_SURVIVOR_FAVORED)==4 &&
+        infectionReinforcementBudget(4,INFECTION_HORDE_FAVORED)==8);
+    PvpRules entranceRules=rules;
+    entranceRules.team[1].push_back({{-25,0,-30},0});
+    PvpMatch entranceMatch;
+    entranceMatch.start(entranceRules,PVP_INFECTION);
+    entranceMatch.addPlayer(1,0,"A");
+    entranceMatch.addPlayer(2,0,"B");
+    entranceMatch.tick(config.preparation,los);
+    const int reinforced=entranceMatch.infection.first, other=reinforced==1?2:1;
+    entranceMatch.find(reinforced)->protectUntil=0;
+    entranceMatch.kill(other,reinforced,false,0);
+    const auto choices=entranceMatch.infectionEntrances(reinforced,los);
+    entranceMatch.find(reinforced)->infection.entrance=2;
+    const auto deployed=entranceMatch.tick(3,los);
+    check("a paid reinforcer can choose a distinct covered entrance without spending again",
+        choices.size()==2 && deployed.size()==1 && deployed[0].spawn.safe &&
+        length2(deployed[0].spawn.spawn.pos-choices[1].pos)<.01f && entranceMatch.infection.tickets==1);
+    PvpMatch crowded;
+    crowded.start(rules,PVP_INFECTION);
+    for (int id=1; id<=8; ++id) crowded.addPlayer(id,0,"Player");
+    crowded.tick(config.preparation+60,los);
+    for (auto& p : crowded.pl) {
+        p.infection.bottleAt = crowded.t-1;
+        p.infection.bottlePos = {12,0,-10};
+        p.infection.device = p.team == INFECTION_SURVIVOR ? INFECTION_DEVICE_FLARE : INFECTION_DEVICE_HOWL;
+        p.infection.deviceUntil = crowded.t+3;
+        p.infection.devicePos = {-8,1,19};
+    }
+    PvpSnapshot crowdedWire;
+    const auto maxWire = pvpEncodeState(crowded.snapshot());
+    check("an eight-player snapshot with tactical positions fits the established packet budget",
+        maxWire.size()<1000 && pvpDecodeState(maxWire.c_str(),crowdedWire) && crowdedWire.pl.size()==8 &&
+        crowdedWire.infection.tickets==14 && crowdedWire.pl.back().infection.deviceUntil>crowded.t);
 
     PvpMatch events;
     events.start(rules, PVP_INFECTION);

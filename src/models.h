@@ -44,7 +44,7 @@ int enemyFaceFor(const Enemy& e);                  // face sheet expression (0..
 // Emit all parts of a soldier: callback gets (modelMatrix, meshId). meshId >= 0 => enemyDrawMesh(meshId),
 // meshId == ENEMY_FLASH_ID => muzzle flash blob. faceFallback adds a built-in modelled face (no face sheet).
 void enemyEmitParts(const Enemy& e, float time, bool faceFallback,
-                    const std::function<void(const Mat4&, int)>& part, bool infectionZombie = false);
+                    const std::function<void(const Mat4&, int)>& part);
 Mat4 enemyHeadMatrix(const Enemy& e, float time);   // transform for curved face meshes (head-local space)
 void enemyDrawMesh(int id);
 int enemyMeshSlot(int id);

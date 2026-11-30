@@ -347,7 +347,7 @@ void Game::render() {
     g_terrainFrame.pointCount=pointCount;
     g_terrainFrame.pointPositions=pointPos;g_terrainFrame.pointColors=pointColor;
     g_terrainFrame.spotIntensity=0;
-    g_terrainFrame.spotRange=infectionOn() ? infectionConfig().flashlightRange : 0;
+    g_terrainFrame.spotRange=infectionOn() ? (infectionWideLight?infectionConfig().wideFlashlightRange:infectionConfig().flashlightRange) : 0;
     const float spotIntensity=infectionOn() ? infectionFlashlightIntensity() : flashLevel;
     if(spotIntensity>.01f&&state!=ST_MENU&&!gunshipActive()) {
         Vec3 forward=cameraForward(),right=cameraRight(),up=cross(right,forward);
