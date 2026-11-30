@@ -174,6 +174,7 @@ float trainSmoothSpeed(int outcome,float age) {
 double Game::trainEnvironmentClock() const {
     // Live authority and visuals use the identical clock. The outro is cosmetic
     // only: play has ended, and deceleration cannot affect a live damage query.
+    if(infectionOn()&&mapIndex==trainMapId())return pvpm.t;
     return trainOn()&&train.outcome==TRAIN_NO_RESULT&&(!net.active()||net.isHost())?train.clock:trainRt.visualClock;
 }
 float Game::trainSpeed() const {
