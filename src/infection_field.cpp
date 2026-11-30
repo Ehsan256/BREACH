@@ -22,12 +22,16 @@ int Game::infectionNearbyBreaker(const Vec3& pos) const {
     return -1;
 }
 
-bool Game::infectionFieldAction(int id, int epoch, int life, char action) {
-    if (!net.isHost() || !infectionOn() || pvpm.over || pvpm.infection.phase != INFECTION_ACTIVE ||
+bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a, int b, int c) {
+    if (!net.isHost() || !infectionOn() || pvpm.over ||
         epoch != pvpm.epoch || life <= 0) return false;
     auto* p = pvpm.find(id);
     const auto* peer = net.findById(id);
-    if (!p || !peer || !p->connected || !p->alive || p->life != life || p->team != INFECTION_SURVIVOR) return false;
+    if (!p || !peer || !p->connected || p->life != life) return false;
+    if (action!='B' && action!='D' && action!='F' && action!='H')
+        return infectionWorldAction(id,life,action,a,b,c);
+    if (!p->alive || pvpm.infection.phase != INFECTION_ACTIVE) return false;
+    if ((p->team == INFECTION_INFECTED) != (action == 'H')) return false;
     auto& round = pvpm.infection;
     const auto& config = infectionConfig();
     const Vec3 feet = id == pvpLocalId() ? player.pos : p->pos;
@@ -37,8 +41,12 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action) {
         round.breakerSite = site;
         round.breakerUntil = pvpm.t + config.breakerDuration;
         round.breakerReady = pvpm.t + config.breakerCooldown;
-    } else if (action == 'D') {
-        if (p->infection.bottleAt > 0) return false;
+        for (auto& ally : pvpm.pl) if (ally.present && ally.connected && ally.alive && ally.team == INFECTION_SURVIVOR &&
+            (ally.id == id || (length2(ally.pos-feet) < 25 && lineOfSight(feet+Vec3(0,1,0),ally.pos+Vec3(0,1,0))))) ++ally.infection.ammoGrants;
+        pvpm.infectionAward(*p,30);
+    } else if (action == 'D' || action == 'F') {
+        auto& field = p->infection;
+        if (action == 'D' ? field.bottleAt > 0 : field.device == INFECTION_DEVICE_FLARE) return false;
         const float yaw = id == pvpLocalId() ? player.yaw : peer->yaw;
         const Vec3 forward(-std::sin(yaw),0,-std::cos(yaw));
         const Vec3 origin = feet + Vec3(0,1.05f,0);
@@ -49,22 +57,41 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action) {
         if (reach < .4f) return false;
         Vec3 target = origin + forward*reach;
         target.y = groundHeightAt(target.x,target.z,.07f,feet.y,.45f)+.11f;
-        p->infection.bottlePos = target;
-        p->infection.bottleAt = pvpm.t + .22f + .018f*reach;
+        if (action == 'D') {
+            field.bottlePos = target;
+            field.bottleAt = pvpm.t + .22f + .018f*reach;
+        } else {
+            field.device = INFECTION_DEVICE_FLARE;
+            field.devicePos = target;
+            field.deviceUntil = pvpm.t + config.flareDuration;
+        }
+    } else if (action == 'H') {
+        auto& field = p->infection;
+        if (field.device == INFECTION_DEVICE_FLARE && pvpm.t < field.deviceUntil) return false;
+        if (field.device == INFECTION_DEVICE_HOWL && pvpm.t < field.deviceUntil + config.howlCooldown-config.howlDuration) return false;
+        field.device = INFECTION_DEVICE_HOWL;
+        field.devicePos = feet + Vec3(0,1.4f,0);
+        field.deviceUntil = pvpm.t + config.howlDuration;
     } else return false;
     pvpSyncT = 0;
     return true;
 }
 
 void Game::infectionFieldInput() {
-    if (!infectionOn() || !infectionCanFight() || infectionInfected(pvpLocalId()) || state != ST_PLAY ||
+    infectionWorldInput();
+    if (!infectionOn() || !infectionCanFight() || state != ST_PLAY ||
         wpnMenuOpen || showScores) return;
     const auto* local = pvpm.find(pvpLocalId());
     if (!local) return;
-    const bool breaker = pressed['E'] && infectionNearbyBreaker(player.pos) >= 0 && pvpm.t >= pvpm.infection.breakerReady;
-    const bool bottle = actPressed(ACT_GRENADE) && local->infection.bottleAt <= 0;
-    if (!breaker && !bottle) return;
-    const char action = breaker ? 'B' : 'D';
+    const bool infected = local->team == INFECTION_INFECTED;
+    char action = 0;
+    if (infected) {
+        if (actPressed(ACT_GRENADE)) action = 'H';
+        else if (pressed['E'] && pvpm.infection.first==local->id && !infectionField.spoilUsed) action='X';
+    } else if (pressed['E'] && infectionNearbyBreaker(player.pos) >= 0 && pvpm.t >= pvpm.infection.breakerReady) action = 'B';
+    else if (actPressed(ACT_GRENADE) && local->infection.bottleAt <= 0) action = 'D';
+    else if (actPressed(ACT_GRENADE_TYPE) && local->infection.device != INFECTION_DEVICE_FLARE) action = 'F';
+    if (!action) return;
     if (net.isHost()) infectionFieldAction(local->id,pvpm.epoch,local->life,action);
     else net.sendModeInput("MI IF "+std::to_string(pvpm.epoch)+" "+std::to_string(local->life)+" "+action);
 }
@@ -73,28 +100,26 @@ void Game::infectionFieldUpdate() {
     for (auto entry = net.evModeIn.begin(); entry != net.evModeIn.end();) {
         if (entry->line.rfind("MI IF ",0) != 0) { ++entry; continue; }
         std::istringstream input(entry->line.substr(6));
-        int epoch, life;
+        int epoch, life, a=0, b=0, c=0;
         char action;
         std::string extra;
-        if (input >> epoch >> life >> action && !(input >> extra))
-            infectionFieldAction(entry->player,epoch,life,action);
+        if (input >> epoch >> life >> action) {
+            input >> std::ws;
+            if (input.eof() || ((input>>a>>b>>c) && !(input>>extra)))
+                infectionFieldAction(entry->player,epoch,life,action,a,b,c);
+        }
         entry = net.evModeIn.erase(entry);
     }
-    if (pvpm.infection.phase != INFECTION_ACTIVE || pvpm.over ||
-        pvpm.timeLeft <= infectionConfig().quietFinalSeconds) return;
+    if (pvpm.infection.phase != INFECTION_ACTIVE || pvpm.over) return;
+    const bool restock = pvpm.infection.event == INFECTION_RESTOCK && infectionRestockEvent != pvpm.infection.eventSerial;
+    if (restock) infectionRestockEvent = pvpm.infection.eventSerial;
     for (int i = 0; i < std::min((int)mapPickups.size(),(int)infectionCacheReady.size()); ++i) {
-        if (infectionCacheReady[i] <= 0 || pvpm.t < infectionCacheReady[i]) continue;
-        spawnPickup(mapPickups[i].pos,0);
+        if (infectionCacheReady[i] <= 0 || (pvpm.t < infectionCacheReady[i] && !restock)) continue;
+        spawnPickup(mapPickups[i].pos,mapPickups[i].type);
         pickups.back().life = 900;
         pickups.back().infectionCacheSite = i;
         infectionCacheReady[i] = 0;
-        infectionCacheRefilled[i] = true;
     }
-}
-
-void Game::infectionCacheCollected(int site) {
-    if (site < 0 || site >= (int)infectionCacheReady.size() || infectionCacheRefilled[site]) return;
-    infectionCacheReady[site] = pvpm.t + infectionConfig().cacheRefillDelay;
 }
 
 void Game::infectionFieldAudio() {
@@ -111,6 +136,7 @@ void Game::infectionFieldAudio() {
         audio.play(SND_UI_CLICK, .32f, 0, preparation ? .93f : .62f);
     }
     if (!active) return;
+    infectionWorldAudio();
     const Vec3 eye = cameraPos(), right = cameraRight();
     if (audio.ready() && state == ST_PLAY && player.health > 35 && !infectionInfected(pvpLocalId()) &&
         gameTime >= infectionNextHeartbeat) {
@@ -119,7 +145,7 @@ void Game::infectionFieldAudio() {
             if (!p.present || !p.connected || !p.alive || p.team != INFECTION_INFECTED) continue;
             const Vec3 chest = p.pos + Vec3(0,1.25f,0);
             const float distance = length(chest-eye);
-            if (distance < nearest && lineOfSight(eye,chest)) nearest = distance;
+            if (distance < nearest && (distance <= 3.2f || lineOfSight(eye,chest))) nearest = distance;
         }
         if (nearest < 8.f) {
             const float pressure = 1-clampf((nearest-1.5f)/6.5f,0,1);
@@ -141,6 +167,15 @@ void Game::infectionFieldAudio() {
     }
     for (const auto& p : pvpm.pl) {
         const auto& bottle = p.infection;
+        if (p.present && bottle.device != INFECTION_DEVICE_NONE && bottle.deviceUntil > pvpm.t &&
+            infectionHeardDevices[p.id] != bottle.deviceUntil) {
+            infectionHeardDevices[p.id] = bottle.deviceUntil;
+            const bool flare = bottle.device == INFECTION_DEVICE_FLARE;
+            const float duration = flare ? infectionConfig().flareDuration : infectionConfig().howlDuration;
+            if (bottle.deviceUntil - pvpm.t > duration-1.f && length2(eye-bottle.devicePos) < (flare ? 22.f*22.f : 40.f*40.f))
+                audio.playAt(flare?SND_ENERGY:SND_ZOMBIE_GROWL,bottle.devicePos,eye,right,flare?.34f:.8f,
+                    flare?1.25f:.74f,lineOfSight(eye,bottle.devicePos)?0.f:.6f);
+        }
         if (!p.present || bottle.bottleAt <= 0 || pvpm.t < bottle.bottleAt ||
             std::find(infectionHeardBottles.begin(),infectionHeardBottles.end(),p.id)!=infectionHeardBottles.end()) continue;
         infectionHeardBottles.push_back(p.id);

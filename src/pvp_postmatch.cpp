@@ -88,7 +88,7 @@ bool Game::pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& 
     if(operatorCanUseWeapon(startWeapon,g_set.skin))curWeapon=startWeapon;
     progSpawnApply();
     if(!pvpStart(mode))return false;
-    if((!net.active()||net.isHost())&&!demo)startPvpBots();
+    if((!net.active()||net.isHost())&&!demo&&!christmasOn())startPvpBots();
     net.evModeIn.clear();clearGameplayInput();
     deployFade=.65f;captureMouse(!demo&&!serverEnabled());
     lobbyHostSync();

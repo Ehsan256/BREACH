@@ -41,12 +41,14 @@ int runChristmasNetTests(Game&){
     if(!h.net.host(port,false,map->id,"CHRISTMAS_HOST")){check("bind real UDP Christmas host",false);cleanup();return fail;}
     c.net.beginJoin(port,"127.0.0.1","CHRISTMAS_RED");
     DWORD until=GetTickCount()+1100;do{h.net.update(0);c.net.update(0);Sleep(2);}while((int)(until-GetTickCount())>0);
-    check("matching builds connect over actual localhost UDP",NET_PROTO==63&&c.net.status()==NET_READY&&h.net.peerCount()==2);
+    check("matching builds connect over actual localhost UDP",NET_PROTO==64&&c.net.status()==NET_READY&&h.net.peerCount()==2);
     if(c.net.status()!=NET_READY){cleanup();return fail;}
     const int hid=h.net.myId(),cid=c.net.myId();int oid=-1;bool lateJoined=false,clientLeft=false;
-    h.net.configureSession(map->id,false,0,MODE_DEATHMATCH,PVP_CHRISTMAS,1,0,false,h.matchApplied);
+    auto lobbyRules=h.matchApplied;lobbyRules.christmasStageSelection=CHRISTMAS_KINGDOM;
+    h.net.configureSession(map->id,false,0,MODE_DEATHMATCH,PVP_CHRISTMAS,1,0,false,lobbyRules);
     until=GetTickCount()+250;do{h.net.update(0);c.net.update(0);Sleep(2);}while((int)(until-GetTickCount())>0);
-    check("LAN lobby carries the Christmas mode and snowy map",c.net.sessionFresh&&c.net.sessionPvp==PVP_CHRISTMAS&&c.net.sessionMode==MODE_DEATHMATCH&&c.net.netMap()==map->id);
+    check("LAN lobby carries the Christmas mode, snowy map and host stage selection",c.net.sessionFresh&&c.net.sessionPvp==PVP_CHRISTMAS&&c.net.sessionMode==MODE_DEATHMATCH&&c.net.netMap()==map->id&&c.net.sessionRules.christmasStageSelection==CHRISTMAS_KINGDOM);
+    h.net.configureSession(map->id,false,0,MODE_DEATHMATCH,PVP_CHRISTMAS,1,0,false,h.matchApplied);
     h.playerName="CHRISTMAS_HOST";c.playerName="CHRISTMAS_RED";o.playerName="CHRISTMAS_LATE";
     auto step=[&](float dt){h.frameTime=dt;h.update(dt);if(!clientLeft){c.frameTime=dt;c.update(dt);}if(lateJoined){o.frameTime=dt;o.update(dt);}Sleep(2);};
     auto drain=[&](int ms){const DWORD end=GetTickCount()+ms;do{step(0);}while((int)(end-GetTickCount())>0);};
@@ -178,9 +180,9 @@ int runChristmasNetTests(Game&){
     logLine("[christmasnet] pickup inventory gun=%d/%d/%d owned=%d/%d/%d mag=%d/%d/%d reserve=%d loot=%d serial=%d",
         h.christmas.find(cid)->cookieGun,c.christmas.find(cid)->cookieGun,o.christmas.find(cid)->cookieGun,h.christmas.find(cid)->cookieOwned,c.christmas.find(cid)->cookieOwned,o.christmas.find(cid)->cookieOwned,
         h.christmas.find(cid)->cookieMag[0],c.christmas.find(cid)->cookieMag[0],o.christmas.find(cid)->cookieMag[0],h.christmas.find(cid)->cookieReserve[0],h.christmas.find(cid)->lootMask,h.christmas.find(cid)->lastRequest);
-    check("authenticated house pickup gives the real blaster on all three peers",h.christmas.find(cid)->cookieGun==1&&h.christmas.find(cid)->cookieOwned==1&&h.christmas.find(cid)->cookieMag[0]==10&&h.christmas.find(cid)->cookieReserve[0]==30&&c.christmas.find(cid)->cookieMag[0]==10&&o.christmas.find(cid)->cookieOwned==1);
+    check("authenticated house pickup stocks the issued blaster on all three peers",h.christmas.find(cid)->cookieGun==1&&h.christmas.find(cid)->cookieOwned==1&&h.christmas.find(cid)->cookieMag[0]==10&&h.christmas.find(cid)->cookieReserve[0]==60&&c.christmas.find(cid)->cookieMag[0]==10&&o.christmas.find(cid)->cookieOwned==1);
     c.net.sendModeInput(pickupRequest);c.net.sendModeInput(gunRequest(2,0));c.net.sendModeInput(gunRequest(0,0));advance(.15f);
-    check("duplicate pickups cannot grant ammunition and preparation cannot discharge guns",h.christmas.find(cid)->cookieReserve[0]==30&&h.christmas.find(cid)->cookieMag[0]==10&&h.christmas.santaHealth==1000);
+    check("duplicate pickups cannot grant ammunition and preparation cannot discharge guns",h.christmas.find(cid)->cookieReserve[0]==60&&h.christmas.find(cid)->cookieMag[0]==10&&h.christmas.santaHealth==1000);
     advance(h.christmas.prepLeft+.1f);
     check("the full siege combat clock begins after network preparation",h.christmas.fighting()&&c.christmas.fighting()&&o.christmas.fighting()&&h.christmas.phaseLeft>179.7f);
     c.player.pos={0,0,522};c.player.vel={};c.netPushLocal();h.player.pos=christmasSantaGroundSpawn();h.player.vel={};h.netPushLocal();advance(.25f);
@@ -264,10 +266,10 @@ int runChristmasNetTests(Game&){
     o.net.sendModeInput(repeatedGround);drain(180);const float oneHit=h.player.health;
     o.net.sendModeInput(repeatedGround);o.net.sendModeInput(repeatedGround);drain(180);
     logLine("[christmasnet] ground first/spam hp=%.3f/%.3f/%.3f peer=%.3f checked=%d rejected=%d ready=%.3f clock=%.3f",beforeGround,oneHit,h.player.health,o.pvpm.find(hid)->health,h.net.lagCompChecked-groundChecked,h.net.lagCompRejected-groundRejected,h.christmasRt.remoteShotReady[oid],h.christmas.clock);
-    check("ground Santa's accepted shot deals22 and rapid reports cannot duplicate it",std::fabs(oneHit-(beforeGround-22))<.001f&&h.player.health==oneHit&&std::fabs(o.pvpm.find(hid)->health-oneHit)<.001f);
+    check("ground Santa's accepted shot deals Siege damage and rapid reports cannot duplicate it",std::fabs(oneHit-(beforeGround-CHRISTMAS_SIEGE_RIFLE_DAMAGE))<.001f&&h.player.health==oneHit&&std::fabs(o.pvpm.find(hid)->health-oneHit)<.001f);
     advance(.26f);o.net.sendModeInput(groundReport(0));drain(180);
     logLine("[christmasnet] ground next hp=%.3f peer=%.3f checked=%d rejected=%d ready=%.3f clock=%.3f",h.player.health,o.pvpm.find(hid)->health,h.net.lagCompChecked-groundChecked,h.net.lagCompRejected-groundRejected,h.christmasRt.remoteShotReady[oid],h.christmas.clock);
-    check("a subsequent ground Santa hit works after its real cooldown",std::fabs(h.player.health-(oneHit-22))<.001f&&std::fabs(o.pvpm.find(hid)->health-h.player.health)<.001f);
+    check("a subsequent ground Santa hit works after its real cooldown",std::fabs(h.player.health-(oneHit-CHRISTMAS_SIEGE_RIFLE_DAMAGE))<.001f&&std::fabs(o.pvpm.find(hid)->health-h.player.health)<.001f);
     h.christmas.endTurn();h.christmasRt.send=0;advance(6.1f);
     check("completed role rotation starts another fair cycle on both peers",h.christmas.phase==CHRISTMAS_PREPARATION&&o.christmas.phase==CHRISTMAS_PREPARATION&&h.christmas.cycle==2&&o.christmas.cycle==2&&h.christmas.santaId==hid&&o.christmas.santaId==hid&&!h.pvpm.over&&!o.pvpm.over);
     const int oldEpoch=h.pvpm.epoch;h.pvpStart(PVP_CHRISTMAS);drain(1000);
@@ -308,11 +310,11 @@ int runChristmasNetTests(Game&){
     for(auto& p:h.pvpm.pl)p.protectUntil=0;h.spawnShield=o.spawnShield=0;
     const bool initialDamage=h.pvpDamage(hid,oid,22,false,h.player.pos,0);drain(180);
     const auto cookieBeforeRecovery=*h.christmas.find(oid);
-    check("recovery fixture has a damaged live Siege cookie with finite firearm inventory",h.christmas.santaId==hid&&h.christmas.stage==CHRISTMAS_SIEGE&&initialDamage&&std::fabs(o.player.health-78)<.001f&&cookieBeforeRecovery.cookieOwned==1&&cookieBeforeRecovery.cookieMag[0]==10&&cookieBeforeRecovery.cookieReserve[0]==30);
+    check("recovery fixture has a damaged live Siege cookie with finite firearm inventory",h.christmas.santaId==hid&&h.christmas.stage==CHRISTMAS_SIEGE&&initialDamage&&std::fabs(o.player.health-(100-CHRISTMAS_SIEGE_RIFLE_DAMAGE))<.001f&&cookieBeforeRecovery.cookieOwned==1&&cookieBeforeRecovery.cookieMag[0]==10&&cookieBeforeRecovery.cookieReserve[0]==60);
     const Recovery cookieRecovery=reconnect(o,oid,true);
     const auto* cookieRecovered=h.christmas.find(oid);
     check("real socket recovery preserves a live cookie's campaign reservation",cookieRecovery.started&&cookieRecovery.reserved&&cookieRecovery.stable&&cookieRecovery.ready);
-    check("a reserved recovering cookie remains vulnerable to authoritative damage",cookieRecovery.damaged&&std::fabs(h.pvpm.find(oid)->health-56)<.001f&&std::fabs(o.player.health-56)<.001f);
+    check("a reserved recovering cookie remains vulnerable to authoritative damage",cookieRecovery.damaged&&std::fabs(h.pvpm.find(oid)->health-(100-2*CHRISTMAS_SIEGE_RIFLE_DAMAGE))<.001f&&std::fabs(o.player.health-(100-2*CHRISTMAS_SIEGE_RIFLE_DAMAGE))<.001f);
     check("Siege recovery restores the same life score and ammunition without a respawn",cookieRecovered&&cookieRecovered->life==cookieBeforeRecovery.life&&cookieRecovered->admission==cookieBeforeRecovery.admission&&cookieRecovered->score==cookieBeforeRecovery.score&&o.pvpAppliedLife==cookieBeforeRecovery.life&&o.state==ST_PLAY&&cookieRecovered->cookieOwned==cookieBeforeRecovery.cookieOwned&&cookieRecovered->cookieMag[0]==cookieBeforeRecovery.cookieMag[0]&&cookieRecovered->cookieReserve[0]==cookieBeforeRecovery.cookieReserve[0]&&o.christmas.find(oid)->cookieMag[0]==cookieBeforeRecovery.cookieMag[0]);
     h.christmas.endTurn(0);h.christmasRt.send=0;advance(6.1f);advance(8.1f);
     const int santaTurn=h.christmas.turn;const auto santaBeforeRecovery=*h.christmas.find(oid);const float santaHealth=h.pvpm.find(oid)->health;
@@ -322,5 +324,29 @@ int runChristmasNetTests(Game&){
     check("remote Santa keeps the same admission life health and score after reconnect",h.christmas.find(oid)->admission==santaBeforeRecovery.admission&&h.christmas.find(oid)->life==santaBeforeRecovery.life&&h.christmas.find(oid)->score==santaBeforeRecovery.score&&o.pvpAppliedLife==santaBeforeRecovery.life&&std::fabs(o.player.health-santaHealth)<.001f);
     o.net.leave();lateJoined=false;drain(450);
     check("an actual Santa BYE commits departure and pauses the remaining host",!h.net.findById(oid)&&!h.christmas.find(oid)->connected&&h.christmas.phase==CHRISTMAS_INTERMISSION&&h.christmas.roundWinner==0&&h.christmas.turn==santaTurn&&h.christmas.paused&&h.christmas.connectedCount()==1);
+    o.pvpStop();o.net.beginJoin(port,"127.0.0.1","CHRISTMAS_SIEGE_COOKIE");lateJoined=true;drain(1100);
+    h.matchApplied.christmasStageSelection=CHRISTMAS_SIEGE;
+    const bool rematch=h.pvpLaunchRematch(map->id,PVP_CHRISTMAS,{});drain(800);
+    const int siegeBot=h.msAddBot(matchset::PICK_RANDOM,matchset::SKILL_NORMAL);drain(300);
+    check("the host's standalone Siege and added bot synchronize to the remote peer",rematch&&o.net.status()==NET_READY&&
+        o.christmas.stageSelection==CHRISTMAS_SIEGE&&o.christmas.stage==CHRISTMAS_SIEGE&&o.christmas.cookieGoal()==4&&
+        o.christmas.santaGoal()==10&&o.christmas.find(siegeBot)&&o.christmas.find(siegeBot)->bot&&o.christmas.alive(siegeBot));
+    if(rematch&&siegeBot>0){
+        advance(h.christmas.prepLeft+.1f);
+        const int selectedSanta=h.christmas.santaId;
+        bool scored=selectedSanta>0;
+        for(int i=0;i<h.christmas.cookieGoal()&&scored;++i){
+            auto* body=h.pvpm.find(selectedSanta);
+            if(!body){scored=false;break;}
+            body->health=CHRISTMAS_COOKIE_DAMAGE;body->protectUntil=0;
+            const auto* shooter=h.christmas.find(siegeBot);
+            scored=shooter&&h.pvpDamage(siegeBot,selectedSanta,CHRISTMAS_COOKIE_DAMAGE,false,shooter->pos,CHRISTMAS_COOKIE_WEAPON);
+            if(!h.christmas.fighting())break;
+            advance(CHRISTMAS_RESPAWN_SECONDS+.1f);
+        }
+        drain(450);
+        check("reaching the Cookie kill target ends the standalone match for both peers",scored&&h.pvpm.over&&o.pvpm.over&&
+            o.christmas.roundWinner==0&&o.christmas.siegeCookieKills==o.christmas.cookieGoal()&&o.christmas.siegeSantaKills==0);
+    }
     cleanup();logLine("[christmasnet] ---- %d pass, %d fail ----",pass,fail);return fail;
 }

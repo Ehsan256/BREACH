@@ -1359,7 +1359,7 @@ struct RecordedScore {
         left=right=0;
         intensitySm += (intensity-intensitySm)*kIntensity;
         presence += ((target>=0?1.0f:0.0f)-presence)*kDown;
-        float level = mode == MUSIC_INFECTION ? .19f + .22f*intensitySm : .62f + .25f*intensitySm;
+        float level = mode == MUSIC_INFECTION ? .025f + .385f*intensitySm : .62f + .25f*intensitySm;
         if (mode==MUSIC_EVACUATION) level=.90f;
         for (int i=0;i<TRACKS;++i) {
             Track& t=tracks[i];

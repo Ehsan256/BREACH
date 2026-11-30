@@ -81,6 +81,14 @@ int Game::msAddBot(int teamPick, int skill, std::string* why) {
     botRoster = live;
     const int id = nextBotId(botRoster);
     if (id < 0) return refuse("NO FREE BOT SLOT");
+    if(christmasOn()&&christmas.started){
+        if(!christmas.admit(id,0,true))return refuse("NO FREE CHRISTMAS SLOT");
+        botRoster.push_back({id,0,clampSkill(skill)});
+        botRosterCustom=true;pvpBotCount=(int)botRoster.size();
+        christmasReconcile();christmasRt.send=0;
+        addFeed("BOT "+std::to_string(id-BOT_ID_BASE+1)+" JOINED THE COOKIES",Vec3(.55f,.9f,.6f));
+        return id;
+    }
     int n[2] = { 0, 0 };
     for (const auto& p : pvpm.pl) if (p.present) n[p.team ? 1 : 0]++;
     BotSlot slot; slot.id = id; slot.skill = clampSkill(skill);
@@ -108,6 +116,7 @@ bool Game::msRemoveBot(int id) {
     auto it = std::find_if(botRoster.begin(), botRoster.end(), [&](const BotSlot& b) { return b.id == id; });
     if (!bot || it == botRoster.end()) return false;
     const std::string name = bot->name;
+    if(christmasOn()){christmas.disconnect(id);christmasRt.send=0;}
     auto& ms = pvpm.ms;
     // A leaving bot must not keep a bomb or an objective hostage.
     if (ms.carrier == id) { ms.carrier = -1; ms.bombPos = bot->pos; }
@@ -295,6 +304,8 @@ void Game::msApplyDraft() {
     if(d.evolutionGunsPerRotation!=old.evolutionGunsPerRotation)note("EVOLUTION ROTATION SIZE");
     if(d.evolutionDogs!=old.evolutionDogs)note(d.evolutionDogs?"EVOLUTION TRACKER DOGS":"EVOLUTION RECON DRONES");
     if (d.evolutionChaos != old.evolutionChaos) note(d.evolutionChaos ? "ARENA CHAOS ON" : "ARENA CHAOS OFF");
+    if(d.christmasStageSelection!=old.christmasStageSelection)note("CHRISTMAS STAGES ON RESTART");
+    if(d.infectionRescue!=old.infectionRescue)note(d.infectionRescue?"RESCUE ENDING NEXT ROUND":"STANDARD ENDING NEXT ROUND");
     if (d.infiniteWarmup != old.infiniteWarmup) note(d.infiniteWarmup ? "INFINITE WARMUP ON" : "INFINITE WARMUP OFF");
     if (d.autoBalance != old.autoBalance) note(d.autoBalance ? "AUTO BALANCE ON" : "AUTO BALANCE OFF");
     if (d.allowTeamSwitch != old.allowTeamSwitch) note(d.allowTeamSwitch ? "TEAM SWITCH ALLOWED" : "TEAM SWITCH LOCKED");

@@ -248,6 +248,45 @@ int runChristmasTests(Game&){
     check("deaths at the Siege deadline restore pending lives before Kingdom",wipe.stage==CHRISTMAS_KINGDOM&&wipe.alive(gear->id)&&wipe.alive(wipeSanta)&&wipe.santaHealth==1000&&gear->cookieOwned==0&&gear->snowballs==8&&gear->materials==2&&gear->houseSupplyMask==7);
     auto timeout=siegeState();timeout.phaseLeft=.025f;timeout.tick(.025f);const int rescued=cookie(timeout);timeout.pose(rescued,{0,0,960});timeout.tick(.025f);
     check("one lake arrival leaves remaining kingdom cookies time to escape",timeout.escaped(rescued)&&timeout.fighting());
+    for(int cookies=1;cookies<=3;++cookies){
+        std::vector<int> roster;for(int id=1;id<=cookies+1;++id)roster.push_back(id);
+        ChristmasState hunt;hunt.reset(71,123);hunt.stageSelection=CHRISTMAS_HUNT;hunt.start(roster);advance(hunt,8.1f);
+        bool tracked=hunt.dogCharges==cookies;
+        for(int request=1;request<=cookies;++request)tracked=tracked&&hunt.throwDog(hunt.santaId,request,{0,0,1});
+        hunt.seq=1;ChristmasState dogWire;
+        check("standalone Hunt supplies one dog per Cookie and can sync every active tracker",tracked&&hunt.dogCharges==0&&
+            christmasDecode(christmasEncode(hunt),71,dogWire)&&int(dogWire.dogs.size())==cookies);
+        check("a new Hunt bot earns one additional tracker charge",hunt.admit(cookies+2,0,true)&&hunt.dogCharges==1);
+        for(auto& p:hunt.players)if(!hunt.isSanta(p.id))hunt.pose(p.id,{0,0,552});
+        hunt.tick(.025f);check("standalone Hunt ends when the Cookies all reach the house",hunt.phase==CHRISTMAS_FINISHED&&hunt.roundWinner==0);
+
+        for(int winningTeam:{0,1}){
+            ChristmasState race;race.reset(71,123);race.stageSelection=CHRISTMAS_SIEGE;race.start(roster);
+            const int defender=cookie(race),hunter=race.santaId;
+            bool valid=race.stage==CHRISTMAS_SIEGE&&race.prepLeft>0&&race.cookieGoal()==cookies+2&&race.santaGoal()==(cookies==1?5:10)&&race.find(defender)->cookieGun==1;
+            advance(race,8.1f);
+            const int goal=winningTeam==0?race.cookieGoal():race.santaGoal();
+            for(int score=0;score<goal;++score){
+                const int victim=winningTeam==0?hunter:defender,killer=winningTeam==0?defender:hunter;
+                valid=valid&&race.fatal(victim,killer)&&!race.fatal(victim,killer);
+                if(score+1<goal){valid=valid&&race.fighting();advance(race,2.1f);}
+            }
+            race.seq=1;ChristmasState raceWire;
+            check("standalone Siege awards either team an early win at its exact target and replicates the result",valid&&
+                race.phase==CHRISTMAS_FINISHED&&race.roundWinner==winningTeam&&race.siegeWinner==winningTeam&&
+                christmasDecode(christmasEncode(race),71,raceWire)&&raceWire.roundWinner==winningTeam);
+        }
+    }
+    ChristmasState soloKingdom;soloKingdom.reset(71,123);soloKingdom.stageSelection=CHRISTMAS_KINGDOM;soloKingdom.start({1,2});
+    const int runner=cookie(soloKingdom);
+    check("standalone Cookie Land starts at the gate and active bot slots can enter the pursuit",soloKingdom.stage==CHRISTMAS_KINGDOM&&
+        soloKingdom.find(runner)->pos.z>CHRISTMAS_HOUSE_BACK_Z&&soloKingdom.admit(3,0,true)&&soloKingdom.alive(3));
+    soloKingdom.pose(runner,{0,0,960});soloKingdom.pose(3,{0,0,960});soloKingdom.tick(.025f);
+    check("standalone Cookie Land ends with the escape result",soloKingdom.phase==CHRISTMAS_FINISHED&&soloKingdom.roundWinner==0);
+
+    ChristmasState drawSiege;drawSiege.reset(71,123);drawSiege.stageSelection=CHRISTMAS_SIEGE;drawSiege.start({1,2});advance(drawSiege,8.1f);
+    drawSiege.phaseLeft=.025f;drawSiege.tick(.025f);
+    check("a standalone Siege with neither target reached is a draw",drawSiege.phase==CHRISTMAS_FINISHED&&drawSiege.roundWinner==-1);
     timeout.phaseLeft=.025f;timeout.tick(.025f);bool unresolvedGone=true;for(const auto& p:timeout.players)if(p.id!=timeout.santaId)unresolvedGone&=p.status==CHRISTMAS_ESCAPED||p.status==CHRISTMAS_ELIMINATED;
     check("kingdom timeout eliminates unresolved cookies but honors successful escapes",unresolvedGone&&timeout.roundWinner==0&&timeout.phase==CHRISTMAS_INTERMISSION);
     auto departedEscape=siegeState();departedEscape.phaseLeft=.025f;departedEscape.tick(.025f);const int departedWinner=cookie(departedEscape);
@@ -338,7 +377,7 @@ int runChristmasTests(Game&){
         for(int round=0;round<count*6&&ok;++round){
             const int santa=repeat.santaId,ck=cookie(repeat);ok&=served.insert(santa).second;publish();
             until([&](){return repeat.stage==CHRISTMAS_HUNT||repeat.prepLeft>0;});
-            for(int fight=0;fight<3;++fight){
+            for(int fight=0;fight<std::min(3,repeat.cookieGoal()-1);++fight){
                 const int sl=repeat.find(santa)->life,cl=repeat.find(ck)->life,ss=repeat.find(santa)->score,cs=repeat.find(ck)->score;
                 ok&=repeat.fatal(santa,ck)&&repeat.fatal(ck,santa);publish();
                 ok&=repeat.fighting()&&repeat.roundWinner==-1;advance(repeat,2.1f);publish();

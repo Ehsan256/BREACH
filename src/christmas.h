@@ -11,6 +11,7 @@ constexpr float CHRISTMAS_SIEGE_SECONDS=180.f,CHRISTMAS_KINGDOM_SECONDS=120.f,CH
 constexpr float CHRISTMAS_RESPAWN_SECONDS=2.f,CHRISTMAS_SNOW_SPEED=65.f,CHRISTMAS_SNOW_GRAVITY=12.f;
 constexpr float CHRISTMAS_RUSH_SECONDS=3.f,CHRISTMAS_RUSH_COOLDOWN=12.f,CHRISTMAS_RUSH_SPEED=1.65f;
 constexpr float CHRISTMAS_DOG_SECONDS=5.f;
+constexpr float CHRISTMAS_SIEGE_RIFLE_DAMAGE=28.f,CHRISTMAS_COOKIE_REGEN_DELAY=4.f,CHRISTMAS_COOKIE_REGEN_RATE=14.f;
 constexpr float CHRISTMAS_GUARD_SECONDS=4.f,CHRISTMAS_GUARD_COOLDOWN=20.f,CHRISTMAS_GUARD_HEALTH=45.f;
 constexpr float CHRISTMAS_SNOW_BLUR=3.5f,CHRISTMAS_MAX_BLUR=6.f,CHRISTMAS_SNOW_FREEZE=1.f;
 // One transform keeps authored geometry, gameplay regions and network bounds
@@ -26,14 +27,15 @@ constexpr float CHRISTMAS_CHECKPOINT_Z[5]={christmasZ(-300.f),christmasZ(-150.f)
 const Vec3 CHRISTMAS_SHELTERS[5]={{-28,0,CHRISTMAS_CHECKPOINT_Z[0]},{35,0,CHRISTMAS_CHECKPOINT_Z[1]},{-38,0,0},{30,0,CHRISTMAS_CHECKPOINT_Z[3]},{-20,0,CHRISTMAS_CHECKPOINT_Z[4]}};
 enum ChristmasPhase { CHRISTMAS_WAITING,CHRISTMAS_PREPARATION,CHRISTMAS_ACTIVE,CHRISTMAS_INTERMISSION,CHRISTMAS_FINISHED };
 enum ChristmasStage { CHRISTMAS_HUNT,CHRISTMAS_SIEGE,CHRISTMAS_KINGDOM };
+constexpr int CHRISTMAS_ALL_STAGES=-1;
 enum ChristmasLife { CHRISTMAS_ALIVE,CHRISTMAS_RESPAWNING,CHRISTMAS_ESCAPED,CHRISTMAS_ELIMINATED };
 using ChristmasLOS=std::function<bool(const Vec3&,const Vec3&)>;
 
 struct ChristmasPlayer {
-    int id=0,life=0,status=CHRISTMAS_ALIVE,score=0,kills=0,escapes=0,deaths=0;
+    int id=0,life=0,status=CHRISTMAS_ALIVE,score=0,kills=0,escapes=0,deaths=0,siegeKills=0;
     int admission=0; // New roster record only; ordinary reconnects/lives retain it.
     int progressMask=0,snowballs=CHRISTMAS_SNOW_START,lastRequest=0;
-    bool connected=true,served=false;
+    bool connected=true,served=false,bot=false;
     bool arrived=false;
     int arrivalSerial=0,teleportSerial=0;
     float respawn=0,throwReady=0,refillReady=0,lastKillAward=-100;
@@ -54,8 +56,10 @@ struct ChristmasDog { int id=0,target=-1,life=0;float age=0,yaw=0;Vec3 pos,vel,r
 struct ChristmasState {
     int epoch=0,seq=0,phase=CHRISTMAS_WAITING,turn=0,santaId=-1,winner=-1,event=0;
     int nextTurn=0,nextBall=1,lastSnowHit=-1;
-    int dogCharges=2;std::vector<ChristmasDog> dogs;
+    int dogCharges=0,dogsLaunched=0;std::vector<ChristmasDog> dogs;
     int stage=CHRISTMAS_HUNT,stageSerial=0,roundWinner=-1,cycle=0;
+    int stageSelection=CHRISTMAS_ALL_STAGES;
+    int siegeCookies=0,siegeSantaKills=0,siegeCookieKills=0,siegeWinner=-1;
     float prepLeft=0,santaHealth=CHRISTMAS_SANTA_HEALTH;
     int trapsMask=0,trapSpentMask=0;
     float trapSlowLeft=0;
@@ -81,9 +85,12 @@ struct ChristmasState {
     int remainingTurns()const;
     int liveCookies()const;
     int escapedCookies()const;
+    int santaGoal()const{return siegeCookies>1?10:5;}
+    int cookieGoal()const{return siegeCookies+2;}
+    void refreshDogs();
     void reset(int newEpoch,unsigned randomSeed=1);
     bool start(const std::vector<int>& roster);
-    bool admit(int id,int previousLife=0);
+    bool admit(int id,int previousLife=0,bool bot=false);
     bool disconnect(int id);
     bool pose(int id,const Vec3& position);
     bool fatal(int victim,int killer);
@@ -98,6 +105,7 @@ struct ChristmasState {
     void tick(float dt,const ChristmasLOS& los={});
     void finish();
     void endTurn(int winningTeam=-1);
+    void endSiege();
     void beginNextTurn();
     void beginStage(int nextStage);
 };
@@ -108,6 +116,7 @@ bool christmasHouseContains(const Vec3&);
 bool christmasHoneyLakeContains(const Vec3&);
 const char* christmasPhaseName(int);
 const char* christmasStageName(int);
+const char* christmasStageSelectionName(int);
 std::string christmasEncode(const ChristmasState&);
 bool christmasDecode(const std::string&,int epoch,ChristmasState&);
 class Game;

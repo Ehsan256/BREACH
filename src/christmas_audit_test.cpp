@@ -99,10 +99,10 @@ int runChristmasAuditGameTests(Game& g){
     g.player.crouched=false;const float headOnlyHealth=g.player.health;
     check("a visible standing head remains hittable above torso-height cover",
         !g.lineOfSight({0,1.7f,550},{0,1.5f,546})&&g.lineOfSight({0,1.7f,550},{0,1.78f,546})&&
-        g.christmasRemoteHit(santa,local,1,true,0)&&g.player.health==headOnlyHealth-22);
+        g.christmasRemoteHit(santa,local,1,true,0)&&g.player.health==headOnlyHealth-CHRISTMAS_SIEGE_RIFLE_DAMAGE);
     g.christmasRt.remoteShotReady.clear();g.player.crouched=true;
     check("cover validation does not sample a standing head above a crouched cookie",
-        !g.christmasRemoteHit(santa,local,1,true,0)&&g.player.health==headOnlyHealth-22);
+        !g.christmasRemoteHit(santa,local,1,true,0)&&g.player.health==headOnlyHealth-CHRISTMAS_SIEGE_RIFLE_DAMAGE);
     g.colliders.resize(coverCount);g.colGrid.valid=gridReady;g.player.crouched=false;
 
     // Reverse the roles, then let the real lake rule mark the cookie escaped.
