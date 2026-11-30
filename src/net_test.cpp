@@ -549,7 +549,7 @@ int runNetTests() {
             bool ready=host.host(port,false,0,"MAP_HOST");
             if(ready){client.beginJoin(port,"127.0.0.1","MAP_CLIENT");pump(host,client,nullptr,.4f);ready=client.status()==NET_READY;}
             std::string packet,label;
-            if(route==0){packet="LCFG 1 "+std::to_string(unavailable)+" 0 0 2 0 0 0 0 8 600 0 0";label="LCFG";}
+            if(route==0){packet="LCFG 1 "+std::to_string(unavailable)+" 0 0 2 0 0 0 0 8 600 0 0 "+std::to_string(matchset::STAMINA_DEFAULT);label="LCFG";}
             else if(route==1){packet="NM "+std::to_string(unavailable);label="NM";}
             else if(route==2){packet="PN 1 "+std::to_string(unavailable)+" 0 1 "+std::to_string(client.myId())+" 0";label="PN";}
             else {PvpSnapshot snapshot;snapshot.epoch=snapshot.seq=1;snapshot.mode=PVP_TDM;snapshot.map=unavailable;packet=pvpEncodeState(snapshot);label="PV";}

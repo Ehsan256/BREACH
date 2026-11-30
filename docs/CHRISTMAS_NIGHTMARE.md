@@ -4,6 +4,13 @@ Select **Play / Game Mode / Christmas Nightmare**, or host it in the LAN lobby.
 All peers need the same rebuilt version. Builds bundle the map, original
 character and weapon meshes, texture atlas and twenty audio clips.
 
+The host's **Christmas Stages** setting selects **All 3 Stages**, **The Hunt**,
+**House Siege**, or **Magical Cookie Land**. Set it before deploying, or change it
+in **Match Settings / Match** and restart the match. Standalone stages start at
+their own location and finish on their own result screen. Hosts can set the bot
+count in the lobby or add and remove bots through **Match Settings / Bots** in
+any stage. Siege and Cookie Land bots enter the current stage as Cookies.
+
 ## Cookie Land in Evolution
 
 Select **Evolution / Map / MAGICAL COOKIE LAND** for the standalone golden
@@ -24,18 +31,33 @@ no full game rebuild was performed for this addition.
 | Stage | Duration | Cookies | Santa |
 | --- | --- | --- | --- |
 | The Hunt | 5 minutes | Follow the snowy shelter route and reach the house | Automatically piloted sleigh, existing weapons |
-| House Siege | 3 minutes after 8 seconds of preparation | Collect cookie guns, prepare defenses and fight | On foot, 1,000 health, indoor firearm |
-| Magical Cookie Land | 2 minutes | Escape to the Honey Lake; snowballs only | On foot with one weak basic pistol |
+| House Siege | Up to 3 minutes after 8 seconds of preparation | Use guns and defenses to win the kill race | On foot, 1,000 health, 28-damage indoor rifle |
+| Magical Cookie Land | 2 minutes | Escape to the Honey Lake; snowballs and regeneration | On foot with one weak basic pistol |
 
 Hunt arrivals earn 100 points once per cookie, with an individual named banner
 and the spoken line **A COOKIE HAS REACHED THE HOUSE!**. Arrivals remain alive
 and mobile, collecting weapons and preparing the house. At Hunt timeout,
 remaining living cookies move to the house with their health and life intact.
-Hunt deaths respawn after two seconds at the valley start. During Siege, every
-kill awards points and both roles respawn after two seconds: Santa outside the
-front entrance and cookies inside the house. Siege always runs to its timer;
-kills and cookie wipes do not end it. Kingdom deaths remain permanent for the
-round. Pending Siege respawns complete when Kingdom opens.
+Hunt deaths respawn after two seconds at the valley start. In standalone Hunt,
+all connected Cookies reaching the house ends the stage early. At timeout, at
+least one arrival wins for the Cookies. During Siege, both roles respawn after
+two seconds: Santa outside the front entrance and Cookies inside the house.
+Cookie Land deaths remain permanent. Pending Siege respawns complete when the
+full campaign moves to Cookie Land.
+
+| Starting Cookies | Cookie team kills of Santa | Santa's kills of Cookies |
+| --- | ---: | ---: |
+| 1 | 3 | 5 |
+| 2 | 4 | 10 |
+| 3 | 5 | 10 |
+| 4+ | One more per added Cookie | 10 |
+
+The Siege HUD and **Tab** scoreboard show both targets and the time left. The
+first side to its target wins immediately. If neither side reaches its target
+in three minutes, Siege is a draw. A standalone Siege ends there. In the full
+campaign, the Siege result is announced as Cookie Land opens. During Siege and
+Cookie Land, living Cookies heal 14 HP per second after four seconds without
+damage.
 
 All house walls, roof tiles, doors and window surrounds can break progressively
 in the siege. Santa uses the indoor rifle to remove the nearest layer and
@@ -57,10 +79,11 @@ cookies retain their collected weapons with fresh magazines and finite reserves;
 a cookie without a gun receives a blaster. Timber and supply claims do not reset
 on death. Living players retain their current health when Kingdom begins.
 
-The front barricade starts built in every Siege. Its full-height panels overlap
-both doorway jambs, closing the former gaps around the fence inside the room.
-Santa must destroy a walkable breach; cookies can repair it with timber.
-The front lane opens when Kingdom begins.
+Cookies start Siege with a Gingerbread Blaster if they have no gun and at least
+two timber. All three barricades start built with tougher panels. The front
+panels span the doorway from jamb to jamb. One timber restores a barricade
+during preparation or repairs up to 55% of each damaged section during combat.
+All barricades open when Cookie Land begins.
 
 At siege timeout, **THE COOKIE KINGDOM HAS OPENED!** announces the back portal.
 Existing damage is preserved. Cookie guns are removed and snowballs slow and
@@ -97,7 +120,7 @@ Health, shields, pickups, damage and ammunition remain host-owned. Custom
 requests carry match, life and stage identity; stale requests cannot affect a
 new phase or repaired structure.
 
-Santa has **two tracker dogs per Hunt**, thrown with **G**. Each dog selects
+Santa has **one tracker dog per connected Cookie in the Hunt**, thrown with **G**. Each dog selects
 one living cookie, preferring a different target if another dog is already
 tracking. It drops from the sleigh, chases with world collision and reveals
 that cookie through cover with a locator and map marker. The target sees an
@@ -108,8 +131,8 @@ clients receive bounded dog state through the existing campaign channel.
 
 ## Results and continuous rotation
 
-The shared result screen freezes combat for six seconds, shows team victory
-and points, escapes and Santa kills, then starts the next Hunt automatically.
+In the full campaign, the shared result screen freezes combat for six seconds,
+shows team victory and the round stats, then starts the next Hunt automatically.
 Everyone serves as Santa before the next shuffled cycle. The same Santa never
 immediately repeats when another participant is available. Late joins enter
 a Hunt as cookies; later-stage joins wait safely for the next round.

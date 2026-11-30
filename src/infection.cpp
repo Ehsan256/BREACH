@@ -27,6 +27,23 @@ const InfectionConfig& infectionConfig() {
     return config;
 }
 
+int infectionReinforcementBudget(int players, int preset) {
+    const int standard = 2*clampInt(players-1,1,7);
+    if (preset == INFECTION_SURVIVOR_FAVORED) return std::max(1,standard-2);
+    if (preset == INFECTION_HORDE_FAVORED) return standard+2;
+    return standard;
+}
+
+const char* infectionEventName(int event) {
+    static constexpr const char* names[] = {"", "SUPPLY DROP", "HUNT SURGE", "BLACKOUT", "DOUBLE POINTS", "QUIET STEPS", "RESUPPLY"};
+    return names[clampInt(event,0,INFECTION_EVENT_COUNT-1)];
+}
+
+const char* infectionPresetName(int preset) {
+    static constexpr const char* names[] = {"BALANCED", "SURVIVOR FAVOR", "HORDE FAVOR"};
+    return names[clampInt(preset,0,INFECTION_PRESET_COUNT-1)];
+}
+
 InfectionLighting infectionLighting(bool infected, bool blackout) {
     const auto& config = infectionConfig();
     if (infected) {
@@ -61,10 +78,41 @@ float InfectionFlashlight::advance(bool switchedOn, float dt, unsigned seed) {
     return .22f + .78f*pulse*pulse;
 }
 
+bool InfectionFlashlight::tap() {
+    if (outage <= .18f) return false;
+    outage = .18f;
+    return true;
+}
+
+bool infectionSurgeAllowed(float now, float duration, float nextReveal, float revealUntil, int players) {
+    return players != 2 || (now >= revealUntil && (nextReveal <= 0 ||
+        now + duration <= nextReveal-infectionConfig().revealWarning));
+}
+
+InfectionArenaCue infectionArenaCue(int map, float elapsed) {
+    if (!infectionMapSupported(map)) return {};
+    const std::string_view key = mapDef(map).key;
+    InfectionArenaCue cue = {"YARD FLOODLIGHT",1,0,0};
+    if (key == "night") cue = {"FREIGHT TRAIN",2,0,0};
+    if (key == "foundry") cue = {"FURNACE CYCLE",2,0,0};
+    if (key == "street") cue = {"FAILING STREETLIGHT",0,0,0};
+    if (key == "maze") cue = {"CONTAINER ALARM",0,0,0};
+    if (key == "nuketown") cue = {"SECURITY LIGHT",2,0,0};
+    if (key == "cookie_land") cue = {"PORTAL FLICKER",2,0,0};
+    if (key == "wooden_palace") cue = {"COURTYARD LIGHT",1,0,0};
+    if (key == "the_train") cue = {"CARRIAGE POWER SURGE",2,0,0};
+    if (elapsed >= 25.f) {
+        const float phase = std::fmod(elapsed-25.f,48.f);
+        if (phase < 2.f) cue.warning = 2.f-phase;
+        else if (phase < 8.f) cue.active = 8.f-phase;
+    }
+    return cue;
+}
+
 bool infectionMapSupported(int map) {
     if (map < 0 || map >= mapDefCount()) return false;
-    const std::string_view key = mapDef(map).key;
-    return key == "night" || key == "foundry" || key == "cookie_land" || key == "wooden_palace" || key == "the_train";
+    int count;
+    return infectionRoutes(map,count) != nullptr;
 }
 
 const InfectionRoute* infectionRoutes(int map, int& count) {
@@ -81,10 +129,40 @@ const InfectionRoute* infectionRoutes(int map, int& count) {
         {"North bridge approach", {0,0,-14}, {{-10,0,-19},{10,0,-19}}, {0,2,-15.6f}, 0},
         {"South court", {0,0,14}, {{-6.5f,0,11.5f},{7,0,13}}, {0,1.05f,19.35f}, 1}
     };
+    static const InfectionRoute street[] = {
+        {"North road", {0,0,-31}, {{-6,0,-31},{6,0,-31}}, {0,1.15f,-31}, 0},
+        {"West perimeter", {-30,0,0}, {{-30,0,-6},{-30,0,7}}, {-31,1.25f,0}, 0},
+        {"East perimeter", {29,0,-8}, {{29,0,-14},{29,0,-2}}, {29,1.2f,-8}, 0},
+        {"South approach", {0,0,30}, {{0,0,25},{0,0,34}}, {0,1.1f,30}, 1}
+    };
+    static const InfectionRoute cargo[] = {
+        {"North cargo crossing", {4.5f,0,-19.5f}, {{-1,0,-19.5f},{10,0,-19.5f}}, {4.5f,1.2f,-19.5f}, 0},
+        {"West service lane", {-19.5f,0,-12.5f}, {{-19.5f,0,-18},{-19.5f,0,-7}}, {-19.5f,1.2f,-12.5f}, 0},
+        {"East service lane", {19.5f,0,-12.5f}, {{19.5f,0,-18},{19.5f,0,-7}}, {19.5f,1.2f,-12.5f}, 0},
+        {"South freight apron", {-4.5f,0,19.5f}, {{-10,0,19.5f},{1,0,19.5f}}, {-4.5f,1.2f,19.5f}, 1}
+    };
+    static const InfectionRoute court[] = {
+        {"North backyards", {-3,0,-18.8f}, {{-9,0,-18.8f},{3,0,-18.8f}}, {-3,1.2f,-18.8f}, 0},
+        {"South backyards", {-3,0,18.8f}, {{-9,0,18.8f},{3,0,18.8f}}, {-3,1.2f,18.8f}, 0},
+        {"West driveway", {-25.5f,0,0}, {{-25.5f,0,-6},{-25.5f,0,6}}, {-25.5f,1.2f,0}, 0},
+        {"East driveway", {25.5f,0,0}, {{25.5f,0,-6},{25.5f,0,6}}, {25.5f,1.2f,0}, 1}
+    };
+    static const InfectionRoute yard[] = {
+        {"West cross lane", {-35.5f,0,-16.5f}, {{-35.5f,0,-22},{-35.5f,0,-11}}, {-35.5f,1.2f,-16.5f}, 0},
+        {"East cross lane", {35.5f,0,-16.5f}, {{35.5f,0,-22},{35.5f,0,-11}}, {35.5f,1.2f,-16.5f}, 0},
+        {"South west yard", {-35.5f,0,14.8f}, {{-35.5f,0,9},{-35.5f,0,20}}, {-35.5f,1.2f,14.8f}, 0},
+        {"South east yard", {35.5f,0,14.8f}, {{35.5f,0,9},{35.5f,0,20}}, {35.5f,1.2f,14.8f}, 1}
+    };
     count = 0;
-    if (!infectionMapSupported(map)) return nullptr;
-    if (map == MAP_NIGHT) { count = (int)std::size(depot); return depot; }
-    if(std::string_view(mapDef(map).key)=="foundry"){count=(int)std::size(foundry);return foundry;}
+    if (map < 0 || map >= mapDefCount()) return nullptr;
+    const std::string_view key = mapDef(map).key;
+    if (key == "night") { count = (int)std::size(depot); return depot; }
+    if (key == "foundry") { count = (int)std::size(foundry); return foundry; }
+    if (key == "street") { count = (int)std::size(street); return street; }
+    if (key == "maze") { count = (int)std::size(cargo); return cargo; }
+    if (key == "nuketown") { count = (int)std::size(court); return court; }
+    if (key == "shoothouse") { count = (int)std::size(yard); return yard; }
+    if (key!="cookie_land" && key!="wooden_palace" && key!="the_train") return nullptr;
     static std::map<int,std::vector<InfectionRoute>> extra;
     auto& routes=extra[map];if(routes.empty()){
         const auto& points=mapDef(map).ffaSpawns;
@@ -127,7 +205,7 @@ static std::mt19937& infectionRandom() {
 
 int PvpMatch::infectionCount(int team) const {
     return (int)std::count_if(pl.begin(), pl.end(), [team](const PvpPlayer& p) {
-        return p.present && p.connected && p.team == team && (team == INFECTION_INFECTED || p.alive);
+        return p.present && p.connected && p.team == team && (p.alive || (team == INFECTION_INFECTED && p.respawnAt >= 0));
     });
 }
 
@@ -149,7 +227,7 @@ float PvpMatch::infectionSpeed(int id) const {
     if (p && p->team == INFECTION_INFECTED)
         speed = infectionClassDef(p->infection.kind).speed * (id == infection.first ? config.openingSpeed/config.infectedSpeed : 1.f);
     else if (id == infection.last) speed = config.lastSpeed;
-    return speed * (infection.event == INFECTION_DOUBLE_SPEED ? 2.f : 1.f);
+    return speed * (infection.event == INFECTION_HUNT_SURGE && p && p->team == INFECTION_INFECTED ? 1.12f : 1.f);
 }
 
 void PvpMatch::infectionAward(PvpPlayer& p, int points) const {
@@ -158,6 +236,8 @@ void PvpMatch::infectionAward(PvpPlayer& p, int points) const {
 
 void PvpMatch::infectionFinish(int team) {
     if (over) return;
+    if (infection.outcome == INFECTION_OUTCOME_NONE)
+        infection.outcome = team == INFECTION_INFECTED ? INFECTION_OUTCOME_CONVERTED : INFECTION_OUTCOME_HELD;
     for (auto& p : pl) if (p.present && p.connected && p.team == team) infectionAward(p, 200);
     infection.phase = INFECTION_FINISHED;
     infection.event = INFECTION_NO_EVENT;
@@ -176,7 +256,12 @@ void PvpMatch::infectionCheckEnd() {
     if (infection.phase != INFECTION_ACTIVE || over) return;
     const int survivors = infectionCount(INFECTION_SURVIVOR);
     if (survivors == 0) { infectionFinish(INFECTION_INFECTED); return; }
-    if (timeLeft <= 0 || infectionCount(INFECTION_INFECTED) == 0) { infectionFinish(INFECTION_SURVIVOR); return; }
+    if (infectionCount(INFECTION_INFECTED) == 0) {
+        if (infection.outcome == INFECTION_OUTCOME_NONE) infection.outcome = INFECTION_OUTCOME_DISCONNECTED;
+        infectionFinish(INFECTION_SURVIVOR);
+        return;
+    }
+    if (timeLeft <= 0) { infectionFinish(INFECTION_SURVIVOR); return; }
     if (survivors != 1 || infection.last > 0) return;
     for (auto& p : pl) if (p.present && p.connected && p.alive && p.team == INFECTION_SURVIVOR) {
         infection.last = p.id;
@@ -206,6 +291,7 @@ PvpKillResult PvpMatch::infectionKill(int killer, PvpPlayer& victim, int weapon)
     if (attacker) ++attacker->kills;
     const auto& config = infectionConfig();
     float delay = config.infectedRespawn;
+    bool deploy = victim.team == INFECTION_SURVIVOR;
     if (victim.id == infection.first) {
         delay = config.lobbies[infection.playersAtStart - 2].openingRespawn;
         if (attacker && victim.deaths == 1) infectionAward(*attacker, 150);
@@ -226,9 +312,23 @@ PvpKillResult PvpMatch::infectionKill(int killer, PvpPlayer& victim, int weapon)
         victim.team = INFECTION_INFECTED;
         ++infection.conversion;
         infection.convertedId = victim.id;
+    } else {
+        if (attacker) {
+            ++attacker->infection.ammoGrants;
+            infectionAward(*attacker,35);
+        }
+        if (infection.tickets > 0) {
+            --infection.tickets;
+            ++infection.ticketsUsed;
+            if (infection.tickets == 0) infection.reservesSpentAt = infection.elapsed;
+            victim.infection.reinforcement = true;
+            victim.infection.entrance = 0;
+            deploy = true;
+        }
     }
-    victim.respawnRequested = true;
-    victim.respawnAt = t + delay;
+    victim.respawnRequested = deploy;
+    victim.respawnAt = deploy ? t + delay : -1;
+    if (!deploy && infectionCount(INFECTION_INFECTED) == 0) infection.outcome = INFECTION_OUTCOME_EXHAUSTED;
     infectionCheckEnd();
     return result;
 }
@@ -241,7 +341,9 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
         for (const auto& p : pl) if (p.present && p.connected) eligible.push_back(p.id);
         if (eligible.size() < 2) {
             t += dt;
+            const int preset = infection.preset;
             infection = InfectionRound();
+            infection.preset = preset;
             timeLeft = 0;
             return respawns;
         }
@@ -256,6 +358,7 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
         dt -= preparation;
 
         infection.playersAtStart = (int)eligible.size();
+        infection.tickets = infectionReinforcementBudget(infection.playersAtStart,infection.preset);
         infectionStarters.erase(std::remove_if(infectionStarters.begin(), infectionStarters.end(), [&](int id) {
             return std::find(eligible.begin(), eligible.end(), id) == eligible.end();
         }), infectionStarters.end());
@@ -271,6 +374,7 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
         auto* patient = find(infection.first);
         patient->team = INFECTION_INFECTED;
         patient->infection.wasFirst = true;
+        patient->respawnAt = t;
         infection.phase = INFECTION_ACTIVE;
         infection.nextEvent = config.firstEvent;
         timeLeft = config.lobbies[infection.playersAtStart-2].seconds;
@@ -296,19 +400,26 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
     if (infection.event != INFECTION_NO_EVENT && t >= infection.eventUntil) infection.event = INFECTION_NO_EVENT;
     if (config.events && timeLeft > config.quietFinalSeconds+15 && infection.elapsed >= infection.nextEvent && infection.event == INFECTION_NO_EVENT) {
         struct EventOption { int event; float duration; };
-        const EventOption options[] = {{INFECTION_SUPPLY_DROP,30},{INFECTION_DOUBLE_SPEED,15},
-            {INFECTION_BLACKOUT,15},{INFECTION_DOUBLE_POINTS,20}};
+        const EventOption options[] = {{INFECTION_SUPPLY_DROP,30},{INFECTION_HUNT_SURGE,13},
+            {INFECTION_BLACKOUT,15},{INFECTION_DOUBLE_POINTS,20},{INFECTION_QUIET_STEPS,16},{INFECTION_RESTOCK,8}};
         std::vector<EventOption> available;
         for (const auto& option : options)
-            if (option.event != infection.previousEvent && timeLeft >= config.quietFinalSeconds+option.duration)
+            if (option.event != infection.previousEvent && timeLeft >= config.quietFinalSeconds+option.duration &&
+                (!infection.deferredSurge || option.event==INFECTION_HUNT_SURGE))
                 available.push_back(option);
+        bool deferred=false;
         if (!available.empty()) {
             const auto& option = available[std::uniform_int_distribution<size_t>(0,available.size()-1)(infectionRandom())];
-            ++infection.eventSerial;
-            infection.event = infection.previousEvent = option.event;
-            infection.eventUntil = t + option.duration;
+            deferred=option.event==INFECTION_HUNT_SURGE &&
+                !infectionSurgeAllowed(t,option.duration,infection.nextReveal,infection.revealUntil,infection.playersAtStart);
+            if (!deferred) {
+                ++infection.eventSerial;
+                infection.event = infection.previousEvent = option.event;
+                infection.eventUntil = t + option.duration;
+            }
         }
-        infection.nextEvent = infection.elapsed + config.eventCooldown;
+        infection.deferredSurge=deferred;
+        infection.nextEvent = infection.elapsed + (deferred?.2f:config.eventCooldown);
     }
     if (t >= infection.breakerUntil) infection.breakerSite = -1;
     if (infection.last > 0 && infection.nextReveal <= t) {
@@ -328,22 +439,29 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
 void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
     const auto& state = snapshot.infection;
     const auto deciseconds = [](float time) { return (int)std::lround(time * 10); };
-    out << " IF 4 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
+    out << " IF 5 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
         << ' ' << state.conversion << ' ' << state.convertedId << ' ' << state.event << ' ' << state.eventSerial
         << ' ' << state.supplySite << ' ' << deciseconds(state.elapsed) << ' ' << deciseconds(state.eventUntil)
         << ' ' << deciseconds(state.revealUntil) << ' ' << (int)state.reveal.x << ' ' << (int)state.reveal.z
         << ' ' << deciseconds(state.firstConversion) << ' ' << deciseconds(state.lastSurvivorAt)
         << ' ' << deciseconds(state.nextReveal) << ' ' << state.breakerSite
-        << ' ' << deciseconds(state.breakerUntil) << ' ' << deciseconds(state.breakerReady);
+        << ' ' << deciseconds(state.breakerUntil) << ' ' << deciseconds(state.breakerReady)
+        << ' ' << state.tickets << ' ' << state.ticketsUsed << ' ' << state.outcome << ' ' << state.preset
+        << ' ' << deciseconds(state.reservesSpentAt);
     for (const auto& player : snapshot.pl) {
         const auto& stats = player.infection;
-        const int flags = (stats.wasFirst ? 1 : 0) | (stats.wasLast ? 2 : 0) | (player.connected ? 4 : 0);
+        const int flags = (stats.wasFirst ? 1 : 0) | (stats.wasLast ? 2 : 0) | (player.connected ? 4 : 0) |
+            (stats.reinforcement ? 8 : 0) | (stats.entrance << 4);
         out << ' ' << deciseconds(stats.survived) << ' ' << deciseconds(stats.infectedTime)
-            << ' ' << stats.infections << ' ' << stats.supplies << ' ' << flags << ' ' << player.damage;
+            << ' ' << stats.infections << ' ' << stats.supplies << ' ' << flags << ' ' << player.damage << ' ' << stats.ammoGrants;
         out << ' ' << (stats.kind+4*stats.selected) << ' ' << deciseconds(stats.nextSpit) << ' ' << deciseconds(stats.spitAt) << ' ' << deciseconds(stats.bottleAt);
         if (stats.bottleAt > 0)
             out << ' ' << std::lround(stats.bottlePos.x*10) << ' ' << std::lround(stats.bottlePos.y*10)
                 << ' ' << std::lround(stats.bottlePos.z*10);
+        out << ' ' << stats.device;
+        if (stats.device != INFECTION_DEVICE_NONE)
+            out << ' ' << deciseconds(stats.deviceUntil) << ' ' << std::lround(stats.devicePos.x*10)
+                << ' ' << std::lround(stats.devicePos.y*10) << ' ' << std::lround(stats.devicePos.z*10);
     }
     out << ' ' << state.spit.size();
     for(const auto& p:state.spit)out<<' '<<p.id<<' '<<p.owner<<' '<<p.life<<' '<<deciseconds(p.born)<<' '<<deciseconds(p.impact)
@@ -355,11 +473,12 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
     auto& state = snapshot.infection;
     state.spit.clear();state.spitSerial=0;
     std::string tag;
-    int version, elapsed, eventUntil, revealUntil, x, z, firstConversion, lastSurvivorAt, nextReveal, breakerUntil, breakerReady;
+    int version, elapsed, eventUntil, revealUntil, x, z, firstConversion, lastSurvivorAt, nextReveal, breakerUntil, breakerReady, spent;
     if (!(in >> tag >> version >> state.phase >> state.first >> state.last >> state.playersAtStart
              >> state.conversion >> state.convertedId >> state.event >> state.eventSerial >> state.supplySite
              >> elapsed >> eventUntil >> revealUntil >> x >> z >> firstConversion >> lastSurvivorAt
-             >> nextReveal >> state.breakerSite >> breakerUntil >> breakerReady) || tag != "IF" || version != 4) return false;
+             >> nextReveal >> state.breakerSite >> breakerUntil >> breakerReady
+             >> state.tickets >> state.ticketsUsed >> state.outcome >> state.preset >> spent) || tag != "IF" || version != 5) return false;
     const auto validId = [](int id) { return id == -1 || (id > 0 && id <= 1000000); };
     if (snapshot.pl.size() > 8 || !snapshot.pts.empty() || snapshot.winnerPlayer != -1 ||
         state.phase < INFECTION_WAITING || state.phase > INFECTION_FINISHED ||
@@ -369,13 +488,20 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
         state.playersAtStart < 0 || state.playersAtStart == 1 || state.playersAtStart > 8 ||
         (state.phase == INFECTION_ACTIVE && state.playersAtStart < 2) ||
         state.conversion < 0 || state.conversion > 100000 || state.event < INFECTION_NO_EVENT ||
-        state.event > INFECTION_DOUBLE_POINTS || state.eventSerial < 0 || state.eventSerial > 100 ||
+        state.event >= INFECTION_EVENT_COUNT || state.eventSerial < 0 || state.eventSerial > 100 ||
+        state.tickets < 0 || state.ticketsUsed < 0 || state.tickets > 16 || state.ticketsUsed > 16 ||
+        state.tickets + state.ticketsUsed > infectionReinforcementBudget(state.playersAtStart,state.preset) ||
+        state.preset < INFECTION_BALANCED || state.preset >= INFECTION_PRESET_COUNT ||
+        state.outcome < INFECTION_OUTCOME_NONE || state.outcome > INFECTION_OUTCOME_RESCUED ||
+        snapshot.over != (state.outcome != INFECTION_OUTCOME_NONE) ||
         state.supplySite < -1 || state.supplySite > 1024 || elapsed < 0 || elapsed > 3000 ||
         eventUntil < 0 || revealUntil < 0 || nextReveal < 0 || breakerUntil < 0 || breakerReady < 0 ||
         state.breakerSite < -1 || state.breakerSite > 1 || x < -2000 || x > 2000 || z < -2000 || z > 2000 ||
+        (spent != -10 && (spent < 0 || spent > elapsed || state.tickets != 0)) ||
         (firstConversion != -10 && (firstConversion < 0 || firstConversion > elapsed)) ||
         (lastSurvivorAt != -10 && (lastSurvivorAt < 0 || lastSurvivorAt > elapsed))) return false;
     state.elapsed = elapsed * .1f;
+    state.reservesSpentAt = spent * .1f;
     state.firstConversion = firstConversion * .1f;
     state.lastSurvivorAt = lastSurvivorAt * .1f;
     state.eventUntil = eventUntil * .1f;
@@ -386,11 +512,16 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
     state.reveal = {float(x), 0, float(z)};
     for (auto& player : snapshot.pl) {
         auto& stats = player.infection;
-        int survived, infected, flags, bottle,forms,nextSpit,spitAt;
-        if (!(in >> survived >> infected >> stats.infections >> stats.supplies >> flags >> player.damage >> forms >> nextSpit >> spitAt >> bottle) ||
-            survived < 0 || infected < 0 || survived > 3000 || infected > 3000 || flags < 0 || flags > 7 ||
+        int survived, infected, flags, bottle, forms, nextSpit, spitAt;
+        if (!(in >> survived >> infected >> stats.infections >> stats.supplies >> flags >> player.damage
+                 >> stats.ammoGrants >> forms >> nextSpit >> spitAt >> bottle) ||
+            survived < 0 || infected < 0 || survived > 3000 || infected > 3000 || flags < 0 || flags > 47 ||
+            ((flags >> 4) && !(flags & 8)) ||
             stats.infections < 0 || stats.infections > 100000 || stats.supplies < 0 || stats.supplies > 100 ||
-            forms<0||forms>10||(forms&3)>=INFECTION_CLASS_COUNT||nextSpit<0||nextSpit>100000||spitAt< -100||spitAt>100000||player.damage < 0 || player.damage > 1000000 || bottle < 0 || bottle/10.f > snapshot.t+1) return false;
+            player.damage < 0 || player.damage > 1000000 || stats.ammoGrants < 0 || stats.ammoGrants > 100 ||
+            forms < 0 || (forms&3) >= INFECTION_CLASS_COUNT || (forms>>2) >= INFECTION_CLASS_COUNT ||
+            nextSpit < 0 || nextSpit > 100000 || spitAt < -100 || spitAt > 100000 ||
+            bottle < 0 || bottle/10.f > snapshot.t+1) return false;
         stats.kind=forms&3;stats.selected=forms>>2;stats.nextSpit=nextSpit*.1f;stats.spitAt=spitAt*.1f;
         if (bottle > 0) {
             int bx, by, bz;
@@ -398,10 +529,20 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
             stats.bottlePos = Vec3(bx*.1f,by*.1f,bz*.1f);
             stats.bottleAt = bottle*.1f;
         }
+        if (!(in >> stats.device) || stats.device < INFECTION_DEVICE_NONE || stats.device > INFECTION_DEVICE_HOWL) return false;
+        if (stats.device != INFECTION_DEVICE_NONE) {
+            int deadline, dx, dy, dz;
+            if (!(in >> deadline >> dx >> dy >> dz) || deadline <= 0 || deadline/10.f > snapshot.t+12 ||
+                dx < -20000 || dx > 20000 || dy < -20000 || dy > 20000 || dz < -20000 || dz > 20000) return false;
+            stats.devicePos = Vec3(dx*.1f,dy*.1f,dz*.1f);
+            stats.deviceUntil = deadline*.1f;
+        }
         stats.survived = survived * .1f;
         stats.infectedTime = infected * .1f;
         stats.wasFirst = (flags & 1) != 0;
         stats.wasLast = (flags & 2) != 0;
+        stats.reinforcement = (flags & 8) != 0;
+        stats.entrance = flags >> 4;
         player.connected = (flags & 4) != 0;
     }
     int count=0;if(!(in>>count)||count<0||count>8)return false;

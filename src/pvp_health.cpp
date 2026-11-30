@@ -43,7 +43,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
             if(attacker>=0&&!christmas.isSanta(attacker))return false;
             if(christmas.stage!=CHRISTMAS_HUNT&&attacker>=0){
                 if(!christmasWeaponAllowed(attacker,weapon))return false;
-                damage=christmas.stage==CHRISTMAS_SIEGE?22.f:12.f;head=false;
+                damage=christmas.stage==CHRISTMAS_SIEGE?CHRISTMAS_SIEGE_RIFLE_DAMAGE:12.f;head=false;
             }
         }
         // Freeze stops new direct gun hits; a rocket already in flight keeps
@@ -62,6 +62,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if (infectionOn()) {
         if (!target->connected) return false;
         if (attacker >= 0) {
+            if (infectionField.bracer==attacker && infectionField.braceUntil>pvpm.t) return false;
             auto* shooter = pvpm.find(attacker);
             if (!shooter || !shooter->connected || !shooter->alive || pvpm.sameSide(*shooter, *target)) return false;
             if(weapon==INFECTION_POISON_WEAPON) {
@@ -222,7 +223,7 @@ bool Game::pvpPickupVitals(int id,int type,float armor) {
     if(type==1&&p->health>=maxHealth)return false;
     if(type==3&&(p->armor>=maxArmor-.5f||armor<=0))return false;
     if(type==1)p->health=std::min(maxHealth,p->health+35.f);
-    if(type==2)p->health=std::min(maxHealth,p->health+25.f);
+    if(type==2)p->health=std::min(maxHealth,p->health+(infectionOn()?40.f:25.f));
     if(type==2||type==3)p->armor=std::min(maxArmor,p->armor+armor);
     if(type!=0)pvpSyncVitals(id);
     return true;

@@ -1,39 +1,71 @@
 # Infection
 
-Host a multiplayer lobby and select **Infection**. Night Depot is the default arena and Foundry Crossing is also available. The host can switch into Infection through the in-match Gameplay tab in Match Settings. Everyone needs a build with the same multiplayer protocol.
+Host a multiplayer lobby and select **Infection**. The nine arenas are Night Depot, Foundry Crossing, Blackout Street, Cargo Knot, Elm Court, Three Lanes Yard, Magical Cookie Land, Wooden Palace, and The Train. The host can switch maps or modes in the Gameplay tab of Match Settings. The Match tab offers **Balanced**, **Survivor Favor**, and **Horde Favor** for the next round. Everyone in the lobby needs the same build.
 
-The lobby waits for two connected humans. The ten-second preparation period gives everyone time to spread out. At outbreak the host draws Patient Zero from players who have yet to start an outbreak in the current rotation. In a stable lobby, everyone gets a turn before anyone repeats. The first round of a fresh rotation also excludes the previous Patient Zero. After the first successful infection by Patient Zero, their bonus health, speed, and respawn profile expire. If the only Infected player disconnects, the remaining Survivors win. New arrivals during an active outbreak enter as Infected.
+The lobby waits for two connected humans. The ten-second preparation period gives everyone time to spread out. The host rotates Patient Zero between players. The Horde has a shared pool of return lives. Each Infected death reserves one life if available. A converted Survivor gets their first Infected body without spending a ticket. A late arrival can only join the Horde by spending a ticket. When the pool is empty, active Infected and already queued respawns can still fight. Survivors win immediately after those last Infected are defeated, or if they hold until the clock runs out. The Horde wins by converting every Survivor.
 
-Survivors use a compatible primary and sidearm from the existing loadout or receive the M4A1 and G22 defaults. Each weapon starts with two reserve magazines. Search the map for health and ammunition. The Infected use the same movement controller and take over converted Survivors after a short respawn delay. Use the fire button or the existing melee bind to claw.
+Survivors use a compatible primary and sidearm from the existing loadout or receive the M4A1 and G22 defaults. The primary starts with four spare magazines and the sidearm starts with five. Infected forms use the Hunter, Spitter, or Brute models and animations from Extraction. Use the fire button or existing melee binding to claw.
 
 Survivors play under the full Arena Chaos blackout from deployment through the end of the round. Ordinary map lamps and baked lamp glow switch off. Fog limits readable detail to about 9.5 m. The arenas have fog, hidden enemy nameplates, and no falling snow. Gunfire briefly lights nearby surfaces, and dim amber markers guide players toward key doorways and crossings. Restored sectors have steady light. The random Blackout event dims backup lights further.
 
 Press **F** during preparation or the hunt to light a narrow area up to 7.5 m away. The beam aims slightly downward to catch floors, stairs, and nearby cover. It also exposes you to Infected who can see it within 32 m. During the hunt, after 24–38 seconds of cumulative use, the beam flickers and drops out for 1.5–2.5 seconds. It comes back on automatically if the switch is still on. Survivors hear their heartbeat when an Infected player comes close with a clear line of sight. Claw attacks wind up for 0.36 seconds, with a short directional rasp and reduced movement speed.
 
-Ammo and health sit on routes with two traversable approaches. Night Depot has supplies at the warehouse, west service road, rail crossing, plaza, and checkpoint. Foundry Crossing has supplies in both channels and at the north bridge approach and south court. These placements apply to Infection rounds.
+Ammo and health sit on named routes with two traversable approaches. Each arena has at least three ammo routes. Room and corner names are visible in the Infection status panel.
 
-For the Last Survivor, the game restores health to 125 and grants a speed bonus and one ammunition refill. The Infected briefly see a direction to a ten-metre area near the Survivor every 20 seconds. A duel skips the immediate ammunition refill and delays its first location pulse to 40 seconds. The results screen offers Play Again, a map vote, and a host control for changing modes without leaving the session.
+For the Last Survivor, the game restores health to 125 and grants a speed bonus. The Infected briefly see a direction to a ten-metre area near the Survivor every 20 seconds. A duel delays its first location pulse to 40 seconds. The results screen offers Play Again, a map vote, and a host control for changing modes without leaving the session.
 
-## Sound and field actions
+## Ammo, tactics, and feedback
 
-- Metal and rail sprinting carries farther to Infected players. Walking and crouching have shorter audible ranges. Slides make a directional scrape, with a splash in marked depot puddles or shallow water.
-- Survivors get one distraction bottle per round. Use the grenade binding to throw it along the direction you face. It lands up to 12 m away or short of the first solid object. Its clatter is audible in the world.
-- Press **E** near one of the first two marked supply sectors to use its breaker cabinet. Power lights that sector for 15 seconds. The cabinet door slams shut with a directional metal and electrical sound. Power can be used again after 35 seconds.
-- The Last Survivor sees a three-second warning before their location pulse. The pulse holds the area sampled at the end of that warning, leaving time to double back or switch floors.
+1. Reserve capacity accounts for the fitted magazine, with room for at least seven spare magazines per equipped weapon.
+2. Ammo caches give three magazines for each equipped weapon.
+3. Ammo caches return 22 seconds after each claim, including late in the round.
+4. Medkits return after 55 seconds.
+5. Supply drops grant four magazines for each weapon and up to 40 HP.
+6. Drops favor usable routes away from Infected and avoid stacking on live caches when possible.
+7. A credited kill earns one magazine per weapon and 35 points.
+8. A Survivor who runs completely dry receives one emergency sidearm magazine. The fallback has a 35-second cooldown.
+9. The Last Survivor in a round with at least three starting players receives two magazines per weapon.
+10. **E** activates a breaker at one of the first two named supply sectors. It resupplies the operator and nearby teammates with one magazine per weapon.
+11. A powered breaker clears flashlight faults and reduces accumulated wear while the Survivor is nearby.
+12. Survivors can throw one flare per round with the grenade-type binding (default **Y**). It lights nearby surfaces for 11 seconds and can give away the route.
+13. The flare ignition has positional audio with cover muffling.
+14. Infected can rally with a howl on the grenade binding (default **G**). Its audio can be heard by nearby Survivors.
+15. Other Infected see the direction of an ally's howl, and the caller sees when their howl is ready again.
+16. Quiet Steps temporarily reduces the range and volume of Survivor footsteps heard by the Horde.
+17. Resupply returns the caches and medkits currently on cooldown once per event.
+18. Hunt Surge gives the Horde a short 12% movement boost.
+19. A nearby Infected can trigger a Survivor heartbeat through thin cover at very close range.
+20. The HUD shows the shared Horde reserve count, warns at one and zero, and marks eliminated Infected.
+21. Low-ammo guidance shows the direction and distance of a nearby available cache, or points to the sidearm.
+22. On arenas with authored free-for-all spawn points, the Horde's covered-spawn search includes those positions.
+23. The results panel shows why the match ended and how many reserve lives were spent.
+24. Hosts can select from three starting reinforcement pools in Match Settings.
 
-## Readability and pacing
+Survivors still have one distraction bottle on their grenade binding. Breakers supply light for 15 seconds and have a 35-second cooldown. Last Survivor location pulses give three seconds of warning and report the sampled area. Random events never repeat back to back and expire before the final 25 seconds.
 
-The round sounds the final five seconds of preparation and the final ten seconds of the hunt. The HUD shows nearby sector names, the Infected claw's wind-up and recovery, and a sidearm hint when the primary is nearly empty. Ammo caches grant two reserve magazines for each equipped weapon and can restock once, 45 seconds after collection. Random events vary between consecutive events and expire before the final 25 seconds.
+## Tactics and arena events
+
+- During a flashlight fault, tap **F** to bring the beam back early with an audible click, or wait for quiet recovery. **Shift+F** swaps between the focused 7.5 m beam and a wide 4.5 m beam.
+- Glass, carpet, and metal change how far footsteps carry. The score falls quiet after a visible close encounter and returns gradually. Moving Infected cast silhouettes at powered lights where a nearby wall catches the shadow.
+- Tap **V** to radio a sector to the Survivor team. Aim at a teammate holding the same weapon and hold **Shift+V** to donate one full spare magazine. The donor pays the ammunition cost.
+- During preparation, press **E** at an open shutter to hang the team's single can alarm. The first crossing rattles it. In combat, hold **E** at an open shutter to brace it. While bracing, you stay in place and keep both hands on the shutter. Three claw hits force it open for the rest of the round.
+- Press **E** near a converted teammate's ammo pack to recover a spare magazine for each slot they had stocked. Packs expire after 25 seconds.
+- Before anyone converts, Patient Zero can press **E** at one supply cache to rig it. Its next claim sounds a rattle and still grants the normal ammunition.
+- As Infected, hold **right mouse** while stationary to pick out Survivor movement and reloads. Bileweavers use **Shift+right mouse** to listen and **right mouse** to spit. Tap **left mouse** for a claw swipe or hold it for a short forward lunge with a warning growl and a longer recovery.
+- After a Horde ticket is reserved, use **1** or **2** to choose between the covered entrances shown on the respawn HUD, when both are available. Injured Survivors who move leave fading blood spots.
+- Night Depot has a freight train that masks footsteps. Foundry Crossing has a furnace cycle. Each other arena has its own timed light and sound cue, including a power surge aboard The Train. An audible warning precedes each event. The open service shutter alternates on rematch.
+
+Hosts can enable **Rescue Ending** under **Match Settings → Match** for the next round. In the final minute, the Last Survivor can call the lift with **E** at the marked site. The call announces the site to both teams. The lift arrives after 12 seconds and requires 2.5 uninterrupted seconds on the platform to win. A Survivor can also win by exhausting the Horde or holding until time expires. In a duel, Hunt Surge waits until it fits between location pulses.
 
 ## Starting balance
 
-| Players | Round duration | Patient Zero HP | Patient Zero respawn |
-| --- | ---: | ---: | ---: |
-| 2 | 3 min | 150 | 3 s |
-| 3 | 4 min | 175 | 2.5 s |
-| 4 | 4 min | 200 | 2 s |
-| 5–6 | 4 min | 225 | 2 s |
-| 7–8 | 5 min | 250 | 1.5 s |
+| Players | Round duration | Patient Zero HP | Patient Zero respawn | Horde reserves on Balanced |
+| --- | ---: | ---: | ---: | ---: |
+| 2 | 3 min | 150 | 3 s | 2 |
+| 3 | 4 min | 175 | 2.5 s | 4 |
+| 4 | 4 min | 200 | 2 s | 6 |
+| 5–6 | 4 min | 225 | 2 s | 8–10 |
+| 7–8 | 5 min | 250 | 1.5 s | 12–14 |
 
 Regular Infected retain the two-second respawn. Choose **INFECTED FORM** in the lobby or press **C** during play/death to cycle the form used on the next infected spawn. Changing the preference never heals a living player or changes their current attack.
 
@@ -45,15 +77,15 @@ Regular Infected retain the two-second respawn. Choose **INFECTED FORM** in the 
 
 Patient Zero scales the selected form's health by the original lobby-size bonus. Bileweaver spit travels through the world: 30 direct-hit damage, then a three-second ground pool dealing 6 damage every half second within 2.3 metres. Solid cover and floor separation block pool damage. The host owns trajectory, collision, damage, conversion, cooldowns, and request deduplication; clients cannot supply poison damage. Shots end when their owner dies or disconnects. Bileweaver and Ironhide reuse the existing textured, animated Extraction assets. Configure class balance in `infectionClassDef` and the round, fog, and event settings in [InfectionConfig](../src/infection.h). Every participant needs the same build after tuning. Measure time to first infection, Last Survivor escape rate, and wins per side in human playtests before treating these values as final.
 
-The results screen reports the time to the first claw conversion and the duration of the Last Survivor chase. The host also records both timings, the nearest named sectors for the first conversion and final chase, map, player count, and winner in `mw4.log`. Environmental deaths do not count toward the first claw conversion. Use these timings to distinguish opening hunts that stall from final chases that end too quickly.
+The results screen shows the first credited conversion, when the last Horde ticket was spent, when the round ended, and the duration of the Last Survivor chase. The host records those timings, the first conversion and final chase sectors, and cumulative session win totals for each starting lobby size in `mw4.log`. Claws and poison both count toward the first credited conversion.
 
 ## Integration and checks
 
 The mode adds an Infection extension to the host's existing PvP state snapshots. Existing life-numbered spawn and health messages carry deployment and damage. The host validates melee range, cover, and cooldown, resolves deaths before the deadline it owns, and publishes the terminal result through the same lobby and rematch paths as the other modes.
 
-The original materials are generated on the existing zombie and first-person hand meshes. Fog and ambient light are applied through the current renderer. The sampled background track goes through the Music slider. [Soundtrack credits](../assets/infection/audio/CREDITS.md)
+Third-person Infected share the existing Extraction character pipeline. Their first-person hands use BREACH's procedural materials. The sampled background track goes through the Music slider. [Creature credits](extraction-mode.md#imported-creature-characters) and [soundtrack credits](../assets/infection/audio/CREDITS.md).
 
-`--infection-test` checks round profiles for two to eight players, route geometry, conversion, results, events, and the soundtrack offline. `--pvp-nettest` includes a four-client Infection round and map rematch over loopback UDP, covering flashlight and claw wind-up replication. Both are headless.
+`--infection-test` checks finite reinforcements for two to eight players, routes on six arenas, bounded packet size, conversion, results, events, and the soundtrack. `--pvp-nettest` includes a four-player Infection round and map rematch over loopback UDP, covering tactics, flashlight and claw replication, and the early Survivor victory. Both are headless.
 
 | Area | Files |
 | --- | --- |
@@ -66,12 +98,12 @@ The original materials are generated on the existing zombie and first-person han
 
 ## LAN and rendering changes
 
-Protocol 63 adds class selection and poison state. All participants need the updated executable and engine; earlier protocol versions are rejected by the handshake.
+Protocol 64 combines class selection, poison, and multipart snapshots with the tactics, reinforcement, and Christmas stage updates. All participants need the updated executable and engine; earlier protocol versions are rejected by the handshake.
 
 - PvP snapshots over 900 bytes are split into at most eight bounded packets. The receiver authenticates the host address, expires incomplete assemblies, validates the reconstructed state, and never applies partial snapshots. A Windows oversized-datagram error discards that datagram without abandoning the rest of the receive queue.
 - Periodic Infection health refreshes use replaceable unreliable messages. Damage, spawn, and conversion events remain reliable. This avoids filling the reliable resend queue with obsolete idle health refreshes.
 - Infection team conversions no longer also request a generic team-switch respawn. Infection retains ownership of life numbers and respawn timing.
-- Double-speed Infection movement allows the same 24 m/s extrapolation ceiling as the fast Rocket Riot event, instead of clamping remote actors at 15 m/s.
+- Hunt Surge uses the same 24 m/s network extrapolation ceiling as the fast Rocket Riot event.
 - The dark survivor view culls geometry beyond fully opaque fog and skips directional shadow draws when its sunlight is suppressed. Other modes retain their fog behavior. External and embedded shaders use the same short survivor flashlight range.
 - The three added maps use existing authored spawn points for supply caches. Train scenery follows the shared match clock; falling off the train causes an authoritative death and infected respawn.
 

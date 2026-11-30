@@ -341,6 +341,8 @@ void Game::clearGameplayInput() {
     for (int i=0;i<3;i++) mouseDown[i]=mousePressed[i]=false;
     mouseDX=mouseDY=0;wheelQueue=0;clicked=false;
     adsLatch=sprintLatch=false;fireBufT=0;actQueue=ActionQueue();
+    infectionAttackCharge=infectionShareHold=0;
+    infectionShareSent=false;
     player.slideBuffer=0;
     for(auto& weapon:weapons)weaponBurstCancel(weapon);
 }

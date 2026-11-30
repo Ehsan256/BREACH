@@ -45,15 +45,15 @@ void Game::christmasSiegeWorldUpdate(float dt){
         if(authority){
             for(int index:s.doors){const float hp=christmas.stage==CHRISTMAS_SIEGE?defs[index].health:0;if(std::fabs(hp-s.items[index].health)>.001f)christmasStructureApply(index,hp,s.revision+1,false);}
             if(christmas.stage==CHRISTMAS_SIEGE){
-                // Every siege starts with a real front defense, including when
-                // no cookie reached the house early enough to build it.
-                for(int index:s.barriers[0])if(s.items[index].health<defs[index].health)christmasStructureApply(index,defs[index].health,s.revision+1,false);
+                for(const auto& barricade:s.barriers)for(int index:barricade)
+                    if(s.items[index].health<defs[index].health)christmasStructureApply(index,defs[index].health,s.revision+1,false);
             }
             if(christmas.stage==CHRISTMAS_KINGDOM){
                 for(int index:s.portals)if(s.items[index].health>0)christmasStructureApply(index,0,s.revision+1,false);
                 // The chase starts with one continuous entry/exit lane. A
                 // surviving defense must not imprison Santa behind the house.
-                for(int index:s.barriers[0])if(s.items[index].health>0)christmasStructureApply(index,0,s.revision+1,false);
+                for(const auto& barricade:s.barriers)for(int index:barricade)
+                    if(s.items[index].health>0)christmasStructureApply(index,0,s.revision+1,false);
             }
         }
         auto deferred=std::move(s.deferred);s.deferred.clear();for(const auto& packet:deferred)christmasStructureRead(0,packet);
@@ -98,7 +98,14 @@ bool Game::christmasHouseInteract(int id,int request){
                 if(body.pos.y<box.mx.y&&body.pos.y+1.8f>box.mn.y&&dx*dx+dz*dz<.42f*.42f)occupied=true;
             }
         }
-        if(needsRepair&&!occupied){--p->materials;for(int index:s.barriers[action.index])if(s.items[index].health<defs[index].health-.001f)christmasStructureApply(index,defs[index].health,s.revision+1,false);changed=true;christmasStructureSync(true);}
+        if(needsRepair&&!occupied){
+            --p->materials;
+            for(int index:s.barriers[action.index])if(s.items[index].health<defs[index].health-.001f){
+                const float repair=christmas.fighting()?defs[index].health*.55f:defs[index].health;
+                christmasStructureApply(index,std::min(defs[index].health,s.items[index].health+repair),s.revision+1,false);
+            }
+            changed=true;christmasStructureSync(true);
+        }
     }
     if(!changed)return false;p->lastRequest=request;s.defenseCooldown[id]=gameTime+.5f;++christmas.event;
     audio.playAt(SND_AIR_DEBRIS,p->pos,cameraPos(),cameraRight(),.3f,1.2f);return true;

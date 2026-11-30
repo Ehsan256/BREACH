@@ -41,7 +41,7 @@ void Game::infectionClassInput(){
     }
     if(!infectionInfected(pvpLocalId())||infectionLocalClass().creature!=XC_SPITTER||!infectionCanFight()||gameTime<infectionSpitPredict)return;
     const auto* p=pvpm.find(pvpLocalId());if(!p||pvpm.t<p->infection.nextSpit||meleeTimer>0)return;
-    if(mousePressed[1]){
+    if(mousePressed[1]&&!keys[VK_SHIFT]){
         const int request=++infectionSpitRequest;infectionSpitPredict=gameTime+.6f;
         if(net.isHost())infectionLaunchSpit(p->id,pvpm.epoch,p->life,request);
         else net.sendModeInput("MI IS "+std::to_string(pvpm.epoch)+" "+std::to_string(p->life)+" "+std::to_string(request));
