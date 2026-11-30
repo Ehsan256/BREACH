@@ -30,7 +30,7 @@ enum Part {
     P_OP_PELVIS, P_OP_TORSO, P_OP_UARM, P_OP_FARM, P_OP_THIGH, P_OP_SHIN, P_OP_BOOT,
     P_WW_ALLIES, P_WW_AXIS, P_WW_PELVIS, P_WW_TORSO, P_WW_UARM, P_WW_FARM, P_WW_THIGH, P_WW_SHIN, P_WW_BOOT,
     P_GUNSHIP_CONTROLLER, P_HUNT_HELMET, P_HUNT_HARNESS,
-    P_JUG_HELMET, P_JUG_HARNESS, P_JUG_DAMAGE, P_INFECTION_HEAD, P_COUNT
+    P_JUG_HELMET, P_JUG_HARNESS, P_JUG_DAMAGE, P_COUNT
 };
 
 const float THIGH = 0.43f, SHIN = 0.415f, ANKLE = 0.085f;
@@ -189,26 +189,6 @@ void buildEnemyMeshes() {
         }
         pillow(F, T(0, 0.105f, -0.168f), Vec3(0.075f, 0.012f, 0.014f), W, 0.004f, 3.0f);
         ellipsoid(mb[P_FACEFALL][SL_SKIN], T(0, 0.15f, -0.176f), Vec3(0.022f, 0.032f, 0.030f), W, 10, 7);
-    }
-    {
-        auto& skin = mb[P_INFECTION_HEAD][SL_SKIN];
-        auto& sockets = mb[P_INFECTION_HEAD][SL_GEAR];
-        ellipsoid(skin, {0,.186f,0}, {.145f,.173f,.145f}, W, 24, 16);
-        ellipsoid(skin, {-.008f,.067f,-.063f}, {.098f,.071f,.091f}, W, 22, 14);
-        ellipsoid(skin, {.002f,.154f,-.138f}, {.025f,.034f,.045f}, {.86f,.82f,.79f}, 14, 9);
-        for (float side : {-1.f,1.f}) {
-            const float y = .197f + side*.007f;
-            ellipsoid(skin, T(side*.073f,y-.045f,-.11f)*RZ(side*.19f), {.057f,.026f,.045f}, W, 18, 11);
-            ellipsoid(sockets, T(side*.061f,y,-.133f)*RZ(side*.10f), {.034f,.023f,.027f}, W, 14, 10);
-            ellipsoid(mb[P_INFECTION_HEAD][SL_ACCENT], {side*.060f,y-.001f,-.155f},
-                {.015f,.009f,.010f}, side > 0 ? W : Vec3(.56f,.55f,.52f), 12, 8);
-            ellipsoid(skin, T(side*.062f,y+.019f,-.123f)*RZ(side*.19f), {.046f,.013f,.030f},
-                {.73f,.68f,.65f}, 16, 9);
-        }
-        ellipsoid(sockets, T(-.008f,.081f,-.145f)*RZ(.13f), {.063f,.024f,.024f}, W, 18, 10);
-        auto& teeth = mb[P_INFECTION_HEAD][SL_METAL];
-        for (int i : {-2,-1,0,2})
-            ellipsoid(teeth, {i*.017f,.091f+i*.002f,-.163f}, {.007f,.008f,.005f}, W, 8, 6);
     }
 
     // ================================================================ enemy type variants
@@ -642,7 +622,7 @@ GunDef gunFor(int type, bool zombie) {
 }
 
 void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function<void(const Mat4&, int)>* cb,
-              Mat4* headOut, Vec3* muzzleOut = nullptr, bool infectionZombie = false) {
+              Mat4* headOut, Vec3* muzzleOut = nullptr) {
     buildEnemyMeshes();
     Ctl c = makeCtl(e, time);
     EnemyLook L = enemyLookForEnemy(e);
@@ -946,11 +926,9 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     // The chest absorbs the impact before the head follows, keeping planted feet.
     const Mat4 torsoL = T(c.dead?0.f:.025f*hitK*hbx, 0.02f-(c.dead?0.f:.018f*hitK), c.dead?0.f:.025f*hitK*hbz) * RY(twist) * RX(pitchT) * RZ(rollT);
     Mat4 torsoM = pelvisM * torsoL;
-    const int vestMask = infectionZombie ? (1 << SL_VEST) | (1 << SL_GEAR) :
-        (!c.zombie && c.type == ET_RUSHER) ? (1 << SL_VEST) : 0;
-    emit(torsoM, P_TORSO, vestMask);
-    if (!infectionZombie && L.pack == 1) emit(torsoM, P_PACK1);
-    else if (!infectionZombie && L.pack == 2) emit(torsoM, P_PACK2);
+    emit(torsoM, P_TORSO, (!c.zombie && c.type == ET_RUSHER) ? (1 << SL_VEST) : 0);
+    if (L.pack == 1) emit(torsoM, P_PACK1);
+    else if (L.pack == 2) emit(torsoM, P_PACK2);
     if (plates) emit(torsoM, P_PLATES);
     if(e.huntHunter)emit(torsoM,P_HUNT_HARNESS);
     if(e.juggernautArmor){emit(torsoM,P_JUG_HARNESS);if(e.juggernautIntegrity<.60f)emit(torsoM,P_JUG_DAMAGE);}
@@ -988,8 +966,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     if(seated>0) {hp=lerpf(hp,-.42f,seated);hy*=1-seated;hr*=1-seated;}
     // Scale the head, helmet, type gear and face together about the neck attachment.
     Mat4 headM = torsoM * T(0, 0.51f, 0) * RX(hp) * RY(hy) * RZ(hr) * scaleM(0.78f, 0.78f, 0.78f);
-    if (infectionZombie) emit(headM, P_INFECTION_HEAD);
-    else if(e.worldWarFaction>=0)emit(headM,P_WW_ALLIES+(e.worldWarFaction==1?1:0));
+    if(e.worldWarFaction>=0)emit(headM,P_WW_ALLIES+(e.worldWarFaction==1?1:0));
     else if (op >= 0 && op < SKIN_COUNT) emit(headM, P_OP_GHOST + op);
     else {
         int skip = 0;           // soft cap / bandana types drop the helmet
@@ -1006,7 +983,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             }
         }
     }
-    if (faceFallback && op < 0 && !infectionZombie) emit(headM, P_FACEFALL);
+    if (faceFallback && op < 0) emit(headM, P_FACEFALL);
     if(e.huntHunter)emit(headM,P_HUNT_HELMET);
     if(e.juggernautArmor)emit(headM,P_JUG_HELMET);
     if (headOut) *headOut = headM;
@@ -1114,7 +1091,6 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             const float ps = side == 0 ? 0.0f : PI;                    // arms counter-swing against each other
             float rr = clampf(R + ((side == 0 ? zr0 : zr1) - 0.5f) * 0.45f, 0.0f, 1.0f);   // each arm sits at its own height
             if (c.zk == ZK_ANCHOR || c.zk == ZK_SHAMBLER) rr = side == 0 ? rr : clampf(rr * (0.55f + 0.45f * zr2), 0.0f, 1.0f);
-            if (infectionZombie) rr *= side == 0 ? lerpf(.55f,.86f,amp) : lerpf(.26f,.73f,amp);
             // all targets are offsets from the shoulder (pelvis-frame axes): the arm never folds into the shoulder, so the 2-bone IK stays well conditioned and the elbow never flips
             const Vec3 shL = torsoL.transformPoint(Vec3(sg * (op == 3 ? .210f : .245f), 0.40f, 0.0f));
             float dx = sg * (0.015f + 0.045f * zp.splay + 0.03f * (side == 0 ? zr1 : zr0));
@@ -1573,9 +1549,9 @@ void prepareActorAssets() {
 }
 
 void enemyEmitParts(const Enemy& e, float time, bool faceFallback,
-                    const std::function<void(const Mat4&, int)>& part, bool infectionZombie) {
+                    const std::function<void(const Mat4&, int)>& part) {
     if(e.creature>=0) {extractionEmitParts(e,time,part);return;}
-    poseEmit(e, time, faceFallback, &part, nullptr, nullptr, infectionZombie);
+    poseEmit(e, time, faceFallback, &part, nullptr);
 }
 
 Mat4 enemyHeadMatrix(const Enemy& e, float time) {

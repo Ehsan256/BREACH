@@ -874,10 +874,12 @@ void Game::drawScoreboard() {
     struct Row { std::string name; int team = 0; bool local = false, alive = true, juggernaut=false; int kills = 0, deaths = 0, hs = -1, acc = -1, score = -1, ping = -1, assists=0, bonus=0, held=0; };
     std::vector<Row> rows;
     int myAcc = accuracyPct();
+    const bool siegeScores=christmasOn()&&christmas.stage==CHRISTMAS_SIEGE;
     if (pvpOn()) {
         for(const auto& p:pvpm.pl)if(p.present){
             Row r;r.name=p.name;r.team=p.team;r.local=p.id==pvpLocalId();r.alive=p.alive;
             r.kills=p.kills;r.deaths=p.deaths;r.score=p.score;r.hs=p.headshots;r.assists=p.teamwork.assists+p.teamwork.recon;r.bonus=p.teamwork.bonus;
+            if(siegeScores)if(const auto* cookie=christmas.find(p.id))r.kills=cookie->siegeKills;
             r.acc=p.shots>0?clampInt((int)std::lround(100.f*p.hits/p.shots),0,100):-1;
             if(const auto* peer=net.findById(p.id)){r.name="L"+std::to_string(peer->level)+" "+p.name;r.ping=peer->local&&net.isHost()?0:peer->ping;}
             r.juggernaut=juggernautOn()&&p.id==pvpm.juggernautId;r.held=p.objective;
@@ -906,7 +908,7 @@ void Game::drawScoreboard() {
         r.kills = kills; r.deaths = h.stats.deaths; r.hs = headshots; r.acc = myAcc; r.score = score;
         rows.push_back(r);
     }
-    bool team = pvpOn()?pvpm.teamMode():net.active()&&!net.coop();
+    bool team = pvpOn()?(pvpm.teamMode()||siegeScores):net.active()&&!net.coop();
     bool showPing = net.active();
 
     float panelW = std::min(W * 0.88f, 940.0f * ui);
@@ -949,13 +951,15 @@ void Game::drawScoreboard() {
         else if(gameMode==MODE_EXTRACTION)right="CHAPTER "+numS(ex.stage+1)+"   TIME "+clockS(ex.elapsed);
         else if (gameMode == MODE_PRACTICE || !hostilesEnabled) right = "TIME " + clockS(gameTime - h.runT0);
         else if (gameMode == MODE_DEATHMATCH) right = "TARGET " + numS(kills) + "/" + numS(killGoal) + "   TIME " + clockS(gameTime - h.runT0);
+        if(siegeScores)right="COOKIES "+numS(christmas.siegeCookieKills)+"/"+numS(christmas.cookieGoal())+
+            "   SANTA "+numS(christmas.siegeSantaKills)+"/"+numS(christmas.santaGoal())+"   "+clockS(christmas.phaseLeft);
         R(px + panelW - 22.0f * ui, py + 16.0f * ui, 0.50f * ui, H_ACCENT, right);
     }
     float hy = py + headH - 34.0f * ui;
     float hs = 0.44f * ui;
     L(cName, hy, hs, H_DIM, "PLAYER");
-    if (team) L(cTeam, hy, hs, H_DIM, "TEAM");
-    R(cK, hy, hs, H_DIM, "KILLS");
+    if (team) L(cTeam, hy, hs, H_DIM, siegeScores?"ROLE":"TEAM");
+    R(cK, hy, hs, H_DIM, siegeScores?"SIEGE KILLS":"KILLS");
     R(cD, hy, hs, H_DIM, "DEATHS");
     R(cHS, hy, hs, H_DIM, juggernautOn()?"HOLD SEC":pvpOn()&&!pvpEvolutionOn()?"ASSISTS":"HS");
     R(cAcc, hy, hs, H_DIM, "ACC");
@@ -971,7 +975,7 @@ void Game::drawScoreboard() {
         std::string nm = r.name + (r.local ? " (YOU)" : "") + (r.juggernaut?" [JUGGERNAUT]":"") + (r.alive ? "" : "  X");
         const float nameScale=juggernautOn()?hudFit(s,fontSmall.measure(nm,s),cK-cName-54*ui):s;
         L(cName, y, nameScale, c, nm);
-        if (team) L(cTeam, y, s, c, pvpTeamName(r.team,pvpm.mode));
+        if (team) L(cTeam, y, s, c, siegeScores?(r.team==1?"SANTA":"COOKIE"):pvpTeamName(r.team,pvpm.mode));
         R(cK, y, s, c, numS(r.kills));
         R(cD, y, s, c, numS(r.deaths));
         R(cHS, y, s, c, juggernautOn()?numS(r.held):pvpOn()&&!pvpEvolutionOn()?numS(r.assists):(r.hs >= 0 ? numS(r.hs) : "-"));

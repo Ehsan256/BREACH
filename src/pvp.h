@@ -254,6 +254,7 @@ struct PvpMatch {
     void checkEnd();
     void forceEnd();                                      // end the match now; the leader at this moment wins (draw when tied)
     PvpRespawn spawnNow(int id, const PvpLosFn& los);     // choose a spawn, grant protection, mark alive
+    std::vector<PvpSpawn> infectionEntrances(int id, const PvpLosFn& los) const;
     PvpSummary summary() const;
     PvpSnapshot snapshot() const;
     void apply(const PvpSnapshot& s);                     // client side

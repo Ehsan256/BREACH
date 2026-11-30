@@ -25,6 +25,10 @@ int runChristmasCampaignTests(Game& g){
     check("stage transfer preserves identity health and life",cookie->id==local&&cookie->life==life&&g.pvpAppliedLife==life&&g.player.health==73&&g.pvpm.find(local)->health==73);
     check("Santa lands outside the front entrance with one indoor weapon",g.christmas.find(santa)->pos.y<1&&g.christmas.find(santa)->pos.z<CHRISTMAS_FINISH_Z&&g.pvpm.find(santa)->health==1000&&g.christmasWeaponAllowed(santa,0)&&!g.christmasWeaponAllowed(santa,W_RPG));
     check("preparation allows cookie movement and rejects damage",g.christmas.prepLeft>0&&!g.christmasMoveLocal(.025f)&&!g.pvpDamage(santa,local,22,false,g.christmas.find(santa)->pos,0));
+    bool defensesBuilt=true;
+    for(const auto& barrier:g.christmasStructures.barriers)
+        defensesBuilt&=!barrier.empty()&&g.christmasStructures.items[barrier.front()].health>0;
+    check("Siege starts with an armed Cookie, timber and all three defenses built",cookie->cookieGun==1&&cookie->materials>=2&&defensesBuilt);
     const float siegeClock=g.christmas.phaseLeft;tick(4);check("protected preparation does not consume the siege combat timer",std::fabs(g.christmas.phaseLeft-siegeClock)<.03f);
     for(int i=0;i<6;++i){pose(local,christmasGunPickups()[i].pos);const auto line=request(2,i);const int stock=g.christmas.find(local)->cookieReserve[christmasGunPickups()[i].gun-1];g.christmasRequest(local,line);check("a weapon station is collectible exactly once per cookie",(g.christmas.find(local)->lootMask&(1<<i))&&g.christmas.find(local)->cookieReserve[christmasGunPickups()[i].gun-1]==stock);}
     check("all three distinct guns have usable finite ammunition",g.christmas.find(local)->cookieOwned==7&&g.christmas.find(local)->cookieMag[0]==10&&g.christmas.find(local)->cookieMag[1]==16&&g.christmas.find(local)->cookieMag[2]==4);
@@ -76,5 +80,28 @@ int runChristmasCampaignTests(Game& g){
     pose(local,{0,0,522});
     for(int i=0;i<160&&g.christmas.find(santa)->pos.z>526;++i){g.gameTime+=.05f;g.christmasGroundBots(.05f);tick(.05f);}
     check("Santa can leave the breached doorway to pursue a courtyard cookie",g.christmas.find(santa)->pos.z<526&&g.christmas.find(santa)->pos.y<1);
+    setup();
+    bool botsAdded=true;
+    auto addBot=[&](){
+        const int id=g.msAddBot(matchset::PICK_RANDOM,matchset::SKILL_NORMAL);
+        const auto* bot=g.christmas.find(id);
+        const bool admitted=id>0&&bot&&bot->bot&&g.christmas.alive(id)&&g.pvpm.find(id);
+        if(id>0)g.msRemoveBot(id);
+        return admitted;
+    };
+    botsAdded &= addBot();
+    siege();botsAdded &= addBot();tick(8.1f);
+    g.pvpm.find(local)->protectUntil=100000;
+    auto checkRegen=[&](const char* name){
+        auto* body=g.pvpm.find(local);body->health=g.player.health=40;body->lastDamage=0;
+        for(int i=0;i<150;++i)g.christmasUpdate(.025f);
+        const bool delayed=g.player.health==40;
+        for(int i=0;i<80;++i)g.christmasUpdate(.025f);
+        check(name,delayed&&g.player.health>55&&g.player.health<68&&g.player.health==body->health);
+    };
+    checkRegen("Siege Cookies regenerate after four seconds without damage");
+    g.christmas.phaseLeft=.01f;tick(.025f);botsAdded &= addBot();
+    checkRegen("Cookie Land continues the same host-authoritative Cookie regeneration");
+    check("Match Settings can add a living bot in each Christmas stage",botsAdded);
     g.pvpStop();logLine("[christmascampaign] ---- %d pass, %d fail ----",pass,fail);return fail;
 }

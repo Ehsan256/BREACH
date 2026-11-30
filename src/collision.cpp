@@ -318,6 +318,16 @@ bool Game::rayWorld(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec
 bool Game::rayBallistic(const Vec3& ro,const Vec3& rd,float maxT,float& tHit,Vec3& normal) const {
     if(!ballisticWorld.ready())return rayWorld(ro,rd,maxT,tHit,normal);
     float nearest=maxT;bool hit=ballisticWorld.ray(ro,rd,maxT,nearest,normal);
+    if (infectionOn()) for (int index : infectionDoorColliders) {
+        if (index<0 || index>=(int)colliders.size()) continue;
+        const auto& door=colliders[index];
+        float enter,leave;
+        if (!(door.flags&CF_NO_BULLET) && rayAABB(ro,rd,door,enter,leave) && enter>.001f && enter<nearest) {
+            nearest=enter;
+            normal=enteringNormal(door,ro,rd,enter);
+            hit=true;
+        }
+    }
     if(mapIndex==christmasMapId()&&christmasMountainRay(ro,rd,nearest,nearest,normal))hit=true;
     float groundT;Vec3 groundNormal;
     if(terrainRayForMap(mapIndex,ro,rd,nearest,groundT,groundNormal)&&groundT<nearest){nearest=groundT;normal=groundNormal;hit=true;}

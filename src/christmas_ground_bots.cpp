@@ -50,7 +50,8 @@ void Game::christmasGroundBots(float dt){
     // in the wall beside the door. Breach and traverse the full-height entry
     // first, then pursue that defender inside the room.
     const bool entering=christmas.stage==CHRISTMAS_SIEGE&&santa->pos.z<542&&target->pos.z>=539.9f;
-    Vec3 destination=entering?Vec3(0,0,543):target->pos;
+    // Aim through the middle of a panel so the opening fits a moving capsule.
+    Vec3 destination=entering?Vec3(.55f,0,543):target->pos;
     if(christmas.stage==CHRISTMAS_KINGDOM&&santa->pos.z<CHRISTMAS_HOUSE_BACK_Z+4)destination={0,0,CHRISTMAS_HOUSE_BACK_Z+5};
     walk(*santa,destination,christmas.moveScale(santa->id)*(christmas.santaFreeze>0?2.5f:7.4f));
     christmasRt.botShot-=dt;if(christmasRt.botShot>0||christmas.santaFreeze>0)return;
@@ -60,7 +61,7 @@ void Game::christmasGroundBots(float dt){
     const int piece=structureRay(eye,direction,std::min(range,wall+.003f),structureDistance);
     if(piece>=0){structureDamage(piece,35,eye);structureSync(true);addTracer(eye,eye+direction*structureDistance);}
     else if(entering)return;
-    else if(lineOfSight(eye,target->pos+Vec3(0,1.05f,0))){pvpDamage(santa->id,target->id,christmas.stage==CHRISTMAS_SIEGE?22.f:12.f,false,eye,christmas.stage==CHRISTMAS_SIEGE?0:1);addTracer(eye,target->pos+Vec3(0,1.05f,0));}
+    else if(lineOfSight(eye,target->pos+Vec3(0,1.05f,0))){pvpDamage(santa->id,target->id,christmas.stage==CHRISTMAS_SIEGE?CHRISTMAS_SIEGE_RIFLE_DAMAGE:12.f,false,eye,christmas.stage==CHRISTMAS_SIEGE?0:1);addTracer(eye,target->pos+Vec3(0,1.05f,0));}
     audio.playAt(christmas.stage==CHRISTMAS_SIEGE?SND_RIFLE:SND_PISTOL,eye,cameraPos(),cameraRight(),.6f);
     for(auto& e:enemies)if(e.pvpBotId==santa->id){e.yaw=std::atan2(-direction.x,-direction.z);e.operatorPitch=std::asin(clampf(direction.y,-1,1));e.operatorWeapon=christmas.stage==CHRISTMAS_SIEGE?0:1;break;}
 }

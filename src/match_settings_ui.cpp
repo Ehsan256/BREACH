@@ -14,7 +14,7 @@ enum Id {
     C_NONE = 0,
     C_TAB0 = 10,                                             // 10..13
     B_TEAM = 100, B_SKILL, B_ADD, B_ADD_A, B_ADD_B, B_REMOVE, B_COUNT, B_CLEAR, B_BALANCE,
-    M_MAXP = 200, M_ROUND, M_FREEZE, M_FF, M_AMMO, M_WARM, M_BAL, M_SWITCH, M_CHEATS, M_GOD, M_EVO_CHAOS, M_EVO_GUNS, M_EVO_RECON, M_STAMINA,
+    M_MAXP = 200, M_ROUND, M_FREEZE, M_FF, M_AMMO, M_WARM, M_BAL, M_SWITCH, M_CHEATS, M_GOD, M_EVO_CHAOS, M_EVO_GUNS, M_EVO_RECON, M_STAMINA, M_INFECTION_PRESET, M_CHRISTMAS_STAGES, M_INFECTION_RESCUE,
     G_RESTART_MATCH = 300, G_RESTART_ROUND, G_END, G_MAP, G_MAP_GO, G_MODE, G_MODE_GO, G_DELAY, G_SCHEDULE,
     T_SWITCH = 400,                                          // + row index
     T_KICK = 500,                                            // + row index
@@ -168,6 +168,15 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
         if((g.pvpOn()?g.pvpm.mode:g.pvpSel)!=PVP_EVOLUTION)row(M_FREEZE, K_CHOICE, "FREEZE TIME", d.freezeSeconds < 0 ? "MAP DEFAULT" : std::to_string(d.freezeSeconds) + " S", editable && g.msRoundBased(), editable ? "ONLY MODES WITH A ROUND FREEZE (SEARCH & DESTROY)" : lockWhy, d.freezeSeconds != a.freezeSeconds);
         row(M_FF, K_TOGGLE, "FRIENDLY FIRE", onoff(d.friendlyFire), editable && pvp && (g.pvpOn()?g.pvpm.teamMode():!pvpIndividualMode(g.pvpSel)), editable ? "TEAM MODES ONLY" : lockWhy, d.friendlyFire != a.friendlyFire, false, d.friendlyFire);
         row(M_AMMO, K_TOGGLE, "INFINITE AMMO", onoff(d.infiniteAmmo), editable, lockWhy, d.infiniteAmmo != a.infiniteAmmo, false, d.infiniteAmmo);
+        if ((g.pvpOn()?g.pvpm.mode:g.pvpSel) == PVP_INFECTION)
+            row(M_INFECTION_PRESET,K_CHOICE,"INFECTION BALANCE",infectionPresetName(d.infectionPreset),editable,
+                "APPLIES NEXT ROUND",d.infectionPreset != a.infectionPreset);
+        if ((g.pvpOn()?g.pvpm.mode:g.pvpSel) == PVP_INFECTION)
+            row(M_INFECTION_RESCUE,K_TOGGLE,"RESCUE ENDING",onoff(d.infectionRescue),editable,
+                "APPLIES NEXT ROUND",d.infectionRescue != a.infectionRescue,false,d.infectionRescue);
+        if ((g.pvpOn()?g.pvpm.mode:g.pvpSel) == PVP_CHRISTMAS)
+            row(M_CHRISTMAS_STAGES,K_CHOICE,"CHRISTMAS STAGES",christmasStageSelectionName(d.christmasStageSelection),editable,
+                "APPLIES ON RESTART",d.christmasStageSelection != a.christmasStageSelection);
         {
             const std::string st = d.stamina <= STAMINA_NONE ? "NONE (NO SPRINT)" : d.stamina >= STAMINA_INFINITE ? "INFINITE" : std::to_string(d.stamina) + "%";
             row(M_STAMINA, K_CHOICE, "STAMINA", st, editable, lockWhy, d.stamina != a.stamina);
@@ -406,6 +415,9 @@ void Game::matchModalFrame(float dt) {
             break;
         }
         case M_EVO_GUNS: if(state==ST_MENU)d.evolutionGunsPerRotation=20+10*((((d.evolutionGunsPerRotation-20)/10+dir)%3+3)%3); break;
+        case M_INFECTION_PRESET: d.infectionPreset = cycle(d.infectionPreset,INFECTION_PRESET_COUNT); break;
+        case M_INFECTION_RESCUE: d.infectionRescue = !d.infectionRescue; break;
+        case M_CHRISTMAS_STAGES: d.christmasStageSelection = cycle(d.christmasStageSelection+1,4)-1; break;
         case M_EVO_RECON: if(state==ST_MENU)d.evolutionDogs=!d.evolutionDogs; break;
         case M_EVO_CHAOS: if(state==ST_MENU)d.evolutionChaos=!d.evolutionChaos; break;
         case M_WARM: d.infiniteWarmup = !d.infiniteWarmup; break;

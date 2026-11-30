@@ -53,7 +53,7 @@ int Game::pvpBotSkill(int id) const {
 // Creates the Enemy body + weapon state for a bot whose PvpPlayer already exists. Used by the match start and by the in-game
 // match settings (add bot / change team), so every PvP mode shares one code path.
 void Game::spawnPvpBot(const matchset::BotSlot& slot) {
-    if(christmasOn()){christmas.admit(slot.id);return;}
+    if(christmasOn()){christmas.admit(slot.id,0,true);return;}
     static const int weapons[]={0,7,8,5,1,3,9};
     const int id=slot.id,i=id-matchset::BOT_ID_BASE;
     auto* bot=pvpm.find(id);if(!bot)return;
