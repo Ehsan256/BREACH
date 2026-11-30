@@ -1,6 +1,7 @@
 #include "game.h"
 #include "hud_layout.h"
 #include "mapdef.h"
+#include "extraction_assets.h"
 
 #include <algorithm>
 #include <cmath>
@@ -78,6 +79,7 @@ float Game::infectionFlashlightTarget(float dt) {
 }
 
 void Game::infectionPlaceSupplies() {
+    if(hwnd)extractionPrepareInfectionAssets();
     int count;
     const auto* routes = infectionRoutes(mapIndex, count);
     mapPickups.clear();
@@ -350,7 +352,7 @@ void Game::infectionHud() {
         std::string action;
         if (infected && local->alive) {
             action = meleeTimer > 0 && !meleeStruck ? " / WIND-UP" : gameTime < infectionAttackAt ? " / RECOVERING" : " / LMB CLAW";
-            const float ready = 1-clampf((infectionAttackAt-gameTime)/infectionConfig().meleeCooldown,0,1);
+            const float ready = 1-clampf((infectionAttackAt-gameTime)/infectionLocalClass().cooldown,0,1);
             hud.rect(x-42*u,y+77*u,84*u,2*u,{.23f,.13f,.115f,1});
             hud.rect(x-42*u,y+77*u,84*u*ready,2*u,red);
         }
@@ -372,6 +374,12 @@ void Game::infectionHud() {
             else if (local->infection.bottleAt <= 0) prompt = keyName(g_set.key[ACT_GRENADE])+" / THROW BOTTLE";
             if (!prompt.empty()) hud.centered(fontSmall,x,y+130*u,.33f*u,warning?red:pale,prompt);
         }
+    }
+    if(local&&!pvpm.over){
+        const auto& form=infectionClassDef(local->infection.kind);
+        std::string label=std::string("C / NEXT FORM: ")+infectionClassDef(infectionPreference).name;
+        if(infected){label=std::string(form.name)+" / "+label;if(local->infection.kind==INFECTION_SPITTER)label+=" / RMB SPIT "+std::to_string(std::max(0,int(std::ceil(local->infection.nextSpit-pvpm.t))))+"s";}
+        hud.centered(fontSmall,x,height*.88f,.29f*u,pale,label);
     }
     if (round.event) {
         static const char* events[] = {"", "SUPPLY DROP", "DOUBLE SPEED", "BLACKOUT", "DOUBLE POINTS"};

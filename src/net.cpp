@@ -779,7 +779,7 @@ void Net::leave() {
     evPickups.clear();
     evDrops.clear();
     evPickupClaims.clear(); evPickupStates.clear(); evPickupGone.clear(); evPickupGrants.clear(); evReliable.clear(); evUpg.clear(); evRevive.clear(); evReviveHold.clear();
-    m_rel.clear(); m_probes.clear();
+    m_rel.clear(); m_probes.clear();m_pvpAssembly={};
     m_hist.clear(); m_voiceRate.clear(); evVoice.clear(); evNextMap = -1; repLobby = LobbyRep(); lobbyCtl.p.clear(); lobbyCtl.countdown = -1; m_rdvOn = false; m_authNonce.clear();
     repPU.clear();
     repProjs.clear();
@@ -869,7 +869,7 @@ void Net::sendPvp(const std::string& line, bool reliable) {
             const auto filtered=huntFilter(p.id,line);if(filtered.empty())continue;
             if(reliable)sendRel(p.addr,filtered);else sendTo(p.addr,filtered);
         }
-    }else if (reliable) sendRelAll(line); else sendAllPeers(line);
+    }else for(const auto& packet:netPvpPackets(line)){if(reliable)sendRelAll(packet);else sendAllPeers(packet);}
 }
 void Net::sendSquad(const std::string& line,int team,bool reliable) {
     if(m_role!=NET_HOST||line.empty()||line.size()>1000)return;
@@ -1464,6 +1464,18 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             return;
         }
     }
+    if(std::strncmp(line,"PVF ",4)==0){
+        if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
+        std::string complete;
+        if(m_pvpAssembly.push(line,now,complete)){
+            PvpSnapshot snapshot;
+            if(pvpDecodeState(complete.c_str(),snapshot)&&snapshot.epoch>=pvpEpoch&&
+               (snapshot.map==m_map||snapshot.map<0||requireMap(snapshot.map))){
+                if(evPvp.size()<256)evPvp.push_back(std::move(complete));
+            }
+        }
+        return;
+    }
     if ((strncmp(line,"PCG ",4)==0 || strncmp(line,"ER ",3)==0 || strncmp(line,"KD ",3)==0 || strncmp(line,"ED ",3)==0 || strncmp(line,"EC ",3)==0 || strncmp(line,"REVT ",5)==0 || strncmp(line,"CX ",3)==0 || strncmp(line,"KO ",3)==0 || strncmp(line,"EVR ",4)==0 || strncmp(line,"SQP ",4)==0 || strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line,"PR ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0 || strncmp(line, "PX ", 3) == 0) && m_role == NET_CLIENT) {
         if(!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port||strlen(line)>1000)return;
         // Both the reliable rematch command and its repeated state snapshot
@@ -2045,6 +2057,7 @@ void Net::update(float) {
         sockaddr_in from{};
         int fl = sizeof(from);
         int n = recvfrom(m_sock, buf, sizeof(buf) - 1, 0, (sockaddr*)&from, &fl);
+        if(n<0&&WSAGetLastError()==WSAEMSGSIZE)continue; // Discard only the oversized datagram, then drain queued movement.
         if (n <= 0) break;
         buf[n] = 0;
         m_winRxB += n + 28; m_winRxP++;

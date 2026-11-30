@@ -66,6 +66,7 @@ uniform vec3 uAmbient;
 uniform vec3 uViewPos;
 uniform vec3 uFogColor;
 uniform float uFogDensity;
+uniform float uFogMax=.88; // Infection can fully hide geometry beyond its sight range.
 uniform mat4 uShadowVP;
 uniform float uShadowTexel;  // 1 / shadow map size
 uniform float uShadowSpan;   // world metres across the shadow map (116 default / camera-fit span)
@@ -175,7 +176,7 @@ void main(){
     }
     if(uEmissive > 0.0){
         float efd = camDist * uFogDensity * 0.60;
-        float efog = clamp(1.0 - exp(-efd * efd), 0.0, 0.88);
+        float efog = clamp(1.0 - exp(-efd * efd), 0.0, uFogMax);
         frag = vec4(uBaseColor * vColor * (uEmissive * (1.0 - efog)), 1.0);
         return;
     }
@@ -317,7 +318,7 @@ void main(){
     float sa2 = sa * sa;
     float sunAmt = sa2 * sa2 * sa;                   // ^5
     vec3 fogCol = uFogColor + uLightColor * 0.10 * sunAmt;
-    col = mix(col, fogCol, clamp(fog, 0.0, 0.88));
+    col = mix(col, fogCol, clamp(fog, 0.0, uFogMax));
 
     float fa = 1.0;
 #ifdef F_OPSURF
