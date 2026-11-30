@@ -47,6 +47,12 @@ const FLOOR_Z = 192;
 // visuals keep a useful skyline, but collision only matters inside the arena,
 // and every extra box inflates the collision grid.
 const COLLIDER_RADIUS = 40;
+// The engine collides world-axis-aligned boxes. A yawed brush cannot be one
+// AABB: a 6.5 m container wall at 26 degrees would become a 2.8 m wide slab that
+// fills the container interior. Rotated brushes are therefore cut into thin
+// slabs along their long local axis, each with its own tight AABB. 0.4 m keeps
+// the staircase error under ~0.14 m while staying cheap to collide.
+const COLLISION_SLICE = 0.4;
 
 // Material ids: src/material_ids.h (append-only).
 const M = {
@@ -221,7 +227,7 @@ function makeTransform(kv) {
     const pitch = a[0] || 0, roll = a[2] || 0;
     const c = Math.cos(yaw), s = Math.sin(yaw);
     return {
-        pitch, roll,
+        pitch, roll, yaw,
         apply(p) {
             const x = p[0] * c - p[1] * s;
             const y = p[0] * s + p[1] * c;
@@ -429,7 +435,7 @@ function emitBrush(brush, xf) {
     }
     // Collision is per brush, not per face: a clip hull is invisible but solid,
     // while a light-grid volume, trigger or decal touches no face at all.
-    if (solid) addCollision(ringBounds(hull, xf), brush, contents);
+    if (solid) addCollisionHull(hull, xf, brush, contents);
 }
 
 if (process.env.SHIP_DEBUG_WINDOW) {
@@ -451,6 +457,53 @@ function ringBounds(hull, xf) {
         for (let k = 0; k < 3; k++) { if (w[k] < mn[k]) mn[k] = w[k]; if (w[k] > mx[k]) mx[k] = w[k]; }
     }
     return { mn, mx };
+}
+
+// Brush collision. A yawed brush is cut into thin local-axis slabs so its AABB
+// collision follows the oriented surface; a single world AABB would overfill the
+// inside of an open container and build invisible walls around every yawed prop.
+function addCollisionHull(hull, xf, brush, contents) {
+    if (contents.includes('noncolliding')) return;
+    const yaw = xf.yaw || 0;
+    // Quarter turns map an AABB onto an AABB exactly, so one box is right there.
+    const quarterTurn = Math.abs(Math.sin(2 * yaw)) < 1e-5;
+    if (quarterTurn) { addCollision(ringBounds(hull, xf), brush, contents); return; }
+    const lo = [1e30, 1e30], hi = [-1e30, -1e30];
+    for (const v of hull.verts) for (const k of [0, 1]) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
+    // Slice along the longer source-horizontal axis (source x/y -> engine x/z).
+    const k = (hi[0] - lo[0]) >= (hi[1] - lo[1]) ? 0 : 1;
+    const span = hi[k] - lo[k];
+    const slices = Math.ceil((span * S) / COLLISION_SLICE);
+    if (!(span > 0) || slices <= 1) { addCollision(ringBounds(hull, xf), brush, contents); return; }
+    // Unique hull edges: the clipped polyhedron's vertices are the original
+    // vertices inside the slab plus the edges crossing the two cut planes.
+    const edges = [];
+    for (const f of hull.faces) {
+        const r = f.ring;
+        for (let i = 0; i < r.length; i++) edges.push([r[i], r[(i + 1) % r.length]]);
+    }
+    const step = span / slices;
+    for (let s = 0; s < slices; s++) {
+        const a = s === 0 ? -Infinity : lo[k] + s * step;
+        const b = s === slices - 1 ? Infinity : lo[k] + (s + 1) * step;
+        const mn = [1e30, 1e30, 1e30], mx = [-1e30, -1e30, -1e30];
+        const include = (p) => {
+            const w = toEngine(xf.apply(p));
+            for (let j = 0; j < 3; j++) { if (w[j] < mn[j]) mn[j] = w[j]; if (w[j] > mx[j]) mx[j] = w[j]; }
+        };
+        for (const v of hull.verts) if (v[k] >= a && v[k] <= b) include(v);
+        for (const [p, q] of edges) {
+            for (const plane of [a, b]) {
+                const dp = p[k] - plane, dq = q[k] - plane;
+                if ((dp < 0 && dq > 0) || (dp > 0 && dq < 0)) {
+                    const t = dp / (dp - dq);
+                    include([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]);
+                }
+            }
+        }
+        if (mn[0] > mx[0]) continue;
+        addCollision({ mn, mx }, brush, contents);
+    }
 }
 
 function addCollision(bounds, brush, contents) {
@@ -611,7 +664,7 @@ function gatherBrushes() {
         process.exit(2);
     }
     const entities = parseMapFile(fs.readFileSync(mainFile, 'latin1'));
-    const identity = { apply: (p) => p, applyNormal: (n) => n, pitch: 0, roll: 0 };
+    const identity = { apply: (p) => p, applyNormal: (n) => n, pitch: 0, roll: 0, yaw: 0 };
     const kinds = new Set();
 
     for (const e of entities) {

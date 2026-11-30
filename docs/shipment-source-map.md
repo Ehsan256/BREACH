@@ -23,15 +23,18 @@ into BREACH-native data instead of loading an original renderer dataset:
   generated UVs, split per `MAT_*` group so the existing PBR sets are drawn;
 - every prefab instance applies its source `origin` and yaw, so the container
   layout matches the map the size of the shipped level;
-- every collideable brush becomes one AABB collider. Rotated containers are
-  therefore slightly fatter in collision than in the source (BREACH collides
-  axis-aligned boxes); points that a fattened AABB covered were nudged to the
-  nearest free cell by the converter;
+- every collideable brush becomes tight AABB collision. BREACH collides
+  world-axis-aligned boxes, so an axis-aligned or quarter-turn brush stays one
+  exact box, while a yawed brush is cut into thin slabs (0.4 m) along its long
+  axis so its collision follows the oriented wall instead of overfilling the
+  inside of rotated containers. Combined with the authored end walls and
+  barrels, this keeps every open container enterable instead of being sealed by
+  its own oversized colliders;
 - the eight ALPHA starts, eight BRAVO starts, eight free-for-all starts and the
   player start are read from the source entities, grounded on the yard floor.
 
 Conversion statistics for this archive: 3,138 brushes, 8,768 patches, 65,511
-triangles, 196,533 vertices and 423 AABB colliders (`world.bin` is about
+triangles, 196,533 vertices and 693 AABB colliders (`world.bin` is about
 9.0 MiB). The converted payload and `meta.json` are written to
 `assets/maps/mp_shipment/`.
 
@@ -80,8 +83,11 @@ verifies:
 
 - the registry id, the aliases and that the original `shipment` CLAMP YARD map
   still resolves to its own entry;
-- 423 finite AABB colliders with the container shells providing full-height
+- 693 finite AABB colliders with the container shells providing full-height
   cover, and playable bounds that follow the authored arena;
+- every open container is walkable from its entrance (a capsule-sized flood fill
+  on the real collision hull) and its side walls still stop the player, the
+  uncapped containers cross end to end, and closed container bodies stay solid;
 - eight starts per team and for free-for-all, the player start, and that no
   free-for-all start begins within 8 m of it;
 - PvP rules validate and offer exactly the supported modes;
