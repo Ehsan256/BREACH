@@ -130,9 +130,11 @@ void Game::sceneUploadFrame() {
     S.setMat4("uVP", sceneFrame.vp);
     S.setMat4("uModel", Mat4());
     S.set1i("uTex", 0);
-    const float blackout=std::max(rocketRiotBlackoutBlend(), infectionDarkness());
+    const float blackout=worldBlackoutBlend();
     const float honey=christmasOn()&&christmas.stage==CHRISTMAS_KINGDOM?clampf((sceneFrame.camPos.z-CHRISTMAS_HOUSE_BACK_Z)/35.f,0,1):0;
     const Vec3 stageSun=lerp(sunColor,Vec3(1.15f,.82f,.39f),honey),stageAmbient=lerp(ambient,Vec3(.24f,.19f,.105f),honey),stageFog=lerp(fogColor,Vec3(.34f,.23f,.095f),honey);
+    const Vec3 worldAmbient = infectionOn() ? g_vegetationFrame.ambient :
+        lerp(stageAmbient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout);
     S.set1i("uPhysicalMaterial",0);
     S.set1i("uLegacyShading",getenv("MW4_OLDPBR")?1:0);
     S.set1i("uAntiTile",gfxQuality>0&&!getenv("MW4_NOTILING")?1:0);
@@ -140,15 +142,15 @@ void Game::sceneUploadFrame() {
         S.set3f("uLightDir", L);
         S.set3f("uBounceDir", normalize(Vec3(-L.x, 0.15f, -L.z)));
         S.set3f("uLightColor", stageSun*(waveEncounterLight()*lerpf(1.f,.006f,blackout)));
-        S.set3f("uAmbient", lerp(stageAmbient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout));
+        S.set3f("uAmbient", worldAmbient);
     }
-    bindEnvironmentProbe(S,lerp(stageAmbient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout));
+    bindEnvironmentProbe(S,worldAmbient);
     screenAoBind(S);
     cascadedShadowUniforms(S,g_vegetationFrame.cascades);
     if(!sharedFrame){
         S.set3f("uViewPos", sceneFrame.camPos);
-        S.set3f("uFogColor", lerp(stageFog,Vec3(.002f,.0035f,.006f),blackout));
-        S.set1f("uFogDensity", infectionOn() ? .92f/infectionSight() : lerpf(waveEncounterFog(),.0042f,honey));
+        S.set3f("uFogColor", infectionOn() ? g_vegetationFrame.fogColor : lerp(stageFog,Vec3(.002f,.0035f,.006f),blackout));
+        S.set1f("uFogDensity", infectionOn() ? g_vegetationFrame.fogDensity : lerpf(waveEncounterFog(),.0042f,honey));
         S.setMat4("uShadowVP", shadowVP);
         S.set1i("uShadowOn", (shadow.tex && !noSun) ? 1 : 0);
         S.set1f("uShadowTexel", shadow.size > 0 ? 1.0f / (float)shadow.size : 1.0f / 1024.0f);
@@ -173,12 +175,12 @@ void Game::sceneUploadFrame() {
             glUniform4fv(S.u("uPointPos"), pc, pointPos);
             glUniform3fv(S.u("uPointColor"), pc, pointColor);
         }
-        const float light = infectionOn() ? infectionFlashlightIntensity() : flashLevel;
-        S.set1f("uSpotRange", infectionOn() ? infectionConfig().flashlightRange : 0);
+        const float light = infectionOn() ? g_terrainFrame.spotIntensity : flashLevel;
+        S.set1f("uSpotRange", infectionOn() ? g_terrainFrame.spotRange : 0);
         if (light > 0.01f && state != ST_MENU && !gunshipActive()) {
             Vec3 f = cameraForward(), r = cameraRight(), u = cross(r, f);
-            S.set3f("uSpotPos", sceneFrame.camPos + r * 0.16f - u * 0.14f + f * 0.25f);
-            S.set3f("uSpotDir", f);
+            S.set3f("uSpotPos", infectionOn() ? g_terrainFrame.spotPosition : sceneFrame.camPos+r*.16f-u*.14f+f*.25f);
+            S.set3f("uSpotDir", infectionOn() ? g_terrainFrame.spotDirection : f);
             S.set1f("uSpotI", light);
         } else {
             S.set1f("uSpotI", 0.0f);
@@ -250,17 +252,20 @@ void Game::render() {
     g_camFrustum.set(vp);
     if (!noSun) fitShadowToCamera(aerial?player.pos+Vec3(0,1.7f,0):camPos, fwd);        // keep the shadow box on the terrain
     g_shadowFrustum.set(shadowVP);
-    const float blackout=std::max(rocketRiotBlackoutBlend(), infectionDarkness());
+    const float blackout=worldBlackoutBlend();
     g_vegetationFrame.vp=vp;g_vegetationFrame.shadowVP=shadowVP;
     g_vegetationFrame.camera=camPos;g_vegetationFrame.lightDir=sunDir;
     g_vegetationFrame.lightColor=sunColor*(waveEncounterLight()*lerpf(1.f,.006f,blackout));
     g_vegetationFrame.ambient=lerp(ambient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout);
     g_vegetationFrame.fogColor=lerp(fogColor,Vec3(.002f,.0035f,.006f),blackout);g_vegetationFrame.fogDensity=waveEncounterFog();
+    const bool survivorView = infectionOn() && !infectionInfected(pvpLocalId());
     if (infectionOn()) {
-        const bool infected = infectionInfected(pvpLocalId());
-        g_vegetationFrame.fogColor = infected ? Vec3(.045f,.063f,.060f) : Vec3(.025f,.042f,.057f);
-        g_vegetationFrame.fogDensity = .92f / infectionSight();
-        g_vegetationFrame.ambient = infected ? Vec3(.17f,.23f,.21f) : lerp(Vec3(.095f,.12f,.15f), Vec3(.028f,.036f,.047f), blackout);
+        const auto light = infectionLightingForLocal();
+        g_vegetationFrame.fogDensity = light.fogDensity;
+        if (!survivorView) {
+            g_vegetationFrame.fogColor = Vec3(.045f,.063f,.060f);
+            g_vegetationFrame.ambient = Vec3(.17f,.23f,.21f);
+        }
     }
     if(christmasOn()&&christmas.stage==CHRISTMAS_KINGDOM){
         const float honey=clampf((camPos.z-CHRISTMAS_HOUSE_BACK_Z)/35.f,0,1);
@@ -347,7 +352,8 @@ void Game::render() {
     if(spotIntensity>.01f&&state!=ST_MENU&&!gunshipActive()) {
         Vec3 forward=cameraForward(),right=cameraRight(),up=cross(right,forward);
         g_terrainFrame.spotPosition=camPos+right*.16f-up*.14f+forward*.25f;
-        g_terrainFrame.spotDirection=forward;g_terrainFrame.spotIntensity=spotIntensity;
+        g_terrainFrame.spotDirection = survivorView ? normalize(forward-up*infectionConfig().flashlightDownTilt) : forward;
+        g_terrainFrame.spotIntensity=spotIntensity;
     }
     g_vegetationFrame=g_terrainFrame;
     frameConstantsUpdate(g_terrainFrame);
@@ -417,7 +423,7 @@ void Game::render() {
         }
     }
 
-    if (!(dbg&128)&&state != ST_MENU && !aerial) {
+    if (!(dbg&128)&&state != ST_MENU && !aerial && !infectionOn()) {
         WeatherView weatherView;weatherView.vp=vp;weatherView.camera=camPos;weatherView.right=right;weatherView.up=up;weatherView.tonemap=!(postEnabled&&gfxQuality>0);
         weatherDraw(mapIndex,renderScale<.7f?0:gfxQuality,gameTime,float(width)/height,ambient*lerpf(1.f,.035f,blackout),weatherView);
     }
@@ -439,7 +445,7 @@ void Game::render() {
         post.quality = gfxQuality;
         // Keep the local fireball vivid without letting bloom wash out the
         // whole night scene; exposure is never boosted to compensate for dark.
-        post.bloomAmt = aerial?std::min(.12f,gfxBloom):lerpf(gfxBloom,std::min(.12f,gfxBloom),blackout);
+        post.bloomAmt = aerial ? std::min(.12f,gfxBloom) : lerpf(gfxBloom,std::min(.12f,gfxBloom),blackout);
         post.end(Vec4(1.0f, 1.0f, 1.0f, aerial?1.f:1.0f-lowHealthDesat()), Vec3(0.02f, 0.02f, 0.03f), aerial?.20f:gfxVignette, gameTime, aerial?1.f:gfxExposure);
         glViewport(0, 0, width, height);
         glEnable(GL_DEPTH_TEST);
@@ -498,7 +504,7 @@ void Game::drawSky(const Vec3& fwd) {
     skyShader.set1i("uTonemap", postEnabled && gfxQuality > 0 ? 0 : 1);
     skyShader.set1f("uNight", skyNight);
     skyShader.set1f("uKingdom",mapIndex==cookieLandMapId()?1.f:christmasOn()&&christmas.stage==CHRISTMAS_KINGDOM?clampf((cameraPos().z-CHRISTMAS_HOUSE_BACK_Z+18.f)/45.f,0,1):0.f);
-    skyShader.set1f("uBlackout",std::max(rocketRiotBlackoutBlend(), infectionDarkness()));
+    skyShader.set1f("uBlackout",worldBlackoutBlend());
     skyShader.set1i("uThermal",sceneThermalActive()?1:0);
     skyShader.set1i("uClassic",dust2Active()?1:0);
     skyShader.set1i("uClassicSky",0);
@@ -744,14 +750,13 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     drawDroppedMags();      // viewmodel.cpp
 
     sceneShader.set1i("uUseTex", 0);
-    const bool infectionBlackout = infectionOn() && pvpm.infection.event == INFECTION_BLACKOUT;
-    const float lampBlackout = infectionBlackout ? .85f : rocketRiotBlackoutBlend();
+    const float lampGain = infectionOn() ? infectionLightingForLocal().mapLampGain : 1-worldBlackoutBlend();
     for (auto& l : lamps) {
         if(length2(l.color)<.000001f)continue;
         if(huntOn()){bool own=false;for(const auto& item:huntWorld.items)if(item.lamp>=0&&item.lamp<(int)lamps.size()&& &lamps[item.lamp]==&l){own=true;break;}if(own)continue;}
         Mat4 m = Mat4::translation(l.pos) * Mat4::scaling(Vec3(0.22f, 0.13f, 0.22f));
         sceneShader.setMat4("uModel", m);
-        sceneShader.set3f("uBaseColor", Vec3(2.7f, 2.05f, 1.15f)*lerpf(1.f,.01f,lampBlackout));
+        sceneShader.set3f("uBaseColor", Vec3(2.7f, 2.05f, 1.15f)*lerpf(.01f,1.f,lampGain));
         cubeMesh.draw();
     }
 
@@ -761,9 +766,9 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     coopTacticsDrawWorld();
 
     // fake lights: additive pools / cones / halos / beams built by the level (night and indoor maps), unlit, no depth writes
-    if (glowMesh.indexCount && !sceneThermalActive() && lampBlackout<.999f) {
+    if (glowMesh.indexCount && !sceneThermalActive() && lampGain > .001f) {
         sceneShader.set1f("uEmissive", 1.0f);
-        sceneShader.set3f("uBaseColor", Vec3(1-lampBlackout));
+        sceneShader.set3f("uBaseColor", Vec3(lampGain));
         sceneShader.setMat4("uModel", Mat4());
         glEnable(GL_BLEND);
         glBlendFunc(GL_ONE, GL_ONE);
@@ -1037,9 +1042,8 @@ void Game::drawHUD(const Mat4& vp) {
             const Vec3 marker(p.rx, p.ry + 1.6f, p.rz);
             const bool infectionVisible = infectionOn() && match && match->alive && p.alive &&
                 length2(marker-cameraPos()) < infectionSight()*infectionSight() && lineOfSight(cameraPos(), marker);
-            if (infectionOn() && !infectionVisible) continue;
+            if (infectionOn() && (!infectionVisible || !mate)) continue;
             if (!infectionVisible && !pvpWorldMarkerVisible(pvpHud,mate,p.alive&&(!match||match->alive),!pvpOn()||(match&&match->present)))continue;
-            if (infectionVisible && !mate && (match->id != pvpm.infection.first || hudTeam != INFECTION_SURVIVOR)) continue;
             float sx = 0, sy = 0;
             bool vis = false;
             projectToScreen(vp, Vec3(p.rx, p.ry + 2.02f, p.rz), sx, sy, vis);

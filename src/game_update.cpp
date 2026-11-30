@@ -945,7 +945,10 @@ void Game::updateLocomotion(float dt) {
 }
 
 void Game::updateWeapons(float dt) {
-    if (infectionOn()) infectionFieldInput();
+    if (infectionOn()) {
+        if (pressed['F'] && state == ST_PLAY && !infectionInfected(pvpLocalId())) toggleFlashlight();
+        infectionFieldInput();
+    }
     if(christmasOn()&&!christmasSanta()){
         const auto* cp=christmas.find(pvpLocalId());
         const bool usable=cp&&cp->connected&&cp->status==CHRISTMAS_ALIVE&&cp->cookieGun>0&&
@@ -1138,7 +1141,7 @@ void Game::updateWeapons(float dt) {
     updateRevive(dt);                                              // C15: hold F near a downed teammate (eats the F press)
     waveSupportInput();
     { extern void shopUpdate(Game&, float); shopUpdate(*this, dt); }   // zombie shop (shop.cpp): wall buys / mystery box / pack-a-punch on E
-    if (pressed['F'] && state == ST_PLAY && !trainCanUseControl(pvpLocalId())) toggleFlashlight();      // flashlight (F, not rebindable; works on every map)
+    if (!infectionOn() && pressed['F'] && state == ST_PLAY && !trainCanUseControl(pvpLocalId())) toggleFlashlight();      // flashlight (F, not rebindable; works on every map)
 
     WeaponState& cw = weapons[curWeapon];     // may have changed through switchWeapon
     const WeaponDef& cdef = WEAPONS[curWeapon];
@@ -3058,7 +3061,9 @@ void Game::updateTimers(float dt) {
     player.damageFlash = std::max(0.0f, player.damageFlash - dt * 1.7f);
     vmFlash = std::max(0.0f, vmFlash - dt);
     muzzleLightT = std::max(0.0f, muzzleLightT - dt);
-    flashLevel += ((flashOn ? 1.0f : 0.0f) - flashLevel) * std::min(1.0f, dt * 22.0f);       // flashlight fades in / out in ~0.1 s
+    const float flashTarget = infectionOn() ? infectionFlashlightTarget(dt) : (flashOn ? 1.f : 0.f);
+    if (infectionOn() && infectionFlashlight.outage > 0) flashLevel = 0;
+    else flashLevel += (flashTarget-flashLevel)*std::min(1.f,dt*22.f);
     hitmarker = std::max(0.0f, hitmarker - dt);
     bannerTimer = std::max(0.0f, bannerTimer - dt);
     hudFxUpdate(dt);        // hud_fx.cpp: damage numbers, kill feed, banners, low-health, heartbeat
@@ -3134,8 +3139,9 @@ void Game::updatePointLights() {
     pointCount = 0;
     static const bool unlimited=getenv("MW4_NOLIGHTCAPS")!=nullptr;
     const int caps[]={2,4,6,12};
-    const bool infectionBlackout = infectionOn() && pvpm.infection.event == INFECTION_BLACKOUT;
-    const float blackout = infectionBlackout ? .85f : rocketRiotBlackoutBlend();
+    const bool infection = infectionOn(), infected = infectionInfected(pvpLocalId());
+    const bool infectionBlackout = infection && pvpm.infection.event == INFECTION_BLACKOUT;
+    const float blackout = infected ? (infectionBlackout ? .85f : 0.f) : worldBlackoutBlend();
     const int budget=unlimited?12:blackout>0?std::max(4,caps[clampInt(gfxQuality,0,3)]):caps[clampInt(gfxQuality,0,3)];
     auto add = [&](const Vec3& p, const Vec3& c, float radius) {
         if (pointCount >= budget) return;
@@ -3148,7 +3154,7 @@ void Game::updatePointLights() {
         pointColor[i * 3 + 1] = c.y;
         pointColor[i * 3 + 2] = c.z;
     };
-    if (infectionOn()) {
+    if (infection) {
         const Vec3 eye = cameraPos();
         int count;
         const auto* routes = infectionRoutes(mapIndex, count);
@@ -3164,7 +3170,11 @@ void Game::updatePointLights() {
             const float d = length2(routes[i].light-eye);
             if (d < dist && lineOfSight(eye,routes[i].light)) { nearest = i; dist = d; }
         }
-        if (nearest >= 0) add(routes[nearest].light, Vec3(1.18f,.72f,.26f) * (infectionBlackout ? .50f : .90f), 5.f);
+        if (nearest >= 0) {
+            const float gain = infected ? (infectionBlackout ? .50f : .90f) :
+                (infectionBlackout ? .18f : .28f)*infectionEmergencyLamp(pvpm.t,nearest);
+            add(routes[nearest].light,Vec3(1.18f,.72f,.26f)*gain,infected ? 5.f : 3.4f);
+        }
     }
     // During blackout the static power is out. Reserve the small light budget
     // for nearby visible blasts, even on the day map's cheapest preset. Rank
@@ -3207,6 +3217,7 @@ void Game::updatePointLights() {
         Vec3 cp = cameraPos();
         int free = std::min(pointLimit, budget) - pointCount;
         if (free > 0 && !lamps.empty()) {
+            const float gain = infection ? infectionLightingForLocal().mapLampGain : 1-blackout;
             std::vector<std::pair<float, int>> byDist;
             byDist.reserve(lamps.size());
             for (size_t i = 0; i < lamps.size(); i++) if(length2(lamps[i].color)>.000001f)byDist.push_back({length2(lamps[i].pos - cp), (int)i});
@@ -3215,7 +3226,7 @@ void Game::updatePointLights() {
             for (int k = 0; k < take; k++) {
                 int i = byDist[k].second;
                 float flicker = 0.90f + 0.10f * std::sin(gameTime * 5.0f + (float)i * 2.7f);
-                add(lamps[i].pos, lamps[i].color * (flicker * lampGain * (1-blackout)), lampRadius);
+                add(lamps[i].pos,lamps[i].color*(flicker*lampGain*gain),lampRadius);
             }
         }
     }

@@ -12,6 +12,40 @@ const InfectionConfig& infectionConfig() {
     return config;
 }
 
+InfectionLighting infectionLighting(bool infected, bool blackout) {
+    const auto& config = infectionConfig();
+    if (infected) {
+        const float sight = config.infectedSight * (blackout ? .8f : 1.f);
+        return {blackout ? .8f : .63f, sight, .92f/sight, blackout ? .15f : 1.f};
+    }
+    return {1.f, config.survivorSight, 1.85f/config.survivorSight, 0.f};
+}
+
+float infectionEmergencyLamp(float clock, int site) {
+    const float age = std::fmod(std::max(0.f,clock) + site*3.17f, 12.f);
+    const float dip = smoothstepf(8.35f,8.52f,age) * (1.f-smoothstepf(8.79f,9.08f,age));
+    return 1.f - .48f*dip;
+}
+
+float InfectionFlashlight::advance(bool switchedOn, float dt, unsigned seed) {
+    const float recovery = std::min(dt,outage);
+    outage -= recovery;
+    if (!switchedOn || outage > 0) return 0;
+
+    const unsigned sequence = seed + cycle*0x9e3779b9u;
+    const float limit = lerpf(24.f,38.f,hashf(sequence));
+    used += dt-recovery;
+    if (used >= limit) {
+        outage = lerpf(1.5f,2.5f,hashf(sequence+1));
+        used = 0;
+        ++cycle;
+        return 0;
+    }
+    const float warning = clampf(1-(limit-used)/.7f,0,1);
+    const float pulse = std::cos(2*PI*warning);
+    return .22f + .78f*pulse*pulse;
+}
+
 bool infectionMapSupported(int map) {
     if (map < 0 || map >= mapDefCount()) return false;
     const std::string_view key = mapDef(map).key;

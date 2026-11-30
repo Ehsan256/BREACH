@@ -383,7 +383,8 @@ void main() {
     }
     if(uSpotI>0.0) {
         vec3 delta=uSpotPos-vWorld;float distanceToLight=length(delta);vec3 L=delta/max(distanceToLight,.001);
-        float cone=smoothstep(.84,.955,dot(-L,uSpotDir));
+        float cd=dot(-L,uSpotDir);
+        float cone=uSpotRange>0.0 ? smoothstep(.966,.994,cd) : smoothstep(.84,.955,cd);
         float attenuation=clamp(1.6-distanceToLight/28.0,0.0,1.0)/(1.0+.045*distanceToLight*distanceToLight);
         if(uSpotRange>0.0) attenuation *= 1.0-smoothstep(uSpotRange*.68,uSpotRange,distanceToLight);
         color+=pbrBrdf(base,metal,rough,N,V,L)*vec3(1,.93,.78)*(PBR_PI*4.2*cone*attenuation*uSpotI);
