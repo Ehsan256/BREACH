@@ -1,4 +1,6 @@
 #include "game.h"
+#include "extraction_assets.h"
+#include "extraction_animation.h"
 #include "models.h"
 #include "gfx_perf.h"
 #include "hunt_props.h"
@@ -111,7 +113,7 @@ void Game::netPushLocal() {
     if (!net.active()) return;
     // Riot's doubled sprint exceeds the normal extrapolation cap. Keep the
     // exception local to the active event and retain bounded packet-loss motion.
-    for(auto& peer:net.players())peer.motion.maximumSpeed=rocketRiotEventActive(RIOT_EVENT_SPEED_DEMON)?24.f:15.f;
+    for(auto& peer:net.players())peer.motion.maximumSpeed=(rocketRiotEventActive(RIOT_EVENT_SPEED_DEMON)||(infectionOn()&&pvpm.infection.event==INFECTION_DOUBLE_SPEED))?24.f:15.f;
     net.localArmory=[this](int weapon) {
         int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);
         armory::WeaponConfig c;c.weapon=w;
@@ -630,7 +632,8 @@ void Game::drawNetPlayers() {
         const auto* infectionActor = infectionOn() ? pvpm.find(p.id) : nullptr;
         if (infectionOn() && (!infectionActor || !infectionActor->connected)) continue;
         const bool infected = infectionInfected(p.id);
-        tmp.zombie = infected;
+        tmp.zombie = infected;tmp.creature=-1;tmp.scale=1;
+        if(infected){tmp.creature=infectionClassDef(infectionActor->infection.kind).creature;tmp.netId=100000+p.id;}
         if (infected) {
             tmp.zKind = p.id == pvpm.infection.first ? ZK_SHAMBLER : ZK_RUNNER;
             tmp.operatorId = tmp.operatorWeapon = -1;
@@ -673,7 +676,7 @@ void Game::drawNetPlayers() {
                     lineOfSight(cameraPos(),source) ? 0.f : .68f);
             }
             tmp.presentation.flags &= WP_SPRINT | WP_CROUCH | WP_MELEE;
-            tmp.swingT = striking ? .5f * (1 - infectionClawPose(progress,.57f)) : 0;
+            tmp.swingT = striking ? .5f * (1 - infectionClawPose(progress,.57f,infectionActor->infection.kind)) : 0;
             if (striking) tmp.animSwMax = .5f;
             tmp.muzzleFlash = 0;
         }
@@ -745,6 +748,18 @@ void Game::drawNetPlayers() {
                 lineOfSight(cameraPos(),source) ? 0.f : .65f);
         }
         if(!actorView.visible(tmp))continue;
+        if(infectionOn()&&length2(tmp.pos-cameraPos())>std::pow(infectionDrawDistance()+4,2))continue;
+        if(infected&&tmp.creature>=0){
+            const auto& form=infectionClassDef(infectionActor->infection.kind);
+            const bool striking=p.alive&&(p.presentation.flags&WP_MELEE);
+            const bool spit=p.alive&&pvpm.t-infectionActor->infection.spitAt<.65f;
+            const float progress=spit?clampf(.6f+(pvpm.t-infectionActor->infection.spitAt)/.65f*.4f,0,1):p.presentation.actionU/1000.f;
+            const float contact=spit?.6f:form.windup/form.duration;
+            tmp.atkKind=spit?3:striking?1:0;tmp.tele=(striking||spit)&&progress<contact?progress/contact:0;
+            tmp.atkT=tmp.tele>0?.1f:0;tmp.exRecover=(striking||spit)&&progress>=contact?(1-progress)*.65f:0;tmp.exRecoverMax=.65f;
+            extractionAnimate(tmp,frameTime);
+            if(extractionDrawImported(tmp,gameTime,sceneShader,false))continue;
+        }
         EnemyLook look = enemyLookFor(0, tmp.seed);
         if(worldWarOn())worldWarLook(look,p.team);else applySkinLook(look, p.skin);        // models.cpp: gear / boots / gloves / skin tone from the operator skin
         if(tmp.juggernautArmor||infected)look=enemyLookForEnemy(tmp);

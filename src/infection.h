@@ -1,9 +1,20 @@
 #pragma once
 
 #include "math.h"
+#include <vector>
 
 constexpr int INFECTION_SURVIVOR = 0;
 constexpr int INFECTION_INFECTED = 1;
+enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_CLASS_COUNT };
+constexpr int INFECTION_POISON_WEAPON=-24;
+struct InfectionClassDef { const char* name; float health,speed,damage,cooldown,windup,duration; int creature; };
+const InfectionClassDef& infectionClassDef(int kind);
+float infectionCullDistance(bool infected);
+struct InfectionSpit {
+    int id=0,owner=0,life=0; Vec3 pos,velocity;
+    float born=0,impact=-1,nextTick=0;
+};
+
 enum InfectionPhase { INFECTION_WAITING, INFECTION_PREPARING, INFECTION_ACTIVE, INFECTION_FINISHED };
 enum InfectionEvent { INFECTION_NO_EVENT, INFECTION_SUPPLY_DROP, INFECTION_DOUBLE_SPEED, INFECTION_BLACKOUT, INFECTION_DOUBLE_POINTS };
 
@@ -50,9 +61,11 @@ struct InfectionRoute {
 };
 const InfectionRoute* infectionRoutes(int map, int& count);
 int infectionNearestRoute(int map, const Vec3& pos);
-float infectionClawPose(float swingProgress, float contactPose);
+float infectionClawPose(float swingProgress, float contactPose, int kind=INFECTION_RUNNER);
 
 struct InfectionPlayer {
+    int kind=INFECTION_RUNNER,selected=INFECTION_RUNNER,spitRequest=0;
+    float nextSpit=0,spitAt=-10;
     float survived = 0, infectedTime = 0, nextStrike = 0;
     int infections = 0, supplies = 0;
     bool wasFirst = false, wasLast = false;
@@ -61,6 +74,7 @@ struct InfectionPlayer {
 };
 
 struct InfectionRound {
+    std::vector<InfectionSpit> spit; int spitSerial=0; float snapshotClock=0;
     int phase = INFECTION_WAITING, first = -1, last = -1, playersAtStart = 0;
     int conversion = 0, convertedId = -1, event = INFECTION_NO_EVENT;
     int eventSerial = 0, supplySite = -1;

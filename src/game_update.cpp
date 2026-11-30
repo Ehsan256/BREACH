@@ -12,6 +12,7 @@ int fieldWeaponHit(int,int,const std::vector<int>&,int,float,float);
 #include <cstring>
 #include <algorithm>
 #include <string>
+void infectionNativeProbe(Game&,float);
 void airstrikeNativeProbe(Game&,float);
 void thermalNativeProbe(Game&,float);
 void evolutionChaosNativeProbe(Game&,float);
@@ -327,6 +328,7 @@ void Game::update(float dt) {
     pveUpdate(dt);
     playerRecoveryUpdate(dt);
     if(demo)pvpNativeProbe(*this,dt);
+    if(demo)infectionNativeProbe(*this,dt);
     if(demo)deagleNativeProbe(*this,dt);
     if(demo)classicAkNativeProbe(*this,dt);
     if(demo)operatorHandsNativeProbe(*this,dt);
@@ -428,6 +430,7 @@ void Game::update(float dt) {
         return;
     }
     if (state == ST_DEAD) {
+        if(infectionOn()&&!deadPause&&pressed['C']){infectionPreference=(infectionPreference+1)%INFECTION_CLASS_COUNT;infectionClassRetry=0;}
         player.deathTimer += dt;
         if(gameMode==MODE_EXTRACTION) { aiming=false;adsLatch=false;updateAds(dt);fovNow=currentFov(); }
         if(gameMode!=MODE_EXTRACTION) {
@@ -947,7 +950,7 @@ void Game::updateLocomotion(float dt) {
 void Game::updateWeapons(float dt) {
     if (infectionOn()) {
         if (pressed['F'] && state == ST_PLAY && !infectionInfected(pvpLocalId())) toggleFlashlight();
-        infectionFieldInput();
+        infectionClassInput();infectionFieldInput();
     }
     if(christmasOn()&&!christmasSanta()){
         const auto* cp=christmas.find(pvpLocalId());
@@ -1008,7 +1011,7 @@ void Game::updateWeapons(float dt) {
             if (mousePressed[0] || actPressed(ACT_KNIFE)) melee();
             if (meleeTimer > 0) {
                 meleeTimer = std::max(0.f, meleeTimer - dt);
-                if (!meleeStruck && meleeDur - meleeTimer >= infectionConfig().clawWindup) {
+                if (!meleeStruck && meleeDur - meleeTimer >= infectionLocalClass().windup) {
                     meleeStruck = true;
                     audio.play(SND_KNIFE, .55f, 0, .82f);
                     meleeStrike();
@@ -1899,11 +1902,11 @@ void Game::melee() {
     const int stage0 = katana0 ? clampInt(katanaChain, 0, 2) : 3;
     meleeStage = stage0;
     const bool claw = infectionInfected(pvpLocalId());
-    meleeDur = claw ? infectionConfig().clawDuration : (katana0 && stage0 > 0) ? .34f : .50f;
+    meleeDur = claw ? infectionLocalClass().duration : (katana0 && stage0 > 0) ? .34f : .50f;
     meleeTimer = meleeDur;
 
     meleeStruck = false;
-    if (infectionInfected(pvpLocalId())) infectionAttackAt = gameTime + infectionConfig().meleeCooldown;
+    if (infectionInfected(pvpLocalId())) infectionAttackAt = gameTime + infectionLocalClass().cooldown;
     {   // B21: lunge + aim assist. A target inside a 10 degree cone pulls the swing onto it and the player steps toward it.
         // Reach, damage and timings are untouched (katana numbers stay): the step just brings the target into the existing reach.
         const float reach0 = katana0 ? (stage0 == 1 ? 3.9f : 3.3f) : 2.7f;

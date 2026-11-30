@@ -135,6 +135,7 @@ void Game::sceneUploadFrame() {
     const Vec3 stageSun=lerp(sunColor,Vec3(1.15f,.82f,.39f),honey),stageAmbient=lerp(ambient,Vec3(.24f,.19f,.105f),honey),stageFog=lerp(fogColor,Vec3(.34f,.23f,.095f),honey);
     const Vec3 worldAmbient = infectionOn() ? g_vegetationFrame.ambient :
         lerp(stageAmbient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout);
+    S.set1f("uFogMax",infectionOn()?1.f:.88f);
     S.set1i("uPhysicalMaterial",0);
     S.set1i("uLegacyShading",getenv("MW4_OLDPBR")?1:0);
     S.set1i("uAntiTile",gfxQuality>0&&!getenv("MW4_NOTILING")?1:0);
@@ -152,7 +153,7 @@ void Game::sceneUploadFrame() {
         S.set3f("uFogColor", infectionOn() ? g_vegetationFrame.fogColor : lerp(stageFog,Vec3(.002f,.0035f,.006f),blackout));
         S.set1f("uFogDensity", infectionOn() ? g_vegetationFrame.fogDensity : lerpf(waveEncounterFog(),.0042f,honey));
         S.setMat4("uShadowVP", shadowVP);
-        S.set1i("uShadowOn", (shadow.tex && !noSun) ? 1 : 0);
+        S.set1i("uShadowOn", (shadow.tex && !noSun && (!infectionOn()||infectionDrawDistance()>100)) ? 1 : 0);
         S.set1f("uShadowTexel", shadow.size > 0 ? 1.0f / (float)shadow.size : 1.0f / 1024.0f);
         S.set1f("uShadowSpan", shadowFitSpan);
         S.set1f("uShadowFit", shadowFitOn ? 1.0f : 0.0f);
@@ -235,7 +236,7 @@ void Game::render() {
         // the seated operator's ordinary camera/body position on the ground.
         camPos = aerial?gunshipCameraPos():cameraPos();
         fwd = aerial?gunshipCameraForward():cameraForward();
-        proj = Mat4::perspective(deg2rad(evoReplayActive()&&evoReplay.ready&&evoReplay.started?58.f:aerial?gunshipFov():fovNow), (float)width / height, aerial?.3f:.045f, christmasOn()?1450.f:aerial?800.f:400.f);
+        proj = Mat4::perspective(deg2rad(evoReplayActive()&&evoReplay.ready&&evoReplay.started?58.f:aerial?gunshipFov():fovNow), (float)width / height, aerial?.3f:.045f, christmasOn()?1450.f:aerial?800.f:infectionOn()?infectionDrawDistance():400.f);
     }
     Vec3 camUp(0, 1, 0);
     const float camRollNow = evoReplayActive()?0:player.camRoll + (state == ST_PLAY && !aerial && !freecam ? rpg::cameraRoll(player.launch) * g_set.fxScale : 0.0f);   // + RPG launch tumble
@@ -295,14 +296,14 @@ void Game::render() {
             cascadedShadowTile(i);shadowVP=g_vegetationFrame.cascades.matrices[i];
             g_vegetationFrame.shadowCascade=g_terrainFrame.shadowCascade=i;
             g_vegetationFrame.shadowVP=g_terrainFrame.shadowVP=shadowVP;g_shadowFrustum.set(shadowVP);
-            if(!(dbg&4))drawShadowCasters();
+            if(!(dbg&4)&&(!infectionOn()||infectionDrawDistance()>100))drawShadowCasters();
         }
         cascadedShadowEnd(width,height);
         shadowVP=singleVP;g_vegetationFrame.shadowVP=g_terrainFrame.shadowVP=singleVP;g_shadowFrustum.set(singleVP);
         g_vegetationFrame.shadowCascade=g_terrainFrame.shadowCascade=-1;
     } else {
         shadow.begin();
-        if (!(dbg & 4) && !noSun) drawShadowCasters();       // indoor maps have no sun: nothing to shadow
+        if (!(dbg & 4) && !noSun && (!infectionOn()||infectionDrawDistance()>100)) drawShadowCasters();       // indoor maps have no sun: nothing to shadow
         shadow.end(width, height);
     }
     gfxperf::passEnd(GP_SHADOW);
@@ -896,7 +897,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     sceneShader.set1i("uOperatorSurface", 0);
     sceneShader.set1f("uHeat",0.f);
     drawNetPlayers();
-    infectionDrawLighting();
+    infectionDrawLighting();infectionDrawSpit();
     juggernautDrawWorld();rocketRiotDrawWorld();knockoutDrawWorld();christmasDrawWorld();
     sceneShader.set1f("uHeat",0.f);
     pvpDrawDroneWorld();evoDogsDraw(sceneShader);evoDecoyDrawWorld();evolutionChaosDrawWorld();

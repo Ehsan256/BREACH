@@ -24,6 +24,7 @@ static void resetPvpLifeVitals(PvpPlayer& p) {
 const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "THE TRAIN", "THROWING KNIVES", "JUGGERNAUT RELAY", "ROCKET RIOT", "SHOTGUN KNOCKOUT", "CHRISTMAS NIGHTMARE", "INFECTION" };
 static const char* killMethodLabel(int weapon) {
     if(weapon==CHRISTMAS_COOKIE_WEAPON)return "COOKIE GUN";
+    if(weapon==INFECTION_POISON_WEAPON)return "TOXIC SPIT";
     if(weapon>=0&&weapon<WEAPON_COUNT)return WEAPON_SHORT[weapon];
     if(weapon==KNIFE_WEAPON)return "THROWN KNIFE";
     if(weapon==GUNSHIP_WEAPON)return "GUNSHIP";
@@ -72,9 +73,9 @@ void pvpRegisterRules(int mapIndex, const PvpRules& r) {
     if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&mapIndex!=poolMapId())c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP) | (1u << PVP_KNIVES);
     if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&!c.ffa.empty())c.modeMask|=1u<<PVP_JUGGERNAUT;
     else c.modeMask&=~(1u<<PVP_JUGGERNAUT);
-    // Cookie Land is the campaign realm offered as an Evolution arena. Do
+    // Cookie Land is the campaign realm offered for Evolution and Infection. Do
     // not synthesize bomb sites, team objectives or Christmas stage rules.
-    if(mapIndex==cookieLandMapId())c.modeMask&=1u<<PVP_EVOLUTION;
+    if(mapIndex==cookieLandMapId())c.modeMask&=(1u<<PVP_EVOLUTION)|(1u<<PVP_INFECTION);
     rulesTable()[mapIndex] = c;
 }
 void pvpClearRules(int mapIndex) { rulesTable().erase(mapIndex); }
@@ -227,7 +228,7 @@ bool PvpMatch::start(const PvpRules& r, int m) {
     evolutionGunsPerRotation=pvpEvolutionGunCount(evolutionGunsPerRotation);
     evolutionSeed=m==PVP_EVOLUTION?pvpEvolutionNextSeed(evolutionSeed):0;
     std::vector<PvpPlayer> keep;     // players survive a restart, stats do not
-    for (auto& p : pl) if (p.present) { PvpPlayer q; q.id = p.id; q.team = p.team; q.name = p.name; keep.push_back(q); }
+    for (auto& p : pl) if (p.present) { PvpPlayer q; q.id = p.id; q.team = p.team; q.name = p.name; q.infection.selected=p.infection.selected;keep.push_back(q); }
     rules = &r; mode = m; active = true; over = false; winnerTeam = winnerPlayer = -1;
     t = 0; timeLeft = m!=PVP_CASTEL && r.timeLimit[m] > 0 ? r.timeLimit[m] : 0;
     teamScore[0] = teamScore[1] = 0;
@@ -615,7 +616,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     p->alive = true; p->respawnAt = -1;
     p->teamwork.incoming.clear();
     ++p->life; ++p->vitalSeq; p->health=100; p->armor=0; p->lastDamage=99;
-    if (mode == PVP_INFECTION) { p->health = infectionHealth(id); p->infection.nextStrike = 0; }
+    if (mode == PVP_INFECTION) { p->infection.kind=p->infection.selected; p->health = infectionHealth(id); p->infection.nextStrike = 0; p->infection.nextSpit=0; }
     if(mode==PVP_EVOLUTION){p->evolution.combo=0;p->evolution.comboUntil=0;}
     p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=p->droneGrant=0;p->droneLife=0;p->droneUntil=0;p->droneTargets.clear();
     p->protectUntil = t + rules->protectTime;
@@ -727,7 +728,7 @@ void PvpMatch::apply(const PvpSnapshot& s) {
     // first); established rounds never reinterpret earned stages as new guns.
     if(sameEvolution&&evolutionSeed&&(s.evolutionSeed!=evolutionSeed||s.evolutionGunsPerRotation!=evolutionGunsPerRotation))return;
     epoch=s.epoch;
-    infection = s.infection;
+    infection = s.infection;infection.snapshotClock=s.t;
     evolutionSeed=s.evolutionSeed;
     evolutionGunsPerRotation=s.evolutionGunsPerRotation;
     mode = clampInt(s.mode, 0, PVP_COUNT - 1);
@@ -1152,7 +1153,7 @@ void Game::pvpUpdate(float dt) {
             if(pvpm.epoch>0&&newest.epoch>pvpm.epoch)pvpStart(newest.mode);
             if(newest.seq>pvpSeenSnapshot){
                 pvpSeenSnapshot=newest.seq;pvpm.apply(newest);net.pvpEpoch=pvpm.epoch;
-                for(auto& q:pvpm.pl)if(auto* np=net.findById(q.id)){if(q.id==me&&q.team!=net.myTeam()&&!juggernautOn()&&!christmasOn())msPendingLocalRespawn=true;net.applyPvpTeam(q.id,q.team);np->alive=q.alive;if(q.id!=me)np->pvpLife=q.life;if(np->name!="PLAYER")q.name=np->name;}
+                for(auto& q:pvpm.pl)if(auto* np=net.findById(q.id)){if(q.id==me&&q.team!=net.myTeam()&&!juggernautOn()&&!christmasOn()&&!infectionOn())msPendingLocalRespawn=true;net.applyPvpTeam(q.id,q.team);np->alive=q.alive;if(q.id!=me)np->pvpLife=q.life;if(np->name!="PLAYER")q.name=np->name;}
             }
         }
         // Death is persistent host state, not a one-shot notification. If the
@@ -1244,7 +1245,7 @@ void Game::pvpUpdate(float dt) {
         std::vector<PvpRespawn> rs = pvpm.tick(dt, los);
         if (infectionOn()) {
             for (const auto& p : pvpm.pl) if (p.present) net.applyPvpTeam(p.id, p.team);
-            infectionFieldUpdate();
+            infectionClassUpdate(dt);infectionFieldUpdate();
             infectionSupplyUpdate();
         }
         for (auto& r : rs) {
@@ -1287,7 +1288,7 @@ void Game::pvpUpdate(float dt) {
         });
         pvpSyncT -= dt;
         if (net.active() && (pvpSyncT <= 0 || flagChanged || (pvpm.over && !pvpLastEnd))) {
-            pvpSyncT=.25f;auto snap=pvpm.snapshot();snap.seq=++pvpSnapshotSeq;snap.map=mapIndex;
+            pvpSyncT=infectionOn()&&!pvpm.infection.spit.empty()?.10f:.25f;auto snap=pvpm.snapshot();snap.seq=++pvpSnapshotSeq;snap.map=mapIndex;
             net.sendPvp(pvpEncodeState(snap),flagChanged||(pvpm.over&&!pvpLastEnd));
         }
         for (auto& e : pvpm.events) {
@@ -1316,7 +1317,7 @@ void Game::pvpUpdate(float dt) {
             if(pvpm.epoch>0&&s.epoch>pvpm.epoch){pvpStart(s.mode);}
             if((pvpm.epoch==0 || s.epoch==pvpm.epoch) && s.seq>pvpSeenSnapshot) {
                 pvpSeenSnapshot=s.seq;pvpm.apply(s);net.pvpEpoch=pvpm.epoch;
-                for(auto& q:pvpm.pl)if(auto* np=net.findById(q.id)){if(q.id==me&&q.team!=net.myTeam()&&!juggernautOn()&&!christmasOn())msPendingLocalRespawn=true;net.applyPvpTeam(q.id,q.team);np->alive=q.alive;if(q.id!=me)np->pvpLife=q.life;if(np->name!="PLAYER")q.name=np->name;}
+                for(auto& q:pvpm.pl)if(auto* np=net.findById(q.id)){if(q.id==me&&q.team!=net.myTeam()&&!juggernautOn()&&!christmasOn()&&!infectionOn())msPendingLocalRespawn=true;net.applyPvpTeam(q.id,q.team);np->alive=q.alive;if(q.id!=me)np->pvpLife=q.life;if(np->name!="PLAYER")q.name=np->name;}
             }
         }
         else if (!authority && pvpDecodeSpawn(ln.c_str(), id, sp, pr,&ep,&life)) {
@@ -1368,7 +1369,7 @@ void Game::pvpUpdate(float dt) {
     }
     // Spawn assignments are applied before health messages, even when UDP reordered them.
     if(state==ST_DEAD&&pvpLocalMayRespawn())respawnPlayer();
-    if (infectionOn()) infectionPresentation();
+    if (infectionOn()) { if(!authority)infectionClassUpdate(dt); infectionPresentation(); }
     if(!authority)for(auto& ln:net.evPvp) {
         if(ln.rfind("CX ",0)==0){int ep=0;sscanf(ln.c_str(),"CX %d",&ep);if(ep>pvpm.epoch){if(pendingEpoch.size()<96)pendingEpoch.push_back(ln);}else christmasRead(ln);continue;}
         if(ln.rfind("KD ",0)==0||ln.rfind("ER ",0)==0||ln.rfind("ED ",0)==0||ln.rfind("EC ",0)==0||ln.rfind("REVT ",0)==0||ln.rfind("KO ",0)==0||ln.rfind("EVR ",0)==0) {

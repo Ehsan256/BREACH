@@ -1207,6 +1207,19 @@ private:
     void thermalInput();
     // PvP modes (pvp.cpp / pvp.h): inert unless the current map registered PvpRules and pvpStart() succeeded
     PvpMatch pvpm;
+    const InfectionClassDef& infectionLocalClass() const;
+    float infectionDrawDistance() const;
+    void infectionClassInput();
+    void infectionClassUpdate(float dt);
+    bool infectionChooseClass(int id,int epoch,int life,int kind);
+    bool infectionLaunchSpit(int id,int epoch,int life,int request);
+    void infectionDrawSpit();
+    int infectionPreference=0,infectionClassEpoch=0,infectionSpitRequest=0;
+    float infectionClassRetry=0,infectionSpitPredict=0;
+    bool infectionApplyingPoison=false;
+    friend int runInfectionExpansionTests(Game&);
+    friend int runInfectionExpansionNetTests(Game&);
+    friend void infectionNativeProbe(Game&,float);
     bool infectionOn() const { return pvpOn() && pvpm.mode == PVP_INFECTION; }
     bool infectionInfected(int id) const;
     bool infectionCanFight() const;
@@ -1430,7 +1443,7 @@ private:
     std::map<int,int> evolutionStagesSeen;
     float evolutionFinalistT=0, evolutionVictoryT=0;
     std::string evolutionFinalistName;
-    void pvpSyncVitals(int id,bool feedback=false,const Vec3& source=Vec3(),float impact=0,bool head=false);
+    void pvpSyncVitals(int id,bool feedback=false,const Vec3& source=Vec3(),float impact=0,bool head=false,bool reliable=true);
     bool pvpReadVitals(const char* line);
     void pvpTickVitals(float dt);
     void pvpApplyVitals(float health,float armor,bool feedback,const Vec3& source);

@@ -19,7 +19,7 @@ param(
 # 14 passive actors and follows a deterministic camera orbit; it is not a LAN
 # match or a frame-pacing guarantee on other hardware.
 $ErrorActionPreference='Stop'
-if(!$Maps.Count -or @($Maps|Where-Object {$_ -lt 0 -or $_ -gt 26}).Count){throw 'Provide one or more valid map IDs from0 through26.'}
+if(!$Maps.Count -or @($Maps|Where-Object {$_ -lt 0 -or $_ -gt 31}).Count){throw 'Provide one or more valid map IDs from 0 through 31.'}
 if($Arguments -match '(?i)--(?:shot|frames|bench)(?:\s|$)'){throw 'Screenshot/frame overrides are incompatible with wall-clock benchmarks.'}
 $resolved=(Resolve-Path -LiteralPath $Build).Path
 $buildRoot=if(Test-Path -LiteralPath $resolved -PathType Container){$resolved}else{Split-Path -Parent $resolved}
@@ -137,7 +137,7 @@ finally {
 }
 $lines=if(Test-Path -LiteralPath $resultLog){@(Get-Content -LiteralPath $resultLog)}else{@()}
 $number='[0-9]+(?:\.[0-9]+)?'
-$pattern='^bench: map=(?<Map>\d+)\s+(?<Name>.*?)\s+q=(?<Quality>\d+) scale=(?<Scale>'+ $number +') (?<Width>\d+)x(?<Height>\d+) avg (?<AverageMs>'+ $number +') ms \((?<FPS>'+ $number +') fps\) p95 (?<P95Ms>'+ $number +') p99 (?<P99Ms>'+ $number +') worst (?<WorstMs>'+ $number +') \| draws (?<Draws>\d+) tris (?<TrianglesK>\d+)K \| gpu (?<GpuMs>'+ $number +') ms \[shadow (?<ShadowMs>'+ $number +') world (?<WorldMs>'+ $number +') enemy (?<EnemyMs>'+ $number +') sky (?<SkyMs>'+ $number +') fx (?<FxMs>'+ $number +') vm (?<ViewmodelMs>'+ $number +') post (?<PostMs>'+ $number +')\]'
+$pattern='^bench: map=(?<Map>\d+)\s+(?<Name>.*?)\s+q=(?<Quality>\d+) scale=(?<Scale>'+ $number +') (?<Width>\d+)x(?<Height>\d+) avg (?<AverageMs>'+ $number +') ms \((?<FPS>'+ $number +') fps\) p95 (?<P95Ms>'+ $number +') p99 (?<P99Ms>'+ $number +') worst (?<WorstMs>'+ $number +') \| draws (?<Draws>\d+) tris (?<TrianglesK>\d+)K \| gpu (?<GpuMs>'+ $number +') ms \[shadow (?<ShadowMs>'+ $number +') world (?<WorldMs>'+ $number +') enemy (?<EnemyMs>'+ $number +') sky (?<SkyMs>'+ $number +') fx (?<FxMs>'+ $number +') vm (?<ViewmodelMs>'+ $number +') post (?<PostMs>'+ $number +')(?: depth [0-9.]+ ao [0-9.]+)?\]'
 $results=@(foreach($line in $lines){
     if($line -match $pattern){
         $row=[ordered]@{Map=[int]$Matches.Map;Name=$Matches.Name.Trim();Quality=[int]$Matches.Quality;Width=[int]$Matches.Width;Height=[int]$Matches.Height;Draws=[int]$Matches.Draws;TrianglesK=[int]$Matches.TrianglesK}
