@@ -9,7 +9,8 @@
 void infectionNativeProbe(Game& g,float){
     const char* value=std::getenv("MW4_INFECTION_FORMS");if(!value||!g.demo)return;
     static int map=-1;static Vec3 origin;const bool benchmark=benchActive();
-    const bool survivor=std::string_view(value)=="survivor";
+    const std::string_view view(value);
+    const bool survivor=view!="infected" && view!="attack";
     if(map!=g.mapIndex||!g.infectionOn()){
         map=g.mapIndex;g.pvpStop();g.net.leave();if(!g.net.host(0,false,map,"OBSERVER"))return;
         g.net.setPassword("CAPTURE_"+std::to_string(GetTickCount64()));
@@ -36,5 +37,11 @@ void infectionNativeProbe(Game& g,float){
         peer->presentation.flags=0;peer->presentation.actionU=0;
         if(std::string_view(value)=="attack"){peer->presentation.flags=WP_MELEE;peer->presentation.actionU=int(std::fmod(g.gameTime*.8f,1.f)*1000);}
     }
+    if(view=="nightvision") {auto* p=g.pvpm.find(g.pvpLocalId());p->infection.visionUsed=1;p->infection.visionUntil=g.pvpm.t+2;g.pvpAppliedLife=p->life;}
+    if(view=="flares") {
+        auto* p=g.pvpm.find(g.pvpLocalId());p->infection.flaresUsed=3;
+        for(int i=0;i<3;++i) {auto& f=p->infection.flares[i];f.born=g.pvpm.t-1;f.flight=.7f;f.start=origin+Vec3(0,1.2f,0);f.end=origin+Vec3((i-1)*2.f,.1f,-3);f.arc=.4f;}
+    }
+    if(view=="picker") {g.state=ST_PAUSE;g.mu.pausePage=1;g.mu.operatorChoosing=g.mu.infectedChoosing=true;g.mu.operatorChoice=1;}
     if(!benchmark&&g.frameNo==g.shotFrame-1)logLine("[infection-render] PASS real scene, three infected forms, health %.0f",g.player.health);
 }

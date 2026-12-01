@@ -2,6 +2,8 @@
 
 #include "math.h"
 #include <vector>
+#include <array>
+#include <algorithm>
 
 constexpr int INFECTION_SURVIVOR = 0;
 constexpr int INFECTION_INFECTED = 1;
@@ -82,7 +84,23 @@ InfectionArenaCue infectionArenaCue(int map, float elapsed);
 bool infectionSurgeAllowed(float now, float duration, float nextReveal, float revealUntil, int players);
 float infectionClawPose(float swingProgress, float contactPose, int kind=INFECTION_RUNNER);
 
+struct InfectionFlare {
+    Vec3 start, end;
+    float born = 0, flight = 0, arc = 0;
+    Vec3 position(float now) const {
+        const float u = clampf((now-born)/std::max(.001f,flight),0,1);
+        return lerp(start,end,u)+Vec3(0,arc*4*u*(1-u),0);
+    }
+};
+constexpr int INFECTION_FLARES = 3;
+constexpr float INFECTION_VISION_SECONDS = 3.f;
+constexpr float INFECTION_SPIT_RECHARGE = 4.f;
+inline float infectionStaminaMultiplier(int kind) { return kind == INFECTION_RUNNER ? 1.f/1.3f : 1.f; }
+
 struct InfectionPlayer {
+    int flaresUsed = 0, visionUsed = 0, gearRequest = 0;
+    float visionUntil = 0, gearReady = 0;
+    std::array<InfectionFlare,INFECTION_FLARES> flares{};
     int kind=INFECTION_RUNNER,selected=INFECTION_RUNNER,spitRequest=0;
     float nextSpit=0,spitAt=-10;
     float survived = 0, infectedTime = 0, nextStrike = 0;

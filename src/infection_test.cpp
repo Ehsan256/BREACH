@@ -141,33 +141,7 @@ int runInfectionTests(Game& game) {
     game.infectionField.rescueEnabled=true;
     game.pvpm.timeLeft=40;
     game.infectionWorldUpdate();
-    int rescueCount;
-    const auto* rescueRoutes=infectionRoutes(game.mapIndex,rescueCount);
-    const int rescueSite=game.infectionField.rescueSite;
-    if (rescueSite<0 || rescueSite>=rescueCount) check("rescue selects a live arena extraction site",false);
-    else {
-        const int id=game.pvpm.infection.last;
-        auto* finalist=game.pvpm.find(id);
-        const auto pad=rescueRoutes[rescueSite].approach[1];
-        if(id==game.pvpLocalId()) game.player.pos=pad;
-        finalist->pos=pad;
-        const bool called=game.infectionWorldAction(id,finalist->life,'U',0,0,0);
-        game.pvpm.t+=config.rescueWait+.05f;
-        game.infectionWorldUpdate();
-        if(id==game.pvpLocalId()) game.player.pos=pad+Vec3(5,0,0);
-        finalist->pos=pad+Vec3(5,0,0);
-        game.pvpm.t+=1;
-        game.infectionWorldUpdate();
-        const bool interrupted=game.infectionField.boardingSince==0 && !game.pvpm.over;
-        if(id==game.pvpLocalId()) game.player.pos=pad;
-        finalist->pos=pad;
-        game.infectionWorldUpdate();
-        game.pvpm.t+=config.rescueBoard+.05f;
-        game.infectionWorldUpdate();
-        check("optional rescue waits for uninterrupted boarding and resolves a Survivor win",
-            called && interrupted && game.pvpm.over && game.pvpm.winnerTeam==INFECTION_SURVIVOR &&
-            game.pvpm.infection.outcome==INFECTION_OUTCOME_RESCUED);
-    }
+    check("legacy rescue settings cannot enable a third win condition",!game.pvpm.over && game.infectionField.rescueSite<0);
     game.infectionWorldStop();
     game.pvpm.active=false;
     for (int count = 2; count <= 8; ++count) {
@@ -230,7 +204,9 @@ int runInfectionTests(Game& game) {
     for (int i = 1; i <= 4; ++i) disconnect.addPlayer(i, 0, "Player");
     disconnect.tick(config.preparation, los);
     disconnect.removePlayer(disconnect.infection.first);
-    check("disconnecting the sole infected resolves the round", disconnect.over && disconnect.winnerTeam == INFECTION_SURVIVOR);
+    check("disconnecting the sole infected does not bypass the round timer", !disconnect.over);
+    disconnect.tick(disconnect.timeLeft,los);
+    check("remaining humans win when the timer expires",disconnect.over && disconnect.winnerTeam==INFECTION_SURVIVOR);
 
     for (int seats = 2; seats <= 8; ++seats) {
         PvpMatch horde;
@@ -238,30 +214,17 @@ int runInfectionTests(Game& game) {
         for (int id=1; id<=seats; ++id) horde.addPlayer(id,0,"Player");
         horde.tick(config.preparation,los);
         const int hunter = horde.infection.first, defender = hunter==1 ? 2 : 1;
-        const int budget = infectionReinforcementBudget(seats,INFECTION_BALANCED);
-        bool correct = horde.infection.tickets == budget;
-        const float delay = config.lobbies[seats-2].openingRespawn;
-        for (int i=0; i<budget; ++i) {
-            horde.find(hunter)->protectUntil = 0;
-            correct &= horde.kill(defender,hunter,false,0).credited && horde.infection.tickets==budget-i-1 &&
-                !horde.kill(defender,hunter,false,0).valid;
-            correct &= horde.tick(delay*.5f,los).empty() && !horde.over && !horde.find(hunter)->alive;
-            correct &= horde.tick(delay,los).size()==1 && horde.find(hunter)->alive;
+        bool correct=true;
+        const float delay=config.lobbies[seats-2].openingRespawn;
+        for(int i=0;i<20;++i) {
+            horde.find(hunter)->protectUntil=0;
+            correct &= horde.kill(defender,hunter,false,0).credited && !horde.over && !horde.kill(defender,hunter,false,0).valid;
+            correct &= horde.tick(delay*.5f,los).empty() && !horde.find(hunter)->alive;
+            correct &= horde.tick(delay,los).size()==1 && horde.find(hunter)->alive && !horde.over;
         }
-        const int late = seats+1;
-        if (seats < 8) {
-            horde.addPlayer(late,0,"Late");
-            correct &= horde.spawnNow(late,los).spawn.index<0 && !horde.find(late)->alive;
-        }
-        horde.find(hunter)->protectUntil = 0;
-        correct &= horde.kill(defender,hunter,false,0).credited && horde.over && horde.timeLeft>0 &&
-            horde.winnerTeam==INFECTION_SURVIVOR && horde.infection.outcome==INFECTION_OUTCOME_EXHAUSTED &&
-            horde.find(defender)->infection.ammoGrants==budget+1 && horde.tick(5,los).empty();
-        check("each lobby size spends exactly its shared reserves and awards an early Survivor victory",correct);
+        if(seats<8) {horde.addPlayer(seats+1,0,"Late");correct &= horde.spawnNow(seats+1,los).spawn.index>=0;}
+        check("every lobby size respawns beyond the old ticket limit and admits late infected",correct);
     }
-    check("host presets adjust the starting reinforcement pool without making it infinite",
-        infectionReinforcementBudget(4,INFECTION_SURVIVOR_FAVORED)==4 &&
-        infectionReinforcementBudget(4,INFECTION_HORDE_FAVORED)==8);
     PvpRules entranceRules=rules;
     entranceRules.team[1].push_back({{-25,0,-30},0});
     PvpMatch entranceMatch;
@@ -275,9 +238,9 @@ int runInfectionTests(Game& game) {
     const auto choices=entranceMatch.infectionEntrances(reinforced,los);
     entranceMatch.find(reinforced)->infection.entrance=2;
     const auto deployed=entranceMatch.tick(3,los);
-    check("a paid reinforcer can choose a distinct covered entrance without spending again",
+    check("an infected respawn can choose a distinct covered entrance",
         choices.size()==2 && deployed.size()==1 && deployed[0].spawn.safe &&
-        length2(deployed[0].spawn.spawn.pos-choices[1].pos)<.01f && entranceMatch.infection.tickets==1);
+        length2(deployed[0].spawn.spawn.pos-choices[1].pos)<.01f && entranceMatch.infection.ticketsUsed==1);
     PvpMatch crowded;
     crowded.start(rules,PVP_INFECTION);
     for (int id=1; id<=8; ++id) crowded.addPlayer(id,0,"Player");
@@ -295,7 +258,7 @@ int runInfectionTests(Game& game) {
     check("an eight-player snapshot with tactical positions fits bounded UDP packets",
         !tacticalPackets.empty() && std::all_of(tacticalPackets.begin(),tacticalPackets.end(),[](const auto& p){return p.size()<1000;}) &&
         pvpDecodeState(maxWire.c_str(),crowdedWire) && crowdedWire.pl.size()==8 &&
-        crowdedWire.infection.tickets==14 && crowdedWire.pl.back().infection.deviceUntil>crowded.t);
+        crowdedWire.infection.tickets==0 && crowdedWire.pl.back().infection.deviceUntil>crowded.t);
 
     PvpMatch events;
     events.start(rules, PVP_INFECTION);

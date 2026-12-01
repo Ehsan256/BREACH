@@ -435,7 +435,6 @@ void Game::update(float dt) {
         return;
     }
     if (state == ST_DEAD) {
-        if(infectionOn()&&!deadPause&&pressed['C']){infectionPreference=(infectionPreference+1)%INFECTION_CLASS_COUNT;infectionClassRetry=0;}
         player.deathTimer += dt;
         if(gameMode==MODE_EXTRACTION) { aiming=false;adsLatch=false;updateAds(dt);fovNow=currentFov(); }
         if(gameMode!=MODE_EXTRACTION) {
@@ -627,7 +626,7 @@ void Game::updatePlayer(float dt) {
     if(christmasOn())player.stamina=1;
     else if(matchApplied.staminaNone()){player.stamina=0;player.staminaDelay=1.f;}
     else if(matchApplied.staminaInfinite())player.stamina=1;
-    const float staminaScale=matchApplied.staminaScale();
+    const float staminaScale=matchApplied.staminaScale() * (infectionInfected(pvpLocalId()) ? infectionStaminaMultiplier(pvpm.find(pvpLocalId())->infection.kind) : 1.f);
     const float slideCost=std::min(1.f,.12f*staminaScale);
     if(!slideAllowed||flatSpeed<2.6f)player.slideT=0;
     const bool canBufferSlide=slideAllowed&&iz>.1f&&!aiming&&!matchApplied.staminaNone();
@@ -1081,7 +1080,8 @@ void Game::updateWeapons(float dt) {
     const WeaponDef& def = WEAPONS[curWeapon];
     // The Evolution launcher stage must remain playable after missed shots.
     // Replenish reserve only: the chamber, reload animation and fire rate stay real.
-    if(rocketArenaOn())w.reserve=32;
+    if(infectionOn() && !infectionInfected(pvpLocalId()))w.reserve=weaponMaxReserve(w,curWeapon);
+    else if(rocketArenaOn())w.reserve=32;
     else if(pvpEvolutionOn()&&def.kind==2)w.reserve=weaponMaxReserve(w,curWeapon);
 
     if (!vm.dbgInit) {      // debug hooks: MW4_RELOADT=0..1 freezes the reload at that fraction, MW4_VMDBG=nofire,sprint
@@ -3224,16 +3224,21 @@ void Game::updatePointLights() {
             if (length2(source-eye)<19.f*19.f && lineOfSight(eye,source))
                 add(source,Vec3(3.4f,2.85f,1.72f),11.f);
         }
-        const InfectionPlayer* flare = nullptr;
-        float flareDistance = 18.f*18.f;
-        for (const auto& p : pvpm.pl) {
-            const auto& device = p.infection;
-            if (!p.present || device.device != INFECTION_DEVICE_FLARE || device.deviceUntil <= pvpm.t) continue;
-            const Vec3 at = device.devicePos+Vec3(0,.55f,0);
-            const float distance = length2(at-eye);
-            if (distance < flareDistance && lineOfSight(eye,at)) { flare = &device; flareDistance = distance; }
+        // A bounded set of nearby flares; distant ones never consume light slots.
+        std::vector<std::pair<float,const InfectionFlare*>> flares;
+        for(const auto& p:pvpm.pl)for(int i=0;i<p.infection.flaresUsed;++i) {
+            const auto& f=p.infection.flares[i];const Vec3 at=f.position(pvpm.t)+Vec3(0,.35f,0);
+            const float d=length2(at-eye);
+            if(f.born+f.flight+infectionConfig().flareDuration>pvpm.t && d<18.f*18.f)flares.push_back({d,&f});
         }
-        if (flare) add(flare->devicePos+Vec3(0,.55f,0),Vec3(2.9f,.96f,.37f)*clampf(flare->deviceUntil-pvpm.t,0,1),6.5f);
+        std::sort(flares.begin(),flares.end(),[](const auto& a,const auto& b){return a.first<b.first;});
+        int flareLights=0;
+        for(const auto& entry:flares) {
+            const auto& f=*entry.second;const Vec3 at=f.position(pvpm.t)+Vec3(0,.35f,0);
+            if(!lineOfSight(eye,at))continue;
+            add(at,Vec3(2.9f,.96f,.37f)*clampf(f.born+f.flight+infectionConfig().flareDuration-pvpm.t,0,1),6.5f);
+            if(++flareLights==3)break;
+        }
         int nearest = -1;
         float dist = 12.f*12.f;
         for (int i = 0; i < count; ++i) {
