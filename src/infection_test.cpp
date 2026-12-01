@@ -55,10 +55,6 @@ int runInfectionTests(Game& game) {
     const float restoredUse = flashlight.used;
     check("keeping the beam off pauses the failure interval",
         flashlight.advance(false,20.f,flashSeed) == 0 && flashlight.used == restoredUse);
-    flashlight.outage=2;
-    check("one tap shortens an outage and the second tap cannot restart it",
-        flashlight.tap() && !flashlight.tap() && flashlight.advance(true,.1f,flashSeed)==0 &&
-        flashlight.advance(true,.1f,flashSeed)==1 && config.wideFlashlightRange<config.flashlightRange);
     check("Hunt Surge cannot overlap a duel pulse and is available after it",
         !infectionSurgeAllowed(51,13,60,43,2) && !infectionSurgeAllowed(61,13,80,63,2) &&
         infectionSurgeAllowed(63,13,80,63,2) && infectionSurgeAllowed(51,13,60,43,3));

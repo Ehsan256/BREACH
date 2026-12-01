@@ -64,14 +64,16 @@ static int clampI(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v
 
 std::string lobbyEncodeBody(const LobbyInfo& i) {
     char head[200];
+    const int maxPlayers=clampI(i.maxPlayers,1,LOBBY_MAX_PLAYERS);
+    const int players=clampI(i.players,0,maxPlayers);
     snprintf(head, sizeof(head), "%d %d %d %d %d %d %d %d %d %d %d %d %d", LOBBY_FMT, i.proto, clampI(i.flags, 0, 7), clampI(i.mode, 0, LM_COUNT - 1),
              clampI(i.diff, 0, 9), clampI(i.state, 0, LS_COUNT - 1), clampI(i.wave, 0, 9999), clampI(i.timeLeft, -1, 86400),
-             clampI(i.scoreA, 0, 99999999), clampI(i.scoreB, 0, 99999999), clampI(i.players, 0, LOBBY_MAX_PLAYERS),
-             clampI(i.maxPlayers, 1, LOBBY_MAX_PLAYERS), clampI(i.mapId, 0, 999));
+             clampI(i.scoreA, 0, 99999999), clampI(i.scoreB, 0, 99999999), players,maxPlayers,clampI(i.mapId, 0, 999));
     std::string s = head;
-    s += "|" + lobbyCleanText(i.mapName, 31) + "|" + lobbyCleanText(i.name, 24);
+    const std::string name=lobbyCleanText(i.name,24);
+    s += "|" + lobbyCleanText(i.mapName, 31) + "|" + (name.empty()?"BREACH LOBBY":name);
     int room = LOBBY_MAX_BYTES - 16 - (int)s.size();   // "LI <10 digit token> " precedes the body
-    for (size_t k = 0; k < i.names.size() && k < (size_t)LOBBY_MAX_PLAYERS; k++) {
+    for (size_t k = 0; k < i.names.size() && k < (size_t)players; k++) {
         std::string n = lobbyCleanText(i.names[k], 15);
         if ((int)n.size() + 1 > room) break;           // size cap: drop the names that no longer fit (the count stays correct)
         s += "|" + n;
@@ -196,13 +198,13 @@ std::vector<LobbyHost> LobbyList::sorted(double now) const {
     std::vector<LobbyHost> v;
     for (auto& h : hosts) {
         if (!h.haveInfo && now - h.firstSeen < LOBBY_LEGACY_DELAY) continue;   // an info packet is probably on its way
-        bool dup = false;   // one host answering from several addresses (127.0.0.1 + LAN IP, several adapters) is listed once: the lowest ping wins
-        if (h.haveInfo)
-            for (auto& o : hosts) {
-                if (&o == &h || !o.haveInfo || o.port != h.port || o.info.name != h.info.name || o.info.mapId != h.info.mapId || o.info.names != h.info.names) continue;
-                int po = o.ping < 0 ? 1 << 30 : o.ping, ph = h.ping < 0 ? 1 << 30 : h.ping;
-                if (po < ph || (po == ph && &o < &h)) dup = true;
-            }
+        // Two different PCs can advertise the same default name and roster.
+        // Only fold the local loopback copy.
+        const bool dup=h.haveInfo && h.ip=="127.0.0.1" && std::any_of(hosts.begin(),hosts.end(),[&](const LobbyHost& other){
+            return other.ip!="127.0.0.1" && other.haveInfo && other.port==h.port && other.info.proto==h.info.proto &&
+                other.info.mode==h.info.mode && other.info.name==h.info.name && other.info.mapId==h.info.mapId &&
+                other.info.names==h.info.names;
+        });
         if (!dup) v.push_back(h);
     }
     std::stable_sort(v.begin(), v.end(), [](const LobbyHost& a, const LobbyHost& b) {
@@ -233,13 +235,17 @@ bool LobbyBrowser::open(int port) {
     u_long nb = 1; ioctlsocket(s, FIONBIO, &nb);
     m_sock = s; m_port = port; m_next = 0; m_seq = 0;
     memset(m_tok, 0, sizeof(m_tok)); memset(m_at, 0, sizeof(m_at));
-    m_targets.clear();
-    netBroadcastTargets(port, m_targets);
-    sockaddr_in b{}; b.sin_family = AF_INET; b.sin_port = htons((u_short)port);
+    list.clear();
+    refreshNow();
+    return true;
+}
+
+void LobbyBrowser::refreshNow() {
+    m_next=0;
+    netBroadcastTargets(m_port,m_targets,m_lanAddresses);
+    sockaddr_in b{}; b.sin_family = AF_INET; b.sin_port = htons((u_short)m_port);
     b.sin_addr.s_addr = inet_addr("255.255.255.255"); m_targets.push_back(b);
     b.sin_addr.s_addr = inet_addr("127.0.0.1"); m_targets.push_back(b);
-    list.clear();
-    return true;
 }
 
 void LobbyBrowser::close() {
@@ -258,10 +264,12 @@ void LobbyBrowser::update(double now) {
             sendto(m_sock, q.c_str(), (int)q.size(), 0, (const sockaddr*)&t, sizeof(t));
             sendto(m_sock, d.c_str(), (int)d.size(), 0, (const sockaddr*)&t, sizeof(t));
         }
+        netSendDiscoveryMulticast(m_sock,m_port,m_lanAddresses,q);
     }
     for (int guard = 0; guard < 256; guard++) {
         char buf[1024]; sockaddr_in from{}; int fl = sizeof(from);
         int n = recvfrom(m_sock, buf, sizeof(buf) - 1, 0, (sockaddr*)&from, &fl);
+        if (n<0 && WSAGetLastError()==WSAEMSGSIZE) continue;
         if (n <= 0) break;
         buf[n] = 0;
         char ipb[32];
@@ -282,13 +290,12 @@ void LobbyBrowser::update(double now) {
 }
 
 // ------------------------------------------------------------------ host side: keep the advertised info current
-void Game::lobbyHostSync() {
+void Game::lobbyHostSync(bool force) {
     if (!net.isHost()) return;
     if(state==ST_MENU)pvpBotCount=std::min(pvpBotCount,matchset::botCap(matchApplied.maxPlayers,msHumanCount()));
-    static double last = -10;
     double now = lobbyClock();
-    if (now - last < 0.4) return;
-    last = now;
+    if (!force && now<lobbyNextAdvertise) return;
+    lobbyNextAdvertise=now+.4;
     LobbyInfo i;
     const bool pvpOn = pvpm.active;
     const bool zombie = gameMode == MODE_ZOMBIE;
@@ -523,7 +530,7 @@ void Game::lobbyDraw() {
         float y = listTop + 30 * us;
         hud.centered(fontSmall, cx, y+24*us, .72f*us, white, "NO MATCHES FOUND YET");
         hud.centered(fontSmall, cx, y+72*us, .52f*us, dim, "Ask a friend to choose Multiplayer > Host match on the same network.");
-        hud.centered(fontSmall, cx, y+104*us, .52f*us, dim, "Lobbies appear here automatically. You can also enter their address below.");
+        hud.centered(fontSmall, cx, y+104*us, .52f*us, dim, "For direct join, enter the LAN address shown next to Deploy on the host's screen.");
         hud.centered(fontSmall, cx, y+158*us, .46f*us, amber, "Still empty? Check that BREACH is allowed through the host's firewall (UDP 25900).");
     }
     for (int k = 0; k < vis && lobbyScroll + k < (int)rows.size(); k++) {

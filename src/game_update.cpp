@@ -958,12 +958,7 @@ void Game::updateLocomotion(float dt) {
 
 void Game::updateWeapons(float dt) {
     if (infectionOn()) {
-        if (pressed['F'] && state == ST_PLAY && !infectionInfected(pvpLocalId())) {
-            if (keys[VK_SHIFT]) {
-                infectionWideLight=!infectionWideLight;
-                addFeed(infectionWideLight?"FLASHLIGHT / WIDE BEAM":"FLASHLIGHT / FOCUSED BEAM",{.8f,.87f,.8f});
-            } else if (!infectionTapLight()) toggleFlashlight();
-        }
+        if (pressed['F'] && state == ST_PLAY && !infectionInfected(pvpLocalId())) toggleFlashlight();
         infectionClassInput();
         infectionFieldInput();
         if (infectionBraced()) {

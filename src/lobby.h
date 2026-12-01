@@ -66,7 +66,7 @@ struct LobbyList {
 
 double lobbyClock();                                                                 // monotonic seconds
 
-// Probe socket: broadcasts "LQ" (+ the old "DISC") every LOBBY_REFRESH seconds to every adapter's broadcast address and 127.0.0.1.
+// Probe socket: queries each LAN through broadcast and multicast, with loopback for same-PC play.
 class LobbyBrowser {
 public:
     LobbyList list;
@@ -74,7 +74,7 @@ public:
     void close();
     bool isOpen() const { return m_sock != INVALID_SOCKET; }
     void update(double now);
-    void refreshNow() { list.clear(); m_next = 0; }
+    void refreshNow();
     int port() const { return m_port; }
     int sent() const { return m_seq; }
 private:
@@ -85,6 +85,7 @@ private:
     unsigned m_tok[16] = {};
     double m_at[16] = {};
     std::vector<sockaddr_in> m_targets;
+    std::vector<in_addr> m_lanAddresses;
 };
 
 int runLobbyTests();   // headless: Breach.exe --lobbytest --mute (also a suite of --alltests); logs [lobbytest] lines, returns failures

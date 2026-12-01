@@ -6,9 +6,9 @@ The lobby waits for two connected humans. The ten-second preparation period give
 
 Survivors use a compatible primary and sidearm from the existing loadout or receive the M4A1 and G22 defaults. The primary starts with four spare magazines and the sidearm starts with five. Infected forms use the Hunter, Spitter, or Brute models and animations from Extraction. Use the fire button or existing melee binding to claw.
 
-Survivors play under the full Arena Chaos blackout from deployment through the end of the round. Ordinary map lamps and baked lamp glow switch off. Fog limits readable detail to about 9.5 m. The arenas have fog, hidden enemy nameplates, and no falling snow. Gunfire briefly lights nearby surfaces, and dim amber markers guide players toward key doorways and crossings. Restored sectors have steady light. The random Blackout event dims backup lights further.
+Survivors play under the full Arena Chaos blackout from deployment through the end of the round. Infection disables thermal vision for both teams. Ordinary map lamps and baked lamp glow switch off. Fog limits readable detail to about 9.5 m. The arenas have fog, hidden enemy nameplates, and no falling snow. Gunfire briefly lights nearby surfaces, and dim amber markers guide players toward key doorways and crossings. Restored sectors have steady light. The random Blackout event dims backup lights further.
 
-Press **F** during preparation or the hunt to light a narrow area up to 7.5 m away. The beam aims slightly downward to catch floors, stairs, and nearby cover. It also exposes you to Infected who can see it within 32 m. During the hunt, after 24–38 seconds of cumulative use, the beam flickers and drops out for 1.5–2.5 seconds. It comes back on automatically if the switch is still on. Survivors hear their heartbeat when an Infected player comes close with a clear line of sight. Claw attacks wind up for 0.36 seconds, with a short directional rasp and reduced movement speed.
+Press **F** during preparation or the hunt to toggle the flashlight. Its beam is strongest near you and aims slightly downward to catch floors, stairs, and cover. It also exposes you to Infected who can see it within 32 m. During the hunt, after 24–38 seconds of cumulative use, the beam flickers and drops out for 1.5–2.5 seconds. It comes back on automatically if the switch is still on. Survivors hear their heartbeat when an Infected player comes close with a clear line of sight. Claw wind-up depends on the Infected form and has a short directional rasp and reduced movement speed.
 
 Ammo and health sit on named routes with two traversable approaches. Each arena has at least three ammo routes. Room and corner names are visible in the Infection status panel.
 
@@ -45,7 +45,6 @@ Survivors still have one distraction bottle on their grenade binding. Breakers s
 
 ## Tactics and arena events
 
-- During a flashlight fault, tap **F** to bring the beam back early with an audible click, or wait for quiet recovery. **Shift+F** swaps between the focused 7.5 m beam and a wide 4.5 m beam.
 - Glass, carpet, and metal change how far footsteps carry. The score falls quiet after a visible close encounter and returns gradually. Moving Infected cast silhouettes at powered lights where a nearby wall catches the shadow.
 - Tap **V** to radio a sector to the Survivor team. Aim at a teammate holding the same weapon and hold **Shift+V** to donate one full spare magazine. The donor pays the ammunition cost.
 - During preparation, press **E** at an open shutter to hang the team's single can alarm. The first crossing rattles it. In combat, hold **E** at an open shutter to brace it. While bracing, you stay in place and keep both hands on the shutter. Three claw hits force it open for the rest of the round.
@@ -98,13 +97,14 @@ Third-person Infected share the existing Extraction character pipeline. Their fi
 
 ## LAN and rendering changes
 
-Protocol 64 combines class selection, poison, and multipart snapshots with the tactics, reinforcement, and Christmas stage updates. All participants need the updated executable and engine; earlier protocol versions are rejected by the handshake.
+Protocol 65 identifies the combined Infection snapshot layout. All participants need this build. Hosts on the older protocol still appear in the Join list with a version mismatch.
 
 - PvP snapshots over 900 bytes are split into at most eight bounded packets. The receiver authenticates the host address, expires incomplete assemblies, validates the reconstructed state, and never applies partial snapshots. A Windows oversized-datagram error discards that datagram without abandoning the rest of the receive queue.
 - Periodic Infection health refreshes use replaceable unreliable messages. Damage, spawn, and conversion events remain reliable. This avoids filling the reliable resend queue with obsolete idle health refreshes.
 - Infection team conversions no longer also request a generic team-switch respawn. Infection retains ownership of life numbers and respawn timing.
 - Hunt Surge uses the same 24 m/s network extrapolation ceiling as the fast Rocket Riot event.
-- The dark survivor view culls geometry beyond fully opaque fog and skips directional shadow draws when its sunlight is suppressed. Other modes retain their fog behavior. External and embedded shaders use the same short survivor flashlight range.
+- The dark Survivor view limits rendering beyond fully opaque fog and skips directional shadow draws when its sunlight is suppressed. The flashlight uses the original soft cone and falloff in both external and embedded shaders. Press **F** to switch it on or off. Faults still clear automatically.
+- Join uses broadcast and local multicast across active IPv4 adapters. On the host's Multiplayer screen, the Deploy row shows the LAN address for direct joining over UDP 25900.
 - The three added maps use existing authored spawn points for supply caches. Train scenery follows the shared match clock; falling off the train causes an authoritative death and infected respawn.
 
 `--infection-expansion-test` exercises classes, poison damage and cover, map spawn/cache geometry, and bounded packet reassembly. `--infection-expansion-nettest` uses four actual loopback UDP participants, including packet loss and duplication. `tools/capture-infection.ps1` renders the forms in the real maps; these scripted captures are visual checks, not multiplayer playtests. `MW4_INFECTION_FULL_DRAW=1` in a demo is an A/B benchmark reference that retains the original 400-metre draw distance and directional shadow submissions.

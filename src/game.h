@@ -1264,13 +1264,12 @@ private:
     bool infectionListening() const;
     float infectionLungeCooldown() const;
     void infectionReinforcementInput();
-    bool infectionTapLight();
     int infectionStepSound(const Vec3& feet, float& gain) const;
     float infectionArenaMask(const Vec3& feet) const;
     float infectionMusicPressure();
     InfectionField infectionField;
     InfectionGearTransfer infectionTransfer;
-    std::unordered_map<int,std::array<float,3>> infectionActionReady;
+    std::unordered_map<int,std::array<float,2>> infectionActionReady;
     std::unordered_map<int,float> infectionDoorHitReady;
     std::unordered_map<int,int> infectionTransferRequests, infectionRadioRequests;
     std::unordered_map<int,std::pair<int,int>> infectionTransferReceipts;
@@ -1281,7 +1280,7 @@ private:
     int infectionLocalTransferSequence=0, infectionRadioSequence=0;
     int infectionDoorMap=-1, infectionOpenDoor=0;
     std::array<int,2> infectionDoorColliders{{-1,-1}};
-    bool infectionWideLight=false, infectionLunge=false;
+    bool infectionLunge=false;
     float infectionBraceInputAt=0, infectionEHold=0, infectionAttackCharge=0;
     float infectionLastVisibleThreat=-100.f;
     bool infectionWasThreatened=false;
@@ -2083,7 +2082,8 @@ private:
     void  lobbyFrame(float dt);
     void  lobbyDraw();
     void  lobbyJoin(const std::string& ip, int port);
-    void  lobbyHostSync();
+    double lobbyNextAdvertise=0;
+    void  lobbyHostSync(bool force=false);
     void  cycleOptic();                   // B
     void  toggleSuppressor();             // N
     void  toggleGrip();                   // H

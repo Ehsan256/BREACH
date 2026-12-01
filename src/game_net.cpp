@@ -146,7 +146,6 @@ void Game::netPushLocal() {
             (meleeTimer>0?WP_MELEE:0)|(vm.inspectT>0?WP_INSPECT:0)|(ws.switchTimer>0?WP_EQUIP:0)|(ws.cooldown>0?WP_FIRE:0)|(player.launch.active?WP_LAUNCHED:0);
         if (infectionOn()) {
             if (infectionFlashlightIntensity() > .25f) pose.flags |= WP_FLASHLIGHT;
-            if (infectionWideLight && (pose.flags & WP_FLASHLIGHT)) pose.flags |= WP_WIDE_LIGHT;
             if (infectionLunge && (pose.flags & WP_MELEE) && infectionInfected(pvpLocalId())) pose.flags |= WP_CLAW_LUNGE;
             if (player.slideT > 0) pose.flags |= WP_SLIDE;
             if (!infectionInfected(pvpLocalId())) {

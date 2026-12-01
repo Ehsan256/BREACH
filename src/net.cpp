@@ -7,6 +7,7 @@
 #include "pvp.h"
 
 #include <iphlpapi.h>
+#include <ws2tcpip.h>
 
 #include <cstdio>
 #include <algorithm>
@@ -411,14 +412,17 @@ bool Net::openSocket(int port, bool exclusive) {
     return true;
 }
 
-void netBroadcastTargets(int port, std::vector<sockaddr_in>& out) {
+static const char* const discoveryGroup = "239.255.77.4";
+
+void netBroadcastTargets(int port, std::vector<sockaddr_in>& out, std::vector<in_addr>& localAddresses) {
 
     // 255.255.255.255 often leaves through the wrong adapter (VPN, Hyper-V, WSL, Tailscale): also broadcast on the
     // directed broadcast address of every real IPv4 interface, computed from the adapter's own prefix length.
     out.clear();
+    localAddresses.clear();
     ULONG size = 16 * 1024;
     std::vector<unsigned char> buf(size);
-    ULONG flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
+    ULONG flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER | GAA_FLAG_INCLUDE_GATEWAYS;
     ULONG rc = GetAdaptersAddresses(AF_INET, flags, nullptr, (IP_ADAPTER_ADDRESSES*)buf.data(), &size);
     if (rc == ERROR_BUFFER_OVERFLOW) {
         buf.resize(size);
@@ -426,16 +430,26 @@ void netBroadcastTargets(int port, std::vector<sockaddr_in>& out) {
     }
     if (rc != NO_ERROR) return;
 
+    const auto addLocal = [&](in_addr addr, bool preferred) {
+        const bool duplicate=std::any_of(localAddresses.begin(),localAddresses.end(),[&](in_addr existing){
+            return addr.s_addr==existing.s_addr;
+        });
+        if (duplicate) return;
+        if (preferred) localAddresses.insert(localAddresses.begin(),addr);
+        else localAddresses.push_back(addr);
+    };
     for (IP_ADAPTER_ADDRESSES* a = (IP_ADAPTER_ADDRESSES*)buf.data(); a; a = a->Next) {
         if (a->OperStatus != IfOperStatusUp) continue;
         for (IP_ADAPTER_UNICAST_ADDRESS* u = a->FirstUnicastAddress; u; u = u->Next) {
             if (!u->Address.lpSockaddr || u->Address.lpSockaddr->sa_family != AF_INET) continue;
             unsigned int prefix = u->OnLinkPrefixLength;
             if (prefix < 8 || prefix > 30) continue;   // /32 point-to-point links (VPN, Tailscale) cannot broadcast
-            unsigned int ip = ntohl(((sockaddr_in*)u->Address.lpSockaddr)->sin_addr.s_addr);
+            const in_addr local=((sockaddr_in*)u->Address.lpSockaddr)->sin_addr;
+            unsigned int ip = ntohl(local.s_addr);
             unsigned int mask = 0xFFFFFFFFu << (32 - prefix);
             unsigned int bcast = (ip & mask) | ~mask;
-            if ((ip >> 24) == 127 || (ip >> 16) == 0xA9FE) continue;
+            if ((ip >> 24) == 127 || !ip) continue;
+            addLocal(local,a->FirstGatewayAddress && (ip>>16)!=0xA9FE);
             char txt[32];
             snprintf(txt, sizeof(txt), "%u.%u.%u.%u", (bcast >> 24) & 255, (bcast >> 16) & 255, (bcast >> 8) & 255, bcast & 255);
             sockaddr_in addr = mkAddr(txt, port);
@@ -452,6 +466,9 @@ void netBroadcastTargets(int port, std::vector<sockaddr_in>& out) {
                 for (char** p = he->h_addr_list; p && *p; p++) {
                     unsigned char* b = (unsigned char*)*p;
                     if (b[0] == 127 || (b[0] == 169 && b[1] == 254)) continue;
+                    in_addr local{};
+                    std::memcpy(&local,*p,sizeof(local));
+                    addLocal(local,false);
                     char ip[32];
                     snprintf(ip, sizeof(ip), "%d.%d.%d.255", b[0], b[1], b[2]);
                     out.push_back(mkAddr(ip, port));
@@ -461,15 +478,32 @@ void netBroadcastTargets(int port, std::vector<sockaddr_in>& out) {
     }
 }
 
+void netSendDiscoveryMulticast(SOCKET socket, int port, const std::vector<in_addr>& interfaces, const std::string& query) {
+    const auto destination=mkAddr(discoveryGroup,port);
+    const DWORD ttl=1;
+    if (setsockopt(socket,IPPROTO_IP,IP_MULTICAST_TTL,(const char*)&ttl,sizeof(ttl))!=0) return;
+    for (const auto& local : interfaces) {
+        if (setsockopt(socket,IPPROTO_IP,IP_MULTICAST_IF,(const char*)&local,sizeof(local))!=0) continue;
+        sendto(socket,query.data(),(int)query.size(),0,(const sockaddr*)&destination,sizeof(destination));
+    }
+}
+
+std::string Net::lanAddress() const {
+    if (!isHost() || m_lanAddresses.empty()) return {};
+    const char* address=inet_ntoa(m_lanAddresses.front());
+    return address?address:"";
+}
+
 void Net::setBroadcastPort(int port) {
     m_bcast = mkAddr("255.255.255.255", port);
-    netBroadcastTargets(port, m_bcastExtra);
+    netBroadcastTargets(port, m_bcastExtra,m_lanAddresses);
     logLine("net: discovery on %d subnet broadcast(s) + 255.255.255.255 (udp %d)", (int)m_bcastExtra.size(), port);
 }
 
 void Net::sendDiscovery(const std::string& s) {
     sendTo(m_bcast, s);
     for (auto& a : m_bcastExtra) sendTo(a, s);
+    netSendDiscoveryMulticast(m_sock,ntohs(m_bcast.sin_port),m_lanAddresses,s);
 }
 
 bool Net::host(int port, bool coop, int mapId, const std::string& name) {
@@ -479,6 +513,11 @@ bool Net::host(int port, bool coop, int mapId, const std::string& name) {
         m_status = NET_FAILED;
         m_statusText = "CANNOT HOST - PORT 25900 IN USE (ANOTHER HOST RUNNING?)";
         return false;
+    }
+    const auto group=mkAddr(discoveryGroup,port).sin_addr;
+    for (const auto& local : m_lanAddresses) {
+        ip_mreq membership{group,local};
+        setsockopt(m_sock,IPPROTO_IP,IP_ADD_MEMBERSHIP,(const char*)&membership,sizeof(membership));
     }
     m_role = NET_HOST;
     m_coop = coop;
@@ -747,6 +786,8 @@ void Net::leave() {
     m_handoff=NetHandoffState();handoffPromoted=handoffRetired=handoffChanged=false;handoffPayload.clear();handoffStatus.clear();
     m_resumeToken.clear();m_resumeKeys.clear();reconnectPending=false;m_reconnectStarted=m_reconnectNext=0;
     sessionStarted=sessionFresh=false;sessionRevision=0;m_sessionBody.clear();m_sessionJoined=-1;
+    m_lobbyBody.clear();
+    m_lanAddresses.clear();
     huntActive=false;huntMoveGate=nullptr;huntVisibility=nullptr;huntVoiceGate=nullptr;huntFilter=nullptr;evHunt.clear();
     m_localPresentation=WeaponPresentation();
     m_localArmory=armory::WeaponConfig();localArmory=nullptr;armoryGate=nullptr;

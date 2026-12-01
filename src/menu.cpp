@@ -303,7 +303,8 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_MATCHSET,"MATCH RULES",net.isHost()?"HOST CONTROLS":"VIEW HOST SETTINGS",KIND_BUTTON);
             if(gameMode==MODE_DEATHMATCH&&pvpSel!=PVP_HUNT)add(RID_BOTS,"BOTS",std::to_string(pvpBotCount),KIND_CHOICE,0,net.isHost());
             add(RID_LOBBYNAME, "LOBBY NAME", (lobbyName.empty() && !lobbyNameSel ? lobbyDefaultName(playerName) : lobbyName) + (lobbyNameSel && ((int)(gameTime * 2.0f) % 2) ? "_" : ""), KIND_TEXT, 0, netChoice == 1);
-            add(RID_DEPLOY, "DEPLOY", "", KIND_BUTTON);
+            const auto hostAddress=net.lanAddress();
+            add(RID_DEPLOY, "DEPLOY",hostAddress.empty()?"":"LAN "+hostAddress,KIND_BUTTON);
             add(RID_BACK, "BACK", "", KIND_BUTTON);
             break;
         }
@@ -346,16 +347,19 @@ void Game::menuSetRole(int role) {
     net.setLocalSkin(g_set.skin);
     netChoice = role;
     if(role==1&&net.isHost()) {
-        net.configureSession(mapIndex,(gameMode==MODE_ZOMBIE||gameMode==MODE_EXTRACTION)||netMode==0,gameMode==MODE_EXTRACTION?2:gameMode==MODE_ZOMBIE?1:0,gameMode,pvpSel,difficulty,pvpBotCount,false,matchApplied);
+        lobbyHostSync(true);
         return;
     }
     net.leave();
     if(net.preferredTeam()<0)net.setPreferredTeam(0);
     netAutoDeploy = false;
     if (role == 1) {
-        net.host(25900, (gameMode == MODE_ZOMBIE || gameMode == MODE_EXTRACTION) || netMode == 0, mapIndex, playerName);   // live in the menu: friends can already find us
-        net.setZombieMode(gameMode == MODE_EXTRACTION ? 2 : gameMode == MODE_ZOMBIE ? 1 : 0);
-        menuNotice = net.isHost()?"LOBBY OPEN ON UDP 25900 - SELECT DEPLOY OR PRESS F5":"COULD NOT HOST - UDP PORT 25900 IS BUSY";
+        const bool hosted=net.host(LOBBY_PORT,(gameMode==MODE_ZOMBIE || gameMode==MODE_EXTRACTION) || netMode==0,mapIndex,playerName);
+        if (hosted) {
+            lobbyHostSync(true);
+            const auto address=net.lanAddress();
+            menuNotice=address.empty()?"LAN LOBBY OPEN":"LAN LOBBY OPEN / JOIN AT "+address;
+        } else menuNotice=net.statusText();
         menuNoticeT = 6.0f;
     } else if (role == 2) {
         lobbyOpen();   // lobby.cpp: pick a host from the list; nothing is joined until the player selects one
