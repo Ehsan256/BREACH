@@ -123,6 +123,7 @@ void Game::infectionFieldAudio() {
     if (!active) return;
     infectionWorldAudio();
     for(const auto& p:pvpm.pl)if(infectionTakeScreamCue(p)) {
+        audio.stopClip(); // Interrupt the ambient/attack vocal already in flight.
         audio.play(SND_INFECTION_SCREAM,.95f,0,1.f);
         player.shake=std::max(player.shake,.10f);
     }
@@ -169,8 +170,11 @@ void Game::infectionFieldAudio() {
             const bool flare = bottle.device == INFECTION_DEVICE_FLARE;
             const float duration = flare ? infectionConfig().flareDuration : infectionConfig().howlDuration;
             if (bottle.deviceUntil - pvpm.t > duration-1.f && length2(eye-bottle.devicePos) < (flare ? 22.f*22.f : 40.f*40.f))
-                audio.playAt(flare?SND_ENERGY:SND_ZOMBIE_GROWL,bottle.devicePos,eye,right,flare?.34f:.8f,
-                    flare?1.25f:.74f,lineOfSight(eye,bottle.devicePos)?0.f:.6f);
+            {
+                if (flare) audio.playAt(SND_ENERGY,bottle.devicePos,eye,right,.34f,1.25f,
+                    lineOfSight(eye,bottle.devicePos)?0.f:.6f);
+                else infectionVoiceHowl(p.id);
+            }
         }
         if (!p.present || bottle.bottleAt <= 0 || pvpm.t < bottle.bottleAt ||
             std::find(infectionHeardBottles.begin(),infectionHeardBottles.end(),p.id)!=infectionHeardBottles.end()) continue;

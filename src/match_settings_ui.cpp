@@ -169,6 +169,9 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
         row(M_FF, K_TOGGLE, "FRIENDLY FIRE", onoff(d.friendlyFire), editable && pvp && (g.pvpOn()?g.pvpm.teamMode():!pvpIndividualMode(g.pvpSel)), editable ? "TEAM MODES ONLY" : lockWhy, d.friendlyFire != a.friendlyFire, false, d.friendlyFire);
         const bool infection=(g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_INFECTION;
         row(M_AMMO, K_TOGGLE, infection?"UNLIMITED RESERVES":"INFINITE AMMO", infection?"ALWAYS ON / RELOAD REQUIRED":onoff(d.infiniteAmmo), editable&&!infection, infection?"FIXED IN INFECTION":lockWhy, !infection&&d.infiniteAmmo != a.infiniteAmmo, false, infection||d.infiniteAmmo);
+        if (infection)
+            row(M_INFECTION_PRESET,K_CHOICE,"ZOMBIE RESPAWNS",std::to_string(d.infectionRespawns),editable,
+                "PER ZOMBIE / APPLIES NEXT ROUND",d.infectionRespawns != a.infectionRespawns);
         if ((g.pvpOn()?g.pvpm.mode:g.pvpSel) == PVP_CHRISTMAS)
             row(M_CHRISTMAS_STAGES,K_CHOICE,"CHRISTMAS STAGES",christmasStageSelectionName(d.christmasStageSelection),editable,
                 "APPLIES ON RESTART",d.christmasStageSelection != a.christmasStageSelection);
@@ -410,7 +413,7 @@ void Game::matchModalFrame(float dt) {
             break;
         }
         case M_EVO_GUNS: if(state==ST_MENU)d.evolutionGunsPerRotation=20+10*((((d.evolutionGunsPerRotation-20)/10+dir)%3+3)%3); break;
-        case M_INFECTION_PRESET: d.infectionPreset = cycle(d.infectionPreset,INFECTION_PRESET_COUNT); break;
+        case M_INFECTION_PRESET: d.infectionRespawns = cycle(d.infectionRespawns,INFECTION_MAX_RESPAWNS+1); break;
         case M_INFECTION_RESCUE: d.infectionRescue = !d.infectionRescue; break;
         case M_CHRISTMAS_STAGES: d.christmasStageSelection = cycle(d.christmasStageSelection+1,4)-1; break;
         case M_EVO_RECON: if(state==ST_MENU)d.evolutionDogs=!d.evolutionDogs; break;

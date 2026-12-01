@@ -623,13 +623,14 @@ void Game::updatePlayer(float dt) {
         !(huntPlayer&&huntPlayer->status==HUNT_DOWNED)&&!player.launch.active&&
         player.rootT<=0&&player.mantleT<=0&&trav.onLadder<0&&!trav.waterAt(player.pos)&&!antiAirHandsBusy()&&!wpnMenuOpen&&!jump;
     // host stamina rule (match settings): none = always empty, infinite = always full, else a tank of that percent
-    if(christmasOn())player.stamina=1;
+    const bool endlessStamina=christmasOn()||infectionEndlessStamina(); // overrides the host stamina rule
+    if(endlessStamina)player.stamina=1;
     else if(matchApplied.staminaNone()){player.stamina=0;player.staminaDelay=1.f;}
     else if(matchApplied.staminaInfinite())player.stamina=1;
-    const float staminaScale=matchApplied.staminaScale() * (infectionInfected(pvpLocalId()) ? infectionStaminaMultiplier(pvpm.find(pvpLocalId())->infection.kind) : 1.f);
+    const float staminaScale=matchApplied.staminaScale();
     const float slideCost=std::min(1.f,.12f*staminaScale);
     if(!slideAllowed||flatSpeed<2.6f)player.slideT=0;
-    const bool canBufferSlide=slideAllowed&&iz>.1f&&!aiming&&!matchApplied.staminaNone();
+    const bool canBufferSlide=slideAllowed&&iz>.1f&&!aiming&&(endlessStamina||!matchApplied.staminaNone());
     if(!canBufferSlide)player.slideBuffer=0;
     else if(actPressed(ACT_SLIDE)&&!player.crouched&&player.slideCooldown<=0)player.slideBuffer=.22f;
     if(player.slideBuffer>0&&sprintIn&&flatSpeed>=4.5f&&player.stamina>=slideCost) {
@@ -690,7 +691,7 @@ void Game::updatePlayer(float dt) {
         player.staminaDelay = std::max(0.0f, player.staminaDelay - dt);
         if (player.staminaDelay <= 0) player.stamina = std::min(1.0f, player.stamina + dt * 0.16f * staminaScale);
     }
-    if (christmasOn()) player.stamina = 1;
+    if (endlessStamina) player.stamina = 1;
     else if (matchApplied.staminaNone()) player.stamina = 0;
     else if (matchApplied.staminaInfinite()) player.stamina = 1;
 
@@ -1982,7 +1983,8 @@ void Game::melee() {
         }
     }
     vm.knifeSlash = !vm.knifeSlash;         // alternate straight stab / diagonal slash (commando knife viewmodel)
-    if (audio.ready()) audio.play(claw ? SND_ZOMBIE_GROWL : SND_KNIFE, .45f, 0, claw ? 1.34f : 1.15f);
+    if (claw) infectionVoiceAttack(pvpLocalId(), player.pos, infectionLunge);
+    else if (audio.ready()) audio.play(SND_KNIFE, .45f, 0, 1.15f);
 }
 
 void Game::meleeStrike() {

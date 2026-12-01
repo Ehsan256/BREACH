@@ -158,7 +158,7 @@ int runInfectionTests(Game& game) {
         const int first = match.infection.first;
         check("one Patient Zero starts with the profile for this lobby size", match.infectionCount(1) == 1 &&
             match.infectionCount(0) == count-1 && spawns.size() == 1 && spawns[0].id == first &&
-            match.timeLeft == config.lobbies[count-2].seconds && match.find(first)->health == config.lobbies[count-2].openingHealth);
+            match.timeLeft == config.lobbies[count-2].seconds && std::fabs(match.find(first)->health - config.lobbies[count-2].openingHealth*infectionClassDef(INFECTION_RUNNER).health/config.infectedHealth) < .01f);
         match.tick(3, los);
         int survivor = first == 1 ? 2 : 1;
         check("Patient Zero cannot use guns", !match.kill(first, survivor, false, 0).valid);
@@ -169,12 +169,12 @@ int runInfectionTests(Game& game) {
         match.find(first)->health = 110;
         check("melee converts a survivor once and normalizes health without healing", match.kill(first, survivor, false, -2).credited &&
             !match.kill(first, survivor, false, -2).valid && match.infection.first == -1 &&
-            match.find(first)->health == 110 && match.find(first)->infection.infections == 1 &&
+            match.find(first)->health == std::min(110.f,infectionClassDef(INFECTION_RUNNER).health) && match.find(first)->infection.infections == 1 &&
             match.find(survivor)->team == INFECTION_INFECTED);
         if (count > 2) {
             match.tick(config.infectedRespawn, los);
             check("converted player gets a living infected body and cannot teamkill", match.find(survivor)->alive &&
-                match.find(survivor)->health == config.infectedHealth && !match.kill(first, survivor, false, -2).valid);
+                match.find(survivor)->health == infectionClassDef(INFECTION_RUNNER).health && !match.kill(first, survivor, false, -2).valid);
             for (int id = 1; id <= count; ++id) if (match.find(id)->team == INFECTION_SURVIVOR) match.kill(-1, id, false);
         }
         check("the last conversion ends the round exactly once", match.over && match.winnerTeam == INFECTION_INFECTED &&
@@ -204,9 +204,7 @@ int runInfectionTests(Game& game) {
     for (int i = 1; i <= 4; ++i) disconnect.addPlayer(i, 0, "Player");
     disconnect.tick(config.preparation, los);
     disconnect.removePlayer(disconnect.infection.first);
-    check("disconnecting the sole infected does not bypass the round timer", !disconnect.over);
-    disconnect.tick(disconnect.timeLeft,los);
-    check("remaining humans win when the timer expires",disconnect.over && disconnect.winnerTeam==INFECTION_SURVIVOR);
+    check("disconnecting the sole infected resolves the round", disconnect.over && disconnect.winnerTeam == INFECTION_SURVIVOR);
 
     for (int seats = 2; seats <= 8; ++seats) {
         PvpMatch horde;
@@ -214,16 +212,21 @@ int runInfectionTests(Game& game) {
         for (int id=1; id<=seats; ++id) horde.addPlayer(id,0,"Player");
         horde.tick(config.preparation,los);
         const int hunter = horde.infection.first, defender = hunter==1 ? 2 : 1;
-        bool correct=true;
-        const float delay=config.lobbies[seats-2].openingRespawn;
-        for(int i=0;i<20;++i) {
-            horde.find(hunter)->protectUntil=0;
-            correct &= horde.kill(defender,hunter,false,0).credited && !horde.over && !horde.kill(defender,hunter,false,0).valid;
-            correct &= horde.tick(delay*.5f,los).empty() && !horde.find(hunter)->alive;
-            correct &= horde.tick(delay,los).size()==1 && horde.find(hunter)->alive && !horde.over;
+        const int budget = 5;
+        bool correct = horde.infection.respawnLimit == budget;
+        const float delay = config.lobbies[seats-2].openingRespawn;
+        for (int i=0; i<budget; ++i) {
+            horde.find(hunter)->protectUntil = 0;
+            correct &= horde.kill(defender,hunter,false,0).credited && horde.find(hunter)->infection.respawnsUsed==i+1 &&
+                !horde.kill(defender,hunter,false,0).valid;
+            correct &= horde.tick(delay*.5f,los).empty() && !horde.over && !horde.find(hunter)->alive;
+            correct &= horde.tick(delay,los).size()==1 && horde.find(hunter)->alive;
         }
-        if(seats<8) {horde.addPlayer(seats+1,0,"Late");correct &= horde.spawnNow(seats+1,los).spawn.index>=0;}
-        check("every lobby size respawns beyond the old ticket limit and admits late infected",correct);
+        horde.find(hunter)->protectUntil = 0;
+        correct &= horde.kill(defender,hunter,false,0).credited && horde.over && horde.timeLeft>0 &&
+            horde.winnerTeam==INFECTION_SURVIVOR && horde.infection.outcome==INFECTION_OUTCOME_EXHAUSTED &&
+            horde.find(defender)->infection.ammoGrants==budget+1 && horde.tick(5,los).empty();
+        check("each lobby size gives a zombie exactly five respawns and awards an early Survivor victory",correct);
     }
     PvpRules entranceRules=rules;
     entranceRules.team[1].push_back({{-25,0,-30},0});
@@ -240,7 +243,7 @@ int runInfectionTests(Game& game) {
     const auto deployed=entranceMatch.tick(3,los);
     check("an infected respawn can choose a distinct covered entrance",
         choices.size()==2 && deployed.size()==1 && deployed[0].spawn.safe &&
-        length2(deployed[0].spawn.spawn.pos-choices[1].pos)<.01f && entranceMatch.infection.ticketsUsed==1);
+        length2(deployed[0].spawn.spawn.pos-choices[1].pos)<.01f && entranceMatch.find(reinforced)->infection.respawnsUsed==1);
     PvpMatch crowded;
     crowded.start(rules,PVP_INFECTION);
     for (int id=1; id<=8; ++id) crowded.addPlayer(id,0,"Player");
@@ -267,7 +270,7 @@ int runInfectionTests(Game& game) {
         !tacticalPackets.empty() && std::all_of(tacticalPackets.begin(),tacticalPackets.end(),[](const auto& p){return p.size()<1000;}) &&
         tacticalComplete && tacticalReassembled==maxWire &&
         pvpDecodeState(tacticalReassembled.c_str(),crowdedWire) && crowdedWire.pl.size()==8 &&
-        crowdedWire.infection.tickets==0 && crowdedWire.pl.back().infection.deviceUntil>crowded.t);
+        crowdedWire.infection.respawnLimit==5 && crowdedWire.pl.back().infection.deviceUntil>crowded.t);
 
     PvpMatch events;
     events.start(rules, PVP_INFECTION);

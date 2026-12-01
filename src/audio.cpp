@@ -2097,6 +2097,87 @@ void Audio::playAt(SoundId id, const Vec3& pos, const Vec3& listener, const Vec3
     trigger(id, -1, vol, clampf(pan, -1.0f, 1.0f), pitch, coef);
 }
 
+static const int CLIP_VOICE_ID = -100;
+
+void Audio::loadClips(const std::vector<const char*>& paths) {
+    if (!initialized || !clips.empty()) return;
+    char exe[MAX_PATH] = {0};
+    GetModuleFileNameA(nullptr, exe, MAX_PATH);
+    std::string dir(exe); const size_t slash = dir.find_last_of("\\/");
+    dir = slash == std::string::npos ? "" : dir.substr(0, slash+1);
+    std::vector<std::vector<short>> loaded(paths.size());   // a missing file stays empty (silent)
+    for (size_t i = 0; i < paths.size(); i++)
+        for (const auto& prefix : {dir, dir+"../", std::string(), std::string("../")}) {
+            Buf b;
+            if (!loadWavFile(prefix + paths[i], b, sampleRate)) continue;
+            loaded[i].reserve(b.size());
+            for (float sample : b) loaded[i].push_back((short)(clampf(sample, -1.0f, 1.0f) * 32700.0f));
+            break;
+        }
+    EnterCriticalSection(&lock);
+    clips.swap(loaded);
+    LeaveCriticalSection(&lock);
+}
+
+void Audio::stopClip() {
+    if (!initialized) return;
+    EnterCriticalSection(&lock);
+    for (int i = 0; i < MAX_VOICES; i++) if (voices[i].active && voices[i].id == CLIP_VOICE_ID) voices[i].killing = true;
+    LeaveCriticalSection(&lock);
+}
+
+// Distance shapes both loudness and tone: near is loud and crisp, far is faint and muffled.
+static void shapeClip(const Vec3& pos, const Vec3& listener, const Vec3& right, float range, float volume,
+                      float occlusion, int sampleRate, float& volL, float& volR, float& lpCoef) {
+    const Vec3 d = pos - listener;
+    const float dist = length(d);
+    const float nearness = clampf(1.0f - dist / range, 0.f, 1.f);
+    const float blocked = clampf(occlusion, 0.f, 1.f);
+    const float vol = volume * std::pow(nearness, 1.4f) * lerpf(1.0f, .45f, blocked);
+    const float pan = dist > 1e-3f ? clampf(dot(d / dist, right), -1.f, 1.f) * std::min(1.f, dist / 3.f) : 0.f;
+    const float open = 600.0f * std::pow(16000.0f / 600.0f, nearness);
+    volL = vol * (pan > 0 ? 1.0f - pan * 0.7f : 1.0f);
+    volR = vol * (pan < 0 ? 1.0f + pan * 0.7f : 1.0f);
+    lpCoef = rcoef(lerpf(open, std::min(open, 700.f), blocked), sampleRate);
+}
+
+float Audio::playClip(int clip, const Vec3& pos, const Vec3& listener, const Vec3& listenerRight, float range,
+                      float volume, float pitch, float occlusion) {
+    if (!initialized || clip < 0 || clip >= (int)clips.size() || clips[clip].empty() || range <= 0) return 0;
+    if (!(length(pos - listener) < range)) return 0;
+    stopClip();
+    Voice v;
+    v.data = &clips[clip];
+    v.step = clampf(pitch, 0.5f, 2.0f);
+    shapeClip(pos, listener, listenerRight, range, volume, occlusion, sampleRate, v.volL, v.volR, v.lpCoef);
+    v.id = CLIP_VOICE_ID;
+    v.cat = 1;                                // follows the voice volume
+    v.active = true;
+    EnterCriticalSection(&lock);
+    clipRange = range;
+    clipVolume = volume;
+    v.order = ++voiceOrder;
+    addVoice(v);
+    LeaveCriticalSection(&lock);
+    return clips[clip].size() / (float)sampleRate / v.step;
+}
+
+void Audio::moveClip(const Vec3& pos, const Vec3& listener, const Vec3& listenerRight, float occlusion) {
+    if (!initialized) return;
+    EnterCriticalSection(&lock);
+    for (int i = 0; i < MAX_VOICES; i++) {
+        Voice& v = voices[i];
+        if (!v.active || v.killing || v.id != CLIP_VOICE_ID) continue;
+        float volL, volR, lpCoef;
+        shapeClip(pos, listener, listenerRight, clipRange, clipVolume, occlusion, sampleRate, volL, volR, lpCoef);
+        // ease toward the target so a door or a network position step never clicks
+        v.volL += (volL - v.volL) * .2f;
+        v.volR += (volR - v.volR) * .2f;
+        v.lpCoef += (lpCoef - v.lpCoef) * .2f;
+    }
+    LeaveCriticalSection(&lock);
+}
+
 void Audio::setAmbientVolume(float v) {
     if (!lockInit) return;
     EnterCriticalSection(&lock);

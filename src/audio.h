@@ -60,6 +60,13 @@ public:
     void play(SoundId id, float volume = 1.0f, float pan = 0.0f, float pitch = 1.0f);
     void playAt(SoundId id, const Vec3& pos, const Vec3& listener, const Vec3& listenerRight, float volume = 1.0f, float pitch = 1.0f, float occlusion = 0.0f);
     void setAmbientVolume(float v);
+    // ---- recorded one-at-a-time clips (zombie vocals): at most one of them is ever audible
+    void loadClips(const std::vector<const char*>& paths);   // once; paths are relative to the game folder
+    bool clipsLoaded() const { return !clips.empty(); }
+    float playClip(int clip, const Vec3& pos, const Vec3& listener, const Vec3& listenerRight, float range,
+                   float volume, float pitch, float occlusion);   // returns seconds, 0 = not audible / not played
+    void moveClip(const Vec3& pos, const Vec3& listener, const Vec3& listenerRight, float occlusion);   // call every frame
+    void stopClip();
     // ---- volume API (0..1, thread-safe). Ambient + music follow the music volume; enemy/zombie/boss voices follow the voice volume.
     void setMasterVolume(float v);
     void setSfxVolume(float v);
@@ -114,6 +121,8 @@ private:
     std::vector<std::vector<std::vector<short>>> bank;   // bank[id][variation] (mono)
     std::vector<int> lastVar;
     std::vector<char> sampledFlag;
+    std::vector<std::vector<short>> clips;
+    float clipRange = 0, clipVolume = 0;
     std::vector<short> ambient;
     size_t ambientPos = 0;
     bool ambientOn = false;
