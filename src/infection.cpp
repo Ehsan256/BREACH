@@ -10,9 +10,9 @@
 
 const InfectionClassDef& infectionClassDef(int kind) {
     static const InfectionClassDef forms[]={
-        {"RUNNER",150,1.20f,100,.8f,.36f,.58f,-1},
+        {"RUNNER",100,1.30f,100,.8f,.36f,.58f,-1},
         {"BILEWEAVER",125,1.05f,45,1.f,.36f,.58f,XC_SPITTER},
-        {"IRONHIDE",585,.72f,180,1.35f,.55f,.82f,XC_BRUTE},
+        {"IRONHIDE",450,.72f,700,1.35f,.55f,.82f,XC_BRUTE},
         {"SCREAMER",140,1.12f,85,.95f,.38f,.64f,XC_SIREN}
     };
     return forms[clampInt(kind,0,INFECTION_CLASS_COUNT-1)];
@@ -26,13 +26,6 @@ float infectionCullDistance(bool infected) {
 const InfectionConfig& infectionConfig() {
     static const InfectionConfig config;
     return config;
-}
-
-int infectionReinforcementBudget(int players, int preset) {
-    const int standard = 2*clampInt(players-1,1,7);
-    if (preset == INFECTION_SURVIVOR_FAVORED) return std::max(1,standard-2);
-    if (preset == INFECTION_HORDE_FAVORED) return standard+2;
-    return standard;
 }
 
 const char* infectionEventName(int event) {
@@ -251,6 +244,11 @@ void PvpMatch::infectionCheckEnd() {
     if (infection.phase != INFECTION_ACTIVE || over) return;
     const int survivors = infectionCount(INFECTION_SURVIVOR);
     if (survivors == 0) { infectionFinish(INFECTION_INFECTED); return; }
+    if (infectionCount(INFECTION_INFECTED) == 0) {
+        if (infection.outcome == INFECTION_OUTCOME_NONE) infection.outcome = INFECTION_OUTCOME_DISCONNECTED;
+        infectionFinish(INFECTION_SURVIVOR);
+        return;
+    }
     if (timeLeft <= 0) { infectionFinish(INFECTION_SURVIVOR); return; }
     if (survivors != 1 || infection.last > 0) return;
     for (auto& p : pl) if (p.present && p.connected && p.alive && p.team == INFECTION_SURVIVOR) {
@@ -281,7 +279,7 @@ PvpKillResult PvpMatch::infectionKill(int killer, PvpPlayer& victim, int weapon)
     if (attacker) ++attacker->kills;
     const auto& config = infectionConfig();
     float delay = config.infectedRespawn;
-    const bool deploy = true; // Every infected death returns after the normal delay.
+    bool deploy = victim.team == INFECTION_SURVIVOR;
     if (victim.id == infection.first) {
         delay = config.lobbies[infection.playersAtStart - 2].openingRespawn;
         if (attacker && victim.deaths == 1) infectionAward(*attacker, 150);
@@ -307,12 +305,17 @@ PvpKillResult PvpMatch::infectionKill(int killer, PvpPlayer& victim, int weapon)
             ++attacker->infection.ammoGrants;
             infectionAward(*attacker,35);
         }
-        ++infection.ticketsUsed;
-        victim.infection.reinforcement = true;
-        victim.infection.entrance = 0;
+        if (victim.infection.respawnsUsed < infection.respawnLimit) {
+            ++victim.infection.respawnsUsed;
+            ++infection.ticketsUsed;
+            victim.infection.reinforcement = true;
+            victim.infection.entrance = 0;
+            deploy = true;
+        }
     }
     victim.respawnRequested = deploy;
     victim.respawnAt = deploy ? t + delay : -1;
+    if (!deploy && infectionCount(INFECTION_INFECTED) == 0) infection.outcome = INFECTION_OUTCOME_EXHAUSTED;
     infectionCheckEnd();
     return result;
 }
@@ -325,9 +328,10 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
         for (const auto& p : pl) if (p.present && p.connected) eligible.push_back(p.id);
         if (eligible.size() < 2) {
             t += dt;
-            const int preset = infection.preset;
+            const int preset = infection.preset, limit = infection.respawnLimit;
             infection = InfectionRound();
             infection.preset = preset;
+            infection.respawnLimit = limit;
             timeLeft = 0;
             return respawns;
         }
@@ -342,7 +346,7 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
         dt -= preparation;
 
         infection.playersAtStart = (int)eligible.size();
-        infection.tickets = 0; // Unlimited respawns; ticketsUsed is a statistic only.
+
         infectionStarters.erase(std::remove_if(infectionStarters.begin(), infectionStarters.end(), [&](int id) {
             return std::find(eligible.begin(), eligible.end(), id) == eligible.end();
         }), infectionStarters.end());
@@ -423,15 +427,14 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
 void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
     const auto& state = snapshot.infection;
     const auto deciseconds = [](float time) { return (int)std::lround(time * 10); };
-    out << " IF 7 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
+    out << " IF 8 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
         << ' ' << state.conversion << ' ' << state.convertedId << ' ' << state.event << ' ' << state.eventSerial
         << ' ' << state.supplySite << ' ' << deciseconds(state.elapsed) << ' ' << deciseconds(state.eventUntil)
         << ' ' << deciseconds(state.revealUntil) << ' ' << (int)state.reveal.x << ' ' << (int)state.reveal.z
         << ' ' << deciseconds(state.firstConversion) << ' ' << deciseconds(state.lastSurvivorAt)
         << ' ' << deciseconds(state.nextReveal) << ' ' << state.breakerSite
         << ' ' << deciseconds(state.breakerUntil) << ' ' << deciseconds(state.breakerReady)
-        << ' ' << state.tickets << ' ' << state.ticketsUsed << ' ' << state.outcome << ' ' << state.preset
-        << ' ' << deciseconds(state.reservesSpentAt);
+        << ' ' << state.respawnLimit << ' ' << state.ticketsUsed << ' ' << state.outcome << ' ' << state.preset;
     for (const auto& player : snapshot.pl) {
         const auto& stats = player.infection;
         const int flags = (stats.wasFirst ? 1 : 0) | (stats.wasLast ? 2 : 0) | (player.connected ? 4 : 0) |
@@ -442,7 +445,7 @@ void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
         if (stats.bottleAt > 0)
             out << ' ' << std::lround(stats.bottlePos.x*10) << ' ' << std::lround(stats.bottlePos.y*10)
                 << ' ' << std::lround(stats.bottlePos.z*10);
-        out << ' ' << stats.flaresUsed << ' ' << stats.visionUsed << ' ' << deciseconds(stats.visionUntil)
+        out << ' ' << stats.respawnsUsed << ' ' << stats.flaresUsed << ' ' << stats.visionUsed << ' ' << deciseconds(stats.visionUntil)
             << ' ' << stats.gearRequest << ' ' << deciseconds(stats.gearReady);
         for (int i=0;i<stats.flaresUsed;++i) {
             const auto& f=stats.flares[i];
@@ -464,12 +467,12 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
     auto& state = snapshot.infection;
     state.spit.clear();state.spitSerial=0;
     std::string tag;
-    int version, elapsed, eventUntil, revealUntil, x, z, firstConversion, lastSurvivorAt, nextReveal, breakerUntil, breakerReady, spent;
+    int version, elapsed, eventUntil, revealUntil, x, z, firstConversion, lastSurvivorAt, nextReveal, breakerUntil, breakerReady;
     if (!(in >> tag >> version >> state.phase >> state.first >> state.last >> state.playersAtStart
              >> state.conversion >> state.convertedId >> state.event >> state.eventSerial >> state.supplySite
              >> elapsed >> eventUntil >> revealUntil >> x >> z >> firstConversion >> lastSurvivorAt
              >> nextReveal >> state.breakerSite >> breakerUntil >> breakerReady
-             >> state.tickets >> state.ticketsUsed >> state.outcome >> state.preset >> spent) || tag != "IF" || version != 7) return false;
+             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset) || tag != "IF" || version != 8) return false;
     const auto validId = [](int id) { return id == -1 || (id > 0 && id <= 1000000); };
     if (snapshot.pl.size() > 8 || !snapshot.pts.empty() || snapshot.winnerPlayer != -1 ||
         state.phase < INFECTION_WAITING || state.phase > INFECTION_FINISHED ||
@@ -480,18 +483,16 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
         (state.phase == INFECTION_ACTIVE && state.playersAtStart < 2) ||
         state.conversion < 0 || state.conversion > 100000 || state.event < INFECTION_NO_EVENT ||
         state.event >= INFECTION_EVENT_COUNT || state.eventSerial < 0 || state.eventSerial > 100 ||
-        state.tickets != 0 || state.ticketsUsed < 0 || state.ticketsUsed > 100000 ||
+        state.respawnLimit < 0 || state.respawnLimit > INFECTION_MAX_RESPAWNS || state.ticketsUsed < 0 || state.ticketsUsed > 1000 ||
         state.preset < INFECTION_BALANCED || state.preset >= INFECTION_PRESET_COUNT ||
-        state.outcome < INFECTION_OUTCOME_NONE || state.outcome > INFECTION_OUTCOME_HELD ||
+        state.outcome < INFECTION_OUTCOME_NONE || state.outcome > INFECTION_OUTCOME_DISCONNECTED ||
         snapshot.over != (state.outcome != INFECTION_OUTCOME_NONE) ||
         state.supplySite < -1 || state.supplySite > 1024 || elapsed < 0 || elapsed > 3000 ||
         eventUntil < 0 || revealUntil < 0 || nextReveal < 0 || breakerUntil < 0 || breakerReady < 0 ||
         state.breakerSite < -1 || state.breakerSite > 1 || x < -2000 || x > 2000 || z < -2000 || z > 2000 ||
-        (spent != -10 && (spent < 0 || spent > elapsed || state.tickets != 0)) ||
         (firstConversion != -10 && (firstConversion < 0 || firstConversion > elapsed)) ||
         (lastSurvivorAt != -10 && (lastSurvivorAt < 0 || lastSurvivorAt > elapsed))) return false;
     state.elapsed = elapsed * .1f;
-    state.reservesSpentAt = spent * .1f;
     state.firstConversion = firstConversion * .1f;
     state.lastSurvivorAt = lastSurvivorAt * .1f;
     state.eventUntil = eventUntil * .1f;
@@ -524,7 +525,8 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
             stats.bottleAt = bottle*.1f;
         }
         int visionUntil,gearReady;
-        if (!(in>>stats.flaresUsed>>stats.visionUsed>>visionUntil>>stats.gearRequest>>gearReady) ||
+        if (!(in>>stats.respawnsUsed>>stats.flaresUsed>>stats.visionUsed>>visionUntil>>stats.gearRequest>>gearReady) ||
+            stats.respawnsUsed<0 || stats.respawnsUsed>state.respawnLimit ||
             stats.flaresUsed<0 || stats.flaresUsed>INFECTION_FLARES || stats.visionUsed<0 || stats.visionUsed>1 ||
             visionUntil<0 || visionUntil>int((snapshot.t+3.2f)*10) || (visionUntil>0 && !stats.visionUsed) ||
             stats.gearRequest<0 || stats.gearRequest>1000000 || gearReady<0 || gearReady>int((snapshot.t+1)*10)) return false;
@@ -541,7 +543,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
         if (!(in >> stats.device) || stats.device < INFECTION_DEVICE_NONE || stats.device > INFECTION_DEVICE_HOWL) return false;
         if (stats.device != INFECTION_DEVICE_NONE) {
             int deadline, dx, dy, dz;
-            if (!(in >> deadline >> dx >> dy >> dz) || deadline <= 0 || deadline/10.f > snapshot.t+12 ||
+            if (!(in >> deadline >> dx >> dy >> dz) || deadline <= 0 || deadline/10.f > snapshot.t+20 ||
                 dx < -20000 || dx > 20000 || dy < -20000 || dy > 20000 || dz < -20000 || dz > 20000) return false;
             stats.devicePos = Vec3(dx*.1f,dy*.1f,dz*.1f);
             stats.deviceUntil = deadline*.1f;

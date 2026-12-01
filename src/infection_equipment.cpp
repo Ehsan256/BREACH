@@ -77,15 +77,18 @@ void Game::infectionGearInput() {
         audio.play(SND_ENERGY,.36f,0,.67f);
     }
     if(pressed['Y']) {infectionGear=1-infectionGear;audio.play(SND_UI_CLICK,.35f);}
-    if(!actPressed(ACT_GRENADE) || gameTime<infectionGearPredict)return;
+    // The throw-knife key (L by default) throws a flare whichever gadget is selected.
+    const bool quickFlare=actPressed(ACT_THROWKNIFE);
+    if((!quickFlare && !actPressed(ACT_GRENADE)) || gameTime<infectionGearPredict)return;
+    const bool vision=!quickFlare && infectionGear;
     const auto& gear=local->infection;
-    if(infectionGear ? gear.visionUsed!=0 : gear.flaresUsed>=INFECTION_FLARES) {
+    if(vision ? gear.visionUsed!=0 : gear.flaresUsed>=INFECTION_FLARES) {
         audio.play(SND_UI_CLICK,.23f,0,.55f);return;
     }
     infectionGearRequest=std::max(infectionGearRequest,gear.gearRequest)+1;
-    infectionWorldSend(infectionGear?'N':'F',infectionGearRequest);
+    infectionWorldSend(vision?'N':'F',infectionGearRequest);
     infectionGearPredict=gameTime+.65f;
-    audio.play(SND_UI_CLICK,.35f,0,infectionGear?.7f:1.2f);
+    audio.play(SND_UI_CLICK,.35f,0,vision?.7f:1.2f);
 }
 
 void Game::infectionGearHud() {

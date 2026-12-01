@@ -1109,7 +1109,7 @@ void Game::menuDraw(bool pauseCtx) {
             const char* name=inf?infectionClassDef(i).name:skinName(i);
             float scale=std::min(.62f, cards.w/(fontSmall.measure(name,1)+20));
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.69f:.81f),scale,Vec4(.94f,.96f,1,1),name);
-            const char* stats[]={"150 HP / FAST / +30% STAMINA","125 HP / RANGED POISON / 4s RECHARGE","585 HP / SLOW / HEAVY CLAWS","140 HP / TEAM REVEAL / 1 PER LIFE"};
+            const char* stats[]={"100 HP / FASTEST / ENDLESS STAMINA","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 1 PER LIFE"};
             const char* tactics[]={"Sprint, flank and lunge into close combat.","G spits glowing poison. Deny escape routes.","Absorb fire and land devastating melee hits.","G screams. Reveal all humans for 3 seconds."};
             const char* detail=inf?stats[i]:details[i];
             float ds=std::min(.34f,cards.w/(fontSmall.measure(detail,1)+16));

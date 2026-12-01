@@ -637,7 +637,9 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     if (!p || !rules || (mode == PVP_INFECTION && over)) return out;
     if (mode == PVP_INFECTION && infection.phase == INFECTION_ACTIVE && p->team == INFECTION_INFECTED &&
         !p->alive && p->respawnAt < 0) {
-        if (over || p->life != 0) return out;
+        if (over || p->life != 0 || p->infection.respawnsUsed >= infection.respawnLimit) return out;
+        ++p->infection.respawnsUsed;
+        ++infection.ticketsUsed;
         p->respawnAt = t;
     }
     std::vector<Vec3> enemies, friends;
@@ -1012,7 +1014,7 @@ bool Game::pvpStart(int mode) {
     pvpm.pl.clear();
     pvpm.evolutionGunsPerRotation=pvpEvolutionGunCount(matchApplied.evolutionGunsPerRotation);
     if(!pvpm.start(*msRulesFor(*r,mode),mode))return false;
-    if (infectionOn()) pvpm.infection.preset = matchApplied.infectionPreset;
+    if (infectionOn()) { pvpm.infection.preset = matchApplied.infectionPreset; pvpm.infection.respawnLimit = matchApplied.infectionRespawns; }
     matchChange=MatchChange();
     pvpm.friendlyFire=(mode==PVP_KNOCKOUT||mode==PVP_CHRISTMAS||mode==PVP_INFECTION)?false:matchApplied.friendlyFire;pvpm.infiniteWarmup=matchApplied.infiniteWarmup;
     thermalEnabled=false;
@@ -1088,6 +1090,7 @@ bool Game::pvpStart(int mode) {
     return true;
 }
 void Game::pvpStop() {
+    audio.stopClip(); infectionVoiceUntil=0;   // a long breath must not follow into the menu
     infectionWorldStop();
     rocketRiotReset();knockoutReset();christmasReset();
     trainReset();
@@ -1280,7 +1283,7 @@ void Game::pvpUpdate(float dt) {
                 if(!pvpm.over)pvpm.setStats(p.id, p.shots, p.hits, p.headshots);
                 if(q->life==0&&!pvpm.over&&!huntOn()&&!christmasOn()) {
                     if (infectionOn() && q->team == INFECTION_INFECTED &&
-                        q->respawnAt >= 0) continue;
+                        (q->respawnAt >= 0 || q->infection.respawnsUsed >= pvpm.infection.respawnLimit)) continue;
                     const auto rs=pvpm.spawnNow(p.id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
                     p.pvpLife=q->life;p.alive=q->alive;p.health=q->health;
                     if (infectionOn()) net.applyPvpTeam(p.id, q->team);
@@ -1434,7 +1437,7 @@ void Game::pvpUpdate(float dt) {
     }
     // Spawn assignments are applied before health messages, even when UDP reordered them.
     if(state==ST_DEAD&&pvpLocalMayRespawn())respawnPlayer();
-    if (infectionOn()) { if(!authority)infectionClassUpdate(dt); infectionPresentation(); }
+    if (infectionOn()) { if(!authority)infectionClassUpdate(dt); infectionPresentation(); infectionVoiceUpdate(); }
     if(!authority)for(auto& ln:net.evPvp) {
         if(ln.rfind("IX ",0)==0){
             if(!infectionOn())continue;

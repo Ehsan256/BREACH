@@ -19,8 +19,7 @@ int runInfectionLoadoutTests(Game&) {
     auto* human=g.pvpm.find(1);const int life=human->life,epoch=g.pvpm.epoch;
     for(auto& p:g.pvpm.pl){p.protectUntil=0;p.pos={float(p.id*4),0,0};}human->pos={};
     check("human receives exactly three flares and one vision use",human->team==INFECTION_SURVIVOR && human->infection.flaresUsed==0 && human->infection.visionUsed==0);
-    check("brute health is 30 percent higher without changing claw damage",infectionClassDef(INFECTION_BRUTE).health==585 && infectionClassDef(INFECTION_BRUTE).damage==180);
-    check("runner sprint lasts 30 percent longer; other forms unchanged",std::fabs(1/infectionStaminaMultiplier(0)-1.3f)<.0001f && infectionStaminaMultiplier(1)==1 && infectionStaminaMultiplier(2)==1);
+    check("runner and brute use the chosen health, speed and damage",infectionClassDef(INFECTION_RUNNER).health==100 && std::fabs(infectionClassDef(INFECTION_RUNNER).speed-1.3f)<.001f && infectionClassDef(INFECTION_BRUTE).health==450 && infectionClassDef(INFECTION_BRUTE).damage==700);
     auto* spitter=g.pvpm.find(2);spitter->infection.kind=INFECTION_SPITTER;
     const bool launch=g.infectionLaunchSpit(2,epoch,spitter->life,1);
     g.pvpm.t+=3.99f;const bool early=g.infectionLaunchSpit(2,epoch,spitter->life,2);

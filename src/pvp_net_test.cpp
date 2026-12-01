@@ -440,7 +440,7 @@ int runPvpNetTests(Game&) {
         const bool shared = zero > 0 && h.pvpm.infectionCount(INFECTION_INFECTED) == 1 &&
             c.pvpm.infection.first == zero && a.pvpm.infection.first == zero && d.pvpm.infection.first == zero;
         check("four peers see one authoritative Patient Zero and the four-minute round", shared &&
-              h.pvpm.timeLeft > 230 && h.pvpm.infectionHealth(zero) == 200 && h.pvpm.infection.tickets == 0 && d.pvpm.infection.tickets == 0);
+              h.pvpm.timeLeft > 230 && std::fabs(h.pvpm.infectionHealth(zero) - 200.f*100/150) < .01f && h.pvpm.infection.respawnLimit == 5 && d.pvpm.infection.respawnLimit == 5);
         if (shared) {
             Game* hunter = nullptr;
             Game* victim = nullptr;
@@ -562,7 +562,7 @@ int runPvpNetTests(Game&) {
                   h.pvpm.find(victimId)->team == INFECTION_INFECTED && victim->state == ST_DEAD);
             infectionStep(.02f, 125);
             check("the converted client automatically spawns with Infected health and no ammunition",
-                  victim->state == ST_PLAY && victim->pvpAppliedLife > oldLife && victim->player.health == 150 &&
+                  victim->state == ST_PLAY && victim->pvpAppliedLife > oldLife && victim->player.health == 100 &&
                   victim->weapons[victim->curWeapon].mag == 0 && d.pvpm.infectionCount(INFECTION_INFECTED) == 2 &&
                   !victim->flashOn && victim->infectionFlashlightIntensity() == 0);
             check("a converted Survivor's existing reserve leaves one shared recoverable drop",
@@ -577,7 +577,7 @@ int runPvpNetTests(Game&) {
                   std::fabs(d.pvpm.infection.lastSurvivorAt-h.pvpm.infection.lastSurvivorAt)<.051f);
             const int oldInfectionEpoch = h.pvpm.epoch;
             const auto* court = mapDefByKey("nuketown");
-            h.matchApplied.infectionPreset = INFECTION_HORDE_FAVORED;
+            h.matchApplied.infectionRespawns = 8;
             check("Infection rematches on Elm Court with the same four connections",
                   court && h.pvpLaunchRematch(court->id, PVP_INFECTION, {}));
             infectionStep(.02f, 565);
@@ -585,25 +585,21 @@ int runPvpNetTests(Game&) {
                   h.pvpm.epoch > oldInfectionEpoch && d.pvpm.epoch == h.pvpm.epoch && h.pvpm.infection.first > 0 &&
                   h.pvpm.infection.first != zero && d.pvpm.infection.first == h.pvpm.infection.first &&
                   court && d.mapIndex == court->id && d.mapPickups.size() == 4);
-            check("legacy presets cannot reintroduce limited respawns",
-                h.pvpm.infection.tickets==0 && d.pvpm.infection.tickets==0 && d.pvpm.infection.preset==INFECTION_HORDE_FAVORED);
+            check("the host's next-round respawn choice reaches on every peer",
+                h.pvpm.infection.respawnLimit==8 && d.pvpm.infection.respawnLimit==8);
             if (h.infectionOn() && !h.pvpm.over) {
                 const int finalInfected = h.pvpm.infection.first;
                 const int marksman = finalInfected == 1 ? c.pvpLocalId() : 1;
-                h.pvpm.infection.ticketsUsed += h.pvpm.infection.tickets;
-                h.pvpm.infection.tickets = 0;
                 if (auto* lastHunter = h.pvpm.find(finalInfected)) {
+                    lastHunter->infection.respawnsUsed = h.pvpm.infection.respawnLimit;
                     lastHunter->protectUntil = 0;
                     h.pvpDamage(marksman,finalInfected,1000,false,lastHunter->pos,0);
                 }
             }
             infectionStep(.02f,40);
-            check("killing the final infected at zero tickets keeps the round running",!h.pvpm.over && !d.pvpm.over);
-            infectionStep(.02f,160);
-            check("the final infected respawns on every peer",h.pvpm.find(h.pvpm.infection.first)->alive && d.pvpm.find(h.pvpm.infection.first)->alive);
-            h.pvpm.timeLeft=.05f;infectionStep(.02f,120);
-            check("the surviving humans win by timeout on all four peers",h.pvpm.over && c.pvpm.over && a.pvpm.over && d.pvpm.over &&
-                h.pvpm.winnerTeam==INFECTION_SURVIVOR && d.pvpm.infection.outcome==INFECTION_OUTCOME_HELD);
+            check("eliminating the final Infected with no respawns left gives every peer an early Survivor victory",
+                h.pvpm.over && h.pvpm.winnerTeam==INFECTION_SURVIVOR && d.pvpm.over &&
+                d.pvpm.winnerTeam==INFECTION_SURVIVOR && d.pvpm.infection.outcome==INFECTION_OUTCOME_EXHAUSTED && d.pvpm.timeLeft>200);
 
         }
     }

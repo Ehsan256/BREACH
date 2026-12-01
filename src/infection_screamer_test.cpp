@@ -64,7 +64,8 @@ int runInfectionScreamerTests(Game&) {
     e.alive=false;valid=true;for(int f=0;f<20;++f){e.deathTime=f*.1f;valid&=extractionSampleImported(e,1,vertices);for(const auto& v:vertices)valid&=v.pos.y>=0;}
     check("hair and gown remain above ground throughout death",valid);
     check("recorded scream bank loads",g.audio.initOffline(false,false) && g.audio.isSampled(SND_INFECTION_SCREAM));
-    g.audio.play(SND_INFECTION_SCREAM,.95f);std::vector<short> pcm(44100*3*2);g.audio.renderOffline(pcm.data(),44100*3);
+    check("global scream takes precedence over the merged zombie voice channel",g.infectionScreamRemaining()>0 && !g.infectionVoiceSpeak(2,owner->pos,0,40,1,4));
+    g.infectionFieldAudio();std::vector<short> pcm(44100*3*2);g.audio.renderOffline(pcm.data(),44100*3);
     int peak=0;double energy=0;for(short s:pcm){peak=std::max(peak,std::abs(int(s)));energy+=double(s)*s;}
     check("actual scream mix is audible and unclipped",peak>5000 && peak<32767 && energy>1e9);
     g.pvpm.start(*g.pvpm.rules,PVP_INFECTION);bool fresh=true;for(const auto& p:g.pvpm.pl)fresh&=!p.infection.screamUsed && !p.infection.screamSerial;
