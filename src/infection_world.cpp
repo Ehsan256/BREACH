@@ -10,7 +10,7 @@ constexpr unsigned char openDoorFlags = CF_NO_PLAYER|CF_NO_BULLET|CF_NO_VISION|C
 constexpr float braceLease = .48f;
 constexpr float doorRadius = 2.15f;
 constexpr int maxAmmoDrops = 8, maxBloodMarks = 16;
-enum Noise { NOISE_TAP=1, NOISE_TRIP, NOISE_SPOILED, NOISE_DOOR, NOISE_RESCUE };
+enum Noise { NOISE_TRIP=2, NOISE_SPOILED, NOISE_DOOR, NOISE_RESCUE };
 
 bool nearPoint(const Vec3& a, const Vec3& b, float distance) {
     return length2(a-b) < distance*distance;
@@ -158,7 +158,7 @@ void Game::infectionWorldStop() {
     infectionRadioUntil=infectionShareHold=0;
     infectionShareSent=false;
     infectionBraceInputAt=infectionEHold=infectionAttackCharge=0;
-    infectionWideLight=infectionLunge=false;
+    infectionLunge=false;
     infectionLastVisibleThreat=-100;
     infectionWasThreatened=false;
 }
@@ -177,13 +177,6 @@ bool Game::infectionListening() const {
 float Game::infectionLungeCooldown() const {
     const auto& config=infectionConfig();
     return infectionLocalClass().cooldown+config.lungeCooldown-config.meleeCooldown;
-}
-
-bool Game::infectionTapLight() {
-    if (!flashOn || !infectionFlashlight.tap()) return false;
-    audio.play(SND_UI_CLICK,.7f,0,.7f);
-    infectionWorldSend('T');
-    return true;
 }
 
 void Game::infectionWorldSend(char action,int a,int b,int c) {
@@ -385,13 +378,6 @@ bool Game::infectionWorldAction(int id,int life,char action,int a,int b,int c) {
         infectionWorldNoise(NOISE_RESCUE,routes[field.rescueSite].approach[1]);
         return true;
     }
-    if (action=='T') {
-        auto& ready=infectionActionReady[id][0];
-        if (pvpm.t<ready) return false;
-        ready=pvpm.t+2;
-        infectionWorldNoise(NOISE_TAP,eye);
-        return true;
-    }
     if (action=='M') {
         if (a<=infectionTransferRequests[id] || a>10000) return false;
         infectionTransferRequests[id]=a;
@@ -399,7 +385,7 @@ bool Game::infectionWorldAction(int id,int life,char action,int a,int b,int c) {
         const auto* donor=net.findById(id);
         const float yaw=id==pvpLocalId()?player.yaw:donor->yaw;
         const Vec3 forward(-std::sin(yaw),0,-std::cos(yaw));
-        auto& ready=infectionActionReady[id][1];
+        auto& ready=infectionActionReady[id][0];
         if (donor && b>=0 && b<WEAPON_COUNT && WEAPONS[b].kind==0 && c>0 &&
             c<=std::max(WEAPONS[b].magSize*2,15) && c<=120 &&
             (id==pvpLocalId()?curWeapon:donor->weapon)==b && pvpm.t>=ready) {
@@ -425,7 +411,7 @@ bool Game::infectionWorldAction(int id,int life,char action,int a,int b,int c) {
     if (action=='R') {
         int count;
         const auto* routes=infectionRoutes(mapIndex,count);
-        auto& ready=infectionActionReady[id][2];
+        auto& ready=infectionActionReady[id][1];
         if (a<=infectionRadioRequests[id] || a>10000 || (b!=0 && b!=1) || c<0 || c>=count ||
             pvpm.t<ready || !nearPoint(feet,routes[c].pickup,26)) return false;
         infectionRadioRequests[id]=a;
@@ -623,8 +609,7 @@ void Game::infectionWorldAudio() {
         field.noiseSeen=field.noiseSerial;
         if (field.noise.until>pvpm.t) {
             const auto& pos=field.noise.pos;
-            if (field.noiseKind==NOISE_TAP) positional(SND_UI_CLICK,pos,.65f,.69f,16);
-            else if (field.noiseKind==NOISE_RESCUE) positional(SND_AIR_ENGINE,pos,1.f,.76f,90);
+            if (field.noiseKind==NOISE_RESCUE) positional(SND_AIR_ENGINE,pos,1.f,.76f,90);
             else {
                 positional(SND_IMPACT_METAL,pos,.85f,field.noiseKind==NOISE_DOOR?.63f:1.25f,27);
                 if (field.noiseKind!=NOISE_DOOR) positional(SND_SHELL_RIFLE,pos,.72f,1.43f,27);
@@ -664,9 +649,9 @@ float Game::infectionMusicPressure() {
     for (const auto& p : pvpm.pl) {
         if (!p.present || !p.connected || !p.alive || p.team!=INFECTION_INFECTED) continue;
         const Vec3 at=p.pos+Vec3(0,1.2f,0), difference=at-eye;
-        const float beamRange=infectionWideLight?infectionConfig().wideFlashlightRange:infectionConfig().flashlightRange;
+        const float beamRange=infectionConfig().flashlightRange;
         const float alignment=dot(forward,normalize(difference));
-        const bool inBeam=infectionFlashlightIntensity()>.40f && alignment>(infectionWideLight?.88f:.956f) &&
+        const bool inBeam=infectionFlashlightIntensity()>.40f && alignment>.88f &&
             nearPoint(at,eye,beamRange);
         const bool inLitSector=pvpm.infection.breakerSite>=0 && pvpm.infection.breakerUntil>pvpm.t &&
             nearPoint(at,infectionBreakerPos(pvpm.infection.breakerSite),5.f);

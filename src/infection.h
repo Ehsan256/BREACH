@@ -36,7 +36,7 @@ struct InfectionConfig {
     float infectedSpeed = 1.2f, openingSpeed = 1.25f, meleeDamage = 100, meleeCooldown = .8f;
     float clawWindup = .36f, clawDuration = .58f;
     float flashlightRange = 7.5f, flashlightVisibility = 32, flashlightDownTilt = .18f;
-    float wideFlashlightRange = 4.5f, lungeCharge = .27f, lungeCooldown = 1.35f;
+    float lungeCharge = .27f, lungeCooldown = 1.35f;
     float rescueWindow = 60, rescueWait = 12, rescueBoard = 2.5f;
     float lastHealth = 125, lastSpeed = 1.1f, firstDuelReveal = 40, revealInterval = 20, revealDuration = 3;
     float revealWarning = 3, bottleRange = 12, breakerDuration = 15, breakerCooldown = 35;
@@ -64,7 +64,6 @@ struct InfectionFlashlight {
     float used = 0, outage = 0;
     unsigned cycle = 0;
     float advance(bool switchedOn, float dt, unsigned seed);
-    bool tap();
 };
 
 struct InfectionRoute {

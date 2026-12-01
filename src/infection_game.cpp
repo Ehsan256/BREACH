@@ -176,15 +176,13 @@ void Game::infectionDrawLighting() {
             if (distance > config.flashlightVisibility) continue;
             float hitDistance = 0;
             Vec3 normal;
-            const bool wide=(peer.presentation.flags&WP_WIDE_LIGHT)!=0;
-            const float range=wide?config.wideFlashlightRange:config.flashlightRange;
+            const float range=config.flashlightRange;
             const bool hit = rayBallistic(lens, forward, range, hitDistance, normal);
             const float ray = hit ? std::max(0.f, hitDistance-.08f) : range;
             const float fade = 1-smoothstepf(config.flashlightVisibility*.68f, config.flashlightVisibility, distance);
             if (ray > .35f) {
                 sceneShader.set3f("uBaseColor", Vec3(.16f,.18f,.18f)*fade);
-                const float width=wide?.39f:.19f;
-                sceneShader.setMat4("uModel", Mat4::translation(lens+forward*(ray*.47f)) * aim * Mat4::scaling({width,width,ray*.91f}));
+                sceneShader.setMat4("uModel", Mat4::translation(lens+forward*(ray*.47f)) * aim * Mat4::scaling({.19f,.19f,ray*.91f}));
                 sphereMesh.draw();
             }
             sceneShader.set3f("uBaseColor", Vec3(.74f,.78f,.69f)*fade);
@@ -452,7 +450,7 @@ void Game::infectionHud() {
                 keyName(g_set.key[ACT_GRENADE])+" / RALLY HOWL");
         }
         if (!infected && local->alive && flashOn && infectionFlashlight.outage > 0)
-            action = " / F TAP TO RESTORE LIGHT";
+            action = " / FLASHLIGHT FAULT";
         if (!local->alive && local->respawnAt >= 0 && !pvpm.over)
             action = " / RESPAWN " + std::to_string(std::max(0, (int)std::ceil(local->respawnAt-pvpm.t))) + "s";
         else if (!local->alive && infected && !pvpm.over) action = " / ELIMINATED";

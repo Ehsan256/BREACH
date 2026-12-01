@@ -78,12 +78,6 @@ float InfectionFlashlight::advance(bool switchedOn, float dt, unsigned seed) {
     return .22f + .78f*pulse*pulse;
 }
 
-bool InfectionFlashlight::tap() {
-    if (outage <= .18f) return false;
-    outage = .18f;
-    return true;
-}
-
 bool infectionSurgeAllowed(float now, float duration, float nextReveal, float revealUntil, int players) {
     return players != 2 || (now >= revealUntil && (nextReveal <= 0 ||
         now + duration <= nextReveal-infectionConfig().revealWarning));

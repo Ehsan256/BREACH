@@ -213,10 +213,9 @@ void main(){
         float sdist = length(sdv);
         vec3 Ls = sdv / max(sdist, 0.001);
         float cd = dot(-Ls, uSpotDir);
-        float cone = uSpotRange>0.0 ? smoothstep(uSpotRange<6.0?.88:.966,uSpotRange<6.0?.96:.994,cd) : smoothstep(.84,.955,cd);
+        float cone = smoothstep(.84,.955,cd);
         if(cone > 0.0){
             float satt = clamp(1.6 - sdist / 28.0, 0.0, 1.0) / (1.0 + 0.045 * sdist * sdist);
-            if(uSpotRange>0.0) satt *= 1.0-smoothstep(uSpotRange*.68,uSpotRange,sdist);
             float nlS = max(dot(N, Ls), 0.0);
             vec3 fc = vec3(1.0, 0.93, 0.78);
             float core = 1.0 + 0.7 * smoothstep(0.972, 0.996, cd);

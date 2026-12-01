@@ -429,14 +429,6 @@ int runPvpNetTests(Game&) {
         check("a Survivor can use the flashlight during preparation",
               d.pvpm.infection.phase == INFECTION_PREPARING && d.flashOn &&
               d.infectionFlashlightIntensity() > .8f && preparing && (preparing->presentation.flags & WP_FLASHLIGHT));
-        d.keys[VK_SHIFT]=true;
-        d.pressed['F']=true;
-        infectionStep(.02f,1);
-        d.keys[VK_SHIFT]=false;
-        d.pressed['F']=false;
-        infectionStep(.02f,13);
-        check("the wide flashlight remains on and replicates its beam choice",
-            d.infectionWideLight && d.flashOn && (h.net.findById(d.pvpLocalId())->presentation.flags&WP_WIDE_LIGHT));
         d.pressed['F'] = true;
         infectionStep(.02f,1);
         d.pressed['F'] = false;

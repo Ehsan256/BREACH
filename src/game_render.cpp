@@ -348,7 +348,7 @@ void Game::render() {
     g_terrainFrame.pointCount=pointCount;
     g_terrainFrame.pointPositions=pointPos;g_terrainFrame.pointColors=pointColor;
     g_terrainFrame.spotIntensity=0;
-    g_terrainFrame.spotRange=infectionOn() ? (infectionWideLight?infectionConfig().wideFlashlightRange:infectionConfig().flashlightRange) : 0;
+    g_terrainFrame.spotRange=infectionOn() ? infectionConfig().flashlightRange : 0;
     const float spotIntensity=infectionOn() ? infectionFlashlightIntensity() : flashLevel;
     if(spotIntensity>.01f&&state!=ST_MENU&&!gunshipActive()) {
         Vec3 forward=cameraForward(),right=cameraRight(),up=cross(right,forward);
@@ -1346,11 +1346,15 @@ void Game::drawHUD(const Mat4& vp) {
                 if(knifeModeOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   HOLD "+keyName(g_set.key[ACT_THROWKNIFE])+" AIM / RELEASE TO THROW   WALK OVER BLADES TO RECOVER THEM   TAB SCORES   F1 HIDE";
                 if(rocketArenaOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   AIM DOWN / FIRE TO BLAST JUMP   "+std::string(knockoutOn()?"GOAL +5 / KILL +1":"MOST KILLS WINS")+"   TAB SCORES   F1 HIDE";
                 if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" GADGET   "+keyName(g_set.key[ACT_GRENADE_TYPE])+(evoDogsOn()?" DOG / DECOY   ":" DRONE / DECOY   ")+keyName(g_set.key[ACT_KNIFE])+" FINAL KATANA   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
+                if(infectionOn())t=infectionInfected(pvpLocalId())?
+                    "WASD MOVE   LMB CLAW / HOLD TO LUNGE   C NEXT FORM   TAB SCORES   F1 HIDE":
+                    "WASD MOVE   RMB AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   F FLASHLIGHT   E INTERACT   TAB SCORES   F1 HIDE";
                 float sc = hudFit(0.42f * ui, fontSmall.measure(t, 0.42f * ui), HP.w - 16 * ui);
                 hud.rect(HP.cx() - fontSmall.measure(t, sc) * 0.5f - 8 * ui, HP.y, fontSmall.measure(t, sc) + 16 * ui, HP.h, Vec4(0.02f, 0.03f, 0.03f, 0.55f));
                 hud.centered(fontSmall, HP.cx(), HP.y + 2 * ui, sc, Vec4(0.86f, 0.90f, 0.88f, intro ? clampf((22.0f - gameTime) / 3.0f, 0.0f, 1.0f) : 1.0f), t);
             } else {
-                hud.centered(fontSmall, HP.cx(), HP.y + 3 * ui, 0.36f * ui, Vec4(0.70f, 0.76f, 0.74f, 0.75f), "F1 HELP / "+keyName(g_set.key[ACT_THERMAL])+" THERMAL");
+                const std::string hint=infectionOn()?"F1 HELP":"F1 HELP / "+keyName(g_set.key[ACT_THERMAL])+" THERMAL";
+                hud.centered(fontSmall, HP.cx(), HP.y + 3 * ui, 0.36f * ui, Vec4(0.70f, 0.76f, 0.74f, 0.75f),hint);
             }
         }
     }
