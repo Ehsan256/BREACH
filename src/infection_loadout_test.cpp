@@ -31,6 +31,18 @@ int runInfectionLoadoutTests(Game&) {
     g.menuActivate(RID_INFECTION_CLASS);
     check("settings open the visual infected picker",g.mu.operatorChoosing && g.mu.infectedChoosing);
     g.mu.operatorChoosing=g.mu.infectedChoosing=false;g.state=ST_PLAY;
+    {
+        auto setup=std::make_unique<Game>();auto& s=*setup;
+        s.state=ST_MENU;s.gameMode=MODE_DEATHMATCH;s.pvpSel=PVP_INFECTION;s.mapIndex=map->id;s.netMode=1;s.mu.page=PG_MULTI;
+        std::vector<MenuRow> rows;s.menuBuildRows(rows);
+        bool offered=false;for(const auto& row:rows)offered|=row.id==RID_INFECTION_RESPAWNS&&row.enabled;
+        check("the starter sees an enabled zombie respawn choice in match setup",offered);
+        check("zombie respawns default to twenty",s.matchApplied.infectionRespawns==20);
+        s.menuAdjust(RID_INFECTION_RESPAWNS,-1);
+        const bool lowered=s.matchApplied.infectionRespawns==19&&s.matchDraft.infectionRespawns==19;
+        s.menuAdjust(RID_INFECTION_RESPAWNS,1);s.menuAdjust(RID_INFECTION_RESPAWNS,1);
+        check("the starter can lower the choice and it wraps from twenty to zero",lowered&&s.matchApplied.infectionRespawns==0);
+    }
     const Settings saved=g_set;
     const std::string path="infection-loadout-settings-test.cfg";
     g_set.infectedClass=2;settingsSaveTo(path);g_set.infectedClass=0;settingsLoadFrom(path);

@@ -212,7 +212,7 @@ int runInfectionTests(Game& game) {
         for (int id=1; id<=seats; ++id) horde.addPlayer(id,0,"Player");
         horde.tick(config.preparation,los);
         const int hunter = horde.infection.first, defender = hunter==1 ? 2 : 1;
-        const int budget = 5;
+        const int budget = 20;
         bool correct = horde.infection.respawnLimit == budget;
         const float delay = config.lobbies[seats-2].openingRespawn;
         for (int i=0; i<budget; ++i) {
@@ -226,7 +226,7 @@ int runInfectionTests(Game& game) {
         correct &= horde.kill(defender,hunter,false,0).credited && horde.over && horde.timeLeft>0 &&
             horde.winnerTeam==INFECTION_SURVIVOR && horde.infection.outcome==INFECTION_OUTCOME_EXHAUSTED &&
             horde.find(defender)->infection.ammoGrants==budget+1 && horde.tick(5,los).empty();
-        check("each lobby size gives a zombie exactly five respawns and awards an early Survivor victory",correct);
+        check("each lobby size gives a zombie exactly twenty respawns by default and awards an early Survivor victory",correct);
     }
     PvpRules entranceRules=rules;
     entranceRules.team[1].push_back({{-25,0,-30},0});
@@ -261,7 +261,7 @@ int runInfectionTests(Game& game) {
     check("an eight-player snapshot with tactical positions fits bounded UDP packets",
         !tacticalPackets.empty() && std::all_of(tacticalPackets.begin(),tacticalPackets.end(),[](const auto& p){return p.size()<1000;}) &&
         pvpDecodeState(maxWire.c_str(),crowdedWire) && crowdedWire.pl.size()==8 &&
-        crowdedWire.infection.respawnLimit==5 && crowdedWire.pl.back().infection.deviceUntil>crowded.t);
+        crowdedWire.infection.respawnLimit==20 && crowdedWire.pl.back().infection.deviceUntil>crowded.t);
 
     PvpMatch events;
     events.start(rules, PVP_INFECTION);

@@ -4,7 +4,7 @@ Host a LAN lobby and select **Infection**. Everyone needs the same build (networ
 
 ## Round rules
 
-Two connected players start a ten-second preparation period. Patient Zero rotates between rounds. The infected win when every human has been converted. Humans win only when the timer expires with at least one survivor. Each zombie has a limited number of respawns per round: five by default, and the host chooses 0 to 20 under **ZOMBIE RESPAWNS** in the match settings (a change applies from the next round). Zombies see how many they have left. Humans also win early once no zombie is alive or waiting to respawn. Late arrivals join the infected team. The rescue ending is disabled, including old saved host settings.
+Two connected players start a ten-second preparation period. Patient Zero rotates between rounds. The infected win when every human has been converted. Humans win only when the timer expires with at least one survivor. Each zombie has a limited number of respawns per round: twenty by default, and the host chooses 0 to 20 with **ZOMBIE RESPAWNS** on the setup screen or in the match settings (a change applies from the next round). Zombies see how many they have left. Humans also win early once no zombie is alive or waiting to respawn. Late arrivals join the infected team. The rescue ending is disabled, including old saved host settings.
 
 | Starting players | Duration | Patient Zero opening HP (base 150) | Patient Zero respawn |
 | --- | ---: | ---: | ---: |

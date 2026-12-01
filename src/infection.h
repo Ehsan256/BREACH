@@ -122,7 +122,7 @@ struct InfectionRound {
     int eventSerial = 0, supplySite = -1;
     int previousEvent = INFECTION_NO_EVENT, breakerSite = -1;
     bool deferredSurge = false;
-    int respawnLimit = 5, ticketsUsed = 0, outcome = INFECTION_OUTCOME_NONE, preset = INFECTION_BALANCED;
+    int respawnLimit = 20, ticketsUsed = 0, outcome = INFECTION_OUTCOME_NONE, preset = INFECTION_BALANCED;
     float elapsed = 0, eventUntil = 0, nextEvent = 0, nextReveal = 0, revealUntil = 0;
     float breakerUntil = 0, breakerReady = 0;
     float firstConversion = -1, lastSurvivorAt = -1;

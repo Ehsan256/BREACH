@@ -153,6 +153,7 @@ std::string Game::menuHelp(int id) const {
         case RID_PVPMODE:return PVP_MODE_DESC[clampInt(pvpSel,0,PVP_COUNT-1)];
         case RID_PERK:return "Choose a match perk: faster reloads, sprinting, health regeneration, quiet steps or ammunition scavenging.";
         case RID_BOTS:return "Choose AI opponents for the match. The host controls the bot roster, teams and skill. Hunt requires human players.";
+        case RID_INFECTION_RESPAWNS:return "How many times each zombie can respawn in a round, from 0 to 20. Only the host can change it.";
         case RID_MATCHSET:return net.active()&&!net.isHost()?"View the host's shared match rules and player roster. Only the host can apply changes.":"Configure match rules, player capacity and bot teams or skill. Apply changes when ready.";
         case RID_TEAM:return "Choose your side before deployment. Friends can choose the same team. Individual modes do not use teams.";
         case RID_LOBBYNAME:return "The name friends see in the lobby browser. Type to edit; use Backspace to delete. Enter finishes editing without starting the match.";

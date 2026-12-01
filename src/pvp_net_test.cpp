@@ -440,7 +440,7 @@ int runPvpNetTests(Game&) {
         const bool shared = zero > 0 && h.pvpm.infectionCount(INFECTION_INFECTED) == 1 &&
             c.pvpm.infection.first == zero && a.pvpm.infection.first == zero && d.pvpm.infection.first == zero;
         check("four peers see one authoritative Patient Zero and the four-minute round", shared &&
-              h.pvpm.timeLeft > 230 && std::fabs(h.pvpm.infectionHealth(zero) - 200.f*100/150) < .01f && h.pvpm.infection.respawnLimit == 5 && d.pvpm.infection.respawnLimit == 5);
+              h.pvpm.timeLeft > 230 && std::fabs(h.pvpm.infectionHealth(zero) - 200.f*100/150) < .01f && h.pvpm.infection.respawnLimit == 20 && d.pvpm.infection.respawnLimit == 20);
         if (shared) {
             Game* hunter = nullptr;
             Game* victim = nullptr;

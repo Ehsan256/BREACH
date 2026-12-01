@@ -203,8 +203,10 @@ void Game::deploy() {
     if(state==ST_MENU&&!net.active()){
         const bool chaos=matchApplied.evolutionChaos,dogs=matchApplied.evolutionDogs;
         const int christmasStages=matchApplied.christmasStageSelection;
+        const int zombieRespawns=matchApplied.infectionRespawns;
         msScopeReset();matchApplied.evolutionChaos=chaos;matchApplied.evolutionDogs=dogs;
         matchApplied.christmasStageSelection=christmasStages;
+        matchApplied.infectionRespawns=zombieRespawns;
     }
     pvpStop();                 // Retire the previous match before resetting and applying this deployment's loadout.
     applyDifficulty();
