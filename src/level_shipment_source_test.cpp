@@ -129,7 +129,10 @@ int runShipmentSourceTests(Game& g) {
 
     // Yawed brushes are cut into thin slabs so their AABBs follow the wall instead
     // of fattening into the container interior, which raises the box count.
-    sheet.check("brush precision: AABB colliders imported", g.colliders.size() >= 600 && g.colliders.size() <= 900,
+    // Model-only decoration (barrels, bins, pallets) contributes no boxes: those
+    // props have no drawable geometry in this archive, so solid proxies would be
+    // invisible walls. Structural shells still dominate the total.
+    sheet.check("brush precision: AABB colliders imported", g.colliders.size() >= 500 && g.colliders.size() <= 900,
                 std::to_string(g.colliders.size()) + " colliders");
 
     // --- yard grass: the dry floor gets a decorative instanced tuft field
@@ -188,7 +191,9 @@ int runShipmentSourceTests(Game& g) {
     all.push_back(d->playerSpawn);
     int blocked = 0, floating = 0, unreachable = 0;
     for (const Vec3& p : all) {
-        blocked += g.circleBlocked(p.x, p.z, p.y, 0.34f, 1.8f, 0.5f) ? 1 : 0;
+        const bool isBlocked = g.circleBlocked(p.x, p.z, p.y, 0.34f, 1.8f, 0.5f);
+        blocked += isBlocked ? 1 : 0;
+        if (isBlocked) logLine("[shipment-source] blocked start %.2f %.2f", p.x, p.z);
         floating += std::fabs(g.groundHeightAt(p.x, p.z, 0.34f, p.y) - p.y) > 0.06f ? 1 : 0;
         std::vector<Vec3> route;
         const bool ok = g.nav.findPath(d->playerSpawn, p, route) && !g.nav.lastPathPartial();
@@ -270,13 +275,13 @@ int runShipmentSourceTests(Game& g) {
     // capped at one end by an authored container-material brush, so the test
     // checks the whole interior is reachable from the entrance that exists
     // rather than pretending every open prefab is a tunnel.
-    struct OpenContainer { float x, z, yaw; };
+    struct OpenContainer { float x, z, yaw; bool capped; const char* name; };
     const OpenContainer openContainers[] = {
-        {   0.940f, -16.967f, 244.1f },
-        {  -0.279f,  13.868f, 105.4f },
-        {   4.877f,  -4.470f, 270.0f },
-        {  17.272f,  -2.438f, 180.0f },
-        { -15.443f,  -2.032f,   0.0f },
+        {   0.940f, -16.967f, 244.1f, false, "green244 (through)" },
+        {  -0.279f,  13.868f, 105.4f, false, "blue105 (through)" },
+        {   4.877f,  -4.470f, 270.0f, true,  "white270 (single)" },
+        {  17.272f,  -2.438f, 180.0f, true,  "green180 (single)" },
+        { -15.443f,  -2.032f,   0.0f, true,  "green0 (single)" },
     };
     struct Corridor { bool centre = false, nearAisle = false, farAisle = false; float span = 0; };
     // Fine 8 cm walk grid in container-local coordinates: the capsule's own
@@ -298,7 +303,11 @@ int runShipmentSourceTests(Game& g) {
         for (int j = 0; j < nv; j++)
             for (int i = 0; i < nu; i++) {
                 const Vec3 p = at(i, j);
-                freeCell[idx(i, j)] = !g.circleBlocked(p.x, p.z, footY, 0.32f, 1.7f, 0.35f);
+                // Same hull the game moves with: 0.36 m radius, 1.80 m standing
+                // height, 0.5 m step. Sampling the floor per cell keeps the grid
+                // from claiming a route the controller cannot actually climb.
+                const float gy = g.groundHeightAt(p.x, p.z, 0.36f, footY, 0.5f);
+                freeCell[idx(i, j)] = !g.circleBlocked(p.x, p.z, gy, 0.36f, 1.8f, 0.5f);
             }
         const int ci = nu / 2, cj = nv / 2;
         out.centre = freeCell[idx(ci, cj)] != 0;
@@ -349,16 +358,21 @@ int runShipmentSourceTests(Game& g) {
                 std::to_string(throughContainers) + " through containers");
 
     // Side walls must still stop a player: from the centre, a 3.2 m sideways push
-    // may only reach the inner wall (about 0.83 m after the 0.34 m hull radius).
+    // may only reach the inner wall (about 0.86 m after the 0.36 m hull radius).
     int solidSides = 0;
     for (const OpenContainer& c : openContainers) {
         const float th = c.yaw * 3.14159265f / 180.0f;
         const Vec3 perp(std::cos(th), 0.0f, -std::sin(th));
-        Vec3 p(c.x, 0.26f, c.z);
-        for (int i = 0; i < 80; i++) g.moveCircle(p, 0.34f, perp * 0.04f, 1.8f, 0.5f);
+        Vec3 p(c.x, 0.0f, c.z);
+        p.y = g.groundHeightAt(p.x, p.z, 0.36f, 0.0f, 0.5f);
+        for (int i = 0; i < 80; i++) g.moveCircle(p, 0.36f, perp * 0.04f, 1.8f, 0.5f);
         const float lateral = std::sqrt((p.x - c.x) * (p.x - c.x) + (p.z - c.z) * (p.z - c.z));
-        if (lateral >= 0.45f && lateral <= 1.05f) solidSides++;
-        else logLine("[shipment-source] container %.3f %.3f side push %.2f m", c.x, c.z, lateral);
+        const Vec3 wall = Vec3(c.x, 0.0f, c.z) + perp * 1.05f;
+        const bool wallSolid = g.circleBlocked(wall.x, wall.z,
+            g.groundHeightAt(wall.x, wall.z, 0.36f, 0.0f, 0.5f), 0.36f, 1.8f, 0.5f);
+        if (lateral >= 0.45f && lateral <= 1.05f && wallSolid) solidSides++;
+        else logLine("[shipment-source] container %.3f %.3f side push %.2f m wall %d",
+                     c.x, c.z, lateral, wallSolid ? 1 : 0);
     }
     sheet.check("open container side walls still stop the player", solidSides == 5,
                 std::to_string(solidSides) + "/5 solid");
@@ -370,9 +384,140 @@ int runShipmentSourceTests(Game& g) {
     };
     int closedSolid = 0;
     for (const Vec3& p : closedContainers)
-        closedSolid += g.circleBlocked(p.x, p.z, p.y, 0.30f, 1.7f, 0.35f) ? 1 : 0;
+        closedSolid += g.circleBlocked(p.x, p.z, p.y, 0.36f, 1.8f, 0.5f) ? 1 : 0;
     sheet.check("closed container bodies remain solid", closedSolid == 5,
                 std::to_string(closedSolid) + "/5 solid");
+
+    // --- corner vehicles -----------------------------------------------------
+    // The source archive ships two 1980s saloons as untextured `script_model`
+    // prefabs. The converter drops their box proxies and shipmentSourceBuild
+    // places modelled wrecks instead, so each footprint must now be a solid car
+    // whose highest collider is the 1.41 m sedan roof -- not the old 1.52 m
+    // sedan / 1.73 m hatch clip boxes.
+    struct CornerCar { float x, z; };
+    const CornerCar cars[] = { { 14.044f, 12.179f }, { -13.942f, 8.040f } };
+    int carsSolid = 0, carsRoofHeight = 0;
+    for (const CornerCar& c : cars) {
+        const float gy = g.groundHeightAt(c.x, c.z, 0.36f, 0.0f, 0.5f);
+        const bool solid = g.circleBlocked(c.x, c.z, gy, 0.36f, 1.8f, 0.5f);
+        float top = 0.0f;
+        for (const AABB& b : g.colliders) {
+            const float cx = (b.mn.x + b.mx.x) * 0.5f, cz = (b.mn.z + b.mx.z) * 0.5f;
+            if (std::hypot(cx - c.x, cz - c.z) < 2.7f && b.mn.y < 1.70f)
+                top = std::max(top, b.mx.y);
+        }
+        carsSolid += solid ? 1 : 0;
+        carsRoofHeight += (top >= 1.30f && top <= 1.45f) ? 1 : 0;
+        logLine("[shipment-source] corner car %.3f %.3f solid %d roof %.2f", c.x, c.z, solid ? 1 : 0, top);
+    }
+    sheet.check("both corner vehicles are solid", carsSolid == 2,
+                std::to_string(carsSolid) + "/2 solid");
+    sheet.check("corner cars replace the box proxies at sedan roof height", carsRoofHeight == 2,
+                std::to_string(carsRoofHeight) + "/2 at 1.41 m");
+
+    // --- real-controller entrance regression --------------------------------
+    // Drive the exact hull the game uses (0.36 m radius, 1.80 m standing height,
+    // 0.5 m step) through moveCircle, the same resolver the player uses. The old
+    // checks sampled a 0.32 m radius on a grid, which hid the invisible barrel
+    // clips that pinched these doorways down to a sliver.
+    const float PR = 0.36f, PH = 1.80f, PSTEP = 0.5f;
+    auto walkTo = [&](Vec3& p, const Vec3& target, float stopDist) {
+        for (int i = 0; i < 8000; i++) {
+            Vec3 d = target - p;
+            d.y = 0.0f;
+            const float dist = length(d);
+            if (dist <= stopDist) return true;
+            const Vec3 before = p;
+            const float step = std::min(0.05f, dist);
+            g.moveCircle(p, PR, d * (step / dist), PH, PSTEP);
+            p.y = g.groundHeightAt(p.x, p.z, PR, p.y, PSTEP);
+            const float moved = std::sqrt((p.x - before.x) * (p.x - before.x) +
+                                          (p.z - before.z) * (p.z - before.z));
+            if (moved < 1e-6f) return false;
+        }
+        return false;
+    };
+    int enteredCount = 0, interiorCount = 0, returnedCount = 0, capCount = 0, farOpenCount = 0;
+    for (const OpenContainer& c : openContainers) {
+        const float th = c.yaw * 3.14159265f / 180.0f;
+        const Vec3 axis(-std::sin(th), 0.0f, -std::cos(th));
+        const Vec3 perp(-axis.z, 0.0f, axis.x);
+        const Vec3 centre(c.x, 0.0f, c.z);
+        // Nearest free point on the aisle side of the mouth. Adjacent crates can
+        // sit just outside one container and the player would simply step around
+        // them; the doorway itself is what this check isolates.
+        Vec3 start = centre + axis * (-3.75f);
+        bool startFree = false;
+        for (float u = -3.75f; u >= -4.80f; u -= 0.10f) {
+            const Vec3 s = centre + axis * u;
+            const float sy = g.groundHeightAt(s.x, s.z, PR, 0.0f, PSTEP);
+            if (!g.circleBlocked(s.x, s.z, sy, PR, PH, PSTEP)) {
+                start = Vec3(s.x, sy, s.z);
+                startFree = true;
+                break;
+            }
+        }
+        Vec3 p = start;
+        if (!startFree) p.y = g.groundHeightAt(p.x, p.z, PR, 0.0f, PSTEP);
+        const bool entered = startFree && walkTo(p, centre, 0.35f);
+        const float uEntry = (p.x - c.x) * axis.x + (p.z - c.z) * axis.z;
+        const bool crossed = entered && uEntry > -2.2f;
+
+        bool interior = false;
+        if (entered) {
+            const bool reachedDeep = walkTo(p, centre + axis * 2.2f, 0.40f);
+            const float uDeep = (p.x - c.x) * axis.x + (p.z - c.z) * axis.z;
+            const Vec3 before = p;
+            const bool reachedSide = walkTo(p, centre + axis * 0.6f + perp * 0.5f, 0.50f);
+            const float moved = std::sqrt((p.x - before.x) * (p.x - before.x) +
+                                          (p.z - before.z) * (p.z - before.z));
+            interior = reachedDeep && uDeep > 1.2f && reachedSide && moved > 0.20f;
+        }
+
+        const bool returned = [&] {
+            if (!entered) return false;
+            if (!walkTo(p, centre, 0.45f) || !walkTo(p, start, 0.30f)) return false;
+            const float uExit = (p.x - c.x) * axis.x + (p.z - c.z) * axis.z;
+            return uExit < -3.3f;
+        }();
+
+        // Push into the authored end. A single-entry container must stop before
+        // the cap; a through container must still open onto the far aisle.
+        Vec3 q = centre;
+        q.y = g.groundHeightAt(q.x, q.z, PR, 0.0f, PSTEP);
+        for (int i = 0; i < 180; i++) {
+            g.moveCircle(q, PR, axis * 0.04f, PH, PSTEP);
+            q.y = g.groundHeightAt(q.x, q.z, PR, q.y, PSTEP);
+        }
+        const float uEnd = (q.x - c.x) * axis.x + (q.z - c.z) * axis.z;
+        bool endOk;
+        if (c.capped) {
+            const Vec3 cap = centre + axis * 3.15f;
+            endOk = uEnd > 1.9f && uEnd < 3.05f &&
+                    g.circleBlocked(cap.x, cap.z,
+                        g.groundHeightAt(cap.x, cap.z, PR, 0.0f, PSTEP), PR, PH, PSTEP);
+            capCount += endOk ? 1 : 0;
+        } else {
+            endOk = uEnd > 3.6f;
+            farOpenCount += endOk ? 1 : 0;
+        }
+
+        enteredCount += crossed ? 1 : 0;
+        interiorCount += interior ? 1 : 0;
+        returnedCount += returned ? 1 : 0;
+        logLine("[shipment-source] controller %-18s enter %d (u %.2f) interior %d return %d end %d (u %.2f)",
+                c.name, crossed ? 1 : 0, uEntry, interior ? 1 : 0, returned ? 1 : 0, endOk ? 1 : 0, uEnd);
+    }
+    sheet.check("real player capsule enters every open container", enteredCount == 5,
+                std::to_string(enteredCount) + "/5 entered");
+    sheet.check("real player capsule walks the container interior", interiorCount == 5,
+                std::to_string(interiorCount) + "/5 interior");
+    sheet.check("real player capsule exits through the same entrance", returnedCount == 5,
+                std::to_string(returnedCount) + "/5 returned");
+    sheet.check("single-entry containers stop at their authored cap", capCount == 3,
+                std::to_string(capCount) + "/3 capped");
+    sheet.check("through containers remain open at both ends", farOpenCount == 2,
+                std::to_string(farOpenCount) + "/2 open");
 
     // --- rebuilding is deterministic and switching away clears the import
     const size_t firstCount = g.colliders.size(), firstGrass = vegetationCount();
