@@ -7,7 +7,7 @@
 
 constexpr int INFECTION_SURVIVOR = 0;
 constexpr int INFECTION_INFECTED = 1;
-enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_CLASS_COUNT };
+enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_CLASS_COUNT };
 constexpr int INFECTION_POISON_WEAPON=-24;
 struct InfectionClassDef { const char* name; float health,speed,damage,cooldown,windup,duration; int creature; };
 const InfectionClassDef& infectionClassDef(int kind);
@@ -95,6 +95,8 @@ struct InfectionFlare {
 constexpr int INFECTION_FLARES = 3;
 constexpr float INFECTION_VISION_SECONDS = 3.f;
 constexpr float INFECTION_SPIT_RECHARGE = 4.f;
+constexpr float INFECTION_SPIT_WINDUP = .22f;
+constexpr float INFECTION_SCREAM_SECONDS = 3.f;
 
 struct InfectionPlayer {
     int flaresUsed = 0, visionUsed = 0, gearRequest = 0;
@@ -102,6 +104,8 @@ struct InfectionPlayer {
     std::array<InfectionFlare,INFECTION_FLARES> flares{};
     int kind=INFECTION_RUNNER,selected=INFECTION_RUNNER,spitRequest=0;
     float nextSpit=0,spitAt=-10;
+    int screamUsed=0, screamSerial=0;
+    float screamAt=-10;
     float survived = 0, infectedTime = 0, nextStrike = 0;
     int infections = 0, supplies = 0, ammoGrants = 0;
     bool wasFirst = false, wasLast = false;

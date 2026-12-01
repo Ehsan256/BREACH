@@ -45,6 +45,7 @@ frag=vec4(pow(clamp(lit,0.,1.),vec3(1./2.2)),1);}
         shader.use();shader.set1i("uTex",0);
         shader.setMat4("uVP",Mat4::perspective(deg2rad(35.f),.75f,.05f,20.f)*Mat4::lookAt({0,1.25f,3.7f},{0,1.05f,0},{0,1,0}));
         Enemy e;e.netId=-9000-kind;e.creature=kind==INFECTION_RUNNER?XC_HUNTER:infectionClassDef(kind).creature;
+        e.screamForm=kind==INFECTION_SCREAMER;
         e.alive=true;e.pos={};e.yaw=PI+.16f;e.scale=.92f;e.seed=171+kind;
         extractionDrawImported(e,1.f,shader,false);
     }

@@ -47,3 +47,10 @@ is implied.
 The licenses above apply to the identified artwork, not to unrelated game
 code or assets. Only the two listed asset sources are included here. Original
 download archives and external authoring applications are not runtime files.
+
+Infection Screamer variant: screamer.bwm (see screamer.json).
+Derived from Thin Zombie by Rosswet Mobile, CC BY 3.0, source above.
+Modifications: long volumetric hair attached to the animated head, crown,
+ragged gown attached to the pelvis, narrower torso. Original texture atlas
+and eleven rig-baked animation clips retained. Rebuild with
+tools/make-screamer-model.py. No endorsement by the original author implied.

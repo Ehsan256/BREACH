@@ -42,14 +42,14 @@ int runInfectionExpansionTests(Game& game){
     ready();const int life=g.pvpm.find(1)->life;
     check("all three forms have distinct HP, speed and damage",infectionClassDef(0).speed>infectionClassDef(1).speed&&infectionClassDef(1).speed>infectionClassDef(2).speed&&infectionClassDef(2).health==450&&infectionClassDef(2).damage==700);
     check("class preference cannot heal or change a living class",g.infectionChooseClass(1,g.pvpm.epoch,life,2)&&g.pvpm.find(1)->infection.kind==0&&std::fabs(g.pvpm.find(1)->health-250.f*100/150)<.01f);
-    check("stale life and unknown class selections are rejected",!g.infectionChooseClass(1,g.pvpm.epoch,life-1,1)&&!g.infectionChooseClass(1,g.pvpm.epoch,life,3));
+    check("stale life and unknown class selections are rejected",!g.infectionChooseClass(1,g.pvpm.epoch,life-1,1)&&!g.infectionChooseClass(1,g.pvpm.epoch,life,INFECTION_CLASS_COUNT));
     g.pvpm.spawnNow(1,{});check("respawn consumes selected brute with appropriate opening health",g.pvpm.find(1)->infection.kind==2&&g.pvpm.find(1)->health==750);
     ready();auto* owner=g.pvpm.find(1);owner->infection.kind=owner->infection.selected=1;g.infectionPreference=1;
     check("spitter launches a host-owned projectile",g.infectionLaunchSpit(1,g.pvpm.epoch,owner->life,1)&&g.pvpm.infection.spit.size()==1);
     check("duplicate and cooldown requests cannot emit extra projectiles",!g.infectionLaunchSpit(1,g.pvpm.epoch,owner->life,1)&&!g.infectionLaunchSpit(1,g.pvpm.epoch,owner->life,2)&&g.pvpm.infection.spit.size()==1);
     check("forged poison damage bypass is rejected",!g.pvpDamage(1,2,100,false,{},INFECTION_POISON_WEAPON));
     auto advance=[&](float time){for(int i=0;i<int(std::ceil(time/.02f));i++){g.pvpm.t+=.02f;g.infectionClassUpdate(.02f);}};
-    advance(.4f);check("swept poison hits the survivor once for 30 damage",std::fabs(g.pvpm.find(2)->health-70)<.01f);
+    advance(.65f);check("swept poison hits the survivor once for 30 damage",std::fabs(g.pvpm.find(2)->health-70)<.01f);
     advance(.7f);check("ground pool applies bounded damage over time",g.pvpm.find(2)->health<=64&&g.pvpm.find(2)->health>=58);
     g.pvpm.find(2)->health=5;advance(.6f);check("lethal poison converts victim and queues infected respawn",g.pvpm.find(2)->team==INFECTION_INFECTED&&!g.pvpm.find(2)->alive&&g.pvpm.find(2)->respawnAt>g.pvpm.t);
     advance(4);check("expired poison is removed",g.pvpm.infection.spit.empty());
@@ -107,8 +107,8 @@ int runInfectionExpansionNetTests(Game&){
         h.player.pos={0,0,-6};c.player.pos={};c.player.yaw=c.player.pitch=0;peers[2]->player.pos={20,0,-20};peers[3]->player.pos={-20,0,-20};
         for(auto& g:peers){g->colliders.clear();g->buildCollisionGrid();g->player.vel={};g->netPushLocal();}drain(350);
         for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}h.pvpm.find(h.net.myId())->health=100;h.pvpSyncVitals(h.net.myId());
-        const int life=h.pvpm.find(cid)->life;c.net.sendModeInput("MI IS "+std::to_string(h.pvpm.epoch)+" "+std::to_string(life)+" 1");drain(250);check("remote RMB request creates exactly one projectile on host",h.pvpm.infection.spit.size()==1);
-        advance(.4f);drain(300);const float hp=h.pvpm.find(h.net.myId())->health;bool healthSame=hp==70;
+        const int life=h.pvpm.find(cid)->life;c.net.sendModeInput("MI IS "+std::to_string(h.pvpm.epoch)+" "+std::to_string(life)+" 1");drain(250);check("remote G request creates exactly one projectile on host",h.pvpm.infection.spit.size()==1);
+        advance(.65f);drain(300);const float hp=h.pvpm.find(h.net.myId())->health;bool healthSame=hp==70;
         for(auto& g:peers){auto* p=g->pvpm.find(h.net.myId());healthSame&=p&&std::fabs(p->health-hp)<.01f;}
         check("host-traced remote poison hit delivers identical health to all peers",healthSame);
         c.net.sendModeInput("MI IS "+std::to_string(h.pvpm.epoch)+" "+std::to_string(life)+" 1");drain(150);check("duplicate LAN request cannot emit another spit",h.pvpm.infection.spit.size()==1);
@@ -116,6 +116,32 @@ int runInfectionExpansionNetTests(Game&){
         check("class claw can lethally convert the host",h.pvpDamage(cid,h.net.myId(),1,false,{},-2));advance(2.5f);bool lifeSame=true;
         for(auto& g:peers){auto* p=g->pvpm.find(h.net.myId());lifeSame&=p&&p->alive&&p->team==INFECTION_INFECTED&&p->life==h.pvpm.find(h.net.myId())->life;}
         check("host conversion and respawn converge without a stale team respawn",lifeSame);
+        // Exercise the new form using the same live sockets, host damage and respawn path.
+        c.infectionPreference=INFECTION_SCREAMER;advance(.7f);drain(400);
+        check("remote settings select Screamer without changing the living form",h.pvpm.find(cid)->infection.selected==INFECTION_SCREAMER && h.pvpm.find(cid)->infection.kind==INFECTION_SPITTER);
+        check("host can kill the spitter before class-change respawn",h.pvpDamage(-1,cid,2000,false,h.pvpm.find(cid)->pos));
+        advance(5.5f);drain(400);
+        bool screamSpawn=true;for(auto& g:peers){const auto* p=g->pvpm.find(cid);screamSpawn&=p && p->alive && p->infection.kind==INFECTION_SCREAMER && p->infection.screamUsed==0;}
+        check("real respawn applies Screamer and grants one scream on every peer",screamSpawn);
+        for(auto& g:peers)g->net.setTestImpairment(.12f,.15f,991+g->net.myId());
+        const int screamLife=h.pvpm.find(cid)->life;
+        c.clearGameplayInput();c.pressed[g_set.key[ACT_GRENADE]]=true;c.infectionFieldInput();c.clearGameplayInput();
+        c.net.sendModeInput("MI IF "+std::to_string(h.pvpm.epoch)+" "+std::to_string(screamLife)+" S");drain(1400);
+        bool screamSame=true,audioSame=true;
+        for(auto& g:peers){const auto* p=g->pvpm.find(cid);screamSame&=p && p->infection.screamUsed==1 && p->infection.screamSerial==1 && std::fabs(g->infectionScreamRemaining()-3)<.11f;
+            audioSame&=g->infectionHeardScreams[cid]==1 && !g->infectionTakeScreamCue(*p);}
+        check("G scream and exact reveal deadline converge under UDP loss and duplicates",screamSame);
+        check("all four peers consume scream audio once including both humans",audioSame);
+        check("infected teammates reveal humans while humans see no target markers",h.infectionScreamReveals(gid) && c.infectionScreamReveals(gid) && !peers[2]->infectionScreamReveals(cid) && !peers[3]->infectionScreamReveals(cid));
+        advance(3.15f);bool expired=true;for(auto& g:peers)expired&=g->infectionScreamRemaining()==0;
+        check("scream expires on all four peers",expired);
+        for(auto& g:peers)g->net.setTestImpairment(0,0);
+        h.pvpDamage(-1,cid,2000,false,h.pvpm.find(cid)->pos);advance(5.5f);drain(350);
+        c.net.sendModeInput("MI IF "+std::to_string(h.pvpm.epoch)+" "+std::to_string(screamLife)+" S");drain(300);
+        check("delayed previous-life scream cannot spend the new charge",h.pvpm.find(cid)->infection.screamUsed==0);
+        c.net.sendModeInput("MI IF "+std::to_string(h.pvpm.epoch)+" "+std::to_string(h.pvpm.find(cid)->life)+" S");drain(650);
+        bool refill=true;for(auto& g:peers)refill&=g->pvpm.find(cid)->infection.screamUsed==1 && g->pvpm.find(cid)->infection.screamSerial==2 && g->infectionHeardScreams[cid]==2;
+        check("next-life scream works and produces a fresh cue on all peers",refill);
         // A saturated eight-player scoreboard and projectile state goes through actual UDP fragmentation.
         auto snap=h.pvpm.snapshot();snap.seq+=1000;for(int id=20;int(snap.pl.size())<8;id++){auto p=snap.pl.front();p.id=id;snap.pl.push_back(p);}
         for(auto& p:snap.pl){p.infection.bottleAt=1;p.infection.bottlePos={123.4f,12.3f,433.4f};p.infection.infectedTime=200;p.infection.survived=200;p.damage=12345;p.score=4000;}

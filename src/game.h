@@ -359,6 +359,7 @@ extern const float ANCHOR_CD_MAX;
 extern const float ANCHOR_TENDRIL_DMG;
 
 struct Enemy {
+    bool screamForm=false; // Infection-only long-haired Siren mesh; same animation rig.
     int creature=-1, exPhase=0; // Extraction-only roster; ordinary modes retain -1
     float exArmor=0, exRecover=0, exRecoverMax=0, exWindup=0;
     Vec3 pos;
@@ -1220,13 +1221,22 @@ private:
     void infectionGearInput();
     void infectionGearHud();
     void infectionPreparePortraits();
-    GLuint infectionPortraits[3]{};
+    GLuint infectionPortraits[INFECTION_CLASS_COUNT]{};
+    bool infectionScream(int id,int epoch,int life);
+    float infectionScreamRemaining() const;
+    bool infectionScreamReveals(int id) const;
+    bool infectionTakeScreamCue(const PvpPlayer& p);
+    void infectionScreamHud();
+    void infectionBroadcastState();
+    std::unordered_map<int,int> infectionHeardScreams;
+    int infectionScreamEpoch=-1;
     int infectionGear = 0, infectionGearRequest = 0, infectionGearEpoch = -1;
     float infectionGearPredict = 0, infectionVisionHeard = 0;
     int infectionPreference=0,infectionClassEpoch=0,infectionSpitRequest=0;
     float infectionClassRetry=0,infectionSpitPredict=0;
     bool infectionApplyingPoison=false;
     friend int runInfectionLoadoutTests(Game&);
+    friend int runInfectionScreamerTests(Game&);
     friend int runInfectionExpansionTests(Game&);
     friend int runInfectionExpansionNetTests(Game&);
     friend void infectionNativeProbe(Game&,float);
