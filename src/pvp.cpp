@@ -665,6 +665,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
         p->infection.kind = p->infection.selected;
         p->infection.nextSpit = 0;
         p->infection.spitAt = -10;
+        p->infection.screamUsed = 0; // Historical cue remains for reliable audio/reveal across respawns.
         p->health = infectionHealth(id);
         p->infection.nextStrike = 0;
         p->infection.reinforcement = false;

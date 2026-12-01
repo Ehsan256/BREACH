@@ -101,12 +101,13 @@ static const SndParam PARAMS[] = {
     {"air_debris",     3, 2, .025f, .035f,.62f},
     {"arsenal_launcher",3, 3, .025f,.04f,.45f},
     {"arsenal_energy",  3, 5, .018f,.03f,.65f},
+    {"infection_scream",1, 2, 0.f,0.f,.15f},
 };
 // volume category per sound: 0 = sfx, 1 = voices (enemy / zombie / boss vocalisations)
 static int catOf(int id) {
     switch (id) {
     case SND_ENEMY_PAIN: case SND_ENEMY_DEATH: case SND_ENEMY_ALERT:
-    case SND_SPITTER: case SND_ZOMBIE_GROWL: case SND_BOSS_ROAR: case SND_EX_STALKER: case SND_EX_CHOIR: case SND_EX_ATTACK_VOICE: return 1;
+    case SND_INFECTION_SCREAM: case SND_SPITTER: case SND_ZOMBIE_GROWL: case SND_BOSS_ROAR: case SND_EX_STALKER: case SND_EX_CHOIR: case SND_EX_ATTACK_VOICE: return 1;
     default: return 0;
     }
 }
@@ -1506,6 +1507,7 @@ static void soundTuning(int id, float& peak, float& fade) {
     case SND_WAVE_CLEAR: peak = 0.55f; fade = 200; break;
     case SND_SHOTGUN: peak = 0.95f; fade = 80; break;
     case SND_SMG: peak = 0.80f; fade = 40; break;
+    case SND_INFECTION_SCREAM: peak=.90f; fade=160; break;
     case SND_EX_TOXIC_LAUNCH: peak=.64f; fade=45; break;
     case SND_EX_TOXIC_SPLASH: peak=.66f; fade=120; break;
     case SND_EX_HEAVY_IMPACT: peak=.78f; fade=100; break;
@@ -1704,7 +1706,7 @@ static std::vector<short> synthSound(int id, int var, int sr) {
     case SND_SHOTGUN:        b = synthShotgun(sr, var); break;
     case SND_SMG:            b = synthSmg(sr, var); break;
     case SND_EX_STALKER: b=synthExtraction(sr,var,0);break;
-    case SND_EX_CHOIR: b=synthExtraction(sr,var,1);break;
+    case SND_INFECTION_SCREAM: case SND_EX_CHOIR: b=synthExtraction(sr,var,1);break;
     case SND_EX_ROTORS: b=synthExtraction(sr,var,2);break;
     case SND_EX_AMBIENCE: b=synthExtraction(sr,var,3);break;
     case SND_EX_TOXIC_LAUNCH: b=synthExtractionCombat(sr,var,0);break;
@@ -1824,6 +1826,7 @@ static const float kSynthLoud[] = {
     .18f,.17f,.23f,.27f,.16f, // attack cues, conservative recorded-replacement targets
     .16f,.10f,.15f,.30f,.22f,.10f, // original aircraft / ordnance cues
     .1851f,.1438f, // original launcher / energy reports: measured 250 ms RMS, 2026-11-17 offline synthetic bank
+    0.f, // Recorded scream retains its dynamics; the dedicated peak limiter still applies.
 };
 static_assert(sizeof(kSynthLoud) / sizeof(kSynthLoud[0]) == SND_COUNT, "kSynthLoud must match SoundId (re-measure with audio_test)");
 static void matchLoudness(std::vector<short>& d, int sr, float peak, float target) {

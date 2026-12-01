@@ -1,0 +1,15 @@
+{
+  "source": "thin.bwm",
+  "source_sha256": "f3db9d29c7d34e29244cd8c06b3488356654e96fc4e314a2b7a9219d9b2b4896",
+  "source_author": "Rosswet Mobile",
+  "license": "CC-BY-3.0",
+  "file": "screamer.bwm",
+  "sha256": "057e27adf41b377397146c09f729a30a4af459e1220364b5e81c6e0489565048",
+  "vertices": 4423,
+  "triangles": 7852,
+  "clips": 11,
+  "bytes": 16849140,
+  "hair_locks": 36,
+  "texture": "textures/thin_albedo.png",
+  "changes": "Head-attached volumetric long hair and crown, torn pelvis-attached gown, narrower torso. All original rig-baked locomotion, scream, attack and death clips retained."
+}

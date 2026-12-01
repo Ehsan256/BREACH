@@ -12,7 +12,8 @@ const InfectionClassDef& infectionClassDef(int kind) {
     static const InfectionClassDef forms[]={
         {"RUNNER",150,1.20f,100,.8f,.36f,.58f,-1},
         {"BILEWEAVER",125,1.05f,45,1.f,.36f,.58f,XC_SPITTER},
-        {"IRONHIDE",585,.72f,180,1.35f,.55f,.82f,XC_BRUTE}
+        {"IRONHIDE",585,.72f,180,1.35f,.55f,.82f,XC_BRUTE},
+        {"SCREAMER",140,1.12f,85,.95f,.38f,.64f,XC_SIREN}
     };
     return forms[clampInt(kind,0,INFECTION_CLASS_COUNT-1)];
 }
@@ -422,7 +423,7 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
 void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
     const auto& state = snapshot.infection;
     const auto deciseconds = [](float time) { return (int)std::lround(time * 10); };
-    out << " IF 6 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
+    out << " IF 7 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
         << ' ' << state.conversion << ' ' << state.convertedId << ' ' << state.event << ' ' << state.eventSerial
         << ' ' << state.supplySite << ' ' << deciseconds(state.elapsed) << ' ' << deciseconds(state.eventUntil)
         << ' ' << deciseconds(state.revealUntil) << ' ' << (int)state.reveal.x << ' ' << (int)state.reveal.z
@@ -437,7 +438,7 @@ void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
             (stats.reinforcement ? 8 : 0) | (stats.entrance << 4);
         out << ' ' << deciseconds(stats.survived) << ' ' << deciseconds(stats.infectedTime)
             << ' ' << stats.infections << ' ' << stats.supplies << ' ' << flags << ' ' << player.damage << ' ' << stats.ammoGrants;
-        out << ' ' << (stats.kind+4*stats.selected) << ' ' << deciseconds(stats.nextSpit) << ' ' << deciseconds(stats.spitAt) << ' ' << deciseconds(stats.bottleAt);
+        out << ' ' << (stats.kind+4*stats.selected) << ' ' << deciseconds(stats.nextSpit) << ' ' << deciseconds(stats.spitAt) << ' ' << deciseconds(stats.bottleAt) << ' ' << stats.screamUsed << ' ' << stats.screamSerial << ' ' << deciseconds(stats.screamAt);
         if (stats.bottleAt > 0)
             out << ' ' << std::lround(stats.bottlePos.x*10) << ' ' << std::lround(stats.bottlePos.y*10)
                 << ' ' << std::lround(stats.bottlePos.z*10);
@@ -468,7 +469,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
              >> state.conversion >> state.convertedId >> state.event >> state.eventSerial >> state.supplySite
              >> elapsed >> eventUntil >> revealUntil >> x >> z >> firstConversion >> lastSurvivorAt
              >> nextReveal >> state.breakerSite >> breakerUntil >> breakerReady
-             >> state.tickets >> state.ticketsUsed >> state.outcome >> state.preset >> spent) || tag != "IF" || version != 6) return false;
+             >> state.tickets >> state.ticketsUsed >> state.outcome >> state.preset >> spent) || tag != "IF" || version != 7) return false;
     const auto validId = [](int id) { return id == -1 || (id > 0 && id <= 1000000); };
     if (snapshot.pl.size() > 8 || !snapshot.pts.empty() || snapshot.winnerPlayer != -1 ||
         state.phase < INFECTION_WAITING || state.phase > INFECTION_FINISHED ||
@@ -501,9 +502,12 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
     state.reveal = {float(x), 0, float(z)};
     for (auto& player : snapshot.pl) {
         auto& stats = player.infection;
-        int survived, infected, flags, bottle, forms, nextSpit, spitAt;
+        int survived, infected, flags, bottle, forms, nextSpit, spitAt, screamAt;
         if (!(in >> survived >> infected >> stats.infections >> stats.supplies >> flags >> player.damage
-                 >> stats.ammoGrants >> forms >> nextSpit >> spitAt >> bottle) ||
+                 >> stats.ammoGrants >> forms >> nextSpit >> spitAt >> bottle >> stats.screamUsed >> stats.screamSerial >> screamAt) ||
+            stats.screamUsed<0 || stats.screamUsed>1 || stats.screamSerial<0 || stats.screamSerial>100000 ||
+            (stats.screamUsed && stats.screamSerial==0) ||
+            (stats.screamSerial==0 ? screamAt!=-100 : screamAt<0 || screamAt>int((snapshot.t+.1f)*10)) ||
             survived < 0 || infected < 0 || survived > 3000 || infected > 3000 || flags < 0 || flags > 47 ||
             ((flags >> 4) && !(flags & 8)) ||
             stats.infections < 0 || stats.infections > 100000 || stats.supplies < 0 || stats.supplies > 100 ||
@@ -511,6 +515,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
             forms < 0 || (forms&3) >= INFECTION_CLASS_COUNT || (forms>>2) >= INFECTION_CLASS_COUNT ||
             nextSpit < 0 || nextSpit > 100000 || spitAt < -100 || spitAt > 100000 ||
             bottle < 0 || bottle/10.f > snapshot.t+1) return false;
+        stats.screamAt=screamAt*.1f;
         stats.kind=forms&3;stats.selected=forms>>2;stats.nextSpit=nextSpit*.1f;stats.spitAt=spitAt*.1f;
         if (bottle > 0) {
             int bx, by, bz;

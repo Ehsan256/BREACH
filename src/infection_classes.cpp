@@ -29,19 +29,19 @@ bool Game::infectionLaunchSpit(int id,int epoch,int life,int request){
     const Vec3 forward(-std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));
     const Vec3 eye=p->pos+Vec3(0,1.45f,0),origin=eye+forward*.32f;
     if(!lineOfSight(eye,origin))return false;
-    InfectionSpit shot;shot.id=++pvpm.infection.spitSerial;shot.owner=id;shot.life=life;shot.pos=origin;shot.velocity=forward*18.f;shot.born=pvpm.t;
+    InfectionSpit shot;shot.id=++pvpm.infection.spitSerial;shot.owner=id;shot.life=life;shot.pos=origin;shot.velocity=forward*18.f;shot.born=pvpm.t+INFECTION_SPIT_WINDUP;
     pvpm.infection.spit.push_back(shot);p->infection.nextSpit=pvpm.t+INFECTION_SPIT_RECHARGE;p->infection.spitAt=pvpm.t;pvpSyncT=0;
-    pvpm.noteFire(id,false,false);return true;
+    pvpm.noteFire(id,false,false);infectionBroadcastState();return true;
 }
 void Game::infectionClassInput(){
     if(!infectionOn()||pvpm.over||state!=ST_PLAY||wpnMenuOpen||showScores||msUi.open)return;
     if(!infectionInfected(pvpLocalId())||infectionLocalClass().creature!=XC_SPITTER||!infectionCanFight()||gameTime<infectionSpitPredict)return;
     const auto* p=pvpm.find(pvpLocalId());if(!p||pvpm.t<p->infection.nextSpit||meleeTimer>0)return;
-    if(mousePressed[1]&&!keys[VK_SHIFT]){
+    if(actPressed(ACT_GRENADE)){
         const int request=++infectionSpitRequest;infectionSpitPredict=gameTime+.6f;
         if(net.isHost())infectionLaunchSpit(p->id,pvpm.epoch,p->life,request);
         else net.sendModeInput("MI IS "+std::to_string(pvpm.epoch)+" "+std::to_string(p->life)+" "+std::to_string(request));
-        audio.play(SND_EX_TOXIC_SPLASH,.55f,0,.82f);player.shake=std::max(player.shake,.12f);
+        audio.play(SND_EX_TOXIC_LAUNCH,.65f,0,.82f);player.shake=std::max(player.shake,.12f);
     }
 }
 void Game::infectionClassUpdate(float dt){
@@ -76,6 +76,7 @@ void Game::infectionClassUpdate(float dt){
     for(auto& shot:shots){
         const auto* owner=pvpm.find(shot.owner);
         if(!owner||!owner->connected||!owner->alive||owner->life!=shot.life){shot.born=-100;shot.impact=-1;continue;}
+        if(pvpm.t<shot.born)continue; // The authored wind-up precedes release.
         if(shot.impact<0){
             const int count=std::max(1,int(std::ceil(step/.015f)));
             for(int i=0;i<count&&shot.impact<0;i++){
@@ -107,14 +108,26 @@ void Game::infectionDrawSpit(){
     if(!infectionOn()||pvpm.over)return;
     sceneShader.set1i("uUseTex",0);sceneShader.set1i("uUseNormal",0);sceneShader.set1i("uUseRough",0);sceneShader.set1f("uEmissive",.7f);
     for(const auto& shot:pvpm.infection.spit){
-        const float age=shot.impact<0?0:pvpm.t-shot.impact;if(age>=3)continue;
+        const float age=shot.impact<0?0:pvpm.t-shot.impact;if(age>=3 || pvpm.t<shot.born)continue;
         Vec3 at=shot.pos;
         if(!net.isHost()&&shot.impact<0)at+=shot.velocity*clampf(pvpm.t-pvpm.infection.snapshotClock,0,.1f);
-        sceneShader.set3f("uBaseColor",.36f,.62f,.055f);
+        sceneShader.set1f("uEmissive",2.3f+.6f*std::sin(pvpm.t*14+shot.id));
+        sceneShader.set3f("uBaseColor",.24f,.88f,.035f);
         const float radius=shot.impact<0?.14f:2.3f*smoothstepf(0,.16f,age);
         sceneShader.setMat4("uModel",Mat4::translation(at)*Mat4::scaling({radius,shot.impact<0?.14f:.025f,radius}));sphereMesh.draw();
-        if(shot.impact>=0)for(int i=0;i<6;i++){
-            float angle=i*PI/3.f+shot.id;float rise=std::fmod(gameTime*.7f+i*.15f,1.f);Vec3 bubble=at+Vec3(std::sin(angle)*radius*.63f,rise*.32f,std::cos(angle)*radius*.63f);
+        if(shot.impact<0) {
+            const Vec3 dir=normalize(shot.velocity);
+            for(int i=1;i<=7;i++) {
+                const float trail=i/7.f;
+                Vec3 p=at-dir*(i*.12f)+Vec3(std::sin(pvpm.t*25+i)*.035f,std::cos(pvpm.t*19+i)*.035f,0);
+                sceneShader.set3f("uBaseColor",.12f,.58f*(1-trail*.6f),.025f);
+                sceneShader.setMat4("uModel",Mat4::translation(p)*Mat4::scaling(Vec3(.11f*(1-trail*.85f))));sphereMesh.draw();
+            }
+            sceneShader.set3f("uBaseColor",.65f,1,.18f);sceneShader.set1f("uEmissive",4.f);
+            sceneShader.setMat4("uModel",Mat4::translation(at)*Mat4::scaling(Vec3(.085f)));sphereMesh.draw();
+        }
+        if(shot.impact>=0)for(int i=0;i<10;i++){
+            float angle=i*PI/5.f+shot.id+pvpm.t*.22f;float rise=std::fmod(gameTime*.7f+i*.15f,1.f);Vec3 bubble=at+Vec3(std::sin(angle)*radius*.63f,rise*.55f,std::cos(angle)*radius*.63f);
             sceneShader.setMat4("uModel",Mat4::translation(bubble)*Mat4::scaling(Vec3(.05f*(1-rise))));sphereMesh.draw();
         }
     }

@@ -1,0 +1,13 @@
+{
+  "title": "Female Scream 1",
+  "creator": "AuraVoice / Nocturnal_Vanguard",
+  "source_page": "https://opengameart.org/content/female-scream-1",
+  "download": "https://opengameart.org/sites/default/files/female_scream_1_0.ogg",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source_sha256": "87b1a695b0106f9af6ca83b1f9f362b0d201663878aff231d634af69cd8ab516",
+  "runtime_sha256": "2511de5a3b4bdfca60523a6f2c664dedc548f00067e1a4d8e864c6890188baa0",
+  "seconds": 2.2223125,
+  "sample_rate": 48000,
+  "changes": "Mono PCM conversion, modest pitch lowering, quieter octave layer, short echoes, fades; peak limited to 0.90."
+}

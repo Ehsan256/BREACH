@@ -1,6 +1,6 @@
 # Infection
 
-Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 66). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
+Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 67). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
 
 ## Round rules
 
@@ -18,15 +18,20 @@ Other infected respawn after two seconds. Patient Zero's opening health multipli
 
 ## Choose your infected
 
-Open **Settings → Gameplay → Choose your infected**, or the same button in Infection multiplayer setup. The three cards contain images rendered from the actual textured Extraction meshes, class descriptions, and statistics. Use arrows, 1–3, or click a card, then confirm. The preference is saved and applied to the next infected spawn; it cannot heal or swap a living character. **C no longer changes forms.**
+Open **Settings → Gameplay → Choose your infected**, or the same button in Infection multiplayer setup. The four cards contain images rendered from the actual textured Extraction meshes, class descriptions, and statistics. Use arrows, 1–4, or click a card, then confirm. The preference is saved and applied to the next infected spawn; it cannot heal or swap a living character. **C no longer changes forms.**
 
 | Form | Standard HP | Role |
 | --- | ---: | --- |
 | Runner | 150 | Fast melee flanker; 30% more sprint endurance. |
-| Bileweaver | 125 | RMB launches poison; recharge reduced from five to four seconds. |
+| Bileweaver | 125 | G throws glowing poison after a 0.22-second wind-up; four-second recharge. |
 | Ironhide | 585 | Slow, durable melee threat; health increased 30%, claw damage remains 180. |
+| Screamer | 140 | G uses one scream per life, revealing humans to all infected for three seconds. |
 
-Tap fire to claw or hold for a lunge. Existing cover, range, cooldown, and poison collision checks still apply. Infected retain their rally howl on G and the covered-entrance choice on 1/2 during respawn.
+Tap fire to claw or hold for a lunge. Existing cover, range, cooldown, and poison collision checks still apply. Runner and Ironhide retain their rally howl on G. Bileweaver and Screamer use G for their class abilities instead. Right click listens for all forms; it never launches poison. The covered-entrance choice remains on 1/2 during respawn.
+
+Screamer has long volumetric hair and a torn gown on the existing licensed Siren rig, including a full scream pose. Her scream plays globally on the voice bus, respecting audio settings. Humans receive an exposure warning; living infected receive live human markers through cover and a temporary north-up radar. Markers disappear on conversion, death or expiry. The host validates class, life, spawn protection and remaining charge. Reliable snapshots carry a monotonic audio cue; duplicate packets cannot repeat it. Charges return on respawn, while the cue history prevents delayed packets from replaying an old scream.
+
+Poison retains its swept host collision, damage and four-second cooldown. Its glowing core, moving trail, bubbling pool and at most two nearby visible lights provide readable feedback without adding network particles.
 
 ## Human equipment
 
@@ -43,30 +48,51 @@ Charges belong to the round, not the spawn/loadout. The host validates the epoch
 
 ## Validation entry points
 
+- `--infection-screamer-test`: class/input routing, per-life charges, reveal privacy/expiry, snapshot validation, animated mesh and offline recorded-sound playback.
 - `--infection-loadout-test`: settings, controls, stamina tuning, consumption limits, collision, vision expiry, reloads, and per-round resets.
 - `--infection-test`: two-to-eight-player respawn loops, both outcomes, disconnections, routes, and snapshot validation.
 - `--infection-expansion-test`: classes, poison damage, added maps, and packet fragmentation.
-- `--infection-expansion-nettest`: four real loopback UDP peers, packet loss/duplication, class selection, three flares, one vision use, damage, and maximum-size fragmented snapshots.
+- `--infection-expansion-nettest`: four real loopback UDP peers, packet loss/duplication, class selection, three flares, one vision use, Screamer selection/respawns/G activation/audio cue deduplication/team reveal, damage, and maximum-size fragmented snapshots.
 - `--pvp-nettest`: existing multiplayer lifecycle, Infection conversion, tactics, map rematch, unlimited respawns, and timer victory.
-- `tools/capture-infection.ps1`: actual-renderer views `picker`, `nightvision`, `flares`, `survivor`, `infected`, and `attack`. These scripted visual fixtures are not multiplayer tests.
+- `tools/capture-infection.ps1`: actual-renderer views `picker`, `nightvision`, `flares`, `survivor`, `infected`, `attack`, `scream`, and `poison`. These scripted visual fixtures are not multiplayer tests.
 
 [Creature credits](extraction-mode.md#imported-creature-characters) and [soundtrack credits](../assets/infection/audio/CREDITS.md).
 
-## Checked on 2026-12-01
+## Screamer validation — 2026-12-01
 
 Built with `build.ps1 -Out build_infection_loadout_review -MaxJobs 4 -SkipOptionalMaps -UsePch -StripDebug`.
 
 | Native suite | Passing checks |
 | --- | ---: |
+| infection-screamer-test | 29 |
 | infection-loadout-test | 29 |
 | infection-test | 166 |
 | infection-expansion-test | 37 |
-| infection-expansion-nettest | 18 |
+| infection-expansion-nettest | 27 |
 | pvp-nettest | 183 |
 | pvptest | 496 |
 | pvp-health-test | 41 |
 | settingstest | 80 |
+| extraction-test (including asset/combat sub-suites) | 499 |
 
-The four-peer Infection test uses real loopback UDP sockets with 12% simulated packet loss and 15% duplication for equipment, and a saturated eight-player snapshot with up to 24 flare paths. An initial dropped-activation failure led to reliable confirmation of accepted consumable uses; the rerun passed. The settings fixtures now account for existing throwing-knife and companion key assignments and include the infected preference in save/load checks.
+The four-peer UDP run exercised class selection, conversion and respawn, remote
+G activation, one-time scream cues on both teams, exact reveal expiry, old-life
+request rejection and charge replenishment, plus authoritative poison damage.
+It includes 12% packet loss and 15% duplication, and a saturated eight-player
+fragmented snapshot under 15% loss and 20% duplication. Existing Infected maps,
+rematches, human equipment and PvP lifecycle checks also passed.
 
-Inspected actual OpenGL captures of all three selection portraits, flare lighting, and green noisy night vision at medium and low graphics. The low setting uses the same vision effect without applying tone mapping twice. These captures are scripted fixtures. Separate physical PCs and a real office LAN were not available for testing.
+The tactical snapshot fixture now uses a valid transport epoch and verifies
+out-of-order fragment reassembly. Its previous zero-epoch setup only worked
+while that fixture fit in a single packet; the larger class state exposed it.
+
+The actual OpenGL renderer was captured with the four-card picker, Screamer's
+scream pose and temporary human reveal, and glowing airborne poison/pools.
+These are scripted visual fixtures, separate from the UDP tests. The native
+Screamer test also evaluates the mesh through scream and death motion and
+renders the packaged recording through the offline mixer, checking audible
+output without clipping.
+
+LAN testing used four real UDP peers on this PC, not four separate physical PCs.
+The normal `build` folder was not modified. All LAN participants must use
+protocol 67 builds; mixed older versions are rejected during the handshake.
