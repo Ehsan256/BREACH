@@ -6,7 +6,7 @@
 #include <cstdlib>
 
 float Game::infectionDrawDistance() const {
-    return demo&&std::getenv("MW4_INFECTION_FULL_DRAW")?400.f:infectionCullDistance(infectionInfected(pvpLocalId()));
+    return demo&&std::getenv("MW4_INFECTION_FULL_DRAW")?400.f:(infectionNightVisionActive()?64.f:infectionCullDistance(infectionInfected(pvpLocalId())));
 }
 
 const InfectionClassDef& Game::infectionLocalClass() const {
@@ -30,15 +30,11 @@ bool Game::infectionLaunchSpit(int id,int epoch,int life,int request){
     const Vec3 eye=p->pos+Vec3(0,1.45f,0),origin=eye+forward*.32f;
     if(!lineOfSight(eye,origin))return false;
     InfectionSpit shot;shot.id=++pvpm.infection.spitSerial;shot.owner=id;shot.life=life;shot.pos=origin;shot.velocity=forward*18.f;shot.born=pvpm.t;
-    pvpm.infection.spit.push_back(shot);p->infection.nextSpit=pvpm.t+5;p->infection.spitAt=pvpm.t;pvpSyncT=0;
+    pvpm.infection.spit.push_back(shot);p->infection.nextSpit=pvpm.t+INFECTION_SPIT_RECHARGE;p->infection.spitAt=pvpm.t;pvpSyncT=0;
     pvpm.noteFire(id,false,false);return true;
 }
 void Game::infectionClassInput(){
     if(!infectionOn()||pvpm.over||state!=ST_PLAY||wpnMenuOpen||showScores||msUi.open)return;
-    if(pressed['C']){
-        infectionPreference=(infectionPreference+1)%INFECTION_CLASS_COUNT;infectionClassRetry=0;
-        addFeed(std::string("NEXT INFECTED SPAWN: ")+infectionClassDef(infectionPreference).name,{.69f,.86f,.40f});
-    }
     if(!infectionInfected(pvpLocalId())||infectionLocalClass().creature!=XC_SPITTER||!infectionCanFight()||gameTime<infectionSpitPredict)return;
     const auto* p=pvpm.find(pvpLocalId());if(!p||pvpm.t<p->infection.nextSpit||meleeTimer>0)return;
     if(mousePressed[1]&&!keys[VK_SHIFT]){
