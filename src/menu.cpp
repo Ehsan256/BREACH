@@ -78,11 +78,11 @@ static Texture& operatorTexture() {
     return tex;
 }
 struct OperatorLayout {
-    float x, y, w, h, gap;
-    OperatorLayout(float W, float H) : x(W*.04f), y(H*.21f), w(W*.22f), h(H*.53f), gap(W*.0133333f) {}
+    float x, y, w, h, gap; int count;
+    OperatorLayout(float W, float H, int n=SKIN_COUNT) : x(W*.04f), y(H*.21f), w((W*.92f-W*.0133333f*(n-1))/n), h(H*.53f), gap(W*.0133333f), count(n) {}
     int hit(float mx, float my) const {
         if (my < y || my > y+h) return -1;
-        for(int i=0;i<SKIN_COUNT;i++) if(mx >= x+i*(w+gap) && mx < x+i*(w+gap)+w) return i;
+        for(int i=0;i<count;i++) if(mx >= x+i*(w+gap) && mx < x+i*(w+gap)+w) return i;
         return -1;
     }
 };
@@ -212,6 +212,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_AUTOUPGRADE, "AUTO-UPGRADE WEAPON", onoff(g_set.autoUpgrade), KIND_TOGGLE);
                 { bool locked=gameMode==MODE_EXTRACTION&&state!=ST_MENU;
                   add(RID_SKIN, "MULTIPLAYER CHARACTER", locked?"LOCKED FOR THIS OPERATION":skinName(g_set.skin), KIND_BUTTON,0,!locked); }
+                add(RID_INFECTION_CLASS,"CHOOSE YOUR INFECTED",infectionClassDef(infectionPreference).name,KIND_BUTTON);
                 break;
         }
         add(RID_BACK, "BACK", "", KIND_BUTTON);
@@ -260,7 +261,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             if(gameMode==MODE_DEATHMATCH&&!pvpIndividualMode(pvpSel)&&pvpSel!=PVP_HUNT&&pvpSel!=PVP_INFECTION)add(RID_TEAM,pvpSel==PVP_WW2?"YOUR FACTION":"YOUR TEAM",pvpTeamName(net.preferredTeam()==1?1:0,pvpSel),KIND_CHOICE);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_HUNTCLASS,"SURVIVOR CLASS",huntClassName(hunt.localClass),KIND_CHOICE);
             add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpFixedArenaMode(pvpSel))));
-            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_INFECTION)add(RID_INFECTION_CLASS,"INFECTED FORM",infectionClassDef(infectionPreference).name,KIND_CHOICE);
+            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_INFECTION)add(RID_INFECTION_CLASS,"CHOOSE YOUR INFECTED",infectionClassDef(infectionPreference).name,KIND_BUTTON);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_RECON,"RECON GADGET",matchApplied.evolutionDogs?"DOGS - 3 PER LIFE / REACH TO REVEAL":"DRONES - CLASSIC SCAN",KIND_CHOICE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_CHAOS,"ARENA CHAOS",matchApplied.evolutionChaos?"ON - GRAVITY / LAUNCH PADS / OVERCLOCK":"OFF - CLASSIC EVOLUTION",KIND_TOGGLE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CHRISTMAS)add(RID_CHRISTMAS_STAGES,"CHRISTMAS STAGES",christmasStageSelectionName(matchApplied.christmasStageSelection),KIND_CHOICE,0,!net.active()||net.isHost());
@@ -296,7 +297,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 bool individual=gameMode==MODE_DEATHMATCH&&pvpIndividualMode(pvpSel);
                 if(!individual)add(RID_TEAM,"YOUR TEAM",pvpTeamName(net.preferredTeam()==1?1:0,pvpSel),KIND_CHOICE);
             }
-            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_INFECTION)add(RID_INFECTION_CLASS,"INFECTED FORM",infectionClassDef(infectionPreference).name,KIND_CHOICE);
+            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_INFECTION)add(RID_INFECTION_CLASS,"CHOOSE YOUR INFECTED",infectionClassDef(infectionPreference).name,KIND_BUTTON);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_RECON,"RECON GADGET",matchApplied.evolutionDogs?"DOGS - 3 PER LIFE / REACH TO REVEAL":"DRONES - CLASSIC SCAN",KIND_CHOICE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_CHAOS,"ARENA CHAOS",matchApplied.evolutionChaos?"ON - GRAVITY / LAUNCH PADS / OVERCLOCK":"OFF - CLASSIC EVOLUTION",KIND_TOGGLE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CHRISTMAS)add(RID_CHRISTMAS_STAGES,"CHRISTMAS STAGES",christmasStageSelectionName(matchApplied.christmasStageSelection),KIND_CHOICE,0,!net.active()||net.isHost());
@@ -444,7 +445,7 @@ void Game::menuAdjust(int id, int dir) {
             if(net.setPreferredTeam(net.preferredTeam()==1?0:1)) { menuNotice="YOUR TEAM: "+std::string(pvpTeamName(net.preferredTeam()==1?1:0,pvpSel))+" - LOCKED WHEN THE MATCH STARTS";menuNoticeT=4; }
             break;
         case RID_HUNTCLASS:hunt.localClass=(hunt.localClass+dir+HUNT_CLASS_COUNT)%HUNT_CLASS_COUNT;break;
-        case RID_INFECTION_CLASS: infectionPreference=(infectionPreference+INFECTION_CLASS_COUNT+dir)%INFECTION_CLASS_COUNT;infectionClassRetry=0;break;
+        case RID_INFECTION_CLASS: break; // Selection is confirmed in the portrait picker.
         case RID_EVO_RECON:
             if(state==ST_MENU&&gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION&&(!net.active()||net.isHost())){
                 matchApplied.evolutionDogs=!matchApplied.evolutionDogs;matchDraft=matchApplied;rehost();
@@ -504,6 +505,7 @@ void Game::menuAdjust(int id, int dir) {
         case RID_AUTORELOAD: g_set.autoReload = !g_set.autoReload; g_setDirty = true; break;
         case RID_AUTOUPGRADE: g_set.autoUpgrade = !g_set.autoUpgrade; g_setDirty = true; break;
         case RID_SKIN:
+            mu.infectedChoosing=false;
             if(gameMode==MODE_EXTRACTION&&state!=ST_MENU)break;
             g_set.skin = (g_set.skin + dir + SKIN_COUNT) % SKIN_COUNT;
             g_setDirty = true;
@@ -593,7 +595,11 @@ void Game::menuActivate(int id) {
             for(int i=0;i<(int)maps.size();i++)if(maps[i].id==RID_MAP0+mapIndex)mu.row=i;
             snd(SND_UI_CLICK,.5f); break;
         }
+        case RID_INFECTION_CLASS:
+            mu.operatorChoosing=true;mu.infectedChoosing=true;mu.operatorChoice=infectionPreference;
+            snd(SND_UI_CLICK,.5f);return;
         case RID_SKIN:
+            mu.infectedChoosing=false;
             if(gameMode==MODE_EXTRACTION&&state!=ST_MENU){menuNotice="CHOOSE YOUR OPERATOR BEFORE DEPLOYMENT";menuNoticeT=3;return;}
             mu.operatorChoosing = true; mu.operatorChoice = g_set.skin;
             snd(SND_UI_CLICK, .5f);
@@ -827,20 +833,23 @@ void Game::menuFrame(float dt, bool pauseCtx) {
     mu.flash = std::max(0.0f, mu.flash - dt);
     if (menuNoticeT > 0) menuNoticeT -= dt;
 
-    if (mu.operatorChoosing && gameMode==MODE_EXTRACTION && state!=ST_MENU)mu.operatorChoosing=false;
+    if (mu.operatorChoosing && !mu.infectedChoosing && gameMode==MODE_EXTRACTION && state!=ST_MENU)mu.operatorChoosing=false;
     if (mu.operatorChoosing) {
         mu.wheel=0;
-        OperatorLayout cards(W,H);
-        if (pressed[VK_LEFT] || pressed['A']) mu.operatorChoice = (mu.operatorChoice + SKIN_COUNT - 1) % SKIN_COUNT;
-        if (pressed[VK_RIGHT] || pressed['D']) mu.operatorChoice = (mu.operatorChoice + 1) % SKIN_COUNT;
-        for(int i=0;i<SKIN_COUNT;i++) if(pressed['1'+i]) mu.operatorChoice=i;
+        const bool inf=mu.infectedChoosing;
+        const int count=inf?INFECTION_CLASS_COUNT:SKIN_COUNT;
+        OperatorLayout cards(W,H,count);
+        if (pressed[VK_LEFT] || pressed['A']) mu.operatorChoice = (mu.operatorChoice + count - 1) % count;
+        if (pressed[VK_RIGHT] || pressed['D']) mu.operatorChoice = (mu.operatorChoice + 1) % count;
+        for(int i=0;i<count;i++) if(pressed['1'+i]) mu.operatorChoice=i;
         int hit = cards.hit(mu.mx,mu.my);
         if (pressed[VK_LBUTTON] && hit >= 0) { mu.operatorChoice=hit; snd(SND_UI_CLICK,.5f); }
         bool buttons = pressed[VK_LBUTTON] && mu.my >= H*.84f && mu.my <= H*.91f &&
             ((mu.mx >= W*.20f && mu.mx <= W*.47f) || (mu.mx >= W*.53f && mu.mx <= W*.80f));
         if (pressed[VK_RETURN] || pressed[VK_SPACE] || (buttons && mu.mx >= W*.5f)) {
-            g_set.skin = mu.operatorChoice; g_setDirty = true; settingsSave();
-            net.setLocalSkin(g_set.skin);
+            if(inf) {g_set.infectedClass=infectionPreference=mu.operatorChoice;infectionClassRetry=0;}
+            else {g_set.skin=mu.operatorChoice;net.setLocalSkin(g_set.skin);}
+            g_setDirty = true; settingsSave();
             mu.operatorChoosing = false; snd(SND_UI_CLICK,.6f);
         } else if (pressed[VK_ESCAPE] || (buttons && mu.mx < W*.5f)) {
             mu.operatorChoosing = false; snd(SND_UI_CLICK,.4f);
@@ -1073,35 +1082,46 @@ void Game::menuDraw(bool pauseCtx) {
     if (!pauseCtx && mu.page == PG_LOBBY) { lobbyDraw(); menuNavigationDraw(); return; }
     const float W = (float)width, H = (float)height;
     if (mu.operatorChoosing) {
-        OperatorLayout cards(W,H);
+        const bool inf=mu.infectedChoosing;
+        const int count=inf?INFECTION_CLASS_COUNT:SKIN_COUNT;
+        OperatorLayout cards(W,H,count);
         hud.rect(0,0,W,H,Vec4(.012f,.018f,.025f,.97f));
-        hud.centered(fontBig,W*.5f,H*.065f,.85f,Vec4(.93f,.96f,1,1),"CHOOSE YOUR OPERATOR");
-        hud.centered(fontSmall,W*.5f,H*.145f,.48f,Vec4(.57f,.70f,.77f,1),"MULTIPLAYER  /  APPEARANCE ONLY");
+        hud.centered(fontBig,W*.5f,H*(inf?.045f:.065f),.85f,Vec4(.93f,.96f,1,1),inf?"CHOOSE YOUR INFECTED":"CHOOSE YOUR OPERATOR");
+        hud.centered(fontSmall,W*.5f,H*(inf?.155f:.145f),.48f,Vec4(.57f,.70f,.77f,1),inf?"INFECTION  /  APPLIES ON YOUR NEXT INFECTED SPAWN":"MULTIPLAYER  /  APPEARANCE ONLY");
         Texture& portraits = operatorTexture();
         const float left[] = {20,401,779,1156}, right[] = {382,760,1137,1515};
         const char* details[] = {"SIGNATURE: SPECTRE .300", "SIGNATURE: BASTION 7.62", "SIGNATURE: THUNDER-12", "SIGNATURE: SANDSTORM .50"};
-        for(int i=0;i<SKIN_COUNT;i++) {
+        for(int i=0;i<count;i++) {
             float x=cards.x+i*(cards.w+cards.gap), y=cards.y;
             bool on=i==mu.operatorChoice;
             Vec4 line=on?Vec4(.25f,.78f,1,1):Vec4(.20f,.26f,.30f,1);
             hud.rect(x-3,y-3,cards.w+6,cards.h+6,line);
             hud.rect(x,y,cards.w,cards.h,Vec4(.025f,.035f,.045f,1));
-            if(portraits.id) {
+            if(inf && infectionPortraits[i]) {
+                hud.setTextureRGBA(infectionPortraits[i]);
+                hud.rectTex(x+(cards.w-cards.h*.69f*.75f)*.5f,y,cards.h*.69f*.75f,cards.h*.69f,0,1,1,0,Vec4(1,1,1,on?1.f:.76f));
+                hud.setTexture(hud.whiteTex);
+            } else if(!inf && portraits.id) {
                 hud.setTextureRGBA(portraits.id);
                 hud.rectTex(x,y,cards.w,cards.h*.77f,left[i]/1536.f,135.f/1024.f,right[i]/1536.f,650.f/1024.f,Vec4(1,1,1,on?1.f:.76f));
                 hud.setTexture(hud.whiteTex);
             }
-            float scale=std::min(.62f, cards.w/(fontSmall.measure(skinName(i),1)+20));
-            hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*.81f,scale,Vec4(.94f,.96f,1,1),skinName(i));
-            float ds=std::min(.34f,cards.w/(fontSmall.measure(details[i],1)+16));
-            hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*.91f,ds,Vec4(.58f,.71f,.78f,1),details[i]);
+            const char* name=inf?infectionClassDef(i).name:skinName(i);
+            float scale=std::min(.62f, cards.w/(fontSmall.measure(name,1)+20));
+            hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.69f:.81f),scale,Vec4(.94f,.96f,1,1),name);
+            const char* stats[]={"100 HP / FASTEST / ENDLESS STAMINA","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS"};
+            const char* tactics[]={"Sprint, flank and lunge into close combat.","RMB spits poison. Pools deny escape routes.","Absorb fire and land devastating melee hits."};
+            const char* detail=inf?stats[i]:details[i];
+            float ds=std::min(.34f,cards.w/(fontSmall.measure(detail,1)+16));
+            hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.81f:.91f),ds,Vec4(.58f,.71f,.78f,1),detail);
+            if(inf)hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*.91f,std::min(.30f,cards.w/(fontSmall.measure(tactics[i],1)+16)),Vec4(.68f,.78f,.77f,1),tactics[i]);
             if(on) hud.rect(x,y+cards.h-3,cards.w,3,line);
         }
-        hud.centered(fontSmall,W*.5f,H*.78f,.42f,Vec4(.64f,.74f,.80f,1),"ARROWS OR 1-4 TO CHOOSE / ENTER TO CONFIRM / " + keyName(g_set.key[ACT_SIGNATURE]) + " EQUIPS YOUR SIGNATURE IN GAME");
+        hud.centered(fontSmall,W*.5f,H*.78f,.42f,Vec4(.64f,.74f,.80f,1),inf?"ARROWS OR 1-3 TO CHOOSE / ENTER TO CONFIRM / APPLIES NEXT SPAWN":"ARROWS OR 1-4 TO CHOOSE / ENTER TO CONFIRM / " + keyName(g_set.key[ACT_SIGNATURE]) + " EQUIPS YOUR SIGNATURE IN GAME");
         hud.rect(W*.20f,H*.84f,W*.27f,H*.07f,Vec4(.10f,.14f,.18f,1));
         hud.rect(W*.53f,H*.84f,W*.27f,H*.07f,Vec4(.08f,.33f,.45f,1));
         hud.centered(fontSmall,W*.335f,H*.857f,.52f,Vec4(.8f,.86f,.90f,1),"ESC  /  BACK");
-        hud.centered(fontSmall,W*.665f,H*.857f,.52f,Vec4(.92f,.97f,1,1),"CONFIRM OPERATOR");
+        hud.centered(fontSmall,W*.665f,H*.857f,.52f,Vec4(.92f,.97f,1,1),inf?"CONFIRM INFECTED":"CONFIRM OPERATOR");
         return;
     }
     menuDrawPage(pauseCtx);

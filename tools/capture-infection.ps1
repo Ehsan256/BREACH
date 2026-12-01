@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$Build,
     [int[]]$Maps=@(3,25,26,31),
-    [ValidateSet('survivor','infected','attack')][string]$View='infected',
+    [ValidateSet('survivor','infected','attack','nightvision','flares','picker')][string]$View='infected',
+    [ValidateRange(0,3)][int]$Quality=1,
     [ValidateRange(1,240)][int]$Frames=90
 )
 $ErrorActionPreference='Stop'
@@ -16,8 +17,8 @@ $lock=[IO.File]::Open((Join-Path $root '.qa.lock'),[IO.FileMode]::OpenOrCreate,[
 $results=@()
 try {
     foreach($map in $Maps){
-        $name="infection-$map-$View"
-        $arguments="--demo --static --noai --map $map --mode 2 --quality 1 --scale 1 --noscale --frames $Frames --shot $name.bmp --mute"
+        $name="infection-$map-$View";if($Quality -ne 1){$name+="-q$Quality"}
+        $arguments="--demo --static --noai --map $map --mode 2 --quality $Quality --scale 1 --noscale --frames $Frames --shot $name.bmp --mute"
         $environment="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_INFECTION_FORMS=$View"
         $code=[BreachGraphicsCapture]::Run($desktopName,(Join-Path $root 'Breach.exe'),$arguments,$root,$environment,180000)
         $log=Join-Path $directory "$name.log"

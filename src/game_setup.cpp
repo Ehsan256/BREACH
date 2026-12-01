@@ -573,7 +573,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
 
     const bool firstRun = GetFileAttributesA(settingsPath().c_str()) == INVALID_FILE_ATTRIBUTES;   // no breach.cfg yet: pick the default preset from the GPU below
     rpg::loadDefaultConfig();                     // rpg.cfg next to the exe (created with the defaults on first run)
-    settingsLoad();                               // breach.cfg next to the exe; command-line flags below override it
+    settingsLoad(); infectionPreference = g_set.infectedClass;                               // breach.cfg next to the exe; command-line flags below override it
     progInit(cmdline && (strstr(cmdline, "test") || strstr(cmdline, "--bench") || strstr(cmdline, "--shot") || strstr(cmdline, "--soak")));   // tests / screenshots never write profile.dat; profile.dat: XP, classes, cosmetics (progression.h)
     if(cmd.find("--verylow")!=std::string::npos || (getenv("MW4_VERYLOW")&&atoi(getenv("MW4_VERYLOW"))!=0)) {
         const bool dirty=g_setDirty;settingsApplyPreset(4);g_setDirty=dirty;
@@ -862,6 +862,7 @@ void Game::saveScreenshot(const char* path) {
 }
 
 void Game::shutdown() {
+    if(glrc)glDeleteTextures(INFECTION_CLASS_COUNT,infectionPortraits);
     christmasReleasePresentation(this);
     screenAoRelease();
     basicWorldRelease();
@@ -1032,6 +1033,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline&&strstr(cmdline,"--evolutionreplaytest")){extern int runEvolutionReplayTests(Game&);return runEvolutionReplayTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-expansion-test")) { extern int runInfectionExpansionTests(Game&); return runInfectionExpansionTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--infection-expansion-nettest")) { extern int runInfectionExpansionNetTests(Game&); return runInfectionExpansionNetTests(*this) ? 1 : 0; }
+    if (cmdline && strstr(cmdline, "--infection-loadout-test")) { extern int runInfectionLoadoutTests(Game&); return runInfectionLoadoutTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--infection-test")) { extern int runInfectionTests(Game&); return runInfectionTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--pvptest")) return runPvpTests(*this) ? 1 : 0;   // headless PvP test (pvp_test.cpp)
     if (cmdline && strstr(cmdline, "--pvp-health-test")) { extern int runPvpHealthTests(Game&); return runPvpHealthTests(*this) ? 1 : 0; }

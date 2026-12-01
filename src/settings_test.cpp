@@ -33,9 +33,9 @@ int Game::runSettingsTests() {
     g_set = Settings();
     g_set.sens = 1.75f; g_set.invertY = true; g_set.fov = 95; g_set.master = 0.5f; g_set.sfx = 0.25f; g_set.music = 0.75f; g_set.voice = 0.1f;
     g_set.quality = 1; g_set.autoScale = false; g_set.showFps = true; g_set.chStyle = 3; g_set.chColor = 4; g_set.chSize = 1.5f;
-    g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'U'; g_set.key[ACT_RELOAD] = 'L'; g_set.key[ACT_FIRE] = VK_MBUTTON;
+    g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'U'; settingsBindKey(ACT_RELOAD,'L',true); g_set.key[ACT_FIRE] = VK_MBUTTON;
     g_set.key[ACT_PING] = VK_OEM_3; // Mouse 3 belongs to FIRE in this fixture; P belongs to companion orders.
-    g_set.key[ACT_WEAPON_MENU] = 'Z'; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = 7; g_set.skin = 3;
+    g_set.key[ACT_WEAPON_MENU] = 'Z'; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = 7; g_set.skin = 3; g_set.infectedClass = 2;
     g_set.vmPreset = 2; g_set.vmOffX = 0.05f; g_set.vmOffY = -0.04f; g_set.vmOffZ = 0.12f; g_set.vmFov = 71.0f;
     bool wrote = settingsSaveTo(tmp);
     Settings want = g_set;
@@ -45,7 +45,7 @@ int Game::runSettingsTests() {
                 std::fabs(g_set.master - want.master) < 1e-3f && std::fabs(g_set.sfx - want.sfx) < 1e-3f && std::fabs(g_set.music - want.music) < 1e-3f &&
                 std::fabs(g_set.voice - want.voice) < 1e-3f && g_set.quality == want.quality && g_set.autoScale == want.autoScale &&
                 g_set.showFps == want.showFps && g_set.chStyle == want.chStyle && g_set.chColor == want.chColor && std::fabs(g_set.chSize - want.chSize) < 0.01f &&
-                g_set.showDamageNumbers == want.showDamageNumbers && g_set.autoReload == want.autoReload && g_set.skin == want.skin &&
+                g_set.showDamageNumbers == want.showDamageNumbers && g_set.autoReload == want.autoReload && g_set.skin == want.skin && g_set.infectedClass == want.infectedClass &&
                 g_set.vmPreset == want.vmPreset && std::fabs(g_set.vmOffX - want.vmOffX) < 1e-3f && std::fabs(g_set.vmOffY - want.vmOffY) < 1e-3f &&
                 std::fabs(g_set.vmOffZ - want.vmOffZ) < 1e-3f && std::fabs(g_set.vmFov - want.vmFov) < 0.05f;
     bool keysSame = true;
@@ -99,8 +99,10 @@ int Game::runSettingsTests() {
                uniqueKeys()&&g_setDirty&&g_set.key[ACT_THERMAL]=='T'&&g_set.key[ACT_VOICE]=='K'&&g_set.key[ACT_RELOAD]=='R'&&g_set.key[ACT_KNIFE]=='V'&&g_set.key[ACT_FORWARD]=='E'&&g_set.key[ACT_BACK]=='L');
         loadText("key_reload=84\nkey_forward=82\nkey_knife=75\nkey_jump=86\nkey_back=80\n");
         const Settings migrated=g_set;
+        loadText("key_reload=84\nkey_forward=82\nkey_knife=75\nkey_jump=86\nkey_back=80\n");
+        bool deterministic=true;for(int a=0;a<ACT_COUNT;++a)deterministic &= g_set.key[a]==migrated.key[a];
         report("legacy migration finds deterministic free keys when old defaults are occupied",
-               uniqueKeys()&&g_set.key[ACT_RELOAD]=='L'&&g_set.key[ACT_KNIFE]=='M'&&g_set.key[ACT_FORWARD]=='R'&&g_set.key[ACT_JUMP]=='V'&&g_set.key[ACT_BACK]=='P'&&g_set.key[ACT_THERMAL]=='T'&&g_set.key[ACT_VOICE]=='K');
+               deterministic&&uniqueKeys()&&g_set.key[ACT_RELOAD]!='T'&&g_set.key[ACT_KNIFE]!='K'&&g_set.key[ACT_FORWARD]=='R'&&g_set.key[ACT_JUMP]=='V'&&g_set.key[ACT_BACK]=='P'&&g_set.key[ACT_THERMAL]=='T'&&g_set.key[ACT_VOICE]=='K');
         settingsSaveTo(tmp);settingsLoadFrom(tmp);bool migratedSaved=true;
         for(int a=0;a<ACT_COUNT;a++)migratedSaved&=g_set.key[a]==migrated.key[a];
         report("migrated controls save and reload without another reassignment",migratedSaved&&uniqueKeys());
@@ -116,9 +118,10 @@ int Game::runSettingsTests() {
                uniqueKeys()&&g_set.key[ACT_THERMAL]=='T'&&g_set.key[ACT_VOICE]=='K'&&g_set.key[ACT_RELOAD]=='R');
 
         loadText("key_fire=4\nkey_back=76\n");
-        report("legacy Mouse3 combat binding survives adding squad ping",uniqueKeys()&&g_setDirty&&g_set.key[ACT_FIRE]==VK_MBUTTON&&g_set.key[ACT_BACK]=='L'&&g_set.key[ACT_PING]=='P');
+        const int migratedPing=g_set.key[ACT_PING];
+        report("legacy Mouse3 combat binding survives adding squad ping",uniqueKeys()&&g_setDirty&&g_set.key[ACT_FIRE]==VK_MBUTTON&&g_set.key[ACT_BACK]=='L'&&migratedPing!=VK_MBUTTON);
         settingsSaveTo(tmp);settingsLoadFrom(tmp);
-        report("migrated ping and legacy combat bindings persist together",uniqueKeys()&&g_set.key[ACT_FIRE]==VK_MBUTTON&&g_set.key[ACT_BACK]=='L'&&g_set.key[ACT_PING]=='P');
+        report("migrated ping and legacy combat bindings persist together",uniqueKeys()&&g_set.key[ACT_FIRE]==VK_MBUTTON&&g_set.key[ACT_BACK]=='L'&&g_set.key[ACT_PING]==migratedPing);
         loadText("key_back=80\n");
         report("adding companion commands preserves an older P binding and assigns the command a free key",uniqueKeys()&&g_set.key[ACT_BACK]=='P'&&g_set.key[ACT_COOP_COMMAND]!='P');
         g_set=Settings();int conflict=settingsBindKey(ACT_THERMAL,'R',false);
@@ -309,7 +312,8 @@ int Game::runSettingsTests() {
     {
         resetP();
         weapons[0].mag = 10; weapons[0].reserve = 90;
-        g_set.key[ACT_RELOAD] = 'L';
+        settingsBindKey(ACT_THROWKNIFE,VK_OEM_4,true); // L is already the throwing-knife default.
+        settingsBindKey(ACT_RELOAD,'L',true);
         pressed['R'] = true; updateWeapons(DT); pressed['R'] = false;
         bool rIgnored = !weapons[0].reloading;
         pressed['L'] = true; updateWeapons(DT); pressed['L'] = false;

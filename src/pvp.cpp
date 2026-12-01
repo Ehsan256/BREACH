@@ -1078,7 +1078,7 @@ bool Game::pvpStart(int mode) {
     }
     if (infectionOn()) {
         infectionPlaceSupplies();
-        infectionField.rescueEnabled = matchApplied.infectionRescue;
+        infectionField.rescueEnabled = false; // Infection ends only at conversion or the deadline.
     }
     pvpSyncT = 0;
     logLine("pvp: %s on %s (limit %d, time %.0fs)", PVP_MODE_NAMES[mode], mapDisplayName((int)mapIndex), mode==PVP_EVOLUTION?pvpm.evolutionStageCount():r->scoreLimit[mode], r->timeLimit[mode]);

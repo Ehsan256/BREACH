@@ -141,33 +141,7 @@ int runInfectionTests(Game& game) {
     game.infectionField.rescueEnabled=true;
     game.pvpm.timeLeft=40;
     game.infectionWorldUpdate();
-    int rescueCount;
-    const auto* rescueRoutes=infectionRoutes(game.mapIndex,rescueCount);
-    const int rescueSite=game.infectionField.rescueSite;
-    if (rescueSite<0 || rescueSite>=rescueCount) check("rescue selects a live arena extraction site",false);
-    else {
-        const int id=game.pvpm.infection.last;
-        auto* finalist=game.pvpm.find(id);
-        const auto pad=rescueRoutes[rescueSite].approach[1];
-        if(id==game.pvpLocalId()) game.player.pos=pad;
-        finalist->pos=pad;
-        const bool called=game.infectionWorldAction(id,finalist->life,'U',0,0,0);
-        game.pvpm.t+=config.rescueWait+.05f;
-        game.infectionWorldUpdate();
-        if(id==game.pvpLocalId()) game.player.pos=pad+Vec3(5,0,0);
-        finalist->pos=pad+Vec3(5,0,0);
-        game.pvpm.t+=1;
-        game.infectionWorldUpdate();
-        const bool interrupted=game.infectionField.boardingSince==0 && !game.pvpm.over;
-        if(id==game.pvpLocalId()) game.player.pos=pad;
-        finalist->pos=pad;
-        game.infectionWorldUpdate();
-        game.pvpm.t+=config.rescueBoard+.05f;
-        game.infectionWorldUpdate();
-        check("optional rescue waits for uninterrupted boarding and resolves a Survivor win",
-            called && interrupted && game.pvpm.over && game.pvpm.winnerTeam==INFECTION_SURVIVOR &&
-            game.pvpm.infection.outcome==INFECTION_OUTCOME_RESCUED);
-    }
+    check("legacy rescue settings cannot enable a third win condition",!game.pvpm.over && game.infectionField.rescueSite<0);
     game.infectionWorldStop();
     game.pvpm.active=false;
     for (int count = 2; count <= 8; ++count) {
@@ -267,7 +241,7 @@ int runInfectionTests(Game& game) {
     const auto choices=entranceMatch.infectionEntrances(reinforced,los);
     entranceMatch.find(reinforced)->infection.entrance=2;
     const auto deployed=entranceMatch.tick(3,los);
-    check("a paid reinforcer can choose a distinct covered entrance without spending again",
+    check("an infected respawn can choose a distinct covered entrance",
         choices.size()==2 && deployed.size()==1 && deployed[0].spawn.safe &&
         length2(deployed[0].spawn.spawn.pos-choices[1].pos)<.01f && entranceMatch.find(reinforced)->infection.respawnsUsed==1);
     PvpMatch crowded;

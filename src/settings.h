@@ -52,6 +52,7 @@ struct Settings {
     bool autoReload = true;         // start a reload automatically when the magazine runs dry
     int primary = -1;               // Legacy start weapon; used when no Armory loadout is active. -1 = default.
     // character
+    int infectedClass = 0;          // Preferred form, applied on the next infected spawn.
     int skin = 0;                   // Ghost, Captain Price, Soap, Farah
 };
 
@@ -122,6 +123,7 @@ struct MenuRow {
 };
 
 struct MenuUi {
+    bool infectedChoosing = false;
     bool operatorChoosing = false;
     int operatorChoice = 0;
     int page = 0;                   // main-menu page: 0 MAIN, 1 PLAY, 2 MULTIPLAYER, 3 SETTINGS, 4 ARMORY, 7 PROFILE
