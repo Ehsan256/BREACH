@@ -75,6 +75,11 @@ const RULES = [
     [/^clip_weap|^clip$|^weaponclip|^clipnosight|^clip_nosight/, { hidden: true, collide: true }],
     [/chainlink/, { hidden: true, collide: true }],
     [/water|pool_water/, { hidden: true, collide: false }],
+    // `mantle_on` is an invisible climb volume. The only prefabs that use it here
+    // are the two 1980s saloons, shipped as untextured box proxies; hiding it lets
+    // the model-only prefab rule drop those boxes entirely. The engine's modelled
+    // wrecks (level_shipment_source.cpp) take their place.
+    [/^mantle_on$/, { hidden: true, collide: false }],
     [/cargocontainerblue/, { mat: M.PAINTED_METAL, color: [0.19, 0.32, 0.45], uv: 2.2 }],
     [/cargocontainergreen/, { mat: M.PAINTED_METAL, color: [0.21, 0.33, 0.23], uv: 2.2 }],
     [/cargocontainerred/, { mat: M.PAINTED_METAL, color: [0.44, 0.19, 0.16], uv: 2.2 }],
@@ -362,7 +367,7 @@ const colliders = [];
 const stats = {
     brushes: 0, patches: 0, planes: 0, skipped: 0, degenerate: 0, dropped: 0,
     triangles: 0, vertices: 0, colliders: 0, prefabs: 0, prefabKinds: 0,
-    rotations: 0, materials: {}, audit: {}
+    rotations: 0, materials: {}, audit: {}, decorative: 0
 };
 
 function uvOf(p, n, scale) {
@@ -413,7 +418,7 @@ function auditTri(name, a, b, c) {
     return true;
 }
 
-function emitBrush(brush, xf) {
+function emitBrush(brush, xf, decorative = false) {
     if (brush.kind === 'patch') { emitPatch(brush, xf); return; }
     const hull = hullFromPlanes(brush.faces);
     stats.brushes++;
@@ -435,7 +440,7 @@ function emitBrush(brush, xf) {
     }
     // Collision is per brush, not per face: a clip hull is invisible but solid,
     // while a light-grid volume, trigger or decal touches no face at all.
-    if (solid) addCollisionHull(hull, xf, brush, contents);
+    if (solid && !decorative) addCollisionHull(hull, xf, brush, contents);
 }
 
 if (process.env.SHIP_DEBUG_WINDOW) {
@@ -656,6 +661,30 @@ function tri(mat, name, a, b, c, scale, color) {
     stats.vertices += 3;
 }
 
+// Some prefabs are just a collision proxy for a model the archive cannot draw:
+// every face is an invisible clip and the only visual is a `script_model` /
+// `misc_model`. Making those clips solid creates obstacles the player can see
+// nothing of. The barrels parked inside the open container mouths are the worst
+// case: their staggered clip boxes pinched a 1.2 m doorway down to a ~0.24 m
+// sliver, so a 0.36 m player capsule could not walk in. Real brush geometry and
+// the container shells still collide; only these invisible decoration props are
+// dropped.
+function brushDraws(brush) {
+    if (brush.kind === 'patch') return !materialFor(brush.mat).hidden;
+    return (brush.faces || []).some((f) => !materialFor(f.mat).hidden);
+}
+
+function isModelOnlyPrefab(prefab) {
+    let draws = false, model = false;
+    for (const pe of prefab) {
+        for (const b of pe.brushes || []) if (brushDraws(b)) { draws = true; break; }
+        const cls = pe.kv.classname || '';
+        const m = pe.kv.model || '';
+        if (cls !== 'worldspawn' && cls !== 'func_group' && m && !/\.map$/i.test(m)) model = true;
+    }
+    return model && !draws;
+}
+
 // ------------------------------------------------------------------ gather
 function gatherBrushes() {
     const mainFile = path.join(SOURCE, 'mp_shipment.map');
@@ -670,7 +699,7 @@ function gatherBrushes() {
     for (const e of entities) {
         const cls = e.kv.classname || '';
         if (cls === 'worldspawn' || cls === 'func_group') {
-            for (const b of e.brushes) emitBrush(b, identity, cls);
+            for (const b of e.brushes) emitBrush(b, identity);
             continue;
         }
         const model = e.kv.model || '';
@@ -681,9 +710,11 @@ function gatherBrushes() {
         stats.prefabs++;
         const xf = makeTransform(e.kv);
         if (xf.pitch || xf.roll) stats.rotations++;
+        const decorative = isModelOnlyPrefab(prefab);
+        if (decorative) stats.decorative = (stats.decorative || 0) + 1;
         for (const pe of prefab) {
             if (pe.kv.classname === 'worldspawn' || pe.kv.classname === 'func_group') {
-                for (const b of pe.brushes) emitBrush(b, xf, model);
+                for (const b of pe.brushes) emitBrush(b, xf, decorative);
             }
         }
     }
@@ -830,7 +861,7 @@ function main() {
     const top = Object.entries(stats.materials).sort((a, b) => b[1] - a[1]).slice(0, 14);
     console.log(`brushes ${stats.brushes}, patches ${stats.patches}, skipped ${stats.skipped}`);
     console.log(`triangles ${stats.triangles}, vertices ${stats.vertices}, colliders ${stats.colliders}`);
-    console.log(`prefabs ${stats.prefabs} (${stats.prefabKinds} kinds), non-yaw angles ${stats.rotations}`);
+    console.log(`prefabs ${stats.prefabs} (${stats.prefabKinds} kinds, ${stats.decorative} model-only decoration), non-yaw angles ${stats.rotations}`);
     console.log(`extent x ${mn[0].toFixed(1)}..${mx[0].toFixed(1)} y ${mn[1].toFixed(1)}..${mx[1].toFixed(1)} z ${mn[2].toFixed(1)}..${mx[2].toFixed(1)}`);
     console.log('materials: ' + top.map(([k, v]) => `${k}=${v}`).join(' '));
     const audit = Object.entries(stats.audit).filter(([, a]) => a.degenerate || a.reversed || a.unmapped);

@@ -27,14 +27,22 @@ into BREACH-native data instead of loading an original renderer dataset:
   world-axis-aligned boxes, so an axis-aligned or quarter-turn brush stays one
   exact box, while a yawed brush is cut into thin slabs (0.4 m) along its long
   axis so its collision follows the oriented wall instead of overfilling the
-  inside of rotated containers. Combined with the authored end walls and
-  barrels, this keeps every open container enterable instead of being sealed by
-  its own oversized colliders;
+  inside of rotated containers. Decorations that exist only as an unrenderable
+  `script_model`/`misc_model` (barrels, bins, pallets, bomb markers) contribute no
+  collision: the archive has no model payload, so a solid clip would be an
+  invisible obstacle. This is what used to pinch the three single-entry container
+  doorways down to a sliver;
 - the eight ALPHA starts, eight BRAVO starts, eight free-for-all starts and the
-  player start are read from the source entities, grounded on the yard floor.
+  player start are read from the source entities, grounded on the yard floor;
+- the two 1980s saloons in the corners are shipped only as untextured box
+  proxies (`mantle_on` climb volumes around a `script_model`). Those proxies are
+  dropped with the other model-only decoration, and `shipmentSourceBuild` places
+  modelled `LevelKit::car` wrecks on the same authored footprints: a dark green
+  sedan at the +x/+z corner and a muted yellow hatchback at the -x corner, both
+  grounded on the yard instead of the authored origin heights.
 
-Conversion statistics for this archive: 3,138 brushes, 8,768 patches, 65,511
-triangles, 196,533 vertices and 693 AABB colliders (`world.bin` is about
+Conversion statistics for this archive: 3,138 brushes, 8,768 patches, 65,475
+triangles, 196,425 vertices and 520 AABB colliders (`world.bin` is about
 9.0 MiB). The converted payload and `meta.json` are written to
 `assets/maps/mp_shipment/`.
 
@@ -83,11 +91,16 @@ verifies:
 
 - the registry id, the aliases and that the original `shipment` CLAMP YARD map
   still resolves to its own entry;
-- 693 finite AABB colliders with the container shells providing full-height
-  cover, and playable bounds that follow the authored arena;
-- every open container is walkable from its entrance (a capsule-sized flood fill
-  on the real collision hull) and its side walls still stop the player, the
-  uncapped containers cross end to end, and closed container bodies stay solid;
+- 520 finite AABB colliders in the imported payload (530 at runtime once the two
+  cars add theirs) with the container shells providing full-height cover, and
+  playable bounds that follow the authored arena;
+- both corner vehicles are solid, and their highest collider is the 1.41 m car
+  roof rather than the 1.52 m / 1.73 m box proxies they replaced;
+- every open container is enterable with the real 0.36 m player capsule driven
+  through `moveCircle` (enter the doorway, walk the interior, return through the
+  same doorway); the three single-entry containers stop at their authored cap,
+  the two through containers stay open at both ends, side walls still stop the
+  player, and closed container bodies stay solid;
 - eight starts per team and for free-for-all, the player start, and that no
   free-for-all start begins within 8 m of it;
 - PvP rules validate and offer exactly the supported modes;

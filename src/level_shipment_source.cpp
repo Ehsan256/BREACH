@@ -24,6 +24,20 @@ const float kDeg = 3.14159265f / 180.0f;
 // engine ground plane.
 Vec3 XZ(float x, float z) { return Vec3(x, 0.0f, z); }
 
+// The source archive ships two 1980s saloons as untextured `script_model`
+// prefabs: the converter drops their box proxies, and these modelled wrecks
+// take their place. `base` is the authored footprint centre, `yaw` is the
+// source yaw + 90 degrees (the car mesh points down local +z, the prefab down
+// source +x), and both bodies rest on the yard rather than the authored origin
+// heights (0.05 m and 0.36 m), which floated them. The hatchback body is
+// slightly longer than its source box, so it is nudged ~0.28 m to keep both
+// authored ALPHA starts at (-16.62, 5.90) and (-12.20, 10.32) clear of it.
+struct CornerCar { Vec3 base; float yaw; Vec3 body; };
+const CornerCar kCornerCars[] = {
+    { XZ(14.044f, 12.179f), 150.0f, Vec3(0.24f, 0.36f, 0.22f) },   // green sedan, +x/+z corner
+    { XZ(-13.942f, 8.040f), 61.1f, Vec3(0.58f, 0.50f, 0.20f) },   // yellow hatch, -x corner
+};
+
 // Authored spawn tables, emitted by `node tools/import_shipment.js` (meta.json
 // `spawns`). Yaw is the source entity yaw: 0 = +x, 90 = +z (south). Two FFA
 // points were nudged a few decimetres by the converter: the engine collides
@@ -191,6 +205,8 @@ void shipmentSourceFillDef(MapDef& d) {
 void shipmentSourceBuild(Game& g) {
     LevelKit k(g.colliders, g.lamps, g.ramps);
     loadWorld(k);
+    for (const CornerCar& c : kCornerCars)
+        k.car(c.base, c.yaw * kDeg, c.body, true, 0);
     scatterYardGrass(g.colliders);   // after the colliders load, before AO/chunk baking
     k.finish(g.levelMeshes);      // uploads meshes, bakes AO, builds chunks and the ballistic world
 }
