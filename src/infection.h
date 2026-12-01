@@ -2,6 +2,8 @@
 
 #include "math.h"
 #include <vector>
+#include <array>
+#include <algorithm>
 
 constexpr int INFECTION_SURVIVOR = 0;
 constexpr int INFECTION_INFECTED = 1;
@@ -41,8 +43,6 @@ struct InfectionConfig {
     float lastHealth = 125, lastSpeed = 1.1f, firstDuelReveal = 40, revealInterval = 20, revealDuration = 3;
     float revealWarning = 3, bottleRange = 12, breakerDuration = 15, breakerCooldown = 35;
     float cacheRefillDelay = 22, medkitRefillDelay = 55, quietFinalSeconds = 25;
-    int flaresPerRound = 3;
-    float flareThrowSpeed = 17, flareGravity = 12;
     float flareDuration = 15, howlDuration = 3.5f, howlCooldown = 32;
     int primaryReserves = 4, secondaryReserves = 5, cacheMagazines = 3;
     float survivorSight = 9.5f, infectedSight = 45;
@@ -84,7 +84,22 @@ InfectionArenaCue infectionArenaCue(int map, float elapsed);
 bool infectionSurgeAllowed(float now, float duration, float nextReveal, float revealUntil, int players);
 float infectionClawPose(float swingProgress, float contactPose, int kind=INFECTION_RUNNER);
 
+struct InfectionFlare {
+    Vec3 start, end;
+    float born = 0, flight = 0, arc = 0;
+    Vec3 position(float now) const {
+        const float u = clampf((now-born)/std::max(.001f,flight),0,1);
+        return lerp(start,end,u)+Vec3(0,arc*4*u*(1-u),0);
+    }
+};
+constexpr int INFECTION_FLARES = 3;
+constexpr float INFECTION_VISION_SECONDS = 3.f;
+constexpr float INFECTION_SPIT_RECHARGE = 4.f;
+
 struct InfectionPlayer {
+    int flaresUsed = 0, visionUsed = 0, gearRequest = 0;
+    float visionUntil = 0, gearReady = 0;
+    std::array<InfectionFlare,INFECTION_FLARES> flares{};
     int kind=INFECTION_RUNNER,selected=INFECTION_RUNNER,spitRequest=0;
     float nextSpit=0,spitAt=-10;
     float survived = 0, infectedTime = 0, nextStrike = 0;
@@ -98,20 +113,7 @@ struct InfectionPlayer {
     int entrance = 0;
     bool reinforcement = false;
     int respawnsUsed = 0;           // this zombie's own respawns, out of InfectionRound::respawnLimit
-    int flares = 3;                 // throws left this round
-    Vec3 flareFrom;                 // throw origin; devicePos is where it lands
-    float flareThrownAt = 0, flareLandAt = 0;
 };
-
-// Position of a thrown flare at match time t: a gravity arc that ends at devicePos.
-inline Vec3 infectionFlarePos(const InfectionPlayer& p, float t) {
-    const float flight = p.flareLandAt - p.flareThrownAt;
-    if (flight <= 0 || t >= p.flareLandAt) return p.devicePos;
-    const float u = t <= p.flareThrownAt ? 0.f : (t - p.flareThrownAt) / flight;
-    Vec3 at = p.flareFrom + (p.devicePos - p.flareFrom) * u;
-    at.y += .5f * infectionConfig().flareGravity * u * (1-u) * flight * flight;
-    return at;
-}
 
 struct InfectionRound {
     std::vector<InfectionSpit> spit; int spitSerial=0; float snapshotClock=0;

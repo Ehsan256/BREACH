@@ -471,9 +471,9 @@ int runPvpNetTests(Game&) {
                 victim->keys[VK_SHIFT]=victim->keys['V']=true;
                 infectionStep(.02f,32);
                 victim->keys[VK_SHIFT]=victim->keys['V']=false;
-                check("a remote magazine transfer debits one donor magazine and credits it once",
-                    !victim->infectionTransfer.request && victim->weapons[weapon].reserve==sent-mag &&
-                    teammate->weapons[weapon].reserve==received+mag);
+                check("ammo transfer leaves both survivors with bounded unlimited reserves",
+                    !victim->infectionTransfer.request && victim->weapons[weapon].reserve==weaponMaxReserve(victim->weapons[weapon],weapon) &&
+                    teammate->weapons[weapon].reserve==weaponMaxReserve(teammate->weapons[weapon],weapon));
                 victim->pressed['V']=true;
                 infectionStep(.02f,18);
                 check("sector radio reaches Survivors while the Horde receives no marker",
@@ -529,20 +529,18 @@ int runPvpNetTests(Game&) {
             victim->net.sendModeInput("MI IF "+std::to_string(h.pvpm.epoch)+" "+std::to_string(victim->pvpAppliedLife)+" D");
             infectionStep(.02f,25);
             const auto* thrown = d.pvpm.find(victimId);
-            check("the host sends a single bottle landing location to all peers", thrown && thrown->infection.bottleAt>0 &&
-                length(thrown->infection.bottlePos-victim->player.pos) <= infectionConfig().bottleRange+.2f &&
-                length(thrown->infection.bottlePos-victim->player.pos) > 2 &&
+            check("removed bottle gadget is rejected by the authority",thrown && thrown->infection.bottleAt==0 &&
                 !h.infectionFieldAction(victimId,h.pvpm.epoch,victim->pvpAppliedLife,'D'));
             check("flare and rally howl are host-owned and reject immediate reuse",
-                h.infectionFieldAction(victimId,h.pvpm.epoch,victim->pvpAppliedLife,'F') &&
-                !h.infectionFieldAction(victimId,h.pvpm.epoch,victim->pvpAppliedLife,'F') &&
+                h.infectionFieldAction(victimId,h.pvpm.epoch,victim->pvpAppliedLife,'F',1) &&
+                !h.infectionFieldAction(victimId,h.pvpm.epoch,victim->pvpAppliedLife,'F',1) &&
                 h.infectionFieldAction(zero,h.pvpm.epoch,hunter->pvpAppliedLife,'H') &&
                 !h.infectionFieldAction(zero,h.pvpm.epoch,hunter->pvpAppliedLife,'H'));
             infectionStep(.02f,17);
             const auto* flare = d.pvpm.find(victimId);
             const auto* howl = d.pvpm.find(zero);
             check("the far peer receives both tactical positions and their timers", flare && howl &&
-                flare->infection.device==INFECTION_DEVICE_FLARE && flare->infection.deviceUntil>d.pvpm.t &&
+                flare->infection.flaresUsed==1 && flare->infection.flares[0].born+infectionConfig().flareDuration>d.pvpm.t &&
                 howl->infection.device==INFECTION_DEVICE_HOWL && howl->infection.deviceUntil>d.pvpm.t);
             const auto* target = h.pvpm.find(victimId);
             check("host rejects firearm damage from the Infected team", target &&
@@ -599,9 +597,10 @@ int runPvpNetTests(Game&) {
                 }
             }
             infectionStep(.02f,40);
-            check("eliminating the final Infected at zero reserves gives every peer an early Survivor victory",
+            check("eliminating the final Infected with no respawns left gives every peer an early Survivor victory",
                 h.pvpm.over && h.pvpm.winnerTeam==INFECTION_SURVIVOR && d.pvpm.over &&
                 d.pvpm.winnerTeam==INFECTION_SURVIVOR && d.pvpm.infection.outcome==INFECTION_OUTCOME_EXHAUSTED && d.pvpm.timeLeft>200);
+
         }
     }
     d.pvpStop(); d.net.leave();

@@ -53,6 +53,7 @@ float Game::worldBlackoutBlend() const {
 }
 
 InfectionLighting Game::infectionLightingForLocal() const {
+    if(infectionNightVisionActive())return {.78f,20.f,.11f,.18f};
     return infectionLighting(infectionInfected(pvpLocalId()), pvpm.infection.event == INFECTION_BLACKOUT);
 }
 
@@ -122,13 +123,14 @@ void Game::infectionDrawLighting() {
     sceneShader.set1i("uUseNormal", 0);
     sceneShader.set1f("uEmissive", 1);
     const auto& round = pvpm.infection;
-    for (const auto& p : pvpm.pl) {
-        const auto& flare = p.infection;
-        if (!p.present || flare.device != INFECTION_DEVICE_FLARE || flare.deviceUntil <= pvpm.t ||
-            length2(infectionFlarePos(flare,pvpm.t)-eye) > sight*sight) continue;
-        sceneShader.set3f("uBaseColor",Vec3(2.8f,.88f,.24f)*clampf(flare.deviceUntil-pvpm.t,0,1));
-        sceneShader.setMat4("uModel",Mat4::translation(infectionFlarePos(flare,pvpm.t))*Mat4::scaling({.21f,.085f,.085f}));
+    for (const auto& p : pvpm.pl) for(int i=0;i<p.infection.flaresUsed;++i) {
+        const auto& flare=p.infection.flares[i];const float remaining=flare.born+flare.flight+infectionConfig().flareDuration-pvpm.t;
+        const Vec3 position=flare.position(pvpm.t);
+        if(remaining<=0 || length2(position-eye)>sight*sight)continue;
+        sceneShader.set3f("uBaseColor",Vec3(3.4f,.96f,.24f)*clampf(remaining,0,1));
+        sceneShader.setMat4("uModel",Mat4::translation(position)*Mat4::rotationZ(pvpm.t<flare.born+flare.flight?pvpm.t*12:1.2f)*Mat4::scaling({.065f,.25f,.065f}));
         cubeMesh.draw();
+        sceneShader.setMat4("uModel",Mat4::translation(position+Vec3(0,.16f,0))*Mat4::scaling({.11f,.17f,.11f}));sphereMesh.draw();
     }
     for (int i = 0; i < count; ++i) {
         if (length2(routes[i].light-eye) > sight*sight) continue;
@@ -380,25 +382,11 @@ void Game::infectionPresentation() {
             infectionRespawnsSeen = left;
         }
     }
-    if (local && local->alive && local->team == INFECTION_SURVIVOR && round.phase == INFECTION_ACTIVE) {
-        const int grants = local->infection.ammoGrants - infectionAmmoSeen;
-        if (grants > 0) {
-            infectionAmmoSeen = local->infection.ammoGrants;
-            infectionGiveAmmo(grants,grants);
-            addFeed("AMMO SCAVENGED",Vec3(.55f,.88f,.72f));
-        }
-        if (state == ST_PLAY && pvpm.t >= infectionEmergencyAmmoAt &&
-            weapons[infectionPrimary].mag + weapons[infectionPrimary].reserve == 0 &&
-            weapons[infectionSecondary].mag + weapons[infectionSecondary].reserve == 0) {
-            infectionGiveAmmo(0,1);
-            infectionEmergencyAmmoAt = pvpm.t+35;
-            addFeed("EMERGENCY SIDEARM MAGAZINE",alarm);
-        }
-    }
     infectionFieldAudio();
 }
 
 void Game::infectionHud() {
+    infectionGearHud();
     const auto& round = pvpm.infection;
     const auto* local = pvpm.find(pvpLocalId());
     const bool infected = infectionInfected(pvpLocalId());
@@ -496,25 +484,7 @@ void Game::infectionHud() {
             else if (infectionDoorNear(player.pos)>=0 && infectionField.doorHealth>0) prompt = "HOLD E / BRACE SHUTTER";
             else if (breaker >= 0 && pvpm.t >= round.breakerReady) prompt = "E / POWER AND RESUPPLY";
             else if (breaker >= 0 && round.breakerSite != breaker) prompt = "BREAKER RESET "+std::to_string((int)std::ceil(round.breakerReady-pvpm.t))+"s";
-            else if (weapons[curWeapon].reserve == 0 && weapons[curWeapon].mag <= 2) {
-                const Pickup* cache = nullptr;
-                float distance = 27.f*27.f;
-                for (const auto& pickup : pickups) {
-                    const float d2 = length2(pickup.pos-player.pos);
-                    if (pickup.life > 0 && (pickup.type == 0 || pickup.type == 2) && d2 < distance) { cache = &pickup; distance = d2; }
-                }
-                prompt = cache ? "AMMO "+std::to_string((int)std::ceil(std::sqrt(distance)))+"m / "+direction(cache->pos) :
-                    curWeapon == infectionPrimary && weapons[infectionSecondary].mag+weapons[infectionSecondary].reserve > 0 ?
-                    "LOW AMMO / 2 FOR SIDEARM" : "LOW AMMO / CHECK SUPPLY ROUTES";
-            } else {
-                if (local->infection.bottleAt <= 0) prompt = keyName(g_set.key[ACT_GRENADE])+" / BOTTLE";
-                if (local->infection.flares > 0) {
-                    if (!prompt.empty()) prompt += "    ";
-                    prompt += keyName(g_set.key[ACT_THROWKNIFE])+" / THROW FLARE";
-                }
-                if (!prompt.empty()) prompt += "    ";
-                prompt += "V / RADIO";
-            }
+            else prompt = "Y / EQUIPMENT    "+keyName(g_set.key[ACT_GRENADE])+" / USE    V / RADIO";
             if (!prompt.empty()) hud.centered(fontSmall,x,y+130*u,.33f*u,warning?red:pale,prompt);
         }
     }
@@ -522,11 +492,11 @@ void Game::infectionHud() {
         // Flare counter: bottom right, above the weapon slots.
         const auto layout=hudLayout((float)width,(float)height);
         const auto& slots=layout[HE_SLOTS];
-        const int left=local->infection.flares;
+        const int left=INFECTION_FLARES-local->infection.flaresUsed;
         const float boxHeight=34*layout.ui, top=slots.y-boxHeight-6*layout.ui;
         hud.rect(slots.x,top,slots.w,boxHeight,{.015f,.027f,.037f,.9f});
         hud.centered(fontSmall,slots.x+slots.w*.5f,top+7*layout.ui,.42f*layout.ui,left>0?pale:red,
-            "["+keyName(g_set.key[ACT_THROWKNIFE])+"] FLARES  "+std::to_string(left)+" / "+std::to_string(infectionConfig().flaresPerRound));
+            "["+keyName(g_set.key[ACT_THROWKNIFE])+"] FLARES  "+std::to_string(left)+" / "+std::to_string(INFECTION_FLARES));
     }
     if(local&&infected&&!pvpm.over){
         // Bottom right: this zombie's remaining respawns.
@@ -537,9 +507,9 @@ void Game::infectionHud() {
         hud.centered(fontSmall,panel.x+panel.w*.5f,panel.y+11*layout.ui,.46f*layout.ui,left>0?pale:red,
             "RESPAWNS LEFT  "+std::to_string(left)+" / "+std::to_string(round.respawnLimit));
     }
-    if(local&&!pvpm.over){
+    if(local&&infected&&!pvpm.over){
         const auto& form=infectionClassDef(local->infection.kind);
-        std::string label=std::string("C / NEXT FORM: ")+infectionClassDef(infectionPreference).name;
+        std::string label=std::string("SETTINGS / NEXT FORM: ")+infectionClassDef(infectionPreference).name;
         if(infected){label=std::string(form.name)+" / "+label;if(local->infection.kind==INFECTION_SPITTER)label+=" / RMB SPIT "+std::to_string(std::max(0,int(std::ceil(local->infection.nextSpit-pvpm.t))))+"s";}
         hud.centered(fontSmall,x,height*.88f,.29f*u,pale,label);
     }

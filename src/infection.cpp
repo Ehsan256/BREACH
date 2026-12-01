@@ -345,6 +345,7 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
         dt -= preparation;
 
         infection.playersAtStart = (int)eligible.size();
+
         infectionStarters.erase(std::remove_if(infectionStarters.begin(), infectionStarters.end(), [&](int id) {
             return std::find(eligible.begin(), eligible.end(), id) == eligible.end();
         }), infectionStarters.end());
@@ -425,7 +426,7 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
 void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
     const auto& state = snapshot.infection;
     const auto deciseconds = [](float time) { return (int)std::lround(time * 10); };
-    out << " IF 6 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
+    out << " IF 7 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
         << ' ' << state.conversion << ' ' << state.convertedId << ' ' << state.event << ' ' << state.eventSerial
         << ' ' << state.supplySite << ' ' << deciseconds(state.elapsed) << ' ' << deciseconds(state.eventUntil)
         << ' ' << deciseconds(state.revealUntil) << ' ' << (int)state.reveal.x << ' ' << (int)state.reveal.z
@@ -443,14 +444,17 @@ void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
         if (stats.bottleAt > 0)
             out << ' ' << std::lround(stats.bottlePos.x*10) << ' ' << std::lround(stats.bottlePos.y*10)
                 << ' ' << std::lround(stats.bottlePos.z*10);
-        out << ' ' << stats.respawnsUsed << ' ' << stats.flares << ' ' << stats.device;
+        out << ' ' << stats.respawnsUsed << ' ' << stats.flaresUsed << ' ' << stats.visionUsed << ' ' << deciseconds(stats.visionUntil)
+            << ' ' << stats.gearRequest << ' ' << deciseconds(stats.gearReady);
+        for (int i=0;i<stats.flaresUsed;++i) {
+            const auto& f=stats.flares[i];
+            out << ' ' << deciseconds(f.born) << ' ' << std::lround(f.flight*1000) << ' ' << std::lround(f.arc*1000);
+            for (const auto& v : {f.start,f.end}) out << ' ' << std::lround(v.x*100) << ' ' << std::lround(v.y*100) << ' ' << std::lround(v.z*100);
+        }
+        out << ' ' << stats.device;
         if (stats.device != INFECTION_DEVICE_NONE)
             out << ' ' << deciseconds(stats.deviceUntil) << ' ' << std::lround(stats.devicePos.x*10)
                 << ' ' << std::lround(stats.devicePos.y*10) << ' ' << std::lround(stats.devicePos.z*10);
-        if (stats.device == INFECTION_DEVICE_FLARE)
-            out << ' ' << deciseconds(stats.flareThrownAt) << ' ' << deciseconds(stats.flareLandAt)
-                << ' ' << std::lround(stats.flareFrom.x*10) << ' ' << std::lround(stats.flareFrom.y*10)
-                << ' ' << std::lround(stats.flareFrom.z*10);
     }
     out << ' ' << state.spit.size();
     for(const auto& p:state.spit)out<<' '<<p.id<<' '<<p.owner<<' '<<p.life<<' '<<deciseconds(p.born)<<' '<<deciseconds(p.impact)
@@ -467,7 +471,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
              >> state.conversion >> state.convertedId >> state.event >> state.eventSerial >> state.supplySite
              >> elapsed >> eventUntil >> revealUntil >> x >> z >> firstConversion >> lastSurvivorAt
              >> nextReveal >> state.breakerSite >> breakerUntil >> breakerReady
-             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset) || tag != "IF" || version != 6) return false;
+             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset) || tag != "IF" || version != 7) return false;
     const auto validId = [](int id) { return id == -1 || (id > 0 && id <= 1000000); };
     if (snapshot.pl.size() > 8 || !snapshot.pts.empty() || snapshot.winnerPlayer != -1 ||
         state.phase < INFECTION_WAITING || state.phase > INFECTION_FINISHED ||
@@ -480,7 +484,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
         state.event >= INFECTION_EVENT_COUNT || state.eventSerial < 0 || state.eventSerial > 100 ||
         state.respawnLimit < 0 || state.respawnLimit > INFECTION_MAX_RESPAWNS || state.ticketsUsed < 0 || state.ticketsUsed > 1000 ||
         state.preset < INFECTION_BALANCED || state.preset >= INFECTION_PRESET_COUNT ||
-        state.outcome < INFECTION_OUTCOME_NONE || state.outcome > INFECTION_OUTCOME_RESCUED ||
+        state.outcome < INFECTION_OUTCOME_NONE || state.outcome > INFECTION_OUTCOME_DISCONNECTED ||
         snapshot.over != (state.outcome != INFECTION_OUTCOME_NONE) ||
         state.supplySite < -1 || state.supplySite > 1024 || elapsed < 0 || elapsed > 3000 ||
         eventUntil < 0 || revealUntil < 0 || nextReveal < 0 || breakerUntil < 0 || breakerReady < 0 ||
@@ -504,7 +508,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
             survived < 0 || infected < 0 || survived > 3000 || infected > 3000 || flags < 0 || flags > 47 ||
             ((flags >> 4) && !(flags & 8)) ||
             stats.infections < 0 || stats.infections > 100000 || stats.supplies < 0 || stats.supplies > 100 ||
-            player.damage < 0 || player.damage > 1000000 || stats.ammoGrants < 0 || stats.ammoGrants > 100 ||
+            player.damage < 0 || player.damage > 1000000 || stats.ammoGrants < 0 || stats.ammoGrants > 100000 ||
             forms < 0 || (forms&3) >= INFECTION_CLASS_COUNT || (forms>>2) >= INFECTION_CLASS_COUNT ||
             nextSpit < 0 || nextSpit > 100000 || spitAt < -100 || spitAt > 100000 ||
             bottle < 0 || bottle/10.f > snapshot.t+1) return false;
@@ -515,23 +519,29 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
             stats.bottlePos = Vec3(bx*.1f,by*.1f,bz*.1f);
             stats.bottleAt = bottle*.1f;
         }
-        if (!(in >> stats.respawnsUsed >> stats.flares >> stats.device) || stats.respawnsUsed < 0 ||
-            stats.respawnsUsed > state.respawnLimit || stats.flares < 0 || stats.flares > infectionConfig().flaresPerRound ||
-            stats.device < INFECTION_DEVICE_NONE || stats.device > INFECTION_DEVICE_HOWL) return false;
+        int visionUntil,gearReady;
+        if (!(in>>stats.respawnsUsed>>stats.flaresUsed>>stats.visionUsed>>visionUntil>>stats.gearRequest>>gearReady) ||
+            stats.respawnsUsed<0 || stats.respawnsUsed>state.respawnLimit ||
+            stats.flaresUsed<0 || stats.flaresUsed>INFECTION_FLARES || stats.visionUsed<0 || stats.visionUsed>1 ||
+            visionUntil<0 || visionUntil>int((snapshot.t+3.2f)*10) || (visionUntil>0 && !stats.visionUsed) ||
+            stats.gearRequest<0 || stats.gearRequest>1000000 || gearReady<0 || gearReady>int((snapshot.t+1)*10)) return false;
+        stats.visionUntil=visionUntil*.1f;stats.gearReady=gearReady*.1f;
+        for (int i=0;i<stats.flaresUsed;++i) {
+            auto& f=stats.flares[i];int born,flight,arc;
+            if (!(in>>born>>flight>>arc) || born<0 || born>int((snapshot.t+.2f)*10) || flight<1 || flight>3000 || arc<0 || arc>12000) return false;
+            f.born=born*.1f;f.flight=flight*.001f;f.arc=arc*.001f;
+            for (auto* v : {&f.start,&f.end}) {
+                int x,y,z;if (!(in>>x>>y>>z) || std::abs(x)>200000 || std::abs(y)>200000 || std::abs(z)>200000) return false;
+                *v={x*.01f,y*.01f,z*.01f};
+            }
+        }
+        if (!(in >> stats.device) || stats.device < INFECTION_DEVICE_NONE || stats.device > INFECTION_DEVICE_HOWL) return false;
         if (stats.device != INFECTION_DEVICE_NONE) {
             int deadline, dx, dy, dz;
             if (!(in >> deadline >> dx >> dy >> dz) || deadline <= 0 || deadline/10.f > snapshot.t+20 ||
                 dx < -20000 || dx > 20000 || dy < -20000 || dy > 20000 || dz < -20000 || dz > 20000) return false;
             stats.devicePos = Vec3(dx*.1f,dy*.1f,dz*.1f);
             stats.deviceUntil = deadline*.1f;
-        }
-        if (stats.device == INFECTION_DEVICE_FLARE) {
-            int thrown, land, fx, fy, fz;
-            if (!(in >> thrown >> land >> fx >> fy >> fz) || thrown < 0 || land < thrown || land-thrown > 40 ||
-                fx < -20000 || fx > 20000 || fy < -20000 || fy > 20000 || fz < -20000 || fz > 20000) return false;
-            stats.flareThrownAt = thrown*.1f;
-            stats.flareLandAt = land*.1f;
-            stats.flareFrom = Vec3(fx*.1f,fy*.1f,fz*.1f);
         }
         stats.survived = survived * .1f;
         stats.infectedTime = infected * .1f;

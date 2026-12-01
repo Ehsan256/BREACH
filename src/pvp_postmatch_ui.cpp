@@ -49,11 +49,9 @@ void Game::pvpDrawSummary() {
         const auto seconds = [](float v) { return std::to_string((int)std::lround(v)) + "s"; };
         const std::string first = round.firstConversion < 0 ? "NONE" : seconds(round.firstConversion);
         const std::string chase = round.lastSurvivorAt < 0 ? "NONE" : seconds(round.elapsed-round.lastSurvivorAt);
-        text(left,l.y+346*u,.32f,gold,"FIRST CONVERSION "+first+
-            "   /   ROUND ENDED "+seconds(round.elapsed));
-        text(left,l.y+365*u,.30f,dim,"LAST SURVIVOR CHASE "+chase+"   /   REINFORCEMENTS USED "+std::to_string(round.ticketsUsed));
-        const char* result = round.outcome == INFECTION_OUTCOME_RESCUED ? "RESCUE LIFT BOARDED" :
-            round.outcome == INFECTION_OUTCOME_EXHAUSTED ? "HORDE DEFEATED" :
+        text(left,l.y+346*u,.32f,gold,"FIRST CONVERSION "+first+"   /   ROUND ENDED "+seconds(round.elapsed));
+        text(left,l.y+365*u,.30f,dim,"LAST SURVIVOR CHASE "+chase+"   /   INFECTED RESPAWNS "+std::to_string(round.ticketsUsed));
+        const char* result = round.outcome == INFECTION_OUTCOME_EXHAUSTED ? "HORDE DEFEATED" :
             round.outcome == INFECTION_OUTCOME_DISCONNECTED ? "HORDE DISCONNECTED" :
             round.outcome == INFECTION_OUTCOME_CONVERTED ? "ALL SURVIVORS CONVERTED" : "HELD UNTIL TIME EXPIRED";
         right(l.x+l.w-20*u,l.y+43*u,.45f,gold,result);
