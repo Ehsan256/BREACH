@@ -41,7 +41,9 @@ struct InfectionConfig {
     float lastHealth = 125, lastSpeed = 1.1f, firstDuelReveal = 40, revealInterval = 20, revealDuration = 3;
     float revealWarning = 3, bottleRange = 12, breakerDuration = 15, breakerCooldown = 35;
     float cacheRefillDelay = 22, medkitRefillDelay = 55, quietFinalSeconds = 25;
-    float flareDuration = 11, howlDuration = 3.5f, howlCooldown = 32;
+    int flaresPerRound = 3;
+    float flareThrowSpeed = 17, flareGravity = 12;
+    float flareDuration = 15, howlDuration = 3.5f, howlCooldown = 32;
     int primaryReserves = 4, secondaryReserves = 5, cacheMagazines = 3;
     float survivorSight = 9.5f, infectedSight = 45;
     bool events = true;
@@ -50,7 +52,7 @@ struct InfectionConfig {
 
 const InfectionConfig& infectionConfig();
 bool infectionMapSupported(int map);
-int infectionReinforcementBudget(int players, int preset);
+constexpr int INFECTION_MAX_RESPAWNS = 20;
 const char* infectionEventName(int event);
 const char* infectionPresetName(int preset);
 
@@ -95,7 +97,21 @@ struct InfectionPlayer {
     int device = INFECTION_DEVICE_NONE;
     int entrance = 0;
     bool reinforcement = false;
+    int respawnsUsed = 0;           // this zombie's own respawns, out of InfectionRound::respawnLimit
+    int flares = 3;                 // throws left this round
+    Vec3 flareFrom;                 // throw origin; devicePos is where it lands
+    float flareThrownAt = 0, flareLandAt = 0;
 };
+
+// Position of a thrown flare at match time t: a gravity arc that ends at devicePos.
+inline Vec3 infectionFlarePos(const InfectionPlayer& p, float t) {
+    const float flight = p.flareLandAt - p.flareThrownAt;
+    if (flight <= 0 || t >= p.flareLandAt) return p.devicePos;
+    const float u = t <= p.flareThrownAt ? 0.f : (t - p.flareThrownAt) / flight;
+    Vec3 at = p.flareFrom + (p.devicePos - p.flareFrom) * u;
+    at.y += .5f * infectionConfig().flareGravity * u * (1-u) * flight * flight;
+    return at;
+}
 
 struct InfectionRound {
     std::vector<InfectionSpit> spit; int spitSerial=0; float snapshotClock=0;
@@ -104,11 +120,10 @@ struct InfectionRound {
     int eventSerial = 0, supplySite = -1;
     int previousEvent = INFECTION_NO_EVENT, breakerSite = -1;
     bool deferredSurge = false;
-    int tickets = 0, ticketsUsed = 0, outcome = INFECTION_OUTCOME_NONE, preset = INFECTION_BALANCED;
+    int respawnLimit = 5, ticketsUsed = 0, outcome = INFECTION_OUTCOME_NONE, preset = INFECTION_BALANCED;
     float elapsed = 0, eventUntil = 0, nextEvent = 0, nextReveal = 0, revealUntil = 0;
     float breakerUntil = 0, breakerReady = 0;
     float firstConversion = -1, lastSurvivorAt = -1;
-    float reservesSpentAt = -1;
     Vec3 reveal, firstClawPos;
 };
 

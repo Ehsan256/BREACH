@@ -624,13 +624,14 @@ void Game::updatePlayer(float dt) {
         !(huntPlayer&&huntPlayer->status==HUNT_DOWNED)&&!player.launch.active&&
         player.rootT<=0&&player.mantleT<=0&&trav.onLadder<0&&!trav.waterAt(player.pos)&&!antiAirHandsBusy()&&!wpnMenuOpen&&!jump;
     // host stamina rule (match settings): none = always empty, infinite = always full, else a tank of that percent
-    if(christmasOn())player.stamina=1;
+    const bool endlessStamina=christmasOn()||infectionEndlessStamina(); // overrides the host stamina rule
+    if(endlessStamina)player.stamina=1;
     else if(matchApplied.staminaNone()){player.stamina=0;player.staminaDelay=1.f;}
     else if(matchApplied.staminaInfinite())player.stamina=1;
     const float staminaScale=matchApplied.staminaScale();
     const float slideCost=std::min(1.f,.12f*staminaScale);
     if(!slideAllowed||flatSpeed<2.6f)player.slideT=0;
-    const bool canBufferSlide=slideAllowed&&iz>.1f&&!aiming&&!matchApplied.staminaNone();
+    const bool canBufferSlide=slideAllowed&&iz>.1f&&!aiming&&(endlessStamina||!matchApplied.staminaNone());
     if(!canBufferSlide)player.slideBuffer=0;
     else if(actPressed(ACT_SLIDE)&&!player.crouched&&player.slideCooldown<=0)player.slideBuffer=.22f;
     if(player.slideBuffer>0&&sprintIn&&flatSpeed>=4.5f&&player.stamina>=slideCost) {
@@ -691,7 +692,7 @@ void Game::updatePlayer(float dt) {
         player.staminaDelay = std::max(0.0f, player.staminaDelay - dt);
         if (player.staminaDelay <= 0) player.stamina = std::min(1.0f, player.stamina + dt * 0.16f * staminaScale);
     }
-    if (christmasOn()) player.stamina = 1;
+    if (endlessStamina) player.stamina = 1;
     else if (matchApplied.staminaNone()) player.stamina = 0;
     else if (matchApplied.staminaInfinite()) player.stamina = 1;
 
@@ -1581,7 +1582,7 @@ void Game::tryFire() {
     if (isPumpWeapon(curWeapon)) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
 
     if(mounted)dshkShot();
-    else if (rocketArenaOn() || infectionOn() || !matchApplied.infiniteAmmo) w.mag--;
+    else if (rocketArenaOn() || (!infectionOn() && !matchApplied.infiniteAmmo)) w.mag--;
     w.cooldown = weaponShotCooldown(w,curWeapon,def.rpm * (mounted ? 1.0f : upgRpmMul(curWeapon)));
     if(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)w.cooldown=christmas.stage==CHRISTMAS_SIEGE?.25f:.42f;
     // Match the accelerated reload so local follow-ups pass host rate limits.
@@ -1982,7 +1983,8 @@ void Game::melee() {
         }
     }
     vm.knifeSlash = !vm.knifeSlash;         // alternate straight stab / diagonal slash (commando knife viewmodel)
-    if (audio.ready()) audio.play(claw ? SND_ZOMBIE_GROWL : SND_KNIFE, .45f, 0, claw ? 1.34f : 1.15f);
+    if (claw) infectionVoiceAttack(pvpLocalId(), player.pos, infectionLunge);
+    else if (audio.ready()) audio.play(SND_KNIFE, .45f, 0, 1.15f);
 }
 
 void Game::meleeStrike() {
@@ -3229,11 +3231,11 @@ void Game::updatePointLights() {
         for (const auto& p : pvpm.pl) {
             const auto& device = p.infection;
             if (!p.present || device.device != INFECTION_DEVICE_FLARE || device.deviceUntil <= pvpm.t) continue;
-            const Vec3 at = device.devicePos+Vec3(0,.55f,0);
+            const Vec3 at = infectionFlarePos(device,pvpm.t)+Vec3(0,.55f,0);
             const float distance = length2(at-eye);
             if (distance < flareDistance && lineOfSight(eye,at)) { flare = &device; flareDistance = distance; }
         }
-        if (flare) add(flare->devicePos+Vec3(0,.55f,0),Vec3(2.9f,.96f,.37f)*clampf(flare->deviceUntil-pvpm.t,0,1),6.5f);
+        if (flare) add(infectionFlarePos(*flare,pvpm.t)+Vec3(0,.55f,0),Vec3(2.9f,.96f,.37f)*clampf(flare->deviceUntil-pvpm.t,0,1),6.5f);
         int nearest = -1;
         float dist = 12.f*12.f;
         for (int i = 0; i < count; ++i) {

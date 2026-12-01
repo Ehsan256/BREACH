@@ -1185,7 +1185,7 @@ void Game::drawHUD(const Mat4& vp) {
             std::string power=katanaDashCooldown>0?"POWER IN "+num((int)std::ceil(katanaDashCooldown))+"S":player.stamina<.2f?"POWER NEEDS 20% STAMINA":keyName(g_set.key[ACT_AIM])+" POWER DASH / 20% STAMINA";
             TR_(fontSmall, ar, A.y + 88 * ui, 0.32f, C_DIM, power);
         } else {
-            const bool infiniteReserve=(pvpEvolutionOn()||rocketArenaOn())&&def.kind==2;
+            const bool infiniteReserve=infectionOn()||((pvpEvolutionOn()||rocketArenaOn())&&def.kind==2);
             std::string mags = num(w.mag), rest = " / " + (infiniteReserve?std::string("INF"):num(w.reserve));
             float ms = 0.78f * ui, rs = 0.72f * ui;
             float mw = fontBig.measure(mags, ms), rw = fontSmall.measure(rest, rs);

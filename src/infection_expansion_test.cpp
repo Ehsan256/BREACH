@@ -40,8 +40,8 @@ int runInfectionExpansionTests(Game& game){
         g.pvpm.find(1)->pos={};g.pvpm.find(2)->pos={0,0,-6};
     };
     ready();const int life=g.pvpm.find(1)->life;
-    check("all three forms have distinct HP, speed and damage",infectionClassDef(0).speed>infectionClassDef(1).speed&&infectionClassDef(1).speed>infectionClassDef(2).speed&&infectionClassDef(2).health==450&&infectionClassDef(2).damage==180);
-    check("class preference cannot heal or change a living class",g.infectionChooseClass(1,g.pvpm.epoch,life,2)&&g.pvpm.find(1)->infection.kind==0&&g.pvpm.find(1)->health==250);
+    check("all three forms have distinct HP, speed and damage",infectionClassDef(0).speed>infectionClassDef(1).speed&&infectionClassDef(1).speed>infectionClassDef(2).speed&&infectionClassDef(2).health==450&&infectionClassDef(2).damage==700);
+    check("class preference cannot heal or change a living class",g.infectionChooseClass(1,g.pvpm.epoch,life,2)&&g.pvpm.find(1)->infection.kind==0&&std::fabs(g.pvpm.find(1)->health-250.f*100/150)<.01f);
     check("stale life and unknown class selections are rejected",!g.infectionChooseClass(1,g.pvpm.epoch,life-1,1)&&!g.infectionChooseClass(1,g.pvpm.epoch,life,3));
     g.pvpm.spawnNow(1,{});check("respawn consumes selected brute with appropriate opening health",g.pvpm.find(1)->infection.kind==2&&g.pvpm.find(1)->health==750);
     ready();auto* owner=g.pvpm.find(1);owner->infection.kind=owner->infection.selected=1;g.infectionPreference=1;

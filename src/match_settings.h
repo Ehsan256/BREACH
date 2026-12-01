@@ -27,6 +27,7 @@ struct Config {
     bool evolutionChaos = false;  // opt-in Evolution events; locked after deploy, retained by rematch
     int evolutionGunsPerRotation = 20; // host lobby choice: 20, 30 or 40; two rotations, then katana
     int infectionPreset = 0;
+    int infectionRespawns = 5;    // host choice: respawns each zombie gets per round (0..20)
     bool infectionRescue = false;
     int christmasStageSelection = -1; // All three stages or a single Christmas stage.
     bool infiniteWarmup = false;  // the match never ends (no clock, no score limit) so players can practise

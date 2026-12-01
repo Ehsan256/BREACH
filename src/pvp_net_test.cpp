@@ -440,7 +440,7 @@ int runPvpNetTests(Game&) {
         const bool shared = zero > 0 && h.pvpm.infectionCount(INFECTION_INFECTED) == 1 &&
             c.pvpm.infection.first == zero && a.pvpm.infection.first == zero && d.pvpm.infection.first == zero;
         check("four peers see one authoritative Patient Zero and the four-minute round", shared &&
-              h.pvpm.timeLeft > 230 && h.pvpm.infectionHealth(zero) == 200 && h.pvpm.infection.tickets == 6 && d.pvpm.infection.tickets == 6);
+              h.pvpm.timeLeft > 230 && std::fabs(h.pvpm.infectionHealth(zero) - 200.f*100/150) < .01f && h.pvpm.infection.respawnLimit == 5 && d.pvpm.infection.respawnLimit == 5);
         if (shared) {
             Game* hunter = nullptr;
             Game* victim = nullptr;
@@ -564,7 +564,7 @@ int runPvpNetTests(Game&) {
                   h.pvpm.find(victimId)->team == INFECTION_INFECTED && victim->state == ST_DEAD);
             infectionStep(.02f, 125);
             check("the converted client automatically spawns with Infected health and no ammunition",
-                  victim->state == ST_PLAY && victim->pvpAppliedLife > oldLife && victim->player.health == 150 &&
+                  victim->state == ST_PLAY && victim->pvpAppliedLife > oldLife && victim->player.health == 100 &&
                   victim->weapons[victim->curWeapon].mag == 0 && d.pvpm.infectionCount(INFECTION_INFECTED) == 2 &&
                   !victim->flashOn && victim->infectionFlashlightIntensity() == 0);
             check("a converted Survivor's existing reserve leaves one shared recoverable drop",
@@ -579,7 +579,7 @@ int runPvpNetTests(Game&) {
                   std::fabs(d.pvpm.infection.lastSurvivorAt-h.pvpm.infection.lastSurvivorAt)<.051f);
             const int oldInfectionEpoch = h.pvpm.epoch;
             const auto* court = mapDefByKey("nuketown");
-            h.matchApplied.infectionPreset = INFECTION_HORDE_FAVORED;
+            h.matchApplied.infectionRespawns = 8;
             check("Infection rematches on Elm Court with the same four connections",
                   court && h.pvpLaunchRematch(court->id, PVP_INFECTION, {}));
             infectionStep(.02f, 565);
@@ -587,14 +587,13 @@ int runPvpNetTests(Game&) {
                   h.pvpm.epoch > oldInfectionEpoch && d.pvpm.epoch == h.pvpm.epoch && h.pvpm.infection.first > 0 &&
                   h.pvpm.infection.first != zero && d.pvpm.infection.first == h.pvpm.infection.first &&
                   court && d.mapIndex == court->id && d.mapPickups.size() == 4);
-            check("the host's next-round balance preset changes the reserve count on every peer",
-                h.pvpm.infection.tickets==8 && d.pvpm.infection.tickets==8 && d.pvpm.infection.preset==INFECTION_HORDE_FAVORED);
+            check("the host's next-round respawn choice reaches on every peer",
+                h.pvpm.infection.respawnLimit==8 && d.pvpm.infection.respawnLimit==8);
             if (h.infectionOn() && !h.pvpm.over) {
                 const int finalInfected = h.pvpm.infection.first;
                 const int marksman = finalInfected == 1 ? c.pvpLocalId() : 1;
-                h.pvpm.infection.ticketsUsed += h.pvpm.infection.tickets;
-                h.pvpm.infection.tickets = 0;
                 if (auto* lastHunter = h.pvpm.find(finalInfected)) {
+                    lastHunter->infection.respawnsUsed = h.pvpm.infection.respawnLimit;
                     lastHunter->protectUntil = 0;
                     h.pvpDamage(marksman,finalInfected,1000,false,lastHunter->pos,0);
                 }

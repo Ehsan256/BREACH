@@ -125,9 +125,9 @@ void Game::infectionDrawLighting() {
     for (const auto& p : pvpm.pl) {
         const auto& flare = p.infection;
         if (!p.present || flare.device != INFECTION_DEVICE_FLARE || flare.deviceUntil <= pvpm.t ||
-            length2(flare.devicePos-eye) > sight*sight) continue;
+            length2(infectionFlarePos(flare,pvpm.t)-eye) > sight*sight) continue;
         sceneShader.set3f("uBaseColor",Vec3(2.8f,.88f,.24f)*clampf(flare.deviceUntil-pvpm.t,0,1));
-        sceneShader.setMat4("uModel",Mat4::translation(flare.devicePos)*Mat4::scaling({.21f,.085f,.085f}));
+        sceneShader.setMat4("uModel",Mat4::translation(infectionFlarePos(flare,pvpm.t))*Mat4::scaling({.21f,.085f,.085f}));
         cubeMesh.draw();
     }
     for (int i = 0; i < count; ++i) {
@@ -319,7 +319,7 @@ void Game::infectionPresentation() {
         infectionFlashlight = {};
         infectionAmmoSeen = 0;
         infectionEmergencyAmmoAt = 0;
-        infectionTicketsSeen = -1;
+        infectionRespawnsSeen = -1;
         infectionClockPhase = infectionClockCue = -1;
     }
     if (infectionSeenPhase != round.phase) {
@@ -329,7 +329,6 @@ void Game::infectionPresentation() {
             infectionOutbreakAudioAt = gameTime + .8f;
             addFeed(round.first == me ? "YOU ARE PATIENT ZERO" : "THE OUTBREAK HAS BEGUN", alarm);
             if (!infectionInfected(me)) addFeed("F / FLASHLIGHT", Vec3(.67f,.76f,.82f));
-            audio.play(SND_BOSS_ROAR, .48f);
         }
         if (round.phase == INFECTION_FINISHED && net.isHost()) {
             const float chase = round.lastSurvivorAt < 0 ? -1.f : round.elapsed-round.lastSurvivorAt;
@@ -344,8 +343,8 @@ void Game::infectionPresentation() {
                 mapDisplayName(mapIndex), round.playersAtStart, round.firstConversion, opening>=0?routes[opening].name:"none",
                 chase,ending>=0?routes[ending].name:"none",
                 pvpTeamName(pvpm.winnerTeam,PVP_INFECTION),round.outcome,round.ticketsUsed);
-            logLine("infection timeline: map=%s players=%d first=%.1f reservesSpent=%.1f ended=%.1f outcome=%d sessionSurvivorWins=%d sessionHordeWins=%d",
-                mapDisplayName(mapIndex),round.playersAtStart,round.firstConversion,round.reservesSpentAt,
+            logLine("infection timeline: map=%s players=%d first=%.1f ended=%.1f outcome=%d sessionSurvivorWins=%d sessionHordeWins=%d",
+                mapDisplayName(mapIndex),round.playersAtStart,round.firstConversion,
                 round.elapsed,round.outcome,results[0],results[1]);
         }
     }
@@ -354,7 +353,6 @@ void Game::infectionPresentation() {
         const auto* turned = pvpm.find(round.convertedId);
         addFeed(round.convertedId == me ? "YOU HAVE BEEN INFECTED" : (turned ? turned->name : "PLAYER") + std::string(" HAS BEEN INFECTED"), alarm);
         if (round.convertedId == me) player.damageFlash = .6f;
-        audio.play(SND_ZOMBIE_GROWL, round.convertedId == me ? .7f : .35f);
     }
     const int survivors = pvpm.infectionCount(INFECTION_SURVIVOR);
     if (round.phase == INFECTION_ACTIVE && survivors == 2 && infectionSeenSurvivors > 2) addFeed("ONLY TWO SURVIVORS LEFT", alarm);
@@ -372,12 +370,15 @@ void Game::infectionPresentation() {
         if (round.event == INFECTION_BLACKOUT) audio.play(SND_ENERGY, .43f, 0, .52f);
         else audio.play(SND_POWERUP, .4f);
     }
-    if (round.phase == INFECTION_ACTIVE && infectionTicketsSeen != round.tickets) {
-        if (infectionTicketsSeen > 0 && round.tickets <= 1) {
-            addFeed(round.tickets == 0 ? "INFECTED RESERVES SPENT" : "ONE INFECTED REINFORCEMENT LEFT",alarm);
-            audio.play(SND_UI_CLICK,.35f,0,.62f);
+    if (local && local->team == INFECTION_INFECTED && round.phase == INFECTION_ACTIVE) {
+        const int left = std::max(0, round.respawnLimit - local->infection.respawnsUsed);
+        if (infectionRespawnsSeen != left) {
+            if (infectionRespawnsSeen > 0 && left <= 1) {
+                addFeed(left == 0 ? "NO RESPAWNS LEFT" : "ONE RESPAWN LEFT",alarm);
+                audio.play(SND_UI_CLICK,.35f,0,.62f);
+            }
+            infectionRespawnsSeen = left;
         }
-        infectionTicketsSeen = round.tickets;
     }
     if (local && local->alive && local->team == INFECTION_SURVIVOR && round.phase == INFECTION_ACTIVE) {
         const int grants = local->infection.ammoGrants - infectionAmmoSeen;
@@ -422,8 +423,13 @@ void Game::infectionHud() {
     if (round.phase == INFECTION_ACTIVE) {
         const std::string power = round.breakerSite >= 0 && round.breakerUntil > pvpm.t ?
             " / PWR "+std::to_string((int)std::ceil(round.breakerUntil-pvpm.t))+"s" : "";
-        hud.centered(fontSmall,x+124*u,y+30*u,.25f*u,round.tickets <= 1 ? red : pale,
-            "RESERVES "+std::to_string(round.tickets)+power);
+        // Zombies see their own respawns; Survivors see what the horde has left in total.
+        int reserves = 0;
+        for (const auto& p : pvpm.pl) if (p.present && p.connected && p.team == INFECTION_INFECTED)
+            reserves += std::max(0, round.respawnLimit - p.infection.respawnsUsed);
+        if (infected && local) reserves = std::max(0, round.respawnLimit - local->infection.respawnsUsed);
+        hud.centered(fontSmall,x+124*u,y+30*u,.25f*u,reserves <= 1 ? red : pale,
+            (infected ? "YOUR RESPAWNS " : "RESERVES ")+std::to_string(reserves)+power);
     }
     const int sector = infectionNearestRoute(mapIndex,player.pos);
     if (sector >= 0) {
@@ -502,15 +508,34 @@ void Game::infectionHud() {
                     "LOW AMMO / 2 FOR SIDEARM" : "LOW AMMO / CHECK SUPPLY ROUTES";
             } else {
                 if (local->infection.bottleAt <= 0) prompt = keyName(g_set.key[ACT_GRENADE])+" / BOTTLE";
-                if (local->infection.device != INFECTION_DEVICE_FLARE) {
+                if (local->infection.flares > 0) {
                     if (!prompt.empty()) prompt += "    ";
-                    prompt += keyName(g_set.key[ACT_GRENADE_TYPE])+" / FLARE";
+                    prompt += keyName(g_set.key[ACT_THROWKNIFE])+" / THROW FLARE";
                 }
                 if (!prompt.empty()) prompt += "    ";
                 prompt += "V / RADIO";
             }
             if (!prompt.empty()) hud.centered(fontSmall,x,y+130*u,.33f*u,warning?red:pale,prompt);
         }
+    }
+    if(local&&!infected&&local->alive&&!pvpm.over){
+        // Flare counter: bottom right, above the weapon slots.
+        const auto layout=hudLayout((float)width,(float)height);
+        const auto& slots=layout[HE_SLOTS];
+        const int left=local->infection.flares;
+        const float boxHeight=34*layout.ui, top=slots.y-boxHeight-6*layout.ui;
+        hud.rect(slots.x,top,slots.w,boxHeight,{.015f,.027f,.037f,.9f});
+        hud.centered(fontSmall,slots.x+slots.w*.5f,top+7*layout.ui,.42f*layout.ui,left>0?pale:red,
+            "["+keyName(g_set.key[ACT_THROWKNIFE])+"] FLARES  "+std::to_string(left)+" / "+std::to_string(infectionConfig().flaresPerRound));
+    }
+    if(local&&infected&&!pvpm.over){
+        // Bottom right: this zombie's remaining respawns.
+        const auto layout=hudLayout((float)width,(float)height);
+        const auto& panel=layout[HE_AMMO];
+        const int left=std::max(0,round.respawnLimit-local->infection.respawnsUsed);
+        hud.rect(panel.x,panel.y,panel.w,44*layout.ui,{.015f,.027f,.037f,.9f});
+        hud.centered(fontSmall,panel.x+panel.w*.5f,panel.y+11*layout.ui,.46f*layout.ui,left>0?pale:red,
+            "RESPAWNS LEFT  "+std::to_string(left)+" / "+std::to_string(round.respawnLimit));
     }
     if(local&&!pvpm.over){
         const auto& form=infectionClassDef(local->infection.kind);

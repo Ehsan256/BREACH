@@ -98,13 +98,15 @@ bool waterSwim(Game& g, float dt, float iz, bool crouch, bool jumpPressed) {
     if (length2(wish) > 1.0f) wish = normalize(wish);
     // host stamina rule (match settings): none = always empty, infinite = always full, else a tank of that percent
     const float staminaScale = g.matchApplied.staminaScale();
-    if (g.matchApplied.staminaNone()) { P.stamina = 0; P.staminaDelay = 1.0f; }
+    const bool endlessStamina = g.infectionEndlessStamina();
+    if (endlessStamina) P.stamina = 1;
+    else if (g.matchApplied.staminaNone()) { P.stamina = 0; P.staminaDelay = 1.0f; }
     else if (g.matchApplied.staminaInfinite()) P.stamina = 1;
     bool sprint = g.actDown(ACT_SPRINT) && iz > 0.1f && P.stamina > 0.04f;
     P.sprinting = false;
     if (sprint) { P.stamina = std::max(0.0f, P.stamina - dt * 0.09f * staminaScale); P.staminaDelay = 1.0f; }
     else { P.staminaDelay = std::max(0.0f, P.staminaDelay - dt); if (P.staminaDelay <= 0) P.stamina = std::min(1.0f, P.stamina + dt * 0.10f * staminaScale); }
-    if (g.matchApplied.staminaInfinite()) P.stamina = 1;
+    if (endlessStamina || g.matchApplied.staminaInfinite()) P.stamina = 1;
     float spd = sprint ? SWIM_SPRINT : SWIM_SPEED;
     Vec3 want = wish * spd;
     float k = std::min(1.0f, dt * 6.0f);

@@ -12,6 +12,10 @@ float Game::infectionDrawDistance() const {
 const InfectionClassDef& Game::infectionLocalClass() const {
     const auto* p=pvpm.find(pvpLocalId());return infectionClassDef(p?p->infection.kind:INFECTION_RUNNER);
 }
+bool Game::infectionEndlessStamina() const {
+    const auto* p=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
+    return p&&p->team==INFECTION_INFECTED&&p->infection.kind==INFECTION_RUNNER;
+}
 bool Game::infectionChooseClass(int id,int epoch,int life,int kind){
     if(!net.isHost()||!infectionOn()||pvpm.over||epoch!=pvpm.epoch||kind<0||kind>=INFECTION_CLASS_COUNT)return false;
     auto* p=pvpm.find(id);if(!p||!p->connected||p->life!=life)return false;
@@ -45,7 +49,7 @@ void Game::infectionClassInput(){
         const int request=++infectionSpitRequest;infectionSpitPredict=gameTime+.6f;
         if(net.isHost())infectionLaunchSpit(p->id,pvpm.epoch,p->life,request);
         else net.sendModeInput("MI IS "+std::to_string(pvpm.epoch)+" "+std::to_string(p->life)+" "+std::to_string(request));
-        audio.play(SND_EX_TOXIC_SPLASH,.55f,0,.82f);player.shake=std::max(player.shake,.12f);
+        infectionVoiceSpit(p->id,player.pos);player.shake=std::max(player.shake,.12f);
     }
 }
 void Game::infectionClassUpdate(float dt){
