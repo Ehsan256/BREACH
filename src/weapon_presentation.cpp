@@ -12,12 +12,13 @@ void setGunMaterialQuality(int quality){weaponMaterialQuality=clampInt(quality,0
 void releaseArsenalMaterials(){for(auto& tier:arsenalFinishes)for(auto& maps:tier)maps.destroy();for(auto& tier:finishTried)for(bool& tried:tier)tried=false;}
 
 bool validWeaponPresentation(const WeaponPresentation& p) {
-    return p.flags>=0&&p.flags<=2047&&p.camo>=0&&p.camo<=11&&p.phase>=0&&p.phase<RP_COUNT&&
+    return p.flags>=0&&p.flags<=(WP_SPARE_SIDEARM*2-1)&&p.camo>=0&&p.camo<=11&&p.phase>=0&&p.phase<RP_COUNT&&
         p.phaseU>=0&&p.phaseU<=1000&&p.shellCount>=0&&p.shellCount<=64&&p.actionU>=0&&p.actionU<=1000&&p.shot>=0;
 }
 int arsenalMaterialFinish(int number,int slot) {
-    if(number<1||number>50||slot<0||slot>2)return -1;
+    if(number<1||number>ARSENAL_WEAPON_COUNT||slot<0||slot>2)return -1;
     if(slot==2)return 5; // rubber
+    if(number>=51){if(slot==1)return number==52||number==62||number==68?6:3;return number==52||number==62||number==68?1:number==64?2:0;}
     if(slot==1)return number==6||number==19||number==25||number==27||number==41||number==43||number==46?6:3;
     return number==2||number==5||number==6||number==8||number==19||number==25||number==27||number==39||number==41||number==43||number==46?1:0;
 }

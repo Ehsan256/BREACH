@@ -19,6 +19,7 @@
 #include "classic_ak.h"
 #include "viewhand.h"
 #include "level_rocket_riot.h"
+#include "christmas_models.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -130,7 +131,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             return TRUE;
         case WM_MOUSEWHEEL:
             if (armoryVisible()) armoryUi.wheel += (short)HIWORD(wp) / WHEEL_DELTA;
-            else if (state==ST_MENU || state==ST_PAUSE) mu.wheel += (short)HIWORD(wp) / WHEEL_DELTA;
+            else if (state==ST_MENU || pauseMenuOpen()) mu.wheel += (short)HIWORD(wp) / WHEEL_DELTA;
             else if (state == ST_PLAY) {
                 int dir = ((short)HIWORD(wp) > 0) ? +1 : -1;          // wheel up = next weapon, down = previous
                 if (curWeapon == 3 && vm.scoped) vm.zoomStep = dir > 0 ? 1 : 0;   // sniper scope: wheel = 4x / 8x
@@ -340,6 +341,9 @@ void Game::clearGameplayInput() {
     for (int i=0;i<3;i++) mouseDown[i]=mousePressed[i]=false;
     mouseDX=mouseDY=0;wheelQueue=0;clicked=false;
     adsLatch=sprintLatch=false;fireBufT=0;actQueue=ActionQueue();
+    infectionAttackCharge=infectionShareHold=0;
+    infectionShareSent=false;
+    player.slideBuffer=0;
     for(auto& weapon:weapons)weaponBurstCancel(weapon);
 }
 
@@ -483,6 +487,7 @@ bool Game::initResources() {
     texVignette = ::texVignette(256);
     texScopeMask = ::texScope(512);
     texCamo = genCamoTexture(256);
+    infectionBuildMaterials();
 
     buildPropMeshes();
     buildLevel();
@@ -568,7 +573,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
 
     const bool firstRun = GetFileAttributesA(settingsPath().c_str()) == INVALID_FILE_ATTRIBUTES;   // no breach.cfg yet: pick the default preset from the GPU below
     rpg::loadDefaultConfig();                     // rpg.cfg next to the exe (created with the defaults on first run)
-    settingsLoad();                               // breach.cfg next to the exe; command-line flags below override it
+    settingsLoad(); infectionPreference = g_set.infectedClass;                               // breach.cfg next to the exe; command-line flags below override it
     progInit(cmdline && (strstr(cmdline, "test") || strstr(cmdline, "--bench") || strstr(cmdline, "--shot") || strstr(cmdline, "--soak")));   // tests / screenshots never write profile.dat; profile.dat: XP, classes, cosmetics (progression.h)
     if(cmd.find("--verylow")!=std::string::npos || (getenv("MW4_VERYLOW")&&atoi(getenv("MW4_VERYLOW"))!=0)) {
         const bool dirty=g_setDirty;settingsApplyPreset(4);g_setDirty=dirty;
@@ -588,7 +593,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     difficulty = (Difficulty)clampInt(numArg("--diff ", 1), 0, DIFF_COUNT - 1);
     pvpSel=clampInt(numArg("--pvp-mode ",PVP_TDM),0,PVP_COUNT-1);
     if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CASTEL)mapIndex=woodenPalaceMapId();
-    if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_ROCKET_RIOT)mapIndex=rocketRiotMapId();
+    if(gameMode==MODE_DEATHMATCH&&pvpRocketArenaMode(pvpSel))mapIndex=pvpSel==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();
     if(cmdline&&strstr(cmdline,"--team blue"))net.setPreferredTeam(0);
     if(cmdline&&strstr(cmdline,"--team red"))net.setPreferredTeam(1);
     startWeapon = numArg("--weapon ", g_set.primary);     // ARSENAL choice (breach.cfg) unless --weapon N overrides it for this run
@@ -857,6 +862,8 @@ void Game::saveScreenshot(const char* path) {
 }
 
 void Game::shutdown() {
+    if(glrc)glDeleteTextures(INFECTION_CLASS_COUNT,infectionPortraits);
+    christmasReleasePresentation(this);
     screenAoRelease();
     basicWorldRelease();
     extern void dust2Clear();dust2Clear();
@@ -951,12 +958,27 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--ww2-nettest"))return runWorldWarNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--ww2-test"))return runWorldWarTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--evolution-nettest"))return runPvpEvolutionNetTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--evolution-expansion-test")){extern int runEvolutionExpansionTests();return runEvolutionExpansionTests()?1:0;}
+    if(cmdline && strstr(cmdline,"--arsenal-model-test")){extern int runArsenalModelTests();return runArsenalModelTests()?1:0;}
     if(cmdline && strstr(cmdline,"--evolution-test"))return runPvpEvolutionTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--sirocco-test")){extern int runSiroccoTests(Game&);return runSiroccoTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--pool-test")){extern int runPoolTests(Game&);return runPoolTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--shipment-source-test")){extern int runShipmentSourceTests(Game&);return runShipmentSourceTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--knife-test")){extern int runKnifeTests(Game&);return runKnifeTests(*this)?1:0;}   // throwing knives (knife_test.cpp)
     if(cmdline&&strstr(cmdline,"--hands-test"))return runHandsTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--christmas-test"))return runChristmasTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--christmas-audio-test"))return runChristmasAudioTests()?1:0;
+    if(cmdline&&strstr(cmdline,"--christmas-presentation-test")){extern int runChristmasPresentationTests();return runChristmasPresentationTests()?1:0;}
+    if(cmdline&&strstr(cmdline,"--christmas-audit-test")){extern int runChristmasAuditGameTests(Game&);return runChristmasAuditGameTests(*this)?1:0;}
+    if(cmdline&&strstr(cmdline,"--christmas-game-test"))return runChristmasGameTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--christmas-nettest"))return runChristmasNetTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--christmas-world-test"))return runChristmasWorldTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--christmas-structure-test"))return runChristmasStructureTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--christmas-structure-nettest"))return runChristmasStructureNetTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--knockout-test"))return runKnockoutTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--knockout-nettest"))return runKnockoutNetTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--knockout-combat-test"))return runKnockoutCombatTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--knockout-integration-test"))return runKnockoutIntegrationTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--rocket-riot-event-test"))return runRocketRiotEventTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--rocket-riot-event-nettest"))return runRocketRiotEventNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--rocket-riot-movement-test"))return runRocketRiotMovementTests(*this)?1:0;
@@ -1003,12 +1025,20 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--matchsettingstest")) { extern int runMatchSettingsTests(Game&); return runMatchSettingsTests(*this) ? 1 : 0; }
     if(cmdline&&strstr(cmdline,"--evolutionarcadetest"))return runEvolutionArcadeTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutionarcadenettest"))return runEvolutionArcadeNetTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--evolutiondognettest"))return runEvolutionDogNetTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--evolutiondogtest"))return runEvolutionDogTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutiondecoytest"))return runEvolutionDecoyTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutiondecoynettest"))return runEvolutionDecoyNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutionchaostest"))return runEvolutionChaosTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutionchaosnettest"))return runEvolutionChaosNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutionreplaytest")){extern int runEvolutionReplayTests(Game&);return runEvolutionReplayTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--infection-expansion-test")) { extern int runInfectionExpansionTests(Game&); return runInfectionExpansionTests(*this) ? 1 : 0; }
+    if (cmdline && strstr(cmdline, "--infection-expansion-nettest")) { extern int runInfectionExpansionNetTests(Game&); return runInfectionExpansionNetTests(*this) ? 1 : 0; }
+    if (cmdline && strstr(cmdline, "--infection-screamer-test")) { extern int runInfectionScreamerTests(Game&); return runInfectionScreamerTests(*this) ? 1 : 0; }
+    if (cmdline && strstr(cmdline, "--infection-loadout-test")) { extern int runInfectionLoadoutTests(Game&); return runInfectionLoadoutTests(*this) ? 1 : 0; }
+    if (cmdline && strstr(cmdline, "--infection-test")) { extern int runInfectionTests(Game&); return runInfectionTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--pvptest")) return runPvpTests(*this) ? 1 : 0;   // headless PvP test (pvp_test.cpp)
+    if (cmdline && strstr(cmdline, "--pvp-health-test")) { extern int runPvpHealthTests(Game&); return runPvpHealthTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--pvp-nettest")) return runPvpNetTests(*this) ? 1 : 0;
     if (cmdline && strstr(cmdline, "--pvp-social-test")) return (runPvpTeamworkTests(*this)+runPvpPostMatchTests(*this)) ? 1 : 0;
     if (cmdline && strstr(cmdline, "--pvp-social-nettest")) return runPvpSocialNetTests(*this) ? 1 : 0;

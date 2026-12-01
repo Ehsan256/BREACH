@@ -1,5 +1,8 @@
 #include "game.h"
+#include "extraction_assets.h"
+#include "extraction_animation.h"
 #include "models.h"
+#include "extraction_assets.h"
 #include "gfx_perf.h"
 #include "hunt_props.h"
 
@@ -51,7 +54,7 @@ void Game::respawnPlayer() {
     // Once the host grants a requested life, do not leave its owner behind in
     // a corpse/menu state while the other peers already see an alive player.
     if (gadgetPickOpen) gadgetPickClose(true);
-    if(pvpOn())msUi.open=false;
+    if(pvpOn()&&!pauseMenuOpen())msUi.open=false;
     if(pvpOn()) {
         clearGameplayInput();crouchLatch=false;aiming=false;adsT=scopeFade=0;
         cooking=false;cookT=throwTimer=meleeTimer=lungeT=lungeLeft=0;
@@ -74,7 +77,7 @@ void Game::respawnPlayer() {
     hfx.combo = 0;
     player.damageFlash = 0;
     player.deathTimer = 0;
-    player.slideT=player.slideCooldown=player.slidePose=0;
+    player.slideT=player.slideCooldown=player.slidePose=player.slideBuffer=0;
     deathLoadoutOpen=false;armoryFocusLost();armoryUi.initialized=false;
     player.eye = 1.7f;
     player.eyeTarget = 1.7f;
@@ -100,10 +103,10 @@ void Game::respawnPlayer() {
     const int relayWeapon=curWeapon;
     progSpawnApply();        // active class loadout (prog_game.cpp)
     if(juggernautOn()){curWeapon=relayWeapon;flashGren=smokeGren=GRENADE_START_COUNT;}
-    if(rocketRiotOn())rocketRiotLoadout();
+    if(rocketArenaOn())rocketRiotLoadout();
+    if (infectionOn()) infectionSpawnLoadout();
     prt.camOn = false;
-    state = ST_PLAY;
-    captureMouse(true);
+    leaveDeadState(true);
     audio.play(SND_UI, 0.5f);
 }
 
@@ -111,11 +114,13 @@ void Game::netPushLocal() {
     if (!net.active()) return;
     // Riot's doubled sprint exceeds the normal extrapolation cap. Keep the
     // exception local to the active event and retain bounded packet-loss motion.
-    for(auto& peer:net.players())peer.motion.maximumSpeed=rocketRiotEventActive(RIOT_EVENT_SPEED_DEMON)?24.f:15.f;
+    const bool fastMotion=rocketRiotEventActive(RIOT_EVENT_SPEED_DEMON) ||
+        (infectionOn() && pvpm.infection.event==INFECTION_HUNT_SURGE);
+    for(auto& peer:net.players())peer.motion.maximumSpeed=fastMotion?24.f:15.f;
     net.localArmory=[this](int weapon) {
         int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);
         armory::WeaponConfig c;c.weapon=w;
-        if(huntOn()||worldWarOn()||pvpEvolutionOn()||rocketRiotOn())return c;
+        if(huntOn()||christmasOn()||worldWarOn()||pvpEvolutionOn()||rocketArenaOn())return c;
         const auto& ws=weapons[w];
         c=armoryAppearance(ws,w);
         if(gameMode==MODE_EXTRACTION)for(int slot=armory::MUZZLE;slot<armory::SLOT_COUNT;++slot)c.attachments[slot]=armory::ATT_STOCK;
@@ -124,7 +129,7 @@ void Game::netPushLocal() {
     net.armoryGate=[this](int shooter,const armory::WeaponConfig& c) {
         const auto* peer=net.findById(shooter);if(!peer)return false;
         if(huntOn())return huntWeaponAllowed(shooter,c.weapon)&&netArmoryAllowed(c,ARMORY_NET_EVOLUTION,peer->skin,peer->team,c.weapon);
-        auto policy=rocketRiotOn()?ARMORY_NET_ROCKET_RIOT:juggernautOn()?ARMORY_NET_JUGGERNAUT:worldWarOn()?ARMORY_NET_WW2:pvpEvolutionOn()?ARMORY_NET_EVOLUTION:gameMode==MODE_EXTRACTION?ARMORY_NET_EXTRACTION:ARMORY_NET_MODERN;
+        auto policy=christmasOn()?ARMORY_NET_JUGGERNAUT:rocketArenaOn()?ARMORY_NET_ROCKET_RIOT:juggernautOn()?ARMORY_NET_JUGGERNAUT:worldWarOn()?ARMORY_NET_WW2:pvpEvolutionOn()?ARMORY_NET_EVOLUTION:gameMode==MODE_EXTRACTION?ARMORY_NET_EXTRACTION:ARMORY_NET_MODERN;
         const auto* p=pvpm.find(shooter);
         return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpm.evolutionWeapon(p->evolutionStage):-1);
     };
@@ -139,6 +144,17 @@ void Game::netPushLocal() {
         pose.flags=(aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0)|(player.sprinting?WP_SPRINT:0)|
             (ws.reloading?WP_RELOAD:0)|((ws.rl.empty||(curWeapon==9&&!ws.reloading&&ws.mag==0))?WP_EMPTY:0)|(throwTimer>0?WP_THROW:0)|
             (meleeTimer>0?WP_MELEE:0)|(vm.inspectT>0?WP_INSPECT:0)|(ws.switchTimer>0?WP_EQUIP:0)|(ws.cooldown>0?WP_FIRE:0)|(player.launch.active?WP_LAUNCHED:0);
+        if (infectionOn()) {
+            if (infectionFlashlightIntensity() > .25f) pose.flags |= WP_FLASHLIGHT;
+            if (infectionLunge && (pose.flags & WP_MELEE) && infectionInfected(pvpLocalId())) pose.flags |= WP_CLAW_LUNGE;
+            if (player.slideT > 0) pose.flags |= WP_SLIDE;
+            if (!infectionInfected(pvpLocalId())) {
+                if (weapons[infectionPrimary].reserve>=weaponMagSize(weapons[infectionPrimary],infectionPrimary))
+                    pose.flags |= WP_SPARE_PRIMARY;
+                if (weapons[infectionSecondary].reserve>=weaponMagSize(weapons[infectionSecondary],infectionSecondary))
+                    pose.flags |= WP_SPARE_SIDEARM;
+            }
+        }
         pose.phase=ws.reloading?ws.rl.phase:RP_NONE;
         if(pose.phase>RP_NONE)pose.phaseU=(int)(1000*clampf((ws.rl.t-reloadPhaseStart(ws.rl,pose.phase))/std::max(.001f,ws.rl.dur[pose.phase]),0,1));
         pose.shellCount=clampInt(ws.rl.shellN,0,64);
@@ -211,7 +227,8 @@ void Game::netHandleEvents() {
             if(enemies[idx].pvpBotId&&pvpOn()) {
                 const auto def=armory::resolveWeapon(hb.armoryConfig);
                 const float cap=hb.cleave?220.f:hb.weapon<0?170.f:def.damage*std::max(1,def.pellets)*std::max(1.f,def.headMul);
-                pvpDamage(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,cap),hb.head,{source->x,source->y,source->z},hb.weapon);
+                if(christmasOn())christmasRemoteHit(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,cap),hb.head,hb.weapon);
+                else pvpDamage(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,cap),hb.head,{source->x,source->y,source->z},hb.weapon);
                 if(const auto* bot=pvpm.find(enemies[idx].pvpBotId)){enemies[idx].health=bot->health;enemies[idx].alive=bot->alive;}
                 continue;
             }
@@ -291,6 +308,10 @@ void Game::netPickupHost() {
             found = true;
             if (!np || !np->alive || length(Vec3(np->x, np->y + 0.9f, np->z) - p.pos) > 3.2f) break;
             if(pvpOn()&&!pvpPickupVitals(c.player,p.type,p.armor))break;
+            if (infectionOn()) {
+                if (p.infectionDrop) infectionDropCollected(c.player);
+                infectionCacheCollected(p.infectionCacheSite,c.player);
+            }
             p.life = 0.0f;
             s_pkKnown.erase(std::remove(s_pkKnown.begin(), s_pkKnown.end(), p.netId), s_pkKnown.end());
             net.sendPickupGrant(c.player, p.netId);
@@ -560,6 +581,7 @@ void Game::projectToScreen(const Mat4& vp, const Vec3& p, float& x, float& y, bo
 }
 
 void Game::drawNetPlayers() {
+    if(christmasOn())return;
     if (!net.active()&&!gunshipActive()&&!benchActive()) return;
     const RemoteActorView actorView(sceneFrame.vp);
     sceneShader.use();
@@ -617,11 +639,26 @@ void Game::drawNetPlayers() {
         const auto mountedGun=dshkRemotes.find(p.id);
         const bool mountedDshk=p.alive&&mountedGun!=dshkRemotes.end()&&mountedGun->second.deployed&&mountedGun->second.on;
         tmp.operatorWeapon = mountedDshk?PVP_DSHK_WEAPON:launcher?6:p.weapon;
+        const auto* infectionActor = infectionOn() ? pvpm.find(p.id) : nullptr;
+        if (infectionOn() && (!infectionActor || !infectionActor->connected)) continue;
+        const bool infected = infectionInfected(p.id);
+        tmp.zombie = infected;tmp.creature=-1;tmp.scale=1;
+        if(infected){tmp.creature=infectionClassDef(infectionActor->infection.kind).creature;tmp.netId=100000+p.id;}
+        if (infected) {
+            tmp.zKind = p.id == pvpm.infection.first ? ZK_SHAMBLER : ZK_RUNNER;
+            tmp.operatorId = tmp.operatorWeapon = -1;
+        }
         const bool suppressed=p.weapon==W_SPECTRE||(p.armoryConfigured?armory::resolve(p.armoryConfig).suppressed:(p.attach&4)!=0);
         const bool shot=!mountedDshk&&!tmp.gunshipOperator&&!launcher&&!freshActor&&p.presentation.shot>tmp.presentation.shot&&p.alive;
         if(!mountedDshk&&!tmp.gunshipOperator&&!launcher&&!freshActor&&p.alive&&p.presentation.phase!=tmp.presentation.phase&&p.presentation.phase>RP_NONE&&length2(tmp.pos-player.pos)<18*18) {
             SoundId sound=p.presentation.phase==RP_MAG_IN?SND_MAG_IN:p.presentation.phase==RP_CHARGE?SND_BOLT:SND_MAG_OUT;
-            if(p.presentation.phase!=RP_RETURN)audio.playAt(sound,tmp.pos+Vec3(0,1.2f,0),cameraPos(),cameraRight(),.28f);
+            if(p.presentation.phase!=RP_RETURN) {
+                const bool listening=infectionListening()&&!infected;
+                const Vec3 source=tmp.pos+Vec3(0,1.2f,0);
+                const float cover=listening&&!lineOfSight(cameraPos(),source)?.48f:0.f;
+                audio.playAt(sound,source,cameraPos(),cameraRight(),
+                    (listening?.73f:.28f)*infectionArenaMask(tmp.pos),1.f,cover);
+            }
         }
         if(shot) {
             SoundId sound=weaponFireSound(p.weapon);
@@ -642,7 +679,19 @@ void Game::drawNetPlayers() {
         else if(shot)tmp.muzzleFlash=.075f;
         else tmp.muzzleFlash=std::max(0.f,tmp.muzzleFlash-frameTime);
         tmp.operatorPitch=clampf(p.motion.pitch,-1.4f,1.4f);
+        const bool wasStriking = (tmp.presentation.flags & WP_MELEE) != 0;
+        const bool wasSliding = (tmp.presentation.flags & WP_SLIDE) != 0;
         tmp.presentation=p.presentation;
+        if (infected) {
+            const bool striking = p.alive && (tmp.presentation.flags & WP_MELEE) != 0;
+            const float progress = tmp.presentation.actionU / 1000.f;
+            if (striking && !wasStriking && progress < .56f && !infectionInfected(pvpLocalId()))
+                infectionVoiceAttack(p.id, tmp.pos, (tmp.presentation.flags & WP_CLAW_LUNGE) != 0);
+            tmp.presentation.flags &= WP_SPRINT | WP_CROUCH | WP_MELEE | WP_CLAW_LUNGE;
+            tmp.swingT = striking ? .5f * (1 - infectionClawPose(progress,.57f,infectionActor->infection.kind)) : 0;
+            if (striking) tmp.animSwMax = .5f;
+            tmp.muzzleFlash = 0;
+        }
         {   // RPG launch: the owner publishes WP_LAUNCHED, every observer plays the same tumble on its copy of the body
             const bool fly=(p.presentation.flags&WP_LAUNCHED)!=0&&p.alive;
             if(fly&&!tmp.launch.active)rpg::launchBegin(tmp.launch,Vec3(0,10,0),Vec3(0,1,0),(unsigned)p.id*7919u+(unsigned)tmp.launch.seq,rpg::config());
@@ -656,14 +705,35 @@ void Game::drawNetPlayers() {
         tmp.passive = true;
         enemyAnimUpdate(tmp, frameTime, gameTime);          // phase follows the distance the (interpolated) remote player travelled
         if(mountedDshk){tmp.animCrouch=1;tmp.presentation.flags=WP_CROUCH;tmp.muzzleFlash=0;tmp.operatorPitch=mountedGun->second.pitch;}
+        const bool huntingListener = infectionOn() && p.alive && !infected && infectionInfected(pvpLocalId());
+        const bool sliding = (p.presentation.flags & WP_SLIDE) != 0;
+        const bool wet = huntingListener && sliding && (trav.waterAt(tmp.pos) || (mapIndex == MAP_NIGHT &&
+            (length2(tmp.pos-Vec3(-4,0,-8)) < 1.6f*1.6f || length2(tmp.pos-Vec3(28,0,12)) < 2.f*2.f ||
+             length2(tmp.pos-Vec3(-20,0,6)) < 2.2f*2.2f)));
+        const bool rails = huntingListener && mapIndex == MAP_NIGHT && tmp.pos.y < .8f && tmp.pos.z < 17.f &&
+            tmp.pos.x >= 7 && tmp.pos.x <= 24 && std::fabs(std::remainder(tmp.pos.x-8.f,5.f)) < 1.18f;
+        if (huntingListener && sliding && !wasSliding && length2(tmp.pos-player.pos)<29.f*29.f) {
+            const Vec3 source = tmp.pos + Vec3(0,.18f,0);
+            const float cover = lineOfSight(cameraPos(),source) ? 0.f : .52f;
+            audio.playAt(wet ? SND_EX_TOXIC_SPLASH : SND_SLIDE,source,cameraPos(),cameraRight(),wet ? .84f : .53f,.91f,cover);
+        }
         if (tmp.animSteps != tmp.animStepsHeard) {          // remote footsteps (same sound as enemies, nearby only)
             tmp.animStepsHeard = tmp.animSteps;
-            if (p.alive && length2(tmp.pos - player.pos) < 28.0f * 28.0f) {
+            float surfaceGain;
+            const SoundId footSound = (SoundId)infectionStepSound(tmp.pos,surfaceGain);
+            const bool crouched=(p.presentation.flags&WP_CROUCH)!=0,sprint=(p.presentation.flags&WP_SPRINT)!=0;
+            const bool metal=rails || footSound==SND_STEP_METAL;
+            const float quiet = huntingListener && pvpm.infection.event == INFECTION_QUIET_STEPS ? .48f : 1.f;
+            const float mask=infectionArenaMask(tmp.pos);
+            const float listening=huntingListener&&infectionListening()?1.65f:1.f;
+            const float range = (huntingListener ? (crouched ? 6.f : sprint ? (metal ? 34.f : 25.f) : 13.f)*quiet : 28.f)*
+                surfaceGain*std::sqrt(mask)*listening;
+            if (p.alive && (!huntingListener || !sliding) && length2(tmp.pos - player.pos) < range*range) {
                 const Vec3 foot=tmp.pos+Vec3(0,.08f,0);
-                const bool crouched=(p.presentation.flags&WP_CROUCH)!=0,sprint=(p.presentation.flags&WP_SPRINT)!=0;
-                const float gain=crouched?.11f:sprint?.44f:.28f;
+                const float gain=huntingListener ? (crouched ? .07f : sprint ? (metal ? .85f : .61f) : .19f) :
+                    (crouched ? .11f : sprint ? .44f : .28f);
                 const float cover=lineOfSight(cameraPos(),tmp.pos+Vec3(0,1.2f,0))?0.f:.7f;
-                audio.playAt((SoundId)stepSoundAt(tmp.pos),foot,cameraPos(),cameraRight(),gain,
+                audio.playAt(rails ? SND_STEP_METAL : footSound,foot,cameraPos(),cameraRight(),gain*quiet*surfaceGain*mask*listening,
                     .94f+.10f*hashf((unsigned)(tmp.animSteps*17+p.id)),cover);
             }
         }
@@ -689,6 +759,29 @@ void Game::drawNetPlayers() {
         // Animation, footsteps, remote shots and rescue state above must advance
         // for offscreen peers too. Only their draw submissions may be skipped.
         if(!actorView.visible(tmp))continue;
+        if(infectionOn()&&length2(tmp.pos-cameraPos())>std::pow(infectionDrawDistance()+4,2))continue;
+        if(infected){
+            if (tmp.creature<0) tmp.creature=XC_HUNTER;
+            tmp.scale = .92f;
+            tmp.animReach = smoothstepf(.08f,2.5f,tmp.animSpd);
+            const auto& form=infectionClassDef(infectionActor->infection.kind);
+            const bool striking=p.alive&&(p.presentation.flags&WP_MELEE);
+            tmp.screamForm=infectionActor->infection.kind==INFECTION_SCREAMER;
+            const float spitAge=pvpm.t-infectionActor->infection.spitAt;
+            const float screamAge=pvpm.t-infectionActor->infection.screamAt;
+            const bool spit=p.alive&&spitAge>=0&&spitAge<INFECTION_SPIT_WINDUP+.65f;
+            const bool scream=p.alive&&tmp.screamForm&&screamAge>=0&&screamAge<1.25f;
+            const float progress=spit?(spitAge<INFECTION_SPIT_WINDUP?.6f*spitAge/INFECTION_SPIT_WINDUP:.6f+(spitAge-INFECTION_SPIT_WINDUP)/.65f*.4f):
+                scream?(screamAge<.35f?.6f*screamAge/.35f:.6f+(screamAge-.35f)/.9f*.4f):p.presentation.actionU/1000.f;
+            const float contact=spit||scream?.6f:form.windup/form.duration;
+            tmp.atkKind=scream?4:spit?3:striking?1:0;tmp.tele=(striking||spit||scream)&&progress<contact?progress/contact:0;
+            tmp.atkT=tmp.tele>0?.1f:0;tmp.exRecover=(striking||spit||scream)&&progress>=contact?(1-progress)/std::max(.01f,1-contact)*.65f:0;tmp.exRecoverMax=.65f;
+            if (striking && (tmp.presentation.flags & WP_CLAW_LUNGE))
+                tmp.animReach=std::max(tmp.animReach,smoothstepf(.3f,.62f,progress));
+            sceneShader.set1f("uHeat",p.alive?1.f:0.f);
+            extractionAnimate(tmp,frameTime);
+            if(extractionDrawImported(tmp,gameTime,sceneShader,false))continue;
+        }
         EnemyLook look = enemyLookFor(0, tmp.seed);
         if(worldWarOn())worldWarLook(look,p.team);else applySkinLook(look, p.skin);        // models.cpp: gear / boots / gloves / skin tone from the operator skin
         if(tmp.juggernautArmor)look=enemyLookForEnemy(tmp);
@@ -716,7 +809,7 @@ void Game::drawNetPlayers() {
             int slot = enemyMeshSlot(id);
             GLuint headTex = operatorHeadTextureForMesh(id);
             bool cloth = slot==SL_UNI || slot==SL_UNI2 || slot==SL_VEST || slot==SL_HELM;
-            GLuint surfaceTex=headTex ? headTex : (cloth && !worldWarOn() ? texCamo.id : 0);
+            GLuint surfaceTex = headTex ? headTex : (cloth && !worldWarOn() ? texCamo.id : 0);
             const bool signature=id>=SIGNATURE_WORLD_ID&&id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3;
             const int surfaceKind=signature?0:headTex&&slot==SL_HELM?3:slot==SL_ACCENT?0:slot==SL_SKIN?1:2;
             const bool white=headTex||signature;

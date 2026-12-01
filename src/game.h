@@ -15,6 +15,7 @@
 #include "hud_fx.h"
 #include "pvp.h"
 #include "evolution_decoy.h"
+#include "evolution_dogs.h"
 #include "evolution_chaos.h"
 #include "evolution_replay.h"
 #include "evolution_rivalry.h"
@@ -50,6 +51,12 @@
 #include "palace_structure.h"
 #include "rocket_riot_cover.h"
 #include "rocket_riot_game.h"
+#include "knockout.h"
+#include "christmas_game.h"
+#include "christmas_combat.h"
+#include "christmas_structure.h"
+#include "level_christmas.h"
+#include "level_knockout.h"
 #include "rocket_riot_events.h"
 #include "rocket_riot_movement.h"
 #include "combat_reactions.h"
@@ -93,7 +100,7 @@ int mapDefCount();                         // all registered maps incl. hidden
 int mapMenuStep(int cur, int dir);         // next menu-visible map in direction dir (+1 / -1)
 #include "weapon_roster.h"
 #include "world_war.h"
-static const char* WEAPON_SHORT[] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK", "SMG-06 LUMEN", "SMG-07 BADGER", "SMG-08 WISP", "SG-01 MASTIFF", "SG-02 BREACH", "SG-03 RIPTIDE", "SG-04 IRONCLAD", "SG-05 UNDERTOW", "SG-06 THUNDERHEAD", "SR-01 LONGVIEW", "SR-02 GLACIER", "SR-03 MONARCH", "SR-04 NIGHTJAR", "SR-05 PEREGRINE", "SR-06 COLOSSUS", "LMG-01 ATLAS", "LMG-02 GOLIATH", "LMG-03 DRUMLINE", "LMG-04 FORGE", "LMG-05 TEMPEST", "LMG-06 BULWARK", "HG-01 VIPER", "HG-02 COBALT", "HG-03 HAMMERFALL", "HG-04 SPECTER", "HG-05 OUTRIDER", "HG-06 PALISADE", "RV-01 OUTLAW", "RV-02 SUNDOWN", "RV-03 KINGSNAKE", "RV-04 PILGRIM", "SP-01 JAVELIN", "SP-02 CYCLONE", "SP-03 QUAKE", "SP-04 ASTERION" };
+static const char* WEAPON_SHORT[] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK", "SMG-06 LUMEN", "SMG-07 BADGER", "SMG-08 WISP", "SG-01 MASTIFF", "SG-02 BREACH", "SG-03 RIPTIDE", "SG-04 IRONCLAD", "SG-05 UNDERTOW", "SG-06 THUNDERHEAD", "SR-01 LONGVIEW", "SR-02 GLACIER", "SR-03 MONARCH", "SR-04 NIGHTJAR", "SR-05 PEREGRINE", "SR-06 COLOSSUS", "LMG-01 ATLAS", "LMG-02 GOLIATH", "LMG-03 DRUMLINE", "LMG-04 FORGE", "LMG-05 TEMPEST", "LMG-06 BULWARK", "HG-01 VIPER", "HG-02 COBALT", "HG-03 HAMMERFALL", "HG-04 SPECTER", "HG-05 OUTRIDER", "HG-06 PALISADE", "RV-01 OUTLAW", "RV-02 SUNDOWN", "RV-03 KINGSNAKE", "RV-04 PILGRIM", "SP-01 JAVELIN", "SP-02 CYCLONE", "SP-03 QUAKE", "SP-04 ASTERION", "AR-11 HARRIER", "BR-12 IRONWOLF", "BP-13 NIGHTFALL", "CAR-14 SIDEWINDER", "AR-15 LANCER", "SM-09 FIREFLY", "SM-10 RICOCHET", "PDW-11 HORNET", "SM-12 WHIRLWIND", "SG-07 DOORBREAKER", "SG-08 JACKHAMMER", "SG-09 SAWBUCK", "DMR-07 SENTINEL", "SR-08 WHITEOUT", "SR-09 BLACKFIN", "LM-07 CITADEL", "LM-08 CHAINSAW", "LM-09 LONGHORN", "SP-05 MANTICORE", "SP-06 FUSEBOX" };
 static_assert(sizeof(WEAPON_SHORT)/sizeof(WEAPON_SHORT[0])==WEAPON_COUNT,"Every weapon needs a short name");
 
 static const int FACE_COUNT = 20;
@@ -220,10 +227,30 @@ static const WeaponDef WEAPONS[] = {
     { "RV-02 SUNDOWN", 6, 36, 72, 59, 240, false, deg2rad(3.70f), deg2rad(.40f), 2.65f, 1.20f, 110, 67, 0, 1, 0, 12, 55, .57f, 2.0f, .72f },
     { "RV-03 KINGSNAKE", 6, 24, 48, 96, 135, false, deg2rad(4.20f), deg2rad(.20f), 3.65f, 2.30f, 230, 58, 0, 1, 1, 25, 110, .70f, 2.0f, .72f },
     { "RV-04 PILGRIM", 6, 36, 72, 64, 195, false, deg2rad(3.20f), deg2rad(.25f), 2.85f, 1.25f, 145, 64, 0, 1, 1, 18, 75, .63f, 2.0f, .72f },
-    { "SP-01 JAVELIN", 1, 5, 10, 640, 30, false, deg2rad(5.0f), deg2rad(.70f), 3.80f, 3.10f, 650, 58, 2, 1, 0, 50, 250, .70f, 1.0f, 1.0f },
+    { "SP-01 JAVELIN", 1, 5, 10, 3200, 30, false, deg2rad(5.0f), deg2rad(.70f), 3.80f, 3.10f, 650, 58, 2, 1, 0, 50, 250, .70f, 1.0f, 1.0f },
     { "SP-02 CYCLONE", 160, 320, 640, 24, 1100, true, deg2rad(3.90f), deg2rad(.65f), 6.40f, .85f, 250, 56, 0, 1, 1, 30, 120, .60f, 2.0f, .72f },
     { "SP-03 QUAKE", 6, 18, 36, 360, 100, false, deg2rad(5.10f), deg2rad(.85f), 4.50f, 2.40f, 250, 58, 2, 1, 0, 35, 140, .70f, 1.0f, 1.0f },
-    { "SP-04 ASTERION", 30, 90, 180, 54, 360, true, deg2rad(2.40f), deg2rad(.16f), 3.20f, .85f, 500, 54, 0, 1, 1, 65, 240, .82f, 2.2f, .72f }
+    { "SP-04 ASTERION", 30, 90, 180, 54, 360, true, deg2rad(2.40f), deg2rad(.16f), 3.20f, .85f, 500, 54, 0, 1, 1, 65, 240, .82f, 2.2f, .72f },
+    { "AR-11 HARRIER", 30, 120, 240, 30.0f, 780.0f, true, deg2rad(2.0f), deg2rad(0.18f), 2.2f, 0.95f, 260.0f, 58.0f, 0, 1, 1, 25.0f, 115.0f, 0.65f, 2.0f, 0.72f },
+    { "BR-12 IRONWOLF", 20, 80, 160, 58.0f, 300.0f, false, deg2rad(2.7f), deg2rad(0.13f), 2.65f, 1.65f, 400.0f, 56.0f, 0, 1, 1, 45.0f, 180.0f, 0.72f, 2.0f, 0.78f },
+    { "BP-13 NIGHTFALL", 36, 108, 216, 32.0f, 700.0f, true, deg2rad(2.1f), deg2rad(0.17f), 2.9f, 1.1f, 280.0f, 58.0f, 0, 1, 1, 30.0f, 140.0f, 0.68f, 2.0f, 0.72f },
+    { "CAR-14 SIDEWINDER", 25, 100, 200, 35.0f, 650.0f, true, deg2rad(2.4f), deg2rad(0.22f), 2.1f, 1.15f, 220.0f, 60.0f, 0, 1, 1, 20.0f, 100.0f, 0.62f, 2.0f, 0.72f },
+    { "AR-15 LANCER", 24, 96, 192, 42.0f, 480.0f, true, deg2rad(2.3f), deg2rad(0.12f), 2.5f, 1.3f, 340.0f, 56.0f, 0, 1, 1, 40.0f, 160.0f, 0.7f, 2.0f, 0.75f },
+    { "SM-09 FIREFLY", 40, 160, 320, 20.0f, 1100.0f, true, deg2rad(2.0f), deg2rad(0.38f), 1.8f, 0.55f, 130.0f, 62.0f, 0, 1, 1, 12.0f, 55.0f, 0.5f, 1.8f, 0.7f },
+    { "SM-10 RICOCHET", 28, 112, 224, 30.0f, 750.0f, true, deg2rad(1.9f), deg2rad(0.3f), 2.15f, 0.7f, 170.0f, 62.0f, 0, 1, 1, 18.0f, 75.0f, 0.55f, 1.9f, 0.7f },
+    { "PDW-11 HORNET", 50, 150, 300, 21.0f, 900.0f, true, deg2rad(1.8f), deg2rad(0.26f), 2.6f, 0.58f, 180.0f, 60.0f, 0, 1, 1, 20.0f, 90.0f, 0.58f, 2.0f, 0.7f },
+    { "SM-12 WHIRLWIND", 64, 128, 256, 23.0f, 820.0f, true, deg2rad(2.5f), deg2rad(0.34f), 3.2f, 0.68f, 160.0f, 60.0f, 0, 1, 1, 16.0f, 70.0f, 0.52f, 1.9f, 0.7f },
+    { "SG-07 DOORBREAKER", 6, 24, 48, 12.0f, 75.0f, false, deg2rad(6.5f), deg2rad(3.8f), 3.4f, 2.5f, 35.0f, 64.0f, 0, 8, 0, 6.0f, 24.0f, 0.12f, 1.3f, 0.8f },
+    { "SG-08 JACKHAMMER", 10, 30, 60, 9.0f, 230.0f, true, deg2rad(7.2f), deg2rad(4.4f), 3.3f, 1.8f, 30.0f, 64.0f, 0, 8, 1, 5.0f, 22.0f, 0.12f, 1.3f, 0.8f },
+    { "SG-09 SAWBUCK", 4, 20, 40, 17.0f, 65.0f, false, deg2rad(8.2f), deg2rad(5.0f), 2.8f, 3.0f, 26.0f, 65.0f, 0, 6, 0, 4.0f, 18.0f, 0.1f, 1.3f, 0.8f },
+    { "DMR-07 SENTINEL", 16, 64, 128, 65.0f, 240.0f, false, deg2rad(3.2f), deg2rad(0.07f), 2.9f, 1.8f, 480.0f, 36.0f, 0, 1, 2, 60.0f, 230.0f, 0.78f, 2.0f, 0.82f },
+    { "SR-08 WHITEOUT", 5, 25, 50, 145.0f, 48.0f, false, deg2rad(4.1f), deg2rad(0.025f), 3.3f, 2.9f, 650.0f, 24.0f, 0, 1, 2, 90.0f, 320.0f, 0.84f, 2.4f, 0.85f },
+    { "SR-09 BLACKFIN", 7, 28, 56, 120.0f, 60.0f, false, deg2rad(3.8f), deg2rad(0.04f), 3.1f, 2.5f, 550.0f, 28.0f, 0, 1, 2, 75.0f, 280.0f, 0.82f, 2.4f, 0.85f },
+    { "LM-07 CITADEL", 75, 150, 300, 31.0f, 670.0f, true, deg2rad(3.2f), deg2rad(0.36f), 4.4f, 1.1f, 300.0f, 58.0f, 0, 1, 1, 35.0f, 150.0f, 0.65f, 2.0f, 0.72f },
+    { "LM-08 CHAINSAW", 100, 200, 400, 25.0f, 900.0f, true, deg2rad(3.8f), deg2rad(0.48f), 5.4f, 0.9f, 260.0f, 60.0f, 0, 1, 1, 28.0f, 130.0f, 0.58f, 2.0f, 0.72f },
+    { "LM-09 LONGHORN", 40, 120, 240, 42.0f, 460.0f, true, deg2rad(3.1f), deg2rad(0.25f), 3.6f, 1.5f, 360.0f, 56.0f, 0, 1, 1, 45.0f, 180.0f, 0.7f, 2.0f, 0.75f },
+    { "SP-05 MANTICORE", 1, 5, 10, 450.0f, 28.0f, false, deg2rad(4.8f), deg2rad(0.65f), 3.7f, 3.0f, 600.0f, 58.0f, 2, 1, 1, 50.0f, 240.0f, 0.7f, 1.0f, 1.0f },
+    { "SP-06 FUSEBOX", 1, 8, 16, 260.0f, 45.0f, false, deg2rad(4.8f), deg2rad(0.85f), 2.5f, 2.3f, 240.0f, 60.0f, 2, 1, 1, 25.0f, 100.0f, 0.7f, 1.0f, 1.0f }
 };
 static_assert(sizeof(WEAPONS)/sizeof(WEAPONS[0])==WEAPON_COUNT,"Every weapon needs gameplay stats");
 
@@ -264,7 +291,7 @@ struct PlayerState {
     float health = 100, lastDamage = 99;
     float armor = 0;                   // 0..ARMOR_MAX vest points: absorbs ARMOR_ABSORB of every hit until depleted (damagePlayer)
     float stamina = 1, staminaDelay = 0;
-    float slideT = 0, slideCooldown = 0, slidePose = 0; // bounded crouch slide; no added speed
+    float slideT = 0, slideCooldown = 0, slidePose = 0, slideBuffer = 0;
     float bobPhase = 0, bobAmt = 0;
     float stepDist = 0;
     float shake = 0;
@@ -332,6 +359,7 @@ extern const float ANCHOR_CD_MAX;
 extern const float ANCHOR_TENDRIL_DMG;
 
 struct Enemy {
+    bool screamForm=false; // Infection-only long-haired Siren mesh; same animation rig.
     int creature=-1, exPhase=0; // Extraction-only roster; ordinary modes retain -1
     float exArmor=0, exRecover=0, exRecoverMax=0, exWindup=0;
     Vec3 pos;
@@ -402,6 +430,7 @@ struct Enemy {
     int animStepsHeard = 0;      // footsteps already turned into sound
     // --- spring-damper animation state (models.cpp enemyAnimUpdate; pose parameters are critically damped so states blend without popping) ---
     float animAge = 0;           // seconds since the first anim update (zombie rise-from-ground)
+    int replayCut = -1;          // render-only katana choreography
     float animReach = 0, animReachV = 0;       // zombie arm raise 0 (hanging) .. 1 (reaching), spring
     float animHdY = 0, animHdYV = 0;           // head yaw lead / lag on turns (spring)
     float animHdP = 0, animHdPV = 0;           // head pitch follow-through (spring, kicked by hits)
@@ -503,7 +532,7 @@ struct ViewmodelState {
     float aidBlend=0, aidVelocity=0; // local first-person treatment transition
     float wall = 0, wallV = 0;                                  // near-wall pull back blend
     float lastYaw = 0, lastPitch = 0;
-    bool  lastInit = false, prevSprinting = false;
+    bool  lastInit = false;
     float tailT = 0;                                            // pending rifle report tail
     bool  poseValid = false;
     // ---- results consumed by drawViewmodel / tryFire / events
@@ -606,6 +635,8 @@ struct Pickup {
     float phase = 0;
     float armor = 0;               // armor points granted on pickup (vest, or an armored supply crate)
     int netId = 0;                 // LAN: host-assigned id (game_net.cpp); 0 = local only
+    bool infectionDrop = false;
+    int infectionCacheSite = -1;
     bool granted = false;          // LAN client: the host confirmed our claim
     float claimT = 0;              // LAN client: seconds until the next claim request
 };
@@ -704,6 +735,25 @@ class Game {
     friend int runRocketRiotMovementTests(Game&);
     friend int runRocketRiotNetTests(Game&);
     friend int runRocketRiotArenaTests(Game&);
+    friend int runKnockoutTests(Game&);
+    friend int runKnockoutNetTests(Game&);
+    friend int runKnockoutCombatTests(Game&);
+    friend int runKnockoutIntegrationTests(Game&);
+    friend void knockoutNativeProbe(Game&,float);
+    friend void buildKnockoutLevel(Game&);
+    friend void buildChristmasLevel(Game&);
+    friend void buildCookieLandLevel(Game&);
+    friend int runChristmasTests(Game&);
+    friend int runChristmasGameTests(Game&);
+    friend int runChristmasCampaignTests(Game&);
+    friend int runChristmasAuditGameTests(Game&);
+    friend int runChristmasNetTests(Game&);
+    friend int runChristmasWorldTests(Game&);
+    friend int runChristmasStructureTests(Game&);
+    friend int runChristmasStructureNetTests(Game&);
+    friend void christmasNativeProbe(Game&,float);
+    friend bool christmasLanSoakProbe(Game&,float);
+    friend bool christmasLifecycleProbe(Game&,float);
     friend void rocketRiotNativeProbe(Game&,float);
     friend void buildRocketRiotLevel(Game&);
     friend int runHuntGameTests(Game&);
@@ -720,6 +770,10 @@ class Game {
     friend int runPvpEvolutionNetTests(Game&);
     friend int runPvpEvolutionGameTests(Game&);
     friend struct EvolutionDecoyAccess;
+    friend struct EvolutionDogAccess;
+    friend int runEvolutionDogTests(Game&);
+    friend int runEvolutionDogNetTests(Game&);
+    friend void evolutionDogProbe(Game&,float);
     friend int runEvolutionReplayTests(Game&);
     friend void evoReplayNativeProbe(Game&,float);
     friend int runEvolutionChaosTests(Game&);
@@ -781,8 +835,64 @@ private:
     RocketRiotRuntime riot;
     RiotEventState riotEvents;
     RiotMovementState riotMovement;
+    ChristmasState christmas;
+    ChristmasRuntime christmasRt;
+    ChristmasStructures christmasStructures;
+    void christmasStructureBuild();
+    void christmasStructureReset();
+    void christmasStructureUpdate(float dt);
+    int christmasStructureRay(const Vec3& origin,const Vec3& dir,float range,float& distance) const;
+    bool christmasStructureShot(int owner,int life,int request,int piece,int weapon,const Vec3& origin,const Vec3& dir);
+    bool christmasStructureShoot(int piece,int weapon,const Vec3& origin,const Vec3& dir);
+    void christmasStructureBlast(const Vec3& pos,float radius,float damage,int owner,int weapon);
+    bool christmasStructureDamage(int piece,float damage,const Vec3& source);
+    void christmasStructureApply(int piece,float health,unsigned seq,bool effects);
+    void christmasStructureSync(bool reliable,bool full=false);
+    bool christmasStructureRead(int sender,const std::string& line);
+    void christmasStructureDrawWorld();
+    void christmasStructureDrawShadows();
+    bool christmasOn() const;
+    bool christmasSanta(int id=-1) const;
+    bool christmasCanFire(int id=-1) const;
+    bool christmasWeaponAllowed(int id,int weapon) const;
+    bool christmasCombatRequest(int sender,const std::string& line);
+    void christmasCombatUpdate(float dt);
+    void christmasCombatControls(float dt);
+    bool christmasRemoteHit(int shooter,int target,float damage,bool head,int weapon);
+    void christmasSiegeWorldUpdate(float dt);
+    bool christmasHouseInteract(int id,int request);
+    std::string christmasHousePrompt(int id) const;
+    float christmasHouseIntegrity() const;
+    void christmasReset();
+    void christmasUpdate(float dt);
+    void christmasReconcile();
+    void christmasControls(float dt);
+    bool christmasMoveLocal(float dt);
+    void christmasBots(float dt);
+    void christmasGroundBots(float dt);
+    bool christmasRequest(int sender,const std::string& line);
+    bool christmasRead(const std::string& line);
+    void christmasDrawWorld();
+    void christmasDrawShadows(Shader& shader);
+    bool christmasDrawViewmodel();
+    void christmasHud();
+    void christmasPost();
+    void christmasAudioUpdate(float dt);
+    KnockoutState knockout;
+    bool knockoutOn() const;
+    bool knockoutWaiting() const;
+    void knockoutReset();
+    void knockoutUpdate(float dt);
+    void knockoutBlast(const Vec3& pos,float radius,int owner,int projectile);
+    bool knockoutRead(int sender,const std::string& line);
+    std::string knockoutSnapshot() const;
+    void knockoutScoreGoal(int team);
+    bool knockoutBallHit(const Vec3& from,const Vec3& to,Vec3& hit) const;
+    void knockoutDrawWorld();
+    void knockoutHud();
     bool rocketRiotEventActive(int kind) const;
     float rocketRiotBlackoutBlend() const;
+    float worldBlackoutBlend() const;
     float rocketRiotBlastRadius() const;
     float rocketRiotReloadTime() const;
     float rocketRiotFireInterval() const;
@@ -795,6 +905,7 @@ private:
     Vec3 rocketRiotQuakeVelocity() const;
     float rocketRiotQuakeRoll() const;
     bool rocketRiotOn() const;
+    bool rocketArenaOn() const;
     void rocketRiotLoadout();
     void rocketRiotReset();
     void rocketRiotUpdate(float dt);
@@ -1098,6 +1209,133 @@ private:
     void thermalInput();
     // PvP modes (pvp.cpp / pvp.h): inert unless the current map registered PvpRules and pvpStart() succeeded
     PvpMatch pvpm;
+    const InfectionClassDef& infectionLocalClass() const;
+    bool infectionEndlessStamina() const; // infected Runner: sprint never drains
+    float infectionDrawDistance() const;
+    void infectionClassInput();
+    void infectionClassUpdate(float dt);
+    bool infectionChooseClass(int id,int epoch,int life,int kind);
+    bool infectionLaunchSpit(int id,int epoch,int life,int request);
+    void infectionDrawSpit();
+    bool infectionNightVisionActive() const;
+    bool infectionUseGear(int id,int life,char action,int request);
+    void infectionGearInput();
+    void infectionGearHud();
+    void infectionPreparePortraits();
+    GLuint infectionPortraits[INFECTION_CLASS_COUNT]{};
+    bool infectionScream(int id,int epoch,int life);
+    float infectionScreamRemaining() const;
+    bool infectionScreamReveals(int id) const;
+    bool infectionTakeScreamCue(const PvpPlayer& p);
+    void infectionScreamHud();
+    void infectionBroadcastState();
+    std::unordered_map<int,int> infectionHeardScreams;
+    int infectionScreamEpoch=-1;
+    int infectionGear = 0, infectionGearRequest = 0, infectionGearEpoch = -1;
+    float infectionGearPredict = 0, infectionVisionHeard = 0;
+    int infectionPreference=0,infectionClassEpoch=0,infectionSpitRequest=0;
+    float infectionClassRetry=0,infectionSpitPredict=0;
+    bool infectionApplyingPoison=false;
+    friend int runInfectionLoadoutTests(Game&);
+    friend int runInfectionScreamerTests(Game&);
+    friend int runInfectionExpansionTests(Game&);
+    friend int runInfectionExpansionNetTests(Game&);
+    friend void infectionNativeProbe(Game&,float);
+    bool infectionOn() const { return pvpOn() && pvpm.mode == PVP_INFECTION; }
+    PvpRules infectionRules;
+    bool infectionInfected(int id) const;
+    bool infectionCanFight() const;
+    bool infectionWeaponAllowed(int weapon) const;
+    void infectionSpawnLoadout();
+    void infectionGiveAmmo(int primaryMags, int secondaryMags);
+    void infectionPresentation();
+    void infectionVoiceUpdate();   // zombie vocals (infection_voice.cpp)
+    struct InfectionVoice { int life=-1; float seenAt=-100, signatureAt=-100, idleAt=-1, chaseAt=-1, attackAt=-100, spitSeen=-10; bool hunting=false, pending=false; };
+    InfectionVoice infectionVoices[32];
+    float infectionVoiceUntil=0, infectionVoiceScan=0, infectionBreathAt=0;
+    int infectionVoiceEpoch=-1, infectionVoiceLast=-1, infectionVoiceSpeaker=-1;
+    void infectionVoiceHowl(int id);
+    bool infectionVoiceSpeak(int id, const Vec3& source, int clip, float range, float volume, int priority);
+    void infectionVoiceAttack(int id, const Vec3& pos, bool lunge);   // a claw swing or lunge just started
+    void infectionVoiceSpit(int id, const Vec3& pos);
+    bool infectionVoiceReady();
+    int infectionVoicePriority=0;
+    float infectionVoiceStarted=0, infectionMoanAt=0;
+    Vec3 infectionVoicePoint;   // where an ownerless (ambient) sound comes from
+    void infectionHud();
+    InfectionLighting infectionLightingForLocal() const;
+    InfectionFlashlight infectionFlashlight;
+    float infectionFlashlightTarget(float dt);
+    float infectionSight() const;
+    void infectionSupplyUpdate();
+    bool infectionSupplyPosition(int index, Vec3& pos) const;
+    void infectionDropCollected(int id);
+    void infectionBuildMaterials();
+    void infectionDrawLighting();
+    void infectionPlaceSupplies();
+    float infectionFlashlightIntensity() const;
+    void infectionFieldInput();
+    void infectionFieldUpdate();
+    void infectionFieldAudio();
+    bool infectionFieldAction(int id, int epoch, int life, char action, int a=0, int b=0, int c=0);
+    int infectionNearbyBreaker(const Vec3& pos) const;
+    Vec3 infectionBreakerPos(int site) const;
+    void infectionCacheCollected(int site, int collector=0);
+    void infectionWorldStop();
+    void infectionWorldUpdate();
+    void infectionWorldRead(const std::string& line);
+    void infectionWorldDraw();
+    void infectionWorldAudio();
+    void infectionWorldInput();
+    void infectionWorldSend(char action, int a=0, int b=0, int c=0);
+    bool infectionWorldAction(int id, int life, char action, int a, int b, int c);
+    void infectionWorldNoise(int kind, const Vec3& pos);
+    void infectionWorldConverted(int id, const Vec3& pos);
+    void infectionSyncDoors();
+    int infectionDoorNear(const Vec3& feet) const;
+    Vec3 infectionDoorPos(int door) const;
+    bool infectionBraced() const;
+    bool infectionListening() const;
+    float infectionLungeCooldown() const;
+    void infectionReinforcementInput();
+    int infectionStepSound(const Vec3& feet, float& gain) const;
+    float infectionArenaMask(const Vec3& feet) const;
+    float infectionMusicPressure();
+    InfectionField infectionField;
+    InfectionGearTransfer infectionTransfer;
+    std::unordered_map<int,std::array<float,2>> infectionActionReady;
+    std::unordered_map<int,float> infectionDoorHitReady;
+    std::unordered_map<int,int> infectionTransferRequests, infectionRadioRequests;
+    std::unordered_map<int,std::pair<int,int>> infectionTransferReceipts;
+    std::unordered_map<int,Vec3> infectionAlarmPositions;
+    int infectionRadioSite=-1, infectionDropSerial=0, infectionDropSeen=0;
+    float infectionRadioUntil=0, infectionShareHold=0;
+    bool infectionShareSent=false;
+    int infectionLocalTransferSequence=0, infectionRadioSequence=0;
+    int infectionDoorMap=-1, infectionOpenDoor=0;
+    std::array<int,2> infectionDoorColliders{{-1,-1}};
+    bool infectionLunge=false;
+    float infectionBraceInputAt=0, infectionEHold=0, infectionAttackCharge=0;
+    float infectionLastVisibleThreat=-100.f;
+    bool infectionWasThreatened=false;
+    std::array<std::array<int,2>,9> infectionWinCounts{};
+    std::array<float,8> infectionCacheReady{};
+    float infectionEmergencyAmmoAt = 0;
+    int infectionAmmoSeen = 0, infectionRespawnsSeen = -1;
+    int infectionRestockEvent = 0;
+    std::unordered_map<int,float> infectionHeardDevices;
+    std::vector<int> infectionHeardBottles;
+    int infectionClockCue = -1, infectionClockPhase = -1;
+    float infectionHeardBreakerUntil = 0;
+    float infectionNextHeartbeat = 0;
+    friend int runInfectionTests(Game&);
+    Texture infectionSkinTex, infectionClothTex;
+    int infectionSeenEpoch = -1, infectionSeenPhase = -1, infectionSeenConversion = 0;
+    int infectionSeenEvent = 0, infectionSeenLast = -1, infectionSeenSurvivors = -1, infectionSupplyEvent = 0;
+    float infectionAttackAt = 0, infectionOutbreakAudioAt = 0;
+    int infectionPrimary = 0, infectionSecondary = 1;
+    int infectionNextMode = -1, infectionNextMap = -1;
+    void infectionCycleResultMode();
     bool juggernautOn() const;
     void juggernautUpdate(float dt);
     void juggernautHud();
@@ -1164,6 +1402,15 @@ private:
     void huntRotateLocal(float deltaYaw,float dt);
     void huntSpectate(float dt);
     PvpPostMatch pvpPost;
+    struct MatchChange {
+        int map = -1, mode = -1, sequence = 0;
+        float remaining = 0, sync = 0;
+        bool active() const { return map >= 0; }
+    } matchChange;
+    bool canScheduleMatchChange(int map, int mode) const;
+    bool scheduleMatchChange(int map, int mode, int seconds);
+    bool updateMatchChange(float dt);
+    void drawMatchChange();
     int pvpMedalSeq=0,pvpSeenMedal=0,pvpTeamworkSeq=0;
     float pvpTeamworkSync=0;
     void pvpTeamworkUpdate(float dt);
@@ -1211,6 +1458,20 @@ private:
     bool pvpEvolutionAllowedWeapon(int weapon) const;
     void pvpEvolutionSyncLoadout(bool force=false);
     void pvpEvolutionHud();
+    EvoDogState evoDogs;
+    bool evoDogsOn() const;
+    int evoDogsCharges() const;
+    void evoDogsReset();
+    void evoDogsUpdate(float dt);
+    void evoDogsRelease();
+    bool evoDogsActivate(int owner,int life,int request);
+    bool evoDogsRead(const char*);
+    bool evoDogsReveal(int owner,int target) const;
+    bool evoDogsShot(Vec3 origin,Vec3 dir,float range,int weapon,int request,int pellet,float& hit);
+    bool evoDogsHit(int shooter,int life,int weapon,int request,int pellet,Vec3 origin,Vec3 dir,float range);
+    void evoDogsBlast(Vec3 origin,float radius,float damage,int weapon,int owner);
+    void evoDogsDraw(Shader&,bool shadow=false);
+    void evoDogsHud();
     EvoDecoyState evoDecoy;
     void evoDecoyReset();
     void evoDecoyUpdate(float dt);
@@ -1241,6 +1502,7 @@ private:
     bool evoReplaySkip();
     void evoReplayDrawActors(bool shadow=false);
     void evoReplayDrawHud();
+    void evoReplayDrawCuts(float bars);
     EvoRivalryState evoRivalry;
     void evoRivalryReset();
     void evoRivalryUpdate(float dt);
@@ -1258,7 +1520,7 @@ private:
     std::map<int,int> evolutionStagesSeen;
     float evolutionFinalistT=0, evolutionVictoryT=0;
     std::string evolutionFinalistName;
-    void pvpSyncVitals(int id,bool feedback=false,const Vec3& source=Vec3(),float impact=0,bool head=false);
+    void pvpSyncVitals(int id,bool feedback=false,const Vec3& source=Vec3(),float impact=0,bool head=false,bool reliable=true);
     bool pvpReadVitals(const char* line);
     void pvpTickVitals(float dt);
     void pvpApplyVitals(float health,float armor,bool feedback,const Vec3& source);
@@ -1341,9 +1603,10 @@ private:
     int  pvpBotSkill(int id) const;
     // ---- in-match settings modal (match_settings_game.cpp: rules and actions, match_settings_ui.cpp: the modal)
     struct MatchUi {
-        bool open=false, direct=false;      // direct: opened with F10 from play (closing resumes instead of returning to the pause menu)
+        bool open=false, direct=false;      // direct: opened with F8 from play
         int tab=0, hover=-1, pendingConfirm=0, scroll=0, wheelAcc=0, mapSel=0, modeSel=0, confirmFocus=1;
         int botTeamPick=matchset::PICK_RANDOM, botSkill=matchset::SKILL_NORMAL, botBatch=1;
+        int changeDelay=10;
         float openT=0, noticeT=0, flash=0;
         std::string notice; bool noticeGood=true;
         float mx=0, my=0;
@@ -1354,7 +1617,12 @@ private:
     MatchUi msUi;
     friend struct MatchModalAccess;
     bool msPendingLocalRespawn=false;
-    bool matchModalVisible() const { return state==ST_PAUSE && msUi.open; }
+    bool deadPause=false;
+    bool pauseMenuOpen() const { return state==ST_PAUSE || (state==ST_DEAD && deadPause); }
+    bool matchModalVisible() const { return pauseMenuOpen() && msUi.open; }
+    void enterDeadState();
+    void leaveDeadState(bool grabMouse);
+    void resumeFromPause();
     void matchModalOpen(bool direct);
     void matchModalClose();
     void matchModalFrame(float dt);         // input + notices (called from menuFrame while the modal is open)
@@ -1848,7 +2116,8 @@ private:
     void  lobbyFrame(float dt);
     void  lobbyDraw();
     void  lobbyJoin(const std::string& ip, int port);
-    void  lobbyHostSync();
+    double lobbyNextAdvertise=0;
+    void  lobbyHostSync(bool force=false);
     void  cycleOptic();                   // B
     void  toggleSuppressor();             // N
     void  toggleGrip();                   // H

@@ -66,6 +66,7 @@ uniform vec3 uAmbient;
 uniform vec3 uViewPos;
 uniform vec3 uFogColor;
 uniform float uFogDensity;
+uniform float uFogMax=.88; // Infection can fully hide geometry beyond its sight range.
 uniform mat4 uShadowVP;
 uniform float uShadowTexel;  // 1 / shadow map size
 uniform float uShadowSpan;   // world metres across the shadow map (116 default / camera-fit span)
@@ -85,7 +86,7 @@ uniform float uEmissive;     // > 0: unlit additive pass (light pools / beams / 
 uniform int uBakedMap;       // classic BSP surfaces contain their own illumination
 uniform vec3 uSpotPos;       // flashlight: one cheap cone light (no shadow); uSpotI = 0 means off
 uniform vec3 uSpotDir;
-uniform float uSpotI;
+uniform float uSpotI,uSpotRange;
 out vec4 frag;
 
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -175,7 +176,7 @@ void main(){
     }
     if(uEmissive > 0.0){
         float efd = camDist * uFogDensity * 0.60;
-        float efog = clamp(1.0 - exp(-efd * efd), 0.0, 0.88);
+        float efog = clamp(1.0 - exp(-efd * efd), 0.0, uFogMax);
         frag = vec4(uBaseColor * vColor * (uEmissive * (1.0 - efog)), 1.0);
         return;
     }
@@ -283,7 +284,7 @@ void main(){
         float sdist = length(sdv);
         vec3 Ls = sdv / max(sdist, 0.001);
         float cd = dot(-Ls, uSpotDir);
-        float cone = smoothstep(0.84, 0.955, cd);
+        float cone = smoothstep(.84,.955,cd);
         if(cone > 0.0){
             float satt = clamp(1.6 - sdist / 28.0, 0.0, 1.0) / (1.0 + 0.045 * sdist * sdist);
             float nlS = max(dot(N, Ls), 0.0);
@@ -316,7 +317,7 @@ void main(){
     float sa2 = sa * sa;
     float sunAmt = sa2 * sa2 * sa;                   // ^5
     vec3 fogCol = uFogColor + uLightColor * 0.10 * sunAmt;
-    col = mix(col, fogCol, clamp(fog, 0.0, 0.88));
+    col = mix(col, fogCol, clamp(fog, 0.0, uFogMax));
 
     float fa = 1.0;
 #ifdef F_OPSURF
@@ -730,6 +731,7 @@ uniform float uTime;
 uniform vec3 uSunDir;
 uniform int uTonemap;
 uniform float uNight;
+uniform float uKingdom;
 uniform float uBlackout;
 uniform int uThermal;
 uniform int uClassic;
@@ -848,7 +850,15 @@ void main(){
         frag=vec4(uTonemap==1?col:pow(col,vec3(2.2)),1.0);return;
     }
     if(uNight > 0.5){
-        vec3 nc = blackoutSky(nightSky(ray),ray);
+        vec3 nc = nightSky(ray);
+        if(uKingdom > 0.0){
+            float h=max(ray.y,0.0);
+            vec3 amber=mix(vec3(.32,.15,.055),vec3(.052,.021,.078),smoothstep(0.0,.65,h));
+            float glow=max(0.0,dot(nc,vec3(.2126,.7152,.0722))-.025);
+            amber+=vec3(1.0,.76,.36)*glow*.48;
+            nc=mix(nc,amber,clamp(uKingdom,0.0,1.0));
+        }
+        nc=blackoutSky(nc,ray);
         if(uTonemap == 1) nc = pow(acesTM(nc * 1.15), vec3(0.4545));
         frag = vec4(max(nc, 0.0), 1.0);
         return;

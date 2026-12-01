@@ -311,7 +311,7 @@ std::string serialize(const Profile& p) {
     WeaponBits mask;
     for (int w = 0; w < armory::WEAPON_CAP; w++) if (inv.weapons[w]) mask.set(w);
     o += "owned " + std::to_string(mask.words[0]) + "\n";
-    if(WEAPON_COUNT>32)o+="owned_extra "+std::to_string(mask.words[1])+" "+std::to_string(mask.words[2])+"\n";
+    if(WEAPON_COUNT>32)o+="owned_extra "+std::to_string(mask.words[1])+" "+std::to_string(mask.words[2])+" "+std::to_string(mask.words[3])+"\n";
     for (auto a : inv.attachments) o += "oa " + std::to_string(a.first) + " " + std::to_string(a.second) + "\n";
     for (auto s : inv.skins) o += "os " + std::to_string(s.first) + " " + std::to_string(s.second) + "\n";
     for (int c : inv.charms) o += "oc " + std::to_string(c) + "\n";
@@ -419,10 +419,11 @@ bool parse(const std::string& text, Profile& out) {
             hasOwned = true;
             for (int w = 0; w < 32; w++) p.inventory.weapons[w] = (mask & (1ULL << w)) != 0;
         } else if(ver>=5&&hasArmory&&key=="owned_extra") {
-            unsigned long long middle,high;
+            unsigned long long middle,high,top=0;
             if(hasOwnedExtra||!(in>>middle>>high)||middle>0xffffffffULL||high>0xffffffffULL)return false;
+            if(ver>=17&&(!(in>>top)||top>0xffffffffULL))return false;
             hasOwnedExtra=true;
-            for(int w=32;w<armory::WEAPON_CAP;w++)p.inventory.weapons[w]=((w<64?middle:high)>>(w%32)&1ULL)!=0;
+            for(int w=32;w<armory::WEAPON_CAP;w++)p.inventory.weapons[w]=((w<64?middle:w<96?high:top)>>(w%32)&1ULL)!=0;
         } else if (ver >= 2 && hasArmory && (key == "oa" || key == "os")) {
             int w, id;
             if (!(in >> w >> id) || !armory::weaponMeta(w)) return false;

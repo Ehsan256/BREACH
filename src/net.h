@@ -8,13 +8,14 @@
 #include <cstdint>
 #include "netx.h"
 #include "net_motion.h"
+#include "net_pvp_snapshot.h"
 #include "weapon_presentation.h"
 #include "armory_net.h"
 #include "match_settings.h"
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-    static const int NET_PROTO = 47;     // Full-arsenal Evolution rotations plus shared Rocket Riot event/projectile rules.
+    static const int NET_PROTO = 68;     // Identifies the combined Infection class and tactics snapshot layout.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -101,7 +102,8 @@ struct NetStats {
     int relPending = 0, relResent = 0, relDropped = 0;           // reliable queue depth / total resends / messages given up
 };
 std::string netStatsLine(const NetStats& s);
-void netBroadcastTargets(int port, std::vector<sockaddr_in>& out);   // directed broadcast address of every real IPv4 adapter (lobby browser)
+void netBroadcastTargets(int port, std::vector<sockaddr_in>& out, std::vector<in_addr>& localAddresses);
+void netSendDiscoveryMulticast(SOCKET socket, int port, const std::vector<in_addr>& interfaces, const std::string& query);
 float netLossFromProbes(const std::vector<std::pair<float, bool>>& probes, float now);   // (sentAt, answered); probes younger than 2 s are not counted
 float netEstimateHostBytesPerSec(int players, int bots);        // J12: coarse bandwidth model of the host's send load
 int runNetTests();                                              // headless: Breach.exe --nettest --mute  (net_test.cpp), returns failures
@@ -249,6 +251,7 @@ public:
     struct ThrowableEvent { int sender=0; std::string line; };
     std::vector<ThrowableEvent> evThrowable;
     void sendThrowable(const std::string& line,bool reliable=true,int recipient=0);
+    int reliablePendingMax() const;
     unsigned generation=0;
 
     // team power-ups / projectile replication (host sends, clients receive)
@@ -299,6 +302,7 @@ public:
     NetStats stats() const;
     // lobby browser (lobby.h): the host keeps the body of its "LI" info packet here and answers "LQ <proto> <token>" with "LI <token> <body>"
     void setLobbyBody(const std::string& b) { m_lobbyBody = b; }
+    std::string lanAddress() const;
 
     int role() const { return m_role; }
     bool active() const { return m_role != NET_OFF; }
@@ -456,7 +460,9 @@ private:
     long long m_winTxB = 0, m_winRxB = 0, m_winTxP = 0, m_winRxP = 0;
     float m_winT = 0;
     NetStats m_stats;
+    NetPvpAssembly m_pvpAssembly;
     std::string m_lobbyBody;
+    std::vector<in_addr> m_lanAddresses;
     // extras state
     std::string m_password, m_joinPw, m_secret = "breach", m_authNonce;
     int m_maxPlayers = NET_MAX_PLAYERS;

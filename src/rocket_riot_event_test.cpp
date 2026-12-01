@@ -112,7 +112,7 @@ int runRocketRiotEventTests(Game&) {
     check("disconnect immediately pauses the production scheduler",g.pvpm.riotWaiting&&g.riotEvents.clock==clock&&g.riotEvents.phase()==0);
     auto activate=[&](int kind){auto& e=g.riotEvents;e.enabled=true;e.waiting=false;e.epoch=g.pvpm.epoch;e.kind=kind;e.serial=1;e.clock=16;e.warningAt=12;e.beginsAt=15;e.endsAt=33;e.nextAt=39;};
     bool isolated=true;
-    for(int mode=0;mode<PVP_COUNT;mode++)if(mode!=PVP_ROCKET_RIOT) {
+    for(int mode=0;mode<PVP_COUNT;mode++)if(!pvpRocketArenaMode(mode)) {
         g.pvpm.mode=mode;
         for(int kind=RIOT_EVENT_BLACKOUT;kind<RIOT_EVENT_COUNT;kind++){activate(kind);isolated&=!g.rocketRiotEventActive(kind);}
         activate(RIOT_EVENT_BLACKOUT);isolated&=g.rocketRiotBlackoutBlend()==0;

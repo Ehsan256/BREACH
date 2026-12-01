@@ -15,7 +15,11 @@ std::array<int,PVP_EVOLUTION_MAX_STAGES> evolutionOrder(unsigned seed,int count=
         for(int weapon=0;weapon<WEAPON_COUNT;weapon++)if(weapon!=4)pool[n++]=weapon;
         // Independent deterministic streams; never consume combat/bot RNG.
         unsigned rng=(seed?seed:0x9e3779b9u)^(0x85ebca6bu*(rotation+1));
-        for(int i=n-1;i>0;i--){rng=rng*1664525u+1013904223u;std::swap(pool[i],pool[rng%unsigned(i+1)]);}
+        // Mix all seed bits before choosing a swap. Taking the low bits of
+        // an LCG directly biased larger append-only IDs out of short baskets.
+        auto draw=[&](){rng+=0x9e3779b9u;unsigned z=rng;
+            z=(z^(z>>16))*0x21f0aaadu;z=(z^(z>>15))*0x735a2d97u;return z^(z>>15);};
+        for(int i=n-1;i>0;i--)std::swap(pool[i],pool[draw()%unsigned(i+1)]);
         if(rotation&&pool[0]==order[rotation*count-1])std::swap(pool[0],pool[1]);
         for(int i=0;i<count;i++)order[rotation*count+i]=pool[i];
     }

@@ -32,8 +32,8 @@ int runArmoryNetTests(Game&) {
     check("Extraction allows a compatible optic, skin, charm and stickers with stock combat stats",netArmoryAllowed(extraction,ARMORY_NET_EXTRACTION,0,0)&&armory::resolve(extraction).damage==WEAPONS[0].damage&&armory::resolve(extraction).magazine==WEAPONS[0].magSize);
     {
         bool campaign=true,modern=true;
-        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++){armory::WeaponConfig gun;gun.weapon=w;campaign&=!netArmoryAllowed(gun,ARMORY_NET_EXTRACTION,0,0);modern&=netArmoryAllowed(gun,ARMORY_NET_MODERN,0,0);}
-        check("additional rifles use modern matches while Extraction retains its finite campaign supply roster",campaign&&modern);
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++){armory::WeaponConfig gun;gun.weapon=w;campaign&=!netArmoryAllowed(gun,ARMORY_NET_EXTRACTION,0,0);modern&=netArmoryAllowed(gun,ARMORY_NET_MODERN,0,0)==(!isRemovedWeapon(w)&&!isExpansionWeapon(w));}
+        check("modern policy admits ordinary arsenal weapons, excludes Evolution-only and retired guns, and preserves campaign supply",campaign&&modern);
     }
     bool noCombatMods=true;
     for(const auto& attachment:armory::attachmentDefs())if(attachment.slot!=armory::OPTIC&&armory::compatible(0,attachment.slot,attachment.id)) {

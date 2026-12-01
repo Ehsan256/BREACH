@@ -433,9 +433,8 @@ int runOperatorHandsTests(Game&) {
         named("forearm pronation stays bounded instead of winding the sleeve through full turns",twist);
         named("entire reload transports the elbow without switching IK branches in one frame",maxElbowStep<.09f);
 
-        // Interrupt through the real sprint input policy, including the
-        // post-commit case. The return blends must not undo already loaded ammo.
-        bool interrupted=true;
+        // Enter the sprint before and after the reload commits its ammunition.
+        bool continuous=true;
         for(bool late:{false,true}) {
             setup(weapon);for(int frame=0;frame<30;frame++)tick();auto& w=g.weapons[weapon];
             const int capacity=weaponMagSize(w,weapon);w.mag=0;w.reserve=capacity+17;g.startReload();
@@ -443,12 +442,13 @@ int runOperatorHandsTests(Game&) {
             for(int frame=0;frame<4000&&w.reloading&&w.rl.t<stop;frame++)tick();
             const int mag=w.mag,reserve=w.reserve;const Vec3 before=handlingSample(g.vm.handling).landmarks[1].wrist;
             g.player.sprinting=true;g.player.vel={0,0,-7};tick();
-            interrupted&=!w.reloading&&w.mag==mag&&w.reserve==reserve;
-            interrupted&=length(handlingSample(g.vm.handling).landmarks[1].wrist-before)<.08f;
-            g.player.sprinting=false;g.player.vel={};for(int frame=0;frame<90;frame++)tick();
-            interrupted&=valid(handlingSample(g.vm.handling),true)&&w.mag==mag&&w.reserve==reserve;
+            continuous&=w.reloading&&w.mag+w.reserve==mag+reserve;
+            continuous&=length(handlingSample(g.vm.handling).landmarks[1].wrist-before)<.08f;
+            for(int frame=0;frame<4000&&w.reloading;frame++)tick();
+            for(int frame=0;frame<90;frame++)tick();
+            continuous&=!w.reloading&&valid(handlingSample(g.vm.handling),true)&&w.mag==capacity&&w.reserve==17;
         }
-        named("sprint cancels early and late reloads smoothly without creating or losing ammo",interrupted);
+        named("early and late sprint reloads retain smooth hands and conserve ammunition",continuous);
     }
     char extra[160];
     auto special=[&](const char* text,bool ok){std::snprintf(extra,sizeof extra,"%s: %s",operators[skin],text);check(extra,ok);};

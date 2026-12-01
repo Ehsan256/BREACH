@@ -1,0 +1,55 @@
+#include "game.h"
+#include "extraction_assets.h"
+
+// Render once from the actual textured, animated creatures. Portraits therefore
+// always match the equipped model and require no extra downloaded artwork.
+void Game::infectionPreparePortraits() {
+    if(infectionPortraits[0] || !glrc)return;
+    static const char* vs=R"(#version 330 core
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNormal;
+layout(location=2) in vec2 aUV;
+layout(location=3) in vec3 aColor;
+uniform mat4 uVP,uModel;
+out vec3 normal,color;out vec2 uv;
+void main(){gl_Position=uVP*uModel*vec4(aPos,1);normal=mat3(uModel)*aNormal;uv=aUV;color=aColor;}
+)";
+    static const char* fs=R"(#version 330 core
+in vec3 normal,color;in vec2 uv;
+uniform sampler2D uTex;uniform vec3 uBaseColor;uniform int uUseTex;
+out vec4 frag;
+void main(){vec3 n=normalize(normal);vec3 albedo=uBaseColor*color*(uUseTex!=0?texture(uTex,uv).rgb:vec3(1));
+float key=max(0,dot(n,normalize(vec3(-.55,.65,.7))));
+float rim=pow(max(0,dot(n,normalize(vec3(.7,.25,-.7)))),2);
+vec3 lit=albedo*(.34+key*.95)+vec3(.12,.30,.27)*rim;
+frag=vec4(pow(clamp(lit,0.,1.),vec3(1./2.2)),1);}
+)";
+    Shader shader;std::string error;
+    if(!shader.compile(vs,fs,error)){logLine("infection portrait shader: %s",error.c_str());return;}
+    GLint oldFbo,viewport[4];glGetIntegerv(0x8CA6,&oldFbo);glGetIntegerv(GL_VIEWPORT,viewport);
+    GLuint fbo=0,depth=0;glGenFramebuffers(1,&fbo);glBindFramebuffer(GL_FRAMEBUFFER,fbo);
+    glGenTextures(1,&depth);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,depth);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_DEPTH_COMPONENT24,384,512,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,nullptr);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+    glFramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,depth,0);
+    extractionPrepareInfectionAssets();
+    glViewport(0,0,384,512);glEnable(GL_DEPTH_TEST);glDepthMask(GL_TRUE);glDepthFunc(GL_LESS);glDisable(GL_BLEND);glDisable(GL_CULL_FACE);
+    for(int kind=0;kind<INFECTION_CLASS_COUNT;++kind) {
+        auto& texture=infectionPortraits[kind];glGenTextures(1,&texture);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,texture);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,384,512,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+        glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,texture,0);
+        if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){glDeleteTextures(1,&texture);texture=0;continue;}
+        glClearColor(.016f,.029f,.032f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        shader.use();shader.set1i("uTex",0);
+        shader.setMat4("uVP",Mat4::perspective(deg2rad(35.f),.75f,.05f,20.f)*Mat4::lookAt({0,1.25f,3.7f},{0,1.05f,0},{0,1,0}));
+        Enemy e;e.netId=-9000-kind;e.creature=kind==INFECTION_RUNNER?XC_HUNTER:infectionClassDef(kind).creature;
+        e.screamForm=kind==INFECTION_SCREAMER;
+        e.alive=true;e.pos={};e.yaw=PI+.16f;e.scale=.92f;e.seed=171+kind;
+        extractionDrawImported(e,1.f,shader,false);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER,oldFbo);glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
+    glDeleteTextures(1,&depth);glDeleteFramebuffers(1,&fbo);shader.destroy();
+    glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,0);
+}

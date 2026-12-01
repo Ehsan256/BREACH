@@ -1,6 +1,7 @@
 #include "game.h"
 #include "classic_dust2.h"
 #include "terrain.h"
+#include "level_christmas.h"
 
 #include <cmath>
 #include <cstring>
@@ -171,6 +172,7 @@ bool Game::rayWorldBrute(const Vec3& ro, const Vec3& rd, float maxT, float& tHit
     if(dust2Active())return dust2Ray(ro,rd,maxT,tHit,normal);
     float best = maxT;
     bool hit = false;
+    if(mapIndex==christmasMapId()&&christmasMountainRay(ro,rd,best,best,normal))hit=true;
     for (auto& b : colliders) {
         float t0, t1;
         if (!(b.flags & CF_NO_BULLET) && rayAABB(ro, rd, b, t0, t1)) {
@@ -207,7 +209,12 @@ bool Game::rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit,
     const CollisionGrid& g = colGrid;
     float best = maxT;
     bool hit = false;
-    const int nb = g.nBoxes;
+    if(mapIndex==christmasMapId()&&christmasMountainRay(ro,rd,best,best,normal)){
+        hit=true;if(anyHit){tHit=best;return true;}
+    }
+    // An invalidated grid may describe an older collider array. The fallback
+    // traverses the current arrays, so it must use their current partition.
+    const int nb = g.valid ? g.nBoxes : (int)colliders.size();
 
     auto testItem = [&](int id) {
         if (id < nb) {
@@ -311,10 +318,26 @@ bool Game::rayWorld(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec
 bool Game::rayBallistic(const Vec3& ro,const Vec3& rd,float maxT,float& tHit,Vec3& normal) const {
     if(!ballisticWorld.ready())return rayWorld(ro,rd,maxT,tHit,normal);
     float nearest=maxT;bool hit=ballisticWorld.ray(ro,rd,maxT,nearest,normal);
+    if (infectionOn()) for (int index : infectionDoorColliders) {
+        if (index<0 || index>=(int)colliders.size()) continue;
+        const auto& door=colliders[index];
+        float enter,leave;
+        if (!(door.flags&CF_NO_BULLET) && rayAABB(ro,rd,door,enter,leave) && enter>.001f && enter<nearest) {
+            nearest=enter;
+            normal=enteringNormal(door,ro,rd,enter);
+            hit=true;
+        }
+    }
+    if(mapIndex==christmasMapId()&&christmasMountainRay(ro,rd,nearest,nearest,normal))hit=true;
     float groundT;Vec3 groundNormal;
     if(terrainRayForMap(mapIndex,ro,rd,nearest,groundT,groundNormal)&&groundT<nearest){nearest=groundT;normal=groundNormal;hit=true;}
     float partDistance=nearest;int part=structureRay(ro,rd,nearest,partDistance);
-    if(part>=0){nearest=partDistance;const auto& d=palaceStructureLayout()[part];normal=enteringNormal({d.center-d.size*.5f,d.center+d.size*.5f},ro,rd,nearest);hit=true;}
+    if(part>=0){
+        nearest=partDistance;
+        if(mapIndex==christmasMapId())normal=enteringNormal(christmasStructureLayout()[part].bounds,ro,rd,nearest);
+        else {const auto& d=palaceStructureLayout()[part];normal=enteringNormal({d.center-d.size*.5f,d.center+d.size*.5f},ro,rd,nearest);}
+        hit=true;
+    }
     if(trainEnvironmentRay(ro,rd,nearest,nearest,normal))hit=true;
     float buildT=0;if(coopBuildRay(ro,rd,nearest,buildT)>=0){nearest=buildT;normal=-rd;hit=true;}
     if(hit)tHit=nearest;return hit;
@@ -456,6 +479,7 @@ bool Game::rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int
         if(e.pvpBotId&&pvpOn()) {
             const auto* me=pvpm.find(pvpLocalId());const auto* bot=pvpm.find(e.pvpBotId);
             if(!bot||!bot->alive||(me&&pvpm.sameSide(*me,*bot)&&!pvpm.friendlyFire))continue;
+            if(christmasOn()){const auto* cp=christmas.find(e.pvpBotId);if(!cp||!cp->connected||cp->status!=CHRISTMAS_ALIVE)continue;}
         }
 
         if(e.creature>=0) { float t,m; if(extractionRay(e,ro,rd,best,t,m)) {best=t;bestIdx=i;bestMult=m;} continue; }
@@ -543,6 +567,7 @@ void Game::moveCircle(Vec3& pos, float radius, const Vec3& deltaIn, float height
         float d = axis == 0 ? delta.x : delta.z;
         float oldCoord = coord;
         coord += d;
+        if(mapIndex==christmasMapId()&&christmasMountainBlocked(pos.x,pos.z,pos.y,radius,stepH)){coord=oldCoord;continue;}
         if(terrainWalkBlocked(mapIndex,pos.x,pos.z,pos.y,radius,stepH)){coord=oldCoord;continue;}
         for (int k = 0; k < n; k++) {
             int id = ids[k];
@@ -597,6 +622,7 @@ float Game::groundHeightAt(float x, float z, float radius, float currentY, float
     float limit = currentY + stepH;
     float best = trav.waters.empty() ? 0.0f : trav.sunkenFloorAt(x, z);   // ground plane (sunk to the sea bed under deep water volumes)
     if(terrainEnabledForMap(mapIndex))best=terrainSupportHeight(mapIndex,x,z,radius);
+    if(mapIndex==christmasMapId())best=std::max(best,christmasMountainSupport(x,z,radius));
     int ids[GATHER_CAP];
     int n = gatherItems(colGrid, x - radius, x + radius, z - radius, z + radius, ids, GATHER_CAP);
     const int nb = colGrid.nBoxes;
@@ -761,6 +787,7 @@ int Game::stepSoundAt(const Vec3& feet) const {
 bool Game::circleBlocked(float x, float z, float y, float radius, float height, float stepH) const {
     if(coopBuildBlocked({x,y,z},radius,height,stepH))return true;
     if(dust2Active())return dust2Blocked(x,z,y,height,stepH);
+    if(mapIndex==christmasMapId()&&christmasMountainBlocked(x,z,y,radius,stepH))return true;
     if(terrainWalkBlocked(mapIndex,x,z,y,radius,stepH))return true;
     int ids[GATHER_CAP];
     int n = gatherItems(colGrid, x - radius, x + radius, z - radius, z + radius, ids, GATHER_CAP);

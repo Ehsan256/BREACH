@@ -7,6 +7,8 @@
 #include "level_pool.h"
 #include "level_shipment_source.h"
 #include "level_rocket_riot.h"
+#include "level_knockout.h"
+#include "level_christmas.h"
 #include "classic_dust2.h"
 #include "wooden_palace.h"
 #include "train_layout.h"
@@ -202,6 +204,9 @@ std::vector<MapDef>& registry() {
     { MapDef d;d.id=(int)R.size();trainDefine(d);R.push_back(d); }
     { MapDef d;d.id=(int)R.size();d.build=MapDefAccess::pool;poolFillDef(d);R.push_back(d);pvpRegisterRules(d.id,poolRules(d)); }
     { MapDef d;d.id=(int)R.size();rocketRiotDefine(d);R.push_back(d); }
+    { MapDef d;d.id=(int)R.size();knockoutDefine(d);R.push_back(d); }
+    { MapDef d;d.id=(int)R.size();christmasDefine(d);R.push_back(d); }
+    { MapDef d;d.id=(int)R.size();cookieLandDefine(d);R.push_back(d); }
     { MapDef d;d.id=(int)R.size();d.build=shipmentSourceBuild;shipmentSourceFillDef(d);R.push_back(d);pvpRegisterRules(d.id,shipmentSourceRules(d)); }
     return R;
 }

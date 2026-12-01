@@ -8,12 +8,72 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <string_view>
 
 void pvpNativeProbe(Game& game,float dt) {
+    if (!game.demo || game.shotPath.empty()) return;
+    if (const char* requested = std::getenv("MW4_INFECTION_PROBE")) {
+        auto& g = game;
+        const std::string_view scene = requested;
+        const bool close = scene == "infected-close";
+        if (g.mapIndex != MAP_NIGHT || (!close && scene != "beam" && scene != "fault")) return;
+        const Vec3 survivor(-18.3f,0,-5.0f), patient(-18.45f,0,close ? -7.85f : -10.5f), ally(-25.f,0,-9.f);
+
+        if (g.frameNo == 1) {
+            if (!g.net.host(0,false,g.mapIndex,"SURVIVOR")) return;
+            g.net.setPassword("CAPTURE_" + std::to_string(GetTickCount64()));
+            for (int id : {2,3}) {
+                NetPlayer peer;
+                peer.id = id;
+                peer.name = id == 2 ? "PATIENT ZERO" : "SURVIVOR";
+                peer.lastHeard = netSnapshotAge(0);
+                peer.skin = id-1;
+                g.net.players().push_back(peer);
+            }
+            g.feeds.clear();
+            if (!g.pvpStart(PVP_INFECTION)) return;
+            g.pvpm.infectionStarters = {1,3};
+            g.pvpUpdate(infectionConfig().preparation);
+            g.pvpm.spawnNow(3,{});
+            g.hostilesEnabled = false;
+            g.enemies.clear();
+            g.deployFade = 0;
+            g.flashOn = true;
+            g.player.pitch = close ? .14f : -.045f;
+            g.player.yaw = .025f;
+        }
+        if (!g.infectionOn()) return;
+        g.player.pos = survivor;
+        for (int id : {2,3}) {
+            auto* peer = g.net.findById(id);
+            auto* player = g.pvpm.find(id);
+            if (!peer || !player) continue;
+            const Vec3 pos = id == 2 ? patient : ally;
+            player->pos = pos;
+            peer->x = peer->rx = pos.x;
+            peer->y = peer->ry = pos.y;
+            peer->z = peer->rz = pos.z;
+            peer->yaw = peer->rYaw = PI;
+            peer->pvpLife = peer->ownerLife = player->life;
+            peer->health = player->health;
+            peer->alive = player->alive;
+            peer->lastHeard = netSnapshotAge(0);
+        }
+        // Advance accumulated runtime so the normal update triggers the fault.
+        if (scene == "fault" && g.frameNo == g.shotFrame-25) g.infectionFlashlight.used = 38.f;
+        if (g.frameNo == g.shotFrame-1) {
+            const bool out = g.infectionFlashlight.outage > 0 && g.infectionFlashlightIntensity() == 0;
+            const bool valid = g.pvpm.infection.phase == INFECTION_ACTIVE && g.pvpm.infection.first == 2 && g.flashOn &&
+                g.worldBlackoutBlend() == 1.f && (scene == "fault" ? out : g.infectionFlashlightIntensity() > 1);
+            logLine("[infectionnative] %s %s blackout=%.2f beam=%.2f fault=%.2f",valid?"PASS":"FAIL",requested,
+                g.worldBlackoutBlend(),g.infectionFlashlightIntensity(),g.infectionFlashlight.outage);
+        }
+        return;
+    }
     static Game* owner=nullptr;
     if(owner&&owner!=&game)return;
     const char* request=std::getenv("MW4_PVP_PROBE");
-    if(!request||!*request||!game.demo||game.shotPath.empty())return;
+    if(!request||!*request)return;
     if(std::string(request).rfind("dshk-",0)==0) {
         owner=&game;static bool placed=false,reported=false;static Vec3 observer;static float observerYaw=0,observerPitch=0;
         const std::string scene=request;

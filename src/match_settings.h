@@ -11,6 +11,8 @@ namespace matchset {
 constexpr int PLAYERS_MIN = 2, PLAYERS_MAX = 16, PLAYERS_DEFAULT = 8;   // humans + bots in an offline match
 constexpr int BOT_ID_BASE = 20;                                          // PvP player ids 20.. belong to offline bots (pvp_bots.cpp)
 
+constexpr int STAMINA_NONE = 0, STAMINA_DEFAULT = 100, STAMINA_INFINITE = 101;
+
 enum TeamPick { PICK_A = 0, PICK_B = 1, PICK_RANDOM = 2 };
 enum Skill { SKILL_EASY = 0, SKILL_NORMAL, SKILL_HARD, SKILL_EXPERT, SKILL_COUNT };
 extern const char* const SKILL_NAMES[SKILL_COUNT];
@@ -21,13 +23,23 @@ struct Config {
     int  freezeSeconds = -1;      // -1 = the map / mode default (Search & Destroy freeze phase)
     bool friendlyFire = false;
     bool infiniteAmmo = false;
+    bool evolutionDogs = false; // host choice before deploy: tracker dogs replace recon drones
     bool evolutionChaos = false;  // opt-in Evolution events; locked after deploy, retained by rematch
     int evolutionGunsPerRotation = 20; // host lobby choice: 20, 30 or 40; two rotations, then katana
+    int infectionPreset = 0;
+    int infectionRespawns = 20;   // host choice: respawns each zombie gets per round (0..20)
+    bool infectionRescue = false;
+    int christmasStageSelection = -1; // All three stages or a single Christmas stage.
     bool infiniteWarmup = false;  // the match never ends (no clock, no score limit) so players can practise
     bool autoBalance = false;     // keeps both teams within one player of each other by steering / moving bots
     bool allowTeamSwitch = true;
     bool cheats = false;
     bool godMode = false;         // only effective while cheats are on
+    int  stamina = STAMINA_DEFAULT; // host rule: STAMINA_NONE (no sprint/slide/dash), 1..100 = percent of normal capacity, STAMINA_INFINITE
+    // multiplier applied to every stamina drain / cost / regen: 0 = free (infinite), 1 = normal, 100 = a 1% tank
+    float staminaScale() const { return stamina >= STAMINA_INFINITE ? 0.f : stamina <= 0 ? 1.f : 100.f / (float)stamina; }
+    bool staminaNone() const { return stamina <= STAMINA_NONE; }
+    bool staminaInfinite() const { return stamina >= STAMINA_INFINITE; }
     void clamp();
     bool godActive() const { return cheats && godMode; }
     bool operator==(const Config& o) const;

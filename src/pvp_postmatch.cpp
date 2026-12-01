@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hud_layout.h"
 #include "mapdef.h"
 #include <algorithm>
 #include <cmath>
@@ -9,6 +10,7 @@ namespace {
 bool available(int map,int mode,int current) {
     if(map<0||map>=mapDefCount())return false;
     if(mode==PVP_HUNT)return huntMapFor(map)!=nullptr;
+    if (mode == PVP_INFECTION) return infectionMapSupported(map);
     const auto* rules=pvpRulesForMap(map);
     return (map==current||!mapDef(map).hidden)&&((rules&&rules->supports(mode))||(!rules&&map==current&&(mode==PVP_TDM||mode==PVP_FFA||mode==PVP_EVOLUTION||mode==PVP_KNIVES)));
 }
@@ -52,7 +54,7 @@ bool Game::pvpPostRequest(int id,int epoch,int request,int action,int value) {
     auto row=std::find_if(lobby.p.begin(),lobby.p.end(),[&](const auto& p){return p.id==id;});
     if(row==lobby.p.end()||(net.active()&&!net.findById(id)))return false;
     if(action<0||action>2||(action==0&&(value<0||value>1))||(action==1&&(value<0||value>=(int)lobby.maps.size()))||
-       (action==2&&(!pvpm.teamMode()||huntOn()||value<0||value>1)))return false;
+       (action==2&&(!pvpm.teamMode()||huntOn()||infectionOn()||value<0||value>1)))return false;
     auto old=std::find_if(post.requests.begin(),post.requests.end(),[&](const auto& pair){return pair.first==id;});
     if(old!=post.requests.end()){if(request<=old->second)return false;old->second=request;}
     else post.requests.push_back({id,request});
@@ -75,8 +77,8 @@ void Game::pvpPostAction(int action,int value) {
 
 bool Game::pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& roster) {
     if(!available(map,mode,mapIndex))return false;
-    pvpStop();
     if(!net.applyPvpRematch(map,roster))return false;
+    pvpStop();
     if(!net.active())for(const auto& row:roster)if(row.id==pvpLocalId())net.setPreferredTeam(row.team);
     pvpSel=mode;mapIndex=(MapId)map;gameMode=MODE_PRACTICE;hostilesEnabled=false;
     if(hwnd)showLoading(mapDisplayName(map));
@@ -86,7 +88,7 @@ bool Game::pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& 
     if(operatorCanUseWeapon(startWeapon,g_set.skin))curWeapon=startWeapon;
     progSpawnApply();
     if(!pvpStart(mode))return false;
-    if((!net.active()||net.isHost())&&!demo)startPvpBots();
+    if((!net.active()||net.isHost())&&!demo&&!christmasOn())startPvpBots();
     net.evModeIn.clear();clearGameplayInput();
     deployFade=.65f;captureMouse(!demo&&!serverEnabled());
     lobbyHostSync();
@@ -96,6 +98,74 @@ bool Game::pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& 
         net.sendPvp(launch.str(),true);
     }
     return true;
+}
+
+bool Game::canScheduleMatchChange(int map,int mode) const {
+    return mode>=0&&mode<PVP_COUNT&&available(map,mode,mapIndex)&&!netMapError(map);
+}
+
+bool Game::scheduleMatchChange(int map,int mode,int seconds) {
+    if(!net.active()||!net.isHost()||!pvpOn()||pvpm.over||matchChange.active()||
+       !canScheduleMatchChange(map,mode)||(map==mapIndex&&mode==pvpm.mode))return false;
+    matchChange.map=map;
+    matchChange.mode=mode;
+    matchChange.remaining=float(clampInt(seconds,5,30));
+    matchChange.sync=0;
+    return true;
+}
+
+bool Game::updateMatchChange(float dt) {
+    if(!net.active())return false;
+    if(matchChange.active())matchChange.remaining=std::max(0.f,matchChange.remaining-dt);
+    if(net.isHost()) {
+        if(!matchChange.active())return false;
+        if(matchChange.remaining<=0) {
+            if(canScheduleMatchChange(matchChange.map,matchChange.mode)&&
+               pvpLaunchRematch(matchChange.map,matchChange.mode,{}))return true;
+            matchChange.map=matchChange.mode=-1;
+            net.sendPvp("PCG "+std::to_string(pvpm.epoch)+" "+std::to_string(++matchChange.sequence)+" -1 -1 0",true);
+            msNotice("UNABLE TO START THE SELECTED MATCH",false);
+            return false;
+        }
+        const bool first=matchChange.sync==0;
+        matchChange.sync-=dt;
+        if(matchChange.sync<=0) {
+            matchChange.sync=.25f;
+            std::ostringstream out;
+            out<<"PCG "<<pvpm.epoch<<' '<<++matchChange.sequence<<' '<<matchChange.map<<' '
+               <<matchChange.mode<<' '<<int(std::ceil(matchChange.remaining*1000));
+            net.sendPvp(out.str(),first);
+        }
+    } else {
+        for(const auto& line:net.evPvp) {
+            if(line.rfind("PCG ",0)!=0)continue;
+            std::istringstream in(line.substr(4));
+            int epoch,sequence,map,mode,ms;
+            std::string extra;
+            if(!(in>>epoch>>sequence>>map>>mode>>ms)||(in>>extra)||epoch!=pvpm.epoch||
+               sequence<=matchChange.sequence)continue;
+            const bool cancelled=map==-1&&mode==-1&&ms==0;
+            if(!cancelled&&(ms<1||ms>30000||mode<0||mode>=PVP_COUNT||!available(map,mode,mapIndex)))continue;
+            matchChange.map=map;
+            matchChange.mode=mode;
+            matchChange.sequence=sequence;
+            matchChange.remaining=ms*.001f;
+        }
+    }
+    return false;
+}
+
+void Game::drawMatchChange() {
+    if(!net.active()||!pvpOn()||!matchChange.active()||state==ST_MENU)return;
+    const float ui=hudLayout(float(width),float(height)).ui;
+    std::string label=std::string(PVP_MODE_NAMES[matchChange.mode])+" / "+mapDisplayName(matchChange.map);
+    const int seconds=int(std::ceil(matchChange.remaining));
+    label+=seconds>0?" IN "+std::to_string(seconds)+"S":" / STARTING";
+    const float scale=hudFit(.52f*ui,fontSmall.measure(label,.52f*ui),width*.85f);
+    const float w=fontSmall.measure(label,scale)+28*ui;
+    const float y=pauseMenuOpen()?height-40*ui:height*.19f;
+    hud.rect((width-w)*.5f,y,w,30*ui,{.02f,.04f,.05f,.93f});
+    hud.centered(fontSmall,width*.5f,y+6*ui,scale,{1.f,.83f,.52f,1.f},label);
 }
 
 bool Game::pvpPostReceiveLaunch() {
@@ -126,10 +196,11 @@ bool Game::pvpPostReceiveLaunch() {
 }
 
 void Game::pvpPostUpdate(float dt) {
-    if(!pvpOn()||!pvpm.over)return;
+    if(!pvpOn()||!pvpm.over||matchChange.active())return;
     const bool authority=!net.active()||net.isHost();
     if(!pvpPost.open) {
         pvpPost.open=true;pvpPost.epoch=pvpm.epoch;
+        infectionNextMode = infectionNextMap = -1;
         captureMouse(false);clearGameplayInput();aiming=false;adsLatch=false;adsT=scopeFade=0;wpnMenuOpen=false;upg.open=false;
         if(authority) {
             auto& lobby=pvpPost.lobby;
@@ -175,6 +246,18 @@ void Game::pvpPostUpdate(float dt) {
     }
 }
 
+void Game::infectionCycleResultMode() {
+    for (int i = 0; i < PVP_COUNT; ++i) {
+        infectionNextMode = (infectionNextMode < 0 ? 0 : (infectionNextMode+1)%PVP_COUNT);
+        if (infectionNextMode == PVP_INFECTION) continue;
+        for (int n = 0; n < mapDefCount(); ++n) {
+            const int map = (mapIndex+n)%mapDefCount();
+            if (canScheduleMatchChange(map, infectionNextMode)) { infectionNextMap = map; return; }
+        }
+    }
+    infectionNextMode = infectionNextMap = -1;
+}
+
 void Game::pvpPostInput() {
     if(evoReplaySkip())return;
     if(!pvpPost.open||!pvpm.over||pvpPost.age<.4f||(trainOn()&&trainRt.resultAge<3.2f)||
@@ -186,11 +269,19 @@ void Game::pvpPostInput() {
     if(pressed[VK_ESCAPE]){pvpStop();net.leave();netChoice=0;netAutoDeploy=false;state=ST_MENU;menuGo(0);captureMouse(false);return;}
     const auto l=pvpPostLayout(width,height);POINT pt{};GetCursorPos(&pt);if(hwnd)ScreenToClient(hwnd,&pt);
     const auto inside=[&](float x,float y,float w,float h){return clicked&&pt.x>=x&&pt.x<x+w&&pt.y>=y&&pt.y<y+h;};
+    if (infectionOn() && net.isHost()) {
+        if (pressed['M'] || inside(l.x+20*l.ui,l.teamY+20*l.ui,395*l.ui,32*l.ui)) infectionCycleResultMode();
+        if (infectionNextMode >= 0 && (pressed['G'] || inside(l.x+425*l.ui,l.teamY+20*l.ui,145*l.ui,32*l.ui))) {
+            const auto roster = pvpPost.lobby.p;
+            pvpLaunchRematch(infectionNextMap, infectionNextMode, roster);
+            return;
+        }
+    }
     const auto* me=localEntry(pvpPost,pvpLocalId());
     if(pressed[VK_RETURN]||inside(l.x+20*l.ui,l.readyY,l.w-40*l.ui,43*l.ui))pvpPostAction(0,me&&!me->ready?1:0);
     if(huntResultActive())return; // Brief battlefield stage keeps ready/leave usable, but hides vote controls.
     for(int i=0;i<(int)pvpPost.lobby.maps.size();i++)if(pressed['1'+i]||pressed[VK_NUMPAD1+i]||inside(l.x+(20+i*370)*l.ui,l.voteY+24*l.ui,360*l.ui,69*l.ui))pvpPostAction(1,i);
-    if(pvpm.teamMode())for(int team=0;team<2;team++)if(pressed[team?'R':'B']||inside(l.x+(20+team*180)*l.ui,l.teamY+20*l.ui,170*l.ui,32*l.ui))pvpPostAction(2,team);
+    if(pvpm.teamMode()&&!infectionOn())for(int team=0;team<2;team++)if(pressed[team?'R':'B']||inside(l.x+(20+team*180)*l.ui,l.teamY+20*l.ui,170*l.ui,32*l.ui))pvpPostAction(2,team);
     const int pages=std::max(1,((int)pvpm.summary().rows.size()+l.rows-1)/l.rows);
     if(pressed[VK_NEXT]||pressed[VK_RIGHT])pvpPost.page=(pvpPost.page+1)%pages;
     if(pressed[VK_PRIOR]||pressed[VK_LEFT])pvpPost.page=(pvpPost.page+pages-1)%pages;

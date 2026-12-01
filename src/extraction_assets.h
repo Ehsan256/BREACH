@@ -8,6 +8,8 @@ struct Shader;
 // cached pose is submitted to the shadow and colour passes each frame.
 bool extractionDrawImported(const Enemy& e, float time, Shader& shader, bool shadowPass);
 void extractionDestroyAssets();
+// Called during Infection map loading, before either imported form enters view.
+void extractionPrepareInfectionAssets();
 // CPU-only paths for asset validation and deterministic animation tests. Output
 // vertices are local to the creature (before Enemy::scale and world transform).
 bool extractionSampleImported(const Enemy& e, float time, std::vector<Vertex>& vertices,

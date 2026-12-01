@@ -38,10 +38,13 @@ bool deferredAirKey(const std::string& line,DeferredAirKey& key) {
 }
 
 // Client requests share the authenticated throwable transport; snapshots are host-owned.
+int Net::reliablePendingMax() const {
+    int pending=0;for(const auto& peer:m_rel)pending=std::max(pending,peer.tx.pending());return pending;
+}
 void Net::sendThrowable(const std::string& line,bool reliable,int recipient) {
     if(!active() || line.size()>700)return;
     if(!isHost()) {
-        if(line.compare(0,3,"TR ")==0||line.compare(0,3,"GR ")==0||line.compare(0,3,"WR ")==0||line.compare(0,3,"DR ")==0)sendRel(m_hostAddr,line);
+        if(line.compare(0,3,"TR ")==0||line.compare(0,3,"GR ")==0||line.compare(0,3,"WR ")==0||line.compare(0,3,"DR ")==0||line.compare(0,3,"CR ")==0||line.compare(0,3,"CQ ")==0)sendRel(m_hostAddr,line);
         else if(line.compare(0,3,"AR ")==0||line.compare(0,3,"QR ")==0){if(reliable)sendRel(m_hostAddr,line);else sendTo(m_hostAddr,line);}
         return;
     }
@@ -75,7 +78,7 @@ static std::string throwLine(const char* op,int epoch,const Grenade& g,bool dud=
         g.pos.x,g.pos.y,g.pos.z,g.vel.x,g.vel.y,g.vel.z,g.fuse,g.radius,g.dmg,g.selfDmg,(int)dud,g.airLife,g.sourceWeapon);
     return b;
 }
-static bool readThrow(const std::string& line,int& epoch,Grenade& g,int& dud,bool riot) {
+static bool readThrow(const std::string& line,int& epoch,Grenade& g,int& dud,float arenaRadius) {
     int impact=0;
     const int fields=sscanf(line.c_str()+3,"%d %d %d %d %d %d %d %d %f %f %f %f %f %f %f %f %f %f %d %d %d",
        &epoch,&g.throwId,&g.throwOwner,&g.owner,&g.type,&impact,&g.throwSeq,&g.requestId,
@@ -84,7 +87,7 @@ static bool readThrow(const std::string& line,int& epoch,Grenade& g,int& dud,boo
     g.impact=impact!=0;g.rocket=impact==2;g.origin=g.pos;g.armDist=g.rocket?0:(g.impact?weaponLauncherProfile(grenadeWeaponId(g)).armDistance:0);
     if(g.rocket&&length2(g.vel)>1e-4f)g.heading=normalize(g.vel);
     return std::isfinite(g.pos.x+g.pos.y+g.pos.z+g.vel.x+g.vel.y+g.vel.z+g.fuse+g.radius+g.dmg+g.selfDmg)
-        && length(g.pos)<100000 && length(g.vel)<120 && g.type>=0 && g.type<GT_COUNT && g.type!=GT_DECOY && g.type!=GT_DRONE && g.type!=GT_GUNSHIP && g.type!=GT_ANTIAIR && g.type!=GT_SENTRY && g.type!=GT_DSHK && g.airLife>=0 && g.airLife<=10000000 && g.radius>0 && g.radius<=(g.rocket?(riot?RIOT_BLAST_RADIUS*2:20.f):10.f) && g.dmg>=0 && g.dmg<=1.e10f;
+        && length(g.pos)<100000 && length(g.vel)<120 && g.type>=0 && g.type<GT_COUNT && g.type!=GT_DECOY && g.type!=GT_DRONE && g.type!=GT_GUNSHIP && g.type!=GT_ANTIAIR && g.type!=GT_SENTRY && g.type!=GT_DSHK && g.airLife>=0 && g.airLife<=10000000 && g.radius>0 && g.radius<=(g.rocket?(arenaRadius>0?arenaRadius:20.f):10.f) && g.dmg>=0 && g.dmg<=1.e10f;
 }
 void Game::throwReset() {
     static int epoch=0;
@@ -101,12 +104,12 @@ void Game::throwReset() {
     remoteAnimations.clear();remoteGeneration=net.generation;
 }
 void Game::throwSubmit(Grenade& g) {
-    if(!net.active()){if(!g.throwOwner&&!(rocketRiotOn()&&g.owner))g.throwOwner=pvpOn()?pvpLocalId():1;if(g.type==GT_AIR||rocketRiotOn())g.throwId=throwNext++;return;}
+    if(!net.active()){if(!g.throwOwner&&!(rocketArenaOn()&&g.owner))g.throwOwner=pvpOn()?pvpLocalId():1;if(g.type==GT_AIR||rocketArenaOn())g.throwId=throwNext++;return;}
     if(net.isHost()) {
         if(!throwEpoch)throwReset();
         // Only host-created Evolution bots may retain a non-human owner here.
         // Remote TR requests are authenticated and overwritten in throwPump.
-        const bool botRound=(pvpEvolutionOn()||rocketRiotOn())&&!g.owner&&pvpBotWeapons.count(g.throwOwner)&&pvpm.find(g.throwOwner);
+        const bool botRound=(pvpEvolutionOn()||rocketArenaOn())&&!g.owner&&pvpBotWeapons.count(g.throwOwner)&&pvpm.find(g.throwOwner);
         if(!botRound){g.throwOwner=g.owner?0:net.myId();g.throwTeam=net.myTeam();}
         g.throwId=throwNext++;g.throwSeq=1;
         net.sendThrowable("TY "+std::to_string(throwEpoch));
@@ -128,7 +131,7 @@ void Game::throwPresent(const Grenade& source,bool dud,float smokeAge) {
     if(g.type==GT_SMOKE && !smokes.empty())smokes.back().age=smokeAge;
 }
 void Game::throwDetonate(Grenade& g,bool dud) {
-    if(rocketRiotOn()) {
+    if(rocketArenaOn()) {
         if(!g.alive)return;
         g.alive=false;
         if(net.active()&&!net.isHost())return;
@@ -166,6 +169,7 @@ void Game::throwDetonate(Grenade& g,bool dud) {
             if(d<radius&&lineOfSight(g.pos+Vec3(0,.18f,0),exposed))
                 pvpDamage(owner,p.id,base*(1-d/radius),false,g.pos,g.impact?grenadeWeaponId(g):PVP_FRAG_WEAPON);
         }
+        evoDogsBlast(g.pos,radius,base,g.impact?grenadeWeaponId(g):PVP_FRAG_WEAPON,owner);
         structureBlast(g.pos,g.radius,g.dmg*(g.impact?1.f:PVP_FRAG_DAMAGE_MULTIPLIER),owner,g.impact?grenadeWeaponId(g):-2);
         sentryBlast(g.pos,g.radius,g.dmg*(g.impact?1.f:PVP_FRAG_DAMAGE_MULTIPLIER),owner);
         return;
@@ -220,6 +224,7 @@ void Game::throwDetonate(Grenade& g,bool dud) {
             else net.blastHit(g.throwOwner,p.id,damage*(1-d/radius),g.pos.x,g.pos.z,g.throwTeam,g.impact?grenadeWeaponId(g):-2);
         }
     }
+    evoDogsBlast(g.pos,radius,damage,g.impact?grenadeWeaponId(g):PVP_FRAG_WEAPON,g.throwOwner);
     structureBlast(g.pos,g.radius,g.dmg*((pvpOn()&&!g.impact&&!g.owner)?PVP_FRAG_DAMAGE_MULTIPLIER:1.f),g.throwOwner,g.impact?grenadeWeaponId(g):-2);
     sentryBlast(g.pos,g.radius,g.dmg*((pvpOn()&&!g.impact&&!g.owner)?PVP_FRAG_DAMAGE_MULTIPLIER:1.f),g.owner?-1:g.throwOwner);
 }
@@ -282,6 +287,7 @@ void Game::throwPump() {
     };
     for(auto& ev:net.evThrowable) {
         const std::string& s=ev.line;int epoch=0,id=0;
+        if(s.compare(0,3,"CR ")==0||s.compare(0,3,"CD ")==0||s.compare(0,3,"CB ")==0||s.compare(0,3,"CQ ")==0){christmasStructureRead(ev.sender,s);continue;}
         if(s.rfind("RI ",0)==0){if(!rocketRiotRead(ev.sender,s))deferRiot(ev);continue;}
         if(s.rfind("RCV ",0)==0){riotCoverRead(ev.sender,s);continue;}
         if(s.compare(0,3,"RK ")==0){rpgRead(ev.sender,s);continue;}
@@ -313,18 +319,19 @@ void Game::throwPump() {
             }
             continue;
         }
-        Grenade g;int dud=0;if(!readThrow(s,epoch,g,dud,rocketRiotOn()))continue;
+        Grenade g;int dud=0;if(!readThrow(s,epoch,g,dud,rocketArenaOn()?(knockoutOn()?KNOCKOUT_RPG_RADIUS:RIOT_BLAST_RADIUS)*2:0))continue;
         if(net.isHost()) {
             NetPlayer* p=net.findById(ev.sender);
             auto reject=[&](){std::string answer="TJ "+std::to_string(throwEpoch)+" "+std::to_string(g.requestId);if(g.type==GT_AIR){auto spent=air.spentLife.find(ev.sender);int remaining=spent!=air.spentLife.end()&&spent->second>=airLife(ev.sender)?0:1;answer+=" "+std::to_string(g.airLife)+" "+std::to_string(remaining);}net.sendThrowable(answer,true,ev.sender);};
             if(!p || !p->alive || (gunshipOperator(ev.sender)||antiAirOperator(ev.sender)) || (gameMode==MODE_EXTRACTION&&!extractionActive(p->id)) || epoch!=throwEpoch){reject();continue;}
             if(g.requestId<=throwRequests[ev.sender])continue;
             throwRequests[ev.sender]=g.requestId;
-            if(rocketRiotOn()) {
+            if(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire(ev.sender)||!g.impact||g.type!=GT_FRAG)){reject();continue;}
+            if(rocketArenaOn()) {
                 const auto* shooter=pvpm.find(p->id);
                 const Vec3 eye(p->x,p->y+1.6f,p->z);const float speed=length(g.vel);
                 const auto config=rocketRiotRocketConfig();
-                if(!shooter||!shooter->alive||pvpm.over||g.requestId<1||g.requestId>10000000||g.airLife!=shooter->life||p->weapon!=RIOT_WEAPON||!g.impact||!g.rocket||g.type!=GT_FRAG||speed<config.launchSpeed-12||speed>config.launchSpeed+12||length(g.pos-eye)>2.4f||!lineOfSight(eye,g.pos)){reject();continue;}
+                if(!shooter||!shooter->alive||pvpm.over||(knockoutOn()&&knockoutWaiting())||g.requestId<1||g.requestId>10000000||g.airLife!=shooter->life||p->weapon!=RIOT_WEAPON||!g.impact||!g.rocket||g.type!=GT_FRAG||speed<config.launchSpeed-12||speed>config.launchSpeed+12||length(g.pos-eye)>2.4f||!lineOfSight(eye,g.pos)){reject();continue;}
             }
             if(worldWarOn()&&(g.impact||(g.type!=GT_FRAG&&g.type!=GT_SMOKE&&g.type!=GT_AIR))){reject();continue;}
             if(pvpEvolutionOn()) {
@@ -362,19 +369,19 @@ void Game::throwPump() {
             if(g.type!=GT_FRAG)g.dmg=g.selfDmg=0;
             if(g.type==GT_AIR)g.fuse=grenadeFuse(GT_AIR);
             if(g.rocket) {   // RPG: every blast number comes from the host's rpg.cfg, the request only chooses the aim
-                const rpg::Config rc=rocketRiotOn()?rocketRiotRocketConfig():rpg::config();
+                const rpg::Config rc=rocketArenaOn()?rocketRiotRocketConfig():rpg::config();
                 g.radius=rc.radius;g.selfDmg=rc.damage;g.dmg=rc.enemyDamage*(gameMode==MODE_EXTRACTION?1.f:gunDamageMul());
                 g.armDist=rc.armDistance;g.origin=g.pos;g.rocketAge=0;g.restT=-1;
                 float sp=length(g.vel);if(sp>rc.launchSpeed+12)g.vel=g.vel*((rc.launchSpeed+12)/sp);
                 if(sp>1e-3f)g.heading=normalize(g.vel);
-                rpgs.shotRate[ev.sender]=rocketRiotOn()?std::max(.10f,rocketRiotFireInterval()-(rocketRiotEventActive(RIOT_EVENT_INSTANT_RELOAD)?.02f:.08f)):rc.reloadTime*.7f;
+                rpgs.shotRate[ev.sender]=rocketArenaOn()?std::max(.10f,rocketRiotFireInterval()-(rocketRiotEventActive(RIOT_EVENT_INSTANT_RELOAD)?.02f:.08f)):rc.reloadTime*.7f;
             }
             if(g.impact&&isArsenalLauncher(g.sourceWeapon))launcherFireRate[{ev.sender,g.sourceWeapon}]=60.f/(WEAPONS[g.sourceWeapon].rpm*upgEffect(upg.table[ev.sender].lvl[g.sourceWeapon],2).rpm)*.90f;
-            if(rocketRiotOn()){
+            if(rocketArenaOn()){
                 g.radius=rocketRiotBlastRadius();g.dmg=RIOT_ENEMY_DAMAGE;g.selfDmg=RIOT_SELF_DAMAGE;g.armDist=0;g.origin=g.pos;g.fuse=4;
                 pvpm.noteFire(g.throwOwner,false,false);
             }
-            throwRate[ev.sender]=rocketRiotOn()?std::max(.10f,rocketRiotFireInterval()-(rocketRiotEventActive(RIOT_EVENT_INSTANT_RELOAD)?.02f:.08f)):.2f;grenadesList.push_back(g);net.sendThrowable(throwLine("TS",throwEpoch,g));
+            throwRate[ev.sender]=rocketArenaOn()?std::max(.10f,rocketRiotFireInterval()-(rocketRiotEventActive(RIOT_EVENT_INSTANT_RELOAD)?.02f:.08f)):.2f;grenadesList.push_back(g);net.sendThrowable(throwLine("TS",throwEpoch,g));
         } else {
             if(epoch!=throwEpoch || g.throwId<=0)continue;
             if(s.compare(0,3,"TD ")==0) {

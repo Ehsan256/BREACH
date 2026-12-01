@@ -32,7 +32,7 @@ struct EvoReplayClip {
 };
 struct EvoReplayState {
     int epoch=0,event=0,finishedEvent=0;
-    bool sawLive=false,ready=false,started=false,ended=false,impactSound=false;
+    bool sawLive=false,ready=false,started=false,ended=false;
     bool collecting=false,hasEnd=false;
     float nextSample=0,age=0,playhead=0,wait=0,sendClock=0,nextSync=0;
     int sendIndex=0,expected=0;

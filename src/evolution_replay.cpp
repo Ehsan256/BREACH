@@ -8,6 +8,20 @@
 #include <sstream>
 
 namespace {
+constexpr float aftermathSpeed=.8f;
+constexpr float cutTimes[]={0.f,.21f,.43f,.69f};
+constexpr float cutDuration=.25f;
+
+float aftermathTime(const EvoReplayClip& clip,float playhead) {
+    return (playhead-clip.impact)/aftermathSpeed;
+}
+
+int replayCutAt(float time) {
+    for(int i=3;i>=0;--i)if(time>=cutTimes[i])
+        return time<cutTimes[i]+cutDuration?i:-1;
+    return -1;
+}
+
 bool finite(float f,float limit=20000.f){return std::isfinite(f)&&std::fabs(f)<=limit;}
 float angle(float a,float b,float u){return a+std::remainder(b-a,2*PI)*u;}
 std::string hexName(const std::string& name){
@@ -192,8 +206,8 @@ bool evoReplayReceive(EvoReplayState& s,const char* line,int epoch){
         s.clip=std::move(c);s.ready=true;s.collecting=false;startQueuedReplay(s,epoch);
     }return true;
 }
-float evoReplayDuration(const EvoReplayClip& c){return std::max(0.f,c.impact-.45f)+std::min(c.impact,.45f)/.28f+1.4f;}
-float evoReplayTime(const EvoReplayClip& c,float age){const float slow=std::max(0.f,c.impact-.45f),impactAge=slow+std::min(c.impact,.45f)/.28f;return age<=slow?age:age<=impactAge?slow+(age-slow)*.28f:c.impact+(age-impactAge)*.8f;}
+float evoReplayDuration(const EvoReplayClip& c){return std::max(0.f,c.impact-.45f)+std::min(c.impact,.45f)/.28f+1.85f;}
+float evoReplayTime(const EvoReplayClip& c,float age){const float slow=std::max(0.f,c.impact-.45f),impactAge=slow+std::min(c.impact,.45f)/.28f;return age<=slow?age:age<=impactAge?slow+(age-slow)*.28f:c.impact+(age-impactAge)*aftermathSpeed;}
 bool evoReplaySampleAt(const EvoReplayClip& c,float t,std::array<EvoReplayPose,2>& out){
     if(c.frames.empty())return false;
     const auto& last=c.frames.back();
@@ -236,7 +250,7 @@ void Game::evoReplayOnKill(int killer,int victim,int weapon,int event){
     c.frames.push_back({terminal.time,{{*kp,*vp}}});while(c.frames.size()>EVO_REPLAY_FRAMES)c.frames.erase(c.frames.begin());
     float origin=c.frames.front().time;for(auto& f:c.frames)f.time-=origin;c.impact=c.frames.back().time;
     auto wire=evoReplayEncode(c);if(wire.empty()){unavailable();return;}
-    evoReplay.epoch=pvpm.epoch;evoReplay.sawLive=true;evoReplay.event=event;evoReplay.clip=std::move(c);evoReplay.ready=true;evoReplay.started=false;evoReplay.ended=false;evoReplay.impactSound=false;
+    evoReplay.epoch=pvpm.epoch;evoReplay.sawLive=true;evoReplay.event=event;evoReplay.clip=std::move(c);evoReplay.ready=true;evoReplay.started=false;evoReplay.ended=false;
     evoReplay.outbound=std::move(wire);evoReplay.sendIndex=0;evoReplay.sendClock=.05f;evoReplay.wait=evoReplay.age=0;evoReplay.history.clear();
 }
 bool Game::evoReplayRead(const char* line){
@@ -281,6 +295,7 @@ void Game::evoReplayUpdate(float dt){
     // Only the local presentation clock advances. Health, score and the match
     // clock are never rewound; spectators may skip without affecting anyone.
     const auto previous=r.display;
+    const float beforeCut=r.age>0?aftermathTime(r.clip,r.playhead):-1.f;
     r.age+=dt;r.playhead=evoReplayTime(r.clip,r.age);
     if(!evoReplaySampleAt(r.clip,r.playhead,r.display)){r.ended=true;return;}
     if(r.age>dt+.001f&&r.playhead<r.clip.impact)for(int n=0;n<2;n++){
@@ -293,16 +308,22 @@ void Game::evoReplayUpdate(float dt){
         if((now.weaponPose.flags&WP_MELEE)&&!(was.weaponPose.flags&WP_MELEE))audio.play(SND_KNIFE,.38f,pan,slow?.7f:.9f);
         if(now.speed>.25f&&(int)std::floor(now.phase/PI)>(int)std::floor(was.phase/PI))audio.play(SND_ENEMY_STEP,.16f,pan,slow?.7f:.92f);
     }
+    const float cutTime=aftermathTime(r.clip,r.playhead);
     const auto& a=r.display[0];const auto& b=r.display[1];
     Vec3 focus=lerp(a.pos,b.pos,.55f)+Vec3(0,1.15f,0),axis=normalize(b.pos-a.pos);axis.y=0;if(length(axis)<.1f)axis={-std::sin(a.yaw),0,-std::cos(a.yaw)};axis=normalize(axis);
     Vec3 side=normalize(cross(axis,Vec3(0,1,0)));
-    const float orbit=.16f*std::sin(r.age*.55f);float best=-1;Vec3 chosen=focus+Vec3(0,.8f,0);
+    const float push=smoothstepf(0,.6f,cutTime);
+    const float orbit=.16f*std::sin(r.age*.55f)+.54f*push;
+    float best=-1;Vec3 chosen=focus+Vec3(0,.8f,0);
     // Select the clearer shoulder, then shorten ALL candidate rays before cover.
     // Near-plane clearance prevents a camera sitting inside a wall at knife range.
     for(int candidate=0;candidate<4;candidate++){
-        const float sign=candidate%2?1.f:-1.f;Vec3 offset=candidate<2?side*(sign*3.6f)+axis*(-1.8f+orbit)+Vec3(0,.9f,0):axis*(sign*3.5f)+side*.6f+Vec3(0,1.6f,0);
+        const float sign=candidate%2?1.f:-1.f;
+        Vec3 offset=candidate<2?side*(sign*(3.6f-.5f*push))+axis*(-1.8f+orbit)+Vec3(0,.9f-.22f*push,0):axis*(sign*3.5f)+side*.6f+Vec3(0,1.6f,0);
         float distance=length(offset),hit=distance;Vec3 normal,dir=offset/distance;if(rayWorld(focus,dir,distance,hit,normal))distance=std::max(.12f,hit-.35f);
-        Vec3 at=focus+dir*distance;float score=distance;
+        Vec3 at=focus+dir*distance;
+        // Prefer a side-on view of both actors during the cuts when clear.
+        float score=distance+(candidate<2?1.3f*push:0.f);
         for(const auto& actor:r.display){Vec3 d=actor.pos+Vec3(0,1.2f,0)-at;float len=length(d),t=len;Vec3 nn;if(len>.01f&&rayWorld(at,d/len,len-.2f,t,nn))score-=3.f;}
         if(score>best){best=score;chosen=at;}
     }
@@ -310,7 +331,11 @@ void Game::evoReplayUpdate(float dt){
     Vec3 cameraRay=chosen-focus;float cameraDistance=length(cameraRay),cameraHit=cameraDistance;Vec3 cameraNormal;
     if(cameraDistance>.001f&&rayWorld(focus,cameraRay/cameraDistance,cameraDistance,cameraHit,cameraNormal))chosen=focus+cameraRay/cameraDistance*std::max(.12f,cameraHit-.35f);
     r.camera=chosen;r.forward=normalize(focus-chosen);
-    if(!r.impactSound&&r.playhead>=r.clip.impact){r.impactSound=true;audio.play(SND_KNIFE,.64f,0,.65f);audio.play(SND_KILL,.55f,0,.78f);}
+    for(int i=0;i<4;++i)if(beforeCut<cutTimes[i]&&cutTime>=cutTimes[i]) {
+        constexpr float pitches[]={.75f,1.14f,.98f,.59f};
+        audio.play(SND_KNIFE,i==3?.79f:.58f,i%2?.23f:-.23f,pitches[i]);
+        if(i==3)audio.play(SND_KILL,.55f,0,.78f);
+    }
     if(r.age>=evoReplayDuration(r.clip)){r.ended=true;r.finishedEvent=r.event;evolutionVictoryT=0;}
 }
 bool Game::evoReplaySkip(){
@@ -323,6 +348,19 @@ void Game::evoReplayDrawActors(bool shadow){
     if(shadow)shadowShader.use();else {sceneShader.use();sceneShader.setMat4("uVP",sceneFrame.vp);sceneShader.set1f("uDetail",0.f);sceneShader.set1f("uEmissive",0.f);sceneShader.set1i("uUseRough",0);}
     for(const auto& p:evoReplay.display){
         Enemy e=poseEnemy(p);EnemyLook look=enemyLookFor(0,e.seed);applySkinLook(look,p.skin);
+        const float time=aftermathTime(evoReplay.clip,evoReplay.playhead);
+        if(time>=0) {
+            if(p.id==evoReplay.clip.killer) {
+                e.operatorWeapon=4;
+                e.presentation.flags=0;
+                e.animSpd=0;
+                e.replayCut=replayCutAt(time);
+                if(e.replayCut>=0)e.presentation.actionU=int(1000*clampf((time-cutTimes[e.replayCut])/cutDuration,0,1));
+            } else {
+                // Hold the impact pose briefly, then let the final cut resolve the fall.
+                e.deathTime=std::max(.04f,(time-cutTimes[3])*.94f);
+            }
+        }
         enemyEmitParts(e,evoReplay.playhead,false,[&](const Mat4& model,int id){
             if(shadow){
                 if(id==ENEMY_FLASH_ID)return;shadowShader.setMat4("uModel",model);
@@ -341,9 +379,56 @@ void Game::evoReplayDrawActors(bool shadow){
     }
     if(!shadow){sceneShader.set1i("uOperatorSurface",0);sceneShader.set1i("uUseTex",0);sceneShader.set1i("uUseNormal",0);sceneShader.set1f("uHeat",0);}
 }
+void Game::evoReplayDrawCuts(float bars) {
+    const auto& r=evoReplay;
+    const float time=aftermathTime(r.clip,r.playhead);
+    if(time<0||time>1.30f)return;
+    const Vec3 impact=lerp(r.display[0].pos,r.display[1].pos,.62f)+Vec3(0,1.24f,0);
+    const Vec4 screen=sceneFrame.vp*Vec4(impact,1);
+    const float cx=screen.w>.05f?width*clampf(.5f+.5f*screen.x/screen.w,.26f,.74f):width*.5f;
+    const float cy=screen.w>.05f?height*clampf(.5f-.5f*screen.y/screen.w,.33f,.67f):height*.5f;
+    const float radius=std::min(width*.37f,height*.56f);
+    const float strength=clampf(g_set.fxScale,0.f,1.f);
+    const float angles[]={-.41f,.59f,-1.07f,-.07f};
+    const Vec3 colors[]={{1.f,.16f,.31f},{.60f,.47f,1.f},{1.f,.20f,.43f},{1.f,.59f,.34f}};
+    for(int i=0;i<4;++i) {
+        const float age=time-cutTimes[i];
+        if(age<=0||age>.60f)continue;
+        const float alpha=1-smoothstepf(.22f,.60f,age);
+        const float reach=smoothstepf(0,.15f,age);
+        const float span=radius*(i==3?1.f:.78f);
+        const float dx=std::cos(angles[i]),dy=std::sin(angles[i]),sign=i%2?-1.f:1.f;
+        auto point=[&](float u) {
+            const float t=2*u-1;
+            const float along=t*span*sign,curve=(1-t*t)*span*.24f*sign;
+            return Vec2(cx+along*dx-curve*dy,clampf(cy+along*dy+curve*dx,bars+3,height-bars-3));
+        };
+        Vec2 previous=point(0);
+        for(int step=1;step<=24;++step) {
+            const float u=std::min(reach,step/24.f);
+            const Vec2 next=point(u);
+            const float taper=.17f+.83f*std::sin(PI*u);
+            const float stroke=std::max(1.f,taper*radius*(i==3?.024f:.015f));
+            hud.line(previous.x,previous.y,next.x,next.y,stroke*2.9f,{colors[i],alpha*.27f*strength});
+            hud.line(previous.x,previous.y,next.x,next.y,stroke*1.5f,{colors[i],alpha*.85f});
+            hud.line(previous.x,previous.y,next.x,next.y,stroke*.55f,{1.f,.96f,.91f,alpha});
+            previous=next;
+            if(u>=reach)break;
+        }
+        if(i==3&&strength>0)for(int spark=0;spark<16;++spark) {
+            const float a=spark*2.39996f,d=radius*(.12f+age*(1.35f+.15f*(spark%4)));
+            const float sx=std::cos(a),sy=std::sin(a);
+            const float y=cy+sy*d,tipY=cy+sy*(d+radius*.09f);
+            if(y>bars&&y<height-bars&&tipY>bars&&tipY<height-bars)
+                hud.line(cx+sx*d,y,cx+sx*(d+radius*.09f),tipY,1.4f,{1,.66f,.43f,alpha*.88f*strength});
+        }
+    }
+}
+
 void Game::evoReplayDrawHud(){
     const auto& r=evoReplay;const float ui=std::max(.65f,std::min(width/1600.f,height/900.f)),cx=width*.5f;
     const bool playing=r.ready&&r.started;const float bars=height*.115f;
+    if(playing)evoReplayDrawCuts(bars);
     hud.rect(0,0,(float)width,bars,{.005f,.008f,.015f,.97f});hud.rect(0,height-bars,(float)width,bars,{.005f,.008f,.015f,.97f});
     hud.rect(0,bars-3*ui,(float)width,3*ui,{.85f,.07f,.13f,1});
     const std::string title=playing?"FINAL CUT  /  MATCH-WINNING KATANA":"FINAL CUT  /  RECEIVING REPLAY";
@@ -355,9 +440,7 @@ void Game::evoReplayDrawHud(){
         const float progress=clampf(r.age/evoReplayDuration(r.clip),0,1);hud.rect(width*.18f,height-15*ui,width*.64f,3*ui,{.16f,.2f,.25f,1});hud.rect(width*.18f,height-15*ui,width*.64f*progress,3*ui,{1,.18f,.24f,1});
         const bool slow=r.playhead>=std::max(0.f,r.clip.impact-.45f)&&r.playhead<r.clip.impact;
         if(slow)hud.text(fontSmall,28*ui,bars+18*ui,.75f*ui,{1,.65f,.62f,1},"0.28x   FINAL STRIKE");
-        if(r.playhead>=r.clip.impact){
-            const float flash=clampf(1-(r.playhead-r.clip.impact)/.22f,0,1);
-            if(flash>0){hud.rect(0,bars,(float)width,height-2*bars,{.8f,.015f,.035f,.12f*flash});for(int i=0;i<3;i++)hud.line(cx-105*ui+i*24*ui,height*.58f+26*ui,cx+65*ui+i*24*ui,height*.58f-26*ui,(4-i)*ui,{1,.14f,.2f,flash});}
+        if(aftermathTime(r.clip,r.playhead)>.99f){
             hud.centered(fontBig,cx,height*.72f,.64f*ui,{1,.24f,.3f,1},"EVOLUTION COMPLETE");
         }
     }else hud.centered(fontSmall,cx,height-bars+25*ui,.75f*ui,{.8f,.84f,.9f,1},"PREPARING THE WINNING MOMENT  /  SPACE TO SKIP");

@@ -20,8 +20,8 @@ struct Asset {
     bool attempted=false,valid=false; std::vector<Vec2> uv;
     std::vector<uint32_t> indices; std::vector<Clip> clips;std::vector<float> restHeight;
 };
-Asset assets[3];
-const char* assetNames[]={"horror","thin","crawler"};
+Asset assets[4];
+const char* assetNames[]={"horror","thin","crawler","screamer"};
 struct Reader {
     const std::vector<uint8_t>& data; size_t at=0; bool ok=true;
     bool bytes(void* p,size_t n) { if(!ok||n>data.size()-at){ok=false;return false;} std::memcpy(p,data.data()+at,n);at+=n;return true; }
@@ -61,9 +61,9 @@ bool parse(const std::vector<uint8_t>& bytes,Asset& result,std::string* error) {
     a.valid=a.attempted=true;result=std::move(a);return true;
 }
 int assetIndex(int k){return k==XC_STALKER||k==XC_LURKER?2:k==XC_SIREN||k==XC_HUNTER||k==XC_CHOIR?1:0;}
-Asset* load(int k) {
+Asset* load(int k,bool screamForm=false) {
     if(k<0||k>=XC_COUNT)return nullptr;
-    int id=assetIndex(k);Asset& a=assets[id];if(a.attempted)return a.valid?&a:nullptr;a.attempted=true;
+    int id=screamForm?3:assetIndex(k);Asset& a=assets[id];if(a.attempted)return a.valid?&a:nullptr;a.attempted=true;
     std::string path=std::string("assets/extraction/creatures/")+assetNames[id]+".bwm";
     std::ifstream f(path,std::ios::binary|std::ios::ate);if(!f){f.clear();f.open("../"+path,std::ios::binary|std::ios::ate);}
     if(!f){logLine("[creature] Missing authored mesh %s",path.c_str());return nullptr;}
@@ -199,11 +199,13 @@ TextureSet& material(int k) {
 }
 struct Instance {Mesh mesh;std::vector<Vertex> vertices,secondary,deathStart,cancelStart;float time=-1e30f,lastSeen=-1e30f,cancelTime=-1e30f;int kind=-1,lastAttack=0;bool dead=false;};
 std::map<uint64_t,Instance> instances;
-uint64_t key(const Enemy& e){uint32_t seed=0;std::memcpy(&seed,&e.seed,4);return (uint64_t(uint32_t(e.netId))<<32)|(seed^uint32_t(e.creature*0x45d9f3b));}
+uint64_t key(const Enemy& e){uint32_t seed=0;std::memcpy(&seed,&e.seed,4);return (uint64_t(uint32_t(e.netId))<<32)|(seed^uint32_t(e.creature*0x45d9f3b)^(e.screamForm?0x70000000u:0));}
 }
 
+void extractionPrepareInfectionAssets(){for(int kind:{XC_SPITTER,XC_BRUTE,XC_SIREN}){load(kind);material(kind);}load(XC_SIREN,true);}
+
 bool extractionValidateAssetBytes(const std::vector<uint8_t>& bytes,std::string* error){Asset a;return parse(bytes,a,error);}
-bool extractionSampleImported(const Enemy& e,float time,std::vector<Vertex>& vertices,std::vector<uint32_t>* indices){Asset* a=load(e.creature);if(!a)return false;if(indices)*indices=a->indices;thread_local std::vector<Vertex> secondary;return evaluate(e,time,*a,vertices,secondary);}
+bool extractionSampleImported(const Enemy& e,float time,std::vector<Vertex>& vertices,std::vector<uint32_t>* indices){Asset* a=load(e.creature,e.screamForm);if(!a)return false;if(indices)*indices=a->indices;thread_local std::vector<Vertex> secondary;return evaluate(e,time,*a,vertices,secondary);}
 Vec3 extractionAttackMouth(const Enemy& e){
     auto pose=deformSocket(e,socketFrame(assetIndex(e.creature),"spit",.60f));
     return (Mat4::translation(e.pos)*Mat4::rotationY(e.yaw)*Mat4::scaling(Vec3(e.scale))).transformPoint(pose.mouth);
@@ -225,7 +227,7 @@ bool extractionAttackHitCenters(const Enemy& e,Vec3& body,Vec3& head) {
     return true;
 }
 bool extractionDrawImported(const Enemy& e,float time,Shader& shader,bool shadowPass) {
-    Asset* a=load(e.creature);if(!a||!glGenVertexArrays)return false;
+    Asset* a=load(e.creature,e.screamForm);if(!a||!glGenVertexArrays)return false;
     // A bounded instance cache keeps CPU skinning and the VBO upload at one per
     // visible actor per frame, shared by shadow and main scene submissions.
     uint64_t id=key(e);if(instances.size()>128)for(auto it=instances.begin();it!=instances.end();){if(time-it->second.lastSeen>2||time<it->second.lastSeen){it->second.mesh.destroy();it=instances.erase(it);}else ++it;}

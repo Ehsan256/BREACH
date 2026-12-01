@@ -874,10 +874,12 @@ void Game::drawScoreboard() {
     struct Row { std::string name; int team = 0; bool local = false, alive = true, juggernaut=false; int kills = 0, deaths = 0, hs = -1, acc = -1, score = -1, ping = -1, assists=0, bonus=0, held=0; };
     std::vector<Row> rows;
     int myAcc = accuracyPct();
+    const bool siegeScores=christmasOn()&&christmas.stage==CHRISTMAS_SIEGE;
     if (pvpOn()) {
         for(const auto& p:pvpm.pl)if(p.present){
             Row r;r.name=p.name;r.team=p.team;r.local=p.id==pvpLocalId();r.alive=p.alive;
             r.kills=p.kills;r.deaths=p.deaths;r.score=p.score;r.hs=p.headshots;r.assists=p.teamwork.assists+p.teamwork.recon;r.bonus=p.teamwork.bonus;
+            if(siegeScores)if(const auto* cookie=christmas.find(p.id))r.kills=cookie->siegeKills;
             r.acc=p.shots>0?clampInt((int)std::lround(100.f*p.hits/p.shots),0,100):-1;
             if(const auto* peer=net.findById(p.id)){r.name="L"+std::to_string(peer->level)+" "+p.name;r.ping=peer->local&&net.isHost()?0:peer->ping;}
             r.juggernaut=juggernautOn()&&p.id==pvpm.juggernautId;r.held=p.objective;
@@ -906,7 +908,7 @@ void Game::drawScoreboard() {
         r.kills = kills; r.deaths = h.stats.deaths; r.hs = headshots; r.acc = myAcc; r.score = score;
         rows.push_back(r);
     }
-    bool team = pvpOn()?pvpm.teamMode():net.active()&&!net.coop();
+    bool team = pvpOn()?(pvpm.teamMode()||siegeScores):net.active()&&!net.coop();
     bool showPing = net.active();
 
     float panelW = std::min(W * 0.88f, 940.0f * ui);
@@ -949,13 +951,15 @@ void Game::drawScoreboard() {
         else if(gameMode==MODE_EXTRACTION)right="CHAPTER "+numS(ex.stage+1)+"   TIME "+clockS(ex.elapsed);
         else if (gameMode == MODE_PRACTICE || !hostilesEnabled) right = "TIME " + clockS(gameTime - h.runT0);
         else if (gameMode == MODE_DEATHMATCH) right = "TARGET " + numS(kills) + "/" + numS(killGoal) + "   TIME " + clockS(gameTime - h.runT0);
+        if(siegeScores)right="COOKIES "+numS(christmas.siegeCookieKills)+"/"+numS(christmas.cookieGoal())+
+            "   SANTA "+numS(christmas.siegeSantaKills)+"/"+numS(christmas.santaGoal())+"   "+clockS(christmas.phaseLeft);
         R(px + panelW - 22.0f * ui, py + 16.0f * ui, 0.50f * ui, H_ACCENT, right);
     }
     float hy = py + headH - 34.0f * ui;
     float hs = 0.44f * ui;
     L(cName, hy, hs, H_DIM, "PLAYER");
-    if (team) L(cTeam, hy, hs, H_DIM, "TEAM");
-    R(cK, hy, hs, H_DIM, "KILLS");
+    if (team) L(cTeam, hy, hs, H_DIM, siegeScores?"ROLE":"TEAM");
+    R(cK, hy, hs, H_DIM, siegeScores?"SIEGE KILLS":"KILLS");
     R(cD, hy, hs, H_DIM, "DEATHS");
     R(cHS, hy, hs, H_DIM, juggernautOn()?"HOLD SEC":pvpOn()&&!pvpEvolutionOn()?"ASSISTS":"HS");
     R(cAcc, hy, hs, H_DIM, "ACC");
@@ -971,7 +975,7 @@ void Game::drawScoreboard() {
         std::string nm = r.name + (r.local ? " (YOU)" : "") + (r.juggernaut?" [JUGGERNAUT]":"") + (r.alive ? "" : "  X");
         const float nameScale=juggernautOn()?hudFit(s,fontSmall.measure(nm,s),cK-cName-54*ui):s;
         L(cName, y, nameScale, c, nm);
-        if (team) L(cTeam, y, s, c, pvpTeamName(r.team,pvpm.mode));
+        if (team) L(cTeam, y, s, c, siegeScores?(r.team==1?"SANTA":"COOKIE"):pvpTeamName(r.team,pvpm.mode));
         R(cK, y, s, c, numS(r.kills));
         R(cD, y, s, c, numS(r.deaths));
         R(cHS, y, s, c, juggernautOn()?numS(r.held):pvpOn()&&!pvpEvolutionOn()?numS(r.assists):(r.hs >= 0 ? numS(r.hs) : "-"));
@@ -987,7 +991,7 @@ void Game::drawScoreboard() {
         char b[160];
         snprintf(b, sizeof(b), "SHOTS %d   HITS %d   BEST STREAK %d   BEST COMBO %d   DAMAGE TAKEN %d   HOSTILES ALIVE %d",
                  h.stats.shotsFired, h.stats.shotsHit, h.stats.bestStreak, h.stats.bestCombo, (int)h.stats.damageTaken, aliveEnemies());
-        if(rocketRiotOn())snprintf(b,sizeof(b),"MOST KILLS IN FIVE MINUTES WINS   /   SHARED ARENA EVENTS   /   TIES ENTER SUDDEN DEATH");else if(juggernautOn())snprintf(b,sizeof(b),"+1 POINT PER SECOND AS JUGGERNAUT / +25 FOR DEFEATING THE JUGGERNAUT / HIGHEST SCORE WINS");
+        if(knockoutOn())snprintf(b,sizeof(b),"GOAL +5 / ENEMY KILL +1 / FIVE MINUTES / TIED TEAMS ENTER SUDDEN DEATH");else if(rocketRiotOn())snprintf(b,sizeof(b),"MOST KILLS IN FIVE MINUTES WINS   /   SHARED ARENA EVENTS   /   TIES ENTER SUDDEN DEATH");else if(juggernautOn())snprintf(b,sizeof(b),"+1 POINT PER SECOND AS JUGGERNAUT / +25 FOR DEFEATING THE JUGGERNAUT / HIGHEST SCORE WINS");
         else if(pvpOn()&&!pvpEvolutionOn()) {
             const auto* me=pvpm.find(pvpLocalId());
             if(me)snprintf(b,sizeof(b),"SUPPORT +%d   DAMAGE ASSISTS %d   RECON ASSISTS %d   REVENGE %d   SAVIOR %d",me->teamwork.bonus,me->teamwork.assists,me->teamwork.recon,me->teamwork.revenge,me->teamwork.savior);
@@ -1102,10 +1106,11 @@ static void drawPvpElimination(HUD& hud,const Font& big,const Font& small,const 
 }
 
 void Game::pvpDrawHud() {
+    if (infectionOn()) { infectionHud(); return; }
     if (!pvpm.active || huntOn()) return;
     if(juggernautOn()&&(wpnMenuOpen||gadgetPickOpen||upg.open))return;
     pvpEvolutionHud();
-    evoRivalryDrawHud();evolutionChaosDrawHud();evoDecoyDrawHud();
+    evoRivalryDrawHud();evolutionChaosDrawHud();evoDecoyDrawHud();evoDogsHud();
     float W = (float)width, H = (float)height, cx = W * 0.5f;
     float ui = hudUi(W, H);
     std::vector<HfxText> small;
@@ -1114,7 +1119,7 @@ void Game::pvpDrawHud() {
     float y0 = HL[HE_STATUS].y;
     int limit = pvpEvolutionOn()?pvpm.evolutionStageCount():pvpm.rules ? pvpm.rules->scoreLimit[pvpm.mode] : 0;
     const PvpPlayer* local = pvpm.find(pvpLocalId());
-    if(!trainOn()){
+    if(!trainOn()&&!knockoutOn()){
     const float stripWidth=340*ui,stripX=cx-stripWidth*.5f;
     hud.rect(stripX,y0,stripWidth,42*ui,Vec4(.015f,.025f,.035f,.79f));
     hud.rect(cx-43*ui,y0+5*ui,1*ui,30*ui,Vec4(.55f,.65f,.72f,.18f));
@@ -1170,12 +1175,12 @@ void Game::pvpDrawHud() {
         hud.rect(rx,ry,3*ui,rh,accent);
         if(respawn.status==PVP_RESPAWN_COUNTDOWN) {
             C(cx-105*ui,ry+14*ui,.90f*ui,accent,numS(respawn.seconds));
-            C(cx+24*ui,ry+14*ui,.42f*ui,H_WHITE,(juggernautOn()||rocketRiotOn())?"AUTO RESPAWN IN":"RESPAWN READY IN");
+            C(cx+24*ui,ry+14*ui,.42f*ui,H_WHITE,(juggernautOn()||rocketArenaOn())?"AUTO RESPAWN IN":"RESPAWN READY IN");
             C(cx+24*ui,ry+38*ui,.32f*ui,H_DIM,deathLoadoutAllowed()?"L  EDIT LOADOUT    /    Y  GADGETS":"MODE ASSIGNED WEAPONS");
             hud.rect(rx+18*ui,ry+65*ui,rw-36*ui,3*ui,Vec4(.35f,.38f,.40f,.45f));
             hud.rect(rx+18*ui,ry+65*ui,(rw-36*ui)*respawn.progress,3*ui,accent);
         } else {
-            const char* title=respawn.status==PVP_RESPAWN_ROUND?"NEXT ROUND":rocketRiotOn()?"REJOINING THE RIOT":juggernautOn()?"REJOINING THE RELAY":local&&local->respawnRequested?"RESPAWN REQUESTED":padAvailable()?"A TO RESPAWN":"SPACE TO RESPAWN";
+            const char* title=respawn.status==PVP_RESPAWN_ROUND?"NEXT ROUND":knockoutOn()?"RETURNING TO THE STADIUM":rocketRiotOn()?"REJOINING THE RIOT":juggernautOn()?"REJOINING THE RELAY":local&&local->respawnRequested?"RESPAWN REQUESTED":padAvailable()?"A TO RESPAWN":"SPACE TO RESPAWN";
             C(cx,ry+13*ui,.57f*ui,accent,title);
             C(cx,ry+44*ui,.32f*ui,H_DIM,respawn.status==PVP_RESPAWN_ROUND?"WAITING FOR THE NEXT ROUND":deathLoadoutAllowed()?"L  EDIT LOADOUT    /    Y  GADGETS":"MODE ASSIGNED WEAPONS");
         }

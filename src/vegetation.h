@@ -16,7 +16,7 @@ struct VegetationFrame {
     const float* pointColors=nullptr;
     int pointCount=0;
     Vec3 spotPosition,spotDirection;
-    float spotIntensity=0;
+    float spotIntensity=0,spotRange=0;
 };
 void vegetationBeginMap(bool desert,bool port=false);
 bool vegetationUseInstances();
