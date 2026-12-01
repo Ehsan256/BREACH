@@ -167,13 +167,8 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
         row(M_ROUND, K_CHOICE, g.msRoundBased() ? "ROUND DURATION" : "MATCH DURATION", rd, editable && timed, editable ? "THIS MODE HAS NO TIME LIMIT" : lockWhy, d.roundSeconds != a.roundSeconds);
         if((g.pvpOn()?g.pvpm.mode:g.pvpSel)!=PVP_EVOLUTION)row(M_FREEZE, K_CHOICE, "FREEZE TIME", d.freezeSeconds < 0 ? "MAP DEFAULT" : std::to_string(d.freezeSeconds) + " S", editable && g.msRoundBased(), editable ? "ONLY MODES WITH A ROUND FREEZE (SEARCH & DESTROY)" : lockWhy, d.freezeSeconds != a.freezeSeconds);
         row(M_FF, K_TOGGLE, "FRIENDLY FIRE", onoff(d.friendlyFire), editable && pvp && (g.pvpOn()?g.pvpm.teamMode():!pvpIndividualMode(g.pvpSel)), editable ? "TEAM MODES ONLY" : lockWhy, d.friendlyFire != a.friendlyFire, false, d.friendlyFire);
-        row(M_AMMO, K_TOGGLE, "INFINITE AMMO", onoff(d.infiniteAmmo), editable, lockWhy, d.infiniteAmmo != a.infiniteAmmo, false, d.infiniteAmmo);
-        if ((g.pvpOn()?g.pvpm.mode:g.pvpSel) == PVP_INFECTION)
-            row(M_INFECTION_PRESET,K_CHOICE,"INFECTION BALANCE",infectionPresetName(d.infectionPreset),editable,
-                "APPLIES NEXT ROUND",d.infectionPreset != a.infectionPreset);
-        if ((g.pvpOn()?g.pvpm.mode:g.pvpSel) == PVP_INFECTION)
-            row(M_INFECTION_RESCUE,K_TOGGLE,"RESCUE ENDING",onoff(d.infectionRescue),editable,
-                "APPLIES NEXT ROUND",d.infectionRescue != a.infectionRescue,false,d.infectionRescue);
+        const bool infection=(g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_INFECTION;
+        row(M_AMMO, K_TOGGLE, infection?"UNLIMITED RESERVES":"INFINITE AMMO", infection?"ALWAYS ON / RELOAD REQUIRED":onoff(d.infiniteAmmo), editable&&!infection, infection?"FIXED IN INFECTION":lockWhy, !infection&&d.infiniteAmmo != a.infiniteAmmo, false, infection||d.infiniteAmmo);
         if ((g.pvpOn()?g.pvpm.mode:g.pvpSel) == PVP_CHRISTMAS)
             row(M_CHRISTMAS_STAGES,K_CHOICE,"CHRISTMAS STAGES",christmasStageSelectionName(d.christmasStageSelection),editable,
                 "APPLIES ON RESTART",d.christmasStageSelection != a.christmasStageSelection);

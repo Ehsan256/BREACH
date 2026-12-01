@@ -28,6 +28,8 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
     auto* p = pvpm.find(id);
     const auto* peer = net.findById(id);
     if (!p || !peer || !p->connected || p->life != life) return false;
+    if (action=='F' || action=='N') return infectionUseGear(id,life,action,a);
+    if (action=='D') return false; // Human equipment is exclusively flares and emergency vision.
     if (action!='B' && action!='D' && action!='F' && action!='H')
         return infectionWorldAction(id,life,action,a,b,c);
     if (!p->alive || pvpm.infection.phase != INFECTION_ACTIVE) return false;
@@ -44,27 +46,6 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
         for (auto& ally : pvpm.pl) if (ally.present && ally.connected && ally.alive && ally.team == INFECTION_SURVIVOR &&
             (ally.id == id || (length2(ally.pos-feet) < 25 && lineOfSight(feet+Vec3(0,1,0),ally.pos+Vec3(0,1,0))))) ++ally.infection.ammoGrants;
         pvpm.infectionAward(*p,30);
-    } else if (action == 'D' || action == 'F') {
-        auto& field = p->infection;
-        if (action == 'D' ? field.bottleAt > 0 : field.device == INFECTION_DEVICE_FLARE) return false;
-        const float yaw = id == pvpLocalId() ? player.yaw : peer->yaw;
-        const Vec3 forward(-std::sin(yaw),0,-std::cos(yaw));
-        const Vec3 origin = feet + Vec3(0,1.05f,0);
-        float hit = 0;
-        Vec3 normal;
-        const float reach = rayBallistic(origin,forward,config.bottleRange,hit,normal) ?
-            std::max(.0f,hit-.22f) : config.bottleRange;
-        if (reach < .4f) return false;
-        Vec3 target = origin + forward*reach;
-        target.y = groundHeightAt(target.x,target.z,.07f,feet.y,.45f)+.11f;
-        if (action == 'D') {
-            field.bottlePos = target;
-            field.bottleAt = pvpm.t + .22f + .018f*reach;
-        } else {
-            field.device = INFECTION_DEVICE_FLARE;
-            field.devicePos = target;
-            field.deviceUntil = pvpm.t + config.flareDuration;
-        }
     } else if (action == 'H') {
         auto& field = p->infection;
         if (field.device == INFECTION_DEVICE_FLARE && pvpm.t < field.deviceUntil) return false;
@@ -79,6 +60,7 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
 
 void Game::infectionFieldInput() {
     infectionWorldInput();
+    infectionGearInput();
     if (!infectionOn() || !infectionCanFight() || state != ST_PLAY ||
         wpnMenuOpen || showScores) return;
     const auto* local = pvpm.find(pvpLocalId());
@@ -89,8 +71,6 @@ void Game::infectionFieldInput() {
         if (actPressed(ACT_GRENADE)) action = 'H';
         else if (pressed['E'] && pvpm.infection.first==local->id && !infectionField.spoilUsed) action='X';
     } else if (pressed['E'] && infectionNearbyBreaker(player.pos) >= 0 && pvpm.t >= pvpm.infection.breakerReady) action = 'B';
-    else if (actPressed(ACT_GRENADE) && local->infection.bottleAt <= 0) action = 'D';
-    else if (actPressed(ACT_GRENADE_TYPE) && local->infection.device != INFECTION_DEVICE_FLARE) action = 'F';
     if (!action) return;
     if (net.isHost()) infectionFieldAction(local->id,pvpm.epoch,local->life,action);
     else net.sendModeInput("MI IF "+std::to_string(pvpm.epoch)+" "+std::to_string(local->life)+" "+action);
@@ -138,6 +118,13 @@ void Game::infectionFieldAudio() {
     if (!active) return;
     infectionWorldAudio();
     const Vec3 eye = cameraPos(), right = cameraRight();
+    for(const auto& p:pvpm.pl)for(int i=0;i<p.infection.flaresUsed;++i) {
+        const auto& f=p.infection.flares[i];const int key=-1-p.id*4-i;
+        if(infectionHeardDevices[key]==f.born || pvpm.t<f.born+f.flight)continue;
+        infectionHeardDevices[key]=f.born;
+        if(pvpm.t<f.born+f.flight+1 && length2(eye-f.end)<22.f*22.f)
+            audio.playAt(SND_ENERGY,f.end,eye,right,.3f,1.4f,lineOfSight(eye,f.end)?0.f:.5f);
+    }
     if (audio.ready() && state == ST_PLAY && player.health > 35 && !infectionInfected(pvpLocalId()) &&
         gameTime >= infectionNextHeartbeat) {
         float nearest = 8.f;

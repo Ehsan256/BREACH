@@ -145,6 +145,8 @@ void Game::infectionWorldStop() {
     infectionDoorMap=-1;
     infectionDoorColliders={{-1,-1}};
     infectionField={};
+    infectionGearEpoch=-1;infectionGear=infectionGearRequest=0;infectionGearPredict=infectionVisionHeard=0;
+    vm.handling.context.device=0;
     infectionTransfer={};
     infectionActionReady.clear();
     infectionDoorHitReady.clear();
@@ -368,15 +370,7 @@ bool Game::infectionWorldAction(int id,int life,char action,int a,int b,int c) {
             pvpSyncT=0;
             return true;
         }
-        const auto& config=infectionConfig();
-        if (!field.rescueEnabled || field.rescueAt>0 || round.last!=id || pvpm.timeLeft>config.rescueWindow ||
-            pvpm.timeLeft<config.rescueWait+config.rescueBoard+1 || field.rescueSite<0) return false;
-        int count;
-        const auto* routes=infectionRoutes(mapIndex,count);
-        if (!direct(routes[field.rescueSite].approach[1],2.8f)) return false;
-        field.rescueAt=pvpm.t+config.rescueWait;
-        infectionWorldNoise(NOISE_RESCUE,routes[field.rescueSite].approach[1]);
-        return true;
+        return false; // No rescue-ending interaction in Infection.
     }
     if (action=='M') {
         if (a<=infectionTransferRequests[id] || a>10000) return false;
@@ -479,26 +473,7 @@ void Game::infectionWorldUpdate() {
                 field.blood.push_back({pos,pvpm.t+5});
             }
         }
-        if (field.rescueEnabled && field.rescueSite<0 && pvpm.timeLeft<=config.rescueWindow) {
-            int count;
-            infectionRoutes(mapIndex,count);
-            if (count>=3) field.rescueSite=2+(pvpm.epoch%(count-2));
-        }
-        if (field.rescueAt>0) {
-            int count;
-            const auto* routes=infectionRoutes(mapIndex,count);
-            const auto* p=pvpm.find(round.last);
-            const Vec3 site=routes[field.rescueSite].approach[1];
-            const Vec3 pos=p && p->id==pvpLocalId()?player.pos:p ? p->pos : Vec3();
-            const bool boarding=p && liveSurvivor(*p) && pvpm.t>=field.rescueAt &&
-                nearPoint(pos,site,1.35f) && lineOfSight(pos+Vec3(0,1,0),site+Vec3(0,.7f,0));
-            if (!boarding) field.boardingSince=0;
-            else if (field.boardingSince<=0) field.boardingSince=pvpm.t;
-            else if (pvpm.t-field.boardingSince>=config.rescueBoard) {
-                pvpm.infection.outcome=INFECTION_OUTCOME_RESCUED;
-                pvpm.infectionFinish(INFECTION_SURVIVOR);
-            }
-        }
+
     }
     if (field.publishAt>pvpm.t && pvpSyncT>0) return;
     field.publishAt=pvpm.t+.18f;

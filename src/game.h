@@ -1214,9 +1214,18 @@ private:
     bool infectionChooseClass(int id,int epoch,int life,int kind);
     bool infectionLaunchSpit(int id,int epoch,int life,int request);
     void infectionDrawSpit();
+    bool infectionNightVisionActive() const;
+    bool infectionUseGear(int id,int life,char action,int request);
+    void infectionGearInput();
+    void infectionGearHud();
+    void infectionPreparePortraits();
+    GLuint infectionPortraits[3]{};
+    int infectionGear = 0, infectionGearRequest = 0, infectionGearEpoch = -1;
+    float infectionGearPredict = 0, infectionVisionHeard = 0;
     int infectionPreference=0,infectionClassEpoch=0,infectionSpitRequest=0;
     float infectionClassRetry=0,infectionSpitPredict=0;
     bool infectionApplyingPoison=false;
+    friend int runInfectionLoadoutTests(Game&);
     friend int runInfectionExpansionTests(Game&);
     friend int runInfectionExpansionNetTests(Game&);
     friend void infectionNativeProbe(Game&,float);

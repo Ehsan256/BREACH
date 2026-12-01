@@ -637,10 +637,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     if (!p || !rules || (mode == PVP_INFECTION && over)) return out;
     if (mode == PVP_INFECTION && infection.phase == INFECTION_ACTIVE && p->team == INFECTION_INFECTED &&
         !p->alive && p->respawnAt < 0) {
-        if (over || p->life != 0 || infection.tickets == 0) return out;
-        --infection.tickets;
-        ++infection.ticketsUsed;
-        if (infection.tickets == 0) infection.reservesSpentAt = infection.elapsed;
+        if (over || p->life != 0) return out;
         p->respawnAt = t;
     }
     std::vector<Vec3> enemies, friends;
@@ -1079,7 +1076,7 @@ bool Game::pvpStart(int mode) {
     }
     if (infectionOn()) {
         infectionPlaceSupplies();
-        infectionField.rescueEnabled = matchApplied.infectionRescue;
+        infectionField.rescueEnabled = false; // Infection ends only at conversion or the deadline.
     }
     pvpSyncT = 0;
     logLine("pvp: %s on %s (limit %d, time %.0fs)", PVP_MODE_NAMES[mode], mapDisplayName((int)mapIndex), mode==PVP_EVOLUTION?pvpm.evolutionStageCount():r->scoreLimit[mode], r->timeLimit[mode]);
@@ -1282,7 +1279,7 @@ void Game::pvpUpdate(float dt) {
                 if(!pvpm.over)pvpm.setStats(p.id, p.shots, p.hits, p.headshots);
                 if(q->life==0&&!pvpm.over&&!huntOn()&&!christmasOn()) {
                     if (infectionOn() && q->team == INFECTION_INFECTED &&
-                        (q->respawnAt >= 0 || pvpm.infection.tickets == 0)) continue;
+                        q->respawnAt >= 0) continue;
                     const auto rs=pvpm.spawnNow(p.id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
                     p.pvpLife=q->life;p.alive=q->alive;p.health=q->health;
                     if (infectionOn()) net.applyPvpTeam(p.id, q->team);
