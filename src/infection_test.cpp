@@ -256,11 +256,20 @@ int runInfectionTests(Game& game) {
         p.infection.devicePos = {-8,1,19};
     }
     PvpSnapshot crowdedWire;
-    const auto maxWire = pvpEncodeState(crowded.snapshot());
+    auto tacticalSnapshot=crowded.snapshot();
+    // Live transport assigns a positive epoch before it can fragment a state.
+    tacticalSnapshot.epoch=1;tacticalSnapshot.seq=1;
+    const auto maxWire = pvpEncodeState(tacticalSnapshot);
     const auto tacticalPackets=netPvpPackets(maxWire);
+    NetPvpAssembly tacticalAssembly;std::string tacticalReassembled;
+    bool tacticalComplete=false;
+    if(tacticalPackets.size()>1)for(auto it=tacticalPackets.rbegin();it!=tacticalPackets.rend();++it)
+        tacticalComplete|=tacticalAssembly.push(it->c_str(),1,tacticalReassembled);
+    else {tacticalComplete=!tacticalPackets.empty();tacticalReassembled=maxWire;}
     check("an eight-player snapshot with tactical positions fits bounded UDP packets",
         !tacticalPackets.empty() && std::all_of(tacticalPackets.begin(),tacticalPackets.end(),[](const auto& p){return p.size()<1000;}) &&
-        pvpDecodeState(maxWire.c_str(),crowdedWire) && crowdedWire.pl.size()==8 &&
+        tacticalComplete && tacticalReassembled==maxWire &&
+        pvpDecodeState(tacticalReassembled.c_str(),crowdedWire) && crowdedWire.pl.size()==8 &&
         crowdedWire.infection.respawnLimit==5 && crowdedWire.pl.back().infection.deviceUntil>crowded.t);
 
     PvpMatch events;

@@ -172,7 +172,7 @@ bool Game::infectionBraced() const {
 
 bool Game::infectionListening() const {
     return infectionOn() && infectionInfected(pvpLocalId()) && state==ST_PLAY &&
-        mouseDown[1] && (infectionLocalClass().creature!=XC_SPITTER || keys[VK_SHIFT]) &&
+        mouseDown[1] &&
         player.onGround && length2(player.vel)<.45f && meleeTimer<=0 && !mouseDown[0];
 }
 
