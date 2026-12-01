@@ -386,6 +386,7 @@ void Game::infectionPresentation() {
 }
 
 void Game::infectionHud() {
+    infectionScreamHud();
     infectionGearHud();
     const auto& round = pvpm.infection;
     const auto* local = pvpm.find(pvpLocalId());
@@ -440,8 +441,11 @@ void Game::infectionHud() {
             const float nextHowl = device.device == INFECTION_DEVICE_HOWL ?
                 device.deviceUntil+infectionConfig().howlCooldown-infectionConfig().howlDuration : device.deviceUntil;
             const int cooldown = (int)std::ceil(nextHowl-pvpm.t);
-            hud.centered(fontSmall,x,y+130*u,.33f*u,pale,cooldown > 0 ? "HOWL READY IN "+std::to_string(cooldown)+"s" :
-                keyName(g_set.key[ACT_GRENADE])+" / RALLY HOWL");
+            std::string ability;
+            if(device.kind==INFECTION_SCREAMER)ability=device.screamUsed?"SCREAM SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / SCREAM / REVEAL HUMANS 3s";
+            else if(device.kind==INFECTION_SPITTER)ability=pvpm.t<device.nextSpit?"POISON READY IN "+std::to_string(int(std::ceil(device.nextSpit-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / THROW POISON";
+            else ability=cooldown>0?"HOWL READY IN "+std::to_string(cooldown)+"s":keyName(g_set.key[ACT_GRENADE])+" / RALLY HOWL";
+            hud.centered(fontSmall,x,y+130*u,.33f*u,pale,ability);
         }
         if (!infected && local->alive && flashOn && infectionFlashlight.outage > 0)
             action = " / FLASHLIGHT FAULT";
@@ -510,7 +514,7 @@ void Game::infectionHud() {
     if(local&&infected&&!pvpm.over){
         const auto& form=infectionClassDef(local->infection.kind);
         std::string label=std::string("SETTINGS / NEXT FORM: ")+infectionClassDef(infectionPreference).name;
-        if(infected){label=std::string(form.name)+" / "+label;if(local->infection.kind==INFECTION_SPITTER)label+=" / RMB SPIT "+std::to_string(std::max(0,int(std::ceil(local->infection.nextSpit-pvpm.t))))+"s";}
+        if(infected){label=std::string(form.name)+" / "+label;if(local->infection.kind==INFECTION_SPITTER)label+=" / G POISON "+std::to_string(std::max(0,int(std::ceil(local->infection.nextSpit-pvpm.t))))+"s";}
         hud.centered(fontSmall,x,height*.88f,.29f*u,pale,label);
     }
     if (round.event) {

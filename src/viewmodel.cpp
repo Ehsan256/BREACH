@@ -2237,6 +2237,18 @@ void Game::drawViewmodel(const Mat4& proj) {
         else if (pv && *pv == 'l') piv = Vec3(vm.handling.hands[1].glove.m[12], vm.handling.hands[1].glove.m[13], vm.handling.hands[1].glove.m[14]);
         DV = Mat4::translation(Vec3(0.0f, 0.0f, -vm.dbgViewDist)) * Mat4::rotationY(vm.dbgViewAng) * Mat4::translation(-piv);
     }
+    if(infected)if(const auto* p=pvpm.find(pvpLocalId())) {
+        float age=pvpm.t-p->infection.spitAt;
+        if(p->infection.kind==INFECTION_SPITTER && age>=0 && age<.87f) {
+            const float draw=1-smoothstepf(0,.22f,age),thrust=std::sin(clampf((age-.12f)/.75f,0,1)*PI);
+            DV=DV*Mat4::translation({0,.035f*thrust,.07f*draw-.09f*thrust})*Mat4::rotationX(-.13f*thrust);
+        }
+        age=pvpm.t-p->infection.screamAt;
+        if(p->infection.kind==INFECTION_SCREAMER && age>=0 && age<1.25f) {
+            const float lift=std::sin(age/1.25f*PI);
+            DV=DV*Mat4::translation({.004f*std::sin(age*65)*lift,.10f*lift,.035f*lift})*Mat4::rotationX(.12f*lift);
+        }
+    }
     const Mat4 model = DV * vm.model;
     const Mat4 handM = DV * vm.handM, sleeveM = DV * vm.sleeveM, magM = DV * vm.magM;
 

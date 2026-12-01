@@ -35,6 +35,7 @@ bool Game::infectionVoiceReady() {
 
 // The single zombie channel. id -1 = ambient sound with no zombie behind it.
 bool Game::infectionVoiceSpeak(int id, const Vec3& source, int clip, float range, float volume, int priority) {
+    if (infectionScreamRemaining() > 0) return false; // Keep the global scream audible over local vocals.
     if (gameTime < infectionVoiceUntil) {
         // Only something more important cuts in; a newer attack may replace one that has had time to be heard.
         const bool nextAttack = priority == ATTACK && infectionVoicePriority == ATTACK && gameTime - infectionVoiceStarted > ATTACK_HOLD;
