@@ -19,7 +19,7 @@ static const float LOBBY_REFRESH = 1.0f;          // seconds between probes
 static const float LOBBY_STALE = 3.5f;            // a host silent this long drops out of the list
 static const float LOBBY_LEGACY_DELAY = 1.5f;     // an OFFER-only host is shown as "older build" after this long without an info packet
 
-enum LobbyMode  { LM_ZOMBIE = 0, LM_COOP, LM_TDM, LM_FFA, LM_DOM, LM_SND, LM_KC, LM_HP, LM_EXTRACTION, LM_EVOLUTION, LM_WW2, LM_CASTEL, LM_HUNT, LM_JUGGERNAUT, LM_ROCKET_RIOT, LM_COUNT };
+enum LobbyMode  { LM_ZOMBIE = 0, LM_COOP, LM_TDM, LM_FFA, LM_DOM, LM_SND, LM_KC, LM_HP, LM_EXTRACTION, LM_EVOLUTION, LM_WW2, LM_CASTEL, LM_HUNT, LM_JUGGERNAUT, LM_ROCKET_RIOT, LM_KNOCKOUT, LM_CHRISTMAS, LM_INFECTION, LM_COUNT };
 enum LobbyState { LS_LOBBY = 0, LS_PLAYING, LS_INTERMISSION, LS_OVER, LS_COUNT };
 enum LobbyFlag  { LF_LOCKED = 1, LF_JIP = 2 };    // password protected / joining a running match is allowed
 extern const char* const LOBBY_MODE_NAMES[LM_COUNT];
@@ -66,7 +66,7 @@ struct LobbyList {
 
 double lobbyClock();                                                                 // monotonic seconds
 
-// Probe socket: broadcasts "LQ" (+ the old "DISC") every LOBBY_REFRESH seconds to every adapter's broadcast address and 127.0.0.1.
+// Probe socket: queries each LAN through broadcast and multicast, with loopback for same-PC play.
 class LobbyBrowser {
 public:
     LobbyList list;
@@ -74,7 +74,7 @@ public:
     void close();
     bool isOpen() const { return m_sock != INVALID_SOCKET; }
     void update(double now);
-    void refreshNow() { list.clear(); m_next = 0; }
+    void refreshNow();
     int port() const { return m_port; }
     int sent() const { return m_seq; }
 private:
@@ -85,6 +85,7 @@ private:
     unsigned m_tok[16] = {};
     double m_at[16] = {};
     std::vector<sockaddr_in> m_targets;
+    std::vector<in_addr> m_lanAddresses;
 };
 
 int runLobbyTests();   // headless: Breach.exe --lobbytest --mute (also a suite of --alltests); logs [lobbytest] lines, returns failures

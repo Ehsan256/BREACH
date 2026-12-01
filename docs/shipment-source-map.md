@@ -1,6 +1,6 @@
 # SHIPMENT - SOURCE - Radiant map source import
 
-**SHIPMENT - SOURCE** is map 29 (`mp_shipment`, with `shipment_source`,
+**SHIPMENT - SOURCE** is map 32 (`mp_shipment`, with `shipment_source`,
 `mp-shipment` and `mp_shipment_source` aliases). It is built from the original
 Call of Duty `mp_shipment` **Radiant map source** (`mp_shipment_map_source.rar`)
 - the shipped brush work and its prefab containers - not from hand-authored

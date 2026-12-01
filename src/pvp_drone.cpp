@@ -55,15 +55,18 @@ void Game::pvpDroneReset() {
     if(grenadeType==GT_DRONE){grenadeType=GT_FRAG;cooking=false;cookT=0;}
 }
 bool Game::pvpDroneScanning() const {
+    if(evoDogsOn()){const auto* me=pvpm.find(pvpLocalId());if(!me||me->life!=pvpAppliedLife||(state!=ST_PLAY&&state!=ST_PAUSE))return false;for(const auto& p:pvpm.pl)if(evoDogsReveal(pvpLocalId(),p.id))return true;return false;}
     const auto* owner=pvpm.find(pvpLocalId());
     return pvpOn()&&owner&&activeDrone(pvpm,*owner)&&(state==ST_PLAY||state==ST_PAUSE)&&owner->life==pvpAppliedLife;
 }
 bool Game::pvpDroneCanReveal(int targetId) const {
+    if(evoDogsOn())return pvpDroneScanning()&&evoDogsReveal(pvpLocalId(),targetId);
     if(!pvpDroneScanning())return false;
     const auto* owner=pvpm.find(pvpLocalId());const auto* target=pvpm.find(targetId);
     return target&&targetOf(pvpm,*owner,*target);
 }
 void Game::pvpDroneRelease() {
+    if(evoDogsOn()){evoDogsRelease();return;}
     cooking=false;cookT=0;
     const auto* owner=pvpm.find(pvpLocalId());
     if(huntOn()||worldWarOn()||!pvpOn()||pvpm.over||state!=ST_PLAY||!owner||!owner->alive||owner->life!=pvpAppliedLife||pvpDroneCharges<=0||pvpDronePending||activeDrone(pvpm,*owner))return;
@@ -79,6 +82,7 @@ void Game::pvpDroneRelease() {
     }
 }
 bool Game::pvpDroneActivate(int ownerId,int life,int request) {
+    if(evoDogsOn())return false;
     if(huntOn()||worldWarOn()||!pvpOn()||pvpm.over||(net.active()&&!net.isHost())||request<=0||request>10000000)return false;
     auto* owner=pvpm.find(ownerId);
     if(!owner||!owner->present||!owner->alive||owner->health<=0||owner->life!=life||request<=owner->droneRequest)return false;
@@ -104,6 +108,7 @@ bool Game::pvpDroneActivate(int ownerId,int life,int request) {
     return true;
 }
 void Game::pvpDroneResupplied(int id) {
+    if(evoDogsOn())return;
     // Authority only: PvpMatch::kill already added the drone to the killer's authoritative stock.
     auto* owner=pvpm.find(id);
     if(!pvpOn()||!owner||!pvpDronesInMode(pvpm.mode)||(net.active()&&!net.isHost()))return;
@@ -115,7 +120,7 @@ void Game::pvpDroneResupplied(int id) {
         net.sendToPlayer(id,"PR "+std::to_string(pvpm.epoch)+" "+std::to_string(id)+" "+std::to_string(owner->life)+" "+std::to_string(owner->droneCharges)+" "+std::to_string(owner->droneGrant));
 }
 bool Game::pvpDroneRead(const char* line) {
-    if(!pvpOn()||!line)return false;
+    if(!pvpOn()||!line||evoDogsOn())return false;
     if(!std::strncmp(line,"PR ",3)) {
         // Host -> killer: a kill with an empty stock earned a drone. `charges` is the host's absolute stock and `grant` its per-life
         // counter, so a replayed packet can never refund a drone that was already launched. The reliable channel keeps PA/PG/PR ordered.
@@ -162,6 +167,15 @@ bool Game::pvpDroneRead(const char* line) {
 }
 void Game::pvpDroneUpdate(float dt) {
     if(!pvpOn())return;
+    if(evoDogsOn()){
+        pvpDroneCharges=0;pvpDroneLaunchT=pvpDroneScanUntil=pvpDroneExposedUntil=0;pvpDroneExposedBy.clear();
+        for(const auto& pair:evoDogs.owners)for(const auto& d:pair.second.dogs){
+            if(d.phase!=DOG_REVEALING||d.health<=0||pvpm.t<d.reached||pvpm.t>=d.reached+EVO_DOG_REVEAL||!evoDogsReveal(pair.first,d.target))continue;
+            if(pair.first==pvpLocalId())pvpDroneScanUntil=std::max(pvpDroneScanUntil,d.reached+EVO_DOG_REVEAL);
+            if(d.target==pvpLocalId()&&d.reached+EVO_DOG_REVEAL>pvpDroneExposedUntil){pvpDroneExposedUntil=d.reached+EVO_DOG_REVEAL;const auto* p=pvpm.find(pair.first);pvpDroneExposedBy=p?p->name:"TRACKER";}
+        }
+        return;
+    }
     pvpDroneLaunchT=std::max(0.f,pvpDroneLaunchT-std::max(0.f,dt));
     const bool authority=!net.active()||net.isHost();
     if(authority) {

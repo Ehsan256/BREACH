@@ -75,7 +75,7 @@ int Game::runReloadTests() {
     auto press = [&](char c) { pressed[(unsigned char)c] = true; };
     auto W = [&](int i) -> WeaponState& { return weapons[i]; };
     auto setAmmo = [&](int wi, int mag, int reserve) { weapons[wi].mag = mag; weapons[wi].reserve = reserve; };
-    auto selectWeapon = [&](int wi) { curWeapon = wi; weapons[wi].switchTimer = 0; adsT = 0; };
+    auto selectWeapon = [&](int wi) { demo=isExpansionWeapon(wi);shotPath=demo?"headless-weapon-fixture":"";curWeapon = wi; weapons[wi].switchTimer = 0; adsT = 0; };
     auto total = [&](int wi) { return weapons[wi].mag + weapons[wi].reserve; };
 
     // run a full reload from R press to the end; returns elapsed seconds, counts ammo-changing ticks
@@ -250,7 +250,7 @@ int Game::runReloadTests() {
         report("empty weapon without reserve: reload refused", !W(0).reloading && W(0).mag == 0, "mag %d", W(0).mag);
     }
 
-    // ------------------------------------------------------------------ 9: grenade / melee / sprint cancel the reload
+    // ------------------------------------------------------------------ 9: grenade and melee interrupt reloads, sprint continues them
     {
         resetAll(); selectWeapon(0); setAmmo(0, 10, 90);
         press('R'); tick(30);
@@ -267,7 +267,9 @@ int Game::runReloadTests() {
         press('R'); tick(30);
         was = W(0).reloading;
         player.sprinting = true; tick(1);
-        report("sprint start cancels the reload (no ammo change)", was && !W(0).reloading && W(0).mag == 10 && W(0).reserve == 90, "mag %d reserve %d", W(0).mag, W(0).reserve);
+        report("sprint start keeps the reload in progress", was && W(0).reloading && W(0).mag == 10 && W(0).reserve == 90, "mag %d reserve %d", W(0).mag, W(0).reserve);
+        tick(300);
+        report("sprint reload fills the magazine exactly once", !W(0).reloading && W(0).mag == WEAPONS[0].magSize && W(0).mag + W(0).reserve == 100, "mag %d reserve %d", W(0).mag, W(0).reserve);
         player.sprinting = false; tick(5);
     }
 
@@ -683,7 +685,7 @@ int Game::runReloadTests() {
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: legacy IDs and fifty arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 77 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
+        report("weapon table: legacy IDs and seventy arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 97 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
                WEAPONS[7].automatic && !WEAPONS[9].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint
@@ -754,11 +756,9 @@ int Game::runReloadTests() {
             report("auto reload: weapon switch cancels it; switching back reloads again, no ammo lost",
                    cancelled && stayed && t < 1.0f && W(0).mag == WEAPONS[0].magSize && W(0).reserve == 60-WEAPONS[0].magSize, "cancelled %d stayed %d mag %d res %d", cancelled, stayed, W(0).mag, W(0).reserve);
         }
-        {   // sprinting does not start it (no flicker), it starts when the sprint ends
+        {   // an empty gun starts its automatic reload even while sprinting
             resetAll(); selectWeapon(0); setAmmo(0, 0, 60); player.sprinting = true; tick(60);
-            bool held = !W(0).reloading;
-            player.sprinting = false; tick(30);
-            report("auto reload: not while sprinting, starts afterwards", held && W(0).reloading, "held %d", held);
+            report("auto reload: starts while sprint is held", W(0).reloading, "reload %d", W(0).reloading);
         }
         {   // fire pressed on an empty gun: one dry click, reload begins at once
             resetAll(); selectWeapon(0); setAmmo(0, 0, 60); player.sprinting = true; tick(2); player.sprinting = false; tick(12);   // (12 ticks = the 0.12 s sprint-out delay)

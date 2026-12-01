@@ -102,7 +102,7 @@ struct WalkGrid {
 int runShipmentSourceTests(Game& g) {
     Sheet sheet;
     const MapDef* d = mapDefByKey("mp_shipment");
-    sheet.check("registry keeps a stable appended map id", d && d->id == 29 && mapDef(d->id).key == d->key
+    sheet.check("registry keeps a stable appended map id", d && d->id == 32 && mapDef(d->id).key == d->key
                 && d->build == shipmentSourceBuild, d ? std::to_string(d->id) : "missing");
     sheet.check("aliases resolve to the imported map", d && mapDefByKey("shipment_source") == d
                 && mapDefByKey("mp-shipment") == d && mapDefByKey("mp_shipment_source") == d);

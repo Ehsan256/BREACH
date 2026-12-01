@@ -161,7 +161,7 @@ void padFrame(Game& g, float dt) {
             } else if (navDown[i]) g.inputKey(vk[i], false, false);
             navDown[i] = want[i];
         }
-        const bool deadControls=g.state==ST_DEAD&&!(g.pvpOn()&&g.pvpm.over);
+        const bool deadControls=g.state==ST_DEAD&&!g.pauseMenuOpen()&&!(g.pvpOn()&&g.pvpm.over);
         for(WORD button:{WORD(0x1000),WORD(0x2000),WORD(0x0010),WORD(0x4000),WORD(0x8000)}) {
             const int key=padMenuKey(button,deadControls,g_set.key[ACT_GRENADE_TYPE]);
             if(key&&(ch&button))g.inputKey(key,(b&button)!=0,false);
@@ -173,7 +173,7 @@ void padFrame(Game& g, float dt) {
             if (edge(0x4000)) g.inputKey('Q',true,false);
             if (edge(0x8000)) g.inputKey('E',true,false);
         }
-        else if ((g.state==ST_MENU && g.mu.page==3) || (g.state==ST_PAUSE && g.mu.pausePage==1)) {
+        else if ((g.state==ST_MENU && g.mu.page==3) || (g.pauseMenuOpen() && g.mu.pausePage==1)) {
             if(!g.mu.capturing && !g.mu.operatorChoosing && !g.mu.confirm) {
                 if(edge(0x0100))g.inputKey('Q',true,false);
                 if(edge(0x0200))g.inputKey('E',true,false);

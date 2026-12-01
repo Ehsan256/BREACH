@@ -18,15 +18,21 @@ template <size_t N> int nearest(const int (&a)[N], int v) {
 
 void Config::clamp() {
     if(evolutionGunsPerRotation!=30&&evolutionGunsPerRotation!=40)evolutionGunsPerRotation=20;
+    infectionPreset = std::clamp(infectionPreset,0,2);
+    infectionRespawns = std::clamp(infectionRespawns,0,20);
+    christmasStageSelection = std::clamp(christmasStageSelection,-1,2);
     maxPlayers = std::max(PLAYERS_MIN, std::min(PLAYERS_MAX, maxPlayers));
     roundSeconds = roundSeconds <= 0 ? 0 : ROUND_PRESETS[roundPresetIndex(roundSeconds)];
     freezeSeconds = freezeSeconds < 0 ? -1 : FREEZE_PRESETS[freezePresetIndex(freezeSeconds)];
     if (!cheats) godMode = false;
+    stamina = std::max(STAMINA_NONE, std::min(STAMINA_INFINITE, stamina));
 }
 bool Config::operator==(const Config& o) const {
     return maxPlayers == o.maxPlayers && roundSeconds == o.roundSeconds && freezeSeconds == o.freezeSeconds && friendlyFire == o.friendlyFire &&
-           infiniteAmmo == o.infiniteAmmo && evolutionChaos == o.evolutionChaos && evolutionGunsPerRotation==o.evolutionGunsPerRotation && infiniteWarmup == o.infiniteWarmup && autoBalance == o.autoBalance &&
-           allowTeamSwitch == o.allowTeamSwitch && cheats == o.cheats && godMode == o.godMode;
+           infiniteAmmo == o.infiniteAmmo && evolutionDogs == o.evolutionDogs && evolutionChaos == o.evolutionChaos && evolutionGunsPerRotation==o.evolutionGunsPerRotation && infiniteWarmup == o.infiniteWarmup && autoBalance == o.autoBalance &&
+           allowTeamSwitch == o.allowTeamSwitch && cheats == o.cheats && godMode == o.godMode && stamina == o.stamina &&
+           infectionPreset == o.infectionPreset && infectionRespawns == o.infectionRespawns && infectionRescue == o.infectionRescue &&
+           christmasStageSelection == o.christmasStageSelection;
 }
 
 int roundPresetCount() { return (int)(sizeof(ROUND_PRESETS) / sizeof(int)); }

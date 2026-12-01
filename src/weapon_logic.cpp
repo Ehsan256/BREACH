@@ -53,7 +53,7 @@ void computeDurations(ReloadState& r, int wi, int capacity, float scale, float c
     const ReloadProfile& p = reloadProfile(wi);
     const float T = WEAPONS[wi].reloadTime * scale;
     r.capacity = capacity;
-    r.shellTime = (wi==W_FRONTIER?.55f:SHELL_TIME) * scale;
+    r.shellTime = (wi==W_EXP_SAWBUCK?.42f:wi==W_EXP_DOORBREAKER?.46f:wi==W_FRONTIER?.55f:SHELL_TIME) * scale;
     for (int i = 0; i < RP_COUNT; i++) r.dur[i] = 0;
     if (p.shell) {
         r.shellN = std::max(1, std::min(r.capacity - mag, reserve));
@@ -154,6 +154,19 @@ float weaponBuildReloadDuration(const armory::WeaponConfig& config, bool empty) 
 }
 
 const ReloadProfile& reloadProfile(int wi) {
+    if(isExpansionWeapon(wi)) {
+        static const auto profiles=[](){
+            std::array<ReloadProfile,20> p={{PROF_M4,PROF_AK,PROF_TRIDENT,PROF_KESTREL,PROF_ATLAS,
+                PROF_MP7,PROF_MP7,PROF_TRIDENT,PROF_LMG_BOX,PROF_PUMP,PROF_LMG_BOX,PROF_PUMP,
+                PROF_M4,PROF_BOLT_BOX,PROF_BOLT_BOX,PROF_LMG_BOX,PROF_LMG_BOX,PROF_LMG_BOX,PROF_M320,PROF_M320}};
+            // Individual anticipation/seat/return timing; the existing event
+            // machine remains the single authority for ammunition commits.
+            const float outs[]={.20f,.27f,.25f,.17f,.23f,.16f,.20f,.26f,.28f,0,.25f,0,.24f,.22f,.24f,.29f,.31f,.24f,.32f,.26f};
+            for(int i=0;i<20;i++)if(!p[i].shell){float delta=outs[i]-p[i].out;p[i].out=outs[i];p[i].swap-=delta;
+                p[i].grabAt=.53f+.015f*(i%5);p[i].chargeSndAt=.42f+.035f*(i%6);}
+            return p;
+        }();return profiles[wi-W_EXP_HARRIER];
+    }
     if(wi==W_ARSENAL_SP_01)return PROF_M320;
     if(wi==W_ARSENAL_SP_02)return PROF_LMG_BOX;
     if(isArsenalRevolver(wi))return PROF_REVOLVER;
@@ -281,6 +294,7 @@ void recoilPatternStep(int weaponIdx, int shot, float& pitchMul, float& yawMul) 
 }
 
 float sprintFireDelay(int weaponIdx) {
+    if(isExpansionWeapon(weaponIdx)){const float t[]={.11f,.17f,.13f,.10f,.15f,.07f,.09f,.10f,.13f,.15f,.17f,.12f,.20f,.27f,.24f,.21f,.24f,.19f,.29f,.20f};return t[weaponIdx-W_EXP_HARRIER];}
     if(isArsenalHeavy(weaponIdx)){const float delay[]={.30f,.28f,.23f,.19f};return delay[weaponIdx-W_ARSENAL_SP_01];}
     if(isArsenalRevolver(weaponIdx))return weaponIdx==W_ARSENAL_RV_03?.15f:.10f;
     if(isArsenalPistol(weaponIdx)){const float delay[]={.08f,.07f,.11f,.08f,.09f,.08f};return delay[weaponIdx-W_ARSENAL_HG_01];}
@@ -411,6 +425,7 @@ float weaponBloomDecay(int w)   { return bloomRow(w).decay * D2R; }
 float bloomAfterShot(int w, float b) { return std::min(weaponBloomMax(w), std::max(0.0f, b) + weaponBloomPerShot(w)); }
 float bloomRelax(int w, float b, float dt) { return std::max(0.0f, b - weaponBloomDecay(w) * std::max(0.0f, dt)); }
 float weaponAdsSettleTime(int w) {
+    if(isExpansionWeapon(w)){const float t[]={.21f,.27f,.23f,.19f,.25f,.15f,.18f,.20f,.25f,.25f,.29f,.22f,.29f,.34f,.31f,.33f,.38f,.30f,.38f,.27f};return t[w-W_EXP_HARRIER];}
     if(isArsenalHeavy(w)){const float delay[]={.38f,.42f,.34f,.29f};return delay[w-W_ARSENAL_SP_01];}
     if(isArsenalRevolver(w))return w==W_ARSENAL_RV_03?.29f:w==W_ARSENAL_RV_02?.20f:.24f;
     if(isArsenalPistol(w)){const float delay[]={.18f,.15f,.22f,.18f,.18f,.20f};return delay[w-W_ARSENAL_HG_01];}
@@ -546,7 +561,7 @@ float meleeLungeDist(float dist, float gap, float maxLunge) {
 
 EjectProfile weaponEjectProfile(int w) {
     if(w==W_ARSENAL_SP_04)return {EJ_NONE,0,0,0,0};
-    if(w==W_ARSENAL_SP_01)return {EJ_ON_OPEN,-.7f,-.3f,-.5f,5.f};
+    if(isSingleLoadLauncher(w))return {EJ_ON_OPEN,-.7f,-.3f,-.5f,5.f};
     if(w==W_ARSENAL_SP_03)return {EJ_ON_FIRE,2.f,1.f,.1f,5.f};
     if(isArsenalRevolver(w))return {EJ_ON_OPEN,-.7f,-.3f,-.5f,5.f};
     if(isArsenalPistol(w))return {EJ_ON_FIRE,2.4f,2.f,.1f,14.f};
@@ -587,7 +602,9 @@ int shellInHandPhase(float c) {
 }
 
 LauncherProfile weaponLauncherProfile(int w) {
-    if(w==W_ARSENAL_SP_01)return {72.f,6.f,8.f,WEAPONS[w].damage,65.f,4.f};
+    if(w==W_EXP_MANTICORE)return {78.f,5.f,6.f,WEAPONS[w].damage,170.f,3.5f};
+    if(w==W_EXP_FUSEBOX)return {52.f,11.f,4.5f,WEAPONS[w].damage,140.f,3.f};
+    if(w==W_ARSENAL_SP_01)return {72.f,6.f,8.f,WEAPONS[w].damage,WEAPONS[w].damage*(65.f/640.f),4.f};
     if(w==W_ARSENAL_SP_03)return {48.f,11.f,5.2f,WEAPONS[w].damage,38.f,3.f};
     return {58.f,11.f,7.2f,504.f,150.f*(58.f/165.f),3.f};
 }

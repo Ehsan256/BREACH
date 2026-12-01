@@ -111,6 +111,7 @@ void updateMeshes(const Game* owner,const PalaceStructures& state) {
 }
 }
 void Game::structureDrawWorld() {
+    if(mapIndex==christmasMapId()){christmasStructureDrawWorld();return;}
     if(!palaceOn()||palaceStructures.items.empty())return;
     updateMeshes(this,palaceStructures);sceneShader.use();sceneShader.setMat4("uModel",Mat4());
     sceneShader.set1i("uUseTex",1);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,texWood.id);
@@ -120,6 +121,7 @@ void Game::structureDrawWorld() {
     sceneShader.set1i("uUseTex",0);
 }
 void Game::structureDrawShadows() {
+    if(mapIndex==christmasMapId()){christmasStructureDrawShadows();return;}
     if(!palaceOn()||palaceStructures.items.empty())return;
     updateMeshes(this,palaceStructures);shadowShader.use();shadowShader.setMat4("uModel",Mat4());
     for(auto& p:chunks)p.second.mesh.draw();

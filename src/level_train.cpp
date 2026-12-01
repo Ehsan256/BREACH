@@ -328,7 +328,7 @@ void trainDefine(MapDef& d) {
         if(!TrainLayout::openCar(car))d.ffaSpawns.push_back({0,roofY,c-2.f});
     }
     d.ffaSpawns.push_back({0,roofY,-125.f});d.ffaSpawns.push_back({0,roofY,123.f});
-    PvpRules r;r.modeMask=(1u<<PVP_TRAIN)|(1u<<PVP_TDM)|(1u<<PVP_FFA);
+    PvpRules r;r.modeMask=(1u<<PVP_TRAIN)|(1u<<PVP_TDM)|(1u<<PVP_FFA)|(1u<<PVP_INFECTION);
     r.trainAuthored=true;r.dangerRadius=8.f;r.losRange=90.f;r.protectTime=2.f;r.respawnDelay=2.f;
     r.scoreLimit[PVP_TRAIN]=1;r.timeLimit[PVP_TRAIN]=600.f;
     for(const auto& p:d.teamA)r.team[0].push_back({p,0});

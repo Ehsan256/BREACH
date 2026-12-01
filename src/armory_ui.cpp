@@ -138,6 +138,7 @@ void border(HUD& h, UiRect r, const Vec4& color) {
 std::vector<int> uiWeaponList(const UiState& u, const Inventory& inv) {
     std::vector<int> out;
     for (const auto& w : weaponDefs()) {
+        if (isRemovedWeapon(w.weapon)) continue;
         std::string name=weaponName(w.weapon);
         if(!u.search.empty()&&name.find(u.search)==std::string::npos)continue;
         bool owned=ownsWeapon(inv,w.weapon);
@@ -263,7 +264,7 @@ std::vector<UiControl> uiControls(const UiState& u, const prog::Profile& p, cons
 } // namespace armory
 
 bool Game::deathLoadoutAllowed() const {
-    return !pvpEvolutionOn()&&!worldWarOn()&&!huntOn()&&!rocketRiotOn()&&!juggernautOn()&&
+    return !infectionOn()&&!christmasOn()&&!pvpEvolutionOn()&&!worldWarOn()&&!huntOn()&&!rocketArenaOn()&&!juggernautOn()&&
         gameMode!=MODE_EXTRACTION&&!(pvpOn()&&pvpm.mode==PVP_KNIVES);
 }
 bool Game::armoryVisible() const { return (state==ST_DEAD&&deathLoadoutOpen) || (state==ST_MENU && mu.page==4) || (state==ST_PAUSE && mu.pausePage==2); }

@@ -20,7 +20,7 @@ void Game::pvpApplyVitals(float health,float armor,bool feedback,const Vec3& sou
     }
     player.health=health;player.armor=armor;
     if(health<=0&&state!=ST_DEAD) {
-        if(pvpm.mode!=PVP_SND&&!huntOn()&&!juggernautOn()&&!rocketRiotOn())if(auto* local=pvpm.find(pvpLocalId()))local->respawnRequested=false;
+        if(pvpm.mode!=PVP_SND&&!huntOn()&&!juggernautOn()&&!rocketArenaOn())if(auto* local=pvpm.find(pvpLocalId()))local->respawnRequested=false;
         const bool previous=pvpApplyingVitals;pvpApplyingVitals=true;
         killPlayer();pvpApplyingVitals=previous;
     }
@@ -28,7 +28,30 @@ void Game::pvpApplyVitals(float health,float armor,bool feedback,const Vec3& sou
 
 bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& source,int weapon) {
     if(!pvpOn()||pvpm.over||(net.active()&&!net.isHost())||!std::isfinite(damage)||damage<=0||damage>50000||!finiteSource(source))return false;
-    if(rocketRiotOn()&&attacker>=0&&weapon!=RIOT_WEAPON)return false;
+    if(knockoutOn()&&knockoutWaiting())return false;
+    if(christmasOn()){
+        const auto* cookie=christmas.find(victim);
+        if(!christmas.fighting()||!cookie||!cookie->connected||cookie->status!=CHRISTMAS_ALIVE)return false;
+        if(christmas.isSanta(victim)){
+            // Only a validated, host-traced cookie firearm can hurt Santa.
+            // No headshot multiplier, armor or client-reported damage alters
+            // the configured cookie weapon damage.
+            if(christmas.stage!=CHRISTMAS_SIEGE||weapon!=CHRISTMAS_COOKIE_WEAPON||!christmas.alive(attacker)||christmas.isSanta(attacker))return false;
+            damage=CHRISTMAS_COOKIE_DAMAGE;head=false;
+        }else{
+            if(christmas.stage==CHRISTMAS_HUNT&&christmasHouseContains(cookie->pos))return false;
+            if(attacker>=0&&!christmas.isSanta(attacker))return false;
+            if(christmas.stage!=CHRISTMAS_HUNT&&attacker>=0){
+                if(!christmasWeaponAllowed(attacker,weapon))return false;
+                damage=christmas.stage==CHRISTMAS_SIEGE?CHRISTMAS_SIEGE_RIFLE_DAMAGE:12.f;head=false;
+            }
+        }
+        // Freeze stops new direct gun hits; a rocket already in flight keeps
+        // its host-owned impact and must not disappear when its owner is hit.
+        if(christmas.santaFreeze>0&&attacker>=0&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0)return false;
+    }
+    if(rocketArenaOn()&&attacker>=0&&weapon!=RIOT_WEAPON)return false;
+    if (infectionOn() && pvpm.infection.phase != INFECTION_ACTIVE) return false;
     PvpPlayer* target=pvpm.find(victim);
     if(!target||!target->alive||target->health<=0||pvpm.isProtected(victim))return false;
     if(victim==pvpLocalId()&&!net.active()&&matchApplied.godActive())return false;   // match settings cheat: god mode
@@ -36,14 +59,31 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     // death. Direct shots/melee still require an active, living participant.
     if(huntOn()&&(!hunt.fighting()||!hunt.participant(victim)||(attacker>=0&&weapon!=-1&&weapon!=PVP_FRAG_WEAPON&&!huntCanAct(attacker))))return false;
     if(huntOn()){const auto* h=hunt.find(victim);if(h&&h->protectionUntil>hunt.clock)return false;}
+    if (infectionOn()) {
+        if (!target->connected) return false;
+        if (attacker >= 0) {
+            if (infectionField.bracer==attacker && infectionField.braceUntil>pvpm.t) return false;
+            auto* shooter = pvpm.find(attacker);
+            if (!shooter || !shooter->connected || !shooter->alive || pvpm.sameSide(*shooter, *target)) return false;
+            if(weapon==INFECTION_POISON_WEAPON) {
+                if(!infectionApplyingPoison||shooter->team!=INFECTION_INFECTED)return false;
+            } else if (shooter->team == INFECTION_INFECTED || weapon == -2) {
+                if (weapon != -2 || head || length2(target->pos - shooter->pos) > 3.2f * 3.2f || !katanaCover(attacker, victim)) return false;
+                if (pvpm.t < shooter->infection.nextStrike) return false;
+                shooter->infection.nextStrike = pvpm.t + infectionClassDef(shooter->infection.kind).cooldown;
+                pvpm.noteFire(attacker, false, false);
+                if (shooter->team == INFECTION_INFECTED) damage = infectionClassDef(shooter->infection.kind).damage;
+            } else if (weapon < 0 || weapon >= WEAPON_COUNT || WEAPONS[weapon].kind != 0 || weapon == 2 || isArsenalLmg(weapon)) return false;
+        }
+    }
     if(attacker>=0) {
         const auto* shooter=pvpm.find(attacker);
         // Raw player hit reports reject dead shooters in Net. This entry also
         // receives trusted, already-launched grenades and deployed sentries,
         // whose owner may have died before impact.
         if(!shooter||(attacker!=victim&&weapon!=GUNSHIP_WEAPON&&pvpm.sameSide(*shooter,*target)&&!pvpm.friendlyFire))return false;
-        if(!juggernautOn()&&!pvpEvolutionOn()&&weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
-        if(isEvolutionWeapon(weapon)&&!pvpEvolutionOn()&&!juggernautOn())return false;
+        if(!christmasOn()&&!juggernautOn()&&!pvpEvolutionOn()&&weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
+        if((isEvolutionWeapon(weapon)||isExpansionWeapon(weapon))&&!pvpEvolutionOn()&&!juggernautOn()&&!christmasOn())return false;
         if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage))return false;
     }
     if((pvpEvolutionOn()||juggernautOn())&&weapon==W_TRIDENT&&attacker!=victim) {
@@ -57,9 +97,15 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         const float distance=shooter?length(target->pos-shooter->pos):length(target->pos-source);
         damage*=pvpEvolutionDamageMultiplier(weapon,distance);
     }
+    float icingAbsorbed=0;
+    if(christmasOn()){
+        const float remaining=christmas.absorbGuard(victim,damage);icingAbsorbed=damage-remaining;damage=remaining;
+        if(icingAbsorbed>0&&victim==pvpLocalId()){hfx.armorFlash=std::max(hfx.armorFlash,.5f);audio.play(SND_HURT,.25f);}
+    }
     const float soaked=(weapon==AIR_WEAPON||weapon==GUNSHIP_WEAPON)?0.f:std::min(target->armor,damage*(huntOn()&&hunt.hunter(victim)?.75f:ARMOR_ABSORB));
     const float healthLost=std::min(target->health,damage-soaked);
     target->armor=std::max(0.f,target->armor-soaked);target->health=std::max(0.f,target->health-healthLost);
+    if(christmasOn()&&christmas.isSanta(victim))christmas.santaHealth=target->health;
     target->lastDamage=0;
     const auto* scorer=pvpm.find(attacker);const bool enemyHit=scorer&&attacker!=victim&&!pvpm.sameSide(*scorer,*target);
     if(enemyHit){pvpm.noteDamage(attacker,healthLost+soaked);pvpRecordContribution(pvpm,attacker,victim,healthLost+soaked);}
@@ -70,7 +116,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if(target->health<=0&&!downed){if(huntOn())if(auto* h=hunt.find(attacker))h->eliminations++;pvpHandleKill(attacker,victim,head,weapon);}
     pvpSyncVitals(victim,true,source,healthLost+soaked,head);
     if(target->health>0&&enemyHit) {
-        const bool armored=soaked>0;
+        const bool armored=soaked>0||icingAbsorbed>0;
         if(attacker==pvpLocalId()) {
             target->hitFeedbackSeq=target->vitalSeq;hudFxBulletHit();hudFxHitmarker(head,false);
             if(gameTime-hfx.lastHitSnd>.045f){hfx.lastHitSnd=gameTime;hudFxHitConfirm(head,false,armored);}
@@ -83,7 +129,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     return true;
 }
 
-void Game::pvpSyncVitals(int id,bool feedback,const Vec3& source,float impact,bool head) {
+void Game::pvpSyncVitals(int id,bool feedback,const Vec3& source,float impact,bool head,bool reliable) {
     if(!pvpOn()||(net.active()&&!net.isHost()))return;
     PvpPlayer* p=pvpm.find(id);if(!p)return;
     p->health=clampf(p->health,0,pvpMaxHealth(id));p->armor=clampf(p->armor,0,pvpMaxArmor(id));
@@ -97,7 +143,7 @@ void Game::pvpSyncVitals(int id,bool feedback,const Vec3& source,float impact,bo
         const Vec3 origin=recent?p->impactSource:source;
         out<<"PH "<<pvpm.epoch<<' '<<id<<' '<<p->life<<' '<<p->vitalSeq<<' '<<p->health<<' '<<p->armor<<' '<<origin.x<<' '<<origin.z
            <<' '<<(recent?p->impactDamage:0.f)<<' '<<(recent&&p->impactHead?1:0)<<' '<<(recent?p->impactSeq:0);
-        net.sendPvp(out.str(),true);
+        net.sendPvp(out.str(),reliable);
     }
 }
 
@@ -139,7 +185,7 @@ bool Game::pvpReadVitals(const char* line) {
 
 void Game::pvpTickVitals(float dt) {
     if(!pvpOn()||!std::isfinite(dt)||dt<=0)return;
-    if(huntOn())return; // Hunt healing is a finite, host-owned class/world resource.
+    if(huntOn()||christmasOn())return; // Hunt healing is a finite, host-owned class/world resource.
     dt=std::min(dt,.1f);
     if(net.active()&&!net.isHost()) {
         if(auto* me=pvpm.find(pvpLocalId()))if(me->life==pvpAppliedLife&&me->life>0&&me->alive) {
@@ -153,18 +199,18 @@ void Game::pvpTickVitals(float dt) {
     }
     for(auto& p:pvpm.pl)if(p.present) {
         const float previous=p.health;
-        if(p.id==pvpLocalId()){p.regenPerk=(pvpEvolutionOn()||worldWarOn()||rocketRiotOn())?0:clampInt(perk,0,PERK_COUNT-1);p.perkLife=p.life;}
-        if(p.alive&&!pvpm.over) {
+        if(p.id==pvpLocalId()){p.regenPerk=(pvpEvolutionOn()||worldWarOn()||rocketArenaOn())?0:clampInt(perk,0,PERK_COUNT-1);p.perkLife=p.life;}
+        if(p.alive&&!pvpm.over&&!infectionOn()) {
             // Only the part of this frame after the five-second delay heals.
             const float before=p.lastDamage;p.lastDamage=std::min(99.f,p.lastDamage+dt);
             float healingTime=std::min(dt,std::max(0.f,p.lastDamage-5.f));
             if(before>=5)healingTime=dt;
-            if(p.health>0&&p.health<100)p.health=std::min(100.f,p.health+16.f*healingTime*perkRegenScale(!pvpEvolutionOn()&&!worldWarOn()&&!rocketRiotOn()&&p.perkLife==p.life?p.regenPerk:0));
+            if(p.health>0&&p.health<100)p.health=std::min(100.f,p.health+16.f*healingTime*perkRegenScale(!pvpEvolutionOn()&&!worldWarOn()&&!rocketArenaOn()&&p.perkLife==p.life?p.regenPerk:0));
         }
         if(auto* peer=net.findById(p.id)){peer->health=p.health;peer->alive=p.alive&&p.health>0;}
         if(p.id==pvpLocalId())pvpApplyVitals(p.health,p.armor,false,p.pos);
         p.vitalRefresh-=dt;
-        if(p.vitalRefresh<=0||(previous<100&&p.health>=100))pvpSyncVitals(p.id);
+        if(p.vitalRefresh<=0||(previous<100&&p.health>=100))pvpSyncVitals(p.id,false,Vec3(),0,false,!infectionOn());
     }
 }
 
@@ -172,11 +218,12 @@ bool Game::pvpPickupVitals(int id,int type,float armor) {
     if(!pvpOn()||pvpm.over||(net.active()&&!net.isHost())||type<0||type>3||!std::isfinite(armor)||armor<0||armor>ARMOR_MAX)return false;
     if(huntOn())return false;
     auto* p=pvpm.find(id);if(!p||!p->alive||p->health<=0)return false;
+    if (infectionOn() && (p->team == INFECTION_INFECTED || pvpm.infection.phase != INFECTION_ACTIVE || type == 3)) return false;
     const float maxHealth=pvpMaxHealth(id),maxArmor=pvpMaxArmor(id);
     if(type==1&&p->health>=maxHealth)return false;
     if(type==3&&(p->armor>=maxArmor-.5f||armor<=0))return false;
     if(type==1)p->health=std::min(maxHealth,p->health+35.f);
-    if(type==2)p->health=std::min(maxHealth,p->health+25.f);
+    if(type==2)p->health=std::min(maxHealth,p->health+(infectionOn()?40.f:25.f));
     if(type==2||type==3)p->armor=std::min(maxArmor,p->armor+armor);
     if(type!=0)pvpSyncVitals(id);
     return true;
@@ -184,8 +231,9 @@ bool Game::pvpPickupVitals(int id,int type,float armor) {
 
 void Game::pvpWorldRequests() {
     if(!pvpOn()||!net.isHost())return;
-    if(huntOn()){net.evModeIn.erase(std::remove_if(net.evModeIn.begin(),net.evModeIn.end(),[](const auto& e){return e.line.rfind("MI R ",0)==0||e.line.rfind("MI H ",0)==0;}),net.evModeIn.end());return;}
+    if(huntOn()||christmasOn()){net.evModeIn.erase(std::remove_if(net.evModeIn.begin(),net.evModeIn.end(),[](const auto& e){return e.line.rfind("MI R ",0)==0||e.line.rfind("MI H ",0)==0;}),net.evModeIn.end());return;}
     for(auto it=net.evModeIn.begin();it!=net.evModeIn.end();) {
+        if(!infectionOn() && (it->line.rfind("MI IF ",0)==0||it->line.rfind("MI IC ",0)==0||it->line.rfind("MI IS ",0)==0)) { it=net.evModeIn.erase(it); continue; }
         if(it->line.rfind("MI TEAM ",0)==0) {
             std::istringstream in(it->line);std::string mi,kind,extra;int epoch,life,team;
             const auto* p=pvpm.find(it->player);
@@ -205,7 +253,7 @@ void Game::pvpWorldRequests() {
         if(it->line.rfind("MI R ",0)==0) {
             std::istringstream in(it->line);std::string mi,kind,extra;int epoch,life,choice;
             auto* p=pvpm.find(it->player);
-            if((in>>mi>>kind>>epoch>>life>>choice)&&!(in>>extra)&&p&&p->alive&&epoch==pvpm.epoch&&life==p->life&&choice>=0&&choice<PERK_COUNT&&p->perkLife!=life){p->regenPerk=(pvpEvolutionOn()||worldWarOn()||rocketRiotOn())?0:choice;p->perkLife=life;}
+            if((in>>mi>>kind>>epoch>>life>>choice)&&!(in>>extra)&&p&&p->alive&&epoch==pvpm.epoch&&life==p->life&&choice>=0&&choice<PERK_COUNT&&p->perkLife!=life){p->regenPerk=(pvpEvolutionOn()||worldWarOn()||rocketArenaOn())?0:choice;p->perkLife=life;}
             it=net.evModeIn.erase(it);continue;
         }
         if(it->line.rfind("MI H ",0)!=0){++it;continue;}

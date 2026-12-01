@@ -23,7 +23,9 @@ int menuJuggernautMap() {
     return 0;
 }
 static bool menuRiotMapAllowed(int map,int mode,int pvp) {
-    return map!=rocketRiotMapId()||mode==MODE_PRACTICE||(mode==MODE_DEATHMATCH&&pvp==PVP_ROCKET_RIOT);
+    if(map==cookieLandMapId())return mode==MODE_PRACTICE||(mode==MODE_DEATHMATCH&&(pvp==PVP_EVOLUTION||pvp==PVP_INFECTION));
+    if (mode == MODE_DEATHMATCH && pvp == PVP_INFECTION) return infectionMapSupported(map);
+    return (map!=christmasMapId()||mode==MODE_PRACTICE||(mode==MODE_DEATHMATCH&&pvp==PVP_CHRISTMAS)) && (map!=rocketRiotMapId()||mode==MODE_PRACTICE||(mode==MODE_DEATHMATCH&&pvp==PVP_ROCKET_RIOT)) && (map!=knockoutMapId()||mode==MODE_PRACTICE||(mode==MODE_DEATHMATCH&&pvp==PVP_KNOCKOUT));
 }
 
 static const Vec4 C_DIM2(0.62f, 0.68f, 0.66f, 0.9f);
@@ -37,7 +39,7 @@ static const Vec3 CH_RGB[6] = {
 
 static const char* TIPS[] = {
     "HEADSHOTS DEAL MORE THAN DOUBLE DAMAGE - AIM HIGH.",
-    "RELOAD BEHIND COVER. A RELOAD IS CANCELLED WHEN YOU START SPRINTING.",
+    "RELOAD WHILE SPRINTING TO KEEP MOVING BETWEEN PIECES OF COVER.",
     "HOLD SHIFT WHILE SCOPED ON THE M24 TO HOLD YOUR BREATH.",
     "THE MOUSE WHEEL SWITCHES THE SNIPER SCOPE BETWEEN 4X AND 8X.",
     "FRAG GRENADES CLEAR ROOMS - COOK YOUR THROWS FROM COVER.",
@@ -76,11 +78,11 @@ static Texture& operatorTexture() {
     return tex;
 }
 struct OperatorLayout {
-    float x, y, w, h, gap;
-    OperatorLayout(float W, float H) : x(W*.04f), y(H*.21f), w(W*.22f), h(H*.53f), gap(W*.0133333f) {}
+    float x, y, w, h, gap; int count;
+    OperatorLayout(float W, float H, int n=SKIN_COUNT) : x(W*.04f), y(H*.21f), w((W*.92f-W*.0133333f*(n-1))/n), h(H*.53f), gap(W*.0133333f), count(n) {}
     int hit(float mx, float my) const {
         if (my < y || my > y+h) return -1;
-        for(int i=0;i<SKIN_COUNT;i++) if(mx >= x+i*(w+gap) && mx < x+i*(w+gap)+w) return i;
+        for(int i=0;i<count;i++) if(mx >= x+i*(w+gap) && mx < x+i*(w+gap)+w) return i;
         return -1;
     }
 };
@@ -144,7 +146,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
     auto pct = [](float v) { char b[16]; sprintf(b, "%d%%", (int)std::floor(v * 100.0f + 0.5f)); return std::string(b); };
     auto onoff = [](bool b) { return std::string(b ? "ON" : "OFF"); };
     auto frac = [](int id) { float lo, hi, st; sliderRange(id, lo, hi, st); float* p = sliderPtr(id); return p ? (*p - lo) / (hi - lo) : 0.0f; };
-    const bool pauseCtx = (state == ST_PAUSE);
+    const bool pauseCtx = pauseMenuOpen();
 
     if (pauseCtx && mu.confirm) {   // I10: confirm dialog (default selection is NO)
         const char* what = mu.confirm == RID_RESTART ? "RESTART THE MATCH" : (mu.confirm == RID_TOMENU ? "LEAVE TO THE MAIN MENU" : "QUIT TO DESKTOP");
@@ -210,13 +212,14 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_AUTOUPGRADE, "AUTO-UPGRADE WEAPON", onoff(g_set.autoUpgrade), KIND_TOGGLE);
                 { bool locked=gameMode==MODE_EXTRACTION&&state!=ST_MENU;
                   add(RID_SKIN, "MULTIPLAYER CHARACTER", locked?"LOCKED FOR THIS OPERATION":skinName(g_set.skin), KIND_BUTTON,0,!locked); }
+                add(RID_INFECTION_CLASS,"CHOOSE YOUR INFECTED",infectionClassDef(infectionPreference).name,KIND_BUTTON);
                 break;
         }
         add(RID_BACK, "BACK", "", KIND_BUTTON);
         return;
     }
     if (pauseCtx) {
-        add(RID_RESUME, "RESUME", "", KIND_BUTTON);
+        add(RID_RESUME, deadPause ? "RETURN TO SPECTATING" : "RESUME", "", KIND_BUTTON);
         add(RID_MATCHSET, "MATCH SETTINGS", net.active() ? (net.isHost()?"HOST RULES / BOTS / TEAMS / ACTIONS":"VIEW HOST RULES / TEAMS") : "BOTS / RULES / TEAMS / ACTIONS   [F8]", KIND_BUTTON);
         add(RID_RESTART, "RESTART MATCH", "", KIND_BUTTON, 0, !net.active());
         if(gameMode==MODE_ZOMBIE||gameMode==MODE_SURVIVAL)add(RID_CHECKPOINT_SAVE,"SAVE RUN CHECKPOINT",runCheckpointSafe()?"PRESERVE THIS INTERMISSION":"AVAILABLE AFTER CLEARING THE WAVE",KIND_BUTTON,0,runCheckpointSafe());
@@ -255,14 +258,18 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             break;
         case PG_PLAY:
             add(RID_MODE, "GAME MODE", gameMode==MODE_DEATHMATCH?PVP_MODE_NAMES[clampInt(pvpSel,0,PVP_COUNT-1)]:MODE_NAMES[(int)gameMode], KIND_BUTTON);
-            if(gameMode==MODE_DEATHMATCH&&!pvpIndividualMode(pvpSel)&&pvpSel!=PVP_HUNT)add(RID_TEAM,pvpSel==PVP_WW2?"YOUR FACTION":"YOUR TEAM",pvpTeamName(net.preferredTeam()==1?1:0,pvpSel),KIND_CHOICE);
+            if(gameMode==MODE_DEATHMATCH&&!pvpIndividualMode(pvpSel)&&pvpSel!=PVP_HUNT&&pvpSel!=PVP_INFECTION)add(RID_TEAM,pvpSel==PVP_WW2?"YOUR FACTION":"YOUR TEAM",pvpTeamName(net.preferredTeam()==1?1:0,pvpSel),KIND_CHOICE);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_HUNTCLASS,"SURVIVOR CLASS",huntClassName(hunt.localClass),KIND_CHOICE);
-            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpSel==PVP_ROCKET_RIOT)));
+            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpFixedArenaMode(pvpSel))));
+            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_INFECTION)add(RID_INFECTION_CLASS,"CHOOSE YOUR INFECTED",infectionClassDef(infectionPreference).name,KIND_BUTTON);
+            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_INFECTION)add(RID_INFECTION_RESPAWNS,"ZOMBIE RESPAWNS",std::to_string(matchApplied.infectionRespawns)+" PER ZOMBIE",KIND_CHOICE,0,!net.active()||net.isHost());
+            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_RECON,"RECON GADGET",matchApplied.evolutionDogs?"DOGS - 3 PER LIFE / REACH TO REVEAL":"DRONES - CLASSIC SCAN",KIND_CHOICE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_CHAOS,"ARENA CHAOS",matchApplied.evolutionChaos?"ON - GRAVITY / LAUNCH PADS / OVERCLOCK":"OFF - CLASSIC EVOLUTION",KIND_TOGGLE,0,!net.active()||net.isHost());
+            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CHRISTMAS)add(RID_CHRISTMAS_STAGES,"CHRISTMAS STAGES",christmasStageSelectionName(matchApplied.christmasStageSelection),KIND_CHOICE,0,!net.active()||net.isHost());
 
-            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_KNIVES && pvpSel!=PVP_WW2&&pvpSel!=PVP_HUNT&&pvpSel!=PVP_ROCKET_RIOT) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
+            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_KNIVES && pvpSel!=PVP_WW2&&pvpSel!=PVP_HUNT&&!pvpFixedArenaMode(pvpSel)) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_HUNT&&!net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
-            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_ROCKET_RIOT)add(RID_WEAPON,"LOADOUT","RPG-7 ONLY / UNLIMITED RESERVE",KIND_CHOICE,0,false);else if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_WEAPON,"LOADOUT","FIXED BY HUNTER / SURVIVOR CLASS",KIND_CHOICE,0,false);
+            if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel))add(RID_WEAPON,"LOADOUT",pvpSel==PVP_CHRISTMAS?"SANTA: ALL GUNS / COOKIES: SNOWBALLS":"RPG-7 ONLY / UNLIMITED RESERVE",KIND_CHOICE,0,false);else if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_WEAPON,"LOADOUT","FIXED BY HUNTER / SURVIVOR CLASS",KIND_CHOICE,0,false);
             else if (const auto* loadout=armory::activeLoadout(prog::g_prof.inventory))
                 add(RID_ARSENAL,"ARMORY LOADOUT",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"WWII USES FACTION ARSENAL":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION USES LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"KNIVES ONLY - NO FIREARMS":loadout->name,KIND_BUTTON);
             else add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"THROWING KNIVES ONLY":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2||pvpSel==PVP_KNIVES)));
@@ -276,26 +283,31 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_SKIN, "CHARACTER",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?(net.preferredTeam()==1?"AXIS FIELD UNIFORM":"ALLIED INFANTRY UNIFORM"):skinName(g_set.skin), KIND_BUTTON,0,!(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2));
             add(RID_MODE, "GAME MODE", gameMode==MODE_DEATHMATCH?PVP_MODE_NAMES[clampInt(pvpSel,0,PVP_COUNT-1)]:MODE_NAMES[(int)gameMode], KIND_BUTTON);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_HUNTCLASS,"SURVIVOR CLASS",huntClassName(hunt.localClass),KIND_CHOICE);
-            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpSel==PVP_ROCKET_RIOT)));
+            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpFixedArenaMode(pvpSel))));
 
-            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_KNIVES && pvpSel!=PVP_WW2&&pvpSel!=PVP_HUNT&&pvpSel!=PVP_ROCKET_RIOT) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
+            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_KNIVES && pvpSel!=PVP_WW2&&pvpSel!=PVP_HUNT&&!pvpFixedArenaMode(pvpSel)) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_HUNT&&!net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
-            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_ROCKET_RIOT)add(RID_WEAPON,"LOADOUT","RPG-7 ONLY / UNLIMITED RESERVE",KIND_CHOICE,0,false);else if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_WEAPON,"LOADOUT","FIXED BY HUNTER / SURVIVOR CLASS",KIND_CHOICE,0,false);
+            if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel))add(RID_WEAPON,"LOADOUT",pvpSel==PVP_CHRISTMAS?"SANTA: ALL GUNS / COOKIES: SNOWBALLS":"RPG-7 ONLY / UNLIMITED RESERVE",KIND_CHOICE,0,false);else if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_WEAPON,"LOADOUT","FIXED BY HUNTER / SURVIVOR CLASS",KIND_CHOICE,0,false);
             else if (const auto* loadout=armory::activeLoadout(prog::g_prof.inventory))
                 add(RID_ARSENAL,"ARMORY LOADOUT",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"WWII USES FACTION ARSENAL":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION USES LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"KNIVES ONLY - NO FIREARMS":loadout->name,KIND_BUTTON);
             else add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"THROWING KNIVES ONLY":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2||pvpSel==PVP_KNIVES)));
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
-            const bool castelSetup=gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_CASTEL||pvpSel==PVP_HUNT||pvpSel==PVP_TRAIN||pvpSel==PVP_JUGGERNAUT||pvpSel==PVP_ROCKET_RIOT);
+            const bool castelSetup=gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_CASTEL||pvpSel==PVP_HUNT||pvpSel==PVP_TRAIN||pvpSel==PVP_JUGGERNAUT||pvpFixedArenaMode(pvpSel));
             add(RID_LANMODE, "LAN MODE", castelSetup||netMode!=0?"PVP VS PLAYERS":"CO-OP VS BOTS", KIND_CHOICE,0,gameMode!=MODE_EXTRACTION&&!castelSetup);
             if(netMode!=0 && gameMode!=MODE_ZOMBIE && gameMode!=MODE_EXTRACTION&&!(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)) {
                 bool individual=gameMode==MODE_DEATHMATCH&&pvpIndividualMode(pvpSel);
                 if(!individual)add(RID_TEAM,"YOUR TEAM",pvpTeamName(net.preferredTeam()==1?1:0,pvpSel),KIND_CHOICE);
             }
+            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_INFECTION)add(RID_INFECTION_CLASS,"CHOOSE YOUR INFECTED",infectionClassDef(infectionPreference).name,KIND_BUTTON);
+            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_INFECTION)add(RID_INFECTION_RESPAWNS,"ZOMBIE RESPAWNS",std::to_string(matchApplied.infectionRespawns)+" PER ZOMBIE",KIND_CHOICE,0,!net.active()||net.isHost());
+            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_RECON,"RECON GADGET",matchApplied.evolutionDogs?"DOGS - 3 PER LIFE / REACH TO REVEAL":"DRONES - CLASSIC SCAN",KIND_CHOICE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_CHAOS,"ARENA CHAOS",matchApplied.evolutionChaos?"ON - GRAVITY / LAUNCH PADS / OVERCLOCK":"OFF - CLASSIC EVOLUTION",KIND_TOGGLE,0,!net.active()||net.isHost());
+            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CHRISTMAS)add(RID_CHRISTMAS_STAGES,"CHRISTMAS STAGES",christmasStageSelectionName(matchApplied.christmasStageSelection),KIND_CHOICE,0,!net.active()||net.isHost());
             add(RID_MATCHSET,"MATCH RULES",net.isHost()?"HOST CONTROLS":"VIEW HOST SETTINGS",KIND_BUTTON);
             if(gameMode==MODE_DEATHMATCH&&pvpSel!=PVP_HUNT)add(RID_BOTS,"BOTS",std::to_string(pvpBotCount),KIND_CHOICE,0,net.isHost());
             add(RID_LOBBYNAME, "LOBBY NAME", (lobbyName.empty() && !lobbyNameSel ? lobbyDefaultName(playerName) : lobbyName) + (lobbyNameSel && ((int)(gameTime * 2.0f) % 2) ? "_" : ""), KIND_TEXT, 0, netChoice == 1);
-            add(RID_DEPLOY, "DEPLOY", "", KIND_BUTTON);
+            const auto hostAddress=net.lanAddress();
+            add(RID_DEPLOY, "DEPLOY",hostAddress.empty()?"":"LAN "+hostAddress,KIND_BUTTON);
             add(RID_BACK, "BACK", "", KIND_BUTTON);
             break;
         }
@@ -326,7 +338,11 @@ void Game::menuGo(int page) {
 }
 
 void Game::menuSetRole(int role) {
-    if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_ROCKET_RIOT){netMode=1;if(mapIndex!=rocketRiotMapId()){mapIndex=rocketRiotMapId();buildLevel();}}
+    if (gameMode == MODE_DEATHMATCH && pvpSel == PVP_INFECTION) {
+        netMode = 1; pvpBotCount = 0;
+        if (!infectionMapSupported(mapIndex)) mapIndex = MAP_NIGHT;
+    }
+    if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel)){netMode=1;if(mapIndex!=(pvpSel==PVP_CHRISTMAS?(MapId)christmasMapId():pvpSel==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId())){mapIndex=pvpSel==PVP_CHRISTMAS?(MapId)christmasMapId():pvpSel==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();buildLevel();}}
     if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_JUGGERNAUT){netMode=1;const auto* rules=pvpRulesForMap(mapIndex);if(!rules||!rules->supports(pvpSel))mapIndex=(MapId)menuJuggernautMap();}
     if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT){netMode=1;if(!huntMapFor(mapIndex))mapIndex=(MapId)huntDefaultMap();}
     if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CASTEL){netMode=1;mapIndex=woodenPalaceMapId();}
@@ -334,16 +350,19 @@ void Game::menuSetRole(int role) {
     net.setLocalSkin(g_set.skin);
     netChoice = role;
     if(role==1&&net.isHost()) {
-        net.configureSession(mapIndex,(gameMode==MODE_ZOMBIE||gameMode==MODE_EXTRACTION)||netMode==0,gameMode==MODE_EXTRACTION?2:gameMode==MODE_ZOMBIE?1:0,gameMode,pvpSel,difficulty,pvpBotCount,false,matchApplied);
+        lobbyHostSync(true);
         return;
     }
     net.leave();
     if(net.preferredTeam()<0)net.setPreferredTeam(0);
     netAutoDeploy = false;
     if (role == 1) {
-        net.host(25900, (gameMode == MODE_ZOMBIE || gameMode == MODE_EXTRACTION) || netMode == 0, mapIndex, playerName);   // live in the menu: friends can already find us
-        net.setZombieMode(gameMode == MODE_EXTRACTION ? 2 : gameMode == MODE_ZOMBIE ? 1 : 0);
-        menuNotice = net.isHost()?"LOBBY OPEN ON UDP 25900 - SELECT DEPLOY OR PRESS F5":"COULD NOT HOST - UDP PORT 25900 IS BUSY";
+        const bool hosted=net.host(LOBBY_PORT,(gameMode==MODE_ZOMBIE || gameMode==MODE_EXTRACTION) || netMode==0,mapIndex,playerName);
+        if (hosted) {
+            lobbyHostSync(true);
+            const auto address=net.lanAddress();
+            menuNotice=address.empty()?"LAN LOBBY OPEN":"LAN LOBBY OPEN / JOIN AT "+address;
+        } else menuNotice=net.statusText();
         menuNoticeT = 6.0f;
     } else if (role == 2) {
         lobbyOpen();   // lobby.cpp: pick a host from the list; nothing is joined until the player selects one
@@ -373,7 +392,7 @@ void Game::menuAdjust(int id, int dir) {
     if (dir == 0) return;
     if(net.active()&&!net.isHost()&&(id==RID_MODE||id==RID_MAP||id==RID_PVPMODE||id==RID_DIFF||id==RID_LANMODE||id==RID_BOTS))return;
     auto rehost = [&]() {
-        if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_ROCKET_RIOT){netMode=1;mapIndex=rocketRiotMapId();}
+        if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel)){netMode=1;mapIndex=pvpSel==PVP_CHRISTMAS?(MapId)christmasMapId():pvpSel==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();}
         if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_JUGGERNAUT)netMode=1;
         if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT){netMode=1;if(!huntMapFor(mapIndex))mapIndex=(MapId)huntDefaultMap();}
         if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CASTEL){netMode=1;mapIndex=woodenPalaceMapId();}
@@ -388,12 +407,12 @@ void Game::menuAdjust(int id, int dir) {
             if(gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2 && mapIndex!=woodenPalaceMapId())mapIndex=worldWarMapId();
             if(gameMode==MODE_DEATHMATCH && pvpSel==PVP_CASTEL)mapIndex=woodenPalaceMapId();
             if(gameMode==MODE_DEATHMATCH && pvpSel==PVP_TRAIN)mapIndex=trainMapId();
-            if(gameMode==MODE_DEATHMATCH && pvpSel==PVP_ROCKET_RIOT)mapIndex=rocketRiotMapId();
+            if(gameMode==MODE_DEATHMATCH && pvpFixedArenaMode(pvpSel))mapIndex=pvpSel==PVP_CHRISTMAS?(MapId)christmasMapId():pvpSel==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();
             if(!menuRiotMapAllowed(mapIndex,gameMode,pvpSel))mapIndex=0;
             if(mapIndex==trainMapId()&&gameMode!=MODE_PRACTICE&&(gameMode!=MODE_DEATHMATCH||!pvpRulesForMap(mapIndex)->supports(pvpSel)))mapIndex=0;
             if(mapIndex!=oldMap)buildLevel(); rehost(); break; }
         case RID_MAP:
-            if(gameMode==MODE_EXTRACTION || (gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpSel==PVP_ROCKET_RIOT)))break;
+            if(gameMode==MODE_EXTRACTION || (gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpFixedArenaMode(pvpSel))))break;
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT){for(int n=0;n<mapDefCount();n++){mapIndex=(MapId)((mapIndex+dir+mapDefCount())%mapDefCount());if(huntMapFor(mapIndex))break;}buildLevel();rehost();break;}
             for(int n=0;n<mapDefCount();n++) {
                 mapIndex = (MapId)mapMenuStep((int)mapIndex, dir);
@@ -407,7 +426,7 @@ void Game::menuAdjust(int id, int dir) {
             rehost();
             break;
         case RID_WEAPON:
-            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_ROCKET_RIOT)break;
+            if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel))break;
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)break;
             if (armory::activeLoadout(prog::g_prof.inventory)) { menuNotice="ACTIVE LOADOUT CONTROLS YOUR WEAPONS - OPEN ARMORY"; menuNoticeT=4; break; }
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_JUGGERNAUT){startWeapon=(startWeapon+1+dir+WEAPON_COUNT+1)%(WEAPON_COUNT+1)-1;break;}
@@ -420,17 +439,35 @@ void Game::menuAdjust(int id, int dir) {
         case RID_ROLE: menuSetRole(netChoice == 1 ? 2 : 1); break;
         case RID_LANMODE:
             if(gameMode==MODE_EXTRACTION)break;
-            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT){netMode=1;if(net.isHost()&&(net.coop()||net.netMap()!=mapIndex))rehost();break;}
-            if(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpSel==PVP_JUGGERNAUT||pvpSel==PVP_ROCKET_RIOT)){if(netMode!=1||(net.isHost()&&net.coop())){netMode=1;rehost();}break;}
+            if(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_HUNT||pvpSel==PVP_INFECTION)){netMode=1;if(net.isHost()&&(net.coop()||net.netMap()!=mapIndex))rehost();break;}
+            if(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpSel==PVP_JUGGERNAUT||pvpFixedArenaMode(pvpSel))){if(netMode!=1||(net.isHost()&&net.coop())){netMode=1;rehost();}break;}
             netMode = 1 - netMode; rehost(); break;
         case RID_TEAM:
             if(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_HUNT||pvpIndividualMode(pvpSel)))break;
             if(net.setPreferredTeam(net.preferredTeam()==1?0:1)) { menuNotice="YOUR TEAM: "+std::string(pvpTeamName(net.preferredTeam()==1?1:0,pvpSel))+" - LOCKED WHEN THE MATCH STARTS";menuNoticeT=4; }
             break;
         case RID_HUNTCLASS:hunt.localClass=(hunt.localClass+dir+HUNT_CLASS_COUNT)%HUNT_CLASS_COUNT;break;
+        case RID_INFECTION_CLASS: break; // Selection is confirmed in the portrait picker.
+        case RID_EVO_RECON:
+            if(state==ST_MENU&&gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION&&(!net.active()||net.isHost())){
+                matchApplied.evolutionDogs=!matchApplied.evolutionDogs;matchDraft=matchApplied;rehost();
+            }break;
         case RID_EVO_CHAOS:
             if((!net.active()||net.isHost())&&state==ST_MENU){
                 matchApplied.evolutionChaos=!matchApplied.evolutionChaos;matchDraft=matchApplied;rehost();
+            }
+            break;
+        case RID_CHRISTMAS_STAGES:
+            if(state==ST_MENU&&gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CHRISTMAS&&(!net.active()||net.isHost())){
+                matchApplied.christmasStageSelection=(matchApplied.christmasStageSelection+1+dir+4)%4-1;
+                matchDraft=matchApplied;rehost();
+            }
+            break;
+        case RID_INFECTION_RESPAWNS:
+            if(state==ST_MENU&&gameMode==MODE_DEATHMATCH&&pvpSel==PVP_INFECTION&&(!net.active()||net.isHost())){
+                const int choices=INFECTION_MAX_RESPAWNS+1;
+                matchApplied.infectionRespawns=(matchApplied.infectionRespawns+dir+choices)%choices;
+                matchDraft=matchApplied;rehost();
             }
             break;
         case RID_PERK: perk = (perk + dir + PERK_COUNT) % PERK_COUNT; break;   // modes.h
@@ -477,6 +514,7 @@ void Game::menuAdjust(int id, int dir) {
         case RID_AUTORELOAD: g_set.autoReload = !g_set.autoReload; g_setDirty = true; break;
         case RID_AUTOUPGRADE: g_set.autoUpgrade = !g_set.autoUpgrade; g_setDirty = true; break;
         case RID_SKIN:
+            mu.infectedChoosing=false;
             if(gameMode==MODE_EXTRACTION&&state!=ST_MENU)break;
             g_set.skin = (g_set.skin + dir + SKIN_COUNT) % SKIN_COUNT;
             g_setDirty = true;
@@ -503,11 +541,12 @@ void Game::menuActivate(int id) {
     auto snd = [&](SoundId s, float v) { if (!mute) audio.play(s, v); };
     if(net.active()&&!net.isHost()&&(id==RID_MODE||id==RID_MAP||id==RID_PVPMODE||id==RID_LANMODE||(id>=500&&id<500+PVP_COUNT)||(id>=RID_MODE0&&id<RID_MODE0+MODE_COUNT)||(id>=RID_MAP0&&id<RID_MAP0+mapDefCount())))return;
     if(id>=500&&id<500+PVP_COUNT) {
-        const bool newRiot=id==500+PVP_ROCKET_RIOT&&(gameMode!=MODE_DEATHMATCH||pvpSel!=PVP_ROCKET_RIOT);
+        const bool newRiot=pvpFixedArenaMode(id-500)&&(gameMode!=MODE_DEATHMATCH||pvpSel!=id-500);
         pvpSel=id-500;gameMode=MODE_DEATHMATCH;netMode=1;
-        if(pvpSel==PVP_HUNT){mapIndex=(MapId)huntDefaultMap();pvpBotCount=0;}
+        if (pvpSel == PVP_INFECTION) { mapIndex = MAP_NIGHT; pvpBotCount = 0; }
+        else if(pvpSel==PVP_HUNT){mapIndex=(MapId)huntDefaultMap();pvpBotCount=0;}
         else if(pvpSel==PVP_JUGGERNAUT)mapIndex=(MapId)menuJuggernautMap();
-        else if(pvpSel==PVP_ROCKET_RIOT){mapIndex=rocketRiotMapId();if(newRiot&&!net.active()&&netChoice==0)pvpBotCount=std::max(3,pvpBotCount);}
+        else if(pvpFixedArenaMode(pvpSel)){mapIndex=pvpSel==PVP_CHRISTMAS?(MapId)christmasMapId():pvpSel==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();if(newRiot&&!net.active()&&netChoice==0)pvpBotCount=std::max(3,pvpBotCount);}
         else if(pvpSel==PVP_CASTEL)mapIndex=woodenPalaceMapId();
         else if(pvpSel==PVP_TRAIN)mapIndex=trainMapId();
         else if(pvpSel==PVP_WW2)mapIndex=worldWarMapId();
@@ -521,7 +560,7 @@ void Game::menuActivate(int id) {
     }
     if(id>=RID_MAP0 && id<RID_MAP0+mapDefCount()) {
         int map=id-RID_MAP0;
-        if(!menuRiotMapAllowed(map,gameMode,pvpSel)||(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_ROCKET_RIOT&&map!=rocketRiotMapId()))return;
+        if(!menuRiotMapAllowed(map,gameMode,pvpSel)||(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel)&&map!=(pvpSel==PVP_CHRISTMAS?(MapId)christmasMapId():pvpSel==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId())))return;
         const bool huntSetup=gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT;
         if((mapDef(map).hidden&&!(huntSetup&&huntMapFor(map)))||(huntSetup&&!huntMapFor(map)))return;
         if(map==trainMapId()&&gameMode!=MODE_PRACTICE&&(gameMode!=MODE_DEATHMATCH||!pvpRulesForMap(map)->supports(pvpSel)))return;
@@ -538,7 +577,7 @@ void Game::menuActivate(int id) {
     }
     // I10: the pause menu asks before anything destructive
     static bool s_confirmed = false;   // set while the YES button re-runs the action
-    if (state == ST_PAUSE && !mu.confirm && !s_confirmed && (id == RID_RESTART || id == RID_TOMENU || id == RID_QUITDESK)) {
+    if (pauseMenuOpen() && !mu.confirm && !s_confirmed && (id == RID_RESTART || id == RID_TOMENU || id == RID_QUITDESK)) {
         mu.confirm = id; mu.row = 1; mu.pageT = 0; mu.selY = -1;
         menuNotice = id == RID_RESTART ? "RESTART? THE CURRENT MATCH IS LOST" : (id == RID_TOMENU ? "LEAVE? THE CURRENT MATCH IS LOST" : "QUIT? THE CURRENT MATCH IS LOST");
         menuNoticeT = 6.0f;
@@ -559,13 +598,17 @@ void Game::menuActivate(int id) {
             mu.modeBack=mu.modeReturn=mu.page; menuGo(PG_MODES); mu.row=(int)gameMode;
             snd(SND_UI_CLICK,.5f); break;
         case RID_MAP: {
-            if(gameMode==MODE_EXTRACTION || (gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpSel==PVP_ROCKET_RIOT)))break;
+            if(gameMode==MODE_EXTRACTION || (gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpFixedArenaMode(pvpSel))))break;
             mu.mapReturn=mu.page; menuGo(PG_MAPS);
             std::vector<MenuRow> maps; menuBuildRows(maps);
             for(int i=0;i<(int)maps.size();i++)if(maps[i].id==RID_MAP0+mapIndex)mu.row=i;
             snd(SND_UI_CLICK,.5f); break;
         }
+        case RID_INFECTION_CLASS:
+            mu.operatorChoosing=true;mu.infectedChoosing=true;mu.operatorChoice=infectionPreference;
+            snd(SND_UI_CLICK,.5f);return;
         case RID_SKIN:
+            mu.infectedChoosing=false;
             if(gameMode==MODE_EXTRACTION&&state!=ST_MENU){menuNotice="CHOOSE YOUR OPERATOR BEFORE DEPLOYMENT";menuNoticeT=3;return;}
             mu.operatorChoosing = true; mu.operatorChoice = g_set.skin;
             snd(SND_UI_CLICK, .5f);
@@ -621,7 +664,7 @@ void Game::menuActivate(int id) {
         }
         case RID_ROCKET_RIOT:
             net.leave();netChoice=0;gameMode=MODE_DEATHMATCH;pvpSel=PVP_ROCKET_RIOT;netMode=1;
-            mapIndex=rocketRiotMapId();pvpBotCount=std::max(3,pvpBotCount);buildLevel();
+            mapIndex=pvpSel==PVP_CHRISTMAS?(MapId)christmasMapId():pvpSel==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();pvpBotCount=std::max(3,pvpBotCount);buildLevel();
             mu.setupReturn=PG_MAIN;menuGo(PG_PLAY);snd(SND_UI_CLICK,.6f);break;
         case RID_JUGGERNAUT:
             net.leave();netChoice=0;gameMode=MODE_DEATHMATCH;pvpSel=PVP_JUGGERNAUT;netMode=1;
@@ -631,7 +674,7 @@ void Game::menuActivate(int id) {
             net.leave();netChoice=0;gameMode=MODE_DEATHMATCH;pvpSel=PVP_HUNT;netMode=1;pvpBotCount=0;
             mapIndex=(MapId)huntDefaultMap();buildLevel();menuGo(PG_NETWORK);snd(SND_UI_CLICK,.6f);break;
         case RID_SETTINGS:
-            if (state == ST_PAUSE) { mu.pausePage = 1; mu.row = 0; mu.scroll=0; mu.pageT = 0; mu.selY = -1; }
+            if (pauseMenuOpen()) { mu.pausePage = 1; mu.row = 0; mu.scroll=0; mu.pageT = 0; mu.selY = -1; }
             else menuGo(PG_SETTINGS);
             snd(SND_UI_CLICK, 0.6f);
             break;
@@ -652,13 +695,17 @@ void Game::menuActivate(int id) {
                 break;
             }
             if(net.active()&&!net.isHost()){menuNotice="WAITING FOR HOST TO START THE MATCH";menuNoticeT=4;break;}
-            if (mu.page == PG_PLAY) { netChoice = 0; if (net.active()) net.leave(); }
+            if (gameMode == MODE_DEATHMATCH && pvpSel == PVP_INFECTION && !net.active() && netChoice == 0) {
+                menuNotice = "INFECTION REQUIRES A MULTIPLAYER LOBBY"; menuNoticeT = 4;
+                menuGo(PG_MULTI); menuSetRole(1); break;
+            }
+            if (mu.page == PG_PLAY && pvpSel != PVP_INFECTION) { netChoice = 0; if (net.active()) net.leave(); }
             if(net.isHost())net.configureSession(mapIndex,net.coop(),gameMode==MODE_EXTRACTION?2:gameMode==MODE_ZOMBIE?1:0,gameMode,pvpSel,difficulty,pvpBotCount,true,matchApplied);
             deploy();
             break;
         case RID_BACK:
             if (g_setDirty) settingsSave();
-            if (state == ST_PAUSE) { mu.pausePage = 0; mu.row = 0; mu.pageT = 0; mu.selY = -1; mu.capturing = false; std::vector<MenuRow> choices; menuBuildRows(choices); for(int i=0;i<(int)choices.size();i++)if(choices[i].id==RID_SETTINGS){mu.row=i;break;} }
+            if (pauseMenuOpen()) { mu.pausePage = 0; mu.row = 0; mu.pageT = 0; mu.selY = -1; mu.capturing = false; std::vector<MenuRow> choices; menuBuildRows(choices); for(int i=0;i<(int)choices.size();i++)if(choices[i].id==RID_SETTINGS){mu.row=i;break;} }
             else {
                 if (mu.page == PG_MULTI) { net.leave(); netChoice = 0; netAutoDeploy = false; }
                 int target=mu.page==PG_MAPS?mu.mapReturn:mu.page==PG_MULTI?PG_NETWORK:
@@ -669,8 +716,7 @@ void Game::menuActivate(int id) {
             snd(SND_UI_CLICK, 0.5f);
             break;
         case RID_RESUME:
-            state = ST_PLAY;
-            captureMouse(true);
+            resumeFromPause();
             snd(SND_UI_CLICK, 0.5f);
             break;
         case RID_CHECKPOINT_SAVE:
@@ -796,20 +842,23 @@ void Game::menuFrame(float dt, bool pauseCtx) {
     mu.flash = std::max(0.0f, mu.flash - dt);
     if (menuNoticeT > 0) menuNoticeT -= dt;
 
-    if (mu.operatorChoosing && gameMode==MODE_EXTRACTION && state!=ST_MENU)mu.operatorChoosing=false;
+    if (mu.operatorChoosing && !mu.infectedChoosing && gameMode==MODE_EXTRACTION && state!=ST_MENU)mu.operatorChoosing=false;
     if (mu.operatorChoosing) {
         mu.wheel=0;
-        OperatorLayout cards(W,H);
-        if (pressed[VK_LEFT] || pressed['A']) mu.operatorChoice = (mu.operatorChoice + SKIN_COUNT - 1) % SKIN_COUNT;
-        if (pressed[VK_RIGHT] || pressed['D']) mu.operatorChoice = (mu.operatorChoice + 1) % SKIN_COUNT;
-        for(int i=0;i<SKIN_COUNT;i++) if(pressed['1'+i]) mu.operatorChoice=i;
+        const bool inf=mu.infectedChoosing;
+        const int count=inf?INFECTION_CLASS_COUNT:SKIN_COUNT;
+        OperatorLayout cards(W,H,count);
+        if (pressed[VK_LEFT] || pressed['A']) mu.operatorChoice = (mu.operatorChoice + count - 1) % count;
+        if (pressed[VK_RIGHT] || pressed['D']) mu.operatorChoice = (mu.operatorChoice + 1) % count;
+        for(int i=0;i<count;i++) if(pressed['1'+i]) mu.operatorChoice=i;
         int hit = cards.hit(mu.mx,mu.my);
         if (pressed[VK_LBUTTON] && hit >= 0) { mu.operatorChoice=hit; snd(SND_UI_CLICK,.5f); }
         bool buttons = pressed[VK_LBUTTON] && mu.my >= H*.84f && mu.my <= H*.91f &&
             ((mu.mx >= W*.20f && mu.mx <= W*.47f) || (mu.mx >= W*.53f && mu.mx <= W*.80f));
         if (pressed[VK_RETURN] || pressed[VK_SPACE] || (buttons && mu.mx >= W*.5f)) {
-            g_set.skin = mu.operatorChoice; g_setDirty = true; settingsSave();
-            net.setLocalSkin(g_set.skin);
+            if(inf) {g_set.infectedClass=infectionPreference=mu.operatorChoice;infectionClassRetry=0;}
+            else {g_set.skin=mu.operatorChoice;net.setLocalSkin(g_set.skin);}
+            g_setDirty = true; settingsSave();
             mu.operatorChoosing = false; snd(SND_UI_CLICK,.6f);
         } else if (pressed[VK_ESCAPE] || (buttons && mu.mx < W*.5f)) {
             mu.operatorChoosing = false; snd(SND_UI_CLICK,.4f);
@@ -1042,35 +1091,46 @@ void Game::menuDraw(bool pauseCtx) {
     if (!pauseCtx && mu.page == PG_LOBBY) { lobbyDraw(); menuNavigationDraw(); return; }
     const float W = (float)width, H = (float)height;
     if (mu.operatorChoosing) {
-        OperatorLayout cards(W,H);
+        const bool inf=mu.infectedChoosing;
+        const int count=inf?INFECTION_CLASS_COUNT:SKIN_COUNT;
+        OperatorLayout cards(W,H,count);
         hud.rect(0,0,W,H,Vec4(.012f,.018f,.025f,.97f));
-        hud.centered(fontBig,W*.5f,H*.065f,.85f,Vec4(.93f,.96f,1,1),"CHOOSE YOUR OPERATOR");
-        hud.centered(fontSmall,W*.5f,H*.145f,.48f,Vec4(.57f,.70f,.77f,1),"MULTIPLAYER  /  APPEARANCE ONLY");
+        hud.centered(fontBig,W*.5f,H*(inf?.045f:.065f),.85f,Vec4(.93f,.96f,1,1),inf?"CHOOSE YOUR INFECTED":"CHOOSE YOUR OPERATOR");
+        hud.centered(fontSmall,W*.5f,H*(inf?.155f:.145f),.48f,Vec4(.57f,.70f,.77f,1),inf?"INFECTION  /  APPLIES ON YOUR NEXT INFECTED SPAWN":"MULTIPLAYER  /  APPEARANCE ONLY");
         Texture& portraits = operatorTexture();
         const float left[] = {20,401,779,1156}, right[] = {382,760,1137,1515};
         const char* details[] = {"SIGNATURE: SPECTRE .300", "SIGNATURE: BASTION 7.62", "SIGNATURE: THUNDER-12", "SIGNATURE: SANDSTORM .50"};
-        for(int i=0;i<SKIN_COUNT;i++) {
+        for(int i=0;i<count;i++) {
             float x=cards.x+i*(cards.w+cards.gap), y=cards.y;
             bool on=i==mu.operatorChoice;
             Vec4 line=on?Vec4(.25f,.78f,1,1):Vec4(.20f,.26f,.30f,1);
             hud.rect(x-3,y-3,cards.w+6,cards.h+6,line);
             hud.rect(x,y,cards.w,cards.h,Vec4(.025f,.035f,.045f,1));
-            if(portraits.id) {
+            if(inf && infectionPortraits[i]) {
+                hud.setTextureRGBA(infectionPortraits[i]);
+                hud.rectTex(x+(cards.w-cards.h*.69f*.75f)*.5f,y,cards.h*.69f*.75f,cards.h*.69f,0,1,1,0,Vec4(1,1,1,on?1.f:.76f));
+                hud.setTexture(hud.whiteTex);
+            } else if(!inf && portraits.id) {
                 hud.setTextureRGBA(portraits.id);
                 hud.rectTex(x,y,cards.w,cards.h*.77f,left[i]/1536.f,135.f/1024.f,right[i]/1536.f,650.f/1024.f,Vec4(1,1,1,on?1.f:.76f));
                 hud.setTexture(hud.whiteTex);
             }
-            float scale=std::min(.62f, cards.w/(fontSmall.measure(skinName(i),1)+20));
-            hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*.81f,scale,Vec4(.94f,.96f,1,1),skinName(i));
-            float ds=std::min(.34f,cards.w/(fontSmall.measure(details[i],1)+16));
-            hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*.91f,ds,Vec4(.58f,.71f,.78f,1),details[i]);
+            const char* name=inf?infectionClassDef(i).name:skinName(i);
+            float scale=std::min(.62f, cards.w/(fontSmall.measure(name,1)+20));
+            hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.69f:.81f),scale,Vec4(.94f,.96f,1,1),name);
+            const char* stats[]={"100 HP / FASTEST / ENDLESS STAMINA","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 1 PER LIFE"};
+            const char* tactics[]={"Sprint, flank and lunge into close combat.","G spits glowing poison. Deny escape routes.","Absorb fire and land devastating melee hits.","G screams. Reveal all humans for 3 seconds."};
+            const char* detail=inf?stats[i]:details[i];
+            float ds=std::min(.34f,cards.w/(fontSmall.measure(detail,1)+16));
+            hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.81f:.91f),ds,Vec4(.58f,.71f,.78f,1),detail);
+            if(inf)hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*.91f,std::min(.30f,cards.w/(fontSmall.measure(tactics[i],1)+16)),Vec4(.68f,.78f,.77f,1),tactics[i]);
             if(on) hud.rect(x,y+cards.h-3,cards.w,3,line);
         }
-        hud.centered(fontSmall,W*.5f,H*.78f,.42f,Vec4(.64f,.74f,.80f,1),"ARROWS OR 1-4 TO CHOOSE / ENTER TO CONFIRM / " + keyName(g_set.key[ACT_SIGNATURE]) + " EQUIPS YOUR SIGNATURE IN GAME");
+        hud.centered(fontSmall,W*.5f,H*.78f,.42f,Vec4(.64f,.74f,.80f,1),inf?"ARROWS OR 1-4 TO CHOOSE / ENTER TO CONFIRM / APPLIES NEXT SPAWN":"ARROWS OR 1-4 TO CHOOSE / ENTER TO CONFIRM / " + keyName(g_set.key[ACT_SIGNATURE]) + " EQUIPS YOUR SIGNATURE IN GAME");
         hud.rect(W*.20f,H*.84f,W*.27f,H*.07f,Vec4(.10f,.14f,.18f,1));
         hud.rect(W*.53f,H*.84f,W*.27f,H*.07f,Vec4(.08f,.33f,.45f,1));
         hud.centered(fontSmall,W*.335f,H*.857f,.52f,Vec4(.8f,.86f,.90f,1),"ESC  /  BACK");
-        hud.centered(fontSmall,W*.665f,H*.857f,.52f,Vec4(.92f,.97f,1,1),"CONFIRM OPERATOR");
+        hud.centered(fontSmall,W*.665f,H*.857f,.52f,Vec4(.92f,.97f,1,1),inf?"CONFIRM INFECTED":"CONFIRM OPERATOR");
         return;
     }
     menuDrawPage(pauseCtx);
@@ -1171,7 +1231,7 @@ void Game::drawFps() {
     if (!g_set.showFps) return;
     char b[48];
     sprintf(b, "%d FPS  %.1f MS", (int)(mu.fpsShown + 0.5f), mu.fpsShown > 0 ? 1000.0f / mu.fpsShown : 0.0f);
-    if (state == ST_MENU || state==ST_PAUSE) {
+    if (state == ST_MENU || pauseMenuOpen()) {
         float s=std::max(.35f,std::min(width/1280.f,height/720.f));
         hud.text(fontSmall,width-48*s-fontSmall.measure(b,.42f*s),14*s,.42f*s,Vec4(.68f,.74f,.71f,1),b); return;
     }
@@ -1185,6 +1245,13 @@ void Game::drawFps() {
 }
 
 // ------------------------------------------------------------------ input routing (window procedure)
+void Game::resumeFromPause() {
+    if(state==ST_PAUSE)state=ST_PLAY;
+    deadPause=false;
+    captureMouse(state==ST_PLAY);
+    clearGameplayInput();
+}
+
 void Game::inputKey(int vk, bool down, bool repeat) {
     if (vk <= 0 || vk >= 256) return;
     // Keyboard and controller use one Escape state machine; Armory owns back/cancel before resume.
@@ -1201,12 +1268,16 @@ void Game::inputKey(int vk, bool down, bool repeat) {
         if (gameMode==MODE_EXTRACTION && (ex.result || state==ST_DEAD)) {
             net.leave(); netChoice=0; netAutoDeploy=false; state=ST_MENU; menuGo(0); captureMouse(false); clearGameplayInput(); return;
         }
-        if (state==ST_PLAY) {
-            state=ST_PAUSE; mu.pausePage=0; mu.row=0; mu.capturing=false; mu.confirm=0; mu.selY=-1;
-            captureMouse(false); clearGameplayInput(); if (!mute) audio.play(SND_UI,.5f); return;
+        if (pauseMenuOpen() && mu.pausePage==0 && !mu.operatorChoosing && !mu.confirm) {
+            resumeFromPause(); if (!mute) audio.play(SND_UI,.5f); return;
         }
-        if (state==ST_PAUSE && mu.pausePage==0 && !mu.operatorChoosing && !mu.confirm) {
-            state=ST_PLAY; captureMouse(true); clearGameplayInput(); if (!mute) audio.play(SND_UI,.5f); return;
+        if (state==ST_PLAY || (state==ST_DEAD && !deadPause && net.active())) {
+            if(state==ST_DEAD) {
+                deadPause=true;
+                if(gadgetPickOpen)gadgetPickClose(true);
+            } else state=ST_PAUSE;
+            mu.pausePage=0; mu.row=0; mu.scroll=0; mu.capturing=false; mu.confirm=0; mu.selY=-1;
+            captureMouse(false); clearGameplayInput(); if (!mute) audio.play(SND_UI,.5f); return;
         }
     }
     keys[vk] = down;
@@ -1296,7 +1367,27 @@ static const char* WEAPON_DESC[] = {
     "SINGLE-SHOT POWER LAUNCHER. LARGE TUBE, HEAVY SHOULDER SUPPORT AND A WIDE BLAST.",
     "ROTARY SUPPORT WEAPON. SIX-BARREL CLUSTER, ONE-HUNDRED-SIXTY-ROUND SIDE MODULE AND SUSTAINED FIRE.",
     "DRUM LAUNCHER. SIX ROUNDS, DENSE HEAVY HOUSING AND CONTROLLED EXPLOSIVE VOLLEYS.",
-    "EXPERIMENTAL ENERGY RIFLE. THIRTY-SHOT CELL, LAYERED EMITTER AND EMBEDDED STATUS LIGHTS."
+    "EXPERIMENTAL ENERGY RIFLE. THIRTY-SHOT CELL, LAYERED EMITTER AND EMBEDDED STATUS LIGHTS.",
+    "HARRIER ASSAULT RIFLE. THIRTY ROUNDS, ADJUSTABLE STOCK AND A FAST CONTROLLED CADENCE.",
+    "IRONWOLF BATTLE RIFLE. TWENTY ROUNDS, WALNUT STOCK AND HEAVY SEMI-AUTOMATIC FIRE.",
+    "NIGHTFALL BULLPUP. THIRTY-SIX ROUNDS AND A COMPACT REAR-MAGAZINE LAYOUT.",
+    "SIDEWINDER CARBINE. TWENTY-FIVE ROUNDS, OPEN HANDGUARD AND A FOLDING STOCK.",
+    "LANCER AUTOMATIC RIFLE. TWENTY-FOUR ROUNDS AND MEASURED HIGH-IMPACT FIRE.",
+    "FIREFLY SMG. FORTY ROUNDS, WIRE STOCK AND EXTREMELY FAST CLOSE-RANGE FIRE.",
+    "RICOCHET SMG. TWENTY-EIGHT HEAVY ROUNDS IN A COMPACT FOLDING FRAME.",
+    "HORNET PDW. FIFTY ROUNDS IN A HORIZONTAL TOP MAGAZINE.",
+    "WHIRLWIND SMG. SIXTY-FOUR-ROUND TWIN DRUM WITH SUSTAINED CLOSE-RANGE FIRE.",
+    "DOORBREAKER PUMP SHOTGUN. SIX SHELLS, TELESCOPIC STOCK AND A SOLID EIGHT-PELLET SPREAD.",
+    "JACKHAMMER AUTOMATIC SHOTGUN. TEN-SHELL DRUM AND A HEAVY BULLPUP FRAME.",
+    "SAWBUCK SHORT SHOTGUN. FOUR SHELLS, WALNUT FURNITURE AND A POWERFUL SLOW PUMP.",
+    "SENTINEL MARKSMAN RIFLE. SIXTEEN ROUNDS AND A CLEAR PRECISION OPTIC.",
+    "WHITEOUT BOLT RIFLE. FIVE ROUNDS, PALE FINISH AND A PRECISION SHOULDER STOCK.",
+    "BLACKFIN BULLPUP BOLT RIFLE. SEVEN ROUNDS AND A COMPACT SCOPED SILHOUETTE.",
+    "CITADEL SUPPORT WEAPON. SEVENTY-FIVE-ROUND BELT BOX AND DEPLOYED SUPPORT LEGS.",
+    "CHAINSAW MACHINE GUN. ONE-HUNDRED-ROUND BELT BOX AND A VERTICAL CONTROL GRIP.",
+    "LONGHORN MACHINE GUN. FORTY-ROUND TOP MAGAZINE, WALNUT STOCK AND SLOW HEAVY FIRE.",
+    "MANTICORE ROCKET LAUNCHER. SINGLE FRONT-LOADED ROUND WITH A SIX-METER BLAST.",
+    "FUSEBOX COMPACT LAUNCHER. SINGLE FRONT-LOADED GRENADE AND A FOUR-AND-A-HALF-METER BLAST."
 };
 
 void Game::bakeWeaponIcons() {

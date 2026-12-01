@@ -42,7 +42,7 @@ int runExtractionAssetTests() {
     int failures=0;
     auto check=[&](const char* name,bool good){logLine("[extractionasset] %s %s",good?"PASS":"FAIL",name);if(!good)failures++;};
     std::vector<uint8_t> reference;
-    for(const char* name:{"horror","thin","crawler"}) {
+    for(const char* name:{"horror","thin","crawler","screamer"}) {
         auto bytes=assetBytes(name);std::string error;
         bool valid=!bytes.empty()&&extractionValidateAssetBytes(bytes,&error);
         logLine("[extractionasset] source=%s bytes=%llu valid=%d error=%s",name,(unsigned long long)bytes.size(),valid,error.c_str());

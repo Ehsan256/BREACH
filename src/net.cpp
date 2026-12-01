@@ -7,6 +7,7 @@
 #include "pvp.h"
 
 #include <iphlpapi.h>
+#include <ws2tcpip.h>
 
 #include <cstdio>
 #include <algorithm>
@@ -15,6 +16,7 @@
 #include <cstdlib>
 #include <cctype>
 #include <cctype>
+#include <sstream>
 
 void logLine(const char* fmt, ...);
 
@@ -410,14 +412,17 @@ bool Net::openSocket(int port, bool exclusive) {
     return true;
 }
 
-void netBroadcastTargets(int port, std::vector<sockaddr_in>& out) {
+static const char* const discoveryGroup = "239.255.77.4";
+
+void netBroadcastTargets(int port, std::vector<sockaddr_in>& out, std::vector<in_addr>& localAddresses) {
 
     // 255.255.255.255 often leaves through the wrong adapter (VPN, Hyper-V, WSL, Tailscale): also broadcast on the
     // directed broadcast address of every real IPv4 interface, computed from the adapter's own prefix length.
     out.clear();
+    localAddresses.clear();
     ULONG size = 16 * 1024;
     std::vector<unsigned char> buf(size);
-    ULONG flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
+    ULONG flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER | GAA_FLAG_INCLUDE_GATEWAYS;
     ULONG rc = GetAdaptersAddresses(AF_INET, flags, nullptr, (IP_ADAPTER_ADDRESSES*)buf.data(), &size);
     if (rc == ERROR_BUFFER_OVERFLOW) {
         buf.resize(size);
@@ -425,16 +430,26 @@ void netBroadcastTargets(int port, std::vector<sockaddr_in>& out) {
     }
     if (rc != NO_ERROR) return;
 
+    const auto addLocal = [&](in_addr addr, bool preferred) {
+        const bool duplicate=std::any_of(localAddresses.begin(),localAddresses.end(),[&](in_addr existing){
+            return addr.s_addr==existing.s_addr;
+        });
+        if (duplicate) return;
+        if (preferred) localAddresses.insert(localAddresses.begin(),addr);
+        else localAddresses.push_back(addr);
+    };
     for (IP_ADAPTER_ADDRESSES* a = (IP_ADAPTER_ADDRESSES*)buf.data(); a; a = a->Next) {
         if (a->OperStatus != IfOperStatusUp) continue;
         for (IP_ADAPTER_UNICAST_ADDRESS* u = a->FirstUnicastAddress; u; u = u->Next) {
             if (!u->Address.lpSockaddr || u->Address.lpSockaddr->sa_family != AF_INET) continue;
             unsigned int prefix = u->OnLinkPrefixLength;
             if (prefix < 8 || prefix > 30) continue;   // /32 point-to-point links (VPN, Tailscale) cannot broadcast
-            unsigned int ip = ntohl(((sockaddr_in*)u->Address.lpSockaddr)->sin_addr.s_addr);
+            const in_addr local=((sockaddr_in*)u->Address.lpSockaddr)->sin_addr;
+            unsigned int ip = ntohl(local.s_addr);
             unsigned int mask = 0xFFFFFFFFu << (32 - prefix);
             unsigned int bcast = (ip & mask) | ~mask;
-            if ((ip >> 24) == 127 || (ip >> 16) == 0xA9FE) continue;
+            if ((ip >> 24) == 127 || !ip) continue;
+            addLocal(local,a->FirstGatewayAddress && (ip>>16)!=0xA9FE);
             char txt[32];
             snprintf(txt, sizeof(txt), "%u.%u.%u.%u", (bcast >> 24) & 255, (bcast >> 16) & 255, (bcast >> 8) & 255, bcast & 255);
             sockaddr_in addr = mkAddr(txt, port);
@@ -451,6 +466,9 @@ void netBroadcastTargets(int port, std::vector<sockaddr_in>& out) {
                 for (char** p = he->h_addr_list; p && *p; p++) {
                     unsigned char* b = (unsigned char*)*p;
                     if (b[0] == 127 || (b[0] == 169 && b[1] == 254)) continue;
+                    in_addr local{};
+                    std::memcpy(&local,*p,sizeof(local));
+                    addLocal(local,false);
                     char ip[32];
                     snprintf(ip, sizeof(ip), "%d.%d.%d.255", b[0], b[1], b[2]);
                     out.push_back(mkAddr(ip, port));
@@ -460,15 +478,32 @@ void netBroadcastTargets(int port, std::vector<sockaddr_in>& out) {
     }
 }
 
+void netSendDiscoveryMulticast(SOCKET socket, int port, const std::vector<in_addr>& interfaces, const std::string& query) {
+    const auto destination=mkAddr(discoveryGroup,port);
+    const DWORD ttl=1;
+    if (setsockopt(socket,IPPROTO_IP,IP_MULTICAST_TTL,(const char*)&ttl,sizeof(ttl))!=0) return;
+    for (const auto& local : interfaces) {
+        if (setsockopt(socket,IPPROTO_IP,IP_MULTICAST_IF,(const char*)&local,sizeof(local))!=0) continue;
+        sendto(socket,query.data(),(int)query.size(),0,(const sockaddr*)&destination,sizeof(destination));
+    }
+}
+
+std::string Net::lanAddress() const {
+    if (!isHost() || m_lanAddresses.empty()) return {};
+    const char* address=inet_ntoa(m_lanAddresses.front());
+    return address?address:"";
+}
+
 void Net::setBroadcastPort(int port) {
     m_bcast = mkAddr("255.255.255.255", port);
-    netBroadcastTargets(port, m_bcastExtra);
+    netBroadcastTargets(port, m_bcastExtra,m_lanAddresses);
     logLine("net: discovery on %d subnet broadcast(s) + 255.255.255.255 (udp %d)", (int)m_bcastExtra.size(), port);
 }
 
 void Net::sendDiscovery(const std::string& s) {
     sendTo(m_bcast, s);
     for (auto& a : m_bcastExtra) sendTo(a, s);
+    netSendDiscoveryMulticast(m_sock,ntohs(m_bcast.sin_port),m_lanAddresses,s);
 }
 
 bool Net::host(int port, bool coop, int mapId, const std::string& name) {
@@ -478,6 +513,11 @@ bool Net::host(int port, bool coop, int mapId, const std::string& name) {
         m_status = NET_FAILED;
         m_statusText = "CANNOT HOST - PORT 25900 IN USE (ANOTHER HOST RUNNING?)";
         return false;
+    }
+    const auto group=mkAddr(discoveryGroup,port).sin_addr;
+    for (const auto& local : m_lanAddresses) {
+        ip_mreq membership{group,local};
+        setsockopt(m_sock,IPPROTO_IP,IP_ADD_MEMBERSHIP,(const char*)&membership,sizeof(membership));
     }
     m_role = NET_HOST;
     m_coop = coop;
@@ -707,8 +747,10 @@ void Net::configureSession(int map,bool coop,int zombie,int mode,int pvp,int dif
     if(!isHost())return;
     if((map!=m_map||(started&&!sessionStarted))&&!requireMap(map))return;
     setMaxPlayers(rules.maxPlayers);
-    int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0)|(rules.evolutionChaos?32:0)|((pvpEvolutionGunCount(rules.evolutionGunsPerRotation)-20)/10<<6);
-    std::string body=std::to_string(map)+" "+std::to_string(coop)+" "+std::to_string(zombie)+" "+std::to_string(mode)+" "+std::to_string(pvp)+" "+std::to_string(difficulty)+" "+std::to_string(bots)+" "+std::to_string(started)+" "+std::to_string(rules.maxPlayers)+" "+std::to_string(rules.roundSeconds)+" "+std::to_string(rules.freezeSeconds)+" "+std::to_string(flags);
+    int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0)|(rules.evolutionChaos?32:0)|(rules.evolutionDogs?256:0)|((pvpEvolutionGunCount(rules.evolutionGunsPerRotation)-20)/10<<6);
+    flags|=(std::clamp(rules.christmasStageSelection,-1,2)+1)<<9;
+    flags|=(std::clamp(rules.infectionPreset,0,2)<<11)|(rules.infectionRescue?0x2000:0)|(std::clamp(rules.infectionRespawns,0,20)<<14);
+    std::string body=std::to_string(map)+" "+std::to_string(coop)+" "+std::to_string(zombie)+" "+std::to_string(mode)+" "+std::to_string(pvp)+" "+std::to_string(difficulty)+" "+std::to_string(bots)+" "+std::to_string(started)+" "+std::to_string(rules.maxPlayers)+" "+std::to_string(rules.roundSeconds)+" "+std::to_string(rules.freezeSeconds)+" "+std::to_string(flags)+" "+std::to_string(std::max(matchset::STAMINA_NONE,std::min(matchset::STAMINA_INFINITE,rules.stamina)));
     if(body!=m_sessionBody){m_sessionBody=body;++sessionRevision;m_map=map;m_coop=coop;m_zombie=zombie;sessionStarted=started;sessionRules=rules;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=difficulty;sessionBots=bots;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
     if(m_sessionJoined!=m_joinedTotal){m_sessionJoined=m_joinedTotal;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
 }
@@ -744,6 +786,8 @@ void Net::leave() {
     m_handoff=NetHandoffState();handoffPromoted=handoffRetired=handoffChanged=false;handoffPayload.clear();handoffStatus.clear();
     m_resumeToken.clear();m_resumeKeys.clear();reconnectPending=false;m_reconnectStarted=m_reconnectNext=0;
     sessionStarted=sessionFresh=false;sessionRevision=0;m_sessionBody.clear();m_sessionJoined=-1;
+    m_lobbyBody.clear();
+    m_lanAddresses.clear();
     huntActive=false;huntMoveGate=nullptr;huntVisibility=nullptr;huntVoiceGate=nullptr;huntFilter=nullptr;evHunt.clear();
     m_localPresentation=WeaponPresentation();
     m_localArmory=armory::WeaponConfig();localArmory=nullptr;armoryGate=nullptr;
@@ -778,7 +822,7 @@ void Net::leave() {
     evPickups.clear();
     evDrops.clear();
     evPickupClaims.clear(); evPickupStates.clear(); evPickupGone.clear(); evPickupGrants.clear(); evReliable.clear(); evUpg.clear(); evRevive.clear(); evReviveHold.clear();
-    m_rel.clear(); m_probes.clear();
+    m_rel.clear(); m_probes.clear();m_pvpAssembly={};
     m_hist.clear(); m_voiceRate.clear(); evVoice.clear(); evNextMap = -1; repLobby = LobbyRep(); lobbyCtl.p.clear(); lobbyCtl.countdown = -1; m_rdvOn = false; m_authNonce.clear();
     repPU.clear();
     repProjs.clear();
@@ -868,7 +912,7 @@ void Net::sendPvp(const std::string& line, bool reliable) {
             const auto filtered=huntFilter(p.id,line);if(filtered.empty())continue;
             if(reliable)sendRel(p.addr,filtered);else sendTo(p.addr,filtered);
         }
-    }else if (reliable) sendRelAll(line); else sendAllPeers(line);
+    }else for(const auto& packet:netPvpPackets(line)){if(reliable)sendRelAll(packet);else sendAllPeers(packet);}
 }
 void Net::sendSquad(const std::string& line,int team,bool reliable) {
     if(m_role!=NET_HOST||line.empty()||line.size()>1000)return;
@@ -1300,6 +1344,14 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         logLine("net: %s", kickedText.c_str());
         return;
     }
+    if(line[0]=='C' && line[1] && line[2]==' ' && strchr("RDBQ",line[1])) {
+        NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
+        const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
+        const bool request=line[1]=='R'||line[1]=='Q';
+        if(strlen(line)<=700&&evThrowable.size()<256&&((m_role==NET_HOST&&sender&&request)||(m_role==NET_CLIENT&&hostSource&&!request)))
+            evThrowable.push_back({sender?sender->id:0,line});
+        return;
+    }
     if(line[0]=='Q' && line[1] && line[2]==' ' && strchr("RS",line[1])) {
         NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
         const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
@@ -1390,11 +1442,16 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     }
     if(strncmp(line,"LCFG ",5)==0) {
         if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
-        unsigned rev=0;int map,coop,zombie,mode,pvp,diff,bots,started,maxp,round,freeze,flags;
-        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags)!=13||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>2||mode<0||mode>4||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>191)return;
+        unsigned rev=0;int map,coop,zombie,mode,pvp,diff,bots,started,maxp,round,freeze,flags,stamina;
+        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags,&stamina)!=14||stamina<matchset::STAMINA_NONE||stamina>matchset::STAMINA_INFINITE||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>2||mode<0||mode>4||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>0x7ffff||((flags>>14)&31)>20||(flags&192)==192||((flags>>11)&3)==3)return;
         if(!requireMap(map))return;
         sessionRevision=rev;m_map=map;m_coop=coop;m_zombie=zombie;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=diff;sessionBots=bots;sessionStarted=started;
-        sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.evolutionChaos=flags&32;sessionRules.evolutionGunsPerRotation=20+10*(flags>>6);sessionRules.cheats=sessionRules.godMode=false;sessionRules.clamp();sessionFresh=true;return;
+        sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.evolutionChaos=flags&32;sessionRules.evolutionDogs=flags&256;sessionRules.evolutionGunsPerRotation=20+10*((flags>>6)&3);
+        sessionRules.christmasStageSelection=((flags>>9)&3)-1;
+        sessionRules.infectionPreset=(flags>>11)&3;
+        sessionRules.infectionRescue=(flags&0x2000)!=0;
+        sessionRules.infectionRespawns=(flags>>14)&31;
+        sessionRules.stamina=stamina;sessionRules.cheats=sessionRules.godMode=false;sessionRules.clamp();sessionFresh=true;return;
     }
     if (strncmp(line, "LSTA ", 5) == 0 && m_role == NET_CLIENT) {
         LobbyRep r;
@@ -1455,7 +1512,19 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             return;
         }
     }
-    if ((strncmp(line,"ER ",3)==0 || strncmp(line,"ED ",3)==0 || strncmp(line,"EC ",3)==0 || strncmp(line,"REVT ",5)==0 || strncmp(line,"EVR ",4)==0 || strncmp(line,"SQP ",4)==0 || strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line,"PR ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0 || strncmp(line, "PX ", 3) == 0) && m_role == NET_CLIENT) {
+    if(std::strncmp(line,"PVF ",4)==0){
+        if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
+        std::string complete;
+        if(m_pvpAssembly.push(line,now,complete)){
+            PvpSnapshot snapshot;
+            if(pvpDecodeState(complete.c_str(),snapshot)&&snapshot.epoch>=pvpEpoch&&
+               (snapshot.map==m_map||snapshot.map<0||requireMap(snapshot.map))){
+                if(evPvp.size()<256)evPvp.push_back(std::move(complete));
+            }
+        }
+        return;
+    }
+    if ((strncmp(line,"PCG ",4)==0 || strncmp(line,"ER ",3)==0 || strncmp(line,"KD ",3)==0 || strncmp(line,"ED ",3)==0 || strncmp(line,"EC ",3)==0 || strncmp(line,"REVT ",5)==0 || strncmp(line,"CX ",3)==0 || strncmp(line,"IX ",3)==0 || strncmp(line,"KO ",3)==0 || strncmp(line,"EVR ",4)==0 || strncmp(line,"SQP ",4)==0 || strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line,"PR ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0 || strncmp(line, "PX ", 3) == 0) && m_role == NET_CLIENT) {
         if(!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port||strlen(line)>1000)return;
         // Both the reliable rematch command and its repeated state snapshot
         // can cause a map build. Refuse missing assets before queuing either.
@@ -1675,13 +1744,27 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     }
     if (strncmp(line, "HP ", 3) == 0 && m_role == NET_HOST) {
         if(huntActive)return; // Hunt resolves authenticated shot intents against host collision and ammo.
-        int shooter = 0, target = 0, head = 0,ep=0,sl=0,tl=0,cleave=0,weapon=-1;char token[29]={},trailing=0;
+        int shooter = 0, target = 0, head = 0,ep=0,sl=0,tl=0,cleave=0,weapon=-1,consumed=0;char token[29]={};
         float dmg = 0;
         armory::WeaponConfig config;
-        int fields=sscanf(line, "HP %d %d %f %d %d %d %d %d %d %28s %c", &shooter, &target, &dmg, &head,&ep,&sl,&tl,&cleave,&weapon,token,&trailing);
+        int fields=sscanf(line, "HP %d %d %f %d %d %d %d %d %d %28s%n", &shooter, &target, &dmg, &head,&ep,&sl,&tl,&cleave,&weapon,token,&consumed);
         if(fields!=10 || cleave<0 || cleave>1 || (weapon < -2 && weapon != KNIFE_WEAPON) || weapon >= WEAPON_COUNT || head<0 || head>1 || (cleave&&weapon!=4)||
            !netArmoryDecode(token,config)||(weapon>=0&&config.weapon!=weapon))return;
         if(!std::isfinite(dmg)||dmg<=0||dmg>50000)return;
+        // The reliable hit can precede the next 20 Hz movement report. Carry
+        // aim at fire while retaining host-owned position, identity and life.
+        // Legacy reports omit both angles; partial or extra fields are invalid.
+        float shotYaw=0,shotPitch=0;bool hasShotAim=false;std::istringstream aim(line+consumed);aim>>std::ws;
+        if(!aim.eof()){
+            std::string extra;hasShotAim=true;
+            if(!(aim>>shotYaw>>shotPitch)||(aim>>extra)||!std::isfinite(shotYaw)||!std::isfinite(shotPitch)||
+               std::fabs(shotYaw)>3.141603f||std::fabs(shotPitch)>1.570807f)return;
+        }
+        auto acceptsShotAim=[&](NetPlayer* sp,NetPlayer* tp){
+            if(!hasShotAim||!sp)return lagCompAccept(sp,tp,now);
+            NetPlayer fired=*sp;fired.yaw=shotYaw;fired.pitch=shotPitch;
+            return lagCompAccept(&fired,tp,now);
+        };
         if(from.sin_family){
             NetPlayer* sender=findByAddr(from);auto* victim=find(target);
             if(!sender||sender->id!=shooter||!sender->alive||!victim||ep!=pvpEpoch||sl!=sender->pvpLife||tl!=victim->pvpLife||
@@ -1697,7 +1780,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             if(ep!=pvpEpoch||!sp||!tp||sl!=sp->pvpLife||tl!=tp->pvpLife||!sp->alive||!tp->alive)return;
             if(cleave || weapon==4) {
                 if(!katanaAccept(sp,tp,dmg,head!=0,cleave!=0,now))return;
-            } else if(from.sin_family && weapon!=KNIFE_WEAPON && !lagCompAccept(sp,tp,now))return;
+            } else if(from.sin_family && weapon!=KNIFE_WEAPON && !acceptsShotAim(sp,tp))return;
         } else if(cleave||weapon==4) {
             if(!katanaAccept(find(shooter),find(target),dmg,head!=0,cleave!=0,now))return;
         }
@@ -1721,7 +1804,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         NetPlayer* tp = find(target);
         NetPlayer* sp = find(shooter);
         if (!tp || !tp->alive) return;
-        if (!cleave&&weapon!=4&&weapon!=KNIFE_WEAPON&&!lagCompAccept(sp, tp, now)) return;      // firearm aim plausibility; katana uses its area cone above
+        if (!cleave&&weapon!=4&&weapon!=KNIFE_WEAPON&&!acceptsShotAim(sp,tp)) return;      // firearm aim plausibility; katana uses its area cone above
         if (sp && sp->team == tp->team && !m_ffa) return;
         tp->health -= dmg;
         if (tp->health <= 0.0f) {
@@ -1964,8 +2047,10 @@ void Net::hitPlayer(int targetId, float dmg, bool head, bool cleave, int weapon)
     const auto config=localArmoryConfig(cleave?4:weapon);
     if(weapon==-1)weapon=config.weapon;
     const auto token=netArmoryEncode(config);
-    char msg[160];
-    snprintf(msg, sizeof(msg), "HP %d %d %.1f %d %d %d %d %d %d %s", m_id, targetId, dmg, head ? 1 : 0,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,find(targetId)?find(targetId)->pvpLife:0,cleave?1:0,weapon,token.c_str());
+    if(!std::isfinite(m_local[3])||!std::isfinite(m_local[4])||std::fabs(m_local[4])>1.570807f)return;
+    const float shotYaw=std::remainder(m_local[3],6.28318530718f);
+    char msg[192];
+    snprintf(msg, sizeof(msg), "HP %d %d %.1f %d %d %d %d %d %d %s %.6f %.6f", m_id, targetId, dmg, head ? 1 : 0,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,find(targetId)?find(targetId)->pvpLife:0,cleave?1:0,weapon,token.c_str(),shotYaw,m_local[4]);
     if (m_role == NET_CLIENT) {
         sendRel(m_hostAddr, msg);
     } else if (m_role == NET_HOST) {
@@ -2020,6 +2105,7 @@ void Net::update(float) {
         sockaddr_in from{};
         int fl = sizeof(from);
         int n = recvfrom(m_sock, buf, sizeof(buf) - 1, 0, (sockaddr*)&from, &fl);
+        if(n<0&&WSAGetLastError()==WSAEMSGSIZE)continue; // Discard only the oversized datagram, then drain queued movement.
         if (n <= 0) break;
         buf[n] = 0;
         m_winRxB += n + 28; m_winRxP++;

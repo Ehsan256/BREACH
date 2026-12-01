@@ -62,6 +62,7 @@ void Game::pvpDrawDroneWorld() {
     if(!pvpOn()||pvpm.over)return;
     sceneShader.use();
     for(const auto& p:pvpm.pl) {
+        if(evoDogsOn())continue;
         if(!p.present||!p.alive||p.health<=0||p.droneLife!=p.life||p.droneEvent<=0||p.droneUntil<=p.droneStarted)continue;
         const float age=pvpm.t-p.droneStarted,duration=p.droneUntil-p.droneStarted;
         if(age<0||age>duration+.45f||length2(p.droneOrigin-cameraPos())>110.f*110.f)continue;

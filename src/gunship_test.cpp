@@ -1,5 +1,6 @@
 #include "game.h"
 #include "level_rocket_riot.h"
+#include "level_knockout.h"
 #include "models.h"
 #include "classic_dust2.h"
 #include <algorithm>
@@ -21,9 +22,9 @@ int runGunshipTests(Game& g) {
     PvpRules allModeRules=originalRules;allModeRules.modeMask=(1u<<PVP_COUNT)-1;pvpRegisterRules(g.mapIndex,allModeRules);
     for(int mode=0;mode<PVP_COUNT;mode++) {
         if(mode==PVP_CASTEL)continue; // Actual authored castle is covered by --palace-hazard-test.
-        if(mode==PVP_ROCKET_RIOT){
-            g.pvpStop();g.mapIndex=rocketRiotMapId();g.buildLevel();ready(mode);
-            ck("authored Rocket Riot rejects C130 and every gadget slot",g.rocketRiotOn()&&g.gadgetSlots()==0&&g.grenadeCount(GT_GUNSHIP)==0&&!g.gunshipAvailable()&&!g.gunshipBegin(g.pvpLocalId(),g.airLife(g.pvpLocalId()),1));
+        if(pvpFixedArenaMode(mode)){
+            g.pvpStop();g.mapIndex=mode==PVP_CHRISTMAS?christmasMapId():mode==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();g.buildLevel();ready(mode);
+            ck("authored fixed arena rejects C130 and every gadget slot",(g.rocketArenaOn()||g.christmasOn())&&g.pvpm.mode==mode&&g.gadgetSlots()==0&&g.grenadeCount(GT_GUNSHIP)==0&&!g.gunshipAvailable()&&!g.gunshipBegin(g.pvpLocalId(),g.airLife(g.pvpLocalId()),1));
             g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();continue;
         }
         if(mode==PVP_TRAIN){

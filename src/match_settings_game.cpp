@@ -9,7 +9,7 @@
 using namespace matchset;
 
 namespace {
-bool fixedMapMode(int mode) { return mode == PVP_HUNT || mode == PVP_TRAIN || mode == PVP_CASTEL || mode == PVP_JUGGERNAUT || mode == PVP_ROCKET_RIOT; }
+bool fixedMapMode(int mode) { return mode == PVP_HUNT || mode == PVP_TRAIN || mode == PVP_CASTEL || mode == PVP_JUGGERNAUT || pvpFixedArenaMode(mode); }
 void applyRuleOverrides(PvpRules& r, const Config& s, int mode) {
     if (s.roundSeconds > 0) {
         if (mode == PVP_SND) r.sndRound = (float)s.roundSeconds;
@@ -29,6 +29,7 @@ bool Game::msBotsAvailable(std::string* why) const {
     if (net.active()&&!net.isHost()) { if (why) *why = "ONLY THE HOST CAN MANAGE BOTS"; return false; }
     if(gameMode==MODE_ZOMBIE)return true;
     if (!pvpOn()) { if (why) *why = "THIS MODE HAS NO TEAM BOTS - ITS ENEMIES COME FROM THE WAVE DIRECTOR"; return false; }
+    if (infectionOn()) { if (why) *why = "INFECTION REQUIRES HUMAN PLAYERS"; return false; }
     if (huntOn()) { if (why) *why = "HUNT IS A HUMAN-ONLY MODE"; return false; }
     if (!pvpm.rules) return false;
     return true;
@@ -80,6 +81,14 @@ int Game::msAddBot(int teamPick, int skill, std::string* why) {
     botRoster = live;
     const int id = nextBotId(botRoster);
     if (id < 0) return refuse("NO FREE BOT SLOT");
+    if(christmasOn()&&christmas.started){
+        if(!christmas.admit(id,0,true))return refuse("NO FREE CHRISTMAS SLOT");
+        botRoster.push_back({id,0,clampSkill(skill)});
+        botRosterCustom=true;pvpBotCount=(int)botRoster.size();
+        christmasReconcile();christmasRt.send=0;
+        addFeed("BOT "+std::to_string(id-BOT_ID_BASE+1)+" JOINED THE COOKIES",Vec3(.55f,.9f,.6f));
+        return id;
+    }
     int n[2] = { 0, 0 };
     for (const auto& p : pvpm.pl) if (p.present) n[p.team ? 1 : 0]++;
     BotSlot slot; slot.id = id; slot.skill = clampSkill(skill);
@@ -107,6 +116,7 @@ bool Game::msRemoveBot(int id) {
     auto it = std::find_if(botRoster.begin(), botRoster.end(), [&](const BotSlot& b) { return b.id == id; });
     if (!bot || it == botRoster.end()) return false;
     const std::string name = bot->name;
+    if(christmasOn()){christmas.disconnect(id);christmasRt.send=0;}
     auto& ms = pvpm.ms;
     // A leaving bot must not keep a bomb or an objective hostage.
     if (ms.carrier == id) { ms.carrier = -1; ms.bombPos = bot->pos; }
@@ -199,7 +209,7 @@ int Game::msBalanceBots() {
 }
 
 bool Game::msSwitchLocalTeam() {
-    if (!pvpOn() || pvpm.over || huntOn() || !pvpm.teamMode() || !matchApplied.allowTeamSwitch || (pvpm.mode==PVP_SND&&pvpm.ms.roundLive)) return false;
+    if (!pvpOn() || pvpm.over || huntOn() || infectionOn() || !pvpm.teamMode() || !matchApplied.allowTeamSwitch || (pvpm.mode==PVP_SND&&pvpm.ms.roundLive)) return false;
     auto* me = pvpm.find(pvpLocalId());
     if (!me) return false;
     const int team = me->team ? 0 : 1;
@@ -219,7 +229,7 @@ bool Game::msSwitchLocalTeam() {
 }
 
 bool Game::msSwitchPlayerTeam(int id,int team) {
-    if(!pvpOn()||!net.isHost()||pvpm.over||huntOn()||!pvpm.teamMode()||!matchApplied.allowTeamSwitch||team<0||team>1||
+    if(!pvpOn()||!net.isHost()||pvpm.over||huntOn()||infectionOn()||!pvpm.teamMode()||!matchApplied.allowTeamSwitch||team<0||team>1||
        (pvpm.mode==PVP_SND&&pvpm.ms.roundLive))return false;
     auto* p=pvpm.find(id);if(!p||!net.findById(id)||p->team==team)return false;
     auto& ms=pvpm.ms;
@@ -251,7 +261,7 @@ void Game::msApplyDraft() {
     Config d = matchDraft; d.clamp();
     // Chaos is a pre-match choice. Applying another rule (or resetting the
     // draft) must never turn a live shared event on/off under clients' feet.
-    if(state!=ST_MENU){d.evolutionChaos=matchApplied.evolutionChaos;d.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
+    if(state!=ST_MENU){d.evolutionDogs=matchApplied.evolutionDogs;d.evolutionChaos=matchApplied.evolutionChaos;d.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
     if(net.active()){
         d.cheats=d.godMode=false;
         d.maxPlayers=std::max(d.maxPlayers,msHumanCount());
@@ -261,7 +271,7 @@ void Game::msApplyDraft() {
     matchApplied = d; matchDraft = d;
     if(gameMode==MODE_ZOMBIE)while(msBotCount()>botCap(d.maxPlayers,msHumanCount())&&!botRoster.empty())msRemoveBot(botRoster.back().id);
     if (pvpOn()) {
-        pvpm.friendlyFire = d.friendlyFire; pvpm.infiniteWarmup = d.infiniteWarmup;
+        pvpm.friendlyFire = (knockoutOn()||christmasOn()||infectionOn())?false:d.friendlyFire; pvpm.infiniteWarmup = d.infiniteWarmup;
         // Round / freeze overrides: rebuild the per-match rules copy and shift the running clock by the difference.
         const PvpRules* base = (pvpm.rules == &matchRules) ? pvpRulesForMap(mapIndex) : pvpm.rules;
         if (base && !huntOn() && (d.roundSeconds != old.roundSeconds || d.freezeSeconds != old.freezeSeconds)) {
@@ -290,8 +300,13 @@ void Game::msApplyDraft() {
     if (d.freezeSeconds != old.freezeSeconds) note("FREEZE TIME");
     if (d.friendlyFire != old.friendlyFire) note(d.friendlyFire ? "FRIENDLY FIRE ON" : "FRIENDLY FIRE OFF");
     if (d.infiniteAmmo != old.infiniteAmmo) note(d.infiniteAmmo ? "INFINITE AMMO ON" : "INFINITE AMMO OFF");
+    if (d.stamina != old.stamina) note(d.stamina <= STAMINA_NONE ? "STAMINA OFF" : d.stamina >= STAMINA_INFINITE ? "INFINITE STAMINA" : ("STAMINA " + std::to_string(d.stamina) + "%").c_str());
     if(d.evolutionGunsPerRotation!=old.evolutionGunsPerRotation)note("EVOLUTION ROTATION SIZE");
+    if(d.evolutionDogs!=old.evolutionDogs)note(d.evolutionDogs?"EVOLUTION TRACKER DOGS":"EVOLUTION RECON DRONES");
     if (d.evolutionChaos != old.evolutionChaos) note(d.evolutionChaos ? "ARENA CHAOS ON" : "ARENA CHAOS OFF");
+    if(d.christmasStageSelection!=old.christmasStageSelection)note("CHRISTMAS STAGES ON RESTART");
+    if(d.infectionRespawns!=old.infectionRespawns)note("ZOMBIE RESPAWNS NEXT ROUND");
+    if(d.infectionRescue!=old.infectionRescue)note(d.infectionRescue?"RESCUE ENDING NEXT ROUND":"STANDARD ENDING NEXT ROUND");
     if (d.infiniteWarmup != old.infiniteWarmup) note(d.infiniteWarmup ? "INFINITE WARMUP ON" : "INFINITE WARMUP OFF");
     if (d.autoBalance != old.autoBalance) note(d.autoBalance ? "AUTO BALANCE ON" : "AUTO BALANCE OFF");
     if (d.allowTeamSwitch != old.allowTeamSwitch) note(d.allowTeamSwitch ? "TEAM SWITCH ALLOWED" : "TEAM SWITCH LOCKED");
@@ -307,13 +322,13 @@ void Game::msApplyDraft() {
 }
 void Game::msResetDraft() {
     matchDraft = Config();
-    if(state!=ST_MENU){matchDraft.evolutionChaos=matchApplied.evolutionChaos;matchDraft.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
+    if(state!=ST_MENU){matchDraft.evolutionDogs=matchApplied.evolutionDogs;matchDraft.evolutionChaos=matchApplied.evolutionChaos;matchDraft.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
     msNotice(matchDraft == matchApplied ? "ALREADY AT DEFAULTS" : "DEFAULTS LOADED - PRESS APPLY TO USE THEM", true);
 }
 
 // ---------------------------------------------------------------------------------------------------------------- actions
 bool Game::msRestartMatch() {
-    if (net.active()&&(!net.isHost()||!pvpOn())) return false;
+    if (net.active()&&(!net.isHost()||!pvpOn()||matchChange.active())) return false;
     msUi.open = false;
     if (pvpOn()) {
         const int mode = pvpm.mode;
@@ -336,7 +351,8 @@ bool Game::msRestartRound() {
 
 bool Game::msEndMatch() {
     if (!pvpOn() || huntOn() || (net.active()&&!net.isHost()) || pvpm.over) return false;
-    pvpm.forceEnd();
+    if(christmasOn()){christmas.finish();christmasReconcile();christmasRt.send=0;}
+    else pvpm.forceEnd();
     msUi.open = false;
     state = ST_PLAY; captureMouse(true); clearGameplayInput();   // the end-of-match card takes over from here
     return true;
@@ -344,7 +360,8 @@ bool Game::msEndMatch() {
 
 bool Game::msChangeMap(int map) {
     if ((net.active()&&(!net.isHost()||!pvpOn())) || map < 0 || map >= mapDefCount()) return false;
-    if(!pvpOn()&&map==rocketRiotMapId()&&gameMode!=MODE_PRACTICE)return false;
+    if(net.active())return scheduleMatchChange(map,pvpm.mode,msUi.changeDelay);
+    if(!pvpOn()&&(map==rocketRiotMapId()||map==knockoutMapId()||map==christmasMapId())&&gameMode!=MODE_PRACTICE)return false;
     msUi.open = false;
     if (pvpOn()) {
         if (!pvpLaunchRematch(map, pvpm.mode, {})) { state = ST_PLAY; captureMouse(true); return false; }
@@ -358,6 +375,7 @@ bool Game::msChangeMap(int map) {
 
 bool Game::msChangeMode(int pvpMode, int pveMode) {
     if (net.active()&&(!net.isHost()||!pvpOn()||pvpMode<0)) return false;
+    if(net.active())return scheduleMatchChange(mapIndex,pvpMode,msUi.changeDelay);
     msUi.open = false;
     if (pvpMode >= 0) {
         if (pvpOn()) {
@@ -365,15 +383,15 @@ bool Game::msChangeMode(int pvpMode, int pveMode) {
             pvpSel = pvpMode;
             return true;
         }
-        if(pvpMode==PVP_ROCKET_RIOT)mapIndex=rocketRiotMapId();
-        else if(mapIndex==rocketRiotMapId())return false;
+        if(pvpFixedArenaMode(pvpMode))mapIndex=pvpMode==PVP_CHRISTMAS?(MapId)christmasMapId():pvpMode==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();
+        else if(mapIndex==rocketRiotMapId()||mapIndex==knockoutMapId()||mapIndex==christmasMapId())return false;
         gameMode = MODE_DEATHMATCH; pvpSel = pvpMode;
         state = ST_PLAY; deploy();
         return true;
     }
     if (pvpOn()) { pvpStop(); }
     gameMode = (GameMode)pveMode; hostilesEnabled = true;
-    if(mapIndex==rocketRiotMapId()&&gameMode!=MODE_PRACTICE)mapIndex=0;
+    if((mapIndex==rocketRiotMapId()||mapIndex==knockoutMapId()||mapIndex==christmasMapId())&&gameMode!=MODE_PRACTICE)mapIndex=0;
     state = ST_PLAY; deploy();
     return true;
 }

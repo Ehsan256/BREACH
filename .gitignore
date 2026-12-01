@@ -1,6 +1,7 @@
 # build output, screenshots, logs
 build/
 build_*/
+build-alt/
 shots/
 *.log
 *.o

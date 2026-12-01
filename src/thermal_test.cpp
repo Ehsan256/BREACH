@@ -52,7 +52,7 @@ int runThermalTests(Game&) {
         tap();check("game mode "+std::to_string(mode)+" switches thermal off on a second press",!g.thermalEnabled&&!g.thermalActive());
     }
     for(int mode=0;mode<PVP_COUNT;mode++){
-        reset(MODE_DEATHMATCH,mode);tap();check("PvP variant "+std::to_string(mode)+" uses its intended thermal policy",g.thermalActive()==(mode!=PVP_HUNT));
+        reset(MODE_DEATHMATCH,mode);tap();check("PvP variant "+std::to_string(mode)+" uses its intended thermal policy",g.thermalActive()==(mode!=PVP_HUNT&&mode!=PVP_INFECTION));
     }
     reset();g.inputKey('T',true,false);g.thermalInput();g.pressed['T']=false;
     for(int i=0;i<120;i++){g.inputKey('T',true,true);g.thermalInput();}
@@ -87,6 +87,22 @@ int runThermalTests(Game&) {
     check("T sends no legacy Hunt request and consumes no scan charge",g.hunt.localRequest==sequence&&g.hunt.scanCharges==charges);
     reset(MODE_DEATHMATCH,PVP_FFA);tap();
     check("leaving Hunt restores ordinary PvP thermal",g.thermalActive());
+    reset(MODE_DEATHMATCH,PVP_INFECTION);
+    g.pvpm.infection.phase=INFECTION_PREPARING;
+    tap();
+    check("Infection preparation blocks the portable thermal toggle",!g.thermalEnabled&&!g.sceneThermalActive());
+    g.pvpm.infection.phase=INFECTION_ACTIVE;
+    for(int team:{INFECTION_SURVIVOR,INFECTION_INFECTED}) {
+        g.pvpm.find(1)->team=team;
+        g_set.key[ACT_THERMAL]='P';
+        tap();
+        const bool blocked=!g.thermalEnabled;
+        g.thermalEnabled=true;
+        check(team==INFECTION_SURVIVOR?"Infection Survivor thermal remains off with a rebound key or stale toggle":
+            "Infected thermal remains off with a rebound key or stale toggle",
+            blocked&&!g.thermalCanUse()&&!g.thermalActive()&&!g.sceneThermalActive());
+        g.thermalEnabled=false;
+    }
     g_set=savedSettings;g_setDirty=savedDirty;g_upgLocal=savedUpgrades;prog::g_prof=savedProfile;prog::g_profDirty=profileDirty;prog::g_profReadOnly=profileReadOnly;
     logLine("[thermaltest] ---- %d pass, %d fail ----",passed,failed);return failed;
 }

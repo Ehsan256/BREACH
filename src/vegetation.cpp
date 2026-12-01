@@ -125,7 +125,7 @@ void frameUniforms(Shader& shader,const VegetationFrame& f,bool shadow) {
         int count=f.pointPositions&&f.pointColors?clampInt(f.pointCount,0,12):0;
         shader.set1i("uPointCount",count);
         if(count){glUniform4fv(shader.u("uPointPos"),count,f.pointPositions);glUniform3fv(shader.u("uPointColor"),count,f.pointColors);}
-        shader.set3f("uSpotPos",f.spotPosition);shader.set3f("uSpotDir",f.spotDirection);shader.set1f("uSpotI",f.spotIntensity);
+        shader.set3f("uSpotPos",f.spotPosition);shader.set3f("uSpotDir",f.spotDirection);shader.set1f("uSpotI",f.spotIntensity);shader.set1f("uSpotRange",f.spotRange);
     }
     static const bool noTiling=getenv("MW4_NOTILING")!=nullptr;
     shader.set1i("uAntiTile",f.quality>0&&!noTiling?1:0);shader.set1i("uSurfaceTier",f.quality);

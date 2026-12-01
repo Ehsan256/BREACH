@@ -39,6 +39,12 @@ int runLobbyTests() {
         snprintf(buf, sizeof(buf), "%d bytes", (int)wire.size());
         report("info packet serializes and parses back field for field", ok, buf);
         report("info packet is small (<= LOBBY_MAX_BYTES)", wire.size() <= (size_t)LOBBY_MAX_BYTES, buf);
+        LobbyInfo capped=sample(" | ", "NIGHT DEPOT", LM_INFECTION, 4);
+        capped.maxPlayers=2;
+        const auto cappedWire=lobbyEncodeInfo(capped,17);
+        report("reducing the player cap or entering a blank name still advertises an Infection lobby",
+            lobbyDecodeInfo(cappedWire.c_str(),b,tok) && b.name=="BREACH LOBBY" &&
+            b.players==2 && b.names.size()==2 && b.mode==LM_INFECTION);
 
         LobbyInfo big = sample("X", "M", LM_TDM, 8);
         big.name = std::string(200, 'a') + "|bad|";
@@ -171,15 +177,17 @@ int runLobbyTests() {
         D.onInfo("192.168.1.5", 25900, sample("MINE", "RAID", LM_COOP, 1), 1, 0);
         D.onInfo("127.0.0.1", 26000, sample("OTHER", "RAID", LM_COOP, 1), 0, 0);
         report("a host reachable via loopback and LAN address is folded to one row (different hosts are kept)", D.sorted(0).size() == 2);
+        D.onInfo("192.168.1.6",25900,sample("MINE","RAID",LM_COOP,1),1,0);
+        report("different LAN hosts with identical lobby names and rosters remain visible",D.sorted(0).size()==3);
     }
     // ---- real UDP: a Net host answers the browser's broadcast / loopback probe on a non-default test port
     {
         const int PORT = 25937;
         Net host;
-        if (!host.host(PORT, true, 3, "LOBBYTESTER")) {
+        if (!host.host(PORT, false, 3, "LOBBYTESTER")) {
             report("loopback discovery: host started on test port", false, "bind failed");
         } else {
-            LobbyInfo hi = sample("TESTER'S GAME", "NIGHT DEPOT", LM_ZOMBIE, 1);
+            LobbyInfo hi = sample("TESTER'S GAME", "NIGHT DEPOT", LM_INFECTION, 1);
             hi.names = { "LOBBYTESTER" };
             host.setLobbyBody(lobbyEncodeBody(hi));
             LobbyBrowser br;
@@ -193,9 +201,23 @@ int runLobbyTests() {
                 for (auto& h : br.list.hosts) if (h.haveInfo && h.info.name == "TESTER'S GAME") found = true;
             }
             auto s = br.list.sorted(lobbyClock());
-            bool ok = found && !s.empty() && s[0].info.mapName == "NIGHT DEPOT" && s[0].info.mode == LM_ZOMBIE && s[0].port == PORT && s[0].ping >= 0 && s[0].ping < 500;
+            bool ok = found && !s.empty() && s[0].info.mapName == "NIGHT DEPOT" && s[0].info.mode == LM_INFECTION && s[0].port == PORT && s[0].ping >= 0 && s[0].ping < 500;
             snprintf(buf, sizeof(buf), "%d row(s), ping %d ms, %d probe(s)", (int)s.size(), s.empty() ? -1 : s[0].ping, br.sent());
-            report("loopback discovery: host info and a measured ping arrive over UDP", ok, buf);
+            report("LAN discovery: Infection host info and a measured ping arrive over UDP",ok,buf);
+            br.refreshNow();
+            report("refresh keeps the Infection host visible while rechecking active adapters",ok && !br.list.sorted(lobbyClock()).empty());
+            if (ok) {
+                Net joiner;
+                joiner.beginJoin(s[0].port,s[0].ip.c_str(),"JOINER");
+                const double deadline=lobbyClock()+3.0;
+                while (lobbyClock()<deadline && joiner.status()==NET_SEARCHING) {
+                    host.update(0);
+                    joiner.update(0);
+                    Sleep(5);
+                }
+                report("the discovered Infection row connects using its advertised address",joiner.status()==NET_READY && host.peerCount()==2);
+                joiner.leave();
+            }
 
             // host stops: the entry must expire
             host.leave();

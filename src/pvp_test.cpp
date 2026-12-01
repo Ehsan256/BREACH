@@ -192,7 +192,7 @@ int runPvpTests(Game& g) {
         std::string wrong;
         int modesChecked = 0;
         for (int mode = 0; mode < PVP_COUNT; mode++) {
-            if (!r.supports(mode)) continue;
+            if (!r.supports(mode) || mode == PVP_INFECTION) continue;
             modesChecked++;
             const bool drones = pvpDronesInMode(mode);
             PvpMatch m;
@@ -210,7 +210,7 @@ int runPvpTests(Game& g) {
             if (!fullOk || !emptyOk || !againOk) wrong += std::string(" ") + PVP_MODE_NAMES[mode];
         }
         report("drone resupply: empty-stock kill earns one drone in every drone mode, never in Hunt / WWII", modesChecked >= 10 && wrong.empty(), wrong.c_str());
-        report("drone resupply: the mode gate excludes only Hunt and WWII", !pvpDronesInMode(PVP_HUNT) && !pvpDronesInMode(PVP_WW2) && pvpDronesInMode(PVP_TDM) && pvpDronesInMode(PVP_EVOLUTION) && pvpDronesInMode(PVP_KNIVES) && pvpDronesInMode(PVP_SND));
+        report("drone resupply: Hunt, WWII and Infection disable reconnaissance drones", !pvpDronesInMode(PVP_HUNT) && !pvpDronesInMode(PVP_WW2) && !pvpDronesInMode(PVP_INFECTION) && pvpDronesInMode(PVP_TDM) && pvpDronesInMode(PVP_EVOLUTION) && pvpDronesInMode(PVP_KNIVES) && pvpDronesInMode(PVP_SND));
 
         PvpMatch m;
         m.start(r, PVP_TDM);
@@ -408,7 +408,7 @@ int runPvpTests(Game& g) {
             !pvpDecodeKill("PK 1", k, v, h, &ep, &event, &credited, &weapon), pk.c_str());
         snprintf(buf, sizeof(buf), "%d bytes for 2 players + 3 points", (int)line.size());
         report("state line fits one datagram with room for 16 players", line.size() < 200 && line.size() + 14 * 30 < 1000, buf);
-        report("NET_PROTO is 47 (Evolution rotations and Rocket Riot events; older peers refused)",NET_PROTO==47);
+        report("versioned Christmas admissions require a compatible protocol",NET_PROTO>=56&&!netHelloVersionOk("HELLO PLAYER 55"));
     }
 
     // ---- real engine line of sight (map 0 geometry)

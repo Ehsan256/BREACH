@@ -99,18 +99,28 @@ int runHandsTests(Game& g) {
     // through camera rotation and zoom, while preserving forward depth.
     bool projection=true,directions=true;
     for(int w=0;w<WEAPON_COUNT;w++)for(float vmFov:{50.f,62.f,90.f})for(float worldFov:{35.f,75.f,100.f}) {
-        setup(w);g_set.vmFov=vmFov;g.fovNow=worldFov;g.player.yaw=.83f;g.player.pitch=-.27f;tick();
+        setup(w);g_set.vmFov=vmFov;g.fovNow=worldFov;g.player.yaw=.83f;g.player.pitch=-.27f;
+        g.width=1920;g.height=810;
+        g.adsT=worldFov==35.f?1.f:0.f;
+        const bool hip=g.adsT==0;
+        const bool largest=w==W_SANDSTORM||w==W_RPG||w==W_ARSENAL_SP_01;
+        const bool bulky=w==2||w==3||w==6||w==W_BASTION||isArsenalLmg(w)||isArsenalPrecision(w);
+        const float scale=hip?(largest?.81f:bulky?.90f:1.f):1.f;
+        const float offsetX=hip?(largest?.072f:bulky?.047f:0.f):0.f;
+        const float offsetY=hip?(largest?-.28f:bulky?-.15f:0.f):0.f;
+        tick();
         const Vec3 f=g.cameraForward(),s=normalize(cross(f,{0,1,0})),u=cross(s,f);
         const Vec3 point=g.vm.model.transformPoint(weaponHandling(w).primary.H);
         const Vec3 world=g.vmToWorld(point)-g.cameraPos();
         const float z=dot(world,f),worldTan=std::tan(deg2rad(worldFov)*.5f),vmTan=std::tan(deg2rad(vmFov)*.5f);
         projection&=std::fabs(z+point.z)<.00001f&&z>.02f;
-        projection&=std::fabs(dot(world,s)/(z*worldTan)-point.x/(-point.z*vmTan)/1.5f)<.0001f;
-        projection&=std::fabs(dot(world,u)/(z*worldTan)-point.y/(-point.z*vmTan)/1.5f)<.0001f;
+        const float aspect=float(g.width)/g.height;
+        projection&=std::fabs(dot(world,s)/(z*worldTan*aspect)-(point.x/(-point.z*vmTan*aspect)*scale/1.5f+offsetX))<.0001f;
+        projection&=std::fabs(dot(world,u)/(z*worldTan)-(point.y/(-point.z*vmTan)*scale/1.5f+offsetY))<.0001f;
         const Vec3 dir(.13f,.22f,-.8f),converted=g.vmDirToWorld(dir);
         directions&=length(converted-(g.vmToWorld(point+dir)-g.vmToWorld(point)))<.00001f;
     }
-    check("all weapons: world muzzle positions match two-thirds framing across viewmodel FOV, world zoom and camera rotation",projection);
+    check("all weapons: world muzzle positions match hip and ADS framing across viewmodel FOV, world zoom and camera rotation",projection);
     check("muzzle and ejection directions use the same framing as positions",directions);
 
     // Ray-test the actual opaque M134 mesh from the ADS eye through the centre

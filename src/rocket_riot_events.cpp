@@ -80,27 +80,27 @@ bool rocketRiotEventsDecode(const std::string& line,int epoch,RiotEventState& s)
 }
 
 bool Game::rocketRiotEventActive(int kind) const {
-    return rocketRiotOn()&&!pvpm.over&&riotEvents.epoch==pvpm.epoch&&riotEvents.kind==kind&&riotEvents.phase()==2&&(!net.active()||net.isHost()||riotEvents.syncAge<=2.5f);
+    return rocketArenaOn()&&!pvpm.over&&riotEvents.epoch==pvpm.epoch&&riotEvents.kind==kind&&riotEvents.phase()==2&&(!net.active()||net.isHost()||riotEvents.syncAge<=2.5f);
 }
 float Game::rocketRiotBlackoutBlend()const {
     if(!rocketRiotEventActive(RIOT_EVENT_BLACKOUT))return 0;
     return smoothstepf(riotEvents.beginsAt,riotEvents.beginsAt+.65f,riotEvents.clock)*(1-smoothstepf(riotEvents.endsAt-.8f,riotEvents.endsAt,riotEvents.clock));
 }
-float Game::rocketRiotBlastRadius()const {return RIOT_BLAST_RADIUS*(rocketRiotEventActive(RIOT_EVENT_DOUBLE_EXPLOSIONS)?2.f:1.f);}
+float Game::rocketRiotBlastRadius()const {return (knockoutOn()?KNOCKOUT_RPG_RADIUS:RIOT_BLAST_RADIUS)*(rocketRiotEventActive(RIOT_EVENT_DOUBLE_EXPLOSIONS)?2.f:1.f);}
 float Game::rocketRiotReloadTime()const {return rocketRiotEventActive(RIOT_EVENT_INSTANT_RELOAD)?0.f:RIOT_RELOAD_TIME;}
 float Game::rocketRiotFireInterval()const {return rocketRiotEventActive(RIOT_EVENT_INSTANT_RELOAD)?RIOT_INSTANT_FIRE_INTERVAL:RIOT_RELOAD_TIME;}
 bool Game::rocketRiotEventsRead(const std::string& line){
     if(line.rfind("REVT ",0)!=0)return false;
-    if(net.isHost()||!rocketRiotOn()||pvpm.over)return true;
+    if(net.isHost()||!rocketArenaOn()||pvpm.over)return true;
     rocketRiotEventsDecode(line,pvpm.epoch,riotEvents);return true;
 }
 void Game::rocketRiotEventsUpdate(float dt){
-    if(!rocketRiotOn()||pvpm.over){riotEvents.enabled=false;riotEvents.rain.clear();return;}
+    if(!rocketArenaOn()||pvpm.over){riotEvents.enabled=false;riotEvents.rain.clear();return;}
     const bool authority=!net.active()||net.isHost();
     if(riotEvents.epoch!=pvpm.epoch)rocketRiotEventsBegin(riotEvents,pvpm.epoch,mix(unsigned(pvpm.epoch)));
     bool changed=false;
     if(authority){
-        changed=rocketRiotEventsTick(riotEvents,std::max(0.f,std::min(dt,.25f)),pvpm.riotWaiting);
+        changed=rocketRiotEventsTick(riotEvents,std::max(0.f,std::min(dt,.25f)),pvpm.riotWaiting||(knockoutOn()&&knockout.kickoff>0));
         if(rocketRiotEventActive(RIOT_EVENT_ROCKET_RAIN)){
             auto& s=riotEvents;
             if(s.clock>=s.nextRainAt&&s.clock<s.endsAt-1.8f&&s.rain.size()<4){
@@ -112,6 +112,7 @@ void Game::rocketRiotEventsUpdate(float dt){
                     Vec3 top(x,35,z),normal;float hit=0;
                     const float y=rayWorld(top,{0,-1,0},45,hit,normal)?top.y-hit:groundHeightAt(x,z,.1f,35,0);
                     Vec3 target(x,y+.07f,z);bool safe=std::isfinite(y)&&y>=-1&&y<15;
+                    if(knockoutOn()&&x*x+z*z>35.f*35.f)safe=false;
                     // Avoid dropping a hazard directly onto a fresh spawn.
                     for(const auto& p:pvpm.pl)if(p.present&&p.alive&&pvpm.isProtected(p.id)&&length2(p.pos-target)<100)safe=false;
                     if(!safe)continue;
@@ -123,7 +124,7 @@ void Game::rocketRiotEventsUpdate(float dt){
                 if(grenadesList.size()>=60)continue;
                 Grenade g;g.owner=1;g.throwOwner=0;g.rocket=g.impact=true;g.type=GT_FRAG;
                 g.pos=g.origin=strike.target+Vec3(0,24,0);g.vel={0,-30,0};g.heading={0,-1,0};g.fuse=4;
-                g.radius=RIOT_BLAST_RADIUS;g.dmg=RIOT_ENEMY_DAMAGE;g.selfDmg=RIOT_ENEMY_DAMAGE;g.armDist=0;
+                g.radius=knockoutOn()?KNOCKOUT_RPG_RADIUS:RIOT_BLAST_RADIUS;g.dmg=RIOT_ENEMY_DAMAGE;g.selfDmg=RIOT_ENEMY_DAMAGE;g.armDist=0;
                 throwSubmit(g);grenadesList.push_back(g);
             }
             const auto old=s.rain.size();s.rain.erase(std::remove_if(s.rain.begin(),s.rain.end(),[&](const auto& r){return s.clock>r.launchAt+1.2f;}),s.rain.end());changed|=old!=s.rain.size();

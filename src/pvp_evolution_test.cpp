@@ -11,18 +11,17 @@ int runPvpEvolutionGameTests(Game&);
 int runPvpEvolutionTests(Game& testGame) {
     int passed=0,failed=0;
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[evolutiontest] %s %s",ok?"PASS":"FAIL",name);};
-    std::set<int> arsenal;
-    for(int stage=0;stage<PVP_EVOLUTION_STAGES;stage++)arsenal.insert(pvpEvolutionWeapon(stage));
-    std::set<int> expected;for(int w=0;w<MODERN_WEAPON_COUNT;w++)expected.insert(w);
-    for(int w=W_KESTREL;w<=W_MARSHAL;w++)expected.insert(w);
-    check("ladder showcases every real weapon exactly once, with katana last",
-          PVP_EVOLUTION_STAGES==20&&arsenal==expected&&pvpEvolutionWeapon(PVP_EVOLUTION_STAGES-1)==4);
-    bool completeRemixes=true;
-    for(unsigned seed=1;seed<=128;seed++) {
-        std::set<int> mixed;for(int stage=0;stage<PVP_EVOLUTION_STAGES;stage++)mixed.insert(pvpEvolutionWeapon(stage,seed));
-        completeRemixes&=mixed==expected&&pvpEvolutionWeapon(0,seed)==0&&pvpEvolutionWeapon(PVP_EVOLUTION_STAGES-1,seed)==4;
+    bool completeRemixes=true;std::set<int> available;
+    for(unsigned seed=1;seed<=128;seed++)for(int count:{20,30,40}) {
+        for(int round=0;round<PVP_EVOLUTION_ROTATIONS;round++){
+            std::set<int> rotation;
+            for(int i=0;i<count;i++){int w=pvpEvolutionWeapon(round*count+i,seed,count);
+                completeRemixes&=w>=0&&w<WEAPON_COUNT&&w!=4&&rotation.insert(w).second;available.insert(w);}
+        }
+        completeRemixes&=pvpEvolutionWeapon(pvpEvolutionStageCount(count)-1,seed,count)==4;
     }
-    check("128 deterministic remixes retain all twenty unique weapons and exclude WWII and RPG",completeRemixes&&!arsenal.count(W_RPG)&&!arsenal.count(W_GARAND));
+    check("128 deterministic remixes preserve two unique gun rotations and final Katana",completeRemixes);
+    check("random baskets cover the full registered firearm roster",available.size()==WEAPON_COUNT-1);
     bool shotgunCurve=true;
     for(int w:{5,(int)W_THUNDER,(int)W_COACH}) {
         shotgunCurve&=pvpEvolutionDamageMultiplier(w,0)==5&&pvpEvolutionDamageMultiplier(w,6)==5&&
@@ -36,15 +35,15 @@ int runPvpEvolutionTests(Game& testGame) {
     const bool burst3=pvpEvolutionAcceptBurst(burstBudget,1,1)&&pvpEvolutionAcceptBurst(burstBudget,1,1)&&pvpEvolutionAcceptBurst(burstBudget,1,1);
     check("host accepts a bunched three-round burst and rejects an impossible fourth report",burst3&&!pvpEvolutionAcceptBurst(burstBudget,1,1));
     check("host burst budget refills at real cadence and resets on a new life",pvpEvolutionAcceptBurst(burstBudget,1,1.14f)&&!pvpEvolutionAcceptBurst(burstBudget,1,1.14f)&&pvpEvolutionAcceptBurst(burstBudget,2,1.14f));
-    check("stage validation rejects out-of-bounds progression",!pvpEvolutionValidStage(-1)&&!pvpEvolutionValidStage(PVP_EVOLUTION_STAGES));
+    check("stage validation rejects out-of-bounds progression",!pvpEvolutionValidStage(-1)&&!pvpEvolutionValidStage(PVP_EVOLUTION_MAX_STAGES));
     PvpRules r;r.protectTime=2;r.respawnDelay=2;
     for(int i=0;i<10;i++){PvpSpawn s;s.pos={float(i*8-36),0,float(i%2?20:-20)};r.ffa.push_back(s);r.fallback.push_back(s);r.team[i%2].push_back(s);}
     PvpMatch m;m.addPlayer(1,0,"RACER");m.addPlayer(2,0,"SAME BLUE");m.start(r,PVP_EVOLUTION);
     const auto firstSeed=m.evolutionSeed;
     std::set<int> remixed;
     for(int stage=0;stage<PVP_EVOLUTION_STAGES;stage++)remixed.insert(m.evolutionWeapon(stage));
-    check("shared remix contains every real weapon once with fixed rifle start and katana finale",
-          firstSeed>0&&remixed==arsenal&&m.evolutionWeapon(0)==0&&m.evolutionWeapon(PVP_EVOLUTION_STAGES-1)==4);
+    check("shared remix selects two randomized rotations with a katana finale",
+          firstSeed>0&&remixed.size()>=21&&remixed.size()<=41&&m.evolutionWeapon(0)!=4&&m.evolutionWeapon(PVP_EVOLUTION_STAGES-1)==4);
     auto los=[](const Vec3&,const Vec3&){return false;};
     m.spawnNow(1,los);m.spawnNow(2,los);m.t=3;
     check("Evolution treats same-colored players as enemies and uses individual rules",!m.teamMode()&&m.canDamage(1,2)&&m.timeLeft==0);
@@ -66,7 +65,7 @@ int runPvpEvolutionTests(Game& testGame) {
                 mirror.find(1)->evolution.event==m.find(1)->evolution.event;
         if(stage+1<PVP_EVOLUTION_STAGES){steps&=!m.over;m.spawnNow(2,los);m.t+=3;}
     }
-    check("all twenty valid weapon kills progress once and only final katana wins",steps&&m.over&&m.winnerPlayer==1&&m.winnerTeam==-1);
+    check("all valid weapon kills progress once and only final katana wins",steps&&m.over&&m.winnerPlayer==1&&m.winnerTeam==-1);
     check("replayed deaths never skip weapon stages",duplicates);
     check("every weapon promotion and final result survive full snapshot encoding",wire);
     check("Evolution kill streaks cannot grant combat rewards",m.ms.pls.empty()&&!m.ms.useStreak(m,1,STK_SENTRY,{},0));
@@ -74,13 +73,13 @@ int runPvpEvolutionTests(Game& testGame) {
     m.start(r,PVP_EVOLUTION);m.spawnNow(1,los);m.spawnNow(2,los);m.t=3;
     check("rematch replaces the shared weapon remix seed",m.evolutionSeed!=firstSeed&&m.evolutionSeed>0);
     check("rematch preserves chosen identity but resets all previous kills and stages",m.find(1)->name=="RACER"&&m.find(1)->team==0&&m.find(1)->kills==0&&m.find(1)->deaths==0&&m.find(1)->score==0&&m.find(1)->evolutionStage==0);
-    m.kill(1,2,false,0);m.spawnNow(2,los);m.t+=3;
+    const int previousGun=m.evolutionWeapon(0);m.kill(1,2,false,previousGun);m.spawnNow(2,los);m.t+=3;
     m.kill(1,1,false,-1);const int retainedStage=m.find(1)->evolutionStage;
     check("suicide cannot promote or roll back the current stage",retainedStage==1&&m.find(1)->score==1&&m.find(1)->deaths==1);
     m.tick(1.99f,los);check("Evolution retains the two-second death delay",!m.find(1)->alive);
     m.tick(.02f,los);check("respawn keeps the earned weapon stage",m.find(1)->alive&&m.find(1)->evolutionStage==retainedStage);
     const int scoreBefore=m.find(1)->score;
-    check("late previous-weapon projectiles cannot advance a promoted player",!m.kill(1,2,false,0).valid&&m.find(1)->score==scoreBefore&&m.find(2)->alive);
+    check("late previous-weapon projectiles cannot advance a promoted player",!m.kill(1,2,false,previousGun).valid&&m.find(1)->score==scoreBefore&&m.find(2)->alive);
     auto bad=m.snapshot();bad.pl[0].evolutionStage=PVP_EVOLUTION_STAGES;PvpSnapshot decoded;
     check("malformed stage in the network snapshot is rejected",!pvpDecodeState(pvpEncodeState(bad).c_str(),decoded));
 
@@ -254,14 +253,18 @@ int runPvpEvolutionTests(Game& testGame) {
             check("new match clears local, network, and match kill/stat counters",started&&peersClean&&lp&&lp->kills==0&&lp->shots==0&&g.netKills==0&&g.netDeaths==0&&g.kills==0&&g.headshots==0&&g.score==0&&g.hfx.stats.shotsFired==0);
             g.net.update(0);peersClean=true;for(const auto& p:g.net.players())peersClean&=p.kills==0&&p.deaths==0;
             check("network's cached pre-round kills do not reappear on its next tick",peersClean&&prog::g_prof.kills==career);
+            unsigned fixtureSeed=1;while(pvpEvolutionWeapon(0,fixtureSeed)!=0)++fixtureSeed;
+            g.pvpm.evolutionSeed=fixtureSeed;g.pvpEvolutionSyncLoadout();
             auto& victim=g.pvpm.addPlayer(99,0,"TARGET");victim.protectUntil=0;victim.life=1;
             const int shooter=g.net.myId();
             bool rejected=!g.pvpDamage(shooter,99,100,false,{},4)&&!g.pvpDamage(shooter,99,100,false,{},-1);
             check("wrong weapon and unattributed hits are rejected before health mutation",rejected&&victim.health==100&&victim.alive&&g.pvpm.find(shooter)->score==0);
-            check("assigned firearm damage reaches authoritative health",g.pvpDamage(shooter,99,30,false,{},0)&&victim.health==70);
+            const int assigned=g.pvpm.evolutionWeapon(0);
+            const float expectedHealth=100-5*pvpEvolutionDamageMultiplier(assigned,length(victim.pos));
+            check("assigned firearm damage reaches authoritative health",g.pvpDamage(shooter,99,5,false,{},assigned)&&std::fabs(victim.health-expectedHealth)<.001f);
             victim.regenPerk=PERK_REGEN;victim.perkLife=1;victim.lastDamage=6;
             g.pvpTickVitals(.1f);
-            check("Evolution uses ordinary regeneration even if a peer reports a perk",std::fabs(victim.health-71.6f)<.001f);
+            check("Evolution uses ordinary regeneration even if a peer reports a perk",std::fabs(victim.health-(expectedHealth+1.6f))<.001f);
             g.pvpStop();g.net.leave();
         }
     } else check("registered PvP map exists for lifecycle verification",false);

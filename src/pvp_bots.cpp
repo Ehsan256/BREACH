@@ -53,6 +53,7 @@ int Game::pvpBotSkill(int id) const {
 // Creates the Enemy body + weapon state for a bot whose PvpPlayer already exists. Used by the match start and by the in-game
 // match settings (add bot / change team), so every PvP mode shares one code path.
 void Game::spawnPvpBot(const matchset::BotSlot& slot) {
+    if(christmasOn()){christmas.admit(slot.id,0,true);return;}
     static const int weapons[]={0,7,8,5,1,3,9};
     const int id=slot.id,i=id-matchset::BOT_ID_BASE;
     auto* bot=pvpm.find(id);if(!bot)return;
@@ -60,12 +61,13 @@ void Game::spawnPvpBot(const matchset::BotSlot& slot) {
     if(rs.spawn.index<0){bot->present=false;return;}
     const float reactionScale[matchset::SKILL_COUNT]={1.6f,1.f,.75f,.5f};
     Enemy e;e.pvpBotId=id;e.pvpBotLife=bot->life;e.pos=rs.spawn.spawn.pos;e.yaw=rs.spawn.spawn.yaw;
-    e.operatorId=i%SKIN_COUNT;e.operatorWeapon=rocketRiotOn()?RIOT_WEAPON:pvpEvolutionOn()?pvpm.evolutionWeapon(0):weapons[i%7];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
+    e.operatorId=i%SKIN_COUNT;e.operatorWeapon=rocketArenaOn()?RIOT_WEAPON:pvpEvolutionOn()?pvpm.evolutionWeapon(0):weapons[i%7];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
     if(worldWarOn()){e.worldWarFaction=bot->team;e.operatorId=2;e.operatorWeapon=worldWarWeapon(e.worldWarFaction,i%3);}
     e.seed=(i+1)*.37f;e.speed=3.4f;e.maxHealth=e.health=100;e.netId=99010+i+bot->life*100;e.reaction=.4f*reactionScale[matchset::clampSkill(slot.skill)];
-    enemies.push_back(e);auto& w=pvpBotWeapons[id];w=WeaponState();w.mag=rocketRiotOn()?1:WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
+    enemies.push_back(e);auto& w=pvpBotWeapons[id];w=WeaponState();w.mag=rocketArenaOn()?1:WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
 }
 void Game::startPvpBots() {
+    if (infectionOn()) return;
     if(huntOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
     const auto* local=pvpm.find(pvpLocalId());
     const int localTeam=local?local->team:0;
@@ -91,7 +93,7 @@ void Game::updatePvpBots(float dt) {
         auto* bot=pvpm.find(e.pvpBotId);if(!bot||!bot->present)continue;
         e.alive=bot->alive;e.health=bot->health;ms.setUse(bot->id,false);
         auto& w=pvpBotWeapons[bot->id];
-        if(rocketRiotOn()&&e.operatorWeapon!=RIOT_WEAPON){e.operatorWeapon=RIOT_WEAPON;w=WeaponState();w.mag=1;w.reserve=32;}
+        if(rocketArenaOn()&&e.operatorWeapon!=RIOT_WEAPON){e.operatorWeapon=RIOT_WEAPON;w=WeaponState();w.mag=1;w.reserve=32;}
         if(pvpEvolutionOn()&&e.operatorWeapon!=pvpm.evolutionWeapon(bot->evolutionStage)){
             e.operatorWeapon=pvpm.evolutionWeapon(bot->evolutionStage);w=WeaponState();
             w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;e.attackT=0;e.reaction=.45f;
@@ -99,7 +101,7 @@ void Game::updatePvpBots(float dt) {
         const int wi=e.operatorWeapon;const auto& def=WEAPONS[wi];
         if(e.pvpBotLife!=bot->life) {
             e.pvpBotLife=bot->life;e.netId=99010+(bot->id-matchset::BOT_ID_BASE)+bot->life*100;e.pos=bot->pos;e.deathTime=0;e.deathLift=0;e.path.clear();e.pathIdx=0;e.vel={};
-            e.yaw=0;w=WeaponState();w.mag=rocketRiotOn()?1:def.magSize;w.reserve=1000;e.reaction=.4f;e.attackT=0;
+            e.yaw=0;w=WeaponState();w.mag=rocketArenaOn()?1:def.magSize;w.reserve=1000;e.reaction=.4f;e.attackT=0;e.wanderT=0;
         }
         if(!e.alive||pvpm.over){e.vel={};weaponBurstCancel(w);continue;}
         if(pvpm.mode==PVP_SND&&(!ms.roundLive||pvpm.isProtected(bot->id)))continue;
@@ -112,7 +114,69 @@ void Game::updatePvpBots(float dt) {
             if(d<nearest&&lineOfSight(e.pos+Vec3(0,1.5f,0),p.pos+Vec3(0,1.3f,0))){nearest=d;target=&p;}
         }
         Vec3 goal=target?target->pos:e.pathGoal;
-        bool objective=false;
+        bool objective=false,ballObjective=false,ballShotReady=false;
+        PvpPlayer ballTarget;
+        Vec3 ballAim;
+        if(knockoutOn()) {
+            if(knockoutWaiting()) {
+                // Keep both teams on their own half while the kickoff countdown runs.
+                target=nullptr;nearest=1e9f;goal=e.pos;objective=true;
+            } else {
+                const float ballDistance=flat(e.pos,knockout.pos);
+                // Defend against a nearby challenger when far from the ball; otherwise
+                // build an actual shooting angle behind the ball toward the enemy goal.
+                if(!target || nearest>6.f || ballDistance<13.f) {
+                    const float attack=bot->team==0?1.f:-1.f;
+                    Vec3 toward=Vec3(0,0,attack*KNOCKOUT_GOAL_Z)-knockout.pos;toward.y=0;
+                    toward=length2(toward)>.01f?normalize(toward):Vec3(0,0,attack);
+                    Vec3 lead=knockout.vel*.12f;lead.y=0;
+                    if(length2(lead)>4.f)lead=normalize(lead)*2.f;
+                    ballAim=knockout.pos+lead;
+                    const Vec3 side(toward.z,0,-toward.x);
+                    // A single clamped point can lie inside the goal's back net,
+                    // freezing every bot beside an occluded ball. Find an actual
+                    // walkable shooting position, including the rear-goal lane.
+                    // Cache the small search so moving balls do not run many rays
+                    // and navigation probes for every bot on every frame.
+                    e.wanderT-=dt;
+                    if(e.wanderT<=0||length2(knockout.pos-e.lastSeen)>36.f) {
+                        e.wanderT=.35f;e.lastSeen=knockout.pos;
+                        Vec3 chosen=e.pos;float best=-1e9f;
+                        const float angles[]={0,.45f,-.45f,.9f,-.9f,1.35f,-1.35f,PI*.5f,-PI*.5f,1.8f,-1.8f,2.35f,-2.35f,PI};
+                        const float lane=((bot->id%3)-1)*.45f;
+                        for(float angle:angles) {
+                            const Vec3 outward=toward*(-std::cos(angle))+side*std::sin(angle);
+                            Vec3 candidate=ballAim+outward*5.6f+side*lane;
+                            const float radius=std::sqrt(candidate.x*candidate.x+candidate.z*candidate.z);
+                            if(radius>39.2f){candidate.x*=39.2f/radius;candidate.z*=39.2f/radius;}
+                            if(flat(candidate,knockout.pos)<3.8f)continue;
+                            candidate.y=groundHeightAt(candidate.x,candidate.z,.34f,7.f,0);
+                            if(!std::isfinite(candidate.y)||circleBlocked(candidate.x,candidate.z,candidate.y,.36f,1.82f,STEP_HEIGHT))continue;
+                            Vec3 node;
+                            if(nav.ready()&&(!nav.probe(candidate,node)||flat(candidate,node)>.9f||std::fabs(candidate.y-node.y)>.5f))continue;
+                            if(!lineOfSight(candidate+Vec3(0,1.4f,0),knockout.pos))continue;
+                            Vec3 angleToBall=knockout.pos-candidate;angleToBall.y=0;
+                            const float quality=dot(normalize(angleToBall),toward)*6.f-flat(e.pos,candidate)*.055f;
+                            if(quality>best){best=quality;chosen=candidate;}
+                        }
+                        e.flankPos=chosen;
+                    }
+                    goal=e.flankPos;objective=true;
+                    Vec3 shooting=knockout.pos-e.pos;shooting.y=0;
+                    const bool behind=length2(shooting)>.01f&&dot(normalize(shooting),toward)>.55f;
+                    const bool clearance=flat(e.pos,goal)<2.f;
+                    ballShotReady=(behind||clearance)&&ballDistance>2.8f&&ballDistance<23.f&&
+                        lineOfSight(e.pos+Vec3(0,1.4f,0),knockout.pos);
+                    // Fight visible challengers while repositioning. An occluded
+                    // ball must never make everyone holster loaded RPGs forever.
+                    if(ballShotReady) {
+                        ballTarget.id=-1;ballTarget.pos=knockout.pos;
+                        target=&ballTarget;nearest=length(knockout.pos-e.pos);
+                        ballObjective=true;
+                    }
+                }
+            }
+        }
         if(!target&&juggernautOn()&&bot->id!=pvpm.juggernautId)if(const auto* owner=pvpm.find(pvpm.juggernautId)){goal=owner->pos;objective=true;}
         // Bots get the same brief radar information as humans. Between pulses
         // they resume their ordinary search rather than tracking through walls.
@@ -161,7 +225,7 @@ void Game::updatePvpBots(float dt) {
             const auto& spawns=pvpm.rules->ffa;
             if(!spawns.empty())goal=spawns[(bot->id+(int)(pvpm.t/12))%spawns.size()].pos;
         }
-        float speed=def.kind==1?6.2f:bot->health<30?2.6f:3.4f;
+        float speed=def.kind==1?6.2f:bot->health<30?2.6f:knockoutOn()?5.4f:3.4f;
         if(pvpEvolutionOn())speed*=pvpm.evolutionRushScale(bot->id);
         speed*=rocketRiotMoveScale();
         if(target&&nearest<8&&!objective&&def.kind!=1) {
@@ -174,7 +238,7 @@ void Game::updatePvpBots(float dt) {
         float stop=def.kind==1?1.4f:objective?1.1f:1.6f;
         if(pvpm.mode==PVP_KC&&objective)stop=std::min(stop,pvpm.rules->tagRadius*.65f);
         if((pvpm.mode==PVP_SND||pvpm.mode==PVP_CASTEL)&&objective)stop=.85f;
-        const float floorBefore=(pvpEvolutionOn()||rocketRiotOn())?groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0):e.pos.y;
+        const float floorBefore=(pvpEvolutionOn()||rocketArenaOn())?groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0):e.pos.y;
         const bool grounded=std::fabs(e.vel.y)<.001f&&e.pos.y<=floorBefore+.08f;
         float lift=evolutionChaosPadImpulse(bot->id,bot->life,e.pos,grounded);
         // Bots join the low-gravity event using ordinary jumps, with the same
@@ -187,7 +251,7 @@ void Game::updatePvpBots(float dt) {
             (int)((pvpm.t+bot->id)*.25f)!=(int)((pvpm.t-dt+bot->id)*.25f)&&
             ceilingHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y+.05f)>e.pos.y+3.9f)lift=rocketRiotJumpSpeed();
         if(lift>0)e.vel.y=lift;
-        const bool flying=(pvpEvolutionOn()||rocketRiotOn())&&(std::fabs(e.vel.y)>.001f||((evoChaos.enabled||rocketRiotOn())&&e.pos.y>floorBefore+.1f));
+        const bool flying=(pvpEvolutionOn()||rocketArenaOn())&&(std::fabs(e.vel.y)>.001f||((evoChaos.enabled||rocketArenaOn())&&e.pos.y>floorBefore+.1f));
         if(flying){
             // Do not ask the walking navigator to snap a flying body to its
             // current floor. Capsule sweeps retain wall and ceiling collision.
@@ -200,7 +264,7 @@ void Game::updatePvpBots(float dt) {
             const float ceiling=ceilingHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y+.05f);
             if(e.vel.y>0&&y+1.82f>ceiling){y=std::max(e.pos.y,ceiling-1.82f);e.vel.y=0;}
             const float floor=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,AIR_STEP_HEIGHT);
-            if(e.vel.y<=0&&y<=floor){const float impact=-e.vel.y;y=floor;e.vel.y=0;if(impact>FALL_SAFE_SPEED&&!rocketRiotOn())pvpDamage(bot->id,bot->id,fallDamage(impact),false,e.pos,-1);}
+            if(e.vel.y<=0&&y<=floor){const float impact=-e.vel.y;y=floor;e.vel.y=0;if(impact>FALL_SAFE_SPEED&&!rocketArenaOn())pvpDamage(bot->id,bot->id,fallDamage(impact),false,e.pos,-1);}
             e.pos.y=y;
         }else{
             if(shouldMove&&(flat(e.pos,goal)>stop||std::fabs(e.pos.y-goal.y)>1.3f)) {
@@ -214,7 +278,7 @@ void Game::updatePvpBots(float dt) {
             const float floor=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,STEP_HEIGHT);
             // Walking off a balcony starts a fall rather than snapping the bot
             // down several metres; airborne movement retains capsule sweeps.
-            if(rocketRiotOn()&&e.pos.y>floor+STEP_HEIGHT)e.vel.y=-.01f;else e.pos.y=floor;
+            if(rocketArenaOn()&&e.pos.y>floor+STEP_HEIGHT)e.vel.y=-.01f;else e.pos.y=floor;
         }
         bot->pos=e.pos;
         if(target) {
@@ -224,16 +288,16 @@ void Game::updatePvpBots(float dt) {
         }
         w.cooldown=std::max(0.f,w.cooldown-dt);
         if(!target)weaponBurstCancel(w);
-        if(rocketRiotOn())w.reserve=32;
+        if(rocketArenaOn())w.reserve=32;
         else if(pvpEvolutionOn()&&def.kind==2)w.reserve=weaponMaxReserve(w,wi);
         const bool instantRiot=rocketRiotEventActive(RIOT_EVENT_INSTANT_RELOAD);
         if(instantRiot) {
             if(w.reloading)reloadAdvance(w,wi,w.rl.total+1.f);
             w.mag=1;w.cooldown=std::min(w.cooldown,rocketRiotFireInterval());
         }
-        if(w.reloading)reloadAdvance(w,wi,dt*(rocketRiotOn()?w.rl.total/std::max(.001f,rocketRiotReloadTime()):std::min(1.5f,evolutionChaosReloadMul()/(pvpEvolutionOn()?pvpm.evolutionReloadScale(bot->id):1.f))));
-        if(rocketRiotOn()&&w.mag<=0&&!w.reloading)reloadStart(w,wi);
-        if(rocketRiotOn())w.mag=std::min(w.mag,1);
+        if(w.reloading)reloadAdvance(w,wi,dt*(rocketArenaOn()?w.rl.total/std::max(.001f,rocketRiotReloadTime()):std::min(1.5f,evolutionChaosReloadMul()/(pvpEvolutionOn()?pvpm.evolutionReloadScale(bot->id):1.f))));
+        if(rocketArenaOn()&&w.mag<=0&&!w.reloading)reloadStart(w,wi);
+        if(rocketArenaOn())w.mag=std::min(w.mag,1);
         e.reaction=std::max(0.f,e.reaction-dt);
         if(pvpm.mode==PVP_KNIVES){                         // knife duel: bots carry the same three blades and regenerate them like players
             w.mag=std::min(w.mag,KNIFE_MAX_COUNT);
@@ -263,11 +327,11 @@ void Game::updatePvpBots(float dt) {
             e.presentation.flags=e.attackT>0?WP_MELEE:0;e.presentation.actionU=(int)(1000*(1-e.attackT/.5f));
             continue;
         }
-        if(target&&nearest<def.range&&e.reaction<=0&&w.cooldown<=0&&!w.reloading) {
+        if(target&&(!ballObjective||ballShotReady)&&nearest<def.range&&e.reaction<=0&&w.cooldown<=0&&!w.reloading) {
             if(w.mag<=0){reloadStart(w,wi);audio.playAt(SND_MAG_OUT,e.pos,cameraPos(),cameraRight(),.25f);}
             else {
                 pvpm.noteFire(bot->id,false,false);w.mag--;w.cooldown=weaponShotCooldown(w,wi,def.rpm);
-                if(rocketRiotOn()){w.cooldown=rocketRiotFireInterval();if(instantRiot)w.mag=1;}
+                if(rocketArenaOn()){w.cooldown=rocketRiotFireInterval();if(instantRiot)w.mag=1;}
                 if(wi!=W_TRIDENT)w.cooldown=std::max(.12f,w.cooldown);
                 e.muzzleFlash=.075f;e.presentation.shot++;
                 e.reaction=w.burstLeft>0?0:hashf((unsigned)(e.presentation.shot*31+bot->id))>.72f?.28f*(pvpBotSkill(bot->id)==0?1.6f:pvpBotSkill(bot->id)==2?.75f:pvpBotSkill(bot->id)==3?.5f:1.f):0;
@@ -278,22 +342,22 @@ void Game::updatePvpBots(float dt) {
                     Grenade round;round.sourceWeapon=wi;round.pos=from;round.origin=from;round.impact=true;round.armDist=LAUNCHER_ARM_DIST;
                     round.radius=7.2f;round.dmg=pvpEvolutionOn()?504.f:252.f;round.selfDmg=150*(58.f/165.f);round.fuse=4;
                     round.throwOwner=bot->id;round.throwTeam=bot->team;
-                    if(rocketRiotOn()){
-                        to=target->pos+Vec3(hit?0:1.3f,.25f,hit?0:-.8f);
+                    if(rocketArenaOn()){
+                        to=ballObjective?ballAim:target->pos+Vec3(hit?0:1.3f,.25f,hit?0:-.8f);
                         const Vec3 eye=e.pos+Vec3(0,1.5f,0),offset=from-eye;const float span=length(offset);float wall;Vec3 normal;
                         if(span>.001f&&rayWorld(eye,offset/span,span+.06f,wall,normal))from=eye+offset/span*std::max(0.f,wall-.08f);
                         round.pos=round.origin=from;round.armDist=0;round.radius=rocketRiotBlastRadius();round.dmg=RIOT_ENEMY_DAMAGE;round.selfDmg=RIOT_SELF_DAMAGE;round.airLife=bot->life;
                     }
-                    if(rocketRiotOn()) {
+                    if(rocketArenaOn()) {
                         const auto config=rocketRiotRocketConfig();
                         const float flightTime=length(to-from)/((config.launchSpeed+config.speed)*.5f);
                         round.heading=normalize(to-from+Vec3(0,.5f*config.gravity*flightTime*flightTime,0));
                         rpg::Flight flight;rpg::flightLaunch(flight,from,round.heading,e.vel,config);
                         round.rocket=true;round.vel=flight.vel;
                     } else round.vel=normalize(to-from)*58+Vec3(0,.5f*11.f*length(to-from)/58.f,0);
-                    if(!rocketRiotOn()&&wi==W_RPG){const auto& rc=rpg::config();round.rocket=true;round.heading=normalize(to-from);round.vel=round.heading*rc.launchSpeed;round.radius=rc.radius;round.dmg=rc.enemyDamage;round.selfDmg=rc.damage;round.armDist=rc.armDistance;round.fuse=std::min(4.f,rc.lifetime);}
-                    if(!rocketRiotOn()&&isArsenalLauncher(wi)){const auto profile=weaponLauncherProfile(wi);round.radius=profile.radius;round.dmg=profile.damage;round.selfDmg=profile.selfDamage;round.armDist=profile.armDistance;round.vel=normalize(to-from)*profile.speed+Vec3(0,.5f*profile.gravity*length(to-from)/profile.speed,0);}
-                    if((pvpEvolutionOn()&&net.active())||rocketRiotOn())throwSubmit(round);
+                    if(!rocketArenaOn()&&wi==W_RPG){const auto& rc=rpg::config();round.rocket=true;round.heading=normalize(to-from);round.vel=round.heading*rc.launchSpeed;round.radius=rc.radius;round.dmg=rc.enemyDamage;round.selfDmg=rc.damage;round.armDist=rc.armDistance;round.fuse=std::min(4.f,rc.lifetime);}
+                    if(!rocketArenaOn()&&isArsenalLauncher(wi)){const auto profile=weaponLauncherProfile(wi);round.radius=profile.radius;round.dmg=profile.damage;round.selfDmg=profile.selfDamage;round.armDist=profile.armDistance;round.vel=normalize(to-from)*profile.speed+Vec3(0,.5f*profile.gravity*length(to-from)/profile.speed,0);}
+                    if((pvpEvolutionOn()&&net.active())||rocketArenaOn())throwSubmit(round);
                     grenadesList.push_back(round);
                 }else addTracer(from,to,0,wi);
                 SoundId sound=weaponFireSound(wi);
@@ -305,7 +369,7 @@ void Game::updatePvpBots(float dt) {
                     audio.playAt(SND_PISTOL,report,cameraPos(),cameraRight(),.4f*volume,.76f*rate,cover);
                     audio.playAt(SND_RIFLE,report,cameraPos(),cameraRight(),.12f*volume,.57f*rate,cover);
                     audio.playAt(SND_SLIDE,report,cameraPos(),cameraRight(),.068f,.83f,cover);
-                } else if(rocketRiotOn()) {
+                } else if(rocketArenaOn()) {
                     audio.playAt(SND_EXPLOSION,from,cameraPos(),cameraRight(),.42f,1.65f);
                     audio.playAt(SND_AIR_RELEASE,from,cameraPos(),cameraRight(),.55f,1.25f);
                 } else audio.playAt(sound,e.pos+Vec3(0,1.3f,0),cameraPos(),cameraRight(),.4f);

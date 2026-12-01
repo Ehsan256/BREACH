@@ -111,7 +111,12 @@ int runArsenalModelTests() {
             if(number>=37&&number<=46){expected.erase("Stock");expected.erase("Stock_Pad");expected.erase("Handguard");}
             if(number==39||number==41)expected.insert("Hammer");
             if(number>=43&&number<=46)expected.insert("Cylinder_Crane");
-            if(number>=47)expected.insert("Foregrip");
+            if(number>=47&&number<=50)expected.insert("Foregrip");
+            if(number>=51){
+                if(number==60||number==62){expected.erase("Optic");expected.erase("Optic_Lens");}
+                if(number==64||(number>=66&&number<=68))expected.insert("Support_Legs");
+                if(number==67||number==69||number==70)expected.insert("Foregrip");
+            }
             if(number==47||number==48)expected.insert("Carry_Handle");
             if(number==50)expected.insert("Indicators");
             parts&=names==expected;lods&=triangles<previous&&triangles>500;previous=triangles;
@@ -124,13 +129,13 @@ int runArsenalModelTests() {
             logLine("[arsenal-art] %s LOD%d: %zu triangles, %zu named parts",geometry.code,lod,triangles,model.parts.size());
         }
         anchors&=!rayHits(arsenalModel(number,0),geometry.muzzle-Vec3(0,0,.015f),{0,0,1},.025f);
-        if(number>=25&&number<=30)openScopes&=!rayHits(arsenalModel(number,0),geometry.opticRail+Vec3(0,geometry.opticAxisHeight,geometry.opticRearOffset+.02f),{0,0,-1},geometry.opticRearOffset+.35f,false);
+        if((number>=25&&number<=30)||(number>=51&&number!=60&&number!=62))openScopes&=!rayHits(arsenalModel(number,0),geometry.opticRail+Vec3(0,geometry.opticAxisHeight,geometry.opticRearOffset+.02f),{0,0,-1},number>=51?2.f:geometry.opticRearOffset+.35f,false);
     }
     check(valid,"all authored LODs have finite normalized geometry, valid winding/indices and handheld bounds");
     check(parts&&anchors,"named material parts, detachable magazine origins and open muzzle crowns match handling anchors");
     check(lods,"each authored weapon reduces triangle count across three nonempty LODs");
     check(connected,"all major assembly bounds connect to the receiver within a two-millimetre tolerance");
-    check(openScopes,"all six precision scopes keep a clear optical axis through their solid housings and mounting hardware");
+    check(openScopes,"precision scopes and expansion optics keep a clear optical axis through housings, feeds and mounting hardware");
     check(!rayHits(arsenalModel(2,0),{-.2f,-.015f,-.18f},{1,0,0},.4f)&&
           rayHits(arsenalModel(3,0),{-.2f,-.015f,-.18f},{1,0,0},.4f)&&
           arsenalGeometry(4).magazineSeat.z>arsenalGeometry(4).primaryGrip.z+.15f,

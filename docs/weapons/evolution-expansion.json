@@ -1,0 +1,222 @@
+[
+  {
+    "id": 77,
+    "symbol": "W_EXP_HARRIER",
+    "name": "AR-11 HARRIER",
+    "category": "ASSAULT_RIFLE",
+    "magazine": 30,
+    "damage": 30,
+    "rpm": 780,
+    "reload": 2.2,
+    "pellets": 1
+  },
+  {
+    "id": 78,
+    "symbol": "W_EXP_IRONWOLF",
+    "name": "BR-12 IRONWOLF",
+    "category": "ASSAULT_RIFLE",
+    "magazine": 20,
+    "damage": 58,
+    "rpm": 300,
+    "reload": 2.65,
+    "pellets": 1
+  },
+  {
+    "id": 79,
+    "symbol": "W_EXP_NIGHTFALL",
+    "name": "BP-13 NIGHTFALL",
+    "category": "ASSAULT_RIFLE",
+    "magazine": 36,
+    "damage": 32,
+    "rpm": 700,
+    "reload": 2.9,
+    "pellets": 1
+  },
+  {
+    "id": 80,
+    "symbol": "W_EXP_SIDEWINDER",
+    "name": "CAR-14 SIDEWINDER",
+    "category": "ASSAULT_RIFLE",
+    "magazine": 25,
+    "damage": 35,
+    "rpm": 650,
+    "reload": 2.1,
+    "pellets": 1
+  },
+  {
+    "id": 81,
+    "symbol": "W_EXP_LANCER",
+    "name": "AR-15 LANCER",
+    "category": "ASSAULT_RIFLE",
+    "magazine": 24,
+    "damage": 42,
+    "rpm": 480,
+    "reload": 2.5,
+    "pellets": 1
+  },
+  {
+    "id": 82,
+    "symbol": "W_EXP_FIREFLY",
+    "name": "SM-09 FIREFLY",
+    "category": "SMG",
+    "magazine": 40,
+    "damage": 20,
+    "rpm": 1100,
+    "reload": 1.8,
+    "pellets": 1
+  },
+  {
+    "id": 83,
+    "symbol": "W_EXP_RICOCHET",
+    "name": "SM-10 RICOCHET",
+    "category": "SMG",
+    "magazine": 28,
+    "damage": 30,
+    "rpm": 750,
+    "reload": 2.15,
+    "pellets": 1
+  },
+  {
+    "id": 84,
+    "symbol": "W_EXP_HORNET",
+    "name": "PDW-11 HORNET",
+    "category": "SMG",
+    "magazine": 50,
+    "damage": 21,
+    "rpm": 900,
+    "reload": 2.6,
+    "pellets": 1
+  },
+  {
+    "id": 85,
+    "symbol": "W_EXP_WHIRLWIND",
+    "name": "SM-12 WHIRLWIND",
+    "category": "SMG",
+    "magazine": 64,
+    "damage": 23,
+    "rpm": 820,
+    "reload": 3.2,
+    "pellets": 1
+  },
+  {
+    "id": 86,
+    "symbol": "W_EXP_DOORBREAKER",
+    "name": "SG-07 DOORBREAKER",
+    "category": "SHOTGUN",
+    "magazine": 6,
+    "damage": 12,
+    "rpm": 75,
+    "reload": 3.4,
+    "pellets": 8
+  },
+  {
+    "id": 87,
+    "symbol": "W_EXP_JACKHAMMER",
+    "name": "SG-08 JACKHAMMER",
+    "category": "SHOTGUN",
+    "magazine": 10,
+    "damage": 9,
+    "rpm": 230,
+    "reload": 3.3,
+    "pellets": 8
+  },
+  {
+    "id": 88,
+    "symbol": "W_EXP_SAWBUCK",
+    "name": "SG-09 SAWBUCK",
+    "category": "SHOTGUN",
+    "magazine": 4,
+    "damage": 17,
+    "rpm": 65,
+    "reload": 2.8,
+    "pellets": 6
+  },
+  {
+    "id": 89,
+    "symbol": "W_EXP_SENTINEL",
+    "name": "DMR-07 SENTINEL",
+    "category": "SNIPER",
+    "magazine": 16,
+    "damage": 65,
+    "rpm": 240,
+    "reload": 2.9,
+    "pellets": 1
+  },
+  {
+    "id": 90,
+    "symbol": "W_EXP_WHITEOUT",
+    "name": "SR-08 WHITEOUT",
+    "category": "SNIPER",
+    "magazine": 5,
+    "damage": 145,
+    "rpm": 48,
+    "reload": 3.3,
+    "pellets": 1
+  },
+  {
+    "id": 91,
+    "symbol": "W_EXP_BLACKFIN",
+    "name": "SR-09 BLACKFIN",
+    "category": "SNIPER",
+    "magazine": 7,
+    "damage": 120,
+    "rpm": 60,
+    "reload": 3.1,
+    "pellets": 1
+  },
+  {
+    "id": 92,
+    "symbol": "W_EXP_CITADEL",
+    "name": "LM-07 CITADEL",
+    "category": "LMG",
+    "magazine": 75,
+    "damage": 31,
+    "rpm": 670,
+    "reload": 4.4,
+    "pellets": 1
+  },
+  {
+    "id": 93,
+    "symbol": "W_EXP_CHAINSAW",
+    "name": "LM-08 CHAINSAW",
+    "category": "LMG",
+    "magazine": 100,
+    "damage": 25,
+    "rpm": 900,
+    "reload": 5.4,
+    "pellets": 1
+  },
+  {
+    "id": 94,
+    "symbol": "W_EXP_LONGHORN",
+    "name": "LM-09 LONGHORN",
+    "category": "LMG",
+    "magazine": 40,
+    "damage": 42,
+    "rpm": 460,
+    "reload": 3.6,
+    "pellets": 1
+  },
+  {
+    "id": 95,
+    "symbol": "W_EXP_MANTICORE",
+    "name": "SP-05 MANTICORE",
+    "category": "LAUNCHER",
+    "magazine": 1,
+    "damage": 450,
+    "rpm": 28,
+    "reload": 3.7,
+    "pellets": 1
+  },
+  {
+    "id": 96,
+    "symbol": "W_EXP_FUSEBOX",
+    "name": "SP-06 FUSEBOX",
+    "category": "LAUNCHER",
+    "magazine": 1,
+    "damage": 260,
+    "rpm": 45,
+    "reload": 2.5,
+    "pellets": 1
+  }
+]

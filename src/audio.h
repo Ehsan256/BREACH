@@ -40,14 +40,14 @@ enum SoundId {
     // Original layered AC130 cues; append to preserve all existing sound IDs.
     SND_AIR_ENGINE, SND_AIR_RELEASE, SND_AIR_INCOMING, SND_AIR_IMPACT, SND_AIR_RUMBLE, SND_AIR_DEBRIS,
     SND_LAUNCHER, SND_ENERGY,
-    SND_COUNT
+    SND_INFECTION_SCREAM, SND_COUNT
 };
 SoundId weaponFireSound(int weapon);
 
 // Existing mode values stay stable; the Blackwater score uses its own recordings.
 enum AudioMusicMode {
     MUSIC_OFF = -1, MUSIC_MENU = 0, MUSIC_COMBAT = 1, MUSIC_CALM = 2, MUSIC_BOSS = 3,
-    MUSIC_EXPLORATION = 4, MUSIC_THREAT = 5, MUSIC_CONTAINMENT = 6, MUSIC_EVACUATION = 7
+    MUSIC_EXPLORATION = 4, MUSIC_THREAT = 5, MUSIC_CONTAINMENT = 6, MUSIC_EVACUATION = 7, MUSIC_INFECTION = 8
 };
 struct MusicGen;
 struct RecordedScore;
@@ -60,6 +60,13 @@ public:
     void play(SoundId id, float volume = 1.0f, float pan = 0.0f, float pitch = 1.0f);
     void playAt(SoundId id, const Vec3& pos, const Vec3& listener, const Vec3& listenerRight, float volume = 1.0f, float pitch = 1.0f, float occlusion = 0.0f);
     void setAmbientVolume(float v);
+    // ---- recorded one-at-a-time clips (zombie vocals): at most one of them is ever audible
+    void loadClips(const std::vector<const char*>& paths);   // once; paths are relative to the game folder
+    bool clipsLoaded() const { return !clips.empty(); }
+    float playClip(int clip, const Vec3& pos, const Vec3& listener, const Vec3& listenerRight, float range,
+                   float volume, float pitch, float occlusion);   // returns seconds, 0 = not audible / not played
+    void moveClip(const Vec3& pos, const Vec3& listener, const Vec3& listenerRight, float occlusion);   // call every frame
+    void stopClip();
     // ---- volume API (0..1, thread-safe). Ambient + music follow the music volume; enemy/zombie/boss voices follow the voice volume.
     void setMasterVolume(float v);
     void setSfxVolume(float v);
@@ -78,6 +85,8 @@ public:
     bool initOffline(bool withAmbient = false, bool withRecordedMusic = true); // no sound device
     void playVariation(SoundId id, int variation, float volume = 1.0f, float pan = 0.0f, float pitch = 1.0f);
     void renderOffline(short* out, int frames);                 // interleaved stereo s16
+    void playModeSample(const std::vector<short>& pcm,int sourceRate,int cue,float volume=1,float pan=0,int bus=1);
+    void stopModeSamples();
     void resetVoices();                                         // silence everything, reset limiter/duck state
     int  variationCount(SoundId id) const;
     const std::vector<short>& variationData(SoundId id, int variation) const;
@@ -112,6 +121,8 @@ private:
     std::vector<std::vector<std::vector<short>>> bank;   // bank[id][variation] (mono)
     std::vector<int> lastVar;
     std::vector<char> sampledFlag;
+    std::vector<std::vector<short>> clips;
+    float clipRange = 0, clipVolume = 0;
     std::vector<short> ambient;
     size_t ambientPos = 0;
     bool ambientOn = false;

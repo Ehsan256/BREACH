@@ -53,7 +53,7 @@ int runPvpEvolutionNetTests(Game&) {
         return granted;
     };
     drain(600);
-    check("client adopts host mode and starting weapon without local match authority",c.pvpEvolutionOn()&&c.curWeapon==0&&c.pvpAppliedLife>0&&c.net.ffa()&&h.net.ffa());
+    check("client adopts host mode and starting weapon without local match authority",c.pvpEvolutionOn()&&c.curWeapon==h.pvpm.evolutionWeapon(0)&&c.pvpAppliedLife>0&&c.net.ffa()&&h.net.ffa());
     if(!c.pvpEvolutionOn()||!c.pvpAppliedLife){cleanup();return failed;}
     Vec3 lane;bool found=false;
     // Imported maps need their actual floors, rather than a synthetic y=0
@@ -177,7 +177,7 @@ int runPvpEvolutionNetTests(Game&) {
     while((!adoptedRematch(c)||(observerJoined&&!adoptedRematch(o)))&&(int)(rematchDeadline-GetTickCount())>0)step(0);
     traceRematch("after-snapshot-application");
     const auto* hs=h.pvpm.find(cid);const auto* cs=c.pvpm.find(cid);
-    check("real rematch adopts a new epoch and clears both peers' previous kills and weapon stage",h.pvpm.epoch>epoch&&c.pvpm.epoch==h.pvpm.epoch&&hs&&cs&&hs->kills==0&&cs->kills==0&&hs->evolutionStage==0&&cs->evolutionStage==0&&c.netKills==0&&c.curWeapon==0);
+    check("real rematch adopts a new epoch and clears both peers' previous kills and weapon stage",h.pvpm.epoch>epoch&&c.pvpm.epoch==h.pvpm.epoch&&hs&&cs&&hs->kills==0&&cs->kills==0&&hs->evolutionStage==0&&cs->evolutionStage==0&&c.netKills==0&&c.curWeapon==h.pvpm.evolutionWeapon(0));
     check("rematch changes the shared ladder and resets combo comeback and reward events",h.pvpm.evolutionSeed!=seed&&sameOrder(c)&&(!observerJoined||sameOrder(o))&&
           hs&&cs&&hs->evolution.event==0&&cs->evolution.event==0&&hs->evolution.combo==0&&cs->evolution.deathsAtStage==0);
     check("rematch has no stale finalist drone on host client or observer",!marked(h,cid)&&!marked(c,cid)&&(!observerJoined||!marked(o,cid)));
@@ -221,8 +221,10 @@ int runPvpEvolutionNetTests(Game&) {
     // all three reliable hit reports must survive host cadence validation.
     advance(2.1f);lineUp(6);
     auto assignRemote=[&](int weapon){
-        int stage=0;while(stage<PVP_EVOLUTION_STAGES&&h.pvpm.evolutionWeapon(stage)!=weapon)stage++;
-        h.pvpm.find(cid)->evolutionStage=stage;h.pvpSyncT=0;drain(250);advance(.5f);
+        unsigned seed=1;while(pvpEvolutionWeapon(0,seed,h.pvpm.evolutionGunsPerRotation)!=weapon)++seed;
+        h.pvpStart(PVP_EVOLUTION);h.pvpm.evolutionSeed=seed;h.pvpSyncT=0;
+        drain(600);advance(2.1f);lineUp(6);
+        h.pvpm.find(cid)->evolutionStage=0;h.pvpSyncT=0;drain(250);advance(.5f);
         h.pvpm.find(hid)->health=100;h.pvpm.find(hid)->armor=100;h.pvpm.find(hid)->protectUntil=0;
         h.pvpm.find(cid)->protectUntil=0;h.pvpSyncVitals(hid,false,{});drain(150);
         c.player.yaw=0;c.player.pitch=-.055f;c.player.recoilPitch=c.player.recoilYaw=0;c.player.vel={};
@@ -241,14 +243,27 @@ int runPvpEvolutionNetTests(Game&) {
           std::fabs(h.player.health-75)<.1f&&std::fabs(c.pvpm.find(hid)->health-75)<.1f&&
           (!observerJoined||std::fabs(o.pvpm.find(hid)->health-75)<.1f));
     c.clearGameplayInput();
+    for(int weapon=W_EXP_HARRIER;weapon<=W_EXP_FUSEBOX;weapon++){
+        assignRemote(weapon);h.pvpm.find(hid)->armor=0;h.pvpSyncVitals(hid,false,{});drain(120);
+        for(int shot=0;shot<30&&h.state!=ST_DEAD;shot++){
+            c.player.yaw=0;c.player.pitch=.035f;c.player.recoilPitch=c.player.recoilYaw=0;
+            c.aiming=true;c.adsT=1;c.bloom=0;c.weapons[weapon].switchTimer=0;
+            c.netPushLocal();drain(70);c.tryFire();
+            advance(std::max(.25f,60.f/WEAPONS[weapon].rpm+.05f));
+            if(h.state!=ST_DEAD&&c.weapons[weapon].mag==0){c.startReload();advance(WEAPONS[weapon].reloadTime+1);}
+        }
+        check("expansion real UDP shot, death and promotion: "+std::string(WEAPONS[weapon].name),
+              h.state==ST_DEAD&&h.pvpm.find(cid)->evolutionStage==1&&c.pvpm.find(cid)->evolutionStage==1&&
+              h.pvpm.find(hid)->health==0&&c.pvpm.find(hid)->health==0&&(!observerJoined||o.pvpm.find(hid)->health==0));
+    }
+    assignRemote(6);c.clearGameplayInput();
     // A real host-created launcher bot must own its replicated projectile and
     // receive the impact credit even while the host holds a different gun.
     h.pvpBotCount=1;h.startPvpBots();
     bool botOwner=false,botImpact=false,botOnce=false;
     if(!h.enemies.empty()) {
         auto& body=h.enemies.back();const int botId=body.pvpBotId;
-        auto* racer=h.pvpm.find(botId);int launcherStage=0;
-        while(launcherStage<PVP_EVOLUTION_STAGES&&h.pvpm.evolutionWeapon(launcherStage)!=6)launcherStage++;
+        auto* racer=h.pvpm.find(botId);const int launcherStage=0;
         racer->evolutionStage=launcherStage;racer->protectUntil=0;
         body.operatorWeapon=6;body.pos=lane+Vec3(0,0,-5);body.reaction=0;racer->pos=body.pos;
         auto& ammo=h.pvpBotWeapons[botId];ammo=WeaponState();ammo.mag=4;ammo.reserve=32;
@@ -274,7 +289,7 @@ int runPvpEvolutionNetTests(Game&) {
     check("actual host bot launcher is replicated with the bot owner",botOwner);
     check("host bot launcher impact earns exactly one synchronized kill and stage",botImpact&&botOnce);
     respawnAfterDelay(h);advance(2.1f);
-    if(observerJoined){const int departed=o.net.myId();o.pvpStop();o.net.leave();observerJoined=false;drain(500);check("observer disconnect preserves the active remix and never leaves a ghost bounty target",sameOrder(c)&&h.pvpm.evolutionLeader()!=departed&&!h.pvpm.find(departed));}
+    if(observerJoined){const int departed=o.net.myId();o.pvpStop();o.net.leave();observerJoined=false;drain(500);advance(.35f);check("observer disconnect preserves the active remix and never leaves a ghost bounty target",sameOrder(c)&&h.pvpm.evolutionLeader()!=departed&&!h.pvpm.find(departed));}
     // Existing authoritative stage/life snapshots also cover tied finalists and
     // a genuinely new connection arriving after the final weapon was earned.
     for(int who:{hid,cid}) {

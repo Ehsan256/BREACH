@@ -196,7 +196,7 @@ Track buildTrack(int wi, bool empty) {
         add(M(RP_CHARGE,.84f).h(G.gripL).b(0,0));
         add(M(RP_CHARGE,1).h(G.gripL).b(0,0));
         add(K(RP_RETURN,1));
-    } else if(wi==W_ARSENAL_SP_01) {
+    } else if(isSingleLoadLauncher(wi)) {
         const Vec3 mouth=G.seat+Vec3(0,0,-.32f),pouch(-.24f,-.35f,-.32f);
         auto M=[&](int phase,float u){return K(phase,u).g(.08f,.04f,-.12f).gr(.18f,.95f,-.45f);};
         add(K(RP_MAG_OUT,0));add(M(RP_MAG_OUT,.60f).h(G.gripL));add(M(RP_MAG_OUT,1).h(pouch));
@@ -224,16 +224,17 @@ Track buildTrack(int wi, bool empty) {
         // machine, but their paths and charging contacts are gun-local.
         const ReloadProfile& profile=reloadProfile(wi);
         const bool rear=wi==W_TRIDENT||(isArsenalWeapon(wi)&&arsenalGeometry(arsenalWeaponSpec(wi)).bullpup);
-        const bool topFeed=wi==W_ARSENAL_LMG_02;
+        const bool topFeed=isTopFedWeapon(wi);
         const bool heavy=wi==W_ATLAS||wi==W_ARSENAL_AR_03||(isArsenalLmg(wi)&&wi!=W_ARSENAL_LMG_05);
         const Vec3 grab=G.grabP,hold=G.grabR,charge=G.chargeP;
         const bool sideFeed=wi==W_ARSENAL_SP_02||wi==W_ARSENAL_SP_04;
-        const Vec3 withdrawal=sideFeed?Vec3(wi==W_ARSENAL_SP_02?.23f:-.22f,-.015f,.02f):Vec3(rear?-.055f:-.018f,topFeed?.24f:isArsenalLmg(wi)&&heavy?-.24f:heavy?-.20f:-.17f,.025f);
+        const Vec3 withdrawal=wi==W_EXP_LONGHORN?Vec3(.158f,.180f,0):sideFeed?Vec3(wi==W_ARSENAL_SP_02?.23f:-.22f,-.015f,.02f):Vec3(rear?-.055f:-.018f,topFeed?.24f:isArsenalLmg(wi)&&heavy?-.24f:heavy?-.20f:-.17f,.025f);
         const Vec3 pull=grab+withdrawal;
         const Vec3 pouch(-.25f,-.46f,rear?-.38f:heavy?-.35f:-.25f);
         // Present the receiver and the underside to the eye. Rotating toward
         // the shoulder made the nearby butt pad hide the entire loading hand.
-        const float roll=rear?-.42f:heavy?-.30f:-.24f;
+        const float individuality=isExpansionWeapon(wi)?float((wi-W_EXP_HARRIER)%5)*.018f:0.f;
+        const float roll=(topFeed&&isExpansionWeapon(wi)?.24f:rear?-.42f:heavy?-.30f:-.24f)-individuality;
         const bool arsenal=isArsenalWeapon(wi);
         auto M=[&](int phase,float u){return K(phase,u).g(arsenal?-.055f:.035f,arsenal?-.005f:.018f,arsenal?-.18f:.035f).gr(.05f,wi==W_ARSENAL_SP_04?.55f:arsenal?-.32f:.38f,roll).b(empty?1.f:0.f,0);};
         add(K(RP_MAG_OUT,0).b(empty?1.f:0.f,0));
@@ -243,7 +244,7 @@ Track buildTrack(int wi, bool empty) {
         add(M(RP_MAG_SWAP,profile.dropAt).h(pull+Vec3(-.05f,-.10f,.04f)).hr(hold));
         add(M(RP_MAG_SWAP,profile.grabAt).h(pouch).hr(-1.35f,.10f,0));
         add(M(RP_MAG_SWAP,1).h(pull).hr(hold));
-        add(M(RP_MAG_IN,.65f).h(grab+(sideFeed?withdrawal*.32f:Vec3(0,topFeed?.075f:-.075f,0))).hr(hold));
+        add(M(RP_MAG_IN,.65f).h(grab+((sideFeed||wi==W_EXP_LONGHORN)?withdrawal*.32f:Vec3(0,topFeed?.075f:-.075f,0))).hr(hold));
         add(M(RP_MAG_IN,.88f).h(grab).hr(hold));
         add(M(RP_MAG_IN,1).h(grab).hr(hold));
         if(empty||profile.chargeAlways) {
@@ -852,20 +853,35 @@ WorldWeaponPose worldWeaponPose(int wi,const WeaponPresentation& state) {
 
 #define VM_FOV (g_set.vmFov)   // separate viewmodel FOV (settings): zooming the world must not stretch the gun
 
+namespace {
+struct ViewmodelFraming { float scale=1, x=0, y=0; };
+
+ViewmodelFraming viewmodelFraming(int weapon,float ads) {
+    const float hip=1-adsCurve(ads);
+    // Shift the viewmodel projection so the gun and hands retain their
+    // authored geometry and the frame returns to center along the sight axis.
+    if(weapon==W_SANDSTORM||weapon==W_RPG||weapon==W_ARSENAL_SP_01)
+        return {1-.19f*hip,.072f*hip,-.28f*hip};
+    if(weapon==2||weapon==3||weapon==6||weapon==W_BASTION||isArsenalLmg(weapon)||isArsenalPrecision(weapon))
+        return {1-.10f*hip,.047f*hip,-.15f*hip};
+    return {};
+}
+}
+
 Vec3 Game::vmToWorld(const Vec3& p) const {
-    Vec3 eye = cameraPos(), f = cameraForward();
-    Vec3 s = normalize(cross(f, Vec3(0, 1, 0)));
-    Vec3 u = cross(s, f);
-    float r = VM_SCREEN_SCALE * std::tan(deg2rad(fovNow) * 0.5f) / std::tan(deg2rad(VM_FOV) * 0.5f);   // same screen position under the zoomed world projection
-    return eye + (s * p.x + u * p.y) * r - f * p.z;
+    return cameraPos()+vmDirToWorld(p);
 }
 
 Vec3 Game::vmDirToWorld(const Vec3& d) const {
     Vec3 f = cameraForward();
     Vec3 s = normalize(cross(f, Vec3(0, 1, 0)));
     Vec3 u = cross(s, f);
-    float r = VM_SCREEN_SCALE * std::tan(deg2rad(fovNow) * 0.5f) / std::tan(deg2rad(VM_FOV) * 0.5f);
-    return (s * d.x + u * d.y) * r - f * d.z;
+    const auto framing=viewmodelFraming(curWeapon,adsT);
+    const float worldTan=std::tan(deg2rad(fovNow)*.5f);
+    const float r=VM_SCREEN_SCALE*framing.scale*worldTan/std::tan(deg2rad(VM_FOV)*.5f);
+    const float aspect=height>0?float(width)/height:16.f/9.f;
+    const Vec3 shift=(s*(framing.x*aspect)+u*framing.y)*worldTan;
+    return (s*d.x+u*d.y)*r-(f+shift)*d.z;
 }
 
 void Game::buildViewmodelExtras() {
@@ -931,7 +947,7 @@ void Game::handleReloadEvents(int ev) {
     if (ev & RE_BOLT_OPEN) audio.play(SND_BOLT, 0.55f, 0.0f, 0.95f);
     if (ev & RE_MAG_CLEAR) {
         audio.play(SND_MAG_OUT, wi == 2 ? 0.70f : 0.55f, 0.0f, (wi == 2 || (wi == 6 || wi == W_RPG)) ? 0.8f : (shell ? 1.2f : 1.0f));
-        if (wi == 6||wi==W_ARSENAL_SP_01) ejectCasing();            // RPG rockets leave no ejected 40 mm case.
+        if (wi == 6||isSingleLoadLauncher(wi)) ejectCasing();            // RPG rockets leave no ejected 40 mm case.
         if(wi==W_COACH||wi==W_MARSHAL||isArsenalRevolver(wi)) {
             const int spent=clampInt(weaponMagSize(weapons[wi],wi)-weapons[wi].mag,0,WEAPONS[wi].magSize);
             for(int n=0;n<spent;n++)ejectCasing();
@@ -956,7 +972,7 @@ void Game::startReload() {
     if(huntOn()&&(!huntCanAct(pvpLocalId())||huntPlayerDisguised(hunt,pvpLocalId())))return;
     WeaponState& w = weapons[curWeapon];
     if (state != ST_PLAY || knifeModeOn() || knifeBusy()) return;
-    if(rocketRiotOn()&&curWeapon==RIOT_WEAPON&&rocketRiotEventActive(RIOT_EVENT_INSTANT_RELOAD)) {
+    if(rocketArenaOn()&&curWeapon==RIOT_WEAPON&&rocketRiotEventActive(RIOT_EVENT_INSTANT_RELOAD)) {
         reloadCancel(w);w.mag=1;w.reserve=32;return;
     }
     if (w.switchTimer > 0.2f || throwTimer > 0.0f || meleeTimer > 0.0f) {         // hands are busy: B6 buffers the request
@@ -1029,6 +1045,15 @@ void Game::vmFire(float strength) {
         vm.kickRXv+=2.75f*k*adsK;
         vm.kickRZv-=.28f*k*adsK;
         if(!(weapons[9].suppressor&&weaponCanSuppress(9)))vm.tailT=.13f;
+        return;
+    }
+    if(isExpansionWeapon(curWeapon)) {
+        const float back[]={1.65f,2.65f,1.80f,1.45f,2.05f,1.05f,1.40f,1.20f,1.65f,2.85f,2.25f,3.10f,2.45f,3.25f,2.90f,2.15f,1.95f,2.40f,3.30f,2.70f};
+        const float rise[]={1.05f,1.75f,1.15f,.95f,1.35f,.65f,.90f,.78f,1.05f,2.35f,1.75f,2.65f,1.85f,2.70f,2.45f,1.35f,1.20f,1.70f,2.50f,2.15f};
+        const int i=curWeapon-W_EXP_HARRIER;const float side=.10f+.025f*(i%4);
+        vm.kickZv+=back[i]*k*adsK;vm.kickRXv+=rise[i]*k*adsK;
+        vm.kickRYv+=rndRange(-1.f,1.f)*side*k;vm.kickRZv+=(i%2?-1:1)*side*k;
+        if(!isArsenalSmg(curWeapon))vm.tailT=.09f+.01f*(i%4);
         return;
     }
     if(isEvolutionWeapon(curWeapon)) {
@@ -1291,7 +1316,7 @@ void Game::updateViewmodel(float dtIn) {
     if ((vm.dbgFlags & 2) && !w.reloading && !aiming) sprintTarget = 1.0f;     // MW4_VMDBG=sprint: hold the full sprint pose without moving
     spring(vm.sprint, vm.sprintV, sprintTarget, (sprintTarget > vm.sprint ? 9.0f : 14.0f)/std::sqrt(carriedMass), dt);
     vm.sprint = clampf(vm.sprint, -0.05f, 1.05f);
-    float sp = sm01(vm.sprint) * (1.0f - adsE);
+    float sp = sm01(vm.sprint) * (1.0f - adsE) * (1.0f-sm01(vm.reloadBlend));
     float reloadTarget=(w.reloading&&(def.kind==0||def.kind==2)&&wi!=4)?1.f:0.f;
     vm.reloadBlend+=(reloadTarget-vm.reloadBlend)*(1-std::exp(-dt*7));
 
@@ -1321,8 +1346,9 @@ void Game::updateViewmodel(float dtIn) {
     rotZ+=.025f*aimArc/std::sqrt(carriedMass);
 
     // A stable low ready retains both weapon contacts through the ground slide.
-    pos.y-=.045f*player.slidePose;pos.z+=.025f*player.slidePose;
-    rotZ-=.055f*player.slidePose*(1-adsE)*motionStrength;
+    const float lowSlide=player.slidePose*(1-adsE);
+    pos.y-=.045f*lowSlide;pos.z+=.025f*lowSlide;
+    rotZ-=.055f*lowSlide*motionStrength;
     float breathK = (1.0f - adsE * (refined?.95f:.85f))*motionStrength;
     pos.x += std::sin(gameTime * 1.15f) * 0.0016f * breathK;
     pos.y += std::sin(gameTime * 1.70f) * 0.0022f * breathK;
@@ -1456,11 +1482,12 @@ void Game::updateViewmodel(float dtIn) {
         if (g_dbgThrow > -1.0f) throwTimer = 0.62f * (1.0f - clampf(g_dbgThrow, 0.0f, 0.999f));
     }
     const bool decoyDevice=pvpEvolutionOn()&&(evoDecoy.launchT>0||(pvpDroneLaunchT<=0&&grenadeType==GT_DECOY));
-    const bool droneHeld=pvpOn()&&cooking&&((grenadeType==GT_DRONE&&pvpDroneCharges>0)||(grenadeType==GT_DECOY&&evoDecoyCharges()>0));
+    const bool droneHeld=pvpOn()&&cooking&&((grenadeType==GT_DRONE&&!evoDogsOn()&&pvpDroneCharges>0)||(grenadeType==GT_DECOY&&evoDecoyCharges()>0));
     const bool droneDeploy=pvpOn()&&(pvpDroneLaunchT>0||evoDecoy.launchT>0);
+    const bool dogDeploy=evoDogsOn()&&evoDogs.launchT>0;
     const float deviceDuration=decoyDevice?.58f:PVP_DRONE_LAUNCH_SECONDS;
     const float deviceRemaining=decoyDevice?evoDecoy.launchT:pvpDroneLaunchT;
-    if (throwTimer > 0.0f && knifeThrowT <= 0.0f && !droneDeploy) {
+    if (throwTimer > 0.0f && knifeThrowT <= 0.0f && !droneDeploy && !dogDeploy) {
         float u = clampf(1.0f - throwTimer / 0.62f, 0.0f, 1.0f);
         float k = sm01(u / 0.22f) * (1.0f - sm01((u - 0.55f) / 0.45f));
         pos.y -= k * 0.26f; rotZ += k * 0.5f; rotX += k * 0.15f;
@@ -1469,6 +1496,11 @@ void Game::updateViewmodel(float dtIn) {
         float u=droneHeld?0:clampf(1-deviceRemaining/deviceDuration,0,1);
         float lower=droneHeld?1:1-sm01((u-.55f)/.45f);
         pos.y-=.23f*lower;pos.x+=.07f*lower;rotZ+=.24f*lower;rotX+=.10f*lower;
+    }
+
+    if(dogDeploy){
+        const float progress=clampf(1-evoDogs.launchT/.42f,0,1),motion=std::sin(progress*PI);
+        pos.y-=.12f*motion;rotZ+=.08f*motion;
     }
 
     vm.knifeVis = 0.0f;
@@ -1501,7 +1533,9 @@ void Game::updateViewmodel(float dtIn) {
         vm.katanaStrike = strike; vm.katanaRoll = roll;
     } else if (meleeTimer > 0.0f) {
         // commando knife: the equipped gun dips out of the way, the knife hand slashes / stabs
-        float k = clampf(1.0f - meleeTimer / MELEE_TIME, 0.0f, 1.0f);
+        const bool claw = infectionInfected(pvpLocalId());
+        float k = clampf(1.f - meleeTimer / (claw ? std::max(meleeDur,.01f) : MELEE_TIME), 0.f, 1.f);
+        if (claw) k = infectionClawPose(k,.56f,pvpm.find(pvpLocalId())?pvpm.find(pvpLocalId())->infection.kind:0);
         // equipped gun lowered off screen while the knife is up
         float drop = sm01(k / 0.16f) * (1.0f - sm01((k - 0.72f) / 0.26f));
         pos.x += drop * 0.36f; pos.y -= drop * 0.68f; pos.z += drop * 0.20f;
@@ -1827,7 +1861,7 @@ void Game::updateViewmodel(float dtIn) {
 
     // ---- grenade throw: the gun hand leaves the gun, takes the grenade (pin pulled), winds back, throws and opens
     vm.handling.grenadeOn = false; vm.handling.throwHand.on = false; vm.handling.throwHandL.on = false; vm.handling.pinOn = false;
-    if (throwTimer > 0.0f && knifeThrowT <= 0.0f && !droneDeploy) {
+    if (throwTimer > 0.0f && knifeThrowT <= 0.0f && !droneDeploy && !dogDeploy) {
         float u = clampf(1.0f - throwTimer / 0.62f, 0.0f, 1.0f);
         struct K { float u; Vec3 p; };
         static const K ks[] = {{0.0f, Vec3(0.32f, -0.42f, -0.34f)}, {0.20f, Vec3(0.20f, -0.17f, -0.45f)}, {0.50f, Vec3(0.30f, -0.10f, -0.28f)},
@@ -1870,6 +1904,15 @@ void Game::updateViewmodel(float dtIn) {
         vm.handling.hands[1].on=false;vm.handling.throwHand.on=false;vm.handling.grenadeOn=vm.handling.pinOn=false;
         vm.handling.droneOn=droneHeld||age<.30f;
         vm.handling.drone=Mat4::translation(palm+Vec3(0,decoyDevice?.036f:.066f,-.035f))*Mat4::rotationX(decoyDevice?-.12f:-.04f)*Mat4::scaling(Vec3(.64f));
+    }
+    // Tracker command: sweep the support palm forward, then return to the grip.
+    // This gesture has no grenade, pin pull or airborne quadcopter.
+    if(dogDeploy){
+        const float u=clampf(1-evoDogs.launchT/.42f,0,1),send=sm01(u/.40f),back=sm01((u-.5f)/.5f);
+        const Vec3 palm=lerp(Vec3(-.18f,-.28f,-.40f),Vec3(-.12f,-.13f,-.64f),send)+Vec3(-.12f,-.24f,.20f)*back;
+        HandSock command={Vec3(-1,0,0),Vec3(0,1,0),0,.08f,1.f,HP_OPEN};
+        vm.handling.throwHandL.on=true;vm.handling.throwHandL.glove=handFrame(1,command,palm);vm.handling.throwHandL.pose=handPreset(HP_OPEN);
+        vm.handling.hands[1].on=false;vm.handling.throwHand.on=false;vm.handling.grenadeOn=vm.handling.pinOn=vm.handling.droneOn=false;
     }
     {   // (kept for the headless tests: grip-point frames of the two hands, rigid with the gun / the reload tracks)
         Vec3 hp(P.v[HPX], P.v[HPY], P.v[HPZ]), hrot(P.v[HRX], P.v[HRY], P.v[HRZ]);
@@ -2176,10 +2219,12 @@ void Game::updateViewmodel(float dtIn) {
 
 // ---------------------------------------------------------------- draw
 void Game::drawViewmodel(const Mat4& proj) {
+    if(christmasDrawViewmodel())return;
     viewHandSelect(viewHandSkin());
     if (!vm.extrasBuilt) buildViewmodelExtras();
     if (!vm.poseValid) updateViewmodel(0.0f);
     const int wi = curWeapon;
+    const bool infected = infectionInfected(pvpLocalId());
     const armory::WeaponConfig appearance=armoryAppearance(weapons[wi],wi);
     const WeaponDef& def = WEAPONS[wi];
     const Geo& geo = geoFor(wi);
@@ -2192,6 +2237,18 @@ void Game::drawViewmodel(const Mat4& proj) {
         else if (pv && *pv == 'l') piv = Vec3(vm.handling.hands[1].glove.m[12], vm.handling.hands[1].glove.m[13], vm.handling.hands[1].glove.m[14]);
         DV = Mat4::translation(Vec3(0.0f, 0.0f, -vm.dbgViewDist)) * Mat4::rotationY(vm.dbgViewAng) * Mat4::translation(-piv);
     }
+    if(infected)if(const auto* p=pvpm.find(pvpLocalId())) {
+        float age=pvpm.t-p->infection.spitAt;
+        if(p->infection.kind==INFECTION_SPITTER && age>=0 && age<.87f) {
+            const float draw=1-smoothstepf(0,.22f,age),thrust=std::sin(clampf((age-.12f)/.75f,0,1)*PI);
+            DV=DV*Mat4::translation({0,.035f*thrust,.07f*draw-.09f*thrust})*Mat4::rotationX(-.13f*thrust);
+        }
+        age=pvpm.t-p->infection.screamAt;
+        if(p->infection.kind==INFECTION_SCREAMER && age>=0 && age<1.25f) {
+            const float lift=std::sin(age/1.25f*PI);
+            DV=DV*Mat4::translation({.004f*std::sin(age*65)*lift,.10f*lift,.035f*lift})*Mat4::rotationX(.12f*lift);
+        }
+    }
     const Mat4 model = DV * vm.model;
     const Mat4 handM = DV * vm.handM, sleeveM = DV * vm.sleeveM, magM = DV * vm.magM;
 
@@ -2199,8 +2256,11 @@ void Game::drawViewmodel(const Mat4& proj) {
     if (scopeFade > 0.5f) return;                      // full-screen scope: no gun model
     (void)proj;
     Mat4 vmProj = Mat4::perspective(deg2rad(VM_FOV), (float)width / (float)height, 0.02f, 20.0f);
-    vmProj.m[0] *= VM_SCREEN_SCALE;
-    vmProj.m[5] *= VM_SCREEN_SCALE;
+    const auto framing=viewmodelFraming(wi,adsT);
+    vmProj.m[0] *= VM_SCREEN_SCALE*framing.scale;
+    vmProj.m[5] *= VM_SCREEN_SCALE*framing.scale;
+    vmProj.m[8] -= framing.x;
+    vmProj.m[9] -= framing.y;
     vmShader.use();
     vmShader.setMat4("uVP", vmProj);
     vmShader.setMat4("uModel", model);
@@ -2218,7 +2278,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     viewToWorld=viewToWorld*rigidInv(DV);
     vmShader.setMat4("uViewToWorld",viewToWorld);
     vmShader.set3f("uPbrLightDir",rigidInv(viewToWorld).transformDir(normalize(sunDir)));
-    const float blackout=rocketRiotBlackoutBlend();
+    const float blackout=infected ? 0.f : worldBlackoutBlend();
     vmShader.set3f("uPbrLightColor",noSun?Vec3(0):sunColor*(waveEncounterLight()*lerpf(1.f,.006f,blackout)));
     const Vec3 handAmbient=lerp(ambient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout);
     vmShader.set3f("uPbrAmbient",handAmbient+Vec3(flashLevel*.08f));
@@ -2228,7 +2288,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     vmShader.set1i("uUseTex", 1);
     vmShader.set1i("uUseNormal", 0);
     vmShader.set1f("uRough", 0.4f);
-    vmShader.set1i("uTonemap", postEnabled && gfxQuality > 0 ? 0 : 1);
+    vmShader.set1i("uTonemap", postEnabled && (gfxQuality > 0 || infectionNightVisionActive()) ? 0 : 1);
     vmShader.set1i("uGlass", 0);
     vmShader.set3f("uGlassCam",{0,0,0});
     vmShader.set3f("uFlashPos", vm.muzzleV);
@@ -2301,7 +2361,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     const Vec3 gunTint(1, 1, 1);   // guns never change colour (upgrades included)
     static const bool hideGun = getenv("MW4_VMHIDE") && strstr(getenv("MW4_VMHIDE"), "gun");      // debug: gloves only
     for (int i = 0; i < VMM_COUNT; i++) {
-        if (!meshes[i].indexCount || (hideGun && i < 3)) continue;
+        if (!meshes[i].indexCount || infected || (hideGun && i < 3)) continue;
         if(i<3){drawArmoryWeaponPart(*this,vmShader,model,appearance,i);continue;}
         vmShader.set3f("uBaseColor", i < 3 ? gunTint : Vec3(1, 1, 1));       // metal/wood parts only, hands and sleeves keep their colour
         glActiveTexture(GL_TEXTURE0);
@@ -2344,13 +2404,14 @@ void Game::drawViewmodel(const Mat4& proj) {
             { static const char* hv2 = getenv("MW4_VMHIDE"); if (hv2 && ((side == 1 && strstr(hv2, "left")) || (side == 0 && strstr(hv2, "right")))) return; }     // debug: hide one hand
             const auto& arm=vm.handling.arms[side];
             g_viewHands.poseArm(side,h.glove,length2(arm.requestedWrist-h.glove.transformPoint({}))<1.e-8f?&arm:nullptr);g_viewHands.pose(side, h.pose);
-            drawPart(g_viewHands.glove(side),DV*h.glove,viewHandGloveTex(),.82f,viewHandGloveNormal(),viewHandRoughTex());
+            if (infected) vmShader.set3f("uBaseColor", Vec3(.59f,.67f,.61f));
+            drawPart(g_viewHands.glove(side),DV*h.glove,infected?infectionSkinTex.id:viewHandGloveTex(),.82f,infected?0:viewHandGloveNormal(),viewHandRoughTex());
             static const char* hv = getenv("MW4_VMHIDE");          // debug: MW4_VMHIDE=sleeve hides the forearms so the gloves can be judged
             if (!(hv && strstr(hv, "sleeve"))) {
                 const GLuint armTexture=viewHandArmTex();
                 const bool periodTint=worldWarOn()&&!armTexture;
-                vmShader.set3f("uBaseColor",periodTint?(worldWarTeam()==1?Vec3(.16f,.21f,.18f):Vec3(.28f,.25f,.14f)):Vec3(1));
-                drawPart(g_viewHands.sleeve(side),DV,armTexture?armTexture:worldWarOn()?texWhite.id:texCamo.id,.78f,viewHandArmNormal(),viewHandRoughTex());
+                vmShader.set3f("uBaseColor",infected?Vec3(.40f,.48f,.40f):periodTint?(worldWarTeam()==1?Vec3(.16f,.21f,.18f):Vec3(.28f,.25f,.14f)):Vec3(1));
+                drawPart(g_viewHands.sleeve(side),DV,infected?infectionClothTex.id:armTexture?armTexture:worldWarOn()?texWhite.id:texCamo.id,.78f,viewHandArmNormal(),viewHandRoughTex());
                 vmShader.set3f("uBaseColor",Vec3(1));
             }
         };
@@ -2360,6 +2421,7 @@ void Game::drawViewmodel(const Mat4& proj) {
         if (vm.handling.throwHandL.on) drawHand(1, vm.handling.throwHandL);
         if (vm.handling.knifeHand.on) drawHand(0, vm.handling.knifeHand);
         vmShader.set1i("uUseRough",0);
+        if (infected) { glActiveTexture(GL_TEXTURE0); return; }
         if (vm.handling.pinOn) {
             static Mesh pm;
             if (!pm.indexCount) {
