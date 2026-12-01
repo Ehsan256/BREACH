@@ -526,6 +526,72 @@
         }
       ],
       "changes": "Original Thin Zombie-derived crawler geometry, UV, locomotion and articulated prone-collapse death retained. Added asymmetric forelimb swipe and distinct crouched charge/lunge anticipation, reach and recovery clips with impact phase 0.60. Sampled at 15 fps and quantized to BWMESH01."
+    },
+    {
+      "file": "screamer.bwm",
+      "sha256": "057e27adf41b377397146c09f729a30a4af459e1220364b5e81c6e0489565048",
+      "bytes": 16849140,
+      "source_asset": "thin_zombie",
+      "vertices": 4423,
+      "triangles": 7852,
+      "clips": [
+        {
+          "name": "idle",
+          "seconds": 1.6666666666666667,
+          "frames": 26
+        },
+        {
+          "name": "walk",
+          "seconds": 1.25,
+          "frames": 20
+        },
+        {
+          "name": "run",
+          "seconds": 1.625,
+          "frames": 26
+        },
+        {
+          "name": "death",
+          "seconds": 1.625,
+          "frames": 26
+        },
+        {
+          "name": "attack",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "heavy",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "spit",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "scream",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "slam",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "charge",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "lunge",
+          "seconds": 2,
+          "frames": 31
+        }
+      ],
+      "changes": "Head-attached volumetric long hair and crown, torn pelvis-attached gown, narrower torso. All original rig-baked locomotion, scream, attack and death clips retained. Rebuilt with tools/make-screamer-model.py from the checked-in thin.bwm and original atlas."
     }
   ],
   "metadata_files": [
@@ -536,8 +602,8 @@
     },
     {
       "file": "LICENSES.txt",
-      "sha256": "0bd25de939907e30b219745df5939fe29c2a948f52cd623126a6c1de988e809e",
-      "bytes": 2867
+      "sha256": "6b6f4beed2bb473df189ca67a97a9d566c7bd22a4fada5df724b35665caad0f6",
+      "bytes": 3341
     },
     {
       "file": ".gitattributes",

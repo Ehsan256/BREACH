@@ -777,11 +777,16 @@ void Game::drawNetPlayers() {
             tmp.animReach = smoothstepf(.08f,2.5f,tmp.animSpd);
             const auto& form=infectionClassDef(infectionActor->infection.kind);
             const bool striking=p.alive&&(p.presentation.flags&WP_MELEE);
-            const bool spit=p.alive&&pvpm.t-infectionActor->infection.spitAt<.65f;
-            const float progress=spit?clampf(.6f+(pvpm.t-infectionActor->infection.spitAt)/.65f*.4f,0,1):p.presentation.actionU/1000.f;
-            const float contact=spit?.6f:form.windup/form.duration;
-            tmp.atkKind=spit?3:striking?1:0;tmp.tele=(striking||spit)&&progress<contact?progress/contact:0;
-            tmp.atkT=tmp.tele>0?.1f:0;tmp.exRecover=(striking||spit)&&progress>=contact?(1-progress)*.65f:0;tmp.exRecoverMax=.65f;
+            tmp.screamForm=infectionActor->infection.kind==INFECTION_SCREAMER;
+            const float spitAge=pvpm.t-infectionActor->infection.spitAt;
+            const float screamAge=pvpm.t-infectionActor->infection.screamAt;
+            const bool spit=p.alive&&spitAge>=0&&spitAge<INFECTION_SPIT_WINDUP+.65f;
+            const bool scream=p.alive&&tmp.screamForm&&screamAge>=0&&screamAge<1.25f;
+            const float progress=spit?(spitAge<INFECTION_SPIT_WINDUP?.6f*spitAge/INFECTION_SPIT_WINDUP:.6f+(spitAge-INFECTION_SPIT_WINDUP)/.65f*.4f):
+                scream?(screamAge<.35f?.6f*screamAge/.35f:.6f+(screamAge-.35f)/.9f*.4f):p.presentation.actionU/1000.f;
+            const float contact=spit||scream?.6f:form.windup/form.duration;
+            tmp.atkKind=scream?4:spit?3:striking?1:0;tmp.tele=(striking||spit||scream)&&progress<contact?progress/contact:0;
+            tmp.atkT=tmp.tele>0?.1f:0;tmp.exRecover=(striking||spit||scream)&&progress>=contact?(1-progress)/std::max(.01f,1-contact)*.65f:0;tmp.exRecoverMax=.65f;
             if (striking && (tmp.presentation.flags & WP_CLAW_LUNGE))
                 tmp.animReach=std::max(tmp.animReach,smoothstepf(.3f,.62f,progress));
             sceneShader.set1f("uHeat",p.alive?1.f:0.f);

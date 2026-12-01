@@ -3239,6 +3239,15 @@ void Game::updatePointLights() {
             add(at,Vec3(2.9f,.96f,.37f)*clampf(f.born+f.flight+infectionConfig().flareDuration-pvpm.t,0,1),6.5f);
             if(++flareLights==3)break;
         }
+        int poisonLights=0;
+        for(const auto& shot:pvpm.infection.spit) {
+            if(pvpm.t<shot.born || (shot.impact>=0 && pvpm.t-shot.impact>=3))continue;
+            Vec3 at=shot.pos+Vec3(0,.2f,0);
+            if(length2(at-eye)>14.f*14.f || !lineOfSight(eye,at))continue;
+            float pulse=.85f+.15f*std::sin(pvpm.t*14+shot.id);
+            add(at,Vec3(.38f,2.1f,.055f)*pulse,shot.impact<0?3.8f:4.8f);
+            if(++poisonLights==2)break;
+        }
         int nearest = -1;
         float dist = 12.f*12.f;
         for (int i = 0; i < count; ++i) {
