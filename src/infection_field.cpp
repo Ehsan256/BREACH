@@ -28,6 +28,7 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
     auto* p = pvpm.find(id);
     const auto* peer = net.findById(id);
     if (!p || !peer || !p->connected || p->life != life) return false;
+    if (action=='S') return infectionScream(id,epoch,life);
     if (action=='F' || action=='N') return infectionUseGear(id,life,action,a);
     if (action=='D') return false; // Human equipment is exclusively flares and emergency vision.
     if (action!='B' && action!='D' && action!='F' && action!='H')
@@ -47,6 +48,7 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
             (ally.id == id || (length2(ally.pos-feet) < 25 && lineOfSight(feet+Vec3(0,1,0),ally.pos+Vec3(0,1,0))))) ++ally.infection.ammoGrants;
         pvpm.infectionAward(*p,30);
     } else if (action == 'H') {
+        if(p->infection.kind==INFECTION_SPITTER || p->infection.kind==INFECTION_SCREAMER)return false;
         auto& field = p->infection;
         if (field.device == INFECTION_DEVICE_FLARE && pvpm.t < field.deviceUntil) return false;
         if (field.device == INFECTION_DEVICE_HOWL && pvpm.t < field.deviceUntil + config.howlCooldown-config.howlDuration) return false;
@@ -68,7 +70,10 @@ void Game::infectionFieldInput() {
     const bool infected = local->team == INFECTION_INFECTED;
     char action = 0;
     if (infected) {
-        if (actPressed(ACT_GRENADE)) action = 'H';
+        if (actPressed(ACT_GRENADE) && !msUi.open && meleeTimer<=0) {
+            if(local->infection.kind==INFECTION_SCREAMER)action='S';
+            else if(local->infection.kind!=INFECTION_SPITTER)action='H';
+        }
         else if (pressed['E'] && pvpm.infection.first==local->id && !infectionField.spoilUsed) action='X';
     } else if (pressed['E'] && infectionNearbyBreaker(player.pos) >= 0 && pvpm.t >= pvpm.infection.breakerReady) action = 'B';
     if (!action) return;
@@ -117,6 +122,11 @@ void Game::infectionFieldAudio() {
     }
     if (!active) return;
     infectionWorldAudio();
+    for(const auto& p:pvpm.pl)if(infectionTakeScreamCue(p)) {
+        audio.stopClip(); // Interrupt the ambient/attack vocal already in flight.
+        audio.play(SND_INFECTION_SCREAM,.95f,0,1.f);
+        player.shake=std::max(player.shake,.10f);
+    }
     const Vec3 eye = cameraPos(), right = cameraRight();
     for(const auto& p:pvpm.pl)for(int i=0;i<p.infection.flaresUsed;++i) {
         const auto& f=p.infection.flares[i];const int key=-1-p.id*4-i;
