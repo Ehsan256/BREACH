@@ -1208,6 +1208,7 @@ private:
     // PvP modes (pvp.cpp / pvp.h): inert unless the current map registered PvpRules and pvpStart() succeeded
     PvpMatch pvpm;
     const InfectionClassDef& infectionLocalClass() const;
+    bool infectionEndlessStamina() const; // infected Runner: sprint never drains
     float infectionDrawDistance() const;
     void infectionClassInput();
     void infectionClassUpdate(float dt);
@@ -1228,6 +1229,19 @@ private:
     void infectionSpawnLoadout();
     void infectionGiveAmmo(int primaryMags, int secondaryMags);
     void infectionPresentation();
+    void infectionVoiceUpdate();   // zombie vocals (infection_voice.cpp)
+    struct InfectionVoice { int life=-1; float seenAt=-100, signatureAt=-100, idleAt=-1, chaseAt=-1, attackAt=-100, spitSeen=-10; bool hunting=false, pending=false; };
+    InfectionVoice infectionVoices[32];
+    float infectionVoiceUntil=0, infectionVoiceScan=0, infectionBreathAt=0;
+    int infectionVoiceEpoch=-1, infectionVoiceLast=-1, infectionVoiceSpeaker=-1;
+    void infectionVoiceHowl(int id);
+    bool infectionVoiceSpeak(int id, const Vec3& source, int clip, float range, float volume, int priority);
+    void infectionVoiceAttack(int id, const Vec3& pos, bool lunge);   // a claw swing or lunge just started
+    void infectionVoiceSpit(int id, const Vec3& pos);
+    bool infectionVoiceReady();
+    int infectionVoicePriority=0;
+    float infectionVoiceStarted=0, infectionMoanAt=0;
+    Vec3 infectionVoicePoint;   // where an ownerless (ambient) sound comes from
     void infectionHud();
     InfectionLighting infectionLightingForLocal() const;
     InfectionFlashlight infectionFlashlight;
@@ -1287,7 +1301,7 @@ private:
     std::array<std::array<int,2>,9> infectionWinCounts{};
     std::array<float,8> infectionCacheReady{};
     float infectionEmergencyAmmoAt = 0;
-    int infectionAmmoSeen = 0, infectionTicketsSeen = -1;
+    int infectionAmmoSeen = 0, infectionRespawnsSeen = -1;
     int infectionRestockEvent = 0;
     std::unordered_map<int,float> infectionHeardDevices;
     std::vector<int> infectionHeardBottles;

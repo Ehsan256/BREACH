@@ -169,8 +169,8 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
         row(M_FF, K_TOGGLE, "FRIENDLY FIRE", onoff(d.friendlyFire), editable && pvp && (g.pvpOn()?g.pvpm.teamMode():!pvpIndividualMode(g.pvpSel)), editable ? "TEAM MODES ONLY" : lockWhy, d.friendlyFire != a.friendlyFire, false, d.friendlyFire);
         row(M_AMMO, K_TOGGLE, "INFINITE AMMO", onoff(d.infiniteAmmo), editable, lockWhy, d.infiniteAmmo != a.infiniteAmmo, false, d.infiniteAmmo);
         if ((g.pvpOn()?g.pvpm.mode:g.pvpSel) == PVP_INFECTION)
-            row(M_INFECTION_PRESET,K_CHOICE,"INFECTION BALANCE",infectionPresetName(d.infectionPreset),editable,
-                "APPLIES NEXT ROUND",d.infectionPreset != a.infectionPreset);
+            row(M_INFECTION_PRESET,K_CHOICE,"ZOMBIE RESPAWNS",std::to_string(d.infectionRespawns),editable,
+                "PER ZOMBIE / APPLIES NEXT ROUND",d.infectionRespawns != a.infectionRespawns);
         if ((g.pvpOn()?g.pvpm.mode:g.pvpSel) == PVP_INFECTION)
             row(M_INFECTION_RESCUE,K_TOGGLE,"RESCUE ENDING",onoff(d.infectionRescue),editable,
                 "APPLIES NEXT ROUND",d.infectionRescue != a.infectionRescue,false,d.infectionRescue);
@@ -415,7 +415,7 @@ void Game::matchModalFrame(float dt) {
             break;
         }
         case M_EVO_GUNS: if(state==ST_MENU)d.evolutionGunsPerRotation=20+10*((((d.evolutionGunsPerRotation-20)/10+dir)%3+3)%3); break;
-        case M_INFECTION_PRESET: d.infectionPreset = cycle(d.infectionPreset,INFECTION_PRESET_COUNT); break;
+        case M_INFECTION_PRESET: d.infectionRespawns = cycle(d.infectionRespawns,INFECTION_MAX_RESPAWNS+1); break;
         case M_INFECTION_RESCUE: d.infectionRescue = !d.infectionRescue; break;
         case M_CHRISTMAS_STAGES: d.christmasStageSelection = cycle(d.christmasStageSelection+1,4)-1; break;
         case M_EVO_RECON: if(state==ST_MENU)d.evolutionDogs=!d.evolutionDogs; break;

@@ -685,13 +685,8 @@ void Game::drawNetPlayers() {
         if (infected) {
             const bool striking = p.alive && (tmp.presentation.flags & WP_MELEE) != 0;
             const float progress = tmp.presentation.actionU / 1000.f;
-            if (striking && !wasStriking && progress < .56f && !infectionInfected(pvpLocalId()) &&
-                length2(tmp.pos-player.pos) < 13.f*13.f) {
-                const Vec3 source = tmp.pos + Vec3(0,1.35f,0);
-                const bool lunging=(tmp.presentation.flags&WP_CLAW_LUNGE)!=0;
-                audio.playAt(SND_ZOMBIE_GROWL, source, cameraPos(), cameraRight(), .83f, lunging?.82f:1.34f,
-                    lineOfSight(cameraPos(),source) ? 0.f : .68f);
-            }
+            if (striking && !wasStriking && progress < .56f && !infectionInfected(pvpLocalId()))
+                infectionVoiceAttack(p.id, tmp.pos, (tmp.presentation.flags & WP_CLAW_LUNGE) != 0);
             tmp.presentation.flags &= WP_SPRINT | WP_CROUCH | WP_MELEE | WP_CLAW_LUNGE;
             tmp.swingT = striking ? .5f * (1 - infectionClawPose(progress,.57f,infectionActor->infection.kind)) : 0;
             if (striking) tmp.animSwMax = .5f;
@@ -763,12 +758,6 @@ void Game::drawNetPlayers() {
         }
         // Animation, footsteps, remote shots and rescue state above must advance
         // for offscreen peers too. Only their draw submissions may be skipped.
-        if (infected && p.alive && length2(tmp.pos-player.pos) < 19*19 &&
-            (int)((gameTime-frameTime+p.id*.43f)/5) != (int)((gameTime+p.id*.43f)/5)) {
-            const Vec3 source = tmp.pos + Vec3(0,1.45f,0);
-            audio.playAt(SND_ZOMBIE_GROWL, source, cameraPos(), cameraRight(), .48f, .86f,
-                lineOfSight(cameraPos(),source) ? 0.f : .65f);
-        }
         if(!actorView.visible(tmp))continue;
         if(infectionOn()&&length2(tmp.pos-cameraPos())>std::pow(infectionDrawDistance()+4,2))continue;
         if(infected){

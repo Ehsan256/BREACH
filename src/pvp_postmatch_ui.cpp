@@ -49,8 +49,7 @@ void Game::pvpDrawSummary() {
         const auto seconds = [](float v) { return std::to_string((int)std::lround(v)) + "s"; };
         const std::string first = round.firstConversion < 0 ? "NONE" : seconds(round.firstConversion);
         const std::string chase = round.lastSurvivorAt < 0 ? "NONE" : seconds(round.elapsed-round.lastSurvivorAt);
-        const auto spent=round.reservesSpentAt<0 ? "UNSPENT" : seconds(round.reservesSpentAt);
-        text(left,l.y+346*u,.32f,gold,"FIRST CONVERSION "+first+"   /   RESERVES SPENT "+spent+
+        text(left,l.y+346*u,.32f,gold,"FIRST CONVERSION "+first+
             "   /   ROUND ENDED "+seconds(round.elapsed));
         text(left,l.y+365*u,.30f,dim,"LAST SURVIVOR CHASE "+chase+"   /   REINFORCEMENTS USED "+std::to_string(round.ticketsUsed));
         const char* result = round.outcome == INFECTION_OUTCOME_RESCUED ? "RESCUE LIFT BOARDED" :
