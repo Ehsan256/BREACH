@@ -40,10 +40,10 @@ int runInfectionExpansionTests(Game& game){
         g.pvpm.find(1)->pos={};g.pvpm.find(2)->pos={0,0,-6};
     };
     ready();const int life=g.pvpm.find(1)->life;
-    check("all three forms have distinct HP, speed and damage",infectionClassDef(0).speed>infectionClassDef(1).speed&&infectionClassDef(1).speed>infectionClassDef(2).speed&&infectionClassDef(2).health==450&&infectionClassDef(2).damage==180);
+    check("all three forms have distinct HP, speed and damage",infectionClassDef(0).speed>infectionClassDef(1).speed&&infectionClassDef(1).speed>infectionClassDef(2).speed&&infectionClassDef(2).health==585&&infectionClassDef(2).damage==180);
     check("class preference cannot heal or change a living class",g.infectionChooseClass(1,g.pvpm.epoch,life,2)&&g.pvpm.find(1)->infection.kind==0&&g.pvpm.find(1)->health==250);
     check("stale life and unknown class selections are rejected",!g.infectionChooseClass(1,g.pvpm.epoch,life-1,1)&&!g.infectionChooseClass(1,g.pvpm.epoch,life,3));
-    g.pvpm.spawnNow(1,{});check("respawn consumes selected brute with appropriate opening health",g.pvpm.find(1)->infection.kind==2&&g.pvpm.find(1)->health==750);
+    g.pvpm.spawnNow(1,{});check("respawn consumes selected brute with appropriate opening health",g.pvpm.find(1)->infection.kind==2&&g.pvpm.find(1)->health==975);
     ready();auto* owner=g.pvpm.find(1);owner->infection.kind=owner->infection.selected=1;g.infectionPreference=1;
     check("spitter launches a host-owned projectile",g.infectionLaunchSpit(1,g.pvpm.epoch,owner->life,1)&&g.pvpm.infection.spit.size()==1);
     check("duplicate and cooldown requests cannot emit extra projectiles",!g.infectionLaunchSpit(1,g.pvpm.epoch,owner->life,1)&&!g.infectionLaunchSpit(1,g.pvpm.epoch,owner->life,2)&&g.pvpm.infection.spit.size()==1);
@@ -90,6 +90,19 @@ int runInfectionExpansionNetTests(Game&){
         advance(1);drain(600);check("reliable class preference reaches host despite loss and duplication",h.pvpm.find(cid)&&h.pvpm.find(cid)->infection.selected==1);
         advance(10);bool same=true;for(auto& g:peers){auto* p=g->pvpm.find(cid);same&=p&&g->infectionOn()&&p->team==INFECTION_INFECTED&&p->infection.kind==1&&p->life==h.pvpm.find(cid)->life;}
         check("conversion life and selected class agree on all four peers",same);
+        auto& gearClient=*peers[2];const int gid=gearClient.net.myId(),glife=h.pvpm.find(gid)->life;
+        auto gearSend=[&](char action,int request){gearClient.net.sendModeInput("MI IF "+std::to_string(h.pvpm.epoch)+" "+std::to_string(glife)+" "+action+" "+std::to_string(request)+" 0 0");};
+        gearSend('F',1);gearSend('F',1);drain(700);
+        bool sameFlare=true;for(auto& g:peers)sameFlare &= g->pvpm.find(gid)->infection.flaresUsed==1;
+        check("one remote flare converges on four UDP peers despite duplicates and packet loss",sameFlare);
+        advance(.7f);gearSend('F',2);drain(600);advance(.7f);gearSend('F',3);drain(600);advance(.7f);gearSend('F',4);drain(600);
+        bool three=true;for(auto& g:peers)three &= g->pvpm.find(gid)->infection.flaresUsed==3;
+        check("all peers enforce three flares per round",three);
+        gearSend('N',5);drain(650);bool vision=true;
+        for(auto& g:peers)vision &= g->pvpm.find(gid)->infection.visionUsed==1 && std::fabs(g->pvpm.find(gid)->infection.visionUntil-h.pvpm.t-3)<.11f;
+        check("three-second vision deadline is authoritative on all four peers",vision && gearClient.infectionNightVisionActive() && !h.infectionNightVisionActive());
+        advance(3.1f);gearSend('N',6);drain(600);
+        check("vision expires locally and cannot be reactivated over LAN",!gearClient.infectionNightVisionActive() && h.pvpm.find(gid)->infection.visionUntil<h.pvpm.t);
         for(auto& g:peers)g->net.setTestImpairment(0,0);
         h.player.pos={0,0,-6};c.player.pos={};c.player.yaw=c.player.pitch=0;peers[2]->player.pos={20,0,-20};peers[3]->player.pos={-20,0,-20};
         for(auto& g:peers){g->colliders.clear();g->buildCollisionGrid();g->player.vel={};g->netPushLocal();}drain(350);
@@ -107,6 +120,7 @@ int runInfectionExpansionNetTests(Game&){
         auto snap=h.pvpm.snapshot();snap.seq+=1000;for(int id=20;int(snap.pl.size())<8;id++){auto p=snap.pl.front();p.id=id;snap.pl.push_back(p);}
         for(auto& p:snap.pl){p.infection.bottleAt=1;p.infection.bottlePos={123.4f,12.3f,433.4f};p.infection.infectedTime=200;p.infection.survived=200;p.damage=12345;p.score=4000;}
         for(int i=0;i<8;i++){InfectionSpit s;s.id=100+i;s.owner=cid;s.life=life;s.born=1;s.pos={123.4f,12.3f,433.4f};s.velocity={0,-12,18};snap.infection.spit.push_back(s);}if(snap.infection.spit.size()>8)snap.infection.spit.erase(snap.infection.spit.begin(),snap.infection.spit.end()-8);
+        for(auto& p:snap.pl) {p.infection.flaresUsed=3;p.infection.visionUsed=1;for(auto& f:p.infection.flares){f.start={123.45f,12.34f,433.45f};f.end={134.56f,12.34f,445.67f};f.born=1;f.flight=1.25f;f.arc=.7f;}}
         const std::string wire=pvpEncodeState(snap);for(auto& g:peers){g->net.evPvp.clear();g->net.setTestImpairment(.15f,.2f,91+g->net.myId());}
         h.net.sendPvp(wire,true);handshake(1800);bool delivered=wire.size()>1000;for(int i=1;i<4;i++)delivered&=std::find(peers[i]->net.evPvp.begin(),peers[i]->net.evPvp.end(),wire)!=peers[i]->net.evPvp.end();
         logLine("[infection-expansion-net] snapshot bytes=%u",unsigned(wire.size()));check("large eight-player state survives real UDP loss, duplication and retransmission",delivered);
