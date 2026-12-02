@@ -40,7 +40,12 @@ const Definition definitions[]={
     {"column_cactus_03","cactus_001",VEG_CACTUS},
     {"temperate_pine_1","pine_needles",VEG_TREE},{"temperate_pine_2","pine_needles",VEG_TREE},
     {"dead_pine_snag","pbr:bark",VEG_DEAD_TREE},{"dead_spreading_tree","pbr:bark",VEG_DEAD_TREE},
-    {"broadleaf_tree_1","broadleaf_leaves",VEG_BROADLEAF},{"broadleaf_tree_2","broadleaf_leaves",VEG_BROADLEAF}
+    {"broadleaf_tree_1","broadleaf_leaves",VEG_BROADLEAF},{"broadleaf_tree_2","broadleaf_leaves",VEG_BROADLEAF},
+    // Appended after the palms so vegetationAddPalm's hard-coded model indices
+    // (12/13) stay valid. Dead bermuda is the straw-coloured tuft used on the
+    // dry grass/dirt yard of the imported maps.
+    {"grass_bermuda_01_dead_a","grass_bermuda_01",VEG_DRY_GRASS},
+    {"grass_bermuda_01_dead_b","grass_bermuda_01",VEG_DRY_GRASS}
 };
 struct Placement {int model=0;Vec3 base,size,tint;float yaw=0,lean=0;unsigned seed=0;};
 struct Cell {Vec3 low={1e9f,1e9f,1e9f},high={-1e9f,-1e9f,-1e9f};std::vector<size_t> placements;};
@@ -58,7 +63,7 @@ Shader colorShader,colorLitShader,rockShader,rockLitShader,shadowShader;
 bool active=false,failed=false,dirty=true;
 int preparedQuality=-1;
 
-bool grass(int id){return definitions[id].kind==VEG_GRASS||definitions[id].kind==VEG_TALL_GRASS;}
+bool grass(int id){return definitions[id].kind==VEG_GRASS||definitions[id].kind==VEG_TALL_GRASS||definitions[id].kind==VEG_DRY_GRASS;}
 bool rock(int id){return definitions[id].kind==VEG_ROCK||definitions[id].kind==VEG_CLIFF;}
 bool tree(int id){return definitions[id].kind==VEG_TREE||definitions[id].kind==VEG_DEAD_TREE||definitions[id].kind==VEG_BROADLEAF;}
 float drawDistance(int id,int quality,bool shadows) {
@@ -226,13 +231,17 @@ void render(const VegetationFrame& frame,Shader& fallback,bool shadow) {
 }
 }
 
-void vegetationBeginMap(bool desert) {
+void vegetationBeginMap(bool desert,bool port) {
     for(auto& batch:batches)batch.second.destroy();batches.clear();
     placements.clear();cells.clear();physicsProxy=MeshBuilder();fallbackMesh.destroy();dirty=true;failed=false;preparedQuality=-1;
-    active=desert&&!getenv("MW4_NOVEG")&&!getenv("MW4_OLDPBR")&&!getenv("MW4_OLDMATERIALS")&&!getenv("MW4_NOPBR")&&
+    active=(desert||port)&&!getenv("MW4_NOVEG")&&!getenv("MW4_OLDPBR")&&!getenv("MW4_OLDMATERIALS")&&!getenv("MW4_NOPBR")&&
         !graphicsAssetPath("models/plants/shrub_03_a.bmesh").empty()&&!graphicsAssetPath("shaders/foliage.vert.glsl").empty();
     if(!active){vegetationRelease();return;}
     if(getenv("MW4_TREECHECK"))return; // Isolated tree review stage; no Desert scatter.
+    // Imported maps (SHIPMENT - SOURCE) enable the instanced grass renderer but
+    // scatter their own yard tufts from the map builder, where the imported
+    // colliders and spawns are known.
+    if(port)return;
     // Decorative, deterministic scatter. It never enters collision/nav/ballistics.
     for(unsigned i=0;i<480;i++) {
         unsigned seed=hashU(0xDE5E2700u+i);
@@ -306,9 +315,13 @@ void vegetationAdd(VegetationKind kind,const Vec3& base,float size,unsigned seed
             placement.base+=Vec3(std::cos(angle)*radius,-.025f,std::sin(angle)*radius);
             placement.size={size*.95f,size*(.65f+.20f*hashf(local+17)),size*.95f};
         } else if(kind==VEG_DRY_SHRUB)placement.size={size*1.1f,size*.60f,size*1.1f};
+        else if(kind==VEG_DRY_GRASS)placement.size={size*1.15f,size,size*1.15f};
         else placement.size={size,size,size};
         placement.seed=local;placement.yaw=hashf(local+73)*2*PI;
-        float tint=.86f+.16f*hashf(local+91);placement.tint=isTree?Vec3(tint):Vec3(tint*1.06f,tint*.93f,tint*.85f);
+        float tint=.86f+.16f*hashf(local+91);
+        // Dry grass keeps its straw albedo: a small warm lift only, never the
+        // green bias the live bermuda tufts use.
+        placement.tint=isTree?Vec3(tint):kind==VEG_DRY_GRASS?Vec3(tint*1.10f,tint*1.02f,tint*.86f):Vec3(tint*1.06f,tint*.93f,tint*.85f);
         placements.push_back(placement);
     }
     dirty=true;

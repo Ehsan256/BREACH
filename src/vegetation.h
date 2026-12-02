@@ -2,7 +2,7 @@
 #include "render.h"
 #include "cascaded_shadow_math.h"
 
-enum VegetationKind {VEG_SHRUB,VEG_DRY_SHRUB,VEG_GRASS,VEG_TALL_GRASS,VEG_PALM,VEG_ROCK,VEG_CLIFF,VEG_CACTUS,VEG_TREE,VEG_DEAD_TREE,VEG_BROADLEAF};
+enum VegetationKind {VEG_SHRUB,VEG_DRY_SHRUB,VEG_GRASS,VEG_TALL_GRASS,VEG_DRY_GRASS,VEG_PALM,VEG_ROCK,VEG_CLIFF,VEG_CACTUS,VEG_TREE,VEG_DEAD_TREE,VEG_BROADLEAF};
 struct VegetationFrame {
     Mat4 vp,shadowVP;
     CascadedShadowFrame cascades;
@@ -18,7 +18,7 @@ struct VegetationFrame {
     Vec3 spotPosition,spotDirection;
     float spotIntensity=0,spotRange=0;
 };
-void vegetationBeginMap(bool desert);
+void vegetationBeginMap(bool desert,bool port=false);
 bool vegetationUseInstances();
 void vegetationAdd(VegetationKind kind,const Vec3& base,float size,unsigned seed);
 void vegetationAddPalm(const Vec3& base,float height,float lean,float yaw,unsigned seed);
