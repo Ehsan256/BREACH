@@ -4,9 +4,12 @@ $ErrorActionPreference = "Continue"
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 if ($SkipOptionalMaps) {
-    Write-Warning 'Optional map setup skipped. Pool Day multiplayer requires its files on every PC.'
+    Write-Warning 'Optional map setup skipped. Pool Day and SHIPMENT - SOURCE need their local files on every PC.'
 } else {
     & (Join-Path $root 'install-pool-map.ps1') -NoSync
+    # Converts the locally supplied mp_shipment source when present; a missing
+    # archive only hides the map, so a fresh checkout still builds.
+    try { & (Join-Path $root 'install-shipment-map.ps1') -NoSync } catch { Write-Warning $_ }
 }
 # Import an installed CS1.6 AK locally when available; keep fresh checkouts
 # playable without a third-party game installation.

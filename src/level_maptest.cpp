@@ -22,6 +22,7 @@
 #include "level_kit.h"
 #include "classic_dust2.h"
 #include "level_pool.h"
+#include "level_shipment_source.h"
 
 namespace {
 int g_pass = 0, g_fail = 0;
@@ -37,6 +38,7 @@ int runMapTests(Game& g) {
     char nm[160], buf[200];
     for (int m = 0; m < mapDefCount(); m++) {
         if(m==poolMapId()&&!poolAssetsAvailable()){logLine("[maptest] SKIP Pool Day: optional original assets not installed");continue;}
+        if(m==shipmentSourceMapId()&&!shipmentSourceAssetsAvailable()){logLine("[maptest] SKIP SHIPMENT SOURCE: optional original assets not installed");continue;}
         g.mapIndex = m;
         g.buildLevel();
         std::vector<Vec3> pts;
@@ -296,6 +298,13 @@ int runMapTests(Game& g) {
         if(m==poolMapId()&&!poolAssetsAvailable())continue;
         const MapDef& D = mapDef(m);
         if (D.teamA.empty() || D.teamB.empty()) continue;
+        if (m == shipmentSourceMapId()) {
+            // Imported mp_shipment brush work: the legacy projection below needs one
+            // floor plus LevelKit stair/objective metadata. Validate its real hull instead.
+            extern int runShipmentSourceTests(Game&);
+            g_fail += runShipmentSourceTests(g);
+            continue;
+        }
         g.mapIndex = m; g.buildLevel();
         const MapBounds& B = D.bounds;
         if(dust2Active()) {

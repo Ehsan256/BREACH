@@ -708,6 +708,7 @@ class Game {
     friend int runTrainMapTests(Game&);
     friend int runTrainNetTests(Game&);
     friend void buildWoodenPalaceLevel(Game&);
+    friend void shipmentSourceBuild(Game&);   // level_shipment_source.cpp (optional mp_shipment import)
     friend int runWoodenPalaceTests(Game&);
     friend int runCastelTests(Game&);
     friend int runCastelNetTests(Game&);
