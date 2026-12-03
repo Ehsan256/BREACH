@@ -54,7 +54,6 @@ const RightSock& rightSock(int w) {
         t[7].H = Vec3(0.002f, -0.082f, -0.282f); t[7].s.a = normalize(Vec3(0, 0.96f, -0.20f)); t[7].s.scale = 1.0f;
         t[8].H = Vec3(0.002f, -0.125f, -0.452f);
         t[9].H = Vec3(0.002f, -0.092f, -0.182f); t[9].s.a = normalize(Vec3(0, 0.95f, -0.34f)); t[9].s.scale = 1.1f;
-        t[W_M1911]=t[W_P38]=t[1];
         t[W_GARAND]=t[W_KAR98]=t[3];
         t[W_GARAND].H=t[W_KAR98].H={.002f,-.062f,-.425f};
         t[W_THOMPSON].H={.002f,-.118f,-.49f};t[W_MP40].H={.002f,-.12f,-.47f};
@@ -83,7 +82,6 @@ const HandSock& leftSock(int w) {
         for (int i = 0; i < WEAPON_COUNT; i++) t[i] = {Vec3(0, 0, -1), normalize(Vec3(-0.6f, 0.8f, 0.0f)), 0.0f, 0.0f, 1.1f, HP_WRAP};
         t[1] = {normalize(Vec3(0, 0.95f, -0.34f)), Vec3(1, 0, 0), 0.0f, 0.0f, 1.0f, HP_CUP};
         t[9] = t[1]; t[9].scale = 1.1f;
-        t[W_M1911]=t[W_P38]=t[1];
         t[W_MARSHAL]=t[1];
         for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)if(isArsenalHandgun(w)){t[w]=t[1];t[w].a=rightSock(w).s.a;}
         for(int w=W_ARSENAL_SP_01;w<=W_ARSENAL_SP_03;w++){t[w]={{0,std::cos(-.10f),std::sin(-.10f)},{1,0,0},0,0,1,HP_VGRIP};t[w].radius=.033f;}
@@ -123,11 +121,10 @@ Tune tuneFor(int w) {
     else if (w == W_THUNDER) t = {Vec3(.36f,-.34f,-.65f),Vec3(0,-.1305f,.110f),.90f,.30f,-.04f,0};
     else if (w == W_SANDSTORM) t = {Vec3(.38f,-.35f,-.74f),Vec3(0,-.1326f,.110f),.78f,.27f,-.04f,0};
     if(isWorldWarWeapon(w)) {
-        bool pistol=w==W_M1911||w==W_P38;
         const auto sight=worldWarSight(w);
-        float scale=pistol?1.f:w==W_THOMPSON?.70f:.88f;
+        float scale=w==W_THOMPSON?.70f:.88f;
         Vec3 ads(0,-sight.height*scale,-sight.eyeRelief-sight.rearZ*scale);
-        t=pistol?Tune{Vec3(.27f,-.285f,-.47f),ads,scale,.20f,-.02f,0}:
+        t=
             Tune{Vec3(.34f,-.32f,-.62f),ads,scale,.27f,-.035f,0};
     }
     if(isEvolutionWeapon(w)) {
@@ -148,7 +145,7 @@ Tune tuneFor(int w) {
     }
     // big, close framing (CoD / Battlefield style): gun pulled toward the camera and into the lower right; the ADS pose is untouched
     if (w == 4) t.hip.z += 0.05f;
-    else t.hip += Vec3(-0.05f, (w == 1 || w == 9 || w==W_M1911 || w==W_P38 || w==W_MARSHAL||isArsenalHandgun(w)) ? 0.085f : 0.03f, 0.17f);
+    else t.hip += Vec3(-0.05f, (w == 1 || w == 9 || w==W_MARSHAL||isArsenalHandgun(w)) ? 0.085f : 0.03f, 0.17f);
     return t;
 }
 
@@ -265,17 +262,16 @@ const Geo& geoFor(int w) {
         g[W_THUNDER].muzzle = Vec3(0,.010f,-1.205f); g[W_THUNDER].gripL = Vec3(0,-.09f,-.90f); g[W_THUNDER].reach = 1.15f;
         g[W_SANDSTORM].muzzle = Vec3(0,.010f,-1.855f); g[W_SANDSTORM].gripL = Vec3(0,-.018f,-.98f); g[W_SANDSTORM].reach = 1.55f;
         for(int w=W_GARAND;w<W_GARAND+WW2_WEAPON_COUNT;w++) {
-            bool pistol=w==W_M1911||w==W_P38;
-            g[w]=g[pistol?1:0];
-            g[w].muzzle={0,pistol?.032f:.012f,w==W_GARAND?-1.29f:w==W_KAR98?-1.34f:w==W_THOMPSON?-1.13f:w==W_MP40?-1.08f:w==W_P38?-.53f:-.466f};
+            g[w]=g[0];
+            g[w].muzzle={0,.012f,w==W_GARAND?-1.29f:w==W_KAR98?-1.34f:w==W_THOMPSON?-1.13f:-1.08f};
             // Use the rear of each actual supporting surface so its fixed
             // sight eye relief does not require an overextended support arm.
-            g[w].gripL=pistol?g[1].gripL:Vec3(0,-.025f,w==W_MP40?-.62f:w==W_GARAND?-.65f:w==W_THOMPSON?-.755f:-.83f);
-            g[w].eject=pistol?g[1].eject:Vec3(.04f,.035f,-.52f);
-            g[w].seat=pistol?g[1].seat:Vec3(0,-.15f,w==W_MP40?-.70f:-.67f);
+            g[w].gripL=Vec3(0,-.025f,w==W_MP40?-.62f:w==W_GARAND?-.65f:w==W_THOMPSON?-.755f:-.83f);
+            g[w].eject=Vec3(.04f,.035f,-.52f);
+            g[w].seat=Vec3(0,-.15f,w==W_MP40?-.70f:-.67f);
             g[w].grabP=g[w].seat;
             g[w].chargeP=w==W_THOMPSON?Vec3(.060f,.010f,-.57f):w==W_GARAND?Vec3(.048f,.020f,-.48f):Vec3(-.056f,.020f,-.50f);
-            g[w].slideTravel=pistol?.043f:0;
+            g[w].slideTravel=0;
             g[w].slideP=g[1].slideP;
             if(w==W_GARAND||w==W_KAR98){
                 g[w].roundsMag=true;g[w].seat={};g[w].grabP={0,.09f,-.52f};g[w].grabR={};
@@ -412,8 +408,8 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             {0,-.073f,-.558f},{0,-.073f,-.558f},{0,-.073f,-.558f},{0,-.073f,-.558f},
             {0,-.080f,-.500f},{0,-.074f,-.555f},{0,-.064f,-.267f},{0,-.080f,-.500f},{0,-.075f,-.534f},{0,-.064f,-.267f},
             {0,-.074f,-.451f},{0,-.065f,-.472f},{0,-.07f,-.605f},{0,-.075f,-.507f},{0,-.072f,-.455f},{0,-.074f,-.435f},{0,-.068f,-.268f}};
-        const float curl[WEAPON_COUNT]={.76f,.73f,.80f,.71f,.88f,.73f,.76f,.70f,.77f,.79f,.75f,.80f,.77f,.73f,.66f,.75f,.73f,.67f,.72f,.73f,.76f,.73f,.75f,.78f,.67f,.68f,.76f};
-        const float support[WEAPON_COUNT]={.65f,.74f,.76f,.62f,.88f,.70f,.79f,.75f,.64f,.75f,.65f,.62f,.77f,.60f,.60f,.68f,.73f,.60f,.72f,.73f,.79f,.65f,.67f,.65f,.60f,.63f,.75f};
+        const float curl[WEAPON_COUNT]={.76f,.73f,.80f,.71f,.88f,.73f,.76f,.70f,.77f,.79f,.75f,.80f,.77f,.73f,.66f,.75f,.67f,.72f,.76f,.73f,.75f,.78f,.67f,.68f,.76f};
+        const float support[WEAPON_COUNT]={.65f,.74f,.76f,.62f,.88f,.70f,.79f,.75f,.64f,.75f,.65f,.62f,.77f,.60f,.60f,.68f,.60f,.72f,.79f,.65f,.67f,.65f,.60f,.63f,.75f};
         for(int w=0;w<WEAPON_COUNT;w++) {
             auto& p=out[w];p.primary=rightSock(w);p.support=leftSock(w);p.geometry=geoFor(w);p.tune=tuneFor(w);
             const ClassicAkGeometry* classic=w==8?classicAkGeometry():nullptr;
@@ -511,7 +507,7 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             // Palm depth differs from the receiver origin (especially the
             // deep M134 handle and long belt/sniper support spans). Individual
             // ready heights keep the firing hand visible without scaling it.
-            const float readyLift[WEAPON_COUNT]={0,0,.13f,.07f,.16f,.07f,0,0,.13f,0,.06f,.13f,.08f,.18f,0,.07f,0,0,0,0};
+            const float readyLift[WEAPON_COUNT]={0,0,.13f,.07f,.16f,.07f,0,0,.13f,0,.06f,.13f,.08f,.18f,0,.07f,0,0};
             p.tune.hip.y+=readyLift[w];
             if(isExpansionWeapon(w)){
                 const float lift[]={0,.075f,0,0,.025f,0,0,0,0,0,0,0,.09f,.145f,0,.09f,0,.135f,.165f,.04f};
@@ -641,7 +637,7 @@ HandlingActionGrip handlingChargeGrip(int weapon,float slide) {
         grip.fingers.thumb=.24f;grip.fingers.thumbOut=.35f;
         grip.fingers.index=.36f;grip.fingers.middle=.68f;
         grip.approach=.28f;grip.grasp=.58f;grip.release=.74f;grip.away=.95f;
-    } else if(weapon==1||weapon==W_M1911||weapon==W_P38) {
+    } else if(weapon==1) {
         // Overhand rack: all fingers ride the actual slide, including its
         // additional pull past the lock position, then release before return.
         grip.point=p.geometry.slideP+Vec3(.025f,.026f,slide);

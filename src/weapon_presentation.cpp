@@ -61,10 +61,8 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
         static const Def period[WW2_WEAPON_COUNT][3]={
             {{12,.62f,.42f},{8,.66f,0},{12,.65f,.40f}}, // Garand: phosphate steel / oiled walnut
             {{12,.53f,.55f},{8,.60f,0},{5,.55f,.55f}},  // Thompson: worn steel / dark walnut
-            {{12,.56f,.50f},{11,.72f,0},{5,.50f,.55f}}, // M1911: parkerized / checkered walnut
             {{5,.43f,.65f},{9,.63f,0},{5,.49f,.60f}},   // Kar98: blued steel / laminated stock
-            {{5,.52f,.58f},{10,.66f,0},{5,.57f,.50f}},  // MP40: blued steel / brown phenolic furniture
-            {{5,.42f,.65f},{10,.68f,0},{5,.50f,.55f}}   // P38: blued steel / ribbed phenolic grips
+            {{5,.52f,.58f},{10,.66f,0},{5,.57f,.50f}}   // MP40: blued steel / brown phenolic furniture
         };
         d=period[weapon-W_GARAND][slot];
     }

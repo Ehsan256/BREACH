@@ -4,7 +4,8 @@
 static const int STANDARD_WEAPON_COUNT = 10;
 static const int SIGNATURE_COUNT = 4;
 static const int MODERN_WEAPON_COUNT = STANDARD_WEAPON_COUNT + SIGNATURE_COUNT;
-static const int WW2_WEAPON_COUNT = 6;
+static const int WW2_WEAPON_COUNT = 4;
+static const int WW2_SLOTS = 2;          // per faction: rifle, SMG (the M1911A1 / P38 sidearms were deleted)
 static const int RPG_WEAPON_COUNT = 1;   // the RPG-7 launcher is appended after the WWII arsenals so every saved / wired weapon id stays valid
 static const int EVOLUTION_EXTRA_COUNT = 6;
 static const int PRE_ARSENAL_WEAPON_COUNT = MODERN_WEAPON_COUNT + WW2_WEAPON_COUNT + RPG_WEAPON_COUNT + EVOLUTION_EXTRA_COUNT;
@@ -34,7 +35,7 @@ inline bool isArsenalLauncher(int w){return isSingleLoadLauncher(w)||w==W_ARSENA
 inline bool isArsenalHandgun(int w){return isArsenalRevolver(w);}
 inline bool isPumpWeapon(int w){return w==W_EXP_DOORBREAKER||w==W_EXP_SAWBUCK||w==5||w==W_ARSENAL_SG_01||w==W_ARSENAL_SG_02||w==W_ARSENAL_SG_05||w==W_ARSENAL_SG_06;}
 inline bool isTubeFedShotgun(int w){return isPumpWeapon(w)||w==W_ARSENAL_SG_03;}
-enum WorldWarWeapon { W_GARAND = MODERN_WEAPON_COUNT, W_THOMPSON, W_M1911, W_KAR98, W_MP40, W_P38 };
+enum WorldWarWeapon { W_GARAND = MODERN_WEAPON_COUNT, W_THOMPSON, W_KAR98, W_MP40 };
 inline bool isArsenalBoltAction(int w){return w==W_EXP_WHITEOUT||w==W_EXP_BLACKFIN||(w>=W_ARSENAL_SR_01&&w<=W_ARSENAL_SR_03);}
 inline bool isBoltActionWeapon(int w){return w==3||w==W_KAR98||isArsenalBoltAction(w);}
 enum { W_RPG = MODERN_WEAPON_COUNT + WW2_WEAPON_COUNT };
@@ -42,8 +43,8 @@ enum { W_RPG = MODERN_WEAPON_COUNT + WW2_WEAPON_COUNT };
 enum EvolutionWeapon { W_KESTREL = W_RPG + 1, W_TRIDENT, W_ATLAS, W_FRONTIER, W_COACH, W_MARSHAL };
 inline bool isEvolutionWeapon(int w) { return w >= W_KESTREL && w < W_KESTREL + EVOLUTION_EXTRA_COUNT; }
 inline bool isWorldWarWeapon(int w) { return w >= W_GARAND && w < W_GARAND + WW2_WEAPON_COUNT; }
-inline int worldWarWeapon(int team, int slot) { return W_GARAND + (team == 1 ? 3 : 0) + (slot >= 0 && slot < 3 ? slot : 0); }
-inline bool worldWarCanUseWeapon(int w, int team) { return w >= worldWarWeapon(team,0) && w <= worldWarWeapon(team,2); }
+inline int worldWarWeapon(int team, int slot) { return W_GARAND + (team == 1 ? WW2_SLOTS : 0) + (slot >= 0 && slot < WW2_SLOTS ? slot : 0); }
+inline bool worldWarCanUseWeapon(int w, int team) { return w >= worldWarWeapon(team,0) && w <= worldWarWeapon(team,WW2_SLOTS-1); }
 enum SignatureWeapon { W_SPECTRE = 10, W_BASTION, W_THUNDER, W_SANDSTORM };
 inline int signatureWeapon(int skin) { return STANDARD_WEAPON_COUNT + (skin >= 0 && skin < SIGNATURE_COUNT ? skin : 0); }
 inline bool isSignatureWeapon(int w) { return w >= STANDARD_WEAPON_COUNT && w < MODERN_WEAPON_COUNT; }

@@ -10,7 +10,7 @@
 #include <memory>
 // Evolution-only guns never enter a PvE checkpoint. Preserve the v1 on-disk roster.
 static constexpr int CHECKPOINT_WEAPONS = W_RPG + 1;
-static_assert(CHECKPOINT_WEAPONS == 21, "Update the checkpoint weapon catalog");
+static_assert(CHECKPOINT_WEAPONS == 19, "Update the checkpoint weapon catalog");
 
 namespace {
 unsigned checksum(const std::string& text){unsigned h=2166136261u;for(unsigned char c:text){h^=c;h*=16777619u;}return h;}
