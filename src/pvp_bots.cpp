@@ -62,7 +62,7 @@ void Game::spawnPvpBot(const matchset::BotSlot& slot) {
     const float reactionScale[matchset::SKILL_COUNT]={1.6f,1.f,.75f,.5f};
     Enemy e;e.pvpBotId=id;e.pvpBotLife=bot->life;e.pos=rs.spawn.spawn.pos;e.yaw=rs.spawn.spawn.yaw;
     e.operatorId=i%SKIN_COUNT;e.operatorWeapon=rocketArenaOn()?RIOT_WEAPON:pvpEvolutionOn()?pvpm.evolutionWeapon(0):weapons[i%7];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
-    if(worldWarOn()){e.worldWarFaction=bot->team;e.operatorId=2;e.operatorWeapon=worldWarWeapon(e.worldWarFaction,i%3);}
+    if(worldWarOn()){e.worldWarFaction=bot->team;e.operatorId=2;e.operatorWeapon=worldWarWeapon(e.worldWarFaction,i%WW2_SLOTS);}
     e.seed=(i+1)*.37f;e.speed=3.4f;e.maxHealth=e.health=100;e.netId=99010+i+bot->life*100;e.reaction=.4f*reactionScale[matchset::clampSkill(slot.skill)];
     enemies.push_back(e);auto& w=pvpBotWeapons[id];w=WeaponState();w.mag=rocketArenaOn()?1:WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
 }

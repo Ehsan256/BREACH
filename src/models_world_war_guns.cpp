@@ -11,7 +11,6 @@ WorldWarSight worldWarSight(int w) {
     case W_THOMPSON: return {.081f,-.43f,-1.09f,.34f,true};
     case W_KAR98:    return {.070f,-.73f,-1.28f,.43f,false};
     case W_MP40:     return {.080f,-.38f,-1.04f,.33f,false};
-    case W_P38:      return {.0715f,-.171f,-.506f,.34f,false};
     default:        return {.0715f,-.171f,-.446f,.34f,false};
     }
 }
@@ -69,11 +68,6 @@ void trigger(MeshBuilder& b,float z,float y) {
 }
 void frontSight(MeshBuilder& b,int w) {
     const auto s=worldWarSight(w);
-    if(w==W_M1911||w==W_P38) {
-        float base=w==W_P38?.0545f:.0575f;
-        if(w==W_P38)block(b,{0,.0485f,s.frontZ},{.013f,.012f,.019f},steel,.001f);
-        block(b,{0,(s.height+base)*.5f,s.frontZ},{.0036f,s.height-base,.013f},dark,.0004f);return;
-    }
     block(b,{0,.040f,s.frontZ},{.036f,.012f,.027f},steel);
     block(b,{0,(s.height+.044f)*.5f,s.frontZ},{.0032f,s.height-.044f,.009f},dark,.0003f);
     if(w==W_KAR98||w==W_MP40) {
@@ -86,11 +80,6 @@ void frontSight(MeshBuilder& b,int w) {
 }
 void rearSight(MeshBuilder& b,int w) {
     const auto s=worldWarSight(w);
-    if(w==W_M1911||w==W_P38) {
-        block(b,{0,s.height-.013f,s.rearZ},{.036f,.005f,.018f},steel);
-        for(int side:{-1,1})block(b,{side*.0115f,s.height-.005f,s.rearZ},{.012f,.010f,.014f},dark,.0004f);
-        return;
-    }
     if(s.aperture) {
         block(b,{0,s.height-.027f,s.rearZ},{.045f,.010f,.040f},steel);
         block(b,{0,s.height-.017f,s.rearZ},{.011f,.014f,.007f},steel);
@@ -147,37 +136,11 @@ void receiverRails(MeshBuilder& b,float z,float length,float width,float y,Vec3 
     for(int side:{-1,1})block(b,{side*width*.5f,y,z},{.010f,.032f,length},c);
     block(b,{0,y-.019f,z},{width+.010f,.008f,length},dark);
 }
-void pistolSlide(MeshBuilder& b,float z0,float z1,bool bore) {
-    // Period slides have a rounded crown over flat sides, not a modern square slab.
-    std::vector<Vec2> outline={{-.024f,.010f},{.024f,.010f},{.024f,.034f}};
-    for(int i=1;i<=24;i++){float a=i*PI/24;outline.push_back({std::cos(a)*.024f,.034f+std::sin(a)*.024f});}
-    auto vertex=[&](Vec3 p,Vec3 n){b.vertices.push_back({p,n,{p.x*5,p.z*5},steel});return (unsigned)b.vertices.size()-1;};
-    auto quad=[&](Vec3 a,Vec3 d,Vec3 e,Vec3 f,Vec3 n){
-        unsigned k=vertex(a,n);vertex(d,n);vertex(e,n);vertex(f,n);
-        addTriFix(b,k,k+1,k+2);addTriFix(b,k,k+2,k+3);
-    };
-    for(size_t i=0;i<outline.size();i++) {
-        Vec2 p=outline[i],q=outline[(i+1)%outline.size()];
-        Vec3 a(p.x,p.y,z0),d(q.x,q.y,z0),e(q.x,q.y,z1),f(p.x,p.y,z1);
-        if(i>=2&&i+1<outline.size()) {
-            Vec3 np=normalize(Vec3(p.x,p.y-.034f,0)),nq=normalize(Vec3(q.x,q.y-.034f,0));
-            unsigned k=vertex(a,np);vertex(d,nq);vertex(e,nq);vertex(f,np);
-            addTriFix(b,k,k+1,k+2);addTriFix(b,k,k+2,k+3);
-        } else quad(a,d,e,f,normalize(Vec3(q.y-p.y,p.x-q.x,0)));
-        Vec3 pa=normalize(Vec3(p.x,p.y-.031f,0))*.012f,qa=normalize(Vec3(q.x,q.y-.031f,0))*.012f;
-        for(float z:{z0,z1}) {
-            Vec3 n(0,0,z==z0?-1.f:1.f),aa(p.x,p.y,z),bb(q.x,q.y,z);
-            if(bore)quad(aa,bb,Vec3(qa.x,.031f+qa.y,z),Vec3(pa.x,.031f+pa.y,z),n);
-            else {unsigned k=vertex({0,.031f,z},n);vertex(aa,n);vertex(bb,n);addTriFix(b,k,k+1,k+2);}
-        }
-        if(bore)quad({pa.x,.031f+pa.y,z0},{qa.x,.031f+qa.y,z0},{qa.x,.031f+qa.y,z1},{pa.x,.031f+pa.y,z1},-normalize(pa+qa));
-    }
-}
 void finish(MeshBuilder& b,int slot,int w) {
     // Stable world/model-space UVs keep grain lengthwise and small parts at the same texel scale.
     for(auto& v:b.vertices) {
         if(slot==1) {
-            bool grip=w==W_P38||w==W_M1911||(w==W_THOMPSON&&v.pos.y<-.052f&&v.pos.z<-.44f&&v.pos.z>-.54f);
+            bool grip=(w==W_THOMPSON&&v.pos.y<-.052f&&v.pos.z<-.44f&&v.pos.z>-.54f);
             v.uv=grip?Vec2(v.pos.z*5.f,v.pos.y*5.f):std::fabs(v.normal.z)>.8f?
                 Vec2(v.pos.x*4.f,v.pos.y*4.f):Vec2((v.pos.y+v.pos.x*.35f)*4.f,-v.pos.z*2.f);
         } else {
@@ -256,27 +219,6 @@ void buildWorldWarWeapon(int w,MeshBuilder* b) {
         rod(m,-.79f,-.74f,.022f,steel);
         for(int i=0;i<7;i++)rod(m,-.786f+i*.006f,-.784f+i*.006f,.0225f,dark);
         block(wood,{0,-.010f,-.93f},{.025f,.034f,.048f},bakelite,.002f);
-    } else {
-        bool p38=w==W_P38;
-        pillow(m,T(0,-.093f,-.182f)*RX(-.34f),{.043f,.143f,.071f},steel,.004f,4,28);
-        for(int side:{-1,1}) {
-            pillow(wood,T(side*.024f,-.095f,-.182f)*RX(-.34f),{.008f,.126f,.061f},p38?bakelite:walnut,.002f,4,24);
-            for(float y:{-.056f,-.137f})screw(m,{side*.029f,y,-.182f+(y+.095f)*.35f},.004f);
-            if(p38)for(int i=0;i<14;i++)block(wood,{side*.0284f,-.053f-i*.006f,-.182f+(.042f-i*.006f)*.35f},{.0008f,.0018f,.047f},bakelite*.6f,.0002f);
-        }
-        block(m,{0,-.010f,-.256f},{.046f,.029f,p38?.19f:.205f},steel,.001f);
-        if(p38) {barrel(m,-.53f,-.26f,.012f,steel,.032f);frontSight(m,w);}
-        else {
-            // Barrel/bushing stay on the frame while the slide cycles.
-            barrel(m,-.466f,-.30f,.0105f,edge,.031f);
-            rod(m,-.457f,-.33f,.007f,steel,.009f);
-            block(m,{0,-.042f,-.147f},{.033f,.018f,.040f},steel);
-        }
-        trigger(m,-.267f,-.026f);
-        lever(m,{-.026f,.006f,-.227f},.044f);lever(m,{-.029f,.006f,-.168f},.023f);
-        block(m,{0,.021f,-.135f},{.016f,.031f,.018f},steel);
-        for(int i=0;i<5;i++)block(m,{0,.038f,-.13f+i*.002f},{.014f,.001f,.0008f},edge,.0001f);
-        block(m,{0,-.025f,-.139f},{.025f,.011f,.025f},steel);
     }
     for(int slot=0;slot<3;slot++)finish(b[slot],slot,w);
 }
@@ -297,13 +239,11 @@ void buildWorldWarMagazine(MeshBuilder& b,int w) {
             cyl(b,T(x,y,0),-.028f,-.026f,.0046f,brass,12);
         }
     } else {
-        bool pistol=w==W_M1911||w==W_P38;float h=pistol?.13f:.23f,depth=pistol?.050f:.059f;
-        block(b,{0,0,0},{pistol?.030f:.032f,h,depth},steel,.001f);
+        float h=.23f,depth=.059f;
+        block(b,{0,0,0},{.032f,h,depth},steel,.001f);
         block(b,{0,-h*.5f,0},{.038f,.006f,depth+.006f},edge*.65f);
         for(int side:{-1,1}) {
-            if(pistol)for(int i=0;i<6;i++) {
-                cyl(b,basisZ({side*.0153f,.043f-i*.017f,0},{1,0,0}),-.0002f,.0002f,.0023f,dark,10);
-            } else for(float z:{-depth*.30f,depth*.30f})block(b,{side*.0162f,-.005f,z},{.001f,h*.85f,.002f},edge*.7f,.0003f);
+            for(float z:{-depth*.30f,depth*.30f})block(b,{side*.0162f,-.005f,z},{.001f,h*.85f,.002f},edge*.7f,.0003f);
             block(b,{side*.013f,h*.5f+.001f,0},{.004f,.006f,depth*.7f},steel,.0004f);
         }
         cyl(b,T(0,h*.5f-.002f,0),-.017f,.017f,.004f,brass,12,.001f,.2f);
@@ -312,26 +252,7 @@ void buildWorldWarMagazine(MeshBuilder& b,int w) {
 }
 
 void buildWorldWarAction(MeshBuilder& b,int w) {
-    if(w==W_M1911||w==W_P38) {
-        bool p38=w==W_P38;
-        // Split slide rails around the open ejection port; P38 has its characteristic open top.
-        pistolSlide(b,p38?-.264f:-.2795f,p38?-.144f:-.1425f,false);
-        if(p38) {
-            for(int side:{-1,1})block(b,{side*.019f,.023f,-.312f},{.012f,.028f,.10f},steel);
-            block(b,{0,.025f,-.365f},{.045f,.031f,.025f},steel,.002f);
-        } else {
-            pistolSlide(b,-.460f,-.336f,true);
-            block(b,{-.019f,.034f,-.307f},{.011f,.047f,.061f},steel);
-            block(b,{.019f,.018f,-.307f},{.011f,.015f,.061f},steel);
-            block(b,{0,.010f,-.307f},{.039f,.008f,.061f},steel);
-            frontSight(b,w);
-        }
-        rearSight(b,w);
-        for(int side:{-1,1})for(int i=0;i<9;i++)block(b,{side*.0246f,.033f,-.165f-i*.006f},{.0007f,.031f,.0016f},dark,.0002f);
-        if(p38)lever(b,{-.026f,.038f,-.19f},.020f);
-        // Narrow wear line on the machined lower slide rail.
-        for(int side:{-1,1})block(b,{side*.0247f,.013f,p38?-.204f:-.211f},{.0005f,.001f,.11f},edge,.0001f);
-    } else if(w==W_KAR98) {
+    if(w==W_KAR98) {
         rod(b,-.61f,-.455f,.018f,edge*.85f,.019f);
         block(b,{.016f,.031f,-.55f},{.006f,.008f,.095f},steel);
         rod(b,-.457f,-.422f,.016f,steel,.019f);

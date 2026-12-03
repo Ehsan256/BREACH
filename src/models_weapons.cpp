@@ -1198,8 +1198,7 @@ int renderWeaponIcon(int weapon, int cw, int ch, unsigned char* rgba) {
         buildWorldWarAction(mb[0],weapon);
         if(weapon!=W_GARAND&&weapon!=W_KAR98){
             MeshBuilder mag;buildWorldWarMagazine(mag,weapon);
-            bool pistol=weapon==W_M1911||weapon==W_P38;
-            Mat4 seat=Mat4::translation(pistol?Vec3(0,-.127f,-.1723f):Vec3(0,-.15f,weapon==W_MP40?-.70f:-.67f))*Mat4::rotationX(pistol?-.34f:0);
+            Mat4 seat=Mat4::translation(Vec3(0,-.15f,weapon==W_MP40?-.70f:-.67f))*Mat4::rotationX(0);
             auto& out=mb[2];unsigned base=(unsigned)out.vertices.size();
             for(auto v:mag.vertices){v.pos=seat.transformPoint(v.pos);v.normal=seat.transformDir(v.normal);out.vertices.push_back(v);}
             for(auto i:mag.indices)out.indices.push_back(base+i);

@@ -10,7 +10,7 @@ SoundId weaponFireSound(int w) {
     if(w==4)return SND_KNIFE;
     if(isArsenalLauncher(w))return SND_LAUNCHER;
     if(w==W_ARSENAL_SP_04)return SND_ENERGY;
-    if(w==1||w==9||w==W_M1911||w==W_P38||w==W_MARSHAL||isArsenalRevolver(w))return SND_PISTOL;
+    if(w==1||w==9||w==W_MARSHAL||isArsenalRevolver(w))return SND_PISTOL;
     if(WEAPONS[w].pellets>1)return SND_SHOTGUN;
     if(w==7||w==W_THOMPSON||w==W_MP40||w==W_KESTREL||isArsenalSmg(w))return SND_SMG;
     return SND_RIFLE;
@@ -189,7 +189,6 @@ const ReloadProfile& reloadProfile(int wi) {
         case 9: return PROF_DEAGLE;
         case W_GARAND: case W_KAR98: return PROF_M24;
         case W_THOMPSON: case W_MP40: return PROF_AK;
-        case W_M1911: case W_P38: return PROF_G22;
         case W_SPECTRE: return PROF_SPECTRE;
         case W_BASTION: return PROF_BASTION;
         case W_THUNDER: return PROF_THUNDER;

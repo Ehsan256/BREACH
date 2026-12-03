@@ -45,7 +45,7 @@ int runWorldWarTests(Game& g){
     ck("real player hull can walk onto the choir balcony",g.player.pos.x<-32.3f&&std::fabs(g.player.pos.y-3.14f)<.05f&&g.player.onGround);
     ck("faction names retain blue=Allies / red=Axis",!strcmp(pvpTeamName(0,PVP_WW2),"ALLIES")&&!strcmp(pvpTeamName(1,PVP_WW2),"AXIS")&&!strcmp(pvpTeamName(0,PVP_TDM),"BLUE"));
     bool exclusive=true;
-    for(int w=0;w<WEAPON_COUNT;w++)for(int t=0;t<2;t++)exclusive&=worldWarCanUseWeapon(w,t)==(w>=W_GARAND+t*3&&w<W_GARAND+t*3+3);
+    for(int w=0;w<WEAPON_COUNT;w++)for(int t=0;t<2;t++)exclusive&=worldWarCanUseWeapon(w,t)==(w>=W_GARAND+t*WW2_SLOTS&&w<W_GARAND+t*WW2_SLOTS+WW2_SLOTS);
     for(int w=W_GARAND;w<W_GARAND+WW2_WEAPON_COUNT;w++)for(int skin=0;skin<SIGNATURE_COUNT;skin++)exclusive&=!operatorCanUseWeapon(w,skin);
     ck("faction arsenals are disjoint and hidden in modern modes",exclusive);
     for(int w=W_GARAND;w<W_GARAND+WW2_WEAPON_COUNT;w++){
@@ -61,8 +61,8 @@ int runWorldWarTests(Game& g){
             front|=weaponMeshRay(*mesh,post,{0,0,-1},.040f);
         }
         ck(std::string(WEAPONS[w].name)+" clear aim line with front post directly below it",clear&&front);
-        const float muzzle=w==W_GARAND?-1.29f:w==W_KAR98?-1.34f:w==W_THOMPSON?-1.13f:w==W_MP40?-1.08f:w==W_P38?-.53f:-.466f;
-        Vec3 bore(0,w==W_P38?.032f:w==W_M1911?.031f:.012f,muzzle-.005f);
+        const float muzzle=w==W_GARAND?-1.29f:w==W_KAR98?-1.34f:w==W_THOMPSON?-1.13f:-1.08f;
+        Vec3 bore(0,.012f,muzzle-.005f);
         bool hollow=true;for(auto* mesh:{&b[0],&b[1],&b[2],&action})hollow&=!weaponMeshRay(*mesh,bore,{0,0,1},.021f);
         ck(std::string(WEAPONS[w].name)+" muzzle has an open recessed bore",hollow);
         ck(std::string(WEAPONS[w].name)+" presentation mesh stays within vertex budget",verts+action.vertices.size()+mag.vertices.size()<60000);
@@ -144,7 +144,7 @@ int runWorldWarNetTests(Game&){
     for(auto* g:{&h,&c}){g->player.vel={};g->netPushLocal();}drain(180);
     float hp=h.player.health;c.net.hitPlayer(hid,20,false,false,W_GARAND);drain(180);c.net.hitPlayer(hid,20,false,false,0);drain(180);
     ck("host rejects wrong-faction and modern weapon reports over UDP",h.player.health==hp&&c.pvpm.find(hid)->health==hp);
-    for(int w=W_GARAND;w<=W_P38;w++){
+    for(int w=W_GARAND;w<=W_MP40;w++){
         Game& shooter=w<W_KAR98?h:c;Game& victim=w<W_KAR98?c:h;
         requestRespawns();advance(4.2f);shooter.player.pos=lane;victim.player.pos=lane+Vec3(0,0,-6);
         shooter.player.yaw=0;shooter.player.pitch=.035f;victim.player.yaw=PI;victim.player.pitch=0;
@@ -162,7 +162,7 @@ int runWorldWarNetTests(Game&){
         ck(std::string("death delay and remote weapon identity: ")+WEAPONS[w].name,victim.state==ST_DEAD&&h.net.findById(sid)->weapon==w&&c.net.findById(sid)->weapon==w);
         if(w==W_GARAND){advance(2.2f);ck("WWII waits for a manual respawn request after the cooldown",victim.state==ST_DEAD);}
     }
-    requestRespawns();advance(4.2f);ck("manual respawns restore each faction's original loadout",h.curWeapon==W_GARAND&&c.curWeapon>=W_KAR98&&c.curWeapon<=W_P38&&h.weapons[W_GARAND].mag==8&&!h.grenadeCount(GT_DRONE)&&!c.grenadeCount(GT_DRONE));
+    requestRespawns();advance(4.2f);ck("manual respawns restore each faction's original loadout",h.curWeapon==W_GARAND&&c.curWeapon>=W_KAR98&&c.curWeapon<=W_MP40&&h.weapons[W_GARAND].mag==8&&!h.grenadeCount(GT_DRONE)&&!c.grenadeCount(GT_DRONE));
     int epoch=h.pvpm.epoch;h.pvpStart(PVP_WW2);drain(500);
     ck("LAN rematch resets both teams and kills",c.pvpm.epoch==h.pvpm.epoch&&h.pvpm.epoch>epoch&&h.pvpm.teamScore[0]==0&&c.pvpm.teamScore[1]==0&&c.pvpm.find(cid)->kills==0);
     h.pvpStart(PVP_TDM);drain(500);ck("LAN can return to normal PvP without WWII loadout leaking",!c.worldWarOn()&&c.curWeapon<MODERN_WEAPON_COUNT&&h.curWeapon<MODERN_WEAPON_COUNT&&c.pvpDroneCharges==3);

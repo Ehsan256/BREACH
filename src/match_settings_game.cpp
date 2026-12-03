@@ -177,7 +177,7 @@ bool Game::msSetBotTeam(int id, int team) {
     botRosterCustom = true;
     for (auto& e : enemies) if (e.pvpBotId == id && worldWarOn()) {
         const int idx = id - BOT_ID_BASE;
-        e.worldWarFaction = team; e.operatorWeapon = worldWarWeapon(team, idx % 3);
+        e.worldWarFaction = team; e.operatorWeapon = worldWarWeapon(team, idx % WW2_SLOTS);
         auto& w = pvpBotWeapons[id]; w = WeaponState(); w.mag = WEAPONS[e.operatorWeapon].magSize; w.reserve = 1000;
     }
     // A living bot restarts its life at the new team's spawn (updatePvpBots notices the new life and moves the body).

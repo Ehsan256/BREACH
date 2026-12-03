@@ -445,7 +445,7 @@ Track buildTrack(int wi, bool empty) {
         add(K(RP_RETURN,.50f).g(-.005f,.012f,.010f).gr(.04f,-.05f,-.055f)
             .h(G.gripL+Vec3(-.008f,0,.012f)).hr(.02f,0,0));
         add(K(RP_RETURN,1));
-    } else if (wi == 1 || wi == W_M1911 || wi == W_P38) {
+    } else if (wi == 1) {
         // ---------------- service pistols: remove magazine, rack slide when empty
         Vec3 down(0.0f, -0.943f, 0.333f);
         Vec3 grabP = G.grabP;
@@ -962,7 +962,7 @@ void Game::handleReloadEvents(int ev) {
         else audio.play(SND_MAG_IN, wi == 2 ? 0.70f : 0.60f, 0.0f, wi == 2 ? 0.8f : wi == 9 ? .84f : (wi == 7 ? 1.15f : 1.0f));
     }
     if (ev & RE_CHARGE) {
-        if (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38 || (wi == 6 || wi == W_RPG)) audio.play(SND_SLIDE, 0.55f, 0.0f, wi == 9 ? 0.8f : ((wi == 6 || wi == W_RPG) ? 0.7f : 1.0f));
+        if (wi == 1 || wi == 9 || (wi == 6 || wi == W_RPG)) audio.play(SND_SLIDE, 0.55f, 0.0f, wi == 9 ? 0.8f : ((wi == 6 || wi == W_RPG) ? 0.7f : 1.0f));
         else audio.play(SND_BOLT, 0.55f, 0.0f, wi == 3 ? 1.0f : (shell ? 0.75f : 1.05f));
         if (shell&&wi!=W_FRONTIER) { pumpChunkSnd(audio, true); ejectCasing(); }
     }
@@ -1436,7 +1436,7 @@ void Game::updateViewmodel(float dtIn) {
     for(int c=0;c<NP;c++)handling.track[c]=P.v[c];
     {   // Present the magwell near the chest, with room for the support elbow.
         float k = sm01(vm.reloadBlend);
-        bool compact = (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38 || wi==W_MARSHAL||isArsenalHandgun(wi));
+        bool compact = (wi == 1 || wi == 9 || wi==W_MARSHAL||isArsenalHandgun(wi));
         const bool periodClip=wi==W_GARAND||wi==W_KAR98;
         pos.x -= 0.03f * k; pos.y += (periodClip?.04f:compact ? .035f : .055f) * k;
         // The short double-barrel sits high when ready, but its open breech

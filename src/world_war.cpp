@@ -25,7 +25,7 @@ int Game::weaponSlot(int row) const {
     }
     return W_RPG;
 }
-int Game::weaponRows() const { if (infectionOn()) return 2; return rocketArenaOn()||(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)?1:(juggernautOn()||christmasOn())?WEAPON_COUNT:huntOn()?2:worldWarOn()?3:STANDARD_WEAPON_COUNT+2; }
+int Game::weaponRows() const { if (infectionOn()) return 2; return rocketArenaOn()||(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)?1:(juggernautOn()||christmasOn())?WEAPON_COUNT:huntOn()?2:worldWarOn()?WW2_SLOTS:STANDARD_WEAPON_COUNT+2; }
 int Game::nextMatchWeapon(int w,int dir) const {
     if(huntOn())return w==weaponSlot(0)?weaponSlot(1):weaponSlot(0);
     if(!worldWarOn()) {
@@ -33,7 +33,7 @@ int Game::nextMatchWeapon(int w,int dir) const {
         return weaponSlot((row+(dir<0?-1:1)+weaponRows())%weaponRows());
     }
     int base=worldWarWeapon(worldWarTeam(),0);
-    return base+((w-base+(dir<0?-1:1)+3)%3+3)%3;
+    return base+((w-base+(dir<0?-1:1)+WW2_SLOTS)%WW2_SLOTS+WW2_SLOTS)%WW2_SLOTS;
 }
 std::vector<int> Game::quickWeaponList() const {
     std::vector<int> out;

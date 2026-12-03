@@ -1636,8 +1636,6 @@ void Game::tryFire() {
         case W_KAR98: shot(SND_RIFLE,1.f,.04f,.70f);break;
         case W_THOMPSON: shot(SND_SMG,.82f,.04f,.8f);break;
         case W_MP40: shot(SND_SMG,.76f,.04f,.95f);break;
-        case W_M1911: shot(SND_PISTOL,.83f,.04f,.85f);break;
-        case W_P38: shot(SND_PISTOL,.76f,.04f,1.03f);break;
         case W_SPECTRE: shot(SND_RIFLE,.64f,.04f,.94f); break;
         case W_BASTION: shot(SND_RIFLE,.92f,.04f,.72f); break;
         case W_THUNDER: shot(SND_SHOTGUN,.95f,.04f,.86f); break;
