@@ -1692,11 +1692,13 @@ int Game::runReloadTests() {
         int savedSkin=g_set.skin, savedEnemyNetId=nextEnemyNetId;
         bool owners=true,cycle=true;
         for(int skin=0;skin<SKIN_COUNT;skin++) {
-            int seen[WEAPON_COUNT]={}, w=0;
-            for(int n=0;n<STANDARD_WEAPON_COUNT+1+ARSENAL_WEAPON_COUNT;n++) { seen[w]++; w=nextOperatorWeapon(w,1,skin); }
-            cycle &= w==0 && nextOperatorWeapon(0,-1,skin)==(ARSENAL_WEAPON_COUNT?WEAPON_COUNT-1:signatureWeapon(skin));
+            auto allowedFor=[&](int i){return (i<STANDARD_WEAPON_COUNT || i==signatureWeapon(skin) || isArsenalWeapon(i)) && !isRemovedWeapon(i) && !isExpansionWeapon(i);};
+            int seen[WEAPON_COUNT]={}, w=0, wheelCount=0, last=0;
+            for(int i=0;i<WEAPON_COUNT;i++)if(allowedFor(i)){wheelCount++;last=i;}
+            for(int n=0;n<wheelCount;n++) { seen[w]++; w=nextOperatorWeapon(w,1,skin); }
+            cycle &= w==0 && nextOperatorWeapon(0,-1,skin)==last;
             for(int i=0;i<WEAPON_COUNT;i++) {
-                bool allowed=i<STANDARD_WEAPON_COUNT || i==signatureWeapon(skin) || isArsenalWeapon(i);
+                bool allowed=allowedFor(i);
                 owners &= operatorCanUseWeapon(i,skin)==(allowed||i==W_RPG);
                 cycle &= seen[i]==(allowed?1:0);
             }
