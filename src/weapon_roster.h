@@ -2,6 +2,8 @@
 
 // The original number keys stay stable. Each operator owns one additional slot.
 static const int STANDARD_WEAPON_COUNT = 10;
+// Standard weapon IDs. Always use these names, never bare numbers: IDs are renumbered when weapons are deleted.
+enum StandardWeapon { W_M4 = 0, W_G22 = 1, W_M134 = 2, W_M24 = 3, W_KATANA = 4, W_SPAS = 5, W_M320 = 6, W_MP7 = 7, W_AK = 8, W_DEAGLE = 9 };
 static const int SIGNATURE_COUNT = 4;
 static const int MODERN_WEAPON_COUNT = STANDARD_WEAPON_COUNT + SIGNATURE_COUNT;
 static const int WW2_WEAPON_COUNT = 4;
@@ -45,7 +47,7 @@ inline bool isEvolutionWeapon(int w) { return w >= W_KESTREL && w < W_KESTREL + 
 inline bool isWorldWarWeapon(int w) { return w >= W_GARAND && w < W_GARAND + WW2_WEAPON_COUNT; }
 inline int worldWarWeapon(int team, int slot) { return W_GARAND + (team == 1 ? WW2_SLOTS : 0) + (slot >= 0 && slot < WW2_SLOTS ? slot : 0); }
 inline bool worldWarCanUseWeapon(int w, int team) { return w >= worldWarWeapon(team,0) && w <= worldWarWeapon(team,WW2_SLOTS-1); }
-enum SignatureWeapon { W_SPECTRE = 10, W_BASTION, W_THUNDER, W_SANDSTORM };
+enum SignatureWeapon { W_SPECTRE = STANDARD_WEAPON_COUNT, W_BASTION, W_THUNDER, W_SANDSTORM };
 inline int signatureWeapon(int skin) { return STANDARD_WEAPON_COUNT + (skin >= 0 && skin < SIGNATURE_COUNT ? skin : 0); }
 inline bool isSignatureWeapon(int w) { return w >= STANDARD_WEAPON_COUNT && w < MODERN_WEAPON_COUNT; }
 // Roster rules live in weapon_roster.cpp: this header is pulled in by game.h (~310 sources),
