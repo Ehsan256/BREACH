@@ -13,7 +13,7 @@ const ExAmmoProfile EX_AMMO[14]={
 static_assert(MODERN_WEAPON_COUNT==14,"Update Extraction ammunition tables when the weapon registry changes");
 static float ammoRoll(unsigned& s) { s=s*1664525u+1013904223u; return float(s>>8)/16777216.f; }
 bool exAmmoCompatible(const ExAmmoAccount& a,int weapon) {
-    return weapon>=0&&weapon<MODERN_WEAPON_COUNT&&WEAPONS[weapon].kind!=1&&
+    return weapon>=0&&weapon<MODERN_WEAPON_COUNT&&WEAPONS[weapon].kind!=1&&!isRemovedWeapon(weapon)&&
            (weapon<STANDARD_WEAPON_COUNT||weapon==a.special);
 }
 ExLootRules exAmmoDefaultLootRules() {
@@ -164,9 +164,10 @@ std::vector<ExAmmoDrop> exAmmoRollLoot(ExAmmoAccount& a,const ExLootRules& rules
 }
 void exAmmoIssue(ExAmmoAccount& a,int primary,int special) {
     a=ExAmmoAccount(); a.ready=true;
-    a.primary=primary>=0&&primary<10&&primary!=4?primary:0;
+    a.primary=primary>=0&&primary<10&&primary!=4&&!isRemovedWeapon(primary)?primary:0;
     a.special=special>=10&&special<14?special:10;
-    for(int w:{a.primary,1,a.special})a.total[w]=EX_AMMO[w].loaded+EX_AMMO[w].reserve;
+    // The G22 is retired: the DEAGLE .50 (9) is the issued sidearm.
+    for(int w:{a.primary,9,a.special})a.total[w]=EX_AMMO[w].loaded+EX_AMMO[w].reserve;
     if(EX_AMMO[a.primary].rare)a.total[0]=EX_AMMO[0].loaded+EX_AMMO[0].reserve; // rare primary needs a sustainable fallback
     for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(a.total[w]>0)a.discovered|=1u<<w;
 }

@@ -44,7 +44,7 @@ struct Loadout {
     WeaponConfig build[2];
     int melee = 0, grenade = 0, perk = 0;
     std::array<int, 3> gadgets{{0, 1, 2}}; // Stable GrenadeType IDs, never mode-pool indices.
-    Loadout() { build[1].weapon = 1; }
+    Loadout() { build[1].weapon = 9; }   // G22 retired: the DEAGLE .50 is the default sidearm
 };
 struct Inventory {
     // Ownership is independent of selection, compatibility, XP and base-weapon ownership.

@@ -47,18 +47,10 @@ inline bool worldWarCanUseWeapon(int w, int team) { return w >= worldWarWeapon(t
 enum SignatureWeapon { W_SPECTRE = 10, W_BASTION, W_THUNDER, W_SANDSTORM };
 inline int signatureWeapon(int skin) { return STANDARD_WEAPON_COUNT + (skin >= 0 && skin < SIGNATURE_COUNT ? skin : 0); }
 inline bool isSignatureWeapon(int w) { return w >= STANDARD_WEAPON_COUNT && w < MODERN_WEAPON_COUNT; }
-// Retired weapons: M1911A1, P38, HG-01..06, RV-01, RV-04 and SP-03 Quake. IDs stay reserved so saves and net ids remain valid.
-inline bool isRemovedWeapon(int w) { return w == W_M1911 || w == W_P38 || isArsenalPistol(w) || w == W_ARSENAL_RV_01 || w == W_ARSENAL_RV_04 || w == W_ARSENAL_SP_03; }
-inline bool operatorCanUseWeapon(int w, int skin) {
-    if (isRemovedWeapon(w)||isExpansionWeapon(w)) return false;
-    return isArsenalWeapon(w) || w == W_RPG || (w >= 0 && w < MODERN_WEAPON_COUNT && (w < STANDARD_WEAPON_COUNT || w == signatureWeapon(skin)));
-}
-inline int nextOperatorWeapon(int w, int dir, int skin) {
-    for (int n = 0; n < WEAPON_COUNT; ++n) {
-        w = (w + (dir < 0 ? -1 : 1) + WEAPON_COUNT) % WEAPON_COUNT;
-        if (w != W_RPG && operatorCanUseWeapon(w, skin)) return w;   // the RPG has its own key / X menu row, the wheel keeps its old loop
-    }
-    return 0;
-}
+// Roster rules live in weapon_roster.cpp: this header is pulled in by game.h (~310 sources),
+// so retiring or unlocking a weapon there recompiles one file instead of the whole engine.
+bool isRemovedWeapon(int w);
+bool operatorCanUseWeapon(int w, int skin);
+int nextOperatorWeapon(int w, int dir, int skin);
 // rows 0..9 are the standard guns, row 10 the operator's signature, row 11 the RPG
 inline int operatorWeaponRow(int row, int skin) { return row < STANDARD_WEAPON_COUNT ? row : (row == STANDARD_WEAPON_COUNT ? signatureWeapon(skin) : W_RPG); }
