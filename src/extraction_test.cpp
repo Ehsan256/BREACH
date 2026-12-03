@@ -64,7 +64,7 @@ int runExtractionTests(Game& g) {
         check("a newer packet cannot regress the operator to an earlier dead life",self.life==2&&self.status==XL_ACTIVE&&revived.state==ST_PLAY);
     }
     ExAmmoAccount account;exAmmoIssue(account,0,10);
-    check("issue loadout contains only primary, sidearm and a small signature allocation",account.total[0]==90&&account.total[1]==45&&account.total[10]==12&&account.total[3]==0&&account.total[6]==0);
+    check("issue loadout contains only primary, sidearm and a small signature allocation",account.total[0]==90&&account.total[1]==0&&account.total[9]==21&&account.total[10]==12&&account.total[3]==0&&account.total[6]==0);
     auto totals=account.total;totals[0]-=30;
     check("host accepts consumption once and rejects stale duplicate reports",exAmmoReport(account,1,0,totals)&&!exAmmoReport(account,1,0,totals)&&account.spent==30);
     totals[0]++;check("client cannot manufacture rounds in an ammo report",!exAmmoReport(account,2,0,totals));totals[0]--;
