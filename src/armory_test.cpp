@@ -275,13 +275,6 @@ int runArmoryTests() {
             compatible(w,OPTIC,ACOG)&&weaponCanGrip(w)==(w==W_ARSENAL_LMG_01||w==W_ARSENAL_LMG_04||w==W_ARSENAL_LMG_05)&&
             compatible(w,MAGAZINE,EXTENDED_MAG)==(w>=W_ARSENAL_LMG_04);
         check(lmgs,"six LMGs retain class optics and their fixed or configurable feed containers");
-        bool pistols=true;
-        for(int w=W_ARSENAL_HG_01;w<=W_ARSENAL_HG_06;w++)pistols&=weaponMeta(w)->category==PISTOL&&weaponStockOptic(w)==(w==W_ARSENAL_HG_06?OPT_REDDOT:OPT_IRON)&&
-            compatible(w,OPTIC,RED_DOT)&&!compatible(w,OPTIC,ACOG)&&!compatible(w,OPTIC,SCOPE)&&!weaponCanGrip(w)&&
-            !compatible(w,STOCK,STABLE_STOCK)&&!compatible(w,BARREL,LONG_BARREL)&&
-            compatible(w,MUZZLE,SUPPRESSOR)==(w==W_ARSENAL_HG_01||w==W_ARSENAL_HG_06)&&compatible(w,MUZZLE,COMPENSATOR)==(w==W_ARSENAL_HG_01||w==W_ARSENAL_HG_06)&&
-            compatible(w,MAGAZINE,EXTENDED_MAG)==(w!=W_ARSENAL_HG_04);
-        check(pistols,"six pistols use compact optics and their authored muzzle and magazine zones");
         bool revolvers=true;
         for(int w=W_ARSENAL_RV_01;w<=W_ARSENAL_RV_04;w++)revolvers&=weaponMeta(w)->category==PISTOL&&weaponStockOptic(w)==OPT_IRON&&
             compatible(w,OPTIC,RED_DOT)&&!compatible(w,OPTIC,ACOG)&&!compatible(w,MUZZLE,SUPPRESSOR)&&!compatible(w,MUZZLE,COMPENSATOR)&&

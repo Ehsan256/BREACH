@@ -1,5 +1,6 @@
 #include "game.h"
 #include "arsenal_model.h"
+#include "models_arsenal.h"
 #include "weapon_handling.h"
 #include "weapon_presentation.h"
 #include "progression.h"
@@ -35,7 +36,7 @@ int runEvolutionExpansionTests(){
     check(balanced,"4096 short baskets do not systematically favor older weapon IDs");
     std::set<std::string> codes;
     for(int w=W_EXP_HARRIER;w<=W_EXP_FUSEBOX;w++){
-        const auto& d=WEAPONS[w];const auto* meta=armory::weaponMeta(w);const auto& geometry=arsenalGeometry(w-PRE_ARSENAL_WEAPON_COUNT+1);
+        const auto& d=WEAPONS[w];const auto* meta=armory::weaponMeta(w);const auto& geometry=arsenalGeometry(arsenalWeaponSpec(w));
         bool ok=meta&&meta->collection==armory::EVOLUTION_COLLECTION&&d.magSize>0&&d.rpm>=28&&d.rpm<=1100&&d.reloadTime>=1.8f&&d.reloadTime<=5.5f&&codes.insert(geometry.code).second;
         logLine("[expansion-test] weapon=%d name=%s",w,d.name);
         check(ok,"authored identity, category and bounded combat stats");

@@ -65,10 +65,6 @@ const RightSock& rightSock(int w) {
         t[W_COACH].H={0,-.080f,-.34f};
         t[W_MARSHAL]=t[1];t[W_MARSHAL].H={0,-.105f,-.19f};
         for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++){t[w]=t[0];t[w].H=arsenalGeometry(arsenalWeaponSpec(w)).primaryGrip;}
-        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)if(isArsenalPistol(w)) {
-            const int i=arsenalWeaponSpec(w)-37;const float angle[]={-.22f,-.16f,-.28f,-.22f,-.28f,-.22f},radius[]={.024f,.021f,.030f,.025f,.025f,.028f};
-            t[w]=t[1];t[w].H=arsenalGeometry(arsenalWeaponSpec(w)).primaryGrip;t[w].s.a={0,std::cos(angle[i]),std::sin(angle[i])};t[w].s.radius=radius[i];
-        }
         for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)if(isArsenalRevolver(w)) {
             t[w]=t[1];t[w].H=arsenalGeometry(arsenalWeaponSpec(w)).primaryGrip;t[w].s.a={0,1,0};t[w].s.radius=w==W_ARSENAL_RV_03?.035f:w==W_ARSENAL_RV_04?.024f:.027f;
         }
@@ -294,11 +290,6 @@ const Geo& geoFor(int w) {
             const auto& d=arsenalGeometry(arsenalWeaponSpec(w));g[w]=g[isArsenalHandgun(w)?1:0];
             g[w].gripL=d.supportGrip;g[w].muzzle=d.muzzle;g[w].eject=d.eject;g[w].seat=d.magazineSeat;
             g[w].grabP=d.magazineSeat+Vec3(0,-.018f,0);g[w].chargeP=d.charge;g[w].reach=isArsenalHandgun(w)?.70f:1.05f;
-            if(isArsenalPistol(w)) {
-                const int i=arsenalWeaponSpec(w)-37;const float travel[]={.036f,.032f,.046f,.036f,.035f,.044f};
-                g[w].seatTilt=0;g[w].grabR={};g[w].grabP=d.magazineSeat+Vec3(0,i==1?-.058f:-.052f,.010f);
-                g[w].slideP=d.charge;g[w].slideTravel=travel[i];
-            }
             if(isArsenalRevolver(w)){g[w].seatTilt=0;g[w].grabP=d.magazineSeat+Vec3(-.105f,0,.08f);g[w].grabR={};g[w].slideTravel=0;}
             if(isSingleLoadLauncher(w)){g[w].roundsMag=true;g[w].grabP=d.magazineSeat;g[w].grabR={};g[w].reach=1.10f;}
             if(w==W_ARSENAL_SP_02)g[w].grabP=d.magazineSeat+Vec3(.067f,0,0);
@@ -456,7 +447,6 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             if(w==W_ARSENAL_SP_02){p.magazineContact={.067f,0,0};p.magazineSocket.n0={-1,0,0};p.magazineSocket.radius=.035f;}
             if(w==W_ARSENAL_SP_03){p.magazineContact={-.076f,0,0};p.magazineSocket.radius=.032f;p.magazinePose=handPreset(HP_CUP);}
             if(w==W_ARSENAL_SP_04){p.magazineContact={-.050f,0,0};p.magazineSocket.radius=.027f;}
-            if(isArsenalPistol(w))p.magazineContact={0,arsenalWeaponSpec(w)==38?-.058f:-.052f,.010f};
             if(isArsenalLmg(w)) {
                 p.magazineContact={lmgMagazineContactX(w),0,0};
                 p.magazineSocket.radius=w==W_ARSENAL_LMG_03?.032f:.028f;
@@ -506,7 +496,6 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             if(isEvolutionWeapon(w)){const float mass[]={.76f,.94f,1.22f,1.07f,1.10f,.80f};p.mass=mass[w-W_KESTREL];}
             if(isArsenalWeapon(w)) {
                 const auto& d=arsenalGeometry(arsenalWeaponSpec(w));p.mass=d.mass;p.trigger=d.primaryGrip+Vec3(0,.04f,-.06f);
-                if(isArsenalPistol(w))p.trigger={0,-.062f,d.primaryGrip.z-.090f};
                 if(isArsenalRevolver(w))p.trigger={0,-.052f,d.primaryGrip.z-.086f};
                 if(isArsenalHeavy(w)&&!isExpansionWeapon(w))p.trigger={0,-.075f,d.primaryGrip.z-.088f};
             }

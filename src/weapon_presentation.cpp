@@ -4,6 +4,7 @@
 #include "gfx_perf.h"
 #include "material_loader.h"
 #include "classic_ak.h"
+#include "models_arsenal.h"
 #include <cstdlib>
 
 namespace { bool preparingGunMaterials = false;MatMaps arsenalFinishes[2][10];bool finishTried[2][10]={};int weaponMaterialQuality=1; }
@@ -16,7 +17,7 @@ bool validWeaponPresentation(const WeaponPresentation& p) {
         p.phaseU>=0&&p.phaseU<=1000&&p.shellCount>=0&&p.shellCount<=64&&p.actionU>=0&&p.actionU<=1000&&p.shot>=0;
 }
 int arsenalMaterialFinish(int number,int slot) {
-    if(number<1||number>ARSENAL_WEAPON_COUNT||slot<0||slot>2)return -1;
+    if(number<1||number>ARSENAL_SPEC_COUNT||slot<0||slot>2)return -1;
     if(slot==2)return 5; // rubber
     if(number>=51){if(slot==1)return number==52||number==62||number==68?6:3;return number==52||number==62||number==68?1:number==64?2:0;}
     if(slot==1)return number==6||number==19||number==25||number==27||number==41||number==43||number==46?6:3;
@@ -88,7 +89,7 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
     if(action&&weapon==9)d={1,.14f,.96f};
     if(isArsenalWeapon(weapon)) {
         if(!graphicsVeryLow()&&weaponPbrShaderReady()) {
-            const int number=weapon-PRE_ARSENAL_WEAPON_COUNT+1;
+            const int number=arsenalWeaponSpec(weapon);
             const int finish=arsenalMaterialFinish(number,slot);
             int tier=weaponMaterialQuality<=0?1:0;auto& maps=arsenalFinishes[tier][finish];
             if(!finishTried[tier][finish]){finishTried[tier][finish]=true;loadWeaponFinish(finish,weaponMaterialQuality,maps);}
@@ -101,7 +102,7 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
             {3,.90f,0},{8,.60f,0},{0,.08f,0},{4,.55f,.25f},{0,.62f,.30f}
         };
         static_assert(sizeof(fallback)/sizeof(fallback[0])==10,"Every shared finish needs a procedural fallback");
-        d=fallback[arsenalMaterialFinish(weapon-PRE_ARSENAL_WEAPON_COUNT+1,slot)];
+        d=fallback[arsenalMaterialFinish(arsenalWeaponSpec(weapon),slot)];
     }
     if(!built[d.kind]) {
         const bool timing=getenv("MW4_PERF")!=nullptr||benchActive();
