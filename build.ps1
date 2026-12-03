@@ -1,5 +1,12 @@
-param([string]$Out = "build", [ValidateRange(1,32)][int]$MaxJobs = 3, [switch]$SkipOptionalMaps, [switch]$UsePch, [switch]$StripDebug)
+param([string]$Out = "build", [ValidateRange(0,64)][int]$MaxJobs = 0, [switch]$SkipOptionalMaps, [switch]$Release, [switch]$NoPch, [switch]$NoCcache, [switch]$UsePch, [switch]$StripDebug)
 # Incremental build: content fingerprints + compiler-recorded transitive headers. Use -Out <dir> for a private output dir.
+# Defaults are tuned for fast iteration:
+#   -MaxJobs 0 (default) = one compile per CPU core.
+#   Dev profile (default) = -O1, no debug info. -Release = -O2 -g (what package.ps1 ships).
+#   The game.h precompiled header is on by default (-NoPch to disable; -UsePch is kept as a no-op alias).
+#   ccache (bundled with w64devkit) caches objects across branches/output dirs when found (-NoCcache to disable).
+if ($MaxJobs -le 0) { $MaxJobs = [Math]::Max(1, [Environment]::ProcessorCount) }
+$UsePch = !$NoPch
 $ErrorActionPreference = "Continue"
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -25,11 +32,28 @@ try {
 } catch { throw "Build output is already locked or unavailable: $out. $($_.Exception.Message)" }
 try {
 
-$common = @(
-    "-std=c++17", "-O2", "-g", "-w",
+$profileFlags = if ($Release) { @("-O2", "-g") } else { @("-O1") }
+$common = @("-std=c++17") + $profileFlags + @(
+    "-w",
     "-Wno-unused-parameter", "-Wno-missing-field-initializers",
     "-static", "-static-libgcc", "-static-libstdc++"
 )
+Write-Host "Profile: $(if($Release){'release (-O2 -g)'}else{'dev (-O1)'}), jobs: $MaxJobs, PCH: $UsePch"
+
+# ccache: reuse identical compiles across branch switches and output folders.
+$ccache = $null
+if (!$NoCcache) {
+    $bundled = Join-Path (Split-Path -Parent $gpp) 'ccache.exe'
+    if (Test-Path -LiteralPath $bundled) { $ccache = $bundled }
+    elseif ($found = Get-Command ccache -ErrorAction SilentlyContinue) { $ccache = $found.Source }
+}
+if ($ccache) {
+    # Correctness first: no mtime/ctime sloppiness, so a header edited during a build is always re-read.
+    # ccache keys on the full preprocessed content, so any change to a source or header is a cache miss.
+    Remove-Item Env:CCACHE_SLOPPINESS -ErrorAction SilentlyContinue
+    $env:CCACHE_BASEDIR = $root
+    Write-Host "ccache: $ccache"
+}
 
 # every engine .cpp except the exe host
 $sources = Get-ChildItem $src -Filter *.cpp | Where-Object { $_.Name -ne "host.cpp" } | Sort-Object Name
@@ -146,7 +170,13 @@ foreach ($s in $sources) {
         while (@($jobs | Where-Object { !$_.Process.HasExited }).Count -ge $MaxJobs) { Start-Sleep -Milliseconds 100 }
         $compileLog = Join-Path $objDir ($s.BaseName + '.compile.log')
         $compileArgs = $common + $(if($pchEligible){@('-include',('"'+$pchHeader+'"'),'-fpch-deps')}else{@()}) + @('-MMD', '-MF', ('"' + $dependencyPath + '"'), '-MT', 'object', '-c', ('"' + $s.FullName + '"'), '-o', ('"' + $obj + '"'))
-        $compileProcess = Start-Process -FilePath $gpp -ArgumentList $compileArgs -WindowStyle Hidden -PassThru -RedirectStandardError $compileLog
+        # ccache cannot preprocess through the game.h PCH safely (GCC needs -fpch-preprocess, which crashes
+        # GCC 16.2 here), so PCH sources always go straight to the compiler; the PCH is their speed-up.
+        if ($ccache -and !$pchEligible) {
+            $compileProcess = Start-Process -FilePath $ccache -ArgumentList (@('"' + $gpp + '"') + $compileArgs) -WindowStyle Hidden -PassThru -RedirectStandardError $compileLog
+        } else {
+            $compileProcess = Start-Process -FilePath $gpp -ArgumentList $compileArgs -WindowStyle Hidden -PassThru -RedirectStandardError $compileLog
+        }
         # Cache the process handle before fast compiles exit so ExitCode remains
         # available when the completed processes are collected below.
         $null = $compileProcess.Handle
@@ -244,8 +274,8 @@ if ((Test-Path $rdvSrc) -and (!(Test-Path $rdvExe) -or ((Get-Item $rdvExe).LastW
     & $gpp @common "-o" $rdvExe $rdvSrc (Join-Path $src "netx.cpp") "-lws2_32"
     if ($LASTEXITCODE -ne 0) { throw "rendezvous build failed" }
 }
-# legacy alias so older scripts that call MW4.exe keep working
-Copy-Item $exe (Join-Path $out "MW4.exe") -Force
+# The old MW4.exe alias is no longer produced; remove a stale copy so it cannot run an outdated host.
+Remove-Item -LiteralPath (Join-Path $out "MW4.exe") -Force -ErrorAction SilentlyContinue
 
 # Include the same runtime assets for direct PowerShell and double-click builds.
 # Never mirror/delete here: user-installed optional content may be in the output.

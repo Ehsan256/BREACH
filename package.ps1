@@ -35,7 +35,7 @@ foreach ($p in @($stage, $pkg, $zip)) { if (Test-Path -LiteralPath $p) { Remove-
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 
 Write-Host "== clean build into $stage"
-& powershell -NoProfile -File (Join-Path $root "build.ps1") -Out $stage -SkipOptionalMaps
+& powershell -NoProfile -File (Join-Path $root "build.ps1") -Out $stage -SkipOptionalMaps -Release
 if ($LASTEXITCODE -ne 0) { throw "build failed" }
 foreach ($f in @("Breach.exe", "mw4_engine.dll")) {
     if (!(Test-Path (Join-Path $stage $f))) { throw "missing build output: $f" }
