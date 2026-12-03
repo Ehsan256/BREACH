@@ -1853,15 +1853,6 @@ int Game::runReloadTests() {
         report("arsenal LMG: actual grasp contact reaches the modeled container surface",gap<.004f&&length(profile.geometry.grabP-profile.geometry.seat-contact)<1e-5f,
                "weapon %d gap tenths mm %d",wi,int(std::min(gap,9.f)*10000));
     }
-    for(int wi=W_ARSENAL_HG_01;wi<=W_ARSENAL_HG_06;wi++) {
-        resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
-        casings.clear();tryFire();float peak=0;for(int frame=0;frame<8;frame++){tick();peak=std::max(peak,vm.slideBack);}
-        const float travel=handlingSlideTravel(wi);
-        report("arsenal pistol: cycles the authored slide and ejects one matching case",casings.size()==1&&casings[0].kind==(wi==W_ARSENAL_HG_03?CAS_HEAVY:CAS_PISTOL)&&
-               weaponFireSound(wi)==SND_PISTOL&&peak>travel*.8f&&vm.slideBack<.001f,"weapon %d peak mm %d",wi,int(peak*1000));
-        tick(60);setAmmo(wi,1,20);tryFire();tick(3);
-        report("arsenal pistol: final shot locks the moving assembly open",W(wi).mag==0&&vm.slideBack>=travel*.9f,"weapon %d",wi);
-    }
     for(int wi=W_ARSENAL_RV_01;wi<=W_ARSENAL_RV_04;wi++) {
         resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
         casings.clear();tryFire();tick(10);

@@ -223,17 +223,10 @@ void buildGeometry(ArmoryGeometry& g,int w,int lod=0) {
     MeshBuilder mag,action,movingOptic,crane,indicators;
     if(isArsenalWeapon(w)){buildArsenalMagazine(mag,w,lod);buildArsenalAction(action,w,lod);buildArsenalCrane(crane,w,lod);}
     else {buildViewMagazine(mag,w);buildViewMag(action,w);}
-    if(isArsenalPistol(w)) {
-        MeshBuilder core;
-        for(const auto& part:arsenalModel(arsenalWeaponSpec(w),lod).parts)if(part.material!=ARS_GLASS&&arsenalPartIsAction(arsenalWeaponSpec(w),part.name)) {
-            appendArsenalPart(part.name=="Optic"?movingOptic:core,part);
-        }
-        action=std::move(core);g.actionOptic=movingOptic.build();
-    }
     if(isArsenalRevolver(w)){MeshBuilder loader;buildArsenalLoader(loader,w);g.loader=loader.build();g.crane=crane.build();}
     if(w==W_ARSENAL_SP_04){for(const auto& part:arsenalModel(arsenalWeaponSpec(w),lod).parts)if(part.name=="Indicators")appendArsenalPart(indicators,part);g.indicators=indicators.build();addBounds(g.bounds,indicators);}
     if(lod>0)g.magazineFull=mag.build();
-    if(lod>0||isArsenalPistol(w))g.actionFull=action.build();
+    if(lod>0)g.actionFull=action.build();
     addBounds(g.magazine,mag);
     WorldWeaponPose p=worldWeaponPose(w,WeaponPresentation{});
     // Gun-space assembly bounds include moving parts in their complete resting pose.
@@ -241,7 +234,6 @@ void buildGeometry(ArmoryGeometry& g,int w,int lod=0) {
     if(p.drawMagazine)addBounds(g.bounds,mag,gunInverse*p.magazine);
     if(isArsenalRevolver(w))addBounds(g.bounds,crane,gunInverse*p.crane);
     if(w!=7)addBounds(g.bounds,action,gunInverse*p.action); // MP7 extra is transparent optic glass.
-    if(isArsenalPistol(w))addBounds(g.bounds,movingOptic,gunInverse*p.action);
     MeshBuilder a[2];float joint=actionBarrelJoint(w,sockets);
     for(size_t i=0;i+2<action.indices.size();i+=3) {
         std::vector<Vertex> tri={action.vertices[action.indices[i]],action.vertices[action.indices[i+1]],action.vertices[action.indices[i+2]]};
@@ -393,7 +385,7 @@ struct ArmoryPreviewAccess {
         if(!depth&&scene&&isArsenalWeapon(w)&&lod==0&&glassOwner==&game) {
             if(slot==3&&c.attachments[armory::MAGAZINE]!=0)buildGeometry(geo,w,lod);
             buildGlass(geo,w);
-            const bool opticOwner=isArsenalPistol(w)?slot==4:slot==0;
+            const bool opticOwner=slot==0;
             const Mesh* glass=opticOwner&&!replaceOptic(c)?&geo.glass:slot==3?&geo.magazineGlass:nullptr;
             if(glass&&glass->indexCount) {
                 const Mat4 transform=slot==3?model*magazineMatrix(c,geo.magazine):model;
@@ -423,11 +415,7 @@ struct ArmoryPreviewAccess {
         } else if(slot==3)draw(lod?geo.magazineFull:game.vmMag[w],model*magazineMatrix(c,geo.magazine));
         else if(slot==4) {
             if(w==7)return; // MP7 extra is glass, never an opaque moving action.
-            if(isArsenalPistol(w)) {
-                if(barrelScale(c)!=1){draw(geo.actionBody,model);draw(geo.actionBarrel,model*barrelMatrix(c,actionBarrelJoint(w,sockets)));}
-                else draw(geo.actionFull,model);
-                if(!replaceOptic(c))draw(geo.actionOptic,model);
-            } else if(barrelScale(c)!=1){draw(geo.actionBody,model);draw(geo.actionBarrel,model*barrelMatrix(c,actionBarrelJoint(w,sockets)));}
+            if(barrelScale(c)!=1){draw(geo.actionBody,model);draw(geo.actionBarrel,model*barrelMatrix(c,actionBarrelJoint(w,sockets)));}
             else draw(lod?geo.actionFull:game.vmExtra[w],model);
         } else if(w==W_BASTION)draw(game.vmBastionCover,model);
         else if(slot==5&&isArsenalRevolver(w))draw(geo.loader,model);
@@ -446,15 +434,10 @@ struct ArmoryPreviewAccess {
                 if(barrelScale(c)!=1)draw(preview.barrelSleeve,model*Mat4::translation(muzzle+Vec3(0,0,.11f)));
             }
         }
-        if(slot==4&&isArsenalPistol(w)&&replaceOptic(c)) {
-            if(!game.vm.attBuilt)game.buildAttachmentMeshes();applyMaterial(accessoryMaterial,0);
-            const int optic=armory::attachmentDef(c.attachments[armory::OPTIC])->optic;
-            if(optic==OPT_REDDOT||optic==OPT_ACOG)draw(game.vm.attOptic[optic==OPT_REDDOT?0:1],model*Mat4::translation(sockets.optic));
-        }
         if(slot!=0)return;
         if(!game.vm.attBuilt)game.buildAttachmentMeshes();
         applyMaterial(accessoryMaterial,0);
-        if(replaceOptic(c)&&!isArsenalPistol(w)) {
+        if(replaceOptic(c)) {
             int optic=armory::attachmentDef(c.attachments[armory::OPTIC])->optic;
             if(w==8&&classicAkAvailable()&&(optic==OPT_REDDOT||optic==OPT_ACOG))draw(classicAkOpticBridge(),model);
             if(optic==OPT_REDDOT||optic==OPT_ACOG)draw(game.vm.attOptic[optic==OPT_REDDOT?0:1],model*Mat4::translation(sockets.optic));

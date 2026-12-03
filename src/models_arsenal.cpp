@@ -11,7 +11,6 @@ const ArsenalGeometry& arsenalGeometry(int number) {
     if(number>=19&&number<=24)return arsenalShotgunGeometry(number-18);
     if(number>=25&&number<=30)return arsenalSniperGeometry(number-24);
     if(number>=31&&number<=36)return arsenalLmgGeometry(number-30);
-    if(number>=37&&number<=42)return arsenalPistolGeometry(number-36);
     if(number>=43&&number<=46)return arsenalRevolverGeometry(number-42);
     if(number>=47&&number<=50)return arsenalHeavyGeometry(number-46);
     if(number>=51&&number<=70)return arsenalExpansionGeometry(number-50);
@@ -23,7 +22,6 @@ const ArsenalModel& arsenalModel(int number,int lod) {
     if(number>=19&&number<=24)return arsenalShotgunModel(number-18,lod);
     if(number>=25&&number<=30)return arsenalSniperModel(number-24,lod);
     if(number>=31&&number<=36)return arsenalLmgModel(number-30,lod);
-    if(number>=37&&number<=42)return arsenalPistolModel(number-36,lod);
     if(number>=43&&number<=46)return arsenalRevolverModel(number-42,lod);
     if(number>=47&&number<=50)return arsenalHeavyModel(number-46,lod);
     if(number>=51&&number<=70)return arsenalExpansionModel(number-50,lod);
@@ -59,7 +57,7 @@ void buildArsenalComplete(int weapon,MeshBuilder* slots,int lod) {
 
 void buildArsenalLoader(MeshBuilder& mesh,int weapon) {
     buildEvolutionMagazine(mesh,W_MARSHAL);
-    const float radius=weapon==W_ARSENAL_RV_03?.053f:weapon==W_ARSENAL_RV_02?.040f:weapon==W_ARSENAL_RV_04?.035f:.034f;
+    const float radius=weapon==W_ARSENAL_RV_03?.053f:weapon==W_ARSENAL_RV_04?.035f:.034f;
     const float xy=radius*.59f/.029f,z=weapon==W_ARSENAL_RV_03?1.4f:1.f;
     for(auto& vertex:mesh.vertices){vertex.pos.x*=xy;vertex.pos.y*=xy;vertex.pos.z*=z;vertex.normal=normalize(Vec3(vertex.normal.x/xy,vertex.normal.y/xy,vertex.normal.z/z));}
 }
