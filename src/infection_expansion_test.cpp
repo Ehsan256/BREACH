@@ -33,11 +33,18 @@ int runInfectionExpansionTests(Game& game){
     auto fixture=std::make_unique<Game>();auto& g=*fixture;g.mapIndex=map->id;g.gameMode=MODE_PRACTICE;g.buildLevel();g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;
     if(!g.net.host(0,false,map->id,"TEST"))return 1;
     for(int id=2;id<=8;id++){NetPlayer p;p.id=id;p.name="PEER";p.alive=true;p.lastHeard=netSnapshotAge(0);g.net.players().push_back(p);}
+    // Place the authoritative match actor and its actual transport body together.
+    // Melee validates current bodies, not a separately edited scoreboard position.
+    auto place=[&](int id,Vec3 pos){
+        g.pvpm.find(id)->pos=pos;
+        if(auto* peer=g.net.findById(id)){peer->x=peer->rx=pos.x;peer->y=peer->ry=pos.y;peer->z=peer->rz=pos.z;}
+        if(id==g.pvpLocalId())g.player.pos=pos;
+    };
     auto ready=[&](){
         g.pvpStop();g.pvpStart(PVP_INFECTION);g.pvpm.infectionStarters={2,3,4,5,6,7,8};g.pvpm.tick(10,{});g.state=ST_PLAY;g.player.health=150;g.player.armor=0;g.player.pos={0,0,0};g.player.yaw=g.player.pitch=0;
         g.colliders.clear();g.buildCollisionGrid();g.infectionPreference=INFECTION_RUNNER;
         for(auto& p:g.pvpm.pl){p.protectUntil=0;p.pos={float(p.id*10),0,-25};p.armor=0;auto* peer=g.net.findById(p.id);peer->pvpLife=peer->ownerLife=p.life;peer->health=p.health;peer->alive=true;}
-        g.pvpm.find(1)->pos={};g.pvpm.find(2)->pos={0,0,-6};
+        for(const auto& p:g.pvpm.pl)place(p.id,p.pos);place(1,{});place(2,{0,0,-6});
     };
     ready();const int life=g.pvpm.find(1)->life;
     check("all three forms have distinct HP, speed and damage",infectionClassDef(0).speed>infectionClassDef(1).speed&&infectionClassDef(1).speed>infectionClassDef(2).speed&&infectionClassDef(2).health==450&&infectionClassDef(2).damage==700);
@@ -53,11 +60,11 @@ int runInfectionExpansionTests(Game& game){
     advance(.7f);check("ground pool applies bounded damage over time",g.pvpm.find(2)->health<=64&&g.pvpm.find(2)->health>=58);
     g.pvpm.find(2)->health=5;advance(.6f);check("lethal poison converts victim and queues infected respawn",g.pvpm.find(2)->team==INFECTION_INFECTED&&!g.pvpm.find(2)->alive&&g.pvpm.find(2)->respawnAt>g.pvpm.t);
     advance(4);check("expired poison is removed",g.pvpm.infection.spit.empty());
-    ready();g.pvpm.find(1)->infection.kind=1;g.infectionPreference=1;g.pvpm.find(2)->pos.z=-4;g.colliders.push_back({{-4,0,-3.1f},{4,4,-2.9f}});g.buildCollisionGrid();g.infectionLaunchSpit(1,g.pvpm.epoch,g.pvpm.find(1)->life,1);advance(3);
+    ready();g.pvpm.find(1)->infection.kind=1;g.infectionPreference=1;place(2,{0,0,-4});g.colliders.push_back({{-4,0,-3.1f},{4,4,-2.9f}});g.buildCollisionGrid();g.infectionLaunchSpit(1,g.pvpm.epoch,g.pvpm.find(1)->life,1);advance(3);
     check("walls stop projectiles and shield survivors from toxic pools",g.pvpm.find(2)->health==100);
-    ready();g.pvpm.find(1)->infection.kind=2;g.pvpm.find(2)->pos={0,0,-2};g.pvpm.find(2)->health=100;g.pvpm.find(3)->pos={1,0,-2};
+    ready();g.pvpm.find(1)->infection.kind=2;place(2,{0,0,-2});g.pvpm.find(2)->health=100;place(3,{1,0,-2});
     check("brute claw kills a survivor and cannot double-hit another survivor",g.pvpDamage(1,2,1,false,{},-2)&&!g.pvpm.find(2)->alive&&!g.pvpDamage(1,3,1,false,{},-2));
-    g.pvpm.t+=2;g.pvpm.find(3)->pos.z=-9;check("brute cannot claw from invalid distance",!g.pvpDamage(1,3,1,false,{},-2));
+    g.pvpm.t+=2;place(3,{1,0,-9});check("brute cannot claw from invalid distance",!g.pvpDamage(1,3,1,false,{},-2));
     ready();g.pvpm.t=250;g.pvpm.infection.elapsed=240;for(auto& p:g.pvpm.pl){p.infection.survived=239.7f;p.infection.infectedTime=126;p.infection.bottleAt=245;p.infection.bottlePos={-123.4f,12.3f,433.5f};p.damage=12345;p.kills=12;p.deaths=12;p.score=4000;p.infection.kind=p.id%3;p.infection.selected=(p.id+1)%3;}
     for(int i=0;i<8;i++){InfectionSpit s;s.id=i+1;s.owner=i+1;s.life=1;s.pos={-123.4f,12.3f,433.5f};s.velocity={4,-30,16};s.born=249.1f;g.pvpm.infection.spit.push_back(s);}
     auto snap=g.pvpm.snapshot();snap.seq=88;const auto wire=pvpEncodeState(snap);PvpSnapshot decoded;const auto packets=netPvpPackets(wire);
@@ -112,7 +119,7 @@ int runInfectionExpansionNetTests(Game&){
         for(auto& g:peers){auto* p=g->pvpm.find(h.net.myId());healthSame&=p&&std::fabs(p->health-hp)<.01f;}
         check("host-traced remote poison hit delivers identical health to all peers",healthSame);
         c.net.sendModeInput("MI IS "+std::to_string(h.pvpm.epoch)+" "+std::to_string(life)+" 1");drain(150);check("duplicate LAN request cannot emit another spit",h.pvpm.infection.spit.size()==1);
-        h.pvpm.find(cid)->pos={0,0,0};h.pvpm.find(h.net.myId())->pos={0,0,-2};h.pvpm.find(h.net.myId())->health=20;
+        c.player.pos={0,0,0};h.player.pos={0,0,-2};c.netPushLocal();h.netPushLocal();drain(250);h.pvpm.find(h.net.myId())->health=20;
         check("class claw can lethally convert the host",h.pvpDamage(cid,h.net.myId(),1,false,{},-2));advance(2.5f);bool lifeSame=true;
         for(auto& g:peers){auto* p=g->pvpm.find(h.net.myId());lifeSame&=p&&p->alive&&p->team==INFECTION_INFECTED&&p->life==h.pvpm.find(h.net.myId())->life;}
         check("host conversion and respawn converge without a stale team respawn",lifeSame);

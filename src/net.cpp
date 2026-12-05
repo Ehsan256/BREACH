@@ -793,7 +793,7 @@ void Net::leave() {
     huntActive=false;huntMoveGate=nullptr;huntVisibility=nullptr;huntVoiceGate=nullptr;huntFilter=nullptr;evHunt.clear();
     m_localPresentation=WeaponPresentation();
     m_localArmory=armory::WeaponConfig();localArmory=nullptr;armoryGate=nullptr;
-    m_cleave.clear();meleeCover=nullptr;
+    m_cleave.clear();meleeCover=nullptr;meleeContact=nullptr;
     generation++; evThrowable.clear(); m_moveSeq=0; m_sendT=m_lastNow=0;
     m_ffa=false;
     pvpHealth=false;pvpEpoch=0;
@@ -1777,12 +1777,18 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             if(weapon==KNIFE_WEAPON){const float dx=sender->rx-victim->rx,dz=sender->rz-victim->rz,reach=KNIFE_RANGE+8.f;if(dx*dx+dz*dz>reach*reach)return;}   // a blade cannot cross the map
         }
         if(!blastEligible(shooter,target) || shooter==target || (find(shooter)&&(find(shooter)->gunshipLocked||find(shooter)->antiAirEquipped)))return;
+        if(weapon==-2) {
+            const auto* sp=find(shooter);const auto* tp=find(target);
+            if(head || !sp || !tp || !sp->alive || !tp->alive ||
+               ep!=pvpEpoch || sl!=sp->pvpLife || tl!=tp->pvpLife || !meleeContact ||
+               !meleeContact(shooter,target,hasShotAim?shotYaw:sp->yaw,hasShotAim?shotPitch:sp->pitch))return;
+        }
         if(pvpHealth) {
             auto* sp=find(shooter);auto* tp=find(target);
             if(ep!=pvpEpoch||!sp||!tp||sl!=sp->pvpLife||tl!=tp->pvpLife||!sp->alive||!tp->alive)return;
             if(cleave || weapon==W_KATANA) {
                 if(!katanaAccept(sp,tp,dmg,head!=0,cleave!=0,now))return;
-            } else if(from.sin_family && weapon!=KNIFE_WEAPON && !acceptsShotAim(sp,tp))return;
+            } else if(from.sin_family && weapon!=-2 && weapon!=KNIFE_WEAPON && !acceptsShotAim(sp,tp))return;
         } else if(cleave||weapon==W_KATANA) {
             if(!katanaAccept(find(shooter),find(target),dmg,head!=0,cleave!=0,now))return;
         }
@@ -1806,7 +1812,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         NetPlayer* tp = find(target);
         NetPlayer* sp = find(shooter);
         if (!tp || !tp->alive) return;
-        if (!cleave&&weapon!=W_KATANA&&weapon!=KNIFE_WEAPON&&!acceptsShotAim(sp,tp)) return;      // firearm aim plausibility; katana uses its area cone above
+        if (!cleave&&weapon!=-2&&weapon!=W_KATANA&&weapon!=KNIFE_WEAPON&&!acceptsShotAim(sp,tp)) return;      // firearm aim plausibility; katana uses its area cone above
         if (sp && sp->team == tp->team && !m_ffa) return;
         tp->health -= dmg;
         if (tp->health <= 0.0f) {
@@ -2037,7 +2043,7 @@ void Net::sendProjs(const std::vector<NetProj>& v) {
 
 void Net::hitBot(int botId, float dmg, bool head, bool cleave, int weapon) {
     if (m_role != NET_CLIENT) return;
-    const auto config=localArmoryConfig(cleave?4:weapon);
+    const auto config=localArmoryConfig(cleave?W_KATANA:weapon);
     if(weapon==-1)weapon=config.weapon;
     const auto token=netArmoryEncode(config);
     char msg[160];
@@ -2046,7 +2052,7 @@ void Net::hitBot(int botId, float dmg, bool head, bool cleave, int weapon) {
 }
 
 void Net::hitPlayer(int targetId, float dmg, bool head, bool cleave, int weapon) {
-    const auto config=localArmoryConfig(cleave?4:weapon);
+    const auto config=localArmoryConfig(cleave?W_KATANA:weapon);
     if(weapon==-1)weapon=config.weapon;
     const auto token=netArmoryEncode(config);
     if(!std::isfinite(m_local[3])||!std::isfinite(m_local[4])||std::fabs(m_local[4])>1.570807f)return;

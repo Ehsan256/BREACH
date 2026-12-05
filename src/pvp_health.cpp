@@ -68,9 +68,10 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
             if(weapon==INFECTION_POISON_WEAPON) {
                 if(!infectionApplyingPoison||shooter->team!=INFECTION_INFECTED)return false;
             } else if (shooter->team == INFECTION_INFECTED || weapon == -2) {
-                if (weapon != -2 || head || length2(target->pos - shooter->pos) > 3.2f * 3.2f || !katanaCover(attacker, victim)) return false;
-                if (pvpm.t < shooter->infection.nextStrike) return false;
-                shooter->infection.nextStrike = pvpm.t + infectionClassDef(shooter->infection.kind).cooldown;
+                if (weapon != -2 || head || !meleePlayerContact(attacker,victim,0,0,false)) return false;
+                // Bound arrival jitter without allowing repeated early packets to speed up the cadence.
+                if (pvpm.t+.075f < shooter->infection.nextStrike) return false;
+                shooter->infection.nextStrike = std::max(pvpm.t,shooter->infection.nextStrike) + infectionClassDef(shooter->infection.kind).cooldown;
                 pvpm.noteFire(attacker, false, false);
                 if (shooter->team == INFECTION_INFECTED) damage = infectionClassDef(shooter->infection.kind).damage;
             } else if (weapon < 0 || weapon >= WEAPON_COUNT || WEAPONS[weapon].kind != 0 || weapon == W_M134 || isArsenalLmg(weapon)) return false;
