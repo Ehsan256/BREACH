@@ -1,0 +1,25 @@
+{
+  "creation": "Built-in image generation",
+  "knightmare": {
+    "image": "textures/knightmare_face.png",
+    "prompt": "Use case: stylized-concept\nAsset type: facial albedo reference for an original 3D survival horror infected head, to be sculpted in Blender and fitted to an adult human-sized body.\nPrimary request: KNIGHTMARE, a terrifying shadow-faced humanoid. Deep charcoal-black leathery skin, severe sunken cheekbones, bony brow, tiny intense crimson eyes recessed in black eye sockets, a very wide sinister Joker-like curled grin with individually distinct uneven teeth and thin dark crimson lip scars. Real three-dimensional skull anatomy and realistic skin pores, never a cartoon jack-o-lantern, painted clown, mask, or rubber face. The face should feel predatory, cunning and nearly swallowed by shadow.\nComposition: a SINGLE head directly front-on, orthographic, no perspective tilt, no shoulders, no clothes or hood. Skull crown to base of neck fills 92% of square canvas height; ears within canvas; human head proportions. Features remain clearly defined for texture mapping onto a real sculpted head.\nLighting: flat neutral diffuse studio illumination so dark skin detail is legible. Eyes and narrow smile edge are red, with minimal bloom and NO halo cast onto backdrop; actual game emission is separate. Matte surface.\nBackground: neutral charcoal grey.\nAvoid: oversized head, toy, spheres, huge eye sockets, giant teeth, gore, text, watermark, multiple views, panels.",
+    "sha256": "b55db818bb3f1d0d3b85be4971d110d8652c49a8a9b3cc374083718f3dad6e6f"
+  },
+  "harpy": {
+    "image": "textures/harpy_face.png",
+    "prompt": "Use case: stylized-concept\nAsset type: facial albedo reference for an original 3D survival horror infected head, to be sculpted in Blender at realistic adult human head scale.\nPrimary request: HARPY, an unnerving female predatory infected whose gaunt humanoid face has bat-like and raptor-like anatomical influences. Narrow angular head, pale cold grey-violet scarred skin, sharp slanted cheekbones, strong swept brow ridges, small deeply set milky amber eyes, a narrow slightly hooked damaged nose, thin parted lips exposing several short sharp fangs, pointed but modest ears, no hair. Bone ridges follow the brow and temples. Distinct from a smiling clown or bald old man. Beautifully detailed believable creature anatomy, terrifying and grounded, no comic or cartoon styling.\nComposition: a SINGLE head directly front-on, orthographic, no perspective tilt, no shoulders. Skull crown to base of neck fills 92% of square canvas height; both ears visible inside frame. Human-sized head with subtle mutations, not an oversized monster head.\nLighting: flat neutral diffuse studio lighting from all sides, readable anatomical forms, minimal cast shadow, no shiny skin. Use as a projection texture on real sculpted facial geometry.\nBackground: neutral charcoal grey.\nAvoid: huge horns, massive ears, purple neon skin, rubber, toy, spherical eyeballs, gore, text, watermark, multiple panels or views.",
+    "sha256": "16f7da96cf1ccdff70c03b312bfda58cc2a8cc773d28ac512bf03ee86fd38e11"
+  },
+  "integration": "Original generated references/textures. Actual replacement head meshes are authored and processed in Blender, then fitted to the existing rig-baked animation clips. Image generation did not directly output a 3D mesh.",
+  "authoring": {
+    "tool": "Blender 4.5.16 LTS",
+    "editable_source": "tools/infected_heads/infected_heads.blend",
+    "script": "tools/infected_heads/build_heads.py",
+    "base_anatomy": [
+      "assets/operators/models/soap_head.obj",
+      "assets/operators/models/farah_head.obj"
+    ],
+    "base_anatomy_license": "assets/operators/MAKEHUMAN_CC0.txt",
+    "scale_note": "Skull widths 0.167-0.190 metres; lower neck is extended separately into the shoulders."
+  }
+}

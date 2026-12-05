@@ -70,21 +70,19 @@ Asset* load(int k,bool screamForm=false,bool knightmare=false,bool harpy=false,b
     auto size=f.tellg();if(size<20||size>std::streamoff(MAX_FILE)){logLine("[creature] Invalid model size %s",path.c_str());return nullptr;}
     std::vector<uint8_t> bytes(static_cast<size_t>(size));f.seekg(0);f.read(reinterpret_cast<char*>(bytes.data()),size);
     std::string error;if(!f||!parse(bytes,a,&error)){logLine("[creature] Rejected %s: %s",path.c_str(),error.c_str());return nullptr;}
-    if(knightmare)for(size_t i=0;i<a.indices.size();i+=3) {
-        const auto uv=a.uv[a.indices[i]];auto& target=uv.x>.75f&&uv.y>.90f?a.glowIndices:a.bodyIndices;
+    const bool replacementHead=teleport||harpy||knightmare;
+    if(replacementHead)for(size_t i=0;i<a.indices.size();i+=3) {
+        const auto uv=a.uv[a.indices[i]];
+        auto& target=uv.x>1.5f?a.headIndices:knightmare&&uv.x>.75f&&uv.y>.90f?a.glowIndices:a.bodyIndices;
         target.insert(target.end(),a.indices.begin()+i,a.indices.begin()+i+3);
     }
-    if(teleport)for(size_t i=0;i<a.indices.size();i+=3) {
-        auto& target=a.uv[a.indices[i]].x>1.5f?a.headIndices:a.bodyIndices;
-        target.insert(target.end(),a.indices.begin()+i,a.indices.begin()+i+3);
-    }
-    if(teleport) {
+    if(replacementHead) {
         a.faceBlend.assign(a.uv.size(),1.f);
         const auto& rest=a.clips.front();
         for(size_t i=0;i<a.uv.size();++i)if(a.uv[i].x>1.5f) {
             auto& uv=a.uv[i];uv.x-=2;
             const float z=rest.low.z+rest.span.z*rest.poses[i].p[2]/65535.f;
-            a.faceBlend[i]=(uv.x<.2f||uv.x>.8f)?1.f:smoothstepf(.01f,.075f,-.245f-z);
+            a.faceBlend[i]=(uv.x<.2f||uv.x>.8f)?1.f:smoothstepf(.01f,.075f,-.225f-z);
         }
     }
     logLine("[creature] Loaded %s: %d vertices, %d triangles, %d authored clips",assetNames[id],int(a.uv.size()),int(a.indices.size()/3),int(a.clips.size()));return &a;
@@ -211,7 +209,7 @@ bool evaluate(const Enemy& e,float time,Asset& a,std::vector<Vertex>& out,std::v
     proportions(e,out,e.alive?a.restHeight.data():nullptr);return true;
 }
 struct TextureSet {GLuint color=0,normal=0,rough=0;bool attempted=false;};
-TextureSet textures[6];
+TextureSet textures[8];
 GLuint texture(const std::string& name,bool srgb) {
     std::vector<unsigned char> pixels;int w=0,h=0;std::string path="assets/extraction/creatures/textures/"+name+".png";
     if(!loadImagePixels(path.c_str(),pixels,w,h)&&!loadImagePixels(("../"+path).c_str(),pixels,w,h))return 0;
@@ -279,10 +277,16 @@ bool extractionDrawImported(const Enemy& e,float time,Shader& shader,bool shadow
     }
     if(!shadowPass)shader.set1i("uClothAtlas",e.knightmareForm?1:0);
     if(!e.knightmareDistant||shadowPass)in.mesh.draw();
-    if(e.teleportForm&&!a->headIndices.empty()) {
+    if(!a->headIndices.empty()&&(!e.knightmareDistant||shadowPass)) {
         if(!in.head.vao)in.head.upload(in.vertices,a->headIndices);
         else {glBindBuffer(GL_ARRAY_BUFFER,in.head.vbo);glBufferSubData(GL_ARRAY_BUFFER,0,GLsizeiptr(in.vertices.size()*sizeof(Vertex)),in.vertices.data());glBindBuffer(GL_ARRAY_BUFFER,0);}
-        if(!shadowPass){auto& face=textures[5];if(!face.attempted){face.attempted=true;face.color=texture("teleporter_face",true);}shader.set1i("uUseTex",face.color?1:0);shader.set1i("uUseNormal",0);shader.set1i("uUseRough",0);shader.set3f("uBaseColor",e.alive?Vec3(1):Vec3(.72f));shader.set1f("uRoughness",.95f);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,face.color);}
+        if(!shadowPass){
+            auto& face=textures[e.knightmareForm?7:e.flightForm?6:5];
+            if(!face.attempted){face.attempted=true;face.color=texture(e.knightmareForm?"knightmare_face":e.flightForm?"harpy_face":"teleporter_face",true);}
+            shader.set1i("uClothAtlas",0);shader.set1i("uUseTex",face.color?1:0);shader.set1i("uUseNormal",0);shader.set1i("uUseRough",0);
+            shader.set3f("uBaseColor",Vec3(e.knightmareForm?1.f:.80f)*(e.alive?1.f:.72f));shader.set1f("uRoughness",.98f);
+            glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,face.color);
+        }
         if(!shadowPass)shader.set1i("uFaceProjection",1);
         in.head.draw();
         if(!shadowPass)shader.set1i("uFaceProjection",0);

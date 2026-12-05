@@ -45,7 +45,7 @@ with redistributed copies of these assets. No endorsement by Rosswet Mobile
 is implied.
 
 The licenses above apply to the identified artwork, not to unrelated game
-code or assets. Only the two listed asset sources are included here. Original
+code or assets. Additional variant anatomy is credited below. Original
 download archives and external authoring applications are not runtime files.
 
 Infection Screamer variant: screamer.bwm (see screamer.json).
@@ -57,17 +57,35 @@ tools/make-screamer-model.py. No endorsement by the original author implied.
 
 Infection Knightmare variant: knightmare.bwm and textures/knightmare_albedo.png.
 Derived from Thin Zombie by Rosswet Mobile, CC BY 3.0, source above.
-Modifications: fitted black hood, animated double-sided pleated cape, geometric
-red eyes and grin attached to the head, recolored source skin and an original
-cloth atlas extension. All eleven source animation clips retained. Rebuild
-with tools/make-knightmare-model.py. No endorsement by the author implied.
+Modifications: fitted black hood, animated double-sided pleated cape, recolored
+source skin and an original cloth atlas extension. The original head is removed
+and replaced by Blender-authored anatomical geometry with a curled grin,
+individual teeth and outward-facing crimson iris/lip surfaces. All eleven source
+animation clips retained. Rebuild with tools/infected_heads/build_heads.py and
+tools/make-knightmare-model.py. No endorsement by the author implied.
 
 Infection Harpy and Teleporter variants: harpy.bwm and teleporter.bwm.
 Derived from Thin Zombie by Rosswet Mobile, CC BY 3.0, source above.
 Harpy modifications: ribbed arm membranes, swept cranial quills and shoulder
-growths, independently fitted to the original movement and attack clips.
-Teleporter modifications: original head triangles removed, replacement skull,
-facial anatomy and ears, plus hooked shoulder growths. All eleven clips remain.
-Rebuild both with tools/make-infected-variants.py. No endorsement implied.
+growths, plus a replacement gaunt anatomical head with pointed ears and fangs.
+Teleporter modifications: proportional anatomical replacement head and curved
+neck, plus hooked shoulder growths. Both remove the original head triangles
+and retain all eleven source animation clips. Rebuild with
+tools/infected_heads/build_heads.py and tools/make-infected-variants.py.
+No endorsement implied.
 textures/teleporter_face.png is a new original facial reference/texture,
 documented in teleporter-face-source.json; it is not from the Thin Zombie pack.
+
+Replacement head anatomy for Harpy, Knightmare and Teleporter:
+Derived from the existing MakeHuman CC0 anatomical operator meshes
+assets/operators/models/farah_head.obj and soap_head.obj.
+License: Creative Commons CC0 1.0 Universal.
+Full terms: assets/operators/MAKEHUMAN_CC0.txt (from the repository root).
+Modifications: anatomical sculpt offsets, facial UV projection, subdivision,
+decimation, individual teeth, fitted necks and animation attachment.
+Editable source: tools/infected_heads/infected_heads.blend.
+Original Knightmare and Harpy facial references/textures:
+textures/knightmare_face.png and textures/harpy_face.png.
+Prompts and provenance: infected-head-references.json.
+These new images are not artwork from the Thin Zombie asset pack. Original
+body/animation attribution and CC BY 3.0 conditions remain applicable.
