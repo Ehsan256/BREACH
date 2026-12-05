@@ -888,7 +888,7 @@ void Game::updatePlayer(float dt) {
                 audio.play(SND_LAND, lv, 0.0f, rndRange(0.94f, 1.06f));
                 audio.play((SoundId)stepSoundAt(player.pos), lv * 0.55f, 0.0f, rndRange(0.85f, 0.95f));
             }
-            if (impact > FALL_SAFE_SPEED && !rocketArenaOn() && !harpy && !infectionGrappleSafeFall())
+            if (impact > FALL_SAFE_SPEED && !rocketArenaOn() && !infectionNoFallDamage())
                 damagePlayer(fallDamage(impact), player.pos + Vec3(0, 0.1f, 0));
             newY = gA;
             player.vel.y = 0.0f;

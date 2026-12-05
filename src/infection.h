@@ -10,7 +10,6 @@ constexpr int INFECTION_INFECTED = 1;
 enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_HARPY, INFECTION_TELEPORTER, INFECTION_KNIGHTMARE, INFECTION_CLASS_COUNT };
 constexpr int INFECTION_POISON_WEAPON=-24;
 constexpr float INFECTION_HARPY_JUMP=18.f, INFECTION_HARPY_GRAVITY=.60f;
-struct InfectionFlightTrack { int life=-1; Vec3 pos; float clock=0; bool ready=false,armed=false,spent=false; };
 struct InfectionClassDef { const char* name; float health,speed,damage,cooldown,windup,duration; int creature; };
 const InfectionClassDef& infectionClassDef(int kind);
 float infectionCullDistance(bool infected);
@@ -95,10 +94,11 @@ struct InfectionFlare {
     }
 };
 constexpr int INFECTION_FLARES = 3;
-constexpr float INFECTION_VISION_SECONDS = 3.f, INFECTION_VISION_RECHARGE = 55.f;
-constexpr float INFECTION_TELEPORT_RANGE=15.f, INFECTION_TELEPORT_RECOVERY=1.2f;
-constexpr float INFECTION_GRAPPLE_RANGE=32.f, INFECTION_GRAPPLE_RECHARGE=5.f, INFECTION_GRAPPLE_DURATION=3.8f;
-inline float infectionKnightmareGlow(float distance) { return 1-smoothstepf(5.f,11.f,distance); }
+constexpr float INFECTION_VISION_SECONDS = 3.f, INFECTION_VISION_RECHARGE = 30.f;
+constexpr int INFECTION_TELEPORT_CHARGES=2;
+constexpr float INFECTION_TELEPORT_RANGE=5.f, INFECTION_TELEPORT_RECOVERY=1.2f;
+constexpr float INFECTION_GRAPPLE_RANGE=48.f, INFECTION_GRAPPLE_RECHARGE=5.f, INFECTION_GRAPPLE_DURATION=4.2f;
+inline float infectionKnightmareGlow(float distance) { return distance>50.f?0.f:lerpf(1.f,.35f,smoothstepf(8.f,50.f,distance)); }
 struct InfectionGrapple {
     int serial=0,life=0; float at=-10,until=0,ready=0; bool ledge=false;
     Vec3 anchor,normal,landing;

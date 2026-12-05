@@ -15,7 +15,8 @@ bool Game::infectionTeleport(int id,int epoch,int life) {
     infectionTeleportUpdate(false); // Establish this epoch before adding a pending relocation.
     auto* actor=pvpm.find(id);auto* owner=net.findById(id);
     if(!actor||!owner||!actor->connected||!actor->alive||actor->life!=life||owner->ownerLife!=life||
-       actor->team!=INFECTION_INFECTED||actor->infection.kind!=INFECTION_TELEPORTER||actor->infection.teleportUsed||pvpm.isProtected(id))return false;
+       actor->team!=INFECTION_INFECTED||actor->infection.kind!=INFECTION_TELEPORTER||actor->infection.teleportUsed>=INFECTION_TELEPORT_CHARGES||pvpm.isProtected(id))return false;
+    if(actor->infection.teleportLife==life&&pvpm.t<actor->infection.teleportAt+INFECTION_TELEPORT_RECOVERY)return false;
     auto body=[&](const PvpPlayer& p){const auto* n=net.findById(p.id);return p.id==pvpLocalId()?player.pos:n?Vec3(n->x,n->y,n->z):p.pos;};
     const Vec3 origin=body(*actor);const PvpPlayer* nearest=nullptr;float best=INFECTION_TELEPORT_RANGE*INFECTION_TELEPORT_RANGE+.0001f;
     for(const auto& p:pvpm.pl)if(p.present&&p.connected&&p.alive&&p.team==INFECTION_SURVIVOR) {
@@ -47,7 +48,7 @@ bool Game::infectionTeleport(int id,int epoch,int life) {
         if(found)break;
     }
     if(!found)return false;
-    auto& t=actor->infection;t.teleportUsed=1;++t.teleportSerial;t.teleportLife=life;t.teleportTarget=nearest->id;
+    auto& t=actor->infection;++t.teleportUsed;++t.teleportSerial;t.teleportLife=life;t.teleportTarget=nearest->id;
     t.teleportAt=pvpm.t;t.teleportPos=destination;t.teleportWarn=human;
     const Vec3 facing=human-destination;t.teleportYaw=std::atan2(-facing.x,-facing.z);
     t.nextStrike=std::max(t.nextStrike,pvpm.t+INFECTION_TELEPORT_RECOVERY);

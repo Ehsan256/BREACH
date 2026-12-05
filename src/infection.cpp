@@ -14,9 +14,9 @@ const InfectionClassDef& infectionClassDef(int kind) {
         {"BILEWEAVER",125,1.05f,45,1.f,.36f,.58f,XC_SPITTER},
         {"IRONHIDE",450,.72f,700,1.35f,.55f,.82f,XC_BRUTE},
         {"SCREAMER",140,1.12f,85,.95f,.38f,.64f,XC_SIREN},
-        {"HARPY",125,1.16f,90,.90f,.28f,.56f,XC_HUNTER},
+        {"HARPY",125,1.16f,45,.90f,.28f,.56f,XC_HUNTER},
         {"TELEPORTER",135,1.08f,85,.95f,.36f,.60f,XC_CHOIR},
-        {"KNIGHTMARE",160,1.04f,90,1.f,.38f,.64f,XC_HUNTER}
+        {"KNIGHTMARE",160,1.04f,45,1.f,.38f,.64f,XC_HUNTER}
     };
     return forms[clampInt(kind,0,INFECTION_CLASS_COUNT-1)];
 }
@@ -430,7 +430,7 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
 void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
     const auto& state = snapshot.infection;
     const auto deciseconds = [](float time) { return (int)std::lround(time * 10); };
-    out << " IF 11 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
+    out << " IF 12 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
         << ' ' << state.conversion << ' ' << state.convertedId << ' ' << state.event << ' ' << state.eventSerial
         << ' ' << state.supplySite << ' ' << deciseconds(state.elapsed) << ' ' << deciseconds(state.eventUntil)
         << ' ' << deciseconds(state.revealUntil) << ' ' << (int)state.reveal.x << ' ' << (int)state.reveal.z
@@ -485,7 +485,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
              >> state.conversion >> state.convertedId >> state.event >> state.eventSerial >> state.supplySite
              >> elapsed >> eventUntil >> revealUntil >> x >> z >> firstConversion >> lastSurvivorAt
              >> nextReveal >> state.breakerSite >> breakerUntil >> breakerReady
-             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset) || tag != "IF" || version != 11) return false;
+             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset) || tag != "IF" || version != 12) return false;
     const auto validId = [](int id) { return id == -1 || (id > 0 && id <= 1000000); };
     if (snapshot.pl.size() > 8 || !snapshot.pts.empty() || snapshot.winnerPlayer != -1 ||
         state.phase < INFECTION_WAITING || state.phase > INFECTION_FINISHED ||
@@ -531,7 +531,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
             bottle < 0 || bottle/10.f > snapshot.t+1) return false;
         stats.screamAt=screamAt*.1f;
         stats.kind=forms&7;stats.selected=forms>>3;stats.nextSpit=nextSpit*.1f;stats.spitAt=spitAt*.1f;
-        if(!(in>>stats.teleportUsed>>stats.teleportSerial)||stats.teleportUsed<0||stats.teleportUsed>1||stats.teleportSerial<0||stats.teleportSerial>100000||(stats.teleportUsed&&!stats.teleportSerial))return false;
+        if(!(in>>stats.teleportUsed>>stats.teleportSerial)||stats.teleportUsed<0||stats.teleportUsed>INFECTION_TELEPORT_CHARGES||stats.teleportSerial<0||stats.teleportSerial>100000||(stats.teleportUsed&&!stats.teleportSerial))return false;
         if(stats.teleportSerial>0) {
             int at,yaw;
             if(!(in>>stats.teleportLife>>stats.teleportTarget>>at>>yaw)||stats.teleportLife<1||stats.teleportLife>player.life||
@@ -546,7 +546,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
         if(!(in>>grapple.serial)||grapple.serial<0||grapple.serial>100000)return false;
         if(grapple.serial>0) {
             int at,until,ready,ledge;
-            if(!(in>>grapple.life>>at>>until>>ready>>ledge)||grapple.life<1||grapple.life>player.life||at<0||at>int((snapshot.t+.1f)*10)||until<0||until>at+39||ready<at+49||ready>at+51||ledge<0||ledge>1)return false;
+            if(!(in>>grapple.life>>at>>until>>ready>>ledge)||grapple.life<1||grapple.life>player.life||at<0||at>int((snapshot.t+.1f)*10)||until<0||until>at+int(INFECTION_GRAPPLE_DURATION*10)+1||ready<at+49||ready>at+51||ledge<0||ledge>1)return false;
             grapple.at=at*.1f;grapple.until=until*.1f;grapple.ready=ready*.1f;grapple.ledge=ledge!=0;
             for(auto* v:{&grapple.anchor,&grapple.normal,&grapple.landing}) {
                 int x,y,z;if(!(in>>x>>y>>z)||x< -200000||x>200000||y< -200000||y>200000||z< -200000||z>200000)return false;

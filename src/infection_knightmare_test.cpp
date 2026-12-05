@@ -59,7 +59,7 @@ int runInfectionKnightmareTests(Game&) {
     check("every swept hull step stays outside the tower walls",clear&&apex<15.f);
     check("rope movement never applies automatic melee damage",agree(100));
     check("moving body agrees across host and observer",length(h.pvpm.find(cid)->pos-c.player.pos)<.15f&&length(Vec3(o.net.findById(cid)->rx,o.net.findById(cid)->ry,o.net.findById(cid)->rz)-c.player.pos)<.25f);
-    c.player.yaw=c.player.pitch=0;c.melee();advance(.7f);check("animated roof melee deals ninety damage on all peers",agree(10));
+    c.player.yaw=c.player.pitch=0;c.melee();advance(.7f);check("animated roof melee deals 45 damage on all peers",agree(55));
     advance(1);setup();h.pvpm.find(hid)->health=100;h.pvpSyncVitals(hid);
     pressG(c);drain(450);check("five seconds permits another use without ammo charges",h.pvpm.find(cid)->infection.grapple.serial==2&&c.infectionGrappleActive(cid));
     check("a delayed release cannot cancel a newer rope",!h.infectionFieldAction(cid,epoch,life,'U',0,0,1)&&h.infectionGrappleActive(cid));
@@ -78,8 +78,9 @@ int runInfectionKnightmareTests(Game&) {
     c.player.pitch=1.25f;pressG(c);drain(400);float ceilingApex=0;
     for(int i=0;i<110;++i){advance(.02f);ceilingApex=std::max(ceilingApex,c.player.pos.y);}
     check("ceiling grapples cannot drive the head through solid geometry",ceilingApex<=2.22f);
-    advance(5);tower();setup();place(c,{0,0,30});drain(250);
-    check("surfaces beyond thirty-two metres cannot attach",!h.infectionGrappleAction(cid,epoch,life,0,300));
+    advance(5);emptyLane();place(c,{});drain(250);
+    for(auto* g:{&h,&c,&o}){g->colliders.push_back({{-3,0,-56},{3,30,-52}});g->buildCollisionGrid();}
+    check("surfaces beyond forty-eight metres cannot attach",!h.infectionGrappleAction(cid,epoch,life,0,300));
     auto snapshot=h.pvpm.snapshot();PvpSnapshot decoded;
     check("rope anchor life cooldown and landing round-trip",pvpDecodeState(pvpEncodeState(snapshot).c_str(),decoded)&&decoded.pl[1].infection.grapple.serial==h.pvpm.find(cid)->infection.grapple.serial);
     auto saturated=snapshot;saturated.infection.playersAtStart=8;
@@ -101,7 +102,18 @@ int runInfectionKnightmareTests(Game&) {
     int glow=0,cloth=0;bool finite=true;float deformation=0;
     for(size_t i=0;i<idle.size();++i){glow+=idle[i].uv.x>.75f&&idle[i].uv.y>.90f;cloth+=idle[i].uv.x<.5f&&idle[i].uv.y>.68f;finite&=std::isfinite(length2(swing[i].pos))&&std::isfinite(length2(dead[i].normal));deformation=std::max(deformation,length(idle[i].pos-swing[i].pos));}
     check("real black hood cape eyes and grin retain animated meshes",mesh&&indices.size()>20000&&glow>300&&cloth>900&&finite&&deformation>.05f);
-    check("red glow is nearby-only and fades away by eleven metres",infectionKnightmareGlow(2)==1&&infectionKnightmareGlow(8)>0&&infectionKnightmareGlow(8)<1&&infectionKnightmareGlow(11)==0&&infectionKnightmareGlow(100)==0);
+    check("red face is visible at fifty metres and dark beyond",infectionKnightmareGlow(2)==1&&infectionKnightmareGlow(35)>.35f&&infectionKnightmareGlow(50)>.3f&&infectionKnightmareGlow(50.01f)==0&&infectionKnightmareGlow(100)==0);
+    emptyLane();place(h,{20,0,-20});place(c,{0,40,0});place(o,{22,0,-22});drain(200);
+    const float beforeFall=c.player.health;advance(4.f);
+    check("Knightmare survives a forty-metre fall without any recent grapple",c.player.onGround&&std::fabs(c.player.health-beforeFall)<.01f&&h.pvpm.find(cid)->alive);
+    check("falling produces no splash or landing damage",agree(100));
+    place(h,{});place(c,{0,1.9f,0});c.player.pitch=-1.52f;drain(200);c.melee();
+    for(int i=0;i<35;++i){c.gameTime+=.02f;h.pvpm.t+=.02f;c.updateWeapons(.02f);c.netPushLocal();drain(3);}drain(200);
+    check("Knightmare downward clicked claws deal exactly 45 damage",agree(55));
+    emptyLane();for(auto* g:{&h,&c,&o}){g->colliders.push_back({{-3,0,-16},{3,32,-12}});g->buildCollisionGrid();}
+    place(h,{20,0,-20});place(o,{22,0,-22});place(c,{});c.player.pitch=1.1f;drain(250);
+    pressG(c);advance(4.8f);
+    check("extended grapple reaches and lands on a thirty-two-metre building",c.player.onGround&&c.player.pos.y>31.95f&&c.player.pos.z< -12.35f);
     h.pvpDamage(hid,cid,1000,false,h.player.pos,W_M4);advance(3);check("death ends rope and respawn preserves Knightmare preference",h.pvpm.find(cid)->alive&&h.pvpm.find(cid)->life>life&&h.pvpm.find(cid)->infection.kind==INFECTION_KNIGHTMARE&&!c.infectionGrappleActive(cid));
     check("old-life release cannot alter respawned player",!h.infectionGrappleAction(cid,epoch,life,0,0,true));
     h.infectionPreference=INFECTION_KNIGHTMARE;h.pvpStart(PVP_INFECTION);drain(400);h.pvpm.infectionStarters={cid,oid};advance(10.5f);tower();

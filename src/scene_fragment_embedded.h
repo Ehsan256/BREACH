@@ -93,6 +93,8 @@ uniform float uNormalDist;   // bump mapping only within this distance
 uniform float uDetailDist;   // micro detail only within this distance
 uniform float uSpecular;
 uniform float uRoughness;    // base roughness for untextured props and character material slots
+uniform int uFaceProjection; // blend projected face into matching scalp skin
+uniform int uFaceGlow;     // Knightmare face remains readable within its CPU-bounded range
 uniform int uClothAtlas;    // bottom-left cloth region of the Knightmare atlas
 uniform int uOperatorSurface; // 0 scene, 1 skin, 2 woven fabric, 3 webbing / leather
 uniform float uDetail;
@@ -457,7 +459,7 @@ void main(){
     }
     if(uEmissive > 0.0){
         float efd = camDist * uFogDensity * 0.60;
-        float efog = clamp(1.0 - exp(-efd * efd), 0.0, uFogMax);
+        float efog = uFaceGlow == 1 ? 0.0 : clamp(1.0 - exp(-efd * efd), 0.0, uFogMax);
         frag = vec4(uBaseColor * vColor * (uEmissive * (1.0 - efog)), 1.0);
         return;
     }
@@ -505,6 +507,7 @@ void main(){
         if(uOperatorSurface == 2) tx=vec3(0.50+dot(tx,vec3(.2126,.7152,.0722))*.95);
 #endif
         albedo *= tx;
+        if(uFaceProjection == 1) albedo = uBaseColor * mix(texture(uTex,vec2(.40+.15*uv.x,.06+.18*uv.y)).rgb,tx,smoothstep(0.0,1.0,vColor.r));
 #ifdef F_NORMAL
         if(uDetail > 0.0 && camDist < uDetailDist){
             // micro-detail break-up so large flat faces stop reading as plastic
