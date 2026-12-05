@@ -1,6 +1,6 @@
 # Infection
 
-Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 72). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
+Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 73). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
 
 ## Round rules
 
@@ -26,9 +26,9 @@ Open **Settings → Gameplay → Choose your infected**, or the same button in I
 | Bileweaver | 125 | G throws glowing poison after a 0.22-second wind-up; four-second recharge. |
 | Ironhide | 450 | Slow, durable melee threat; claw damage 700. |
 | Screamer | 140 | G uses one scream per life, revealing humans to all infected for three seconds. |
-| Harpy | 125 | Space launches a high, steerable leap; endless running and an aerial claw landing. |
-| Teleporter | 135 | G teleports behind the nearest human within 15 m, once per life. |
-| Knightmare | 160 | G launches a reusable 32 m grapple; five-second cooldown and 90-damage claws. |
+| Harpy | 125 | High steerable leap, endless running, no fall damage; left-click claws deal 45 damage. |
+| Teleporter | 135 | G teleports behind the nearest human within 5 m, twice per life. |
+| Knightmare | 160 | G launches a reusable 48 m grapple; five-second cooldown, no fall damage and 45-damage claws. |
 
 Tap fire to claw or hold for a lunge. Existing cover, range, cooldown, and poison collision checks still apply. Runner and Ironhide retain their rally howl on G. Bileweaver, Screamer, Teleporter and Knightmare use G for their class abilities instead. Right click listens for all forms; it never launches poison. The covered-entrance choice remains on 1/2 during respawn.
 
@@ -36,11 +36,13 @@ Screamer has long volumetric hair and a torn gown on the existing licensed Siren
 
 Poison retains its swept host collision, damage and four-second cooldown. Its glowing core, moving trail, bubbling pool and at most two nearby visible lights provide readable feedback without adding network particles.
 
-Teleporter uses the existing textured Extraction Choir mesh with a violet tint and its existing movement, claw, hit and death poses. G chooses the nearest living human within 15 metres and searches for a clear landing behind their current facing, starting 3.8 metres away. Walls, low ceilings, occupied positions, deep water and kill volumes reject unsafe destinations without spending the charge. Teleporting deals no damage. The zombie must recover for 1.2 seconds and move into ordinary claw range before striking. Purple smoke surrounds the victim and arrival point, accompanied by a pitched horror recording, positional sting and a **BEHIND YOU** warning. The host owns destination selection; owner acknowledgement prevents delayed movement packets from restoring the old body. Death and respawn restore one charge; a new round clears the cue history.
+Harpy has an independent model with swept cranial quills and ribbed arm membranes instead of Screamer hair and clothing. Harpy and Knightmare take no fall damage, including falls unrelated to an ability. Landing on a human never deals damage. A deliberate left-click melee attack deals 45 damage (45% of a standard 100-health human), with ordinary range, collision and cooldown checks.
 
-Knightmare wears a fitted black hood and long pleated cape on the licensed Thin Zombie rig, retaining all eleven animation clips. The eyes and uneven grin are attached 3D geometry, with a red emissive pass that fades between five and eleven metres. Walls occlude the glow normally. At most two nearby faces cast a subtle red light with an 85 cm radius, much smaller and weaker than a flare; this makes the head easier to notice at close range without revealing the character across the map.
+Teleporter retains the Extraction animation rig and body, with hooked shoulder growths and a separately modeled replacement head: skull, brow, eye sockets, nose, split lips, jaw and ears. The original head triangles are removed. The original generated facial image is projected onto this geometry; the source image and complete prompt are recorded in [teleporter-face-source.json](../assets/extraction/creatures/teleporter-face-source.json). G chooses the nearest living human within 5 metres and searches for a clear landing behind their current facing, starting 3.8 metres away. Walls, low ceilings, occupied positions, deep water and kill volumes reject unsafe destinations without spending the charge. Teleporting deals no damage. The zombie must recover for 1.2 seconds and move into ordinary claw range before striking. Purple smoke surrounds the victim and arrival point, accompanied by a pitched horror recording, positional sting and a **BEHIND YOU** warning. The host owns destination selection; owner acknowledgement prevents delayed movement packets from restoring the old body. Death and respawn restore two charges; a new round clears the cue history.
 
-Aim at a solid wall or ceiling within **32 metres** and press **G**. The host approves the anchor and starts a **five-second cooldown**; there is no ammunition or life-use limit. **WASD** steers the swing, and **G or Space** releases it. A collision-checked winch lifts the character toward the anchor and helps pull over a clear nearby roof edge. Blocked routes release the rope, and destroying an attached roof breaks its tether. The full standing capsule remains subject to walls, ceilings and floors throughout the pull. Grappling causes no automatic damage: use ordinary claws after reaching the human. The HUD shows the cooldown and release controls. Host-approved anchors and timestamps use the existing LAN snapshots and owner movement transport.
+Knightmare wears a fitted black hood and long pleated cape on the licensed Thin Zombie rig, retaining all eleven animation clips. The eyes and uneven grin are attached 3D geometry, with a red emissive pass visible through 50 metres and completely disabled beyond that distance. Distant rendering submits only the face, and a visibility ray prevents walls outside the normal fog draw distance from exposing it. A facing check hides the distant face from behind its hood, and small surface expansion keeps its thin glow from flickering between pixels at range. At most two nearby faces cast a subtle red light with an 85 cm radius, much smaller and weaker than a flare; this makes the head easier to notice at close range without lighting a large area.
+
+Aim at a solid wall or ceiling within **48 metres** and press **G**. The host approves the anchor and starts a **five-second cooldown**; there is no ammunition or life-use limit. **WASD** steers the swing, and **G or Space** releases it. A collision-checked winch lifts the character toward the anchor and helps pull over a clear nearby roof edge. Blocked routes release the rope, and destroying an attached roof breaks its tether. The full standing capsule remains subject to walls, ceilings and floors throughout the pull. Grappling causes no automatic damage: use ordinary claws after reaching the human. The HUD shows the cooldown and release controls. Host-approved anchors and timestamps use the existing LAN snapshots and owner movement transport.
 
 ## Human equipment
 
@@ -49,7 +51,7 @@ Humans have their compatible primary and sidearm, with **unlimited reserve ammun
 **Y** selects between exactly two mode-specific gadgets. **G** (or the rebound grenade-use key) deploys the selected gadget, and **L** (or the rebound throwing-knife key) throws a flare whichever gadget is selected. A counter at the bottom right shows the flares left. Throwing knives are unavailable in this mode.
 
 - **Flare ×3 per round:** a visible, collision-checked throw. Each flare independently illuminates nearby surfaces for fifteen seconds after landing. Ignition audio is positional. At most three nearby flare lights are submitted per view.
-- **Last Light, rechargeable:** three seconds of green, grainy, flickering emergency night vision. It recharges 55 seconds after activation (three seconds active, then 52 seconds charging). The gadget HUD shows READY, ACTIVE or CHARGING, the remaining seconds and a segmented filling charge bar. Limited visibility, no thermal silhouettes, and no sight through walls. Expiry, death, conversion, or round completion disables the active view.
+- **Last Light, rechargeable:** three seconds of green, grainy, flickering emergency night vision. It recharges 30 seconds after activation (three seconds active, then 27 seconds charging). The gadget HUD shows READY, ACTIVE or CHARGING, the remaining seconds and a segmented filling charge bar. Limited visibility, no thermal silhouettes, and no sight through walls. Expiry, death, conversion, or round completion disables the active view.
 
 Flare counts and the night-vision recharge deadline belong to the round, not the spawn/loadout. The host validates the epoch, life, team, charge or cooldown, and request sequence; retries and duplicate packets cannot create extra uses or extend the active view. Both reset at the next round. Normal drones, aircraft, grenades, distraction bottles, and unlimited thermal are unavailable in this mode.
 
@@ -65,7 +67,7 @@ Flare counts and the night-vision recharge deadline belong to the round, not the
 - `--infection-expansion-test`: classes, poison damage, added maps, and packet fragmentation.
 - `--infection-expansion-nettest`: four real loopback UDP peers, packet loss/duplication, class selection, three flares, one vision use, Screamer selection/respawns/G activation/audio cue deduplication/team reveal, damage, and maximum-size fragmented snapshots.
 - `--pvp-nettest`: existing multiplayer lifecycle, Infection conversion, tactics, map rematch, the host respawn choice, and exhausted-horde victory.
-- `tools/capture-infection.ps1`: actual-renderer views `picker`, `nightvision`, `flares`, `survivor`, `infected`, `attack`, `scream`, `poison`, `flight`, `teleport`, `recharge`, `knightmare`, `knightmare-far`, `knightmare-back`, `knightmare-side`, and `grapple`. These scripted visual fixtures are not multiplayer tests.
+- `tools/capture-infection.ps1`: actual-renderer views `picker`, `nightvision`, `flares`, `survivor`, `infected`, `attack`, `scream`, `poison`, `flight`, `teleport`, `recharge`, `knightmare`, `knightmare-far`, `knightmare-back`, `knightmare-side`, `knightmare-50`, `knightmare-55`, `harpy`, `teleporter-face`, `teleporter-side`, and `grapple`. These scripted visual fixtures are not multiplayer tests.
 
 [Creature credits](extraction-mode.md#imported-creature-characters) and [soundtrack credits](../assets/infection/audio/CREDITS.md).
 
@@ -184,3 +186,54 @@ The Knightmare suite drives a host and two clients over real loopback UDP. Actua
 The first run exposed a release timestamp rounding into the future on clients. Explicit releases now serialize a terminal zero, and old release messages carry their rope serial so they cannot cancel a newer activation. The corrected 33-check suite passed twice, including after the model's face geometry was adjusted.
 
 The OpenGL renderer was inspected at 1280x720 for the seven-card picker, nearby face glow in darkness, distant glow cutoff, side and rear cape views, and an active rope attached to a real map wall. The cloth uses a matte material response instead of the skin's flashlight highlight. Renderer captures are scripted fixtures, separate from the native gameplay/network tests. Separate physical LAN PCs and a live human play session were not available. All LAN participants must rebuild for protocol 72 / snapshot IF11.
+
+
+## Infected balance and appearance follow-up
+
+Updated gameplay validation: **674 checks passed, zero failures** across the
+same eleven native suites. The focused suite counts are Teleporter 42, Harpy
+26 and Knightmare 37. The eight regression suite counts remain 31, 30, 28,
+165, 37, 27, 171 and 80 in the order listed above without those three focused
+suites. Reports are saved locally as `headless-infected-polish-first.json`
+and `headless-infected-polish-regressions.json` in `build_melee_review`.
+
+The host/two-client scenarios verify two teleport charges per life, rejection
+outside five metres, recovery and duplicate input handling, and the exact
+30-second night-vision reuse boundary. Both high-mobility classes deal 45 HP
+with a deliberate animated claw strike, including downward swings. Harpy
+landings no longer call any automatic damage path. Its 13.44-metre leap and
+Knightmare's 40-metre fall preserve health. Knightmare reaches the roofs of
+12- and 32-metre test buildings through the ordinary movement/collision
+solver. Tests also cover respawn, new rounds, host-local actions, observers,
+15% packet loss and 25% duplicate packets, and eight-player snapshot limits.
+
+These are real engine and loopback UDP tests on one PC. Separate physical
+LAN computers and a live human play session were not available. Every LAN
+participant must rebuild for protocol **73 / snapshot IF12**. The earlier
+validation sections describe historical versions, not the current balance.
+
+New render assets retain all eleven source movement/attack/death clips:
+`harpy.bwm` has 3,073 vertices and 6,188 triangles; `teleporter.bwm` has 5,807
+vertices and 10,574 triangles. Harpy uses ribbed arm membranes and cranial
+quills instead of Screamer's hair/gown. Teleporter removes the original head
+triangles and supplies a fully modeled skull, eye sockets, nose, lips, jaw
+and ears. Its generated reference is an unmodified texture, not a generated
+3D reconstruction. The head material blends the projected face into a matching
+skin patch around the temples and scalp. The source prompt and provenance
+are in `assets/extraction/creatures/teleporter-face-source.json`; derivative
+asset credits remain in `assets/extraction/creatures/LICENSES.txt`.
+
+
+The final OpenGL build was captured at 1280x720 and inspected in the actual
+game renderer: Harpy on the ground and airborne, the seven-card selector,
+Teleporter front/side/rear, nearby Knightmare, the active rope, and the distant
+face. The 49.9-metre front view contains visible red face pixels; the 55-metre
+view and 49.9-metre rear view contain none in the same gameplay region. The
+crosshair is offset from the face for this check. Close-up eye/grin geometry
+is unchanged by the distance compensation. Captures, engine hashes and the
+pixel check are under `build_melee_review/infection-captures`. These are
+scripted visual fixtures, not screenshots of a human LAN play session.
+
+After the final head-material and distant-glow adjustments, the incremental
+build succeeded and all 42 Teleporter checks passed again. The final report
+is `headless-infected-polish-final.json` in the isolated review build.

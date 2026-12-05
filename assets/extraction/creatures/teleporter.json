@@ -1,0 +1,13 @@
+{
+  "source": "thin.bwm",
+  "source_author": "Rosswet Mobile",
+  "license": "CC-BY-3.0",
+  "source_sha256": "f3db9d29c7d34e29244cd8c06b3488356654e96fc4e314a2b7a9219d9b2b4896",
+  "file": "teleporter.bwm",
+  "sha256": "2e5a3954510d00fbe3a82d4352928b26e0e15b18b4f88800636678cc6d6bc988",
+  "vertices": 5807,
+  "triangles": 10574,
+  "clips": 11,
+  "bytes": 22124396,
+  "changes": "Original head triangles removed; sculpted replacement skull, sockets, nose, lips, jaw and ears with projected original facial texture; hooked shoulder growths."
+}

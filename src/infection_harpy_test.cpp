@@ -43,7 +43,7 @@ int runInfectionHarpyTests(Game&) {
         place(c,{});place(h,human);place(o,{18,0,-18});drain(200);
         for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}
         h.pvpm.find(hid)->health=100;h.pvpSyncVitals(hid);h.pvpm.find(cid)->infection.nextStrike=0;
-        h.infectionFlights.clear();h.infectionFlightUpdate();c.infectionAttackAt=c.meleeTimer=0;drain(100);
+        c.infectionAttackAt=c.meleeTimer=0;drain(100);
     };
     auto agree=[&](float health){for(auto* g:{&h,&c,&o})if(std::fabs(g->pvpm.find(hid)->health-health)>.05f)return false;return true;};
     setup();
@@ -53,20 +53,20 @@ int runInfectionHarpyTests(Game&) {
     for(int a=0;a<INFECTION_CLASS_COUNT;++a)for(int b=0;b<INFECTION_CLASS_COUNT;++b){snap.pl[0].infection.kind=a;snap.pl[0].infection.selected=b;forms&=pvpDecodeState(pvpEncodeState(snap).c_str(),decoded)&&decoded.pl[0].infection.kind==a&&decoded.pl[0].infection.selected==b;}
     check("all current and preferred class pairs round-trip",forms);
     snap.pl[0].infection.kind=7;check("unknown class in a snapshot is rejected",!pvpDecodeState(pvpEncodeState(snap).c_str(),decoded));
-    auto wire=pvpEncodeState(h.pvpm.snapshot());const auto version=wire.find(" IF 11 ");if(version!=std::string::npos)wire.replace(version,7," IF 9 ");
+    auto wire=pvpEncodeState(h.pvpm.snapshot());const auto version=wire.find(" IF 12 ");if(version!=std::string::npos)wire.replace(version,7," IF 9 ");
     check("older infected snapshots cannot silently corrupt the match",!pvpDecodeState(wire.c_str(),decoded));
-    Enemy e;e.creature=XC_HUNTER;e.screamForm=e.flightForm=true;e.alive=true;e.seed=123;
+    Enemy e;e.creature=XC_HUNTER;e.flightForm=true;e.alive=true;e.seed=123;
     std::vector<Vertex> ground,air,attack;std::vector<uint32_t> indices;
     bool asset=extractionSampleImported(e,1,ground,&indices);e.flightPose=1;asset&=extractionSampleImported(e,1,air);e.atkKind=1;e.tele=.75f;asset&=extractionSampleImported(e,1,attack);
     float moved=0;bool finite=true;for(size_t i=0;i<air.size();++i){finite&=std::isfinite(length2(air[i].pos))&&std::isfinite(length2(air[i].normal));if(i<ground.size())moved=std::max(moved,length(air[i].pos-ground[i].pos));}
-    check("real textured long-haired mesh has distinct finite airborne and attack poses",asset&&indices.size()>10000&&finite&&moved>.10f&&air.size()==ground.size()&&attack.size()==air.size());
+    check("distinct ribbed wing mesh has finite airborne and attack poses",asset&&indices.size()>10000&&finite&&moved>.10f&&air.size()==ground.size()&&attack.size()==air.size());
     c.keys[g_set.key[ACT_FORWARD]]=true;advance(1);
     check("forward movement runs automatically without Shift or stamina drain",c.player.sprinting&&c.player.stamina>.99f&&length(Vec3(c.player.vel.x,0,c.player.vel.z))>7);
-    setup();float apex=0;bool repeatedJump=false;
+    setup();const float beforeLeapHealth=c.player.health;float apex=0;bool repeatedJump=false;
     c.keys[g_set.key[ACT_JUMP]]=true;
     for(int i=0;i<185;++i){advance(.02f);apex=std::max(apex,c.player.pos.y);if(i==0)c.keys[g_set.key[ACT_JUMP]]=false;if(i==35){c.keys[g_set.key[ACT_JUMP]]=true;const float before=c.player.vel.y;advance(.02f);repeatedJump=c.player.vel.y<=before+.001f;c.keys[g_set.key[ACT_JUMP]]=false;}}
     logLine("[infection-harpy] leap apex=%.3f landed=%d hp=%.1f",apex,c.player.onGround,c.player.health);
-    check("Space makes a 13 metre leap and lands safely",apex>12.8f&&apex<13.7f&&c.player.onGround&&c.player.health>0);
+    check("Space makes a 13 metre leap and lands safely",apex>12.8f&&apex<13.7f&&c.player.onGround&&std::fabs(c.player.health-beforeLeapHealth)<.01f);
     check("Space in midair cannot stack extra jumps",repeatedJump);
     setup();c.keys[g_set.key[ACT_JUMP]]=true;advance(.02f);c.keys[g_set.key[ACT_JUMP]]=false;c.keys[g_set.key[ACT_RIGHT]]=true;advance(.7f);
     check("air movement can steer toward a target",c.player.pos.x>1&&c.player.pos.y>5);
@@ -75,18 +75,18 @@ int runInfectionHarpyTests(Game&) {
     for(int i=0;i<35;++i){advance(.02f);lowApex=std::max(lowApex,c.player.pos.y);}
     check("high leap still collides with a low ceiling",lowApex<=.61f&&c.player.onGround);c.colliders.resize(1);c.buildCollisionGrid();
     setup({0,0,0});advance(.8f);c.keys[g_set.key[ACT_JUMP]]=true;advance(.02f);c.keys[g_set.key[ACT_JUMP]]=false;advance(3.3f);
-    check("real remote leap lands on a human for exactly 90 damage on every peer",agree(10));advance(.5f);
-    check("standing on the landing site cannot repeat a pounce",agree(10));
+    check("real remote leap lands on a human without automatic damage",agree(100));advance(.5f);
+    check("standing at the landing site cannot damage a human",agree(100));
     setup({1.4f,0,0});c.keys[g_set.key[ACT_JUMP]]=true;advance(.02f);c.keys[g_set.key[ACT_JUMP]]=false;advance(3.3f);
     check("landing nearby is not an area damage attack",agree(100));
     setup({0,0,0});place(c,{0,1.9f,0},-1.52f);drain(200);c.melee();
     for(int i=0;i<35;i++){c.gameTime+=.02f;h.pvpm.t+=.02f;c.updateWeapons(.02f);c.netPushLocal();drain(3);}drain(200);
-    check("downward aimed claws use real airborne capsule contact",agree(10));
+    check("downward aimed claws deal exactly 45 damage on every peer",agree(55));
     setup({0,0,0});place(c,{0,8,0},-1.52f);drain(180);c.melee();
     for(int i=0;i<35;i++){c.gameTime+=.02f;h.pvpm.t+=.02f;c.updateWeapons(.02f);c.netPushLocal();drain(3);}drain(200);
     check("airborne claws cannot hit a human far below",agree(100));
     // Host-owned collision and replay guards, with deliberately invalid client poses.
-    auto raw=[&](Vec3 at){auto* peer=h.net.findById(cid);peer->x=at.x;peer->y=at.y;peer->z=at.z;h.pvpm.find(cid)->pos=at;h.pvpm.t+=.1f;h.infectionFlightUpdate();};
+    auto raw=[&](Vec3 at){auto* peer=h.net.findById(cid);peer->x=at.x;peer->y=at.y;peer->z=at.z;h.pvpm.find(cid)->pos=at;h.pvpm.t+=.1f;};
     setup({0,0,0});raw({0,1,0});raw({0,3,0});
     h.ballisticWorld.clear();MeshBuilder meshes[MAT_COUNT];meshes[MAT_CONCRETE].addBox({0,2.4f,0},{5,.15f,5},{1,1,1});h.buildBallisticWorld(meshes,MAT_COUNT);raw({0,1.7f,0});
     check("host rejects a landing sweep passing through a solid roof",h.pvpm.find(hid)->health==100);h.ballisticWorld.clear();
@@ -94,21 +94,23 @@ int runInfectionHarpyTests(Game&) {
     check("stale movement cannot create delayed pounce damage",h.pvpm.find(hid)->health==100);
     setup({0,0,0});for(auto* g:{&h,&c,&o})g->net.setTestImpairment(.12f,.20f,711+g->net.myId());
     c.keys[g_set.key[ACT_JUMP]]=true;advance(.02f);c.keys[g_set.key[ACT_JUMP]]=false;advance(3.5f);drain(600);
-    check("loss and duplicate packets still produce one synchronized pounce",agree(10));
+    check("loss and duplicate packets cannot turn a landing into damage",agree(100));
     for(auto* g:{&h,&c,&o})g->net.setTestImpairment(0,0);
     setup({0,0,0});h.pvpm.find(hid)->health=70;h.pvpSyncVitals(hid);drain(100);
     c.keys[g_set.key[ACT_JUMP]]=true;advance(.02f);c.keys[g_set.key[ACT_JUMP]]=false;advance(5.7f);
-    check("lethal landing converts and respawns the human on all peers",h.pvpm.find(hid)->team==INFECTION_INFECTED&&c.pvpm.find(hid)->team==INFECTION_INFECTED&&o.pvpm.find(hid)->alive);
+    check("even a weakened human survives a landing without a claw input",h.pvpm.find(hid)->team==INFECTION_SURVIVOR&&agree(70));
+    place(c,{0,0,1.5f});drain(200);c.melee();advance(1.1f);c.melee();advance(3);
+    check("two deliberate 45-damage claws convert a weakened human",h.pvpm.find(hid)->team==INFECTION_INFECTED&&c.pvpm.find(hid)->team==INFECTION_INFECTED&&o.pvpm.find(hid)->alive);
     h.infectionPreference=INFECTION_HARPY;
     h.pvpStart(PVP_INFECTION);drain(450);h.pvpm.infectionStarters={cid,oid};advance(10.5f);emptyLane();
     place(h,{});place(c,{});place(o,{18,0,-18});drain(200);
     for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}
-    h.pvpm.find(cid)->health=100;h.pvpSyncVitals(cid);h.infectionFlights.clear();h.infectionFlightUpdate();
+    h.pvpm.find(cid)->health=100;h.pvpSyncVitals(cid);
     h.keys[g_set.key[ACT_JUMP]]=true;advance(.02f);h.keys[g_set.key[ACT_JUMP]]=false;advance(3.4f);
-    bool hostHit=true;for(auto* g:{&h,&c,&o})hostHit&=std::fabs(g->pvpm.find(cid)->health-10)<.05f;
+    bool hostHit=true;for(auto* g:{&h,&c,&o})hostHit&=std::fabs(g->pvpm.find(cid)->health-100)<.05f;
     logLine("[infection-harpy] host leap form=%d active=%d victim hp=%.1f/%.1f/%.1f",h.pvpm.find(hid)->infection.kind,h.infectionFlying(hid),h.pvpm.find(cid)->health,c.pvpm.find(cid)->health,o.pvpm.find(cid)->health);
-    check("host-local Harpy leap damages a remote human once",h.infectionFlying(hid)&&hostHit);
+    check("host-local Harpy leap leaves a remote human unharmed",h.infectionFlying(hid)&&hostHit);
     h.pvpStart(PVP_INFECTION);drain(400);advance(.1f);
-    check("new round clears airborne impact history",h.infectionFlightEpoch==h.pvpm.epoch&&h.infectionFlights.empty());
+    check("new round cannot retain an automatic landing attack",h.pvpm.infection.phase!=INFECTION_ACTIVE);
     cleanup();logLine("[infection-harpy] summary %d passed %d failed",passed,failed);return failed;
 }

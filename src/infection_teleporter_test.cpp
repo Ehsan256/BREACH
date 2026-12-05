@@ -37,10 +37,10 @@ int runInfectionTeleporterTests(Game&) {
     h.pvpStart(PVP_INFECTION);drain(450);h.pvpm.infectionStarters={hid,oid};advance(10.5f);
     auto emptyLane=[&](){for(auto* g:{&h,&c,&o}){g->colliders.clear();g->ballisticWorld.clear();g->ramps.clear();g->trav.clear();g->enemies.clear();g->colliders.push_back({{-100,-2,-100},{100,0,100}});g->buildCollisionGrid();}};emptyLane();
     auto place=[&](Game& g,Vec3 at,float yaw=0){g.clearGameplayInput();g.player.pos=at;g.player.vel={};g.player.yaw=yaw;g.player.pitch=0;g.player.onGround=at.y==0;g.player.crouched=false;g.player.rootT=g.player.mantleT=g.player.slideT=0;g.netPushLocal();};
-    auto setup=[&](Vec3 human=Vec3(0,0,-8),Vec3 zombie=Vec3()){
+    auto setup=[&](Vec3 human=Vec3(0,0,-4),Vec3 zombie=Vec3()){
         place(c,zombie);place(h,human);place(o,{22,0,-22});drain(230);
         for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}for(auto* g:{&h,&c,&o})g->spawnShield=0;
-        h.pvpm.find(hid)->health=100;h.pvpSyncVitals(hid);auto& t=h.pvpm.find(cid)->infection;t.teleportUsed=0;t.nextStrike=0;
+        h.pvpm.find(hid)->health=100;h.pvpSyncVitals(hid);auto& t=h.pvpm.find(cid)->infection;t.teleportUsed=0;t.teleportAt=h.pvpm.t-2;t.nextStrike=0;
         h.infectionTeleportPending.clear();c.infectionAttackAt=c.meleeTimer=0;h.infectionBroadcastState();drain(200);
     };
     auto healthSame=[&](int id,float hp){for(auto* g:{&h,&c,&o})if(std::fabs(g->pvpm.find(id)->health-hp)>.05f)return false;return true;};
@@ -53,28 +53,36 @@ int runInfectionTeleporterTests(Game&) {
     check("human, stale epoch and stale life cannot teleport",!h.infectionTeleport(hid,epoch,h.pvpm.find(hid)->life)&&!h.infectionTeleport(cid,epoch-1,life)&&!h.infectionTeleport(cid,epoch,life-1));
     pressG(c);drain(650);
     const auto first=h.pvpm.find(cid)->infection;const Vec3 expected=first.teleportPos;
-    check("G teleports behind the nearest human within fifteen metres",first.teleportUsed==1&&first.teleportTarget==hid&&expected.z>h.player.pos.z+3.7f&&length(expected-h.player.pos)<4.0f);
+    check("G teleports behind the nearest human within five metres",first.teleportUsed==1&&first.teleportTarget==hid&&expected.z>h.player.pos.z+3.7f&&length(expected-h.player.pos)<4.0f);
     check("owner host and observer agree on relocated body without respawn",length(c.player.pos-expected)<.03f&&length(h.pvpm.find(cid)->pos-expected)<.03f&&length(Vec3(o.net.findById(cid)->rx,o.net.findById(cid)->ry,o.net.findById(cid)->rz)-expected)<.1f&&actor->life==life&&std::fabs(actor->health-hp)<.01f);
     check("teleport deals no automatic damage",healthSame(hid,100));
     check("owner acknowledgement releases the pinned host body",h.infectionTeleportPoseAllowed(cid)&&h.infectionTeleportPending.empty());
-    check("duplicate G cannot spend a second teleport",!h.infectionTeleport(cid,epoch,life)&&actor->infection.teleportSerial==first.teleportSerial);
+    check("G during recovery cannot spend the second charge",!h.infectionTeleport(cid,epoch,life)&&actor->infection.teleportSerial==first.teleportSerial);
     place(h,expected+Vec3(0,0,-1.8f));drain(160);
     check("arrival recovery rejects even an otherwise valid immediate claw",!h.pvpDamage(cid,hid,85,false,expected,-2)&&!c.infectionCanFight());
-    place(h,{0,0,-8});drain(160);advance(1.25f);c.melee();advance(.65f);
+    place(h,{0,0,-4});drain(160);advance(1.25f);c.melee();advance(.65f);
     check("the initial rear landing is outside melee reach",healthSame(hid,100));
     advance(.4f);place(c,h.player.pos+Vec3(0,0,2));drain(200);c.melee();advance(.65f);
     check("moving closer enables real animated network melee",healthSame(hid,15));
-    setup({0,0,-15.01f});check("outside fifteen metres is rejected without spending a charge",!h.infectionTeleport(cid,epoch,life)&&!actor->infection.teleportUsed);
-    setup({0,0,-15});check("exactly fifteen metres is accepted",h.infectionTeleport(cid,epoch,life));
+    setup();advance(1.3f);pressG(c);drain(400);advance(1.3f);
+    pressG(c);drain(400);bool two=true;for(auto* peer:{&h,&c,&o})two&=peer->pvpm.find(cid)->infection.teleportUsed==2;
+    check("both G charges replicate within one life",two&&actor->life==life);
+    advance(1.3f);check("third teleport is rejected after recovery",!h.infectionTeleport(cid,epoch,life));
+    Enemy form;form.creature=XC_CHOIR;form.teleportForm=true;form.alive=true;
+    std::vector<Vertex> headIdle,headStrike;std::vector<uint32_t> topology;
+    bool sculpt=extractionSampleImported(form,1,headIdle,&topology);form.atkKind=1;form.tele=.75f;sculpt&=extractionSampleImported(form,1,headStrike);
+    check("replacement sculpted head retains animated geometry",sculpt&&headIdle.size()>5000&&topology.size()>25000&&headIdle.size()==headStrike.size());
+    setup({0,0,-5.01f});check("outside five metres is rejected without spending a charge",!h.infectionTeleport(cid,epoch,life)&&!actor->infection.teleportUsed);
+    setup({0,0,-5});check("exactly five metres is accepted",h.infectionTeleport(cid,epoch,life));
     check("host holds the destination until its owner acknowledges",!h.infectionTeleportPoseAllowed(cid));drain(500);
-    setup({0,1.2f,-8});check("a jumping human can still be targeted with a safe grounded destination",h.infectionTeleport(cid,epoch,life)&&std::fabs(actor->infection.teleportPos.y)<.02f);drain(350);
-    setup();h.colliders.push_back({{-7,0,-7.5f},{7,6,0}});h.buildCollisionGrid();
+    setup({0,1.2f,-4});check("a jumping human can still be targeted with a safe grounded destination",h.infectionTeleport(cid,epoch,life)&&std::fabs(actor->infection.teleportPos.y)<.02f);drain(350);
+    setup();h.colliders.push_back({{-7,0,-7.5f},{7,6,3}});h.buildCollisionGrid();
     check("blocked rear space rejects safely and preserves charge",!h.infectionTeleport(cid,epoch,life)&&!actor->infection.teleportUsed);emptyLane();
-    setup();MeshBuilder meshes[MAT_COUNT];meshes[MAT_CONCRETE].addBox({0,2,-6},{14,5,.15f},{1,1,1});h.buildBallisticWorld(meshes,MAT_COUNT);
+    setup();MeshBuilder meshes[MAT_COUNT];meshes[MAT_CONCRETE].addBox({0,2,-2},{14,5,.15f},{1,1,1});h.buildBallisticWorld(meshes,MAT_COUNT);
     check("rendered walls cannot separate the destination from the human",!h.infectionTeleport(cid,epoch,life));emptyLane();
-    setup();h.colliders.push_back({{-7,1.5f,-7.5f},{7,1.7f,0}});h.buildCollisionGrid();
+    setup();h.colliders.push_back({{-7,1.5f,-7.5f},{7,1.7f,3}});h.buildCollisionGrid();
     check("low ceilings reject all unsafe rear candidates",!h.infectionTeleport(cid,epoch,life));emptyLane();
-    setup();h.trav.addSafetyFloor(-7,-7.5f,7,0,.2f);
+    setup();h.trav.addSafetyFloor(-7,-7.5f,7,3,.2f);
     check("kill volumes cannot be selected as a destination",!h.infectionTeleport(cid,epoch,life));emptyLane();
     setup();advance(1.3f);for(auto* g:{&h,&c,&o})g->net.setTestImpairment(.15f,.25f,180+g->net.myId());
     pressG(c);drain(1800);const Vec3 lossDestination=actor->infection.teleportPos;advance(.5f);
@@ -99,19 +107,19 @@ int runInfectionTeleporterTests(Game&) {
     // Recharge uses the host's match clock; no client claim grants a second use.
     auto& vision=h.pvpm.find(hid)->infection;vision.visionUsed=0;vision.visionUntil=vision.gearReady=0;vision.gearRequest=0;
     const float usedAt=h.pvpm.t;
-    check("night vision activates for three seconds",h.infectionUseGear(hid,h.pvpm.find(hid)->life,'N',1)&&h.infectionNightVisionActive()&&std::fabs(infectionVisionCooldown(vision,h.pvpm.t)-55)<.01f);
-    h.pvpm.t=usedAt+3;check("night vision ends after three seconds with fifty-two seconds to recharge",!h.infectionNightVisionActive()&&std::fabs(infectionVisionCooldown(vision,h.pvpm.t)-52)<.01f);
-    h.pvpm.t=usedAt+54.99f;check("early recharge request is rejected",!h.infectionUseGear(hid,h.pvpm.find(hid)->life,'N',2));
-    h.pvpm.t=usedAt+55;check("night vision reactivates at fifty-five seconds",h.infectionUseGear(hid,h.pvpm.find(hid)->life,'N',3)&&std::fabs(vision.visionUntil-h.pvpm.t-3)<.01f);
+    check("night vision activates for three seconds",h.infectionUseGear(hid,h.pvpm.find(hid)->life,'N',1)&&h.infectionNightVisionActive()&&std::fabs(infectionVisionCooldown(vision,h.pvpm.t)-30)<.01f);
+    h.pvpm.t=usedAt+3;check("night vision ends after three seconds with twenty-seven seconds to recharge",!h.infectionNightVisionActive()&&std::fabs(infectionVisionCooldown(vision,h.pvpm.t)-27)<.01f);
+    h.pvpm.t=usedAt+29.99f;check("early recharge request is rejected",!h.infectionUseGear(hid,h.pvpm.find(hid)->life,'N',2));
+    h.pvpm.t=usedAt+30;check("night vision reactivates at thirty seconds",h.infectionUseGear(hid,h.pvpm.find(hid)->life,'N',3)&&std::fabs(vision.visionUntil-h.pvpm.t-3)<.01f);
     check("duplicate activation cannot extend vision",!h.infectionUseGear(hid,h.pvpm.find(hid)->life,'N',3));
     h.infectionBroadcastState();drain(300);
     check("charge deadline is identical on every peer",std::fabs(c.pvpm.find(hid)->infection.visionUntil-vision.visionUntil)<.11f&&std::fabs(o.pvpm.find(hid)->infection.visionUntil-vision.visionUntil)<.11f);
     o.infectionGear=1;pressG(o);drain(400);
     check("remote human G receives host-authorized rechargeable vision",o.infectionNightVisionActive()&&h.pvpm.find(oid)->infection.visionUsed==1);
     check("human can kill the teleported zombie",h.pvpDamage(hid,cid,500,false,h.player.pos,W_M4)&&!h.pvpm.find(cid)->alive);advance(3.f);actor=h.pvpm.find(cid);
-    check("infected respawn restores one teleport with a new life",actor->alive&&actor->life>life&&actor->infection.kind==INFECTION_TELEPORTER&&actor->infection.teleportUsed==0&&h.infectionTeleportPoseAllowed(cid));
+    check("infected respawn restores two teleports with a new life",actor->alive&&actor->life>life&&actor->infection.kind==INFECTION_TELEPORTER&&actor->infection.teleportUsed==0&&h.infectionTeleportPoseAllowed(cid));
     h.infectionPreference=INFECTION_TELEPORTER;h.pvpStart(PVP_INFECTION);drain(450);h.pvpm.infectionStarters={cid,oid};advance(10.5f);emptyLane();
-    place(h,{});place(c,{0,0,-8});place(o,{22,0,-22});drain(230);for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}
+    place(h,{});place(c,{0,0,-4});place(o,{22,0,-22});drain(230);for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}
     const int hostLife=h.pvpm.find(hid)->life;pressG(h);drain(450);
     const auto& teleport=h.pvpm.find(hid)->infection;
     check("host-local G teleports without respawning and replicates to clients",teleport.teleportUsed==1&&h.pvpm.find(hid)->life==hostLife&&length(h.player.pos-teleport.teleportPos)<.03f&&c.pvpm.find(hid)->infection.teleportSerial==teleport.teleportSerial);

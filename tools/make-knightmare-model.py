@@ -65,18 +65,18 @@ def tube(points,radius):
 for side in (-1,1):
     points=[]
     for j in range(13):
-        t=j/12;x=side*(.024+.065*t)
+        t=j/12;x=side*(.025+.073*t)
         points.append([x,1.862+.012*t,-.476+.018*t*t])
     tube(points,.010)
 points=[]
 for j in range(29):
     t=j/28;s=t*2-1
-    points.append([s*.093,1.762+.043*s*s,-.487+.025*s*s])
+    points.append([s*.108,1.762+.043*s*s+.004*np.sin(s*13),-.487+.025*s*s])
 tube(points,.0075)
 # Tiny uneven teeth make the grin jagged without a large bright mouth patch.
 for j in range(11):
-    x=(j-5)*.014;s=x/.093;y=1.762+.043*s*s;z=-.491+.025*s*s
-    a=vertex([x-.004,y,z],2);b=vertex([x+.004,y,z],2);c=vertex([x,y+.012+(j%3)*.003,z-.002],2)
+    x=(j-5)*.014;s=x/.108;y=1.762+.043*s*s;z=-.491+.025*s*s
+    a=vertex([x-.004,y,z],2);b=vertex([x+.004,y,z],2);c=vertex([x,y+.017+(j%3)*.004,z-.002],2)
     tri.extend((a,b,c,c,b,a));normal_tri.extend((a,b,c))
 extra=np.array(extra);groups=np.array(groups);tri=np.array(tri,dtype='<u4')
 all_uv=np.concatenate((uv,np.array(extra_uv))).astype('<f4');all_indices=np.concatenate((indices,tri));new_n=len(all_uv)
