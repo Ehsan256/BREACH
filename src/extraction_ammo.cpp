@@ -4,13 +4,13 @@
 #include <algorithm>
 #include <cmath>
 
-const ExAmmoProfile EX_AMMO[14]={
-    {30,60,120,45,false}, {15,30,60,15,false}, {50,0,100,40,true},
+const ExAmmoProfile EX_AMMO[MODERN_WEAPON_COUNT]={
+    {30,60,120,45,false}, {50,0,100,40,true},
     {3,2,6,2,true}, {0,0,0,0,true}, {6,6,18,6,false}, {1,1,2,1,true},
     {40,60,140,50,false}, {30,45,105,40,false}, {7,14,28,7,false},
     {12,0,30,8,true}, {25,0,60,18,true}, {4,0,8,3,true}, {2,0,4,1,true}
 };
-static_assert(MODERN_WEAPON_COUNT==14,"Update Extraction ammunition tables when the weapon registry changes");
+static_assert(MODERN_WEAPON_COUNT==13,"Update Extraction ammunition tables when the weapon registry changes");
 static float ammoRoll(unsigned& s) { s=s*1664525u+1013904223u; return float(s>>8)/16777216.f; }
 bool exAmmoCompatible(const ExAmmoAccount& a,int weapon) {
     return weapon>=0&&weapon<MODERN_WEAPON_COUNT&&WEAPONS[weapon].kind!=1&&!isRemovedWeapon(weapon)&&
@@ -21,7 +21,7 @@ ExLootRules exAmmoDefaultLootRules() {
     // min/max rounds, total loot budget, then cache / armory / boss / support weights.
     // The initial issue is separate; none of these budgets regenerate with time or kills.
     rules.weapon={{
-        {30,45,360,{{12,8,10,16}}}, {10,15,135,{{9,5,5,12}}},
+        {30,45,360,{{12,8,10,16}}},
         {24,40,120,{{2,8,8,0}}}, {1,2,10,{{3,9,8,0}}}, {0,0,0,{{0,0,0,0}}},
         {3,6,42,{{8,8,8,10}}}, {1,1,4,{{2,9,9,0}}},
         {34,50,420,{{12,8,10,16}}}, {26,40,315,{{11,8,10,15}}},
@@ -110,7 +110,7 @@ ExSupplyDecision exAmmoAssistance(const ExAmmoAccount& a,const ExLootRules& rule
     if(!ordinary(w))w=ordinary(a.primary)?a.primary:W_M4;
     if(!ordinary(w))w=1;
     if(!ordinary(w))return result;
-    constexpr int portions[14]={30,15,0,0,0,4,0,40,30,7,0,0,0,0};
+    constexpr int portions[MODERN_WEAPON_COUNT]={30,0,0,0,4,0,40,30,7,0,0,0,0};
     result.weapon=w;result.amount=std::min(portions[w],EX_AMMO[w].cap-a.total[w]);
     result.urgency=empty?2.f:1.f-power/target;
     return result;
@@ -171,7 +171,7 @@ void exAmmoIssue(ExAmmoAccount& a,int primary,int special) {
     if(EX_AMMO[a.primary].rare)a.total[W_M4]=EX_AMMO[W_M4].loaded+EX_AMMO[W_M4].reserve; // rare primary needs a sustainable fallback
     for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(a.total[w]>0)a.discovered|=1u<<w;
 }
-bool exAmmoReport(ExAmmoAccount& a,int seq,int ack,const std::array<int,14>& totals) {
+bool exAmmoReport(ExAmmoAccount& a,int seq,int ack,const std::array<int,MODERN_WEAPON_COUNT>& totals) {
     if(!a.ready||seq<=a.seq||ack!=a.grant)return false;
     for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(totals[w]<0||totals[w]>a.total[w])return false;
     for(int w=0;w<MODERN_WEAPON_COUNT;w++)a.spent+=a.total[w]-totals[w];
@@ -230,7 +230,7 @@ void Game::extractionAmmoLine(const std::string& line) {
     if(!in||epoch!=ex.epoch||!exReceived)return;
     if(tag=="XG") {
         int id;if(!(in>>id)||id<=exAmmo.ack)return;
-        std::array<int,14> granted{};auto& received=exAmmo.accounts[0].total;
+        std::array<int,MODERN_WEAPON_COUNT> granted{};auto& received=exAmmo.accounts[0].total;
         for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(!(in>>granted[w])||granted[w]<received[w]||granted[w]>4096||
             (granted[w]>0&&(WEAPONS[w].kind==1||(w>=STANDARD_WEAPON_COUNT&&w!=exAmmo.special))))return;
         for(int w=0;w<MODERN_WEAPON_COUNT;w++) {
@@ -244,7 +244,7 @@ void Game::extractionAmmoLine(const std::string& line) {
         received=granted;exAmmo.ack=id;
     } else if(tag=="XS") {
         int grant,seq;if(!(in>>grant>>seq)||grant!=exAmmo.ack)return;
-        std::array<int,14> corrected{};
+        std::array<int,MODERN_WEAPON_COUNT> corrected{};
         for(int& t:corrected)if(!(in>>t)||t<0||t>600)return;
         for(int w=0;w<MODERN_WEAPON_COUNT;w++) {
             int t=std::min(corrected[w],weapons[w].mag+weapons[w].reserve);
@@ -275,7 +275,7 @@ void Game::extractionAmmoUpdate(float dt) {
     exAmmo.emergencyCooldown=std::max(0.f,exAmmo.emergencyCooldown-dt);
     bool authority=!net.active()||net.isHost();
     int local=net.active()?net.myId():1;
-    std::array<int,14> totals{};
+    std::array<int,MODERN_WEAPON_COUNT> totals{};
     for(int w=0;w<MODERN_WEAPON_COUNT;w++)totals[w]=weapons[w].mag+weapons[w].reserve;
     if(!authority) {
         exAmmo.reportT-=dt;
@@ -293,7 +293,7 @@ void Game::extractionAmmoUpdate(float dt) {
     for(auto& ev:net.evModeIn) {
         if(ev.line.rfind("MI A ",0)!=0)continue;
         std::istringstream in(ev.line.substr(5));int epoch,seq,ack,primary,special;
-        std::array<int,14> t{};
+        std::array<int,MODERN_WEAPON_COUNT> t{};
         if(!(in>>epoch>>seq>>ack>>primary>>special)||epoch!=ex.epoch||primary<0||primary>=STANDARD_WEAPON_COUNT||primary==W_KATANA||special<W_SPECTRE||special>=MODERN_WEAPON_COUNT)continue;
         bool valid=true;for(int& n:t)if(!(in>>n))valid=false;
         auto* peer=net.findById(ev.player);

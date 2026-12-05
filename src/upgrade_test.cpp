@@ -87,8 +87,8 @@ int runUpgradeTests(Game& g) {
         bool bad = upgPurchase(z, p2, -1, UK_LEVEL, true).ok || upgPurchase(z, p2, WEAPON_COUNT, UK_LEVEL, true).ok || upgPurchase(z, p2, W_M4, 9, true).ok || upgPurchase(z, p2, W_M4, UK_LEVEL, false).ok;
         report("bad weapon / kind / disallowed mode are refused without spending", !bad && p2 == 999999, "");
         int total = 0; UpgLevels walk; int rich = 1000000;
-        for (int l = 1; l <= UPG_MAX_LEVEL; l++) { total += upgCost(W_G22, l); upgPurchase(walk, rich, W_G22, UK_LEVEL, true); }
-        report("buying all five levels costs exactly the sum of the prices", walk.lvl[W_G22] == 5 && rich == 1000000 - total, "spent %d", 1000000 - rich);
+        for (int l = 1; l <= UPG_MAX_LEVEL; l++) { total += upgCost(W_DEAGLE, l); upgPurchase(walk, rich, W_DEAGLE, UK_LEVEL, true); }
+        report("buying all five levels costs exactly the sum of the prices", walk.lvl[W_DEAGLE] == 5 && rich == 1000000 - total, "spent %d", 1000000 - rich);
         int p3 = 100;
         UpgResult a = upgPurchase(z, p3, -1, UK_AMMO, true), ar = upgPurchase(z, p3, -1, UK_ARMOR, true, true);
         report("ammo / armor are priced, armor refuses at full vest", !a.ok && !ar.ok && p3 == 100, "");
@@ -112,7 +112,7 @@ int runUpgradeTests(Game& g) {
     }
     // ---- host validation (pure)
     {
-        std::map<int, UpgLevels> table; int points = upgCost(W_M4, 1) * 2 + upgCost(W_G22, 1); bool ch, ga, gr;
+        std::map<int, UpgLevels> table; int points = upgCost(W_M4, 1) * 2 + upgCost(W_DEAGLE, 1); bool ch, ga, gr;
         std::string r1 = upgHostRequest(table, 2, "UP B 0 0", points, true, ch, ga, gr);
         bool a = ch && table[2].lvl[W_M4] == 1 && r1.compare(0, 6, "UP R 1") == 0;
         std::string r2 = upgHostRequest(table, 3, "UP B 0 0", points, true, ch, ga, gr);
@@ -185,8 +185,8 @@ int runUpgradeTests(Game& g) {
         bool stay = g_upgLocal.lvl[W_M4] == 1 && g.score == 5;
         g.score = 1000000; for (int i = 0; i < 12; i++) g.upgUpdate(0.016f);
         bool cap = g_upgLocal.lvl[W_M4] == 5;
-        g.curWeapon = W_G22; g.upgUpdate(0.016f);      // levels the weapon that is held
-        bool held = g_upgLocal.lvl[W_G22] == 1 && g_upgLocal.lvl[W_M134] == 0;
+        g.curWeapon = W_DEAGLE; g.upgUpdate(0.016f);      // levels the weapon that is held
+        bool held = g_upgLocal.lvl[W_DEAGLE] == 1 && g_upgLocal.lvl[W_M134] == 0;
         report("auto-upgrade: off does nothing; on levels the held weapon only when points allow, stops at max", off && on && stay && cap && held, "%d%d%d", off && on, stay, cap && held);
         g_set.autoUpgrade = false;
     }

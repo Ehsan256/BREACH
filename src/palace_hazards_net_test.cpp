@@ -71,7 +71,7 @@ int runPalaceHazardNetTests(Game&) {
     check("duplicate and impossible rapid-fire requests cannot damage keg twice",h.palaceHazards.items[keg].health==after&&h.palaceHazards.requests[cid]==accepted);
     c.net.sendThrowable(request(accepted+1,c.throwEpoch-1,c.airLife(cid)),true);
     c.net.sendThrowable(request(accepted+1,c.throwEpoch,c.airLife(cid)-1),true);
-    c.net.sendThrowable(request(accepted+1,c.throwEpoch,c.airLife(cid),W_G22),true);drain(180);
+    c.net.sendThrowable(request(accepted+1,c.throwEpoch,c.airLife(cid),W_DEAGLE),true);drain(180);
     check("stale epoch stale life and false held weapon requests are rejected",h.palaceHazards.items[keg].health==after&&h.palaceHazards.requests[cid]==accepted);
     const std::string forged="WX "+std::to_string(c.throwEpoch)+" "+std::to_string(keg)+" 999";
     check("client and host reject a peer-authored detonation snapshot",!h.palaceRead(cid,forged)&&!c.palaceRead(cid,forged)&&!h.palaceHazards.items[keg].spent);

@@ -1,5 +1,6 @@
 #pragma once
 #include "math.h"
+#include "weapon_roster.h"
 #include <array>
 #include <map>
 #include <string>
@@ -7,14 +8,14 @@
 // All quantities are rounds, never magazines. Rare ammunition has finite event budgets.
 // cap is the total carry ceiling used for grants (loaded + reserve).
 struct ExAmmoProfile { int loaded, reserve, cap, pickup; bool rare; };
-extern const ExAmmoProfile EX_AMMO[14];
+extern const ExAmmoProfile EX_AMMO[MODERN_WEAPON_COUNT];
 enum ExLootContext { EX_LOOT_CACHE, EX_LOOT_ARMORY, EX_LOOT_BOSS, EX_LOOT_SUPPORT, EX_LOOT_CONTEXT_COUNT };
 struct ExLootRule {
     int minimum=0, maximum=0, budget=0;
     std::array<int,EX_LOOT_CONTEXT_COUNT> weight{};
 };
 struct ExLootRules {
-    std::array<ExLootRule,14> weapon{};
+    std::array<ExLootRule,MODERN_WEAPON_COUNT> weapon{};
     std::array<int,EX_LOOT_CONTEXT_COUNT> draws{{3,3,3,1}};
     int emergencyPerPlayer=8, emergencyTeamBase=12, emergencyPerExtraPlayer=2;
     float emergencyCooldown=18, emergencyPickupGrace=8, emergencyDwell=3;
@@ -25,9 +26,9 @@ struct ExAmmoAccount {
     int primary=0, special=10, seq=0, grant=0, spent=0;
     unsigned caches=0, bosses=0;
     unsigned discovered=0, lootBag=0;
-    std::array<int,14> total{};
-    std::array<int,14> granted{}; // finite campaign supply budget; spending never resets it
-    std::array<int,14> emergencyGranted{}; // separate ordinary-only rescue allocations
+    std::array<int,MODERN_WEAPON_COUNT> total{};
+    std::array<int,MODERN_WEAPON_COUNT> granted{}; // finite campaign supply budget; spending never resets it
+    std::array<int,MODERN_WEAPON_COUNT> emergencyGranted{}; // separate ordinary-only rescue allocations
     int emergencyClaims=0;
     float reportAge=0, pickupAge=1000, shortageTime=0;
 };
@@ -53,7 +54,7 @@ struct ExAmmoState {
     std::vector<ExSupply> supplies;
 };
 void exAmmoIssue(ExAmmoAccount& a,int primary,int special);
-bool exAmmoReport(ExAmmoAccount& a,int seq,int ack,const std::array<int,14>& totals);
+bool exAmmoReport(ExAmmoAccount& a,int seq,int ack,const std::array<int,MODERN_WEAPON_COUNT>& totals);
 bool exAmmoNeedy(const ExAmmoAccount& a,int stage,int kills);
 bool exAmmoCompatible(const ExAmmoAccount& a,int weapon);
 ExLootRules exAmmoDefaultLootRules();
