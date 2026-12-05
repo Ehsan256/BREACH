@@ -1,6 +1,6 @@
 # Infection
 
-Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 71). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
+Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 72). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
 
 ## Round rules
 
@@ -18,7 +18,7 @@ Other infected respawn after two seconds. Patient Zero's opening health multipli
 
 ## Choose your infected
 
-Open **Settings → Gameplay → Choose your infected**, or the same button in Infection multiplayer setup. The six cards contain images rendered from the actual textured Extraction meshes, class descriptions, and statistics. Use arrows, 1–6, or click a card, then confirm. The preference is saved and applied to the next infected spawn; it cannot heal or swap a living character. **C no longer changes forms.**
+Open **Settings → Gameplay → Choose your infected**, or the same button in Infection multiplayer setup. The seven cards contain images rendered from the actual textured Extraction meshes, class descriptions, and statistics. Use arrows, 1–7, or click a card, then confirm. The preference is saved and applied to the next infected spawn; it cannot heal or swap a living character. **C no longer changes forms.**
 
 | Form | Standard HP | Role |
 | --- | ---: | --- |
@@ -28,14 +28,19 @@ Open **Settings → Gameplay → Choose your infected**, or the same button in I
 | Screamer | 140 | G uses one scream per life, revealing humans to all infected for three seconds. |
 | Harpy | 125 | Space launches a high, steerable leap; endless running and an aerial claw landing. |
 | Teleporter | 135 | G teleports behind the nearest human within 15 m, once per life. |
+| Knightmare | 160 | G launches a reusable 32 m grapple; five-second cooldown and 90-damage claws. |
 
-Tap fire to claw or hold for a lunge. Existing cover, range, cooldown, and poison collision checks still apply. Runner and Ironhide retain their rally howl on G. Bileweaver, Screamer and Teleporter use G for their class abilities instead. Right click listens for all forms; it never launches poison. The covered-entrance choice remains on 1/2 during respawn.
+Tap fire to claw or hold for a lunge. Existing cover, range, cooldown, and poison collision checks still apply. Runner and Ironhide retain their rally howl on G. Bileweaver, Screamer, Teleporter and Knightmare use G for their class abilities instead. Right click listens for all forms; it never launches poison. The covered-entrance choice remains on 1/2 during respawn.
 
 Screamer has long volumetric hair and a torn gown on the existing licensed Siren rig, including a full scream pose. Her scream plays globally on the voice bus, respecting audio settings. It interrupts the positional zombie vocal channel and holds other growls until the reveal ends. Humans receive an exposure warning; living infected receive live human markers through cover and a temporary north-up radar. Markers disappear on conversion, death or expiry. The host validates class, life, spawn protection and remaining charge. Reliable snapshots carry a monotonic audio cue; duplicate packets cannot repeat it. Charges return on respawn, while the cue history prevents delayed packets from replaying an old scream.
 
 Poison retains its swept host collision, damage and four-second cooldown. Its glowing core, moving trail, bubbling pool and at most two nearby visible lights provide readable feedback without adding network particles.
 
 Teleporter uses the existing textured Extraction Choir mesh with a violet tint and its existing movement, claw, hit and death poses. G chooses the nearest living human within 15 metres and searches for a clear landing behind their current facing, starting 3.8 metres away. Walls, low ceilings, occupied positions, deep water and kill volumes reject unsafe destinations without spending the charge. Teleporting deals no damage. The zombie must recover for 1.2 seconds and move into ordinary claw range before striking. Purple smoke surrounds the victim and arrival point, accompanied by a pitched horror recording, positional sting and a **BEHIND YOU** warning. The host owns destination selection; owner acknowledgement prevents delayed movement packets from restoring the old body. Death and respawn restore one charge; a new round clears the cue history.
+
+Knightmare wears a fitted black hood and long pleated cape on the licensed Thin Zombie rig, retaining all eleven animation clips. The eyes and uneven grin are attached 3D geometry, with a red emissive pass that fades between five and eleven metres. Walls occlude the glow normally. At most two nearby faces cast a subtle red light with an 85 cm radius, much smaller and weaker than a flare; this makes the head easier to notice at close range without revealing the character across the map.
+
+Aim at a solid wall or ceiling within **32 metres** and press **G**. The host approves the anchor and starts a **five-second cooldown**; there is no ammunition or life-use limit. **WASD** steers the swing, and **G or Space** releases it. A collision-checked winch lifts the character toward the anchor and helps pull over a clear nearby roof edge. Blocked routes release the rope, and destroying an attached roof breaks its tether. The full standing capsule remains subject to walls, ceilings and floors throughout the pull. Grappling causes no automatic damage: use ordinary claws after reaching the human. The HUD shows the cooldown and release controls. Host-approved anchors and timestamps use the existing LAN snapshots and owner movement transport.
 
 ## Human equipment
 
@@ -52,6 +57,7 @@ Flare counts and the night-vision recharge deadline belong to the round, not the
 
 ## Validation entry points
 
+- `--infection-knightmare-test`: real three-peer grapple activation, tower climb, melee, steering, obstruction and cooldown checks; model geometry and glow limits.
 - `--infection-teleporter-test`: three real loopback UDP peers, rear placement, range and obstruction checks, melee recovery, charge resets, packet impairment, smoke/audio, snapshot size and night-vision recharge.
 - `--infection-screamer-test`: class/input routing, per-life charges, reveal privacy/expiry, snapshot validation, animated mesh and offline recorded-sound playback.
 - `--infection-loadout-test`: settings, controls, class tuning, consumption limits, collision, vision expiry, reloads, and per-round resets.
@@ -59,7 +65,7 @@ Flare counts and the night-vision recharge deadline belong to the round, not the
 - `--infection-expansion-test`: classes, poison damage, added maps, and packet fragmentation.
 - `--infection-expansion-nettest`: four real loopback UDP peers, packet loss/duplication, class selection, three flares, one vision use, Screamer selection/respawns/G activation/audio cue deduplication/team reveal, damage, and maximum-size fragmented snapshots.
 - `--pvp-nettest`: existing multiplayer lifecycle, Infection conversion, tactics, map rematch, the host respawn choice, and exhausted-horde victory.
-- `tools/capture-infection.ps1`: actual-renderer views `picker`, `nightvision`, `flares`, `survivor`, `infected`, `attack`, `scream`, `poison`, `flight`, `teleport`, and `recharge`. These scripted visual fixtures are not multiplayer tests.
+- `tools/capture-infection.ps1`: actual-renderer views `picker`, `nightvision`, `flares`, `survivor`, `infected`, `attack`, `scream`, `poison`, `flight`, `teleport`, `recharge`, `knightmare`, `knightmare-far`, `knightmare-back`, `knightmare-side`, and `grapple`. These scripted visual fixtures are not multiplayer tests.
 
 [Creature credits](extraction-mode.md#imported-creature-characters) and [soundtrack credits](../assets/infection/audio/CREDITS.md).
 
@@ -154,3 +160,27 @@ Built in isolated `build_melee_review` with `build.ps1 -Out build_melee_review -
 The new Teleporter suite uses a host and two clients over real loopback UDP. It checks the actual G input, destination and health agreement, no automatic damage, recovery, moving closer for animated melee, range boundaries, jumping targets, walls, ceilings, hazards, charge restoration on respawn and new rounds, plus 15% packet loss and 25% duplication. An eight-player state with teleport history and all flares fits the packet budget and reassembles out of order. Night vision tests verify the three-second duration, 55-second reuse boundary, duplicate rejection and replicated deadlines. Offline audio rendering verifies that the packaged horror cue is audible without clipping.
 
 After smoothing the shared smoke sprite edges and varying teleport smoke rotation, the final build and all 39 Teleporter checks passed again. The actual OpenGL renderer was captured at 1280x720 and inspected for the six-card picker, purple smoke and rear warning, and the recharge countdown and filling bar. These are scripted renderer fixtures; multiplayer testing used peers on this PC, not separate physical PCs. All LAN participants need protocol 71 builds.
+
+## Knightmare validation
+
+Built the 445-file project in isolated `build_melee_review` with the normal dev profile and `-SkipOptionalMaps`. The playable `build` folder was not changed. Eleven targeted native suites passed, with **666 checks and zero failures**:
+
+| Native suite | Passing checks |
+| --- | ---: |
+| infection-knightmare-test | 33 |
+| infection-teleporter-test | 39 |
+| infection-loadout-test | 31 |
+| infection-screamer-test | 30 |
+| infection-harpy-test | 25 |
+| melee-regression-test | 28 |
+| infection-test | 165 |
+| infection-expansion-test | 37 |
+| infection-expansion-nettest | 27 |
+| pvp-nettest | 171 |
+| nettest | 80 |
+
+The Knightmare suite drives a host and two clients over real loopback UDP. Actual owner movement climbs a 12-metre tower and lands on its roof; every movement step checks the standing capsule against the tower. A subsequent animated claw strike removes 90 health on all peers. Further checks cover lateral steering, Space/G release, five-second reuse, stale releases, ceiling clearance, destroyed anchors, range, death/respawn, new rounds, and 15% packet loss with 25% duplication. Eight-player snapshots containing grapple history, teleport history and all flares fit the existing packet budget and reassemble out of order.
+
+The first run exposed a release timestamp rounding into the future on clients. Explicit releases now serialize a terminal zero, and old release messages carry their rope serial so they cannot cancel a newer activation. The corrected 33-check suite passed twice, including after the model's face geometry was adjusted.
+
+The OpenGL renderer was inspected at 1280x720 for the seven-card picker, nearby face glow in darkness, distant glow cutoff, side and rear cape views, and an active rope attached to a real map wall. The cloth uses a matte material response instead of the skin's flashlight highlight. Renderer captures are scripted fixtures, separate from the native gameplay/network tests. Separate physical LAN PCs and a live human play session were not available. All LAN participants must rebuild for protocol 72 / snapshot IF11.

@@ -1,0 +1,14 @@
+{
+  "source": "thin.bwm",
+  "source_sha256": "f3db9d29c7d34e29244cd8c06b3488356654e96fc4e314a2b7a9219d9b2b4896",
+  "source_author": "Rosswet Mobile",
+  "license": "CC-BY-3.0",
+  "file": "knightmare.bwm",
+  "sha256": "7774656cec009380145122a14a32c1fd60cd87869bc4cd2124e18932d5f8c12e",
+  "vertices": 3333,
+  "triangles": 7698,
+  "clips": 11,
+  "bytes": 12718372,
+  "texture": "textures/knightmare_albedo.png",
+  "changes": "Fitted black hood, animated pleated cape, head-attached geometric red eyes and jagged grin; retained source animations. Original cloth atlas extension."
+}

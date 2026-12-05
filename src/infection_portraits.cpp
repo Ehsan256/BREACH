@@ -16,12 +16,12 @@ void main(){gl_Position=uVP*uModel*vec4(aPos,1);normal=mat3(uModel)*aNormal;uv=a
 )";
     static const char* fs=R"(#version 330 core
 in vec3 normal,color;in vec2 uv;
-uniform sampler2D uTex;uniform vec3 uBaseColor;uniform int uUseTex;
+uniform sampler2D uTex;uniform vec3 uBaseColor;uniform int uUseTex;uniform float uEmissive;
 out vec4 frag;
 void main(){vec3 n=normalize(normal);vec3 albedo=uBaseColor*color*(uUseTex!=0?texture(uTex,uv).rgb:vec3(1));
 float key=max(0,dot(n,normalize(vec3(-.55,.65,.7))));
 float rim=pow(max(0,dot(n,normalize(vec3(.7,.25,-.7)))),2);
-vec3 lit=albedo*(.34+key*.95)+vec3(.12,.30,.27)*rim;
+vec3 lit=albedo*(.34+key*.95)+vec3(.12,.30,.27)*rim+albedo*uEmissive;
 frag=vec4(pow(clamp(lit,0.,1.),vec3(1./2.2)),1);}
 )";
     Shader shader;std::string error;
@@ -45,6 +45,7 @@ frag=vec4(pow(clamp(lit,0.,1.),vec3(1./2.2)),1);}
         shader.use();shader.set1i("uTex",0);
         shader.setMat4("uVP",Mat4::perspective(deg2rad(35.f),.75f,.05f,20.f)*Mat4::lookAt({0,1.25f,3.7f},{0,1.05f,0},{0,1,0}));
         Enemy e;e.netId=-9000-kind;e.creature=kind==INFECTION_RUNNER?XC_HUNTER:infectionClassDef(kind).creature;
+        e.knightmareForm=kind==INFECTION_KNIGHTMARE;
         e.teleportForm=kind==INFECTION_TELEPORTER;
         e.flightForm=kind==INFECTION_HARPY;e.flightPose=e.flightForm?.65f:0;
         e.screamForm=kind==INFECTION_SCREAMER||e.flightForm;

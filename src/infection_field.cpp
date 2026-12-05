@@ -30,6 +30,8 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
     if (!p || !peer || !p->connected || p->life != life) return false;
     if (action=='S') return infectionScream(id,epoch,life);
     if (action=='T') return infectionTeleport(id,epoch,life);
+    if (action=='U'&&c!=p->infection.grapple.serial) return false;
+    if (action=='K'||action=='U') return infectionGrappleAction(id,epoch,life,a,b,action=='U');
     if (action=='F' || action=='N') return infectionUseGear(id,life,action,a);
     if (action=='D') return false; // Human equipment is exclusively flares and emergency vision.
     if (action!='B' && action!='D' && action!='F' && action!='H')
@@ -49,7 +51,7 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
             (ally.id == id || (length2(ally.pos-feet) < 25 && lineOfSight(feet+Vec3(0,1,0),ally.pos+Vec3(0,1,0))))) ++ally.infection.ammoGrants;
         pvpm.infectionAward(*p,30);
     } else if (action == 'H') {
-        if(p->infection.kind==INFECTION_SPITTER || p->infection.kind==INFECTION_SCREAMER || p->infection.kind==INFECTION_TELEPORTER)return false;
+        if(p->infection.kind==INFECTION_SPITTER || p->infection.kind==INFECTION_SCREAMER || p->infection.kind==INFECTION_TELEPORTER || p->infection.kind==INFECTION_KNIGHTMARE)return false;
         auto& field = p->infection;
         if (field.device == INFECTION_DEVICE_FLARE && pvpm.t < field.deviceUntil) return false;
         if (field.device == INFECTION_DEVICE_HOWL && pvpm.t < field.deviceUntil + config.howlCooldown-config.howlDuration) return false;
@@ -72,6 +74,7 @@ void Game::infectionFieldInput() {
     char action = 0;
     if (infected) {
         if (actPressed(ACT_GRENADE) && !msUi.open && meleeTimer<=0) {
+            if(local->infection.kind==INFECTION_KNIGHTMARE){infectionGrappleInput(infectionGrappleActive(local->id));return;}
             if(local->infection.kind==INFECTION_TELEPORTER)action='T';
             else if(local->infection.kind==INFECTION_SCREAMER)action='S';
             else if(local->infection.kind!=INFECTION_SPITTER)action='H';

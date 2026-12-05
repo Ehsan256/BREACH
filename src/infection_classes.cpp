@@ -60,6 +60,7 @@ void Game::infectionClassUpdate(float dt){
         }
     }
     infectionTeleportUpdate();
+    infectionGrappleUpdate();
     if(!net.isHost())return;
     for(auto it=net.evModeIn.begin();it!=net.evModeIn.end();){
         const bool form=it->line.rfind("MI IC ",0)==0,spit=it->line.rfind("MI IS ",0)==0;

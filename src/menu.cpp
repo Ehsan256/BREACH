@@ -78,11 +78,12 @@ static Texture& operatorTexture() {
     return tex;
 }
 struct OperatorLayout {
-    float x, y, w, h, gap; int count;
-    OperatorLayout(float W, float H, int n=SKIN_COUNT) : x(W*.04f), y(H*.21f), w((W*.92f-W*.0133333f*(n-1))/n), h(H*.53f), gap(W*.0133333f), count(n) {}
+    float x, y, w, h, gap,rowGap; int count,columns;
+    OperatorLayout(float W, float H, int n=SKIN_COUNT) : x(W*.04f), y(H*.21f), w((W*.92f-W*.0133333f*((n>6?4:n)-1))/(n>6?4:n)), h(H*(n>6?.25f:.53f)), gap(W*.0133333f),rowGap(H*.02f),count(n),columns(n>6?4:n) {}
+    float left(int i) const {return x+(i%columns)*(w+gap);}
+    float top(int i) const {return y+(i/columns)*(h+rowGap);}
     int hit(float mx, float my) const {
-        if (my < y || my > y+h) return -1;
-        for(int i=0;i<count;i++) if(mx >= x+i*(w+gap) && mx < x+i*(w+gap)+w) return i;
+        for(int i=0;i<count;i++)if(mx>=left(i)&&mx<left(i)+w&&my>=top(i)&&my<top(i)+h)return i;
         return -1;
     }
 };
@@ -850,6 +851,11 @@ void Game::menuFrame(float dt, bool pauseCtx) {
         OperatorLayout cards(W,H,count);
         if (pressed[VK_LEFT] || pressed['A']) mu.operatorChoice = (mu.operatorChoice + count - 1) % count;
         if (pressed[VK_RIGHT] || pressed['D']) mu.operatorChoice = (mu.operatorChoice + 1) % count;
+        if(count>cards.columns&&(pressed[VK_UP]||pressed[VK_DOWN])) {
+            const int rows=(count+cards.columns-1)/cards.columns;
+            const int row=(mu.operatorChoice/cards.columns+(pressed[VK_UP]?-1:1)+rows)%rows;
+            mu.operatorChoice=std::min(count-1,row*cards.columns+mu.operatorChoice%cards.columns);
+        }
         for(int i=0;i<count;i++) if(pressed['1'+i]) mu.operatorChoice=i;
         int hit = cards.hit(mu.mx,mu.my);
         if (pressed[VK_LBUTTON] && hit >= 0) { mu.operatorChoice=hit; snd(SND_UI_CLICK,.5f); }
@@ -1101,7 +1107,7 @@ void Game::menuDraw(bool pauseCtx) {
         const float left[] = {20,401,779,1156}, right[] = {382,760,1137,1515};
         const char* details[] = {"SIGNATURE: SPECTRE .300", "SIGNATURE: BASTION 7.62", "SIGNATURE: THUNDER-12", "SIGNATURE: SANDSTORM .50"};
         for(int i=0;i<count;i++) {
-            float x=cards.x+i*(cards.w+cards.gap), y=cards.y;
+            float x=cards.left(i), y=cards.top(i);
             bool on=i==mu.operatorChoice;
             Vec4 line=on?Vec4(.25f,.78f,1,1):Vec4(.20f,.26f,.30f,1);
             hud.rect(x-3,y-3,cards.w+6,cards.h+6,line);
@@ -1119,15 +1125,15 @@ void Game::menuDraw(bool pauseCtx) {
             const char* name=inf?infectionClassDef(i).name:skinName(i);
             float scale=std::min(.62f, cards.w/(fontSmall.measure(name,1)+20));
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.69f:.81f),scale,Vec4(.94f,.96f,1,1),name);
-            const char* stats[]={"100 HP / FASTEST / ENDLESS STAMINA","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 1 PER LIFE","125 HP / SKY LEAP / ENDLESS RUN","135 HP / TELEPORT 15m / 1 PER LIFE"};
-            const char* tactics[]={"Sprint, flank and lunge into close combat.","G spits glowing poison. Deny escape routes.","Absorb fire and land devastating melee hits.","G screams. Reveal all humans for 3 seconds.","Space leaps high. Land on humans to strike.","G appears behind a human. Move in to strike."};
+            const char* stats[]={"100 HP / FASTEST / ENDLESS STAMINA","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 1 PER LIFE","125 HP / SKY LEAP / ENDLESS RUN","135 HP / TELEPORT 15m / 1 PER LIFE","160 HP / ROPE 32m / 5s RECHARGE"};
+            const char* tactics[]={"Sprint, flank and lunge into close combat.","G spits glowing poison. Deny escape routes.","Absorb fire and land devastating melee hits.","G screams. Reveal all humans for 3 seconds.","Space leaps high. Land on humans to strike.","G appears behind a human. Move in to strike.","G grapples high walls. Steer with WASD."};
             const char* detail=inf?stats[i]:details[i];
             float ds=std::min(.34f,cards.w/(fontSmall.measure(detail,1)+16));
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.81f:.91f),ds,Vec4(.58f,.71f,.78f,1),detail);
             if(inf)hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*.91f,std::min(.30f,cards.w/(fontSmall.measure(tactics[i],1)+16)),Vec4(.68f,.78f,.77f,1),tactics[i]);
             if(on) hud.rect(x,y+cards.h-3,cards.w,3,line);
         }
-        hud.centered(fontSmall,W*.5f,H*.78f,.42f,Vec4(.64f,.74f,.80f,1),inf?"ARROWS OR 1-6 TO CHOOSE / ENTER TO CONFIRM / APPLIES NEXT SPAWN":"ARROWS OR 1-4 TO CHOOSE / ENTER TO CONFIRM / " + keyName(g_set.key[ACT_SIGNATURE]) + " EQUIPS YOUR SIGNATURE IN GAME");
+        hud.centered(fontSmall,W*.5f,H*.78f,.42f,Vec4(.64f,.74f,.80f,1),inf?"ARROWS OR 1-7 TO CHOOSE / ENTER TO CONFIRM / APPLIES NEXT SPAWN":"ARROWS OR 1-4 TO CHOOSE / ENTER TO CONFIRM / " + keyName(g_set.key[ACT_SIGNATURE]) + " EQUIPS YOUR SIGNATURE IN GAME");
         hud.rect(W*.20f,H*.84f,W*.27f,H*.07f,Vec4(.10f,.14f,.18f,1));
         hud.rect(W*.53f,H*.84f,W*.27f,H*.07f,Vec4(.08f,.33f,.45f,1));
         hud.centered(fontSmall,W*.335f,H*.857f,.52f,Vec4(.8f,.86f,.90f,1),"ESC  /  BACK");
