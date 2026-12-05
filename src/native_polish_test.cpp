@@ -83,8 +83,8 @@ int runNativePolishTests(Game& g) {
             g.mapIndex=pvpMap;g.gameMode=mode;g.hostilesEnabled=true;g.deploy();
             bool expected=mode==MODE_DEATHMATCH?g.pvpm.active:(g.gameMode==mode&&!g.pvpm.active);
             char name[150];snprintf(name,sizeof name,"deploying %s on a PvP-capable map preserves the selected rules",MODE_NAMES[mode]);check(expected,name);
-            if(mode==MODE_PRACTICE){g.weapons[0].mag=1;g.weapons[0].reserve=0;g.updateWeapons(0);check(g.weapons[0].mag==1&&g.weapons[0].reserve==upgMaxReserve(0),"Practice restores reserve ammo while preserving magazine/reload training");}
-            if(mode==MODE_DEATHMATCH){g.weapons[0].reserve=0;g.updateWeapons(0);check(g.weapons[0].reserve==0,"competitive matches keep finite ammunition despite internal Practice state");}
+            if(mode==MODE_PRACTICE){g.weapons[W_M4].mag=1;g.weapons[W_M4].reserve=0;g.updateWeapons(0);check(g.weapons[W_M4].mag==1&&g.weapons[W_M4].reserve==upgMaxReserve(W_M4),"Practice restores reserve ammo while preserving magazine/reload training");}
+            if(mode==MODE_DEATHMATCH){g.weapons[W_M4].reserve=0;g.updateWeapons(0);check(g.weapons[W_M4].reserve==0,"competitive matches keep finite ammunition despite internal Practice state");}
         }
     }
     g.pvpStop();g.gameMode=MODE_SURVIVAL;g.hostilesEnabled=true;g.wave=1;g.toSpawn=0;g.bossPending=false;g.enemies.clear();g.waveClear=false;
@@ -92,7 +92,7 @@ int runNativePolishTests(Game& g) {
     g.updateWaves(.01f);bool resupply=true;
     for(int w=0;w<WEAPON_COUNT;w++)if(WEAPONS[w].startReserve>=4&&upgMaxReserve(w)>0&&g.weapons[w].reserve<=0)resupply=false;
     check(resupply,"Survival intermission resupplies all ammunition-based weapon families");
-    int reserve=g.weapons[0].reserve;g.updateWaves(.01f);check(g.weapons[0].reserve==reserve,"wave-clear ammunition is awarded once, not every tick");
+    int reserve=g.weapons[W_M4].reserve;g.updateWaves(.01f);check(g.weapons[W_M4].reserve==reserve,"wave-clear ammunition is awarded once, not every tick");
 
     {
         LevelMeshAudit audit;g_levelMeshAudit=&audit;

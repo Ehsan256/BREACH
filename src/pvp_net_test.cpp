@@ -23,7 +23,7 @@ int runPvpNetTests(Game&) {
     if(!map){cleanup();return failed;}
     for(Game* g:{&h,&c,&a}) {
         g->mapIndex=map->id;g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();
-        g->state=ST_PLAY;g->hostilesEnabled=false;g->demo=false;g->curWeapon=0;
+        g->state=ST_PLAY;g->hostilesEnabled=false;g->demo=false;g->curWeapon=W_M4;
         g->clearGameplayInput();g->player.armor=0;
     }
     constexpr int port=25971;
@@ -40,7 +40,7 @@ int runPvpNetTests(Game&) {
         c.player.crouched=true;c.aiming=true;c.hfx.stats.shotsFired=wi+1;
         auto& weapon=c.weapons[wi];weapon.optic=OPT_REDDOT;weapon.suppressor=weaponCanSuppress(wi);weapon.grip=weaponCanGrip(wi);
         weapon.configuration=armory::fromLegacy(wi,weapon.optic,weapon.suppressor,weapon.grip,6);weapon.armoryConfigured=true;
-        if(wi!=4)reloadDebugFreeze(weapon,wi,true,.55f);
+        if(wi!=W_KATANA)reloadDebugFreeze(weapon,wi,true,.55f);
         c.netPushLocal();handshake(140);
         const auto* received=h.net.findById(cid);const auto* relayed=a.net.findById(cid);
         const auto* sent=c.net.findById(cid);
@@ -50,8 +50,8 @@ int runPvpNetTests(Game&) {
             relayed->presentation.flags==sent->presentation.flags&&relayed->attach==sent->attach);
         reloadCancel(weapon);
     }
-    g_set=savedSettings;c.curWeapon=0;c.player.crouched=false;c.aiming=false;c.hfx.stats.shotsFired=0;
-    c.weapons[0].suppressor=c.weapons[0].grip=false;c.weapons[0].optic=-1;c.weapons[0].armoryConfigured=false;c.netPushLocal();
+    g_set=savedSettings;c.curWeapon=W_M4;c.player.crouched=false;c.aiming=false;c.hfx.stats.shotsFired=0;
+    c.weapons[W_M4].suppressor=c.weapons[W_M4].grip=false;c.weapons[W_M4].optic=-1;c.weapons[W_M4].armoryConfigured=false;c.netPushLocal();
     h.playerName="PVP_HOST";c.playerName="PVP_CLIENT";a.playerName="PVP_ALLY";
     Game& friendlyShooter=h.net.myTeam()==a.net.myTeam()?h:c;
     check("real roster supplies an enemy pair and a same-team pair",h.net.myTeam()!=c.net.myTeam()&&friendlyShooter.net.myTeam()==a.net.myTeam());
@@ -108,7 +108,7 @@ int runPvpNetTests(Game&) {
         for(Game* g:{&h,&c,&a}){g->player.pitch=0;g->player.vel={};g->clearGameplayInput();g->netPushLocal();}
         drain(250);
     };
-    auto rifleHits=[](Game& shooter,int target,int count,bool head=false){for(int shot=0;shot<count;++shot)shooter.net.hitPlayer(target,20,head,false,0);};
+    auto rifleHits=[](Game& shooter,int target,int count,bool head=false){for(int shot=0;shot<count;++shot)shooter.net.hitPlayer(target,20,head,false,W_M4);};
     lineUp();
     check("real update preserves distinct in-bounds firing positions",length(h.player.pos-c.player.pos)>4.5f&&length(h.player.pos-a.player.pos)>4.5f);
     int initialKills=h.pvpm.find(hid)?h.pvpm.find(hid)->kills:0;
@@ -337,7 +337,7 @@ int runPvpNetTests(Game&) {
     drain(500);advance(5.2f);lineUp();
     friendlyShooter.player.yaw=std::atan2(friendlyShooter.player.pos.x-a.player.pos.x,friendlyShooter.player.pos.z-a.player.pos.z);
     friendlyShooter.player.pitch=0;friendlyShooter.aiming=true;friendlyShooter.adsT=1;
-    friendlyShooter.curWeapon=0;friendlyShooter.weapons[0].mag=WEAPONS[0].magSize;friendlyShooter.weapons[0].cooldown=0;friendlyShooter.weapons[0].switchTimer=0;
+    friendlyShooter.curWeapon=W_M4;friendlyShooter.weapons[W_M4].mag=WEAPONS[W_M4].magSize;friendlyShooter.weapons[W_M4].cooldown=0;friendlyShooter.weapons[W_M4].switchTimer=0;
     friendlyShooter.netPushLocal();drain(160);float allyHealth=a.player.health;
     friendlyShooter.tryFire();drain(180);
     check("actual firearm raycast can hit a same-team human in free-for-all",a.player.health<allyHealth&&a.player.health>0);
@@ -345,9 +345,9 @@ int runPvpNetTests(Game&) {
     // A formerly overlapping torso box swallowed ordinary face-height shots.
     lineUp();
     auto aimedRound=[&](float targetHeight) {
-        h.curWeapon=0;h.aiming=true;h.adsT=1;h.player.recoilPitch=h.player.recoilYaw=0;h.player.shake=0;h.bloom=0;
-        h.weapons[0].armoryConfigured=false;h.weapons[0].mag=WEAPONS[0].magSize;
-        h.weapons[0].cooldown=h.weapons[0].switchTimer=0;
+        h.curWeapon=W_M4;h.aiming=true;h.adsT=1;h.player.recoilPitch=h.player.recoilYaw=0;h.player.shake=0;h.bloom=0;
+        h.weapons[W_M4].armoryConfigured=false;h.weapons[W_M4].mag=WEAPONS[W_M4].magSize;
+        h.weapons[W_M4].cooldown=h.weapons[W_M4].switchTimer=0;
         h.hfx.hmT=0;h.hfx.hmKill=h.hfx.hmHead=false;
         const Vec3 aim=normalize(c.player.pos+Vec3(0,targetHeight,0)-h.cameraPos());
         h.player.yaw=std::atan2(-aim.x,-aim.z);h.player.pitch=std::asin(clampf(aim.y,-1,1));
@@ -357,11 +357,11 @@ int runPvpNetTests(Game&) {
         h.aiming=true;h.adsT=1;h.player.recoilPitch=h.player.recoilYaw=0;h.player.shake=0;h.bloom=0;
         const Vec3 freshAim=normalize(c.player.pos+Vec3(0,targetHeight,0)-h.cameraPos());
         h.player.yaw=std::atan2(-freshAim.x,-freshAim.z);h.player.pitch=std::asin(clampf(freshAim.y,-1,1));
-        const int beforeMagazine=h.weapons[0].mag;
+        const int beforeMagazine=h.weapons[W_M4].mag;
         const Vec3 origin=h.cameraPos(),direction=h.cameraForward(false);
         float obstruction=0;Vec3 normal;const bool wall=h.rayWorld(origin,direction,5.5f,obstruction,normal);
         h.tryFire();drain(150);
-        logLine("[pvpnettest] aimed round height=%.2f mag=%d->%d pitch=%.4f time=%.3f wall=%d distance=%.2f hostHealth=%.2f target=%.2f,%.2f,%.2f",targetHeight,beforeMagazine,h.weapons[0].mag,std::asin(direction.y),h.gameTime,wall?1:0,obstruction,h.pvpm.find(cid)->health,c.player.pos.x,c.player.pos.y,c.player.pos.z);
+        logLine("[pvpnettest] aimed round height=%.2f mag=%d->%d pitch=%.4f time=%.3f wall=%d distance=%.2f hostHealth=%.2f target=%.2f,%.2f,%.2f",targetHeight,beforeMagazine,h.weapons[W_M4].mag,std::asin(direction.y),h.gameTime,wall?1:0,obstruction,h.pvpm.find(cid)->health,c.player.pos.x,c.player.pos.y,c.player.pos.z);
     };
     float beforeBody=c.player.health;aimedRound(1.15f);float bodyLoss=beforeBody-c.player.health;
     check("actual chest-height round remains a body hit",bodyLoss>0&&!h.hfx.hmHead&&c.state==ST_PLAY);
@@ -373,7 +373,7 @@ int runPvpNetTests(Game&) {
     h.inputKey(VK_ESCAPE,true,false);
     h.matchModalOpen(false);
     h.msUi.tab=3;
-    const bool hostKilled=h.pvpDamage(cid,hid,1000,false,c.player.pos,0);
+    const bool hostKilled=h.pvpDamage(cid,hid,1000,false,c.player.pos,W_M4);
     check("host death preserves the selected Match Settings page",
           hostKilled&&h.state==ST_DEAD&&h.matchModalVisible()&&h.msUi.tab==3);
     h.matchModalClose();
@@ -544,7 +544,7 @@ int runPvpNetTests(Game&) {
                 howl->infection.device==INFECTION_DEVICE_HOWL && howl->infection.deviceUntil>d.pvpm.t);
             const auto* target = h.pvpm.find(victimId);
             check("host rejects firearm damage from the Infected team", target &&
-                  !h.pvpDamage(zero, victimId, 30, false, hunter->player.pos, 0));
+                  !h.pvpDamage(zero, victimId, 30, false, hunter->player.pos, W_M4));
             const int oldLife = victim->pvpAppliedLife;
             victim->flashOn = true;
             victim->flashLevel = 1;
@@ -593,7 +593,7 @@ int runPvpNetTests(Game&) {
                 if (auto* lastHunter = h.pvpm.find(finalInfected)) {
                     lastHunter->infection.respawnsUsed = h.pvpm.infection.respawnLimit;
                     lastHunter->protectUntil = 0;
-                    h.pvpDamage(marksman,finalInfected,1000,false,lastHunter->pos,0);
+                    h.pvpDamage(marksman,finalInfected,1000,false,lastHunter->pos,W_M4);
                 }
             }
             infectionStep(.02f,40);

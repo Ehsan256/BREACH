@@ -133,7 +133,7 @@ void Game::christmasReconcile(){
         grenadesList.clear();pvpSpawnResend.clear();rpgs.shotRate.clear();
         for(auto& w:weapons){w=WeaponState();}
         for(int w=0;w<WEAPON_COUNT;++w){weapons[w].mag=WEAPONS[w].magSize;weapons[w].reserve=WEAPONS[w].maxReserve;}
-        curWeapon=lastWeapon=0;actQueue=ActionQueue();vm.poseValid=false;wpnMenuOpen=false;
+        curWeapon=lastWeapon=W_M4;actQueue=ActionQueue();vm.poseValid=false;wpnMenuOpen=false;
         christmasRt.announcement=3;christmasRt.announcementText=christmasSanta()?"YOU ARE SANTA - YOHOHOHO!":
             christmas.stage==CHRISTMAS_HUNT?"RUN TO THE CHRISTMAS HOUSE":christmas.stage==CHRISTMAS_SIEGE?"ARM UP AND DEFEND THE HOUSE":"REACH THE HONEY LAKE";
     }
@@ -146,7 +146,7 @@ void Game::christmasReconcile(){
         aiming=adsLatch=false;adsT=scopeFade=0;vm.scoped=false;vm.fovBase=vm.zoomFov=g_set.fov;
         player.recoilPitch=player.recoilYaw=vmKick=0;christmasRt.throwAnim=0;
         if(christmasSanta()&&christmas.stage!=CHRISTMAS_HUNT){
-            curWeapon=lastWeapon=christmas.stage==CHRISTMAS_SIEGE?0:1;
+            curWeapon=lastWeapon=christmas.stage==CHRISTMAS_SIEGE?W_M4:W_DEAGLE;
             weapons[curWeapon]=WeaponState();weapons[curWeapon].mag=WEAPONS[curWeapon].magSize;weapons[curWeapon].reserve=WEAPONS[curWeapon].maxReserve;
         }
     }
@@ -177,7 +177,7 @@ void Game::christmasReconcile(){
             pvpSpawn={cp.pos,christmas.isSanta(cp.id)?christmas.sleighYaw:PI};pvpGrant=true;pvpGrantLife=cp.life;msPendingLocalRespawn=false;
             respawnPlayer();player.health=q->health;player.armor=0;spawnShield=3;
             grenades=flashGren=smokeGren=0;gunship.charges=0;thermalEnabled=false;
-            if(christmas.isSanta(cp.id)&&christmas.stage!=CHRISTMAS_HUNT)curWeapon=lastWeapon=christmas.stage==CHRISTMAS_SIEGE?0:1;
+            if(christmas.isSanta(cp.id)&&christmas.stage!=CHRISTMAS_HUNT)curWeapon=lastWeapon=christmas.stage==CHRISTMAS_SIEGE?W_M4:W_DEAGLE;
         } else if(authority&&fresh&&net.active()&&cp.id!=pvpLocalId()){
             // Late Siege/Kingdom joins receive a life for synchronization,
             // but remain eliminated until the next turn. Never grant that
@@ -201,7 +201,7 @@ void Game::christmasReconcile(){
         if(isBot(botRoster,cp.id)){
             if(fresh){christmasRt.botWaypoint[cp.id]=0;christmasRt.botWait[cp.id]=0;}
             auto it=std::find_if(enemies.begin(),enemies.end(),[&](const Enemy& e){return e.pvpBotId==cp.id;});
-            if(it==enemies.end()){Enemy e;e.pvpBotId=cp.id;e.passive=true;e.operatorId=0;e.operatorWeapon=0;e.netId=99000+cp.id;enemies.push_back(e);it=enemies.end()-1;}
+            if(it==enemies.end()){Enemy e;e.pvpBotId=cp.id;e.passive=true;e.operatorId=0;e.operatorWeapon=W_M4;e.netId=99000+cp.id;enemies.push_back(e);it=enemies.end()-1;}
             it->pos=cp.pos;it->alive=q->alive;it->health=q->health;it->maxHealth=pvpMaxHealth(cp.id);it->pvpBotLife=cp.life;it->scale=1;
         }
         auto& rendered=christmasRt.renderPositions[cp.id];

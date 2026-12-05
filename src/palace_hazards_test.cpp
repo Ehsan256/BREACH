@@ -11,7 +11,7 @@ int runPalaceHazardTests(Game& g) {
     auto ready=[&](){
         g.pvpStop();g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;g.clearGameplayInput();g.pvpStart(PVP_CASTEL);
         g.player.pos={-90,0,0};g.player.onGround=true;g.player.vel={};g.player.armor=0;g.spawnShield=0;
-        auto* p=g.pvpm.find(g.pvpLocalId());p->pos=g.player.pos;p->armor=0;p->protectUntil=0;g.curWeapon=0;
+        auto* p=g.pvpm.find(g.pvpLocalId());p->pos=g.player.pos;p->armor=0;p->protectUntil=0;g.curWeapon=W_M4;
         g.colliders=geometry;g.buildCollisionGrid();g.palaceReset();
     };
     auto place=[&](Vec3 pos){g.player.pos=pos;g.player.vel={};g.pvpm.find(g.pvpLocalId())->pos=pos;};

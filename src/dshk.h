@@ -26,7 +26,7 @@ void buildDshkModel(MeshBuilder& mount,MeshBuilder& gun,MeshBuilder& belt);
 
 // Same table shape as every other weapon, so tryFire() can read it unchanged.
 inline WeaponDef dshkWeaponDef() {
-    WeaponDef d = WEAPONS[0];
+    WeaponDef d = WEAPONS[W_M4];
     d.name = "DSHK 38";
     d.magSize = 1; d.startReserve = 0; d.maxReserve = 0;
     d.damage = dshk::DAMAGE; d.rpm = dshk::RPM; d.automatic = true;

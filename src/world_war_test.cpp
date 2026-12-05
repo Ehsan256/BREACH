@@ -90,12 +90,12 @@ int runWorldWarTests(Game& g){
         ck("spawn issues only the chosen faction's weapons",[&](){for(int w=0;w<WEAPON_COUNT;w++){bool own=worldWarCanUseWeapon(w,t);if(g.weapons[w].mag!=(own?WEAPONS[w].magSize:0)||g.weapons[w].reserve!=(own?WEAPONS[w].startReserve:0))return false;}return true;}());
         ck("WWII receives two frags and one smoke, no drone or flash",g.grenadeCount(GT_FRAG)==2&&g.grenadeCount(GT_SMOKE)==1&&!g.grenadeCount(GT_DRONE)&&!g.grenadeCount(GT_FLASH));
         g.switchWeapon(worldWarWeapon(t,1));ck("faction SMG equips",g.curWeapon==worldWarWeapon(t,1));
-        g.weapons[g.curWeapon].switchTimer=0;g.switchWeapon(worldWarWeapon(1-t,0));g.switchWeapon(0);ck("modern and enemy weapons cannot equip",g.curWeapon==worldWarWeapon(t,1));
+        g.weapons[g.curWeapon].switchTimer=0;g.switchWeapon(worldWarWeapon(1-t,0));g.switchWeapon(W_M4);ck("modern and enemy weapons cannot equip",g.curWeapon==worldWarWeapon(t,1));
         g.weapons[g.curWeapon].mag--;int rounds=g.weapons[g.curWeapon].mag;g.worldWarLoadout();g.worldWarLoadout();ck("sync never refills a living soldier",g.weapons[g.curWeapon].mag==rounds);
         g.pvpDroneRelease();ck("drone request rejected at authority",!g.pvpDroneActivate(g.pvpLocalId(),g.pvpAppliedLife,1)&&!g.pvpDroneScanning());
         const int id=g.pvpLocalId();g.pvpm.addPlayer(30,1-t,"OPPONENT");g.pvpm.find(30)->protectUntil=0;
         g.pvpm.find(id)->protectUntil=0;g.pvpm.setPos(30,g.player.pos+Vec3(0,0,-5));
-        ck("host rejects enemy-faction or modern damage",!g.pvpDamage(id,30,30,false,g.player.pos,worldWarWeapon(1-t,0))&&!g.pvpDamage(id,30,30,false,g.player.pos,0)&&g.pvpm.find(30)->health==100);
+        ck("host rejects enemy-faction or modern damage",!g.pvpDamage(id,30,30,false,g.player.pos,worldWarWeapon(1-t,0))&&!g.pvpDamage(id,30,30,false,g.player.pos,W_M4)&&g.pvpm.find(30)->health==100);
         for(int i=0;i<3;i++)g.pvpDamage(id,30,48,false,g.player.pos,worldWarWeapon(t,0));
         ck("period weapon kill adds exactly one team score",!g.pvpm.find(30)->alive&&g.pvpm.teamScore[t]==1&&g.pvpm.find(id)->kills==1);
         g.pvpm.tick(1.99f,{});ck("respawn waits two seconds",!g.pvpm.find(30)->alive);
@@ -106,8 +106,8 @@ int runWorldWarTests(Game& g){
         ck("75th team kill ends match with faction winner",g.pvpm.over&&g.pvpm.winnerTeam==t&&g.pvpm.summary().headline==std::string(t?"AXIS":"ALLIES")+" WINS");
         g.pvpStart(PVP_WW2);ck("new round resets kills and team totals",!g.pvpm.over&&g.pvpm.find(id)->kills==0&&g.pvpm.teamScore[0]==0&&g.pvpm.teamScore[1]==0);
     }
-    g.pvpStop();g.pvpStart(PVP_TDM);ck("leaving WWII restores modern arsenal and drones",g.pvpEvolutionAllowedWeapon(0)&&!g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpDroneCharges==3);
-    g.pvpStop();g.pvpStart(PVP_EVOLUTION);ck("Evolution keeps two full weapon rotations and finishes with katana",g.pvpm.evolutionStageCount()==41&&g.curWeapon==g.pvpm.evolutionWeapon(0)&&g.pvpm.evolutionWeapon(g.pvpm.evolutionStageCount()-1)==4);g.pvpStop();
+    g.pvpStop();g.pvpStart(PVP_TDM);ck("leaving WWII restores modern arsenal and drones",g.pvpEvolutionAllowedWeapon(W_M4)&&!g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpDroneCharges==3);
+    g.pvpStop();g.pvpStart(PVP_EVOLUTION);ck("Evolution keeps two full weapon rotations and finishes with katana",g.pvpm.evolutionStageCount()==41&&g.curWeapon==g.pvpm.evolutionWeapon(0)&&g.pvpm.evolutionWeapon(g.pvpm.evolutionStageCount()-1)==W_KATANA);g.pvpStop();
     g_set=savedSettings;prog::g_prof=profile;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;
     logLine("[ww2] ---- %d pass, %d fail ----",pass,fail);return fail;
 }

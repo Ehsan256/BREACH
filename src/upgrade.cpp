@@ -21,7 +21,7 @@ static const float COST_MUL[10] = {1.0f, 0.7f, 1.6f, 1.3f, 0.6f, 1.1f, 1.4f, 0.9
 
 int upgCost(int weapon, int toLevel) {
     if (weapon < 0 || weapon >= WEAPON_COUNT || toLevel < 1 || toLevel > UPG_MAX_LEVEL) return 0;
-    float f = weapon < 10 ? COST_MUL[weapon] : 1.0f;
+    float f = weapon < STANDARD_WEAPON_COUNT ? COST_MUL[weapon] : 1.0f;
     return (int)(std::floor(COST_BASE[toLevel] * f / 50.0f + 0.5f)) * 50;
 }
 int upgAmmoCost() { return 250; }
@@ -281,7 +281,7 @@ void Game::upgUpdate(float dt) {
     upg.msgT = std::max(0.0f, upg.msgT - dt);
     upg.pendingT = std::max(0.0f, upg.pendingT - dt);
     upg.flash = std::max(0.0f, upg.flash - dt);
-    if (getenv("MW4_UPGMENU") && state == ST_PLAY) { upg.open = true; upg.sel = clampInt(atoi(getenv("MW4_UPGMENU")), 0, WEAPON_COUNT + 1); score = 3000; g_upgLocal.lvl[0] = 2; g_upgLocal.lvl[4] = UPG_MAX_LEVEL; }   // screenshot hook
+    if (getenv("MW4_UPGMENU") && state == ST_PLAY) { upg.open = true; upg.sel = clampInt(atoi(getenv("MW4_UPGMENU")), 0, WEAPON_COUNT + 1); score = 3000; g_upgLocal.lvl[W_M4] = 2; g_upgLocal.lvl[W_KATANA] = UPG_MAX_LEVEL; }   // screenshot hook
     if (!upgActive() || state != ST_PLAY) { upg.open = false; upg.autoOpened = false; upg.prevClear = false; return; }
 
     // the break between waves opens the menu on its own; the next wave closes it again unless the player reopened it by hand

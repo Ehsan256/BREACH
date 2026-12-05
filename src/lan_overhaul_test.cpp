@@ -89,11 +89,11 @@ int runLanOverhaulTests(Game& host) {
         check("specialty launcher: authenticated snapshots retain the firing identity on other clients",mirrored);
     }
     recover();a.curWeapon=W_ARSENAL_SP_03;pump(180);host.throwRate[a.net.myId()]=0;
-    a.weapons[W_ARSENAL_SP_01].mag=0;a.weapons[6].mag=0;
+    a.weapons[W_ARSENAL_SP_01].mag=0;a.weapons[W_M320].mag=0;
     Grenade mismatch;mismatch.impact=true;mismatch.sourceWeapon=W_ARSENAL_SP_01;mismatch.pos={0,1.4f,-.6f};mismatch.vel={0,0,-50};mismatch.fuse=3.8f;
     a.throwSubmit(mismatch);a.grenadesList.push_back(mismatch);pump(220);
     bool wronglyAccepted=false;for(const auto& round:host.grenadesList)wronglyAccepted|=round.requestId==mismatch.requestId&&round.throwOwner==a.net.myId();
-    check("specialty launcher: weapon mismatch is rejected and refunds the original launcher after switching",!wronglyAccepted&&a.weapons[W_ARSENAL_SP_01].mag==1&&a.weapons[6].mag==0);
+    check("specialty launcher: weapon mismatch is rejected and refunds the original launcher after switching",!wronglyAccepted&&a.weapons[W_ARSENAL_SP_01].mag==1&&a.weapons[W_M320].mag==0);
     recover();a.curWeapon=W_ARSENAL_SP_01;a.weapons[W_ARSENAL_SP_01].armoryConfigured=false;a.weapons[W_ARSENAL_SP_01].mag=1;
     a.weapons[W_ARSENAL_SP_01].switchTimer=0;a.weapons[W_ARSENAL_SP_01].cooldown=0;pump(180);host.throwRate[a.net.myId()]=0;host.launcherFireRate[{a.net.myId(),W_ARSENAL_SP_01}]=0;
     const int beforePose=a.presentationShots;const int beforeAccuracy=a.hfx.stats.shotsFired;
@@ -105,11 +105,11 @@ int runLanOverhaulTests(Game& host) {
     a.throwSubmit(early);pump(140);bool acceptedEarly=false;
     for(const auto& round:host.grenadesList)acceptedEarly|=round.requestId==early.requestId&&round.throwOwner==a.net.myId();
     check("specialty launcher: host enforces the weapon cadence independently of generic request throttling",!acceptedEarly&&host.launcherFireRate[{a.net.myId(),W_ARSENAL_SP_01}]>.5f);
-    a.curWeapon=0;pump(240);Grenade hand;hand.pos={0,1.4f,-.6f};hand.fuse=1.5f;
+    a.curWeapon=W_M4;pump(240);Grenade hand;hand.pos={0,1.4f,-.6f};hand.fuse=1.5f;
     a.throwSubmit(hand);a.grenadesList.push_back(hand);pump(180);bool acceptedHand=false;
     for(const auto& round:host.grenadesList)acceptedHand|=round.requestId==hand.requestId&&round.throwOwner==a.net.myId()&&!round.impact;
     check("specialty launcher: its cooldown does not delay a subsequent hand grenade",acceptedHand&&host.launcherFireRate[{a.net.myId(),W_ARSENAL_SP_01}]>0);
-    a.curWeapon=0;recover();
+    a.curWeapon=W_M4;recover();
     for(int mode:{MODE_SURVIVAL,MODE_ZOMBIE,MODE_DEATHMATCH,MODE_EXTRACTION}) {
         for(auto g:games)g->gameMode=(GameMode)mode;recover();
         int h=host.throwDetonations,ca=a.throwDetonations,cb=b.throwDetonations;

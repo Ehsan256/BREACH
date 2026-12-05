@@ -431,8 +431,8 @@ void Game::menuAdjust(int id, int dir) {
             if (armory::activeLoadout(prog::g_prof.inventory)) { menuNotice="ACTIVE LOADOUT CONTROLS YOUR WEAPONS - OPEN ARMORY"; menuNoticeT=4; break; }
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_JUGGERNAUT){startWeapon=(startWeapon+1+dir+WEAPON_COUNT+1)%(WEAPON_COUNT+1)-1;break;}
             if (startWeapon >= 0 && !operatorCanUseWeapon(startWeapon,g_set.skin)) startWeapon=-1;
-            if(dir>0) startWeapon=startWeapon<0 ? 0 : (startWeapon==signatureWeapon(g_set.skin)?-1:nextOperatorWeapon(startWeapon,1,g_set.skin));
-            else startWeapon=startWeapon<0 ? signatureWeapon(g_set.skin) : (startWeapon==0?-1:nextOperatorWeapon(startWeapon,-1,g_set.skin));
+            if(dir>0) startWeapon=startWeapon<0 ? W_M4 : (startWeapon==signatureWeapon(g_set.skin)?-1:nextOperatorWeapon(startWeapon,1,g_set.skin));
+            else startWeapon=startWeapon<0 ? signatureWeapon(g_set.skin) : (startWeapon==W_M4?-1:nextOperatorWeapon(startWeapon,-1,g_set.skin));
             g_set.primary=startWeapon; g_setDirty=true; break;
         case RID_DIFF: difficulty = (Difficulty)(((int)difficulty + dir + DIFF_COUNT) % DIFF_COUNT); break;
         case RID_HOSTILES: if(gameMode==MODE_EXTRACTION)break;hostilesEnabled = !hostilesEnabled; break;
@@ -1292,7 +1292,6 @@ void Game::inputKey(int vk, bool down, bool repeat) {
 // ====================================================================================================
 static const char* WEAPON_DESC[] = {
     "ALL-ROUNDER CARBINE. CONTROLLABLE CLIMB, ACOG AS STANDARD. A SAFE CHOICE ON EVERY MAP.",
-    "LIGHT 9MM SIDEARM. QUICK TO RAISE, TIGHT WHEN AIMED, WEAK BEYOND MID RANGE.",
     "ROTARY HEAVY. 1400 RPM AND A HUGE BELT, BUT SLOW TO TURN AND WIDE AT THE HIP.",
     "BOLT-ACTION SNIPER. ONE SHOT TO THE HEAD ENDS ANYTHING. 4X / 8X SCOPE, NO FALLOFF.",
     "BLADE. THREE-HIT COMBO, THE THIRD SWING CLEAVES. THE ANSWER TO BRUTES AND BOSSES.",

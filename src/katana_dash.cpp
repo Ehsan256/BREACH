@@ -25,7 +25,7 @@ bool Game::katanaCover(int shooter,int target) {
 
 bool Game::katanaPowerAttack() {
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy()||antiAir.equipBlend>.02f)return false;
-    if(state!=ST_PLAY||player.health<=0||curWeapon!=4||!player.onGround||player.rootT>0||player.mantleT>0||
+    if(state!=ST_PLAY||player.health<=0||curWeapon!=W_KATANA||!player.onGround||player.rootT>0||player.mantleT>0||
        trav.deepAt(player.pos.x,player.pos.z,player.pos.y)||wpnMenuOpen||upg.open||showScores)return false;
     const WeaponState& weapon=weapons[curWeapon];
     if(weapon.reloading||weapon.switchTimer>0||weapon.cooldown>0||throwTimer>0||meleeTimer>0||cooking||vm.inspectT>0||katanaDashT>0)return false;
@@ -59,8 +59,8 @@ bool Game::katanaPowerAttack() {
 void Game::updateKatanaDash(float dt) {
     dt=clampf(dt,0,.1f);katanaDashCooldown=std::max(0.f,katanaDashCooldown-dt);
     if(katanaDashT<=0)return;
-    if(state!=ST_PLAY||player.health<=0||curWeapon!=4||!player.onGround||player.rootT>0||player.mantleT>0||
-       weapons[4].reloading||weapons[4].switchTimer>0||throwTimer>0||trav.deepAt(player.pos.x,player.pos.z,player.pos.y)) {
+    if(state!=ST_PLAY||player.health<=0||curWeapon!=W_KATANA||!player.onGround||player.rootT>0||player.mantleT>0||
+       weapons[W_KATANA].reloading||weapons[W_KATANA].switchTimer>0||throwTimer>0||trav.deepAt(player.pos.x,player.pos.z,player.pos.y)) {
         katanaDashT=0;player.vel={};return;
     }
     const float hull=player.crouched?1.25f:1.8f;

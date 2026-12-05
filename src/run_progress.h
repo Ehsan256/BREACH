@@ -11,7 +11,7 @@
 
 struct SavedRunWeapon { int mag=0,reserve=0,level=0;armory::WeaponConfig build; };
 struct SavedRun {
-    int mode=0,map=0,difficulty=1,wave=1,score=0,kills=0,heads=0,tier=0,weapon=0,skin=0;
+    int mode=0,map=0,difficulty=1,wave=1,score=0,kills=0,heads=0,tier=0,weapon=W_M4,skin=0;
     float elapsed=0,health=100,armor=0,yaw=0,pitch=0;
     Vec3 position;
     std::array<SavedRunWeapon,WEAPON_COUNT> weapons;

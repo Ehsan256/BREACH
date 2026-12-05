@@ -1,9 +1,9 @@
 #include "weapon_roster.h"
 
-// Retired weapons: G22, M1911A1, P38, HG-01..06, RV-01, RV-02, RV-04 and SP-03 Quake. IDs stay reserved so saves and net ids remain valid.
-// Surviving handguns: DEAGLE .50 (9), MARSHAL .357 and RV-03 Kingsnake.
+// Retired (kept in code, not selectable): RV-01 Outlaw, RV-04 Pilgrim and SP-03 Quake.
+// Handguns in play: DEAGLE .50, MARSHAL .357 and RV-03 Kingsnake.
 bool isRemovedWeapon(int w) {
-    return w == 1 || w == W_ARSENAL_RV_01 ||
+    return w == W_ARSENAL_RV_01 ||
            w == W_ARSENAL_RV_04 || w == W_ARSENAL_SP_03;
 }
 

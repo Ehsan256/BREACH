@@ -21,33 +21,33 @@ int runArmoryNetTests(Game&) {
     bad=token;bad.replace(0,2,"ff");check("unknown weapon ID is rejected",!netArmoryDecode(bad,decoded));
     bad=token;bad.replace(16,2,"ff");check("unknown cosmetic ID is rejected",!netArmoryDecode(bad,decoded));
     bad=token;bad.replace(0,2,"04");check("valid firearm slots cannot be used on katana",!netArmoryDecode(bad,decoded));
-    check("stock retains base damage and magazine",armory::resolve(stock).damage==WEAPONS[0].damage&&armory::resolve(stock).magazine==WEAPONS[0].magSize);
+    check("stock retains base damage and magazine",armory::resolve(stock).damage==WEAPONS[W_M4].damage&&armory::resolve(stock).magazine==WEAPONS[W_M4].magSize);
     auto plain=build;plain.skin=0;plain.charm=-1;plain.stickers={};
     check("cosmetic selection cannot affect damage ceiling",netArmoryDamageCeiling(plain,true)==netArmoryDamageCeiling(build,true));
     check("resolved suppressor and foregrip populate the legacy appearance cache",(netArmoryAttach(build)&12)==12&&armory::resolve(build).suppressed);
     check("modern compatible build is accepted",netArmoryAllowed(build,ARMORY_NET_MODERN,0,0));
-    check("Extraction rejects combat mods and Evolution rejects custom builds",!netArmoryAllowed(build,ARMORY_NET_EXTRACTION,0,0)&&!netArmoryAllowed(build,ARMORY_NET_EVOLUTION,0,0,0));
+    check("Extraction rejects combat mods and Evolution rejects custom builds",!netArmoryAllowed(build,ARMORY_NET_EXTRACTION,0,0)&&!netArmoryAllowed(build,ARMORY_NET_EVOLUTION,0,0,W_M4));
     auto extraction=build;
     for(int slot=armory::MUZZLE;slot<armory::SLOT_COUNT;++slot)extraction.attachments[slot]=armory::ATT_STOCK;
-    check("Extraction allows a compatible optic, skin, charm and stickers with stock combat stats",netArmoryAllowed(extraction,ARMORY_NET_EXTRACTION,0,0)&&armory::resolve(extraction).damage==WEAPONS[0].damage&&armory::resolve(extraction).magazine==WEAPONS[0].magSize);
+    check("Extraction allows a compatible optic, skin, charm and stickers with stock combat stats",netArmoryAllowed(extraction,ARMORY_NET_EXTRACTION,0,0)&&armory::resolve(extraction).damage==WEAPONS[W_M4].damage&&armory::resolve(extraction).magazine==WEAPONS[W_M4].magSize);
     {
         bool campaign=true,modern=true;
         for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++){armory::WeaponConfig gun;gun.weapon=w;campaign&=!netArmoryAllowed(gun,ARMORY_NET_EXTRACTION,0,0);modern&=netArmoryAllowed(gun,ARMORY_NET_MODERN,0,0)==(!isRemovedWeapon(w)&&!isExpansionWeapon(w));}
         check("modern policy admits ordinary arsenal weapons, excludes Evolution-only and retired guns, and preserves campaign supply",campaign&&modern);
     }
     bool noCombatMods=true;
-    for(const auto& attachment:armory::attachmentDefs())if(attachment.slot!=armory::OPTIC&&armory::compatible(0,attachment.slot,attachment.id)) {
+    for(const auto& attachment:armory::attachmentDefs())if(attachment.slot!=armory::OPTIC&&armory::compatible(W_M4,attachment.slot,attachment.id)) {
         auto modified=extraction;modified.attachments[attachment.slot]=attachment.id;
         noCombatMods&=!netArmoryAllowed(modified,ARMORY_NET_EXTRACTION,0,0);
     }
     check("Extraction rejects each compatible non-optic attachment independently",noCombatMods);
     check("non-head neck ceiling allows the actual 1.5 damage multiplier",std::fabs(netArmoryDamageCeiling(build,false)-armory::resolve(build).damage*1.5f)<.001f);
-    check("Evolution accepts exactly the current stock stage",netArmoryAllowed(stock,ARMORY_NET_EVOLUTION,0,0,0)&&!netArmoryAllowed(stock,ARMORY_NET_EVOLUTION,0,0,1));
+    check("Evolution accepts exactly the current stock stage",netArmoryAllowed(stock,ARMORY_NET_EVOLUTION,0,0,W_M4)&&!netArmoryAllowed(stock,ARMORY_NET_EVOLUTION,0,0,W_G22));
     bool newRoster=true;
     for(int w=W_KESTREL;w<W_KESTREL+EVOLUTION_EXTRA_COUNT;++w){
         armory::WeaponConfig gun;gun.weapon=w;armory::WeaponConfig back;
         newRoster &= netArmoryDecode(netArmoryEncode(gun),back)&&back.weapon==w;
-        newRoster &= netArmoryAllowed(gun,ARMORY_NET_EVOLUTION,0,0,w)&&!netArmoryAllowed(gun,ARMORY_NET_EVOLUTION,0,0,0);
+        newRoster &= netArmoryAllowed(gun,ARMORY_NET_EVOLUTION,0,0,w)&&!netArmoryAllowed(gun,ARMORY_NET_EVOLUTION,0,0,W_M4);
         newRoster &= !netArmoryAllowed(gun,ARMORY_NET_MODERN,0,0)&&!netArmoryAllowed(gun,ARMORY_NET_EXTRACTION,0,0)&&!netArmoryAllowed(gun,ARMORY_NET_WW2,0,0);
     }
     check("all six new IDs round-trip and are allowed only at their assigned Evolution stage",newRoster);
@@ -71,7 +71,7 @@ int runArmoryNetTests(Game&) {
         return std::string(line);
     };
     host.handle(snapshot(2,1,build).c_str(),owner,10);
-    armory::WeaponConfig second;second.weapon=1;second.skin=1;
+    armory::WeaponConfig second;second.weapon=W_G22;second.skin=1;
     host.handle(snapshot(3,1,second).c_str(),other,10);
     check("two owners retain independent full builds and appearance",same(host.find(2)->armoryConfig,build)&&same(host.find(3)->armoryConfig,second)&&host.find(2)->presentation.camo==build.skin&&host.find(2)->attach==netArmoryAttach(build));
     host.handle(snapshot(2,2,stock).c_str(),other,11);
@@ -87,37 +87,37 @@ int runArmoryNetTests(Game&) {
     client.m_role=NET_CLIENT;client.m_id=2;client.m_haveHost=true;client.pvpHealth=true;client.pvpEpoch=7;
     client.m_hostAddr=host.find(1)->addr;client.m_players=host.m_players;
     for(auto& p:client.m_players)p.local=p.id==2;
-    client.localArmory=[&](int w){return w==0||w<0?build:second;};
+    client.localArmory=[&](int w){return w==W_M4||w<0?build:second;};
     int hits=0,lastWeapon=-99;float lastDamage=0;
     host.hitGate=[&](int,int,float d,bool,int w){++hits;lastWeapon=w;lastDamage=d;return false;};
     auto queued=[&](){auto* rel=client.relFor(client.m_hostAddr,false);return rel&&!rel->tx.q.empty()?rel->tx.q.back().payload:std::string();};
     const float damage=std::floor(netArmoryDamageCeiling(build,false)*10)/10;
-    client.hitPlayer(1,damage,false,false,0);const std::string delayed=queued();
+    client.hitPlayer(1,damage,false,false,W_M4);const std::string delayed=queued();
     host.handle(snapshot(2,2,second).c_str(),owner,11);
     host.handle(delayed.c_str(),owner,12);
-    check("non-head neck hit carries its fired weapon/build across a later weapon switch",hits==1&&lastWeapon==0&&std::fabs(lastDamage-damage)<.01f&&same(host.find(2)->armoryConfig,second));
+    check("non-head neck hit carries its fired weapon/build across a later weapon switch",hits==1&&lastWeapon==W_M4&&std::fabs(lastDamage-damage)<.01f&&same(host.find(2)->armoryConfig,second));
     const int before=hits;
-    client.hitPlayer(1,netArmoryDamageCeiling(build,false)+1,false,false,0);host.handle(queued().c_str(),owner,12);
+    client.hitPlayer(1,netArmoryDamageCeiling(build,false)+1,false,false,W_M4);host.handle(queued().c_str(),owner,12);
     client.hitPlayer(1,damage,false,false,AIR_WEAPON);host.handle(queued().c_str(),owner,12);
     host.handle(delayed.c_str(),other,12);
-    client.pvpEpoch=6;client.hitPlayer(1,damage,false,false,0);host.handle(queued().c_str(),owner,12);client.pvpEpoch=7;
-    client.find(2)->pvpLife=3;client.hitPlayer(1,damage,false,false,0);host.handle(queued().c_str(),owner,12);client.find(2)->pvpLife=4;
-    client.find(1)->pvpLife=3;client.hitPlayer(1,damage,false,false,0);host.handle(queued().c_str(),owner,12);client.find(1)->pvpLife=4;
+    client.pvpEpoch=6;client.hitPlayer(1,damage,false,false,W_M4);host.handle(queued().c_str(),owner,12);client.pvpEpoch=7;
+    client.find(2)->pvpLife=3;client.hitPlayer(1,damage,false,false,W_M4);host.handle(queued().c_str(),owner,12);client.find(2)->pvpLife=4;
+    client.find(1)->pvpLife=3;client.hitPlayer(1,damage,false,false,W_M4);host.handle(queued().c_str(),owner,12);client.find(1)->pvpLife=4;
     check("damage inflation, air-support spoofing, sender spoofing and stale hit lives fail",hits==before);
-    armory::WeaponConfig shotgun;shotgun.weapon=5;
+    armory::WeaponConfig shotgun;shotgun.weapon=W_SPAS;
     client.localArmory=[&](int){return shotgun;};
-    for(int pellet=0;pellet<8;++pellet){client.hitPlayer(1,WEAPONS[5].damage,false,false,5);host.handle(queued().c_str(),owner,12);}
+    for(int pellet=0;pellet<8;++pellet){client.hitPlayer(1,WEAPONS[W_SPAS].damage,false,false,W_SPAS);host.handle(queued().c_str(),owner,12);}
     check("separate same-shot pellet hits remain valid",hits==before+8);
     const int relBefore=hits;
-    client.hitPlayer(1,WEAPONS[5].damage,false,false,5);
+    client.hitPlayer(1,WEAPONS[W_SPAS].damage,false,false,W_SPAS);
     const auto reliable=netEncodeR(1,1,queued());host.handle(reliable.c_str(),owner,12);host.handle(reliable.c_str(),owner,12);
     check("reliable retransmission applies one pellet only once",hits==relBefore+1);
 
-    client.localArmory=[&](int w){return w==0?build:second;};
-    client.pushLocal(0,0,-4,0,.2f,100,true,1,0,0);
-    client.hitBot(90,1000,true,false,0);const auto botHit=queued();
+    client.localArmory=[&](int w){return w==W_M4?build:second;};
+    client.pushLocal(0,0,-4,0,.2f,100,true,W_G22,0,0);
+    client.hitBot(90,1000,true,false,W_M4);const auto botHit=queued();
     host.handle(botHit.c_str(),owner,12);
-    check("bot hit after a weapon switch keeps explicit firing weapon, build, epoch and life",host.evHitBots.size()==1&&host.evHitBots[0].weapon==0&&same(host.evHitBots[0].armoryConfig,build)&&host.evHitBots[0].dmg==1000&&host.evHitBots[0].epoch==7&&host.evHitBots[0].life==4&&host.find(2)->weapon==1&&client.find(2)->weapon==1);
+    check("bot hit after a weapon switch keeps explicit firing weapon, build, epoch and life",host.evHitBots.size()==1&&host.evHitBots[0].weapon==W_M4&&same(host.evHitBots[0].armoryConfig,build)&&host.evHitBots[0].dmg==1000&&host.evHitBots[0].epoch==7&&host.evHitBots[0].life==4&&host.find(2)->weapon==W_G22&&client.find(2)->weapon==W_G22);
     host.find(2)->pvpLife=5;host.handle(botHit.c_str(),owner,12);host.find(2)->pvpLife=4;
     host.handle(botHit.c_str(),other,12);
     host.handle(("HB 2 90 1000 1 0 0 6 4 "+token).c_str(),owner,12);
@@ -130,8 +130,8 @@ int runArmoryNetTests(Game&) {
     check("host mode policy gates snapshots and both hit transports",same(host.find(2)->armoryConfig,second)&&hits==relBefore+1&&host.evHitBots.size()==1);
     host.handle(snapshot(2,3,extraction).c_str(),owner,13);
     client.localArmory=[&](int){return extraction;};
-    client.hitPlayer(1,WEAPONS[0].damage*1.5f,false,false,0);host.handle(queued().c_str(),owner,13);
-    client.hitBot(91,WEAPONS[0].damage,false,false,0);host.handle(queued().c_str(),owner,13);
+    client.hitPlayer(1,WEAPONS[W_M4].damage*1.5f,false,false,W_M4);host.handle(queued().c_str(),owner,13);
+    client.hitBot(91,WEAPONS[W_M4].damage,false,false,W_M4);host.handle(queued().c_str(),owner,13);
     check("Extraction optic and cosmetics survive snapshots and both hit transports",same(host.find(2)->armoryConfig,extraction)&&host.find(2)->presentation.camo==extraction.skin&&hits==relBefore+2&&host.evHitBots.size()==2&&same(host.evHitBots.back().armoryConfig,extraction));
 
     Net observer;observer.m_role=NET_CLIENT;observer.m_id=3;observer.m_haveHost=true;observer.m_hostAddr=host.find(1)->addr;observer.pvpHealth=true;observer.pvpEpoch=7;

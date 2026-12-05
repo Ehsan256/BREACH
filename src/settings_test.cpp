@@ -35,7 +35,7 @@ int Game::runSettingsTests() {
     g_set.quality = 1; g_set.autoScale = false; g_set.showFps = true; g_set.chStyle = 3; g_set.chColor = 4; g_set.chSize = 1.5f;
     g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'U'; settingsBindKey(ACT_RELOAD,'L',true); g_set.key[ACT_FIRE] = VK_MBUTTON;
     g_set.key[ACT_PING] = VK_OEM_3; // Mouse 3 belongs to FIRE in this fixture; P belongs to companion orders.
-    g_set.key[ACT_WEAPON_MENU] = 'Z'; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = 7; g_set.skin = 3; g_set.infectedClass = 2;
+    g_set.key[ACT_WEAPON_MENU] = 'Z'; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = W_MP7; g_set.skin = 3; g_set.infectedClass = 2;
     g_set.vmPreset = 2; g_set.vmOffX = 0.05f; g_set.vmOffY = -0.04f; g_set.vmOffZ = 0.12f; g_set.vmFov = 71.0f;
     bool wrote = settingsSaveTo(tmp);
     Settings want = g_set;
@@ -249,13 +249,13 @@ int Game::runSettingsTests() {
         t.adsLatch=t.sprintLatch=true;t.fireBufT=.2f;queuePush(t.actQueue,QA_GRENADE);
         std::vector<MenuRow> rows;t.menuBuildRows(rows);
         int resume=-1;for(const auto& r:rows)if(r.label=="RESUME")resume=r.id;
-        const int magazine=t.weapons[0].mag,frags=t.grenades;
+        const int magazine=t.weapons[W_M4].mag,frags=t.grenades;
         if(resume>=0)t.menuActivate(resume);
         bool cleared=!t.clicked&&t.wheelQueue==0&&t.mouseDX==0&&t.mouseDY==0&&!t.adsLatch&&!t.sprintLatch&&t.fireBufT==0&&t.actQueue.kind==QA_NONE;
         for(bool key:t.keys)cleared&=!key;for(bool key:t.pressed)cleared&=!key;
         for(int i=0;i<3;i++)cleared&=!t.mouseDown[i]&&!t.mousePressed[i];
         t.updateWeapons(DT);
-        report("polish: resuming consumes menu input without firing, switching or throwing",resume>=0&&t.state==ST_PLAY&&t.mouseCaptured&&cleared&&t.curWeapon==0&&t.weapons[0].mag==magazine&&t.grenades==frags);
+        report("polish: resuming consumes menu input without firing, switching or throwing",resume>=0&&t.state==ST_PLAY&&t.mouseCaptured&&cleared&&t.curWeapon==W_M4&&t.weapons[W_M4].mag==magazine&&t.grenades==frags);
         t.inputKey(VK_LBUTTON,true,false);t.inputKey('W',true,false);t.wheelQueue=3;t.clicked=true;
         t.handle(WM_ACTIVATE,WA_INACTIVE,0);
         bool focusClear=t.state==ST_PAUSE&&!t.mouseCaptured&&!t.clicked&&t.wheelQueue==0&&!t.mouseDown[0]&&!t.mousePressed[0]&&!t.keys['W']&&!t.pressed['W'];
@@ -279,15 +279,15 @@ int Game::runSettingsTests() {
         if(operatorId>=0){t.menuActivate(operatorId);t.menuAdjust(operatorId,1);}
         report("polish: operator choice remains available before deployment",selectable&&t.mu.operatorChoosing&&g_set.skin==2);
 
-        t.mu=MenuUi();t.resetGame();t.state=ST_PLAY;t.curWeapon=3;t.extractionStart();t.clearGameplayInput();
+        t.mu=MenuUi();t.resetGame();t.state=ST_PLAY;t.curWeapon=W_M24;t.extractionStart();t.clearGameplayInput();
         t.vm.dbgInit=true;t.vm.dbgFlags=0;t.vm.dbgReload=t.vm.dbgAds=-1;
         auto& life=t.exLife.slots[1];life.health=t.player.health=50;life.kits=1;
         auto scopeIn=[&](){t.aiming=true;t.adsLatch=true;for(int n=0;n<50;n++)t.updateAds(DT);};
         auto scopeOut=[&](){return !t.aiming&&!t.adsLatch&&!t.vm.scoped&&t.adsT<.001f&&t.scopeFade<.001f&&t.currentFov()>g_set.fov-.2f;};
         scopeIn();bool enteredScope=t.vm.scoped&&t.scopeFade>.99f;
-        t.keys['H']=true;t.mouseDown[0]=t.mousePressed[0]=true;int rounds=t.weapons[3].mag;
+        t.keys['H']=true;t.mouseDown[0]=t.mousePressed[0]=true;int rounds=t.weapons[W_M24].mag;
         for(int n=0;n<40;n++)t.updateWeapons(DT);
-        report("polish: medical treatment leaves sniper zoom smoothly without firing",enteredScope&&scopeOut()&&t.weapons[3].mag==rounds);
+        report("polish: medical treatment leaves sniper zoom smoothly without firing",enteredScope&&scopeOut()&&t.weapons[W_M24].mag==rounds);
         t.clearGameplayInput();scopeIn();life.recovery=.6f;
         for(int n=0;n<40;n++)t.updateWeapons(DT);
         report("polish: recovery also clears an active scope",scopeOut());
@@ -299,10 +299,10 @@ int Game::runSettingsTests() {
         life.status=XL_DOWN;life.health=0;life.bleed=20;life.deadline=t.exLife.clock+20;t.player.health=0;t.state=ST_DEAD;
         for(int n=0;n<40;n++)t.update(DT);
         report("polish: downed update removes scope zoom while retaining the rescue window",scopeOut()&&t.state==ST_DEAD&&life.status==XL_DOWN&&!t.ex.result);
-        t.clearGameplayInput();life.status=XL_ACTIVE;life.health=t.player.health=100;life.kits=1;life.recovery=0;t.state=ST_PLAY;t.curWeapon=0;
-        t.weapons[0].cooldown=t.weapons[0].switchTimer=0;t.keys['H']=true;t.mouseDown[0]=t.mousePressed[0]=true;
-        rounds=t.weapons[0].mag;t.updateWeapons(DT);
-        report("polish: holding treatment at full health does not block the trigger",t.weapons[0].mag==rounds-1&&life.kits==1);
+        t.clearGameplayInput();life.status=XL_ACTIVE;life.health=t.player.health=100;life.kits=1;life.recovery=0;t.state=ST_PLAY;t.curWeapon=W_M4;
+        t.weapons[W_M4].cooldown=t.weapons[W_M4].switchTimer=0;t.keys['H']=true;t.mouseDown[0]=t.mousePressed[0]=true;
+        rounds=t.weapons[W_M4].mag;t.updateWeapons(DT);
+        report("polish: holding treatment at full health does not block the trigger",t.weapons[W_M4].mag==rounds-1&&life.kits==1);
         t.clearGameplayInput();t.net.leave();
         g_set=beforeSettings;g_setDirty=beforeDirty;g_upgLocal=beforeUpgrades;
         prog::g_prof=beforeProfile;prog::g_profDirty=beforeProfileDirty;prog::g_profReadOnly=beforeReadOnly;
@@ -311,22 +311,22 @@ int Game::runSettingsTests() {
     // reload key + auto reload toggle
     {
         resetP();
-        weapons[0].mag = 10; weapons[0].reserve = 90;
+        weapons[W_M4].mag = 10; weapons[W_M4].reserve = 90;
         settingsBindKey(ACT_THROWKNIFE,VK_OEM_4,true); // L is already the throwing-knife default.
         settingsBindKey(ACT_RELOAD,'L',true);
         pressed['R'] = true; updateWeapons(DT); pressed['R'] = false;
-        bool rIgnored = !weapons[0].reloading;
+        bool rIgnored = !weapons[W_M4].reloading;
         pressed['L'] = true; updateWeapons(DT); pressed['L'] = false;
-        bool reboundReloads = weapons[0].reloading;
+        bool reboundReloads = weapons[W_M4].reloading;
         report("reload bound to L: R ignored, L reloads", rIgnored && reboundReloads);
         g_set = Settings();
 
         for (int on = 0; on < 2; on++) {
             resetP();
             g_set.autoReload = on != 0;
-            weapons[0].mag = 0; weapons[0].reserve = 90;
+            weapons[W_M4].mag = 0; weapons[W_M4].reserve = 90;
             for (int i = 0; i < 90; i++) updateWeapons(DT);   // 1.5 s with an empty magazine
-            bool reloaded = weapons[0].reloading || weapons[0].mag > 0;
+            bool reloaded = weapons[W_M4].reloading || weapons[W_M4].mag > 0;
             report(on ? "auto reload ON: an empty magazine reloads by itself" : "auto reload OFF: an empty magazine stays empty until R", on ? reloaded : !reloaded);
         }
         g_set = Settings();
@@ -338,9 +338,9 @@ int Game::runSettingsTests() {
         report("new bindings default to X (weapon menu), I (inspect), B (optic), N (suppressor), H (grip); primary defaults to -1",
                d.key[ACT_WEAPON_MENU] == 'X' && d.key[ACT_INSPECT] == 'I' && d.key[ACT_OPTIC] == 'B' && d.key[ACT_SUPPRESSOR] == 'N' && d.key[ACT_GRIP] == 'H' && d.primary == -1);
         g_set = Settings();
-        g_set.key[ACT_WEAPON_MENU] = 'Z'; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = 7;
+        g_set.key[ACT_WEAPON_MENU] = 'Z'; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = W_MP7;
         settingsSaveTo(tmp); g_set = Settings(); settingsLoadFrom(tmp);
-        bool rt = g_set.key[ACT_WEAPON_MENU] == 'Z' && g_set.key[ACT_OPTIC] == 'O' && g_set.primary == 7 && g_set.key[ACT_INSPECT] == 'I';
+        bool rt = g_set.key[ACT_WEAPON_MENU] == 'Z' && g_set.key[ACT_OPTIC] == 'O' && g_set.primary == W_MP7 && g_set.key[ACT_INSPECT] == 'I';
         FILE* f = fopen(tmp.c_str(), "wb"); fputs("primary_weapon=99\nkey_weapon_menu=27\n", f); fclose(f);
         settingsLoadFrom(tmp);
         report("new bindings and primary weapon persist; primary is clamped, a reserved key falls back to X",
@@ -583,10 +583,10 @@ int Game::runSettingsTests() {
     {   // C11: Q last weapon, V never switches
         resetP();
         for (int i = 0; i < 10; i++) updateWeapons(DT);
-        curWeapon = 0; weapons[0].switchTimer = 0; lastWeapon = 0;
-        switchWeapon(2); weapons[curWeapon].switchTimer = 0; bool a = curWeapon == 2 && lastWeapon == 0;
-        pressed['Q'] = true; updateWeapons(DT); pressed['Q'] = false; weapons[curWeapon].switchTimer = 0; bool b = curWeapon == 0 && lastWeapon == 2;
-        pressed['Q'] = true; updateWeapons(DT); pressed['Q'] = false; weapons[curWeapon].switchTimer = 0; bool c = curWeapon == 2;
+        curWeapon = W_M4; weapons[W_M4].switchTimer = 0; lastWeapon = W_M4;
+        switchWeapon(W_M134); weapons[curWeapon].switchTimer = 0; bool a = curWeapon == W_M134 && lastWeapon == W_M4;
+        pressed['Q'] = true; updateWeapons(DT); pressed['Q'] = false; weapons[curWeapon].switchTimer = 0; bool b = curWeapon == W_M4 && lastWeapon == W_M134;
+        pressed['Q'] = true; updateWeapons(DT); pressed['Q'] = false; weapons[curWeapon].switchTimer = 0; bool c = curWeapon == W_M134;
         lastWeapon = 99; pressed['Q'] = true; updateWeapons(DT); pressed['Q'] = false;      // corrupt index: no crash, falls forward
         bool d = curWeapon >= 0 && curWeapon < WEAPON_COUNT && lastWeapon >= 0 && lastWeapon < WEAPON_COUNT;
         resetP(); for (int i = 0; i < 40; i++) updateWeapons(DT);

@@ -20,7 +20,7 @@ int runEvolutionExpansionTests(){
     for(int count:{20,30,40})for(unsigned seed=1;seed<=256;seed++){
         for(int round=0;round<2;round++){
             std::set<int> unique;
-            for(int i=0;i<count;i++){int w=pvpEvolutionWeapon(round*count+i,seed,count);rotations&=w>=0&&w<WEAPON_COUNT&&w!=4&&unique.insert(w).second;
+            for(int i=0;i<count;i++){int w=pvpEvolutionWeapon(round*count+i,seed,count);rotations&=w>=0&&w<WEAPON_COUNT&&w!=W_KATANA&&unique.insert(w).second;
                 if(isExpansionWeapon(w))seen[w-W_EXP_HARRIER]++;
             }
         }
@@ -32,7 +32,7 @@ int runEvolutionExpansionTests(){
     std::array<int,WEAPON_COUNT> basketFrequency{};
     for(unsigned seed=1;seed<=4096;seed++)for(int stage=0;stage<20;stage++)++basketFrequency[pvpEvolutionWeapon(stage,seed,20)];
     const float expected=4096.f*20/(WEAPON_COUNT-1);bool balanced=true;
-    for(int w=0;w<WEAPON_COUNT;w++)if(w!=4)balanced&=basketFrequency[w]>expected*.75f&&basketFrequency[w]<expected*1.25f;
+    for(int w=0;w<WEAPON_COUNT;w++)if(w!=W_KATANA)balanced&=basketFrequency[w]>expected*.75f&&basketFrequency[w]<expected*1.25f;
     check(balanced,"4096 short baskets do not systematically favor older weapon IDs");
     std::set<std::string> codes;
     for(int w=W_EXP_HARRIER;w<=W_EXP_FUSEBOX;w++){

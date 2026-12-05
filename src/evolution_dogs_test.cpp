@@ -50,11 +50,11 @@ int runEvolutionDogTests(Game&){
     ready();g.pvpm.find(90)->pos={12,0,-12};g.evoDogsActivate(90,1,1);auto& target=g.evoDogs.owners[90].dogs[0];
     target.pos=target.visual={0,0,-6};target.yaw=0;const Vec3 ro(0,1.5f,0),rd=normalize(Vec3(0,.5f,-6)-ro);
     auto assign=[&](int weapon){unsigned seed=1;while(pvpEvolutionWeapon(0,seed,g.pvpm.evolutionGunsPerRotation)!=weapon)++seed;g.pvpm.evolutionSeed=seed;g.pvpm.find(local)->evolutionStage=0;g.pvpEvolutionSyncLoadout();g.pvpm.t+=1;};
-    assign(1);float distance;const bool intersects=evoDogRay(target,ro,rd,20,distance);const float pistol=WEAPONS[1].damage*weaponFalloff(WEAPONS[1],distance);
-    check("pistol subtracts its actual weapon damage from 100 HP",intersects&&g.evoDogsHit(local,g.pvpAppliedLife,1,10,0,ro,rd,20)&&std::fabs(target.health-(100-pistol))<.01f);
-    const float health=target.health;check("duplicate pellet and invented weapon cannot damage again",!g.evoDogsHit(local,g.pvpAppliedLife,1,10,0,ro,rd,20)&&!g.evoDogsHit(local,g.pvpAppliedLife,3,11,0,ro,rd,20)&&target.health==health);
-    g.colliders.push_back({{-2,0,-3.1f},{2,3,-2.9f}});g.buildCollisionGrid();g.pvpm.t+=1;check("authoritative gun rays cannot shoot dogs through walls",!g.evoDogsHit(local,g.pvpAppliedLife,1,12,0,ro,rd,20)&&target.health==health);
-    g.colliders.clear();g.buildCollisionGrid();assign(3);const int kills=g.pvpm.find(local)->kills;check("a sniper kills the dog without player kill or promotion",g.evoDogsHit(local,g.pvpAppliedLife,3,13,0,ro,rd,20)&&target.phase==DOG_DOWN&&target.health==0&&g.pvpm.find(local)->kills==kills&&g.pvpm.find(local)->evolutionStage==0);
+    assign(W_G22);float distance;const bool intersects=evoDogRay(target,ro,rd,20,distance);const float pistol=WEAPONS[W_G22].damage*weaponFalloff(WEAPONS[W_G22],distance);
+    check("pistol subtracts its actual weapon damage from 100 HP",intersects&&g.evoDogsHit(local,g.pvpAppliedLife,W_G22,10,0,ro,rd,20)&&std::fabs(target.health-(100-pistol))<.01f);
+    const float health=target.health;check("duplicate pellet and invented weapon cannot damage again",!g.evoDogsHit(local,g.pvpAppliedLife,W_G22,10,0,ro,rd,20)&&!g.evoDogsHit(local,g.pvpAppliedLife,W_M24,11,0,ro,rd,20)&&target.health==health);
+    g.colliders.push_back({{-2,0,-3.1f},{2,3,-2.9f}});g.buildCollisionGrid();g.pvpm.t+=1;check("authoritative gun rays cannot shoot dogs through walls",!g.evoDogsHit(local,g.pvpAppliedLife,W_G22,12,0,ro,rd,20)&&target.health==health);
+    g.colliders.clear();g.buildCollisionGrid();assign(W_M24);const int kills=g.pvpm.find(local)->kills;check("a sniper kills the dog without player kill or promotion",g.evoDogsHit(local,g.pvpAppliedLife,W_M24,13,0,ro,rd,20)&&target.phase==DOG_DOWN&&target.health==0&&g.pvpm.find(local)->kills==kills&&g.pvpm.find(local)->evolutionStage==0);
     check("dead dogs no longer absorb bullets",!evoDogRay(target,ro,rd,20,distance));
     bool arsenalDamage=true;int checked=0;
     for(int weapon=0;weapon<WEAPON_COUNT;weapon++)if(WEAPONS[weapon].kind==0){
@@ -64,11 +64,11 @@ int runEvolutionDogTests(Game&){
         arsenalDamage&=ray&&g.evoDogsHit(local,g.pvpAppliedLife,weapon,100+weapon,0,ro,rd,20)&&std::fabs(target.health-expected)<.01f;checked++;
     }
     check("every registered hitscan gun uses its own damage, falloff and Evolution multipliers",arsenalDamage&&checked>80);
-    assign(1);target.health=100;target.phase=DOG_CHASING;target.ended=0;
+    assign(W_G22);target.health=100;target.phase=DOG_CHASING;target.ended=0;
     auto* promoted=g.pvpm.find(local);promoted->evolutionStage=1;promoted->evolution.event=1;promoted->evolution.eventAt=g.pvpm.t;
-    check("an in-flight hit still damages a dog after the same shot promotes its owner",g.evoDogsHit(local,g.pvpAppliedLife,1,400,0,ro,rd,20)&&target.health<100);
+    check("an in-flight hit still damages a dog after the same shot promotes its owner",g.evoDogsHit(local,g.pvpAppliedLife,W_G22,400,0,ro,rd,20)&&target.health<100);
     const float promotedHp=target.health;g.pvpm.t+=.46f;
-    check("promotion grace cannot keep an old gun usable after the shot window",!g.evoDogsHit(local,g.pvpAppliedLife,1,401,0,ro,rd,20)&&target.health==promotedHp);
+    check("promotion grace cannot keep an old gun usable after the shot window",!g.evoDogsHit(local,g.pvpAppliedLife,W_G22,401,0,ro,rd,20)&&target.health==promotedHp);
 
 
     ready();g.pvpm.find(90)->pos={12,0,-12};g.evoDogsActivate(90,1,1);auto& blastDog=g.evoDogs.owners[90].dogs[0];blastDog.pos={0,0,-6};

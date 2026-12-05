@@ -140,7 +140,7 @@ bool Game::evoDecoyActivate(int id,int life,int request) {
     d.charges=0;d.serial=++evoDecoy.sequence;d.active=true;d.brokenBy=0;d.ended=0;
     d.started=pvpm.t;d.until=pvpm.t+EVO_DECOY_SECONDS;d.nextStep=pvpm.t+.45f;
     d.origin=d.pos=d.previous=d.visualPos=at;d.yaw=yaw;d.visualInit=true;
-    d.skin=clampInt(id==pvpLocalId()?g_set.skin:skin,0,3);d.weapon=juggernautOn()?(id==pvpLocalId()?curWeapon:net.findById(id)?net.findById(id)->weapon:0):pvpm.evolutionWeapon(p->evolutionStage);
+    d.skin=clampInt(id==pvpLocalId()?g_set.skin:skin,0,3);d.weapon=juggernautOn()?(id==pvpLocalId()?curWeapon:net.findById(id)?net.findById(id)->weapon:W_M4):pvpm.evolutionWeapon(p->evolutionStage);
     d.actor.reset();EvolutionDecoyAccess::publish(*this,d,true);return true;
 }
 void Game::evoDecoyRelease() {

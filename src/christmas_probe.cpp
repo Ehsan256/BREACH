@@ -33,7 +33,7 @@ void christmasNativeProbe(Game& g,float dt){
         for(auto& p:g.christmas.players){p.served=p.id==santa;p.status=CHRISTMAS_ALIVE;p.life=std::max(1,p.life);}
         g.christmasReconcile();g.demoStatic=true;g.hostilesEnabled=false;g.toSpawn=0;g.enemies.clear();g.botRoster.clear();g.pvpBotCount=0;
         g.feeds.clear();g.deployFade=0;g.spawnShield=0;g.state=ST_PLAY;g.freecam=!(fps||cookieView);
-        g.curWeapon=0;g.weapons[0].mag=WEAPONS[0].magSize;g.weapons[0].reserve=WEAPONS[0].maxReserve;
+        g.curWeapon=W_M4;g.weapons[W_M4].mag=WEAPONS[W_M4].magSize;g.weapons[W_M4].reserve=WEAPONS[W_M4].maxReserve;
         g.christmasRt.announcement=0;g.christmasRt.throwAnim=0;
         logLine("[christmasnative] initialized scene=%s using original valley and real character renderers",selected);
     }
@@ -80,7 +80,7 @@ void christmasNativeProbe(Game& g,float dt){
             // compile, so a long native capture does not silently lose roles.
             if(cp.id!=1){p->lastHeard=netSnapshotAge(0);p->disconnected=false;}
             p->x=p->rx=cp.pos.x;p->y=p->ry=cp.pos.y;p->z=p->rz=cp.pos.z;
-            p->yaw=p->rYaw=0;p->weapon=0;p->pvpLife=p->ownerLife=cp.life;p->health=cp.id==santa?s.santaHealth:100;p->alive=true;
+            p->yaw=p->rYaw=0;p->weapon=W_M4;p->pvpLife=p->ownerLife=cp.life;p->health=cp.id==santa?s.santaHealth:100;p->alive=true;
         }
         g.christmasRt.renderPositions[cp.id]=cp.pos;
     }

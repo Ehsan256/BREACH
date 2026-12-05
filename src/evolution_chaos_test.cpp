@@ -75,10 +75,10 @@ int runEvolutionChaosTests(Game&){
         check("bot launch returns to a colliding floor without a navigation snap",top-floor.y>2.2f&&top-floor.y<2.5f&&std::fabs(body->vel.y)<.01f&&std::fabs(body->pos.y-g.groundHeightAt(body->pos.x,body->pos.z,.34f,body->pos.y,0))<.08f);
         g.msRemoveBot(botId);
     }else check("offline bot fixture spawns",false);
-    auto reload=[&](){place();g.curWeapon=0;g.weapons[0]=WeaponState();g.weapons[0].mag=0;g.weapons[0].reserve=WEAPONS[0].magSize*2;g.pvpDroneLaunchT=0;g.startReload();float elapsed=0;
-        for(int i=0;i<1800&&g.weapons[0].reloading;i++){g.updateWeapons(1.f/240);elapsed+=1.f/240;}return g.weapons[0].mag==WEAPONS[0].magSize?elapsed:0.f;};
+    auto reload=[&](){place();g.curWeapon=W_M4;g.weapons[W_M4]=WeaponState();g.weapons[W_M4].mag=0;g.weapons[W_M4].reserve=WEAPONS[W_M4].magSize*2;g.pvpDroneLaunchT=0;g.startReload();float elapsed=0;
+        for(int i=0;i<1800&&g.weapons[W_M4].reloading;i++){g.updateWeapons(1.f/240);elapsed+=1.f/240;}return g.weapons[W_M4].mag==WEAPONS[W_M4].magSize?elapsed:0.f;};
     g.evoChaos.enabled=false;const float standardReload=reload();force(EVO_CHAOS_OVERCLOCK);const float clockedReload=reload();
-    check("Overclock accelerates the real reload animation without creating rounds",standardReload>0&&clockedReload>0&&std::fabs(clockedReload/standardReload-.8f)<.01f&&g.weapons[0].reserve==WEAPONS[0].magSize);
+    check("Overclock accelerates the real reload animation without creating rounds",standardReload>0&&clockedReload>0&&std::fabs(clockedReload/standardReload-.8f)<.01f&&g.weapons[W_M4].reserve==WEAPONS[W_M4].magSize);
     g.pvpm.find(id)->evolution.deathsAtStage=3;
     check("comeback plus Overclock uses a bounded reload multiplier",g.modesReloadMul()<=1.501f&&g.modesReloadMul()>=1.49f);
     g.matchDraft=g.matchApplied;g.matchDraft.evolutionChaos=false;g.msApplyDraft();

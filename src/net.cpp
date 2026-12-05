@@ -1,6 +1,7 @@
 #include "weapon_roster.h"
 #define WIN32_LEAN_AND_MEAN
 #include "net.h"
+#include "test_net_lock.h"
 #include "settings.h"
 #include "voice.h"
 #include "throwing_knife.h"
@@ -48,6 +49,7 @@ float netSnapshotAge(float seen) {
 static void ensureWsa() {
     if (g_wsa) return;
     WSADATA d;
+    testNetLock();
     if (WSAStartup(MAKEWORD(2, 2), &d) == 0) g_wsa = true;
 }
 
@@ -677,7 +679,7 @@ bool Net::lagCompAccept(NetPlayer* sp, NetPlayer* tp, float now) {
 }
 
 bool Net::katanaAccept(NetPlayer* shooter,NetPlayer* target,float damage,bool head,bool cleave,float now) {
-    if(!shooter||!target||!shooter->alive||!target->alive||shooter->weapon!=4||head||
+    if(!shooter||!target||!shooter->alive||!target->alive||shooter->weapon!=W_KATANA||head||
        damage>(cleave?220.1f:170.1f))return false;
     if(!shooter->local&&!meleeCover)return false; // Remote melee must have a Game-owned cover check.
     if(meleeCover&&!meleeCover(shooter->id,target->id))return false;
@@ -1080,7 +1082,7 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
             p->health=live?hp:0;p->alive=live;p->pvpLife=life;
         }
     }
-    p->weapon = wpn >= 0 && wpn < WEAPON_COUNT ? wpn : 0;
+    p->weapon = wpn >= 0 && wpn < WEAPON_COUNT ? wpn : W_M4;
     if(!pvpHealth || m_role!=NET_HOST){p->kills=k;p->deaths=d;}
     if (nm[0] && m_role != NET_HOST) p->name = nm;   // host is the authority on (unique) names
     p->lastHeard = now;
@@ -1727,7 +1729,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         float dmg = 0;
         armory::WeaponConfig config;
         int fields=sscanf(line,"HB %d %d %f %d %d %d %d %d %28s %c",&shooter,&bot,&dmg,&head,&cleave,&weapon,&ep,&life,token,&trailing);
-        if (fields==9&&bot>0&&head>=0&&head<=1&&cleave>=0&&cleave<=1&&(!cleave||(!head&&weapon==4&&dmg<=220.1f))) {
+        if (fields==9&&bot>0&&head>=0&&head<=1&&cleave>=0&&cleave<=1&&(!cleave||(!head&&weapon==W_KATANA&&dmg<=220.1f))) {
             EvHitBot e;
             NetPlayer* sender=findByAddr(from);if(!sender||sender->id!=shooter||!sender->alive||sender->gunshipLocked||sender->antiAirEquipped||!std::isfinite(dmg)||dmg<=0||dmg>(m_zombie==2?50000.f:1.e10f)||evHitBots.size()>=256)return;
             if(ep!=pvpEpoch||life!=sender->pvpLife||(weapon < -2&&weapon!=KNIFE_WEAPON)||weapon==-1||weapon>=WEAPON_COUNT||!netArmoryDecode(token,config)||
@@ -1748,7 +1750,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         float dmg = 0;
         armory::WeaponConfig config;
         int fields=sscanf(line, "HP %d %d %f %d %d %d %d %d %d %28s%n", &shooter, &target, &dmg, &head,&ep,&sl,&tl,&cleave,&weapon,token,&consumed);
-        if(fields!=10 || cleave<0 || cleave>1 || (weapon < -2 && weapon != KNIFE_WEAPON) || weapon >= WEAPON_COUNT || head<0 || head>1 || (cleave&&weapon!=4)||
+        if(fields!=10 || cleave<0 || cleave>1 || (weapon < -2 && weapon != KNIFE_WEAPON) || weapon >= WEAPON_COUNT || head<0 || head>1 || (cleave&&weapon!=W_KATANA)||
            !netArmoryDecode(token,config)||(weapon>=0&&config.weapon!=weapon))return;
         if(!std::isfinite(dmg)||dmg<=0||dmg>50000)return;
         // The reliable hit can precede the next 20 Hz movement report. Carry
@@ -1778,10 +1780,10 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         if(pvpHealth) {
             auto* sp=find(shooter);auto* tp=find(target);
             if(ep!=pvpEpoch||!sp||!tp||sl!=sp->pvpLife||tl!=tp->pvpLife||!sp->alive||!tp->alive)return;
-            if(cleave || weapon==4) {
+            if(cleave || weapon==W_KATANA) {
                 if(!katanaAccept(sp,tp,dmg,head!=0,cleave!=0,now))return;
             } else if(from.sin_family && weapon!=KNIFE_WEAPON && !acceptsShotAim(sp,tp))return;
-        } else if(cleave||weapon==4) {
+        } else if(cleave||weapon==W_KATANA) {
             if(!katanaAccept(find(shooter),find(target),dmg,head!=0,cleave!=0,now))return;
         }
         if (hitGate && !hitGate(shooter, target, dmg, head != 0, weapon)) return;
@@ -1804,7 +1806,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         NetPlayer* tp = find(target);
         NetPlayer* sp = find(shooter);
         if (!tp || !tp->alive) return;
-        if (!cleave&&weapon!=4&&weapon!=KNIFE_WEAPON&&!acceptsShotAim(sp,tp)) return;      // firearm aim plausibility; katana uses its area cone above
+        if (!cleave&&weapon!=W_KATANA&&weapon!=KNIFE_WEAPON&&!acceptsShotAim(sp,tp)) return;      // firearm aim plausibility; katana uses its area cone above
         if (sp && sp->team == tp->team && !m_ffa) return;
         tp->health -= dmg;
         if (tp->health <= 0.0f) {

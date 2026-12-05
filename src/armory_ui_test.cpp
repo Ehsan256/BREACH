@@ -27,28 +27,28 @@ struct ArmoryUiAccess {
             g.clearGameplayInput();g.armoryUi.focusAction=a;g.armoryUi.focusValue=value;
             g.pressed[VK_RETURN]=true;g.arsenalFrame(.016f);
         };
-        g.curWeapon=3;g.weapons[3].mag=2;g.weapons[3].reserve=9;
+        g.curWeapon=W_M24;g.weapons[W_M24].mag=2;g.weapons[W_M24].reserve=9;
         g.armoryOpen();
         std::string before=prog::serialize(prog::g_prof);
-        action(A_WEAPON,2); action(A_OPEN);
-        check(before==prog::serialize(prog::g_prof)&&g.curWeapon==3&&g.weapons[3].mag==2&&g.weapons[3].reserve==9,"browsing and opening Gunsmith preserve account and live ammunition");
+        action(A_WEAPON,W_M134); action(A_OPEN);
+        check(before==prog::serialize(prog::g_prof)&&g.curWeapon==W_M24&&g.weapons[W_M24].mag==2&&g.weapons[W_M24].reserve==9,"browsing and opening Gunsmith preserve account and live ammunition");
         action(A_SLOT,BARREL); action(A_CANDIDATE,LONG_BARREL); action(A_APPLY);
         check(g.armoryUi.draft.attachments[BARREL]==0,"locked attachment cannot change the draft");
-        grantAttachment(prog::g_prof.inventory,2,LONG_BARREL);
+        grantAttachment(prog::g_prof.inventory,W_M134,LONG_BARREL);
         action(A_APPLY);
         check(g.armoryUi.draft.attachments[BARREL]==LONG_BARREL,"owned candidate enters draft");
         g.inputKey(VK_ESCAPE,true,false);
         check(g.armoryVisible()&&g.armoryUi.screen==COLLECTION&&g.armoryUi.draft.attachments[BARREL]==0,"Escape cancels an unsaved build before leaving Armory");
         action(A_PRIMARY);
-        check(prog::g_prof.inventory.loadouts[0].build[0].weapon==2&&prog::g_prof.inventory.active==0,"saving a build activates the matching loadout for deployment");
+        check(prog::g_prof.inventory.loadouts[0].build[0].weapon==W_M134&&prog::g_prof.inventory.active==0,"saving a build activates the matching loadout for deployment");
         check(g.armoryUi.saveFailed&&prog::g_profDirty,"read-only save exposes failure and retains dirty state");
         // RPG is on a later collection page; navigate to its visible category
         // before using the same focused controls a player can actually reach.
         action(A_CATEGORY,UI_TACTICAL);action(A_WEAPON,W_RPG);action(A_WEAPON_KEY,1);
-        check(prog::g_prof.weaponKeys[1]==W_RPG&&prog::g_prof.weaponKeys[9]==1,
+        check(prog::g_prof.weaponKeys[1]==W_RPG&&prog::g_prof.weaponKeys[9]==W_G22,
             "Armory number-key action swaps RPG onto the requested digit");
         action(A_ACTIVATE);
-        check(prog::g_prof.inventory.active==0&&g.curWeapon==3&&g.weapons[3].mag==2,"activation changes next spawn only");
+        check(prog::g_prof.inventory.active==0&&g.curWeapon==W_M24&&g.weapons[W_M24].mag==2,"activation changes next spawn only");
         action(A_RENAME);g.armoryUi.nameDraft="CANCEL ME";g.inputKey(VK_ESCAPE,true,false);
         check(prog::g_prof.inventory.loadouts[0].name=="LOADOUT 1"&&!g.armoryUi.renaming,"Escape cancels rename without committing");
         action(A_RENAME);g.armoryUi.nameDraft="ALPHA";action(A_NAME_SAVE);

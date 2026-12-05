@@ -151,8 +151,8 @@ bool replaceOptic(const armory::WeaponConfig& c) {
     return d&&d->optic>=0&&d->optic!=weaponStockOptic(c.weapon);
 }
 bool bakedOptic(int w,const Vec3& p) {
-    if(w==0)return p.y>.0918f&&p.z>-.61f&&p.z<-.34f;
-    if(w==7)return p.y>.060f&&p.z>-.39f&&p.z<-.19f;
+    if(w==W_M4)return p.y>.0918f&&p.z>-.61f&&p.z<-.34f;
+    if(w==W_MP7)return p.y>.060f&&p.z>-.39f&&p.z<-.19f;
     return false; // Signature/sniper scopes are fixed by the compatibility table.
 }
 Vertex interpolate(const Vertex& a,const Vertex& b,float t) {
@@ -189,7 +189,7 @@ void partition(int w,const MeshBuilder& source,const ArmorySockets& sockets,Mesh
         polygon(out[0],clipZ(front,sockets.barrelZ,true));
     }
 }
-float actionBarrelJoint(int w,const ArmorySockets& s) { return w==2?s.barrelZ+.70f:s.barrelZ; }
+float actionBarrelJoint(int w,const ArmorySockets& s) { return w==W_M134?s.barrelZ+.70f:s.barrelZ; }
 void addBounds(ArmoryBounds& b,const MeshBuilder& mesh,const Mat4& m=Mat4()) { for(const auto& v:mesh.vertices)b.add(m.transformPoint(v.pos)); }
 void corners(ArmoryBounds& b,const ArmoryBounds& source,const Mat4& m) {
     if(!source.valid())return;
@@ -233,7 +233,7 @@ void buildGeometry(ArmoryGeometry& g,int w,int lod=0) {
     Mat4 gunInverse=Mat4::translation({-p.gun.m[12],-p.gun.m[13],-p.gun.m[14]});
     if(p.drawMagazine)addBounds(g.bounds,mag,gunInverse*p.magazine);
     if(isArsenalRevolver(w))addBounds(g.bounds,crane,gunInverse*p.crane);
-    if(w!=7)addBounds(g.bounds,action,gunInverse*p.action); // MP7 extra is transparent optic glass.
+    if(w!=W_MP7)addBounds(g.bounds,action,gunInverse*p.action); // MP7 extra is transparent optic glass.
     MeshBuilder a[2];float joint=actionBarrelJoint(w,sockets);
     for(size_t i=0;i+2<action.indices.size();i+=3) {
         std::vector<Vertex> tri={action.vertices[action.indices[i]],action.vertices[action.indices[i+1]],action.vertices[action.indices[i+2]]};
@@ -400,7 +400,7 @@ struct ArmoryPreviewAccess {
         auto applyMaterial=[&](const GunMaterial& value,GLuint overrideColor){if(!depth)material(shader,value,overrideColor,scene);};
         auto m=depth?GunMaterial():gunMaterial(w,slot==3?(isArsenalWeapon(w)?0:2):slot>=4?0:slot,slot>=4);
         auto accessoryMaterial=isArsenalWeapon(w)&&m.physical?gunMaterial(w,0,false):GunMaterial{game.texWhite.id,0,.44f,.45f};
-        if(!depth&&slot==3&&(w==9||(w==8&&classicAkAvailable())))m=gunMaterial(w,0);
+        if(!depth&&slot==3&&(w==W_DEAGLE||(w==W_AK&&classicAkAvailable())))m=gunMaterial(w,0);
         GLuint camo=!depth&&!isWorldWarWeapon(w)?camoTextureId(c.skin):0;
         applyMaterial(m,camo);
         if(slot<3) {
@@ -414,7 +414,7 @@ struct ArmoryPreviewAccess {
             }
         } else if(slot==3)draw(lod?geo.magazineFull:game.vmMag[w],model*magazineMatrix(c,geo.magazine));
         else if(slot==4) {
-            if(w==7)return; // MP7 extra is glass, never an opaque moving action.
+            if(w==W_MP7)return; // MP7 extra is glass, never an opaque moving action.
             if(barrelScale(c)!=1){draw(geo.actionBody,model);draw(geo.actionBarrel,model*barrelMatrix(c,actionBarrelJoint(w,sockets)));}
             else draw(lod?geo.actionFull:game.vmExtra[w],model);
         } else if(w==W_BASTION)draw(game.vmBastionCover,model);
@@ -424,7 +424,7 @@ struct ArmoryPreviewAccess {
             static const bool noEmission=getenv("MW4_NOARSENALEMISSION")!=nullptr;
             shader.set1f("uEmissive",noEmission?0.f:3.f);draw(geo.indicators,model);shader.set1f("uEmissive",0);
         }
-        if(slot==4&&w==2) {
+        if(slot==4&&w==W_M134) {
             // Gatling accessories belong to the rotating barrel cluster, not its central axle.
             applyMaterial(accessoryMaterial,0);
             float end=barrelMatrix(c,actionBarrelJoint(w,sockets)).transformPoint({0,0,-.635f}).z;
@@ -439,15 +439,15 @@ struct ArmoryPreviewAccess {
         applyMaterial(accessoryMaterial,0);
         if(replaceOptic(c)) {
             int optic=armory::attachmentDef(c.attachments[armory::OPTIC])->optic;
-            if(w==8&&classicAkAvailable()&&(optic==OPT_REDDOT||optic==OPT_ACOG))draw(classicAkOpticBridge(),model);
+            if(w==W_AK&&classicAkAvailable()&&(optic==OPT_REDDOT||optic==OPT_ACOG))draw(classicAkOpticBridge(),model);
             if(optic==OPT_REDDOT||optic==OPT_ACOG)draw(game.vm.attOptic[optic==OPT_REDDOT?0:1],model*Mat4::translation(sockets.optic));
             else if(optic==OPT_IRON&&!isArsenalWeapon(w))draw(game.vm.attOptic[2],model*Mat4::translation(sockets.optic));
         }
         Vec3 muzzle=barrelMatrix(c,sockets.barrelZ).transformPoint(sockets.muzzle);
         if(c.attachments[armory::MUZZLE]==armory::SUPPRESSOR)draw(game.vm.attSupp,model*Mat4::translation(muzzle));
-        if(c.attachments[armory::MUZZLE]==armory::COMPENSATOR&&w!=2)draw(preview.compensator,model*Mat4::translation(muzzle));
+        if(c.attachments[armory::MUZZLE]==armory::COMPENSATOR&&w!=W_M134)draw(preview.compensator,model*Mat4::translation(muzzle));
         if(c.attachments[armory::UNDERBARREL]==armory::FOREGRIP)draw(game.vm.attGrip,model*Mat4::translation(sockets.grip));
-        if(barrelScale(c)!=1&&w!=2)draw(preview.barrelSleeve,model*Mat4::translation(muzzle+Vec3(0,0,.11f))*Mat4::scaling({1,1,barrelScale(c)>1?1.f:.7f}));
+        if(barrelScale(c)!=1&&w!=W_M134)draw(preview.barrelSleeve,model*Mat4::translation(muzzle+Vec3(0,0,.11f))*Mat4::scaling({1,1,barrelScale(c)>1?1.f:.7f}));
         if(c.attachments[armory::STOCK]==armory::STABLE_STOCK)draw(preview.cheekRest,model);
         if(c.charm>=0&&c.charm<8)draw(preview.charms[c.charm],model*Mat4::translation(sockets.charm)*Mat4::rotationY(-PI*.5f));
     }
@@ -551,7 +551,7 @@ int runArmoryPreviewTests(Game& game) {
     for(int w=0;w<WEAPON_COUNT;w++) {
         testWeapon=w;
         MeshBuilder original[VMM_COUNT];buildWeaponModel(w,original);auto sockets=armoryWeaponSockets(w);
-        if(w==8&&classicAkAvailable()) {
+        if(w==W_AK&&classicAkAvailable()) {
             const auto* imported=classicAkGeometry();const auto bridge=buildClassicAkOpticBridge();ArmoryBounds mount;
             addBounds(mount,bridge);
             check(mount.valid()&&std::fabs(mount.hi.y-imported->optic.y)<.00001f,"imported AK optic adapter meets the sight base");
@@ -575,7 +575,7 @@ int runArmoryPreviewTests(Game& game) {
         }
         check(bounds.valid()&&length(bounds.hi-bounds.lo)>.1f&&length(bounds.hi-bounds.lo)<3.f,"actual mesh bounds");
         check(std::fabs(before-after)<std::max(.00001,before*.0001),"partition preserves authored surface area");
-        if(w==0||w==7)check(opticTriangles>20,"baked optic is removable");
+        if(w==W_M4||w==W_MP7)check(opticTriangles>20,"baked optic is removable");
         armory::WeaponConfig c;c.weapon=w;c.attachments[armory::BARREL]=armory::LONG_BARREL;
         check(length(barrelMatrix(c,sockets.barrelZ).transformPoint({0,0,sockets.barrelZ})-Vec3(0,0,sockets.barrelZ))<.00001f,"barrel joint fixed");
         check(barrelMatrix(c,sockets.barrelZ).transformPoint(sockets.muzzle).z<sockets.muzzle.z,"long barrel moves muzzle forward");

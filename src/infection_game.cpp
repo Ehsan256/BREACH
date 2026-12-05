@@ -9,7 +9,7 @@
 
 static bool survivorGun(int weapon) {
     return weapon >= 0 && weapon < WEAPON_COUNT && WEAPONS[weapon].kind == 0 &&
-        weapon != 2 && !isArsenalLmg(weapon) && !isWorldWarWeapon(weapon) &&
+        weapon != W_M134 && !isArsenalLmg(weapon) && !isWorldWarWeapon(weapon) &&
         !isEvolutionWeapon(weapon) && !isExpansionWeapon(weapon);
 }
 
@@ -205,16 +205,16 @@ bool Game::infectionCanFight() const {
 }
 
 bool Game::infectionWeaponAllowed(int weapon) const {
-    if (infectionInfected(pvpLocalId())) return weapon == 0;
+    if (infectionInfected(pvpLocalId())) return weapon == W_M4;
     return weapon == infectionPrimary || weapon == infectionSecondary;
 }
 
 void Game::infectionSpawnLoadout() {
     const bool infected = infectionInfected(pvpLocalId());
-    infectionPrimary = survivorGun(curWeapon) && curWeapon != 1 && curWeapon != 9 && !isArsenalHandgun(curWeapon) ? curWeapon : 0;
-    infectionSecondary = survivorGun(lastWeapon) && (lastWeapon == 1 || lastWeapon == 9 || isArsenalHandgun(lastWeapon)) ? lastWeapon : 1;
-    curWeapon = infected ? 0 : infectionPrimary;
-    lastWeapon = infected ? 0 : infectionSecondary;
+    infectionPrimary = survivorGun(curWeapon) && curWeapon != W_DEAGLE && !isArsenalHandgun(curWeapon) ? curWeapon : W_M4;
+    infectionSecondary = survivorGun(lastWeapon) && (lastWeapon == W_DEAGLE || isArsenalHandgun(lastWeapon)) ? lastWeapon : W_DEAGLE;
+    curWeapon = infected ? W_M4 : infectionPrimary;
+    lastWeapon = infected ? W_M4 : infectionSecondary;
     for (int i = 0; i < WEAPON_COUNT; ++i) {
         auto& w = weapons[i];
         const bool issued = !infected && infectionWeaponAllowed(i);

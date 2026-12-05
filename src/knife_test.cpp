@@ -25,10 +25,10 @@ int runKnifeTests(Game&) {
     auto fresh = [&]() {
         g.pvpStop(); g.net.leave(); g.resetGame(); g.enemies.clear(); g.colliders.clear(); g.ramps.clear(); g.trav.clear();
         g.activePowerups.clear(); g.pickups.clear(); g.eProjs.clear(); g.pendingSpawns.clear(); g.bounds = {-80, 80, -80, 80}; g.buildCollisionGrid();
-        g.state = ST_PLAY; g.gameMode = MODE_PRACTICE; g.demo = false; g.mute = true; g.curWeapon = 0;
+        g.state = ST_PLAY; g.gameMode = MODE_PRACTICE; g.demo = false; g.mute = true; g.curWeapon = W_M4;
         g.player.pos = {0, 0, 0}; g.player.yaw = g.player.pitch = 0; g.player.onGround = true; g.player.health = 100; g.player.stamina = 1;
         g.player.rootT = g.player.mantleT = 0; g.meleeTimer = g.throwTimer = 0;
-        g.weapons[0] = WeaponState(); g.weapons[0].mag = WEAPONS[0].magSize; g.weapons[0].reserve = WEAPONS[0].startReserve;
+        g.weapons[W_M4] = WeaponState(); g.weapons[W_M4].mag = WEAPONS[W_M4].magSize; g.weapons[W_M4].reserve = WEAPONS[W_M4].startReserve;
         g.upg.open = false; g.wpnMenuOpen = false; g.showScores = false;
         g.clearGameplayInput(); g.knifeRefill(); g.knifeList.clear();
     };

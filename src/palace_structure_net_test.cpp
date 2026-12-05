@@ -24,10 +24,10 @@ int runPalaceStructureNetTests(Game&) {
     check("both peers initialize the same complete structural roster and epoch",c.pvpOn()&&c.throwEpoch==h.throwEpoch&&c.palaceStructures.items.size()==h.palaceStructures.items.size()&&h.palaceStructures.items.size()>300);
     int door=-1;for(size_t i=0;i<palaceStructureLayout().size();i++){auto& d=palaceStructureLayout()[i];if(d.kind==PS_DOOR&&length(d.center-Vec3(61,1.6f,-12.5f))<.01f)door=(int)i;}
     if(door<0||!c.pvpOn()){check("door fixture exists",false);cleanup();return fail;}
-    h.player.pos={-88,0,0};c.player.pos={57,0,-12.5f};c.curWeapon=5;c.weapons[5]=WeaponState();c.weapons[5].mag=WEAPONS[5].magSize;
+    h.player.pos={-88,0,0};c.player.pos={57,0,-12.5f};c.curWeapon=W_SPAS;c.weapons[W_SPAS]=WeaponState();c.weapons[W_SPAS].mag=WEAPONS[W_SPAS].magSize;
     Vec3 direction=normalize(palaceStructureLayout()[door].center-c.cameraPos());c.player.yaw=std::atan2(-direction.x,-direction.z);c.player.pitch=std::asin(direction.y);c.adsT=1;c.aiming=true;c.bloom=0;
-    h.netPushLocal();c.netPushLocal();drain(300);const int shell=c.weapons[5].mag;c.tryFire();drain(300);
-    check("remote shotgun input spends one shell and breaches host-owned door exactly once",c.weapons[5].mag==shell-1&&h.palaceStructures.items[door].stage==2&&h.palaceStructures.items[door].seq==1);
+    h.netPushLocal();c.netPushLocal();drain(300);const int shell=c.weapons[W_SPAS].mag;c.tryFire();drain(300);
+    check("remote shotgun input spends one shell and breaches host-owned door exactly once",c.weapons[W_SPAS].mag==shell-1&&h.palaceStructures.items[door].stage==2&&h.palaceStructures.items[door].seq==1);
     check("same breach removes host and client movement collision",c.palaceStructures.items[door].stage==2&&!h.circleBlocked(61,-12.5f,0,.34f,1.8f,0)&&!c.circleBlocked(61,-12.5f,0,.34f,1.8f,0));
     std::ostringstream request;request<<"DR "<<c.throwEpoch<<' '<<c.airLife(cid)<<" 1 "<<door<<" 5 "<<c.cameraPos().x<<' '<<c.cameraPos().y<<' '<<c.cameraPos().z<<' '<<direction.x<<' '<<direction.y<<' '<<direction.z;
     c.net.sendThrowable(request.str(),true);drain(100);check("replayed structural request cannot damage or present twice",h.palaceStructures.items[door].seq==1&&c.palaceStructures.items[door].seq==1);
@@ -45,7 +45,7 @@ int runPalaceStructureNetTests(Game&) {
     }
     check("shared roster includes the new courtyard crate stack",stack>=0);
     if(stack<0){cleanup();return fail;}
-    c.player.pos={-17,0,-55.8f};c.curWeapon=0;c.weapons[0]=WeaponState();c.weapons[0].mag=WEAPONS[0].magSize;
+    c.player.pos={-17,0,-55.8f};c.curWeapon=W_M4;c.weapons[W_M4]=WeaponState();c.weapons[W_M4].mag=WEAPONS[W_M4].magSize;
     direction=normalize(palaceStructureLayout()[stack].center-c.cameraPos());
     c.player.yaw=std::atan2(-direction.x,-direction.z);c.player.pitch=std::asin(direction.y);c.adsT=1;c.aiming=true;c.bloom=0;
     c.netPushLocal();drain(300);
