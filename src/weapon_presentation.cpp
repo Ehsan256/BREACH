@@ -4,6 +4,7 @@
 #include "gfx_perf.h"
 #include "material_loader.h"
 #include "classic_ak.h"
+#include "models_arsenal.h"
 #include <cstdlib>
 
 namespace { bool preparingGunMaterials = false;MatMaps arsenalFinishes[2][10];bool finishTried[2][10]={};int weaponMaterialQuality=1; }
@@ -16,7 +17,7 @@ bool validWeaponPresentation(const WeaponPresentation& p) {
         p.phaseU>=0&&p.phaseU<=1000&&p.shellCount>=0&&p.shellCount<=64&&p.actionU>=0&&p.actionU<=1000&&p.shot>=0;
 }
 int arsenalMaterialFinish(int number,int slot) {
-    if(number<1||number>ARSENAL_WEAPON_COUNT||slot<0||slot>2)return -1;
+    if(number<1||number>ARSENAL_SPEC_COUNT||slot<0||slot>2)return -1;
     if(slot==2)return 5; // rubber
     if(number>=51){if(slot==1)return number==52||number==62||number==68?6:3;return number==52||number==62||number==68?1:number==64?2:0;}
     if(slot==1)return number==6||number==19||number==25||number==27||number==41||number==43||number==46?6:3;
@@ -45,7 +46,7 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
     }
     weapon=clampInt(weapon,0,WEAPON_COUNT-1);slot=clampInt(slot,0,2);
     if(action&&isArsenalWeapon(weapon)&&isPumpWeapon(weapon))slot=1;
-    if(weapon==8&&classicAkAvailable()) {
+    if(weapon==W_AK&&classicAkAvailable()) {
         // The original atlas already contains the gun's finish and highlights.
         // A subtle material response preserves its wood and blued-steel colours.
         const bool wood=slot==1&&!action;
@@ -60,10 +61,8 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
         static const Def period[WW2_WEAPON_COUNT][3]={
             {{12,.62f,.42f},{8,.66f,0},{12,.65f,.40f}}, // Garand: phosphate steel / oiled walnut
             {{12,.53f,.55f},{8,.60f,0},{5,.55f,.55f}},  // Thompson: worn steel / dark walnut
-            {{12,.56f,.50f},{11,.72f,0},{5,.50f,.55f}}, // M1911: parkerized / checkered walnut
             {{5,.43f,.65f},{9,.63f,0},{5,.49f,.60f}},   // Kar98: blued steel / laminated stock
-            {{5,.52f,.58f},{10,.66f,0},{5,.57f,.50f}},  // MP40: blued steel / brown phenolic furniture
-            {{5,.42f,.65f},{10,.68f,0},{5,.50f,.55f}}   // P38: blued steel / ribbed phenolic grips
+            {{5,.52f,.58f},{10,.66f,0},{5,.57f,.50f}}   // MP40: blued steel / brown phenolic furniture
         };
         d=period[weapon-W_GARAND][slot];
     }
@@ -85,10 +84,10 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
     }
     // The fixed barrel/frame and reciprocating slide share stainless steel in
     // first person, armory previews and remote-player weapon rendering.
-    if(action&&weapon==9)d={1,.14f,.96f};
+    if(action&&weapon==W_DEAGLE)d={1,.14f,.96f};
     if(isArsenalWeapon(weapon)) {
         if(!graphicsVeryLow()&&weaponPbrShaderReady()) {
-            const int number=weapon-PRE_ARSENAL_WEAPON_COUNT+1;
+            const int number=arsenalWeaponSpec(weapon);
             const int finish=arsenalMaterialFinish(number,slot);
             int tier=weaponMaterialQuality<=0?1:0;auto& maps=arsenalFinishes[tier][finish];
             if(!finishTried[tier][finish]){finishTried[tier][finish]=true;loadWeaponFinish(finish,weaponMaterialQuality,maps);}
@@ -101,7 +100,7 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
             {3,.90f,0},{8,.60f,0},{0,.08f,0},{4,.55f,.25f},{0,.62f,.30f}
         };
         static_assert(sizeof(fallback)/sizeof(fallback[0])==10,"Every shared finish needs a procedural fallback");
-        d=fallback[arsenalMaterialFinish(weapon-PRE_ARSENAL_WEAPON_COUNT+1,slot)];
+        d=fallback[arsenalMaterialFinish(arsenalWeaponSpec(weapon),slot)];
     }
     if(!built[d.kind]) {
         const bool timing=getenv("MW4_PERF")!=nullptr||benchActive();

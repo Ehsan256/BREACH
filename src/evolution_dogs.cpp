@@ -131,10 +131,10 @@ bool Game::evoDogsHit(int id,int life,int weapon,int request,int pellet,Vec3 ro,
     if(def.kind==2||(weapon!=pvpm.evolutionWeapon(shooter->evolutionStage)&&!justPromoted)||pellet<0||pellet>=std::max(1,std::min(32,def.pellets))||length2(ro-(shooter->pos+Vec3(0,1.5f,0)))>2.8f*2.8f||!lineOfSight(shooter->pos+Vec3(0,1.5f,0),ro))return false;
     if(id!=pvpLocalId())if(const auto* peer=net.findById(id)){Vec3 aim(-std::sin(peer->yaw)*std::cos(peer->pitch),std::sin(peer->pitch),-std::cos(peer->yaw)*std::cos(peer->pitch));if(dot(aim,rd)<.62f)return false;}
     auto& gate=it->second;if(request<gate.shotRequest)return false;
-    if(request>gate.shotRequest){const float delay=weapon==4?.25f:weapon==W_TRIDENT?.035f:std::max(.018f,60.f/std::max(1.f,def.rpm)*.65f);if(pvpm.t-gate.shotAt<delay)return false;gate.shotRequest=request;gate.shotAt=pvpm.t;gate.shotWeapon=weapon;gate.pellets=0;}
+    if(request>gate.shotRequest){const float delay=weapon==W_KATANA?.25f:weapon==W_TRIDENT?.035f:std::max(.018f,60.f/std::max(1.f,def.rpm)*.65f);if(pvpm.t-gate.shotAt<delay)return false;gate.shotRequest=request;gate.shotAt=pvpm.t;gate.shotWeapon=weapon;gate.pellets=0;}
     else if(gate.shotWeapon!=weapon||pvpm.t-gate.shotAt>.30f)return false;
     const auto bit=std::uint32_t(1)<<pellet;if(gate.pellets&bit)return false;gate.pellets|=bit;
-    float distance=std::min(range,weapon==4?3.9f:def.range),world;Vec3 normal;
+    float distance=std::min(range,weapon==W_KATANA?3.9f:def.range),world;Vec3 normal;
     if(rayBallistic(ro,rd,distance,world,normal))distance=std::min(distance,world);
     for(const auto& p:pvpm.pl)if(p.present&&p.alive&&p.id!=id){
         float a,b;const AABB body{p.pos+Vec3(-.38f,0,-.38f),p.pos+Vec3(.38f,1.94f,.38f)};
@@ -143,7 +143,7 @@ bool Game::evoDogsHit(int id,int life,int weapon,int request,int pellet,Vec3 ro,
     EvoDogOwner* owner=nullptr;EvoDog* found=nullptr;
     for(auto& pair:evoDogs.owners)if(pair.first!=id)for(auto& d:pair.second.dogs){float hit;if(evoDogRay(d,ro,rd,distance,hit,id==pvpLocalId()?0:.09f)){distance=hit;owner=&pair.second;found=&d;}}
     if(!found)return false;
-    const float damage=(weapon==4?85.f:def.damage*weaponFalloff(def,distance))*pvpEvolutionDamageMultiplier(weapon,distance);
+    const float damage=(weapon==W_KATANA?85.f:def.damage*weaponFalloff(def,distance))*pvpEvolutionDamageMultiplier(weapon,distance);
     return EvolutionDogAccess::damage(*this,*owner,*found,damage);
 }
 bool Game::evoDogsShot(Vec3 ro,Vec3 rd,float range,int weapon,int request,int pellet,float& hit){

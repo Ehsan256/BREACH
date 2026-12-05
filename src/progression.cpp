@@ -129,15 +129,15 @@ static bool gunOk(int w) { return wOk(w) && WEAPONS[w].kind != 1; }
 Class classDefault(int slot) {
     Class c;
     c.name = std::string("CLASS ") + (char)('1' + std::max(0, std::min(slot, CLASS_SLOTS - 1)));
-    c.primary = 0; c.secondary = 1; c.melee = 0; c.grenade = 0; c.used = false;
+    c.primary = W_M4; c.secondary = W_DEAGLE; c.melee = 0; c.grenade = 0; c.used = false;
     return c;
 }
 int classValidate(Class& c, const Profile& p) {
     int fixes = 0;
     std::string nm = classSanitizeName(c.name);
     if (nm != c.name) { c.name = nm; fixes++; }
-    if (!gunOk(c.primary)) { c.primary = 0; fixes++; }
-    if (!gunOk(c.secondary) || c.secondary == c.primary) { c.secondary = (c.primary == 1) ? 9 : 1; if (!gunOk(c.secondary) || c.secondary == c.primary) c.secondary = (c.primary + 1) % std::max(1, MODERN_WEAPON_COUNT); fixes++; }
+    if (!gunOk(c.primary)) { c.primary = W_M4; fixes++; }
+    if (!gunOk(c.secondary) || c.secondary == c.primary) { c.secondary = (c.primary == W_DEAGLE) ? W_M4 : W_DEAGLE; if (!gunOk(c.secondary) || c.secondary == c.primary) c.secondary = (c.primary + 1) % std::max(1, MODERN_WEAPON_COUNT); fixes++; }
     if (c.melee < 0 || c.melee > 1) { c.melee = 0; fixes++; }
     // The recon drone is a PvP life grant, not a persistent grenade loadout.
     if (c.grenade < 0 || c.grenade >= GT_DRONE) { c.grenade = GT_FRAG; fixes++; }

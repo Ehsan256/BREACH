@@ -131,17 +131,17 @@ int runPvpLifecycleTests(Game& game) {
     check("batched older live state cannot overwrite a newer death",peer&&!peer->alive&&!c.pvpm.find(remote)->alive&&c.pvpSeenSnapshot==6);
 
     const auto beforeLauncher=prog::g_prof;
-    c.curWeapon=6;
-    const auto launcherKill=pvpEncodeKill(local,remote,false,73,1,true,6);
-    c.curWeapon=1;host.sendPvp(launcherKill,true);pump(80);c.pvpUpdate(0);
+    c.curWeapon=W_M320;
+    const auto launcherKill=pvpEncodeKill(local,remote,false,73,1,true,W_M320);
+    c.curWeapon=W_G22;host.sendPvp(launcherKill,true);pump(80);c.pvpUpdate(0);
     check("delayed host PK credits the launcher after the client switches weapons",
-        prog::g_prof.kills==beforeLauncher.kills+1&&prog::g_prof.wxp[6]==beforeLauncher.wxp[6]+prog::weaponXpValue(prog::XPE_PVP_KILL)&&
-        prog::g_prof.wxp[1]==beforeLauncher.wxp[1]);
+        prog::g_prof.kills==beforeLauncher.kills+1&&prog::g_prof.wxp[W_M320]==beforeLauncher.wxp[W_M320]+prog::weaponXpValue(prog::XPE_PVP_KILL)&&
+        prog::g_prof.wxp[W_G22]==beforeLauncher.wxp[W_G22]);
     check("LAN kill feed retains actual launcher after shooter switches weapon",!c.hfx.killFeed.empty()&&c.hfx.killFeed.front().weapon=="M320");
     const auto afterLauncher=prog::g_prof;
     host.sendPvp(launcherKill,true);pump(80);c.pvpUpdate(0);
     check("replayed launcher PK cannot repeat player or weapon XP",prog::g_prof.xp==afterLauncher.xp&&
-        prog::g_prof.kills==afterLauncher.kills&&prog::g_prof.wxp[6]==afterLauncher.wxp[6]);
+        prog::g_prof.kills==afterLauncher.kills&&prog::g_prof.wxp[W_M320]==afterLauncher.wxp[W_M320]);
     for(int w:{-2,AIR_WEAPON,-1,PVP_FRAG_WEAPON})host.sendPvp(pvpEncodeKill(local,remote,true,73,2-w,true,w),true);
     pump(80);c.pvpUpdate(0);
     check("client melee frag air-support and non-weapon kills award player XP without weapon XP",
@@ -154,22 +154,22 @@ int runPvpLifecycleTests(Game& game) {
     }
     check("LAN feed distinguishes melee frag airstrike and world methods with headshot flag",methods);
     const auto afterNonWeapon=prog::g_prof;
-    host.sendPvp(pvpEncodeKill(local,remote,false,73,6,false,6),true);
-    host.sendPvp(pvpEncodeKill(remote,local,false,73,7,true,6),true);pump(80);c.pvpUpdate(0);
+    host.sendPvp(pvpEncodeKill(local,remote,false,73,6,false,W_M320),true);
+    host.sendPvp(pvpEncodeKill(remote,local,false,73,7,true,W_M320),true);pump(80);c.pvpUpdate(0);
     check("uncredited and other-player PK cannot award local progression",prog::g_prof.xp==afterNonWeapon.xp&&
-        prog::g_prof.kills==afterNonWeapon.kills&&prog::g_prof.wxp[6]==afterNonWeapon.wxp[6]);
+        prog::g_prof.kills==afterNonWeapon.kills&&prog::g_prof.wxp[W_M320]==afterNonWeapon.wxp[W_M320]);
 
     c.pvpSeenKills.clear();c.pvpKillSeq=0;c.hfx.pvpKill.reset();
     for(int event=1;event<=130;event++)if(event!=129) {
-        c.net.evPvp={pvpEncodeKill(local,remote,false,73,event,true,0)};c.pvpUpdate(0);
+        c.net.evPvp={pvpEncodeKill(local,remote,false,73,event,true,W_M4)};c.pvpUpdate(0);
     }
-    const long earnedXp=prog::g_prof.xp,earnedWeaponXp=prog::g_prof.wxp[0];const int earnedKills=prog::g_prof.kills;
-    c.net.evPvp={pvpEncodeKill(local,remote,false,73,1,true,0),pvpEncodeKill(local,remote,false,73,130,true,0)};c.pvpUpdate(0);
-    check("kill replays beyond the bounded history cannot repeat XP or profile kill credit",c.pvpSeenKills.size()==128&&c.pvpKillSeq==130&&prog::g_prof.xp==earnedXp&&prog::g_prof.kills==earnedKills&&prog::g_prof.wxp[0]==earnedWeaponXp&&std::find(c.pvpSeenKills.begin(),c.pvpSeenKills.end(),1)==c.pvpSeenKills.end());
-    c.net.evPvp={pvpEncodeKill(local,remote,false,73,129,true,0)};c.pvpUpdate(0);
-    check("an unseen reordered kill inside the retained window is still credited once",prog::g_prof.kills==earnedKills+1&&prog::g_prof.wxp[0]==earnedWeaponXp+prog::weaponXpValue(prog::XPE_PVP_KILL)&&std::find(c.pvpSeenKills.begin(),c.pvpSeenKills.end(),129)!=c.pvpSeenKills.end());
-    const long reorderedXp=prog::g_prof.xp;c.net.evPvp={pvpEncodeKill(local,remote,false,73,129,true,0)};c.pvpUpdate(0);
-    check("replaying the reordered kill cannot award it twice",prog::g_prof.xp==reorderedXp&&prog::g_prof.kills==earnedKills+1&&prog::g_prof.wxp[0]==earnedWeaponXp+prog::weaponXpValue(prog::XPE_PVP_KILL));
+    const long earnedXp=prog::g_prof.xp,earnedWeaponXp=prog::g_prof.wxp[W_M4];const int earnedKills=prog::g_prof.kills;
+    c.net.evPvp={pvpEncodeKill(local,remote,false,73,1,true,W_M4),pvpEncodeKill(local,remote,false,73,130,true,W_M4)};c.pvpUpdate(0);
+    check("kill replays beyond the bounded history cannot repeat XP or profile kill credit",c.pvpSeenKills.size()==128&&c.pvpKillSeq==130&&prog::g_prof.xp==earnedXp&&prog::g_prof.kills==earnedKills&&prog::g_prof.wxp[W_M4]==earnedWeaponXp&&std::find(c.pvpSeenKills.begin(),c.pvpSeenKills.end(),1)==c.pvpSeenKills.end());
+    c.net.evPvp={pvpEncodeKill(local,remote,false,73,129,true,W_M4)};c.pvpUpdate(0);
+    check("an unseen reordered kill inside the retained window is still credited once",prog::g_prof.kills==earnedKills+1&&prog::g_prof.wxp[W_M4]==earnedWeaponXp+prog::weaponXpValue(prog::XPE_PVP_KILL)&&std::find(c.pvpSeenKills.begin(),c.pvpSeenKills.end(),129)!=c.pvpSeenKills.end());
+    const long reorderedXp=prog::g_prof.xp;c.net.evPvp={pvpEncodeKill(local,remote,false,73,129,true,W_M4)};c.pvpUpdate(0);
+    check("replaying the reordered kill cannot award it twice",prog::g_prof.xp==reorderedXp&&prog::g_prof.kills==earnedKills+1&&prog::g_prof.wxp[W_M4]==earnedWeaponXp+prog::weaponXpValue(prog::XPE_PVP_KILL));
 
     // A reliable spawn grant can be ACKed before the new match's unreliable
     // snapshot arrives. The active previous match must retain that grant.
@@ -228,12 +228,12 @@ int runPvpLifecycleTests(Game& game) {
         c.net.status()==NET_READY&&c.state==ST_DEAD&&c.player.health==0&&
         c.pvpAppliedLife==1&&c.net.findById(local)->pvpLife==1&&host.findById(local)->ownerLife<4);
     c.net.evPvp={pvpEncodeSpawn(local,restartSpawn,2,74,4)};c.pvpUpdate(0);
-    c.curWeapon=0;c.weapons[0].mag=7;c.weapons[0].reserve=11;c.grenades=1;
+    c.curWeapon=W_M4;c.weapons[W_M4].mag=7;c.weapons[W_M4].reserve=11;c.grenades=1;
     reclaimed=host.findById(local);reclaimed->health=43;reclaimed->x=4;reclaimed->y=0;reclaimed->z=-2;
     host.sendReconnectState(*reclaimed);pump(80);c.netReconnectApply();
     check("same-life PvP reclaim restores the damaged body without refilling equipment",
         c.state==ST_PLAY&&c.player.health==43&&length(c.player.pos-Vec3(4,0,-2))<.01f&&
-        c.weapons[0].mag==7&&c.weapons[0].reserve==11&&c.grenades==1);
+        c.weapons[W_M4].mag==7&&c.weapons[W_M4].reserve==11&&c.grenades==1);
     host.pvpEpoch=73;reclaimed=host.findById(local);reclaimed->health=100;reclaimed->x=20;
     host.sendReconnectState(*reclaimed);pump(80);c.netReconnectApply();
     check("old-epoch RCN cannot heal or teleport a current PvP life",
@@ -301,9 +301,9 @@ int runPvpLifecycleTests(Game& game) {
     legacy.colliders.clear();legacy.buildCollisionGrid();legacy.enemies.clear();
     legacy.player.pos={30,0,0};legacy.player.health=100;legacy.state=ST_PLAY;
     auto projectile=[&](bool launcher) {
-        legacy.curWeapon=launcher?6:0;
+        legacy.curWeapon=launcher?W_M320:W_M4;
         Grenade g;g.impact=launcher;g.type=GT_FRAG;g.pos={0,0,0};g.dmg=launcher?252.f:165.f;g.selfDmg=58;
-        legacy.throwSubmit(g);legacy.curWeapon=1;return g;
+        legacy.throwSubmit(g);legacy.curWeapon=W_G22;return g;
     };
     for(bool networked:{false,true}) {
         if(networked&&!legacy.net.host(0,false,0,"XP_HOST")){check("XP host binds",false);continue;}
@@ -320,7 +320,7 @@ int runPvpLifecycleTests(Game& game) {
             check(networked?(launcher?"host launcher blast credits firing weapon after switch":"host frag blast gives no weapon XP"):
                 (launcher?"offline launcher blast credits firing weapon after switch":"offline frag blast gives no weapon XP"),
                 !victim->alive&&prog::g_prof.kills==before.kills+1&&prog::g_prof.xp>before.xp&&
-                prog::g_prof.wxp[6]==before.wxp[6]+gain&&prog::g_prof.wxp[1]==before.wxp[1]);
+                prog::g_prof.wxp[W_M320]==before.wxp[W_M320]+gain&&prog::g_prof.wxp[W_G22]==before.wxp[W_G22]);
         }
         legacy.pvpStop();legacy.net.leave();
     }
@@ -334,8 +334,8 @@ int runPvpLifecycleTests(Game& game) {
             check(mine?(launcher?"co-op host launcher kill retains its firing weapon":"co-op host frag kill gives no weapon XP"):
                 (launcher?"remote co-op launcher cannot award host XP":"remote co-op frag cannot award host XP"),
                 !legacy.enemies[0].alive&&legacy.creditKill&&legacy.kills==killsBefore+(mine?1:0)&&
-                prog::g_prof.kills==before.kills+(mine?1:0)&&prog::g_prof.wxp[6]==before.wxp[6]+gain&&
-                prog::g_prof.wxp[1]==before.wxp[1]&&(mine?prog::g_prof.xp>before.xp:prog::g_prof.xp==before.xp));
+                prog::g_prof.kills==before.kills+(mine?1:0)&&prog::g_prof.wxp[W_M320]==before.wxp[W_M320]+gain&&
+                prog::g_prof.wxp[W_G22]==before.wxp[W_G22]&&(mine?prog::g_prof.xp>before.xp:prog::g_prof.xp==before.xp));
         }
         legacy.net.leave();
     } else check("co-op XP host binds",false);

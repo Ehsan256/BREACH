@@ -67,7 +67,7 @@ void Game::progSpawnApply() {
         auto& config = loadout.build[g];
         if (!operatorCanUseWeapon(config.weapon, g_set.skin)) {
             config = armory::WeaponConfig();
-            config.weapon = loadout.build[1-g].weapon == 0 ? 1 : 0;
+            config.weapon = loadout.build[1-g].weapon == W_M4 ? W_DEAGLE : W_M4;
         }
         if (gameMode == MODE_EXTRACTION) {
             for (int slot = armory::MUZZLE; slot < armory::SLOT_COUNT; ++slot) config.attachments[slot] = 0;

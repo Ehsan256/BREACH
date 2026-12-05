@@ -68,8 +68,8 @@ int runDeagleNetTests(Game&) {
     if(!lane){cleanup();return failed;}
     logLine("[deaglenet] lane %.3f %.3f %.3f",start.x,start.y,start.z);
     auto equip=[&](Game& g){
-        g.curWeapon=9;g.weapons[9]=WeaponState();auto& w=g.weapons[9];
-        w.mag=7;w.reserve=21;w.configuration.weapon=9;w.armoryConfigured=true;
+        g.curWeapon=W_DEAGLE;g.weapons[W_DEAGLE]=WeaponState();auto& w=g.weapons[W_DEAGLE];
+        w.mag=7;w.reserve=21;w.configuration.weapon=W_DEAGLE;w.armoryConfigured=true;
         g.player.recoilPitch=g.player.recoilYaw=0;g.recoilShot=0;g.bloom=0;
         g.sprintOutT=g.fireBufT=g.throwTimer=g.meleeTimer=0;g.aiming=true;g.adsT=1;g.mouseDown[1]=true;
     };
@@ -87,9 +87,9 @@ int runDeagleNetTests(Game&) {
     };
     auto closeEnough=[](float a,float b){return std::fabs(a-b)<.02f;};
     lineUp();equip(h);equip(c);h.netPushLocal();c.netPushLocal();drain(180);
-    check("stock Eagle and zero armor are present on both authoritative peers",h.net.findById(cid)&&c.net.findById(hid)&&h.net.findById(cid)->weapon==9&&c.net.findById(hid)->weapon==9&&h.pvpm.find(hid)->armor==0&&h.pvpm.find(cid)->armor==0);
+    check("stock Eagle and zero armor are present on both authoritative peers",h.net.findById(cid)&&c.net.findById(hid)&&h.net.findById(cid)->weapon==W_DEAGLE&&c.net.findById(hid)->weapon==W_DEAGLE&&h.pvpm.find(hid)->armor==0&&h.pvpm.find(cid)->armor==0);
     rnd01Seed(831);aim(h,c,1.15f);h.tryFire();drain(180);
-    check("host torso hitscan consumes one round and removes exactly75HP over UDP",h.weapons[9].mag==6&&closeEnough(c.player.health,25)&&closeEnough(h.pvpm.find(cid)->health,25)&&closeEnough(c.pvpm.find(cid)->health,25)&&c.state==ST_PLAY);
+    check("host torso hitscan consumes one round and removes exactly75HP over UDP",h.weapons[W_DEAGLE].mag==6&&closeEnough(c.player.health,25)&&closeEnough(h.pvpm.find(cid)->health,25)&&closeEnough(c.pvpm.find(cid)->health,25)&&c.state==ST_PLAY);
     // PvP confirms hits through HudFx; the legacy hitmarker timer is deliberately
     // bypassed by tryFire until the authoritative damage result is accepted.
     logLine("[deaglenet] feedback flash=%.3f damageTaken=%.3f directions=%d hmT=%.3f head=%d kill=%d hits=%d legacy=%.3f",
@@ -101,11 +101,11 @@ int runDeagleNetTests(Game&) {
     for(int n=0;n<100&&secondShot<0;n++) {
         aim(h,c,1.15f);h.mouseDown[0]=h.mousePressed[0]=true;step(1.f/240);
         h.mousePressed[0]=false;
-        if(h.weapons[9].mag<6){secondShot=h.gameTime;early=secondShot-firstShot<.332f;}
+        if(h.weapons[W_DEAGLE].mag<6){secondShot=h.gameTime;early=secondShot-firstShot<.332f;}
     }
     h.mouseDown[0]=h.mousePressed[0]=false;h.fireBufT=0;drain(160);
     logLine("[deaglenet] repeated-click interval %.5f",secondShot-firstShot);
-    check("real input cannot fire the second Eagle round before180RPM",secondShot>0&&!early&&secondShot-firstShot<.343f&&h.weapons[9].mag==5);
+    check("real input cannot fire the second Eagle round before180RPM",secondShot>0&&!early&&secondShot-firstShot<.343f&&h.weapons[W_DEAGLE].mag==5);
     check("second torso hit kills client once with matching authoritative credit",c.state==ST_DEAD&&closeEnough(c.player.health,0)&&!h.pvpm.find(cid)->alive&&h.pvpm.find(hid)->kills==1&&c.netDeaths==1);
     auto respawn=[&](Game& owner,int id){
         if(owner.state!=ST_DEAD)return false;
@@ -122,30 +122,30 @@ int runDeagleNetTests(Game&) {
     if(!clientRespawn){cleanup();return failed;}
     lineUp();equip(c);c.netPushLocal();drain(160);
     aim(c,h,1.15f);c.tryFire();drain(180);
-    check("client torso hitscan is host-resolved to25HP on both peers",closeEnough(h.player.health,25)&&closeEnough(h.pvpm.find(hid)->health,25)&&closeEnough(c.pvpm.find(hid)->health,25)&&c.weapons[9].mag==6);
+    check("client torso hitscan is host-resolved to25HP on both peers",closeEnough(h.player.health,25)&&closeEnough(h.pvpm.find(hid)->health,25)&&closeEnough(c.pvpm.find(hid)->health,25)&&c.weapons[W_DEAGLE].mag==6);
     advance(.36f);aim(c,h,1.75f);c.tryFire();drain(180);
-    check("client head hitscan kills host with one authoritative headshot credit",h.state==ST_DEAD&&closeEnough(h.player.health,0)&&h.pvpm.find(cid)->kills==1&&c.hfx.pvpKill.head&&c.hfx.pvpKill.newest>0&&c.weapons[9].mag==5);
+    check("client head hitscan kills host with one authoritative headshot credit",h.state==ST_DEAD&&closeEnough(h.player.health,0)&&h.pvpm.find(cid)->kills==1&&c.hfx.pvpKill.head&&c.hfx.pvpKill.newest>0&&c.weapons[W_DEAGLE].mag==5);
     const bool hostRespawn=respawn(h,hid);
     check("host also returns through normal delayed respawn",hostRespawn);
     if(!hostRespawn){cleanup();return failed;}
     lineUp();
-    const int rounds=c.weapons[9].mag,ammoTotal=c.weapons[9].mag+c.weapons[9].reserve;
+    const int rounds=c.weapons[W_DEAGLE].mag,ammoTotal=c.weapons[W_DEAGLE].mag+c.weapons[W_DEAGLE].reserve;
     for(int n=0;n<rounds;n++) {
         c.player.recoilPitch=c.player.recoilYaw=0;c.player.yaw=0;c.player.pitch=1.3f;
         c.adsT=1;c.aiming=true;c.mouseDown[1]=true;c.tryFire();c.netPushLocal();drain(80);
         if(n+1<rounds)advance(.35f);
     }
     drain(150);
-    auto actionTravel=[](const WeaponPresentation& state){const auto pose=worldWeaponPose(9,state);return length(pose.action.transformPoint({})-pose.gun.transformPoint({}));};
+    auto actionTravel=[](const WeaponPresentation& state){const auto pose=worldWeaponPose(W_DEAGLE,state);return length(pose.action.transformPoint({})-pose.gun.transformPoint({}));};
     const auto* emptyPeer=h.net.findById(cid);
-    check("last actual round relays idle empty flag and visible remote slide lock",rounds>0&&c.weapons[9].mag==0&&!c.weapons[9].reloading&&emptyPeer&&(emptyPeer->presentation.flags&WP_EMPTY)&&!(emptyPeer->presentation.flags&WP_RELOAD)&&std::fabs(actionTravel(emptyPeer->presentation)-.055f)<.0002f);
+    check("last actual round relays idle empty flag and visible remote slide lock",rounds>0&&c.weapons[W_DEAGLE].mag==0&&!c.weapons[W_DEAGLE].reloading&&emptyPeer&&(emptyPeer->presentation.flags&WP_EMPTY)&&!(emptyPeer->presentation.flags&WP_RELOAD)&&std::fabs(actionTravel(emptyPeer->presentation)-.055f)<.0002f);
     const auto replay=c.evoReplayCapture();bool replayLocked=false;
-    for(const auto& actor:replay.actors)if(actor.id==cid)replayLocked=actor.weapon==9&&(actor.weaponPose.flags&WP_EMPTY)&&std::fabs(actionTravel(actor.weaponPose)-.055f)<.0002f;
+    for(const auto& actor:replay.actors)if(actor.id==cid)replayLocked=actor.weapon==W_DEAGLE&&(actor.weaponPose.flags&WP_EMPTY)&&std::fabs(actionTravel(actor.weaponPose)-.055f)<.0002f;
     check("recorded local replay also retains idle empty slide",replayLocked);
     c.pressed['R']=true;step(.02f);c.pressed['R']=false;
     bool reloadRelay=false,chargeRelay=false,heldOpen=true,released=false;int previousPhase=-1;
-    for(int n=0;n<250&&c.weapons[9].reloading;n++) {
-        const auto& w=c.weapons[9];
+    for(int n=0;n<250&&c.weapons[W_DEAGLE].reloading;n++) {
+        const auto& w=c.weapons[W_DEAGLE];
         const float u=w.rl.phase>0?(w.rl.t-reloadPhaseStart(w.rl,w.rl.phase))/std::max(.001f,w.rl.dur[w.rl.phase]):0;
         const bool releaseSample=w.rl.phase==RP_CHARGE&&u>.80f&&!released;
         if(w.rl.phase!=previousPhase||releaseSample) {
@@ -162,7 +162,7 @@ int runDeagleNetTests(Game&) {
     }
     drain(150);const auto* loadedPeer=h.net.findById(cid);
     check("real empty reload relays magazine phases and timed slide release",reloadRelay&&chargeRelay&&heldOpen&&released);
-    check("reload commits one seven-round magazine without inventing ammunition",!c.weapons[9].reloading&&c.weapons[9].mag==7&&c.weapons[9].mag+c.weapons[9].reserve==ammoTotal-rounds);
+    check("reload commits one seven-round magazine without inventing ammunition",!c.weapons[W_DEAGLE].reloading&&c.weapons[W_DEAGLE].mag==7&&c.weapons[W_DEAGLE].mag+c.weapons[W_DEAGLE].reserve==ammoTotal-rounds);
     check("completed reload clears both remote reload and empty-slide flags",loadedPeer&&!(loadedPeer->presentation.flags&(WP_RELOAD|WP_EMPTY))&&actionTravel(loadedPeer->presentation)<.0002f);
     cleanup();return failed;
 }

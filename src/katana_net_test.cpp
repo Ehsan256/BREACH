@@ -28,7 +28,7 @@ int runKatanaNetTests(Game&) {
         net.meleeCover=[&](int,int){return cover;};
         net.hitGate=[&](int,int target,float,bool,int){applied.push_back(target);return false;};
     };
-    armory::WeaponConfig katana;katana.weapon=4;const auto token=netArmoryEncode(katana);
+    armory::WeaponConfig katana;katana.weapon=W_KATANA;const auto token=netArmoryEncode(katana);
     auto report=[&](int victim,float now,bool cleave=true,int sourceLife=3,int targetLife=5,float damage=220,int head=0,bool spoof=false) {
         char line[160];snprintf(line,sizeof line,"HP 2 %d %.1f %d 9 %d %d %d 4 %s",victim,damage,head,sourceLife,targetLife,cleave?1:0,token.c_str());
         sockaddr_in sender=net.find(2)->addr;if(spoof)sender.sin_port=htons(31000);
@@ -59,7 +59,7 @@ int runKatanaNetTests(Game&) {
     check("a rejected covered hit does not consume a legitimate attack window",applied.size()==1);
     reset();net.meleeCover=nullptr;report(1,100);
     check("remote katana damage fails closed without a host cover validator",applied.empty());
-    reset();net.find(2)->weapon=0;report(1,100);
+    reset();net.find(2)->weapon=W_M4;report(1,100);
     check("a firearm owner cannot request katana area damage",applied.empty());
     reset();report(1,100,true,3,5,221);report(1,100,true,3,5,220,1);
     check("excess cleave damage and invented headshots are rejected",applied.empty());
@@ -79,7 +79,7 @@ int runKatanaNetTests(Game&) {
     check("ordinary katana retains its shorter melee reach",applied.empty());
     reset();net.evHitBots.clear();sockaddr_in owner=net.find(2)->addr;
     net.handle(("HB 2 77 220 0 1 4 9 3 "+token).c_str(),owner,100);net.handle(("HB 2 78 85 0 0 4 9 3 "+token).c_str(),owner,100);
-    check("bot hit transport retains explicit weapon, life and cleave flags",net.evHitBots.size()==2&&net.evHitBots[0].cleave&&!net.evHitBots[1].cleave&&net.evHitBots[0].weapon==4&&net.evHitBots[0].life==3&&net.evHitBots[0].epoch==9);
+    check("bot hit transport retains explicit weapon, life and cleave flags",net.evHitBots.size()==2&&net.evHitBots[0].cleave&&!net.evHitBots[1].cleave&&net.evHitBots[0].weapon==W_KATANA&&net.evHitBots[0].life==3&&net.evHitBots[0].epoch==9);
     net.evHitBots.clear();net.handle(("HB 2 77 221 0 1 4 9 3 "+token).c_str(),owner,100);net.handle(("HB 2 77 220 1 1 4 9 3 "+token).c_str(),owner,100);
     sockaddr_in stranger=owner;stranger.sin_port=htons(32000);net.handle(("HB 2 77 220 0 1 4 9 3 "+token).c_str(),stranger,100);
     check("bot cleave rejects excess damage, headshot flags and foreign senders",net.evHitBots.empty());

@@ -69,6 +69,6 @@ int runHuntTests(Game&){
         }
         propsValid&=names.size()==kinds.size();
     }check("all four Hunt maps offer24 distinct named grounded props within the player collision capsule",propsValid&&huntPropKinds(0).empty()&&!huntPropValid(0,HD_SUPPLY));
-    bool kits=true;for(int c=0;c<HUNT_CLASS_COUNT;c++){auto k=huntKit(false,c);kits&=k.primary>=0&&k.primary<WEAPON_COUNT&&k.secondary==1&&k.primaryReserve>0&&k.primaryMag==WEAPONS[k.primary].magSize;}auto k=huntKit(true,0);check("all six class kits and Hunter kit use existing finite weapon definitions",kits&&k.primary==11&&k.primaryMag==80&&k.primaryReserve==160);
+    bool kits=true;for(int c=0;c<HUNT_CLASS_COUNT;c++){auto k=huntKit(false,c);kits&=k.primary>=0&&k.primary<WEAPON_COUNT&&k.secondary==W_G22&&k.primaryReserve>0&&k.primaryMag==WEAPONS[k.primary].magSize;}auto k=huntKit(true,0);check("all six class kits and Hunter kit use existing finite weapon definitions",kits&&k.primary==W_BASTION&&k.primaryMag==80&&k.primaryReserve==160);
     logLine("[hunt-test] RESULT failures=%d",failures);return failures;
 }

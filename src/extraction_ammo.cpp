@@ -84,7 +84,7 @@ float exAmmoCombatPower(const ExAmmoAccount& a) {
     for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(exAmmoCompatible(a,w)&&a.total[w]>0) {
         // Expected body damage, allowing misses/armor. Launcher damage lives in its blast,
         // and shotgun pellets are deliberately discounted rather than counted as all hits.
-        float damage=w==6?140.f:WEAPONS[w].damage*std::max(1,WEAPONS[w].pellets)*.55f;
+        float damage=w==W_M320?140.f:WEAPONS[w].damage*std::max(1,WEAPONS[w].pellets)*.55f;
         power+=a.total[w]*damage;
     }
     return power;
@@ -107,7 +107,7 @@ ExSupplyDecision exAmmoAssistance(const ExAmmoAccount& a,const ExLootRules& rule
     if(!empty&&context.livingPlayers>1&&context.teamCombatPower>target*context.livingPlayers*2)return result;
     int w=context.currentWeapon;
     auto ordinary=[&](int gun){return exAmmoCompatible(a,gun)&&!EX_AMMO[gun].rare&&a.total[gun]<EX_AMMO[gun].cap;};
-    if(!ordinary(w))w=ordinary(a.primary)?a.primary:0;
+    if(!ordinary(w))w=ordinary(a.primary)?a.primary:W_M4;
     if(!ordinary(w))w=1;
     if(!ordinary(w))return result;
     constexpr int portions[14]={30,15,0,0,0,4,0,40,30,7,0,0,0,0};
@@ -147,8 +147,8 @@ std::vector<ExAmmoDrop> exAmmoRollLoot(ExAmmoAccount& a,const ExLootRules& rules
         int w=-1;
         if(slot==0) {
             // Keep one usable ordinary allocation without allowing the primary to monopolize loot.
-            int primary=a.primary>=0&&a.primary<STANDARD_WEAPON_COUNT?a.primary:0;
-            int preferred=EX_AMMO[primary].rare?0:primary;
+            int primary=a.primary>=0&&a.primary<STANDARD_WEAPON_COUNT?a.primary:W_M4;
+            int preferred=EX_AMMO[primary].rare?W_M4:primary;
             if(context!=EX_LOOT_SUPPORT&&eligible(preferred)&&!EX_AMMO[preferred].rare)w=preferred;
             else w=choose(true);
         }
@@ -164,24 +164,24 @@ std::vector<ExAmmoDrop> exAmmoRollLoot(ExAmmoAccount& a,const ExLootRules& rules
 }
 void exAmmoIssue(ExAmmoAccount& a,int primary,int special) {
     a=ExAmmoAccount(); a.ready=true;
-    a.primary=primary>=0&&primary<10&&primary!=4&&!isRemovedWeapon(primary)?primary:0;
-    a.special=special>=10&&special<14?special:10;
+    a.primary=primary>=0&&primary<STANDARD_WEAPON_COUNT&&primary!=W_KATANA&&!isRemovedWeapon(primary)?primary:W_M4;
+    a.special=special>=W_SPECTRE&&special<MODERN_WEAPON_COUNT?special:W_SPECTRE;
     // The G22 is retired: the DEAGLE .50 (9) is the issued sidearm.
-    for(int w:{a.primary,9,a.special})a.total[w]=EX_AMMO[w].loaded+EX_AMMO[w].reserve;
-    if(EX_AMMO[a.primary].rare)a.total[0]=EX_AMMO[0].loaded+EX_AMMO[0].reserve; // rare primary needs a sustainable fallback
+    for(int w:{a.primary,(int)W_DEAGLE,a.special})a.total[w]=EX_AMMO[w].loaded+EX_AMMO[w].reserve;
+    if(EX_AMMO[a.primary].rare)a.total[W_M4]=EX_AMMO[W_M4].loaded+EX_AMMO[W_M4].reserve; // rare primary needs a sustainable fallback
     for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(a.total[w]>0)a.discovered|=1u<<w;
 }
 bool exAmmoReport(ExAmmoAccount& a,int seq,int ack,const std::array<int,14>& totals) {
     if(!a.ready||seq<=a.seq||ack!=a.grant)return false;
-    for(int w=0;w<14;w++)if(totals[w]<0||totals[w]>a.total[w])return false;
-    for(int w=0;w<14;w++)a.spent+=a.total[w]-totals[w];
+    for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(totals[w]<0||totals[w]>a.total[w])return false;
+    for(int w=0;w<MODERN_WEAPON_COUNT;w++)a.spent+=a.total[w]-totals[w];
     a.total=totals;a.seq=seq;a.reportAge=0;return true;
 }
 bool exAmmoNeedy(const ExAmmoAccount& a,int stage,int kills) {
     if(!a.ready||stage<1||kills<2||a.spent<30)return false;
     // Switching to an empty rare weapon cannot request more ammunition.
     float ordinary=0;
-    for(int w=0;w<14;w++)if(!EX_AMMO[w].rare)
+    for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(!EX_AMMO[w].rare)
         ordinary+=float(a.total[w])/std::max(1,EX_AMMO[w].pickup);
     return ordinary < (stage>=3?1.1f:.8f);
 }
@@ -215,7 +215,7 @@ void Game::extractionAmmoReset() {
 }
 void Game::extractionAmmoGrant(int pid,int weapon,int amount,bool emergency) {
     auto it=exAmmo.accounts.find(pid);
-    if(it==exAmmo.accounts.end()||!it->second.ready||weapon<0||weapon>=14||amount<=0)return;
+    if(it==exAmmo.accounts.end()||!it->second.ready||weapon<0||weapon>=MODERN_WEAPON_COUNT||amount<=0)return;
     auto& a=it->second;
     int n=emergency?exAmmoApplyEmergencyGrant(a,exAmmo.rules,weapon,amount):exAmmoApplyGrant(a,exAmmo.rules,weapon,amount);
     if(!n)return;
@@ -231,9 +231,9 @@ void Game::extractionAmmoLine(const std::string& line) {
     if(tag=="XG") {
         int id;if(!(in>>id)||id<=exAmmo.ack)return;
         std::array<int,14> granted{};auto& received=exAmmo.accounts[0].total;
-        for(int w=0;w<14;w++)if(!(in>>granted[w])||granted[w]<received[w]||granted[w]>4096||
+        for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(!(in>>granted[w])||granted[w]<received[w]||granted[w]>4096||
             (granted[w]>0&&(WEAPONS[w].kind==1||(w>=STANDARD_WEAPON_COUNT&&w!=exAmmo.special))))return;
-        for(int w=0;w<14;w++) {
+        for(int w=0;w<MODERN_WEAPON_COUNT;w++) {
             int n=granted[w]-received[w];
             if(n>0) {
                 int accepted=std::max(0,std::min(n,EX_AMMO[w].cap-weapons[w].mag-weapons[w].reserve));
@@ -246,13 +246,13 @@ void Game::extractionAmmoLine(const std::string& line) {
         int grant,seq;if(!(in>>grant>>seq)||grant!=exAmmo.ack)return;
         std::array<int,14> corrected{};
         for(int& t:corrected)if(!(in>>t)||t<0||t>600)return;
-        for(int w=0;w<14;w++) {
+        for(int w=0;w<MODERN_WEAPON_COUNT;w++) {
             int t=std::min(corrected[w],weapons[w].mag+weapons[w].reserve);
             weapons[w].mag=std::min(weapons[w].mag,t);weapons[w].reserve=t-weapons[w].mag;
         }
     } else if(tag=="XC") {
         ExSupply c;int on;
-        if(!(in>>c.id>>c.weapon>>c.amount>>c.pos.x>>c.pos.z>>on)||c.id<1||c.id>8+EX_EMERGENCY_MAX||c.weapon<0||c.weapon>=14||WEAPONS[c.weapon].kind==1||c.amount<1||c.amount>EX_AMMO[c.weapon].pickup||!std::isfinite(c.pos.x)||!std::isfinite(c.pos.z)||std::fabs(c.pos.x)>46||c.pos.z>40||c.pos.z< -350||(on!=0&&on!=1))return;
+        if(!(in>>c.id>>c.weapon>>c.amount>>c.pos.x>>c.pos.z>>on)||c.id<1||c.id>8+EX_EMERGENCY_MAX||c.weapon<0||c.weapon>=MODERN_WEAPON_COUNT||WEAPONS[c.weapon].kind==1||c.amount<1||c.amount>EX_AMMO[c.weapon].pickup||!std::isfinite(c.pos.x)||!std::isfinite(c.pos.z)||std::fabs(c.pos.x)>46||c.pos.z>40||c.pos.z< -350||(on!=0&&on!=1))return;
         // Extended snapshots keep the legacy prefix, so stored test/replay fixtures
         // can still describe ordinary caches. Emergency caches require the suffix.
         in>>std::ws;
@@ -276,7 +276,7 @@ void Game::extractionAmmoUpdate(float dt) {
     bool authority=!net.active()||net.isHost();
     int local=net.active()?net.myId():1;
     std::array<int,14> totals{};
-    for(int w=0;w<14;w++)totals[w]=weapons[w].mag+weapons[w].reserve;
+    for(int w=0;w<MODERN_WEAPON_COUNT;w++)totals[w]=weapons[w].mag+weapons[w].reserve;
     if(!authority) {
         exAmmo.reportT-=dt;
         if(exAmmo.reportT<=0) {
@@ -294,7 +294,7 @@ void Game::extractionAmmoUpdate(float dt) {
         if(ev.line.rfind("MI A ",0)!=0)continue;
         std::istringstream in(ev.line.substr(5));int epoch,seq,ack,primary,special;
         std::array<int,14> t{};
-        if(!(in>>epoch>>seq>>ack>>primary>>special)||epoch!=ex.epoch||primary<0||primary>=10||primary==4||special<10||special>=14)continue;
+        if(!(in>>epoch>>seq>>ack>>primary>>special)||epoch!=ex.epoch||primary<0||primary>=STANDARD_WEAPON_COUNT||primary==W_KATANA||special<W_SPECTRE||special>=MODERN_WEAPON_COUNT)continue;
         bool valid=true;for(int& n:t)if(!(in>>n))valid=false;
         auto* peer=net.findById(ev.player);
         if(!valid||!peer||special!=signatureWeapon(peer->skin))continue;

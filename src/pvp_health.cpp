@@ -73,7 +73,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
                 shooter->infection.nextStrike = pvpm.t + infectionClassDef(shooter->infection.kind).cooldown;
                 pvpm.noteFire(attacker, false, false);
                 if (shooter->team == INFECTION_INFECTED) damage = infectionClassDef(shooter->infection.kind).damage;
-            } else if (weapon < 0 || weapon >= WEAPON_COUNT || WEAPONS[weapon].kind != 0 || weapon == 2 || isArsenalLmg(weapon)) return false;
+            } else if (weapon < 0 || weapon >= WEAPON_COUNT || WEAPONS[weapon].kind != 0 || weapon == W_M134 || isArsenalLmg(weapon)) return false;
         }
     }
     if(attacker>=0) {

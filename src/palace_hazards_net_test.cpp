@@ -47,8 +47,8 @@ int runPalaceHazardNetTests(Game&) {
             float aa=a*2*PI/16,bb=b*2*PI/16;
             Vec3 from=prop.pos+Vec3(std::cos(aa)*8,0,std::sin(aa)*8),victim=prop.pos+Vec3(std::cos(bb)*3.6f,0,std::sin(bb)*3.6f);
             if(h.circleBlocked(from.x,from.z,0,.4f,1.9f,0)||h.circleBlocked(victim.x,victim.z,0,.4f,1.9f,0)||length(from-victim)<5)continue;
-            Vec3 eye=from+Vec3(0,1.6f,0),dir=normalize(at-eye);float hit=WEAPONS[0].range;Vec3 n;
-            h.rayBallistic(eye,dir,WEAPONS[0].range,hit,n);float propT=0;
+            Vec3 eye=from+Vec3(0,1.6f,0),dir=normalize(at-eye);float hit=WEAPONS[W_M4].range;Vec3 n;
+            h.rayBallistic(eye,dir,WEAPONS[W_M4].range,hit,n);float propT=0;
             if(h.palaceRay(eye,dir,hit,propT)!=i||!h.lineOfSight(at,victim+Vec3(0,.9f,0)))continue;
             float tNear=0,tFar=0;if(rayAABB(eye,dir,{victim+Vec3(-.4f,0,-.4f),victim+Vec3(.4f,1.9f,.4f)},tNear,tFar)&&tNear>0&&tNear<propT)continue;
             keg=i;shooter=from;target=victim;
@@ -57,21 +57,21 @@ int runPalaceHazardNetTests(Game&) {
     for(int i=0;i<(int)h.palaceHazards.items.size();i++)if(h.palaceHazards.items[i].kind&&std::fabs(h.palaceHazards.items[i].pos.y)<.1f&&!h.circleBlocked(h.palaceHazards.items[i].pos.x,h.palaceHazards.items[i].pos.z,0,.4f,1.9f,0)){trap=i;break;}
     check("actual map supplies a clear powder-keg firing lane and reachable pressure plate",keg>=0&&trap>=0);
     if(keg<0||trap<0){cleanup();return fail;}
-    h.player.pos=target;c.player.pos=shooter;c.curWeapon=0;c.weapons[0]=WeaponState();c.weapons[0].mag=30;c.weapons[0].reserve=120;
+    h.player.pos=target;c.player.pos=shooter;c.curWeapon=W_M4;c.weapons[W_M4]=WeaponState();c.weapons[W_M4].mag=30;c.weapons[W_M4].reserve=120;
     auto aim=[&](){Vec3 dir=normalize(h.palaceHazards.items[keg].pos+Vec3(0,.65f,0)-c.cameraPos());c.player.yaw=std::atan2(-dir.x,-dir.z);c.player.pitch=std::asin(clampf(dir.y,-1,1));c.player.recoilPitch=c.player.recoilYaw=0;c.adsT=1;c.aiming=true;c.bloom=0;};
     aim();publish();
     const Vec3 origin=c.cameraPos(),direction=normalize(h.palaceHazards.items[keg].pos+Vec3(0,.65f,0)-origin);
-    auto request=[&](int serial,int epoch,int life,int weapon=0){std::ostringstream out;out<<std::fixed<<std::setprecision(5)<<"WR "<<epoch<<' '<<life<<' '<<serial<<' '<<keg<<' '<<weapon<<' '<<origin.x<<' '<<origin.y<<' '<<origin.z<<' '<<direction.x<<' '<<direction.y<<' '<<direction.z;return out.str();};
-    const float initial=h.palaceHazards.items[keg].health;const int mag=c.weapons[0].mag;
+    auto request=[&](int serial,int epoch,int life,int weapon=W_M4){std::ostringstream out;out<<std::fixed<<std::setprecision(5)<<"WR "<<epoch<<' '<<life<<' '<<serial<<' '<<keg<<' '<<weapon<<' '<<origin.x<<' '<<origin.y<<' '<<origin.z<<' '<<direction.x<<' '<<direction.y<<' '<<direction.z;return out.str();};
+    const float initial=h.palaceHazards.items[keg].health;const int mag=c.weapons[W_M4].mag;
     c.tryFire();drain(300);
-    check("real remote rifle input spends one cartridge and damages host keg",c.weapons[0].mag==mag-1&&h.palaceHazards.items[keg].health<initial&&h.palaceHazards.items[keg].health>0);
+    check("real remote rifle input spends one cartridge and damages host keg",c.weapons[W_M4].mag==mag-1&&h.palaceHazards.items[keg].health<initial&&h.palaceHazards.items[keg].health>0);
     const int accepted=h.palaceHazards.requests[cid];const float after=h.palaceHazards.items[keg].health;
     c.net.sendThrowable(request(accepted,c.throwEpoch,c.airLife(cid)),true);
     c.net.sendThrowable(request(accepted+1,c.throwEpoch,c.airLife(cid)),true);drain(180);
     check("duplicate and impossible rapid-fire requests cannot damage keg twice",h.palaceHazards.items[keg].health==after&&h.palaceHazards.requests[cid]==accepted);
     c.net.sendThrowable(request(accepted+1,c.throwEpoch-1,c.airLife(cid)),true);
     c.net.sendThrowable(request(accepted+1,c.throwEpoch,c.airLife(cid)-1),true);
-    c.net.sendThrowable(request(accepted+1,c.throwEpoch,c.airLife(cid),1),true);drain(180);
+    c.net.sendThrowable(request(accepted+1,c.throwEpoch,c.airLife(cid),W_G22),true);drain(180);
     check("stale epoch stale life and false held weapon requests are rejected",h.palaceHazards.items[keg].health==after&&h.palaceHazards.requests[cid]==accepted);
     const std::string forged="WX "+std::to_string(c.throwEpoch)+" "+std::to_string(keg)+" 999";
     check("client and host reject a peer-authored detonation snapshot",!h.palaceRead(cid,forged)&&!c.palaceRead(cid,forged)&&!h.palaceHazards.items[keg].spent);

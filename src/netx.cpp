@@ -2,6 +2,7 @@
 #include "netx.h"
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include "test_net_lock.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -293,6 +294,7 @@ bool rdvParseAddr(const std::string& s, std::string& ip, int& port) {
 }
 bool rdvQueryList(const std::string& rdvIp, int rdvPort, int proto, std::vector<RdvEntry>& out, int timeoutMs) {
     out.clear();
+    testNetLock();
     WSADATA w; WSAStartup(MAKEWORD(2, 2), &w);
     SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (s == INVALID_SOCKET) return false;

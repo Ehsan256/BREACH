@@ -33,7 +33,7 @@ int runChristmasNetTests(Game&){
     const auto* map=mapDefByKey("christmas_valley");if(!map){check("snowy map is registered",false);cleanup();return fail;}
     for(Game* g:{&h,&c,&o}){
         g->mute=true;g->mapIndex=map->id;g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();g->state=ST_PLAY;
-        g->hostilesEnabled=false;g->demo=false;g->pvpBotCount=0;g->botRoster.clear();g->botRosterCustom=false;g->clearGameplayInput();g->curWeapon=0;
+        g->hostilesEnabled=false;g->demo=false;g->pvpBotCount=0;g->botRoster.clear();g->botRosterCustom=false;g->clearGameplayInput();g->curWeapon=W_M4;
         // Lazy model/viewmodel setup must happen before socket leases begin.
         g->frameTime=0;g->update(0);
     }
@@ -66,7 +66,7 @@ int runChristmasNetTests(Game&){
     };
     auto shoot=[&](Game& shooter,int target){
         auto* q=h.pvpm.find(target);if(!q||!q->alive)return false;
-        shooter.curWeapon=0;auto& w=shooter.weapons[0];reloadCancel(w);w.mag=30;w.reloading=false;w.switchTimer=w.cooldown=0;
+        shooter.curWeapon=W_M4;auto& w=shooter.weapons[W_M4];reloadCancel(w);w.mag=30;w.reloading=false;w.switchTimer=w.cooldown=0;
         shooter.meleeTimer=shooter.throwTimer=0;shooter.bloom=0;shooter.aiming=false;shooter.clearGameplayInput();
         shooter.netPushLocal();drain(150);
         q=h.pvpm.find(target);if(!q)return false;const Vec3 d=normalize(q->pos+Vec3(0,1.1f,0)-shooter.cameraPos());
@@ -220,7 +220,7 @@ int runChristmasNetTests(Game&){
     advance(8.1f);prepareBodies(hid);const float hp=h.player.health;const bool remoteShot=shoot(o,hid);
     check("a late remote Santa can damage the host with an actual weapon shot",remoteShot&&h.player.health<hp&&o.pvpm.find(hid)->health==h.player.health);
     const auto* remoteSanta=h.christmas.find(oid);const auto* hostCookie=h.christmas.find(hid);
-    armory::WeaponConfig baseWeapon;baseWeapon.weapon=0;
+    armory::WeaponConfig baseWeapon;baseWeapon.weapon=W_M4;
     const std::string hpReport="HP "+std::to_string(oid)+" "+std::to_string(hid)+" 1.0 0 "+std::to_string(h.pvpm.epoch)+" "+std::to_string(remoteSanta->life)+" "+std::to_string(hostCookie->life)+" 0 0 "+netArmoryEncode(baseWeapon);
     const float safeHealth=h.player.health;const int checkedBefore=h.net.lagCompChecked;
     for(const auto* suffix:{" 0"," nan 0"," 0 inf"," 4 0"," 0 2"," 0 0 extra"," 0 0 0"})o.net.sendModeInput(hpReport+suffix);
@@ -238,7 +238,7 @@ int runChristmasNetTests(Game&){
     Grenade frozenRocket;frozenRocket.type=GT_FRAG;frozenRocket.rocket=frozenRocket.impact=true;frozenRocket.sourceWeapon=W_RPG;frozenRocket.pos=o.cameraPos();frozenRocket.vel={0,0,rpg::config().launchSpeed};frozenRocket.radius=rpg::config().radius;frozenRocket.dmg=rpg::config().enemyDamage;
     o.throwSubmit(frozenRocket);drain(180);
     check("an authenticated remote launcher request is rejected during the freeze",h.throwRequests[oid]==frozenRocket.requestId&&h.grenadesList.size()==rocketsBefore);
-    o.curWeapon=0;o.netPushLocal();h.christmas.santaFreeze=0;h.christmasRt.send=0;drain(150);
+    o.curWeapon=W_M4;o.netPushLocal();h.christmas.santaFreeze=0;h.christmasRt.send=0;drain(150);
     o.net.sendModeInput(hpReport);drain(180);
     check("legacy hit reports still use the published authoritative aim",h.player.health==safeHealth-1&&o.pvpm.find(hid)->health==h.player.health);
     h.christmas.phaseLeft=.025f;advance(.05f);
@@ -255,7 +255,7 @@ int runChristmasNetTests(Game&){
         std::ostringstream out;out<<"HP "<<oid<<' '<<hid<<" 1 0 "<<h.pvpm.epoch<<' '<<s->life<<' '<<t->life<<" 0 "<<weapon<<' '<<netArmoryEncode(config)<<' '<<std::atan2(-d.x,-d.z)<<" 0";
         return out.str();
     };
-    o.curWeapon=0;groundBodies({0,0,546},{16,0,546});
+    o.curWeapon=W_M4;groundBodies({0,0,546},{16,0,546});
     const float coveredHealth=h.player.health;const int coveredChecked=h.net.lagCompChecked;
     o.net.sendModeInput(groundReport(0));drain(200);
     check("authenticated ground Santa hit reports cannot cross an intact house wall",h.player.health==coveredHealth&&h.net.lagCompChecked==coveredChecked+1&&!h.lineOfSight(h.christmas.find(oid)->pos+Vec3(0,1.6f,0),h.player.pos+Vec3(0,1,0)));

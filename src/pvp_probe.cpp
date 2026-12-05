@@ -171,7 +171,7 @@ void pvpNativeProbe(Game& game,float dt) {
             game.hitmarker=0;game.bannerTimer=0;game.dmgInds.clear();game.player.damageFlash=0;game.player.shake=0;game.deployFade=0;
             if(beacon) {
                 Enemy actor;actor.pvpBotId=rival;actor.pvpBotLife=game.pvpm.find(rival)->life;
-                actor.pos=opponent;actor.yaw=PI;actor.operatorId=0;actor.operatorWeapon=4;
+                actor.pos=opponent;actor.yaw=PI;actor.operatorId=0;actor.operatorWeapon=W_KATANA;
                 actor.type=ET_RIFLEMAN;actor.passive=true;actor.targetId=-2;actor.reaction=60;
                 actor.netId=99081;actor.seed=.37f;actor.health=actor.maxHealth=100;
                 enemyAnimUpdate(actor,.02f,game.gameTime);game.enemies.push_back(actor);
@@ -195,7 +195,7 @@ void pvpNativeProbe(Game& game,float dt) {
             if(!reported&&game.frameNo>=captureFrame-1) {
                 reported=true;const auto* racer=game.pvpm.find(local);const auto* other=game.pvpm.find(rival);
                 bool actorPresent=false;
-                for(const auto& actor:game.enemies)if(actor.pvpBotId==rival&&actor.alive&&actor.operatorWeapon==4&&actor.operatorId==0&&length(actor.pos-opponent)<.25f)actorPresent=true;
+                for(const auto& actor:game.enemies)if(actor.pvpBotId==rival&&actor.alive&&actor.operatorWeapon==W_KATANA&&actor.operatorId==0&&length(actor.pos-opponent)<.25f)actorPresent=true;
                 const bool visible=beacon?pvpEvolutionKatanaMarked(game.pvpm,*other)&&actorPresent&&!game.pvpm.evolutionPulseActive()&&game.thermalActive()==thermal:
                     scene=="evo-combo"?racer->evolution.combo==3&&racer->evolution.comboUntil>game.pvpm.t:
                     scene=="evo-comeback"?game.pvpm.evolutionReloadScale(local)<1:
@@ -470,7 +470,7 @@ void pvpNativeProbe(Game& game,float dt) {
         }
         if(!droneReleased&&game.frameNo>=game.shotFrame-145){game.grenadeType=GT_DRONE;game.throwGrenade();droneReleased=true;}
         if(!fired&&game.frameNo>=game.shotFrame-85&&!game.pvpm.over) {
-            game.player.yaw=0;game.player.pitch=0;game.weapons[0].cooldown=0;int magazine=game.weapons[0].mag;game.tryFire();fired=game.weapons[0].mag<magazine;
+            game.player.yaw=0;game.player.pitch=0;game.weapons[W_M4].cooldown=0;int magazine=game.weapons[W_M4].mag;game.tryFire();fired=game.weapons[W_M4].mag<magazine;
         }
         if(fired&&game.frameNo>=game.shotFrame-60&&peer->state==ST_PLAY&&!game.pvpm.over) {
             const Vec3 direction=peer->player.pos-helper->player.pos;

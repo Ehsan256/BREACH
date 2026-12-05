@@ -12,7 +12,7 @@ int runCombatReactionTests(Game& g) {
     const auto savedProfile=prog::g_prof;const bool savedReadOnly=prog::g_profReadOnly,savedDirty=prog::g_profDirty;
     prog::g_profReadOnly=true;
     auto ck=[&](const char* label,bool ok){(ok?passed:failed)++;logLine("[combat] %s %s",ok?"PASS":"FAIL",label);};
-    auto actor=[](){Enemy e;e.pos={0,9,0};e.yaw=0;e.operatorId=1;e.operatorWeapon=0;e.health=100;return e;};
+    auto actor=[](){Enemy e;e.pos={0,9,0};e.yaw=0;e.operatorId=1;e.operatorWeapon=W_M4;e.health=100;return e;};
     Enemy front=actor(),rear=actor(),side=actor();
     combatImpactPose(front,{0,9,-8},35,false,true);
     combatImpactPose(rear,{0,9,8},35,false,true);

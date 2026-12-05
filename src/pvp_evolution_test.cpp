@@ -16,21 +16,21 @@ int runPvpEvolutionTests(Game& testGame) {
         for(int round=0;round<PVP_EVOLUTION_ROTATIONS;round++){
             std::set<int> rotation;
             for(int i=0;i<count;i++){int w=pvpEvolutionWeapon(round*count+i,seed,count);
-                completeRemixes&=w>=0&&w<WEAPON_COUNT&&w!=4&&rotation.insert(w).second;available.insert(w);}
+                completeRemixes&=w>=0&&w<WEAPON_COUNT&&w!=W_KATANA&&rotation.insert(w).second;available.insert(w);}
         }
-        completeRemixes&=pvpEvolutionWeapon(pvpEvolutionStageCount(count)-1,seed,count)==4;
+        completeRemixes&=pvpEvolutionWeapon(pvpEvolutionStageCount(count)-1,seed,count)==W_KATANA;
     }
     check("128 deterministic remixes preserve two unique gun rotations and final Katana",completeRemixes);
     check("random baskets cover the full registered firearm roster",available.size()==WEAPON_COUNT-1);
     bool shotgunCurve=true;
-    for(int w:{5,(int)W_THUNDER,(int)W_COACH}) {
+    for(int w:{(int)W_SPAS,(int)W_THUNDER,(int)W_COACH}) {
         shotgunCurve&=pvpEvolutionDamageMultiplier(w,0)==5&&pvpEvolutionDamageMultiplier(w,6)==5&&
             std::fabs(pvpEvolutionDamageMultiplier(w,9)-3)<.0001f&&pvpEvolutionDamageMultiplier(w,12)==1&&pvpEvolutionDamageMultiplier(w,50)==1;
         float previous=5;
         for(int n=0;n<=120;n++){const float value=pvpEvolutionDamageMultiplier(w,n*.1f);shotgunCurve&=value<=previous+.00001f;previous=value;}
     }
     check("all three shotguns get five-times close damage with a smooth bounded six-to-twelve-meter taper",shotgunCurve);
-    check("only the actual M320 receives the launcher multiplier",pvpEvolutionDamageMultiplier(6,200)==3&&pvpEvolutionDamageMultiplier(W_RPG,1)==1&&pvpEvolutionDamageMultiplier(W_ATLAS,1)==1);
+    check("only the actual M320 receives the launcher multiplier",pvpEvolutionDamageMultiplier(W_M320,200)==3&&pvpEvolutionDamageMultiplier(W_RPG,1)==1&&pvpEvolutionDamageMultiplier(W_ATLAS,1)==1);
     PvpEvolutionRun burstBudget;
     const bool burst3=pvpEvolutionAcceptBurst(burstBudget,1,1)&&pvpEvolutionAcceptBurst(burstBudget,1,1)&&pvpEvolutionAcceptBurst(burstBudget,1,1);
     check("host accepts a bunched three-round burst and rejects an impossible fourth report",burst3&&!pvpEvolutionAcceptBurst(burstBudget,1,1));
@@ -43,11 +43,11 @@ int runPvpEvolutionTests(Game& testGame) {
     std::set<int> remixed;
     for(int stage=0;stage<PVP_EVOLUTION_STAGES;stage++)remixed.insert(m.evolutionWeapon(stage));
     check("shared remix selects two randomized rotations with a katana finale",
-          firstSeed>0&&remixed.size()>=21&&remixed.size()<=41&&m.evolutionWeapon(0)!=4&&m.evolutionWeapon(PVP_EVOLUTION_STAGES-1)==4);
+          firstSeed>0&&remixed.size()>=21&&remixed.size()<=41&&m.evolutionWeapon(0)!=W_KATANA&&m.evolutionWeapon(PVP_EVOLUTION_STAGES-1)==W_KATANA);
     auto los=[](const Vec3&,const Vec3&){return false;};
     m.spawnNow(1,los);m.spawnNow(2,los);m.t=3;
     check("Evolution treats same-colored players as enemies and uses individual rules",!m.teamMode()&&m.canDamage(1,2)&&m.timeLeft==0);
-    auto wrong=m.kill(1,2,false,4);
+    auto wrong=m.kill(1,2,false,W_KATANA);
     check("an unearned katana cannot kill or advance a rifle stage",!wrong.valid&&m.find(2)->alive&&m.find(1)->score==0);
     bool steps=true,duplicates=true,wire=true;
     for(int stage=0;stage<PVP_EVOLUTION_STAGES;stage++) {
@@ -230,7 +230,7 @@ int runPvpEvolutionTests(Game& testGame) {
     check("full eight-player remix snapshot fits the real UDP receive budget with long-match counters",
           crowdedPacket.size()<1000&&pvpDecodeState(crowdedPacket.c_str(),decoded)&&decoded.pl.size()==NET_MAX_PLAYERS);
     race.start(r,PVP_FFA);for(int id=1;id<=3;id++)race.spawnNow(id,los);race.t=23;race.find(1)->health=40;
-    race.kill(1,2,false,0);
+    race.kill(1,2,false,W_M4);
     check("ordinary FFA receives no Evolution healing combo reload or bounty behavior",
           race.find(1)->health==40&&race.find(1)->evolution.event==0&&race.find(2)->evolution.deathsAtStage==0&&
           race.evolutionReloadScale(1)==1&&race.evolutionLeader()==-1&&!race.evolutionPulseActive());
@@ -253,11 +253,11 @@ int runPvpEvolutionTests(Game& testGame) {
             check("new match clears local, network, and match kill/stat counters",started&&peersClean&&lp&&lp->kills==0&&lp->shots==0&&g.netKills==0&&g.netDeaths==0&&g.kills==0&&g.headshots==0&&g.score==0&&g.hfx.stats.shotsFired==0);
             g.net.update(0);peersClean=true;for(const auto& p:g.net.players())peersClean&=p.kills==0&&p.deaths==0;
             check("network's cached pre-round kills do not reappear on its next tick",peersClean&&prog::g_prof.kills==career);
-            unsigned fixtureSeed=1;while(pvpEvolutionWeapon(0,fixtureSeed)!=0)++fixtureSeed;
+            unsigned fixtureSeed=1;while(pvpEvolutionWeapon(0,fixtureSeed)!=W_M4)++fixtureSeed;
             g.pvpm.evolutionSeed=fixtureSeed;g.pvpEvolutionSyncLoadout();
             auto& victim=g.pvpm.addPlayer(99,0,"TARGET");victim.protectUntil=0;victim.life=1;
             const int shooter=g.net.myId();
-            bool rejected=!g.pvpDamage(shooter,99,100,false,{},4)&&!g.pvpDamage(shooter,99,100,false,{},-1);
+            bool rejected=!g.pvpDamage(shooter,99,100,false,{},W_KATANA)&&!g.pvpDamage(shooter,99,100,false,{},-1);
             check("wrong weapon and unattributed hits are rejected before health mutation",rejected&&victim.health==100&&victim.alive&&g.pvpm.find(shooter)->score==0);
             const int assigned=g.pvpm.evolutionWeapon(0);
             const float expectedHealth=100-5*pvpEvolutionDamageMultiplier(assigned,length(victim.pos));

@@ -301,7 +301,7 @@ int runOperatorHandsTests(Game&) {
         setup(weapon);for(int frame=0;frame<30;frame++)tick();g.melee();
         bool meleeSeen=false,meleeValid=true;
         for(int frame=0;frame<100;frame++) {
-            tick();const bool visible=weapon==4?g.meleeTimer>0:g.vm.handling.knifeHand.on;
+            tick();const bool visible=weapon==W_KATANA?g.meleeTimer>0:g.vm.handling.knifeHand.on;
             if(visible){meleeSeen=true;meleeValid&=valid(handlingSample(g.vm.handling),frame%20==0);}
         }
         named("melee raises the correct blade grip and returns without stretching the arms",meleeSeen&&meleeValid&&g.meleeTimer==0&&g.weapons[weapon].mag==def.magSize);
@@ -386,14 +386,14 @@ int runOperatorHandsTests(Game&) {
                         cloth&=surface.surface;volume&=surface.volume;straight&=surface.straight;
                         minElbowArea=std::min(minElbowArea,surface.minimumArea);minElbowWidth=std::min(minElbowWidth,surface.minimumWidth);maxBow=std::max(maxBow,surface.maximumBow);
                     }
-                    if(frames%12==0||(weapon==8&&w.rl.t>=duration*.52f&&w.rl.t-1.f/120<duration*.52f)) {
+                    if(frames%12==0||(weapon==W_AK&&w.rl.t>=duration*.52f&&w.rl.t-1.f/120<duration*.52f)) {
                         const auto cuff=cuffSurface(side,pose.fingers[side],hand,arm,cuffMesh[side]);
                         if(cuffs&&!cuff.surface)logLine("[operatorhandstest] skinned cuff skin%d weapon%d empty%d side%d phase%d t%.4f volumeRatio%.4f minimumTriangleAreaRatio%.5f",skin,weapon,int(empty),side,w.rl.phase,w.rl.t,cuff.volumeRatio,cuff.minimumAreaRatio);
                         cuffs&=cuff.surface;minCuff=std::min(minCuff,cuff.volumeRatio);
                     }
                 }
                 previousPose=pose;
-                if(skin==0&&weapon==8&&empty&&!wristReported&&w.rl.t>=duration*.52f) {
+                if(skin==0&&weapon==W_AK&&empty&&!wristReported&&w.rl.t>=duration*.52f) {
                     wristReported=true;
                     for(int side=0;side<2;side++) {
                         const auto& arm=pose.arms[side];const Vec3 handY=normalize(pose.wrist[side].transformDir({0,1,0}));
@@ -452,18 +452,18 @@ int runOperatorHandsTests(Game&) {
     }
     char extra[160];
     auto special=[&](const char* text,bool ok){std::snprintf(extra,sizeof extra,"%s: %s",operators[skin],text);check(extra,ok);};
-    setup(0);for(int frame=0;frame<30;frame++)tick();
-    const auto beforeSwitch=g.vm.handling.hands[0];const int oldMag=g.weapons[0].mag;
-    g.weapons[9]=WeaponState();g.weapons[9].mag=7;g.weapons[9].reserve=28;g.weapons[9].armoryConfigured=true;g.weapons[9].configuration.weapon=9;
-    g.switchWeapon(9);
-    const bool captured=g.vm.handling.holster&&g.vm.handling.holsterWeapon==0&&length(g.vm.handling.holsterHands[0].glove.transformPoint({})-beforeSwitch.glove.transformPoint({}))<.001f;
+    setup(W_M4);for(int frame=0;frame<30;frame++)tick();
+    const auto beforeSwitch=g.vm.handling.hands[0];const int oldMag=g.weapons[W_M4].mag;
+    g.weapons[W_DEAGLE]=WeaponState();g.weapons[W_DEAGLE].mag=7;g.weapons[W_DEAGLE].reserve=28;g.weapons[W_DEAGLE].armoryConfigured=true;g.weapons[W_DEAGLE].configuration.weapon=W_DEAGLE;
+    g.switchWeapon(W_DEAGLE);
+    const bool captured=g.vm.handling.holster&&g.vm.handling.holsterWeapon==W_M4&&length(g.vm.handling.holsterHands[0].glove.transformPoint({})-beforeSwitch.glove.transformPoint({}))<.001f;
     for(int frame=0;frame<90;frame++)tick();
-    special("switch keeps outgoing hand contact then draws the new gun without changing ammunition",captured&&!g.vm.handling.holster&&g.curWeapon==9&&g.weapons[0].mag==oldMag&&g.weapons[9].mag==7&&valid(handlingSample(g.vm.handling),true));
+    special("switch keeps outgoing hand contact then draws the new gun without changing ammunition",captured&&!g.vm.handling.holster&&g.curWeapon==W_DEAGLE&&g.weapons[W_M4].mag==oldMag&&g.weapons[W_DEAGLE].mag==7&&valid(handlingSample(g.vm.handling),true));
 
-    setup(0);for(int frame=0;frame<30;frame++)tick();g.melee();
+    setup(W_M4);for(int frame=0;frame<30;frame++)tick();g.melee();
     bool knifeSeen=false,knifeValid=true;
     for(int frame=0;frame<100;frame++) {tick();if(g.vm.handling.knifeHand.on){knifeSeen=true;knifeValid&=valid(handlingSample(g.vm.handling),frame%15==0);}}
-    special("actual melee uses the selected knife hand with fixed-length arms and returns to the gun",knifeSeen&&knifeValid&&!g.vm.handling.knifeHand.on&&g.weapons[0].mag==WEAPONS[0].magSize);
+    special("actual melee uses the selected knife hand with fixed-length arms and returns to the gun",knifeSeen&&knifeValid&&!g.vm.handling.knifeHand.on&&g.weapons[W_M4].mag==WEAPONS[W_M4].magSize);
 
     for(int type:{GT_FRAG,GT_FLASH,GT_SMOKE}) {
         setup(0);g.grenadeType=type;g.grenades=g.flashGren=g.smokeGren=2;
@@ -504,7 +504,7 @@ int runOperatorHandsTests(Game&) {
         tick();const float u=g.vm.inspectT/2.8f;
         if(u>.16f&&u<.84f) {
             ++inspectionSamples;
-            for(const Vec3& local:{Vec3(0,0,-.45f),weaponHandling(0).primary.H,weaponHandling(0).geometry.seat}) {
+            for(const Vec3& local:{Vec3(0,0,-.45f),weaponHandling(W_M4).primary.H,weaponHandling(W_M4).geometry.seat}) {
                 const Vec3 p=g.vm.model.transformPoint(local);
                 const bool visible=p.z<-.025f&&std::fabs(p.x)<-p.z*halfHeight*g.width/g.height*.95f&&std::fabs(p.y)<-p.z*halfHeight*.95f;
                 if(inspectionVisible&&!visible)logLine("[operatorhandstest] inspect viewport u%.3f local(%.3f,%.3f,%.3f) view(%.4f,%.4f,%.4f)",u,local.x,local.y,local.z,p.x,p.y,p.z);
@@ -517,7 +517,7 @@ int runOperatorHandsTests(Game&) {
     for(int frame=0;frame<100;frame++)tick();Vec3 inspectPrevious=g.vm.model.transformPoint({});
     g.mouseDown[1]=g.mousePressed[1]=true;float inspectStep=0;
     for(int frame=0;frame<90;frame++) {tick();const Vec3 current=g.vm.model.transformPoint({});inspectStep=std::max(inspectStep,length(current-inspectPrevious));inspectPrevious=current;}
-    check("M4 aiming cancels inspection smoothly and restores its sight without spending ammunition",g.vm.inspectT==0&&g.adsT>.999f&&inspectStep<.06f&&g.weapons[0].mag==WEAPONS[0].magSize);
+    check("M4 aiming cancels inspection smoothly and restores its sight without spending ammunition",g.vm.inspectT==0&&g.adsT>.999f&&inspectStep<.06f&&g.weapons[W_M4].mag==WEAPONS[W_M4].magSize);
 
     // Once the player has reached ADS, optical settling should not change with
     // frame rate. Compare equal wall-clock intervals through production update.

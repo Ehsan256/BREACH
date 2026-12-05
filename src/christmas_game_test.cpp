@@ -44,7 +44,7 @@ int runChristmasGameTests(Game&){
     auto pose=[&](int id,const Vec3& p){g.christmas.pose(id,p);if(auto* q=g.pvpm.find(id))q->pos=p;if(id==local)g.player.pos=p;};
     role(other);
     check("role assignment synchronizes authoritative life team and local spawn",g.pvpAppliedLife==g.christmas.find(local)->life&&g.pvpm.find(local)->team==0&&g.pvpm.find(other)->team==1&&g.player.pos.z<=CHRISTMAS_START_Z);
-    check("preparation rejects real incoming damage",!g.pvpDamage(other,local,35,false,g.christmas.sleighPos,0)&&g.player.health==100);
+    check("preparation rejects real incoming damage",!g.pvpDamage(other,local,35,false,g.christmas.sleighPos,W_M4)&&g.player.health==100);
     advance(8.1f);g.spawnShield=0;for(auto& p:g.pvpm.pl)p.protectUntil=0;
     const Vec3 sheltered=CHRISTMAS_SHELTERS[0]+Vec3(0,0,8),botMuzzle=sheltered+Vec3(8,29.4f,0);
     pose(local,sheltered);g.christmas.sleighPos=botMuzzle-Vec3(0,1.4f,0);g.christmasReconcile();
@@ -61,13 +61,13 @@ int runChristmasGameTests(Game&){
     for(int i=0;i<6;++i)g.christmasReconcile();
     const auto ghost=std::find_if(g.pvpm.pl.begin(),g.pvpm.pl.end(),[&](const PvpPlayer& p){return p.id==departed;});
     const float ghostHealth=ghost!=g.pvpm.pl.end()?ghost->health:-1;
-    check("disconnected cookies cannot leave a live damageable ghost",ghost!=g.pvpm.pl.end()&&!ghost->connected&&!ghost->present&&!ghost->alive&&!g.pvpm.find(departed)&&!g.pvpDamage(other,departed,35,false,g.christmas.sleighPos,0)&&ghost->health==ghostHealth);
+    check("disconnected cookies cannot leave a live damageable ghost",ghost!=g.pvpm.pl.end()&&!ghost->connected&&!ghost->present&&!ghost->alive&&!g.pvpm.find(departed)&&!g.pvpDamage(other,departed,35,false,g.christmas.sleighPos,W_M4)&&ghost->health==ghostHealth);
     check("repeated reconciliation retains one inactive record per departed cookie",std::count_if(g.pvpm.pl.begin(),g.pvpm.pl.end(),[&](const PvpPlayer& p){return p.id==departed;})==1);
     pose(local,christmasStretchZ({0,0,-360}));g.player.armor=g.pvpm.find(local)->armor=0;
     g.christmasRt.request=0;g.pressed['E']=true;g.christmasControls(.025f);g.pressed['E']=false;
     check("cookie E input activates host-owned icing protection",g.christmas.find(local)->guardHealth==45&&g.christmas.find(local)->guardCooldown==20);
-    check("icing absorbs a real hit without reducing player health",g.pvpDamage(other,local,30,false,g.christmas.sleighPos,0)&&g.player.health==100&&g.christmas.find(local)->guardHealth==15);
-    check("a larger real hit breaks icing and applies only excess damage",g.pvpDamage(other,local,40,false,g.christmas.sleighPos,0)&&g.player.health==75&&g.pvpm.find(local)->health==75&&g.christmas.find(local)->guardHealth==0);
+    check("icing absorbs a real hit without reducing player health",g.pvpDamage(other,local,30,false,g.christmas.sleighPos,W_M4)&&g.player.health==100&&g.christmas.find(local)->guardHealth==15);
+    check("a larger real hit breaks icing and applies only excess damage",g.pvpDamage(other,local,40,false,g.christmas.sleighPos,W_M4)&&g.player.health==75&&g.pvpm.find(local)->health==75&&g.christmas.find(local)->guardHealth==0);
     g.player.health=g.pvpm.find(local)->health=100;
     const Vec3 runStart=christmasStretchZ({0,0,-360});
     auto run=[&](){g.player.pos=runStart;g.player.vel={};g.player.yaw=PI;g.player.pitch=0;g.player.onGround=true;g.player.rootT=g.player.mantleT=g.player.slideT=0;g.clearGameplayInput();g.keys[g_set.key[ACT_FORWARD]]=true;for(int i=0;i<20;i++)g.updatePlayer(.025f);g.clearGameplayInput();return length(g.player.pos-runStart);};
@@ -75,12 +75,12 @@ int runChristmasGameTests(Game&){
     g.christmas.stage=CHRISTMAS_SIEGE;const float ordinaryRun=run();g.christmas.stage=CHRISTMAS_HUNT;
     check("permanent Hunt speed affects real collision movement and Q cannot stack it",g.christmas.find(local)->rushLeft==0&&ordinaryRun>.5f&&permanentRun>ordinaryRun*1.45f&&permanentRun<ordinaryRun*1.85f&&std::fabs(qRun-permanentRun)<.01f);
     pose(local,runStart);g.player.vel={};g.christmas.find(local)->rushLeft=0;
-    check("real Santa damage lowers the local health and adds feedback",g.pvpDamage(other,local,35,false,g.christmas.sleighPos,0)&&g.player.health==65&&g.pvpm.find(local)->health==65&&g.player.damageFlash>0);
-    check("cookie firearms cannot damage Santa during the Hunt",!g.pvpDamage(local,other,500,false,g.player.pos,0)&&g.pvpm.find(other)->health==1000);
+    check("real Santa damage lowers the local health and adds feedback",g.pvpDamage(other,local,35,false,g.christmas.sleighPos,W_M4)&&g.player.health==65&&g.pvpm.find(local)->health==65&&g.player.damageFlash>0);
+    check("cookie firearms cannot damage Santa during the Hunt",!g.pvpDamage(local,other,500,false,g.player.pos,W_M4)&&g.pvpm.find(other)->health==1000);
     const int oldLife=g.pvpAppliedLife;
-    check("lethal Santa damage enters the actual death state",g.pvpDamage(other,local,65,false,g.christmas.sleighPos,0)&&g.state==ST_DEAD&&g.player.health==0&&g.christmas.find(local)->status==CHRISTMAS_RESPAWNING);
+    check("lethal Santa damage enters the actual death state",g.pvpDamage(other,local,65,false,g.christmas.sleighPos,W_M4)&&g.state==ST_DEAD&&g.player.health==0&&g.christmas.find(local)->status==CHRISTMAS_RESPAWNING);
     const int earned=g.christmas.find(other)->score;
-    check("replayed lethal hits cannot score the same corpse",!g.pvpDamage(other,local,65,false,g.christmas.sleighPos,0)&&g.christmas.find(other)->score==earned&&earned==10);
+    check("replayed lethal hits cannot score the same corpse",!g.pvpDamage(other,local,65,false,g.christmas.sleighPos,W_M4)&&g.christmas.find(other)->score==earned&&earned==10);
     advance(1.9f);check("dead cookie cannot respawn before two seconds",g.state==ST_DEAD&&g.pvpAppliedLife==oldLife);
     advance(.2f);check("real respawn restores health and restarts the entire journey",g.state==ST_PLAY&&g.player.health==100&&g.pvpAppliedLife==oldLife+1&&g.player.pos.z<=CHRISTMAS_START_Z&&g.christmas.find(local)->pos.z<=CHRISTMAS_START_Z);
     check("respawn faces the cookie toward the destination",std::cos(g.player.yaw)<-.99f);
@@ -99,19 +99,19 @@ int runChristmasGameTests(Game&){
     const int magazine=g.weapons[g.curWeapon].mag;g.tryFire();
     check("cookie trigger cannot bypass the firearm restriction",g.weapons[g.curWeapon].mag==magazine);
     pose(local,christmasStretchZ({0,0,420}));g.spawnShield=0;g.pvpm.find(local)->protectUntil=0;
-    check("the warm house blocks incoming damage at its threshold",!g.pvpDamage(other,local,500,false,g.christmas.sleighPos,0));advance(.025f);
+    check("the warm house blocks incoming damage at its threshold",!g.pvpDamage(other,local,500,false,g.christmas.sleighPos,W_M4));advance(.025f);
     check("safe arrival awards once and leaves the Hunt running for house preparation",g.christmas.find(local)->arrived&&!g.christmas.escaped(local)&&g.christmas.find(local)->score==110&&g.christmas.phase==CHRISTMAS_ACTIVE);
     g.christmas.endTurn();
     const int firstSanta=g.christmas.santaId;advance(6.1f);
     check("next Santa receives the flying role and every cookie a fresh life",g.christmas.turn==2&&g.christmas.santaId!=firstSanta&&g.christmasSanta()&&g.player.pos.y>=24&&g.pvpm.find(local)->team==1&&g.pvpm.find(other)->team==0);
     check("the next Santa turn repairs shelter cells and their protection",brokenCells()==0&&!g.lineOfSight(botMuzzle,sheltered+Vec3(0,1,0)));
     advance(8.1f);g.spawnShield=0;for(auto& p:g.pvpm.pl)p.protectUntil=0;
-    check("Santa can select every available weapon family",g.weaponRows()==WEAPON_COUNT&&g.pvpEvolutionAllowedWeapon(0)&&g.pvpEvolutionAllowedWeapon(W_RPG)&&g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpEvolutionAllowedWeapon(W_SPECTRE));
-    g.curWeapon=0;auto& w=g.weapons[0];w.mag=30;w.cooldown=w.switchTimer=0;w.reloading=false;reloadCancel(w);g.player.pitch=0;g.player.yaw=0;g.tryFire();
+    check("Santa can select every available weapon family",g.weaponRows()==WEAPON_COUNT&&g.pvpEvolutionAllowedWeapon(W_M4)&&g.pvpEvolutionAllowedWeapon(W_RPG)&&g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpEvolutionAllowedWeapon(W_SPECTRE));
+    g.curWeapon=W_M4;auto& w=g.weapons[W_M4];w.mag=30;w.cooldown=w.switchTimer=0;w.reloading=false;reloadCancel(w);g.player.pitch=0;g.player.yaw=0;g.tryFire();
     check("flying Santa can actually discharge a weapon",w.mag==29&&g.vmFlash>0);
     g.christmas.santaFreeze=.8f;w.cooldown=0;g.tryFire();check("a snowball freeze stops real Santa weapon discharge",w.mag==29&&!g.christmasCanFire());
     const float frozenHealth=g.pvpm.find(other)->health;
-    check("the damage authority rejects direct gun hits while Santa is frozen",!g.pvpDamage(local,other,1,false,g.christmas.sleighPos,0)&&g.pvpm.find(other)->health==frozenHealth);
+    check("the damage authority rejects direct gun hits while Santa is frozen",!g.pvpDamage(local,other,1,false,g.christmas.sleighPos,W_M4)&&g.pvpm.find(other)->health==frozenHealth);
     check("an already launched rocket can still apply its host-owned impact",g.pvpDamage(local,other,1,false,g.christmas.sleighPos,W_RPG)&&g.pvpm.find(other)->health==frozenHealth-1);
     g.pvpm.find(other)->health=frozenHealth;g.christmas.santaFreeze=0;
     check("Santa remains on the authoritative moving sleigh without walking control",g.christmasMoveLocal(.025f)&&length(g.player.pos-g.christmas.sleighPos)<.001f&&length2(g.player.vel)==0);
@@ -120,7 +120,7 @@ int runChristmasGameTests(Game&){
     auto aimedShot=[&](const Vec3& target,const Vec3& santa){
         pose(other,target);g.christmas.sleighPos=santa;g.christmas.sleighVel={};g.christmas.flightTarget=santa;g.christmas.nextFlight=1000;
         g.christmasReconcile();g.christmasRt.botWait[other]=10000;g.pvpm.find(other)->protectUntil=0;
-        g.curWeapon=0;reloadCancel(w);w.mag=30;w.reloading=false;w.switchTimer=w.cooldown=0;
+        g.curWeapon=W_M4;reloadCancel(w);w.mag=30;w.reloading=false;w.switchTimer=w.cooldown=0;
         g.meleeTimer=g.throwTimer=0;g.bloom=0;g.adsT=1;g.aiming=true;g.player.bobAmt=0;
         const Vec3 dir=normalize(target+Vec3(0,1.1f,0)-g.cameraPos());
         g.player.yaw=std::atan2(-dir.x,-dir.z);g.player.pitch=std::asin(clampf(dir.y,-1,1));g.player.recoilYaw=g.player.recoilPitch=0;
@@ -133,7 +133,7 @@ int runChristmasGameTests(Game&){
     check("the same aimed weapon damages the cookie outside shelter",openShot&&g.pvpm.find(other)->health<shelteredHealth);
     const int botLife=g.christmas.find(other)->life;
     g.christmasRt.botWaypoint[other]=9;g.christmasRt.botWait[other]=2;
-    check("lethal Santa damage interrupts a bot midway through its route",g.pvpDamage(local,other,500,false,g.christmas.sleighPos,0)&&g.christmas.find(other)->status==CHRISTMAS_RESPAWNING);
+    check("lethal Santa damage interrupts a bot midway through its route",g.pvpDamage(local,other,500,false,g.christmas.sleighPos,W_M4)&&g.christmas.find(other)->status==CHRISTMAS_RESPAWNING);
     advance(2.025f);
     check("a fresh bot life restarts its route from the entrance",g.christmas.find(other)->life==botLife+1&&g.christmas.find(other)->pos.z<=CHRISTMAS_START_Z+1&&g.christmasRt.botWaypoint[other]<=1&&g.christmasRt.botWait[other]==0);
     float journey=0;while(journey<260&&!g.christmas.find(other)->arrived){advance(.1f);journey+=.1f;}

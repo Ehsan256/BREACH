@@ -53,14 +53,14 @@ int runZombieCoopChecks(Game&) {
     check(g.zombieEvent==3&&g.toSpawn==15,"runner surge changes composition and lowers horde count");
     g.wave=5;g.zombieDirectorStart();check(g.zombieEvent==0,"boss rounds leave room for the existing boss encounter");
 
-    NetBot wire;wire.id=701;wire.coopId=20;wire.pvpWeapon=7;wire.pvpSkin=2;wire.hp=150;wire.x=4;
-    NetBotRepl replica;check(replica.onLine(netEncodeB(wire).c_str(),1)&&replica.bots.size()==1&&replica.bots[0].coopId==20&&replica.bots[0].pvpWeapon==7,"companion identity and held weapon survive the real snapshot codec");
+    NetBot wire;wire.id=701;wire.coopId=20;wire.pvpWeapon=W_MP7;wire.pvpSkin=2;wire.hp=150;wire.x=4;
+    NetBotRepl replica;check(replica.onLine(netEncodeB(wire).c_str(),1)&&replica.bots.size()==1&&replica.bots[0].coopId==20&&replica.bots[0].pvpWeapon==W_MP7,"companion identity and held weapon survive the real snapshot codec");
     replica.markDead(701,2);check(!replica.onLine(netEncodeB(wire).c_str(),3),"late snapshots cannot resurrect the companion corpse");
     wire.id=702;check(replica.onLine(netEncodeB(wire).c_str(),3),"a new companion life bypasses the old corpse tombstone");
     NetMatch match;match.wave=3;match.mode=MODE_ZOMBIE;match.zEvent=2;match.zProgress=650;match.zTime=430;match.zReward=2;match.zx=12.25f;match.zz=-9;
     NetMatch decoded;check(netDecodeM(netEncodeM(match).c_str(),decoded)&&decoded.zEvent==2&&decoded.zProgress==650&&decoded.zReward==2&&std::fabs(decoded.zx-12.25f)<.01f,"shared trial position, time, progress and reward survive the match codec");
     g.net.m_role=NET_CLIENT;g.net.m_id=2;g.net.m_bots=replica;g.frameTime=.1f;g.net.repMatch=match;g.net.repMatchFresh=true;
-    g.syncNetBots();bool replicaBody=false;for(const auto& actor:g.enemies)if(actor.netId==702)replicaBody=actor.coopBotId==20&&actor.operatorWeapon==7&&actor.operatorId==2;
+    g.syncNetBots();bool replicaBody=false;for(const auto& actor:g.enemies)if(actor.netId==702)replicaBody=actor.coopBotId==20&&actor.operatorWeapon==W_MP7&&actor.operatorId==2;
     check(replicaBody&&g.zombieEvent==2&&std::fabs(g.zombieEventProgress-.65f)<.001f,"joining clients reconstruct the friendly operator and current objective");
     std::string why;check(g.msAddBot(0,1,&why)<0&&!g.msRemoveBot(id)&&why.find("HOST")!=std::string::npos,"clients cannot add or remove companions");
     g.net.m_role=NET_OFF;check(g.msRemoveBot(id)&&g.msBotCount()==1,"host/offline roster removal removes its bodies and slot");

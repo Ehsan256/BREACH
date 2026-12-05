@@ -96,7 +96,7 @@ int runPvpEvolutionNetTests(Game&) {
     bool completed=true,rewardsAgree=true;
     for(int stage=0;stage<PVP_EVOLUTION_STAGES;stage++) {
         const int wi=h.pvpm.evolutionWeapon(stage);
-        if(stage){respawnAfterDelay(h);advance(2.1f);lineUp(wi==4?2.f:6.f);}
+        if(stage){respawnAfterDelay(h);advance(2.1f);lineUp(wi==W_KATANA?2.f:6.f);}
         check("stage "+std::to_string(stage+1)+" equips "+WEAPONS[wi].name+" on the remote player",
               c.curWeapon==wi&&h.pvpm.find(cid)&&h.pvpm.find(cid)->evolutionStage==stage&&c.pvpm.find(cid)->evolutionStage==stage);
         if(stage==PVP_EVOLUTION_STAGES-1)
@@ -104,7 +104,7 @@ int runPvpEvolutionNetTests(Game&) {
                   marked(h,cid)&&marked(c,cid)&&observerJoined&&marked(o,cid)&&!h.pvpm.over);
         else if(stage==PVP_EVOLUTION_STAGES-2)
             check("penultimate weapon is never prematurely marked on either peer",!marked(h,cid)&&!marked(c,cid)&&(!observerJoined||!marked(o,cid)));
-        if(wi==6) {
+        if(wi==W_M320) {
             const float health=h.player.health;
             c.net.hitPlayer(hid,1000,false,false,6);drain(180);
             check("forged launcher hitscan cannot bypass host projectile simulation",h.player.health==health&&h.pvpm.find(cid)->evolutionStage==stage);
@@ -130,16 +130,16 @@ int runPvpEvolutionNetTests(Game&) {
         for(;attacks<18&&!h.pvpm.over&&h.pvpm.find(cid)->score==stage;attacks++) {
             c.player.yaw=0;c.player.pitch=.035f;c.player.vel={};c.aiming=true;c.adsT=1;c.bloom=0;
             c.netPushLocal();drain(70);
-            if(wi==4){c.meleeTimer=0;c.melee();}
+            if(wi==W_KATANA){c.meleeTimer=0;c.melee();}
             else {c.weapons[wi].switchTimer=0;c.weapons[wi].cooldown=0;c.tryFire();}
-            advance(wi==4?.65f:wi==6?.65f:std::max(.20f,60.f/WEAPONS[wi].rpm+.05f));
-            if(h.pvpm.find(cid)->score==stage&&c.weapons[wi].mag==0&&wi!=4){c.startReload();advance(WEAPONS[wi].reloadTime+1);}
+            advance(wi==W_KATANA?.65f:wi==W_M320?.65f:std::max(.20f,60.f/WEAPONS[wi].rpm+.05f));
+            if(h.pvpm.find(cid)->score==stage&&c.weapons[wi].mag==0&&wi!=W_KATANA){c.startReload();advance(WEAPONS[wi].reloadTime+1);}
         }
         bool credited=h.pvpm.find(cid)->score==stage+1&&c.pvpm.find(cid)&&c.pvpm.find(cid)->score==stage+1;
         if(credited)rewardsAgree&=h.pvpm.find(cid)->evolution.event==stage+1&&c.pvpm.find(cid)->evolution.event==stage+1&&
             h.pvpm.find(cid)->evolution.combo==c.pvpm.find(cid)->evolution.combo&&h.pvpm.find(cid)->evolution.flags==c.pvpm.find(cid)->evolution.flags;
         logLine("[evolutionnet] stage=%d weapon=%d attacks=%d hostscore=%d clientscore=%d hosthealth=%.1f localhealth=%.1f",stage,wi,attacks,h.pvpm.find(cid)->score,c.pvpm.find(cid)?c.pvpm.find(cid)->score:-1,h.player.health,c.player.health);
-        check(std::string("real ")+(wi==4?"katana melee":wi==6?"launcher projectile":"firearm")+" kill advances both peers exactly once: "+WEAPONS[wi].name,credited);
+        check(std::string("real ")+(wi==W_KATANA?"katana melee":wi==W_M320?"launcher projectile":"firearm")+" kill advances both peers exactly once: "+WEAPONS[wi].name,credited);
         if(!credited){completed=false;break;}
         if(stage+1<PVP_EVOLUTION_STAGES)check("promotion keeps the normal two-second victim respawn delay",h.state==ST_DEAD&&h.pvpm.find(hid)->respawnAt>=h.pvpm.t);
         if(stage==3) {
@@ -265,7 +265,7 @@ int runPvpEvolutionNetTests(Game&) {
         auto& body=h.enemies.back();const int botId=body.pvpBotId;
         auto* racer=h.pvpm.find(botId);const int launcherStage=0;
         racer->evolutionStage=launcherStage;racer->protectUntil=0;
-        body.operatorWeapon=6;body.pos=lane+Vec3(0,0,-5);body.reaction=0;racer->pos=body.pos;
+        body.operatorWeapon=W_M320;body.pos=lane+Vec3(0,0,-5);body.reaction=0;racer->pos=body.pos;
         auto& ammo=h.pvpBotWeapons[botId];ammo=WeaponState();ammo.mag=4;ammo.reserve=32;
         h.pvpm.find(hid)->health=100;h.pvpm.find(hid)->armor=0;h.pvpm.find(hid)->protectUntil=0;
         const size_t before=h.grenadesList.size();h.updatePvpBots(0);

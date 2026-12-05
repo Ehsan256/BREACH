@@ -1284,15 +1284,15 @@ void Game::drawHUD(const Mat4& vp) {
     float len = 9.0f;
     float adsE = adsCurve(adsT);
     float chA = 0.92f * (1.0f - adsCurve(adsE / 0.55f)) * (1.0f - scopeFade);   // hip crosshair fades out during the transition
-    if (curWeapon == 2) chA = std::max(chA, 0.75f);   // M134 braced ADS pose: irons no longer line up, keep the crosshair visible
+    if (curWeapon == W_M134) chA = std::max(chA, 0.75f);   // M134 braced ADS pose: irons no longer line up, keep the crosshair visible
     {   // style / color / size come from the settings (menu.cpp)
         float chDotA = (scopeFade < 0.01f && adsE < 0.5f) ? (0.25f + chA * 0.7f) * (1.0f - adsE * 2.0f) : 0.0f;
-        if (curWeapon == 2) chDotA = std::max(chDotA, 0.75f);
+        if (curWeapon == W_M134) chDotA = std::max(chDotA, 0.75f);
         hudFxDrawCrosshair(cx, cy, gap, len, chA > 0.03f ? chA : 0.0f, chDotA);     // B19 per-weapon style (hud_fx.cpp)
     }
 
     // katana chain: the next swing is a slash, a back-slash or the finisher. Fades with the combo window.
-    if (curWeapon == 4 && katanaChainT > 0.0f) {
+    if (curWeapon == W_KATANA && katanaChainT > 0.0f) {
         float a = clampf(katanaChainT / 0.75f, 0.0f, 1.0f);
         const char* label = katanaChain >= 2 ? "FINISHER READY" : (katanaChain == 1 ? "COMBO x2" : "COMBO x1");
         Vec4 col = katanaChain >= 2 ? Vec4(1.0f, 0.86f, 0.42f, a) : Vec4(0.95f, 0.95f, 0.95f, a * 0.85f);

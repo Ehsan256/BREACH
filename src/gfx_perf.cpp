@@ -135,7 +135,7 @@ struct Bench {
     int renderPlayers = -1; // -1: original NPC scene; 0..7: isolated remote-operator rendering fixtures.
     int mode = MODE_SURVIVAL;
     std::vector<int> maps;
-    int mi = -1, f = 0, weapon = 0, worldWeapon = -1;
+    int mi = -1, f = 0, weapon = W_M4, worldWeapon = -1;
     std::vector<float> ms;
     double gpu[GP_COUNT] = {0}; double gpuTot = 0, cpuUpdate = 0, cpuSubmit = 0; long draws = 0, tris = 0; int nSamp = 0;
     static const int WARM = 90, N = 360;

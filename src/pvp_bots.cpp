@@ -54,15 +54,15 @@ int Game::pvpBotSkill(int id) const {
 // match settings (add bot / change team), so every PvP mode shares one code path.
 void Game::spawnPvpBot(const matchset::BotSlot& slot) {
     if(christmasOn()){christmas.admit(slot.id,0,true);return;}
-    static const int weapons[]={0,7,8,5,1,3,9};
+    static const int weapons[]={W_M4,W_MP7,W_AK,W_SPAS,W_M24,W_DEAGLE};
     const int id=slot.id,i=id-matchset::BOT_ID_BASE;
     auto* bot=pvpm.find(id);if(!bot)return;
     auto rs=pvpm.spawnNow(id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
     if(rs.spawn.index<0){bot->present=false;return;}
     const float reactionScale[matchset::SKILL_COUNT]={1.6f,1.f,.75f,.5f};
     Enemy e;e.pvpBotId=id;e.pvpBotLife=bot->life;e.pos=rs.spawn.spawn.pos;e.yaw=rs.spawn.spawn.yaw;
-    e.operatorId=i%SKIN_COUNT;e.operatorWeapon=rocketArenaOn()?RIOT_WEAPON:pvpEvolutionOn()?pvpm.evolutionWeapon(0):weapons[i%7];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
-    if(worldWarOn()){e.worldWarFaction=bot->team;e.operatorId=2;e.operatorWeapon=worldWarWeapon(e.worldWarFaction,i%3);}
+    e.operatorId=i%SKIN_COUNT;e.operatorWeapon=rocketArenaOn()?RIOT_WEAPON:pvpEvolutionOn()?pvpm.evolutionWeapon(0):weapons[i%(int)(sizeof(weapons)/sizeof(weapons[0]))];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
+    if(worldWarOn()){e.worldWarFaction=bot->team;e.operatorId=2;e.operatorWeapon=worldWarWeapon(e.worldWarFaction,i%WW2_SLOTS);}
     e.seed=(i+1)*.37f;e.speed=3.4f;e.maxHealth=e.health=100;e.netId=99010+i+bot->life*100;e.reaction=.4f*reactionScale[matchset::clampSkill(slot.skill)];
     enemies.push_back(e);auto& w=pvpBotWeapons[id];w=WeaponState();w.mag=rocketArenaOn()?1:WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
 }
@@ -361,7 +361,7 @@ void Game::updatePvpBots(float dt) {
                     grenadesList.push_back(round);
                 }else addTracer(from,to,0,wi);
                 SoundId sound=weaponFireSound(wi);
-                if(wi==9) {
+                if(wi==W_DEAGLE) {
                     const Vec3 report=e.pos+Vec3(0,1.3f,0);
                     const bool suppressed=w.armoryConfigured?armory::resolve(w.configuration).suppressed:w.suppressor;
                     const float volume=suppressed?.4f:1.f,rate=suppressed?1.22f:1.f;

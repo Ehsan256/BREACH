@@ -60,12 +60,12 @@ int runArmoryTests() {
     {
         Profile p;
         check(p.weaponKeys[9]==W_RPG,"fresh profile equips RPG with the zero number key");
-        check(assignWeaponKey(p.weaponKeys,0,W_RPG)&&p.weaponKeys[0]==W_RPG&&p.weaponKeys[9]==0,
+        check(assignWeaponKey(p.weaponKeys,0,W_RPG)&&p.weaponKeys[0]==W_RPG&&p.weaponKeys[9]==W_M4,
             "assigning a weapon swaps its old number slot without duplicate bindings");
-        check(assignWeaponKey(p.weaponKeys,4,9)&&p.weaponKeys[4]==9,
+        check(assignWeaponKey(p.weaponKeys,4,W_DEAGLE)&&p.weaponKeys[4]==W_DEAGLE,
             "previously unbound arsenal gun can replace any numbered slot");
         const auto keys=p.weaponKeys;
-        check(!assignWeaponKey(p.weaponKeys,10,0)&&!assignWeaponKey(p.weaponKeys,0,W_GARAND)&&p.weaponKeys==keys,
+        check(!assignWeaponKey(p.weaponKeys,10,W_M4)&&!assignWeaponKey(p.weaponKeys,0,W_GARAND)&&p.weaponKeys==keys,
             "invalid slots and faction weapons cannot corrupt modern bindings");
         Profile restored;
         check(prog::parse(prog::serialize(p),restored)&&restored.weaponKeys==p.weaponKeys,
@@ -75,7 +75,7 @@ int runArmoryTests() {
             "existing version three profiles without weapon order retain safe defaults");
         p.weaponKeys={{-1,999,0,0,14,11,3,3,20,20}};normalizeWeaponKeys(p.weaponKeys);
         bool unique=true;for(int i=0;i<10;i++)for(int j=0;j<i;j++)unique&=p.weaponKeys[i]!=p.weaponKeys[j];
-        check(unique&&p.weaponKeys[2]==0&&p.weaponKeys[6]==3&&p.weaponKeys[8]==W_RPG,
+        check(unique&&p.weaponKeys[2]==W_M4&&p.weaponKeys[6]==W_M24&&p.weaponKeys[8]==W_RPG,
             "malformed bindings repair duplicates while preserving valid assigned slots");
     }
     {
@@ -84,51 +84,51 @@ int runArmoryTests() {
         bool access = weaponDefs().size() == WEAPON_COUNT;
         for (int w = 0; w < WEAPON_COUNT; w++) access &= ownsWeapon(p.inventory, w) && std::string(weaponName(w)) == WEAPONS[w].name;
         check(access, "all registered weapon IDs retain access and use existing names");
-        check(weaponMeta(4)->category == MELEE && weaponMeta(6)->category == LAUNCHER && weaponMeta(19)->category == PISTOL && !weaponMeta(-1) && weaponMeta(W_RPG)->category == LAUNCHER && !weaponMeta(WEAPON_COUNT), "explicit metadata covers melee, launcher and WWII");
+        check(weaponMeta(W_KATANA)->category == MELEE && weaponMeta(W_M320)->category == LAUNCHER && weaponMeta(19)->category == PISTOL && !weaponMeta(-1) && weaponMeta(W_RPG)->category == LAUNCHER && !weaponMeta(WEAPON_COUNT), "explicit metadata covers melee, launcher and WWII");
         bool evolutionOnly=true;
         for(int w=W_KESTREL;w<W_KESTREL+EVOLUTION_EXTRA_COUNT;++w){
             evolutionOnly &= weaponMeta(w)->collection==EVOLUTION_COLLECTION && !eligible(w,0) && !eligible(w,0,true,0) && !operatorCanUseWeapon(w,0);
             auto keys=p.weaponKeys;evolutionOnly &= !assignWeaponKey(keys,0,w);
         }
         check(evolutionOnly,"six Evolution weapons remain outside ordinary loadouts and bindings");
-        check(eligible(0, 3) && eligible(10, 0) && !eligible(10, 1) && !eligible(14, 0) && eligible(14, 0, true, 0) && !eligible(14, 0, true, 1), "mode and signature eligibility are separate from ownership");
+        check(eligible(W_M4, 3) && eligible(W_SPECTRE, 0) && !eligible(W_SPECTRE, 1) && !eligible(14, 0) && eligible(14, 0, true, 0) && !eligible(14, 0, true, 1), "mode and signature eligibility are separate from ownership");
         bool unsupported = true;
-        for (int w : {4, 6, 14, 15, 16, 17, 18, 19}) for (int slot = 0; slot < SLOT_COUNT; slot++)
+        for (int w : {(int)W_KATANA, (int)W_M320, 14, 15, 16, 17, 18, 19}) for (int slot = 0; slot < SLOT_COUNT; slot++)
             unsupported &= !slotSupported(w, slot) && compatible(w, slot, 0);
         check(unsupported, "melee, launcher and WWII reject unsupported slots but retain stock");
         check(equipmentDefs().size() == GT_COUNT && !equipmentDefs()[GT_DRONE].loadoutAllowed && !equipmentDefs()[GT_AIR].loadoutAllowed && !equipmentDefs()[GT_GUNSHIP].loadoutAllowed && !equipmentDefs()[GT_ANTIAIR].loadoutAllowed, "equipment remains a separate catalog with loadout rules");
     }
     {
         Profile p; auto& inv = p.inventory;
-        inv.weapons[8] = false;
-        check(grantAttachment(inv, 8, LONG_BARREL) && grantSkin(inv, 8, 11) && grantCharm(inv, 7) && grantSticker(inv, 7), "explicit item grants accept an unowned base weapon");
-        check(!ownsWeapon(inv, 8) && ownsAttachment(inv, 8, LONG_BARREL) && ownsSkin(inv, 8, 11) && ownsCharm(inv, 7), "ownership is independent across item types");
-        check(grantAttachment(inv, 4, SUPPRESSOR) && ownsAttachment(inv, 4, SUPPRESSOR) && !compatible(4, MUZZLE, SUPPRESSOR), "ownership and compatibility are independent");
-        check(!grantAttachment(inv, 0, 999) && !grantSkin(inv, -1, 1) && !grantCharm(inv, 8) && !grantSticker(inv, 8), "unknown grants rejected");
-        check(!ownsAttachment(inv, 0, FOREGRIP), "grip initially locked");
-        p.wxp[0] = 199; refreshUnlocks(p); check(!ownsAttachment(inv, 0, FOREGRIP), "grip remains locked below 200 XP");
-        p.wxp[0] = 200; refreshUnlocks(p); check(ownsAttachment(inv, 0, FOREGRIP), "legacy grip threshold retained");
-        p.wxp[8] = 400; refreshUnlocks(p);
-        check(ownsAttachment(inv, 8, RED_DOT) && !ownsAttachment(inv, 8, ACOG) && !ownsWeapon(inv, 8), "optic XP grants do not grant the weapon");
-        p.wxp[0] = 600; refreshUnlocks(p);
-        check(ownsAttachment(inv, 0, SUPPRESSOR) && !ownsAttachment(inv, 1, SUPPRESSOR), "suppressor unlock is per-weapon at 600 XP");
-        p.wxp[0] = 0; p.wxp[8] = 0; refreshUnlocks(p);
-        check(ownsAttachment(inv, 0, SUPPRESSOR) && ownsSkin(inv, 8, 11) && ownsCharm(inv, 7), "refresh never revokes earned or explicit grants");
-        WeaponConfig c; c.weapon = 0; c.attachments[BARREL] = LONG_BARREL;
+        inv.weapons[W_AK] = false;
+        check(grantAttachment(inv, W_AK, LONG_BARREL) && grantSkin(inv, W_AK, 11) && grantCharm(inv, 7) && grantSticker(inv, 7), "explicit item grants accept an unowned base weapon");
+        check(!ownsWeapon(inv, W_AK) && ownsAttachment(inv, W_AK, LONG_BARREL) && ownsSkin(inv, W_AK, 11) && ownsCharm(inv, 7), "ownership is independent across item types");
+        check(grantAttachment(inv, W_KATANA, SUPPRESSOR) && ownsAttachment(inv, W_KATANA, SUPPRESSOR) && !compatible(W_KATANA, MUZZLE, SUPPRESSOR), "ownership and compatibility are independent");
+        check(!grantAttachment(inv, W_M4, 999) && !grantSkin(inv, -1, 1) && !grantCharm(inv, 8) && !grantSticker(inv, 8), "unknown grants rejected");
+        check(!ownsAttachment(inv, W_M4, FOREGRIP), "grip initially locked");
+        p.wxp[W_M4] = 199; refreshUnlocks(p); check(!ownsAttachment(inv, W_M4, FOREGRIP), "grip remains locked below 200 XP");
+        p.wxp[W_M4] = 200; refreshUnlocks(p); check(ownsAttachment(inv, W_M4, FOREGRIP), "legacy grip threshold retained");
+        p.wxp[W_AK] = 400; refreshUnlocks(p);
+        check(ownsAttachment(inv, W_AK, RED_DOT) && !ownsAttachment(inv, W_AK, ACOG) && !ownsWeapon(inv, W_AK), "optic XP grants do not grant the weapon");
+        p.wxp[W_M4] = 600; refreshUnlocks(p);
+        check(ownsAttachment(inv, W_M4, SUPPRESSOR) && !ownsAttachment(inv, W_G22, SUPPRESSOR), "suppressor unlock is per-weapon at 600 XP");
+        p.wxp[W_M4] = 0; p.wxp[W_AK] = 0; refreshUnlocks(p);
+        check(ownsAttachment(inv, W_M4, SUPPRESSOR) && ownsSkin(inv, W_AK, 11) && ownsCharm(inv, 7), "refresh never revokes earned or explicit grants");
+        WeaponConfig c; c.weapon = W_M4; c.attachments[BARREL] = LONG_BARREL;
         auto compatibleOnly = c;
         check(normalize(compatibleOnly) == 0, "gameplay compatibility-only normalization ignores local ownership");
         check(normalize(c, &inv, OWNED) == 1 && c.attachments[BARREL] == 0, "owned normalization removes locked selections");
         c.attachments[OPTIC] = EXTENDED_MAG; c.attachments[MUZZLE] = 999; c.skin = 99; c.charm = -20; c.stickers[1] = 999;
         check(normalize(c) == 5 && normalize(c) == 0, "wrong-slot, unknown and out-of-range selections normalize idempotently");
         c.weapon = -99; c.attachments[BARREL] = LONG_BARREL;
-        check(normalize(c) > 0 && c.weapon == 0 && c.attachments[BARREL] == 0, "unknown weapon falls back to a clean stock build");
-        Inventory empty; empty.weapons.fill(false); empty.weapons[9] = true;
+        check(normalize(c) > 0 && c.weapon == W_M4 && c.attachments[BARREL] == 0, "unknown weapon falls back to a clean stock build");
+        Inventory empty; empty.weapons.fill(false); empty.weapons[W_DEAGLE] = true;
         c.weapon = -99; normalize(c, &empty, COMPATIBILITY_ONLY);
-        check(c.weapon == 0, "compatibility-only fallback does not consult account ownership");
-        Loadout l; l.build[0].weapon = 4; l.build[1].weapon = 4; l.melee = 9; l.grenade = GT_DRONE;
-        check(normalize(l, p) > 0 && l.build[0].weapon != l.build[1].weapon && l.build[0].weapon != 4 && l.melee == 0 && l.grenade == GT_FRAG, "loadouts repair melee-in-gun-slot, duplicates and transient equipment");
+        check(c.weapon == W_M4, "compatibility-only fallback does not consult account ownership");
+        Loadout l; l.build[0].weapon = W_KATANA; l.build[1].weapon = W_KATANA; l.melee = 9; l.grenade = GT_DRONE;
+        check(normalize(l, p) > 0 && l.build[0].weapon != l.build[1].weapon && l.build[0].weapon != W_KATANA && l.melee == 0 && l.grenade == GT_FRAG, "loadouts repair melee-in-gun-slot, duplicates and transient equipment");
         prog::sanitize(p);
-        Profile q; check(prog::parse(prog::serialize(p), q) && !ownsWeapon(q.inventory, 8) && ownsAttachment(q.inventory, 8, LONG_BARREL) && ownsSkin(q.inventory, 8, 11) && ownsAttachment(q.inventory, 4, SUPPRESSOR), "independent grants survive profile round trip");
+        Profile q; check(prog::parse(prog::serialize(p), q) && !ownsWeapon(q.inventory, W_AK) && ownsAttachment(q.inventory, W_AK, LONG_BARREL) && ownsSkin(q.inventory, W_AK, 11) && ownsAttachment(q.inventory, W_KATANA, SUPPRESSOR), "independent grants survive profile round trip");
     }
     {
         bool stock = true;
@@ -142,20 +142,20 @@ int runArmoryTests() {
         check(stock, "stock builds borrow real base balance and handling for every weapon");
         WeaponConfig c; c.attachments[BARREL] = LONG_BARREL; c.attachments[MAGAZINE] = EXTENDED_MAG;
         auto r = resolve(c);
-        check(r.range > WEAPONS[0].range && r.ads > weaponAdsSettleTime(0) && r.magazine == 42 && r.reload > WEAPONS[0].reloadTime && r.move < 1, "long barrel and extended magazine apply benefits and costs");
+        check(r.range > WEAPONS[W_M4].range && r.ads > weaponAdsSettleTime(W_M4) && r.magazine == 42 && r.reload > WEAPONS[W_M4].reloadTime && r.move < 1, "long barrel and extended magazine apply benefits and costs");
         auto before = resolveWeapon(c);
         c.skin = 11; c.charm = 7; c.stickers = {1, 2, 3, 4};
         auto cosmetic = resolve(c); auto after = resolveWeapon(c);
         check(approx(cosmetic.damage, r.damage) && approx(cosmetic.ads, r.ads) && approx(cosmetic.range, r.range) && cosmetic.magazine == r.magazine && approx(after.spreadHip, before.spreadHip), "cosmetics never influence effective stats");
         c = WeaponConfig(); c.attachments[BARREL] = COMPACT_BARREL; c.attachments[STOCK] = LIGHTWEIGHT_STOCK; c.attachments[AMMUNITION] = SOFT_POINT_AMMO;
         r = resolve(c);
-        check(r.damage > WEAPONS[0].damage && r.range < WEAPONS[0].range && r.ads < weaponAdsSettleTime(0) && r.sprintDelay < sprintFireDelay(0) && r.recoil > WEAPONS[0].recoil && r.move > 1, "compact, lightweight and soft-point build has functional tradeoffs");
+        check(r.damage > WEAPONS[W_M4].damage && r.range < WEAPONS[W_M4].range && r.ads < weaponAdsSettleTime(W_M4) && r.sprintDelay < sprintFireDelay(W_M4) && r.recoil > WEAPONS[W_M4].recoil && r.move > 1, "compact, lightweight and soft-point build has functional tradeoffs");
         c = WeaponConfig(); c.attachments[STOCK] = STABLE_STOCK; c.attachments[AMMUNITION] = HIGH_VELOCITY_AMMO; c.attachments[MAGAZINE] = QUICK_MAG;
         r = resolve(c);
-        check(r.recoil < WEAPONS[0].recoil && r.rpm < WEAPONS[0].rpm && r.range > WEAPONS[0].range && r.magazine == 24 && r.reload < WEAPONS[0].reloadTime, "stable stock, high velocity and quick magazine affect actual values");
-        c = fromLegacy(0, OPT_IRON, true, true);
+        check(r.recoil < WEAPONS[W_M4].recoil && r.rpm < WEAPONS[W_M4].rpm && r.range > WEAPONS[W_M4].range && r.magazine == 24 && r.reload < WEAPONS[W_M4].reloadTime, "stable stock, high velocity and quick magazine affect actual values");
+        c = fromLegacy(W_M4, OPT_IRON, true, true);
         r = resolve(c);
-        check(r.optic == OPT_IRON && r.suppressed && approx(r.damage, WEAPONS[0].damage * SUPPRESSOR_DMG_MUL) && approx(r.recoil, WEAPONS[0].recoil * RECOIL_GRIP_MUL) && approx(r.noise, .5f), "legacy optic, suppressor and grip resolve without balance drift");
+        check(r.optic == OPT_IRON && r.suppressed && approx(r.damage, WEAPONS[W_M4].damage * SUPPRESSOR_DMG_MUL) && approx(r.recoil, WEAPONS[W_M4].recoil * RECOIL_GRIP_MUL) && approx(r.noise, .5f), "legacy optic, suppressor and grip resolve without balance drift");
     }
     {
         Inventory i;
@@ -176,10 +176,10 @@ int runArmoryTests() {
     }
     {
         Profile p;
-        p.xp = prog::xpForLevel(35); p.charm = 3; p.wxp[0] = 5000; p.camo[0] = 7; p.activeClass = 4;
+        p.xp = prog::xpForLevel(35); p.charm = 3; p.wxp[W_M4] = 5000; p.camo[W_M4] = 7; p.activeClass = 4;
         for (int n = 0; n < prog::CLASS_SLOTS; n++) {
             p.cls[n] = prog::classDefault(n); p.cls[n].used = true; p.cls[n].name = "LEGACY " + std::to_string(n + 1);
-            p.cls[n].primary = 0; p.cls[n].secondary = 9; p.cls[n].optic[0] = OPT_IRON; p.cls[n].supp[0] = true; p.cls[n].grip[0] = true;
+            p.cls[n].primary = W_M4; p.cls[n].secondary = W_DEAGLE; p.cls[n].optic[0] = OPT_IRON; p.cls[n].supp[0] = true; p.cls[n].grip[0] = true;
             p.cls[n].melee = n % 2; p.cls[n].grenade = n % 3;
         }
         Profile q;
@@ -187,7 +187,7 @@ int runArmoryTests() {
         bool retained = ok && q.inventory.loadouts.size() == 5 && q.inventory.active == 4 && q.activeClass == 4;
         for (int n = 0; retained && n < 5; n++) {
             const auto& l = q.inventory.loadouts[n];
-            retained &= l.name == p.cls[n].name && l.build[1].weapon == 9 && l.build[0].skin == 7 && l.build[0].charm == 3 &&
+            retained &= l.name == p.cls[n].name && l.build[1].weapon == W_DEAGLE && l.build[0].skin == 7 && l.build[0].charm == 3 &&
                 l.build[0].attachments[OPTIC] == IRON_SIGHT && l.build[0].attachments[MUZZLE] == SUPPRESSOR && l.build[0].attachments[UNDERBARREL] == FOREGRIP &&
                 l.grenade == p.cls[n].grenade && l.melee == p.cls[n].melee && q.cls[n].name == p.cls[n].name;
         }
@@ -275,13 +275,6 @@ int runArmoryTests() {
             compatible(w,OPTIC,ACOG)&&weaponCanGrip(w)==(w==W_ARSENAL_LMG_01||w==W_ARSENAL_LMG_04||w==W_ARSENAL_LMG_05)&&
             compatible(w,MAGAZINE,EXTENDED_MAG)==(w>=W_ARSENAL_LMG_04);
         check(lmgs,"six LMGs retain class optics and their fixed or configurable feed containers");
-        bool pistols=true;
-        for(int w=W_ARSENAL_HG_01;w<=W_ARSENAL_HG_06;w++)pistols&=weaponMeta(w)->category==PISTOL&&weaponStockOptic(w)==(w==W_ARSENAL_HG_06?OPT_REDDOT:OPT_IRON)&&
-            compatible(w,OPTIC,RED_DOT)&&!compatible(w,OPTIC,ACOG)&&!compatible(w,OPTIC,SCOPE)&&!weaponCanGrip(w)&&
-            !compatible(w,STOCK,STABLE_STOCK)&&!compatible(w,BARREL,LONG_BARREL)&&
-            compatible(w,MUZZLE,SUPPRESSOR)==(w==W_ARSENAL_HG_01||w==W_ARSENAL_HG_06)&&compatible(w,MUZZLE,COMPENSATOR)==(w==W_ARSENAL_HG_01||w==W_ARSENAL_HG_06)&&
-            compatible(w,MAGAZINE,EXTENDED_MAG)==(w!=W_ARSENAL_HG_04);
-        check(pistols,"six pistols use compact optics and their authored muzzle and magazine zones");
         bool revolvers=true;
         for(int w=W_ARSENAL_RV_01;w<=W_ARSENAL_RV_04;w++)revolvers&=weaponMeta(w)->category==PISTOL&&weaponStockOptic(w)==OPT_IRON&&
             compatible(w,OPTIC,RED_DOT)&&!compatible(w,OPTIC,ACOG)&&!compatible(w,MUZZLE,SUPPRESSOR)&&!compatible(w,MUZZLE,COMPENSATOR)&&

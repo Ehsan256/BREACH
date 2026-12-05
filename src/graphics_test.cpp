@@ -94,10 +94,10 @@ int runGraphicsTests() {
     {
         extern int arsenalMaterialFinish(int number,int slot);
         bool bounded=true;
-        for(int number=1;number<=ARSENAL_WEAPON_COUNT;number++)for(int slot=0;slot<3;slot++) {
+        for(int number=1;number<=ARSENAL_SPEC_COUNT;number++)for(int slot=0;slot<3;slot++) {
             int finish=arsenalMaterialFinish(number,slot);bounded&=finish>=0&&finish<10;
         }
-        check(bounded&&arsenalMaterialFinish(0,0)==-1&&arsenalMaterialFinish(ARSENAL_WEAPON_COUNT+1,0)==-1&&
+        check(bounded&&arsenalMaterialFinish(0,0)==-1&&arsenalMaterialFinish(ARSENAL_SPEC_COUNT+1,0)==-1&&
               arsenalMaterialFinish(1,3)==-1,"all authored arsenal briefs map to bounded shared finish/fallback indices");
         check(arsenalMaterialFinish(6,1)==6&&arsenalMaterialFinish(19,1)==6&&arsenalMaterialFinish(41,1)==6&&arsenalMaterialFinish(46,1)==6&&arsenalMaterialFinish(39,0)==1&&arsenalMaterialFinish(15,2)==5,
               "wood furniture and rubber retain their material roles in procedural fallback");

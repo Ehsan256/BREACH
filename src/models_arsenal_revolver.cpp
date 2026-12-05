@@ -5,10 +5,11 @@ namespace {
 const Vec3 metal(.17f,.18f,.20f),edge(.34f,.35f,.37f),poly(.085f,.09f,.10f),rubber(.035f,.039f,.045f),wood(.27f,.135f,.06f),dark(.014f,.017f,.022f);
 const ArsenalGeometry definitions[]={
  {"RV-01",{0,-.11f,-.12f},{-.017f,-.13f,-.14f},{0,.028f,-.225f},{0,.065f,-.49f},{0,.084f,-.17f},{0,.076f,-.077f},{-.055f,.025f,-.225f},.095f,-.151f,.87f,-.075f,-.32f,false,false},
- {"RV-02",{0,-.10f,-.115f},{-.019f,-.12f,-.135f},{0,.027f,-.215f},{0,.064f,-.345f},{0,.089f,-.16f},{0,.066f,-.078f},{-.058f,.025f,-.215f},.101f,-.141f,.79f,-.070f,-.29f,false,false},
  {"RV-03",{0,-.13f,-.145f},{-.023f,-.15f,-.165f},{0,.034f,-.255f},{0,.074f,-.585f},{0,.109f,-.19f},{0,.105f,-.085f},{-.071f,.03f,-.255f},.124f,-.168f,1.16f,-.075f,-.35f,false,false},
  {"RV-04",{0,-.105f,-.12f},{-.016f,-.125f,-.14f},{0,.027f,-.215f},{0,.065f,-.43f},{0,.084f,-.16f},{0,.071f,-.074f},{-.05f,.025f,-.215f},.094f,-.141f,.78f,-.067f,-.30f,false,false}
 };
+// Revolver catalog numbers 1, 3, 4 (RV-02 was deleted).
+int revolverIndex(int n){return n==1?0:n-2;}
 void flutedCylinder(MeshBuilder& m,float radius,float half,float depth,int lod){
  const int segments=dseg(72,24);const unsigned base=unsigned(m.vertices.size());
  for(int ring=0;ring<2;ring++)for(int i=0;i<=segments;i++){
@@ -35,8 +36,8 @@ void flutedCylinder(MeshBuilder& m,float radius,float half,float depth,int lod){
  }
 }
 ArsenalModel buildRevolver(int n,int lod){
- const auto& g=definitions[n-1];ArsenalModel out;DetailScope detail(lod);
- const bool shortGun=n==2,heavy=n==3,heritage=n==4;const float rear=g.stockJoint,cy=g.magazineSeat.y,cz=g.magazineSeat.z,radius=heavy?.053f:shortGun?.040f:heritage?.035f:.034f,half=heavy?.073f:.060f,width=heavy?.043f:shortGun?.036f:.030f;
+ const auto& g=definitions[revolverIndex(n)];ArsenalModel out;DetailScope detail(lod);
+ const bool heavy=n==3,heritage=n==4;const float rear=g.stockJoint,cy=g.magazineSeat.y,cz=g.magazineSeat.z,radius=heavy?.053f:heritage?.035f:.034f,half=heavy?.073f:.060f,width=heavy?.043f:.030f;
  {
   auto& m=arPart(out,"Body_Main",ARS_METAL).mesh;
   // The exterior frame surrounds the cosmetic cylinder; no internal action is modelled.
@@ -58,14 +59,14 @@ ArsenalModel buildRevolver(int n,int lod){
  {
   auto& m=arPart(out,"Barrel_Outer",ARS_METAL).mesh;
   const float barrelRear=cz-half-.012f;
-  arRing(m,g.muzzle+Vec3(0,0,.045f),heavy?.038f:shortGun?.026f:.018f,heavy?.012f:.008f,.090f,metal,heavy?8:32);
-  if(barrelRear>g.muzzle.z+.075f)cyl(m,T(0,g.muzzle.y,0),g.muzzle.z+.075f,barrelRear+.02f,heavy?.033f:shortGun?.022f:.018f,metal,heavy?16:32,.001f,.23f);
+  arRing(m,g.muzzle+Vec3(0,0,.045f),heavy?.038f:.018f,heavy?.012f:.008f,.090f,metal,heavy?8:32);
+  if(barrelRear>g.muzzle.z+.075f)cyl(m,T(0,g.muzzle.y,0),g.muzzle.z+.075f,barrelRear+.02f,heavy?.033f:.018f,metal,heavy?16:32,.001f,.23f);
   if(heavy)arBlock(m,{0,.021f,(g.muzzle.z+.09f+barrelRear)*.5f},{.068f,.065f,barrelRear-g.muzzle.z-.07f},metal,.005f);
-  else arStrut(m,{0,g.muzzle.y-.018f,g.muzzle.z+.07f},{0,g.muzzle.y-.018f,barrelRear+.01f},shortGun?.010f:.006f,metal);
+  else arStrut(m,{0,g.muzzle.y-.018f,g.muzzle.z+.07f},{0,g.muzzle.y-.018f,barrelRear+.01f},.006f,metal);
   auto& crown=arPart(out,"Muzzle_Device",ARS_METAL).mesh;
-  arRing(crown,g.muzzle+Vec3(0,0,.002f),heavy?.040f:shortGun?.028f:.020f,heavy?.012f:.008f,.004f,edge*.8f,heavy?8:32);
+  arRing(crown,g.muzzle+Vec3(0,0,.002f),heavy?.040f:.020f,heavy?.012f:.008f,.004f,edge*.8f,heavy?8:32);
   auto& sights=arPart(out,"Sights",ARS_METAL).mesh;
-  const float stem=g.muzzle.y+(heavy?.035f:shortGun?.023f:.017f);
+  const float stem=g.muzzle.y+(heavy?.035f:.017f);
   arBlock(sights,{0,(stem+g.ironHeight)*.5f,g.muzzle.z+.032f},{heavy?.012f:.007f,g.ironHeight-stem+.004f,heavy?.022f:.016f},metal,.001f);
   if(heritage&&lod==0){
    MeshBuilder bead;bead.addSphere({0,g.ironHeight,g.muzzle.z+.032f},Vec3(.0035f),edge,12,8);
@@ -76,17 +77,17 @@ ArsenalModel buildRevolver(int n,int lod){
  }
  {
   auto& p=arPart(out,"Magazine",ARS_METAL);p.local=T(g.magazineSeat);
-  flutedCylinder(p.mesh,radius,half,shortGun?.007f:heavy?.006f:heritage?.0015f:.0025f,lod);
+  flutedCylinder(p.mesh,radius,half,heavy?.006f:heritage?.0015f:.0025f,lod);
   auto& crane=arPart(out,"Cylinder_Crane",ARS_METAL);crane.local=T(g.magazineSeat);
   arStrut(crane.mesh,{-.055f,-.045f,half+.010f},{0,-radius*.65f,half+.010f},.007f,metal);
   arStrut(crane.mesh,{0,-radius*.65f,half+.010f},{0,0,half+.010f},.007f,metal);
   cyl(crane.mesh,T(0,0,half+.010f),-.016f,.008f,.009f,edge*.75f,16,.001f);
 
-  auto& grip=arPart(out,"Grip",shortGun?ARS_RUBBER:ARS_POLYMER).mesh;
-  const Vec3 furniture=shortGun?rubber:heavy?poly:wood;
-  extrude(grip,T(g.primaryGrip)*RX(PI*.5f),{Sec(shortGun?-.075f:-.095f,heavy?.028f:heritage?.020f:.023f,heritage?.026f:.030f,0,heritage?-.024f:-.020f,2.8f),Sec(-.025f,heavy?.035f:heritage?.021f:.028f,heritage?.031f:.040f,0,heritage?.008f:0,2.8f),Sec(shortGun?.065f:.085f,heavy?.039f:.030f,heavy?.050f:.043f,0,heritage?-.038f:-.018f,2.8f)},24,furniture,.29f);
+  auto& grip=arPart(out,"Grip",ARS_POLYMER).mesh;
+  const Vec3 furniture=heavy?poly:wood;
+  extrude(grip,T(g.primaryGrip)*RX(PI*.5f),{Sec(-.095f,heavy?.028f:heritage?.020f:.023f,heritage?.026f:.030f,0,heritage?-.024f:-.020f,2.8f),Sec(-.025f,heavy?.035f:heritage?.021f:.028f,heritage?.031f:.040f,0,heritage?.008f:0,2.8f),Sec(.085f,heavy?.039f:.030f,heavy?.050f:.043f,0,heritage?-.038f:-.018f,2.8f)},24,furniture,.29f);
   if(lod<2)for(int side:{-1,1}){
-   arBlock(grip,{side*(heavy?.036f:.029f),g.primaryGrip.y-.007f,g.primaryGrip.z+.004f},{.004f,shortGun?.075f:.11f,.047f},furniture*.78f,.003f);
+   arBlock(grip,{side*(heavy?.036f:.029f),g.primaryGrip.y-.007f,g.primaryGrip.z+.004f},{.004f,.11f,.047f},furniture*.78f,.003f);
    if(lod==0)cyl(grip,basisZ({side*(heavy?.0375f:.0305f),g.primaryGrip.y-.015f,g.primaryGrip.z+.004f},{float(side),0,0}),0,.002f,.004f,edge,12,.0005f);
   }
   auto& trigger=arPart(out,"Trigger_Group",ARS_METAL).mesh;
@@ -100,5 +101,5 @@ ArsenalModel buildRevolver(int n,int lod){
  return out;
 }
 }
-const ArsenalGeometry& arsenalRevolverGeometry(int n){if(n<1||n>4)throw std::out_of_range("Unbuilt arsenal revolver");return definitions[n-1];}
-const ArsenalModel& arsenalRevolverModel(int n,int lod){if(n<1||n>4||lod<0||lod>2)throw std::out_of_range("Unbuilt arsenal revolver/LOD");static std::array<std::array<ArsenalModel,3>,4> cache;static bool ready[4][3]={};if(!ready[n-1][lod]){cache[n-1][lod]=buildRevolver(n,lod);ready[n-1][lod]=true;}return cache[n-1][lod];}
+const ArsenalGeometry& arsenalRevolverGeometry(int n){if(n<1||n>4||n==2)throw std::out_of_range("Unbuilt arsenal revolver");return definitions[revolverIndex(n)];}
+const ArsenalModel& arsenalRevolverModel(int n,int lod){if(n<1||n>4||n==2||lod<0||lod>2)throw std::out_of_range("Unbuilt arsenal revolver/LOD");static std::array<std::array<ArsenalModel,3>,4> cache;static bool ready[4][3]={};if(!ready[n-1][lod]){cache[n-1][lod]=buildRevolver(n,lod);ready[n-1][lod]=true;}return cache[n-1][lod];}

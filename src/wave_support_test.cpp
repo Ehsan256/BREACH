@@ -19,9 +19,9 @@ int runWaveSupportTests(Game&) {
     g.waveSupportReset();g.waveSupport.seed=12345;g.waveSupportStart();g.player.pos=g.waveSupport.station;g.score=4000;
     for(auto& weapon:g.weapons)weapon.reserve=0;
     const int epoch=g.waveSupport.epoch;
-    check(g.waveSupportBuy(0,epoch,0,1,WSA_AMMO)&&g.score==3400&&g.weapons[0].reserve>0,"paid team ammo spends the shared pool and grants reserve ammunition");
-    int ammo=g.weapons[0].reserve;
-    check(!g.waveSupportBuy(0,epoch,0,1,WSA_AMMO)&&g.score==3400&&g.weapons[0].reserve==ammo,"duplicate request cannot double spend or double grant");
+    check(g.waveSupportBuy(0,epoch,0,1,WSA_AMMO)&&g.score==3400&&g.weapons[W_M4].reserve>0,"paid team ammo spends the shared pool and grants reserve ammunition");
+    int ammo=g.weapons[W_M4].reserve;
+    check(!g.waveSupportBuy(0,epoch,0,1,WSA_AMMO)&&g.score==3400&&g.weapons[W_M4].reserve==ammo,"duplicate request cannot double spend or double grant");
     g.waveSupport.clock+=3;
     check(!g.waveSupportBuy(0,epoch,0,2,WSA_AMMO)&&g.score==3400,"team ammo enforces its independent 45 second cooldown");
     check(g.waveSupportBuy(0,epoch,0,3,WSA_DEFENSE)&&g.score==2400&&g.waveSupport.defense.hp==150,"team defense is a paid temporary sentry");
@@ -77,15 +77,15 @@ int runWaveSupportTests(Game&) {
             const auto* owner=h.net.findById(c.net.myId());const int life=owner?owner->pvpLife:0;
             auto request=[&](int seq,int action,int useLife){return "MI ZS "+std::to_string(h.waveSupport.epoch)+" "+std::to_string(useLife)+" "+std::to_string(seq)+" "+std::to_string(action);};
             c.net.sendModeInput(request(1,WSA_AMMO,life));pump(500);
-            check(h.score==4400&&h.waveSupport.supply==1&&c.waveSupport.appliedSupply==1&&c.weapons[0].reserve>0,"actual client request spends once on the host and delivers paid ammo to the owner");
-            const int carried=c.weapons[0].reserve;c.net.sendModeInput(request(1,WSA_AMMO,life));pump(250);
-            check(h.score==4400&&c.weapons[0].reserve==carried,"duplicate reliable request and repeated snapshots never grant free ammo");
+            check(h.score==4400&&h.waveSupport.supply==1&&c.waveSupport.appliedSupply==1&&c.weapons[W_M4].reserve>0,"actual client request spends once on the host and delivers paid ammo to the owner");
+            const int carried=c.weapons[W_M4].reserve;c.net.sendModeInput(request(1,WSA_AMMO,life));pump(250);
+            check(h.score==4400&&c.weapons[W_M4].reserve==carried,"duplicate reliable request and repeated snapshots never grant free ammo");
             l.net.beginJoin(port,"127.0.0.1","SUPPORT_LATE");pump(550);
-            check(l.net.status()==NET_READY&&l.waveSupport.appliedSupply==1&&l.weapons[0].reserve==0,"joining later reconstructs purchases without receiving historical free ammunition");
+            check(l.net.status()==NET_READY&&l.waveSupport.appliedSupply==1&&l.weapons[W_M4].reserve==0,"joining later reconstructs purchases without receiving historical free ammunition");
             h.waveSupport.clock+=50;const int before=h.score;c.net.sendModeInput(request(2,WSA_AMMO,life+1));pump(250);
             check(h.score==before&&h.waveSupport.supply==1,"stale or fabricated player life cannot purchase shared support");
             c.net.sendModeInput(request(3,WSA_AMMO,life));pump(500);
-            check(h.score==3800&&l.weapons[0].reserve>0&&c.weapons[0].reserve>carried&&l.waveSupport.appliedSupply==2,"next legitimate team purchase reaches both connected owners exactly once");
+            check(h.score==3800&&l.weapons[W_M4].reserve>0&&c.weapons[W_M4].reserve>carried&&l.waveSupport.appliedSupply==2,"next legitimate team purchase reaches both connected owners exactly once");
         }
         for(Game* peer:{&h,&c,&l})peer->net.leave();
     }

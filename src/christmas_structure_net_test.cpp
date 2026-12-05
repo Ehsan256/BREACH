@@ -16,7 +16,7 @@ int runChristmasStructureNetTests(Game&){
     auto cleanup=[&](){for(Game* g:{&h,&c,&o}){g->pvpStop();g->net.leave();}};
     for(Game* g:{&h,&c,&o}){
         g->mute=true;g->mapIndex=christmasMapId();g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();g->state=ST_PLAY;
-        g->hostilesEnabled=false;g->pvpBotCount=0;g->botRoster.clear();g->botRosterCustom=false;g->clearGameplayInput();g->curWeapon=0;g->frameTime=0;g->update(0);
+        g->hostilesEnabled=false;g->pvpBotCount=0;g->botRoster.clear();g->botRosterCustom=false;g->clearGameplayInput();g->curWeapon=W_M4;g->frameTime=0;g->update(0);
     }
     constexpr int port=25995;
     check("Christmas destruction host binds its real UDP socket",h.net.host(port,false,h.mapIndex,"CHRISTMAS_ROOF_HOST"));
@@ -40,12 +40,12 @@ int runChristmasStructureNetTests(Game&){
     const Vec3 hub=CHRISTMAS_SHELTERS[0],target=hub+Vec3(2.17f,1.1f,1.73f),flight=target+Vec3(8,27,0);
     h.christmas.sleighPos=flight;h.christmas.sleighVel={};h.christmas.flightTarget=flight;h.christmas.nextFlight=1000;h.christmasReconcile();
     h.player.pos={110,0,CHRISTMAS_START_Z};h.player.vel={};h.netPushLocal();advance(.8f);
-    c.clearGameplayInput();c.curWeapon=0;c.weapons[0]=WeaponState();c.weapons[0].mag=WEAPONS[0].magSize;c.weapons[0].reserve=90;
+    c.clearGameplayInput();c.curWeapon=W_M4;c.weapons[W_M4]=WeaponState();c.weapons[W_M4].mag=WEAPONS[W_M4].magSize;c.weapons[W_M4].reserve=90;
     Vec3 shotDir=normalize(target-c.cameraPos());c.player.yaw=std::atan2(-shotDir.x,-shotDir.z);c.player.pitch=std::asin(shotDir.y);c.player.recoilPitch=c.player.recoilYaw=0;c.adsT=1;c.aiming=true;c.bloom=0;
     const Vec3 shotOrigin=c.cameraPos();float roofDistance=40;const int roof=c.structureRay(shotOrigin,shotDir,40,roofDistance);
     check("remote Santa aims at an actual protected structural layer",roof>=0&&!h.lineOfSight(shotOrigin,target));
-    const int mag=c.weapons[0].mag,before=broken(h);c.netPushLocal();c.tryFire();advance(.2f);
-    check("first remote turn-and-fire consumes one round and damages host-owned cover",c.weapons[0].mag==mag-1&&broken(h)>before);
+    const int mag=c.weapons[W_M4].mag,before=broken(h);c.netPushLocal();c.tryFire();advance(.2f);
+    check("first remote turn-and-fire consumes one round and damages host-owned cover",c.weapons[W_M4].mag==mag-1&&broken(h)>before);
     check("the same localized breach and collision flags reach the remote Santa",equal(h,c)&&broken(c)==broken(h));
     check("a single rifle hole retains deeper shelter protection",!h.lineOfSight(shotOrigin,target)&&!c.lineOfSight(shotOrigin,target));
     if(roof<0){cleanup();return fail+1;}
@@ -66,7 +66,7 @@ int runChristmasStructureNetTests(Game&){
     for(int n=0;n<80&&!equal(h,c);++n)advance(.05f);
     check("host simulated RPG impacts synchronize a broader localized opening",next>=0&&broken(h)>afterShot+1&&equal(h,c));
     check("RPG damage does not flatten the entire structural registry",broken(h)<(int)h.christmasStructures.items.size()/8);
-    c.curWeapon=0;c.netPushLocal();drain(120);
+    c.curWeapon=W_M4;c.netPushLocal();drain(120);
 
     joined=true;o.net.beginJoin(port,"127.0.0.1","LATE_ROOF_OBSERVER");drain(500);
     for(int n=0;n<100&&(!o.christmasOn()||!o.christmasStructures.ready||!equal(h,o));++n)advance(.05f);
@@ -81,8 +81,8 @@ int runChristmasStructureNetTests(Game&){
     // Re-enter the real baseline-recovery path and exercise gameplay controls
     // before its CQ/CB exchange completes, then let normal UDP resume play.
     c.christmasStructureReset();o.christmasStructureReset();
-    c.clearGameplayInput();const int waitingMag=c.weapons[0].mag;c.tryFire();
-    check("Santa cannot spend ammunition against incomplete client collision while host authority stays available",!c.christmasStructures.ready&&!c.christmasCanFire()&&h.christmasCanFire(cid)&&c.weapons[0].mag==waitingMag);
+    c.clearGameplayInput();const int waitingMag=c.weapons[W_M4].mag;c.tryFire();
+    check("Santa cannot spend ammunition against incomplete client collision while host authority stays available",!c.christmasStructures.ready&&!c.christmasCanFire()&&h.christmasCanFire(cid)&&c.weapons[W_M4].mag==waitingMag);
     o.clearGameplayInput();o.player.vel={5,0,3};o.keys['W']=true;o.mousePressed[0]=true;const int waitingRequest=o.christmasRt.request;
     const bool held=o.christmasMoveLocal(.1f);o.christmasControls(.1f);
     check("a cookie waiting for its atomic building baseline cannot move or throw snow",!o.christmasStructures.ready&&held&&length2(o.player.vel)==0&&o.christmasRt.request==waitingRequest);

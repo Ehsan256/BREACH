@@ -21,12 +21,12 @@ namespace {
 void writeRunFile(const std::string& path,const std::string& text){std::ofstream out(path,std::ios::binary|std::ios::trunc);out.write(text.data(),text.size());}
 std::string readRunFile(const std::string& path){std::ifstream in(path,std::ios::binary);std::ostringstream out;out<<in.rdbuf();return out.str();}
 SavedRun sampleRun() {
-    SavedRun s;s.mode=MODE_ZOMBIE;s.map=0;s.wave=6;s.score=1400;s.kills=23;s.heads=7;s.health=73;s.armor=18;s.weapon=0;
+    SavedRun s;s.mode=MODE_ZOMBIE;s.map=0;s.wave=6;s.score=1400;s.kills=23;s.heads=7;s.health=73;s.armor=18;s.weapon=W_M4;
     s.elapsed=119.5f;s.position={0,0,18};s.pitch=.2f;s.yaw=.4f;
     static_cast<pve::Plan&>(s.balance)=pve::plan(s.wave,true,1,0,.94f,nullptr);
     s.balance.wave=s.wave;s.balance.mode=s.mode;s.balance.seq=1;s.balance.result.seconds=42;s.balance.result.damage=37;s.balance.result.budget=s.balance.total;
     for(int i=0;i<WEAPON_COUNT;i++){s.weapons[i].build.weapon=i;s.weapons[i].mag=std::min(3,WEAPONS[i].magSize);s.weapons[i].reserve=4;}
-    s.weapons[0].mag=7;s.weapons[0].reserve=43;s.weapons[0].level=3;s.gadgets={{GT_DSHK,GT_SMOKE,GT_FRAG}};s.charges[GT_DSHK]=1;s.charges[GT_FRAG]=1;s.charges[GT_FLASH]=2;
+    s.weapons[W_M4].mag=7;s.weapons[W_M4].reserve=43;s.weapons[W_M4].level=3;s.gadgets={{GT_DSHK,GT_SMOKE,GT_FRAG}};s.charges[GT_DSHK]=1;s.charges[GT_FRAG]=1;s.charges[GT_FLASH]=2;
     return s;
 }
 }
@@ -40,7 +40,7 @@ int runProgressTests(Game&) {
     auto cleanup=[&](){for(const auto& file:{path,path+".bak",path+".tmp",invalidPath,invalidPath+".bak",invalidPath+".tmp"})DeleteFileA(file.c_str());g_set=settings;prog::g_prof=profile;g_upgLocal=upgrades;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;};
     SavedRun sample=sampleRun(),decoded;std::string why;
     const auto wire=runEncode(sample);
-    check(runDecode(wire,decoded,why)&&decoded.wave==6&&decoded.weapons[0].mag==7&&decoded.weapons[0].reserve==43&&decoded.gadgets==sample.gadgets,"checkpoint codec preserves weapon ammunition upgrades and stable gadget ids");
+    check(runDecode(wire,decoded,why)&&decoded.wave==6&&decoded.weapons[W_M4].mag==7&&decoded.weapons[W_M4].reserve==43&&decoded.gadgets==sample.gadgets,"checkpoint codec preserves weapon ammunition upgrades and stable gadget ids");
     check(runEncode(decoded)==wire,"valid checkpoint round-trip has stable serialized content");
     bool cleanEvolution=true;for(int w=W_KESTREL;w<WEAPON_COUNT;++w)cleanEvolution &= decoded.weapons[w].build.weapon==w && decoded.weapons[w].mag==0 && decoded.weapons[w].reserve==0;
     check(cleanEvolution && wire.find("BREACH_RUN 1 ")==0,"existing v1 PvE checkpoint roster stays compatible without Evolution ammunition");
@@ -52,9 +52,9 @@ int runProgressTests(Game&) {
     auto bad=sample;bad.health=std::numeric_limits<float>::infinity();check(invalid(bad),"nonfinite player health is rejected even with a valid checksum");
     bad=sample;bad.position.x=10000001;check(invalid(bad),"extreme saved world positions are rejected");
     bad=sample;bad.health=0;check(invalid(bad),"dead-player checkpoint values cannot be restored as a playable run");
-    bad=sample;bad.weapons[0].reserve=100001;check(invalid(bad),"out-of-bounds saved weapon reserves are rejected");
-    bad=sample;bad.weapons[4].level=UPG_MAX_LEVEL+1;check(invalid(bad),"invalid upgrade levels are rejected");
-    bad=sample;bad.weapons[3].build.weapon=0;check(invalid(bad),"weapon configuration cannot impersonate another weapon slot");
+    bad=sample;bad.weapons[W_M4].reserve=100001;check(invalid(bad),"out-of-bounds saved weapon reserves are rejected");
+    bad=sample;bad.weapons[W_KATANA].level=UPG_MAX_LEVEL+1;check(invalid(bad),"invalid upgrade levels are rejected");
+    bad=sample;bad.weapons[W_M24].build.weapon=W_M4;check(invalid(bad),"weapon configuration cannot impersonate another weapon slot");
     bad=sample;bad.gadgets={{GT_FRAG,GT_FRAG,GT_SMOKE}};check(invalid(bad),"duplicated gadget kit ids cannot produce a malformed restored kit");
     bad=sample;bad.gadgets[0]=GT_DRONE;check(invalid(bad),"PvP-only drone equipment is rejected from a PvE checkpoint");
     bad=sample;bad.map=mapDefCount();check(invalid(bad),"map ids outside the complete registry are rejected");
@@ -71,9 +71,9 @@ int runProgressTests(Game&) {
 
     auto ptr=std::make_unique<Game>();Game& g=*ptr;
     g.gameMode=MODE_ZOMBIE;g.mapIndex=MAP_STREET;g.difficulty=DIFF_REGULAR;g.state=ST_PLAY;g.wave=6;g.waveClear=true;g.toSpawn=0;g.hostilesEnabled=false;
-    g.player.pos={0,0,18};g.player.health=73;g.player.armor=18;g.player.yaw=.4f;g.player.pitch=.2f;g.score=1400;g.kills=23;g.headshots=7;g.gameTime=125.5f;g.hfx.runT0=6;g.curWeapon=0;
+    g.player.pos={0,0,18};g.player.health=73;g.player.armor=18;g.player.yaw=.4f;g.player.pitch=.2f;g.score=1400;g.kills=23;g.headshots=7;g.gameTime=125.5f;g.hfx.runT0=6;g.curWeapon=W_M4;
     g.enemies.clear();g.pendingSpawns.clear();g.eProjs.clear();g.grenadesList.clear();g.colliders.clear();g.ramps.clear();g.buildCollisionGrid();
-    g.weapons[0].configuration.weapon=0;g.weapons[0].configuration.skin=2;g.weapons[0].configuration.attachments[armory::MUZZLE]=armory::SUPPRESSOR;g.weapons[0].armoryConfigured=true;g.weapons[0].mag=7;g.weapons[0].reserve=43;g_upgLocal.lvl[0]=3;
+    g.weapons[W_M4].configuration.weapon=W_M4;g.weapons[W_M4].configuration.skin=2;g.weapons[W_M4].configuration.attachments[armory::MUZZLE]=armory::SUPPRESSOR;g.weapons[W_M4].armoryConfigured=true;g.weapons[W_M4].mag=7;g.weapons[W_M4].reserve=43;g_upgLocal.lvl[W_M4]=3;
     const int kit[]={GT_DSHK,GT_SMOKE,GT_FRAG};bool found=true;
     for(int i=0;i<3;i++){bool slotFound=false;for(int slot=0;slot<g.gadgetPoolSize();slot++)if(g.gadgetPoolSlot(slot)==kit[i]){g.gadgetKit[i]=slot;slotFound=true;break;}found&=slotFound;}
     g.grenades=1;g.flashGren=2;g.smokeGren=0;g.dshk.charges=1;g.waveSupport.placed=false;g.coopTactics.epoch=0;
@@ -84,11 +84,11 @@ int runProgressTests(Game&) {
     g.grenadesList.push_back(Grenade());check(!g.runCheckpointSafe(),"in-flight explosives prevent saving an unstable intermission");g.grenadesList.clear();
     check(g.runCheckpointSave(path),"real checkpoint write succeeds at the explicitly named temporary path");
     const std::string saved=readRunFile(path);SavedRun actual;
-    check(runDecode(saved,actual,why)&&actual.gadgets[0]==GT_DSHK&&actual.weapons[0].level==3&&actual.charges[GT_FRAG]==1&&actual.charges[GT_DSHK]==1,"actual saved file stores stable gadget ids and current resource counts");
-    g.weapons[0].mag=0;g.weapons[0].reserve=0;g_upgLocal.lvl[0]=0;g.player.health=10;g.grenades=0;g.dshk.charges=0;g.score=0;
-    check(g.runCheckpointLoad(path)&&g.waveClear&&g.wave==6&&g.score==1400&&g.player.health==73&&g.player.armor==18&&g.weapons[0].mag==7&&g.weapons[0].reserve==43&&g_upgLocal.lvl[0]==3,"actual load preserves depleted ammunition upgrades health armor and intermission progress");
+    check(runDecode(saved,actual,why)&&actual.gadgets[0]==GT_DSHK&&actual.weapons[W_M4].level==3&&actual.charges[GT_FRAG]==1&&actual.charges[GT_DSHK]==1,"actual saved file stores stable gadget ids and current resource counts");
+    g.weapons[W_M4].mag=0;g.weapons[W_M4].reserve=0;g_upgLocal.lvl[W_M4]=0;g.player.health=10;g.grenades=0;g.dshk.charges=0;g.score=0;
+    check(g.runCheckpointLoad(path)&&g.waveClear&&g.wave==6&&g.score==1400&&g.player.health==73&&g.player.armor==18&&g.weapons[W_M4].mag==7&&g.weapons[W_M4].reserve==43&&g_upgLocal.lvl[W_M4]==3,"actual load preserves depleted ammunition upgrades health armor and intermission progress");
     check(g.gadgetSlot(0)==GT_DSHK&&g.gadgetSlot(1)==GT_SMOKE&&g.gadgetSlot(2)==GT_FRAG&&g.grenades==1&&g.flashGren==2&&g.smokeGren==0&&g.dshk.charges==1,"actual load maps stable kit ids into the current pool without refilling grenade or DShK charges");
-    check(g.weapons[0].configuration.skin==2&&g.weapons[0].configuration.attachments[armory::MUZZLE]==armory::SUPPRESSOR,"saved first-person weapon finish and attachment configuration survive deployment restore");
+    check(g.weapons[W_M4].configuration.skin==2&&g.weapons[W_M4].configuration.attachments[armory::MUZZLE]==armory::SUPPRESSOR,"saved first-person weapon finish and attachment configuration survive deployment restore");
     // Exercise an actual deployed body on the rebuilt map. An undeployed gun
     // would not test the nested restore's map-bound and collision validation.
     bool placed=false;

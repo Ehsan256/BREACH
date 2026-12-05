@@ -86,12 +86,12 @@ int runChristmasAuditGameTests(Game& g){
     cp=g.christmas.find(local);cp->admission=++g.christmas.event;g.christmasReconcile();
     check("reused identity clears old admission input and shot cursors without needing an absent snapshot",!g.christmasRt.shotsSeen.count(local)&&!g.christmasRt.remoteShotReady.count(local)&&!g.christmasStructures.requests.count(local)&&!g.christmasStructures.defenseRequests.count(local)&&g.christmasRt.admissions[local]==cp->admission);
 
-    setup();g.startWeapon=g_set.primary=0;prog::g_prof.inventory.active=0;
-    auto& savedBuild=prog::g_prof.inventory.loadouts[0].build[0];savedBuild.weapon=0;
+    setup();g.startWeapon=g_set.primary=W_M4;prog::g_prof.inventory.active=0;
+    auto& savedBuild=prog::g_prof.inventory.loadouts[0].build[0];savedBuild.weapon=W_M4;
     savedBuild.attachments[armory::MAGAZINE]=armory::EXTENDED_MAG;
     g.progSpawnApply();
     check("saved attachments cannot change the campaign's advertised stock firearm stats",
-        !g.weapons[0].armoryConfigured&&weaponMagSize(g.weapons[0],0)==WEAPONS[0].magSize&&savedBuild.attachments[armory::MAGAZINE]==armory::EXTENDED_MAG);
+        !g.weapons[W_M4].armoryConfigured&&weaponMagSize(g.weapons[W_M4],W_M4)==WEAPONS[W_M4].magSize&&savedBuild.attachments[armory::MAGAZINE]==armory::EXTENDED_MAG);
     prog::g_prof.inventory.active=-1;
 
     setup();const size_t coverCount=g.colliders.size();const bool gridReady=g.colGrid.valid;

@@ -32,9 +32,9 @@ int runPvpEvolutionGameTests(Game&) {
         refill&=g.curWeapon==assigned&&g.weapons[assigned].mag==WEAPONS[assigned].magSize;
     }
     check("all operator signatures work across all four characters",signatures);
-    check("promotion equips and supplies every actual weapon",refill&&g.curWeapon==4);
-    g.weapons[4].switchTimer=0;g.pvpDroneLaunchT=0;g.melee();
-    check("final stage can perform the real katana swing",g.meleeTimer>0&&g.curWeapon==4);
+    check("promotion equips and supplies every actual weapon",refill&&g.curWeapon==W_KATANA);
+    g.weapons[W_KATANA].switchTimer=0;g.pvpDroneLaunchT=0;g.melee();
+    check("final stage can perform the real katana swing",g.meleeTimer>0&&g.curWeapon==W_KATANA);
     // Random baskets need not contain any particular firearm. Give isolated
     // mechanic fixtures a deterministic seed that assigns the requested gun.
     auto seedFirst=[&](int wi){
@@ -46,7 +46,7 @@ int runPvpEvolutionGameTests(Game&) {
     int gun=g.curWeapon;g.weapons[gun].mag--;g.weapons[gun].reserve--;int reserve=g.weapons[gun].reserve;
     g.pvpEvolutionSyncLoadout();g.updateWeapons(0);
     check("unchanged snapshots never refill a living player's ammunition",g.weapons[gun].mag==WEAPONS[gun].magSize-1&&g.weapons[gun].reserve==reserve);
-    g.curWeapon=3;g.pvpEvolutionSyncLoadout();
+    g.curWeapon=W_M24;g.pvpEvolutionSyncLoadout();
     check("correcting a stale weapon selection cannot farm ammunition",g.curWeapon==gun&&g.weapons[gun].mag==WEAPONS[gun].magSize-1&&g.weapons[gun].reserve==reserve);
     g.pvpSpawnLocal();
     check("respawn keeps earned stage and restores its ammo and drones",g.pvpm.find(id)->evolutionStage==rifleStage&&g.curWeapon==gun&&g.weapons[gun].mag==WEAPONS[gun].magSize&&g.pvpDroneCharges==3);
@@ -60,14 +60,14 @@ int runPvpEvolutionGameTests(Game&) {
     g.pvpStop();g.pvpStart(PVP_EVOLUTION);id=g.pvpLocalId();g.clearGameplayInput();
     seedFirst(0);
     auto reloadDuration=[&](){
-        g.clearGameplayInput();g.curWeapon=0;g.weapons[0]=WeaponState();g.weapons[0].mag=0;
-        g.weapons[0].reserve=WEAPONS[0].magSize*2;g.player.sprinting=false;g.pvpDroneLaunchT=0;g.startReload();
-        if(!g.weapons[0].reloading)return 0.f;
+        g.clearGameplayInput();g.curWeapon=W_M4;g.weapons[W_M4]=WeaponState();g.weapons[W_M4].mag=0;
+        g.weapons[W_M4].reserve=WEAPONS[W_M4].magSize*2;g.player.sprinting=false;g.pvpDroneLaunchT=0;g.startReload();
+        if(!g.weapons[W_M4].reloading)return 0.f;
         // Perk/comeback speed multiplies reloadAdvance's elapsed time; rl.total
         // remains the nominal animation length. Measure real simulation time.
         constexpr float dt=1.f/240.f;float elapsed=0;
-        for(int tick=0;tick<2400&&g.weapons[0].reloading;tick++){g.gameTime+=dt;g.updateWeapons(dt);elapsed+=dt;}
-        return !g.weapons[0].reloading&&g.weapons[0].mag==WEAPONS[0].magSize&&g.weapons[0].reserve==WEAPONS[0].magSize?elapsed:0.f;
+        for(int tick=0;tick<2400&&g.weapons[W_M4].reloading;tick++){g.gameTime+=dt;g.updateWeapons(dt);elapsed+=dt;}
+        return !g.weapons[W_M4].reloading&&g.weapons[W_M4].mag==WEAPONS[W_M4].magSize&&g.weapons[W_M4].reserve==WEAPONS[W_M4].magSize?elapsed:0.f;
     };
     const float ordinaryReload=reloadDuration();
     auto& rival=g.pvpm.addPlayer(80,0,"COMEBACK RIVAL");rival.life=1;rival.health=100;rival.armor=0;rival.alive=rival.present=true;rival.protectUntil=0;
@@ -76,7 +76,7 @@ int runPvpEvolutionGameTests(Game&) {
         auto* me=g.pvpm.find(id);auto* attacker=g.pvpm.find(80);me->protectUntil=0;
         defeats&=g.pvpDamage(80,id,1000,false,attacker->pos,g.pvpm.evolutionWeapon(attacker->evolutionStage))&&g.state==ST_DEAD&&me->evolution.deathsAtStage==loss;
         g.gameTime+=3;g.pvpm.t+=3;g.player.deathTimer=3;g.pvpSpawnLocal();
-        defeats&=g.state==ST_PLAY&&g.curWeapon==0&&g.pvpm.find(id)->evolutionStage==0;
+        defeats&=g.state==ST_PLAY&&g.curWeapon==W_M4&&g.pvpm.find(id)->evolutionStage==0;
     }
     const float assistedReload=reloadDuration();
     if(!defeats||ordinaryReload<=0||std::fabs(assistedReload/ordinaryReload-.8f)>=.004f)
@@ -85,13 +85,13 @@ int runPvpEvolutionGameTests(Game&) {
           defeats&&ordinaryReload>0&&std::fabs(assistedReload/ordinaryReload-.8f)<.004f&&std::fabs(g.modesReloadMul()-1.25f)<.001f);
     auto* me=g.pvpm.find(id);me->health=g.player.health=40;me->armor=g.player.armor=0;me->protectUntil=0;
     auto* leader=g.pvpm.find(80);leader->health=100;leader->armor=0;leader->alive=true;leader->protectUntil=0;
-    const bool promoted=g.pvpDamage(id,80,1000,false,g.player.pos,0);
+    const bool promoted=g.pvpDamage(id,80,1000,false,g.player.pos,W_M4);
     check("real leader defeat promotes once heals local HUD health and removes comeback reload assistance",
           promoted&&g.pvpm.find(id)->evolutionStage==1&&g.pvpm.find(id)->health==90&&g.player.health==90&&g.modesReloadMul()==1&&
           g.pvpm.find(id)->evolution.deathsAtStage==0&&(g.pvpm.find(id)->evolution.flags&PVP_EVO_BOUNTY));
     const int reward=g.pvpm.find(id)->evolution.event;
     check("repeated fatal damage cannot grant another local heal or promotion",
-          !g.pvpDamage(id,80,1000,false,g.player.pos,0)&&g.player.health==90&&g.pvpm.find(id)->evolution.event==reward);
+          !g.pvpDamage(id,80,1000,false,g.player.pos,W_M4)&&g.player.health==90&&g.pvpm.find(id)->evolution.event==reward);
     g.pvpEvolutionSyncLoadout();const float promotionEnds=g.evolutionPromoteT;const int seenReward=g.evolutionRewardSeen;
     g.gameTime+=.2f;g.pvpEvolutionSyncLoadout();
     check("repeated identical reward state never restarts promotion feedback",g.evolutionPromoteT==promotionEnds&&seenReward==reward&&g.evolutionRewardSeen==seenReward);
@@ -141,28 +141,28 @@ int runPvpEvolutionGameTests(Game&) {
     g.pvpm.find(id)->evolutionStage=launcherStage;g.pvpEvolutionSyncLoadout();g.clearGameplayInput();
     g_set.autoReload=true;g.player.sprinting=false;g.player.vel={};g.pvpDroneLaunchT=0;
     auto weaponTick=[&](int frames){for(int i=0;i<frames;i++){g.gameTime+=.02f;g.updateWeapons(.02f);}};
-    auto readyLauncher=[&](){for(int i=0;i<300&&(g.weapons[6].mag<=0||g.weapons[6].reloading||g.weapons[6].cooldown>0||g.weapons[6].switchTimer>0);i++)weaponTick(1);};
+    auto readyLauncher=[&](){for(int i=0;i<300&&(g.weapons[W_M320].mag<=0||g.weapons[W_M320].reloading||g.weapons[W_M320].cooldown>0||g.weapons[W_M320].switchTimer>0);i++)weaponTick(1);};
     bool supplied=true,chamber=true,blocked=true,reloads=true;int reloadCycles=0;
-    const int rounds=WEAPONS[6].startReserve+WEAPONS[6].magSize+2;
+    const int rounds=WEAPONS[W_M320].startReserve+WEAPONS[W_M320].magSize+2;
     for(int shot=0;shot<rounds;shot++) {
-        readyLauncher();const size_t before=g.grenadesList.size();const int loaded=g.weapons[6].mag;
+        readyLauncher();const size_t before=g.grenadesList.size();const int loaded=g.weapons[W_M320].mag;
         g.mouseDown[0]=g.mousePressed[0]=true;weaponTick(1);g.mouseDown[0]=g.mousePressed[0]=false;
         supplied&=g.grenadesList.size()==before+1;
-        chamber&=loaded>0&&g.weapons[6].mag==loaded-1&&g.weapons[6].cooldown>0;
+        chamber&=loaded>0&&g.weapons[W_M320].mag==loaded-1&&g.weapons[W_M320].cooldown>0;
         g.mouseDown[0]=g.mousePressed[0]=true;weaponTick(1);g.mouseDown[0]=g.mousePressed[0]=false;
         blocked&=g.grenadesList.size()==before+1;
         weaponTick(16);
-        if(loaded==1){reloads&=g.weapons[6].reloading&&g.weapons[6].mag==0;reloadCycles++;}
-        else reloads&=!g.weapons[6].reloading&&g.weapons[6].mag==loaded-1;
-        readyLauncher();supplied&=g.weapons[6].mag>0&&g.weapons[6].reserve>0;
+        if(loaded==1){reloads&=g.weapons[W_M320].reloading&&g.weapons[W_M320].mag==0;reloadCycles++;}
+        else reloads&=!g.weapons[W_M320].reloading&&g.weapons[W_M320].mag==loaded-1;
+        readyLauncher();supplied&=g.weapons[W_M320].mag>0&&g.weapons[W_M320].reserve>0;
         g.grenadesList.clear();
     }
     check("Evolution launcher fires and reloads beyond its original finite life budget",supplied);
     check("unlimited launcher reserve still consumes one loaded round and honors cooldown",chamber&&blocked);
     check("unlimited launcher reserve preserves timed reloads only when the magazine empties",reloads&&reloadCycles>=2);
-    g.weapons[6].mag=g.weapons[6].reserve=0;g.weapons[6].emptyT=0;weaponTick(1);
-    check("an already exhausted Evolution launcher regains reserve without a free chamber",g.weapons[6].reserve>0&&g.weapons[6].mag==0&&!g.weapons[6].reloading);
-    readyLauncher();check("an exhausted Evolution launcher reloads its full magazine through the normal state machine",g.weapons[6].mag==weaponMagSize(g.weapons[6],6)&&!g.weapons[6].reloading);
+    g.weapons[W_M320].mag=g.weapons[W_M320].reserve=0;g.weapons[W_M320].emptyT=0;weaponTick(1);
+    check("an already exhausted Evolution launcher regains reserve without a free chamber",g.weapons[W_M320].reserve>0&&g.weapons[W_M320].mag==0&&!g.weapons[W_M320].reloading);
+    readyLauncher();check("an exhausted Evolution launcher reloads its full magazine through the normal state machine",g.weapons[W_M320].mag==weaponMagSize(g.weapons[W_M320],W_M320)&&!g.weapons[W_M320].reloading);
     // Exercise the actual input loop, not just a fabricated cooldown: a tap
     // commits three rounds, holding repeats with recovery, actions cancel it.
     g.grenadesList.clear();g.enemies.clear();
@@ -245,7 +245,7 @@ int runPvpEvolutionGameTests(Game&) {
     }
     check("real host health receives five-times shotgun damage at six meters for every pellet gun",closeDamage);
     check("real host health receives ordinary shotgun damage at twelve meters",farDamage);
-    selectWeapon(6);auto* blastTarget=g.pvpm.find(95);blastTarget->health=100;blastTarget->armor=0;blastTarget->pos={0,0,-12};
+    selectWeapon(W_M320);auto* blastTarget=g.pvpm.find(95);blastTarget->health=100;blastTarget->armor=0;blastTarget->pos={0,0,-12};
     Grenade blast;blast.type=GT_FRAG;blast.impact=true;blast.radius=7.2f;blast.dmg=504;blast.selfDmg=150*(58.f/165.f);
     blast.throwOwner=id;blast.pos=blastTarget->pos+Vec3(0,0,3.15f);
     g.throwDetonate(blast,false);
@@ -278,7 +278,7 @@ int runPvpEvolutionGameTests(Game&) {
     g.evolutionPresentationEpoch=0;g.pvpEvolutionSyncLoadout();
     check("joining a finished race does not replay its winning strike",g.evolutionVictorySeen&&g.evolutionVictoryT==0);
     g.pvpStop();g.pvpEvolutionSyncLoadout();
-    check("leaving Evolution restores ordinary weapon selection",!g.pvpEvolutionOn()&&g.evolutionStageApplied==-1&&g.pvpEvolutionAllowedWeapon(0));
+    check("leaving Evolution restores ordinary weapon selection",!g.pvpEvolutionOn()&&g.evolutionStageApplied==-1&&g.pvpEvolutionAllowedWeapon(W_M4));
     check("leaving Evolution clears finalist combo and victory presentation state",g.evolutionPresentationEpoch==0&&g.evolutionRewardSeen==0&&g.evolutionStagesSeen.empty()&&g.evolutionFinalistT==0&&g.evolutionVictoryT==0);
     check("Evolution preserves the chosen perk for later ordinary matches",g.perk==PERK_COUNT-1);
     g.pvpStart(PVP_TDM);g.player.yaw=0;g.player.pitch=0;g.flashBlind=0;
@@ -286,17 +286,17 @@ int runPvpEvolutionGameTests(Game&) {
     ordinaryTarget.team=1-g.pvpm.find(g.pvpLocalId())->team;
     ordinaryTarget.life=1;ordinaryTarget.present=ordinaryTarget.alive=true;ordinaryTarget.health=100;ordinaryTarget.armor=0;ordinaryTarget.protectUntil=0;
     ordinaryTarget.pos=g.player.pos+Vec3(0,0,-2);g.pvpm.find(g.pvpLocalId())->protectUntil=0;
-    check("normal PvP keeps its original shotgun damage",g.pvpDamage(g.pvpLocalId(),95,5,false,g.player.pos,5)&&ordinaryTarget.health==95);
+    check("normal PvP keeps its original shotgun damage",g.pvpDamage(g.pvpLocalId(),95,5,false,g.player.pos,W_SPAS)&&ordinaryTarget.health==95);
     check("normal PvP rejects Evolution-only firearm damage",!g.pvpDamage(g.pvpLocalId(),95,5,false,g.player.pos,W_COACH)&&ordinaryTarget.health==95);
     Grenade flash;flash.type=GT_FLASH;flash.pos=g.player.pos+Vec3(0,1.5f,-1);g.detonateGrenade(flash);
     check("ordinary offline PvP flash still applies actual blindness",g.flashBlind>0&&!flash.alive);
     // A normal PvP launcher must still spend its last reserve round and stop.
-    g.flashBlind=0;g.enemies.clear();g.curWeapon=6;g.weapons[6]=WeaponState();
-    g.weapons[6].mag=0;g.weapons[6].reserve=1;g.clearGameplayInput();
-    readyLauncher();const bool spentReserve=g.weapons[6].mag==1&&g.weapons[6].reserve==0;
+    g.flashBlind=0;g.enemies.clear();g.curWeapon=W_M320;g.weapons[W_M320]=WeaponState();
+    g.weapons[W_M320].mag=0;g.weapons[W_M320].reserve=1;g.clearGameplayInput();
+    readyLauncher();const bool spentReserve=g.weapons[W_M320].mag==1&&g.weapons[W_M320].reserve==0;
     const size_t before=g.grenadesList.size();g.mouseDown[0]=g.mousePressed[0]=true;weaponTick(1);g.mouseDown[0]=g.mousePressed[0]=false;
     weaponTick(180);
-    check("ordinary PvP launcher still consumes its finite reserve and runs dry",spentReserve&&g.grenadesList.size()==before+1&&g.weapons[6].mag==0&&g.weapons[6].reserve==0&&!g.weapons[6].reloading);
+    check("ordinary PvP launcher still consumes its finite reserve and runs dry",spentReserve&&g.grenadesList.size()==before+1&&g.weapons[W_M320].mag==0&&g.weapons[W_M320].reserve==0&&!g.weapons[W_M320].reloading);
     g.pvpStop();
     g_set=settings;g_upgLocal=upgrades;prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;
     logLine("[evolutiongame] ---- %d pass, %d fail ----",passed,failed);

@@ -49,29 +49,29 @@ int runExtractionTests(Game& g) {
         self.health=40;self.armor=0;self.recovery=1.1f;self.pos={0,0,0};revived.exLife.appliedLife=1;
         revived.player.rootT=9;revived.player.mantleT=.4f;revived.player.launch.active=true;
         revived.wpnMenuOpen=revived.wpnMenuSticky=revived.upg.open=revived.cooking=true;
-        revived.weapons[0].mag=3;revived.weapons[0].reserve=5;revived.curWeapon=0;
+        revived.weapons[W_M4].mag=3;revived.weapons[W_M4].reserve=5;revived.curWeapon=W_M4;
         revived.extractionLifeApply();
-        check("a new rescue life clears dead menus, launch and mantle without issuing ammunition",revived.state==ST_PLAY&&!revived.wpnMenuOpen&&!revived.upg.open&&!revived.cooking&&!revived.player.launch.active&&revived.player.mantleT==0&&revived.weapons[0].mag==3&&revived.weapons[0].reserve==5);
+        check("a new rescue life clears dead menus, launch and mantle without issuing ammunition",revived.state==ST_PLAY&&!revived.wpnMenuOpen&&!revived.upg.open&&!revived.cooking&&!revived.player.launch.active&&revived.player.mantleT==0&&revived.weapons[W_M4].mag==3&&revived.weapons[W_M4].reserve==5);
         const Vec3 before=revived.player.pos;
         revived.keys[g_set.key[ACT_FORWARD]]=true;
         for(int frame=0;frame<30;frame++){revived.extractionLifeUpdate(.1f);revived.updatePlayer(.1f);}
         revived.keys[g_set.key[ACT_FORWARD]]=false;
         check("rescue recovery expires and restores real movement rather than permanently rooting the operator",self.recovery==0&&revived.player.rootT==0&&length(revived.player.pos-before)>.4f&&revived.state==ST_PLAY);
-        revived.weapons[0].switchTimer=revived.weapons[0].cooldown=0;revived.player.sprinting=false;
+        revived.weapons[W_M4].switchTimer=revived.weapons[W_M4].cooldown=0;revived.player.sprinting=false;
         revived.tryFire();
-        check("a recovered operator can fire its preserved loaded weapon",revived.weapons[0].mag==2&&revived.weapons[0].reserve==5);
+        check("a recovered operator can fire its preserved loaded weapon",revived.weapons[W_M4].mag==2&&revived.weapons[W_M4].reserve==5);
         revived.extractionLifeLine("XV 500 100 1 1 1 0 0 10 0 -1 0 0 2 0 0 0 0 0 0 0");
         check("a newer packet cannot regress the operator to an earlier dead life",self.life==2&&self.status==XL_ACTIVE&&revived.state==ST_PLAY);
     }
-    ExAmmoAccount account;exAmmoIssue(account,0,10);
-    check("issue loadout contains only primary, sidearm and a small signature allocation",account.total[0]==90&&account.total[1]==0&&account.total[9]==21&&account.total[10]==12&&account.total[3]==0&&account.total[6]==0);
-    auto totals=account.total;totals[0]-=30;
+    ExAmmoAccount account;exAmmoIssue(account,W_M4,W_SPECTRE);
+    check("issue loadout contains only primary, sidearm and a small signature allocation",account.total[W_M4]==90&&account.total[W_G22]==0&&account.total[W_DEAGLE]==21&&account.total[W_SPECTRE]==12&&account.total[W_M24]==0&&account.total[W_M320]==0);
+    auto totals=account.total;totals[W_M4]-=30;
     check("host accepts consumption once and rejects stale duplicate reports",exAmmoReport(account,1,0,totals)&&!exAmmoReport(account,1,0,totals)&&account.spent==30);
-    totals[0]++;check("client cannot manufacture rounds in an ammo report",!exAmmoReport(account,2,0,totals));totals[0]--;
+    totals[W_M4]++;check("client cannot manufacture rounds in an ammo report",!exAmmoReport(account,2,0,totals));totals[W_M4]--;
     check("reports cannot consume an unacknowledged grant",!exAmmoReport(account,2,1,totals));
-    totals[0]=totals[1]=0;exAmmoReport(account,3,0,totals);
+    totals[W_M4]=totals[W_G22]=0;exAmmoReport(account,3,0,totals);
     check("support requires depleted ordinary ammunition and real campaign progress",exAmmoNeedy(account,3,4)&&!exAmmoNeedy(account,0,4)&&!exAmmoNeedy(account,3,0));
-    for(int w:{2,3,6,10,11,12,13})check("rare weapons begin with a deliberately small ammunition allocation",EX_AMMO[w].rare&&EX_AMMO[w].reserve<=2);
+    for(int w:std::initializer_list<int>{W_M134,W_M24,W_M320,W_SPECTRE,W_BASTION,W_THUNDER,W_SANDSTORM})check("rare weapons begin with a deliberately small ammunition allocation",EX_AMMO[w].rare&&EX_AMMO[w].reserve<=2);
     const auto lootRules=exAmmoDefaultLootRules();
     for(int op=0;op<SIGNATURE_COUNT;op++) {
         unsigned expected=0,available=0;int commonSupport=0,rareSupport=0;
@@ -79,7 +79,7 @@ int runExtractionTests(Game& g) {
         for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(operatorCanUseWeapon(w,op)&&WEAPONS[w].kind!=1)expected|=1u<<w;
         for(unsigned seed=1;seed<=256;seed++) {
             for(int context=0;context<EX_LOOT_CONTEXT_COUNT;context++) {
-                ExAmmoAccount a;exAmmoIssue(a,0,signatureWeapon(op));a.total.fill(0);
+                ExAmmoAccount a;exAmmoIssue(a,W_M4,signatureWeapon(op));a.total.fill(0);
                 auto twin=a;unsigned random=seed,again=seed;
                 auto drops=exAmmoRollLoot(a,lootRules,(ExLootContext)context,random);
                 auto repeated=exAmmoRollLoot(twin,lootRules,(ExLootContext)context,again);
@@ -96,7 +96,7 @@ int runExtractionTests(Game& g) {
                     if(context==EX_LOOT_SUPPORT)(EX_AMMO[drop.weapon].rare?rareSupport:commonSupport)++;
                 }
             }
-            ExAmmoAccount campaign;exAmmoIssue(campaign,0,signatureWeapon(op));
+            ExAmmoAccount campaign;exAmmoIssue(campaign,W_M4,signatureWeapon(op));
             unsigned seen=campaign.discovered,random=seed;
             for(int event=0;event<40;event++) {
                 // Empty inventories represent actual expenditure. Keep the
@@ -122,10 +122,10 @@ int runExtractionTests(Game& g) {
         check("repeated expenditure cannot bypass campaign grant budgets or carry caps",bounded&&finite);
         check("repeatable support assistance preserves scarce ammunition for finite campaign rewards",rareSupport==0&&commonSupport>0);
     }
-    ExAmmoAccount limited;exAmmoIssue(limited,0,10);limited.total.fill(0);
+    ExAmmoAccount limited;exAmmoIssue(limited,W_M4,W_SPECTRE);limited.total.fill(0);
     check("ammo grant rejects invalid IDs, melee, another operator's signature and negative counts",
         !exAmmoApplyGrant(limited,lootRules,-1,4)&&!exAmmoApplyGrant(limited,lootRules,MODERN_WEAPON_COUNT,4)&&
-        !exAmmoApplyGrant(limited,lootRules,4,4)&&!exAmmoApplyGrant(limited,lootRules,11,4)&&!exAmmoApplyGrant(limited,lootRules,0,-1));
+        !exAmmoApplyGrant(limited,lootRules,W_KATANA,4)&&!exAmmoApplyGrant(limited,lootRules,W_BASTION,4)&&!exAmmoApplyGrant(limited,lootRules,W_M4,-1));
     bool budgetExact=true;
     for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(exAmmoCompatible(limited,w)) {
         for(int event=0;event<100;event++) {limited.total[w]=0;exAmmoApplyGrant(limited,lootRules,w,10000);}
@@ -135,13 +135,13 @@ int runExtractionTests(Game& g) {
     check("even oversized grants stop at each weapon's finite campaign supply budget",budgetExact);
     auto configured=lootRules;
     check("loot configuration accepts explicit weapon budgets and event draw counts",
-        exAmmoLootConfigLine(configured,"weapon 3 1 2 8 3 9 8 0")&&configured.weapon[3].minimum==1&&configured.weapon[3].maximum==2&&configured.weapon[3].budget==8&&configured.weapon[3].weight[EX_LOOT_ARMORY]==9&&
+        exAmmoLootConfigLine(configured,"weapon 3 1 2 8 3 9 8 0")&&configured.weapon[W_M24].minimum==1&&configured.weapon[W_M24].maximum==2&&configured.weapon[W_M24].budget==8&&configured.weapon[W_M24].weight[EX_LOOT_ARMORY]==9&&
         exAmmoLootConfigLine(configured,"draws cache 2")&&configured.draws[EX_LOOT_CACHE]==2);
-    const auto originalRule=configured.weapon[3];
+    const auto originalRule=configured.weapon[W_M24];
     bool rejected=true;
     for(const char* line:{"weapon 3 1 2 8 3 9 8 1","weapon 3 2 1 8 3 9 8 0","weapon 3 1 2 999999 3 9 8 0","weapon 3 1 2 8 -1 9 8 0","weapon 14 1 1 1 1 1 1 0","weapon 4 1 1 1 1 1 1 0","draws cache 0","draws cache 100"})
         rejected&=!exAmmoLootConfigLine(configured,line);
-    check("invalid loot rules are rejected without partially modifying prior configuration",rejected&&configured.weapon[3].minimum==originalRule.minimum&&configured.weapon[3].maximum==originalRule.maximum&&configured.weapon[3].budget==originalRule.budget&&configured.weapon[3].weight==originalRule.weight&&configured.draws[EX_LOOT_CACHE]==2);
+    check("invalid loot rules are rejected without partially modifying prior configuration",rejected&&configured.weapon[W_M24].minimum==originalRule.minimum&&configured.weapon[W_M24].maximum==originalRule.maximum&&configured.weapon[W_M24].budget==originalRule.budget&&configured.weapon[W_M24].weight==originalRule.weight&&configured.draws[EX_LOOT_CACHE]==2);
     bool joints=true;
     for(int side=0;side<2;side++)for(float x:{-.6f,0.f,.6f})for(float y:{-.7f,-.15f,.1f})for(float z:{-1.1f,-.4f,.1f}) {
         Mat4 hand=Mat4::translation({x,y,z})*Mat4::rotationX(.7f);auto r=solveViewArm(side,hand);
@@ -193,14 +193,14 @@ int runExtractionTests(Game& g) {
     check("creature animation continuity and grounded limbs",runExtractionAnimationTests()==0);
     check("authored creature assets validate and animate across the full roster",runExtractionAssetTests()==0);
     int oldMode=g.gameMode,oldMap=g.mapIndex;g.net.leave();g.gameMode=MODE_EXTRACTION;g.mapIndex=mapDefByKey("blackwater")->id;
-    g.demo=false;g.state=ST_PLAY;g.difficulty=DIFF_REGULAR;g.applyDifficulty();g.pvpStop();g.buildLevel();g.resetGame();g.curWeapon=0;g.extractionStart();g.spawnShield=0;
+    g.demo=false;g.state=ST_PLAY;g.difficulty=DIFF_REGULAR;g.applyDifficulty();g.pvpStop();g.buildLevel();g.resetGame();g.curWeapon=W_M4;g.extractionStart();g.spawnShield=0;
     check("campaign world is substantially longer than arena maps",g.bounds.depth()>=380&&g.colliders.size()>250);
     Vec3 prev=g.playerSpawn;bool paths=true;
     for(auto& c:EX_CHAPTERS){Vec3 next=c.terminal+Vec3(0,0,2.2f);std::vector<Vec3> p;bool ok=g.nav.findPath(prev,next,p)&&!g.nav.lastPathPartial();check(c.name,ok);paths &= ok;prev=next;}
     for(auto& c:EX_CACHES){Vec3 next=c.pos+Vec3(0,0,1.5f);std::vector<Vec3> p;check(c.name,g.nav.findPath(g.playerSpawn,next,p)&&!g.nav.lastPathPartial());}
     // Exercise the real deployment/update path with no manual invulnerability
     // override. Rule-only fixtures cannot catch a timer skipped by a game mode.
-    g.netChoice=0;g.startWeapon=0;g.deploy();g.clearGameplayInput();
+    g.netChoice=0;g.startWeapon=W_M4;g.deploy();g.clearGameplayInput();
     auto playFor=[&](int frames){for(int i=0;i<frames;i++){g.frameTime=.05f;g.update(.05f);}};
     check("real deployment issues temporary spawn protection",g.spawnShield>4.9f&&g.player.health==100);
     playFor(96);g.damagePlayer(20,g.player.pos);
@@ -237,7 +237,7 @@ int runExtractionTests(Game& g) {
     g.colliders.pop_back();g.buildCollisionGrid();
     meleeWindup();g.player.health=g.exLife.slots[1].health=35;playFor(23);
     check("real enemy damage enters the downed lifecycle and preserves the rescue window",g.player.health==0&&g.state==ST_DEAD&&g.exLife.slots[1].status==XL_DOWN&&g.exLife.slots[1].bleed>19&&!g.ex.result);
-    g.resetGame();g.curWeapon=0;g.state=ST_PLAY;g.extractionStart();
+    g.resetGame();g.curWeapon=W_M4;g.state=ST_PLAY;g.extractionStart();
     g.ex.stage=3;g.ex.participants=1;g.enemies.clear();g.extractionSpawn(XC_WARDEN,{0,0,-135});
     check("furnace boss spawns with dedicated geometry and armor",!g.enemies.empty()&&g.enemies[0].creature==XC_WARDEN&&g.enemies[0].exArmor>0);
     if(!g.enemies.empty()){
@@ -299,15 +299,15 @@ int runExtractionTests(Game& g) {
     g.exHazards.clear();g.colliders.pop_back();g.buildCollisionGrid();
     g.ex.result=1;float protectedHealth=g.player.health;g.damagePlayer(50,g.player.pos);
     check("completed mission ignores delayed damage",g.player.health==protectedHealth);g.ex.result=0;
-    g.curWeapon=0;g.extractionStart();g.state=ST_PLAY;
+    g.curWeapon=W_M4;g.extractionStart();g.state=ST_PLAY;
     UpgLevels boosted;for(int& level:boosted.lvl)level=5;
     g.upgApplyLevels(boosted);g.gunUpgradeTier=20;g.wave=100;g.difficultyGun=9;
     g.activatePowerupImpl(PU_DOUBLE_DAMAGE);g.activatePowerupImpl(PU_MAX_AMMO);
-    int ammo=g.weapons[0].reserve;g.upgGrant(UK_AMMO);g.upgUpdate(.05f);
-    check("Extraction rejects levels, damage powerups, ammo perks and hidden wave multipliers",g.gunDamageMul()==1&&g.powerupDamageMul()==1&&upgMagSize(0)==WEAPONS[0].magSize&&g.weapons[0].reserve==ammo);
+    int ammo=g.weapons[W_M4].reserve;g.upgGrant(UK_AMMO);g.upgUpdate(.05f);
+    check("Extraction rejects levels, damage powerups, ammo perks and hidden wave multipliers",g.gunDamageMul()==1&&g.powerupDamageMul()==1&&upgMagSize(W_M4)==WEAPONS[W_M4].magSize&&g.weapons[W_M4].reserve==ammo);
     g.toggleGrip();g.toggleSuppressor();
-    check("field attachment controls cannot change Extraction handling or damage",!g.weapons[0].grip&&!g.weapons[0].suppressor);
-    for(int w=0;w<14;w++)if(WEAPONS[w].kind!=1) {
+    check("field attachment controls cannot change Extraction handling or damage",!g.weapons[W_M4].grip&&!g.weapons[W_M4].suppressor);
+    for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(WEAPONS[w].kind!=1) {
         WeaponState state;state.mag=0;state.reserve=std::min(3,EX_AMMO[w].cap);int before=state.reserve;
         reloadStart(state,w);for(int n=0;n<700;n++)reloadAdvance(state,w,.02f);
         check("scarce reload conserves rounds without negatives",state.mag+state.reserve==before&&state.mag>=0&&state.reserve>=0&&state.mag<=WEAPONS[w].magSize);
@@ -317,7 +317,7 @@ int runExtractionTests(Game& g) {
     for(int op=0;op<SIGNATURE_COUNT;op++) {
         g_set.skin=op;bool grants=true,reloads=true,shots=true,reported=true;int exercised=0;
         for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(operatorCanUseWeapon(w,op)&&WEAPONS[w].kind!=1) {
-            g.curWeapon=0;g.extractionAmmoReset();g.exAmmo.accounts[1].total.fill(0);
+            g.curWeapon=W_M4;g.extractionAmmoReset();g.exAmmo.accounts[1].total.fill(0);
             for(auto& gun:g.weapons)gun=WeaponState();
             g.curWeapon=w;g.throwTimer=g.meleeTimer=0;g.actQueue=ActionQueue();
             g.extractionAmmoGrant(1,w,std::min(3,EX_AMMO[w].cap));
@@ -335,17 +335,17 @@ int runExtractionTests(Game& g) {
         check("every compatible actual firearm consumes exactly one round per trigger pull",shots);
         check("actual fired rounds reconcile with the host ammunition ledger",reported);
     }
-    g_set.skin=ammoSkin;g.curWeapon=0;g.extractionAmmoReset();
+    g_set.skin=ammoSkin;g.curWeapon=W_M4;g.extractionAmmoReset();
     auto inventory=[&](){std::array<int,MODERN_WEAPON_COUNT> result{};for(int w=0;w<MODERN_WEAPON_COUNT;w++)result[w]=g.weapons[w].mag+g.weapons[w].reserve;return result;};
     auto beforeCache=inventory();g.ex.lootMask=1;g.extractionAmmoUpdate(.05f);auto gainedCache=inventory();
     auto cacheGrant=g.exAmmo.accounts[-1].total;g.extractionAmmoUpdate(.05f);bool cacheCorrect=gainedCache!=beforeCache;
     for(int w=0;w<MODERN_WEAPON_COUNT;w++)cacheCorrect&=gainedCache[w]==beforeCache[w]+cacheGrant[w]&&gainedCache[w]==g.exAmmo.accounts[1].total[w]&&gainedCache[w]<=EX_AMMO[w].cap;
     check("randomized shared cache grants match the real inventory ledger and apply only once",cacheCorrect&&inventory()==gainedCache);
-    g.weapons[0].mag=0;g.weapons[0].reserve=0;g.extractionAmmoUpdate(.05f);
+    g.weapons[W_M4].mag=0;g.weapons[W_M4].reserve=0;g.extractionAmmoUpdate(.05f);
     g.player.pos=g.playerSpawn;g.player.health=100;g.wpnMenuOpen=false;g.upg.open=false;
-    ExSupply cache;cache.id=1;cache.weapon=0;cache.amount=25;cache.pos=g.player.pos;g.exAmmo.supplies.push_back(cache);g.keys['E']=true;
+    ExSupply cache;cache.id=1;cache.weapon=W_M4;cache.amount=25;cache.pos=g.player.pos;g.exAmmo.supplies.push_back(cache);g.keys['E']=true;
     g.extractionAmmoUpdate(.05f);g.extractionAmmoUpdate(.05f);
-    check("support cache is consumed atomically and cannot be reclaimed",!g.exAmmo.supplies[0].active&&g.weapons[0].reserve==25);
+    check("support cache is consumed atomically and cannot be reclaimed",!g.exAmmo.supplies[0].active&&g.weapons[W_M4].reserve==25);
     g.exAmmo.emergencyUsed=EX_EMERGENCY_MAX; // isolate legacy hidden-support budget
     g.exAmmo.used=8;g.ex.stage=3;g.ex.slain=50;g.exAmmo.cooldown=0;
     for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(!EX_AMMO[w].rare)g.weapons[w].mag=g.weapons[w].reserve=0;
@@ -394,7 +394,7 @@ int runExtractionNetTests(Game& g) {
     passed=failed=0;logLine("[extractiontest] real UDP loopback host/client begin");
     auto client=std::make_unique<Game>();Game& c=*client;auto third=std::make_unique<Game>();Game& d=*third;
     g.net.leave();g.gameMode=MODE_EXTRACTION;g.mapIndex=mapDefByKey("blackwater")->id;g.difficulty=DIFF_REGULAR;g.demo=false;
-    g.buildLevel();g.resetGame();g.curWeapon=0;g.state=ST_PLAY;
+    g.buildLevel();g.resetGame();g.curWeapon=W_M4;g.state=ST_PLAY;
     constexpr int port=25938;
     if(!g.net.host(port,true,g.mapIndex,"EX_HOST")){check("bind extraction loopback host",false);return failed;}
     // Starting transport clears prior-session hooks, as in the real deploy path.
@@ -403,7 +403,7 @@ int runExtractionNetTests(Game& g) {
     auto pump=[&](int ms){DWORD until=GetTickCount()+ms;while((int)(until-GetTickCount())>0){g.net.update(0);c.net.update(0);if(d.net.active())d.net.update(0);Sleep(2);}};
     pump(700);check("LAN handshake preserves extraction mode and registry map",c.net.status()==NET_READY&&c.net.zombieMode()==2&&c.net.netMap()==g.mapIndex);
     if(c.net.status()!=NET_READY){g.net.leave();c.net.leave();return failed;}
-    c.gameMode=MODE_EXTRACTION;c.mapIndex=g.mapIndex;c.state=ST_PLAY;c.resetGame();c.curWeapon=0;c.extractionStart();
+    c.gameMode=MODE_EXTRACTION;c.mapIndex=g.mapIndex;c.state=ST_PLAY;c.resetGame();c.curWeapon=W_M4;c.extractionStart();
     g.frameTime=c.frameTime=.05f;g.netPushLocal();c.netPushLocal();
     auto tick=[&](){
         g.gameTime+=.05f;c.gameTime+=.05f;g.netPushLocal();c.netPushLocal();if(d.net.active())d.netPushLocal();pump(6);
@@ -495,25 +495,25 @@ int runExtractionNetTests(Game& g) {
     for(int i=0;i<15;i++)tick();
     check("replicated cache state cannot grant the same randomized pack twice",netInventory(g)==hostCacheAfter&&netInventory(c)==clientCacheAfter);
     g.net.setTestImpairment(.08f,.04f,871);c.net.setTestImpairment(.06f,.03f,872);
-    c.weapons[0].mag=0;c.weapons[0].reserve=0;for(int i=0;i<20;i++)tick();
-    check("LAN host ledger observes magazine and reserve consumption",g.exAmmo.accounts[cidAmmo].total[0]==0);
-    ExSupply supply;supply.id=1;supply.weapon=0;supply.amount=24;supply.pos=c.player.pos;
+    c.weapons[W_M4].mag=0;c.weapons[W_M4].reserve=0;for(int i=0;i<20;i++)tick();
+    check("LAN host ledger observes magazine and reserve consumption",g.exAmmo.accounts[cidAmmo].total[W_M4]==0);
+    ExSupply supply;supply.id=1;supply.weapon=W_M4;supply.amount=24;supply.pos=c.player.pos;
     g.exAmmo.supplies.push_back(supply);g.exAmmo.used=1;g.exAmmo.syncT=0;
     c.keys['E']=true;for(int i=0;i<35;i++)tick();c.keys['E']=false;
-    check("LAN support cache grants ammo and retires on both peers",c.weapons[0].reserve==24&&!g.exAmmo.supplies[0].active&&!c.exAmmo.supplies.empty()&&!c.exAmmo.supplies[0].active);
+    check("LAN support cache grants ammo and retires on both peers",c.weapons[W_M4].reserve==24&&!g.exAmmo.supplies[0].active&&!c.exAmmo.supplies.empty()&&!c.exAmmo.supplies[0].active);
     int grant=g.exAmmo.accounts[cidAmmo].grant;
     std::string replay="XG "+std::to_string(g.ex.epoch)+" "+std::to_string(grant);
     for(int n:g.exAmmo.accounts[-cidAmmo].total)replay+=" "+std::to_string(n);
     g.net.sendToPlayer(cidAmmo,replay);
     for(int i=0;i<20;i++)tick();
-    check("replayed reliable ammo grant cannot duplicate ammunition",c.weapons[0].reserve==24&&g.exAmmo.accounts[cidAmmo].total[0]==24);
-    c.weapons[0].reserve+=9;for(int i=0;i<40;i++)tick();
-    check("host rejects manufactured reserve rounds and corrects the client",c.weapons[0].reserve==24&&g.exAmmo.accounts[cidAmmo].total[0]==24);
-    g.player.pos=c.player.pos;g.weapons[0].mag=g.weapons[0].reserve=c.weapons[0].mag=c.weapons[0].reserve=0;
+    check("replayed reliable ammo grant cannot duplicate ammunition",c.weapons[W_M4].reserve==24&&g.exAmmo.accounts[cidAmmo].total[W_M4]==24);
+    c.weapons[W_M4].reserve+=9;for(int i=0;i<40;i++)tick();
+    check("host rejects manufactured reserve rounds and corrects the client",c.weapons[W_M4].reserve==24&&g.exAmmo.accounts[cidAmmo].total[W_M4]==24);
+    g.player.pos=c.player.pos;g.weapons[W_M4].mag=g.weapons[W_M4].reserve=c.weapons[W_M4].mag=c.weapons[W_M4].reserve=0;
     for(int i=0;i<25;i++)tick();
     supply.id=2;g.exAmmo.supplies.push_back(supply);g.exAmmo.used=2;g.keys['E']=c.keys['E']=true;
     for(int i=0;i<40;i++)tick();g.keys['E']=c.keys['E']=false;
-    check("simultaneous LAN claims consume a support cache once for one owner",!g.exAmmo.supplies[1].active&&g.weapons[0].reserve+c.weapons[0].reserve==24);
+    check("simultaneous LAN claims consume a support cache once for one owner",!g.exAmmo.supplies[1].active&&g.weapons[W_M4].reserve+c.weapons[W_M4].reserve==24);
     g.clearGameplayInput();c.clearGameplayInput();g.player.sprinting=c.player.sprinting=false;
     for(int w=0;w<MODERN_WEAPON_COUNT;w++)g.weapons[w].mag=g.weapons[w].reserve=c.weapons[w].mag=c.weapons[w].reserve=0;
     for(int i=0;i<25;i++)tick();
@@ -545,26 +545,26 @@ int runExtractionNetTests(Game& g) {
     for(int i=0;i<35;i++)tick();
     check("all weapon totals converge after real LAN reloads and firing under packet loss",netInventory(g)==g.exAmmo.accounts[hidAmmo].total&&netInventory(c)==g.exAmmo.accounts[cidAmmo].total);
     auto remoteSupply=[&](int id)->const ExSupply*{for(const auto& item:c.exAmmo.supplies)if(item.id==id)return &item;return nullptr;};
-    g.weapons[3].mag=g.weapons[3].reserve=c.weapons[3].mag=c.weapons[3].reserve=0;
+    g.weapons[W_M24].mag=g.weapons[W_M24].reserve=c.weapons[W_M24].mag=c.weapons[W_M24].reserve=0;
     for(int i=0;i<25;i++)tick();
-    supply.id=3;supply.weapon=3;supply.amount=2;g.exAmmo.supplies.push_back(supply);g.exAmmo.used=3;g.exAmmo.syncT=0;
+    supply.id=3;supply.weapon=W_M24;supply.amount=2;g.exAmmo.supplies.push_back(supply);g.exAmmo.used=3;g.exAmmo.syncT=0;
     c.keys['E']=true;for(int i=0;i<35;i++)tick();c.keys['E']=false;
     const ExSupply* remoteRare=remoteSupply(3);
-    check("rare ammunition pickups replicate and grant usable sniper rounds to the remote player",c.weapons[3].reserve==2&&g.exAmmo.accounts[cidAmmo].total[3]==2&&!g.exAmmo.supplies[2].active&&remoteRare&&remoteRare->weapon==3&&!remoteRare->active);
+    check("rare ammunition pickups replicate and grant usable sniper rounds to the remote player",c.weapons[W_M24].reserve==2&&g.exAmmo.accounts[cidAmmo].total[W_M24]==2&&!g.exAmmo.supplies[2].active&&remoteRare&&remoteRare->weapon==W_M24&&!remoteRare->active);
     auto beforeRareReplay=netInventory(c);
     replay="XG "+std::to_string(g.ex.epoch)+" "+std::to_string(g.exAmmo.accounts[cidAmmo].grant);
     for(int n:g.exAmmo.accounts[-cidAmmo].total)replay+=" "+std::to_string(n);
     g.net.sendToPlayer(cidAmmo,replay);g.net.sendToPlayer(cidAmmo,replay);for(int i=0;i<25;i++)tick();
     check("duplicate rare grant packets cannot manufacture any ammunition type",netInventory(c)==beforeRareReplay&&netInventory(c)==g.exAmmo.accounts[cidAmmo].total);
-    c.weapons[3].mag=c.weapons[3].reserve=0;for(int i=0;i<25;i++)tick();
+    c.weapons[W_M24].mag=c.weapons[W_M24].reserve=0;for(int i=0;i<25;i++)tick();
     check("isolated rare pickup race retains two living participants",g.extractionActive(hidAmmo)&&g.extractionActive(cidAmmo)&&g.state==ST_PLAY&&c.state==ST_PLAY);
     supply.id=4;g.exAmmo.supplies.push_back(supply);g.exAmmo.used=4;g.exAmmo.syncT=0;g.keys['E']=c.keys['E']=true;
     for(int i=0;i<40;i++)tick();g.keys['E']=c.keys['E']=false;
     remoteRare=remoteSupply(4);
     check("simultaneous rare pickup claims retire once and grant exactly one scarce allocation",!g.exAmmo.supplies[3].active&&remoteRare&&!remoteRare->active&&
-        g.weapons[3].mag+g.weapons[3].reserve+c.weapons[3].mag+c.weapons[3].reserve==2&&
-        g.exAmmo.accounts[hidAmmo].total[3]+g.exAmmo.accounts[cidAmmo].total[3]==2);
-    supply.id=5;supply.weapon=10+(g.exAmmo.accounts[cidAmmo].special-10+1)%SIGNATURE_COUNT;supply.amount=1;
+        g.weapons[W_M24].mag+g.weapons[W_M24].reserve+c.weapons[W_M24].mag+c.weapons[W_M24].reserve==2&&
+        g.exAmmo.accounts[hidAmmo].total[W_M24]+g.exAmmo.accounts[cidAmmo].total[W_M24]==2);
+    supply.id=5;supply.weapon=W_SPECTRE+(g.exAmmo.accounts[cidAmmo].special-W_SPECTRE+1)%SIGNATURE_COUNT;supply.amount=1;
     g.exAmmo.supplies.push_back(supply);g.exAmmo.used=5;g.exAmmo.syncT=0;g.keys['E']=c.keys['E']=true;
     for(int i=0;i<35;i++)tick();g.keys['E']=c.keys['E']=false;
     const ExSupply* foreignSupply=remoteSupply(5);
@@ -594,7 +594,7 @@ int runExtractionNetTests(Game& g) {
     g.extractionStart();c.exReceived=false;g.keys['E']=c.keys['E']=false;g.player.pos={0,0,25};c.player.pos={1,0,25};g.state=c.state=ST_PLAY;g.player.health=c.player.health=100;
     for(int i=0;i<30;i++)tick();
     g.net.setTestImpairment(.12f,.06f,145);c.net.setTestImpairment(.12f,.06f,146);
-    c.weapons[0].mag=3;c.weapons[0].reserve=5;
+    c.weapons[W_M4].mag=3;c.weapons[W_M4].reserve=5;
     // These are isolated rescue tests. Natural deployment immunity is exercised
     // above through both complete game loops, rather than bypassed there.
     g.exLife.slots[c.net.myId()].shield=0;
@@ -603,15 +603,15 @@ int runExtractionNetTests(Game& g) {
     g.player.pos=c.player.pos+Vec3(.8f,0,0);g.keys['F']=true;
     for(int i=0;i<140;i++){g.updateRevive(.05f);tick();}
     check("existing teammate revive restores the remote operator",c.player.health>0&&c.state==ST_PLAY);
-    check("co-op revive preserves scarce ammunition",c.weapons[0].mag==3&&c.weapons[0].reserve==5);
+    check("co-op revive preserves scarce ammunition",c.weapons[W_M4].mag==3&&c.weapons[W_M4].reserve==5);
     g.keys['F']=false;g.enemies.clear();g.exHazards.clear();g.exSpawnT=999;g.exBudget=0;
     c.clearGameplayInput();const Vec3 recoveredAt=c.player.pos;
     c.inputKey(g_set.key[ACT_FORWARD],true,false);
     for(int frame=0;frame<45;frame++)playTick();
     c.inputKey(g_set.key[ACT_FORWARD],false,false);c.pressed[g_set.key[ACT_FORWARD]]=false;
     check("a remotely revived operator moves again through the complete game loop",c.state==ST_PLAY&&c.exLife.slots[cid].recovery==0&&c.player.rootT==0&&length(c.player.pos-recoveredAt)>.4f);
-    c.curWeapon=0;c.weapons[0].switchTimer=c.weapons[0].cooldown=0;c.player.sprinting=false;const int recoveredRounds=c.weapons[0].mag;
-    c.tryFire();check("a remotely revived operator can shoot after recovery",recoveredRounds>0&&c.weapons[0].mag==recoveredRounds-1);
+    c.curWeapon=W_M4;c.weapons[W_M4].switchTimer=c.weapons[W_M4].cooldown=0;c.player.sprinting=false;const int recoveredRounds=c.weapons[W_M4].mag;
+    c.tryFire();check("a remotely revived operator can shoot after recovery",recoveredRounds>0&&c.weapons[W_M4].mag==recoveredRounds-1);
     float revivedHp=c.player.health;
     c.net.sendModeInput("MI D "+std::to_string(g.ex.epoch)+" 1 999999 1000");for(int i=0;i<15;i++)tick();
     check("stale damage from an earlier life cannot re-down a revived client",c.player.health==revivedHp&&g.exLife.slots[cid].status==XL_ACTIVE);
@@ -676,13 +676,13 @@ int runExtractionNetTests(Game& g) {
     restart();
     g.exLife.slots[cid].health=57;g.exLife.slots[cid].shield=0;g.exLife.slots[cid].quiet=0;g.exLife.slots[cid].kits=1;g.exLife.dirty=true;
     for(int i=0;i<10;i++)tick();
-    c.weapons[0].mag=3;c.weapons[0].reserve=5;
+    c.weapons[W_M4].mag=3;c.weapons[W_M4].reserve=5;
     const int reconnectEpoch=g.ex.epoch,reconnectLife=g.exLife.slots[cid].life;
     auto* reconnectBody=g.net.findById(cid);reconnectBody->disconnected=true;reconnectBody->lastHeard-=3.f;
     check("Extraction transport can reconnect in place without a fresh deployment",c.net.reconnectTransport());c.net.m_reconnectNext=0;
     for(int i=0;i<80;i++)tick();
     check("short grace keeps Extraction identity campaign and carried equipment",c.net.status()==NET_READY&&c.net.myId()==cid&&g.ex.epoch==reconnectEpoch&&c.ex.epoch==reconnectEpoch&&g.exLife.slots[cid].life==reconnectLife&&
-        g.exLife.slots[cid].status==XL_ACTIVE&&c.state==ST_PLAY&&c.player.health==57&&c.weapons[0].mag==3&&c.weapons[0].reserve==5&&c.exLife.slots[cid].kits==1);
+        g.exLife.slots[cid].status==XL_ACTIVE&&c.state==ST_PLAY&&c.player.health==57&&c.weapons[W_M4].mag==3&&c.weapons[W_M4].reserve==5&&c.exLife.slots[cid].kits==1);
     g.extractionLifeDamage(cid,1000,c.player.pos);for(int i=0;i<10;i++)tick();
     g.keys['F']=false;c.net.leave();for(int i=0;i<30;i++){g.net.update(0);g.extractionUpdate(.05f);Sleep(2);}
     check("downed disconnect updates participant count and clears revive markers",g.ex.participants==1&&!g.exLife.slots[cid].present&&!g.revive[cid].downed);
@@ -690,7 +690,7 @@ int runExtractionNetTests(Game& g) {
     c.net.beginJoin(port,"127.0.0.1","EX_REJOIN");pump(700);c.exReceived=false;c.ex.epoch=0;
     for(int i=0;i<30;i++)tick();
     check("rejoining a used slot cannot bypass permanent elimination",c.exReceived&&c.ex.stage==4&&c.ex.epoch==g.ex.epoch&&c.exLife.slots[c.net.myId()].status==XL_ELIMINATED);
-    check("late join preserves claimed cache state without duplicate reward",c.ex.lootMask==1&&c.exLootSeen==1&&c.weapons[0].reserve==EX_AMMO[0].reserve);
+    check("late join preserves claimed cache state without duplicate reward",c.ex.lootMask==1&&c.exLootSeen==1&&c.weapons[W_M4].reserve==EX_AMMO[W_M4].reserve);
     g.ex.stage=8;g.ex.timer=.1f;g.ex.hold=0;g.player.pos={0,0,-290};c.player.pos=g.player.pos;
     for(int i=0;i<25;i++)tick();
     check("missed flight failure reaches both peers",g.ex.result==2&&g.ex.reason==2&&c.ex.result==2&&c.ex.reason==2);
