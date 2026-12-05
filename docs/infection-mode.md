@@ -1,6 +1,6 @@
 # Infection
 
-Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 68). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
+Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 71). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
 
 ## Round rules
 
@@ -18,7 +18,7 @@ Other infected respawn after two seconds. Patient Zero's opening health multipli
 
 ## Choose your infected
 
-Open **Settings → Gameplay → Choose your infected**, or the same button in Infection multiplayer setup. The four cards contain images rendered from the actual textured Extraction meshes, class descriptions, and statistics. Use arrows, 1–4, or click a card, then confirm. The preference is saved and applied to the next infected spawn; it cannot heal or swap a living character. **C no longer changes forms.**
+Open **Settings → Gameplay → Choose your infected**, or the same button in Infection multiplayer setup. The six cards contain images rendered from the actual textured Extraction meshes, class descriptions, and statistics. Use arrows, 1–6, or click a card, then confirm. The preference is saved and applied to the next infected spawn; it cannot heal or swap a living character. **C no longer changes forms.**
 
 | Form | Standard HP | Role |
 | --- | ---: | --- |
@@ -26,12 +26,16 @@ Open **Settings → Gameplay → Choose your infected**, or the same button in I
 | Bileweaver | 125 | G throws glowing poison after a 0.22-second wind-up; four-second recharge. |
 | Ironhide | 450 | Slow, durable melee threat; claw damage 700. |
 | Screamer | 140 | G uses one scream per life, revealing humans to all infected for three seconds. |
+| Harpy | 125 | Space launches a high, steerable leap; endless running and an aerial claw landing. |
+| Teleporter | 135 | G teleports behind the nearest human within 15 m, once per life. |
 
-Tap fire to claw or hold for a lunge. Existing cover, range, cooldown, and poison collision checks still apply. Runner and Ironhide retain their rally howl on G. Bileweaver and Screamer use G for their class abilities instead. Right click listens for all forms; it never launches poison. The covered-entrance choice remains on 1/2 during respawn.
+Tap fire to claw or hold for a lunge. Existing cover, range, cooldown, and poison collision checks still apply. Runner and Ironhide retain their rally howl on G. Bileweaver, Screamer and Teleporter use G for their class abilities instead. Right click listens for all forms; it never launches poison. The covered-entrance choice remains on 1/2 during respawn.
 
 Screamer has long volumetric hair and a torn gown on the existing licensed Siren rig, including a full scream pose. Her scream plays globally on the voice bus, respecting audio settings. It interrupts the positional zombie vocal channel and holds other growls until the reveal ends. Humans receive an exposure warning; living infected receive live human markers through cover and a temporary north-up radar. Markers disappear on conversion, death or expiry. The host validates class, life, spawn protection and remaining charge. Reliable snapshots carry a monotonic audio cue; duplicate packets cannot repeat it. Charges return on respawn, while the cue history prevents delayed packets from replaying an old scream.
 
 Poison retains its swept host collision, damage and four-second cooldown. Its glowing core, moving trail, bubbling pool and at most two nearby visible lights provide readable feedback without adding network particles.
+
+Teleporter uses the existing textured Extraction Choir mesh with a violet tint and its existing movement, claw, hit and death poses. G chooses the nearest living human within 15 metres and searches for a clear landing behind their current facing, starting 3.8 metres away. Walls, low ceilings, occupied positions, deep water and kill volumes reject unsafe destinations without spending the charge. Teleporting deals no damage. The zombie must recover for 1.2 seconds and move into ordinary claw range before striking. Purple smoke surrounds the victim and arrival point, accompanied by a pitched horror recording, positional sting and a **BEHIND YOU** warning. The host owns destination selection; owner acknowledgement prevents delayed movement packets from restoring the old body. Death and respawn restore one charge; a new round clears the cue history.
 
 ## Human equipment
 
@@ -40,21 +44,22 @@ Humans have their compatible primary and sidearm, with **unlimited reserve ammun
 **Y** selects between exactly two mode-specific gadgets. **G** (or the rebound grenade-use key) deploys the selected gadget, and **L** (or the rebound throwing-knife key) throws a flare whichever gadget is selected. A counter at the bottom right shows the flares left. Throwing knives are unavailable in this mode.
 
 - **Flare ×3 per round:** a visible, collision-checked throw. Each flare independently illuminates nearby surfaces for fifteen seconds after landing. Ignition audio is positional. At most three nearby flare lights are submitted per view.
-- **Last Light ×1 per round:** three seconds of green, grainy, flickering emergency night vision with a short countdown. Limited visibility, no thermal silhouettes, and no sight through walls. Expiry, death, conversion, or round completion disables it.
+- **Last Light, rechargeable:** three seconds of green, grainy, flickering emergency night vision. It recharges 55 seconds after activation (three seconds active, then 52 seconds charging). The gadget HUD shows READY, ACTIVE or CHARGING, the remaining seconds and a segmented filling charge bar. Limited visibility, no thermal silhouettes, and no sight through walls. Expiry, death, conversion, or round completion disables the active view.
 
-Charges belong to the round, not the spawn/loadout. The host validates the epoch, life, team, remaining uses, and request sequence; retries and duplicate packets cannot create additional uses. All charges reset at the next round. Normal drones, aircraft, grenades, distraction bottles, and unlimited thermal are unavailable in this mode.
+Flare counts and the night-vision recharge deadline belong to the round, not the spawn/loadout. The host validates the epoch, life, team, charge or cooldown, and request sequence; retries and duplicate packets cannot create extra uses or extend the active view. Both reset at the next round. Normal drones, aircraft, grenades, distraction bottles, and unlimited thermal are unavailable in this mode.
 
 **F** toggles the existing close-range flashlight. **E** operates sector breakers and shutters. **V** sends the existing sector radio cue. Health caches, alarm cans, blood trails, surface footsteps, arena events, and infected listening remain available. Ammo transfers and caches cannot exceed the normal reserve capacity; unlimited reserves make scavenging optional. Random events finish before the final 25 seconds.
 
 ## Validation entry points
 
+- `--infection-teleporter-test`: three real loopback UDP peers, rear placement, range and obstruction checks, melee recovery, charge resets, packet impairment, smoke/audio, snapshot size and night-vision recharge.
 - `--infection-screamer-test`: class/input routing, per-life charges, reveal privacy/expiry, snapshot validation, animated mesh and offline recorded-sound playback.
 - `--infection-loadout-test`: settings, controls, class tuning, consumption limits, collision, vision expiry, reloads, and per-round resets.
 - `--infection-test`: two-to-eight-player respawn limits, both outcomes, disconnections, routes, and snapshot validation.
 - `--infection-expansion-test`: classes, poison damage, added maps, and packet fragmentation.
 - `--infection-expansion-nettest`: four real loopback UDP peers, packet loss/duplication, class selection, three flares, one vision use, Screamer selection/respawns/G activation/audio cue deduplication/team reveal, damage, and maximum-size fragmented snapshots.
 - `--pvp-nettest`: existing multiplayer lifecycle, Infection conversion, tactics, map rematch, the host respawn choice, and exhausted-horde victory.
-- `tools/capture-infection.ps1`: actual-renderer views `picker`, `nightvision`, `flares`, `survivor`, `infected`, `attack`, `scream`, and `poison`. These scripted visual fixtures are not multiplayer tests.
+- `tools/capture-infection.ps1`: actual-renderer views `picker`, `nightvision`, `flares`, `survivor`, `infected`, `attack`, `scream`, `poison`, `flight`, `teleport`, and `recharge`. These scripted visual fixtures are not multiplayer tests.
 
 [Creature credits](extraction-mode.md#imported-creature-characters) and [soundtrack credits](../assets/infection/audio/CREDITS.md).
 
@@ -127,3 +132,25 @@ field-audio path and verifies that the new positional growl channel cannot
 mask the scream. The protocol, class preference, per-life charges, poison,
 host respawn setting, round outcomes and existing PvP lifecycle checks pass
 with the merged state.
+
+
+## Teleporter and rechargeable night vision validation
+
+Built in isolated `build_melee_review` with `build.ps1 -Out build_melee_review -MaxJobs 4 -SkipOptionalMaps` (443 C++ files). All ten targeted native suites exited successfully:
+
+| Native suite | Passing checks |
+| --- | ---: |
+| infection-teleporter-test | 39 |
+| infection-loadout-test | 31 |
+| infection-screamer-test | 30 |
+| infection-harpy-test | 25 |
+| melee-regression-test | 28 |
+| infection-test | 165 |
+| infection-expansion-test | 37 |
+| infection-expansion-nettest | 27 |
+| pvp-nettest | 171 |
+| nettest | 80 |
+
+The new Teleporter suite uses a host and two clients over real loopback UDP. It checks the actual G input, destination and health agreement, no automatic damage, recovery, moving closer for animated melee, range boundaries, jumping targets, walls, ceilings, hazards, charge restoration on respawn and new rounds, plus 15% packet loss and 25% duplication. An eight-player state with teleport history and all flares fits the packet budget and reassembles out of order. Night vision tests verify the three-second duration, 55-second reuse boundary, duplicate rejection and replicated deadlines. Offline audio rendering verifies that the packaged horror cue is audible without clipping.
+
+After smoothing the shared smoke sprite edges and varying teleport smoke rotation, the final build and all 39 Teleporter checks passed again. The actual OpenGL renderer was captured at 1280x720 and inspected for the six-card picker, purple smoke and rear warning, and the recharge countdown and filling bar. These are scripted renderer fixtures; multiplayer testing used peers on this PC, not separate physical PCs. All LAN participants need protocol 71 builds.
