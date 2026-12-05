@@ -1819,6 +1819,7 @@ private:
     bool katanaPowerAttack();
     void updateKatanaDash(float dt);
     bool katanaCover(int shooter,int target);
+    bool meleePlayerContact(int shooter,int target,float yaw,float pitch,bool checkArc=true);
     PlayerHit rayPlayer(const Vec3& ro, const Vec3& rd, float maxT) const;
     bool rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int& idxOut, float& multOut) const;
     bool lineOfSight(const Vec3& a, const Vec3& b) const;

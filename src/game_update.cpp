@@ -1,4 +1,5 @@
 #include "game.h"
+#include "melee_contact.h"
 #include "hunt_props.h"
 #include "models.h"
 #include "armory_game.h"
@@ -2000,7 +2001,7 @@ void Game::meleeStrike() {
     const float baseDmg = katana ? 85.0f : 55.0f;
     const float halfCos = std::cos(deg2rad(infectionInfected(pvpLocalId()) ? 44.f : stage == 2 ? 65.f : 55.f));
 
-    float dogHit;if(katana&&evoDogsShot(ro,f,reach,4,++sentryRuntime.request,0,dogHit)){katanaChain=0;return;}
+    float dogHit;if(katana&&evoDogsShot(ro,f,reach,W_KATANA,++sentryRuntime.request,0,dogHit)){katanaChain=0;return;}
     struct Hit { int idx; float dist; };
     Hit hits[4];
     float emplacementDistance=0;
@@ -2026,14 +2027,16 @@ void Game::meleeStrike() {
         int peer = -1; float pd = reach;
         for (auto& np : net.players()) {
             if (np.local || !np.alive || (!net.ffa()&&np.team == net.myTeam())) continue;
-            Vec3 pp(np.rx, np.ry + (gunshipOperator(np.id)?.65f:1.05f), np.rz), to = pp - ro;
-            float d = length(to);
-            if (d >= pd || dot(to / std::max(d, 0.001f), f) <= halfCos) continue;
-            if (!canMelee(feet, 1.0f, pp, reach + 0.6f)) continue;
+            Vec3 contact;
+            const float height=gunshipOperator(np.id)?1.1f:(np.presentation.flags&WP_CROUCH)?1.25f:1.8f;
+            if (!meleeCapsuleContact(ro,f,{np.rx,np.ry,np.rz},height,reach,halfCos,contact)) continue;
+            const Vec3 delta=contact-ro;const float d=length(delta);float wall;Vec3 normal;
+            if (d >= pd || (d>.01f && rayBallistic(ro,delta/d,std::max(0.f,d-.04f),wall,normal))) continue;
             pd = d; peer = np.id;
         }
         if (peer >= 0 && (nHits == 0 || pd < hits[0].dist)&&(!emplacement||pd<emplacementDistance)) {
-            net.hitPlayer(peer, baseDmg * dmgMul, false, false, katana?4:-2);
+            netPushLocal(); // Include current aim/life at contact, including ordinary (non-lunge) claws.
+            net.hitPlayer(peer, baseDmg * dmgMul, false, false, katana?W_KATANA:-2);
             audio.play(SND_KNIFE, 0.65f, 0.0f, 1.0f);
             if(!pvpOn()){hitmarker = 0.22f; hitmarkerHead = false;}
             if (katana) { katanaChain = (stage + 1) % 3; katanaChainT = 0.75f; }
@@ -2055,7 +2058,7 @@ void Game::meleeStrike() {
             float dmg = baseDmg * dmgMul * fall;
             const bool big = e.zKind == ZK_BRUTE || e.zKind == ZK_TANK || e.zKind == ZK_HOST || (e.type == ET_BOSS && !e.zombie);
             if (katana && big) dmg *= 1.5f;                       // the blade is the answer to the big ones
-            damageEnemy(e, dmg * powerupDamageMul() * (katana ? upgDamageMul(4) : 1.0f), false, e.pos + Vec3(0, 1.2f, 0), true, katana?4:-2);
+            damageEnemy(e, dmg * powerupDamageMul() * (katana ? upgDamageMul(W_KATANA) : 1.0f), false, e.pos + Vec3(0, 1.2f, 0), true, katana?W_KATANA:-2);
             if (katana && stage == 2 && e.alive) {
                 e.hurtT = std::max(e.hurtT, 0.35f);               // finisher stagger
                 if (e.zKind == ZK_TANK && e.atkKind == 2) { e.atkKind = 3; e.atkT = 1.1f; e.tele = 0; }   // stop the charge

@@ -19,7 +19,7 @@ int runKatanaNetTests(Game&) {
         net.m_players.clear();net.m_peers.clear();net.m_cleave.clear();net.m_hist.clear();applied.clear();cover=true;
         for(int id=1;id<=5;id++) {
             NetPlayer player;player.id=id;player.team=id==2||id==4?0:1;player.local=id==1;
-            player.pvpLife=id==2?3:5;player.alive=true;player.health=100;player.weapon=id==2?4:0;
+            player.pvpLife=id==2?3:5;player.alive=true;player.health=100;player.weapon=id==2?W_KATANA:W_M4;
             player.addr.sin_family=AF_INET;player.addr.sin_addr.s_addr=htonl(INADDR_LOOPBACK);player.addr.sin_port=htons((u_short)(30000+id));
             player.x=id==1?2.f:id==3?-2.f:0.f;player.z=id==2?0.f:-1.5f;
             net.m_players.push_back(player);
@@ -30,7 +30,7 @@ int runKatanaNetTests(Game&) {
     };
     armory::WeaponConfig katana;katana.weapon=W_KATANA;const auto token=netArmoryEncode(katana);
     auto report=[&](int victim,float now,bool cleave=true,int sourceLife=3,int targetLife=5,float damage=220,int head=0,bool spoof=false) {
-        char line[160];snprintf(line,sizeof line,"HP 2 %d %.1f %d 9 %d %d %d 4 %s",victim,damage,head,sourceLife,targetLife,cleave?1:0,token.c_str());
+        char line[160];snprintf(line,sizeof line,"HP 2 %d %.1f %d 9 %d %d %d %d %s",victim,damage,head,sourceLife,targetLife,cleave?1:0,W_KATANA,token.c_str());
         sockaddr_in sender=net.find(2)->addr;if(spoof)sender.sin_port=htons(31000);
         net.handle(line,sender,now);
     };
@@ -78,10 +78,10 @@ int runKatanaNetTests(Game&) {
     reset();net.find(1)->x=0;net.find(1)->z=-5;report(1,100,false,3,5,85);
     check("ordinary katana retains its shorter melee reach",applied.empty());
     reset();net.evHitBots.clear();sockaddr_in owner=net.find(2)->addr;
-    net.handle(("HB 2 77 220 0 1 4 9 3 "+token).c_str(),owner,100);net.handle(("HB 2 78 85 0 0 4 9 3 "+token).c_str(),owner,100);
+    net.handle(("HB 2 77 220 0 1 "+std::to_string(W_KATANA)+" 9 3 "+token).c_str(),owner,100);net.handle(("HB 2 78 85 0 0 "+std::to_string(W_KATANA)+" 9 3 "+token).c_str(),owner,100);
     check("bot hit transport retains explicit weapon, life and cleave flags",net.evHitBots.size()==2&&net.evHitBots[0].cleave&&!net.evHitBots[1].cleave&&net.evHitBots[0].weapon==W_KATANA&&net.evHitBots[0].life==3&&net.evHitBots[0].epoch==9);
-    net.evHitBots.clear();net.handle(("HB 2 77 221 0 1 4 9 3 "+token).c_str(),owner,100);net.handle(("HB 2 77 220 1 1 4 9 3 "+token).c_str(),owner,100);
-    sockaddr_in stranger=owner;stranger.sin_port=htons(32000);net.handle(("HB 2 77 220 0 1 4 9 3 "+token).c_str(),stranger,100);
+    net.evHitBots.clear();net.handle(("HB 2 77 221 0 1 "+std::to_string(W_KATANA)+" 9 3 "+token).c_str(),owner,100);net.handle(("HB 2 77 220 1 1 "+std::to_string(W_KATANA)+" 9 3 "+token).c_str(),owner,100);
+    sockaddr_in stranger=owner;stranger.sin_port=htons(32000);net.handle(("HB 2 77 220 0 1 "+std::to_string(W_KATANA)+" 9 3 "+token).c_str(),stranger,100);
     check("bot cleave rejects excess damage, headshot flags and foreign senders",net.evHitBots.empty());
     reset();bool negativeTarget=false;net.meleeCover=[&](int,int target){negativeTarget|=target<0;return true;};
     bool first=net.katanaBotAccept(2,77,{2,0,-1.5f},220),duplicate=net.katanaBotAccept(2,77,{2,0,-1.5f},220);

@@ -475,7 +475,9 @@ int runPvpNetTests(Game&) {
                     !victim->infectionTransfer.request && victim->weapons[weapon].reserve==weaponMaxReserve(victim->weapons[weapon],weapon) &&
                     teammate->weapons[weapon].reserve==weaponMaxReserve(teammate->weapons[weapon],weapon));
                 victim->pressed['V']=true;
-                infectionStep(.02f,18);
+                infectionStep(.02f,1);
+                victim->pressed['V']=false; // A tap is one edge, not eighteen separate knife/radio presses.
+                infectionStep(.02f,17);
                 check("sector radio reaches Survivors while the Horde receives no marker",
                     teammate->infectionRadioUntil>teammate->pvpm.t && hunter->infectionRadioSite<0);
                 teammate->player.pos={6,0,31.5f};
@@ -551,8 +553,11 @@ int runPvpNetTests(Game&) {
             infectionStep(.02f, 24);
             check("a Survivor flashlight is relayed to the Infected client", hunter->net.findById(victimId) &&
                   (hunter->net.findById(victimId)->presentation.flags & WP_FLASHLIGHT));
+            logLine("[pvpnettest] before claw hunter=%d hp=%.1f victim=%d hp=%.1f conversion=%d",zero,hunter->player.health,victimId,victim->player.health,h.pvpm.infection.conversion);
             hunter->mousePressed[0] = true;
-            infectionStep(.02f, 11);
+            infectionStep(.02f, 1);
+            hunter->mousePressed[0] = false;
+            infectionStep(.02f, 10);
             const auto* warning = victim->net.findById(zero);
             check("claw wind-up reaches the Survivor before any damage is applied", warning &&
                   (warning->presentation.flags & WP_MELEE) && h.pvpm.infection.conversion == 0 && victim->state == ST_PLAY);

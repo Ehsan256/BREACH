@@ -63,7 +63,8 @@ extern int runGraphicsTests();
 extern int runEvolutionReplayTests(Game&);
 extern int runClassicAkAssetTests();
 extern int runOperatorHandsAssetTests();
-static const int NSUITES = 71;
+extern int runMeleeRegressionTests(Game&);
+static const int NSUITES = 72;
 int Game::runAllTests() {
     struct Suite { const char* name; int rc; int pass, fail; };
     Suite s[NSUITES] = { {"coltest", 0, 0, 0}, {"reloadtest", 0, 0, 0}, {"zombietest", 0, 0, 0}, {"settingstest", 0, 0, 0}, {"stairtest", 0, 0, 0}, {"traveltest", 0, 0, 0}, {"pvptest", 0, 0, 0}, {"hudtest", 0, 0, 0}, {"upgradetest", 0, 0, 0}, {"lobbytest", 0, 0, 0}, {"padtest", 0, 0, 0}, {"tutorialtest", 0, 0, 0}, {"bottest", 0, 0, 0}, {"modetest", 0, 0, 0}, {"progtest", 0, 0, 0}, {"extractiontest", 0, 0, 0}, {"polishtest", 0, 0, 0}, {"experiencetest", 0, 0, 0}, {"ww2", 0, 0, 0}, {"airsupport", 0, 0, 0}, {"gunship", 0, 0, 0}, {"armory", 0, 0, 0}, {"menutest", 0, 0, 0}, {"antiair", 0, 0, 0} };
@@ -90,6 +91,7 @@ int Game::runAllTests() {
     s[63]={"knockout",0,0,0};s[64]={"knockoutcombat",0,0,0};s[65]={"knockoutintegration",0,0,0};
     s[66]={"christmas",0,0,0};s[67]={"christmasgame",0,0,0};s[68]={"christmasworld",0,0,0};s[69]={"christmasaudio",0,0,0};
     s[70]={"christmasstructure",0,0,0};
+    s[71]={"melee-regression",0,0,0};
     // --list-suites logs every suite name; --suites a,b,c runs only those (run-tests.ps1 starts one process per
     // suite in parallel). Pass/fail rules are unchanged; an unknown name is an error, never a silent skip.
     const char* cl = GetCommandLineA();
@@ -184,6 +186,7 @@ int Game::runAllTests() {
             case 68: s[i].rc=runChristmasWorldTests(*this);break;
             case 69: s[i].rc=runChristmasAudioTests();break;
             case 70: s[i].rc=runChristmasStructureTests(*this);break;
+            case 71: s[i].rc=runMeleeRegressionTests(*this);break;
             case 62: s[i].rc=runGraphicsTests();break;
             case 39: s[i].rc=runPlayerRecoveryTests(*this);break;
             case 24: s[i].rc=runWoodenPalaceTests(*this);break;
