@@ -65,11 +65,15 @@ void infectionNativeProbe(Game& g,float){
         g.pvpm.infection.spit.clear();InfectionSpit shot;shot.id=1;shot.owner=3;shot.life=g.pvpm.find(3)->life;shot.pos=origin+Vec3(-.9f,1.45f,-2);shot.velocity={0,0,18};shot.born=g.pvpm.t-.4f;g.pvpm.infection.spit.push_back(shot);
         shot.id=2;shot.pos=origin+Vec3(1,.06f,-3);shot.impact=g.pvpm.t-.8f;g.pvpm.infection.spit.push_back(shot);
     }
-    if(view=="harpy"||view=="teleporter-face"||view=="teleporter-side"||view=="teleporter-back") {
-        const int selected=view=="harpy"?6:7;g.flashOn=true;
-        for(auto& p:g.pvpm.pl)if(p.id>1){p.pos=origin+Vec3(0,0,p.id==selected?(selected==6?-3.f:-1.7f):30.f);auto* peer=g.net.findById(p.id);peer->x=peer->rx=p.pos.x;peer->y=peer->ry=p.pos.y;peer->z=peer->rz=p.pos.z;}
-        if(view=="teleporter-side"){auto* peer=g.net.findById(7);peer->yaw=peer->rYaw=PI*.65f;}
-        if(view=="teleporter-back"){auto* peer=g.net.findById(7);peer->yaw=peer->rYaw=0;}
+    if(view=="harpy"||view=="harpy-face"||view=="harpy-side"||view=="harpy-back"||view=="knightmare-face"||view=="teleporter-face"||view=="teleporter-side"||view=="teleporter-back") {
+        const int selected=view=="knightmare-face"?8:view.substr(0,5)=="harpy"?6:7;g.flashOn=true;
+        for(auto& p:g.pvpm.pl)if(p.id>1){p.pos=origin+Vec3(0,0,p.id==selected?(view=="harpy"?-3.f:-1.7f):30.f);auto* peer=g.net.findById(p.id);peer->x=peer->rx=p.pos.x;peer->y=peer->ry=p.pos.y;peer->z=peer->rz=p.pos.z;}
+        if(view=="teleporter-side"||view=="harpy-side"){auto* peer=g.net.findById(selected);peer->yaw=peer->rYaw=PI*.65f;}
+        if(view=="teleporter-back"||view=="harpy-back"){auto* peer=g.net.findById(selected);peer->yaw=peer->rYaw=0;}
+    }
+    if(view=="proportions") {
+        g.flashOn=true;
+        for(auto& p:g.pvpm.pl)if(p.id>1){p.pos=p.id>=6?origin+Vec3((p.id-7)*1.05f,0,-3):origin+Vec3(0,0,30);auto* peer=g.net.findById(p.id);peer->x=peer->rx=p.pos.x;peer->y=peer->ry=p.pos.y;peer->z=peer->rz=p.pos.z;}
     }
     if(view=="knightmare-50"||view=="knightmare-55"||view=="knightmare-50-back") {
         // Unobstructed elevated lane isolates the actual shader/culling range.

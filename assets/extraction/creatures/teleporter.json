@@ -1,13 +1,13 @@
 {
   "source": "thin.bwm",
-  "source_author": "Rosswet Mobile",
-  "license": "CC-BY-3.0",
+  "source_author": "Rosswet Mobile; MakeHuman CC0 anatomy",
+  "license": "CC-BY-3.0 body; CC0 head anatomy",
   "source_sha256": "f3db9d29c7d34e29244cd8c06b3488356654e96fc4e314a2b7a9219d9b2b4896",
   "file": "teleporter.bwm",
-  "sha256": "2e5a3954510d00fbe3a82d4352928b26e0e15b18b4f88800636678cc6d6bc988",
-  "vertices": 5807,
-  "triangles": 10574,
+  "sha256": "e7ccc8e07fef7e24e0a8ecf50f77d39ec787df33e88068432ef49d1878982d55",
+  "vertices": 6019,
+  "triangles": 10485,
   "clips": 11,
-  "bytes": 22124396,
-  "changes": "Original head triangles removed; sculpted replacement skull, sockets, nose, lips, jaw and ears with projected original facial texture; hooked shoulder growths."
+  "bytes": 22926384,
+  "changes": "Blender-authored proportional anatomical head with original facial texture; original oversized head replaced; hooked shoulder growths."
 }
