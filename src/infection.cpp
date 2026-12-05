@@ -14,7 +14,8 @@ const InfectionClassDef& infectionClassDef(int kind) {
         {"BILEWEAVER",125,1.05f,45,1.f,.36f,.58f,XC_SPITTER},
         {"IRONHIDE",450,.72f,700,1.35f,.55f,.82f,XC_BRUTE},
         {"SCREAMER",140,1.12f,85,.95f,.38f,.64f,XC_SIREN},
-        {"HARPY",125,1.16f,90,.90f,.28f,.56f,XC_HUNTER}
+        {"HARPY",125,1.16f,90,.90f,.28f,.56f,XC_HUNTER},
+        {"TELEPORTER",135,1.08f,85,.95f,.36f,.60f,XC_CHOIR}
     };
     return forms[clampInt(kind,0,INFECTION_CLASS_COUNT-1)];
 }
@@ -428,7 +429,7 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
 void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
     const auto& state = snapshot.infection;
     const auto deciseconds = [](float time) { return (int)std::lround(time * 10); };
-    out << " IF 9 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
+    out << " IF 10 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
         << ' ' << state.conversion << ' ' << state.convertedId << ' ' << state.event << ' ' << state.eventSerial
         << ' ' << state.supplySite << ' ' << deciseconds(state.elapsed) << ' ' << deciseconds(state.eventUntil)
         << ' ' << deciseconds(state.revealUntil) << ' ' << (int)state.reveal.x << ' ' << (int)state.reveal.z
@@ -443,6 +444,11 @@ void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
         out << ' ' << deciseconds(stats.survived) << ' ' << deciseconds(stats.infectedTime)
             << ' ' << stats.infections << ' ' << stats.supplies << ' ' << flags << ' ' << player.damage << ' ' << stats.ammoGrants;
         out << ' ' << (stats.kind+8*stats.selected) << ' ' << deciseconds(stats.nextSpit) << ' ' << deciseconds(stats.spitAt) << ' ' << deciseconds(stats.bottleAt) << ' ' << stats.screamUsed << ' ' << stats.screamSerial << ' ' << deciseconds(stats.screamAt);
+        out << ' ' << stats.teleportUsed << ' ' << stats.teleportSerial;
+        if(stats.teleportSerial>0) {
+            out << ' ' << stats.teleportLife << ' ' << stats.teleportTarget << ' ' << deciseconds(stats.teleportAt) << ' ' << std::lround(stats.teleportYaw*1000);
+            for(const auto& v:{stats.teleportPos,stats.teleportWarn})out << ' ' << std::lround(v.x*100) << ' ' << std::lround(v.y*100) << ' ' << std::lround(v.z*100);
+        }
         if (stats.bottleAt > 0)
             out << ' ' << std::lround(stats.bottlePos.x*10) << ' ' << std::lround(stats.bottlePos.y*10)
                 << ' ' << std::lround(stats.bottlePos.z*10);
@@ -473,7 +479,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
              >> state.conversion >> state.convertedId >> state.event >> state.eventSerial >> state.supplySite
              >> elapsed >> eventUntil >> revealUntil >> x >> z >> firstConversion >> lastSurvivorAt
              >> nextReveal >> state.breakerSite >> breakerUntil >> breakerReady
-             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset) || tag != "IF" || version != 9) return false;
+             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset) || tag != "IF" || version != 10) return false;
     const auto validId = [](int id) { return id == -1 || (id > 0 && id <= 1000000); };
     if (snapshot.pl.size() > 8 || !snapshot.pts.empty() || snapshot.winnerPlayer != -1 ||
         state.phase < INFECTION_WAITING || state.phase > INFECTION_FINISHED ||
@@ -519,6 +525,17 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
             bottle < 0 || bottle/10.f > snapshot.t+1) return false;
         stats.screamAt=screamAt*.1f;
         stats.kind=forms&7;stats.selected=forms>>3;stats.nextSpit=nextSpit*.1f;stats.spitAt=spitAt*.1f;
+        if(!(in>>stats.teleportUsed>>stats.teleportSerial)||stats.teleportUsed<0||stats.teleportUsed>1||stats.teleportSerial<0||stats.teleportSerial>100000||(stats.teleportUsed&&!stats.teleportSerial))return false;
+        if(stats.teleportSerial>0) {
+            int at,yaw;
+            if(!(in>>stats.teleportLife>>stats.teleportTarget>>at>>yaw)||stats.teleportLife<1||stats.teleportLife>player.life||
+               stats.teleportTarget<1||stats.teleportTarget>1000000||at<0||at>int((snapshot.t+.1f)*10)||std::abs(yaw)>3142)return false;
+            stats.teleportAt=at*.1f;stats.teleportYaw=yaw*.001f;
+            for(auto* v:{&stats.teleportPos,&stats.teleportWarn}) {
+                int x,y,z;if(!(in>>x>>y>>z)||std::abs(x)>200000||std::abs(y)>200000||std::abs(z)>200000)return false;
+                *v={x*.01f,y*.01f,z*.01f};
+            }
+        }
         if (bottle > 0) {
             int bx, by, bz;
             if (!(in >> bx >> by >> bz) || bx < -20000 || bx > 20000 || by < -20000 || by > 20000 || bz < -20000 || bz > 20000) return false;

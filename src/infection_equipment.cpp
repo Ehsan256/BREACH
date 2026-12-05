@@ -22,7 +22,7 @@ bool Game::infectionUseGear(int id,int life,char action,int request) {
     pvpSyncT=0;
     if(pvpm.t<gear.gearReady)return false;
     if(action=='N') {
-        if(gear.visionUsed)return false;
+        if(infectionVisionCooldown(gear,pvpm.t)>0)return false;
         gear.visionUsed=1;gear.visionUntil=pvpm.t+INFECTION_VISION_SECONDS;
     } else {
         if(gear.flaresUsed>=INFECTION_FLARES)return false;
@@ -82,7 +82,7 @@ void Game::infectionGearInput() {
     if((!quickFlare && !actPressed(ACT_GRENADE)) || gameTime<infectionGearPredict)return;
     const bool vision=!quickFlare && infectionGear;
     const auto& gear=local->infection;
-    if(vision ? gear.visionUsed!=0 : gear.flaresUsed>=INFECTION_FLARES) {
+    if(vision ? infectionVisionCooldown(gear,pvpm.t)>0 : gear.flaresUsed>=INFECTION_FLARES) {
         audio.play(SND_UI_CLICK,.23f,0,.55f);return;
     }
     infectionGearRequest=std::max(infectionGearRequest,gear.gearRequest)+1;
@@ -99,7 +99,8 @@ void Game::infectionGearHud() {
     const Vec4 green(.39f,.94f,.59f,1),amber(1,.61f,.26f,1),dim(.45f,.55f,.54f,1);
     for(int i=0;i<2;++i) {
         const float left=x+i*(w+7*u);const bool selected=infectionGear==i;
-        const int count=i?1-p->infection.visionUsed:INFECTION_FLARES-p->infection.flaresUsed;
+        const float charge=infectionVisionCooldown(p->infection,pvpm.t);
+        const int count=i?(charge<=0?1:0):INFECTION_FLARES-p->infection.flaresUsed;
         const Vec4 color=count>0?(i?green:amber):dim;
         hud.rect(left,y,w,h,{.012f,.025f,.024f,.92f});
         hud.rect(left,y,w,selected?3*u:u,selected?color:dim);
@@ -116,7 +117,16 @@ void Game::infectionGearHud() {
             hud.rect(ix-2*u,iy,4*u,2*u,color);
         }
         hud.text(fontSmall,left+39*u,y+7*u,.33f*u,color,i?"LAST LIGHT":"FLARE");
-        hud.text(fontSmall,left+39*u,y+24*u,.27f*u,dim,i?(count?"x1 / 3 SECONDS":"SPENT"):"x"+std::to_string(count)+" / THROW");
+        const bool active=i&&infectionNightVisionActive();
+        const std::string status=active?"ACTIVE / 3s":i?(count?"READY / 3s":"CHARGING / "+std::to_string(int(std::ceil(charge)))+"s"):"x"+std::to_string(count)+" / THROW";
+        hud.text(fontSmall,left+39*u,y+24*u,.27f*u,active?green:dim,status);
+        if(i) {
+            const float progress=clampf(1-charge/INFECTION_VISION_RECHARGE,0,1);
+            const float pulse=count?.72f+.28f*std::sin(gameTime*3):1.f;
+            hud.rect(left+5*u,y+h+3*u,w-10*u,5*u,{.05f,.12f,.08f,1});
+            hud.rect(left+5*u,y+h+3*u,(w-10*u)*progress,5*u,{green.x,green.y,green.z,pulse});
+            for(int tick=1;tick<10;++tick)hud.rect(left+5*u+(w-10*u)*tick/10.f,y+h+3*u,u,5*u,{.015f,.03f,.02f,.7f});
+        }
     }
     hud.text(fontSmall,x,y-15*u,.28f*u,dim,"Y / SELECT    "+keyName(g_set.key[ACT_GRENADE])+" / USE");
     if(infectionNightVisionActive()) {
