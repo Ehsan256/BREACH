@@ -76,6 +76,7 @@ uniform float uNormalDist;   // bump mapping only within this distance
 uniform float uDetailDist;   // micro detail only within this distance
 uniform float uSpecular;
 uniform float uRoughness;    // base roughness for untextured props and character material slots
+uniform int uClothAtlas;    // bottom-left cloth region of the Knightmare atlas
 uniform int uOperatorSurface; // 0 scene, 1 skin, 2 woven fabric, 3 webbing / leather
 uniform float uDetail;
 uniform int uShadowTaps;
@@ -183,6 +184,8 @@ void main(){
     vec2 uv = vUV;
     float ao = 1.0;
     float rough = clamp(uRoughness, 0.08, 1.0);
+    bool matteCloth = uClothAtlas == 1 && uv.x < 0.5 && uv.y > 0.68;
+    if(matteCloth) rough = 0.98;
     vec3 Ng = normalize(vNormal);
     vec3 N = Ng;
 #ifdef F_NORMAL
@@ -259,6 +262,7 @@ void main(){
     // ---- specular: normalised blinn-phong + fresnel, plus cheap sky reflection
     float gloss = 1.0 - rough;
     float F0 = 0.035 + uSpecular * 0.80;
+    if(matteCloth) F0 = 0.006;
     vec3 H = normalize(L + V);
     float ndh = max(dot(N, H), 0.0);
     float vdh = max(dot(V, H), 0.0);
@@ -292,7 +296,7 @@ void main(){
             float core = 1.0 + 0.7 * smoothstep(0.972, 0.996, cd);
             col += albedo * fc * (nlS * 0.85 + 0.15) * cone * core * satt * uSpotI * 4.2 * ao;
             vec3 Hs = normalize(Ls + V);
-            col += fc * pow(max(dot(N, Hs), 0.0), mix(80.0, 10.0, rough)) * cone * satt * uSpotI * (0.3 + gloss * 0.5);
+            col += fc * pow(max(dot(N, Hs), 0.0), mix(80.0, 10.0, rough)) * cone * satt * uSpotI * (matteCloth ? 0.008 : 0.3 + gloss * 0.5);
         }
     }
     for(int i=0; i<uPointCount; i++){

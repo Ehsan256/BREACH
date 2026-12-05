@@ -389,6 +389,7 @@ void Game::infectionPresentation() {
 void Game::infectionHud() {
     infectionScreamHud();
     infectionTeleportHud();
+    infectionGrappleHud();
     infectionGearHud();
     const auto& round = pvpm.infection;
     const auto* local = pvpm.find(pvpLocalId());
@@ -445,6 +446,7 @@ void Game::infectionHud() {
             const int cooldown = (int)std::ceil(nextHowl-pvpm.t);
             std::string ability;
             if(device.kind==INFECTION_SCREAMER)ability=device.screamUsed?"SCREAM SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / SCREAM / REVEAL HUMANS 3s";
+            else if(device.kind==INFECTION_KNIGHTMARE)ability=infectionGrappleActive(local->id)?"GRAPPLE / WASD STEER / G OR SPACE RELEASE":pvpm.t<device.grapple.ready?"GRAPPLE RECHARGING / "+std::to_string(int(std::ceil(device.grapple.ready-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / GRAPPLE WALL OR ROOF / 32m";
             else if(device.kind==INFECTION_TELEPORTER)ability=device.teleportUsed?"TELEPORT SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / TELEPORT BEHIND NEAREST HUMAN / 15m";
             else if(device.kind==INFECTION_HARPY)ability=keyName(g_set.key[ACT_JUMP])+" / SKY LEAP / LAND ON A HUMAN / LMB CLAW";
             else if(device.kind==INFECTION_SPITTER)ability=pvpm.t<device.nextSpit?"POISON READY IN "+std::to_string(int(std::ceil(device.nextSpit-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / THROW POISON";

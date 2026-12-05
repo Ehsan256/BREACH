@@ -729,6 +729,8 @@ void Game::updatePlayer(float dt) {
         return;
     }
 
+    if(infectionGrappleMove(dt,wish)){updateLocomotion(dt);updateHealthRegen(dt);return;}
+
     // ---- C2: mantle / vault over waist-high cover and car trunks (findMantle in collision.cpp). Jump into a ledge 0.5..1.25 m above the feet
     player.mantleCd = std::max(0.0f, player.mantleCd - dt);
     if (!harpy && !disguised && player.mantleT <= 0.0f && player.mantleCd <= 0.0f && !player.launch.active && iz > 0.1f && !wantCrouch && player.rootT <= 0.0f && state == ST_PLAY &&
@@ -886,7 +888,7 @@ void Game::updatePlayer(float dt) {
                 audio.play(SND_LAND, lv, 0.0f, rndRange(0.94f, 1.06f));
                 audio.play((SoundId)stepSoundAt(player.pos), lv * 0.55f, 0.0f, rndRange(0.85f, 0.95f));
             }
-            if (impact > FALL_SAFE_SPEED && !rocketArenaOn() && !harpy)
+            if (impact > FALL_SAFE_SPEED && !rocketArenaOn() && !harpy && !infectionGrappleSafeFall())
                 damagePlayer(fallDamage(impact), player.pos + Vec3(0, 0.1f, 0));
             newY = gA;
             player.vel.y = 0.0f;
@@ -3242,6 +3244,14 @@ void Game::updatePointLights() {
             if(!lineOfSight(eye,at))continue;
             add(at,Vec3(2.9f,.96f,.37f)*clampf(f.born+f.flight+infectionConfig().flareDuration-pvpm.t,0,1),6.5f);
             if(++flareLights==3)break;
+        }
+        int knightLights=0;
+        for(const auto& p:pvpm.pl)if(p.alive&&p.connected&&p.team==INFECTION_INFECTED&&p.infection.kind==INFECTION_KNIGHTMARE&&p.id!=pvpLocalId()) {
+            const auto* peer=net.findById(p.id);if(!peer)continue;
+            const Vec3 at=Vec3(peer->rx,peer->ry+1.65f,peer->rz)+Vec3(-std::sin(peer->rYaw),0,-std::cos(peer->rYaw))*.25f;
+            const float d=length(at-eye);if(d>5.f||!lineOfSight(eye,at))continue;
+            add(at,Vec3(.35f,.004f,.002f)*(1-smoothstepf(2.f,5.f,d)),.85f);
+            if(++knightLights==2)break;
         }
         int poisonLights=0;
         for(const auto& shot:pvpm.infection.spit) {
