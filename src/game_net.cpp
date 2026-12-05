@@ -116,7 +116,7 @@ void Game::netPushLocal() {
     // exception local to the active event and retain bounded packet-loss motion.
     const bool fastMotion=rocketRiotEventActive(RIOT_EVENT_SPEED_DEMON) ||
         (infectionOn() && pvpm.infection.event==INFECTION_HUNT_SURGE);
-    for(auto& peer:net.players())peer.motion.maximumSpeed=fastMotion||infectionFlying(peer.id)?24.f:15.f;
+    for(auto& peer:net.players())peer.motion.maximumSpeed=fastMotion||infectionFlying(peer.id)||infectionGrappleActive(peer.id)?24.f:15.f;
     net.localArmory=[this](int weapon) {
         int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);
         armory::WeaponConfig c;c.weapon=w;
@@ -769,10 +769,12 @@ void Game::drawNetPlayers() {
             tmp.animReach = smoothstepf(.08f,2.5f,tmp.animSpd);
             const auto& form=infectionClassDef(infectionActor->infection.kind);
             const bool striking=p.alive&&(p.presentation.flags&WP_MELEE);
+            tmp.knightmareForm=infectionActor->infection.kind==INFECTION_KNIGHTMARE;
+            tmp.knightmareGlow=infectionKnightmareGlow(length(tmp.pos+Vec3(0,1.65f,0)-cameraPos()));
             tmp.teleportForm=infectionActor->infection.kind==INFECTION_TELEPORTER;
             tmp.flightForm=infectionActor->infection.kind==INFECTION_HARPY;
             tmp.screamForm=infectionActor->infection.kind==INFECTION_SCREAMER||tmp.flightForm;
-            tmp.flightPose+=((tmp.flightForm&&p.alive&&(p.presentation.flags&WP_HARPY_AIR)?1.f:0.f)-tmp.flightPose)*(1-std::exp(-12.f*frameTime));
+            tmp.flightPose+=(((tmp.flightForm&&p.alive&&(p.presentation.flags&WP_HARPY_AIR))||(tmp.knightmareForm&&infectionGrappleActive(p.id))?1.f:0.f)-tmp.flightPose)*(1-std::exp(-12.f*frameTime));
             const float spitAge=pvpm.t-infectionActor->infection.spitAt;
             const float screamAge=pvpm.t-infectionActor->infection.screamAt;
             const bool spit=p.alive&&spitAge>=0&&spitAge<INFECTION_SPIT_WINDUP+.65f;

@@ -54,3 +54,10 @@ Modifications: long volumetric hair attached to the animated head, crown,
 ragged gown attached to the pelvis, narrower torso. Original texture atlas
 and eleven rig-baked animation clips retained. Rebuild with
 tools/make-screamer-model.py. No endorsement by the original author implied.
+
+Infection Knightmare variant: knightmare.bwm and textures/knightmare_albedo.png.
+Derived from Thin Zombie by Rosswet Mobile, CC BY 3.0, source above.
+Modifications: fitted black hood, animated double-sided pleated cape, geometric
+red eyes and grin attached to the head, recolored source skin and an original
+cloth atlas extension. All eleven source animation clips retained. Rebuild
+with tools/make-knightmare-model.py. No endorsement by the author implied.
