@@ -1172,7 +1172,9 @@ bool ParticleSystem::init() {
         float n = fxFbm(u * 2.6f + 5.0f, v * 2.6f + 9.0f, 11);
         float e = r + (n - 0.5f) * 0.62f;
         float a = 1.0f - smoothstepf(0.32f, 1.00f, e);
-        return a;
+        // Noise can push density onto the texture border. Fade to transparent
+        // before that border so nearby smoke never reveals rectangular cards.
+        return a * (1.0f - smoothstepf(0.80f, 0.98f, r));
     });
     // fireball blob: dense core, ragged edge
     fireTex = fxSprite(64, [](float u, float v) {

@@ -59,6 +59,7 @@ void Game::infectionClassUpdate(float dt){
             else net.sendModeInput("MI IC "+std::to_string(pvpm.epoch)+" "+std::to_string(local->life)+" "+std::to_string(infectionPreference));
         }
     }
+    infectionTeleportUpdate();
     if(!net.isHost())return;
     for(auto it=net.evModeIn.begin();it!=net.evModeIn.end();){
         const bool form=it->line.rfind("MI IC ",0)==0,spit=it->line.rfind("MI IS ",0)==0;

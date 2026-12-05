@@ -133,6 +133,7 @@ void Game::netPushLocal() {
         const auto* p=pvpm.find(shooter);
         return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpm.evolutionWeapon(p->evolutionStage):-1);
     };
+    if(net.isHost())net.playerPoseGate=[this](int id){return infectionTeleportPoseAllowed(id);};
     if(net.isHost())net.meleeContact=[this](int s,int t,float yaw,float pitch){return meleePlayerContact(s,t,yaw,pitch);};
     if(net.isHost())net.meleeCover=[this](int shooter,int target){return katanaCover(shooter,target);};
     net.setLocalSkin(g_set.skin);       // keep the operator skin in sync (changed in Settings / the lobby)
@@ -768,6 +769,7 @@ void Game::drawNetPlayers() {
             tmp.animReach = smoothstepf(.08f,2.5f,tmp.animSpd);
             const auto& form=infectionClassDef(infectionActor->infection.kind);
             const bool striking=p.alive&&(p.presentation.flags&WP_MELEE);
+            tmp.teleportForm=infectionActor->infection.kind==INFECTION_TELEPORTER;
             tmp.flightForm=infectionActor->infection.kind==INFECTION_HARPY;
             tmp.screamForm=infectionActor->infection.kind==INFECTION_SCREAMER||tmp.flightForm;
             tmp.flightPose+=((tmp.flightForm&&p.alive&&(p.presentation.flags&WP_HARPY_AIR)?1.f:0.f)-tmp.flightPose)*(1-std::exp(-12.f*frameTime));
