@@ -1,0 +1,13 @@
+{
+  "source": "thin.bwm",
+  "source_author": "Rosswet Mobile",
+  "license": "CC-BY-3.0",
+  "source_sha256": "f3db9d29c7d34e29244cd8c06b3488356654e96fc4e314a2b7a9219d9b2b4896",
+  "file": "harpy.bwm",
+  "sha256": "deaccf40466188887531ba4b49ea7d59380f0dfd0dff05f4d5f1204f303f2cf5",
+  "vertices": 3073,
+  "triangles": 6188,
+  "clips": 11,
+  "bytes": 11715372,
+  "changes": "Ribbed arm membranes and cranial quills; no Screamer hair/gown."
+}

@@ -65,6 +65,17 @@ void infectionNativeProbe(Game& g,float){
         g.pvpm.infection.spit.clear();InfectionSpit shot;shot.id=1;shot.owner=3;shot.life=g.pvpm.find(3)->life;shot.pos=origin+Vec3(-.9f,1.45f,-2);shot.velocity={0,0,18};shot.born=g.pvpm.t-.4f;g.pvpm.infection.spit.push_back(shot);
         shot.id=2;shot.pos=origin+Vec3(1,.06f,-3);shot.impact=g.pvpm.t-.8f;g.pvpm.infection.spit.push_back(shot);
     }
+    if(view=="harpy"||view=="teleporter-face"||view=="teleporter-side"||view=="teleporter-back") {
+        const int selected=view=="harpy"?6:7;g.flashOn=true;
+        for(auto& p:g.pvpm.pl)if(p.id>1){p.pos=origin+Vec3(0,0,p.id==selected?(selected==6?-3.f:-1.7f):30.f);auto* peer=g.net.findById(p.id);peer->x=peer->rx=p.pos.x;peer->y=peer->ry=p.pos.y;peer->z=peer->rz=p.pos.z;}
+        if(view=="teleporter-side"){auto* peer=g.net.findById(7);peer->yaw=peer->rYaw=PI*.65f;}
+        if(view=="teleporter-back"){auto* peer=g.net.findById(7);peer->yaw=peer->rYaw=0;}
+    }
+    if(view=="knightmare-50"||view=="knightmare-55"||view=="knightmare-50-back") {
+        // Unobstructed elevated lane isolates the actual shader/culling range.
+        g.player.pos={-26,30,0};g.player.yaw=-PI*.5f;g.player.pitch=-.025f;g.flashOn=false;
+        for(auto& p:g.pvpm.pl)if(p.id>1){p.pos=p.id==8?g.player.pos+Vec3(view=="knightmare-55"?55.f:49.9f,0,0):g.player.pos+Vec3(0,0,30);auto* peer=g.net.findById(p.id);peer->x=peer->rx=p.pos.x;peer->y=peer->ry=p.pos.y;peer->z=peer->rz=p.pos.z;peer->yaw=peer->rYaw=PI*(view=="knightmare-50-back"?-.5f:.5f);}
+    }
     if(view=="knightmare"||view=="grapple"||view=="knightmare-far"||view=="knightmare-back"||view=="knightmare-side") {
         g.flashOn=view=="grapple"||view=="knightmare-back"||view=="knightmare-side"; // Inspect the nearby red face in actual darkness.
         for(auto& p:g.pvpm.pl)if(p.id>1&&p.id!=8){p.pos=origin+Vec3(0,0,30);auto* peer=g.net.findById(p.id);peer->x=peer->rx=p.pos.x;peer->z=peer->rz=p.pos.z;}

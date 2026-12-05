@@ -57,7 +57,7 @@ void Game::infectionGrappleInput(bool release) {
     if(net.isHost()) {
         if(!infectionGrappleAction(p->id,pvpm.epoch,p->life,yaw,pitch,release)&&!release) {
             audio.play(SND_UI_CLICK,.22f,0,.65f);
-            addFeed(pvpm.t<p->infection.grapple.ready?"GRAPPLE RECHARGING":"AIM AT A WALL OR ROOF WITHIN 32m",Vec3(.8f,.35f,.3f));
+            addFeed(pvpm.t<p->infection.grapple.ready?"GRAPPLE RECHARGING":"AIM AT A WALL OR ROOF WITHIN 48m",Vec3(.8f,.35f,.3f));
         }
     } else {
         netPushLocal();
@@ -97,9 +97,9 @@ void Game::infectionGrappleUpdate() {
     }
 }
 
-bool Game::infectionGrappleSafeFall() const {
+bool Game::infectionNoFallDamage() const {
     const auto* p=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
-    return p&&p->infection.kind==INFECTION_KNIGHTMARE&&p->infection.grapple.life==p->life&&p->infection.grapple.serial>0&&pvpm.t<p->infection.grapple.at+6.5f;
+    return p&&p->team==INFECTION_INFECTED&&(p->infection.kind==INFECTION_KNIGHTMARE||p->infection.kind==INFECTION_HARPY);
 }
 
 bool Game::infectionGrappleMove(float elapsed,const Vec3& wish) {

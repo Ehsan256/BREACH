@@ -350,7 +350,7 @@ extern const float ANCHOR_TENDRIL_DMG;
 
 struct Enemy {
     bool screamForm=false; // Infection-only long-haired Siren mesh; same animation rig.
-    bool knightmareForm=false; float knightmareGlow=1;
+    bool knightmareForm=false,knightmareDistant=false; float knightmareGlow=1;
     bool teleportForm=false;
     bool flightForm=false; float flightPose=0; // Harpy: blend authored airborne reach, never move its hitbox.
     int creature=-1, exPhase=0; // Extraction-only roster; ordinary modes retain -1
@@ -1204,9 +1204,6 @@ private:
     const InfectionClassDef& infectionLocalClass() const;
     bool infectionEndlessStamina() const; // Runner and Harpy sprint never drain
     bool infectionFlying(int id) const;
-    void infectionFlightUpdate();
-    std::unordered_map<int,InfectionFlightTrack> infectionFlights;
-    int infectionFlightEpoch=-1;
     float infectionDrawDistance() const;
     void infectionClassInput();
     void infectionClassUpdate(float dt);
@@ -1224,7 +1221,7 @@ private:
     void infectionGrappleInput(bool release=false);
     void infectionGrappleUpdate();
     bool infectionGrappleMove(float dt,const Vec3& wish);
-    bool infectionGrappleSafeFall() const;
+    bool infectionNoFallDamage() const;
     void infectionGrappleDraw();
     void infectionGrappleHud();
     int infectionGrappleEpoch=-1,infectionGrappleApplied=0,infectionGrappleReleased=0;
