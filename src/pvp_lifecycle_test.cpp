@@ -133,10 +133,10 @@ int runPvpLifecycleTests(Game& game) {
     const auto beforeLauncher=prog::g_prof;
     c.curWeapon=W_M320;
     const auto launcherKill=pvpEncodeKill(local,remote,false,73,1,true,W_M320);
-    c.curWeapon=W_G22;host.sendPvp(launcherKill,true);pump(80);c.pvpUpdate(0);
+    c.curWeapon=W_DEAGLE;host.sendPvp(launcherKill,true);pump(80);c.pvpUpdate(0);
     check("delayed host PK credits the launcher after the client switches weapons",
         prog::g_prof.kills==beforeLauncher.kills+1&&prog::g_prof.wxp[W_M320]==beforeLauncher.wxp[W_M320]+prog::weaponXpValue(prog::XPE_PVP_KILL)&&
-        prog::g_prof.wxp[W_G22]==beforeLauncher.wxp[W_G22]);
+        prog::g_prof.wxp[W_DEAGLE]==beforeLauncher.wxp[W_DEAGLE]);
     check("LAN kill feed retains actual launcher after shooter switches weapon",!c.hfx.killFeed.empty()&&c.hfx.killFeed.front().weapon=="M320");
     const auto afterLauncher=prog::g_prof;
     host.sendPvp(launcherKill,true);pump(80);c.pvpUpdate(0);
@@ -303,7 +303,7 @@ int runPvpLifecycleTests(Game& game) {
     auto projectile=[&](bool launcher) {
         legacy.curWeapon=launcher?W_M320:W_M4;
         Grenade g;g.impact=launcher;g.type=GT_FRAG;g.pos={0,0,0};g.dmg=launcher?252.f:165.f;g.selfDmg=58;
-        legacy.throwSubmit(g);legacy.curWeapon=W_G22;return g;
+        legacy.throwSubmit(g);legacy.curWeapon=W_DEAGLE;return g;
     };
     for(bool networked:{false,true}) {
         if(networked&&!legacy.net.host(0,false,0,"XP_HOST")){check("XP host binds",false);continue;}
@@ -320,7 +320,7 @@ int runPvpLifecycleTests(Game& game) {
             check(networked?(launcher?"host launcher blast credits firing weapon after switch":"host frag blast gives no weapon XP"):
                 (launcher?"offline launcher blast credits firing weapon after switch":"offline frag blast gives no weapon XP"),
                 !victim->alive&&prog::g_prof.kills==before.kills+1&&prog::g_prof.xp>before.xp&&
-                prog::g_prof.wxp[W_M320]==before.wxp[W_M320]+gain&&prog::g_prof.wxp[W_G22]==before.wxp[W_G22]);
+                prog::g_prof.wxp[W_M320]==before.wxp[W_M320]+gain&&prog::g_prof.wxp[W_DEAGLE]==before.wxp[W_DEAGLE]);
         }
         legacy.pvpStop();legacy.net.leave();
     }
@@ -335,7 +335,7 @@ int runPvpLifecycleTests(Game& game) {
                 (launcher?"remote co-op launcher cannot award host XP":"remote co-op frag cannot award host XP"),
                 !legacy.enemies[0].alive&&legacy.creditKill&&legacy.kills==killsBefore+(mine?1:0)&&
                 prog::g_prof.kills==before.kills+(mine?1:0)&&prog::g_prof.wxp[W_M320]==before.wxp[W_M320]+gain&&
-                prog::g_prof.wxp[W_G22]==before.wxp[W_G22]&&(mine?prog::g_prof.xp>before.xp:prog::g_prof.xp==before.xp));
+                prog::g_prof.wxp[W_DEAGLE]==before.wxp[W_DEAGLE]&&(mine?prog::g_prof.xp>before.xp:prog::g_prof.xp==before.xp));
         }
         legacy.net.leave();
     } else check("co-op XP host binds",false);

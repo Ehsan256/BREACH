@@ -172,7 +172,7 @@ int Game::runReloadTests() {
         bool midReload = w.reloading && !w.rl.committed;
         press('2'); tick(1);
         report("switch before commit: ammo unchanged, reload cleared",
-               midReload && curWeapon == W_G22 && !W(W_M4).reloading && W(W_M4).rl.phase == RP_NONE && W(W_M4).mag == 10 && W(W_M4).reserve == 90,
+               midReload && curWeapon == W_DEAGLE && !W(W_M4).reloading && W(W_M4).rl.phase == RP_NONE && W(W_M4).mag == 10 && W(W_M4).reserve == 90,
                "mid %d mag %d reserve %d cur %d", midReload, W(W_M4).mag, W(W_M4).reserve, curWeapon);
         tick(40);   // finish equip, nothing else must change
         report("switch before commit: no late commit after the weapon is gone", W(W_M4).mag == 10 && W(W_M4).reserve == 90, "mag %d reserve %d", W(W_M4).mag, W(W_M4).reserve);
@@ -515,7 +515,7 @@ int Game::runReloadTests() {
         // scope only on the M24, enters late in the transition, hides gun / reticle state, leaves on release
         resetAll(); selectWeapon(W_M4); tick(30); mouseDown[1] = true; tick(40);
         bool m4NoScope = !vm.scoped && scopeFade < .001f;      // M4: physical optic stays on the gun
-    resetAll(); selectWeapon(W_G22); tick(30); mouseDown[1] = true; tick(40);
+    resetAll(); selectWeapon(W_DEAGLE); tick(30); mouseDown[1] = true; tick(40);
     m4NoScope = m4NoScope && !vm.scoped && scopeFade == 0.0f;                  // pistol: irons, never a lens
         resetAll(); selectWeapon(W_M24); tick(30);
         mouseDown[1] = true; bool early = true, entered = false; float prevFade = 0, maxJump = 0;
@@ -710,7 +710,7 @@ int Game::runReloadTests() {
         bool keysOk = true;
         for (int i = 0; i < STANDARD_WEAPON_COUNT; i++) {
             const int expected=prog::g_prof.weaponKeys[i];
-            resetAll(); selectWeapon(expected == W_M4 ? W_G22 : W_M4);
+            resetAll(); selectWeapon(expected == W_M4 ? W_DEAGLE : W_M4);
             press(i < 9 ? (char)('1' + i) : '0'); tick(1);
             if (curWeapon != expected) keysOk = false;
         }
@@ -1123,7 +1123,7 @@ int Game::runReloadTests() {
                std::fabs(bd - 255.0f) < 2.0f && enemies[0].hurtT >= 0.3f, "dmg %d hurt %d", (int)bd, (int)(enemies[0].hurtT * 100));
 
         // the quick knife is unchanged
-        resetAll(); selectWeapon(W_G22); player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0;
+        resetAll(); selectWeapon(W_DEAGLE); player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0;
         colliders.clear(); ramps.clear(); buildCollisionGrid(); enemies.clear();
         Enemy kn = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -2.0f));
         kn.passive = true; kn.health = kn.maxHealth = 5000.0f; enemies.push_back(kn);
@@ -1227,7 +1227,7 @@ int Game::runReloadTests() {
         resetAll(); selectWeapon(W_M4); tick(30);
         keys['X'] = true; pressed['X'] = true; tick(1); keys['X'] = false; tick(3); bool sticky = wpnMenuOpen;
         pressed['S'] = true; tick(1); pressed['S'] = false; pressed[VK_RETURN] = true; tick(1);
-        report("weapon menu: a tap keeps it open; S then Enter equips the next gun", sticky && curWeapon == W_G22 && !wpnMenuOpen, "gun %d", curWeapon);
+        report("weapon menu: a tap keeps it open; S then Enter equips the next gun", sticky && curWeapon == W_DEAGLE && !wpnMenuOpen, "gun %d", curWeapon);
         resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 30, 90); tick(30); keys['X'] = true; pressed['X'] = true; tick(1); keys['X'] = false; tick(3);
         mouseDown[0] = true; mousePressed[0] = true; int m0 = weapons[W_M4].mag; wheelQueue = 0; tick(1); mouseDown[0] = false;
         report("weapon menu: the click equips the highlight and does not fire", weapons[W_M4].mag == m0);
@@ -1237,7 +1237,7 @@ int Game::runReloadTests() {
         resetAll(); selectWeapon(W_M4); tick(30);
         report("optic rules: stock sights (M4 ACOG, MP7 red dot, M24 scope), unknown values fall back",
                weaponStockOptic(W_M4) == OPT_ACOG && weaponStockOptic(W_MP7) == OPT_REDDOT && weaponStockOptic(W_M24) == OPT_SCOPE && weaponOpticOf(W_M4, -1) == OPT_ACOG &&
-               weaponOpticOf(W_M4, 99) == OPT_ACOG && weaponOpticOf(W_G22, OPT_ACOG) == OPT_IRON && weaponStockOptic(W_M134) == OPT_REDDOT && weaponOpticOf(W_M134, OPT_REDDOT) == OPT_REDDOT && weaponOpticOf(W_M134, 99) == OPT_REDDOT);
+               weaponOpticOf(W_M4, 99) == OPT_ACOG && weaponOpticOf(W_DEAGLE, OPT_ACOG) == OPT_IRON && weaponStockOptic(W_M134) == OPT_REDDOT && weaponOpticOf(W_M134, OPT_REDDOT) == OPT_REDDOT && weaponOpticOf(W_M134, 99) == OPT_REDDOT);
         int o; bool s, g;
         unpackAttach(packAttach(OPT_REDDOT, true, true), 0, o, s, g);
         bool rt = o == OPT_REDDOT && s && g;
@@ -1345,7 +1345,7 @@ int Game::runReloadTests() {
 
     // ------------------------------------------------------------------ B6: reload cancel never loses ammo, from any phase, by any action
     {
-        const int ws[] = {W_M4, W_G22, W_M134, W_M24, W_SPAS, W_M320, W_MP7, W_AK, W_DEAGLE};
+        const int ws[] = {W_M4, W_M134, W_M24, W_SPAS, W_M320, W_MP7, W_AK, W_DEAGLE};
         int bad = 0, runs = 0, refill = 0;
         for (int wi : ws) {
             for (int how = 0; how < 3; how++) {                      // 0 switch, 1 melee, 2 grenade
@@ -1360,7 +1360,7 @@ int Game::runReloadTests() {
                     float frac = (k + 0.5f) / 14.0f;
                     tick(std::max(1, (int)(W(wi).rl.total * frac / DT)));
                     bool wasCommitted = W(wi).rl.committed || W(wi).rl.shellDone > 0;
-                    if (how == 0) switchWeapon(wi == W_G22 ? W_M4 : W_G22);
+                    if (how == 0) switchWeapon(wi == W_DEAGLE ? W_M4 : W_DEAGLE);
                     else if (how == 1) melee();
                     else throwGrenade();
                     tick(2);
@@ -1397,12 +1397,12 @@ int Game::runReloadTests() {
         report("B6 a buffered press that waits longer than the window is dropped (no surprise switch)", curWeapon == W_M4 && actQueue.kind == QA_NONE, "weapon %d kind %d", curWeapon, actQueue.kind);
 
         resetAll(); enemies.clear(); selectWeapon(W_M4);
-        switchWeapon(W_G22);                                           // raise timer 0.42 s
-        setAmmo(W_G22, 5, 60);
+        switchWeapon(W_DEAGLE);                                           // raise timer 0.42 s
+        setAmmo(W_DEAGLE, 5, 60);
         startReload();
-        bool refused = !W(W_G22).reloading && actQueue.kind == QA_RELOAD;
+        bool refused = !W(W_DEAGLE).reloading && actQueue.kind == QA_RELOAD;
         tick(20);
-        report("B6 reload pressed during the weapon raise is buffered and starts when the hands are free", refused && W(W_G22).reloading, "reloading %d", W(W_G22).reloading);
+        report("B6 reload pressed during the weapon raise is buffered and starts when the hands are free", refused && W(W_DEAGLE).reloading, "reloading %d", W(W_DEAGLE).reloading);
 
         resetAll(); enemies.clear(); selectWeapon(W_M4);
         melee(); tick(20);
@@ -1670,7 +1670,7 @@ int Game::runReloadTests() {
         report("B23 M24 keeps the case in until the bolt is worked, then ejects exactly one", atFire == 0 && m24 == 1, "at fire %d after %d", atFire, m24);
         int spas = casingsAfterShot(W_SPAS, 0.9f, atFire);
         report("B23 SPAS ejects the hull on the pump, not at the shot", atFire == 0 && spas == 1, "at fire %d after %d", atFire, spas);
-        int g22 = casingsAfterShot(W_G22, 0.1f, atFire);
+        int g22 = casingsAfterShot(W_DEAGLE, 0.1f, atFire);
         report("B23 pistol ejects at the shot", atFire == 1 && g22 >= 1);
         EjectProfile mp = weaponEjectProfile(W_MP7), ak = weaponEjectProfile(W_AK), mg = weaponEjectProfile(W_M134);
         report("B23 eject profiles differ per weapon (SMG throws forward, AK harder to the right, minigun drops)", mp.fwd > 0.3f && ak.right > mp.right && mg.right < 2.0f && weaponEjectProfile(W_M24).when == EJ_ON_CYCLE && weaponEjectProfile(W_SPAS).when == EJ_ON_PUMP && weaponEjectProfile(W_M320).when == EJ_ON_OPEN && weaponEjectProfile(W_KATANA).when == EJ_NONE);
@@ -1715,7 +1715,7 @@ int Game::runReloadTests() {
             setAmmo(wi,0,WEAPONS[wi].magSize+7);
             Run rr=fullReload(wi,DT);
             report("signature: empty reload commits once and conserves ammunition",rr.changes==1 && rr.commitAfterIn && W(wi).mag==WEAPONS[wi].magSize && W(wi).reserve==7 && !W(wi).reloading,"weapon %d changes %d",wi,rr.changes);
-            setAmmo(wi,0,WEAPONS[wi].magSize+7); startReload(); tick(3); switchWeapon(W_G22); tick(120);
+            setAmmo(wi,0,WEAPONS[wi].magSize+7); startReload(); tick(3); switchWeapon(W_DEAGLE); tick(120);
             report("signature: cancelled reload never creates ammunition",W(wi).mag==0 && W(wi).reserve==WEAPONS[wi].magSize+7,"weapon %d mag %d",wi,W(wi).mag);
             selectWeapon(wi); setAmmo(wi,WEAPONS[wi].magSize,20); tick(30);
             mouseDown[1]=true; tick(90);

@@ -58,7 +58,7 @@ int runProgTests() {
         p.wxp[W_M4] = 200;
         chk(attUnlocked(p, W_M4, ATT_GRIP, 0) && !attUnlocked(p, W_M4, ATT_SUPP, 0), "grip unlocks at 200 weapon xp, suppressor not yet");
         p.wxp[W_M4] = 600;
-        chk(attUnlocked(p, W_M4, ATT_SUPP, 0) && !attUnlocked(p, W_G22, ATT_SUPP, 0), "weapon xp is per weapon");
+        chk(attUnlocked(p, W_M4, ATT_SUPP, 0) && !attUnlocked(p, W_DEAGLE, ATT_SUPP, 0), "weapon xp is per weapon");
         chk(camoUnlocked(p, 0, 0) && camoUnlocked(p, 0, 2) && !camoUnlocked(p, 0, 3) && !camoUnlocked(p, 1, 1), "camos unlock by weapon xp (250 per step)");
         chk(!camoUnlocked(p, 0, 10) && !camoUnlocked(p, 0, 99) && !camoUnlocked(p, -1, 1), "gold locked, out of range camo and weapon rejected");
         p.xp = xpForLevel(25);
@@ -86,7 +86,7 @@ int runProgTests() {
         chk((int)c.name.size() <= NAME_MAX && c.name.find('!') == std::string::npos, "class name sanitised", c.name.c_str());
         chk(classIsValid(c, p), "repaired class validates cleanly");
         p.wxp[W_M4] = 5000;
-        Class e; e.primary = W_M4; e.secondary = W_G22; e.supp[0] = weaponCanSuppress(W_M4); e.grip[0] = weaponCanGrip(W_M4);
+        Class e; e.primary = W_M4; e.secondary = W_DEAGLE; e.supp[0] = weaponCanSuppress(W_M4); e.grip[0] = weaponCanGrip(W_M4);
         chk(classIsValid(e, p), "unlocked attachments stay on a valid class");
         static const PerkInfo perks[2] = {{"TEST PERK A", 1}, {"TEST PERK B", 30}};
         progRegisterPerks(perks, 2);
@@ -156,7 +156,7 @@ int runProgTests() {
         p.wxp[W_M4] = 5000; p.wxp[W_M24] = 777; p.camo[W_M4] = 3; p.charm = 2; p.emblem = 4; p.title = 3; p.activeClass = 1;
         p.dayStamp = 20000; p.weekStamp = 2857; p.dprog[1] = 4; p.ddone[2] = true; p.wprog[0] = 9;
         p.cls[1].used = true; p.cls[1].name = "SNIPER TEAM"; p.cls[1].primary = W_M24; p.cls[1].secondary = W_DEAGLE; p.cls[1].grenade = 1; p.cls[1].melee = 1;
-        p.cls[0].used = true; p.cls[0].name = "RUSH"; p.cls[0].primary = W_M4; p.cls[0].secondary = W_G22; p.cls[0].supp[0] = weaponCanSuppress(W_M4); p.cls[0].grip[0] = weaponCanGrip(W_M4);
+        p.cls[0].used = true; p.cls[0].name = "RUSH"; p.cls[0].primary = W_M4; p.cls[0].secondary = W_DEAGLE; p.cls[0].supp[0] = weaponCanSuppress(W_M4); p.cls[0].grip[0] = weaponCanGrip(W_M4);
         sanitize(p);
         chk(saveTo(p, path) && exists(path) && !exists(path + ".tmp"), "save writes the file and leaves no .tmp behind");
         Profile q;

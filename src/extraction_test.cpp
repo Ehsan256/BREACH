@@ -64,12 +64,12 @@ int runExtractionTests(Game& g) {
         check("a newer packet cannot regress the operator to an earlier dead life",self.life==2&&self.status==XL_ACTIVE&&revived.state==ST_PLAY);
     }
     ExAmmoAccount account;exAmmoIssue(account,W_M4,W_SPECTRE);
-    check("issue loadout contains only primary, sidearm and a small signature allocation",account.total[W_M4]==90&&account.total[W_G22]==0&&account.total[W_DEAGLE]==21&&account.total[W_SPECTRE]==12&&account.total[W_M24]==0&&account.total[W_M320]==0);
+    check("issue loadout contains only primary, sidearm and a small signature allocation",account.total[W_M4]==90&&account.total[W_DEAGLE]==21&&account.total[W_SPECTRE]==12&&account.total[W_M24]==0&&account.total[W_M320]==0);
     auto totals=account.total;totals[W_M4]-=30;
     check("host accepts consumption once and rejects stale duplicate reports",exAmmoReport(account,1,0,totals)&&!exAmmoReport(account,1,0,totals)&&account.spent==30);
     totals[W_M4]++;check("client cannot manufacture rounds in an ammo report",!exAmmoReport(account,2,0,totals));totals[W_M4]--;
     check("reports cannot consume an unacknowledged grant",!exAmmoReport(account,2,1,totals));
-    totals[W_M4]=totals[W_G22]=0;exAmmoReport(account,3,0,totals);
+    totals[W_M4]=0;exAmmoReport(account,3,0,totals);
     check("support requires depleted ordinary ammunition and real campaign progress",exAmmoNeedy(account,3,4)&&!exAmmoNeedy(account,0,4)&&!exAmmoNeedy(account,3,0));
     for(int w:std::initializer_list<int>{W_M134,W_M24,W_M320,W_SPECTRE,W_BASTION,W_THUNDER,W_SANDSTORM})check("rare weapons begin with a deliberately small ammunition allocation",EX_AMMO[w].rare&&EX_AMMO[w].reserve<=2);
     const auto lootRules=exAmmoDefaultLootRules();
@@ -139,7 +139,7 @@ int runExtractionTests(Game& g) {
         exAmmoLootConfigLine(configured,"draws cache 2")&&configured.draws[EX_LOOT_CACHE]==2);
     const auto originalRule=configured.weapon[W_M24];
     bool rejected=true;
-    for(const char* line:{"weapon 3 1 2 8 3 9 8 1","weapon 3 2 1 8 3 9 8 0","weapon 3 1 2 999999 3 9 8 0","weapon 3 1 2 8 -1 9 8 0","weapon 14 1 1 1 1 1 1 0","weapon 4 1 1 1 1 1 1 0","draws cache 0","draws cache 100"})
+    for(const char* line:{"weapon 3 1 2 8 3 9 8 1","weapon 3 2 1 8 3 9 8 0","weapon 3 1 2 999999 3 9 8 0","weapon 3 1 2 8 -1 9 8 0","weapon 13 1 1 1 1 1 1 0","weapon 4 1 1 1 1 1 1 0","draws cache 0","draws cache 100"})
         rejected&=!exAmmoLootConfigLine(configured,line);
     check("invalid loot rules are rejected without partially modifying prior configuration",rejected&&configured.weapon[W_M24].minimum==originalRule.minimum&&configured.weapon[W_M24].maximum==originalRule.maximum&&configured.weapon[W_M24].budget==originalRule.budget&&configured.weapon[W_M24].weight==originalRule.weight&&configured.draws[EX_LOOT_CACHE]==2);
     bool joints=true;

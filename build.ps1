@@ -1,11 +1,11 @@
 param([string]$Out = "build", [ValidateRange(0,64)][int]$MaxJobs = 0, [switch]$SkipOptionalMaps, [switch]$Release, [switch]$NoPch, [switch]$NoCcache, [switch]$UsePch, [switch]$StripDebug)
 # Incremental build: content fingerprints + compiler-recorded transitive headers. Use -Out <dir> for a private output dir.
 # Defaults are tuned for fast iteration:
-#   -MaxJobs 0 (default) = one compile per CPU core.
+#   -MaxJobs 0 (default) = CPU cores minus a reserve (1/4 of cores, at least 1 kept free) so weak machines stay responsive.
 #   Dev profile (default) = -O1, no debug info. -Release = -O2 -g (what package.ps1 ships).
 #   The game.h precompiled header is on by default (-NoPch to disable; -UsePch is kept as a no-op alias).
 #   ccache (bundled with w64devkit) caches objects across branches/output dirs when found (-NoCcache to disable).
-if ($MaxJobs -le 0) { $MaxJobs = [Math]::Max(1, [Environment]::ProcessorCount) }
+if ($MaxJobs -le 0) { $c = [Environment]::ProcessorCount; $MaxJobs = [Math]::Max(1, $c - [Math]::Max(1, [int][Math]::Floor($c / 4))) }
 $UsePch = !$NoPch
 $ErrorActionPreference = "Continue"
 
@@ -173,9 +173,9 @@ foreach ($s in $sources) {
         # ccache cannot preprocess through the game.h PCH safely (GCC needs -fpch-preprocess, which crashes
         # GCC 16.2 here), so PCH sources always go straight to the compiler; the PCH is their speed-up.
         if ($ccache -and !$pchEligible) {
-            $compileProcess = Start-Process -FilePath $ccache -ArgumentList (@('"' + $gpp + '"') + $compileArgs) -WindowStyle Hidden -PassThru -RedirectStandardError $compileLog
+            $compileProcess = Start-Process -FilePath $ccache -ArgumentList (@('"' + $gpp + '"') + $compileArgs) -WindowStyle Hidden -PassThru -RedirectStandardError $compileLog; try { $compileProcess.PriorityClass = 'BelowNormal' } catch {}
         } else {
-            $compileProcess = Start-Process -FilePath $gpp -ArgumentList $compileArgs -WindowStyle Hidden -PassThru -RedirectStandardError $compileLog
+            $compileProcess = Start-Process -FilePath $gpp -ArgumentList $compileArgs -WindowStyle Hidden -PassThru -RedirectStandardError $compileLog; try { $compileProcess.PriorityClass = 'BelowNormal' } catch {}
         }
         # Cache the process handle before fast compiles exit so ExitCode remains
         # available when the completed processes are collected below.

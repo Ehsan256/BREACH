@@ -189,12 +189,12 @@ int runArmoryGameTests(Game&) {
     prog::g_prof.camo[W_M24] = 3;
     check("unconfigured weapons retain their deployment cosmetic snapshot",
         armoryAppearance(g.weapons[W_M24], W_M24).skin == 2 && armoryAppearance(g.weapons[W_M24], W_M24).charm == 0);
-    g.curWeapon = W_G22;
-    const int firedXp = prog::g_prof.wxp[W_M4], heldXp = prog::g_prof.wxp[W_G22];
+    g.curWeapon = W_DEAGLE;
+    const int firedXp = prog::g_prof.wxp[W_M4], heldXp = prog::g_prof.wxp[W_DEAGLE];
     Enemy delayed; delayed.health = 1; delayed.alive = true;
     g.damageEnemy(delayed, 100, true, delayed.pos, false, W_M4);
     check("delayed lethal damage credits the firing weapon after a switch",
-        !delayed.alive && prog::g_prof.wxp[W_M4] == firedXp + 15 && prog::g_prof.wxp[W_G22] == heldXp);
+        !delayed.alive && prog::g_prof.wxp[W_M4] == firedXp + 15 && prog::g_prof.wxp[W_DEAGLE] == heldXp);
 
     // The shot goes through the actual hitscan, damage and recoil path, with deterministic spread.
     auto shot = [&](bool custom) {
@@ -339,7 +339,7 @@ int runArmoryGameTests(Game&) {
         return totals;
     };
     std::array<int, MODERN_WEAPON_COUNT> initialIssue{};
-    for (int wi : std::initializer_list<int>{W_M4, W_G22, signatureWeapon(g_set.skin)}) initialIssue[wi] = EX_AMMO[wi].loaded + EX_AMMO[wi].reserve;
+    for (int wi : std::initializer_list<int>{W_M4, W_DEAGLE, signatureWeapon(g_set.skin)}) initialIssue[wi] = EX_AMMO[wi].loaded + EX_AMMO[wi].reserve;
     const auto* blackwater = mapDefByKey("blackwater");
     constexpr int port = 25986;
     const bool hosted = blackwater && g.net.host(port, true, blackwater->id, "ARMORY_HOST");
@@ -363,7 +363,7 @@ int runArmoryGameTests(Game&) {
             auto snapshot = [&]() {
                 ++g.ex.seq; g.net.sendExtraction(extractionEncode(g.ex), true); pump(100); other.extractionUpdate(0);
             };
-            other.curWeapon = W_G22; other.weapons[W_M4].mag -= 2;
+            other.curWeapon = W_DEAGLE; other.weapons[W_M4].mag -= 2;
             snapshot();
             check("first authoritative XR restores both saved sights and cosmetics before exact ledger issue",
                 other.exReceived && other.ex.epoch == g.ex.epoch && other.ex.seq == g.ex.seq && campaignBuilds(other) &&

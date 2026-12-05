@@ -45,7 +45,7 @@ struct ArmoryUiAccess {
         // RPG is on a later collection page; navigate to its visible category
         // before using the same focused controls a player can actually reach.
         action(A_CATEGORY,UI_TACTICAL);action(A_WEAPON,W_RPG);action(A_WEAPON_KEY,1);
-        check(prog::g_prof.weaponKeys[1]==W_RPG&&prog::g_prof.weaponKeys[9]==W_G22,
+        check(prog::g_prof.weaponKeys[1]==W_RPG&&prog::g_prof.weaponKeys[9]==W_M134,
             "Armory number-key action swaps RPG onto the requested digit");
         action(A_ACTIVATE);
         check(prog::g_prof.inventory.active==0&&g.curWeapon==W_M24&&g.weapons[W_M24].mag==2,"activation changes next spawn only");

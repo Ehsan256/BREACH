@@ -111,7 +111,7 @@ int runArmoryTests() {
         p.wxp[W_AK] = 400; refreshUnlocks(p);
         check(ownsAttachment(inv, W_AK, RED_DOT) && !ownsAttachment(inv, W_AK, ACOG) && !ownsWeapon(inv, W_AK), "optic XP grants do not grant the weapon");
         p.wxp[W_M4] = 600; refreshUnlocks(p);
-        check(ownsAttachment(inv, W_M4, SUPPRESSOR) && !ownsAttachment(inv, W_G22, SUPPRESSOR), "suppressor unlock is per-weapon at 600 XP");
+        check(ownsAttachment(inv, W_M4, SUPPRESSOR) && !ownsAttachment(inv, W_DEAGLE, SUPPRESSOR), "suppressor unlock is per-weapon at 600 XP");
         p.wxp[W_M4] = 0; p.wxp[W_AK] = 0; refreshUnlocks(p);
         check(ownsAttachment(inv, W_M4, SUPPRESSOR) && ownsSkin(inv, W_AK, 11) && ownsCharm(inv, 7), "refresh never revokes earned or explicit grants");
         WeaponConfig c; c.weapon = W_M4; c.attachments[BARREL] = LONG_BARREL;

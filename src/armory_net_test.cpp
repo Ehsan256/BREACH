@@ -42,7 +42,7 @@ int runArmoryNetTests(Game&) {
     }
     check("Extraction rejects each compatible non-optic attachment independently",noCombatMods);
     check("non-head neck ceiling allows the actual 1.5 damage multiplier",std::fabs(netArmoryDamageCeiling(build,false)-armory::resolve(build).damage*1.5f)<.001f);
-    check("Evolution accepts exactly the current stock stage",netArmoryAllowed(stock,ARMORY_NET_EVOLUTION,0,0,W_M4)&&!netArmoryAllowed(stock,ARMORY_NET_EVOLUTION,0,0,W_G22));
+    check("Evolution accepts exactly the current stock stage",netArmoryAllowed(stock,ARMORY_NET_EVOLUTION,0,0,W_M4)&&!netArmoryAllowed(stock,ARMORY_NET_EVOLUTION,0,0,W_DEAGLE));
     bool newRoster=true;
     for(int w=W_KESTREL;w<W_KESTREL+EVOLUTION_EXTRA_COUNT;++w){
         armory::WeaponConfig gun;gun.weapon=w;armory::WeaponConfig back;
@@ -71,7 +71,7 @@ int runArmoryNetTests(Game&) {
         return std::string(line);
     };
     host.handle(snapshot(2,1,build).c_str(),owner,10);
-    armory::WeaponConfig second;second.weapon=W_G22;second.skin=1;
+    armory::WeaponConfig second;second.weapon=W_DEAGLE;second.skin=1;
     host.handle(snapshot(3,1,second).c_str(),other,10);
     check("two owners retain independent full builds and appearance",same(host.find(2)->armoryConfig,build)&&same(host.find(3)->armoryConfig,second)&&host.find(2)->presentation.camo==build.skin&&host.find(2)->attach==netArmoryAttach(build));
     host.handle(snapshot(2,2,stock).c_str(),other,11);
@@ -114,10 +114,10 @@ int runArmoryNetTests(Game&) {
     check("reliable retransmission applies one pellet only once",hits==relBefore+1);
 
     client.localArmory=[&](int w){return w==W_M4?build:second;};
-    client.pushLocal(0,0,-4,0,.2f,100,true,W_G22,0,0);
+    client.pushLocal(0,0,-4,0,.2f,100,true,W_DEAGLE,0,0);
     client.hitBot(90,1000,true,false,W_M4);const auto botHit=queued();
     host.handle(botHit.c_str(),owner,12);
-    check("bot hit after a weapon switch keeps explicit firing weapon, build, epoch and life",host.evHitBots.size()==1&&host.evHitBots[0].weapon==W_M4&&same(host.evHitBots[0].armoryConfig,build)&&host.evHitBots[0].dmg==1000&&host.evHitBots[0].epoch==7&&host.evHitBots[0].life==4&&host.find(2)->weapon==W_G22&&client.find(2)->weapon==W_G22);
+    check("bot hit after a weapon switch keeps explicit firing weapon, build, epoch and life",host.evHitBots.size()==1&&host.evHitBots[0].weapon==W_M4&&same(host.evHitBots[0].armoryConfig,build)&&host.evHitBots[0].dmg==1000&&host.evHitBots[0].epoch==7&&host.evHitBots[0].life==4&&host.find(2)->weapon==W_DEAGLE&&client.find(2)->weapon==W_DEAGLE);
     host.find(2)->pvpLife=5;host.handle(botHit.c_str(),owner,12);host.find(2)->pvpLife=4;
     host.handle(botHit.c_str(),other,12);
     host.handle(("HB 2 90 1000 1 0 0 6 4 "+token).c_str(),owner,12);

@@ -303,15 +303,15 @@ int runHandsTests(Game& g) {
         }
         char label[150];std::snprintf(label,sizeof label,"%s: actual skinned sleeves leave the ADS aiming lane clear",WEAPONS[weapon].name);check(label,clear);
     }
-    setup(W_M4);for(int n=0;n<30;n++)tick();Mat4 old=g.vm.model;g.switchWeapon(W_G22);
-    check("switch preserves the outgoing gun and hand pose before incoming draw",g.vm.handling.holster&&g.vm.handling.holsterWeapon==W_M4&&length(g.vm.handling.holsterGun.transformPoint({})-old.transformPoint({}))<.001f&&g.curWeapon==W_G22);
-    for(int n=0;n<60;n++){g.weapons[W_G22].switchTimer=std::max(0.f,g.weapons[W_G22].switchTimer-1.f/120);tick();}
-    check("holster finishes inside existing switch timing",!g.vm.handling.holster&&g.weapons[W_G22].switchTimer==0);
+    setup(W_M4);for(int n=0;n<30;n++)tick();Mat4 old=g.vm.model;g.switchWeapon(W_DEAGLE);
+    check("switch preserves the outgoing gun and hand pose before incoming draw",g.vm.handling.holster&&g.vm.handling.holsterWeapon==W_M4&&length(g.vm.handling.holsterGun.transformPoint({})-old.transformPoint({}))<.001f&&g.curWeapon==W_DEAGLE);
+    for(int n=0;n<60;n++){g.weapons[W_DEAGLE].switchTimer=std::max(0.f,g.weapons[W_DEAGLE].switchTimer-1.f/120);tick();}
+    check("holster finishes inside existing switch timing",!g.vm.handling.holster&&g.weapons[W_DEAGLE].switchTimer==0);
 
     // Exercise the shipping update path over the same timed transitions at
     // common frame rates. Switching is checked in its visible outgoing pose;
     // the incoming pose is hidden while the old weapon leaves the viewport.
-    for(int weapon:{(int)W_M4,(int)W_G22,(int)W_M24,(int)W_BASTION}) {
+    for(int weapon:{(int)W_M4,(int)W_DEAGLE,(int)W_M24,(int)W_BASTION}) {
         bool bounded=true,finiteMotion=true,conserved=true;float largest=0,largestReach=0;
         for(int fps:{30,60,144}) {
             setup(weapon);g_set.vmFov=62;g.width=1600;g.height=900;
@@ -326,7 +326,7 @@ int runHandsTests(Game& g) {
                 g.aiming=time>=.5f&&time<.75f;g.adsT+=(g.aiming?1.f-g.adsT:-g.adsT)*(1-std::exp(-dt*15));
                 if(time>=.75f&&!started){started=true;g.startReload();}
                 if(time>=.95f&&!cancelled){cancelled=true;g.cancelReload();}
-                if(time>=1.15f&&!switched){switched=true;g.switchWeapon(weapon==W_G22?W_M4:W_G22);}
+                if(time>=1.15f&&!switched){switched=true;g.switchWeapon(weapon==W_DEAGLE?W_M4:W_DEAGLE);}
                 auto& active=g.weapons[g.curWeapon];
                 if(active.reloading)reloadAdvance(active,g.curWeapon,dt);
                 active.switchTimer=std::max(0.f,active.switchTimer-dt);tick(dt);

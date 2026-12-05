@@ -50,7 +50,7 @@ bool christmasLanSoakProbe(Game& g,float dt){
         else g.net.beginJoin(port,"127.0.0.1",g.playerName);
         const char* impaired=std::getenv("MW4_CHRISTMAS_SOAK_IMPAIRED");soak.impaired=impaired&&std::atoi(impaired)!=0;
         if(soak.impaired){g.net.setTestImpairment(.10f,.12f,7120+(soak.host?1:std::string(role)=="client1"?2:3));logLine("[christmas-soak] impairment role=%s outgoingLoss=0.10 outgoingDuplicate=0.12",role);}
-        const long long before=gfxMeshBytes;const int weapons[3]={W_M4,W_G22,W_RPG};
+        const long long before=gfxMeshBytes;const int weapons[3]={W_M4,W_DEAGLE,W_RPG};
         for(int w=0;w<3;++w)for(int p=0;p<VMM_COUNT;++p)soak.gun[p][w]=g.vmGun[weapons[w]][p].vao;
         for(int repeat=0;repeat<12;++repeat)for(int w:weapons)g.buildWeaponMesh(w);
         bool same=true;for(int w=0;w<3;++w)for(int p=0;p<VMM_COUNT;++p)same&=soak.gun[p][w]==g.vmGun[weapons[w]][p].vao;
@@ -161,7 +161,7 @@ bool christmasLanSoakProbe(Game& g,float dt){
         if(s.phase==CHRISTMAS_INTERMISSION&&s.turn<=3){
             if(!soak.resultVerified){
                 check("all escaped cookies resolve a shared cookie victory",s.roundWinner==0&&s.escapedCookies()==2&&s.liveCookies()==0);
-                if(soak.host){const float hp=hurtBody?hurtBody->health:0;check("winner state rejects further damage",!g.pvpDamage(s.santaId,firstCookie,50,false,{},W_G22)&&hurtBody&&hurtBody->health==hp);}
+                if(soak.host){const float hp=hurtBody?hurtBody->health:0;check("winner state rejects further damage",!g.pvpDamage(s.santaId,firstCookie,50,false,{},W_DEAGLE)&&hurtBody&&hurtBody->health==hp);}
                 soak.resultVerified=true;++soak.results;mark(marker(role,s.turn,"result"));
             }
             if(soak.host)s.phaseLeft=everyone(s.turn,"result")?std::min(s.phaseLeft,.3f):3.f;
