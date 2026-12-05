@@ -7,8 +7,10 @@
 
 constexpr int INFECTION_SURVIVOR = 0;
 constexpr int INFECTION_INFECTED = 1;
-enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_CLASS_COUNT };
+enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_HARPY, INFECTION_CLASS_COUNT };
 constexpr int INFECTION_POISON_WEAPON=-24;
+constexpr float INFECTION_HARPY_JUMP=18.f, INFECTION_HARPY_GRAVITY=.60f;
+struct InfectionFlightTrack { int life=-1; Vec3 pos; float clock=0; bool ready=false,armed=false,spent=false; };
 struct InfectionClassDef { const char* name; float health,speed,damage,cooldown,windup,duration; int creature; };
 const InfectionClassDef& infectionClassDef(int kind);
 float infectionCullDistance(bool infected);
