@@ -761,8 +761,11 @@ void Game::drawNetPlayers() {
         }
         // Animation, footsteps, remote shots and rescue state above must advance
         // for offscreen peers too. Only their draw submissions may be skipped.
+        if(infected&&infectionActor->infection.kind==INFECTION_KNIGHTMARE&&std::getenv("MW4_INFECTION_FORMS")&&frameNo==shotFrame-1)
+            logLine("[infection-render] knight range=%.2f glow=%.3f visible=%d los=%d camera=%.1f %.1f %.1f actor=%.1f %.1f %.1f",length(tmp.pos+Vec3(0,1.65f,0)-cameraPos()),infectionKnightmareGlow(length(tmp.pos+Vec3(0,1.65f,0)-cameraPos())),actorView.visible(tmp),lineOfSight(cameraPos(),tmp.pos+Vec3(0,1.75f,0)),cameraPos().x,cameraPos().y,cameraPos().z,tmp.pos.x,tmp.pos.y,tmp.pos.z);
         if(!actorView.visible(tmp))continue;
-        if(infectionOn()&&length2(tmp.pos-cameraPos())>std::pow(infectionDrawDistance()+4,2))continue;
+        const bool knight=infected&&infectionActor->infection.kind==INFECTION_KNIGHTMARE;
+        if(infectionOn()&&length2(tmp.pos-cameraPos())>std::pow(knight?std::max(54.f,infectionDrawDistance()+4):infectionDrawDistance()+4,2))continue;
         if(infected){
             if (tmp.creature<0) tmp.creature=XC_HUNTER;
             tmp.scale = .92f;
@@ -771,9 +774,11 @@ void Game::drawNetPlayers() {
             const bool striking=p.alive&&(p.presentation.flags&WP_MELEE);
             tmp.knightmareForm=infectionActor->infection.kind==INFECTION_KNIGHTMARE;
             tmp.knightmareGlow=infectionKnightmareGlow(length(tmp.pos+Vec3(0,1.65f,0)-cameraPos()));
+            tmp.knightmareDistant=knight&&length(tmp.pos-cameraPos())>infectionDrawDistance();
+            if(tmp.knightmareDistant&&(dot(cameraPos()-tmp.pos,Vec3(-std::sin(tmp.yaw),0,-std::cos(tmp.yaw)))<=0||!lineOfSight(cameraPos(),tmp.pos+Vec3(0,1.75f,0))))tmp.knightmareGlow=0;
             tmp.teleportForm=infectionActor->infection.kind==INFECTION_TELEPORTER;
             tmp.flightForm=infectionActor->infection.kind==INFECTION_HARPY;
-            tmp.screamForm=infectionActor->infection.kind==INFECTION_SCREAMER||tmp.flightForm;
+            tmp.screamForm=infectionActor->infection.kind==INFECTION_SCREAMER;
             tmp.flightPose+=(((tmp.flightForm&&p.alive&&(p.presentation.flags&WP_HARPY_AIR))||(tmp.knightmareForm&&infectionGrappleActive(p.id))?1.f:0.f)-tmp.flightPose)*(1-std::exp(-12.f*frameTime));
             const float spitAge=pvpm.t-infectionActor->infection.spitAt;
             const float screamAge=pvpm.t-infectionActor->infection.screamAt;

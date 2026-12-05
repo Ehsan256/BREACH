@@ -61,3 +61,13 @@ Modifications: fitted black hood, animated double-sided pleated cape, geometric
 red eyes and grin attached to the head, recolored source skin and an original
 cloth atlas extension. All eleven source animation clips retained. Rebuild
 with tools/make-knightmare-model.py. No endorsement by the author implied.
+
+Infection Harpy and Teleporter variants: harpy.bwm and teleporter.bwm.
+Derived from Thin Zombie by Rosswet Mobile, CC BY 3.0, source above.
+Harpy modifications: ribbed arm membranes, swept cranial quills and shoulder
+growths, independently fitted to the original movement and attack clips.
+Teleporter modifications: original head triangles removed, replacement skull,
+facial anatomy and ears, plus hooked shoulder growths. All eleven clips remain.
+Rebuild both with tools/make-infected-variants.py. No endorsement implied.
+textures/teleporter_face.png is a new original facial reference/texture,
+documented in teleporter-face-source.json; it is not from the Thin Zombie pack.

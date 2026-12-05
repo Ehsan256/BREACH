@@ -18,10 +18,10 @@ struct Clip {
 };
 struct Asset {
     bool attempted=false,valid=false; std::vector<Vec2> uv;
-    std::vector<uint32_t> indices,bodyIndices,glowIndices; std::vector<Clip> clips;std::vector<float> restHeight;
+    std::vector<uint32_t> indices,bodyIndices,glowIndices,headIndices; std::vector<Clip> clips;std::vector<float> restHeight,faceBlend;
 };
-Asset assets[5];
-const char* assetNames[]={"horror","thin","crawler","screamer","knightmare"};
+Asset assets[7];
+const char* assetNames[]={"horror","thin","crawler","screamer","knightmare","harpy","teleporter"};
 struct Reader {
     const std::vector<uint8_t>& data; size_t at=0; bool ok=true;
     bool bytes(void* p,size_t n) { if(!ok||n>data.size()-at){ok=false;return false;} std::memcpy(p,data.data()+at,n);at+=n;return true; }
@@ -61,9 +61,9 @@ bool parse(const std::vector<uint8_t>& bytes,Asset& result,std::string* error) {
     a.valid=a.attempted=true;result=std::move(a);return true;
 }
 int assetIndex(int k){return k==XC_STALKER||k==XC_LURKER?2:k==XC_SIREN||k==XC_HUNTER||k==XC_CHOIR?1:0;}
-Asset* load(int k,bool screamForm=false,bool knightmare=false) {
+Asset* load(int k,bool screamForm=false,bool knightmare=false,bool harpy=false,bool teleport=false) {
     if(k<0||k>=XC_COUNT)return nullptr;
-    int id=knightmare?4:screamForm?3:assetIndex(k);Asset& a=assets[id];if(a.attempted)return a.valid?&a:nullptr;a.attempted=true;
+    int id=teleport?6:harpy?5:knightmare?4:screamForm?3:assetIndex(k);Asset& a=assets[id];if(a.attempted)return a.valid?&a:nullptr;a.attempted=true;
     std::string path=std::string("assets/extraction/creatures/")+assetNames[id]+".bwm";
     std::ifstream f(path,std::ios::binary|std::ios::ate);if(!f){f.clear();f.open("../"+path,std::ios::binary|std::ios::ate);}
     if(!f){logLine("[creature] Missing authored mesh %s",path.c_str());return nullptr;}
@@ -74,6 +74,19 @@ Asset* load(int k,bool screamForm=false,bool knightmare=false) {
         const auto uv=a.uv[a.indices[i]];auto& target=uv.x>.75f&&uv.y>.90f?a.glowIndices:a.bodyIndices;
         target.insert(target.end(),a.indices.begin()+i,a.indices.begin()+i+3);
     }
+    if(teleport)for(size_t i=0;i<a.indices.size();i+=3) {
+        auto& target=a.uv[a.indices[i]].x>1.5f?a.headIndices:a.bodyIndices;
+        target.insert(target.end(),a.indices.begin()+i,a.indices.begin()+i+3);
+    }
+    if(teleport) {
+        a.faceBlend.assign(a.uv.size(),1.f);
+        const auto& rest=a.clips.front();
+        for(size_t i=0;i<a.uv.size();++i)if(a.uv[i].x>1.5f) {
+            auto& uv=a.uv[i];uv.x-=2;
+            const float z=rest.low.z+rest.span.z*rest.poses[i].p[2]/65535.f;
+            a.faceBlend[i]=(uv.x<.2f||uv.x>.8f)?1.f:smoothstepf(.01f,.075f,-.245f-z);
+        }
+    }
     logLine("[creature] Loaded %s: %d vertices, %d triangles, %d authored clips",assetNames[id],int(a.uv.size()),int(a.indices.size()/3),int(a.clips.size()));return &a;
 }
 const Clip& clip(const Asset& a,const char* name){for(auto& c:a.clips)if(c.name==name)return c;for(auto& c:a.clips)if(c.name=="attack")return c;return a.clips.front();}
@@ -83,7 +96,7 @@ void sample(const Asset& a,const Clip& c,float phase,std::vector<Vertex>& out) {
     for(size_t v=0;v<count;v++) {
         auto& p=c.poses[size_t(i)*count+v];auto& q=c.poses[size_t(j)*count+v];
         Vec3 n(lerpf(p.n[0],q.n[0],w),lerpf(p.n[1],q.n[1],w),lerpf(p.n[2],q.n[2],w));
-        out[v]={Vec3(c.low.x+c.span.x*lerpf(p.p[0],q.p[0],w)/65535.f,c.low.y+c.span.y*lerpf(p.p[1],q.p[1],w)/65535.f,c.low.z+c.span.z*lerpf(p.p[2],q.p[2],w)/65535.f),normalize(n),a.uv[v],Vec3(1)};
+        out[v]={Vec3(c.low.x+c.span.x*lerpf(p.p[0],q.p[0],w)/65535.f,c.low.y+c.span.y*lerpf(p.p[1],q.p[1],w)/65535.f,c.low.z+c.span.z*lerpf(p.p[2],q.p[2],w)/65535.f),normalize(n),a.uv[v],Vec3(a.faceBlend.empty()?1.f:a.faceBlend[v],1,1)};
     }
 }
 void blend(std::vector<Vertex>& to,const std::vector<Vertex>& from,float w){if(w<=0)return;for(size_t i=0;i<to.size();i++){to[i].pos=lerp(to[i].pos,from[i].pos,w);to[i].normal=normalize(lerp(to[i].normal,from[i].normal,w));}}
@@ -198,7 +211,7 @@ bool evaluate(const Enemy& e,float time,Asset& a,std::vector<Vertex>& out,std::v
     proportions(e,out,e.alive?a.restHeight.data():nullptr);return true;
 }
 struct TextureSet {GLuint color=0,normal=0,rough=0;bool attempted=false;};
-TextureSet textures[5];
+TextureSet textures[6];
 GLuint texture(const std::string& name,bool srgb) {
     std::vector<unsigned char> pixels;int w=0,h=0;std::string path="assets/extraction/creatures/textures/"+name+".png";
     if(!loadImagePixels(path.c_str(),pixels,w,h)&&!loadImagePixels(("../"+path).c_str(),pixels,w,h))return 0;
@@ -208,15 +221,15 @@ TextureSet& material(int k,bool knightmare=false) {
     int n=knightmare?4:assetIndex(k)!=0?3:k==XC_SPITTER?2:k==XC_WARDEN?1:0;auto& t=textures[n];
     if(!t.attempted){t.attempted=true;std::string stem=n==4?"knightmare":n==3?"thin":n==2?"horror_olive":n==1?"horror_pale":"horror_red";t.color=texture(stem+"_albedo",true);if(n<3){t.normal=texture(stem+"_normal",false);t.rough=texture(stem+"_rough",false);}if(!t.color)logLine("[creature] Missing material %s",stem.c_str());}return t;
 }
-struct Instance {Mesh mesh,glow;std::vector<Vertex> vertices,secondary,deathStart,cancelStart;float time=-1e30f,lastSeen=-1e30f,cancelTime=-1e30f;int kind=-1,lastAttack=0;bool dead=false;};
+struct Instance {Mesh mesh,glow,head;std::vector<Vertex> vertices,glowVertices,secondary,deathStart,cancelStart;float time=-1e30f,lastSeen=-1e30f,cancelTime=-1e30f;int kind=-1,lastAttack=0;bool dead=false;};
 std::map<uint64_t,Instance> instances;
 uint64_t key(const Enemy& e){uint32_t seed=0;std::memcpy(&seed,&e.seed,4);return (uint64_t(uint32_t(e.netId))<<32)|(seed^uint32_t(e.creature*0x45d9f3b)^(e.screamForm?0x70000000u:0)^(e.flightForm?0x08000000u:0)^(e.teleportForm?0x04000000u:0)^(e.knightmareForm?0x02000000u:0));}
 }
 
-void extractionPrepareInfectionAssets(){for(int kind:{XC_SPITTER,XC_BRUTE,XC_SIREN}){load(kind);material(kind);}load(XC_SIREN,true);load(XC_HUNTER,false,true);material(XC_HUNTER,true);}
+void extractionPrepareInfectionAssets(){for(int kind:{XC_SPITTER,XC_BRUTE,XC_SIREN}){load(kind);material(kind);}load(XC_SIREN,true);load(XC_HUNTER,false,true);material(XC_HUNTER,true);load(XC_HUNTER,false,false,true);load(XC_CHOIR,false,false,false,true);}
 
 bool extractionValidateAssetBytes(const std::vector<uint8_t>& bytes,std::string* error){Asset a;return parse(bytes,a,error);}
-bool extractionSampleImported(const Enemy& e,float time,std::vector<Vertex>& vertices,std::vector<uint32_t>* indices){Asset* a=load(e.creature,e.screamForm,e.knightmareForm);if(!a)return false;if(indices)*indices=a->indices;thread_local std::vector<Vertex> secondary;return evaluate(e,time,*a,vertices,secondary);}
+bool extractionSampleImported(const Enemy& e,float time,std::vector<Vertex>& vertices,std::vector<uint32_t>* indices){Asset* a=load(e.creature,e.screamForm,e.knightmareForm,e.flightForm,e.teleportForm);if(!a)return false;if(indices)*indices=a->indices;thread_local std::vector<Vertex> secondary;return evaluate(e,time,*a,vertices,secondary);}
 Vec3 extractionAttackMouth(const Enemy& e){
     auto pose=deformSocket(e,socketFrame(assetIndex(e.creature),"spit",.60f));
     return (Mat4::translation(e.pos)*Mat4::rotationY(e.yaw)*Mat4::scaling(Vec3(e.scale))).transformPoint(pose.mouth);
@@ -238,10 +251,10 @@ bool extractionAttackHitCenters(const Enemy& e,Vec3& body,Vec3& head) {
     return true;
 }
 bool extractionDrawImported(const Enemy& e,float time,Shader& shader,bool shadowPass) {
-    Asset* a=load(e.creature,e.screamForm,e.knightmareForm);if(!a||!glGenVertexArrays)return false;
+    Asset* a=load(e.creature,e.screamForm,e.knightmareForm,e.flightForm,e.teleportForm);if(!a||!glGenVertexArrays)return false;
     // A bounded instance cache keeps CPU skinning and the VBO upload at one per
     // visible actor per frame, shared by shadow and main scene submissions.
-    uint64_t id=key(e);if(instances.size()>128)for(auto it=instances.begin();it!=instances.end();){if(time-it->second.lastSeen>2||time<it->second.lastSeen){it->second.mesh.destroy();it->second.glow.destroy();it=instances.erase(it);}else ++it;}
+    uint64_t id=key(e);if(instances.size()>128)for(auto it=instances.begin();it!=instances.end();){if(time-it->second.lastSeen>2||time<it->second.lastSeen){it->second.mesh.destroy();it->second.glow.destroy();it->second.head.destroy();it=instances.erase(it);}else ++it;}
     auto& in=instances[id];in.lastSeen=time;
     if(time<in.time||in.kind!=e.creature||(e.alive&&in.dead)){
         in.cancelStart.clear();in.deathStart.clear();in.lastAttack=0;
@@ -262,18 +275,32 @@ bool extractionDrawImported(const Enemy& e,float time,Shader& shader,bool shadow
     shader.setMat4("uModel",Mat4::translation(e.pos)*Mat4::rotationY(e.yaw)*Mat4::scaling(Vec3(e.scale)));
     if(!shadowPass){auto& t=material(e.creature,e.knightmareForm);shader.set1i("uUseTex",t.color?1:0);shader.set1i("uUseNormal",t.normal?1:0);shader.set1i("uUseRough",t.rough?1:0);shader.set1i("uOperatorSurface",0);shader.set1f("uDetail",0);shader.set1f("uRoughness",.76f);shader.set1f("uSpecular",.035f);
         glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,t.color);glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,t.normal);glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,t.rough);glActiveTexture(GL_TEXTURE0);
-        Vec3 tint=e.alive?(e.teleportForm?Vec3(.75f,.55f,1.f):e.flightForm?Vec3(.79f,.91f,1.05f):Vec3(1)):Vec3(.72f);if(e.hitFlash>0)tint=lerp(tint,Vec3(.95f,.22f,.16f),clampf(e.hitFlash/.12f,0,1)*.5f);shader.set3f("uBaseColor",tint);
+        Vec3 tint=e.alive?(e.teleportForm?Vec3(.55f,.47f,.65f):e.flightForm?Vec3(.79f,.91f,1.05f):Vec3(1)):Vec3(.72f);if(e.hitFlash>0)tint=lerp(tint,Vec3(.95f,.22f,.16f),clampf(e.hitFlash/.12f,0,1)*.5f);shader.set3f("uBaseColor",tint);
     }
     if(!shadowPass)shader.set1i("uClothAtlas",e.knightmareForm?1:0);
-    in.mesh.draw();
+    if(!e.knightmareDistant||shadowPass)in.mesh.draw();
+    if(e.teleportForm&&!a->headIndices.empty()) {
+        if(!in.head.vao)in.head.upload(in.vertices,a->headIndices);
+        else {glBindBuffer(GL_ARRAY_BUFFER,in.head.vbo);glBufferSubData(GL_ARRAY_BUFFER,0,GLsizeiptr(in.vertices.size()*sizeof(Vertex)),in.vertices.data());glBindBuffer(GL_ARRAY_BUFFER,0);}
+        if(!shadowPass){auto& face=textures[5];if(!face.attempted){face.attempted=true;face.color=texture("teleporter_face",true);}shader.set1i("uUseTex",face.color?1:0);shader.set1i("uUseNormal",0);shader.set1i("uUseRough",0);shader.set3f("uBaseColor",e.alive?Vec3(1):Vec3(.72f));shader.set1f("uRoughness",.95f);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,face.color);}
+        if(!shadowPass)shader.set1i("uFaceProjection",1);
+        in.head.draw();
+        if(!shadowPass)shader.set1i("uFaceProjection",0);
+    }
     if(e.knightmareForm&&!shadowPass&&e.alive&&e.knightmareGlow>.001f&&!a->glowIndices.empty()) {
-        if(!in.glow.vao)in.glow.upload(in.vertices,a->glowIndices);
-        else {glBindBuffer(GL_ARRAY_BUFFER,in.glow.vbo);glBufferSubData(GL_ARRAY_BUFFER,0,GLsizeiptr(in.vertices.size()*sizeof(Vertex)),in.vertices.data());glBindBuffer(GL_ARRAY_BUFFER,0);}
+        // Keep thin eye/grin geometry from disappearing between pixels at
+        // range. This is a small surface expansion, still depth tested, never
+        // a screen marker; the close-up sculpt remains unchanged.
+        in.glowVertices=in.vertices;
+        const float spread=(1-clampf(e.knightmareGlow,0,1))*.065f;
+        for(auto& vertex:in.glowVertices)if(vertex.uv.x>.75f&&vertex.uv.y>.90f)vertex.pos+=vertex.normal*spread;
+        if(!in.glow.vao)in.glow.upload(in.glowVertices,a->glowIndices);
+        else {glBindBuffer(GL_ARRAY_BUFFER,in.glow.vbo);glBufferSubData(GL_ARRAY_BUFFER,0,GLsizeiptr(in.glowVertices.size()*sizeof(Vertex)),in.glowVertices.data());glBindBuffer(GL_ARRAY_BUFFER,0);}
         shader.set1i("uUseTex",0);shader.set1i("uUseNormal",0);shader.set1i("uUseRough",0);
-        shader.set3f("uBaseColor",Vec3(1.7f,.012f,.006f)*e.knightmareGlow);shader.set1f("uEmissive",1.8f);
-        in.glow.draw();shader.set1f("uEmissive",0);
+        shader.set3f("uBaseColor",Vec3(1.7f,.012f,.006f)*e.knightmareGlow);shader.set1f("uEmissive",1.8f);shader.set1i("uFaceGlow",1);
+        in.glow.draw();shader.set1f("uEmissive",0);shader.set1i("uFaceGlow",0);
     }
     if(!shadowPass){shader.set1i("uClothAtlas",0);shader.set1i("uUseTex",0);shader.set1i("uUseNormal",0);shader.set1i("uUseRough",0);shader.set1i("uOperatorSurface",0);glActiveTexture(GL_TEXTURE0);}
     return true;
 }
-void extractionDestroyAssets(){for(auto& pair:instances){pair.second.mesh.destroy();pair.second.glow.destroy();}instances.clear();for(auto& t:textures){if(t.color)glDeleteTextures(1,&t.color);if(t.normal)glDeleteTextures(1,&t.normal);if(t.rough)glDeleteTextures(1,&t.rough);t=TextureSet();}for(auto& a:assets)a=Asset();}
+void extractionDestroyAssets(){for(auto& pair:instances){pair.second.mesh.destroy();pair.second.glow.destroy();pair.second.head.destroy();}instances.clear();for(auto& t:textures){if(t.color)glDeleteTextures(1,&t.color);if(t.normal)glDeleteTextures(1,&t.normal);if(t.rough)glDeleteTextures(1,&t.rough);t=TextureSet();}for(auto& a:assets)a=Asset();}
