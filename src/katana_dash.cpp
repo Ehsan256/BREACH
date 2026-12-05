@@ -96,8 +96,8 @@ void Game::updateKatanaDash(float dt) {
             Vec3 impact=e.pos+Vec3(0,clampf(1.05f*e.scale,.7f,1.8f),0);
             if(!clearBlade(impact))continue;
             rememberHit(1,e.netId,e.pvpBotLife);e.hurtT=std::max(e.hurtT,.35f);
-            float bonus=gameMode==MODE_EXTRACTION?1.f:upgDamageMul(4)*powerupDamageMul();
-            damageEnemy(e,cleaveDamage*bonus,false,impact,true,4);connected=true;
+            float bonus=gameMode==MODE_EXTRACTION?1.f:upgDamageMul(W_KATANA)*powerupDamageMul();
+            damageEnemy(e,cleaveDamage*bonus,false,impact,true,W_KATANA);connected=true;
         }
         if(net.active()&&!net.coop())for(const auto& peer:net.players()) {
             if(peer.local||!peer.alive||peer.health<=0||(!net.ffa()&&peer.team==net.myTeam()))continue;
@@ -105,7 +105,7 @@ void Game::updateKatanaDash(float dt) {
             // A new life is a different target, even when its player ID is reused.
             Vec3 feet(peer.rx,peer.ry,peer.rz);
             if(alreadyHit(2,peer.id,peer.pvpLife)||!eligible(feet)||!clearBlade(feet+Vec3(0,1.05f,0)))continue;
-            rememberHit(2,peer.id,peer.pvpLife);net.hitPlayer(peer.id,cleaveDamage,false,true,4);connected=true;
+            rememberHit(2,peer.id,peer.pvpLife);net.hitPlayer(peer.id,cleaveDamage,false,true,W_KATANA);connected=true;
         }
         hfx.srcTag=previousTag;
         if(connected&&!pvpOn()){hitmarker=.22f;hitmarkerHead=false;}

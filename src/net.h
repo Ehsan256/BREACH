@@ -243,6 +243,7 @@ public:
     NetPlayer* findById(int id) { return find(id); }
     const NetPlayer* findById(int id) const { for(const auto& p:m_players)if(p.id==id)return &p;return nullptr; }
     void hitPlayer(int targetId, float dmg, bool head, bool cleave=false, int weapon=-1);
+    std::function<bool(int shooter,int target,float yaw,float pitch)> meleeContact; // host capsule, arc, cover and bounded rewind for knife/claws
     std::function<bool(int shooter,int target)> meleeCover; // host Game checks actual solid cover before katana damage
     std::function<bool(int,float,float,float)> damageAuthority; // optional mode-owned health resolution
     void damageClient(int targetId, float dmg, float sx, float sz);

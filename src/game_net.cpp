@@ -133,6 +133,7 @@ void Game::netPushLocal() {
         const auto* p=pvpm.find(shooter);
         return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpm.evolutionWeapon(p->evolutionStage):-1);
     };
+    if(net.isHost())net.meleeContact=[this](int s,int t,float yaw,float pitch){return meleePlayerContact(s,t,yaw,pitch);};
     if(net.isHost())net.meleeCover=[this](int shooter,int target){return katanaCover(shooter,target);};
     net.setLocalSkin(g_set.skin);       // keep the operator skin in sync (changed in Settings / the lobby)
     {   // B3: attachments of the current weapon ride on the P packet (optic / suppressor / grip, weapon_logic.h)
@@ -243,7 +244,7 @@ void Game::netHandleEvents() {
             hfx.shooterWeapon = hb.weapon;
             float damage=hb.dmg;
             if(hb.cleave&&gameMode!=MODE_EXTRACTION) {
-                auto levels=upg.table.find(hb.shooter);int level=levels==upg.table.end()?0:levels->second.lvl[4];
+                auto levels=upg.table.find(hb.shooter);int level=levels==upg.table.end()?0:levels->second.lvl[W_KATANA];
                 damage=220.f*upgEffect(level,1).damage*powerupDamageMul();
             }
             if(gameMode==MODE_EXTRACTION) {
