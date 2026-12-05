@@ -116,7 +116,7 @@ void Game::netPushLocal() {
     // exception local to the active event and retain bounded packet-loss motion.
     const bool fastMotion=rocketRiotEventActive(RIOT_EVENT_SPEED_DEMON) ||
         (infectionOn() && pvpm.infection.event==INFECTION_HUNT_SURGE);
-    for(auto& peer:net.players())peer.motion.maximumSpeed=fastMotion?24.f:15.f;
+    for(auto& peer:net.players())peer.motion.maximumSpeed=fastMotion||infectionFlying(peer.id)?24.f:15.f;
     net.localArmory=[this](int weapon) {
         int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);
         armory::WeaponConfig c;c.weapon=w;
@@ -149,6 +149,7 @@ void Game::netPushLocal() {
             if (infectionFlashlightIntensity() > .25f) pose.flags |= WP_FLASHLIGHT;
             if (infectionLunge && (pose.flags & WP_MELEE) && infectionInfected(pvpLocalId())) pose.flags |= WP_CLAW_LUNGE;
             if (player.slideT > 0) pose.flags |= WP_SLIDE;
+            if (infectionFlying(pvpLocalId()) && !player.onGround) pose.flags |= WP_HARPY_AIR;
             if (!infectionInfected(pvpLocalId())) {
                 if (weapons[infectionPrimary].reserve>=weaponMagSize(weapons[infectionPrimary],infectionPrimary))
                     pose.flags |= WP_SPARE_PRIMARY;
@@ -767,11 +768,13 @@ void Game::drawNetPlayers() {
             tmp.animReach = smoothstepf(.08f,2.5f,tmp.animSpd);
             const auto& form=infectionClassDef(infectionActor->infection.kind);
             const bool striking=p.alive&&(p.presentation.flags&WP_MELEE);
-            tmp.screamForm=infectionActor->infection.kind==INFECTION_SCREAMER;
+            tmp.flightForm=infectionActor->infection.kind==INFECTION_HARPY;
+            tmp.screamForm=infectionActor->infection.kind==INFECTION_SCREAMER||tmp.flightForm;
+            tmp.flightPose+=((tmp.flightForm&&p.alive&&(p.presentation.flags&WP_HARPY_AIR)?1.f:0.f)-tmp.flightPose)*(1-std::exp(-12.f*frameTime));
             const float spitAge=pvpm.t-infectionActor->infection.spitAt;
             const float screamAge=pvpm.t-infectionActor->infection.screamAt;
             const bool spit=p.alive&&spitAge>=0&&spitAge<INFECTION_SPIT_WINDUP+.65f;
-            const bool scream=p.alive&&tmp.screamForm&&screamAge>=0&&screamAge<1.25f;
+            const bool scream=p.alive&&!tmp.flightForm&&tmp.screamForm&&screamAge>=0&&screamAge<1.25f;
             const float progress=spit?(spitAge<INFECTION_SPIT_WINDUP?.6f*spitAge/INFECTION_SPIT_WINDUP:.6f+(spitAge-INFECTION_SPIT_WINDUP)/.65f*.4f):
                 scream?(screamAge<.35f?.6f*screamAge/.35f:.6f+(screamAge-.35f)/.9f*.4f):p.presentation.actionU/1000.f;
             const float contact=spit||scream?.6f:form.windup/form.duration;

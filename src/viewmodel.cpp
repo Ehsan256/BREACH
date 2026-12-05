@@ -2219,6 +2219,10 @@ void Game::drawViewmodel(const Mat4& proj) {
             const float draw=1-smoothstepf(0,.22f,age),thrust=std::sin(clampf((age-.12f)/.75f,0,1)*PI);
             DV=DV*Mat4::translation({0,.035f*thrust,.07f*draw-.09f*thrust})*Mat4::rotationX(-.13f*thrust);
         }
+        if(infectionFlying(p->id)&&!player.onGround) {
+            const float dive=clampf(-player.vel.y/18.f,-1.f,1.f);
+            DV=DV*Mat4::translation({0,.035f,.025f})*Mat4::rotationX(.06f*dive);
+        }
         age=pvpm.t-p->infection.screamAt;
         if(p->infection.kind==INFECTION_SCREAMER && age>=0 && age<1.25f) {
             const float lift=std::sin(age/1.25f*PI);

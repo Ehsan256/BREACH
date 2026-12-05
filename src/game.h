@@ -350,6 +350,7 @@ extern const float ANCHOR_TENDRIL_DMG;
 
 struct Enemy {
     bool screamForm=false; // Infection-only long-haired Siren mesh; same animation rig.
+    bool flightForm=false; float flightPose=0; // Harpy: blend authored airborne reach, never move its hitbox.
     int creature=-1, exPhase=0; // Extraction-only roster; ordinary modes retain -1
     float exArmor=0, exRecover=0, exRecoverMax=0, exWindup=0;
     Vec3 pos;
@@ -1199,7 +1200,11 @@ private:
     // PvP modes (pvp.cpp / pvp.h): inert unless the current map registered PvpRules and pvpStart() succeeded
     PvpMatch pvpm;
     const InfectionClassDef& infectionLocalClass() const;
-    bool infectionEndlessStamina() const; // infected Runner: sprint never drains
+    bool infectionEndlessStamina() const; // Runner and Harpy sprint never drain
+    bool infectionFlying(int id) const;
+    void infectionFlightUpdate();
+    std::unordered_map<int,InfectionFlightTrack> infectionFlights;
+    int infectionFlightEpoch=-1;
     float infectionDrawDistance() const;
     void infectionClassInput();
     void infectionClassUpdate(float dt);

@@ -616,7 +616,8 @@ void Game::updatePlayer(float dt) {
     if(wpnMenuOpen)ix=iz=0;
     if(gameMode==MODE_EXTRACTION)player.rootT=std::max(0.f,exLife.slots[extractionLocalId()].recovery);
     if(player.rootT>0){ix=iz=0;player.vel.x=player.vel.z=0;}
-    const bool sprintIn=inputToggled(g_set.sprintToggle,sprintLatch,actDown(ACT_SPRINT),actPressed(ACT_SPRINT));
+    const bool harpy=infectionFlying(pvpLocalId());
+    const bool sprintIn=harpy||inputToggled(g_set.sprintToggle,sprintLatch,actDown(ACT_SPRINT),actPressed(ACT_SPRINT));
     const bool jump=actDown(ACT_JUMP);
     player.slideCooldown=std::max(0.f,player.slideCooldown-dt);
     player.slideT=std::max(0.f,player.slideT-dt);
@@ -730,7 +731,7 @@ void Game::updatePlayer(float dt) {
 
     // ---- C2: mantle / vault over waist-high cover and car trunks (findMantle in collision.cpp). Jump into a ledge 0.5..1.25 m above the feet
     player.mantleCd = std::max(0.0f, player.mantleCd - dt);
-    if (!disguised && player.mantleT <= 0.0f && player.mantleCd <= 0.0f && !player.launch.active && iz > 0.1f && !wantCrouch && player.rootT <= 0.0f && state == ST_PLAY &&
+    if (!harpy && !disguised && player.mantleT <= 0.0f && player.mantleCd <= 0.0f && !player.launch.active && iz > 0.1f && !wantCrouch && player.rootT <= 0.0f && state == ST_PLAY &&
         ((player.onGround && actPressed(ACT_JUMP)) || (!player.onGround && actDown(ACT_JUMP) && player.vel.y > -4.0f))) {
         Vec3 mTo; float mTop = 0.0f;
         if (findMantle(player.pos, player.yaw, mTo, mTop)) {
@@ -761,8 +762,8 @@ void Game::updatePlayer(float dt) {
         return;
     }
 
-    const float GRAVITY = 20.0f*evolutionChaosGravityScale()*rocketRiotGravityScale(), JUMP_SPEED = rocketRiotJumpSpeed();
-    const float GROUND_ACCEL = refined?10.0f:6.0f, AIR_ACCEL = 12.0f, AIR_WISH_CAP = 0.76f;
+    const float GRAVITY = 20.0f*evolutionChaosGravityScale()*rocketRiotGravityScale()*(harpy?INFECTION_HARPY_GRAVITY:1.f), JUMP_SPEED = harpy?INFECTION_HARPY_JUMP:rocketRiotJumpSpeed();
+    const float GROUND_ACCEL = refined?10.0f:6.0f, AIR_ACCEL = harpy?3.8f:12.0f, AIR_WISH_CAP = harpy?maxSpeed:0.76f;
     const float FRICTION = refined?8.5f:6.0f, STOP_SPEED = 1.9f*riotSpeed, MAX_AIR_SPEED = (knockoutOn()?16.f:11.5f)*riotSpeed;
     // fall damage: fallDamage() in collision.h (C6)
 
@@ -885,7 +886,7 @@ void Game::updatePlayer(float dt) {
                 audio.play(SND_LAND, lv, 0.0f, rndRange(0.94f, 1.06f));
                 audio.play((SoundId)stepSoundAt(player.pos), lv * 0.55f, 0.0f, rndRange(0.85f, 0.95f));
             }
-            if (impact > FALL_SAFE_SPEED && !rocketArenaOn())
+            if (impact > FALL_SAFE_SPEED && !rocketArenaOn() && !harpy)
                 damagePlayer(fallDamage(impact), player.pos + Vec3(0, 0.1f, 0));
             newY = gA;
             player.vel.y = 0.0f;

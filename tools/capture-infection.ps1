@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Build,
     [int[]]$Maps=@(3,25,26,31),
-    [ValidateSet('survivor','infected','attack','nightvision','flares','picker','scream','poison')][string]$View='infected',
+    [ValidateSet('survivor','infected','attack','nightvision','flares','picker','scream','poison','flight')][string]$View='infected',
     [ValidateRange(0,3)][int]$Quality=1,
     [ValidateRange(1,240)][int]$Frames=90
 )
