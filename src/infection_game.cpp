@@ -443,6 +443,7 @@ void Game::infectionHud() {
             const int cooldown = (int)std::ceil(nextHowl-pvpm.t);
             std::string ability;
             if(device.kind==INFECTION_SCREAMER)ability=device.screamUsed?"SCREAM SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / SCREAM / REVEAL HUMANS 3s";
+            else if(device.kind==INFECTION_HARPY)ability=keyName(g_set.key[ACT_JUMP])+" / SKY LEAP / LAND ON A HUMAN / LMB CLAW";
             else if(device.kind==INFECTION_SPITTER)ability=pvpm.t<device.nextSpit?"POISON READY IN "+std::to_string(int(std::ceil(device.nextSpit-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / THROW POISON";
             else ability=cooldown>0?"HOWL READY IN "+std::to_string(cooldown)+"s":keyName(g_set.key[ACT_GRENADE])+" / RALLY HOWL";
             hud.centered(fontSmall,x,y+130*u,.33f*u,pale,ability);

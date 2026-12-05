@@ -14,7 +14,7 @@ const InfectionClassDef& Game::infectionLocalClass() const {
 }
 bool Game::infectionEndlessStamina() const {
     const auto* p=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
-    return p&&p->team==INFECTION_INFECTED&&p->infection.kind==INFECTION_RUNNER;
+    return p&&p->team==INFECTION_INFECTED&&(p->infection.kind==INFECTION_RUNNER||p->infection.kind==INFECTION_HARPY);
 }
 bool Game::infectionChooseClass(int id,int epoch,int life,int kind){
     if(!net.isHost()||!infectionOn()||pvpm.over||epoch!=pvpm.epoch||kind<0||kind>=INFECTION_CLASS_COUNT)return false;
@@ -71,6 +71,7 @@ void Game::infectionClassUpdate(float dt){
     }
     auto& shots=pvpm.infection.spit;
     if(pvpm.over){shots.clear();return;}
+    infectionFlightUpdate();
     // Collision and health changes run on the host, including moving-train falls.
     if(mapIndex==trainMapId()){
         std::vector<int> fallen;for(const auto& p:pvpm.pl)if(p.present&&p.alive&&(p.pos.y<1.1f||std::fabs(p.pos.x)>8.f||p.pos.z<TrainLayout::front-2||p.pos.z>TrainLayout::rear+2))fallen.push_back(p.id);

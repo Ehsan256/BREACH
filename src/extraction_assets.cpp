@@ -184,6 +184,13 @@ bool evaluate(const Enemy& e,float time,Asset& a,std::vector<Vertex>& out,std::v
             }else blend(out,secondary,attack);
         }
     }
+    if(e.alive&&e.flightForm&&e.flightPose>.001f) {
+        // Reuse the rig-baked reach: shoulders, fingers and hair stay attached.
+        // A real claw swing takes precedence over the airborne pose.
+        const float action=e.atkKind>0?smoothstepf(0,.18f,std::max(e.tele,e.exRecover)):0.f;
+        const float w=clampf(e.flightPose,0,1)*.9f*(1-action);
+        sample(a,clip(a,"lunge"),.43f,secondary);blend(out,secondary,w);
+    }
     proportions(e,out,e.alive?a.restHeight.data():nullptr);return true;
 }
 struct TextureSet {GLuint color=0,normal=0,rough=0;bool attempted=false;};
@@ -199,7 +206,7 @@ TextureSet& material(int k) {
 }
 struct Instance {Mesh mesh;std::vector<Vertex> vertices,secondary,deathStart,cancelStart;float time=-1e30f,lastSeen=-1e30f,cancelTime=-1e30f;int kind=-1,lastAttack=0;bool dead=false;};
 std::map<uint64_t,Instance> instances;
-uint64_t key(const Enemy& e){uint32_t seed=0;std::memcpy(&seed,&e.seed,4);return (uint64_t(uint32_t(e.netId))<<32)|(seed^uint32_t(e.creature*0x45d9f3b)^(e.screamForm?0x70000000u:0));}
+uint64_t key(const Enemy& e){uint32_t seed=0;std::memcpy(&seed,&e.seed,4);return (uint64_t(uint32_t(e.netId))<<32)|(seed^uint32_t(e.creature*0x45d9f3b)^(e.screamForm?0x70000000u:0)^(e.flightForm?0x08000000u:0));}
 }
 
 void extractionPrepareInfectionAssets(){for(int kind:{XC_SPITTER,XC_BRUTE,XC_SIREN}){load(kind);material(kind);}load(XC_SIREN,true);}
@@ -251,7 +258,7 @@ bool extractionDrawImported(const Enemy& e,float time,Shader& shader,bool shadow
     shader.setMat4("uModel",Mat4::translation(e.pos)*Mat4::rotationY(e.yaw)*Mat4::scaling(Vec3(e.scale)));
     if(!shadowPass){auto& t=material(e.creature);shader.set1i("uUseTex",t.color?1:0);shader.set1i("uUseNormal",t.normal?1:0);shader.set1i("uUseRough",t.rough?1:0);shader.set1i("uOperatorSurface",0);shader.set1f("uDetail",0);shader.set1f("uRoughness",.76f);shader.set1f("uSpecular",.035f);
         glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,t.color);glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,t.normal);glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,t.rough);glActiveTexture(GL_TEXTURE0);
-        Vec3 tint=e.alive?Vec3(1):Vec3(.72f);if(e.hitFlash>0)tint=lerp(tint,Vec3(.95f,.22f,.16f),clampf(e.hitFlash/.12f,0,1)*.5f);shader.set3f("uBaseColor",tint);
+        Vec3 tint=e.alive?(e.flightForm?Vec3(.79f,.91f,1.05f):Vec3(1)):Vec3(.72f);if(e.hitFlash>0)tint=lerp(tint,Vec3(.95f,.22f,.16f),clampf(e.hitFlash/.12f,0,1)*.5f);shader.set3f("uBaseColor",tint);
     }
     in.mesh.draw();
     if(!shadowPass){shader.set1i("uUseTex",0);shader.set1i("uUseNormal",0);shader.set1i("uUseRough",0);shader.set1i("uOperatorSurface",0);glActiveTexture(GL_TEXTURE0);}

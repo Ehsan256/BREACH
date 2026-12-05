@@ -103,7 +103,12 @@ int runMeleeRegressionTests(Game&) {
     c.melee();advance(.65f);
     check("a real human jump through the movement loop does not grant melee immunity",jumped&&agree(hid,55));
     setupClaw({0,0,-4});c.infectionLunge=true;c.melee();advance(.65f);
+    logLine("[melee-regression] lunge local z=%.3f host z=%.3f hp=%.1f/%.1f/%.1f",c.player.pos.z,h.net.findById(cid)->z,h.pvpm.find(hid)->health,c.pvpm.find(hid)->health,o.pvpm.find(hid)->health);
     check("remote lunge movement and its animation contact produce one authoritative hit",c.player.pos.z<-.9f&&agree(hid,55));
+    setupClaw({0,0,-4});
+    const bool oldPoseMisses=!h.meleePlayerContact(cid,hid,0,0);
+    place(c,{0,0,-1.5f});c.meleeStrike();drain(250);
+    check("contact publishes the new melee body before damage even between movement ticks",oldPoseMisses&&agree(hid,55));
     setupClaw({0,1,-2});
     const bool firstHit=h.pvpDamage(cid,hid,55,false,{},-2);
     const float due=h.pvpm.find(cid)->infection.nextStrike;

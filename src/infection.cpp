@@ -13,7 +13,8 @@ const InfectionClassDef& infectionClassDef(int kind) {
         {"RUNNER",100,1.30f,100,.8f,.36f,.58f,-1},
         {"BILEWEAVER",125,1.05f,45,1.f,.36f,.58f,XC_SPITTER},
         {"IRONHIDE",450,.72f,700,1.35f,.55f,.82f,XC_BRUTE},
-        {"SCREAMER",140,1.12f,85,.95f,.38f,.64f,XC_SIREN}
+        {"SCREAMER",140,1.12f,85,.95f,.38f,.64f,XC_SIREN},
+        {"HARPY",125,1.16f,90,.90f,.28f,.56f,XC_HUNTER}
     };
     return forms[clampInt(kind,0,INFECTION_CLASS_COUNT-1)];
 }
@@ -427,7 +428,7 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
 void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
     const auto& state = snapshot.infection;
     const auto deciseconds = [](float time) { return (int)std::lround(time * 10); };
-    out << " IF 8 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
+    out << " IF 9 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
         << ' ' << state.conversion << ' ' << state.convertedId << ' ' << state.event << ' ' << state.eventSerial
         << ' ' << state.supplySite << ' ' << deciseconds(state.elapsed) << ' ' << deciseconds(state.eventUntil)
         << ' ' << deciseconds(state.revealUntil) << ' ' << (int)state.reveal.x << ' ' << (int)state.reveal.z
@@ -441,7 +442,7 @@ void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
             (stats.reinforcement ? 8 : 0) | (stats.entrance << 4);
         out << ' ' << deciseconds(stats.survived) << ' ' << deciseconds(stats.infectedTime)
             << ' ' << stats.infections << ' ' << stats.supplies << ' ' << flags << ' ' << player.damage << ' ' << stats.ammoGrants;
-        out << ' ' << (stats.kind+4*stats.selected) << ' ' << deciseconds(stats.nextSpit) << ' ' << deciseconds(stats.spitAt) << ' ' << deciseconds(stats.bottleAt) << ' ' << stats.screamUsed << ' ' << stats.screamSerial << ' ' << deciseconds(stats.screamAt);
+        out << ' ' << (stats.kind+8*stats.selected) << ' ' << deciseconds(stats.nextSpit) << ' ' << deciseconds(stats.spitAt) << ' ' << deciseconds(stats.bottleAt) << ' ' << stats.screamUsed << ' ' << stats.screamSerial << ' ' << deciseconds(stats.screamAt);
         if (stats.bottleAt > 0)
             out << ' ' << std::lround(stats.bottlePos.x*10) << ' ' << std::lround(stats.bottlePos.y*10)
                 << ' ' << std::lround(stats.bottlePos.z*10);
@@ -472,7 +473,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
              >> state.conversion >> state.convertedId >> state.event >> state.eventSerial >> state.supplySite
              >> elapsed >> eventUntil >> revealUntil >> x >> z >> firstConversion >> lastSurvivorAt
              >> nextReveal >> state.breakerSite >> breakerUntil >> breakerReady
-             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset) || tag != "IF" || version != 8) return false;
+             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset) || tag != "IF" || version != 9) return false;
     const auto validId = [](int id) { return id == -1 || (id > 0 && id <= 1000000); };
     if (snapshot.pl.size() > 8 || !snapshot.pts.empty() || snapshot.winnerPlayer != -1 ||
         state.phase < INFECTION_WAITING || state.phase > INFECTION_FINISHED ||
@@ -513,11 +514,11 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
             ((flags >> 4) && !(flags & 8)) ||
             stats.infections < 0 || stats.infections > 100000 || stats.supplies < 0 || stats.supplies > 100 ||
             player.damage < 0 || player.damage > 1000000 || stats.ammoGrants < 0 || stats.ammoGrants > 100000 ||
-            forms < 0 || (forms&3) >= INFECTION_CLASS_COUNT || (forms>>2) >= INFECTION_CLASS_COUNT ||
+            forms < 0 || (forms&7) >= INFECTION_CLASS_COUNT || (forms>>3) >= INFECTION_CLASS_COUNT ||
             nextSpit < 0 || nextSpit > 100000 || spitAt < -100 || spitAt > 100000 ||
             bottle < 0 || bottle/10.f > snapshot.t+1) return false;
         stats.screamAt=screamAt*.1f;
-        stats.kind=forms&3;stats.selected=forms>>2;stats.nextSpit=nextSpit*.1f;stats.spitAt=spitAt*.1f;
+        stats.kind=forms&7;stats.selected=forms>>3;stats.nextSpit=nextSpit*.1f;stats.spitAt=spitAt*.1f;
         if (bottle > 0) {
             int bx, by, bz;
             if (!(in >> bx >> by >> bz) || bx < -20000 || bx > 20000 || by < -20000 || by > 20000 || bz < -20000 || bz > 20000) return false;
