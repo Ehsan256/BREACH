@@ -201,7 +201,8 @@ void Game::infectionDrawLighting() {
 
 bool Game::infectionCanFight() const {
     const auto* local = pvpm.find(pvpLocalId());
-    return pvpm.infection.phase == INFECTION_ACTIVE && !pvpm.over && local && local->alive && local->life == pvpAppliedLife;
+    return pvpm.infection.phase == INFECTION_ACTIVE && !pvpm.over && local && local->alive && local->life == pvpAppliedLife &&
+        !(local->infection.teleportSerial>0&&local->infection.teleportLife==local->life&&pvpm.t<local->infection.teleportAt+INFECTION_TELEPORT_RECOVERY);
 }
 
 bool Game::infectionWeaponAllowed(int weapon) const {
@@ -387,6 +388,7 @@ void Game::infectionPresentation() {
 
 void Game::infectionHud() {
     infectionScreamHud();
+    infectionTeleportHud();
     infectionGearHud();
     const auto& round = pvpm.infection;
     const auto* local = pvpm.find(pvpLocalId());
@@ -443,6 +445,7 @@ void Game::infectionHud() {
             const int cooldown = (int)std::ceil(nextHowl-pvpm.t);
             std::string ability;
             if(device.kind==INFECTION_SCREAMER)ability=device.screamUsed?"SCREAM SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / SCREAM / REVEAL HUMANS 3s";
+            else if(device.kind==INFECTION_TELEPORTER)ability=device.teleportUsed?"TELEPORT SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / TELEPORT BEHIND NEAREST HUMAN / 15m";
             else if(device.kind==INFECTION_HARPY)ability=keyName(g_set.key[ACT_JUMP])+" / SKY LEAP / LAND ON A HUMAN / LMB CLAW";
             else if(device.kind==INFECTION_SPITTER)ability=pvpm.t<device.nextSpit?"POISON READY IN "+std::to_string(int(std::ceil(device.nextSpit-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / THROW POISON";
             else ability=cooldown>0?"HOWL READY IN "+std::to_string(cooldown)+"s":keyName(g_set.key[ACT_GRENADE])+" / RALLY HOWL";

@@ -7,7 +7,7 @@
 
 constexpr int INFECTION_SURVIVOR = 0;
 constexpr int INFECTION_INFECTED = 1;
-enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_HARPY, INFECTION_CLASS_COUNT };
+enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_HARPY, INFECTION_TELEPORTER, INFECTION_CLASS_COUNT };
 constexpr int INFECTION_POISON_WEAPON=-24;
 constexpr float INFECTION_HARPY_JUMP=18.f, INFECTION_HARPY_GRAVITY=.60f;
 struct InfectionFlightTrack { int life=-1; Vec3 pos; float clock=0; bool ready=false,armed=false,spent=false; };
@@ -95,7 +95,8 @@ struct InfectionFlare {
     }
 };
 constexpr int INFECTION_FLARES = 3;
-constexpr float INFECTION_VISION_SECONDS = 3.f;
+constexpr float INFECTION_VISION_SECONDS = 3.f, INFECTION_VISION_RECHARGE = 55.f;
+constexpr float INFECTION_TELEPORT_RANGE=15.f, INFECTION_TELEPORT_RECOVERY=1.2f;
 constexpr float INFECTION_SPIT_RECHARGE = 4.f;
 constexpr float INFECTION_SPIT_WINDUP = .22f;
 constexpr float INFECTION_SCREAM_SECONDS = 3.f;
@@ -108,6 +109,9 @@ struct InfectionPlayer {
     float nextSpit=0,spitAt=-10;
     int screamUsed=0, screamSerial=0;
     float screamAt=-10;
+    int teleportUsed=0,teleportSerial=0,teleportLife=0,teleportTarget=0;
+    float teleportAt=-10,teleportYaw=0;
+    Vec3 teleportPos,teleportWarn;
     float survived = 0, infectedTime = 0, nextStrike = 0;
     int infections = 0, supplies = 0, ammoGrants = 0;
     bool wasFirst = false, wasLast = false;
@@ -120,6 +124,10 @@ struct InfectionPlayer {
     bool reinforcement = false;
     int respawnsUsed = 0;           // this zombie's own respawns, out of InfectionRound::respawnLimit
 };
+
+inline float infectionVisionCooldown(const InfectionPlayer& p,float now) {
+    return p.visionUsed?std::max(0.f,p.visionUntil-INFECTION_VISION_SECONDS+INFECTION_VISION_RECHARGE-now):0.f;
+}
 
 struct InfectionRound {
     std::vector<InfectionSpit> spit; int spitSerial=0; float snapshotClock=0;

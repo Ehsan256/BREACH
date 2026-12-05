@@ -793,7 +793,7 @@ void Net::leave() {
     huntActive=false;huntMoveGate=nullptr;huntVisibility=nullptr;huntVoiceGate=nullptr;huntFilter=nullptr;evHunt.clear();
     m_localPresentation=WeaponPresentation();
     m_localArmory=armory::WeaponConfig();localArmory=nullptr;armoryGate=nullptr;
-    m_cleave.clear();meleeCover=nullptr;meleeContact=nullptr;
+    m_cleave.clear();meleeCover=nullptr;meleeContact=nullptr;playerPoseGate=nullptr;
     generation++; evThrowable.clear(); m_moveSeq=0; m_sendT=m_lastNow=0;
     m_ffa=false;
     pvpHealth=false;pvpEpoch=0;
@@ -1036,6 +1036,7 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
         // undo side effects in Hunt's movement validator.
         if(p->ownerLife==life&&p->moveSeq&&
            ((int32_t)(seq-p->moveSeq)<=0||stamp<p->moveTime))return;
+        if(playerPoseGate&&!playerPoseGate(id))return;
         if(!acceptArmory(id,config))return;
         if(huntActive&&huntMoveGate) {
             Vec3 proposed(x,y,z);
@@ -2049,6 +2050,17 @@ void Net::hitBot(int botId, float dmg, bool head, bool cleave, int weapon) {
     char msg[160];
     snprintf(msg, sizeof(msg), "HB %d %d %.1f %d %d %d %d %d %s", m_id, botId, dmg, head ? 1 : 0,cleave?1:0,weapon,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,token.c_str());
     sendRel(m_hostAddr, msg);          // reliable: a lost hit loses the kill, a duplicated one double-damages
+}
+
+void Net::relocatePlayer(int id,const Vec3& pos,float yaw) {
+    auto* p=find(id);if(!p)return;
+    p->x=p->rx=pos.x;p->y=p->ry=pos.y;p->z=p->rz=pos.z;p->yaw=p->rYaw=yaw;
+    m_hist.erase(id);p->motion=NetMotion();
+    // Seed the discontinuity with the last accepted sequence. A duplicate old
+    // roster packet must not put the visible body back at its departure point.
+    NetMotion::Sample sample;sample.seq=p->moveSeq;sample.time=p->moveTime;sample.arrival=realNow();sample.pos=pos;sample.yaw=yaw;sample.pitch=p->pitch;sample.alive=p->alive;
+    p->motion.push(sample);
+    if(p->local){m_local[0]=pos.x;m_local[1]=pos.y;m_local[2]=pos.z;m_local[3]=yaw;}
 }
 
 void Net::hitPlayer(int targetId, float dmg, bool head, bool cleave, int weapon) {

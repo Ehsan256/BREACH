@@ -18,7 +18,7 @@ int runInfectionLoadoutTests(Game&) {
     g.clearGameplayInput();g.player.pos={};g.player.yaw=g.player.pitch=0;g.state=ST_PLAY;g.colliders.clear();g.buildCollisionGrid();
     auto* human=g.pvpm.find(1);const int life=human->life,epoch=g.pvpm.epoch;
     for(auto& p:g.pvpm.pl){p.protectUntil=0;p.pos={float(p.id*4),0,0};}human->pos={};
-    check("human receives exactly three flares and one vision use",human->team==INFECTION_SURVIVOR && human->infection.flaresUsed==0 && human->infection.visionUsed==0);
+    check("human receives three flares and a ready night-vision charge",human->team==INFECTION_SURVIVOR && human->infection.flaresUsed==0 && human->infection.visionUsed==0);
     check("runner and brute use the chosen health, speed and damage",infectionClassDef(INFECTION_RUNNER).health==100 && std::fabs(infectionClassDef(INFECTION_RUNNER).speed-1.3f)<.001f && infectionClassDef(INFECTION_BRUTE).health==450 && infectionClassDef(INFECTION_BRUTE).damage==700);
     auto* spitter=g.pvpm.find(2);spitter->infection.kind=INFECTION_SPITTER;
     const bool launch=g.infectionLaunchSpit(2,epoch,spitter->life,1);
@@ -58,7 +58,7 @@ int runInfectionLoadoutTests(Game&) {
     check("duplicate vision activation cannot extend its duration",!g.infectionFieldAction(1,epoch,life,'N',request));
     g.pvpm.t+=2.99f;check("vision remains on just before its deadline",g.infectionNightVisionActive());
     g.pvpm.t+=.02f;check("vision switches off at three seconds",!g.infectionNightVisionActive());
-    check("second vision request is rejected even after cooldown",!g.infectionFieldAction(1,epoch,life,'N',request+1));
+    check("second vision request is rejected before the recharge deadline",!g.infectionFieldAction(1,epoch,life,'N',request+1));
     g.colliders.push_back({{-5,-1,-3.1f},{5,5,-2.9f}});g.buildCollisionGrid();
     check("first flare accepted",g.infectionFieldAction(1,epoch,life,'F',request+2));
     const auto& flare=human->infection.flares[0];

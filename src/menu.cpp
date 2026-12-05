@@ -1108,7 +1108,8 @@ void Game::menuDraw(bool pauseCtx) {
             hud.rect(x,y,cards.w,cards.h,Vec4(.025f,.035f,.045f,1));
             if(inf && infectionPortraits[i]) {
                 hud.setTextureRGBA(infectionPortraits[i]);
-                hud.rectTex(x+(cards.w-cards.h*.69f*.75f)*.5f,y,cards.h*.69f*.75f,cards.h*.69f,0,1,1,0,Vec4(1,1,1,on?1.f:.76f));
+                const float pw=std::min(cards.w-8,cards.h*.69f*.75f),ph=pw/.75f;
+                hud.rectTex(x+(cards.w-pw)*.5f,y+(cards.h*.69f-ph)*.5f,pw,ph,0,1,1,0,Vec4(1,1,1,on?1.f:.76f));
                 hud.setTexture(hud.whiteTex);
             } else if(!inf && portraits.id) {
                 hud.setTextureRGBA(portraits.id);
@@ -1118,15 +1119,15 @@ void Game::menuDraw(bool pauseCtx) {
             const char* name=inf?infectionClassDef(i).name:skinName(i);
             float scale=std::min(.62f, cards.w/(fontSmall.measure(name,1)+20));
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.69f:.81f),scale,Vec4(.94f,.96f,1,1),name);
-            const char* stats[]={"100 HP / FASTEST / ENDLESS STAMINA","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 1 PER LIFE","125 HP / SKY LEAP / ENDLESS RUN"};
-            const char* tactics[]={"Sprint, flank and lunge into close combat.","G spits glowing poison. Deny escape routes.","Absorb fire and land devastating melee hits.","G screams. Reveal all humans for 3 seconds.","Space leaps high. Land on humans to strike."};
+            const char* stats[]={"100 HP / FASTEST / ENDLESS STAMINA","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 1 PER LIFE","125 HP / SKY LEAP / ENDLESS RUN","135 HP / TELEPORT 15m / 1 PER LIFE"};
+            const char* tactics[]={"Sprint, flank and lunge into close combat.","G spits glowing poison. Deny escape routes.","Absorb fire and land devastating melee hits.","G screams. Reveal all humans for 3 seconds.","Space leaps high. Land on humans to strike.","G appears behind a human. Move in to strike."};
             const char* detail=inf?stats[i]:details[i];
             float ds=std::min(.34f,cards.w/(fontSmall.measure(detail,1)+16));
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.81f:.91f),ds,Vec4(.58f,.71f,.78f,1),detail);
             if(inf)hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*.91f,std::min(.30f,cards.w/(fontSmall.measure(tactics[i],1)+16)),Vec4(.68f,.78f,.77f,1),tactics[i]);
             if(on) hud.rect(x,y+cards.h-3,cards.w,3,line);
         }
-        hud.centered(fontSmall,W*.5f,H*.78f,.42f,Vec4(.64f,.74f,.80f,1),inf?"ARROWS OR 1-5 TO CHOOSE / ENTER TO CONFIRM / APPLIES NEXT SPAWN":"ARROWS OR 1-4 TO CHOOSE / ENTER TO CONFIRM / " + keyName(g_set.key[ACT_SIGNATURE]) + " EQUIPS YOUR SIGNATURE IN GAME");
+        hud.centered(fontSmall,W*.5f,H*.78f,.42f,Vec4(.64f,.74f,.80f,1),inf?"ARROWS OR 1-6 TO CHOOSE / ENTER TO CONFIRM / APPLIES NEXT SPAWN":"ARROWS OR 1-4 TO CHOOSE / ENTER TO CONFIRM / " + keyName(g_set.key[ACT_SIGNATURE]) + " EQUIPS YOUR SIGNATURE IN GAME");
         hud.rect(W*.20f,H*.84f,W*.27f,H*.07f,Vec4(.10f,.14f,.18f,1));
         hud.rect(W*.53f,H*.84f,W*.27f,H*.07f,Vec4(.08f,.33f,.45f,1));
         hud.centered(fontSmall,W*.335f,H*.857f,.52f,Vec4(.8f,.86f,.90f,1),"ESC  /  BACK");

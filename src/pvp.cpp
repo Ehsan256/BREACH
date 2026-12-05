@@ -667,6 +667,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
         p->infection.kind = p->infection.selected;
         p->infection.nextSpit = 0;
         p->infection.spitAt = -10;
+        p->infection.teleportUsed = 0;
         p->infection.screamUsed = 0; // Historical cue remains for reliable audio/reveal across respawns.
         p->health = infectionHealth(id);
         p->infection.nextStrike = 0;
@@ -1068,6 +1069,7 @@ bool Game::pvpStart(int mode) {
             pvpDamage(s,t,d,head,shooter?shooter->pos:Vec3(),weapon);
             return false; // PvP resolves armor, health and kill credit exactly once.
         };
+        net.playerPoseGate=[this](int id){return infectionTeleportPoseAllowed(id);};
         net.meleeContact=[this](int s,int t,float yaw,float pitch){return meleePlayerContact(s,t,yaw,pitch);};
         net.meleeCover=[this](int shooter,int target) {
             return katanaCover(shooter,target);
@@ -1097,7 +1099,7 @@ void Game::pvpStop() {
     trainReset();
     huntWorldStop();
     huntNetReset();
-    net.meleeCover=nullptr;net.meleeContact=nullptr;
+    net.meleeCover=nullptr;net.meleeContact=nullptr;net.playerPoseGate=nullptr;
     enemies.erase(std::remove_if(enemies.begin(),enemies.end(),[](const Enemy& e){return e.pvpBotId!=0;}),enemies.end());
     pvpBotWeapons.clear();
     pvpm.active = false;
