@@ -51,9 +51,9 @@ int runChristmasStructureTests(Game&){
     if(first<0){g.pvpStop();return fail+1;}
     const int shelter=defs[first].shelter;
     size_t total=0;for(const auto& d:defs)total+=d.shelter==shelter;
-    fresh();aim(0,origin,origin+dir*30);const int mag=g.weapons[0].mag;g.tryFire();
+    fresh();aim(0,origin,origin+dir*30);const int mag=g.weapons[W_M4].mag;g.tryFire();
     const size_t bulletHole=countBroken();
-    check("an actual rifle trigger consumes ammunition and removes a localized outer cell",g.weapons[0].mag==mag-1&&bulletHole>=1&&bulletHole<=3);
+    check("an actual rifle trigger consumes ammunition and removes a localized outer cell",g.weapons[W_M4].mag==mag-1&&bulletHole>=1&&bulletHole<=3);
     check("one bullet cannot flatten the shelter or expose its entire roof",countBroken(shelter)<total&&g.structureRay(origin,dir,31,distance)>=0);
     check("remaining layers still block line of sight under the first bullet hole",!g.lineOfSight(origin,origin+dir*30));
     int shots=1;

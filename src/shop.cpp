@@ -25,13 +25,12 @@
 // =================================================================================================== pure rules
 int shopWallPrice(int w) {
     switch (w) {
-        case 0: return 1200;   // M4A1
-        case 1: return 500;    // G22
-        case 3: return 2500;   // M24 sniper
-        case 5: return 1500;   // SPAS-12
-        case 7: return 1000;   // MP7
-        case 8: return 1500;   // AK-47
-        case 9: return 1800;   // Deagle
+        case W_M4: return 1200;   // M4A1
+        case W_M24: return 2500;   // M24 sniper
+        case W_SPAS: return 1500;   // SPAS-12
+        case W_MP7: return 1000;   // MP7
+        case W_AK: return 1500;   // AK-47
+        case W_DEAGLE: return 1800;   // Deagle
         default: break;        // minigun / katana / launcher: box only
     }
     if (isSignatureWeapon(w)) return 0;   // signatures are issued by operator selection
@@ -101,7 +100,7 @@ struct ShopState {
     int boughtTotal = 0;
 };
 ShopState S;
-const WeaponBits START_OWNED = 3u;          // M4A1 + G22
+const WeaponBits START_OWNED = weaponBit(W_M4)|weaponBit(W_DEAGLE);       // M4A1 + Desert Eagle sidearm
 }
 
 bool shopHandoffReady() { return S.pendingT<=0; }
@@ -170,7 +169,7 @@ void shopPlace(Game& g) {
     }
     // layout: 4 wall buys, the box, pack-a-punch. Bands are distances from the player spawn; later pieces keep >= 9 m from earlier ones.
     struct Slot { int kind, weapon; float lo, hi; };
-    const Slot slots[6] = { {SH_WALL, 7, 6, 22}, {SH_WALL, 8, 10, 36}, {SH_WALL, 5, 14, 44}, {SH_WALL, 3, 20, 56}, {SH_BOX, 0, 12, 40}, {SH_PAP, 0, 22, 60} };
+    const Slot slots[6] = { {SH_WALL, W_MP7, 6, 22}, {SH_WALL, W_AK, 10, 36}, {SH_WALL, W_SPAS, 14, 44}, {SH_WALL, W_M24, 20, 56}, {SH_BOX, 0, 12, 40}, {SH_PAP, 0, 22, 60} };
     for (const Slot& s : slots) {
         int best = -1; float bestScore = -1e9f;
         for (int i = 0; i < (int)cands.size(); i++) {
@@ -359,42 +358,42 @@ int runShopChecks(Game& g) {
     // ---- prices
     bool pricesOk = true;
     for (int w = 0; w < WEAPON_COUNT; w++) { int p = shopWallPrice(w), a = shopWallAmmoPrice(w); if (p > 0 && !(a > 0 && a < p)) pricesOk = false; if (p == 0 && a != 0) pricesOk = false; }
-    snprintf(buf, sizeof buf, "m4 %d g22 %d sniper %d box %d pap %d", shopWallPrice(0), shopWallPrice(1), shopWallPrice(3), SHOP_BOX_COST, SHOP_PAP_COST);
-    rep("shop: wall prices > ammo prices, box-only guns not sold on walls", pricesOk && shopWallPrice(2) == 0 && shopWallPrice(4) == 0 && shopWallPrice(6) == 0, buf);
+    snprintf(buf, sizeof buf, "m4 %d deagle %d sniper %d box %d pap %d", shopWallPrice(W_M4), shopWallPrice(W_DEAGLE), shopWallPrice(W_M24), SHOP_BOX_COST, SHOP_PAP_COST);
+    rep("shop: wall prices > ammo prices, box-only guns not sold on walls", pricesOk && shopWallPrice(W_M134) == 0 && shopWallPrice(W_KATANA) == 0 && shopWallPrice(W_M320) == 0, buf);
 
     // ---- box pool
     uint32_t rg = 12345u; int hits[WEAPON_STORAGE_CAP] = {0}; bool heldRepeat = false;
-    for (int i = 0; i < 600; i++) { int w = shopBoxRoll(rg, 8, START_OWNED); if (w == 8) heldRepeat = true; if (w >= 0 && w < WEAPON_STORAGE_CAP) hits[w]++; }
+    for (int i = 0; i < 600; i++) { int w = shopBoxRoll(rg, W_AK, START_OWNED); if (w == W_AK) heldRepeat = true; if (w >= 0 && w < WEAPON_STORAGE_CAP) hits[w]++; }
     int distinct = 0; for (int w = 0; w < WEAPON_COUNT; w++) if (hits[w]) distinct++;
-    snprintf(buf, sizeof buf, "%d distinct, held repeated %d, minigun %d launcher %d katana %d", distinct, (int)heldRepeat, hits[2], hits[6], hits[4]);
-    rep("shop: mystery box rolls every non-melee gun but never the held one", !heldRepeat && hits[4] == 0 && hits[2] > 0 && hits[6] > 0 && distinct >= 7, buf);
+    snprintf(buf, sizeof buf, "%d distinct, held repeated %d, minigun %d launcher %d katana %d", distinct, (int)heldRepeat, hits[W_M134], hits[W_M320], hits[W_KATANA]);
+    rep("shop: mystery box rolls every non-melee gun but never the held one", !heldRepeat && hits[W_KATANA] == 0 && hits[W_M134] > 0 && hits[W_M320] > 0 && distinct >= 7, buf);
 
     // ---- purchases
-    ShopObj wall; wall.kind = SH_WALL; wall.weapon = 8; ShopObj box; box.kind = SH_BOX; ShopObj pap; pap.kind = SH_PAP;
+    ShopObj wall; wall.kind = SH_WALL; wall.weapon = W_AK; ShopObj box; box.kind = SH_BOX; ShopObj pap; pap.kind = SH_PAP;
     int lvl[UPG_SLOTS] = {0}; WeaponBits own = START_OWNED; uint32_t rr = 7u; int pts = 1000;
-    ShopResult r = shopPurchase(wall, 0, lvl, pts, own, rr, true);
-    bool poor = !r.ok && pts == 1000 && !own.test(8);
-    pts = 2000; r = shopPurchase(wall, 0, lvl, pts, own, rr, true);
-    bool bought = r.ok && pts == 2000 - 1500 && own.test(8) && !r.ammoOnly;
-    pts = 1000; r = shopPurchase(wall, 0, lvl, pts, own, rr, true);          // again: owned -> half-price ammo
-    bool ammo = r.ok && r.ammoOnly && r.cost == shopWallAmmoPrice(8) && pts == 1000 - r.cost;
-    pts = 5000; r = shopPurchase(wall, 0, lvl, pts, own, rr, false);
+    ShopResult r = shopPurchase(wall, W_M4, lvl, pts, own, rr, true);
+    bool poor = !r.ok && pts == 1000 && !own.test(W_AK);
+    pts = 2000; r = shopPurchase(wall, W_M4, lvl, pts, own, rr, true);
+    bool bought = r.ok && pts == 2000 - 1500 && own.test(W_AK) && !r.ammoOnly;
+    pts = 1000; r = shopPurchase(wall, W_M4, lvl, pts, own, rr, true);          // again: owned -> half-price ammo
+    bool ammo = r.ok && r.ammoOnly && r.cost == shopWallAmmoPrice(W_AK) && pts == 1000 - r.cost;
+    pts = 5000; r = shopPurchase(wall, W_M4, lvl, pts, own, rr, false);
     bool farOk = !r.ok && pts == 5000;
     snprintf(buf, sizeof buf, "poor %d bought %d ammo %d range %d", (int)poor, (int)bought, (int)ammo, (int)farOk);
     rep("shop: wall buy charges full then half price, refuses when poor or out of range", poor && bought && ammo && farOk, buf);
-    pts = 3000; r = shopPurchase(box, 3, lvl, pts, own, rr, true);
-    bool boxOk = r.ok && pts == 3000 - SHOP_BOX_COST && r.weapon != 3 && shopBoxEligible(r.weapon);
-    pts = 900; r = shopPurchase(box, 3, lvl, pts, own, rr, true);
+    pts = 3000; r = shopPurchase(box, W_M24, lvl, pts, own, rr, true);
+    bool boxOk = r.ok && pts == 3000 - SHOP_BOX_COST && r.weapon != W_M24 && shopBoxEligible(r.weapon);
+    pts = 900; r = shopPurchase(box, W_M24, lvl, pts, own, rr, true);
     snprintf(buf, sizeof buf, "box ok %d, poor refused %d", (int)boxOk, (int)(!r.ok && pts == 900));
     rep("shop: mystery box takes 950 and rolls a weapon; refuses below 950", boxOk && !r.ok && pts == 900, buf);
-    pts = 9000; lvl[0] = 4; r = shopPurchase(pap, 0, lvl, pts, own, rr, true);
-    bool cap = r.ok && lvl[0] == UPG_MAX_LEVEL && pts == 9000 - SHOP_PAP_COST;
-    r = shopPurchase(pap, 0, lvl, pts, own, rr, true);
+    pts = 9000; lvl[W_M4] = 4; r = shopPurchase(pap, W_M4, lvl, pts, own, rr, true);
+    bool cap = r.ok && lvl[W_M4] == UPG_MAX_LEVEL && pts == 9000 - SHOP_PAP_COST;
+    r = shopPurchase(pap, W_M4, lvl, pts, own, rr, true);
     bool maxRef = !r.ok && pts == 9000 - SHOP_PAP_COST;
-    lvl[2] = 0; r = shopPurchase(pap, 2, lvl, pts, own, rr, true);
-    snprintf(buf, sizeof buf, "cap %d maxRefused %d +2 %d", (int)cap, (int)maxRef, lvl[2]);
-    rep("shop: pack-a-punch adds 2 levels (cap 5), refuses a max weapon without charging", cap && maxRef && lvl[2] == 2, buf);
-    pts = 9000; r = shopPurchase(pap, 4, lvl, pts, own, rr, true);
+    lvl[W_M134] = 0; r = shopPurchase(pap, W_M134, lvl, pts, own, rr, true);
+    snprintf(buf, sizeof buf, "cap %d maxRefused %d +2 %d", (int)cap, (int)maxRef, lvl[W_M134]);
+    rep("shop: pack-a-punch adds 2 levels (cap 5), refuses a max weapon without charging", cap && maxRef && lvl[W_M134] == 2, buf);
+    pts = 9000; r = shopPurchase(pap, W_KATANA, lvl, pts, own, rr, true);
     rep("shop: pack-a-punch refuses the knife", !r.ok && pts == 9000, "katana");
 
     // ---- wire
@@ -435,14 +434,14 @@ int runShopChecks(Game& g) {
     bool glue = boxId >= 0 && papId >= 0;
     if (glue) {
         bool muteSaved = g.mute; g.mute = true; g.upgShopEnabled = true;
-        g.player.pos = S.objs[boxId].pos; g.score = 3000; g.curWeapon = 1;
+        g.player.pos = S.objs[boxId].pos; g.score = 3000; g.curWeapon = W_DEAGLE;
         for (int w = 0; w < WEAPON_COUNT; w++) g.weapons[w].mag = g.weapons[w].reserve = 0;
         tryBuy(g, boxId);
         int got = -1; for (int w = 0; w < WEAPON_COUNT; w++) if (g.weapons[w].reserve > 0) got = w;
-        bool boxGlue = g.score == 3000 - SHOP_BOX_COST && got >= 0 && got != 1;
-        g.player.pos = S.objs[papId].pos; S.cooldown = 0; g.score = 5000; g.curWeapon = 0; g_upgLocal = UpgLevels();
+        bool boxGlue = g.score == 3000 - SHOP_BOX_COST && got >= 0 && got != W_DEAGLE;
+        g.player.pos = S.objs[papId].pos; S.cooldown = 0; g.score = 5000; g.curWeapon = W_M4; g_upgLocal = UpgLevels();
         tryBuy(g, papId);
-        bool papGlue = g.score == 5000 - SHOP_PAP_COST && g_upgLocal.lvl[0] == SHOP_PAP_LEVELS;
+        bool papGlue = g.score == 5000 - SHOP_PAP_COST && g_upgLocal.lvl[W_M4] == SHOP_PAP_LEVELS;
         g.player.pos = S.objs[papId].pos + Vec3(30, 0, 0); S.cooldown = 0; int before = g.score;
         tryBuy(g, papId);                                      // the pre-check ran with range = true, but hostBuy re-checks the position
         bool rangeGlue = g.score == before;

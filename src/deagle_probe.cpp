@@ -9,11 +9,11 @@ void deagleNativeProbe(Game& g,float) {
     static bool initialized=false,reported=false;
     const std::string scene=requested;
     if(!initialized) {
-        initialized=true;g.curWeapon=g.lastWeapon=9;g.state=ST_PLAY;
+        initialized=true;g.curWeapon=g.lastWeapon=W_DEAGLE;g.state=ST_PLAY;
         g.hostilesEnabled=false;g.enemies.clear();g.clearGameplayInput();
         g_set.autoReload=false;prog::g_profReadOnly=true;prog::g_prof.camo[9]=0;
-        auto& w=g.weapons[9];w=WeaponState();w.mag=7;w.reserve=21;
-        w.armoryConfigured=true;w.configuration.weapon=9;
+        auto& w=g.weapons[W_DEAGLE];w=WeaponState();w.mag=7;w.reserve=21;
+        w.armoryConfigured=true;w.configuration.weapon=W_DEAGLE;
         if(scene=="empty"||scene.rfind("reload-",0)==0)w.mag=0;
         if(scene=="red-dot"){w.armoryConfigured=false;w.optic=OPT_REDDOT;}
         g.deployFade=0;g.vmKick=g.vmFlash=g.bloom=0;
@@ -21,8 +21,8 @@ void deagleNativeProbe(Game& g,float) {
     }
     if(scene=="fire"&&g.frameNo==g.shotFrame-3)g.tryFire();
     if(!reported&&g.frameNo>=g.shotFrame-1) {
-        reported=true;const auto& w=g.weapons[9];
-        const bool good=g.curWeapon==9&&g.state==ST_PLAY&&
+        reported=true;const auto& w=g.weapons[W_DEAGLE];
+        const bool good=g.curWeapon==W_DEAGLE&&g.state==ST_PLAY&&
             (scene!="fire"||(g.hfx.stats.shotsFired==1&&w.mag==6))&&
             (scene!="empty"||(w.mag==0&&g.vm.slideBack>.05f))&&
             (scene.rfind("reload-",0)!=0||w.reloading);

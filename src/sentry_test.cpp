@@ -21,11 +21,11 @@ int runSentryTests(Game&) {
     const int me=g.pvpLocalId();g.pvpm.addPlayer(2,1,"TURRET OWNER");
     for(auto& player:g.pvpm.pl){player.present=player.alive=true;player.health=100;player.life=1;player.protectUntil=0;}
     g.pvpm.find(me)->team=0;g.pvpm.find(2)->team=1;g.pvpm.find(2)->pos={8,0,0};
-    g.player.pos={0,0,5};g.player.eye=1.6f;g.player.health=100;g.player.yaw=0;g.player.pitch=std::atan2(-.5f,5.f);g.curWeapon=0;g.gameTime=20;g.throwEpoch=9001;
+    g.player.pos={0,0,5};g.player.eye=1.6f;g.player.health=100;g.player.yaw=0;g.player.pitch=std::atan2(-.5f,5.f);g.curWeapon=W_M4;g.gameTime=20;g.throwEpoch=9001;
     g.pvpm.find(me)->pos=g.player.pos;
     check(g.pvpm.ms.deploySentry(g.pvpm,2,{},0),"enemy turret can be deployed in the real authoritative match");
     const int id=g.pvpm.ms.sentries[0].id;auto& gun=g.pvpm.ms.sentries[0];
-    auto fire=[&](int sequence,int kind=0,int pellet=0,int epoch=9001,int life=1){return g.sentryShot(me,epoch,life,sequence,id,0,kind,pellet,g.cameraPos(),g.cameraForward(false));};
+    auto fire=[&](int sequence,int kind=0,int pellet=0,int epoch=9001,int life=1){return g.sentryShot(me,epoch,life,sequence,id,W_M4,kind,pellet,g.cameraPos(),g.cameraForward(false));};
     check(fire(1)&&gun.hp<SENTRY_MAX_HP,"real weapon ray damages an opposing sentry using derived firearm damage");
     const float after=gun.hp;check(!fire(1)&&gun.hp==after,"duplicate shot and pellet cannot double damage the turret");
     check(!fire(2)&&gun.hp==after,"host weapon cadence rejects rapid fabricated requests");
@@ -55,8 +55,8 @@ int runSentryTests(Game&) {
     paid.hp=63;paid.ammo=17;paid.shots=208;paid.pitch=.3f;paid.expire=g.waveSupport.clock+7;g.waveSupport.supply=g.waveSupport.appliedSupply=2;g.score=1040;
     const float clock=g.waveSupport.clock,expiry=paid.expire;const int sequence=g.waveSupport.sequence;
     const std::string snapshot=g.waveSupportEncode();check(g.waveSupport.sequence==sequence,"checkpoint encoding is read-only and does not consume a replication serial");
-    paid.hp=0;paid.ammo=0;g.waveSupport.clock+=100;g.weapons[0].reserve=0;
-    check(g.waveSupportRestore(snapshot)&&g.waveSupport.defense.hp==63&&g.waveSupport.defense.ammo==17&&g.waveSupport.defense.shots==208&&std::fabs(g.waveSupport.clock-clock)<.002f&&std::fabs(g.waveSupport.defense.expire-expiry)<.002f&&g.waveSupport.appliedSupply==2&&g.weapons[0].reserve==0,"restored paid sentry retains damage rounds and remaining lifetime without replaying supply grants");
+    paid.hp=0;paid.ammo=0;g.waveSupport.clock+=100;g.weapons[W_M4].reserve=0;
+    check(g.waveSupportRestore(snapshot)&&g.waveSupport.defense.hp==63&&g.waveSupport.defense.ammo==17&&g.waveSupport.defense.shots==208&&std::fabs(g.waveSupport.clock-clock)<.002f&&std::fabs(g.waveSupport.defense.expire-expiry)<.002f&&g.waveSupport.appliedSupply==2&&g.weapons[W_M4].reserve==0,"restored paid sentry retains damage rounds and remaining lifetime without replaying supply grants");
     check(!g.waveSupportRestore(snapshot+" extra")&&g.waveSupport.defense.ammo==17,"malformed checkpoint leaves the existing equipment untouched");
 
     // A real reliable request proves that clients cannot choose damage values.
@@ -64,7 +64,7 @@ int runSentryTests(Game&) {
     bool opened=g.net.host(26994,true,0,"SENTRY HOST");check(opened,"equipment regression opens actual UDP host");
     if(opened) {
         g.net.setPassword("SENTRY");client.setJoinPassword("SENTRY");client.beginJoin(26994,"127.0.0.1","GUNNER");
-        const float pitch=std::atan2(-.5f,5.f);client.pushLocal(0,0,5,0,pitch,100,true,0,0,0);
+        const float pitch=std::atan2(-.5f,5.f);client.pushLocal(0,0,5,0,pitch,100,true,W_M4,0,0);
         auto pump=[&](int duration){DWORD end=GetTickCount()+duration;do{g.net.update(0);client.update(0);g.sentryNetPump();Sleep(2);}while((int)(end-GetTickCount())>0);};pump(800);
         check(client.status()==NET_READY,"equipment shooter completes authenticated UDP handshake");
         if(client.status()==NET_READY) {

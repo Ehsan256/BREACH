@@ -9,10 +9,10 @@
 namespace {
 std::array<int,PVP_EVOLUTION_MAX_STAGES> evolutionOrder(unsigned seed,int count=20) {
     count=pvpEvolutionGunCount(count);
-    std::array<int,PVP_EVOLUTION_MAX_STAGES> order;order.fill(4);
+    std::array<int,PVP_EVOLUTION_MAX_STAGES> order;order.fill(W_KATANA);
     for(int rotation=0;rotation<PVP_EVOLUTION_ROTATIONS;rotation++) {
         std::array<int,WEAPON_COUNT-1> pool{};int n=0;
-        for(int weapon=0;weapon<WEAPON_COUNT;weapon++)if(weapon!=4)pool[n++]=weapon;
+        for(int weapon=0;weapon<WEAPON_COUNT;weapon++)if(weapon!=W_KATANA)pool[n++]=weapon;
         // Independent deterministic streams; never consume combat/bot RNG.
         unsigned rng=(seed?seed:0x9e3779b9u)^(0x85ebca6bu*(rotation+1));
         // Mix all seed bits before choosing a swap. Taking the low bits of
@@ -51,7 +51,7 @@ unsigned pvpEvolutionNextSeed(unsigned previous) {
 }
 bool pvpEvolutionValidStage(int stage) { return stage >= 0 && stage < PVP_EVOLUTION_MAX_STAGES; }
 float pvpEvolutionDamageMultiplier(int weapon,float distance) {
-    if(weapon==6)return 3.f;
+    if(weapon==W_M320)return 3.f;
     if(weapon<0||weapon>=WEAPON_COUNT||WEAPONS[weapon].pellets<=1)return 1.f;
     // Smooth falloff avoids an abrupt lethality cliff at the close-range edge.
     return 5.f-4.f*smoothstepf(6.f,12.f,std::max(0.f,distance));

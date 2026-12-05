@@ -15,8 +15,8 @@ int runPveBalanceTests(Game&) {
     const float hp[]={.8f,1,1.3f,1.45f},gun[]={1.1f,1,.95f,.9f};
     for(int d=0;d<4;d++)for(int w=1;w<=1000;w++) {
         const float scale=zbal::gunWaveScale(w),health=200*zbal::enemyHpScale(w)*hp[d];
-        const float stock=health/(WEAPONS[0].damage*scale*gun[d]);
-        const float upgraded=health/(WEAPONS[0].damage*scale*gun[d]*upgEffect(5,0).damage);
+        const float stock=health/(WEAPONS[W_M4].damage*scale*gun[d]);
+        const float upgraded=health/(WEAPONS[W_M4].damage*scale*gun[d]*upgEffect(5,0).damage);
         ratios&=stock<=16.1f&&upgraded<stock*.51f&&stock>=1;
         finite&=std::isfinite(health)&&std::isfinite(scale);
         smooth&=zbal::gunWaveScale(w+1)/scale<=1.151f&&zbal::gunWaveScale(w+1)>=scale;
@@ -43,7 +43,7 @@ int runPveBalanceTests(Game&) {
     g.startWave();const float frozen=g.pveHealthMul();
     g.player.health=20;g.pveUpdate(.1f);
     check(g.pveBalance.wave==30&&g.toSpawn<=96&&g.pveHealthMul()==frozen,"real startWave freezes stats before spawning; damage during the wave cannot buff existing enemies");
-    g.curWeapon=0;const UpgLevels saved=g_upgLocal;g_upgLocal=UpgLevels();const float stock=g.gunDamageMul();g_upgLocal.lvl[0]=5;const float upgraded=g.gunDamageMul();g_upgLocal=saved;
+    g.curWeapon=W_M4;const UpgLevels saved=g_upgLocal;g_upgLocal=UpgLevels();const float stock=g.gunDamageMul();g_upgLocal.lvl[W_M4]=5;const float upgraded=g.gunDamageMul();g_upgLocal=saved;
     check(std::fabs(upgraded/stock-2)<.001f,"actual gunDamageMul applies the doubled maximum purchased upgrade once");
     const Enemy tank=g.makeZombie(ZK_TANK,{0,0,0}),shambler=g.makeZombie(ZK_SHAMBLER,{0,0,0});
     check(tank.health/shambler.health<3.21f&&tank.armorMul>=.45f,"tank identity keeps its head weakpoint without multiplying stock rifle cost twentyfold");

@@ -145,7 +145,7 @@ void thermalNativeProbe(Game& g,float dt) {
             Enemy e;e.netId=9200+index;e.pos=index?covered:visible;e.yaw=PI;e.health=e.maxHealth=100;e.passive=true;e.speed=0;e.targetId=-2;e.type=ET_RIFLEMAN;e.seed=.3f+index;
             if(scene=="zombie-on")e.zombie=true;
             else if(scene=="extraction-on"){e.creature=XC_BRUTE;e.maxHealth=e.health=EX_CREATURES[XC_BRUTE].hp;e.scale=EX_CREATURES[XC_BRUTE].scale;}
-            else{e.operatorId=index?1:0;e.operatorWeapon=0;}
+            else{e.operatorId=index?1:0;e.operatorWeapon=W_M4;}
             g.enemies.push_back(e);
             if(scene=="hunt-on"){const int id=index+2;auto* h=g.hunt.find(id);h->pos=e.pos;h->admitted=h->connected=true;h->status=HUNT_ALIVE;auto* p=g.pvpm.find(id);p->pos=e.pos;p->alive=true;p->health=100;}
         }

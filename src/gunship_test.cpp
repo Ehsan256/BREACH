@@ -163,11 +163,11 @@ int runGunshipTests(Game& g) {
 
     ready(PVP_TDM);owner=g.gunshipLocalId();g.gunshipLaunch();age(GUNSHIP_LINK_TIME+.1f);
     auto& attacker=g.pvpm.addPlayer(31,1-g.pvpm.find(owner)->team,"ATTACKER");attacker.life=1;attacker.health=100;attacker.alive=true;attacker.pos={0,0,-5};
-    const bool hurt=g.pvpDamage(31,owner,30,false,attacker.pos,0);const float injured=g.player.health;
-    const bool killed=g.pvpDamage(31,owner,150,false,attacker.pos,0);g.gunshipUpdate(.02f);
+    const bool hurt=g.pvpDamage(31,owner,30,false,attacker.pos,W_M4);const float injured=g.player.health;
+    const bool killed=g.pvpDamage(31,owner,150,false,attacker.pos,W_M4);g.gunshipUpdate(.02f);
     ck("a seated operator takes real weapon damage and death cancels the uplink",hurt&&injured<100&&killed&&g.state==ST_DEAD&&!g.gunshipActive());
     ready(PVP_TDM);g.gunshipLaunch();age(GUNSHIP_DURATION+.2f);ck("unused gunship expires after its bounded sortie",!g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==1);
-    ready(PVP_TDM);g.curWeapon=4;g.weapons[4]=WeaponState();g.grenadeType=GT_GUNSHIP;g.player.stamina=1;
+    ready(PVP_TDM);g.curWeapon=W_KATANA;g.weapons[W_KATANA]=WeaponState();g.grenadeType=GT_GUNSHIP;g.player.stamina=1;
     g.pressed[g_set.key[ACT_GRENADE]]=g.keys[g_set.key[ACT_GRENADE]]=true;
     g.pressed[g_set.key[ACT_AIM]]=g.keys[g_set.key[ACT_AIM]]=true;g.mousePressed[1]=g.mouseDown[1]=true;
     g.updateWeapons(.02f);g.clearGameplayInput();

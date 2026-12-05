@@ -14,8 +14,8 @@ int runDshkTests(Game&) {
     prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;g_upgLocal=UpgLevels();
     auto fixture=std::make_unique<Game>();Game& g=*fixture;
     auto fresh=[&](){g.pvpStop();g.net.leave();g.gameMode=MODE_PRACTICE;g.resetGame();g.enemies.clear();g.colliders.clear();g.ramps.clear();g.ballisticWorld.clear();g.trav.clear();g.activePowerups.clear();g.pickups.clear();g.eProjs.clear();g.pendingSpawns.clear();g.bounds.minX=g.bounds.minZ=-60;g.bounds.maxX=g.bounds.maxZ=60;g.buildCollisionGrid();
-        g.state=ST_PLAY;g.demo=false;g.mute=true;g.curWeapon=0;g.player.pos={0,0,0};g.player.yaw=g.player.pitch=0;g.player.onGround=true;g.player.health=100;g.player.stamina=1;g.player.eye=g.player.eyeTarget=dshk::EYE;
-        g.player.rootT=g.player.mantleT=g.player.recoilPitch=g.player.recoilYaw=0;g.meleeTimer=g.throwTimer=0;g.weapons[0]=WeaponState();g.weapons[0].mag=30;g.weapons[0].reserve=90;g.upg.open=false;g.wpnMenuOpen=false;g.showScores=false;g.grenadeType=GT_DSHK;g.clearGameplayInput();};
+        g.state=ST_PLAY;g.demo=false;g.mute=true;g.curWeapon=W_M4;g.player.pos={0,0,0};g.player.yaw=g.player.pitch=0;g.player.onGround=true;g.player.health=100;g.player.stamina=1;g.player.eye=g.player.eyeTarget=dshk::EYE;
+        g.player.rootT=g.player.mantleT=g.player.recoilPitch=g.player.recoilYaw=0;g.meleeTimer=g.throwTimer=0;g.weapons[W_M4]=WeaponState();g.weapons[W_M4].mag=30;g.weapons[W_M4].reserve=90;g.upg.open=false;g.wpnMenuOpen=false;g.showScores=false;g.grenadeType=GT_DSHK;g.clearGameplayInput();};
     fresh();check(g.grenadeCount(GT_DSHK)==dshk::CHARGES,"fresh life carries deployment charges");
     g.throwGrenade();check(g.dshk.on&&g.dshk.deployed&&g.dshk.ammo==dshk::BELT&&g.dshk.charges==dshk::CHARGES-1,"deploy creates finite belt and spends exactly one charge");
     check(std::fabs(g.dshk.pos.z+dshk::STANDOFF)<.01f,"emplacement pivot is ahead of operator");
@@ -73,7 +73,7 @@ int runDshkTests(Game&) {
     }
 
     // Real UDP request/state path; host chooses deployment, damage, cadence and resources.
-    fresh();auto remote=std::make_unique<Game>();Game& client=*remote;client.gameMode=MODE_PRACTICE;client.resetGame();client.state=ST_PLAY;client.bounds=g.bounds;client.player.onGround=true;client.player.health=100;client.player.pos={3,0,0};client.player.yaw=client.player.pitch=0;client.curWeapon=0;client.weapons[0].mag=30;
+    fresh();auto remote=std::make_unique<Game>();Game& client=*remote;client.gameMode=MODE_PRACTICE;client.resetGame();client.state=ST_PLAY;client.bounds=g.bounds;client.player.onGround=true;client.player.health=100;client.player.pos={3,0,0};client.player.yaw=client.player.pitch=0;client.curWeapon=W_M4;client.weapons[W_M4].mag=30;
     const bool hosted=g.net.host(0,false,0,"DSHK_HOST");sockaddr_in address{};int addressSize=sizeof(address);if(hosted)getsockname(g.net.m_sock,reinterpret_cast<sockaddr*>(&address),&addressSize);
     if(hosted)client.net.beginJoin(ntohs(address.sin_port),"127.0.0.1","DSHK_CLIENT");
     Game* observerPeer=nullptr;
@@ -124,8 +124,8 @@ int runDshkTests(Game&) {
         for(int i=0;i<200&&(observer.net.status()!=NET_READY||observer.dshkRemotes.count(id)==0);i++){pump(3);observer.net.update(0);observer.dshkNetPump();}
         check(observer.net.status()==NET_READY&&observer.dshkRemotes.count(id)&&observer.dshkRemotes[id].deployed,
             "late join receives complete batched deployed and undeployed owner states");
-        target.pos={3,0,-12};target.health=target.maxHealth=10000;g.enemies.push_back(target);client.mouseDown[0]=true;const int carried=client.weapons[0].mag;pump(320,true);client.mouseDown[0]=false;pump(120);
-        check(g.enemies.back().health<10000&&client.dshk.ammo<dshk::BELT&&client.weapons[0].mag==carried,"remote mounted intent damages on host without spoofing held-gun damage or ammunition");
+        target.pos={3,0,-12};target.health=target.maxHealth=10000;g.enemies.push_back(target);client.mouseDown[0]=true;const int carried=client.weapons[W_M4].mag;pump(320,true);client.mouseDown[0]=false;pump(120);
+        check(g.enemies.back().health<10000&&client.dshk.ammo<dshk::BELT&&client.weapons[W_M4].mag==carried,"remote mounted intent damages on host without spoofing held-gun damage or ammunition");
         auto& canonical=g.dshkRemotes[id];const int ammunition=canonical.ammo,sequence=canonical.request,life=canonical.life;
         const std::string prefix="MI DSK "+std::to_string(g.dshkEpoch)+" ";
         client.net.sendModeInput(prefix+std::to_string(life)+" "+std::to_string(sequence)+" F 0 0");client.net.sendModeInput(prefix+std::to_string(life+1)+" "+std::to_string(sequence+1)+" F 0 0");client.net.sendModeInput(prefix+std::to_string(life)+" "+std::to_string(sequence+2)+" F 3.14 0");pump(160);

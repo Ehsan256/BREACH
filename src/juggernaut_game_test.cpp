@@ -36,7 +36,7 @@ int runJuggernautGameTests(Game&) {
     for(int weapon=0;weapon<WEAPON_COUNT;++weapon){
         g.weapons[g.curWeapon].switchTimer=0;g.throwTimer=g.meleeTimer=0;g.switchWeapon(weapon);
         allWeapons&=g.pvpEvolutionAllowedWeapon(weapon)&&g.curWeapon==weapon;
-        loaded&=weapon==4||(g.weapons[weapon].mag>0&&g.weapons[weapon].reserve>0);
+        loaded&=weapon==W_KATANA||(g.weapons[weapon].mag>0&&g.weapons[weapon].reserve>0);
     }
     check("all modern signature WWII and Evolution weapons can be selected",allWeapons);
     check("every firearm receives usable ammunition on spawn",loaded);
@@ -55,7 +55,7 @@ int runJuggernautGameTests(Game&) {
     g.pvpSpawnLocal();g.evoDecoyUpdate(0);
     check("respawn preserves exactly the three selected gadget choices including decoy",g.gadgetSlots()==3&&equippedKit()&&g.evoDecoyCharges()==1);
     g.player.pos={};g.pvpm.find(local)->pos={};g.spawnShield=0;for(auto& p:g.pvpm.pl)p.protectUntil=0;
-    check("challengers cannot farm each other for kill or score",!g.pvpDamage(local,71,250,false,g.player.pos,0)&&g.pvpm.find(71)->health==100&&g.pvpm.find(local)->score==0);
+    check("challengers cannot farm each other for kill or score",!g.pvpDamage(local,71,250,false,g.player.pos,W_M4)&&g.pvpm.find(71)->health==100&&g.pvpm.find(local)->score==0);
 
     bool weaponDamage=true;
     for(int weapon:std::initializer_list<int>{0,W_BASTION,W_GARAND,W_MP40,W_KESTREL,W_ATLAS,W_RPG}){
@@ -65,13 +65,13 @@ int runJuggernautGameTests(Game&) {
     check("real host damage accepts modern signature WWII Evolution and RPG weapons",weaponDamage);
     auto* owner=g.pvpm.find(70);owner->health=g.pvpm.juggernautHealth;owner->armor=PVP_JUGGERNAUT_ARMOR;owner->protectUntil=0;
     const float armoredHp=owner->health,armoredArmor=owner->armor;
-    const bool bullet=g.pvpDamage(local,70,40,false,g.player.pos,0);
+    const bool bullet=g.pvpDamage(local,70,40,false,g.player.pos,W_M4);
     check("armor absorbs part of a shot without clipping Juggernaut health to 100",bullet&&owner->health>100&&owner->health<armoredHp&&owner->armor<armoredArmor);
     const float beforeGrenade=owner->health;const bool grenade=g.pvpDamage(local,70,75,false,g.player.pos,PVP_FRAG_WEAPON);
     check("host-simulated frag damage reaches the armored role",grenade&&owner->health<beforeGrenade);
     owner->protectUntil=g.pvpm.t+.5f;const float protectedHp=owner->health;
-    check("brief role protection rejects damage rather than becoming permanent immunity",!g.pvpDamage(local,70,40,false,g.player.pos,0)&&owner->health==protectedHp);
-    g.pvpm.t+=.6f;check("damage resumes after temporary protection",g.pvpDamage(local,70,40,false,g.player.pos,0));
+    check("brief role protection rejects damage rather than becoming permanent immunity",!g.pvpDamage(local,70,40,false,g.player.pos,W_M4)&&owner->health==protectedHp);
+    g.pvpm.t+=.6f;check("damage resumes after temporary protection",g.pvpDamage(local,70,40,false,g.player.pos,W_M4));
 
     g.curWeapon=W_GARAND;g.weapons[W_GARAND].mag=7;g.weapons[W_GARAND].reserve=19;g.pvpDroneCharges=0;g.pvpm.find(local)->droneCharges=0;
     g.evoDecoyRelease();const int decoys=g.evoDecoyCharges();
@@ -82,7 +82,7 @@ int runJuggernautGameTests(Game&) {
     check("same-life promotion grants armored player vitals without respawning",g.pvpm.find(local)->life==life&&g.player.health==g.pvpm.juggernautHealth&&g.player.armor==PVP_JUGGERNAUT_ARMOR&&g.state==ST_PLAY);
     check("role transfer preserves the chosen WWII gun and spent ammunition drones and decoy stock",g.curWeapon==W_GARAND&&g.weapons[W_GARAND].mag==7&&g.weapons[W_GARAND].reserve==19&&g.pvpDroneCharges==0&&g.pvpm.find(local)->droneCharges==0&&g.evoDecoyCharges()==decoys);
     const int credited=g.pvpm.find(local)->score;
-    check("duplicate corpse hits cannot transfer or score twice",!g.pvpDamage(local,70,20,false,g.player.pos,0)&&g.pvpm.find(local)->score==credited);
+    check("duplicate corpse hits cannot transfer or score twice",!g.pvpDamage(local,70,20,false,g.player.pos,W_M4)&&g.pvpm.find(local)->score==credited);
 
     ready();g.grenadeType=GT_GUNSHIP;g.throwTimer=g.meleeTimer=0;g.throwGrenade();
     check("C130 launches through normal gadget input in Juggernaut",g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==1&&g.gunshipLocalFlight()&&g.gunshipLocalFlight()->shots==2);

@@ -82,7 +82,7 @@ void Game::resetGame() {
         weapons[i].mag = WEAPONS[i].magSize;
         weapons[i].reserve = i == W_RPG ? std::max(0, rpg::config().maxAmmo - 1) : WEAPONS[i].startReserve;
     }
-    curWeapon = 0;
+    curWeapon = W_M4;
     grenades = 3;
     flashGren = smokeGren = GRENADE_START_COUNT; grenadeType = 0; cooking = false; cookT = 0;
     knifeRefill(); knifeList.clear();                    // new run: full blade inventory, nothing lying in the world
@@ -986,7 +986,7 @@ void Game::updateWeapons(float dt) {
         vmFlash=muzzleLightT=0;wheelQueue=0;return;
     }
     if(christmasOn()){
-        if(christmas.stage!=CHRISTMAS_HUNT&&!christmasWeaponAllowed(pvpLocalId(),curWeapon))curWeapon=lastWeapon=christmas.stage==CHRISTMAS_SIEGE?0:1;
+        if(christmas.stage!=CHRISTMAS_HUNT&&!christmasWeaponAllowed(pvpLocalId(),curWeapon))curWeapon=lastWeapon=christmas.stage==CHRISTMAS_SIEGE?W_M4:W_DEAGLE;
         weapons[curWeapon].reserve=weaponMaxReserve(weapons[curWeapon],curWeapon);
     }
     rocketRiotUpdate(dt);
@@ -1075,7 +1075,7 @@ void Game::updateWeapons(float dt) {
         else if(pvpEvolutionOn()){pvpEvolutionSyncLoadout();}
         else {
         if(curWeapon>=0 && curWeapon<WEAPON_COUNT) reloadCancel(weapons[curWeapon]);
-        curWeapon = 0; lastWeapon = 0; actQueue = ActionQueue();
+        curWeapon = W_M4; lastWeapon = W_M4; actQueue = ActionQueue();
         aiming = false; adsT = scopeFade = 0; vm.poseValid = false;
         }
     }
@@ -1145,7 +1145,7 @@ void Game::updateWeapons(float dt) {
     if (g_set.adsToggle && !aiming) adsLatch = false;       // anything that ends the aim (sprint, reload, swap, melee) releases the latch
     updateAds(dt);            // viewmodel.cpp: fixed-time ADS progress, scope state, FOV, breathing
 
-    const float recoilRecovery = dshk.on ? dshk::RECOVERY : curWeapon == 9 ? 8.4f : 9.0f;
+    const float recoilRecovery = dshk.on ? dshk::RECOVERY : curWeapon == W_DEAGLE ? 8.4f : 9.0f;
     player.recoilPitch *= std::exp(-dt * recoilRecovery);
     player.recoilYaw *= std::exp(-dt * recoilRecovery);
     vmKick *= std::exp(-dt * 13.0f);
@@ -1181,7 +1181,7 @@ void Game::updateWeapons(float dt) {
     if(!rocketArenaOn()&&!infectionOn())updateKnifeInput(dt);              // Rocket Riot has only the launcher.
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy())return; // Linking takes the hands before same-frame weapon actions.
     if (actPressed(ACT_KNIFE)) {
-        if (armoryMelee == 1 && curWeapon != 4 && !infectionOn() && !worldWarOn() && !pvpEvolutionOn() && gameMode != MODE_EXTRACTION) switchWeapon(4);
+        if (armoryMelee == 1 && curWeapon != W_KATANA && !infectionOn() && !worldWarOn() && !pvpEvolutionOn() && gameMode != MODE_EXTRACTION) switchWeapon(W_KATANA);
         else melee();
     }
     if (actPressed(ACT_INSPECT) && state == ST_PLAY && !wpnMenuOpen && !w.reloading && !aiming && !player.sprinting && vm.inspectT <= 0.0f &&
@@ -1197,7 +1197,7 @@ void Game::updateWeapons(float dt) {
 
     WeaponState& cw = weapons[curWeapon];     // may have changed through switchWeapon
     const WeaponDef& cdef = WEAPONS[curWeapon];
-    if(curWeapon==4&&actPressed(ACT_AIM)&&!waveSupport.open)katanaPowerAttack();
+    if(curWeapon==W_KATANA&&actPressed(ACT_AIM)&&!waveSupport.open)katanaPowerAttack();
     if(state!=ST_PLAY||cw.reloading||cw.switchTimer>0||meleeTimer>0||throwTimer>0||
        cooking||knifeBusy()||wpnMenuOpen||upg.open||waveSupport.open||pvpDroneLaunchT>0||evoDecoy.launchT>0)
         weaponBurstCancel(cw);
@@ -1351,7 +1351,7 @@ void Game::tryFire() {
     };
 
     const bool supp = !mounted && (curWeapon == W_SPECTRE || (w.suppressor && weaponCanSuppress(curWeapon)));
-    alertEnemies(ro, (mounted ? 120.0f : curWeapon == 3 ? 70.0f : (def.kind == 2 ? 85.0f : (def.pellets > 1 ? 62.0f : 52.0f))) * (curWeapon == W_SPECTRE ? 0.20f : 1.0f) * weaponNoiseMul(w, curWeapon));
+    alertEnemies(ro, (mounted ? 120.0f : curWeapon == W_M24 ? 70.0f : (def.kind == 2 ? 85.0f : (def.pellets > 1 ? 62.0f : 52.0f))) * (curWeapon == W_SPECTRE ? 0.20f : 1.0f) * weaponNoiseMul(w, curWeapon));
 
     // flash + tracer start at the real muzzle (viewmodel matrix); the bullets themselves are traced from the camera centre
     Vec3 muzzle, mdir = f;
@@ -1481,12 +1481,12 @@ void Game::tryFire() {
             const bool zombieHit = enemies[ei].zombie || enemies[ei].type == ET_BOSS;     // the boss takes damage exactly like any other zombie
             float hitDmg = def.damage * weaponPartMul(def, mult) * falloff(et);            // head / limb scaling is per weapon (game.h table)
             hfx.nextLimb = isLimb;                                                         // damage number colour (hud_fx.cpp)
-            const bool heavyShot = mounted || curWeapon == 3 || curWeapon == 6 || curWeapon == 13;   // M24 / launcher / .50 are meant to kill in one hit
+            const bool heavyShot = mounted || curWeapon == W_M24 || curWeapon == W_M320 || curWeapon == W_SANDSTORM;   // M24 / launcher / .50 are meant to kill in one hit
             const bool waveMode = gameMode == MODE_ZOMBIE || gameMode == MODE_SURVIVAL;
             float shotDmg = zbal::capBodyShot(hitDmg * (mounted?dshkDamageMul():gunDamageMul()), enemies[ei].maxHealth, isHead, heavyShot, enemies[ei].type == ET_BOSS, waveMode);
             damageEnemy(enemies[ei], shotDmg, isHead, end, false, shotWeapon);
             hfx.nextLimb = false;
-            if (!mounted && curWeapon == 5 && !pvpOn() && !splashDone) {                                // Wave-only crowd splash; PvP pellets must connect.
+            if (!mounted && curWeapon == W_SPAS && !pvpOn() && !splashDone) {                                // Wave-only crowd splash; PvP pellets must connect.
                 splashDone = true;
                 int crowd = 0;
                 for (auto& o : enemies) if (o.alive && length(o.pos - end) < 6.0f) crowd++;
@@ -1494,7 +1494,7 @@ void Game::tryFire() {
                 shotgunSplash(crowd, et, sr, sf);
                 if (sr > 0.0f) splashR = sr, splashF = sf;
             }
-            if (curWeapon == 5 && splashR > 0.0f && splashBudget > 0) {
+            if (curWeapon == W_SPAS && splashR > 0.0f && splashBudget > 0) {
                 for (int k = 0; k < (int)enemies.size() && splashBudget > 0; k++) {
                     Enemy& o = enemies[k];
                     if (k == ei || !o.alive) continue;
@@ -1618,7 +1618,7 @@ void Game::tryFire() {
             Vec3 gf = normalize(cross(gu, gr)) ;
             spawnCasing(casPos, gr * (ep.right * rndRange(0.7f, 1.3f)) + gu * (ep.up * rndRange(0.6f, 1.4f)) + (gf * ep.fwd + f * rndRange(-0.3f, 0.4f)) + player.vel * 0.5f, curWeapon);
         }
-        if (curWeapon == 3 || curWeapon==W_KAR98 || curWeapon==W_FRONTIER) vm.pumpSnd1 = vm.pumpSnd2 = false;     // bolt / lever cycle owns the case and sounds
+        if (curWeapon == W_M24 || curWeapon==W_KAR98 || curWeapon==W_FRONTIER) vm.pumpSnd1 = vm.pumpSnd2 = false;     // bolt / lever cycle owns the case and sounds
         if (!mounted) bloom = bloomAfterShot(curWeapon, bloom);                   // B7
     }
 
@@ -1636,8 +1636,6 @@ void Game::tryFire() {
         case W_KAR98: shot(SND_RIFLE,1.f,.04f,.70f);break;
         case W_THOMPSON: shot(SND_SMG,.82f,.04f,.8f);break;
         case W_MP40: shot(SND_SMG,.76f,.04f,.95f);break;
-        case W_M1911: shot(SND_PISTOL,.83f,.04f,.85f);break;
-        case W_P38: shot(SND_PISTOL,.76f,.04f,1.03f);break;
         case W_SPECTRE: shot(SND_RIFLE,.64f,.04f,.94f); break;
         case W_BASTION: shot(SND_RIFLE,.92f,.04f,.72f); break;
         case W_THUNDER: shot(SND_SHOTGUN,.95f,.04f,.86f); break;
@@ -1648,13 +1646,12 @@ void Game::tryFire() {
         case W_FRONTIER: shot(SND_RIFLE,.94f,.04f,.66f);break;
         case W_COACH: shot(SND_SHOTGUN,1.f,.04f,.76f);audio.play(SND_BOUNCE,.15f,0,.60f);break;
         case W_MARSHAL: shot(SND_PISTOL,.96f,.04f,.78f);audio.play(SND_IMPACT_METAL,.08f,0,1.35f);break;
-        case 1: shot(SND_PISTOL, 0.72f, 0.04f); break;
-        case 2: shot(SND_RIFLE, 0.58f, 0.04f); break;
-        case 5: shot(SND_SHOTGUN, 0.90f, 0.04f); break;                       // 12 gauge boom (real shotgun recordings, synth fallback)
-        case 6: audio.play(SND_RIFLE, 0.70f, 0.04f, 0.45f); audio.play(SND_BOUNCE, 0.35f, 0.0f, 0.7f); break;   // launcher thump
-        case 7: shot(SND_SMG, 0.66f, 0.04f); break;                          // SMG (PPSh recordings, synth fallback)
-        case 8: shot(SND_RIFLE, 0.80f, 0.04f, 0.86f); break;                  // AK: deeper crack
-        case 9:
+        case W_M134: shot(SND_RIFLE, 0.58f, 0.04f); break;
+        case W_SPAS: shot(SND_SHOTGUN, 0.90f, 0.04f); break;                       // 12 gauge boom (real shotgun recordings, synth fallback)
+        case W_M320: audio.play(SND_RIFLE, 0.70f, 0.04f, 0.45f); audio.play(SND_BOUNCE, 0.35f, 0.0f, 0.7f); break;   // launcher thump
+        case W_MP7: shot(SND_SMG, 0.66f, 0.04f); break;                          // SMG (PPSh recordings, synth fallback)
+        case W_AK: shot(SND_RIFLE, 0.80f, 0.04f, 0.86f); break;                  // AK: deeper crack
+        case W_DEAGLE:
             shot(SND_PISTOL, .94f, .04f, .76f); // defined crack above a low pressure report
             shot(SND_RIFLE, .28f, 0, .57f);
             audio.play(SND_SLIDE, .16f, .06f, .83f);
@@ -1939,13 +1936,13 @@ void Game::melee() {
     if (infectionOn() && (!infectionCanFight() || (infectionInfected(pvpLocalId()) && gameTime < infectionAttackAt))) return;
     if(rocketArenaOn()||(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire())))return;
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy()||antiAir.equipBlend>.02f)return;
-    if(pvpEvolutionOn()&&curWeapon!=4)return;
+    if(pvpEvolutionOn()&&curWeapon!=W_KATANA)return;
     if(knifeModeOn()||knifeBusy())return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !extractionActive(extractionLocalId())))return;
     if (state != ST_PLAY || player.health <= 0) return;
     if (meleeTimer > 0 || throwTimer > 0) { queuePush(actQueue, QA_MELEE); return; }    // B6: buffered, runs when the hands are free
     cancelReload();
-    const bool katana0 = curWeapon == 4;
+    const bool katana0 = curWeapon == W_KATANA;
     // Katana chain: 0 slash -> 1 back-slash -> 2 overhead finisher, if the next swing is inside
     // KATANA_CHAIN_WIN and the previous one connected. Whiffing or waiting resets the chain.
     const int stage0 = katana0 ? clampInt(katanaChain, 0, 2) : 3;
@@ -1994,7 +1991,7 @@ void Game::meleeStrike() {
     if(rocketArenaOn()||(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire())))return;
     if(huntOn()){if(huntCanAct(pvpLocalId())&&!disguiseBlocksCombat(hunt,pvpLocalId()))huntWeaponIntent(4,curWeapon);return;}
     if (player.health <= 0 || state != ST_PLAY) return;
-    const bool katana = curWeapon == 4;
+    const bool katana = curWeapon == W_KATANA;
     const int stage = meleeStage;
     Vec3 f = cameraForward();
     Vec3 ro = cameraPos();
@@ -2119,17 +2116,16 @@ void Game::addWeaponFlash(const Vec3& pos, const Vec3& dir, int weapon) {
     }
 
     const bool enemy = weapon < 0;
-    const bool supp = weapon == 7 || weapon == W_SPECTRE;                  // MP7 is the suppressed gun: dim flash, no cross
+    const bool supp = weapon == W_MP7 || weapon == W_SPECTRE;                  // MP7 is the suppressed gun: dim flash, no cross
     float big = 1.0f;
     switch (weapon) {
-        case 5: big = 1.7f; break;                  // 12 gauge: big flash
-        case 3: big = 1.6f; break;                  // sniper
-        case 9: big = 1.5f; break;                  // hand cannon
-        case 6: big = 1.5f; break;                  // launcher
-        case 8: big = 1.15f; break;
-        case 1: big = 0.8f; break;
-        case 2: big = 0.85f; break;                 // minigun strobes fast, keep each flash smaller
-        case 7: big = 0.4f; break;
+        case W_SPAS: big = 1.7f; break;                  // 12 gauge: big flash
+        case W_M24: big = 1.6f; break;                  // sniper
+        case W_DEAGLE: big = 1.5f; break;                  // hand cannon
+        case W_M320: big = 1.5f; break;                  // launcher
+        case W_AK: big = 1.15f; break;
+        case W_M134: big = 0.85f; break;                 // minigun strobes fast, keep each flash smaller
+        case W_MP7: big = 0.4f; break;
         default: break;
     }
     if (enemy) big = 0.8f;
@@ -2151,7 +2147,7 @@ void Game::addWeaponFlash(const Vec3& pos, const Vec3& dir, int weapon) {
         Particle b = fxP(pos + dir * 0.10f, dir * 1.0f, Vec3(1.0f, 0.60f, 0.22f), fxRndRange(0.05f, 0.065f), 0.26f * big, 0.40f * big, 0.65f, 1, 1);
         b.rot = fxRnd01() * 6.28f; b.rotVel = fxRndRange(-8.0f, 8.0f);
         fx.ps.push_back(b);
-        int tongues = (weapon == 5) ? 3 : 1;           // flame tongue(s) along the barrel (stretched sprite)
+        int tongues = (weapon == W_SPAS) ? 3 : 1;           // flame tongue(s) along the barrel (stretched sprite)
         for (int i = 0; i < tongues; i++) {
             float L = (0.30f + fxRnd01() * 0.14f) * big;
             Vec3 d = dir;
@@ -2163,7 +2159,7 @@ void Game::addWeaponFlash(const Vec3& pos, const Vec3& dir, int weapon) {
     }
 
     // burning-powder sparks
-    int ns = fxCount(supp ? 1 : (weapon == 5 ? 7 : 4));
+    int ns = fxCount(supp ? 1 : (weapon == W_SPAS ? 7 : 4));
     for (int i = 0; i < ns; i++) {
         Vec3 v = dir * fxRndRange(6.0f, 16.0f) + side * fxRndRange(-2.5f, 2.5f) + up2 * fxRndRange(-2.5f, 2.5f);
         Particle s = fxP(pos + dir * 0.05f, v, Vec3(1.0f, fxRndRange(0.55f, 0.85f), 0.22f), fxRndRange(0.09f, 0.2f), 0.018f, 0.012f, 1.0f, 1, 0);
@@ -2173,7 +2169,7 @@ void Game::addWeaponFlash(const Vec3& pos, const Vec3& dir, int weapon) {
 
     // barrel smoke: a few slow rising wisps (more from the big guns); skipped when the particle budget is spent
     if (fxRoom(30)) {
-        bool heavy = weapon == 5 || weapon == 3 || weapon == 9 || weapon == 6;
+        bool heavy = weapon == W_SPAS || weapon == W_M24 || weapon == W_DEAGLE || weapon == W_M320;
         int nw = supp ? (fxRnd01() < 0.6f ? 1 : 0) : (heavy ? 3 : (enemy ? (fxRnd01() < 0.25f ? 1 : 0) : (fxRnd01() < 0.55f ? 1 : 0)));
         nw = (int)(nw * (gfxQuality <= 0 ? 0.5f : 1.0f) + 0.5f);
         for (int i = 0; i < nw; i++) {
@@ -2187,9 +2183,9 @@ void Game::addWeaponFlash(const Vec3& pos, const Vec3& dir, int weapon) {
     }
 
     // short light pulse at the muzzle (point light slot 0)
-    muzzleLightT = supp ? 0.04f : (weapon == 5 ? 0.09f : 0.065f);
-    muzzleLightGain = supp ? 0.28f : (weapon == 5 ? 1.15f : (enemy ? 0.7f : (weapon == 9 || weapon == 3 ? 1.1f : 1.0f)));
-    muzzleLightRadius = supp ? 4.0f : (weapon == 5 ? 9.0f : 7.0f);
+    muzzleLightT = supp ? 0.04f : (weapon == W_SPAS ? 0.09f : 0.065f);
+    muzzleLightGain = supp ? 0.28f : (weapon == W_SPAS ? 1.15f : (enemy ? 0.7f : (weapon == W_DEAGLE || weapon == W_M24 ? 1.1f : 1.0f)));
+    muzzleLightRadius = supp ? 4.0f : (weapon == W_SPAS ? 9.0f : 7.0f);
     muzzleLightPos = pos + dir * 0.15f;
 }
 
@@ -2559,13 +2555,13 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
     if (pd < 8.0f && state == ST_PLAY) audio.playTinnitus(1.0f + 2.0f * (1.0f - pd / 8.0f));   // ear ringing after a close blast
     { float sk = clampf(1.0f - pd / 32.0f, 0.0f, 1.0f); player.shake = std::min(1.3f, player.shake + sk * (0.45f + 0.75f * sk)); }   // camera shake falls off with distance
 
-    hfx.srcTag = explodeIsLauncher ? WEAPON_SHORT[explodeWeapon>=0?explodeWeapon:6] : "FRAG";     // kill feed label
+    hfx.srcTag = explodeIsLauncher ? WEAPON_SHORT[explodeWeapon>=0?explodeWeapon:W_M320] : "FRAG";     // kill feed label
     for (auto& e : enemies) {
         if (!e.alive || !explodeHurtEnemies) continue;     // (boss rockets / acid do not hurt their own side)
         float d = length(e.pos - pos);
         if (d < radius) {
             float dmg = maxDmg * (1.0f - d / radius);
-            damageEnemy(e, dmg, false, e.pos + Vec3(0, 1.0f, 0), false, explodeIsLauncher?(explodeWeapon>=0?explodeWeapon:6):-2);
+            damageEnemy(e, dmg, false, e.pos + Vec3(0, 1.0f, 0), false, explodeIsLauncher?(explodeWeapon>=0?explodeWeapon:W_M320):-2);
             if (e.alive) e.hurtT = std::max(e.hurtT, 0.5f);          // blast stagger (45% speed)
         }
     }
@@ -2590,7 +2586,7 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
     }
     // Apply actor damage against the intact cover before opening a breach. The
     // replicated visual-only explosion cannot damage the same panel again.
-    if(!throwEffectsOnly){structureBlast(pos,radius,maxDmg,gunshipLocalId(),explodeIsLauncher?(explodeWeapon>=0?explodeWeapon:6):-2);sentryBlast(pos,radius,maxDmg,explodeHurtEnemies?gunshipLocalId():-1);}
+    if(!throwEffectsOnly){structureBlast(pos,radius,maxDmg,gunshipLocalId(),explodeIsLauncher?(explodeWeapon>=0?explodeWeapon:W_M320):-2);sentryBlast(pos,radius,maxDmg,explodeHurtEnemies?gunshipLocalId():-1);}
 }
 
 void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee, int weapon) {
@@ -3003,9 +2999,9 @@ void Game::updateFX(float dt) {
                 addImpact(c, f * -1.0f, true, 45.0f, false);
                 addImpact(c + r * 0.9f, f * -1.0f, true, 110.0f, true);
             } else if (ft == "casings") {
-                static const int ws[6] = {0, 1, 5, 6, 9, 3};
-                for (int i = 0; i < 6; i++) for (int k = 0; k < 3; k++)
-                    spawnCasing(ro + f * 1.4f + r * ((i - 2.5f) * 0.22f) + u * (0.45f + 0.1f * k), f * 0.6f + r * rndRange(-0.4f, 0.4f) + u * rndRange(0.0f, 0.5f), ws[i]);
+                static const int ws[5] = {W_M4, W_SPAS, W_M320, W_DEAGLE, W_M24};
+                for (int i = 0; i < 5; i++) for (int k = 0; k < 3; k++)
+                    spawnCasing(ro + f * 1.4f + r * ((i - 2.0f) * 0.22f) + u * (0.45f + 0.1f * k), f * 0.6f + r * rndRange(-0.4f, 0.4f) + u * rndRange(0.0f, 0.5f), ws[i]);
             } else if (ft == "flash") {
                 Vec3 mp = ro + f * 0.9f + r * 0.13f - u * 0.08f, md = f;
                 if (vm.poseValid) { mp = vmToWorld(vm.muzzleV); md = normalize(vmDirToWorld(vm.model.transformDir(Vec3(0, 0, -1)))); }

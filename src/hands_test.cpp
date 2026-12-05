@@ -73,21 +73,21 @@ int runHandsTests(Game& g) {
             visibleReady&=inFrame;
         }
         std::snprintf(name,sizeof name,"%s: ready palms remain in gameplay camera framing",WEAPONS[w].name);check(name,visibleReady);
-        if(w!=4) {
+        if(w!=W_KATANA) {
             Mat4 wrist=handlingHandFrame(0,profile.primary.s,profile.primary.H,profile.tune.scale);
             const auto fingers=viewHandLandmarks(0,profile.triggerPose,wrist);
             const float triggerGap=length(fingers.joints[1][3]-profile.trigger)*profile.tune.scale;
             std::snprintf(name,sizeof name,"%s: actual index pad reaches its modeled trigger",WEAPONS[w].name);
             if(triggerGap>.018f)logLine("[hands-test] trigger gap %s: %.4f m",WEAPONS[w].name,triggerGap);
             check(name,triggerGap<.018f);
-            if(w>0)distinct|=std::fabs(profile.triggerPose.indexMcp-weaponHandling(0).triggerPose.indexMcp)>.03f||std::fabs(profile.triggerPose.indexPip-weaponHandling(0).triggerPose.indexPip)>.03f;
+            if(w>W_M4)distinct|=std::fabs(profile.triggerPose.indexMcp-weaponHandling(W_M4).triggerPose.indexMcp)>.03f||std::fabs(profile.triggerPose.indexPip-weaponHandling(W_M4).triggerPose.indexPip)>.03f;
         }
         setup(w);bool motion=true;
         for(int state=0;state<8;state++)for(int n=0;n<30;n++) {
             g.player.vel=state==1?Vec3(2,0,-3):state==2?Vec3(0,0,-7):Vec3();g.player.sprinting=state==2;
             g.player.crouched=state==3;g.player.onGround=state!=5;g.player.landDip=state==6?.12f:0;
             g.player.recoilPitch=state==4?.06f:0;g.player.shake=state==7?.5f:0;g.player.bobPhase+=.045f;
-            if(state==4&&n%6==0&&w!=4)g.vmFire(WEAPONS[w].recoil);
+            if(state==4&&n%6==0&&w!=W_KATANA)g.vmFire(WEAPONS[w].recoil);
             g.weapons[w].cooldown=state==4?.015f:0;tick();motion&=validPose(handlingSample(g.vm.handling));
         }
         std::snprintf(name,sizeof name,"%s: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite",WEAPONS[w].name);check(name,motion);
@@ -104,7 +104,7 @@ int runHandsTests(Game& g) {
         g.adsT=worldFov==35.f?1.f:0.f;
         const bool hip=g.adsT==0;
         const bool largest=w==W_SANDSTORM||w==W_RPG||w==W_ARSENAL_SP_01;
-        const bool bulky=w==2||w==3||w==6||w==W_BASTION||isArsenalLmg(w)||isArsenalPrecision(w);
+        const bool bulky=w==W_M134||w==W_M24||w==W_M320||w==W_BASTION||isArsenalLmg(w)||isArsenalPrecision(w);
         const float scale=hip?(largest?.81f:bulky?.90f:1.f):1.f;
         const float offsetX=hip?(largest?.072f:bulky?.047f:0.f):0.f;
         const float offsetY=hip?(largest?-.28f:bulky?-.15f:0.f):0.f;
@@ -126,8 +126,8 @@ int runHandsTests(Game& g) {
     // Ray-test the actual opaque M134 mesh from the ADS eye through the centre
     // and useful interior of its new sight. The old handle blocked this path.
     {
-        MeshBuilder model[VMM_COUNT];buildWeaponModel(2,model);MeshBuilder glass;buildM134Glass(glass);
-        const auto& tune=weaponHandling(2).tune;
+        MeshBuilder model[VMM_COUNT];buildWeaponModel(W_M134,model);MeshBuilder glass;buildM134Glass(glass);
+        const auto& tune=weaponHandling(W_M134).tune;
         const Vec3 eye=-tune.ads/tune.scale;
         bool clear=true,centred=true;
         for(float x:{-.022f,0.f,.022f})for(float y:{-.018f,0.f,.018f}) {
@@ -147,7 +147,7 @@ int runHandsTests(Game& g) {
         check("M134 uses one separate transparent lens centred on the aiming axis at usable eye relief",centred&&glass.vertices.size()==9&&glass.indices.size()==24);
         bool presets=true;
         for(int preset=0;preset<VMPRESET_COUNT;preset++) {
-            setup(2);g_set.vmPreset=preset;g.adsT=1;g.aiming=true;g.updateViewmodel(0);
+            setup(W_M134);g_set.vmPreset=preset;g.adsT=1;g.aiming=true;g.updateViewmodel(0);
             const Vec3 rear=g.vm.model.transformPoint({0,.225f,-.330f});
             presets&=std::fabs(rear.x)+std::fabs(rear.y)<.00001f&&std::fabs(rear.z+.30f)<.00001f;
         }
@@ -235,9 +235,9 @@ int runHandsTests(Game& g) {
     check("empty, tactical and cancelled reloads preserve ammunition accounting",ammo);
 
     bool bolts=true;
-    for(int w:{3,(int)W_KAR98})for(float back:{0.f,.5f,1.f})for(float turn:{0.f,.5f,1.f}) {
+    for(int w:{(int)W_M24,(int)W_KAR98})for(float back:{0.f,.5f,1.f})for(float turn:{0.f,.5f,1.f}) {
         Mat4 part=handlingActionTransform(w,0,back,turn,0);
-        Vec3 modeled=part.transformPoint(w==3?Vec3(.090f,-.050f,.022f):Vec3(.075f,-.016f,-.49f));
+        Vec3 modeled=part.transformPoint(w==W_M24?Vec3(.090f,-.050f,.022f):Vec3(.075f,-.016f,-.49f));
         bolts&=length(modeled-handlingBoltPoint(w,back,turn))<.0001f;
     }
     check("M24 and Kar98 hand targets follow their distinct rendered bolt knobs",bolts);
@@ -303,15 +303,15 @@ int runHandsTests(Game& g) {
         }
         char label[150];std::snprintf(label,sizeof label,"%s: actual skinned sleeves leave the ADS aiming lane clear",WEAPONS[weapon].name);check(label,clear);
     }
-    setup(0);for(int n=0;n<30;n++)tick();Mat4 old=g.vm.model;g.switchWeapon(1);
-    check("switch preserves the outgoing gun and hand pose before incoming draw",g.vm.handling.holster&&g.vm.handling.holsterWeapon==0&&length(g.vm.handling.holsterGun.transformPoint({})-old.transformPoint({}))<.001f&&g.curWeapon==1);
-    for(int n=0;n<60;n++){g.weapons[1].switchTimer=std::max(0.f,g.weapons[1].switchTimer-1.f/120);tick();}
-    check("holster finishes inside existing switch timing",!g.vm.handling.holster&&g.weapons[1].switchTimer==0);
+    setup(W_M4);for(int n=0;n<30;n++)tick();Mat4 old=g.vm.model;g.switchWeapon(W_G22);
+    check("switch preserves the outgoing gun and hand pose before incoming draw",g.vm.handling.holster&&g.vm.handling.holsterWeapon==W_M4&&length(g.vm.handling.holsterGun.transformPoint({})-old.transformPoint({}))<.001f&&g.curWeapon==W_G22);
+    for(int n=0;n<60;n++){g.weapons[W_G22].switchTimer=std::max(0.f,g.weapons[W_G22].switchTimer-1.f/120);tick();}
+    check("holster finishes inside existing switch timing",!g.vm.handling.holster&&g.weapons[W_G22].switchTimer==0);
 
     // Exercise the shipping update path over the same timed transitions at
     // common frame rates. Switching is checked in its visible outgoing pose;
     // the incoming pose is hidden while the old weapon leaves the viewport.
-    for(int weapon:{0,1,3,(int)W_BASTION}) {
+    for(int weapon:{(int)W_M4,(int)W_G22,(int)W_M24,(int)W_BASTION}) {
         bool bounded=true,finiteMotion=true,conserved=true;float largest=0,largestReach=0;
         for(int fps:{30,60,144}) {
             setup(weapon);g_set.vmFov=62;g.width=1600;g.height=900;
@@ -326,7 +326,7 @@ int runHandsTests(Game& g) {
                 g.aiming=time>=.5f&&time<.75f;g.adsT+=(g.aiming?1.f-g.adsT:-g.adsT)*(1-std::exp(-dt*15));
                 if(time>=.75f&&!started){started=true;g.startReload();}
                 if(time>=.95f&&!cancelled){cancelled=true;g.cancelReload();}
-                if(time>=1.15f&&!switched){switched=true;g.switchWeapon(weapon==1?0:1);}
+                if(time>=1.15f&&!switched){switched=true;g.switchWeapon(weapon==W_G22?W_M4:W_G22);}
                 auto& active=g.weapons[g.curWeapon];
                 if(active.reloading)reloadAdvance(active,g.curWeapon,dt);
                 active.switchTimer=std::max(0.f,active.switchTimer-dt);tick(dt);
@@ -347,9 +347,9 @@ int runHandsTests(Game& g) {
         if(!bounded)logLine("[hands-test] dynamic %s maximum wrist step %.4f m, reach error %.4f m",WEAPONS[weapon].name,largest,largestReach);
         check(label,bounded&&finiteMotion&&conserved);
     }
-    setup(0);g.vm.handling.context.device=1;for(int n=0;n<90;n++)tick();
-    check("contextual device pose releases support contact without changing ammunition",g.vm.handling.hands[1].contact==WHC_DEVICE&&g.weapons[0].mag==WEAPONS[0].magSize);
-    setup(0);tick();Vec3 supportBefore=handlingSample(g.vm.handling).landmarks[1].wrist;
+    setup(W_M4);g.vm.handling.context.device=1;for(int n=0;n<90;n++)tick();
+    check("contextual device pose releases support contact without changing ammunition",g.vm.handling.hands[1].contact==WHC_DEVICE&&g.weapons[W_M4].mag==WEAPONS[W_M4].magSize);
+    setup(W_M4);tick();Vec3 supportBefore=handlingSample(g.vm.handling).landmarks[1].wrist;
     g.vm.handling.context.aid=1;tick();bool aidSmooth=length(handlingSample(g.vm.handling).landmarks[1].wrist-supportBefore)<.04f;
     for(int n=0;n<90;n++)tick();aidSmooth&=g.vm.handling.hands[1].contact==WHC_DEVICE;
     supportBefore=handlingSample(g.vm.handling).landmarks[1].wrist;g.vm.handling.context.aid=0;tick();

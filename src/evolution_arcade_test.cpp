@@ -47,7 +47,7 @@ int runEvolutionArcadeTests(Game&){
     }
     check("movement test uses a real clear map lane",found);
     if(found){
-        auto speed=[&](bool rush){g.clearGameplayInput();g.state=ST_PLAY;g.player.pos=lane;g.player.vel={};g.player.yaw=g.player.pitch=0;g.player.onGround=true;g.player.rootT=g.player.mantleT=0;g.player.launch={};g.player.stamina=1;g.curWeapon=0;g.aiming=false;g.freecam=false;
+        auto speed=[&](bool rush){g.clearGameplayInput();g.state=ST_PLAY;g.player.pos=lane;g.player.vel={};g.player.yaw=g.player.pitch=0;g.player.onGround=true;g.player.rootT=g.player.mantleT=0;g.player.launch={};g.player.stamina=1;g.curWeapon=W_M4;g.aiming=false;g.freecam=false;
             auto* p=g.pvpm.find(me);p->alive=true;p->health=100;p->evolution.combo=rush?1:0;p->evolution.event=10;p->evolution.eventAt=g.pvpm.t;
             g.keys[g_set.key[ACT_FORWARD]]=true;for(int i=0;i<90;i++)g.updatePlayer(1.f/120.f);g.clearGameplayInput();return std::sqrt(g.player.vel.x*g.player.vel.x+g.player.vel.z*g.player.vel.z);};
         const float normal=speed(false),rush=speed(true);logLine("[evolutionarcade] measured movement normal=%.3f rush=%.3f",normal,rush);

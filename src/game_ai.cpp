@@ -1181,7 +1181,7 @@ void Game::enemyDeathReact(Enemy& e, bool head, const Vec3& hitPos) {
         bd.y = 0;
         if (length2(bd) > 1e-4f && !e.zombie) {
             bd = normalize(bd);
-            float slide = (curWeapon == 5 ? 0.6f : 0.3f) / std::max(1.0f, e.scale * e.scale);     // (guess) metres
+            float slide = (curWeapon == W_SPAS ? 0.6f : 0.3f) / std::max(1.0f, e.scale * e.scale);     // (guess) metres
             Vec3 np = e.pos + bd * slide;
             if (!circleBlocked(np.x, np.z, e.pos.y, 0.34f, 1.82f, 0.5f) &&
                 std::fabs(groundHeightAt(np.x, np.z, 0.22f, e.pos.y, 1.4f) - e.pos.y) < 0.15f) {
@@ -1202,7 +1202,7 @@ void Game::enemyDeathReact(Enemy& e, bool head, const Vec3& hitPos) {
     if (frontal) kind = 0;                                                // shot from the front: thrown backwards
     else if (rear) kind = 1;                                              // shot in the back: pitches onto the face
     else kind = 2;                                                        // from the side: spins and drops that way
-    bool shotgun = curWeapon == 5, katana = curWeapon == 4;
+    bool shotgun = curWeapon == W_SPAS, katana = curWeapon == W_KATANA;
     if (!head && !shotgun && frontal && rnd01() < 0.22f) kind = 2;        // some variety for torso kills
     if (katana && frontal) kind = rnd01() < 0.5f ? 1 : 2;                 // cut down: folds forward or sideways
     if (head && !rear) kind = 0;                                          // headshot: head snaps back

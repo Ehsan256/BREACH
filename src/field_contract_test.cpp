@@ -34,7 +34,7 @@ int runFieldContractTests(Game& g) {
         if(stop<2)check(g.score==score,"partial route grants no completion reward");
     }
     check(g.experience.rallyDone&&!g.experience.rallyActive&&g.score==score+250&&
-        g.player.health==100&&g.player.armor==ARMOR_MAX&&g.weapons[0].reserve>0,"full route pays +250, ammo, capped health and armor");
+        g.player.health==100&&g.player.armor==ARMOR_MAX&&g.weapons[W_M4].reserve>0,"full route pays +250, ammo, capped health and armor");
     for(int frame=0;frame<20;frame++)g.experienceUpdate(.1f);
     check(g.score==score+250,"completed caches cannot pay again");
 

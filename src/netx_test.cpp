@@ -5,6 +5,7 @@
 #include "netx.h"
 #include "voice.h"
 #include "rdv_proto.h"
+#include "test_net_lock.h"
 
 #include <algorithm>
 #include <cmath>
@@ -64,6 +65,7 @@ struct RdvThread {
         return 0;
     }
     bool start(int p) {
+        testNetLock();
         WSADATA w; WSAStartup(MAKEWORD(2, 2), &w);
         s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
         sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = htons((u_short)p); a.sin_addr.s_addr = inet_addr("127.0.0.1");

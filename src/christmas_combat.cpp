@@ -18,7 +18,7 @@ bool santaIntersect(const Vec3& origin,const Vec3& direction,const Vec3& pos,flo
 }
 bool Game::christmasWeaponAllowed(int id,int weapon)const{
     if(!christmasSanta(id)||weapon<0||weapon>=WEAPON_COUNT)return false;
-    return christmas.stage==CHRISTMAS_HUNT||weapon==(christmas.stage==CHRISTMAS_SIEGE?0:1);
+    return christmas.stage==CHRISTMAS_HUNT||weapon==(christmas.stage==CHRISTMAS_SIEGE?W_M4:W_DEAGLE);
 }
 
 bool Game::christmasRemoteHit(int shooter,int target,float damage,bool head,int weapon){

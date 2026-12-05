@@ -35,8 +35,6 @@ const ArsenalGeometry& arsenalSniperGeometry(int number);
 const ArsenalModel& arsenalSniperModel(int number,int lod);
 const ArsenalGeometry& arsenalLmgGeometry(int number);
 const ArsenalModel& arsenalLmgModel(int number,int lod);
-const ArsenalGeometry& arsenalPistolGeometry(int number);
-const ArsenalModel& arsenalPistolModel(int number,int lod);
 const ArsenalGeometry& arsenalRevolverGeometry(int number);
 const ArsenalModel& arsenalRevolverModel(int number,int lod);
 const ArsenalGeometry& arsenalHeavyGeometry(int number);

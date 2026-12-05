@@ -20,7 +20,7 @@ int runJuggernautNetTests(Game&) {
     if(!map){check("real arena exists",false);cleanup();return failed;}
     for(Game* g:{&h,&c,&o}){
         g->mapIndex=map->id;g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();g->state=ST_PLAY;
-        g->hostilesEnabled=false;g->demo=false;g->clearGameplayInput();g->curWeapon=0;
+        g->hostilesEnabled=false;g->demo=false;g->clearGameplayInput();g->curWeapon=W_M4;
     }
     constexpr int port=25996;
     if(!h.net.host(port,false,map->id,"RELAY_HOST")){check("bind localhost host",false);cleanup();return failed;}
@@ -105,7 +105,7 @@ int runJuggernautNetTests(Game&) {
         unrestrictedShots&=h.player.health==88&&c.pvpm.find(hid)->health==88&&o.pvpm.find(hid)->health==88;
     }
     check("remote WWII Evolution and other-operator signature hits pass weapon authority",unrestrictedShots);
-    c.curWeapon=0;c.netPushLocal();drain(180);
+    c.curWeapon=W_M4;c.netPushLocal();drain(180);
     const float beforeBlast=c.player.health;const bool frag=h.pvpDamage(hid,cid,30,false,h.player.pos,PVP_FRAG_WEAPON);drain(180);
     check("authoritative frag blast replicates owner health beyond the 100HP boundary",frag&&c.player.health==beforeBlast-30&&o.pvpm.find(cid)->health==c.player.health&&c.player.health>100);
     const int ownerLife=c.pvpAppliedLife;
@@ -113,12 +113,12 @@ int runJuggernautNetTests(Game&) {
     for(int type:{GT_FLASH,GT_SMOKE})for(int count=c.grenadeCount(type);count>0;--count){c.grenadeType=type;c.throwTimer=c.meleeTimer=0;c.throwGrenade();}
     check("live owner can spend its ordinary flash and smoke supplies",spawnFlash>0&&spawnSmoke>0&&c.flashGren==0&&c.smokeGren==0);
     c.grenadeType=GT_FRAG;drain(180);
-    h.weapons[0].mag=7;h.weapons[0].reserve=19;h.pvpDroneCharges=1;h.pvpm.find(hid)->droneCharges=1;
+    h.weapons[W_M4].mag=7;h.weapons[W_M4].reserve=19;h.pvpDroneCharges=1;h.pvpm.find(hid)->droneCharges=1;
     owner=h.pvpm.find(cid);owner->health=10;owner->armor=0;owner->protectUntil=0;h.pvpSyncVitals(cid);drain(180);
     const int killerLife=h.pvpAppliedLife,killerScore=h.pvpm.find(hid)->score;
     h.net.hitPlayer(cid,20,false,false,0);drain(400);
     check("one lethal hit transfers role and exactly 25 score through UDP",c.state==ST_DEAD&&h.pvpm.juggernautId==hid&&c.pvpm.juggernautId==hid&&o.pvpm.juggernautId==hid&&h.pvpm.find(hid)->score==killerScore+25&&c.pvpm.find(hid)->score==killerScore+25);
-    check("living killer receives the role without a new life or equipment refill",h.pvpAppliedLife==killerLife&&h.player.health==h.pvpm.juggernautHealth&&h.player.health>100&&h.weapons[0].mag==7&&h.weapons[0].reserve==19&&h.pvpDroneCharges==1);
+    check("living killer receives the role without a new life or equipment refill",h.pvpAppliedLife==killerLife&&h.player.health==h.pvpm.juggernautHealth&&h.player.health>100&&h.weapons[W_M4].mag==7&&h.weapons[W_M4].reserve==19&&h.pvpDroneCharges==1);
     if(!protectedVitals.empty())for(int n=0;n<3;++n)h.net.sendPvp(protectedVitals,true);
     h.net.hitPlayer(cid,20,false,false,0);drain(180);
     check("replayed armored vitals and corpse hit cannot revive or duplicate kill score",!protectedVitals.empty()&&c.state==ST_DEAD&&c.player.health==0&&h.pvpm.find(hid)->score==killerScore+25&&h.pvpm.find(cid)->life==ownerLife);
@@ -179,7 +179,7 @@ void juggernautNativeProbe(Game& g,float) {
         g.pvpm.juggernautAssign(local?1:2);g.juggernautUpdate(0);
         g.player.pos={4,0,10.5f};const Vec3 delta=Vec3(0,1.05f,12.5f)-(g.player.pos+Vec3(0,1.66f,0));
         g.player.yaw=std::atan2(-delta.x,-delta.z);g.player.pitch=std::atan2(delta.y,std::sqrt(delta.x*delta.x+delta.z*delta.z));
-        g.freecam=false;g.demoStatic=true;g.hostilesEnabled=false;g.toSpawn=0;g.enemies.clear();g.curWeapon=0;
+        g.freecam=false;g.demoStatic=true;g.hostilesEnabled=false;g.toSpawn=0;g.enemies.clear();g.curWeapon=W_M4;
         g.pvpm.find(1)->score=18;g.pvpm.find(2)->score=42;g.pvpm.find(3)->score=11;g.pvpm.timeLeft=192;
         logLine("[juggernautnative] %s initialized real NetPlayer renderer fixture",requested);
     }

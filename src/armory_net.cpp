@@ -56,7 +56,7 @@ int netArmoryAttach(const armory::WeaponConfig& c) {
 }
 
 float netArmoryDamageCeiling(const armory::WeaponConfig& c,bool head,bool cleave) {
-    if(c.weapon==4)return head?0.f:cleave?220.f:170.f;
+    if(c.weapon==W_KATANA)return head?0.f:cleave?220.f:170.f;
     const auto w=armory::resolveWeapon(c);
     return w.damage*(head?w.headMul:1.5f); // Neck contacts are reported with head=false.
 }

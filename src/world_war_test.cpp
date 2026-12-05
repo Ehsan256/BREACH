@@ -45,7 +45,7 @@ int runWorldWarTests(Game& g){
     ck("real player hull can walk onto the choir balcony",g.player.pos.x<-32.3f&&std::fabs(g.player.pos.y-3.14f)<.05f&&g.player.onGround);
     ck("faction names retain blue=Allies / red=Axis",!strcmp(pvpTeamName(0,PVP_WW2),"ALLIES")&&!strcmp(pvpTeamName(1,PVP_WW2),"AXIS")&&!strcmp(pvpTeamName(0,PVP_TDM),"BLUE"));
     bool exclusive=true;
-    for(int w=0;w<WEAPON_COUNT;w++)for(int t=0;t<2;t++)exclusive&=worldWarCanUseWeapon(w,t)==(w>=W_GARAND+t*3&&w<W_GARAND+t*3+3);
+    for(int w=0;w<WEAPON_COUNT;w++)for(int t=0;t<2;t++)exclusive&=worldWarCanUseWeapon(w,t)==(w>=W_GARAND+t*WW2_SLOTS&&w<W_GARAND+t*WW2_SLOTS+WW2_SLOTS);
     for(int w=W_GARAND;w<W_GARAND+WW2_WEAPON_COUNT;w++)for(int skin=0;skin<SIGNATURE_COUNT;skin++)exclusive&=!operatorCanUseWeapon(w,skin);
     ck("faction arsenals are disjoint and hidden in modern modes",exclusive);
     for(int w=W_GARAND;w<W_GARAND+WW2_WEAPON_COUNT;w++){
@@ -61,8 +61,8 @@ int runWorldWarTests(Game& g){
             front|=weaponMeshRay(*mesh,post,{0,0,-1},.040f);
         }
         ck(std::string(WEAPONS[w].name)+" clear aim line with front post directly below it",clear&&front);
-        const float muzzle=w==W_GARAND?-1.29f:w==W_KAR98?-1.34f:w==W_THOMPSON?-1.13f:w==W_MP40?-1.08f:w==W_P38?-.53f:-.466f;
-        Vec3 bore(0,w==W_P38?.032f:w==W_M1911?.031f:.012f,muzzle-.005f);
+        const float muzzle=w==W_GARAND?-1.29f:w==W_KAR98?-1.34f:w==W_THOMPSON?-1.13f:-1.08f;
+        Vec3 bore(0,.012f,muzzle-.005f);
         bool hollow=true;for(auto* mesh:{&b[0],&b[1],&b[2],&action})hollow&=!weaponMeshRay(*mesh,bore,{0,0,1},.021f);
         ck(std::string(WEAPONS[w].name)+" muzzle has an open recessed bore",hollow);
         ck(std::string(WEAPONS[w].name)+" presentation mesh stays within vertex budget",verts+action.vertices.size()+mag.vertices.size()<60000);
@@ -90,12 +90,12 @@ int runWorldWarTests(Game& g){
         ck("spawn issues only the chosen faction's weapons",[&](){for(int w=0;w<WEAPON_COUNT;w++){bool own=worldWarCanUseWeapon(w,t);if(g.weapons[w].mag!=(own?WEAPONS[w].magSize:0)||g.weapons[w].reserve!=(own?WEAPONS[w].startReserve:0))return false;}return true;}());
         ck("WWII receives two frags and one smoke, no drone or flash",g.grenadeCount(GT_FRAG)==2&&g.grenadeCount(GT_SMOKE)==1&&!g.grenadeCount(GT_DRONE)&&!g.grenadeCount(GT_FLASH));
         g.switchWeapon(worldWarWeapon(t,1));ck("faction SMG equips",g.curWeapon==worldWarWeapon(t,1));
-        g.weapons[g.curWeapon].switchTimer=0;g.switchWeapon(worldWarWeapon(1-t,0));g.switchWeapon(0);ck("modern and enemy weapons cannot equip",g.curWeapon==worldWarWeapon(t,1));
+        g.weapons[g.curWeapon].switchTimer=0;g.switchWeapon(worldWarWeapon(1-t,0));g.switchWeapon(W_M4);ck("modern and enemy weapons cannot equip",g.curWeapon==worldWarWeapon(t,1));
         g.weapons[g.curWeapon].mag--;int rounds=g.weapons[g.curWeapon].mag;g.worldWarLoadout();g.worldWarLoadout();ck("sync never refills a living soldier",g.weapons[g.curWeapon].mag==rounds);
         g.pvpDroneRelease();ck("drone request rejected at authority",!g.pvpDroneActivate(g.pvpLocalId(),g.pvpAppliedLife,1)&&!g.pvpDroneScanning());
         const int id=g.pvpLocalId();g.pvpm.addPlayer(30,1-t,"OPPONENT");g.pvpm.find(30)->protectUntil=0;
         g.pvpm.find(id)->protectUntil=0;g.pvpm.setPos(30,g.player.pos+Vec3(0,0,-5));
-        ck("host rejects enemy-faction or modern damage",!g.pvpDamage(id,30,30,false,g.player.pos,worldWarWeapon(1-t,0))&&!g.pvpDamage(id,30,30,false,g.player.pos,0)&&g.pvpm.find(30)->health==100);
+        ck("host rejects enemy-faction or modern damage",!g.pvpDamage(id,30,30,false,g.player.pos,worldWarWeapon(1-t,0))&&!g.pvpDamage(id,30,30,false,g.player.pos,W_M4)&&g.pvpm.find(30)->health==100);
         for(int i=0;i<3;i++)g.pvpDamage(id,30,48,false,g.player.pos,worldWarWeapon(t,0));
         ck("period weapon kill adds exactly one team score",!g.pvpm.find(30)->alive&&g.pvpm.teamScore[t]==1&&g.pvpm.find(id)->kills==1);
         g.pvpm.tick(1.99f,{});ck("respawn waits two seconds",!g.pvpm.find(30)->alive);
@@ -106,8 +106,8 @@ int runWorldWarTests(Game& g){
         ck("75th team kill ends match with faction winner",g.pvpm.over&&g.pvpm.winnerTeam==t&&g.pvpm.summary().headline==std::string(t?"AXIS":"ALLIES")+" WINS");
         g.pvpStart(PVP_WW2);ck("new round resets kills and team totals",!g.pvpm.over&&g.pvpm.find(id)->kills==0&&g.pvpm.teamScore[0]==0&&g.pvpm.teamScore[1]==0);
     }
-    g.pvpStop();g.pvpStart(PVP_TDM);ck("leaving WWII restores modern arsenal and drones",g.pvpEvolutionAllowedWeapon(0)&&!g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpDroneCharges==3);
-    g.pvpStop();g.pvpStart(PVP_EVOLUTION);ck("Evolution keeps two full weapon rotations and finishes with katana",g.pvpm.evolutionStageCount()==41&&g.curWeapon==g.pvpm.evolutionWeapon(0)&&g.pvpm.evolutionWeapon(g.pvpm.evolutionStageCount()-1)==4);g.pvpStop();
+    g.pvpStop();g.pvpStart(PVP_TDM);ck("leaving WWII restores modern arsenal and drones",g.pvpEvolutionAllowedWeapon(W_M4)&&!g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpDroneCharges==3);
+    g.pvpStop();g.pvpStart(PVP_EVOLUTION);ck("Evolution keeps two full weapon rotations and finishes with katana",g.pvpm.evolutionStageCount()==41&&g.curWeapon==g.pvpm.evolutionWeapon(0)&&g.pvpm.evolutionWeapon(g.pvpm.evolutionStageCount()-1)==W_KATANA);g.pvpStop();
     g_set=savedSettings;prog::g_prof=profile;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;
     logLine("[ww2] ---- %d pass, %d fail ----",pass,fail);return fail;
 }
@@ -144,7 +144,7 @@ int runWorldWarNetTests(Game&){
     for(auto* g:{&h,&c}){g->player.vel={};g->netPushLocal();}drain(180);
     float hp=h.player.health;c.net.hitPlayer(hid,20,false,false,W_GARAND);drain(180);c.net.hitPlayer(hid,20,false,false,0);drain(180);
     ck("host rejects wrong-faction and modern weapon reports over UDP",h.player.health==hp&&c.pvpm.find(hid)->health==hp);
-    for(int w=W_GARAND;w<=W_P38;w++){
+    for(int w=W_GARAND;w<=W_MP40;w++){
         Game& shooter=w<W_KAR98?h:c;Game& victim=w<W_KAR98?c:h;
         requestRespawns();advance(4.2f);shooter.player.pos=lane;victim.player.pos=lane+Vec3(0,0,-6);
         shooter.player.yaw=0;shooter.player.pitch=.035f;victim.player.yaw=PI;victim.player.pitch=0;
@@ -162,7 +162,7 @@ int runWorldWarNetTests(Game&){
         ck(std::string("death delay and remote weapon identity: ")+WEAPONS[w].name,victim.state==ST_DEAD&&h.net.findById(sid)->weapon==w&&c.net.findById(sid)->weapon==w);
         if(w==W_GARAND){advance(2.2f);ck("WWII waits for a manual respawn request after the cooldown",victim.state==ST_DEAD);}
     }
-    requestRespawns();advance(4.2f);ck("manual respawns restore each faction's original loadout",h.curWeapon==W_GARAND&&c.curWeapon>=W_KAR98&&c.curWeapon<=W_P38&&h.weapons[W_GARAND].mag==8&&!h.grenadeCount(GT_DRONE)&&!c.grenadeCount(GT_DRONE));
+    requestRespawns();advance(4.2f);ck("manual respawns restore each faction's original loadout",h.curWeapon==W_GARAND&&c.curWeapon>=W_KAR98&&c.curWeapon<=W_MP40&&h.weapons[W_GARAND].mag==8&&!h.grenadeCount(GT_DRONE)&&!c.grenadeCount(GT_DRONE));
     int epoch=h.pvpm.epoch;h.pvpStart(PVP_WW2);drain(500);
     ck("LAN rematch resets both teams and kills",c.pvpm.epoch==h.pvpm.epoch&&h.pvpm.epoch>epoch&&h.pvpm.teamScore[0]==0&&c.pvpm.teamScore[1]==0&&c.pvpm.find(cid)->kills==0);
     h.pvpStart(PVP_TDM);drain(500);ck("LAN can return to normal PvP without WWII loadout leaking",!c.worldWarOn()&&c.curWeapon<MODERN_WEAPON_COUNT&&h.curWeapon<MODERN_WEAPON_COUNT&&c.pvpDroneCharges==3);

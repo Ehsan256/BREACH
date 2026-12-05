@@ -40,9 +40,9 @@ bool Game::sentryShot(int owner,int epoch,int life,int request,int target,int we
     if((kind==0&&(def.kind!=0||pellet>=std::max(1,def.pellets)))||(kind==1&&pellet!=0))return false;
     auto& shot=sentryRuntime.shooters[owner];const bool same=shot.epoch==epoch&&shot.life==life;
     const bool continuation=same&&request==shot.sequence&&weapon==shot.weapon&&kind==shot.kind;
-    const float cadence=kind==1?(weapon==4?.30f:.45f):60.f/std::max(60.f,def.rpm)*.7f;
+    const float cadence=kind==1?(weapon==W_KATANA?.30f:.45f):60.f/std::max(60.f,def.rpm)*.7f;
     if(same&&(request<shot.sequence||(continuation&&(shot.pellets&(1u<<pellet)))||(!continuation&&(request==shot.sequence||gameTime-shot.firedAt<cadence))))return false;
-    float maximum=kind==1?(weapon==4?4.1f:2.9f):def.range,world;Vec3 normal;
+    float maximum=kind==1?(weapon==W_KATANA?4.1f:2.9f):def.range,world;Vec3 normal;
     if(rayBallistic(origin,direction,maximum,world,normal))maximum=world;
     float distance=maximum;
     if(sentryRay(origin,direction,maximum+.002f,distance)!=target)return false;
@@ -54,7 +54,7 @@ bool Game::sentryShot(int owner,int epoch,int life,int request,int target,int we
     }
     if(!continuation){shot={};shot.epoch=epoch;shot.life=life;shot.sequence=request;shot.weapon=weapon;shot.kind=kind;shot.firedAt=gameTime;}
     shot.pellets|=1u<<pellet;
-    const float damage=kind==1?(weapon==4?85.f:55.f):std::min(160.f,def.damage)*weaponFalloff(def,distance);
+    const float damage=kind==1?(weapon==W_KATANA?85.f:55.f):std::min(160.f,def.damage)*weaponFalloff(def,distance);
     const bool changed=sentryApply(target,damage,owner);
     if(changed){const Vec3 point=origin+direction*distance;addImpact(point,-direction,false);audio.playAt(SND_IMPACT_METAL,point,cameraPos(),cameraRight(),.45f);}
     return changed;

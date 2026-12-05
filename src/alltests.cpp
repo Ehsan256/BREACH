@@ -90,7 +90,36 @@ int Game::runAllTests() {
     s[63]={"knockout",0,0,0};s[64]={"knockoutcombat",0,0,0};s[65]={"knockoutintegration",0,0,0};
     s[66]={"christmas",0,0,0};s[67]={"christmasgame",0,0,0};s[68]={"christmasworld",0,0,0};s[69]={"christmasaudio",0,0,0};
     s[70]={"christmasstructure",0,0,0};
+    // --list-suites logs every suite name; --suites a,b,c runs only those (run-tests.ps1 starts one process per
+    // suite in parallel). Pass/fail rules are unchanged; an unknown name is an error, never a silent skip.
+    const char* cl = GetCommandLineA();
+    if (strstr(cl, "--list-suites")) {
+        for (int i = 0; i < NSUITES; i++) logLine("[alltests] suite %s", s[i].name);
+        return 0;
+    }
+    bool selected[NSUITES];
+    for (int i = 0; i < NSUITES; i++) selected[i] = true;
+    if (const char* f = strstr(cl, "--suites ")) {
+        f += 9;
+        while (*f == ' ') f++;
+        std::string list;
+        while (*f && *f != ' ' && *f != '"') list += *f++;
+        for (int i = 0; i < NSUITES; i++) selected[i] = false;
+        size_t at = 0;
+        while (at <= list.size()) {
+            size_t end = list.find(',', at);
+            if (end == std::string::npos) end = list.size();
+            std::string name = list.substr(at, end - at);
+            if (!name.empty()) {
+                bool known = false;
+                for (int i = 0; i < NSUITES; i++) if (name == s[i].name) { selected[i] = known = true; }
+                if (!known) { logLine("[alltests] FAIL unknown suite '%s' (see --list-suites)", name.c_str()); return 1; }
+            }
+            at = end + 1;
+        }
+    }
     for (int i = 0; i < NSUITES; i++) {
+        if (!selected[i]) continue;
         long from = logSize();
         logLine("[alltests] running %s", s[i].name);
         switch (i) {
@@ -171,12 +200,14 @@ int Game::runAllTests() {
         if(i==33){int pass=0,fail=0;scan(from,"train-game",pass,fail);s[i].pass+=pass;s[i].fail+=fail;}
         if(i==28){int pass=0,fail=0;scan(from,"hunt-game",pass,fail);s[i].pass+=pass;s[i].fail+=fail;}
     }
-    int bad = 0;
+    int bad = 0, ran = 0;
     for (int i = 0; i < NSUITES; i++) {
+        if (!selected[i]) continue;
+        ran++;
         bool ok = s[i].rc == 0 && s[i].fail == 0 && s[i].pass > 0;   // a suite that logged no PASS lines did not really run
         if (!ok) bad++;
         logLine("[alltests] %-13s %s  (%d pass, %d fail, rc=%d)", s[i].name, ok ? "OK  " : "FAIL", s[i].pass, s[i].fail, s[i].rc);
     }
-    logLine("[alltests] ---- %s: %d of %d suites failed ----", bad ? "FAILED" : "ALL PASSED", bad, NSUITES);
+    logLine("[alltests] ---- %s: %d of %d suites failed ----", bad ? "FAILED" : "ALL PASSED", bad, ran);
     return bad;
 }

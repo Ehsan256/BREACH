@@ -106,7 +106,7 @@ EvoReplayFrame Game::evoReplayCapture(){
             p.pos=g.player.pos;p.yaw=g.player.yaw;p.pitch=g.player.pitch;p.skin=g_set.skin;p.weapon=g.curWeapon;
             const auto& ws=g.weapons[p.weapon];auto& w=p.weaponPose;
             w.flags=(g.aiming?WP_AIM:0)|(g.player.crouched?WP_CROUCH:0)|(g.player.sprinting?WP_SPRINT:0)|(ws.reloading?WP_RELOAD:0)|
-                ((ws.rl.empty||(p.weapon==9&&!ws.reloading&&ws.mag==0))?WP_EMPTY:0)|(g.throwTimer>0?WP_THROW:0)|(g.meleeTimer>0?WP_MELEE:0)|(ws.cooldown>0?WP_FIRE:0);
+                ((ws.rl.empty||(p.weapon==W_DEAGLE&&!ws.reloading&&ws.mag==0))?WP_EMPTY:0)|(g.throwTimer>0?WP_THROW:0)|(g.meleeTimer>0?WP_MELEE:0)|(ws.cooldown>0?WP_FIRE:0);
             w.phase=ws.reloading?ws.rl.phase:RP_NONE;
             if(w.phase>0)w.phaseU=(int)(1000*clampf((ws.rl.t-reloadPhaseStart(ws.rl,w.phase))/std::max(.001f,ws.rl.dur[w.phase]),0,1));
             w.shellCount=clampInt(ws.rl.shellN,0,64);w.shot=std::max(0,g.hfx.stats.shotsFired);
@@ -147,7 +147,7 @@ bool evoReplayValid(const EvoReplayClip& c){
         if(!validPose(f.actors[0])||!validPose(f.actors[1])||f.actors[0].id!=c.killer||f.actors[1].id!=c.victim||
             f.actors[0].life!=c.killerLife||f.actors[1].life!=c.victimLife||!f.actors[0].alive)return false;
     }
-    return c.frames.front().time<=.002f&&std::fabs(c.frames.back().time-c.impact)<.003f&&c.frames.back().actors[0].weapon==4&&!c.frames.back().actors[1].alive;
+    return c.frames.front().time<=.002f&&std::fabs(c.frames.back().time-c.impact)<.003f&&c.frames.back().actors[0].weapon==W_KATANA&&!c.frames.back().actors[1].alive;
 }
 std::vector<std::string> evoReplayEncode(const EvoReplayClip& c){
     if(!evoReplayValid(c))return {};
@@ -235,7 +235,7 @@ bool Game::evoReplayActive() const {
     return (evoReplay.ready&&evoReplay.started)||evoReplay.wait<waitLimit;
 }
 void Game::evoReplayOnKill(int killer,int victim,int weapon,int event){
-    if(!pvpEvolutionOn()||!pvpm.over||pvpm.winnerPlayer!=killer||weapon!=4||(net.active()&&!net.isHost())||event<=evoReplay.event)return;
+    if(!pvpEvolutionOn()||!pvpm.over||pvpm.winnerPlayer!=killer||weapon!=W_KATANA||(net.active()&&!net.isHost())||event<=evoReplay.event)return;
     const auto* k=pvpm.find(killer);const auto* v=pvpm.find(victim);if(!k||!v||!k->alive||v->alive)return;
     auto unavailable=[&](){evoReplay.event=evoReplay.finishedEvent=event;evoReplay.ended=true;if(net.isHost())net.sendPvp("ER N "+std::to_string(pvpm.epoch)+" "+std::to_string(event),true);};
     auto terminal=evoReplayCapture();const auto* kp=findPose(terminal,killer,k->life);const auto* vp=findPose(terminal,victim,v->life);if(!kp||!vp){unavailable();return;}
@@ -301,7 +301,7 @@ void Game::evoReplayUpdate(float dt){
     if(r.age>dt+.001f&&r.playhead<r.clip.impact)for(int n=0;n<2;n++){
         const auto& was=previous[n];const auto& now=r.display[n];
         const bool slow=r.playhead>=std::max(0.f,r.clip.impact-.45f);const float pan=n?.25f:-.25f;
-        if(now.weaponPose.shot>was.weaponPose.shot&&now.weapon!=4){
+        if(now.weaponPose.shot>was.weaponPose.shot&&now.weapon!=W_KATANA){
             const SoundId sound=weaponFireSound(now.weapon);
             audio.play(sound,.35f,pan,slow?.74f:1.f);
         }
@@ -351,7 +351,7 @@ void Game::evoReplayDrawActors(bool shadow){
         const float time=aftermathTime(evoReplay.clip,evoReplay.playhead);
         if(time>=0) {
             if(p.id==evoReplay.clip.killer) {
-                e.operatorWeapon=4;
+                e.operatorWeapon=W_KATANA;
                 e.presentation.flags=0;
                 e.animSpd=0;
                 e.replayCut=replayCutAt(time);

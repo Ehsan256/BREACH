@@ -39,7 +39,7 @@ enum AttKind { ATT_OPTIC = 0, ATT_SUPP, ATT_GRIP };
 
 struct Class {
     std::string name = "CLASS";
-    int primary = 0, secondary = 1, melee = 0, grenade = 0;     // weapon indices, melee 0 knife / 1 katana, grenade = GrenadeType
+    int primary = W_M4, secondary = W_DEAGLE, melee = 0, grenade = 0;     // weapon indices, melee 0 knife / 1 katana, grenade = GrenadeType
     int optic[2] = {-1, -1};                                    // per gun (0 primary, 1 secondary): -1 = stock sight
     bool supp[2] = {false, false}, grip[2] = {false, false};
     int perk = 0;                                               // perk slot (0 none)
@@ -65,7 +65,7 @@ struct Profile {
     Class cls[CLASS_SLOTS];
     int activeClass = -1;                                   // -1 = no class: deploy with the ARSENAL choice
     std::array<int, 3> arsenalGadgets{{0, 1, 2}};             // Kit used without an active Armory loadout.
-    std::array<int, 10> weaponKeys{{0,1,2,3,4,5,6,7,8,20}}; // Slots 1..9,0; RPG has a normal number key.
+    std::array<int, 10> weaponKeys{{W_M4,W_M134,W_M24,W_KATANA,W_SPAS,W_M320,W_MP7,W_AK,W_DEAGLE,W_RPG}}; // Slots 1..9,0; RPG has a normal number key.
     int camo[WPN_MAX] = {};                                 // selected camo per weapon (0 = none)
     int charm = -1, emblem = 0, title = 0;                  // -1 = no charm
     int dayStamp = -1, weekStamp = -1;

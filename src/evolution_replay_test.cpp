@@ -19,7 +19,7 @@ int runEvolutionReplayTests(Game&) {
     const int id=g.pvpLocalId(),botId=870;
     auto& bot=g.pvpm.addPlayer(botId,0,"FINAL VICTIM");bot.life=1;bot.health=100;bot.armor=0;bot.alive=bot.present=true;bot.protectUntil=0;
     g.pvpm.find(id)->evolutionStage=PVP_EVOLUTION_STAGES-1;g.pvpm.find(id)->protectUntil=0;g.pvpEvolutionSyncLoadout();g.enemies.clear();
-    Enemy enemy;enemy.pvpBotId=botId;enemy.pvpBotLife=1;enemy.operatorId=2;enemy.operatorWeapon=0;enemy.alive=true;enemy.passive=true;enemy.health=100;g.enemies.push_back(enemy);
+    Enemy enemy;enemy.pvpBotId=botId;enemy.pvpBotLife=1;enemy.operatorId=2;enemy.operatorWeapon=W_M4;enemy.alive=true;enemy.passive=true;enemy.health=100;g.enemies.push_back(enemy);
     for(int tick=0;tick<90;tick++){
         g.gameTime+=.05f;g.pvpm.t+=.05f;g.player.pos={tick*.025f,0,0};g.player.yaw=PI*.5f;
         g.pvpm.find(id)->pos=g.player.pos;g.enemies[0].pos=g.player.pos+Vec3(1.9f,0,0);g.enemies[0].yaw=-PI*.5f;g.enemies[0].animPhase=tick*.12f;g.enemies[0].animSpd=.65f;
@@ -30,15 +30,15 @@ int runEvolutionReplayTests(Game&) {
     const auto recorded=g.evoReplay.history.back();
     check("recorder uses actual local and offline bot transforms and animation",recorded.actors.size()==2&&length(recorded.actors[0].pos-g.player.pos)<.001f&&recorded.actors[1].phase==g.enemies[0].animPhase&&recorded.actors[0].weaponPose.flags&WP_MELEE);
     g.gameTime+=.025f;g.pvpm.t+=.025f;g.meleeTimer=.125f;
-    const bool lethal=g.pvpDamage(id,botId,1000,false,g.player.pos,4);
+    const bool lethal=g.pvpDamage(id,botId,1000,false,g.player.pos,W_KATANA);
     check("real validated winning Katana damage freezes the replay through the kill hook",lethal&&g.pvpm.over&&g.pvpm.winnerPlayer==id&&g.evoReplay.ready&&evoReplayValid(g.evoReplay.clip));
     if(!g.evoReplay.ready)return finish();
     const EvoReplayClip clip=g.evoReplay.clip;const auto wire=evoReplayEncode(clip);
-    check("terminal frame records victim death and the actual winning melee progress",!clip.frames.back().actors[1].alive&&clip.frames.back().actors[0].weaponPose.actionU==750&&clip.frames.back().actors[0].weapon==4);
-    const auto liveScore=g.pvpm.find(id)->score;const auto liveHealth=g.player.health;const auto livePos=g.player.pos;const auto liveAmmo=g.weapons[4].reserve;
+    check("terminal frame records victim death and the actual winning melee progress",!clip.frames.back().actors[1].alive&&clip.frames.back().actors[0].weaponPose.actionU==750&&clip.frames.back().actors[0].weapon==W_KATANA);
+    const auto liveScore=g.pvpm.find(id)->score;const auto liveHealth=g.player.health;const auto livePos=g.player.pos;const auto liveAmmo=g.weapons[W_KATANA].reserve;
     for(int tick=0;tick<60;tick++)g.evoReplayUpdate(.02f);
     check("playback advances an independent camera and interpolates recorded positions",g.evoReplayActive()&&g.evoReplay.started&&g.evoReplay.playhead>0&&length(g.cameraPos()-g.player.pos)>.5f&&g.evoReplay.display[0].pos.x<g.player.pos.x);
-    check("replay does not rewind or mutate health position ammunition or rewards",g.pvpm.find(id)->score==liveScore&&g.player.health==liveHealth&&length(g.player.pos-livePos)==0&&g.weapons[4].reserve==liveAmmo);
+    check("replay does not rewind or mutate health position ammunition or rewards",g.pvpm.find(id)->score==liveScore&&g.player.health==liveHealth&&length(g.player.pos-livePos)==0&&g.weapons[W_KATANA].reserve==liveAmmo);
     const Vec3 wallFocus=lerp(g.evoReplay.display[0].pos,g.evoReplay.display[1].pos,.55f)+Vec3(0,1.15f,0);
     g.ballisticWorld.clear();g.colliders.clear();g.colliders.push_back({wallFocus+Vec3(-20,-10,-2),wallFocus+Vec3(20,10,-1)});g.buildCollisionGrid();
     for(int tick=0;tick<10;tick++)g.evoReplayUpdate(.02f);

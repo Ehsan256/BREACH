@@ -20,9 +20,9 @@ int runKatanaDashTests(Game&) {
     auto fixture=std::make_unique<Game>();Game& g=*fixture;
     auto fresh=[&](){g.pvpStop();g.net.leave();g.resetGame();g.enemies.clear();g.colliders.clear();g.ramps.clear();g.trav.clear();
         g.activePowerups.clear();g.pickups.clear();g.eProjs.clear();g.pendingSpawns.clear();g.bounds={-20,20,-20,20};g.buildCollisionGrid();
-        g.state=ST_PLAY;g.gameMode=MODE_PRACTICE;g.demo=false;g.mute=true;g.curWeapon=4;g.player.pos={0,0,0};g.player.yaw=g.player.pitch=0;
+        g.state=ST_PLAY;g.gameMode=MODE_PRACTICE;g.demo=false;g.mute=true;g.curWeapon=W_KATANA;g.player.pos={0,0,0};g.player.yaw=g.player.pitch=0;
         g.player.onGround=true;g.player.health=100;g.player.stamina=1;g.player.rootT=g.player.mantleT=0;g.meleeTimer=g.throwTimer=0;
-        g.katanaDashT=g.katanaDashCooldown=0;g.katanaDashHits.clear();g.weapons[4]=WeaponState();g.vm.inspectT=0;g.upg.open=false;g.wpnMenuOpen=false;g.showScores=false;};
+        g.katanaDashT=g.katanaDashCooldown=0;g.katanaDashHits.clear();g.weapons[W_KATANA]=WeaponState();g.vm.inspectT=0;g.upg.open=false;g.wpnMenuOpen=false;g.showScores=false;};
     auto enemy=[&](Vec3 at,int id=0){Enemy e;e.pos=at;e.passive=true;e.health=e.maxHealth=1000;e.scale=1;e.netId=id;g.enemies.push_back(e);};
     auto finish=[&](){for(int i=0;i<6;i++)g.updateKatanaDash(.05f);};
 
@@ -68,9 +68,9 @@ int runKatanaDashTests(Game&) {
 
     fresh();g.player.stamina=.19f;check(!g.katanaPowerAttack()&&g.player.stamina==.19f,"insufficient stamina refuses the attack");
     g.player.stamina=1;g.player.onGround=false;check(!g.katanaPowerAttack(),"airborne players cannot dash across gaps");
-    g.player.onGround=true;g.weapons[4].reloading=true;check(!g.katanaPowerAttack(),"a reload blocks the power attack");
-    g.weapons[4].reloading=false;g.weapons[4].switchTimer=.1f;check(!g.katanaPowerAttack(),"a weapon swap blocks the power attack");
-    g.weapons[4].switchTimer=0;g.throwTimer=.1f;check(!g.katanaPowerAttack(),"a grenade throw blocks the power attack");
+    g.player.onGround=true;g.weapons[W_KATANA].reloading=true;check(!g.katanaPowerAttack(),"a reload blocks the power attack");
+    g.weapons[W_KATANA].reloading=false;g.weapons[W_KATANA].switchTimer=.1f;check(!g.katanaPowerAttack(),"a weapon swap blocks the power attack");
+    g.weapons[W_KATANA].switchTimer=0;g.throwTimer=.1f;check(!g.katanaPowerAttack(),"a grenade throw blocks the power attack");
     g.throwTimer=0;g.state=ST_MENU;check(!g.katanaPowerAttack(),"menus cannot trigger the power attack");
     g.state=ST_PLAY;g.player.health=0;check(!g.katanaPowerAttack(),"dead players cannot trigger the power attack");
 
@@ -90,14 +90,14 @@ int runKatanaDashTests(Game&) {
     auto remoteHost=[&](int mode){
         g.gameMode=(GameMode)mode;g.net.m_role=NET_HOST;g.net.m_id=1;g.net.m_team=0;g.net.m_coop=true;
         NetPlayer local;local.id=1;local.local=true;local.team=0;g.net.m_players.push_back(local);
-        NetPlayer source;source.id=2;source.weapon=4;source.alive=true;source.pvpLife=source.ownerLife=1;g.net.m_players.push_back(source);
+        NetPlayer source;source.id=2;source.weapon=W_KATANA;source.alive=true;source.pvpLife=source.ownerLife=1;g.net.m_players.push_back(source);
         g.net.meleeCover=[&](int shooter,int target){return g.katanaCover(shooter,target);};
         g.ex=ExtractionState();g.exLife=ExLifeState();
         for(int id:{1,2}){g.exLife.slots[id].present=true;g.exLife.slots[id].status=XL_ACTIVE;}
     };
     auto reportBot=[&](int id,float damage,bool cleave){
         Net::EvHitBot hit;hit.bot=id;hit.shooter=2;hit.dmg=damage;hit.head=false;hit.cleave=cleave;
-        hit.weapon=4;hit.armoryConfig.weapon=4;hit.epoch=g.net.pvpEpoch;hit.life=g.net.findById(2)->pvpLife;
+        hit.weapon=W_KATANA;hit.armoryConfig.weapon=W_KATANA;hit.epoch=g.net.pvpEpoch;hit.life=g.net.findById(2)->pvpLife;
         g.net.evHitBots.push_back(hit);g.netHandleEvents();
     };
     fresh();remoteHost(MODE_EXTRACTION);enemy({0,0,-2},71);g.enemies.back().creature=XC_STALKER;
@@ -117,16 +117,16 @@ int runKatanaDashTests(Game&) {
     check(std::fabs(g.enemies[3].health-780)<.01f,"host accepts a new co-op power swing after the cooldown");
     enemy({0,0,-1.8f},75);g.enemies.back().creature=XC_STALKER;reportBot(75,220,false);
     check(std::fabs(g.enemies[4].health-830)<.01f,"ordinary Extraction katana reports retain the existing 170 damage cap");
-    fresh();remoteHost(MODE_SURVIVAL);g.upg.table[2].lvl[4]=2;enemy({0,0,-2},80);g.enemies.back().armorMul=.2f;
+    fresh();remoteHost(MODE_SURVIVAL);g.upg.table[2].lvl[W_KATANA]=2;enemy({0,0,-2},80);g.enemies.back().armorMul=.2f;
     reportBot(80,220,true);
     check(std::fabs(g.enemies[0].health-(1000-220*upgEffect(2,1).damage))<.01f,"wave co-op power damage uses host upgrade levels and keeps melee armor bypass");
 
     fresh();g.net.m_role=NET_HOST;g.net.m_id=1;g.net.m_team=0;g.net.m_coop=false;
-    NetPlayer local;local.id=1;local.local=true;local.team=0;local.weapon=4;local.pvpLife=local.ownerLife=1;g.net.m_players.push_back(local);
+    NetPlayer local;local.id=1;local.local=true;local.team=0;local.weapon=W_KATANA;local.pvpLife=local.ownerLife=1;g.net.m_players.push_back(local);
     NetPlayer ally;ally.id=2;ally.team=0;ally.rx=0;ally.rz=-1.5f;ally.pvpLife=1;g.net.m_players.push_back(ally);
     for(int id=3;id<=4;id++){NetPlayer peer;peer.id=id;peer.team=1;peer.x=peer.rx=id==3?-.9f:.9f;peer.z=peer.rz=-1.5f;peer.pvpLife=1;g.net.m_players.push_back(peer);}
     std::map<int,int> reports;bool damageValid=true;
-    g.net.hitGate=[&](int shooter,int target,float damage,bool head,int weapon){reports[target]++;damageValid&=shooter==1&&std::fabs(damage-220)<.01f&&!head&&weapon==4;return false;};
+    g.net.hitGate=[&](int shooter,int target,float damage,bool head,int weapon){reports[target]++;damageValid&=shooter==1&&std::fabs(damage-220)<.01f&&!head&&weapon==W_KATANA;return false;};
     g.katanaPowerAttack();finish();
     check(reports[2]==0&&reports[3]==1&&reports[4]==1&&damageValid,"LAN cleave reports every hostile once while protecting a teammate");
     g.net.m_role=NET_OFF;g.net.hitGate=nullptr;g.net.m_players.clear();

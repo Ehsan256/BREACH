@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 #include "weapon_bits.h"
+#include "weapon_roster.h"
 
 struct WeaponDef;
 namespace prog { struct Profile; struct Class; }
@@ -34,7 +35,7 @@ struct AttachmentDef {
     WeaponBits weaponMask; long xp; Effects effects; int optic = -1; bool suppressed = false;
 };
 struct WeaponConfig {
-    int weapon = 0;
+    int weapon = W_M4;
     std::array<int, SLOT_COUNT> attachments{};
     int skin = 0, charm = -1;
     std::array<int, 4> stickers{};
@@ -44,7 +45,7 @@ struct Loadout {
     WeaponConfig build[2];
     int melee = 0, grenade = 0, perk = 0;
     std::array<int, 3> gadgets{{0, 1, 2}}; // Stable GrenadeType IDs, never mode-pool indices.
-    Loadout() { build[1].weapon = 9; }   // G22 retired: the DEAGLE .50 is the default sidearm
+    Loadout() { build[1].weapon = W_DEAGLE; }   // G22 retired: the DEAGLE .50 is the default sidearm
 };
 struct Inventory {
     // Ownership is independent of selection, compatibility, XP and base-weapon ownership.

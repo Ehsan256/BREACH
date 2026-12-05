@@ -125,7 +125,7 @@ void Game::extractionUpdate(float dt) {
         }
         if(!shotPath.empty()&&getenv("MW4_EX_ASSIST_PROBE")) {
             ex.stage=3;exSeenStage=3;ex.stageTime=20;ex.bossStarted=true;exSpawnT=999;exBudget=0;
-            player.pos={0,0,-132};player.yaw=0;player.pitch=-.12f;curWeapon=7;
+            player.pos={0,0,-132};player.yaw=0;player.pitch=-.12f;curWeapon=W_MP7;
             ex.lootMask=1023;ex.caches=10;exAmmo.used=8;
             for(int w=0;w<MODERN_WEAPON_COUNT;w++){weapons[w].mag=weapons[w].reserve=0;exAmmo.accounts[1].granted[w]=exAmmo.rules.weapon[w].budget;}
             logLine("[assist-probe] all ordinary caches and ammunition exhausted; actual emergency director enabled");
@@ -138,7 +138,7 @@ void Game::extractionUpdate(float dt) {
             int mode=atoi(preview);
             if(mode==1){spawnShield=0;extractionLifeDamage(extractionLocalId(),1000,player.pos);}
             else {
-                for(int i=0;i<4;i++){Enemy e;e.operatorId=i;e.operatorWeapon=10+i;e.pos=player.pos+Vec3((i-1.5f)*2.2f,0,-5);e.yaw=PI;e.passive=true;e.rescuePose=i==0?.35f:i==1?.75f:i==2?1.f:0;e.rescueHelp=i==3?1.f:0;e.animCrouch=e.rescueHelp;enemies.push_back(e);}
+                for(int i=0;i<4;i++){Enemy e;e.operatorId=i;e.operatorWeapon=W_SPECTRE+i;e.pos=player.pos+Vec3((i-1.5f)*2.2f,0,-5);e.yaw=PI;e.passive=true;e.rescuePose=i==0?.35f:i==1?.75f:i==2?1.f:0;e.rescueHelp=i==3?1.f:0;e.animCrouch=e.rescueHelp;enemies.push_back(e);}
             }
         }
         if(const char* p=getenv("MW4_EX_SCENE")) {ex.stage=clampInt(atoi(p),0,8);player.pos=ex.objective()+Vec3(0,0,15);ex.timer=ex.stage==7?12:45;}

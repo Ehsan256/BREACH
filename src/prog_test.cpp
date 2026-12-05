@@ -53,12 +53,12 @@ int runProgTests() {
     // ---- unlock rules
     {
         Profile p;
-        chk(attUnlocked(p, 0, ATT_OPTIC, OPT_IRON) && attUnlocked(p, 0, ATT_OPTIC, weaponStockOptic(0)), "stock sights are always unlocked");
-        chk(!attUnlocked(p, 0, ATT_SUPP, 0) && !attUnlocked(p, 0, ATT_GRIP, 0) && !attUnlocked(p, 0, ATT_OPTIC, OPT_REDDOT), "attachments locked at 0 weapon xp");
-        p.wxp[0] = 200;
-        chk(attUnlocked(p, 0, ATT_GRIP, 0) && !attUnlocked(p, 0, ATT_SUPP, 0), "grip unlocks at 200 weapon xp, suppressor not yet");
-        p.wxp[0] = 600;
-        chk(attUnlocked(p, 0, ATT_SUPP, 0) && !attUnlocked(p, 1, ATT_SUPP, 0), "weapon xp is per weapon");
+        chk(attUnlocked(p, W_M4, ATT_OPTIC, OPT_IRON) && attUnlocked(p, W_M4, ATT_OPTIC, weaponStockOptic(W_M4)), "stock sights are always unlocked");
+        chk(!attUnlocked(p, W_M4, ATT_SUPP, 0) && !attUnlocked(p, W_M4, ATT_GRIP, 0) && !attUnlocked(p, W_M4, ATT_OPTIC, OPT_REDDOT), "attachments locked at 0 weapon xp");
+        p.wxp[W_M4] = 200;
+        chk(attUnlocked(p, W_M4, ATT_GRIP, 0) && !attUnlocked(p, W_M4, ATT_SUPP, 0), "grip unlocks at 200 weapon xp, suppressor not yet");
+        p.wxp[W_M4] = 600;
+        chk(attUnlocked(p, W_M4, ATT_SUPP, 0) && !attUnlocked(p, W_G22, ATT_SUPP, 0), "weapon xp is per weapon");
         chk(camoUnlocked(p, 0, 0) && camoUnlocked(p, 0, 2) && !camoUnlocked(p, 0, 3) && !camoUnlocked(p, 1, 1), "camos unlock by weapon xp (250 per step)");
         chk(!camoUnlocked(p, 0, 10) && !camoUnlocked(p, 0, 99) && !camoUnlocked(p, -1, 1), "gold locked, out of range camo and weapon rejected");
         p.xp = xpForLevel(25);
@@ -77,7 +77,7 @@ int runProgTests() {
         Profile p;
         Class c;
         c.name = "  my class!!  with a very long name ";
-        c.primary = 4; c.secondary = 4; c.melee = 7; c.grenade = 99; c.optic[0] = 3; c.supp[0] = true; c.grip[1] = true; c.perk = 3;
+        c.primary = W_KATANA; c.secondary = W_KATANA; c.melee = 7; c.grenade = 99; c.optic[0] = 3; c.supp[0] = true; c.grip[1] = true; c.perk = 3;
         int fixes = classValidate(c, p);
         snprintf(d, sizeof d, "%d fixes primary %d secondary %d name '%s'", fixes, c.primary, c.secondary, c.name.c_str());
         chk(fixes >= 6 && WEAPONS[c.primary].kind != 1 && WEAPONS[c.secondary].kind != 1 && c.primary != c.secondary, "invalid class is repaired (katana primary, same gun, bad melee / grenade)", d);
@@ -85,8 +85,8 @@ int runProgTests() {
         chk(c.melee == 0 && c.grenade == 0 && c.optic[0] == -1 && !c.supp[0] && !c.grip[1] && c.perk == 0, "locked attachments and unknown perk are dropped", d);
         chk((int)c.name.size() <= NAME_MAX && c.name.find('!') == std::string::npos, "class name sanitised", c.name.c_str());
         chk(classIsValid(c, p), "repaired class validates cleanly");
-        p.wxp[0] = 5000;
-        Class e; e.primary = 0; e.secondary = 1; e.supp[0] = weaponCanSuppress(0); e.grip[0] = weaponCanGrip(0);
+        p.wxp[W_M4] = 5000;
+        Class e; e.primary = W_M4; e.secondary = W_G22; e.supp[0] = weaponCanSuppress(W_M4); e.grip[0] = weaponCanGrip(W_M4);
         chk(classIsValid(e, p), "unlocked attachments stay on a valid class");
         static const PerkInfo perks[2] = {{"TEST PERK A", 1}, {"TEST PERK B", 30}};
         progRegisterPerks(perks, 2);
@@ -124,9 +124,9 @@ int runProgTests() {
         rollover(p, day);
         long x0 = p.xp;
         AwardResult r = award(p, XPE_KILL, 0, 0, day);
-        chk(r.xp == xpValue(XPE_KILL) && p.kills == 1 && p.wxp[0] == weaponXpValue(XPE_KILL) && p.xp >= x0 + r.xp, "kill grants xp, weapon xp and a kill stat");
+        chk(r.xp == xpValue(XPE_KILL) && p.kills == 1 && p.wxp[W_M4] == weaponXpValue(XPE_KILL) && p.xp >= x0 + r.xp, "kill grants xp, weapon xp and a kill stat");
         award(p, XPE_HEADSHOT, 0, 0, day);
-        chk(p.headshots == 1 && p.wxp[0] == weaponXpValue(XPE_KILL) + weaponXpValue(XPE_HEADSHOT), "headshot counts");
+        chk(p.headshots == 1 && p.wxp[W_M4] == weaponXpValue(XPE_KILL) + weaponXpValue(XPE_HEADSHOT), "headshot counts");
         // finish the daily kills challenge (slot 0) via the right event
         Profile q; rollover(q, day);
         int need = a[0].target, completed = 0;
@@ -153,17 +153,17 @@ int runProgTests() {
         rmAll(path);
         Profile p;
         p.xp = xpForLevel(30) + 17; p.kills = 321; p.headshots = 99; p.deaths = 12; p.waves = 20; p.objectives = 4; p.matches = 8; p.wins = 3; p.playSec = 12345;
-        p.wxp[0] = 5000; p.wxp[3] = 777; p.camo[0] = 3; p.charm = 2; p.emblem = 4; p.title = 3; p.activeClass = 1;
+        p.wxp[W_M4] = 5000; p.wxp[W_M24] = 777; p.camo[W_M4] = 3; p.charm = 2; p.emblem = 4; p.title = 3; p.activeClass = 1;
         p.dayStamp = 20000; p.weekStamp = 2857; p.dprog[1] = 4; p.ddone[2] = true; p.wprog[0] = 9;
-        p.cls[1].used = true; p.cls[1].name = "SNIPER TEAM"; p.cls[1].primary = 3; p.cls[1].secondary = 9; p.cls[1].grenade = 1; p.cls[1].melee = 1;
-        p.cls[0].used = true; p.cls[0].name = "RUSH"; p.cls[0].primary = 0; p.cls[0].secondary = 1; p.cls[0].supp[0] = weaponCanSuppress(0); p.cls[0].grip[0] = weaponCanGrip(0);
+        p.cls[1].used = true; p.cls[1].name = "SNIPER TEAM"; p.cls[1].primary = W_M24; p.cls[1].secondary = W_DEAGLE; p.cls[1].grenade = 1; p.cls[1].melee = 1;
+        p.cls[0].used = true; p.cls[0].name = "RUSH"; p.cls[0].primary = W_M4; p.cls[0].secondary = W_G22; p.cls[0].supp[0] = weaponCanSuppress(W_M4); p.cls[0].grip[0] = weaponCanGrip(W_M4);
         sanitize(p);
         chk(saveTo(p, path) && exists(path) && !exists(path + ".tmp"), "save writes the file and leaves no .tmp behind");
         Profile q;
         int st = loadFrom(path, q);
-        bool same = q.xp == p.xp && q.kills == p.kills && q.headshots == p.headshots && q.wxp[0] == p.wxp[0] && q.wxp[3] == p.wxp[3] && q.camo[0] == p.camo[0] &&
+        bool same = q.xp == p.xp && q.kills == p.kills && q.headshots == p.headshots && q.wxp[W_M4] == p.wxp[W_M4] && q.wxp[W_M24] == p.wxp[W_M24] && q.camo[W_M4] == p.camo[W_M4] &&
                     q.charm == p.charm && q.emblem == p.emblem && q.title == p.title && q.activeClass == 1 && q.dayStamp == 20000 && q.dprog[1] == 4 && q.ddone[2] && q.wprog[0] == 9 &&
-                    q.cls[1].name == "SNIPER TEAM" && q.cls[1].primary == 3 && q.cls[1].secondary == 9 && q.cls[1].grenade == 1 && q.cls[1].melee == 1 && q.cls[0].supp[0] == p.cls[0].supp[0] && q.playSec == 12345;
+                    q.cls[1].name == "SNIPER TEAM" && q.cls[1].primary == W_M24 && q.cls[1].secondary == W_DEAGLE && q.cls[1].grenade == 1 && q.cls[1].melee == 1 && q.cls[0].supp[0] == p.cls[0].supp[0] && q.playSec == 12345;
         snprintf(d, sizeof d, "status %d", st);
         chk(st == PL_OK && same, "save / load round trip keeps every field", d);
         chk(serialize(q) == serialize(p), "serialisation is stable (round trip is byte identical)");
@@ -205,7 +205,7 @@ int runProgTests() {
         }
         rmAll(path);
         // 5 class slots exist and survive
-        Profile m; for (int i = 0; i < CLASS_SLOTS; i++) { m.cls[i].used = true; m.cls[i].name = std::string("SLOT ") + (char)('A' + i); m.cls[i].primary = i % 3 == 1 ? 0 : i; if (m.cls[i].primary == 4) m.cls[i].primary = 2; }
+        Profile m; for (int i = 0; i < CLASS_SLOTS; i++) { m.cls[i].used = true; m.cls[i].name = std::string("SLOT ") + (char)('A' + i); m.cls[i].primary = i % 3 == 1 ? W_M4 : i; if (m.cls[i].primary == W_KATANA) m.cls[i].primary = W_M134; }
         sanitize(m);
         Profile n; parse(serialize(m), n);
         bool five = true; for (int i = 0; i < CLASS_SLOTS; i++) five &= n.cls[i].used && n.cls[i].name == m.cls[i].name && n.cls[i].primary == m.cls[i].primary;
@@ -337,9 +337,9 @@ int runProgTests() {
     }
 #endif
     {
-        Profile original;original.inventory.weapons.fill(false);original.inventory.weapons[0]=true;original.wxp[0]=1234;
+        Profile original;original.inventory.weapons.fill(false);original.inventory.weapons[W_M4]=true;original.wxp[W_M4]=1234;
         std::string current=serialize(original);Profile same;
-        bool explicitOwnership=parse(current,same)&&same.inventory.weapons[0];
+        bool explicitOwnership=parse(current,same)&&same.inventory.weapons[W_M4];
         for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)explicitOwnership&=!same.inventory.weapons[w];
         chk(explicitOwnership,"current roster saves preserve explicit weapon ownership choices");
         auto seal=[](std::string body){
@@ -351,7 +351,7 @@ int runProgTests() {
         auto roster=legacy.find("roster ");bool hadRoster=roster!=std::string::npos;
         if(hadRoster)legacy.erase(roster,legacy.find('\n',roster)-roster+1);
         auto extra=legacy.find("owned_extra ");if(extra!=std::string::npos)legacy.erase(extra,legacy.find('\n',extra)-extra+1);
-        Profile migrated;bool migratedOk=hadRoster&&parse(seal(legacy),migrated)&&migrated.wxp[0]==1234&&migrated.inventory.weapons[0];
+        Profile migrated;bool migratedOk=hadRoster&&parse(seal(legacy),migrated)&&migrated.wxp[W_M4]==1234&&migrated.inventory.weapons[W_M4];
         for(int w=1;w<PRE_ARSENAL_WEAPON_COUNT;w++)migratedOk&=!migrated.inventory.weapons[w];
         for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)migratedOk&=migrated.inventory.weapons[w];
         chk(migratedOk,"version 3 migration grants new rifles while preserving legacy ownership and XP");
@@ -359,49 +359,49 @@ int runProgTests() {
         if(WEAPON_COUNT>37) {
             auto versionTwelve=current;versionTwelve.replace(0,versionTwelve.find('\n')+1,"BREACHPROF 12\n");
             auto atTwelve=versionTwelve.find("roster ");versionTwelve.replace(atTwelve,versionTwelve.find('\n',atTwelve)-atTwelve,"roster 72");
-            Profile batchTen;bool keptTwelve=parse(seal(versionTwelve),batchTen)&&batchTen.wxp[0]==1234;
+            Profile batchTen;bool keptTwelve=parse(seal(versionTwelve),batchTen)&&batchTen.wxp[W_M4]==1234;
             for(int w=0;w<72;w++)keptTwelve&=batchTen.inventory.weapons[w]==original.inventory.weapons[w];
             for(int w=72;w<WEAPON_COUNT;w++)keptTwelve&=batchTen.inventory.weapons[w];
             chk(keptTwelve,"version 12 migration preserves prior ownership and grants the final five additions");
             auto versionEleven=current;versionEleven.replace(0,versionEleven.find('\n')+1,"BREACHPROF 11\n");
             auto atEleven=versionEleven.find("roster ");versionEleven.replace(atEleven,versionEleven.find('\n',atEleven)-atEleven,"roster 67");
-            Profile batchNine;bool keptEleven=parse(seal(versionEleven),batchNine)&&batchNine.wxp[0]==1234;
+            Profile batchNine;bool keptEleven=parse(seal(versionEleven),batchNine)&&batchNine.wxp[W_M4]==1234;
             for(int w=0;w<67;w++)keptEleven&=batchNine.inventory.weapons[w]==original.inventory.weapons[w];
             for(int w=67;w<WEAPON_COUNT;w++)keptEleven&=batchNine.inventory.weapons[w];
             chk(keptEleven,"version 11 migration preserves prior ownership and grants subsequent additions");
             auto versionTen=current;versionTen.replace(0,versionTen.find('\n')+1,"BREACHPROF 10\n");
             auto atTen=versionTen.find("roster ");versionTen.replace(atTen,versionTen.find('\n',atTen)-atTen,"roster 62");
-            Profile batchEight;bool keptTen=parse(seal(versionTen),batchEight)&&batchEight.wxp[0]==1234;
+            Profile batchEight;bool keptTen=parse(seal(versionTen),batchEight)&&batchEight.wxp[W_M4]==1234;
             for(int w=0;w<62;w++)keptTen&=batchEight.inventory.weapons[w]==original.inventory.weapons[w];
             for(int w=62;w<WEAPON_COUNT;w++)keptTen&=batchEight.inventory.weapons[w];
             chk(keptTen,"version 10 migration crosses ownership word boundaries and grants subsequent additions");
             auto versionNine=current;versionNine.replace(0,versionNine.find('\n')+1,"BREACHPROF 9\n");
             auto atNine=versionNine.find("roster ");versionNine.replace(atNine,versionNine.find('\n',atNine)-atNine,"roster 57");
-            Profile batchSeven;bool keptNine=parse(seal(versionNine),batchSeven)&&batchSeven.wxp[0]==1234;
+            Profile batchSeven;bool keptNine=parse(seal(versionNine),batchSeven)&&batchSeven.wxp[W_M4]==1234;
             for(int w=0;w<57;w++)keptNine&=batchSeven.inventory.weapons[w]==original.inventory.weapons[w];
             for(int w=57;w<WEAPON_COUNT;w++)keptNine&=batchSeven.inventory.weapons[w];
             chk(keptNine,"version 9 migration preserves prior ownership and grants subsequent additions");
             auto versionEight=current;versionEight.replace(0,versionEight.find('\n')+1,"BREACHPROF 8\n");
             auto atEight=versionEight.find("roster ");versionEight.replace(atEight,versionEight.find('\n',atEight)-atEight,"roster 52");
-            Profile batchSix;bool kept=parse(seal(versionEight),batchSix)&&batchSix.wxp[0]==1234;
+            Profile batchSix;bool kept=parse(seal(versionEight),batchSix)&&batchSix.wxp[W_M4]==1234;
             for(int w=0;w<52;w++)kept&=batchSix.inventory.weapons[w]==original.inventory.weapons[w];
             for(int w=52;w<WEAPON_COUNT;w++)kept&=batchSix.inventory.weapons[w];
             chk(kept,"version 8 migration preserves prior ownership and grants the later precision rifles");
             auto versionSeven=current;versionSeven.replace(0,versionSeven.find('\n')+1,"BREACHPROF 7\n");
             auto atSeven=versionSeven.find("roster ");versionSeven.replace(atSeven,versionSeven.find('\n',atSeven)-atSeven,"roster 47");
-            Profile batchFive;bool retained=parse(seal(versionSeven),batchFive)&&batchFive.wxp[0]==1234;
+            Profile batchFive;bool retained=parse(seal(versionSeven),batchFive)&&batchFive.wxp[W_M4]==1234;
             for(int w=0;w<47;w++)retained&=batchFive.inventory.weapons[w]==original.inventory.weapons[w];
             for(int w=47;w<WEAPON_COUNT;w++)retained&=batchFive.inventory.weapons[w];
             chk(retained,"version 7 migration preserves prior ownership and grants subsequent additions");
             auto previous=current;previous.replace(0,previous.find('\n')+1,"BREACHPROF 6\n");
             auto previousRoster=previous.find("roster ");previous.replace(previousRoster,previous.find('\n',previousRoster)-previousRoster,"roster 42");
-            Profile batchFour;bool preserved=parse(seal(previous),batchFour)&&batchFour.wxp[0]==1234;
+            Profile batchFour;bool preserved=parse(seal(previous),batchFour)&&batchFour.wxp[W_M4]==1234;
             for(int w=0;w<42;w++)preserved&=batchFour.inventory.weapons[w]==original.inventory.weapons[w];
             for(int w=42;w<WEAPON_COUNT;w++)preserved&=batchFour.inventory.weapons[w];
             chk(preserved,"version 6 migration preserves prior ownership and grants subsequent additions");
             auto older=current;older.replace(0,older.find('\n')+1,"BREACHPROF 5\n");
             auto at=older.find("roster ");older.replace(at,older.find('\n',at)-at,"roster 37");
-            Profile restored;bool ok=parse(seal(older),restored)&&restored.wxp[0]==1234;
+            Profile restored;bool ok=parse(seal(older),restored)&&restored.wxp[W_M4]==1234;
             for(int w=0;w<37;w++)ok&=restored.inventory.weapons[w]==original.inventory.weapons[w];
             for(int w=37;w<WEAPON_COUNT;w++)ok&=restored.inventory.weapons[w];
             chk(ok,"version 5 migration preserves rifle ownership and grants subsequent additions");
@@ -410,7 +410,7 @@ int runProgTests() {
             auto older=current;older.replace(0,older.find('\n')+1,"BREACHPROF 4\n");
             auto at=older.find("roster ");older.replace(at,older.find('\n',at)-at,"roster 32");
             at=older.find("owned_extra ");older.erase(at,older.find('\n',at)-at+1);
-            Profile restored;bool ok=parse(seal(older),restored)&&restored.wxp[0]==1234;
+            Profile restored;bool ok=parse(seal(older),restored)&&restored.wxp[W_M4]==1234;
             for(int w=0;w<32;w++)ok&=restored.inventory.weapons[w]==original.inventory.weapons[w];
             for(int w=32;w<WEAPON_COUNT;w++)ok&=restored.inventory.weapons[w];
             chk(ok,"version 4 migration preserves the first rifle batch's explicit ownership and grants only newer IDs");
