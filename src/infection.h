@@ -7,7 +7,7 @@
 
 constexpr int INFECTION_SURVIVOR = 0;
 constexpr int INFECTION_INFECTED = 1;
-enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_HARPY, INFECTION_TELEPORTER, INFECTION_CLASS_COUNT };
+enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_HARPY, INFECTION_TELEPORTER, INFECTION_KNIGHTMARE, INFECTION_CLASS_COUNT };
 constexpr int INFECTION_POISON_WEAPON=-24;
 constexpr float INFECTION_HARPY_JUMP=18.f, INFECTION_HARPY_GRAVITY=.60f;
 struct InfectionFlightTrack { int life=-1; Vec3 pos; float clock=0; bool ready=false,armed=false,spent=false; };
@@ -97,6 +97,12 @@ struct InfectionFlare {
 constexpr int INFECTION_FLARES = 3;
 constexpr float INFECTION_VISION_SECONDS = 3.f, INFECTION_VISION_RECHARGE = 55.f;
 constexpr float INFECTION_TELEPORT_RANGE=15.f, INFECTION_TELEPORT_RECOVERY=1.2f;
+constexpr float INFECTION_GRAPPLE_RANGE=32.f, INFECTION_GRAPPLE_RECHARGE=5.f, INFECTION_GRAPPLE_DURATION=3.8f;
+inline float infectionKnightmareGlow(float distance) { return 1-smoothstepf(5.f,11.f,distance); }
+struct InfectionGrapple {
+    int serial=0,life=0; float at=-10,until=0,ready=0; bool ledge=false;
+    Vec3 anchor,normal,landing;
+};
 constexpr float INFECTION_SPIT_RECHARGE = 4.f;
 constexpr float INFECTION_SPIT_WINDUP = .22f;
 constexpr float INFECTION_SCREAM_SECONDS = 3.f;
@@ -112,6 +118,7 @@ struct InfectionPlayer {
     int teleportUsed=0,teleportSerial=0,teleportLife=0,teleportTarget=0;
     float teleportAt=-10,teleportYaw=0;
     Vec3 teleportPos,teleportWarn;
+    InfectionGrapple grapple;
     float survived = 0, infectedTime = 0, nextStrike = 0;
     int infections = 0, supplies = 0, ammoGrants = 0;
     bool wasFirst = false, wasLast = false;

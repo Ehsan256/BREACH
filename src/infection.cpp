@@ -15,7 +15,8 @@ const InfectionClassDef& infectionClassDef(int kind) {
         {"IRONHIDE",450,.72f,700,1.35f,.55f,.82f,XC_BRUTE},
         {"SCREAMER",140,1.12f,85,.95f,.38f,.64f,XC_SIREN},
         {"HARPY",125,1.16f,90,.90f,.28f,.56f,XC_HUNTER},
-        {"TELEPORTER",135,1.08f,85,.95f,.36f,.60f,XC_CHOIR}
+        {"TELEPORTER",135,1.08f,85,.95f,.36f,.60f,XC_CHOIR},
+        {"KNIGHTMARE",160,1.04f,90,1.f,.38f,.64f,XC_HUNTER}
     };
     return forms[clampInt(kind,0,INFECTION_CLASS_COUNT-1)];
 }
@@ -429,7 +430,7 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
 void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
     const auto& state = snapshot.infection;
     const auto deciseconds = [](float time) { return (int)std::lround(time * 10); };
-    out << " IF 10 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
+    out << " IF 11 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
         << ' ' << state.conversion << ' ' << state.convertedId << ' ' << state.event << ' ' << state.eventSerial
         << ' ' << state.supplySite << ' ' << deciseconds(state.elapsed) << ' ' << deciseconds(state.eventUntil)
         << ' ' << deciseconds(state.revealUntil) << ' ' << (int)state.reveal.x << ' ' << (int)state.reveal.z
@@ -448,6 +449,11 @@ void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
         if(stats.teleportSerial>0) {
             out << ' ' << stats.teleportLife << ' ' << stats.teleportTarget << ' ' << deciseconds(stats.teleportAt) << ' ' << std::lround(stats.teleportYaw*1000);
             for(const auto& v:{stats.teleportPos,stats.teleportWarn})out << ' ' << std::lround(v.x*100) << ' ' << std::lround(v.y*100) << ' ' << std::lround(v.z*100);
+        }
+        const auto& grapple=stats.grapple;out << ' ' << grapple.serial;
+        if(grapple.serial>0) {
+            out << ' ' << grapple.life << ' ' << deciseconds(grapple.at) << ' ' << deciseconds(grapple.until) << ' ' << deciseconds(grapple.ready) << ' ' << int(grapple.ledge);
+            for(const auto& v:{grapple.anchor,grapple.normal,grapple.landing})out << ' ' << std::lround(v.x*100) << ' ' << std::lround(v.y*100) << ' ' << std::lround(v.z*100);
         }
         if (stats.bottleAt > 0)
             out << ' ' << std::lround(stats.bottlePos.x*10) << ' ' << std::lround(stats.bottlePos.y*10)
@@ -479,7 +485,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
              >> state.conversion >> state.convertedId >> state.event >> state.eventSerial >> state.supplySite
              >> elapsed >> eventUntil >> revealUntil >> x >> z >> firstConversion >> lastSurvivorAt
              >> nextReveal >> state.breakerSite >> breakerUntil >> breakerReady
-             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset) || tag != "IF" || version != 10) return false;
+             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset) || tag != "IF" || version != 11) return false;
     const auto validId = [](int id) { return id == -1 || (id > 0 && id <= 1000000); };
     if (snapshot.pl.size() > 8 || !snapshot.pts.empty() || snapshot.winnerPlayer != -1 ||
         state.phase < INFECTION_WAITING || state.phase > INFECTION_FINISHED ||
@@ -535,6 +541,18 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
                 int x,y,z;if(!(in>>x>>y>>z)||std::abs(x)>200000||std::abs(y)>200000||std::abs(z)>200000)return false;
                 *v={x*.01f,y*.01f,z*.01f};
             }
+        }
+        auto& grapple=stats.grapple;
+        if(!(in>>grapple.serial)||grapple.serial<0||grapple.serial>100000)return false;
+        if(grapple.serial>0) {
+            int at,until,ready,ledge;
+            if(!(in>>grapple.life>>at>>until>>ready>>ledge)||grapple.life<1||grapple.life>player.life||at<0||at>int((snapshot.t+.1f)*10)||until<0||until>at+39||ready<at+49||ready>at+51||ledge<0||ledge>1)return false;
+            grapple.at=at*.1f;grapple.until=until*.1f;grapple.ready=ready*.1f;grapple.ledge=ledge!=0;
+            for(auto* v:{&grapple.anchor,&grapple.normal,&grapple.landing}) {
+                int x,y,z;if(!(in>>x>>y>>z)||x< -200000||x>200000||y< -200000||y>200000||z< -200000||z>200000)return false;
+                *v={x*.01f,y*.01f,z*.01f};
+            }
+            if(length2(grapple.normal)<.8f||length2(grapple.normal)>1.2f)return false;
         }
         if (bottle > 0) {
             int bx, by, bz;
