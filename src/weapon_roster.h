@@ -1,9 +1,9 @@
 #pragma once
 
 // The original number keys stay stable. Each operator owns one additional slot.
-static const int STANDARD_WEAPON_COUNT = 10;
+static const int STANDARD_WEAPON_COUNT = 9;
 // Standard weapon IDs. Always use these names, never bare numbers: IDs are renumbered when weapons are deleted.
-enum StandardWeapon { W_M4 = 0, W_G22 = 1, W_M134 = 2, W_M24 = 3, W_KATANA = 4, W_SPAS = 5, W_M320 = 6, W_MP7 = 7, W_AK = 8, W_DEAGLE = 9 };
+enum StandardWeapon { W_M4 = 0, W_M134, W_M24, W_KATANA, W_SPAS, W_M320, W_MP7, W_AK, W_DEAGLE };   // the G22 sidearm was deleted
 static const int SIGNATURE_COUNT = 4;
 static const int MODERN_WEAPON_COUNT = STANDARD_WEAPON_COUNT + SIGNATURE_COUNT;
 static const int WW2_WEAPON_COUNT = 4;
@@ -35,11 +35,11 @@ inline bool isArsenalRevolver(int w){return w>=W_ARSENAL_RV_01&&w<=W_ARSENAL_RV_
 inline bool isArsenalHeavy(int w){return isSingleLoadLauncher(w)||(w>=W_ARSENAL_SP_01&&w<=W_ARSENAL_SP_04);}
 inline bool isArsenalLauncher(int w){return isSingleLoadLauncher(w)||w==W_ARSENAL_SP_03;}
 inline bool isArsenalHandgun(int w){return isArsenalRevolver(w);}
-inline bool isPumpWeapon(int w){return w==W_EXP_DOORBREAKER||w==W_EXP_SAWBUCK||w==5||w==W_ARSENAL_SG_01||w==W_ARSENAL_SG_02||w==W_ARSENAL_SG_05||w==W_ARSENAL_SG_06;}
+inline bool isPumpWeapon(int w){return w==W_EXP_DOORBREAKER||w==W_EXP_SAWBUCK||w==W_SPAS||w==W_ARSENAL_SG_01||w==W_ARSENAL_SG_02||w==W_ARSENAL_SG_05||w==W_ARSENAL_SG_06;}
 inline bool isTubeFedShotgun(int w){return isPumpWeapon(w)||w==W_ARSENAL_SG_03;}
 enum WorldWarWeapon { W_GARAND = MODERN_WEAPON_COUNT, W_THOMPSON, W_KAR98, W_MP40 };
 inline bool isArsenalBoltAction(int w){return w==W_EXP_WHITEOUT||w==W_EXP_BLACKFIN||(w>=W_ARSENAL_SR_01&&w<=W_ARSENAL_SR_03);}
-inline bool isBoltActionWeapon(int w){return w==3||w==W_KAR98||isArsenalBoltAction(w);}
+inline bool isBoltActionWeapon(int w){return w==W_M24||w==W_KAR98||isArsenalBoltAction(w);}
 enum { W_RPG = MODERN_WEAPON_COUNT + WW2_WEAPON_COUNT };
 // Appended IDs preserve every existing save, attachment and network weapon ID.
 enum EvolutionWeapon { W_KESTREL = W_RPG + 1, W_TRIDENT, W_ATLAS, W_FRONTIER, W_COACH, W_MARSHAL };

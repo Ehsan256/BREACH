@@ -642,7 +642,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     WorldWeaponPose wp;
     if(playerWeapon) {
         wp=worldWeaponPose(held,e.presentation);signature=false;
-        gd.knife=held==4;gd.lcurlY=false;gd.lgrip=wp.left;
+        gd.knife=held==W_KATANA;gd.lcurlY=false;gd.lgrip=wp.left;
         gd.flashY=wp.muzzle.y;gd.flashZ=wp.muzzle.z;
         c.reload=-1;
     }
@@ -1051,7 +1051,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     if(!c.zombie&&playerWeapon&&!mountedDshk) {
         for(int slot=0;slot<3;slot++)(*cb)(rifleM*wp.gun,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+slot);
         if(wp.drawMagazine)(*cb)(rifleM*wp.magazine,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+3);
-        Mat4 action=held==2?wp.gun*T(0,0,-.70f)*RZ(c.spin):wp.action;
+        Mat4 action=held==W_M134?wp.gun*T(0,0,-.70f)*RZ(c.spin):wp.action;
         (*cb)(rifleM*action,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+4);
         if(held==W_BASTION)(*cb)(rifleM*wp.cover,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+5);
         if(wp.drawLoader)(*cb)(rifleM*wp.loader,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+5);
@@ -1502,7 +1502,7 @@ void enemyAnimUpdate(Enemy& e, float dt, float time) {
     e.headSnap = std::max(0.0f, e.headSnap - dt * 4.5f);
     // minigun barrels: spin up while firing, wind down afterwards
     {
-        const bool playerMinigun=e.operatorId>=0&&e.operatorWeapon==2;
+        const bool playerMinigun=e.operatorId>=0&&e.operatorWeapon==W_M134;
         float want=playerMinigun?(e.alive&&(e.presentation.flags&WP_FIRE)?62.f:0.f):
             (e.type == ET_HEAVY && e.alive && (e.burstLeft > 0 || e.muzzleFlash > 0.0f)) ? 38.0f : 0.0f;
         const float accel=playerMinigun?3.5f:7.f,decel=playerMinigun?1.1f:2.2f;

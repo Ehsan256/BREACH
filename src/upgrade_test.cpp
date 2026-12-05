@@ -41,7 +41,7 @@ int runUpgradeTests(Game& g) {
         for (int i = 0; i < 256; i++) { g.keys[i] = false; g.pressed[i] = false; }
         g.mousePressed[0] = g.mouseDown[0] = false;
         g.wave = 3; g.waveClear = false; g.score = 0; g.player.armor = 0;
-        g.curWeapon = 0;
+        g.curWeapon = W_M4;
     };
     const bool autoSaved = g_set.autoUpgrade;
     g_set.autoUpgrade = false;
@@ -53,8 +53,8 @@ int runUpgradeTests(Game& g) {
             if (upgCost(w, l) <= 0) pos = false;
             if (l > 1 && upgCost(w, l) <= upgCost(w, l - 1)) mono = false;
         }
-        report("costs are positive and rise with every level for all weapons", mono && pos, "m4 L1 %d L5 %d", upgCost(0, 1), upgCost(0, 5));
-        report("no price for level 0 / 6 / unknown weapon", upgCost(0, 0) == 0 && upgCost(0, 6) == 0 && upgCost(-1, 1) == 0 && upgCost(WEAPON_COUNT, 1) == 0, "");
+        report("costs are positive and rise with every level for all weapons", mono && pos, "m4 L1 %d L5 %d", upgCost(W_M4, 1), upgCost(W_M4, 5));
+        report("no price for level 0 / 6 / unknown weapon", upgCost(W_M4, 0) == 0 && upgCost(W_M4, 6) == 0 && upgCost(-1, 1) == 0 && upgCost(WEAPON_COUNT, 1) == 0, "");
     }
     // ---- effects
     {
@@ -69,38 +69,38 @@ int runUpgradeTests(Game& g) {
         for (int w = 0; w < WEAPON_COUNT; w++) for (int l = 1; l <= UPG_MAX_LEVEL; l++) {
             if (upgMagSizeAt(w, l) < upgMagSizeAt(w, l - 1) || upgMaxReserveAt(w, l) < upgMaxReserveAt(w, l - 1)) grow = false;
         }
-        report("magazine / reserve caps never shrink with a level", grow && upgMagSizeAt(0, 5) > upgMagSizeAt(0, 0) && upgMagSizeAt(4, 5) == 0, "m4 mag %d -> %d", upgMagSizeAt(0, 0), upgMagSizeAt(0, 5));
+        report("magazine / reserve caps never shrink with a level", grow && upgMagSizeAt(W_M4, 5) > upgMagSizeAt(W_M4, 0) && upgMagSizeAt(W_KATANA, 5) == 0, "m4 mag %d -> %d", upgMagSizeAt(W_M4, 0), upgMagSizeAt(W_M4, 5));
     }
     // ---- purchase validation
     {
-        UpgLevels lv; int pts = upgCost(0, 1) - 1;
-        UpgResult r = upgPurchase(lv, pts, 0, UK_LEVEL, true);
-        report("cannot overspend: one point short buys nothing and spends nothing", !r.ok && lv.lvl[0] == 0 && pts == upgCost(0, 1) - 1, "");
-        pts = upgCost(0, 1);
-        r = upgPurchase(lv, pts, 0, UK_LEVEL, true);
-        report("exact price buys the level and leaves 0", r.ok && lv.lvl[0] == 1 && pts == 0, "pts %d", pts);
+        UpgLevels lv; int pts = upgCost(W_M4, 1) - 1;
+        UpgResult r = upgPurchase(lv, pts, W_M4, UK_LEVEL, true);
+        report("cannot overspend: one point short buys nothing and spends nothing", !r.ok && lv.lvl[W_M4] == 0 && pts == upgCost(W_M4, 1) - 1, "");
+        pts = upgCost(W_M4, 1);
+        r = upgPurchase(lv, pts, W_M4, UK_LEVEL, true);
+        report("exact price buys the level and leaves 0", r.ok && lv.lvl[W_M4] == 1 && pts == 0, "pts %d", pts);
         UpgLevels full; for (int i = 0; i < UPG_SLOTS; i++) full.lvl[i] = UPG_MAX_LEVEL;
         pts = 999999;
-        r = upgPurchase(full, pts, 2, UK_LEVEL, true);
-        report("a max level weapon cannot be bought again", !r.ok && full.lvl[2] == UPG_MAX_LEVEL && pts == 999999, "");
+        r = upgPurchase(full, pts, W_M134, UK_LEVEL, true);
+        report("a max level weapon cannot be bought again", !r.ok && full.lvl[W_M134] == UPG_MAX_LEVEL && pts == 999999, "");
         int p2 = 999999; UpgLevels z;
-        bool bad = upgPurchase(z, p2, -1, UK_LEVEL, true).ok || upgPurchase(z, p2, WEAPON_COUNT, UK_LEVEL, true).ok || upgPurchase(z, p2, 0, 9, true).ok || upgPurchase(z, p2, 0, UK_LEVEL, false).ok;
+        bool bad = upgPurchase(z, p2, -1, UK_LEVEL, true).ok || upgPurchase(z, p2, WEAPON_COUNT, UK_LEVEL, true).ok || upgPurchase(z, p2, W_M4, 9, true).ok || upgPurchase(z, p2, W_M4, UK_LEVEL, false).ok;
         report("bad weapon / kind / disallowed mode are refused without spending", !bad && p2 == 999999, "");
         int total = 0; UpgLevels walk; int rich = 1000000;
-        for (int l = 1; l <= UPG_MAX_LEVEL; l++) { total += upgCost(1, l); upgPurchase(walk, rich, 1, UK_LEVEL, true); }
-        report("buying all five levels costs exactly the sum of the prices", walk.lvl[1] == 5 && rich == 1000000 - total, "spent %d", 1000000 - rich);
+        for (int l = 1; l <= UPG_MAX_LEVEL; l++) { total += upgCost(W_G22, l); upgPurchase(walk, rich, W_G22, UK_LEVEL, true); }
+        report("buying all five levels costs exactly the sum of the prices", walk.lvl[W_G22] == 5 && rich == 1000000 - total, "spent %d", 1000000 - rich);
         int p3 = 100;
         UpgResult a = upgPurchase(z, p3, -1, UK_AMMO, true), ar = upgPurchase(z, p3, -1, UK_ARMOR, true, true);
         report("ammo / armor are priced, armor refuses at full vest", !a.ok && !ar.ok && p3 == 100, "");
     }
     // ---- wire
     {
-        UpgLevels lv; lv.lvl[0] = 3; lv.lvl[9] = 5; UpgLevels o; int pid = 0;
-        bool rt = upgDecodeLevels(upgEncodeLevels(7, lv).c_str(), pid, o) && pid == 7 && o.lvl[0] == 3 && o.lvl[9] == 5;
+        UpgLevels lv; lv.lvl[W_M4] = 3; lv.lvl[W_DEAGLE] = 5; UpgLevels o; int pid = 0;
+        bool rt = upgDecodeLevels(upgEncodeLevels(7, lv).c_str(), pid, o) && pid == 7 && o.lvl[W_M4] == 3 && o.lvl[W_DEAGLE] == 5;
         bool bad = upgDecodeLevels("UP L 3 1 2 3", pid, o) || upgDecodeLevels("UP L 3 9 0 0 0 0 0 0 0 0 0 0 0", pid, o) || upgDecodeLevels("UP L -1 0 0 0 0 0 0 0 0 0 0 0 0", pid, o) || upgDecodeLevels("garbage", pid, o);
         int w = 0, k = 0; bool ok = false; int pts = 0;
-        bool buy = upgDecodeBuy(upgEncodeBuy(4, 1).c_str(), w, k) && w == 4 && k == 1 && !upgDecodeBuy("UP B 1 7", w, k) && !upgDecodeBuy("UP B 99 0", w, k);
-        bool rep = upgDecodeReply(upgEncodeReply(true, 2, 0, 1234).c_str(), ok, w, k, pts) && ok && w == 2 && pts == 1234;
+        bool buy = upgDecodeBuy(upgEncodeBuy(W_KATANA, 1).c_str(), w, k) && w == W_KATANA && k == 1 && !upgDecodeBuy("UP B 1 7", w, k) && !upgDecodeBuy("UP B 99 0", w, k);
+        bool rep = upgDecodeReply(upgEncodeReply(true, W_M134, 0, 1234).c_str(), ok, w, k, pts) && ok && w == W_M134 && pts == 1234;
         report("wire lines round-trip; short / out-of-range / garbage tables are rejected", rt && !bad && buy && rep, "");
     }
     {
@@ -112,13 +112,13 @@ int runUpgradeTests(Game& g) {
     }
     // ---- host validation (pure)
     {
-        std::map<int, UpgLevels> table; int points = upgCost(0, 1) * 2 + upgCost(1, 1); bool ch, ga, gr;
+        std::map<int, UpgLevels> table; int points = upgCost(W_M4, 1) * 2 + upgCost(W_G22, 1); bool ch, ga, gr;
         std::string r1 = upgHostRequest(table, 2, "UP B 0 0", points, true, ch, ga, gr);
-        bool a = ch && table[2].lvl[0] == 1 && r1.compare(0, 6, "UP R 1") == 0;
+        bool a = ch && table[2].lvl[W_M4] == 1 && r1.compare(0, 6, "UP R 1") == 0;
         std::string r2 = upgHostRequest(table, 3, "UP B 0 0", points, true, ch, ga, gr);
-        bool b = ch && table[3].lvl[0] == 1 && table[2].lvl[0] == 1;        // each player has their own table
+        bool b = ch && table[3].lvl[W_M4] == 1 && table[2].lvl[W_M4] == 1;        // each player has their own table
         std::string r3 = upgHostRequest(table, 2, "UP B 0 0", points, true, ch, ga, gr);   // L2 costs more than what is left
-        bool c = !ch && table[2].lvl[0] == 1 && r3.compare(0, 6, "UP R 0") == 0;
+        bool c = !ch && table[2].lvl[W_M4] == 1 && r3.compare(0, 6, "UP R 0") == 0;
         int before = points;
         bool d = upgHostRequest(table, 2, "UP B xx", points, true, ch, ga, gr).empty() && upgHostRequest(table, 0, "UP B 0 0", points, true, ch, ga, gr).empty() && points == before;
         points = 100000;
@@ -132,61 +132,61 @@ int runUpgradeTests(Game& g) {
     {
         fresh();
         float dmg0 = g.gunDamageMul();
-        g.score = upgCost(0, 1) + 10;
-        bool bought = g.upgBuy(0, UK_LEVEL);
-        report("game: purchase spends points and raises the level", bought && g_upgLocal.lvl[0] == 1 && g.score == 10, "lvl %d score %d", g_upgLocal.lvl[0], g.score);
+        g.score = upgCost(W_M4, 1) + 10;
+        bool bought = g.upgBuy(W_M4, UK_LEVEL);
+        report("game: purchase spends points and raises the level", bought && g_upgLocal.lvl[W_M4] == 1 && g.score == 10, "lvl %d score %d", g_upgLocal.lvl[W_M4], g.score);
         report("game: first purchased level adds exactly 16.8% damage through the host damage code",std::fabs(g.gunDamageMul()/dmg0-1.168f)<.0001f,"");
-        int ownedMag = g.weapons[0].mag, cap1 = upgMagSize(0);
-        report("game: a bigger magazine is filled right away", cap1 > WEAPONS[0].magSize && ownedMag == cap1, "mag %d cap %d", ownedMag, cap1);
+        int ownedMag = g.weapons[W_M4].mag, cap1 = upgMagSize(W_M4);
+        report("game: a bigger magazine is filled right away", cap1 > WEAPONS[W_M4].magSize && ownedMag == cap1, "mag %d cap %d", ownedMag, cap1);
         g.score = 1000000;
-        for (int i = 0; i < 4; i++) g.upgBuy(0, UK_LEVEL);
+        for (int i = 0; i < 4; i++) g.upgBuy(W_M4, UK_LEVEL);
         g.player.pos = Vec3(0, 0, 0);
-        report("game: five levels reached, sixth refused", g_upgLocal.lvl[0] == 5 && !g.upgBuy(0, UK_LEVEL) && upgIsMax(0), "lvl %d", g_upgLocal.lvl[0]);
+        report("game: five levels reached, sixth refused", g_upgLocal.lvl[W_M4] == 5 && !g.upgBuy(W_M4, UK_LEVEL) && upgIsMax(W_M4), "lvl %d", g_upgLocal.lvl[W_M4]);
         // reload commits the upgraded capacity
-        WeaponState& w = g.weapons[0];
+        WeaponState& w = g.weapons[W_M4];
         w.mag = 0; w.reserve = 400;
-        int ev = reloadStart(w, 0);
-        for (int i = 0; i < 600 && w.reloading; i++) reloadAdvance(w, 0, 1.0f / 60.0f);
-        report("game: reload fills to the upgraded capacity", ev != 0 && !w.reloading && w.mag == upgMagSize(0) && w.mag > WEAPONS[0].magSize, "mag %d cap %d", w.mag, upgMagSize(0));
+        int ev = reloadStart(w, W_M4);
+        for (int i = 0; i < 600 && w.reloading; i++) reloadAdvance(w, W_M4, 1.0f / 60.0f);
+        report("game: reload fills to the upgraded capacity", ev != 0 && !w.reloading && w.mag == upgMagSize(W_M4) && w.mag > WEAPONS[W_M4].magSize, "mag %d cap %d", w.mag, upgMagSize(W_M4));
         // reload gets faster
         {
             fresh(); WeaponState a, b; a.mag = b.mag = 0; a.reserve = b.reserve = 400;
-            reloadStart(a, 0); float t0 = a.rl.total;
-            g_upgLocal.lvl[0] = 5; reloadStart(b, 0); float t5 = b.rl.total; g_upgLocal = UpgLevels();
+            reloadStart(a, W_M4); float t0 = a.rl.total;
+            g_upgLocal.lvl[W_M4] = 5; reloadStart(b, W_M4); float t5 = b.rl.total; g_upgLocal = UpgLevels();
             report("game: reload time shrinks with the level", t5 < t0 * 0.8f && t5 > 0, "ms %d -> %d", (int)(t0 * 1000), (int)(t5 * 1000));
         }
         // restart resets
-        fresh(); g.score = 1000000; g.upgBuy(0, UK_LEVEL); g.upgBuy(3, UK_LEVEL); g.upg.open = true;
+        fresh(); g.score = 1000000; g.upgBuy(W_M4, UK_LEVEL); g.upgBuy(W_M24, UK_LEVEL); g.upg.open = true;
         g.resetGame();
         bool zero = true; for (int i = 0; i < UPG_SLOTS; i++) if (g_upgLocal.lvl[i]) zero = false;
-        report("run restart resets every level, the menu and the magazine", zero && !g.upg.open && g.weapons[0].mag == WEAPONS[0].magSize && g.weapons[3].mag == WEAPONS[3].magSize
+        report("run restart resets every level, the menu and the magazine", zero && !g.upg.open && g.weapons[W_M4].mag == WEAPONS[W_M4].magSize && g.weapons[W_M24].mag == WEAPONS[W_M24].magSize
                && g.gunDamageMul() == 1.0f, "");
         // modes without waves
         fresh(); g.gameMode = MODE_DEATHMATCH; g.score = 1000000;
-        report("game: no upgrades outside the wave modes", !g.upgBuy(0, UK_LEVEL) && g_upgLocal.lvl[0] == 0 && g.score == 1000000, "");
+        report("game: no upgrades outside the wave modes", !g.upgBuy(W_M4, UK_LEVEL) && g_upgLocal.lvl[W_M4] == 0 && g.score == 1000000, "");
         // armor / ammo
-        fresh(); g.score = 1000; g.weapons[0].reserve = 0; g.player.armor = 10;
-        bool am = g.upgBuy(-1, UK_AMMO) && g.weapons[0].reserve == upgMaxReserve(0) && g.score == 1000 - upgAmmoCost();
+        fresh(); g.score = 1000; g.weapons[W_M4].reserve = 0; g.player.armor = 10;
+        bool am = g.upgBuy(-1, UK_AMMO) && g.weapons[W_M4].reserve == upgMaxReserve(W_M4) && g.score == 1000 - upgAmmoCost();
         bool ar = g.upgBuy(-1, UK_ARMOR) && g.player.armor > 59.0f;
         g.player.armor = ARMOR_MAX; int sc = g.score;
         report("game: ammo refill + armor work, armor refused when full", am && ar && !g.upgBuy(-1, UK_ARMOR) && g.score == sc, "");
         // cooldown / spread helpers follow the level
-        fresh(); g_upgLocal.lvl[0] = 5;
-        report("game: fire rate / spread / recoil helpers follow the level", upgRpmMul(0) > 1.0f && upgSpreadMul(0) < 1.0f && upgRecoilMul(0) < 1.0f && upgWeaponName(0).find("MAX") != std::string::npos, "");
+        fresh(); g_upgLocal.lvl[W_M4] = 5;
+        report("game: fire rate / spread / recoil helpers follow the level", upgRpmMul(W_M4) > 1.0f && upgSpreadMul(W_M4) < 1.0f && upgRecoilMul(W_M4) < 1.0f && upgWeaponName(W_M4).find("MAX") != std::string::npos, "");
         g_upgLocal = UpgLevels();
     }
     // ---- auto-upgrade
     {
-        fresh(); g.score = upgCost(0, 1) + 5; g_set.autoUpgrade = false; g.upgUpdate(0.016f);
-        bool off = g_upgLocal.lvl[0] == 0;
+        fresh(); g.score = upgCost(W_M4, 1) + 5; g_set.autoUpgrade = false; g.upgUpdate(0.016f);
+        bool off = g_upgLocal.lvl[W_M4] == 0;
         g_set.autoUpgrade = true; g.upgUpdate(0.016f);
-        bool on = g_upgLocal.lvl[0] == 1 && g.score == 5;
+        bool on = g_upgLocal.lvl[W_M4] == 1 && g.score == 5;
         g.upgUpdate(0.016f);                       // not enough for level 2: no overspend
-        bool stay = g_upgLocal.lvl[0] == 1 && g.score == 5;
+        bool stay = g_upgLocal.lvl[W_M4] == 1 && g.score == 5;
         g.score = 1000000; for (int i = 0; i < 12; i++) g.upgUpdate(0.016f);
-        bool cap = g_upgLocal.lvl[0] == 5;
-        g.curWeapon = 1; g.upgUpdate(0.016f);      // levels the weapon that is held
-        bool held = g_upgLocal.lvl[1] == 1 && g_upgLocal.lvl[2] == 0;
+        bool cap = g_upgLocal.lvl[W_M4] == 5;
+        g.curWeapon = W_G22; g.upgUpdate(0.016f);      // levels the weapon that is held
+        bool held = g_upgLocal.lvl[W_G22] == 1 && g_upgLocal.lvl[W_M134] == 0;
         report("auto-upgrade: off does nothing; on levels the held weapon only when points allow, stops at max", off && on && stay && cap && held, "%d%d%d", off && on, stay, cap && held);
         g_set.autoUpgrade = false;
     }
@@ -207,7 +207,7 @@ int runUpgradeTests(Game& g) {
         bool nav = g.upg.sel == 2 && !g.pressed['3'];    // number key consumed: it must not switch the weapon
         g.pressed[VK_DOWN] = false; g.pressed['3'] = false;
         g.score = 1000000; g.pressed[VK_RETURN] = true; g.upgUpdate(0.016f); g.pressed[VK_RETURN] = false;
-        bool buy = g_upgLocal.lvl[2] == 1;            // row 3 of the list -> weapon index 2
+        bool buy = g_upgLocal.lvl[W_M134] == 1;            // row 3 of the list -> weapon index 2
         g.pressed['U'] = true; g.upgUpdate(0.016f); g.pressed['U'] = false;
         report("menu: auto-opens in the break, closes with the next wave, U reopens, E closes, keys select + buy", closed && opened && shut && manual && eClose && nav && buy, "%d%d%d", closed && opened && shut, manual && eClose, nav && buy);
         g.waveClear = true; g.upgUpdate(0.016f); g.waveClear = false; g.upg.open = false;
@@ -234,35 +234,35 @@ int runUpgradeTests(Game& g) {
             report("loopback: client joined the upgrade test host", joined, c1.statusText().c_str());
             if (joined) {
                 g.upgNetPump();
-                int need = upgCost(0, 1);
-                c1.requestUpg(upgEncodeBuy(0, UK_LEVEL));
+                int need = upgCost(W_M4, 1);
+                c1.requestUpg(upgEncodeBuy(W_M4, UK_LEVEL));
                 pump(g, c1, nullptr, 0.4f);
                 g.upgNetPump();
                 pump(g, c1, nullptr, 0.6f);
-                bool hostSide = g.score == 100000 - need && g.upg.table[c1.myId()].lvl[0] == 1;
+                bool hostSide = g.score == 100000 - need && g.upg.table[c1.myId()].lvl[W_M4] == 1;
                 bool gotReply = false, gotLevels = false;
                 for (auto& ev : c1.evUpg) {
                     bool ok = false; int w = 0, k = 0, pts = 0, pid = 0; UpgLevels lv;
                     if (upgDecodeReply(ev.line.c_str(), ok, w, k, pts) && ok && pts == 100000 - need) gotReply = true;
-                    if (upgDecodeLevels(ev.line.c_str(), pid, lv) && pid == c1.myId() && lv.lvl[0] == 1) gotLevels = true;
+                    if (upgDecodeLevels(ev.line.c_str(), pid, lv) && pid == c1.myId() && lv.lvl[W_M4] == 1) gotLevels = true;
                 }
                 report("loopback: client request -> host spends from the pool, owner gets the answer + its new level table", hostSide && gotReply && gotLevels, "score %d", g.score);
                 c1.evUpg.clear();
 
                 // a request the host cannot afford is refused and changes nothing
                 g.score = 10;
-                c1.requestUpg(upgEncodeBuy(0, UK_LEVEL));
+                c1.requestUpg(upgEncodeBuy(W_M4, UK_LEVEL));
                 pump(g, c1, nullptr, 0.4f); g.upgNetPump(); pump(g, c1, nullptr, 0.6f);
                 bool refused = false;
                 for (auto& ev : c1.evUpg) { bool ok = true; int w, k, p; if (upgDecodeReply(ev.line.c_str(), ok, w, k, p) && !ok) refused = true; }
-                report("loopback: overspending request is refused by the host (no points, no level)", refused && g.score == 10 && g.upg.table[c1.myId()].lvl[0] == 1, "score %d", g.score);
+                report("loopback: overspending request is refused by the host (no points, no level)", refused && g.score == 10 && g.upg.table[c1.myId()].lvl[W_M4] == 1, "score %d", g.score);
                 c1.evUpg.clear();
 
                 // a duplicated / retried request still arrives exactly once (reliable channel), and garbage is ignored
                 g.score = 100000;
                 c1.requestUpg("UP B 99 99"); c1.requestUpg("UP B -5 0"); c1.requestUpg("UP nonsense");
                 pump(g, c1, nullptr, 0.5f); g.upgNetPump();
-                report("loopback: malformed requests from a client change nothing", g.score == 100000 && g.upg.table[c1.myId()].lvl[0] == 1, "");
+                report("loopback: malformed requests from a client change nothing", g.score == 100000 && g.upg.table[c1.myId()].lvl[W_M4] == 1, "");
                 c1.evUpg.clear();
 
                 // a stranger socket cannot buy
@@ -283,7 +283,7 @@ int runUpgradeTests(Game& g) {
                 g.upgNetPump();
                 pump(g, c1, &c2, 1.0f);
                 bool saw = false;
-                for (auto& ev : c2.evUpg) { int pid; UpgLevels lv; if (upgDecodeLevels(ev.line.c_str(), pid, lv) && pid == c1.myId() && lv.lvl[0] == 1) saw = true; }
+                for (auto& ev : c2.evUpg) { int pid; UpgLevels lv; if (upgDecodeLevels(ev.line.c_str(), pid, lv) && pid == c1.myId() && lv.lvl[W_M4] == 1) saw = true; }
                 report("loopback: a late joiner receives the existing level tables in the join burst", c2.status() == NET_READY && saw, "");
 
                 // client side glue: a Game-less check of how the answer is applied is covered by upgApplyLevels below
@@ -295,11 +295,11 @@ int runUpgradeTests(Game& g) {
     // ---- client application of a host table (what a client Game does with "UP L <me> ...")
     {
         fresh();
-        UpgLevels t; t.lvl[0] = 2; t.lvl[3] = 1;
+        UpgLevels t; t.lvl[W_M4] = 2; t.lvl[W_M24] = 1;
         g.upgApplyLevels(t);
-        bool a = g_upgLocal.lvl[0] == 2 && g.weapons[0].mag == upgMagSize(0) && upgMagSize(0) > WEAPONS[0].magSize;
+        bool a = g_upgLocal.lvl[W_M4] == 2 && g.weapons[W_M4].mag == upgMagSize(W_M4) && upgMagSize(W_M4) > WEAPONS[W_M4].magSize;
         g.upgApplyLevels(UpgLevels());
-        bool b = g_upgLocal.lvl[0] == 0 && g.weapons[0].mag <= WEAPONS[0].magSize && g.weapons[0].reserve <= WEAPONS[0].maxReserve;
+        bool b = g_upgLocal.lvl[W_M4] == 0 && g.weapons[W_M4].mag <= WEAPONS[W_M4].magSize && g.weapons[W_M4].reserve <= WEAPONS[W_M4].maxReserve;
         report("client: applying the host's table tops up the new capacity and clamps when it shrinks", a && b, "");
     }
 

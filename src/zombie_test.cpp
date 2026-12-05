@@ -801,7 +801,7 @@ int Game::runZombieTests() {
             t.health = t.maxHealth = 5000.0f;
             enemies.clear();
             enemies.push_back(t);
-            curWeapon = 0;
+            curWeapon = W_M4;
             meleeTimer = 0.0f;
             melee();
             updateWeapons(MELEE_TIME * .52f);
@@ -916,7 +916,7 @@ int Game::runZombieTests() {
             for (int w : waves) {
                 const int tier = std::min(GUN_TIER_CAP, w * 2 / 3), lvl = std::min(5, w / 4);    // what a normal run has by wave w
                 const float hp=200.f*zbal::enemyHpScale(w)*hpD[d];
-                const float dmg=zbal::capBodyShot(WEAPONS[0].damage*zbal::tierDamageMul(tier)*zbal::gunWaveScale(w)*gunD[d]*upgEffect(lvl,0).damage,hp,false,false,false,true);
+                const float dmg=zbal::capBodyShot(WEAPONS[W_M4].damage*zbal::tierDamageMul(tier)*zbal::gunWaveScale(w)*gunD[d]*upgEffect(lvl,0).damage,hp,false,false,false,true);
                 const float stk=std::ceil(hp/dmg);
                 if (stk < lo[d] || stk > hi[d]) { inBand = false; badD = d; badW = w; badV = stk; }
                 char c[24]; snprintf(c, sizeof c, " w%d:%.1f", w, stk); row += c;
@@ -1183,9 +1183,9 @@ int Game::runZombieTests() {
         activatePowerupImpl(PU_NUKE, 2, true);
         int alive = 0; for (auto& e : enemies) if (e.alive) alive++;
         bool noKill = alive == 3;
-        weapons[0].reserve = 0;
+        weapons[W_M4].reserve = 0;
         activatePowerupImpl(PU_MAX_AMMO, 2, true);
-        bool ammo = weapons[0].reserve == WEAPONS[0].maxReserve;
+        bool ammo = weapons[W_M4].reserve == WEAPONS[W_M4].maxReserve;
         activatePowerupImpl(PU_NUKE);                                                   // host / offline: really kills, once
         alive = 0; for (auto& e : enemies) if (e.alive) alive++;
         report("T31 client mirror adopts the host timer list, a mirrored pickup adds no timer and the nuke only kills on the host",
@@ -1630,8 +1630,8 @@ int Game::runZombieTests() {
 
     // ------------------------------------------------------------------ T25: DEAGLE table
     report("T25 DEAGLE does 75 body damage at 180 rpm",
-           std::fabs(WEAPONS[9].damage - 75.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 180.0f) < 0.01f,
-           "dmg %d rpm %d", (int)WEAPONS[9].damage, (int)WEAPONS[9].rpm);
+           std::fabs(WEAPONS[W_DEAGLE].damage - 75.0f) < 0.01f && std::fabs(WEAPONS[W_DEAGLE].rpm - 180.0f) < 0.01f,
+           "dmg %d rpm %d", (int)WEAPONS[W_DEAGLE].damage, (int)WEAPONS[W_DEAGLE].rpm);
 
     runAiTests(*this, g_pass, g_fail);
 

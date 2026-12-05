@@ -47,7 +47,7 @@ int runCoopTacticsTests(Game&) {
     check(g.coopTactics.bosses[990].armor==0&&boss.atkT==0&&g.coopTactics.bosses[990].stagger>0,"breaking armor exposes a headshot interrupt window during attack windup");
     boss.health=450;g.coopBossSource(boss);int source=g.coopTactics.bosses[990].source;
     check(source>0&&g.coopTactics.builds.size()==1&&g.coopTactics.builds[0].kind==2,"second phase creates a visible destructible summon source");
-    g.curWeapon=0;g.player.pos={0,0,0};
+    g.curWeapon=W_M4;g.player.pos={0,0,0};
     for(int i=0;i<8&&g.coopTactics.builds[0].hp>0;i++){g.coopTactics.clock+=1;Vec3 direction=normalize(g.coopTactics.builds[0].pos+Vec3(0,1,0)-(g.player.pos+Vec3(0,1.5f,0)));request(20+i,8,direction,source);}
     g.coopBossThink(boss,.1f);check(g.coopTactics.bosses[990].source==0&&g.coopTactics.bosses[990].stagger>0,"shooting the source stops summoning and staggers the boss");
     g.enemies.push_back(boss);g.coopTactics.sequence=3;std::string snapshot=g.coopTacticsEncode();auto restore=std::make_unique<Game>();restore->gameMode=MODE_ZOMBIE;restore->demo=false;restore->bounds=g.bounds;restore->buildCollisionGrid();

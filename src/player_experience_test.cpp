@@ -35,7 +35,7 @@ int runPlayerExperienceTests(Game& g) {
         // against a separately emitted pose without relying on enemy type models.
         Vec3 delta=pose.muzzle-pose.gun.transformPoint({0,0,0});
         check(!wrong&&base==3&&finite&&length(muzzle-gun.transformPoint(delta))<.01f,"weapon "+std::to_string(wi)+": one selected gun, finite pose and actual muzzle");
-        if(wi==4)continue;
+        if(wi==W_KATANA)continue;
         bool moving=false,valid=true;Vec3 previous=pose.left;
         for(int empty=0;empty<2;empty++)for(int phase=RP_MAG_OUT;phase<RP_COUNT;phase++)for(int u:{0,250,500,750,1000}) {
             WeaponPresentation p;p.flags=WP_RELOAD|(empty?WP_EMPTY:0);p.phase=phase;p.phaseU=u;p.shellCount=3;
@@ -47,7 +47,7 @@ int runPlayerExperienceTests(Game& g) {
         check(valid&&moving,"weapon "+std::to_string(wi)+": shared tactical/empty/shell reload tracks move the support hand");
     }
     {
-        Enemy remote;remote.operatorId=0;remote.operatorWeapon=0;remote.passive=true;remote.presentation.flags=WP_CROUCH|WP_AIM;
+        Enemy remote;remote.operatorId=0;remote.operatorWeapon=W_M4;remote.passive=true;remote.presentation.flags=WP_CROUCH|WP_AIM;
         for(int frame=0;frame<120;frame++)enemyAnimUpdate(remote,1.f/60,frame/60.f);
         check(remote.animCrouch>.98f,"remote crouch reaches the full operator pose instead of fighting the NPC spring");
         remote.presentation.flags=WP_SPRINT;
@@ -55,7 +55,7 @@ int runPlayerExperienceTests(Game& g) {
         check(remote.animAim<.02f,"remote sprint lowers the weapon through the canonical animation spring");
         WeaponPresentation one;one.flags=WP_RELOAD|WP_EMPTY;one.phase=RP_MAG_SWAP;one.phaseU=500;one.shellCount=1;
         auto six=one;six.shellCount=6;
-        check(length(worldWeaponPose(5,one).left-worldWeaponPose(5,six).left)>.03f,"shell reload presentation preserves the owner shell count and cyclic hand phase");
+        check(length(worldWeaponPose(W_SPAS,one).left-worldWeaponPose(W_SPAS,six).left)>.03f,"shell reload presentation preserves the owner shell count and cyclic hand phase");
     }
     {
         Net n;n.m_role=NET_CLIENT;n.m_id=1;
@@ -63,43 +63,43 @@ int runPlayerExperienceTests(Game& g) {
             const auto config=armory::fromLegacy(wi,OPT_ACOG,true,true,camo);
             char b[400];snprintf(b,sizeof b,"P 2 1 0 0 -4 3.14 .2 100 1 %d 0 0 PEER 15 %u %.3f 0 0 %d %d 2 %d 3 500 19 %s",wi,seq,seq*.05,flags,camo,phaseU,netArmoryEncode(config).c_str());return std::string(b);
         };
-        n.addPlayerLine(packet(1,8,WP_RELOAD|WP_CROUCH,350,6),1,nullptr);
-        auto* p=n.find(2);check(p&&p->weapon==8&&p->presentation.camo==6&&p->presentation.phaseU==350&&p->attach==15&&p->armoryConfig.attachments[armory::OPTIC]==armory::ACOG,"network accepts selected weapon, compatible attachments, camo and reload/crouch state together");
-        n.addPlayerLine(packet(2,9,WP_AIM,800,11),1.05f,nullptr);
-        p=n.find(2);check(p&&p->weapon==9&&p->presentation.flags==WP_AIM&&p->presentation.camo==11,"weapon switch clears the previous reload state");
-        n.addPlayerLine(packet(1,2,WP_RELOAD,100,0),1.1f,nullptr);
-        check(p&&p->weapon==9&&p->presentation.camo==11,"reordered movement cannot restore an old weapon or reload");
-        n.addPlayerLine(packet(3,0,WP_RELOAD,1001,0),1.2f,nullptr);
-        n.addPlayerLine(packet(4,0,2048,300,0),1.3f,nullptr);
-        check(p&&p->weapon==9&&p->presentation.camo==11,"malformed cosmetic phases and flags are rejected before changing a player");
+        n.addPlayerLine(packet(1,W_AK,WP_RELOAD|WP_CROUCH,350,6),1,nullptr);
+        auto* p=n.find(2);check(p&&p->weapon==W_AK&&p->presentation.camo==6&&p->presentation.phaseU==350&&p->attach==15&&p->armoryConfig.attachments[armory::OPTIC]==armory::ACOG,"network accepts selected weapon, compatible attachments, camo and reload/crouch state together");
+        n.addPlayerLine(packet(2,W_DEAGLE,WP_AIM,800,11),1.05f,nullptr);
+        p=n.find(2);check(p&&p->weapon==W_DEAGLE&&p->presentation.flags==WP_AIM&&p->presentation.camo==11,"weapon switch clears the previous reload state");
+        n.addPlayerLine(packet(1,W_M134,WP_RELOAD,100,0),1.1f,nullptr);
+        check(p&&p->weapon==W_DEAGLE&&p->presentation.camo==11,"reordered movement cannot restore an old weapon or reload");
+        n.addPlayerLine(packet(3,W_M4,WP_RELOAD,1001,0),1.2f,nullptr);
+        n.addPlayerLine(packet(4,W_M4,2048,300,0),1.3f,nullptr);
+        check(p&&p->weapon==W_DEAGLE&&p->presentation.camo==11,"malformed cosmetic phases and flags are rejected before changing a player");
         n.m_role=NET_HOST;p->addr.sin_family=AF_INET;p->addr.sin_addr.s_addr=htonl(INADDR_LOOPBACK);p->addr.sin_port=htons(29001);
         sockaddr_in spoof=p->addr;spoof.sin_port=htons(29002);
-        n.addPlayerLine(packet(5,0,0,0,0),1.4f,&spoof);
-        check(p&&p->weapon==9,"a different sender cannot change another player's held weapon");
-        n.addPlayerLine(packet(6,0,0,0,0),1.5f,&p->addr);
-        check(p&&p->weapon==0,"authenticated owner can update presentation");
+        n.addPlayerLine(packet(5,W_M4,0,0,0),1.4f,&spoof);
+        check(p&&p->weapon==W_DEAGLE,"a different sender cannot change another player's held weapon");
+        n.addPlayerLine(packet(6,W_M4,0,0,0),1.5f,&p->addr);
+        check(p&&p->weapon==W_M4,"authenticated owner can update presentation");
         n.m_role=NET_OFF;
     }
     g.net.leave();g.pvpStop();
     {
-        const auto oldWeapon=g.weapons[0];const int oldMode=g.gameMode,oldSelected=g.curWeapon;
-        const int oldSkin=prog::g_prof.camo[0],oldCharm=prog::g_prof.charm;
+        const auto oldWeapon=g.weapons[W_M4];const int oldMode=g.gameMode,oldSelected=g.curWeapon;
+        const int oldSkin=prog::g_prof.camo[W_M4],oldCharm=prog::g_prof.charm;
         auto deployed=armory::fromLegacy(0,OPT_ACOG,true,true,6,1);
         deployed.attachments[armory::MAGAZINE]=armory::EXTENDED_MAG;deployed.stickers={1,2,3,4};
-        g.weapons[0].configuration=deployed;g.weapons[0].armoryConfigured=true;g.curWeapon=0;g.gameMode=MODE_EXTRACTION;
-        prog::g_prof.camo[0]=11;prog::g_prof.charm=2;
+        g.weapons[W_M4].configuration=deployed;g.weapons[W_M4].armoryConfigured=true;g.curWeapon=W_M4;g.gameMode=MODE_EXTRACTION;
+        prog::g_prof.camo[W_M4]=11;prog::g_prof.charm=2;
         bool hosted=g.net.host(0,true,0,"EXTRACTION_BUILD");
         if(hosted)g.netPushLocal();
         auto expected=deployed;for(int slot=armory::MUZZLE;slot<armory::SLOT_COUNT;++slot)expected.attachments[slot]=armory::ATT_STOCK;
         const auto* local=g.net.findById(g.net.myId());
         check(hosted&&local&&netArmoryEncode(local->armoryConfig)==netArmoryEncode(expected)&&local->presentation.armoryConfigured&&netArmoryEncode(local->presentation.configuration)==netArmoryEncode(expected)&&netArmoryAllowed(local->armoryConfig,ARMORY_NET_EXTRACTION,0,0),"Extraction local network snapshot preserves deployed optic and cosmetics while removing combat mods");
-        check(netArmoryEncode(g.weapons[0].configuration)==netArmoryEncode(deployed),"network mode filtering does not mutate the deployed build");
-        g.weapons[0].armoryConfigured=false;g.weapons[0].optic=OPT_ACOG;g.weapons[0].suppressor=g.weapons[0].grip=true;g.gameMode=MODE_SURVIVAL;
+        check(netArmoryEncode(g.weapons[W_M4].configuration)==netArmoryEncode(deployed),"network mode filtering does not mutate the deployed build");
+        g.weapons[W_M4].armoryConfigured=false;g.weapons[W_M4].optic=OPT_ACOG;g.weapons[W_M4].suppressor=g.weapons[W_M4].grip=true;g.gameMode=MODE_SURVIVAL;
         if(hosted)g.netPushLocal();
         expected=armory::fromLegacy(0,OPT_ACOG,true,true,6,1);
         local=g.net.findById(g.net.myId());
         check(hosted&&local&&netArmoryEncode(local->armoryConfig)==netArmoryEncode(expected),"legacy network appearance combines deployed cosmetic snapshot with current legacy attachments");
-        g.net.leave();g.weapons[0]=oldWeapon;g.curWeapon=oldSelected;g.gameMode=oldMode;prog::g_prof.camo[0]=oldSkin;prog::g_prof.charm=oldCharm;
+        g.net.leave();g.weapons[W_M4]=oldWeapon;g.curWeapon=oldSelected;g.gameMode=oldMode;prog::g_prof.camo[W_M4]=oldSkin;prog::g_prof.charm=oldCharm;
     }
     g.colliders.clear();g.ramps.clear();g.trav=Traversal();
     g.colliders.push_back({{0,0,-5},{.03f,3,5}});g.buildCollisionGrid();

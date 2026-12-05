@@ -37,18 +37,18 @@ int runPalaceStructureTests(Game& g) {
     Enemy observer;observer.alive=true;g.enemies.push_back(observer);const auto navStart=GetTickCount64();g.structureUpdate(.02f);
     logLine("[structure-test] navigation refresh took %llu ms",(unsigned long long)(GetTickCount64()-navStart));
     check("AI navigation refresh recognizes the breached facade",!g.palaceStructures.navDirty&&g.nav.los({39,0,22},{43,0,22}));g.enemies.clear();
-    fresh();aim(5,{57,0,-12.5f},defs[door].center);const int before=g.weapons[5].mag;g.tryFire();
-    check("one actual close shotgun trigger breaches a door and spends one shell",g.weapons[5].mag==before-1&&g.palaceStructures.items[door].stage==2&&g.palaceStructures.items[door].seq==1);
+    fresh();aim(W_SPAS,{57,0,-12.5f},defs[door].center);const int before=g.weapons[W_SPAS].mag;g.tryFire();
+    check("one actual close shotgun trigger breaches a door and spends one shell",g.weapons[W_SPAS].mag==before-1&&g.palaceStructures.items[door].stage==2&&g.palaceStructures.items[door].seq==1);
     fresh();g.pvpStart(PVP_TDM);g.enemies.clear();const int opposingTeam=1-g.pvpm.find(g.pvpLocalId())->team;auto& sheltered=g.pvpm.addPlayer(20,opposingTeam,"BEHIND DOOR");
     sheltered.pos={65,0,-12.5f};sheltered.health=100;sheltered.armor=0;sheltered.life=1;sheltered.protectUntil=0;sheltered.present=sheltered.alive=true;
     Enemy body;body.pvpBotId=20;body.pvpBotLife=1;body.netId=20;body.pos=sheltered.pos;body.alive=body.passive=true;body.health=body.maxHealth=100;g.enemies.push_back(body);
-    aim(5,{57,0,-12.5f},defs[door].center);g.tryFire();
+    aim(W_SPAS,{57,0,-12.5f},defs[door].center);g.tryFire();
     check("one shotgun volley breaches cover without sending later pellets through it",g.palaceStructures.items[door].stage==2&&g.pvpm.find(20)->health==100);
-    g.gameTime+=1;aim(5,{57,0,-12.5f},{65,1.5f,-12.5f});const int followupShells=g.weapons[5].mag;g.tryFire();
-    if(g.pvpm.find(20)->health>=100)logLine("[structure-test] follow-up volley diagnostic: shells spent=%d health=%.2f door stage=%d",followupShells-g.weapons[5].mag,g.pvpm.find(20)->health,g.palaceStructures.items[door].stage);
+    g.gameTime+=1;aim(W_SPAS,{57,0,-12.5f},{65,1.5f,-12.5f});const int followupShells=g.weapons[W_SPAS].mag;g.tryFire();
+    if(g.pvpm.find(20)->health>=100)logLine("[structure-test] follow-up volley diagnostic: shells spent=%d health=%.2f door stage=%d",followupShells-g.weapons[W_SPAS].mag,g.pvpm.find(20)->health,g.palaceStructures.items[door].stage);
     check("the following shotgun volley can hit through the open doorway",g.pvpm.find(20)->health<100);
-    fresh();aim(0,{45.1f,0,18},defs[cover].center);
-    for(int n=0;n<4&&g.palaceStructures.items[cover].stage<2;n++){g.gameTime+=.25f;aim(0,{45.1f,0,18},defs[cover].center);g.tryFire();}
+    fresh();aim(W_M4,{45.1f,0,18},defs[cover].center);
+    for(int n=0;n<4&&g.palaceStructures.items[cover].stage<2;n++){g.gameTime+=.25f;aim(W_M4,{45.1f,0,18},defs[cover].center);g.tryFire();}
     check("actual rifle shots tear away wooden cover",g.palaceStructures.items[cover].stage==2);
     fresh();const int stack=nearestPart(PS_COVER,{-14,1.6f,-55.8f});
     check("tall courtyard stacks are single supported breakable cover pieces",stack>=0&&
@@ -56,7 +56,7 @@ int runPalaceStructureTests(Game& g) {
     if(stack>=0&&defs[stack].size.y==3.2f) {
         hit=5;const bool intact=g.rayBallistic({-17,1.7f,-55.8f},{1,0,0},5,hit,normal);
         for(int n=0;n<8&&g.palaceStructures.items[stack].stage<2;n++) {
-            g.gameTime+=.25f;aim(0,{-17,0,-55.8f},defs[stack].center);g.tryFire();
+            g.gameTime+=.25f;aim(W_M4,{-17,0,-55.8f},defs[stack].center);g.tryFire();
         }
         Vec3 runner(-17,0,-55.8f);g.moveCircle(runner,.34f,{5,0,0},1.8f,.5f);hit=5;
         check("rifle breach removes the entire courtyard stack from both shots and movement",intact&&
@@ -67,7 +67,7 @@ int runPalaceStructureTests(Game& g) {
     fresh();g.player.pos={-88,0,0};g.pvpStart(PVP_TDM);g.enemies.clear();
     Grenade grenade;grenade.type=GT_FRAG;grenade.pos={41.45f,1.8f,22};grenade.radius=5.5f;grenade.dmg=165;grenade.throwOwner=g.pvpLocalId();
     g.throwDetonate(grenade,false);check("actual PvP grenade detonation opens a wall",g.palaceStructures.items[wall].stage==2);
-    fresh();aim(0,{57,0,-12.5f},defs[door].center);Vec3 ro=g.cameraPos(),dir=normalize(defs[door].center-ro);
+    fresh();aim(W_M4,{57,0,-12.5f},defs[door].center);Vec3 ro=g.cameraPos(),dir=normalize(defs[door].center-ro);
     const int owner=g.gunshipLocalId(),life=g.airLife(owner);g.gameTime+=1;
     bool accepted=g.structureShot(owner,life,1,door,0,ro,dir);const float hp=g.palaceStructures.items[door].health;
     check("duplicate and impossible rapid requests cannot apply another structural hit",accepted&&!g.structureShot(owner,life,1,door,0,ro,dir)&&!g.structureShot(owner,life,2,door,0,ro,dir)&&g.palaceStructures.items[door].health==hp);

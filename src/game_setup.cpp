@@ -134,7 +134,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             else if (state==ST_MENU || pauseMenuOpen()) mu.wheel += (short)HIWORD(wp) / WHEEL_DELTA;
             else if (state == ST_PLAY) {
                 int dir = ((short)HIWORD(wp) > 0) ? +1 : -1;          // wheel up = next weapon, down = previous
-                if (curWeapon == 3 && vm.scoped) vm.zoomStep = dir > 0 ? 1 : 0;   // sniper scope: wheel = 4x / 8x
+                if (curWeapon == W_M24 && vm.scoped) vm.zoomStep = dir > 0 ? 1 : 0;   // sniper scope: wheel = 4x / 8x
                 else wheelQueue += dir;                               // applied in updateWeapons (one notch per frame)
             }
             return 0;
@@ -575,6 +575,10 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     rpg::loadDefaultConfig();                     // rpg.cfg next to the exe (created with the defaults on first run)
     settingsLoad(); infectionPreference = g_set.infectedClass;                               // breach.cfg next to the exe; command-line flags below override it
     progInit(cmdline && (strstr(cmdline, "test") || strstr(cmdline, "--bench") || strstr(cmdline, "--shot") || strstr(cmdline, "--soak")));   // tests / screenshots never write profile.dat; profile.dat: XP, classes, cosmetics (progression.h)
+    // Headless tests: the loopback network suites step with Sleep(1), which waits a whole 15.6 ms default
+    // timer tick. 1 ms resolution makes those waits ~15x shorter without changing any simulated time.
+    // Windows drops the request when the process exits; normal play is not affected.
+    if(cmdline && strstr(cmdline, "test")) timeBeginPeriod(1);
     if(cmd.find("--verylow")!=std::string::npos || (getenv("MW4_VERYLOW")&&atoi(getenv("MW4_VERYLOW"))!=0)) {
         const bool dirty=g_setDirty;settingsApplyPreset(4);g_setDirty=dirty;
     }
@@ -685,7 +689,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
         player.vel = Vec3(0, 0, 0);
         player.yaw = 0.04f;
         player.pitch = 0.0f;
-        if(gameMode!=MODE_EXTRACTION) {weapons[0].mag = 30;weapons[0].reserve = 120;}
+        if(gameMode!=MODE_EXTRACTION) {weapons[W_M4].mag = 30;weapons[W_M4].reserve = 120;}
         // Offline render fixtures can inspect the Evolution-only models without
         // changing inventory eligibility or a live match's assigned stage.
         if (pvpEvolutionAllowedWeapon(startWeapon)) {
@@ -694,7 +698,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
             if(gameMode!=MODE_EXTRACTION) {weapons[curWeapon].mag = WEAPONS[curWeapon].magSize;weapons[curWeapon].reserve = WEAPONS[curWeapon].maxReserve;}
             logLine("[weapon-capture] selected=%d name=%s",curWeapon,WEAPONS[curWeapon].name);
         }
-        if (demoReload && curWeapon != 4 && gameMode!=MODE_EXTRACTION) {
+        if (demoReload && curWeapon != W_KATANA && gameMode!=MODE_EXTRACTION) {
             weapons[curWeapon].mag = 0;
             weapons[curWeapon].reserve = WEAPONS[curWeapon].maxReserve;
         }

@@ -10,11 +10,11 @@ void classicAkNativeProbe(Game& g,float) {
     static bool initialized=false,reported=false;
     const std::string scene=requested;
     if(!initialized) {
-        initialized=true;g.curWeapon=g.lastWeapon=8;g.state=ST_PLAY;
+        initialized=true;g.curWeapon=g.lastWeapon=W_AK;g.state=ST_PLAY;
         g.hostilesEnabled=false;g.enemies.clear();g.clearGameplayInput();
         g_set.autoReload=false;g_set.adsToggle=false;prog::g_profReadOnly=true;prog::g_prof.camo[8]=0;
-        auto& w=g.weapons[8];w=WeaponState();w.mag=30;w.reserve=90;
-        w.armoryConfigured=true;w.configuration.weapon=8;
+        auto& w=g.weapons[W_AK];w=WeaponState();w.mag=30;w.reserve=90;
+        w.armoryConfigured=true;w.configuration.weapon=W_AK;
         if(scene.rfind("reload-",0)==0)w.mag=0;
         if(scene=="tactical")w.mag=12;
         if(scene=="red-dot"){w.armoryConfigured=false;w.optic=OPT_REDDOT;}
@@ -26,9 +26,9 @@ void classicAkNativeProbe(Game& g,float) {
     if(scene=="ads"||scene=="red-dot"||scene=="suppressor")g.mouseDown[1]=true;
     if(scene=="fire"&&g.frameNo==g.shotFrame-3)g.tryFire();
     if(!reported&&g.frameNo>=g.shotFrame-1) {
-        reported=true;const auto& w=g.weapons[8];
+        reported=true;const auto& w=g.weapons[W_AK];
         const bool imported=classicAkAvailable();
-        const bool good=g.curWeapon==8&&g.state==ST_PLAY&&(scene=="fallback"?!imported:imported)&&
+        const bool good=g.curWeapon==W_AK&&g.state==ST_PLAY&&(scene=="fallback"?!imported:imported)&&
             (scene!="fire"||(g.hfx.stats.shotsFired==1&&w.mag==29))&&
             ((scene!="ads"&&scene!="red-dot"&&scene!="suppressor")||(g.aiming&&g.adsT>.99f))&&
             ((scene.rfind("reload-",0)!=0&&scene!="tactical")||w.reloading);

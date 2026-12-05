@@ -232,7 +232,7 @@ std::vector<UiControl> uiControls(const UiState& u, const prog::Profile& p, cons
         if(u.equipment==-1&&weaponMeta(u.weapon)&&weaponMeta(u.weapon)->category!=MELEE)
             add({l.details.x+12*s,l.details.bottom()-88*s,l.details.w-24*s,34*s},A_OPEN,0,"CUSTOMIZE",false,available);
         add({l.details.x+12*s,l.details.bottom()-46*s,l.details.w-24*s,34*s},u.editSlot?A_SECONDARY:A_PRIMARY,u.editSlot,
-            u.equipment!=-1||u.weapon==4?"EQUIP TO LOADOUT":u.editSlot?"EQUIP SECONDARY":"EQUIP PRIMARY",false,available);
+            u.equipment!=-1||u.weapon==W_KATANA?"EQUIP TO LOADOUT":u.editSlot?"EQUIP SECONDARY":"EQUIP PRIMARY",false,available);
     } else {
         if(u.tab==0)for(int i=0;i<SLOT_COUNT;i++)add({l.rail.x,l.rail.y+i*48*s,l.rail.w,42*s},A_SLOT,i,slotName(i),u.slot==i,slotSupported(u.weapon,i),slotSupported(u.weapon,i)?partName(u.draft.attachments[i]):"FIXED / NOT AVAILABLE");
         else {

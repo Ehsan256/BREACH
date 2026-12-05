@@ -1,6 +1,7 @@
 // LAN lobby browser: info packet codec, host list, probe socket and the JOIN menu page. See lobby.h.
 #include "game.h"
 #include "lobby.h"
+#include "test_net_lock.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -223,6 +224,7 @@ std::vector<LobbyHost> LobbyList::sorted(double now) const {
 bool LobbyBrowser::open(int port) {
     close();
     static bool wsa = false;
+    testNetLock();
     if (!wsa) { WSADATA d; if (WSAStartup(MAKEWORD(2, 2), &d) != 0) return false; wsa = true; }
     SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (s == INVALID_SOCKET) return false;

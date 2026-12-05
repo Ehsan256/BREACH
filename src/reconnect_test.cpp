@@ -30,9 +30,9 @@ int runReconnectTests(Game&) {
     check("late authenticated HELLO cannot reserve a healthy body or count another join",retrySent==static_cast<int>(retry.size())&&host.find(id)&&!host.find(id)->disconnected&&host.m_joinedTotal==joinsBeforeRetry);
     pump(120,3);
     client.state=ST_PLAY;client.gameMode=MODE_ZOMBIE;client.player.health=43;client.player.pos={3,0,-4};
-    client.curWeapon=0;client.weapons[0].mag=7;client.weapons[0].reserve=11;client.grenades=1;
-    client.weapons[0].configuration.weapon=0;client.weapons[0].configuration.skin=8;client.weapons[0].armoryConfigured=true;
-    client.upg.table[id].lvl[0]=3;
+    client.curWeapon=W_M4;client.weapons[W_M4].mag=7;client.weapons[W_M4].reserve=11;client.grenades=1;
+    client.weapons[W_M4].configuration.weapon=W_M4;client.weapons[W_M4].configuration.skin=8;client.weapons[W_M4].armoryConfigured=true;
+    client.upg.table[id].lvl[W_M4]=3;
     client.net.pushLocal(3,0,-4,0,0,43,true,0,0,0);pump(120,3);
     host.setTestImpairment(1,0);client.net.setTestImpairment(1,0);
     host.update(0);client.net.update(0); // Drain any already-buffered packets before advancing silence leases.
@@ -53,7 +53,7 @@ int runReconnectTests(Game&) {
     logLine("[reconnect] recovery status=%d id=%d body=%d reserved=%d localHP=%.1f hostHP=%.1f",client.net.status(),client.net.myId(),body?1:0,body&&body->disconnected?1:0,client.player.health,body?body->health:-1);
     check("loss and duplicate packets resume the same slot at different update rates",client.net.status()==NET_READY&&client.net.myId()==id&&body&&!body->disconnected&&host.peerCount()==2);
     check("reclaim restores damaged body health and position without respawn",client.player.health==30&&client.state==ST_PLAY&&length(client.player.pos-Vec3(3,0,-4))<.01f);
-    check("reclaim preserves carried ammo gadgets upgrades and configured gun",client.weapons[0].mag==7&&client.weapons[0].reserve==11&&client.grenades==1&&client.upg.table[id].lvl[0]==3&&client.weapons[0].armoryConfigured&&client.weapons[0].configuration.skin==8);
+    check("reclaim preserves carried ammo gadgets upgrades and configured gun",client.weapons[W_M4].mag==7&&client.weapons[W_M4].reserve==11&&client.grenades==1&&client.upg.table[id].lvl[W_M4]==3&&client.weapons[W_M4].armoryConfigured&&client.weapons[W_M4].configuration.skin==8);
 
     host.setTestImpairment(0,0);client.net.setTestImpairment(0,0);
     SOCKET stranger=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);u_long nonblocking=1;ioctlsocket(stranger,FIONBIO,&nonblocking);
@@ -73,8 +73,8 @@ int runReconnectTests(Game&) {
     check("repeated lethal splash cannot announce a disconnected death twice",deathNotices==1&&notices()==deathNotices);
     client.net.reconnectTransport();client.net.m_reconnectNext=0;
     pump(1100,33);
-    logLine("[reconnect] dead recovery status=%d state=%d health=%.1f id=%d ammo=%d/%d",client.net.status(),client.state,client.player.health,client.net.myId(),client.weapons[0].mag,client.weapons[0].reserve);
-    check("reclaiming a dead body cannot grant movement a new life or ammunition",client.net.status()==NET_READY&&client.state==ST_DEAD&&client.player.health==0&&client.net.myId()==id&&client.weapons[0].mag==7&&client.weapons[0].reserve==11);
+    logLine("[reconnect] dead recovery status=%d state=%d health=%.1f id=%d ammo=%d/%d",client.net.status(),client.state,client.player.health,client.net.myId(),client.weapons[W_M4].mag,client.weapons[W_M4].reserve);
+    check("reclaiming a dead body cannot grant movement a new life or ammunition",client.net.status()==NET_READY&&client.state==ST_DEAD&&client.player.health==0&&client.net.myId()==id&&client.weapons[W_M4].mag==7&&client.weapons[W_M4].reserve==11);
     body=host.find(id);body->lastHeard-=28.f;body->disconnected=true;host.update(0);
     check("expired grace releases the reserved slot and invalidates its credential",!host.find(id)&&host.m_resumeKeys.find(id)==host.m_resumeKeys.end()&&forged(credential));
 

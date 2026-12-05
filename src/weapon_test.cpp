@@ -164,63 +164,63 @@ int Game::runReloadTests() {
 
     // ------------------------------------------------------------------ 4: interrupted by weapon switch BEFORE commit
     {
-        resetAll(); selectWeapon(0); setAmmo(0, 10, 90);
+        resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 10, 90);
         press('R'); tick(1);
-        WeaponState& w = W(0);
+        WeaponState& w = W(W_M4);
         float inEnd = reloadPhaseStart(w.rl, RP_MAG_IN) + w.rl.dur[RP_MAG_IN];
         while (w.reloading && w.rl.t < inEnd * 0.6f) tick(1);
         bool midReload = w.reloading && !w.rl.committed;
         press('2'); tick(1);
         report("switch before commit: ammo unchanged, reload cleared",
-               midReload && curWeapon == 1 && !W(0).reloading && W(0).rl.phase == RP_NONE && W(0).mag == 10 && W(0).reserve == 90,
-               "mid %d mag %d reserve %d cur %d", midReload, W(0).mag, W(0).reserve, curWeapon);
+               midReload && curWeapon == W_G22 && !W(W_M4).reloading && W(W_M4).rl.phase == RP_NONE && W(W_M4).mag == 10 && W(W_M4).reserve == 90,
+               "mid %d mag %d reserve %d cur %d", midReload, W(W_M4).mag, W(W_M4).reserve, curWeapon);
         tick(40);   // finish equip, nothing else must change
-        report("switch before commit: no late commit after the weapon is gone", W(0).mag == 10 && W(0).reserve == 90, "mag %d reserve %d", W(0).mag, W(0).reserve);
+        report("switch before commit: no late commit after the weapon is gone", W(W_M4).mag == 10 && W(W_M4).reserve == 90, "mag %d reserve %d", W(W_M4).mag, W(W_M4).reserve);
         press('1'); tick(1); tick(40);
         press('R'); tick(1);
-        Run r2 = fullReload(0, DT);
-        report("switch before commit: weapon reloads fine afterwards", W(0).mag == WEAPONS[0].magSize && W(0).reserve == 100-WEAPONS[0].magSize && r2.changes == 1, "mag %d reserve %d", W(0).mag, W(0).reserve);
+        Run r2 = fullReload(W_M4, DT);
+        report("switch before commit: weapon reloads fine afterwards", W(W_M4).mag == WEAPONS[W_M4].magSize && W(W_M4).reserve == 100-WEAPONS[W_M4].magSize && r2.changes == 1, "mag %d reserve %d", W(W_M4).mag, W(W_M4).reserve);
     }
 
     // ------------------------------------------------------------------ 5: interrupted AFTER commit (charge / return phase)
     {
-        resetAll(); selectWeapon(0); setAmmo(0, 0, 90);
+        resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 0, 90);
         press('R'); tick(1);
-        WeaponState& w = W(0);
+        WeaponState& w = W(W_M4);
         float inEnd = reloadPhaseStart(w.rl, RP_MAG_IN) + w.rl.dur[RP_MAG_IN];
         while (w.reloading && w.rl.t < inEnd + 0.05f) tick(1);
-        bool committed = w.reloading && w.rl.committed && w.mag == WEAPONS[0].magSize;
+        bool committed = w.reloading && w.rl.committed && w.mag == WEAPONS[W_M4].magSize;
         press('2'); tick(1);
         report("switch after commit: committed ammo kept, total conserved",
-               committed && !W(0).reloading && W(0).mag == WEAPONS[0].magSize && W(0).reserve == 90-WEAPONS[0].magSize && total(0) == 90,
-               "committed %d mag %d reserve %d", committed, W(0).mag, W(0).reserve);
+               committed && !W(W_M4).reloading && W(W_M4).mag == WEAPONS[W_M4].magSize && W(W_M4).reserve == 90-WEAPONS[W_M4].magSize && total(W_M4) == 90,
+               "committed %d mag %d reserve %d", committed, W(W_M4).mag, W(W_M4).reserve);
     }
 
     // ------------------------------------------------------------------ 6: repeated R presses
     {
-        resetAll(); selectWeapon(0); setAmmo(0, 5, 100);
+        resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 5, 100);
         press('R'); tick(1);
-        float nominal = W(0).rl.total;
+        float nominal = W(W_M4).rl.total;
         float t = 0; int changes = 0; int m0 = 5, r0 = 100;
-        while (W(0).reloading && t < 10.0f) {
+        while (W(W_M4).reloading && t < 10.0f) {
             press('R'); tick(1); t += DT;
-            if (W(0).mag != m0 || W(0).reserve != r0) { changes++; m0 = W(0).mag; r0 = W(0).reserve; }
+            if (W(W_M4).mag != m0 || W(W_M4).reserve != r0) { changes++; m0 = W(W_M4).mag; r0 = W(W_M4).reserve; }
         }
         report("repeated R presses: one reload, one commit, duration unchanged",
-               changes == 1 && std::fabs(t + DT - nominal) < 0.06f && W(0).mag == WEAPONS[0].magSize && W(0).reserve == 105-WEAPONS[0].magSize,
-               "changes %d mag %d reserve %d", changes, W(0).mag, W(0).reserve);
+               changes == 1 && std::fabs(t + DT - nominal) < 0.06f && W(W_M4).mag == WEAPONS[W_M4].magSize && W(W_M4).reserve == 105-WEAPONS[W_M4].magSize,
+               "changes %d mag %d reserve %d", changes, W(W_M4).mag, W(W_M4).reserve);
         press('R'); tick(1);
-        report("R on a full magazine is ignored", !W(0).reloading, "reloading %d", W(0).reloading);
+        report("R on a full magazine is ignored", !W(W_M4).reloading, "reloading %d", W(W_M4).reloading);
     }
 
     // ------------------------------------------------------------------ 7: firing + ADS during the reload
     {
-        resetAll(); selectWeapon(0); setAmmo(0, 10, 100);
+        resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 10, 100);
         press('R'); tick(1);
         int shotsBefore = (int)casings.size();
         mouseDown[0] = true; mouseDown[1] = true;
         bool clean = true; bool adsBlocked = true;
-        WeaponState& w = W(0);
+        WeaponState& w = W(W_M4);
         float inEnd = reloadPhaseStart(w.rl, RP_MAG_IN) + w.rl.dur[RP_MAG_IN];
         while (w.reloading && w.rl.t < inEnd - 0.05f) {
             tick(1);
@@ -232,52 +232,52 @@ int Game::runReloadTests() {
         report("ADS blocked during reload", adsBlocked && adsT < 0.2f, "aiming ok %d", adsBlocked);
         while (w.reloading) tick(1);
         mouseDown[0] = false; mouseDown[1] = false;
-        report("after the reload the magazine is full (a shot on the very last frame is allowed)", (w.mag == WEAPONS[0].magSize || w.mag == WEAPONS[0].magSize-1) && w.reserve == 110-WEAPONS[0].magSize, "mag %d reserve %d", w.mag, w.reserve);
+        report("after the reload the magazine is full (a shot on the very last frame is allowed)", (w.mag == WEAPONS[W_M4].magSize || w.mag == WEAPONS[W_M4].magSize-1) && w.reserve == 110-WEAPONS[W_M4].magSize, "mag %d reserve %d", w.mag, w.reserve);
         mouseDown[0] = true; tick(3); mouseDown[0] = false;
         report("firing after reload consumes ammo", w.mag < 40, "mag %d", w.mag);
     }
 
     // ------------------------------------------------------------------ 8: reserve smaller than needed / no reserve
     {
-        resetAll(); selectWeapon(0); setAmmo(0, 5, 7);
-        fullReload(0, DT);
-        report("reserve smaller than need: partial refill, nothing created", W(0).mag == 12 && W(0).reserve == 0 && total(0) == 12, "mag %d reserve %d", W(0).mag, W(0).reserve);
-        setAmmo(0, 12, 0);
+        resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 5, 7);
+        fullReload(W_M4, DT);
+        report("reserve smaller than need: partial refill, nothing created", W(W_M4).mag == 12 && W(W_M4).reserve == 0 && total(W_M4) == 12, "mag %d reserve %d", W(W_M4).mag, W(W_M4).reserve);
+        setAmmo(W_M4, 12, 0);
         press('R'); tick(1);
-        report("no reserve: reload refused", !W(0).reloading, "reloading %d", W(0).reloading);
-        setAmmo(0, 0, 0);
+        report("no reserve: reload refused", !W(W_M4).reloading, "reloading %d", W(W_M4).reloading);
+        setAmmo(W_M4, 0, 0);
         press('R'); tick(1);
-        report("empty weapon without reserve: reload refused", !W(0).reloading && W(0).mag == 0, "mag %d", W(0).mag);
+        report("empty weapon without reserve: reload refused", !W(W_M4).reloading && W(W_M4).mag == 0, "mag %d", W(W_M4).mag);
     }
 
     // ------------------------------------------------------------------ 9: grenade and melee interrupt reloads, sprint continues them
     {
-        resetAll(); selectWeapon(0); setAmmo(0, 10, 90);
+        resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 10, 90);
         press('R'); tick(30);
-        bool was = W(0).reloading && !W(0).rl.committed;
+        bool was = W(W_M4).reloading && !W(W_M4).rl.committed;
         press('G'); tick(1);
-        report("grenade throw cancels the reload (no ammo change)", was && !W(0).reloading && W(0).mag == 10 && W(0).reserve == 90 && grenades == 2,
-               "mag %d reserve %d grenades %d", W(0).mag, W(0).reserve, grenades);
+        report("grenade throw cancels the reload (no ammo change)", was && !W(W_M4).reloading && W(W_M4).mag == 10 && W(W_M4).reserve == 90 && grenades == 2,
+               "mag %d reserve %d grenades %d", W(W_M4).mag, W(W_M4).reserve, grenades);
         tick(60);
         press('R'); tick(30);
-        was = W(0).reloading;
+        was = W(W_M4).reloading;
         press('V'); tick(1);
-        report("melee cancels the reload (no ammo change)", was && !W(0).reloading && W(0).mag == 10 && W(0).reserve == 90, "mag %d reserve %d", W(0).mag, W(0).reserve);
+        report("melee cancels the reload (no ammo change)", was && !W(W_M4).reloading && W(W_M4).mag == 10 && W(W_M4).reserve == 90, "mag %d reserve %d", W(W_M4).mag, W(W_M4).reserve);
         tick(60);
         press('R'); tick(30);
-        was = W(0).reloading;
+        was = W(W_M4).reloading;
         player.sprinting = true; tick(1);
-        report("sprint start keeps the reload in progress", was && W(0).reloading && W(0).mag == 10 && W(0).reserve == 90, "mag %d reserve %d", W(0).mag, W(0).reserve);
+        report("sprint start keeps the reload in progress", was && W(W_M4).reloading && W(W_M4).mag == 10 && W(W_M4).reserve == 90, "mag %d reserve %d", W(W_M4).mag, W(W_M4).reserve);
         tick(300);
-        report("sprint reload fills the magazine exactly once", !W(0).reloading && W(0).mag == WEAPONS[0].magSize && W(0).mag + W(0).reserve == 100, "mag %d reserve %d", W(0).mag, W(0).reserve);
+        report("sprint reload fills the magazine exactly once", !W(W_M4).reloading && W(W_M4).mag == WEAPONS[W_M4].magSize && W(W_M4).mag + W(W_M4).reserve == 100, "mag %d reserve %d", W(W_M4).mag, W(W_M4).reserve);
         player.sprinting = false; tick(5);
     }
 
     // ------------------------------------------------------------------ 10: cancelled reload leaves no floating mag
     {
-        resetAll(); selectWeapon(0); setAmmo(0, 10, 90);
+        resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 10, 90);
         press('R'); tick(1);
-        WeaponState& w = W(0);
+        WeaponState& w = W(W_M4);
         float swapEnd = reloadPhaseStart(w.rl, RP_MAG_SWAP) + w.rl.dur[RP_MAG_SWAP];
         while (w.reloading && w.rl.t < swapEnd - 0.05f) tick(1);   // old mag already dropped, new one in hand
         int dropped = (int)droppedMags.size();
@@ -293,10 +293,10 @@ int Game::runReloadTests() {
 
     // ------------------------------------------------------------------ 11: single huge frame (hitch) still commits exactly once
     {
-        resetAll(); selectWeapon(3); setAmmo(3, 0, 20);
+        resetAll(); selectWeapon(W_M24); setAmmo(W_M24, 0, 20);
         press('R'); tick(1);
         tick(1, 30.0f);
-        report("M24 reload finished by one huge dt: committed once", !W(3).reloading && W(3).mag == WEAPONS[3].magSize && W(3).reserve == 20-WEAPONS[3].magSize, "mag %d reserve %d", W(3).mag, W(3).reserve);
+        report("M24 reload finished by one huge dt: committed once", !W(W_M24).reloading && W(W_M24).mag == WEAPONS[W_M24].magSize && W(W_M24).reserve == 20-WEAPONS[W_M24].magSize, "mag %d reserve %d", W(W_M24).mag, W(W_M24).reserve);
     }
 
     // ------------------------------------------------------------------ 12: random fuzz of inputs, invariants every tick
@@ -304,7 +304,7 @@ int Game::runReloadTests() {
         resetAll();
         Rng rng;
         for (int i = 0; i < 4; i++) setAmmo(i, WEAPONS[i].magSize / 2, WEAPONS[i].magSize * 2);
-        selectWeapon(0);
+        selectWeapon(W_M4);
         bool inv = true; int negative = 0, over = 0, grow = 0, silent = 0, ticks = 60000;
         int prevTot[WEAPON_COUNT];
         for (int i = 0; i < WEAPON_COUNT; i++) prevTot[i] = total(i);
@@ -344,13 +344,13 @@ int Game::runReloadTests() {
     // ------------------------------------------------------------------ 13: pure logic guards
     {
         WeaponState w; w.mag = 0; w.reserve = 30;
-        int a = reloadStart(w, 4);            // katana
+        int a = reloadStart(w, W_KATANA);            // katana
         report("melee weapon cannot reload", a == 0 && !w.reloading, "ev %d", a);
-        WeaponState l; l.mag = WEAPONS[6].magSize; l.reserve = 9;   // The full-magazine guard also applies to the four-round launcher.
-        int b = reloadStart(l, 6);            // launcher (kind 2)
+        WeaponState l; l.mag = WEAPONS[W_M320].magSize; l.reserve = 9;   // The full-magazine guard also applies to the four-round launcher.
+        int b = reloadStart(l, W_M320);            // launcher (kind 2)
         report("launcher cannot reload a full magazine", b == 0 && !l.reloading, "ev %d", b);
         WeaponState x; x.mag = 3; x.reserve = 20;
-        reloadStart(x, 0);
+        reloadStart(x, W_M4);
         bool c1 = reloadCancel(x), c2 = reloadCancel(x);
         report("reloadCancel: true once, false when idle, ammo untouched", c1 && !c2 && x.mag == 3 && x.reserve == 20, "mag %d reserve %d", x.mag, x.reserve);
     }
@@ -388,7 +388,7 @@ int Game::runReloadTests() {
 
     // ------------------------------------------------------------------ 14: viewmodel feel (springs, bob, wall, equip, landing)
     {
-        resetAll(); selectWeapon(0); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0;
+        resetAll(); selectWeapon(W_M4); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0;
         tick(120);
         // sway lags behind the view rotation (turn left => gun shifts right in view) and returns
         player.yaw += 0.10f; tick(1);
@@ -401,9 +401,9 @@ int Game::runReloadTests() {
         report("sway: looking up drops the gun, then recovers", sy < -0.01f && std::fabs(vm.swayY) < 0.001f, "swayY*1000 %d", (int)(sy * 1000));
 
         // recoil: kick rises within a few frames then recovers smoothly; firing itself is instant (mag drops on the same tick)
-        int m0 = W(0).mag;
+        int m0 = W(W_M4).mag;
         mouseDown[0] = true; tick(1); mouseDown[0] = false;
-        bool instant = W(0).mag == m0 - 1;
+        bool instant = W(W_M4).mag == m0 - 1;
         float k1 = vm.kickZ; tick(2); float k3 = vm.kickZ; float pk = k3;
         for (int i = 0; i < 6; i++) { tick(1); pk = std::max(pk, vm.kickZ); }
         tick(120);
@@ -454,7 +454,7 @@ int Game::runReloadTests() {
                "blend*100 %d dz*1000 %d residual*1000 %d", (int)(wallBlend * 100), (int)((zWall - zFree) * 1000), (int)((zBack - zFree) * 1000));
 
         // equip: gun rises from below and settles without a pop
-        selectWeapon(0); tick(80);
+        selectWeapon(W_M4); tick(80);
         float yRest = vm.model.m[13];
         press('2'); tick(1);
         float yStart = vm.model.m[13], yMin = yStart; bool noPop = true; float pyv = yStart;
@@ -466,7 +466,7 @@ int Game::runReloadTests() {
         (void)yRest; (void)yMin;
 
         // muzzle comes out of the viewmodel matrix: in front of the camera, offset sideways/down in hip-fire
-        selectWeapon(0); tick(60);
+        selectWeapon(W_M4); tick(60);
         Vec3 mz = vmToWorld(vm.muzzleV), cp = cameraPos();
         float fwdD = dot(mz - cp, cameraForward());
         report("muzzle position is derived from the viewmodel matrix (in front of the camera)", fwdD > 0.8f && fwdD < 2.5f && length(mz - cp) < 2.6f,
@@ -490,7 +490,7 @@ int Game::runReloadTests() {
         report("ADS in/out takes 0.18-0.28 s per weapon (M4/G22/M134/M24 ms in)", timesOk, "%d %d %d %d", tIn[0], tIn[1], tIn[2], tIn[3]);
 
         // zoom FOV follows the same eased value as the gun pose
-        resetAll(); selectWeapon(0); tick(30); mouseDown[1] = true; tick(40);
+        resetAll(); selectWeapon(W_M4); tick(30); mouseDown[1] = true; tick(40);
         bool fovFull = std::fabs(std::tan(deg2rad(currentFov())*.5f) / std::tan(deg2rad(80.f)*.5f) - 1.f/3.f) < 0.005f;
         mouseDown[1] = false; tick(40);
         report("FOV zooms to the weapon's ADS FOV and back (M4)", fovFull && std::fabs(currentFov() - 80.0f) < 0.5f, "full %d", (int)currentFov());
@@ -504,20 +504,20 @@ int Game::runReloadTests() {
             mouseDown[1] = false; tick(60); fovNow = currentFov();
             return r;
         };
-        float s0 = (resetAll(), selectWeapon(0), tick(30), fovNow = currentFov(), sensScale());
-        float sM4 = sensAt(0, false), sM24 = sensAt(3, false), sM24x = sensAt(3, true);
+        float s0 = (resetAll(), selectWeapon(W_M4), tick(30), fovNow = currentFov(), sensScale());
+        float sM4 = sensAt(W_M4, false), sM24 = sensAt(W_M24, false), sM24x = sensAt(W_M24, true);
         float eM4 = 1.0f / 3.0f;
-        float eM24 = std::tan(deg2rad(WEAPONS[3].adsFov) * 0.5f) / std::tan(deg2rad(40.0f));
+        float eM24 = std::tan(deg2rad(WEAPONS[W_M24].adsFov) * 0.5f) / std::tan(deg2rad(40.0f));
         report("mouse sensitivity = FOV ratio (hip 1.0, M4 ADS, M24 4x, M24 8x)",
                std::fabs(s0 - 1.0f) < 0.01f && std::fabs(sM4 - eM4) < 0.02f && std::fabs(sM24 - eM24) < 0.01f && std::fabs(sM24x - eM24 * 0.5f * 1.0f) < 0.03f,
                "x1000: %d %d %d %d", (int)(s0 * 1000), (int)(sM4 * 1000), (int)(sM24 * 1000), (int)(sM24x * 1000));
 
         // scope only on the M24, enters late in the transition, hides gun / reticle state, leaves on release
-        resetAll(); selectWeapon(0); tick(30); mouseDown[1] = true; tick(40);
+        resetAll(); selectWeapon(W_M4); tick(30); mouseDown[1] = true; tick(40);
         bool m4NoScope = !vm.scoped && scopeFade < .001f;      // M4: physical optic stays on the gun
-    resetAll(); selectWeapon(1); tick(30); mouseDown[1] = true; tick(40);
+    resetAll(); selectWeapon(W_G22); tick(30); mouseDown[1] = true; tick(40);
     m4NoScope = m4NoScope && !vm.scoped && scopeFade == 0.0f;                  // pistol: irons, never a lens
-        resetAll(); selectWeapon(3); tick(30);
+        resetAll(); selectWeapon(W_M24); tick(30);
         mouseDown[1] = true; bool early = true, entered = false; float prevFade = 0, maxJump = 0;
         for (int i = 0; i < 60; i++) {
             tick(1);
@@ -531,10 +531,10 @@ int Game::runReloadTests() {
                m4NoScope && inOk && !vm.scoped && scopeFade < 0.01f, "m4 %d in %d fade*100 %d", m4NoScope, inOk, (int)(scopeFade * 100));
 
         // shot from the scope: no latency, scope drops for the bolt cycle and comes back while RMB is held
-        resetAll(); selectWeapon(3); tick(30); mouseDown[1] = true; tick(50);
-        bool wasScoped = vm.scoped; int mg = W(3).mag;
+        resetAll(); selectWeapon(W_M24); tick(30); mouseDown[1] = true; tick(50);
+        bool wasScoped = vm.scoped; int mg = W(W_M24).mag;
         mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
-        bool instantShot = W(3).mag == mg - 1;
+        bool instantShot = W(W_M24).mag == mg - 1;
         tick(1);
         bool dropped = !vm.scoped;
         float tBack = -1;
@@ -544,23 +544,23 @@ int Game::runReloadTests() {
         mouseDown[1] = false; tick(60);
 
         // ADS is cancelled smoothly by reload and by a weapon switch; firing is never delayed by ADS progress
-        resetAll(); { bool ar0 = g_set.autoReload; g_set.autoReload = false; selectWeapon(3); setAmmo(3, 0, 30); tick(30); mouseDown[1] = true; tick(50); g_set.autoReload = ar0; }   // M24 mag is 1 now: start empty (auto reload off so ADS is still up)
+        resetAll(); { bool ar0 = g_set.autoReload; g_set.autoReload = false; selectWeapon(W_M24); setAmmo(W_M24, 0, 30); tick(30); mouseDown[1] = true; tick(50); g_set.autoReload = ar0; }   // M24 mag is 1 now: start empty (auto reload off so ADS is still up)
         press('R'); tick(1);
-        bool cancelled = !aiming && W(3).reloading;
+        bool cancelled = !aiming && W(W_M24).reloading;
         float prevA = adsT; bool smooth = true; int n2 = 0;
         while (adsT > 0.001f && n2 < 60) { tick(1); if (prevA - adsT > 0.3f) smooth = false; prevA = adsT; n2++; }
         report("reload cancels ADS smoothly (scope drops, no jump)", cancelled && smooth && n2 > 2 && scopeFade < 0.01f, "steps %d", n2);
-        resetAll(); selectWeapon(3); tick(30); mouseDown[1] = true; tick(50);
+        resetAll(); selectWeapon(W_M24); tick(30); mouseDown[1] = true; tick(50);
         press('1'); tick(1);
         float f1 = scopeFade; tick(3); float f2 = scopeFade;
         for (int i = 0; i < 20; i++) tick(1);
         report("weapon switch from the scope: scope fades out in a few frames", f1 > 0.5f && f2 < f1 && scopeFade < 0.01f, "fade %d -> %d", (int)(f1 * 100), (int)(f2 * 100));
-        resetAll(); selectWeapon(0); tick(30); mouseDown[1] = true; tick(2);
-        mg = W(0).mag; mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false; mouseDown[1] = false;
-        report("ADS never delays firing (shot fires on the first frame of the ADS transition)", W(0).mag == mg - 1, "mag %d", W(0).mag);
+        resetAll(); selectWeapon(W_M4); tick(30); mouseDown[1] = true; tick(2);
+        mg = W(W_M4).mag; mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false; mouseDown[1] = false;
+        report("ADS never delays firing (shot fires on the first frame of the ADS transition)", W(W_M4).mag == mg - 1, "mag %d", W(W_M4).mag);
 
         // hold breath: Shift drains the reserve while scoped, locks out at 0, recovers; sway reduced while held
-        resetAll(); selectWeapon(3); tick(30); mouseDown[1] = true; tick(50);
+        resetAll(); selectWeapon(W_M24); tick(30); mouseDown[1] = true; tick(50);
         keys[VK_SHIFT] = true; tick(60);
         float b1 = vm.breath; float k1 = vm.breathK;
         tick(220);
@@ -574,9 +574,9 @@ int Game::runReloadTests() {
     // ------------------------------------------------------------------ requested rebalance: table, real-path damage, splash, scoped rifle
     {
         auto approx = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
-        report("precision weapons trade cadence and ammunition for single-shot damage", WEAPONS[3].damage==115 && WEAPONS[3].magSize==5 && WEAPONS[3].rpm==60 && WEAPONS[13].damage==180 && WEAPONS[13].rpm==45);
-        report("rifle, sidearm and machine gun preserve distinct output budgets", WEAPONS[0].damage==30 && WEAPONS[2].damage==18 && WEAPONS[9].damage==75 && WEAPONS[9].rpm==180);
-        report("shotgun pellet budget and four-round launcher preserve current combat balance",WEAPONS[5].damage*WEAPONS[5].pellets==405 && WEAPONS[6].magSize==4);
+        report("precision weapons trade cadence and ammunition for single-shot damage", WEAPONS[W_M24].damage==115 && WEAPONS[W_M24].magSize==5 && WEAPONS[W_M24].rpm==60 && WEAPONS[W_SANDSTORM].damage==180 && WEAPONS[W_SANDSTORM].rpm==45);
+        report("rifle, sidearm and machine gun preserve distinct output budgets", WEAPONS[W_M4].damage==30 && WEAPONS[W_M134].damage==18 && WEAPONS[W_DEAGLE].damage==75 && WEAPONS[W_DEAGLE].rpm==180);
+        report("shotgun pellet budget and four-round launcher preserve current combat balance",WEAPONS[W_SPAS].damage*WEAPONS[W_SPAS].pellets==405 && WEAPONS[W_M320].magSize==4);
         // Close hitscan comparison at 10m, inside both precision weapons' full
         // damage ranges. The dedicated Eagle suite checks distant falloff.
         auto shotDmg = [&](int wi, float aimY, bool ads, bool boss = false) {
@@ -590,12 +590,12 @@ int Game::runReloadTests() {
             adsT = ads ? 1.0f : 0.0f; weapons[wi].cooldown = 0; tryFire();
             return 1.0e6f - enemies[0].health;
         };
-        float body = shotDmg(3, 1.2f, true), head = shotDmg(3, 1.75f, true);
+        float body = shotDmg(W_M24, 1.2f, true), head = shotDmg(W_M24, 1.75f, true);
         report("sniper through tryFire: body 115 / head 276 (zombie)", approx(body, 115.0f) && approx(head, 276.0f), "body %d head %d", (int)body, (int)head);
-        float dBody = shotDmg(9, 1.2f, true), dHead = shotDmg(9, 1.75f, true);
+        float dBody = shotDmg(W_DEAGLE, 1.2f, true), dHead = shotDmg(W_DEAGLE, 1.75f, true);
         {   // the boss takes damage exactly like a zombie
-            float bb = shotDmg(3, 1.2f, true, true), bh = shotDmg(3, 1.75f, true, true);
-            float db = shotDmg(9, 1.2f, true, true), dh = shotDmg(9, 1.75f, true, true);
+            float bb = shotDmg(W_M24, 1.2f, true, true), bh = shotDmg(W_M24, 1.75f, true, true);
+            float db = shotDmg(W_DEAGLE, 1.2f, true, true), dh = shotDmg(W_DEAGLE, 1.75f, true, true);
             report("boss: same damage as a zombie (per-weapon precision head multipliers)", approx(bb, body) && approx(bh, 276.0f) && approx(db, dBody) && approx(dh, dHead) && approx(dHead,150.f),
                    "body %d head %d deagle %d/%d", (int)bb, (int)bh, (int)db, (int)dh);
         }
@@ -609,27 +609,27 @@ int Game::runReloadTests() {
         report("optics have no hidden damage multiplier", approx(scopedRifleMul(true), 1.f) && approx(scopedRifleMul(false), 1.f));
         // reload-time ratio against the old table values (sniper 2.90 -> 3.48, launcher 2.35 -> 1.9975)
         report("rebalance reload ratios: sniper x1.20, launcher x0.85",
-               approx(WEAPONS[3].reloadTime / 2.90f, 1.20f) && approx(WEAPONS[6].reloadTime / 2.35f, 0.85f));
+               approx(WEAPONS[W_M24].reloadTime / 2.90f, 1.20f) && approx(WEAPONS[W_M320].reloadTime / 2.35f, 0.85f));
         // M24: one round, bolt cycle, auto reload commits exactly one and takes it from the reserve
         {
-            resetAll(); selectWeapon(3); setAmmo(3, 1, 12); tick(30);
+            resetAll(); selectWeapon(W_M24); setAmmo(W_M24, 1, 12); tick(30);
             mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
-            bool fired = W(3).mag == 0;
+            bool fired = W(W_M24).mag == 0;
             bool started = false;
-            for (int i = 0; i < 60 && !started; i++) { tick(1); started = W(3).reloading; }
+            for (int i = 0; i < 60 && !started; i++) { tick(1); started = W(W_M24).reloading; }
             int guard = 0;
-            while (W(3).reloading && guard++ < 400) tick(1);
+            while (W(W_M24).reloading && guard++ < 400) tick(1);
             report("M24 1-round cycle: fire empties, bolt/auto reload commits a full 5 (reserve 12 -> 7)",
-                   fired && started && W(3).mag == 5 && W(3).reserve == 7,
-                   "fired %d started %d mag %d reserve %d", fired, started, W(3).mag, W(3).reserve);
+                   fired && started && W(W_M24).mag == 5 && W(W_M24).reserve == 7,
+                   "fired %d started %d mag %d reserve %d", fired, started, W(W_M24).mag, W(W_M24).reserve);
         }
         // minigun: a full 250-round reload from empty
         {
-            resetAll(); selectWeapon(2); setAmmo(2, 0, 500); tick(30);
-            Run rr = fullReload(2, DT);
+            resetAll(); selectWeapon(W_M134); setAmmo(W_M134, 0, 500); tick(30);
+            Run rr = fullReload(W_M134, DT);
             report("M134 150-round magazine reloads from empty in ~5.5 s",
-                   W(2).mag == 150 && W(2).reserve == 350 && rr.time > 5.2f && rr.time < 5.8f,
-                   "mag %d reserve %d time %d ms", W(2).mag, W(2).reserve, (int)(rr.time * 1000));
+                   W(W_M134).mag == 150 && W(W_M134).reserve == 350 && rr.time > 5.2f && rr.time < 5.8f,
+                   "mag %d reserve %d time %d ms", W(W_M134).mag, W(W_M134).reserve, (int)(rr.time * 1000));
         }
         // cadence through the real fire path: cooldown = 60 / rpm; semi-auto needs a fresh click for every shot
         {
@@ -647,17 +647,17 @@ int Game::runReloadTests() {
                 report(name, shots == 2 && gap > lo && gap < hi, "gap %d ms (want %d..%d)",
                        (int)(gap * 1000), (int)(lo * 1000), (int)(hi * 1000));
             };
-            cadence(9, .32f, .35f, "DEAGLE 180 rpm: deliberate semi-auto cadence");
-            cadence(5, .84f, .90f, "SPAS-12 70 rpm: pump cadence");
+            cadence(W_DEAGLE, .32f, .35f, "DEAGLE 180 rpm: deliberate semi-auto cadence");
+            cadence(W_SPAS, .84f, .90f, "SPAS-12 70 rpm: pump cadence");
         }
         // Launcher: current 504-point blast carried by one round, radius 7.2.
         {
-            resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(6); setAmmo(6, 1, 5);
+            resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(W_M320); setAmmo(W_M320, 1, 5);
             player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0; player.eye = 1.2f; player.eyeTarget = 1.2f;
             colliders.clear(); ramps.clear(); buildCollisionGrid(); enemies.clear();
             Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -12.0f)); t.passive = true; t.health = t.maxHealth = 1.0e6f; t.armorMul = 1.0f;
             enemies.push_back(t);
-            adsT = 0.0f; weapons[6].cooldown = 0; tryFire();
+            adsT = 0.0f; weapons[W_M320].cooldown = 0; tryFire();
             bool round = !grenadesList.empty() && approx(grenadesList.back().dmg, 504.0f) && approx(grenadesList.back().radius, 7.2f);
             if (round) {
                 enemies[0].pos.y = 0.5f;                       // lift the target so the round can sit exactly at its feet centre
@@ -670,7 +670,7 @@ int Game::runReloadTests() {
         }
         // splash end to end: a pellet that hits enemy A also hurts a crowd standing next to it, never the player
         {
-            resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(5); setAmmo(5, 4, 40);
+            resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(W_SPAS); setAmmo(W_SPAS, 4, 40);
             player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0; player.eye = 1.2f; player.eyeTarget = 1.2f;
             colliders.clear(); ramps.clear(); buildCollisionGrid(); enemies.clear();
             for (int i = 0; i < 4; i++) {
@@ -678,15 +678,15 @@ int Game::runReloadTests() {
                 t.passive = true; t.health = t.maxHealth = 1.0e6f; t.armorMul = 1.0f; enemies.push_back(t);
             }
             float hp0 = player.health;
-            weapons[5].cooldown = 0; tryFire();
+            weapons[W_SPAS].cooldown = 0; tryFire();
             int hurt = 0; for (auto& e : enemies) if (e.health < e.maxHealth) hurt++;
             report("shotgun splash end to end: neighbours take damage, player untouched", hurt >= 2 && approx(player.health, hp0), "hurt %d", hurt);
         }
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: legacy IDs and seventy arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 97 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
-               WEAPONS[7].automatic && !WEAPONS[9].automatic, "count %d", WEAPON_COUNT);
+        report("weapon table: legacy IDs and seventy arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 97 && WEAPONS[W_MP7].magSize == 40 && WEAPONS[W_AK].magSize == 30 && WEAPONS[W_DEAGLE].magSize == 7 &&
+               WEAPONS[W_MP7].automatic && !WEAPONS[W_DEAGLE].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint
         bool finite = true; int badW = -1;
@@ -710,117 +710,117 @@ int Game::runReloadTests() {
         bool keysOk = true;
         for (int i = 0; i < STANDARD_WEAPON_COUNT; i++) {
             const int expected=prog::g_prof.weaponKeys[i];
-            resetAll(); selectWeapon(expected == 0 ? 1 : 0);
+            resetAll(); selectWeapon(expected == W_M4 ? W_G22 : W_M4);
             press(i < 9 ? (char)('1' + i) : '0'); tick(1);
             if (curWeapon != expected) keysOk = false;
         }
         report("keys 1-9 and 0 select the saved Armory slots", keysOk, "last cur %d", curWeapon);
 
         // ---- auto reload
-        resetAll(); selectWeapon(0); setAmmo(0, 2, 60); tick(30);
-        int starts = 0; bool prevR = false; int tot0 = total(0);
+        resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 2, 60); tick(30);
+        int starts = 0; bool prevR = false; int tot0 = total(W_M4);
         mousePressed[0] = true; mouseDown[0] = true; tick(1);            // bang 1
         mouseDown[0] = false;
         for (int i = 0; i < 200; i++) {
             if (i == 6) { mousePressed[0] = true; mouseDown[0] = true; }   // bang 2 empties the magazine
             else if (i == 7) { mouseDown[0] = false; }
             tick(1);
-            if (W(0).reloading && !prevR) starts++;
-            prevR = W(0).reloading;
+            if (W(W_M4).reloading && !prevR) starts++;
+            prevR = W(W_M4).reloading;
         }
         report("auto reload: starts once after the last shot, mag full, ammo conserved",
-               starts == 1 && W(0).mag == WEAPONS[0].magSize && !W(0).reloading && total(0) == tot0 - 2, "starts %d mag %d total %d", starts, W(0).mag, total(0));
+               starts == 1 && W(W_M4).mag == WEAPONS[W_M4].magSize && !W(W_M4).reloading && total(W_M4) == tot0 - 2, "starts %d mag %d total %d", starts, W(W_M4).mag, total(W_M4));
 
-        resetAll(); selectWeapon(0); setAmmo(0, 1, 0); tick(30);
+        resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 1, 0); tick(30);
         mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false; tick(90);
-        report("auto reload: no reserve = no reload (gun stays empty)", !W(0).reloading && W(0).mag == 0 && W(0).reserve == 0, "mag %d", W(0).mag);
+        report("auto reload: no reserve = no reload (gun stays empty)", !W(W_M4).reloading && W(W_M4).mag == 0 && W(W_M4).reserve == 0, "mag %d", W(W_M4).mag);
 
         {   // delay of ~0.25 s
-            resetAll(); selectWeapon(0); setAmmo(0, 1, 60); tick(30);
+            resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 1, 60); tick(30);
             mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
-            float t = 0; while (!W(0).reloading && t < 2.0f) { tick(1); t += DT; }
+            float t = 0; while (!W(W_M4).reloading && t < 2.0f) { tick(1); t += DT; }
             report("auto reload: waits about 0.25 s after the empty shot", t > 0.2f && t < 0.45f, "ms %d", (int)(t * 1000));
         }
         {   // switch cancels it cleanly, switching back reloads again, ammo conserved
-            resetAll(); selectWeapon(0); setAmmo(0, 1, 60); tick(30);
+            resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 1, 60); tick(30);
             mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
-            while (!W(0).reloading) tick(1);
+            while (!W(W_M4).reloading) tick(1);
             tick(20);
             press('2'); tick(1);
-            bool cancelled = !W(0).reloading && W(0).mag == 0 && W(0).reserve == 60;
+            bool cancelled = !W(W_M4).reloading && W(W_M4).mag == 0 && W(W_M4).reserve == 60;
             tick(60);
-            bool stayed = !W(0).reloading && W(0).mag == 0;       // not reloading in the background
+            bool stayed = !W(W_M4).reloading && W(W_M4).mag == 0;       // not reloading in the background
             press('1'); tick(1);
-            float t = 0; while (!W(0).reloading && t < 2.0f) { tick(1); t += DT; }
-            while (W(0).reloading) tick(1);
+            float t = 0; while (!W(W_M4).reloading && t < 2.0f) { tick(1); t += DT; }
+            while (W(W_M4).reloading) tick(1);
             report("auto reload: weapon switch cancels it; switching back reloads again, no ammo lost",
-                   cancelled && stayed && t < 1.0f && W(0).mag == WEAPONS[0].magSize && W(0).reserve == 60-WEAPONS[0].magSize, "cancelled %d stayed %d mag %d res %d", cancelled, stayed, W(0).mag, W(0).reserve);
+                   cancelled && stayed && t < 1.0f && W(W_M4).mag == WEAPONS[W_M4].magSize && W(W_M4).reserve == 60-WEAPONS[W_M4].magSize, "cancelled %d stayed %d mag %d res %d", cancelled, stayed, W(W_M4).mag, W(W_M4).reserve);
         }
         {   // an empty gun starts its automatic reload even while sprinting
-            resetAll(); selectWeapon(0); setAmmo(0, 0, 60); player.sprinting = true; tick(60);
-            report("auto reload: starts while sprint is held", W(0).reloading, "reload %d", W(0).reloading);
+            resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 0, 60); player.sprinting = true; tick(60);
+            report("auto reload: starts while sprint is held", W(W_M4).reloading, "reload %d", W(W_M4).reloading);
         }
         {   // fire pressed on an empty gun: one dry click, reload begins at once
-            resetAll(); selectWeapon(0); setAmmo(0, 0, 60); player.sprinting = true; tick(2); player.sprinting = false; tick(12);   // (12 ticks = the 0.12 s sprint-out delay)
+            resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 0, 60); player.sprinting = true; tick(2); player.sprinting = false; tick(12);   // (12 ticks = the 0.12 s sprint-out delay)
             mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
-            report("fire on an empty gun with reserve: dry click, then the reload starts immediately", W(0).reloading, "reloading %d", W(0).reloading);
+            report("fire on an empty gun with reserve: dry click, then the reload starts immediately", W(W_M4).reloading, "reloading %d", W(W_M4).reloading);
         }
 
         // ---- shotgun: shell-by-shell reload
         {
-            resetAll(); selectWeapon(5); setAmmo(5, 0, 30); tick(20);
+            resetAll(); selectWeapon(W_SPAS); setAmmo(W_SPAS, 0, 30); tick(20);
             press('R'); tick(1);
-            int prev = W(5).mag, steps = 0; float firstT = -1, t = 0; bool mono = true;
-            while (W(5).reloading && t < 12.0f) {
+            int prev = W(W_SPAS).mag, steps = 0; float firstT = -1, t = 0; bool mono = true;
+            while (W(W_SPAS).reloading && t < 12.0f) {
                 tick(1); t += DT;
-                if (W(5).mag != prev) { if (W(5).mag != prev + 1) mono = false; steps++; if (firstT < 0) firstT = t; prev = W(5).mag; }
+                if (W(W_SPAS).mag != prev) { if (W(W_SPAS).mag != prev + 1) mono = false; steps++; if (firstT < 0) firstT = t; prev = W(W_SPAS).mag; }
             }
             report("SPAS reload: 6 shells one at a time (+1 each), total conserved, ~0.5 s per shell",
-                   steps == WEAPONS[5].magSize && mono && W(5).mag == WEAPONS[5].magSize && W(5).reserve == 30-WEAPONS[5].magSize && firstT > 0.65f && firstT < 0.95f && t > 3.4f && t < 4.4f,
+                   steps == WEAPONS[W_SPAS].magSize && mono && W(W_SPAS).mag == WEAPONS[W_SPAS].magSize && W(W_SPAS).reserve == 30-WEAPONS[W_SPAS].magSize && firstT > 0.65f && firstT < 0.95f && t > 3.4f && t < 4.4f,
                    "steps %d first %d ms total %d ms", steps, (int)(firstT * 1000), (int)(t * 1000));
             // fire interrupts it and keeps the loaded shells
-            resetAll(); selectWeapon(5); setAmmo(5, 1, 30); tick(20);
+            resetAll(); selectWeapon(W_SPAS); setAmmo(W_SPAS, 1, 30); tick(20);
             press('R'); tick(1);
-            float t2 = 0; while (W(5).mag < 4 && t2 < 6.0f) { tick(1); t2 += DT; }
-            int loaded = W(5).mag, resBefore = W(5).reserve;
+            float t2 = 0; while (W(W_SPAS).mag < 4 && t2 < 6.0f) { tick(1); t2 += DT; }
+            int loaded = W(W_SPAS).mag, resBefore = W(W_SPAS).reserve;
             mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
             report("SPAS: firing interrupts shell loading, loaded shells are kept",
-                   !W(5).reloading && loaded >= 4 && W(5).mag == loaded - 1 && W(5).reserve == resBefore, "loaded %d mag %d res %d", loaded, W(5).mag, W(5).reserve);
+                   !W(W_SPAS).reloading && loaded >= 4 && W(W_SPAS).mag == loaded - 1 && W(W_SPAS).reserve == resBefore, "loaded %d mag %d res %d", loaded, W(W_SPAS).mag, W(W_SPAS).reserve);
             // switch interrupts it too
-            resetAll(); selectWeapon(5); setAmmo(5, 0, 30); tick(20);
+            resetAll(); selectWeapon(W_SPAS); setAmmo(W_SPAS, 0, 30); tick(20);
             press('R'); tick(1);
-            t2 = 0; while (W(5).mag < 2 && t2 < 4.0f) { tick(1); t2 += DT; }
+            t2 = 0; while (W(W_SPAS).mag < 2 && t2 < 4.0f) { tick(1); t2 += DT; }
             press('1'); tick(1);
             report("SPAS: weapon switch interrupts shell loading, shells kept, total conserved",
-                   !W(5).reloading && W(5).mag >= 2 && W(5).mag + W(5).reserve == 30, "mag %d res %d", W(5).mag, W(5).reserve);
+                   !W(W_SPAS).reloading && W(W_SPAS).mag >= 2 && W(W_SPAS).mag + W(W_SPAS).reserve == 30, "mag %d res %d", W(W_SPAS).mag, W(W_SPAS).reserve);
             // pump: no second shot before the rack finished
-            resetAll(); selectWeapon(5); setAmmo(5, 4, 30); tick(20);
+            resetAll(); selectWeapon(W_SPAS); setAmmo(W_SPAS, 4, 30); tick(20);
             mousePressed[0] = true; mouseDown[0] = true; tick(1);
-            int m1 = W(5).mag; bool blocked = true;
-            for (int i = 0; i < 40; i++) { mousePressed[0] = true; mouseDown[0] = true; tick(1); if (W(5).mag != m1) blocked = false; }
+            int m1 = W(W_SPAS).mag; bool blocked = true;
+            for (int i = 0; i < 40; i++) { mousePressed[0] = true; mouseDown[0] = true; tick(1); if (W(W_SPAS).mag != m1) blocked = false; }
             mouseDown[0] = false;
-            report("SPAS: cannot fire again during the pump rack", blocked && m1 == 3, "mag %d", W(5).mag);
+            report("SPAS: cannot fire again during the pump rack", blocked && m1 == 3, "mag %d", W(W_SPAS).mag);
             // pellets: an enemy at 6 m takes several pellets
             // Aim at the chest (the eye is at 1.7 m, the chest top at 1.47 m): a dead-level blast at 6 m puts
             // most of the 6.8 deg cone over the shoulders, so the old "3+ hits" expectation was a coin toss.
             float dmg = 0.0f; int pelletHits = 0;
             for (int volley = 0; volley < 6 && dmg < 2 * 52.0f * 0.6f; volley++) {      // spread is random (and the suite RNG is fixed): take the best of a few volleys
-                resetAll(); selectWeapon(5); setAmmo(5, 4, 30); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = -0.07f; tick(30);
+                resetAll(); selectWeapon(W_SPAS); setAmmo(W_SPAS, 4, 30); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = -0.07f; tick(30);
                 enemies.clear(); Enemy e; e.pos = Vec3(0, 0, 19); e.passive = true; e.health = e.maxHealth = 5000; enemies.push_back(e);
                 mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
                 dmg = 5000.0f - enemies[0].health;
             }
             pelletHits = (int)std::floor(dmg / (52.0f * 0.6f) + 0.001f);
-            report("SPAS: pellet spread puts 2+ of 9 pellets into a body at 6 m (52 dmg each)", dmg >= 2 * 52.0f * 0.6f, "damage %d (~%d pellets) mag %d", (int)dmg, pelletHits, W(5).mag);
+            report("SPAS: pellet spread puts 2+ of 9 pellets into a body at 6 m (52 dmg each)", dmg >= 2 * 52.0f * 0.6f, "damage %d (~%d pellets) mag %d", (int)dmg, pelletHits, W(W_SPAS).mag);
             enemies.clear();
         }
 
         // ---- M320 launcher
         {
-            resetAll(); selectWeapon(6); setAmmo(6, 1, 9); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
+            resetAll(); selectWeapon(W_M320); setAmmo(W_M320, 1, 9); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
             enemies.clear(); Enemy e; e.pos = Vec3(0, 0, -5); e.passive = true; e.health = e.maxHealth = 1000; enemies.push_back(e);
             mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
-            bool spawned = grenadesList.size() == 1 && grenadesList[0].impact && W(6).mag == 0;
+            bool spawned = grenadesList.size() == 1 && grenadesList[0].impact && W(W_M320).mag == 0;
             int n = 0;
             while (!grenadesList.empty() && n < 400) { updateGrenades(DT); n++; }
             float hurt = 1000.0f - enemies[0].health;
@@ -828,10 +828,10 @@ int Game::runReloadTests() {
                    spawned && grenadesList.empty() && hurt > 50.0f && n < 200, "spawned %d dmg %d frames %d", spawned, (int)hurt, n);
             enemies.clear();
             int st = 0; bool pr = false;
-            for (int i = 0; i < 400; i++) { tick(1); if (W(6).reloading && !pr) st++; pr = W(6).reloading; }
-            report("M320: empty partial magazine auto reloads to four rounds without creating ammo", st == 1 && W(6).mag == 4 && W(6).reserve == 5 && total(6)==9 && !W(6).reloading, "starts %d mag %d res %d", st, W(6).mag, W(6).reserve);
+            for (int i = 0; i < 400; i++) { tick(1); if (W(W_M320).reloading && !pr) st++; pr = W(W_M320).reloading; }
+            report("M320: empty partial magazine auto reloads to four rounds without creating ammo", st == 1 && W(W_M320).mag == 4 && W(W_M320).reserve == 5 && total(W_M320)==9 && !W(W_M320).reloading, "starts %d mag %d res %d", st, W(W_M320).mag, W(W_M320).reserve);
             // close wall: explosion near the player hurts the player
-            resetAll(); selectWeapon(6); setAmmo(6, 1, 9); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
+            resetAll(); selectWeapon(W_M320); setAmmo(W_M320, 1, 9); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
             colliders.clear(); colliders.push_back(AABB{Vec3(-8, 0, 18.8f), Vec3(8, 6, 19.8f)}); buildCollisionGrid();      // wall ~5 m away: armed (3 m arming distance)
             float hp0 = player.health;
             mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
@@ -848,7 +848,7 @@ int Game::runReloadTests() {
             updatePickups(DT);
             bool ok = true;
             for (int i = 0; i < WEAPON_COUNT; i++) if (WEAPONS[i].magSize > 0 && W(i).reserve <= 0) ok = false;
-            report("ammo pickup refills reserves of all weapons incl. SPAS, M320, MP7, AK-47, Deagle", ok, "spas %d m320 %d mp7 %d ak %d", W(5).reserve, W(6).reserve, W(7).reserve, W(8).reserve);
+            report("ammo pickup refills reserves of all weapons incl. SPAS, M320, MP7, AK-47, Deagle", ok, "spas %d m320 %d mp7 %d ak %d", W(W_SPAS).reserve, W(W_M320).reserve, W(W_MP7).reserve, W(W_AK).reserve);
             bool start = true;
             resetAll();
             for (int i = 0; i < WEAPON_COUNT; i++) if (W(i).mag != WEAPONS[i].magSize || W(i).reserve != WEAPONS[i].startReserve) start = false;
@@ -932,41 +932,41 @@ int Game::runReloadTests() {
     {
         bool savedAutoReload = g_set.autoReload;
         g_set.autoReload = false;
-        resetAll(); selectWeapon(0); setAmmo(0, 0, 90); tick(30);
+        resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 0, 90); tick(30);
         report("M4 empty magazine holds the bolt carrier open", vm.slideBack > .060f,
                "carrier travel mm %d", (int)(vm.slideBack * 1000));
         press('R'); tick(1);
         bool openBeforeRelease = true, seatedBeforeRelease = false, sawRelease = false;
         int releases = 0; bool wasOpen = vm.slideBack > .020f;
-        for (int i = 0; i < 300 && W(0).reloading; i++) {
+        for (int i = 0; i < 300 && W(W_M4).reloading; i++) {
             tick(1);
-            const ReloadState& r = W(0).rl;
-            if (W(0).reloading && r.phase < RP_CHARGE && vm.slideBack < .060f) openBeforeRelease = false;
-            if (W(0).mag == WEAPONS[0].magSize && vm.slideBack > .060f) seatedBeforeRelease = true;
+            const ReloadState& r = W(W_M4).rl;
+            if (W(W_M4).reloading && r.phase < RP_CHARGE && vm.slideBack < .060f) openBeforeRelease = false;
+            if (W(W_M4).mag == WEAPONS[W_M4].magSize && vm.slideBack > .060f) seatedBeforeRelease = true;
             bool open = vm.slideBack > .020f;
             if (wasOpen && !open) { releases++; sawRelease = r.phase == RP_CHARGE; }
             wasOpen = open;
         }
         report("M4 empty reload seats the magazine before one bolt-release tap",
-               openBeforeRelease && seatedBeforeRelease && sawRelease && releases == 1 && vm.slideBack < .001f && W(0).mag == WEAPONS[0].magSize && total(0) == 90,
-               "held %d seated %d releases %d magazine %d", openBeforeRelease, seatedBeforeRelease, releases, W(0).mag);
+               openBeforeRelease && seatedBeforeRelease && sawRelease && releases == 1 && vm.slideBack < .001f && W(W_M4).mag == WEAPONS[W_M4].magSize && total(W_M4) == 90,
+               "held %d seated %d releases %d magazine %d", openBeforeRelease, seatedBeforeRelease, releases, W(W_M4).mag);
 
-        resetAll(); selectWeapon(0); setAmmo(0, 12, 60); tick(30); press('R'); tick(1);
+        resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 12, 60); tick(30); press('R'); tick(1);
         bool stayedClosed = vm.slideBack < .001f;
-        for (int i = 0; i < 300 && W(0).reloading; i++) { tick(1); stayedClosed = stayedClosed && vm.slideBack < .001f; }
-        report("M4 tactical reload leaves the action closed", stayedClosed && W(0).mag == WEAPONS[0].magSize && total(0) == 72,
-               "closed %d magazine %d", stayedClosed, W(0).mag);
+        for (int i = 0; i < 300 && W(W_M4).reloading; i++) { tick(1); stayedClosed = stayedClosed && vm.slideBack < .001f; }
+        report("M4 tactical reload leaves the action closed", stayedClosed && W(W_M4).mag == WEAPONS[W_M4].magSize && total(W_M4) == 72,
+               "closed %d magazine %d", stayedClosed, W(W_M4).mag);
 
-        resetAll(); selectWeapon(0); setAmmo(0, 3, 0); tick(30);
+        resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 3, 0); tick(30);
         mouseDown[0] = true; tick(1); mouseDown[0] = false;
         float cycleMax = 0;
         for (int i = 0; i < 8; i++) { tick(1); cycleMax = std::max(cycleMax, vm.slideBack); }
-        report("M4 bolt carrier cycles after firing and returns closed", cycleMax > .040f && vm.slideBack < .001f && W(0).mag == 2,
-               "peak travel mm %d magazine %d", (int)(cycleMax * 1000), W(0).mag);
-        setAmmo(0, 1, 0); mouseDown[0] = true; tick(1); mouseDown[0] = false; tick(8);
-        report("M4 final shot locks the action open", W(0).mag == 0 && vm.slideBack > .060f,
-               "magazine %d carrier travel mm %d", W(0).mag, (int)(vm.slideBack * 1000));
-        selectWeapon(7); tick(30);
+        report("M4 bolt carrier cycles after firing and returns closed", cycleMax > .040f && vm.slideBack < .001f && W(W_M4).mag == 2,
+               "peak travel mm %d magazine %d", (int)(cycleMax * 1000), W(W_M4).mag);
+        setAmmo(W_M4, 1, 0); mouseDown[0] = true; tick(1); mouseDown[0] = false; tick(8);
+        report("M4 final shot locks the action open", W(W_M4).mag == 0 && vm.slideBack > .060f,
+               "magazine %d carrier travel mm %d", W(W_M4).mag, (int)(vm.slideBack * 1000));
+        selectWeapon(W_MP7); tick(30);
         report("M4 bolt animation does not carry over to another weapon", vm.slideBack < .001f,
                "carrier travel mm %d", (int)(vm.slideBack * 1000));
         g_set.autoReload = savedAutoReload;
@@ -974,7 +974,7 @@ int Game::runReloadTests() {
 
     // Running stays tied to footfalls and actual movement, with a calm camera and smooth exits.
     {
-        resetAll(); selectWeapon(0); gameTime = 0;
+        resetAll(); selectWeapon(W_M4); gameTime = 0;
         player.sprinting = true; player.vel = Vec3(0, 0, -7.9f); tick(90);
         float minX = 99, maxX = -99, minY = 99, maxY = -99, cameraMotion = 0;
         bool synced = true; Vec3 aim = cameraForward(false);
@@ -1004,7 +1004,7 @@ int Game::runReloadTests() {
 
         struct RunSample { Mat4 pose; float phase, cameraBob; };
         auto sampleRun = [&](float dt) {
-            resetAll(); selectWeapon(0); gameTime = 0;
+            resetAll(); selectWeapon(W_M4); gameTime = 0;
             player.sprinting = true; player.vel = Vec3(0, 0, -7.9f);
             tick((int)std::lround(2.0f / dt), dt);
             return RunSample{vm.model, player.bobPhase, player.camBob};
@@ -1017,11 +1017,11 @@ int Game::runReloadTests() {
     }
 
     // Mounted optics must have a clear aperture and align with the real aiming axis.
-    for (int opticWeapon : {0, 7}) {
+    for (int opticWeapon : {W_M4, W_MP7}) {
         MeshBuilder mp7[VMM_COUNT];
         buildWeaponModel(opticWeapon, mp7);
         auto blocked = [&](float x, float y) {
-            Vec3 origin(x, y, opticWeapon == 0 ? -.34f : -.18f), direction(0, 0, -1);
+            Vec3 origin(x, y, opticWeapon == W_M4 ? -.34f : -.18f), direction(0, 0, -1);
             for (const MeshBuilder& mesh : mp7) for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
                 Vec3 a = mesh.vertices[mesh.indices[i]].pos;
                 Vec3 ab = mesh.vertices[mesh.indices[i + 1]].pos - a;
@@ -1034,17 +1034,17 @@ int Game::runReloadTests() {
                 if (u < 0 || u > 1) continue;
                 Vec3 q = cross(delta, ab);
                 float v = dot(direction, q) / det, t = dot(ac, q) / det;
-                if (v >= 0 && u + v <= 1 && t > 0 && t < (opticWeapon == 0 ? .35f : .23f)) return true;
+                if (v >= 0 && u + v <= 1 && t > 0 && t < (opticWeapon == W_M4 ? .35f : .23f)) return true;
             }
             return false;
         };
-        float axis=opticWeapon == 0 ? .150f : .087f;
-        float edge=opticWeapon == 0 ? .029f : .020f;
-        report(opticWeapon == 0 ? "M4 3x optic has a clear centre and surrounding sight picture" : "MP7 optic has an unobstructed centre and surrounding sight picture",
+        float axis=opticWeapon == W_M4 ? .150f : .087f;
+        float edge=opticWeapon == W_M4 ? .029f : .020f;
+        report(opticWeapon == W_M4 ? "M4 3x optic has a clear centre and surrounding sight picture" : "MP7 optic has an unobstructed centre and surrounding sight picture",
                !blocked(0,axis) && !blocked(edge,axis) && !blocked(-edge,axis) && !blocked(0,axis+edge) && !blocked(0,axis-edge));
         resetAll(); selectWeapon(opticWeapon); tick(30); mouseDown[1] = true; tick(60);
-        Vec3 sight = vm.model.transformPoint(Vec3(0,axis,opticWeapon == 0 ? -.5f : -.30f));
-        report(opticWeapon == 0 ? "M4 physical optic stays aligned with no full-screen scope mask" : "MP7 red-dot bore aligns with the aiming direction without a scope mask",
+        Vec3 sight = vm.model.transformPoint(Vec3(0,axis,opticWeapon == W_M4 ? -.5f : -.30f));
+        report(opticWeapon == W_M4 ? "M4 physical optic stays aligned with no full-screen scope mask" : "MP7 red-dot bore aligns with the aiming direction without a scope mask",
                adsT > .99f && !vm.scoped && scopeFade < .001f && std::fabs(sight.x) < .002f && std::fabs(sight.y) < .002f && sight.z < -.20f,
                "sight offset x/y mm %d/%d", (int)(sight.x * 1000), (int)(sight.y * 1000));
     }
@@ -1053,7 +1053,7 @@ int Game::runReloadTests() {
     {
         resetAll(); gameMode = MODE_SURVIVAL;
         auto wheelTo = [&](int dir) { wheelQueue = dir; tick(1); };
-        selectWeapon(0); tick(30); wheelTo(+1);
+        selectWeapon(W_M4); tick(30); wheelTo(+1);
         int up = curWeapon; tick(30);
         wheelTo(-1);
         int down = curWeapon; tick(30);
@@ -1061,20 +1061,20 @@ int Game::runReloadTests() {
 
         selectWeapon(signatureWeapon(g_set.skin)); tick(30); wheelTo(+1);
         int wrapUp = curWeapon; tick(30);
-        selectWeapon(0); tick(30); wheelTo(-1);
+        selectWeapon(W_M4); tick(30); wheelTo(-1);
         int wrapDown = curWeapon;
         report("wheel wraps between the owned signature and slot 0", wrapUp == 0 && wrapDown == signatureWeapon(g_set.skin), "up %d down %d", wrapUp, wrapDown);
 
-        selectWeapon(0); tick(30); wheelQueue = 5;
+        selectWeapon(W_M4); tick(30); wheelQueue = 5;
         for (int i = 0; i < 60 * 4; i++) tick(1);
-        report("five fast notches queue up instead of being swallowed (0 -> 5)", curWeapon == 5 && wheelQueue == 0, "slot %d queue %d", curWeapon, wheelQueue);
+        report("five fast notches queue up instead of being swallowed (0 -> 5)", curWeapon == W_SPAS && wheelQueue == 0, "slot %d queue %d", curWeapon, wheelQueue);
     }
 
     // ---- katana: damage buff + three-hit chain + finisher cleave
     {
         auto setupKatana = [&](Vec3 at, int chain, int kind, float armor) {
             resetAll(); gameMode = MODE_SURVIVAL;
-            selectWeapon(4);
+            selectWeapon(W_KATANA);
             player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0;
             colliders.clear(); ramps.clear(); buildCollisionGrid();
             enemies.clear();
@@ -1103,7 +1103,7 @@ int Game::runReloadTests() {
         report("katana chain resets when the combo window expires", katanaChain == 0 && katanaChainT <= 0.0f, "chain %d", katanaChain);
 
         // finisher cleaves clustered enemies with distance falloff
-        resetAll(); selectWeapon(4); player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0;
+        resetAll(); selectWeapon(W_KATANA); player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0;
         colliders.clear(); ramps.clear(); buildCollisionGrid(); enemies.clear();
         for (int i = 0; i < 3; i++) {
             Enemy t = makeZombie(ZK_SHAMBLER, Vec3(-1.0f + (float)i, 0, -2.6f));
@@ -1123,7 +1123,7 @@ int Game::runReloadTests() {
                std::fabs(bd - 255.0f) < 2.0f && enemies[0].hurtT >= 0.3f, "dmg %d hurt %d", (int)bd, (int)(enemies[0].hurtT * 100));
 
         // the quick knife is unchanged
-        resetAll(); selectWeapon(1); player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0;
+        resetAll(); selectWeapon(W_G22); player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0;
         colliders.clear(); ramps.clear(); buildCollisionGrid(); enemies.clear();
         Enemy kn = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -2.0f));
         kn.passive = true; kn.health = kn.maxHealth = 5000.0f; enemies.push_back(kn);
@@ -1133,24 +1133,24 @@ int Game::runReloadTests() {
 
     // ---- weapon overhaul: damage model, recoil pattern, sprint delay, M320 arming, quick menu, attachments, thumbnails
     {
-        const WeaponDef& m4 = WEAPONS[0];
+        const WeaponDef& m4 = WEAPONS[W_M4];
         report("falloff: M4 1.00 at 0 m, 0.825 at 60 m, 0.65 from 120 m on",
                std::fabs(weaponFalloff(m4, 0) - 1.0f) < 1e-4f && std::fabs(weaponFalloff(m4, 60) - 0.825f) < 1e-3f &&
                std::fabs(weaponFalloff(m4, 120) - 0.65f) < 1e-4f && std::fabs(weaponFalloff(m4, 300) - 0.65f) < 1e-4f);
         report("falloff: SPAS 0.10 from 18 m, deagle 0.60 at 75 m, M24 / launcher none",
-               std::fabs(weaponFalloff(WEAPONS[5], 18) - 0.10f) < 1e-4f && std::fabs(weaponFalloff(WEAPONS[9], 75) - 0.60f) < 1e-4f &&
-               weaponFalloff(WEAPONS[3], 300) == 1.0f && weaponFalloff(WEAPONS[6], 100) == 1.0f);
+               std::fabs(weaponFalloff(WEAPONS[W_SPAS], 18) - 0.10f) < 1e-4f && std::fabs(weaponFalloff(WEAPONS[W_DEAGLE], 75) - 0.60f) < 1e-4f &&
+               weaponFalloff(WEAPONS[W_M24], 300) == 1.0f && weaponFalloff(WEAPONS[W_M320], 100) == 1.0f);
         report("head / limb multipliers per weapon (deagle 2.0 / 0.75, SPAS 1.4 / 0.8, MP7 1.8 / 0.75), neck and torso unchanged",
-               weaponPartMul(WEAPONS[9], 2.6f) == 2.0f && weaponPartMul(WEAPONS[9], 0.7f) == 0.75f && weaponPartMul(WEAPONS[5], 2.6f) == 1.4f &&
-               weaponPartMul(WEAPONS[5], 0.7f) == 0.8f && weaponPartMul(WEAPONS[7], 2.6f) == 1.8f && weaponPartMul(WEAPONS[0], 1.5f) == 1.5f &&
-               weaponPartMul(WEAPONS[0], 1.0f) == 1.0f);
+               weaponPartMul(WEAPONS[W_DEAGLE], 2.6f) == 2.0f && weaponPartMul(WEAPONS[W_DEAGLE], 0.7f) == 0.75f && weaponPartMul(WEAPONS[W_SPAS], 2.6f) == 1.4f &&
+               weaponPartMul(WEAPONS[W_SPAS], 0.7f) == 0.8f && weaponPartMul(WEAPONS[W_MP7], 2.6f) == 1.8f && weaponPartMul(WEAPONS[W_M4], 1.5f) == 1.5f &&
+               weaponPartMul(WEAPONS[W_M4], 1.0f) == 1.0f);
         // end to end: a real hitscan shot at a 40 m target applies falloff and a legal part multiplier
-        resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(0); setAmmo(0, 40, 90);
+        resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(W_M4); setAmmo(W_M4, 40, 90);
         player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0;
         colliders.clear(); ramps.clear(); buildCollisionGrid(); enemies.clear();
         Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -40.0f)); t.passive = true; t.health = t.maxHealth = 100000.0f; t.armorMul = 1.0f;
         enemies.push_back(t);
-        adsT = 1.0f; weapons[0].cooldown = 0; tryFire();
+        adsT = 1.0f; weapons[W_M4].cooldown = 0; tryFire();
         float got = 100000.0f - enemies[0].health, base = 30.f * weaponFalloff(m4, 40.0f);
         float r = got / base; bool legal = got>0 && (std::fabs(r-2.f)<.03f || std::fabs(r-1.5f)<.03f || std::fabs(r-1.f)<.03f || std::fabs(r-.7f)<.03f);
         report("M4 shot at 40 m: damage = 30 x falloff x a valid part multiplier", legal, "dmg*100 %d ratio*100 %d", (int)(got * 100), (int)(r * 100));
@@ -1167,7 +1167,7 @@ int Game::runReloadTests() {
             }
         };
         float p1[12], y1[12], p2[12], y2[12], pg[12], yg[12];
-        run(0, false, p1, y1); run(0, false, p2, y2); run(0, true, pg, yg);
+        run(W_M4, false, p1, y1); run(W_M4, false, p2, y2); run(W_M4, true, pg, yg);
         bool same = true; for (int i = 0; i < 12; i++) same = same && p1[i] == p2[i] && y1[i] == y2[i];
         report("recoil pattern is deterministic (two 12-shot sprays are bit-identical)", same);
         report("recoil pattern: shots 1-4 climb straight (1.00 / 1.15 / 1.30 / 1.20 x), no sideways drift",
@@ -1176,11 +1176,11 @@ int Game::runReloadTests() {
         report("recoil pattern: from shot 5 the drift alternates in blocks of two (right, right, left, left)",
                y1[4] > 0 && y1[5] > 0 && y1[6] < 0 && y1[7] < 0 && y1[8] > 0, "dy*1e5 %d %d %d", (int)(y1[4] * 1e5f), (int)(y1[6] * 1e5f), (int)(y1[8] * 1e5f));
         report("foregrip takes 20 % off the recoil", std::fabs(pg[2] / p1[2] - 0.80f) < 1e-3f && std::fabs(yg[5] / y1[5] - 0.80f) < 1e-3f);
-        resetAll(); selectWeapon(0); setAmmo(0, 30, 90); adsT = 1.0f; recoilShot = 0; player.recoilPitch = 0; weapons[0].cooldown = 0; tryFire();
+        resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 30, 90); adsT = 1.0f; recoilShot = 0; player.recoilPitch = 0; weapons[W_M4].cooldown = 0; tryFire();
         float adsP = player.recoilPitch;
         report("ADS recoil is 65 % of the hip pattern", std::fabs(adsP / p1[0] - 0.65f) < 1e-3f, "ratio*1000 %d", (int)(adsP / p1[0] * 1000));
-        resetAll(); selectWeapon(0); setAmmo(0, 30, 90); recoilShot = 0; recoilIdleT = 0; for (int i = 0; i < 6; i++) { weapons[0].cooldown = 0; tryFire(); }
-        recoilIdleT = 1.0f; player.recoilYaw = 0; weapons[0].cooldown = 0; tryFire();
+        resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 30, 90); recoilShot = 0; recoilIdleT = 0; for (int i = 0; i < 6; i++) { weapons[W_M4].cooldown = 0; tryFire(); }
+        recoilIdleT = 1.0f; player.recoilYaw = 0; weapons[W_M4].cooldown = 0; tryFire();
         report("recoil pattern restarts at shot 1 after the gun was idle", recoilShot == 1 && player.recoilYaw == 0.0f);
     }
     {
@@ -1192,10 +1192,10 @@ int Game::runReloadTests() {
             mouseDown[0] = false;
             return n * DT;
         };
-        float tr = firstShot(0), ts = firstShot(3), tm = firstShot(7);
+        float tr = firstShot(W_M4), ts = firstShot(W_M24), tm = firstShot(W_MP7);
         report("sprint-to-fire delay: SMG ~0.08 s < rifle ~0.12 s < sniper ~0.30 s", tr > 0.10f && tr < 0.17f && ts > 0.28f && ts < 0.36f && tm > 0.06f && tm < 0.12f,
                "rifle %d ms, sniper %d ms, smg %d ms", (int)(tr * 1000), (int)(ts * 1000), (int)(tm * 1000));
-        resetAll(); selectWeapon(0); tick(10); pressed['I'] = true; tick(1); bool started = vm.inspectT > 0;
+        resetAll(); selectWeapon(W_M4); tick(10); pressed['I'] = true; tick(1); bool started = vm.inspectT > 0;
         tick(60); bool running = vm.inspectT > 0; tick(150); bool done = vm.inspectT == 0;
         pressed['I'] = true; tick(1); mouseDown[0] = true; tick(2); mouseDown[0] = false; bool cancelled = vm.inspectT == 0;
         report("inspect (I): starts, runs, ends by itself, firing cancels it", started && running && done && cancelled, "s %d r %d d %d c %d", started, running, done, cancelled);
@@ -1203,7 +1203,7 @@ int Game::runReloadTests() {
     {
         // M320 3 m arming: a wall 2 m away makes a dud, a wall 6 m away explodes
         for (int farWall = 0; farWall < 2; farWall++) {
-            resetAll(); selectWeapon(6); setAmmo(6, 1, 9); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
+            resetAll(); selectWeapon(W_M320); setAmmo(W_M320, 1, 9); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
             float wz = farWall ? 19.8f : 23.0f;
             colliders.clear(); colliders.push_back(AABB{Vec3(-8, 0, wz - 1.0f), Vec3(8, 6, wz)}); buildCollisionGrid();
             float hp0 = player.health;
@@ -1217,27 +1217,27 @@ int Game::runReloadTests() {
     }
     {
         // X quick menu: hold X, wheel moves the highlight, release equips; a tap keeps it open until Enter
-        resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(0); tick(30);
+        resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(W_M4); tick(30);
         keys['X'] = true; pressed['X'] = true; tick(1); bool opened = wpnMenuOpen && wpnMenuSel == 0;
         wheelQueue = 1; tick(1); wheelQueue = 1; tick(1);
         int selAfter = wpnMenuSel; int gunDuring = curWeapon;
         tick(20); keys['X'] = false; tick(2);
         report("weapon menu: hold X opens it, the wheel drives the list (not the gun), releasing X equips the highlight",
-               opened && selAfter == 9 && gunDuring == 0 && curWeapon == 9 && !wpnMenuOpen, "sel %d gun %d now %d open %d", selAfter, gunDuring, curWeapon, wpnMenuOpen);
-        resetAll(); selectWeapon(0); tick(30);
+               opened && selAfter == 9 && gunDuring == W_M4 && curWeapon == W_DEAGLE && !wpnMenuOpen, "sel %d gun %d now %d open %d", selAfter, gunDuring, curWeapon, wpnMenuOpen);
+        resetAll(); selectWeapon(W_M4); tick(30);
         keys['X'] = true; pressed['X'] = true; tick(1); keys['X'] = false; tick(3); bool sticky = wpnMenuOpen;
         pressed['S'] = true; tick(1); pressed['S'] = false; pressed[VK_RETURN] = true; tick(1);
-        report("weapon menu: a tap keeps it open; S then Enter equips the next gun", sticky && curWeapon == 1 && !wpnMenuOpen, "gun %d", curWeapon);
-        resetAll(); selectWeapon(0); setAmmo(0, 30, 90); tick(30); keys['X'] = true; pressed['X'] = true; tick(1); keys['X'] = false; tick(3);
-        mouseDown[0] = true; mousePressed[0] = true; int m0 = weapons[0].mag; wheelQueue = 0; tick(1); mouseDown[0] = false;
-        report("weapon menu: the click equips the highlight and does not fire", weapons[0].mag == m0);
+        report("weapon menu: a tap keeps it open; S then Enter equips the next gun", sticky && curWeapon == W_G22 && !wpnMenuOpen, "gun %d", curWeapon);
+        resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 30, 90); tick(30); keys['X'] = true; pressed['X'] = true; tick(1); keys['X'] = false; tick(3);
+        mouseDown[0] = true; mousePressed[0] = true; int m0 = weapons[W_M4].mag; wheelQueue = 0; tick(1); mouseDown[0] = false;
+        report("weapon menu: the click equips the highlight and does not fire", weapons[W_M4].mag == m0);
         resetAll();
     }
     {
-        resetAll(); selectWeapon(0); tick(30);
+        resetAll(); selectWeapon(W_M4); tick(30);
         report("optic rules: stock sights (M4 ACOG, MP7 red dot, M24 scope), unknown values fall back",
-               weaponStockOptic(0) == OPT_ACOG && weaponStockOptic(7) == OPT_REDDOT && weaponStockOptic(3) == OPT_SCOPE && weaponOpticOf(0, -1) == OPT_ACOG &&
-               weaponOpticOf(0, 99) == OPT_ACOG && weaponOpticOf(1, OPT_ACOG) == OPT_IRON && weaponStockOptic(2) == OPT_REDDOT && weaponOpticOf(2, OPT_REDDOT) == OPT_REDDOT && weaponOpticOf(2, 99) == OPT_REDDOT);
+               weaponStockOptic(W_M4) == OPT_ACOG && weaponStockOptic(W_MP7) == OPT_REDDOT && weaponStockOptic(W_M24) == OPT_SCOPE && weaponOpticOf(W_M4, -1) == OPT_ACOG &&
+               weaponOpticOf(W_M4, 99) == OPT_ACOG && weaponOpticOf(W_G22, OPT_ACOG) == OPT_IRON && weaponStockOptic(W_M134) == OPT_REDDOT && weaponOpticOf(W_M134, OPT_REDDOT) == OPT_REDDOT && weaponOpticOf(W_M134, 99) == OPT_REDDOT);
         int o; bool s, g;
         unpackAttach(packAttach(OPT_REDDOT, true, true), 0, o, s, g);
         bool rt = o == OPT_REDDOT && s && g;
@@ -1247,14 +1247,14 @@ int Game::runReloadTests() {
         for (int i = 1; i < 4; i++) { pressed['B'] = true; tick(1); seq[i] = opticNow(); tick(5); }
         report("B cycles the optic ACOG -> iron -> red dot -> ACOG on the M4", seq[0] == OPT_ACOG && seq[1] == OPT_IRON && seq[2] == OPT_REDDOT && seq[3] == OPT_ACOG,
                "%d %d %d %d", seq[0], seq[1], seq[2], seq[3]);
-        pressed['N'] = true; tick(1); bool supp = weapons[0].suppressor; tick(5); pressed['N'] = true; tick(1); bool off = !weapons[0].suppressor;
-        pressed['H'] = true; tick(1); bool grip = weapons[0].grip;
+        pressed['N'] = true; tick(1); bool supp = weapons[W_M4].suppressor; tick(5); pressed['N'] = true; tick(1); bool off = !weapons[W_M4].suppressor;
+        pressed['H'] = true; tick(1); bool grip = weapons[W_M4].grip;
         report("N toggles the suppressor, H the foregrip (only on guns that accept them)", supp && off && grip);
-        selectWeapon(6); tick(30); pressed['N'] = true; tick(1);
-        report("the launcher refuses a suppressor", !weapons[6].suppressor);
+        selectWeapon(W_M320); tick(30); pressed['N'] = true; tick(1);
+        report("the launcher refuses a suppressor", !weapons[W_M320].suppressor);
     }
     {   // katana hands: blade angled up and forward at idle, both hands stay on the handle (fixed spacing) through all three swings, recovery to idle
-        resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(4); colliders.clear(); buildCollisionGrid(); enemies.clear(); tick(60);
+        resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(W_KATANA); colliders.clear(); buildCollisionGrid(); enemies.clear(); tick(60);
         auto org = [](const Mat4& m) { return Vec3(m.m[12], m.m[13], m.m[14]); };
         Vec3 bd = normalize(vm.model.transformDir(Vec3(0, 0, -1)));
         Vec3 idleP = org(vm.model);
@@ -1290,15 +1290,15 @@ int Game::runReloadTests() {
         float savedFov=g_set.fov;
         bool magnification=true;
         for(float base : {60.f,80.f,110.f}) {
-            resetAll(); selectWeapon(0); g_set.fov=base; tick(90);
+            resetAll(); selectWeapon(W_M4); g_set.fov=base; tick(90);
             mouseDown[1]=true; tick(90);
             float ratio=std::tan(deg2rad(base)*.5f)/std::tan(deg2rad(currentFov())*.5f);
             magnification=magnification && std::fabs(ratio-3.f)<.015f && !vm.scoped && scopeFade<.001f;
         }
         g_set.fov=savedFov;
         report("M4 mounted optic provides 3x magnification at 60 / 80 / 110 hip FOV",magnification);
-        setAmmo(0,14,90); startReload(); tick(30);
-        report("M4 leaves the optic smoothly for reload without entering a scope overlay",adsT<.001f && vm.knifeVis==0 && !vm.scoped && scopeFade<.001f, "ads %d reload %d melee %d scope %d",(int)(adsT*1000),W(0).reloading,(int)(meleeTimer*1000),(int)(scopeFade*1000));
+        setAmmo(W_M4,14,90); startReload(); tick(30);
+        report("M4 leaves the optic smoothly for reload without entering a scope overlay",adsT<.001f && vm.knifeVis==0 && !vm.scoped && scopeFade<.001f, "ads %d reload %d melee %d scope %d",(int)(adsT*1000),W(W_M4).reloading,(int)(meleeTimer*1000),(int)(scopeFade*1000));
     }
 
     // A V swing owns the hands, strikes once at the animation's contact frame,
@@ -1309,14 +1309,14 @@ int Game::runReloadTests() {
             e.alive=true; e.passive=true; enemies.push_back(e);
         };
         colliders.clear(); ramps.clear(); buildCollisionGrid();
-        resetAll(); selectWeapon(0); target();
-        setAmmo(0,15,60); startReload();
+        resetAll(); selectWeapon(W_M4); target();
+        setAmmo(W_M4,15,60); startReload();
         press('V'); tick(1);
-        report("knife: V cancels reload and begins a visible swing without early damage", !W(0).reloading && meleeTimer>0 && enemies[0].health==1000 && vm.knifeVis>0);
+        report("knife: V cancels reload and begins a visible swing without early damage", !W(W_M4).reloading && meleeTimer>0 && enemies[0].health==1000 && vm.knifeVis>0);
         bool alternate=vm.knifeSlash;
-        switchWeapon(7); throwGrenade(); mouseDown[0]=true;
+        switchWeapon(W_MP7); throwGrenade(); mouseDown[0]=true;
         tick(12);
-        report("knife: wind-up blocks firing, grenade throws and weapon switching", curWeapon==0 && grenades==3 && W(0).mag==15 && enemies[0].health==1000);
+        report("knife: wind-up blocks firing, grenade throws and weapon switching", curWeapon==W_M4 && grenades==3 && W(W_M4).mag==15 && enemies[0].health==1000);
         mouseDown[0]=false; tick(5);
         report("knife: damage lands at contact, once per swing", enemies[0].health==945 && meleeStruck);
         tick(20);
@@ -1324,19 +1324,19 @@ int Game::runReloadTests() {
         press('V'); tick(1);
         report("knife: consecutive V presses alternate stab and diagonal slash", vm.knifeSlash!=alternate);
         tick(40);
-        resetAll(); selectWeapon(0); target();
+        resetAll(); selectWeapon(W_M4); target();
         colliders.push_back(AABB{player.pos+Vec3(-1,0,-1.2f),player.pos+Vec3(1,2.5f,-1.f)}); buildCollisionGrid();
         melee(); tick(40);
         report("knife: a wall blocks melee damage", enemies[0].health==1000);
         colliders.clear(); buildCollisionGrid();
         bool consistent=true;
         for(float dt : {1.f/30,1.f/60,1.f/144}) {
-            resetAll(); selectWeapon(0); target(); melee();
+            resetAll(); selectWeapon(W_M4); target(); melee();
             tick((int)std::ceil(.6f/dt),dt);
             consistent=consistent && enemies[0].health==945 && meleeTimer==0 && vm.knifeVis==0;
         }
         report("knife: 30 / 60 / 144 FPS deliver one strike and complete recovery",consistent);
-        resetAll(); selectWeapon(4); target(); melee(); tick(40);
+        resetAll(); selectWeapon(W_KATANA); target(); melee(); tick(40);
         report("katana: uses its equipped blade and separate melee damage (85 stage-0 slash)", enemies[0].health==915 && vm.knifeVis==0);
     }
 
@@ -1345,7 +1345,7 @@ int Game::runReloadTests() {
 
     // ------------------------------------------------------------------ B6: reload cancel never loses ammo, from any phase, by any action
     {
-        const int ws[] = {0, 1, 2, 3, 5, 6, 7, 8, 9};
+        const int ws[] = {W_M4, W_G22, W_M134, W_M24, W_SPAS, W_M320, W_MP7, W_AK, W_DEAGLE};
         int bad = 0, runs = 0, refill = 0;
         for (int wi : ws) {
             for (int how = 0; how < 3; how++) {                      // 0 switch, 1 melee, 2 grenade
@@ -1360,7 +1360,7 @@ int Game::runReloadTests() {
                     float frac = (k + 0.5f) / 14.0f;
                     tick(std::max(1, (int)(W(wi).rl.total * frac / DT)));
                     bool wasCommitted = W(wi).rl.committed || W(wi).rl.shellDone > 0;
-                    if (how == 0) switchWeapon(wi == 1 ? 0 : 1);
+                    if (how == 0) switchWeapon(wi == W_G22 ? W_M4 : W_G22);
                     else if (how == 1) melee();
                     else throwGrenade();
                     tick(2);
@@ -1383,28 +1383,28 @@ int Game::runReloadTests() {
 
     // ------------------------------------------------------------------ B6: queued actions
     {
-        resetAll(); enemies.clear(); selectWeapon(0);
+        resetAll(); enemies.clear(); selectWeapon(W_M4);
         melee(); tick(18);
-        switchWeapon(7);
-        bool still0 = curWeapon == 0 && actQueue.kind == QA_SWITCH;
+        switchWeapon(W_MP7);
+        bool still0 = curWeapon == W_M4 && actQueue.kind == QA_SWITCH;
         tick(24);
-        report("B6 weapon switch pressed in the last part of a melee swing is buffered and runs when the swing ends", still0 && curWeapon == 7, "weapon %d", curWeapon);
+        report("B6 weapon switch pressed in the last part of a melee swing is buffered and runs when the swing ends", still0 && curWeapon == W_MP7, "weapon %d", curWeapon);
 
-        resetAll(); enemies.clear(); selectWeapon(0);
+        resetAll(); enemies.clear(); selectWeapon(W_M4);
         melee(); tick(1);
-        switchWeapon(7);
+        switchWeapon(W_MP7);
         tick(45);
-        report("B6 a buffered press that waits longer than the window is dropped (no surprise switch)", curWeapon == 0 && actQueue.kind == QA_NONE, "weapon %d kind %d", curWeapon, actQueue.kind);
+        report("B6 a buffered press that waits longer than the window is dropped (no surprise switch)", curWeapon == W_M4 && actQueue.kind == QA_NONE, "weapon %d kind %d", curWeapon, actQueue.kind);
 
-        resetAll(); enemies.clear(); selectWeapon(0);
-        switchWeapon(1);                                           // raise timer 0.42 s
-        setAmmo(1, 5, 60);
+        resetAll(); enemies.clear(); selectWeapon(W_M4);
+        switchWeapon(W_G22);                                           // raise timer 0.42 s
+        setAmmo(W_G22, 5, 60);
         startReload();
-        bool refused = !W(1).reloading && actQueue.kind == QA_RELOAD;
+        bool refused = !W(W_G22).reloading && actQueue.kind == QA_RELOAD;
         tick(20);
-        report("B6 reload pressed during the weapon raise is buffered and starts when the hands are free", refused && W(1).reloading, "reloading %d", W(1).reloading);
+        report("B6 reload pressed during the weapon raise is buffered and starts when the hands are free", refused && W(W_G22).reloading, "reloading %d", W(W_G22).reloading);
 
-        resetAll(); enemies.clear(); selectWeapon(0);
+        resetAll(); enemies.clear(); selectWeapon(W_M4);
         melee(); tick(20);
         throwGrenade();
         bool q = actQueue.kind == QA_GRENADE && grenades == 3;
@@ -1419,7 +1419,7 @@ int Game::runReloadTests() {
 
     // ------------------------------------------------------------------ B10: grenade types, cook, arc preview
     {
-        resetAll(); enemies.clear(); selectWeapon(0);gameMode=MODE_SURVIVAL;
+        resetAll(); enemies.clear(); selectWeapon(W_M4);gameMode=MODE_SURVIVAL;
         gadgetKit[0]=0;gadgetKit[1]=1;gadgetKit[2]=2;grenadeType=GT_FRAG;
         press('Y'); tick(1);
         bool t1 = grenadeType == GT_FLASH;
@@ -1433,7 +1433,7 @@ int Game::runReloadTests() {
         press('Y');tick(1);
         report("B10 a custom equipped support kit cycles C130, anti-air and air strike without unselected grenades",shipSelected&&antiAirSelected&&grenadeType==GT_AIR,"type %d",grenadeType);
 
-        resetAll(); enemies.clear(); selectWeapon(0);
+        resetAll(); enemies.clear(); selectWeapon(W_M4);
         grenadeType = GT_FLASH; throwGrenade();
         bool f1 = flashGren == 2 && grenades == 3 && grenadesList.size() == 1 && grenadesList[0].type == GT_FLASH && std::fabs(grenadesList[0].fuse - grenadeFuse(GT_FLASH)) < 0.01f;
         tick(50);
@@ -1441,11 +1441,11 @@ int Game::runReloadTests() {
         bool f2 = smokeGren == 2 && grenadesList.size() == 2 && grenadesList[1].type == GT_SMOKE;
         report("B10 flash and smoke have their own counts (3 each) and fuses; frag count untouched", f1 && f2, "f1 %d f2 %d", f1, f2);
 
-        resetAll(); enemies.clear(); selectWeapon(0);
+        resetAll(); enemies.clear(); selectWeapon(W_M4);
         grenadeType = GT_FLASH; flashGren = 0; throwGrenade();
         report("B10 an empty grenade type throws nothing", grenadesList.empty() && flashGren == 0);
 
-        resetAll(); enemies.clear(); selectWeapon(0);
+        resetAll(); enemies.clear(); selectWeapon(W_M4);
         keys['G'] = true; press('G'); tick(1);
         bool started = cooking;
         tick(60);
@@ -1453,19 +1453,19 @@ int Game::runReloadTests() {
         float fuse = grenadesList.empty() ? -1.0f : grenadesList[0].fuse;
         report("B10 holding G cooks the frag: fuse shortens by the cook time, release throws", started && !cooking && grenades == 2 && fuse > 1.5f && fuse < 1.75f, "fuse*100 %d", (int)(fuse * 100));
 
-        resetAll(); enemies.clear(); selectWeapon(0);
+        resetAll(); enemies.clear(); selectWeapon(W_M4);
         keys['G'] = true; press('G'); tick(1);
         tick(200);
         keys['G'] = false;
         float fuse2 = grenadesList.empty() ? -1.0f : grenadesList[0].fuse;
         report("B10 a frag cooked to the limit is thrown on its own with almost no fuse left", !cooking && grenades == 2 && fuse2 >= 0.0f && fuse2 < 0.45f, "fuse*100 %d", (int)(fuse2 * 100));
 
-        resetAll(); enemies.clear(); selectWeapon(0);
+        resetAll(); enemies.clear(); selectWeapon(W_M4);
         press('G'); tick(1);
         report("B10 a quick tap still throws immediately (old behaviour, existing tests rely on it)", grenades == 2 && !cooking && grenadesList.size() == 1);
 
         // arc preview matches the real flight to the first ground contact
-        resetAll(); enemies.clear(); selectWeapon(0);
+        resetAll(); enemies.clear(); selectWeapon(W_M4);
         player.pos = Vec3(0, 0, 25); player.yaw = 0.3f; player.pitch = -0.25f; tick(2);
         Vec3 pts[96];
         int np = grenadeArc(pts, 96);
@@ -1483,7 +1483,7 @@ int Game::runReloadTests() {
         report("B10 arc preview ends where the thrown grenade first hits the floor", np > 4 && bounced && dd < 0.45f, "points %d err*100 %d", np, (int)(dd * 100));
 
         // bounce + roll: a thrown frag ends up resting, not sliding forever
-        resetAll(); enemies.clear(); selectWeapon(0);
+        resetAll(); enemies.clear(); selectWeapon(W_M4);
         player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = -0.1f;
         throwGrenade();
         if (!grenadesList.empty()) grenadesList[0].fuse = 99.0f;
@@ -1492,7 +1492,7 @@ int Game::runReloadTests() {
         report("B10 a thrown grenade bounces and rolls to a stop", !grenadesList.empty() && sp < 0.3f, "speed*100 %d", (int)(sp * 100));
 
         // frag still damages like before
-        resetAll(); selectWeapon(0);
+        resetAll(); selectWeapon(W_M4);
         enemies.clear(); Enemy e; e.pos = Vec3(0, 0, 20); e.passive = true; e.health = e.maxHealth = 1000; enemies.push_back(e);
         Grenade g; g.pos = Vec3(0, 0.3f, 19.5f); g.vel = Vec3(); g.fuse = 0.01f; g.type = GT_FRAG; g.dmg = 165.0f; g.selfDmg = 58.0f; grenadesList.push_back(g);
         updateGrenades(0.05f);
@@ -1502,7 +1502,7 @@ int Game::runReloadTests() {
 
     // ------------------------------------------------------------------ B11: flashbang
     {
-        resetAll(); enemies.clear(); selectWeapon(0);
+        resetAll(); enemies.clear(); selectWeapon(W_M4);
         player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0;
         Enemy e1; e1.pos = Vec3(0, 0, 14); e1.passive = true; e1.health = e1.maxHealth = 100; enemies.push_back(e1);
         Grenade g; g.type = GT_FLASH; g.pos = Vec3(0, 1.5f, 19); g.fuse = 0.01f; g.dmg = 0; g.selfDmg = 0; grenadesList.push_back(g);
@@ -1523,7 +1523,7 @@ int Game::runReloadTests() {
         report("B11 white-out alpha is solid, then fades to 0", flashWhiteAlpha(4.0f, 4.0f) == 1.0f && flashWhiteAlpha(0.0f, 4.0f) == 0.0f && flashWhiteAlpha(1.0f, 4.0f) < 0.6f && flashWhiteAlpha(1.0f, 4.0f) > 0.0f);
 
         // a wall blocks the flash for both player and AI
-        resetAll(); selectWeapon(0);
+        resetAll(); selectWeapon(W_M4);
         enemies.clear(); Enemy e2; e2.pos = Vec3(0, 0, 8); e2.passive = true; e2.health = e2.maxHealth = 100; enemies.push_back(e2);
         colliders.push_back(AABB{Vec3(-6, 0, 12), Vec3(6, 4, 13)}); buildCollisionGrid();
         player.pos = Vec3(0, 0, 25); player.yaw = 0;
@@ -1537,7 +1537,7 @@ int Game::runReloadTests() {
 
     // ------------------------------------------------------------------ B12: smoke volumes block line of sight
     {
-        resetAll(); enemies.clear(); selectWeapon(0);
+        resetAll(); enemies.clear(); selectWeapon(W_M4);
         Vec3 a(0, 1.6f, 20), b(0, 1.6f, 0);
         bool openBefore = lineOfSight(a, b);
         Grenade g; g.type = GT_SMOKE; g.pos = Vec3(0, 0.12f, 10); g.fuse = 0.01f; g.dmg = 0; g.selfDmg = 0; grenadesList.push_back(g);
@@ -1593,23 +1593,23 @@ int Game::runReloadTests() {
         bool ok = true;
         for (int i = 0; i < WEAPON_COUNT; i++) ok = ok && weaponCrosshairStyle(i) >= 0 && weaponCrosshairStyle(i) <= 4;
         report("B19 crosshair styles: SMG ring, sniper fixed dot, shotgun ring, launcher T, rifles keep the cross",
-               ok && weaponCrosshairStyle(7) == 2 && weaponCrosshairStyle(3) == 1 && weaponCrosshairFixed(3) && !weaponCrosshairFixed(7) &&
-               weaponCrosshairStyle(5) == 2 && weaponCrosshairStyle(6) == 3 && weaponCrosshairStyle(0) == 0 && weaponCrosshairStyle(8) == 0);
+               ok && weaponCrosshairStyle(W_MP7) == 2 && weaponCrosshairStyle(W_M24) == 1 && weaponCrosshairFixed(W_M24) && !weaponCrosshairFixed(W_MP7) &&
+               weaponCrosshairStyle(W_SPAS) == 2 && weaponCrosshairStyle(W_M320) == 3 && weaponCrosshairStyle(W_M4) == 0 && weaponCrosshairStyle(W_AK) == 0);
     }
 
     // ------------------------------------------------------------------ B7: hip bloom
     {
-        resetAll(); enemies.clear(); selectWeapon(0);
+        resetAll(); enemies.clear(); selectWeapon(W_M4);
         player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
         float b0 = bloom;
         mouseDown[0] = true; tick(40); mouseDown[0] = false;
         float bPeak = bloom;
         tick(360);
-        bool hipOk = b0 == 0.0f && bPeak > weaponBloomPerShot(0) * 2 && bPeak <= weaponBloomMax(0) + 1e-6f && bloom == 0.0f;
+        bool hipOk = b0 == 0.0f && bPeak > weaponBloomPerShot(W_M4) * 2 && bPeak <= weaponBloomMax(W_M4) + 1e-6f && bloom == 0.0f;
         report("B7 hip bloom builds with sustained fire (capped) and settles back to 0", hipOk, "peak*1000 %d now*1000 %d", (int)(bPeak * 1000), (int)(bloom * 1000));
         bool allCap = true;
         for (int i = 0; i < WEAPON_COUNT; i++) { float b = 0; for (int k = 0; k < 200; k++) b = bloomAfterShot(i, b); allCap = allCap && b <= weaponBloomMax(i) + 1e-6f; }
-        report("B7 bloom is capped for every weapon and aiming removes it", allCap && bloomAdsScale(1.0f) == 0.0f && bloomAdsScale(0.0f) == 1.0f && weaponBloomMax(4) == 0.0f);
+        report("B7 bloom is capped for every weapon and aiming removes it", allCap && bloomAdsScale(1.0f) == 0.0f && bloomAdsScale(0.0f) == 1.0f && weaponBloomMax(W_KATANA) == 0.0f);
         bool same = true;
         for (int i = 0; i < WEAPON_COUNT; i++) same = same && std::fabs(adsDurationBase(i) - weaponAdsSettleTime(i)) < 1e-6f;
         report("B7 ADS settle time shown in the arsenal equals the game's ADS table", same);
@@ -1623,28 +1623,28 @@ int Game::runReloadTests() {
         pick = meleeAssistPick(eye, fwd, c, 3, 6.0f, MELEE_ASSIST_CONE_DEG);
         bool tooFar = meleeAssistPick(eye, fwd, c, 3, 3.0f, MELEE_ASSIST_CONE_DEG) == -1;
         report("B21 aim assist picks the target inside the 10 degree cone and range, ignores 14 degrees and too far", pick == 1 && tooFar, "pick %d", pick);
-        report("B21 lunge distance stops short of the target and is capped (katana 1.1 m)", std::fabs(meleeLungeDist(4.0f, 1.5f, meleeLungeMax(4, 0)) - 1.1f) < 1e-4f && meleeLungeDist(1.0f, 1.5f, 1.1f) == 0.0f && meleeLungeMax(4, 2) > meleeLungeMax(4, 0));
+        report("B21 lunge distance stops short of the target and is capped (katana 1.1 m)", std::fabs(meleeLungeDist(4.0f, 1.5f, meleeLungeMax(W_KATANA, 0)) - 1.1f) < 1e-4f && meleeLungeDist(1.0f, 1.5f, 1.1f) == 0.0f && meleeLungeMax(W_KATANA, 2) > meleeLungeMax(W_KATANA, 0));
 
-        resetAll(); selectWeapon(4); colliders.clear(); buildCollisionGrid();
+        resetAll(); selectWeapon(W_KATANA); colliders.clear(); buildCollisionGrid();
         player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(2);
         enemies.clear(); { Enemy e; e.pos = Vec3(0, 0, 21); e.passive = true; e.health = e.maxHealth = 1000; enemies.push_back(e); }
         melee(); tick(40);
         float moved = 25.0f - player.pos.z;
         report("B21 katana slash on a target 4 m ahead: steps forward ~1 m and connects with the 85 damage", moved > 0.8f && moved < 1.25f && enemies[0].health == 915.0f, "moved*100 %d hp %d", (int)(moved * 100), (int)enemies[0].health);
 
-        resetAll(); selectWeapon(4);
+        resetAll(); selectWeapon(W_KATANA);
         player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(2);
         enemies.clear(); { Enemy e; e.pos = Vec3(std::tan(deg2rad(14.0f)) * 4.0f, 0, 21); e.passive = true; e.health = e.maxHealth = 1000; enemies.push_back(e); }
         melee(); tick(40);
         report("B21 a target outside the 10 degree cone gets no lunge", std::fabs(player.pos.z - 25.0f) < 0.01f && player.yaw == 0.0f);
 
-        resetAll(); selectWeapon(4);
+        resetAll(); selectWeapon(W_KATANA);
         player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(2);
         enemies.clear(); { Enemy e; e.pos = Vec3(std::tan(deg2rad(8.0f)) * 4.0f, 0, 21); e.passive = true; e.health = e.maxHealth = 1000; enemies.push_back(e); }
         melee(); tick(2);
         report("B21 aim assist turns the view part of the way toward a target 8 degrees off", player.yaw < -0.02f && player.yaw > -0.14f, "yaw*1000 %d", (int)(player.yaw * 1000));
 
-        resetAll(); selectWeapon(4);
+        resetAll(); selectWeapon(W_KATANA);
         colliders.push_back(AABB{player.pos + Vec3(-3, 0, -2.6f), player.pos + Vec3(3, 3, -2.2f)}); buildCollisionGrid();
         enemies.clear(); { Enemy e; e.pos = player.pos + Vec3(0, 0, -4); e.passive = true; e.health = e.maxHealth = 1000; enemies.push_back(e); }
         melee(); tick(40);
@@ -1664,16 +1664,16 @@ int Game::runReloadTests() {
             return (int)casings.size();
         };
         int atFire = 0;
-        int m4 = casingsAfterShot(0, 0.1f, atFire); int m4f = atFire;
+        int m4 = casingsAfterShot(W_M4, 0.1f, atFire); int m4f = atFire;
         report("B23 M4 ejects as it fires", m4f == 1 && m4 >= 1, "at fire %d after %d", m4f, m4);
-        int m24 = casingsAfterShot(3, 1.2f, atFire);
+        int m24 = casingsAfterShot(W_M24, 1.2f, atFire);
         report("B23 M24 keeps the case in until the bolt is worked, then ejects exactly one", atFire == 0 && m24 == 1, "at fire %d after %d", atFire, m24);
-        int spas = casingsAfterShot(5, 0.9f, atFire);
+        int spas = casingsAfterShot(W_SPAS, 0.9f, atFire);
         report("B23 SPAS ejects the hull on the pump, not at the shot", atFire == 0 && spas == 1, "at fire %d after %d", atFire, spas);
-        int g22 = casingsAfterShot(1, 0.1f, atFire);
+        int g22 = casingsAfterShot(W_G22, 0.1f, atFire);
         report("B23 pistol ejects at the shot", atFire == 1 && g22 >= 1);
-        EjectProfile mp = weaponEjectProfile(7), ak = weaponEjectProfile(8), mg = weaponEjectProfile(2);
-        report("B23 eject profiles differ per weapon (SMG throws forward, AK harder to the right, minigun drops)", mp.fwd > 0.3f && ak.right > mp.right && mg.right < 2.0f && weaponEjectProfile(3).when == EJ_ON_CYCLE && weaponEjectProfile(5).when == EJ_ON_PUMP && weaponEjectProfile(6).when == EJ_ON_OPEN && weaponEjectProfile(4).when == EJ_NONE);
+        EjectProfile mp = weaponEjectProfile(W_MP7), ak = weaponEjectProfile(W_AK), mg = weaponEjectProfile(W_M134);
+        report("B23 eject profiles differ per weapon (SMG throws forward, AK harder to the right, minigun drops)", mp.fwd > 0.3f && ak.right > mp.right && mg.right < 2.0f && weaponEjectProfile(W_M24).when == EJ_ON_CYCLE && weaponEjectProfile(W_SPAS).when == EJ_ON_PUMP && weaponEjectProfile(W_M320).when == EJ_ON_OPEN && weaponEjectProfile(W_KATANA).when == EJ_NONE);
     }
 
     // ------------------------------------------------------------------ B2: shotgun shell in hand
@@ -1693,10 +1693,10 @@ int Game::runReloadTests() {
         bool owners=true,cycle=true;
         for(int skin=0;skin<SKIN_COUNT;skin++) {
             auto allowedFor=[&](int i){return (i<STANDARD_WEAPON_COUNT || i==signatureWeapon(skin) || isArsenalWeapon(i)) && !isRemovedWeapon(i) && !isExpansionWeapon(i);};
-            int seen[WEAPON_COUNT]={}, w=0, wheelCount=0, last=0;
+            int seen[WEAPON_COUNT]={}, w=W_M4, wheelCount=0, last=0;
             for(int i=0;i<WEAPON_COUNT;i++)if(allowedFor(i)){wheelCount++;last=i;}
             for(int n=0;n<wheelCount;n++) { seen[w]++; w=nextOperatorWeapon(w,1,skin); }
-            cycle &= w==0 && nextOperatorWeapon(0,-1,skin)==last;
+            cycle &= w==W_M4 && nextOperatorWeapon(W_M4,-1,skin)==last;
             for(int i=0;i<WEAPON_COUNT;i++) {
                 bool allowed=allowedFor(i);
                 owners &= operatorCanUseWeapon(i,skin)==(allowed||i==W_RPG);
@@ -1708,14 +1708,14 @@ int Game::runReloadTests() {
         report("signature: rebindable J action has a label",settingsDefaultKey(ACT_SIGNATURE)=='J' && std::string(actionName(ACT_SIGNATURE))=="SIGNATURE WEAPON");
         for(int skin=0;skin<SKIN_COUNT;skin++) {
             resetAll(); g_set.skin=skin; int wi=signatureWeapon(skin);
-            selectWeapon(0); tick(30); pressed[g_set.key[ACT_SIGNATURE]]=true; tick(30);
+            selectWeapon(W_M4); tick(30); pressed[g_set.key[ACT_SIGNATURE]]=true; tick(30);
             report("signature: action equips the selected operator's gun",curWeapon==wi,"operator %d weapon %d",skin,curWeapon);
             int foreign=signatureWeapon((skin+1)%SKIN_COUNT); switchWeapon(foreign); tick(30);
             report("signature: direct or queued foreign gun selection is refused",curWeapon==wi,"operator %d weapon %d",skin,curWeapon);
             setAmmo(wi,0,WEAPONS[wi].magSize+7);
             Run rr=fullReload(wi,DT);
             report("signature: empty reload commits once and conserves ammunition",rr.changes==1 && rr.commitAfterIn && W(wi).mag==WEAPONS[wi].magSize && W(wi).reserve==7 && !W(wi).reloading,"weapon %d changes %d",wi,rr.changes);
-            setAmmo(wi,0,WEAPONS[wi].magSize+7); startReload(); tick(3); switchWeapon(1); tick(120);
+            setAmmo(wi,0,WEAPONS[wi].magSize+7); startReload(); tick(3); switchWeapon(W_G22); tick(120);
             report("signature: cancelled reload never creates ammunition",W(wi).mag==0 && W(wi).reserve==WEAPONS[wi].magSize+7,"weapon %d mag %d",wi,W(wi).mag);
             selectWeapon(wi); setAmmo(wi,WEAPONS[wi].magSize,20); tick(30);
             mouseDown[1]=true; tick(90);
@@ -1761,7 +1761,7 @@ int Game::runReloadTests() {
             int before=W(wi).mag; tryFire(); float dealt=100000-enemies[0].health;
             report("signature: live shot damages a target and spends one round",dealt>=WEAPONS[wi].damage*.7f && W(wi).mag==before-1,"weapon %d damage %d",wi,(int)dealt);
             g_set.skin=(skin+1)%SKIN_COUNT; tick(1);
-            report("signature: changing operator releases the previous signature",curWeapon==0 && operatorCanUseWeapon(curWeapon,g_set.skin),"operator %d weapon %d",g_set.skin,curWeapon);
+            report("signature: changing operator releases the previous signature",curWeapon==W_M4 && operatorCanUseWeapon(curWeapon,g_set.skin),"operator %d weapon %d",g_set.skin,curWeapon);
         }
         UpgLevels lv, decoded; lv.lvl[W_SPECTRE]=2; lv.lvl[W_SANDSTORM]=5; int pid=0;
         report("signature: extended upgrade table round-trips all new slots",upgDecodeLevels(upgEncodeLevels(3,lv).c_str(),pid,decoded) && pid==3 && decoded.lvl[W_SPECTRE]==2 && decoded.lvl[W_SANDSTORM]==5);
@@ -1881,7 +1881,7 @@ int Game::runReloadTests() {
     }
     {
         resetAll();selectWeapon(W_ARSENAL_RV_01);W(W_ARSENAL_RV_01).armoryConfigured=false;setAmmo(W_ARSENAL_RV_01,0,18);tick(30);press('R');tick(55);
-        const Mat4 crane=vm.handling.crane;switchWeapon(0);
+        const Mat4 crane=vm.handling.crane;switchWeapon(W_M4);
         bool retained=vm.handling.holster&&vm.handling.holsterWeapon==W_ARSENAL_RV_01;
         for(int i=0;i<16;i++)retained&=std::fabs(vm.handling.holsterCrane.m[i]-crane.m[i])<.0001f;
         tick();report("arsenal revolver: switching retains the outgoing crane pose during the holster",retained&&vm.handling.holster);

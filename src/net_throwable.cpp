@@ -354,7 +354,7 @@ void Game::throwPump() {
             if(!g.impact)g.dmg=165*powerupDamageMul();
             else {
                 float scale=gameMode==MODE_EXTRACTION?1.f:gunDamageMul()/upgDamageMul(curWeapon);
-                int level=upg.table[ev.sender].lvl[6];
+                int level=upg.table[ev.sender].lvl[W_M320];
                 g.dmg=(pvpEvolutionOn()?504.f:252.f)*scale*(gameMode==MODE_EXTRACTION?1.f:upgEffect(level,2).damage);
             }
             if(g.impact&&isArsenalLauncher(g.sourceWeapon)) {

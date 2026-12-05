@@ -46,7 +46,7 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
     }
     weapon=clampInt(weapon,0,WEAPON_COUNT-1);slot=clampInt(slot,0,2);
     if(action&&isArsenalWeapon(weapon)&&isPumpWeapon(weapon))slot=1;
-    if(weapon==8&&classicAkAvailable()) {
+    if(weapon==W_AK&&classicAkAvailable()) {
         // The original atlas already contains the gun's finish and highlights.
         // A subtle material response preserves its wood and blued-steel colours.
         const bool wood=slot==1&&!action;
@@ -84,7 +84,7 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
     }
     // The fixed barrel/frame and reciprocating slide share stainless steel in
     // first person, armory previews and remote-player weapon rendering.
-    if(action&&weapon==9)d={1,.14f,.96f};
+    if(action&&weapon==W_DEAGLE)d={1,.14f,.96f};
     if(isArsenalWeapon(weapon)) {
         if(!graphicsVeryLow()&&weaponPbrShaderReady()) {
             const int number=arsenalWeaponSpec(weapon);
