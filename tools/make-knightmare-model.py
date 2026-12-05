@@ -1,11 +1,10 @@
-"""Bake Knightmare from the credited Thin Zombie mesh (numpy + Pillow).
-Adds a fitted black hood, a double-sided animated cape and geometric red eyes/grin.
+"""Bake Knightmare from the credited Thin Zombie mesh (numpy).
+Adds a fitted black hood/cape and a Blender-authored anatomical shadow face.
 All source locomotion, attack, hit and death clips are retained.
 """
 from pathlib import Path
 import hashlib,json,struct
 import numpy as np
-from PIL import Image
 ROOT=Path(__file__).resolve().parents[1]
 DEST=ROOT/'assets/extraction/creatures'
 data=(DEST/'thin.bwm').read_bytes()
@@ -24,6 +23,7 @@ for _ in range(nc):
 rest=clips[0][4][0]
 head=np.flatnonzero((rest[:,1]>1.8)&(abs(rest[:,0])<.13))
 chest=np.flatnonzero((rest[:,1]>1.3)&(rest[:,1]<1.53)&(abs(rest[:,0])<.21))
+neck=np.argsort(np.linalg.norm(rest-np.array([0,1.65,-.22]),axis=1))[:28]
 extra=[];extra_uv=[];tri=[];normal_tri=[];groups=[]
 def vertex(p,kind=0,u=0,v=0):
     extra.append(p);groups.append(kind)
@@ -37,7 +37,7 @@ for row in range(13):
     t=row/12;radius=np.sin(.08+t*1.48)
     for col in range(33):
         a=.78+(2*np.pi-1.56)*col/32
-        vertex([.19*radius*np.sin(a),2.095-.39*t,-.285-.195*radius*np.cos(a)],0,col/32,t)
+        vertex([.152*radius*np.sin(a),2.005-.32*t,-.225-.156*radius*np.cos(a)],0,col/32,t)
         if row and col:
             k=nv+(row-1)*33+col-1;quad(k,k+1,k+34,k+33,True)
 hood_count=len(extra)
@@ -52,32 +52,15 @@ for row in range(18):
         vertex([s*width,y,z],1,u,t)
         if row and col:
             k=nv+hood_count+(row-1)*33+col-1;quad(k,k+33,k+34,k+1,True)
-# Raised almond eyes and a thin curved grin, genuine attached 3D geometry.
-def tube(points,radius):
-    start=nv+len(extra)
-    for j,p in enumerate(points):
-        for side in range(6):
-            a=side*np.pi/3
-            vertex(np.array(p)+[0,np.sin(a)*radius,np.cos(a)*radius],2,j/max(1,len(points)-1),side/5)
-            if j:
-                k=start+(j-1)*6+side;n=start+(j-1)*6+(side+1)%6
-                quad(k,n,n+6,k+6)
-for side in (-1,1):
-    points=[]
-    for j in range(13):
-        t=j/12;x=side*(.025+.073*t)
-        points.append([x,1.862+.012*t,-.476+.018*t*t])
-    tube(points,.010)
-points=[]
-for j in range(29):
-    t=j/28;s=t*2-1
-    points.append([s*.108,1.762+.043*s*s+.004*np.sin(s*13),-.487+.025*s*s])
-tube(points,.0075)
-# Tiny uneven teeth make the grin jagged without a large bright mouth patch.
-for j in range(11):
-    x=(j-5)*.014;s=x/.108;y=1.762+.043*s*s;z=-.491+.025*s*s
-    a=vertex([x-.004,y,z],2);b=vertex([x+.004,y,z],2);c=vertex([x,y+.017+(j%3)*.004,z-.002],2)
-    tri.extend((a,b,c,c,b,a));normal_tri.extend((a,b,c))
+# Replace the original head and old floating eye/grin treatment completely.
+old_head=(rest[:,1]>1.65)&(abs(rest[:,0])<.20)
+faces=indices.reshape(-1,3);indices=faces[~old_head[faces].any(axis=1)].ravel()
+head_mesh=json.loads((ROOT/'tools/infected_heads/knightmare.head.json').read_text())
+start=nv+len(extra)
+for p,tex in zip(head_mesh['positions'],head_mesh['uv']):
+    extra.append(p);extra_uv.append(tex);groups.append(2 if tex[0]<1.5 else 0)
+new_faces=np.array(head_mesh['indices'])+start
+tri.extend(new_faces);normal_tri.extend(new_faces)
 extra=np.array(extra);groups=np.array(groups);tri=np.array(tri,dtype='<u4')
 all_uv=np.concatenate((uv,np.array(extra_uv))).astype('<f4');all_indices=np.concatenate((indices,tri));new_n=len(all_uv)
 def fit(ids,posed):
@@ -93,7 +76,13 @@ for name,seconds,frames,loop,poses,normals in clips:
     rendered=[];render_norm=[]
     for f,(body,body_n) in enumerate(zip(poses,normals)):
         pextra=extra.copy();r,ac,bc=fit(head,body);mask=groups!=1
-        pextra[mask]=(extra[mask]-ac)@r+bc
+        moved=(extra[mask]-ac)@r+bc
+        cr,cac,cbc=fit(neck,body);base=(extra[mask]-cac)@cr+cbc
+        cr,cac,cbc=fit(chest,body);chest_base=(extra[mask]-cac)@cr+cbc
+        nw=np.clip((extra[mask,1]-1.53)/.12,0,1)[:,None];nw=nw*nw*(3-2*nw)
+        base=chest_base*(1-nw)+base*nw
+        weight=np.clip((extra[mask,1]-1.67)/.065,0,1)[:,None];weight=weight*weight*(3-2*weight)
+        pextra[mask]=base*(1-weight)+moved*weight
         r,ac,bc=fit(chest,body);mask=groups==1
         cape=extra[mask].copy();t=np.clip((1.58-cape[:,1])/1.43,0,1);phase=f/(frames-1)*2*np.pi
         motion=.08 if name.startswith((b'run',b'lunge',b'charge')) else .027
@@ -112,12 +101,6 @@ for name,seconds,frames,loop,poses,normals in clips:
     q=np.zeros((frames,new_n),dtype=packed);q['p']=np.rint(np.clip((p-low)/span,0,1)*65535).astype('<u2');q['n']=np.rint(n*32767).astype('<i2')
     out.extend(struct.pack('<16sfII6f',name,seconds,frames,loop,*low,*span));out.extend(q.tobytes())
 (DEST/'knightmare.bwm').write_bytes(out)
-source=np.asarray(Image.open(DEST/'textures/thin_albedo.png').convert('RGB'),dtype=float)
-atlas=np.zeros((1536,1024,3),dtype=np.uint8);atlas[:1024]=np.clip(source*np.array([.42,.43,.46]),0,255).astype(np.uint8)
-y,x=np.mgrid[:512,:1024];weave=10+2*np.sin(x*1.6)+2*np.sin(y*1.7)+np.random.default_rng(512).normal(0,.8,x.shape)
-atlas[1024:]=np.clip(np.stack((weave*.88,weave*.92,weave),axis=-1),0,255).astype(np.uint8)
-atlas[1380:,768:]=[180,3,2]
-Image.fromarray(atlas).save(DEST/'textures/knightmare_albedo.png')
-report={'source':'thin.bwm','source_sha256':hashlib.sha256(data).hexdigest(),'source_author':'Rosswet Mobile','license':'CC-BY-3.0','file':'knightmare.bwm','sha256':hashlib.sha256(out).hexdigest(),'vertices':new_n,'triangles':len(all_indices)//3,'clips':nc,'bytes':len(out),'texture':'textures/knightmare_albedo.png','changes':'Fitted black hood, animated pleated cape, head-attached geometric red eyes and jagged grin; retained source animations. Original cloth atlas extension.'}
+report={'source':'thin.bwm','source_sha256':hashlib.sha256(data).hexdigest(),'source_author':'Rosswet Mobile; MakeHuman CC0 anatomy','license':'CC-BY-3.0 body; CC0 head anatomy','file':'knightmare.bwm','sha256':hashlib.sha256(out).hexdigest(),'vertices':new_n,'triangles':len(all_indices)//3,'clips':nc,'bytes':len(out),'texture':'textures/knightmare_albedo.png','changes':'Proportional Blender-authored shadow face, crimson irises, wide curled grin and individually modeled teeth; fitted black hood/cape; original head removed.'}
 (DEST/'knightmare.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
 print(json.dumps(report))

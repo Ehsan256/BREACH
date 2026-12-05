@@ -36,11 +36,19 @@ Screamer has long volumetric hair and a torn gown on the existing licensed Siren
 
 Poison retains its swept host collision, damage and four-second cooldown. Its glowing core, moving trail, bubbling pool and at most two nearby visible lights provide readable feedback without adding network particles.
 
-Harpy has an independent model with swept cranial quills and ribbed arm membranes instead of Screamer hair and clothing. Harpy and Knightmare take no fall damage, including falls unrelated to an ability. Landing on a human never deals damage. A deliberate left-click melee attack deals 45 damage (45% of a standard 100-health human), with ordinary range, collision and cooldown checks.
+Harpy has an independent model with swept cranial quills and ribbed arm membranes instead of Screamer hair and clothing. Its replacement anatomical head has a narrow hooked nose, pointed ears and individual fangs, with an original pale facial texture. Harpy and Knightmare take no fall damage, including falls unrelated to an ability. Landing on a human never deals damage. A deliberate left-click melee attack deals 45 damage (45% of a standard 100-health human), with ordinary range, collision and cooldown checks.
 
 Teleporter retains the Extraction animation rig and body, with hooked shoulder growths and a separately modeled replacement head: skull, brow, eye sockets, nose, split lips, jaw and ears. The original head triangles are removed. The original generated facial image is projected onto this geometry; the source image and complete prompt are recorded in [teleporter-face-source.json](../assets/extraction/creatures/teleporter-face-source.json). G chooses the nearest living human within 5 metres and searches for a clear landing behind their current facing, starting 3.8 metres away. Walls, low ceilings, occupied positions, deep water and kill volumes reject unsafe destinations without spending the charge. Teleporting deals no damage. The zombie must recover for 1.2 seconds and move into ordinary claw range before striking. Purple smoke surrounds the victim and arrival point, accompanied by a pitched horror recording, positional sting and a **BEHIND YOU** warning. The host owns destination selection; owner acknowledgement prevents delayed movement packets from restoring the old body. Death and respawn restore two charges; a new round clears the cue history.
 
-Knightmare wears a fitted black hood and long pleated cape on the licensed Thin Zombie rig, retaining all eleven animation clips. The eyes and uneven grin are attached 3D geometry, with a red emissive pass visible through 50 metres and completely disabled beyond that distance. Distant rendering submits only the face, and a visibility ray prevents walls outside the normal fog draw distance from exposing it. A facing check hides the distant face from behind its hood, and small surface expansion keeps its thin glow from flickering between pixels at range. At most two nearby faces cast a subtle red light with an 85 cm radius, much smaller and weaker than a flare; this makes the head easier to notice at close range without lighting a large area.
+Knightmare wears a fitted black hood and long pleated cape on the licensed Thin Zombie rig, retaining all eleven animation clips. Its original head is replaced by a sculpted charcoal face with hollow cheeks, a curled wide grin and individual teeth. Crimson irises and the smile edge are attached 3D geometry, with a red emissive pass visible through 50 metres and completely disabled beyond that distance. Distant rendering submits only the glowing surfaces, and a visibility ray prevents walls outside the normal fog draw distance from exposing them. A facing check hides the distant face from behind its hood, and small surface expansion keeps its thin glow from flickering between pixels at range. At most two nearby faces cast a subtle red light with an 85 cm radius, much smaller and weaker than a flare; this makes the head easier to notice at close range without lighting a large area.
+
+All three replacement heads are authored in Blender from the existing CC0
+MakeHuman anatomy, with skull widths of approximately 17–19 cm. Teleporter's
+old oversized head is replaced with an 18 cm wide skull. Curved necks blend
+chest, neck and head movement; matte skin avoids the broad flashlight sheen.
+Images supply original texture references, not a flat face card or automatic
+3D reconstruction. Editable source, exported topology, rebuild scripts and
+asset regression checks are in [tools/infected_heads](../tools/infected_heads/README.md).
 
 Aim at a solid wall or ceiling within **48 metres** and press **G**. The host approves the anchor and starts a **five-second cooldown**; there is no ammunition or life-use limit. **WASD** steers the swing, and **G or Space** releases it. A collision-checked winch lifts the character toward the anchor and helps pull over a clear nearby roof edge. Blocked routes release the rope, and destroying an attached roof breaks its tether. The full standing capsule remains subject to walls, ceilings and floors throughout the pull. Grappling causes no automatic damage: use ordinary claws after reaching the human. The HUD shows the cooldown and release controls. Host-approved anchors and timestamps use the existing LAN snapshots and owner movement transport.
 
@@ -237,3 +245,47 @@ scripted visual fixtures, not screenshots of a human LAN play session.
 After the final head-material and distant-glow adjustments, the incremental
 build succeeded and all 42 Teleporter checks passed again. The final report
 is `headless-infected-polish-final.json` in the isolated review build.
+
+## Anatomical head replacement validation
+
+The Blender-authored replacements supersede the earlier head meshes above.
+The final review build succeeded. Runtime meshes contain:
+
+| Form | Vertices | Triangles | Retained clips |
+| --- | ---: | ---: | ---: |
+| Harpy | 7,129 | 13,374 | 11 |
+| Knightmare | 8,167 | 16,371 | 11 |
+| Teleporter | 6,019 | 10,485 | 11 |
+
+`python tools/infected_heads/check_heads.py` passed on all three committed BWM
+files: original head triangles absent, proportional skull bounds, finite and
+bounded head/neck deformation across 315 frames per form (945 total), and
+outward-facing Knightmare eye/grin normals. The latter guards against reversed
+surfaces hiding the glow or collapsing its distance compensation.
+
+The final `headless-infected-heads-final.json` run passed all 105 focused native
+checks: Teleporter 42, Harpy 26 and Knightmare 37. These exercise actual engine
+movement, melee, abilities, life resets and real loopback UDP peers on this PC.
+Separate physical LAN computers and a human play session were not tested.
+
+Actual OpenGL captures at 1280x720 were used to inspect the three heads together,
+Knightmare's lit and dark face, Harpy's side silhouette, neck attachment and
+the distant emission cutoff. The 49.9 m front capture has two red face pixels;
+55 m and the 49.9 m rear capture have none in the same region. Capture manifests,
+engine hashes and `head-glow-validation.json` are stored locally under
+`build_melee_review/infection-captures`. These scripted fixtures are distinct
+from the multiplayer tests.
+
+The broader Extraction suite was also run: 491 checks passed and seven
+ammunition assertions failed. The identical seven failures reproduced using
+the older playable build's executable/DLL in `build_heads_baseline` (491/7),
+so the head changes did not introduce them. They concern support eligibility,
+loot-rule configuration and a hardcoded ten-firearm expectation. They remain
+outside this visual refactor; this is not a clean full-suite result. Reports:
+`headless-infected-heads-first.json` and
+`build_heads_baseline/headless-older-build-extraction.json`.
+
+Face image prompts/provenance and hashes are recorded in
+`assets/extraction/creatures/infected-head-references.json`. The editable
+Blender file packs the images; normal game builds load the committed runtime
+assets and do not require Blender or Python. Protocol 73 / IF12 is unchanged.

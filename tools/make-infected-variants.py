@@ -24,6 +24,7 @@ for _ in range(nc):
 rest=clips[0][4][0]
 groups={'head':np.flatnonzero((rest[:,1]>1.8)&(abs(rest[:,0])<.13)),
         'chest':np.flatnonzero((rest[:,1]>1.25)&(rest[:,1]<1.52)&(abs(rest[:,0])<.20))}
+groups['neck']=np.argsort(np.linalg.norm(rest-np.array([0,1.65,-.22]),axis=1))[:28]
 for side in (-1,1):
     groups[str(side)]=np.argsort(np.linalg.norm(rest-np.array([side*.45,1.08,-.12]),axis=1))[:28]
 
@@ -56,10 +57,11 @@ def bake(kind):
             if row:
                 for col in range(8):
                     p=start+(row-1)*8+col;q=start+(row-1)*8+(col+1)%8;quad(p,q,q+8,p+8)
-    source_indices=indices.copy()
+    old_head=(rest[:,1]>1.65)&(abs(rest[:,0])<.20)
+    faces=indices.reshape(-1,3);source_indices=faces[~old_head[faces].any(axis=1)].ravel()
     if kind=='harpy':
         # No Screamer hair or gown: swept cranial quills and ribbed arm membranes.
-        for x in (-.085,0,.085):horn([x,1.94,-.25],[x*1.8,2.17,.02],.027)
+        for x in (-.065,0,.065):horn([x,1.90,-.22],[x*1.5,2.02,-.02],.018)
         for side in (-1,1):
             start=nv+len(extra)
             for row in range(15):
@@ -76,49 +78,15 @@ def bake(kind):
                 horn([side*.23,1.46-.65*t,.12],[side*(.30+.55*np.sin(np.pi*t*.85)),1.48-.74*t,.18+.18*np.sin(t*np.pi)],.012,str(side),True)
             horn([side*.22,1.48,.10],[side*.43,1.70,.27],.027,'chest')
     else:
-        # Remove the original head triangles, retaining the neck/shoulder rig.
-        old_head=(rest[:,1]>1.65)&(abs(rest[:,0])<.20)
-        faces=indices.reshape(-1,3);source_indices=faces[~old_head[faces].any(axis=1)].ravel()
-        rows,cols=48,64;start=nv+len(extra)
-        knots=[0,.08,.22,.40,.60,.74,.89,.94,1]
-        widths=[.014,.103,.151,.160,.148,.120,.088,.074,.088]
-        depths=[.025,.110,.155,.168,.151,.126,.105,.080,.080]
-        def gaussian(x,c,w):return np.exp(-((x-c)/w)**2)
-        for row in range(rows+1):
-            v=row/rows;y=2.03-.43*v
-            w=np.interp(v,knots,widths);depth=np.interp(v,knots,depths)
-            for col in range(cols+1):
-                a=-np.pi+2*np.pi*col/cols;x=w*np.sin(a);f=max(0,np.cos(a))**4
-                brow=sum(gaussian(x,s*.075,.045) for s in (-1,1))
-                shape=.025*brow*gaussian(v,.39,.035)-.018*brow*gaussian(v,.435,.035)
-                shape+=.060*gaussian(x,0,.025)*gaussian(v,.555,.075)
-                shape+=.016*sum(gaussian(x,s*.095,.035) for s in (-1,1))*gaussian(v,.56,.07)
-                shape-=.015*sum(gaussian(x,s*.078,.03) for s in (-1,1))*gaussian(v,.67,.06)
-                shape+=.014*gaussian(x,.013,.065)*gaussian(v,.735,.028)+.025*gaussian(x,0,.065)*gaussian(v,.865,.055)
-                z=-.245-.84*(depth*np.cos(a)+f*shape)
-                # A continuous projection is blended into a clean skin patch
-                # by the head material at the temples and rear of the skull.
-                tex=(2+.5+x*1.85,max(.012,min(.99,v)))
-                vertex([x*.84,y,z],tex)
-                if row and col:
-                    k=start+(row-1)*(cols+1)+col-1;quad(k,k+1,k+cols+2,k+cols+1)
-        crown=vertex([0,2.038,-.245],(2.5,.012))
-        for col in range(cols):
-            tri.extend((crown,start+col+1,start+col));norm_tri.extend((crown,start+col+1,start+col))
-        # Contoured ears with helix folds, mapped to the reference's real ears.
-        for side in (-1,1):
-            start=nv+len(extra)
-            for row in range(13):
-                t=row/12
-                for col in range(13):
-                    a=col*np.pi*2/12
-                    x=side*(.125+.030*t*np.cos(a));y=1.797+.060*t*np.sin(a);z=-.25-.025*t+.012*np.sin(t*np.pi)
-                    vertex([x,y,z],(2+.5+side*(.32+.028*t*np.cos(a)),.51-.09*t*np.sin(a)))
-                    if row and col:
-                        k=start+(row-1)*13+col-1;quad(k,k+1,k+14,k+13,True)
         # Short hooked spinal growths differentiate the silhouette from Runner.
         for side in (-1,1):
             for j in range(3):horn([side*(.14+j*.05),1.47-j*.035,.14],[side*(.20+j*.08),1.77-j*.04,.31],.020,'chest')
+    # Blender-authored replacement, including genuine facial anatomy/teeth.
+    head=json.loads((ROOT/'tools/infected_heads'/(kind+'.head.json')).read_text())
+    start=nv+len(extra)
+    for p,tex in zip(head['positions'],head['uv']):vertex(p,tex)
+    head_indices=np.array(head['indices'])+start
+    tri.extend(head_indices);norm_tri.extend(head_indices)
     points=np.array(extra);tex=np.concatenate((uv,np.array(extra_uv))).astype('<f4')
     faces=np.concatenate((source_indices,np.array(tri,dtype='<u4')));norm_faces=np.array(norm_tri).reshape(-1,3)
     out=bytearray(b'BWMESH01'+struct.pack('<III',len(tex),len(faces),nc));out.extend(tex.tobytes());out.extend(faces.astype('<u4').tobytes())
@@ -131,6 +99,13 @@ def bake(kind):
                 ids=[i for i,(b,w) in enumerate(attach) if b==bone]
                 if not ids:continue
                 r,ac,bc=transforms[bone];moved=(points[ids]-ac)@r+bc
+                if bone=='head':
+                    r,ac,bc=transforms['neck'];base=(points[ids]-ac)@r+bc
+                    r,ac,bc=transforms['chest'];chest=(points[ids]-ac)@r+bc
+                    neck_weight=np.clip((points[ids,1]-1.53)/.12,0,1)[:,None];neck_weight=neck_weight*neck_weight*(3-2*neck_weight)
+                    base=chest*(1-neck_weight)+base*neck_weight
+                    weight=np.clip((points[ids,1]-1.67)/.065,0,1)[:,None];weight=weight*weight*(3-2*weight)
+                    moved=base*(1-weight)+moved*weight
                 if bone in ('-1','1'):
                     r,ac,bc=transforms['chest'];base=(points[ids]-ac)@r+bc;weight=np.array([attach[i][1] for i in ids])[:,None]
                     moved=base*(1-weight)+moved*weight
@@ -145,7 +120,7 @@ def bake(kind):
         q=np.zeros((frames,len(tex)),dtype=packed);q['p']=np.rint(np.clip((p-low)/span,0,1)*65535).astype('<u2');q['n']=np.rint(n*32767).astype('<i2')
         out.extend(struct.pack('<16sfII6f',name,seconds,frames,loop,*low,*span));out.extend(q.tobytes())
     (DEST/(kind+'.bwm')).write_bytes(out)
-    report={'source':'thin.bwm','source_author':'Rosswet Mobile','license':'CC-BY-3.0','source_sha256':hashlib.sha256(data).hexdigest(),'file':kind+'.bwm','sha256':hashlib.sha256(out).hexdigest(),'vertices':len(tex),'triangles':len(faces)//3,'clips':nc,'bytes':len(out),'changes':'Ribbed arm membranes and cranial quills; no Screamer hair/gown.' if kind=='harpy' else 'Original head triangles removed; sculpted replacement skull, sockets, nose, lips, jaw and ears with projected original facial texture; hooked shoulder growths.'}
+    report={'source':'thin.bwm','source_author':'Rosswet Mobile; MakeHuman CC0 anatomy','license':'CC-BY-3.0 body; CC0 head anatomy','source_sha256':hashlib.sha256(data).hexdigest(),'file':kind+'.bwm','sha256':hashlib.sha256(out).hexdigest(),'vertices':len(tex),'triangles':len(faces)//3,'clips':nc,'bytes':len(out),'changes':'Blender-authored anatomical head, fangs, ribbed arm membranes and cranial quills; original head removed.' if kind=='harpy' else 'Blender-authored proportional anatomical head with original facial texture; original oversized head replaced; hooked shoulder growths.'}
     (DEST/(kind+'.json')).write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8');print(json.dumps(report))
 
 if __name__=='__main__':
