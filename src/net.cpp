@@ -2060,6 +2060,18 @@ void Net::hitPlayer(int targetId, float dmg, bool head, bool cleave, int weapon)
     char msg[192];
     snprintf(msg, sizeof(msg), "HP %d %d %.1f %d %d %d %d %d %d %s %.6f %.6f", m_id, targetId, dmg, head ? 1 : 0,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,find(targetId)?find(targetId)->pvpLife:0,cleave?1:0,weapon,token.c_str(),shotYaw,m_local[4]);
     if (m_role == NET_CLIENT) {
+        if(weapon==-2||weapon==W_KATANA) {
+            // A lunge or descending claw can contact between the 20 Hz movement
+            // ticks. Order its current body before HP on the same reliable
+            // channel, so loss/reordering cannot validate against the old body.
+            char poseLine[384];const auto& pose=m_localPresentation;
+            const auto held=localArmoryConfig(m_localWeapon);const auto heldToken=netArmoryEncode(held);
+            snprintf(poseLine,sizeof poseLine,"P %d %d %.3f %.3f %.3f %.4f %.4f %.1f %d %d %d %d %s %d %u %.6f %d %d %d %d %d %d %d %d %d %s",
+                m_id,m_team,m_local[0],m_local[1],m_local[2],m_local[3],m_local[4],m_localHp,m_localAlive?1:0,
+                m_localWeapon,m_localKills,m_localDeaths,m_name.c_str(),m_localAttach,++m_moveSeq,double(realNow()),
+                pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,pose.flags,held.skin,pose.phase,pose.phaseU,pose.shellCount,pose.actionU,pose.shot,heldToken.c_str());
+            sendRel(m_hostAddr,poseLine);
+        }
         sendRel(m_hostAddr, msg);
     } else if (m_role == NET_HOST) {
         sockaddr_in none{};

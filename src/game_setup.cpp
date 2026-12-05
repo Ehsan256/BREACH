@@ -1049,6 +1049,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--experience-test")) {extern int runPlayerExperienceTests(Game&);return runPlayerExperienceTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--ballistic-cover-test")) {extern int runBallisticCoverTests(Game&);return runBallisticCoverTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--dshk-test")) {extern int runDshkTests(Game&);return runDshkTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--infection-harpy-test")) {extern int runInfectionHarpyTests(Game&);return runInfectionHarpyTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--melee-regression-test")) {extern int runMeleeRegressionTests(Game&);return runMeleeRegressionTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--katana-net-test")) {extern int runKatanaNetTests(Game&);return runKatanaNetTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--katana-dash-test")) {extern int runKatanaDashTests(Game&);return runKatanaDashTests(*this)?1:0;}
