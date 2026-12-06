@@ -431,7 +431,7 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
 void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
     const auto& state = snapshot.infection;
     const auto deciseconds = [](float time) { return (int)std::lround(time * 10); };
-    out << " IF 15 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
+    out << " IF 16 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
         << ' ' << state.conversion << ' ' << state.convertedId << ' ' << state.event << ' ' << state.eventSerial
         << ' ' << state.supplySite << ' ' << deciseconds(state.elapsed) << ' ' << deciseconds(state.eventUntil)
         << ' ' << deciseconds(state.revealUntil) << ' ' << (int)state.reveal.x << ' ' << (int)state.reveal.z
@@ -446,7 +446,7 @@ void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
         out << ' ' << deciseconds(stats.survived) << ' ' << deciseconds(stats.infectedTime)
             << ' ' << stats.infections << ' ' << stats.supplies << ' ' << flags << ' ' << player.damage << ' ' << stats.ammoGrants;
         out << ' ' << (stats.kind+8*stats.selected) << ' ' << deciseconds(stats.nextSpit) << ' ' << deciseconds(stats.spitAt) << ' ' << deciseconds(stats.bottleAt) << ' ' << stats.screamUsed << ' ' << stats.screamSerial << ' ' << deciseconds(stats.screamAt);
-        out << ' ' << stats.teleportUsed << ' ' << stats.teleportSerial;
+        out << ' ' << stats.teleportUsed << ' ' << stats.teleportSerial << ' ' << stats.teleportRequest << ' ' << stats.teleportResult;
         if(stats.teleportSerial>0) {
             out << ' ' << stats.teleportLife << ' ' << stats.teleportTarget << ' ' << deciseconds(stats.teleportAt) << ' ' << std::lround(stats.teleportYaw*1000);
             for(const auto& v:{stats.teleportPos,stats.teleportWarn})out << ' ' << std::lround(v.x*100) << ' ' << std::lround(v.y*100) << ' ' << std::lround(v.z*100);
@@ -491,7 +491,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
              >> state.conversion >> state.convertedId >> state.event >> state.eventSerial >> state.supplySite
              >> elapsed >> eventUntil >> revealUntil >> x >> z >> firstConversion >> lastSurvivorAt
              >> nextReveal >> state.breakerSite >> breakerUntil >> breakerReady
-             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset) || tag != "IF" || version != 15) return false;
+             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset) || tag != "IF" || version != 16) return false;
     const auto validId = [](int id) { return id == -1 || (id > 0 && id <= 1000000); };
     if (snapshot.pl.size() > 8 || !snapshot.pts.empty() || snapshot.winnerPlayer != -1 ||
         state.phase < INFECTION_WAITING || state.phase > INFECTION_FINISHED ||
@@ -538,6 +538,10 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
         stats.screamAt=screamAt*.1f;
         stats.kind=forms&7;stats.selected=forms>>3;stats.nextSpit=nextSpit*.1f;stats.spitAt=spitAt*.1f;
         if(!(in>>stats.teleportUsed>>stats.teleportSerial)||stats.teleportUsed<0||stats.teleportUsed>INFECTION_TELEPORT_CHARGES||stats.teleportSerial<0||stats.teleportSerial>100000||(stats.teleportUsed&&!stats.teleportSerial))return false;
+        if(!(in>>stats.teleportRequest>>stats.teleportResult)||stats.teleportRequest<0||stats.teleportRequest>1000000||
+           stats.teleportResult<IT_READY||stats.teleportResult>IT_SUCCESS||
+           (stats.teleportRequest==0)!=(stats.teleportResult==IT_READY)||
+           (stats.teleportResult==IT_SUCCESS&&(!stats.teleportUsed||!stats.teleportSerial)))return false;
         if(stats.teleportSerial>0) {
             int at,yaw;
             if(!(in>>stats.teleportLife>>stats.teleportTarget>>at>>yaw)||stats.teleportLife<1||stats.teleportLife>player.life||
