@@ -30,6 +30,8 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
     if (!p || !peer || !p->connected || p->life != life) return false;
     if (action=='S') return infectionScream(id,epoch,life);
     if (action=='T') return infectionTeleport(id,epoch,life);
+    if (action=='C') return infectionGrappleHold(id,epoch,life,a,b,c);
+    if (action=='V') return infectionGrappleRetarget(id,epoch,life,a,b,c);
     if ((action=='K'||action=='U')&&c!=p->infection.grapple.serial) return false;
     if (action=='K'||action=='U') return infectionGrappleAction(id,epoch,life,a,b,action=='U');
     if (action=='F' || action=='N') return infectionUseGear(id,life,action,a);
