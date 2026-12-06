@@ -2215,10 +2215,11 @@ void Game::drawViewmodel(const Mat4& proj) {
         DV = Mat4::translation(Vec3(0.0f, 0.0f, -vm.dbgViewDist)) * Mat4::rotationY(vm.dbgViewAng) * Mat4::translation(-piv);
     }
     if(infected)if(const auto* p=pvpm.find(pvpLocalId())) {
-        float age=pvpm.t-p->infection.spitAt;
+        float age=infectionSpitPoseAge();
         if(p->infection.kind==INFECTION_SPITTER && age>=0 && age<.87f) {
-            const float draw=1-smoothstepf(0,.22f,age),thrust=std::sin(clampf((age-.12f)/.75f,0,1)*PI);
-            DV=DV*Mat4::translation({0,.035f*thrust,.07f*draw-.09f*thrust})*Mat4::rotationX(-.13f*thrust);
+            const float blend=infectionSpitPoseWeight(),draw=smoothstepf(0,.14f,age)*(1-smoothstepf(.18f,.36f,age));
+            const float thrust=std::sin(smoothstepf(.14f,.76f,age)*PI);
+            DV=DV*Mat4::translation(Vec3(0,.045f*draw-.016f*thrust,.06f*draw-.095f*thrust)*blend)*Mat4::rotationX((.1f*draw-.16f*thrust)*blend);
         }
         if(infectionFlying(p->id)&&!player.onGround) {
             const float dive=clampf(-player.vel.y/18.f,-1.f,1.f);

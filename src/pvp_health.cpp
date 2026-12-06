@@ -125,7 +125,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     combatPeerImpact(victim,source,healthLost+soaked,head,target->health<=0&&!downed);
     if(target->health<=0&&!downed){if(huntOn())if(auto* h=hunt.find(attacker))h->eliminations++;pvpHandleKill(attacker,victim,head,weapon);}
     pvpSyncVitals(victim,true,source,healthLost+soaked,head);
-    if(target->health>0&&enemyHit) {
+    if(target->health>0&&enemyHit&&weapon!=INFECTION_POISON_WEAPON) {
         const bool armored=soaked>0||icingAbsorbed>0||swingArmor;
         if(attacker==pvpLocalId()) {
             target->hitFeedbackSeq=target->vitalSeq;hudFxBulletHit();hudFxHitmarker(head,false);

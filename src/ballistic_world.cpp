@@ -1,4 +1,5 @@
 #include "ballistic_world.h"
+#include "swept_sphere.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -151,4 +152,22 @@ bool BallisticWorld::ray(const Vec3& origin,const Vec3& direction,float maxT,flo
         }
     }
     if(hit){t=best;normal=hitNormal;}return hit;
+}
+
+bool BallisticWorld::sphereSweep(const Vec3& origin,const Vec3& direction,float radius,float maxT,float& t,Vec3& normal) const {
+    if(nodes.empty()||!finite(origin)||!finite(direction)||!std::isfinite(maxT)||maxT<0||radius<=0||std::fabs(length2(direction)-1)>.01f)return false;
+    float best=maxT,entry;bool found=false;std::uint32_t stack[64];int pending=0;stack[pending++]=0;
+    while(pending){
+        const auto& node=nodes[stack[--pending]];
+        if(!rayBounds(origin,direction,node.mn-Vec3(radius),node.mx+Vec3(radius),best,entry))continue;
+        if(!node.count){stack[pending++]=node.left;stack[pending++]=node.right;continue;}
+        for(std::uint32_t i=node.first;i<node.first+node.count;++i){
+            const auto& face=triangles[i];float distance;Vec3 n;
+            if(!sweep::triangle(origin,direction,radius,best,face.a,face.a+face.e1,face.a+face.e2,distance,n))continue;
+            const Vec3 contact=origin+direction*distance-n*radius;bool transparent=false;
+            for(const auto& policy:transparentPolicies)if(policy.contains(contact)){transparent=true;break;}
+            if(!transparent){best=distance;normal=n;found=true;}
+        }
+    }
+    if(found)t=best;return found;
 }

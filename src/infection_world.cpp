@@ -497,6 +497,7 @@ void Game::infectionWorldRead(const std::string& line) {
     char kind;
     if (!(in>>tag>>epoch>>kind) || tag!="IX" || epoch!=pvpm.epoch) return;
     if(kind=='T'){infectionTeleportRead(line);return;}
+    if(kind=='P'||kind=='Q'){infectionSpitRead(line);return;}
     auto& field=infectionField;
     if (kind=='A') {
         int to,life,serial,mask;

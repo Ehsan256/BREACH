@@ -15,9 +15,9 @@ int runInfectionLoadoutTests(Game&) {
     if(!g.net.host(0,false,map->id,"LOADOUT"))return 1;
     for(int id=2;id<=4;++id){NetPlayer p;p.id=id;p.name="PEER";p.lastHeard=netSnapshotAge(0);g.net.players().push_back(p);}
     g.pvpStart(PVP_INFECTION);g.pvpm.infectionStarters={1,3,4};g.pvpUpdate(10);
-    g.clearGameplayInput();g.player.pos={};g.player.yaw=g.player.pitch=0;g.state=ST_PLAY;g.colliders.clear();g.buildCollisionGrid();
+    g.clearGameplayInput();g.player.pos={};g.player.yaw=g.player.pitch=0;g.state=ST_PLAY;g.colliders.clear();g.ballisticWorld.clear();g.buildCollisionGrid();
     auto* human=g.pvpm.find(1);const int life=human->life,epoch=g.pvpm.epoch;
-    for(auto& p:g.pvpm.pl){p.protectUntil=0;p.pos={float(p.id*4),0,0};}human->pos={};
+    for(auto& p:g.pvpm.pl){p.protectUntil=0;p.pos={float(p.id*4),0,0};if(auto* peer=g.net.findById(p.id)){peer->ownerLife=peer->pvpLife=p.life;peer->x=peer->rx=p.pos.x;peer->y=peer->ry=p.pos.y;peer->z=peer->rz=p.pos.z;}}human->pos={};
     check("human receives three flares and a ready night-vision charge",human->team==INFECTION_SURVIVOR && human->infection.flaresUsed==0 && human->infection.visionUsed==0);
     check("runner and brute use the chosen health, speed and damage",infectionClassDef(INFECTION_RUNNER).health==100 && std::fabs(infectionClassDef(INFECTION_RUNNER).speed-1.3f)<.001f && infectionClassDef(INFECTION_BRUTE).health==450 && infectionClassDef(INFECTION_BRUTE).damage==700);
     auto* spitter=g.pvpm.find(2);spitter->infection.kind=INFECTION_SPITTER;
