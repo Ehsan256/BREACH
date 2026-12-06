@@ -29,7 +29,7 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
     const auto* peer = net.findById(id);
     if (!p || !peer || !p->connected || p->life != life) return false;
     if (action=='S') return infectionScream(id,epoch,life);
-    if (action=='T') return infectionTeleport(id,epoch,life);
+    if (action=='T') return infectionTeleportRequest(id,epoch,life,a);
     if (action=='C') return infectionGrappleHold(id,epoch,life,a,b,c);
     if (action=='V') return infectionGrappleRetarget(id,epoch,life,a,b,c);
     if ((action=='K'||action=='U')&&c!=p->infection.grapple.serial) return false;
@@ -77,7 +77,7 @@ void Game::infectionFieldInput() {
     if (infected) {
         if (actPressed(ACT_GRENADE) && !msUi.open && meleeTimer<=0) {
             if(local->infection.kind==INFECTION_KNIGHTMARE){infectionGrappleInput(false);return;}
-            if(local->infection.kind==INFECTION_TELEPORTER)action='T';
+            if(local->infection.kind==INFECTION_TELEPORTER){infectionTeleportInput();return;}
             else if(local->infection.kind==INFECTION_SCREAMER)action='S';
             else if(local->infection.kind!=INFECTION_SPITTER)action='H';
         }

@@ -68,7 +68,8 @@ extern int runInfectionHarpyTests(Game&);
 extern int runInfectionTeleporterTests(Game&);
 extern int runInfectionKnightmareTests(Game&);
 extern int runInfectionPredatorTests(Game&);
-static const int NSUITES = 76;
+extern int runInfectionTeleportFlowTests(Game&);
+static const int NSUITES = 77;
 int Game::runAllTests() {
     struct Suite { const char* name; int rc; int pass, fail; };
     Suite s[NSUITES] = { {"coltest", 0, 0, 0}, {"reloadtest", 0, 0, 0}, {"zombietest", 0, 0, 0}, {"settingstest", 0, 0, 0}, {"stairtest", 0, 0, 0}, {"traveltest", 0, 0, 0}, {"pvptest", 0, 0, 0}, {"hudtest", 0, 0, 0}, {"upgradetest", 0, 0, 0}, {"lobbytest", 0, 0, 0}, {"padtest", 0, 0, 0}, {"tutorialtest", 0, 0, 0}, {"bottest", 0, 0, 0}, {"modetest", 0, 0, 0}, {"progtest", 0, 0, 0}, {"extractiontest", 0, 0, 0}, {"polishtest", 0, 0, 0}, {"experiencetest", 0, 0, 0}, {"ww2", 0, 0, 0}, {"airsupport", 0, 0, 0}, {"gunship", 0, 0, 0}, {"armory", 0, 0, 0}, {"menutest", 0, 0, 0}, {"antiair", 0, 0, 0} };
@@ -97,6 +98,7 @@ int Game::runAllTests() {
     s[70]={"christmasstructure",0,0,0};
     s[71]={"melee-regression",0,0,0};s[72]={"infection-harpy",0,0,0};s[73]={"infection-teleporter",0,0,0};s[74]={"infection-knightmare",0,0,0};
     s[75]={"infection-predator",0,0,0};
+    s[76]={"teleport-flow",0,0,0};
     // --list-suites logs every suite name; --suites a,b,c runs only those (run-tests.ps1 starts one process per
     // suite in parallel). Pass/fail rules are unchanged; an unknown name is an error, never a silent skip.
     const char* cl = GetCommandLineA();
@@ -195,6 +197,7 @@ int Game::runAllTests() {
             case 72: s[i].rc=runInfectionHarpyTests(*this);break;
             case 74: s[i].rc=runInfectionKnightmareTests(*this);break;
             case 75: s[i].rc=runInfectionPredatorTests(*this);break;
+            case 76: s[i].rc=runInfectionTeleportFlowTests(*this);break;
             case 73: s[i].rc=runInfectionTeleporterTests(*this);break;
             case 62: s[i].rc=runGraphicsTests();break;
             case 39: s[i].rc=runPlayerRecoveryTests(*this);break;
