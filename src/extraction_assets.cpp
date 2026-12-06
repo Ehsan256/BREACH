@@ -208,6 +208,7 @@ bool evaluate(const Enemy& e,float time,Asset& a,std::vector<Vertex>& out,std::v
         const float w=clampf(e.flightPose,0,1)*.9f*(1-action);
         sample(a,clip(a,"lunge"),.43f,secondary);blend(out,secondary,w);
     }
+    if(e.alive&&e.knightmareForm&&e.windowPose>.001f){sample(a,clip(a,"vault"),.5f,secondary);blend(out,secondary,clampf(e.windowPose,0,1));}
     // These complete characters have their own proportions, skeletons and
     // locomotion. Extraction's legacy torso warp would break their neck joins.
     if(e.flightForm||e.knightmareForm||e.teleportForm) {

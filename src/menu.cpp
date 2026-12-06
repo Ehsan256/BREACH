@@ -1125,7 +1125,7 @@ void Game::menuDraw(bool pauseCtx) {
             const char* name=inf?infectionClassDef(i).name:skinName(i);
             float scale=std::min(.62f, cards.w/(fontSmall.measure(name,1)+20));
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.69f:.81f),scale,Vec4(.94f,.96f,1,1),name);
-            const char* stats[]={"100 HP / FASTEST / CLAWS 70","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 1 PER LIFE","125 HP / SKY LEAP / CLAWS 45","135 HP / TELEPORT 6.5m / 2 PER LIFE","160 HP / ROPE 48m / CLAWS 45"};
+            const char* stats[]={"100 HP / FASTEST / CLAWS 70","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 3 PER LIFE","125 HP / SKY LEAP / CLAWS 45","135 HP / TELEPORT 6.5m / 2 PER LIFE","160 HP / ROPE 96m / CLAWS 45"};
             const char* tactics[]={"Sprint, flank and lunge into close combat.","G spits glowing poison. Deny escape routes.","Absorb fire and land devastating melee hits.","G screams. Reveal all humans for 3 seconds.","Space leaps high. Click to claw. No fall damage.","G flanks a human. One short step to strike.","G hooks humans or objects. Recharges in 2.8s."};
             const char* detail=inf?stats[i]:details[i];
             float ds=std::min(.34f,cards.w/(fontSmall.measure(detail,1)+16));
@@ -1133,7 +1133,7 @@ void Game::menuDraw(bool pauseCtx) {
             if(inf)hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*.91f,std::min(.30f,cards.w/(fontSmall.measure(tactics[i],1)+16)),Vec4(.68f,.78f,.77f,1),tactics[i]);
             if(on) hud.rect(x,y+cards.h-3,cards.w,3,line);
         }
-        hud.centered(fontSmall,W*.5f,H*.78f,.42f,Vec4(.64f,.74f,.80f,1),inf?"ARROWS OR 1-7 TO CHOOSE / ENTER TO CONFIRM / APPLIES NEXT SPAWN":"ARROWS OR 1-4 TO CHOOSE / ENTER TO CONFIRM / " + keyName(g_set.key[ACT_SIGNATURE]) + " EQUIPS YOUR SIGNATURE IN GAME");
+        hud.centered(fontSmall,W*.5f,H*.78f,.42f,Vec4(.64f,.74f,.80f,1),inf?"ARROWS OR 1-7 TO CHOOSE / ENTER TO CONFIRM / CHANGING FORM REDEPLOYS / NO LIFE COST":"ARROWS OR 1-4 TO CHOOSE / ENTER TO CONFIRM / " + keyName(g_set.key[ACT_SIGNATURE]) + " EQUIPS YOUR SIGNATURE IN GAME");
         hud.rect(W*.20f,H*.84f,W*.27f,H*.07f,Vec4(.10f,.14f,.18f,1));
         hud.rect(W*.53f,H*.84f,W*.27f,H*.07f,Vec4(.08f,.33f,.45f,1));
         hud.centered(fontSmall,W*.335f,H*.857f,.52f,Vec4(.8f,.86f,.90f,1),"ESC  /  BACK");

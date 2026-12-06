@@ -14,6 +14,7 @@
 namespace {
 struct WeatherPreset { const char* key; float rain, snow, dust, wet, fogMul; };
 const WeatherPreset kPresets[] = {
+    { "frostlight_infected", 0, .65f, 0, .10f, 1.05f },
     { "street",     0.75f, 0, 0,     1.0f, 1.25f },    // blackout street: steady rain, slick asphalt
     { "dock",       0.35f, 0, 0,     0.8f, 1.40f },    // drizzle and harbour haze
     { "desert",     0,     0, 0.80f, 0,    1.15f },    // wind-blown dust

@@ -10,6 +10,7 @@
 
 namespace {
 std::vector<int> portalColliders;
+bool snowArena=false;
 const std::vector<Vec3>& authoredShelters(){
     static const std::vector<Vec3> p={{-28,0,-300},{35,0,-150},{-38,0,0},{30,0,150},{-20,0,300}};
     return p;
@@ -23,6 +24,8 @@ const std::vector<Vec3>& authoredSnowPiles(){
 }}
 int christmasMapId(){return 30;}
 int cookieLandMapId(){return 31;}
+int snowInfectionMapId(){return 33;}
+bool christmasSnowMap(int map){return map==christmasMapId()||map==snowInfectionMapId();}
 const std::vector<int>& christmasPortalColliders(){return portalColliders;}
 const std::vector<Vec3>& christmasKingdomRoute(){
     static const std::vector<Vec3> route={{0,0,558},{0,0,572},{0,0,600},{-23,0,633},{-23,0,662},{25,0,672},{25,0,703},{25,0,738},{-23,0,784},{-23,0,819},{-23,0,850},{24,0,864},{24,0,906},{0,0,954}};
@@ -163,13 +166,13 @@ void lantern(LevelKit& k,Vec3 base,float h,bool actual=true){
 }
 void window(LevelKit& k,Vec3 p,float w,float h,int facing,bool lit=true){
     Mat4 m=matTY(p,facing*PI*.5f);const Vec3 trim=cream*.70f;
-    k.boxM(MAT_WHITE,m,{w,h,.07f},lit?Vec3(1.45f,.67f,.19f):Vec3(.12f,.20f,.26f),1);
+    if(!snowArena)k.boxM(MAT_WHITE,m,{w,h,.07f},lit?Vec3(1.45f,.67f,.19f):Vec3(.12f,.20f,.26f),1);
     for(int side:{-1,1}){
         k.boxM(MAT_WOOD_PLANKS,m*Mat4::translation({side*w*.5f,0,-.07f}),{.16f,h+.23f,.18f},trim,1);
         k.boxM(MAT_WOOD_PLANKS,m*Mat4::translation({0,side*h*.5f,-.07f}),{w+.22f,.16f,.18f},trim,1);
     }
-    k.boxM(MAT_WOOD_PLANKS,m*Mat4::translation({0,0,-.08f}),{.095f,h,.18f},trim,1);
-    k.boxM(MAT_WOOD_PLANKS,m*Mat4::translation({0,0,-.08f}),{w,.095f,.18f},trim,1);
+    if(!snowArena)k.boxM(MAT_WOOD_PLANKS,m*Mat4::translation({0,0,-.08f}),{.095f,h,.18f},trim,1);
+    if(!snowArena)k.boxM(MAT_WOOD_PLANKS,m*Mat4::translation({0,0,-.08f}),{w,.095f,.18f},trim,1);
     k.boxM(MAT_WHITE,m*Mat4::translation({0,-h*.5f+.025f,-.17f}),{w+.32f,.14f,.38f},snow,1);
 }
 void wreath(LevelKit& k,Vec3 p,float radius){
@@ -186,16 +189,20 @@ void cabin(LevelKit& k,Vec3 c,float w,float d,float h,Vec3 paint,bool rearDoor=t
     const float x0=c.x-w/2,x1=c.x+w/2,z0=c.z-d/2,z1=c.z+d/2;
     std::vector<LevelKit::ShellOpening> openings={{0,c.x-2.2f,c.x+2.2f,0,3.1f}};
     if(rearDoor)openings.push_back({1,c.x-2.2f,c.x+2.2f,0,3.1f});
+    if(snowArena) {
+        for(int side:{-1,1})openings.push_back({0,c.x+side*w*.31f-w*.09f,c.x+side*w*.31f+w*.09f,h*.35f,h*.77f});
+        for(int side:{2,3})openings.push_back({side,c.z-d*.16f,c.z+d*.16f,h*.335f,h*.765f});
+    }
     k.houseShell(x0,z0,x1,z1,h,.36f,paint,openings,false);
     snowRoof(k,c,w+1.2f,d+1.2f,h,h*.55f);
     k.plane(MAT_WOOD_PLANKS,c,w-.5f,d-.5f,wood,2,.02f);
     for(int side:{-1,1}){
         k.box(MAT_WOOD_PLANKS,{c.x+side*w*.5f,h*.5f,c.z-d*.5f-.04f},{.35f,h,.35f},cream,false);
         window(k,{c.x+side*w*.31f,h*.56f,z0-.23f},w*.18f,h*.42f,0,true);
-        k.box(MAT_WOOD_PLANKS,{c.x+side*w*.5f-.01f,h*.48f,c.z},{.08f,.10f,d},cream*.65f,false);
+        if(!snowArena)k.box(MAT_WOOD_PLANKS,{c.x+side*w*.5f-.01f,h*.48f,c.z},{.08f,.10f,d},cream*.65f,false);
     }
     for(int side:{-1,1})window(k,{c.x+side*(w*.5f+.21f),h*.55f,c.z},d*.32f,h*.43f,side<0?1:3,true);
-    for(float y=.55f;y<h;y+=.65f)for(int side:{-1,1})k.box(MAT_WOOD_PLANKS,{c.x+side*w*.5f,y,c.z},{.06f,.07f,d},paint*.55f,false);
+    if(!snowArena)for(float y=.55f;y<h;y+=.65f)for(int side:{-1,1})k.box(MAT_WOOD_PLANKS,{c.x+side*w*.5f,y,c.z},{.06f,.07f,d},paint*.55f,false);
     lightString(k,{x0-.15f,h-.12f,z0-.45f},{x1+.15f,h-.12f,z0-.45f},12,.25f);
     wreath(k,{c.x,h+.65f,z0-.70f},.6f);
     k.box(MAT_BRICK,c+Vec3(w*.27f,h+1.9f,d*.15f),{1.2f,3.6f,1.3f},{.40f,.24f,.20f},false);
@@ -367,7 +374,12 @@ void house(LevelKit& k){
     // accessible to every cookie, and protected from any overhead weapon.
     // The back opening is physically sealed by a separate stage-owned portal.
     // Windows retain low sills so breached panels become real entry routes.
-    k.houseShell(x0,z0,x1,z1,8,.48f,{.57f,.30f,.17f},{{0,-3,3,0,4.6f},{1,-3.7f,3.7f,0,5.3f}},false);
+    std::vector<LevelKit::ShellOpening> openings={{0,-3,3,0,4.6f},{1,-3.7f,3.7f,0,5.3f}};
+    if(snowArena) {
+        for(int side:{-1,1})openings.push_back({0,side*7.4f-2.05f,side*7.4f+2.05f,1.4f,5.6f});
+        for(int side:{2,3}) {openings.push_back({side,423.5f,428.5f,1.3f,5.9f});openings.push_back({side,433,437,1.3f,5.9f});}
+    }
+    k.houseShell(x0,z0,x1,z1,8,.48f,{.57f,.30f,.17f},openings,false);
     k.plane(MAT_WOOD_PLANKS,c,23.4f,25.4f,{.65f,.40f,.21f},2,.015f);
     snowRoof(k,c,26,29,8,5.8f);
     k.box(MAT_WOOD_PLANKS,{0,5.0f,413.7f},{6.6f,.30f,.5f},cream,false);
@@ -566,8 +578,10 @@ void kingdom(LevelKit& k){
 }
 }
 
-void buildChristmasLevel(Game& g){
-    christmasStructureLayoutReset();christmasMountainsReset();portalColliders.clear();LevelKit k(g.colliders,g.lamps,g.ramps);k.rngState=0xDEC251u;ground(k);
+void buildChristmasSnowLayout(LevelKit& k,bool arena){
+    struct ArenaScope { bool previous; ArenaScope(bool value):previous(snowArena){snowArena=value;} ~ArenaScope(){snowArena=previous;} } scope(arena);
+    ChristmasStaticLayout keepBuildings(arena);
+    christmasStructureLayoutReset();christmasMountainsReset();portalColliders.clear();k.rngState=0xDEC251u;ground(k);
     // Actual ridge faces own their sloped collision. The outer perimeter is
     // only a last boundary behind those visible, solid mountains.
     for(int side:{-1,1}){
@@ -700,7 +714,12 @@ void buildChristmasLevel(Game& g){
         for(int s:{-1,1})k.tube(MAT_WHITE,q+Vec3(1.65f+s*.18f,1.45f,-.055f),q+Vec3(1.65f-s*.18f,1.45f,-.055f),.017f,snow,false,4);
     }
     freightDistrict(k);millDistrict(k);marketDistrict(k);lakeDistrict(k);gardenDistrict(k);
-    house(k);houseDefenses(k);kingdom(k);
+    house(k);
+    if(!arena){houseDefenses(k);kingdom(k);}
+    else {
+        k.box(MAT_STONE_BLOCKS,{0,4,443},{300,8,2},{.32f,.39f,.46f},true,3);
+        k.box(MAT_WHITE,{0,8.15f,443},{300,.3f,2.4f},snow,false,3);
+    }
     // Destination avenue: warm lights become denser as safety approaches.
     for(int side:{-1,1}){
         fir(k,{side*24.f,0,388},14,762+side,false);
@@ -708,7 +727,7 @@ void buildChristmasLevel(Game& g){
     }
     // The phase gate spans the whole back boundary, not only the visible door:
     // cookies cannot reach the kingdom by going around or jumping the house.
-    portalColliders.push_back((int)k.col.size());k.addCol({-160,-4,440.45f},{160,150,441.05f});
+    if(!arena){portalColliders.push_back((int)k.col.size());k.addCol({-160,-4,440.45f},{160,150,441.05f});}
     // Stretch static and dynamic authored coordinates through the same one
     // metre contract. Dynamic slices were already transformed when captured.
     for(auto& mesh:k.mb)for(auto& v:mesh.vertices){v.pos=christmasStretchZ(v.pos);v.normal.z/=CHRISTMAS_Z_SCALE;v.normal=normalize(v.normal);}
@@ -718,7 +737,27 @@ void buildChristmasLevel(Game& g){
     for(auto& r:k.ramps){r.pos=christmasStretchZ(r.pos);r.size.z*=CHRISTMAS_Z_SCALE;}
     surfZonesReset();surfZoneAdd(0,0,300,1170,MAT_GROUND);
     surfZoneAdd(0,christmasZ(427),23.4f,christmasZ(25.4f),MAT_WOOD,.015f);
-    k.finish(g.levelMeshes);k.finishGlow(g.glowMesh);
+}
+
+void buildChristmasLevel(Game& g){
+    LevelKit k(g.colliders,g.lamps,g.ramps);buildChristmasSnowLayout(k,g.mapIndex==snowInfectionMapId());k.finish(g.levelMeshes);k.finishGlow(g.glowMesh);
+}
+void buildSnowInfectionLevel(Game& g){
+    buildChristmasLevel(g);
+}
+void snowInfectionDefine(MapDef& d){
+    d.key="frostlight_infected";d.name="FROSTLIGHT VALLEY - SNOW";d.build=buildSnowInfectionLevel;
+    d.bounds={-148,-christmasZ(448),148,christmasZ(442)};d.modes=MM_TDM|MM_PRACTICE;
+    d.light={{.075f,.12f,.20f},.0020f,normalize(Vec3(-.35f,.79f,-.42f)),{.36f,.48f,.66f},{.24f,.30f,.39f},.98f,false,6,1.0f,19,1.2f};
+    d.meta={"amb_highrise_wind_height","thumb_christmas","Infection in the snowy Christmas valley: forests, freight yards and open-window cabins.","infection|snow|forest|village"};
+    PvpRules r;r.modeMask=1u<<PVP_INFECTION;r.protectTime=2;r.respawnDelay=2;r.dangerRadius=16;r.losRange=100;
+    for(float z:{-405.f,-335.f,-250.f,-190.f,-100.f,-35.f,65.f,130.f,210.f,270.f,350.f,390.f})for(float side:{-1.f,1.f}){
+        Vec3 p=christmasStretchZ({pathX(z)+side*9.f,0,z});
+        d.ffaSpawns.push_back(p);r.ffa.push_back({p,side<0?-PI*.5f:PI*.5f});
+        (side<0?d.teamA:d.teamB).push_back(p);r.team[side<0?0:1].push_back(r.ffa.back());
+    }
+    d.playerSpawn=d.ffaSpawns[10];for(int i=0;i<9;i++)d.lanSpawns[i]=d.ffaSpawns[(i*7)%d.ffaSpawns.size()];
+    r.fallback=r.ffa;pvpRegisterRules(d.id,r);
 }
 
 void christmasDefine(MapDef& d){

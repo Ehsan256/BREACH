@@ -144,6 +144,22 @@ def pose(kind,clip,u):
         else:
             a=b['armL'][0];elbow=a+v(.15,.19,-.14);hand=elbow+v(0,.26,-.06)
             b['armL']=(a,elbow);b['forearmL']=(elbow,hand);b['handL']=(hand,hand+v(0,.12,-.04))
+    if clip=='vault' and kind=='knightmare':
+        # Fold the legs and hinge the spine forward. Bone transforms keep the
+        # weighted head, wrists, elbows and mantle attached during window entry.
+        axis=v(0,math.cos(1.12),-math.sin(1.12))
+        hip=v(0,.46,.18);end=hip+axis*.14;b['hips']=(hip,end)
+        for name,length in [('spine',.27),('chest',.21),('neck',.18),('head',.17)]:
+            start=end;end=start+axis*length;b[name]=(start,end)
+        for side,sign in [('L',1),('R',-1)]:
+            thigh=hip+v(sign*.115,0,0);knee=thigh+v(sign*.025,-.09,-.43)
+            ankle=knee+v(sign*.015,-.29,.30)
+            b['thigh'+side]=(thigh,knee);b['shin'+side]=(knee,ankle)
+            b['foot'+side]=(ankle,ankle+v(0,-.04,-.18))
+            shoulder=b['chest'][1]+v(sign*.20,-.025,.01)
+            elbow=shoulder+v(sign*.08,-.24,-.12);hand=elbow+v(-sign*.06,.13,-.20)
+            b['arm'+side]=(shoulder,elbow);b['forearm'+side]=(elbow,hand);b['hand'+side]=(hand,hand+v(0,-.04,-.16))
+        shift=v(0,0,.008*math.sin(phase))
     for k,(a,z) in list(b.items()):b[k]=(a+shift,z+shift)
     if clip=='death':
         fall=smooth(.08,.83,u);angle=fall*1.51
@@ -384,9 +400,10 @@ def bake(kind):
     skeleton=armature(kind,rest,objects)
     p,uv,w,indices,n=collect(objects);nv=len(p)
     assert nv<=16384 and len(indices)<=98304,(kind,nv,len(indices))
-    out=bytearray(b'BWMESH01'+struct.pack('<III',nv,len(indices),len(CLIPS)));out.extend(uv.astype('<f4').tobytes());out.extend(indices.astype('<u4').tobytes())
+    clips=CLIPS+([('vault',1,True,25)] if kind=='knightmare' else [])
+    out=bytearray(b'BWMESH01'+struct.pack('<III',nv,len(indices),len(clips)));out.extend(uv.astype('<f4').tobytes());out.extend(indices.astype('<u4').tobytes())
     dtype=np.dtype([('p','<u2',3),('n','<i2',3)])
-    for clip,seconds,loop,frames in CLIPS:
+    for clip,seconds,loop,frames in clips:
         poses=[];normals=[]
         skeleton.animation_data_create();action=bpy.data.actions.new(kind+'_'+clip);skeleton.animation_data.action=action
         for f in range(frames):
@@ -415,7 +432,7 @@ def bake(kind):
     skeleton.animation_data.action=bpy.data.actions[kind+'_idle'];bpy.context.scene.frame_set(1)
     for obj in objects+[skeleton]:obj.location.x={'harpy':-1.3,'knightmare':0,'teleporter':1.3}[kind]
     (ASSETS/(kind+'.bwm')).write_bytes(out)
-    report={'file':kind+'.bwm','vertices':nv,'triangles':len(indices)//3,'clips':len(CLIPS),'frames':sum(c[3] for c in CLIPS),'bytes':len(out),'sha256':hashlib.sha256(out).hexdigest(),'source':'MakeHuman CC0 body anatomy and weights; retained original head; original sculpt, costume and animations','license':'CC0 base anatomy and weights; original references/details','body_texture':'textures/'+kind+'_body.png','authoring':'tools/infected_bodies/infected_bodies.blend','gait':{'harpy':'alternating diagonal quadrupedal crawl and bound','knightmare':'asymmetric broken-shadow shuffle with delayed shoulder movement','teleporter':'quick high-knee avian steps with tucked forelimbs'}[kind]}
+    report={'file':kind+'.bwm','vertices':nv,'triangles':len(indices)//3,'clips':len(clips),'frames':sum(c[3] for c in clips),'bytes':len(out),'sha256':hashlib.sha256(out).hexdigest(),'source':'MakeHuman CC0 body anatomy and weights; retained original head; original sculpt, costume and animations','license':'CC0 base anatomy and weights; original references/details','body_texture':'textures/'+kind+'_body.png','authoring':'tools/infected_bodies/infected_bodies.blend','gait':{'harpy':'alternating diagonal quadrupedal crawl and bound','knightmare':'asymmetric broken-shadow shuffle with delayed shoulder movement','teleporter':'quick high-knee avian steps with tucked forelimbs'}[kind]}
     (ASSETS/(kind+'.json')).write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report),flush=True)
 
 def main():

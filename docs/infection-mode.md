@@ -1,6 +1,6 @@
 # Infection
 
-Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 75 / snapshot IF13). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
+Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 76 / snapshot IF14). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
 
 ## Round rules
 
@@ -18,21 +18,21 @@ Other infected respawn after two seconds. Patient Zero's opening health multipli
 
 ## Choose your infected
 
-Open **Settings → Gameplay → Choose your infected**, or the same button in Infection multiplayer setup. The seven cards contain images rendered from the actual textured in-game meshes, class descriptions, and statistics. Use arrows, 1–7, or click a card, then confirm. The preference is saved and applied to the next infected spawn; it cannot heal or swap a living character. **C no longer changes forms.**
+Open **Settings → Gameplay → Choose your infected**, or the same button in Infection multiplayer setup. The seven cards contain images rendered from the actual textured in-game meshes, class descriptions, and statistics. Use arrows, 1–7, or click a card, then confirm. The preference is saved. During an active round, confirming a different form retires the current infected body and automatically redeploys it after two seconds. This does not award a kill, add a death or consume a respawn ticket. Dead players keep their existing respawn schedule; an exhausted player cannot regain a life by changing forms. Humans select the form they will use if infected. **C no longer changes forms.**
 
 | Form | Standard HP | Role |
 | --- | ---: | --- |
 | Runner | 100 | Fastest form (speed 1.3); unlimited sprint stamina; claw damage 70. |
 | Bileweaver | 125 | G throws glowing poison after a 0.22-second wind-up; four-second recharge. |
 | Ironhide | 450 | Slow, durable melee threat; claw damage 700. |
-| Screamer | 140 | G uses one scream per life, revealing humans to all infected for three seconds. |
+| Screamer | 140 | G uses three screams per life, revealing humans to all infected for three seconds. |
 | Harpy | 125 | High steerable leap, endless running, no fall damage; left-click claws deal 45 damage. |
 | Teleporter | 135 | G flanks the nearest human within 6.5 m, twice per life; 1.9 m landing. |
-| Knightmare | 160 | G hooks objects or human bodies within 48 m; 2.78-second cooldown, no fall damage and 45-damage claws. |
+| Knightmare | 160 | G hooks objects or human bodies within 96 m; 2.78-second cooldown, no fall damage and 45-damage claws. |
 
 Tap fire to claw or hold for a lunge. Existing cover, range, cooldown, and poison collision checks still apply. Runner and Ironhide retain their rally howl on G. Bileweaver, Screamer, Teleporter and Knightmare use G for their class abilities instead. Right click listens for all forms; it never launches poison. The covered-entrance choice remains on 1/2 during respawn.
 
-Screamer has long volumetric hair and a torn gown on the existing licensed Siren rig, including a full scream pose. Her scream plays globally on the voice bus, respecting audio settings. It interrupts the positional zombie vocal channel and holds other growls until the reveal ends. Humans receive an exposure warning; living infected receive live human markers through cover and a temporary north-up radar. Markers disappear on conversion, death or expiry. The host validates class, life, spawn protection and remaining charge. Reliable snapshots carry a monotonic audio cue; duplicate packets cannot repeat it. Charges return on respawn, while the cue history prevents delayed packets from replaying an old scream.
+Screamer has long volumetric hair and a torn gown on the existing licensed Siren rig, including a full scream pose. Her scream plays globally on the voice bus, respecting audio settings. It interrupts the positional zombie vocal channel and holds other growls until the reveal ends. Humans receive an exposure warning; living infected receive live human markers through cover and a temporary north-up radar. Markers disappear on conversion, death or expiry. The host validates class, life, spawn protection and remaining charge. Reliable snapshots carry a monotonic audio cue; duplicate packets cannot repeat it. A fresh scream can start when the previous three-second reveal has ended. All three charges return on respawn, while the cue history prevents delayed packets from replaying an old scream.
 
 Poison retains its swept host collision, damage and four-second cooldown. Its glowing core, moving trail, bubbling pool and at most two nearby visible lights provide readable feedback without adding network particles.
 
@@ -42,7 +42,7 @@ Teleporter uses the pale anatomical body and birdlike gait described below, with
 
 Teleporting preserves held movement and allows a fresh attack immediately; it causes no automatic damage. Teleporter claws use **1.5 metres of surface reach** on both client and host, leaving roughly 5�6 cm of approach on flat ground. Step closer and click: the ordinary 0.36-second contact animation and 0.95-second attack cadence still apply. The former 1.2-second combat lockout is removed; only repeated G activations retain a 1.2-second debounce. Purple smoke, positional horror audio and **CHECK YOUR SIDES AND BACK** warn the human. The host chooses the destination and waits for the owner's acknowledgement before accepting new movement, preventing old packets from restoring the previous body. Two charges return each life; a new round clears the cue history.
 
-Knightmare wears a fitted black hood and split mantle on its anatomical seventeen-bone body, with eleven authored animation clips. Its original head is replaced by a sculpted charcoal face with hollow cheeks, a curled wide grin and individual teeth. Crimson irises and the smile edge are attached 3D geometry, with a red emissive pass visible through 50 metres and completely disabled beyond that distance. Distant rendering submits only the glowing surfaces, and a visibility ray prevents walls outside the normal fog draw distance from exposing them. A facing check hides the distant face from behind its hood, and small surface expansion keeps its thin glow from flickering between pixels at range. At most two nearby faces cast a subtle red light with an 85 cm radius, much smaller and weaker than a flare; this makes the head easier to notice at close range without lighting a large area.
+Knightmare wears a fitted black hood and split mantle on its anatomical seventeen-bone body, with twelve authored animation clips, including a folded window vault. Its original head is replaced by a sculpted charcoal face with hollow cheeks, a curled wide grin and individual teeth. Crimson irises and the smile edge are attached 3D geometry, with a red emissive pass visible through 50 metres and completely disabled beyond that distance. Distant rendering submits only the glowing surfaces, and a visibility ray prevents walls outside the normal fog draw distance from exposing them. A facing check hides the distant face from behind its hood, and small surface expansion keeps its thin glow from flickering between pixels at range. At most two nearby faces cast a subtle red light with an 85 cm radius, much smaller and weaker than a flare; this makes the head easier to notice at close range without lighting a large area.
 
 All three replacement heads are authored in Blender from the existing CC0
 MakeHuman anatomy, with skull widths of approximately 17–19 cm. Teleporter's
@@ -52,9 +52,9 @@ Images supply original texture references, not a flat face card or automatic
 3D reconstruction. Editable source, exported topology, rebuild scripts and
 asset regression checks are in [tools/infected_heads](../tools/infected_heads/README.md).
 
-Aim at a human or a solid map object within **48 metres** and press **G**. Walls, roofs, ceilings, low cover and the ground all accept hooks; empty sky does not. The host ray tests human capsules against intervening cover so a wall wins over a human behind it. Firing rate is **80% higher**, changing the recharge from 5 seconds to **5 / 1.8 = 2.78 seconds**. There is no ammunition or life-use limit. **WASD** steers and **G or Space** releases the active rope.
+Aim at a human or a solid map object within **96 metres** and press **G**. Walls, roofs, ceilings, low cover and the ground all accept hooks; empty sky does not. The host ray tests human capsules against intervening cover so a wall wins over a human behind it. Firing rate is **80% higher**, changing the recharge from 5 seconds to **5 / 1.8 = 2.78 seconds**. There is no ammunition or life-use limit. **WASD** steers. After recharge, **G** retargets another object or human without dropping the current swing; **Space** releases. An invalid retarget keeps the existing rope.
 
-World hooks retain collision-checked climbing and roof-edge assistance. A body hook follows the targeted human as they move and rapidly reels Knightmare toward them, stopping short of overlapping their capsule. The target receives a tether warning. Breaking line of sight, death, conversion, disconnection or a new target life releases the hook. Grappling never deals damage itself: left-click claws still deal 45 damage. Walls, ceilings and floors constrain the moving capsule throughout the pull. Host-approved target identity, life, body height and deadlines travel through the existing LAN snapshot and movement systems.
+World hooks retain collision-checked climbing and roof-edge assistance, including tree trunks and branches. Aiming through a real open window adds an outside approach, a tucked entry and an inside landing. Sills, headers, glass, bars and interior obstacles are checked; sealed decorative windows and openings too small for the body remain solid. Humans can shoot Knightmare throughout a swing or vault, and a lethal hit cancels the rope. A body hook follows the targeted human as they move and rapidly reels Knightmare toward them, stopping short of overlapping their capsule. The target receives a tether warning. Breaking line of sight, death, conversion, disconnection or a new target life releases the hook. Grappling never deals damage itself: left-click claws still deal 45 damage. Walls, ceilings and floors constrain the moving capsule throughout the pull. Host-approved target identity, life, body height and deadlines travel through the existing LAN snapshot and movement systems.
 
 ## Human equipment
 
@@ -438,4 +438,18 @@ Actual 1280x720 OpenGL captures of `grapple-human` and `teleport` in Night Depot
 were inspected: the body tether and red target warning, plus purple arrival
 smoke and the side/back warning. Capture manifests are in `infection-captures`.
 These are scripted engine checks and real UDP peers on one PC, not a live
-multi-PC LAN play session. All LAN participants must update to protocol 75.
+multi-PC LAN play session. That earlier revision required protocol 75; this update uses protocol 76.
+
+## Standalone snow arena
+
+**FROSTLIGHT VALLEY - SNOW** appears in the Infection map selector separately from **MAGICAL COOKIE LAND**. It reuses the actual snowy Christmas valley, forests, freight areas, villages and final house, with normal static building collision, open cabin windows, winter weather, distributed spawn points and Infection supplies. Christmas phase gates and siege state are not part of this arena. The original Christmas map keeps its campaign layout and destructible structures.
+
+## Window, snow and redeploy validation
+
+The review build passed 915 checks across 16 suites: window traversal (35), Screamer (35), expansion/maps (41), four-peer expansion networking (28), Knightmare (56), Infection rules (165), Harpy (29), Teleporter (45), equipment (31), imported bodies (25), PvP health (41), melee (29), PvP networking (172), Christmas world (42), Christmas structures (58), and Christmas LAN rounds (83).
+
+The new three-peer test drives actual owner movement through a window, checks every swept collision step, rejects sealed or undersized openings and blocked interiors, cancels a route when the opening closes, attaches to a tree-sized support at 72 metres, retargets a human while airborne, fires a real rifle into the swinging player and verifies matching health. It also verifies class redeploy on the last available life, unchanged death/ticket counters, stale requests, full eight-player window snapshot reassembly, all 24 snow spawns and the actual final-house window. Four peers launch the snow map through the existing lobby/rematch path. Old navigation-only tests now exclude the large player-only snow layout, which has separate collision and supply-approach checks. The Christmas network test uses the current protocol handshake and named pistol identifier instead of obsolete constants.
+
+Blender's asset audit decoded 958 animation frames with finite geometry and connected head/neck seams. Actual 1280�720 OpenGL captures of the snow arena and the folded vault pose were inspected. The body remains below 0.94 metres in the vault pose; entry uses a 1.15-metre collision hull.
+
+Logs, per-suite binary hashes, capture manifests and the combined `infected-windows-validation.json` report are in `build_melee_review`. These are scripted engine tests and real UDP peers on one PC; no physical multi-computer LAN play session was available. Rebuild/update every LAN participant to protocol 76.

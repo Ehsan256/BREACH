@@ -19,8 +19,19 @@ bool Game::infectionEndlessStamina() const {
 bool Game::infectionChooseClass(int id,int epoch,int life,int kind){
     if(!net.isHost()||!infectionOn()||pvpm.over||epoch!=pvpm.epoch||kind<0||kind>=INFECTION_CLASS_COUNT)return false;
     auto* p=pvpm.find(id);if(!p||!p->connected||p->life!=life)return false;
-    // No healing or mid-swing stat swaps: the preference is consumed by spawnNow.
-    if(p->infection.selected!=kind){p->infection.selected=kind;pvpSyncT=0;}
+    if(p->infection.selected==kind)return true;
+    p->infection.selected=kind;pvpSyncT=0;
+    // The host retires this life; spawnNow applies the new form and grants a
+    // fresh life stamp. No kill, score, ticket or death statistic is generated.
+    // An already dead/exhausted zombie cannot obtain a life by changing class.
+    if(p->alive && p->team==INFECTION_INFECTED && pvpm.infection.phase==INFECTION_ACTIVE && p->infection.kind!=kind) {
+        p->infection.redeploy=true;p->infection.grapple.until=0;
+        p->infection.reinforcement=true;p->infection.entrance=0;
+        p->alive=false;p->health=p->armor=0;p->protectUntil=0;
+        p->impactSeq=p->impactLife=0;p->impactDamage=0;
+        p->respawnAt=pvpm.t+infectionConfig().infectedRespawn;p->respawnRequested=true;
+        infectionBroadcastState();pvpSyncVitals(id);
+    }
     return true;
 }
 bool Game::infectionLaunchSpit(int id,int epoch,int life,int request){
