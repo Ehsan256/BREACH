@@ -429,7 +429,8 @@ void Game::update(float dt) {
         if (net.active()) {
             // Opening the pause menu cannot anchor a live Riot player against
             // a blast. Resolve its existing airborne velocity without input.
-            if(state==ST_PAUSE&&rocketArenaOn()&&(!player.onGround||player.vel.x*player.vel.x+player.vel.z*player.vel.z>.1f||rocketRiotEventActive(RIOT_EVENT_BOUNCY_WORLD)||rocketRiotEventActive(RIOT_EVENT_EARTHQUAKE))){clearGameplayInput();updatePlayer(dt);}
+            const bool fallingInfected=infectionNoFallDamage()&&!player.onGround;
+            if(state==ST_PAUSE&&(fallingInfected||(rocketArenaOn()&&(!player.onGround||player.vel.x*player.vel.x+player.vel.z*player.vel.z>.1f||rocketRiotEventActive(RIOT_EVENT_BOUNCY_WORLD)||rocketRiotEventActive(RIOT_EVENT_EARTHQUAKE))))){clearGameplayInput();updatePlayer(dt);}
             netPushLocal();
             net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;}
             netHandleEvents();updateGrenades(dt);flashBlind=std::max(0.0f,flashBlind-dt);updateFX(dt);updateTimers(dt);

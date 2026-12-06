@@ -40,7 +40,7 @@ bool Game::infectionGrappleAction(int id,int epoch,int life,int yaw,int pitch,bo
     auto& g=p->infection.grapple;
     // Zero is an explicit terminal state. Quantizing the current clock in a
     // snapshot can otherwise round a released rope back into the future.
-    if(release){if(!infectionGrappleActive(id))return false;g.until=0;infectionBroadcastState();return true;}
+    if(release){if(!infectionGrappleActive(id))return false;infectionGrappleEnd(*p);infectionBroadcastState();return true;}
     if(pvpm.isProtected(id)||pvpm.t<g.ready||yaw< -3142||yaw>3142||pitch< -1521||pitch>1521)return false;
     const Vec3 feet=id==pvpLocalId()?player.pos:Vec3(peer->x,peer->y,peer->z),eye=feet+Vec3(0,1.5f,0);
     const float y=yaw*.001f,a=pitch*.001f;
@@ -89,7 +89,8 @@ bool Game::infectionGrappleAction(int id,int epoch,int life,int yaw,int pitch,bo
         windowRoute.serial=next.serial;windowRoute.life=life;windowRoute.at=next.at;
         windowRoute.until=next.until;windowRoute.ready=next.ready;next=windowRoute;
     }
-    g=next;pvpm.noteFire(id,false,false);infectionBroadcastState();return true;
+    next.previousPos=feet;next.previousAt=pvpm.t;
+    g=next;p->infection.ambushUntil=0;pvpm.noteFire(id,false,false);infectionBroadcastState();return true;
 }
 
 void Game::infectionGrappleInput(bool release) {
@@ -112,7 +113,11 @@ void Game::infectionGrappleInput(bool release) {
 
 void Game::infectionGrappleUpdate() {
     if(!infectionOn())return;
-    if(infectionGrappleEpoch!=pvpm.epoch){infectionGrappleEpoch=pvpm.epoch;infectionGrappleApplied=infectionGrappleReleased=0;infectionGrappleStall=infectionGrapplePredict=0;infectionGrappleHeard.clear();}
+    if(infectionGrappleEpoch!=pvpm.epoch){
+        infectionGrappleEpoch=pvpm.epoch;infectionGrappleApplied=infectionGrappleReleased=0;infectionGrappleStall=infectionGrapplePredict=0;infectionGrappleHeard.clear();
+        infectionGrappleHoldSerial=infectionGrappleHoldRequest=infectionGrappleClingPreview=0;infectionGrappleHeld=false;infectionGrappleHoldSend=0;
+    }
+    infectionGrappleControls();
     for(auto& p:pvpm.pl) {
         auto& g=p.infection.grapple;
         if(g.serial>0&&g.serial>infectionGrappleHeard[p.id]) {
@@ -122,14 +127,36 @@ void Game::infectionGrappleUpdate() {
                 audio.playAt(SND_IMPACT_METAL,g.anchor,cameraPos(),cameraRight(),.4f,1.15f);
             }
         }
-        if(net.isHost()&&g.until>pvpm.t) {
+        if(net.isHost()&&p.infection.ambushUntil>0&&(!p.alive||pvpm.t>=p.infection.ambushUntil)){p.infection.ambushUntil=0;pvpSyncT=0;}
+        if(net.isHost()&&g.until>0) {
             bool release=!infectionGrappleActive(p.id);
             if(!release) {
                 const auto* peer=net.findById(p.id);
-                if(!peer){g.until=0;pvpSyncT=0;continue;}
+                if(!peer){infectionGrappleEnd(p,false);continue;}
                 Vec3 anchor;const bool livingAnchor=infectionGrappleAnchor(g,anchor);
                 if(g.target&&livingAnchor)g.anchor=anchor;
                 const Vec3 at=p.id==pvpLocalId()?player.pos:Vec3(peer->x,peer->y,peer->z),delta=anchor-(at+Vec3(0,1.25f,0));
+                if(g.previousAt==0){g.previousPos=at;g.previousAt=pvpm.t;}
+                if(pvpm.t>g.previousAt){
+                    const float step=length(at-g.previousPos);
+                    // Movement arrives at 20 Hz, independently of host frames.
+                    // Retain the timestamp of the last changed position so a
+                    // perfectly valid packet is not measured as a one-frame leap.
+                    if(step>.001f){
+                        if(step<=24.f*(pvpm.t-g.previousAt)+.5f&&!g.clinging)g.travel+=step;
+                        g.previousPos=at;g.previousAt=pvpm.t;
+                    }
+                }
+                Vec3 grip;
+                if(g.clinging){
+                    if(pvpm.t>=g.holdUntil||length2(at-g.clingPos)>1.2f*1.2f||!infectionGrappleClingPoint(g,g.clingPos,grip))infectionGrappleEnd(p);
+                    continue;
+                }
+                if(g.clingAt==0&&pvpm.t<g.holdUntil&&infectionGrappleClingPoint(g,at,grip)){
+                    g.clinging=true;g.armored=false;g.ledge=false;g.clingAt=pvpm.t;g.until=pvpm.t+INFECTION_CLING_SECONDS;
+                    g.clingPos=at;g.anchor=grip;infectionBroadcastState();continue;
+                }
+                const bool armor=infectionGrappleArmor(p.id);if(armor!=g.armored){g.armored=armor;pvpSyncT=0;}
                 // Ledge finish takes the rope briefly across its lip; the owner
                 // still moves through the full capsule collision solver.
                 float hit;Vec3 n;const float span=length(delta);
@@ -140,7 +167,7 @@ void Game::infectionGrappleUpdate() {
                 const bool crossing=g.window&&length2(at-routeMid)<25.f&&at.y>=g.landing.y-.1f&&at.y<=g.entry.y+.7f;
                 release=!attached||span>INFECTION_GRAPPLE_RANGE+5||(!crest&&!crossing&&span>.3f&&rayBallistic(at+Vec3(0,1.25f,0),delta/span,std::max(0.f,span-.25f),hit,n));
             }
-            if(release){g.until=0;pvpSyncT=0;}
+            if(release)infectionGrappleEnd(p);
         }
     }
 }
@@ -158,6 +185,12 @@ bool Game::infectionGrappleMove(float elapsed,const Vec3& wish) {
     // intentionally trails movement and can release a chasing rope too early.
     Vec3 anchor;if(!infectionGrappleAnchor(g,anchor)){infectionGrappleInput(true);return false;}
     if(actPressed(ACT_JUMP)||player.rootT>0||trav.onLadder>=0){infectionGrappleInput(true);return false;}
+    Vec3 grip;
+    if(g.clinging){
+        if(length2(player.pos-g.clingPos)>1.2f*1.2f||!infectionGrappleClingPoint(g,g.clingPos,grip)){infectionGrappleInput(true);return false;}
+        player.pos=g.clingPos;player.vel={};player.onGround=false;player.walking=player.sprinting=false;
+        player.camBob*=std::exp(-elapsed*10);player.camStep*=std::exp(-elapsed*14);return true;
+    }
     if(infectionGrappleApplied!=g.serial) {
         infectionGrappleApplied=g.serial;infectionGrappleStall=0;infectionGrappleWindowPhase=0;
         if(!g.target&&anchor.y>player.pos.y+2.f)player.vel.y=std::max(player.vel.y,7.f);
@@ -167,6 +200,11 @@ bool Game::infectionGrappleMove(float elapsed,const Vec3& wish) {
     if(pvpm.t<g.at+.12f)return true; // cable launch before the winch tightens
     const int steps=clampInt(int(std::ceil(std::max(0.f,elapsed)*120)),1,24);const float dt=std::min(elapsed,.2f)/steps;
     for(int i=0;i<steps;++i) {
+        // Stop at the real wall locally while its host acknowledgement arrives.
+        // The server checks the same capsule and surface before accepting it.
+        if(g.clingAt==0&&actDown(ACT_GRENADE)&&infectionGrappleClingPoint(g,player.pos,grip)){
+            infectionGrappleClingPreview=g.serial;player.vel={};player.onGround=false;break;
+        }
         Vec3 target=anchor+g.normal*.5f-Vec3(0,1.25f,0);
         if(g.normal.y>.65f)target=anchor+Vec3(0,.15f,0);
         if(g.target) {
@@ -255,5 +293,21 @@ void Game::infectionGrappleHud() {
     const float u=std::min(width/1280.f,height/720.f),remaining=std::max(0.f,p->infection.grapple.ready-pvpm.t);
     const float x=width*.5f-80*u,y=height*.77f;
     hud.rect(x,y,160*u,4*u,{.13f,.025f,.025f,.9f});hud.rect(x,y,160*u*(1-clampf(remaining/INFECTION_GRAPPLE_RECHARGE,0,1)),4*u,{.9f,.12f,.08f,1});
-    if(infectionGrappleActive(p->id))hud.centered(fontSmall,width*.5f,y+10*u,.32f*u,{1,.5f,.4f,1},p->infection.grapple.window?"WINDOW VAULT / SPACE RELEASE":p->infection.grapple.target?"PREY TETHER / G RE-TARGET / SPACE RELEASE":"WINCH ACTIVE / G RE-TARGET / SPACE RELEASE");
+    const auto& g=p->infection.grapple;
+    const std::string key=keyName(g_set.key[ACT_GRENADE]),jump=keyName(g_set.key[ACT_JUMP]);
+    if(infectionGrappleActive(p->id)){
+        std::string status=g.window?"WINDOW VAULT":g.target?"PREY TETHER":"SWING / HOLD "+key+" AT WALL TO CLING";
+        if(g.clinging){
+            const float left=std::max(0.f,g.until-pvpm.t);
+            status="WALL CLING / "+std::to_string(int(std::ceil(left)))+"s / RELEASE "+key+" TO GRAPPLE / "+jump+" DROP";
+            hud.rect(x,y-8*u,160*u*clampf(left/INFECTION_CLING_SECONDS,0,1),4*u,{.8f,.55f,.9f,1});
+        }
+        hud.centered(fontSmall,width*.5f,y+10*u,.30f*u,{1,.5f,.4f,1},status);
+        if(g.armored&&!g.clinging)hud.centered(fontSmall,width*.5f,y-25*u,.31f*u,{.65f,.8f,1,1},"SWING ARMOR / 30% LESS BULLET DAMAGE");
+    }
+    if(p->infection.ambushUntil>pvpm.t){
+        const float left=p->infection.ambushUntil-pvpm.t;
+        hud.rect(x,y-8*u,160*u*clampf(left/INFECTION_AMBUSH_SECONDS,0,1),4*u,{1,.16f,.1f,1});
+        hud.centered(fontSmall,width*.5f,y-25*u,.36f*u,{1,.35f,.2f,1},"AMBUSH READY / NEXT CLAW 60");
+    }
 }

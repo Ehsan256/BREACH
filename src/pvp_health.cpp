@@ -59,6 +59,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     // death. Direct shots/melee still require an active, living participant.
     if(huntOn()&&(!hunt.fighting()||!hunt.participant(victim)||(attacker>=0&&weapon!=-1&&weapon!=PVP_FRAG_WEAPON&&!huntCanAct(attacker))))return false;
     if(huntOn()){const auto* h=hunt.find(victim);if(h&&h->protectionUntil>hunt.clock)return false;}
+    bool ambushStrike=false,swingArmor=false;
     if (infectionOn()) {
         if (!target->connected) return false;
         if (attacker >= 0) {
@@ -73,8 +74,14 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
                 if (pvpm.t+.075f < shooter->infection.nextStrike) return false;
                 shooter->infection.nextStrike = std::max(pvpm.t,shooter->infection.nextStrike) + infectionClassDef(shooter->infection.kind).cooldown;
                 pvpm.noteFire(attacker, false, false);
-                if (shooter->team == INFECTION_INFECTED) damage = infectionClassDef(shooter->infection.kind).damage;
+                if (shooter->team == INFECTION_INFECTED) {
+                    ambushStrike=shooter->infection.kind==INFECTION_KNIGHTMARE&&shooter->infection.ambushUntil>pvpm.t&&shooter->infection.grapple.life==shooter->life;
+                    damage=ambushStrike?INFECTION_AMBUSH_DAMAGE:infectionClassDef(shooter->infection.kind).damage;
+                }
             } else if (weapon < 0 || weapon >= WEAPON_COUNT || WEAPONS[weapon].kind != 0 || weapon == W_M134 || isArsenalLmg(weapon)) return false;
+            if(shooter->team==INFECTION_SURVIVOR&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0&&infectionGrappleArmor(victim)){
+                damage*=INFECTION_SWING_DAMAGE_SCALE;swingArmor=true;
+            }
         }
     }
     if(attacker>=0) {
@@ -106,6 +113,8 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     const float soaked=(weapon==AIR_WEAPON||weapon==GUNSHIP_WEAPON)?0.f:std::min(target->armor,damage*(huntOn()&&hunt.hunter(victim)?.75f:ARMOR_ABSORB));
     const float healthLost=std::min(target->health,damage-soaked);
     target->armor=std::max(0.f,target->armor-soaked);target->health=std::max(0.f,target->health-healthLost);
+    if(ambushStrike&&healthLost+soaked>0){pvpm.find(attacker)->infection.ambushUntil=0;pvpSyncT=0;}
+    if(infectionOn()&&target->health<=0){infectionGrappleEnd(*target,false);target->infection.ambushUntil=0;}
     if(christmasOn()&&christmas.isSanta(victim))christmas.santaHealth=target->health;
     target->lastDamage=0;
     const auto* scorer=pvpm.find(attacker);const bool enemyHit=scorer&&attacker!=victim&&!pvpm.sameSide(*scorer,*target);
@@ -117,7 +126,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if(target->health<=0&&!downed){if(huntOn())if(auto* h=hunt.find(attacker))h->eliminations++;pvpHandleKill(attacker,victim,head,weapon);}
     pvpSyncVitals(victim,true,source,healthLost+soaked,head);
     if(target->health>0&&enemyHit) {
-        const bool armored=soaked>0||icingAbsorbed>0;
+        const bool armored=soaked>0||icingAbsorbed>0||swingArmor;
         if(attacker==pvpLocalId()) {
             target->hitFeedbackSeq=target->vitalSeq;hudFxBulletHit();hudFxHitmarker(head,false);
             if(gameTime-hfx.lastHitSnd>.045f){hfx.lastHitSnd=gameTime;hudFxHitConfirm(head,false,armored);}
