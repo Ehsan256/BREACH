@@ -1217,6 +1217,7 @@ private:
     void infectionPreparePortraits();
     GLuint infectionPortraits[INFECTION_CLASS_COUNT]{};
     bool infectionGrappleActive(int id) const;
+    bool infectionGrappleAnchor(const InfectionGrapple& grapple,Vec3& anchor,bool rendered=false) const;
     bool infectionGrappleAction(int id,int epoch,int life,int yaw,int pitch,bool release=false);
     void infectionGrappleInput(bool release=false);
     void infectionGrappleUpdate();

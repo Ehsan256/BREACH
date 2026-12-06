@@ -1125,8 +1125,8 @@ void Game::menuDraw(bool pauseCtx) {
             const char* name=inf?infectionClassDef(i).name:skinName(i);
             float scale=std::min(.62f, cards.w/(fontSmall.measure(name,1)+20));
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.69f:.81f),scale,Vec4(.94f,.96f,1,1),name);
-            const char* stats[]={"100 HP / FASTEST / ENDLESS STAMINA","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 1 PER LIFE","125 HP / SKY LEAP / CLAWS 45","135 HP / TELEPORT 5m / 2 PER LIFE","160 HP / ROPE 48m / CLAWS 45"};
-            const char* tactics[]={"Sprint, flank and lunge into close combat.","G spits glowing poison. Deny escape routes.","Absorb fire and land devastating melee hits.","G screams. Reveal all humans for 3 seconds.","Space leaps high. Click to claw. No fall damage.","G appears behind a human. Move in to strike.","G grapples high walls. Steer with WASD."};
+            const char* stats[]={"100 HP / FASTEST / CLAWS 70","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 1 PER LIFE","125 HP / SKY LEAP / CLAWS 45","135 HP / TELEPORT 6.5m / 2 PER LIFE","160 HP / ROPE 48m / CLAWS 45"};
+            const char* tactics[]={"Sprint, flank and lunge into close combat.","G spits glowing poison. Deny escape routes.","Absorb fire and land devastating melee hits.","G screams. Reveal all humans for 3 seconds.","Space leaps high. Click to claw. No fall damage.","G flanks a human. One short step to strike.","G hooks humans or objects. Recharges in 2.8s."};
             const char* detail=inf?stats[i]:details[i];
             float ds=std::min(.34f,cards.w/(fontSmall.measure(detail,1)+16));
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.81f:.91f),ds,Vec4(.58f,.71f,.78f,1),detail);

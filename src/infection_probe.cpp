@@ -89,14 +89,23 @@ void infectionNativeProbe(Game& g,float){
         g.player.pos={-26,30,0};g.player.yaw=-PI*.5f;g.player.pitch=-.025f;g.flashOn=false;
         for(auto& p:g.pvpm.pl)if(p.id>1){p.pos=p.id==8?g.player.pos+Vec3(view=="knightmare-55"?55.f:49.9f,0,0):g.player.pos+Vec3(0,0,30);auto* peer=g.net.findById(p.id);peer->x=peer->rx=p.pos.x;peer->y=peer->ry=p.pos.y;peer->z=peer->rz=p.pos.z;peer->yaw=peer->rYaw=PI*(view=="knightmare-50-back"?-.5f:.5f);}
     }
-    if(view=="knightmare"||view=="grapple"||view=="knightmare-far"||view=="knightmare-back"||view=="knightmare-side") {
-        g.flashOn=view=="grapple"||view=="knightmare-back"||view=="knightmare-side"; // Inspect the nearby red face in actual darkness.
+    if(view=="knightmare"||view=="grapple"||view=="grapple-human"||view=="knightmare-far"||view=="knightmare-back"||view=="knightmare-side") {
+        g.flashOn=view=="grapple"||view=="grapple-human"||view=="knightmare-back"||view=="knightmare-side"; // Inspect the nearby red face in actual darkness.
         for(auto& p:g.pvpm.pl)if(p.id>1&&p.id!=8){p.pos=origin+Vec3(0,0,30);auto* peer=g.net.findById(p.id);peer->x=peer->rx=p.pos.x;peer->z=peer->rz=p.pos.z;}
         auto* actor=g.pvpm.find(8);auto* peer=g.net.findById(8);
         actor->pos=origin+Vec3(0,view=="grapple"?1.2f:0,view=="knightmare-far"?-14.f:-3.f);
         peer->x=peer->rx=actor->pos.x;peer->y=peer->ry=actor->pos.y;peer->z=peer->rz=actor->pos.z;
         if(view=="knightmare-back")peer->yaw=peer->rYaw=0;
         if(view=="knightmare-side")peer->yaw=peer->rYaw=PI*.65f;
+        if(view=="grapple-human") {
+            actor->protectUntil=0;auto& rope=actor->infection.grapple;
+            if(!g.infectionGrappleActive(8)) {
+                rope.ready=0;
+                g.infectionGrappleAction(8,g.pvpm.epoch,actor->life,int(PI*1000),-80);
+            }
+            if(rope.serial>0){rope.at=g.pvpm.t-.5f;rope.until=g.pvpm.t+2;rope.ready=rope.at+INFECTION_GRAPPLE_RECHARGE;}
+            if(g.frameNo==g.shotFrame-1)logLine("[infection-render] human hook active=%d target=%d life=%d",g.infectionGrappleActive(8),rope.target,rope.targetLife);
+        }
         if(view=="grapple") {
             auto& rope=actor->infection.grapple;actor->protectUntil=0;
             if(!g.infectionGrappleActive(8)) {
@@ -107,7 +116,7 @@ void infectionNativeProbe(Game& g,float){
                     if(attached)break;
                 }
             }
-            if(rope.serial>0){rope.at=g.pvpm.t-.5f;rope.until=g.pvpm.t+2;rope.ready=rope.at+5;}
+            if(rope.serial>0){rope.at=g.pvpm.t-.5f;rope.until=g.pvpm.t+2;rope.ready=rope.at+INFECTION_GRAPPLE_RECHARGE;}
             if(rope.serial>0){const Vec3 to=rope.anchor-actor->pos;peer->yaw=peer->rYaw=std::atan2(-to.x,-to.z);}
             g.player.pitch=.3f;
             if(g.frameNo==g.shotFrame-1)logLine("[infection-render] grapple anchor=%d position=%.1f %.1f %.1f",g.infectionGrappleActive(8),rope.anchor.x,rope.anchor.y,rope.anchor.z);
@@ -116,7 +125,7 @@ void infectionNativeProbe(Game& g,float){
     if(view=="teleport") {
         auto* actor=g.pvpm.find(7);auto* peer=g.net.findById(7);auto& t=actor->infection;
         t.teleportUsed=t.teleportSerial=1;t.teleportLife=actor->life;t.teleportTarget=g.pvpLocalId();
-        t.teleportAt=g.pvpm.t-.25f;t.teleportWarn=origin;t.teleportPos=origin+Vec3(0,0,3.8f);
+        t.teleportAt=g.pvpm.t-.25f;t.teleportWarn=origin;t.teleportPos=origin+Vec3(0,0,INFECTION_TELEPORT_LANDING);
         actor->pos=t.teleportPos;peer->x=peer->rx=actor->pos.x;peer->y=peer->ry=actor->pos.y;peer->z=peer->rz=actor->pos.z;
     }
     if(view=="recharge") {auto* p=g.pvpm.find(g.pvpLocalId());p->infection.visionUsed=1;p->infection.visionUntil=g.pvpm.t-20;g.infectionGear=1;}
