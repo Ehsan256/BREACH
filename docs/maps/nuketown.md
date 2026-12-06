@@ -23,7 +23,7 @@ Ambience id `amb_suburb_birds_wind`, thumbnail key `thumb_elmcourt` (ids only, n
 
 House (per side): ground floor with front door (street), back door (yard), north + south side doors, interior wall x=+-14.5 with 2 doorways,
 back-room partition with a doorway (so 4 exterior doors + 3 interior openings), 2 front windows (sills 1.0 / 0.9), side windows (sill 1.1 / 0.9),
-2 clerestory transoms (sill 2.0) on the rear wall. Upper floor: 2 street windows (sill 0.9 above floor), 2 side windows, blank rear wall
+2 rear windows (1.35 m sills, enlarged for the tucked grapple pose) on the rear wall. Upper floor: 2 street windows (sill 0.9 above floor), 2 side windows, blank rear wall
 (nothing overlooks the own spawn). Stairs: 11 risers (0.291), tread 0.42, 2.0 m wide, 1.2 m landing, ascending +z from the back-door hall,
 doorway to the front upper room. No ladders (not specified for this layout). Windows are shoot-through glass (`CFP_GLASS_SHOOT`: stops walkers, bullets and AI sight pass).
 
@@ -69,3 +69,5 @@ line from an upper window to the far spawn yard.
 - Dimensions (house 12 x 13, street 10 wide, spawn yards 6 x 18) follow the pack's estimates; travel time is nav path length, not played movement.
 - LAN replication, controller play, and a human fairness / fun review are not done.
 - `LevelKit::validate` assumes a +-37 m map, so it is not called; connectivity is checked on the real nav graph instead.
+
+Blue house windows have at least 1.5 m of opening height. Knightmare can grapple through the selected shoot-through pane in Infection; ordinary player collision and bullet policy stay unchanged. The former rear transoms are taller, with one opening per house moved into the clear back-room wall away from the stair rail. Centre mullions are removed from blue panes; the two houses remain mirrored.

@@ -117,7 +117,11 @@ void Game::netPushLocal() {
     // exception local to the active event and retain bounded packet-loss motion.
     const bool fastMotion=rocketRiotEventActive(RIOT_EVENT_SPEED_DEMON) ||
         (infectionOn() && pvpm.infection.event==INFECTION_HUNT_SURGE);
-    for(auto& peer:net.players())peer.motion.maximumSpeed=fastMotion||infectionFlying(peer.id)||infectionGrappleActive(peer.id)?24.f:15.f;
+    for(auto& peer:net.players()){
+        const auto* actor=infectionOn()?pvpm.find(peer.id):nullptr;
+        const bool runner=actor&&actor->team==INFECTION_INFECTED&&actor->infection.kind==INFECTION_RUNNER;
+        peer.motion.maximumSpeed=infectionGrappleActive(peer.id)?INFECTION_GRAPPLE_MAX_SPEED+3.f:runner?30.f:fastMotion||infectionFlying(peer.id)?24.f:15.f;
+    }
     net.localArmory=[this](int weapon) {
         int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);
         armory::WeaponConfig c;c.weapon=w;
