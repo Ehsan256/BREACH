@@ -12,6 +12,7 @@ public:
     void build(const MeshBuilder* meshes,int count,const std::vector<AABB>& colliders,const std::vector<AABB>& surfaceExclusions={});
     bool ready() const { return !nodes.empty(); }
     bool ray(const Vec3& origin,const Vec3& direction,float maxT,float& t,Vec3& normal) const;
+    bool sphereSweep(const Vec3& origin,const Vec3& direction,float radius,float maxT,float& t,Vec3& normal) const;
     std::size_t staticColliderCount() const { return colliderCount; }
 
 private:

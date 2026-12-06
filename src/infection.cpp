@@ -431,21 +431,23 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
 void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
     const auto& state = snapshot.infection;
     const auto deciseconds = [](float time) { return (int)std::lround(time * 10); };
-    out << " IF 16 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
+    out << " IF 17 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
         << ' ' << state.conversion << ' ' << state.convertedId << ' ' << state.event << ' ' << state.eventSerial
         << ' ' << state.supplySite << ' ' << deciseconds(state.elapsed) << ' ' << deciseconds(state.eventUntil)
         << ' ' << deciseconds(state.revealUntil) << ' ' << (int)state.reveal.x << ' ' << (int)state.reveal.z
         << ' ' << deciseconds(state.firstConversion) << ' ' << deciseconds(state.lastSurvivorAt)
         << ' ' << deciseconds(state.nextReveal) << ' ' << state.breakerSite
         << ' ' << deciseconds(state.breakerUntil) << ' ' << deciseconds(state.breakerReady)
-        << ' ' << state.respawnLimit << ' ' << state.ticketsUsed << ' ' << state.outcome << ' ' << state.preset;
+        << ' ' << state.respawnLimit << ' ' << state.ticketsUsed << ' ' << state.outcome << ' ' << state.preset
+        << ' ' << std::lround(snapshot.t*1000);
     for (const auto& player : snapshot.pl) {
         const auto& stats = player.infection;
         const int flags = (stats.wasFirst ? 1 : 0) | (stats.wasLast ? 2 : 0) | (player.connected ? 4 : 0) |
             (stats.reinforcement ? 8 : 0) | (stats.entrance << 4) | (stats.redeploy ? 64 : 0);
         out << ' ' << deciseconds(stats.survived) << ' ' << deciseconds(stats.infectedTime)
             << ' ' << stats.infections << ' ' << stats.supplies << ' ' << flags << ' ' << player.damage << ' ' << stats.ammoGrants;
-        out << ' ' << (stats.kind+8*stats.selected) << ' ' << deciseconds(stats.nextSpit) << ' ' << deciseconds(stats.spitAt) << ' ' << deciseconds(stats.bottleAt) << ' ' << stats.screamUsed << ' ' << stats.screamSerial << ' ' << deciseconds(stats.screamAt);
+        out << ' ' << (stats.kind+8*stats.selected) << ' ' << std::lround(stats.nextSpit*1000) << ' ' << std::lround(stats.spitAt*1000) << ' ' << deciseconds(stats.bottleAt) << ' ' << stats.screamUsed << ' ' << stats.screamSerial << ' ' << deciseconds(stats.screamAt);
+        out << ' ' << stats.spitRequest << ' ' << stats.spitResult << ' ' << stats.spitHitSerial;
         out << ' ' << stats.teleportUsed << ' ' << stats.teleportSerial << ' ' << stats.teleportRequest << ' ' << stats.teleportResult;
         if(stats.teleportSerial>0) {
             out << ' ' << stats.teleportLife << ' ' << stats.teleportTarget << ' ' << deciseconds(stats.teleportAt) << ' ' << std::lround(stats.teleportYaw*1000);
@@ -476,8 +478,10 @@ void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
             out << ' ' << deciseconds(stats.deviceUntil) << ' ' << std::lround(stats.devicePos.x*10)
                 << ' ' << std::lround(stats.devicePos.y*10) << ' ' << std::lround(stats.devicePos.z*10);
     }
-    out << ' ' << state.spit.size();
-    for(const auto& p:state.spit)out<<' '<<p.id<<' '<<p.owner<<' '<<p.life<<' '<<deciseconds(p.born)<<' '<<deciseconds(p.impact)
+    int spitSerial=state.spitSerial;for(const auto& shot:state.spit)spitSerial=std::max(spitSerial,shot.id);
+    out << ' ' << spitSerial << ' ' << state.spit.size();
+    for(const auto& p:state.spit)out<<' '<<p.id<<' '<<p.owner<<' '<<p.life<<' '<<p.request<<' '<<int(p.released)
+        <<' '<<std::lround(p.born*1000)<<' '<<std::lround(p.impact*1000)<<' '<<std::lround(std::max(p.simulated,p.released?p.born:0.f)*1000)
         <<' '<<std::lround(p.pos.x*100)<<' '<<std::lround(p.pos.y*100)<<' '<<std::lround(p.pos.z*100)
         <<' '<<std::lround(p.velocity.x*100)<<' '<<std::lround(p.velocity.y*100)<<' '<<std::lround(p.velocity.z*100);
 }
@@ -486,12 +490,16 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
     auto& state = snapshot.infection;
     state.spit.clear();state.spitSerial=0;
     std::string tag;
-    int version, elapsed, eventUntil, revealUntil, x, z, firstConversion, lastSurvivorAt, nextReveal, breakerUntil, breakerReady;
+    int version, elapsed, eventUntil, revealUntil, x, z, firstConversion, lastSurvivorAt, nextReveal, breakerUntil, breakerReady, clockMs;
     if (!(in >> tag >> version >> state.phase >> state.first >> state.last >> state.playersAtStart
              >> state.conversion >> state.convertedId >> state.event >> state.eventSerial >> state.supplySite
              >> elapsed >> eventUntil >> revealUntil >> x >> z >> firstConversion >> lastSurvivorAt
              >> nextReveal >> state.breakerSite >> breakerUntil >> breakerReady
-             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset) || tag != "IF" || version != 16) return false;
+             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset >> clockMs) || tag != "IF" || version != 17) return false;
+    // A 200ms input buffer and 220ms release need the same precise clock as
+    // their timestamps; the general PvP envelope is rounded to deciseconds.
+    if(clockMs<0||clockMs>10000000||std::fabs(clockMs*.001f-snapshot.t)>.051f)return false;
+    snapshot.t=clockMs*.001f;
     const auto validId = [](int id) { return id == -1 || (id > 0 && id <= 1000000); };
     if (snapshot.pl.size() > 8 || !snapshot.pts.empty() || snapshot.winnerPlayer != -1 ||
         state.phase < INFECTION_WAITING || state.phase > INFECTION_FINISHED ||
@@ -533,10 +541,13 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
             stats.infections < 0 || stats.infections > 100000 || stats.supplies < 0 || stats.supplies > 100 ||
             player.damage < 0 || player.damage > 1000000 || stats.ammoGrants < 0 || stats.ammoGrants > 100000 ||
             forms < 0 || (forms&7) >= INFECTION_CLASS_COUNT || (forms>>3) >= INFECTION_CLASS_COUNT ||
-            nextSpit < 0 || nextSpit > 100000 || spitAt < -100 || spitAt > 100000 ||
+            nextSpit < 0 || nextSpit > 10000000 || spitAt < -10000 || spitAt > 10000000 ||
             bottle < 0 || bottle/10.f > snapshot.t+1) return false;
         stats.screamAt=screamAt*.1f;
-        stats.kind=forms&7;stats.selected=forms>>3;stats.nextSpit=nextSpit*.1f;stats.spitAt=spitAt*.1f;
+        stats.kind=forms&7;stats.selected=forms>>3;stats.nextSpit=nextSpit*.001f;stats.spitAt=spitAt*.001f;
+        if(!(in>>stats.spitRequest>>stats.spitResult>>stats.spitHitSerial)||stats.spitRequest<0||stats.spitRequest>10000000||
+           stats.spitResult<IP_READY||stats.spitResult>IP_UNAVAILABLE||stats.spitHitSerial<0||stats.spitHitSerial>10000000||
+           (stats.spitRequest==0)!=(stats.spitResult==IP_READY))return false;
         if(!(in>>stats.teleportUsed>>stats.teleportSerial)||stats.teleportUsed<0||stats.teleportUsed>INFECTION_TELEPORT_CHARGES||stats.teleportSerial<0||stats.teleportSerial>100000||(stats.teleportUsed&&!stats.teleportSerial))return false;
         if(!(in>>stats.teleportRequest>>stats.teleportResult)||stats.teleportRequest<0||stats.teleportRequest>1000000||
            stats.teleportResult<IT_READY||stats.teleportResult>IT_SUCCESS||
@@ -639,13 +650,16 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
         if(stats.redeploy&&(player.alive||player.team!=INFECTION_INFECTED||player.respawn<0))return false;
         player.connected = (flags & 4) != 0;
     }
-    int count=0;if(!(in>>count)||count<0||count>8)return false;
+    int count=0;if(!(in>>state.spitSerial>>count)||state.spitSerial<0||state.spitSerial>10000000||count<0||count>8)return false;
     for(int i=0;i<count;i++){
-        InfectionSpit p;int born,impact,x,y,z,vx,vy,vz;
-        if(!(in>>p.id>>p.owner>>p.life>>born>>impact>>x>>y>>z>>vx>>vy>>vz)||p.id<1||p.owner<1||p.life<1||born<0||born>100000||impact< -10||impact>100000||
+        InfectionSpit p;int born,impact,sampled,released,x,y,z,vx,vy,vz;
+        if(!(in>>p.id>>p.owner>>p.life>>p.request>>released>>born>>impact>>sampled>>x>>y>>z>>vx>>vy>>vz)||
+           p.id<1||p.id>state.spitSerial||p.owner<1||p.owner>1000000||p.life<1||p.request<0||p.request>10000000||released<0||released>1||
+           born<0||born>10000000||impact< -1000||impact>10000000||sampled<0||sampled>10000000||(!released&&(impact!=-1000||vx||vy||vz))||
            std::abs(x)>200000||std::abs(y)>200000||std::abs(z)>200000||std::abs(vx)>4000||std::abs(vy)>4000||std::abs(vz)>4000)return false;
         for(const auto& old:state.spit)if(old.id==p.id)return false;
-        p.born=born*.1f;p.impact=impact*.1f;p.pos={x*.01f,y*.01f,z*.01f};p.velocity={vx*.01f,vy*.01f,vz*.01f};state.spit.push_back(p);state.spitSerial=std::max(state.spitSerial,p.id);
+        p.released=released!=0;p.born=born*.001f;p.impact=impact*.001f;p.simulated=sampled*.001f;
+        p.pos={x*.01f,y*.01f,z*.01f};p.velocity={vx*.01f,vy*.01f,vz*.01f};state.spit.push_back(p);
     }
     return true;
 }

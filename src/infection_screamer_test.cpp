@@ -14,7 +14,7 @@ int runInfectionScreamerTests(Game&) {
     if(!g.net.host(0,false,map->id,"SCREAM_TEST"))return 1;
     for(int id=2;id<=4;++id){NetPlayer p;p.id=id;p.name="PEER";p.lastHeard=netSnapshotAge(0);g.net.players().push_back(p);}
     g.pvpStart(PVP_INFECTION);g.pvpm.infectionStarters={1,3,4};g.pvpUpdate(10);
-    g.clearGameplayInput();g.player.pos={};g.player.yaw=g.player.pitch=0;g.colliders.clear();g.buildCollisionGrid();
+    g.clearGameplayInput();g.player.pos={};g.player.yaw=g.player.pitch=0;g.colliders.clear();g.ballisticWorld.clear();g.buildCollisionGrid();
     for(auto& p:g.pvpm.pl){p.protectUntil=0;p.pos={float(p.id*4),0,0};}
     auto* owner=g.pvpm.find(2);owner->infection.kind=owner->infection.selected=INFECTION_SCREAMER;
     const int epoch=g.pvpm.epoch,life=owner->life;
@@ -57,6 +57,7 @@ int runInfectionScreamerTests(Game&) {
     g.infectionClassUpdate(.05f);
     check("poison waits for the release portion of the animation",!g.pvpm.infection.spit.empty() && length(g.pvpm.infection.spit[0].pos-before)<.001f);
     g.pvpm.t+=INFECTION_SPIT_WINDUP;g.infectionClassUpdate(.05f);
+    g.pvpm.t+=.05f;g.infectionClassUpdate(.05f);
     check("poison moves after wind-up",!g.pvpm.infection.spit.empty() && length(g.pvpm.infection.spit[0].pos-before)>.1f);
     local->infection.kind=local->infection.selected=INFECTION_SCREAMER;local->infection.screamUsed=0;
     g.pressed[g_set.key[ACT_GRENADE]]=true;g.infectionFieldInput();g.clearGameplayInput();
