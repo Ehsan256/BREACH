@@ -3,7 +3,9 @@ param(
     [int[]]$Maps=@(3,25,26,31),
     [ValidateSet('survivor','infected','attack','nightvision','flares','picker','scream','poison','flight','teleport','recharge','knightmare','grapple','knightmare-far','knightmare-back','knightmare-side','harpy','teleporter-face','teleporter-side','teleporter-back','knightmare-50','knightmare-55','knightmare-50-back','harpy-face','harpy-side','harpy-back','knightmare-face','proportions')][string]$View='infected',
     [ValidateRange(0,3)][int]$Quality=1,
-    [ValidateRange(1,240)][int]$Frames=90
+    [ValidateRange(1,240)][int]$Frames=90,
+    [ValidateSet('','idle','walk','run','attack','death')][string]$Pose='',
+    [ValidateRange(0,1)][float]$Phase=.25
 )
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Build).Path
@@ -18,8 +20,10 @@ $results=@()
 try {
     foreach($map in $Maps){
         $name="infection-$map-$View";if($Quality -ne 1){$name+="-q$Quality"}
+        if($Pose){$name+="-$Pose-"+$Phase.ToString('0.00',[Globalization.CultureInfo]::InvariantCulture)}
         $arguments="--demo --static --noai --map $map --mode 2 --quality $Quality --scale 1 --noscale --frames $Frames --shot $name.bmp --mute"
         $environment="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_INFECTION_FORMS=$View"
+        if($Pose){$environment+=";MW4_INFECTED_POSE=$Pose;MW4_INFECTED_PHASE="+$Phase.ToString([Globalization.CultureInfo]::InvariantCulture)}
         $code=[BreachGraphicsCapture]::Run($desktopName,(Join-Path $root 'Breach.exe'),$arguments,$root,$environment,180000)
         $log=Join-Path $directory "$name.log"
         Copy-Item -LiteralPath (Join-Path $root 'mw4.log') -Destination $log -Force
@@ -32,4 +36,5 @@ try {
         Write-Output $png
     }
 }finally{[BreachGraphicsCapture]::Close($desktop);$lock.Dispose()}
-$results | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $directory "manifest-$View.json")
+$manifest=if($Pose){"manifest-$View-$Pose-"+$Phase.ToString('0.00',[Globalization.CultureInfo]::InvariantCulture)+'.json'}else{"manifest-$View.json"}
+$results | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $directory $manifest)

@@ -55,37 +55,40 @@ ragged gown attached to the pelvis, narrower torso. Original texture atlas
 and eleven rig-baked animation clips retained. Rebuild with
 tools/make-screamer-model.py. No endorsement by the original author implied.
 
-Infection Knightmare variant: knightmare.bwm and textures/knightmare_albedo.png.
-Derived from Thin Zombie by Rosswet Mobile, CC BY 3.0, source above.
-Modifications: fitted black hood, animated double-sided pleated cape, recolored
-source skin and an original cloth atlas extension. The original head is removed
-and replaced by Blender-authored anatomical geometry with a curled grin,
-individual teeth and outward-facing crimson iris/lip surfaces. All eleven source
-animation clips retained. Rebuild with tools/infected_heads/build_heads.py and
-tools/make-knightmare-model.py. No endorsement by the author implied.
+Complete Infection Harpy, Knightmare and Teleporter characters:
+harpy.bwm, knightmare.bwm and teleporter.bwm (see corresponding JSON files).
+These supersede the former Thin Zombie body variants. The three new meshes
+and their animations contain no Thin Zombie body geometry or source clips.
+Thin Zombie attribution above continues to apply to thin, crawler and Screamer.
 
-Infection Harpy and Teleporter variants: harpy.bwm and teleporter.bwm.
-Derived from Thin Zombie by Rosswet Mobile, CC BY 3.0, source above.
-Harpy modifications: ribbed arm membranes, swept cranial quills and shoulder
-growths, plus a replacement gaunt anatomical head with pointed ears and fangs.
-Teleporter modifications: proportional anatomical replacement head and curved
-neck, plus hooked shoulder growths. Both remove the original head triangles
-and retain all eleven source animation clips. Rebuild with
-tools/infected_heads/build_heads.py and tools/make-infected-variants.py.
-No endorsement implied.
-textures/teleporter_face.png is a new original facial reference/texture,
-documented in teleporter-face-source.json; it is not from the Thin Zombie pack.
+Body anatomy, rig and skin weights: MakeHuman Community, CC0 1.0 Universal.
+Source: https://github.com/makehumancommunity/makehuman
+Pinned revision: a8bc2d54ff0ac92e78ff71431b1023eda42bf482
+Weight authors: Data Collection AB, Joel Palmius, Jonas Hauquier (2021).
+Full terms: licenses/CC0-1.0.txt; assets/operators/MAKEHUMAN_CC0.txt.
+Exact source URLs and SHA-256 hashes: tools/infected_bodies/source/provenance.json.
+Modifications: anatomical remapping to seventeen bones, game topology,
+per-character proportions, continuous skinned body meshes, fitted head/neck
+joins, talons/quills, Knightmare hood and split mantle, body UV mapping and
+eleven original movement/attack/death animations per character.
+Editable source: tools/infected_bodies/infected_bodies.blend.
+Rebuild: tools/infected_bodies/rebuild.py (Blender required for authoring only).
 
-Replacement head anatomy for Harpy, Knightmare and Teleporter:
+Retained replacement head anatomy for Harpy, Knightmare and Teleporter:
 Derived from the existing MakeHuman CC0 anatomical operator meshes
 assets/operators/models/farah_head.obj and soap_head.obj.
-License: Creative Commons CC0 1.0 Universal.
-Full terms: assets/operators/MAKEHUMAN_CC0.txt (from the repository root).
 Modifications: anatomical sculpt offsets, facial UV projection, subdivision,
-decimation, individual teeth, fitted necks and animation attachment.
-Editable source: tools/infected_heads/infected_heads.blend.
-Original Knightmare and Harpy facial references/textures:
-textures/knightmare_face.png and textures/harpy_face.png.
-Prompts and provenance: infected-head-references.json.
-These new images are not artwork from the Thin Zombie asset pack. Original
-body/animation attribution and CC BY 3.0 conditions remain applicable.
+decimation, individual teeth and proportional skulls. The former long neck
+bridges are trimmed when attached to the new body necks. Knightmare retains
+separate outward-facing crimson iris and curled lip surfaces.
+Editable head source: tools/infected_heads/infected_heads.blend.
+
+Original full-body reference textures:
+textures/harpy_body.png, knightmare_body.png and teleporter_body.png.
+Exact generation prompts, methods and unmodified-image hashes:
+tools/infected_bodies/references.json.
+Original retained facial reference textures:
+textures/harpy_face.png, knightmare_face.png and teleporter_face.png.
+Prompts/provenance: infected-head-references.json and teleporter-face-source.json.
+These images are original material references and UV textures, not artwork
+from the Thin Zombie pack and not automatically reconstructed 3D meshes.
