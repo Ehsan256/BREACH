@@ -654,7 +654,7 @@ void Game::updatePlayer(float dt) {
     const bool crouchDown=slideOwnsAlias?keys[crouchKey]:actDown(ACT_CROUCH);
     const bool crouchPressed=slideOwnsAlias?pressed[crouchKey]:actPressed(ACT_CROUCH);
     bool wantCrouch=inputToggled(g_set.crouchToggle,crouchLatch,crouchDown,crouchPressed);
-    if(player.slideT>0)wantCrouch=true;
+    if(player.slideT>0||infectionGrappleTucked(pvpLocalId()))wantCrouch=true;
     if (!wantCrouch && player.crouched) {
         // only stand up when there is headroom for the standing hull
         float ceil = ceilingHeightAt(player.pos.x, player.pos.z, PR, player.pos.y + 0.05f);
@@ -2707,6 +2707,8 @@ void Game::killPlayer() {
     player.health = 0;
     player.rootT = 0.0f;
     player.rootImmuneT = 0.0f;
+    const auto* redeploy=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
+    if(redeploy&&redeploy->infection.redeploy){enterDeadState();return;}
     netDeaths++;
     progDeath();
     hudFxPlayerDied(trav.takeCause());     // kill feed line + streak reset ("FELL" from a kill volume, else empty)

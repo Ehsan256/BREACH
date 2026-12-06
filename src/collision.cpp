@@ -173,7 +173,7 @@ bool Game::rayWorldBrute(const Vec3& ro, const Vec3& rd, float maxT, float& tHit
     if(dust2Active())return dust2Ray(ro,rd,maxT,tHit,normal);
     float best = maxT;
     bool hit = false;
-    if(mapIndex==christmasMapId()&&christmasMountainRay(ro,rd,best,best,normal))hit=true;
+    if(christmasSnowMap(mapIndex)&&christmasMountainRay(ro,rd,best,best,normal))hit=true;
     for (auto& b : colliders) {
         float t0, t1;
         if (!(b.flags & CF_NO_BULLET) && rayAABB(ro, rd, b, t0, t1)) {
@@ -210,7 +210,7 @@ bool Game::rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit,
     const CollisionGrid& g = colGrid;
     float best = maxT;
     bool hit = false;
-    if(mapIndex==christmasMapId()&&christmasMountainRay(ro,rd,best,best,normal)){
+    if(christmasSnowMap(mapIndex)&&christmasMountainRay(ro,rd,best,best,normal)){
         hit=true;if(anyHit){tHit=best;return true;}
     }
     // An invalidated grid may describe an older collider array. The fallback
@@ -329,7 +329,7 @@ bool Game::rayBallistic(const Vec3& ro,const Vec3& rd,float maxT,float& tHit,Vec
             hit=true;
         }
     }
-    if(mapIndex==christmasMapId()&&christmasMountainRay(ro,rd,nearest,nearest,normal))hit=true;
+    if(christmasSnowMap(mapIndex)&&christmasMountainRay(ro,rd,nearest,nearest,normal))hit=true;
     float groundT;Vec3 groundNormal;
     if(terrainRayForMap(mapIndex,ro,rd,nearest,groundT,groundNormal)&&groundT<nearest){nearest=groundT;normal=groundNormal;hit=true;}
     float partDistance=nearest;int part=structureRay(ro,rd,nearest,partDistance);
@@ -575,7 +575,7 @@ void Game::moveCircle(Vec3& pos, float radius, const Vec3& deltaIn, float height
         float d = axis == 0 ? delta.x : delta.z;
         float oldCoord = coord;
         coord += d;
-        if(mapIndex==christmasMapId()&&christmasMountainBlocked(pos.x,pos.z,pos.y,radius,stepH)){coord=oldCoord;continue;}
+        if(christmasSnowMap(mapIndex)&&christmasMountainBlocked(pos.x,pos.z,pos.y,radius,stepH)){coord=oldCoord;continue;}
         if(terrainWalkBlocked(mapIndex,pos.x,pos.z,pos.y,radius,stepH)){coord=oldCoord;continue;}
         for (int k = 0; k < n; k++) {
             int id = ids[k];
@@ -630,7 +630,7 @@ float Game::groundHeightAt(float x, float z, float radius, float currentY, float
     float limit = currentY + stepH;
     float best = trav.waters.empty() ? 0.0f : trav.sunkenFloorAt(x, z);   // ground plane (sunk to the sea bed under deep water volumes)
     if(terrainEnabledForMap(mapIndex))best=terrainSupportHeight(mapIndex,x,z,radius);
-    if(mapIndex==christmasMapId())best=std::max(best,christmasMountainSupport(x,z,radius));
+    if(christmasSnowMap(mapIndex))best=std::max(best,christmasMountainSupport(x,z,radius));
     int ids[GATHER_CAP];
     int n = gatherItems(colGrid, x - radius, x + radius, z - radius, z + radius, ids, GATHER_CAP);
     const int nb = colGrid.nBoxes;
@@ -795,7 +795,7 @@ int Game::stepSoundAt(const Vec3& feet) const {
 bool Game::circleBlocked(float x, float z, float y, float radius, float height, float stepH) const {
     if(coopBuildBlocked({x,y,z},radius,height,stepH))return true;
     if(dust2Active())return dust2Blocked(x,z,y,height,stepH);
-    if(mapIndex==christmasMapId()&&christmasMountainBlocked(x,z,y,radius,stepH))return true;
+    if(christmasSnowMap(mapIndex)&&christmasMountainBlocked(x,z,y,radius,stepH))return true;
     if(terrainWalkBlocked(mapIndex,x,z,y,radius,stepH))return true;
     int ids[GATHER_CAP];
     int n = gatherItems(colGrid, x - radius, x + radius, z - radius, z + radius, ids, GATHER_CAP);

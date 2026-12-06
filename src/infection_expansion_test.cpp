@@ -9,7 +9,7 @@
 
 int runInfectionExpansionTests(Game& game){
     int passed=0,failed=0;auto check=[&](const char* label,bool ok){(ok?passed:failed)++;logLine("[infection-expansion] %s %s",ok?"PASS":"FAIL",label);};
-    for(const char* key:{"night","foundry","cookie_land","wooden_palace","the_train"}){
+    for(const char* key:{"night","foundry","cookie_land","wooden_palace","the_train","frostlight_infected"}){
         const auto* map=mapDefByKey(key);bool started=false;
         if(map){game.pvpStop();game.net.leave();game.mapIndex=map->id;game.gameMode=MODE_PRACTICE;game.buildLevel();game.resetGame();game.state=ST_PLAY;
             started=game.net.host(0,false,map->id,"MAP_CHECK")&&game.pvpStart(PVP_INFECTION);}
@@ -18,6 +18,11 @@ int runInfectionExpansionTests(Game& game){
         int count=0;const auto* routes=infectionRoutes(map->id,count);int clear=0;
         for(int i=0;i<count;i++)clear+=!game.circleBlocked(routes[i].pickup.x,routes[i].pickup.z,routes[i].pickup.y,.35f,1.8f,0);
         game.infectionPlaceSupplies();check((std::string(key)+" supplies occupy collision-clear map positions").c_str(),count>=4&&clear==count&&game.mapPickups.size()==size_t(count));
+        if(std::string(key)=="frostlight_infected") {
+            bool approaches=true;for(int i=0;i<count;++i)for(const auto& p:routes[i].approach)
+                approaches&=!game.circleBlocked(p.x,p.z,p.y,.36f,1.8f,0)&&std::fabs(game.groundHeightAt(p.x,p.z,.36f,p.y+.05f,.05f)-p.y)<.15f;
+            check("snow supply approaches are grounded and leave room for human movement",approaches);
+        }
         PvpMatch match;match.start(*rules,PVP_INFECTION);bool safe=true;
         for(int id=1;id<=8;id++){match.addPlayer(id,0,"TEST");auto spawn=match.spawnNow(id,{});const auto& p=spawn.spawn.spawn.pos;safe&=spawn.spawn.index>=0&&!game.circleBlocked(p.x,p.z,p.y,.35f,1.8f,0);}
         check((std::string(key)+" eight players receive valid spawn capsules").c_str(),safe);
@@ -25,8 +30,8 @@ int runInfectionExpansionTests(Game& game){
     game.pvpStop();game.net.leave();
     game.state=ST_MENU;game.mu.page=PG_MAPS;game.gameMode=MODE_DEATHMATCH;game.pvpSel=PVP_INFECTION;
     std::vector<MenuRow> rows;game.menuBuildRows(rows);bool offered=true;
-    for(int map:{25,26,31})offered&=std::any_of(rows.begin(),rows.end(),[&](const auto& row){return row.id==RID_MAP0+map;});
-    check("map browser offers all three added Infection arenas",offered);
+    for(int map:{25,26,31,33})offered&=std::any_of(rows.begin(),rows.end(),[&](const auto& row){return row.id==RID_MAP0+map;});
+    check("map browser offers Cookie Land, Palace, Train and separate Snow arena",offered);
     game.mu.page=PG_MULTI;rows.clear();game.menuBuildRows(rows);
     check("multiplayer setup exposes personal infected form selection",std::any_of(rows.begin(),rows.end(),[](const auto& row){return row.id==RID_INFECTION_CLASS&&row.enabled;}));
     const auto* map=mapDefByKey("foundry");if(!map)return 1;
@@ -48,7 +53,7 @@ int runInfectionExpansionTests(Game& game){
     };
     ready();const int life=g.pvpm.find(1)->life;
     check("all three forms have distinct HP, speed and damage",infectionClassDef(0).speed>infectionClassDef(1).speed&&infectionClassDef(1).speed>infectionClassDef(2).speed&&infectionClassDef(2).health==450&&infectionClassDef(2).damage==700);
-    check("class preference cannot heal or change a living class",g.infectionChooseClass(1,g.pvpm.epoch,life,2)&&g.pvpm.find(1)->infection.kind==0&&std::fabs(g.pvpm.find(1)->health-250.f*100/150)<.01f);
+    check("changing a living class schedules a free dead-life redeploy",g.infectionChooseClass(1,g.pvpm.epoch,life,2)&&g.pvpm.find(1)->infection.kind==0&&!g.pvpm.find(1)->alive&&g.pvpm.find(1)->infection.redeploy&&g.pvpm.find(1)->health==0&&g.pvpm.find(1)->deaths==0&&g.pvpm.find(1)->infection.respawnsUsed==0);
     check("stale life and unknown class selections are rejected",!g.infectionChooseClass(1,g.pvpm.epoch,life-1,1)&&!g.infectionChooseClass(1,g.pvpm.epoch,life,INFECTION_CLASS_COUNT));
     g.pvpm.spawnNow(1,{});check("respawn consumes selected brute with appropriate opening health",g.pvpm.find(1)->infection.kind==2&&g.pvpm.find(1)->health==750);
     ready();auto* owner=g.pvpm.find(1);owner->infection.kind=owner->infection.selected=1;g.infectionPreference=1;
@@ -124,12 +129,13 @@ int runInfectionExpansionNetTests(Game&){
         for(auto& g:peers){auto* p=g->pvpm.find(h.net.myId());lifeSame&=p&&p->alive&&p->team==INFECTION_INFECTED&&p->life==h.pvpm.find(h.net.myId())->life;}
         check("host conversion and respawn converge without a stale team respawn",lifeSame);
         // Exercise the new form using the same live sockets, host damage and respawn path.
+        const int deaths=h.pvpm.find(cid)->deaths,tickets=h.pvpm.infection.ticketsUsed,used=h.pvpm.find(cid)->infection.respawnsUsed,localDeaths=c.netDeaths;
         c.infectionPreference=INFECTION_SCREAMER;advance(.7f);drain(400);
-        check("remote settings select Screamer without changing the living form",h.pvpm.find(cid)->infection.selected==INFECTION_SCREAMER && h.pvpm.find(cid)->infection.kind==INFECTION_SPITTER);
-        check("host can kill the spitter before class-change respawn",h.pvpDamage(-1,cid,2000,false,h.pvpm.find(cid)->pos));
+        check("remote settings retire the old class and schedule a free redeploy",h.pvpm.find(cid)->infection.selected==INFECTION_SCREAMER && !h.pvpm.find(cid)->alive && h.pvpm.find(cid)->infection.redeploy);
+        check("class change consumes no scoreboard death, local death or respawn ticket",h.pvpm.find(cid)->deaths==deaths&&c.netDeaths==localDeaths&&h.pvpm.infection.ticketsUsed==tickets&&h.pvpm.find(cid)->infection.respawnsUsed==used);
         advance(5.5f);drain(400);
         bool screamSpawn=true;for(auto& g:peers){const auto* p=g->pvpm.find(cid);screamSpawn&=p && p->alive && p->infection.kind==INFECTION_SCREAMER && p->infection.screamUsed==0;}
-        check("real respawn applies Screamer and grants one scream on every peer",screamSpawn);
+        check("real respawn applies Screamer and refills three screams on every peer",screamSpawn);
         for(auto& g:peers)g->net.setTestImpairment(.12f,.15f,991+g->net.myId());
         const int screamLife=h.pvpm.find(cid)->life;
         c.clearGameplayInput();c.pressed[g_set.key[ACT_GRENADE]]=true;c.infectionFieldInput();c.clearGameplayInput();
@@ -160,7 +166,7 @@ int runInfectionExpansionNetTests(Game&){
         for(auto& g:peers){g->net.evPvp.clear();g->net.setTestImpairment(0,0);}
         h.pvpStop();h.pvpStart(PVP_INFECTION);drain(600);bool reset=true;for(auto& g:peers)reset&=g->pvpm.epoch==h.pvpm.epoch&&g->pvpm.infection.spit.empty()&&g->pvpm.infection.phase!=INFECTION_ACTIVE;
         check("rematch starts a fresh epoch without lingering poison",reset);
-        for(const char* key:{"cookie_land","wooden_palace","the_train"}){
+        for(const char* key:{"cookie_land","wooden_palace","the_train","frostlight_infected"}){
             const auto* arena=mapDefByKey(key);const int before=h.pvpm.epoch;const bool launch=arena&&h.pvpLaunchRematch(arena->id,PVP_INFECTION,{});
             drain(700);advance(13);bool consistent=launch&&h.net.peerCount()==4;
             for(auto& g:peers)consistent&=g->mapIndex==arena->id&&g->pvpm.epoch==h.pvpm.epoch&&g->pvpm.epoch>before&&g->pvpm.infection.phase==INFECTION_ACTIVE&&g->pvpm.infection.first==h.pvpm.infection.first&&g->state==ST_PLAY;

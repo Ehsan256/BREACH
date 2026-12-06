@@ -4,7 +4,7 @@ param(
     [ValidateSet('survivor','infected','attack','nightvision','flares','picker','scream','poison','flight','teleport','recharge','knightmare','grapple','grapple-human','knightmare-far','knightmare-back','knightmare-side','harpy','teleporter-face','teleporter-side','teleporter-back','knightmare-50','knightmare-55','knightmare-50-back','harpy-face','harpy-side','harpy-back','knightmare-face','proportions')][string]$View='infected',
     [ValidateRange(0,3)][int]$Quality=1,
     [ValidateRange(1,240)][int]$Frames=90,
-    [ValidateSet('','idle','walk','run','attack','death')][string]$Pose='',
+    [ValidateSet('','idle','walk','run','attack','death','vault')][string]$Pose='',
     [ValidateRange(0,1)][float]$Phase=.25
 )
 $ErrorActionPreference='Stop'

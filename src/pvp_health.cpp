@@ -144,6 +144,7 @@ void Game::pvpSyncVitals(int id,bool feedback,const Vec3& source,float impact,bo
         const Vec3 origin=recent?p->impactSource:source;
         out<<"PH "<<pvpm.epoch<<' '<<id<<' '<<p->life<<' '<<p->vitalSeq<<' '<<p->health<<' '<<p->armor<<' '<<origin.x<<' '<<origin.z
            <<' '<<(recent?p->impactDamage:0.f)<<' '<<(recent&&p->impactHead?1:0)<<' '<<(recent?p->impactSeq:0);
+        if(infectionOn())out<<' '<<int(p->infection.redeploy);
         net.sendPvp(out.str(),reliable);
     }
 }
@@ -161,22 +162,28 @@ bool Game::pvpReadVitals(const char* line) {
     }
     std::istringstream in(line);std::string tag,extra;int epoch,id,life,seq;float health,armor,x,z;
     if(!(in>>tag>>epoch>>id>>life>>seq>>health>>armor>>x>>z)||tag!="PH")return false;
-    float impact=0;int head=0,impactSeq=0;
+    float impact=0;int head=0,impactSeq=0,redeploy=0;
     in>>std::ws;
     if(!in.eof()) {
         if(!(in>>impact>>head)||!std::isfinite(impact)||impact<0||impact>50000||(head!=0&&head!=1))return false;
         impactSeq=impact>0?seq:0;in>>std::ws;
-        if(!in.eof()&&(!(in>>impactSeq)||in>>extra))return false;
+        if(!in.eof()) {
+            if(!(in>>impactSeq))return false;
+            in>>std::ws;
+            if(!in.eof()&&(!infectionOn()||!(in>>redeploy)||redeploy<0||redeploy>1||in>>extra))return false;
+        }
         if(impactSeq<0||impactSeq>seq||(impact>0&&impactSeq<=0)||(impact==0&&impactSeq!=0))return false;
     }
     if(epoch!=pvpm.epoch||id<=0||life<1||life>10000000||seq<1||seq>10000000||!std::isfinite(health)||!std::isfinite(armor)||health<0||health>(juggernautOn()?PVP_JUGGERNAUT_MAX_HEALTH:pvpMaxHealth(id))||armor<0||armor>(juggernautOn()?PVP_JUGGERNAUT_ARMOR:pvpMaxArmor(id))||!finiteSource({x,0,z}))return false;
     PvpPlayer* p=pvpm.find(id);
     if(!p||life!=p->life||seq<=p->vitalSeq||(id==pvpLocalId()&&life!=pvpAppliedLife))return false;
     if(!p->alive&&health>0)return false; // a spawn grant, never same-life health, revives
+    if(redeploy&&(health>0||p->team!=INFECTION_INFECTED||impact>0))return false;
     if(impact>0&&(p->impactLife!=life||impactSeq>p->impactSeq)) {
         combatPeerImpact(id,{x,p->pos.y+1.2f,z},impact,head!=0,health<=0);
         p->impactSeq=impactSeq;p->impactLife=life;
     }
+    if(infectionOn())p->infection.redeploy=redeploy!=0;
     p->vitalSeq=seq;p->health=health;p->armor=armor;
     if(health<=0)p->alive=false;
     if(auto* peer=net.findById(id)){peer->health=health;peer->alive=p->alive&&health>0;}

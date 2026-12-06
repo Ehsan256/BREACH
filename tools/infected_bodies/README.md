@@ -2,7 +2,7 @@
 
 The three bodies use continuous MakeHuman CC0 anatomy and skin weights,
 remapped to 17 game bones in Blender. Each has a separately authored posture,
-costume and eleven animation clips. Their previous sculpted faces are retained;
+costume and eleven animation clips (twelve for Knightmare, including window vault). Their previous sculpted faces are retained;
 the obsolete long neck bridges are removed, and the new body neck overlaps the
 lower jaw. No Thin Zombie geometry or clips are used by these three characters.
 Other Extraction enemies and Screamer keep their existing assets.
@@ -10,7 +10,7 @@ Other Extraction enemies and Screamer keep their existing assets.
 - Harpy: low quadrupedal crawl, alternating diagonal supports, climbing claws,
   forearm quills and a compact airborne pose.
 - Knightmare: uneven shoulder carriage, dragging asymmetric steps, fitted hood
-  and a split, moving mantle. Existing red eyes/grin retain the 50 m cutoff.
+  and a split, moving mantle. Its vault bends the spine and folds the limbs through real windows. Existing red eyes/grin retain the 50 m cutoff.
 - Teleporter: tucked clawed forelimbs, shoulder quills and quick high-knee steps.
 
 `infected_bodies.blend` contains editable weighted meshes, armatures, actions and
