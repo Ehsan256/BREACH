@@ -1,0 +1,41 @@
+{
+  "method": "Built-in image generation",
+  "use": "Original front/back texture references for Blender-authored anatomy; images are not automatic 3D reconstruction.",
+  "prompts": {
+    "harpy": "Use case: stylized-concept. Production reference and texture projection sheet for an original realistic 3D horror game creature, not a cartoon. The attached image is a HEAD IDENTITY AND SKIN MATERIAL reference only: preserve that head identity and match the entire body's skin to it. Create one wide sheet containing exactly TWO full-length orthographic views, FRONT on left and BACK on right, same scale, neutral relaxed A pose, hands spread from thighs, all fingers and toes visible, feet on same baseline. No perspective, no labels, no text, no inset images. Even neutral diffuse lighting, matte surface, sharp pores/scars/fabric detail, no cast shadows, uniform dark grey background. Full bodies from scalp to soles with small margins. The model will be actually sculpted and rigged in Blender; front/back images must describe consistent anatomy. No sexual anatomy, no nudity: cover chest/pelvis with integrated creature plating or ragged material.\nHARPY: a feral lean quadrupedal humanoid adapted to crawling on both elongated clawed hands and bent rear legs, but shown standing in a relaxed A pose for modeling. Pale cold grey-violet skin continuous from the supplied head to the body, sinewy shoulder blades, powerful narrow rib cage, elongated forearms, very lean waist, long clawed fingers, sinewy haunches, dark keratin talons. Small ribbed membranes along the outer forearms, bony dorsal ridges, no giant wings, no gown, no cape. Chest and pelvis covered by fitted dull grey organic keratin plates. Anatomy credible from every side, no geometric ball joints, no oversized head.",
+    "knightmare": "Use case: stylized-concept. Production reference and texture projection sheet for an original realistic 3D horror game creature, not a cartoon. The attached image is a HEAD IDENTITY AND SKIN MATERIAL reference only: preserve that head identity and match the entire body's skin to it. Create one wide sheet containing exactly TWO full-length orthographic views, FRONT on left and BACK on right, same scale, neutral relaxed A pose, hands spread from thighs, all fingers and toes visible, feet on same baseline. No perspective, no labels, no text, no inset images. Even neutral diffuse lighting, matte surface, sharp pores/scars/fabric detail, no cast shadows, uniform dark grey background. Full bodies from scalp to soles with small margins. The model will be actually sculpted and rigged in Blender; front/back images must describe consistent anatomy. No sexual anatomy, no nudity: cover chest/pelvis with integrated creature plating or ragged material.\nKNIGHTMARE: very tall thin asymmetrical shadow humanoid. Match the supplied charcoal-black scarred skin and sinister red-eyed grinning head. A fitted black hood is part of a ragged black cowl over the shoulders, a long split trailing mantle frames the thin body while leaving both elongated arms and articulated legs clearly visible. One shoulder held slightly higher, one forearm unusually long, lean angular ribs under layered matte black distressed fabric, black clawed fingers and bare sinewy dark feet. The face eyes and thin grin are the ONLY subtle red glow. The whole body reads as black shadow with restrained charcoal details, no pale naked torso, no armor suit, no shiny plastic, no oversized head.",
+    "teleporter": "Use case: stylized-concept. Production reference and texture projection sheet for an original realistic 3D horror game creature, not a cartoon. The attached image is a HEAD IDENTITY AND SKIN MATERIAL reference only: preserve that head identity and match the entire body's skin to it. Create one wide sheet containing exactly TWO full-length orthographic views, FRONT on left and BACK on right, same scale, neutral relaxed A pose, hands spread from thighs, all fingers and toes visible, feet on same baseline. No perspective, no labels, no text, no inset images. Even neutral diffuse lighting, matte surface, sharp pores/scars/fabric detail, no cast shadows, uniform dark grey background. Full bodies from scalp to soles with small margins. The model will be actually sculpted and rigged in Blender; front/back images must describe consistent anatomy. No sexual anatomy, no nudity: cover chest/pelvis with integrated creature plating or ragged material.\nTELEPORTER: fast avian-like predatory humanoid retaining the supplied adult masculine gaunt head. Ash-ivory skin with dusky violet veins continuous with the face, narrow forward-inclined rib cage, visible sinewy pectorals and shoulder blades, thin long lower legs with defined hocks, taloned feet, lean long clawed hands held like a bird's forelimbs, close-fitting dusty plum-black wraps across the upper chest, hips and forearms, small layered quill ridges on shoulder and spine. No cape, no giant spikes, no big wings, no gore. Compact agile anatomical build, normal human-sized skull, ominous stillness suggesting sudden darting motion."
+  },
+  "files": [
+    {
+      "file": "assets/extraction/creatures/textures/harpy_body.png",
+      "sha256": "175791bb1d256961ae5f0444e46f279b920cf89a42023be12359a60b25bd676a",
+      "head_reference": "assets/extraction/creatures/textures/harpy_face.png",
+      "size": [
+        1536,
+        1024
+      ],
+      "modifications": "None; original generated PNG bytes retained."
+    },
+    {
+      "file": "assets/extraction/creatures/textures/knightmare_body.png",
+      "sha256": "d0a52f67b52b9162fcac0eb64671e01796cb27b38a0466e5fe1b25a88d4ca5aa",
+      "head_reference": "assets/extraction/creatures/textures/knightmare_face.png",
+      "size": [
+        1536,
+        1024
+      ],
+      "modifications": "None; original generated PNG bytes retained."
+    },
+    {
+      "file": "assets/extraction/creatures/textures/teleporter_body.png",
+      "sha256": "4805e1b89ea19c36a473f28fca8dc240b9b9f825563910c1682349a92adae9d9",
+      "head_reference": "assets/extraction/creatures/textures/teleporter_face.png",
+      "size": [
+        1536,
+        1024
+      ],
+      "modifications": "None; original generated PNG bytes retained."
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 #include "game.h"
 #include "melee_contact.h"
+#include "infection_shape.h"
 
 bool Game::meleePlayerContact(int shooter,int victim,float yaw,float pitch,bool checkArc) {
     const auto* sp=net.findById(shooter);const auto* tp=net.findById(victim);
@@ -7,8 +8,8 @@ bool Game::meleePlayerContact(int shooter,int victim,float yaw,float pitch,bool 
     if((!sp&&!sm)||(!tp&&!tm))return false;
     const Vec3 origin=shooter==pvpLocalId()?player.pos:sp?Vec3(sp->x,sp->y,sp->z):sm->pos;
     const Vec3 target=victim==pvpLocalId()?player.pos:tp?Vec3(tp->x,tp->y,tp->z):tm->pos;
-    const float eyeHeight=sp&&(sp->presentation.flags&WP_CROUCH)?1.05f:1.65f;
-    const float height=gunshipOperator(victim)?1.1f:tp&&(tp->presentation.flags&WP_CROUCH)?1.25f:1.8f;
+    const float eyeHeight=infectionFlying(shooter)?infectionHarpyEye(sp&&(sp->presentation.flags&WP_HARPY_AIR)):sp&&(sp->presentation.flags&WP_CROUCH)?1.05f:1.65f;
+    const float height=infectionFlying(victim)?infectionHarpyHeight(tp&&(tp->presentation.flags&WP_HARPY_AIR)):gunshipOperator(victim)?1.1f:tp&&(tp->presentation.flags&WP_CROUCH)?1.25f:1.8f;
     const Vec3 forward(-std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));
     const float cone=checkArc?std::cos(deg2rad(infectionInfected(shooter)?44.f:55.f)):-1.f;
     auto clear=[&](const Vec3& from,const Vec3& to) {
