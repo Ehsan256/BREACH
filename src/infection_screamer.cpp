@@ -16,8 +16,9 @@ bool Game::infectionScream(int id,int epoch,int life) {
     auto* p=pvpm.find(id);
     if(!p || !net.findById(id) || !p->present || !p->connected || !p->alive || p->life!=life ||
         p->team!=INFECTION_INFECTED || p->infection.kind!=INFECTION_SCREAMER ||
-        p->infection.screamUsed || pvpm.isProtected(id))return false;
-    p->infection.screamUsed=1;++p->infection.screamSerial;p->infection.screamAt=pvpm.t;
+        p->infection.screamUsed>=INFECTION_SCREAM_CHARGES ||
+        (p->infection.screamUsed>0 && pvpm.t<p->infection.screamAt+INFECTION_SCREAM_SECONDS) || pvpm.isProtected(id))return false;
+    ++p->infection.screamUsed;++p->infection.screamSerial;p->infection.screamAt=pvpm.t;
     pvpm.noteFire(id,false,false);
     // Reliable state carries the timestamp and monotonic cue to every peer,
     // including humans. Duplicate/reordered packets cannot replay the scream.

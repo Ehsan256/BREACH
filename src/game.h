@@ -352,7 +352,7 @@ struct Enemy {
     bool screamForm=false; // Infection-only long-haired Siren mesh; same animation rig.
     bool knightmareForm=false,knightmareDistant=false; float knightmareGlow=1;
     bool teleportForm=false;
-    bool flightForm=false; float flightPose=0; // Harpy: blend authored airborne reach, never move its hitbox.
+    bool flightForm=false; float flightPose=0,windowPose=0; // Harpy: blend authored airborne reach, never move its hitbox.
     int creature=-1, exPhase=0; // Extraction-only roster; ordinary modes retain -1
     float exArmor=0, exRecover=0, exRecoverMax=0, exWindup=0;
     Vec3 pos;
@@ -1217,6 +1217,10 @@ private:
     void infectionPreparePortraits();
     GLuint infectionPortraits[INFECTION_CLASS_COUNT]{};
     bool infectionGrappleActive(int id) const;
+    bool infectionGrappleWindow(const Vec3& eye,const Vec3& dir,float range,InfectionGrapple& route) const;
+    bool infectionGrappleWindowClear(const InfectionGrapple&) const;
+    bool infectionGrappleTucked(int id) const;
+    int infectionGrappleWindowPhase=0;
     bool infectionGrappleAnchor(const InfectionGrapple& grapple,Vec3& anchor,bool rendered=false) const;
     bool infectionGrappleAction(int id,int epoch,int life,int yaw,int pitch,bool release=false);
     void infectionGrappleInput(bool release=false);

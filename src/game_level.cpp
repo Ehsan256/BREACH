@@ -90,7 +90,7 @@ void Game::buildLevel() {
     }
     g_buildBallisticHook=std::move(previousHook);
     buildCollisionGrid();
-    if(mapIndex==christmasMapId())nav=NavGrid();else buildNavGrid(); // Christmas uses authored route steering, not a million-cell arena grid.
+    if(christmasSnowMap(mapIndex))nav=NavGrid();else buildNavGrid(); // Snow campaign uses route steering; the standalone arena has human players only.
     ballisticWorld=std::move(pendingBallistics);
     // graphics overhaul (Phase 0): load-time + resource accounting and a spawn marker the capture scripts can read
     QueryPerformanceCounter(&t1);

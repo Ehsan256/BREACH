@@ -9,6 +9,7 @@
 namespace {
 std::vector<ChristmasStructureDef> layout;
 int captureDepth=0,buildingId=0;
+bool staticLayout=false;
 constexpr float tileSpan=1.25f;
 float component(const Vec3& p,int a){return (&p.x)[a];}
 float& component(Vec3& p,int a){return (&p.x)[a];}
@@ -137,7 +138,7 @@ void fitRoofLayers(const std::vector<Grid>& grids){
 const std::vector<ChristmasStructureDef>& christmasStructureLayout(){return layout;}
 void christmasStructureLayoutReset(){layout.clear();buildingId=0;captureDepth=0;}
 ChristmasStructureCapture::ChristmasStructureCapture(LevelKit& k,bool immune,int role,int point):kit(k),kind(role),defense(point){
-    owner=captureDepth++==0&&!immune;if(!owner)return;
+    owner=captureDepth++==0&&!immune&&!staticLayout;if(!owner)return;
     for(int m=0;m<MAT_COUNT;m++){vertices[m]=k.mb[m].vertices.size();indices[m]=k.mb[m].indices.size();}
     colliders=k.col.size();lamps=k.lamps.size();glowVertices=k.glowMb.vertices.size();glowIndices=k.glowMb.indices.size();
 }
@@ -184,3 +185,6 @@ ChristmasStructureCapture::~ChristmasStructureCapture(){
     for(int m=0;m<MAT_COUNT;m++){kit.mb[m].vertices.resize(vertices[m]);kit.mb[m].indices.resize(indices[m]);}
     kit.col.resize(colliders);kit.lamps.resize(lamps);kit.glowMb.vertices.resize(glowVertices);kit.glowMb.indices.resize(glowIndices);
 }
+
+ChristmasStaticLayout::ChristmasStaticLayout(bool enabled):previous(staticLayout){staticLayout=enabled;}
+ChristmasStaticLayout::~ChristmasStaticLayout(){staticLayout=previous;}

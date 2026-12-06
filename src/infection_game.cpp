@@ -444,8 +444,8 @@ void Game::infectionHud() {
                 device.deviceUntil+infectionConfig().howlCooldown-infectionConfig().howlDuration : device.deviceUntil;
             const int cooldown = (int)std::ceil(nextHowl-pvpm.t);
             std::string ability;
-            if(device.kind==INFECTION_SCREAMER)ability=device.screamUsed?"SCREAM SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / SCREAM / REVEAL HUMANS 3s";
-            else if(device.kind==INFECTION_KNIGHTMARE)ability=infectionGrappleActive(local->id)?"GRAPPLE / WASD STEER / G OR SPACE RELEASE":pvpm.t<device.grapple.ready?"GRAPPLE RECHARGING / "+std::to_string(int(std::ceil(device.grapple.ready-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / GRAPPLE HUMAN OR OBJECT / 48m";
+            if(device.kind==INFECTION_SCREAMER)ability=device.screamUsed>=INFECTION_SCREAM_CHARGES?"SCREAMS SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / SCREAM / "+std::to_string(INFECTION_SCREAM_CHARGES-device.screamUsed)+" LEFT / REVEAL 3s";
+            else if(device.kind==INFECTION_KNIGHTMARE)ability=infectionGrappleActive(local->id)?"GRAPPLE / G RE-TARGET / SPACE RELEASE":pvpm.t<device.grapple.ready?"GRAPPLE RECHARGING / "+std::to_string(int(std::ceil(device.grapple.ready-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / GRAPPLE HUMAN OR OBJECT / 96m";
             else if(device.kind==INFECTION_TELEPORTER)ability=device.teleportUsed>=INFECTION_TELEPORT_CHARGES?"TELEPORTS SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / TELEPORT 6.5m / "+std::to_string(INFECTION_TELEPORT_CHARGES-device.teleportUsed)+" LEFT";
             else if(device.kind==INFECTION_HARPY)ability=keyName(g_set.key[ACT_JUMP])+" / SKY LEAP / NO FALL DAMAGE / LMB CLAW 45";
             else if(device.kind==INFECTION_SPITTER)ability=pvpm.t<device.nextSpit?"POISON READY IN "+std::to_string(int(std::ceil(device.nextSpit-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / THROW POISON";
@@ -455,7 +455,7 @@ void Game::infectionHud() {
         if (!infected && local->alive && flashOn && infectionFlashlight.outage > 0)
             action = " / FLASHLIGHT FAULT";
         if (!local->alive && local->respawnAt >= 0 && !pvpm.over)
-            action = " / RESPAWN " + std::to_string(std::max(0, (int)std::ceil(local->respawnAt-pvpm.t))) + "s";
+            action = std::string(local->infection.redeploy?" / CHANGING FORM ":" / RESPAWN ") + std::to_string(std::max(0, (int)std::ceil(local->respawnAt-pvpm.t))) + "s";
         else if (!local->alive && infected && !pvpm.over) action = " / ELIMINATED";
         hud.centered(fontSmall, x, y+60*u, .34f*u, infected ? red : pale, std::string(role)+" / "+std::to_string(local->score)+" PTS"+action);
         if (!local->alive && local->infection.reinforcement && !pvpm.over) {

@@ -781,6 +781,7 @@ void Game::drawNetPlayers() {
             tmp.flightForm=infectionActor->infection.kind==INFECTION_HARPY;
             tmp.screamForm=infectionActor->infection.kind==INFECTION_SCREAMER;
             tmp.flightPose+=(((tmp.flightForm&&p.alive&&(p.presentation.flags&WP_HARPY_AIR))||(tmp.knightmareForm&&infectionGrappleActive(p.id))?1.f:0.f)-tmp.flightPose)*(1-std::exp(-12.f*frameTime));
+            tmp.windowPose+=(float(tmp.knightmareForm&&infectionGrappleTucked(p.id))-tmp.windowPose)*(1-std::exp(-16.f*frameTime));
             const float spitAge=pvpm.t-infectionActor->infection.spitAt;
             const float screamAge=pvpm.t-infectionActor->infection.screamAt;
             const bool spit=p.alive&&spitAge>=0&&spitAge<INFECTION_SPIT_WINDUP+.65f;
