@@ -1,0 +1,5 @@
+# Preserve pinned upstream downloads byte-for-byte, including their whitespace.
+*.obj -text -whitespace
+*.target -text -whitespace
+*.mhskel -text -whitespace
+*.mhw -text -whitespace

@@ -289,3 +289,101 @@ Face image prompts/provenance and hashes are recorded in
 `assets/extraction/creatures/infected-head-references.json`. The editable
 Blender file packs the images; normal game builds load the committed runtime
 assets and do not require Blender or Python. Protocol 73 / IF12 is unchanged.
+
+
+## Complete infected bodies and movement
+
+This revision replaces the three former Thin Zombie body variants entirely.
+Harpy, Knightmare and Teleporter now use continuous anatomical body meshes,
+seventeen-bone skinning and original per-form animation clips authored in
+Blender. Their existing sculpted faces are retained, with the obsolete long
+neck bridge removed and the new neck fitted beneath the jaw. Front/back body
+references generated from those same faces supply the matching UV textures.
+Images are reference/texture assets; they were not automatically converted
+into a 3D model. Editable meshes, rigs, packed images and actions are in
+`tools/infected_bodies/infected_bodies.blend`.
+
+| Form | Body and movement | Vertices | Triangles |
+| --- | --- | ---: | ---: |
+| Harpy | Low four-limbed crawl/bound, diagonal footfalls, claws and forearm quills | 9,219 | 15,602 |
+| Knightmare | Black hood and split mantle, unequal shoulders and dragging shadow-like steps | 12,487 | 21,653 |
+| Teleporter | Pale veined skin, dark wraps, shoulder quills and quick high-knee birdlike steps | 8,993 | 15,187 |
+
+Each has eleven clips and 311 baked frames. The renderer uses matte skin and
+cloth materials with separate facial and emissive surfaces. Limb projection
+follows the reference joints so side surfaces do not sample the background
+between the image's limbs. Body and face textures preload during loading.
+Normal builds use the committed BWM/PNG assets; Blender is an authoring tool,
+not a runtime dependency. Credits, source hashes, prompts and rebuild commands
+are in `tools/infected_bodies/README.md` and the creature `LICENSES.txt`.
+
+The remote-player animation adapter now reads the actual travelled-distance
+`animPhase` and normalized movement amplitude. Previously, the imported
+characters sampled a stationary `walkPhase` and treated that amplitude as
+metres per second, suppressing movement even while the player travelled.
+Movement, rest, attack contact, leap/grapple and death use the same actor root.
+The presentation fix changes no network positions or ability timing.
+
+Harpy's first-person camera and damage volumes follow its low ground posture
+and raised airborne posture. Bullets, thrown knives and host melee validation
+share the new shape. Shots above the crawler no longer hit a standing ghost
+head. The existing movement clearance hull remains conservative so this visual
+change does not introduce new routes under low ceilings. Existing high leaps,
+45-damage deliberate claws, no automatic landing damage, teleport charges,
+grapple rules and Knightmare's 50-metre red-face cutoff remain in force.
+
+All LAN players must rebuild together for protocol **74 / snapshot IF12**.
+
+### Validation of the complete bodies
+
+The final C++ build succeeded. Native checks were run through the actual engine:
+
+| Suite | Passed |
+| --- | ---: |
+| Authored bodies, real animation adapter and Harpy shapes | 25 |
+| Harpy movement, real firearm hits, claws and life cycle | 29 |
+| Teleporter ability, combat and night vision | 42 |
+| Knightmare rope, combat, falls and life cycle | 37 |
+| Shared melee regressions | 28 |
+| Infected expansion over UDP, including additional maps | 27 |
+| Infected loadouts | 31 |
+| Screamer regressions | 30 |
+| Shared PvP over UDP | 171 |
+| Total distinct checks | 420 |
+
+The first broader run had one weapon-presentation timing failure (weapon 83)
+in the PvP test's fixed 140 ms relay wait. Owner and host snapshots use separate
+50 ms ticks. The harness now waits for the same actual pose assertions with a
+600 ms deadline; it does not modify or fake network state. All 171 PvP checks
+passed on the rerun. Logs are retained in the isolated review build:
+`headless-infected-bodies-final.json` and
+`headless-infected-bodies-delivery.json`. The final asset-only verification is
+`headless-infected-bodies-assets-final.json`.
+
+The Python audit decoded all 933 animation frames: valid normals/indices,
+parser budgets, proportional heads, stable jaw/neck joins, loop seams, planted
+supports and settled death poses passed. External and embedded scene shaders
+were also compared. Final generated image hashes and pinned MakeHuman source
+hashes match their provenance records.
+
+Actual 1280x720 OpenGL captures were inspected in Foundry Crossing and Night
+Depot: front/side/rear bodies, multiple gait phases, attack contact, death,
+Harpy's airborne pose and the seven-class selector. Knightmare's cloak has
+separate front/back vertices so opposite normals cannot cancel. The distant
+face capture contains two red face pixels at 49.9 m and zero at 55 m or from
+behind at 49.9 m. Capture manifests, engine hashes and the pixel check are in
+`build_melee_review/infection-captures/body-glow-validation.json` and the capture
+manifests alongside it.
+
+These are engine tests, real UDP loopback peers on one PC and scripted rendered
+fixtures. Separate physical LAN machines and a live human play session were
+not available. This is focused validation, not a claim that every game mode is
+bug-free. The older Extraction ammunition failures documented above are outside
+this character refactor; that full suite was not rerun for this revision.
+
+
+Final in-game visual fixtures (not concept renders):
+
+![Harpy, Teleporter and Knightmare in Night Depot](images/infected-bodies-ingame.png)
+
+![Harpy's four-limbed crawl in Foundry Crossing](images/infected-harpy-crawl.png)

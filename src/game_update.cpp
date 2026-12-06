@@ -1,5 +1,6 @@
 #include "game.h"
 #include "melee_contact.h"
+#include "infection_shape.h"
 #include "hunt_props.h"
 #include "models.h"
 #include "armory_game.h"
@@ -664,6 +665,7 @@ void Game::updatePlayer(float dt) {
     player.crouched = wantCrouch;
     const float hull = wantCrouch ? HULL_CROUCH : HULL_STAND;
     player.eyeTarget = disguised ? huntPropHeight(huntPlayer->prop)+.12f : wantCrouch ? (player.slideT>0?.86f:1.12f) : 1.70f;
+    if(infectionFlying(pvpLocalId()))player.eyeTarget=infectionHarpyEye(!player.onGround);
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(p&&p->status==HUNT_DOWNED)player.eyeTarget=.56f;}
     {   // critically damped spring: eases in and out of the crouch instead of an exponential snap
         if(refined)stepHandlingSpring(player.eye,player.eyeV,player.eyeTarget,15.f,dt,1.f);
@@ -1399,6 +1401,7 @@ void Game::tryFire() {
                 // otherwise it intercepts face-height rays before the head.
                 AABB body{base + Vec3(-0.38f, 0.0f, -0.38f), base + Vec3(0.38f, 1.55f, 0.38f)};
                 AABB head{base + Vec3(-0.20f, 1.55f, -0.20f), base + Vec3(0.20f, 1.94f, 0.20f)};
+                if(infectionFlying(np.id))infectionHarpyBoxes(base,np.rYaw,(np.presentation.flags&WP_HARPY_AIR)!=0,body,head);
                 AABB seatedLegs;bool seated=false;
                 if(gunshipOperator(np.id)) {
                     // Use the same animated head transform the observer sees. A
@@ -2031,7 +2034,7 @@ void Game::meleeStrike() {
         for (auto& np : net.players()) {
             if (np.local || !np.alive || (!net.ffa()&&np.team == net.myTeam())) continue;
             Vec3 contact;
-            const float height=gunshipOperator(np.id)?1.1f:(np.presentation.flags&WP_CROUCH)?1.25f:1.8f;
+            const float height=infectionFlying(np.id)?infectionHarpyHeight((np.presentation.flags&WP_HARPY_AIR)!=0):gunshipOperator(np.id)?1.1f:(np.presentation.flags&WP_CROUCH)?1.25f:1.8f;
             if (!meleeCapsuleContact(ro,f,{np.rx,np.ry,np.rz},height,reach,halfCos,contact)) continue;
             const Vec3 delta=contact-ro;const float d=length(delta);float wall;Vec3 normal;
             if (d >= pd || (d>.01f && rayBallistic(ro,delta/d,std::max(0.f,d-.04f),wall,normal))) continue;

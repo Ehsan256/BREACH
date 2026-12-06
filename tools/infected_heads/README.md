@@ -7,12 +7,11 @@ Blender file and also stored under `assets/extraction/creatures/textures`.
 Generation prompts and provenance are in `infected-head-references.json` in
 that creature asset directory; Teleporter retains `teleporter-face-source.json`.
 
-Rebuild with Blender 4.5:
+Rebuild heads with Blender 4.5, then attach them to the complete bodies:
 
 ```powershell
 blender --background --factory-startup --python tools/infected_heads/build_heads.py
-python tools/make-infected-variants.py
-python tools/make-knightmare-model.py
+blender --background --factory-startup --python tools/infected_bodies/build_bodies.py
 python tools/infected_heads/check_heads.py
 ```
 
@@ -20,8 +19,9 @@ Blender exports the three `*.head.json` files consumed by the BWM animation
 bakers. Normal game builds use the committed BWM files and do not require
 Blender or Python. The source mesh uses metres, Y up, facing -Z. The three
 objects are offset only for inspection in Blender; export coordinates are
-local to the original body. The curved, flared neck blends between chest,
-neck and head motion while the skull remains rigid.
+local to the original body. The complete-body pipeline trims the old long neck
+bridge and attaches the retained jaw/skull to its new anatomical neck. See
+`tools/infected_bodies/README.md` for body skeletons, textures and animations.
 
 Each original head is removed from the rendered topology. Generated images
 are textures/reference art, not automatic 3D reconstructions. The replacement

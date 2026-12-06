@@ -41,13 +41,21 @@ int runPvpNetTests(Game&) {
         auto& weapon=c.weapons[wi];weapon.optic=OPT_REDDOT;weapon.suppressor=weaponCanSuppress(wi);weapon.grip=weaponCanGrip(wi);
         weapon.configuration=armory::fromLegacy(wi,weapon.optic,weapon.suppressor,weapon.grip,6);weapon.armoryConfigured=true;
         if(wi!=W_KATANA)reloadDebugFreeze(weapon,wi,true,.55f);
-        c.netPushLocal();handshake(140);
-        const auto* received=h.net.findById(cid);const auto* relayed=a.net.findById(cid);
-        const auto* sent=c.net.findById(cid);
-        check(("weapon "+std::to_string(wi)+" reload/material/attachment pose survives actual UDP relay").c_str(),
-            received&&relayed&&sent&&received->weapon==wi&&relayed->weapon==wi&&received->presentation.camo==6&&relayed->presentation.camo==6&&
-            received->presentation.phase==sent->presentation.phase&&relayed->presentation.phaseU==sent->presentation.phaseU&&
-            relayed->presentation.flags==sent->presentation.flags&&relayed->attach==sent->attach);
+        c.netPushLocal();
+        auto poseArrived=[&](){
+            const auto* received=h.net.findById(cid);const auto* relayed=a.net.findById(cid);
+            const auto* sent=c.net.findById(cid);
+            return received&&relayed&&sent&&received->weapon==wi&&relayed->weapon==wi&&received->presentation.camo==6&&relayed->presentation.camo==6&&
+                received->presentation.phase==sent->presentation.phase&&relayed->presentation.phaseU==sent->presentation.phaseU&&
+                relayed->presentation.flags==sent->presentation.flags&&relayed->attach==sent->attach;
+        };
+        // Owner and host send on independent 50 ms ticks. A fixed 140 ms sleep
+        // can expire between relay ticks under scheduler/asset-loading stalls.
+        // Await the actual unchanged assertions, with a bounded failure path.
+        const DWORD deadline=GetTickCount()+600;
+        do{handshake(10);}while(!poseArrived()&&int(deadline-GetTickCount())>0);
+        if(!poseArrived())logLine("[pvpnettest] relay timeout weapon=%d host=%d observer=%d",wi,h.net.findById(cid)?h.net.findById(cid)->weapon:-1,a.net.findById(cid)?a.net.findById(cid)->weapon:-1);
+        check(("weapon "+std::to_string(wi)+" reload/material/attachment pose survives actual UDP relay").c_str(),poseArrived());
         reloadCancel(weapon);
     }
     g_set=savedSettings;c.curWeapon=W_M4;c.player.crouched=false;c.aiming=false;c.hfx.stats.shotsFired=0;

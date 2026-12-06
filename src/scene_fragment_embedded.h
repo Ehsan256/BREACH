@@ -473,7 +473,7 @@ void main(){
     vec2 uv = vUV;
     float ao = 1.0;
     float rough = clamp(uRoughness, 0.08, 1.0);
-    bool matteCloth = uFaceProjection == 1 || (uClothAtlas == 1 && uv.x < 0.5 && uv.y > 0.68);
+    bool matteCloth = uFaceProjection > 0 || (uClothAtlas == 1 && uv.x < 0.5 && uv.y > 0.68);
     if(matteCloth) rough = 0.98;
     vec3 Ng = normalize(vNormal);
     vec3 N = Ng;
