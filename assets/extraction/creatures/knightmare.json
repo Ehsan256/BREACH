@@ -1,14 +1,14 @@
 {
-  "source": "thin.bwm",
-  "source_sha256": "f3db9d29c7d34e29244cd8c06b3488356654e96fc4e314a2b7a9219d9b2b4896",
-  "source_author": "Rosswet Mobile; MakeHuman CC0 anatomy",
-  "license": "CC-BY-3.0 body; CC0 head anatomy",
   "file": "knightmare.bwm",
-  "sha256": "c37446ed60bcb7b3c318bb8a86af19f536efc0b1b42b74cd4ad6aea75b3e018b",
-  "vertices": 8167,
-  "triangles": 16371,
+  "vertices": 12487,
+  "triangles": 21653,
   "clips": 11,
-  "bytes": 31133640,
-  "texture": "textures/knightmare_albedo.png",
-  "changes": "Proportional Blender-authored shadow face, crimson irises, wide curled grin and individually modeled teeth; fitted black hood/cape; original head removed."
+  "frames": 311,
+  "bytes": 46961808,
+  "sha256": "a4438150fe2769db8254f85963d8fd028c5559067c10c04a740bdcac020a371f",
+  "source": "MakeHuman CC0 body anatomy and weights; retained original head; original sculpt, costume and animations",
+  "license": "CC0 base anatomy and weights; original references/details",
+  "body_texture": "textures/knightmare_body.png",
+  "authoring": "tools/infected_bodies/infected_bodies.blend",
+  "gait": "asymmetric broken-shadow shuffle with delayed shoulder movement"
 }

@@ -60,6 +60,26 @@ int runInfectionHarpyTests(Game&) {
     bool asset=extractionSampleImported(e,1,ground,&indices);e.flightPose=1;asset&=extractionSampleImported(e,1,air);e.atkKind=1;e.tele=.75f;asset&=extractionSampleImported(e,1,attack);
     float moved=0;bool finite=true;for(size_t i=0;i<air.size();++i){finite&=std::isfinite(length2(air[i].pos))&&std::isfinite(length2(air[i].normal));if(i<ground.size())moved=std::max(moved,length(air[i].pos-ground[i].pos));}
     check("distinct ribbed wing mesh has finite airborne and attack poses",asset&&indices.size()>10000&&finite&&moved>.10f&&air.size()==ground.size()&&attack.size()==air.size());
+    // Exercise real firearm reports against the lower silhouette, including
+    // an aimed miss at the former standing head. All peers must agree.
+    setup({0,0,4});
+    auto shootAt=[&](Vec3 point){
+        h.curWeapon=W_M4;h.weapons[W_M4]=WeaponState();h.weapons[W_M4].mag=30;
+        h.weapons[W_M4].cooldown=h.weapons[W_M4].switchTimer=0;h.player.sprinting=false;
+        h.player.eye=1.7f;const Vec3 d=point-h.cameraPos();
+        h.player.yaw=std::atan2(-d.x,-d.z);h.player.pitch=std::atan2(d.y,std::sqrt(d.x*d.x+d.z*d.z));
+        h.tryFire();h.netPushLocal();drain(220);
+    };
+    const float initialHealth=h.pvpm.find(cid)->health;
+    shootAt({0,1.7f,0});
+    check("real LAN hitscan misses the removed standing Harpy head",h.pvpm.find(cid)->health==initialHealth);
+    shootAt({0,.62f,0});
+    const float bodyHealth=h.pvpm.find(cid)->health;
+    check("real LAN bullets damage the visible crawling body on all peers",bodyHealth<initialHealth&&bodyHealth>0&&std::fabs(c.player.health-bodyHealth)<.01f&&std::fabs(o.pvpm.find(cid)->health-bodyHealth)<.01f);
+    shootAt({0,1.02f,-.36f});
+    const float faceHealth=h.pvpm.find(cid)->health;
+    check("real LAN bullets hit the low Harpy face consistently",faceHealth<bodyHealth&&std::fabs(c.player.health-faceHealth)<.01f&&std::fabs(o.pvpm.find(cid)->health-faceHealth)<.01f);
+    h.pvpm.find(cid)->health=infectionClassDef(INFECTION_HARPY).health;h.pvpSyncVitals(cid);drain(100);setup();
     c.keys[g_set.key[ACT_FORWARD]]=true;advance(1);
     check("forward movement runs automatically without Shift or stamina drain",c.player.sprinting&&c.player.stamina>.99f&&length(Vec3(c.player.vel.x,0,c.player.vel.z))>7);
     setup();const float beforeLeapHealth=c.player.health;float apex=0;bool repeatedJump=false;

@@ -6,6 +6,15 @@
 #include <cmath>
 #include <string_view>
 
+void infectionPreviewPose(Enemy& e) {
+    const char* value=std::getenv("MW4_INFECTED_POSE");if(!value)return;
+    const char* phase=std::getenv("MW4_INFECTED_PHASE");const float u=phase?clampf(float(std::atof(phase)),0,1):.25f;
+    const std::string_view pose(value);
+    if(pose=="walk"||pose=="run"){e.animReach=1;e.animSpd=pose=="run"?8.f:2.f;e.walkPhase=u*2*PI;}
+    if(pose=="attack"){e.atkKind=1;e.tele=u<.6f?u/.6f:0;e.atkT=e.tele>0?.1f:0;e.exRecover=u>=.6f?(1-u)/.4f*.65f:0;e.exRecoverMax=.65f;}
+    if(pose=="death"){e.alive=false;e.deathTime=u*1.5f;}
+}
+
 void infectionNativeProbe(Game& g,float){
     const char* value=std::getenv("MW4_INFECTION_FORMS");if(!value||!g.demo)return;
     static int map=-1;static Vec3 origin;const bool benchmark=benchActive();
@@ -115,6 +124,16 @@ void infectionNativeProbe(Game& g,float){
     if(view=="flares") {
         auto* p=g.pvpm.find(g.pvpLocalId());p->infection.flaresUsed=3;
         for(int i=0;i<3;++i) {auto& f=p->infection.flares[i];f.born=g.pvpm.t-1;f.flight=.7f;f.start=origin+Vec3(0,1.2f,0);f.end=origin+Vec3((i-1)*2.f,.1f,-3);f.arc=.4f;}
+    }
+    if(std::getenv("MW4_INFECTED_POSE")&&view!="flight"&&view!="grapple"&&view.substr(0,13)!="knightmare-50"&&view!="knightmare-55"){
+        // Full-body inspection: keep the weapon out of the frame and the
+        // flashlight centred below the face, including the low crawler.
+        g.player.pitch=-.22f;
+        g.player.pos.y=g.groundHeightAt(g.player.pos.x,g.player.pos.z,.4f,origin.y+2.f,.2f)+.25f;
+        for(auto& actor:g.pvpm.pl)if(actor.id>1){
+            actor.pos.y=g.groundHeightAt(actor.pos.x,actor.pos.z,.4f,origin.y+2.f,.2f);
+            auto* peer=g.net.findById(actor.id);peer->y=peer->ry=actor.pos.y;
+        }
     }
     if(view=="picker") {g.state=ST_PAUSE;g.mu.pausePage=1;g.mu.operatorChoosing=g.mu.infectedChoosing=true;g.mu.operatorChoice=1;}
     if(!benchmark&&g.frameNo==g.shotFrame-1)logLine("[infection-render] PASS real scene, seven infected forms, health %.0f",g.player.health);

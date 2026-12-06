@@ -1,6 +1,7 @@
 #include "game.h"
 #include "extraction_assets.h"
 #include "extraction_animation.h"
+#include "infection_animation.h"
 #include "models.h"
 #include "extraction_assets.h"
 #include "gfx_perf.h"
@@ -792,7 +793,10 @@ void Game::drawNetPlayers() {
             if (striking && (tmp.presentation.flags & WP_CLAW_LUNGE))
                 tmp.animReach=std::max(tmp.animReach,smoothstepf(.3f,.62f,progress));
             sceneShader.set1f("uHeat",p.alive?1.f:0.f);
-            extractionAnimate(tmp,frameTime);
+            if(tmp.flightForm||tmp.knightmareForm||tmp.teleportForm){
+                infectionAnimateRemoteBody(tmp,frameTime);
+            }else extractionAnimate(tmp,frameTime);
+            if(demo){extern void infectionPreviewPose(Enemy&);infectionPreviewPose(tmp);}
             if(extractionDrawImported(tmp,gameTime,sceneShader,false))continue;
         }
         EnemyLook look = enemyLookFor(0, tmp.seed);

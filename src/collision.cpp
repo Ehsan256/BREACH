@@ -1,4 +1,5 @@
 #include "game.h"
+#include "infection_shape.h"
 #include "classic_dust2.h"
 #include "terrain.h"
 #include "level_christmas.h"
@@ -388,6 +389,13 @@ Vec3 Game::hitNormal(const AABB& b, const Vec3& p) const {
 // ===========================================================================
 PlayerHit Game::rayPlayer(const Vec3& ro, const Vec3& rd, float maxT) const {
     PlayerHit h;
+    if(infectionFlying(pvpLocalId())){
+        AABB body,head;infectionHarpyBoxes(player.pos,player.yaw,!player.onGround,body,head);
+        float enter,leave;
+        if(rayAABB(ro,rd,body,enter,leave)&&enter>.001f&&enter<maxT){h.hit=true;h.t=enter;h.mult=1;}
+        if(rayAABB(ro,rd,head,enter,leave)&&enter>.001f&&enter<maxT&&(!h.hit||enter<h.t)){h.hit=true;h.t=enter;h.mult=2;}
+        return h;
+    }
     AABB body{player.pos + Vec3(-0.35f, 0.05f, -0.35f),
               player.pos + Vec3(0.35f, player.eye + 0.10f, 0.35f)};
     float t0, t1;

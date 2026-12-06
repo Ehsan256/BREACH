@@ -16,13 +16,13 @@ void main(){gl_Position=uVP*uModel*vec4(aPos,1);normal=mat3(uModel)*aNormal;uv=a
 )";
     static const char* fs=R"(#version 330 core
 in vec3 normal,color;in vec2 uv;
-uniform sampler2D uTex;uniform vec3 uBaseColor;uniform int uUseTex;uniform float uEmissive;uniform int uFaceProjection;
+uniform sampler2D uTex;uniform vec3 uBaseColor,uPortraitRim;uniform int uUseTex;uniform float uEmissive;uniform int uFaceProjection;
 out vec4 frag;
 void main(){vec3 n=normalize(normal);vec3 albedo=uBaseColor*color*(uUseTex!=0?texture(uTex,uv).rgb:vec3(1));
 if(uFaceProjection==1)albedo=uBaseColor*mix(texture(uTex,vec2(.40+.15*uv.x,.06+.18*uv.y)).rgb,texture(uTex,uv).rgb,smoothstep(0.0,1.0,color.r));
 float key=max(0,dot(n,normalize(vec3(-.55,.65,.7))));
 float rim=pow(max(0,dot(n,normalize(vec3(.7,.25,-.7)))),2);
-vec3 lit=albedo*(.34+key*.95)+vec3(.12,.30,.27)*rim+albedo*uEmissive;
+vec3 lit=albedo*(.34+key*.95)+uPortraitRim*rim+albedo*uEmissive;
 frag=vec4(pow(clamp(lit,0.,1.),vec3(1./2.2)),1);}
 )";
     Shader shader;std::string error;
@@ -44,11 +44,14 @@ frag=vec4(pow(clamp(lit,0.,1.),vec3(1./2.2)),1);}
         if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){glDeleteTextures(1,&texture);texture=0;continue;}
         glClearColor(.016f,.029f,.032f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
         shader.use();shader.set1i("uTex",0);
-        shader.setMat4("uVP",Mat4::perspective(deg2rad(35.f),.75f,.05f,20.f)*Mat4::lookAt({0,1.25f,3.7f},{0,1.05f,0},{0,1,0}));
+        const bool harpy=kind==INFECTION_HARPY;
+        shader.setMat4("uVP",Mat4::perspective(deg2rad(35.f),.75f,.05f,20.f)*Mat4::lookAt(harpy?Vec3(0,.76f,2.5f):Vec3(0,1.25f,3.7f),harpy?Vec3(0,.58f,0):Vec3(0,1.05f,0),{0,1,0}));
+        shader.set3f("uPortraitRim",harpy||kind==INFECTION_KNIGHTMARE||kind==INFECTION_TELEPORTER?Vec3(.12f,.12f,.13f):Vec3(.12f,.30f,.27f));
         Enemy e;e.netId=-9000-kind;e.creature=kind==INFECTION_RUNNER?XC_HUNTER:infectionClassDef(kind).creature;
         e.knightmareForm=kind==INFECTION_KNIGHTMARE;
+        e.knightmareGlow=e.knightmareForm?1.f:0.f;
         e.teleportForm=kind==INFECTION_TELEPORTER;
-        e.flightForm=kind==INFECTION_HARPY;e.flightPose=e.flightForm?.65f:0;
+        e.flightForm=kind==INFECTION_HARPY;e.flightPose=0;
         e.screamForm=kind==INFECTION_SCREAMER;
         e.alive=true;e.pos={};e.yaw=PI+.16f;e.scale=.92f;e.seed=171+kind;
         extractionDrawImported(e,1.f,shader,false);

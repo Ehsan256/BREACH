@@ -1,13 +1,14 @@
 {
-  "source": "thin.bwm",
-  "source_author": "Rosswet Mobile; MakeHuman CC0 anatomy",
-  "license": "CC-BY-3.0 body; CC0 head anatomy",
-  "source_sha256": "f3db9d29c7d34e29244cd8c06b3488356654e96fc4e314a2b7a9219d9b2b4896",
   "file": "harpy.bwm",
-  "sha256": "c3659cc9fc9d26ee93753ef7334468c33ce1605705c22447c16ca9f6a369cba4",
-  "vertices": 7129,
-  "triangles": 13374,
+  "vertices": 9219,
+  "triangles": 15602,
   "clips": 11,
-  "bytes": 27165732,
-  "changes": "Blender-authored anatomical head, fangs, ribbed arm membranes and cranial quills; original head removed."
+  "frames": 311,
+  "bytes": 34666876,
+  "sha256": "406b9a441e5099ace4cfa35a59ba893f060846a047688ca97a4dbf821779d1c8",
+  "source": "MakeHuman CC0 body anatomy and weights; retained original head; original sculpt, costume and animations",
+  "license": "CC0 base anatomy and weights; original references/details",
+  "body_texture": "textures/harpy_body.png",
+  "authoring": "tools/infected_bodies/infected_bodies.blend",
+  "gait": "alternating diagonal quadrupedal crawl and bound"
 }
