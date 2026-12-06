@@ -101,11 +101,17 @@ constexpr float INFECTION_TELEPORT_RANGE=6.5f, INFECTION_TELEPORT_REUSE=1.2f;
 // This is a geometric gap, never a post-teleport combat/input lockout.
 constexpr float INFECTION_TELEPORT_LANDING=1.9f, INFECTION_TELEPORT_REACH=1.5f;
 constexpr float INFECTION_GRAPPLE_RANGE=96.f, INFECTION_GRAPPLE_RECHARGE=5.f/1.8f, INFECTION_GRAPPLE_DURATION=8.4f;
+constexpr float INFECTION_SWING_DAMAGE_SCALE=.70f, INFECTION_AMBUSH_DAMAGE=60.f;
+constexpr float INFECTION_AMBUSH_SECONDS=3.f, INFECTION_CLING_SECONDS=8.f;
 inline float infectionKnightmareGlow(float distance) { return distance>50.f?0.f:lerpf(1.f,.35f,smoothstepf(8.f,50.f,distance)); }
 struct InfectionGrapple {
     int serial=0,life=0; float at=-10,until=0,ready=0; bool ledge=false,window=false;
     Vec3 anchor,normal,landing,entry,exit;
     int target=0,targetLife=0; float targetHeight=0; // Living human anchor, owned by the host.
+    bool clinging=false,armored=false;
+    float clingAt=0; Vec3 clingPos;
+    // Input leases and travel are host-only. A fresh rope cannot inherit them.
+    int holdRequest=0; float holdUntil=0,travel=0,previousAt=0; Vec3 previousPos;
 };
 constexpr float INFECTION_SPIT_RECHARGE = 4.f;
 constexpr float INFECTION_SPIT_WINDUP = .22f;
@@ -124,6 +130,7 @@ struct InfectionPlayer {
     float teleportAt=-10,teleportYaw=0;
     Vec3 teleportPos,teleportWarn;
     InfectionGrapple grapple;
+    float ambushUntil=0;
     float survived = 0, infectedTime = 0, nextStrike = 0;
     int infections = 0, supplies = 0, ammoGrants = 0;
     bool wasFirst = false, wasLast = false;

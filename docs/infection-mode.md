@@ -1,6 +1,6 @@
 # Infection
 
-Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 76 / snapshot IF14). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
+Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 77 / snapshot IF15). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
 
 ## Round rules
 
@@ -26,9 +26,9 @@ Open **Settings → Gameplay → Choose your infected**, or the same button in I
 | Bileweaver | 125 | G throws glowing poison after a 0.22-second wind-up; four-second recharge. |
 | Ironhide | 450 | Slow, durable melee threat; claw damage 700. |
 | Screamer | 140 | G uses three screams per life, revealing humans to all infected for three seconds. |
-| Harpy | 125 | High steerable leap, endless running, no fall damage; left-click claws deal 45 damage. |
+| Harpy | 125 | High steerable leap, endless running, no fall damage; left-click claws deal 30 damage (four hits against 100 HP). |
 | Teleporter | 135 | G flanks the nearest human within 6.5 m, twice per life; 1.9 m landing. |
-| Knightmare | 160 | G hooks objects or human bodies within 96 m; 2.78-second cooldown, no fall damage and 45-damage claws. |
+| Knightmare | 160 | G hooks objects or human bodies within 96 m; 2.78-second cooldown, moving swing armor, wall cling and a 60-damage ambush claw. Base claws remain 45. |
 
 Tap fire to claw or hold for a lunge. Existing cover, range, cooldown, and poison collision checks still apply. Runner and Ironhide retain their rally howl on G. Bileweaver, Screamer, Teleporter and Knightmare use G for their class abilities instead. Right click listens for all forms; it never launches poison. The covered-entrance choice remains on 1/2 during respawn.
 
@@ -36,7 +36,7 @@ Screamer has long volumetric hair and a torn gown on the existing licensed Siren
 
 Poison retains its swept host collision, damage and four-second cooldown. Its glowing core, moving trail, bubbling pool and at most two nearby visible lights provide readable feedback without adding network particles.
 
-Harpy has an independent model with swept cranial quills and ribbed arm membranes instead of Screamer hair and clothing. Its replacement anatomical head has a narrow hooked nose, pointed ears and individual fangs, with an original pale facial texture. Harpy and Knightmare take no fall damage, including falls unrelated to an ability. Landing on a human never deals damage. A deliberate left-click melee attack deals 45 damage (45% of a standard 100-health human), with ordinary range, collision and cooldown checks.
+Harpy has an independent model with swept cranial quills and ribbed arm membranes instead of Screamer hair and clothing. Its replacement anatomical head has a narrow hooked nose, pointed ears and individual fangs, with an original pale facial texture. Harpy and Knightmare take no fall damage, including falls unrelated to an ability. Landing on a human never deals damage. Harpy's clicked melee deals 30 damage; Knightmare's deals 45, or 60 for the first successful ambush hit. Ordinary range, collision and cooldown checks apply.
 
 Teleporter uses the pale anatomical body and birdlike gait described below, with hooked shoulders and a fitted sculpted face. G chooses the nearest living human within **6.5 metres**, preferring a landing behind their current facing and trying either side when the rear is blocked. Every candidate lands **1.9 metres** away, half the previous preferred distance. Walls, low ceilings, occupied positions, deep water and kill volumes reject unsafe destinations without spending the charge.
 
@@ -453,3 +453,20 @@ The new three-peer test drives actual owner movement through a window, checks ev
 Blender's asset audit decoded 958 animation frames with finite geometry and connected head/neck seams. Actual 1280�720 OpenGL captures of the snow arena and the folded vault pose were inspected. The body remains below 0.94 metres in the vault pose; entry uses a 1.15-metre collision hull.
 
 Logs, per-suite binary hashes, capture manifests and the combined `infected-windows-validation.json` report are in `build_melee_review`. These are scripted engine tests and real UDP peers on one PC; no physical multi-computer LAN play session was available. Rebuild/update every LAN participant to protocol 76.
+
+
+## Knightmare aggressive hunting
+
+Knightmare takes **30% less bullet damage while actually moving through the air on an active rope**. The host checks movement, ground clearance and the current life. Attaching a stationary cable, landing or clinging grants no protection. Environmental damage is unchanged.
+
+After travelling at least 1.5 m on a completed grapple, Knightmare has **three seconds** to land one **60-damage claw**. A miss does not spend it; the first successful hit does. The HUD displays the remaining window. Starting a new grapple, death, class redeployment or a new round clears the old bonus.
+
+**Hold G as the rope brings you to a wall** to grip it for up to **eight seconds**. Look around freely; **release G** to grapple toward the new aim, or **Space** to drop. Retargeting respects the normal recharge, range and collision rules. An invalid aim drops the grip. Windows keep their existing vault route, and humans cannot serve as wall-cling surfaces. Destroying the wall, pausing, losing the held-input lease or reaching eight seconds releases the grip. Repeated hold packets cannot extend the timer. The HUD shows both the grip countdown and grapple recharge.
+
+Harpy claws now deal **30 HP**, taking four deliberate hits to convert a normal unarmored 100-HP human. Landing itself still causes no damage. Earlier validation sections above describe their named historical revisions.
+
+Validation for this update: **757 checks passed across 13 suites** on the review build. This includes 46 new predator checks, 57 Knightmare checks, 32 Harpy checks, 35 window checks, 165 Infection rules, 31 loadout checks, 35 Screamer checks, 41 expansion checks, 28 expansion-network checks, 45 Teleporter checks, 41 PvP health checks, 29 melee regressions and 172 shared PvP networking checks.
+
+The new cases exercise real owner movement and clicked melee through three UDP peers: moving versus stationary armor, full damage while clinging, the eight-second ceiling, missed and consumed ambushes, expiry, wall/human retargeting, destroyed walls, pause/fall behavior, stale life/rope requests, packet loss/duplication and death/respawn cleanup. The existing moving-human test also checks batched movement packets earning the ambush. Host-transfer eligibility is covered by snapshot round-trip checks, not a live host migration exercise.
+
+The character selector was captured and inspected in the game renderer with Harpy's 30-damage claws and Knightmare's updated abilities. Results and the matching engine SHA-256 are in `build_melee_review/headless-predator-verified.json`; the capture is `build_melee_review/infection-captures/infection-11-picker.png`. These are engine tests and real UDP peers on one PC, not a physical multi-PC LAN play session. All participants must update to protocol 77.

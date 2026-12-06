@@ -59,7 +59,7 @@ int runInfectionKnightmareTests(Game&) {
     check("every swept hull step stays outside the tower walls",clear&&apex<15.f);
     check("rope movement never applies automatic melee damage",agree(100));
     check("moving body agrees across host and observer",length(h.pvpm.find(cid)->pos-c.player.pos)<.15f&&length(Vec3(o.net.findById(cid)->rx,o.net.findById(cid)->ry,o.net.findById(cid)->rz)-c.player.pos)<.25f);
-    c.player.yaw=c.player.pitch=0;c.melee();advance(.7f);check("animated roof melee deals 45 damage on all peers",agree(55));
+    c.player.yaw=c.player.pitch=0;c.melee();advance(.7f);check("animated roof ambush deals 60 damage on all peers",agree(40));
     advance(1);setup();h.pvpm.find(hid)->health=100;h.pvpSyncVitals(hid);
     pressG(c);drain(450);check("recharge permits another use without ammo charges",h.pvpm.find(cid)->infection.grapple.serial==2&&c.infectionGrappleActive(cid));
     check("a delayed release cannot cancel a newer rope",!h.infectionFieldAction(cid,epoch,life,'U',0,0,1)&&h.infectionGrappleActive(cid));
@@ -146,11 +146,12 @@ int runInfectionKnightmareTests(Game&) {
         if(tick%10==0)logLine("[infection-knightmare] reel tick=%d time=%.2f/%.2f active=%d/%d serial=%d/%d released=%d body=(%.2f %.2f %.2f) target=(%.2f %.2f %.2f) rendered=(%.2f %.2f %.2f) vel=(%.2f %.2f %.2f)",tick,h.pvpm.t,c.pvpm.t,h.infectionGrappleActive(cid),c.infectionGrappleActive(cid),h.pvpm.find(cid)->infection.grapple.serial,c.pvpm.find(cid)->infection.grapple.serial,c.infectionGrappleReleased,c.player.pos.x,c.player.pos.y,c.player.pos.z,h.player.pos.x,h.player.pos.y,h.player.pos.z,c.net.findById(hid)->rx,c.net.findById(hid)->ry,c.net.findById(hid)->rz,c.player.vel.x,c.player.vel.y,c.player.vel.z);
     }
     drain(180);const float close=length(c.player.pos-h.player.pos);
-    logLine("[infection-knightmare] human reel distance=%.3f body=(%.2f %.2f %.2f) target=(%.2f %.2f %.2f)",close,c.player.pos.x,c.player.pos.y,c.player.pos.z,h.player.pos.x,h.player.pos.y,h.player.pos.z);
+    logLine("[infection-knightmare] human reel distance=%.3f travel=%.3f ambush=%.3f body=(%.2f %.2f %.2f) target=(%.2f %.2f %.2f)",close,h.pvpm.find(cid)->infection.grapple.travel,h.pvpm.find(cid)->infection.ambushUntil-h.pvpm.t,c.player.pos.x,c.player.pos.y,c.player.pos.z,h.player.pos.x,h.player.pos.y,h.player.pos.z);
     check("the moving-body winch closes fourteen metres rapidly without overlap or automatic damage",close>.72f&&close<1.65f&&agree(100)&&h.pvpm.find(cid)->infection.grapple.serial==humanSerial);
+    check("batched movement packets still earn an ambush after a human grapple",h.pvpm.find(cid)->infection.grapple.travel>=1.5f&&h.pvpm.find(cid)->infection.ambushUntil>h.pvpm.t);
     Vec3 aim=h.player.pos-c.player.pos;c.player.yaw=std::atan2(-aim.x,-aim.z);c.player.pitch=0;c.melee();advance(.65f);
     logLine("[infection-knightmare] hook melee kind=%d hp=%.1f/%.1f/%.1f time=%.2f next=%.2f timer=%.2f struck=%d hostBody=(%.2f %.2f %.2f) ownerBody=(%.2f %.2f %.2f)",h.pvpm.find(cid)->infection.kind,h.pvpm.find(hid)->health,c.pvpm.find(hid)->health,o.pvpm.find(hid)->health,h.pvpm.t,h.pvpm.find(cid)->infection.nextStrike,c.meleeTimer,c.meleeStruck,h.pvpm.find(cid)->pos.x,h.pvpm.find(cid)->pos.y,h.pvpm.find(cid)->pos.z,c.player.pos.x,c.player.pos.y,c.player.pos.z);
-    check("ordinary clicked claws after the reel deal 45 damage on all peers",agree(55));
+    check("clicked ambush claws after the reel deal 60 damage on all peers",agree(40));
     readyForHook();
     for(auto* g:{&h,&c,&o}){g->colliders.push_back({{-4,0,-8},{4,5,-7}});g->buildCollisionGrid();}
     pressG(c);drain(350);
