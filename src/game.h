@@ -1240,10 +1240,16 @@ private:
     bool infectionGrappleWindow(const Vec3& eye,const Vec3& dir,float range,InfectionGrapple& route) const;
     bool infectionGrappleWindowClear(const InfectionGrapple&) const;
     int infectionGrappleWindowPane(const InfectionGrapple&) const;
+    bool infectionFrameRoute(const Vec3& eye,const Vec3& dir,InfectionGrapple& route) const;
+    bool infectionFrameRay(const Vec3& from,const Vec3& to,int pane=-1) const;
+    void infectionFrameTap();
+    void infectionFrameUpdate();
+    void infectionFrameHud();
+    InfectionFrameControl infectionFrameControl;
     bool infectionGrappleTucked(int id) const;
     int infectionGrappleWindowPhase=0;
     bool infectionGrappleAnchor(const InfectionGrapple& grapple,Vec3& anchor,bool rendered=false) const;
-    bool infectionGrappleAction(int id,int epoch,int life,int yaw,int pitch,bool release=false);
+    bool infectionGrappleAction(int id,int epoch,int life,int yaw,int pitch,bool release=false,bool frame=false);
     void infectionGrappleInput(bool release=false);
     bool infectionGrappleArmor(int id) const;
     void infectionGrappleEnd(PvpPlayer& p,bool reward=true);

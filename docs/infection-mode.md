@@ -1,6 +1,6 @@
 # Infection
 
-Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 80 / snapshot IF17). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
+Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 81 / snapshot IF18). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
 
 ## Round rules
 
@@ -516,3 +516,17 @@ The two failures are existing SP-03 QUAKE specialty-launcher authentication/iden
 The final build has 630 matching source fingerprints. OpenGL captures at 1280x720 were inspected for normal rope attachment, the tucked window pose and the updated class selector. The final visual adjustment attaches the cable to the cached animated wrist; the final 103-check run followed that adjustment. The broader suite reports retain their earlier candidate binary hashes. Results, individual reports, baseline evidence and capture manifests are indexed in build_melee_review/grapple-flow-validation.json.
 
 Testing used real UDP peers on one PC and scripted renderer fixtures; a physical multi-PC LAN session and live host migration were not tested. Optional Shipment Source assets were absent. All LAN participants must update together to protocol 80 / IF17.
+
+### Knightmare frame breach
+
+Aim at a usable window or door frame within 80 metres. A red bracket marks the opening; tap G twice within 280 ms to rush automatically to its far side. This uses four times the normal world-grapple cruise speed (196 m/s), with braking at the opening and landing. No held input is needed. Space releases the cable. A single tap at a marked frame still starts the normal grapple when the double-tap interval ends; normal object/human grappling and held wall clings remain available.
+
+The host chooses and validates the route, glass and landing. Doorways, open windows and thin transparent glass panes use the same geometry checks, including bullet-blocking glass for the breach. The pane remains intact for ordinary movement. Painted windows on solid walls, sealed doors, blocked landings and openings narrower than the folded character are rejected. Frame traversal does not automatically damage a camper; claws still require a deliberate valid attack. The existing grapple recharge and earned ambush apply.
+
+Frame-breach validation (2026-12-06): 872 checks passed across 12 selected native suites, using the latest applicable result for each suite. The final executable passed all 96 new frame tests again after a capture-fixture-only correction. Those cases cover real double-tap input, single-tap fallback, UI/death cancellation, range boundaries, 196 m/s cruise, safe arrival, thin-wall sweeps, blocked interiors, glass collision, stale/duplicate requests, snapshot round-tripping, and a remote owner crossing glass with 12% packet loss and 20% duplication. Host, owner and observer agree on the final body location.
+
+Real-map targeting checks include all 20 Elm Court panes, all 42 upper-floor courtyard windows across both Wooden Palace castles, and representative frames in Frostlight Valley and The Train. The test arena was corrected to use matching bounds and cleared door-collider references on every peer; normal map geometry is still tested separately. No geometry or gameplay assertion was removed to obtain a pass.
+
+Other selected suites passed: grapple flow (103), windows (35), Knightmare (57), predator abilities (46), Harpy (32), Infection rules (165), poison (68), expansion networking (28), shared health (41), melee (29), and shared PvP networking (172). The first five precede the final tall-frame targeting refinement; every report retains its own engine hash. The two unrelated specialty-launcher assertions previously reproduced on unchanged main remain documented above and were not rerun for this addition.
+
+The final 632 source fingerprints match the review executable. Actual 1280x720 OpenGL captures show the ready bracket, second-tap prompt and folded character with the cable attached to its hand. Capture fixtures retain a human participant so normal victory rules stay active. Reports and capture hashes are indexed in build_melee_review/frame-breach-validation.json. Networking was tested with real UDP peers on one PC; physical multi-PC LAN play and live host migration remain untested. Everyone must update together to protocol 81 / IF18.
