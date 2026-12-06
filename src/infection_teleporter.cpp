@@ -10,50 +10,20 @@ bool Game::infectionTeleportPoseAllowed(int id) const {
     return !p||!p->alive||p->infection.teleportLife!=p->life||i==infectionTeleportPending.end()||i->second!=p->infection.teleportSerial;
 }
 
-bool Game::infectionTeleport(int id,int epoch,int life) {
+bool Game::infectionTeleport(int id,int epoch,int life,int* result) {
+    if(result)*result=IT_UNAVAILABLE;
     if(!net.isHost()||!infectionOn()||pvpm.over||pvpm.infection.phase!=INFECTION_ACTIVE||epoch!=pvpm.epoch)return false;
     infectionTeleportUpdate(false); // Establish this epoch before adding a pending relocation.
     auto* actor=pvpm.find(id);auto* owner=net.findById(id);
-    if(!actor||!owner||!actor->connected||!actor->alive||actor->life!=life||owner->ownerLife!=life||
-       actor->team!=INFECTION_INFECTED||actor->infection.kind!=INFECTION_TELEPORTER||actor->infection.teleportUsed>=INFECTION_TELEPORT_CHARGES||pvpm.isProtected(id))return false;
-    if(actor->infection.teleportLife==life&&pvpm.t<actor->infection.teleportAt+INFECTION_TELEPORT_REUSE)return false;
-    auto body=[&](const PvpPlayer& p){const auto* n=net.findById(p.id);return p.id==pvpLocalId()?player.pos:n?Vec3(n->x,n->y,n->z):p.pos;};
-    const Vec3 origin=body(*actor);const PvpPlayer* nearest=nullptr;float best=INFECTION_TELEPORT_RANGE*INFECTION_TELEPORT_RANGE+.0001f;
-    for(const auto& p:pvpm.pl)if(p.present&&p.connected&&p.alive&&p.team==INFECTION_SURVIVOR) {
-        const auto* n=net.findById(p.id);if(!n||n->ownerLife!=p.life)continue;
-        const float d=length2(body(p)-origin);
-        if(d<best){best=d;nearest=&p;}
-    }
-    if(!nearest)return false;
-    const Vec3 human=body(*nearest);const auto* humanPeer=net.findById(nearest->id);
-    const float yaw=nearest->id==pvpLocalId()?player.yaw:humanPeer->yaw;
-    const float humanFloor=groundHeightAt(human.x,human.z,.36f,human.y,.1f);
-    Vec3 destination;bool found=false;
-    // Prefer the rear, then either side when a wall protects the human's back.
-    // Keep the same short approach gap on every angle, without a delayed strike.
-    // A blocked nearest human does not silently target a different player.
-    for(float distance:{INFECTION_TELEPORT_LANDING}) {
-        for(float angle:{0.f,-.26f,.26f,-.52f,.52f,-.78f,.78f,-1.05f,1.05f,-1.30f,1.30f,-PI*.5f,PI*.5f}) {
-            Vec3 at=human+Vec3(std::sin(yaw+angle),0,std::cos(yaw+angle))*distance;
-            at.y=groundHeightAt(at.x,at.z,.4f,humanFloor+.15f,.45f);
-            Vec3 bounded=at;clampToWorld(bounded);
-            if(length2(bounded-at)>.0001f||std::fabs(at.y-humanFloor)>.65f||circleBlocked(at.x,at.z,at.y,.4f,1.8f,0)||
-               ceilingHeightAt(at.x,at.z,.4f,at.y+.05f)-at.y<1.82f||trav.deepAt(at.x,at.z,at.y))continue;
-            bool unsafe=false;for(const auto& kill:trav.kills)unsafe|=kill.box.contains(at+Vec3(0,.05f,0));
-            if(mapIndex==trainMapId())unsafe|=at.y<1.1f||std::fabs(at.x)>7.6f||at.z<TrainLayout::front||at.z>TrainLayout::rear;
-            for(const auto& p:pvpm.pl)if(p.id!=id&&p.present&&p.connected&&p.alive)unsafe|=length2(body(p)-at)<.95f*.95f;
-            const Vec3 ray=at-human;const float span=length(ray);float hit;Vec3 normal;
-            if(unsafe||rayBallistic(human+Vec3(0,1.15f,0),ray/span,span,hit,normal))continue;
-            destination=at;found=true;break;
-        }
-        if(found)break;
-    }
-    if(!found)return false;
-    auto& t=actor->infection;++t.teleportUsed;++t.teleportSerial;t.teleportLife=life;t.teleportTarget=nearest->id;
-    t.teleportAt=pvpm.t;t.teleportPos=destination;t.teleportWarn=human;
-    const Vec3 facing=human-destination;t.teleportYaw=std::atan2(-facing.x,-facing.z);
+    if(!actor||!owner||actor->life!=life||owner->ownerLife!=life)return false;
+    const auto plan=infectionTeleportPlan(id);
+    if(plan.result!=IT_READY){if(result)*result=plan.result;return false;}
+    auto& t=actor->infection;++t.teleportUsed;++t.teleportSerial;t.teleportLife=life;t.teleportTarget=plan.target;
+    t.teleportAt=pvpm.t;t.teleportPos=plan.destination;t.teleportWarn=plan.human;t.teleportYaw=plan.yaw;
+    if(t.teleportRequest>0)t.teleportResult=IT_SUCCESS;
+    if(result)*result=IT_SUCCESS;
     t.nextStrike=pvpm.t;
-    actor->pos=destination;net.relocatePlayer(id,destination,t.teleportYaw);
+    actor->pos=plan.destination;net.relocatePlayer(id,plan.destination,t.teleportYaw);
     if(id!=pvpLocalId())infectionTeleportPending[id]=t.teleportSerial;
     pvpm.noteFire(id,false,false);
     infectionTeleportUpdate(false);infectionBroadcastState();return true;
@@ -75,6 +45,7 @@ void Game::infectionTeleportUpdate(bool inputs) {
     if(infectionTeleportEpoch!=pvpm.epoch) {
         infectionTeleportEpoch=pvpm.epoch;infectionTeleportApplied.clear();infectionTeleportSeen.clear();infectionTeleportPending.clear();
     }
+    infectionTeleportFlowUpdate();
     if(net.isHost()&&inputs)for(auto i=net.evModeIn.begin();i!=net.evModeIn.end();) {
         if(i->line.rfind("MI ITA ",0)!=0){++i;continue;}
         std::istringstream in(i->line.substr(7));int epoch,life,serial;uint32_t sequence;std::string extra;
@@ -86,12 +57,23 @@ void Game::infectionTeleportUpdate(bool inputs) {
         if(t.teleportSerial<=infectionTeleportApplied[p.id]||t.teleportLife!=p.life||!p.alive)continue;
         if(p.id==pvpLocalId()) {
             if(pvpAppliedLife!=p.life)continue; // Never acknowledge an unapplied respawn grant.
-            player.pos=t.teleportPos;player.yaw=t.teleportYaw;player.pitch=0;player.vel={};player.onGround=true;
+            // Keep input-relative horizontal momentum through the discontinuity.
+            // Grounded arrival cancels vertical/launch impulses, never mouse aim.
+            const Vec3 oldForward(-std::sin(player.yaw),0,-std::cos(player.yaw)),oldRight(std::cos(player.yaw),0,-std::sin(player.yaw));
+            const float forwardSpeed=dot(player.vel,oldForward),sideSpeed=dot(player.vel,oldRight);
+            player.pos=t.teleportPos;player.yaw=t.teleportYaw;
+            player.vel=Vec3(-std::sin(player.yaw),0,-std::cos(player.yaw))*forwardSpeed+Vec3(std::cos(player.yaw),0,-std::sin(player.yaw))*sideSpeed;
+            const float speed=length(player.vel),cap=std::max(1.f,7.9f*modesSprintMul()*weaponMovementMul(weapons[curWeapon],curWeapon)*pvpm.infectionSpeed(p.id));
+            if(speed>cap)player.vel*=cap/speed;
+            if(state!=ST_PLAY)player.vel={};
+            player.onGround=true;player.launch={};
             player.mantleT=player.slideT=0;trav.onLadder=-1;
             // Preserve held movement. Cancel the old swing, but let a new click
             // start immediately using its ordinary contact animation timing.
             meleeTimer=infectionAttackCharge=0;infectionLunge=false;
+            actQueue=ActionQueue();
             lungeLeft=lungeT=0;infectionAttackAt=gameTime;
+            auto& flow=infectionTeleportControl;flow.arrivedAt=gameTime;flow.waiting=false;flow.feedbackUntil=0;
             p.pos=player.pos;net.relocatePlayer(p.id,player.pos,player.yaw);netPushLocal();
             if(!net.isHost())net.sendModeInput("MI ITA "+std::to_string(pvpm.epoch)+" "+std::to_string(p.life)+" "+std::to_string(t.teleportSerial)+" "+std::to_string(net.localMoveSequence()));
         } else if(!net.isHost())net.relocatePlayer(p.id,p.pos,t.teleportYaw);
@@ -128,6 +110,7 @@ void Game::infectionTeleportEffects() {
 
 void Game::infectionTeleportHud() {
     const auto* local=pvpm.find(pvpLocalId());if(!infectionOn()||pvpm.over||!local||!local->alive)return;
+    infectionTeleportFlowHud();
     const float u=std::min(width/1280.f,height/720.f);
     for(const auto& p:pvpm.pl) {
         const auto& t=p.infection;const float age=pvpm.t-t.teleportAt;

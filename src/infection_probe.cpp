@@ -130,6 +130,23 @@ void infectionNativeProbe(Game& g,float){
         actor->pos=t.teleportPos;peer->x=peer->rx=actor->pos.x;peer->y=peer->ry=actor->pos.y;peer->z=peer->rz=actor->pos.z;
     }
     if(view=="recharge") {auto* p=g.pvpm.find(g.pvpLocalId());p->infection.visionUsed=1;p->infection.visionUntil=g.pvpm.t-20;g.infectionGear=1;}
+    if(view=="teleport-ready"||view=="teleport-blink"||view=="teleport-blocked") {
+        g.infectionPreference=INFECTION_TELEPORTER;
+        auto* local=g.pvpm.find(g.pvpLocalId());local->team=INFECTION_INFECTED;
+        local->infection.kind=local->infection.selected=INFECTION_TELEPORTER;local->protectUntil=0;
+        local->health=g.pvpm.infectionHealth(local->id);g.net.applyPvpTeam(local->id,local->team);
+        auto* human=g.pvpm.find(2);human->team=INFECTION_SURVIVOR;human->protectUntil=0;g.net.applyPvpTeam(2,human->team);
+        human->pos=origin+Vec3(0,0,-4);auto* peer=g.net.findById(2);
+        peer->x=peer->rx=human->pos.x;peer->y=peer->ry=human->pos.y;peer->z=peer->rz=human->pos.z;
+        for(auto& actor:g.pvpm.pl)if(actor.id>2){
+            actor.pos=origin+Vec3(float(actor.id),0,12);auto* other=g.net.findById(actor.id);
+            other->x=other->rx=actor.pos.x;other->y=other->ry=actor.pos.y;other->z=other->rz=actor.pos.z;
+        }
+        auto& flow=g.infectionTeleportControl;flow.epoch=g.pvpm.epoch;flow.life=local->life;
+        flow.waiting=false;flow.arrivedAt=view=="teleport-blink"?g.gameTime-.075f:-10.f;
+        flow.feedback=view=="teleport-blocked"?IT_BLOCKED:IT_READY;flow.feedbackUntil=view=="teleport-blocked"?g.gameTime+1:0;
+        if(g.frameNo==g.shotFrame-1)logLine("[infection-render] teleport marker=%d blink=%.2f status=%d",g.infectionTeleportVisibleTarget(),g.infectionTeleportBlink(),flow.feedback);
+    }
     if(view=="nightvision") {auto* p=g.pvpm.find(g.pvpLocalId());p->infection.visionUsed=1;p->infection.visionUntil=g.pvpm.t+2;g.pvpAppliedLife=p->life;}
     if(view=="flares") {
         auto* p=g.pvpm.find(g.pvpLocalId());p->infection.flaresUsed=3;

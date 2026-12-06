@@ -1240,7 +1240,17 @@ private:
     int infectionGrappleHoldSerial=0,infectionGrappleHoldRequest=0,infectionGrappleClingPreview=0;
     bool infectionGrappleHeld=false; float infectionGrappleHoldSend=0;
     std::unordered_map<int,int> infectionGrappleHeard;
-    bool infectionTeleport(int id,int epoch,int life);
+    bool infectionTeleport(int id,int epoch,int life,int* result=nullptr);
+    InfectionTeleportPlan infectionTeleportPlan(int id,bool landing=true) const;
+    bool infectionTeleportRequest(int id,int epoch,int life,int request);
+    void infectionTeleportInput();
+    void infectionTeleportRead(const std::string& line);
+    void infectionTeleportFlowUpdate();
+    bool infectionTeleportAttackInput();
+    int infectionTeleportVisibleTarget() const;
+    float infectionTeleportBlink() const;
+    void infectionTeleportFlowHud();
+    InfectionTeleportControl infectionTeleportControl;
     bool infectionTeleportAck(int id,int epoch,int life,int serial,uint32_t sequence);
     bool infectionTeleportPoseAllowed(int id) const;
     void infectionTeleportUpdate(bool inputs=true);

@@ -1034,14 +1034,15 @@ void Game::updateWeapons(float dt) {
         aiming = adsLatch = false;
         adsT = scopeFade = 0;
         if (infectionCanFight()) {
-            if (actPressed(ACT_KNIFE) || (mousePressed[0] && !mouseDown[0])) {
+            const bool teleportInput=infectionTeleportAttackInput();
+            if (!teleportInput && (actPressed(ACT_KNIFE) || (mousePressed[0] && !mouseDown[0]))) {
                 infectionLunge=false;
                 melee();
             }
-            if (mousePressed[0] && mouseDown[0] && gameTime>=infectionAttackAt && meleeTimer<=0)
+            if (!teleportInput && mousePressed[0] && mouseDown[0] && gameTime>=infectionAttackAt && meleeTimer<=0)
                 infectionAttackCharge=std::max(dt,.001f);
-            else if (infectionAttackCharge>0) infectionAttackCharge+=dt;
-            if (infectionAttackCharge>0 && (!mouseDown[0] || infectionAttackCharge>=infectionConfig().lungeCharge)) {
+            else if (!teleportInput && infectionAttackCharge>0) infectionAttackCharge+=dt;
+            if (!teleportInput && infectionAttackCharge>0 && (!mouseDown[0] || infectionAttackCharge>=infectionConfig().lungeCharge)) {
                 infectionLunge=mouseDown[0] && player.onGround;
                 infectionAttackCharge=0;
                 melee();

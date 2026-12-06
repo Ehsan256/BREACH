@@ -53,7 +53,7 @@ int runInfectionHarpyTests(Game&) {
     for(int a=0;a<INFECTION_CLASS_COUNT;++a)for(int b=0;b<INFECTION_CLASS_COUNT;++b){snap.pl[0].infection.kind=a;snap.pl[0].infection.selected=b;forms&=pvpDecodeState(pvpEncodeState(snap).c_str(),decoded)&&decoded.pl[0].infection.kind==a&&decoded.pl[0].infection.selected==b;}
     check("all current and preferred class pairs round-trip",forms);
     snap.pl[0].infection.kind=7;check("unknown class in a snapshot is rejected",!pvpDecodeState(pvpEncodeState(snap).c_str(),decoded));
-    auto wire=pvpEncodeState(h.pvpm.snapshot());const auto version=wire.find(" IF 15 ");if(version!=std::string::npos)wire.replace(version,7," IF 9 ");
+    auto wire=pvpEncodeState(h.pvpm.snapshot());const auto version=wire.find(" IF 16 ");if(version!=std::string::npos)wire.replace(version,7," IF 9 ");
     check("older infected snapshots cannot silently corrupt the match",!pvpDecodeState(wire.c_str(),decoded));
     Enemy e;e.creature=XC_HUNTER;e.flightForm=true;e.alive=true;e.seed=123;
     std::vector<Vertex> ground,air,attack;std::vector<uint32_t> indices;

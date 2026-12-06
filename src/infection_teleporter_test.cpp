@@ -40,7 +40,7 @@ int runInfectionTeleporterTests(Game&) {
     auto setup=[&](Vec3 human=Vec3(0,0,-4),Vec3 zombie=Vec3()){
         place(c,zombie);place(h,human);place(o,{22,0,-22});drain(230);
         for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}for(auto* g:{&h,&c,&o})g->spawnShield=0;
-        h.pvpm.find(hid)->health=100;h.pvpSyncVitals(hid);auto& t=h.pvpm.find(cid)->infection;t.teleportUsed=0;t.teleportAt=h.pvpm.t-2;t.nextStrike=0;
+        h.pvpm.find(hid)->health=100;h.pvpSyncVitals(hid);auto& t=h.pvpm.find(cid)->infection;t.teleportUsed=0;t.teleportAt=h.pvpm.t-2;t.nextStrike=0;t.teleportRequest=0;t.teleportResult=IT_READY;
         h.infectionTeleportPending.clear();c.infectionAttackAt=c.meleeTimer=0;h.infectionBroadcastState();drain(200);
     };
     auto healthSame=[&](int id,float hp){for(auto* g:{&h,&c,&o})if(std::fabs(g->pvpm.find(id)->health-hp)>.05f)return false;return true;};
