@@ -1224,6 +1224,12 @@ private:
     bool infectionGrappleAnchor(const InfectionGrapple& grapple,Vec3& anchor,bool rendered=false) const;
     bool infectionGrappleAction(int id,int epoch,int life,int yaw,int pitch,bool release=false);
     void infectionGrappleInput(bool release=false);
+    bool infectionGrappleArmor(int id) const;
+    void infectionGrappleEnd(PvpPlayer& p,bool reward=true);
+    bool infectionGrappleClingPoint(const InfectionGrapple&,const Vec3& feet,Vec3& contact) const;
+    bool infectionGrappleHold(int id,int epoch,int life,int held,int request,int serial);
+    bool infectionGrappleRetarget(int id,int epoch,int life,int yaw,int pitch,int serial);
+    void infectionGrappleControls();
     void infectionGrappleUpdate();
     bool infectionGrappleMove(float dt,const Vec3& wish);
     bool infectionNoFallDamage() const;
@@ -1231,6 +1237,8 @@ private:
     void infectionGrappleHud();
     int infectionGrappleEpoch=-1,infectionGrappleApplied=0,infectionGrappleReleased=0;
     float infectionGrappleStall=0,infectionGrapplePredict=0;
+    int infectionGrappleHoldSerial=0,infectionGrappleHoldRequest=0,infectionGrappleClingPreview=0;
+    bool infectionGrappleHeld=false; float infectionGrappleHoldSend=0;
     std::unordered_map<int,int> infectionGrappleHeard;
     bool infectionTeleport(int id,int epoch,int life);
     bool infectionTeleportAck(int id,int epoch,int life,int serial,uint32_t sequence);

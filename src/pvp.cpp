@@ -669,6 +669,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
         p->infection.spitAt = -10;
         p->infection.teleportUsed = 0;
         p->infection.grapple.until=0; // Keep the cue and cooldown history; life stamps invalidate old tethers.
+        p->infection.grapple.clinging=p->infection.grapple.armored=false;p->infection.ambushUntil=0;
         p->infection.redeploy = false;
         p->infection.screamUsed = 0; // Historical cue remains for reliable audio/reveal across respawns.
         p->health = infectionHealth(id);
