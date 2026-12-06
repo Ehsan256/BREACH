@@ -1,6 +1,6 @@
 # Infection
 
-Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 78 / snapshot IF16). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
+Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 79 / snapshot IF17). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
 
 ## Round rules
 
@@ -34,7 +34,11 @@ Tap fire to claw or hold for a lunge. Existing cover, range, cooldown, and poiso
 
 Screamer has long volumetric hair and a torn gown on the existing licensed Siren rig, including a full scream pose. Her scream plays globally on the voice bus, respecting audio settings. It interrupts the positional zombie vocal channel and holds other growls until the reveal ends. Humans receive an exposure warning; living infected receive live human markers through cover and a temporary north-up radar. Markers disappear on conversion, death or expiry. The host validates class, life, spawn protection and remaining charge. Reliable snapshots carry a monotonic audio cue; duplicate packets cannot repeat it. A fresh scream can start when the previous three-second reveal has ended. All three charges return on respawn, while the cue history prevents delayed packets from replaying an old scream.
 
-Poison retains its swept host collision, damage and four-second cooldown. Its glowing core, moving trail, bubbling pool and at most two nearby visible lights provide readable feedback without adding network particles.
+Poison starts a local hand wind-up immediately on G. During the 0.22-second wind-up, running, strafing and aim remain live; the host samples the current body and aim at release. One G press during the last 200 ms of the four-second recharge or claw recovery is buffered. Pausing, death, class redeployment and a new round discard buffered input. The green recharge ring fills continuously, pulses READY, and reports RECHARGING, THROW BLOCKED, SPAWN PROTECTED or a busy/connection state when appropriate. A wall appearing during wind-up cancels release and refunds recharge.
+
+The 14 cm poison blob sweeps against human capsules and visible static world triangles, including grazing contact. Human collision follows current jumping and crouching bodies. LAN projectile presentation smooths corrections and continues between snapshots, with cover checks on the displayed motion. Infection snapshots carry a millisecond match clock so the 200 ms input buffer and 220 ms release stay aligned. Only the host applies damage and sends the green hit confirmation; duplicate requests and receipts cannot repeat a projectile or hit cue. Wet impacts reuse the existing toxic-splash sound.
+
+Direct hits deal 30 damage. Ground pools last three seconds and deal **10 damage per second** while a human stands in them. Overlapping pools share that rate. Damage is accumulated from exposure time and normally sent in five-damage batches every half second; leaving or expiry flushes only earned fractional damage. Cover and ground-height checks protect humans behind walls or above the pool. Pools lose glow, light and bubbles during the final 0.85 seconds while retaining their readable danger footprint. At most two nearby visible poison lights are submitted per view.
 
 Harpy has an independent model with swept cranial quills and ribbed arm membranes instead of Screamer hair and clothing. Its replacement anatomical head has a narrow hooked nose, pointed ears and individual fangs, with an original pale facial texture. Harpy and Knightmare take no fall damage, including falls unrelated to an ability. Landing on a human never deals damage. Harpy's clicked melee deals 30 damage; Knightmare's deals 45, or 60 for the first successful ambush hit. Ordinary range, collision and cooldown checks apply.
 
@@ -71,6 +75,8 @@ Flare counts and the night-vision recharge deadline belong to the round, not the
 
 ## Validation entry points
 
+- `--infection-poison-test`: real three-peer UDP throws, live release aim, 200 ms buffering, sphere contacts, variable-rate pool damage, non-stacking exposure, hit feedback, snapshots, packet impairment and resets.
+
 - `--infection-teleport-flow-test`: three real UDP peers exercise running/strafe momentum, vertical aim, buffered claw contact, landing ranking, visible-only targeting, authoritative rejection feedback, packet loss/duplication and reset behavior.
 
 - `--infection-knightmare-test`: real three-peer world/body grapples, moving human targets, tower climbs, melee, steering, obstruction and cooldown checks; model geometry and glow limits.
@@ -81,7 +87,7 @@ Flare counts and the night-vision recharge deadline belong to the round, not the
 - `--infection-expansion-test`: classes, poison damage, added maps, and packet fragmentation.
 - `--infection-expansion-nettest`: four real loopback UDP peers, packet loss/duplication, class selection, three flares, one vision use, Screamer selection/respawns/G activation/audio cue deduplication/team reveal, damage, and maximum-size fragmented snapshots.
 - `--pvp-nettest`: existing multiplayer lifecycle, Infection conversion, tactics, map rematch, the host respawn choice, and exhausted-horde victory.
-- `tools/capture-infection.ps1`: actual-renderer views `picker`, `nightvision`, `flares`, `survivor`, `infected`, `attack`, `scream`, `poison`, `flight`, `teleport`, `teleport-ready`, `teleport-blink`, `teleport-blocked`, `recharge`, `knightmare`, `knightmare-far`, `knightmare-back`, `knightmare-side`, `knightmare-50`, `knightmare-55`, `harpy`, `teleporter-face`, `teleporter-side`, and `grapple`. These scripted visual fixtures are not multiplayer tests.
+- `tools/capture-infection.ps1`: actual-renderer views `picker`, `nightvision`, `flares`, `survivor`, `infected`, `attack`, `scream`, `poison`, `poison-ready`, `poison-windup`, `poison-recharge`, `poison-hit`, `poison-fade`, `flight`, `teleport`, `teleport-ready`, `teleport-blink`, `teleport-blocked`, `recharge`, `knightmare`, `knightmare-far`, `knightmare-back`, `knightmare-side`, `knightmare-50`, `knightmare-55`, `harpy`, `teleporter-face`, `teleporter-side`, and `grapple`. These scripted visual fixtures are not multiplayer tests.
 
 [Creature credits](extraction-mode.md#imported-creature-characters) and [soundtrack credits](../assets/infection/audio/CREDITS.md).
 
@@ -485,3 +491,14 @@ The other suites passed: Teleporter (45), predator abilities (46), Knightmare (5
 Actual 1280x720 OpenGL captures of the ready marker, peak blink and LANDING BLOCKED message were inspected. Comparing ready and peak-blink captures found no changed pixels in the interior rectangle from (64,48) to (1216,672). The final capture-only fixture correction holds the selected Teleporter form; after that correction and rebuild, all 48 Teleporter flow checks passed again on the final executable. The broader run predates only that opt-in fixture correction.
 
 Reports retain their respective engine hashes in `build_melee_review/headless-teleport-flow-verified.json`, `headless-teleport-flow-final.json`, and `teleporter-flow-validation.json`; screenshots and capture manifests are in `infection-captures`. These are engine tests and scripted renderer fixtures with real UDP peers on one PC. A physical multi-PC LAN play session and live host migration were not available. All participants must update to protocol 78 / IF16.
+
+
+### Bileweaver flow validation (2026-12-06)
+
+The review build passed **1,021 checks across 16 native suites**: 68 new poison checks, Teleporter flow and abilities, Knightmare/Harpy/window movement, Infection rules and loadouts, Screamer, expansion and four-peer networking, PvP health, melee, shared PvP networking, and ballistic cover. The cover audit checked 33 available maps; optional Shipment Source assets were absent and explicitly skipped instead of opening a startup error dialog.
+
+The new three-peer poison suite exercises the actual G input and authoritative damage paths: movement and aim during wind-up, final-200-ms recharge/claw buffering, cancellation, grazing/missing/crouching/jumping human contacts, wall shielding, host and remote victims, direct-hit deduplication, 10 DPS at 10/20/33/100 ms ticks, fractional exposure, overlapping pools, lethal conversion, stale lives, respawn/rematch cleanup, and 15% packet loss with 25% duplication. The existing wet splash also rendered audible, non-clipping offline PCM.
+
+The OpenGL renderer was captured and inspected at 1280x720 for readiness, wind-up, half recharge, confirmed green hit feedback, and fresh versus fading pools. After correcting only the opt-in capture fixture's wind-up status and pool placement, the build was repeated and all **68 poison checks passed again**. The final 629 source fingerprints match the review build. Reports retain their respective binary hashes in `headless-poison-flow-final.json`, `headless-poison-flow-delivery.json`, and `bileweaver-flow-validation.json` under `build_melee_review`; capture manifests are in `infection-captures`.
+
+These are native engine tests, real UDP peers on one PC, and scripted renderer fixtures. A physical multi-PC LAN play session and live host migration were not tested. All LAN participants must update together to protocol **79 / IF17**.

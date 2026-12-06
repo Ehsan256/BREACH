@@ -388,6 +388,7 @@ void Game::infectionPresentation() {
 void Game::infectionHud() {
     infectionScreamHud();
     infectionTeleportHud();
+    infectionSpitHud();
     infectionGrappleHud();
     infectionGearHud();
     const auto& round = pvpm.infection;

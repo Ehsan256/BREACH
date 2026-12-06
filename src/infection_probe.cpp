@@ -147,6 +147,27 @@ void infectionNativeProbe(Game& g,float){
         flow.feedback=view=="teleport-blocked"?IT_BLOCKED:IT_READY;flow.feedbackUntil=view=="teleport-blocked"?g.gameTime+1:0;
         if(g.frameNo==g.shotFrame-1)logLine("[infection-render] teleport marker=%d blink=%.2f status=%d",g.infectionTeleportVisibleTarget(),g.infectionTeleportBlink(),flow.feedback);
     }
+    if(view=="poison-ready"||view=="poison-windup"||view=="poison-recharge"||view=="poison-hit"||view=="poison-fade") {
+        g.infectionPreference=INFECTION_SPITTER;auto* local=g.pvpm.find(g.pvpLocalId());local->team=INFECTION_INFECTED;
+        local->infection.kind=local->infection.selected=INFECTION_SPITTER;local->protectUntil=0;local->health=125;
+        local->infection.nextSpit=view=="poison-recharge"?g.pvpm.t+2:view=="poison-windup"?g.pvpm.t+INFECTION_SPIT_RECHARGE-.14f:0;g.net.applyPvpTeam(local->id,local->team);
+        for(auto& actor:g.pvpm.pl)if(actor.id>1){
+            actor.pos=actor.id==2?origin+Vec3(0,0,-4):origin+Vec3(float(actor.id),0,12);
+            if(actor.id==2){actor.team=INFECTION_SURVIVOR;g.net.applyPvpTeam(2,actor.team);}
+            auto* peer=g.net.findById(actor.id);peer->x=peer->rx=actor.pos.x;peer->y=peer->ry=actor.pos.y;peer->z=peer->rz=actor.pos.z;
+        }
+        auto& flow=g.infectionSpitControl;flow.epoch=g.pvpm.epoch;flow.life=local->life;
+        flow.animationAt=view=="poison-windup"?g.gameTime-.14f:-10;flow.cancelAt=-10;flow.waiting=view=="poison-windup";flow.sentAt=g.gameTime-.14f;
+        flow.hitAt=view=="poison-hit"?g.gameTime-.06f:-10;flow.readyAt=view=="poison-ready"?g.gameTime-.18f:-10;
+        if(view=="poison-fade"){
+            g.player.pitch=-.28f;
+            g.pvpm.infection.spit.clear();
+            for(int i=0;i<2;++i){InfectionSpit pool;pool.id=i+1;pool.owner=local->id;pool.life=local->life;pool.pos=origin+Vec3(i?2.6f:-2.6f,0,-4.8f);
+                pool.pos.y=g.groundHeightAt(pool.pos.x,pool.pos.z,.05f,origin.y+2,.2f)+.06f;
+                pool.impact=pool.born=g.pvpm.t-(i?2.7f:.5f);pool.simulated=g.pvpm.t;g.pvpm.infection.spit.push_back(pool);}
+        }
+        if(g.frameNo==g.shotFrame-1)logLine("[infection-render] poison age=%.2f cooldown=%.2f hit=%.2f",g.infectionSpitPoseAge(),g.infectionSpitRemaining(),g.gameTime-flow.hitAt);
+    }
     if(view=="nightvision") {auto* p=g.pvpm.find(g.pvpLocalId());p->infection.visionUsed=1;p->infection.visionUntil=g.pvpm.t+2;g.pvpAppliedLife=p->life;}
     if(view=="flares") {
         auto* p=g.pvpm.find(g.pvpLocalId());p->infection.flaresUsed=3;

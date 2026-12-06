@@ -16,6 +16,8 @@ float infectionCullDistance(bool infected);
 struct InfectionSpit {
     int id=0,owner=0,life=0; Vec3 pos,velocity;
     float born=0,impact=-1,nextTick=0;
+    int request=0; bool released=true;
+    float simulated=0; // Authoritative position timestamp; milliseconds on the wire.
 };
 
 enum InfectionPhase { INFECTION_WAITING, INFECTION_PREPARING, INFECTION_ACTIVE, INFECTION_FINISHED };
@@ -125,6 +127,21 @@ struct InfectionGrapple {
 };
 constexpr float INFECTION_SPIT_RECHARGE = 4.f;
 constexpr float INFECTION_SPIT_WINDUP = .22f;
+constexpr float INFECTION_SPIT_BUFFER=.20f, INFECTION_SPIT_RADIUS=.14f, INFECTION_SPIT_SPEED=18.f, INFECTION_SPIT_GRAVITY=3.5f;
+constexpr float INFECTION_POISON_SECONDS=3.f, INFECTION_POISON_RADIUS=2.3f, INFECTION_POISON_DPS=10.f;
+enum InfectionSpitResult { IP_READY, IP_WINDUP, IP_RELEASED, IP_RECHARGING, IP_BLOCKED, IP_PROTECTED, IP_BUSY, IP_UNAVAILABLE, IP_QUEUED, IP_CONNECTION_DELAY };
+struct InfectionSpitControl {
+    int epoch=-1,life=0,request=0,reply=0,result=IP_READY,feedback=IP_READY,hitSeen=0;
+    bool waiting=false,wasReady=false;
+    float queuedUntil=0,sentAt=-10,animationAt=-10,cancelAt=-10,feedbackUntil=0,readyAt=-10,hitAt=-10,readyUntil=0;
+};
+struct InfectionSpitVisual {
+    Vec3 pos; float seenAt=0; bool initialized=false,impactHeard=false;
+};
+struct InfectionPoisonExposure {
+    int life=0,owner=0,ownerLife=0; float damage=0; Vec3 source;
+};
+inline float infectionPoisonFade(float age) { return 1-smoothstepf(INFECTION_POISON_SECONDS-.85f,INFECTION_POISON_SECONDS,age); }
 constexpr float INFECTION_SCREAM_SECONDS = 3.f;
 constexpr int INFECTION_SCREAM_CHARGES = 3;
 
@@ -133,6 +150,7 @@ struct InfectionPlayer {
     float visionUntil = 0, gearReady = 0;
     std::array<InfectionFlare,INFECTION_FLARES> flares{};
     int kind=INFECTION_RUNNER,selected=INFECTION_RUNNER,spitRequest=0;
+    int spitResult=IP_READY,spitHitSerial=0;
     float nextSpit=0,spitAt=-10;
     int screamUsed=0, screamSerial=0;
     float screamAt=-10;

@@ -1034,7 +1034,7 @@ void Game::updateWeapons(float dt) {
         aiming = adsLatch = false;
         adsT = scopeFade = 0;
         if (infectionCanFight()) {
-            const bool teleportInput=infectionTeleportAttackInput();
+            const bool teleportInput=infectionTeleportAttackInput()||infectionSpitHandsBusy();
             if (!teleportInput && (actPressed(ACT_KNIFE) || (mousePressed[0] && !mouseDown[0]))) {
                 infectionLunge=false;
                 melee();
@@ -3262,10 +3262,10 @@ void Game::updatePointLights() {
         }
         int poisonLights=0;
         for(const auto& shot:pvpm.infection.spit) {
-            if(pvpm.t<shot.born || (shot.impact>=0 && pvpm.t-shot.impact>=3))continue;
-            Vec3 at=shot.pos+Vec3(0,.2f,0);
+            if(!shot.released||pvpm.t<shot.born || (shot.impact>=0 && pvpm.t-shot.impact>=INFECTION_POISON_SECONDS))continue;
+            Vec3 at=infectionSpitDrawPosition(shot)+Vec3(0,.2f,0);
             if(length2(at-eye)>14.f*14.f || !lineOfSight(eye,at))continue;
-            float pulse=.85f+.15f*std::sin(pvpm.t*14+shot.id);
+            float pulse=(.85f+.15f*std::sin(pvpm.t*14+shot.id))*(shot.impact<0?1:infectionPoisonFade(pvpm.t-shot.impact));
             add(at,Vec3(.38f,2.1f,.055f)*pulse,shot.impact<0?3.8f:4.8f);
             if(++poisonLights==2)break;
         }
