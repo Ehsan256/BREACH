@@ -10,7 +10,9 @@ int Game::infectionGrappleWindowPane(const InfectionGrapple& g) const {
     const Vec3 mid=(g.entry+g.exit)*.5f;const int axis=std::fabs(g.normal.x)>.5f?0:2,along=axis==0?2:0;
     for(int i=0;i<int(colliders.size());++i){
         const auto& b=colliders[i];const Vec3 size=b.mx-b.mn;
-        if(b.mat!=MAT_WHITE||(b.flags&(CF_NO_PLAYER|CF_NO_BULLET|CF_NO_VISION))!=(CF_NO_BULLET|CF_NO_VISION)||
+        const bool glass=g.frame?((b.flags&CF_NO_VISION)&&!(b.flags&CF_NO_PLAYER)):
+            (b.mat==MAT_WHITE&&(b.flags&(CF_NO_PLAYER|CF_NO_BULLET|CF_NO_VISION))==(CF_NO_BULLET|CF_NO_VISION));
+        if(!glass||
            (&size.x)[axis]>.15f||(&size.x)[along]<.75f)continue;
         const float plane=((&b.mn.x)[axis]+(&b.mx.x)[axis])*.5f;
         if(std::fabs(plane-(&mid.x)[axis])>.18f||g.entry.y<b.mn.y+.025f||g.entry.y+1.18f>b.mx.y||
@@ -77,8 +79,10 @@ bool Game::infectionGrappleWindowClear(const InfectionGrapple& g) const {
     // Bullet-blocking glass, grilles and bars still seal an opening.
     for(float height:{.25f,.65f,1.05f})for(float side:{-.24f,0.f,.24f}) {
         const Vec3 across=cross(g.normal,Vec3(0,1,0))*side;
-        if(rayBallistic(g.entry+Vec3(0,height,0)+across,span/distance,distance,hit,normal))return false;
+        const Vec3 from=g.entry+Vec3(0,height,0)+across;
+        if(g.frame?infectionFrameRay(from,from+span,pane):rayBallistic(from,span/distance,distance,hit,normal))return false;
     }
+    if(g.frame&&circleBlocked(g.landing.x,g.landing.z,g.landing.y,.36f,1.25f,0))return false;
     return true;
 }
 
@@ -86,6 +90,7 @@ bool Game::infectionGrappleTucked(int id) const {
     if(!infectionGrappleActive(id))return false;
     const auto* p=pvpm.find(id);const auto& g=p->infection.grapple;
     if(!g.window)return false;
+    if(g.frame)return true;
     if(id==pvpLocalId())return infectionGrappleApplied==g.serial&&(infectionGrappleWindowPhase>0||length2(player.pos-g.entry)<4.f);
     const auto* peer=net.findById(id);if(!peer)return false;
     const Vec3 pos(peer->rx,peer->ry,peer->rz),mid=(g.entry+g.exit)*.5f;

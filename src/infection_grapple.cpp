@@ -34,7 +34,7 @@ bool Game::infectionGrappleActive(int id) const {
         p->infection.grapple.life==p->life&&pvpm.t<p->infection.grapple.until;
 }
 
-bool Game::infectionGrappleAction(int id,int epoch,int life,int yaw,int pitch,bool release) {
+bool Game::infectionGrappleAction(int id,int epoch,int life,int yaw,int pitch,bool release,bool frame) {
     if(!net.isHost()||!infectionOn()||pvpm.over||pvpm.infection.phase!=INFECTION_ACTIVE||epoch!=pvpm.epoch)return false;
     auto* p=pvpm.find(id);const auto* peer=net.findById(id);
     if(!p||!peer||!p->connected||!p->alive||p->life!=life||peer->ownerLife!=life||p->team!=INFECTION_INFECTED||p->infection.kind!=INFECTION_KNIGHTMARE)return false;
@@ -60,7 +60,8 @@ bool Game::infectionGrappleAction(int id,int epoch,int life,int yaw,int pitch,bo
         }
     }
     InfectionGrapple windowRoute;
-    const bool window=infectionGrappleWindow(eye,dir,std::min(hit+.1f,INFECTION_GRAPPLE_RANGE),windowRoute);
+    const bool window=frame?infectionFrameRoute(eye,dir,windowRoute):infectionGrappleWindow(eye,dir,std::min(hit+.1f,INFECTION_GRAPPLE_RANGE),windowRoute);
+    if(frame&&!window)return false;
     if(!window&&(hit<1.f||hit>INFECTION_GRAPPLE_RANGE))return false;
     const Vec3 contact=eye+dir*hit;
     InfectionGrapple next;next.serial=g.serial+1;next.life=life;next.at=pvpm.t;next.until=pvpm.t+INFECTION_GRAPPLE_DURATION;
@@ -118,6 +119,7 @@ void Game::infectionGrappleUpdate() {
         infectionGrappleEpoch=pvpm.epoch;infectionGrappleApplied=infectionGrappleReleased=0;infectionGrappleStall=infectionGrapplePredict=0;infectionGrappleHeard.clear();
         infectionGrappleHoldSerial=infectionGrappleHoldRequest=infectionGrappleClingPreview=0;infectionGrappleHeld=false;infectionGrappleHoldSend=0;
     }
+    infectionFrameUpdate();
     infectionGrappleControls();
     for(auto& p:pvpm.pl) {
         auto& g=p.infection.grapple;
@@ -144,7 +146,7 @@ void Game::infectionGrappleUpdate() {
                     // Retain the timestamp of the last changed position so a
                     // perfectly valid packet is not measured as a one-frame leap.
                     if(step>.001f){
-                        if(step<=(INFECTION_GRAPPLE_MAX_SPEED+3.f)*(pvpm.t-g.previousAt)+.5f&&!g.clinging)g.travel+=step;
+                        if(step<=(infectionRopeSpeedLimit(g)+3.f)*(pvpm.t-g.previousAt)+.5f&&!g.clinging)g.travel+=step;
                         g.previousPos=at;g.previousAt=pvpm.t;
                     }
                 }
@@ -203,7 +205,8 @@ bool Game::infectionGrappleMove(float elapsed,const Vec3& wish) {
         player.crouched=false;player.shake=std::max(player.shake,.07f);
     }
     if(pvpm.t<g.at+INFECTION_GRAPPLE_LAUNCH)return true;
-    const int steps=clampInt(int(std::ceil(std::max(0.f,elapsed)*120)),1,24);const float dt=std::min(elapsed,.2f)/steps;
+    const int steps=clampInt(int(std::ceil(std::max(0.f,elapsed)*(g.frame?960:120))),1,g.frame?192:24);const float dt=std::min(elapsed,.2f)/steps;
+    const int pane=g.window?infectionGrappleWindowPane(g):-1;
     for(int i=0;i<steps;++i) {
         // Stop at the real wall locally while its host acknowledgement arrives.
         // The server checks the same capsule and surface before accepting it.
@@ -231,25 +234,25 @@ bool Game::infectionGrappleMove(float elapsed,const Vec3& wish) {
             if(infectionGrappleWindowPhase==0&&length2(player.pos-g.entry)<.45f*.45f&&player.pos.y>=g.entry.y-.04f)infectionGrappleWindowPhase=1;
             if(infectionGrappleWindowPhase==1&&length2(player.pos-g.exit)<.28f*.28f)infectionGrappleWindowPhase=2;
             target=infectionGrappleWindowPhase==0?g.entry:infectionGrappleWindowPhase==1?g.exit:g.landing;
-            if(infectionGrappleWindowPhase>0||length2(player.pos-g.entry)<4.f)player.crouched=true;
+            if(g.frame||infectionGrappleWindowPhase>0||length2(player.pos-g.entry)<4.f)player.crouched=true;
         }
         const bool tucked=g.window&&player.crouched;
         const float hull=tucked?1.15f:1.8f,radius=tucked?.30f:.36f;
-        const int pane=g.window?infectionGrappleWindowPane(g):-1;
         const Vec3 delta=target-player.pos;const float distance=length(delta);
         if(distance<(g.window?.16f:.25f)&&(!g.window||infectionGrappleWindowPhase==2)&&(!g.ledge||crest)){
             infectionGrappleInput(true);player.vel*=std::min(1.f,2.5f/std::max(.001f,length(player.vel)));break;
         }
         const Vec3 direction=delta/std::max(.001f,distance);
         const Vec3 tangent=wish-direction*dot(wish,direction);
-        const float cruise=(g.window?10.f:g.target?20.f:14.f)*INFECTION_GRAPPLE_SPEED;
+        const float boost=g.frame?INFECTION_FRAME_SPEED:1.f;
+        const float cruise=(g.frame?14.f:g.window?10.f:g.target?20.f:14.f)*INFECTION_GRAPPLE_SPEED*boost;
         // Damped pursuit removes inherited sideways orbiting. Steering tapers
         // near the destination so roofs, windows and moving prey converge.
-        const float speed=std::min(cruise,distance*14.f);
+        const float speed=std::min(cruise,distance*14.f*boost);
         const float steering=(g.window||crest?0.f:9.f)*smoothstepf(1.f,4.f,distance);
         const Vec3 desired=direction*speed+tangent*steering;
-        player.vel=lerp(player.vel,desired,1-std::exp(-dt*30.f));
-        const float speed3=length(player.vel),limit=(g.target?22.f:18.f)*INFECTION_GRAPPLE_SPEED;
+        player.vel=lerp(player.vel,desired,1-std::exp(-dt*30.f*boost));
+        const float speed3=length(player.vel),limit=(g.target?22.f:18.f)*INFECTION_GRAPPLE_SPEED*boost;
         if(speed3>limit)player.vel*=limit/speed3;
         // Never leap past a waypoint in a slow frame and then orbit back.
         const float closing=dot(player.vel,direction)*dt;
@@ -296,6 +299,7 @@ void Game::infectionGrappleDraw() {
 }
 
 void Game::infectionGrappleHud() {
+    infectionFrameHud();
     const auto* p=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
     if(!p||!p->alive||pvpm.over)return;
     if(p->team==INFECTION_SURVIVOR) {
@@ -313,7 +317,7 @@ void Game::infectionGrappleHud() {
     const auto& g=p->infection.grapple;
     const std::string key=keyName(g_set.key[ACT_GRENADE]),jump=keyName(g_set.key[ACT_JUMP]);
     if(infectionGrappleActive(p->id)){
-        std::string status=g.window?"WINDOW VAULT":g.target?"PREY TETHER":"SWING / HOLD "+key+" AT WALL TO CLING";
+        std::string status=g.frame?"FRAME BREACH / 4X SPEED":g.window?"WINDOW VAULT":g.target?"PREY TETHER":"SWING / HOLD "+key+" AT WALL TO CLING";
         if(g.clinging){
             const float left=std::max(0.f,g.until-pvpm.t);
             status="WALL CLING / "+std::to_string(int(std::ceil(left)))+"s / RELEASE "+key+" TO GRAPPLE / "+jump+" DROP";

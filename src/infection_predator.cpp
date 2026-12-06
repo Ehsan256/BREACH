@@ -14,7 +14,7 @@ bool Game::infectionGrappleArmor(int id) const {
     if(samples.size()<2||netSnapshotAge(float(samples.back().arrival))>.20f)return false;
     const auto& end=samples.back();const auto& before=samples[samples.size()-2];
     const float dt=float(end.time-before.time),distance=length(end.pos-before.pos);
-    return dt>.001f&&dt<=.25f&&distance>dt&&distance<=(INFECTION_GRAPPLE_MAX_SPEED+3.f)*dt+.15f;
+    return dt>.001f&&dt<=.25f&&distance>dt&&distance<=(infectionRopeSpeedLimit(g)+3.f)*dt+.15f;
 }
 
 void Game::infectionGrappleEnd(PvpPlayer& p,bool reward) {
@@ -37,7 +37,7 @@ bool Game::infectionGrappleClingPoint(const InfectionGrapple& g,const Vec3& feet
 bool Game::infectionGrappleHold(int id,int epoch,int life,int held,int request,int serial) {
     if(!net.isHost()||epoch!=pvpm.epoch||held<0||held>1||request<1||request>10000000||!infectionGrappleActive(id))return false;
     auto* p=pvpm.find(id);auto& g=p->infection.grapple;
-    if(life!=p->life||g.serial!=serial||request<=g.holdRequest)return false;
+    if(life!=p->life||g.serial!=serial||request<=g.holdRequest||g.frame)return false;
     g.holdRequest=request;g.holdUntil=held?pvpm.t+.8f:0;
     return true;
 }
@@ -60,7 +60,7 @@ bool Game::infectionGrappleRetarget(int id,int epoch,int life,int yaw,int pitch,
 void Game::infectionGrappleControls() {
     const auto* p=pvpm.find(pvpLocalId());
     const bool active=p&&infectionGrappleActive(p->id)&&infectionGrappleReleased!=p->infection.grapple.serial;
-    if(!active){infectionGrappleHeld=false;infectionGrappleClingPreview=0;return;}
+    if(!active||(p&&p->infection.grapple.frame)){infectionGrappleHeld=false;infectionGrappleClingPreview=0;return;}
     const auto& g=p->infection.grapple;
     const bool playing=state==ST_PLAY&&!msUi.open&&!wpnMenuOpen&&!showScores;
     const bool held=playing&&actDown(ACT_GRENADE);

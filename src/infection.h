@@ -115,17 +115,25 @@ struct InfectionTeleportControl {
 constexpr float INFECTION_GRAPPLE_RANGE=96.f, INFECTION_GRAPPLE_RECHARGE=5.f/1.8f, INFECTION_GRAPPLE_DURATION=16.8f;
 constexpr float INFECTION_GRAPPLE_SPEED=3.5f, INFECTION_GRAPPLE_MAX_SPEED=22.f*INFECTION_GRAPPLE_SPEED;
 constexpr float INFECTION_GRAPPLE_LAUNCH=.06f;
+constexpr float INFECTION_FRAME_RANGE=80.f, INFECTION_FRAME_SPEED=4.f, INFECTION_FRAME_TAP=.28f;
 constexpr float INFECTION_SWING_DAMAGE_SCALE=.70f, INFECTION_AMBUSH_DAMAGE=60.f;
 constexpr float INFECTION_AMBUSH_SECONDS=3.f, INFECTION_CLING_SECONDS=8.f;
 inline float infectionKnightmareGlow(float distance) { return distance>50.f?0.f:lerpf(1.f,.35f,smoothstepf(8.f,50.f,distance)); }
 struct InfectionGrapple {
-    int serial=0,life=0; float at=-10,until=0,ready=0; bool ledge=false,window=false;
+    int serial=0,life=0; float at=-10,until=0,ready=0; bool ledge=false,window=false,frame=false;
     Vec3 anchor,normal,landing,entry,exit;
     int target=0,targetLife=0; float targetHeight=0; // Living human anchor, owned by the host.
     bool clinging=false,armored=false;
     float clingAt=0; Vec3 clingPos;
     // Input leases and travel are host-only. A fresh rope cannot inherit them.
     int holdRequest=0; float holdUntil=0,travel=0,previousAt=0; Vec3 previousPos;
+};
+inline float infectionRopeSpeedLimit(const InfectionGrapple& g){return INFECTION_GRAPPLE_MAX_SPEED*(g.frame?INFECTION_FRAME_SPEED:1.f);}
+struct InfectionFrameControl {
+    int epoch=-1,life=0;
+    float scanAt=-10,tapUntil=0,feedbackUntil=0;
+    bool locked=false;
+    Vec3 eye,aim; InfectionGrapple route;
 };
 constexpr float INFECTION_SPIT_RECHARGE = 4.f;
 constexpr float INFECTION_SPIT_WINDUP = .22f;
