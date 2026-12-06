@@ -36,7 +36,7 @@ struct InfectionConfig {
         {240, 225, 2}, {240, 225, 2}, {300, 250, 1.5f}, {300, 250, 1.5f}
     };
     float preparation = 10, infectedHealth = 150, infectedRespawn = 2;
-    float infectedSpeed = 1.2f, openingSpeed = 1.25f, meleeDamage = 100, meleeCooldown = .8f;
+    float infectedSpeed = 1.2f, openingSpeed = 1.25f, meleeDamage = 70, meleeCooldown = .8f;
     float clawWindup = .36f, clawDuration = .58f;
     float flashlightRange = 7.5f, flashlightVisibility = 32, flashlightDownTilt = .18f;
     float lungeCharge = .27f, lungeCooldown = 1.35f;
@@ -96,12 +96,16 @@ struct InfectionFlare {
 constexpr int INFECTION_FLARES = 3;
 constexpr float INFECTION_VISION_SECONDS = 3.f, INFECTION_VISION_RECHARGE = 30.f;
 constexpr int INFECTION_TELEPORT_CHARGES=2;
-constexpr float INFECTION_TELEPORT_RANGE=5.f, INFECTION_TELEPORT_RECOVERY=1.2f;
-constexpr float INFECTION_GRAPPLE_RANGE=48.f, INFECTION_GRAPPLE_RECHARGE=5.f, INFECTION_GRAPPLE_DURATION=4.2f;
+constexpr float INFECTION_TELEPORT_RANGE=6.5f, INFECTION_TELEPORT_REUSE=1.2f;
+// A 1.9m landing leaves roughly 5cm before the claws touch the human capsule.
+// This is a geometric gap, never a post-teleport combat/input lockout.
+constexpr float INFECTION_TELEPORT_LANDING=1.9f, INFECTION_TELEPORT_REACH=1.5f;
+constexpr float INFECTION_GRAPPLE_RANGE=48.f, INFECTION_GRAPPLE_RECHARGE=5.f/1.8f, INFECTION_GRAPPLE_DURATION=4.2f;
 inline float infectionKnightmareGlow(float distance) { return distance>50.f?0.f:lerpf(1.f,.35f,smoothstepf(8.f,50.f,distance)); }
 struct InfectionGrapple {
     int serial=0,life=0; float at=-10,until=0,ready=0; bool ledge=false;
     Vec3 anchor,normal,landing;
+    int target=0,targetLife=0; float targetHeight=0; // Living human anchor, owned by the host.
 };
 constexpr float INFECTION_SPIT_RECHARGE = 4.f;
 constexpr float INFECTION_SPIT_WINDUP = .22f;

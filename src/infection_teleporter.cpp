@@ -16,7 +16,7 @@ bool Game::infectionTeleport(int id,int epoch,int life) {
     auto* actor=pvpm.find(id);auto* owner=net.findById(id);
     if(!actor||!owner||!actor->connected||!actor->alive||actor->life!=life||owner->ownerLife!=life||
        actor->team!=INFECTION_INFECTED||actor->infection.kind!=INFECTION_TELEPORTER||actor->infection.teleportUsed>=INFECTION_TELEPORT_CHARGES||pvpm.isProtected(id))return false;
-    if(actor->infection.teleportLife==life&&pvpm.t<actor->infection.teleportAt+INFECTION_TELEPORT_RECOVERY)return false;
+    if(actor->infection.teleportLife==life&&pvpm.t<actor->infection.teleportAt+INFECTION_TELEPORT_REUSE)return false;
     auto body=[&](const PvpPlayer& p){const auto* n=net.findById(p.id);return p.id==pvpLocalId()?player.pos:n?Vec3(n->x,n->y,n->z):p.pos;};
     const Vec3 origin=body(*actor);const PvpPlayer* nearest=nullptr;float best=INFECTION_TELEPORT_RANGE*INFECTION_TELEPORT_RANGE+.0001f;
     for(const auto& p:pvpm.pl)if(p.present&&p.connected&&p.alive&&p.team==INFECTION_SURVIVOR) {
@@ -29,10 +29,11 @@ bool Game::infectionTeleport(int id,int epoch,int life) {
     const float yaw=nearest->id==pvpLocalId()?player.yaw:humanPeer->yaw;
     const float humanFloor=groundHeightAt(human.x,human.z,.36f,human.y,.1f);
     Vec3 destination;bool found=false;
-    // Start just beyond ordinary claw reach, then search only the rear arc.
+    // Prefer the rear, then either side when a wall protects the human's back.
+    // Keep the same short approach gap on every angle, without a delayed strike.
     // A blocked nearest human does not silently target a different player.
-    for(float distance:{3.8f,4.2f,4.7f,5.2f}) {
-        for(float angle:{0.f,-.26f,.26f,-.52f,.52f,-.78f,.78f}) {
+    for(float distance:{INFECTION_TELEPORT_LANDING}) {
+        for(float angle:{0.f,-.26f,.26f,-.52f,.52f,-.78f,.78f,-1.05f,1.05f,-1.30f,1.30f,-PI*.5f,PI*.5f}) {
             Vec3 at=human+Vec3(std::sin(yaw+angle),0,std::cos(yaw+angle))*distance;
             at.y=groundHeightAt(at.x,at.z,.4f,humanFloor+.15f,.45f);
             Vec3 bounded=at;clampToWorld(bounded);
@@ -51,7 +52,7 @@ bool Game::infectionTeleport(int id,int epoch,int life) {
     auto& t=actor->infection;++t.teleportUsed;++t.teleportSerial;t.teleportLife=life;t.teleportTarget=nearest->id;
     t.teleportAt=pvpm.t;t.teleportPos=destination;t.teleportWarn=human;
     const Vec3 facing=human-destination;t.teleportYaw=std::atan2(-facing.x,-facing.z);
-    t.nextStrike=std::max(t.nextStrike,pvpm.t+INFECTION_TELEPORT_RECOVERY);
+    t.nextStrike=pvpm.t;
     actor->pos=destination;net.relocatePlayer(id,destination,t.teleportYaw);
     if(id!=pvpLocalId())infectionTeleportPending[id]=t.teleportSerial;
     pvpm.noteFire(id,false,false);
@@ -87,8 +88,10 @@ void Game::infectionTeleportUpdate(bool inputs) {
             if(pvpAppliedLife!=p.life)continue; // Never acknowledge an unapplied respawn grant.
             player.pos=t.teleportPos;player.yaw=t.teleportYaw;player.pitch=0;player.vel={};player.onGround=true;
             player.mantleT=player.slideT=0;trav.onLadder=-1;
-            clearGameplayInput();meleeTimer=infectionAttackCharge=0;infectionLunge=false;
-            infectionAttackAt=std::max(infectionAttackAt,gameTime+std::max(0.f,t.teleportAt+INFECTION_TELEPORT_RECOVERY-pvpm.t));
+            // Preserve held movement. Cancel the old swing, but let a new click
+            // start immediately using its ordinary contact animation timing.
+            meleeTimer=infectionAttackCharge=0;infectionLunge=false;
+            lungeLeft=lungeT=0;infectionAttackAt=gameTime;
             p.pos=player.pos;net.relocatePlayer(p.id,player.pos,player.yaw);netPushLocal();
             if(!net.isHost())net.sendModeInput("MI ITA "+std::to_string(pvpm.epoch)+" "+std::to_string(p.life)+" "+std::to_string(t.teleportSerial)+" "+std::to_string(net.localMoveSequence()));
         } else if(!net.isHost())net.relocatePlayer(p.id,p.pos,t.teleportYaw);
@@ -130,8 +133,8 @@ void Game::infectionTeleportHud() {
         const auto& t=p.infection;const float age=pvpm.t-t.teleportAt;
         if(t.teleportSerial<=0||age<0||age>2.4f||t.teleportTarget!=local->id)continue;
         const float fade=clampf((2.4f-age)/.4f,0,1),pulse=.65f+.35f*std::sin(age*15);
-        hud.centered(fontSmall,width*.5f,height*.68f,.6f*u,{.86f,.45f,1,fade},"BEHIND YOU");
-        hud.centered(fontSmall,width*.5f,height*.725f,.33f*u,{.8f,.66f,.92f,fade},"A TELEPORTER HAS ARRIVED / TURN AROUND");
+        hud.centered(fontSmall,width*.5f,height*.68f,.6f*u,{.86f,.45f,1,fade},"TELEPORTER NEARBY");
+        hud.centered(fontSmall,width*.5f,height*.725f,.33f*u,{.8f,.66f,.92f,fade},"CHECK YOUR SIDES AND BACK");
         hud.rect(0,0,10*u,float(height),{.6f,.07f,.85f,fade*pulse*.55f});
         hud.rect(width-10*u,0,10*u,float(height),{.6f,.07f,.85f,fade*pulse*.55f});
     }
