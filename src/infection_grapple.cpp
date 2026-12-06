@@ -1,5 +1,6 @@
 #include "game.h"
 #include "train_layout.h"
+#include "extraction_assets.h"
 #include <algorithm>
 #include <cmath>
 
@@ -143,7 +144,7 @@ void Game::infectionGrappleUpdate() {
                     // Retain the timestamp of the last changed position so a
                     // perfectly valid packet is not measured as a one-frame leap.
                     if(step>.001f){
-                        if(step<=24.f*(pvpm.t-g.previousAt)+.5f&&!g.clinging)g.travel+=step;
+                        if(step<=(INFECTION_GRAPPLE_MAX_SPEED+3.f)*(pvpm.t-g.previousAt)+.5f&&!g.clinging)g.travel+=step;
                         g.previousPos=at;g.previousAt=pvpm.t;
                     }
                 }
@@ -160,12 +161,16 @@ void Game::infectionGrappleUpdate() {
                 // Ledge finish takes the rope briefly across its lip; the owner
                 // still moves through the full capsule collision solver.
                 float hit;Vec3 n;const float span=length(delta);
-                const bool crest=g.ledge&&at.y>g.landing.y-.45f&&length2(Vec3(at.x-g.anchor.x,0,at.z-g.anchor.z))<9.f;
                 const bool attached=g.window?infectionGrappleWindowClear(g):g.target?livingAnchor:g.ledge?std::fabs(groundHeightAt(g.landing.x,g.landing.z,.35f,g.landing.y+.1f,.05f)-g.landing.y)<.25f:
                     rayBallistic(g.anchor+g.normal*.08f,g.normal*-1.f,.4f,hit,n);
-                const Vec3 routeMid=(g.entry+g.exit)*.5f;
-                const bool crossing=g.window&&length2(at-routeMid)<25.f&&at.y>=g.landing.y-.1f&&at.y<=g.entry.y+.7f;
-                release=!attached||span>INFECTION_GRAPPLE_RANGE+5||(!crest&&!crossing&&span>.3f&&rayBallistic(at+Vec3(0,1.25f,0),delta/span,std::max(0.f,span-.25f),hit,n));
+                // The authored approach point sits outside the wall. Tracing
+                // straight to a window header/roof lip cuts through that wall
+                // and used to cancel valid climbs halfway through.
+                Vec3 sight=g.ledge?g.anchor+g.normal*.62f+Vec3(0,1.73f,0):anchor;
+                const bool routed=g.window||(g.ledge&&at.y>=g.landing.y-.1f);
+                const Vec3 line=sight-(at+Vec3(0,1.25f,0));const float sightDistance=length(line);
+                release=!attached||span>INFECTION_GRAPPLE_RANGE+5||(!routed&&sightDistance>.3f&&
+                    rayBallistic(at+Vec3(0,1.25f,0),line/sightDistance,std::max(0.f,sightDistance-.25f),hit,n));
             }
             if(release)infectionGrappleEnd(p);
         }
@@ -197,7 +202,7 @@ bool Game::infectionGrappleMove(float elapsed,const Vec3& wish) {
         player.onGround=false;player.mantleT=player.slideT=0;
         player.crouched=false;player.shake=std::max(player.shake,.07f);
     }
-    if(pvpm.t<g.at+.12f)return true; // cable launch before the winch tightens
+    if(pvpm.t<g.at+INFECTION_GRAPPLE_LAUNCH)return true;
     const int steps=clampInt(int(std::ceil(std::max(0.f,elapsed)*120)),1,24);const float dt=std::min(elapsed,.2f)/steps;
     for(int i=0;i<steps;++i) {
         // Stop at the real wall locally while its host acknowledgement arrives.
@@ -217,42 +222,50 @@ bool Game::infectionGrappleMove(float elapsed,const Vec3& wish) {
         }
         bool crest=false;
         if(g.ledge) {
-            const float flat=length(Vec3(player.pos.x-g.anchor.x,0,player.pos.z-g.anchor.z));
-            crest=player.pos.y>=g.landing.y+.12f&&flat<2.8f;
-            target=crest?g.landing+Vec3(0,.18f,0):g.anchor+g.normal*.62f+Vec3(0,.48f,0);
+            const Vec3 approach=g.anchor+g.normal*.62f+Vec3(0,.48f,0);
+            if(infectionGrappleWindowPhase==0&&player.pos.y>=g.landing.y+.16f&&length2(player.pos-approach)<.5f*.5f)infectionGrappleWindowPhase=1;
+            crest=infectionGrappleWindowPhase>0;
+            target=crest?g.landing+Vec3(0,.18f,0):approach;
         }
         if(g.window) {
             if(infectionGrappleWindowPhase==0&&length2(player.pos-g.entry)<.45f*.45f&&player.pos.y>=g.entry.y-.04f)infectionGrappleWindowPhase=1;
             if(infectionGrappleWindowPhase==1&&length2(player.pos-g.exit)<.28f*.28f)infectionGrappleWindowPhase=2;
             target=infectionGrappleWindowPhase==0?g.entry:infectionGrappleWindowPhase==1?g.exit:g.landing;
-            if(infectionGrappleWindowPhase>0)player.crouched=true;
+            if(infectionGrappleWindowPhase>0||length2(player.pos-g.entry)<4.f)player.crouched=true;
         }
-        const float hull=g.window&&infectionGrappleWindowPhase>0?1.15f:1.8f;
-        const float radius=g.window&&infectionGrappleWindowPhase>0?.30f:.36f;
+        const bool tucked=g.window&&player.crouched;
+        const float hull=tucked?1.15f:1.8f,radius=tucked?.30f:.36f;
+        const int pane=g.window?infectionGrappleWindowPane(g):-1;
         const Vec3 delta=target-player.pos;const float distance=length(delta);
-        if(distance<(g.window?.16f:.40f)&&(!g.window||infectionGrappleWindowPhase==2)){infectionGrappleInput(true);player.vel*=.35f;break;}
+        if(distance<(g.window?.16f:.25f)&&(!g.window||infectionGrappleWindowPhase==2)&&(!g.ledge||crest)){
+            infectionGrappleInput(true);player.vel*=std::min(1.f,2.5f/std::max(.001f,length(player.vel)));break;
+        }
         const Vec3 direction=delta/std::max(.001f,distance);
         const Vec3 tangent=wish-direction*dot(wish,direction);
-        const float radial=dot(player.vel,direction),speed=std::min(g.window?10.f:g.target?20.f:14.f,distance*(g.window||g.target?6.f:4.f));
-        // A world anchor keeps tangential momentum for a real swing. A human
-        // intercept must brake that momentum, otherwise it endlessly orbits
-        // the target and rotates past the claw contact during the wind-up.
-        if(g.target||g.window)player.vel+=(direction*speed-player.vel)*std::min(1.f,dt*12.f)+tangent*(dt*(distance<3.f?2.f:8.f));
-        else player.vel+=direction*(speed-radial)*std::min(1.f,dt*7.f)+tangent*(dt*(crest?3.f:11.f));
-        player.vel*=std::exp(-dt*(crest?5.f:.32f));player.vel.y-=g.window?0:dt*(crest?2.f:3.5f);
-        const float speed3=length(player.vel),limit=g.target?22.f:18.f;if(speed3>limit)player.vel*=limit/speed3;
+        const float cruise=(g.window?10.f:g.target?20.f:14.f)*INFECTION_GRAPPLE_SPEED;
+        // Damped pursuit removes inherited sideways orbiting. Steering tapers
+        // near the destination so roofs, windows and moving prey converge.
+        const float speed=std::min(cruise,distance*14.f);
+        const float steering=(g.window||crest?0.f:9.f)*smoothstepf(1.f,4.f,distance);
+        const Vec3 desired=direction*speed+tangent*steering;
+        player.vel=lerp(player.vel,desired,1-std::exp(-dt*30.f));
+        const float speed3=length(player.vel),limit=(g.target?22.f:18.f)*INFECTION_GRAPPLE_SPEED;
+        if(speed3>limit)player.vel*=limit/speed3;
+        // Never leap past a waypoint in a slow frame and then orbit back.
+        const float closing=dot(player.vel,direction)*dt;
+        if(closing>distance)player.vel-=direction*((closing-distance)/std::max(.00001f,dt));
         const Vec3 before=player.pos;
         Vec3 horizontal(player.vel.x*dt,0,player.vel.z*dt);
-        moveCircle(player.pos,radius,horizontal,hull,.03f);clampToWorld(player.pos);
+        moveCircle(player.pos,radius,horizontal,hull,.03f,pane);clampToWorld(player.pos);
         if(dt>0){if(std::fabs(player.pos.x-before.x)<std::fabs(horizontal.x)-.00001f)player.vel.x=0;if(std::fabs(player.pos.z-before.z)<std::fabs(horizontal.z)-.00001f)player.vel.z=0;}
         float y=player.pos.y+player.vel.y*dt;
-        if(player.vel.y>0){const float ceiling=ceilingHeightAt(player.pos.x,player.pos.z,radius,player.pos.y+.02f);if(y+hull>ceiling){y=std::max(player.pos.y,ceiling-hull);player.vel.y=0;}}
-        const float floor=groundHeightAt(player.pos.x,player.pos.z,radius,player.pos.y,.03f);
+        if(player.vel.y>0){const float ceiling=ceilingHeightAt(player.pos.x,player.pos.z,radius,player.pos.y+.02f,pane);if(y+hull>ceiling){y=std::max(player.pos.y,ceiling-hull);player.vel.y=0;}}
+        const float floor=groundHeightAt(player.pos.x,player.pos.z,radius,player.pos.y,.03f,pane);
         if(y<=floor&&player.vel.y<=0){y=floor;player.vel.y=0;player.onGround=true;}else player.onGround=false;
         player.pos.y=y;
         infectionGrappleStall=length2(player.pos-before)<dt*dt*.04f?infectionGrappleStall+dt:0;
         if(infectionGrappleStall>.55f){infectionGrappleInput(true);break;}
-        if(crest&&length2(player.pos-g.landing)<.65f*.65f){infectionGrappleInput(true);player.vel*=.25f;break;}
+        if(crest&&length2(player.pos-g.landing)<.30f*.30f){infectionGrappleInput(true);player.vel={};break;}
     }
     player.sprinting=player.walking=false;player.camBob*=std::exp(-elapsed*10);player.camStep*=std::exp(-elapsed*14);
     return true;
@@ -264,9 +277,13 @@ void Game::infectionGrappleDraw() {
     for(const auto& p:pvpm.pl)if(infectionGrappleActive(p.id)) {
         const auto* peer=net.findById(p.id);if(!peer)continue;
         Vec3 start=p.id==pvpLocalId()?cameraPos()+cameraRight()*.18f-cameraUp()*.24f:Vec3(peer->rx,peer->ry+1.5f,peer->rz);
+        if(p.id!=pvpLocalId()){
+            const auto actor=remoteAnimations.find(p.id);
+            if(actor!=remoteAnimations.end())extractionGrappleHand(actor->second,gameTime,start);
+        }
         const auto& g=p.infection.grapple;const float age=pvpm.t-g.at;
         Vec3 anchor;if(!infectionGrappleAnchor(g,anchor,true))continue;
-        Vec3 end=lerp(start,anchor,clampf(age/.12f,0,1));
+        Vec3 end=lerp(start,anchor,clampf(age/INFECTION_GRAPPLE_LAUNCH,0,1));
         if(length2(start-cameraPos())>infectionDrawDistance()*infectionDrawDistance()&&p.id!=pvpLocalId())continue;
         const float slack=.12f*(1-clampf(age/.2f,0,1));
         for(int i=0;i<16;++i){float a=i/16.f,b=(i+1)/16.f;Vec3 from=lerp(start,end,a)-Vec3(0,std::sin(a*PI)*slack,0),to=lerp(start,end,b)-Vec3(0,std::sin(b*PI)*slack,0);Vec3 side=normalize(cross(to-from,cameraPos()-from))*.014f;

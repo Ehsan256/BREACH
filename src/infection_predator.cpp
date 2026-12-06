@@ -5,7 +5,7 @@
 bool Game::infectionGrappleArmor(int id) const {
     if(!infectionGrappleActive(id))return false;
     const auto* p=pvpm.find(id);const auto& g=p->infection.grapple;
-    if(g.clinging||pvpm.t<g.at+.12f)return false;
+    if(g.clinging||pvpm.t<g.at+INFECTION_GRAPPLE_LAUNCH)return false;
     const auto* peer=net.findById(id);if(!peer||peer->ownerLife!=p->life)return false;
     const Vec3 at=id==pvpLocalId()?player.pos:Vec3(peer->x,peer->y,peer->z);
     if(at.y-groundHeightAt(at.x,at.z,.35f,at.y,.03f)<.12f)return false;
@@ -14,7 +14,7 @@ bool Game::infectionGrappleArmor(int id) const {
     if(samples.size()<2||netSnapshotAge(float(samples.back().arrival))>.20f)return false;
     const auto& end=samples.back();const auto& before=samples[samples.size()-2];
     const float dt=float(end.time-before.time),distance=length(end.pos-before.pos);
-    return dt>.001f&&dt<=.25f&&distance>dt&&distance<=24.f*dt+.15f;
+    return dt>.001f&&dt<=.25f&&distance>dt&&distance<=(INFECTION_GRAPPLE_MAX_SPEED+3.f)*dt+.15f;
 }
 
 void Game::infectionGrappleEnd(PvpPlayer& p,bool reward) {

@@ -769,7 +769,9 @@ void Game::updatePlayer(float dt) {
 
     const float GRAVITY = 20.0f*evolutionChaosGravityScale()*rocketRiotGravityScale()*(harpy?INFECTION_HARPY_GRAVITY:1.f), JUMP_SPEED = harpy?INFECTION_HARPY_JUMP:rocketRiotJumpSpeed();
     const float GROUND_ACCEL = refined?10.0f:6.0f, AIR_ACCEL = harpy?3.8f:12.0f, AIR_WISH_CAP = harpy?maxSpeed:0.76f;
-    const float FRICTION = refined?8.5f:6.0f, STOP_SPEED = 1.9f*riotSpeed, MAX_AIR_SPEED = (knockoutOn()?16.f:11.5f)*riotSpeed;
+    const auto* movementActor=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
+    const bool runner=movementActor&&movementActor->team==INFECTION_INFECTED&&movementActor->infection.kind==INFECTION_RUNNER;
+    const float FRICTION = refined?8.5f:6.0f, STOP_SPEED = 1.9f*riotSpeed, MAX_AIR_SPEED = (runner?23.f:knockoutOn()?16.f:11.5f)*riotSpeed;
     // fall damage: fallDamage() in collision.h (C6)
 
     float wishLen = std::min(1.0f, length(wish));

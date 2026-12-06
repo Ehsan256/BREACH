@@ -123,6 +123,22 @@ void infectionNativeProbe(Game& g,float){
             if(g.frameNo==g.shotFrame-1)logLine("[infection-render] grapple anchor=%d position=%.1f %.1f %.1f",g.infectionGrappleActive(8),rope.anchor.x,rope.anchor.y,rope.anchor.z);
         }
     }
+    if(view=="grapple-window") {
+        InfectionGrapple route;
+        const Vec3 outside(-6.5f,0,-3.7f),glass(-9,1.75f,-3.7f);
+        const Vec3 eye=outside+Vec3(0,1.5f,0),direction=normalize(glass-eye);
+        if(g.infectionGrappleWindow(eye,direction,5,route)){
+            for(auto& p:g.pvpm.pl)if(p.id>1&&p.id!=8){p.pos={0,0,15};auto* n=g.net.findById(p.id);n->x=n->rx=0;n->y=n->ry=0;n->z=n->rz=15;}
+            auto& actor=*g.pvpm.find(8);auto& peer=*g.net.findById(8);
+            route.serial=1;route.life=actor.life;route.at=g.pvpm.t-.5f;route.until=g.pvpm.t+2;route.ready=route.at+INFECTION_GRAPPLE_RECHARGE;
+            actor.infection.grapple=route;actor.protectUntil=0;actor.pos=route.entry-route.normal*.25f;
+            peer.x=peer.rx=actor.pos.x;peer.y=peer.ry=actor.pos.y;peer.z=peer.rz=actor.pos.z;
+            peer.yaw=peer.rYaw=PI*.5f;peer.presentation.flags|=WP_CROUCH;
+            g.player.pos=outside+Vec3(.6f,0,-1.6f);const Vec3 look=actor.pos+Vec3(0,.65f,0)-g.cameraPos();
+            g.player.yaw=std::atan2(-look.x,-look.z);g.player.pitch=std::atan2(look.y,std::sqrt(look.x*look.x+look.z*look.z));g.flashOn=true;
+            if(g.frameNo==g.shotFrame-1)logLine("[infection-render] window pane=%d tucked=%d at=%.2f %.2f %.2f",g.infectionGrappleWindowPane(route),g.infectionGrappleTucked(8),actor.pos.x,actor.pos.y,actor.pos.z);
+        }
+    }
     if(view=="teleport") {
         auto* actor=g.pvpm.find(7);auto* peer=g.net.findById(7);auto& t=actor->infection;
         t.teleportUsed=t.teleportSerial=1;t.teleportLife=actor->life;t.teleportTarget=g.pvpLocalId();
@@ -173,7 +189,7 @@ void infectionNativeProbe(Game& g,float){
         auto* p=g.pvpm.find(g.pvpLocalId());p->infection.flaresUsed=3;
         for(int i=0;i<3;++i) {auto& f=p->infection.flares[i];f.born=g.pvpm.t-1;f.flight=.7f;f.start=origin+Vec3(0,1.2f,0);f.end=origin+Vec3((i-1)*2.f,.1f,-3);f.arc=.4f;}
     }
-    if(std::getenv("MW4_INFECTED_POSE")&&view!="flight"&&view!="grapple"&&view.substr(0,13)!="knightmare-50"&&view!="knightmare-55"){
+    if(std::getenv("MW4_INFECTED_POSE")&&view!="flight"&&view!="grapple"&&view!="grapple-window"&&view.substr(0,13)!="knightmare-50"&&view!="knightmare-55"){
         // Full-body inspection: keep the weapon out of the frame and the
         // flashlight centred below the face, including the low crawler.
         g.player.pitch=-.22f;
