@@ -566,12 +566,24 @@ int runPvpNetTests(Game&) {
             infectionStep(.02f, 1);
             hunter->mousePressed[0] = false;
             infectionStep(.02f, 10);
+            // Simulation advances faster than the real 20Hz transport here.
+            // Hold the pre-contact pose while waiting for its actual relay.
+            const DWORD windupDeadline=GetTickCount()+600;
+            while(int(windupDeadline-GetTickCount())>0) {
+                const auto* pose=victim->net.findById(zero);
+                if(pose&&(pose->presentation.flags&WP_MELEE))break;
+                infectionStep(0,1);
+            }
             const auto* warning = victim->net.findById(zero);
             check("claw wind-up reaches the Survivor before any damage is applied", warning &&
                   (warning->presentation.flags & WP_MELEE) && h.pvpm.infection.conversion == 0 && victim->state == ST_PLAY);
             infectionStep(.02f, 11);
             infectionStep(0, 130);
-            check("the existing melee input converts a Survivor over UDP", h.pvpm.infection.conversion == 1 &&
+            check("Runner's first animated claw deals 70 damage without an instant conversion", h.pvpm.infection.conversion==0&&h.pvpm.find(victimId)->health==30&&victim->player.health==30);
+            infectionStep(.02f, 25);
+            hunter->mousePressed[0]=true;infectionStep(.02f,1);hunter->mousePressed[0]=false;
+            infectionStep(.02f,22);infectionStep(0,130);
+            check("a second Runner attack converts a Survivor over UDP", h.pvpm.infection.conversion == 1 &&
                   h.pvpm.find(victimId)->team == INFECTION_INFECTED && victim->state == ST_DEAD);
             infectionStep(.02f, 125);
             check("the converted client automatically spawns with Infected health and no ammunition",

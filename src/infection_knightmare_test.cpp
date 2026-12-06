@@ -46,10 +46,10 @@ int runInfectionKnightmareTests(Game&) {
     check("seventh class preference reaches every peer",h.pvpm.find(cid)->infection.kind==INFECTION_KNIGHTMARE&&c.pvpm.find(cid)->infection.kind==INFECTION_KNIGHTMARE&&o.pvpm.find(cid)->infection.kind==INFECTION_KNIGHTMARE);
     g_set.infectedClass=INFECTION_KNIGHTMARE;settingsSaveTo("knightmare-settings-test.cfg");g_set.infectedClass=0;settingsLoadFrom("knightmare-settings-test.cfg");std::remove("knightmare-settings-test.cfg");check("Knightmare preference persists in settings",g_set.infectedClass==INFECTION_KNIGHTMARE);
     check("humans and stale life or epoch cannot fire a grapple",!h.infectionGrappleAction(hid,epoch,h.pvpm.find(hid)->life,0,815)&&!h.infectionGrappleAction(cid,epoch-1,life,0,815)&&!h.infectionGrappleAction(cid,epoch,life-1,0,815));
-    check("empty sky and ground shots do not spend cooldown",!h.infectionGrappleAction(cid,epoch,life,0,1500)&&!h.infectionGrappleAction(cid,epoch,life,0,-1000)&&h.pvpm.find(cid)->infection.grapple.serial==0);
+    check("empty sky does not spend cooldown",!h.infectionGrappleAction(cid,epoch,life,0,1500)&&h.pvpm.find(cid)->infection.grapple.serial==0);
     pressG(c);drain(500);const auto first=h.pvpm.find(cid)->infection.grapple;
     check("G attaches to the tower and identifies a clear roof edge",first.serial==1&&first.ledge&&std::fabs(first.landing.y-12.04f)<.05f&&h.infectionGrappleActive(cid));
-    check("host owner and observer agree on tether and five-second cooldown",c.infectionGrappleActive(cid)&&o.infectionGrappleActive(cid)&&length(c.pvpm.find(cid)->infection.grapple.anchor-first.anchor)<.03f&&std::fabs(first.ready-first.at-5)<.01f);
+    check("host owner and observer agree on tether and 80 percent faster recharge",c.infectionGrappleActive(cid)&&o.infectionGrappleActive(cid)&&length(c.pvpm.find(cid)->infection.grapple.anchor-first.anchor)<.03f&&std::fabs(first.ready-first.at-INFECTION_GRAPPLE_RECHARGE)<.01f);
     check("repeat activation cannot spam ropes",!h.infectionGrappleAction(cid,epoch,life,0,815)&&h.pvpm.find(cid)->infection.grapple.serial==1);
     float apex=0;bool clear=true;
     for(int i=0;i<175;++i){advance(.02f);apex=std::max(apex,c.player.pos.y);clear&=!c.circleBlocked(c.player.pos.x,c.player.pos.z,c.player.pos.y+.02f,.35f,1.76f,0);}
@@ -61,7 +61,7 @@ int runInfectionKnightmareTests(Game&) {
     check("moving body agrees across host and observer",length(h.pvpm.find(cid)->pos-c.player.pos)<.15f&&length(Vec3(o.net.findById(cid)->rx,o.net.findById(cid)->ry,o.net.findById(cid)->rz)-c.player.pos)<.25f);
     c.player.yaw=c.player.pitch=0;c.melee();advance(.7f);check("animated roof melee deals 45 damage on all peers",agree(55));
     advance(1);setup();h.pvpm.find(hid)->health=100;h.pvpSyncVitals(hid);
-    pressG(c);drain(450);check("five seconds permits another use without ammo charges",h.pvpm.find(cid)->infection.grapple.serial==2&&c.infectionGrappleActive(cid));
+    pressG(c);drain(450);check("recharge permits another use without ammo charges",h.pvpm.find(cid)->infection.grapple.serial==2&&c.infectionGrappleActive(cid));
     check("a delayed release cannot cancel a newer rope",!h.infectionFieldAction(cid,epoch,life,'U',0,0,1)&&h.infectionGrappleActive(cid));
     c.keys[g_set.key[ACT_RIGHT]]=true;advance(.6f);c.keys[g_set.key[ACT_RIGHT]]=false;
     check("lateral input steers the swinging body",c.player.pos.x>.45f&&c.player.pos.y>1);
@@ -116,10 +116,79 @@ int runInfectionKnightmareTests(Game&) {
     check("extended grapple reaches and lands on a thirty-two-metre building",c.player.onGround&&c.player.pos.y>31.95f&&c.player.pos.z< -12.35f);
     h.pvpDamage(hid,cid,1000,false,h.player.pos,W_M4);advance(3);check("death ends rope and respawn preserves Knightmare preference",h.pvpm.find(cid)->alive&&h.pvpm.find(cid)->life>life&&h.pvpm.find(cid)->infection.kind==INFECTION_KNIGHTMARE&&!c.infectionGrappleActive(cid));
     check("old-life release cannot alter respawned player",!h.infectionGrappleAction(cid,epoch,life,0,0,true));
+    // Exercise moving anchors through actual G input, owner movement, reliable
+    // mode requests, and three independent UDP replicas.
+    auto readyForHook=[&](Vec3 human=Vec3(0,0,-14)) {
+        if(h.infectionGrappleActive(cid))h.infectionGrappleAction(cid,h.pvpm.epoch,h.pvpm.find(cid)->life,0,0,true);
+        advance(3.f);emptyLane();place(c,{});place(h,human);place(o,{22,0,-22});drain(250);
+        for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}
+        h.pvpm.find(hid)->health=100;h.pvpSyncVitals(hid);c.player.pitch=-.02f;
+    };
+    readyForHook();pressG(c);drain(450);
+    const int humanSerial=h.pvpm.find(cid)->infection.grapple.serial;
+    bool humanReplicas=true;
+    for(auto* g:{&h,&c,&o}){const auto& hook=g->pvpm.find(cid)->infection.grapple;humanReplicas&=g->infectionGrappleActive(cid)&&hook.target==hid&&hook.targetLife==h.pvpm.find(hid)->life;}
+    check("remote G hooks the aimed human body and replicates its identity and life",humanReplicas);
+    auto humanState=h.pvpm.snapshot();
+    check("moving human anchors round-trip with a bounded body height",pvpDecodeState(pvpEncodeState(humanState).c_str(),decoded)&&decoded.pl[1].infection.grapple.target==hid&&decoded.pl[1].infection.grapple.targetHeight>=.36f);
+    humanState.pl[1].infection.grapple.target=cid;
+    check("self-targeted grapple snapshots are rejected",!pvpDecodeState(pvpEncodeState(humanState).c_str(),decoded));
+    humanState=h.pvpm.snapshot();humanState.pl[1].infection.grapple.targetHeight=5;
+    check("invalid body attachment offsets are rejected",!pvpDecodeState(pvpEncodeState(humanState).c_str(),decoded));
+    h.keys[g_set.key[ACT_RIGHT]]=true;advance(.45f);h.keys[g_set.key[ACT_RIGHT]]=false;drain(250);
+    Vec3 hostAnchor,ownerAnchor,observerAnchor;
+    const bool follows=h.infectionGrappleAnchor(h.pvpm.find(cid)->infection.grapple,hostAnchor)&&
+        c.infectionGrappleAnchor(c.pvpm.find(cid)->infection.grapple,ownerAnchor,true)&&
+        o.infectionGrappleAnchor(o.pvpm.find(cid)->infection.grapple,observerAnchor,true);
+    check("the rope follows the moving human on host owner and observer",follows&&h.player.pos.x>.5f&&std::fabs(hostAnchor.x-h.player.pos.x)<.02f&&length(ownerAnchor-hostAnchor)<.25f&&length(observerAnchor-hostAnchor)<.25f&&c.player.pos.z< -1);
+    for(int tick=0;tick<65;++tick) {
+        for(auto* g:{&h,&c,&o}){g->frameTime=.02f;g->update(.02f);}Sleep(2);
+        if(tick%10==0)logLine("[infection-knightmare] reel tick=%d time=%.2f/%.2f active=%d/%d serial=%d/%d released=%d body=(%.2f %.2f %.2f) target=(%.2f %.2f %.2f) rendered=(%.2f %.2f %.2f) vel=(%.2f %.2f %.2f)",tick,h.pvpm.t,c.pvpm.t,h.infectionGrappleActive(cid),c.infectionGrappleActive(cid),h.pvpm.find(cid)->infection.grapple.serial,c.pvpm.find(cid)->infection.grapple.serial,c.infectionGrappleReleased,c.player.pos.x,c.player.pos.y,c.player.pos.z,h.player.pos.x,h.player.pos.y,h.player.pos.z,c.net.findById(hid)->rx,c.net.findById(hid)->ry,c.net.findById(hid)->rz,c.player.vel.x,c.player.vel.y,c.player.vel.z);
+    }
+    drain(180);const float close=length(c.player.pos-h.player.pos);
+    logLine("[infection-knightmare] human reel distance=%.3f body=(%.2f %.2f %.2f) target=(%.2f %.2f %.2f)",close,c.player.pos.x,c.player.pos.y,c.player.pos.z,h.player.pos.x,h.player.pos.y,h.player.pos.z);
+    check("the moving-body winch closes fourteen metres rapidly without overlap or automatic damage",close>.72f&&close<1.65f&&agree(100)&&h.pvpm.find(cid)->infection.grapple.serial==humanSerial);
+    Vec3 aim=h.player.pos-c.player.pos;c.player.yaw=std::atan2(-aim.x,-aim.z);c.player.pitch=0;c.melee();advance(.65f);
+    logLine("[infection-knightmare] hook melee kind=%d hp=%.1f/%.1f/%.1f time=%.2f next=%.2f timer=%.2f struck=%d hostBody=(%.2f %.2f %.2f) ownerBody=(%.2f %.2f %.2f)",h.pvpm.find(cid)->infection.kind,h.pvpm.find(hid)->health,c.pvpm.find(hid)->health,o.pvpm.find(hid)->health,h.pvpm.t,h.pvpm.find(cid)->infection.nextStrike,c.meleeTimer,c.meleeStruck,h.pvpm.find(cid)->pos.x,h.pvpm.find(cid)->pos.y,h.pvpm.find(cid)->pos.z,c.player.pos.x,c.player.pos.y,c.player.pos.z);
+    check("ordinary clicked claws after the reel deal 45 damage on all peers",agree(55));
+    readyForHook();
+    for(auto* g:{&h,&c,&o}){g->colliders.push_back({{-4,0,-8},{4,5,-7}});g->buildCollisionGrid();}
+    pressG(c);drain(350);
+    check("a wall in front of a human wins the hook ray",h.infectionGrappleActive(cid)&&h.pvpm.find(cid)->infection.grapple.target==0);
+    readyForHook();pressG(c);drain(350);
+    for(auto* g:{&h,&c,&o}){g->colliders.push_back({{-4,0,-8},{4,5,-7}});g->buildCollisionGrid();}
+    advance(.1f);check("new solid cover breaks a human tether on every peer",!h.infectionGrappleActive(cid)&&!c.infectionGrappleActive(cid)&&!o.infectionGrappleActive(cid));
+    readyForHook();c.player.pitch=-.4f;pressG(c);drain(350);
+    check("ground surfaces are valid hooks instead of silently failing",h.infectionGrappleActive(cid)&&h.pvpm.find(cid)->infection.grapple.target==0&&h.pvpm.find(cid)->infection.grapple.normal.y>.65f);
+    advance(.65f);check("ground hooks keep the collision capsule above the floor",c.player.pos.y>=0&&!c.circleBlocked(c.player.pos.x,c.player.pos.z,c.player.pos.y+.02f,.35f,1.76f,0));
+    readyForHook({20,0,-20});
+    for(auto* g:{&h,&c,&o}){g->colliders.push_back({{-1,0,-6},{1,.8f,-4}});g->buildCollisionGrid();}
+    c.player.pitch=-.2f;pressG(c);drain(350);
+    check("low map props accept hooks below the old wall-height restriction",h.infectionGrappleActive(cid)&&h.pvpm.find(cid)->infection.grapple.anchor.y<1.2f);
+    readyForHook();for(auto* g:{&h,&c,&o})g->net.setTestImpairment(.15f,.25f,900+g->net.myId());
+    const int beforeHuman=h.pvpm.find(cid)->infection.grapple.serial;pressG(c);drain(1500);
+    check("loss and duplicate delivery create one human tether",h.pvpm.find(cid)->infection.grapple.serial==beforeHuman+1&&c.pvpm.find(cid)->infection.grapple.target==hid&&o.pvpm.find(cid)->infection.grapple.target==hid);
+    for(auto* g:{&h,&c,&o})g->net.setTestImpairment(0,0);
+    const float hookAt=h.pvpm.find(cid)->infection.grapple.at;
+    h.infectionGrappleAction(cid,h.pvpm.epoch,h.pvpm.find(cid)->life,0,0,true);drain(200);
+    h.pvpm.t=hookAt+INFECTION_GRAPPLE_RECHARGE-.01f;
+    const bool early=!h.infectionGrappleAction(cid,h.pvpm.epoch,h.pvpm.find(cid)->life,0,-20);
+    h.pvpm.t=hookAt+INFECTION_GRAPPLE_RECHARGE;
+    check("a new hook is rejected before but accepted exactly at the faster recharge",early&&h.infectionGrappleAction(cid,h.pvpm.epoch,h.pvpm.find(cid)->life,0,-20));drain(250);
+    auto* human=h.pvpm.find(hid);const int humanLife=human->life;human->life++;
+    h.infectionGrappleUpdate();check("a new target life cannot inherit an old body tether",!h.infectionGrappleActive(cid));human->life=humanLife;
+    readyForHook();pressG(c);drain(350);human=h.pvpm.find(hid);human->connected=false;h.infectionGrappleUpdate();
+    check("target disconnection releases the hook",!h.infectionGrappleActive(cid));human->connected=true;
+    readyForHook();pressG(c);drain(350);human=h.pvpm.find(hid);human->alive=false;h.infectionGrappleUpdate();
+    check("a dead human cannot remain a tether anchor",!h.infectionGrappleActive(cid));human->alive=true;
+    readyForHook();pressG(c);drain(350);human=h.pvpm.find(hid);human->team=INFECTION_INFECTED;h.infectionGrappleUpdate();
+    check("conversion immediately detaches the formerly human target",!h.infectionGrappleActive(cid));human->team=INFECTION_SURVIVOR;
     h.infectionPreference=INFECTION_KNIGHTMARE;h.pvpStart(PVP_INFECTION);drain(400);h.pvpm.infectionStarters={cid,oid};advance(10.5f);tower();
     place(h,{});h.player.pitch=.815f;place(c,{0,12,-10});place(o,{22,0,-22});drain(250);for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}
     pressG(h);advance(1.f);check("host-local grapple lifts and replicates to both clients",h.infectionGrappleActive(hid)&&h.player.pos.y>3&&c.infectionGrappleActive(hid)&&o.infectionGrappleActive(hid));
     pressG(h);drain(300);check("G releases a host-local tether",!h.infectionGrappleActive(hid)&&!c.infectionGrappleActive(hid));
+    advance(3);emptyLane();place(h,{});place(c,{0,0,-12});place(o,{22,0,-22});drain(250);h.player.pitch=-.02f;
+    pressG(h);advance(.5f);check("host-local G hooks a remote human and starts the same fast reel",h.pvpm.find(hid)->infection.grapple.target==cid&&h.player.pos.z< -1&&c.infectionGrappleActive(hid)&&o.infectionGrappleActive(hid));
     h.pvpStart(PVP_INFECTION);drain(400);advance(.1f);bool reset=true;for(const auto& p:h.pvpm.pl)reset&=p.infection.grapple.serial==0&&p.infection.grapple.ready==0;
     check("new round clears all rope state and cooldowns",reset&&h.infectionGrappleHeard.empty());
     cleanup();logLine("[infection-knightmare] summary %d passed %d failed",passed,failed);return failed;

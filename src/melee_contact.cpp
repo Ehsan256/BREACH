@@ -12,9 +12,11 @@ bool Game::meleePlayerContact(int shooter,int victim,float yaw,float pitch,bool 
     const float height=infectionFlying(victim)?infectionHarpyHeight(tp&&(tp->presentation.flags&WP_HARPY_AIR)):gunshipOperator(victim)?1.1f:tp&&(tp->presentation.flags&WP_CROUCH)?1.25f:1.8f;
     const Vec3 forward(-std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));
     const float cone=checkArc?std::cos(deg2rad(infectionInfected(shooter)?44.f:55.f)):-1.f;
+    const bool teleporter=infectionInfected(shooter)&&sm&&sm->infection.kind==INFECTION_TELEPORTER;
+    const float reach=teleporter?INFECTION_TELEPORT_REACH:2.85f;
     auto clear=[&](const Vec3& from,const Vec3& to) {
         Vec3 contact;const Vec3 eye=from+Vec3(0,eyeHeight,0);
-        if(!meleeCapsuleContact(eye,forward,to,height,2.85f,cone,contact))return false;
+        if(!meleeCapsuleContact(eye,forward,to,height,reach,cone,contact))return false;
         const Vec3 delta=contact-eye;const float distance=length(delta);float wall;Vec3 normal;
         return distance<.01f || !rayBallistic(eye,delta/distance,std::max(0.f,distance-.04f),wall,normal);
     };
@@ -23,7 +25,9 @@ bool Game::meleePlayerContact(int shooter,int victim,float yaw,float pitch,bool 
     // Match the target position shown by interpolation, plus at most half RTT.
     // Use only recorded host positions, cap rewind at 250ms and displacement at
     // two metres. Every candidate traces its own cover; a floor/wall still wins.
-    const float window=netxRewindFor(float(std::max(0,sp->ping)));
+    const float window=teleporter&&sm->infection.teleportLife==sm->life?
+        std::min(netxRewindFor(float(std::max(0,sp->ping))),std::max(0.f,pvpm.t-sm->infection.teleportAt)):
+        netxRewindFor(float(std::max(0,sp->ping)));
     for(float age=.05f;age<=window+.001f;age+=.05f) {
         Vec3 oldTarget,oldOrigin;
         if(!net.rewindPos(victim,age,oldTarget.x,oldTarget.y,oldTarget.z)||length2(oldTarget-target)>4.f)continue;

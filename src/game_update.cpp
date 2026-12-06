@@ -2002,7 +2002,7 @@ void Game::meleeStrike() {
     const int stage = meleeStage;
     Vec3 f = cameraForward();
     Vec3 ro = cameraPos();
-    const float reach = katana ? (stage == 1 ? 3.9f : 3.3f) : 2.7f;
+    const float reach = infectionInfected(pvpLocalId())&&pvpm.find(pvpLocalId())->infection.kind==INFECTION_TELEPORTER ? INFECTION_TELEPORT_REACH : katana ? (stage == 1 ? 3.9f : 3.3f) : 2.7f;
     const float dmgMul = katana ? (stage == 0 ? 1.0f : (stage == 1 ? 320.0f / 240.0f : 2.0f)) : 1.0f;
     const float baseDmg = katana ? 85.0f : 55.0f;
     const float halfCos = std::cos(deg2rad(infectionInfected(pvpLocalId()) ? 44.f : stage == 2 ? 65.f : 55.f));

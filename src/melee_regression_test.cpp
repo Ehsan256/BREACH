@@ -138,6 +138,9 @@ int runMeleeRegressionTests(Game&) {
     swing(c);drain(900);
     check("loss and duplicate UDP delivery preserve exactly one claw hit",agree(hid,55));
     for(auto* g:{&h,&c,&o})g->net.setTestImpairment(0,0);
+    setupClaw({0,0,-2});h.pvpm.find(cid)->infection.kind=INFECTION_RUNNER;
+    h.infectionBroadcastState();drain(250);swing(c);
+    check("Runner claws deal thirty percent less damage on all peers",infectionClassDef(INFECTION_RUNNER).damage==70&&agree(hid,30)&&h.player.health==30);
     // Host-local zombie exercises the same authority, with a client victim.
     h.infectionPreference=INFECTION_SPITTER;
     h.pvpStart(PVP_INFECTION);drain(450);h.pvpm.infectionStarters={cid,oid};advance(10.5f);emptyLane();
