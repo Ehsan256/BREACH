@@ -12,6 +12,7 @@ void infectionPreviewPose(Enemy& e) {
     const std::string_view pose(value);
     if(pose=="walk"||pose=="run"){e.animReach=1;e.animSpd=pose=="run"?8.f:2.f;e.walkPhase=u*2*PI;}
     if(pose=="attack"){e.atkKind=1;e.tele=u<.6f?u/.6f:0;e.atkT=e.tele>0?.1f:0;e.exRecover=u>=.6f?(1-u)/.4f*.65f:0;e.exRecoverMax=.65f;}
+    if(pose=="vault"&&e.knightmareForm){e.windowPose=1;e.flightPose=1;}
     if(pose=="death"){e.alive=false;e.deathTime=u*1.5f;}
 }
 

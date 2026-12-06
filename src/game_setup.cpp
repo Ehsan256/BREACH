@@ -1050,6 +1050,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--ballistic-cover-test")) {extern int runBallisticCoverTests(Game&);return runBallisticCoverTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--dshk-test")) {extern int runDshkTests(Game&);return runDshkTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infected-body-test")) {extern int runInfectedBodyTests(Game&);return runInfectedBodyTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--infection-window-test")) {extern int runInfectionWindowTests(Game&);return runInfectionWindowTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-knightmare-test")) {extern int runInfectionKnightmareTests(Game&);return runInfectionKnightmareTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-teleporter-test")) {extern int runInfectionTeleporterTests(Game&);return runInfectionTeleporterTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-harpy-test")) {extern int runInfectionHarpyTests(Game&);return runInfectionHarpyTests(*this)?1:0;}

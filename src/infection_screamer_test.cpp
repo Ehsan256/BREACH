@@ -21,7 +21,7 @@ int runInfectionScreamerTests(Game&) {
     check("fourth form has a distinct model and balanced melee stats",INFECTION_CLASS_COUNT==7 && infectionClassDef(3).creature==XC_SIREN && infectionClassDef(3).health==140);
     check("only living current-life Screamers can activate",!g.infectionScream(1,epoch,g.pvpm.find(1)->life) && !g.infectionScream(2,epoch-1,life) && !g.infectionScream(2,epoch,life-1));
     owner->protectUntil=g.pvpm.t+1;check("spawn protection cannot be used to scream safely",!g.infectionScream(2,epoch,life));owner->protectUntil=0;
-    check("host accepts one scream per life",g.infectionScream(2,epoch,life) && owner->infection.screamUsed==1 && owner->infection.screamSerial==1 && g.infectionScreamRemaining()==3);
+    check("host accepts the first of three screams per life",g.infectionScream(2,epoch,life) && owner->infection.screamUsed==1 && owner->infection.screamSerial==1 && g.infectionScreamRemaining()==3);
     check("repeated and duplicated requests cannot extend reveal",!g.infectionScream(2,epoch,life) && owner->infection.screamSerial==1);
     check("cue reaches humans and is consumed once",g.infectionTakeScreamCue(*owner) && !g.infectionTakeScreamCue(*owner));
     check("humans cannot see scream target markers",!g.infectionScreamReveals(3));
@@ -33,12 +33,18 @@ int runInfectionScreamerTests(Game&) {
     g.pvpm.t+=2.99f;check("reveal remains active just before deadline",g.infectionScreamReveals(3));
     g.pvpm.t+=.02f;check("reveal expires at three seconds",!g.infectionScreamReveals(3) && g.infectionScreamRemaining()==0);
     g.infectionHeardScreams.clear();check("expired snapshots do not replay old audio",!g.infectionTakeScreamCue(*owner));
+    for(int charge=2;charge<=3;++charge){
+        check("next charge starts a fresh three-second reveal",g.infectionScream(2,epoch,life)&&owner->infection.screamUsed==charge&&g.infectionScreamRemaining()==3);
+        check("repeated input during reveal consumes no extra charge",!g.infectionScream(2,epoch,life)&&owner->infection.screamUsed==charge);
+        g.pvpm.t+=3.1f;
+    }
+    check("fourth scream is rejected even after reveal expires",!g.infectionScream(2,epoch,life)&&owner->infection.screamSerial==3);
     g.pvpm.spawnNow(2,{});owner=g.pvpm.find(2);owner->protectUntil=0;
-    check("respawn grants one fresh scream and rejects previous-life input",owner->infection.screamUsed==0 && !g.infectionScream(2,epoch,life) && g.infectionScream(2,epoch,owner->life) && owner->infection.screamSerial==2);
+    check("respawn refills three screams and rejects previous-life input",owner->infection.screamUsed==0 && !g.infectionScream(2,epoch,life) && g.infectionScream(2,epoch,owner->life) && owner->infection.screamSerial==4);
     check("new-life cue plays once",g.infectionTakeScreamCue(*owner) && !g.infectionTakeScreamCue(*owner));
     auto snap=g.pvpm.snapshot();snap.seq=555;PvpSnapshot decoded;
-    check("fourth form, charge, cue and timestamp survive snapshot",pvpDecodeState(pvpEncodeState(snap).c_str(),decoded) && decoded.pl[1].infection.kind==3 && decoded.pl[1].infection.screamUsed==1 && decoded.pl[1].infection.screamSerial==2 && std::fabs(decoded.pl[1].infection.screamAt-owner->infection.screamAt)<.06f);
-    snap.pl[1].infection.screamUsed=2;check("invalid charges rejected",!pvpDecodeState(pvpEncodeState(snap).c_str(),decoded));
+    check("fourth form, charge, cue and timestamp survive snapshot",pvpDecodeState(pvpEncodeState(snap).c_str(),decoded) && decoded.pl[1].infection.kind==3 && decoded.pl[1].infection.screamUsed==1 && decoded.pl[1].infection.screamSerial==4 && std::fabs(decoded.pl[1].infection.screamAt-owner->infection.screamAt)<.06f);
+    snap.pl[1].infection.screamUsed=4;check("invalid charges rejected",!pvpDecodeState(pvpEncodeState(snap).c_str(),decoded));
     snap.pl[1].infection.screamUsed=1;snap.pl[1].infection.screamAt=g.pvpm.t+4;check("forged future scream rejected",!pvpDecodeState(pvpEncodeState(snap).c_str(),decoded));
     g_set.infectedClass=3;settingsSaveTo("screamer-settings-test.cfg");g_set.infectedClass=0;settingsLoadFrom("screamer-settings-test.cfg");std::remove("screamer-settings-test.cfg");
     check("Screamer selection persists in settings",g_set.infectedClass==3);

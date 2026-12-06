@@ -71,7 +71,9 @@ int runInfectionTests(Game& game) {
     for (int map = 0; map < mapDefCount(); ++map) {
         if (!infectionMapSupported(map)) continue;
         const std::string_view key=mapDef(map).key;
-        if (key=="cookie_land" || key=="wooden_palace" || key=="the_train") continue;
+        // Large player-only layouts have spawn/supply collision and LAN-launch checks
+        // in infection_expansion_test; this suite audits the six AI navigation grids.
+        if (key=="cookie_land" || key=="wooden_palace" || key=="the_train" || key=="frostlight_infected") continue;
         ++mapCount;
         game.mapIndex = (MapId)map;
         game.buildLevel();
@@ -130,7 +132,7 @@ int runInfectionTests(Game& game) {
             game.ballisticWorld.ready()==hadBallistics);
         game.pvpm.active=false;
     }
-    check("all six supported Infection arenas have authored supplies",mapCount==6);
+    check("all six original navigation arenas have authored supplies",mapCount==6);
     std::sort(arenaCues.begin(),arenaCues.end());
     check("each arena has a distinct signature cue",arenaCues.size()==6 &&
         std::adjacent_find(arenaCues.begin(),arenaCues.end())==arenaCues.end());

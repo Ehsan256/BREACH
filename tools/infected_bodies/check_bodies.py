@@ -35,7 +35,7 @@ def read(path):
             assert np.max(np.linalg.norm(p[0]-p[-1], axis=1)) < .0002, (path,name,'loop seam')
         clips[name.rstrip(b'\0').decode()] = (p, seconds, bool(loop))
         at += 52+nv*frames*12
-    assert at == len(data) and len(data) < 64*1024*1024 and set(clips) == CLIPS
+    assert at == len(data) and len(data) < 64*1024*1024 and set(clips) == CLIPS | ({'vault'} if path.stem=='knightmare' else set())
     return data, uv, indices, clips
 
 def main():
@@ -77,7 +77,7 @@ def main():
         assert np.linalg.norm(death[-1]-death[-2],axis=1).max() < .02
         texture = ASSETS/meta['body_texture']
         assert texture.read_bytes()[:8] == b'\x89PNG\r\n\x1a\n'
-        print(f'{kind}: {len(uv):,} vertices, {len(indices):,} triangles; 311 frames; '
+        print(f'{kind}: {len(uv):,} vertices, {len(indices):,} triangles; {sum(len(c[0]) for c in clips.values())} frames; '
               f'head {size.round(3).tolist()} m; maximum jaw/neck distance {worst:.4f} m; PASS')
     authored=json.loads((ROOT/'tools/infected_heads/knightmare.head.json').read_text())
     p=np.array(authored['positions']);n=np.array(authored['normals']);uv=np.array(authored['uv'])

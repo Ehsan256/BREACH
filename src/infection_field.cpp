@@ -30,7 +30,7 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
     if (!p || !peer || !p->connected || p->life != life) return false;
     if (action=='S') return infectionScream(id,epoch,life);
     if (action=='T') return infectionTeleport(id,epoch,life);
-    if (action=='U'&&c!=p->infection.grapple.serial) return false;
+    if ((action=='K'||action=='U')&&c!=p->infection.grapple.serial) return false;
     if (action=='K'||action=='U') return infectionGrappleAction(id,epoch,life,a,b,action=='U');
     if (action=='F' || action=='N') return infectionUseGear(id,life,action,a);
     if (action=='D') return false; // Human equipment is exclusively flares and emergency vision.
@@ -74,7 +74,7 @@ void Game::infectionFieldInput() {
     char action = 0;
     if (infected) {
         if (actPressed(ACT_GRENADE) && !msUi.open && meleeTimer<=0) {
-            if(local->infection.kind==INFECTION_KNIGHTMARE){infectionGrappleInput(infectionGrappleActive(local->id));return;}
+            if(local->infection.kind==INFECTION_KNIGHTMARE){infectionGrappleInput(false);return;}
             if(local->infection.kind==INFECTION_TELEPORTER)action='T';
             else if(local->infection.kind==INFECTION_SCREAMER)action='S';
             else if(local->infection.kind!=INFECTION_SPITTER)action='H';

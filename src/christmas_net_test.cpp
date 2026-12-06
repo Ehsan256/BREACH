@@ -41,7 +41,7 @@ int runChristmasNetTests(Game&){
     if(!h.net.host(port,false,map->id,"CHRISTMAS_HOST")){check("bind real UDP Christmas host",false);cleanup();return fail;}
     c.net.beginJoin(port,"127.0.0.1","CHRISTMAS_RED");
     DWORD until=GetTickCount()+1100;do{h.net.update(0);c.net.update(0);Sleep(2);}while((int)(until-GetTickCount())>0);
-    check("matching builds connect over actual localhost UDP",NET_PROTO==65&&c.net.status()==NET_READY&&h.net.peerCount()==2);
+    check("matching builds connect over actual localhost UDP",netHelloVersionOk(("HELLO CHRISTMAS_RED "+std::to_string(NET_PROTO)).c_str())&&c.net.status()==NET_READY&&h.net.peerCount()==2);
     if(c.net.status()!=NET_READY){cleanup();return fail;}
     const int hid=h.net.myId(),cid=c.net.myId();int oid=-1;bool lateJoined=false,clientLeft=false;
     auto lobbyRules=h.matchApplied;lobbyRules.christmasStageSelection=CHRISTMAS_KINGDOM;
@@ -197,7 +197,7 @@ int runChristmasNetTests(Game&){
     h.christmas.phaseLeft=.025f;advance(.05f);
     for(int i=0;i<20&&(c.christmas.stage!=CHRISTMAS_KINGDOM||o.christmas.stage!=CHRISTMAS_KINGDOM);i++)advance(.05f);
     check("kingdom opens on every peer without healing or respawning living players",h.christmas.stage==CHRISTMAS_KINGDOM&&c.christmas.stage==CHRISTMAS_KINGDOM&&o.christmas.stage==CHRISTMAS_KINGDOM&&h.player.health==940&&c.player.health==preservedHealth&&h.christmas.find(cid)->life==preservedLife&&length(c.player.pos-kingdomStart)<1&&h.christmas.find(cid)->teleportSerial==1);
-    check("kingdom removes cookie guns and restricts grounded Santa to his basic pistol",h.christmas.find(cid)->cookieOwned==0&&c.christmas.find(cid)->cookieOwned==0&&o.christmas.find(cid)->cookieOwned==0&&h.christmas.find(cid)->snowballs==8&&h.christmasWeaponAllowed(hid,1)&&!h.christmasWeaponAllowed(hid,0)&&!h.christmasWeaponAllowed(hid,W_RPG));
+    check("kingdom removes cookie guns and restricts grounded Santa to his basic pistol",h.christmas.find(cid)->cookieOwned==0&&c.christmas.find(cid)->cookieOwned==0&&o.christmas.find(cid)->cookieOwned==0&&h.christmas.find(cid)->snowballs==8&&h.christmasWeaponAllowed(hid,W_DEAGLE)&&!h.christmasWeaponAllowed(hid,W_AK)&&!h.christmasWeaponAllowed(hid,W_RPG));
     c.net.sendModeInput(gunRequest(0,0,{0,0,1},siegeSerial));c.net.sendModeInput(gunRequest(2,0));advance(.15f);
     check("old-stage firing and kingdom pickup requests cannot restore cookie firearms",h.player.health==940&&h.christmas.find(cid)->cookieOwned==0&&h.christmas.marshmallows.empty());
     for(int i=0;i<40&&(!c.christmasStructures.ready||!o.christmasStructures.ready);++i)advance(.05f);
@@ -205,7 +205,7 @@ int runChristmasNetTests(Game&){
     c.player.pos={0,0,960};c.player.vel={};c.netPushLocal();advance(.3f);
     for(int i=0;i<20&&!o.christmas.escaped(cid);i++)advance(.05f);
     check("Honey Lake marks the arriving remote cookie escaped while teammates continue",h.christmas.escaped(cid)&&c.christmas.escaped(cid)&&o.christmas.escaped(cid)&&h.christmas.fighting()&&h.christmas.find(cid)->escapes==1&&h.christmas.find(cid)->score==savedScore+100);
-    check("escaped clients remain immune to Santa damage during the kingdom chase",!h.pvpDamage(hid,cid,30,false,h.player.pos,1));
+    check("escaped clients remain immune to Santa damage during the kingdom chase",!h.pvpDamage(hid,cid,30,false,h.player.pos,W_DEAGLE));
     h.christmas.phaseLeft=.025f;advance(.05f);
     check("kingdom timeout shares cookie victory and permanent unresolved elimination",h.christmas.phase==CHRISTMAS_INTERMISSION&&c.christmas.phase==CHRISTMAS_INTERMISSION&&o.christmas.phase==CHRISTMAS_INTERMISSION&&h.christmas.roundWinner==0&&c.christmas.roundWinner==0&&o.christmas.roundWinner==0&&h.christmas.find(oid)->status==CHRISTMAS_ELIMINATED&&o.christmas.find(oid)->status==CHRISTMAS_ELIMINATED);
     const int completedCampaign=h.christmas.turn,scoreAfterCampaign=h.christmas.find(cid)->score;

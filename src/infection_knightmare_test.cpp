@@ -79,8 +79,8 @@ int runInfectionKnightmareTests(Game&) {
     for(int i=0;i<110;++i){advance(.02f);ceilingApex=std::max(ceilingApex,c.player.pos.y);}
     check("ceiling grapples cannot drive the head through solid geometry",ceilingApex<=2.22f);
     advance(5);emptyLane();place(c,{});drain(250);
-    for(auto* g:{&h,&c,&o}){g->colliders.push_back({{-3,0,-56},{3,30,-52}});g->buildCollisionGrid();}
-    check("surfaces beyond forty-eight metres cannot attach",!h.infectionGrappleAction(cid,epoch,life,0,300));
+    for(auto* g:{&h,&c,&o}){g->colliders.push_back({{-3,0,-104},{3,40,-100}});g->buildCollisionGrid();}
+    check("surfaces beyond ninety-six metres cannot attach",!h.infectionGrappleAction(cid,epoch,life,0,300));
     auto snapshot=h.pvpm.snapshot();PvpSnapshot decoded;
     check("rope anchor life cooldown and landing round-trip",pvpDecodeState(pvpEncodeState(snapshot).c_str(),decoded)&&decoded.pl[1].infection.grapple.serial==h.pvpm.find(cid)->infection.grapple.serial);
     auto saturated=snapshot;saturated.infection.playersAtStart=8;
@@ -186,7 +186,7 @@ int runInfectionKnightmareTests(Game&) {
     h.infectionPreference=INFECTION_KNIGHTMARE;h.pvpStart(PVP_INFECTION);drain(400);h.pvpm.infectionStarters={cid,oid};advance(10.5f);tower();
     place(h,{});h.player.pitch=.815f;place(c,{0,12,-10});place(o,{22,0,-22});drain(250);for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}
     pressG(h);advance(1.f);check("host-local grapple lifts and replicates to both clients",h.infectionGrappleActive(hid)&&h.player.pos.y>3&&c.infectionGrappleActive(hid)&&o.infectionGrappleActive(hid));
-    pressG(h);drain(300);check("G releases a host-local tether",!h.infectionGrappleActive(hid)&&!c.infectionGrappleActive(hid));
+    h.infectionGrappleInput(true);drain(300);check("Space releases a host-local tether",!h.infectionGrappleActive(hid)&&!c.infectionGrappleActive(hid));
     advance(3);emptyLane();place(h,{});place(c,{0,0,-12});place(o,{22,0,-22});drain(250);h.player.pitch=-.02f;
     pressG(h);advance(.5f);check("host-local G hooks a remote human and starts the same fast reel",h.pvpm.find(hid)->infection.grapple.target==cid&&h.player.pos.z< -1&&c.infectionGrappleActive(hid)&&o.infectionGrappleActive(hid));
     h.pvpStart(PVP_INFECTION);drain(400);advance(.1f);bool reset=true;for(const auto& p:h.pvpm.pl)reset&=p.infection.grapple.serial==0&&p.infection.grapple.ready==0;
