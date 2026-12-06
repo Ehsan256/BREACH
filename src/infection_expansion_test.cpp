@@ -47,7 +47,7 @@ int runInfectionExpansionTests(Game& game){
     };
     auto ready=[&](){
         g.pvpStop();g.pvpStart(PVP_INFECTION);g.pvpm.infectionStarters={2,3,4,5,6,7,8};g.pvpm.tick(10,{});g.state=ST_PLAY;g.player.health=150;g.player.armor=0;g.player.pos={0,0,0};g.player.yaw=g.player.pitch=0;
-        g.colliders.clear();g.buildCollisionGrid();g.infectionPreference=INFECTION_RUNNER;
+        g.colliders.clear();g.ballisticWorld.clear();g.buildCollisionGrid();g.infectionPreference=INFECTION_RUNNER;
         for(auto& p:g.pvpm.pl){p.protectUntil=0;p.pos={float(p.id*10),0,-25};p.armor=0;auto* peer=g.net.findById(p.id);peer->pvpLife=peer->ownerLife=p.life;peer->health=p.health;peer->alive=true;}
         for(const auto& p:g.pvpm.pl)place(p.id,p.pos);place(1,{});place(2,{0,0,-6});
     };
@@ -62,7 +62,7 @@ int runInfectionExpansionTests(Game& game){
     check("forged poison damage bypass is rejected",!g.pvpDamage(1,2,100,false,{},INFECTION_POISON_WEAPON));
     auto advance=[&](float time){for(int i=0;i<int(std::ceil(time/.02f));i++){g.pvpm.t+=.02f;g.infectionClassUpdate(.02f);}};
     advance(.65f);check("swept poison hits the survivor once for 30 damage",std::fabs(g.pvpm.find(2)->health-70)<.01f);
-    advance(.7f);check("ground pool applies bounded damage over time",g.pvpm.find(2)->health<=64&&g.pvpm.find(2)->health>=58);
+    advance(.7f);check("ground pool batches its ten damage per second rate",std::fabs(g.pvpm.find(2)->health-65)<.02f);
     g.pvpm.find(2)->health=5;advance(.6f);check("lethal poison converts victim and queues infected respawn",g.pvpm.find(2)->team==INFECTION_INFECTED&&!g.pvpm.find(2)->alive&&g.pvpm.find(2)->respawnAt>g.pvpm.t);
     advance(4);check("expired poison is removed",g.pvpm.infection.spit.empty());
     ready();g.pvpm.find(1)->infection.kind=1;g.infectionPreference=1;place(2,{0,0,-4});g.colliders.push_back({{-4,0,-3.1f},{4,4,-2.9f}});g.buildCollisionGrid();g.infectionLaunchSpit(1,g.pvpm.epoch,g.pvpm.find(1)->life,1);advance(3);
@@ -117,7 +117,7 @@ int runInfectionExpansionNetTests(Game&){
         check("vision expires locally and cannot be reactivated over LAN",!gearClient.infectionNightVisionActive() && h.pvpm.find(gid)->infection.visionUntil<h.pvpm.t);
         for(auto& g:peers)g->net.setTestImpairment(0,0);
         h.player.pos={0,0,-6};c.player.pos={};c.player.yaw=c.player.pitch=0;peers[2]->player.pos={20,0,-20};peers[3]->player.pos={-20,0,-20};
-        for(auto& g:peers){g->colliders.clear();g->buildCollisionGrid();g->player.vel={};g->netPushLocal();}drain(350);
+        for(auto& g:peers){g->colliders.clear();g->ballisticWorld.clear();g->buildCollisionGrid();g->player.vel={};g->netPushLocal();}drain(350);
         for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}h.pvpm.find(h.net.myId())->health=100;h.pvpSyncVitals(h.net.myId());
         const int life=h.pvpm.find(cid)->life;c.net.sendModeInput("MI IS "+std::to_string(h.pvpm.epoch)+" "+std::to_string(life)+" 1");drain(250);check("remote G request creates exactly one projectile on host",h.pvpm.infection.spit.size()==1);
         advance(.65f);drain(300);const float hp=h.pvpm.find(h.net.myId())->health;bool healthSame=hp==70;

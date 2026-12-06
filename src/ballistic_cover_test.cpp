@@ -13,6 +13,7 @@
 #include "level_kit.h"
 #include "level_audit.h"
 #include "level_pool.h"
+#include "level_shipment_source.h"
 
 int runBallisticCoverTests(Game& g) {
     int failures=0;
@@ -162,13 +163,18 @@ int runBallisticCoverTests(Game& g) {
     auto savedCars=std::move(g_carAuditHook);auto savedManifest=std::move(g_manifestAuditHook);
     g_carAuditHook=[&](Vec3 base,float yaw,int kind){cars.push_back({base,yaw,kind});};
     g_manifestAuditHook=[&](const GeoItem& it){if(it.kind==GK_WINDOW)windows.push_back(it);};
-    int totalCars=0,totalWindows=0,totalGlass=0;
+    int totalCars=0,totalWindows=0,totalGlass=0,auditedMaps=0;
     for(int map=0;map<mapDefCount();map++) {
         if(map==poolMapId()&&!poolAssetsAvailable()) {
             logLine("[ballistic-cover-test] SKIP Pool Day: optional original assets not installed");
             continue;
         }
+        if(std::string(mapDef(map).key)=="mp_shipment"&&!shipmentSourceAssetsAvailable()) {
+            logLine("[ballistic-cover-test] SKIP Shipment Source: optional original assets not installed");
+            continue;
+        }
         cars.clear();windows.clear();g.mapIndex=map;g.buildLevel();
+        ++auditedMaps;
         int bad=0,probes=0,glass=0;
         auto probe=[&](const char* label,Vec3 from,Vec3 dir,float dist,bool wantHit) {
             probes++;if(shot(from,dir,dist)==wantHit)return;
@@ -208,7 +214,7 @@ int runBallisticCoverTests(Game& g) {
         totalCars+=(int)cars.size();totalWindows+=(int)windows.size();totalGlass+=glass;
     }
     g_carAuditHook=std::move(savedCars);g_manifestAuditHook=std::move(savedManifest);
-    logLine("[ballistic-cover-test] audited %d maps, %d vehicles, %d manifest windows, %d glass panes",mapDefCount(),totalCars,totalWindows,totalGlass);
+    logLine("[ballistic-cover-test] audited %d maps, %d vehicles, %d manifest windows, %d glass panes",auditedMaps,totalCars,totalWindows,totalGlass);
     g.smokes=savedSmoke;g.mapIndex=savedMap;g.buildLevel();
     logLine("[ballistic-cover-test] ---- %d failed ----",failures);
     return failures;

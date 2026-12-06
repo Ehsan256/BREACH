@@ -667,6 +667,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
         p->infection.kind = p->infection.selected;
         p->infection.nextSpit = 0;
         p->infection.spitAt = -10;
+        p->infection.spitRequest=0;p->infection.spitResult=IP_READY;p->infection.spitHitSerial=0;
         p->infection.teleportUsed = 0;
         p->infection.teleportRequest=0;p->infection.teleportResult=IT_READY;
         p->infection.grapple.until=0; // Keep the cue and cooldown history; life stamps invalidate old tethers.
