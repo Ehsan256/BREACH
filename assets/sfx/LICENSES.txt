@@ -55,5 +55,5 @@ Sources (all verified as "License(s): CC0" on the OpenGameArt page when download
 15. OpenGameArt "75 CC0 breaking / falling / hit sfx" by frances
    used for: impact_metal_3, impact_metal_4, impact_wood_0, impact_wood_1, impact_wood_2, impact_wood_3, impact_concrete_0, impact_concrete_1, impact_concrete_2, impact_concrete_3
 
-Not sampled (still synthesized in code): hits, UI, pickups, jump/land, voices, wave stingers, whiz, heartbeat, shells, tinnitus, music, wood/ground/asphalt footsteps, sand/ground impacts.
+Not sampled (still synthesized in code): hits, UI, pickups, jump/land, voices, wave stingers, whiz, heartbeat, shells, tinnitus, music, body slide, mantle, gun bash swing/impact, wood/ground/asphalt footsteps, sand/ground impacts.
 Everything above was verified only by waveform statistics (peak, decay, spectral centroid, duration), not by ear.

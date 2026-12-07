@@ -46,12 +46,12 @@ static const SndParam PARAMS[] = {
     {"slide",          3, 2, 0.025f, 0.05f, 1.20f},
     {"equip",          3, 2, 0.030f, 0.06f, 1.20f},
     {"rifle_tail",     3, 4, 0.020f, 0.04f, 0.40f},
-    {"step_concrete",  6, 3, 0.070f, 0.08f, 1.60f},
-    {"step_metal",     6, 3, 0.060f, 0.08f, 1.40f},
-    {"step_sand",      6, 3, 0.070f, 0.08f, 1.80f},
-    {"step_wood",      6, 3, 0.060f, 0.08f, 1.50f},
-    {"step_ground",    6, 3, 0.070f, 0.08f, 1.70f},
-    {"step_asphalt",   6, 3, 0.070f, 0.08f, 1.60f},
+    {"step_concrete",  6, 6, 0.070f, 0.08f, 1.60f},
+    {"step_metal",     6, 6, 0.060f, 0.08f, 1.40f},
+    {"step_sand",      6, 6, 0.070f, 0.08f, 1.80f},
+    {"step_wood",      6, 6, 0.060f, 0.08f, 1.50f},
+    {"step_ground",    6, 6, 0.070f, 0.08f, 1.70f},
+    {"step_asphalt",   6, 6, 0.070f, 0.08f, 1.60f},
     {"enemy_step",     5, 5, 0.060f, 0.08f, 1.50f},
     {"impact_concrete",5, 6, 0.070f, 0.08f, 1.00f},
     {"impact_metal",   5, 6, 0.060f, 0.08f, 0.90f},
@@ -105,6 +105,10 @@ static const SndParam PARAMS[] = {
     {"stalker_inhale",1, 3, 0.f,0.f,.3f},
     {"stalker_scratch",1, 3, 0.f,0.f,.5f},
     {"stalker_heart",1, 2, 0.f,0.f,.1f},
+    {"body_slide",     3, 4, 0.040f, 0.05f, 1.20f},
+    {"mantle",         3, 4, 0.040f, 0.05f, 1.30f},
+    {"bash_swing",     3, 4, 0.050f, 0.06f, 1.30f},
+    {"bash_hit",       4, 4, 0.050f, 0.06f, 1.00f},
 };
 // volume category per sound: 0 = sfx, 1 = voices (enemy / zombie / boss vocalisations)
 static int catOf(int id) {
@@ -435,6 +439,52 @@ static Buf synthMagOut(int sr, int var) { Rng R(6000 + var * 17); Buf b = mk(sr,
 static Buf synthMagIn(int sr, int var)  { Rng R(6100 + var * 17); Buf b = mk(sr, 0.45f); layerMagIn(b, sr, R, 0.0f); return b; }
 static Buf synthBolt(int sr, int var)   { Rng R(6200 + var * 17); Buf b = mk(sr, 0.5f); layerBolt(b, sr, R, 0.0f, true); return b; }
 static Buf synthSlide(int sr, int var)  { Rng R(6300 + var * 17); Buf b = mk(sr, 0.33f); layerSlide(b, sr, R, 0.0f); return b; }
+// body sliding on the ground: cloth and kit scraping, fading over the length of the slide
+static Buf synthBodySlide(int sr, int var) {
+    Rng R(12000 + var * 17);
+    Buf b = mk(sr, 0.85f);
+    tone(b, sr, 0, 0.1f, 0.5f, 105, 55, 35, 35);                              // hip touches down
+    noiseLP(b, sr, R, 0, 0.8f, 0.55f, 2600, 700, 3.0f, 3.2f, 0.03f);          // body scrape
+    noiseSweep(b, sr, R, 0.02f, 0.55f, 0.35f, 1800, 600, 0.6f);               // cloth
+    grains(b, sr, R, 0.03f, 0.6f, 40, 0.16f, 1400, 4200, 1.6f);               // grit
+    clack(b, sr, R, R.r(0.04f, 0.09f), 0.12f, R.r(1200, 1800), 1.2f);         // gear
+    return b;
+}
+// climbing a ledge: two hand slaps, effort of cloth and kit
+static Buf synthMantle(int sr, int var) {
+    Rng R(12100 + var * 17);
+    Buf b = mk(sr, 0.55f);
+    float second = R.r(0.07f, 0.10f);
+    for (int hand = 0; hand < 2; hand++) {
+        float at = hand ? second : 0.0f;
+        noiseBand(b, sr, R, at, 0.045f, 0.7f, R.r(1100, 1600), 0.9f, 90);
+        tone(b, sr, at, 0.07f, 0.45f, 130, 75, 40, 45);
+    }
+    noiseSweep(b, sr, R, 0.1f, 0.35f, 0.4f, 450, 1300, 0.7f);                 // cloth dragging over the lip
+    clack(b, sr, R, R.r(0.16f, 0.24f), 0.16f, R.r(1400, 2200), 1.3f);
+    clack(b, sr, R, R.r(0.28f, 0.36f), 0.12f, R.r(1100, 1800), 1.3f);
+    return b;
+}
+// gun bash: a heavy, low whoosh with the weapon rattling (no blade ring)
+static Buf synthBashSwing(int sr, int var) {
+    Rng R(12200 + var * 17);
+    Buf b = mk(sr, 0.34f);
+    noiseSweep(b, sr, R, 0.03f, 0.2f, 0.8f, 220, R.r(900, 1200), 0.8f, 1.4f);
+    clack(b, sr, R, 0.0f, 0.18f, R.r(1500, 2100), 1.3f);
+    clack(b, sr, R, R.r(0.08f, 0.13f), 0.12f, R.r(1800, 2500), 1.3f);
+    return b;
+}
+// gun bash connecting: body thud, stock crack, weapon rattle
+static Buf synthBashHit(int sr, int var) {
+    Rng R(12300 + var * 17);
+    Buf b = mk(sr, 0.3f);
+    tone(b, sr, 0, 0.18f, 1.0f, R.r(150, 185), 55, 35, 24);
+    noiseLP(b, sr, R, 0, 0.1f, 0.8f, 2200, 300, 45, 38);
+    noiseBand(b, sr, R, 0, 0.025f, 0.6f, R.r(1900, 2600), 1.2f, 160);
+    clack(b, sr, R, 0.004f, 0.5f, R.r(1100, 1500), 1.4f);
+    clack(b, sr, R, R.r(0.05f, 0.08f), 0.2f, R.r(2000, 2800), 1.2f);
+    return b;
+}
 static Buf synthReload(int sr, int var) {
     Rng R(6400 + var * 17);
     Buf b = mk(sr, 1.75f);
@@ -1470,6 +1520,10 @@ static void soundTuning(int id, float& peak, float& fade) {
     case SND_MAG_IN: peak = 0.55f; break;
     case SND_BOLT: peak = 0.6f; break;
     case SND_SLIDE: peak = 0.5f; break;
+    case SND_BODY_SLIDE: peak = 0.55f; fade = 120; break;
+    case SND_MANTLE: peak = 0.5f; fade = 50; break;
+    case SND_BASH_SWING: peak = 0.5f; fade = 30; break;
+    case SND_BASH_HIT: peak = 0.75f; fade = 40; break;
     case SND_EQUIP: peak = 0.4f; break;
     case SND_RIFLE_TAIL: peak = 0.5f; fade = 150; break;
     case SND_STEP_CONCRETE: peak = 0.5f; break;
@@ -1728,6 +1782,10 @@ static std::vector<short> synthSound(int id, int var, int sr) {
     case SND_AIR_DEBRIS: b=synthAir(sr,var,5);break;
     case SND_LAUNCHER:b=synthArsenalReport(sr,var,false);break;
     case SND_ENERGY:b=synthArsenalReport(sr,var,true);break;
+    case SND_BODY_SLIDE: b = synthBodySlide(sr, var); break;
+    case SND_MANTLE:     b = synthMantle(sr, var); break;
+    case SND_BASH_SWING: b = synthBashSwing(sr, var); break;
+    case SND_BASH_HIT:   b = synthBashHit(sr, var); break;
     default: b = mk(sr, 0.01f); break;
     }
     return finish(b, sr, peak, fade);
@@ -1834,6 +1892,7 @@ static const float kSynthLoud[] = {
     .1851f,.1438f, // original launcher / energy reports: measured 250 ms RMS, 2026-11-17 offline synthetic bank
     0.f, // Recorded scream retains its dynamics; the dedicated peak limiter still applies.
     0.f,0.f,0.f, // Original quiet Stalker Foley retains its authored dynamics.
+    0.f,0.f,0.f,0.f, // body slide, mantle, gun bash swing / impact: synthesized only
 };
 static_assert(sizeof(kSynthLoud) / sizeof(kSynthLoud[0]) == SND_COUNT, "kSynthLoud must match SoundId (re-measure with audio_test)");
 static void matchLoudness(std::vector<short>& d, int sr, float peak, float target) {
