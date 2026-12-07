@@ -225,7 +225,7 @@ void Game::pvpTickVitals(float dt) {
             const float before=p.lastDamage;p.lastDamage=std::min(99.f,p.lastDamage+dt);
             float healingTime=std::min(dt,std::max(0.f,p.lastDamage-5.f));
             if(before>=5)healingTime=dt;
-            if(p.health>0&&p.health<100)p.health=std::min(100.f,p.health+16.f*healingTime*perkRegenScale(p.perkLife==p.life?p.regenPerk:0));
+            if(p.health>0&&p.health<100)p.health=std::min(100.f,p.health+16.f*healingTime*perkRegenScale(!pvpEvolutionOn()&&!rocketArenaOn()&&p.perkLife==p.life?p.regenPerk:0));
         }
         if(auto* peer=net.findById(p.id)){peer->health=p.health;peer->alive=p.alive&&p.health>0;}
         if(p.id==pvpLocalId())pvpApplyVitals(p.health,p.armor,false,p.pos);
@@ -274,7 +274,15 @@ void Game::pvpWorldRequests() {
             std::istringstream in(it->line);std::string mi,kind,extra;int epoch,life,picks[3];unsigned mask;
             auto* p=pvpm.find(it->player);
             if((in>>mi>>kind>>epoch>>life>>mask>>picks[0]>>picks[1]>>picks[2])&&!(in>>extra)&&p&&p->alive&&epoch==pvpm.epoch&&life==p->life&&mask<(1u<<PERK_COUNT)) {
-                if(pvpEvolutionOn()||rocketArenaOn())mask=0;
+                // The accepted descriptor of this life outranks what the repeating report claims.
+                armory::Loadout accepted;
+                const auto* peer=net.findById(p->id);
+                if(peer&&peer->loadoutLife==life&&peer->loadoutEpoch==epoch&&netLoadoutDecode(peer->loadout,accepted)) {
+                    mask=0;
+                    for(int perk:accepted.perks)if(perk>PERK_NONE&&perk<PERK_COUNT)mask|=1u<<perk;
+                    for(int i=0;i<3;++i)picks[i]=accepted.streaks[i];
+                }
+                if(pvpEvolutionOn()||rocketArenaOn()||loadoutPolicyFor(p->id).slot[loadout::SLOT_PERKS]==loadout::HIDDEN)mask=0;
                 pvpm.ms.setLoadout(p->id,mask,picks);
                 if(p->perkLife!=life){p->regenPerk=perkIn(mask,PERK_REGEN)?PERK_REGEN:0;p->perkLife=life;}
             }

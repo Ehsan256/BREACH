@@ -1102,6 +1102,22 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     } else if (!c.zombie&&!mountedDshk) emit(rifleM, gd.part);
     if (!c.zombie && !playerWeapon && !mountedDshk&&gd.part == P_MINIGUN) emit(rifleM * T(0, 0.030f, 0) * RZ(c.spin), P_MGBARRELS);
     if(seated>0.01f)emit(torsoM*T(0,.08f,-.36f)*RX(-.18f),P_GUNSHIP_CONTROLLER);
+    if(!c.zombie&&playerWeapon) {   // the rest of the class: long gun on the back, sidearm on the hip, katana / knife
+        auto carried=[&](int weapon,const Mat4& at,const armory::WeaponConfig* build) {
+            WeaponPresentation rest;
+            if(build){rest.configuration=*build;rest.armoryConfigured=true;}
+            const WorldWeaponPose pose=worldWeaponPose(weapon,rest);
+            for(int slot=0;slot<3;slot++)(*cb)(at*pose.gun,WORLD_WEAPON_ID+weapon*WORLD_WEAPON_STRIDE+slot);
+            if(pose.drawMagazine)(*cb)(at*pose.magazine,WORLD_WEAPON_ID+weapon*WORLD_WEAPON_STRIDE+3);
+            (*cb)(at*pose.action,WORLD_WEAPON_ID+weapon*WORLD_WEAPON_STRIDE+4);
+        };
+        const Mat4 base=torsoM*scaleM(SC,SC,SC);
+        if(e.stowedWeapon>=0&&e.stowedWeapon<WEAPON_COUNT&&e.stowedWeapon!=held)
+            carried(e.stowedWeapon,armory::isSidearm(e.stowedWeapon)&&e.stowedWeapon!=W_RPG?base*T(.20f,-.04f,.01f)*RX(-PI*.5f)
+                :base*T(.04f,.20f,.21f)*RZ(.55f)*RX(PI*.5f)*RZ(-PI*.5f),&e.stowedBuild);
+        if(e.stowedMelee==1&&held!=W_KATANA)carried(W_KATANA,base*T(.14f,.40f,.24f)*RZ(-.60f)*RX(-PI*.5f)*RZ(-PI*.5f),nullptr);
+        else if(e.stowedMelee==0)emit(base*T(-.20f,-.02f,0)*RX(-PI*.5f),P_KNIFE);
+    }
     if (c.flash > 0.0f && !c.dead && !gd.knife) {
         Mat4 fm = rifleM * T(0, gd.flashY, gd.flashZ) * scaleM(0.13f * gd.flashS, 0.13f * gd.flashS, 0.34f * gd.flashS);
         (*cb)(fm, ENEMY_FLASH_ID);
