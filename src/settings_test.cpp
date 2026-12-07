@@ -620,7 +620,7 @@ int Game::runSettingsTests() {
             {"waist-high cover 1.2 m", 1.2f, 3.0f, 0.0f, 0},
             {"thin wall 1.0 m (vault)", 1.0f, 0.2f, 0.0f, 1},
             {"low step 0.4 m (walks, no mantle)", 0.4f, 3.0f, 0.0f, 2},
-            {"tall wall 1.6 m (blocked)", 1.6f, 3.0f, 0.0f, 3},
+            {"tall wall 2.3 m (blocked)", 2.3f, 3.0f, 0.0f, 3},
             {"1.0 m under a 1.9 m ceiling (blocked)", 1.0f, 3.0f, 1.9f, 3},
         };
         for (const Case& cs : cases) {

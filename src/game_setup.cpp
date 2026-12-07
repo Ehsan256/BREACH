@@ -1124,6 +1124,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         { static bool gEnv = getenv("MW4_GRAPH") != nullptr; if (gEnv) { gfxperf::graphOn = true; gEnv = false; } }   // start with the graph visible (screenshots)
         if (pressed[VK_F3]) gfxperf::graphOn = !gfxperf::graphOn;          // frametime graph + per-pass GPU ms (gfx_perf.cpp)
         if (pressed[VK_F4]) netOverlay = !netOverlay;
+        if (pressed[VK_F5] && keys[VK_CONTROL]) hg::reload();
         if (pressed[VK_F5] && keys[VK_CONTROL]) addFeed(locoReloadTuning() ? "MOVEMENT TUNING RELOADED" : "MOVEMENT TUNING NOT LOADED - SEE mw4.log", Vec3(.6f, .9f, 1.f));
         {
             static int perfEnv = -1; if (perfEnv < 0) perfEnv = getenv("MW4_PERF") ? 1 : 0;

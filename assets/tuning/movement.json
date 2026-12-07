@@ -26,5 +26,9 @@
   "slideBoost": 1.75, "slideMax": 11.0, "slideTime": 0.90, "slideMaxTime": 2.0, "slideBrake": 2.5, "slideDrag": 0.35,
   "slideSlope": 10.0, "slideCooldown": 1.1, "slideMinSpeed": 0.90, "slideCancelHold": 0.25,
 
+  "crouchTime": 0.20,
+  "landMinSpeed": 5.0, "landFullSpeed": 14.0, "landMaxPenalty": 0.55, "landTime": 0.45,
+  "mantleHighTime": 0.95, "vaultMinTime": 0.30, "vaultMaxTime": 0.50,
+
   "infected": { "walk": 5.3, "sprint": 7.9, "ads": 3.2, "crouch": 2.6, "slowWalk": 2.9 }
 }
