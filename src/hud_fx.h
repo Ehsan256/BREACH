@@ -48,6 +48,7 @@ struct HudEquip {                  // one equipment cell (Game::hudEquipment)
     int type = 0, count = 0;       // GrenadeType
     bool selected = false, fieldUpgrade = false, broken = false;
     float charge = 0;              // field upgrade ring, 0..1
+    int key = 0;                   // virtual key of this slot (class equipment), 0 = shared use / switch keys
     const char* label = "";
 };
 

@@ -35,7 +35,7 @@ int Game::runSettingsTests() {
     g_set.quality = 1; g_set.autoScale = false; g_set.showFps = true; g_set.chStyle = 3; g_set.chColor = 4; g_set.chSize = 1.5f;
     g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'U'; settingsBindKey(ACT_RELOAD,'L',true); g_set.key[ACT_FIRE] = VK_MBUTTON;
     g_set.key[ACT_PING] = VK_OEM_3; // Mouse 3 belongs to FIRE in this fixture; P belongs to companion orders.
-    g_set.key[ACT_WEAPON_MENU] = 'Z'; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = W_MP7; g_set.skin = 3; g_set.infectedClass = 2;
+    g_set.key[ACT_WEAPON_MENU] = VK_OEM_2; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = W_MP7; g_set.skin = 3; g_set.infectedClass = 2;
     g_set.vmPreset = 2; g_set.vmOffX = 0.05f; g_set.vmOffY = -0.04f; g_set.vmOffZ = 0.12f; g_set.vmFov = 71.0f;
     bool wrote = settingsSaveTo(tmp);
     Settings want = g_set;
@@ -338,9 +338,9 @@ int Game::runSettingsTests() {
         report("new bindings default to X (weapon menu), I (inspect), B (optic), N (suppressor), H (grip); primary defaults to -1",
                d.key[ACT_WEAPON_MENU] == 'X' && d.key[ACT_INSPECT] == 'I' && d.key[ACT_OPTIC] == 'B' && d.key[ACT_SUPPRESSOR] == 'N' && d.key[ACT_GRIP] == 'H' && d.primary == -1);
         g_set = Settings();
-        g_set.key[ACT_WEAPON_MENU] = 'Z'; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = W_MP7;
+        g_set.key[ACT_WEAPON_MENU] = VK_OEM_2; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = W_MP7;
         settingsSaveTo(tmp); g_set = Settings(); settingsLoadFrom(tmp);
-        bool rt = g_set.key[ACT_WEAPON_MENU] == 'Z' && g_set.key[ACT_OPTIC] == 'O' && g_set.primary == W_MP7 && g_set.key[ACT_INSPECT] == 'I';
+        bool rt = g_set.key[ACT_WEAPON_MENU] == VK_OEM_2 && g_set.key[ACT_OPTIC] == 'O' && g_set.primary == W_MP7 && g_set.key[ACT_INSPECT] == 'I';
         FILE* f = fopen(tmp.c_str(), "wb"); fputs("primary_weapon=99\nkey_weapon_menu=27\n", f); fclose(f);
         settingsLoadFrom(tmp);
         report("new bindings and primary weapon persist; primary is clamped, a reserved key falls back to X",
@@ -620,7 +620,7 @@ int Game::runSettingsTests() {
             {"waist-high cover 1.2 m", 1.2f, 3.0f, 0.0f, 0},
             {"thin wall 1.0 m (vault)", 1.0f, 0.2f, 0.0f, 1},
             {"low step 0.4 m (walks, no mantle)", 0.4f, 3.0f, 0.0f, 2},
-            {"tall wall 1.6 m (blocked)", 1.6f, 3.0f, 0.0f, 3},
+            {"tall wall 2.3 m (blocked)", 2.3f, 3.0f, 0.0f, 3},
             {"1.0 m under a 1.9 m ceiling (blocked)", 1.0f, 3.0f, 1.9f, 3},
         };
         for (const Case& cs : cases) {

@@ -54,7 +54,6 @@ void Game::respawnPlayer() {
     if (!pvpLocalMayRespawn()) return;     // PvP: the match decides when and where (pvp.cpp)
     // Once the host grants a requested life, do not leave its owner behind in
     // a corpse/menu state while the other peers already see an alive player.
-    if (gadgetPickOpen) gadgetPickClose(true);
     if(pvpOn()&&!pauseMenuOpen())msUi.open=false;
     if(pvpOn()) {
         clearGameplayInput();crouchLatch=false;aiming=false;adsT=scopeFade=0;

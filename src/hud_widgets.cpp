@@ -4,6 +4,7 @@
 #include "game.h"
 #include "armory.h"
 #include "classic_dust2.h"
+#include "level_kit.h"
 #include "hud_layout.h"
 #include "pad.h"
 #include "pvp_teamwork.h"
@@ -97,7 +98,7 @@ void Game::hudUpdateBlips(float dt) {
 }
 bool Game::hudBlipHostile(const HfxBlip& b) const {
     if (!b.player) return true;
-    if (b.key == pvpLocalId()) return false;
+    if (b.key == pvpLocalId() || hudRadarHides(b.key)) return false;
     if (pvpm.active) {
         const auto* me = pvpm.find(pvpLocalId());
         const auto* other = pvpm.find(b.key);
@@ -105,48 +106,62 @@ bool Game::hudBlipHostile(const HfxBlip& b) const {
     }
     return net.active() && !net.coop();
 }
+bool Game::hudRadarHides(int playerId) const {
+    if (!pvpm.active) return false;
+    const auto* me = pvpm.find(pvpLocalId());
+    if (me && pvpm.teamMode() && pvpm.ms.teamJammed(pvpm, me->team)) return true;
+    const auto* s = pvpm.ms.find(playerId);
+    return s && perkIn(s->perks, PERK_GHOST);
+}
 bool Game::hudUavRevealsEnemies() const {
     if (!pvpm.active || !pvpm.teamMode()) return false;
     const auto* me = pvpm.find(pvpLocalId());
     return me && pvpm.ms.teamSeesEnemies(pvpm, me->team);
 }
+std::vector<Vec3> Game::hudSpottedEnemies() {
+    std::vector<Vec3> out;
+    const bool uav = hudUavRevealsEnemies(), drone = pvpm.active && pvpDroneScanning();
+    const auto* me = pvpm.find(pvpLocalId());
+    if (!me || (!uav && !drone)) return out;
+    for (const auto& c : pvpRadarContacts(pvpm, net.players(), me->id, me->team, net.active(), net.ffa()))
+        if (!c.friendly && !hudRadarHides(c.id) && (uav || pvpDroneCanReveal(c.id))) out.push_back(c.pos);
+    return out;
+}
 
 // ---------------------------------------------------------------------------------------------------- data
+// A class carries lethal / tactical / field upgrade; runs without one keep the mode's gadget pool.
 std::vector<HudEquip> Game::hudEquipment() const {
     std::vector<HudEquip> out;
-    for (int slot = 0; slot < gadgetSlots(); slot++) {
-        const int type = gadgetSlot(slot);
+    const bool split = !openKit() && loadoutPolicyNow().splitEquipment && gadgetPoolSize() > 3;
+    static const int actions[3] = {ACT_GRENADE, ACT_GRENADE_TYPE, ACT_FIELD_UPGRADE};
+    for (int slot = 0; slot < (split ? 3 : gadgetSlots()); slot++) {
+        const int type = split ? equipmentType(slot) : gadgetSlot(slot);
         if (huntOn() && (hunt.hunter(pvpLocalId()) || grenadeCount(type) <= 0)) continue;
         HudEquip e;
         e.type = type;
         e.count = grenadeCount(type);
         e.selected = type == grenadeType;
-        e.fieldUpgrade = armory::isFieldUpgrade(type);
+        e.fieldUpgrade = split ? slot == 2 : armory::isFieldUpgrade(type);
         e.broken = type == GT_GUNSHIP && gunshipBroken(gunshipLocalId());
-        e.charge = e.count > 0 && !e.broken ? 1.0f : 0.0f;
+        e.charge = split && slot == 2 ? fieldCharge() : e.count > 0 && !e.broken ? 1.0f : 0.0f;
+        if (split) e.key = g_set.key[actions[slot]];
         e.label = type == GT_DRONE && evoDogsOn() ? "TRACKER DOG" : type == GT_AIR ? "SUPPORT" : type == GT_GUNSHIP ? "C130" : grenadeName(type);
         out.push_back(e);
     }
     return out;
 }
 std::vector<HudStreak> Game::hudStreaks() const {
+    static const UiIcon icons[STK_COUNT] = {ICON_UAV, ICON_UAV, ICON_CARE_PACKAGE, ICON_SENTRY, ICON_AIRSTRIKE, ICON_GUNSHIP, ICON_COUNTER_UAV};
     std::vector<HudStreak> out;
-    if (!pvpm.active || huntOn() || pvpEvolutionOn() || worldWarOn() || rocketArenaOn() || christmasOn() || infectionOn()) return out;
-    int kills = 0;
-    const std::vector<int>* ready = nullptr;
-    for (const auto& p : pvpm.ms.pls)
-        if (p.id == pvpLocalId()) { kills = p.kills; ready = &p.ready; }
-    static const UiIcon icons[STK_COUNT] = {ICON_UAV, ICON_UAV, ICON_CARE_PACKAGE, ICON_SENTRY};
-    for (int t = 1; t < STK_COUNT; t++) {
+    if (huntOn() || rocketArenaOn() || christmasOn() || openKit()) return out;
+    const std::vector<int> ready = streakReady();
+    for (int id : streakChoices()) {
         HudStreak s;
-        s.icon = icons[t];
-        s.name = STREAK_NAMES[t];
-        s.have = std::min(kills, STREAK_AT[t]);
-        s.need = STREAK_AT[t];
-        if (ready) {
-            s.ready = std::find(ready->begin(), ready->end(), t) != ready->end();
-            s.next = !ready->empty() && ready->front() == t;
-        }
+        s.icon = icons[clampInt(id, 0, STK_COUNT - 1)];
+        s.name = STREAK_NAMES[clampInt(id, 0, STK_COUNT - 1)];
+        streakProgress(id, s.have, s.need);
+        s.ready = std::find(ready.begin(), ready.end(), id) != ready.end();
+        s.next = !ready.empty() && ready.front() == id;
         out.push_back(s);
     }
     return out;
@@ -255,7 +270,11 @@ void Game::hudDrawEquipment() {
         if (huntOn() && !hunt.hunter(pvpLocalId())) hud.text(fontSmall, G.x + 8 * u, G.y + 18 * u, .34f * u, uitheme::DIM, "UTILITY DEPLETED");
         return;
     }
-    const std::string keys = "[" + keyName(g_set.key[ACT_GRENADE]) + "] USE   [" + keyName(g_set.key[ACT_GRENADE_TYPE]) + "] SWITCH";
+    std::string keys = "[" + keyName(g_set.key[ACT_GRENADE]) + "] USE   [" + keyName(g_set.key[ACT_GRENADE_TYPE]) + "] SWITCH";
+    if (slots[0].key) {
+        keys.clear();
+        for (const auto& e : slots) keys += (keys.empty() ? "[" : "   [") + keyName(e.key) + (e.fieldUpgrade ? "] FIELD" : &e == &slots[0] ? "] LETHAL" : "] TACTICAL");
+    }
     hud.text(fontSmall, G.r() - fontSmall.measure(keys, 0.32f * u), G.y, 0.32f * u, uitheme::DIM, keys);
     const float cell = (G.w - (count - 1) * 6 * u) / count, y = G.y + 15 * u, h = G.h - 15 * u;
     for (int i = 0; i < count; i++) {
@@ -272,7 +291,7 @@ void Game::hudDrawEquipment() {
         }
         const float tx = x + icon + 12 * u, room = std::max(8 * u, x + cell - tx - 3 * u);
         hud.text(fontSmall, tx, y + 3 * u, hudFit(0.30f * u, fontSmall.measure(e.label, 0.30f * u), room), c, e.label);
-        const std::string amount = e.broken ? std::string("BROKEN") : "x" + std::to_string(e.count);
+        const std::string amount = e.broken ? std::string("BROKEN") : e.fieldUpgrade && e.count <= 0 && e.charge < 1 ? std::to_string((int)(e.charge * 100)) + "%" : "x" + std::to_string(e.count);
         hud.text(fontSmall, tx, y + 18 * u, hudFit(0.50f * u, fontSmall.measure(amount, 0.50f * u), room),
                  e.broken || e.count <= 0 ? uitheme::RED : e.selected ? uitheme::AMBER : uitheme::DIM, amount);
     }
@@ -293,7 +312,7 @@ void Game::hudDrawStreaks() {
         hud.ring(cx, cy, 16 * u, 2.5f * u, Vec4(0, 0, 0, 0.55f));
         hud.arc(cx, cy, 16 * u, 2.5f * u, 0, 2 * PI * (s.ready || s.need <= 0 ? 1.0f : clampf((float)s.have / s.need, 0, 1)), c);
         uiIcon(hud, (UiIcon)s.icon, cx, cy, 20 * u, s.ready ? uitheme::INK : uitheme::DIM);
-        const std::string state = s.ready ? std::string(s.next ? "[Z] READY" : "READY") : std::to_string(s.have) + " / " + std::to_string(s.need);
+        const std::string state = s.ready ? (s.next ? "[" + keyName(g_set.key[ACT_STREAK]) + "] READY" : std::string("READY")) : std::to_string(s.have) + " / " + std::to_string(s.need);
         const float right = R.r() - 42 * u;
         hud.text(fontSmall, right - fontSmall.measure(s.name, 0.32f * u), y + 5 * u, 0.32f * u, s.ready ? uitheme::INK : uitheme::DIM, s.name);
         hud.text(fontSmall, right - fontSmall.measure(state, 0.34f * u), y + 20 * u, 0.34f * u, c, state);
@@ -413,6 +432,10 @@ void Game::drawCompass() {
         const float ang = bearing(b.pos);
         if (!hudBlipHostile(b) || std::fabs(ang) > 70.0f) continue;
         uiIcon(hud, ICON_PING_ENEMY, cx + ang * perDegree, y + h - 6 * ui, 11 * ui, alpha(pal.enemy, clampf(b.t, 0, 1)));
+    }
+    for (const Vec3& at : hudSpottedEnemies()) {
+        const float ang = bearing(at);
+        if (std::fabs(ang) <= 70.0f) uiIcon(hud, ICON_PING_ENEMY, cx + ang * perDegree, y + h - 6 * ui, 11 * ui, pal.enemy);
     }
     if (squadEnabled())
         for (const auto& ping : squadState.pings) {
@@ -597,6 +620,9 @@ void Game::drawMinimap() {
     std::string status;
     if (pvp && pvpDroneScanning()) status = evoDogsOn() ? "DOG TRACK" : "DRONE SCAN";
     else if (hudUavRevealsEnemies()) status = "UAV " + std::to_string((int)std::ceil(pvpm.ms.uavUntil[pvpm.find(pvpLocalId())->team] - pvpm.t));
-    if (!status.empty()) hud.text(fontSmall, frameX + 5 * ui, frameY + 3 * ui, .30f * ui, {.55f, .92f, 1, 1}, status);
+    const PvpPlayer* mine = pvpm.active && pvpm.teamMode() ? pvpm.find(pvpLocalId()) : nullptr;
+    const bool jammed = mine && pvpm.ms.teamJammed(pvpm, mine->team);
+    if (jammed) status = "RADAR JAMMED";
+    if (!status.empty()) hud.text(fontSmall, frameX + 5 * ui, frameY + 3 * ui, .30f * ui, jammed ? uitheme::RED : Vec4(.55f, .92f, 1, 1), status);
     hud.outline(frameX, frameY, frameSize, frameSize, 2 * ui, alpha(uitheme::AMBER, 0.45f));
 }

@@ -50,7 +50,7 @@ void Game::huntApplyLoadout(int id){
     weapons[kit.primary].mag=kit.primaryMag;weapons[kit.primary].reserve=kit.primaryReserve;weapons[kit.secondary].mag=kit.secondaryMag;weapons[kit.secondary].reserve=kit.secondaryReserve;
     curWeapon=kit.primary;lastWeapon=kit.secondary;grenades=kit.frag;flashGren=kit.flash;smokeGren=kit.smoke;
     grenadeType=kit.frag>0?GT_FRAG:kit.flash>0?GT_FLASH:kit.smoke>0?GT_SMOKE:GT_FRAG;
-    perk=0;armoryMelee=0;air.charges=0;pvpDroneCharges=0;wpnMenuOpen=false;upg.open=false;aiming=false;adsT=scopeFade=0;
+    armoryMelee=0;air.charges=0;pvpDroneCharges=0;wpnMenuOpen=false;upg.open=false;aiming=false;adsT=scopeFade=0;
     hunt.appliedEpoch=hunt.epoch;hunt.appliedClass=h->klass;hunt.appliedLife=q->life;prt.spawnApplied=true;
 }
 void Game::huntApplyLocal(){

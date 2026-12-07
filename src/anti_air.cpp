@@ -132,8 +132,8 @@ void Game::antiAirInput(float dt) {
     aiming=adsLatch=cooking=false;scopeFade=adsT=0;vm.scoped=false;wheelQueue=0;vm.inspectT=0;
     flashBlind=std::max(0.f,flashBlind-dt);
     if(state!=ST_PLAY)return;
-    if(actPressed(ACT_GRENADE_TYPE)||actPressed(ACT_GRENADE)) {
-        antiAirToggle();pressed[g_set.key[ACT_GRENADE_TYPE]]=pressed[g_set.key[ACT_GRENADE]]=false;return;
+    if(actPressed(ACT_GRENADE_TYPE)||actPressed(ACT_GRENADE)||actPressed(ACT_FIELD_UPGRADE)) {
+        antiAirToggle();pressed[g_set.key[ACT_GRENADE_TYPE]]=pressed[g_set.key[ACT_GRENADE]]=pressed[g_set.key[ACT_FIELD_UPGRADE]]=false;return;
     }
     if(!antiAirActive())return;
     const int owner=gunshipLocalId(),life=airLife(owner);

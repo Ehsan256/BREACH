@@ -136,13 +136,7 @@ int runArmoryGameTests(Game&) {
     loadout.gadgets={{GT_AIR,GT_GUNSHIP,GT_ANTIAIR}};
     fresh(g);g.progSpawnApply();
     check("redeployment maps saved support gadget IDs into the co-op pool",
-        g.gadgetSlot(0)==GT_AIR&&g.gadgetSlot(1)==GT_GUNSHIP&&g.gadgetSlot(2)==GT_ANTIAIR&&g.grenadeType==GT_AIR);
-    g.gadgetPickOpenNow();for(bool& selected:g.gadgetDraft)selected=false;
-    g.gadgetDraft[0]=g.gadgetDraft[2]=g.gadgetDraft[6]=true;g.gadgetPickClose(true);
-    check("saving a gadget picker updates only the active saved loadout",
-        loadout.gadgets==std::array<int,3>{{GT_FRAG,GT_SMOKE,GT_DSHK}}&&inventory.loadouts[1].gadgets==std::array<int,3>{{GT_FRAG,GT_FLASH,GT_SMOKE}});
-    fresh(g);g.progSpawnApply();
-    check("a saved picker kit survives match reset and deployment",g.gadgetSlot(0)==GT_FRAG&&g.gadgetSlot(1)==GT_SMOKE&&g.gadgetSlot(2)==GT_DSHK);
+        g.gadgetSlot(0)==loadout.lethal&&g.gadgetSlot(1)==loadout.tactical&&g.grenadeType==loadout.lethal);
     loadout.gadgets={{GT_DRONE,GT_DSHK,GT_FLASH}};
     fresh(g);g.progSpawnApply();
     bool available=true;for(int slot=0;slot<3;slot++)available&=g.gadgetSlot(slot)!=GT_DRONE;

@@ -190,7 +190,7 @@ void Game::throwDetonate(Grenade& g,bool dud) {
             float dist=length(eye-g.pos);
             float blind=flashPlayerBlind(dist,dot(normalize(g.pos-eye),fw),dist<.6f || lineOfSight(g.pos+Vec3(0,.15f,0),eye));
             if(blind<=0)continue;
-            if(p.local){flashBlind=std::max(flashBlind,blind);flashBlindTotal=flashBlind;audio.playTinnitus(std::min(blind,4.5f));}
+            if(p.local){blind*=perkFlashScale(hasPerk(PERK_HARDENED)?PERK_HARDENED:0);flashBlind=std::max(flashBlind,blind);flashBlindTotal=flashBlind;audio.playTinnitus(std::min(blind,4.5f));}
             else {char b[96];snprintf(b,sizeof b,"TF %d %d %.4f",throwEpoch,g.throwId,blind);net.sendThrowable(b,true,p.id);}
         }
         if(!g.owner)for(auto& e:enemies)if(e.alive){Vec3 head=e.pos+Vec3(0,1.6f,0);e.blindT=std::max(e.blindT,flashEnemyBlind(length(head-g.pos),lineOfSight(g.pos+Vec3(0,.15f,0),head)));}
@@ -306,7 +306,7 @@ void Game::throwPump() {
         }
         if(s.compare(0,3,"TJ ")==0){int life=0,charges=-1;int fields=sscanf(s.c_str()+3,"%d %d %d %d",&epoch,&id,&life,&charges);if(fields>=2&&epoch==throwEpoch)for(auto& g:grenadesList)if(g.requestId==id){refund(g);if(g.type==GT_AIR&&fields==4&&life==airLife(net.myId())&&charges>=0&&charges<=1)air.charges=charges;}continue;}
         if(s.compare(0,3,"TB ")==0){Vec3 pos;int seq=0;if(sscanf(s.c_str()+3,"%d %d %d %f %f %f",&epoch,&id,&seq,&pos.x,&pos.y,&pos.z)==6 && epoch==throwEpoch && std::isfinite(pos.x+pos.y+pos.z))for(auto& g:grenadesList)if(g.throwId==id && seq>g.netId){g.netId=seq;audio.playAt(SND_BOUNCE,pos,cameraPos(),cameraRight(),.4f);}continue;}
-        if(s.compare(0,3,"TF ")==0){float blind=0;if(sscanf(s.c_str()+3,"%d %d %f",&epoch,&id,&blind)==3 && epoch==throwEpoch && std::isfinite(blind) && blind>0 && blind<=10 && !(throwDead[id]&2)) {throwDead[id]|=2;flashBlind=std::max(flashBlind,blind);flashBlindTotal=flashBlind;audio.playTinnitus(std::min(blind,4.5f));}continue;}
+        if(s.compare(0,3,"TF ")==0){float blind=0;if(sscanf(s.c_str()+3,"%d %d %f",&epoch,&id,&blind)==3 && epoch==throwEpoch && std::isfinite(blind) && blind>0 && blind<=10 && !(throwDead[id]&2)) {throwDead[id]|=2;blind*=perkFlashScale(hasPerk(PERK_HARDENED)?PERK_HARDENED:0);flashBlind=std::max(flashBlind,blind);flashBlindTotal=flashBlind;audio.playTinnitus(std::min(blind,4.5f));}continue;}
         if(s.compare(0,3,"TO ")==0){Vec3 pos;float age=0;if(sscanf(s.c_str()+3,"%d %d %f %f %f %f",&epoch,&id,&pos.x,&pos.y,&pos.z,&age)==6 && epoch==throwEpoch && std::isfinite(pos.x+pos.y+pos.z+age) && age>=0 && age<SMOKE_LIFE && !(throwDead[id]&1)) {Grenade g;g.type=GT_SMOKE;g.pos=pos;throwPresent(g,false,age);throwDead[id]|=1;}continue;}
         if(s.compare(0,3,"TX ")==0||s.compare(0,3,"TP ")==0||s.compare(0,3,"TQ ")==0||s.compare(0,3,"TU ")==0||s.compare(0,3,"TK ")==0){
             if(!net.isHost()&&!airRead(s)&&airAvailable()) {

@@ -149,6 +149,11 @@ const Field FIELDS[] = {
     {"slideBrake", &LocoTuning::slideBrake, 0, 30}, {"slideDrag", &LocoTuning::slideDrag, 0, 10},
     {"slideSlope", &LocoTuning::slideSlope, 0, 40}, {"slideCooldown", &LocoTuning::slideCooldown, 0, 5},
     {"slideMinSpeed", &LocoTuning::slideMinSpeed, .5f, 1}, {"slideCancelHold", &LocoTuning::slideCancelHold, .05f, 2},
+    {"crouchTime", &LocoTuning::crouchTime, .05f, 1},
+    {"landMinSpeed", &LocoTuning::landMinSpeed, 1, 20}, {"landFullSpeed", &LocoTuning::landFullSpeed, 2, 40},
+    {"landMaxPenalty", &LocoTuning::landMaxPenalty, 0, .9f}, {"landTime", &LocoTuning::landTime, .05f, 2},
+    {"mantleHighTime", &LocoTuning::mantleHighTime, .5f, 2}, {"vaultMinTime", &LocoTuning::vaultMinTime, .2f, 1},
+    {"vaultMaxTime", &LocoTuning::vaultMaxTime, .2f, 1.2f},
     {"infected/walk", &LocoTuning::infectedWalk, .5f, 12}, {"infected/sprint", &LocoTuning::infectedSprint, .5f, 14},
     {"infected/ads", &LocoTuning::infectedAds, .5f, 12}, {"infected/crouch", &LocoTuning::infectedCrouch, .5f, 12},
     {"infected/slowWalk", &LocoTuning::infectedSlowWalk, .5f, 12},
@@ -235,6 +240,17 @@ bool applyProfileField(LocoProfile& p, const std::string& key, float v) {
         if (key == f.key) { p.*f.value = clampf(v, f.lo, f.hi); return true; }
     return false;
 }
+}
+
+bool tuningReadJson(const std::string& json, std::vector<std::pair<std::string, std::string>>& out, std::string* error) {
+    std::vector<Pair> pairs;
+    Reader reader{json.c_str(), pairs, {}};
+    if (json.compare(0, 3, "\xEF\xBB\xBF") == 0) reader.p += 3;
+    bool ok = reader.object("", 0);
+    if (ok) { reader.space(); if (*reader.p) ok = reader.fail("text after the closing brace"); }
+    if (!ok) { if (error) *error = reader.error; return false; }
+    for (const auto& kv : pairs) out.push_back({kv.path, kv.text});
+    return true;
 }
 
 LocoTuning locoDefaultTuning() {
@@ -349,6 +365,24 @@ void locoAirControl(Vec3& vel, const Vec3& wishDir, float wishSpeed, float dt, c
 float locoSlideSpeed(float speed, float slope, float dt, const LocoTuning& t) {
     const float decel = t.slideBrake + t.slideDrag * speed + t.slideSlope * clampf(slope, -.7f, .7f);
     return clampf(speed - decel * dt, 0.f, t.slideMax);
+}
+
+void locoMantleCurve(int kind, float t, float& yv, float& hv) {
+    const auto sm = [](float x) { x = clampf(x, 0.f, 1.f); return x * x * x * (x * (x * 6.f - 15.f) + 10.f); };   // no velocity jump at either end
+    if (kind == MK_HIGH) {       // two stages: reach and hang, then press up and over
+        yv = .55f * sm(t / .40f) + .45f * sm((t - .46f) / .32f);
+        hv = sm((t - .70f) / .30f);
+    } else if (kind == MK_VAULT) {   // yv is the lift over the obstacle here, not progress
+        yv = sm(t / .32f) * (1 - sm((t - .68f) / .32f));
+        hv = clampf(t, 0.f, 1.f);
+    } else {                     // climb first, then pull over
+        yv = sm(t / .62f);
+        hv = sm((t - .30f) / .70f);
+    }
+}
+
+float locoLandPenalty(float impact, const LocoTuning& t) {
+    return t.landMaxPenalty * clampf((impact - t.landMinSpeed) / std::max(.1f, t.landFullSpeed - t.landMinSpeed), 0.f, 1.f);
 }
 
 bool locoTacStep(LocoControl& c, bool allowed, float tacTime, float dt, const LocoTuning& t) {

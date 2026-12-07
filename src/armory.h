@@ -118,6 +118,7 @@ void migrateLegacy(prog::Profile&, const std::array<LegacyClass, LEGACY_CLASS_CO
 void equipmentFromKit(Loadout&, int held);
 // Equips one lethal / tactical / field upgrade and makes it the first gadget of the kit; false = not a gear id.
 bool setEquipment(Loadout&, int grenadeType);
+bool isSidearm(int weapon);                        // allowed as the secondary without the Overkill perk
 bool isLethal(int grenadeType);
 bool isTactical(int grenadeType);
 bool isFieldUpgrade(int grenadeType);

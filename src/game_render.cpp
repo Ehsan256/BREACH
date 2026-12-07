@@ -1325,7 +1325,6 @@ void Game::drawHUD(const Mat4& vp) {
     }
 
     if (state == ST_DEAD) {
-        gadgetPickDraw(W,H);
         if(!gadgetPickOpen&&!(pvpOn()&&pvpm.over)) {
             const auto* kit=armory::activeLoadout(prog::g_prof.inventory);
             std::string line=loadoutPolicyNow().weaponsEditable()?"L  EDIT LOADOUT  /  ":"MODE ASSIGNED WEAPONS  /  ";

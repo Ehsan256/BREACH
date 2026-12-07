@@ -372,6 +372,10 @@ void migrateLegacy(prog::Profile& p, const std::array<LegacyClass, LEGACY_CLASS_
     }
     p.inventory.active = activeClass >= 0 && activeClass < count ? activeClass : -1;
 }
+bool isSidearm(int weapon) {
+    const WeaponMeta* m = weaponMeta(weapon);
+    return m && (m->category == PISTOL || m->category == LAUNCHER || m->category == MELEE);
+}
 bool isLethal(int t) { return t == GT_FRAG; }
 bool isTactical(int t) { return t == GT_FLASH || t == GT_SMOKE; }
 bool isFieldUpgrade(int t) { return t == GT_DRONE || t == GT_SENTRY || t == GT_DSHK || t == GT_ANTIAIR || t == GT_DECOY; }
@@ -403,9 +407,9 @@ bool setEquipment(Loadout& l, int type) {
 }
 int perkTier(int perk) {
     switch (perk) {
-        case PERK_FAST_SPRINT: case PERK_SCAVENGER: return 0;
-        case PERK_QUICK_RELOAD: case PERK_REGEN: return 1;
-        case PERK_SILENT: return 2;
+        case PERK_FAST_SPRINT: case PERK_SCAVENGER: case PERK_OVERKILL: return 0;
+        case PERK_QUICK_RELOAD: case PERK_REGEN: case PERK_HARDENED: return 1;
+        case PERK_SILENT: case PERK_GHOST: case PERK_TRACKER: return 2;
         default: return -1;
     }
 }

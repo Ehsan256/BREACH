@@ -1641,7 +1641,26 @@ private:
     void pvpDrawHud();                     // hud_fx.cpp: score / timer / points strip
     void pvpDrawSummary();                 // hud_fx.cpp: end of match card
     // extra PvP modes / streaks / perks (modes.h, modes_glue.cpp)
-    int perk = 0; float modeSyncT = 0; bool modeUseSent = false; size_t modePlayers = 0;
+    // ---- class systems (support_systems.cpp): perks, scorestreaks, lethal / tactical / field upgrade
+    bool openKit() const;                            // no class selected (tests, captures): old gadget pool, nothing to earn
+    int equipmentType(int slot) const;               // 0 lethal, 1 tactical, 2 field upgrade, as usable in this mode
+    unsigned perkMask() const;
+    bool hasPerk(int perk) const;
+    std::vector<int> streakChoices() const;          // the streaks this mode can award from the class, in slot order
+    std::vector<int> streakReady() const;            // what the streak key calls in next, first first
+    int streakAvailable(int owner, int streak) const;
+    bool streakConsume(int owner, int streak);       // host / offline only
+    bool streakProgress(int streak, int& have, int& need) const;
+    void streakActivate();
+    void streakInput(float dt);
+    void equipmentInput();
+    void fieldUpgradeTick(float dt);
+    float fieldCharge() const;                       // 0..1, 1 = ready
+    int equipAction = ACT_GRENADE;                   // the key that owns the item in hand
+    float streakLockT = 0; int streakHandType = -1;
+    std::map<std::pair<int,int>,float> fieldTimers;  // (owner, GrenadeType) -> seconds recharged
+    std::vector<std::pair<Vec3,float>> trackerPrints; float trackerT = 0;
+    float modeSyncT = 0; bool modeUseSent = false; size_t modePlayers = 0;
     void modesUpdate(float dt, bool authority);
     void modesOnEvent(const ModeEvent& e);
     void modesHostHit(const ModeHit& h);
@@ -2018,6 +2037,8 @@ private:
     void hudNoteShot(int key, bool player, const Vec3& pos);   // unsuppressed shot heard
     void hudUpdateBlips(float dt);
     bool hudBlipHostile(const HfxBlip& b) const;
+    bool hudRadarHides(int playerId) const;                    // Ghost, or our radar is jammed by a counter-UAV
+    std::vector<Vec3> hudSpottedEnemies();                     // enemies a UAV / drone shows right now
     bool hudUavRevealsEnemies() const;
     std::vector<HudEquip> hudEquipment() const;
     std::vector<HudStreak> hudStreaks() const;
@@ -2086,17 +2107,11 @@ private:
     // ---- plan 3 grenades / flash / smoke / bloom / queue / lunge state (see weapon_logic.h for the pure rules)
     int   flashGren = GRENADE_START_COUNT, smokeGren = GRENADE_START_COUNT;
     int   grenadeType = 0;            // selected GrenadeType (Y cycles)
-    // Gadget kit: a player carries exactly 3 gadgets (indices into the mode's pool). Y in play only cycles
-    // them; the picker opens on Y from the death screen and is the only place the kit can change.
+    // Runs with no class (tests, captures) carry 3 gadgets as indices into the mode's pool; a class uses equipmentType().
     int   gadgetKit[3] = {0, 1, 2};
-    bool  gadgetPickOpen = false;
-    bool  gadgetDraft[16] = {};
+    bool  gadgetPickOpen = false;     // never set since the death-screen picker was retired; free for the change-class modal
     int   gadgetPoolSize() const;
     int   gadgetPoolSlot(int i) const;
-    void  gadgetPickOpenNow();
-    void  gadgetPickClose(bool commit);
-    bool  gadgetPickUpdate();         // dead-screen input; true = swallow the respawn click this frame
-    void  gadgetPickDraw(float W, float H);
     bool  cooking = false;            // G held: the pin is out
     float cookT = 0;                  // seconds cooked so far
     // ---- throwing knives (throwing_knife.cpp): ACT_THROWKNIFE holds to aim, releases to throw; a direct hit kills outright
