@@ -4,8 +4,8 @@ $utf8=New-Object Text.UTF8Encoding($false)
 $root=Join-Path ([IO.Path]::GetTempPath()) ('breach recovery tests '+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($root)
 $repair=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../repair-main.ps1'))
-$git=(Get-Command git -CommandType Application -ErrorAction Stop).Source
-$shell=(Get-Command powershell.exe -CommandType Application -ErrorAction Stop).Source
+$git=(Get-Command git -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+$shell=(Get-Command powershell.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $results=New-Object 'Collections.Generic.List[object]'
 function Quote([string]$s) { '"'+(($s -replace '(\\*)"','$1$1\"') -replace '(\\+)$','$1$1')+'"' }
 function Run([string]$exe,[string[]]$arguments,[switch]$AllowFailure) {
@@ -135,6 +135,18 @@ try {
     $current=Clone 'current protected clone';Put $current 'staged.txt' 'keep current edits'
     [void](Repair $current);[void](Repair $current)
     Check 'already-current repair is idempotent and keeps edits' ((T $current @('rev-parse','HEAD')) -eq $modern -and [IO.File]::ReadAllText((Join-Path $current 'staged.txt')) -eq 'keep current edits' -and !(Test-Path -LiteralPath (Join-Path $current '.git/recovery')))
+    # Windows runners often have more than one Git installation on PATH.
+    # The secondary executable must not be concatenated with the first path.
+    $secondGit=Join-Path $root 'second Git installation'
+    [void][IO.Directory]::CreateDirectory($secondGit)
+    Copy-Item -LiteralPath $git -Destination (Join-Path $secondGit 'git.exe')
+    $originalPath=$env:PATH
+    try {
+        $env:PATH=(Split-Path -Parent $git)+[IO.Path]::PathSeparator+$secondGit+[IO.Path]::PathSeparator+$originalPath
+        $gitCandidates=@(Get-Command git -CommandType Application)
+        $multipleGit=Repair $current -AllowFailure
+        Check 'multiple Git installations use the first PATH match' ($gitCandidates.Count -gt 1 -and $multipleGit.Code -eq 0)
+    } finally { $env:PATH=$originalPath }
     $hook=[IO.File]::ReadAllBytes((Join-Path $current '.git/hooks/pre-push'))
     Check 'installed hook has a valid BOM-free LF shell header' ($hook[0] -eq 35 -and $hook[1] -eq 33 -and !($hook -contains 13))
     $force=G $current @('push','--force','origin',"${old}:refs/heads/main") -AllowFailure

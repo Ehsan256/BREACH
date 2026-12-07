@@ -108,10 +108,14 @@ Tests use disposable local bare repositories and real clones. They cover a
 rewritten main, an actual conflicted pull, local commits, existing stashes,
 staged versus unstaged edits, binary files and Unicode filenames, conflict index
 recovery after garbage collection, ignored-file collisions, idempotence, custom
-hooks, failed fetches, and actual accepted/rejected pushes. No game assets or
+hooks, multiple Git installations, failed fetches, and actual accepted/rejected pushes. No game assets or
 shared remote branches are modified by the tests.
 
-Validation on Windows PowerShell 5.1: **32 checks passed**. The repair was also
+Validation on Windows PowerShell 5.1: **33 checks passed**. The repair was also
 run on the original affected checkout with 137 unresolved merge paths. Its old
 commits, index and working files were preserved, main became clean at the
 upstream commit, and an ordinary `git pull origin main` completed successfully.
+
+Windows tool discovery also selects the first executable on PATH. This fixes
+the build's compiler/cache lookup on PCs and CI runners with multiple toolchains,
+where PowerShell previously combined several paths into an invalid command.

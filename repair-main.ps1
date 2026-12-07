@@ -10,7 +10,7 @@ Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 $backup = $null
 $utf8 = New-Object Text.UTF8Encoding($false)
-$git = (Get-Command git -CommandType Application -ErrorAction Stop).Source
+$git = (Get-Command git -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $repo = (Resolve-Path -LiteralPath $Repository -ErrorAction Stop).Path
 
 function Quote-Argument([string]$Value) {
