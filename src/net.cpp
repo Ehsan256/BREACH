@@ -1006,14 +1006,15 @@ void Net::sendPickupGrant(int playerId, int id) {
     NetPlayer* p = find(playerId);
     if (p && !p->local) sendRel(p->addr, "UG " + std::to_string(id));
 }
+// A level table holds one number per weapon slot (WEAPON_STORAGE_CAP), so it is well over 200 characters.
 void Net::sendUpg(int playerId, const std::string& line) {
-    if (m_role != NET_HOST || line.size() > 200) return;
+    if (m_role != NET_HOST || line.size() > UPG_LINE_MAX) return;
     if (playerId == 0) { sendRelAll(line); return; }
     NetPlayer* p = find(playerId);
     if (p && !p->local) sendRel(p->addr, line);
 }
 void Net::requestUpg(const std::string& line) {
-    if (m_role == NET_CLIENT && m_haveHost && line.size() <= 200) sendRel(m_hostAddr, line);
+    if (m_role == NET_CLIENT && m_haveHost && line.size() <= UPG_LINE_MAX) sendRel(m_hostAddr, line);
 }
 void Net::claimPickup(int id) {
     if (m_role == NET_CLIENT && m_haveHost) sendRel(m_hostAddr, "UC " + std::to_string(id));
@@ -1618,7 +1619,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         if (sscanf(line, "UG %d", &id) == 1 && evPickupGrants.size() < 64) evPickupGrants.push_back(id);
         return;
     }
-    if (strncmp(line, "UP ", 3) == 0 && strlen(line) <= 200) {      // weapon upgrades (upgrade.cpp)
+    if (strncmp(line, "UP ", 3) == 0 && strlen(line) <= UPG_LINE_MAX) {      // weapon upgrades (upgrade.cpp)
         if (m_role == NET_CLIENT) {
             if (m_haveHost && from.sin_addr.s_addr == m_hostAddr.sin_addr.s_addr && from.sin_port == m_hostAddr.sin_port && evUpg.size() < 64)
                 evUpg.push_back({0, line});

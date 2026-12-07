@@ -120,6 +120,7 @@ int runArmoryGameTests(Game&) {
     loadout.build[0].attachments[armory::BARREL] = armory::COMPACT_BARREL;
     loadout.build[0].attachments[armory::AMMUNITION] = armory::SOFT_POINT_AMMO;
     loadout.build[1].weapon = W_MP7;
+    loadout.perks[0] = PERK_OVERKILL; // a second primary needs it
     armory::setEquipment(loadout, GT_SMOKE);
     fresh(g); g.progSpawnApply();
     check("spawn equips both selected builds and tactical and carries only the class",
@@ -268,7 +269,7 @@ int runArmoryGameTests(Game&) {
     if (const auto* map = mapDefByKey("foundry")) g.mapIndex = map->id;
     const bool evolution = g.pvpStart(PVP_EVOLUTION);
     check("Evolution retains stage weapons without Armory bonuses",
-        evolution && g.curWeapon == W_M4 && !g.weapons[W_M4].armoryConfigured && g.weapons[W_M4].mag == WEAPONS[W_M4].magSize && inventory.active == active);
+        evolution && g.pvpEvolutionAllowedWeapon(g.curWeapon) && !g.weapons[g.curWeapon].armoryConfigured && g.weapons[g.curWeapon].mag == WEAPONS[g.curWeapon].magSize && inventory.active == active);
     g.pvpStop(); g.gameMode = MODE_SURVIVAL; g.progSpawnApply();
     check("returning to an ordinary mode restores the selected modern build", g.weapons[W_M4].armoryConfigured && g.curWeapon == loadout.build[0].weapon);
     g.startWeapon = W_M24; g.curWeapon = W_M24; g.progSpawnApply();
@@ -284,7 +285,7 @@ int runArmoryGameTests(Game&) {
         g.deploy();
         bool restricted = g.pvpOn() && g.pvpm.mode == mode && g.gameMode == MODE_PRACTICE;
         for (int wi = 0; wi < WEAPON_COUNT; wi++) {
-            const bool allowed = mode == PVP_WW2 ? worldWarCanUseWeapon(wi, g.worldWarTeam()) : wi == W_M4;
+            const bool allowed = mode == PVP_WW2 ? worldWarCanUseWeapon(wi, g.worldWarTeam()) : wi == g.curWeapon; // the ladder picks the first gun
             const int reserve = mode == PVP_EVOLUTION && allowed ? std::max(WEAPONS[wi].startReserve, WEAPONS[wi].magSize*3) : WEAPONS[wi].startReserve;
             restricted &= !g.weapons[wi].armoryConfigured && g.pvpEvolutionAllowedWeapon(wi) == allowed &&
                 g.weapons[wi].mag == (allowed ? WEAPONS[wi].magSize : 0) && g.weapons[wi].reserve == (allowed ? reserve : 0);
@@ -392,6 +393,7 @@ int runArmoryGameTests(Game&) {
         c.melee = slot % 2; c.grenade = slot % 3;
     }
     armory::migrateLegacy(prog::g_prof, classes, 4);
+    for (auto& l : inventory.loadouts) l.perks[0] = PERK_OVERKILL; // a second primary needs it
     check("deployment fixture migrates all five used legacy classes", inventory.loadouts.size() == 5 && inventory.active == 4);
     g.gameMode = MODE_SURVIVAL; g.mapIndex = MAP_STREET; g.startWeapon = g_set.primary = W_M4;
     for (int slot = 0; slot < armory::LEGACY_CLASS_COUNT; slot++) {

@@ -54,6 +54,7 @@ int runUpgradeTests(Game& g) {
             if (l > 1 && upgCost(w, l) <= upgCost(w, l - 1)) mono = false;
         }
         report("costs are positive and rise with every level for all weapons", mono && pos, "m4 L1 %d L5 %d", upgCost(W_M4, 1), upgCost(W_M4, 5));
+        report("each gun keeps its own price factor", upgCost(W_M134, 1) == 800 && upgCost(W_M24, 1) == 650 && upgCost(W_KATANA, 1) == 300 && upgCost(W_DEAGLE, 1) == 500, "m134 %d", upgCost(W_M134, 1));
         report("no price for level 0 / 6 / unknown weapon", upgCost(W_M4, 0) == 0 && upgCost(W_M4, 6) == 0 && upgCost(-1, 1) == 0 && upgCost(WEAPON_COUNT, 1) == 0, "");
     }
     // ---- effects
@@ -99,7 +100,7 @@ int runUpgradeTests(Game& g) {
         bool rt = upgDecodeLevels(upgEncodeLevels(7, lv).c_str(), pid, o) && pid == 7 && o.lvl[W_M4] == 3 && o.lvl[W_DEAGLE] == 5;
         bool bad = upgDecodeLevels("UP L 3 1 2 3", pid, o) || upgDecodeLevels("UP L 3 9 0 0 0 0 0 0 0 0 0 0 0", pid, o) || upgDecodeLevels("UP L -1 0 0 0 0 0 0 0 0 0 0 0 0", pid, o) || upgDecodeLevels("garbage", pid, o);
         int w = 0, k = 0; bool ok = false; int pts = 0;
-        bool buy = upgDecodeBuy(upgEncodeBuy(W_KATANA, 1).c_str(), w, k) && w == W_KATANA && k == 1 && !upgDecodeBuy("UP B 1 7", w, k) && !upgDecodeBuy("UP B 99 0", w, k);
+        bool buy = upgDecodeBuy(upgEncodeBuy(W_KATANA, 1).c_str(), w, k) && w == W_KATANA && k == 1 && !upgDecodeBuy("UP B 1 7", w, k) && !upgDecodeBuy("UP B 99 0", w, k) && !upgDecodeBuy("UP B 128 0", w, k);
         bool rep = upgDecodeReply(upgEncodeReply(true, W_M134, 0, 1234).c_str(), ok, w, k, pts) && ok && w == W_M134 && pts == 1234;
         report("wire lines round-trip; short / out-of-range / garbage tables are rejected", rt && !bad && buy && rep, "");
     }
@@ -207,7 +208,7 @@ int runUpgradeTests(Game& g) {
         bool nav = g.upg.sel == 2 && !g.pressed['3'];    // number key consumed: it must not switch the weapon
         g.pressed[VK_DOWN] = false; g.pressed['3'] = false;
         g.score = 1000000; g.pressed[VK_RETURN] = true; g.upgUpdate(0.016f); g.pressed[VK_RETURN] = false;
-        bool buy = g_upgLocal.lvl[W_M134] == 1;            // row 3 of the list -> weapon index 2
+        bool buy = g_upgLocal.lvl[W_M24] == 1;             // row 3 of the list -> weapon index 2
         g.pressed['U'] = true; g.upgUpdate(0.016f); g.pressed['U'] = false;
         report("menu: auto-opens in the break, closes with the next wave, U reopens, E closes, keys select + buy", closed && opened && shut && manual && eClose && nav && buy, "%d%d%d", closed && opened && shut, manual && eClose, nav && buy);
         g.waveClear = true; g.upgUpdate(0.016f); g.waveClear = false; g.upg.open = false;
