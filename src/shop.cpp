@@ -201,6 +201,7 @@ static void grantWeapon(Game& g, int w, bool ammoOnly) {
     if (w < 0 || w >= WEAPON_COUNT) return;
     g.weapons[w].mag = weaponMagSize(g.weapons[w], w); g.weapons[w].reserve = weaponMaxReserve(g.weapons[w], w);
     g.weapons[w].reloading = false;
+    g.loadoutGrant(w);
     if (!ammoOnly && w != g.curWeapon) g.switchWeapon(w);
     if (!g.mute) g.audio.play(SND_PICKUP, 0.6f);
 }

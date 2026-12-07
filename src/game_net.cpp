@@ -92,20 +92,7 @@ void Game::respawnPlayer() {
         player.pos = t == 0 ? spawnPoints[0] : spawnPoints[1];       // per-map team spawns (applyMapSettings fills spawnPoints)
     }
     if (pvpOn()) pvpApplyLocalSpawn();
-    for (int i = 0; i < WEAPON_COUNT; i++) {
-        weapons[i].mag = WEAPONS[i].magSize;
-        weapons[i].reserve = i == W_RPG ? std::max(0, rpg::config().maxAmmo - 1) : WEAPONS[i].startReserve;
-        weapons[i].reloading = false;
-        weapons[i].reloadTimer = 0;
-    }
-    if (!huntOn() && !juggernautOn() && !pvpEvolutionOn() && !operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = W_M4;
-    grenades = 3;
-    knifeRefill();
-    const int relayWeapon=curWeapon;
-    progSpawnApply();        // active class loadout (prog_game.cpp)
-    if(juggernautOn()){curWeapon=relayWeapon;flashGren=smokeGren=GRENADE_START_COUNT;}
-    if(rocketArenaOn())rocketRiotLoadout();
-    if (infectionOn()) infectionSpawnLoadout();
+    progSpawnApply();        // issues ammunition, equipment and the selected class (loadout.cpp)
     prt.camOn = false;
     leaveDeadState(true);
     audio.play(SND_UI, 0.5f);
@@ -121,7 +108,7 @@ void Game::netPushLocal() {
     net.localArmory=[this](int weapon) {
         int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);
         armory::WeaponConfig c;c.weapon=w;
-        if(huntOn()||christmasOn()||worldWarOn()||pvpEvolutionOn()||rocketArenaOn())return c;
+        if(loadoutPolicyNow().stockBuilds)return c;
         const auto& ws=weapons[w];
         c=armoryAppearance(ws,w);
         if(gameMode==MODE_EXTRACTION)for(int slot=armory::MUZZLE;slot<armory::SLOT_COUNT;++slot)c.attachments[slot]=armory::ATT_STOCK;
@@ -130,7 +117,7 @@ void Game::netPushLocal() {
     net.armoryGate=[this](int shooter,const armory::WeaponConfig& c) {
         const auto* peer=net.findById(shooter);if(!peer)return false;
         if(huntOn())return huntWeaponAllowed(shooter,c.weapon)&&netArmoryAllowed(c,ARMORY_NET_EVOLUTION,peer->skin,peer->team,c.weapon);
-        auto policy=christmasOn()?ARMORY_NET_JUGGERNAUT:rocketArenaOn()?ARMORY_NET_ROCKET_RIOT:juggernautOn()?ARMORY_NET_JUGGERNAUT:worldWarOn()?ARMORY_NET_WW2:pvpEvolutionOn()?ARMORY_NET_EVOLUTION:gameMode==MODE_EXTRACTION?ARMORY_NET_EXTRACTION:ARMORY_NET_MODERN;
+        const auto policy=loadoutPolicyNow().net;
         const auto* p=pvpm.find(shooter);
         return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpm.evolutionWeapon(p->evolutionStage):-1);
     };

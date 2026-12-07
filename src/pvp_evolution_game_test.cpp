@@ -7,7 +7,7 @@ int runPvpEvolutionGameTests(Game&) {
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[evolutiongame] %s %s",ok?"PASS":"FAIL",name);};
     const auto settings=g_set;const auto upgrades=g_upgLocal;
     const auto profile=prog::g_prof;const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto game=std::make_unique<Game>();auto& g=*game;
     const auto* map=mapDefByKey("foundry");
     if(!map){check("test arena exists",false);return failed;}

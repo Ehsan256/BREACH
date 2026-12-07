@@ -16,7 +16,7 @@
 int runInfectionTeleportFlowTests(Game&){
     int pass=0,fail=0;auto check=[&](const char* label,bool ok){(ok?pass:fail)++;logLine("[teleport-flow] %s %s",ok?"PASS":"FAIL",label);};
     const auto settings=g_set;const auto profile=prog::g_prof;const bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;settingsDefaultKeys();
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;settingsDefaultKeys();
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),observer=std::make_unique<Game>();Game& h=*host;Game& c=*client;Game& o=*observer;
     auto cleanup=[&](){for(auto* g:{&h,&c,&o}){g->pvpStop();g->net.leave();g->audio.shutdown();}g_set=settings;prog::g_prof=profile;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;};
     const auto* map=mapDefByKey("foundry");if(!map){cleanup();return 1;}

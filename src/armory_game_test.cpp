@@ -120,12 +120,12 @@ int runArmoryGameTests(Game&) {
     loadout.build[0].attachments[armory::BARREL] = armory::COMPACT_BARREL;
     loadout.build[0].attachments[armory::AMMUNITION] = armory::SOFT_POINT_AMMO;
     loadout.build[1].weapon = W_MP7;
-    loadout.grenade = GT_SMOKE;
+    armory::setEquipment(loadout, GT_SMOKE);
     fresh(g); g.progSpawnApply();
-    check("spawn equips both selected builds and tactical without removing the arsenal",
+    check("spawn equips both selected builds and tactical and carries only the class",
         g.curWeapon == W_M4 && g.lastWeapon == W_MP7 && g.grenadeType == GT_SMOKE &&
         g.weapons[W_M4].armoryConfigured && g.weapons[W_MP7].armoryConfigured &&
-        g.weapons[W_M4].mag == weaponMagSize(g.weapons[W_M4], W_M4) && g.pvpEvolutionAllowedWeapon(W_M24) && g.pvpEvolutionAllowedWeapon(W_KATANA));
+        g.weapons[W_M4].mag == weaponMagSize(g.weapons[W_M4], W_M4) && g.loadoutCarries(W_M4) && g.loadoutCarries(W_MP7) && !g.loadoutCarries(W_M24) && !g.loadoutCarries(W_KATANA));
     const auto deployed = g.weapons[W_M4].configuration;
     {
         WeaponState displayed=g.weapons[W_M4];displayed.configuration.skin=2;displayed.configuration.charm=3;
@@ -169,10 +169,9 @@ int runArmoryGameTests(Game&) {
     check("two Game instances retain independent builds for the same weapon",
         weaponMagSize(g.weapons[W_M4], W_M4) == cap && weaponMagSize(other.weapons[W_M4], W_M4) < WEAPONS[W_M4].magSize &&
         g.weapons[W_M4].configuration.attachments != other.weapons[W_M4].configuration.attachments);
-    const int reserveBeforeSpawn = g.weapons[W_M4].reserve;
     g.progSpawnApply();
-    check("next spawn applies the edited magazine without increasing reserve",
-        weaponMagSize(g.weapons[W_M4], W_M4) < WEAPONS[W_M4].magSize && g.weapons[W_M4].mag == weaponMagSize(g.weapons[W_M4], W_M4) && g.weapons[W_M4].reserve == reserveBeforeSpawn);
+    check("next spawn applies the edited magazine with a standard reserve",
+        weaponMagSize(g.weapons[W_M4], W_M4) < WEAPONS[W_M4].magSize && g.weapons[W_M4].mag == weaponMagSize(g.weapons[W_M4], W_M4) && g.weapons[W_M4].reserve == WEAPONS[W_M4].startReserve);
 
     loadout.melee = 1; fresh(g); g.progSpawnApply();
     g.pressed['V'] = true; g.updateWeapons(0); g.clearGameplayInput();
@@ -307,7 +306,7 @@ int runArmoryGameTests(Game&) {
             g.weapons[W_M4].mag == weaponMagSize(g.weapons[W_M4], W_M4) && g.weapons[W_M4].reserve == WEAPONS[W_M4].startReserve &&
             g.weapons[W_MP7].mag == weaponMagSize(g.weapons[W_MP7], W_MP7) && g.weapons[W_MP7].reserve == WEAPONS[W_MP7].startReserve &&
             g.weapons[W_M24].mag == WEAPONS[W_M24].magSize && g.weapons[W_M24].reserve == WEAPONS[W_M24].startReserve &&
-            g.grenadeType == loadout.grenade && inventory.active == active);
+            g.grenadeType == loadout.gadgets[0] && inventory.active == active);
     }
     g.gameMode = MODE_ZOMBIE; g.deploy();
     check("actual Zombie deployment equips the secondary build first",
@@ -388,24 +387,25 @@ int runArmoryGameTests(Game&) {
     }
     other.net.leave(); g.net.leave();
 
-    // Migration retains old classes as data; only inventory.active selects deployments.
+    // Old classes convert into custom slots once; only inventory.active selects deployments.
     prog::g_prof = prog::Profile(); prog::g_prof.xp = prog::xpForLevel(prog::MAX_LEVEL);
     for (auto& xp : prog::g_prof.wxp) xp = 10000;
-    prog::g_prof.activeClass = 4; prog::g_prof.camo[W_M4] = 2; prog::g_prof.charm = 3;
-    for (int slot = 0; slot < prog::CLASS_SLOTS; slot++) {
-        auto& c = prog::g_prof.cls[slot]; c = prog::classDefault(slot); c.used = true;
+    prog::g_prof.camo[W_M4] = 2; prog::g_prof.charm = 3;
+    std::array<armory::LegacyClass, armory::LEGACY_CLASS_COUNT> classes;
+    for (int slot = 0; slot < armory::LEGACY_CLASS_COUNT; slot++) {
+        auto& c = classes[slot]; c.name = "OLD " + std::to_string(slot + 1); c.used = true;
         c.primary = W_M4; c.secondary = W_MP7; c.optic[0] = OPT_IRON; c.supp[0] = c.grip[0] = true;
         c.melee = slot % 2; c.grenade = slot % 3;
     }
-    armory::migrateLegacy(prog::g_prof);
-    check("deployment fixture migrates all five used legacy classes", inventory.loadouts.size() == 5 && inventory.active == 4 && prog::g_prof.activeClass == 4);
+    armory::migrateLegacy(prog::g_prof, classes, 4);
+    check("deployment fixture migrates all five used legacy classes", inventory.loadouts.size() == 5 && inventory.active == 4);
     g.gameMode = MODE_SURVIVAL; g.mapIndex = MAP_STREET; g.startWeapon = g_set.primary = W_M4;
-    for (int slot = 0; slot < prog::CLASS_SLOTS; slot++) {
+    for (int slot = 0; slot < armory::LEGACY_CLASS_COUNT; slot++) {
         const bool selected = armory::activateLoadout(inventory, slot);
         g.deploy();
-        const auto& c = prog::g_prof.cls[slot];
-        check("each migrated legacy slot deploys its saved equipment while retaining the old class",
-            selected && inventory.loadouts[slot].name == c.name && c.used && prog::g_prof.activeClass == 4 &&
+        const auto& c = classes[slot];
+        check("each migrated legacy slot deploys its saved equipment",
+            selected && inventory.loadouts[slot].name == c.name &&
             g.curWeapon == W_M4 && g.lastWeapon == W_MP7 && g.weapons[W_M4].armoryConfigured && g.weapons[W_MP7].armoryConfigured &&
             g.weapons[W_M4].optic == OPT_IRON && g.weapons[W_M4].suppressor && g.weapons[W_M4].grip &&
             g.weapons[W_M4].configuration.skin == 2 && g.weapons[W_M4].configuration.charm == 3 && g.armoryMelee == c.melee && g.grenadeType == c.grenade);
@@ -414,8 +414,8 @@ int runArmoryGameTests(Game&) {
     g.startWeapon = g_set.primary = W_M24; g.deploy();
     bool noBuilds = true;
     for (const auto& w : g.weapons) noBuilds &= !w.armoryConfigured;
-    check("legacy-start sentinel honors the displayed start weapon despite a retained active legacy class",
-        legacyStart && inventory.active == -1 && prog::g_prof.activeClass == 4 && prog::g_prof.cls[4].used && inventory.loadouts.size() == 5 &&
+    check("the no-class sentinel honors the displayed start weapon",
+        legacyStart && inventory.active == -1 && inventory.loadouts.size() == 5 && !g.loadoutCarryActive() &&
         g.curWeapon == W_M24 && noBuilds && !g.prt.spawnApplied && g.weapons[W_M24].mag == WEAPONS[W_M24].magSize && g.weapons[W_M24].reserve == WEAPONS[W_M24].startReserve);
     g.player.health = 0; g.state = ST_DEAD; g.respawnPlayer();
     check("actual respawn also honors legacy-start without resurrecting the retained class",

@@ -12,7 +12,7 @@ int runJuggernautGameTests(Game&) {
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[juggernautgame] %s %s",ok?"PASS":"FAIL",name);};
     const auto profile=prog::g_prof;const auto settings=g_set;
     const bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto fixture=std::make_unique<Game>();Game& g=*fixture;
     auto cleanup=[&](){g.pvpStop();g.net.leave();prog::g_prof=profile;g_set=settings;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;};
     const auto* map=mapDefByKey("foundry");
@@ -42,7 +42,7 @@ int runJuggernautGameTests(Game&) {
     check("every firearm receives usable ammunition on spawn",loaded);
     std::set<int> gadgets;for(int slot=0;slot<g.gadgetPoolSize();++slot)gadgets.insert(g.gadgetPoolSlot(slot));
     bool fullPool=gadgets.size()==GT_COUNT;for(int type=0;type<GT_COUNT;++type)fullPool&=gadgets.count(type)>0;
-    check("all ten gadget choices are available in a normal three-slot kit",fullPool&&g.gadgetSlots()==3&&g.gadgetKitEditable());
+    check("all ten gadget choices are available in a normal three-slot kit",fullPool&&g.gadgetSlots()==3&&g.loadoutPolicyNow().gadgetPicker);
     g.gadgetPickOpenNow();for(auto& selected:g.gadgetDraft)selected=false;g.pressed['0']=true;g.gadgetPickUpdate();g.pressed['0']=false;
     check("the tenth gadget has a working zero-key shortcut",g.gadgetDraft[GT_DECOY]);g.gadgetPickClose(false);
     bool stocked=true;for(int type=0;type<GT_COUNT;++type)stocked&=g.grenadeCount(type)>0;

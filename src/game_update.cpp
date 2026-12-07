@@ -89,6 +89,7 @@ void Game::resetGame() {
     flashGren = smokeGren = GRENADE_START_COUNT; grenadeType = 0; cooking = false; cookT = 0;
     knifeRefill(); knifeList.clear();                    // new run: full blade inventory, nothing lying in the world
     gadgetKit[0] = 0; gadgetKit[1] = 1; gadgetKit[2] = 2; gadgetPickOpen = false;
+    carry = loadout::Carry(); liveLoadout = armory::Loadout();
     smokes.clear(); flashBlind = flashBlindTotal = 0; bloom = 0; actQueue = ActionQueue(); lungeT = lungeLeft = 0;
     adsT = 0;
     aiming = false;
@@ -470,7 +471,7 @@ void Game::update(float dt) {
             const float ui=hudLayout(float(width),float(height)).ui;
             loadoutClick=cursor.x>=width*.12f&&cursor.x<width*.88f&&cursor.y>=height-62*ui&&cursor.y<height-26*ui;
         }
-        if(!deathLoadoutOpen&&(pressed['L']||loadoutClick)&&deathLoadoutAllowed()&&!(pvpOn()&&pvpm.over)) {
+        if(!deathLoadoutOpen&&(pressed['L']||loadoutClick)&&loadoutPolicyNow().weaponsEditable()&&!(pvpOn()&&pvpm.over)) {
             if(gadgetPickOpen)gadgetPickClose(true);
             armoryOpen();return;
         }
@@ -1083,7 +1084,7 @@ void Game::updateWeapons(float dt) {
         else if(pvpEvolutionOn()){pvpEvolutionSyncLoadout();}
         else {
         if(curWeapon>=0 && curWeapon<WEAPON_COUNT) reloadCancel(weapons[curWeapon]);
-        curWeapon = W_M4; lastWeapon = W_M4; actQueue = ActionQueue();
+        curWeapon = lastWeapon = loadoutCarryActive() ? carry.primary : W_M4; actQueue = ActionQueue();
         aiming = false; adsT = scopeFade = 0; vm.poseValid = false;
         }
     }
@@ -1163,11 +1164,15 @@ void Game::updateWeapons(float dt) {
     runActionQueue(dt);                      // B6: buffered switch / grenade / melee / reload
     upgUpdate(dt);                           // weapon upgrade menu (upgrade.cpp): opens between waves, U toggles; eats its own keys
     updateWeaponMenu(dt);                    // X quick menu: owns the wheel / W S / click while open (plan 1.6)
-    for (int i = 0; i < (huntOn()?2:worldWarOn()?3:10); i++) if (!wpnMenuOpen&&pressed[i < 9 ? '1' + i : '0']) switchWeapon(weaponSlot(i));
+    for (int i = 0; i < (huntOn()?2:worldWarOn()?3:10); i++) if (!wpnMenuOpen&&pressed[i < 9 ? '1' + i : '0']) {
+        if (!loadoutCarryActive()) switchWeapon(weaponSlot(i));
+        else if (loadoutKeyWeapon(i) == loadout::KEY_KNIFE) melee();
+        else switchWeapon(loadoutKeyWeapon(i));
+    }
     if (actPressed(ACT_SIGNATURE) && !wpnMenuOpen && !upg.open) switchWeapon(signatureWeapon(g_set.skin));
     if (actPressed(ACT_RPG) && !wpnMenuOpen && !upg.open && !huntOn() && !worldWarOn()) switchWeapon(W_RPG);
     if (pressed['Q']&&!wpnMenuOpen&&!upg.open) {   // C11: quick swap back; a stale / out-of-range lastWeapon (new match, bad index) falls forward instead of doing nothing
-        if (!pvpEvolutionAllowedWeapon(lastWeapon)) lastWeapon = curWeapon;
+        if (!pvpEvolutionAllowedWeapon(lastWeapon) || !loadoutCarries(lastWeapon)) lastWeapon = curWeapon;
         switchWeapon(lastWeapon != curWeapon ? lastWeapon : nextMatchWeapon(curWeapon, 1));
     }
     // Mouse wheel: one notch per frame, queued in the WndProc so a fast flick lands on the right slot.
@@ -1287,7 +1292,10 @@ void Game::updateWeaponMenu(float dt) {
         }
         audio.play(SND_UI_HOVER, 0.30f);
     }
-    for (int i = 0; i < (worldWarOn()?3:10); i++) if (pressed[i < 9 ? '1' + i : '0']) {wpnMenuSel = weaponSlot(i);wpnMenuCategory=-1;}
+    for (int i = 0; i < (worldWarOn()?3:10); i++) if (pressed[i < 9 ? '1' + i : '0']) {
+        const int pick = loadoutCarryActive() ? loadoutKeyWeapon(i) : weaponSlot(i);
+        if (pick >= 0) {wpnMenuSel = pick;wpnMenuCategory=-1;}
+    }
     if (!worldWarOn() && actPressed(ACT_SIGNATURE)) {wpnMenuSel = signatureWeapon(g_set.skin);wpnMenuCategory=-1;}
     if(wpnMenuSticky&&pressed[VK_LBUTTON]) {
         POINT cursor;

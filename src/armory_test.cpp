@@ -23,17 +23,30 @@ std::string checksum(std::string body) {
     char b[32]; snprintf(b, sizeof b, "crc %08x\n", h); return body + b;
 }
 std::string bodyOf(const std::string& s) { return s.substr(0, s.rfind("crc ")); }
-std::string legacy(const prog::Profile& p) {
+using Classes = std::array<armory::LegacyClass, armory::LEGACY_CLASS_COUNT>;
+void dropLines(std::string& s, const std::string& prefix) {
+    for (size_t at = s.find("\n" + prefix); at != std::string::npos; at = s.find("\n" + prefix)) s.erase(at + 1, s.find('\n', at + 1) - at);
+}
+// The pre-loadout records: five classes plus the selected class number on the cosmetics line.
+std::string classRecords(const Classes& classes) {
+    std::string out;
+    for (int n = 0; n < armory::LEGACY_CLASS_COUNT; n++) {
+        const auto& c = classes[n];
+        char b[160];
+        snprintf(b, sizeof b, "cn %d %s\ncl %d %d %d %d %d %d %d %d %d %d %d %d %d\n", n, c.name.c_str(), n, c.primary, c.secondary, c.melee, c.grenade,
+            c.optic[0], c.supp[0], c.grip[0], c.optic[1], c.supp[1], c.grip[1], c.perk, c.used);
+        out += b;
+    }
+    return out;
+}
+std::string legacy(const prog::Profile& p, const Classes& classes = Classes(), int activeClass = -1) {
     std::string s = prog::serialize(p);
     s = s.substr(0, s.find("armory "));
     // Version 1 predates both Armory and the independent Arsenal gadget kit.
-    // Build the original schema, rather than relabeling a newer gk record.
-    const size_t kit=s.find("gk ");
-    if(kit!=std::string::npos)s.erase(kit,s.find('\n',kit)-kit+1);
-    const size_t keys=s.find("wk ");if(keys!=std::string::npos)s.erase(keys,s.find('\n',keys)-keys+1);
-    const size_t roster=s.find("roster ");if(roster!=std::string::npos)s.erase(roster,s.find('\n',roster)-roster+1);
+    dropLines(s, "wk "); dropLines(s, "roster ");
+    size_t cosm = s.find("\ncosm "); s.insert(s.find('\n', cosm + 1), " " + std::to_string(activeClass));
     s.replace(0, s.find('\n'), "BREACHPROF 1");
-    return checksum(s);
+    return checksum(s + classRecords(classes));
 }
 void write(const std::string& p, const std::string& s) { std::ofstream f(p, std::ios::binary); f.write(s.data(), s.size()); }
 std::string read(const std::string& p) { std::ifstream f(p, std::ios::binary); return std::string(std::istreambuf_iterator<char>(f), {}); }
@@ -125,8 +138,8 @@ int runArmoryTests() {
         Inventory empty; empty.weapons.fill(false); empty.weapons[W_DEAGLE] = true;
         c.weapon = -99; normalize(c, &empty, COMPATIBILITY_ONLY);
         check(c.weapon == W_M4, "compatibility-only fallback does not consult account ownership");
-        Loadout l; l.build[0].weapon = W_KATANA; l.build[1].weapon = W_KATANA; l.melee = 9; l.grenade = GT_DRONE;
-        check(normalize(l, p) > 0 && l.build[0].weapon != l.build[1].weapon && l.build[0].weapon != W_KATANA && l.melee == 0 && l.grenade == GT_FRAG, "loadouts repair melee-in-gun-slot, duplicates and transient equipment");
+        Loadout l; l.build[0].weapon = W_KATANA; l.build[1].weapon = W_KATANA; l.melee = 9; l.lethal = GT_DRONE;
+        check(normalize(l, p) > 0 && l.build[0].weapon != l.build[1].weapon && l.build[0].weapon != W_KATANA && l.melee == 0 && l.lethal == GT_FRAG, "loadouts repair melee-in-gun-slot, duplicates and transient equipment");
         prog::sanitize(p);
         Profile q; check(prog::parse(prog::serialize(p), q) && !ownsWeapon(q.inventory, W_AK) && ownsAttachment(q.inventory, W_AK, LONG_BARREL) && ownsSkin(q.inventory, W_AK, 11) && ownsAttachment(q.inventory, W_KATANA, SUPPRESSOR), "independent grants survive profile round trip");
     }
@@ -176,38 +189,45 @@ int runArmoryTests() {
     }
     {
         Profile p;
-        p.xp = prog::xpForLevel(35); p.charm = 3; p.wxp[W_M4] = 5000; p.camo[W_M4] = 7; p.activeClass = 4;
-        for (int n = 0; n < prog::CLASS_SLOTS; n++) {
-            p.cls[n] = prog::classDefault(n); p.cls[n].used = true; p.cls[n].name = "LEGACY " + std::to_string(n + 1);
-            p.cls[n].primary = W_M4; p.cls[n].secondary = W_DEAGLE; p.cls[n].optic[0] = OPT_IRON; p.cls[n].supp[0] = true; p.cls[n].grip[0] = true;
-            p.cls[n].melee = n % 2; p.cls[n].grenade = n % 3;
+        p.xp = prog::xpForLevel(35); p.charm = 3; p.wxp[W_M4] = 5000; p.camo[W_M4] = 7;
+        Classes cls;
+        for (int n = 0; n < LEGACY_CLASS_COUNT; n++) {
+            cls[n].used = true; cls[n].name = "LEGACY " + std::to_string(n + 1);
+            cls[n].primary = W_M4; cls[n].secondary = W_DEAGLE; cls[n].optic[0] = OPT_IRON; cls[n].supp[0] = true; cls[n].grip[0] = true;
+            cls[n].melee = n % 2; cls[n].grenade = n % 3;
         }
         Profile q;
-        bool ok = prog::parse(legacy(p), q);
-        bool retained = ok && q.inventory.loadouts.size() == 5 && q.inventory.active == 4 && q.activeClass == 4;
+        bool ok = prog::parse(legacy(p, cls, 4), q);
+        bool retained = ok && q.inventory.loadouts.size() == 5 && q.inventory.active == 4;
         for (int n = 0; retained && n < 5; n++) {
             const auto& l = q.inventory.loadouts[n];
-            retained &= l.name == p.cls[n].name && l.build[1].weapon == W_DEAGLE && l.build[0].skin == 7 && l.build[0].charm == 3 &&
+            retained &= l.name == cls[n].name && l.build[1].weapon == W_DEAGLE && l.build[0].skin == 7 && l.build[0].charm == 3 &&
                 l.build[0].attachments[OPTIC] == IRON_SIGHT && l.build[0].attachments[MUZZLE] == SUPPRESSOR && l.build[0].attachments[UNDERBARREL] == FOREGRIP &&
-                l.grenade == p.cls[n].grenade && l.melee == p.cls[n].melee && q.cls[n].name == p.cls[n].name;
+                l.gadgets[0] == cls[n].grenade && l.melee == cls[n].melee;
         }
         check(retained, "version 1 migrates all five used classes, active slot and legacy cosmetics losslessly");
-        Profile three; check(prog::parse(legacy(Profile()), three) && three.inventory.loadouts.size() == 3, "unused legacy slots four and five do not create extra loadouts");
-        Profile fourth; p.cls[4].used = false; p.activeClass = 3;
-        check(prog::parse(legacy(p), fourth) && fourth.inventory.loadouts.size() == 4 && fourth.inventory.active == 3, "used fourth legacy class is retained independently");
+        Profile three; check(prog::parse(legacy(Profile()), three) && three.inventory.loadouts.size() == 4 && three.inventory.active == 3 && three.inventory.loadouts[3].name == "ARSENAL", "unused legacy slots stay empty and the old start-weapon choice becomes its own class");
+        Profile fourth; cls[4].used = false;
+        check(prog::parse(legacy(p, cls, 3), fourth) && fourth.inventory.loadouts.size() == 4 && fourth.inventory.active == 3, "used fourth legacy class is retained independently");
         std::string text = prog::serialize(q); Profile r;
         check(prog::parse(text, r) && prog::serialize(r) == text, "migrated current-version round trip is byte-stable");
         Profile gadgetProfile=q;
         gadgetProfile.inventory.loadouts[0].gadgets={{GT_DRONE,GT_AIR,GT_DSHK}};
         gadgetProfile.arsenalGadgets={{GT_SMOKE,GT_GUNSHIP,GT_ANTIAIR}};
-        check(prog::parse(prog::serialize(gadgetProfile),r)&&r.inventory.loadouts[0].gadgets==gadgetProfile.inventory.loadouts[0].gadgets&&r.arsenalGadgets==gadgetProfile.arsenalGadgets,
-            "loadout and Arsenal gadget type IDs survive profile serialization");
+        check(prog::parse(prog::serialize(gadgetProfile),r)&&r.inventory.loadouts[0].gadgets==gadgetProfile.inventory.loadouts[0].gadgets&&r.inventory.loadouts[0].streaks==gadgetProfile.inventory.loadouts[0].streaks,
+            "loadout gadget type IDs and scorestreak picks survive profile serialization");
         auto damagedKit=gadgetProfile;damagedKit.inventory.loadouts[0].gadgets={{999,GT_AIR,GT_AIR}};
         check(prog::parse(prog::serialize(damagedKit),r)&&r.inventory.loadouts[0].gadgets[1]==GT_AIR&&r.inventory.loadouts[0].gadgets[0]!=r.inventory.loadouts[0].gadgets[2]&&r.inventory.loadouts[0].gadgets[2]!=GT_AIR,
             "invalid and duplicate saved gadgets repair to distinct valid equipment");
         std::string oldBody=bodyOf(text);oldBody.replace(0,oldBody.find('\n'),"BREACHPROF 2");
-        for(const std::string prefix:{"gk ","lg ","wk ","roster ","owned_extra "})for(size_t pos=oldBody.find(prefix);pos!=std::string::npos;pos=oldBody.find(prefix))oldBody.erase(pos,oldBody.find('\n',pos)-pos+1);
-        check(prog::parse(checksum(oldBody),r)&&r.inventory.loadouts[0].gadgets[0]==r.inventory.loadouts[0].grenade&&r.arsenalGadgets==std::array<int,3>{{GT_FRAG,GT_FLASH,GT_SMOKE}},
+        for(const char* prefix:{"lg ","lp ","ls ","wk ","roster ","owned_extra "})dropLines(oldBody,prefix);
+        size_t cosmAt=oldBody.find("\ncosm ");oldBody.insert(oldBody.find('\n',cosmAt+1)," -1");
+        for(size_t n=0;n<q.inventory.loadouts.size();n++){
+            size_t at=oldBody.find("\nll "+std::to_string(n)+" ")+1;
+            oldBody.replace(at,oldBody.find('\n',at)-at,"ll "+std::to_string(n)+" 0 2 0");
+        }
+        oldBody.insert(oldBody.find("\narmory ")+1,classRecords(Classes()));
+        check(prog::parse(checksum(oldBody),r)&&r.inventory.loadouts[0].gadgets[0]==GT_SMOKE&&r.inventory.loadouts[0].tactical==GT_SMOKE&&r.arsenalGadgets==std::array<int,3>{{GT_FRAG,GT_FLASH,GT_SMOKE}},
             "version 2 profiles migrate grenade choice and receive safe gadget defaults");
         auto missingKit=bodyOf(prog::serialize(gadgetProfile));size_t kitPos=missingKit.find("lg 0 ");missingKit.erase(kitPos,missingKit.find('\n',kitPos)-kitPos+1);
         Profile kitSentinel;kitSentinel.xp=123;

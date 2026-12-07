@@ -15,85 +15,26 @@ static const Vec3 kToastCol(0.95f, 0.78f, 0.30f);
 void Game::progInit(bool readOnly) {
     profileLoad();
     g_profReadOnly = readOnly || g_prof.storageReadOnly;
+    if (!readOnly) { // A real run always deploys a class; tests and captures keep the open arsenal.
+        auto& inv = g_prof.inventory;
+        if (inv.active < 0) inv.active = 0;
+        // A migrated "start weapon" player keeps that gun as the primary of the class made for it.
+        if (g_prof.startClass >= 0 && g_prof.startClass < (int)inv.loadouts.size() && g_set.primary >= 0) {
+            auto& l = inv.loadouts[g_prof.startClass];
+            l.build[0] = armory::WeaponConfig(); l.build[0].weapon = g_set.primary;
+            armory::normalize(l, g_prof);
+        }
+    }
     prt = Runtime();
     net.setLocalIdent(g_prof.level(), g_prof.title, g_prof.emblem, g_prof.charm);
 }
 
 // ---------------------------------------------------------------------------------------------------- loadout
 void Game::progSpawnApply() {
-    prt.spawnApplied = false;
-    // Saved kits contain stable gadget IDs. Runtime slots are indices into the
-    // current mode's pool, which differs between ordinary PvP, WWII and co-op.
-    if(gadgetKitEditable()) {
-        const auto* kitLoadout=armory::activeLoadout(g_prof.inventory);
-        auto kit=kitLoadout?kitLoadout->gadgets:g_prof.arsenalGadgets;
-        armory::normalizeGadgets(kit);
-        bool used[16]={};int count=0;
-        for(int type:kit)for(int i=0;i<gadgetPoolSize();++i)
-            if(gadgetPoolSlot(i)==type&&!used[i]){gadgetKit[count++]=i;used[i]=true;break;}
-        for(int i=0;count<3&&i<gadgetPoolSize();++i)if(!used[i])gadgetKit[count++]=i;
-        bool held=false;for(int s=0;s<3;s++)if(gadgetSlot(s)==grenadeType)held=true;
-        if(!held)grenadeType=gadgetSlot(0);
-    }
-    armoryMelee = 0;
-    for (int i = 0; i < WEAPON_COUNT; ++i) {
-        auto& w = weapons[i];
-        if (w.armoryConfigured) { w.optic = -1; w.suppressor = w.grip = false; }
-        w.configuration = armory::WeaponConfig();
-        w.configuration.weapon = i;
-        w.configuration.skin = g_prof.camo[i];
-        w.configuration.charm = g_prof.charm;
-        armory::normalize(w.configuration);
-        w.armoryConfigured = false;
-    }
-    // The campaign advertises stock weapon statistics on the LAN. Saved
-    // loadout attachments must not silently change Santa's local gun stats.
-    if(christmasOn())return;
-    if(worldWarOn()){
-        worldWarLoadout(true);
-        bool equipped=false;for(int s=0;s<gadgetSlots();s++)if(gadgetSlot(s)==grenadeType)equipped=true;
-        if(!equipped)grenadeType=gadgetSlot(0);
-        return;
-    }
-    if(pvpEvolutionOn()){pvpEvolutionSyncLoadout(true);return;}
-    if (startWeapon != g_set.primary) return;                   // --weapon N on the command line wins for this run
-
     armory::refreshUnlocks(g_prof);
     const auto* selected = armory::activeLoadout(g_prof.inventory);
-    if (!selected) return; // Legacy classes were migrated already; the sentinel means use the start weapon.
-    armory::Loadout loadout = *selected;
-    armory::normalize(loadout, g_prof);
-    for (int g = 0; g < 2; g++) {
-        auto& config = loadout.build[g];
-        if (!operatorCanUseWeapon(config.weapon, g_set.skin)) {
-            config = armory::WeaponConfig();
-            config.weapon = loadout.build[1-g].weapon == W_M4 ? W_DEAGLE : W_M4;
-        }
-        if (gameMode == MODE_EXTRACTION) {
-            for (int slot = armory::MUZZLE; slot < armory::SLOT_COUNT; ++slot) config.attachments[slot] = 0;
-        }
-        WeaponState& w = weapons[config.weapon];
-        w.configuration = config;
-        w.armoryConfigured = true;
-        const auto stats = armory::resolve(config);
-        w.optic = stats.optic;
-        w.suppressor = stats.suppressed;
-        w.grip = config.attachments[armory::UNDERBARREL] == armory::FOREGRIP;
-        reloadCancel(w);
-        if (gameMode != MODE_EXTRACTION) w.mag = weaponMagSize(w, config.weapon);
-    }
-    curWeapon = loadout.build[gameMode == MODE_ZOMBIE ? 1 : 0].weapon;
-    lastWeapon = loadout.build[gameMode == MODE_ZOMBIE ? 0 : 1].weapon;
-    weapons[curWeapon].switchTimer = 0.0f;
-    if (gameMode == MODE_EXTRACTION) { prt.spawnApplied = true; return; } // The ledger issues ammunition and campaign equipment.
-    if(!gadgetKitEditable())grenadeType=loadout.grenade;
-    else {for(int s=0;s<3;s++)if(gadgetSlot(s)==loadout.grenade)grenadeType=loadout.grenade;}
-    armoryMelee = loadout.melee;
-    prt.spawnApplied = true;
-    if (loadout.perk > 0 && progPerkSpawnHook) progPerkSpawnHook(loadout.perk);
-    prt.kcOffered = false;
-    prt.spec = SpecState();
-    prt.freeInit = false;
+    if (selected) applyLoadout(*this, *selected, ApplyWhen::Spawn);
+    else loadoutIssue(nullptr, false); // No class: the start weapon with the open arsenal.
 }
 
 // ---------------------------------------------------------------------------------------------------- XP

@@ -32,6 +32,7 @@
 #include "armory.h"
 #include "armory_game.h"
 #include "armory_ui.h"
+#include "loadout.h"
 #include "armory_preview.h"
 #include "extraction.h"
 #include "extraction_ammo.h"
@@ -680,6 +681,7 @@ class Game {
     friend struct ArmoryPreviewAccess;
     friend struct ArmoryNetAccess;
     friend int runArmoryGameTests(Game&);
+    friend int runLoadoutTests(Game&);
     friend int runSquadSupportTests(Game&);
     friend int runSentryTests(Game&);
     friend int runArmoryNetTests(Game&);
@@ -2058,7 +2060,6 @@ private:
     int   gadgetKit[3] = {0, 1, 2};
     bool  gadgetPickOpen = false;
     bool  gadgetDraft[16] = {};
-    bool  gadgetKitEditable() const;
     int   gadgetPoolSize() const;
     int   gadgetPoolSlot(int i) const;
     void  gadgetPickOpenNow();
@@ -2138,7 +2139,17 @@ public:
     ArmoryPreview armoryPreview;
     int armoryMelee = 0;
     bool deathLoadoutOpen = false;
-    bool deathLoadoutAllowed() const;
+    // loadout.cpp: per-mode policy, the carry rule and the one path that issues a class (applyLoadout)
+    loadout::Carry carry;
+    armory::Loadout liveLoadout;                 // class issued at the last spawn / grace swap
+    loadout::LoadoutPolicy loadoutPolicyNow() const;
+    bool loadoutCarryActive() const;
+    bool loadoutCarries(int weapon) const;
+    std::vector<int> loadoutWeapons() const;
+    int  loadoutKeyWeapon(int key) const;
+    void loadoutGrant(int weapon);
+    void loadoutIssue(const armory::Loadout* selected, bool graceSwap);
+    bool loadoutApply(const armory::Loadout& selected, bool graceSwap);
     bool armoryVisible() const;
     void armoryOpen(int returnPage = 0);
     void armoryBack();
@@ -2148,7 +2159,7 @@ public:
     // profile / progression / cosmetics / spectate / killcam (prog_game.cpp, prog_ui.cpp, camo_gen.cpp)
     prog::Runtime prt;
     void  progInit(bool readOnly = false);     // load profile.dat (readOnly: tests / screenshots never write it), announce level / title to the lobby
-    void  progSpawnApply();                    // deploy / respawn: apply the active class (zombie mode: secondary first)
+    void  progSpawnApply();                    // deploy / respawn: issue the selected class (zombie mode: secondary first)
     void  progKill(bool head, bool pvp, int weapon = -1); // Optional firing identity for delayed damage.
     void  progWaveClear();
     void  progObjective();

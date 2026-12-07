@@ -17,7 +17,7 @@ int runPvpBotExperienceTests(Game&) {
     int failures=0;
     auto check=[&](bool ok,const char* name){logLine("[experiencetest] %s offline bots: %s",ok?"PASS":"FAIL",name);if(!ok)failures++;};
     const auto profile=prog::g_prof;const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
-    const Settings settings=g_set;prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    const Settings settings=g_set;prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     const PvpRules* original=pvpRulesForMap(0);PvpRules savedRules;if(original)savedRules=*original;
     PvpRules rules;rules.captureTime=1.5f;rules.domTickSec=1;rules.sndFreeze=.1f;
     rules.sndPlant=1.2f;rules.sndDefuse=1.5f;rules.sndInter=1;rules.hpRotate=60;

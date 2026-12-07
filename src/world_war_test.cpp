@@ -27,7 +27,7 @@ int runWorldWarTests(Game& g){
     int pass=0,fail=0;
     auto ck=[&](const std::string& n,bool ok){(ok?pass:fail)++;logLine("[ww2] %s %s",ok?"PASS":"FAIL",n.c_str());};
     const auto savedSettings=g_set;const auto profile=prog::g_prof;bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     const auto* d=mapDefByKey("saint_martin");ck("visible 1944 map registered",d&&!d->hidden&&d->id==24);
     if(!d)return fail;
     g.mapIndex=d->id;g.gameMode=MODE_PRACTICE;g.hostilesEnabled=false;g.buildLevel();g.resetGame();g.state=ST_PLAY;
@@ -114,7 +114,7 @@ int runWorldWarTests(Game& g){
 
 int runWorldWarNetTests(Game&){
     int pass=0,fail=0;auto ck=[&](const std::string& n,bool ok){(ok?pass:fail)++;logLine("[ww2net] %s %s",ok?"PASS":"FAIL",n.c_str());};
-    const auto profile=prog::g_prof;bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    const auto profile=prog::g_prof;bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>();auto& h=*host;auto& c=*client;
     auto cleanup=[&](){for(auto* g:{&h,&c}){g->pvpStop();g->net.leave();}prog::g_prof=profile;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;};
     for(auto* g:{&h,&c}){g->mapIndex=worldWarMapId();g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();g->state=ST_PLAY;g->hostilesEnabled=false;g->demo=false;g->clearGameplayInput();}

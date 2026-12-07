@@ -22,6 +22,7 @@ Native C++17 / OpenGL 3.3, Win32 + WGL, no engine dependency. `build.ps1` compil
 | Audio (synth plus `assets/sfx` samples) | `audio.cpp/.h` |
 | Settings (`breach.cfg`, key bindings) | `settings.cpp/.h` |
 | LAN networking (UDP 25900) | `net.cpp/.h`, `game_net.cpp` |
+| Loadouts: saved classes (`armory.*`), mode policy and the one apply path (`loadout.*`: `loadoutPolicy`, `applyLoadout`) | `armory.cpp/.h`, `loadout.cpp/.h` |
 | Crash log and memory log | `crash.cpp` |
 | Headless tests | `collision_test.cpp`, `weapon_test.cpp`, `zombie_test.cpp`, `settings_test.cpp`, `stair_test.cpp`, `alltests.cpp` |
 

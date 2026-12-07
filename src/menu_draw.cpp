@@ -145,6 +145,7 @@ std::string Game::menuHelp(int id) const {
             gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2?"Choose Saint-Martin 1944 or Wooden Palace for World War 2.":
             "Enter or click to browse the map list. Left and right cycle maps. Your current selection is marked in the browser.";
         case RID_WEAPON:return "Choose your starting weapon. To customize attachments and save a loadout, open Armory from the main menu.";
+        case RID_ALLWEAPONS:return "On: practise with every weapon on the number keys and X menu. Off: carry only your loadout, as in a match.";
         case RID_DIFF:return "Recruit is the gentlest starting point. Regular, Veteran and Elite increase hostile toughness, speed and damage.";
         case RID_HOSTILES:return gameMode==MODE_EXTRACTION?"Campaign threats are part of the operation and cannot be disabled.":"Turn hostile forces off for an empty battlefield. Practice still provides training targets.";
         case RID_ROLE:return "Host creates a LAN match. Join opens the lobby browser.";

@@ -9,7 +9,7 @@ int runRocketRiotMovementTests(Game&) {
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[riotmovement] %s %s",ok?"PASS":"FAIL",name);};
     const auto settings=g_set;const auto profile=prog::g_prof;
     const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     settingsDefaultKeys();g_set.sprintToggle=g_set.crouchToggle=false;
     auto fixture=std::make_unique<Game>();auto& g=*fixture;
     auto cleanup=[&](){g.pvpStop();g.net.leave();g_set=settings;prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;};

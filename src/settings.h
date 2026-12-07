@@ -51,6 +51,7 @@ struct Settings {
     bool autoUpgrade = false;       // wave modes: level the held weapon automatically whenever the points allow (upgrade.cpp)
     bool autoReload = true;         // start a reload automatically when the magazine runs dry
     int primary = -1;               // Legacy start weapon; used when no Armory loadout is active. -1 = default.
+    bool practiceAllWeapons = true; // Practice: keep the whole arsenal instead of only the selected loadout.
     // character
     int infectedClass = 0;          // Preferred form, applied on the next infected spawn.
     int skin = 0;                   // Ghost, Captain Price, Soap, Farah

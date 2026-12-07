@@ -96,7 +96,7 @@ bool Game::runCheckpointLoad(const std::string& path) {
     const bool blockedEmplacement=!s.dshk.empty()&&!dshkCheckpointRestore(s.dshk);
     if(blockedEmplacement)dshk.on=dshk.deployed=false;
     const int owner=gunshipLocalId(),life=airLife(owner);gunship.charges=s.charges[GT_GUNSHIP];gunship.usage[owner]={life,std::max(0,GUNSHIP_SORTIES-s.charges[GT_GUNSHIP])};
-    AntiAirUnit launcher;launcher.owner=owner;launcher.life=life;launcher.ammo=s.charges[GT_ANTIAIR];antiAir.units[owner]=launcher;curWeapon=s.weapon;
+    AntiAirUnit launcher;launcher.owner=owner;launcher.life=life;launcher.ammo=s.charges[GT_ANTIAIR];antiAir.units[owner]=launcher;curWeapon=s.weapon;loadoutGrant(curWeapon);
     if(!s.support.empty())waveSupportRestore(s.support);if(!s.tactics.empty())coopTacticsDecode(s.tactics,true);
     coopTactics.epoch=(int)(GetTickCount()&0x3fffffff);coopTactics.requests.clear();coopTactics.rate.clear();
     runProgress.savedWave=wave;runProgress.checked=runProgress.available=true;runProgress.message=blockedEmplacement?"SAVED EMPLACEMENT WAS BLOCKED / RUN RESTORED":"RUN CHECKPOINT RESTORED";clearGameplayInput();captureMouse(true);return true;

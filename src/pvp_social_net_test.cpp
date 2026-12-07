@@ -6,7 +6,7 @@
 int runPvpSocialNetTests(Game&) {
     int passed=0,failed=0;auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[socialnettest] %s %s",ok?"PASS":"FAIL",name);};
     const auto profile=prog::g_prof;const auto settings=g_set;const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto host=std::make_unique<Game>(),support=std::make_unique<Game>(),enemy=std::make_unique<Game>();auto& h=*host;auto& s=*support;auto& e=*enemy;
     auto cleanup=[&](){for(auto* g:{&h,&s,&e}){g->pvpStop();g->net.leave();}prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;g_set=settings;};
     const auto* map=mapDefByKey("foundry");if(!map){check("test map registered",false);cleanup();return failed;}

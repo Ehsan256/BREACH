@@ -10,7 +10,7 @@ int runKnockoutCombatTests(Game&) {
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[knockoutcombat] %s %s",ok?"PASS":"FAIL",name);};
     const auto profile=prog::g_prof;const auto settings=g_set;
     const bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     settingsDefaultKeys();g_set.sprintToggle=g_set.crouchToggle=false;
     auto fixture=std::make_unique<Game>();Game& g=*fixture;
     auto cleanup=[&](){g.pvpStop();g.net.leave();prog::g_prof=profile;g_set=settings;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;};
