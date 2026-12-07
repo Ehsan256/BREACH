@@ -111,7 +111,8 @@ void Game::updatePvpBots(float dt) {
         const PvpPlayer* target=nullptr;float nearest=1e9f;
         for(const auto& p:pvpm.pl)if(p.present&&p.alive&&p.id!=bot->id&&!pvpm.sameSide(*bot,p)) {
             float d=length(p.pos-e.pos);
-            if(d<nearest&&lineOfSight(e.pos+Vec3(0,1.5f,0),p.pos+Vec3(0,1.3f,0))){nearest=d;target=&p;}
+            const Vec3 eye=e.pos+Vec3(0,1.5f,0);        // sight follows the target's stance: chest or head showing
+            if(d<nearest&&(lineOfSight(eye,actorPoint(p.id,p.pos,AP_CHEST))||lineOfSight(eye,actorPoint(p.id,p.pos,AP_HEAD)))){nearest=d;target=&p;}
         }
         Vec3 goal=target?target->pos:e.pathGoal;
         bool objective=false,ballObjective=false,ballShotReady=false;
@@ -317,7 +318,7 @@ void Game::updatePvpBots(float dt) {
         if(def.kind==1){
             if(e.attackT>0){
                 float before=e.attackT;e.attackT=std::max(0.f,e.attackT-dt);
-                if(before>.25f&&e.attackT<=.25f&&target&&nearest<3.1f&&lineOfSight(e.pos+Vec3(0,1.2f,0),target->pos+Vec3(0,1.2f,0)))
+                if(before>.25f&&e.attackT<=.25f&&target&&nearest<3.1f&&lineOfSight(e.pos+Vec3(0,1.2f,0),actorPoint(target->id,target->pos,AP_CENTRE)))
                     pvpDamage(bot->id,target->id,85,false,e.pos,wi);
             }
             if(target&&nearest<3.1f&&e.reaction<=0&&w.cooldown<=0){
@@ -337,7 +338,9 @@ void Game::updatePvpBots(float dt) {
                 e.reaction=w.burstLeft>0?0:hashf((unsigned)(e.presentation.shot*31+bot->id))>.72f?.28f*(pvpBotSkill(bot->id)==0?1.6f:pvpBotSkill(bot->id)==2?.75f:pvpBotSkill(bot->id)==3?.5f:1.f):0;
                 float chance=clampf((.65f+.06f*pvpBotSkill(bot->id))/(1+nearest*.035f),.15f,.85f);
                 bool hit=hashf((unsigned)(e.presentation.shot*127+bot->id*17))<chance;
-                Vec3 from=enemyMuzzleWorld(e,gameTime),to=target->pos+Vec3(hit?0:.8f,1.35f,0);
+                Vec3 from=enemyMuzzleWorld(e,gameTime),to=actorPoint(target->id,target->pos,AP_CHEST);
+                if(hit&&def.kind!=2&&!lineOfSight(from,to))to=actorPoint(target->id,target->pos,AP_HEAD);   // only the head is over the cover
+                if(!hit)to.x+=.8f;
                 if(def.kind==2){
                     Grenade round;round.sourceWeapon=wi;round.pos=from;round.origin=from;round.impact=true;round.armDist=LAUNCHER_ARM_DIST;
                     round.radius=7.2f;round.dmg=pvpEvolutionOn()?504.f:252.f;round.selfDmg=150*(58.f/165.f);round.fuse=4;

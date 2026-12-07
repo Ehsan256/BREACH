@@ -8,8 +8,8 @@ bool Game::meleePlayerContact(int shooter,int victim,float yaw,float pitch,bool 
     if((!sp&&!sm)||(!tp&&!tm))return false;
     const Vec3 origin=shooter==pvpLocalId()?player.pos:sp?Vec3(sp->x,sp->y,sp->z):sm->pos;
     const Vec3 target=victim==pvpLocalId()?player.pos:tp?Vec3(tp->x,tp->y,tp->z):tm->pos;
-    const float eyeHeight=infectionStalker(shooter)?INFECTION_STALKER_EYE:infectionFlying(shooter)?infectionHarpyEye(sp&&(sp->presentation.flags&WP_HARPY_AIR)):sp&&(sp->presentation.flags&WP_CROUCH)?1.05f:1.65f;
-    const float height=infectionStalker(victim)?INFECTION_STALKER_HEIGHT:infectionFlying(victim)?infectionHarpyHeight(tp&&(tp->presentation.flags&WP_HARPY_AIR)):gunshipOperator(victim)?1.1f:tp&&(tp->presentation.flags&WP_CROUCH)?1.25f:1.8f;
+    const float eyeHeight=infectionStalker(shooter)?INFECTION_STALKER_EYE:infectionFlying(shooter)?infectionHarpyEye(sp&&(sp->presentation.flags&WP_HARPY_AIR)):sp&&((sp->presentation.flags&(WP_CROUCH|WP_SLIDE))||(sp->hasLoco&&sp->loco.state==Loco::Slide))?1.05f:1.65f;
+    const float height=infectionStalker(victim)?INFECTION_STALKER_HEIGHT:infectionFlying(victim)?infectionHarpyHeight(tp&&(tp->presentation.flags&WP_HARPY_AIR)):gunshipOperator(victim)?1.1f:actorTop(victim);
     const Vec3 forward(-std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));
     const float cone=checkArc?std::cos(deg2rad(infectionInfected(shooter)?44.f:55.f)):-1.f;
     const bool teleporter=infectionInfected(shooter)&&sm&&sm->infection.kind==INFECTION_TELEPORTER;

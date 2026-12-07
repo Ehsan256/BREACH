@@ -104,7 +104,7 @@ void Game::updateKatanaDash(float dt) {
             if(pvpOn()){const auto* p=pvpm.find(peer.id);if(!p||!p->alive||pvpm.isProtected(peer.id))continue;}
             // A new life is a different target, even when its player ID is reused.
             Vec3 feet(peer.rx,peer.ry,peer.rz);
-            if(alreadyHit(2,peer.id,peer.pvpLife)||!eligible(feet)||!clearBlade(feet+Vec3(0,1.05f,0)))continue;
+            if(alreadyHit(2,peer.id,peer.pvpLife)||!eligible(feet)||!clearBlade(actorPoint(peer.id,feet,AP_CENTRE)))continue;
             rememberHit(2,peer.id,peer.pvpLife);net.hitPlayer(peer.id,cleaveDamage,false,true,W_KATANA);connected=true;
         }
         hfx.srcTag=previousTag;

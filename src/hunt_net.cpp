@@ -234,7 +234,7 @@ void Game::huntCombatInput(int id,const std::string& line){
     const auto& def=WEAPONS[w];if(def.kind!=0)return;
     p->classLocked=true;p->holdTarget=-1;p->holdLease=0;ammo.mag--;s.fireAt=hunt.clock+60.f/def.rpm;
     pvpm.noteFire(id,false,false);huntEvidence(id,HUNT_NOISE_SHOT,p->pos);
-    const auto* peer=net.findById(id);bool crouch=peer&&(peer->presentation.flags&WP_CROUCH);
+    const auto* peer=net.findById(id);bool crouch=peer&&((peer->presentation.flags&(WP_CROUCH|WP_SLIDE))||(peer->hasLoco&&peer->loco.state==Loco::Slide));
     Vec3 eye=p->pos+Vec3(0,crouch?1.05f:1.62f,0);Vec3 f=direction(yaw,pitch),right(std::cos(yaw),0,-std::sin(yaw)),up=normalize(cross(right,f));
     const bool aimingAllowed=id==pvpLocalId()?aiming:peer&&(peer->presentation.flags&WP_AIM);
     float spread=ads&&aimingAllowed?def.spreadAds:def.spreadHip;
@@ -245,6 +245,12 @@ void Game::huntCombatInput(int id,const std::string& line){
         float objectDistance=best+.002f;int object=huntWorldRay(eye,ray,best+.002f,objectDistance);if(object>=0)best=objectDistance;
         int victim=-1;bool head=false;
         for(const auto& b:hunt.players)if(b.id!=id&&hunt.participant(b.id)&&hunt.hunter(id)!=hunt.hunter(b.id)){
+            PosedActor posed;
+            if(b.prop<0&&b.status!=HUNT_DOWNED&&posedActor(b.id,posed)) {
+                posed.feet=b.pos;float t=0;bool crown=false;
+                if(rayActor(posed,eye,ray,best,t,crown)){best=t;victim=b.id;head=crown;object=-1;}
+                continue;
+            }
             const auto* bp=net.findById(b.id);bool low=b.status==HUNT_DOWNED||(bp&&(bp->presentation.flags&WP_CROUCH));
             float top=b.status==HUNT_DOWNED?.65f:low?1.25f:1.9f;
             AABB body=b.prop>=0?huntPropBounds(b.prop,b.pos,b.propYaw):AABB{b.pos+Vec3(-.36f,0,-.36f),b.pos+Vec3(.36f,top,.36f)};
