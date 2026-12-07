@@ -116,6 +116,7 @@ constexpr float INFECTION_GRAPPLE_RANGE=96.f, INFECTION_GRAPPLE_RECHARGE=5.f/1.8
 constexpr float INFECTION_GRAPPLE_SPEED=3.5f, INFECTION_GRAPPLE_MAX_SPEED=22.f*INFECTION_GRAPPLE_SPEED;
 constexpr float INFECTION_GRAPPLE_LAUNCH=.06f;
 constexpr float INFECTION_FRAME_RANGE=80.f, INFECTION_FRAME_SPEED=4.f, INFECTION_FRAME_TAP=.28f;
+constexpr float INFECTION_GRAPPLE_BUFFER=.20f, INFECTION_FRAME_GRACE=.15f, INFECTION_AMBUSH_REFUND=1.f;
 constexpr float INFECTION_SWING_DAMAGE_SCALE=.70f, INFECTION_AMBUSH_DAMAGE=60.f;
 constexpr float INFECTION_AMBUSH_SECONDS=3.f, INFECTION_CLING_SECONDS=8.f;
 inline float infectionKnightmareGlow(float distance) { return distance>50.f?0.f:lerpf(1.f,.35f,smoothstepf(8.f,50.f,distance)); }
@@ -131,9 +132,10 @@ struct InfectionGrapple {
 inline float infectionRopeSpeedLimit(const InfectionGrapple& g){return INFECTION_GRAPPLE_MAX_SPEED*(g.frame?INFECTION_FRAME_SPEED:1.f);}
 struct InfectionFrameControl {
     int epoch=-1,life=0;
-    float scanAt=-10,tapUntil=0,feedbackUntil=0;
-    bool locked=false;
-    Vec3 eye,aim; InfectionGrapple route;
+    float scanAt=-10,tapUntil=0,feedbackUntil=0,lockUntil=0,queuedUntil=0;
+    int queuedSerial=0;
+    bool locked=false,queuedFrame=false;
+    Vec3 eye,aim,lockPoint,lockAim; InfectionGrapple route;
 };
 constexpr float INFECTION_SPIT_RECHARGE = 4.f;
 constexpr float INFECTION_SPIT_WINDUP = .22f;

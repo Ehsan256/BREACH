@@ -75,8 +75,11 @@ void Game::infectionFieldInput() {
     const bool infected = local->team == INFECTION_INFECTED;
     char action = 0;
     if (infected) {
+        // Knightmare owns a single short input buffer, including claw recovery.
+        if (actPressed(ACT_GRENADE) && !msUi.open && local->infection.kind==INFECTION_KNIGHTMARE) {
+            infectionFrameTap();return;
+        }
         if (actPressed(ACT_GRENADE) && !msUi.open && meleeTimer<=0) {
-            if(local->infection.kind==INFECTION_KNIGHTMARE){infectionFrameTap();return;}
             if(local->infection.kind==INFECTION_TELEPORTER){infectionTeleportInput();return;}
             else if(local->infection.kind==INFECTION_SCREAMER)action='S';
             else if(local->infection.kind!=INFECTION_SPITTER)action='H';

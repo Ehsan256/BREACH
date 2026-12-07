@@ -568,7 +568,8 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
         if(grapple.serial>0) {
             int at,until,ready,ledge;
             const int recharge=int(std::lround(INFECTION_GRAPPLE_RECHARGE*10));
-            if(!(in>>grapple.life>>at>>until>>ready>>ledge)||grapple.life<1||grapple.life>player.life||at<0||at>int((snapshot.t+.1f)*10)||until<0||until>at+int((INFECTION_GRAPPLE_DURATION+INFECTION_CLING_SECONDS)*10)+1||ready<at+recharge-1||ready>at+recharge+1||ledge<0||ledge>3)return false;
+            const int refund=int(std::lround(INFECTION_AMBUSH_REFUND*10));
+            if(!(in>>grapple.life>>at>>until>>ready>>ledge)||grapple.life<1||grapple.life>player.life||at<0||at>int((snapshot.t+.1f)*10)||until<0||until>at+int((INFECTION_GRAPPLE_DURATION+INFECTION_CLING_SECONDS)*10)+1||ready<at+recharge-refund-1||ready>at+recharge+1||ledge<0||ledge>3)return false;
             grapple.at=at*.1f;grapple.until=until*.1f;grapple.ready=ready*.1f;grapple.ledge=ledge==1;grapple.window=ledge>=2;grapple.frame=ledge==3;
             for(auto* v:{&grapple.anchor,&grapple.normal,&grapple.landing}) {
                 int x,y,z;if(!(in>>x>>y>>z)||x< -200000||x>200000||y< -200000||y>200000||z< -200000||z>200000)return false;
