@@ -275,6 +275,7 @@ static inline float weaponPartMul(const WeaponDef& d, float rayMult) {
     if (rayMult < 0.9f) return d.limbMul;
     return rayMult;
 }
+inline float slideSoundPitch(int stepSound) { return stepSound==SND_STEP_METAL?1.25f:stepSound==SND_STEP_SAND||stepSound==SND_STEP_GROUND?.85f:1.f; }
 static const float MELEE_TIME = 0.5f;   // seconds the V-knife stab / katana slash takes (viewmodel + gameplay share it)
 
 struct PlayerState {
@@ -433,6 +434,8 @@ struct Enemy {
     float animYaw = 0, animTurn = 0;
     int animSteps = 0;           // foot plants so far (audio triggers on change)
     int animStepsHeard = 0;      // footsteps already turned into sound
+    int heardLoco = -1;          // body.loco state already turned into sound
+    float heardFall = 0;         // fastest fall seen in the current jump
     // --- spring-damper animation state (models.cpp enemyAnimUpdate; pose parameters are critically damped so states blend without popping) ---
     float animAge = 0;           // seconds since the first anim update (zombie rise-from-ground)
     int replayCut = -1;          // render-only katana choreography
@@ -1893,6 +1896,8 @@ private:
     void hudFxHitConfirm(bool head, bool kill, bool armored);   // B20 layered sounds
     void hudFxPvpKill(int eventId,const std::string& victim,bool head,bool credited);
     void melee();
+    bool gunBashWeapon() const;
+    void operatorMoveSounds(Enemy& e,float gain,bool slides=true);   // game_ai.cpp: slide / mantle / jump / land of another soldier
     void meleeStrike();
     void explode(const Vec3& pos, float radius = 8.0f, float dmg = 165.0f, float playerMaxDmg = -1.0f);
     void damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee = false, int weapon=-1);

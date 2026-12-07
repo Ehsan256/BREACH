@@ -67,6 +67,7 @@ PoseSet basePoses() {
     p.holster = {.07f, -.64f, .06f, deg2rad(11.5f), 0, 0};
     p.bashWind = {.05f, .02f, .10f, deg2rad(8), deg2rad(-14), deg2rad(-18)};
     p.bashStrike = {-.12f, .02f, -.17f, deg2rad(-6), deg2rad(34), deg2rad(30)};
+    p.gunBash = 1;
     return p;
 }
 

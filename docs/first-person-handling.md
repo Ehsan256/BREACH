@@ -15,7 +15,7 @@ The handling states cover movement, sprint, ADS, recoil, reload cancellation, bo
 
 ## Handling graph
 
-`handling_graph.*` selects one first-person state from `LocoState` plus the current actions and reads that state's pose for the weapon class from `assets/tuning/handling/<class>.json` (Ctrl+F5 reloads). Every change of state is inertialized from the previous pose and velocity. Breathing, footstep bob, inertia, look sway, landing kick and recoil are additive layers on top. A gun bash pose is authored; set `gunBash` to 1 in a class file to show it instead of the knife (damage and timing unchanged). `MW4_LEGACY_HANDLING=1` restores the previous composition.
+`handling_graph.*` selects one first-person state from `LocoState` plus the current actions and reads that state's pose for the weapon class from `assets/tuning/handling/<class>.json` (Ctrl+F5 reloads). Every change of state is inertialized from the previous pose and velocity. Breathing, footstep bob, inertia, look sway, landing kick and recoil are additive layers on top. Quick melee with a gun in hand is a gun bash (`gunBash` in each class file; 0 brings back the knife stab). Damage, reach and timing match the old knife; the katana and infected claws are unaffected. `MW4_LEGACY_HANDLING=1` restores the previous composition.
 
 ## Verification
 

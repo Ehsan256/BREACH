@@ -504,8 +504,9 @@ int hitConfirmLayers(bool head, bool kill, bool armored, int streak, int& varian
     int n = 0;
     if (kill) {
         float sp = 1.0f + 0.03f * (float)std::min(std::max(streak, 0), 6);      // the ding climbs with the streak
-        out[n++] = { SND_KILL, 0.70f, sp * (0.98f + 0.04f * (float)(variant & 1)) };
+        out[n++] = { SND_KILL, 0.80f, sp * (0.98f + 0.04f * (float)(variant & 1)) };
         if (head) out[n++] = { SND_IMPACT_METAL, 0.20f, 2.0f * p };            // tink under the ding
+        if (head) out[n++] = { SND_HITMARKER_HEAD, 0.45f, p };            // a headshot kill still reads as a headshot
         return n;
     }
     if (armored) {
@@ -514,11 +515,11 @@ int hitConfirmLayers(bool head, bool kill, bool armored, int streak, int& varian
         return n;
     }
     if (head) {
-        out[n++] = { SND_HITMARKER_HEAD, 0.55f, p };
+        out[n++] = { SND_HITMARKER_HEAD, 0.65f, p };
         out[n++] = { SND_IMPACT_METAL, 0.22f, 2.2f * p };      // the tink
         return n;
     }
-    out[n++] = { SND_HITMARKER, 0.55f, p };
+    out[n++] = { SND_HITMARKER, 0.65f, p };
     return n;
 }
 

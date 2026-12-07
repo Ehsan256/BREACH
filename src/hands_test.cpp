@@ -428,10 +428,11 @@ int runHandsTests(Game& g) {
         pose(3);g.adsT=1;g.aiming=true;for(int n=0;n<60;n++)tick(1.f/60);g.player.vel={};
         for(int n=0;n<120;n++)tick(1.f/60);
         check("aiming out of a carry pose returns to the same sight line",length(g.vm.model.transformPoint({})-sight)<.004f&&length(g.vm.model.transformPoint({0,0,-1})-muzzle)<.006f);
-        // The gun bash is authored but off in the shipped files (melee stays the knife).
+        // Gun bash: shipped on for every gun class, so quick melee strikes with the weapon.
         hg::Graph graph;hg::Facts facts;facts.bash=true;bool bashed=true;float reach=0;
         for(int n=0;n<=30;n++){facts.actionU=n/30.f;const auto out=hg::step(graph,hg::poses(W_M134),facts,1.f/60);bashed&=finite(out.pose.pos)&&graph.state==hg::BASH;reach=std::max(reach,-out.pose.pos.z);}
         check("the gun bash pose winds up and drives forward",bashed&&reach>.08f);
+        check("quick melee is a gun bash for guns",hg::poses(W_AK).gunBash>0&&hg::poses(W_DEAGLE).gunBash>0&&hg::poses(W_KATANA).gunBash<=0);
     }
     g_set=settings;g_upgLocal=upgrades;
     logLine("[hands-test] %d passed, %d failed",passed,failed);return failed;

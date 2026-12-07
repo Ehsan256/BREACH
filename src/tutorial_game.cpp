@@ -16,16 +16,30 @@ int s_map = -1;
 bool s_init = false;
 Vec3 s_prevPos; float s_prevYaw = 0, s_prevPitch = 0; bool s_prevGround = true; float s_prevMantle = 0;
 int s_prevHits = 0, s_prevWeapon = 0, s_prevGren = 0; bool s_prevReload = false; float s_prevMelee = 0, s_prevThrow = 0;
-float s_respawnT = 0;
+float s_respawnT = 0, s_prevSlide = 0;
+bool s_classSeen = false;     // the editor pauses the game, so remember it until play resumes
 
 bool isTutorialMap(const Game& g) { const char* k = mapDef(g.mapIndex).key; return k && !strcmp(k, "tutorial"); }
 
+// "{KEY}" markers become the player's current bindings; the *HOW markers also follow the hold / toggle settings.
 std::string fill(const char* tmpl) {
-    std::string s = tmpl, out;
-    struct B { const char* tag; int act; };
-    static const B tags[] = { {"{FORWARD}", ACT_FORWARD}, {"{BACK}", ACT_BACK}, {"{LEFT}", ACT_LEFT}, {"{RIGHT}", ACT_RIGHT}, {"{SPRINT}", ACT_SPRINT},
-                              {"{JUMP}", ACT_JUMP}, {"{FIRE}", ACT_FIRE}, {"{AIM}", ACT_AIM}, {"{RELOAD}", ACT_RELOAD}, {"{GRENADE}", ACT_GRENADE}, {"{KNIFE}", ACT_KNIFE} };
-    for (auto& b : tags) for (size_t p; (p = s.find(b.tag)) != std::string::npos; ) s.replace(p, strlen(b.tag), keyName(g_set.key[b.act]));
+    std::string s = tmpl;
+    auto put = [&](const char* tag, const std::string& text) {
+        for (size_t p; (p = s.find(tag)) != std::string::npos; ) s.replace(p, strlen(tag), text);
+    };
+    auto key = [](int act) { return keyName(g_set.key[act]); };
+    auto how = [&](bool toggle, int act) { return std::string(toggle ? "PRESS " : "HOLD ") + key(act); };
+    put("{SPRINTHOW}", how(g_set.sprintToggle, ACT_SPRINT));
+    put("{TACHOW}", g_set.autoTacSprint ? "JUST SPRINT (AUTO TACTICAL IS ON)"
+                  : g_set.sprintToggle ? "PRESS " + key(ACT_SPRINT) + " AGAIN WHILE SPRINTING" : "DOUBLE-TAP " + key(ACT_SPRINT));
+    put("{CROUCHHOW}", how(g_set.crouchToggle, ACT_CROUCH));
+    put("{AIMHOW}", how(g_set.adsToggle, ACT_AIM));
+    put("{CLASSHOW}", g_set.key[ACT_CHANGE_CLASS] ? "PRESS " + key(ACT_CHANGE_CLASS) : std::string("USE THE PAUSE MENU"));
+    static const struct { const char* tag; int act; } tags[] = {
+        {"{FORWARD}", ACT_FORWARD}, {"{BACK}", ACT_BACK}, {"{LEFT}", ACT_LEFT}, {"{RIGHT}", ACT_RIGHT}, {"{SLIDE}", ACT_SLIDE},
+        {"{JUMP}", ACT_JUMP}, {"{FIRE}", ACT_FIRE}, {"{RELOAD}", ACT_RELOAD}, {"{GRENADE}", ACT_GRENADE}, {"{KNIFE}", ACT_KNIFE},
+        {"{TACTICAL}", ACT_GRENADE_TYPE}, {"{FIELD}", ACT_FIELD_UPGRADE}, {"{STREAK}", ACT_STREAK} };
+    for (auto& b : tags) put(b.tag, key(b.act));
     return s;
 }
 
@@ -54,12 +68,14 @@ void ensureDummies(Game& g, float dt) {
 }
 
 void tutorialFrame(Game& g, float dt) {
+    if (T.active && T.step == TS_LOADOUT && isTutorialMap(g) && g.armoryVisible()) s_classSeen = true;
     if (g.state != ST_PLAY || !isTutorialMap(g)) { if (!isTutorialMap(g)) { T.active = false; s_init = false; } return; }
     if (!s_init || s_map != g.mapIndex) {
         s_init = true; s_map = g.mapIndex; T.begin();
         s_prevPos = g.player.pos; s_prevYaw = g.player.yaw; s_prevPitch = g.player.pitch; s_prevGround = g.player.onGround;
         s_prevHits = g.hfx.stats.shotsHit; s_prevWeapon = g.curWeapon; s_prevGren = g.grenades; s_prevReload = false;
         s_prevMantle = g.player.mantleT; s_prevMelee = g.meleeTimer; s_prevThrow = g.throwTimer;
+        s_prevSlide = g.player.slideT; s_classSeen = false;
     }
     ensureDummies(g, dt);
     TutInput in; in.dt = dt;
@@ -68,6 +84,10 @@ void tutorialFrame(Game& g, float dt) {
     in.moved = moved < 2.0f ? moved : 0;                       // a teleport / respawn is not walking
     in.looked = std::fabs(g.player.yaw - s_prevYaw) + std::fabs(g.player.pitch - s_prevPitch);
     in.sprinting = g.player.sprinting;
+    in.tacSprinting = g.player.sprinting && g.player.motion.tacActive;
+    in.crouched = g.player.crouched && g.player.slideT <= 0;
+    in.slid = g.player.slideT > 0 && s_prevSlide <= 0;
+    in.loadoutOpened = s_classSeen;
     in.jumped = s_prevGround && !g.player.onGround && g.player.vel.y > 1.0f;
     in.mantled = g.player.mantleT > 0 && s_prevMantle <= 0;
     in.hits = std::max(0, g.hfx.stats.shotsHit - s_prevHits);
@@ -81,7 +101,7 @@ void tutorialFrame(Game& g, float dt) {
     if (g.pressed[VK_F5]) T.skip(); else T.update(in);
     s_prevPos = g.player.pos; s_prevYaw = g.player.yaw; s_prevPitch = g.player.pitch; s_prevGround = g.player.onGround;
     s_prevHits = g.hfx.stats.shotsHit; s_prevWeapon = g.curWeapon; s_prevGren = g.grenades; s_prevReload = rl;
-    s_prevMantle = g.player.mantleT; s_prevMelee = g.meleeTimer; s_prevThrow = g.throwTimer;
+    s_prevMantle = g.player.mantleT; s_prevMelee = g.meleeTimer; s_prevThrow = g.throwTimer; s_prevSlide = g.player.slideT;
     if (T.step == TS_RELOAD && g.weapons[g.curWeapon].mag > 2) g.weapons[g.curWeapon].mag = 2;   // make the reload step meaningful
     if (T.step >= TS_GRENADE && g.grenades < 2) g.grenades = 2;
 }
@@ -94,10 +114,17 @@ void tutorialDraw(Game& g) {
     float y = HL[HE_PROMPT].y + 40.0f * ui;
     float cx = W * 0.5f;
     std::string title = T.done() ? "TRAINING COMPLETE" : (std::to_string(T.step + 1) + "/" + std::to_string((int)TS_COUNT) + "  " + Tutorial::title(T.step));
+    std::string line[2] = { fill(Tutorial::hint(T.step)), "" };
+    const size_t cut = line[0].find('\n');
+    if (cut != std::string::npos) { line[1] = line[0].substr(cut + 1); line[0].resize(cut); }
+    const float extra = line[1].empty() ? 0.0f : 20.0f * ui;
     float panelW = 520.0f * ui;
-    g.hud.rect(cx - panelW * 0.5f, y - 8.0f * ui, panelW, 70.0f * ui, Vec4(0, 0, 0, 0.45f));
+    for (const auto& l : line) panelW = std::max(panelW, g.fontSmall.measure(l, 0.5f * ui) + 32.0f * ui);
+    g.hud.rect(cx - panelW * 0.5f, y - 8.0f * ui, panelW, 70.0f * ui + extra, Vec4(0, 0, 0, 0.45f));
     g.hud.centered(g.fontSmall, cx, y, 0.62f * ui, Vec4(1.0f, 0.82f, 0.30f, 1.0f), title);
-    g.hud.centered(g.fontSmall, cx, y + 24.0f * ui, 0.5f * ui, Vec4(0.92f, 0.94f, 0.92f, 1.0f), fill(Tutorial::hint(T.step)));
+    g.hud.centered(g.fontSmall, cx, y + 24.0f * ui, 0.5f * ui, Vec4(0.92f, 0.94f, 0.92f, 1.0f), line[0]);
+    if (!line[1].empty()) g.hud.centered(g.fontSmall, cx, y + 44.0f * ui, 0.5f * ui, Vec4(0.92f, 0.94f, 0.92f, 1.0f), line[1]);
+    y += extra;
     if (!T.done()) {
         float bw = panelW - 40.0f * ui, bx = cx - bw * 0.5f, by = y + 46.0f * ui;
         g.hud.rect(bx, by, bw, 5.0f * ui, Vec4(1, 1, 1, 0.18f));

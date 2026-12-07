@@ -3,7 +3,8 @@
 // The engine (tutorial.cpp) is pure: it consumes per-frame TutInput facts and advances through the steps; tutorial_game.cpp
 // derives those facts from the Game, spawns target dummies and draws the prompt in the HUD prompt zone.
 enum TutStepId {
-    TS_MOVE = 0, TS_LOOK, TS_SPRINT, TS_JUMP, TS_MANTLE, TS_SHOOT, TS_ADS, TS_RELOAD, TS_GRENADE, TS_MELEE, TS_SWAP, TS_UPGRADE, TS_DONE,
+    TS_MOVE = 0, TS_LOOK, TS_SPRINT, TS_TACSPRINT, TS_CROUCH, TS_SLIDE, TS_JUMP, TS_MANTLE, TS_SHOOT, TS_ADS, TS_RELOAD, TS_GRENADE,
+    TS_MELEE, TS_SWAP, TS_LOADOUT, TS_UPGRADE, TS_DONE,
     TS_COUNT = TS_DONE
 };
 
@@ -12,6 +13,8 @@ struct TutInput {
     float moved = 0;          // horizontal metres walked this frame
     float looked = 0;         // radians turned this frame
     bool sprinting = false;
+    bool tacSprinting = false, crouched = false, slid = false;
+    bool loadoutOpened = false;   // the Change Class screen was shown
     bool jumped = false, mantled = false, reloaded = false, grenade = false, melee = false, swapped = false;
     bool upgradeOpen = false;
     int hits = 0;             // dummy hits this frame

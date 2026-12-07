@@ -1343,7 +1343,7 @@ void Game::updateViewmodel(float dtIn) {
 
     // ---- handling graph: LocoState + actions -> per-class pose, inertialized on every change
     const hg::PoseSet& poseSet=hg::poses(wi);
-    const bool gunBash=graphOn&&poseSet.gunBash>0&&meleeTimer>0&&wi!=W_KATANA&&!infectionInfected(pvpLocalId());
+    const bool gunBash=meleeTimer>0&&gunBashWeapon();
     hg::Output carry;
     if(graphOn) {
         const LocoState& loco=player.loco;
