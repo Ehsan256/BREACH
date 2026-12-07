@@ -396,7 +396,8 @@ void Game::hudKnifeDraw(const Mat4& vp) {
         const bool low = knives <= 0;
         hud.rect(px, py, pw, ph, Vec4(0.02f, 0.03f, 0.03f, 0.55f));
         hud.rect(px, py, 3.0f * ui, ph, low ? Vec4(1.0f, 0.38f, 0.25f, 0.95f) : Vec4(0.66f, 0.92f, 0.86f, 0.95f));
-        hud.text(fontSmall, px + 10.0f * ui, py + 2.0f * ui, 0.34f * ui, Vec4(0.66f, 0.74f, 0.72f, 0.9f), std::string(knifeModeOn() ? "KNIVES" : "THROW") + "  [" + keyName(g_set.key[ACT_THROWKNIFE]) + "]  HOLD AIM / RELEASE");
+        const std::string hint = std::string(knifeModeOn() ? "KNIVES" : "THROW") + "  [" + keyName(g_set.key[ACT_THROWKNIFE]) + "]  HOLD AIM / RELEASE";
+        hud.text(fontSmall, px + 10.0f * ui, py + 2.0f * ui, hudFit(0.34f * ui, fontSmall.measure(hint, 0.34f * ui), pw - (KNIFE_MAX_COUNT * 26.0f + 18.0f) * ui), Vec4(0.66f, 0.74f, 0.72f, 0.9f), hint);   // clear of the blade pips
         for (int i = 0; i < KNIFE_MAX_COUNT; i++) {
             const float bx = px + pw - (KNIFE_MAX_COUNT - i) * 26.0f * ui, by = py + ph * 0.5f + 4.0f * ui;
             const bool have = i < knives;

@@ -35,8 +35,13 @@ Vec2 PvpMapTransform::project(const Vec3& p,bool clip,float margin) const {
         const float k=size/std::max(1.f,span);const Vec2 d=dir(Vec2((px-focusX)*k,(pz-focusZ)*k));
         q=Vec2(x+size*.5f+d.x,y+size*.5f+d.y);
     }
-    if(clip) {float edge=clampf(margin,0,size*.49f);q.x=clampf(q.x,x+edge,x+size-edge);q.y=clampf(q.y,y+edge,y+size-edge);}
-    return q;
+    return clip?clampInside(q,margin):q;
+}
+Vec2 PvpMapTransform::clampInside(Vec2 q,float margin) const {
+    const float edge=clampf(margin,0,size*.49f);
+    if(!round)return {clampf(q.x,x+edge,x+size-edge),clampf(q.y,y+edge,y+size-edge)};
+    const float cx=x+size*.5f,cy=y+size*.5f,r=size*.5f-edge,dx=q.x-cx,dy=q.y-cy,d=std::sqrt(dx*dx+dy*dy);
+    return d>r?Vec2(cx+dx*r/d,cy+dy*r/d):q;
 }
 std::vector<PvpRadarContact> pvpRadarContacts(const PvpMatch& match,const std::vector<NetPlayer>& peers,int localId,int localTeam,bool networkActive,bool rawFfa) {
     std::vector<PvpRadarContact> contacts;contacts.reserve(networkActive?peers.size():match.pl.size());

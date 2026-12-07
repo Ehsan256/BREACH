@@ -949,7 +949,7 @@ float Font::measure(const std::string& text, float scale) const {
         const int c = fontNextCode(text, i);
         if (c >= FONT_FIRST && c < FONT_FIRST + FONT_GLYPHS) w += glyphs[c - FONT_FIRST].advance * scale;
     }
-    return w;
+    return w * g_hudTextScale;
 }
 
 // ------------------------------------------------------------------ HUD
@@ -1077,8 +1077,15 @@ static void hudGlyphRun(HUD& hud, const Font& f, float x, float y, float scale, 
     }
 }
 
+// Applies HUD TEXT SIZE to one draw; the line keeps its vertical middle so panel padding absorbs the growth.
+static void hudTextSized(const Font& f, float& y, float& scale) {
+    y -= f.pixelHeight * scale * (g_hudTextScale - 1.0f) * 0.5f;
+    scale *= g_hudTextScale;
+}
+
 void HUD::text(const Font& f, float x, float y, float scale, const Vec4& color, const std::string& s, bool shadow) {
     if (!f.tex) return;
+    hudTextSized(f, y, scale);
     if (f.sdfTex) setTextureSDF(f.sdfTex); else setTexture(f.tex);
     if (shadow) hudGlyphRun(*this, f, x + 2.0f * scale, y + 2.0f * scale, scale, Vec4(0, 0, 0, color.w * 0.72f), s, 0);
     hudGlyphRun(*this, f, x, y, scale, color, s, 0);
@@ -1086,6 +1093,7 @@ void HUD::text(const Font& f, float x, float y, float scale, const Vec4& color, 
 
 void HUD::textOutlined(const Font& f, float x, float y, float scale, const Vec4& color, const std::string& s, float outlinePx, const Vec4& oc) {
     if (!f.tex) return;
+    hudTextSized(f, y, scale);
     const Vec4 under(oc.x, oc.y, oc.z, oc.w * color.w);
     if (f.sdfTex) {
         setTextureSDF(f.sdfTex);

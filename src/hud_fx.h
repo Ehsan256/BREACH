@@ -61,6 +61,8 @@ struct HudStreak {                 // one scorestreak row (Game::hudStreaks)
 // CPU clipped HUD geometry for rotated map content (hud_gameplay.cpp)
 struct HUD;
 struct HudVertex;
+// While radius > 0 the three calls below also clip to this circle (round minimap).
+void hudClipCircle(float cx, float cy, float radius);
 void hudClipPoly(HUD& hud, const HudVertex* verts, int count, float x0, float y0, float x1, float y1);
 void hudClipQuad(HUD& hud, const Vec2 p[4], const Vec4& color, float x0, float y0, float x1, float y1);
 void hudClipLine(HUD& hud, const Vec2& a, const Vec2& b, float thickness, const Vec4& color, float x0, float y0, float x1, float y1);

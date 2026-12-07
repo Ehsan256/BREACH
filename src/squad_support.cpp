@@ -229,7 +229,7 @@ void Game::squadDraw(const Mat4& vp) {
     }
     if(!modeCard)for(const auto& entry:companions){const auto& e=*entry.second;drawMate(e.coopBotId,"BOT "+std::to_string(e.coopBotId),e.pos,e.health,e.alive,false,0);}
     if(row)hud.text(fontSmall,box.x,box.y,.43f*u,{.78f,.85f,.83f,1},"SQUAD");
-    if(!modeCard)hud.text(fontSmall,box.x,box.y+21*u+row*rowHeight+3*u,.38f*u,{.72f,.82f,.8f,1},keyName(g_set.key[ACT_PING])+" PING / HOLD: AMMO");
+    if(!modeCard){const std::string help=keyName(g_set.key[ACT_PING])+" PING / HOLD: AMMO";hud.text(fontSmall,box.x,box.y+21*u+row*rowHeight+3*u,hudFit(.38f*u,fontSmall.measure(help,.38f*u),panelWidth),{.72f,.82f,.8f,1},help);}
     for(const auto& ping:squadState.pings)if(squadFriendly(ping.owner)) {
         hudw::Waypoint w;w.pos=ping.pos;w.label=squad::name(ping.kind);w.color=pingColor(ping.kind);
         w.icon=ping.kind==squad::ENEMY?ICON_PING_ENEMY:ping.kind==squad::HELP?ICON_HEALTH:ping.kind==squad::AMMO?ICON_AMMO:ping.kind==squad::SUPPLY?ICON_PING_ITEM:ICON_PING_MOVE;

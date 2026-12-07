@@ -974,7 +974,7 @@ void Game::drawScoreboard() {
     if(pvpOn())mode=PVP_MODE_NAMES[pvpm.mode];
     L(cName, py + 14.0f * ui, 0.74f * ui, H_WHITE, "SCOREBOARD");
     std::string sub = mode + "   " + mapDisplayName((int)mapIndex) + "   " + DIFF_NAMES[(int)difficulty];
-    L(cName, py + 14.0f * ui + 34.0f * ui, 0.44f * ui, H_DIM, sub);
+    L(cName, py + 14.0f * ui + 34.0f * ui, hudFit(0.44f * ui, fontSmall.measure(sub, 0.44f * ui), panelW - 44.0f * ui), H_DIM, sub);
     {
         std::string right = (gameMode == MODE_ZOMBIE ? "ROUND " : "WAVE ") + numS(wave) + "   TIME " + clockS(gameTime - h.runT0);
         if(pvpOn())right="MATCH TIME "+clockS(pvpm.t);
@@ -983,18 +983,19 @@ void Game::drawScoreboard() {
         else if (gameMode == MODE_DEATHMATCH) right = "TARGET " + numS(kills) + "/" + numS(killGoal) + "   TIME " + clockS(gameTime - h.runT0);
         if(siegeScores)right="COOKIES "+numS(christmas.siegeCookieKills)+"/"+numS(christmas.cookieGoal())+
             "   SANTA "+numS(christmas.siegeSantaKills)+"/"+numS(christmas.santaGoal())+"   "+clockS(christmas.phaseLeft);
-        R(px + panelW - 22.0f * ui, py + 16.0f * ui, 0.50f * ui, H_ACCENT, right);
+        R(px + panelW - 22.0f * ui, py + 16.0f * ui, hudFit(0.50f * ui, fontSmall.measure(right, 0.50f * ui), panelW - 64.0f * ui - fontSmall.measure("SCOREBOARD", 0.74f * ui)), H_ACCENT, right);
     }
     float hy = py + headH - 34.0f * ui;
     float hs = 0.44f * ui;
     L(cName, hy, hs, H_DIM, "PLAYER");
     if (team) L(cTeam, hy, hs, H_DIM, siegeScores?"ROLE":"TEAM");
-    R(cK, hy, hs, H_DIM, siegeScores?"SIEGE KILLS":"KILLS");
-    R(cD, hy, hs, H_DIM, "DEATHS");
-    R(cHS, hy, hs, H_DIM, juggernautOn()?"HOLD SEC":pvpOn()&&!pvpEvolutionOn()?"ASSISTS":"HS");
-    R(cAcc, hy, hs, H_DIM, "ACC");
-    R(cScore, hy, hs, H_DIM, "SCORE");
-    if (showPing) R(cPing, hy, hs, H_DIM, "PING");
+    auto head = [&](float xr, float prev, const char* t) { R(xr, hy, hudFit(hs, fontSmall.measure(t, hs), xr - prev - 8.0f * ui), H_DIM, t); };   // a header stays in its column
+    head(cK, (team ? cTeam + panelW * 0.07f : cName + panelW * 0.12f), siegeScores?"SIEGE KILLS":"KILLS");
+    head(cD, cK, "DEATHS");
+    head(cHS, cD, juggernautOn()?"HOLD SEC":pvpOn()&&!pvpEvolutionOn()?"ASSISTS":"HS");
+    head(cAcc, cHS, "ACC");
+    head(cScore, cAcc, "SCORE");
+    if (showPing) head(cPing, cScore, "PING");
 
     for (size_t i = 0; i < rows.size(); i++) {
         const Row& r = rows[i];
@@ -1003,7 +1004,7 @@ void Game::drawScoreboard() {
         Vec4 c = r.juggernaut?Vec4(1,.68f,.23f,1):r.local ? Vec4(1.0f, 0.92f, 0.72f, 1) : (team ? pvpTeamColor(r.team) : H_WHITE);
         if (!r.alive) c = withA(c, 0.55f);
         std::string nm = r.name + (r.local ? " (YOU)" : "") + (r.juggernaut?" [JUGGERNAUT]":"") + (r.alive ? "" : "  X");
-        const float nameScale=juggernautOn()?hudFit(s,fontSmall.measure(nm,s),cK-cName-54*ui):s;
+        const float nameScale=hudFit(s,fontSmall.measure(nm,s),juggernautOn()||!team?cK-cName-54*ui:cTeam-cName-8*ui);
         L(cName, y, nameScale, c, nm);
         if (team) L(cTeam, y, s, c, siegeScores?(r.team==1?"SANTA":"COOKIE"):pvpTeamName(r.team,pvpm.mode));
         R(cK, y, s, c, numS(r.kills));
@@ -1026,7 +1027,7 @@ void Game::drawScoreboard() {
             const auto* me=pvpm.find(pvpLocalId());
             if(me)snprintf(b,sizeof(b),"SUPPORT +%d   DAMAGE ASSISTS %d   RECON ASSISTS %d   REVENGE %d   SAVIOR %d",me->teamwork.bonus,me->teamwork.assists,me->teamwork.recon,me->teamwork.revenge,me->teamwork.savior);
         }
-        L(cName, fyy, 0.42f * ui, H_DIM, b);
+        L(cName, fyy, hudFit(0.42f * ui, fontSmall.measure(b, 0.42f * ui), panelW - 44.0f * ui), H_DIM, b);
     }
     for (auto& t : small) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
 }

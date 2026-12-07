@@ -32,12 +32,26 @@ static std::string clockText(float t) {
 
 // ---------------------------------------------------------------------------------------------------- clipping
 // CPU clipping (not scissor): rotated map geometry stays inside its panel and headless tests see the real vertices.
+static float s_clipX = 0, s_clipY = 0, s_clipR = 0;
+void hudClipCircle(float cx, float cy, float radius) { s_clipX = cx; s_clipY = cy; s_clipR = radius; }
 void hudClipPoly(HUD& hud, const HudVertex* in, int count, float x0, float y0, float x1, float y1) {
-    HudVertex a[16], b[16];
+    static const int SIDES = 32;             // the circle as a polygon: 32 extra clip planes
+    HudVertex a[16 + SIDES], b[16 + SIDES];
     int n = std::min(count, 8);
     for (int i = 0; i < n; i++) a[i] = in[i];
-    for (int side = 0; side < 4 && n > 0; side++) {
-        auto dist = [&](const HudVertex& v) { return side == 0 ? v.x - x0 : side == 1 ? x1 - v.x : side == 2 ? v.y - y0 : y1 - v.y; };
+    int planes = 4;
+    if (s_clipR > 0) {                       // only geometry that reaches the rim needs the circle planes
+        const float safe = s_clipR * std::cos(PI / SIDES);
+        for (int i = 0; i < n; i++) {
+            const float dx = in[i].x - s_clipX, dy = in[i].y - s_clipY;
+            if (dx * dx + dy * dy > safe * safe) planes = 4 + SIDES;
+        }
+    }
+    for (int side = 0; side < planes && n > 0; side++) {
+        const float an = 2 * PI * (side - 3.5f) / SIDES, nx = std::cos(an), ny = std::sin(an), apothem = s_clipR * std::cos(PI / SIDES);
+        auto dist = [&](const HudVertex& v) {
+            return side == 0 ? v.x - x0 : side == 1 ? x1 - v.x : side == 2 ? v.y - y0 : side == 3 ? y1 - v.y : apothem - ((v.x - s_clipX) * nx + (v.y - s_clipY) * ny);
+        };
         int m = 0;
         for (int i = 0; i < n; i++) {
             const HudVertex &p = a[i], &q = a[(i + 1) % n];
@@ -276,7 +290,8 @@ void Game::hudDrawEquipment() {
         keys.clear();
         for (const auto& e : slots) keys += (keys.empty() ? "[" : "   [") + keyName(e.key) + (e.fieldUpgrade ? "] FIELD" : &e == &slots[0] ? "] LETHAL" : "] TACTICAL");
     }
-    hud.text(fontSmall, G.r() - fontSmall.measure(keys, 0.32f * u), G.y, 0.32f * u, uitheme::DIM, keys);
+    const float keysScale = hudFit(0.32f * u, fontSmall.measure(keys, 0.32f * u), G.w);
+    hud.text(fontSmall, G.r() - fontSmall.measure(keys, keysScale), G.y, keysScale, uitheme::DIM, keys);
     const float cell = (G.w - (count - 1) * 6 * u) / count, y = G.y + 15 * u, h = G.h - 15 * u;
     for (int i = 0; i < count; i++) {
         const HudEquip& e = slots[i];
@@ -314,9 +329,10 @@ void Game::hudDrawStreaks() {
         hud.arc(cx, cy, 16 * u, 2.5f * u, 0, 2 * PI * (s.ready || s.need <= 0 ? 1.0f : clampf((float)s.have / s.need, 0, 1)), c);
         uiIcon(hud, (UiIcon)s.icon, cx, cy, 20 * u, s.ready ? uitheme::INK : uitheme::DIM);
         const std::string state = s.ready ? (s.next ? "[" + keyName(g_set.key[ACT_STREAK]) + "] READY" : std::string("READY")) : std::to_string(s.have) + " / " + std::to_string(s.need);
-        const float right = R.r() - 42 * u;
-        hud.text(fontSmall, right - fontSmall.measure(s.name, 0.32f * u), y + 5 * u, 0.32f * u, s.ready ? uitheme::INK : uitheme::DIM, s.name);
-        hud.text(fontSmall, right - fontSmall.measure(state, 0.34f * u), y + 20 * u, 0.34f * u, c, state);
+        const float right = R.r() - 42 * u, room = right - R.x - 4 * u;
+        const float ns = hudFit(0.32f * u, fontSmall.measure(s.name, 0.32f * u), room), ss = hudFit(0.34f * u, fontSmall.measure(state, 0.34f * u), room);
+        hud.text(fontSmall, right - fontSmall.measure(s.name, ns), y + 5 * u, ns, s.ready ? uitheme::INK : uitheme::DIM, s.name);
+        hud.text(fontSmall, right - fontSmall.measure(state, ss), y + 20 * u, ss, c, state);
     }
 }
 
@@ -359,7 +375,7 @@ void Game::hudDrawMedals() {
         const float a = clampf(p.t / 0.5f, 0, 1), pop = clampf(1 - (p.maxT - p.t) * 6, 0, 1);
         const float scale = hudFit(0.44f * u * (1 + 0.3f * pop), fontSmall.measure(p.text, 0.44f * u * (1 + 0.3f * pop)), Z.w);
         hud.centered(fontSmall, cx, y, scale, alpha(p.col, a), p.text);
-        y += 17 * u;
+        y += 17 * u * g_hudTextScale;
     }
 }
 
@@ -474,7 +490,7 @@ void Game::drawCompass() {
 }
 
 // ---------------------------------------------------------------------------------------------------- minimap
-// Square, player-up and player-centred by default; NORTH UP (settings) keeps the whole-map framing.
+// Square or round, player-up and player-centred by default; NORTH UP (settings) keeps the whole-map framing.
 void Game::drawMinimap() {
     if (huntOn() || infectionOn() || !hudMinimapOn()) return;   // these modes supply their own tracking cues
     const HudLayout HL = hudLayout((float)width, (float)height);
@@ -482,27 +498,38 @@ void Game::drawMinimap() {
     const bool pvp = pvpHudEnabled(pvpOn(), net.active(), net.coop(), gameMode == MODE_EXTRACTION);
     const bool rotate = hudMinimapRotates();
     const float frameX = mx, frameY = my, frameSize = ms, ui = HL.ui;
-    hud.rect(mx - 3, my - 3, ms + 6, ms + 6, Vec4(0.01f, 0.02f, 0.02f, 0.62f));
-    hud.rect(mx, my, ms, ms, Vec4(0.12f, 0.16f, 0.13f, 0.42f));
+    const bool round = hudMinimapRound();
+    if (round) {
+        const float half = ms * 0.5f;
+        hud.circle(mx + half, my + half, half + 3, Vec4(0.01f, 0.02f, 0.02f, 0.62f));
+        hud.circle(mx + half, my + half, half, Vec4(0.12f, 0.16f, 0.13f, 0.42f));
+    } else {
+        hud.rect(mx - 3, my - 3, ms + 6, ms + 6, Vec4(0.01f, 0.02f, 0.02f, 0.62f));
+        hud.rect(mx, my, ms, ms, Vec4(0.12f, 0.16f, 0.13f, 0.42f));
+    }
     if (pvp && !rotate) { mx += 17 * ui; my += 17 * ui; ms -= 34 * ui; }
 
     // The campaign is almost 400 m long, so Extraction always shows a local window.
     const bool local = gameMode == MODE_EXTRACTION;
     const float full = std::max(bounds.width(), bounds.depth());
-    const float mapSpan = local ? 84.f : rotate ? std::max(20.f, std::min(full, 70.f)) : full;
+    // a round north-up map has to hold the whole diagonal
+    const float whole = round ? std::sqrt(bounds.width() * bounds.width() + bounds.depth() * bounds.depth()) : full;
+    const float mapSpan = local ? 84.f : rotate ? std::max(20.f, std::min(full, 70.f)) : whole;
     const float padX = local || rotate ? 0 : (mapSpan - bounds.width()) / mapSpan * ms * 0.5f;
     const float padZ = local || rotate ? 0 : (mapSpan - bounds.depth()) / mapSpan * ms * 0.5f;
     const float originX = local || rotate ? player.pos.x - mapSpan * .5f : bounds.minX;
     const float originZ = local || rotate ? player.pos.z - mapSpan * .5f : bounds.minZ;
     PvpMapTransform view{mx, my, ms, mapSpan, originX, originZ, padX, padZ};
+    view.round = round;
+    if (round) hudClipCircle(mx + ms * 0.5f, my + ms * 0.5f, ms * 0.5f);
     if (rotate) {
         view.rotate = true;
         view.focusX = player.pos.x; view.focusZ = player.pos.z;
         view.c = std::cos(player.yaw); view.s = std::sin(player.yaw);
     }
     auto M = [&](float wx, float wz) { return view.project(Vec3(wx, 0, wz), false); };
-    auto inside = [&](Vec2 p) { return p.x > mx + 4 && p.x < mx + ms - 4 && p.y > my + 4 && p.y < my + ms - 4; };
-    auto edge = [&](Vec2 p, float margin) { return Vec2(clampf(p.x, mx + margin, mx + ms - margin), clampf(p.y, my + margin, my + ms - margin)); };
+    auto edge = [&](Vec2 p, float margin) { return view.clampInside(p, margin); };
+    auto inside = [&](Vec2 p) { const Vec2 q = edge(p, 4); return std::fabs(q.x - p.x) < .01f && std::fabs(q.y - p.y) < .01f; };
     // world axis-aligned rectangle -> clipped (possibly rotated) quad
     auto area = [&](float x0, float z0, float x1, float z1, const Vec4& c) {
         const Vec2 p[4] = {M(x0, z0), M(x1, z0), M(x1, z1), M(x0, z1)};
@@ -624,7 +651,7 @@ void Game::drawMinimap() {
     if (pvp) localArrow();
 
     const Vec2 north = view.dir(Vec2(0, -1));
-    const float reachN = (frameSize * 0.5f - 9 * ui) / std::max(0.01f, std::max(std::fabs(north.x), std::fabs(north.y)));
+    const float reachN = (frameSize * 0.5f - 9 * ui) / (round ? 1.f : std::max(0.01f, std::max(std::fabs(north.x), std::fabs(north.y))));
     hud.centered(fontSmall, frameX + frameSize * 0.5f + north.x * reachN, frameY + frameSize * 0.5f + north.y * reachN - 7 * ui, .36f * ui, uitheme::AMBER, "N");
     std::string status;
     if (pvp && pvpDroneScanning()) status = evoDogsOn() ? "DOG TRACK" : "DRONE SCAN";
@@ -632,6 +659,14 @@ void Game::drawMinimap() {
     const PvpPlayer* mine = pvpm.active && pvpm.teamMode() ? pvpm.find(pvpLocalId()) : nullptr;
     const bool jammed = mine && pvpm.ms.teamJammed(pvpm, mine->team);
     if (jammed) status = "RADAR JAMMED";
-    if (!status.empty()) hud.text(fontSmall, frameX + 5 * ui, frameY + 3 * ui, .30f * ui, jammed ? uitheme::RED : Vec4(.55f, .92f, 1, 1), status);
-    hud.outline(frameX, frameY, frameSize, frameSize, 2 * ui, alpha(uitheme::AMBER, 0.45f));
+    if (!status.empty()) {
+        const float room = round ? frameSize * 0.62f : frameSize - 10 * ui;
+        const float scale = hudFit(.30f * ui, fontSmall.measure(status, .30f * ui), room);
+        const Vec4 c = jammed ? uitheme::RED : Vec4(.55f, .92f, 1, 1);
+        if (round) hud.centered(fontSmall, frameX + frameSize * 0.5f, frameY + frameSize - 30 * ui, scale, c, status);
+        else hud.text(fontSmall, frameX + 5 * ui, frameY + 3 * ui, scale, c, status);
+    }
+    if (round) hud.ring(frameX + frameSize * 0.5f, frameY + frameSize * 0.5f, frameSize * 0.5f + ui, 2 * ui, alpha(uitheme::AMBER, 0.45f));
+    else hud.outline(frameX, frameY, frameSize, frameSize, 2 * ui, alpha(uitheme::AMBER, 0.45f));
+    hudClipCircle(0, 0, 0);
 }

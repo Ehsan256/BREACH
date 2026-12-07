@@ -80,12 +80,12 @@ void Game::rocketRiotHud() {
     hud.rect(panel.x,panel.y,3*u,panel.h,ink);
     eventIcon(hud,panel.x+23*u,panel.y+22*u,13*u,phase?riotEvents.kind:RIOT_EVENT_NONE,ink);
     const char* title=pvpm.riotWaiting?(knockoutMode?"STADIUM / GET READY":"ROCKET RIOT / GET READY"):kickoff?"STADIUM / KICKOFF":phase?rocketRiotEventName(riotEvents.kind):knockoutMode?"STADIUM / OPEN PLAY":"ROCKET RIOT / OPEN SEASON";
-    hud.text(fontSmall,panel.x+45*u,panel.y+6*u,.37f*u,white,title);
+    hud.text(fontSmall,panel.x+45*u,panel.y+6*u,hudFit(.37f*u,fontSmall.measure(title,.37f*u),panel.w-120*u),white,title);
     float seconds=pvpm.riotWaiting?0:std::max(0.f,(phase==1?riotEvents.beginsAt:phase==2?riotEvents.endsAt:riotEvents.nextAt)-riotEvents.clock);
     char timer[40];std::snprintf(timer,sizeof timer,"%s %02d",phase==1?"IN":phase==2?"LEFT":"NEXT",(int)std::ceil(seconds));
     if(!pvpm.riotWaiting&&!kickoff)hud.text(fontSmall,panel.r()-fontSmall.measure(timer,.27f*u)-10*u,panel.y+10*u,.27f*u,ink,timer);
     const char* hint=pvpm.riotWaiting?(knockoutMode?"WAITING FOR BOTH TEAMS":"WAITING FOR TWO PLAYERS"):kickoff?"EVENT CLOCK PAUSED FOR KICKOFF":phase?eventHint():knockoutMode?"GOAL +5 / ENEMY KILL +1 / WATCH THE NEXT EVENT":"MOST KILLS WINS / WATCH THE NEXT EVENT";
-    hud.text(fontSmall,panel.x+45*u,panel.y+25*u,.25f*u,ink,hint);
+    hud.text(fontSmall,panel.x+45*u,panel.y+25*u,hudFit(.25f*u,fontSmall.measure(hint,.25f*u),panel.w-55*u),ink,hint);
     const float duration=phase==1?std::max(.01f,riotEvents.beginsAt-riotEvents.warningAt):phase==2?std::max(.01f,riotEvents.endsAt-riotEvents.beginsAt):6.f;
     if(phase)hud.rect(panel.x,panel.b()-2*u,panel.w*clampf(seconds/duration,0,1),2*u,ink);
     if(!knockoutMode) {
