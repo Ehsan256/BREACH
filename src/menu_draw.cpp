@@ -59,6 +59,8 @@ void menuArt(HUD& hud,int map,float x,float y,float w,float h,float alpha) {
     hud.rectTex(x,y,w,h,u,v,1-u,1-v,Vec4(1,1,1,alpha));
     hud.setTexture(hud.whiteTex);
 }
+// Map art for the loading card and the post-match vote.
+void drawMapArt(HUD& hud,int map,float x,float y,float w,float h,float alpha) { menuArt(hud,map,x,y,w,h,alpha); }
 // Small objective emblems are drawn natively over the renderer-captured scene.
 // They remain crisp at both card and preview sizes, with no new raster assets.
 void modeObjective(HUD& hud,int row,float x,float y,float size) {
@@ -151,7 +153,9 @@ std::string Game::menuHelp(int id) const {
         case RID_HUDSTREAKS:return "Show your scorestreak progress.";
         case RID_TEXTSIZE:return "Size of in-game HUD text.";
         case RID_COLORBLIND:return "Change team, enemy and objective colours for colour vision differences.";
-        case RID_ARSENAL:return "Inspect your weapons, customize them in Gunsmith and activate a saved loadout. Changes apply at your next deployment or respawn.";
+        case RID_ARSENAL:return "Choose or edit a class. Within a few seconds of spawning, before you fire, use equipment or take damage, it applies at once; otherwise at your next spawn.";
+        case RID_HUNTCLASS:return "Choose a Survivor kit. While human, F1-F6 can change it once during preparation before spending equipment. Return to human to use weapons, equipment or revive; Medics revive faster and carry limited healing.";
+        case RID_SCOREBOARD:return "Scores, kills and pings for this match.";
         case RID_SETTINGS:return "Make the game comfortable to play. Find aiming, key bindings, sound, performance and HUD options in dedicated sections.";
         case RID_QUIT:case RID_QUITDESK:return "Close BREACH and return to the desktop.";
         case RID_HOST:return "Create a discoverable LAN lobby. Choose the mode, battlefield and rules, then start when your friends are ready.";

@@ -294,6 +294,57 @@ int runLoadoutTests(Game&) {
         remove();
     }
 
+    // ---------------------------------------------------------------- change class anytime: grace window and respawn safety
+    {
+        g.pvpStop(); g.net.leave();
+        const HWND window = g.hwnd; g.hwnd = nullptr;
+        const int width = g.width, height = g.height; const bool mute = g.mute;
+        g.width = 1920; g.height = 1080; g.mute = true;
+        g_set.key[ACT_CHANGE_CLASS] = VK_OEM_COMMA; g_set.primary = W_M4; g.startWeapon = W_M4;
+        prog::g_prof = prog::Profile();
+        auto& inv = prog::g_prof.inventory;
+        inv.loadouts[0].build[0].weapon = W_M4; inv.loadouts[1].build[0].weapon = W_M24;
+        inv.active = 0;
+        g.gameMode = MODE_SURVIVAL; g.state = ST_PLAY; g.deadPause = false; g.player.health = 100; g.player.armor = 0;
+        auto spawn = [&] { g.clearGameplayInput(); g.player.health = 100; g.progSpawnApply(); g.classGraceTick(.1f); };
+        spawn();
+        check("a spawn opens the class grace window", g.classGraceOpen());
+        g.classPick(1); g.classChanged();
+        check("a class chosen inside the window applies at once", g.curWeapon == W_M24);
+        g.classGraceTick(5.f); g.classPick(0); g.classChanged();
+        check("after five seconds the change waits for the next spawn", !g.classGraceOpen() && g.curWeapon == W_M24);
+        spawn(); g.player.health = 80; g.classGraceTick(.1f);
+        check("taking damage closes the window", !g.classGraceOpen());
+        spawn(); g.mouseDown[0] = true; g.classGraceTick(.1f);
+        check("firing closes the window", !g.classGraceOpen());
+        spawn(); g.pressed[g_set.key[ACT_GRENADE]] = true; g.classGraceTick(.1f);
+        check("using equipment closes the window", !g.classGraceOpen());
+
+        g.clearGameplayInput();
+        g.state = ST_DEAD; g.player.health = 0;
+        g.armoryOpen();
+        g.classStack.top()->state.dialog = uikit::confirmDialog(1, "DELETE CLASS?", "", "DELETE", true);
+        check("the death screen opens the editor", g.deathLoadoutOpen && g.armoryVisible());
+        g.leaveDeadState(false);
+        check("respawning drops the editor, even mid-dialog", g.state == ST_PLAY && !g.deathLoadoutOpen && !g.armoryVisible() && g.classStack.empty());
+
+        g.state = ST_DEAD; inv.active = 0; g.clearGameplayInput();
+        const auto row = g.classRowControls();
+        check("the death card offers a class row", row.size() > 2);
+        if (row.size() > 2) {
+            g.mu.mx = row[1].rect.x + 4; g.mu.my = row[1].rect.y + 4; g.pressed[VK_LBUTTON] = true;
+            g.classRowInput();
+            check("one click chooses a class without opening the editor", inv.active == row[1].value && g.state == ST_DEAD && !g.deathLoadoutOpen);
+        }
+
+        g.state = ST_PLAY; g.player.health = 100; g.wpnMenuOpen = false; g.upg.open = false; g.clearGameplayInput();
+        g.inputKey(VK_OEM_COMMA, true, false);
+        check("the hotkey opens Change Class over the match", g.state == ST_PAUSE && g.armoryVisible());
+        g.inputKey(VK_OEM_COMMA, true, false);
+        check("the hotkey closes it and resumes", g.state == ST_PLAY && !g.armoryVisible() && g.classStack.empty());
+        g.clearGameplayInput(); g.hwnd = window; g.width = width; g.height = height; g.mute = mute;
+    }
+
     g.pvpStop(); g.net.leave();
     g_set = settings; g_upgLocal = upgrades; prog::g_prof = profile;
     prog::g_profReadOnly = readOnly; prog::g_profDirty = dirty;

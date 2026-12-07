@@ -174,12 +174,8 @@ void padFrame(Game& g, float dt) {
             const int key=padMenuKey(button,deadControls,g_set.key[ACT_GRENADE_TYPE]);
             if(key&&(ch&button))g.inputKey(key,(b&button)!=0,false);
         }
-        if (g.armoryVisible() && !g.armoryUi.renaming && !g.armoryUi.confirm) {
+        if (g.armoryVisible()) {   // sticks orbit the Gunsmith preview; bumpers / X reach the toolkit directly
             armory::uiOrbit(g.armoryUi,lkx*dt*1.6f,-lky*dt*1.6f,(rt-lt)*dt*.7f);
-            if (edge(0x0100)) g.inputKey(VK_PRIOR,true,false);
-            if (edge(0x0200)) g.inputKey(VK_NEXT,true,false);
-            if (edge(0x4000)) g.inputKey('Q',true,false);
-            if (edge(0x8000)) g.inputKey('E',true,false);
         }
     }
     prevBtn = b;

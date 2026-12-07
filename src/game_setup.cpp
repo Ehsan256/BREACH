@@ -1,4 +1,5 @@
 #include "game.h"
+#include "firstrun.h"
 #include "screen_ao.h"
 #include "basic_world.h"
 #include <stdexcept>
@@ -501,7 +502,7 @@ bool Game::initResources() {
     // All peers can introduce a new weapon/skin mid-match. Prepare shared
     // procedural textures and common attachments behind the loading card,
     // rather than blocking the first visible shot or weapon switch.
-    showLoading("PREPARING EQUIPMENT");
+    showLoading("PREPARING EQUIPMENT", .5f);
     { extern void prepareGunMaterials();setGunMaterialQuality(gfxQuality);prepareGunMaterials(); }
     { extern GLuint camoTextureId(int); for(int skin=1;skin<prog::CAMO_COUNT;skin++)camoTextureId(skin); }
     { extern GLuint viewHandGloveTex(); extern GLuint viewHandGloveNormal(); viewHandGloveTex();viewHandGloveNormal(); }
@@ -657,17 +658,15 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
         }
     }
     if (!mute && !demo && shotPath.empty() && !menuShot && !benchActive()) {   // first-run consent box, crash notice, opt-in update check (firstrun.cpp, crash.cpp)
-        extern void firstRunFlow(bool, int, int, int, const char*); extern bool crashPreviousRunCrashed(std::string&); extern int updateCheckRun();
+        extern bool crashPreviousRunCrashed(std::string&); extern int updateCheckRun();
         std::string cs;
-        if (crashPreviousRunCrashed(cs)) {
-            logLine("[crash] previous run crashed: %s", cs.c_str());
-            MessageBoxA(nullptr, "Breach closed unexpectedly last time.\nA report with GPU, driver and the last log lines was saved as breach_crash_prev.log next to the game. Please send it along if you report the problem.", "Breach", MB_OK | MB_ICONINFORMATION | MB_TOPMOST);
-        }
-        firstRunFlow(firstRun, width, height, g_set.quality, (const char*)glGetString(GL_RENDERER));
+        const bool crashed = crashPreviousRunCrashed(cs);
+        if (crashed) logLine("[crash] previous run crashed: %s", cs.c_str());
+        welcomeOpen(firstRunPrepare(firstRun, crashed, width, height, g_set.quality, (const char*)glGetString(GL_RENDERER)));   // drawn over the main menu
         updateCheckRun();   // returns immediately unless breach_update.cfg has enabled=1
     }
     if (!compileShaders()) return false;
-    if (hud.init()) { setupFonts(); showLoading("STARTING UP"); }   // first frame: a loading card instead of a black window while textures load
+    if (hud.init()) { setupFonts(); showLoading("STARTING UP", .15f); }   // first frame: a loading card instead of a black window while textures load
     if (!initResources()) return false;
     if (colTest) { runCollisionTests(); if (shotPath.empty()) running = false; }
 
