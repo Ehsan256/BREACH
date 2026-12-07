@@ -126,7 +126,7 @@ void Game::drawModeHud(const ModeHud& m, const Mat4& vp) {
 
 // Teammates are always named; opponents only while the crosshair is on them (name, no vitals).
 void Game::hudNameplates(const Mat4& vp) {
-    if (!net.active() && !pvpOn()) return;
+    if ((!net.active() && !pvpOn()) || !hudNameplatesOn()) return;
     const float u = hudUi((float)width, (float)height);
     const bool pvpHud = pvpHudEnabled(pvpOn(), net.active(), net.coop(), gameMode == MODE_EXTRACTION);
     const bool ffaHud = pvpOn() ? !pvpm.teamMode() : net.ffa();

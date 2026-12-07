@@ -647,7 +647,7 @@ void Game::drawHudFx(const Mat4& vp) {
     }
 
     // hit marker: X that pops in, red on a kill, doubled + gold on a headshot
-    if (h.hmT > 0.0f) {
+    if (h.hmT > 0.0f && hudHitmarkersOn()) {
         float t01 = clampf(h.hmT / h.hmDur, 0.0f, 1.0f);
         float pop = 1.0f + 0.55f * t01 * t01;
         float a = h.hmKill ? clampf(t01 * 2.2f, 0.0f, 1.0f) : clampf(t01 * 1.6f, 0.0f, 1.0f);
@@ -692,7 +692,7 @@ void Game::drawHudFx(const Mat4& vp) {
     float rowH = 22.0f * ui;
     struct FeedLayout { float x0, y, wK, wW, wHS, wV; };
     std::vector<FeedLayout> lay;
-    const bool feedOn = !wpnMenuOpen;
+    const bool feedOn = !wpnMenuOpen && hudKillFeedOn();
     // a bracketed method name only when there is no icon for it
     auto method = [](const std::string& w) {
         if (w.empty() || w == "RPG" || w == "DSHK" || w == "MELEE") return std::string();

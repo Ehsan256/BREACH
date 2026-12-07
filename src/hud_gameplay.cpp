@@ -301,7 +301,7 @@ void Game::hudDrawEquipment() {
 // ---------------------------------------------------------------------------------------------------- scorestreaks
 void Game::hudDrawStreaks() {
     const std::vector<HudStreak> list = hudStreaks();
-    if (list.empty() || wpnMenuOpen) return;
+    if (list.empty() || wpnMenuOpen || !hudStreakListOn()) return;
     const HudLayout HL = hudLayout((float)width, (float)height);
     const HudRect& R = HL[HE_STREAKS];
     const float u = HL.ui, row = R.h / 3;
@@ -408,6 +408,7 @@ void Game::hudDrawKillcam() {
 
 // ---------------------------------------------------------------------------------------------------- compass
 void Game::drawCompass() {
+    if (!hudCompassOn()) return;
     const HudLayout HL = hudLayout((float)width, (float)height);
     const HudRect& CR = HL[HE_COMPASS];
     const float ui = HL.ui, cx = CR.cx(), y = CR.y, h = CR.h;
@@ -475,7 +476,7 @@ void Game::drawCompass() {
 // ---------------------------------------------------------------------------------------------------- minimap
 // Square, player-up and player-centred by default; NORTH UP (settings) keeps the whole-map framing.
 void Game::drawMinimap() {
-    if (huntOn() || infectionOn()) return;   // these modes supply their own tracking cues
+    if (huntOn() || infectionOn() || !hudMinimapOn()) return;   // these modes supply their own tracking cues
     const HudLayout HL = hudLayout((float)width, (float)height);
     float mx = HL[HE_MINIMAP].x, my = HL[HE_MINIMAP].y, ms = HL[HE_MINIMAP].w;
     const bool pvp = pvpHudEnabled(pvpOn(), net.active(), net.coop(), gameMode == MODE_EXTRACTION);
@@ -613,6 +614,13 @@ void Game::drawMinimap() {
         if (!inside(p)) continue;
         hud.circle(p.x, p.y, 3.5f * ui, alpha(enemyColor, clampf(b.t, 0, 1)));
     }
+    // zombies never shoot, so reveal the last few of a wave or they are tedious to find
+    if (gameMode == MODE_ZOMBIE && aliveEnemies() <= 4)
+        for (const auto& e : enemies) {
+            if (!e.alive || e.coopBotId) continue;
+            const Vec2 p = edge(M(e.pos.x, e.pos.z), 4 * ui);
+            hud.circle(p.x, p.y, 3.5f * ui, enemyColor);
+        }
     if (pvp) localArrow();
 
     const Vec2 north = view.dir(Vec2(0, -1));
