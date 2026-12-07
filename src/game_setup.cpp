@@ -17,6 +17,7 @@
 #include "gfx_perf.h"
 #include "game_shaders.h"
 #include "classic_ak.h"
+#include "pad.h"
 #include "viewhand.h"
 #include "level_rocket_riot.h"
 #include "christmas_models.h"
@@ -94,6 +95,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_KEYDOWN: {
             int vk = (int)wp;
             bool repeat = (lp & 0x40000000) != 0;
+            padNoteKeyboardMouse();
             inputKey(vk, true, repeat);
             if (repeat && (vk == VK_ESCAPE || vk == VK_F11)) return 0;
             if (vk == VK_F11) toggleFullscreen();
@@ -103,6 +105,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             inputKey((int)wp, false, false);
             return 0;
         case WM_LBUTTONDOWN:
+            padNoteKeyboardMouse();
             inputKey(VK_LBUTTON, true, false);
             clicked = true;
             SetCapture(hwnd);
@@ -139,6 +142,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_MOUSEMOVE:   // C10: raw input off = ordinary pointer deltas, re-centred every move
+            { static LPARAM last = 0; if (!mouseCaptured && lp != last) { last = lp; padNoteKeyboardMouse(); } }
             if (!g_set.rawInput && mouseCaptured && GetForegroundWindow() == hwnd) {
                 RECT rc; GetClientRect(hwnd, &rc);
                 POINT c = { (rc.right - rc.left) / 2, (rc.bottom - rc.top) / 2 };
@@ -1058,6 +1062,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--infection-knightmare-test")) {extern int runInfectionKnightmareTests(Game&);return runInfectionKnightmareTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-teleporter-test")) {extern int runInfectionTeleporterTests(Game&);return runInfectionTeleporterTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-teleport-flow-test")) {extern int runInfectionTeleportFlowTests(Game&);return runInfectionTeleportFlowTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--loadout-test")) return runLoadoutTests(*this) ? 1 : 0;
     if (cmdline && strstr(cmdline, "--infection-poison-test")) {extern int runInfectionPoisonTests(Game&);return runInfectionPoisonTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-frame-test")) {extern int runInfectionFrameTests(Game&);return runInfectionFrameTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-grapple-flow-test")) {extern int runInfectionGrappleFlowTests(Game&);return runInfectionGrappleFlowTests(*this)?1:0;}
@@ -1086,6 +1091,10 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         }
         shutdown();
         return 1;
+    }
+    if (cmdline && strstr(cmdline, "--ui-gallery-test")) {   // paints the UI toolkit widgets (ui_test.cpp)
+        extern int runUiGallery(HUD&, const Font&, const Font&, int, int, const std::function<void(const char*)>&);
+        return runUiGallery(hud, fontSmall, fontBig, width, height, [this](const char* path) { saveScreenshot(path); }) ? 1 : 0;
     }
     logLine("MW4 engine running %dx%d", width, height);
     if (serverEnabled()) serverInit(*this);                      // dedicated server: host + deploy right away
@@ -1124,6 +1133,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         { static bool gEnv = getenv("MW4_GRAPH") != nullptr; if (gEnv) { gfxperf::graphOn = true; gEnv = false; } }   // start with the graph visible (screenshots)
         if (pressed[VK_F3]) gfxperf::graphOn = !gfxperf::graphOn;          // frametime graph + per-pass GPU ms (gfx_perf.cpp)
         if (pressed[VK_F4]) netOverlay = !netOverlay;
+        if (pressed[VK_F5] && keys[VK_CONTROL]) hg::reload();
         if (pressed[VK_F5] && keys[VK_CONTROL]) addFeed(locoReloadTuning() ? "MOVEMENT TUNING RELOADED" : "MOVEMENT TUNING NOT LOADED - SEE mw4.log", Vec3(.6f, .9f, 1.f));
         {
             static int perfEnv = -1; if (perfEnv < 0) perfEnv = getenv("MW4_PERF") ? 1 : 0;

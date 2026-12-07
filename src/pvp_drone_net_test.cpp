@@ -12,7 +12,7 @@ int runPvpDroneNetTests(Game&) {
     int passed=0,failed=0;
     auto check=[&](const char* label,bool ok){(ok?passed:failed)++;logLine("[dronenet] %s %s",ok?"PASS":"FAIL",label);};
     const auto profile=prog::g_prof;const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
-    const auto settings=g_set;prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    const auto settings=g_set;prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto host=std::make_unique<Game>(),scout=std::make_unique<Game>(),observer=std::make_unique<Game>();
     Game& h=*host;Game& c=*scout;Game& a=*observer;
     auto cleanup=[&](){for(auto* game:{&h,&c,&a}){game->pvpStop();game->net.leave();}prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;g_set=settings;};

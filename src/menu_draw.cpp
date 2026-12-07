@@ -145,13 +145,13 @@ std::string Game::menuHelp(int id) const {
             gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2?"Choose Saint-Martin 1944 or Wooden Palace for World War 2.":
             "Enter or click to browse the map list. Left and right cycle maps. Your current selection is marked in the browser.";
         case RID_WEAPON:return "Choose your starting weapon. To customize attachments and save a loadout, open Armory from the main menu.";
+        case RID_ALLWEAPONS:return "On: practise with every weapon on the number keys and X menu. Off: carry only your loadout, as in a match.";
         case RID_DIFF:return "Recruit is the gentlest starting point. Regular, Veteran and Elite increase hostile toughness, speed and damage.";
         case RID_HOSTILES:return gameMode==MODE_EXTRACTION?"Campaign threats are part of the operation and cannot be disabled.":"Turn hostile forces off for an empty battlefield. Practice still provides training targets.";
         case RID_ROLE:return "Host creates a LAN match. Join opens the lobby browser.";
         case RID_ADDR:return "Type the host's IP address, or leave it empty to browse nearby lobbies. Use the Connect button when ready.";
         case RID_LANMODE:return gameMode==MODE_EXTRACTION?"Extraction is a cooperative campaign.":"Co-op puts everyone against enemy waves. PvP puts players on opposing sides, using the selected competitive rules.";
         case RID_PVPMODE:return PVP_MODE_DESC[clampInt(pvpSel,0,PVP_COUNT-1)];
-        case RID_PERK:return "Choose a match perk: faster reloads, sprinting, health regeneration, quiet steps or ammunition scavenging.";
         case RID_BOTS:return "Choose AI opponents for the match. The host controls the bot roster, teams and skill. Hunt requires human players.";
         case RID_INFECTION_RESPAWNS:return "How many times each zombie can respawn in a round, from 0 to 20. Only the host can change it.";
         case RID_MATCHSET:return net.active()&&!net.isHost()?"View the host's shared match rules and player roster. Only the host can apply changes.":"Configure match rules, player capacity and bot teams or skill. Apply changes when ready.";
@@ -187,6 +187,7 @@ std::string Game::menuHelp(int id) const {
         case RID_CHCOLOR:return "Choose a crosshair color that stands out against the battlefield.";
         case RID_CHSIZE:return "Adjust crosshair size. The preview reflects your current choice.";
         case RID_DMGNUM:return "Show damage values when you hit an enemy.";
+        case RID_REDUCEMOTION:return "Stop menu pages sliding and fading, and move the focus highlight instantly.";
         case RID_AUTORELOAD:return "Begin reloading automatically when the magazine is empty.";
         case RID_AUTOUPGRADE:return "In wave modes, automatically upgrade the weapon you hold when you have enough points.";
         case RID_SKIN:return gameMode==MODE_EXTRACTION && state!=ST_MENU?"Choose your operator before starting an Extraction operation.":"Choose Ghost, Captain Price, Soap or Farah. Each has a signature weapon; other players see your selected operator.";

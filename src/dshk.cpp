@@ -82,7 +82,7 @@ bool Game::dshkTick(float dt) {
     }
     if(!dshk.on){if(dshk.deployed&&state==ST_PLAY&&pressed['F']&&length(player.pos-dshk.anchor)<1.8f){pressed['F']=false;keys['F']=false;return dshkDeploy();}return false;}
     if(player.health<=0||state!=ST_PLAY||!dshkAvailable()||(gameMode==MODE_EXTRACTION&&(!exReceived||ex.result))){dshkDismount(false);return false;}
-    if(actPressed(ACT_GRENADE)){dshkDismount(true);return true;}
+    if(actPressed(ACT_GRENADE)||actPressed(ACT_FIELD_UPGRADE)){pressed[g_set.key[ACT_FIELD_UPGRADE]]=false;dshkDismount(true);return true;}
     dshkClampLook();aiming=mouseDown[1];adsT=aiming?std::min(1.f,adsT+dt*7):std::max(0.f,adsT-dt*9);scopeFade=0;
     if(weapons[curWeapon].reloading)reloadCancel(weapons[curWeapon]);
     if(mouseDown[0]&&!upg.open&&weapons[curWeapon].cooldown<=.0001f&&dshk.fireCd<=.0001f&&dshk.ammo>0&&!dshk.overheated) {

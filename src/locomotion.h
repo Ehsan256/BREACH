@@ -15,6 +15,8 @@
 #include <cstdint>
 #include <iosfwd>
 #include <string>
+#include <utility>
+#include <vector>
 
 // Appended only: the value is what a snapshot carries.
 enum class Loco : uint8_t { Idle, Walk, Run, Sprint, TacSprint, Slide, Air, Land,
@@ -68,9 +70,15 @@ struct LocoControl {
     float tacCharge = 1, tacRestT = 0;
     float slideAge = 0, slideHold = 0;
     bool slideKeyHeld = false, slideJump = false;
+    float landPenalty = 0, landSlowT = 0;      // speed lost on touchdown, fading over tuning landTime
+    float eyeFrom = 1.70f, eyeGoal = 1.70f, eyeAge = 10;   // timed stance transition
+    int mantleKind = 0;          // MantleKind of the current traversal
+    float mantleTop = 0;         // ledge height of the current traversal
 };
 
 // ---- tuning ----
+// Nested objects of numbers and strings, flattened to ("a/b/c", text). Shared by every tuning file.
+bool tuningReadJson(const std::string& json, std::vector<std::pair<std::string, std::string>>& out, std::string* error = nullptr);
 enum LocoClass { LC_PISTOL = 0, LC_SMG, LC_SHOTGUN, LC_AR, LC_BR, LC_LMG, LC_SNIPER, LC_COUNT };
 struct LocoProfile {
     int cls = LC_AR;
@@ -89,6 +97,9 @@ struct LocoTuning {
     float tacRecharge = 4.f, tacRechargeDelay = .75f, tacMinStart = .15f, tacDoubleTap = .30f, tacSprintOutMul = 1.4f;
     float slideBoost = 1.75f, slideMax = 11.f, slideTime = .90f, slideMaxTime = 2.0f, slideBrake = 2.5f,
           slideDrag = .35f, slideSlope = 10.f, slideCooldown = 1.1f, slideMinSpeed = .90f, slideCancelHold = .25f;
+    float crouchTime = .20f;
+    float landMinSpeed = 5.f, landFullSpeed = 14.f, landMaxPenalty = .55f, landTime = .45f;
+    float mantleHighTime = .95f, vaultMinTime = .30f, vaultMaxTime = .50f;
     // Infected bodies keep their own (classic) controller and mode multipliers.
     float infectedWalk = 5.3f, infectedSprint = 7.9f, infectedAds = 3.2f, infectedCrouch = 2.6f, infectedSlowWalk = 2.9f;
 };
@@ -102,6 +113,10 @@ int locoClassOf(int weapon);
 const LocoProfile& locoProfile(int weapon);
 
 // ---- pure movement rules ----
+enum MantleKind { MK_CLIMB = 0, MK_HIGH, MK_VAULT };
+// Share of the rise (yv) and of the horizontal travel (hv) done at t = 0..1 of a climb.
+void locoMantleCurve(int kind, float t, float& yv, float& hv);
+float locoLandPenalty(float impact, const LocoTuning& t);                      // 0..landMaxPenalty of top speed
 float locoDirScale(float ix, float iz, const LocoTuning& t);                  // strafe / backpedal multiplier
 void locoAirControl(Vec3& vel, const Vec3& wishDir, float wishSpeed, float dt, const LocoTuning& t);   // steer, never gain speed
 float locoSlideSpeed(float speed, float slope, float dt, const LocoTuning& t); // slope: rise per metre, negative downhill

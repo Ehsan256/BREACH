@@ -34,6 +34,7 @@
 #include "armory.h"
 #include "armory_game.h"
 #include "armory_ui.h"
+#include "loadout.h"
 #include "armory_preview.h"
 #include "extraction.h"
 #include "extraction_ammo.h"
@@ -685,6 +686,7 @@ class Game {
     friend struct ArmoryPreviewAccess;
     friend struct ArmoryNetAccess;
     friend int runArmoryGameTests(Game&);
+    friend int runLoadoutTests(Game&);
     friend int runSquadSupportTests(Game&);
     friend int runSentryTests(Game&);
     friend int runArmoryNetTests(Game&);
@@ -1642,7 +1644,27 @@ private:
     void pvpDrawHud();                     // hud_fx.cpp: score / timer / points strip
     void pvpDrawSummary();                 // hud_fx.cpp: end of match card
     // extra PvP modes / streaks / perks (modes.h, modes_glue.cpp)
-    int perk = 0; float modeSyncT = 0; bool modeUseSent = false; size_t modePlayers = 0;
+    // ---- class systems (support_systems.cpp): perks, scorestreaks, lethal / tactical / field upgrade
+    bool openKit() const;                            // no class selected (tests, captures): old gadget pool, nothing to earn
+    int equipmentType(int slot) const;               // 0 lethal, 1 tactical, 2 field upgrade, as usable in this mode
+    unsigned perkMask() const;
+    bool hasPerk(int perk) const;
+    std::vector<int> streakChoices() const;          // the streaks this mode can award from the class, in slot order
+    std::vector<int> streakReady() const;            // what the streak key calls in next, first first
+    int streakAvailable(int owner, int streak) const;
+    bool streakConsume(int owner, int streak);       // host / offline only
+    bool streakProgress(int streak, int& have, int& need) const;
+    void streakActivate();
+    void streakInput(float dt);
+    void equipmentInput();
+    void fieldUpgradeTick(float dt);
+    float fieldCharge() const;                       // 0..1, 1 = ready
+    void supportDrawHud();                           // modes_glue.cpp: the simple perk / scorestreak list
+    int equipAction = ACT_GRENADE;                   // the key that owns the item in hand
+    float streakLockT = 0; int streakHandType = -1;
+    std::map<std::pair<int,int>,float> fieldTimers;  // (owner, GrenadeType) -> seconds recharged
+    std::vector<std::pair<Vec3,float>> trackerPrints; float trackerT = 0;
+    float modeSyncT = 0; bool modeUseSent = false; size_t modePlayers = 0;
     void modesUpdate(float dt, bool authority);
     void modesOnEvent(const ModeEvent& e);
     void modesHostHit(const ModeHit& h);
@@ -2070,18 +2092,11 @@ private:
     // ---- plan 3 grenades / flash / smoke / bloom / queue / lunge state (see weapon_logic.h for the pure rules)
     int   flashGren = GRENADE_START_COUNT, smokeGren = GRENADE_START_COUNT;
     int   grenadeType = 0;            // selected GrenadeType (Y cycles)
-    // Gadget kit: a player carries exactly 3 gadgets (indices into the mode's pool). Y in play only cycles
-    // them; the picker opens on Y from the death screen and is the only place the kit can change.
+    // Runs with no class (tests, captures) carry 3 gadgets as indices into the mode's pool; a class uses equipmentType().
     int   gadgetKit[3] = {0, 1, 2};
-    bool  gadgetPickOpen = false;
-    bool  gadgetDraft[16] = {};
-    bool  gadgetKitEditable() const;
+    bool  gadgetPickOpen = false;     // never set since the death-screen picker was retired; free for the change-class modal
     int   gadgetPoolSize() const;
     int   gadgetPoolSlot(int i) const;
-    void  gadgetPickOpenNow();
-    void  gadgetPickClose(bool commit);
-    bool  gadgetPickUpdate();         // dead-screen input; true = swallow the respawn click this frame
-    void  gadgetPickDraw(float W, float H);
     bool  cooking = false;            // G held: the pin is out
     float cookT = 0;                  // seconds cooked so far
     // ---- throwing knives (throwing_knife.cpp): ACT_THROWKNIFE holds to aim, releases to throw; a direct hit kills outright
@@ -2155,7 +2170,17 @@ public:
     ArmoryPreview armoryPreview;
     int armoryMelee = 0;
     bool deathLoadoutOpen = false;
-    bool deathLoadoutAllowed() const;
+    // loadout.cpp: per-mode policy, the carry rule and the one path that issues a class (applyLoadout)
+    loadout::Carry carry;
+    armory::Loadout liveLoadout;                 // class issued at the last spawn / grace swap
+    loadout::LoadoutPolicy loadoutPolicyNow() const;
+    bool loadoutCarryActive() const;
+    bool loadoutCarries(int weapon) const;
+    std::vector<int> loadoutWeapons() const;
+    int  loadoutKeyWeapon(int key) const;
+    void loadoutGrant(int weapon);
+    void loadoutIssue(const armory::Loadout* selected, bool graceSwap);
+    bool loadoutApply(const armory::Loadout& selected, bool graceSwap);
     bool armoryVisible() const;
     void armoryOpen(int returnPage = 0);
     void armoryBack();
@@ -2165,7 +2190,7 @@ public:
     // profile / progression / cosmetics / spectate / killcam (prog_game.cpp, prog_ui.cpp, camo_gen.cpp)
     prog::Runtime prt;
     void  progInit(bool readOnly = false);     // load profile.dat (readOnly: tests / screenshots never write it), announce level / title to the lobby
-    void  progSpawnApply();                    // deploy / respawn: apply the active class (zombie mode: secondary first)
+    void  progSpawnApply();                    // deploy / respawn: issue the selected class (zombie mode: secondary first)
     void  progKill(bool head, bool pvp, int weapon = -1); // Optional firing identity for delayed damage.
     void  progWaveClear();
     void  progObjective();

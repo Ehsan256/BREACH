@@ -86,7 +86,7 @@ int runInfectionExpansionTests(Game& game){
 
 int runInfectionExpansionNetTests(Game&){
     int passed=0,failed=0;auto check=[&](const char* label,bool ok){(ok?passed:failed)++;logLine("[infection-expansion-net] %s %s",ok?"PASS":"FAIL",label);};
-    const auto settings=g_set;const auto profile=prog::g_prof;const bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    const auto settings=g_set;const auto profile=prog::g_prof;const bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     std::vector<std::unique_ptr<Game>> peers;for(int i=0;i<4;i++)peers.emplace_back(std::make_unique<Game>());auto& h=*peers[0];auto& c=*peers[1];const auto* map=mapDefByKey("foundry");if(!map)return 1;
     for(auto& ptr:peers){auto& g=*ptr;g.mapIndex=map->id;g.gameMode=MODE_PRACTICE;g.buildLevel();g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;g.demo=false;g.clearGameplayInput();}
     constexpr int port=25989;bool bound=h.net.host(port,false,map->id,"INF_HOST");check("UDP host binds",bound);

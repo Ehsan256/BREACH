@@ -7,7 +7,7 @@ int runTrainGameTests(Game&){
     int pass=0,fail=0;
     auto check=[&](const char* name,bool ok){(ok?pass:fail)++;logLine("[train-game] %s %s",ok?"PASS":"FAIL",name);};
     struct Restore {prog::Profile profile=prog::g_prof;Settings settings=g_set;bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;~Restore(){prog::g_prof=profile;g_set=settings;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;}} restore;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto fixture=std::make_unique<Game>();Game& g=*fixture;
     const int map=trainMapId();check("The Train map is registered for real Game integration",map>=0);
     if(map<0)return fail;

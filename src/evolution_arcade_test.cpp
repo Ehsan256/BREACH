@@ -7,7 +7,7 @@ int runEvolutionArcadeTests(Game&){
     int pass=0,fail=0;auto check=[&](const char* label,bool ok){(ok?pass:fail)++;logLine("[evolutionarcade] %s %s",ok?"PASS":"FAIL",label);};
     const auto settings=g_set;const auto profile=prog::g_prof;const bool dirty=prog::g_profDirty,ro=prog::g_profReadOnly;
     auto restore=[&](){g_set=settings;prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=ro;};
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto owned=std::make_unique<Game>();auto& g=*owned;const auto* map=mapDefByKey("foundry");
     if(!map){check("authored test arena available",false);restore();return fail;}
     g.mapIndex=map->id;g.gameMode=MODE_PRACTICE;g.hostilesEnabled=false;g.buildLevel();g.resetGame();g.state=ST_PLAY;

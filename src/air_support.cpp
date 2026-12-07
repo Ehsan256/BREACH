@@ -29,19 +29,6 @@ Vec3 continuedPath(const AirBomb& b,float t) {
 bool finiteAirPoint(const Vec3& p){return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z)&&length2(p)<100000000;}
 constexpr int ALL_BOMBS=(1<<AIR_BOMB_COUNT)-1;
 int countBits(int value){int n=0;for(;value;value>>=1)n+=value&1;return n;}
-int gadgetFocus=0;
-// Native equipment silhouettes keep the picker sharp at every resolution.
-void gadgetThumbnail(HUD& hud,int type,float x,float y,float size,bool selected) {
-    const float u=size/64.f;
-    const Vec4 ink=selected?Vec4(.98f,.70f,.31f,1):Vec4(.79f,.86f,.83f,1);
-    auto r=[&](float a,float b,float w,float h){hud.rect(x+a*u,y+b*u,w*u,h*u,ink);};
-    if(type==GT_FRAG){r(21,22,24,31);r(25,14,16,9);r(36,10,5,18);r(40,8,12,4);for(int i=0;i<3;i++)hud.rect(x+24*u,y+(27+i*8)*u,18*u,2*u,Vec4(.12f,.18f,.15f,1));}
-    else if(type==GT_FLASH||type==GT_SMOKE){r(23,19,19,36);r(26,12,13,7);r(39,11,8,4);hud.rect(x+23*u,y+31*u,19*u,8*u,Vec4(.22f,.36f,.29f,1));if(type==GT_SMOKE){r(12,6,11,5);r(8,12,9,4);r(4,18,8,3);}else{r(8,28,9,3);r(48,28,9,3);r(30,2,3,6);}}
-    else if(type==GT_DRONE){r(25,25,14,14);r(12,29,40,5);r(29,12,5,40);r(5,5,18,5);r(41,5,18,5);r(5,54,18,5);r(41,54,18,5);r(12,8,4,48);r(48,8,4,48);}
-    else if(type==GT_GUNSHIP||type==GT_AIR){r(29,4,7,53);r(8,24,49,9);r(18,47,29,5);r(14,17,5,24);r(46,17,5,24);if(type==GT_AIR){r(4,49,5,10);r(53,49,5,10);}}
-    else if(type==GT_ANTIAIR){r(8,14,45,13);r(5,12,7,17);r(50,11,9,19);r(29,27,8,17);r(22,29,5,8);}
-    else {r(7,17,47,9);r(25,26,10,14);r(29,39,4,18);r(15,52,16,4);r(34,52,16,4);r(40,10,12,8);}
-}
 }
 
 Vec3 airBombPosition(const AirBomb& b,float age){return age>=b.impactAt?b.impact:bombPath(b,age-b.releaseAt);}
@@ -112,115 +99,15 @@ int Game::gadgetPoolSlot(int slot) const {
     if(!pvpOn()&&slot>=3)return slot==3?GT_AIR:slot==4?GT_GUNSHIP:slot==5?GT_ANTIAIR:GT_DSHK;
     return clampInt(slot,0,GT_DSHK);
 }
-// Hunt and Evolution have fixed utility sets; every other mode carries a 3-gadget kit.
-bool Game::gadgetKitEditable() const {return !huntOn()&&!pvpEvolutionOn()&&gameMode!=MODE_EXTRACTION&&gadgetPoolSize()>3;}
-int Game::gadgetSlots() const {return gadgetKitEditable()?3:gadgetPoolSize();}
+// A class carries lethal / tactical / field upgrade (support_systems.cpp). Modes with an assigned utility set
+// expose their whole pool; a run with no class (tests, captures) keeps the stored 3-gadget kit.
+int Game::gadgetSlots() const {return loadoutPolicyNow().splitEquipment&&gadgetPoolSize()>3?3:gadgetPoolSize();}
 int Game::gadgetSlot(int slot) const {
-    if(!gadgetKitEditable())return gadgetPoolSlot(slot);
+    if(!loadoutPolicyNow().splitEquipment||gadgetPoolSize()<=3)return gadgetPoolSlot(slot);
+    if(!openKit())return equipmentType(clampInt(slot,0,2));
     return gadgetPoolSlot(clampInt(gadgetKit[clampInt(slot,0,2)],0,gadgetPoolSize()-1));
 }
 
-void Game::gadgetPickOpenNow(){
-    if(rocketArenaOn()||christmasOn())return;
-    gadgetPickOpen=true;
-    gadgetFocus=0;
-    for(int i=0;i<16;i++)gadgetDraft[i]=false;
-    for(int s=0;s<3;s++)if(gadgetKit[s]>=0&&gadgetKit[s]<16)gadgetDraft[gadgetKit[s]]=true;
-}
-void Game::gadgetPickClose(bool commit){
-    if(commit){
-        int n=0,pick[3];
-        for(int i=0;i<gadgetPoolSize()&&i<16;i++)if(gadgetDraft[i]&&n<3)pick[n++]=i;
-        if(n==3){
-            for(int s=0;s<3;s++)gadgetKit[s]=pick[s];
-            std::array<int,3> saved;
-            for(int s=0;s<3;s++)saved[s]=gadgetPoolSlot(pick[s]);
-            auto& inventory=prog::g_prof.inventory;
-            auto& stored=inventory.active>=0&&inventory.active<(int)inventory.loadouts.size()?
-                inventory.loadouts[inventory.active].gadgets:prog::g_prof.arsenalGadgets;
-            if(stored!=saved){stored=saved;if(!prog::g_profReadOnly&&!prog::g_prof.storageReadOnly)prog::g_profDirty=true;}
-            bool held=false;for(int s=0;s<3;s++)if(gadgetSlot(s)==grenadeType)held=true;
-            if(!held)grenadeType=gadgetSlot(0);
-        }
-    }
-    gadgetPickOpen=false;
-}
-bool Game::gadgetPickUpdate(){
-    if(!gadgetKitEditable()){gadgetPickOpen=false;return false;}
-    if(actPressed(ACT_GRENADE_TYPE)){
-        if(gadgetPickOpen)gadgetPickClose(false);else gadgetPickOpenNow();
-        pressed[g_set.key[ACT_GRENADE_TYPE]]=false;
-        return true;
-    }
-    if(!gadgetPickOpen){
-        POINT pointer;if(hwnd&&GetCursorPos(&pointer)&&ScreenToClient(hwnd,&pointer)){mu.mx=(float)pointer.x;mu.my=(float)pointer.y;}
-        if(clicked&&mu.mx>=width*.5f-150*hud720((float)width,(float)height)&&mu.mx<=width*.5f+150*hud720((float)width,(float)height)&&mu.my>=height*.82f&&mu.my<=height*.89f){gadgetPickOpenNow();return true;}
-        return false;
-    }
-    int n=0;for(int i=0;i<gadgetPoolSize()&&i<16;i++)if(gadgetDraft[i])n++;
-    const int poolCount=gadgetPoolSize();
-    if(pressed[VK_ESCAPE]){pressed[VK_ESCAPE]=false;gadgetPickClose(false);return true;}
-    if(pressed[VK_LEFT])gadgetFocus=(gadgetFocus+poolCount-1)%poolCount;
-    if(pressed[VK_RIGHT])gadgetFocus=(gadgetFocus+1)%poolCount;
-    if(pressed[VK_UP])gadgetFocus=(gadgetFocus+poolCount-2)%poolCount;
-    if(pressed[VK_DOWN])gadgetFocus=(gadgetFocus+2)%poolCount;
-    int toggle=-1;
-    for(int i=0;i<poolCount&&i<10;i++)if(pressed[i==9?'0':'1'+i])toggle=i;
-    if(pressed[VK_SPACE]){toggle=gadgetFocus;pressed[VK_SPACE]=false;}
-    if(toggle>=0){if(gadgetDraft[toggle])gadgetDraft[toggle]=false;else if(n<3)gadgetDraft[toggle]=true;return true;}
-    if(pressed[VK_RETURN]&&n==3){pressed[VK_RETURN]=false;gadgetPickClose(true);return true;}
-    if(clicked){
-        POINT pt;if(hwnd&&GetCursorPos(&pt)&&ScreenToClient(hwnd,&pt)){mu.mx=(float)pt.x;mu.my=(float)pt.y;}
-        const float W=(float)width,H=(float)height,ui=H/1080.f;
-        const int pool=gadgetPoolSize();
-        const float tw=400*ui,th=106*ui,gap=12*ui,x0=W*.5f-(tw*2+gap)*.5f,y0=H*.25f;
-        for(int i=0;i<pool&&i<16;i++){
-            const float x=x0+(i%2)*(tw+gap),y=y0+(i/2)*(th+gap);
-            if(mu.mx>=x&&mu.mx<=x+tw&&mu.my>=y&&mu.my<=y+th){
-                if(gadgetDraft[i])gadgetDraft[i]=false;else if(n<3)gadgetDraft[i]=true;
-                audio.play(SND_UI_HOVER,.35f);
-                return true;
-            }
-        }
-        const int rows=(pool+1)/2;
-        const float bx=W*.5f-130*ui,by=y0+rows*(th+gap)+10*ui,bw=260*ui,bh=54*ui;
-        if(n==3&&mu.mx>=bx&&mu.mx<=bx+bw&&mu.my>=by&&mu.my<=by+bh){gadgetPickClose(true);return true;}
-        return true;   // the modal swallows every other click: no accidental respawn
-    }
-    return true;
-}
-void Game::gadgetPickDraw(float W,float H){
-    const Vec4 C_WHITE(1,1,1,1),C_DIM(.62f,.66f,.66f,1),C_ACCENT(.98f,.78f,.32f,1);
-    if(!gadgetPickOpen){
-        if(gadgetKitEditable()){
-            hud.rect(W*.5f-150*hud720(W,H),H*.82f,300*hud720(W,H),H*.07f,Vec4(.06f,.09f,.08f,.97f));
-            hud.centered(fontSmall,W*.5f,H*.84f,.52f*hud720(W,H),C_ACCENT,"[Y] CHANGE GADGETS");
-        }
-        return;
-    }
-    const float ui=H/1080.f,cx=W*.5f;
-    int n=0;for(int i=0;i<gadgetPoolSize()&&i<16;i++)if(gadgetDraft[i])n++;
-    hud.rect(0,0,W,H,Vec4(0.01f,0.02f,0.02f,0.82f));
-    hud.centered(fontBig,cx,H*.10f,.9f*ui,C_WHITE,"CHOOSE YOUR GADGETS");
-    hud.centered(fontSmall,cx,H*.19f,.5f*ui,C_DIM,"SELECTED "+std::to_string(n)+" / 3   |   EQUIPPED ON YOUR NEXT SPAWN");
-    const int pool=gadgetPoolSize();
-    const float tw=400*ui,th=106*ui,gap=12*ui,x0=cx-(tw*2+gap)*.5f,y0=H*.25f;
-    for(int i=0;i<pool&&i<16;i++){
-        const float x=x0+(i%2)*(tw+gap),y=y0+(i/2)*(th+gap);
-        const bool on=gadgetDraft[i];
-        hud.rect(x,y,tw,th,on?Vec4(.30f,.22f,.06f,.95f):Vec4(.07f,.09f,.09f,.92f));
-        hud.rect(x,y+th-2*ui,tw,2*ui,on?Vec4(.98f,.78f,.32f,1):Vec4(.3f,.34f,.34f,.8f));
-        gadgetThumbnail(hud,gadgetPoolSlot(i),x+18*ui,y+14*ui,76*ui,on);
-        hud.text(fontSmall,x+112*ui,y+27*ui,.57f*ui,on?C_ACCENT:C_WHITE,grenadeName(gadgetPoolSlot(i)));
-        hud.text(fontSmall,x+112*ui,y+61*ui,.40f*ui,C_DIM,(i==9?std::string("0"):std::to_string(i+1))+(on?"  EQUIPPED":"  SELECT"));
-        if(i==gadgetFocus)hud.rect(x,y,3*ui,th,C_WHITE);
-    }
-    const int rows=(pool+1)/2;
-    const float bx=cx-130*ui,by=y0+rows*(th+gap)+10*ui,bw=260*ui,bh=54*ui;
-    hud.rect(bx,by,bw,bh,n==3?Vec4(.18f,.45f,.22f,.95f):Vec4(.12f,.14f,.14f,.9f));
-    hud.centered(fontSmall,cx,by+bh*.5f-6*ui,.6f*ui,n==3?C_WHITE:C_DIM,"SAVE GADGETS");
-    hud.centered(fontSmall,cx,by+bh+22*ui,.42f*ui,C_DIM,padAvailable()?"D-PAD MOVE   A SELECT   X SAVE   B CANCEL":"ARROWS MOVE   SPACE SELECT   ENTER SAVE   Y CANCEL");
-}
 bool Game::airAvailable() const {return !infectionOn()&&!christmasOn()&&!rocketArenaOn()&&!knifeModeOn()&&!huntOn()&&!pvpEvolutionOn()&&!(pvpOn()&&pvpm.over)&&!(gameMode==MODE_EXTRACTION&&ex.result);}
 bool Game::airRay(const Vec3& origin,const Vec3& direction,float limit,float& distance,Vec3& normal) const {
     // GoldSource movement hulls seal the sky and the exterior as solid. Aerial
@@ -243,6 +130,7 @@ bool Game::airReserve(int owner,int life) {
     else if(net.active()){const auto* p=net.findById(owner);if(!p||!p->alive||p->health<=0)return false;}
     else if(player.health<=0||state!=ST_PLAY)return false;
     if(gameMode==MODE_EXTRACTION&&!extractionActive(owner))return false;
+    if(!openKit())return streakConsume(owner,armory::SS_AIR_SUPPORT);   // earned, not issued
     auto it=air.spentLife.find(owner);if(it!=air.spentLife.end()&&it->second>=life)return false;
     air.spentLife[owner]=life;return true;
 }

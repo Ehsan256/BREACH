@@ -20,7 +20,7 @@ int runMoveTests(Game&) {
     const auto settings = g_set;
     const auto profile = prog::g_prof;
     const bool dirty = prog::g_profDirty, readOnly = prog::g_profReadOnly;
-    prog::g_profReadOnly = true; prog::g_prof.activeClass = -1; prog::g_prof.inventory.active = -1;
+    prog::g_profReadOnly = true; prog::g_prof.inventory.active = -1;
     g_set = Settings();
     auto fixture = std::make_unique<Game>();
     Game& g = *fixture;
@@ -293,20 +293,82 @@ int runMoveTests(Game&) {
         floorOnly();
     }
 
-    // ---- mantle heights (unchanged until M5) ----
+    // ---- M5: mantle, high mantle, sprint vault, landing slowdown, timed crouch ----
     {
-        auto climbs = [&](float height) {
+        auto wall = [&](float height, float thick) {
             floorOnly();
-            g.colliders.push_back({{-3, 0, -6}, {3, height, -2}});
+            g.colliders.push_back({{-3, 0, -2 - thick}, {3, height, -2}});
             g.buildCollisionGrid();
-            place(W_M4, -1.55f); hold(ACT_FORWARD); tap(ACT_JUMP); hold(ACT_FORWARD, false); run(.8f);
+        };
+        float duration = 0, stall = 0;
+        int kind = -1;
+        auto climbs = [&](float height) {
+            wall(height, 4);
+            place(W_M4, -1.55f); hold(ACT_FORWARD); tap(ACT_JUMP); hold(ACT_FORWARD, false);
+            duration = g.player.mantleT > 0 ? g.player.mantleDur : 0; kind = duration > 0 ? g.player.motion.mantleKind : -1;
+            stall = 0;
+            float last = g.player.pos.y;
+            for (int i = 0; i < 90; i++) {
+                step();
+                if (g.player.mantleT > 0 && g.player.pos.y > .5f && g.player.pos.y < height - .3f && (g.player.pos.y - last) / dt < .5f) stall += dt;
+                last = g.player.pos.y;
+            }
             const bool up = std::fabs(g.player.pos.y - height) < .05f && g.player.onGround;
             g.clearGameplayInput();
             return up;
         };
-        check("waist-high cover can be mantled", climbs(.8f) && climbs(1.2f));
-        check("tall cover cannot be mantled", !climbs(1.6f));
+        check("waist-high cover can be mantled", climbs(.8f) && kind == MK_CLIMB && climbs(1.2f) && kind == MK_CLIMB && duration < .55f);
+        const bool mid = climbs(1.6f) && kind == MK_HIGH;
+        const bool tall = climbs(2.0f) && kind == MK_HIGH;
+        snprintf(buf, sizeof(buf), "%.2f s, hang %.2f s", duration, stall);
+        check("ledges up to 2.0 m are a longer two-stage mantle", mid && tall && duration > .85f && stall > .02f, buf);
+        check("a 2.3 m wall cannot be mantled", !climbs(2.3f) && duration == 0);
+        wall(1.6f, .2f); place(W_M4, -1.55f); hold(ACT_FORWARD); tap(ACT_JUMP); run(1.f);
+        check("a tall thin wall is not vaulted", g.player.pos.z > -2 && g.player.pos.y < .05f);
+        g.clearGameplayInput();
+
+        wall(1.0f, .25f);
+        place(W_M4, 3.f); hold(ACT_FORWARD); hold(ACT_SPRINT);
+        for (int i = 0; i < 120 && g.player.pos.z > -1.0f; i++) step();
+        tap(ACT_JUMP);
+        const bool vaulting = g.player.mantleT > 0 && g.player.motion.mantleKind == MK_VAULT && g.player.loco.state == Loco::Mantle;
+        const float vaultTime = g.player.mantleDur;
+        float highest = 0;
+        for (int i = 0; i < 90 && g.player.mantleT > 0; i++) { step(); highest = std::max(highest, g.player.pos.y); }
+        step();
+        snprintf(buf, sizeof(buf), "%.2f s, peak %.2f m, exit %.2f m/s at z %.2f", vaultTime, highest, speed(), g.player.pos.z);
+        check("sprinting vaults low cover quickly and keeps running", vaulting && vaultTime <= .5f && highest > 1.0f && speed() > 5.f && g.player.pos.z < -2.25f, buf);
+        g.clearGameplayInput();
         floorOnly();
+    }
+    {
+        const LocoTuning& t = locoTuning();
+        check("landing penalty scales with fall speed", locoLandPenalty(4, t) == 0 && locoLandPenalty(6.5f, t) > 0 && locoLandPenalty(6.5f, t) < .15f &&
+              locoLandPenalty(10, t) > locoLandPenalty(6.5f, t) && near_(locoLandPenalty(30, t), t.landMaxPenalty, .001f));
+        auto afterDrop = [&](float height) {
+            place(W_M4, 40); hold(ACT_FORWARD); run(.6f);
+            g.player.pos.y = height; g.player.onGround = false;
+            for (int i = 0; i < 200 && !g.player.onGround; i++) step();
+            run(.12f);
+            const float v = speed();
+            run(.8f);
+            const float recovered = speed();
+            g.clearGameplayInput();
+            return recovered > 5.f ? v : -1.f;
+        };
+        const float small = afterDrop(.3f), big = afterDrop(3.5f);
+        snprintf(buf, sizeof(buf), "after 0.3 m %.2f, after 3.5 m %.2f", small, big);
+        check("a hard landing slows you down briefly", small > 5.f && big > 0 && big < small - 1.f, buf);
+    }
+    {
+        place(W_M4); run(.1f); dt = 1.f / 240; hold(ACT_CROUCH);
+        float down = 0; while (g.player.eye > 1.121f && down < 1) { step(); down += dt; }
+        hold(ACT_CROUCH, false);
+        float up = 0; while (g.player.eye < 1.699f && up < 1) { step(); up += dt; }
+        dt = 1.f / 60;
+        snprintf(buf, sizeof(buf), "down %.3f s, up %.3f s", down, up);
+        check("crouching and standing take about 0.20 s", down > .15f && down < .23f && up > .15f && up < .23f, buf);
+        g.clearGameplayInput();
     }
 
     // ---- frame-rate independence ----

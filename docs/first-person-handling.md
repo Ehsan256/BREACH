@@ -13,6 +13,10 @@ The original procedural glove mesh now has webbing, shaped knuckles, open wrist 
 
 The handling states cover movement, sprint, ADS, recoil, reload cancellation, bolt actions, weapon holstering, devices and reviving. Existing reload events still determine when ammunition transfers; the hand animation does not grant ammunition.
 
+## Handling graph
+
+`handling_graph.*` selects one first-person state from `LocoState` plus the current actions and reads that state's pose for the weapon class from `assets/tuning/handling/<class>.json` (Ctrl+F5 reloads). Every change of state is inertialized from the previous pose and velocity. Breathing, footstep bob, inertia, look sway, landing kick and recoil are additive layers on top. A gun bash pose is authored; set `gunBash` to 1 in a class file to show it instead of the knife (damage and timing unchanged). `MW4_LEGACY_HANDLING=1` restores the previous composition.
+
 ## Verification
 
 `Breach.exe --hands-test --mute` drives all twenty weapon profiles through the production pose calculation. Checks include fixed limb dimensions, grip and trigger contact, ready-position framing, three viewmodel FOVs, three aspect ratios, movement, continuous recoil, crouching, jumping, landing, hurt poses, attachments, every reload, and ammunition conservation. Dynamic transition sequences run at 30, 60 and 144 FPS for representative rifle, pistol, sniper and machine-gun profiles.

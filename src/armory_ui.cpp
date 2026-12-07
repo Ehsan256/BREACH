@@ -186,16 +186,17 @@ std::vector<UiControl> uiControls(const UiState& u, const prog::Profile& p, cons
                 add({cx,top+144*s,cw,36*s},slot?A_EDIT_SECONDARY:A_EDIT_PRIMARY,slot,"CUSTOMIZE WEAPON");
             }
             const float ew=(full-2*g)/3,ey=top+196*s;
-            add({x,ey,ew,70*s},A_BROWSE_GEAR,0,"TACTICAL",false,true,grenadeName(load.grenade));
+            add({x,ey,ew,70*s},A_BROWSE_GEAR,0,"LETHAL / TACTICAL",false,true,std::string(grenadeName(load.lethal))+" / "+grenadeName(load.tactical));
             add({x+ew+g,ey,ew,70*s},A_BROWSE_MELEE,0,"MELEE",false,true,load.melee?"KATANA":"COMBAT KNIFE");
-            const auto* perk=prog::progPerk(load.perk);
-            add({x+2*(ew+g),ey,ew,70*s},A_PERK,0,"PERK / CLICK TO CHANGE",false,true,perk?perk->name:"NONE");
+            const float pw=(ew-2*g)/3;
+            const char* tiers[]={"PERK 1","PERK 2","PERK 3"};
+            for(int tier=0;tier<PERK_TIERS;tier++)add({x+2*(ew+g)+tier*(pw+g),ey,pw,70*s},A_PERK,tier,tiers[tier],false,true,PERK_NAMES[load.perks[tier]]);
             add({x,ey+86*s,240*s,38*s},A_MANAGE,0,"MANAGE SAVED LOADOUTS");
             add({x+full-280*s,ey+86*s,280*s,38*s},A_ACTIVATE,0,inv.active==u.loadout?"ACTIVE FOR NEXT SPAWN":"USE THIS LOADOUT",inv.active==u.loadout);
         } else {
-            const int actions[]={A_CREATE,A_RENAME,A_DUPLICATE,A_DELETE,A_RESET,A_LEGACY};
-            const char* labels[]={"CREATE LOADOUT","RENAME","DUPLICATE","DELETE LOADOUT","RESET TO DEFAULT","USE LEGACY START WEAPON"};
-            for(int i=0;i<6;i++)add({x,top+i*46*s,280*s,38*s},actions[i],0,labels[i],false,(i!=0&&i!=2)||inv.loadouts.size()<MAX_LOADOUTS);
+            const int actions[]={A_CREATE,A_RENAME,A_DUPLICATE,A_DELETE,A_RESET};
+            const char* labels[]={"CREATE LOADOUT","RENAME","DUPLICATE","DELETE LOADOUT","RESET TO DEFAULT"};
+            for(int i=0;i<5;i++)add({x,top+i*46*s,280*s,38*s},actions[i],0,labels[i],false,(i!=0&&i!=2)||inv.loadouts.size()<MAX_LOADOUTS);
             add({x+304*s,top,280*s,38*s},A_OVERVIEW,0,"BACK TO MY LOADOUT");
             for(int slot=0;slot<10;slot++)add({x+304*s+(slot%5)*108*s,top+120*s+(slot/5)*60*s,100*s,52*s},A_WEAPON_KEY,slot,
                 std::string("KEY ")+(slot<9?char('1'+slot):'0'),p.weaponKeys[slot]==u.weapon,eligible(u.weapon,op),weaponName(p.weaponKeys[slot]));
@@ -263,10 +264,6 @@ std::vector<UiControl> uiControls(const UiState& u, const prog::Profile& p, cons
 }
 } // namespace armory
 
-bool Game::deathLoadoutAllowed() const {
-    return !infectionOn()&&!christmasOn()&&!pvpEvolutionOn()&&!worldWarOn()&&!huntOn()&&!rocketArenaOn()&&!juggernautOn()&&
-        gameMode!=MODE_EXTRACTION&&!(pvpOn()&&pvpm.mode==PVP_KNIVES);
-}
 bool Game::armoryVisible() const { return (state==ST_DEAD&&deathLoadoutOpen) || (state==ST_MENU && mu.page==4) || (state==ST_PAUSE && mu.pausePage==2); }
 
 void Game::armoryOpen(int returnPage) {
@@ -344,7 +341,7 @@ void Game::arsenalFrame(float dt) {
                 u.screen=COLLECTION;u.category=UI_ALL;u.filter=FILTER_ALL;u.search.clear();u.cardPage=0;u.focusAction=A_WEAPON;u.focusValue=u.weapon;break;
             case A_BROWSE_GEAR: case A_BROWSE_MELEE:
                 u.screen=COLLECTION;u.category=action==A_BROWSE_GEAR?UI_TACTICAL:UI_MELEE;
-                u.search.clear();u.cardPage=0;u.equipment=action==A_BROWSE_GEAR?selectedLoadout(u,inv).grenade:-2;break;
+                u.search.clear();u.cardPage=0;u.equipment=action==A_BROWSE_GEAR?selectedLoadout(u,inv).tactical:-2;break;
             case A_SAVE_BUILD: {
                 if(!candidateOwned(u,inv)||!ownsWeapon(inv,u.weapon)||!eligible(u.weapon,g_set.skin))break;
                 auto& load=inv.loadouts[u.loadout];
@@ -360,7 +357,7 @@ void Game::arsenalFrame(float dt) {
             case A_WEAPON_KEY:
                 if(!ownsWeapon(inv,u.weapon)||!restriction(u.weapon,g_set.skin).empty())break;
                 if(assignWeaponKey(p.weaponKeys,value,u.weapon)) {
-                    mutation=true;saved="NUMBER KEY SAVED - APPLIES IMMEDIATELY; OTHER GUNS STAY IN X MENU";
+                    mutation=true;saved="NUMBER KEY SAVED - USED WHEN THE FULL ARSENAL IS OPEN";
                 }
                 break;
             case A_KNIFE: u.equipment=-2; break;
@@ -386,9 +383,7 @@ void Game::arsenalFrame(float dt) {
                     bool allowed=false;
                     for (const auto& e:equipmentDefs()) if (e.id==u.equipment && e.loadoutAllowed) allowed=true;
                     if (!allowed) break;
-                    load.grenade=u.equipment;
-                    if(std::find(load.gadgets.begin(),load.gadgets.end(),u.equipment)==load.gadgets.end())load.gadgets[0]=u.equipment;
-                    normalizeGadgets(load.gadgets);
+                    setEquipment(load,u.equipment);
                 } else {
                     std::string why=restriction(u.weapon,g_set.skin);
                     if (!ownsWeapon(inv,u.weapon)) { showNotice(u,"WEAPON NOT OWNED"); break; }
@@ -421,7 +416,7 @@ void Game::arsenalFrame(float dt) {
             case A_LOADOUT_PAGE: u.loadoutPage=clampInt(u.loadoutPage+value,0,uiPageCount((int)inv.loadouts.size(),l.loadoutColumns)-1); break;
             case A_CREATE: case A_DUPLICATE: {
                 int id=action==A_CREATE?createLoadout(inv):duplicateLoadout(inv,u.loadout);
-                if (id<0) { showNotice(u,"LOADOUT STORAGE FULL (12 SLOTS)"); break; }
+                if (id<0) { showNotice(u,"LOADOUT STORAGE FULL (10 SLOTS)"); break; }
                 u.loadout=id; u.loadoutPage=id/l.loadoutColumns;
                 choose(inv.loadouts[id].build[0].weapon); mutation=true; break;
             }
@@ -447,7 +442,6 @@ void Game::arsenalFrame(float dt) {
                 }
                 activateLoadout(inv,u.loadout); mutation=true; saved="LOADOUT ACTIVE - APPLIES AT NEXT SPAWN"; break;
             }
-            case A_LEGACY: activateLoadout(inv,-1); mutation=true; saved="LEGACY START ACTIVE - SELECT START WEAPON IN MATCH SETUP"; break;
             case A_EDIT_PRIMARY: case A_EDIT_SECONDARY:
                 u.editSlot=action==A_EDIT_PRIMARY?0:1;choose(selectedLoadout(u,inv).build[u.editSlot].weapon);
                 u.screen=GUNSMITH;u.tab=0;u.slot=OPTIC;setCandidate(u);u.focusAction=A_SLOT;u.focusValue=OPTIC;break;
@@ -455,11 +449,12 @@ void Game::arsenalFrame(float dt) {
             case A_ORBIT_RESET: u.yaw=1.15f; u.pitch=-.12f; u.zoom=1; break;
             case A_SAVE_RETRY: save(u,"PROFILE SAVED - CHANGES APPLY AT NEXT SPAWN"); break;
             case A_PERK: {
-                auto& v=inv.loadouts[u.loadout].perk;
-                int next=(v+1)%(prog::progPerkCount()+1);
-                const auto* perk=prog::progPerk(next);
-                if (perk && p.level()<perk->minLevel) { showNotice(u,std::string(perk->name)+" REQUIRES LEVEL "+std::to_string(perk->minLevel)); break; }
-                v=next; mutation=true; break;
+                if(value<0||value>=PERK_TIERS)break;
+                auto& v=inv.loadouts[u.loadout].perks[value];
+                const auto choices=perksInTier(value);
+                auto at=std::find(choices.begin(),choices.end(),v);
+                v=choices.empty()?0:at==choices.end()?choices.front():at+1==choices.end()?0:*(at+1);
+                mutation=true; break;
             }
             default: break;
         }

@@ -31,6 +31,7 @@ struct GunshipState {
     std::map<int,GunshipFlight> flights;
     std::map<int,GunshipLifeUse> usage;
     std::map<int,int> lastRequest,colors;
+    std::map<int,int> streakSpent;   // co-op: kill-earned sorties already used, per owner
     std::set<int> disabled;
     float warningT=0;
 };

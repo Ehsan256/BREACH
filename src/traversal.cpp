@@ -96,6 +96,7 @@ bool Game::updateTraversal(float dt, float iz, bool crouch, bool jumpPressed) {
                 player.mantleT = player.mantleDur = 0.4f;
                 player.mantleFrom = Vec3(player.pos.x, L.top - 0.02f, player.pos.z);
                 player.mantleTo = land;
+                player.motion.mantleKind = MK_CLIMB; player.motion.mantleTop = L.top;
                 T.onLadder = -1; T.mountCd = 0.35f;
                 return false;
             }

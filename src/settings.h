@@ -13,6 +13,8 @@ enum Action {
     ACT_PING,                        // tap contextual marker; hold for an ammunition request
     ACT_COOP_COMMAND,                // hold for companion orders; separate from contextual ping
     ACT_SLIDE,                       // crouch slide from a grounded sprint (C)
+    ACT_FIELD_UPGRADE,               // deploy the field upgrade (M)
+    ACT_STREAK,                      // call in the next ready scorestreak (Z)
     ACT_COUNT
 };
 
@@ -30,9 +32,10 @@ struct Settings {
     float hudScale = 1.0f;          // I6: HUD size (0.7..1.3), anchored to the screen edges
     float hudOpacity = 1.0f;        // I6: HUD opacity (0.3..1)
     int colorblind = 0;             // uitheme::Colorblind: team / enemy palette (ui/ui_theme.h)
+    bool reduceMotion = false;      // accessibility: no page slides / animated focus (ui/ui_core.h)
     float renderScale = 1.0f;       // G14: base internal resolution factor (0.5..1); the dynamic-resolution governor only lowers it from here
     int key[ACT_COUNT] = {'W', 'S', 'A', 'D', ' ', 0x11 /*VK_CONTROL*/, 0x10 /*VK_SHIFT*/, 'R', 'G', 'V', 0x01 /*VK_LBUTTON*/, 0x02 /*VK_RBUTTON*/,
-                        'X', 'I', 'B', 'N', 'H', 'Y', 'J', 'T', 'K', 'L', 0xDC /*VK_OEM_5 backslash*/,0x04 /*VK_MBUTTON*/,'P','C'};
+                        'X', 'I', 'B', 'N', 'H', 'Y', 'J', 'T', 'K', 'L', 0xDC /*VK_OEM_5 backslash*/,0x04 /*VK_MBUTTON*/,'P','C','M','Z'};
     // audio (0..1)
     float master = 1.0f, sfx = 1.0f, music = 1.0f, voice = 1.0f;
     // video
@@ -53,6 +56,7 @@ struct Settings {
     bool autoUpgrade = false;       // wave modes: level the held weapon automatically whenever the points allow (upgrade.cpp)
     bool autoReload = true;         // start a reload automatically when the magazine runs dry
     int primary = -1;               // Legacy start weapon; used when no Armory loadout is active. -1 = default.
+    bool practiceAllWeapons = true; // Practice: keep the whole arsenal instead of only the selected loadout.
     // character
     int infectedClass = 0;          // Preferred form, applied on the next infected spawn.
     int skin = 0;                   // Ghost, Captain Price, Soap, Farah

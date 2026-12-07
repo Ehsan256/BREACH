@@ -7,7 +7,7 @@
 int runEvolutionDogTests(Game&){
     int passed=0,failed=0;auto check=[&](const char* label,bool ok){(ok?passed:failed)++;logLine("[evodogs] %s %s",ok?"PASS":"FAIL",label);};
     const auto settings=g_set;const auto profile=prog::g_prof;const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;auto fixture=std::make_unique<Game>();auto& g=*fixture;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;auto fixture=std::make_unique<Game>();auto& g=*fixture;
     const auto* map=mapDefByKey("foundry");if(!map)return 1;
     g.mapIndex=map->id;g.gameMode=MODE_PRACTICE;g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;g.enemies.clear();g.colliders.clear();g.buildCollisionGrid();
     auto ready=[&](bool dogs=true){
@@ -91,7 +91,7 @@ int runEvolutionDogTests(Game&){
 int runEvolutionDogNetTests(Game&){
     int passed=0,failed=0;auto check=[&](const char* label,bool ok){(ok?passed:failed)++;logLine("[evodogsnet] %s %s",ok?"PASS":"FAIL",label);};
     const auto settings=g_set;const auto profile=prog::g_prof;const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto a=std::make_unique<Game>(),b=std::make_unique<Game>(),c0=std::make_unique<Game>();Game& h=*a;Game& c=*b;Game& o=*c0;
     auto cleanup=[&](){for(auto* g:{&h,&c,&o}){g->pvpStop();g->net.leave();}g_set=settings;prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;};
     const auto* map=mapDefByKey("foundry");if(!map){cleanup();return 1;}

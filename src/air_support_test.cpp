@@ -7,8 +7,7 @@
 
 int runAirSupportTests(Game& g) {
     int pass=0,fail=0;auto ck=[&](const char* name,bool ok){(ok?pass:fail)++;logLine("[airsupport] %s %s",ok?"PASS":"FAIL",name);};
-    auto profile=prog::g_prof;bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
-    prog::g_prof.inventory.active=-1;prog::g_prof.arsenalGadgets={{GT_SMOKE,GT_AIR,GT_FRAG}};
+    auto profile=prog::g_prof;bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;prog::g_prof.arsenalGadgets={{GT_SMOKE,GT_AIR,GT_FRAG}};
     g.pvpStop();g.net.leave();g.mapIndex=worldWarMapId();g.gameMode=MODE_PRACTICE;g.buildLevel();g.resetGame();g.state=ST_PLAY;
     g.colliders.clear();g.buildCollisionGrid();g.hostilesEnabled=false;
     for(int mode=0;mode<PVP_COUNT;mode++) {
@@ -84,7 +83,7 @@ int runAirSupportTests(Game& g) {
 
 int runAirSupportNetTests(Game&) {
     int pass=0,fail=0;auto ck=[&](const char* n,bool ok){(ok?pass:fail)++;logLine("[airnet] %s %s",ok?"PASS":"FAIL",n);};
-    auto profile=prog::g_prof;bool ro=prog::g_profReadOnly,dirty=prog::g_profDirty;prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    auto profile=prog::g_prof;bool ro=prog::g_profReadOnly,dirty=prog::g_profDirty;prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),ally=std::make_unique<Game>();auto& h=*host;auto& c=*client;auto& a=*ally;
     auto cleanup=[&](){for(auto* g:{&h,&c,&a}){g->pvpStop();g->net.leave();}prog::g_prof=profile;prog::g_profReadOnly=ro;prog::g_profDirty=dirty;};
     for(auto* g:{&h,&c,&a}){g->mapIndex=worldWarMapId();g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();g->state=ST_PLAY;g->hostilesEnabled=false;g->colliders.clear();g->buildCollisionGrid();g->clearGameplayInput();}

@@ -7,7 +7,7 @@
 int runPalaceStructureNetTests(Game&) {
     int pass=0,fail=0;auto check=[&](const char* text,bool ok){(ok?pass:fail)++;logLine("[structurenet] %s %s",ok?"PASS":"FAIL",text);};
     const auto profile=prog::g_prof;const auto settings=g_set;const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),late=std::make_unique<Game>();Game& h=*host;Game& c=*client;Game& l=*late;bool joinedLate=false;
     auto cleanup=[&](){for(Game* g:{&h,&c,&l}){g->pvpStop();g->net.leave();}prog::g_prof=profile;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;g_set=settings;};
     for(Game* g:{&h,&c,&l}){g->mapIndex=woodenPalaceMapId();g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();g->state=ST_PLAY;g->hostilesEnabled=false;g->pvpBotCount=0;g->clearGameplayInput();g->net.setPreferredTeam(0);}

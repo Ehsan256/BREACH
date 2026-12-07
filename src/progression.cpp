@@ -19,9 +19,6 @@ namespace prog {
 Profile g_prof;
 bool g_profDirty = false;
 bool g_profReadOnly = true;     // stays true for headless test flows (they never reach progInit); a normal run clears it in Game::progInit
-std::function<void(int)> progPerkSpawnHook;
-static std::vector<std::pair<std::string, int>> s_perks;
-static std::vector<PerkInfo> s_perkInfo;
 
 // ------------------------------------------------------------------ XP
 long xpForLevel(int level) {
@@ -104,16 +101,7 @@ const char* titleName(int i) {
     return i >= 0 && i < TITLE_COUNT ? n[i] : "RECRUIT";
 }
 
-// ------------------------------------------------------------------ perk slot
-void progRegisterPerks(const PerkInfo* list, int n) {
-    s_perks.clear(); s_perkInfo.clear();
-    for (int i = 0; i < n && list; i++) { s_perks.push_back({list[i].name ? list[i].name : "PERK", list[i].minLevel}); }
-    for (auto& p : s_perks) s_perkInfo.push_back({p.first.c_str(), p.second});
-}
-int progPerkCount() { return (int)s_perks.size(); }
-const PerkInfo* progPerk(int id) { return id >= 1 && id <= (int)s_perkInfo.size() ? &s_perkInfo[id - 1] : nullptr; }
-
-// ------------------------------------------------------------------ classes
+// ------------------------------------------------------------------ names
 std::string classSanitizeName(const std::string& s) {
     std::string o;
     for (char ch : s) {
@@ -125,40 +113,6 @@ std::string classSanitizeName(const std::string& s) {
     while (!o.empty() && o[0] == ' ') o.erase(0, 1);
     return o.empty() ? std::string("CLASS") : o;
 }
-static bool gunOk(int w) { return wOk(w) && WEAPONS[w].kind != 1; }
-Class classDefault(int slot) {
-    Class c;
-    c.name = std::string("CLASS ") + (char)('1' + std::max(0, std::min(slot, CLASS_SLOTS - 1)));
-    c.primary = W_M4; c.secondary = W_DEAGLE; c.melee = 0; c.grenade = 0; c.used = false;
-    return c;
-}
-int classValidate(Class& c, const Profile& p) {
-    int fixes = 0;
-    std::string nm = classSanitizeName(c.name);
-    if (nm != c.name) { c.name = nm; fixes++; }
-    if (!gunOk(c.primary)) { c.primary = W_M4; fixes++; }
-    if (!gunOk(c.secondary) || c.secondary == c.primary) { c.secondary = (c.primary == W_DEAGLE) ? W_M4 : W_DEAGLE; if (!gunOk(c.secondary) || c.secondary == c.primary) c.secondary = (c.primary + 1) % std::max(1, MODERN_WEAPON_COUNT); fixes++; }
-    if (c.melee < 0 || c.melee > 1) { c.melee = 0; fixes++; }
-    // The recon drone is a PvP life grant, not a persistent grenade loadout.
-    if (c.grenade < 0 || c.grenade >= GT_DRONE) { c.grenade = GT_FRAG; fixes++; }
-    int w[2] = {c.primary, c.secondary};
-    for (int g = 0; g < 2; g++) {
-        int o = c.optic[g];
-        if (o != -1) {
-            bool ok = o >= 0 && o < OPT_COUNT && (weaponOpticMask(w[g]) & (1 << o)) && attUnlocked(p, w[g], ATT_OPTIC, o);
-            if (!ok) { c.optic[g] = -1; fixes++; }
-        }
-        if (c.supp[g] && !(weaponCanSuppress(w[g]) && attUnlocked(p, w[g], ATT_SUPP, 0))) { c.supp[g] = false; fixes++; }
-        if (c.grip[g] && !(weaponCanGrip(w[g]) && attUnlocked(p, w[g], ATT_GRIP, 0))) { c.grip[g] = false; fixes++; }
-    }
-    if (c.perk != 0) {
-        const PerkInfo* pk = progPerk(c.perk);
-        if (!pk || p.level() < pk->minLevel) { c.perk = 0; fixes++; }
-    }
-    return fixes;
-}
-bool classIsValid(const Class& c, const Profile& p) { Class t = c; return classValidate(t, p) == 0; }
-
 // ------------------------------------------------------------------ calendar + challenges
 static int daysFromCivil(int y, unsigned m, unsigned d) {
     y -= m <= 2;
@@ -293,19 +247,12 @@ std::string serialize(const Profile& p) {
     snprintf(b, sizeof b, "BREACHPROF %d\n", VERSION); o += b;
     o += "roster "+std::to_string(WEAPON_COUNT)+"\n";
     snprintf(b, sizeof b, "xp %ld\nstats %d %d %d %d %d %d %d %ld\n", p.xp, p.kills, p.headshots, p.deaths, p.waves, p.objectives, p.matches, p.wins, p.playSec); o += b;
-    snprintf(b, sizeof b, "cosm %d %d %d %d\n", p.charm, p.emblem, p.title, p.activeClass); o += b;
-    snprintf(b, sizeof b, "gk %d %d %d\n", p.arsenalGadgets[0], p.arsenalGadgets[1], p.arsenalGadgets[2]); o += b;
+    snprintf(b, sizeof b, "cosm %d %d %d\n", p.charm, p.emblem, p.title); o += b;
     o += "wk"; for(int w:p.weaponKeys)o += " "+std::to_string(w); o += "\n";
     snprintf(b, sizeof b, "chal %d %d\n", p.dayStamp, p.weekStamp); o += b;
     snprintf(b, sizeof b, "dprog %d %d %d %d %d %d\n", p.dprog[0], p.dprog[1], p.dprog[2], p.ddone[0], p.ddone[1], p.ddone[2]); o += b;
     snprintf(b, sizeof b, "wprog %d %d %d %d %d %d\n", p.wprog[0], p.wprog[1], p.wprog[2], p.wdone[0], p.wdone[1], p.wdone[2]); o += b;
     for (int i = 0; i < WPN_MAX; i++) if (p.wxp[i] || p.camo[i]) { snprintf(b, sizeof b, "w %d %ld %d\n", i, p.wxp[i], p.camo[i]); o += b; }
-    for (int i = 0; i < CLASS_SLOTS; i++) {
-        const Class& c = p.cls[i];
-        snprintf(b, sizeof b, "cn %d %s\n", i, c.name.c_str()); o += b;
-        snprintf(b, sizeof b, "cl %d %d %d %d %d %d %d %d %d %d %d %d %d\n", i, c.primary, c.secondary, c.melee, c.grenade, c.optic[0], c.supp[0], c.grip[0], c.optic[1], c.supp[1], c.grip[1], c.perk, c.used);
-        o += b;
-    }
     const auto& inv = p.inventory;
     snprintf(b, sizeof b, "armory %zu %d\n", inv.loadouts.size(), inv.active); o += b;
     WeaponBits mask;
@@ -319,7 +266,9 @@ std::string serialize(const Profile& p) {
     for (size_t n = 0; n < inv.loadouts.size(); n++) {
         const auto& l = inv.loadouts[n];
         o += "ln " + std::to_string(n) + " " + l.name + "\n";
-        snprintf(b, sizeof b, "ll %zu %d %d %d\n", n, l.melee, l.grenade, l.perk); o += b;
+        snprintf(b, sizeof b, "ll %zu %d %d %d %d\n", n, l.melee, l.lethal, l.tactical, l.fieldUpgrade); o += b;
+        snprintf(b, sizeof b, "lp %zu %d %d %d\n", n, l.perks[0], l.perks[1], l.perks[2]); o += b;
+        snprintf(b, sizeof b, "ls %zu %d %d %d\n", n, l.streaks[0], l.streaks[1], l.streaks[2]); o += b;
         snprintf(b, sizeof b, "lg %zu %d %d %d\n", n, l.gadgets[0], l.gadgets[1], l.gadgets[2]); o += b;
         for (int g = 0; g < 2; g++) {
             const auto& c = l.build[g];
@@ -347,12 +296,19 @@ bool parse(const std::string& text, Profile& out) {
     std::string key, extra;
     int ver;
     if (!(header >> key >> ver) || key != "BREACHPROF" || ver < 1 || ver > VERSION || (header >> extra)) return false;
+    if (ver == RENUMBERED_VERSION) return false;
     Profile p;
+    std::array<armory::LegacyClass, armory::LEGACY_CLASS_COUNT> legacy;
+    std::array<int, 3> legacyKit{{0, 1, 2}};
+    std::vector<int> legacyHeld;
+    const bool v2 = ver >= LOADOUT_VERSION;
+    const int maxSlots = v2 ? armory::MAX_LOADOUTS : 12;
+    int activeClass = -1, active = -1;
     int fields = 0, names = 0, classes = 0;
     WeaponBits wxSeen;
     bool hasArmory = false, hasOwned = false, hasOwnedExtra=false, hasGadgets = false, hasWeaponKeys = false;
     bool hasRoster=false;int savedRoster=PRE_ARSENAL_WEAPON_COUNT;
-    std::array<int, armory::MAX_LOADOUTS> loadFields{};
+    std::array<int, 12> loadFields{};
     size_t pos = first + 1;
     while (pos < cp) {
         size_t e = text.find('\n', pos);
@@ -367,9 +323,9 @@ bool parse(const std::string& text, Profile& out) {
         }
         else if (key == "xp") { if (!once(1) || !(in >> p.xp)) return false; }
         else if (key == "stats") { if (!once(2) || !(in >> p.kills >> p.headshots >> p.deaths >> p.waves >> p.objectives >> p.matches >> p.wins >> p.playSec)) return false; }
-        else if (key == "cosm") { if (!once(4) || !(in >> p.charm >> p.emblem >> p.title >> p.activeClass)) return false; }
-        else if (ver >= 3 && key == "gk") {
-            if(hasGadgets || !(in >> p.arsenalGadgets[0] >> p.arsenalGadgets[1] >> p.arsenalGadgets[2])) return false;
+        else if (key == "cosm") { if (!once(4) || !(in >> p.charm >> p.emblem >> p.title) || (!v2 && !(in >> activeClass))) return false; }
+        else if (!v2 && ver >= 3 && key == "gk") {
+            if(hasGadgets || !(in >> legacyKit[0] >> legacyKit[1] >> legacyKit[2])) return false;
             hasGadgets=true;
         }
         else if (ver >= 3 && key == "wk") {
@@ -390,10 +346,10 @@ bool parse(const std::string& text, Profile& out) {
             if (!(in >> n) || n < 0 || n >= WEAPON_COUNT || wxSeen.test(n)) return false;
             wxSeen.set(n);
             if (!(in >> p.wxp[n] >> p.camo[n])) return false;
-        } else if (key == "cn" || key == "cl") {
+        } else if (!v2 && (key == "cn" || key == "cl")) {
             int n;
-            if (!(in >> n) || n < 0 || n >= CLASS_SLOTS) return false;
-            Class& c = p.cls[n];
+            if (!(in >> n) || n < 0 || n >= armory::LEGACY_CLASS_COUNT) return false;
+            auto& c = legacy[n];
             if (key == "cn") {
                 if (names & (1 << n)) return false;
                 names |= 1 << n;
@@ -409,9 +365,11 @@ bool parse(const std::string& text, Profile& out) {
             }
         } else if (ver >= 2 && key == "armory") {
             int count;
-            if (hasArmory || !(in >> count >> p.inventory.active) || count < 1 || count > armory::MAX_LOADOUTS) return false;
+            if (hasArmory || !(in >> count >> active) || count < 1 || count > maxSlots) return false;
             hasArmory = true;
+            p.inventory.active = active;
             p.inventory.loadouts.assign(count, armory::Loadout());
+            legacyHeld.assign(count, 0);
             p.inventory.weapons.fill(false);
         } else if (ver >= 2 && hasArmory && key == "owned") {
             unsigned long long mask;
@@ -421,7 +379,8 @@ bool parse(const std::string& text, Profile& out) {
         } else if(ver>=5&&hasArmory&&key=="owned_extra") {
             unsigned long long middle,high,top=0;
             if(hasOwnedExtra||!(in>>middle>>high)||middle>0xffffffffULL||high>0xffffffffULL)return false;
-            if(ver>=17&&(!(in>>top)||top>0xffffffffULL))return false;
+            // Absent in the two-word format; every later build writes it.
+            if(!(in>>top)){in.clear();top=0;}else if(top>0xffffffffULL)return false;
             hasOwnedExtra=true;
             for(int w=32;w<armory::WEAPON_CAP;w++)p.inventory.weapons[w]=((w<64?middle:w<96?high:top)>>(w%32)&1ULL)!=0;
         } else if (ver >= 2 && hasArmory && (key == "oa" || key == "os")) {
@@ -434,13 +393,20 @@ bool parse(const std::string& text, Profile& out) {
             if (!(in >> id)) return false;
             if (key == "oc") { if (!armory::grantCharm(p.inventory, id)) return false; }
             else if (!armory::grantSticker(p.inventory, id)) return false;
-        } else if (ver >= 2 && hasArmory && (key == "ln" || key == "ll" || key == "lc" || (ver >= 3 && key == "lg"))) {
+        } else if (ver >= 2 && hasArmory && (key == "ln" || key == "ll" || key == "lc" || (ver >= 3 && key == "lg") || (v2 && (key == "lp" || key == "ls")))) {
             int n;
             if (!(in >> n) || n < 0 || n >= (int)p.inventory.loadouts.size()) return false;
             auto& l = p.inventory.loadouts[n];
             int flag = key == "ln" ? 1 : 2;
             if (key == "ln") { std::getline(in >> std::ws, l.name); if (l.name.empty()) return false; }
-            else if (key == "ll") { if (!(in >> l.melee >> l.grenade >> l.perk)) return false; }
+            else if (key == "ll") {
+                int oldPerk;
+                if (!(in >> l.melee)) return false;
+                if (v2) { if (!(in >> l.lethal >> l.tactical >> l.fieldUpgrade)) return false; }
+                else if (!(in >> legacyHeld[n] >> oldPerk)) return false; // The old perk slot never held a perk.
+            }
+            else if (key == "lp") { flag=32; if(!(in >> l.perks[0] >> l.perks[1] >> l.perks[2])) return false; }
+            else if (key == "ls") { flag=64; if(!(in >> l.streaks[0] >> l.streaks[1] >> l.streaks[2])) return false; }
             else if (key == "lg") { flag=16; if(!(in >> l.gadgets[0] >> l.gadgets[1] >> l.gadgets[2])) return false; }
             else {
                 int g;
@@ -459,18 +425,45 @@ bool parse(const std::string& text, Profile& out) {
         }
         if (in >> extra) return false;
     }
-    if (fields != 63 || names != 31 || classes != 31) return false;
+    if (fields != 63 || (!v2 && (names != 31 || classes != 31))) return false;
     if(ver>=4&&!hasRoster)return false;
     if(ver>=4&&savedRoster>PRE_ARSENAL_WEAPON_COUNT+5*(ver-3))return false;
     if(ver>=5&&savedRoster>32&&!hasOwnedExtra)return false;
     if (ver >= 2) {
         if (!hasArmory || !hasOwned) return false;
-        if(ver >= 3 && !hasGadgets) return false;
+        if(!v2 && ver >= 3 && !hasGadgets) return false;
         for (size_t n = 0; n < p.inventory.loadouts.size(); n++) {
-            if (loadFields[n] != (ver >= 3 ? 31 : 15)) return false;
-            if(ver == 2) { auto& l=p.inventory.loadouts[n]; l.gadgets={{l.grenade,GT_FRAG,GT_FLASH}};armory::normalizeGadgets(l.gadgets); }
+            if (loadFields[n] != (v2 ? 127 : ver >= 3 ? 31 : 15)) return false;
+            if (v2) continue;
+            auto& l=p.inventory.loadouts[n];
+            if(ver == 2) { l.gadgets={{legacyHeld[n],GT_FRAG,GT_FLASH}};armory::normalizeGadgets(l.gadgets); }
+            armory::equipmentFromKit(l, legacyHeld[n]);
         }
-    } else armory::migrateLegacy(p);
+    } else armory::migrateLegacy(p, legacy, activeClass);
+    if (!v2) {
+        auto& inv = p.inventory;
+        // Only ten custom slots remain: keep the selected kit even if it sat beyond them.
+        if ((int)inv.loadouts.size() > armory::MAX_LOADOUTS) {
+            if (inv.active >= armory::MAX_LOADOUTS && inv.active < (int)inv.loadouts.size()) {
+                inv.loadouts[armory::MAX_LOADOUTS - 1] = inv.loadouts[inv.active];
+                inv.active = armory::MAX_LOADOUTS - 1;
+            }
+            inv.loadouts.resize(armory::MAX_LOADOUTS);
+        }
+        // The old "start weapon" choice had its own gadget kit: give it a real class of its own.
+        if (inv.active < 0 || inv.active >= (int)inv.loadouts.size()) {
+            const int n = armory::createLoadout(inv, "ARSENAL");
+            inv.active = p.startClass = n < 0 ? 0 : n;
+            if (n < 0) p.startClass = -1;
+            else {
+                auto& l = inv.loadouts[n];
+                l.gadgets = legacyKit; armory::normalizeGadgets(l.gadgets);
+                armory::equipmentFromKit(l, l.gadgets[0]);
+                if (!armory::isSidearm(l.build[1].weapon)) l.perks[0] = PERK_OVERKILL;   // keep an old two-primary class intact
+            }
+        }
+        p.arsenalGadgets = legacyKit;
+    }
     for(int w=savedRoster;w<WEAPON_COUNT;w++)p.inventory.weapons[w]=true;
     sanitize(p);
     out = p;
@@ -489,14 +482,11 @@ void sanitize(Profile& p) {
     if (p.charm < -1 || p.charm >= CHARM_COUNT) p.charm = -1;
     if (p.emblem < 0 || p.emblem >= EMBLEM_COUNT) p.emblem = 0;
     if (p.title < 0 || p.title >= TITLE_COUNT) p.title = 0;
-    if (p.activeClass < -1 || p.activeClass >= CLASS_SLOTS) p.activeClass = -1;
     // cosmetics must be unlocked; camos too (a hand edited file cannot grant them)
     if (p.charm >= 0 && !charmUnlocked(p, p.charm)) p.charm = -1;
     if (!emblemUnlocked(p, p.emblem)) p.emblem = 0;
     if (!titleUnlocked(p, p.title)) p.title = 0;
     for (int i = 0; i < WPN_MAX; i++) if (p.camo[i] && !camoUnlocked(p, i, p.camo[i])) p.camo[i] = 0;
-    for (int i = 0; i < CLASS_SLOTS; i++) classValidate(p.cls[i], p);
-    if (p.activeClass >= 0 && !p.cls[p.activeClass].used) p.activeClass = -1;
     armory::sanitize(p);
 }
 static std::string readAll(const std::string& path, bool& ok) {
@@ -521,17 +511,21 @@ static int fileVersion(const std::string& text) {
     }
     return n;
 }
+static bool unsupportedVersion(const std::string& text) {
+    const int v = fileVersion(text);
+    return v > VERSION || v == RENUMBERED_VERSION;
+}
 bool saveTo(const Profile& p, const std::string& path) {
     if (p.storageReadOnly) return false;
     bool exists;
     std::string previous = readAll(path, exists);
     if (!exists && GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES) return false;
-    if (fileVersion(previous) > VERSION) return false;
+    if (unsupportedVersion(previous)) return false;
     Profile old;
     bool previousGood = exists && parse(previous, old);
     if (!previousGood) {
         bool backupExists;
-        if (fileVersion(readAll(path + ".bak", backupExists)) > VERSION) return false;
+        if (unsupportedVersion(readAll(path + ".bak", backupExists))) return false;
     }
     Profile clean = p; sanitize(clean);
     std::string tmp = path + ".tmp", data = serialize(clean);
@@ -546,6 +540,8 @@ bool saveTo(const Profile& p, const std::string& path) {
     if (previousGood) {
         if (fileVersion(previous) == 1 && GetFileAttributesA((path + ".v1.bak").c_str()) == INVALID_FILE_ATTRIBUTES &&
             !CopyFileA(path.c_str(), (path + ".v1.bak").c_str(), TRUE)) { DeleteFileA(tmp.c_str()); return false; }
+        if (fileVersion(previous) < LOADOUT_VERSION && GetFileAttributesA((path + ".pre-loadout.bak").c_str()) == INVALID_FILE_ATTRIBUTES &&
+            !CopyFileA(path.c_str(), (path + ".pre-loadout.bak").c_str(), TRUE)) { DeleteFileA(tmp.c_str()); return false; }
         if (!CopyFileA(path.c_str(), (path + ".bak").c_str(), FALSE)) { DeleteFileA(tmp.c_str()); return false; }
     }
     if (!MoveFileExA(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
@@ -564,21 +560,20 @@ int loadFrom(const std::string& path, Profile& out) {
         return PL_UNSUPPORTED_VERSION;
     };
     if (ok) {
-        if (fileVersion(s) > VERSION) return unsupported();
+        if (unsupportedVersion(s)) return unsupported();
         if (parse(s, tmp)) { out = tmp; return PL_OK; }
         logLine("profile: %s is corrupt, trying the backup", path.c_str());
         CopyFileA(path.c_str(), (path + ".corrupt").c_str(), FALSE);
         std::string b = readAll(path + ".bak", ok);
-        if (ok && fileVersion(b) > VERSION) return unsupported();
+        if (ok && unsupportedVersion(b)) return unsupported();
         if (ok && parse(b, tmp)) { out = tmp; return PL_RECOVERED_BAK; }
         out = Profile(); sanitize(out);
         return PL_CORRUPT_DEFAULTS;
     }
     std::string b = readAll(path + ".bak", ok);
-    if (ok && fileVersion(b) > VERSION) return unsupported();
+    if (ok && unsupportedVersion(b)) return unsupported();
     if (ok && parse(b, tmp)) { out = tmp; return PL_RECOVERED_BAK; }
     out = Profile();
-    for (int i = 0; i < CLASS_SLOTS; i++) out.cls[i] = classDefault(i);
     sanitize(out);
     return PL_MISSING;
 }

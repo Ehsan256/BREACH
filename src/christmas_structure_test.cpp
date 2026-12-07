@@ -15,7 +15,7 @@ int runChristmasStructureTests(Game&){
     struct Restore {decltype(g_set) settings;decltype(prog::g_prof) profile;bool readOnly,dirty;
         ~Restore(){g_set=settings;prog::g_prof=profile;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;}
     } restore{savedSettings,savedProfile,savedReadOnly,savedDirty};
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;rnd01Seed(41);
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;rnd01Seed(41);
     auto instance=std::make_unique<Game>();Game& g=*instance;
     g.mute=true;g.mapIndex=christmasMapId();g.gameMode=MODE_PRACTICE;g.buildLevel();g.resetGame();
     g.state=ST_PLAY;g.hostilesEnabled=false;g.pvpBotCount=1;g.clearGameplayInput();g.pvpStart(PVP_CHRISTMAS);

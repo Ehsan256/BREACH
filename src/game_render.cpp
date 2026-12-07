@@ -1161,15 +1161,15 @@ void Game::drawHUD(const Mat4& vp) {
                 hud.centered(fontSmall,x+cell*.5f,SL.y+5*ui,sc,selected?C_WHITE:C_DIM,label);
             }
         } else if(pvpEvolutionOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"EVOLUTION / ASSIGNED WEAPON");
-        if(juggernautOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"X / ALL "+num(WEAPON_COUNT)+" WEAPONS  -  SCROLL TO SELECT");
+        if(juggernautOn()&&!loadoutCarryActive())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"X / ALL "+num(WEAPON_COUNT)+" WEAPONS  -  SCROLL TO SELECT");
         if(rocketArenaOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"RPG-7 ONLY / UNLIMITED RESERVE");
-        for (int row=0;!christmasOn()&&!huntOn()&&!pvpEvolutionOn()&&!juggernautOn()&&!rocketArenaOn()&&row<weaponRows();row++) {
+        for (int row=0;!christmasOn()&&!huntOn()&&!pvpEvolutionOn()&&(!juggernautOn()||loadoutCarryActive())&&!rocketArenaOn()&&row<weaponRows();row++) {
             int i=weaponSlot(row);
             float x = SL.x + row * cw;
             bool cur = i == curWeapon;
             hud.rect(x + 1 * ui, SL.y, cw - 2 * ui, SL.h, cur ? Vec4(0.95f, 0.62f, 0.24f, 0.30f + 0.30f * fl) : C_PANEL);
             if (cur) hud.rect(x + 1 * ui, SL.b() - 2 * ui, cw - 2 * ui, 2 * ui, Vec4(0.98f, 0.74f, 0.30f, 1));
-            std::string d=worldWarOn()?std::to_string(row+1):row<10?std::string(1,row<9?char('1'+row):'0'):isSignatureWeapon(i)?keyName(g_set.key[ACT_SIGNATURE]):"X";
+            std::string d=loadoutCarryActive()?std::to_string(i==carry.primary?1:i==carry.secondary?2:i==carry.melee?3:4+int(std::find(carry.extra.begin(),carry.extra.end(),i)-carry.extra.begin())):worldWarOn()?std::to_string(row+1):row<10?std::string(1,row<9?char('1'+row):'0'):isSignatureWeapon(i)?keyName(g_set.key[ACT_SIGNATURE]):"X";
             TC_(fontSmall, x + cw * 0.5f, SL.y + 4 * ui, 0.50f, cur ? Vec4(1.0f, 0.95f, 0.70f, 1) : C_DIM, d);
         }
 
@@ -1224,7 +1224,9 @@ void Game::drawHUD(const Mat4& vp) {
         std::vector<int> visibleGadgets;
         for(int slot=0;slot<gadgetSlots();slot++){const int type=gadgetSlot(slot);if(!huntOn()||(!hunt.hunter(pvpLocalId())&&grenadeCount(type)>0))visibleGadgets.push_back(type);}
         const int gadgetCount=(int)visibleGadgets.size();
-        if(gadgetCount>0)T(fontSmall, G.x, G.y, 0.36f, C_DIM, std::string(huntOn()?"UTILITY":"GADGETS")+"   [" + keyName(g_set.key[ACT_GRENADE]) + "] USE   [" + keyName(g_set.key[ACT_GRENADE_TYPE]) + "] SWITCH");
+        const bool split=!openKit()&&loadoutPolicyNow().splitEquipment&&gadgetPoolSize()>3;
+        if(split)T(fontSmall,G.x,G.y,0.36f,C_DIM,"["+keyName(g_set.key[ACT_GRENADE])+"] LETHAL   ["+keyName(g_set.key[ACT_GRENADE_TYPE])+"] TACTICAL   ["+keyName(g_set.key[ACT_FIELD_UPGRADE])+"] FIELD "+(fieldCharge()>=1?std::string("READY"):std::to_string((int)(fieldCharge()*100))+"%"));
+        else if(gadgetCount>0)T(fontSmall, G.x, G.y, 0.36f, C_DIM, std::string(huntOn()?"UTILITY":"GADGETS")+"   [" + keyName(g_set.key[ACT_GRENADE]) + "] USE   [" + keyName(g_set.key[ACT_GRENADE_TYPE]) + "] SWITCH");
         else if(huntOn()&&!hunt.hunter(pvpLocalId()))T(fontSmall,G.x+8*ui,G.y+18*ui,.34f,C_DIM,"UTILITY DEPLETED");
         float gcw = (G.w - (gadgetCount-1) * 6 * ui) / std::max(1,gadgetCount), cy0 = G.y + 15 * ui, ch = G.h - 15 * ui;
         for (int slot = 0; slot < gadgetCount; slot++) {
@@ -1392,11 +1394,10 @@ void Game::drawHUD(const Mat4& vp) {
     }
 
     if (state == ST_DEAD) {
-        gadgetPickDraw(W,H);
         if(!gadgetPickOpen&&!(pvpOn()&&pvpm.over)) {
             const auto* kit=armory::activeLoadout(prog::g_prof.inventory);
-            std::string line=deathLoadoutAllowed()?"L  EDIT LOADOUT  /  ":"MODE ASSIGNED WEAPONS  /  ";
-            line+=kit&&deathLoadoutAllowed()?kit->name+" : "+armory::weaponName(kit->build[0].weapon)+" + "+armory::weaponName(kit->build[1].weapon):"KEEP CURRENT KIT";
+            std::string line=loadoutPolicyNow().weaponsEditable()?"L  EDIT LOADOUT  /  ":"MODE ASSIGNED WEAPONS  /  ";
+            line+=kit&&loadoutPolicyNow().weaponsEditable()?kit->name+" : "+armory::weaponName(kit->build[0].weapon)+" + "+armory::weaponName(kit->build[1].weapon):"KEEP CURRENT KIT";
             hud.rect(W*.12f,H-62*ui,W*.76f,36*ui,{.02f,.035f,.04f,.94f});
             float ts=hudFit(.42f*ui,fontSmall.measure(line,.42f*ui),W*.72f);
             hud.centered(fontSmall,cx,H-53*ui,ts,C_WHITE,line);

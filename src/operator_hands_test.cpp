@@ -115,14 +115,14 @@ int runOperatorHandsTests(Game&) {
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[operatorhandstest] %s %s",ok?"PASS":"FAIL",name);};
     const Settings settings=g_set;const UpgLevels upgrades=g_upgLocal;
     const auto savedProfile=prog::g_prof;const bool profileReadOnly=prog::g_profReadOnly,profileDirty=prog::g_profDirty;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     g_upgLocal=UpgLevels();g_set.autoReload=false;g_set.adsToggle=false;
     g_set.vmPreset=0;g_set.vmOffX=g_set.vmOffY=g_set.vmOffZ=0;g_set.vmFov=62;
     auto fixture=std::make_unique<Game>();Game& g=*fixture;
     g.mute=true;g.state=ST_PLAY;g.gameMode=MODE_PRACTICE;g.waveScaling=false;
     // Juggernaut explicitly permits the complete roster, including WWII,
     // signature and Evolution guns, while preserving finite ammunition.
-    g.pvpm.active=true;g.pvpm.mode=PVP_JUGGERNAUT;g.perk=PERK_NONE;
+    g.pvpm.active=true;g.pvpm.mode=PVP_JUGGERNAUT;g.liveLoadout.perks={};
     g.width=1600;g.height=900;g.colliders.clear();g.ramps.clear();g.buildCollisionGrid();
     auto setup=[&](int weapon) {
         g.curWeapon=weapon;g.weapons[weapon]=WeaponState();auto& w=g.weapons[weapon];

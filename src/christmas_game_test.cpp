@@ -12,7 +12,7 @@
 int runChristmasGameTests(Game&){
     const auto settings=g_set;const auto profile=prog::g_prof;const bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;
     struct Restore {decltype(g_set) settings;decltype(prog::g_prof) profile;bool readOnly,dirty;~Restore(){g_set=settings;prog::g_prof=profile;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;}} restore{settings,profile,readOnly,dirty};
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto instance=std::make_unique<Game>();auto& g=*instance;g.mute=true;
     int pass=0,fail=0;auto check=[&](const char* name,bool ok){(ok?pass:fail)++;logLine("[christmasgame] %s %s",ok?"PASS":"FAIL",name);};
     int vertices=0,triangles=0;const bool modelValid=christmasValidateModels(vertices,triangles);

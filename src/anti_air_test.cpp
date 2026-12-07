@@ -11,7 +11,7 @@ int runAntiAirTests(Game& g) {
     int pass=0,fail=0;
     auto ck=[&](const char* name,bool ok){(ok?pass:fail)++;logLine("[antiair] %s %s",ok?"PASS":"FAIL",name);};
     const auto profile=prog::g_prof;const bool ro=prog::g_profReadOnly,dirty=prog::g_profDirty;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     prog::g_prof.arsenalGadgets={{GT_ANTIAIR,GT_FRAG,GT_SMOKE}};
     g.pvpStop();g.net.leave();g.mapIndex=worldWarMapId();g.gameMode=MODE_PRACTICE;g.buildLevel();
     auto floor=[&](){g.ballisticWorld.clear();g.colliders.clear();g.colliders.push_back({{-500,-2,-500},{500,0,500}});g.buildCollisionGrid();};

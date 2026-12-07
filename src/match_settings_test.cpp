@@ -34,7 +34,7 @@ int runMatchSettingsTests(Game&) {
     }
     // ---- live match on a synthetic arena (same fixture style as the offline bot experience test)
     const auto profile = prog::g_prof; const bool dirty = prog::g_profDirty, readOnly = prog::g_profReadOnly;
-    prog::g_profReadOnly = true; prog::g_prof.activeClass = -1;
+    prog::g_profReadOnly = true; prog::g_prof.inventory.active = -1;
     const PvpRules* original = pvpRulesForMap(0); PvpRules savedRules; if (original) savedRules = *original;
     PvpRules rules; rules.sndFreeze = .1f; rules.sndInter = 1;
     for (int i = 0; i < 8; i++) {
