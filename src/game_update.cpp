@@ -214,8 +214,10 @@ void Game::deploy() {
     }
     pvpStop();                 // Retire the previous match before resetting and applying this deployment's loadout.
     applyDifficulty();
-    showLoading(mapDisplayName((int)mapIndex));   // menu.cpp: draw one frame (tip card) before the heavy level build
+    const int loadingPvp = gameMode == MODE_DEATHMATCH && pvpRulesForMap(mapIndex) ? pvpSel : -1;
+    showLoading(mapDisplayName((int)mapIndex), .1f, loadingPvp);   // menu.cpp: loading card; progress marks real stages
     buildLevel();
+    showLoading(mapDisplayName((int)mapIndex), .7f, loadingPvp);
     resetGame();
     spawnShield = 5.0f;                                // 5 s spawn immunity at the start of every run
     flashOn = getenv("MW4_FLASH") != nullptr;          // flashlight starts off (MW4_FLASH=1: on, for screenshots)
@@ -232,12 +234,13 @@ void Game::deploy() {
         player.pos = playerSpawn;
     }
     if (operatorCanUseWeapon(startWeapon, g_set.skin)||(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_JUGGERNAUT&&startWeapon>=0&&startWeapon<WEAPON_COUNT)) curWeapon = startWeapon;
+    std::fill(std::begin(prt.xpEvent), std::end(prt.xpEvent), 0); prt.xpBonus = 0;   // post-match XP breakdown
     progSpawnApply();        // active Armory loadout: primary / secondary, attachments, grenade (prog_game.cpp)
     state = ST_PLAY;
     const bool offlinePvp = !net.active() && gameMode == MODE_DEATHMATCH && pvpRulesForMap(mapIndex);
     const bool lanPvpHost = net.active() && !net.coop() && net.isHost();
     if (gameMode != MODE_EXTRACTION && (offlinePvp || lanPvpHost) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
-    if(pvpOn()&&!christmasOn()&&(!net.active()||net.isHost())&&!demo)startPvpBots();
+    if(pvpOn()&&!christmasOn()&&(!net.active()||net.isHost())&&!demo){showLoading(mapDisplayName((int)mapIndex), .9f, loadingPvp);startPvpBots();}
     if (gameMode == MODE_EXTRACTION) { extractionStart(); }
     else if (gameMode == MODE_PRACTICE || !hostilesEnabled) {
         wave = 0;
@@ -421,6 +424,7 @@ void Game::update(float dt) {
         return;
     }
     if(pvpOn()&&pvpm.over) {
+        classEditorDrop();
         if(net.active()){netPushLocal();net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;}netHandleEvents();}
         pvpUpdate(dt);pvpPostInput();updateFX(dt);hudFxUpdate(dt);
         return;
@@ -451,6 +455,7 @@ void Game::update(float dt) {
         }
         player.landDip = lerpf(player.landDip, 0.0f, dt * 2.0f);
         updateLocoState(dt);
+        classRowInput();   // class cards on the death / deploy card (class_flow.cpp)
         if(!deathLoadoutOpen&&!deadPause) { if(huntOn())huntSpectate(dt);else if(gameMode==MODE_EXTRACTION)extractionLifeCamera(dt);else if(!infectionOn())progDeadUpdate(dt); }      // killcam / spectate / free cam camera (prog_game.cpp)
         updateFX(dt);
         if (net.active()) {   // keep syncing while dead: otherwise a dead host freezes every client's world
@@ -466,15 +471,9 @@ void Game::update(float dt) {
         if(gameMode==MODE_EXTRACTION) extractionUpdate(dt);
         updateEnemies(dt);
         updateTimers(dt);
-        if(state!=ST_DEAD) { deathLoadoutOpen=false;armoryFocusLost();return; }
+        if(state!=ST_DEAD) { classEditorDrop();return; }
         if(deadPause) { updatePause(dt); return; }
-        bool loadoutClick=false;
-        POINT cursor;
-        if(!deathLoadoutOpen&&pressed[VK_LBUTTON]&&hwnd&&GetCursorPos(&cursor)&&ScreenToClient(hwnd,&cursor)) {
-            const float ui=hudLayout(float(width),float(height)).ui;
-            loadoutClick=cursor.x>=width*.12f&&cursor.x<width*.88f&&cursor.y>=height-62*ui&&cursor.y<height-26*ui;
-        }
-        if(!deathLoadoutOpen&&(pressed['L']||loadoutClick)&&loadoutPolicyNow().weaponsEditable()&&!(pvpOn()&&pvpm.over)) {
+        if(!deathLoadoutOpen&&pressed['L']&&loadoutPolicyNow().anyEditable()&&!(pvpOn()&&pvpm.over)) {
             armoryOpen();return;
         }
         if(deathLoadoutOpen) { arsenalFrame(dt); return; }
@@ -486,7 +485,7 @@ void Game::update(float dt) {
     }
 
     // playing
-    if(deathLoadoutOpen) { deathLoadoutOpen=false;armoryFocusLost();armoryUi.initialized=false; }
+    classEditorDrop();
     if (demo && !demoStatic) {
         keys[g_set.key[ACT_FORWARD]] = true;
         if (vm.dbgFlags & 2) keys[g_set.key[ACT_SPRINT]] = true;
@@ -2874,9 +2873,12 @@ void Game::enterDeadState() {
     state=ST_DEAD;
     captureMouse(false);
     if(deadPause)clearGameplayInput();
+    // Killed while Change Class was open over a live match: the same editor carries on as the death editor.
+    if(deadPause&&mu.pausePage==2){deathLoadoutOpen=true;armoryUi.resumeOnClose=false;}
 }
 
 void Game::leaveDeadState(bool grabMouse) {
+    classEditorDrop();
     state=deadPause?ST_PAUSE:ST_PLAY;
     deadPause=false;
     captureMouse(grabMouse&&state==ST_PLAY);
@@ -3267,7 +3269,10 @@ void Game::updateTimers(float dt) {
     // Mode-independent gameplay clock. Extraction skips updateSpecials, so a
     // spawn timer owned there never expired. Solo pause intentionally freezes it.
     if(state==ST_PLAY || (state==ST_PAUSE&&net.active()))
+    {
         spawnShield=std::max(0.f,spawnShield-dt);
+        classGraceTick(dt);
+    }
     pvpUpdate(dt);                         // PvP match tick (pvp.cpp), returns at once when no match runs
     waveSupportUpdate(dt);
     coopTacticsUpdate(dt);

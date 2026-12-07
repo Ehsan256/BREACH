@@ -6,7 +6,10 @@
 #define BREACH_VERSION_STR "1.0.0"
 
 int  firewallRuleState();   // 0 present, 1 missing, -1 unknown
-void firstRunFlow(bool firstRun, int width, int height, int quality, const char* gpu);   // one consent box; never silent, asks once
+// First-run / crash notice, shown in game (class_flow.cpp). Nothing elevated runs unless the player chooses it.
+struct FirstRunNotice { bool show = false, firstRun = false, askFirewall = false; std::string title, body, script; };
+FirstRunNotice firstRunPrepare(bool firstRun, bool crashed, int width, int height, int quality, const char* gpu);
+void firstRunFinish(const FirstRunNotice& notice, bool allowFirewall);   // remembers the answer: asked once
 
 struct UpdateCfg { bool enabled = false; std::string url = "https://example.invalid/breach/version.json"; };   // OFF by default
 UpdateCfg updateCfgLoad();

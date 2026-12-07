@@ -35,6 +35,7 @@ void Game::progSpawnApply() {
     const auto* selected = armory::activeLoadout(g_prof.inventory);
     if (selected) applyLoadout(*this, *selected, ApplyWhen::Spawn);
     else loadoutIssue(nullptr, false); // No class: the start weapon with the open arsenal.
+    classGraceStart();
 }
 
 // ---------------------------------------------------------------------------------------------------- XP
@@ -46,6 +47,7 @@ static void levelToast(Game& g, const AwardResult& r) {
     }
     if (r.challengesDone > 0) g.addFeed("CHALLENGE COMPLETE", kToastCol);
 }
+static void count(Game& g, int ev, const AwardResult& r) { g.prt.xpEvent[ev] += r.xp; g.prt.xpBonus += r.bonusXp; }
 static std::string nameOfPlayer(Game& g, int id) {
     for (auto& p : g.net.players()) if (p.id == id) return p.name;
     return "PLAYER";
@@ -56,6 +58,8 @@ void Game::progKill(bool head, bool pvp, int weapon) {
     AwardResult a = award(g_prof, pvp ? XPE_PVP_KILL : XPE_KILL, w, wave, todayDay());
     AwardResult b;
     if (head) b = award(g_prof, XPE_HEADSHOT, w, wave, todayDay());
+    ProgGameAccess::count(*this, pvp ? XPE_PVP_KILL : XPE_KILL, a);
+    if (head) ProgGameAccess::count(*this, XPE_HEADSHOT, b);
     g_profDirty = true;
     if (pvp) {                     // PvE kills already pop their score (hudFxKillScore)
         hudFxXp(a.xp, "KILL");
@@ -71,6 +75,7 @@ void Game::progWaveClear() {
 }
 void Game::progObjective() {
     AwardResult a = award(g_prof, XPE_OBJECTIVE, curWeapon, wave, todayDay());
+    ProgGameAccess::count(*this, XPE_OBJECTIVE, a);
     g_profDirty = true;
     hudFxXp(a.xp, "OBJECTIVE");
     ProgGameAccess::levelToast(*this, a);
@@ -108,8 +113,13 @@ void Game::progTick(float dt) {
         const PvpPlayer* me = pvpm.find(pvpLocalId());
         bool won = me && ((pvpm.teamMode() && pvpm.winnerTeam == me->team && pvpm.winnerTeam >= 0) || (!pvpm.teamMode() && pvpm.winnerPlayer == me->id));
         AwardResult a = award(g_prof, XPE_MATCH_END, curWeapon, 0, todayDay());
+        ProgGameAccess::count(*this, XPE_MATCH_END, a);
         ProgGameAccess::levelToast(*this, a);
-        if (won) ProgGameAccess::levelToast(*this, award(g_prof, XPE_MATCH_WIN, curWeapon, 0, todayDay()));
+        if (won) {
+            const AwardResult w = award(g_prof, XPE_MATCH_WIN, curWeapon, 0, todayDay());
+            ProgGameAccess::count(*this, XPE_MATCH_WIN, w);
+            ProgGameAccess::levelToast(*this, w);
+        }
         g_profDirty = true;
     }
     if (!pvpm.active || !pvpm.over) prt.matchAwarded = false;

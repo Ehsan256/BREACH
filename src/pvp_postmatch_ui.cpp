@@ -25,6 +25,20 @@ void Game::pvpDrawSummary() {
     if(pvpm.teamMode()&&!infectionOn())right(l.x+l.w-20*u,l.y+43*u,.85f,white,std::to_string(summary.teamScore[0])+" : "+std::to_string(summary.teamScore[1]));
     for(const auto& row:summary.rows)if(row.mvp)
         text(left,l.y+108*u,.42f,gold,juggernautOn()?"RELAY CHAMPION  "+row.name+"  /  "+std::to_string(row.score)+" POINTS  /  "+std::to_string(row.objective)+" SECONDS ARMORED":"MVP  "+row.name+"  /  KILLS "+std::to_string(row.kills)+"  /  ASSISTS "+std::to_string(row.teamwork.assists+row.teamwork.recon));
+    {   // XP earned this match, broken down, with the level bar
+        static const char* names[prog::XPE_COUNT]={"KILLS","HEADSHOTS","OBJECTIVES","WAVES","KILLS","MATCH","WIN"};
+        int sum[prog::XPE_COUNT]={},total=prt.xpBonus;
+        for(int e=0;e<prog::XPE_COUNT;e++){sum[e==prog::XPE_PVP_KILL?prog::XPE_KILL:e]+=prt.xpEvent[e];total+=prt.xpEvent[e];}
+        std::string parts;
+        auto part=[&](const char* name,int xp){if(xp>0)parts+=(parts.empty()?"":"  /  ")+std::string(name)+" "+std::to_string(xp);};
+        for(int e=0;e<prog::XPE_COUNT;e++)part(names[e],sum[e]);
+        part("CHALLENGES",prt.xpBonus);
+        const float edge=l.x+l.w-20*u;
+        right(edge,l.y+15*u,.38f,gold,"+"+std::to_string(total)+" XP  /  LEVEL "+std::to_string(prog::g_prof.level()));
+        right(edge,l.y+81*u,.28f,dim,fit(parts,520*u,.28f));
+        hud.rect(edge-260*u,l.y+101*u,260*u,5*u,{1,1,1,.12f});
+        hud.rect(edge-260*u,l.y+101*u,260*u*prog::levelProgress(prog::g_prof.xp),5*u,gold);
+    }
     const float cols[]={400,465,535,605,695,800,905,1098};
     const char* labels[]={"KILLS","DEATHS",infectionOn()?"INFECTED":"ASSISTS",infectionOn()?"SURVIVED (S)":"RECON",infectionOn()?"HUNTED (S)":"DAMAGE","SCORE",infectionOn()?"DROPS":christmasOn()?"ESCAPES":knockoutOn()?"GOALS":rocketRiotOn()?"ACCURACY %":juggernautOn()?"HOLD SEC":"SUPPORT","NEXT ROUND"};
     text(left,l.tableY-20*u,.31f,dim,"PLAYER");
@@ -66,8 +80,10 @@ void Game::pvpDrawSummary() {
         const bool selected=me&&me->vote==i;float x=l.x+(20+i*370)*u,y=l.voteY+24*u;
         hud.rect(x,y,360*u,69*u,selected?Vec4(.12f,.23f,.27f,1):Vec4(.055f,.085f,.11f,1));
         hud.rect(x,y,3*u,69*u,selected?green:i==winner?gold:dim);
-        text(x+13*u,y+9*u,.43f,white,fit("["+std::to_string(i+1)+"] "+mapDisplayName(map),333*u,.43f));
-        text(x+13*u,y+38*u,.30f,selected?green:dim,"VOTES: "+std::to_string(votes)+(selected?" / YOUR PICK":"")+(map==mapIndex?" / REMATCH":"")+(i==winner?" / LEADING":""));
+        extern void drawMapArt(HUD&,int,float,float,float,float,float);
+        drawMapArt(hud,map,x+7*u,y+4*u,106*u,61*u,1);
+        text(x+123*u,y+9*u,.43f,white,fit("["+std::to_string(i+1)+"] "+mapDisplayName(map),228*u,.43f));
+        text(x+123*u,y+38*u,.30f,selected?green:dim,"VOTES: "+std::to_string(votes)+(selected?" / YOUR PICK":"")+(map==mapIndex?" / REMATCH":"")+(i==winner?" / LEADING":""));
     }
     if(pvpPost.lobby.maps.empty())text(left,l.voteY+45*u,.40f,dim,"WAITING FOR HOST CHOICES...");
     if(!pvpEvolutionOn())text(left,l.teamY,.32f,dim,infectionOn()?"PATIENT ZERO IS DRAWN AT OUTBREAK":huntSummary?"HUNTER ROLE ROTATES BETWEEN ROUNDS":rocketRiotOn()?"NEW RIOT / KILLS RESET / EVENTS RESHUFFLED / COVER RESTORED":juggernautOn()?"NEW RELAY / SCORES AND OWNERSHIP RESET / ANY WEAPON AND ALL GADGETS":pvpm.teamMode()?"YOUR TEAM NEXT ROUND":"FREE-FOR-ALL / EVERY PLAYER FOR THEMSELVES");

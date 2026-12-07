@@ -149,6 +149,7 @@ struct KcPlayer {
 
 // ---- per-run runtime state owned by Game (prog_game.cpp); plain data so game.h only needs this header
 struct Runtime {
+    int xpEvent[XPE_COUNT] = {}, xpBonus = 0;   // XP earned this match, for the post-match breakdown
     bool camOn = false;                                        // camera override (spectate / killcam), read by Game::cameraPos / Forward / Right
     float camX = 0, camY = 0, camZ = 0, camYaw = 0, camPitch = 0;
     SpecState spec;                                            // dead player's follow target / free cam
