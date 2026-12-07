@@ -581,6 +581,10 @@ int Game::runReloadTests() {
         report("precision weapons trade cadence and ammunition for single-shot damage", WEAPONS[W_M24].damage==115 && WEAPONS[W_M24].magSize==5 && WEAPONS[W_M24].rpm==60 && WEAPONS[W_SANDSTORM].damage==180 && WEAPONS[W_SANDSTORM].rpm==45);
         report("rifle, sidearm and machine gun preserve distinct output budgets", WEAPONS[W_M4].damage==30 && WEAPONS[W_M134].damage==18 && WEAPONS[W_DEAGLE].damage==75 && WEAPONS[W_DEAGLE].rpm==180);
         report("shotgun pellet budget and four-round launcher preserve current combat balance",WEAPONS[W_SPAS].damage*WEAPONS[W_SPAS].pellets==405 && WEAPONS[W_M320].magSize==4);
+        bool handling=true;
+        for(int w=W_ARSENAL_AR_01;w<=W_ARSENAL_SG_06;w++)handling=handling&&sprintFireDelay(w)>0&&weaponAdsSettleTime(w)>0;
+        report("arsenal rifles, SMGs and shotguns have a sprint-to-fire delay",handling&&approx(sprintFireDelay(W_ARSENAL_SMG_01),sprintFireDelay(W_MP7))&&approx(weaponAdsSettleTime(W_ARSENAL_SMG_08),weaponAdsSettleTime(W_MP7)));
+        report("SPAS player-versus-player scale leaves wave modes alone",versusDamageMul(W_SPAS)==1.f&&versusDamageMul(W_M4)==1.f);
         // Close hitscan comparison at 10m, inside both precision weapons' full
         // damage ranges. The dedicated Eagle suite checks distant falloff.
         auto shotDmg = [&](int wi, float aimY, bool ads, bool boss = false) {

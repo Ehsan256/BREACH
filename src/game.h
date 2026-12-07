@@ -154,7 +154,7 @@ static const WeaponDef WEAPONS[] = {
     { "M134 MINIGUN", 150, 300, 600, 18.0f, 1200.0f, true, deg2rad(3.60f), deg2rad(1.10f), 5.50f, 0.50f, 180.0f, 52.0f, 0, 1, 0, 0.0f, 1.0f, 1.00f, 1.6f, 0.70f },
     { "M24 SNIPER", 5, 10, 20, 115.0f, 60.0f, false, deg2rad(3.20f), deg2rad(0.02f), 3.48f, 2.40f, 400.0f, 22.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 2.4f, 0.90f },
     { "KATANA",        0,   0,   0,   0.0f, 90.0f, false, 0.0f, 0.0f, 0.01f, 0.0f, 2.90f, 70.0f, 1, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
-    // Nine pellets: 144 damage only if the entire close-range pattern lands.
+    // Nine pellets: 405 for a full close-range pattern in PvE; versus players see versusDamageMul().
     { "SPAS-12", 6, 18, 36, 45.0f, 70.0f, false, deg2rad(6.80f), deg2rad(4.30f), 3.30f, 2.60f, 30.0f, 60.0f, 0, 9, 0, 8.0f, 18.0f, 0.10f, 1.4f, 0.80f },
     // 40mm launcher: no direct damage, the projectile itself detonates
     { "M320 LAUNCHER", 4, 16, 32, 0.0f, 40.0f, false, deg2rad(1.20f), deg2rad(0.55f), 1.9975f, 2.30f, 320.0f, 52.0f, 2, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
@@ -191,7 +191,7 @@ static const WeaponDef WEAPONS[] = {
     { "AR-04 KESTREL", 30, 120, 240, 30, 760, true, deg2rad(1.90f), deg2rad(.17f), 2.58f, 1.08f, 235, 59, 0, 1, 1, 30, 120, .65f, 2.0f, .72f },
     { "AR-05 SABLE", 32, 128, 256, 28, 810, true, deg2rad(1.80f), deg2rad(.15f), 2.22f, .92f, 240, 59, 0, 1, 1, 35, 125, .64f, 2.0f, .72f },
     { "AR-06 REDWOOD", 30, 120, 240, 35, 620, true, deg2rad(2.30f), deg2rad(.13f), 2.60f, 1.19f, 265, 60, 0, 1, 1, 40, 140, .68f, 2.0f, .74f },
-    { "AR-07 NOMAD", 30, 120, 240, 32, 700, true, deg2rad(1.90f), deg2rad(.15f), 2.45f, 1.04f, 250, 59, 0, 1, 1, 35, 130, .66f, 2.0f, .72f },
+    { "AR-07 NOMAD", 30, 120, 240, 32, 730, true, deg2rad(1.90f), deg2rad(.15f), 2.20f, 1.04f, 250, 59, 0, 1, 1, 35, 130, .66f, 2.0f, .72f },
     { "AR-08 HALCYON", 20, 80, 160, 38, 590, false, deg2rad(2.20f), deg2rad(.08f), 2.65f, 1.23f, 300, 56, 0, 1, 1, 50, 175, .73f, 2.0f, .76f },
     { "AR-09 CINDER", 25, 100, 200, 29, 830, true, deg2rad(2.20f), deg2rad(.18f), 2.10f, 1.05f, 205, 62, 0, 1, 1, 25, 100, .61f, 2.0f, .70f },
     { "AR-10 AEGIS", 30, 120, 240, 31, 740, true, deg2rad(1.75f), deg2rad(.12f), 2.32f, .99f, 255, 59, 0, 1, 1, 35, 135, .67f, 2.0f, .72f },
@@ -201,11 +201,11 @@ static const WeaponDef WEAPONS[] = {
     { "SMG-04 VESPER", 28, 112, 224, 23, 820, true, deg2rad(1.40f), deg2rad(.21f), 1.85f, .48f, 155, 64, 0, 1, 1, 17, 57, .52f, 1.8f, .74f },
     { "SMG-05 ROOK", 30, 120, 240, 29, 620, true, deg2rad(1.95f), deg2rad(.25f), 2.28f, .76f, 180, 61, 0, 1, 1, 20, 70, .56f, 1.9f, .76f },
     { "SMG-06 LUMEN", 24, 120, 240, 26, 700, true, deg2rad(1.45f), deg2rad(.23f), 1.70f, .44f, 155, 65, 0, 1, 0, 17, 58, .51f, 1.8f, .73f },
-    { "SMG-07 BADGER", 36, 108, 216, 24, 730, true, deg2rad(1.85f), deg2rad(.27f), 2.30f, .66f, 165, 62, 0, 1, 1, 18, 62, .54f, 1.8f, .75f },
+    { "SMG-07 BADGER", 36, 108, 216, 24, 790, true, deg2rad(1.85f), deg2rad(.27f), 2.30f, .66f, 165, 62, 0, 1, 1, 18, 62, .54f, 1.8f, .75f },
     { "SMG-08 WISP", 20, 120, 240, 21, 960, true, deg2rad(1.50f), deg2rad(.30f), 1.55f, .39f, 130, 66, 0, 1, 1, 12, 43, .46f, 1.8f, .72f },
     { "SG-01 MASTIFF", 6, 24, 48, 18, 80, false, deg2rad(6.2f), deg2rad(4.0f), 3.30f, 2.60f, 38, 60, 0, 9, 0, 8, 25, .14f, 1.4f, .80f },
     { "SG-02 BREACH", 5, 25, 50, 16, 100, false, deg2rad(7.0f), deg2rad(4.8f), 2.90f, 2.40f, 32, 62, 0, 9, 0, 6, 21, .12f, 1.4f, .80f },
-    { "SG-03 RIPTIDE", 8, 32, 64, 13, 210, false, deg2rad(7.1f), deg2rad(4.6f), 4.20f, 1.95f, 31, 63, 0, 8, 0, 6, 20, .12f, 1.4f, .80f },
+    { "SG-03 RIPTIDE", 8, 32, 64, 15, 210, false, deg2rad(7.1f), deg2rad(4.6f), 4.20f, 1.95f, 31, 63, 0, 8, 0, 6, 20, .12f, 1.4f, .80f },
     { "SG-04 IRONCLAD", 8, 32, 64, 15, 180, false, deg2rad(6.4f), deg2rad(4.2f), 2.95f, 2.20f, 36, 60, 0, 9, 0, 7, 24, .14f, 1.4f, .80f },
     { "SG-05 UNDERTOW", 7, 28, 56, 16, 95, false, deg2rad(5.8f), deg2rad(3.7f), 3.80f, 2.25f, 42, 60, 0, 9, 0, 9, 28, .15f, 1.4f, .80f },
     { "SG-06 THUNDERHEAD", 5, 25, 50, 19, 70, false, deg2rad(6.3f), deg2rad(4.1f), 2.90f, 3.10f, 40, 59, 0, 10, 0, 8, 27, .14f, 1.4f, .80f },
@@ -227,7 +227,7 @@ static const WeaponDef WEAPONS[] = {
     { "SP-01 JAVELIN", 1, 5, 10, 3200, 30, false, deg2rad(5.0f), deg2rad(.70f), 3.80f, 3.10f, 650, 58, 2, 1, 0, 50, 250, .70f, 1.0f, 1.0f },
     { "SP-02 CYCLONE", 160, 320, 640, 24, 1100, true, deg2rad(3.90f), deg2rad(.65f), 6.40f, .85f, 250, 56, 0, 1, 1, 30, 120, .60f, 2.0f, .72f },
     { "SP-03 QUAKE", 6, 18, 36, 360, 100, false, deg2rad(5.10f), deg2rad(.85f), 4.50f, 2.40f, 250, 58, 2, 1, 0, 35, 140, .70f, 1.0f, 1.0f },
-    { "SP-04 ASTERION", 30, 90, 180, 54, 360, true, deg2rad(2.40f), deg2rad(.16f), 3.20f, .85f, 500, 54, 0, 1, 1, 65, 240, .82f, 2.2f, .72f },
+    { "SP-04 ASTERION", 30, 90, 180, 54, 300, true, deg2rad(2.40f), deg2rad(.16f), 3.20f, .85f, 500, 54, 0, 1, 1, 65, 240, .82f, 2.2f, .72f },
     { "AR-11 HARRIER", 30, 120, 240, 30.0f, 780.0f, true, deg2rad(2.0f), deg2rad(0.18f), 2.2f, 0.95f, 260.0f, 58.0f, 0, 1, 1, 25.0f, 115.0f, 0.65f, 2.0f, 0.72f },
     { "BR-12 IRONWOLF", 20, 80, 160, 58.0f, 300.0f, false, deg2rad(2.7f), deg2rad(0.13f), 2.65f, 1.65f, 400.0f, 56.0f, 0, 1, 1, 45.0f, 180.0f, 0.72f, 2.0f, 0.78f },
     { "BP-13 NIGHTFALL", 36, 108, 216, 32.0f, 700.0f, true, deg2rad(2.1f), deg2rad(0.17f), 2.9f, 1.1f, 280.0f, 58.0f, 0, 1, 1, 30.0f, 140.0f, 0.68f, 2.0f, 0.72f },
@@ -1701,6 +1701,7 @@ private:
     int equipmentType(int slot) const;               // 0 lethal, 1 tactical, 2 field upgrade, as usable in this mode
     unsigned perkMask() const;
     bool hasPerk(int perk) const;
+    float versusDamageMul(int weapon) const;                       // per-weapon scale for hits on players / PvP bots only
     std::vector<int> streakChoices() const;          // the streaks this mode can award from the class, in slot order
     std::vector<int> streakReady() const;            // what the streak key calls in next, first first
     int streakAvailable(int owner, int streak) const;

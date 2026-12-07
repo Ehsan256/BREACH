@@ -25,6 +25,11 @@ float Game::modesReloadMul() const {
 float Game::modesSprintMul() const { return hasPerk(PERK_FAST_SPRINT) ? perkSprintScale(PERK_FAST_SPRINT) : 1.0f; }
 float Game::modesRegenMul() const { return hasPerk(PERK_REGEN) ? perkRegenScale(PERK_REGEN) : 1.0f; }
 float Game::modesStepMul() const { return hasPerk(PERK_SILENT) ? perkStepScale(PERK_SILENT) : 1.0f; }
+// SPAS-12: 45 a pellet kills a player with 3 of 9, so versus players it deals 30 (4 of 9). Wave modes keep 45;
+// Hunt, Infection and Evolution keep their own tuning.
+float Game::versusDamageMul(int weapon) const {
+    return weapon == W_SPAS && pvpOn() && !huntOn() && !infectionOn() && !pvpEvolutionOn() ? 30.f / 45.f : 1.f;
+}
 
 void Game::modesScavenge() {
     if(infectionOn()||gameMode==MODE_EXTRACTION||!hasPerk(PERK_SCAVENGER))return;

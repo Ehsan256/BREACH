@@ -2,24 +2,7 @@
 
 Shared weapon definitions drive actual hitscan, pellet and projectile damage. Optics no longer multiply damage, zombie heads use the same weapon-specific hit multipliers as other targets, and the launcher has a single 252-damage blast budget instead of a stacked 6,552-damage buff. Knife damage is 55; katana combinations deal 85/113/170. Pellets still require actual hits; crowd splash is small, bounded and blocked by solid cover. Armor and distance falloff remain in the actual damage path.
 
-| Weapon | Damage / projectile | Pellets | RPM | Magazine | Head multiplier |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| M4A1 CARBINE | 30 | 1 | 720 | 30 | 2.0 |
-| G22 SIDEARM | 26 | 1 | 420 | 15 | 2.0 |
-| M134 MINIGUN | 18 | 1 | 1200 | 150 | 1.6 |
-| M24 SNIPER | 115 | 1 | 60 | 5 | 2.4 |
-| KATANA | 0 | 1 | 90 | 0 | 1.0 |
-| SPAS-12 | 16 | 9 | 70 | 6 | 1.4 |
-| M320 LAUNCHER | 0 | 1 | 40 | 1 | 1.0 |
-| MP7 SMG | 21 | 1 | 900 | 40 | 1.8 |
-| AK-47 | 37 | 1 | 600 | 30 | 2.0 |
-| DEAGLE .50 | 62 | 1 | 220 | 7 | 2.0 |
-| SPECTRE .300 | 40 | 1 | 650 | 30 | 2.1 |
-| BASTION 7.62 | 32 | 1 | 750 | 80 | 1.8 |
-| THUNDER-12 | 15 | 10 | 180 | 12 | 1.4 |
-| SANDSTORM .50 | 180 | 1 | 45 | 5 | 2.5 |
-
-The M320's table damage is zero because its projectile owns the 252-point blast. Signature weapons retain advantages in range, output or precision, but no longer bypass encounter durability. PvP uses these base definitions; wave modes add explicit progression. Blackwater uses fixed base stats on every difficulty. Its difficulty changes enemy pressure, never player damage.
+Current per-weapon numbers are in the table under [Balance pass](#balance-pass-december-2026). Signature weapons retain advantages in range, output or precision, but no longer bypass encounter durability. PvP uses these base definitions (one exception, the SPAS-12, below); wave modes add explicit progression. Blackwater uses fixed base stats on every difficulty. Its difficulty changes enemy pressure, never player damage.
 
 ## Wave progression
 
@@ -91,6 +74,130 @@ Default limits are eight successful emergency claims per operator and a shared c
 Hosts may tune the bounded policy with `emergency perPlayerClaims teamBaseClaims extraClaimsPerTeammate cooldownSeconds pickupGraceSeconds shortageDwellSeconds` in the existing loot configuration. Defaults are `8 12 2 18 8 3`. Invalid rows are rejected atomically; the shared maximum remains 24, personal claims are limited to 1-12, and the cooldown cannot be reduced below ten seconds. Ordinary finite budgets increased modestly for the denser encounters; all rare-weapon budgets and drop quantities remain unchanged.
 
 The host owns cache availability, loot rolls, both supply ledgers and grants. Claimed cache bits and boss milestones only advance; replaying an event cannot reroll its loot. A supply is consumed only after a successful compatible grant, and simultaneous claims are resolved once by the host. Sequenced consumption reports can only decrease a player's totals. Cumulative grant snapshots are idempotent and retransmitted until acknowledged, so a dropped grant cannot permanently block later grants. Client grant application enforces loaded-plus-reserve carry caps and signature ownership. Old epochs, duplicate reports, manufactured rounds and stale grants are rejected. Supply tombstones cannot be resurrected by delayed packets. Extended `XC` snapshots include ground height, emergency status and intended claimant; all peers must use the same current build. Consumption remains locally predicted using the existing combat architecture; this is a bounded supply ledger, not a replacement anti-cheat system.
+
+## Balance pass (December 2026)
+
+A numbers-only pass: outliers, dominated options and missing values. Nothing here
+has been play-tested.
+
+### Changes
+
+| What | Before | After | Reason |
+| --- | --- | --- | --- |
+| Sprint-out, AR-01..10 | 0 s | .12 s x class scale = .19 s (AR-08 .18) | Missing from the table, so they fired the instant a sprint ended. M4 / AK are .19 s. |
+| Sprint-out, SMG-01..08 | 0 s | .08 s x 1.5 = .12 s | Same omission; MP7 value. |
+| Sprint-out, SG-01..06 | 0 s | .14 s x 1.3 = .18 s | Same omission; SPAS value. |
+| ADS, SMG-01..08 | .22 s (rifle default) | .17 s | Same omission; MP7 value. Without it they kill slower than rifles and aim no faster. |
+| SPAS-12 pellet, versus players and PvP bots only | 45 (405; 3 of 9 kill) | 30 (270; 4 of 9 kill) | At least 2.1x the full-blast damage of every other shotgun. Wave modes, Blackwater, Hunt, Infection and Evolution keep 45. The armory still shows 45. |
+| SG-03 RIPTIDE pellet | 13 (104; all 8 to kill) | 15 (120; 7 of 8) | SG-04 beat it on damage, range, spread and reload. |
+| AR-07 NOMAD RPM / reload | 700 / 2.45 s | 730 / 2.20 s | AR-10 matched or beat it everywhere that changes a shot count. Now ties on kill time and reloads faster. |
+| SMG-07 BADGER RPM | 730 | 790 | SMG-02 beat it on rate, reload, recoil and spread. Now ties on rate and keeps the larger magazine. |
+| SP-04 ASTERION RPM | 360 (2 shots, .17 s at any range) | 300 (.20 s) | Two-hit kill that was faster than every rifle, out to 100 m. |
+
+The AR-07, SMG-07, SG-03 and SP-04 changes are to the shared weapon definitions,
+so they also apply in wave modes.
+
+### Weapons a class can pick
+
+Against 100 health, no armor, body shots, no attachments. Range columns are
+shots to kill / seconds from first to last shot; shotguns assume half the pellets
+(4 of 9, 4 of 8, 5 of 10) hit. Sprint-out includes the movement-class scale;
+tactical sprint multiplies it by 1.4. Launchers kill on a hit.
+
+| Weapon | Class | Damage | RPM | Mag | 5 m | 20 m | 50 m | 100 m | ADS | Sprint-out | Reload tac / empty |
+| --- | --- | ---: | ---: | ---: | --- | --- | --- | --- | ---: | ---: | --- |
+| M4A1 CARBINE | ar | 30 | 720 | 30 | 4 / 0.25 | 4 / 0.25 | 4 / 0.25 | 5 / 0.33 | 0.22 | 0.19 | 2.10 / 2.48 |
+| M134 MINIGUN | lmg | 18 | 1200 | 150 | 6 / 0.25 | 6 / 0.25 | 6 / 0.25 | 6 / 0.25 | 0.28 | 0.21 | 5.50 / 5.50 |
+| M24 SNIPER | sniper | 115 | 60 | 5 | 1 / 0.00 | 1 / 0.00 | 1 / 0.00 | 1 / 0.00 | 0.28 | 0.33 | 3.48 / 3.48 |
+| SPAS-12 | shotgun | 45 x9 (30 vs players) | 70 | 6 | 1 / 0.00 | 9 / 6.86 | 9 / 6.86 | 9 / 6.86 | 0.26 | 0.18 | 3.55 / 3.90 |
+| M320 LAUNCHER | sniper | blast | 40 | 4 | one hit | one hit | one hit | one hit | 0.30 | 0.17 | 2.00 / 2.00 |
+| MP7 SMG | smg | 21 | 900 | 40 | 6 / 0.33 | 7 / 0.40 | 9 / 0.53 | 9 / 0.53 | 0.17 | 0.12 | 1.67 / 1.93 |
+| AK-47 | ar | 37 | 600 | 30 | 3 / 0.20 | 3 / 0.20 | 4 / 0.30 | 4 / 0.30 | 0.22 | 0.19 | 2.35 / 2.75 |
+| DEAGLE .50 | pistol | 75 | 180 | 7 | 2 / 0.33 | 2 / 0.33 | 2 / 0.33 | 3 / 0.67 | 0.19 | 0.15 | 1.95 / 2.29 |
+| SPECTRE .300 | ar | 40 | 650 | 30 | 3 / 0.18 | 3 / 0.18 | 3 / 0.18 | 3 / 0.18 | 0.20 | 0.16 | 2.55 / 2.87 |
+| BASTION 7.62 | lmg | 32 | 750 | 80 | 4 / 0.24 | 4 / 0.24 | 4 / 0.24 | 4 / 0.24 | 0.32 | 0.34 | 5.20 / 5.20 |
+| THUNDER-12 | shotgun | 15 x10 | 180 | 12 | 2 / 0.33 | 2 / 0.33 | 8 / 2.33 | 8 / 2.33 | 0.25 | 0.21 | 3.65 / 4.07 |
+| SANDSTORM .50 | sniper | 180 | 45 | 5 | 1 / 0.00 | 1 / 0.00 | 1 / 0.00 | 1 / 0.00 | 0.35 | 0.35 | 4.10 / 4.58 |
+| RPG-7 | sniper | blast | 40 | 1 | one hit | one hit | one hit | one hit | 0.30 | 0.17 | 3.40 / 3.40 |
+| AR-01 VANGUARD | ar | 30 | 720 | 30 | 4 / 0.25 | 4 / 0.25 | 4 / 0.25 | 5 / 0.33 | 0.22 | 0.19 | 2.18 / 2.56 |
+| AR-02 MORROW | ar | 28 | 790 | 28 | 4 / 0.23 | 4 / 0.23 | 4 / 0.23 | 6 / 0.38 | 0.22 | 0.19 | 2.00 / 2.38 |
+| AR-03 BASTION | ar | 36 | 600 | 25 | 3 / 0.20 | 3 / 0.20 | 3 / 0.20 | 4 / 0.30 | 0.22 | 0.19 | 2.68 / 3.06 |
+| AR-04 KESTREL | ar | 30 | 760 | 30 | 4 / 0.24 | 4 / 0.24 | 4 / 0.24 | 5 / 0.32 | 0.22 | 0.19 | 2.58 / 2.96 |
+| AR-05 SABLE | ar | 28 | 810 | 32 | 4 / 0.22 | 4 / 0.22 | 4 / 0.22 | 5 / 0.30 | 0.22 | 0.19 | 2.22 / 2.60 |
+| AR-06 REDWOOD | ar | 35 | 620 | 30 | 3 / 0.19 | 3 / 0.19 | 3 / 0.19 | 4 / 0.29 | 0.22 | 0.19 | 2.60 / 2.98 |
+| AR-07 NOMAD | ar | 32 | 730 | 30 | 4 / 0.25 | 4 / 0.25 | 4 / 0.25 | 5 / 0.33 | 0.22 | 0.19 | 2.20 / 2.58 |
+| AR-08 HALCYON | br | 38 | 590 | 20 | 3 / 0.20 | 3 / 0.20 | 3 / 0.20 | 3 / 0.20 | 0.22 | 0.18 | 2.65 / 3.03 |
+| AR-09 CINDER | ar | 29 | 830 | 25 | 4 / 0.22 | 4 / 0.22 | 4 / 0.22 | 6 / 0.36 | 0.22 | 0.19 | 2.10 / 2.48 |
+| AR-10 AEGIS | ar | 31 | 740 | 30 | 4 / 0.24 | 4 / 0.24 | 4 / 0.24 | 5 / 0.32 | 0.22 | 0.19 | 2.32 / 2.70 |
+| SMG-01 PIPER | smg | 22 | 850 | 32 | 5 / 0.28 | 5 / 0.28 | 9 / 0.56 | 10 / 0.64 | 0.17 | 0.12 | 1.74 / 2.00 |
+| SMG-02 MANTIS | smg | 24 | 790 | 30 | 5 / 0.30 | 5 / 0.30 | 7 / 0.46 | 8 / 0.53 | 0.17 | 0.12 | 1.94 / 2.20 |
+| SMG-03 SWITCHBACK | smg | 20 | 940 | 42 | 5 / 0.26 | 6 / 0.32 | 11 / 0.64 | 11 / 0.64 | 0.17 | 0.12 | 2.25 / 2.51 |
+| SMG-04 VESPER | smg | 23 | 820 | 28 | 5 / 0.29 | 5 / 0.29 | 8 / 0.51 | 9 / 0.59 | 0.17 | 0.12 | 1.81 / 2.07 |
+| SMG-05 ROOK | smg | 29 | 620 | 30 | 4 / 0.29 | 4 / 0.29 | 5 / 0.39 | 7 / 0.58 | 0.17 | 0.12 | 2.23 / 2.49 |
+| SMG-06 LUMEN | smg | 26 | 700 | 24 | 4 / 0.26 | 4 / 0.26 | 7 / 0.51 | 8 / 0.60 | 0.17 | 0.12 | 1.67 / 1.93 |
+| SMG-07 BADGER | smg | 24 | 790 | 36 | 5 / 0.30 | 5 / 0.30 | 7 / 0.46 | 8 / 0.53 | 0.17 | 0.12 | 2.25 / 2.51 |
+| SMG-08 WISP | smg | 21 | 960 | 20 | 5 / 0.25 | 6 / 0.31 | 11 / 0.62 | 11 / 0.62 | 0.17 | 0.12 | 1.52 / 1.78 |
+| SG-01 MASTIFF | shotgun | 18 x9 | 80 | 6 | 2 / 0.75 | 4 / 2.25 | 10 / 6.75 | 10 / 6.75 | 0.22 | 0.18 | 3.55 / 3.90 |
+| SG-02 BREACH | shotgun | 16 x9 | 100 | 5 | 2 / 0.60 | 9 / 4.80 | 14 / 7.80 | 14 / 7.80 | 0.22 | 0.18 | 3.05 / 3.40 |
+| SG-03 RIPTIDE | shotgun | 15 x8 | 210 | 8 | 2 / 0.29 | 14 / 3.71 | 14 / 3.71 | 14 / 3.71 | 0.22 | 0.18 | 4.55 / 4.85 |
+| SG-04 IRONCLAD | shotgun | 15 x9 | 180 | 8 | 2 / 0.33 | 5 / 1.33 | 12 / 3.67 | 12 / 3.67 | 0.22 | 0.18 | 2.95 / 3.33 |
+| SG-05 UNDERTOW | shotgun | 16 x9 | 95 | 7 | 2 / 0.63 | 4 / 1.89 | 11 / 6.32 | 11 / 6.32 | 0.22 | 0.18 | 4.05 / 4.40 |
+| SG-06 THUNDERHEAD | shotgun | 19 x10 | 70 | 5 | 2 / 0.86 | 3 / 1.71 | 8 / 6.00 | 8 / 6.00 | 0.22 | 0.18 | 3.05 / 3.40 |
+| SR-01 LONGVIEW | sniper | 108 | 48 | 5 | 1 / 0.00 | 1 / 0.00 | 1 / 0.00 | 1 / 0.00 | 0.29 | 0.28 | 3.15 / 3.15 |
+| SR-02 GLACIER | sniper | 103 | 55 | 8 | 1 / 0.00 | 1 / 0.00 | 1 / 0.00 | 1 / 0.00 | 0.31 | 0.31 | 3.35 / 3.35 |
+| SR-03 MONARCH | sniper | 112 | 45 | 5 | 1 / 0.00 | 1 / 0.00 | 1 / 0.00 | 1 / 0.00 | 0.30 | 0.29 | 3.20 / 3.20 |
+| SR-04 NIGHTJAR | br | 76 | 150 | 10 | 2 / 0.40 | 2 / 0.40 | 2 / 0.40 | 2 / 0.40 | 0.24 | 0.30 | 2.70 / 3.08 |
+| SR-05 PEREGRINE | br | 61 | 240 | 20 | 2 / 0.25 | 2 / 0.25 | 2 / 0.25 | 2 / 0.25 | 0.23 | 0.27 | 2.55 / 2.93 |
+| SR-06 COLOSSUS | sniper | 155 | 42 | 5 | 1 / 0.00 | 1 / 0.00 | 1 / 0.00 | 1 / 0.00 | 0.38 | 0.40 | 4.20 / 4.58 |
+| LMG-01 ATLAS | lmg | 33 | 680 | 90 | 4 / 0.26 | 4 / 0.26 | 4 / 0.26 | 4 / 0.26 | 0.31 | 0.25 | 5.40 / 5.95 |
+| LMG-02 GOLIATH | lmg | 36 | 560 | 120 | 3 / 0.21 | 3 / 0.21 | 3 / 0.21 | 4 / 0.32 | 0.37 | 0.32 | 6.50 / 7.05 |
+| LMG-03 DRUMLINE | lmg | 29 | 820 | 75 | 4 / 0.22 | 4 / 0.22 | 4 / 0.22 | 5 / 0.29 | 0.27 | 0.22 | 4.80 / 5.35 |
+| LMG-04 FORGE | lmg | 35 | 650 | 100 | 3 / 0.18 | 3 / 0.18 | 3 / 0.18 | 4 / 0.28 | 0.34 | 0.28 | 5.80 / 6.35 |
+| LMG-05 TEMPEST | lmg | 30 | 760 | 60 | 4 / 0.24 | 4 / 0.24 | 4 / 0.24 | 4 / 0.24 | 0.26 | 0.20 | 4.00 / 4.55 |
+| LMG-06 BULWARK | lmg | 35 | 600 | 150 | 3 / 0.20 | 3 / 0.20 | 3 / 0.20 | 4 / 0.30 | 0.40 | 0.35 | 6.80 / 7.35 |
+| RV-03 KINGSNAKE | pistol | 96 | 135 | 6 | 2 / 0.44 | 2 / 0.44 | 2 / 0.44 | 2 / 0.44 | 0.29 | 0.17 | 3.65 / 3.65 |
+| SP-01 JAVELIN | sniper | blast | 30 | 1 | one hit | one hit | one hit | one hit | 0.38 | 0.33 | 3.80 / 3.80 |
+| SP-02 CYCLONE | lmg | 24 | 1100 | 160 | 5 / 0.22 | 5 / 0.22 | 5 / 0.22 | 7 / 0.33 | 0.42 | 0.39 | 6.40 / 6.95 |
+| SP-04 ASTERION | br | 54 | 300 | 30 | 2 / 0.20 | 2 / 0.20 | 2 / 0.20 | 2 / 0.20 | 0.29 | 0.29 | 3.20 / 3.58 |
+
+### Movement (m/s), unchanged
+
+| Class | Walk | Sprint | Tactical sprint | ADS | Crouch | Tactical sprint time | Sprint-out scale |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pistol / melee | 5.9 | 6.8 | 8.3 | 3.6 | 2.9 | 5.0 s | 1.1 |
+| SMG | 5.7 | 6.6 | 8.1 | 3.3 | 2.8 | 4.5 s | 1.5 |
+| Shotgun | 5.5 | 6.4 | 7.8 | 3.0 | 2.7 | 4.0 s | 1.3 |
+| AR | 5.3 | 6.3 | 7.6 | 2.8 | 2.6 | 4.0 s | 1.6 |
+| Battle / marksman | 5.1 | 6.1 | 7.3 | 2.6 | 2.5 | 3.5 s | 1.5 |
+| LMG (M134) | 4.8 (4.5) | 5.8 (5.5) | 6.9 (6.5) | 2.3 (2.0) | 2.3 | 2.5 s | 1.4 |
+| Sniper / launcher | 4.9 | 5.9 | 7.0 | 2.2 | 2.4 | 3.0 s | 1.1 |
+
+The order is consistent, so `assets/tuning/movement.json` is untouched.
+
+### Scorestreaks and perks, unchanged
+
+| Streak | UAV | Counter-UAV | Care package | Sentry | Air support | C130 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Score (100 per kill) | 300 | 400 | 500 | 700 | 800 | 1100 |
+
+Field upgrade recharge: drone 40 s, anti-air 60 s, sentry 75 s, DShK 90 s.
+Perks (reload x0.7, sprint x1.12, regen x2, footsteps x0.2, half a magazine per
+kill, flash x0.4, second primary, UAV immunity, enemy tracks) are all wired and
+none is strictly worse than another in its tier.
+
+### Noticed, left alone (needs play-testing or a decision)
+
+- M24 limb damage is 103.5, so it kills with any hit. SR-01 and SR-03 do not
+  (about 80 on a limb) and also cycle slower, which leaves little reason to take them.
+- Battle Hardened only shortens flashes. Weakest of its tier on paper.
+- RV-03 KINGSNAKE is behind the Deagle in most numbers. Its one niche: with Soft
+  Point ammunition (101.8) it kills with one body shot at close range.
+- The M320 holds 4 rounds with a 504 blast; this page used to say 1 and 252. A
+  test pins the 4 rounds.
+- SMGs kill slower than rifles at every range. Their edge is movement and handling.
+- Arsenal shotguns use the .22 s rifle ADS time (SPAS .26 s).
+- WWII weapons also have no sprint-out delay. Both factions are equal, so unchanged.
+- Evolution weapons were not reviewed.
 
 ## First-person arms
 
