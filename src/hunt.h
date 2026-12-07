@@ -1,5 +1,6 @@
 #pragma once
 #include "math.h"
+#include "weapon_roster.h"
 #include <algorithm>
 #include <functional>
 #include <string>
@@ -38,7 +39,7 @@ struct HuntMap {
 const HuntMap* huntMapFor(int map);
 int huntDefaultMap();
 bool huntMapValid(const HuntMap&,std::string& error);
-struct HuntKit { int primary=0,secondary=1,primaryMag=30,primaryReserve=60,secondaryMag=15,secondaryReserve=30; int frag=0,flash=0,smoke=1; };
+struct HuntKit { int primary=W_M4,secondary=W_DEAGLE,primaryMag=30,primaryReserve=60,secondaryMag=7,secondaryReserve=21; int frag=0,flash=0,smoke=1; };
 HuntKit huntKit(bool hunter,int klass);
 struct HuntRotation { std::vector<int> served; unsigned random=0x615ad37u; int choose(const std::vector<int>& eligible); };
 struct HuntPlayer {

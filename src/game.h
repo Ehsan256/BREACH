@@ -1455,7 +1455,7 @@ private:
     int infectionSeenEpoch = -1, infectionSeenPhase = -1, infectionSeenConversion = 0;
     int infectionSeenEvent = 0, infectionSeenLast = -1, infectionSeenSurvivors = -1, infectionSupplyEvent = 0;
     float infectionAttackAt = 0, infectionOutbreakAudioAt = 0;
-    int infectionPrimary = 0, infectionSecondary = 1;
+    int infectionPrimary = W_M4, infectionSecondary = W_DEAGLE;
     int infectionNextMode = -1, infectionNextMap = -1;
     void infectionCycleResultMode();
     bool juggernautOn() const;

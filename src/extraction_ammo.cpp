@@ -166,7 +166,7 @@ void exAmmoIssue(ExAmmoAccount& a,int primary,int special) {
     a=ExAmmoAccount(); a.ready=true;
     a.primary=primary>=0&&primary<STANDARD_WEAPON_COUNT&&primary!=W_KATANA&&!isRemovedWeapon(primary)?primary:W_M4;
     a.special=special>=W_SPECTRE&&special<MODERN_WEAPON_COUNT?special:W_SPECTRE;
-    // The G22 is retired: the DEAGLE .50 (9) is the issued sidearm.
+    // The G22 is retired: the DEAGLE .50 is the issued sidearm.
     for(int w:{a.primary,(int)W_DEAGLE,a.special})a.total[w]=EX_AMMO[w].loaded+EX_AMMO[w].reserve;
     if(EX_AMMO[a.primary].rare)a.total[W_M4]=EX_AMMO[W_M4].loaded+EX_AMMO[W_M4].reserve; // rare primary needs a sustainable fallback
     for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(a.total[w]>0)a.discovered|=1u<<w;

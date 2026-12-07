@@ -1,3 +1,4 @@
+#include <fstream>
 #include "game.h"
 #include "mapdef.h"
 #include "models.h"
@@ -69,7 +70,7 @@ int runExtractionTests(Game& g) {
     check("host accepts consumption once and rejects stale duplicate reports",exAmmoReport(account,1,0,totals)&&!exAmmoReport(account,1,0,totals)&&account.spent==30);
     totals[W_M4]++;check("client cannot manufacture rounds in an ammo report",!exAmmoReport(account,2,0,totals));totals[W_M4]--;
     check("reports cannot consume an unacknowledged grant",!exAmmoReport(account,2,1,totals));
-    totals[W_M4]=0;exAmmoReport(account,3,0,totals);
+    totals[W_M4]=totals[W_DEAGLE]=0;exAmmoReport(account,3,0,totals);
     check("support requires depleted ordinary ammunition and real campaign progress",exAmmoNeedy(account,3,4)&&!exAmmoNeedy(account,0,4)&&!exAmmoNeedy(account,3,0));
     for(int w:std::initializer_list<int>{W_M134,W_M24,W_M320,W_SPECTRE,W_BASTION,W_THUNDER,W_SANDSTORM})check("rare weapons begin with a deliberately small ammunition allocation",EX_AMMO[w].rare&&EX_AMMO[w].reserve<=2);
     const auto lootRules=exAmmoDefaultLootRules();
@@ -133,13 +134,18 @@ int runExtractionTests(Game& g) {
         budgetExact&=limited.granted[w]==lootRules.weapon[w].budget&&exAmmoApplyGrant(limited,lootRules,w,1)==0;
     }
     check("even oversized grants stop at each weapon's finite campaign supply budget",budgetExact);
+    {
+        std::ifstream shipped("assets/extraction/ammo_loot.cfg");if(!shipped)shipped.open("../assets/extraction/ammo_loot.cfg");
+        int weaponRows=0,accepted=0;for(std::string line;std::getline(shipped,line);)if(line.rfind("weapon ",0)==0){ExLootRules probe=exAmmoDefaultLootRules();weaponRows++;accepted+=exAmmoLootConfigLine(probe,line);}
+        check("every weapon row of the shipped loot file names a gun it can be applied to",weaponRows==MODERN_WEAPON_COUNT-1&&accepted==weaponRows);
+    }
     auto configured=lootRules;
     check("loot configuration accepts explicit weapon budgets and event draw counts",
-        exAmmoLootConfigLine(configured,"weapon 3 1 2 8 3 9 8 0")&&configured.weapon[W_M24].minimum==1&&configured.weapon[W_M24].maximum==2&&configured.weapon[W_M24].budget==8&&configured.weapon[W_M24].weight[EX_LOOT_ARMORY]==9&&
+        exAmmoLootConfigLine(configured,"weapon 2 1 2 8 3 9 8 0")&&configured.weapon[W_M24].minimum==1&&configured.weapon[W_M24].maximum==2&&configured.weapon[W_M24].budget==8&&configured.weapon[W_M24].weight[EX_LOOT_ARMORY]==9&&
         exAmmoLootConfigLine(configured,"draws cache 2")&&configured.draws[EX_LOOT_CACHE]==2);
     const auto originalRule=configured.weapon[W_M24];
     bool rejected=true;
-    for(const char* line:{"weapon 3 1 2 8 3 9 8 1","weapon 3 2 1 8 3 9 8 0","weapon 3 1 2 999999 3 9 8 0","weapon 3 1 2 8 -1 9 8 0","weapon 13 1 1 1 1 1 1 0","weapon 4 1 1 1 1 1 1 0","draws cache 0","draws cache 100"})
+    for(const char* line:{"weapon 2 1 2 8 3 9 8 1","weapon 2 2 1 8 3 9 8 0","weapon 2 1 2 999999 3 9 8 0","weapon 2 1 2 8 -1 9 8 0","weapon 13 1 1 1 1 1 1 0","weapon 3 1 1 1 1 1 1 0","draws cache 0","draws cache 100"})
         rejected&=!exAmmoLootConfigLine(configured,line);
     check("invalid loot rules are rejected without partially modifying prior configuration",rejected&&configured.weapon[W_M24].minimum==originalRule.minimum&&configured.weapon[W_M24].maximum==originalRule.maximum&&configured.weapon[W_M24].budget==originalRule.budget&&configured.weapon[W_M24].weight==originalRule.weight&&configured.draws[EX_LOOT_CACHE]==2);
     bool joints=true;
@@ -330,7 +336,7 @@ int runExtractionTests(Game& g) {
             g.grenadesList.clear();exercised++;
         }
         logLine("[extractiontest] operator=%d actual grant/reload/fire paths=%d",op,exercised);
-        check("every compatible firearm receives usable ammunition in the actual HUD inventory",exercised==10&&grants);
+        check("every compatible firearm receives usable ammunition in the actual HUD inventory",exercised==9&&grants);
         check("actual weapon reloads conserve each newly discovered ammunition type",reloads);
         check("every compatible actual firearm consumes exactly one round per trigger pull",shots);
         check("actual fired rounds reconcile with the host ammunition ledger",reported);

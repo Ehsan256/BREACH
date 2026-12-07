@@ -484,7 +484,7 @@ int runOperatorHandsTests(Game&) {
     }
     check("the input-driven suite reaches both moving-magazine and charging-action contacts",sawMagazine&&sawAction);
 
-    for(int weapon:{0,9}) {
+    for(int weapon:{(int)W_M4,(int)W_DEAGLE}) {
         setup(weapon);for(int frame=0;frame<90;frame++)tick(1.f/60);
         auto& w=g.weapons[weapon];w.mag=0;w.reserve=WEAPONS[weapon].magSize*3;g.startReload();
         Vec3 previous=g.vm.model.transformPoint({});float largest=0,at=0;int phase=0;
@@ -523,7 +523,7 @@ int runOperatorHandsTests(Game&) {
     // frame rate. Compare equal wall-clock intervals through production update.
     float fov[3]={};int i=0;
     for(int fps:{15,60,240}) {
-        setup(8);g.adsT=1;g.aiming=true;g.vm.fovBase=110;g.vm.zoomFov=35;
+        setup(W_AK);g.adsT=1;g.aiming=true;g.vm.fovBase=110;g.vm.zoomFov=35;
         for(int frame=0;frame<fps;frame++)g.updateAds(1.f/fps);
         fov[i++]=g.currentFov();
     }

@@ -244,7 +244,7 @@ void runAiTests(Game& g, int& pass, int& fail) {
     // ---- D3: directional death + D8 man-down callout
     {
         fresh();
-        g.curWeapon = 5;                                 // shotgun: no random torso-kill spin variation, so the shot-direction check is deterministic
+        g.curWeapon = W_SPAS;                            // shotgun: no random torso-kill spin variation, so the shot-direction check is deterministic
         g.player.pos = Vec3(0, 0, 0);
         auto die = [&](float yaw) {
             g.enemies.clear();
