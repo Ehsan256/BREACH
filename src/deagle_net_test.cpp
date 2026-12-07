@@ -12,7 +12,7 @@ int runDeagleNetTests(Game&) {
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[deaglenet] %s %s",ok?"PASS":"FAIL",name);};
     const auto savedProfile=g_prof;const bool savedDirty=g_profDirty,savedReadOnly=g_profReadOnly;
     const auto savedSettings=g_set;const auto savedUpgrades=g_upgLocal;
-    g_profReadOnly=true;g_prof.activeClass=-1;g_prof.inventory.active=-1;g_upgLocal=UpgLevels();
+    g_profReadOnly=true;g_prof.inventory.active=-1;g_upgLocal=UpgLevels();
     g_set.autoReload=false;g_set.adsToggle=false;g_set.fxScale=0;
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>();Game& h=*host;Game& c=*client;
     auto cleanup=[&](){

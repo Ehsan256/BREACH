@@ -25,7 +25,7 @@ int runPvpDroneRenderTests(Game&) {
     int passed=0,failed=0;
     auto check=[&](const char* label,bool ok){(ok?passed:failed)++;logLine("[dronerender] %s %s",ok?"PASS":"FAIL",label);};
     const auto savedProfile=prog::g_prof;const bool savedDirty=prog::g_profDirty,savedReadOnly=prog::g_profReadOnly;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto fixture=std::make_unique<Game>();Game& g=*fixture;
     auto cleanup=[&](){g.pvpStop();g.net.leave();prog::g_prof=savedProfile;prog::g_profDirty=savedDirty;prog::g_profReadOnly=savedReadOnly;};
     const auto* arena=mapDefByKey("foundry");

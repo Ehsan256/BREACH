@@ -1,5 +1,6 @@
 #include "armory.h"
 #include "game.h"
+#include "modes.h"
 #include <algorithm>
 #include <cmath>
 
@@ -273,10 +274,21 @@ int normalize(Loadout& l, const prog::Profile& p, ValidationMode mode) {
     }
     if (l.build[1].weapon == l.build[0].weapon) { l.build[1] = WeaponConfig(); l.build[1].weapon = fallback(&p.inventory, l.build[0].weapon); fixes++; }
     if (l.melee < 0 || l.melee > 1) set(l.melee, 0);
-    if (l.grenade < 0 || l.grenade >= GT_DRONE) set(l.grenade, GT_FRAG);
-    if (l.perk != 0) {
-        const auto* pk = prog::progPerk(l.perk);
-        if (!pk || p.level() < pk->minLevel) set(l.perk, 0);
+    if (!isLethal(l.lethal)) set(l.lethal, GT_FRAG);
+    if (!isTactical(l.tactical)) set(l.tactical, GT_FLASH);
+    if (!isFieldUpgrade(l.fieldUpgrade)) set(l.fieldUpgrade, GT_DRONE);
+    for (int tier = 0; tier < PERK_TIERS; tier++)
+        if (l.perks[tier] != 0 && perkTier(l.perks[tier]) != tier) set(l.perks[tier], 0);
+    const std::array<int, STREAK_SLOTS> defaults = Loadout().streaks;
+    std::set<int> streaks;
+    for (int& s : l.streaks) {
+        if (s <= SS_NONE || s >= SS_COUNT || streaks.count(s)) {
+            int next = SS_UAV;
+            for (int d : defaults) if (!streaks.count(d)) { next = d; break; }
+            while (streaks.count(next)) ++next;
+            set(s, next);
+        }
+        streaks.insert(s);
     }
     fixes += normalizeGadgets(l.gadgets);
     return fixes;
@@ -296,7 +308,7 @@ void sanitize(prog::Profile& p) {
     if (i.loadouts.size() > MAX_LOADOUTS) i.loadouts.resize(MAX_LOADOUTS);
     if (i.loadouts.empty()) i.loadouts.push_back(defaultLoadout(0));
     for (auto& l : i.loadouts) normalize(l, p);
-    if (i.active < -1 || i.active >= (int)i.loadouts.size()) i.active = -1;
+    if (i.active >= PRESET_BASE ? i.active >= PRESET_BASE + PRESET_COUNT : i.active < -1 || i.active >= (int)i.loadouts.size()) i.active = -1;
 }
 EffectiveStats resolve(const WeaponConfig& input) {
     WeaponConfig c = input; normalize(c);
@@ -338,17 +350,18 @@ WeaponConfig fromLegacy(int w, int optic, bool supp, bool grip, int skin, int ch
     if (grip) c.attachments[UNDERBARREL] = FOREGRIP;
     normalize(c); return c;
 }
-void migrateLegacy(prog::Profile& p) {
+void migrateLegacy(prog::Profile& p, const std::array<LegacyClass, LEGACY_CLASS_COUNT>& classes, int activeClass) {
     p.inventory = Inventory();
     refreshUnlocks(p);
     int count = INITIAL_LOADOUTS;
-    for (int n = INITIAL_LOADOUTS; n < prog::CLASS_SLOTS; n++) if (p.cls[n].used || p.activeClass == n) count = n + 1;
+    for (int n = INITIAL_LOADOUTS; n < LEGACY_CLASS_COUNT; n++) if (classes[n].used || activeClass == n) count = n + 1;
     p.inventory.loadouts.resize(count);
     for (int n = 0; n < count; n++) {
-        const auto& c = p.cls[n]; auto& l = p.inventory.loadouts[n];
+        const auto& c = classes[n]; auto& l = p.inventory.loadouts[n];
         l.name = c.used ? c.name : defaultLoadout(n).name;
-        l.melee = c.melee; l.grenade = c.grenade; l.perk = c.perk;
+        l.melee = c.melee;
         l.gadgets = {{c.grenade, GT_FRAG, GT_FLASH}}; normalizeGadgets(l.gadgets);
+        equipmentFromKit(l, c.grenade);
         const int guns[] = {c.primary, c.secondary};
         for (int g = 0; g < 2; g++) {
             const int w = guns[g];
@@ -357,7 +370,71 @@ void migrateLegacy(prog::Profile& p) {
             grantSkin(p.inventory, w, l.build[g].skin); grantCharm(p.inventory, l.build[g].charm);
         }
     }
-    p.inventory.active = p.activeClass >= 0 && p.activeClass < count ? p.activeClass : -1;
+    p.inventory.active = activeClass >= 0 && activeClass < count ? activeClass : -1;
+}
+bool isLethal(int t) { return t == GT_FRAG; }
+bool isTactical(int t) { return t == GT_FLASH || t == GT_SMOKE; }
+bool isFieldUpgrade(int t) { return t == GT_DRONE || t == GT_SENTRY || t == GT_DSHK || t == GT_ANTIAIR || t == GT_DECOY; }
+void equipmentFromKit(Loadout& l, int held) {
+    // The held grenade stays first so the migrated kit deploys with the same item in hand.
+    for (int i = 1; i < 3; i++) if (l.gadgets[i] == held) std::swap(l.gadgets[0], l.gadgets[i]);
+    l.lethal = GT_FRAG;
+    l.tactical = GT_FLASH;
+    for (int i = 2; i >= 0; i--) if (isTactical(l.gadgets[i])) l.tactical = l.gadgets[i];
+    l.fieldUpgrade = GT_DRONE;
+    for (int i = 2; i >= 0; i--) if (isFieldUpgrade(l.gadgets[i])) l.fieldUpgrade = l.gadgets[i];
+    l.streaks = Loadout().streaks;
+    int slot = STREAK_SLOTS - 1; // Air support and the C130 moved from the gadget kit into the streak pool.
+    for (int type : l.gadgets)
+        if (type == GT_AIR) l.streaks[slot--] = SS_AIR_SUPPORT;
+        else if (type == GT_GUNSHIP) l.streaks[slot--] = SS_GUNSHIP;
+}
+bool setEquipment(Loadout& l, int type) {
+    if (isLethal(type)) l.lethal = type;
+    else if (isTactical(type)) l.tactical = type;
+    else if (isFieldUpgrade(type)) l.fieldUpgrade = type;
+    else return false;
+    int at = 0;
+    while (at < 2 && l.gadgets[at] != type) ++at;
+    if (l.gadgets[at] == type) std::swap(l.gadgets[0], l.gadgets[at]);
+    else l.gadgets[0] = type;
+    normalizeGadgets(l.gadgets);
+    return true;
+}
+int perkTier(int perk) {
+    switch (perk) {
+        case PERK_FAST_SPRINT: case PERK_SCAVENGER: return 0;
+        case PERK_QUICK_RELOAD: case PERK_REGEN: return 1;
+        case PERK_SILENT: return 2;
+        default: return -1;
+    }
+}
+std::vector<int> perksInTier(int tier) {
+    std::vector<int> out;
+    for (int p = 1; p < PERK_COUNT; p++) if (perkTier(p) == tier) out.push_back(p);
+    return out;
+}
+const Loadout& presetLoadout(int preset) {
+    static const std::vector<Loadout> presets = [] {
+        std::vector<Loadout> out;
+        auto add = [&](const char* name, int weapon, int tactical, int field, int p1, int p2) {
+            Loadout l; l.name = name; l.build[0].weapon = weapon;
+            l.gadgets = {{GT_FRAG, tactical, field}}; equipmentFromKit(l, GT_FRAG);
+            l.perks = {{p1, p2, PERK_SILENT}}; out.push_back(l);
+        };
+        add("ASSAULT", W_M4, GT_FLASH, GT_DRONE, PERK_SCAVENGER, PERK_QUICK_RELOAD);
+        add("SMG", W_MP7, GT_FLASH, GT_DECOY, PERK_FAST_SPRINT, PERK_QUICK_RELOAD);
+        add("SNIPER", W_M24, GT_SMOKE, GT_DRONE, PERK_FAST_SPRINT, PERK_REGEN);
+        add("SHOTGUN", W_SPAS, GT_FLASH, GT_SENTRY, PERK_FAST_SPRINT, PERK_REGEN);
+        add("LMG", W_ARSENAL_LMG_01, GT_SMOKE, GT_DSHK, PERK_SCAVENGER, PERK_QUICK_RELOAD);
+        return out;
+    }();
+    return presets[std::max(0, std::min(preset, PRESET_COUNT - 1))];
+}
+bool copyPreset(Inventory& i, int preset, int slot) {
+    if (preset < 0 || preset >= PRESET_COUNT || !indexOk(i, slot)) return false;
+    i.loadouts[slot] = presetLoadout(preset);
+    return true;
 }
 Loadout defaultLoadout(int index) {
     Loadout l; l.name = "LOADOUT " + std::to_string(index + 1); return l;
@@ -382,12 +459,15 @@ bool deleteLoadout(Inventory& i, int n) {
     if (i.loadouts.size() == 1) { i.loadouts[0] = defaultLoadout(0); return true; }
     i.loadouts.erase(i.loadouts.begin() + n);
     if (i.active == n) i.active = std::min(n, (int)i.loadouts.size() - 1);
-    else if (i.active > n) --i.active;
+    else if (i.active > n && i.active < PRESET_BASE) --i.active;
     return true;
 }
 bool activateLoadout(Inventory& i, int n) {
-    if (n != -1 && !indexOk(i, n)) return false;
+    if (n != -1 && !indexOk(i, n) && (n < PRESET_BASE || n >= PRESET_BASE + PRESET_COUNT)) return false;
     i.active = n; return true;
 }
-const Loadout* activeLoadout(const Inventory& i) { return indexOk(i, i.active) ? &i.loadouts[i.active] : nullptr; }
+const Loadout* activeLoadout(const Inventory& i) {
+    if (i.active >= PRESET_BASE && i.active < PRESET_BASE + PRESET_COUNT) return &presetLoadout(i.active - PRESET_BASE);
+    return indexOk(i, i.active) ? &i.loadouts[i.active] : nullptr;
+}
 } // namespace armory

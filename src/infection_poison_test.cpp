@@ -17,7 +17,7 @@
 int runInfectionPoisonTests(Game&) {
     int passed=0,failed=0;auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[infection-poison] %s %s",ok?"PASS":"FAIL",name);};
     const auto settings=g_set;const auto profile=prog::g_prof;const bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;settingsDefaultKeys();
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;settingsDefaultKeys();
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),observer=std::make_unique<Game>();Game& h=*host;Game& c=*client;Game& o=*observer;
     auto cleanup=[&](){for(auto* g:{&h,&c,&o}){g->pvpStop();g->net.leave();g->audio.shutdown();}g_set=settings;prog::g_prof=profile;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;};
     const auto* map=mapDefByKey("foundry");if(!map){cleanup();return 1;}

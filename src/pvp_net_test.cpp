@@ -13,7 +13,7 @@ int runPvpNetTests(Game&) {
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[pvpnettest] %s %s",ok?"PASS":"FAIL",name);};
     auto savedProfile=g_prof;bool savedDirty=g_profDirty,savedReadOnly=g_profReadOnly;
     auto savedSettings=g_set;
-    g_profReadOnly=true;g_prof.activeClass=-1;g_prof.inventory.active=-1;
+    g_profReadOnly=true;g_prof.inventory.active=-1;
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),ally=std::make_unique<Game>();
     Game& h=*host;Game& c=*client;Game& a=*ally;
     auto cleanup=[&](){for(Game* g:{&h,&c,&a}){g->pvpStop();g->net.leave();}g_prof=savedProfile;g_profDirty=savedDirty;g_profReadOnly=savedReadOnly;g_set=savedSettings;};

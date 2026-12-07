@@ -10,13 +10,18 @@
 #include "weapon_roster.h"
 
 struct WeaponDef;
-namespace prog { struct Profile; struct Class; }
+namespace prog { struct Profile; }
 
 namespace armory {
 // Assigning an occupied weapon swaps slots, keeping number keys unambiguous.
 bool assignWeaponKey(std::array<int,10>& keys, int slot, int weapon);
 void normalizeWeaponKeys(std::array<int,10>& keys);
-constexpr int WEAPON_CAP = WEAPON_STORAGE_CAP, INITIAL_LOADOUTS = 3, MAX_LOADOUTS = 12, STICKER_COUNT = 8;
+constexpr int WEAPON_CAP = WEAPON_STORAGE_CAP, INITIAL_LOADOUTS = 3, MAX_LOADOUTS = 10, STICKER_COUNT = 8;
+// Inventory::active: 0..size-1 custom slot, PRESET_BASE + n preset class, -1 no class (tests and capture runs only:
+// the start weapon with the whole arsenal; Game::progInit never leaves a real run there).
+constexpr int PRESET_COUNT = 5, PRESET_BASE = 100, PERK_TIERS = 3, STREAK_SLOTS = 3, LEGACY_CLASS_COUNT = 5;
+// Persisted scorestreak ids: never reorder. 1..3 equal modes.h Streak.
+enum StreakId { SS_NONE = 0, SS_UAV, SS_CARE_PACKAGE, SS_SENTRY, SS_AIR_SUPPORT, SS_GUNSHIP, SS_COUNTER_UAV, SS_COUNT };
 enum Slot { OPTIC, MUZZLE, BARREL, UNDERBARREL, MAGAZINE, STOCK, AMMUNITION, SLOT_COUNT };
 // Persisted IDs: never reorder. Zero means the weapon's stock part in every slot.
 enum AttachmentId { ATT_STOCK = 0, IRON_SIGHT, RED_DOT, ACOG, SCOPE, SUPPRESSOR, FOREGRIP,
@@ -43,9 +48,23 @@ struct WeaponConfig {
 struct Loadout {
     std::string name = "LOADOUT";
     WeaponConfig build[2];
-    int melee = 0, grenade = 0, perk = 0;
-    std::array<int, 3> gadgets{{0, 1, 2}}; // Stable GrenadeType IDs, never mode-pool indices.
+    int melee = 0;                                     // 0 combat knife, 1 katana
+    int lethal = 0, tactical = 1, fieldUpgrade = 3;    // GrenadeType ids (frag, flash, recon drone)
+    std::array<int, PERK_TIERS> perks{};               // modes.h Perk id per tier, 0 = none
+    std::array<int, STREAK_SLOTS> streaks{{SS_UAV, SS_CARE_PACKAGE, SS_SENTRY}};
+    // The 3-gadget kit the runtime still carries (stable GrenadeType ids; [0] is held first) until lethal /
+    // tactical / field upgrade replace it. Keep it in step with setEquipment() / equipmentFromKit().
+    std::array<int, 3> gadgets{{0, 1, 2}};
     Loadout() { build[1].weapon = W_DEAGLE; }   // G22 retired: the DEAGLE .50 is the default sidearm
+};
+// One pre-Armory class record; only read from old profiles and converted once.
+struct LegacyClass {
+    std::string name = "CLASS";
+    int primary = W_M4, secondary = W_DEAGLE, melee = 0, grenade = 0;
+    int optic[2] = {-1, -1};
+    bool supp[2] = {false, false}, grip[2] = {false, false};
+    int perk = 0;
+    bool used = false;
 };
 struct Inventory {
     // Ownership is independent of selection, compatibility, XP and base-weapon ownership.
@@ -53,7 +72,7 @@ struct Inventory {
     std::set<std::pair<int, int>> attachments, skins; // (weapon, item ID)
     std::set<int> charms, stickers;
     std::vector<Loadout> loadouts;
-    int active = -1; // -1 preserves the legacy Arsenal start-weapon choice
+    int active = -1; // see PRESET_BASE above
     Inventory();   // all existing weapons accessible; three initial loadouts
 };
 enum ValidationMode { OWNED, COMPATIBILITY_ONLY };
@@ -94,7 +113,18 @@ void sanitize(prog::Profile&);
 EffectiveStats resolve(const WeaponConfig&); // compatibility-only; cosmetics never affect stats
 WeaponDef resolveWeapon(const WeaponConfig&); // copy of WEAPONS with effective scalar balance
 WeaponConfig fromLegacy(int weapon, int optic, bool suppressor, bool grip, int skin = 0, int charm = -1);
-void migrateLegacy(prog::Profile&); // called exactly once when reading version 1
+void migrateLegacy(prog::Profile&, const std::array<LegacyClass, LEGACY_CLASS_COUNT>&, int activeClass); // version 1 files only
+// Fills lethal / tactical / field upgrade / streaks from an old 3-gadget kit; `held` is the old grenade choice.
+void equipmentFromKit(Loadout&, int held);
+// Equips one lethal / tactical / field upgrade and makes it the first gadget of the kit; false = not a gear id.
+bool setEquipment(Loadout&, int grenadeType);
+bool isLethal(int grenadeType);
+bool isTactical(int grenadeType);
+bool isFieldUpgrade(int grenadeType);
+int perkTier(int perk);                            // 0..2, -1 unknown / none
+std::vector<int> perksInTier(int tier);
+const Loadout& presetLoadout(int preset);          // ASSAULT, SMG, SNIPER, SHOTGUN, LMG
+bool copyPreset(Inventory&, int preset, int slot); // into an existing custom slot
 Loadout defaultLoadout(int index);
 int createLoadout(Inventory&, const std::string& name = ""); // index or -1 at cap
 bool renameLoadout(Inventory&, int index, const std::string& name);

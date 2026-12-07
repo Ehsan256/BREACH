@@ -10,7 +10,7 @@ int runChristmasAuditGameTests(Game& g){
     const auto savedSettings=g_set;const auto savedProfile=prog::g_prof;
     const bool savedReadOnly=prog::g_profReadOnly,savedDirty=prog::g_profDirty;
     struct Restore {decltype(g_set) settings;decltype(prog::g_prof) profile;bool readOnly,dirty;~Restore(){g_set=settings;prog::g_prof=profile;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;}} restore{savedSettings,savedProfile,savedReadOnly,savedDirty};
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     int pass=0,fail=0;auto check=[&](const char* label,bool ok){(ok?pass:fail)++;logLine("[christmasaudit] %s %s",ok?"PASS":"FAIL",label);};
     g.pvpStop();g.net.leave();g.mute=true;g.mapIndex=christmasMapId();g.gameMode=MODE_PRACTICE;
     g.buildLevel();g.resetGame();g.state=ST_PLAY;g.demo=false;g.hostilesEnabled=false;g.pvpBotCount=1;g.botRoster.clear();g.botRosterCustom=false;g.clearGameplayInput();

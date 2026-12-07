@@ -5,7 +5,7 @@
 int runPalaceHazardTests(Game& g) {
     int pass=0,fail=0;auto ck=[&](const char* n,bool ok){(ok?pass:fail)++;logLine("[palacehazards] %s %s",ok?"PASS":"FAIL",n);};
     const auto profile=prog::g_prof;const bool ro=prog::g_profReadOnly,dirty=prog::g_profDirty;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     g.pvpStop();g.net.leave();g.mapIndex=woodenPalaceMapId();g.gameMode=MODE_PRACTICE;g.buildLevel();
     const auto geometry=g.colliders;
     auto ready=[&](){

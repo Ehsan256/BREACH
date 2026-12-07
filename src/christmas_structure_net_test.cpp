@@ -10,7 +10,7 @@ int runChristmasStructureNetTests(Game&){
     int pass=0,fail=0;auto check=[&](const char* label,bool ok){(ok?pass:fail)++;logLine("[christmasstructurenet] %s %s",ok?"PASS":"FAIL",label);};
     const auto settings=g_set;const auto profile=prog::g_prof;const bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;
     struct Restore {decltype(g_set) settings;decltype(prog::g_prof) profile;bool readOnly,dirty;~Restore(){g_set=settings;prog::g_prof=profile;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;}} restore{settings,profile,readOnly,dirty};
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;rnd01Seed(71);
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;rnd01Seed(71);
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),late=std::make_unique<Game>();Game& h=*host;Game& c=*client;Game& o=*late;
     bool joined=false;
     auto cleanup=[&](){for(Game* g:{&h,&c,&o}){g->pvpStop();g->net.leave();}};

@@ -16,7 +16,7 @@ int runKatanaDashTests(Game&) {
     auto check=[&](bool ok,const char* name){logLine("[katanatest] %s %s",ok?"PASS":"FAIL",name);if(!ok)failures++;};
     const auto profile=prog::g_prof;const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
     const Settings settings=g_set;const UpgLevels levels=g_upgLocal;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;g_upgLocal=UpgLevels();
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;g_upgLocal=UpgLevels();
     auto fixture=std::make_unique<Game>();Game& g=*fixture;
     auto fresh=[&](){g.pvpStop();g.net.leave();g.resetGame();g.enemies.clear();g.colliders.clear();g.ramps.clear();g.trav.clear();
         g.activePowerups.clear();g.pickups.clear();g.eProjs.clear();g.pendingSpawns.clear();g.bounds={-20,20,-20,20};g.buildCollisionGrid();

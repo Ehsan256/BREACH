@@ -236,7 +236,7 @@ int runPvpEvolutionTests(Game& testGame) {
           race.evolutionReloadScale(1)==1&&race.evolutionLeader()==-1&&!race.evolutionPulseActive());
 
     struct Restore {prog::Profile p=prog::g_prof;bool dirty=prog::g_profDirty,ro=prog::g_profReadOnly;Settings s=g_set;decltype(g_upgLocal) upgrades=g_upgLocal;~Restore(){g_upgLocal=upgrades;prog::g_prof=p;prog::g_profDirty=dirty;prog::g_profReadOnly=ro;g_set=s;}} restore;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto fixture=std::make_unique<Game>();Game& g=*fixture;
     const auto* map=mapDefByKey("foundry");
     if(map) {

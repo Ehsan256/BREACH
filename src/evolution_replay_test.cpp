@@ -10,7 +10,7 @@ int runEvolutionReplayTests(Game&) {
     int pass=0,fail=0;
     auto check=[&](const char* name,bool ok){(ok?pass:fail)++;logLine("[evolutionreplay] %s %s",ok?"PASS":"FAIL",name);};
     const auto settings=g_set;const auto upgrades=g_upgLocal;const auto profile=prog::g_prof;const bool ro=prog::g_profReadOnly,dirty=prog::g_profDirty;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto instance=std::make_unique<Game>();auto& g=*instance;
     auto finish=[&](){g.pvpStop();g.net.leave();g_set=settings;g_upgLocal=upgrades;prog::g_prof=profile;prog::g_profReadOnly=ro;prog::g_profDirty=dirty;logLine("[evolutionreplay] %d passed, %d failed",pass,fail);return fail;};
     const auto* map=mapDefByKey("foundry");if(!map){check("test arena available",false);return finish();}

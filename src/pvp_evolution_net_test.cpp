@@ -13,7 +13,7 @@ int runPvpEvolutionNetTests(Game&) {
     auto check=[&](const std::string& label,bool ok){(ok?passed:failed)++;logLine("[evolutionnet] %s %s",ok?"PASS":"FAIL",label.c_str());};
     const auto profile=prog::g_prof;const auto settings=g_set;
     const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;g_set.autoReload=true;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;g_set.autoReload=true;
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),observer=std::make_unique<Game>();Game& h=*host;Game& c=*client;Game& o=*observer;bool observerJoined=false;
     auto cleanup=[&](){for(auto* g:{&h,&c,&o}){g->pvpStop();g->net.leave();}prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;g_set=settings;};
     const char* arena=std::getenv("MW4_PVP_TEST_MAP");

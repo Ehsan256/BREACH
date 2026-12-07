@@ -7,7 +7,7 @@
 int runHuntNetTests(Game&){
     int pass=0,fail=0;auto check=[&](const char* name,bool value){(value?pass:fail)++;logLine("[huntnet] %s %s",value?"PASS":"FAIL",name);};
     const auto profile=prog::g_prof;const auto settings=g_set;const bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),medic=std::make_unique<Game>(),late=std::make_unique<Game>();Game& h=*host;Game& c=*client;Game& m=*medic;Game& j=*late;bool fourthJoined=false;
     auto cleanup=[&](){for(auto* g:{&h,&c,&m,&j}){g->pvpStop();g->net.leave();}prog::g_prof=profile;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;g_set=settings;};
     for(auto* g:{&h,&c,&m,&j}){g->mapIndex=11;g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();g->state=ST_PLAY;g->hostilesEnabled=false;g->clearGameplayInput();}

@@ -112,11 +112,10 @@ int Game::gadgetPoolSlot(int slot) const {
     if(!pvpOn()&&slot>=3)return slot==3?GT_AIR:slot==4?GT_GUNSHIP:slot==5?GT_ANTIAIR:GT_DSHK;
     return clampInt(slot,0,GT_DSHK);
 }
-// Hunt and Evolution have fixed utility sets; every other mode carries a 3-gadget kit.
-bool Game::gadgetKitEditable() const {return !huntOn()&&!pvpEvolutionOn()&&gameMode!=MODE_EXTRACTION&&gadgetPoolSize()>3;}
-int Game::gadgetSlots() const {return gadgetKitEditable()?3:gadgetPoolSize();}
+// Modes with an assigned utility set expose their whole pool; the others carry a 3-gadget kit (loadoutPolicy).
+int Game::gadgetSlots() const {return loadoutPolicyNow().gadgetPicker&&gadgetPoolSize()>3?3:gadgetPoolSize();}
 int Game::gadgetSlot(int slot) const {
-    if(!gadgetKitEditable())return gadgetPoolSlot(slot);
+    if(!loadoutPolicyNow().gadgetPicker||gadgetPoolSize()<=3)return gadgetPoolSlot(slot);
     return gadgetPoolSlot(clampInt(gadgetKit[clampInt(slot,0,2)],0,gadgetPoolSize()-1));
 }
 
@@ -136,9 +135,12 @@ void Game::gadgetPickClose(bool commit){
             std::array<int,3> saved;
             for(int s=0;s<3;s++)saved[s]=gadgetPoolSlot(pick[s]);
             auto& inventory=prog::g_prof.inventory;
-            auto& stored=inventory.active>=0&&inventory.active<(int)inventory.loadouts.size()?
-                inventory.loadouts[inventory.active].gadgets:prog::g_prof.arsenalGadgets;
-            if(stored!=saved){stored=saved;if(!prog::g_profReadOnly&&!prog::g_prof.storageReadOnly)prog::g_profDirty=true;}
+            armory::Loadout* custom=inventory.active>=0&&inventory.active<(int)inventory.loadouts.size()?&inventory.loadouts[inventory.active]:nullptr;
+            auto& stored=custom?custom->gadgets:prog::g_prof.arsenalGadgets;
+            if(stored!=saved){
+                stored=saved;if(custom)armory::equipmentFromKit(*custom,custom->gadgets[0]);
+                if(!prog::g_profReadOnly&&!prog::g_prof.storageReadOnly)prog::g_profDirty=true;
+            }
             bool held=false;for(int s=0;s<3;s++)if(gadgetSlot(s)==grenadeType)held=true;
             if(!held)grenadeType=gadgetSlot(0);
         }
@@ -146,7 +148,7 @@ void Game::gadgetPickClose(bool commit){
     gadgetPickOpen=false;
 }
 bool Game::gadgetPickUpdate(){
-    if(!gadgetKitEditable()){gadgetPickOpen=false;return false;}
+    if(!loadoutPolicyNow().gadgetPicker||gadgetPoolSize()<=3){gadgetPickOpen=false;return false;}
     if(actPressed(ACT_GRENADE_TYPE)){
         if(gadgetPickOpen)gadgetPickClose(false);else gadgetPickOpenNow();
         pressed[g_set.key[ACT_GRENADE_TYPE]]=false;
@@ -192,7 +194,7 @@ bool Game::gadgetPickUpdate(){
 void Game::gadgetPickDraw(float W,float H){
     const Vec4 C_WHITE(1,1,1,1),C_DIM(.62f,.66f,.66f,1),C_ACCENT(.98f,.78f,.32f,1);
     if(!gadgetPickOpen){
-        if(gadgetKitEditable()){
+        if(loadoutPolicyNow().gadgetPicker&&gadgetPoolSize()>3){
             hud.rect(W*.5f-150*hud720(W,H),H*.82f,300*hud720(W,H),H*.07f,Vec4(.06f,.09f,.08f,.97f));
             hud.centered(fontSmall,W*.5f,H*.84f,.52f*hud720(W,H),C_ACCENT,"[Y] CHANGE GADGETS");
         }

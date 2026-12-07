@@ -13,11 +13,11 @@ int runPvpDroneTests(Game&) {
     int passed=0,failed=0;
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[pvpdrone] %s %s",ok?"PASS":"FAIL",name);};
     const auto profile=prog::g_prof;const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
-    const auto settings=g_set;prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    const auto settings=g_set;prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     {
-        prog::Class loadout=prog::classDefault(0);loadout.grenade=GT_DRONE;
-        prog::classValidate(loadout,prog::g_prof);
-        check("saved classes cannot carry the PvP drone into ordinary modes",loadout.grenade==GT_FRAG);
+        armory::Loadout loadout;loadout.lethal=loadout.tactical=GT_DRONE;
+        armory::normalize(loadout,prog::g_prof);
+        check("saved classes cannot carry the PvP drone into ordinary modes",loadout.lethal==GT_FRAG&&loadout.tactical==GT_FLASH);
     }
     {
         MeshBuilder body,rotor,lights;pvpBuildDroneModel(body,rotor,lights);

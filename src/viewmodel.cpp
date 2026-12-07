@@ -973,7 +973,7 @@ void Game::finishReload() {
 void Game::switchWeapon(int idx) {
     if(huntOn()&&(!huntWeaponAllowed(pvpLocalId(),idx)||huntPlayerDisguised(hunt,pvpLocalId())))return;
     if (pvpEvolutionOn()) return; // Only an authoritative promotion can change the assigned weapon.
-    if (!pvpEvolutionAllowedWeapon(idx) || idx == curWeapon) return;
+    if (!pvpEvolutionAllowedWeapon(idx) || !loadoutCarries(idx) || idx == curWeapon) return;
     if (meleeTimer > 0 || weapons[curWeapon].switchTimer > 0.28f) {      // B6: hands busy - remember the request for a moment
         if (state == ST_PLAY) queuePush(actQueue, QA_SWITCH, idx);
         return;

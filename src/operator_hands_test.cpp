@@ -115,7 +115,7 @@ int runOperatorHandsTests(Game&) {
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[operatorhandstest] %s %s",ok?"PASS":"FAIL",name);};
     const Settings settings=g_set;const UpgLevels upgrades=g_upgLocal;
     const auto savedProfile=prog::g_prof;const bool profileReadOnly=prog::g_profReadOnly,profileDirty=prog::g_profDirty;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     g_upgLocal=UpgLevels();g_set.autoReload=false;g_set.adsToggle=false;
     g_set.vmPreset=0;g_set.vmOffX=g_set.vmOffY=g_set.vmOffZ=0;g_set.vmFov=62;
     auto fixture=std::make_unique<Game>();Game& g=*fixture;
