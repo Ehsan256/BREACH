@@ -14,7 +14,7 @@ struct PvpPostMatch {
 std::string pvpEncodePost(const PvpPostMatch&);
 bool pvpDecodePost(const char*,PvpPostMatch&);
 struct PvpPostLayout {
-    float x=0,y=0,w=0,h=0,ui=1,row=0,tableY=0,voteY=0,teamY=0,readyY=0;
+    float x=0,y=0,w=0,h=0,ui=1,row=0,tableY=0,progY=0,voteY=0,teamY=0,readyY=0;
     int rows=8;
 };
 PvpPostLayout pvpPostLayout(int width,int height);

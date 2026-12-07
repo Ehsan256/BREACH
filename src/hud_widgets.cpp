@@ -133,7 +133,7 @@ void Game::hudNameplates(const Mat4& vp) {
     const PvpPlayer* local = pvpOn() ? pvpm.find(pvpLocalId()) : nullptr;
     const int hudTeam = local ? local->team : net.myTeam();
     const Vec3 eye = cameraPos(), forward = cameraForward();
-    const uitheme::TeamPalette colors = uitheme::palette(uitheme::CB_OFF);
+    const uitheme::TeamPalette colors = uitheme::palette(g_set.colorblind);
     auto plate = [&](const Vec3& feet, const std::string& label, bool mate, float health) {
         float sx = 0, sy = 0;
         bool visible = false;

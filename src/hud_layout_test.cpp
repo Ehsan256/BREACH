@@ -3,6 +3,8 @@
 // element, and the modal pieces (X menu, wave summary card) stay clear of the zones they must not cover.
 #include "game.h"
 #include "hud_layout.h"
+#include "hud_fx.h"
+#include "pvp_visibility.h"
 #include "ui/hud_context.h"
 #include "ui/hud_widgets.h"
 #include "ui/ui_project.h"
@@ -73,6 +75,50 @@ void checkFoundation() {
     report("every icon id has an atlas entry", found == ICON_COUNT, detail);
 }
 
+// ROUND minimap and HUD TEXT SIZE: both are pure geometry, so no GL or fonts are needed.
+void checkPlayerSettings() {
+    HUD hud;
+    const Vec2 big[4] = {{-50, -50}, {150, -50}, {150, 150}, {-50, 150}};
+    hudClipCircle(50, 50, 50);
+    hudClipQuad(hud, big, Vec4(1, 1, 1, 1), 0, 0, 100, 100);
+    hudClipCircle(0, 0, 0);
+    bool inRound = !hud.verts.empty(), reaches = false;
+    for (const auto& v : hud.verts) {
+        const float d = std::sqrt((v.x - 50) * (v.x - 50) + (v.y - 50) * (v.y - 50));
+        inRound = inRound && d <= 50.01f;
+        reaches = reaches || d > 49.0f;
+    }
+    report("round minimap clips map geometry to the circle", inRound && reaches && hud.verts.size() % 4 == 0);
+    hud.verts.clear();
+    hudClipQuad(hud, big, Vec4(1, 1, 1, 1), 0, 0, 100, 100);
+    bool corner = false;
+    for (const auto& v : hud.verts) corner = corner || (v.x == 0 && v.y == 0);
+    report("square minimap still fills its corners", corner);
+    PvpMapTransform m;
+    m.size = 100; m.round = true;
+    const Vec2 out = m.clampInside(Vec2(100, 100), 10), in = m.clampInside(Vec2(60, 55), 10);
+    report("round minimap markers stay on the face", std::fabs(std::sqrt((out.x - 50) * (out.x - 50) + (out.y - 50) * (out.y - 50)) - 40) < .01f && in.x == 60 && in.y == 55);
+
+    Font f;
+    f.tex = 1; f.pixelHeight = 30; f.texW = f.texH = 64;
+    for (auto& g : f.glyphs) g = {0, 0, 10, 30, 10};
+    auto bounds = [&](float& x0, float& y0, float& x1, float& y1) {
+        hud.verts.clear();
+        hud.text(f, 100, 100, 1.0f, Vec4(1, 1, 1, 1), "ABCD", false);
+        x0 = y0 = 1e9f; x1 = y1 = -1e9f;
+        for (const auto& v : hud.verts) { x0 = std::min(x0, v.x); y0 = std::min(y0, v.y); x1 = std::max(x1, v.x); y1 = std::max(y1, v.y); }
+    };
+    float ax, ay, ar, ab, bx, by, br, bb;
+    bounds(ax, ay, ar, ab);
+    g_hudTextScale = 1.4f;
+    bounds(bx, by, br, bb);
+    const float wide = f.measure("ABCD", 1.0f), fitted = f.measure("ABCD", hudFit(1.0f, wide, 40));
+    g_hudTextScale = 1.0f;
+    report("HUD text size scales drawing and measuring together", std::fabs((br - bx) - 1.4f * (ar - ax)) < .01f && std::fabs(wide - 56) < .01f && std::fabs((br - bx) - wide) < .01f);
+    report("larger HUD text keeps its line middle", std::fabs((by + bb) - (ay + ab)) < .01f && std::fabs(bx - ax) < .01f);
+    report("fitted text keeps its panel width at the largest size", std::fabs(fitted - 40) < .01f);
+}
+
 void checkCase(float W, float H, float us) {
     char tag[96];
     snprintf(tag, sizeof tag, "%dx%d hudScale %.1f", (int)W, (int)H, us);
@@ -118,6 +164,7 @@ int runHudTests() {
     for (auto& s : res) checkCase(s.w, s.h, 1.0f);
     for (float us : {0.7f, 1.3f}) for (auto& s : res) checkCase(s.w, s.h, us);
     checkFoundation();
+    checkPlayerSettings();
     report("ui scale monotonic with height", hudUi(1280, 720) < hudUi(1920, 1080) && hudUi(1920, 1080) <= hudUi(2560, 1440));
     report("ultrawide HUD stays in a 16:9 frame", hudLayout(3440, 1440).safe.w <= 1440 * 16.0f / 9.0f + 1);
     logLine("[hudtest] ---- %d pass, %d fail ----", s_pass, s_fail);

@@ -1673,6 +1673,7 @@ private:
     void pvpDrawDroneWorld();
     void pvpDrawHud();                     // hud_fx.cpp: score / timer / points strip
     void pvpDrawSummary();                 // hud_fx.cpp: end of match card
+    void pvpDrawProgress(const struct PvpPostLayout&);   // pvp_postmatch_progress.cpp: weapon XP, unlocks, medals
     // extra PvP modes / streaks / perks (modes.h, modes_glue.cpp)
     // ---- class systems (support_systems.cpp): perks, scorestreaks, lethal / tactical / field upgrade
     bool openKit() const;                            // no class selected (tests, captures): old gadget pool, nothing to earn
@@ -2294,6 +2295,7 @@ public:
     void  progWaveClear();
     void  progObjective();
     void  progDeath();
+    void  progMatchBegin();                  // pvpStart: baseline for the post-match report
     void  progTick(float dt);                  // periodic save, level-up toast, wave-clear detection, ident sync
     void  progDeadUpdate(float dt);            // dead in a LAN game: killcam, then spectate / free cam (sets prt.camOn)
     void  progHostKillcam(float dt);           // host: record every player's recent view

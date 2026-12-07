@@ -194,6 +194,9 @@ struct Font {
     float measure(const std::string& text, float scale) const;
 };
 int fontNextCode(const std::string& s, size_t& i);       // next code point of s (advances i)
+// Player's HUD TEXT SIZE (0.8..1.4). Set by Game::render around the gameplay HUD only. Font::measure and HUD text both
+// apply it (about the line's middle), so right aligned, centred and width fitted text follow without extra code.
+inline float g_hudTextScale = 1.0f;
 
 // ---- HUD ----
 // edge: SDF quads only, how far (in distance field units, 0..0.45) the glyph / icon is grown, for outlines.

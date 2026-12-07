@@ -146,10 +146,27 @@ struct KcPlayer {
     float duration() const { return s.empty() ? 0.0f : s.back().t - s.front().t; }
 };
 
+// ---- one match, for the post-match screen: the profile at the start plus the feats the profile does not store
+struct MatchRecord {
+    Profile start;
+    int multi[3] = {};                                         // double, triple, 4+ kill medals
+    int streak = 0, bestStreak = 0;
+    void begin(const Profile& p);
+    void kill(int combo);                                      // combo = this kill's place in a quick chain, 1 = single
+    void death() { streak = 0; }
+};
+struct MatchWeapon {
+    int weapon = 0;
+    long gained = 0, xp = 0, from = 0, next = 0;               // from..next = the bar toward the next unlock; next 0 = all unlocked
+    std::string nextName;
+};
+std::vector<MatchWeapon> matchWeapons(const MatchRecord& m, const Profile& now);   // weapons that earned XP, most first
+std::vector<std::string> matchUnlocks(const MatchRecord& m, const Profile& now);   // level ups, parts, camos, cosmetics, challenges
 
 // ---- per-run runtime state owned by Game (prog_game.cpp); plain data so game.h only needs this header
 struct Runtime {
     int xpEvent[XPE_COUNT] = {}, xpBonus = 0;   // XP earned this match, for the post-match breakdown
+    MatchRecord match;
     bool camOn = false;                                        // camera override (spectate / killcam), read by Game::cameraPos / Forward / Right
     float camX = 0, camY = 0, camZ = 0, camYaw = 0, camPitch = 0;
     SpecState spec;                                            // dead player's follow target / free cam

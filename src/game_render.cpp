@@ -471,10 +471,13 @@ void Game::render() {
         const bool fixedUi=aerial||antiAirHandsBusy()||(pvpOn()&&pvpm.over)||state==ST_MENU||state==ST_PAUSE||state==ST_DEAD||wpnMenuOpen||armoryVisible();
         hud.userAlpha = fixedUi?1.f:g_set.hudOpacity;
         g_hudScale = fixedUi?1.f:g_set.hudScale; // Sensor markers and menu hit targets share client coordinates.
+        const bool modalPanel=upg.open||gadgetPickOpen||msUi.open||waveSupport.open||coopTactics.wheel;   // fixed columns, like menus
+        g_hudTextScale = fixedUi||modalPanel?1.f:g_set.hudTextSize;
         if(state==ST_DEAD&&deathLoadoutOpen)arsenalDraw();else drawHUD(vp);
         if (!aerial && state != ST_MENU && !pauseMenuOpen() && !deathLoadoutOpen && !(gameMode == MODE_EXTRACTION && ex.result)) drawBossBar();
         drawMatchChange();
         drawFps();               // menu.cpp: FPS / ping line (stats zone), drawn with the rest of the HUD so it scales with it
+        g_hudTextScale = 1.0f;   // developer overlays keep their fixed columns
         drawPerfGraph();         // gfx_perf.cpp: F3 frametime graph
         drawNetDiagnostics();
         hud.flush(); hud.userAlpha = 1.0f; g_hudScale = 1.0f;
@@ -998,6 +1001,7 @@ void Game::drawHUD(const Mat4& vp) {
         const std::string label="THERMAL ON / ["+keyName(g_set.key[ACT_THERMAL])+"] TOGGLE";
         float scale=.36f*u,glyphHeight=0;
         for(unsigned char c:label)if(c>=32&&c<=126)glyphHeight=std::max(glyphHeight,fontSmall.glyphs[c-32].h);
+        glyphHeight*=g_hudTextScale;
         float bw=fontSmall.measure(label,scale)+16*u,bh=glyphHeight*scale+8*u;
         float x=compass.x-bw-10*u,y=compass.y;
         const float leftEdge=huntOn()?262*u:layout[HE_MINIMAP].r();
@@ -1059,20 +1063,21 @@ void Game::drawHUD(const Mat4& vp) {
         const int alive=aliveEnemies();
         const bool waves = gameMode == MODE_SURVIVAL || gameMode == MODE_ZOMBIE;
         float c1 = S.x + S.w * 0.27f, c2 = S.x + S.w * 0.73f;
+        const float grow = (g_hudTextScale - 1.0f) * 6.0f * ui;      // larger text: label and value move apart
         if (waves) {
-            TC_(fontSmall, c1, S.y + 3 * ui, 0.42f, C_DIM, gameMode == MODE_ZOMBIE ? "ROUND" : "WAVE");
-            TC_(fontBig, c1, S.y + 13 * ui, 0.40f, C_ACCENT, num(wave));
-            TC_(fontSmall, c2, S.y + 3 * ui, 0.42f, C_DIM, gameMode == MODE_ZOMBIE ? "ZOMBIES LEFT" : "HOSTILES LEFT");
-            TC_(fontBig, c2, S.y + 13 * ui, 0.40f, C_WHITE, num(alive + std::max(0, toSpawn)));
+            TC_(fontSmall, c1, S.y + 3 * ui - grow * 0.5f, 0.42f, C_DIM, gameMode == MODE_ZOMBIE ? "ROUND" : "WAVE");
+            TC_(fontBig, c1, S.y + 13 * ui + grow, 0.40f, C_ACCENT, num(wave));
+            TC_(fontSmall, c2, S.y + 3 * ui - grow * 0.5f, 0.42f, C_DIM, gameMode == MODE_ZOMBIE ? "ZOMBIES LEFT" : "HOSTILES LEFT");
+            TC_(fontBig, c2, S.y + 13 * ui + grow, 0.40f, C_WHITE, num(alive + std::max(0, toSpawn)));
         } else if (gameMode == MODE_DEATHMATCH) {
-            TC_(fontSmall, c1, S.y + 3 * ui, 0.42f, C_DIM, "TARGET");
-            TC_(fontBig, c1, S.y + 13 * ui, 0.40f, C_ACCENT, num(kills) + "/" + num(killGoal));
-            TC_(fontSmall, c2, S.y + 3 * ui, 0.42f, C_DIM, "HOSTILES");
-            TC_(fontBig, c2, S.y + 13 * ui, 0.40f, C_WHITE, num(alive));
+            TC_(fontSmall, c1, S.y + 3 * ui - grow * 0.5f, 0.42f, C_DIM, "TARGET");
+            TC_(fontBig, c1, S.y + 13 * ui + grow, 0.40f, C_ACCENT, num(kills) + "/" + num(killGoal));
+            TC_(fontSmall, c2, S.y + 3 * ui - grow * 0.5f, 0.42f, C_DIM, "HOSTILES");
+            TC_(fontBig, c2, S.y + 13 * ui + grow, 0.40f, C_WHITE, num(alive));
         } else {
-            TC_(fontSmall, S.cx(), S.y + 3 * ui, 0.42f, C_DIM, gameMode==MODE_EXTRACTION?"CONTAINMENT STATUS":"FREE ROAM");
+            TC_(fontSmall, S.cx(), S.y + 3 * ui - grow * 0.5f, 0.42f, C_DIM, gameMode==MODE_EXTRACTION?"CONTAINMENT STATUS":"FREE ROAM");
             std::string status=gameMode==MODE_PRACTICE&&!pvpOn()?num(alive)+" TRAINING TARGETS":hostilesEnabled?num(alive)+" HOSTILES":"NO HOSTILES";
-            TC_(fontBig, S.cx(), S.y + 13 * ui, 0.40f, C_WHITE, status);
+            TC_(fontBig, S.cx(), S.y + 13 * ui + grow, hudFit(0.40f * ui, fontBig.measure(status, 0.40f * ui), S.w - 12 * ui) / ui, C_WHITE, status);
         }
     }
 
@@ -1128,7 +1133,8 @@ void Game::drawHUD(const Mat4& vp) {
         if (def.kind == 0) at += std::string(at.empty() ? "" : "  ") + (def.automatic ? "AUTO" : "SEMI");
         float nameS = hudFit(0.55f * ui, fontSmall.measure(upgWeaponName(curWeapon), 0.55f * ui), A.w * 0.55f);
         hud.text(fontSmall, ar - fontSmall.measure(upgWeaponName(curWeapon), nameS), A.y + 22 * ui, nameS, (gunsUpgraded || upgIsMax(curWeapon)) ? gold : C_WHITE, upgWeaponName(curWeapon));
-        if (!at.empty()) hud.text(fontSmall, A.x + 10 * ui, A.y + 25 * ui, 0.38f * ui, Vec4(0.55f, 0.80f, 0.95f, 0.9f), at);
+        if (!at.empty()) hud.text(fontSmall, A.x + 10 * ui, A.y + 25 * ui, hudFit(0.38f * ui, fontSmall.measure(at, 0.38f * ui), A.w - 28 * ui - fontSmall.measure(upgWeaponName(curWeapon), nameS)),
+                                  Vec4(0.55f, 0.80f, 0.95f, 0.9f), at);
         if (def.kind == 1) {
             TR_(fontBig, ar, A.y + 40 * ui, 0.56f, C_WHITE, "MELEE");
             std::string power=katanaDashCooldown>0?"POWER IN "+num((int)std::ceil(katanaDashCooldown))+"S":player.stamina<.2f?"POWER NEEDS 20% STAMINA":keyName(g_set.key[ACT_AIM])+" POWER DASH / 20% STAMINA";
@@ -1148,12 +1154,16 @@ void Game::drawHUD(const Mat4& vp) {
             }
             hud.text(fontBig, axx, A.y + 38 * ui, ms, magCol, mags);
             hud.text(fontSmall, axx + mw + 6 * ui, A.y + 70 * ui, rs, C_DIM, rest);
-            if (!infiniteReserve && w.mag == 0 && w.reserve == 0) T(fontSmall, A.x + 10 * ui, A.y + 4 * ui, 0.44f, C_RED, pvpEvolutionOn()?"OUT OF AMMO - RESUPPLY ON RESPAWN":"OUT OF AMMO - FIND SUPPLIES");
+            if (!infiniteReserve && w.mag == 0 && w.reserve == 0) {
+                const std::string out = pvpEvolutionOn()?"OUT OF AMMO - RESUPPLY ON RESPAWN":"OUT OF AMMO - FIND SUPPLIES";
+                hud.text(fontSmall, A.x + 10 * ui, A.y + 4 * ui, hudFit(0.44f * ui, fontSmall.measure(out, 0.44f * ui), A.w - 20 * ui), C_RED, out);
+            }
         }
         if (gunsUpgraded && def.kind != 1 && !(w.mag == 0 && w.reserve == 0) && !w.reloading) {
             char upTxt[48];
             snprintf(upTxt, sizeof upTxt, "UPGRADED  +%d%% DAMAGE", (int)std::lround((zbal::tierDamageMul(gunUpgradeTier) - 1.0f) * 100.0f));
-            T(fontSmall, A.x + 10 * ui, A.y + 4 * ui, 0.40f, Vec4(1.0f, 0.84f * (0.75f + 0.25f * std::sin(gameTime * 3.0f)), 0.32f, 1.0f), upTxt);
+            hud.text(fontSmall, A.x + 10 * ui, A.y + 4 * ui, hudFit(0.40f * ui, fontSmall.measure(upTxt, 0.40f * ui), A.w - 20 * ui),
+                     Vec4(1.0f, 0.84f * (0.75f + 0.25f * std::sin(gameTime * 3.0f)), 0.32f, 1.0f), upTxt);
         }
         if (w.reloading) {          // reload progress = bottom strip of the ammo panel
             float p = 1.0f - w.reloadTimer / (w.rl.total > 0.0f ? w.rl.total : def.reloadTime);
@@ -1226,9 +1236,11 @@ void Game::drawHUD(const Mat4& vp) {
         const HudRect& BN = HL[HE_BANNER];       // title 58 ui + sub line inside the banner zone (below the compass / status / boss stack)
         float ts = hudFit(0.78f * ui, fontBig.measure(title, 0.78f * ui), BN.w);
         hud.centered(fontBig, BN.cx(), BN.y + 2 * ui, ts, Vec4(0.96f, 0.90f, 0.78f, a), title);
-        hud.centered(fontSmall, BN.cx(), BN.y + 64 * ui, 0.55f * ui, Vec4(0.95f, 0.62f, 0.24f, a), sub);
-        hud.rect(BN.x, BN.y + 72 * ui, 150 * ui, 1.5f, Vec4(0.95f, 0.62f, 0.24f, a * 0.7f));
-        hud.rect(BN.r() - 150 * ui, BN.y + 72 * ui, 150 * ui, 1.5f, Vec4(0.95f, 0.62f, 0.24f, a * 0.7f));
+        const float subScale = hudFit(0.55f * ui, fontSmall.measure(sub, 0.55f * ui), BN.w);
+        hud.centered(fontSmall, BN.cx(), BN.y + 64 * ui, subScale, Vec4(0.95f, 0.62f, 0.24f, a), sub);
+        const float rule = clampf((BN.w - fontSmall.measure(sub, subScale)) * 0.5f - 10 * ui, 0.0f, 150 * ui);   // never strike through the subtitle
+        hud.rect(BN.x, BN.y + 72 * ui, rule, 1.5f, Vec4(0.95f, 0.62f, 0.24f, a * 0.7f));
+        hud.rect(BN.r() - rule, BN.y + 72 * ui, rule, 1.5f, Vec4(0.95f, 0.62f, 0.24f, a * 0.7f));
     }
 
     // ---- BOTTOM CENTRE: help row. Collapsed to a one-word hint; F1 toggles the key list (H is the foregrip key). Shown for the first 22 s.

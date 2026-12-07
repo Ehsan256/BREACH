@@ -116,7 +116,7 @@ void Game::huntHud(){
             if(hunter&&me->scanAttempts>0)snprintf(row,sizeof row,"DETECTION ACCURACY / %.0f%% / %d OF %d SCANS FOUND SURVIVORS / %d TARGET CONTACTS",100.f*me->scanSuccesses/me->scanAttempts,me->scanSuccesses,me->scanAttempts,me->recon);
             else if(hunter)snprintf(row,sizeof row,"DETECTION ACCURACY / NO SCANS USED / %d TARGET CONTACTS",me->recon);
             else snprintf(row,sizeof row,"YOUR CONTRIBUTION / %d REVIVES / %d ELIMINATIONS / %d TRAPS / %d RECON / %d EXTRACTIONS",me->revives,me->eliminations,me->traps,me->recon,me->extractions);
-            hud.text(fontSmall,l.x+20*s,stage?l.readyY-38*s:l.y+360*s,hudFit(.31f*s,fontSmall.measure(row,.31f*s),l.w-40*s),mint,row);
+            hud.text(fontSmall,l.x+20*s,stage?l.readyY-38*s:l.y+121*s,hudFit(.31f*s,fontSmall.measure(row,.31f*s),l.w-40*s),mint,row);
         }
         return;
     }

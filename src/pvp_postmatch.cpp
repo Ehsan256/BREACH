@@ -23,7 +23,7 @@ const NetLobbyPlayer* localEntry(const PvpPostMatch& post,int id) {
 PvpPostLayout pvpPostLayout(int w,int h) {
     PvpPostLayout l;l.ui=std::min(w/1280.f,h/720.f);
     l.w=1140*l.ui;l.h=650*l.ui;l.x=(w-l.w)*.5f;l.y=(h-l.h)*.5f;
-    l.row=25*l.ui;l.tableY=l.y+152*l.ui;l.voteY=l.y+382*l.ui;
+    l.row=20*l.ui;l.tableY=l.y+152*l.ui;l.progY=l.y+316*l.ui;l.voteY=l.y+382*l.ui;
     l.teamY=l.y+499*l.ui;l.readyY=l.y+567*l.ui;return l;
 }
 

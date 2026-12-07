@@ -262,8 +262,7 @@ void Game::modesMinimap(float mx, float my, float msz, float span, float padX, f
             float aa=2*PI*i/32,bb=2*PI*(i+1)/32;
             Vec2 a(center.x+std::cos(aa)*radius,center.y+std::sin(aa)*radius);
             Vec2 b(center.x+std::cos(bb)*radius,center.y+std::sin(bb)*radius);
-            a.x=clampf(a.x,mx+1.5f*ui,mx+msz-1.5f*ui);a.y=clampf(a.y,my+1.5f*ui,my+msz-1.5f*ui);
-            b.x=clampf(b.x,mx+1.5f*ui,mx+msz-1.5f*ui);b.y=clampf(b.y,my+1.5f*ui,my+msz-1.5f*ui);
+            a=map.clampInside(a,1.5f*ui);b=map.clampInside(b,1.5f*ui);
             hud.line(a.x,a.y,b.x,b.y,1.8f*ui,warning);
         }
     }
@@ -272,8 +271,11 @@ void Game::modesMinimap(float mx, float my, float msz, float span, float padX, f
         // A bounded square wave reads as a tactical scan without escaping its map.
         const float radius=(msz*.5f-3*ui)*phase,cx=mx+msz*.5f,cy=my+msz*.5f;
         const Vec4 scan(.35f,.94f,1,alpha);
-        hud.line(cx-radius,cy-radius,cx+radius,cy-radius,ui,scan);hud.line(cx-radius,cy+radius,cx+radius,cy+radius,ui,scan);
-        hud.line(cx-radius,cy-radius,cx-radius,cy+radius,ui,scan);hud.line(cx+radius,cy-radius,cx+radius,cy+radius,ui,scan);
+        if(map.round)hud.ring(cx,cy,radius,ui,scan);
+        else {
+            hud.line(cx-radius,cy-radius,cx+radius,cy-radius,ui,scan);hud.line(cx-radius,cy+radius,cx+radius,cy+radius,ui,scan);
+            hud.line(cx-radius,cy-radius,cx-radius,cy+radius,ui,scan);hud.line(cx+radius,cy-radius,cx+radius,cy+radius,ui,scan);
+        }
     }
     for(const auto& contact:intel.exact) {
         Vec2 q=M(contact.pos);Vec4 color=contact.friendly?ally:hostile;

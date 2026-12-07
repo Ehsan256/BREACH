@@ -1041,6 +1041,7 @@ bool Game::pvpStart(int mode) {
     pvpLastEnd = false;
     pvpPost=PvpPostMatch();
     pvpMedalSeq=pvpSeenMedal=pvpTeamworkSeq=0;pvpTeamworkSync=0;hfx.pvpMedals=PvpMedalFeedback();
+    progMatchBegin();
     static int nextEpoch=0;
     pvpm.epoch=(!net.active()||net.isHost())?++nextEpoch:0;
     pvpAppliedLife=pvpGrantLife=pvpKillSeq=pvpSnapshotSeq=pvpDamageRequest=0;
