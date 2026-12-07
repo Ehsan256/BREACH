@@ -38,6 +38,12 @@ void Game::progSpawnApply() {
     classGraceStart();
 }
 
+void Game::progMatchBegin() {
+    for (int& xp : prt.xpEvent) xp = 0;
+    prt.xpBonus = 0;
+    prt.match.begin(g_prof);
+}
+
 // ---------------------------------------------------------------------------------------------------- XP
 struct ProgGameAccess {
 static void levelToast(Game& g, const AwardResult& r) {
@@ -82,6 +88,7 @@ void Game::progObjective() {
 }
 void Game::progDeath() {
     noteDeath(g_prof);
+    prt.match.death();
     g_profDirty = true;
     prt.deadT = 0;
     prt.kcOffered = false;

@@ -426,6 +426,31 @@ int runProgTests() {
             }
         }
     }
+    // ---- post-match report (weapon XP bars, unlocks)
+    {
+        Profile p; MatchRecord m;
+        p.dayStamp = 20000; p.weekStamp = weekNumber(20000); for (int i = 0; i < 3; i++) p.ddone[i] = p.wdone[i] = true;
+        p.wxp[W_M4] = 190;
+        m.begin(p);
+        chk(matchWeapons(m, p).empty() && matchUnlocks(m, p).empty(), "a match without progress reports nothing");
+        for (int i = 0; i < 2; i++) award(p, XPE_PVP_KILL, W_M4, 0, 20000);
+        award(p, XPE_PVP_KILL, W_AK, 0, 20000);
+        const auto w = matchWeapons(m, p);
+        chk(w.size() == 2 && w[0].weapon == W_M4 && w[0].gained == 20 && w[1].weapon == W_AK && w[1].gained == 10, "weapon XP earned this match, most first");
+        chk(w.size() == 2 && w[0].xp == 210 && w[0].from <= 210 && w[0].next > 210 && !w[0].nextName.empty(), "weapon bar runs to the next unlock");
+        bool grip = false;
+        for (const auto& u : matchUnlocks(m, p)) grip = grip || u.find("FOREGRIP") != std::string::npos;
+        chk(grip, "a part unlocked during the match is listed");
+        m.begin(p);
+        chk(matchUnlocks(m, p).empty() && matchWeapons(m, p).empty(), "the next match starts clean");
+        p.xp = xpForLevel(6);
+        armory::refreshUnlocks(p);
+        bool level = false, charm = false;
+        for (const auto& u : matchUnlocks(m, p)) { level = level || u == "LEVEL 6 REACHED"; charm = charm || u.find(" CHARM") != std::string::npos; }
+        chk(level && charm, "level ups and level cosmetics are listed");
+        m.kill(1); m.kill(2); m.kill(3); m.death(); m.kill(1);
+        chk(m.bestStreak == 3 && m.streak == 1 && m.multi[0] == 1 && m.multi[1] == 1 && m.multi[2] == 0, "multi kill medals and best streak");
+    }
     logLine("[progtest] %d passed, %d failed", s_pass, s_fail);
     return s_fail;
 }

@@ -235,6 +235,57 @@ AwardResult award(Profile& p, int ev, int weapon, int wave, int day) {
 }
 void noteDeath(Profile& p) { p.deaths++; }
 
+// ------------------------------------------------------------------ one match
+void MatchRecord::begin(const Profile& p) {
+    *this = MatchRecord();
+    start = p;
+    armory::refreshUnlocks(start);      // anything already earned is not news at the end of the match
+}
+void MatchRecord::kill(int combo) {
+    bestStreak = std::max(bestStreak, ++streak);
+    if (combo >= 2) multi[std::min(combo, 4) - 2]++;
+}
+static bool freeOptic(const armory::AttachmentDef& d, int weapon) { return d.slot == armory::OPTIC && (d.optic == OPT_IRON || d.optic == weaponStockOptic(weapon)); }
+std::vector<MatchWeapon> matchWeapons(const MatchRecord& m, const Profile& now) {
+    std::vector<MatchWeapon> out;
+    for (int w = 0; w < WPN_MAX; w++) {
+        if (!wOk(w) || now.wxp[w] <= m.start.wxp[w]) continue;
+        MatchWeapon r;
+        r.weapon = w; r.xp = now.wxp[w]; r.gained = r.xp - m.start.wxp[w];
+        auto step = [&](long need, const char* name) {
+            if (need <= r.xp) r.from = std::max(r.from, need);
+            else if (!r.next || need < r.next) { r.next = need; r.nextName = name; }
+        };
+        for (const auto& d : armory::attachmentDefs())
+            if (armory::compatible(w, d.slot, d.id) && !freeOptic(d, w)) step(d.xp, d.name);
+        for (int c = 1; c <= 9; c++) step(camoXpNeeded(c), camoName(c));
+        out.push_back(r);
+    }
+    std::stable_sort(out.begin(), out.end(), [](const MatchWeapon& a, const MatchWeapon& b) { return a.gained > b.gained; });
+    return out;
+}
+std::vector<std::string> matchUnlocks(const MatchRecord& m, const Profile& now) {
+    std::vector<std::string> out;
+    const Profile& was = m.start;
+    if (now.level() > was.level()) out.push_back("LEVEL " + std::to_string(now.level()) + " REACHED");
+    for (const auto& a : now.inventory.attachments) {
+        const auto* d = armory::attachmentDef(a.second);
+        if (d && !freeOptic(*d, a.first) && !was.inventory.attachments.count(a)) out.push_back(std::string(d->name) + " / " + armory::weaponName(a.first));
+    }
+    for (const auto& s : now.inventory.skins)       // level camos arrive on every weapon at once: listed once below
+        if (s.second < 10 && !was.inventory.skins.count(s)) out.push_back(std::string(camoName(s.second)) + " CAMO / " + armory::weaponName(s.first));
+    for (int c = 10; c < CAMO_COUNT; c++)
+        if (now.level() >= camoLevelNeeded(c) && was.level() < camoLevelNeeded(c)) out.push_back(std::string(camoName(c)) + " CAMO / ALL WEAPONS");
+    for (int i = 0; i < CHARM_COUNT; i++) if (charmUnlocked(now, i) && !charmUnlocked(was, i)) out.push_back(std::string(charmName(i)) + " CHARM");
+    for (int i = 0; i < EMBLEM_COUNT; i++) if (emblemUnlocked(now, i) && !emblemUnlocked(was, i)) out.push_back(std::string(emblemName(i)) + " EMBLEM");
+    for (int i = 0; i < TITLE_COUNT; i++) if (titleUnlocked(now, i) && !titleUnlocked(was, i)) out.push_back(std::string(titleName(i)) + " TITLE");
+    ChallengeDef d[3], w[3];
+    dailyChallenges(now.dayStamp, d); weeklyChallenges(now.weekStamp, w);
+    for (int i = 0; i < 3; i++) if (now.ddone[i] && !(was.ddone[i] && was.dayStamp == now.dayStamp)) out.push_back("DAILY DONE: " + challengeText(d[i]));
+    for (int i = 0; i < 3; i++) if (now.wdone[i] && !(was.wdone[i] && was.weekStamp == now.weekStamp)) out.push_back("WEEKLY DONE: " + challengeText(w[i]));
+    return out;
+}
+
 // ------------------------------------------------------------------ save / load
 static unsigned fnv(const char* s, size_t n) {
     unsigned h = 2166136261u;

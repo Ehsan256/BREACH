@@ -1101,6 +1101,7 @@ void Game::hudFxPvpKill(int eventId,const std::string& victim,bool head,bool cre
     hudFxHitmarker(head,true);
     hudFxHitConfirm(head,true,false);
     const int combo=hfx.pvpKill.combo;
+    prt.match.kill(combo);
     if(combo>=2) {
         HfxBanner b;
         b.text=combo==2?"DOUBLE KILL":combo==3?"TRIPLE KILL":"MULTI KILL  X"+numS(combo);
