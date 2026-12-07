@@ -1152,6 +1152,7 @@ void Game::updateViewmodel(float dtIn) {
     if(handling.weapon!=wi) {
         handling.weapon=wi;handling.trigger=handling.bolt=0;
         handling.wasReloading=handling.returning=false;handling.trackReturnAge=0;handling.fingersInit=false;
+        handling.graph.reset();
     }
     if(handling.holster){handling.holsterAge+=dt;if(handling.holsterAge>.45f)handling.holster=false;}
     const WeaponDef def = armoryWeaponDef(weapons[wi],wi);
@@ -1321,48 +1322,71 @@ void Game::updateViewmodel(float dtIn) {
     pos.y-=.008f*aimArc;pos.z-=.012f*aimArc;
     rotZ+=.025f*aimArc/std::sqrt(carriedMass);
 
+    const bool graphOn=hg::enabled();
     // A stable low ready retains both weapon contacts through the ground slide.
-    const float lowSlide=player.slidePose*(1-adsE);
+    // (The handling graph owns this pose; this is the legacy path.)
+    const float lowSlide=graphOn?0.f:player.slidePose*(1-adsE);
     pos.y-=.045f*lowSlide;pos.z+=.025f*lowSlide;
     rotZ-=.055f*lowSlide*motionStrength;
-    float breathK = (1.0f - adsE * (refined?.95f:.85f))*motionStrength;
-    pos.x += std::sin(gameTime * 1.15f) * 0.0016f * breathK;
-    pos.y += std::sin(gameTime * 1.70f) * 0.0022f * breathK;
-    rotZ += std::sin(gameTime * 0.9f) * 0.004f * breathK;
+    // ---- procedural layers (handling_graph.cpp): breathing, footstep bob, inertia, look sway, landing, recoil
+    hg::LayerInput li;
+    li.time=gameTime;li.ads=adsE;li.strength=motionStrength;li.reload=sm01(vm.reloadBlend);li.sprint=sp;
+    li.mass=std::max(.1f,weaponHandling(wi).mass);
+    li.stance=graphOn?clampf((1.70f-player.eye)/.58f,0.f,1.f):0.f;li.exertion=graphOn?clampf(1-player.stamina,0.f,1.f):0.f;
+    li.bobPhase=vm.bobPhase;li.bobAmp=vm.bobAmp;
+    li.moveForward=vm.moveForward;li.moveForwardRate=vm.moveForwardV;li.moveSide=vm.moveSide;
+    li.swayX=vm.swayX;li.swayY=vm.swayY;li.swayRX=vm.swayRX;li.swayRY=vm.swayRY;li.landY=vm.landY;li.landRate=vm.landYv;
+    li.kickZ=vm.kickZ;li.kickRX=vm.kickRX;li.kickRY=vm.kickRY;li.kickRZ=vm.kickRZ;li.recoilPitch=player.recoilPitch;
+    li.refined=refined;li.pivotSway=graphOn;
+    const hg::LayerOutput layer=hg::layers(li);
+    pos+=layer.pos;rotX+=layer.rot.x;rotY+=layer.rot.y;rotZ+=layer.rot.z;
 
-    float bobK = vm.bobAmp * (1.0f - 0.9f * adsE)*motionStrength;
-    pos.x += std::cos(vm.bobPhase) * 0.009f * bobK;
-    pos.y += std::sin(vm.bobPhase * 2.0f) * 0.012f * bobK;
-    rotZ += std::cos(vm.bobPhase) * 0.012f * bobK;
-    rotX += std::sin(vm.bobPhase * 2.0f) * 0.008f * bobK;
-
-    // A figure-eight shoulder swing, with a smaller recoil of the arms at each planted foot.
-    // Heavy weapons stay closer to the chest; pistols and the SMG move more freely.
-    float weight=clampf(.85f/weaponHandling(wi).mass,.55f,1.10f);
-    float run = sp * vm.bobAmp * (1.0f-sm01(vm.reloadBlend)) * weight*motionStrength;
-    float stride = vm.bobPhase;
-    float sway = std::cos(stride), bounce = std::sin(stride * 2.0f);
-    float plant = std::pow(.5f - .5f * std::sin(stride * 2.0f), 3.0f);
-    pos.x += sway * .017f * run;
-    pos.y += (bounce * .012f - plant * .006f) * run;
-    pos.z += (std::sin(stride * 2.0f + .55f) * .011f + plant * .005f) * run;
-    rotX += (bounce * .015f - plant * .010f) * run;
-    rotY += sway * .020f * run;
-    rotZ += std::sin(stride) * .027f * run;
-    // Momentum lags into a turn and tips forward slightly when braking, without moving the aim.
-    float travel = (1.0f - adsE) * (1.0f-.85f*sm01(vm.reloadBlend))*motionStrength;
-    pos.z += clampf(vm.moveForwardV, -3.0f, 3.0f) * .004f * travel;
-    rotX -= vm.moveForward * .025f * travel;
-    rotZ -= vm.moveSide * .035f * travel;
-
-    pos.x += vm.swayX*motionStrength; pos.y += (vm.swayY + vm.landY)*motionStrength;
-    rotY += vm.swayRY*motionStrength; rotX += (vm.swayRX + vm.landYv * -0.004f)*motionStrength;
-    rotZ += -vm.swayX * 1.2f*motionStrength;
-
-    pos.z += vm.kickZ;
-    rotX += vm.kickRX + player.recoilPitch * 0.10f * (1.0f - adsE);
-    rotY += vm.kickRY; rotZ += vm.kickRZ;
-
+    // ---- handling graph: LocoState + actions -> per-class pose, inertialized on every change
+    const hg::PoseSet& poseSet=hg::poses(wi);
+    const bool gunBash=graphOn&&poseSet.gunBash>0&&meleeTimer>0&&wi!=W_KATANA&&!infectionInfected(pvpLocalId());
+    hg::Output carry;
+    if(graphOn) {
+        const LocoState& loco=player.loco;
+        Loco now=loco.state;
+        if(state==ST_DEAD||player.health<=0)now=Loco::Down;
+        else if(player.mantleT>0)now=Loco::Mantle;
+        else if(trav.onLadder>=0)now=Loco::Ladder;
+        else if(now!=Loco::Down&&now!=Loco::Swim) {
+            if(player.slideT>0)now=Loco::Slide;
+            else if(!player.onGround)now=Loco::Air;
+            else {
+                if(now==Loco::Slide||now==Loco::Air||now==Loco::Mantle||now==Loco::Ladder)now=Loco::Idle;
+                if(player.sprinting||(vm.dbgFlags&2))now=player.motion.tacActive?Loco::TacSprint:Loco::Sprint;
+                else if(now==Loco::Sprint||now==Loco::TacSprint)now=Loco::Run;
+                if(player.crouched&&(now==Loco::Idle||now==Loco::Walk||now==Loco::Run))now=hspeed>.3f?Loco::CrouchWalk:Loco::Crouch;
+            }
+        }
+        hg::Facts f;
+        f.loco=now;
+        f.action=mouseDown[0]||fireBufT>0||w.burstLeft>0||w.reloading||aiming||throwTimer>0||meleeTimer>0||
+                 handling.context.aid>0||handling.context.device>0;
+        f.reloading=w.reloading;
+        f.bash=gunBash;
+        f.locoTime=loco.state==now?loco.stateT:handling.graph.age;
+        f.gaitPhase=player.bobPhase;
+        f.speed=(vm.dbgFlags&2)?1.f:smoothstepf(.6f,4.5f,hspeed);
+        f.climb=player.pos.y;
+        f.readyTime=sprintOutDelay(w,wi,handling.graph.state==hg::TAC_SPRINT);
+        if(now==Loco::Mantle) {
+            f.actionU=clampf(1-player.mantleT/std::max(.01f,player.mantleDur),0.f,1.f);
+            f.mantleKind=player.motion.mantleKind;
+            // The support hand plants on the real ledge: its lip in camera space.
+            Vec3 into(player.mantleTo.x-player.mantleFrom.x,0,player.mantleTo.z-player.mantleFrom.z);
+            into=length2(into)>.0001f?normalize(into):forward;
+            Vec3 lip=player.mantleFrom+into*.50f;lip.y=player.motion.mantleTop;
+            const Vec3 look=cameraForward(false),side=normalize(cross(look,{0,1,0})),up=cross(side,look),to=lip-cameraPos();
+            f.ledge={clampf(dot(to,side)-.20f,-.34f,-.10f),clampf(dot(to,up),-.46f,.04f),clampf(-dot(to,look),-.56f,-.30f)};
+            f.hasLedge=true;
+        } else if(gunBash)f.actionU=clampf(1-meleeTimer/MELEE_TIME,0.f,1.f);
+        carry=hg::step(handling.graph,poseSet,f,dt);
+        pos+=carry.pose.pos*(1-adsE);
+        carry.release*=1-adsE;
+    } else {   // ---- legacy sprint carry
     if(classic) {
         pos.x-=.025f*sp;pos.y-=.015f*sp;pos.z+=.055f*sp;
         rotX-=.19f*sp;rotY+=.14f*sp;rotZ-=.28f*sp;
@@ -1389,6 +1413,7 @@ void Game::updateViewmodel(float dtIn) {
     } else {  // rifles: stock tucked against the shoulder, muzzle lowered across the chest
         pos.y -= .025f * sp; pos.x += .015f * sp; pos.z += .060f * sp;
         rotX -= .16f * sp; rotY += .10f * sp; rotZ -= (wi == W_M134 ? .22f : .42f) * sp;
+    }
     }
 
     // Wall avoidance is applied to the complete fitted gun/hand pose below.
@@ -1442,8 +1467,13 @@ void Game::updateViewmodel(float dtIn) {
     if (sw > 0.0f) {
         float u = clampf((.42f-sw-(handling.holster?.12f:0.f))/(handling.holster?.30f:.42f),0,1);
         float k = 1.0f - (wi==W_DEAGLE||classic?sm01(u):easeOutBack(u));
-        pos.y -= k * .42f; pos.x += k * (wi==W_DEAGLE?.065f:.10f);
-        rotX += k * (wi==W_DEAGLE?.65f:.80f); rotZ += k * (wi==W_DEAGLE?.22f:.35f); rotY -= k * .20f;
+        if(graphOn) {
+            const hg::Motion& m=poseSet.draw;
+            pos+=Vec3(m.x,m.y,m.z)*k;rotX+=m.rx*k;rotY+=m.ry*k;rotZ+=m.rz*k;
+        } else {
+            pos.y -= k * .42f; pos.x += k * (wi==W_DEAGLE?.065f:.10f);
+            rotX += k * (wi==W_DEAGLE?.65f:.80f); rotZ += k * (wi==W_DEAGLE?.22f:.35f); rotY -= k * .20f;
+        }
     }
     {   // staging hooks: MW4_VMDBG=inspect:0..1 / throw:0..1 hold those states for screenshots
         static bool dbgInit = false;
@@ -1507,7 +1537,7 @@ void Game::updateViewmodel(float dtIn) {
         }
         P.v[HRZ] += roll * 0.30f * strike;                    // wrist roll of the pommel hand (rotation about the handle axis keeps it on the tsuka)
         vm.katanaStrike = strike; vm.katanaRoll = roll;
-    } else if (meleeTimer > 0.0f) {
+    } else if (meleeTimer > 0.0f && !gunBash) {
         // commando knife: the equipped gun dips out of the way, the knife hand slashes / stabs
         const bool claw = infectionInfected(pvpLocalId());
         float k = clampf(1.f - meleeTimer / (claw ? std::max(meleeDur,.01f) : MELEE_TIME), 0.f, 1.f);
@@ -1647,8 +1677,19 @@ void Game::updateViewmodel(float dtIn) {
     pos.y-=.19f*handling.deviceBlend+.09f*handling.downedBlend;
     rotZ+=.12f*handling.downedBlend;rotX-=.14f*handling.deviceBlend;
     pos.z+=.018f*handling.heavyBlend;
-    vm.model = Mat4::translation(pos) * Mat4::rotationX(rotX) * Mat4::rotationY(rotY) * Mat4::rotationZ(rotZ) *
-               Mat4::scaling(Vec3(tune.scale, tune.scale, tune.scale));
+    {
+        // Carry and sway rotations turn the gun about the firing grip, so the trigger hand stays put.
+        const Mat4 base=Mat4::rotationX(rotX)*Mat4::rotationY(rotY)*Mat4::rotationZ(rotZ)*Mat4::scaling(Vec3(tune.scale,tune.scale,tune.scale));
+        Mat4 turn;
+        if(graphOn) {
+            const hg::Quat q=carry.pose.rot;
+            const float angle=2*std::acos(clampf(q.w,-1.f,1.f)),s=std::sqrt(std::max(0.f,1-q.w*q.w));
+            const Vec3 carried=s>1e-5f?Vec3(q.x,q.y,q.z)*(angle/s):Vec3();
+            const Vec3 pivot=base.transformPoint(rightSock(wi).H);
+            turn=Mat4::translation(pivot)*hg::toMatrix(hg::fromRotationVector(carried*(1-adsE)+layer.pivot))*Mat4::translation(-pivot);
+        }
+        vm.model=Mat4::translation(pos)*turn*base;
+    }
 
     // Fit the pair of contact targets, not a stretched sleeve. Sight alignment
     // is untouched in full ADS; its authored contacts already fit human reach.
@@ -2087,6 +2128,19 @@ void Game::updateViewmodel(float dtIn) {
             }
         }
     }
+    // Released support hand: tactical sprint pump, ledge, ladder rung. Kept inside the arm's span
+    // before the shared reach fit so a free hand never drags the gun with it.
+    if(graphOn&&carry.release>.001f&&handling.hands[1].on) {
+        const HandlingSocket open={{-1,0,0},{0,1,0},0,.08f,1,HP_OPEN};
+        Mat4 task=handFrame(1,open,carry.hand);
+        const Vec3 reach=task.transformPoint({})-viewArmShoulder(1);
+        const float span=length(reach),limit=VIEW_ARM_REACH-.05f;
+        if(span>limit)task=Mat4::translation(reach*(limit/span-1))*task;
+        auto& left=handling.hands[1];
+        left.glove=handlingRigidBlend(left.glove,task,carry.release);
+        left.pose=handLerp(left.pose,handPreset(HP_OPEN),carry.release);
+        if(carry.release>.5f)left.contact=WHC_FREE;
+    }
     // The shared weapon root absorbs unreachable contact offsets. Held hands
     // never get independently clamped away from their grip or moving part.
     {
@@ -2293,7 +2347,8 @@ void Game::drawViewmodel(const Mat4& proj) {
         const auto& h=vm.handling;int previous=h.holsterWeapon;
         auto config=armoryAppearance(weapons[previous],previous);
         float t=sm01(h.holsterAge/.12f);
-        Mat4 lower=DV*Mat4::translation({.07f*t,-.64f*t,.06f*t})*Mat4::rotationX(.20f*t);
+        const hg::Motion away=hg::enabled()?hg::poses(previous).holster:hg::Motion{.07f,-.64f,.06f,.20f,0,0};
+        Mat4 lower=DV*Mat4::translation(Vec3(away.x,away.y,away.z)*t)*Mat4::rotationX(away.rx*t)*Mat4::rotationY(away.ry*t)*Mat4::rotationZ(away.rz*t);
         for(int slot=0;slot<3;slot++)drawArmoryWeaponPart(*this,vmShader,lower*h.holsterGun,config,slot);
         if(h.holsterMag)drawArmoryWeaponPart(*this,vmShader,lower*h.holsterMagazine,config,3);
         drawArmoryWeaponPart(*this,vmShader,lower*h.holsterAction,config,4);

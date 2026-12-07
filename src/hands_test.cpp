@@ -356,6 +356,83 @@ int runHandsTests(Game& g) {
     aidSmooth&=length(handlingSample(g.vm.handling).landmarks[1].wrist-supportBefore)<.04f;
     check("aid and revive poses ease into and out of released support-hand contact",aidSmooth);
     g.vm=ViewmodelState();check("new life resets finger, bolt, contact and gadget presentation together",!g.vm.handling.fingersInit&&g.vm.handling.weapon==-1&&!g.vm.handling.holster&&g.vm.handling.trigger==0);
+    // ---- handling graph: every state x weapon class, continuously, so each change is an interrupt ----
+    check("every handling pose file loads without unknown keys",hg::reload());
+    {
+        hg::Decay d;d.start(1,0,.2f);bool smooth=std::fabs(d.at(0)-1)<1.e-5f&&d.at(.2f)==0&&std::fabs(d.at(.19999f))<.001f;
+        float last=1;for(int i=1;i<=20;i++){const float v=d.at(i*.01f);smooth&=v<=last+1.e-4f&&v>-.001f;last=v;}
+        d.start(-.5f,2.f,.3f);smooth&=std::fabs(d.at(0)+.5f)<1.e-5f&&std::fabs((d.at(.001f)-d.at(0))/.001f-2.f)<.2f&&d.at(.3f)==0;
+        check("inertialization starts at the old pose and velocity and settles without overshoot",smooth);
+    }
+    if(hg::enabled()) {
+        static const char* names[]={"idle","walk","sprint","tactical sprint","slide","air","land","mantle","high mantle","vault","ladder","swim","crouch","crouch walk","down"};
+        static const hg::State expected[]={hg::IDLE,hg::IDLE,hg::SPRINT,hg::TAC_SPRINT,hg::SLIDE,hg::AIR,hg::LAND,hg::MANTLE,hg::MANTLE,hg::MANTLE,hg::LADDER,hg::SWIM,hg::CROUCH,hg::CROUCH_WALK,hg::DOWN};
+        auto pose=[&](int s) {
+            g.player.vel={};g.player.sprinting=g.player.crouched=false;g.player.motion.tacActive=false;g.player.slideT=g.player.mantleT=0;
+            g.player.onGround=true;g.player.loco=LocoState();g.trav.onLadder=-1;
+            if(s==1)g.player.vel={0,0,-4};
+            if(s==2||s==3){g.player.vel={0,0,-7};g.player.sprinting=true;g.player.motion.tacActive=s==3;}
+            if(s==4){g.player.slideT=.5f;g.player.vel={0,0,-7};}
+            if(s==5)g.player.onGround=false;
+            if(s==6){g.player.loco.state=Loco::Land;g.player.loco.stateT=.09f;}
+            if(s>=7&&s<=9){g.player.mantleDur=.8f;g.player.mantleT=.4f;g.player.motion.mantleKind=s-7;g.player.motion.mantleTop=s==8?1.9f:1.f;g.player.mantleFrom={};g.player.mantleTo={0,1,-1};}
+            if(s==10){g.trav.onLadder=0;g.player.onGround=false;}
+            if(s==11)g.player.loco.state=Loco::Swim;
+            if(s==12||s==13){g.player.crouched=true;g.player.vel=s==13?Vec3(0,0,-2):Vec3();}
+            if(s==14)g.player.loco.state=Loco::Down;
+        };
+        g_set.vmFov=62;g.width=1600;g.height=900;
+        for(int w:{(int)W_DEAGLE,(int)W_MP7,(int)W_SPAS,(int)W_M4,(int)W_ARSENAL_AR_08,(int)W_M134,(int)W_M24,(int)W_RPG,(int)W_KATANA}) {
+            setup(w);for(int n=0;n<30;n++)tick(1.f/60);
+            const auto& profile=weaponHandling(w);
+            bool finitePose=true,gripHeld=true,reach=true,states=true,support=true,continuous=true;
+            auto previous=handlingSample(g.vm.handling);float worst=0,worstReach=0;
+            for(int s=0;s<15;s++) {
+                pose(s);
+                for(int n=0;n<45;n++) {
+                    g.player.bobPhase+=length(g.player.vel)/60.f*1.45f;tick(1.f/60);
+                    const auto now=handlingSample(g.vm.handling);finitePose&=validPose(now)&&finite(g.vm.model.transformPoint({}));
+                    const Vec3 contact=now.wrist[0].transformPoint({0,HAND_BAR_Y,profile.primary.s.radius});
+                    gripHeld&=length(contact-g.vm.model.transformPoint(profile.primary.H))<.001f;
+                    for(int side=0;side<2;side++)if(now.visible[side]&&previous.visible[side]) {
+                        const float jump=length(now.landmarks[side].wrist-previous.landmarks[side].wrist);
+                        if(jump>worst)worst=jump;continuous&=jump<.18f;
+                    }
+                    previous=now;
+                }
+                const auto settled=handlingSample(g.vm.handling);
+                for(int side=0;side<2;side++)if(settled.visible[side]){worstReach=std::max(worstReach,settled.arms[side].reachError);reach&=settled.arms[side].reachError<.035f;}
+                if(g.vm.handling.graph.state!=expected[s]){states=false;logLine("[hands-test] %s: %s selected state %d",WEAPONS[w].name,names[s],(int)g.vm.handling.graph.state);}
+                const float release=g.vm.handling.graph.out[hg::RELEASE];
+                if(settled.visible[1])support&=release>.5f?g.vm.handling.hands[1].contact==WHC_FREE:g.vm.handling.hands[1].contact==WHC_WEAPON;
+                if(s>=7&&s<=10&&settled.visible[1])support&=g.vm.handling.hands[1].contact==WHC_FREE;
+            }
+            char label[200];
+            std::snprintf(label,sizeof label,"%s: every movement state keeps fixed hands, the firing grip and a finite pose",WEAPONS[w].name);check(label,finitePose&&gripHeld&&states);
+            std::snprintf(label,sizeof label,"%s: arms stay in reach and the support hand releases only where authored",WEAPONS[w].name);
+            if(!reach||!support)logLine("[hands-test] %s: reach error %.4f m, support %d",WEAPONS[w].name,worstReach,(int)support);
+            check(label,reach&&support);
+            std::snprintf(label,sizeof label,"%s: interrupting any state never teleports a wrist",WEAPONS[w].name);
+            if(!continuous)logLine("[hands-test] %s: largest wrist step %.4f m",WEAPONS[w].name,worst);
+            check(label,continuous);
+            g.trav.onLadder=-1;
+        }
+        // Fire and ADS take the gun out of a carry pose; full ADS is the authored sight line from any state.
+        setup(W_M4);for(int n=0;n<60;n++)tick(1.f/60);g.adsT=1;g.aiming=true;for(int n=0;n<60;n++)tick(1.f/60);
+        const Vec3 sight=g.vm.model.transformPoint({}),muzzle=g.vm.model.transformPoint({0,0,-1});
+        g.adsT=0;g.aiming=false;pose(3);for(int n=0;n<60;n++)tick(1.f/60);
+        const bool carried=g.vm.handling.graph.state==hg::TAC_SPRINT&&g.vm.model.transformDir({0,0,-1}).y>.3f;
+        g.mouseDown[0]=true;tick(1.f/60);const bool ready=g.vm.handling.graph.state==hg::READY;
+        for(int n=0;n<30;n++)tick(1.f/60);const bool levelled=g.vm.model.transformDir({0,0,-1}).y<.25f;g.mouseDown[0]=false;
+        check("tactical sprint flips the muzzle up and firing brings it back inside the sprint-out",carried&&ready&&levelled);
+        pose(3);g.adsT=1;g.aiming=true;for(int n=0;n<60;n++)tick(1.f/60);g.player.vel={};
+        for(int n=0;n<120;n++)tick(1.f/60);
+        check("aiming out of a carry pose returns to the same sight line",length(g.vm.model.transformPoint({})-sight)<.004f&&length(g.vm.model.transformPoint({0,0,-1})-muzzle)<.006f);
+        // The gun bash is authored but off in the shipped files (melee stays the knife).
+        hg::Graph graph;hg::Facts facts;facts.bash=true;bool bashed=true;float reach=0;
+        for(int n=0;n<=30;n++){facts.actionU=n/30.f;const auto out=hg::step(graph,hg::poses(W_M134),facts,1.f/60);bashed&=finite(out.pose.pos)&&graph.state==hg::BASH;reach=std::max(reach,-out.pose.pos.z);}
+        check("the gun bash pose winds up and drives forward",bashed&&reach>.08f);
+    }
     g_set=settings;g_upgLocal=upgrades;
     logLine("[hands-test] %d passed, %d failed",passed,failed);return failed;
 }

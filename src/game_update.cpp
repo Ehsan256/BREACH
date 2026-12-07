@@ -738,7 +738,15 @@ void Game::updatePlayerMotion(float dt) {
     player.eyeTarget = disguised ? huntPropHeight(huntPlayer->prop)+.12f : wantCrouch ? (player.slideT>0?.86f:1.12f) : 1.70f;
     if(infectionFlying(pvpLocalId()))player.eyeTarget=infectionHarpyEye(!player.onGround);
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(p&&p->status==HUNT_DOWNED)player.eyeTarget=.56f;}
-    {   // critically damped spring: eases in and out of the crouch instead of an exponential snap
+    // M5: standing, crouching and sliding take a fixed time. Other eye targets (downed, flying) keep the spring.
+    if(modern&&!disguised&&!(huntOn()&&hunt.find(pvpLocalId())&&hunt.find(pvpLocalId())->status==HUNT_DOWNED)) {
+        if(player.eyeTarget!=motion.eyeGoal){motion.eyeGoal=player.eyeTarget;motion.eyeFrom=player.eye;motion.eyeAge=0;}
+        motion.eyeAge+=dt;
+        const float u=clampf(motion.eyeAge/tune.crouchTime,0.f,1.f),before=player.eye;
+        player.eye=lerpf(motion.eyeFrom,player.eyeTarget,u*u*(3-2*u));
+        player.eyeV=u<1&&dt>0?(player.eye-before)/dt:0.f;
+    } else {   // critically damped spring: eases in and out of the crouch instead of an exponential snap
+        motion.eyeGoal=-1;
         if(refined)stepHandlingSpring(player.eye,player.eyeV,player.eyeTarget,15.f,dt,1.f);
         else {
         const float w = 15.0f;
@@ -798,6 +806,8 @@ void Game::updatePlayerMotion(float dt) {
         else if (walk) maxSpeed = creature ? tune.infectedSlowWalk : 2.9f;
     }
     maxSpeed *= moveScale;
+    motion.landSlowT = std::max(0.f, motion.landSlowT - dt);
+    if (modern && motion.landSlowT > 0) maxSpeed *= 1 - motion.landPenalty * motion.landSlowT / tune.landTime;      // M5: landing slowdown
     if (infectionOn()) {
         if (infectionBraced()) maxSpeed=0;
         if (infectionInfected(pvpLocalId()) && meleeTimer > 0)
@@ -812,14 +822,30 @@ void Game::updatePlayerMotion(float dt) {
 
     if(infectionGrappleMove(dt,wish)){updateLocomotion(dt);updateHealthRegen(dt);return;}
 
-    // ---- C2: mantle / vault over waist-high cover and car trunks (findMantle in collision.cpp). Jump into a ledge 0.5..1.25 m above the feet
+    // ---- C2 / M5: mantle (up to 2.0 m, high ledges in two stages) and sprint vault of low cover (findMantle in collision.cpp)
     player.mantleCd = std::max(0.0f, player.mantleCd - dt);
     if (!harpy && !disguised && player.mantleT <= 0.0f && player.mantleCd <= 0.0f && !player.launch.active && iz > 0.1f && !wantCrouch && player.rootT <= 0.0f && state == ST_PLAY &&
         ((player.onGround && actPressed(ACT_JUMP)) || (!player.onGround && actDown(ACT_JUMP) && player.vel.y > -4.0f))) {
         Vec3 mTo; float mTop = 0.0f;
-        if (findMantle(player.pos, player.yaw, mTo, mTop)) {
-            player.mantleT = player.mantleDur = mantleDuration(mTop - player.pos.y);     // 0.36 s for a low ledge .. 0.52 s for a 1.25 m one
+        int kind = -1;
+        // A sprinter reaches further for low cover and clears it without stopping.
+        if (modern && player.sprinting && player.onGround) {
+            for (int reach = 0; reach <= 7; reach++) {      // 0.1 m steps: the window beside a wall is narrow
+                const float ahead = reach * .10f;
+                const Vec3 probe = player.pos + fwd * ahead;
+                if (ahead > 0 && circleBlocked(probe.x, probe.z, probe.y, PR, 1.8f, STEP_HEIGHT)) break;
+                if (findMantle(probe, player.yaw, mTo, mTop) && mTo.y <= player.pos.y + STEP_HEIGHT && mTop - player.pos.y <= MANTLE_MAX_H) { kind = MK_VAULT; break; }
+            }
+        }
+        if (kind < 0 && findMantle(player.pos, player.yaw, mTo, mTop)) kind = mTop - player.pos.y > MANTLE_MAX_H ? MK_HIGH : MK_CLIMB;
+        if (kind >= 0) {
+            const Vec3 across(mTo.x - player.pos.x, 0, mTo.z - player.pos.z);
+            player.mantleDur = kind == MK_HIGH ? tune.mantleHighTime
+                             : kind == MK_VAULT ? clampf(length(across) / std::max(1.f, sprintTop), tune.vaultMinTime, tune.vaultMaxTime)
+                             : mantleDuration(mTop - player.pos.y);     // 0.36 s for a low ledge .. 0.52 s for a 1.25 m one
+            player.mantleT = player.mantleDur;
             player.mantleFrom = player.pos; player.mantleTo = mTo;
+            motion.mantleKind = kind; motion.mantleTop = mTop;
             player.vel = Vec3(0, 0, 0); player.onGround = false;
             motion.jumpBuffer = 0; motion.slideJump = false;
             audio.play(SND_JUMP, 0.30f, rndRange(-0.05f, 0.05f), rndRange(0.9f, 0.97f));
@@ -828,17 +854,23 @@ void Game::updatePlayerMotion(float dt) {
     if (player.mantleT > 0.0f) {
         player.mantleT = std::max(0.0f, player.mantleT - dt);
         float t = 1.0f - player.mantleT / player.mantleDur;
-        auto sm = [](float x) { x = clampf(x, 0.0f, 1.0f); return x * x * x * (x * (x * 6.0f - 15.0f) + 10.0f); };   // smootherstep: no velocity jump at either end
-        float yv = sm(t / 0.62f), hv = sm((t - 0.30f) / 0.70f);      // climb first, then pull over
+        float yv, hv;
+        locoMantleCurve(motion.mantleKind, t, yv, hv);
         player.pos.x = lerpf(player.mantleFrom.x, player.mantleTo.x, hv);
         player.pos.z = lerpf(player.mantleFrom.z, player.mantleTo.z, hv);
-        player.pos.y = lerpf(player.mantleFrom.y, player.mantleTo.y, yv);
+        player.pos.y = motion.mantleKind == MK_VAULT
+            ? lerpf(player.mantleFrom.y, player.mantleTo.y, hv) + std::max(0.f, motion.mantleTop + .06f - player.mantleFrom.y) * yv
+            : lerpf(player.mantleFrom.y, player.mantleTo.y, yv);
         player.vel = Vec3(0, 0, 0);
         if (player.mantleT <= 0.0f) {
             player.pos = player.mantleTo;
             player.onGround = true;
             player.mantleCd = 0.35f;
-            player.landDipV += 2.5f;
+            if (motion.mantleKind == MK_VAULT) {          // keep running out of a vault
+                const Vec3 across(player.mantleTo.x - player.mantleFrom.x, 0, player.mantleTo.z - player.mantleFrom.z);
+                if (length2(across) > .01f) player.vel = normalize(across) * sprintTop;
+                player.landDipV += 1.2f;
+            } else player.landDipV += 2.5f;
             if (!mute) audio.play((SoundId)stepSoundAt(player.pos), 0.30f, 0.0f, rndRange(0.85f, 0.95f));
         }
         updateLocomotion(dt);
@@ -991,6 +1023,10 @@ void Game::updatePlayerMotion(float dt) {
             }
             if (impact > FALL_SAFE_SPEED && !rocketArenaOn() && !infectionNoFallDamage())
                 damagePlayer(fallDamage(impact), player.pos + Vec3(0, 0.1f, 0));
+            if (modern) {
+                const float penalty = locoLandPenalty(impact, tune);
+                if (penalty > motion.landPenalty * motion.landSlowT / tune.landTime) { motion.landPenalty = penalty; motion.landSlowT = tune.landTime; }
+            }
             newY = gA;
             player.vel.y = 0.0f;
             player.onGround = true;
