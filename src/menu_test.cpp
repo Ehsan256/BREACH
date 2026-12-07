@@ -91,6 +91,13 @@ int Game::runMenuTests() {
         check("Quick Play never fills a human-only mode",!t.menuQuickPick(1,mode,map));
         g_set.quickModes=saved.quickModes; g_set.quickMaps=saved.quickMaps; g_setDirty=false;
     }
+    {
+        reset(PG_MAIN); const bool offered=select(RID_TRAINING); key(VK_RETURN);
+        const MapDef* course=mapDefByKey("tutorial");
+        check("Training is on the home screen and deploys the tutorial course",offered&&course&&t.state==ST_PLAY&&t.gameMode==MODE_PRACTICE&&(int)t.mapIndex==course->id);
+        t.state=ST_PAUSE; t.mu.confirm=0; t.menuActivate(RID_TOMENU); t.menuActivate(RID_CONFIRM_YES);
+        check("Leaving training restores the previous mode and battlefield",t.state==ST_MENU&&t.gameMode==MODE_SURVIVAL&&(int)t.mapIndex==0);
+    }
     reset(PG_MAIN); select(RID_PLAY); t.gameMode=MODE_SURVIVAL;
     select(RID_PLAY); key(VK_RETURN);
     check("Custom Match opens the mode browser without deploying",t.mu.page==PG_MODES && t.state==ST_MENU);

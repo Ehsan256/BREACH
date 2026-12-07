@@ -27,7 +27,7 @@ int menuArtworkMap(int row,int current) {
     if(row==500+PVP_ROCKET_RIOT)return rocketRiotMapId();
     if(row==RID_CAMPAIGN||row==RID_MODE0+MODE_EXTRACTION){extern int extractionMapId();return extractionMapId();}
     if(row==RID_MODE0+MODE_SURVIVAL||row==RID_SURVIVAL)return 0;
-    if(row==RID_MODE0+MODE_PRACTICE)return 2;
+    if(row==RID_MODE0+MODE_PRACTICE||row==RID_TRAINING)return 2;
     if(row==RID_MODE0+MODE_ZOMBIE||row==RID_ZOMBIE)return 3;
     if(row>=500&&row<500+PVP_COUNT) {
         static const char* keys[PVP_COUNT]={"shoothouse","rust","foundry","sirocco","shipment","raid","nuketown","","","","","highrise","shipment","rocket_riot"};
@@ -133,6 +133,7 @@ std::string Game::menuHelp(int id) const {
         case RID_CAMPAIGN:return modeHelp(MODE_EXTRACTION);
         case RID_SURVIVAL:return modeHelp(MODE_SURVIVAL);
         case RID_ZOMBIE:return modeHelp(MODE_ZOMBIE);
+        case RID_TRAINING:return "Learn the controls step by step on the training grounds, with prompts for your keyboard or controller.";
         case RID_QSTART:return "Pick one ticked mode and a suitable map, add bots and deploy.";
         case RID_QBOTS:return "How many bots join a Quick Play match.";
         case RID_DIRECTIP:return "Type the host's address, as shown on their lobby screen, and connect.";

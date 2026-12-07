@@ -9,6 +9,7 @@
 #include "mapdef.h"
 #include "hud_layout.h"
 #include "tutorial.h"
+#include "pad.h"
 
 namespace {
 Tutorial T;
@@ -21,28 +22,37 @@ bool s_classSeen = false;     // the editor pauses the game, so remember it unti
 
 bool isTutorialMap(const Game& g) { const char* k = mapDef(g.mapIndex).key; return k && !strcmp(k, "tutorial"); }
 
-// "{KEY}" markers become the player's current bindings; the *HOW markers also follow the hold / toggle settings.
-std::string fill(const char* tmpl) {
+}
+
+// "{KEY}" markers become the player's current bindings (controller buttons while a pad is in use);
+// the *HOW markers also follow the hold / toggle settings.
+std::string tutorialFill(const char* tmpl, bool pad) {
     std::string s = tmpl;
     auto put = [&](const char* tag, const std::string& text) {
         for (size_t p; (p = s.find(tag)) != std::string::npos; ) s.replace(p, strlen(tag), text);
     };
-    auto key = [](int act) { return keyName(g_set.key[act]); };
+    auto key = [pad](int act) { return pad ? std::string(padActionName(act)) : keyName(g_set.key[act]); };
     auto how = [&](bool toggle, int act) { return std::string(toggle ? "PRESS " : "HOLD ") + key(act); };
+    put("{WALKHOW}", pad ? std::string("WALK WITH THE LEFT STICK") : "WALK WITH " + key(ACT_FORWARD) + " " + key(ACT_LEFT) + " " + key(ACT_BACK) + " " + key(ACT_RIGHT));
+    put("{LOOKHOW}", pad ? "MOVE THE RIGHT STICK" : "MOVE THE MOUSE");
     put("{SPRINTHOW}", how(g_set.sprintToggle, ACT_SPRINT));
     put("{TACHOW}", g_set.autoTacSprint ? "JUST SPRINT (AUTO TACTICAL IS ON)"
                   : g_set.sprintToggle ? "PRESS " + key(ACT_SPRINT) + " AGAIN WHILE SPRINTING" : "DOUBLE-TAP " + key(ACT_SPRINT));
     put("{CROUCHHOW}", how(g_set.crouchToggle, ACT_CROUCH));
     put("{AIMHOW}", how(g_set.adsToggle, ACT_AIM));
-    put("{CLASSHOW}", g_set.key[ACT_CHANGE_CLASS] ? "PRESS " + key(ACT_CHANGE_CLASS) : std::string("USE THE PAUSE MENU"));
+    put("{CLASSHOW}", pad ? std::string("OPEN THE PAUSE MENU (START)") : g_set.key[ACT_CHANGE_CLASS] ? "PRESS " + key(ACT_CHANGE_CLASS) : std::string("USE THE PAUSE MENU"));
+    put("{SWAPHOW}", pad ? "PRESS " + std::string(padButtonName(g_pad.bSwitch)) + " TO SWAP WEAPONS\nD-PAD LEFT GOES BACK TO THE LAST ONE"
+                         : std::string("SCROLL OR PRESS 1 / 2 TO SWAP WEAPONS\nQ GOES BACK TO THE LAST ONE"));
+    // The upgrade menu has no controller binding.
+    put("{UPGRADEHOW}", pad ? "PRESS U ON THE KEYBOARD FOR THE UPGRADE MENU" : "PRESS U FOR THE UPGRADE MENU");
     static const struct { const char* tag; int act; } tags[] = {
-        {"{FORWARD}", ACT_FORWARD}, {"{BACK}", ACT_BACK}, {"{LEFT}", ACT_LEFT}, {"{RIGHT}", ACT_RIGHT}, {"{SLIDE}", ACT_SLIDE},
-        {"{JUMP}", ACT_JUMP}, {"{FIRE}", ACT_FIRE}, {"{RELOAD}", ACT_RELOAD}, {"{GRENADE}", ACT_GRENADE}, {"{KNIFE}", ACT_KNIFE},
+        {"{SLIDE}", ACT_SLIDE}, {"{JUMP}", ACT_JUMP}, {"{FIRE}", ACT_FIRE}, {"{RELOAD}", ACT_RELOAD}, {"{GRENADE}", ACT_GRENADE}, {"{KNIFE}", ACT_KNIFE},
         {"{TACTICAL}", ACT_GRENADE_TYPE}, {"{FIELD}", ACT_FIELD_UPGRADE}, {"{STREAK}", ACT_STREAK} };
     for (auto& b : tags) put(b.tag, key(b.act));
     return s;
 }
 
+namespace {
 void ensureDummies(Game& g, float dt) {
     int alive = 0;
     for (auto& e : g.enemies) if (e.alive) alive++;
@@ -119,7 +129,7 @@ void tutorialDraw(Game& g) {
     float y = HL[HE_PROMPT].y + 40.0f * ui;
     float cx = W * 0.5f;
     std::string title = T.done() ? "TRAINING COMPLETE" : (std::to_string(T.step + 1) + "/" + std::to_string((int)TS_COUNT) + "  " + Tutorial::title(T.step));
-    std::string line[2] = { fill(Tutorial::hint(T.step)), "" };
+    std::string line[2] = { tutorialFill(Tutorial::hint(T.step), padInUse()), "" };
     const size_t cut = line[0].find('\n');
     if (cut != std::string::npos) { line[1] = line[0].substr(cut + 1); line[0].resize(cut); }
     const float k = g_hudTextScale;   // larger HUD text: rows move apart
@@ -135,7 +145,7 @@ void tutorialDraw(Game& g) {
         float bw = panelW - 40.0f * ui, bx = cx - bw * 0.5f, by = y + 46.0f * ui * k;
         g.hud.rect(bx, by, bw, 5.0f * ui, Vec4(1, 1, 1, 0.18f));
         g.hud.rect(bx, by, bw * T.progress(), 5.0f * ui, Vec4(0.55f, 0.95f, 0.45f, 0.95f));
-        g.hud.centered(g.fontSmall, cx, by + 8.0f * ui, 0.34f * ui, Vec4(0.7f, 0.7f, 0.7f, 0.9f), "F5 SKIP STEP");
+        g.hud.centered(g.fontSmall, cx, by + 8.0f * ui, 0.34f * ui, Vec4(0.7f, 0.7f, 0.7f, 0.9f), padInUse() ? "F5 ON THE KEYBOARD SKIPS A STEP" : "F5 SKIP STEP");
     }
     if (T.flash > 0) g.hud.rect(0, 0, W, H, Vec4(0.4f, 1.0f, 0.4f, 0.06f * T.flash));
 }

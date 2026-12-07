@@ -23,7 +23,7 @@ struct ExLootRules {
 struct ExAmmoDrop { int weapon=0, amount=0; };
 struct ExAmmoAccount {
     bool ready=false;
-    int primary=0, special=10, seq=0, grant=0, spent=0;
+    int primary=0, special=W_SPECTRE, seq=0, grant=0, spent=0;
     unsigned caches=0, bosses=0;
     unsigned discovered=0, lootBag=0;
     std::array<int,MODERN_WEAPON_COUNT> total{};
@@ -44,7 +44,7 @@ struct ExSupplyContext {
 struct ExSupplyDecision { int weapon=-1, amount=0; float urgency=0; };
 constexpr int EX_EMERGENCY_MAX=24;
 struct ExAmmoState {
-    int primary=0, special=10, seq=0, ack=0, used=0, lastStage=-1, lastKills=0;
+    int primary=0, special=W_SPECTRE, seq=0, ack=0, used=0, lastStage=-1, lastKills=0;
     float reportT=0, rollT=18, cooldown=0, syncT=0;
     int emergencyUsed=0;
     float emergencyT=0, emergencyCooldown=0;

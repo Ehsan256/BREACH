@@ -236,7 +236,7 @@ int runPvpEvolutionGameTests(Game&) {
     damageTarget.life=1;damageTarget.present=damageTarget.alive=true;damageTarget.protectUntil=0;
     g.player.pos={};g.pvpm.setPos(id,g.player.pos);
     bool closeDamage=true,farDamage=true;
-    for(int wi:{5,(int)W_THUNDER,(int)W_COACH}) {
+    for(int wi:{(int)W_SPAS,(int)W_THUNDER,(int)W_COACH}) {
         selectWeapon(wi);
         auto* target=g.pvpm.find(95);target->alive=true;target->health=100;target->armor=0;target->pos={0,0,-6};
         closeDamage&=g.pvpDamage(id,95,5,false,g.player.pos,wi)&&std::fabs(target->health-75)<.001f;

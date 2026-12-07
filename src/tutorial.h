@@ -2,6 +2,7 @@
 // Tutorial / shooting range (TRAINING GROUNDS, hidden map key "tutorial"): a small step engine plus Game glue.
 // The engine (tutorial.cpp) is pure: it consumes per-frame TutInput facts and advances through the steps; tutorial_game.cpp
 // derives those facts from the Game, spawns target dummies and draws the prompt in the HUD prompt zone.
+#include <string>
 enum TutStepId {
     TS_MOVE = 0, TS_LOOK, TS_SPRINT, TS_TACSPRINT, TS_CROUCH, TS_SLIDE, TS_JUMP, TS_MANTLE, TS_SHOOT, TS_ADS, TS_RELOAD, TS_GRENADE,
     TS_MELEE, TS_SWAP, TS_LOADOUT, TS_UPGRADE, TS_DONE,
@@ -38,6 +39,8 @@ struct Tutorial {
 };
 
 int runTutorialTests();
+// The hint with its markers replaced: keyboard bindings, or controller buttons (pad).
+std::string tutorialFill(const char* tmpl, bool pad);
 class Game;
 void tutorialFrame(Game& g, float dt);   // called once per frame after Game::update (no-op unless the current map is the tutorial)
 void tutorialDraw(Game& g);              // HUD prompt (no-op when inactive)

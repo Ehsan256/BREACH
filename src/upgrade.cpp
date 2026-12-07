@@ -16,8 +16,8 @@ UpgLevels g_upgLocal;
 //  Pure rules
 // ======================================================================================================
 static const int   COST_BASE[UPG_MAX_LEVEL + 1] = {0, 500, 1000, 1750, 2750, 4000};
-// price factor per weapon (M4, G22, M134, M24, KATANA, SPAS, M320, MP7, AK, DEAGLE)
-static const float COST_MUL[10] = {1.0f, 0.7f, 1.6f, 1.3f, 0.6f, 1.1f, 1.4f, 0.9f, 1.0f, 1.0f};
+// price factor per weapon (M4, M134, M24, KATANA, SPAS, M320, MP7, AK, DEAGLE)
+static const float COST_MUL[STANDARD_WEAPON_COUNT] = {1.0f, 1.6f, 1.3f, 0.6f, 1.1f, 1.4f, 0.9f, 1.0f, 1.0f};
 
 int upgCost(int weapon, int toLevel) {
     if (weapon < 0 || weapon >= WEAPON_COUNT || toLevel < 1 || toLevel > UPG_MAX_LEVEL) return 0;
@@ -108,7 +108,7 @@ std::string upgEncodeBuy(int weapon, int kind) { char b[48]; snprintf(b, sizeof(
 bool upgDecodeBuy(const char* line, int& weapon, int& kind) {
     int w = 0, k = 0;
     if (!line || sscanf(line, "UP B %d %d", &w, &k) != 2) return false;
-    if (k < 0 || k >= UK_COUNT || w < -1 || w >= UPG_SLOTS) return false;
+    if (k < 0 || k >= UK_COUNT || w < -1 || w >= WEAPON_COUNT) return false;
     weapon = w; kind = k; return true;
 }
 std::string upgEncodeLevels(int player, const UpgLevels& lv) {

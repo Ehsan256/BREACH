@@ -65,23 +65,18 @@ int runEvolutionExpansionTests(){
     check(mask.test(96)&&!(mask&weaponBitsBelow(96)).test(96)&&(mask&weaponBitsBelow(97)).test(96)&&!(~mask).test(96),"four-word weapon masks retain ID 96 without aliasing");
     prog::Profile profile;prog::sanitize(profile);profile.inventory.weapons[W_EXP_FUSEBOX]=true;profile.inventory.weapons[64]=false;
     prog::Profile restored;const auto wire=prog::serialize(profile);
-    check(prog::parse(wire,restored)&&restored.inventory.weapons[96]&&!restored.inventory.weapons[64],"profile serialization keeps the fourth ownership word separate");
-    profile.inventory.weapons[96]=false;
-    check(prog::parse(prog::serialize(profile),restored)&&!restored.inventory.weapons[96],"unowned high-ID weapon is not granted on a current-version reload");
-    // Build the actual previous 77-weapon save schema, including its two
-    // extra ownership words and checksum, rather than relabelling a new save.
-    profile.xp=1888;profile.wxp[73]=450;
-    const auto current=prog::serialize(profile);std::istringstream lines(current.substr(0,current.rfind("crc ")));
-    std::string line,old;
-    while(std::getline(lines,line)){
-        if(line.rfind("BREACHPROF ",0)==0)line="BREACHPROF 13";
-        else if(line.rfind("roster ",0)==0)line="roster 77";
-        else if(line.rfind("owned_extra ",0)==0){std::istringstream in(line);std::string key;unsigned middle,high;in>>key>>middle>>high;
-            line="owned_extra "+std::to_string(middle)+" "+std::to_string(high&8191u);}
-        old+=line+'\n';
-    }
+    check(prog::parse(wire,restored)&&restored.inventory.weapons[W_EXP_FUSEBOX]&&!restored.inventory.weapons[64],"profile serialization keeps the third ownership word separate");
+    profile.inventory.weapons[W_EXP_FUSEBOX]=false;
+    check(prog::parse(prog::serialize(profile),restored)&&!restored.inventory.weapons[W_EXP_FUSEBOX],"unowned high-ID weapon is not granted on a current-version reload");
+    // Build the actual previous 77-weapon save schema (format 13), in that build's ids: its id 73 is 63 today.
+    const std::string old77="BREACHPROF 13\nroster 77\nxp 1888\nstats 0 0 0 0 0 0 0 0\ncosm -1 0 0 -1\ngk 0 1 2\nwk 0 1 2 3 4 5 6 7 8 20\n"
+        "chal -1 -1\ndprog 0 0 0 0 0 0\nwprog 0 0 0 0 0 0\nw 73 450 0\n";
+    std::string old=old77;
+    for(int n=0;n<5;n++)old+="cn "+std::to_string(n)+" CLASS\ncl "+std::to_string(n)+" 0 9 0 0 -1 0 0 -1 0 0 0 0\n";
+    old+="armory 1 0\nowned 4294967295\nowned_extra 4294967295 8191\nln 0 KIT\nll 0 0 0 0\nlg 0 0 1 2\n"
+        "lc 0 0 0 0 0 0 0 0 0 0 0 -1 0 0 0 0\nlc 0 1 9 0 0 0 0 0 0 0 0 -1 0 0 0 0\n";
     unsigned hash=2166136261u;for(unsigned char c:old){hash^=c;hash*=16777619u;}
     char crc[32];std::snprintf(crc,sizeof crc,"crc %08x\n",hash);old+=crc;
-    check(prog::parse(old,restored)&&restored.xp==1888&&restored.wxp[73]==450&&!restored.inventory.weapons[64]&&restored.inventory.weapons[96],"previous 77-weapon saves retain progress and migrate the new roster");
+    check(prog::parse(old,restored)&&restored.xp==1888&&restored.wxp[63]==450&&restored.inventory.weapons[W_EXP_FUSEBOX],"previous 77-weapon saves retain progress and migrate the new roster");
     logLine("[expansion-test] %d passed, %d failed",pass,fail);return fail;
 }

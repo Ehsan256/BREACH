@@ -86,7 +86,7 @@ int runArmoryTests() {
         std::string old=bodyOf(prog::serialize(p));const auto start=old.find("wk ");old.erase(start,old.find('\n',start)-start+1);
         check(prog::parse(checksum(old),restored)&&restored.weaponKeys[9]==W_RPG,
             "existing version three profiles without weapon order retain safe defaults");
-        p.weaponKeys={{-1,999,0,0,14,11,3,3,20,20}};normalizeWeaponKeys(p.weaponKeys);
+        p.weaponKeys={{-1,999,W_M4,W_M4,14,11,W_M24,W_M24,W_RPG,W_RPG}};normalizeWeaponKeys(p.weaponKeys);
         bool unique=true;for(int i=0;i<10;i++)for(int j=0;j<i;j++)unique&=p.weaponKeys[i]!=p.weaponKeys[j];
         check(unique&&p.weaponKeys[2]==W_M4&&p.weaponKeys[6]==W_M24&&p.weaponKeys[8]==W_RPG,
             "malformed bindings repair duplicates while preserving valid assigned slots");
@@ -97,7 +97,7 @@ int runArmoryTests() {
         bool access = weaponDefs().size() == WEAPON_COUNT;
         for (int w = 0; w < WEAPON_COUNT; w++) access &= ownsWeapon(p.inventory, w) && std::string(weaponName(w)) == WEAPONS[w].name;
         check(access, "all registered weapon IDs retain access and use existing names");
-        check(weaponMeta(W_KATANA)->category == MELEE && weaponMeta(W_M320)->category == LAUNCHER && weaponMeta(19)->category == PISTOL && !weaponMeta(-1) && weaponMeta(W_RPG)->category == LAUNCHER && !weaponMeta(WEAPON_COUNT), "explicit metadata covers melee, launcher and WWII");
+        check(weaponMeta(W_KATANA)->category == MELEE && weaponMeta(W_M320)->category == LAUNCHER && weaponMeta(W_THOMPSON)->category == SMG && weaponMeta(W_DEAGLE)->category == PISTOL && !weaponMeta(-1) && weaponMeta(W_RPG)->category == LAUNCHER && !weaponMeta(WEAPON_COUNT), "explicit metadata covers melee, launcher and WWII");
         bool evolutionOnly=true;
         for(int w=W_KESTREL;w<W_KESTREL+EVOLUTION_EXTRA_COUNT;++w){
             evolutionOnly &= weaponMeta(w)->collection==EVOLUTION_COLLECTION && !eligible(w,0) && !eligible(w,0,true,0) && !operatorCanUseWeapon(w,0);
@@ -193,7 +193,7 @@ int runArmoryTests() {
         Classes cls;
         for (int n = 0; n < LEGACY_CLASS_COUNT; n++) {
             cls[n].used = true; cls[n].name = "LEGACY " + std::to_string(n + 1);
-            cls[n].primary = W_M4; cls[n].secondary = W_DEAGLE; cls[n].optic[0] = OPT_IRON; cls[n].supp[0] = true; cls[n].grip[0] = true;
+            cls[n].primary = W_M4; cls[n].secondary = 9; // version 1 numbering: 9 was the DEAGLE cls[n].optic[0] = OPT_IRON; cls[n].supp[0] = true; cls[n].grip[0] = true;
             cls[n].melee = n % 2; cls[n].grenade = n % 3;
         }
         Profile q;
