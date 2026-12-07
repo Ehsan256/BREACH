@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <memory>
 
 int runHitPoseTests(Game& g) {
     int passed = 0, failed = 0;
@@ -27,6 +28,12 @@ int runHitPoseTests(Game& g) {
         {"slide", Loco::Slide, 0, 7, true},
         {"swim", Loco::Swim, 0, 2, false},
     };
+
+    {   // the local pose cache must not serve its empty initial value: time 0, weapon 0, idle
+        auto fresh = std::make_unique<Game>();
+        std::snprintf(buf, sizeof buf, "top %.2f", fresh->actorTop(fresh->pvpLocalId()));
+        check("a fresh game poses the local player standing", fresh->actorTop(fresh->pvpLocalId()) > 1.7f, buf);
+    }
 
     for (const Stance& st : stances) {
         LocoState loco;

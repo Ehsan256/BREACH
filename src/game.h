@@ -1993,7 +1993,7 @@ private:
     bool rayPeer(const NetPlayer& p, const Vec3& base, float yaw, const Vec3& ro, const Vec3& rd, float maxT, float& t, bool& head) const;
     Vec3 actorPoint(int id, const Vec3& feet, ActorPoint point) const;     // world aim / sight point
     float actorTop(int id) const;                                          // height of the crown above the feet
-    mutable std::array<float, 12> localPoseKey{};
+    mutable std::array<float, 12> localPoseKey{{-1.f}};   // key[0] is gameTime, so this never matches: localPose starts empty
     mutable BodyHit localPose;
     bool lineOfSight(const Vec3& a, const Vec3& b) const;
     bool canMelee(const Vec3& from, float fromScale, const Vec3& target, float reach) const;   // melee gate: reach + height band + LOS
