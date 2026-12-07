@@ -19,6 +19,7 @@
 #include "models.h"
 #include "level_audit.h"
 #include "level_pool.h"
+#include "level_shipment_source.h"
 #include "level_kit.h"
 
 int runNativePolishTests(Game& g) {
@@ -103,6 +104,10 @@ int runNativePolishTests(Game& g) {
         for(int m=0;m<mapDefCount();m++) {
             if(m==poolMapId()&&!poolAssetsAvailable()) {
                 logLine("[polishtest] SKIP Pool Day: optional original assets not installed");
+                continue;
+            }
+            if(std::string(mapDef(m).key)=="mp_shipment"&&!shipmentSourceAssetsAvailable()) {
+                logLine("[polishtest] SKIP Shipment Source: optional original assets not installed");
                 continue;
             }
             g.mapIndex=m;g.buildLevel();size_t invalid=0,triangles=0;

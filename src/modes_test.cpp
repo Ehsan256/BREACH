@@ -15,6 +15,7 @@
 #include "lobby.h"
 #include "mapdef.h"
 #include "level_pool.h"
+#include "level_shipment_source.h"
 
 namespace {
 int s_pass = 0, s_fail = 0;
@@ -349,6 +350,10 @@ int runModeTests(Game& g) {
         for (int mi = 0; mi < mapDefCount(); mi++) {
             if(mi==poolMapId()&&!poolAssetsAvailable()) {
                 logLine("[modetest] SKIP Pool Day: optional original assets not installed");
+                continue;
+            }
+            if(std::string(mapDef(mi).key)=="mp_shipment"&&!shipmentSourceAssetsAvailable()) {
+                logLine("[modetest] SKIP Shipment Source: optional original assets not installed");
                 continue;
             }
             const MapDef& D = mapDef(mi);

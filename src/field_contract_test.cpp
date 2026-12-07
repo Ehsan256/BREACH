@@ -11,6 +11,7 @@
 #undef private
 #include "mapdef.h"
 #include "level_pool.h"
+#include "level_shipment_source.h"
 
 int runFieldContractTests(Game& g) {
     rnd01Seed(0xC047u);
@@ -79,6 +80,10 @@ int runFieldContractTests(Game& g) {
     for(int m=0;m<mapDefCount();m++) {
         if(m==poolMapId()&&!poolAssetsAvailable()) {
             logLine("[contracts] SKIP Pool Day: optional original assets not installed");
+            continue;
+        }
+        if(std::string(mapDef(m).key)=="mp_shipment"&&!shipmentSourceAssetsAvailable()) {
+            logLine("[contracts] SKIP Shipment Source: optional original assets not installed");
             continue;
         }
         g.mapIndex=m;g.buildLevel();g.player.pos=g.playerSpawn;g.pickups.clear();
