@@ -28,7 +28,7 @@ Open **Settings → Gameplay → Choose your infected**, or the same button in I
 | Screamer | 140 | G uses three screams per life, revealing humans to all infected for three seconds. |
 | Harpy | 125 | High steerable leap, endless running, no fall damage; left-click claws deal 30 damage (four hits against 100 HP). |
 | Teleporter | 135 | G flanks the nearest human within 8.125 m, twice per life; 1.9 m landing. |
-| Knightmare | 160 | G hooks objects or human bodies within 96 m; 2.78-second cooldown, moving swing armor, wall cling and a 60-damage ambush claw. Base claws deal 55. |
+| Knightmare | 160 | G hooks objects or human bodies within 96 m; 2.78-second cooldown, 15% human-damage resistance, additional moving swing armor, wall cling and a 60-damage ambush claw. Base claws deal 55. |
 | Ceiling Stalker | 120 | G enters a frame from outside and climbs onto the ceiling, or grips any reachable solid surface within 32 m and runs across adjoining walls, floors, roofs and ceilings. LMB pounces for 65; ground claws deal 40. |
 
 Tap fire to claw or hold for a lunge. Existing cover, range, cooldown, and poison collision checks still apply. Runner and Ironhide retain their rally howl on G. Bileweaver, Screamer, Teleporter, Knightmare and Ceiling Stalker use G for their class abilities instead. Right click listens for all forms; it never launches poison. The covered-entrance choice remains on 1/2 during respawn.
@@ -472,7 +472,7 @@ Logs, per-suite binary hashes, capture manifests and the combined `infected-wind
 
 ## Knightmare aggressive hunting
 
-Knightmare takes **30% less bullet damage while actually moving through the air on an active rope**. The host checks movement, ground clearance and the current life. Attaching a stationary cable, landing or clinging grants no protection. Environmental damage is unchanged.
+Knightmare takes **15% less damage from humans at all times**, including valid human melee hits. While actually moving through the air on an active rope, the existing **30% bullet reduction** stacks multiplicatively: he takes **85% of normal human damage on foot or while clinging**, and **59.5% of normal bullet damage during a moving grapple**. The host checks movement, ground clearance and the current life before granting the extra swing protection. Environmental damage and Knightmare claw damage are unchanged.
 
 After travelling at least 1.5 m on a completed grapple, Knightmare has **three seconds** to land one **60-damage claw**. A miss does not spend it; the first successful hit does. The HUD displays the remaining window. Starting a new grapple, death, class redeployment or a new round clears the old bonus.
 
@@ -482,7 +482,7 @@ Harpy claws now deal **30 HP**, taking four deliberate hits to convert a normal 
 
 Validation for this update: **757 checks passed across 13 suites** on the review build. This includes 46 new predator checks, 57 Knightmare checks, 32 Harpy checks, 35 window checks, 165 Infection rules, 31 loadout checks, 35 Screamer checks, 41 expansion checks, 28 expansion-network checks, 45 Teleporter checks, 41 PvP health checks, 29 melee regressions and 172 shared PvP networking checks.
 
-The new cases exercise real owner movement and clicked melee through three UDP peers: moving versus stationary armor, full damage while clinging, the eight-second ceiling, missed and consumed ambushes, expiry, wall/human retargeting, destroyed walls, pause/fall behavior, stale life/rope requests, packet loss/duplication and death/respawn cleanup. The existing moving-human test also checks batched movement packets earning the ambush. Host-transfer eligibility is covered by snapshot round-trip checks, not a live host migration exercise.
+The new cases exercise real owner movement and clicked melee through three UDP peers: moving versus stationary armor, baseline human-damage resistance while clinging, the eight-second ceiling, missed and consumed ambushes, expiry, wall/human retargeting, destroyed walls, pause/fall behavior, stale life/rope requests, packet loss/duplication and death/respawn cleanup. The existing moving-human test also checks batched movement packets earning the ambush. Host-transfer eligibility is covered by snapshot round-trip checks, not a live host migration exercise.
 
 The character selector was captured and inspected in the game renderer with Harpy's 30-damage claws and Knightmare's updated abilities. Results and the matching engine SHA-256 are in `build_melee_review/headless-predator-verified.json`; the capture is `build_melee_review/infection-captures/infection-11-picker.png`. These are engine tests and real UDP peers on one PC, not a physical multi-PC LAN play session. All participants must update to protocol 77.
 

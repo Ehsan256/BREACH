@@ -45,13 +45,27 @@ int runInfectionPredatorTests(Game&) {
     };
     auto hold=[&](){c.keys[g_set.key[ACT_GRENADE]]=true;c.pressed[g_set.key[ACT_GRENADE]]=true;c.infectionFieldInput();c.pressed[g_set.key[ACT_GRENADE]]=false;drain(180);};
     auto reachWall=[&](){for(int i=0;i<200&&!h.pvpm.find(cid)->infection.grapple.clinging;++i)tick();drain(200);return h.pvpm.find(cid)->infection.grapple.clinging;};
+    reset();
+    check("grounded Knightmare accepts a human rifle hit",h.pvpDamage(hid,cid,20,false,h.player.pos,W_M4));drain(120);
+    check("grounded human damage is reduced by fifteen percent on all peers",hp(cid,143));
+    check("human headshot damage uses the same passive reduction",h.pvpDamage(hid,cid,20,true,h.player.pos,W_M4));drain(120);
+    check("reduced headshot health reaches owner and observer",hp(cid,126));
+    place(h,{0,0,1.5f});drain(120);
+    check("a connected human melee also receives the reduction",h.pvpDamage(hid,cid,30,false,h.player.pos,-2));drain(120);
+    check("thirty human melee damage becomes twenty five point five",hp(cid,100.5f));
+    h.pvpDamage(-1,cid,10,false,c.player.pos);drain(120);
+    check("passive durability leaves environmental damage unchanged",hp(cid,90.5f));
+    h.pvpm.find(cid)->infection.kind=INFECTION_RUNNER;
+    check("other infected still accept normal human damage",h.pvpDamage(hid,cid,20,false,h.player.pos,W_M4));drain(120);
+    check("Runner does not inherit Knightmare resistance",hp(cid,70.5f));
+    h.pvpm.find(cid)->infection.kind=INFECTION_KNIGHTMARE;h.infectionBroadcastState();
     reset();hold();
-    check("hook launch on ground has no damage reduction",!h.infectionGrappleArmor(cid));
+    check("hook launch on ground grants no extra swing armor",!h.infectionGrappleArmor(cid));
     bool moving=false;for(int i=0;i<60&&!moving;++i){tick();moving=h.infectionGrappleArmor(cid);}
     check("accepted airborne owner movement enables swing armor",moving);
     const float armoredHp=h.pvpm.find(cid)->health;
     check("host accepts rifle hit on the moving Knightmare",h.pvpDamage(hid,cid,100,false,h.player.pos,W_M4));drain(150);
-    check("100 rifle damage becomes 70 and health agrees on every peer",hp(cid,armoredHp-70));
+    check("100 rifle damage becomes 59.5 while swinging on every peer",hp(cid,armoredHp-59.5f));
     check("holding G catches an actual wall",reachWall());
     auto& rope=h.pvpm.find(cid)->infection.grapple;const int epoch=h.pvpm.epoch,life=h.pvpm.find(cid)->life,serial=rope.serial;
     const Vec3 cling=rope.clingPos;const float clingAt=rope.clingAt,deadline=rope.until;
@@ -62,9 +76,9 @@ int runInfectionPredatorTests(Game&) {
     check("looking around does not move the hanging body",length(c.player.pos-cling)<.05f&&std::fabs(c.player.yaw-1.2f)<.01f);
     const float exposedHp=rope.clinging?h.pvpm.find(cid)->health:-1;
     h.pvpDamage(hid,cid,20,false,h.player.pos,W_M4);drain(120);
-    check("hanging Knightmare takes full bullet damage",hp(cid,exposedHp-20));
+    check("hanging Knightmare retains only fifteen percent resistance",hp(cid,exposedHp-17));
     h.pvpDamage(-1,cid,10,false,cling);drain(120);
-    check("environmental damage never uses swing armor",hp(cid,exposedHp-30));
+    check("environmental damage never uses either resistance",hp(cid,exposedHp-27));
     check("stale hold request cannot renew the grip",!h.infectionGrappleHold(cid,epoch,life,1,rope.holdRequest,serial));
     check("wrong-life and wrong-rope holds are rejected",!h.infectionGrappleHold(cid,epoch,life-1,1,999,serial)&&!h.infectionGrappleHold(cid,epoch,life,1,999,serial-1));
     auto snapshot=h.pvpm.snapshot();PvpSnapshot decoded;
@@ -123,7 +137,7 @@ int runInfectionPredatorTests(Game&) {
     bool hostMoving=false;for(int i=0;i<80&&!hostMoving;++i){tick();hostMoving=h.infectionGrappleArmor(hid);}
     check("host-local moving swing receives armor",hostMoving);
     const float before=h.pvpm.find(hid)->health;h.pvpDamage(cid,hid,20,false,c.player.pos,W_M4);drain(120);
-    check("host-local rifle damage is reduced to 70 percent on every peer",hp(hid,before-14));
+    check("host-local rifle damage is reduced to 59.5 percent on every peer",hp(hid,before-11.9f));
     for(int i=0;i<200&&!h.pvpm.find(hid)->infection.grapple.clinging;++i)tick();drain(180);
     check("host-local held G catches the same real wall",h.pvpm.find(hid)->infection.grapple.clinging&&c.pvpm.find(hid)->infection.grapple.clinging);
     h.pressed[g_set.key[ACT_JUMP]]=true;h.updatePlayer(.02f);h.clearGameplayInput();drain(180);
