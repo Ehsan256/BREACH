@@ -207,6 +207,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_FX, "CAMERA EFFECTS", pct(g_set.fxScale), KIND_SLIDER, frac(RID_FX));
                 add(RID_HUDSCALE, "HUD SCALE", pct(g_set.hudScale), KIND_SLIDER, frac(RID_HUDSCALE));
                 add(RID_HUDOPAC, "HUD OPACITY", pct(g_set.hudOpacity), KIND_SLIDER, frac(RID_HUDOPAC));
+                add(RID_REDUCEMOTION, "REDUCE MOTION", onoff(g_set.reduceMotion), KIND_TOGGLE);
                 break;
             default:
                 add(RID_AUTORELOAD, "AUTO RELOAD", onoff(g_set.autoReload), KIND_TOGGLE);
@@ -512,6 +513,7 @@ void Game::menuAdjust(int id, int dir) {
         case RID_CHSTYLE: g_set.chStyle = (g_set.chStyle + dir + 5) % 5; g_setDirty = true; break;
         case RID_CHCOLOR: g_set.chColor = (g_set.chColor + dir + 6) % 6; g_setDirty = true; break;
         case RID_DMGNUM: g_set.showDamageNumbers = !g_set.showDamageNumbers; g_setDirty = true; break;
+        case RID_REDUCEMOTION: g_set.reduceMotion = !g_set.reduceMotion; g_setDirty = true; break;
         case RID_AUTORELOAD: g_set.autoReload = !g_set.autoReload; g_setDirty = true; break;
         case RID_AUTOUPGRADE: g_set.autoUpgrade = !g_set.autoUpgrade; g_setDirty = true; break;
         case RID_SKIN:

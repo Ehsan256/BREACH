@@ -17,6 +17,7 @@
 #include "gfx_perf.h"
 #include "game_shaders.h"
 #include "classic_ak.h"
+#include "pad.h"
 #include "viewhand.h"
 #include "level_rocket_riot.h"
 #include "christmas_models.h"
@@ -94,6 +95,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_KEYDOWN: {
             int vk = (int)wp;
             bool repeat = (lp & 0x40000000) != 0;
+            padNoteKeyboardMouse();
             inputKey(vk, true, repeat);
             if (repeat && (vk == VK_ESCAPE || vk == VK_F11)) return 0;
             if (vk == VK_F11) toggleFullscreen();
@@ -103,6 +105,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             inputKey((int)wp, false, false);
             return 0;
         case WM_LBUTTONDOWN:
+            padNoteKeyboardMouse();
             inputKey(VK_LBUTTON, true, false);
             clicked = true;
             SetCapture(hwnd);
@@ -139,6 +142,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_MOUSEMOVE:   // C10: raw input off = ordinary pointer deltas, re-centred every move
+            { static LPARAM last = 0; if (!mouseCaptured && lp != last) { last = lp; padNoteKeyboardMouse(); } }
             if (!g_set.rawInput && mouseCaptured && GetForegroundWindow() == hwnd) {
                 RECT rc; GetClientRect(hwnd, &rc);
                 POINT c = { (rc.right - rc.left) / 2, (rc.bottom - rc.top) / 2 };
@@ -1083,6 +1087,10 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         }
         shutdown();
         return 1;
+    }
+    if (cmdline && strstr(cmdline, "--ui-gallery-test")) {   // paints the UI toolkit widgets (ui_test.cpp)
+        extern int runUiGallery(HUD&, const Font&, const Font&, int, int, const std::function<void(const char*)>&);
+        return runUiGallery(hud, fontSmall, fontBig, width, height, [this](const char* path) { saveScreenshot(path); }) ? 1 : 0;
     }
     logLine("MW4 engine running %dx%d", width, height);
     if (serverEnabled()) serverInit(*this);                      // dedicated server: host + deploy right away
