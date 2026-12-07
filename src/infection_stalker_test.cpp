@@ -75,6 +75,63 @@ int runInfectionStalkerTests(Game&){
     h.keys[g_set.key[ACT_FORWARD]]=true;for(int i=0;i<80;++i)step(.02f);h.clearGameplayInput();
     check("wall crawl transitions to ceiling without detaching",h.pvpm.find(hid)->infection.stalker.phase==IS_SURFACE&&h.pvpm.find(hid)->infection.stalker.normal.y<-.5f);
 
+    // Run the real owner controller and host support validator on every solid
+    // face. Keep the camera upright while input follows inside/outside corners.
+    auto surfaces=[&](){for(auto* g:{&h,&c,&o}){
+        g->infectionWorldStop();g->setMapBounds(-60,60,-60,60);g->ballisticWorld.clear();g->ramps.clear();g->trav.clear();
+        g->colliders={{{-60,-2,-60},{60,0,60}},{{-2,0,-8},{2,4,-4}}};g->buildCollisionGrid();
+    }};
+    auto grip=[&](Vec3 feet,Vec3 n){
+        reset();place(h,feet);auto& s=h.pvpm.find(hid)->infection.stalker;
+        s={};s.serial=s.request=1;s.life=h.pvpm.find(hid)->life;s.phase=IS_SURFACE;s.normal=n;s.at=h.pvpm.t;
+        h.infectionStalkerControl={};
+    };
+    auto drive=[&](float seconds,float dt){
+        bool clear=true;h.keys[g_set.key[ACT_FORWARD]]=true;
+        for(float elapsed=0;elapsed<seconds-.00001f;elapsed+=dt){step(std::min(dt,seconds-elapsed));clear&=h.infectionStalkerClear(h.player.pos,h.player.pos);}
+        h.clearGameplayInput();if(!clear||h.pvpm.find(hid)->infection.stalker.phase!=IS_SURFACE)
+            logLine("[stalker-surface] at %.3f %.3f %.3f phase %d",h.player.pos.x,h.player.pos.y,h.player.pos.z,h.pvpm.find(hid)->infection.stalker.phase);
+        return clear&&h.pvpm.find(hid)->infection.stalker.phase==IS_SURFACE;
+    };
+    for(float dt:{1.f/120,1.f/60,1.f/30,.10f}){
+        surfaces();grip({0,.055f,0},{0,1,0});
+        bool clear=drive(.85f,dt);
+        check("floor running turns up a solid wall without detaching",clear&&h.player.pos.y>2&&h.pvpm.find(hid)->infection.stalker.normal.z>.9f);
+        clear&=drive(.55f,dt);
+        check("held forward wraps over a convex roof lip",clear&&h.player.pos.y>4&&h.pvpm.find(hid)->infection.stalker.normal.y>.9f);
+        clear&=drive(.5f,dt);
+        logLine("[stalker-surface] descent dt=%.4f pos=%.3f %.3f %.3f normal=%.2f %.2f %.2f",dt,h.player.pos.x,h.player.pos.y,h.player.pos.z,h.pvpm.find(hid)->infection.stalker.normal.x,h.pvpm.find(hid)->infection.stalker.normal.y,h.pvpm.find(hid)->infection.stalker.normal.z);
+        check("held forward descends the opposite wall without reversing",clear&&h.player.pos.z< -8&&h.pvpm.find(hid)->infection.stalker.normal.z<-.9f);
+        clear&=drive(.65f,dt);
+        check("wall descent continues onto the floor at the same frame rate",clear&&h.player.pos.y<.1f&&h.player.pos.z< -9);
+    }
+    for(int side=0;side<4;++side){
+        surfaces();const Vec3 n=side==0?Vec3(1,0,0):side==1?Vec3(-1,0,0):side==2?Vec3(0,0,1):Vec3(0,0,-1);
+        const Vec3 contact=Vec3(0,1.5f,-6)+n*2.f;
+        grip(infectionStalkerFeet(contact,n),n);h.player.yaw=std::atan2(n.x,n.z);
+        check("all four wall orientations climb into a walkable roof",drive(.65f,.02f)&&h.pvpm.find(hid)->infection.stalker.normal.y>.9f);
+    }
+    for(int dir=0;dir<4;++dir){
+        surfaces();for(auto* g:{&h,&c,&o}){g->colliders.resize(1);g->ramps.push_back({{0,0,0},{8,0,8},dir,4});g->buildCollisionGrid();}
+        const Vec3 ascent=dir==0?Vec3(1,0,0):dir==1?Vec3(-1,0,0):dir==2?Vec3(0,0,1):Vec3(0,0,-1);
+        grip(-ascent*6+Vec3(0,.055f,0),{0,1,0});h.player.yaw=std::atan2(-ascent.x,-ascent.z);
+        check("surface running follows the real slope in every ramp orientation",drive(.85f,.02f)&&h.player.pos.y>1.5f&&h.player.pos.y<3.5f&&h.pvpm.find(hid)->infection.stalker.normal.y>.7f);
+    }
+    surfaces();reset();
+    check("G can deliberately attach to the ground",h.infectionStalkerPlan({0,1,0},normalize(Vec3(0,-1,-1)),route)&&route.normal.y>.9f);
+    for(auto* g:{&h,&c,&o}){g->colliders[1].flags=CF_NO_BULLET|CF_NO_VISION;g->buildCollisionGrid();}
+    check("player-solid glass remains grippable even when bullets pass through",h.infectionStalkerPlan({0,0,0},normalize(Vec3(0,1,-4)),route)&&route.normal.z>.9f);
+    for(auto* g:{&h,&c,&o}){g->colliders[1].flags=CF_NO_PLAYER;g->buildCollisionGrid();}
+    check("non-solid decoration cannot support an attachment",!h.infectionStalkerPlan({0,0,0},normalize(Vec3(0,1,-4)),route));
+    surfaces();grip(infectionStalkerFeet({0,2,-4},{0,0,1}),{0,0,1});
+    for(auto* g:{&h,&c,&o}){g->colliders.resize(1);g->buildCollisionGrid();}step(.02f);
+    check("destroying a supporting wall drops the Stalker instead of leaving a floating grip",h.pvpm.find(hid)->infection.stalker.phase==IS_GROUND);
+    surfaces();grip({0,.055f,0},{0,1,0});
+    const float surfaceYaw=h.player.yaw,surfacePitch=h.player.pitch;drive(.6f,.02f);
+    check("surface corner traversal never forces camera yaw or pitch",h.player.yaw==surfaceYaw&&h.player.pitch==surfacePitch);
+    h.player.yaw+=PI*.5f;const Vec3 beforeSteer=h.player.pos;drive(.2f,.02f);
+    check("mouse yaw steers the surface tangent without detaching",std::fabs(h.player.pos.x-beforeSteer.x)>1.f);
+
     arena();reset();place(c,{0,0,-17});place(o,{5,0,-22});drain(150);
     auto setAttached=[&](Game& g,int id,Vec3 pos){place(g,pos);auto& s=h.pvpm.find(id)->infection.stalker;s={};s.request=s.serial=1;s.life=h.pvpm.find(id)->life;s.phase=IS_SURFACE;s.normal={0,-1,0};s.at=h.pvpm.t;s.from=pos;h.infectionBroadcastState();};
     // A falling attack must still respect cover and deliberate misses.
@@ -130,6 +187,22 @@ int runInfectionStalkerTests(Game&){
     place(h,{c.player.pos.x,0,c.player.pos.z});drain(180);aim(c,h.player.pos+Vec3(0,1,0));c.mousePressed[0]=true;c.infectionStalkerAttackInput();c.mousePressed[0]=false;advance(.85f);
     check("remote pounce damages host victim for exactly 65",hh.health==35&&h.player.health==35);
     check("remote owner and observer see host-confirmed damage",c.pvpm.find(hid)->health==35&&o.pvpm.find(hid)->health==35);
+
+    // Exercise new surface directions through actual owner packets, including
+    // a stale normal at a corner and unreliable pose delivery.
+    surfaces();place(c,{0,.055f,0});place(h,{15,0,-18});place(o,{16,0,-18});
+    h.infectionStalkerEnd(ch);h.infectionBroadcastState();drain(250);c.infectionStalkerControl={};
+    aim(c,{0,0,-.1f});tap(c);advance(.45f);c.player.yaw=0;
+    check("remote G attaches to an upward-facing floor on all peers",ch.infection.stalker.phase==IS_SURFACE&&c.pvpm.find(cid)->infection.stalker.normal.y>.9f&&o.pvpm.find(cid)->infection.stalker.normal.y>.9f);
+    for(auto* g:{&h,&c,&o})g->net.setTestImpairment(.12f,.20f,851+g->net.myId());
+    c.keys[g_set.key[ACT_FORWARD]]=true;advance(1.35f);c.clearGameplayInput();drain(300);
+    logLine("[stalker-surface] remote roof pos=%.3f %.3f %.3f host phase=%d normal=%.2f %.2f %.2f owner phase=%d",c.player.pos.x,c.player.pos.y,c.player.pos.z,ch.infection.stalker.phase,ch.infection.stalker.normal.x,ch.infection.stalker.normal.y,ch.infection.stalker.normal.z,c.pvpm.find(cid)->infection.stalker.phase);
+    check("remote owner climbs a wall and crosses its outer roof edge with packet loss",ch.infection.stalker.phase==IS_SURFACE&&c.player.pos.y>4&&c.player.pos.z< -4.2f&&ch.infection.stalker.normal.y>.9f);
+    check("host and observer agree on the moving rooftop body",length(ch.pos-c.player.pos)<.2f&&length(o.pvpm.find(cid)->pos-c.player.pos)<.25f&&o.pvpm.find(cid)->infection.stalker.normal.y>.9f);
+    c.keys[g_set.key[ACT_FORWARD]]=true;advance(1.3f);c.clearGameplayInput();
+    for(auto* g:{&h,&c,&o})g->net.setTestImpairment(0,0);drain(350);
+    check("remote roof descent returns to the floor without a host-forced drop",ch.infection.stalker.phase==IS_SURFACE&&c.player.pos.y<.1f&&c.player.pos.z< -9&&length(ch.pos-c.player.pos)<.2f);
+    arena();place(c,{5,0,-20});h.infectionStalkerEnd(ch);h.infectionBroadcastState();drain(150);
 
     // Host-owned camping classification stops on relocation and never marks
     // zombies, dead players or a previous life.

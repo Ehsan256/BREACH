@@ -22,22 +22,22 @@ Open **Settings → Gameplay → Choose your infected**, or the same button in I
 
 | Form | Standard HP | Role |
 | --- | ---: | --- |
-| Runner | 100 | Fastest form (speed 2.6; doubled running speed); unlimited sprint stamina; claw damage 70. |
+| Runner | 100 | Fastest form (speed 1.82; reduced by 30% from 2.6); unlimited sprint stamina; claw damage 70. |
 | Bileweaver | 125 | G throws glowing poison after a 0.22-second wind-up; four-second recharge. |
 | Ironhide | 450 | Slow, durable melee threat; claw damage 700. |
 | Screamer | 140 | G uses three screams per life, revealing humans to all infected for three seconds. |
 | Harpy | 125 | High steerable leap, endless running, no fall damage; left-click claws deal 30 damage (four hits against 100 HP). |
 | Teleporter | 135 | G flanks the nearest human within 8.125 m, twice per life; 1.9 m landing. |
 | Knightmare | 160 | G hooks objects or human bodies within 96 m; 2.78-second cooldown, moving swing armor, wall cling and a 60-damage ambush claw. Base claws deal 55. |
-| Ceiling Stalker | 120 | G enters a frame from outside and climbs onto the ceiling, or grips a visible wall/ceiling within 32 m. LMB pounces for 65; ground claws deal 40. |
+| Ceiling Stalker | 120 | G enters a frame from outside and climbs onto the ceiling, or grips any reachable solid surface within 32 m and runs across adjoining walls, floors, roofs and ceilings. LMB pounces for 65; ground claws deal 40. |
 
 Tap fire to claw or hold for a lunge. Existing cover, range, cooldown, and poison collision checks still apply. Runner and Ironhide retain their rally howl on G. Bileweaver, Screamer, Teleporter, Knightmare and Ceiling Stalker use G for their class abilities instead. Right click listens for all forms; it never launches poison. The covered-entrance choice remains on 1/2 during respawn.
 
-Ceiling Stalker can reach a building's interior ceiling with one G from outside a reachable doorway or window. The route sweeps its entire compact collision body, clears the frame header and climbs to the actual ceiling. Upper-window routes can bend upward around porch cover. Solid walls, closed openings and undersized passages still block entry. A lock marker identifies usable frames and surfaces. WASD crawls on the ceiling; forward climbs a wall and strafe follows it. The camera remains upright and mouse look stays live. Space drops safely or cancels a pending entry.
+Ceiling Stalker can reach a building's interior ceiling with one G from outside a reachable doorway or window. The route sweeps its entire compact collision body, clears the frame header and climbs to the actual ceiling. Upper-window routes can bend upward around porch cover. Solid walls, closed openings and undersized passages still block entry. A lock marker identifies usable frames and surfaces. G grips any reachable solid surface, including floors, slopes, glass, walls and ceilings. WASD runs along it at 7.8 m/s, carrying your direction through inside corners and around outside roof edges. Forward starts by climbing when you attach to a wall; strafe moves across it. Mouse yaw steers movement along the surface. Non-solid scenery, water and empty sky cannot be used as supports. The camera remains upright and mouse look stays live. Space drops safely or cancels a pending entry.
 
 Click LMB while attached to deliberately pounce along the selected aim. A short inhale warns nearby humans before release. Contact deals 65 damage once, with a seven-second recharge and a longer vulnerable recovery on a miss. A successful downward hit slides clear of the human's body during recovery. Surface movement and drops alone never deal damage. Humans can shoot the same hanging body they see, and the Stalker has no armor bonus. Its pale, continuous body uses nine authored animation clips, with quiet positional scratching while attached.
 
-Humans who stay within a small area for five seconds generate an intermittent heartbeat direction within 15 m. The Stalker receives broad directional arcs, not exact positions or silhouettes. Leaving the area clears that tracking. The existing class settings, respawn limits, conversion rules and round outcomes also apply to this form. See the [Ceiling Stalker validation](ceiling-stalker-validation.md) for the latest build and test results.
+Humans who stay within a small area for five seconds generate an intermittent heartbeat direction within 15 m. The Stalker receives broad directional arcs, not exact positions or silhouettes. Leaving the area clears that tracking. The existing class settings, respawn limits, conversion rules and round outcomes also apply to this form. See the [Ceiling Stalker validation](ceiling-stalker-validation.md) for its original introduction and [surface-running results](infected-surface-tests.json) for the current follow-up.
 
 Screamer has long volumetric hair and a torn gown on the existing licensed Siren rig, including a full scream pose. Her scream plays globally on the voice bus, respecting audio settings. It interrupts the positional zombie vocal channel and holds other growls until the reveal ends. Humans receive an exposure warning; living infected receive live human markers through cover and a temporary north-up radar. Markers disappear on conversion, death or expiry. The host validates class, life, spawn protection and remaining charge. Reliable snapshots carry a monotonic audio cue; duplicate packets cannot repeat it. A fresh scream can start when the previous three-second reveal has ended. All three charges return on respawn, while the cue history prevents delayed packets from replaying an old scream.
 
@@ -554,3 +554,35 @@ The other 951 checks passed in frame breach, grapple flow, windows, predator abi
 Retained-target validation averaged 0.131 ms/update on Elm Court and 0.187 ms/update on Wooden Palace in this environment, with 240 target updates on each real map. Actual 1280x720 OpenGL captures of the queued-action and ambush-recharge HUD were inspected. All 634 source fingerprints match the final build. Individual reports, binary hashes and capture manifests are indexed in `build_melee_review/pursuit-validation.json`.
 
 Networking used real UDP peers on one PC. A physical multi-PC LAN play session and live host migration were not available. All LAN participants must update to protocol 82.
+
+## Runner and surface running update (2026-12-07)
+
+Runner's movement multiplier is 1.82 instead of 2.60: a 30% reduction. Its airborne
+speed limit and remote extrapolation limit also decrease by 30%. Real movement
+measured 14.378 m/s with the tested sprint loadout. Health, stamina and damage are
+unchanged. All LAN participants need the matching protocol 85 build.
+
+Ceiling Stalker now follows solid player collision across walls, ceilings,
+floors, ramps and roof edges, independent of material. Its compact body is swept
+through each movement step. Held input follows corners; mouse yaw steers along
+the surface without rolling the camera. G still supports a validated outside
+window/door entry, Space drops and LMB deliberately pounces. Destroyed support
+releases the grip. Non-solid decorations, empty sky, water and blocked passages
+cannot be traversed as surfaces.
+
+Validation: 847 checks passed, zero failed, across 11 native suites on the final
+executable. The 118 Stalker checks include 30/60/120 FPS and 100 ms hitches,
+inside corners, roof ascent/descent, four ramp orientations, glass, collision,
+body hit detection, support destruction, pounce combat and real window entry.
+Three independent Game instances used actual localhost UDP to verify surface
+movement, shared normals and damage, including 12% loss and 20% duplication.
+The other suites cover Runner movement, loadouts, Infection rules, poison,
+windows, Harpy, melee, PvP networking, general movement and body animation state.
+This was not a physical multi-PC LAN session.
+
+The wall and ceiling animations were also inspected in actual OpenGL Elm Court
+captures. A rendered G-entry/pounce run completed and reduced the human's health
+from 125 to 60. The local review executable is `build_melee_review/Breach.exe`;
+matching runtime files are in the same folder. Portable results, source commit,
+engine fingerprint and commands are in `infected-surface-tests.json`. Captures
+and detailed logs remain in the local review build.

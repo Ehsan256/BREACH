@@ -10,7 +10,7 @@
 
 const InfectionClassDef& infectionClassDef(int kind) {
     static const InfectionClassDef forms[]={
-        {"RUNNER",100,2.60f,70,.8f,.36f,.58f,-1},
+        {"RUNNER",100,1.82f,70,.8f,.36f,.58f,-1},
         {"BILEWEAVER",125,1.05f,45,1.f,.36f,.58f,XC_SPITTER},
         {"IRONHIDE",450,.72f,700,1.35f,.55f,.82f,XC_BRUTE},
         {"SCREAMER",140,1.12f,85,.95f,.38f,.64f,XC_SIREN},
