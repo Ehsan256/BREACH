@@ -27,6 +27,7 @@
 #include "run_progress.h"
 #include "player_recovery.h"
 #include "traversal.h"
+#include "locomotion.h"
 #include "lobby.h"
 #include "progression.h"
 #include "armory.h"
@@ -300,6 +301,8 @@ struct PlayerState {
     rpg::Launch launch;                // RPG blast launch / tumble / recovery state (rpg_game.cpp)
     float mantleT = 0, mantleDur = 0.5f, mantleCd = 0;   // C2: seconds left in a mantle / vault, its duration, re-trigger cooldown
     Vec3 mantleFrom, mantleTo;
+    LocoState loco;                    // replicable movement state (locomotion.h)
+    LocoControl motion;                // movement controller memory (tac sprint charge, buffers)
 };
 
 struct WeaponState {
@@ -1719,6 +1722,10 @@ private:
     void practiceReset(bool resetStats);
     bool drawHeldWeaponPart(const Mat4& model,int id,const WeaponPresentation& pose,int attach=0);
     void updatePlayer(float dt);
+    void updatePlayerMotion(float dt);   // controller body; updatePlayer then refreshes player.loco
+    void updateLocoState(float dt);      // locomotion.cpp
+    bool modernMotion() const;           // false: Riot / Knockout / infected / MW4_LEGACY_MOTION physics
+    float sprintOutDelay(const WeaponState& state, int weapon, bool fromTac) const;
     void updateLocomotion(float dt);  // shared footfall phase, camera motion and footstep timing
     void updateWeapons(float dt);
     void updateEnemies(float dt);

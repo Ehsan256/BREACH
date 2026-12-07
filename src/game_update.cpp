@@ -447,6 +447,7 @@ void Game::update(float dt) {
             player.pitch = lerpf(player.pitch, -0.55f, std::min(1.0f, dt * 2.0f));
         }
         player.landDip = lerpf(player.landDip, 0.0f, dt * 2.0f);
+        updateLocoState(dt);
         if(!deathLoadoutOpen&&!deadPause) { if(huntOn())huntSpectate(dt);else if(gameMode==MODE_EXTRACTION)extractionLifeCamera(dt);else if(!infectionOn())progDeadUpdate(dt); }      // killcam / spectate / free cam camera (prog_game.cpp)
         updateFX(dt);
         if (net.active()) {   // keep syncing while dead: otherwise a dead host freezes every client's world
@@ -551,6 +552,11 @@ void Game::update(float dt) {
 }
 
 void Game::updatePlayer(float dt) {
+    updatePlayerMotion(dt);
+    updateLocoState(dt);
+}
+
+void Game::updatePlayerMotion(float dt) {
     rpgUpdateLocal(dt, player.onGround);      // RPG launch tumble / recovery bookkeeping (rpg_game.cpp)
     if(gunshipOperator(gunshipLocalId())) {
         const auto* f=gunshipLocalFlight();player.pos=f->body;player.vel={};player.yaw=f->bodyYaw;player.pitch=-.55f;
