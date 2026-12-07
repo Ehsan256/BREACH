@@ -5,7 +5,7 @@
 //   LocoState (network snapshot, or derived from motion) -> bodyUpdate -> BodyAnim
 //   BodyAnim -> bodySample -> BodyPose (feet, pelvis, spine, gun, hands) -> models.cpp
 //
-// Presentation only: nothing here moves an actor, spends ammo or deals damage.
+// Nothing here moves an actor, spends ammo or deals damage. Hit tests read the same pose (bodyHit).
 // Model space: +X right, +Y up, -Z forward, origin between the feet.
 // ---------------------------------------------------------------------------
 #include "locomotion.h"
@@ -62,6 +62,27 @@ static const float BODY_FOOTFALL = 2.35619449f;   // 3pi/4: LocoState::gaitPhase
 void bodyUpdate(BodyAnim& b, const BodyInput& in, float dt);
 int bodyFootfalls(float before, float after);     // footfalls passed between two gait phases
 BodyPose bodySample(const BodyAnim& b, const BodyInput& in, float bulk);
+
+// ---- hit volumes of the posed body (model space) ----
+struct BodyFrame {
+    Vec3 o, x, y, z;
+    Vec3 at(const Vec3& p) const { return o + x * p.x + y * p.y + z * p.z; }
+};
+struct BodyHit {
+    BodyFrame pelvis, torso;
+    Vec3 head;                           // centre of the head sphere
+    Vec3 hip[2], knee[2], ankle[2];      // 0 right, 1 left
+    // aim / line-of-sight points
+    Vec3 chest() const { return torso.at({0, .40f, 0}); }
+    Vec3 centre() const { return torso.at({0, .10f, 0}); }
+    Vec3 legs() const { return (knee[0] + knee[1] + ankle[0] + ankle[1]) * .25f; }
+};
+static const float BODY_HEAD_R = .19f;
+BodyHit bodyHit(const BodyAnim& b, const BodyInput& in);
+// For an actor without a live animation (not drawn yet, or stale): the graph run to rest on `loco`
+// (null: movement derived from the presentation flags).
+BodyAnim bodySettled(const BodyInput& in, const LocoState* loco);
+
 // Model space point under foot `side` where the ground should be probed.
 Vec3 bodyFootProbe(const BodyAnim& b, int side);
 template <class Height>   // height(world x, world z) -> world y of the ground

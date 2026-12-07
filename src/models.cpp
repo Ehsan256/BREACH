@@ -621,13 +621,6 @@ GunDef gunFor(int type, bool zombie) {
     return g;
 }
 
-BodyInput bodyInput(const Enemy& e) {
-    BodyInput in;
-    in.pos=e.pos;in.yaw=e.yaw;in.verticalSpeed=e.vel.y;in.aimPitch=e.operatorPitch;
-    in.weapon=e.operatorWeapon;in.flags=e.presentation.flags;in.actionU=e.presentation.actionU;
-    return in;
-}
-
 void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function<void(const Mat4&, int)>* cb,
               Mat4* headOut, Vec3* muzzleOut = nullptr) {
     buildEnemyMeshes();
@@ -1243,6 +1236,13 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
 }
 
 } // namespace
+
+BodyInput bodyInput(const Enemy& e) {
+    BodyInput in;
+    in.pos=e.pos;in.yaw=e.yaw;in.verticalSpeed=e.vel.y;in.aimPitch=e.operatorPitch;
+    in.weapon=e.operatorWeapon;in.flags=e.presentation.flags;in.actionU=e.presentation.actionU;
+    return in;
+}
 
 // ====================================================================== public API
 

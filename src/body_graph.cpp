@@ -325,3 +325,44 @@ BodyPose bodySample(const BodyAnim& b, const BodyInput& in, float bulk) {
     p.pelvisY = std::max(p.pelvisY, .26f);
     return p;
 }
+
+BodyAnim bodySettled(const BodyInput& in, const LocoState* loco) {
+    BodyAnim b;
+    if (loco) { b.loco = *loco; b.driven = true; }
+    for (int i = 0; i < 8; ++i) bodyUpdate(b, in, .1f);
+    return b;
+}
+
+// Same joint chain as the rendered body (models.cpp), without its cosmetic breathing and flinches.
+BodyHit bodyHit(const BodyAnim& b, const BodyInput& in) {
+    const BodyPose p = bodySample(b, in, 1.f);
+    const Mat4 pelvis = Mat4::translation({p.pelvisX, p.pelvisY, p.pelvisZ}) * Mat4::rotationY(p.hipYaw) *
+        Mat4::rotationX(p.pelvisPitch) * Mat4::rotationZ(p.pelvisRoll);
+    const Mat4 torso = pelvis * Mat4::translation({0, .02f, 0}) * Mat4::rotationY(p.torsoYaw - p.hipYaw) *
+        Mat4::rotationX(p.torsoPitch - p.pelvisPitch + p.spineAim) * Mat4::rotationZ(p.torsoRoll - p.pelvisRoll);
+    const Mat4 head = torso * Mat4::translation({0, .51f, 0}) * Mat4::rotationX(-.8f * p.torsoPitch + p.neckAim + p.headPitch) *
+        Mat4::rotationY(-.8f * p.torsoYaw + p.headYaw) * Mat4::rotationZ(-.7f * (p.torsoRoll - p.pelvisRoll) + p.headRoll);
+    const auto frame = [](const Mat4& m) {
+        return BodyFrame{m.transformPoint({0, 0, 0}), m.transformDir({1, 0, 0}), m.transformDir({0, 1, 0}), m.transformDir({0, 0, 1})};
+    };
+    BodyHit h;
+    h.pelvis = frame(pelvis);
+    h.torso = frame(torso);
+    h.head = head.transformPoint({0, .165f, -.012f});
+    const float thigh = .43f, shin = BODY_LEG - thigh;
+    const Mat4 hips = Mat4::rotationY(p.hipYaw);
+    for (int side = 0; side < 2; ++side) {            // the two-bone leg the renderer solves
+        const float sg = side == 0 ? 1.f : -1.f;
+        const Vec3 hip = h.pelvis.at({sg * BODY_HIP_X, 0, 0}), to = p.foot[side].pos - hip;
+        const float len = clampf(length(to), .05f, BODY_LEG - .001f);
+        const Vec3 dir = length(to) > 1e-4f ? normalize(to) : Vec3(0, -1, 0);
+        const float along = (len * len + thigh * thigh - shin * shin) / (2 * len);
+        Vec3 bend = hips.transformDir({sg * .12f, 0, -1});
+        bend = bend - dir * dot(bend, dir);
+        bend = length(bend) > 1e-4f ? normalize(bend) : Vec3(0, 0, -1);
+        h.hip[side] = hip;
+        h.knee[side] = hip + dir * along + bend * std::sqrt(std::max(0.f, thigh * thigh - along * along));
+        h.ankle[side] = hip + dir * len;
+    }
+    return h;
+}

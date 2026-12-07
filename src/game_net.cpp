@@ -785,6 +785,7 @@ void Game::drawNetPlayers() {
             locoAdvance(tmp.body.loco,frameTime);
         } else tmp.body.driven=false;
         enemyAnimUpdate(tmp, frameTime, gameTime);          // phase follows the distance the (interpolated) remote player travelled
+        tmp.poseStamp=gameTime;                             // hit tests use this body while it is current
         if(tmp.body.init&&length2(tmp.pos-cameraPos())<35*35)
             bodyGroundFeet(tmp.body,tmp.pos,tmp.yaw,[&](float x,float z){return groundHeightAt(x,z,.1f,tmp.pos.y,.45f);},frameTime);
         if(mountedDshk){tmp.animCrouch=1;tmp.presentation.flags=WP_CROUCH;tmp.muzzleFlash=0;tmp.operatorPitch=mountedGun->second.pitch;}
