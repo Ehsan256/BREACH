@@ -209,6 +209,7 @@ std::vector<MapDef>& registry() {
     { MapDef d;d.id=(int)R.size();cookieLandDefine(d);R.push_back(d); }
     { MapDef d;d.id=(int)R.size();d.build=shipmentSourceBuild;shipmentSourceFillDef(d);R.push_back(d);pvpRegisterRules(d.id,shipmentSourceRules(d)); }
     { MapDef d;d.id=(int)R.size();snowInfectionDefine(d);R.push_back(d); }
+    { MapDef d;d.id=(int)R.size();nightCityDefine(d);R.push_back(d); }
     return R;
 }
 }

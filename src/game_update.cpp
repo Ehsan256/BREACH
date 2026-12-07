@@ -815,6 +815,7 @@ void Game::updatePlayerMotion(float dt) {
         if (infectionInfected(pvpLocalId()) && meleeTimer > 0)
             maxSpeed *= infectionLunge ? (meleeStruck ? .50f : .57f) : (meleeStruck ? .84f : .68f);
     }
+    if(nightCityVaultMove(dt,wish)){updateLocomotion(dt);updateHealthRegen(dt);return;}
     if(infectionStalkerMove(dt,wish)){updateLocomotion(dt);updateHealthRegen(dt);return;}
     if (updateTraversal(dt, iz, wantCrouch, actPressed(ACT_JUMP))) {   // ladders, kill volumes, water
         if (player.launch.active) rpg::launchLand(player.launch, 0.0f, rpg::config());
@@ -3378,12 +3379,13 @@ void Game::updatePointLights() {
         pointColor[i * 3 + 1] = c.y;
         pointColor[i * 3 + 2] = c.z;
     };
+    nightCityLights(budget,true);
     if (infection) {
         const Vec3 eye = cameraPos();
         int count;
         const auto* routes = infectionRoutes(mapIndex, count);
         const auto cue=infectionArenaCue(mapIndex,pvpm.infection.elapsed);
-        if (pvpm.infection.phase==INFECTION_ACTIVE && cue.active>0 && cue.site>=0 && cue.site<count && mapIndex!=MAP_NIGHT) {
+        if (!nightCityOn() && pvpm.infection.phase==INFECTION_ACTIVE && cue.active>0 && cue.site>=0 && cue.site<count && mapIndex!=MAP_NIGHT) {
             const Vec3 source=routes[cue.site].light;
             const float fade=clampf(cue.active*2,0,1);
             const float pulse=mapIndex==MAP_STREET?.55f+.45f*std::sin(pvpm.t*12):1.f;
@@ -3391,7 +3393,7 @@ void Game::updatePointLights() {
                 add(source,Vec3(2.4f,1.18f,.54f)*fade*pulse,9.f);
         }
         const int powered = pvpm.infection.breakerSite;
-        if (powered >= 0 && powered < count && pvpm.t < pvpm.infection.breakerUntil) {
+        if (!nightCityOn() && powered >= 0 && powered < count && pvpm.t < pvpm.infection.breakerUntil) {
             const Vec3 source = routes[powered].pickup + Vec3(0,2.1f,0);
             if (length2(source-eye)<19.f*19.f && lineOfSight(eye,source))
                 add(source,Vec3(3.4f,2.85f,1.72f),11.f);
@@ -3434,7 +3436,7 @@ void Game::updatePointLights() {
             const float d = length2(routes[i].light-eye);
             if (d < dist && lineOfSight(eye,routes[i].light)) { nearest = i; dist = d; }
         }
-        if (nearest >= 0) {
+        if (nearest >= 0 && !nightCityOn()) {
             const float gain = infected ? (infectionBlackout ? .50f : .90f) :
                 (infectionBlackout ? .18f : .28f)*infectionEmergencyLamp(pvpm.t,nearest);
             add(routes[nearest].light,Vec3(1.18f,.72f,.26f)*gain,infected ? 5.f : 3.4f);
@@ -3466,7 +3468,7 @@ void Game::updatePointLights() {
         std::partial_sort(candidates.begin(),candidates.begin()+inspect,candidates.end(),[](const Candidate&a,const Candidate&b){return a.score>b.score;});
         for(size_t i=0;i<inspect&&pointCount<budget;++i)if(lineOfSight(cp,candidates[i].pos))
             add(candidates[i].pos,candidates[i].color,candidates[i].radius);
-        if(blackout>=.999f)return;
+        if(blackout>=.999f){nightCityLights(budget,false);return;}
     }
     // Transient lights first in ordinary lighting, then nearby map lamps.
     if (blackout<=0 && muzzleLightT > 0) {
@@ -3477,6 +3479,7 @@ void Game::updatePointLights() {
         float k = clampf(l.t / l.maxT, 0.0f, 1.0f);
         add(l.pos, l.color * k, l.radius);
     }
+    if(nightCityOn()){nightCityLights(budget,false);return;}
     if (pointLimit > 0) {
         Vec3 cp = cameraPos();
         int free = std::min(pointLimit, budget) - pointCount;

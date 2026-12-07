@@ -913,6 +913,7 @@ void Game::menuFrame(float dt, bool pauseCtx) {
         bool buttons = pressed[VK_LBUTTON] && mu.my >= H*.84f && mu.my <= H*.91f &&
             ((mu.mx >= W*.20f && mu.mx <= W*.47f) || (mu.mx >= W*.53f && mu.mx <= W*.80f));
         if (pressed[VK_RETURN] || pressed[VK_SPACE] || (buttons && mu.mx >= W*.5f)) {
+            if(inf&&mu.operatorChoice==INFECTION_SCREAMER&&infectionOn()&&pvpm.infectionScreamerLocked()){snd(SND_UI_CLICK,.25f);return;}
             if(inf) {g_set.infectedClass=infectionPreference=mu.operatorChoice;infectionClassRetry=0;}
             else {g_set.skin=mu.operatorChoice;net.setLocalSkin(g_set.skin);}
             g_setDirty = true; settingsSave();
@@ -1026,6 +1027,11 @@ void Game::menuDraw(bool pauseCtx) {
                 hud.setTexture(hud.whiteTex);
             }
             const char* name=inf?infectionClassDef(i).name:skinName(i);
+            if(inf&&i==INFECTION_SCREAMER&&infectionOn()&&pvpm.infectionScreamerLocked()){
+                hud.rect(x,y,cards.w,cards.h*.68f,{.03f,.01f,.02f,.72f});
+                hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*.29f,.38f,{1,.34f,.38f,1},"LOCKED");
+                hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*.39f,.22f,{1,.7f,.7f,1},"INFECTED OUTNUMBER HUMANS");
+            }
             float scale=std::min(.62f, cards.w/(fontSmall.measure(name,1)+20));
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.69f:.81f),scale,Vec4(.94f,.96f,1,1),name);
             const char* stats[]={"100 HP / FAST RUN SPEED / CLAWS 70","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 3 PER LIFE","125 HP / SKY LEAP / CLAWS 30","135 HP / TELEPORT 8.125m / 2 PER LIFE","160 HP / FAST ROPE 96m / CLAWS 55","120 HP / ALL-SURFACE RUN / POUNCE 65"};

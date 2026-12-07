@@ -244,6 +244,7 @@ struct PvpMatch {
     void infectionCheckEnd();
     void infectionFinish(int team);
     int infectionCount(int team) const;
+    bool infectionScreamerLocked() const;
     float infectionHealth(int id) const;
     float infectionSpeed(int id) const;
     void infectionAward(PvpPlayer& player, int points) const;

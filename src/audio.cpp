@@ -105,6 +105,9 @@ static const SndParam PARAMS[] = {
     {"stalker_inhale",1, 3, 0.f,0.f,.3f},
     {"stalker_scratch",1, 3, 0.f,0.f,.5f},
     {"stalker_heart",1, 2, 0.f,0.f,.1f},
+    {"night_lift_motor",1, 2, 0.f,0.f,.7f},
+    {"night_lift_door",1, 3, 0.f,0.f,.3f},
+    {"night_lift_chime",1, 3, 0.f,0.f,.3f},
 };
 // volume category per sound: 0 = sfx, 1 = voices (enemy / zombie / boss vocalisations)
 static int catOf(int id) {
@@ -1709,6 +1712,9 @@ static std::vector<short> synthSound(int id, int var, int sr) {
     case SND_SHOTGUN:        b = synthShotgun(sr, var); break;
     case SND_SMG:            b = synthSmg(sr, var); break;
     case SND_EX_STALKER: b=synthExtraction(sr,var,0);break;
+    case SND_NIGHT_LIFT_MOTOR: b=synthAir(sr,var,0);break;
+    case SND_NIGHT_LIFT_DOOR: b=synthExtractionCombat(sr,var,0);break;
+    case SND_NIGHT_LIFT_CHIME: b=synthArsenalReport(sr,var,true);break;
     case SND_STALKER_INHALE: b=synthExtractionCombat(sr,var,4);break;
     case SND_STALKER_SCRATCH: b=synthExtractionCombat(sr,var,0);break;
     case SND_STALKER_HEART: b=synthExtraction(sr,var,0);break;
@@ -1834,6 +1840,7 @@ static const float kSynthLoud[] = {
     .1851f,.1438f, // original launcher / energy reports: measured 250 ms RMS, 2026-11-17 offline synthetic bank
     0.f, // Recorded scream retains its dynamics; the dedicated peak limiter still applies.
     0.f,0.f,0.f, // Original quiet Stalker Foley retains its authored dynamics.
+    0.f,0.f,0.f, // Original lift mechanics/chime retain their authored dynamics.
 };
 static_assert(sizeof(kSynthLoud) / sizeof(kSynthLoud[0]) == SND_COUNT, "kSynthLoud must match SoundId (re-measure with audio_test)");
 static void matchLoudness(std::vector<short>& d, int sr, float peak, float target) {

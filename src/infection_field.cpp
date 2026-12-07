@@ -66,6 +66,7 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
 }
 
 void Game::infectionFieldInput() {
+    nightCityInput();
     infectionWorldInput();
     infectionGearInput();
     if (!infectionOn() || !infectionCanFight() || state != ST_PLAY ||

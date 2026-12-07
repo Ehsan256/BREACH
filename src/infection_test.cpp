@@ -72,7 +72,8 @@ int runInfectionTests(Game& game) {
         if (!infectionMapSupported(map)) continue;
         const std::string_view key=mapDef(map).key;
         // Large player-only layouts have spawn/supply collision and LAN-launch checks
-        // in infection_expansion_test; this suite audits the six AI navigation grids.
+        // in infection_expansion_test; this suite audits the six original grids
+        // and Night City's authored supply approaches on multiple floors.
         if (key=="cookie_land" || key=="wooden_palace" || key=="the_train" || key=="frostlight_infected") continue;
         ++mapCount;
         game.mapIndex = (MapId)map;
@@ -132,9 +133,9 @@ int runInfectionTests(Game& game) {
             game.ballisticWorld.ready()==hadBallistics);
         game.pvpm.active=false;
     }
-    check("all six original navigation arenas have authored supplies",mapCount==6);
+    check("six original arenas and Night City have authored supplies",mapCount==7);
     std::sort(arenaCues.begin(),arenaCues.end());
-    check("each arena has a distinct signature cue",arenaCues.size()==6 &&
+    check("each arena has a distinct signature cue",arenaCues.size()==7 &&
         std::adjacent_find(arenaCues.begin(),arenaCues.end())==arenaCues.end());
     game.pvpm.start(rules,PVP_INFECTION);
     game.pvpm.addPlayer(1,0,"A");
