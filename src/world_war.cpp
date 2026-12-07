@@ -17,16 +17,28 @@ int Game::weaponSlot(int row) const {
     if(juggernautOn()||christmasOn())return row>=0&&row<WEAPON_COUNT?row:-1;
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(!p||row<0||row>1)return -1;const auto kit=huntKit(hunt.hunter(p->id),p->klass);return row?kit.secondary:kit.primary;}
     if(worldWarOn())return worldWarWeapon(worldWarTeam(),row);
-    if(row<0||row>=STANDARD_WEAPON_COUNT+2)return -1;
+    // rows 0..9 are the number keys, then any standard gun / RPG left without a key, then the signature
+    if(row<0)return -1;
     if(row<10)return prog::g_prof.weaponKeys[row];
-    if(row==11)return signatureWeapon(g_set.skin);
-    for(int w=0;w<WEAPON_COUNT;w++)if(!isSignatureWeapon(w)&&!isWorldWarWeapon(w)) {
-        bool assigned=false;for(int key:prog::g_prof.weaponKeys)if(key==w)assigned=true;
-        if(!assigned)return w;
+    auto assigned=[](int w){for(int key:prog::g_prof.weaponKeys)if(key==w)return true;return false;};
+    int extra=row-10;
+    for(int w=0;w<=STANDARD_WEAPON_COUNT;w++) {
+        const int gun=w<STANDARD_WEAPON_COUNT?w:W_RPG;
+        if(!assigned(gun)&&extra--==0)return gun;
     }
-    return W_RPG;
+    const int signature=signatureWeapon(g_set.skin);
+    return extra==0&&!assigned(signature)?signature:-1;
 }
-int Game::weaponRows() const { if (loadoutCarryActive()) return (int)loadoutWeapons().size(); if (infectionOn()) return 2; return rocketArenaOn()||(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)?1:(juggernautOn()||christmasOn())?WEAPON_COUNT:huntOn()?2:worldWarOn()?WW2_SLOTS:STANDARD_WEAPON_COUNT+2; }
+int Game::weaponRows() const {
+    if (loadoutCarryActive()) return (int)loadoutWeapons().size();
+    if (infectionOn()) return 2;
+    if (rocketArenaOn()||(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)) return 1;
+    if (juggernautOn()||christmasOn()) return WEAPON_COUNT;
+    if (huntOn()) return 2;
+    if (worldWarOn()) return WW2_SLOTS;
+    int rows=10;while(weaponSlot(rows)>=0)rows++;
+    return rows;
+}
 int Game::nextMatchWeapon(int w,int dir) const {
     if(huntOn())return w==weaponSlot(0)?weaponSlot(1):weaponSlot(0);
     if(!worldWarOn()) {
