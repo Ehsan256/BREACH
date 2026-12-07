@@ -127,9 +127,11 @@ int runInfectionGrappleFlowTests(Game&) {
     h.player.stamina=1;h.curWeapon=W_M4;h.weapons[W_M4].reloading=false;h.meleeTimer=0;h.keys[g_set.key[ACT_FORWARD]]=h.keys[g_set.key[ACT_SPRINT]]=true;
     for(int i=0;i<40;++i)h.updatePlayer(.02f);const float runSpeed=length(Vec3(h.player.vel.x,0,h.player.vel.z));
     logLine("[grapple-flow] runner measured speed %.3f",runSpeed);
-    check("Runner reaches doubled running speed through real movement",runSpeed>19.5f&&runSpeed<22.5f);
+    check("Runner reaches 30 percent slower running speed through real movement",runSpeed>13.65f&&runSpeed<15.75f);
     h.keys[g_set.key[ACT_JUMP]]=h.pressed[g_set.key[ACT_JUMP]]=true;h.updatePlayer(.02f);h.keys[g_set.key[ACT_JUMP]]=h.pressed[g_set.key[ACT_JUMP]]=false;h.updatePlayer(.02f);
     check("Runner jump preserves speed instead of the old air cap",!h.player.onGround&&length(Vec3(h.player.vel.x,0,h.player.vel.z))>runSpeed*.95f);
+    h.player.vel.x=25;h.player.vel.z=0;h.updatePlayer(.02f);
+    check("Runner airborne speed cannot recover the old boosted speed",length(Vec3(h.player.vel.x,0,h.player.vel.z))<=16.11f);
     check("Harper retains its existing movement and melee balance",infectionClassDef(INFECTION_HARPY).damage==30);
     cleanup();logLine("[grapple-flow] summary %d passed %d failed",pass,fail);return fail;
 }

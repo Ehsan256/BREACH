@@ -2,10 +2,22 @@
 #include <algorithm>
 #include <cmath>
 
+namespace {
+Vec3 rotate(const Vec3& v,const Vec3& axis,float angle){return v*std::cos(angle)+cross(axis,v)*std::sin(angle)+axis*dot(axis,v)*(1-std::cos(angle));}
+Vec3 transport(const Vec3& v,const Vec3& from,const Vec3& to){
+    const Vec3 axis=cross(from,to);const float sine=length(axis),cosine=clampf(dot(from,to),-1,1);
+    if(sine>.0001f)return rotate(v,axis/sine,std::atan2(sine,cosine));
+    return cosine>0?v:-v;
+}
+Vec3 surfaceForward(const Vec3& n,float yaw){
+    Vec3 f=std::fabs(n.y)<.65f?Vec3(0,1,0):Vec3(-std::sin(yaw),0,-std::cos(yaw));
+    f-=n*dot(f,n);if(length2(f)<.001f){f={1,0,0};f-=n*dot(f,n);}return normalize(f);
+}
+}
+
 Mat4 infectionStalkerRoot(const Vec3& feet,float yaw,const Vec3& normal){
     const Vec3 up=length2(normal)>.5f?normalize(normal):Vec3(0,1,0);
-    Vec3 forward(-std::sin(yaw),0,-std::cos(yaw));forward-=up*dot(forward,up);
-    if(length2(forward)<.03f)forward={0,1,0};forward=normalize(forward);
+    const Vec3 forward=surfaceForward(up,yaw);
     const Vec3 right=normalize(cross(forward,up)),back=-forward;
     Mat4 basis;basis.m[0]=right.x;basis.m[1]=right.y;basis.m[2]=right.z;
     basis.m[4]=up.x;basis.m[5]=up.y;basis.m[6]=up.z;basis.m[8]=back.x;basis.m[9]=back.y;basis.m[10]=back.z;
@@ -40,7 +52,7 @@ bool Game::infectionStalkerMove(float dt,const Vec3& wish){
         player.vel*=std::exp(-8.f*dt);return false;
     }
     if(c.ended==s.serial)return false;
-    if(c.applied!=s.serial){c.applied=s.serial;c.step=-1;c.arrived=0;player.mantleT=player.slideT=0;meleeTimer=infectionAttackCharge=0;meleeStruck=true;}
+    if(c.applied!=s.serial){c.applied=s.serial;c.step=-1;c.arrived=0;c.surfaceBasis=false;player.mantleT=player.slideT=0;meleeTimer=infectionAttackCharge=0;meleeStruck=true;}
     player.onGround=false;player.sprinting=false;player.vel={};
     const Vec3 before=player.pos;
     auto move=[&](const Vec3& target,int pane=-1){
@@ -59,42 +71,45 @@ bool Game::infectionStalkerMove(float dt,const Vec3& wish){
         }
         if(c.step>=s.count)c.arrived=s.serial;
     } else if(s.phase==IS_SURFACE||(s.phase==IS_APPROACH&&c.arrived==s.serial)){
-        Vec3 n,at;if(!infectionStalkerSupport(player.pos,s.normal,n,at)){infectionStalkerInput('D');return false;}
+        Vec3 n,at;if(!infectionStalkerSupport(player.pos,c.surfaceBasis?c.surfaceNormal:s.normal,n,at)){infectionStalkerInput('D');return false;}
         player.pos=at;
-        // The camera never rolls. On walls forward climbs, back descends and
-        // strafe follows the wall; on ceilings controls remain world-horizontal.
-        Vec3 tangent=wish;
-        if(std::fabs(n.y)<.5f){
-            const Vec3 forward(-std::sin(player.yaw),0,-std::cos(player.yaw)),right(std::cos(player.yaw),0,-std::sin(player.yaw));
-            Vec3 side=normalize(cross(Vec3(0,1,0),n));if(dot(side,right)<0)side=-side;
-            tangent=side*dot(wish,right)+Vec3(0,1,0)*dot(wish,forward);
+        const Vec3 forward(-std::sin(player.yaw),0,-std::cos(player.yaw)),right(std::cos(player.yaw),0,-std::sin(player.yaw));
+        if(!c.surfaceBasis){
+            c.surfaceBasis=true;c.surfaceNormal=n;c.surfaceYaw=player.yaw;
+            c.surfaceForward=surfaceForward(n,player.yaw);c.surfaceRight=normalize(cross(c.surfaceForward,n));
+            if(dot(c.surfaceRight,right)<0)c.surfaceRight=-c.surfaceRight;
         }
-        tangent-=n*dot(tangent,n);if(length2(tangent)>1)tangent=normalize(tangent);
-        const int steps=std::max(1,int(std::ceil(dt*180.f)));const float step=dt/steps;
-        for(int i=0;i<steps&&length2(tangent)>.001f;++i){
-            Vec3 next=player.pos+tangent*(INFECTION_STALKER_CRAWL*step),nn,adjusted;
-            if(!infectionStalkerClear(player.pos,next)){
-                // A ceiling/wall seam is a turn, not a failed attachment.
-                const Vec3 center=player.pos+Vec3(0,INFECTION_STALKER_HEIGHT*.5f,0);
-                float hit;Vec3 face;
-                if(rayBallistic(center,normalize(tangent),.8f,hit,face)&&face.y<.3f&&dot(face,n)<.8f){
-                    const float offset=face.y<-.5f?INFECTION_STALKER_HEIGHT*.5f+.045f:INFECTION_STALKER_RADIUS+.045f;
-                    const Vec3 turn=center+normalize(tangent)*hit+face*offset-Vec3(0,INFECTION_STALKER_HEIGHT*.5f,0);
-                    if(infectionStalkerClear(player.pos,turn)){
-                        player.pos=turn;n=face;s.normal=face;
-                        tangent=std::fabs(face.y)<.5f?Vec3(0,1,0):Vec3(-std::sin(player.yaw),0,-std::cos(player.yaw));
-                        continue;
-                    }
-                }
-                // Slide along cover so diagonal input cannot jam at a pillar.
-                Vec3 x=player.pos+Vec3(tangent.x*INFECTION_STALKER_CRAWL*step,0,0);
-                Vec3 z=player.pos+Vec3(0,0,tangent.z*INFECTION_STALKER_CRAWL*step);
-                if(infectionStalkerClear(player.pos,x)&&infectionStalkerSupport(x,n,nn,adjusted))player.pos=adjusted;
-                else if(infectionStalkerClear(player.pos,z)&&infectionStalkerSupport(z,n,nn,adjusted))player.pos=adjusted;
-                break;
+        auto turn=[&](const Vec3& next){
+            c.surfaceForward=normalize(transport(c.surfaceForward,c.surfaceNormal,next));
+            c.surfaceRight=normalize(transport(c.surfaceRight,c.surfaceNormal,next));
+            c.surfaceNormal=next;n=next;s.normal=next;
+        };
+        turn(n);
+        const float handedness=dot(cross(c.surfaceForward,n),c.surfaceRight)<0?-1.f:1.f;
+        const float look=std::remainder(player.yaw-c.surfaceYaw,2*PI)*handedness;c.surfaceYaw=player.yaw;
+        c.surfaceForward=rotate(c.surfaceForward,n,look);c.surfaceRight=rotate(c.surfaceRight,n,look);
+        const float f=dot(wish,forward),r=dot(wish,right);
+        float remaining=INFECTION_STALKER_CRAWL*std::min(dt,.15f)*std::min(1.f,length(wish));
+        // Distance-based substeps keep 30/60/120 fps and short hitches on the
+        // same route. Carry the input basis around each turn, not world-up:
+        // holding W can climb, cross the roof, then descend the far side.
+        for(int i=0;i<96&&remaining>.0001f;++i){
+            const Vec3 tangent=normalize(c.surfaceForward*f+c.surfaceRight*r);
+            if(length2(tangent)<.1f)break;
+            const float distance=std::min(.045f,remaining);float contact;Vec3 face;
+            // Start just outside the supporting face. At a convex edge a
+            // tangent ray on both expanded faces would otherwise hit the roof
+            // at t=0 while trying to descend, repeatedly undoing the turn.
+            if(infectionStalkerHullRay(player.pos+n*.003f,tangent,distance+.002f,contact,face)&&dot(face,n)<.999f){
+                const Vec3 stop=player.pos+tangent*std::min(distance,contact);
+                if(!infectionStalkerClear(player.pos,stop))break;
+                player.pos=stop;remaining-=std::min(distance,contact);turn(face);continue;
             }
+            const Vec3 next=player.pos+tangent*distance;Vec3 nn,adjusted;
+            if(!infectionStalkerClear(player.pos,next))break;
             if(!infectionStalkerSupport(next,n,nn,adjusted)){infectionStalkerInput('D');break;}
-            player.pos=adjusted;n=nn;s.normal=nn;
+            if(!infectionStalkerClear(player.pos,adjusted))break;
+            player.pos=adjusted;turn(nn);remaining-=distance;
         }
     } else if(s.phase==IS_WINDUP){
         // Keep mouse look responsive throughout the warning. The owner sends
@@ -118,10 +133,10 @@ void Game::infectionStalkerHud(){
         const Vec3 point=c.preview.frame?(c.preview.route[0]+c.preview.route[1])*.5f+Vec3(0,.65f,0):c.preview.route[0]+Vec3(0,.6f,0);
         float x,y;bool visible;projectToScreen(sceneFrame.vp,point,x,y,visible);
         if(visible){for(int sign:{-1,1}){hud.line(x+sign*15*u,y-8*u,x+sign*15*u,y+8*u,2*u,pale);hud.line(x+sign*15*u,y-8*u,x+sign*8*u,y-8*u,2*u,pale);}
-            hud.centered(fontSmall,x,y+22*u,.29f*u,pale,key+(c.preview.frame?" / ENTER & CEILING CRAWL":" / SURFACE GRIP"));}
+            hud.centered(fontSmall,x,y+22*u,.29f*u,pale,key+(c.preview.frame?" / ENTER & SURFACE RUN":" / SURFACE GRIP"));}
     }
     const float recharge=std::max(0.f,s.ready-pvpm.t);
-    std::string label=s.phase==IS_SURFACE?"LMB / POUNCE     SPACE / DROP":s.phase==IS_APPROACH?"ENTERING / CEILING ROUTE":s.phase==IS_WINDUP?"POUNCE / INHALE":s.phase==IS_POUNCE?"POUNCE":s.phase==IS_RECOVERY?"RECOVERING":key+" / WALL, CEILING OR OPEN FRAME";
+    std::string label=s.phase==IS_SURFACE?"WASD / SURFACE RUN     LMB / POUNCE     SPACE / DROP":s.phase==IS_APPROACH?"TRAVELLING / SURFACE ROUTE":s.phase==IS_WINDUP?"POUNCE / INHALE":s.phase==IS_POUNCE?"POUNCE":s.phase==IS_RECOVERY?"RECOVERING":key+" / ANY SOLID SURFACE OR OPEN FRAME";
     if(recharge>0){char text[48];std::snprintf(text,sizeof(text),"   POUNCE %.1fs",recharge);label+=text;}
     hud.centered(fontSmall,cx,height*.71f,.31f*u,pale,label);
     if(gameTime<c.feedbackUntil)hud.centered(fontSmall,cx,height*.66f,.32f*u,{1,.55f,.4f,1},

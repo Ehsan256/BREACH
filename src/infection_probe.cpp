@@ -127,6 +127,15 @@ void infectionNativeProbe(Game& g,float){
             }
         }
         if(view=="stalker-pounce"){s.phase=IS_POUNCE;s.at=g.pvpm.t-.55f;actor.pos.y+=1.1f;}
+        if(view=="stalker-wall"){
+            // Pose against a real Elm Court exterior face; collision stays on.
+            InfectionStalker route;const Vec3 outside(-6.5f,0,-6.f),wall(-9,2.3f,-6.f);
+            if(g.infectionStalkerPlan(outside,normalize(wall-outside-Vec3(0,INFECTION_STALKER_EYE,0)),route)&&!route.frame){
+                s=route;s.life=actor.life;s.serial=s.request=1;s.phase=IS_SURFACE;actor.pos=route.route[0];
+                g.player.pos=outside+Vec3(.8f,0,1.5f);
+                if(g.frameNo==g.shotFrame-1)logLine("[stalker-render] wall normal=%.2f %.2f %.2f hull-clear=%d",s.normal.x,s.normal.y,s.normal.z,g.infectionStalkerClear(actor.pos,actor.pos));
+            }
+        }
         peer.yaw=peer.rYaw=view=="stalker-side"?PI*.65f:view=="stalker-back"?0:PI;
         peer.x=peer.rx=actor.pos.x;peer.y=peer.ry=actor.pos.y;peer.z=peer.rz=actor.pos.z;
         const Vec3 look=actor.pos+Vec3(0,.65f,0)-g.cameraPos();g.player.yaw=std::atan2(-look.x,-look.z);g.player.pitch=std::atan2(look.y,std::sqrt(look.x*look.x+look.z*look.z));g.flashOn=true;

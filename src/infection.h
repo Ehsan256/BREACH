@@ -29,6 +29,11 @@ struct InfectionStalkerControl {
     int epoch=-1,life=0,request=0,applied=0,arrived=0,ended=0,step=0;
     float sentAt=-10,feedbackUntil=0,scanAt=-10,scratchAt=0,heartbeatAt=0;
     bool waiting=false,locked=false;
+    // Local tangent basis travels around corners with held movement input.
+    // Replicated surface normals still drive remote bodies and hitboxes.
+    bool surfaceBasis=false;
+    float surfaceYaw=0;
+    Vec3 surfaceNormal{0,1,0},surfaceForward{0,0,-1},surfaceRight{1,0,0};
     InfectionStalker preview;
 };
 struct InfectionCamper { int life=0; Vec3 anchor; float since=0; bool settled=false; };
@@ -36,6 +41,8 @@ void infectionStalkerEncode(std::ostream&,const InfectionStalker&);
 bool infectionStalkerDecode(std::istream&,InfectionStalker&,int life,float now);
 Mat4 infectionStalkerRoot(const Vec3& feet,float yaw,const Vec3& normal);
 void infectionStalkerBoxes(const Vec3& feet,float yaw,const Vec3& normal,AABB& body,AABB& head);
+float infectionStalkerExtent(const Vec3& normal);
+Vec3 infectionStalkerFeet(const Vec3& contact,const Vec3& normal);
 constexpr int INFECTION_POISON_WEAPON=-24;
 constexpr float INFECTION_HARPY_JUMP=18.f, INFECTION_HARPY_GRAVITY=.60f;
 struct InfectionClassDef { const char* name; float health,speed,damage,cooldown,windup,duration; int creature; };

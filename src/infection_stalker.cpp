@@ -7,7 +7,6 @@ namespace {
 constexpr float H=INFECTION_STALKER_HEIGHT,R=INFECTION_STALKER_RADIUS;
 Vec3 direction(int yaw,int pitch){const float y=yaw*.001f,p=pitch*.001f;return {-std::sin(y)*std::cos(p),std::sin(p),-std::cos(y)*std::cos(p)};}
 bool live(const PvpPlayer& p){return p.present&&p.connected&&p.alive&&p.team==INFECTION_INFECTED&&p.infection.kind==INFECTION_STALKER;}
-Vec3 surfaceFeet(const Vec3& contact,const Vec3& n){return contact+n*(n.y<-.5f?H*.5f+.045f:R+.045f)-Vec3(0,H*.5f,0);}
 }
 
 bool Game::infectionStalker(int id) const {
@@ -24,7 +23,7 @@ int Game::infectionStalkerPane(const InfectionStalker& s) const {
 }
 bool Game::infectionStalkerClear(const Vec3& from,const Vec3& to,int pane) const {
     const float distance=length(to-from);if(distance>80)return false;
-    // Swept hull, including imported mesh triangles and all solids except the
+    // Swept player collision hull, including imported BSP and all solids except the
     // one transparent pane in an already validated opening.
     const int steps=std::max(1,int(std::ceil(distance/.09f)));
     for(int i=1;i<=steps;++i){
@@ -67,8 +66,8 @@ bool Game::infectionStalkerPlan(const Vec3& feet,const Vec3& aim,InfectionStalke
         for(float depth:{.2f,.7f,1.3f,2.f}){
             Vec3 inside=frame.exit-frame.normal*depth;
             float roof;Vec3 n;
-            if(!rayBallistic(inside+Vec3(0,H+.04f,0),{0,1,0},10.f,roof,n)||n.y>-.5f)continue;
-            const Vec3 top=surfaceFeet(inside+Vec3(0,H+.04f+roof,0),n);
+            if(!infectionStalkerSurfaceRay(inside+Vec3(0,H+.04f,0),{0,1,0},10.f,roof,n)||n.y>-.5f)continue;
+            const Vec3 top=infectionStalkerFeet(inside+Vec3(0,H+.04f+roof,0),n);
             if(!infectionStalkerClear(frame.entry,frame.exit,pane)||
                !infectionStalkerClear(frame.exit,inside)||!infectionStalkerClear(inside,top))continue;
             plan={};plan.frame=true;plan.normal=n;plan.from=approach;plan.count=4;
@@ -76,21 +75,34 @@ bool Game::infectionStalkerPlan(const Vec3& feet,const Vec3& aim,InfectionStalke
         }
     }
     float hit;Vec3 n;
-    if(!rayBallistic(eye,aim,INFECTION_STALKER_RANGE,hit,n)||hit<.3f||n.y>.3f)return false;
-    const Vec3 destination=surfaceFeet(eye+aim*hit,n);
+    if(!infectionStalkerSurfaceRay(eye,aim,INFECTION_STALKER_RANGE,hit,n)||hit<.3f)return false;
+    const Vec3 destination=infectionStalkerFeet(eye+aim*hit,n);
     if(!infectionStalkerClear(feet,destination))return false;
     plan={};plan.from=feet;plan.normal=n;plan.count=1;plan.route[0]=destination;return true;
 }
 bool Game::infectionStalkerSupport(const Vec3& feet,const Vec3& old,Vec3& normal,Vec3& adjusted) const {
-    const Vec3 center=feet+Vec3(0,H*.5f,0);
-    for(const Vec3& toward:{-old,Vec3(0,1,0),Vec3(1,0,0),Vec3(-1,0,0),Vec3(0,0,1),Vec3(0,0,-1)}){
-        float hit;Vec3 n;const float range=std::fabs(toward.y)>.5f?H*.5f+.17f:R+.18f;
-        if(!rayBallistic(center,toward,range,hit,n)||n.y>.3f)continue;
-        const Vec3 p=surfaceFeet(center+toward*hit,n);
-        if(length(p-feet)>.25f||!infectionStalkerClear(feet,p))continue;
-        normal=n;adjusted=p;return true;
+    auto probe=[&](const Vec3& outward,Vec3& n,Vec3& at){
+        const Vec3 start=feet+outward*.10f;float hit;
+        if(!infectionStalkerHullRay(start,-outward,.26f,hit,n))return false;
+        at=start-outward*hit;
+        return length(at-feet)<.17f&&infectionStalkerClear(feet,at);
+    };
+    const bool prior=probe(normalize(old),normal,adjusted);
+    if(prior&&length2(adjusted-feet)<.000625f)return true;
+    // At an outer lip the last face ends before the next one begins. Probe
+    // the surrounding body-sized solid, including down/slopes/diagonals, and
+    // choose the nearest valid contact. This never bridges a sizeable gap.
+    bool found=prior;float best=prior?length2(adjusted-feet)+.001f*(1-dot(normal,old)):1e9f;
+    for(int x=-1;x<=1;++x)for(int y=-1;y<=1;++y)for(int z=-1;z<=1;++z){
+        if(!x&&!y&&!z)continue;Vec3 n,at;
+        if(!probe(normalize(Vec3(float(x),float(y),float(z))),n,at))continue;
+        // Once that face has ended, do not snap backwards onto it from a
+        // diagonal probe. Select the adjoining face and keep going around it.
+        if(!prior&&dot(n,old)>.995f)continue;
+        const float score=length2(at-feet)+.001f*(1-dot(n,old));
+        if(score<best){best=score;normal=n;adjusted=at;found=true;}
     }
-    return false;
+    return found;
 }
 void Game::infectionStalkerEnd(PvpPlayer& p,bool recovery){
     auto& s=p.infection.stalker;

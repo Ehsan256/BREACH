@@ -22,7 +22,7 @@ Open **Settings → Gameplay → Choose your infected**, or the same button in I
 
 | Form | Standard HP | Role |
 | --- | ---: | --- |
-| Runner | 100 | Fastest form (speed 2.6; doubled running speed); unlimited sprint stamina; claw damage 70. |
+| Runner | 100 | Fastest form (speed 1.82; reduced by 30% from 2.6); unlimited sprint stamina; claw damage 70. |
 | Bileweaver | 125 | G throws glowing poison after a 0.22-second wind-up; four-second recharge. |
 | Ironhide | 450 | Slow, durable melee threat; claw damage 700. |
 | Screamer | 140 | G uses three screams per life, revealing humans to all infected for three seconds. |
@@ -33,7 +33,7 @@ Open **Settings → Gameplay → Choose your infected**, or the same button in I
 
 Tap fire to claw or hold for a lunge. Existing cover, range, cooldown, and poison collision checks still apply. Runner and Ironhide retain their rally howl on G. Bileweaver, Screamer, Teleporter, Knightmare and Ceiling Stalker use G for their class abilities instead. Right click listens for all forms; it never launches poison. The covered-entrance choice remains on 1/2 during respawn.
 
-Ceiling Stalker can reach a building's interior ceiling with one G from outside a reachable doorway or window. The route sweeps its entire compact collision body, clears the frame header and climbs to the actual ceiling. Upper-window routes can bend upward around porch cover. Solid walls, closed openings and undersized passages still block entry. A lock marker identifies usable frames and surfaces. WASD crawls on the ceiling; forward climbs a wall and strafe follows it. The camera remains upright and mouse look stays live. Space drops safely or cancels a pending entry.
+Ceiling Stalker can reach a building's interior ceiling with one G from outside a reachable doorway or window. The route sweeps its entire compact collision body, clears the frame header and climbs to the actual ceiling. Upper-window routes can bend upward around porch cover. Solid walls, closed openings and undersized passages still block entry. A lock marker identifies usable frames and surfaces. G grips any reachable solid surface, including floors, slopes, glass, walls and ceilings. WASD runs along it at 7.8 m/s, carrying your direction through inside corners and around outside roof edges. Forward starts by climbing when you attach to a wall; strafe moves across it. Mouse yaw steers movement along the surface. Non-solid scenery, water and empty sky cannot be used as supports. The camera remains upright and mouse look stays live. Space drops safely or cancels a pending entry.
 
 Click LMB while attached to deliberately pounce along the selected aim. A short inhale warns nearby humans before release. Contact deals 65 damage once, with a seven-second recharge and a longer vulnerable recovery on a miss. A successful downward hit slides clear of the human's body during recovery. Surface movement and drops alone never deal damage. Humans can shoot the same hanging body they see, and the Stalker has no armor bonus. Its pale, continuous body uses nine authored animation clips, with quiet positional scratching while attached.
 

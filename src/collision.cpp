@@ -169,6 +169,85 @@ static Vec3 enteringNormal(const AABB& b,const Vec3& origin,const Vec3& directio
 // ===========================================================================
 // World rays
 // ===========================================================================
+float infectionStalkerExtent(const Vec3& n) {
+    return INFECTION_STALKER_RADIUS*std::sqrt(n.x*n.x+n.z*n.z)+INFECTION_STALKER_HEIGHT*.5f*std::fabs(n.y)+.045f;
+}
+Vec3 infectionStalkerFeet(const Vec3& contact,const Vec3& n) {
+    return contact+n*infectionStalkerExtent(n)-Vec3(0,INFECTION_STALKER_HEIGHT*.5f,0);
+}
+bool Game::infectionStalkerSurfaceRay(const Vec3& ro,const Vec3& rd,float limit,float& hit,Vec3& normal) const {
+    // Grip follows player collision, including glass/metal/wood that bullets
+    // pass through. Non-solid scenery must never become an invisible ladder.
+    bool found=rayWorldGrid(ro,rd,limit,hit,normal,false,CF_NO_PLAYER);
+    float best=found?hit:limit;
+    if(trainEnvironmentRay(ro,rd,best,best,normal))found=true;
+    float build=best;if(coopBuildRay(ro,rd,best,build)>=0){best=build;normal=-rd;found=true;}
+    if(found)hit=best;return found;
+}
+bool Game::infectionStalkerHullRay(const Vec3& feet,const Vec3& rd,float limit,float& hit,Vec3& normal) const {
+    // Cast the compact upright body, not a point or a bullet. Expanding solid
+    // faces gives a continuous walking surface around roof lips and corners.
+    // The real swept player hull remains the final authority on every move.
+    const Vec3 ro=feet+Vec3(0,INFECTION_STALKER_HEIGHT*.5f,0);
+    float best=limit;bool found=false;
+    auto solid=[&](const AABB& box,const Ramp* ramp=nullptr){
+        if(box.flags&CF_NO_PLAYER)return;
+        struct Plane{Vec3 n;float d;};
+        Plane planes[7]={{{1,0,0},box.mx.x},{{-1,0,0},-box.mn.x},{{0,1,0},box.mx.y},
+            {{0,-1,0},-box.mn.y},{{0,0,1},box.mx.z},{{0,0,-1},-box.mn.z}};
+        int count=6;
+        if(ramp){
+            float dx,dz;ramp->ascent(dx,dz);const float k=ramp->rise/std::max(.001f,ramp->length());
+            const Vec3 n(-k*dx,1,-k*dz);const float len=length(n);
+            planes[count++]={n/len,(ramp->pos.y+k*(ramp->length()*.5f-dx*ramp->pos.x-dz*ramp->pos.z))/len};
+        }
+        float enter=-1e9f,leave=best;Vec3 face;
+        for(int i=0;i<count;++i){
+            const auto& p=planes[i];const float distance=dot(p.n,ro)-p.d-infectionStalkerExtent(p.n),denom=dot(p.n,rd);
+            if(std::fabs(denom)<1e-7f){if(distance>.0002f)return;continue;}
+            const float t=-distance/denom;
+            if(denom<0){if(t>enter){enter=t;face=p.n;}}else leave=std::min(leave,t);
+            if(enter>leave+.0001f)return;
+        }
+        if(enter<-.002f||enter>best||dot(rd,face)>-.0001f)return;
+        best=std::max(0.f,enter);normal=face;found=true;
+    };
+    if(!dust2Active()){
+        const Vec3 end=ro+rd*limit;const float margin=INFECTION_STALKER_RADIUS+.05f;
+        int ids[GATHER_CAP];const int count=gatherItems(colGrid,std::min(ro.x,end.x)-margin,std::max(ro.x,end.x)+margin,
+            std::min(ro.z,end.z)-margin,std::max(ro.z,end.z)+margin,ids,GATHER_CAP);
+        auto item=[&](int id){if(id<(int)colliders.size())solid(colliders[id]);else {const auto& r=ramps[id-colliders.size()];solid(r.bounds(),&r);}};
+        // Never silently omit geometry in an unusually dense cell.
+        if(!colGrid.valid||count==GATHER_CAP)for(int id=0;id<int(colliders.size()+ramps.size());++id)item(id);
+        else for(int i=0;i<count;++i)item(ids[i]);
+        for(const auto& b:coopTactics.builds)if(b.kind==0&&b.hp>0&&b.expires>coopTactics.clock)solid(tactics::bounds(b));
+        if(!terrainEnabledForMap(mapIndex)&&rd.y<-.0001f){
+            const float t=(.01f+infectionStalkerExtent({0,1,0})-ro.y)/rd.y;
+            if(t>=-.002f&&t<best){best=std::max(0.f,t);normal={0,1,0};found=true;}
+        }
+    }
+    // Imported BSP, terrain and moving scenery retain their own collision
+    // queries. Translate their actual hit plane by this body's support extent.
+    // Axis probes also find floors/ceilings when the requested cast is oblique.
+    if(dust2Active()||terrainEnabledForMap(mapIndex)||christmasSnowMap(mapIndex)||mapIndex==trainMapId()){
+        for(const Vec3& probe:{rd,Vec3(0,-1,0),Vec3(0,1,0)}){
+            float distance;Vec3 n;
+            if(!infectionStalkerSurfaceRay(ro,probe,limit+1.1f,distance,n))continue;
+            const float denom=dot(n,rd);if(denom>=-.0001f)continue;
+            const Vec3 contact=ro+probe*distance;
+            const float t=(dot(n,contact)+infectionStalkerExtent(n)-dot(n,ro))/denom;
+            if(t<-.002f||t>best)continue;
+            const Vec3 at=feet+rd*std::max(0.f,t);
+            if(!infectionStalkerClear(feet,at))continue;
+            // Do not extend a finite triangle into a floating plane.
+            float verify;Vec3 face;
+            if(!infectionStalkerSurfaceRay(at+Vec3(0,INFECTION_STALKER_HEIGHT*.5f,0),-n,infectionStalkerExtent(n)+.12f,verify,face)||dot(face,n)<.7f)continue;
+            best=std::max(0.f,t);normal=n;found=true;
+        }
+    }
+    if(found)hit=best;return found;
+}
+
 bool Game::rayWorldBrute(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal) const {
     if(dust2Active())return dust2Ray(ro,rd,maxT,tHit,normal);
     float best = maxT;

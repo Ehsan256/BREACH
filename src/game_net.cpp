@@ -164,7 +164,7 @@ void Game::netPushLocal() {
     for(auto& peer:net.players()){
         const auto* actor=infectionOn()?pvpm.find(peer.id):nullptr;
         const bool runner=actor&&actor->team==INFECTION_INFECTED&&actor->infection.kind==INFECTION_RUNNER;
-        peer.motion.maximumSpeed=infectionStalkerActive(peer.id)?38.f:infectionGrappleActive(peer.id)?infectionRopeSpeedLimit(actor->infection.grapple)+3.f:runner?30.f:fastMotion||infectionFlying(peer.id)?24.f:15.f;
+        peer.motion.maximumSpeed=infectionStalkerActive(peer.id)?38.f:infectionGrappleActive(peer.id)?infectionRopeSpeedLimit(actor->infection.grapple)+3.f:runner?21.f:fastMotion||infectionFlying(peer.id)?24.f:15.f;
     }
     net.localArmory=[this](int weapon) {
         int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);

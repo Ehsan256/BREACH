@@ -1223,6 +1223,8 @@ private:
     bool infectionStalkerPlan(const Vec3& feet,const Vec3& aim,InfectionStalker& plan) const;
     bool infectionStalkerClear(const Vec3& from,const Vec3& to,int pane=-1) const;
     bool infectionStalkerSupport(const Vec3& feet,const Vec3& oldNormal,Vec3& normal,Vec3& adjusted) const;
+    bool infectionStalkerSurfaceRay(const Vec3& origin,const Vec3& dir,float limit,float& hit,Vec3& normal) const;
+    bool infectionStalkerHullRay(const Vec3& feet,const Vec3& dir,float limit,float& hit,Vec3& normal) const;
     int infectionStalkerPane(const InfectionStalker& s) const;
     bool infectionStalkerAction(int id,int epoch,int life,int request,char action,int yaw,int pitch);
     void infectionStalkerInput(char action='G');
