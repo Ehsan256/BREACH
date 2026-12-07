@@ -131,7 +131,7 @@ void Game::infectionDrawLighting() {
         const auto& flare=p.infection.flares[i];const float remaining=flare.born+flare.flight+infectionConfig().flareDuration-pvpm.t;
         const Vec3 position=flare.position(pvpm.t);
         if(remaining<=0 || length2(position-eye)>sight*sight)continue;
-        sceneShader.set3f("uBaseColor",Vec3(3.4f,.96f,.24f)*clampf(remaining,0,1));
+        sceneShader.set3f("uBaseColor",Vec3(3.4f,.96f,.24f)*INFECTION_FLARE_LIGHT_SCALE*clampf(remaining,0,1));
         sceneShader.setMat4("uModel",Mat4::translation(position)*Mat4::rotationZ(pvpm.t<flare.born+flare.flight?pvpm.t*12:1.2f)*Mat4::scaling({.065f,.25f,.065f}));
         cubeMesh.draw();
         sceneShader.setMat4("uModel",Mat4::translation(position+Vec3(0,.16f,0))*Mat4::scaling({.11f,.17f,.11f}));sphereMesh.draw();

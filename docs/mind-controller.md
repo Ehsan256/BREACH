@@ -28,8 +28,17 @@ temporarily gated on the host, and combat/equipment requests are independently
 rejected there. The owning client freezes its controls and renders the local
 effect from the same state. Expiry does not depend on receiving an unlock packet.
 
-Protocol **88** / infection snapshot **IF20** adds the ninth class and the lock
+Protocol **89** / infection snapshot **IF20** adds the ninth class and the lock
 state. All players in a match need this version. Class IDs 0–7 are unchanged.
+
+Human equipment now includes **five flares per round**, with **20% brighter**
+dynamic lighting and flare emission. Burn time, light radius and the renderer's
+nearby-light budget are unchanged. Five-charge replication, HUD counts and
+per-player flare sound identifiers use the shared allowance.
+The flare follow-up passed 261 checks across the loadout, expansion networking,
+Knightmare, Teleporter, window traversal and Mind Controller suites. Four real
+localhost UDP peers agreed on the five-charge limit despite loss and duplication;
+an eight-player snapshot with all five flares per player also passed transport checks.
 
 ## Character assets
 

@@ -58,7 +58,7 @@ int runInfectionWindowTests(Game&) {
     for(auto& player:crowded.pl){
         auto& f=player.infection;f.grapple=route;f.grapple.life=player.life;
         f.teleportSerial=1;f.teleportLife=player.life;f.teleportTarget=player.id==1?2:1;f.teleportAt=crowded.t;
-        f.teleportPos={-123.45f,12.34f,987.65f};f.teleportWarn={-120,12,987};f.flaresUsed=3;
+        f.teleportPos={-123.45f,12.34f,987.65f};f.teleportWarn={-120,12,987};f.flaresUsed=INFECTION_FLARES;
         for(auto& flare:f.flares){flare.born=crowded.t-1;flare.flight=.7f;flare.arc=1;flare.start={-123.45f,12.34f,987.65f};flare.end={-120,12,987};}
     }
     const auto wire=pvpEncodeState(crowded);const auto packets=netPvpPackets(wire);NetPvpAssembly assembly;std::string rebuilt;

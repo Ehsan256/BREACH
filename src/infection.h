@@ -146,7 +146,8 @@ struct InfectionFlare {
         return lerp(start,end,u)+Vec3(0,arc*4*u*(1-u),0);
     }
 };
-constexpr int INFECTION_FLARES = 3;
+constexpr int INFECTION_FLARES = 5;
+constexpr float INFECTION_FLARE_LIGHT_SCALE = 1.2f;
 constexpr float INFECTION_VISION_SECONDS = 3.f, INFECTION_VISION_RECHARGE = 30.f;
 constexpr int INFECTION_TELEPORT_CHARGES=2;
 constexpr float INFECTION_TELEPORT_RANGE=6.5f*1.25f, INFECTION_TELEPORT_REUSE=1.2f;

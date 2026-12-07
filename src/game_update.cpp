@@ -3419,7 +3419,7 @@ void Game::updatePointLights() {
         for(const auto& entry:flares) {
             const auto& f=*entry.second;const Vec3 at=f.position(pvpm.t)+Vec3(0,.35f,0);
             if(!lineOfSight(eye,at))continue;
-            add(at,Vec3(2.9f,.96f,.37f)*clampf(f.born+f.flight+infectionConfig().flareDuration-pvpm.t,0,1),6.5f);
+            add(at,Vec3(2.9f,.96f,.37f)*INFECTION_FLARE_LIGHT_SCALE*clampf(f.born+f.flight+infectionConfig().flareDuration-pvpm.t,0,1),6.5f);
             if(++flareLights==3)break;
         }
         int knightLights=0;

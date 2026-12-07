@@ -344,8 +344,8 @@ void infectionNativeProbe(Game& g,float){
     }
     if(view=="nightvision") {auto* p=g.pvpm.find(g.pvpLocalId());p->infection.visionUsed=1;p->infection.visionUntil=g.pvpm.t+2;g.pvpAppliedLife=p->life;}
     if(view=="flares") {
-        auto* p=g.pvpm.find(g.pvpLocalId());p->infection.flaresUsed=3;
-        for(int i=0;i<3;++i) {auto& f=p->infection.flares[i];f.born=g.pvpm.t-1;f.flight=.7f;f.start=origin+Vec3(0,1.2f,0);f.end=origin+Vec3((i-1)*2.f,.1f,-3);f.arc=.4f;}
+        auto* p=g.pvpm.find(g.pvpLocalId());p->infection.flaresUsed=INFECTION_FLARES;
+        for(int i=0;i<INFECTION_FLARES;++i) {auto& f=p->infection.flares[i];f.born=g.pvpm.t-1;f.flight=.7f;f.start=origin+Vec3(0,1.2f,0);f.end=origin+Vec3((i-(INFECTION_FLARES-1)*.5f)*2.f,.1f,-3);f.arc=.4f;}
     }
     if(std::getenv("MW4_INFECTED_POSE")&&view.substr(0,7)!="stalker"&&view!="flight"&&view!="grapple"&&view!="grapple-window"&&view!="frame-vault"&&view.substr(0,13)!="knightmare-50"&&view!="knightmare-55"){
         // Full-body inspection: keep the weapon out of the frame and the

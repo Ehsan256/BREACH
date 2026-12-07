@@ -89,7 +89,7 @@ int runInfectionKnightmareTests(Game&) {
     for(auto& p:saturated.pl){
         auto& stats=p.infection;stats.grapple=h.pvpm.find(cid)->infection.grapple;stats.grapple.life=p.life;
         stats.teleportSerial=1;stats.teleportLife=p.life;stats.teleportTarget=hid;stats.teleportAt=saturated.t;
-        stats.teleportPos={-123.45f,12.34f,987.65f};stats.teleportWarn={-120,12,987};stats.flaresUsed=3;
+        stats.teleportPos={-123.45f,12.34f,987.65f};stats.teleportWarn={-120,12,987};stats.flaresUsed=INFECTION_FLARES;
         for(auto& flare:stats.flares){flare.born=saturated.t-1;flare.flight=.7f;flare.arc=1;flare.start={-123.45f,12.34f,987.65f};flare.end={-120,12,987};}
     }
     const auto crowded=pvpEncodeState(saturated);const auto packets=netPvpPackets(crowded);NetPvpAssembly assembly;std::string reassembled;

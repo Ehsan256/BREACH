@@ -147,7 +147,7 @@ void Game::infectionFieldAudio() {
     }
     const Vec3 eye = cameraPos(), right = cameraRight();
     for(const auto& p:pvpm.pl)for(int i=0;i<p.infection.flaresUsed;++i) {
-        const auto& f=p.infection.flares[i];const int key=-1-p.id*4-i;
+        const auto& f=p.infection.flares[i];const int key=-1-p.id*INFECTION_FLARES-i;
         if(infectionHeardDevices[key]==f.born || pvpm.t<f.born+f.flight)continue;
         infectionHeardDevices[key]=f.born;
         if(pvpm.t<f.born+f.flight+1 && length2(eye-f.end)<22.f*22.f)
