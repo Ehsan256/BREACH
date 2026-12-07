@@ -19,6 +19,7 @@ struct Clip {
 struct Asset {
     bool attempted=false,valid=false; std::vector<Vec2> uv;
     std::vector<uint32_t> indices,bodyIndices,glowIndices,headIndices; std::vector<Clip> clips;std::vector<float> restHeight,faceBlend;
+    int grappleHand=-1;
 };
 Asset assets[7];
 const char* assetNames[]={"horror","thin","crawler","screamer","knightmare","harpy","teleporter"};
@@ -85,6 +86,17 @@ Asset* load(int k,bool screamForm=false,bool knightmare=false,bool harpy=false,b
             const float centre=harpy?-.34f:knightmare?-.05f:-.115f;
             a.faceBlend[i]=(uv.x<.2f||uv.x>.8f)?1.f:smoothstepf(.01f,.075f,centre-z);
         }
+    }
+    if(knightmare)for(const auto& rest:a.clips)if(rest.name=="idle"){
+        // Left wrist in build_bodies.py's authored idle pose. A stable surface
+        // vertex follows every baked animation and transition exactly.
+        float closest=.10f*.10f;
+        for(size_t i=0;i<a.uv.size();++i){const auto& q=rest.poses[i];
+            const Vec3 p(rest.low.x+rest.span.x*q.p[0]/65535.f,rest.low.y+rest.span.y*q.p[1]/65535.f,rest.low.z+rest.span.z*q.p[2]/65535.f);
+            const float distance=length2(p-Vec3(.25f,.85f,-.10f));
+            if(distance<closest){closest=distance;a.grappleHand=int(i);}
+        }
+        break;
     }
     logLine("[creature] Loaded %s: %d vertices, %d triangles, %d authored clips",assetNames[id],int(a.uv.size()),int(a.indices.size()/3),int(a.clips.size()));return &a;
 }
@@ -253,6 +265,13 @@ void extractionPrepareInfectionAssets(){
 }
 
 bool extractionValidateAssetBytes(const std::vector<uint8_t>& bytes,std::string* error){Asset a;return parse(bytes,a,error);}
+bool extractionGrappleHand(const Enemy& e,float time,Vec3& hand){
+    if(!e.knightmareForm||!e.alive)return false;
+    const auto* a=load(e.creature,false,true);const auto it=instances.find(key(e));
+    if(!a||a->grappleHand<0||it==instances.end()||it->second.time!=time||size_t(a->grappleHand)>=it->second.vertices.size())return false;
+    hand=(Mat4::translation(e.pos)*Mat4::rotationY(e.yaw)*Mat4::scaling(Vec3(e.scale))).transformPoint(it->second.vertices[a->grappleHand].pos);
+    return true;
+}
 bool extractionSampleImported(const Enemy& e,float time,std::vector<Vertex>& vertices,std::vector<uint32_t>* indices){Asset* a=load(e.creature,e.screamForm,e.knightmareForm,e.flightForm,e.teleportForm);if(!a)return false;if(indices)*indices=a->indices;thread_local std::vector<Vertex> secondary;return evaluate(e,time,*a,vertices,secondary);}
 Vec3 extractionAttackMouth(const Enemy& e){
     auto pose=deformSocket(e,socketFrame(assetIndex(e.creature),"spit",.60f));

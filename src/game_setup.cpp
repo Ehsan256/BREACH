@@ -1056,6 +1056,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--infection-teleporter-test")) {extern int runInfectionTeleporterTests(Game&);return runInfectionTeleporterTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-teleport-flow-test")) {extern int runInfectionTeleportFlowTests(Game&);return runInfectionTeleportFlowTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-poison-test")) {extern int runInfectionPoisonTests(Game&);return runInfectionPoisonTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--infection-frame-test")) {extern int runInfectionFrameTests(Game&);return runInfectionFrameTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--infection-grapple-flow-test")) {extern int runInfectionGrappleFlowTests(Game&);return runInfectionGrappleFlowTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-harpy-test")) {extern int runInfectionHarpyTests(Game&);return runInfectionHarpyTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--melee-regression-test")) {extern int runMeleeRegressionTests(Game&);return runMeleeRegressionTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--katana-net-test")) {extern int runKatanaNetTests(Game&);return runKatanaNetTests(*this)?1:0;}

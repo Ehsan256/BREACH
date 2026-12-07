@@ -1239,10 +1239,17 @@ private:
     bool infectionGrappleActive(int id) const;
     bool infectionGrappleWindow(const Vec3& eye,const Vec3& dir,float range,InfectionGrapple& route) const;
     bool infectionGrappleWindowClear(const InfectionGrapple&) const;
+    int infectionGrappleWindowPane(const InfectionGrapple&) const;
+    bool infectionFrameRoute(const Vec3& eye,const Vec3& dir,InfectionGrapple& route) const;
+    bool infectionFrameRay(const Vec3& from,const Vec3& to,int pane=-1) const;
+    void infectionFrameTap();
+    void infectionFrameUpdate();
+    void infectionFrameHud();
+    InfectionFrameControl infectionFrameControl;
     bool infectionGrappleTucked(int id) const;
     int infectionGrappleWindowPhase=0;
     bool infectionGrappleAnchor(const InfectionGrapple& grapple,Vec3& anchor,bool rendered=false) const;
-    bool infectionGrappleAction(int id,int epoch,int life,int yaw,int pitch,bool release=false);
+    bool infectionGrappleAction(int id,int epoch,int life,int yaw,int pitch,bool release=false,bool frame=false);
     void infectionGrappleInput(bool release=false);
     bool infectionGrappleArmor(int id) const;
     void infectionGrappleEnd(PvpPlayer& p,bool reward=true);
@@ -1891,15 +1898,15 @@ private:
     bool lineOfSight(const Vec3& a, const Vec3& b) const;
     bool canMelee(const Vec3& from, float fromScale, const Vec3& target, float reach) const;   // melee gate: reach + height band + LOS
     Vec3 hitNormal(const AABB& b, const Vec3& p) const;
-    void moveCircle(Vec3& pos, float radius, const Vec3& delta, float height, float stepH = STEP_HEIGHT) const;
+    void moveCircle(Vec3& pos, float radius, const Vec3& delta, float height, float stepH = STEP_HEIGHT, int ignoreCollider=-1) const;
     void clampToWorld(Vec3& p) const;
 
     // --- collision.cpp (documented in collision.h) ---
     void buildCollisionGrid();
     void addRamp(const Vec3& pos, const Vec3& size, int dir, float rise) { ramps.push_back(Ramp{pos, size, dir, rise}); }
-    float groundHeightAt(float x, float z, float radius, float currentY, float stepH = STEP_HEIGHT) const;
-    float ceilingHeightAt(float x, float z, float radius, float y) const;
-    bool hasHeadroom(float x, float z, float radius, float feetY, float height, float stepH) const;
+    float groundHeightAt(float x, float z, float radius, float currentY, float stepH = STEP_HEIGHT, int ignoreCollider=-1) const;
+    float ceilingHeightAt(float x, float z, float radius, float y, int ignoreCollider=-1) const;
+    bool hasHeadroom(float x, float z, float radius, float feetY, float height, float stepH, int ignoreCollider=-1) const;
     void settleOnGround(Vec3& p, float radius, float dt) const;
     bool rayWorldBrute(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal) const;
     bool rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal, bool anyHit, unsigned char skip = CF_NO_BULLET) const;   // skip: ColFlag bits a collider must NOT have to count
@@ -1910,7 +1917,7 @@ private:
     int runSettingsTests();           // settings_test.cpp: --settingstest (config file, key binding / sensitivity / auto reload routing)
     int runReloadTests();             // weapon_test.cpp: headless reload / ammo logic test (--reloadtest), returns #failures
     int runZombieTests();             // zombie_test.cpp: headless zombie mode test (--zombietest), returns #failures
-    bool circleBlocked(float x, float z, float y, float radius, float height, float stepH) const;   // moveCircle's overlap test (nav edge validation)
+    bool circleBlocked(float x, float z, float y, float radius, float height, float stepH, int ignoreCollider=-1) const;   // moveCircle's overlap test (nav edge validation)
     int surfaceKindAt(const Vec3& p) const;      // SurfKind (collision.h) of the surface at / under p
     int surfaceAt(const Vec3& hitPos) const;     // SND_IMPACT_* SoundId for a bullet hitting the world at hitPos
     int stepSoundAt(const Vec3& feet) const;     // SND_STEP_* SoundId for footsteps with feet at this point

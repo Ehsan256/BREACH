@@ -552,7 +552,7 @@ static bool rampSurface(const Ramp& r, float x, float z, float radius, float& hH
     return true;
 }
 
-void Game::moveCircle(Vec3& pos, float radius, const Vec3& deltaIn, float height, float stepH) const {
+void Game::moveCircle(Vec3& pos, float radius, const Vec3& deltaIn, float height, float stepH, int ignoreCollider) const {
     const Vec3 delta=coopBuildDelta(pos,deltaIn,radius,height,stepH);
     if(dust2Active()){dust2Move(pos,delta,height,stepH);return;}
     // Bound each sweep so a slow frame cannot jump through a thin fence.
@@ -561,7 +561,7 @@ void Game::moveCircle(Vec3& pos, float radius, const Vec3& deltaIn, float height
     if(travel>maxStep) {
         int steps=std::min(256,(int)std::ceil(travel/maxStep));
         Vec3 part=delta/(float)steps;
-        for(int i=0;i<steps;i++)moveCircle(pos,radius,part,height,stepH);
+        for(int i=0;i<steps;i++)moveCircle(pos,radius,part,height,stepH,ignoreCollider);
         return;
     }
     int ids[GATHER_CAP];
@@ -579,6 +579,7 @@ void Game::moveCircle(Vec3& pos, float radius, const Vec3& deltaIn, float height
         if(terrainWalkBlocked(mapIndex,pos.x,pos.z,pos.y,radius,stepH)){coord=oldCoord;continue;}
         for (int k = 0; k < n; k++) {
             int id = ids[k];
+            if(id==ignoreCollider)continue;
             float mnx, mxx, mnz, mxz, top, bottom, sh = stepH;
             if (id < nb) {
                 const AABB& b = colliders[id];
@@ -616,7 +617,7 @@ void Game::moveCircle(Vec3& pos, float radius, const Vec3& deltaIn, float height
             }
         }
         // do not step into a spot with a ceiling too low for the hull
-        if (coord != oldCoord && !hasHeadroom(pos.x, pos.z, radius, pos.y, height, stepH)) coord = oldCoord;
+        if (coord != oldCoord && !hasHeadroom(pos.x, pos.z, radius, pos.y, height, stepH,ignoreCollider)) coord = oldCoord;
     }
 }
 
@@ -625,7 +626,7 @@ void Game::clampToWorld(Vec3& p) const {
     p.z = clampf(p.z, bounds.minZ + 1.1f, bounds.maxZ - 1.1f);
 }
 
-float Game::groundHeightAt(float x, float z, float radius, float currentY, float stepH) const {
+float Game::groundHeightAt(float x, float z, float radius, float currentY, float stepH, int ignoreCollider) const {
     if(dust2Active())return dust2Ground(x,z,currentY,stepH);
     float limit = currentY + stepH;
     float best = trav.waters.empty() ? 0.0f : trav.sunkenFloorAt(x, z);   // ground plane (sunk to the sea bed under deep water volumes)
@@ -637,6 +638,7 @@ float Game::groundHeightAt(float x, float z, float radius, float currentY, float
     float r2 = radius * radius;
     for (int k = 0; k < n; k++) {
         int id = ids[k];
+        if(id==ignoreCollider)continue;
         if (id < nb) {
             const AABB& b = colliders[id];
             if (b.flags & CF_NO_PLAYER) continue;
@@ -659,7 +661,7 @@ float Game::groundHeightAt(float x, float z, float radius, float currentY, float
     return best;
 }
 
-float Game::ceilingHeightAt(float x, float z, float radius, float y) const {
+float Game::ceilingHeightAt(float x, float z, float radius, float y, int ignoreCollider) const {
     if(dust2Active())return dust2Ceiling(x,z,y);
     float best = 1.0e9f;
     int ids[GATHER_CAP];
@@ -669,6 +671,7 @@ float Game::ceilingHeightAt(float x, float z, float radius, float y) const {
     for (int k = 0; k < n; k++) {
         int id = ids[k];
         if (id >= nb) continue;   // ramps have no underside
+        if(id==ignoreCollider)continue;
         const AABB& b = colliders[id];
         if (b.flags & CF_NO_PLAYER) continue;
         if (b.mn.y < y + 0.02f || b.mn.y >= best) continue;
@@ -679,10 +682,10 @@ float Game::ceilingHeightAt(float x, float z, float radius, float y) const {
     return best;
 }
 
-bool Game::hasHeadroom(float x, float z, float radius, float feetY, float height, float stepH) const {
-    float g = groundHeightAt(x, z, radius, feetY, stepH);
+bool Game::hasHeadroom(float x, float z, float radius, float feetY, float height, float stepH, int ignoreCollider) const {
+    float g = groundHeightAt(x, z, radius, feetY, stepH,ignoreCollider);
     if (g <= feetY + 0.001f) return true;
-    float c = ceilingHeightAt(x, z, radius, g);
+    float c = ceilingHeightAt(x, z, radius, g,ignoreCollider);
     return c - g >= height - 0.02f;
 }
 
@@ -792,7 +795,7 @@ int Game::stepSoundAt(const Vec3& feet) const {
 
 // True if a walker (circle radius, feet at y, hull `height`) at (x,z) would be pushed out by the world -
 // the same overlap test moveCircle applies. Used by the navigation graph to validate stair / ramp edges.
-bool Game::circleBlocked(float x, float z, float y, float radius, float height, float stepH) const {
+bool Game::circleBlocked(float x, float z, float y, float radius, float height, float stepH, int ignoreCollider) const {
     if(coopBuildBlocked({x,y,z},radius,height,stepH))return true;
     if(dust2Active())return dust2Blocked(x,z,y,height,stepH);
     if(christmasSnowMap(mapIndex)&&christmasMountainBlocked(x,z,y,radius,stepH))return true;
@@ -802,6 +805,7 @@ bool Game::circleBlocked(float x, float z, float y, float radius, float height, 
     const int nb = colGrid.nBoxes;
     for (int k = 0; k < n; k++) {
         int id = ids[k];
+        if(id==ignoreCollider)continue;
         float mnx, mxx, mnz, mxz, top, bottom, sh = stepH;
         if (id < nb) {
             const AABB& b = colliders[id];
