@@ -161,6 +161,9 @@ void Game::netPushLocal() {
         if(gunshipActive()){pose.flags=WP_CROUCH;pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         if(antiAirHandsBusy()){const auto aa=antiAir.units.find(gunshipLocalId());pose.flags=(aa!=antiAir.units.end()&&aa->second.aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0);pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         net.setLocalPresentation(pose);
+        LocoState loco=player.loco;     // movement truth observers animate from (locomotion.h)
+        if(gunshipActive()||antiAirHandsBusy()){loco=LocoState();loco.state=Loco::Crouch;loco.stance=1;}
+        net.setLocalLoco(loco);
     }
     net.pushLocal(player.pos.x, player.pos.y, player.pos.z, player.yaw, player.pitch,
                   player.health, player.health > 0.0f, curWeapon, netKills, netDeaths);
@@ -462,6 +465,10 @@ void Game::netSendBots() {
         b.zkind = e.zombie ? e.zKind : -1;
         b.type = e.zombie ? e.zVariant : e.type;          // zombies: the variant (screamer); soldiers: EnemyType
         b.tele = e.tele + ((!e.zombie && e.type == ET_BOSS && e.tele > 0.0f) ? (e.atkKind == 3 ? 2.0f : (e.atkKind == 4 ? 4.0f : 0.0f)) : 0.0f);   // boss floor telegraphs: +2 slam, +4 charge (old clients just see a bigger glow)
+        if((b.pvpId||b.coopId)&&e.body.init) {
+            b.hasLoco=true;b.loco=e.body.loco;b.pitch=e.operatorPitch;
+            if(validWeaponPresentation(e.presentation))b.pose=e.presentation;
+        }
         bs.push_back(b);
     }
     net.sendBots(bs);
@@ -505,6 +512,14 @@ void Game::syncNetBots() {
         if(b.pvpId>0) {
             e.pvpBotId=b.pvpId;e.pvpBotLife=b.pvpLife;e.operatorId=b.pvpSkin;e.operatorWeapon=b.pvpWeapon;e.worldWarFaction=b.pvpTeam;
             if(auto* bot=pvpm.find(b.pvpId)){bot->pos={b.x,b.y,b.z};bot->name="BOT "+std::to_string(b.pvpId-matchset::BOT_ID_BASE+1);}
+        }
+        if(b.hasLoco) {
+            const uint32_t stamp=(uint32_t)(b.seen*1000.f);
+            if(!e.body.driven||e.body.seq!=stamp) {
+                locoApplySnapshot(e.body.loco,b.loco);e.body.seq=stamp;e.body.driven=true;e.presentation=b.pose;
+            }
+            locoAdvance(e.body.loco,std::min(frameTime,.1f));
+            e.operatorPitch=lerpf(e.operatorPitch,b.pitch,follow);
         }
         if(e.creature>=0) {
             // Animate between 10 Hz snapshots using their receive clock, never
@@ -698,7 +713,13 @@ void Game::drawNetPlayers() {
         tmp.animThrowT=(tmp.presentation.flags&WP_THROW)?.95f*(1-tmp.presentation.actionU/1000.f):0;
         tmp.seed = (float)(p.id % 10) + 0.37f;
         tmp.passive = true;
+        if(p.hasLoco&&!p.local) {   // the owner's movement state; footfalls stay on the owner's gait phase
+            if(!tmp.body.driven||tmp.body.seq!=p.moveSeq){locoApplySnapshot(tmp.body.loco,p.loco);tmp.body.seq=p.moveSeq;tmp.body.driven=true;}
+            locoAdvance(tmp.body.loco,frameTime);
+        } else tmp.body.driven=false;
         enemyAnimUpdate(tmp, frameTime, gameTime);          // phase follows the distance the (interpolated) remote player travelled
+        if(tmp.body.init&&length2(tmp.pos-cameraPos())<35*35)
+            bodyGroundFeet(tmp.body,tmp.pos,tmp.yaw,[&](float x,float z){return groundHeightAt(x,z,.1f,tmp.pos.y,.45f);},frameTime);
         if(mountedDshk){tmp.animCrouch=1;tmp.presentation.flags=WP_CROUCH;tmp.muzzleFlash=0;tmp.operatorPitch=mountedGun->second.pitch;}
         const bool huntingListener = infectionOn() && p.alive && !infected && infectionInfected(pvpLocalId());
         const bool sliding = (p.presentation.flags & WP_SLIDE) != 0;

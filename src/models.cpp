@@ -621,6 +621,13 @@ GunDef gunFor(int type, bool zombie) {
     return g;
 }
 
+BodyInput bodyInput(const Enemy& e) {
+    BodyInput in;
+    in.pos=e.pos;in.yaw=e.yaw;in.verticalSpeed=e.vel.y;in.aimPitch=e.operatorPitch;
+    in.weapon=e.operatorWeapon;in.flags=e.presentation.flags;in.actionU=e.presentation.actionU;
+    return in;
+}
+
 void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function<void(const Mat4&, int)>* cb,
               Mat4* headOut, Vec3* muzzleOut = nullptr) {
     buildEnemyMeshes();
@@ -751,7 +758,10 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     if (!c.dead && !c.zombie && c.reload >= 0.0f) { float r = c.reload; reloadW = r < 0.25f ? ease(r / 0.25f) : (r < 0.70f ? 1.0f : 1.0f - ease((r - 0.70f) / 0.30f)); aim *= 1.0f - 0.55f * reloadW; }
     float throwW = 0.0f;                   // grenade throw: weapon lowers, the support hand pulls the pin, winds up overhead and lobs
     if (!c.dead && !c.zombie && c.thr >= 0.0f) { float r = c.thr; throwW = r < 0.15f ? ease(r / 0.15f) : (r < 0.80f ? 1.0f : 1.0f - ease((r - 0.80f) / 0.20f)); aim *= 1.0f - 0.5f * throwW; }
-    float ph = c.phase;
+    const bool graph=!c.zombie&&!c.dead&&playerWeapon&&e.body.init&&!mountedDshk&&seated<=0&&e.rescuePose<=0&&e.rescueHelp<=0&&!e.launch.active&&dbg().mode<0;
+    BodyPose bp;
+    if(graph){bp=bodySample(e.body,bodyInput(e),L.bulk);amp=e.body.move;}
+    float ph = graph ? e.body.phase : c.phase;
     float s = std::sin(ph), co = std::cos(ph);
     float time2 = c.time;
     float breath = std::sin(time2 * 1.7f + c.seed * 3.0f);
@@ -866,11 +876,27 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     float startle = c.alert * (1.0f - c.alert) * 4.0f;                 // alert reaction: quick recoil as the player is noticed
 
     Mat4 pelvisM = body * T(sway, pelvisY, 0) * RY(pyaw) * RZ(proll);
+    if(graph) pelvisM = body * T(bp.pelvisX, bp.pelvisY, bp.pelvisZ) * RY(bp.hipYaw) * RX(bp.pelvisPitch) * RZ(bp.pelvisRoll);
 
     // legs
     struct Leg { float x, th, k, yaw, splay; };
     Leg legs[2] = {{0.105f, thR, kR, legYawR, splayR}, {-0.105f, thL, kL, legYawL, splayL}};
-    for (int i = 0; i < 2; i++) {
+    if (graph) {            // two-bone IK from each hip to the foot the graph placed
+        const Mat4 hips = rootBase * RY(bp.hipYaw);
+        const Vec3 fwd = hips.transformDir(Vec3(0, 0, -1));
+        const Mat4 limb = scaleM(L.bulk * SC, SC, L.bulk * SC);
+        for (int i = 0; i < 2; i++) {
+            const float sg = i == 0 ? 1.0f : -1.0f;
+            const Vec3 hip = pelvisM.transformPoint(Vec3(sg * BODY_HIP_X, 0, 0));
+            Vec3 K, A, bend;
+            solveArm(hip, body.transformPoint(bp.foot[i].pos), THIGH * SC, SHIN * SC, fwd + hips.transformDir(Vec3(sg * 0.12f, 0, 0)), K, A, bend);
+            const Mat4 th = basisBone(hip, K - hip, -fwd) * limb, knee = basisBone(K, A - K, -fwd) * limb;
+            emit(th, P_THIGH);
+            emit(knee, P_SHIN);
+            if (plates) { emit(th, P_THIGHPLATE); emit(knee, P_SHINPLATE); }
+            emit(T(A) * RY(c.yaw + bp.hipYaw) * RX(bp.foot[i].pitch) * limb, P_BOOT);
+        }
+    } else for (int i = 0; i < 2; i++) {
         const Leg& lg = legs[i];
         Mat4 hip = pelvisM * T(lg.x, 0, 0) * RY(-dirA + lg.yaw * (1.0f - std::min(1.0f, amp * 1.4f))) * RZ(lg.splay * (lg.x > 0 ? -1.0f : 1.0f));
         Mat4 th = hip * RX(lg.th);
@@ -923,8 +949,13 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         pitchT += 0.34f * stk - 0.10f * wnd;
     }
     if(seated>0) {twist*=1-seated;pitchT=lerpf(pitchT,-.12f+.007f*breath,seated);rollT*=1-seated;}
+    if(graph) {             // upper / lower split: the chest keeps facing the aim whatever the hips do
+        twist = bp.torsoYaw - bp.hipYaw + hitK * 0.44f * hbx + c.spY * 0.5f;
+        pitchT = bp.torsoPitch - bp.pelvisPitch + 0.012f * breath - c.kick * 0.04f + hitK * 0.34f * hbz + 0.12f * startle;
+        rollT = bp.torsoRoll - bp.pelvisRoll - hitK * 0.26f * hbx;
+    }
     // The chest absorbs the impact before the head follows, keeping planted feet.
-    const Mat4 torsoL = T(c.dead?0.f:.025f*hitK*hbx, 0.02f-(c.dead?0.f:.018f*hitK), c.dead?0.f:.025f*hitK*hbz) * RY(twist) * RX(pitchT) * RZ(rollT);
+    const Mat4 torsoL = T(c.dead?0.f:.025f*hitK*hbx, 0.02f-(c.dead?0.f:.018f*hitK), c.dead?0.f:.025f*hitK*hbz) * RY(twist) * RX(pitchT + (graph ? bp.spineAim : 0.f)) * RZ(rollT);
     Mat4 torsoM = pelvisM * torsoL;
     emit(torsoM, P_TORSO, (!c.zombie && c.type == ET_RUSHER) ? (1 << SL_VEST) : 0);
     if (L.pack == 1) emit(torsoM, P_PACK1);
@@ -950,6 +981,11 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
                + c.headSnap * 0.75f * clampf(hbz * 1.6f, -1.0f, 1.0f) - 0.10f * startle;
     float hy = -twist * 0.55f + 0.14f * std::sin(time2 * 0.65f + c.seed * 3.0f) * (1.0f - 0.8f * aim);
     float hr = -rollT * 0.7f - 0.06f * aim;
+    if(graph) {             // neck takes its share of the aim; ADS drops the cheek to the stock
+        hp += -(bp.torsoPitch - pitchT) * 0.8f + bp.neckAim + bp.headPitch;
+        hy += twist * 0.55f - bp.torsoYaw * 0.8f + bp.headYaw;
+        hr += bp.headRoll;
+    }
     if (!c.dead) { hy += c.hdY; hp += c.hdP; }                          // head look-ahead / follow-through springs
     if (zb) {                                                           // zombie head: lolls to one side, hangs forward, bobs with the stride
         hp += 0.35f * pitchT - zp.headDrop * (0.4f + 0.9f * zr1);       // (undo most of the level-head compensation above, then droop)
@@ -1013,9 +1049,13 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         rp.z += 0.045f * c.kick * (gd.part == P_MINIGUN ? 0.3f : 1.0f);
         rpit += 0.07f * c.kick + hitK * 0.11f * hbz;
         rrol -= hitK * .10f * hbx;
+        if(graph&&!gd.knife) {
+            rp=lerp(rp,bp.gunPos,bp.gunW);ry=lerpf(ry,bp.gunYaw,bp.gunW);
+            rpit=lerpf(rpit,bp.gunPitch,bp.gunW);rrol=lerpf(rrol,bp.gunRoll,bp.gunW);
+        }
         if(playerWeapon) {
-            rpit+=e.operatorPitch*.85f;
-            if((e.presentation.flags&WP_SPRINT)&&!(e.presentation.flags&WP_FIRE)){rpit-=.65f;rp.y-=.12f;}
+            rpit+=graph?bp.gunAim:e.operatorPitch*.85f;
+            if(!graph&&(e.presentation.flags&WP_SPRINT)&&!(e.presentation.flags&WP_FIRE)){rpit-=.65f;rp.y-=.12f;}
             float u=e.presentation.actionU/1000.f;
             if(e.presentation.flags&WP_INSPECT){rrol+=.75f*std::sin(PI*u);ry-=.45f*std::sin(PI*u);}
             if(e.presentation.flags&WP_THROW){rp.y-=.2f;rpit-=.7f;}
@@ -1028,8 +1068,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
                 ry+=side*lerpf(-1.12f,1.4f,swing)*envelope;
                 rpit+=lerpf(.38f+.95f*overhead,-.90f,swing)*envelope;
                 rrol+=side*.36f*envelope;
-            } else if(e.presentation.flags&WP_MELEE){rpit-=1.2f*std::sin(PI*u);ry+=.8f*std::sin(PI*u);}
-            if(e.presentation.flags&WP_EQUIP){rp.y-=e.presentation.actionU*.0003f;}
+            } else if((e.presentation.flags&WP_MELEE)&&(!graph||gd.knife)){rpit-=1.2f*std::sin(PI*u);ry+=.8f*std::sin(PI*u);}
+            if(!graph&&(e.presentation.flags&WP_EQUIP)){rp.y-=e.presentation.actionU*.0003f;}
         }
         Mat4 heldM = torsoM * T(rp) * RY(ry) * RX(rpit) * RZ(rrol);
         rifleM = heldM;
@@ -1140,6 +1180,11 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         if(mountedDshk) {
             const Mat4 mount=T(e.pos+Vec3(0,.98f,0))*RY(e.yaw)*T(0,0,-dshk::STANDOFF)*RX(e.operatorPitch);
             grip=mount.transformPoint({sg*.20f,0,.28f});curlAxis=mount.transformDir({0,1,0});
+        }
+        if(graph&&bp.handW[side]>0) {      // ledge, rungs, water or the pumping arm
+            grip=lerp(grip,body.transformPoint(bp.hand[side]),bp.handW[side]);
+            pole=lerp(pole,rootBase.transformDir(Vec3(sg*.95f,-.15f,.30f)),bp.handW[side]);   // elbows out: no IK flip on the arm swing
+            if(bp.handW[side]>.5f)curlAxis=rootBase.transformDir(Vec3(1,0,0));
         }
         Vec3 target = grip;
         if (c.dead) {
@@ -1428,7 +1473,7 @@ void enemyAnimUpdate(Enemy& e, float dt, float time) {
         e.animPhase += dist * PI / stride;
         if (speed < 0.7f) e.animPhase += std::fabs(dyaw) * 1.7f * (1.0f - smoothstepf(0.3f, 0.7f, speed));
         int i0 = (int)std::floor((p0 - PI * 0.5f) / PI), i1 = (int)std::floor((e.animPhase - PI * 0.5f) / PI);
-        if (i1 > i0 && e.animSpd > 0.18f) e.animSteps += std::min(i1 - i0, 2);
+        if (i1 > i0 && e.animSpd > 0.18f && !(e.operatorId>=0&&e.operatorWeapon>=0&&!e.zombie)) e.animSteps += std::min(i1 - i0, 2);
     }
 
     Vec3 f(-std::sin(e.yaw), 0, -std::cos(e.yaw));
@@ -1509,6 +1554,12 @@ void enemyAnimUpdate(Enemy& e, float dt, float time) {
         e.spinV += (want - e.spinV) * std::min(1.0f, dt * (want > e.spinV ? accel : decel));
         e.spinT += e.spinV * dt;
         if (e.spinT > 6283.0f) e.spinT -= 6283.185f;
+    }
+    if(e.alive&&!e.zombie&&e.operatorId>=0&&e.operatorWeapon>=0) {   // operators: the locomotion body graph
+        const float before=e.body.init?e.body.senderPhase:e.body.loco.gaitPhase;
+        bodyUpdate(e.body,bodyInput(e),dt);
+        const LocoState& s=e.body.loco;
+        if(s.grounded&&s.state!=Loco::Slide&&s.state!=Loco::Mantle&&e.body.speed>.5f)e.animSteps+=bodyFootfalls(before,e.body.senderPhase);
     }
 }
 
