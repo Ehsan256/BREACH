@@ -1120,34 +1120,24 @@ void Game::pvpDrawHud() {
     int limit = pvpEvolutionOn()?pvpm.evolutionStageCount():pvpm.rules ? pvpm.rules->scoreLimit[pvpm.mode] : 0;
     const PvpPlayer* local = pvpm.find(pvpLocalId());
     if(!trainOn()&&!knockoutOn()){
-    const float stripWidth=340*ui,stripX=cx-stripWidth*.5f;
-    hud.rect(stripX,y0,stripWidth,42*ui,Vec4(.015f,.025f,.035f,.79f));
-    hud.rect(cx-43*ui,y0+5*ui,1*ui,30*ui,Vec4(.55f,.65f,.72f,.18f));
-    hud.rect(cx+43*ui,y0+5*ui,1*ui,30*ui,Vec4(.55f,.65f,.72f,.18f));
+    hudw::ScoreStrip strip;
     int own=0,opponent=0;
     if (pvpm.teamMode()) {
-        for(int team=0;team<2;team++) {
-            const float tx=cx+(team?106.f:-106.f)*ui;
-            Vec4 color=pvpTeamColor(team);
-            C(tx,y0+2*ui,.28f*ui,color,std::string(pvpTeamName(team,pvpm.mode))+(local&&local->team==team?" / YOU":""));
-            C(tx,y0+13*ui,.64f*ui,H_WHITE,numS(pvpm.teamScore[team]));
-            float fraction=limit>0?clampf((float)pvpm.teamScore[team]/limit,0,1):0;
-            hud.rect(tx-53*ui,y0+39*ui,106*ui,3*ui,withA(color,.2f));
-            hud.rect(tx-53*ui,y0+39*ui,106*ui*fraction,3*ui,color);
-        }
+        hudw::ScoreSide* sides[2]={&strip.left,&strip.right};
+        for(int team=0;team<2;team++)*sides[team]={std::string(pvpTeamName(team,pvpm.mode))+(local&&local->team==team?" / YOU":""),
+            numS(pvpm.teamScore[team]),pvpTeamColor(team),limit>0?clampf((float)pvpm.teamScore[team]/limit,0,1):-1};
         int team=local?clampInt(local->team,0,1):0;own=pvpm.teamScore[team];opponent=pvpm.teamScore[1-team];
     } else {
-        own=local?local->score:0;opponent=0;
+        own=local?local->score:0;
         for(const auto& p:pvpm.pl)if(p.present&&p.id!=pvpLocalId())opponent=std::max(opponent,p.score);
-        C(cx-106*ui,y0+2*ui,.28f*ui,H_ACCENT,"YOU");
-        C(cx-106*ui,y0+13*ui,.64f*ui,H_WHITE,numS(own));
-        C(cx+106*ui,y0+2*ui,.28f*ui,H_DIM,"BEST OPPONENT");
-        C(cx+106*ui,y0+13*ui,.64f*ui,H_WHITE,numS(opponent));
-        if(limit>0)hud.rect(stripX+11*ui,y0+39*ui,106*ui*clampf((float)own/limit,0,1),3*ui,H_ACCENT);
+        strip.left={"YOU",numS(own),H_ACCENT,limit>0?clampf((float)own/limit,0,1):-1};
+        strip.right={"BEST OPPONENT",numS(opponent),H_DIM};
     }
-    Vec4 timeColor=pvpm.timeLeft>0&&pvpm.timeLeft<=30?Vec4(1,.40f,.34f,1):H_WHITE;
-    C(cx,y0+5*ui,.52f*ui,timeColor,pvpm.rules&&pvpm.rules->timeLimit[pvpm.mode]>0?clockS(pvpm.timeLeft):std::string("--:--"));
-    C(cx,y0+27*ui,.25f*ui,own>=opponent?Vec4(.60f,.82f,.88f,1):Vec4(.95f,.52f,.45f,1),own==opponent?"TIED":own>opponent?"LEADING":"TRAILING");
+    if(pvpm.timeLeft>0&&pvpm.timeLeft<=30)strip.clockColor=Vec4(1,.40f,.34f,1);
+    strip.clock=pvpm.rules&&pvpm.rules->timeLimit[pvpm.mode]>0?clockS(pvpm.timeLeft):std::string("--:--");
+    strip.caption=own==opponent?"TIED":own>opponent?"LEADING":"TRAILING";
+    strip.captionColor=own>=opponent?Vec4(.60f,.82f,.88f,1):Vec4(.95f,.52f,.45f,1);
+    hudScoreStrip(strip);
     C(cx,y0+46*ui,.35f*ui,H_DIM,std::string(PVP_MODE_NAMES[pvpm.mode])+(pvpm.mode==PVP_CASTEL?"   RETURN THEIR FLAG TO WIN":limit>0?"   FIRST TO "+numS(limit):std::string()));
     }
     // domination points
@@ -1189,6 +1179,7 @@ void Game::pvpDrawHud() {
     }
     for (auto& t : small) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
     modesDrawHud();      // modes_glue.cpp: S&D / KC / HP strip, streaks, perk
+    if (!pvpm.active) supportDrawHud();
     if(!pvpm.over&&state!=ST_PAUSE)drawPvpElimination(hud,fontBig,fontSmall,HL,hfx.pvpKill);
     pvpDrawMedals();
 }

@@ -298,64 +298,43 @@ void Game::trainDrawShadows() {
 void Game::trainDrawHud(const Mat4& vp) {
     if(!trainOn()||state==ST_PAUSE)return;
     const auto* me=pvpm.find(pvpLocalId());if(!me)return;
-    const float ui=hud720((float)width,(float)height),cx=width*.5f;
-    const Vec4 white(.90f,.93f,.89f,1),dim(.60f,.69f,.70f,1),blue(.22f,.70f,1,1),red(1,.28f,.18f,1),gold(1,.75f,.30f,1),panel(.025f,.045f,.05f,.90f);
-    const float left=cx-252*ui,top=92*ui;
-    hud.rect(left,top,504*ui,101*ui,panel);
-    hud.rect(left,top,3*ui,101*ui,me->team==0?blue:red);
+    const Vec4 white(uitheme::INK),blue(.22f,.70f,1,1),red(1,.28f,.18f,1),gold(uitheme::AMBER);
     const int seconds=int(std::ceil(train.remaining()));char line[180];
-    std::snprintf(line,sizeof line,"DEAD END  %02d:%02d  /  %03.0f KM/H",seconds/60,seconds%60,trainSpeed()*3.6f);
-    hud.centered(fontSmall,cx,top+8*ui,.37f*ui,seconds<60?red:white,train.started?line:"WAITING FOR BLUE AND RED PLAYERS");
+    ModeHud m;
+    m.score.show=true;
+    std::snprintf(line,sizeof line,"%03.0f%%",train.brake*100);
+    m.score.left={me->team==0?"BRAKES / YOU":"BRAKES",line,blue,train.brake};
+    std::snprintf(line,sizeof line,"%03.0f%%",(train.routeArmed?1:train.routeProgress)*100);
+    m.score.right={train.routeArmed?"ROUTE ARMED":me->team==1?"ROUTE / YOU":"ROUTE",line,red,train.routeArmed?1:train.routeProgress};
+    std::snprintf(line,sizeof line,"%02d:%02d",seconds/60,seconds%60);
+    m.score.clock=train.started?line:"--:--";m.score.clockColor=seconds<60?red:white;
+    std::snprintf(line,sizeof line,"%03.0f KM/H",trainSpeed()*3.6f);
+    m.score.caption=line;
+    if(train.finished()) {
+        const char* title=train.outcome==TRAIN_BRAKED?"EMERGENCY BRAKES ENGAGED":train.outcome==TRAIN_CRASHED?"DEAD-END COLLISION":train.outcome==TRAIN_DIVERTED?"TRAIN DIVERTED TO SAFETY":trainOutcomeName(train.outcome);
+        const char* result=train.outcome==TRAIN_BRAKED||train.outcome==TRAIN_DIVERTED?"BLUE SAVED THE TRAIN":train.outcome==TRAIN_CRASHED?"RED COMPLETED THE SABOTAGE":train.winner==0?"BLUE WINS":train.winner==1?"RED WINS":"MATCH ENDED";
+        m.banner={title,result,"",train.winner==0?blue:red,1,height*.31f};
+        drawModeHud(m,vp);
+        return;
+    }
     const char* location=train.clock>570?"FINAL SIDING":trainSectionName(trainSectionAt(trainEnvironmentClock()));
     const bool covered=player.pos.z>=trainTunnelRange(trainEnvironmentClock()).lo&&player.pos.z<=trainTunnelRange(trainEnvironmentClock()).hi;
     std::snprintf(line,sizeof line,"%s  /  %s",location,covered?"TUNNEL COVER / AIR STRIKES BLOCKED":"OPEN ROOFS / AIR SUPPORT AVAILABLE");
-    hud.centered(fontSmall,cx,top+30*ui,.24f*ui,dim,line);
-    const float bx=left+22*ui,bw=260*ui,by=top+59*ui;
-    hud.rect(bx,by,bw,8*ui,{.10f,.16f,.19f,1});
-    hud.rect(bx,by,bw*train.brake,8*ui,blue);
-    hud.rect(bx,by+7*ui,bw*train.latched,2*ui,{.72f,.92f,1,1});
-    for(int i=1;i<4;i++)hud.rect(bx+bw*i*.25f-1*ui,by-2*ui,2*ui,12*ui,panel);
-    std::snprintf(line,sizeof line,"BRAKES %03.0f%% / LOCKED %03.0f%%",train.brake*100,train.latched*100);
-    hud.centered(fontSmall,bx+bw*.5f,top+77*ui,.24f*ui,blue,line);
-    const float rx=left+308*ui,rw=176*ui;
-    hud.rect(rx,by,rw,8*ui,{.17f,.10f,.09f,1});
-    hud.rect(rx,by,rw*(train.routeArmed?1:train.routeProgress),8*ui,red);
-    hud.centered(fontSmall,rx+rw*.5f,top+77*ui,.24f*ui,train.routeArmed?red:gold,train.routeArmed?"DEAD-END ROUTE ARMED":"RED: ARM THE ROUTE");
-    if(train.finished()) {
-        const char* title=train.outcome==TRAIN_BRAKED?"EMERGENCY BRAKES ENGAGED":train.outcome==TRAIN_CRASHED?"DEAD-END COLLISION":train.outcome==TRAIN_DIVERTED?"TRAIN DIVERTED TO SAFETY":trainOutcomeName(train.outcome);
-        hud.rect(cx-264*ui,height*.31f,528*ui,88*ui,panel);
-        const float titleScale=std::min(.55f*ui,488*ui/std::max(1.f,fontBig.measure(title,1.f)));
-        hud.centered(fontBig,cx,height*.31f+10*ui,titleScale,train.winner==0?blue:red,title);
-        const char* result=train.outcome==TRAIN_BRAKED||train.outcome==TRAIN_DIVERTED?"BLUE SAVED THE TRAIN":train.outcome==TRAIN_CRASHED?"RED COMPLETED THE SABOTAGE":train.winner==0?"BLUE WINS":train.winner==1?"RED WINS":"MATCH ENDED";
-        hud.centered(fontSmall,cx,height*.31f+62*ui,.28f*ui,white,result);
-        return;
-    }
-    if(gunshipActive())return;
-    const float distance=length(trainControlPosition()-player.pos);
-    if(me->alive&&distance<5) {
+    m.objective={!train.started?"WAITING FOR BLUE AND RED PLAYERS":me->team==0?"REACH THE LOCOMOTIVE AND STOP THE TRAIN":train.routeArmed?"DEFEND THE CAB UNTIL 00:00":"ARM THE ROUTE AT THE LOCOMOTIVE",
+        line,me->team==0?blue:red};
+    if(gunshipActive()){drawModeHud(m,vp);return;}
+    if(me->alive&&length(trainControlPosition()-player.pos)<5) {
         const bool valid=trainCanUseControl(me->id);
-        const char* text=train.contested?"CONTROL CONTESTED / CLEAR THE CAB":!valid?"MOVE TO THE CONTROL LEVER":me->team==0?"HOLD F / APPLY EMERGENCY BRAKES":!train.routeArmed?"HOLD F / ARM THE DEAD-END ROUTE":"HOLD F / RELEASE UNLOCKED BRAKE PRESSURE";
-        const float y=height*.68f;
-        hud.rect(cx-250*ui,y,500*ui,50*ui,panel);
-        hud.centered(fontSmall,cx,y+9*ui,.34f*ui,train.contested?gold:me->team==0?blue:red,text);
-        hud.centered(fontSmall,cx,y+31*ui,.23f*ui,dim,me->team==0?"EVERY 25% LOCKS / KEEP YOUR TEAMMATE COVERED":"LOCKED BRAKE CHECKPOINTS CANNOT BE RESET");
-        if(me->team==1&&train.resetProgress>0)hud.rect(cx-240*ui,y+47*ui,480*ui*train.resetProgress,3*ui,red);
+        const char* text=train.contested?"CONTROL CONTESTED / CLEAR THE CAB":!valid?"MOVE TO THE CONTROL LEVER":me->team==0?"HOLD / APPLY EMERGENCY BRAKES":!train.routeArmed?"HOLD / ARM THE DEAD-END ROUTE":"HOLD / RELEASE UNLOCKED BRAKE PRESSURE";
+        const float progress=me->team==0?train.brake:!train.routeArmed?train.routeProgress:train.resetProgress;
+        m.prompt={valid&&!train.contested?"F":"",text,train.contested?gold:me->team==0?blue:red,progress};
     }
-    Vec4 clip=vp*Vec4(trainControlPosition()+Vec3(0,2.8f,0),1);
-    if(clip.w>.1f&&clip.z>=-clip.w&&clip.z<=clip.w) {
-        const float x=(clip.x/clip.w*.5f+.5f)*width,y=(.5f-clip.y/clip.w*.5f)*height;
-        if(x>65*ui&&x<width-65*ui&&y>208*ui&&y<height-190*ui) {
-            const Vec4 tint=me->team==0?blue:red;const float r=8*ui;
-            hud.line(x-r,y,x,y-r,2*ui,tint);hud.line(x,y-r,x+r,y,2*ui,tint);
-            hud.line(x+r,y,x,y+r,2*ui,tint);hud.line(x,y+r,x-r,y,2*ui,tint);
-            std::snprintf(line,sizeof line,"%s / %.0f M",me->team==0?"STOP THE TRAIN":train.routeArmed?"DEFEND THE CAB":"ARM THE ROUTE",distance);
-            hud.centered(fontSmall,x,y+14*ui,.26f*ui,tint,line);
-        }
-    }
-    if(train.clock<14&&me->alive) {
-        hud.centered(fontSmall,cx,height*.78f,.30f*ui,white,me->team==0?"REACH THE LOCOMOTIVE / HOLD F TO STOP THE TRAIN":"ARM THE ROUTE AT THE LOCOMOTIVE / DEFEND UNTIL 00:00");
-        hud.centered(fontSmall,cx,height*.78f+21*ui,.24f*ui,dim,"CABINS / OUTSIDE CATWALKS / ROOFTOPS  -  THREE WAYS FORWARD");
-    }
+    hudw::Waypoint cab;cab.pos=trainControlPosition()+Vec3(0,2.8f,0);cab.color=me->team==0?blue:red;
+    cab.label=me->team==0?"STOP THE TRAIN":train.routeArmed?"DEFEND THE CAB":"ARM THE ROUTE";
+    m.waypoints.push_back(cab);
+    if(train.clock<14&&me->alive)m.banner={"DEAD END",me->team==0?"REACH THE LOCOMOTIVE / STOP THE TRAIN":"ARM THE ROUTE / DEFEND UNTIL 00:00",
+        "CABINS / CATWALKS / ROOFTOPS - THREE WAYS FORWARD",me->team==0?blue:red,clampf(14-train.clock,0,1)};
+    drawModeHud(m,vp);
 }
 
 // Opt-in private-desktop fixture. Uses actual level/rendering and objective

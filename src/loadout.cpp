@@ -10,14 +10,14 @@ LoadoutPolicy loadoutPolicy(ModeId mode, Role role) {
     auto rule = [&](Slot first, Slot last, SlotRule r) { for (int s = first; s <= last; ++s) p.slot[s] = r; };
     auto assigned = [&](Kit kit, ArmoryNetPolicy net, const char* why) {
         rule(SLOT_PRIMARY, SLOT_STREAKS, FIXED);
-        p.kit = kit; p.net = net; p.reason = why; p.gadgetPicker = false;
+        p.kit = kit; p.net = net; p.reason = why; p.splitEquipment = false;
         p.stockBuilds = net != ARMORY_NET_MODERN;
     };
     switch (mode.pvp) {
         case -1:
             if (mode.game == MODE_EXTRACTION) {
                 rule(SLOT_PRIMARY, SLOT_MELEE, FIXED);
-                p.kit = KIT_EXTRACTION; p.net = ARMORY_NET_EXTRACTION; p.gadgetPicker = false;
+                p.kit = KIT_EXTRACTION; p.net = ARMORY_NET_EXTRACTION;
                 p.reason = "CAMPAIGN ISSUES WEAPONS AND AMMUNITION";
             } else p.allWeaponsOption = mode.game == MODE_PRACTICE;
             break;
@@ -37,7 +37,7 @@ LoadoutPolicy loadoutPolicy(ModeId mode, Role role) {
             else {
                 rule(SLOT_PRIMARY, SLOT_MELEE, FIXED);
                 rule(SLOT_LETHAL, SLOT_FIELD_UPGRADE, HIDDEN);
-                p.kit = KIT_INFECTION_SURVIVOR; p.gadgetPicker = false; p.reason = "SURVIVOR WEAPONS ARE ISSUED FOR THE ROUND";
+                p.kit = KIT_INFECTION_SURVIVOR; p.splitEquipment = false; p.reason = "SURVIVOR WEAPONS ARE ISSUED FOR THE ROUND";
             }
             break;
         case PVP_EVOLUTION: assigned(KIT_EVOLUTION, ARMORY_NET_EVOLUTION, "THE EVOLUTION LADDER ASSIGNS WEAPONS"); break;
@@ -118,10 +118,11 @@ void Game::loadoutIssue(const armory::Loadout* selected, bool graceSwap) {
     }
     if (!huntOn() && !juggernautOn() && !pvpEvolutionOn() && !operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = W_M4;
 
-    // Saved kits contain stable gadget IDs. Runtime slots are indices into the
-    // current mode's pool, which differs between ordinary PvP, WWII and co-op.
-    if (policy.gadgetPicker && gadgetPoolSize() > 3) {
-        auto ids = selected ? liveLoadout.gadgets : g_prof.arsenalGadgets;
+    // A class carries lethal / tactical / field upgrade. Only a run with no class (tests, captures) still
+    // uses the stored gadget ids, which are indices into the current mode's pool.
+    if (selected && policy.splitEquipment && gadgetPoolSize() > 3) grenadeType = equipmentType(0);
+    else if (policy.splitEquipment && gadgetPoolSize() > 3) {
+        auto ids = g_prof.arsenalGadgets;
         armory::normalizeGadgets(ids);
         bool used[16] = {}; int count = 0;
         for (int type : ids) for (int i = 0; i < gadgetPoolSize(); ++i)
@@ -129,8 +130,10 @@ void Game::loadoutIssue(const armory::Loadout* selected, bool graceSwap) {
         for (int i = 0; count < 3 && i < gadgetPoolSize(); ++i) if (!used[i]) gadgetKit[count++] = i;
         bool held = false;
         for (int s = 0; s < 3; s++) if (gadgetSlot(s) == grenadeType) held = true;
-        if (!held || selected) grenadeType = gadgetSlot(0);
+        if (!held) grenadeType = gadgetSlot(0);
     }
+    equipAction = ACT_GRENADE;
+    fieldTimers.clear();
 
     armoryMelee = 0;
     for (int i = 0; i < WEAPON_COUNT; ++i) {
@@ -167,6 +170,11 @@ void Game::loadoutIssue(const armory::Loadout* selected, bool graceSwap) {
             if (!operatorCanUseWeapon(config.weapon, g_set.skin)) {
                 config = armory::WeaponConfig();
                 config.weapon = l.build[1 - g].weapon == W_M4 ? W_DEAGLE : W_M4;
+            }
+            // A second primary needs Overkill; without it the class falls back to the sidearm.
+            if (g == 1 && kit == loadout::KIT_PLAYER && !openKit() && !armory::isSidearm(config.weapon) && !hasPerk(PERK_OVERKILL)) {
+                config = armory::WeaponConfig();
+                config.weapon = l.build[0].weapon == W_DEAGLE ? W_M4 : W_DEAGLE;
             }
             if (kit == loadout::KIT_EXTRACTION)
                 for (int slot = armory::MUZZLE; slot < armory::SLOT_COUNT; ++slot) config.attachments[slot] = 0;

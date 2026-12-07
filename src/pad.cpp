@@ -149,7 +149,8 @@ void padFrame(Game& g, float dt) {
         struct Map { unsigned short m; int act; };
         Map maps[] = { {g_pad.bJump, ACT_JUMP}, {g_pad.bCrouch, ACT_CROUCH}, {g_pad.bReload, ACT_RELOAD}, {g_pad.bGrenade, ACT_GRENADE},
                        {g_pad.bMelee, ACT_KNIFE}, {g_pad.bSprint, ACT_SPRINT},
-                       {0x0008, ACT_THROWKNIFE} };      // d-pad right: hold to aim a throwing knife, release to throw
+                       {0x0008, ACT_THROWKNIFE},        // d-pad right: hold to aim a throwing knife, release to throw
+                       {0x0100, ACT_GRENADE_TYPE}, {0x0020, ACT_FIELD_UPGRADE}, {0x0001, ACT_STREAK} };   // LB tactical, BACK field upgrade, d-pad up streak
         for (auto& m : maps) if (m.m && (ch & m.m)) g.inputKey(g_set.key[m.act], (b & m.m) != 0, false);
         if (edge(g_pad.bSwitch)) g.wheelQueue += 1;
         if (edge(0x0004)) g.inputKey('Q', true, false);                         // d-pad left: quick swap

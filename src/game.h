@@ -12,6 +12,7 @@
 #include "settings.h"
 #include "rpg.h"
 #include "revive.h"
+#include "ui/hud_widgets.h"
 #include "hud_fx.h"
 #include "pvp.h"
 #include "evolution_decoy.h"
@@ -28,6 +29,7 @@
 #include "player_recovery.h"
 #include "traversal.h"
 #include "locomotion.h"
+#include "body_graph.h"
 #include "lobby.h"
 #include "progression.h"
 #include "armory.h"
@@ -422,6 +424,7 @@ struct Enemy {
     int deathKind = -1;          // 0 knocked back, 1 crumples forward, 2 spins sideways; -1 = pick from seed (net clients)
     float deathSide = 1;         // +-1 which side the sideways death falls to
     float deathLift = 0, deathTilt = 0;              // corpse resting adjustment on ramps / stairs (see damageEnemy)
+    BodyAnim body;               // operator locomotion graph (body_graph.h); presentation only
     // --- anim extras (maintained by enemyAnimUpdate) ---
     float animYaw = 0, animTurn = 0;
     int animSteps = 0;           // foot plants so far (audio triggers on change)
@@ -1644,7 +1647,27 @@ private:
     void pvpDrawHud();                     // hud_fx.cpp: score / timer / points strip
     void pvpDrawSummary();                 // hud_fx.cpp: end of match card
     // extra PvP modes / streaks / perks (modes.h, modes_glue.cpp)
-    int perk = 0; float modeSyncT = 0; bool modeUseSent = false; size_t modePlayers = 0;
+    // ---- class systems (support_systems.cpp): perks, scorestreaks, lethal / tactical / field upgrade
+    bool openKit() const;                            // no class selected (tests, captures): old gadget pool, nothing to earn
+    int equipmentType(int slot) const;               // 0 lethal, 1 tactical, 2 field upgrade, as usable in this mode
+    unsigned perkMask() const;
+    bool hasPerk(int perk) const;
+    std::vector<int> streakChoices() const;          // the streaks this mode can award from the class, in slot order
+    std::vector<int> streakReady() const;            // what the streak key calls in next, first first
+    int streakAvailable(int owner, int streak) const;
+    bool streakConsume(int owner, int streak);       // host / offline only
+    bool streakProgress(int streak, int& have, int& need) const;
+    void streakActivate();
+    void streakInput(float dt);
+    void equipmentInput();
+    void fieldUpgradeTick(float dt);
+    float fieldCharge() const;                       // 0..1, 1 = ready
+    void supportDrawHud();                           // modes_glue.cpp: the simple perk / scorestreak list
+    int equipAction = ACT_GRENADE;                   // the key that owns the item in hand
+    float streakLockT = 0; int streakHandType = -1;
+    std::map<std::pair<int,int>,float> fieldTimers;  // (owner, GrenadeType) -> seconds recharged
+    std::vector<std::pair<Vec3,float>> trackerPrints; float trackerT = 0;
+    float modeSyncT = 0; bool modeUseSent = false; size_t modePlayers = 0;
     void modesUpdate(float dt, bool authority);
     void modesOnEvent(const ModeEvent& e);
     void modesHostHit(const ModeHit& h);
@@ -1958,6 +1981,15 @@ private:
     void drawViewmodel(const Mat4& proj);
     int viewHandSkin() const;
     void drawHUD(const Mat4& vp);
+    // shared HUD widgets (hud_widgets.cpp)
+    void hudScoreStrip(const hudw::ScoreStrip& s);
+    void hudObjective(const hudw::Objective& o);
+    void hudBanner(const hudw::Banner& b);
+    void hudCard(const hudw::Card& c);
+    void hudPrompt(const hudw::Prompt& p);
+    void hudWaypoint(const Mat4& vp, const hudw::Waypoint& w);
+    void drawModeHud(const ModeHud& m, const Mat4& vp);
+    void hudNameplates(const Mat4& vp);
     void drawMenu();
     // --- menu.cpp: settings, menus, loading screen (menu / pause / settings share one row model)
     void menuBuildRows(std::vector<MenuRow>& rows);
@@ -2084,17 +2116,11 @@ private:
     // ---- plan 3 grenades / flash / smoke / bloom / queue / lunge state (see weapon_logic.h for the pure rules)
     int   flashGren = GRENADE_START_COUNT, smokeGren = GRENADE_START_COUNT;
     int   grenadeType = 0;            // selected GrenadeType (Y cycles)
-    // Gadget kit: a player carries exactly 3 gadgets (indices into the mode's pool). Y in play only cycles
-    // them; the picker opens on Y from the death screen and is the only place the kit can change.
+    // Runs with no class (tests, captures) carry 3 gadgets as indices into the mode's pool; a class uses equipmentType().
     int   gadgetKit[3] = {0, 1, 2};
-    bool  gadgetPickOpen = false;
-    bool  gadgetDraft[16] = {};
+    bool  gadgetPickOpen = false;     // never set since the death-screen picker was retired; free for the change-class modal
     int   gadgetPoolSize() const;
     int   gadgetPoolSlot(int i) const;
-    void  gadgetPickOpenNow();
-    void  gadgetPickClose(bool commit);
-    bool  gadgetPickUpdate();         // dead-screen input; true = swallow the respawn click this frame
-    void  gadgetPickDraw(float W, float H);
     bool  cooking = false;            // G held: the pin is out
     float cookT = 0;                  // seconds cooked so far
     // ---- throwing knives (throwing_knife.cpp): ACT_THROWKNIFE holds to aim, releases to throw; a direct hit kills outright

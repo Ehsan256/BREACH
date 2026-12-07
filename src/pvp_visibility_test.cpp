@@ -88,7 +88,8 @@ int runPvpVisibilityTests(Game&) {
         g.net.players().push_back(enemy);g.net.players().push_back(ally);
         Mat4 vp=Mat4::ortho(-20,20,-20,20,-100,100);
         auto overheadRect=[&](const NetPlayer& peer,float expectedWidth=52.f){float sx,sy;bool visible;g.projectToScreen(vp,{peer.rx,peer.ry+2.02f,peer.rz},sx,sy,visible);if(!visible)return false;
-            for(size_t i=0;i+3<g.hud.verts.size();i+=4){const auto& a=g.hud.verts[i];const auto& b=g.hud.verts[i+2];if(std::fabs(a.x-(sx-26))<.01f&&std::fabs(a.y-(sy+19))<.01f&&std::fabs(b.x-a.x-expectedWidth)<.01f&&std::fabs(b.y-a.y-4)<.01f)return true;}return false;};
+            const float u=hudUi(1280,720);
+            for(size_t i=0;i+3<g.hud.verts.size();i+=4){const auto& a=g.hud.verts[i];const auto& b=g.hud.verts[i+2];if(std::fabs(a.x-(sx-26*u))<.01f&&std::fabs(a.y-(sy+19*u))<.01f&&std::fabs(b.x-a.x-expectedWidth*u)<.01f&&std::fabs(b.y-a.y-4*u)<.01f)return true;}return false;};
         g.hud.verts.clear();g.drawHUD(vp);
         check("actual PvP HUD omits hostile projected health rectangles and preserves friendly ones",!overheadRect(enemy)&&overheadRect(ally));
         g.pvpm.find(3)->health=40;g.hud.verts.clear();g.drawHUD(vp);
@@ -126,7 +127,8 @@ int runPvpVisibilityTests(Game&) {
         g.net.findById(2)->x=39;g.net.findById(2)->z=20;g.net.findById(2)->y=-4;g.net.findById(2)->yaw=2;g.hud.verts.clear();g.drawMinimap();
         check("actual distant motion inside a region does not move or reshape its patch",sameGeometry(farShape,redGeometry()));
         g.pvpm.ms.uavUntil[0]=100;g.hud.verts.clear();g.drawMinimap();
-        check("a legacy UAV cannot bypass the drone's exclusive precise tracking",sameGeometry(farShape,redGeometry()));
+        check("a UAV scorestreak replaces the broad region with exact contacts",!sameGeometry(farShape,redGeometry()));
+        g.pvpm.ms.uavUntil[0]=0;
         g.pvpm.epoch=900;g.pvpAppliedLife=1;for(auto& participant:g.pvpm.pl)participant.life=1;
         const bool scanning=g.pvpDroneActivate(g.pvpLocalId(),1,1);g.pvpDroneUpdate(0);
         enemyPoint=radar.project({39,-4,20},true,10*ui);g.hud.verts.clear();g.drawMinimap();

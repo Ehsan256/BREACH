@@ -17,12 +17,12 @@ bool g_setDirty = false;
 static const char* ACT_NAMES[ACT_COUNT] = {
     "MOVE FORWARD", "MOVE BACKWARD", "MOVE LEFT", "MOVE RIGHT", "JUMP", "CROUCH", "SPRINT",
     "RELOAD", "THROW GRENADE", "KNIFE", "FIRE", "AIM",
-    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE", "SIGNATURE WEAPON", "THERMAL VISION", "PUSH TO TALK", "THROWING KNIFE", "RPG LAUNCHER", "SQUAD PING / HOLD AMMO", "COMPANION COMMAND WHEEL", "GROUND SLIDE"
+    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE", "SIGNATURE WEAPON", "THERMAL VISION", "PUSH TO TALK", "THROWING KNIFE", "RPG LAUNCHER", "SQUAD PING / HOLD AMMO", "COMPANION COMMAND WHEEL", "GROUND SLIDE", "FIELD UPGRADE", "SCORESTREAK"
 };
 static const char* ACT_CFG[ACT_COUNT] = {
     "key_forward", "key_back", "key_left", "key_right", "key_jump", "key_crouch", "key_sprint",
     "key_reload", "key_grenade", "key_knife", "key_fire", "key_aim",
-    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature", "key_thermal", "key_voice", "key_throw_knife", "key_rpg", "key_squad_ping", "key_coop_command", "key_slide"
+    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature", "key_thermal", "key_voice", "key_throw_knife", "key_rpg", "key_squad_ping", "key_coop_command", "key_slide", "key_field_upgrade", "key_streak"
 };
 
 void settingsSetVmPreset(int p) {
@@ -243,6 +243,8 @@ void settingsLoadFrom(const std::string& p) {
         }
         g_setDirty=true;
     }
+    for(int action:{ACT_FIELD_UPGRADE,ACT_STREAK})if(!bindingSeen[action])
+        for(int old=0;old<action;old++)if(g_set.key[old]==g_set.key[action]){g_set.key[action]=freeBinding(action);g_setDirty=true;break;}
     // a duplicated binding in a hand-edited file would make an action unreachable: fall back to all defaults
     bool dup = false;
     for (int a = 0; a < ACT_COUNT; a++)
