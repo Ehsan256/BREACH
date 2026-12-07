@@ -23,6 +23,10 @@ bool padInUse();                                     // the last input came from
 void padNoteKeyboardMouse();                         // window messages: keyboard / mouse took over
 unsigned short padPressedButtons();                  // XInput buttons newly pressed in the last padFrame
 void padRumble(float low, float high, float seconds);
+const char* padButtonName(unsigned short mask);       // "A", "LB", "D-PAD UP"...; "" for an unknown mask
+const char* padActionName(int action);               // button label for a keyboard action; "" when the pad has none
+// The crouch button slides out of a sprint (and ends the slide), as the slide key does; otherwise it crouches.
+int padCrouchAction(bool sliding, bool sprinting, bool crouched);
 class Game;
 void padFrame(Game& g, float dt);                    // once per frame before Game::update
 int runPadTests();

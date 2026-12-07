@@ -65,6 +65,8 @@ static const char* const PAD_MASK_NAMES[]={"A","B","X","Y","LB","RB","LEFT STICK
 static const int PAD_MASK_COUNT=9;
 static int padMaskIndex(unsigned short mask) { for(int i=0;i<PAD_MASK_COUNT;i++)if(PAD_MASKS[i]==mask)return i; return 0; }
 static bool s_padDirty=false;
+// TRAINING deploys the hidden tutorial map: the previous mode and battlefield come back on leaving.
+static int s_beforeTrainingMode=-1,s_beforeTrainingMap=0;
 void menuSaveSettings() {
     if(g_setDirty)settingsSave();
     if(s_padDirty){padConfigSave();s_padDirty=false;}
@@ -399,6 +401,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_CAMPAIGN,"CAMPAIGN / EXTRACTION","Blackwater Quarantine, solo or co-op",KIND_BUTTON);
             add(RID_SURVIVAL,"SURVIVAL","Enemy waves and field contracts",KIND_BUTTON);
             add(RID_ZOMBIE,"ZOMBIE","Infected, upgrades and boss rounds",KIND_BUTTON);
+            add(RID_TRAINING,"TRAINING","Guided course: movement, shooting and loadouts",KIND_BUTTON);
             if(runCheckpointAvailable())add(RID_CHECKPOINT_LOAD,"RESUME SAVED RUN","Restore the last saved wave intermission",KIND_BUTTON);
             add(RID_QUIT,"QUIT","Return to desktop",KIND_BUTTON);
             break;
@@ -706,6 +709,17 @@ void Game::menuActivate(int id) {
             menuGo(PG_PLAY); menuFocus(RID_DEPLOY); snd(SND_UI_CLICK, 0.6f);
             break;
         }
+        case RID_TRAINING: {
+            const MapDef* course = mapDefByKey("tutorial");
+            if (!course) break;
+            netChoice = 0; net.leave(); netAutoDeploy = false;
+            s_beforeTrainingMode = (int)gameMode; s_beforeTrainingMap = (int)mapIndex;
+            gameMode = MODE_PRACTICE; mapIndex = (MapId)course->id;
+            menuSaveSettings();
+            snd(SND_UI_CLICK, 0.6f);
+            deploy();
+            break;
+        }
         case RID_PLAY:
             netChoice = 0; net.leave(); netAutoDeploy = false;
             mu.modeReturn=PG_PLAY;
@@ -783,6 +797,7 @@ void Game::menuActivate(int id) {
             pvpStop();
             msScopeReset();
             net.leave();
+            if (s_beforeTrainingMode >= 0) { gameMode = (GameMode)s_beforeTrainingMode; mapIndex = (MapId)s_beforeTrainingMap; s_beforeTrainingMode = -1; buildLevel(); }
             resetGame();
             state = ST_MENU;
             netChoice = 0;

@@ -3,6 +3,8 @@
 #include <cstdio>
 void logLine(const char* fmt, ...);
 #include "pad.h"
+#include "settings.h"
+#include "tutorial.h"
 int padMenuKey(unsigned short button,bool dead,int gadgetKey);
 static int p_, f_;
 static void rep(const char* n, bool ok) { if (ok) p_++; else f_++; logLine("[padtest] %s  %s", ok ? "PASS" : "FAIL", n); }
@@ -25,6 +27,15 @@ int runPadTests() {
     rep("death screen Y uses the player's gadget binding",padMenuKey(0x8000,true,'U')=='U');
     rep("B and Start retain cancel without requesting respawn",padMenuKey(0x2000,true,'Y')==0x1b&&padMenuKey(0x0010,true,'Y')==0x1b);
     rep("ordinary menus do not steal X or Y",padMenuKey(0x4000,false,'Y')==0&&padMenuKey(0x8000,false,'Y')==0);
+    rep("crouch button slides out of a sprint and ends a slide", padCrouchAction(false, true, false) == ACT_SLIDE && padCrouchAction(true, false, true) == ACT_SLIDE);
+    rep("crouch button crouches when not sprinting", padCrouchAction(false, false, false) == ACT_CROUCH && padCrouchAction(false, true, true) == ACT_CROUCH);
+    bool prompts = true;
+    for (int i = 0; i < TS_COUNT; i++) {
+        const std::string s = tutorialFill(Tutorial::hint(i), true);
+        prompts &= s.find('{') == std::string::npos && s.find("MOUSE") == std::string::npos && s.find("SCROLL") == std::string::npos && s.find("PRESS  ") == std::string::npos;
+    }
+    rep("tutorial prompts name controller buttons while a pad is in use", prompts);
+    rep("tutorial slide prompt follows the crouch button", tutorialFill("{SLIDE}", true) == padButtonName(g_pad.bCrouch) && tutorialFill("{FIRE}", true) == "RT");
     padConfigLoad(); rep("config values sane", g_pad.stickDead >= 0 && g_pad.stickDead <= 0.5f && g_pad.curve >= 1);
     return f_;
 }

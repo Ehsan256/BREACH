@@ -24,6 +24,37 @@ int padMenuKey(unsigned short button,bool dead,int gadgetKey) {
     return 0;
 }
 
+int padCrouchAction(bool sliding, bool sprinting, bool crouched) {
+    return sliding || (sprinting && !crouched) ? ACT_SLIDE : ACT_CROUCH;
+}
+const char* padButtonName(unsigned short mask) {
+    static const struct { unsigned short mask; const char* name; } names[] = {
+        {0x1000, "A"}, {0x2000, "B"}, {0x4000, "X"}, {0x8000, "Y"}, {0x0100, "LB"}, {0x0200, "RB"}, {0x0040, "L3"}, {0x0080, "R3"},
+        {0x0020, "BACK"}, {0x0010, "START"}, {0x0001, "D-PAD UP"}, {0x0002, "D-PAD DOWN"}, {0x0004, "D-PAD LEFT"}, {0x0008, "D-PAD RIGHT"} };
+    for (const auto& n : names) if (mask == n.mask) return n.name;
+    return "";
+}
+const char* padActionName(int action) {
+    unsigned short mask = 0;
+    switch (action) {
+        case ACT_FORWARD: case ACT_BACK: case ACT_LEFT: case ACT_RIGHT: return "LEFT STICK";
+        case ACT_FIRE: return "RT";
+        case ACT_AIM: return "LT";
+        case ACT_JUMP: mask = g_pad.bJump; break;
+        case ACT_CROUCH: case ACT_SLIDE: mask = g_pad.bCrouch; break;
+        case ACT_RELOAD: mask = g_pad.bReload; break;
+        case ACT_GRENADE: mask = g_pad.bGrenade; break;
+        case ACT_KNIFE: mask = g_pad.bMelee; break;
+        case ACT_SPRINT: mask = g_pad.bSprint; break;
+        case ACT_GRENADE_TYPE: mask = 0x0100; break;     // the fixed bindings below in padFrame
+        case ACT_FIELD_UPGRADE: mask = 0x0020; break;
+        case ACT_STREAK: mask = 0x0001; break;
+        case ACT_WEAPON_MENU: mask = 0x0002; break;
+        case ACT_THROWKNIFE: mask = 0x0008; break;
+    }
+    return padButtonName(mask);
+}
+
 namespace {
 struct XState { DWORD packet; WORD buttons; BYTE lt, rt; SHORT lx, ly, rx, ry; };
 struct XVib { WORD l, r; };
@@ -35,6 +66,7 @@ unsigned short freshButtons = 0;
 DWORD nextProbe = 0;
 float rumbleT = 0;
 WORD prevBtn = 0; bool prevFire = false, prevAds = false;
+int crouchSent = ACT_CROUCH;   // which action the held crouch button pressed, so the release matches
 bool mvDown[4] = {false, false, false, false};
 bool navDown[4] = {false, false, false, false};
 float navRep[4] = {0, 0, 0, 0};
@@ -147,7 +179,12 @@ void padFrame(Game& g, float dt) {
         if (ads != prevAds) g.inputKey(g_set.key[ACT_AIM], ads, false);
         prevFire = fire; prevAds = ads;
         struct Map { unsigned short m; int act; };
-        Map maps[] = { {g_pad.bJump, ACT_JUMP}, {g_pad.bCrouch, ACT_CROUCH}, {g_pad.bReload, ACT_RELOAD}, {g_pad.bGrenade, ACT_GRENADE},
+        if (g_pad.bCrouch && (ch & g_pad.bCrouch)) {
+            const bool down = (b & g_pad.bCrouch) != 0;
+            if (down) crouchSent = g_set.key[ACT_SLIDE] && !g.huntOn() ? padCrouchAction(g.player.slideT > 0, g.player.sprinting, g.player.crouched) : ACT_CROUCH;
+            g.inputKey(g_set.key[crouchSent], down, false);
+        }
+        Map maps[] = { {g_pad.bJump, ACT_JUMP}, {g_pad.bReload, ACT_RELOAD}, {g_pad.bGrenade, ACT_GRENADE},
                        {g_pad.bMelee, ACT_KNIFE}, {g_pad.bSprint, ACT_SPRINT},
                        {0x0008, ACT_THROWKNIFE},        // d-pad right: hold to aim a throwing knife, release to throw
                        {0x0100, ACT_GRENADE_TYPE}, {0x0020, ACT_FIELD_UPGRADE}, {0x0001, ACT_STREAK} };   // LB tactical, BACK field upgrade, d-pad up streak
