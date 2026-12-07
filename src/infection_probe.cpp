@@ -48,6 +48,33 @@ void infectionNativeProbe(Game& g,float){
         logLine("[infection-render] map=%s lane=%d form=%s draw-distance=%.0f transport=fixture",mapDef(map).key,found,value,g.infectionDrawDistance());
     }
     if(!g.infectionOn())return;
+    if(view.substr(0,5)=="city-"){
+        auto* local=g.pvpm.find(g.pvpLocalId());local->team=INFECTION_SURVIVOR;g.net.applyPvpTeam(local->id,local->team);
+        g.flashOn=false;g.curWeapon=W_M4;g.weapons[W_M4].mag=30;
+        if(view=="city-window"){
+            static int stage=0;
+            // Keep a living human in this infected-camera fixture. Otherwise
+            // changing the only survivor's team immediately ends the round.
+            auto* passenger=g.pvpm.find(2);passenger->team=INFECTION_SURVIVOR;g.net.applyPvpTeam(2,INFECTION_SURVIVOR);
+            local->team=INFECTION_INFECTED;local->infection.kind=local->infection.selected=INFECTION_RUNNER;g.net.applyPvpTeam(local->id,local->team);
+            if(!stage){g.player.pos=nightCityLiftOrigin(0);g.player.vel={};g.player.yaw=0;g.player.pitch=.05f;g.freecam=false;stage=1;}
+            if(stage==1&&g.nightCity.epoch==g.pvpm.epoch){g.nightCityRequest(local->id,g.pvpm.epoch,local->life,1,0,3);stage=2;}
+            const float h=nightCityLiftHeight(g.nightCity.lifts[0],g.nightCity.clock);
+            if(stage==2&&g.nightCity.lifts[0].phase==NC_MOVING&&h>2){g.player.pos=nightCityLiftOrigin(0)+Vec3(0,h,2.35f);g.player.vel={};g.player.onGround=false;g.keys[g_set.key[ACT_FORWARD]]=g.keys[g_set.key[ACT_JUMP]]=true;stage=3;}
+            if(stage==3&&g.nightCity.vaultTime>=.44f){g.clearGameplayInput();logLine("[night-city-render] boarded moving window feet %.3f car %.3f",g.player.pos.y,h);stage=4;}
+            if(stage>=4){g.freecam=true;g.freecamPos=nightCityLiftOrigin(0)+Vec3(0,h+1.7f,6.5f);g.freecamYaw=0;g.freecamPitch=.04f;}
+        }else if(view=="city-lift"){
+            static int stage=0;
+            if(!stage){g.player.pos=nightCityLiftOrigin(0);g.player.vel={};g.player.yaw=0;g.player.pitch=.12f;g.freecam=false;stage=1;}
+            if(stage==1&&g.nightCity.epoch==g.pvpm.epoch){g.nightCityRequest(local->id,g.pvpm.epoch,local->life,1,0,3);stage=2;}
+            if(stage==2&&g.nightCity.lifts[0].floor==3&&g.nightCity.lifts[0].phase==NC_OPEN){logLine("[night-city-render] roof arrival feet %.3f",g.player.pos.y);stage=3;}
+        }else if(view=="city-room"||view=="city-room-off"){
+            g.freecam=false;g.player.pos={-18,4,8};g.player.yaw=0;g.player.pitch=.05f;g.player.vel={};
+        }else{
+            g.freecam=true;g.freecamPos=view=="city-overview"?Vec3(0,22,32):Vec3(0,2,26);g.freecamYaw=0;g.freecamPitch=view=="city-overview"?-.33f:.16f;g.player.pos=g.freecamPos;
+        }
+        return;
+    }
     if(view=="stalker-gameplay"){
         // A rendered input-driven route, separate from the posed model views.
         // No per-frame position/phase overrides: normal movement, cooldowns,

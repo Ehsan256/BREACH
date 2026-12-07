@@ -73,6 +73,8 @@ void Game::buildCollisionGrid() {
     int nb = (int)colliders.size(), nr = (int)ramps.size();
     int total = nb + nr;
     g.nBoxes = nb;
+    if(nightCity.map==mapIndex&&nightCity.firstCollider>=0)
+        for(int i=0;i<NC_LIFTS*NC_PARTS&&nightCity.firstCollider+i<nb;++i)g.dynamic.push_back(nightCity.firstCollider+i);
     if (total == 0) return;
 
     float minX = 1e30f, minZ = 1e30f, maxX = -1e30f, maxZ = -1e30f;
@@ -137,6 +139,9 @@ static int gatherItems(const CollisionGrid& g, float x0, float x1, float z0, flo
     int iz1 = clampInt((int)std::floor((z1 - g.minZ) * g.inv), 0, g.nz - 1);
     if (++g.stamp == 0) { std::fill(g.mark.begin(), g.mark.end(), 0u); g.stamp = 1; }
     int n = 0;
+    for(int id:g.dynamic)if(id>=0&&id<(int)g.mark.size()){
+        g.mark[id]=g.stamp;if(n<cap)out[n++]=id;
+    }
     for (int iz = iz0; iz <= iz1; iz++)
         for (int ix = ix0; ix <= ix1; ix++) {
             size_t ci = (size_t)iz * g.nx + ix;
@@ -314,6 +319,8 @@ bool Game::rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit,
         }
     };
 
+    for(int id:g.dynamic)if(id>=0&&id<nb)testItem(id);
+
     if (g.valid && best > 0.0f) {
         float t0 = 0.0f, t1 = best;
         bool ok = true;
@@ -398,6 +405,10 @@ bool Game::rayWorld(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec
 bool Game::rayBallistic(const Vec3& ro,const Vec3& rd,float maxT,float& tHit,Vec3& normal) const {
     if(!ballisticWorld.ready())return rayWorld(ro,rd,maxT,tHit,normal);
     float nearest=maxT;bool hit=ballisticWorld.ray(ro,rd,maxT,nearest,normal);
+    for(int index:colGrid.dynamic)if(index>=0&&index<(int)colliders.size()){
+        const auto& box=colliders[index];float enter,leave;
+        if(!(box.flags&CF_NO_BULLET)&&rayAABB(ro,rd,box,enter,leave)&&enter>.001f&&enter<nearest){nearest=enter;normal=enteringNormal(box,ro,rd,enter);hit=true;}
+    }
     if (infectionOn()) for (int index : infectionDoorColliders) {
         if (index<0 || index>=(int)colliders.size()) continue;
         const auto& door=colliders[index];

@@ -57,3 +57,8 @@ Sources (all verified as "License(s): CC0" on the OpenGameArt page when download
 
 Not sampled (still synthesized in code): hits, UI, pickups, jump/land, voices, wave stingers, whiz, heartbeat, shells, tinnitus, music, wood/ground/asphalt footsteps, sand/ground impacts.
 Everything above was verified only by waveform statistics (peak, decay, spectral centroid, duration), not by ear.
+
+Night City lift motor, sliding doors and arrival chime (night_lift_*_0.wav):
+Original procedural audio made for BREACH; no external recordings or samples.
+Rebuild with tools/make-night-city-audio.py. These cues retain their authored
+dynamics rather than using firearm loudness normalization.

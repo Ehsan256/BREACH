@@ -78,6 +78,7 @@ void pvpRegisterRules(int mapIndex, const PvpRules& r) {
     // Cookie Land is the campaign realm offered for Evolution and Infection. Do
     // not synthesize bomb sites, team objectives or Christmas stage rules.
     if(mapIndex==cookieLandMapId())c.modeMask&=(1u<<PVP_EVOLUTION)|(1u<<PVP_INFECTION);
+    if(r.modeMask==(1u<<PVP_INFECTION))c.modeMask=r.modeMask;
     rulesTable()[mapIndex] = c;
 }
 void pvpClearRules(int mapIndex) { rulesTable().erase(mapIndex); }
@@ -91,7 +92,7 @@ static float dist2d(const Vec3& a, const Vec3& b) { float dx = a.x - b.x, dz = a
 bool pvpValidateRules(const PvpRules& r, std::string& err, const std::function<float(const Vec3&, const Vec3&)>& pathTime) {
     auto T = [&](const Vec3& a, const Vec3& b) { return pathTime ? pathTime(a, b) : dist2d(a, b) / 5.0f; };
     char b[160];
-    if (!(r.modeMask & (3u | (1u << PVP_EVOLUTION))) && !r.riotAuthored && !r.knockoutAuthored && !r.christmasAuthored) { err = "no TDM / FFA / Evolution support"; return false; }
+    if (!(r.modeMask & (3u | (1u << PVP_EVOLUTION) | (1u << PVP_INFECTION))) && !r.riotAuthored && !r.knockoutAuthored && !r.christmasAuthored) { err = "no supported combat mode"; return false; }
     if (!r.riotAuthored && (r.team[0].size() < 4 || r.team[1].size() < 4)) { err = "fewer than 4 spawn candidates for a team"; return false; }
     if (r.ffa.size() < 8) { err = "fewer than 8 FFA spawn candidates"; return false; }
     if (r.fallback.empty()) { err = "no fallback spawn list"; return false; }
@@ -666,6 +667,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     ++p->life; ++p->vitalSeq; p->health=100; p->armor=0; p->lastDamage=99;
     if (mode == PVP_INFECTION) {
         p->infection.kind = p->infection.selected;
+        if(p->infection.kind==INFECTION_SCREAMER&&infectionScreamerLocked())p->infection.kind=INFECTION_RUNNER;
         p->infection.nextSpit = 0;
         p->infection.spitAt = -10;
         p->infection.spitRequest=0;p->infection.spitResult=IP_READY;p->infection.spitHitSerial=0;
@@ -1451,6 +1453,7 @@ void Game::pvpUpdate(float dt) {
     if(state==ST_DEAD&&pvpLocalMayRespawn())respawnPlayer();
     if (infectionOn()) { if(!authority)infectionClassUpdate(dt); infectionPresentation(); infectionVoiceUpdate(); }
     if(!authority)for(auto& ln:net.evPvp) {
+        if(ln.rfind("NC ",0)==0){int e=0;if(sscanf(ln.c_str(),"NC %d",&e)==1&&e>pvpm.epoch){if(pendingEpoch.size()<96)pendingEpoch.push_back(ln);}else nightCityRead(ln);continue;}
         if(ln.rfind("IX ",0)==0){
             if(!infectionOn())continue;
             int epoch=0;
@@ -1495,6 +1498,7 @@ void Game::pvpUpdate(float dt) {
     evoDogsUpdate(dt);evoDecoyUpdate(dt);evolutionChaosUpdate(dt);rocketRiotEventsUpdate(dt);knockoutUpdate(dt);evoReplayUpdate(dt);evoRivalryUpdate(dt);
     pvpTeamworkUpdate(dt);
     pvpPostUpdate(dt);
+    nightCityUpdate(dt);
     net.evPvp=std::move(pendingEpoch);
     pvpEvolutionSyncLoadout();
     worldWarLoadout();

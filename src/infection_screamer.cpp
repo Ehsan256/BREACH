@@ -12,6 +12,7 @@ void Game::infectionBroadcastState() {
 }
 
 bool Game::infectionScream(int id,int epoch,int life) {
+    if(pvpm.infectionScreamerLocked())return false;
     if(!net.isHost() || !infectionOn() || pvpm.over || epoch!=pvpm.epoch ||
         pvpm.infection.phase!=INFECTION_ACTIVE)return false;
     auto* p=pvpm.find(id);
@@ -27,6 +28,7 @@ bool Game::infectionScream(int id,int epoch,int life) {
 }
 
 float Game::infectionScreamRemaining() const {
+    if(pvpm.infectionScreamerLocked())return 0;
     if(!infectionOn() || pvpm.over || pvpm.infection.phase!=INFECTION_ACTIVE)return 0;
     float until=0;
     for(const auto& p:pvpm.pl)if(p.infection.screamSerial>0)
@@ -47,7 +49,7 @@ bool Game::infectionTakeScreamCue(const PvpPlayer& p) {
         p.infection.screamSerial<=infectionHeardScreams[p.id])return false;
     infectionHeardScreams[p.id]=p.infection.screamSerial;
     const float age=pvpm.t-p.infection.screamAt;
-    return age>=-.11f && age<INFECTION_SCREAM_SECONDS;
+    return !pvpm.infectionScreamerLocked()&&age>=-.11f && age<INFECTION_SCREAM_SECONDS;
 }
 
 void Game::infectionScreamHud() {

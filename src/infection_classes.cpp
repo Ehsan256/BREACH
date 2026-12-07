@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 float Game::infectionDrawDistance() const {
+    if(nightCityOn())return 90.f;
     return demo&&std::getenv("MW4_INFECTION_FULL_DRAW")?400.f:(infectionNightVisionActive()?64.f:infectionCullDistance(infectionInfected(pvpLocalId())));
 }
 
@@ -19,7 +20,8 @@ bool Game::infectionEndlessStamina() const {
 bool Game::infectionChooseClass(int id,int epoch,int life,int kind){
     if(!net.isHost()||!infectionOn()||pvpm.over||epoch!=pvpm.epoch||kind<0||kind>=INFECTION_CLASS_COUNT)return false;
     auto* p=pvpm.find(id);if(!p||!p->connected||p->life!=life)return false;
-    if(p->infection.selected==kind)return true;
+    if(kind==INFECTION_SCREAMER&&pvpm.infectionScreamerLocked())return false;
+    if(p->infection.selected==kind&&(!p->alive||p->team!=INFECTION_INFECTED||p->infection.kind==kind))return true;
     p->infection.selected=kind;pvpSyncT=0;
     // The host retires this life; spawnNow applies the new form and grants a
     // fresh life stamp. No kill, score, ticket or death statistic is generated.
@@ -36,6 +38,23 @@ bool Game::infectionChooseClass(int id,int epoch,int life,int kind){
 }
 void Game::infectionClassUpdate(float dt){
     if(!infectionOn())return;
+    const bool locked=pvpm.infectionScreamerLocked();
+    if(locked!=infectionScreamerWasLocked){
+        infectionScreamerWasLocked=locked;
+        addFeed(locked?"SCREAMER LOCKED / INFECTED OUTNUMBER HUMANS":"SCREAMER AVAILABLE / TEAMS BALANCED",{.85f,.58f,.7f});
+    }
+    if(net.isHost()&&locked){
+        bool changed=false;
+        for(auto& p:pvpm.pl)if(p.present&&p.connected&&p.team==INFECTION_INFECTED){
+            if(p.infection.screamSerial&&p.infection.screamAt+INFECTION_SCREAM_SECONDS>pvpm.t){p.infection.screamAt=std::max(0.f,pvpm.t-INFECTION_SCREAM_SECONDS-.1f);changed=true;}
+            if(p.infection.kind!=INFECTION_SCREAMER)continue;
+            p.infection.kind=INFECTION_RUNNER;p.health=std::min(p.health,pvpm.infectionHealth(p.id));
+            // Preserve the life, score, respawn budget and requested form. No
+            // free heal or redeploy; the preference can be used after unlock.
+            if(p.alive)pvpSyncVitals(p.id);changed=true;
+        }
+        if(changed)infectionBroadcastState();
+    }
     if(infectionClassEpoch!=pvpm.epoch){infectionClassEpoch=pvpm.epoch;infectionClassRetry=0;}
     const auto* local=pvpm.find(pvpLocalId());
     if(local&&local->life>0&&gameTime>=infectionClassRetry){

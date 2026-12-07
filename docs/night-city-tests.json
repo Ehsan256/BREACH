@@ -1,0 +1,206 @@
+{
+  "SourceCommit": "e35f841cfe4e839846b26e1bbe3e80506b3e05c4",
+  "Build": "build_melee_review/Breach.exe",
+  "EngineSHA256": "F7757A08A677760E88CF0B105508210AC34194F0CA2460752DAB08CDB8F848F0",
+  "Protocol": 87,
+  "PassedChecks": 908,
+  "FailedChecks": 0,
+  "Suites": [
+    {
+      "Suite": "night-city-test",
+      "Arguments": "--night-city-test --mute ",
+      "StartedUtc": "2026-12-07T13:16:48.0600219Z",
+      "ElapsedSeconds": 81.37,
+      "ExitCode": 0,
+      "Pass": 98,
+      "Fail": 0,
+      "EngineSHA256": "F7757A08A677760E88CF0B105508210AC34194F0CA2460752DAB08CDB8F848F0",
+      "Log": "headless-night-city-polish-delivery-night-city-test.log",
+      "FinalBuild": true
+    },
+    {
+      "Suite": "infection-test",
+      "Arguments": "--infection-test --mute ",
+      "StartedUtc": "2026-12-07T13:18:09.4391018Z",
+      "ElapsedSeconds": 2.09,
+      "ExitCode": 0,
+      "Pass": 176,
+      "Fail": 0,
+      "EngineSHA256": "F7757A08A677760E88CF0B105508210AC34194F0CA2460752DAB08CDB8F848F0",
+      "Log": "headless-night-city-polish-delivery-infection-test.log",
+      "FinalBuild": true
+    },
+    {
+      "Suite": "infection-screamer-test",
+      "Arguments": "--infection-screamer-test --mute ",
+      "StartedUtc": "2026-12-07T13:10:20.3651035Z",
+      "ElapsedSeconds": 1.23,
+      "ExitCode": 0,
+      "Pass": 35,
+      "Fail": 0,
+      "EngineSHA256": "1C07A06A1C9FA6B09BF2A63BBE5662C76255B5AA409CE47A6CB26E85C06175C0",
+      "Log": "headless-night-city-polish-final-infection-screamer-test.log",
+      "FinalBuild": false
+    },
+    {
+      "Suite": "infection-expansion-test",
+      "Arguments": "--infection-expansion-test --mute ",
+      "StartedUtc": "2026-12-07T13:10:21.5952827Z",
+      "ElapsedSeconds": 3.22,
+      "ExitCode": 0,
+      "Pass": 41,
+      "Fail": 0,
+      "EngineSHA256": "1C07A06A1C9FA6B09BF2A63BBE5662C76255B5AA409CE47A6CB26E85C06175C0",
+      "Log": "headless-night-city-polish-final-infection-expansion-test.log",
+      "FinalBuild": false
+    },
+    {
+      "Suite": "infection-stalker-test",
+      "Arguments": "--infection-stalker-test --mute ",
+      "StartedUtc": "2026-12-07T13:10:24.8227292Z",
+      "ElapsedSeconds": 46.44,
+      "ExitCode": 0,
+      "Pass": 118,
+      "Fail": 0,
+      "EngineSHA256": "1C07A06A1C9FA6B09BF2A63BBE5662C76255B5AA409CE47A6CB26E85C06175C0",
+      "Log": "headless-night-city-polish-final-infection-stalker-test.log",
+      "FinalBuild": false
+    },
+    {
+      "Suite": "infection-loadout-test",
+      "Arguments": "--infection-loadout-test --mute ",
+      "StartedUtc": "2026-12-07T13:11:11.2683851Z",
+      "ElapsedSeconds": 0.31,
+      "ExitCode": 0,
+      "Pass": 31,
+      "Fail": 0,
+      "EngineSHA256": "1C07A06A1C9FA6B09BF2A63BBE5662C76255B5AA409CE47A6CB26E85C06175C0",
+      "Log": "headless-night-city-polish-final-infection-loadout-test.log",
+      "FinalBuild": false
+    },
+    {
+      "Suite": "pvp-nettest",
+      "Arguments": "--pvp-nettest --mute ",
+      "StartedUtc": "2026-12-07T13:11:11.5870086Z",
+      "ElapsedSeconds": 81.46,
+      "ExitCode": 0,
+      "Pass": 172,
+      "Fail": 0,
+      "EngineSHA256": "1C07A06A1C9FA6B09BF2A63BBE5662C76255B5AA409CE47A6CB26E85C06175C0",
+      "Log": "headless-night-city-polish-final-pvp-nettest.log",
+      "FinalBuild": false
+    },
+    {
+      "Suite": "movetest",
+      "Arguments": "--movetest --mute ",
+      "StartedUtc": "2026-12-07T13:12:33.0505637Z",
+      "ElapsedSeconds": 0.53,
+      "ExitCode": 0,
+      "Pass": 59,
+      "Fail": 0,
+      "EngineSHA256": "1C07A06A1C9FA6B09BF2A63BBE5662C76255B5AA409CE47A6CB26E85C06175C0",
+      "Log": "headless-night-city-polish-final-movetest.log",
+      "FinalBuild": false
+    },
+    {
+      "Suite": "melee-regression-test",
+      "Arguments": "--melee-regression-test --mute ",
+      "StartedUtc": "2026-12-07T13:12:33.5786584Z",
+      "ElapsedSeconds": 44.97,
+      "ExitCode": 0,
+      "Pass": 29,
+      "Fail": 0,
+      "EngineSHA256": "1C07A06A1C9FA6B09BF2A63BBE5662C76255B5AA409CE47A6CB26E85C06175C0",
+      "Log": "headless-night-city-polish-final-melee-regression-test.log",
+      "FinalBuild": false
+    },
+    {
+      "Suite": "ballistic-cover-test",
+      "Arguments": "--ballistic-cover-test --mute ",
+      "StartedUtc": "2026-12-07T13:13:18.5530670Z",
+      "ElapsedSeconds": 11.33,
+      "ExitCode": 0,
+      "Pass": 149,
+      "Fail": 0,
+      "EngineSHA256": "1C07A06A1C9FA6B09BF2A63BBE5662C76255B5AA409CE47A6CB26E85C06175C0",
+      "Log": "headless-night-city-polish-final-ballistic-cover-test.log",
+      "FinalBuild": false
+    }
+  ],
+  "Captures": [
+    {
+      "Map": 34,
+      "View": "city-street",
+      "Exit": 0,
+      "Arguments": "--demo --static --noai --map 34 --mode 2 --quality 1 --scale 1 --noscale --frames 120 --shot infection-34-city-street.bmp --mute",
+      "Environment": "MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_INFECTION_FORMS=city-street",
+      "EngineSHA256": "F7757A08A677760E88CF0B105508210AC34194F0CA2460752DAB08CDB8F848F0"
+    },
+    {
+      "Map": 34,
+      "View": "city-room",
+      "Exit": 0,
+      "Arguments": "--demo --static --noai --map 34 --mode 2 --quality 1 --scale 1 --noscale --frames 120 --shot infection-34-city-room.bmp --mute",
+      "Environment": "MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_INFECTION_FORMS=city-room",
+      "EngineSHA256": "F7757A08A677760E88CF0B105508210AC34194F0CA2460752DAB08CDB8F848F0"
+    },
+    {
+      "Map": 34,
+      "View": "city-room-off",
+      "Exit": 0,
+      "Arguments": "--demo --static --noai --map 34 --mode 2 --quality 1 --scale 1 --noscale --frames 600 --shot infection-34-city-room-off.bmp --mute",
+      "Environment": "MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_INFECTION_FORMS=city-room-off",
+      "EngineSHA256": "F7757A08A677760E88CF0B105508210AC34194F0CA2460752DAB08CDB8F848F0"
+    },
+    {
+      "Map": 34,
+      "View": "city-window",
+      "Exit": 0,
+      "Arguments": "--demo --static --noai --map 34 --mode 2 --quality 1 --scale 1 --noscale --frames 600 --shot infection-34-city-window.bmp --mute",
+      "Environment": "MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_INFECTION_FORMS=city-window",
+      "EngineSHA256": "F7757A08A677760E88CF0B105508210AC34194F0CA2460752DAB08CDB8F848F0"
+    }
+  ],
+  "Benchmark": {
+    "Arguments": "--bench 34 --mode 2 --quality 1 --scale 1.00 --noscale --noai --static --mute --noai",
+    "Environment": "MW4_RES=1280x720;MW4_PERF=1;MW4_NOVSYNC=1;MW4_INFECTION_FORMS=survivor",
+    "Renderer": [
+      "GL_VERSION: 3.3.0 - Build 31.0.101.2140",
+      "GL_RENDERER: Intel(R) UHD Graphics 630"
+    ],
+    "Results": [
+      {
+        "Map": 34,
+        "Name": "NIGHT CITY",
+        "Quality": 1,
+        "Width": 1280,
+        "Height": 720,
+        "Draws": 158,
+        "TrianglesK": 381,
+        "Scale": 1.0,
+        "AverageMs": 26.19,
+        "FPS": 38.0,
+        "P95Ms": 35.16,
+        "P99Ms": 40.13,
+        "WorstMs": 44.75,
+        "GpuMs": 20.16,
+        "ShadowMs": 0.0,
+        "WorldMs": 12.57,
+        "EnemyMs": 0.49,
+        "SkyMs": 0.08,
+        "FxMs": 0.0,
+        "ViewmodelMs": 1.46,
+        "PostMs": 4.17
+      }
+    ]
+  },
+  "Limits": [
+    "Networking tests use independent Game instances and real localhost UDP on one PC, not separate LAN PCs.",
+    "FinalBuild flags distinguish final executable checks from the preceding build. The only intervening source change kept one human alive in the opt-in rendered lift-window fixture; gameplay code was unchanged.",
+    "Point lights use camera-to-source occlusion, not per-pixel point-light shadows.",
+    "Rendered benchmark is a scripted scene on the recorded machine, not a full LAN match frame-rate guarantee."
+  ],
+  "IterationNotes": [
+    "The first run passed 96 of 97 checks; lift convergence after packet loss/reconnection failed intermittently. Replaced queued reliable periodic lift/light snapshots with sequenced full UDP snapshots, and allowed live publication ticks in the recovery check. Final run passed all 98 Night City checks, including atomic rejection of invalid room timestamps."
+  ]
+}
