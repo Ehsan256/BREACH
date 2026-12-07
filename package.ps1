@@ -55,7 +55,7 @@ if (Test-Path $strip) {
 # Runtime artwork, materials and sound.
 $assetsOut = Join-Path $pkg "assets"
 New-Item -ItemType Directory -Force -Path $assetsOut | Out-Null
-foreach ($d in @("brand", "pbr", "sfx", "operators", "extraction")) {
+foreach ($d in @("brand", "pbr", "sfx", "operators", "extraction", "tuning")) {
     $src = Join-Path $root "assets\$d"
     if (Test-Path $src) { Copy-Item $src (Join-Path $assetsOut $d) -Recurse }
 }

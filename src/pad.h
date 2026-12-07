@@ -19,6 +19,9 @@ float padShapeTrigger(float v, float dead);          // 0..1 in, 0..1 out (resca
 void padConfigLoad();                                // breach_pad.cfg next to the exe (missing = defaults)
 void padConfigSave();
 bool padAvailable();                                 // a controller is connected
+bool padInUse();                                     // the last input came from the controller (menu glyphs)
+void padNoteKeyboardMouse();                         // window messages: keyboard / mouse took over
+unsigned short padPressedButtons();                  // XInput buttons newly pressed in the last padFrame
 void padRumble(float low, float high, float seconds);
 class Game;
 void padFrame(Game& g, float dt);                    // once per frame before Game::update

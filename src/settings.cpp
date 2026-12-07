@@ -17,12 +17,12 @@ bool g_setDirty = false;
 static const char* ACT_NAMES[ACT_COUNT] = {
     "MOVE FORWARD", "MOVE BACKWARD", "MOVE LEFT", "MOVE RIGHT", "JUMP", "CROUCH", "SPRINT",
     "RELOAD", "THROW GRENADE", "KNIFE", "FIRE", "AIM",
-    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE", "SIGNATURE WEAPON", "THERMAL VISION", "PUSH TO TALK", "THROWING KNIFE", "RPG LAUNCHER", "SQUAD PING / HOLD AMMO", "COMPANION COMMAND WHEEL", "GROUND SLIDE"
+    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE", "SIGNATURE WEAPON", "THERMAL VISION", "PUSH TO TALK", "THROWING KNIFE", "RPG LAUNCHER", "SQUAD PING / HOLD AMMO", "COMPANION COMMAND WHEEL", "GROUND SLIDE", "FIELD UPGRADE", "SCORESTREAK"
 };
 static const char* ACT_CFG[ACT_COUNT] = {
     "key_forward", "key_back", "key_left", "key_right", "key_jump", "key_crouch", "key_sprint",
     "key_reload", "key_grenade", "key_knife", "key_fire", "key_aim",
-    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature", "key_thermal", "key_voice", "key_throw_knife", "key_rpg", "key_squad_ping", "key_coop_command", "key_slide"
+    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature", "key_thermal", "key_voice", "key_throw_knife", "key_rpg", "key_squad_ping", "key_coop_command", "key_slide", "key_field_upgrade", "key_streak"
 };
 
 void settingsSetVmPreset(int p) {
@@ -129,6 +129,7 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "hud_scale")) g_set.hudScale = clampF(fv, 0.7f, 1.3f);
         else if (!strcmp(k, "hud_opacity")) g_set.hudOpacity = clampF(fv, 0.3f, 1.0f);
         else if (!strcmp(k, "colorblind")) g_set.colorblind = clampI(iv, 0, 3);
+        else if (!strcmp(k, "reduce_motion")) g_set.reduceMotion = iv != 0;
         else if (!strcmp(k, "render_scale")) g_set.renderScale = parseRenderScale(v);
         else if (!strcmp(k, "volume_master")) g_set.master = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "volume_sfx")) g_set.sfx = clampF(fv, 0.0f, 1.0f);
@@ -203,6 +204,8 @@ void settingsLoadFrom(const std::string& p) {
         }
         g_setDirty=true;
     }
+    for(int action:{ACT_FIELD_UPGRADE,ACT_STREAK})if(!bindingSeen[action])
+        for(int old=0;old<action;old++)if(g_set.key[old]==g_set.key[action]){g_set.key[action]=freeBinding(action);g_setDirty=true;break;}
     // a duplicated binding in a hand-edited file would make an action unreachable: fall back to all defaults
     bool dup = false;
     for (int a = 0; a < ACT_COUNT; a++)
@@ -231,6 +234,7 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "hud_scale=%.2f\r\n", g_set.hudScale);
     fprintf(f, "hud_opacity=%.2f\r\n", g_set.hudOpacity);
     fprintf(f, "colorblind=%d\r\n", g_set.colorblind);
+    fprintf(f, "reduce_motion=%d\r\n", g_set.reduceMotion ? 1 : 0);
     fprintf(f, "render_scale=%.2f\r\n", validRenderScale(g_set.renderScale));
     fprintf(f, "volume_master=%.3f\r\n", g_set.master);
     fprintf(f, "volume_sfx=%.3f\r\n", g_set.sfx);

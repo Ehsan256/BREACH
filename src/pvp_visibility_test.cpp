@@ -127,7 +127,8 @@ int runPvpVisibilityTests(Game&) {
         g.net.findById(2)->x=39;g.net.findById(2)->z=20;g.net.findById(2)->y=-4;g.net.findById(2)->yaw=2;g.hud.verts.clear();g.drawMinimap();
         check("actual distant motion inside a region does not move or reshape its patch",sameGeometry(farShape,redGeometry()));
         g.pvpm.ms.uavUntil[0]=100;g.hud.verts.clear();g.drawMinimap();
-        check("a legacy UAV cannot bypass the drone's exclusive precise tracking",sameGeometry(farShape,redGeometry()));
+        check("a UAV scorestreak replaces the broad region with exact contacts",!sameGeometry(farShape,redGeometry()));
+        g.pvpm.ms.uavUntil[0]=0;
         g.pvpm.epoch=900;g.pvpAppliedLife=1;for(auto& participant:g.pvpm.pl)participant.life=1;
         const bool scanning=g.pvpDroneActivate(g.pvpLocalId(),1,1);g.pvpDroneUpdate(0);
         enemyPoint=radar.project({39,-4,20},true,10*ui);g.hud.verts.clear();g.drawMinimap();

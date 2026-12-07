@@ -34,7 +34,7 @@ int runPvpHealthTests(Game&) {
         for(auto& p:g.pvpm.pl){p.life=1;p.health=100;p.armor=0;p.alive=true;p.pos={float(p.id*4),0,0};}
         g.state=ST_PLAY;g.gameMode=MODE_PRACTICE;g.player.health=100;g.player.armor=0;g.player.pos={};g.player.vel={};
         g.spawnShield=0;g.player.deathTimer=0;g.pvpAppliedLife=1;g.pvpApplyingVitals=false;g.pvpKillSeq=0;g.pvpDamageRequest=0;
-        g.pvpGrant=false;g.perk=PERK_NONE;g.gameTime=10;g.hudFxReset();
+        g.pvpGrant=false;g.liveLoadout.perks={};g.gameTime=10;g.hudFxReset();
     };
     const Vec3 source(4,0,0);
     reset();g.pvpm.find(1)->protectUntil=3;
@@ -63,7 +63,7 @@ int runPvpHealthTests(Game&) {
     check("delay boundary heals only the eligible half-frame",std::fabs(g.player.health-50.8f)<.002f);
     g.pvpm.find(1)->lastDamage=5;g.pvpTickVitals(.1f);
     check("ordinary PvP regeneration is sixteen health per second",std::fabs(g.player.health-52.4f)<.002f);
-    g.perk=PERK_REGEN;g.pvpTickVitals(.1f);
+    g.liveLoadout.perks={{0,PERK_REGEN,0}};g.pvpTickVitals(.1f);
     check("host regeneration perk applies its advertised double rate",std::fabs(g.player.health-55.6f)<.002f);
     g.pvpm.find(1)->health=g.player.health=99.5f;g.pvpTickVitals(.1f);
     check("regeneration clamps to the normal health cap",g.player.health==100);

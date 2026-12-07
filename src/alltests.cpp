@@ -74,7 +74,9 @@ extern int runInfectionGrappleFlowTests(Game&);
 extern int runInfectionFrameTests(Game&);
 extern int runMoveTests(Game&);
 int runLoadoutTests(Game&);
-static const int NSUITES = 82;
+extern int runUiKitTests();
+extern int runBodyTests(Game&);
+static const int NSUITES = 84;
 int Game::runAllTests() {
     struct Suite { const char* name; int rc; int pass, fail; };
     Suite s[NSUITES] = { {"coltest", 0, 0, 0}, {"reloadtest", 0, 0, 0}, {"zombietest", 0, 0, 0}, {"settingstest", 0, 0, 0}, {"stairtest", 0, 0, 0}, {"traveltest", 0, 0, 0}, {"pvptest", 0, 0, 0}, {"hudtest", 0, 0, 0}, {"upgradetest", 0, 0, 0}, {"lobbytest", 0, 0, 0}, {"padtest", 0, 0, 0}, {"tutorialtest", 0, 0, 0}, {"bottest", 0, 0, 0}, {"modetest", 0, 0, 0}, {"progtest", 0, 0, 0}, {"extractiontest", 0, 0, 0}, {"polishtest", 0, 0, 0}, {"experiencetest", 0, 0, 0}, {"ww2", 0, 0, 0}, {"airsupport", 0, 0, 0}, {"gunship", 0, 0, 0}, {"armory", 0, 0, 0}, {"menutest", 0, 0, 0}, {"antiair", 0, 0, 0} };
@@ -109,6 +111,8 @@ int Game::runAllTests() {
     s[79]={"infection-frame",0,0,0};
     s[80]={"movetest",0,0,0};
     s[81]={"loadout-test",0,0,0};
+    s[82]={"uitest",0,0,0};
+    s[83]={"bodytest",0,0,0};
     // --list-suites logs every suite name; --suites a,b,c runs only those (run-tests.ps1 starts one process per
     // suite in parallel). Pass/fail rules are unchanged; an unknown name is an error, never a silent skip.
     const char* cl = GetCommandLineA();
@@ -213,6 +217,8 @@ int Game::runAllTests() {
             case 79: s[i].rc=runInfectionFrameTests(*this);break;
             case 80: s[i].rc=runMoveTests(*this);break;
             case 81: s[i].rc=runLoadoutTests(*this);break;
+            case 82: s[i].rc=runUiKitTests();break;
+            case 83: s[i].rc=runBodyTests(*this);break;
             case 73: s[i].rc=runInfectionTeleporterTests(*this);break;
             case 62: s[i].rc=runGraphicsTests();break;
             case 39: s[i].rc=runPlayerRecoveryTests(*this);break;

@@ -1179,6 +1179,7 @@ void Game::pvpDrawHud() {
     }
     for (auto& t : small) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
     modesDrawHud();      // modes_glue.cpp: S&D / KC / HP strip, streaks, perk
+    if (!pvpm.active) supportDrawHud();
     if(!pvpm.over&&state!=ST_PAUSE)drawPvpElimination(hud,fontBig,fontSmall,HL,hfx.pvpKill);
     pvpDrawMedals();
 }

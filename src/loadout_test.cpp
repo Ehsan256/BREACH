@@ -33,7 +33,7 @@ int runLoadoutTests(Game&) {
             for (int s = first; s <= last; ++s) if (p.slot[s] != rule) return false;
             return true;
         };
-        auto full = [&](const LoadoutPolicy& p) { return all(p, loadout::EDITABLE, SLOT_PRIMARY, SLOT_STREAKS) && p.kit == KIT_PLAYER && p.gadgetPicker && !p.stockBuilds; };
+        auto full = [&](const LoadoutPolicy& p) { return all(p, loadout::EDITABLE, SLOT_PRIMARY, SLOT_STREAKS) && p.kit == KIT_PLAYER && p.splitEquipment && !p.stockBuilds; };
         bool open = full(policy(MODE_SURVIVAL, -1)) && full(policy(MODE_ZOMBIE, -1)) && full(policy(MODE_PRACTICE, -1)) && full(policy(MODE_DEATHMATCH, -1));
         for (int mode : {PVP_TDM, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_CASTEL, PVP_TRAIN}) open &= full(policy(MODE_PRACTICE, mode));
         check("solo and ordinary PvP modes allow a full create-a-class", open);
@@ -41,7 +41,7 @@ int runLoadoutTests(Game&) {
             policy(MODE_PRACTICE, -1).allWeaponsOption && !policy(MODE_SURVIVAL, -1).allWeaponsOption && !policy(MODE_PRACTICE, PVP_TDM).allWeaponsOption);
         const auto ex = policy(MODE_EXTRACTION, -1);
         check("Extraction fixes the weapons and keeps perks and scorestreaks", all(ex, loadout::FIXED, SLOT_PRIMARY, SLOT_MELEE) &&
-            all(ex, loadout::EDITABLE, SLOT_LETHAL, SLOT_STREAKS) && ex.kit == KIT_EXTRACTION && ex.net == ARMORY_NET_EXTRACTION && !ex.gadgetPicker);
+            all(ex, loadout::EDITABLE, SLOT_LETHAL, SLOT_STREAKS) && ex.kit == KIT_EXTRACTION && ex.net == ARMORY_NET_EXTRACTION && ex.splitEquipment);
         const auto ww2 = policy(MODE_PRACTICE, PVP_WW2);
         check("World War fixes faction weapons and keeps the rest", all(ww2, loadout::FIXED, SLOT_PRIMARY, SLOT_MELEE) &&
             all(ww2, loadout::EDITABLE, SLOT_LETHAL, SLOT_STREAKS) && ww2.kit == KIT_WORLD_WAR && ww2.stockBuilds && ww2.net == ARMORY_NET_WW2);
@@ -57,7 +57,7 @@ int runLoadoutTests(Game&) {
         bool locked = true;
         for (int i = 0; i < 6; ++i) {
             const auto p = policy(MODE_PRACTICE, assigned[i]);
-            locked &= !p.anyEditable() && p.kit == kits[i] && !p.gadgetPicker && p.reason[0] != 0;
+            locked &= !p.anyEditable() && p.kit == kits[i] && !p.splitEquipment && p.reason[0] != 0;
         }
         check("arcade modes assign the whole kit and say why", locked);
     }
@@ -109,7 +109,7 @@ int runLoadoutTests(Game&) {
     };
 
     deploy(MODE_SURVIVAL);
-    check("deploy issues the class and its held equipment", g.curWeapon == W_MP7 && g.lastWeapon == W_DEAGLE && g.grenadeType == GT_SMOKE &&
+    check("deploy issues the class and its held equipment", g.curWeapon == W_MP7 && g.lastWeapon == W_DEAGLE && g.grenadeType == GT_FRAG &&
         g.armoryMelee == 1 && g.liveLoadout.tactical == GT_SMOKE && g.prt.spawnApplied);
     check("only the class weapons are carried", g.loadoutCarryActive() && g.loadoutWeapons() == std::vector<int>({W_MP7, W_DEAGLE, W_KATANA}) &&
         g.weaponRows() == 3 && !g.loadoutCarries(W_M24) && !g.loadoutCarries(W_M4));
@@ -181,6 +181,46 @@ int runLoadoutTests(Game&) {
         g.pvpStop();
         deploy(MODE_SURVIVAL);
         check("leaving a mode-kit match restores the class", g.loadoutCarryActive() && g.curWeapon == W_MP7);
+    }
+
+    // ---------------------------------------------------------------- equipment, field upgrade, perks, scorestreaks
+    {
+        armory::Loadout l;
+        l.build[0].weapon = W_M4; l.build[1].weapon = W_MP7;
+        armory::setEquipment(l, GT_SMOKE); armory::setEquipment(l, GT_DSHK);
+        l.perks = {{PERK_FAST_SPRINT, PERK_HARDENED, PERK_GHOST}};
+        l.streaks = {{armory::SS_AIR_SUPPORT, armory::SS_GUNSHIP, armory::SS_UAV}};
+        inv.loadouts[0] = l; inv.active = 0;
+        deploy(MODE_SURVIVAL);
+        check("a second primary needs Overkill", g.lastWeapon == W_DEAGLE);
+        inv.loadouts[0].perks[0] = PERK_OVERKILL; deploy(MODE_SURVIVAL);
+        check("Overkill issues two primaries", g.curWeapon == W_M4 && g.lastWeapon == W_MP7);
+        check("the class carries lethal, tactical and field upgrade", g.gadgetSlots() == 3 && g.gadgetSlot(0) == GT_FRAG &&
+            g.gadgetSlot(1) == GT_SMOKE && g.gadgetSlot(2) == GT_DSHK && g.grenadeType == GT_FRAG);
+        check("the class perks drive the hooks", g.hasPerk(PERK_GHOST) && g.hasPerk(PERK_HARDENED) && !g.hasPerk(PERK_SILENT) && g.modesSprintMul() == 1.0f);
+        g.dshk.charges = 0; g.fieldUpgradeTick(30.f);
+        const float half = g.fieldCharge();
+        g.fieldUpgradeTick(61.f);
+        check("a spent field upgrade recharges over time to one charge", half > .2f && half < .5f && g.dshk.charges == 1 && g.fieldCharge() == 1.f);
+        check("co-op support is earned from kills", g.grenadeCount(GT_AIR) == 0 && g.streakReady().empty() && !g.airReserve(1, g.airLife(1)));
+        g.kills = 8;
+        check("eight kills earn one air strike", g.grenadeCount(GT_AIR) == 1 && g.airReserve(1, g.airLife(1)) && !g.airReserve(1, g.airLife(1)));
+
+        PvpMatch m; m.mode = PVP_TDM; m.addPlayer(1, 0, "A"); m.addPlayer(2, 1, "B");
+        const int picks[3] = {STK_CUAV, STK_AIR, STK_GUNSHIP};
+        m.ms.setLoadout(1, 1u << PERK_GHOST, picks);
+        for (int i = 0; i < 8; ++i) m.ms.onKill(m, 1, 2);
+        check("score awards the chosen streaks only", m.ms.hasStreak(1, STK_CUAV) && m.ms.hasStreak(1, STK_AIR) &&
+            !m.ms.hasStreak(1, STK_UAV) && !m.ms.hasStreak(1, STK_GUNSHIP));
+        check("aircraft are consumed only on authorization", !m.ms.useStreak(m, 1, STK_AIR, Vec3(), 0) && m.ms.consumeStreak(1, STK_AIR) && !m.ms.hasStreak(1, STK_AIR));
+        PvpMatch copy; copy.mode = PVP_TDM;
+        check("score and perks replicate", modeDecode(modeEncode(m).c_str(), copy) && copy.ms.find(1) &&
+            copy.ms.find(1)->score == m.ms.find(1)->score && perkIn(copy.ms.find(1)->perks, PERK_GHOST));
+        const int before = m.ms.find(1)->score;
+        m.ms.onKill(m, 1, 2, false); const bool unscored = m.ms.find(1)->score == before;
+        m.ms.onKill(m, 2, 1);
+        check("streak weapons add no score and death resets it", unscored && m.ms.find(1)->score == 0 && m.ms.hasStreak(1, STK_CUAV));
+        inv.active = 0;
     }
 
     // ---------------------------------------------------------------- profile migration
