@@ -728,6 +728,7 @@ class Game {
     friend int runRocketRiotEventTests(Game&);
     friend int runRocketRiotEventNetTests(Game&);
     friend int runRocketRiotMovementTests(Game&);
+    friend int runMoveTests(Game&);
     friend int runRocketRiotNetTests(Game&);
     friend int runRocketRiotArenaTests(Game&);
     friend int runKnockoutTests(Game&);

@@ -14,7 +14,7 @@ Native C++17 / OpenGL 3.3, Win32 + WGL, no engine dependency. `build.ps1` compil
 | Enemy types, boss, projectiles | `enemy_types.cpp/.h` |
 | Zombie mode | `zombie.cpp`, `zombie_ext.cpp` |
 | Levels | `game_level.cpp` (dispatch), `level_street/dock/desert/night/indoor.cpp`, `level_kit.*`, `level_props.cpp` |
-| Collision and movement | `collision.cpp/.h` |
+| Collision and movement | `collision.cpp/.h`, `locomotion.cpp/.h` (replicable `LocoState`, tuning from `assets/tuning/movement.json`, Ctrl+F5 reloads; `--movetest`) |
 | Rendering | `render.cpp/.h`, `game_render.cpp`, `game_shaders.h`, `tex_gen.cpp`, `gl_loader.*` |
 | Models | `models.cpp`, `models_prims.h`, `models_operators.h`, `models_weapons.cpp` |
 | First person weapon | `viewmodel.cpp` |

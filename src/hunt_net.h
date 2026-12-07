@@ -16,7 +16,7 @@ struct HuntAmmo {
 struct HuntShooter {
     std::array<HuntAmmo,WEAPON_COUNT> ammo;
     int life=0,selected=0,shotSeq=0,weaponSeq=0,ammoSeq=0,seenAmmo=0,rotateSeq=0;
-    float fireAt=0,equipUntil=0,lastMove=0,moveBudget=.15f,airSince=-1,airBase=0;
+    float fireAt=0,equipUntil=0,lastMove=0,moveBudget=.15f,airSince=-1,airBase=0,moveCarry=0;
     Vec3 accepted;
     bool positioned=false;
     int grenades[3]={0,0,0};

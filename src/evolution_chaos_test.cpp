@@ -49,7 +49,7 @@ int runEvolutionChaosTests(Game&){
     auto place=[&](){g.clearGameplayInput();g.state=ST_PLAY;g.player.pos=floor;g.player.vel={};g.player.onGround=true;g.player.rootT=0;g.player.mantleT=0;g.player.health=100;g.pvpm.find(id)->health=100;g.pvpm.find(id)->pos=floor;g.pvpm.find(id)->alive=true;};
     auto jump=[&](){place();float top=floor.y;g.keys[g_set.key[ACT_JUMP]]=true;for(int i=0;i<200;i++){g.updatePlayer(.01f);g.keys[g_set.key[ACT_JUMP]]=false;top=std::max(top,g.player.pos.y);if(i>3&&g.player.onGround)break;}return top-floor.y;};
     g.evoChaos.enabled=false;const float normal=jump();force(EVO_CHAOS_GRAVITY);const float moon=jump();
-    check("low gravity changes the actual jump arc and safely lands",normal>1.1f&&normal<1.3f&&moon>1.7f&&moon<2.f&&g.player.onGround&&g.player.health==100);
+    check("low gravity changes the actual jump arc and safely lands",normal>1.f&&normal<1.1f&&moon>1.5f&&moon<1.75f&&g.player.onGround&&g.player.health==100);
     g.evoChaos.clock=g.evoChaos.endsAt;const float restored=jump();
     check("gravity restores exactly at expiry without a respawn",std::fabs(restored-normal)<.02f&&g.evolutionChaosGravityScale()==1);
     force(EVO_CHAOS_GRAVITY);place();
