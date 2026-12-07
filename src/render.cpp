@@ -1,4 +1,5 @@
 #include "render.h"
+#include "ui/ui_atlas.h"
 #include "gfx_perf.h"
 #include "material_loader.h"
 #include "depth_mesh.h"
@@ -853,8 +854,26 @@ Texture texScope(int size) {
 
 // ------------------------------------------------------------------ font (GDI)
 
-bool Font::create(const char* face, int pixelHeight) {
-    texW = texH = 1024;
+void Font::loadSdf() {
+    sdfTex = 0;
+    SdfAtlas atlas;
+    if (!uiLoadSdfAtlas("assets/ui/font", atlas)) return;
+    const GLuint id = uiUploadSdfAtlas(atlas);
+    if (!id) return;
+    for (const auto& e : atlas.entries) {
+        const int code = std::atoi(e.name.c_str()) - FONT_FIRST;
+        if (code < 0 || code >= FONT_GLYPHS) continue;
+        sdf[code] = {e.x / atlas.w, e.y / atlas.h, (e.x + e.w) / atlas.w, (e.y + e.h) / atlas.h,
+                     e.ox / atlas.em, e.oy / atlas.em, e.w / atlas.em, e.h / atlas.em};
+    }
+    sdfTex = id;
+}
+
+bool Font::create(const char* face, int pixels) {
+    const int pixelHeight = pixels;
+    this->pixelHeight = pixels;
+    texW = 1024;
+    texH = pixels > 40 ? 2048 : 1024;
     HDC screen = GetDC(nullptr);
     HDC dc = CreateCompatibleDC(screen);
     BITMAPINFO bi = {};
@@ -882,15 +901,16 @@ bool Font::create(const char* face, int pixelHeight) {
     // requested character height. Isolate cells so neighbouring glyphs cannot
     // leak above headings when the atlas is scaled with linear filtering.
     int rowH = std::max(pixelHeight + 10, (int)metrics.tmHeight + 4);
-    for (int i = 0; i < 95; i++) {
-        char c = (char)(32 + i);
+    for (int i = 0; i < FONT_GLYPHS; i++) {
+        const wchar_t c = (wchar_t)(FONT_FIRST + i);       // Latin-1 code points are their own UTF-16 units
+        if (c >= 127 && c < 160) continue;                 // control range
         SIZE sz = {};
-        GetTextExtentPoint32A(dc, &c, 1, &sz);
+        GetTextExtentPoint32W(dc, &c, 1, &sz);
         int cw = sz.cx + 4;
         if (penX + cw >= texW - 2) { penX = 2; penY += rowH + 2; }
         if (penY + rowH >= texH) break;
         RECT cell = {penX, penY, penX + cw, penY + rowH};
-        ExtTextOutA(dc, penX + 1, penY + 1, ETO_CLIPPED, &cell, &c, 1, nullptr);
+        ExtTextOutW(dc, penX + 1, penY + 1, ETO_CLIPPED, &cell, &c, 1, nullptr);
         glyphs[i].x = (float)penX;
         glyphs[i].y = (float)penY;
         glyphs[i].w = (float)cw;
@@ -912,14 +932,22 @@ bool Font::create(const char* face, int pixelHeight) {
     DeleteObject(bmp);
     DeleteDC(dc);
     ReleaseDC(nullptr, screen);
+    loadSdf();
     return true;
+}
+
+int fontNextCode(const std::string& s, size_t& i) {
+    const unsigned char c = (unsigned char)s[i++];
+    if ((c == 0xC2 || c == 0xC3) && i < s.size() && ((unsigned char)s[i] & 0xC0) == 0x80)
+        return ((c & 0x1F) << 6) | ((unsigned char)s[i++] & 0x3F);
+    return c;
 }
 
 float Font::measure(const std::string& text, float scale) const {
     float w = 0;
-    for (char c : text) {
-        if (c < 32 || c > 126) continue;
-        w += glyphs[c - 32].advance * scale;
+    for (size_t i = 0; i < text.size();) {
+        const int c = fontNextCode(text, i);
+        if (c >= FONT_FIRST && c < FONT_FIRST + FONT_GLYPHS) w += glyphs[c - FONT_FIRST].advance * scale;
     }
     return w;
 }
@@ -930,18 +958,20 @@ static const char* HUD_VS = R"(#version 330 core
 layout(location=0) in vec2 aPos;
 layout(location=1) in vec2 aUV;
 layout(location=2) in vec4 aColor;
+layout(location=3) in float aEdge;
 uniform mat4 uProj;
-out vec2 vUV; out vec4 vColor;
-void main(){ vUV=aUV; vColor=aColor; gl_Position=uProj*vec4(aPos,0,1); }
+out vec2 vUV; out vec4 vColor; out float vEdge;
+void main(){ vUV=aUV; vColor=aColor; vEdge=aEdge; gl_Position=uProj*vec4(aPos,0,1); }
 )";
 
 static const char* HUD_FS = R"(#version 330 core
-in vec2 vUV; in vec4 vColor;
+in vec2 vUV; in vec4 vColor; in float vEdge;
 uniform sampler2D uTex;
 uniform int uUseTex;
 out vec4 frag;
 void main(){
-  if(uUseTex==2){ vec4 t=texture(uTex,vUV); if(t.a<0.004) discard; frag=vec4(t.rgb*vColor.rgb, t.a*vColor.a); }
+  if(uUseTex==3){ float d=texture(uTex,vUV).r; float w=clamp(fwidth(d)*0.7,0.004,0.25); float a=smoothstep(0.5-vEdge-w,0.5-vEdge+w,d); if(a<0.004) discard; frag=vec4(vColor.rgb, vColor.a*a); }
+  else if(uUseTex==2){ vec4 t=texture(uTex,vUV); if(t.a<0.004) discard; frag=vec4(t.rgb*vColor.rgb, t.a*vColor.a); }
   else if(uUseTex==1){ float a=texture(uTex,vUV).r; if(a<0.004) discard; frag=vec4(vColor.rgb, vColor.a*a); }
   else frag=vColor;
 }
@@ -960,6 +990,8 @@ bool HUD::init() {
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(HudVertex), (void*)8);
     glEnableVertexAttribArray(2);
     glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(HudVertex), (void*)16);
+    glEnableVertexAttribArray(3);
+    glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, sizeof(HudVertex), (void*)32);
     glBindVertexArray(0);
     whiteTex = makeWhiteTexture().id;
     currentTex = whiteTex;
@@ -971,6 +1003,9 @@ void HUD::begin(int w, int h) {
     width = w; height = h;
     verts.clear();
     currentTex = whiteTex;
+    colorTex = sdfTex = false;
+    clips.clear();
+    applyClip();
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     glEnable(GL_BLEND);
@@ -982,10 +1017,10 @@ void HUD::begin(int w, int h) {
 }
 
 void HUD::setTexture(GLuint tex) {
-    if (tex == currentTex && !colorTex) return;
+    if (tex == currentTex && !colorTex && !sdfTex) return;
     flush();
     currentTex = tex;
-    colorTex = false;
+    colorTex = sdfTex = false;
 }
 
 // full-colour RGBA texture (logos); setTexture() switches back to mask mode
@@ -994,6 +1029,15 @@ void HUD::setTextureRGBA(GLuint tex) {
     flush();
     currentTex = tex;
     colorTex = true;
+    sdfTex = false;
+}
+
+void HUD::setTextureSDF(GLuint tex) {
+    if (tex == currentTex && sdfTex) return;
+    flush();
+    currentTex = tex;
+    sdfTex = true;
+    colorTex = false;
 }
 
 void HUD::rect(float x, float y, float w, float h, const Vec4& c) {
@@ -1006,56 +1050,140 @@ void HUD::rect(float x, float y, float w, float h, const Vec4& c) {
     (void)b;
 }
 
-void HUD::rectTex(float x, float y, float w, float h, float u0, float v0, float u1, float v1, const Vec4& c) {
-    uint32_t b = (uint32_t)verts.size();
-    verts.push_back({x, y, u0, v0, c.x, c.y, c.z, c.w});
-    verts.push_back({x+w, y, u1, v0, c.x, c.y, c.z, c.w});
-    verts.push_back({x+w, y+h, u1, v1, c.x, c.y, c.z, c.w});
-    verts.push_back({x, y+h, u0, v1, c.x, c.y, c.z, c.w});
-    (void)b;
+void HUD::rectTex(float x, float y, float w, float h, float u0, float v0, float u1, float v1, const Vec4& c, float edge) {
+    verts.push_back({x, y, u0, v0, c.x, c.y, c.z, c.w, edge});
+    verts.push_back({x+w, y, u1, v0, c.x, c.y, c.z, c.w, edge});
+    verts.push_back({x+w, y+h, u1, v1, c.x, c.y, c.z, c.w, edge});
+    verts.push_back({x, y+h, u0, v1, c.x, c.y, c.z, c.w, edge});
+}
+
+// One pass of a string in the current font mode. edge grows SDF glyphs (outline).
+static void hudGlyphRun(HUD& hud, const Font& f, float x, float y, float scale, const Vec4& color, const std::string& s, float edge) {
+    const float em = f.pixelHeight * scale;
+    // Unhinted SDF glyphs look thin when small: embolden by a fraction of a screen pixel below ~28 px text.
+    if (f.sdfTex) edge = std::min(0.45f, edge + uiSdfEdge(0.18f * clampf((28.0f - em) / 14.0f, 0.0f, 1.0f), em / UI_SDF_FONT_EM));
+    for (size_t i = 0; i < s.size();) {
+        const int code = fontNextCode(s, i) - FONT_FIRST;
+        if (code < 0 || code >= FONT_GLYPHS) continue;
+        const Font::Glyph& g = f.glyphs[code];
+        if (f.sdfTex) {
+            const Font::SdfGlyph& d = f.sdf[code];
+            // +scale: the GDI atlas draws its ink one atlas pixel inside the cell; keep both paths aligned.
+            if (d.w > 0) hud.rectTex(x + scale + d.ox * em, y + scale + d.oy * em, d.w * em, d.h * em, d.u0, d.v0, d.u1, d.v1, color, edge);
+        } else if (g.w > 0) {
+            hud.rectTex(x, y, g.w * scale, g.h * scale, g.x / f.texW, 1.0f - g.y / f.texH, (g.x + g.w) / f.texW, 1.0f - (g.y + g.h) / f.texH, color);
+        }
+        x += g.advance * scale;
+    }
 }
 
 void HUD::text(const Font& f, float x, float y, float scale, const Vec4& color, const std::string& s, bool shadow) {
     if (!f.tex) return;
-    setTexture(f.tex);
-    if (shadow) {
-        Vec4 sc(0, 0, 0, color.w * 0.72f);
-        float px = x + 2.0f * scale;
-        float py = y + 2.0f * scale;
-        for (char ch : s) {
-            if (ch < 32 || ch > 126) { px += 8 * scale; continue; }
-            const Font::Glyph& g = f.glyphs[ch - 32];
-            float gw = g.w * scale, gh = g.h * scale;
-            float u0 = g.x / f.texW, u1 = (g.x + g.w) / f.texW;
-            float v0 = 1.0f - g.y / f.texH, v1 = 1.0f - (g.y + g.h) / f.texH;
-            uint32_t b = (uint32_t)verts.size();
-            verts.push_back({px, py, u0, v0, sc.x, sc.y, sc.z, sc.w});
-            verts.push_back({px+gw, py, u1, v0, sc.x, sc.y, sc.z, sc.w});
-            verts.push_back({px+gw, py+gh, u1, v1, sc.x, sc.y, sc.z, sc.w});
-            verts.push_back({px, py+gh, u0, v1, sc.x, sc.y, sc.z, sc.w});
-            (void)b;
-            px += g.advance * scale;
-        }
+    if (f.sdfTex) setTextureSDF(f.sdfTex); else setTexture(f.tex);
+    if (shadow) hudGlyphRun(*this, f, x + 2.0f * scale, y + 2.0f * scale, scale, Vec4(0, 0, 0, color.w * 0.72f), s, 0);
+    hudGlyphRun(*this, f, x, y, scale, color, s, 0);
+}
+
+void HUD::textOutlined(const Font& f, float x, float y, float scale, const Vec4& color, const std::string& s, float outlinePx, const Vec4& oc) {
+    if (!f.tex) return;
+    const Vec4 under(oc.x, oc.y, oc.z, oc.w * color.w);
+    if (f.sdfTex) {
+        setTextureSDF(f.sdfTex);
+        hudGlyphRun(*this, f, x, y, scale, under, s, uiSdfEdge(outlinePx, f.pixelHeight * scale / UI_SDF_FONT_EM));
+    } else {
+        setTexture(f.tex);
+        for (int ox = -1; ox <= 1; ox++) for (int oy = -1; oy <= 1; oy++)
+            if (ox || oy) hudGlyphRun(*this, f, x + ox * outlinePx, y + oy * outlinePx, scale, under, s, 0);
     }
-    for (char ch : s) {
-        if (ch < 32 || ch > 126) { continue; }
-        const Font::Glyph& g = f.glyphs[ch - 32];
-        float gw = g.w * scale, gh = g.h * scale;
-        float u0 = g.x / f.texW, u1 = (g.x + g.w) / f.texW;
-        float v0 = 1.0f - g.y / f.texH, v1 = 1.0f - (g.y + g.h) / f.texH;
-        uint32_t b = (uint32_t)verts.size();
-        verts.push_back({x, y, u0, v0, color.x, color.y, color.z, color.w});
-        verts.push_back({x+gw, y, u1, v0, color.x, color.y, color.z, color.w});
-        verts.push_back({x+gw, y+gh, u1, v1, color.x, color.y, color.z, color.w});
-        verts.push_back({x, y+gh, u0, v1, color.x, color.y, color.z, color.w});
-        (void)b;
-        x += g.advance * scale;
-    }
+    hudGlyphRun(*this, f, x, y, scale, color, s, 0);
 }
 
 void HUD::centered(const Font& f, float cx, float y, float scale, const Vec4& color, const std::string& s, bool shadow) {
     float w = f.measure(s, scale);
     text(f, cx - w * 0.5f, y, scale, color, s, shadow);
+}
+
+void HUD::quad(const Vec2 p[4], const Vec4 c[4]) {
+    setTexture(whiteTex);
+    for (int k = 0; k < 4; k++) verts.push_back({p[k].x, p[k].y, 0, 0, c[k].x, c[k].y, c[k].z, c[k].w});
+}
+
+void HUD::gradientV(float x, float y, float w, float h, const Vec4& top, const Vec4& bottom) {
+    const Vec2 p[4] = {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}};
+    const Vec4 c[4] = {top, top, bottom, bottom};
+    quad(p, c);
+}
+
+void HUD::gradientH(float x, float y, float w, float h, const Vec4& left, const Vec4& right) {
+    const Vec2 p[4] = {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}};
+    const Vec4 c[4] = {left, right, right, left};
+    quad(p, c);
+}
+
+void HUD::outline(float x, float y, float w, float h, float t, const Vec4& c) {
+    t = std::min(t, std::min(w, h) * 0.5f);
+    if (t <= 0) return;
+    rect(x, y, w, t, c);
+    rect(x, y + h - t, w, t, c);
+    rect(x, y + t, t, h - 2 * t, c);
+    rect(x + w - t, y + t, t, h - 2 * t, c);
+}
+
+// Annular sector with a one pixel feather on both edges (inner <= 0: a solid disc).
+static void hudSector(HUD& hud, float cx, float cy, float inner, float outer, float start, float sweep, const Vec4& c) {
+    sweep = clampf(sweep, -6.2831853f, 6.2831853f);
+    if (outer <= 0 || c.w <= 0 || sweep == 0) return;
+    const int full = std::max(16, std::min(96, (int)(outer * 0.8f) + 12));
+    const int n = std::max(1, (int)std::ceil(full * std::fabs(sweep) / 6.2831853f));
+    const Vec4 clear(c.x, c.y, c.z, 0);
+    const float aa = std::min(1.0f, outer * 0.5f);
+    auto band = [&](float r0, float r1, const Vec4& c0, const Vec4& c1) {
+        for (int i = 0; i < n; i++) {
+            const float a = start + sweep * i / n, b = start + sweep * (i + 1) / n;
+            const float ax = std::sin(a), ay = -std::cos(a), bx = std::sin(b), by = -std::cos(b);
+            const Vec2 p[4] = {{cx + ax * r1, cy + ay * r1}, {cx + bx * r1, cy + by * r1}, {cx + bx * r0, cy + by * r0}, {cx + ax * r0, cy + ay * r0}};
+            const Vec4 col[4] = {c1, c1, c0, c0};
+            hud.quad(p, col);
+        }
+    };
+    const float solidOuter = outer - aa * 0.5f, solidInner = inner > 0 ? std::min(inner + aa * 0.5f, solidOuter) : 0.0f;
+    band(solidInner, solidOuter, c, c);
+    band(solidOuter, outer + aa * 0.5f, c, clear);
+    if (inner > 0) band(std::max(0.0f, inner - aa * 0.5f), solidInner, clear, c);
+}
+
+void HUD::circle(float cx, float cy, float radius, const Vec4& c) { hudSector(*this, cx, cy, 0, radius, 0, 6.2831853f, c); }
+
+void HUD::arc(float cx, float cy, float radius, float thickness, float start, float sweep, const Vec4& c) {
+    hudSector(*this, cx, cy, std::max(0.0f, radius - thickness), radius, start, sweep, c);
+}
+
+void HUD::pushClip(float x, float y, float w, float h) {
+    if (!verts.empty()) flush();
+    Clip c{x, y, x + std::max(0.0f, w), y + std::max(0.0f, h)};
+    if (!clips.empty()) {
+        const Clip& p = clips.back();
+        c.x0 = std::max(c.x0, p.x0); c.y0 = std::max(c.y0, p.y0);
+        c.x1 = std::max(c.x0, std::min(c.x1, p.x1)); c.y1 = std::max(c.y0, std::min(c.y1, p.y1));
+    }
+    clips.push_back(c);
+    applyClip();
+}
+
+void HUD::popClip() {
+    if (clips.empty()) return;
+    if (!verts.empty()) flush();
+    clips.pop_back();
+    applyClip();
+}
+
+void HUD::applyClip() {
+    if (!initialized) return;                      // headless tests build vertices without a GL context
+    if (clips.empty()) { glDisable(GL_SCISSOR_TEST); return; }
+    const Clip& c = clips.back();
+    const int x0 = (int)std::floor(c.x0), x1 = (int)std::ceil(c.x1), y0 = (int)std::floor(c.y0), y1 = (int)std::ceil(c.y1);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(x0, height - y1, std::max(0, x1 - x0), std::max(0, y1 - y0));
 }
 
 void HUD::line(float x0, float y0, float x1, float y1, float th, const Vec4& c) {
@@ -1074,21 +1202,13 @@ void HUD::line(float x0, float y0, float x1, float y1, float th, const Vec4& c) 
 
 void HUD::flush() {
     if (verts.empty()) return;
-    if (userScale != 1.0f || userAlpha != 1.0f) {   // I6: per quad, skip full-screen overlays (damage flash, vignette)
-        const float W = (float)width, H = (float)height, s = userScale;
+    if (userAlpha != 1.0f) {   // per quad, skip full-screen overlays (damage flash, vignette)
+        const float W = (float)width, H = (float)height;
         for (size_t i = 0; i + 3 < verts.size(); i += 4) {
             float x0 = verts[i].x, x1 = verts[i].x, y0 = verts[i].y, y1 = verts[i].y;
             for (int k = 1; k < 4; k++) { x0 = std::min(x0, verts[i + k].x); x1 = std::max(x1, verts[i + k].x); y0 = std::min(y0, verts[i + k].y); y1 = std::max(y1, verts[i + k].y); }
             if (x1 - x0 >= W * 0.9f && y1 - y0 >= H * 0.9f) continue;
-            float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
-            float tx = cx / W, ty = cy / H;                                   // 0 = left / top edge, 1 = right / bottom edge
-            float ncx = (1 - tx) * (cx * s) + tx * (W - (W - cx) * s);
-            float ncy = (1 - ty) * (cy * s) + ty * (H - (H - cy) * s);
-            for (int k = 0; k < 4; k++) {
-                verts[i + k].x = ncx + (verts[i + k].x - cx) * s;
-                verts[i + k].y = ncy + (verts[i + k].y - cy) * s;
-                verts[i + k].a *= userAlpha;
-            }
+            for (int k = 0; k < 4; k++) verts[i + k].a *= userAlpha;
         }
     }
     std::vector<HudVertex> tris;
@@ -1106,13 +1226,15 @@ void HUD::flush() {
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(tris.size() * sizeof(HudVertex)), tris.data(), GL_DYNAMIC_DRAW);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, currentTex);
-    shader.set1i("uUseTex", currentTex == whiteTex ? 0 : (colorTex ? 2 : 1));
+    shader.set1i("uUseTex", currentTex == whiteTex ? 0 : sdfTex ? 3 : colorTex ? 2 : 1);
     glDrawArrays(GL_TRIANGLES, 0, (GLsizei)tris.size());
     verts.clear();
 }
 
 void HUD::end() {
     flush();
+    clips.clear();
+    applyClip();
     glBindVertexArray(0);
     glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);

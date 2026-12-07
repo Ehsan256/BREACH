@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="#fff">
+  <path d="M23 6 C33 6 38 14 36 26 C35 33 32 37 33 42 L20 45 C20 37 13 32 13 21 C13 12 16 6 23 6 Z"/>
+  <path d="M21 49 L34 46 C37 54 33 59 29 60 C24 61 21 55 21 49 Z"/>
+  <polygon points="44,22 48,19 60,31 56,34"/>
+  <polygon points="56,19 60,22 48,34 44,31"/>
+</svg>

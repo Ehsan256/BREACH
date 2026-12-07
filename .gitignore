@@ -22,3 +22,8 @@ __pycache__/
 /assets/weapons/cs16_ak47/
 __pycache__/
 /.tools/
+
+# UI atlases are baked locally by tools/bake-ui.ps1 (the font atlas comes from the system Bahnschrift).
+/assets/ui/*.png
+/assets/ui/*.txt
+/assets/ui/bake.receipt

@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hud_layout.h"
 #include "train_layout.h"
 #include <algorithm>
 #include <cmath>
@@ -283,14 +284,14 @@ void Game::infectionGrappleHud() {
     if(!p||!p->alive||pvpm.over)return;
     if(p->team==INFECTION_SURVIVOR) {
         for(const auto& enemy:pvpm.pl)if(infectionGrappleActive(enemy.id)&&enemy.infection.grapple.target==p->id) {
-            const float u=std::min(width/1280.f,height/720.f);
+            const float u=hud720((float)width,(float)height);
             hud.centered(fontSmall,width*.5f,height*.68f,.46f*u,{1,.15f,.1f,1},"KNIGHTMARE TETHERED TO YOU");
             hud.centered(fontSmall,width*.5f,height*.725f,.3f*u,{1,.65f,.6f,1},"BREAK LINE OF SIGHT / KEEP MOVING");break;
         }
         return;
     }
     if(p->infection.kind!=INFECTION_KNIGHTMARE)return;
-    const float u=std::min(width/1280.f,height/720.f),remaining=std::max(0.f,p->infection.grapple.ready-pvpm.t);
+    const float u=hud720((float)width,(float)height),remaining=std::max(0.f,p->infection.grapple.ready-pvpm.t);
     const float x=width*.5f-80*u,y=height*.77f;
     hud.rect(x,y,160*u,4*u,{.13f,.025f,.025f,.9f});hud.rect(x,y,160*u*(1-clampf(remaining/INFECTION_GRAPPLE_RECHARGE,0,1)),4*u,{.9f,.12f,.08f,1});
     const auto& g=p->infection.grapple;

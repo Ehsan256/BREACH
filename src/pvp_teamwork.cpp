@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hud_layout.h"
 #include <algorithm>
 #include <cmath>
 #include <sstream>
@@ -98,7 +99,7 @@ void Game::pvpTeamworkUpdate(float dt) {
 void Game::pvpDrawMedals() {
     if(!pvpOn()||pvpm.over||pvpm.mode==PVP_EVOLUTION||hfx.pvpMedals.cards.empty()||state==ST_PAUSE)return;
     const auto& card=hfx.pvpMedals.cards.front();
-    const float ui=std::min(width/1280.f,height/720.f),age=hfx.pvpMedals.age;
+    const float ui=hud720((float)width,(float)height),age=hfx.pvpMedals.age;
     const float alpha=pvpFeedbackEase(age/.12f)*pvpFeedbackEase((1.8f-age)/.3f);
     const float x=width*.5f,y=height*(state==ST_DEAD?.82f:.70f)-10*ui*(1-pvpFeedbackEase(age/.22f));
     const Vec4 gold(.96f,.76f,.34f,alpha),white(.94f,.96f,1,alpha);

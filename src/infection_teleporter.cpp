@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hud_layout.h"
 #include "train_layout.h"
 #include <algorithm>
 #include <cmath>
@@ -111,7 +112,7 @@ void Game::infectionTeleportEffects() {
 void Game::infectionTeleportHud() {
     const auto* local=pvpm.find(pvpLocalId());if(!infectionOn()||pvpm.over||!local||!local->alive)return;
     infectionTeleportFlowHud();
-    const float u=std::min(width/1280.f,height/720.f);
+    const float u=hud720((float)width,(float)height);
     for(const auto& p:pvpm.pl) {
         const auto& t=p.infection;const float age=pvpm.t-t.teleportAt;
         if(t.teleportSerial<=0||age<0||age>2.4f||t.teleportTarget!=local->id)continue;
