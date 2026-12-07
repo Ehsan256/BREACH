@@ -4,6 +4,7 @@
 #include "game.h"
 #include <cstdio>
 #include <cstring>
+#include <exception>
 #include <string>
 #include <windows.h>
 
@@ -145,7 +146,7 @@ int Game::runAllTests() {
         if (!selected[i]) continue;
         long from = logSize();
         logLine("[alltests] running %s", s[i].name);
-        switch (i) {
+        try { switch (i) {
             case 0: runCollisionTests(); s[i].rc = 0; break;   // returns void: judged by its logged PASS/FAIL lines
             case 1: s[i].rc = runReloadTests(); break;
             case 2: s[i].rc = runZombieTests(); break;
@@ -230,6 +231,9 @@ int Game::runAllTests() {
             case 29: s[i].rc=runHuntWorldTests(*this);break;
             case 30: s[i].rc=runHandsTests(*this);break;
             case 31: s[i].rc=runAirEffectsTests(*this);break;
+        } } catch (const std::exception& error) {   // one broken suite must not hide the results of the rest
+            s[i].rc = 1;
+            logLine("[alltests] FAIL %s threw: %s", s[i].name, error.what());
         }
         const char* tag=i==36?"squadtest":i==37?"wave-support":i==38?"pvebalance":i==39?"recoverytest":s[i].name;
         scan(from,tag,s[i].pass,s[i].fail);
