@@ -181,7 +181,7 @@ void Game::infectionGrappleUpdate() {
 
 bool Game::infectionNoFallDamage() const {
     const auto* p=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
-    return p&&p->team==INFECTION_INFECTED&&(p->infection.kind==INFECTION_KNIGHTMARE||p->infection.kind==INFECTION_HARPY);
+    return p&&p->team==INFECTION_INFECTED&&(p->infection.kind==INFECTION_KNIGHTMARE||p->infection.kind==INFECTION_HARPY||p->infection.kind==INFECTION_STALKER);
 }
 
 bool Game::infectionGrappleMove(float elapsed,const Vec3& wish) {

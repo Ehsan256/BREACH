@@ -120,7 +120,7 @@ void Game::netPushLocal() {
     for(auto& peer:net.players()){
         const auto* actor=infectionOn()?pvpm.find(peer.id):nullptr;
         const bool runner=actor&&actor->team==INFECTION_INFECTED&&actor->infection.kind==INFECTION_RUNNER;
-        peer.motion.maximumSpeed=infectionGrappleActive(peer.id)?infectionRopeSpeedLimit(actor->infection.grapple)+3.f:runner?30.f:fastMotion||infectionFlying(peer.id)?24.f:15.f;
+        peer.motion.maximumSpeed=infectionStalkerActive(peer.id)?38.f:infectionGrappleActive(peer.id)?infectionRopeSpeedLimit(actor->infection.grapple)+3.f:runner?30.f:fastMotion||infectionFlying(peer.id)?24.f:15.f;
     }
     net.localArmory=[this](int weapon) {
         int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);
@@ -784,6 +784,18 @@ void Game::drawNetPlayers() {
             tmp.teleportForm=infectionActor->infection.kind==INFECTION_TELEPORTER;
             tmp.flightForm=infectionActor->infection.kind==INFECTION_HARPY;
             tmp.screamForm=infectionActor->infection.kind==INFECTION_SCREAMER;
+            tmp.stalkerForm=infectionActor->infection.kind==INFECTION_STALKER;
+            if(tmp.stalkerForm){
+                const auto& s=infectionActor->infection.stalker;tmp.scale=1;tmp.stalkerNormal=s.normal;tmp.stalkerPhase=s.phase;
+                tmp.stalkerAge=s.phase==IS_RECOVERY?clampf(1-(s.until-pvpm.t)/(s.hit?.28f:.7f),0,1):std::max(0.f,pvpm.t-s.at);
+                // A killed ceiling crawler falls to the real floor; its corpse
+                // must not remain suspended at its last live network position.
+                if(!p.alive){
+                    const float floor=groundHeightAt(tmp.pos.x,tmp.pos.z,.36f,tmp.pos.y,.1f);
+                    tmp.pos.y=std::max(floor,tmp.pos.y-10.f*tmp.deathTime*tmp.deathTime);
+                }
+            }
+
             tmp.flightPose+=(((tmp.flightForm&&p.alive&&(p.presentation.flags&WP_HARPY_AIR))||(tmp.knightmareForm&&infectionGrappleActive(p.id))?1.f:0.f)-tmp.flightPose)*(1-std::exp(-12.f*frameTime));
             tmp.windowPose+=(float(tmp.knightmareForm&&infectionGrappleTucked(p.id))-tmp.windowPose)*(1-std::exp(-(infectionActor->infection.grapple.frame?60.f:16.f)*frameTime));
             const float spitAge=pvpm.t-infectionActor->infection.spitAt;
@@ -798,7 +810,7 @@ void Game::drawNetPlayers() {
             if (striking && (tmp.presentation.flags & WP_CLAW_LUNGE))
                 tmp.animReach=std::max(tmp.animReach,smoothstepf(.3f,.62f,progress));
             sceneShader.set1f("uHeat",p.alive?1.f:0.f);
-            if(tmp.flightForm||tmp.knightmareForm||tmp.teleportForm){
+            if(tmp.flightForm||tmp.knightmareForm||tmp.teleportForm||tmp.stalkerForm){
                 infectionAnimateRemoteBody(tmp,frameTime);
             }else extractionAnimate(tmp,frameTime);
             if(demo){extern void infectionPreviewPose(Enemy&);infectionPreviewPose(tmp);}

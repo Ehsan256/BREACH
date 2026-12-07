@@ -2215,6 +2215,13 @@ void Game::drawViewmodel(const Mat4& proj) {
         DV = Mat4::translation(Vec3(0.0f, 0.0f, -vm.dbgViewDist)) * Mat4::rotationY(vm.dbgViewAng) * Mat4::translation(-piv);
     }
     if(infected)if(const auto* p=pvpm.find(pvpLocalId())) {
+        if(p->infection.kind==INFECTION_STALKER){
+            const auto& s=p->infection.stalker;const float age=pvpm.t-s.at;
+            const float grip=s.phase==IS_SURFACE?.5f+.15f*std::sin(gameTime*7):0.f;
+            const float inhale=s.phase==IS_WINDUP?smoothstepf(0,INFECTION_STALKER_WARN,age):0.f;
+            const float dive=s.phase==IS_POUNCE?std::sin(clampf((age-INFECTION_STALKER_WARN)/1.15f,0,1)*PI):0.f;
+            DV=DV*Mat4::translation({0,.045f*grip+.04f*inhale,.045f*inhale-.10f*dive})*Mat4::rotationX(.08f*inhale-.12f*dive);
+        }
         float age=infectionSpitPoseAge();
         if(p->infection.kind==INFECTION_SPITTER && age>=0 && age<.87f) {
             const float blend=infectionSpitPoseWeight(),draw=smoothstepf(0,.14f,age)*(1-smoothstepf(.18f,.36f,age));
@@ -2386,7 +2393,7 @@ void Game::drawViewmodel(const Mat4& proj) {
             { static const char* hv2 = getenv("MW4_VMHIDE"); if (hv2 && ((side == 1 && strstr(hv2, "left")) || (side == 0 && strstr(hv2, "right")))) return; }     // debug: hide one hand
             const auto& arm=vm.handling.arms[side];
             g_viewHands.poseArm(side,h.glove,length2(arm.requestedWrist-h.glove.transformPoint({}))<1.e-8f?&arm:nullptr);g_viewHands.pose(side, h.pose);
-            if (infected) vmShader.set3f("uBaseColor", Vec3(.59f,.67f,.61f));
+            if (infected) vmShader.set3f("uBaseColor", infectionStalker(pvpLocalId())?Vec3(.84f,.80f,.75f):Vec3(.59f,.67f,.61f));
             drawPart(g_viewHands.glove(side),DV*h.glove,infected?infectionSkinTex.id:viewHandGloveTex(),.82f,infected?0:viewHandGloveNormal(),viewHandRoughTex());
             static const char* hv = getenv("MW4_VMHIDE");          // debug: MW4_VMHIDE=sleeve hides the forearms so the gloves can be judged
             if (!(hv && strstr(hv, "sleeve"))) {

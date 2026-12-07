@@ -4,10 +4,38 @@
 #include <vector>
 #include <array>
 #include <algorithm>
+#include <iosfwd>
 
 constexpr int INFECTION_SURVIVOR = 0;
 constexpr int INFECTION_INFECTED = 1;
-enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_HARPY, INFECTION_TELEPORTER, INFECTION_KNIGHTMARE, INFECTION_CLASS_COUNT };
+enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_HARPY, INFECTION_TELEPORTER, INFECTION_KNIGHTMARE, INFECTION_STALKER, INFECTION_CLASS_COUNT };
+constexpr int INFECTION_POUNCE_WEAPON=-25;
+constexpr float INFECTION_STALKER_HEIGHT=1.15f, INFECTION_STALKER_EYE=.78f, INFECTION_STALKER_RADIUS=.36f;
+constexpr float INFECTION_STALKER_RANGE=32.f, INFECTION_STALKER_TRAVEL=24.f, INFECTION_STALKER_CRAWL=7.8f;
+constexpr float INFECTION_STALKER_POUNCE=65.f, INFECTION_STALKER_RECHARGE=7.f, INFECTION_STALKER_WARN=.24f;
+enum InfectionStalkerPhase { IS_GROUND, IS_APPROACH, IS_SURFACE, IS_WINDUP, IS_POUNCE, IS_RECOVERY };
+enum InfectionStalkerResult { IS_OK, IS_NO_SURFACE, IS_BLOCKED, IS_RECHARGING, IS_UNAVAILABLE };
+struct InfectionStalker {
+    int serial=0,life=0,request=0,result=IS_OK,phase=IS_GROUND,count=0,pounce=0;
+    float at=0,until=0,ready=0;
+    Vec3 normal{0,1,0},from,velocity;
+    std::array<Vec3,4> route{};
+    bool frame=false,hit=false;
+    // The host samples the accepted owner pose; this history is never received from a client.
+    Vec3 previous;
+    float previousAt=0;
+};
+struct InfectionStalkerControl {
+    int epoch=-1,life=0,request=0,applied=0,arrived=0,ended=0,step=0;
+    float sentAt=-10,feedbackUntil=0,scanAt=-10,scratchAt=0,heartbeatAt=0;
+    bool waiting=false,locked=false;
+    InfectionStalker preview;
+};
+struct InfectionCamper { int life=0; Vec3 anchor; float since=0; bool settled=false; };
+void infectionStalkerEncode(std::ostream&,const InfectionStalker&);
+bool infectionStalkerDecode(std::istream&,InfectionStalker&,int life,float now);
+Mat4 infectionStalkerRoot(const Vec3& feet,float yaw,const Vec3& normal);
+void infectionStalkerBoxes(const Vec3& feet,float yaw,const Vec3& normal,AABB& body,AABB& head);
 constexpr int INFECTION_POISON_WEAPON=-24;
 constexpr float INFECTION_HARPY_JUMP=18.f, INFECTION_HARPY_GRAVITY=.60f;
 struct InfectionClassDef { const char* name; float health,speed,damage,cooldown,windup,duration; int creature; };
@@ -171,6 +199,8 @@ struct InfectionPlayer {
     float teleportAt=-10,teleportYaw=0;
     Vec3 teleportPos,teleportWarn;
     InfectionGrapple grapple;
+    InfectionStalker stalker;
+    bool camping=false;
     float ambushUntil=0;
     float survived = 0, infectedTime = 0, nextStrike = 0;
     int infections = 0, supplies = 0, ammoGrants = 0;

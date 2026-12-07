@@ -1,0 +1,287 @@
+{
+  "Date": "2026-12-07",
+  "Branch": "feature/ceiling-stalker",
+  "BaseCommit": "39b3323e59fcb0b359b8f93fe060534324678572",
+  "Transport": "Real localhost UDP, independent Game instances; no physical multi-PC LAN session",
+  "StalkerImpairment": {
+    "PacketLossPercent": 12,
+    "DuplicatePercent": 20
+  },
+  "PassingChecks": 1700,
+  "FailingChecks": 7,
+  "Suites": [
+    {
+      "Suite": "infection-stalker-test",
+      "Arguments": "--infection-stalker-test --mute ",
+      "StartedUtc": "2026-12-07T09:15:52.9557333Z",
+      "ElapsedSeconds": 39.05,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 84,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "infection-test",
+      "Arguments": "--infection-test --mute ",
+      "StartedUtc": "2026-12-07T09:17:17.2870346Z",
+      "ElapsedSeconds": 1.83,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 165,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "infection-loadout-test",
+      "Arguments": "--infection-loadout-test --mute ",
+      "StartedUtc": "2026-12-07T09:17:19.1697922Z",
+      "ElapsedSeconds": 0.3,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 31,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "infection-screamer-test",
+      "Arguments": "--infection-screamer-test --mute ",
+      "StartedUtc": "2026-12-07T09:17:19.4766913Z",
+      "ElapsedSeconds": 1.21,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 35,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "infection-poison-test",
+      "Arguments": "--infection-poison-test --mute ",
+      "StartedUtc": "2026-12-07T09:17:20.6909244Z",
+      "ElapsedSeconds": 49.07,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 68,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "infection-teleport-flow-test",
+      "Arguments": "--infection-teleport-flow-test --mute ",
+      "StartedUtc": "2026-12-07T09:18:09.7598418Z",
+      "ElapsedSeconds": 32.42,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 48,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "infection-harpy-test",
+      "Arguments": "--infection-harpy-test --mute ",
+      "StartedUtc": "2026-12-07T09:30:40.6706127Z",
+      "ElapsedSeconds": 70.45,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 32,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "5C0C8893C11449C2785F5C2B27ADF7E18E82DFC0226A3FB97EEBD29A611C0E71"
+    },
+    {
+      "Suite": "infection-knightmare-test",
+      "Arguments": "--infection-knightmare-test --mute ",
+      "StartedUtc": "2026-12-07T09:19:53.0495495Z",
+      "ElapsedSeconds": 100.27,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 57,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "infection-pursuit-test",
+      "Arguments": "--infection-pursuit-test --mute ",
+      "StartedUtc": "2026-12-07T09:21:33.3285663Z",
+      "ElapsedSeconds": 27.54,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 92,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "infection-frame-test",
+      "Arguments": "--infection-frame-test --mute ",
+      "StartedUtc": "2026-12-07T09:22:00.8758182Z",
+      "ElapsedSeconds": 21.35,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 96,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "infection-grapple-flow-test",
+      "Arguments": "--infection-grapple-flow-test --mute ",
+      "StartedUtc": "2026-12-07T09:22:22.2332525Z",
+      "ElapsedSeconds": 19.54,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 103,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "infection-window-test",
+      "Arguments": "--infection-window-test --mute ",
+      "StartedUtc": "2026-12-07T09:22:41.7734324Z",
+      "ElapsedSeconds": 63.9,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 35,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "infection-predator-test",
+      "Arguments": "--infection-predator-test --mute ",
+      "StartedUtc": "2026-12-07T09:23:45.6822779Z",
+      "ElapsedSeconds": 109.78,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 46,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "infection-expansion-nettest",
+      "Arguments": "--infection-expansion-nettest --mute ",
+      "StartedUtc": "2026-12-07T09:25:35.4698613Z",
+      "ElapsedSeconds": 75.42,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 28,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "infected-body-test",
+      "Arguments": "--infected-body-test --mute ",
+      "StartedUtc": "2026-12-07T09:26:50.8959765Z",
+      "ElapsedSeconds": 0.21,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 25,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "pvp-health-test",
+      "Arguments": "--pvp-health-test --mute ",
+      "StartedUtc": "2026-12-07T09:26:51.1066061Z",
+      "ElapsedSeconds": 0.11,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 41,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "melee-regression-test",
+      "Arguments": "--melee-regression-test --mute ",
+      "StartedUtc": "2026-12-07T09:26:51.2188332Z",
+      "ElapsedSeconds": 42.66,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 29,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "pvp-nettest",
+      "Arguments": "--pvp-nettest --mute ",
+      "StartedUtc": "2026-12-07T09:27:33.8852207Z",
+      "ElapsedSeconds": 83.12,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 172,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "extraction-test",
+      "Arguments": "--extraction-test --mute ",
+      "StartedUtc": "2026-12-07T09:28:57.0074433Z",
+      "ElapsedSeconds": 10.76,
+      "ExitCode": 1,
+      "TimedOut": false,
+      "Pass": 491,
+      "Fail": 7,
+      "FailureLines": [
+        "[extractiontest] FAIL support requires depleted ordinary ammunition and real campaign progress",
+        "[extractiontest] FAIL loot configuration accepts explicit weapon budgets and event draw counts",
+        "[extractiontest] FAIL invalid loot rules are rejected without partially modifying prior configuration",
+        "[extractiontest] FAIL every compatible firearm receives usable ammunition in the actual HUD inventory",
+        "[extractiontest] FAIL every compatible firearm receives usable ammunition in the actual HUD inventory",
+        "[extractiontest] FAIL every compatible firearm receives usable ammunition in the actual HUD inventory",
+        "[extractiontest] FAIL every compatible firearm receives usable ammunition in the actual HUD inventory"
+      ],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    },
+    {
+      "Suite": "extraction-combat-nettest",
+      "Arguments": "--extraction-combat-nettest --mute ",
+      "StartedUtc": "2026-12-07T09:29:07.7715187Z",
+      "ElapsedSeconds": 19.03,
+      "ExitCode": 0,
+      "TimedOut": false,
+      "Pass": 22,
+      "Fail": 0,
+      "FailureLines": [],
+      "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+    }
+  ],
+  "PreFeatureBaseline": {
+    "EngineSHA256": "C1828ABBEB802757A57524FBA6286A8ACACF7F3610992AEC05DDBC3F0E4F6126",
+    "Suite": "extraction-test",
+    "Pass": 491,
+    "Fail": 7,
+    "FailureLines": [
+      "[extractiontest] FAIL support requires depleted ordinary ammunition and real campaign progress",
+      "[extractiontest] FAIL loot configuration accepts explicit weapon budgets and event draw counts",
+      "[extractiontest] FAIL invalid loot rules are rejected without partially modifying prior configuration",
+      "[extractiontest] FAIL every compatible firearm receives usable ammunition in the actual HUD inventory",
+      "[extractiontest] FAIL every compatible firearm receives usable ammunition in the actual HUD inventory",
+      "[extractiontest] FAIL every compatible firearm receives usable ammunition in the actual HUD inventory",
+      "[extractiontest] FAIL every compatible firearm receives usable ammunition in the actual HUD inventory"
+    ]
+  },
+  "RenderedGameplay": {
+    "Scenario": "stalker-gameplay, Elm Court, 240 frames",
+    "Results": [
+      "[stalker-gameplay] PASS outside G reaches ceiling through real Elm geometry",
+      "[stalker-gameplay] PASS rendered pounce deals exactly 65 damage (125 -> 60)",
+      "[stalker-gameplay] PASS complete stage=5 health=60 seconds=3.98"
+    ],
+    "EngineSHA256": "6AB20B33A555A64D212DB42B48AAB8F4707F15A96A6FF53BA6DADC51C922A366"
+  },
+  "FinalEngineSHA256": "5C0C8893C11449C2785F5C2B27ADF7E18E82DFC0226A3FB97EEBD29A611C0E71"
+}

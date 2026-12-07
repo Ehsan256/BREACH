@@ -102,12 +102,15 @@ static const SndParam PARAMS[] = {
     {"arsenal_launcher",3, 3, .025f,.04f,.45f},
     {"arsenal_energy",  3, 5, .018f,.03f,.65f},
     {"infection_scream",1, 2, 0.f,0.f,.15f},
+    {"stalker_inhale",1, 3, 0.f,0.f,.3f},
+    {"stalker_scratch",1, 3, 0.f,0.f,.5f},
+    {"stalker_heart",1, 2, 0.f,0.f,.1f},
 };
 // volume category per sound: 0 = sfx, 1 = voices (enemy / zombie / boss vocalisations)
 static int catOf(int id) {
     switch (id) {
     case SND_ENEMY_PAIN: case SND_ENEMY_DEATH: case SND_ENEMY_ALERT:
-    case SND_INFECTION_SCREAM: case SND_SPITTER: case SND_ZOMBIE_GROWL: case SND_BOSS_ROAR: case SND_EX_STALKER: case SND_EX_CHOIR: case SND_EX_ATTACK_VOICE: return 1;
+    case SND_STALKER_INHALE: case SND_INFECTION_SCREAM: case SND_SPITTER: case SND_ZOMBIE_GROWL: case SND_BOSS_ROAR: case SND_EX_STALKER: case SND_EX_CHOIR: case SND_EX_ATTACK_VOICE: return 1;
     default: return 0;
     }
 }
@@ -1706,6 +1709,9 @@ static std::vector<short> synthSound(int id, int var, int sr) {
     case SND_SHOTGUN:        b = synthShotgun(sr, var); break;
     case SND_SMG:            b = synthSmg(sr, var); break;
     case SND_EX_STALKER: b=synthExtraction(sr,var,0);break;
+    case SND_STALKER_INHALE: b=synthExtractionCombat(sr,var,4);break;
+    case SND_STALKER_SCRATCH: b=synthExtractionCombat(sr,var,0);break;
+    case SND_STALKER_HEART: b=synthExtraction(sr,var,0);break;
     case SND_INFECTION_SCREAM: case SND_EX_CHOIR: b=synthExtraction(sr,var,1);break;
     case SND_EX_ROTORS: b=synthExtraction(sr,var,2);break;
     case SND_EX_AMBIENCE: b=synthExtraction(sr,var,3);break;
@@ -1827,6 +1833,7 @@ static const float kSynthLoud[] = {
     .16f,.10f,.15f,.30f,.22f,.10f, // original aircraft / ordnance cues
     .1851f,.1438f, // original launcher / energy reports: measured 250 ms RMS, 2026-11-17 offline synthetic bank
     0.f, // Recorded scream retains its dynamics; the dedicated peak limiter still applies.
+    0.f,0.f,0.f, // Original quiet Stalker Foley retains its authored dynamics.
 };
 static_assert(sizeof(kSynthLoud) / sizeof(kSynthLoud[0]) == SND_COUNT, "kSynthLoud must match SoundId (re-measure with audio_test)");
 static void matchLoudness(std::vector<short>& d, int sr, float peak, float target) {

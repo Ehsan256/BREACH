@@ -610,7 +610,8 @@ void Game::updatePlayer(float dt) {
     // Keep full standing clearance while disguised, including the real prop's
     // wider corners, so returning to human cannot strand the player in a wall.
     const float PR = disguised?.53f:.36f;
-    const float HULL_STAND = 1.80f, HULL_CROUCH = 1.25f;     // collision hull heights
+    const bool stalker=infectionStalker(pvpLocalId());
+    const float HULL_STAND = stalker?INFECTION_STALKER_HEIGHT:1.80f, HULL_CROUCH = stalker?INFECTION_STALKER_HEIGHT:1.25f;
     float ix = float(actDown(ACT_RIGHT))-float(actDown(ACT_LEFT));
     float iz = float(actDown(ACT_FORWARD))-float(actDown(ACT_BACK));
     // Reverse only movement intent during Riot's shared event.
@@ -667,6 +668,7 @@ void Game::updatePlayer(float dt) {
     const float hull = wantCrouch ? HULL_CROUCH : HULL_STAND;
     player.eyeTarget = disguised ? huntPropHeight(huntPlayer->prop)+.12f : wantCrouch ? (player.slideT>0?.86f:1.12f) : 1.70f;
     if(infectionFlying(pvpLocalId()))player.eyeTarget=infectionHarpyEye(!player.onGround);
+    if(stalker)player.eyeTarget=INFECTION_STALKER_EYE;
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(p&&p->status==HUNT_DOWNED)player.eyeTarget=.56f;}
     {   // critically damped spring: eases in and out of the crouch instead of an exponential snap
         if(refined)stepHandlingSpring(player.eye,player.eyeV,player.eyeTarget,15.f,dt,1.f);
@@ -716,6 +718,7 @@ void Game::updatePlayer(float dt) {
     if(huntOn())maxSpeed*=huntMoveScale(pvpLocalId());
     if (infectionOn()) {
         maxSpeed *= pvpm.infectionSpeed(pvpLocalId());
+        if(stalker&&pvpm.find(pvpLocalId())->infection.stalker.phase==IS_RECOVERY)maxSpeed*=.35f;
         if (infectionBraced()) maxSpeed=0;
         if (infectionInfected(pvpLocalId()) && meleeTimer > 0)
             maxSpeed *= infectionLunge ? (meleeStruck ? .50f : .57f) : (meleeStruck ? .84f : .68f);
@@ -725,6 +728,7 @@ void Game::updatePlayer(float dt) {
     const float riotSpeed=rocketRiotMoveScale();
     maxSpeed *= riotSpeed;
     maxSpeed *= trav.speedMul;     // traversal.h: shallow water slowdown (1.0 elsewhere)
+    if(infectionStalkerMove(dt,wish)){updateLocomotion(dt);updateHealthRegen(dt);return;}
     if (updateTraversal(dt, iz, wantCrouch, actPressed(ACT_JUMP))) {   // ladders, kill volumes, water
         if (player.launch.active) rpg::launchLand(player.launch, 0.0f, rpg::config());
         updateLocomotion(dt);
@@ -1036,7 +1040,7 @@ void Game::updateWeapons(float dt) {
         aiming = adsLatch = false;
         adsT = scopeFade = 0;
         if (infectionCanFight()) {
-            const bool teleportInput=infectionTeleportAttackInput()||infectionSpitHandsBusy();
+            const bool teleportInput=infectionStalkerAttackInput()||infectionTeleportAttackInput()||infectionSpitHandsBusy();
             if (!teleportInput && (actPressed(ACT_KNIFE) || (mousePressed[0] && !mouseDown[0]))) {
                 infectionLunge=false;
                 melee();
@@ -1406,6 +1410,7 @@ void Game::tryFire() {
                 AABB body{base + Vec3(-0.38f, 0.0f, -0.38f), base + Vec3(0.38f, 1.55f, 0.38f)};
                 AABB head{base + Vec3(-0.20f, 1.55f, -0.20f), base + Vec3(0.20f, 1.94f, 0.20f)};
                 if(infectionFlying(np.id))infectionHarpyBoxes(base,np.rYaw,(np.presentation.flags&WP_HARPY_AIR)!=0,body,head);
+                if(infectionStalker(np.id))infectionStalkerBoxes(base,np.rYaw,pvpm.find(np.id)->infection.stalker.normal,body,head);
                 AABB seatedLegs;bool seated=false;
                 if(gunshipOperator(np.id)) {
                     // Use the same animated head transform the observer sees. A
@@ -2038,7 +2043,7 @@ void Game::meleeStrike() {
         for (auto& np : net.players()) {
             if (np.local || !np.alive || (!net.ffa()&&np.team == net.myTeam())) continue;
             Vec3 contact;
-            const float height=infectionFlying(np.id)?infectionHarpyHeight((np.presentation.flags&WP_HARPY_AIR)!=0):gunshipOperator(np.id)?1.1f:(np.presentation.flags&WP_CROUCH)?1.25f:1.8f;
+            const float height=infectionStalker(np.id)?INFECTION_STALKER_HEIGHT:infectionFlying(np.id)?infectionHarpyHeight((np.presentation.flags&WP_HARPY_AIR)!=0):gunshipOperator(np.id)?1.1f:(np.presentation.flags&WP_CROUCH)?1.25f:1.8f;
             if (!meleeCapsuleContact(ro,f,{np.rx,np.ry,np.rz},height,reach,halfCos,contact)) continue;
             const Vec3 delta=contact-ro;const float d=length(delta);float wall;Vec3 normal;
             if (d >= pd || (d>.01f && rayBallistic(ro,delta/d,std::max(0.f,d-.04f),wall,normal))) continue;
