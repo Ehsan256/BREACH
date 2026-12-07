@@ -196,6 +196,7 @@ static void flashPlayerOnly(Game& g, const Vec3& pos) {
     float facing = dot(normalize(pos - eye), g.cameraForward(false));
     bool los = d < 0.6f || g.lineOfSight(pos + Vec3(0, 0.15f, 0), eye);
     float blind = g.state == ST_PLAY ? flashPlayerBlind(d, facing, los) : 0.0f;
+    blind *= perkFlashScale(g.hasPerk(PERK_HARDENED) ? PERK_HARDENED : 0);
     if (blind > 0.0f && blind > g.flashBlind) { g.flashBlind = blind; g.flashBlindTotal = blind; if (!g.mute) g.audio.playTinnitus(std::min(blind, 4.5f)); }
 }
 

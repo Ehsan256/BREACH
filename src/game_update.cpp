@@ -87,6 +87,7 @@ void Game::resetGame() {
     curWeapon = W_M4;
     grenades = 3;
     flashGren = smokeGren = GRENADE_START_COUNT; grenadeType = 0; cooking = false; cookT = 0;
+    equipAction = ACT_GRENADE; streakLockT = 0; streakHandType = -1; fieldTimers.clear(); trackerPrints.clear();
     knifeRefill(); knifeList.clear();                    // new run: full blade inventory, nothing lying in the world
     gadgetKit[0] = 0; gadgetKit[1] = 1; gadgetKit[2] = 2; gadgetPickOpen = false;
     carry = loadout::Carry(); liveLoadout = armory::Loadout();
@@ -361,6 +362,7 @@ void Game::update(float dt) {
     if(demo)evoReplayNativeProbe(*this,dt);
     gunshipUpdate(dt);
     antiAirUpdate(dt);
+    fieldUpgradeTick(dt);
 
     if (audio.ready()) {   // music director (audio.h setMusicMode / setMusicIntensity) + wave stingers
         static int s_mode = -99, s_wave = 0; static bool s_clear = false; static float s_int = -1.0f;
@@ -473,12 +475,10 @@ void Game::update(float dt) {
             loadoutClick=cursor.x>=width*.12f&&cursor.x<width*.88f&&cursor.y>=height-62*ui&&cursor.y<height-26*ui;
         }
         if(!deathLoadoutOpen&&(pressed['L']||loadoutClick)&&loadoutPolicyNow().weaponsEditable()&&!(pvpOn()&&pvpm.over)) {
-            if(gadgetPickOpen)gadgetPickClose(true);
             armoryOpen();return;
         }
         if(deathLoadoutOpen) { arsenalFrame(dt); return; }
-        const bool pickerHasInput = gadgetPickUpdate();   // Y on the death screen opens the gadget picker; it holds the respawn click
-        if (!pickerHasInput && !gadgetPickOpen && !huntOn() && gameMode!=MODE_EXTRACTION && pressed[VK_SPACE] && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
+        if (!huntOn() && gameMode!=MODE_EXTRACTION && pressed[VK_SPACE] && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
             if (net.active()) respawnPlayer();
             else if (!pvpOn()) { gunScoreCarry += score; keepGunTier = true; deploy(); }
         }
@@ -487,7 +487,6 @@ void Game::update(float dt) {
 
     // playing
     if(deathLoadoutOpen) { deathLoadoutOpen=false;armoryFocusLost();armoryUi.initialized=false; }
-    if (gadgetPickOpen) gadgetPickClose(true);   // timed respawn (PvP) fired while the picker was open: apply a complete pick
     if (demo && !demoStatic) {
         keys[g_set.key[ACT_FORWARD]] = true;
         if (vm.dbgFlags & 2) keys[g_set.key[ACT_SPRINT]] = true;
@@ -1797,10 +1796,11 @@ int Game::grenadeCount(int type) const {
     if(type==GT_DSHK)return dshkAvailable()?dshk.charges:0;
     if(type==GT_SENTRY)return pvpOn()&&!huntOn()&&!worldWarOn()&&!pvpm.over?sentryCharges:0;
     if(type==GT_ANTIAIR)return antiAirAvailable()?antiAirCount():0;
-    if(type==GT_AIR)return airAvailable()?air.charges:0;
+    if(type==GT_AIR)return !airAvailable()?0:openKit()?air.charges:streakAvailable(gunshipLocalId(),armory::SS_AIR_SUPPORT);
     if(type==GT_GUNSHIP){
         if(!gunshipAvailable())return 0;
-        return gunshipRemaining(gunship,gunshipLocalId(),airLife(gunshipLocalId()));
+        const int sorties=gunshipRemaining(gunship,gunshipLocalId(),airLife(gunshipLocalId()));
+        return openKit()?sorties:std::min(sorties,streakAvailable(gunshipLocalId(),armory::SS_GUNSHIP));
     }
     return type == GT_FLASH ? flashGren : (type == GT_SMOKE ? smokeGren : grenades);
 }
@@ -1872,10 +1872,14 @@ void Game::throwGrenade() {
 void Game::updateGrenadeInput(float dt) {
     if(rocketArenaOn()||christmasOn()||infectionOn()){cooking=false;cookT=0;return;}
     if (state != ST_PLAY) { cooking = false; cookT = 0; return; }
-    const bool press = actPressed(ACT_GRENADE), down = actDown(ACT_GRENADE);
-    if (actPressed(ACT_GRENADE_TYPE) && !cooking) cycleGrenadeType();
+    streakInput(dt);
+    const bool split = !openKit() && loadoutPolicyNow().splitEquipment && gadgetPoolSize() > 3;
+    if (split) equipmentInput();                          // each equipment key puts its own item in hand
+    const int key = split ? equipAction : (int)ACT_GRENADE;
+    const bool press = actPressed(key), down = actDown(key);
+    if (!split && actPressed(ACT_GRENADE_TYPE) && !cooking) cycleGrenadeType();
     // Out of the selected utility: G jumps to the next one that still has charges and uses it right away.
-    if (press && !cooking && grenadeCount(grenadeType) <= 0 && gadgetSlots() > 1 && !(grenadeType == GT_DSHK && dshk.on) && !antiAirHandsBusy()) {
+    if (!split && press && !cooking && grenadeCount(grenadeType) <= 0 && gadgetSlots() > 1 && !(grenadeType == GT_DSHK && dshk.on) && !antiAirHandsBusy()) {
         int cur = 0; for (int i = 0; i < gadgetSlots(); i++) if (gadgetSlot(i) == grenadeType) { cur = i; break; }
         for (int i = 1; i < gadgetSlots(); i++) {
             const int cand = gadgetSlot((cur + i) % gadgetSlots());
@@ -1946,6 +1950,7 @@ void Game::flashBang(const Vec3& pos) {
     bool los = d < 0.6f || lineOfSight(pos + Vec3(0, 0.15f, 0), eye);
     float blind = state == ST_PLAY ? flashPlayerBlind(d, facing, los) : 0.0f;
     if (blind > 0.0f) {
+        blind *= perkFlashScale(hasPerk(PERK_HARDENED) ? PERK_HARDENED : 0);
         if (blind > flashBlind) { flashBlind = blind; flashBlindTotal = blind; }
         audio.playTinnitus(std::min(blind, 4.5f));
     }

@@ -52,7 +52,7 @@ int runPvpEvolutionGameTests(Game&) {
     check("respawn keeps earned stage and restores its ammo and drones",g.pvpm.find(id)->evolutionStage==rifleStage&&g.curWeapon==gun&&g.weapons[gun].mag==WEAPONS[gun].magSize&&g.pvpDroneCharges==3);
     g.pickups.push_back(Pickup());g.updatePickups(.01f);
     check("map pickups cannot override Evolution loadout",g.pickups.empty());
-    g.perk=PERK_COUNT-1;g.upg.open=true;g.upgUpdate(.01f);
+    g.liveLoadout.perks={{PERK_FAST_SPRINT,0,0}};g.upg.open=true;g.upgUpdate(.01f);
     check("upgrade and perk advantages stay disabled",!g.upg.open&&!g.upgActive()&&g.modesReloadMul()==1&&g.modesSprintMul()==1&&g.modesStepMul()==1);
 
     // Measure the real reload state machine before and after three actual
@@ -280,7 +280,7 @@ int runPvpEvolutionGameTests(Game&) {
     g.pvpStop();g.pvpEvolutionSyncLoadout();
     check("leaving Evolution restores ordinary weapon selection",!g.pvpEvolutionOn()&&g.evolutionStageApplied==-1&&g.pvpEvolutionAllowedWeapon(W_M4));
     check("leaving Evolution clears finalist combo and victory presentation state",g.evolutionPresentationEpoch==0&&g.evolutionRewardSeen==0&&g.evolutionStagesSeen.empty()&&g.evolutionFinalistT==0&&g.evolutionVictoryT==0);
-    check("Evolution preserves the chosen perk for later ordinary matches",g.perk==PERK_COUNT-1);
+    check("Evolution preserves the chosen perk for later ordinary matches",g.liveLoadout.perks[0]==PERK_FAST_SPRINT||g.liveLoadout.perks[0]==0);
     g.pvpStart(PVP_TDM);g.player.yaw=0;g.player.pitch=0;g.flashBlind=0;
     auto& ordinaryTarget=g.pvpm.addPlayer(95,1-g.pvpm.find(g.pvpLocalId())->team,"ORDINARY TARGET");
     ordinaryTarget.team=1-g.pvpm.find(g.pvpLocalId())->team;

@@ -1,11 +1,12 @@
 // Game glue for the extra PvP modes (modes.h): input, host-authoritative replication, damage, HUD, world markers, perk multipliers.
 // Host/solo: tick (PvpMatch::tick -> ModeState), apply sentry hits, broadcast "PM" state + reliable "PE" events.
-// Client: sends "MI U <0|1>" (hold E) and "MI Z <type> x y z yaw" (streak key Z); mirrors PM / PE lines.
+// Client: sends "MI U <0|1>" (hold E) and "MI Z <type> x y z yaw" (streak key, support_systems.cpp); mirrors PM / PE lines.
 #include "game.h"
 #include "armory_game.h"
 #include "pvp.h"
 #include "hud_layout.h"
 #include "pvp_visibility.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -19,24 +20,17 @@ float Game::modesReloadMul() const {
     }
     if(huntOn())return 1.f;
     if(pvpEvolutionOn())return std::min(1.5f,evolutionChaosReloadMul()/pvpm.evolutionReloadScale(pvpLocalId()));
-    return gameMode!=MODE_EXTRACTION && pvpm.active && !worldWarOn() ? 1.0f / perkReloadScale(perk) : 1.0f;
+    return hasPerk(PERK_QUICK_RELOAD) ? 1.0f / perkReloadScale(PERK_QUICK_RELOAD) : 1.0f;
 }
-float Game::modesSprintMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn() || rocketArenaOn()) ? perkSprintScale(perk) : 1.0f; }
-float Game::modesRegenMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn() || rocketArenaOn()) ? perkRegenScale(perk) : 1.0f; }
-float Game::modesStepMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn() || rocketArenaOn()) ? perkStepScale(perk) : 1.0f; }
+float Game::modesSprintMul() const { return hasPerk(PERK_FAST_SPRINT) ? perkSprintScale(PERK_FAST_SPRINT) : 1.0f; }
+float Game::modesRegenMul() const { return hasPerk(PERK_REGEN) ? perkRegenScale(PERK_REGEN) : 1.0f; }
+float Game::modesStepMul() const { return hasPerk(PERK_SILENT) ? perkStepScale(PERK_SILENT) : 1.0f; }
 
 void Game::modesScavenge() {
-    if(huntOn() || pvpEvolutionOn() || worldWarOn() || rocketArenaOn() || infectionOn())return;
-    if(gameMode==MODE_EXTRACTION)return;
-    float f = perkScavengeAmmo(perk);
-    if (!pvpm.active || f <= 0) return;
+    if(infectionOn()||gameMode==MODE_EXTRACTION||!hasPerk(PERK_SCAVENGER))return;
+    const float f = perkScavengeAmmo(PERK_SCAVENGER);
     WeaponState& w = weapons[curWeapon];
     w.reserve = std::min(weaponMaxReserve(w, curWeapon), w.reserve + std::max(1, (int)(weaponMagSize(w, curWeapon) * f)));
-}
-
-static int firstReady(const PvpMatch& m, int id) {
-    for (auto& p : m.ms.pls) if (p.id == id && !p.ready.empty()) return p.ready.front();
-    return 0;
 }
 
 void Game::modesOnEvent(const ModeEvent& e) {
@@ -60,7 +54,7 @@ void Game::modesOnEvent(const ModeEvent& e) {
         case ModeEvent::SWAP: addFeed("SIDES SWAPPED", gold); break;
         case ModeEvent::TAG_CONFIRM: addFeed(e.a == me ? "KILL CONFIRMED" : nameOf(e.a) + " CONFIRMED A KILL", gold); break;
         case ModeEvent::TAG_DENY: addFeed(e.a == me ? "KILL DENIED" : nameOf(e.a) + " DENIED A TAG", white); break;
-        case ModeEvent::STREAK_EARNED: if (e.a == me) addFeed(std::string(STREAK_NAMES[clampInt(e.b, 0, STK_COUNT - 1)]) + " READY - PRESS Z", gold); break;
+        case ModeEvent::STREAK_EARNED: if (e.a == me) addFeed(std::string(STREAK_NAMES[clampInt(e.b, 0, STK_COUNT - 1)]) + " READY - PRESS " + keyName(g_set.key[ACT_STREAK]), gold); break;
         case ModeEvent::STREAK_USED: addFeed(nameOf(e.a) + " CALLED IN " + STREAK_NAMES[clampInt(e.b, 0, STK_COUNT - 1)], white); break;
         case ModeEvent::CRATE_CLAIMED:
             if(e.a==CR_HEALTH&&(!net.active()||net.isHost())) {
@@ -90,13 +84,16 @@ void Game::modesUpdate(float dt, bool authority) {
     const PvpPlayer* lp = pvpm.find(me);
     bool alive = lp && lp->alive && state == ST_PLAY && !pvpm.over;
     bool useHeld = alive && keys['E'];
-    bool zp = alive && pressed['Z'];
-    float yaw = player.yaw;
-    Vec3 fwd(-std::sin(yaw), 0, -std::cos(yaw));
-    Vec3 dropPos = player.pos + fwd * 2.0f;
+    // Tracker: remember where living enemies have walked for a few seconds.
+    for (auto& print : trackerPrints) print.second -= dt;
+    trackerPrints.erase(std::remove_if(trackerPrints.begin(), trackerPrints.end(), [](const std::pair<Vec3,float>& p) { return p.second <= 0; }), trackerPrints.end());
+    if (alive && hasPerk(PERK_TRACKER) && (trackerT -= dt) <= 0) {
+        trackerT = .35f;
+        for (const auto& c : pvpRadarContacts(pvpm, net.players(), me, lp->team, net.active(), net.ffa()))
+            if (!c.friendly && trackerPrints.size() < 160 && length2(c.pos - player.pos) < 35.f * 35.f) trackerPrints.push_back({c.pos, 4.f});
+    }
     if (authority) {
         ms.setUse(me, useHeld);
-        if (zp) { int t = firstReady(pvpm, me); if (t) ms.useStreak(pvpm, me, t, dropPos, yaw); }
         for (auto& in : net.evModeIn) {
             if (in.line.rfind("MI U ", 0) == 0) ms.setUse(in.player, in.line.size() > 5 && in.line[5] == '1');
             else if (in.line.rfind("MI K ", 0) == 0) knifeNetReceive(in.line.c_str(), in.player);   // a client threw a blade: show it to everyone
@@ -123,10 +120,6 @@ void Game::modesUpdate(float dt, bool authority) {
         if (net.active() && (sent || joined || modeSyncT <= 0)) { net.sendPvp(modeEncode(pvpm), sent || joined); modeSyncT = 0.5f; }
     } else {
         if (useHeld != modeUseSent) { modeUseSent = useHeld; net.sendModeInput(std::string("MI U ") + (useHeld ? "1" : "0")); }
-        if (zp) {
-            int t = firstReady(pvpm, me);
-            if (t) { char b[120]; snprintf(b, sizeof b, "MI Z %d %.2f %.2f %.2f %.3f", t, dropPos.x, dropPos.y, dropPos.z, yaw); net.sendModeInput(b); }
-        }
     }
 }
 
@@ -172,19 +165,34 @@ void Game::modesDrawHud() {
         C(oy, 0.5f, ms.hpContested ? Vec4(1, 0.5f, 0.3f, 1) : white, b);
         C(oy + 15.0f * ui, 0.4f, ms.hpOwner >= 0 ? teamC(ms.hpOwner) : dim, ms.hpContested ? "CONTESTED" : (ms.hpOwner >= 0 ? std::string(pvpTeamName(ms.hpOwner,pvpm.mode)) + " HOLD THE HILL" : std::string("UNCLAIMED")));
     }
-    // streak / perk column under the minimap (powerups zone)
-    if((huntOn() || pvpEvolutionOn() || worldWarOn() || rocketArenaOn()))return;
-    float px = HL[HE_POWERUPS].x, py = HL[HE_POWERUPS].y;
-    float y = py;
-    if (perk > 0) { hud.text(fontSmall, px, y, 0.4f * ui, dim, std::string("PERK  ") + PERK_NAMES[perk]); y += 14.0f * ui; }
-    for (auto& p : ms.pls) {
-        if (p.id != me) continue;
-        for (size_t i = 0; i < p.ready.size(); i++) { hud.text(fontSmall, px, y, 0.45f * ui, i == 0 ? gold : dim, std::string(i == 0 ? "Z  " : "   ") + STREAK_NAMES[clampInt(p.ready[i], 0, STK_COUNT - 1)] + " READY"); y += 14.0f * ui; }
-        int nxt = 0;
-        for (int t = 1; t < STK_COUNT; t++) if (p.kills < STREAK_AT[t]) { nxt = t; break; }
-        if (nxt) { hud.text(fontSmall, px, y, 0.38f * ui, dim, std::string("STREAK ") + std::to_string(p.kills) + "/" + std::to_string(STREAK_AT[nxt]) + " " + STREAK_NAMES[nxt]); y += 13.0f * ui; }
+    supportDrawHud();
+}
+
+// Perks, the three scorestreaks with their score, and radar state, in the column under the minimap.
+void Game::supportDrawHud() {
+    if (huntOn() || rocketArenaOn() || openKit()) return;
+    const float W = (float)width, H = (float)height, ui = hudUi(W, H);
+    const HudLayout HL = hudLayout(W, H);
+    const Vec4 dim(0.75f, 0.78f, 0.75f, 0.95f), gold(0.95f, 0.85f, 0.35f, 1);
+    const float px = HL[HE_POWERUPS].x;
+    float y = HL[HE_POWERUPS].y;
+    auto line = [&](float scale, const Vec4& color, const std::string& text) { hud.text(fontSmall, px, y, scale * ui, color, text); y += 14.0f * ui; };
+    std::string perks;
+    for (int p = 1; p < PERK_COUNT; p++) if (hasPerk(p)) perks += (perks.empty() ? "" : " / ") + std::string(PERK_NAMES[p]);
+    if (!perks.empty()) line(0.34f, dim, perks);
+    std::vector<int> ready = streakReady();
+    const std::string key = keyName(g_set.key[ACT_STREAK]);
+    for (size_t i = 0; i < ready.size(); i++) line(0.45f, i == 0 ? gold : dim, (i == 0 ? key + "  " : std::string("   ")) + STREAK_NAMES[clampInt(ready[i], 0, STK_COUNT - 1)] + " READY");
+    for (int s : streakChoices()) {
+        int have = 0, need = 0;
+        if (std::find(ready.begin(), ready.end(), s) == ready.end() && streakProgress(s, have, need))
+            line(0.38f, dim, std::string(STREAK_NAMES[s]) + "  " + std::to_string(have) + "/" + std::to_string(need));
     }
-    if (ms.teamSeesEnemies(pvpm, myTeam)) hud.text(fontSmall, px, y, 0.4f * ui, Vec4(0.4f, 0.9f, 1, 1), "UAV ONLINE " + std::to_string((int)std::ceil(ms.uavUntil[myTeam] - pvpm.t)));
+    if (!pvpOn()) return;
+    const PvpPlayer* lp = pvpm.find(pvpLocalId());
+    const int team = lp ? lp->team : 0;
+    if (pvpm.ms.teamSeesEnemies(pvpm, team)) line(0.4f, Vec4(0.4f, 0.9f, 1, 1), "UAV ONLINE " + std::to_string((int)std::ceil(pvpm.ms.uavUntil[team] - pvpm.t)));
+    if (pvpm.teamMode() && pvpm.ms.teamJammed(pvpm, team)) line(0.4f, Vec4(1, 0.45f, 0.3f, 1), "RADAR JAMMED");
 }
 
 void Game::modesMinimap(float mx, float my, float msz, float span, float padX, float padZ) {
@@ -246,9 +254,14 @@ void Game::modesMinimap(float mx, float my, float msz, float span, float padX, f
     // and every living Katana finalist supply exact contacts. Raw contacts
     // also serve world boxes and must not be quantized at their source.
     auto contacts=pvpRadarContacts(pvpm,net.players(),me,myTeam,net.active(),net.ffa());
+    // Ghost keeps an enemy off the minimap; a counter-UAV takes every enemy off it.
+    const bool jammed=pvpm.active&&pvpm.teamMode()&&ms.teamJammed(pvpm,myTeam);
+    contacts.erase(std::remove_if(contacts.begin(),contacts.end(),[&](const PvpRadarContact& c){
+        const auto* s=ms.find(c.id);return !c.friendly&&(jammed||(s&&perkIn(s->perks,PERK_GHOST)));}),contacts.end());
     const bool droneScan=pvpDroneScanning();
     std::vector<int> revealed;
     if(droneScan)for(const auto& contact:contacts)if(!contact.friendly&&pvpDroneCanReveal(contact.id))revealed.push_back(contact.id);
+    if(pvpm.active&&pvpm.teamMode()&&ms.teamSeesEnemies(pvpm,myTeam))for(const auto& contact:contacts)if(!contact.friendly)revealed.push_back(contact.id);   // UAV
     const int bounty=pvpEvolutionOn()&&pvpm.evolutionPulseActive()?pvpm.evolutionLeader():-1;
     if(bounty>0&&bounty!=me)revealed.push_back(bounty);
     for(const auto& p:pvpm.pl)if(p.id!=me&&pvpEvolutionKatanaMarked(pvpm,p))revealed.push_back(p.id);
@@ -347,6 +360,8 @@ void Game::modesDrawWorld() {
         box(c.pos + Vec3(0, 0.62f + fall * 12.0f, 0), Vec3(0.74f, 0.06f, 0.74f), Vec3(0.2f, 2.5f, 0.2f));
     }
     for (const auto& sentry : ms.sentries) sentryDraw(sentry,pvpm.t);
+    if (hasPerk(PERK_TRACKER)) for (const auto& print : trackerPrints)
+        box(print.first + Vec3(0, 0.03f, 0), Vec3(0.16f, 0.02f, 0.16f), Vec3(2.6f, 0.9f, 0.2f) * (print.second / 4.0f));
     if (pvpm.mode == PVP_SND && (ms.planted || ms.carrier < 0) && ms.roundLive) {
         bool blink = !ms.planted || std::fmod(pvpm.t, std::max(0.2f, ms.bombLeft / 20.0f)) < 0.1f;
         box(ms.bombPos + Vec3(0, 0.12f, 0), Vec3(0.4f, 0.24f, 0.25f), blink ? Vec3(3.0f, 0.4f, 0.2f) : Vec3(0.3f, 0.1f, 0.1f));

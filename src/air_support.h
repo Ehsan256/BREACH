@@ -52,6 +52,7 @@ struct AirSupport {
     int charges=1;
     float syncT=0;
     std::map<int,int> spentLife;
+    std::map<int,int> streakSpent;   // co-op: kill-earned markers already used, per owner
     std::set<int> creditedEnemies;
     std::vector<AirStrike> strikes;
 };
