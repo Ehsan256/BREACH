@@ -235,7 +235,7 @@ int Game::runAllTests() {
             s[i].rc = 1;
             logLine("[alltests] FAIL %s threw: %s", s[i].name, error.what());
         }
-        const char* tag=i==36?"squadtest":i==37?"wave-support":i==38?"pvebalance":i==39?"recoverytest":s[i].name;
+        const char* tag=i==36?"squadtest":i==37?"wave-support":i==38?"pvebalance":i==39?"recoverytest":i==79?"frame":s[i].name;   // infection-frame logs as [frame]
         scan(from,tag,s[i].pass,s[i].fail);
         if(i==33){int pass=0,fail=0;scan(from,"train-game",pass,fail);s[i].pass+=pass;s[i].fail+=fail;}
         if(i==28){int pass=0,fail=0;scan(from,"hunt-game",pass,fail);s[i].pass+=pass;s[i].fail+=fail;}
