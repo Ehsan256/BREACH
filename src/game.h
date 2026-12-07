@@ -380,6 +380,8 @@ struct Enemy {
     int coopBotId=0; // friendly Zombie companion; never a hostile or PvP participant
     WeaponPresentation presentation;
     float operatorPitch=0;
+    int stowedWeapon=-1, stowedMelee=-1; // render only: back / holster gun and the class melee (0 knife, 1 katana)
+    armory::WeaponConfig stowedBuild;
     float rescuePose=0, rescueHelp=0; // Blackwater local articulated recovery / helping blend
     int worldWarFaction = -1; // Render-only, derived from authoritative PvP team.
     int operatorId = -1;          // multiplayer operator; -1 uses the enemy model
@@ -2174,6 +2176,15 @@ public:
     loadout::Carry carry;
     armory::Loadout liveLoadout;                 // class issued at the last spawn / grace swap
     loadout::LoadoutPolicy loadoutPolicyNow() const;
+    loadout::LoadoutPolicy loadoutPolicyFor(int player) const;
+    // game_net.cpp: the descriptor request / accept path (spawn and grace swaps)
+    bool loadoutNetHave = false, loadoutNetDirty = false, loadoutNetGrace = false, loadoutNetSentGrace = false;
+    unsigned loadoutNetReq = 0, loadoutNetAnswered = 0;
+    int loadoutNetLife = 0, loadoutNetEpoch = 0;
+    float loadoutNetRetry = 0;
+    std::string loadoutNetSent;
+    void loadoutNetPump();
+    bool loadoutNetAccept(int sender, int epoch, int life, unsigned req, bool grace, int operatorId, const std::string& token);
     bool loadoutCarryActive() const;
     bool loadoutCarries(int weapon) const;
     std::vector<int> loadoutWeapons() const;

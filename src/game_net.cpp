@@ -48,6 +48,62 @@ static std::string num(int v) {
     return std::string(b);
 }
 
+// The owner asks, the host answers with what it accepts, and everyone learns it from "LD".
+bool Game::loadoutNetAccept(int sender,int epoch,int life,unsigned req,bool grace,int op,const std::string& token) {
+    NetPlayer* peer=net.findById(sender);
+    armory::Loadout wanted;
+    if(!net.isHost()||!peer||epoch!=net.pvpEpoch||!req||op<0||op>=SKIN_COUNT||!netLoadoutDecode(token,wanted))return false;
+    if(pvpOn()){const auto* p=pvpm.find(sender);if(!p||life!=p->life)return false;}
+    if(req<=peer->loadoutReq) { // duplicate or reordered: repeat the newest answer
+        if(req==peer->loadoutReq&&!peer->loadout.empty())net.hostSetLoadout(sender,peer->loadoutLife,req,peer->loadout);
+        return false;
+    }
+    // One class per PvP life; anything after it is a swap and only the spawn window allows it (slack covers latency).
+    const bool swap=!peer->loadout.empty()&&(pvpOn()?peer->loadoutLife==life&&peer->loadoutEpoch==epoch:grace);
+    if(swap&&realNow()-peer->loadoutSpawnAt>8.f){net.hostSetLoadout(sender,life,req,peer->loadout);return false;}
+    const bool legal=netLoadoutValidate(wanted,loadoutPolicyFor(sender),op,peer->team)==0;
+    if(!swap)peer->loadoutSpawnAt=realNow();
+    net.hostSetLoadout(sender,life,req,netLoadoutEncode(wanted));
+    return legal;
+}
+
+void Game::loadoutNetPump() {
+    if(!net.active())return;
+    if(net.isHost())for(auto it=net.evModeIn.begin();it!=net.evModeIn.end();) {
+        if(it->line.rfind("MI LD ",0)!=0){++it;continue;}
+        std::istringstream in(it->line);std::string mi,kind,token,extra;int epoch,life,grace,op;unsigned req;
+        if((in>>mi>>kind>>epoch>>life>>req>>grace>>op>>token)&&!(in>>extra))loadoutNetAccept(it->player,epoch,life,req,grace!=0,op,token);
+        it=net.evModeIn.erase(it);
+    }
+    const NetPlayer* me=net.findById(net.myId());
+    if(net.status()!=NET_READY||!me||!loadoutNetHave)return;
+    const int life=pvpOn()?pvpAppliedLife:me->pvpLife;
+    if(pvpOn()&&life<=0)return;
+    const bool fresh=loadoutNetDirty||life!=loadoutNetLife||net.pvpEpoch!=loadoutNetEpoch;
+    if(fresh) {
+        loadoutNetSent=netLoadoutEncode(liveLoadout);
+        loadoutNetSentGrace=loadoutNetDirty&&loadoutNetGrace;
+        loadoutNetLife=life;loadoutNetEpoch=net.pvpEpoch;loadoutNetDirty=false;
+        ++loadoutNetReq;loadoutNetRetry=0;
+    }
+    if(me->loadoutReq<loadoutNetReq) { // unanswered
+        loadoutNetRetry-=frameTime;
+        if(!fresh&&loadoutNetRetry>0)return;
+        loadoutNetRetry=2.f;
+        if(net.isHost())loadoutNetAccept(net.myId(),loadoutNetEpoch,life,loadoutNetReq,loadoutNetSentGrace,g_set.skin,loadoutNetSent);
+        else net.sendModeInput("MI LD "+std::to_string(loadoutNetEpoch)+" "+std::to_string(life)+" "+std::to_string(loadoutNetReq)+
+            (loadoutNetSentGrace?" 1 ":" 0 ")+std::to_string(g_set.skin)+" "+loadoutNetSent);
+    }
+    me=net.findById(net.myId());
+    if(!me||me->loadoutReq!=loadoutNetReq||loadoutNetAnswered==loadoutNetReq)return;
+    loadoutNetAnswered=loadoutNetReq;
+    armory::Loadout accepted;
+    if(me->loadout==loadoutNetSent||!netLoadoutDecode(me->loadout,accepted))return;
+    accepted.name=liveLoadout.name;
+    loadoutApply(accepted,true);   // the host's answer replaces what it refused
+    loadoutNetDirty=false;
+}
+
 void Game::respawnPlayer() {
     dshkReset();
     if(gameMode==MODE_EXTRACTION)return;
@@ -79,7 +135,7 @@ void Game::respawnPlayer() {
     player.deathTimer = 0;
     player.slideT=player.slideCooldown=player.slidePose=player.slideBuffer=0;
     player.loco=LocoState();player.motion=LocoControl();
-    deathLoadoutOpen=false;armoryFocusLost();armoryUi.initialized=false;
+    deathLoadoutOpen=gadgetPickOpen=false;armoryFocusLost();armoryUi.initialized=false; // no death-screen modal survives a spawn
     player.eye = 1.7f;
     player.eyeTarget = 1.7f;
     player.vel = Vec3(0, 0, 0);
@@ -205,6 +261,7 @@ void Game::netHandleEvents() {
     }
     netxGamePump(*this);              // voice chat / map-change rejoin (netx_game.cpp)
     if (!net.active()) return;
+    loadoutNetPump();
     waveSupportNet();
     dshkNetPump(); // Host-owned emplacements and finite mounted fire, before shared mode queues drain.
     upgNetPump();                     // weapon upgrades (upgrade.cpp): host validates purchases, client applies answers
@@ -650,6 +707,14 @@ void Game::drawNetPlayers() {
         const bool mountedDshk=p.alive&&mountedGun!=dshkRemotes.end()&&mountedGun->second.deployed&&mountedGun->second.on;
         tmp.operatorWeapon = mountedDshk?PVP_DSHK_WEAPON:launcher?6:p.weapon;
         const auto* infectionActor = infectionOn() ? pvpm.find(p.id) : nullptr;
+        tmp.stowedWeapon=tmp.stowedMelee=-1;
+        armory::Loadout worn;
+        if(!launcher&&!mountedDshk&&loadoutPolicyFor(p.id).kit==loadout::KIT_PLAYER&&netLoadoutDecode(p.loadout,worn)) {
+            // With a gun in hand the other one is carried; with anything else the primary is.
+            tmp.stowedBuild=worn.build[p.weapon==worn.build[0].weapon?1:0];
+            tmp.stowedWeapon=tmp.stowedBuild.weapon;
+            tmp.stowedMelee=p.weapon==W_KATANA?-1:worn.melee;
+        }
         if (infectionOn() && (!infectionActor || !infectionActor->connected)) continue;
         const bool infected = infectionInfected(p.id);
         tmp.zombie = infected;tmp.creature=-1;tmp.scale=1;
@@ -827,7 +892,10 @@ void Game::drawNetPlayers() {
                 lastSlot=-1;
                 return;
             }
-            if(drawHeldWeaponPart(m,id,tmp.presentation,p.attach)){lastSlot=-1;return;}
+            WeaponPresentation stowed;
+            const bool onBack=tmp.stowedWeapon>=0&&id>=WORLD_WEAPON_ID&&(id-WORLD_WEAPON_ID)/WORLD_WEAPON_STRIDE==tmp.stowedWeapon;
+            if(onBack){stowed.configuration=tmp.stowedBuild;stowed.armoryConfigured=true;stowed.camo=tmp.stowedBuild.skin;}
+            if(drawHeldWeaponPart(m,id,onBack?stowed:tmp.presentation,p.attach)){lastSlot=-1;return;}
             sceneShader.setMat4("uModel", m);
             if (id == ENEMY_FLASH_ID) {
                 sceneShader.set1i("uUseTex",0);sceneShader.set1i("uUseNormal",0);sceneShader.set1i("uOperatorSurface",0);

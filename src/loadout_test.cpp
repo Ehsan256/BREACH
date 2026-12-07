@@ -294,6 +294,60 @@ int runLoadoutTests(Game&) {
         remove();
     }
 
+    // ---------------------------------------------------------------- loadout descriptor (network)
+    g.pvpStop(); g.net.leave();
+    {
+        armory::Loadout legal = armory::presetLoadout(1), back;
+        legal.melee = 1;
+        const std::string token = netLoadoutEncode(legal);
+        check("the descriptor round-trips every slot", token.size() == LOADOUT_NET_TOKEN_SIZE && netLoadoutDecode(token, back) && netLoadoutEncode(back) == token &&
+            back.melee == 1 && back.perks == legal.perks && back.streaks == legal.streaks);
+        check("malformed descriptors are refused", !netLoadoutDecode(token.substr(1), back) && !netLoadoutDecode(token + "0", back) &&
+            !netLoadoutDecode(std::string(LOADOUT_NET_TOKEN_SIZE, 'z'), back));
+        const auto open = loadoutPolicy({MODE_PRACTICE, PVP_TDM});
+        auto fixes = [&](armory::Loadout l, const LoadoutPolicy& p, int op) { return netLoadoutValidate(l, p, op, 0); };
+        check("a legal class passes validation unchanged", fixes(legal, open, 0) == 0);
+        armory::Loadout two = legal; two.build[1] = armory::WeaponConfig(); two.build[1].weapon = W_M4;
+        armory::Loadout overkill = two; overkill.perks[0] = PERK_OVERKILL;
+        armory::Loadout signature = legal; signature.build[0] = armory::WeaponConfig(); signature.build[0].weapon = W_BASTION;
+        armory::Loadout tiers = legal; tiers.perks = {{PERK_GHOST, PERK_GHOST, PERK_GHOST}};
+        armory::Loadout repeated = legal; repeated.streaks = {{armory::SS_UAV, armory::SS_UAV, armory::SS_UAV}};
+        check("illegal choices are rejected", fixes(two, open, 0) > 0 && fixes(overkill, open, 0) == 0 && fixes(signature, open, 0) > 0 &&
+            fixes(signature, open, 1) == 0 && fixes(tiers, open, 0) > 0 && fixes(repeated, open, 0) > 0);
+
+        Net client;
+        client.m_role = NET_CLIENT; client.m_haveHost = true; client.m_id = 2; client.pvpEpoch = 7;
+        NetPlayer other; other.id = 1; client.m_players.push_back(other);
+        sockaddr_in host{}, stranger{}; stranger.sin_port = 9;
+        const std::string newer = netLoadoutEncode(overkill);
+        auto receive = [&](int epoch, unsigned req, const std::string& t, const sockaddr_in& from) {
+            client.handle(("LD 1 " + std::to_string(epoch) + " 1 " + std::to_string(req) + " " + t).c_str(), from, 0);
+        };
+        receive(7, 5, newer, host);
+        receive(7, 4, token, host); receive(6, 6, token, host); receive(7, 6, token, stranger); receive(7, 6, token + " x", host);
+        check("reordered, old-epoch, foreign and trailing descriptor lines are ignored",
+            client.findById(1)->loadout == newer && client.findById(1)->loadoutReq == 5);
+
+        g.gameMode = MODE_SURVIVAL;
+        g.net.m_role = NET_HOST; g.net.m_id = 1;
+        NetPlayer peer; peer.id = 2; g.net.m_players.push_back(peer);
+        const int epoch = g.net.pvpEpoch;
+        auto* p = g.net.findById(2);
+        const bool accepted = g.loadoutNetAccept(2, epoch, 0, 3, false, 0, token);
+        check("the host accepts and keeps a legal class", accepted && p->loadout == token && p->loadoutReq == 3);
+        g.loadoutNetAccept(2, epoch, 0, 2, false, 0, newer);
+        check("a stale request does not replace it", p->loadout == token && p->loadoutReq == 3);
+        const bool refused = !g.loadoutNetAccept(2, epoch, 0, 4, false, 0, netLoadoutEncode(two));
+        check("the host answers an illegal class with a legal one", refused && p->loadoutReq == 4 && netLoadoutDecode(p->loadout, back) &&
+            armory::isSidearm(back.build[1].weapon));
+        g.loadoutNetAccept(2, epoch, 0, 5, true, 0, token);
+        const bool early = p->loadout == token;
+        p->loadoutSpawnAt -= 100;
+        g.loadoutNetAccept(2, epoch, 0, 6, true, 0, newer);
+        check("a grace swap is accepted only inside the spawn window", early && p->loadout == token && p->loadoutReq == 6);
+        g.net.leave();
+    }
+
     g.pvpStop(); g.net.leave();
     g_set = settings; g_upgLocal = upgrades; prog::g_prof = profile;
     prog::g_profReadOnly = readOnly; prog::g_profDirty = dirty;

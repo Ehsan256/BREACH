@@ -125,6 +125,8 @@ struct NetPlayer {
     LocoState loco; bool hasLoco=false;    // owner's movement state, presentation only
     armory::WeaponConfig armoryConfig;
     bool armoryConfigured=false;
+    // Host-accepted loadout descriptor ("LD"): request it answers, the life it was made in and (host) when that life's class was issued.
+    std::string loadout; unsigned loadoutReq=0; int loadoutLife=0, loadoutEpoch=0; float loadoutSpawnAt=0;
     int pvpLife=0, ownerLife=0;
     NetMotion motion;
     uint32_t moveSeq=0; double moveTime=0;
@@ -192,6 +194,7 @@ class Net {
     friend int runReconnectTests(Game&);
     friend int runExtractionNetTests(Game&);
     friend int runBodyTests(Game&);
+    friend int runLoadoutTests(Game&);
 public:
     bool huntActive=false;
     std::function<bool(int,Vec3&,float&,float&,int&)> huntMoveGate;
@@ -236,6 +239,7 @@ public:
     void setLocalArmory(const armory::WeaponConfig& c);
     std::function<armory::WeaponConfig(int weapon)> localArmory; // deployed state only; called at hit creation
     std::function<bool(int shooter,const armory::WeaponConfig&)> armoryGate; // host mode policy, no account ownership claims
+    void hostSetLoadout(int id,int life,unsigned req,const std::string& token);   // host -> everyone, reliable; repeated with the roster stats
     void setLocalSkin(int skin);                                        // shared via "SK" messages (operator skins)
     void setLocalIdent(int level, int title, int emblem, int charm);    // shared via "LV" messages (level / title in lobby + scoreboard)
     void sendToPlayer(int id, const std::string& line);                 // host -> one client, reliable (killcam data)
