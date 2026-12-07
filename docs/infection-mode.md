@@ -1,6 +1,6 @@
 # Infection
 
-Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 81 / snapshot IF18). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
+Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 83 / snapshot IF19). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
 
 ## Round rules
 
@@ -18,7 +18,7 @@ Other infected respawn after two seconds. Patient Zero's opening health multipli
 
 ## Choose your infected
 
-Open **Settings → Gameplay → Choose your infected**, or the same button in Infection multiplayer setup. The seven cards contain images rendered from the actual textured in-game meshes, class descriptions, and statistics. Use arrows, 1–7, or click a card, then confirm. The preference is saved. During an active round, confirming a different form retires the current infected body and automatically redeploys it after two seconds. This does not award a kill, add a death or consume a respawn ticket. Dead players keep their existing respawn schedule; an exhausted player cannot regain a life by changing forms. Humans select the form they will use if infected. **C no longer changes forms.**
+Open **Settings → Gameplay → Choose your infected**, or the same button in Infection multiplayer setup. The eight cards contain images rendered from the actual textured in-game meshes, class descriptions, and statistics. Use arrows, 1–8, or click a card, then confirm. The preference is saved. During an active round, confirming a different form retires the current infected body and automatically redeploys it after two seconds. This does not award a kill, add a death or consume a respawn ticket. Dead players keep their existing respawn schedule; an exhausted player cannot regain a life by changing forms. Humans select the form they will use if infected. **C no longer changes forms.**
 
 | Form | Standard HP | Role |
 | --- | ---: | --- |
@@ -29,8 +29,15 @@ Open **Settings → Gameplay → Choose your infected**, or the same button in I
 | Harpy | 125 | High steerable leap, endless running, no fall damage; left-click claws deal 30 damage (four hits against 100 HP). |
 | Teleporter | 135 | G flanks the nearest human within 8.125 m, twice per life; 1.9 m landing. |
 | Knightmare | 160 | G hooks objects or human bodies within 96 m; 2.78-second cooldown, moving swing armor, wall cling and a 60-damage ambush claw. Base claws deal 55. |
+| Ceiling Stalker | 120 | G enters a frame from outside and climbs onto the ceiling, or grips a visible wall/ceiling within 32 m. LMB pounces for 65; ground claws deal 40. |
 
-Tap fire to claw or hold for a lunge. Existing cover, range, cooldown, and poison collision checks still apply. Runner and Ironhide retain their rally howl on G. Bileweaver, Screamer, Teleporter and Knightmare use G for their class abilities instead. Right click listens for all forms; it never launches poison. The covered-entrance choice remains on 1/2 during respawn.
+Tap fire to claw or hold for a lunge. Existing cover, range, cooldown, and poison collision checks still apply. Runner and Ironhide retain their rally howl on G. Bileweaver, Screamer, Teleporter, Knightmare and Ceiling Stalker use G for their class abilities instead. Right click listens for all forms; it never launches poison. The covered-entrance choice remains on 1/2 during respawn.
+
+Ceiling Stalker can reach a building's interior ceiling with one G from outside a reachable doorway or window. The route sweeps its entire compact collision body, clears the frame header and climbs to the actual ceiling. Upper-window routes can bend upward around porch cover. Solid walls, closed openings and undersized passages still block entry. A lock marker identifies usable frames and surfaces. WASD crawls on the ceiling; forward climbs a wall and strafe follows it. The camera remains upright and mouse look stays live. Space drops safely or cancels a pending entry.
+
+Click LMB while attached to deliberately pounce along the selected aim. A short inhale warns nearby humans before release. Contact deals 65 damage once, with a seven-second recharge and a longer vulnerable recovery on a miss. A successful downward hit slides clear of the human's body during recovery. Surface movement and drops alone never deal damage. Humans can shoot the same hanging body they see, and the Stalker has no armor bonus. Its pale, continuous body uses nine authored animation clips, with quiet positional scratching while attached.
+
+Humans who stay within a small area for five seconds generate an intermittent heartbeat direction within 15 m. The Stalker receives broad directional arcs, not exact positions or silhouettes. Leaving the area clears that tracking. The existing class settings, respawn limits, conversion rules and round outcomes also apply to this form. See the [Ceiling Stalker validation](ceiling-stalker-validation.md) for the latest build and test results.
 
 Screamer has long volumetric hair and a torn gown on the existing licensed Siren rig, including a full scream pose. Her scream plays globally on the voice bus, respecting audio settings. It interrupts the positional zombie vocal channel and holds other growls until the reveal ends. Humans receive an exposure warning; living infected receive live human markers through cover and a temporary north-up radar. Markers disappear on conversion, death or expiry. The host validates class, life, spawn protection and remaining charge. Reliable snapshots carry a monotonic audio cue; duplicate packets cannot repeat it. A fresh scream can start when the previous three-second reveal has ended. All three charges return on respawn, while the cue history prevents delayed packets from replaying an old scream.
 
@@ -530,3 +537,20 @@ Real-map targeting checks include all 20 Elm Court panes, all 42 upper-floor cou
 Other selected suites passed: grapple flow (103), windows (35), Knightmare (57), predator abilities (46), Harpy (32), Infection rules (165), poison (68), expansion networking (28), shared health (41), melee (29), and shared PvP networking (172). The first five precede the final tall-frame targeting refinement; every report retains its own engine hash. The two unrelated specialty-launcher assertions previously reproduced on unchanged main remain documented above and were not rerun for this addition.
 
 The final 632 source fingerprints match the review executable. Actual 1280x720 OpenGL captures show the ready bracket, second-tap prompt and folded character with the cable attached to its hand. Capture fixtures retain a human participant so normal victory rules stay active. Reports and capture hashes are indexed in build_melee_review/frame-breach-validation.json. Networking was tested with real UDP peers on one PC; physical multi-PC LAN play and live host migration remain untested. Everyone must update together to protocol 81 / IF18.
+
+### Knightmare pursuit controls
+
+Completed grapples now hand movement back at ordinary running speed in the held movement direction. Sprint, crouch, analog input, low ceilings and claw recovery affect that speed. Releasing movement still brakes; cable speed is never carried into ordinary running. Window and roof arrivals use the same handoff, with the existing camera spring and collision solver.
+
+One G input is remembered during the final 200 ms of grapple recharge or claw recovery. It uses the current aim when both are ready. Double-tapping a frame during that interval preserves the frame-breach gesture; a single tap retains the normal double-tap decision interval. Additional taps cannot stack or prolong the queued action. Menus, death, respawn, class changes, round changes and Space cancel it.
+
+A marked opening stays selected for up to 150 ms after a small aim slip. A deliberate turn or a different valid opening changes the target immediately. Range, intervening cover, the passage and the landing are checked again while retaining the lock and by the host before launch.
+
+The first connected ambush claw within the existing three-second window removes up to one second of remaining grapple recharge. The reward is consumed once with the ambush; misses, blocked hits and protected humans cannot award it, and unused reductions cannot be saved for a later grapple. The host replicates the reduced deadline. Protocol 82 retains IF18 and permits only this bounded reduction; all LAN participants must update together.
+Pursuit validation (2026-12-07): **1,043 checks passed across 15 selected native suites**. The final executable passed all 92 new pursuit checks, covering running/sprinting arrival at 10/30/60/120 Hz, roof and window exits, crouch/headroom, analog input, recharge and claw buffering, fresh aim, double-tap intent, cancellation, frame-lock grace, newly blocked passages, range limits, animated misses/hits, single-use refunds, snapshot bounds, respawn and rematch. A remote owner completed buffered breaches and earned a synchronized refund with 12% packet loss and 20% duplication; a separate remote recharge check fired after the host deadline.
+
+The other 951 checks passed in frame breach, grapple flow, windows, predator abilities, Knightmare, Infection rules, loadouts, poison, Teleporter flow, Harpy, expansion networking, shared PvP health, melee and PvP networking. The delivery rebuild changes only two assertion labels from that regression build; production code is identical. The first pursuit fixture was corrected to put its test wall between the actual collision capsules and give its roof sufficient depth for a ledge landing; no gameplay assertion was removed.
+
+Retained-target validation averaged 0.131 ms/update on Elm Court and 0.187 ms/update on Wooden Palace in this environment, with 240 target updates on each real map. Actual 1280x720 OpenGL captures of the queued-action and ambush-recharge HUD were inspected. All 634 source fingerprints match the final build. Individual reports, binary hashes and capture manifests are indexed in `build_melee_review/pursuit-validation.json`.
+
+Networking used real UDP peers on one PC. A physical multi-PC LAN play session and live host migration were not available. All LAN participants must update to protocol 82.

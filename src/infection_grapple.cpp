@@ -111,7 +111,7 @@ void Game::infectionGrappleInput(bool release) {
         netPushLocal();
         net.sendModeInput("MI IF "+std::to_string(pvpm.epoch)+" "+std::to_string(p->life)+(release?" U ":" K ")+std::to_string(yaw)+" "+std::to_string(pitch)+" "+std::to_string(p->infection.grapple.serial));
     }
-    infectionGrapplePredict=gameTime+.3f;
+    if(!release)infectionGrapplePredict=gameTime+.3f;
 }
 
 void Game::infectionGrappleUpdate() {
@@ -182,7 +182,7 @@ void Game::infectionGrappleUpdate() {
 
 bool Game::infectionNoFallDamage() const {
     const auto* p=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
-    return p&&p->team==INFECTION_INFECTED&&(p->infection.kind==INFECTION_KNIGHTMARE||p->infection.kind==INFECTION_HARPY);
+    return p&&p->team==INFECTION_INFECTED&&(p->infection.kind==INFECTION_KNIGHTMARE||p->infection.kind==INFECTION_HARPY||p->infection.kind==INFECTION_STALKER);
 }
 
 bool Game::infectionGrappleMove(float elapsed,const Vec3& wish) {
@@ -241,7 +241,7 @@ bool Game::infectionGrappleMove(float elapsed,const Vec3& wish) {
         const float hull=tucked?1.15f:1.8f,radius=tucked?.30f:.36f;
         const Vec3 delta=target-player.pos;const float distance=length(delta);
         if(distance<(g.window?.16f:.25f)&&(!g.window||infectionGrappleWindowPhase==2)&&(!g.ledge||crest)){
-            infectionGrappleInput(true);player.vel*=std::min(1.f,2.5f/std::max(.001f,length(player.vel)));break;
+            infectionGrappleInput(true);infectionGrappleArrive(wish);break;
         }
         const Vec3 direction=delta/std::max(.001f,distance);
         const Vec3 tangent=wish-direction*dot(wish,direction);
@@ -269,7 +269,7 @@ bool Game::infectionGrappleMove(float elapsed,const Vec3& wish) {
         player.pos.y=y;
         infectionGrappleStall=length2(player.pos-before)<dt*dt*.04f?infectionGrappleStall+dt:0;
         if(infectionGrappleStall>.55f){infectionGrappleInput(true);break;}
-        if(crest&&length2(player.pos-g.landing)<.30f*.30f){infectionGrappleInput(true);player.vel={};break;}
+        if(crest&&length2(player.pos-g.landing)<.30f*.30f){infectionGrappleInput(true);infectionGrappleArrive(wish);break;}
     }
     player.sprinting=player.walking=false;player.camBob*=std::exp(-elapsed*10);player.camStep*=std::exp(-elapsed*14);
     return true;
@@ -330,6 +330,8 @@ void Game::infectionGrappleHud() {
     if(p->infection.ambushUntil>pvpm.t){
         const float left=p->infection.ambushUntil-pvpm.t;
         hud.rect(x,y-8*u,160*u*clampf(left/INFECTION_AMBUSH_SECONDS,0,1),4*u,{1,.16f,.1f,1});
-        hud.centered(fontSmall,width*.5f,y-25*u,.36f*u,{1,.35f,.2f,1},"AMBUSH READY / NEXT CLAW 60");
+        hud.centered(fontSmall,width*.5f,y-25*u,.32f*u,{1,.35f,.2f,1},"AMBUSH / NEXT CLAW 60 / RECHARGE -1s");
     }
+    if(infectionFrameControl.queuedUntil>gameTime)
+        hud.centered(fontSmall,width*.5f,y+27*u,.30f*u,{1,.6f,.4f,1},infectionFrameControl.queuedFrame?"FRAME BREACH QUEUED":"GRAPPLE QUEUED");
 }

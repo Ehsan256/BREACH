@@ -16,7 +16,7 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-    static const int NET_PROTO = 82;     // 82: locomotion block on P (30 Hz) and on operator B lines (with pitch + presentation).
+    static const int NET_PROTO = 84;     // 84: locomotion block on P and operator B lines, loadout descriptor (82) merged with Ceiling Stalker routes, pounces and heartbeat; IF19 (83).
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.

@@ -92,3 +92,16 @@ textures/harpy_face.png, knightmare_face.png and teleporter_face.png.
 Prompts/provenance: infected-head-references.json and teleporter-face-source.json.
 These images are original material references and UV textures, not artwork
 from the Thin Zombie pack and not automatically reconstructed 3D meshes.
+
+Ceiling Stalker: stalker.bwm and textures/stalker_body.png.
+Body anatomy, rig and skin weights: MakeHuman Community, CC0 1.0 Universal,
+using the pinned source and full terms listed above. No Thin Zombie geometry
+or animation is used. Modifications: continuous head/body sculpt, elongated
+climbing anatomy, projected surface UVs, fixed-length limb solving and nine
+original crawling, ceiling, attack, recovery and death clips.
+The reference texture is original artwork retained without bitmap edits.
+Editable weighted mesh, rig and actions: tools/infected_stalker/stalker.blend.
+Authoring script, exact reference prompt and provenance:
+tools/infected_stalker/README.md and reference-prompt.txt.
+Original synthesized warning, scratching and heartbeat Foley:
+assets/sfx/stalker_{inhale,scratch,heart}_0.wav, authored by the same script.

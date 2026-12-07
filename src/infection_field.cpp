@@ -53,7 +53,7 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
             (ally.id == id || (length2(ally.pos-feet) < 25 && lineOfSight(feet+Vec3(0,1,0),ally.pos+Vec3(0,1,0))))) ++ally.infection.ammoGrants;
         pvpm.infectionAward(*p,30);
     } else if (action == 'H') {
-        if(p->infection.kind==INFECTION_SPITTER || p->infection.kind==INFECTION_SCREAMER || p->infection.kind==INFECTION_TELEPORTER || p->infection.kind==INFECTION_KNIGHTMARE)return false;
+        if(p->infection.kind==INFECTION_SPITTER || p->infection.kind==INFECTION_SCREAMER || p->infection.kind==INFECTION_TELEPORTER || p->infection.kind==INFECTION_KNIGHTMARE || p->infection.kind==INFECTION_STALKER)return false;
         auto& field = p->infection;
         if (field.device == INFECTION_DEVICE_FLARE && pvpm.t < field.deviceUntil) return false;
         if (field.device == INFECTION_DEVICE_HOWL && pvpm.t < field.deviceUntil + config.howlCooldown-config.howlDuration) return false;
@@ -75,8 +75,12 @@ void Game::infectionFieldInput() {
     const bool infected = local->team == INFECTION_INFECTED;
     char action = 0;
     if (infected) {
+        if(actPressed(ACT_GRENADE)&&local->infection.kind==INFECTION_STALKER){infectionStalkerInput();return;}
+        // Knightmare owns a single short input buffer, including claw recovery.
+        if (actPressed(ACT_GRENADE) && !msUi.open && local->infection.kind==INFECTION_KNIGHTMARE) {
+            infectionFrameTap();return;
+        }
         if (actPressed(ACT_GRENADE) && !msUi.open && meleeTimer<=0) {
-            if(local->infection.kind==INFECTION_KNIGHTMARE){infectionFrameTap();return;}
             if(local->infection.kind==INFECTION_TELEPORTER){infectionTeleportInput();return;}
             else if(local->infection.kind==INFECTION_SCREAMER)action='S';
             else if(local->infection.kind!=INFECTION_SPITTER)action='H';

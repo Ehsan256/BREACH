@@ -1,9 +1,9 @@
 param(
     [Parameter(Mandatory=$true)][string]$Build,
     [int[]]$Maps=@(3,25,26,31),
-    [ValidateSet('survivor','infected','attack','nightvision','flares','picker','scream','poison','poison-ready','poison-windup','poison-recharge','poison-hit','poison-fade','flight','teleport','teleport-ready','teleport-blink','teleport-blocked','recharge','knightmare','grapple','grapple-human','grapple-window','frame-ready','frame-armed','frame-vault','knightmare-far','knightmare-back','knightmare-side','harpy','teleporter-face','teleporter-side','teleporter-back','knightmare-50','knightmare-55','knightmare-50-back','harpy-face','harpy-side','harpy-back','knightmare-face','proportions')][string]$View='infected',
+    [ValidateSet('stalker-gameplay','stalker','stalker-side','stalker-back','stalker-ceiling','stalker-pounce','stalker-entry','survivor','infected','attack','nightvision','flares','picker','scream','poison','poison-ready','poison-windup','poison-recharge','poison-hit','poison-fade','flight','teleport','teleport-ready','teleport-blink','teleport-blocked','recharge','knightmare','grapple','grapple-human','grapple-window','frame-ready','frame-armed','frame-queued','frame-ambush','frame-vault','knightmare-far','knightmare-back','knightmare-side','harpy','teleporter-face','teleporter-side','teleporter-back','knightmare-50','knightmare-55','knightmare-50-back','harpy-face','harpy-side','harpy-back','knightmare-face','proportions')][string]$View='infected',
     [ValidateRange(0,3)][int]$Quality=1,
-    [ValidateRange(1,240)][int]$Frames=90,
+    [ValidateRange(1,900)][int]$Frames=90,
     [ValidateSet('','idle','walk','run','attack','death','vault')][string]$Pose='',
     [ValidateRange(0,1)][float]$Phase=.25
 )

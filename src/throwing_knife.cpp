@@ -209,6 +209,7 @@ bool Game::knifeHitTargets(ThrowKnife& k, const Vec3& a, const Vec3& b) {
             AABB body{ base + Vec3(-0.38f, 0.0f, -0.38f), base + Vec3(0.38f, 1.88f, 0.38f) };
             AABB head{ base + Vec3(-0.20f, 1.55f, -0.20f), base + Vec3(0.20f, 1.94f, 0.20f) };
             if(infectionFlying(np.id))infectionHarpyBoxes(base,np.rYaw,(np.presentation.flags&WP_HARPY_AIR)!=0,body,head);
+            if(infectionStalker(np.id))infectionStalkerBoxes(base,np.rYaw,pvpm.find(np.id)->infection.stalker.normal,body,head);
             float t0 = 0, t1 = 0;
             if (rayAABB(a, dir, body, t0, t1) && t1 > 0.0f && std::max(t0, 0.0f) < len && std::max(t0, 0.0f) < pt) { pt = std::max(t0, 0.0f); pi = np.id; phead = false; }
             if (rayAABB(a, dir, head, t0, t1) && t1 > 0.0f && std::max(t0, 0.0f) < len && std::max(t0, 0.0f) < pt) { pt = std::max(t0, 0.0f); pi = np.id; phead = true; }
