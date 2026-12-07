@@ -213,7 +213,8 @@ void Game::squadDraw(const Mat4& vp) {
         const float bar=down?progress:clampf(hp/100.f,0,1);
         hud.rect(box.x+7*u,y+36*u,panelWidth-14*u,3*u,{0,0,0,.6f});hud.rect(box.x+7*u,y+36*u,(panelWidth-14*u)*bar,3*u,c);row++;
     };
-    for(const auto& peer:net.players())if(!peer.local&&squadFriendly(peer.id)) {
+    const bool modeCard=knockoutOn()||christmasOn()||juggernautOn();
+    if(!modeCard)for(const auto& peer:net.players())if(!peer.local&&squadFriendly(peer.id)) {
         bool alive=peer.alive,down=peer.id>0&&peer.id<REVIVE_SLOTS&&revive[peer.id].downed;float hp=peer.health,progress=down?revive[peer.id].progress:0;Vec3 pos(peer.x,peer.y,peer.z);
         if(pvpOn())if(const auto* p=pvpm.find(peer.id)){alive=p->alive;hp=p->health;pos=p->pos;}
         if(gameMode==MODE_EXTRACTION&&peer.id>0&&peer.id<32){const auto& p=exLife.slots[peer.id];if(!p.present)continue;alive=p.status==XL_ACTIVE;down=p.status==XL_DOWN;hp=p.health;pos=p.pos;progress=p.progress;}
@@ -226,18 +227,13 @@ void Game::squadDraw(const Mat4& vp) {
         auto found=companions.find(e.coopBotId);
         if(found==companions.end()||e.alive||!found->second->alive)companions[e.coopBotId]=&e;
     }
-    for(const auto& entry:companions){const auto& e=*entry.second;drawMate(e.coopBotId,"BOT "+std::to_string(e.coopBotId),e.pos,e.health,e.alive,false,0);}
+    if(!modeCard)for(const auto& entry:companions){const auto& e=*entry.second;drawMate(e.coopBotId,"BOT "+std::to_string(e.coopBotId),e.pos,e.health,e.alive,false,0);}
     if(row)hud.text(fontSmall,box.x,box.y,.43f*u,{.78f,.85f,.83f,1},"SQUAD");
-    hud.text(fontSmall,box.x,box.y+21*u+row*rowHeight+3*u,.38f*u,{.72f,.82f,.8f,1},keyName(g_set.key[ACT_PING])+" PING / HOLD: AMMO");
+    if(!modeCard)hud.text(fontSmall,box.x,box.y+21*u+row*rowHeight+3*u,.38f*u,{.72f,.82f,.8f,1},keyName(g_set.key[ACT_PING])+" PING / HOLD: AMMO");
     for(const auto& ping:squadState.pings)if(squadFriendly(ping.owner)) {
-        float x=0,y=0;bool visible=false;projectToScreen(vp,ping.pos,x,y,visible);
-        if(!visible)continue; // Minimap retains contacts outside the current view.
-        x=clampf(x,layout.safe.x+55*u,layout.safe.r()-55*u);y=clampf(y,160*u,(float)height-140*u);
-        const auto c=pingColor(ping.kind);pingIcon(hud,x,y,6*u,ping.kind,c);
-        std::string text=std::string(squad::name(ping.kind))+" "+std::to_string((int)length(ping.pos-player.pos))+" M";
-        const float w=fontSmall.measure(text,.42f*u)+14*u;
-        const float left=clampf(x-w*.5f,layout.safe.x+4*u,layout.safe.r()-w-4*u);
-        hud.rect(left,y+9*u,w,23*u,{.01f,.025f,.03f,.92f});hud.centered(fontSmall,left+w*.5f,y+13*u,.42f*u,c,text);
+        hudw::Waypoint w;w.pos=ping.pos;w.label=squad::name(ping.kind);w.color=pingColor(ping.kind);
+        w.icon=ping.kind==squad::ENEMY?ICON_PING_ENEMY:ping.kind==squad::HELP?ICON_HEALTH:ping.kind==squad::AMMO?ICON_AMMO:ping.kind==squad::SUPPLY?ICON_PING_ITEM:ICON_PING_MOVE;
+        hudWaypoint(vp,w);
     }
 }
 void Game::squadMinimap(const PvpMapTransform& view) {

@@ -89,7 +89,8 @@ int runPvpVisibilityTests(Game&) {
         g.net.players().push_back(enemy);g.net.players().push_back(ally);
         Mat4 vp=Mat4::ortho(-20,20,-20,20,-100,100);
         auto overheadRect=[&](const NetPlayer& peer,float expectedWidth=52.f){float sx,sy;bool visible;g.projectToScreen(vp,{peer.rx,peer.ry+2.02f,peer.rz},sx,sy,visible);if(!visible)return false;
-            for(size_t i=0;i+3<g.hud.verts.size();i+=4){const auto& a=g.hud.verts[i];const auto& b=g.hud.verts[i+2];if(std::fabs(a.x-(sx-26))<.01f&&std::fabs(a.y-(sy+19))<.01f&&std::fabs(b.x-a.x-expectedWidth)<.01f&&std::fabs(b.y-a.y-4)<.01f)return true;}return false;};
+            const float u=hudUi(1280,720);
+            for(size_t i=0;i+3<g.hud.verts.size();i+=4){const auto& a=g.hud.verts[i];const auto& b=g.hud.verts[i+2];if(std::fabs(a.x-(sx-26*u))<.01f&&std::fabs(a.y-(sy+19*u))<.01f&&std::fabs(b.x-a.x-expectedWidth*u)<.01f&&std::fabs(b.y-a.y-4*u)<.01f)return true;}return false;};
         g.hud.verts.clear();g.drawHUD(vp);
         check("actual PvP HUD omits hostile projected health rectangles and preserves friendly ones",!overheadRect(enemy)&&overheadRect(ally));
         g.pvpm.find(3)->health=40;g.hud.verts.clear();g.drawHUD(vp);

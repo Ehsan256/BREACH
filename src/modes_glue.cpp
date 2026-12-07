@@ -165,7 +165,7 @@ void Game::modesDrawHud() {
         C(oy, 0.5f, ms.hpContested ? Vec4(1, 0.5f, 0.3f, 1) : white, b);
         C(oy + 15.0f * ui, 0.4f, ms.hpOwner >= 0 ? teamC(ms.hpOwner) : dim, ms.hpContested ? "CONTESTED" : (ms.hpOwner >= 0 ? std::string(pvpTeamName(ms.hpOwner,pvpm.mode)) + " HOLD THE HILL" : std::string("UNCLAIMED")));
     }
-    // the scorestreak list and UAV status are shared HUD widgets (hud_widgets.cpp)
+    // the scorestreak list and UAV status are HUD widgets (hud_gameplay.cpp)
 }
 
 void Game::modesMinimap(float mx, float my, float msz, float span, float padX, float padZ, const PvpMapTransform* view) {

@@ -58,7 +58,7 @@ struct HudStreak {                 // one scorestreak row (Game::hudStreaks)
     const char* name = "";
 };
 
-// CPU clipped HUD geometry for rotated map content (hud_widgets.cpp)
+// CPU clipped HUD geometry for rotated map content (hud_gameplay.cpp)
 struct HUD;
 struct HudVertex;
 void hudClipPoly(HUD& hud, const HudVertex* verts, int count, float x0, float y0, float x1, float y1);

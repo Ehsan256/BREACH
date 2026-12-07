@@ -1013,9 +1013,6 @@ void Game::drawHUD(const Mat4& vp) {
         hud.centered(fontSmall,x+bw*.5f,y+(bh-glyphHeight*scale)*.5f,scale,{1,.75f,.55f,1},label);
     };
     const bool pvpHud=pvpHudEnabled(pvpOn(),net.active(),net.coop(),gameMode==MODE_EXTRACTION);
-    const bool ffaHud=pvpOn()?!pvpm.teamMode():net.ffa();
-    const PvpPlayer* localMatch=pvpOn()?pvpm.find(pvpLocalId()):nullptr;
-    const int hudTeam=localMatch?localMatch->team:net.myTeam();
 
     // damage flash and low health edges
     if (player.damageFlash > 0.001f) {
@@ -1040,32 +1037,7 @@ void Game::drawHUD(const Mat4& vp) {
         if (!wpnMenuOpen && !christmasOn()) drawMinimap();      // the X menu owns the left column
     }
 
-    if (net.active()) {
-        for (auto& p : net.players()) {
-            if (p.local || (gameMode == MODE_EXTRACTION && !extractionActive(p.id))) continue;
-            if(huntOn()&&(huntPlayerDisguised(hunt,p.id)||!p.huntVisible||(!net.isHost()&&netSnapshotAge(p.huntSeen)>.6f)||!huntCanObserve(pvpLocalId(),p.id)))continue;
-            const PvpPlayer* match=pvpOn()?pvpm.find(p.id):nullptr;
-            bool mate=pvpHud?pvpHudFriendly(ffaHud,hudTeam,match?match->team:p.team):gameMode==MODE_EXTRACTION||p.team==net.myTeam();
-            if(juggernautOn()&&match)if(const auto* local=pvpm.find(pvpLocalId()))mate=pvpm.sameSide(*local,*match);
-            const Vec3 marker(p.rx, p.ry + 1.6f, p.rz);
-            const bool infectionVisible = infectionOn() && match && match->alive && p.alive &&
-                length2(marker-cameraPos()) < infectionSight()*infectionSight() && lineOfSight(cameraPos(), marker);
-            if (infectionOn() && (!infectionVisible || !mate)) continue;
-            if (!infectionVisible && !pvpWorldMarkerVisible(pvpHud,mate,p.alive&&(!match||match->alive),!pvpOn()||(match&&match->present)))continue;
-            float sx = 0, sy = 0;
-            bool vis = false;
-            projectToScreen(vp, Vec3(p.rx, p.ry + 2.02f, p.rz), sx, sy, vis);
-            if (!vis) continue;
-            Vec4 tag = mate ? Vec4(0.55f, 0.85f, 1.0f, 0.95f) : Vec4(1.0f, 0.55f, 0.42f, 0.95f);
-            std::string label=p.name;
-            if (infectionVisible) label += match->id == pvpm.infection.first ? " / PATIENT ZERO" : match->team == INFECTION_INFECTED ? " / INFECTED" : " / SURVIVOR";
-            if(mate&&net.coop())label+="  "+std::to_string((int)length(Vec3(p.rx,p.ry,p.rz)-player.pos))+" M";
-            hud.centered(fontSmall, sx, sy, 0.40f, tag, label);
-            float hf = clampf((pvpHud&&match?match->health:p.health) / (infectionOn() ? pvpMaxHealth(p.id) : 100.f), 0.0f, 1.0f);
-            hud.rect(sx - 26, sy + 19, 52, 4, Vec4(0, 0, 0, 0.6f));
-            hud.rect(sx - 26, sy + 19, 52 * hf, 4, hf > 0.5f ? Vec4(0.4f, 0.9f, 0.5f, 1) : Vec4(0.95f, 0.4f, 0.25f, 1));
-        }
-    }
+    hudNameplates(vp);      // hud_nameplates (hud_widgets.cpp)
 
     // ------------------------------------------------------------------------------------------------------------------
     //  Anchored HUD (hud_layout.h): every element below draws inside its named zone, nothing floats at a hard-coded pixel.
@@ -1113,7 +1085,7 @@ void Game::drawHUD(const Mat4& vp) {
     // ---- BOTTOM RIGHT: slot bar / ammo panel / grenade selector (stacked, separated, never overlapping)
     WeaponState& w = weapons[curWeapon];
     const WeaponDef& def = WEAPONS[curWeapon];
-    if (!lens && !knifeModeOn() && !dshk.on && !infectionInfected(pvpLocalId())) { // Mounted DShK replaces carried slots/ammo with its belt, heat and durability panel.
+    if (!lens && !knifeModeOn() && !dshk.on && !infectionInfected(pvpLocalId()) && !(christmasOn()&&!christmas.isSanta(pvpLocalId()))) {   // cookies have their own ammo card // Mounted DShK replaces carried slots/ammo with its belt, heat and durability panel.
         // slot bar: digits only (the equipped weapon is named in the ammo panel); the equipped slot is bright with a 0.6 s flash after any switch
         const HudRect& SL = HL[HE_SLOTS];
         float fl = clampf(wpnSlotFlash / 0.6f, 0.0f, 1.0f), cw = SL.w / weaponRows();
@@ -1277,7 +1249,7 @@ void Game::drawHUD(const Mat4& vp) {
         if (f1 && !s_helpPrev) { s_helpOpen = !s_helpOpen; s_helpSeen = true; }
         s_helpPrev = f1;
         bool intro = !s_helpSeen && wave <= 1 && gameTime < 22.0f;
-        if (state == ST_PLAY && !lens && !wpnMenuOpen) {
+        if (state == ST_PLAY && !lens && !wpnMenuOpen && !christmasOn()) {
             const HudRect& HP = HL[HE_HELP];
             if (s_helpOpen || intro) {
                 std::string t = "WASD MOVE   " + keyName(g_set.key[ACT_SPRINT]) + " SPRINT   " + keyName(g_set.key[ACT_CROUCH]) + " CROUCH   RMB AIM   " +

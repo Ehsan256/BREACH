@@ -120,19 +120,20 @@ void Game::huntHud(){
         }
         return;
     }
-    char text[180];int seconds=(int)std::ceil(hunt.phaseLeft);snprintf(text,sizeof text,"%s  /  %02d:%02d",huntPhaseName(hunt.phase),seconds/60,seconds%60);
-    hud.rect(cx-202*u,21*u,404*u,49*u,{.025f,.035f,.04f,.93f});hud.rect(cx-202*u,21*u,3*u,49*u,hunter?orange:mint);
-    hud.centered(fontSmall,cx,27*u,.48f*u,hunter?orange:mint,text);
-    hud.centered(fontSmall,cx,49*u,.29f*u,muted,huntScenarioName(mapIndex));
-    if(!me)return;
-    hud.rect(24*u,24*u,238*u,50*u,{.025f,.035f,.04f,.92f});
+    char text[180];int seconds=(int)std::ceil(hunt.phaseLeft);snprintf(text,sizeof text,"%02d:%02d",seconds/60,seconds%60);
+    ModeHud m;
+    {
+        int mobile=0,down=0;for(const auto& p:hunt.players)if(!hunt.hunter(p.id)&&p.admitted){if(p.status==HUNT_ALIVE)mobile++;if(p.status==HUNT_DOWNED)down++;}
+        m.score.show=true;m.score.clock=text;m.score.caption=huntPhaseName(hunt.phase);m.score.captionColor=hunter?orange:mint;
+        m.score.left={"SURVIVORS",std::to_string(mobile),mint};m.score.right={"DOWNED",std::to_string(down),orange};
+    }
+    if(!me){drawModeHud(m,sceneFrame.vp);return;}
+    hud.rect(24*u,24*u,238*u,50*u,uitheme::alpha(uitheme::PANEL,uitheme::HUD_PANEL_ALPHA));
     hud.text(fontSmall,36*u,30*u,.50f*u,hunter?orange:mint,hunter?"THE HUNTER":me->admitted?"SURVIVOR":"SPECTATOR");
     hud.text(fontSmall,36*u,53*u,.30f*u,white,hunter?"HEAVY ARMOR / NO REINFORCEMENTS":huntClassName(me->klass));
     if(hunt.phase==HUNT_PREPARATION&&hunt.started&&me->admitted&&hunt.clock<4.8f){
-        const float alpha=clampf(hunt.clock/.35f,0,1)*clampf((4.8f-hunt.clock)/.7f,0,1),y=height*.32f;
-        hud.rect(cx-280*u,y-12*u,560*u,81*u,{.01f,.025f,.035f,.85f*alpha});
-        Vec4 color=hunter?orange:mint;color.w=alpha;hud.centered(fontSmall,cx,y,.66f*u,color,hunter?"YOU ARE THE HUNTER":"YOU ARE BEING HUNTED");
-        hud.centered(fontSmall,cx,y+35*u,.30f*u,{.85f,.91f,.94f,alpha},hunter?"SIX AREA SCANS / WATCH FOR MOVING OBJECTS":"X DISGUISE / WORK TOGETHER / KILL THE HUNTER OR EXTRACT");
+        const float alpha=clampf(hunt.clock/.35f,0,1)*clampf((4.8f-hunt.clock)/.7f,0,1);
+        m.banner={hunter?"YOU ARE THE HUNTER":"YOU ARE BEING HUNTED",hunter?"SIX AREA SCANS / WATCH FOR MOVING OBJECTS":"X DISGUISE / KILL THE HUNTER OR EXTRACT","",hunter?orange:mint,alpha,height*.30f};
     }
     float y=91*u;
     if(!hunter){
@@ -191,15 +192,17 @@ void Game::huntHud(){
     // Survivor recon keeps its existing authorized observations. Hunter scans
     // intentionally have no world marker, bearing, target name or distance readout.
     if(!hunter){int contactCount=0;for(const auto& c:hunt.contacts)if(c.until>hunt.clock&&contactCount++<4){Vec3 d=c.pos-player.pos;snprintf(text,sizeof text,"%s  ~%dm  /  +/- %dm  %.0fs",bearing(d),(int)(length(d)/5)*5,(int)c.radius,c.until-hunt.clock);hud.text(fontSmall,30*u,y,.31f*u,orange,text);y+=20*u;}}
-    if(hunt.phase==HUNT_PREPARATION){hud.centered(fontSmall,cx,88*u,.36f*u,white,hunter?"CONTAINMENT LOCKED / SIX AREA SCANS":"SCAVENGE / F1-F6 SELECT CLASS / ONE REVIVE");}
-    if(hunt.phase==HUNT_PREPARATION&&!hunter)hud.centered(fontSmall,cx,109*u,.27f*u,muted,huntPlayerDisguised(hunt,id)?"X RETURN TO HUMAN BEFORE CHANGING CLASS":me->classLocked?"CLASS LOCKED FOR THIS ROUND":"F1 SCOUT  F2 ENGINEER  F3 MEDIC  F4 TECHNICIAN  F5 ASSAULT  F6 RECON");
+    if(hunt.phase==HUNT_PREPARATION){
+        m.objective={hunter?"CONTAINMENT LOCKED / SIX AREA SCANS":"SCAVENGE / F1-F6 SELECT CLASS / ONE REVIVE",
+            hunter?"":huntPlayerDisguised(hunt,id)?"X RETURN TO HUMAN BEFORE CHANGING CLASS":me->classLocked?"CLASS LOCKED FOR THIS ROUND":"F1 SCOUT  F2 ENGINEER  F3 MEDIC  F4 TECHNICIAN  F5 ASSAULT  F6 RECON",hunter?orange:mint};
+    }
     if(hunt.phase==HUNT_EXTRACTION){
         Vec3 d=hunt.extractionPoint-player.pos;
         snprintf(text,sizeof text,hunter?"INTERCEPT / %s SECTOR / APPROXIMATE":"EXTRACTION / %s / %dm",bearing(d),(int)length(d));
-        hud.centered(fontSmall,cx,87*u,.39f*u,hunter?orange:mint,text);
-        if(!hunter&&me->extractProgress>0){hud.rect(cx-130*u,112*u,260*u,8*u,{.05f,.08f,.08f,.9f});hud.rect(cx-130*u,112*u,260*u*clampf(me->extractProgress,0,1),8*u,mint);hud.centered(fontSmall,cx,126*u,.33f*u,white,"HOLD THE EXTRACTION ZONE");}
+        m.objective={text,!hunter&&me->extractProgress>0?"HOLD THE EXTRACTION ZONE":"",hunter?orange:mint,!hunter&&me->extractProgress>0?me->extractProgress:-1};
+        // Survivors get the exact beacon; the Hunter only ever receives the sector.
+        if(!hunter&&me->admitted){hudw::Waypoint w;w.pos=hunt.extractionPoint+Vec3(0,2,0);w.label="EXTRACTION";w.color=mint;w.icon=ICON_EXTRACT;m.waypoints.push_back(w);}
     }
-    if(hunt.phase==HUNT_FINISHED){hud.rect(cx-260*u,height*.35f,520*u,80*u,{.025f,.035f,.04f,.94f});hud.centered(fontSmall,cx,height*.35f+17*u,.65f*u,hunt.winner==1?orange:mint,huntOutcomeName(hunt.outcome));}
     const float abilityY=height-186*u;
     if(hunter){
         hud.rect(cx-162*u,abilityY,324*u,49*u,{.025f,.035f,.04f,.92f});
@@ -233,7 +236,7 @@ void Game::huntHud(){
         hud.centered(fontSmall,cx,height-143*u,scale,white,control);
     }
     if(me->status==HUNT_DOWNED){snprintf(text,sizeof text,"DOWNED / %.1fs / CRAWL TO COVER",me->bleed);hud.rect(cx-220*u,height*.68f,440*u,40*u,{.16f,.025f,.015f,.93f});hud.centered(fontSmall,cx,height*.68f+10*u,.42f*u,orange,text);if(me->reviveProgress>0){hud.rect(cx-180*u,height*.68f+48*u,360*u,7*u,{.07f,.1f,.1f,.9f});hud.rect(cx-180*u,height*.68f+48*u,360*u*me->reviveProgress,7*u,mint);}}
-    if(me->holdTarget>0)if(const auto* target=hunt.find(me->holdTarget))if(target->status==HUNT_DOWNED&&target->reviveProgress>0){hud.centered(fontSmall,cx,height*.66f,.37f*u,mint,"HOLD F / REVIVING TEAMMATE");hud.rect(cx-150*u,height*.66f+26*u,300*u,7*u,{.07f,.1f,.1f,.9f});hud.rect(cx-150*u,height*.66f+26*u,300*u*clampf(target->reviveProgress,0,1),7*u,mint);}
+    if(me->holdTarget>0)if(const auto* target=hunt.find(me->holdTarget))if(target->status==HUNT_DOWNED&&target->reviveProgress>0)m.prompt={"F","REVIVING TEAMMATE",mint,target->reviveProgress,height*.66f};
     if(me->disorientedUntil>hunt.clock){hud.rect(0,0,(float)width,14*u,{.5f,.17f,.03f,.65f});hud.centered(fontSmall,cx,height*.3f,.45f*u,orange,"SHOCKWAVE / DISORIENTED");}
     if(me->empUntil>hunt.clock)hud.centered(fontSmall,cx,height*.33f,.34f*u,orange,"EMP / ELECTRONICS DISABLED");
     const auto& feedback=huntWorld.audio;
@@ -249,4 +252,5 @@ void Game::huntHud(){
     if(!hunter&&me->status==HUNT_ALIVE&&!huntPlayerDisguised(hunt,id)){
         const auto& fs=huntFixtures(mapIndex);for(size_t i=0;i<fs.size()&&i<huntWorld.items.size();i++){const auto& f=fs[i];const auto& s=huntWorld.items[i];if(s.used||s.broken||length(f.pos-player.pos)>2.65f||f.kind==HD_LAMP||f.kind>=HD_CRATE)continue;Vec3 delta=f.pos+Vec3(0,f.size.y*.5f,0)-cameraPos();if(dot(normalize(delta),cameraForward(false))<.5f)continue;snprintf(text,sizeof text,"%s / %s",f.kind==HD_GLASS||f.kind==HD_POWDER?"SHOOT":"E",f.label);hud.centered(fontSmall,cx,height*.61f,.34f*u,white,text);break;}
     }
+    drawModeHud(m,sceneFrame.vp);
 }

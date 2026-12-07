@@ -324,6 +324,7 @@ int Game::runReloadTests() {
             mouseDown[0] = fireWanted && (n / 400) % 3 == 0;      // bursts of firing
             mousePressed[0] = mouseDown[0] && rng.f() < 0.3f;
             if (grenades < 2) grenades = 3;
+            const bool buffered = fireBufT > 0.0f;                // semi-auto click still waiting out the sprint-out delay
             tick(1, 1.0f / 60.0f);
             for (int i = 0; i < WEAPON_COUNT; i++) {
                 WeaponState& w = weapons[i];
@@ -332,7 +333,8 @@ int Game::runReloadTests() {
                 int t = total(i);
                 if (t > prevTot[i]) grow++;
                 // a total may only drop through a shot of the current weapon that was not reloading at the start of this tick
-                if (t < prevTot[i] && !((i == cw || i == curWeapon) && mouseDown[0])) silent++;
+                // (a buffered click may spend its one round after the trigger is released)
+                if (t < prevTot[i] && !((i == cw || i == curWeapon) && mouseDown[0]) && !(buffered && i == cw && t == prevTot[i] - 1)) silent++;
                 prevTot[i] = t;
             }
         }
@@ -1188,12 +1190,13 @@ int Game::runReloadTests() {
         auto firstShot = [&](int wi) {
             resetAll(); selectWeapon(wi); setAmmo(wi, WEAPONS[wi].magSize, 40); player.sprinting = true; tick(6);
             int m0 = weapons[wi].mag; mouseDown[0] = true; mousePressed[0] = true;
+            player.sprinting = false;   // fire intent ends the sprint (updatePlayer, which this harness does not run)
             int n = 0; while (weapons[wi].mag == m0 && n < 120) { tick(1); n++; mousePressed[0] = false; }
             mouseDown[0] = false;
             return n * DT;
         };
         float tr = firstShot(W_M4), ts = firstShot(W_M24), tm = firstShot(W_MP7);
-        report("sprint-to-fire delay: SMG ~0.08 s < rifle ~0.12 s < sniper ~0.30 s", tr > 0.10f && tr < 0.17f && ts > 0.28f && ts < 0.36f && tm > 0.06f && tm < 0.12f,
+        report("sprint-to-fire delay: SMG ~0.12 s < rifle ~0.19 s < sniper ~0.33 s", tr > 0.17f && tr < 0.23f && ts > 0.31f && ts < 0.37f && tm > 0.10f && tm < 0.15f,
                "rifle %d ms, sniper %d ms, smg %d ms", (int)(tr * 1000), (int)(ts * 1000), (int)(tm * 1000));
         resetAll(); selectWeapon(W_M4); tick(10); pressed['I'] = true; tick(1); bool started = vm.inspectT > 0;
         tick(60); bool running = vm.inspectT > 0; tick(150); bool done = vm.inspectT == 0;

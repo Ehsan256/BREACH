@@ -181,11 +181,17 @@ void Game::reviveDrawPrompt(float W, float promptY, float ui) {
     }
     if (state != ST_PLAY) return;
     int i = reviveNearIdx();
+    for (int k = 0; k < REVIVE_SLOTS; k++) if (k != me && k != i && revive[k].downed) {
+        NetPlayer* mate = const_cast<Net&>(net).findById(k);
+        hudw::Waypoint w;
+        w.pos = revivePos[k] + Vec3(0, 1.2f, 0); w.icon = ICON_HEALTH; w.color = uitheme::RED;
+        w.label = (mate ? mate->name : std::string("TEAMMATE")) + " DOWN";
+        if (revive[k].progress > 0) w.ring = revive[k].progress;
+        hudWaypoint(sceneFrame.vp, w);
+    }
     if (i < 0) return;
     NetPlayer* np = const_cast<Net&>(net).findById(i);
-    snprintf(b, sizeof b, "HOLD F - REVIVE %s", np ? np->name.c_str() : "TEAMMATE");
-    hud.centered(fontSmall, W * 0.5f, promptY, 0.5f * ui, Vec4(0.55f, 0.95f, 0.60f, 1.0f), b);
-    float bw = 240.0f * ui, bh = 7.0f * ui, bx = W * 0.5f - bw * 0.5f, by = promptY + 16.0f * ui;
-    hud.rect(bx - 2, by - 1, bw + 4, bh + 2, Vec4(0.02f, 0.05f, 0.02f, 0.65f));
-    hud.rect(bx, by, bw * clampf(revive[i].progress, 0.0f, 1.0f), bh, Vec4(0.45f, 0.95f, 0.50f, 0.95f));
+    snprintf(b, sizeof b, "REVIVE %s", np ? np->name.c_str() : "TEAMMATE");
+    hudPrompt({"F", b, uitheme::GREEN, revive[i].progress, promptY});
+    (void)ui;
 }

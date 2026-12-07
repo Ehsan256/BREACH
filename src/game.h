@@ -12,6 +12,7 @@
 #include "settings.h"
 #include "rpg.h"
 #include "revive.h"
+#include "ui/hud_widgets.h"
 #include "hud_fx.h"
 #include "pvp.h"
 #include "evolution_decoy.h"
@@ -28,6 +29,7 @@
 #include "player_recovery.h"
 #include "traversal.h"
 #include "locomotion.h"
+#include "body_graph.h"
 #include "lobby.h"
 #include "progression.h"
 #include "armory.h"
@@ -421,6 +423,7 @@ struct Enemy {
     int deathKind = -1;          // 0 knocked back, 1 crumples forward, 2 spins sideways; -1 = pick from seed (net clients)
     float deathSide = 1;         // +-1 which side the sideways death falls to
     float deathLift = 0, deathTilt = 0;              // corpse resting adjustment on ramps / stairs (see damageEnemy)
+    BodyAnim body;               // operator locomotion graph (body_graph.h); presentation only
     // --- anim extras (maintained by enemyAnimUpdate) ---
     float animYaw = 0, animTurn = 0;
     int animSteps = 0;           // foot plants so far (audio triggers on change)
@@ -1977,6 +1980,15 @@ private:
     void drawViewmodel(const Mat4& proj);
     int viewHandSkin() const;
     void drawHUD(const Mat4& vp);
+    // shared HUD widgets (hud_widgets.cpp)
+    void hudScoreStrip(const hudw::ScoreStrip& s);
+    void hudObjective(const hudw::Objective& o);
+    void hudBanner(const hudw::Banner& b);
+    void hudCard(const hudw::Card& c);
+    void hudPrompt(const hudw::Prompt& p);
+    void hudWaypoint(const Mat4& vp, const hudw::Waypoint& w);
+    void drawModeHud(const ModeHud& m, const Mat4& vp);
+    void hudNameplates(const Mat4& vp);
     void drawMenu();
     // --- menu.cpp: settings, menus, loading screen (menu / pause / settings share one row model)
     void menuBuildRows(std::vector<MenuRow>& rows);
@@ -2033,7 +2045,7 @@ private:
     void squadDraw(const Mat4& vp);
     void squadMinimap(const struct PvpMapTransform& view);
     void drawCompass();
-    // ---- shared HUD widgets and their data (hud_widgets.cpp)
+    // ---- gameplay HUD widgets and their data (hud_gameplay.cpp)
     void hudNoteShot(int key, bool player, const Vec3& pos);   // unsuppressed shot heard
     void hudUpdateBlips(float dt);
     bool hudBlipHostile(const HfxBlip& b) const;
