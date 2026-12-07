@@ -16,6 +16,7 @@ bool Game::infectionUseGear(int id,int life,char action,int request) {
         request<1 || request>1000000 || (action!='F' && action!='N'))return false;
     auto* p=pvpm.find(id);const auto* peer=net.findById(id);
     if(!p || !peer || !p->connected || !p->alive || p->team!=INFECTION_SURVIVOR || p->life!=life)return false;
+    if(infectionMindControlled(id))return false;
     auto& gear=p->infection;
     if(request<=gear.gearRequest)return false;
     gear.gearRequest=request; // Consume the sequence even when a cooldown rejects the request.
@@ -129,7 +130,7 @@ void Game::infectionGearHud() {
         }
     }
     hud.text(fontSmall,x,y-15*u,.28f*u,dim,"Y / SELECT    "+keyName(g_set.key[ACT_GRENADE])+" / USE");
-    if(infectionNightVisionActive()) {
+    if(infectionNightVisionActive()&&!infectionMindVision()) {
         const float remaining=p->infection.visionUntil-pvpm.t;
         const float flicker=.025f+.025f*hashf(unsigned(gameTime*33));
         // Fine scan bands augment post-process sensor grain; no silhouettes or

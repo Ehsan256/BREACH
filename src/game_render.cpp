@@ -164,7 +164,7 @@ void Game::sceneUploadFrame() {
     S.set1f("uEmissive", 0.0f);
     if(!sharedFrame){
         S.set1i("uShadowTaps", tier >= 2 ? 8 : (tier == 1 ? 4 : 1));
-        S.set1i("uTonemap", postEnabled && (gfxQuality > 0 || infectionNightVisionActive()) ? 0 : 1);
+        S.set1i("uTonemap", postEnabled && (gfxQuality > 0 || infectionVisionActive()) ? 0 : 1);
         S.set1i("uThermal",sceneThermalActive()?1:0);
     }
     S.set1f("uHeat", 0.f);
@@ -212,7 +212,7 @@ void Game::render() {
     gfxperf::frameBegin();
     sceneShader.use();
     sceneShader.set1i("uOperatorSurface", 0);
-    bool usePost = post.enabled && ((postEnabled && (gfxQuality > 0 || renderScale < .999f)) || infectionNightVisionActive());
+    bool usePost = post.enabled && ((postEnabled && (gfxQuality > 0 || renderScale < .999f)) || infectionVisionActive());
     const bool aerial=gunshipActive() && state!=ST_MENU;
     static int dbg = -1;   // MW4_DBG bits for profiling: 4 = skip shadow pass, 8 = skip level, 16 = skip enemies
     if (dbg < 0) { const char* d = getenv("MW4_DBG"); dbg = d ? atoi(d) : 0; }
@@ -264,7 +264,8 @@ void Game::render() {
         const auto light = infectionLightingForLocal();
         g_vegetationFrame.fogDensity = light.fogDensity;
         if(nightCityOn()&&survivorView){g_vegetationFrame.ambient={.0002f,.0003f,.0006f};g_vegetationFrame.fogColor={0,0,0};g_vegetationFrame.lightColor={0,0,0};}
-        if(infectionNightVisionActive()){g_vegetationFrame.ambient=Vec3(.12f,.19f,.12f);g_vegetationFrame.fogColor=Vec3(.005f,.015f,.007f);}
+        if(infectionVisionActive()){g_vegetationFrame.ambient=Vec3(.12f,.19f,.12f);g_vegetationFrame.fogColor=Vec3(.005f,.015f,.007f);}
+        if(infectionMindVision()){g_vegetationFrame.ambient={.32f,.29f,.29f};g_vegetationFrame.fogColor={.018f,.004f,.007f};}
         if (!survivorView) {
             g_vegetationFrame.fogColor = Vec3(.045f,.063f,.060f);
             g_vegetationFrame.ambient = Vec3(.17f,.23f,.21f);
@@ -282,7 +283,7 @@ void Game::render() {
     g_vegetationFrame.shadowTexture=shadow.tex;g_vegetationFrame.shadowSize=shadow.size;
     g_vegetationFrame.shadowSpan=shadowFitSpan;g_vegetationFrame.shadowFit=shadowFitOn?1.f:0.f;
     g_vegetationFrame.shadowTaps=gfxQuality>=2?8:gfxQuality==1?4:1;
-    g_vegetationFrame.sun=!noSun;g_vegetationFrame.tonemap=!(postEnabled&&(gfxQuality>0||infectionNightVisionActive()));
+    g_vegetationFrame.sun=!noSun;g_vegetationFrame.tonemap=!(postEnabled&&(gfxQuality>0||infectionVisionActive()));
     g_vegetationFrame.thermal=sceneThermalActive();
     GLuint cascadeTexture=cascadedShadowPrepare(mapIndex,gfxQuality,!noSun,camPos,fwd,camUp,1.f/proj.m[0],1.f/proj.m[5],sunDir,g_vegetationFrame.cascades);
     if(cascadeTexture)g_vegetationFrame.shadowTexture=cascadeTexture;
@@ -317,7 +318,7 @@ void Game::render() {
         int rh = std::max(180, (int)(height * renderScale + 0.5f));
         post.outW = width;
         post.outH = height;
-        post.quality = infectionNightVisionActive()?std::max(1,gfxQuality):gfxQuality;
+        post.quality = infectionVisionActive()?std::max(1,gfxQuality):gfxQuality;
         if (post.w != width || post.h != height) post.resize(width, height);
         {   // item 28: the separate FSR1-style upscale pass only where the governor / settings dropped the scale below 0.85 (hysteresis); MW4_FSR=0/1 forces it
             static int force = getenv("MW4_FSR") ? atoi(getenv("MW4_FSR")) : -1;
@@ -394,7 +395,7 @@ void Game::render() {
     stage("sky");
 
     if (!(dbg & 8)) dust2DrawTranslucent(vp,camPos,infectionOn()?g_vegetationFrame.fogColor:fogColor,infectionOn()?g_vegetationFrame.fogDensity:fogDensity,
-                                       sceneThermalActive(),!(postEnabled&&(gfxQuality>0||infectionNightVisionActive())));
+                                       sceneThermalActive(),!(postEnabled&&(gfxQuality>0||infectionVisionActive())));
 
     Vec3 right = aerial?gunshipCameraRight():cameraRight();
     Vec3 up = normalize(cross(right, fwd));
@@ -427,7 +428,7 @@ void Game::render() {
     }
 
     if (!(dbg&128)&&state != ST_MENU && !aerial && !infectionOn()) {
-        WeatherView weatherView;weatherView.vp=vp;weatherView.camera=camPos;weatherView.right=right;weatherView.up=up;weatherView.tonemap=!(postEnabled&&(gfxQuality>0||infectionNightVisionActive()));
+        WeatherView weatherView;weatherView.vp=vp;weatherView.camera=camPos;weatherView.right=right;weatherView.up=up;weatherView.tonemap=!(postEnabled&&(gfxQuality>0||infectionVisionActive()));
         weatherDraw(mapIndex,renderScale<.7f?0:gfxQuality,gameTime,float(width)/height,ambient*lerpf(1.f,.035f,blackout),weatherView);
     }
     drawArmoryGlassFrame(*this);
@@ -445,14 +446,15 @@ void Game::render() {
 
     if (usePost) {
         gfxperf::passBegin(GP_POST);
-        post.quality = infectionNightVisionActive()?std::max(1,gfxQuality):gfxQuality;
+        post.quality = infectionVisionActive()?std::max(1,gfxQuality):gfxQuality;
         // Keep the local fireball vivid without letting bloom wash out the
         // whole night scene; exposure is never boosted to compensate for dark.
         post.bloomAmt = aerial ? std::min(.12f,gfxBloom) : lerpf(gfxBloom,std::min(.12f,gfxBloom),blackout);
-        const bool nightVision=infectionNightVisionActive();
+        const bool nightVision=infectionVisionActive();
         const float savedGrain=post.grain;
-        if(nightVision)post.grain=.14f;
-        if(nightVision)post.end(Vec4(.035f,1.f,.08f,1.f),Vec3(.005f,.02f,.008f),.58f,gameTime,2.2f);
+        if(nightVision)post.grain=infectionMindVision()?.065f:.14f;
+        if(infectionMindVision())post.end(Vec4(.95f,.04f,.07f,.85f),Vec3(.055f,0,.008f),.46f,gameTime,2.f);
+        else if(nightVision)post.end(Vec4(.035f,1.f,.08f,1.f),Vec3(.005f,.02f,.008f),.58f,gameTime,2.2f);
         else post.end(Vec4(1.0f, 1.0f, 1.0f, aerial?1.f:1.0f-lowHealthDesat()), Vec3(0.02f, 0.02f, 0.03f), aerial?.20f:gfxVignette, gameTime, aerial?1.f:gfxExposure);
         post.grain=savedGrain;
         glViewport(0, 0, width, height);
@@ -513,7 +515,7 @@ void Game::drawSky(const Vec3& fwd) {
     Vec3 cloudTravel=weatherWindTravel(mapIndex,gameTime)*.013f;
     skyShader.set2f("uCloudTravel",cloudTravel.x,cloudTravel.z);
     skyShader.set3f("uSunDir", sunDir);
-    skyShader.set1i("uTonemap", postEnabled && (gfxQuality > 0 || infectionNightVisionActive()) ? 0 : 1);
+    skyShader.set1i("uTonemap", postEnabled && (gfxQuality > 0 || infectionVisionActive()) ? 0 : 1);
     skyShader.set1f("uNight", skyNight);
     skyShader.set1f("uKingdom",mapIndex==cookieLandMapId()?1.f:christmasOn()&&christmas.stage==CHRISTMAS_KINGDOM?clampf((cameraPos().z-CHRISTMAS_HOUSE_BACK_Z+18.f)/45.f,0,1):0.f);
     skyShader.set1f("uBlackout",worldBlackoutBlend());

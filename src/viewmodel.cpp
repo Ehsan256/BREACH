@@ -2269,6 +2269,10 @@ void Game::drawViewmodel(const Mat4& proj) {
         DV = Mat4::translation(Vec3(0.0f, 0.0f, -vm.dbgViewDist)) * Mat4::rotationY(vm.dbgViewAng) * Mat4::translation(-piv);
     }
     if(infected)if(const auto* p=pvpm.find(pvpLocalId())) {
+        if(p->infection.kind==INFECTION_MIND_CONTROLLER&&p->infection.mind.until>pvpm.t){
+            const auto& mind=p->infection.mind;const float lift=smoothstepf(0,.25f,pvpm.t-mind.at)*smoothstepf(0,.3f,mind.until-pvpm.t);
+            DV=DV*Mat4::translation({0,.09f*lift,-.035f*lift})*Mat4::rotationX(.16f*lift);
+        }
         if(p->infection.kind==INFECTION_STALKER){
             const auto& s=p->infection.stalker;const float age=pvpm.t-s.at;
             const float grip=s.phase==IS_SURFACE?.5f+.15f*std::sin(gameTime*7):0.f;
@@ -2331,7 +2335,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     vmShader.set1i("uUseTex", 1);
     vmShader.set1i("uUseNormal", 0);
     vmShader.set1f("uRough", 0.4f);
-    vmShader.set1i("uTonemap", postEnabled && (gfxQuality > 0 || infectionNightVisionActive()) ? 0 : 1);
+    vmShader.set1i("uTonemap", postEnabled && (gfxQuality > 0 || infectionVisionActive()) ? 0 : 1);
     vmShader.set1i("uGlass", 0);
     vmShader.set3f("uGlassCam",{0,0,0});
     vmShader.set3f("uFlashPos", vm.muzzleV);

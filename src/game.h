@@ -361,6 +361,7 @@ extern const float ANCHOR_TENDRIL_DMG;
 struct Enemy {
     bool screamForm=false; // Infection-only long-haired Siren mesh; same animation rig.
     bool knightmareForm=false,knightmareDistant=false; float knightmareGlow=1;
+    bool mindForm=false; float mindAge=-10,mindRemaining=0;
     bool stalkerForm=false; Vec3 stalkerNormal{0,1,0}; int stalkerPhase=0; float stalkerAge=0;
     bool teleportForm=false;
     bool flightForm=false; float flightPose=0,windowPose=0; // Harpy: blend authored airborne reach, never move its hitbox.
@@ -1272,6 +1273,19 @@ private:
     float infectionPoisonClock=-1;
     void infectionDrawSpit();
     bool infectionNightVisionActive() const;
+    bool infectionVisionActive() const;
+    const PvpPlayer* infectionMindSource(int human) const;
+    bool infectionMindControlled(int human) const;
+    bool infectionMindVision() const;
+    float infectionMindSight() const;
+    int infectionMindTarget(int id,float yaw,float pitch) const;
+    bool infectionMindAction(int id,int epoch,int life,int yaw,int pitch,int request);
+    void infectionMindInput();
+    void infectionMindUpdate();
+    bool infectionMindMove();
+    Vec3 infectionMindPosition(const InfectionMind& mind) const;
+    void infectionMindHud();
+    InfectionMindControl infectionMindControl;
     bool infectionUseGear(int id,int life,char action,int request);
     void infectionGearInput();
     void infectionGearHud();

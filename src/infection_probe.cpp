@@ -48,6 +48,57 @@ void infectionNativeProbe(Game& g,float){
         logLine("[infection-render] map=%s lane=%d form=%s draw-distance=%.0f transport=fixture",mapDef(map).key,found,value,g.infectionDrawDistance());
     }
     if(!g.infectionOn())return;
+    if(view.substr(0,4)=="mind"){
+        auto& local=*g.pvpm.find(g.pvpLocalId());auto& actor=*g.pvpm.find(2);auto& peer=*g.net.findById(2);
+        const bool caster=view=="mind-ready";
+        local.team=caster?INFECTION_INFECTED:INFECTION_SURVIVOR;local.protectUntil=0;
+        g.net.applyPvpTeam(local.id,local.team);g.pvpAppliedLife=local.life;g.player.health=local.health=100;
+        actor.team=caster?INFECTION_SURVIVOR:INFECTION_INFECTED;actor.infection.kind=actor.infection.selected=INFECTION_MIND_CONTROLLER;
+        actor.health=140;actor.protectUntil=0;peer.name="MIND CONTROLLER";g.net.applyPvpTeam(2,actor.team);
+        for(auto& p:g.pvpm.pl)if(p.id>2){p.pos=origin+Vec3(float(p.id),0,25);auto* n=g.net.findById(p.id);n->x=n->rx=p.pos.x;n->y=n->ry=p.pos.y;n->z=n->rz=p.pos.z;}
+        actor.pos=origin+Vec3(0,0,-3.6f);peer.x=peer.rx=actor.pos.x;peer.y=peer.ry=actor.pos.y;peer.z=peer.rz=actor.pos.z;
+        peer.yaw=peer.rYaw=view=="mind-side"?PI*.57f:view=="mind-back"?0:PI;peer.pitch=0;peer.ownerLife=peer.pvpLife=actor.life;
+        g.player.pos=origin;g.player.vel={};g.player.yaw=0;g.player.pitch=-.12f;g.flashOn=true;g.freecam=false;
+        if(caster){local.infection.kind=local.infection.selected=g.infectionPreference=INFECTION_MIND_CONTROLLER;g.infectionMindControl.preview=2;}
+        if(view=="mind-red"||view=="mind-cast"){
+            auto& m=actor.infection.mind;m.serial=m.request=1;m.life=actor.life;m.target=local.id;m.targetLife=local.life;
+            m.result=IM_LOCKED;m.at=g.pvpm.t-1;m.until=m.at+5;m.ready=m.at+40;m.anchor=origin;m.yaw=0;m.pitch=-.12f;
+            if(view=="mind-cast"){
+                // Keep the presentation lock valid without applying red vision
+                // to the observing player. This is not a LAN verification.
+                auto& target=*g.pvpm.find(3);target.team=INFECTION_SURVIVOR;
+                target.health=100;target.protectUntil=0;g.net.applyPvpTeam(3,target.team);
+                m.target=3;m.targetLife=target.life;m.anchor=target.pos;
+            }
+        }
+        if(view=="mind-gameplay"){
+            static int stage=0;static float began=0;static Vec3 anchor;static float yaw=0;
+            if(stage==0){
+                g.player.pitch=0;
+                if(g.infectionMindAction(2,g.pvpm.epoch,actor.life,3142,0,1)){
+                    stage=1;began=g.pvpm.t;anchor=g.player.pos;yaw=g.player.yaw;
+                    logLine("[mind-gameplay] PASS real aimed ability acquired rendered human");
+                }
+            }
+            if(stage==1){
+                g.keys[g_set.key[ACT_FORWARD]]=g.keys[g_set.key[ACT_JUMP]]=true;g.mouseDX=120;g.mouseDY=80;
+                g.updatePlayerMotion(.016f);
+                if(g.pvpm.t<began+5){
+                    if(length(g.player.pos-anchor)>.02f||std::fabs(g.player.yaw-yaw)>.01f||!g.infectionMindVision()){
+                        logLine("[mind-gameplay] FAIL body camera or red vision escaped lock");stage=-1;
+                    }
+                }else{
+                    logLine("[mind-gameplay] %s effect released after %.3fs",!g.infectionMindVision()&&g.infectionCanFight()?"PASS":"FAIL",g.pvpm.t-began);stage=2;g.clearGameplayInput();
+                }
+            }
+            if(g.frameNo==g.shotFrame-1)logLine("[mind-gameplay] %s stage=%d",stage==2?"PASS":"FAIL",stage);
+        }
+        if(view!="mind-ready"&&view!="mind-red"&&view!="mind-gameplay"){
+            g.freecam=true;g.freecamPos=origin+Vec3(0,1.5f,.35f);g.freecamYaw=0;g.freecamPitch=-.10f;
+        }
+        if(g.frameNo==g.shotFrame-1)logLine("[infection-render] Mind Controller view=%s red=%d",value,g.infectionMindVision());
+        return;
+    }
     if(view.substr(0,5)=="city-"){
         auto* local=g.pvpm.find(g.pvpLocalId());local->team=INFECTION_SURVIVOR;g.net.applyPvpTeam(local->id,local->team);
         g.flashOn=false;g.curWeapon=W_M4;g.weapons[W_M4].mag=30;

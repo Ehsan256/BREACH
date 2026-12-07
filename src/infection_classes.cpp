@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 float Game::infectionDrawDistance() const {
+    if(infectionMindVision())return infectionMindSight();
     if(nightCityOn())return 90.f;
     return demo&&std::getenv("MW4_INFECTION_FULL_DRAW")?400.f:(infectionNightVisionActive()?64.f:infectionCullDistance(infectionInfected(pvpLocalId())));
 }
@@ -64,6 +65,7 @@ void Game::infectionClassUpdate(float dt){
             else net.sendModeInput("MI IC "+std::to_string(pvpm.epoch)+" "+std::to_string(local->life)+" "+std::to_string(infectionPreference));
         }
     }
+    infectionMindUpdate();
     infectionTeleportUpdate();
     infectionGrappleUpdate();
     infectionSpitFlowUpdate();

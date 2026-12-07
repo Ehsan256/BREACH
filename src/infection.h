@@ -8,7 +8,23 @@
 
 constexpr int INFECTION_SURVIVOR = 0;
 constexpr int INFECTION_INFECTED = 1;
-enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_HARPY, INFECTION_TELEPORTER, INFECTION_KNIGHTMARE, INFECTION_STALKER, INFECTION_CLASS_COUNT };
+enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_HARPY, INFECTION_TELEPORTER, INFECTION_KNIGHTMARE, INFECTION_STALKER, INFECTION_MIND_CONTROLLER, INFECTION_CLASS_COUNT };
+constexpr float INFECTION_MIND_SECONDS=5.f, INFECTION_MIND_RECHARGE=40.f;
+enum InfectionMindResult { IM_READY, IM_LOCKED, IM_NO_TARGET, IM_RECHARGING, IM_PROTECTED, IM_BUSY, IM_UNAVAILABLE };
+struct InfectionMind {
+    int request=0,result=IM_READY,serial=0,life=0,target=0,targetLife=0;
+    float at=0,until=0,ready=0,yaw=0,pitch=0;
+    int lift=-1; float liftHeight=0;
+    Vec3 anchor;
+};
+struct InfectionMindControl {
+    int epoch=-1,life=0,request=0,heardOwner=0,heardSerial=0;
+    bool waiting=false;
+    float sentAt=-10,feedbackUntil=0,scanAt=-10;
+    int preview=0;
+};
+void infectionMindEncode(std::ostream&,const InfectionMind&);
+bool infectionMindDecode(std::istream&,InfectionMind&,int life,float now);
 constexpr int INFECTION_POUNCE_WEAPON=-25;
 constexpr float INFECTION_STALKER_HEIGHT=1.15f, INFECTION_STALKER_EYE=.78f, INFECTION_STALKER_RADIUS=.36f;
 constexpr float INFECTION_STALKER_RANGE=32.f, INFECTION_STALKER_TRAVEL=24.f, INFECTION_STALKER_CRAWL=7.8f;
@@ -207,6 +223,7 @@ struct InfectionPlayer {
     Vec3 teleportPos,teleportWarn;
     InfectionGrapple grapple;
     InfectionStalker stalker;
+    InfectionMind mind;
     bool camping=false;
     float ambushUntil=0;
     float survived = 0, infectedTime = 0, nextStrike = 0;

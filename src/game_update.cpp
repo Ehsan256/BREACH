@@ -557,6 +557,7 @@ void Game::updatePlayer(float dt) {
 }
 
 void Game::updatePlayerMotion(float dt) {
+    if(infectionMindMove()){updateHealthRegen(dt);return;}
     rpgUpdateLocal(dt, player.onGround);      // RPG launch tumble / recovery bookkeeping (rpg_game.cpp)
     if(gunshipOperator(gunshipLocalId())) {
         const auto* f=gunshipLocalFlight();player.pos=f->body;player.vel={};player.yaw=f->bodyYaw;player.pitch=-.55f;

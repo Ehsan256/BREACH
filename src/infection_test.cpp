@@ -183,12 +183,18 @@ int runInfectionTests(Game& game) {
         check("the last conversion ends the round exactly once", match.over && match.winnerTeam == INFECTION_INFECTED &&
             match.infection.conversion == count-1 && match.summary().headline == "INFECTION COMPLETE");
         auto snapshot = match.snapshot();
+        // Live matches assign an epoch before snapshots enter transport. The
+        // ninth class pushes the largest lobby past the fragmentation boundary.
+        snapshot.epoch=1;snapshot.seq=count;
         PvpSnapshot received;
         const auto wire = pvpEncodeState(snapshot);
         const auto packets=netPvpPackets(wire);
+        NetPvpAssembly assembly;std::string reassembled;
+        if(packets.size()>1)for(auto it=packets.rbegin();it!=packets.rend();++it)assembly.push(it->c_str(),1,reassembled);
+        else if(!packets.empty())reassembled=packets.front();
         check("all lobby sizes fit bounded UDP packets and keep result stats", !packets.empty() &&
             std::all_of(packets.begin(),packets.end(),[](const auto& p){return p.size()<1000;}) &&
-            pvpDecodeState(wire.c_str(), received) && received.infection.conversion == count-1 &&
+            reassembled==wire && pvpDecodeState(reassembled.c_str(), received) && received.infection.conversion == count-1 &&
             received.pl.size() == (size_t)count && received.infection.firstConversion == 3 &&
             received.infection.lastSurvivorAt >= 0);
         PvpMatch client;

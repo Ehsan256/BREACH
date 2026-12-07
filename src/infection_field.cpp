@@ -28,6 +28,9 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
     auto* p = pvpm.find(id);
     const auto* peer = net.findById(id);
     if (!p || !peer || !p->connected || p->life != life) return false;
+    if(infectionMindControlled(id))return false;
+    // Q is reserved for psychic control; M remains human ammunition sharing.
+    if(action=='Q')return infectionMindAction(id,epoch,life,a,b,c);
     if (action=='S') return infectionScream(id,epoch,life);
     if (action=='T') return infectionTeleportRequest(id,epoch,life,a);
     if (action=='C') return infectionGrappleHold(id,epoch,life,a,b,c);
@@ -53,7 +56,7 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
             (ally.id == id || (length2(ally.pos-feet) < 25 && lineOfSight(feet+Vec3(0,1,0),ally.pos+Vec3(0,1,0))))) ++ally.infection.ammoGrants;
         pvpm.infectionAward(*p,30);
     } else if (action == 'H') {
-        if(p->infection.kind==INFECTION_SPITTER || p->infection.kind==INFECTION_SCREAMER || p->infection.kind==INFECTION_TELEPORTER || p->infection.kind==INFECTION_KNIGHTMARE || p->infection.kind==INFECTION_STALKER)return false;
+        if(p->infection.kind==INFECTION_SPITTER || p->infection.kind==INFECTION_SCREAMER || p->infection.kind==INFECTION_TELEPORTER || p->infection.kind==INFECTION_KNIGHTMARE || p->infection.kind==INFECTION_STALKER || p->infection.kind==INFECTION_MIND_CONTROLLER)return false;
         auto& field = p->infection;
         if (field.device == INFECTION_DEVICE_FLARE && pvpm.t < field.deviceUntil) return false;
         if (field.device == INFECTION_DEVICE_HOWL && pvpm.t < field.deviceUntil + config.howlCooldown-config.howlDuration) return false;
@@ -66,6 +69,7 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
 }
 
 void Game::infectionFieldInput() {
+    if(infectionMindControlled(pvpLocalId()))return;
     nightCityInput();
     infectionWorldInput();
     infectionGearInput();
@@ -76,6 +80,7 @@ void Game::infectionFieldInput() {
     const bool infected = local->team == INFECTION_INFECTED;
     char action = 0;
     if (infected) {
+        if(actPressed(ACT_GRENADE)&&local->infection.kind==INFECTION_MIND_CONTROLLER){infectionMindInput();return;}
         if(actPressed(ACT_GRENADE)&&local->infection.kind==INFECTION_STALKER){infectionStalkerInput();return;}
         // Knightmare owns a single short input buffer, including claw recovery.
         if (actPressed(ACT_GRENADE) && !msUi.open && local->infection.kind==INFECTION_KNIGHTMARE) {
