@@ -55,6 +55,7 @@ float Game::worldBlackoutBlend() const {
 
 InfectionLighting Game::infectionLightingForLocal() const {
     if(infectionNightVisionActive())return {.78f,20.f,.11f,.18f};
+    if(nightCityOn())return nightCityLightContains(player.pos)?InfectionLighting{.16f,50.f,.012f,1.25f}:InfectionLighting{.72f,infectionInfected(pvpLocalId())?38.f:25.f,.026f,.85f};
     return infectionLighting(infectionInfected(pvpLocalId()), pvpm.infection.event == INFECTION_BLACKOUT);
 }
 
@@ -387,6 +388,7 @@ void Game::infectionPresentation() {
 }
 
 void Game::infectionHud() {
+    nightCityHud();
     infectionScreamHud();
     infectionTeleportHud();
     infectionSpitHud();

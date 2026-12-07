@@ -66,6 +66,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
             if (infectionField.bracer==attacker && infectionField.braceUntil>pvpm.t) return false;
             auto* shooter = pvpm.find(attacker);
             if (!shooter || !shooter->connected || !shooter->alive || pvpm.sameSide(*shooter, *target) || !infectionTeleportPoseAllowed(attacker)) return false;
+            if(weapon>=0&&nightCityJammed(attacker))return false;
             if(weapon==INFECTION_POUNCE_WEAPON) {
                 if(!infectionApplyingPounce||!infectionStalker(attacker)||shooter->infection.stalker.phase!=IS_POUNCE||shooter->infection.stalker.hit)return false;
                 damage=INFECTION_STALKER_POUNCE;head=false;

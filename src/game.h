@@ -28,6 +28,7 @@
 #include "run_progress.h"
 #include "player_recovery.h"
 #include "traversal.h"
+#include "night_city.h"
 #include "locomotion.h"
 #include "body_graph.h"
 #include "lobby.h"
@@ -1325,6 +1326,19 @@ private:
     int infectionTeleportEpoch=-1;
     std::unordered_map<int,int> infectionTeleportApplied,infectionTeleportSeen,infectionTeleportPending;
     bool infectionScream(int id,int epoch,int life);
+    bool infectionScreamerWasLocked=false;
+    NightCityState nightCity;
+    bool nightCityOn() const;
+    bool nightCityJammed(int id) const;
+    void nightCityGeometry();
+    void nightCityUpdate(float dt);
+    void nightCityInput();
+    bool nightCityRequest(int id,int epoch,int life,int serial,int lift,int floor);
+    std::string nightCitySnapshot() const;
+    bool nightCityRead(const std::string& line);
+    void nightCityDraw();
+    void nightCityHud();
+    friend void buildLevelNightCity(Game&);
     float infectionScreamRemaining() const;
     bool infectionScreamReveals(int id) const;
     bool infectionTakeScreamCue(const PvpPlayer& p);

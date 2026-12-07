@@ -94,6 +94,7 @@ InfectionArenaCue infectionArenaCue(int map, float elapsed) {
     if (key == "cookie_land") cue = {"PORTAL FLICKER",2,0,0};
     if (key == "wooden_palace") cue = {"COURTYARD LIGHT",1,0,0};
     if (key == "the_train") cue = {"CARRIAGE POWER SURGE",2,0,0};
+    if (key == "night_city") cue = {"NEON POWER SURGE",3,0,0};
     if (elapsed >= 25.f) {
         const float phase = std::fmod(elapsed-25.f,48.f);
         if (phase < 2.f) cue.warning = 2.f-phase;
@@ -155,6 +156,18 @@ const InfectionRoute* infectionRoutes(int map, int& count) {
     if (key == "maze") { count = (int)std::size(cargo); return cargo; }
     if (key == "nuketown") { count = (int)std::size(court); return court; }
     if (key == "shoothouse") { count = (int)std::size(yard); return yard; }
+    if(key=="night_city"){
+        static const InfectionRoute city[]={
+            {"Violet concourse",{-24,0,6},{{-27,0,6},{-20,0,6}},{-27,3.35f,-6.7f},0},
+            {"Azure concourse",{24,0,6},{{20,0,6},{27,0,6}},{17,3.35f,-6.7f},0},
+            {"South plaza",{0,0,24},{{-4,0,24},{4,0,24}},{-11,6.38f,24.95f},0},
+            {"Violet service floor",{-19,4,0},{{-23,4,0},{-16,4,0}},{-27,7.35f,-6.7f},1},
+            {"Amber maintenance",{3,4,-25},{{0,4,-25},{6,4,-25}},{-5,7.35f,-29.7f},0},
+            {"Azure skybridge",{19,8,5},{{16,8,5},{22,8,5}},{17,11.35f,-6.7f},1},
+            {"Violet rooftop",{-24,12,5},{{-27,12,5},{-24,12,1}},{-22,15.2f,-4},0},
+            {"Amber rooftop",{4,12,-22},{{6,12,-22},{4,12,-18}},{0,15.7f,-25.5f},0}
+        };count=int(std::size(city));return city;
+    }
     if (key!="cookie_land" && key!="wooden_palace" && key!="the_train" && key!="frostlight_infected") return nullptr;
     static std::map<int,std::vector<InfectionRoute>> extra;
     auto& routes=extra[map];if(routes.empty()){
@@ -211,6 +224,13 @@ float PvpMatch::infectionHealth(int id) const {
         return infectionClassDef(p->infection.kind).health;
     }
     return id == infection.last ? config.lastHealth : 100;
+}
+
+bool PvpMatch::infectionScreamerLocked() const {
+    // Respawning infected still belong to the horde. Dying cannot temporarily
+    // unlock screams; disconnected players no longer affect the balance.
+    return mode==PVP_INFECTION&&!over&&infection.phase==INFECTION_ACTIVE&&
+        infectionCount(INFECTION_INFECTED)>infectionCount(INFECTION_SURVIVOR);
 }
 
 float PvpMatch::infectionSpeed(int id) const {

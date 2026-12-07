@@ -1677,6 +1677,7 @@ void Game::updateViewmodel(float dtIn) {
     pos.y-=.19f*handling.deviceBlend+.09f*handling.downedBlend;
     rotZ+=.12f*handling.downedBlend;rotX-=.14f*handling.deviceBlend;
     pos.z+=.018f*handling.heavyBlend;
+    if(nightCityOn()){pos.y-=.065f*nightCity.jam;rotZ+=.22f*nightCity.jam;rotX+=.12f*nightCity.jam;}
     {
         // Carry and sway rotations turn the gun about the firing grip, so the trigger hand stays put.
         const Mat4 base=Mat4::rotationX(rotX)*Mat4::rotationY(rotY)*Mat4::rotationZ(rotZ)*Mat4::scaling(Vec3(tune.scale,tune.scale,tune.scale));

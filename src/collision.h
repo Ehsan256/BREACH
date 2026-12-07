@@ -100,6 +100,9 @@ struct CollisionGrid {
     mutable std::vector<uint32_t> mark;   // per item mailbox (avoid retesting multi-cell items)
     mutable uint32_t stamp = 0;
     mutable std::vector<int> scratch;
+    // Moving geometry is tested on every query; its x/z cell membership can
+    // change without rebuilding the static map's grid or triangle BVH.
+    std::vector<int> dynamic;
 };
 
 // ---- C6: fall damage, tuned against the level geometry ----
