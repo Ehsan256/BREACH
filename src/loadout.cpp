@@ -53,11 +53,12 @@ LoadoutPolicy loadoutPolicy(ModeId mode, Role role) {
 }
 
 // ---------------------------------------------------------------------------------------------------- live state
-loadout::LoadoutPolicy Game::loadoutPolicyNow() const {
+loadout::LoadoutPolicy Game::loadoutPolicyNow() const { return loadoutPolicyFor(pvpLocalId()); }
+loadout::LoadoutPolicy Game::loadoutPolicyFor(int player) const {
     const int mode = pvpm.active ? pvpm.mode : -1;
     loadout::Role role = loadout::ROLE_PLAYER;
-    if (mode == PVP_JUGGERNAUT && pvpm.juggernautId == pvpLocalId()) role = loadout::ROLE_JUGGERNAUT;
-    if (mode == PVP_INFECTION && infectionInfected(pvpLocalId())) role = loadout::ROLE_INFECTED;
+    if (mode == PVP_JUGGERNAUT && pvpm.juggernautId == player) role = loadout::ROLE_JUGGERNAUT;
+    if (mode == PVP_INFECTION && infectionInfected(player)) role = loadout::ROLE_INFECTED;
     return loadout::loadoutPolicy({gameMode, mode}, role);
 }
 bool Game::loadoutCarryActive() const {
@@ -99,6 +100,8 @@ void Game::loadoutIssue(const armory::Loadout* selected, bool graceSwap) {
     carry = loadout::Carry();
     liveLoadout = selected ? *selected : armory::Loadout();
     if (selected) armory::normalize(liveLoadout, g_prof);
+    loadoutNetHave = loadoutNetDirty = selected != nullptr; // loadoutNetPump sends what was issued
+    loadoutNetGrace = graceSwap;
 
     if (graceSwap) {
         for (auto& w : weapons) { reloadCancel(w); w.switchTimer = w.cooldown = 0; }

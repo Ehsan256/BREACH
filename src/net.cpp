@@ -41,6 +41,7 @@ static float realNow() {
     QueryPerformanceCounter(&c);
     return 1.0f+(float)((double)(c.QuadPart-origin.QuadPart) / (double)f.QuadPart);
 }
+float Net::steadyNow() { return realNow(); }
 
 float netSnapshotAge(float seen) {
     return std::isfinite(seen)?std::max(0.f,realNow()-seen):0.f;
@@ -352,6 +353,9 @@ void NetRelRx::ackFields(int& cum, unsigned& mask) const {
     for (auto& b : buf) { int d = b.first - (cum + 2); if (d >= 0 && d < 32) mask |= 1u << d; }
 }
 std::string netEncodeR(int seq, int base, const std::string& payload) { return "R " + std::to_string(seq) + " " + std::to_string(base) + " " + payload; }
+static std::string netEncodeLD(const NetPlayer& p,int epoch) {
+    return "LD "+std::to_string(p.id)+" "+std::to_string(epoch)+" "+std::to_string(p.loadoutLife)+" "+std::to_string(p.loadoutReq)+" "+p.loadout;
+}
 bool netDecodeR(const char* line, int& seq, int& base, std::string& payload) {
     int off = 0;
     if (sscanf(line, "R %d %d %n", &seq, &base, &off) < 2 || off <= 0 || seq <= 0 || base <= 0 || base > seq) return false;
@@ -1680,6 +1684,15 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         }
         return;
     }
+    if (strncmp(line, "LD ", 3) == 0) {                          // accepted loadout, host only: LD id epoch life req token
+        if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
+        int id=0,ep=0,life=0,consumed=0;unsigned req=0;char token[LOADOUT_NET_TOKEN_SIZE+1]={};armory::Loadout decoded;
+        if(sscanf(line,"LD %d %d %d %u %96s%n",&id,&ep,&life,&req,token,&consumed)!=5||line[consumed]||ep!=pvpEpoch||life<0||!req||!netLoadoutDecode(token,decoded))return;
+        NetPlayer* p=find(id);
+        if(!p||req<p->loadoutReq)return;                          // reordered or stale
+        p->loadout=token;p->loadoutReq=req;p->loadoutLife=life;p->loadoutEpoch=ep;
+        return;
+    }
     if (strncmp(line, "LV ", 3) == 0) {                          // profile identity: LV id level title emblem charm
         int id = 0, lv = 1, ti = 0, em = 0, ch = -1;
         if (sscanf(line, "LV %d %d %d %d %d", &id, &lv, &ti, &em, &ch) != 5) return;
@@ -1882,6 +1895,13 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
 static std::string netLocoTail(bool has,const LocoState& s) {
     if(!has)return std::string();
     std::ostringstream out;out<<' ';locoWrite(out,s);return out.str();
+}
+
+void Net::hostSetLoadout(int id,int life,unsigned req,const std::string& token) {
+    NetPlayer* p=find(id);
+    if(m_role!=NET_HOST||!p||token.size()!=LOADOUT_NET_TOKEN_SIZE)return;
+    p->loadout=token;p->loadoutReq=req;p->loadoutLife=life;p->loadoutEpoch=pvpEpoch;
+    sendRelAll(netEncodeLD(*p,pvpEpoch));
 }
 
 void Net::hostPlayerState() {
@@ -2265,6 +2285,7 @@ void Net::update(float) {
                 lines.push_back(sl);
                 snprintf(sl, sizeof(sl), "LV %d %d %d %d %d", p.id, p.level, p.title, p.emblem, p.charm);   // profile level / title
                 lines.push_back(sl);
+                if(!p.loadout.empty())lines.push_back(netEncodeLD(p,pvpEpoch));
             }
             sendLinesAllPeers(lines);
         } else {

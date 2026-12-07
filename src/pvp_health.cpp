@@ -274,6 +274,15 @@ void Game::pvpWorldRequests() {
             std::istringstream in(it->line);std::string mi,kind,extra;int epoch,life,picks[3];unsigned mask;
             auto* p=pvpm.find(it->player);
             if((in>>mi>>kind>>epoch>>life>>mask>>picks[0]>>picks[1]>>picks[2])&&!(in>>extra)&&p&&p->alive&&epoch==pvpm.epoch&&life==p->life&&mask<(1u<<PERK_COUNT)) {
+                // The accepted descriptor of this life outranks what the repeating report claims.
+                armory::Loadout accepted;
+                const auto* peer=net.findById(p->id);
+                if(peer&&peer->loadoutLife==life&&peer->loadoutEpoch==epoch&&netLoadoutDecode(peer->loadout,accepted)) {
+                    mask=0;
+                    for(int perk:accepted.perks)if(perk>PERK_NONE&&perk<PERK_COUNT)mask|=1u<<perk;
+                    for(int i=0;i<3;++i)picks[i]=accepted.streaks[i];
+                    if(loadoutPolicyFor(p->id).slot[loadout::SLOT_PERKS]==loadout::HIDDEN)mask=0;
+                }
                 if(pvpEvolutionOn()||rocketArenaOn())mask=0;
                 pvpm.ms.setLoadout(p->id,mask,picks);
                 if(p->perkLife!=life){p->regenPerk=perkIn(mask,PERK_REGEN)?PERK_REGEN:0;p->perkLife=life;}
