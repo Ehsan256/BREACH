@@ -1992,7 +1992,7 @@ private:
     void menuGo(int page);
     void applyAudioSettings();
     void applyVideoSettings();
-    void showLoading(const char* what);
+    void showLoading(const char* what, float progress = 0, int pvpMode = -1);
     void drawCrosshair(float cx, float cy, float gap, float len, float lineA, float dotA);
     void drawFps();
     void drawPerfGraph();                 // gfx_perf.cpp: F3 frametime graph + per-pass GPU ms
@@ -2183,6 +2183,28 @@ public:
     void armoryOpen(int returnPage = 0);
     void armoryBack();
     void armoryFocusLost();
+    void armoryClose();
+    loadout::LoadoutPolicy classEditorPolicy(int returnPage) const;
+    friend struct ClassUiAccess;           // armory_ui.cpp: weapon icons and preview
+    uikit::Stack classStack;               // Loadouts / picker / Gunsmith pages
+    armory::ClassContext classCtx;
+    // Change Class anytime (class_flow.cpp)
+    float classGraceT = 0, classGraceHealth = 0;
+    void classGraceStart();
+    void classGraceTick(float dt);
+    bool classGraceOpen() const { return classGraceT > 0; }
+    void classChanged();
+    bool classHotkey();
+    void classEditorDrop();
+    std::vector<uikit::Control> classRowControls() const;
+    void classPick(int id);
+    void classRowInput();
+    void classRowDraw();
+    // in-game first-run / crash notice
+    uikit::Stack welcome;
+    void welcomeOpen(const struct FirstRunNotice& notice);
+    bool welcomeFrame(float dt);
+    bool welcomeDraw();
     friend struct ProgUi;                  // prog_ui.cpp
     friend struct ProgGameAccess;          // prog_game.cpp
     // profile / progression / cosmetics / spectate / killcam (prog_game.cpp, prog_ui.cpp, camo_gen.cpp)

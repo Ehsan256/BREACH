@@ -49,7 +49,7 @@ struct ClassContext {
     loadout::LoadoutPolicy policy;
     int op = 0;                                              // operator (signature weapons)
     std::function<void()> changed;                           // something was saved: apply it to the live match
-    bool closeRequested = false;
+    bool closeRequested = false, streaksLocked = false;      // streak picks lock once this life has score
     std::vector<Snapshot> history;
 
     int view() const;                                        // the selected (= active) class id

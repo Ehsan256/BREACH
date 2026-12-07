@@ -18,7 +18,7 @@ struct ClassUiAccess {
     }
     static bool preview(Game& g, HUD& hud, const armory::WeaponConfig& config, const armory::UiState& u, uikit::Rect r) {
         hud.flush();
-        const GLuint tex = armory::armoryPreviewTexture(g, config, u.yaw, u.pitch, u.zoom, int(r.w), int(r.h));
+        const GLuint tex = armoryPreviewTexture(g, config, u.yaw, u.pitch, u.zoom, int(r.w), int(r.h));
         if (!tex) return false;
         hud.setTextureRGBA(tex);
         hud.rectTex(r.x, r.y, r.w, r.h, 0, 1, 1, 0, Vec4(1, 1, 1, 1));
@@ -132,6 +132,11 @@ const char* slotTitle(int slot) {
         "PERK 1", "PERK 2", "PERK 3", "SCORESTREAK 1", "SCORESTREAK 2", "SCORESTREAK 3"};
     return names[slot];
 }
+
+bool hasOverkill(const Loadout& l) { return std::find(l.perks.begin(), l.perks.end(), (int)PERK_OVERKILL) != l.perks.end(); }
+// A primary in the secondary slot only spawns with the Overkill perk (loadout.cpp falls back to a sidearm).
+bool needsOverkill(const Loadout& l, int weapon) { return !isSidearm(weapon) && !hasOverkill(l); }
+const char* const OVERKILL_NOTE = "NEEDS THE OVERKILL PERK";
 
 void statLines(Painter& p, const Rect& r, const WeaponConfig& current, const WeaponConfig& candidate) {
     const auto base = resolve(current), next = resolve(candidate);
@@ -256,9 +261,10 @@ struct PickScreen : ClassScreen {
             k.region = 0;
             k.selected = id == current();
             k.enabled = why.empty();
-            k.detail = !why.empty() ? why : k.selected ? "EQUIPPED"
-                     : weapons() && id == c.viewed().build[1 - slot].weapon ? "SWAPS SLOTS" : "";
-            k.tooltip = why;
+            k.detail = !why.empty() ? why : slot == CS_SECONDARY && needsOverkill(c.viewed(), id) ? OVERKILL_NOTE
+                     : k.selected ? "EQUIPPED" : weapons() && id == c.viewed().build[1 - slot].weapon ? "SWAPS SLOTS" : "";
+            k.tooltip = !why.empty() ? why : k.detail == OVERKILL_NOTE
+                      ? std::string("A primary in the secondary slot needs Overkill. Without it you spawn with a sidearm.") : std::string();
         }
         last = f;
     }
@@ -305,6 +311,8 @@ struct PickScreen : ClassScreen {
                 l.streaks[at] = id;
             }
         });
+        if (slot == CS_SECONDARY && needsOverkill(c.viewed(), id)) c.ui->note(std::string(weaponName(id)) + ": " + OVERKILL_NOTE);
+        if (slot >= CS_STREAK1 && c.streaksLocked) c.ui->note("SCORESTREAK CHANGES APPLY NEXT LIFE - THIS LIFE ALREADY HAS SCORE");
         stack.pop();
     }
 };
@@ -488,7 +496,10 @@ struct LoadoutsScreen : ClassScreen {
         const std::string why = locked(k.value);
         p.text(r.x + pad, r.y + 10 * s, TYPE_CAPTION, DIM, k.label, r.w - 2 * pad);
         p.text(r.x + pad, r.y + 34 * s, k.value <= CS_SECONDARY ? TYPE_HEADING : TYPE_BODY, k.enabled ? INK : DIM, k.detail, r.w - 2 * pad);
-        if (!why.empty()) p.text(r.x + pad, r.bottom() - 26 * s, TYPE_CAPTION, AMBER, why, r.w - 2 * pad);
+        const std::string tag = !why.empty() ? why
+            : k.value == CS_SECONDARY && needsOverkill(c.viewed(), c.viewed().build[1].weapon) ? std::string(OVERKILL_NOTE)
+            : k.value >= CS_STREAK1 && c.streaksLocked ? std::string("APPLIES NEXT LIFE") : std::string();
+        if (!tag.empty()) p.text(r.x + pad, r.bottom() - 26 * s, TYPE_CAPTION, AMBER, tag, r.w - 2 * pad);
         if (k.value <= CS_SECONDARY && c.game)
             ClassUiAccess::icon(*c.game, p.hud, c.viewed().build[k.value].weapon, {r.x + r.w * .35f, r.y + 66 * s, r.w * .62f, r.h - 72 * s});
         return true;
@@ -619,6 +630,8 @@ void Game::arsenalFrame(float dt) {
     if (!armoryUi.initialized || classStack.empty()) armoryOpen();
     if (armoryUi.noticeT > 0) armoryUi.noticeT -= dt;
     if (state != ST_MENU) classCtx.policy = loadoutPolicyNow();
+    const auto* streaks = state != ST_MENU && state != ST_DEAD && pvpOn() ? pvpm.ms.find(pvpLocalId()) : nullptr;
+    classCtx.streaksLocked = streaks && streaks->score > 0;
     POINT pt;
     if (hwnd && GetCursorPos(&pt) && ScreenToClient(hwnd, &pt)) { mu.mx = (float)pt.x; mu.my = (float)pt.y; }
     uikit::Input in = uikit::gatherInput(keys, pressed, clicked, mu.mx, mu.my, armoryUi.wheel, dt, (float)width, (float)height);

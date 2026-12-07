@@ -1,6 +1,7 @@
 // Menus: main menu (Play / Multiplayer / Settings / Quit), pause menu, settings pages, loading screen, crosshair + FPS overlay.
 // One row model (MenuRow) drives input and drawing for every page so keyboard, mouse and drawing can never disagree.
 #include "game.h"
+#include "ui/ui_widgets.h"
 #include "hud_layout.h"
 #include "models.h"
 #include "menu_layout.h"
@@ -223,13 +224,14 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
     }
     if (pauseCtx) {
         add(RID_RESUME, deadPause ? "RETURN TO SPECTATING" : "RESUME", "", KIND_BUTTON);
-        add(RID_MATCHSET, "MATCH SETTINGS", net.active() ? (net.isHost()?"HOST RULES / BOTS / TEAMS / ACTIONS":"VIEW HOST RULES / TEAMS") : "BOTS / RULES / TEAMS / ACTIONS   [F8]", KIND_BUTTON);
-        add(RID_RESTART, "RESTART MATCH", "", KIND_BUTTON, 0, !net.active());
+        add(RID_ARSENAL, "CHANGE CLASS", !loadoutPolicyNow().anyEditable() ? "MODE ASSIGNED" : state != ST_DEAD && classGraceOpen() ? "APPLIES NOW" : "APPLIES AT NEXT SPAWN", KIND_BUTTON);
+        add(RID_SCOREBOARD, "SCOREBOARD", "", KIND_BUTTON);
+        add(RID_SETTINGS, "SETTINGS", "", KIND_BUTTON);
+        if(!net.active()||net.isHost())add(RID_MATCHSET, "MATCH SETTINGS", net.active() ? "HOST RULES / BOTS / TEAMS / ACTIONS" : "BOTS / RULES / TEAMS / ACTIONS   [F8]", KIND_BUTTON);
+        if(!net.active())add(RID_RESTART, "RESTART MATCH", "", KIND_BUTTON);
         if(gameMode==MODE_ZOMBIE||gameMode==MODE_SURVIVAL)add(RID_CHECKPOINT_SAVE,"SAVE RUN CHECKPOINT",runCheckpointSafe()?"PRESERVE THIS INTERMISSION":"AVAILABLE AFTER CLEARING THE WAVE",KIND_BUTTON,0,runCheckpointSafe());
         if(net.isHost()&&net.coop())add(RID_TRANSFER_HOST,"TRANSFER HOST AND LEAVE",hostHandoffSafe()?"PASS THIS RUN TO THE NEXT CONNECTED PLAYER":"AVAILABLE AT A SAFE INTERMISSION",KIND_BUTTON,0,hostHandoffSafe());
-        add(RID_ARSENAL, "ARMORY", "CHANGES APPLY AT NEXT SPAWN", KIND_BUTTON);
-        add(RID_SETTINGS, "SETTINGS", "", KIND_BUTTON);
-        add(RID_TOMENU, "RETURN TO MAIN MENU", "", KIND_BUTTON);
+        add(RID_TOMENU, "LEAVE MATCH", "", KIND_BUTTON);
         add(RID_QUITDESK, "QUIT TO DESKTOP", "", KIND_BUTTON);
         return;
     }
@@ -628,6 +630,8 @@ void Game::menuActivate(int id) {
             menuGo(PG_MODES); mu.row=(int)gameMode;
             snd(SND_UI_CLICK, 0.6f);
             break;
+        case RID_SCOREBOARD:
+            mu.pausePage=3;snd(SND_UI_CLICK,.5f);break;
         case RID_ARSENAL:
             armoryOpen(mu.page);
             snd(SND_UI_CLICK, 0.6f);
@@ -809,9 +813,6 @@ bool Game::menuNavigationInput() {
     if(hwnd&&GetCursorPos(&cursor)&&ScreenToClient(hwnd,&cursor)){mu.mx=float(cursor.x);mu.my=float(cursor.y);}
     if(!clicked&&!pressed[VK_LBUTTON])return false;
     for(int i=0;i<5;i++)if(menuSectionRect(float(width),float(height),i).contains(mu.mx,mu.my)) {
-        if(armoryVisible()&&(armoryUi.draftChanged||armoryUi.renaming||armoryUi.confirm!=armory::A_NONE)) {
-            armoryUi.notice="SAVE OR DISCARD YOUR EDIT BEFORE CHANGING SECTION";armoryUi.noticeT=5;return true;
-        }
         if(prt.editName)return true;
         if(prog::g_profDirty)prog::profileSave();
         if(armoryVisible())armoryFocusLost();
@@ -831,6 +832,11 @@ void Game::menuNavigationDraw() {
     drawMenuSections(hud,fontSmall,float(width),float(height),hostBrowser?PG_MULTI:mu.page,state!=ST_MENU,mu.mx,mu.my);
 }
 void Game::menuFrame(float dt, bool pauseCtx) {
+    if(!pauseCtx&&welcomeFrame(dt))return;
+    if(pauseCtx&&mu.pausePage==3) {   // scoreboard: any confirm / back returns to the pause list
+        if(pressed[VK_ESCAPE]||pressed[VK_RETURN]||pressed[VK_LBUTTON]){mu.pausePage=0;mu.row=0;mu.selY=-1;clearGameplayInput();}
+        return;
+    }
     if(menuNavigationInput())return;
     if (msUi.open && (pauseCtx||state==ST_MENU)) { matchModalFrame(dt); return; }
     if (armoryVisible()) { arsenalFrame(dt); return; }
@@ -1095,6 +1101,12 @@ void Game::drawMenu() { menuDraw(false); }
 void Game::drawPause() { menuDraw(true); }
 
 void Game::menuDraw(bool pauseCtx) {
+    if(!pauseCtx&&welcomeDraw())return;
+    if(pauseCtx&&mu.pausePage==3) {
+        drawScoreboard();
+        hud.centered(fontSmall,width*.5f,height*.93f,.45f,Vec4(.65f,.72f,.69f,1),"ESC / ENTER / CLICK TO GO BACK");
+        return;
+    }
     if (msUi.open && (pauseCtx||state==ST_MENU)) { matchModalDraw(); return; }
     if (armoryVisible()) { arsenalDraw(); return; }
     if (!pauseCtx && mu.page == PG_PROFILE) { progProfileDraw(); menuNavigationDraw(); return; }
@@ -1149,29 +1161,44 @@ void Game::menuDraw(bool pauseCtx) {
 }
 
 // ------------------------------------------------------------------ loading screen
-void Game::showLoading(const char* what) {
+void Game::showLoading(const char* what, float progress, int pvpMode) {
     if (!hdc || !glrc || !hud.initialized || !fontBig.tex) return;
+    extern void drawMapArt(HUD&, int, float, float, float, float, float);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, width, height);
     glClearColor(0.018f, 0.022f, 0.026f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    const float W = (float)width, H = (float)height, cx = W * 0.5f;
-    const float us = clampf(H / 900.0f, 0.7f, 1.5f);
+    const float W = (float)width, H = (float)height, s = uiScale(W, H), m = 72 * s;
+    const bool match = what && !strcmp(what, mapDisplayName((int)mapIndex));
     hud.begin(width, height);
-    hud.rect(0, H * 0.34f, W, H * 0.30f, Vec4(0.03f, 0.04f, 0.04f, 1.0f));
-    hud.rect(0, H * 0.34f, W, 2, Vec4(0.95f, 0.62f, 0.24f, 0.8f));
-    hud.rect(0, H * 0.64f - 2, W, 2, Vec4(0.95f, 0.62f, 0.24f, 0.35f));
-    Texture& logo = logoTexture();
-    if (logo.id) {
-        float ls = H * 0.12f;
-        hud.setTextureRGBA(logo.id);
-        hud.rectTex(cx - ls * 0.5f, H * 0.14f, ls, ls, 0, 0, 1, 1, Vec4(1, 1, 1, 1));
-        hud.setTexture(hud.whiteTex);
+    if (match) drawMapArt(hud, (int)mapIndex, 0, 0, W, H, .8f);
+    else {
+        Texture& logo = logoTexture();
+        if (logo.id) {
+            const float ls = H * 0.18f;
+            hud.setTextureRGBA(logo.id);
+            hud.rectTex((W - ls) * .5f, H * 0.2f, ls, ls, 0, 0, 1, 1, Vec4(1, 1, 1, 1));
+            hud.setTexture(hud.whiteTex);
+        }
     }
-    hud.centered(fontBig, cx, H * 0.375f, 1.1f * us, Vec4(0.96f, 0.94f, 0.88f, 1), "LOADING");
-    if (what && *what) hud.centered(fontSmall, cx, H * 0.375f + 86 * us, 0.62f * us, Vec4(0.95f, 0.62f, 0.24f, 1), what);
-    int tip = (int)((GetTickCount() / 3 + (unsigned)frameNo * 7u) % (unsigned)TIP_COUNT);
-    hud.centered(fontSmall, cx, H * 0.375f + 142 * us, 0.38f * us, C_DIM2, "TIP");
+    uikit::Painter p(hud, fontSmall, fontBig, W, H);
+    const float top = H - 330 * s;
+    hud.rect(0, top, W, H - top, uitheme::alpha(uitheme::BACKGROUND, .92f));
+    hud.rect(0, top, W, 3 * s, uitheme::AMBER);
+    static const char* soloRules[] = {"HOLD OUT AGAINST ESCALATING ENEMY WAVES.", "REACH THE SCORE LIMIT FIRST.", "PRACTISE WITH TARGETS AND UNLIMITED RESERVE AMMO.",
+        "SURVIVE EACH ROUND AND SPEND POINTS ON UPGRADES.", "COMPLETE THE OBJECTIVES AND REACH THE HELICOPTER."};
+    const int pvp = pvpMode >= 0 && pvpMode < PVP_COUNT ? pvpMode : -1;
+    std::string title = "LOADING", rules;
+    if (match) {
+        title = pvp >= 0 ? PVP_MODE_NAMES[pvp] : MODE_NAMES[clampInt((int)gameMode, 0, MODE_COUNT - 1)];
+        rules = pvp >= 0 ? PVP_MODE_DESC[pvp] : soloRules[clampInt((int)gameMode, 0, MODE_COUNT - 1)];
+        const size_t stop = rules.find(". ");
+        if (stop != std::string::npos) rules.resize(stop + 1);
+    }
+    p.text(m, top + 28 * s, uitheme::TYPE_DISPLAY, uitheme::INK, title, W - 2 * m, true);
+    p.text(m, top + 104 * s, uitheme::TYPE_HEADING, uitheme::AMBER, what ? what : "", W - 2 * m);
+    if (!rules.empty()) p.text(m, top + 146 * s, uitheme::TYPE_BODY, uitheme::INK, rules, W - 2 * m);
+    const int tip = (int)((GetTickCount() / 4000u) % (unsigned)TIP_COUNT);
     static const char* extractionTips[]={
         "KEEP A MEDICAL PACK FOR THE FINAL APPROACH. HOLD H TO TREAT WOUNDS.",
         "A VALID RESCUE PAUSES BLEED-OUT. HOLD F CLOSE TO A DOWNED TEAMMATE.",
@@ -1179,12 +1206,11 @@ void Game::showLoading(const char* what) {
         "THE TEAL DIAMOND MARKS YOUR OBJECTIVE. SEARCH SIDE ROOMS FOR SUPPLIES.",
         "AFTER TOUCHDOWN, ALL SURVIVORS MUST HOLD INSIDE THE GREEN RING."
     };
-    const char* text=gameMode==MODE_EXTRACTION?extractionTips[tip%5]:TIPS[tip];
-    float ts=hudFit(.50f*us,fontSmall.measure(text,.50f*us),W-64*us);
-    hud.centered(fontSmall, cx, H * 0.375f + 170 * us, ts, Vec4(0.86f, 0.88f, 0.86f, 1), text);
-    float bw = std::min(520.0f * us, W * 0.5f);
-    hud.rect(cx - bw * 0.5f, H * 0.64f + 30, bw, 4, Vec4(0.10f, 0.12f, 0.12f, 1));
-    hud.centered(fontSmall,cx,H*.64f+45*us,.38f*us,C_DIM2,"PREPARING THE AREA");
+    p.text(m, top + 196 * s, uitheme::TYPE_LABEL, uitheme::DIM, std::string("TIP  ") + (match && gameMode==MODE_EXTRACTION ? extractionTips[tip % 5] : TIPS[tip]), W - 2 * m);
+    const float done = clampf(progress, 0.f, 1.f), by = top + 250 * s;
+    hud.rect(m, by, W - 2 * m, 8 * s, uitheme::alpha(uitheme::DIM, .25f));
+    hud.rect(m, by, (W - 2 * m) * done, 8 * s, uitheme::AMBER);
+    p.text(m, by + 20 * s, uitheme::TYPE_CAPTION, uitheme::DIM, std::to_string((int)std::lround(done * 100)) + "%", 200 * s);
     hud.end();
     static int shotN = 0;
     if (getenv("MW4_SHOTLOAD") && !shotPath.empty()) saveScreenshot((shotPath + ".load" + std::to_string(shotN++) + ".png").c_str());   // screenshot hook for the loading card
@@ -1290,6 +1316,7 @@ void Game::inputKey(int vk, bool down, bool repeat) {
             captureMouse(false); clearGameplayInput(); if (!mute) audio.play(SND_UI,.5f); return;
         }
     }
+    if (down && !repeat && vk==g_set.key[ACT_CHANGE_CLASS] && !matchModalVisible() && classHotkey()) return;
     keys[vk] = down;
     if (down && !repeat) pressed[vk] = true;
     if (vk == g_set.key[ACT_FIRE]) { mouseDown[0] = down; if (down && !repeat) mousePressed[0] = true; }

@@ -1393,16 +1393,7 @@ void Game::drawHUD(const Mat4& vp) {
         }
     }
 
-    if (state == ST_DEAD) {
-        if(!gadgetPickOpen&&!(pvpOn()&&pvpm.over)) {
-            const auto* kit=armory::activeLoadout(prog::g_prof.inventory);
-            std::string line=loadoutPolicyNow().weaponsEditable()?"L  EDIT LOADOUT  /  ":"MODE ASSIGNED WEAPONS  /  ";
-            line+=kit&&loadoutPolicyNow().weaponsEditable()?kit->name+" : "+armory::weaponName(kit->build[0].weapon)+" + "+armory::weaponName(kit->build[1].weapon):"KEEP CURRENT KIT";
-            hud.rect(W*.12f,H-62*ui,W*.76f,36*ui,{.02f,.035f,.04f,.94f});
-            float ts=hudFit(.42f*ui,fontSmall.measure(line,.42f*ui),W*.72f);
-            hud.centered(fontSmall,cx,H-53*ui,ts,C_WHITE,line);
-        }
-    }
+    classRowDraw();   // death / deploy card class row (class_flow.cpp)
     airDrawHud(vp);
     palaceDrawHud();castelDrawHud(vp);trainDrawHud(vp);huntHud();juggernautHud();rocketRiotHud();knockoutHud();christmasHud();
     if (pvpOn()&&!christmasOn()) { pvpDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)

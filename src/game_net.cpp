@@ -79,7 +79,7 @@ void Game::respawnPlayer() {
     player.deathTimer = 0;
     player.slideT=player.slideCooldown=player.slidePose=player.slideBuffer=0;
     player.loco=LocoState();player.motion=LocoControl();
-    deathLoadoutOpen=false;armoryFocusLost();armoryUi.initialized=false;
+    classEditorDrop();
     player.eye = 1.7f;
     player.eyeTarget = 1.7f;
     player.vel = Vec3(0, 0, 0);
