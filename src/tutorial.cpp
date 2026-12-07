@@ -9,6 +9,9 @@ float Tutorial::goal(int s) {
         case TS_MOVE: return 6.0f;       // metres
         case TS_LOOK: return 3.0f;       // radians
         case TS_SPRINT: return 2.0f;     // seconds
+        case TS_TACSPRINT: return 0.8f;  // seconds
+        case TS_CROUCH: return 0.5f;     // seconds
+        case TS_SLIDE: case TS_LOADOUT: return 1.0f;
         case TS_JUMP: case TS_MANTLE: case TS_RELOAD: case TS_GRENADE: case TS_MELEE: case TS_SWAP: return 1.0f;
         case TS_SHOOT: return 3.0f;      // hits
         case TS_ADS: return 2.0f;        // hits while aiming
@@ -17,15 +20,19 @@ float Tutorial::goal(int s) {
     return 1.0f;
 }
 const char* Tutorial::title(int s) {
-    static const char* t[TS_COUNT] = { "MOVE", "LOOK AROUND", "SPRINT", "JUMP", "MANTLE", "SHOOT THE TARGETS", "AIM DOWN SIGHTS", "RELOAD",
-                                       "GRENADE", "MELEE", "SWAP WEAPON", "UPGRADE MENU" };
+    static const char* t[TS_COUNT] = { "MOVE", "LOOK AROUND", "SPRINT", "TACTICAL SPRINT", "CROUCH", "SLIDE", "JUMP", "MANTLE", "SHOOT THE TARGETS", "AIM DOWN SIGHTS", "RELOAD",
+                                       "GRENADE", "GUN BASH", "SWAP WEAPON", "LOADOUT", "UPGRADE MENU" };
     return (s >= 0 && s < TS_COUNT) ? t[s] : "TRAINING COMPLETE";
 }
 const char* Tutorial::hint(int s) {
     static const char* h[TS_COUNT] = {
-        "WALK WITH {FORWARD} {LEFT} {BACK} {RIGHT}", "MOVE THE MOUSE TO LOOK AROUND", "HOLD {SPRINT} WHILE MOVING FORWARD", "PRESS {JUMP}",
-        "JUMP TOWARD A LOW LEDGE TO MANTLE OVER IT", "{FIRE} TO SHOOT THE TARGET DUMMIES", "HOLD {AIM} AND HIT 2 TARGETS", "PRESS {RELOAD}",
-        "PRESS {GRENADE} TO THROW A GRENADE", "PRESS {KNIFE} TO MELEE", "SCROLL OR PRESS 1-9 TO SWAP WEAPONS", "PRESS U FOR THE UPGRADE MENU" };
+        "WALK WITH {FORWARD} {LEFT} {BACK} {RIGHT}", "MOVE THE MOUSE TO LOOK AROUND", "{SPRINTHOW} WHILE MOVING FORWARD",
+        "{TACHOW} FOR A FASTER, LIMITED SPRINT", "{CROUCHHOW} TO CROUCH", "SPRINT, THEN PRESS {SLIDE} TO SLIDE\n{SLIDE} OR {JUMP} ENDS IT EARLY",
+        "PRESS {JUMP}", "FACE A LEDGE, MOVE FORWARD AND PRESS {JUMP}\nSPRINT AT LOW COVER TO VAULT IT", "{FIRE} TO SHOOT THE TARGET DUMMIES",
+        "{AIMHOW} AND HIT 2 TARGETS", "PRESS {RELOAD}", "PRESS {GRENADE} TO THROW A GRENADE", "PRESS {KNIFE} TO STRIKE WITH YOUR GUN",
+        "SCROLL OR PRESS 1 / 2 TO SWAP WEAPONS\nQ GOES BACK TO THE LAST ONE",
+        "{CLASSHOW} TO CHANGE CLASS: GUNS, GEAR, PERKS\n{GRENADE} LETHAL   {TACTICAL} TACTICAL   {FIELD} FIELD UPGRADE   {STREAK} STREAK",
+        "PRESS U FOR THE UPGRADE MENU" };
     return (s >= 0 && s < TS_COUNT) ? h[s] : "ALL DONE - LEAVE WHENEVER YOU LIKE";
 }
 float Tutorial::progress() const {
@@ -44,6 +51,10 @@ void Tutorial::update(const TutInput& in) {
         case TS_MOVE: acc += (in.moved > 0 && in.moved < 100) ? in.moved : 0; break;
         case TS_LOOK: acc += (in.looked > 0 && in.looked < 100) ? in.looked : 0; break;
         case TS_SPRINT: if (in.sprinting) acc += in.dt; break;
+        case TS_TACSPRINT: if (in.tacSprinting) acc += in.dt; break;
+        case TS_CROUCH: if (in.crouched) acc += in.dt; break;
+        case TS_SLIDE: if (in.slid) acc += 1; break;
+        case TS_LOADOUT: if (in.loadoutOpened) acc += 1; break;
         case TS_JUMP: if (in.jumped) acc += 1; break;
         case TS_MANTLE: if (in.mantled) acc += 1; break;
         case TS_SHOOT: acc += (float)in.hits; break;
@@ -74,7 +85,11 @@ int runTutorialTests() {
     in = TutInput(); in.dt = 0.5f; in.sprinting = false; for (int i = 0; i < 10; i++) t.update(in);
     rep("sprint needs sprinting", t.step == TS_SPRINT);
     in.sprinting = true; for (int i = 0; i < 4; i++) t.update(in);
-    rep("2 s of sprinting completes SPRINT", t.step == TS_JUMP);
+    rep("2 s of sprinting completes SPRINT", t.step == TS_TACSPRINT);
+    TutInput tac; tac.dt = 0.5f; tac.sprinting = true; t.update(tac); rep("a plain sprint is not a tactical sprint", t.step == TS_TACSPRINT);
+    tac.tacSprinting = true; t.update(tac); t.update(tac); rep("tactical sprint", t.step == TS_CROUCH);
+    TutInput cr; cr.dt = 0.6f; cr.crouched = true; t.update(cr); rep("crouch", t.step == TS_SLIDE);
+    TutInput sl; sl.dt = 0.1f; sl.slid = true; t.update(sl); rep("slide", t.step == TS_JUMP);
     in = TutInput(); in.dt = 0.1f; in.jumped = true; t.update(in); rep("jump", t.step == TS_MANTLE);
     in = TutInput(); in.dt = 0.1f; in.mantled = true; t.update(in); rep("mantle", t.step == TS_SHOOT);
     in = TutInput(); in.dt = 0.1f; in.hits = 3; t.update(in); rep("three hits complete SHOOT", t.step == TS_ADS);
@@ -83,7 +98,8 @@ int runTutorialTests() {
     TutInput r; r.dt = 0.1f; r.reloaded = true; t.update(r); rep("reload", t.step == TS_GRENADE);
     TutInput gr; gr.dt = 0.1f; gr.grenade = true; t.update(gr); rep("grenade", t.step == TS_MELEE);
     TutInput me; me.dt = 0.1f; me.melee = true; t.update(me); rep("melee", t.step == TS_SWAP);
-    TutInput sw; sw.dt = 0.1f; sw.swapped = true; t.update(sw); rep("swap", t.step == TS_UPGRADE);
+    TutInput sw; sw.dt = 0.1f; sw.swapped = true; t.update(sw); rep("swap", t.step == TS_LOADOUT);
+    TutInput lo; lo.dt = 0.1f; lo.loadoutOpened = true; t.update(lo); rep("opening Change Class completes LOADOUT", t.step == TS_UPGRADE);
     TutInput up; up.dt = 0.1f; up.upgradeOpen = true; t.update(up); rep("upgrade menu completes the tutorial", t.done());
     t.update(up); rep("done is stable", t.done() && t.progress() == 1.0f);
     Tutorial s; s.begin(); for (int i = 0; i < TS_COUNT; i++) s.skip();
