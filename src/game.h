@@ -2317,6 +2317,7 @@ public:
     void classEditorDrop();
     std::vector<uikit::Control> classRowControls() const;
     void classPick(int id);
+    std::string classPrompt() const, deathPrompt() const;   // death-screen hints with the current binding
     void classRowInput();
     void classRowDraw();
     // in-game first-run / crash notice

@@ -252,7 +252,8 @@ void Game::hudDrawVitals() {
         }
     };
     uiIcon(hud, ICON_HEALTH, V.x + 16 * u, V.y + 22 * u, 20 * u, hc);
-    hud.text(fontBig, V.x + 32 * u, V.y + 8 * u, 0.42f * u, hc, std::to_string((int)std::ceil(std::max(0.0f, player.health))));
+    const std::string hp = std::to_string((int)std::ceil(std::max(0.0f, player.health)));
+    hud.text(fontBig, V.x + 32 * u, V.y + 8 * u, hudFit(0.42f * u, fontBig.measure(hp, 0.42f * u), bx - V.x - 36 * u), hc, hp);
     plates(V.y + 12 * u, 14 * u, hr, 4, hc);
     if (player.armor > 0.5f) {
         const float cap = pvpOn() ? std::max(1.f, pvpMaxArmor(pvpLocalId())) : ARMOR_MAX;
@@ -387,7 +388,7 @@ void Game::hudDrawKilledBy() {
         if (e.victimYou) { k = &e; break; }
     if (!k) return;
     const float u = hudUi((float)width, (float)height), cx = width * 0.5f;
-    const float w = 340 * u, h = 52 * u, x = cx - w * 0.5f, y = height * 0.71f;
+    const float w = 340 * u, h = 52 * u, x = cx - w * 0.5f, y = std::max(height * 0.71f, height * 0.64f + 86 * u);   // below the PvP respawn card
     hud.rect(x, y, w, h, alpha(uitheme::PANEL, 0.90f));
     hud.rect(x, y, 3 * u, h, uitheme::RED);
     uiIcon(hud, k->head ? ICON_MEDAL_HEADSHOT : ICON_SKULL, x + 26 * u, y + h * 0.5f, 28 * u, uitheme::RED);

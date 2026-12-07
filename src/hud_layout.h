@@ -98,7 +98,7 @@ inline HudLayout hudLayout(float W, float H) {
     L.e[HE_GRENADE]   = R(x1 - 300 * ui, bot - 54 * ui, 300 * ui, 54 * ui);
     L.e[HE_AMMO]      = R(x1 - 300 * ui, L.e[HE_GRENADE].y - 8 * ui - 110 * ui, 300 * ui, 110 * ui);
     L.e[HE_SLOTS]     = R(x1 - 300 * ui, L.e[HE_AMMO].y - 6 * ui - 24 * ui, 300 * ui, 24 * ui);
-    L.e[HE_STREAKS]   = R(x1 - 170 * ui, L.e[HE_SLOTS].y - 10 * ui - 120 * ui, 170 * ui, 120 * ui);
+    L.e[HE_STREAKS]   = R(x1 - 170 * ui, L.e[HE_SLOTS].y - 42 * ui - 120 * ui, 170 * ui, 120 * ui);   // above the knife plate
     // centre
     L.e[HE_RETICLE]   = R(cx - 130 * ui, cy - 130 * ui, 260 * ui, 260 * ui);
     L.e[HE_PROMPT]    = R(cx - 170 * ui, cy + 152 * ui, 340 * ui, 26 * ui);

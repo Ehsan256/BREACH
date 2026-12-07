@@ -54,7 +54,8 @@ void Game::pvpDrawSummary() {
         const int values[]={row.kills,row.deaths,infectionOn()?row.infection.infections:row.teamwork.assists,infectionOn()?(int)row.infection.survived:row.teamwork.recon,infectionOn()?(int)row.infection.infectedTime:row.damage,row.score,infectionOn()?row.infection.supplies:(christmasOn()||knockoutOn())?row.objective:rocketRiotOn()?std::max(0,row.accuracy):juggernautOn()?row.objective:row.teamwork.bonus};
         for(int j=0;j<7;j++)right(l.x+cols[j]*u,y+1*u,.40f,j==6?gold:white,std::to_string(values[j]));
         const NetLobbyPlayer* next=nullptr;for(const auto& p:pvpPost.lobby.p)if(p.id==row.id)next=&p;
-        std::string status=net.active()?"LEFT":"BOT";Vec4 sc=dim;
+        const bool bot=row.id>=matchset::BOT_ID_BASE&&row.id<matchset::BOT_ID_BASE+matchset::PLAYERS_MAX;
+        std::string status=net.active()&&!bot?"LEFT":"BOT";Vec4 sc=dim;
         if(next){status=(pvpm.teamMode()?std::string(pvpTeamName(next->team,pvpm.mode))+" / ":"")+(next->ready?"READY":"CHOOSING");sc=next->ready?green:dim;}
         right(l.x+cols[7]*u,y+2*u,.30f,sc,status);
     }

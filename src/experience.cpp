@@ -46,7 +46,10 @@ void Game::experienceUpdate(float dt) {
         if(hotkey(VK_F7)){x.moving=!x.moving;change=true;}
         if(hotkey(VK_F10)){x.armor^=1;change=true;}
         if(hotkey(VK_F12)){change=true;reset=true;}
-        if(x.map!=mapIndex){x.map=mapIndex;x.help=true;for(int binding:g_set.key)if(binding==VK_F2)x.help=false;change=reset=true;}
+        if(x.map!=mapIndex){   // the guided tutorial brings its own prompts and dummies: no field guide or range target there
+            const char* key=mapDef(mapIndex).key;const bool guided=key&&std::string(key)=="tutorial";
+            x.map=mapIndex;x.help=!guided;for(int binding:g_set.key)if(binding==VK_F2)x.help=false;change=reset=!guided;
+        }
         if(change)practiceReset(reset);
         x.recoilPeak=std::max(x.recoilPeak,std::sqrt(player.recoilPitch*player.recoilPitch+player.recoilYaw*player.recoilYaw));
         for(auto& e:enemies)if(e.targetId==dummyId) {
@@ -233,9 +236,10 @@ void Game::experienceDraw(const Mat4& vp) {
         hud.centered(fontSmall,cx,height-104*ui,.34f*ui,cyan,"F6 RANGE   F7 MOVEMENT   F10 ARMOR   F12 RESET TARGET / REPORT   F2 HELP");
     }
     if(!x.help)return;
-    float w=540*ui,h=185*ui,left=cx-w*.5f,top=height*.5f-h*.5f;
+    const float k=g_hudTextScale;   // larger HUD text: the panel and its rows grow with it
+    float w=std::min(540*ui*k,float(width)-32*ui),h=185*ui*k,left=cx-w*.5f,top=height*.5f-h*.5f;
     hud.rect(left,top,w,h,{.015f,.025f,.03f,.94f});
-    auto line=[&](int row,const std::string& text,const Vec4& color){hud.text(fontSmall,left+18*ui,top+(16+row*23)*ui,.43f*ui,color,text);};
+    auto line=[&](int row,const std::string& text,const Vec4& color){hud.text(fontSmall,left+18*ui,top+(16+row*23)*k*ui,hudFit(.43f*ui,fontSmall.measure(text,.43f*ui),w-36*ui),color,text);};
     line(0,"FIELD GUIDE  /  F2 CLOSE",gold);
     line(1,keyName(g_set.key[ACT_FIRE])+" FIRE   "+keyName(g_set.key[ACT_AIM])+" AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD",white);
     line(2,keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   "+keyName(g_set.key[ACT_JUMP])+" JUMP / MANTLE",white);

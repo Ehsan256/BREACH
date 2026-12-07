@@ -579,7 +579,7 @@ struct MenuScreen : uikit::Screen {
             case PG_PROFILE: paintProfile(p); break;
             case PG_LOBBY: paintBrowser(p); break;
         }
-        if (g.menuNoticeT > 0 && !g.menuNotice.empty()) p.text(m, H - 60 * s - 4 * s, T::TYPE_LABEL, T::AMBER, g.menuNotice, W - 2 * m);
+        if (g.menuNoticeT > 0 && !g.menuNotice.empty()) p.text(W * 0.54f, bar + 36 * s, T::TYPE_LABEL, T::AMBER, g.menuNotice, W * 0.46f - m);   // beside the title: the bottom edge holds buttons and prompts
     }
 
     void paintRoster(uikit::Painter& p, int id) {

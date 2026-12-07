@@ -96,6 +96,13 @@ std::vector<uikit::Control> Game::classRowControls() const {
     return out;
 }
 
+std::string Game::classPrompt() const {
+    if (padAvailable()) return "D-PAD  CHANGE CLASS";
+    const int key = g_set.key[ACT_CHANGE_CLASS];
+    return (key ? keyName(key) : std::string("L")) + "  CHANGE CLASS";
+}
+std::string Game::deathPrompt() const { return (padAvailable() ? "A  RESPAWN     " : "SPACE  RESPAWN     ") + classPrompt(); }
+
 void Game::classPick(int id) {
     if (!armory::classById(prog::g_prof.inventory, id) || prog::g_prof.inventory.active == id) return;
     prog::g_prof.inventory.active = id;
@@ -148,7 +155,9 @@ void Game::classRowDraw() {
         if (k.selected) hud.outline(r.x, r.y, r.w, r.h, std::max(1.f, 3 * s), AMBER);
         const std::string label = k.action == ROW_CLASS && i < 9 ? std::to_string(i + 1) + "  " + k.label : k.label;
         p.text(r.x + 10 * s, r.y + 12 * s, TYPE_LABEL, k.selected ? AMBER : INK, label, r.w - 20 * s);
-        p.text(r.x + 10 * s, r.y + 44 * s, TYPE_CAPTION, DIM, k.detail, r.w - 20 * s);
+        const size_t pair = k.detail.find(" / ");
+        const bool cut = pair != std::string::npos && fontSmall.measure(k.detail, textScale(TYPE_CAPTION, (float)std::max(1, fontSmall.pixelHeight)) * s) > r.w - 20 * s;
+        p.text(r.x + 10 * s, r.y + 44 * s, TYPE_CAPTION, DIM, cut ? k.detail.substr(0, pair) : k.detail, r.w - 20 * s);
     }
     const auto* kit = armory::activeLoadout(prog::g_prof.inventory);
     if (!kit) return;
