@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hud_layout.h"
 #include "train_layout.h"
 #include <algorithm>
 #include <cmath>
@@ -158,7 +159,7 @@ float Game::infectionTeleportBlink() const {
 
 void Game::infectionTeleportFlowHud(){
     const auto* p=infectionOn()?pvpm.find(pvpLocalId()):nullptr;if(!p||!p->alive||p->team!=INFECTION_INFECTED||p->infection.kind!=INFECTION_TELEPORTER||pvpm.over)return;
-    const float u=std::min(width/1280.f,height/720.f),blink=infectionTeleportBlink()*g_set.fxScale;
+    const float u=hud720((float)width,(float)height),blink=infectionTeleportBlink()*g_set.fxScale;
     for(int i=0;i<6&&blink>0;++i){
         const float edge=(6-i)*9*u,alpha=blink*(.018f+.006f*i);
         const Vec4 purple(.57f,.13f,.82f,alpha);

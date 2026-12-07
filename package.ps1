@@ -59,6 +59,8 @@ foreach ($d in @("brand", "pbr", "sfx", "operators", "extraction")) {
     $src = Join-Path $root "assets\$d"
     if (Test-Path $src) { Copy-Item $src (Join-Path $assetsOut $d) -Recurse }
 }
+# UI atlases are baked by build.ps1 into the build output, not tracked in the repo.
+Copy-Item -LiteralPath (Join-Path $stage 'assets/ui') -Destination (Join-Path $assetsOut 'ui') -Recurse
 # Ship the tracked classic map and its sky needed by local Pool Day setup.
 # Pool Day's locally converted third-party files are intentionally not packaged.
 $dustSource = Join-Path $root 'assets/maps/dust2'

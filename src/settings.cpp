@@ -127,6 +127,7 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "camera_effects")) g_set.fxScale = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "hud_scale")) g_set.hudScale = clampF(fv, 0.7f, 1.3f);
         else if (!strcmp(k, "hud_opacity")) g_set.hudOpacity = clampF(fv, 0.3f, 1.0f);
+        else if (!strcmp(k, "colorblind")) g_set.colorblind = clampI(iv, 0, 3);
         else if (!strcmp(k, "render_scale")) g_set.renderScale = parseRenderScale(v);
         else if (!strcmp(k, "volume_master")) g_set.master = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "volume_sfx")) g_set.sfx = clampF(fv, 0.0f, 1.0f);
@@ -226,6 +227,7 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "camera_effects=%.2f\r\n", g_set.fxScale);
     fprintf(f, "hud_scale=%.2f\r\n", g_set.hudScale);
     fprintf(f, "hud_opacity=%.2f\r\n", g_set.hudOpacity);
+    fprintf(f, "colorblind=%d\r\n", g_set.colorblind);
     fprintf(f, "render_scale=%.2f\r\n", validRenderScale(g_set.renderScale));
     fprintf(f, "volume_master=%.3f\r\n", g_set.master);
     fprintf(f, "volume_sfx=%.3f\r\n", g_set.sfx);

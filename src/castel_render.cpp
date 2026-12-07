@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hud_layout.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -71,7 +72,7 @@ void Game::castelDrawHud(const Mat4& vp) {
     if(!castelOn()||pvpm.over||gunshipActive())return;
     const auto* me=pvpm.find(pvpLocalId());if(!me)return;
     const int own=me->team,enemy=1-own;const bool carrying=pvpm.castleCarrier[enemy]==me->id;
-    const float ui=std::min(width/1280.f,height/720.f),cx=width*.5f;
+    const float ui=hud720((float)width,(float)height),cx=width*.5f;
     const Vec4 ink(.93f,.93f,.88f,.98f),gold(1,.79f,.34f,1),panel(.025f,.032f,.04f,.83f);
     hud.rect(cx-238*ui,93*ui,476*ui,48*ui,panel);
     hud.rect(cx-238*ui,93*ui,3*ui,48*ui,carrying?gold:pvpTeamColor(own));

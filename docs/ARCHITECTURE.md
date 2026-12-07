@@ -19,6 +19,7 @@ Native C++17 / OpenGL 3.3, Win32 + WGL, no engine dependency. `build.ps1` compil
 | Models | `models.cpp`, `models_prims.h`, `models_operators.h`, `models_weapons.cpp` |
 | First person weapon | `viewmodel.cpp` |
 | HUD effects, menus | `hud_fx.*`, `menu.cpp` |
+| UI foundation: theme and one scale rule, HUD context, projection, SDF text / icons | `ui/ui_theme.h`, `ui/hud_context.h`, `ui/ui_project.h`, `hud_layout.h`, `ui_atlas.cpp`, `ui_icons.cpp`; atlases baked by `tools/bake-ui.ps1` (run by `build.ps1`), icon sources in `assets/ui/icons` |
 | Audio (synth plus `assets/sfx` samples) | `audio.cpp/.h` |
 | Settings (`breach.cfg`, key bindings) | `settings.cpp/.h` |
 | LAN networking (UDP 25900) | `net.cpp/.h`, `game_net.cpp` |
