@@ -186,7 +186,7 @@ int Game::runSettingsTests() {
             for(int i=0;i<15&&!started;++i) {
                 const float previousSpeed=length(Vec3(player.vel.x,0,player.vel.z));
                 updatePlayer(DT);
-                if(player.slideT>0)started=player.crouched&&length(Vec3(player.vel.x,0,player.vel.z))<=previousSpeed;
+                if(player.slideT>0)started=player.crouched&&length(Vec3(player.vel.x,0,player.vel.z))>previousSpeed;
             }
             for(int i=0;i<60;++i)updatePlayer(DT);
             const bool resumed=player.slideT<=0&&player.sprinting&&!player.crouched;
@@ -632,7 +632,7 @@ int Game::runSettingsTests() {
             player.pos = Vec3(0, 0, -0.1f); player.yaw = 0;
             keys['W'] = true; keys[' '] = true; pressed[' '] = true;
             bool sawMantle = false;
-            for (int i = 0; i < 100; i++) { updatePlayer(DT); pressed[' '] = false; if (player.mantleT > 0.0f) sawMantle = true; else if (sawMantle) keys['W'] = false; if (i > 60) keys[' '] = false; }
+            for (int i = 0; i < 100; i++) { updatePlayer(DT); pressed[' '] = false; if (player.mantleT > 0.0f) sawMantle = true; else if (sawMantle) keys['W'] = false; if (cs.kind == 2 && player.onGround && player.pos.z < -2.0f) keys['W'] = false; if (i > 60) keys[' '] = false; }   // one jump per press: stop on the step instead of running off its far end
             keys['W'] = false; keys[' '] = false;
             for (int i = 0; i < 30; i++) updatePlayer(DT);
             bool onTop = std::fabs(player.pos.y - cs.h) < 0.05f && player.pos.z < -0.6f && player.pos.z > -0.6f - cs.thick - 0.01f;

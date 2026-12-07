@@ -169,6 +169,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_ADSTOG, "AIM DOWN SIGHTS", g_set.adsToggle ? "TOGGLE" : "HOLD", KIND_CHOICE);
                 add(RID_CROUCHTOG, "CROUCH", g_set.crouchToggle ? "TOGGLE" : "HOLD", KIND_CHOICE);
                 add(RID_SPRINTTOG, "SPRINT", g_set.sprintToggle ? "TOGGLE" : "HOLD", KIND_CHOICE);
+                add(RID_AUTOTAC, "AUTO TACTICAL SPRINT", g_set.autoTacSprint ? "ON" : "OFF", KIND_CHOICE);
                 for (int a = 0; a < ACT_COUNT; a++)
                     add(RID_KEY0 + a, actionName(a), (mu.capturing && mu.capRow == RID_KEY0 + a) ? "PRESS A KEY..." : keyName(g_set.key[a]), KIND_KEY);
                 add(RID_RESETKEYS, "RESET KEY BINDINGS", "", KIND_BUTTON);
@@ -501,6 +502,7 @@ void Game::menuAdjust(int id, int dir) {
         case RID_ADSTOG: g_set.adsToggle = !g_set.adsToggle; g_setDirty = true; adsLatch = false; break;
         case RID_CROUCHTOG: g_set.crouchToggle = !g_set.crouchToggle; g_setDirty = true; crouchLatch = false; break;
         case RID_SPRINTTOG: g_set.sprintToggle = !g_set.sprintToggle; g_setDirty = true; sprintLatch = false; break;
+        case RID_AUTOTAC: g_set.autoTacSprint = !g_set.autoTacSprint; g_setDirty = true; break;
         case RID_PRESET: {   // G15: from CUSTOM, a step right starts at LOW / a step left at ULTRA
             int cur = settingsPresetIndex();
             int next = cur < 0 ? (dir > 0 ? 0 : PRESET_COUNT - 1) : (cur + dir + PRESET_COUNT) % PRESET_COUNT;

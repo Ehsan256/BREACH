@@ -165,6 +165,7 @@ std::string Game::menuHelp(int id) const {
         case RID_ADSTOG:return "Hold requires keeping the aim button pressed. Toggle switches aiming on or off with each press.";
         case RID_CROUCHTOG:return "Hold to crouch, or press once to crouch and again to stand.";
         case RID_SPRINTTOG:return "Hold to sprint, or press once to toggle sprinting.";
+        case RID_AUTOTAC:return "Off: double tap sprint for tactical sprint. On: every sprint starts tactical.";
         case RID_RESETKEYS:return "Restore the default keyboard and mouse bindings.";
         case RID_MASTER:return "Overall game volume. The other channels keep their relative levels.";
         case RID_SFX:return "Gunfire, footsteps, impacts and interface sounds.";

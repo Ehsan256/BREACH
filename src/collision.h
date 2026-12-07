@@ -28,7 +28,7 @@
 // STAIRS / CRATES
 //   Any collider whose top is within STEP_HEIGHT (0.5 m) of the feet can be walked
 //   onto (stairs = a row of boxes each <= 0.5 m higher than the previous one).
-//   Taller boxes block; jump onto them (jump apex ~1.22 m).
+//   Taller boxes block; jump onto them (jump apex ~1.05 m, locomotion.h) or mantle.
 //
 // ENEMY AI AGENT
 //   Enemy y must follow the ground:  after moving an enemy call

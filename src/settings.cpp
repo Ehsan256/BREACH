@@ -124,6 +124,7 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "ads_toggle")) g_set.adsToggle = iv != 0;
         else if (!strcmp(k, "crouch_toggle")) g_set.crouchToggle = iv != 0;
         else if (!strcmp(k, "sprint_toggle")) g_set.sprintToggle = iv != 0;
+        else if (!strcmp(k, "auto_tac_sprint")) g_set.autoTacSprint = iv != 0;
         else if (!strcmp(k, "camera_effects")) g_set.fxScale = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "hud_scale")) g_set.hudScale = clampF(fv, 0.7f, 1.3f);
         else if (!strcmp(k, "hud_opacity")) g_set.hudOpacity = clampF(fv, 0.3f, 1.0f);
@@ -224,6 +225,7 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "ads_toggle=%d\r\n", g_set.adsToggle ? 1 : 0);
     fprintf(f, "crouch_toggle=%d\r\n", g_set.crouchToggle ? 1 : 0);
     fprintf(f, "sprint_toggle=%d\r\n", g_set.sprintToggle ? 1 : 0);
+    fprintf(f, "auto_tac_sprint=%d\r\n", g_set.autoTacSprint ? 1 : 0);
     fprintf(f, "camera_effects=%.2f\r\n", g_set.fxScale);
     fprintf(f, "hud_scale=%.2f\r\n", g_set.hudScale);
     fprintf(f, "hud_opacity=%.2f\r\n", g_set.hudOpacity);

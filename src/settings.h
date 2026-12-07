@@ -25,6 +25,7 @@ struct Settings {
     bool adsToggle = false;         // C12: aim down sights on press / press again instead of holding
     bool crouchToggle = false;      // C12: crouch latches
     bool sprintToggle = false;      // C12: sprint latches until you stop moving forward
+    bool autoTacSprint = false;     // every sprint starts as a tactical sprint while there is charge
     float fxScale = 1.0f;           // C13: camera effects (head-bob, damage shake, FOV kick) 0 = none .. 1 = full
     float hudScale = 1.0f;          // I6: HUD size (0.7..1.3), anchored to the screen edges
     float hudOpacity = 1.0f;        // I6: HUD opacity (0.3..1)

@@ -64,7 +64,7 @@ void Game::infectionTeleportUpdate(bool inputs) {
             const float forwardSpeed=dot(player.vel,oldForward),sideSpeed=dot(player.vel,oldRight);
             player.pos=t.teleportPos;player.yaw=t.teleportYaw;
             player.vel=Vec3(-std::sin(player.yaw),0,-std::cos(player.yaw))*forwardSpeed+Vec3(std::cos(player.yaw),0,-std::sin(player.yaw))*sideSpeed;
-            const float speed=length(player.vel),cap=std::max(1.f,7.9f*modesSprintMul()*weaponMovementMul(weapons[curWeapon],curWeapon)*pvpm.infectionSpeed(p.id));
+            const float speed=length(player.vel),cap=std::max(1.f,locoTuning().infectedSprint*modesSprintMul()*weaponMovementMul(weapons[curWeapon],curWeapon)*pvpm.infectionSpeed(p.id));
             if(speed>cap)player.vel*=cap/speed;
             if(state!=ST_PLAY)player.vel={};
             player.onGround=true;player.launch={};
