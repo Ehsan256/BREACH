@@ -5,6 +5,7 @@
 #include <sstream>
 
 namespace {
+constexpr float KNIGHTMARE_HUMAN_DAMAGE_SCALE=.85f;
 bool finiteSource(const Vec3& p) {
     return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z)&&std::fabs(p.x)<100000&&std::fabs(p.y)<100000&&std::fabs(p.z)<100000;
 }
@@ -83,6 +84,10 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
                     damage=ambushStrike?INFECTION_AMBUSH_DAMAGE:infectionClassDef(shooter->infection.kind).damage;
                 }
             } else if (weapon < 0 || weapon >= WEAPON_COUNT || WEAPONS[weapon].kind != 0 || weapon == W_M134 || isArsenalLmg(weapon)) return false;
+            // Passive durability applies to every accepted human attack, including
+            // melee. Moving-rope bullet armor remains an additional multiplier.
+            if(shooter->team==INFECTION_SURVIVOR&&target->team==INFECTION_INFECTED&&target->infection.kind==INFECTION_KNIGHTMARE)
+                damage*=KNIGHTMARE_HUMAN_DAMAGE_SCALE;
             if(shooter->team==INFECTION_SURVIVOR&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0&&infectionGrappleArmor(victim)){
                 damage*=INFECTION_SWING_DAMAGE_SCALE;swingArmor=true;
             }
