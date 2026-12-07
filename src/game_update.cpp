@@ -6,6 +6,7 @@
 #include "armory_game.h"
 #include "dshk.h"
 #include "hud_layout.h"
+#include "handling_graph.h"
 int fieldWeaponHit(int,int,const std::vector<int>&,int,float,float);
 
 #include <cmath>
@@ -708,6 +709,7 @@ void Game::updatePlayerMotion(float dt) {
         player.slideBuffer=0;
         player.stamina=std::max(0.f,player.stamina-slideCost);
         player.staminaDelay=1.f;
+        if(!mute)audio.play(SND_BODY_SLIDE,.55f*modesStepMul(),0,slideSoundPitch(stepSoundAt(player.pos))*rndRange(.95f,1.05f));
         if(modern) {
             motion.slideAge=motion.slideHold=0;motion.slideKeyHeld=true;
             // Entry boost, never stacking past sprint speed plus the boost.
@@ -851,7 +853,7 @@ void Game::updatePlayerMotion(float dt) {
             motion.mantleKind = kind; motion.mantleTop = mTop;
             player.vel = Vec3(0, 0, 0); player.onGround = false;
             motion.jumpBuffer = 0; motion.slideJump = false;
-            audio.play(SND_JUMP, 0.30f, rndRange(-0.05f, 0.05f), rndRange(0.9f, 0.97f));
+            audio.play(SND_MANTLE, 0.55f*modesStepMul(), rndRange(-0.05f, 0.05f), kind==MK_VAULT?1.15f:kind==MK_HIGH?.9f:1.f);
         }
     }
     if (player.mantleT > 0.0f) {
@@ -1071,7 +1073,7 @@ void Game::updateLocomotion(float dt) {
         if (stepIdx != player.bobStepIdx) {
             if (stepIdx > player.bobStepIdx && state == ST_PLAY && audio.ready()) {
                 bool quiet = player.crouched || player.walking;
-                float vol = (quiet ? 0.17f : (player.sprinting ? 0.50f : 0.36f)) * modesStepMul();
+                float vol = (quiet ? 0.17f : player.motion.tacActive ? 0.60f : player.sprinting ? 0.50f : 0.36f) * modesStepMul();
                 float pan = ((stepIdx & 1) ? 0.07f : -0.07f);                          // alternate feet
                 float surfaceGain;
                 const auto sound=(SoundId)infectionStepSound(player.pos,surfaceGain);
@@ -2094,6 +2096,11 @@ void Game::runActionQueue(float dt) {
     }
 }
 
+// Quick melee with a gun in hand strikes with the weapon (handling/<class>.json "gunBash"); katana and claws keep their own.
+bool Game::gunBashWeapon() const {
+    return curWeapon!=W_KATANA&&hg::enabled()&&hg::poses(curWeapon).gunBash>0&&!infectionInfected(pvpLocalId());
+}
+
 void Game::melee() {
     if (infectionOn() && (!infectionCanFight() || (infectionInfected(pvpLocalId()) && gameTime < infectionAttackAt))) return;
     if(rocketArenaOn()||(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire())))return;
@@ -2145,7 +2152,7 @@ void Game::melee() {
     }
     vm.knifeSlash = !vm.knifeSlash;         // alternate straight stab / diagonal slash (commando knife viewmodel)
     if (claw) infectionVoiceAttack(pvpLocalId(), player.pos, infectionLunge);
-    else if (audio.ready()) audio.play(SND_KNIFE, .45f, 0, 1.15f);
+    else if (audio.ready()) { const bool bash=gunBashWeapon(); audio.play(bash?SND_BASH_SWING:SND_KNIFE, bash?.6f:.45f, 0, bash?1.f:1.15f); }
 }
 
 void Game::meleeStrike() {
@@ -2154,6 +2161,7 @@ void Game::meleeStrike() {
     if(huntOn()){if(huntCanAct(pvpLocalId())&&!disguiseBlocksCombat(hunt,pvpLocalId()))huntWeaponIntent(4,curWeapon);return;}
     if (player.health <= 0 || state != ST_PLAY) return;
     const bool katana = curWeapon == W_KATANA;
+    const bool bash = gunBashWeapon();
     const int stage = meleeStage;
     Vec3 f = cameraForward();
     Vec3 ro = cameraPos();
@@ -2198,7 +2206,7 @@ void Game::meleeStrike() {
         if (peer >= 0 && (nHits == 0 || pd < hits[0].dist)&&(!emplacement||pd<emplacementDistance)) {
             netPushLocal(); // Include current aim/life at contact, including ordinary (non-lunge) claws.
             net.hitPlayer(peer, baseDmg * dmgMul, false, false, katana?W_KATANA:-2);
-            audio.play(SND_KNIFE, 0.65f, 0.0f, 1.0f);
+            audio.play(bash?SND_BASH_HIT:SND_KNIFE, bash?0.75f:0.65f, 0.0f, 1.0f);
             if(!pvpOn()){hitmarker = 0.22f; hitmarkerHead = false;}
             if (katana) { katanaChain = (stage + 1) % 3; katanaChainT = 0.75f; }
             return;
@@ -2209,10 +2217,11 @@ void Game::meleeStrike() {
         sentrySubmit(emplacement,curWeapon,1,0,++sentryRuntime.request,ro,f);
         audio.play(SND_IMPACT_METAL,.6f);return;
     }
-    audio.play(SND_KNIFE, 0.65f, 0.0f, katana ? (stage == 2 ? 0.72f : (stage == 1 ? 1.10f : 1.0f)) : 1.0f);
+    if (bash) { if (nHits > 0) audio.play(SND_BASH_HIT, 0.75f); }      // a miss is only the swing
+    else audio.play(SND_KNIFE, 0.65f, 0.0f, katana ? (stage == 2 ? 0.72f : (stage == 1 ? 1.10f : 1.0f)) : 1.0f);
     if (nHits > 0) {
         const int victims = stage == 2 ? nHits : 1;            // only the finisher cleaves
-        hfx.srcTag = katana ? "KATANA" : "KNIFE";        // kill feed label (the equipped gun is not what killed it)
+        hfx.srcTag = katana ? "KATANA" : bash ? "GUN BASH" : "KNIFE";        // kill feed label (the equipped gun is not what killed it)
         for (int k = 0; k < victims; k++) {
             Enemy& e = enemies[hits[k].idx];
             float fall = stage == 2 ? (k == 0 ? 1.0f : (k == 1 ? 0.8f : 0.6f)) : 1.0f;

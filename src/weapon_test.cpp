@@ -1315,7 +1315,7 @@ int Game::runReloadTests() {
         resetAll(); selectWeapon(W_M4); target();
         setAmmo(W_M4,15,60); startReload();
         press('V'); tick(1);
-        report("knife: V cancels reload and begins a visible swing without early damage", !W(W_M4).reloading && meleeTimer>0 && enemies[0].health==1000 && vm.knifeVis>0);
+        report("melee: V cancels reload and begins a visible gun bash without early damage", !W(W_M4).reloading && meleeTimer>0 && enemies[0].health==1000 && gunBashWeapon() && vm.knifeVis==0);
         bool alternate=vm.knifeSlash;
         switchWeapon(W_MP7); throwGrenade(); mouseDown[0]=true;
         tick(12);
@@ -1577,7 +1577,7 @@ int Game::runReloadTests() {
         int nk6 = hitConfirmLayers(false, true, false, 6, var, 9, L); float p6 = L[0].pitch;
         bool kill = nk0 == 1 && L[0].snd == SND_KILL && p6 > p0 + 0.05f;
         int nkh = hitConfirmLayers(true, true, false, 0, var, 2, L);
-        bool killHead = nkh == 2 && L[1].snd == SND_IMPACT_METAL;
+        bool killHead = nkh == 3 && L[1].snd == SND_IMPACT_METAL && L[2].snd == SND_HITMARKER_HEAD;
         report("B20 hit layers: body tick, headshot tink, armour thud, rising kill ding, kill+head tink", body && head && arm && kill && killHead);
         int prev = -1, repeats = 0, distinct = 0; bool seen[4] = {false, false, false, false};
         Rng rr;

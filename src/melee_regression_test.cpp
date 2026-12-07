@@ -154,5 +154,34 @@ int runMeleeRegressionTests(Game&) {
     check("lethal claw converts and respawns the victim across LAN",
         h.pvpm.find(cid)->team==INFECTION_INFECTED&&c.pvpm.find(cid)->team==INFECTION_INFECTED&&
         h.pvpm.find(cid)->alive&&c.pvpm.find(cid)->alive&&h.pvpm.find(cid)->life==c.pvpm.find(cid)->life);
+
+    // Gun bash: quick melee with a gun in hand, over the same LAN path. The offline mixer records which cues play.
+    h.pvpStart(PVP_FFA);drain(550);advance(4.f);emptyLane();
+    place(c,{});place(h,{0,0,-2},PI);place(o,{12,0,-12});drain(220);unprotect();
+    h.pvpm.find(hid)->health=100;h.pvpSyncVitals(hid);drain(150);
+    c.audio.initOffline(false,false);c.meleeTimer=0;
+    check("a gun in hand makes quick melee a gun bash",c.curWeapon!=W_KATANA&&c.gunBashWeapon());
+    c.melee();
+    for(int i=0;i<8;++i){c.gameTime+=.02f;h.pvpm.t+=.02f;c.updateWeapons(.02f);c.netPushLocal();drain(8);}
+    drain(60);
+    const auto* seen=o.net.findById(cid);
+    check("the third peer sees the bash on the attacker",seen&&(seen->presentation.flags&WP_MELEE));
+    for(int i=0;i<30;++i){c.gameTime+=.02f;h.pvpm.t+=.02f;c.updateWeapons(.02f);c.netPushLocal();drain(3);}
+    drain(250);
+    check("gun bash applies 55 damage on all three peers",agree(hid,45));
+    check("gun bash plays its swing and impact, not the knife",c.audio.lastVariation(SND_BASH_SWING)>=0&&
+        c.audio.lastVariation(SND_BASH_HIT)>=0&&c.audio.lastVariation(SND_KNIFE)<0);
+
+    {   // another soldier's movement cues follow the replicated movement state
+        Enemy other;other.pos=c.player.pos+Vec3(0,0,-4);other.alive=true;other.body.init=true;
+        auto step=[&](Loco state,float vy){other.body.loco.state=state;other.body.loco.vel.y=vy;c.operatorMoveSounds(other,1.f);};
+        step(Loco::Sprint,0);
+        const bool quiet=c.audio.lastVariation(SND_BODY_SLIDE)<0;
+        step(Loco::Slide,0);step(Loco::Idle,0);step(Loco::Mantle,0);step(Loco::Idle,0);
+        step(Loco::Air,5);step(Loco::Air,-7);step(Loco::Land,0);
+        check("slide, mantle, jump and landing of another player are audible",quiet&&c.audio.lastVariation(SND_BODY_SLIDE)>=0&&
+            c.audio.lastVariation(SND_MANTLE)>=0&&c.audio.lastVariation(SND_JUMP)>=0&&c.audio.lastVariation(SND_LAND)>=0);
+    }
+    c.audio.shutdown();
     cleanup();logLine("[melee-regression] summary %d passed %d failed",passed,failed);return failed;
 }

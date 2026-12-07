@@ -22,6 +22,6 @@
   "bash": {"blend": 0.08},
   "bashWind": {"x": 0.05, "y": 0.02, "z": 0.1, "rx": 8, "ry": -14, "rz": -18},
   "bashStrike": {"x": -0.12, "y": 0.02, "z": -0.17, "rx": -6, "ry": 34, "rz": 30},
-  "gunBash": 0,
+  "gunBash": 1,
   "weapons": {"M134": {"sprint": {"rz": -12.6}, "tacSprint": {"rx": 8, "rz": -14, "flip": 0}}}
 }

@@ -710,7 +710,9 @@ void Game::drawNetPlayers() {
         const auto* infectionActor = infectionOn() ? pvpm.find(p.id) : nullptr;
         tmp.stowedWeapon=tmp.stowedMelee=-1;
         armory::Loadout worn;
+        float stepPerk=1.f;      // Dead Silence quiets the wearer for everyone who listens
         if(!launcher&&!mountedDshk&&loadoutPolicyFor(p.id).kit==loadout::KIT_PLAYER&&netLoadoutDecode(p.loadout,worn)) {
+            for(int perk:worn.perks)if(perk==PERK_SILENT)stepPerk=perkStepScale(PERK_SILENT);
             // With a gun in hand the other one is carried; with anything else the primary is.
             tmp.stowedBuild=worn.build[p.weapon==worn.build[0].weapon?1:0];
             tmp.stowedWeapon=tmp.stowedBuild.weapon;
@@ -769,6 +771,11 @@ void Game::drawNetPlayers() {
             if (striking) tmp.animSwMax = .5f;
             tmp.muzzleFlash = 0;
         }
+        if(!infected&&!p.local&&!freshActor&&p.alive&&!wasStriking&&(p.presentation.flags&WP_MELEE)&&length2(tmp.pos-player.pos)<30*30) {
+            const Vec3 source=tmp.pos+Vec3(0,1.2f,0);
+            audio.playAt(p.weapon==W_KATANA?SND_KNIFE:SND_BASH_SWING,source,cameraPos(),cameraRight(),.65f,1.f,
+                         lineOfSight(cameraPos(),source)?0.f:.55f);
+        }
         {   // RPG launch: the owner publishes WP_LAUNCHED, every observer plays the same tumble on its copy of the body
             const bool fly=(p.presentation.flags&WP_LAUNCHED)!=0&&p.alive;
             if(fly&&!tmp.launch.active)rpg::launchBegin(tmp.launch,Vec3(0,10,0),Vec3(0,1,0),(unsigned)p.id*7919u+(unsigned)tmp.launch.seq,rpg::config());
@@ -798,8 +805,11 @@ void Game::drawNetPlayers() {
         if (huntingListener && sliding && !wasSliding && length2(tmp.pos-player.pos)<29.f*29.f) {
             const Vec3 source = tmp.pos + Vec3(0,.18f,0);
             const float cover = lineOfSight(cameraPos(),source) ? 0.f : .52f;
-            audio.playAt(wet ? SND_EX_TOXIC_SPLASH : SND_SLIDE,source,cameraPos(),cameraRight(),wet ? .84f : .53f,.91f,cover);
+            audio.playAt(wet ? SND_EX_TOXIC_SPLASH : SND_BODY_SLIDE,source,cameraPos(),cameraRight(),wet ? .84f : .53f,.91f,cover);
         }
+        const bool friendly=net.coop()||(!net.ffa()&&p.team==net.myTeam());
+        const float sideGain=(friendly?.5f:1.f)*stepPerk;
+        if(!p.local&&!infected)operatorMoveSounds(tmp,sideGain,!huntingListener);   // the infection hunter has its own slide cue above
         if (tmp.animSteps != tmp.animStepsHeard) {          // remote footsteps (same sound as enemies, nearby only)
             tmp.animStepsHeard = tmp.animSteps;
             float surfaceGain;
@@ -814,7 +824,7 @@ void Game::drawNetPlayers() {
             if (p.alive && (!huntingListener || !sliding) && length2(tmp.pos - player.pos) < range*range) {
                 const Vec3 foot=tmp.pos+Vec3(0,.08f,0);
                 const float gain=huntingListener ? (crouched ? .07f : sprint ? (metal ? .85f : .61f) : .19f) :
-                    (crouched ? .11f : sprint ? .44f : .28f);
+                    (crouched ? .13f : tmp.body.driven&&tmp.body.loco.state==Loco::TacSprint ? .90f : sprint ? .75f : .45f)*sideGain;
                 const float cover=lineOfSight(cameraPos(),tmp.pos+Vec3(0,1.2f,0))?0.f:.7f;
                 audio.playAt(rails ? SND_STEP_METAL : footSound,foot,cameraPos(),cameraRight(),gain*quiet*surfaceGain*mask*listening,
                     .94f+.10f*hashf((unsigned)(tmp.animSteps*17+p.id)),cover);

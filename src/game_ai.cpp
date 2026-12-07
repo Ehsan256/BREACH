@@ -141,13 +141,51 @@ void Game::enemyBark(Enemy& e, int kind) {
     audio.playAt(SND_ENEMY_ALERT, e.pos + Vec3(0, 1.6f, 0), cameraPos(), cameraRight(), vol[kind], pitch[kind] * var);
 }
 
+// Another soldier's slide, mantle, jump and landing, from the movement state the body animation already follows.
+void Game::operatorMoveSounds(Enemy& e, float gain, bool slides) {
+    if (!e.body.init) return;
+    const LocoState& s = e.body.loco;
+    const int was = e.heardLoco, now = (int)s.state;
+    const float fall = e.heardFall;
+    e.heardLoco = now;
+    e.heardFall = s.state == Loco::Air ? std::max(fall, -s.vel.y) : 0.0f;
+    if (was < 0 || was == now || !e.alive || state == ST_MENU || length2(e.pos - player.pos) > 30.0f * 30.0f) return;
+    SoundId id; float volume, pitch = 1.0f;
+    if (s.state == Loco::Slide) {
+        if (!slides) return;
+        id = SND_BODY_SLIDE; volume = .80f; pitch = slideSoundPitch(stepSoundAt(e.pos));
+    } else if (s.state == Loco::Mantle) { id = SND_MANTLE; volume = .70f; }
+    else if (s.state == Loco::Air) { if (s.vel.y < 2.0f) return; id = SND_JUMP; volume = .55f; }
+    else if (was == (int)Loco::Air && s.state != Loco::Swim && s.state != Loco::Ladder && fall > LOCO_LAND_SPEED) {
+        id = SND_LAND; volume = clampf(.25f + fall * .07f, .3f, .9f);
+    } else return;
+    const float cover = lineOfSight(cameraPos(), e.pos + Vec3(0, 1.2f, 0)) ? 0.0f : .7f;
+    audio.playAt(id, e.pos + Vec3(0, .15f, 0), cameraPos(), cameraRight(), volume * gain, pitch, cover);
+}
+
 // Foot-plant sounds: enemyAnimUpdate counts plants (animSteps); play one sound per new plant, near listeners only.
 void Game::enemyFootsteps(Enemy& e) {
+    // A soldier body (PvP bot) sounds like another player: surface steps, quieter when friendly, plus movement cues.
+    const bool soldier = !e.zombie && e.operatorId >= 0 && e.operatorWeapon >= 0;
+    float side = 1.0f;
+    if (soldier && pvpOn() && pvpm.teamMode()) {
+        const auto* bot = pvpm.find(e.pvpBotId); const auto* me = pvpm.find(pvpLocalId());
+        if (bot && me && bot->team == me->team) side = .5f;
+    }
+    if (soldier) operatorMoveSounds(e, side);
     if (e.animSteps == e.animStepsHeard) return;
     e.animStepsHeard = e.animSteps;
     if (!e.alive || state == ST_MENU) return;
     float dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z;
-    if (dx * dx + dz * dz > 25.0f * 25.0f) return;
+    if (dx * dx + dz * dz > (soldier ? 30.0f * 30.0f : 25.0f * 25.0f)) return;
+    if (soldier) {
+        const int flags = e.presentation.flags;
+        const float gain = (flags & WP_CROUCH) ? .13f : (flags & WP_SPRINT) ? .75f : .45f;
+        const float cover = lineOfSight(cameraPos(), e.pos + Vec3(0, 1.2f, 0)) ? 0.0f : .7f;
+        audio.playAt((SoundId)stepSoundAt(e.pos), e.pos + Vec3(0, .08f, 0), cameraPos(), cameraRight(), gain * side,
+                     .94f + .10f * hashf((unsigned)(e.animSteps * 31 + e.netId)), cover);
+        return;
+    }
     float spd = std::min(1.0f, e.animSpd);
     float vol = (e.zombie ? 0.10f : 0.13f) + 0.12f * spd;
     float sc = e.scale > 0.05f ? e.scale : 1.0f;      // big bodies stomp louder and deeper

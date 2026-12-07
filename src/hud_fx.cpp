@@ -745,7 +745,7 @@ void Game::drawHudFx(const Mat4& vp) {
                 if(k.weapon=="DSHK") {
                     hud.rect(iconX+6*ui,iconY-4*ui,15*ui,7*ui,col);hud.line(iconX+20*ui,iconY-2*ui,iconX+37*ui,iconY-2*ui,2.5f*ui,col);
                     hud.line(iconX+17*ui,iconY+3*ui,iconX+10*ui,iconY+10*ui,1.5f*ui,col);hud.line(iconX+17*ui,iconY+3*ui,iconX+24*ui,iconY+10*ui,1.5f*ui,col);
-                } else if(k.weapon.find("KNIFE")!=std::string::npos||k.weapon=="MELEE") {
+                } else if(k.weapon.find("KNIFE")!=std::string::npos||k.weapon=="MELEE"||k.weapon=="GUN BASH") {
                     hud.line(iconX+10*ui,iconY+7*ui,iconX+28*ui,iconY-7*ui,3*ui,col);
                     hud.line(iconX+14*ui,iconY-2*ui,iconX+22*ui,iconY+6*ui,2*ui,col);
                 } else for(int ray=0;ray<8;ray++) {
