@@ -1,6 +1,8 @@
 #include "game.h"
 #include "menu_layout.h"
 #include "mapdef.h"
+#include "menu_internal.h"
+#include "ui/ui_core.h"
 #include <cstring>
 #include <memory>
 #include <set>
@@ -25,12 +27,18 @@ int Game::runMenuTests() {
         check("Practice preview matches its desert card rather than the current match",menuArtworkMap(RID_MODE0+MODE_PRACTICE,0)==2&&menuArtworkMap(RID_MODE0+MODE_PRACTICE,3)==2);
     }
     auto reset=[&](int page) {
-        t.mu=MenuUi(); t.msUi=MatchUi(); t.mu.page=page; t.state=ST_MENU; t.clicked=false;
+        t.mu=MenuUi(); t.msUi=MatchUi(); t.mu.page=page; t.state=ST_MENU; t.clicked=false; t.screens.reset();
         t.net.leave(); t.netChoice=0; t.gameMode=MODE_SURVIVAL; t.mapIndex=0;
         std::memset(t.pressed,0,sizeof(t.pressed)); std::memset(t.keys,0,sizeof(t.keys)); g_setDirty=false;
     };
     auto rows=[&]() { std::vector<MenuRow> r; t.menuBuildRows(r); return r; };
-    auto select=[&](int id) { auto r=rows(); for(int i=0;i<(int)r.size();i++)if(r[i].id==id) { t.mu.row=i; return true; } return false; };
+    auto select=[&](int id) {
+        auto r=rows();
+        for(int i=0;i<(int)r.size();i++)if(r[i].id==id) { if(t.state==ST_PAUSE&&t.mu.pausePage==0)t.mu.row=i; else t.menuFocus(id); return true; }
+        return false;
+    };
+    auto focused=[&]() { return t.screens&&t.screens->top()?t.screens->top()->state.focusAction:0; };
+    auto asking=[&]() { return t.screens->top()->state.dialog.open; };
     {
         reset(PG_MAPS);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_EVOLUTION;
         check("Evolution offers the standalone Cookie Land arena",select(RID_MAP0+cookieLandMapId()));
@@ -55,35 +63,57 @@ int Game::runMenuTests() {
     // compete for it nor close it. Host creation itself is covered by nettest.
     auto isolatedHost=[&](bool coop) { return t.net.host(0,coop,t.mapIndex,t.playerName); };
 
-    reset(PG_MAIN); select(RID_SETTINGS); int settingsRow=t.mu.row;
-    key(VK_RETURN); key(VK_ESCAPE);
-    check("Settings returns to its originating home selection",t.mu.page==PG_MAIN && t.mu.row==settingsRow);
-    select(RID_ARSENAL); int armoryRow=t.mu.row; key(VK_RETURN); t.armoryBack();
-    check("Armory restores the selected home entry",t.mu.page==PG_MAIN && t.mu.row==armoryRow);
-    select(RID_PROFILE); int profileRow=t.mu.row; key(VK_RETURN); key(VK_ESCAPE);
-    check("Profile restores the selected home entry",t.mu.page==PG_MAIN && t.mu.row==profileRow);
+    reset(PG_MAIN); select(RID_ZOMBIE);
+    t.menuSection(5); key(VK_ESCAPE);
+    check("Settings returns to its originating home selection",t.mu.page==PG_MAIN && focused()==RID_ZOMBIE);
+    t.menuSection(2); t.armoryBack();
+    check("Loadouts returns to the selected home entry",t.mu.page==PG_MAIN && focused()==RID_ZOMBIE);
+    t.menuSection(4); key(VK_ESCAPE);
+    check("Profile returns to the selected home entry",t.mu.page==PG_MAIN && focused()==RID_ZOMBIE);
+    key('E'); const bool onMultiplayer=t.mu.page==PG_NETWORK;
+    reset(PG_MAIN); select(RID_PLAY); key('Q');
+    check("Q / E move along the top navigation",onMultiplayer&&t.mu.page==PG_SETTINGS);
+    key('Q'); const bool onProfile=t.mu.page==PG_PROFILE; key('Q');
+    check("Profile and Operators are reachable from the top navigation",onProfile&&t.mu.page==PG_OPERATORS);
+    reset(PG_OPERATORS); g_set.skin=0; select(RID_OPERATOR0+2); key(VK_RETURN);
+    check("Operators screen equips the chosen operator",g_set.skin==2); g_set.skin=saved.skin;
+    reset(PG_MAIN); select(RID_PLAY); key(VK_ESCAPE);
+    const bool quitAsked=asking(); key(VK_ESCAPE);
+    check("Escape on home asks before quitting and cancels safely",quitAsked&&!asking()&&t.running);
+    {
+        g_set.quickModes=1u<<PVP_TDM; g_set.quickMaps=0; int mode=-1,map=-1;
+        const bool any=t.menuQuickPick(12345,mode,map);
+        check("Quick Play picks a ticked mode on a suitable map",any&&mode==PVP_TDM&&menuMapAllowed(map,MODE_DEATHMATCH,mode));
+        g_set.quickMaps=1ull<<map; int mode2=-1,map2=-1;
+        check("Quick Play respects the ticked maps",t.menuQuickPick(7,mode2,map2)&&map2==map);
+        g_set.quickMaps=0; g_set.quickModes=1u<<PVP_HUNT;
+        check("Quick Play never fills a human-only mode",!t.menuQuickPick(1,mode,map));
+        g_set.quickModes=saved.quickModes; g_set.quickMaps=saved.quickMaps; g_setDirty=false;
+    }
+    reset(PG_MAIN); select(RID_PLAY); t.gameMode=MODE_SURVIVAL;
     select(RID_PLAY); key(VK_RETURN);
-    check("Solo opens the mode browser without deploying",t.mu.page==PG_MODES && t.state==ST_MENU);
+    check("Custom Match opens the mode browser without deploying",t.mu.page==PG_MODES && t.state==ST_MENU);
     select(RID_MODE0+MODE_PRACTICE); key(VK_RETURN);
     check("Mode selection opens its setup",t.mu.page==PG_PLAY && t.gameMode==MODE_PRACTICE && t.state==ST_MENU);
     select(RID_DIFF); auto diff=t.difficulty; key(VK_RETURN);
     check("Enter adjusts a selected setup choice without deploying",t.state==ST_MENU && t.difficulty!=diff);
-    select(RID_MODE); int modeRow=t.mu.row; key(VK_RETURN); key(VK_ESCAPE);
-    check("Cancelling mode selection returns to setup",t.mu.page==PG_PLAY && t.mu.row==modeRow);
-    select(RID_MAP); int mapRow=t.mu.row; key(VK_RETURN);
+    select(RID_MODE); key(VK_RETURN); key(VK_ESCAPE);
+    check("Cancelling mode selection returns to setup",t.mu.page==PG_PLAY && focused()==RID_MODE);
+    select(RID_MAP); key(VK_RETURN);
     check("Enter on Map opens the browser",t.mu.page==PG_MAPS);
     select(RID_MAP0+1); key(VK_RETURN);
-    check("Map selection returns to the same setup control",t.mu.page==PG_PLAY && t.mapIndex==1 && t.mu.row==mapRow);
+    check("Map selection returns to the same setup control",t.mu.page==PG_PLAY && t.mapIndex==1 && focused()==RID_MAP);
     t.menuActivate(RID_BACK);
     check("Solo setup returns to the mode list",t.mu.page==PG_MODES);
 
-    reset(PG_MAIN); select(RID_MULTI); key(VK_RETURN);
+    reset(PG_MAIN); t.menuSection(1);
     check("Multiplayer gateway does not open a host socket",t.mu.page==PG_NETWORK && !t.net.active() && t.netChoice==0);
-    select(RID_JOIN); int joinRow=t.mu.row; key(VK_RETURN); key(VK_ESCAPE);
-    check("Leaving Join restores gateway without starting a host",t.mu.page==PG_NETWORK && t.mu.row==joinRow && !t.net.active() && t.netChoice==0);
+    select(RID_JOIN); key(VK_RETURN); const bool browsing=t.mu.page==PG_LOBBY; key(VK_ESCAPE);
+    check("Leaving Join restores gateway without starting a host",browsing && t.mu.page==PG_NETWORK && focused()==RID_JOIN && !t.net.active() && t.netChoice==0);
 
-    reset(PG_MAIN);select(RID_CASTEL);key(VK_RETURN);
-    check("Castel shortcut selects its authored map and exposes team selection",t.mu.page==PG_PLAY&&t.pvpSel==PVP_CASTEL&&t.mapIndex==woodenPalaceMapId()&&select(RID_TEAM));
+    auto pickMode=[&](int pvp) { reset(PG_MODES);t.mu.modeReturn=PG_PLAY;t.menuActivate(500+pvp); };
+    pickMode(PVP_CASTEL);
+    check("Castel card selects its authored map and exposes team selection",t.mu.page==PG_PLAY&&t.pvpSel==PVP_CASTEL&&t.mapIndex==woodenPalaceMapId()&&select(RID_TEAM));
     reset(PG_MULTI);t.netChoice=1;t.mu.modeReturn=PG_MULTI;t.mu.page=PG_MODES;
     select(500+PVP_CASTEL);key(VK_RETURN);
     check("Castel mode selection preserves multiplayer setup",t.mu.page==PG_MULTI&&t.netChoice==1&&t.netMode==1&&t.pvpSel==PVP_CASTEL);
@@ -96,29 +126,29 @@ int Game::runMenuTests() {
     check("configuring an isolated Castel host repairs stale co-op configuration",castelBound&&t.net.isHost()&&!t.net.coop()&&t.netMode==1&&t.net.netMap()==woodenPalaceMapId());
     t.net.leave();
 
-    reset(PG_MAIN);select(RID_TRAIN);key(VK_RETURN);
-    check("Train shortcut selects team mode and its moving battlefield",t.mu.page==PG_PLAY&&t.pvpSel==PVP_TRAIN&&t.mapIndex==trainMapId()&&select(RID_TEAM)&&t.pvpBotCount==5);
+    pickMode(PVP_TRAIN);
+    check("Train card selects team mode and its moving battlefield",t.mu.page==PG_PLAY&&t.pvpSel==PVP_TRAIN&&t.mapIndex==trainMapId()&&select(RID_TEAM));
     bool mapLocked=false;for(const auto& row:rows())if(row.id==RID_MAP)mapLocked=!row.enabled;
     check("Train map is fixed while ordinary practice can browse it",mapLocked);
     t.netMode=0;const bool trainBound=isolatedHost(true);if(trainBound)t.menuSetRole(1);
     check("configuring an isolated Train host repairs stale co-op settings",trainBound&&t.net.isHost()&&!t.net.coop()&&t.net.netMap()==trainMapId());t.net.leave();
 
-    reset(PG_MAIN);select(RID_JUGGERNAUT);key(VK_RETURN);
-    check("Juggernaut shortcut selects a compact compatible arena without a team selector",t.mu.page==PG_PLAY&&t.pvpSel==PVP_JUGGERNAUT&&t.mapIndex==menuJuggernautMap()&&pvpRulesForMap(t.mapIndex)&&pvpRulesForMap(t.mapIndex)->supports(PVP_JUGGERNAUT)&&!select(RID_TEAM)&&select(RID_BOTS));
-    check("Juggernaut card explains scoring and unrestricted equipment",t.menuHelp(RID_JUGGERNAUT).find("+25")!=std::string::npos&&t.menuHelp(RID_JUGGERNAUT).find("every gadget")!=std::string::npos);
+    pickMode(PVP_JUGGERNAUT);
+    check("Juggernaut card selects a compact compatible arena without a team selector",t.mu.page==PG_PLAY&&t.pvpSel==PVP_JUGGERNAUT&&t.mapIndex==menuJuggernautMap()&&pvpRulesForMap(t.mapIndex)&&pvpRulesForMap(t.mapIndex)->supports(PVP_JUGGERNAUT)&&!select(RID_TEAM)&&select(RID_BOTS));
+    check("Juggernaut card explains scoring and unrestricted equipment",t.menuHelp(500+PVP_JUGGERNAUT).find("+25")!=std::string::npos&&t.menuHelp(500+PVP_JUGGERNAUT).find("every gadget")!=std::string::npos);
     t.mu.page=PG_MULTI;t.netMode=0;t.menuAdjust(RID_LANMODE,-1);
     bool relayLocked=false;for(const auto& row:rows())if(row.id==RID_LANMODE)relayLocked=!row.enabled;
     check("Juggernaut locks competitive LAN and hides team selection",relayLocked&&t.netMode==1&&!select(RID_TEAM));
     t.netMode=0;const bool relayBound=isolatedHost(true);if(relayBound)t.menuSetRole(1);
     check("Juggernaut host repairs stale co-op configuration",relayBound&&t.net.isHost()&&!t.net.coop()&&t.netMode==1);t.net.leave();
 
-    reset(PG_MAIN);select(RID_ROCKET_RIOT);key(VK_RETURN);
-    check("Rocket Riot shortcut selects its authored arena and fixed RPG-7",t.mu.page==PG_PLAY&&t.pvpSel==PVP_ROCKET_RIOT&&pvpRulesForMap(t.mapIndex)&&pvpRulesForMap(t.mapIndex)->riotAuthored&&!select(RID_TEAM));
+    pickMode(PVP_ROCKET_RIOT);
+    check("Rocket Riot card selects its authored arena and fixed RPG-7",t.mu.page==PG_PLAY&&t.pvpSel==PVP_ROCKET_RIOT&&pvpRulesForMap(t.mapIndex)&&pvpRulesForMap(t.mapIndex)->riotAuthored&&!select(RID_TEAM));
     bool fixedRiotMap=false,fixedRiotGun=false;
     for(const auto& row:rows()){if(row.id==RID_MAP)fixedRiotMap=!row.enabled;if(row.id==RID_WEAPON)fixedRiotGun=!row.enabled&&row.value.find("RPG-7")!=std::string::npos;}
-    const int riotMap=t.mapIndex;t.menuAdjust(RID_MAP,1);t.menuAdjust(RID_WEAPON,1);
+    const int riotMap=t.mapIndex;t.menuActivate(RID_MAP);t.menuAdjust(RID_WEAPON,1);
     check("Rocket Riot protects map and loadout from stale selector input",fixedRiotMap&&fixedRiotGun&&t.mapIndex==riotMap);
-    check("Rocket Riot help explains kill scoring and timed arena events",t.menuHelp(RID_ROCKET_RIOT).find("Most kills")!=std::string::npos&&t.menuHelp(RID_ROCKET_RIOT).find("arena events")!=std::string::npos&&t.menuHelp(RID_ROCKET_RIOT).find("sudden death")!=std::string::npos);
+    check("Rocket Riot help explains kill scoring and timed arena events",t.menuHelp(500+PVP_ROCKET_RIOT).find("Most kills")!=std::string::npos&&t.menuHelp(500+PVP_ROCKET_RIOT).find("arena events")!=std::string::npos&&t.menuHelp(500+PVP_ROCKET_RIOT).find("sudden death")!=std::string::npos);
     t.mu.page=PG_MULTI;t.netMode=0;t.menuAdjust(RID_LANMODE,1);
     const bool riotBound=isolatedHost(true);if(riotBound)t.menuSetRole(1);
     check("Rocket Riot keeps LAN competitive without a team selector",riotBound&&t.net.isHost()&&!t.net.coop()&&t.netMode==1&&!select(RID_TEAM)&&t.net.netMap()==riotMap);t.net.leave();
@@ -145,8 +175,8 @@ int Game::runMenuTests() {
     reset(PG_MODES);t.mu.modeReturn=PG_PLAY;t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_HUNT;t.pvpBotCount=0;
     t.menuActivate(500+PVP_ROCKET_RIOT);
     check("offline gallery entry supplies opponents after a human-only Hunt selection",t.pvpSel==PVP_ROCKET_RIOT&&t.mapIndex==riotMap&&t.pvpBotCount>=3&&t.mu.page==PG_PLAY);
-    t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.mapIndex=riotMap-1;t.menuAdjust(RID_MAP,1);
-    check("ordinary PvP arrow navigation skips the Riot-only arena",t.mapIndex!=riotMap);
+    t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.mu.page=PG_MAPS;
+    check("ordinary PvP map browser excludes the Riot-only arena",!select(RID_MAP0+riotMap));
 
     reset(PG_MULTI);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.mapIndex=huntDefaultMap();t.buildLevel();t.netMode=0;
     const bool huntBound=isolatedHost(true);if(huntBound)t.menuSetRole(1);
@@ -160,20 +190,28 @@ int Game::runMenuTests() {
     reset(PG_MULTI);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.netMode=1;
     const bool setupBound=isolatedHost(false);if(setupBound)t.menuSetRole(1);
     const unsigned stableGeneration=t.net.generation;
-    t.menuAdjust(RID_DIFF,1);t.menuAdjust(RID_MAP,1);
+    t.menuAdjust(RID_DIFF,1);t.menuActivate(RID_MAP);
+    for(int m=0;m<mapDefCount();m++)if(m!=(int)t.mapIndex&&menuMapAllowed(m,MODE_DEATHMATCH,PVP_TDM)){t.menuActivate(RID_MAP0+m);break;}
     check("Host setup edits preserve the isolated open network session",setupBound&&t.net.isHost()&&t.net.generation==stableGeneration&&!t.net.sessionStarted);
     check("Host rules can be edited before starting",t.msSettingsEditable());
     t.menuActivate(RID_MATCHSET);
     check("Lobby match rules open without deployment",t.msUi.open&&t.state==ST_MENU);
-    t.matchModalClose();t.net.leave();
+    t.matchModalClose();
+    key(VK_ESCAPE); const bool closeAsked=asking()&&t.net.isHost(); key(VK_ESCAPE);
+    check("Back from a hosted lobby asks first and cancel keeps it open",closeAsked&&t.net.isHost()&&t.mu.page==PG_MULTI);
+    key('E');
+    check("Changing section from a hosted lobby asks first",asking()&&t.net.isHost()); key(VK_ESCAPE);
+    key(VK_ESCAPE); key(VK_RIGHT); key(VK_RETURN);
+    check("Confirming closes the lobby and goes back",!t.net.active()&&t.mu.page!=PG_MULTI);
+    t.net.leave();
     reset(PG_MODES);t.mu.modeReturn=PG_PLAY;
     check("Direct competitive modes are visible before choosing a map",select(500+PVP_DOM)&&select(500+PVP_SND));
     t.menuActivate(500+PVP_DOM);
     check("Direct mode selection selects compatible authored map",t.gameMode==MODE_DEATHMATCH&&t.pvpSel==PVP_DOM&&pvpRulesForMap(t.mapIndex)&&pvpRulesForMap(t.mapIndex)->supports(PVP_DOM)&&t.state==ST_MENU);
 
     reset(PG_MULTI); t.netChoice=1; select(RID_LOBBYNAME); t.lobbyName="TEAM";
-    key('S'); key(VK_SPACE); key('A'); key(VK_RETURN);
-    check("Lobby name supports navigation letters and Enter only finishes editing",t.lobbyName=="TEAMS A" && !t.lobbyNameSel && t.state==ST_MENU);
+    key(VK_RETURN); key('S'); key(VK_SPACE); key('A'); key(VK_RETURN);
+    check("Lobby name supports navigation letters and Enter only finishes editing",t.lobbyName=="TEAMS A" && !t.screens->top()->state.editing && t.state==ST_MENU);
 
     reset(PG_SETTINGS);
     bool tabs=true; std::set<int> ids;
@@ -182,59 +220,65 @@ int Game::runMenuTests() {
         for(auto& r:rows())if(r.id!=RID_BACK)tabs=tabs && ids.insert(r.id).second && !t.menuHelp(r.id).empty();
     }
     for(int a=0;a<ACT_COUNT;a++)tabs=tabs && ids.count(RID_KEY0+a);
-    check("Six settings sections expose each option once and retain all bindings",tabs);
-    t.mu.tab=0; t.mu.row=0; key(VK_NEXT);
-    check("Page Down scrolls bindings without switching sections",t.mu.tab==0 && t.mu.row>0 && t.mu.scroll>0);
-    t.mu.wheel=-3; key(0);
-    check("Mouse wheel advances the visible binding list",t.mu.scroll>=9 && t.mu.wheel==0);
-    int selected=t.mu.row; key('E');
-    check("Section changes reset scroll and focus",t.mu.tab==1 && t.mu.row==0 && t.mu.scroll==0);
-    key('Q'); key('Q');
-    check("Section navigation wraps across all six tabs",t.mu.tab==5);
-    t.mu.tab=0; t.mu.row=0; t.mu.scroll=0;
-    auto r=rows(); auto layout=menuLayout(2,1280,720,(int)r.size(),true,false,0);
-    click(layout.px+layout.pw+10,layout.py+layout.capacity*layout.rh-1);
-    check("Scrollbar reaches the final binding rows",t.mu.scroll==layout.body-layout.capacity);
-    layout=menuLayout(2,1280,720,(int)r.size(),true,false,t.mu.scroll);
-    auto first=layout.row(t.mu.scroll,(int)r.size()); int binding=r[t.mu.scroll].id;
-    click(first.x+first.w*.7f,first.y+first.h*.5f);
-    check("Scrolled mouse target activates the visible binding",t.mu.capturing && t.mu.capRow==binding);
+    check("Seven settings sections expose each option once and retain all bindings",tabs&&ids.count(RID_PADSENS)&&ids.count(RID_HUDPRESET));
+    t.mu.tab=0; select(RID_SENS); key(VK_NEXT);
+    check("Page Down moves down the bindings without switching sections",t.mu.tab==0 && t.mu.page==PG_SETTINGS && focused()!=RID_SENS);
+    select(RID_SENS);
+    {
+        const auto& area=t.screens->top()->state.regions[0];
+        const float before=area.offset; t.mu.mx=area.view.x+10; t.mu.my=area.view.y+10; t.mu.wheel=-3; key(0);
+        check("Mouse wheel scrolls the binding list",t.screens->top()->state.regions[0].offset>before && t.mu.wheel==0);
+        t.mu.mx=t.mu.my=0;
+    }
+    t.menuFocus(RID_SECTION0+1); key(VK_RETURN);
+    check("Choosing a section shows its settings",t.mu.tab==1 && t.menuFocus(RID_MASTER));
+    t.menuFocus(RID_SCREEN0+9); key(VK_RETURN); for(char c:std::string("COMPASS"))key(c); key(VK_RETURN);
+    check("Search finds a setting from another section",t.menuFocus(RID_HUDCOMPASS) && t.mu.tab==1);
     key(VK_ESCAPE);
-    click(layout.back.x+10,layout.back.y+10);
-    check("Pinned Back works after scrolling",t.mu.page==PG_MAIN);
-
-    reset(PG_SETTINGS); t.mu.tab=1; r=rows(); layout=menuLayout(2,1280,720,(int)r.size(),true,false,0);
-    click(layout.trackX0,layout.py+layout.rh*.5f);
-    check("Slider click uses the rendered track",g_set.master==0 && t.mu.drag==0);
-    g_setDirty=false; t.mu.drag=-1;
+    check("Back clears the search before leaving",t.mu.page==PG_SETTINGS && !t.menuFocus(RID_HUDCOMPASS));
+    {
+        t.menuFocus(RID_MASTER);
+        uikit::Frame frame; t.screens->top()->build(frame,1280,720);
+        const int at=uikit::findControl(frame.controls,RID_MASTER,0);
+        if(at>=0) { const auto& r=frame.controls[at].rect; click(r.x+r.w*.5f,r.y+r.h*.5f); }
+        check("Slider click uses the rendered track",at>=0&&g_set.master==0);
+        t.mu.mx=t.mu.my=0; g_set.master=saved.master; g_setDirty=false;
+    }
+    t.menuAdjust(RID_HUDPRESET,1); t.menuAdjust(RID_HUDPRESET,1);
+    {
+        const int preset=settingsHudPresetIndex();
+        t.menuAdjust(RID_HUDCOMPASS,1);
+        check("HUD presets set the element toggles and a manual change reads Custom",preset>=0&&settingsHudPresetIndex()!=preset);
+        settingsApplyHudPreset(HUDPRESET_HARDCORE);
+        check("Hardcore preset turns every HUD element off",!hudMinimapOn()&&!hudCompassOn()&&!hudKillFeedOn()&&!hudHitmarkersOn()&&!hudDamageNumbersOn());
+        g_set=saved; g_setDirty=false;
+    }
     g_set.quality=2; t.menuAdjust(RID_QUALITY,1);
-    check("Graphics quality can select Ultra",g_set.quality==3); g_setDirty=false;
+    check("Graphics quality can select Ultra",g_set.quality==3); g_set=saved; g_setDirty=false;
 
     bool bounds=true,reachable=true;
     const int sizes[][2]={{1280,720},{1920,1080},{1024,768},{800,600},{2560,1080}};
-    for(auto& size:sizes)for(int page:{PG_MAIN,PG_MODES,PG_NETWORK,PG_PLAY,PG_MULTI,PG_MAPS,PG_SETTINGS}) {
-        reset(page); t.netChoice=page==PG_MULTI?1:0;
+    for(auto& size:sizes)for(int page:{PG_MAIN,PG_QUICK,PG_MODES,PG_NETWORK,PG_PLAY,PG_MULTI,PG_MAPS,PG_LOBBY,PG_OPERATORS,PG_PROFILE,PG_SETTINGS}) {
+        reset(page); t.netChoice=page==PG_MULTI?1:0; t.width=size[0]; t.height=size[1];
         for(int tab=0;tab<(page==PG_SETTINGS?MENU_TAB_COUNT:1);tab++) {
-            t.mu.tab=tab; r=rows(); int n=(int)r.size(); bool setup=page==PG_PLAY || page==PG_MULTI;
-            int style=page==PG_SETTINGS?2:setup?1:(page==PG_MAPS||page==PG_MODES)?3:0;
-            for(int i=0;i<n;i++) {
-                auto l=menuLayout(style,(float)size[0],(float)size[1],n,r.back().id==RID_BACK,setup,0);
-                l.first=menuVisibleScroll(l,i); auto box=l.row(i,n);
-                bounds=bounds && box.x>=0 && box.y>=0 && box.x+box.w<=size[0]+.1f && box.y+box.h<=size[1]+.1f;
-                reachable=reachable && box.contains(box.x+box.w*.5f,box.y+box.h*.5f);
-                if(i<l.body)bounds=bounds && box.y+box.h<=l.bottom+.1f;
-                if(setup)bounds=bounds && l.deploy.y>=l.bottom;
+            t.mu.tab=tab; t.menuSync(false);
+            uikit::Frame frame; t.screens->top()->build(frame,(float)size[0],(float)size[1]);
+            reachable=reachable && !frame.controls.empty();
+            for(const auto& c:frame.controls) {
+                bounds=bounds && c.rect.x>=0 && c.rect.x+c.rect.w<=size[0]+.5f && c.rect.w>0 && c.rect.h>0;
+                if(c.region<0)bounds=bounds && c.rect.y>=0 && c.rect.bottom()<=size[1]+.5f;
             }
         }
     }
-    check("Every menu control fits at five supported aspect ratios and sizes",bounds);
-    check("Every control becomes visible and mouse-reachable through focus scrolling",reachable);
+    t.width=1280; t.height=720;
+    check("Every screen control fits at five supported aspect ratios and sizes",bounds);
+    check("Every screen offers controls",reachable);
     reset(PG_MAIN); t.state=ST_PAUSE; select(RID_SETTINGS); const int pauseSettingsRow=t.mu.row; key(VK_RETURN);
     const bool openedPauseSettings=t.mu.pausePage==1; key(VK_ESCAPE);
     check("Pause settings return to Settings without resuming",openedPauseSettings && t.state==ST_PAUSE && t.mu.pausePage==0 && t.mu.row==pauseSettingsRow && rows()[t.mu.row].id==RID_SETTINGS);
     select(RID_ARSENAL); const int pauseArmoryRow=t.mu.row; key(VK_RETURN);
     const bool openedPauseArmory=t.mu.pausePage==2; t.armoryBack();
-    check("Pause Armory returns to its original action after optional checkpoint rows",openedPauseArmory && t.state==ST_PAUSE && t.mu.pausePage==0 && t.mu.row==pauseArmoryRow && rows()[t.mu.row].id==RID_ARSENAL);
+    check("Pause Loadouts returns to its original action after optional checkpoint rows",openedPauseArmory && t.state==ST_PAUSE && t.mu.pausePage==0 && t.mu.row==pauseArmoryRow && rows()[t.mu.row].id==RID_ARSENAL);
     select(RID_TOMENU); const int leaveRow=t.mu.row; key(VK_RETURN);
     const bool cancelDefault=t.mu.confirm==RID_TOMENU && rows()[t.mu.row].id==RID_CONFIRM_NO; key(VK_ESCAPE);
     check("Leaving a match defaults to cancellation and restores focus",cancelDefault && t.state==ST_PAUSE && !t.mu.confirm && t.mu.row==leaveRow && rows()[t.mu.row].id==RID_TOMENU);

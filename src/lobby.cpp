@@ -1,6 +1,7 @@
 // LAN lobby browser: info packet codec, host list, probe socket and the JOIN menu page. See lobby.h.
 #include "game.h"
 #include "lobby.h"
+#include "menu_layout.h"
 #include "test_net_lock.h"
 
 #include <algorithm>
@@ -332,48 +333,20 @@ void Game::lobbyHostSync(bool force) {
     net.configureSession(mapIndex,net.coop(),gameMode==MODE_EXTRACTION?2:gameMode==MODE_ZOMBIE?1:0,gameMode,pvpSel,difficulty,pvpBotCount,state!=ST_MENU,matchApplied);
 }
 
-// ------------------------------------------------------------------ JOIN page
-static const int LOBBY_PAGE = 5, MULTI_PAGE = 8;   // menu_layout.h PG_LOBBY / PG_NETWORK
-
+// ------------------------------------------------------------------ JOIN page (drawn by menu_screens.cpp)
 void Game::lobbyOpen() {
     if(net.preferredTeam()<0)net.setPreferredTeam(0);
-    menuGo(LOBBY_PAGE);
+    menuGo(PG_LOBBY);
     lobby.open(LOBBY_PORT);
-    lobbySel.clear(); lobbyAddr.clear(); lobbyAddrFocus = false; lobbyScroll = 0; lobbyClickT = -10;
+    lobbySel.clear(); lobbyAddr.clear(); lobbyPwOpen = false; lobbyPwText.clear();
     menuNotice.clear(); menuNoticeT = 0;
 }
-
-static std::string fitText(const Font& f, const std::string& s, float scale, float maxW) {
-    if (f.measure(s, scale) <= maxW) return s;
-    std::string t = s;
-    while (!t.empty() && f.measure(t + "..", scale) > maxW) t.pop_back();
-    return t + "..";
-}
-
-static std::string statusText(const LobbyHost& h) {
-    const LobbyInfo& i = h.info;
-    char b[96];
-    bool pvp = i.mode >= LM_TDM && i.mode != LM_EXTRACTION;
-    switch (i.state) {
-        case LS_LOBBY: return "IN LOBBY";
-        case LS_OVER: return "MATCH OVER";
-        case LS_INTERMISSION: snprintf(b, sizeof(b), "WAVE %d CLEARED  SCORE %d", i.wave, i.scoreA); return b;
-        default:
-            if (pvp) { int t = std::max(0, i.timeLeft); if(i.mode==LM_JUGGERNAUT||i.mode==LM_ROCKET_RIOT)snprintf(b,sizeof(b),"%d:%02d LEFT / BEST %d",t/60,t%60,i.scoreA);else if(i.mode==LM_FFA||i.mode==LM_EVOLUTION)snprintf(b,sizeof(b),"%d:%02d LEFT",t/60,t%60); else snprintf(b, sizeof(b), "%d:%02d LEFT  %d - %d", t / 60, t % 60, i.scoreA, i.scoreB); }
-            else snprintf(b, sizeof(b), "WAVE %d  SCORE %d  KILLS %d", i.wave, i.scoreA, i.scoreB);
-            return b;
-    }
-}
-
-static bool s_pwOpen = false;                 // password prompt for locked hosts (typed with the keyboard, shown in the notice line)
-static std::string s_pwText, s_pwIp;
-static int s_pwPort = LOBBY_PORT;
 
 void Game::lobbyJoin(const std::string& ip, int port) {
     net.leave();
     if(net.preferredTeam()<0)net.setPreferredTeam(0);
-    if (!s_pwText.empty()) net.setJoinPassword(s_pwText);   // from the prompt (a --pw value stays when the prompt was not used)
-    s_pwIp = ip; s_pwPort = port;
+    if (!lobbyPwText.empty()) net.setJoinPassword(lobbyPwText);   // from the prompt (a --pw value stays when the prompt was not used)
+    lobbyPwIp = ip; lobbyPwPort = port;
     net.setLocalSkin(g_set.skin);
     netChoice = 2; joinIp = ip;
     net.beginJoin(port, ip.c_str(), playerName);
@@ -381,230 +354,4 @@ void Game::lobbyJoin(const std::string& ip, int port) {
     menuNotice = "CONNECTING TO " + ip + (port != LOBBY_PORT ? ":" + std::to_string(port) : std::string()) + "...";
     menuNoticeT = 8.0f;
     if (!mute) audio.play(SND_UI_CLICK, 0.6f);
-}
-
-void Game::lobbyFrame(float dt) {
-    POINT pt;
-    if (hwnd && GetCursorPos(&pt) && ScreenToClient(hwnd, &pt)) { mu.mx = (float)pt.x; mu.my = (float)pt.y; }
-    mu.pageT += dt;
-    if (menuNoticeT > 0) menuNoticeT -= dt;
-    const float W = (float)width, H = (float)height;
-    const float us = std::max(.35f,std::min(W/1280.f,H/720.f));
-    auto snd = [&](SoundId s, float v) { if (!mute) audio.play(s, v); };
-    double now = lobbyClock();
-    if (!lobby.isOpen()) lobby.open(LOBBY_PORT);
-    lobby.update(now);
-    const bool connecting = net.role() == NET_CLIENT && net.status() == NET_SEARCHING;
-    std::vector<LobbyHost> rows = lobby.list.sorted(now);
-    int sel = -1;
-    for (size_t k = 0; k < rows.size(); k++) if (rows[k].key() == lobbySel) sel = (int)k;
-    if (sel < 0) lobbySel.clear();
-
-    float pw = std::min(W * 0.90f, 1280.0f * us), px = (W - pw) * 0.5f, py = 208.f * us;
-    float rh = 52.0f * us, hdrH = 26.0f * us;
-    float listTop = py + hdrH, listBot = H * 0.745f;
-    int vis = std::max(1, (int)((listBot - listTop) / rh));
-    float by = H * 0.775f, bh = 40.0f * us;
-    float bw = 150.0f * us, gap = 14.0f * us;
-    float addrW = std::min(pw * 0.40f, 360.0f * us);
-    float refX = px + pw - 3 * bw - 2 * gap, joinX = px + pw - 2 * bw - gap, backX = px + pw - bw;
-    auto inRect = [&](float x, float y, float w, float h) { return mu.mx >= x && mu.mx < x + w && mu.my >= y && mu.my < y + h; };
-
-    if (g_netNeedPassword && !s_pwOpen && !connecting) { g_netNeedPassword = false; s_pwOpen = true; s_pwText.clear(); }   // the host answered AUTH and we had no password
-    if (s_pwOpen) {
-        for (int vk = 'A'; vk <= 'Z'; vk++) if (pressed[vk] && s_pwText.size() < 24) s_pwText += (char)vk;
-        for (int vk = '0'; vk <= '9'; vk++) if (pressed[vk] && s_pwText.size() < 24) s_pwText += (char)vk;
-        if (pressed[VK_BACK] && !s_pwText.empty()) s_pwText.pop_back();
-        menuNotice = "PASSWORD: " + std::string(s_pwText.size(), '*') + "_    ENTER = JOIN   ESC = CANCEL"; menuNoticeT = 0.5f;
-        if (pressed[VK_ESCAPE]) { s_pwOpen = false; s_pwText.clear(); menuNotice.clear(); }
-        else if (pressed[VK_RETURN] && !s_pwText.empty()) { s_pwOpen = false; lobbyJoin(s_pwIp, s_pwPort); s_pwText.clear(); }
-        return;
-    }
-    if (pressed[VK_ESCAPE]) {
-        if (lobbyAddrFocus) lobbyAddrFocus = false;
-        else if (connecting) { net.leave(); netAutoDeploy = false; menuNotice = "JOIN CANCELLED"; menuNoticeT = 3.0f; }
-        else { lobby.close(); net.leave(); netChoice=0; netAutoDeploy=false; menuGo(MULTI_PAGE); snd(SND_UI_CLICK, 0.5f); }
-        return;
-    }
-    if (connecting) return;   // waiting for the handshake: only ESC does anything
-
-    const float teamY=156.f*us, teamW=150.f*us, teamH=30.f*us;
-    const bool chooseTeam=sel<0||!rows[sel].haveInfo||lobbyUsesTeams(rows[sel].info.mode);
-    if(chooseTeam&&((!lobbyAddrFocus&&pressed['T']) || (clicked&&inRect(px+pw-2*teamW-8*us,teamY,2*teamW+8*us,teamH)))) {
-        int team=!lobbyAddrFocus&&pressed['T'] ? (net.preferredTeam()==1?0:1) : (mu.mx>=px+pw-teamW?1:0);
-        net.setPreferredTeam(team); snd(SND_UI_CLICK,.5f);
-    }
-
-    bool joinSel = false, joinAddr = false;
-    if (pressed[VK_TAB]) { lobbyAddrFocus = !lobbyAddrFocus; snd(SND_UI_HOVER, 0.5f); }
-    if (lobbyAddrFocus) {
-        for (int vk = '0'; vk <= '9'; vk++) if (pressed[vk] && lobbyAddr.size() < 21) lobbyAddr += (char)vk;
-        for (int vk = VK_NUMPAD0; vk <= VK_NUMPAD9; vk++) if (pressed[vk] && lobbyAddr.size() < 21) lobbyAddr += (char)('0' + (vk - VK_NUMPAD0));
-        if ((pressed[VK_OEM_PERIOD] || pressed[VK_DECIMAL]) && lobbyAddr.size() < 21) lobbyAddr += '.';
-        if (pressed[VK_OEM_1] && lobbyAddr.size() < 21) lobbyAddr += ':';
-        if (pressed[VK_BACK] && !lobbyAddr.empty()) lobbyAddr.pop_back();
-        if (pressed[VK_RETURN]) joinAddr = true;
-    } else {
-        int d = 0;
-        if (pressed[VK_DOWN] || pressed['S']) d = 1;
-        if (pressed[VK_UP] || pressed['W']) d = -1;
-        if (d && !rows.empty()) {
-            sel = sel < 0 ? (d > 0 ? 0 : (int)rows.size() - 1) : clampInt(sel + d, 0, (int)rows.size() - 1);
-            lobbySel = rows[sel].key(); snd(SND_UI_HOVER, 0.5f);
-        }
-        if (pressed[VK_RETURN] || pressed[VK_SPACE]) joinSel = true;
-        if (pressed[VK_F5] || pressed['R']) { lobby.refreshNow(); snd(SND_UI_CLICK, 0.4f); }
-    }
-    if (sel >= 0) { if (sel < lobbyScroll) lobbyScroll = sel; if (sel >= lobbyScroll + vis) lobbyScroll = sel - vis + 1; }
-    if(mu.wheel) {
-        lobbyScroll=clampInt(lobbyScroll-mu.wheel*3,0,std::max(0,(int)rows.size()-vis)); mu.wheel=0;
-        if(!rows.empty()) { sel=clampInt(sel,lobbyScroll,std::min((int)rows.size()-1,lobbyScroll+vis-1)); lobbySel=rows[sel].key(); }
-    }
-    lobbyScroll = clampInt(lobbyScroll, 0, std::max(0, (int)rows.size() - vis));
-
-    if (clicked) {
-        bool onRow = false;
-        for (int k = 0; k < vis && lobbyScroll + k < (int)rows.size(); k++) {
-            if (inRect(px, listTop + k * rh, pw, rh)) {
-                int idx = lobbyScroll + k; onRow = true; lobbyAddrFocus = false;
-                bool dbl = lobbySel == rows[idx].key() && now - lobbyClickT < 0.5;
-                lobbySel = rows[idx].key(); lobbyClickT = now; sel = idx;
-                if (dbl) joinSel = true; else snd(SND_UI_CLICK, 0.4f);
-            }
-        }
-        if (inRect(refX, by, bw, bh)) { lobby.refreshNow(); snd(SND_UI_CLICK, 0.5f); }
-        else if (inRect(joinX, by, bw, bh)) { if (lobbyAddrFocus && !lobbyAddr.empty()) joinAddr = true; else joinSel = true; }
-        else if (inRect(backX, by, bw, bh)) { lobby.close(); net.leave(); netChoice=0; netAutoDeploy=false; menuGo(MULTI_PAGE); snd(SND_UI_CLICK, 0.5f); return; }
-        else if (inRect(px, by, addrW, bh)) { lobbyAddrFocus = true; snd(SND_UI_HOVER, 0.5f); }
-        else if (!onRow) lobbyAddrFocus = false;
-    }
-    if (joinAddr) {
-        std::string ip; int port = LOBBY_PORT;
-        if (lobbyParseAddr(lobbyAddr, ip, port)) lobbyJoin(ip, port);
-        else { menuNotice = "ENTER THE HOST ADDRESS AS A.B.C.D OR A.B.C.D:PORT"; menuNoticeT = 4.0f; snd(SND_UI, 0.3f); }
-    } else if (joinSel) {
-        if (sel < 0) { menuNotice = "SELECT A HOST FIRST"; menuNoticeT = 3.0f; }
-        else {
-            std::string why;
-            if (lobbyJoinable(rows[sel], &why)) {
-                if (rows[sel].info.flags & LF_LOCKED) { s_pwOpen = true; s_pwText.clear(); s_pwIp = rows[sel].ip; s_pwPort = rows[sel].port; snd(SND_UI_CLICK, 0.5f); }
-                else lobbyJoin(rows[sel].ip, rows[sel].port);
-            }
-            else { menuNotice = "CANNOT JOIN: " + why; menuNoticeT = 6.0f; snd(SND_UI, 0.3f); }
-        }
-    }
-}
-
-void Game::lobbyDraw() {
-    const float W = (float)width, H = (float)height, cx = W * 0.5f;
-    const float us = std::max(.35f,std::min(W/1280.f,H/720.f));
-    float fade = clampf(mu.pageT / 0.22f, 0.0f, 1.0f);
-    fade = fade * fade * (3.0f - 2.0f * fade);
-    double now = lobbyClock();
-    const Vec4 dim(0.62f, 0.68f, 0.66f, 0.9f), white(0.95f, 0.96f, 0.94f, 1), amber(1.0f, 0.82f, 0.42f, 1), red(1.0f, 0.45f, 0.32f, 1), cyan(0.52f, 0.84f, 1.0f, 1);
-    hud.rect(0, 0, W, H, Vec4(0.019f, 0.028f, 0.026f, 0.94f));
-    hud.text(fontBig,W*.05f,82*us,.62f*us,white,"JOIN A MATCH");
-
-    std::vector<LobbyHost> rows = lobby.list.sorted(now);
-    float pw = std::min(W * 0.90f, 1280.0f * us), px = (W - pw) * 0.5f, py = 208.f * us;
-    float rh = 52.0f * us, hdrH = 26.0f * us, listTop = py + hdrH, listBot = H * 0.745f;
-    const float teamY=156.f*us, teamW=150.f*us, teamH=30.f*us;
-    const LobbyHost* selectedHost=nullptr;for(const auto& row:rows)if(row.key()==lobbySel)selectedHost=&row;
-    const bool chooseTeam=!selectedHost||!selectedHost->haveInfo||lobbyUsesTeams(selectedHost->info.mode);
-    hud.text(fontSmall,px,teamY+7*us,.40f*us,dim,chooseTeam?"YOUR TEAM  /  T TO SWITCH   (TEAM MODES ONLY)":selectedHost->info.mode==LM_JUGGERNAUT?"JUGGERNAUT RELAY / INDIVIDUAL POINTS / ROLES CHANGE DURING THE MATCH":selectedHost->info.mode==LM_HUNT?"HUNT / HUNTER AND ESCAPER ROLES ARE ASSIGNED BY THE MATCH":"THIS MODE DOES NOT USE MANUAL TEAMS");
-    for(int side=0;chooseTeam&&side<2;side++) {
-        float x=px+pw-(2-side)*teamW-(side==0?8*us:0);
-        bool selected=(net.preferredTeam()==1?1:0)==side;
-        Vec4 col=side==0?Vec4(.23f,.62f,1,1):Vec4(1,.26f,.23f,1);
-        hud.rect(x,teamY,teamW,teamH,Vec4(col.x,col.y,col.z,selected?.34f:.10f));
-        if(selected)hud.rect(x,teamY+teamH-2,teamW,2,col);
-        hud.centered(fontSmall,x+teamW*.5f,teamY+5*us,.48f*us,selected?white:dim,pvpTeamName(side,std::any_of(rows.begin(),rows.end(),[&](const LobbyHost& h){return h.key()==lobbySel&&h.info.mode==LM_WW2;})?PVP_WW2:PVP_TDM));
-    }
-    int vis = std::max(1, (int)((listBot - listTop) / rh));
-    const float colX[7] = { 0.0f, 0.255f, 0.395f, 0.545f, 0.640f, 0.815f, 0.905f };
-    const char* heads[7] = { "LOBBY", "MODE", "MAP", "DIFFICULTY", "STATE", "PLAYERS", "PING" };
-    float hs = 0.38f * us;
-    for (int c = 0; c < 7; c++) hud.text(fontSmall, px + 12 + pw * colX[c], py + 4 * us, hs, dim, heads[c]);
-    hud.rect(px, py + hdrH - 2, pw, 1, Vec4(0.6f, 0.65f, 0.65f, 0.35f));
-
-    const bool connecting = net.role() == NET_CLIENT && net.status() == NET_SEARCHING;
-    if (rows.empty()) {
-        float y = listTop + 30 * us;
-        hud.centered(fontSmall, cx, y+24*us, .72f*us, white, "NO MATCHES FOUND YET");
-        hud.centered(fontSmall, cx, y+72*us, .52f*us, dim, "Ask a friend to choose Multiplayer > Host match on the same network.");
-        hud.centered(fontSmall, cx, y+104*us, .52f*us, dim, "For direct join, enter the LAN address shown next to Deploy on the host's screen.");
-        hud.centered(fontSmall, cx, y+158*us, .46f*us, amber, "Still empty? Check that BREACH is allowed through the host's firewall (UDP 25900).");
-    }
-    for (int k = 0; k < vis && lobbyScroll + k < (int)rows.size(); k++) {
-        const LobbyHost& h = rows[lobbyScroll + k];
-        float ry = listTop + k * rh;
-        std::string why;
-        bool ok = lobbyJoinable(h, &why);
-        bool compat = h.haveInfo && h.info.proto == NET_PROTO;
-        bool sel = h.key() == lobbySel, hover = mu.mx >= px && mu.mx < px + pw && mu.my >= ry && mu.my < ry + rh;
-        float a = ok ? 1.0f : 0.5f;
-        if (sel) { hud.rect(px, ry, pw, rh - 3, Vec4(0.95f, 0.62f, 0.24f, 0.20f)); hud.rect(px, ry, 3, rh - 3, Vec4(1.0f, 0.75f, 0.30f, 0.95f)); }
-        else if (hover) hud.rect(px, ry, pw, rh - 3, Vec4(1, 1, 1, 0.06f));
-        else hud.rect(px, ry, pw, rh - 3, Vec4(0, 0, 0, 0.22f));
-        Vec4 tc = sel ? Vec4(0.98f, 0.94f, 0.86f, a) : Vec4(0.86f, 0.90f, 0.88f, a);
-        float s1 = 0.46f * us, s2 = 0.36f * us, y1 = ry + 5 * us, y2 = ry + 29 * us;
-        auto colW = [&](int c) { return pw * ((c < 6 ? colX[c + 1] : 1.0f) - colX[c]) - 14; };
-        auto put = [&](int c, const std::string& s, float scale, const Vec4& col, float y) { hud.text(fontSmall, px + 12 + pw * colX[c], y, scale, col, fitText(fontSmall, s, scale, colW(c))); };
-        if (!h.haveInfo) {
-            put(0, h.ip + (h.port != LOBBY_PORT ? ":" + std::to_string(h.port) : std::string()), s1, tc, y1);
-            put(1, "UNKNOWN BUILD", s1, red, y1);
-            hud.text(fontSmall, px + 12, y2, s2, red, fitText(fontSmall, why, s2, pw - 24));
-        } else {
-            const LobbyInfo& i = h.info;
-            std::string nm = i.name + ((i.flags & LF_LOCKED) ? "  [LOCKED]" : "");
-            put(0, nm, s1, tc, y1);
-            put(1, compat ? LOBBY_MODE_NAMES[clampInt(i.mode, 0, LM_COUNT - 1)] : "-", s1, tc, y1);
-            put(2, i.mapName, s1, tc, y1);
-            put(3, compat ? DIFF_NAMES[clampInt(i.diff, 0, DIFF_COUNT - 1)] : "-", s1, tc, y1);
-            put(4, compat ? statusText(h) : "-", s1, tc, y1);
-            put(5, std::to_string(i.players) + "/" + std::to_string(i.maxPlayers), s1, i.players >= i.maxPlayers ? red : tc, y1);
-            Vec4 pc = h.ping < 0 ? dim : (h.ping < 60 ? Vec4(0.5f, 0.95f, 0.5f, a) : (h.ping < 130 ? Vec4(1.0f, 0.85f, 0.4f, a) : Vec4(1.0f, 0.5f, 0.4f, a)));
-            put(6, h.ping < 0 ? std::string("-") : std::to_string(h.ping) + " MS", s1, pc, y1);
-            if (!compat || !ok) hud.text(fontSmall, px + 12, y2, s2, red, fitText(fontSmall, why, s2, pw - 24));
-            else {
-                std::string pl;
-                for (size_t n = 0; n < i.names.size(); n++) pl += (n ? ", " : "") + i.names[n];
-                hud.text(fontSmall, px + 12, y2, s2, Vec4(0.62f, 0.70f, 0.68f, a), fitText(fontSmall, pl, s2, pw * colX[4] - 24));
-                put(4, (i.flags & LF_JIP) ? "JOIN IN PROGRESS: YES" : "JOIN IN PROGRESS: NO", s2, Vec4(0.62f, 0.70f, 0.68f, a), y2);
-                put(0 + 5, h.ip, s2, Vec4(0.5f, 0.55f, 0.55f, a), y2);
-            }
-        }
-    }
-    if ((int)rows.size() > vis) hud.text(fontSmall, px + pw - 120 * us, listBot + 2, 0.34f * us, dim, std::to_string(lobbyScroll + 1) + "-" + std::to_string(std::min((int)rows.size(), lobbyScroll + vis)) + " OF " + std::to_string((int)rows.size()));
-
-    // ---- manual address + buttons
-    float by = H * 0.775f, bh = 40.0f * us, bw = 150.0f * us, gap = 14.0f * us;
-    float addrW = std::min(pw * 0.40f, 360.0f * us);
-    hud.text(fontSmall, px, by - 20 * us, 0.36f * us, dim, "DIRECT JOIN - HOST IP[:PORT]   (TAB OR CLICK TO TYPE, ENTER TO JOIN)");
-    hud.rect(px, by, addrW, bh, Vec4(0, 0, 0, 0.45f));
-    hud.rect(px, by + bh - 2, addrW, 2, lobbyAddrFocus ? Vec4(1.0f, 0.75f, 0.30f, 0.95f) : Vec4(0.5f, 0.55f, 0.55f, 0.5f));
-    std::string at = lobbyAddr + ((lobbyAddrFocus && ((int)(gameTime * 2.0f) % 2)) ? "_" : "");
-    hud.text(fontSmall, px + 10, by + 8 * us, 0.5f * us, lobbyAddr.empty() && !lobbyAddrFocus ? Vec4(0.5f, 0.55f, 0.55f, 0.8f) : white, lobbyAddr.empty() && !lobbyAddrFocus ? std::string("192.168.1.20:25900") : at);
-    float refX = px + pw - 3 * bw - 2 * gap, joinX = px + pw - 2 * bw - gap, backX = px + pw - bw;
-    auto button = [&](float x, const char* label, bool enabled, bool primary) {
-        bool hv = mu.mx >= x && mu.mx < x + bw && mu.my >= by && mu.my < by + bh;
-        hud.rect(x, by, bw, bh, primary ? Vec4(0.95f, 0.55f, 0.18f, enabled ? (hv ? 0.55f : 0.38f) : 0.15f) : Vec4(1, 1, 1, hv ? 0.16f : 0.08f));
-        hud.centered(fontSmall, x + bw * 0.5f, by + 8 * us, 0.5f * us, enabled ? white : Vec4(0.6f, 0.6f, 0.6f, 0.6f), label);
-    };
-    bool selOk = false;
-    for (auto& h : rows) if (h.key() == lobbySel) selOk = true;
-    button(refX, "REFRESH", true, false);
-    button(joinX, "JOIN", selOk || (lobbyAddrFocus && !lobbyAddr.empty()), true);
-    button(backX, "BACK", true, false);
-
-    if (connecting) {
-        hud.rect(0, H * 0.43f, W, H * 0.14f, Vec4(0, 0, 0, 0.78f));
-        hud.centered(fontBig, cx, H * 0.455f, 0.55f, amber, "CONNECTING...");
-        hud.centered(fontSmall, cx, H * 0.52f, 0.42f * us, white, "ESC CANCELS");
-    }
-    if (menuNoticeT > 0 && !menuNotice.empty()) hud.centered(fontSmall, cx, H * 0.845f, 0.46f * us, red, menuNotice);
-    char st[96];
-    snprintf(st, sizeof(st), "%d HOST%s FOUND  -  REFRESHING EVERY SECOND  -  UDP %d", (int)rows.size(), rows.size() == 1 ? "" : "S", LOBBY_PORT);
-    hud.centered(fontSmall, cx, H * 0.875f, 0.38f * us, cyan, st);
-    hud.centered(fontSmall, cx, H * 0.915f, 0.40f * us, dim, "UP/DOWN OR CLICK SELECT     ENTER OR DOUBLE-CLICK JOIN     R REFRESH     TAB TYPE AN IP     ESC BACK");
 }

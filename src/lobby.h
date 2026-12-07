@@ -1,6 +1,6 @@
 #pragma once
 // LAN lobby browser: what a host advertises ("LI" info packet), the client side list of discovered hosts and the UDP probe that fills it.
-// The join menu (lobby.cpp, Game::lobbyFrame / lobbyDraw) shows the list; nothing here ever joins by itself.
+// The join menu (lobby.cpp, menu_screens.cpp) shows the list; nothing here ever joins by itself.
 //
 // Wire (all single datagrams, ASCII, <= LOBBY_MAX_BYTES):
 //   client -> host (broadcast / unicast):  "LQ <proto> <token>"                       (token echoed back = ping measurement)

@@ -32,6 +32,34 @@ void settingsSetVmPreset(int p) {
     g_setDirty = true;
 }
 
+// element order: minimap, compass, kill feed, nameplates, damage numbers, hitmarkers, streak list
+static bool* hudElementFlag(int i) {
+    bool* flags[] = {&g_set.hudMinimap, &g_set.hudCompass, &g_set.hudKillFeed, &g_set.hudNameplates, &g_set.showDamageNumbers, &g_set.hudHitmarkers, &g_set.hudStreakList};
+    return flags[i];
+}
+static const bool HUD_PRESETS[HUDPRESET_COUNT][7] = {
+    {true, true, true, true, true, true, true},
+    {true, false, true, true, false, true, false},
+    {false, false, false, false, false, false, false},
+};
+const char* hudPresetName(int p) {
+    static const char* n[HUDPRESET_COUNT] = {"DEFAULT", "MINIMAL", "HARDCORE (OFF)"};
+    return p >= 0 && p < HUDPRESET_COUNT ? n[p] : "CUSTOM";
+}
+void settingsApplyHudPreset(int p) {
+    if (p < 0 || p >= HUDPRESET_COUNT) return;
+    for (int i = 0; i < 7; i++) *hudElementFlag(i) = HUD_PRESETS[p][i];
+    g_setDirty = true;
+}
+int settingsHudPresetIndex() {
+    for (int p = 0; p < HUDPRESET_COUNT; p++) {
+        int i = 0;
+        while (i < 7 && *hudElementFlag(i) == HUD_PRESETS[p][i]) i++;
+        if (i == 7) return p;
+    }
+    return -1;
+}
+
 const char* actionName(int act) { return (act >= 0 && act < ACT_COUNT) ? ACT_NAMES[act] : "?"; }
 
 int settingsDefaultKey(int act) {
@@ -130,6 +158,17 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "hud_opacity")) g_set.hudOpacity = clampF(fv, 0.3f, 1.0f);
         else if (!strcmp(k, "colorblind")) g_set.colorblind = clampI(iv, 0, 3);
         else if (!strcmp(k, "reduce_motion")) g_set.reduceMotion = iv != 0;
+        else if (!strcmp(k, "hud_minimap")) g_set.hudMinimap = iv != 0;
+        else if (!strcmp(k, "hud_compass")) g_set.hudCompass = iv != 0;
+        else if (!strcmp(k, "hud_kill_feed")) g_set.hudKillFeed = iv != 0;
+        else if (!strcmp(k, "hud_nameplates")) g_set.hudNameplates = iv != 0;
+        else if (!strcmp(k, "hud_hitmarkers")) g_set.hudHitmarkers = iv != 0;
+        else if (!strcmp(k, "hud_streak_list")) g_set.hudStreakList = iv != 0;
+        else if (!strcmp(k, "minimap_shape")) g_set.minimapShape = clampI(iv, 0, 1);
+        else if (!strcmp(k, "minimap_rotate")) g_set.minimapRotate = iv != 0;
+        else if (!strcmp(k, "hud_text_size")) g_set.hudTextSize = clampF(fv, 0.8f, 1.4f);
+        else if (!strcmp(k, "quick_modes")) g_set.quickModes = (unsigned)strtoul(v, nullptr, 10);
+        else if (!strcmp(k, "quick_maps")) g_set.quickMaps = strtoull(v, nullptr, 10);
         else if (!strcmp(k, "render_scale")) g_set.renderScale = parseRenderScale(v);
         else if (!strcmp(k, "volume_master")) g_set.master = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "volume_sfx")) g_set.sfx = clampF(fv, 0.0f, 1.0f);
@@ -233,6 +272,9 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "hud_opacity=%.2f\r\n", g_set.hudOpacity);
     fprintf(f, "colorblind=%d\r\n", g_set.colorblind);
     fprintf(f, "reduce_motion=%d\r\n", g_set.reduceMotion ? 1 : 0);
+    fprintf(f, "hud_minimap=%d\r\nhud_compass=%d\r\nhud_kill_feed=%d\r\nhud_nameplates=%d\r\n", (int)g_set.hudMinimap, (int)g_set.hudCompass, (int)g_set.hudKillFeed, (int)g_set.hudNameplates);
+    fprintf(f, "hud_hitmarkers=%d\r\nhud_streak_list=%d\r\nminimap_shape=%d\r\nminimap_rotate=%d\r\n", (int)g_set.hudHitmarkers, (int)g_set.hudStreakList, g_set.minimapShape, (int)g_set.minimapRotate);
+    fprintf(f, "hud_text_size=%.2f\r\nquick_modes=%u\r\nquick_maps=%llu\r\n", g_set.hudTextSize, g_set.quickModes, g_set.quickMaps);
     fprintf(f, "render_scale=%.2f\r\n", validRenderScale(g_set.renderScale));
     fprintf(f, "volume_master=%.3f\r\n", g_set.master);
     fprintf(f, "volume_sfx=%.3f\r\n", g_set.sfx);

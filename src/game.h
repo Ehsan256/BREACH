@@ -73,6 +73,7 @@
 
 #include <windows.h>
 #include <string>
+#include <memory>
 #include <vector>
 #include <functional>
 
@@ -678,6 +679,7 @@ bool serverEnabled();
 bool netxVoiceTalking();
 int netxVoiceChannel();
 
+namespace uikit { class Stack; }
 class Game {
     friend struct ArmoryGameAccess;
     friend struct ArmoryUiAccess;
@@ -1959,7 +1961,19 @@ private:
     void drawMenu();
     // --- menu.cpp: settings, menus, loading screen (menu / pause / settings share one row model)
     void menuBuildRows(std::vector<MenuRow>& rows);
-    void menuDrawPage(bool pauseCtx);
+    void menuDrawPage(bool pauseCtx);                 // pause list only; every other menu page is a uikit screen
+    // menu_screens.cpp: front end and settings as uikit screens; mu.page names the page on top of the stack
+    friend struct MenuScreen;
+    std::shared_ptr<uikit::Stack> screens;
+    void menuSync(bool pauseCtx);
+    void menuScreensFrame(float dt, bool pauseCtx);
+    void menuScreensDraw(bool pauseCtx);
+    void menuOpenPicker(int page);                    // push a picker even when that page is already below
+    void menuPicked(int returnPage);
+    void menuBack();
+    void menuSection(int section);                    // top navigation
+    bool menuFocus(int rowId);                        // focus a control on the current screen
+    bool menuQuickPick(unsigned roll, int& mode, int& map) const;
     bool menuNavigationInput();
     void menuNavigationDraw();
     std::string menuHelp(int id) const;
@@ -2169,9 +2183,8 @@ public:
     void armoryOpen(int returnPage = 0);
     void armoryBack();
     void armoryFocusLost();
-    friend struct ProgUi;                  // prog_ui.cpp
     friend struct ProgGameAccess;          // prog_game.cpp
-    // profile / progression / cosmetics / spectate / killcam (prog_game.cpp, prog_ui.cpp, camo_gen.cpp)
+    // profile / progression / cosmetics / spectate / killcam (prog_game.cpp, camo_gen.cpp)
     prog::Runtime prt;
     void  progInit(bool readOnly = false);     // load profile.dat (readOnly: tests / screenshots never write it), announce level / title to the lobby
     void  progSpawnApply();                    // deploy / respawn: issue the selected class (zombie mode: secondary first)
@@ -2185,18 +2198,15 @@ public:
     void  progKillcamOnKill(int killer, int victim);   // host: send the killcam to the victim
     void  progOverlayDraw();                   // toasts, spectate + killcam banners (HUD zones)
     GLuint progCamoTexture(int weapon);        // 0 = no camo selected for this weapon
-    void  progProfileFrame(float dt);          // main menu PROFILE page
-    void  progProfileDraw();
 private:
     // LAN lobby browser (lobby.cpp): the JOIN page, and the host-side info advertised to it
     LobbyBrowser lobby;
     std::string lobbyName, lobbySel, lobbyAddr;     // host: player-chosen lobby name (empty = "<NAME>'S GAME"); join page: selected host key, typed IP
-    bool lobbyAddrFocus = false, lobbyNameSel = false;   // lobbyNameSel: the host-page LOBBY NAME row is selected (typing)
-    int lobbyScroll = 0;
-    double lobbyClickT = -10;
+    bool lobbyPwOpen = false;                       // password prompt for a locked host
+    std::string lobbyPwText, lobbyPwIp;
+    int lobbyPwPort = 25900, lobbyModeFilter = -1;
+    bool lobbyHideFull = false;
     void  lobbyOpen();
-    void  lobbyFrame(float dt);
-    void  lobbyDraw();
     void  lobbyJoin(const std::string& ip, int port);
     double lobbyNextAdvertise=0;
     void  lobbyHostSync(bool force=false);

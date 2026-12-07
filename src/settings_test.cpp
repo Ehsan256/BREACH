@@ -771,6 +771,19 @@ int Game::runSettingsTests() {
         report("enemies: ordinary soldiers use the anatomical uniform body meshes",shared>=15);
     }
 
+    {
+        const std::string tmp = settingsPath() + ".hudtest";
+        g_set = Settings();
+        g_set.hudMinimap = false; g_set.hudCompass = false; g_set.hudKillFeed = false; g_set.hudNameplates = false; g_set.hudHitmarkers = false;
+        g_set.hudStreakList = false; g_set.minimapShape = 1; g_set.minimapRotate = false; g_set.hudTextSize = 1.25f; g_set.colorblind = 2;
+        g_set.quickModes = 0x15; g_set.quickMaps = (1ull << 40) | 5;
+        const bool wrote = settingsSaveTo(tmp);
+        settingsLoadFrom(tmp);
+        report("HUD and Quick Play settings survive a save and reload", wrote && !hudMinimapOn() && !hudCompassOn() && !hudKillFeedOn() && !hudNameplatesOn() && !hudHitmarkersOn() &&
+               !hudStreakListOn() && hudMinimapRound() && !hudMinimapRotates() && hudTextSize() == 1.25f && g_set.colorblind == 2 && g_set.quickModes == 0x15 && g_set.quickMaps == ((1ull << 40) | 5));
+        remove(tmp.c_str());
+    }
+
     g_set = saved;
     logLine("[settingstest] %d passed, %d failed", s_pass, s_fail);
     return s_fail;

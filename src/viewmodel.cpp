@@ -2812,7 +2812,7 @@ void Game::cycleOptic() {
         return;
     }
     if (!weaponOpticMask(curWeapon)) { addFeed("NO OPTIC RAIL ON THIS WEAPON", Vec3(0.9f, 0.7f, 0.4f)); return; }
-    if(w.armoryConfigured){addFeed("EDIT BUILD IN ARMORY / APPLIES NEXT SPAWN",{.9f,.75f,.45f});return;}
+    if(w.armoryConfigured){addFeed("EDIT BUILD IN LOADOUTS / APPLIES NEXT SPAWN",{.9f,.75f,.45f});return;}
     int nx = weaponNextOptic(curWeapon, opticNow());
     w.optic = nx;
     static const char* N[OPT_COUNT] = {"IRON SIGHTS", "RED DOT", "ACOG 2.4X", "SCOPE"};
@@ -2822,7 +2822,7 @@ void Game::cycleOptic() {
 
 void Game::toggleSuppressor() {
     if (pvpEvolutionOn()) return;
-    if(weapons[curWeapon].armoryConfigured){addFeed("EDIT BUILD IN ARMORY / APPLIES NEXT SPAWN",{.9f,.75f,.45f});return;}
+    if(weapons[curWeapon].armoryConfigured){addFeed("EDIT BUILD IN LOADOUTS / APPLIES NEXT SPAWN",{.9f,.75f,.45f});return;}
     if(gameMode==MODE_EXTRACTION) {addFeed("FIELD LOADOUT / ATTACHMENTS LOCKED",{.8f,.75f,.5f});return;}
     if(curWeapon==W_SPECTRE) { addFeed("INTEGRAL SUPPRESSOR - ALWAYS QUIET",Vec3(.75f,.9f,1)); return; }
     WeaponState& w = weapons[curWeapon];
@@ -2835,7 +2835,7 @@ void Game::toggleSuppressor() {
 
 void Game::toggleGrip() {
     if (pvpEvolutionOn()) return;
-    if(weapons[curWeapon].armoryConfigured){addFeed("EDIT BUILD IN ARMORY / APPLIES NEXT SPAWN",{.9f,.75f,.45f});return;}
+    if(weapons[curWeapon].armoryConfigured){addFeed("EDIT BUILD IN LOADOUTS / APPLIES NEXT SPAWN",{.9f,.75f,.45f});return;}
     if(gameMode==MODE_EXTRACTION) {addFeed("FIELD LOADOUT / ATTACHMENTS LOCKED",{.8f,.75f,.5f});return;}
     WeaponState& w = weapons[curWeapon];
     if (state != ST_PLAY || WEAPONS[curWeapon].kind != 0 || w.reloading || w.switchTimer > 0.0f) return;
