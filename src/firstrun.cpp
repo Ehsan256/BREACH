@@ -1,6 +1,6 @@
 // First-run flow + optional update check (items 36, 38). Nothing here ever runs silently with elevated rights or touches the network
 // unless the user opted in:
-//  * firstRunFlow(): shows ONE consent box (resolution / quality info + firewall rule missing). Elevation happens only when the user
+//  * firstRunPrepare() / firstRunFinish(): one in-game notice (resolution / quality info + firewall rule missing). Elevation happens only when the user
 //    answers YES (UAC prompt follows); the answer is remembered in breach_firstrun.flag so it is never asked twice.
 //  * update check: OFF by default (breach_update.cfg "enabled=0"). Only when enabled=1 does updateCheckRun() fetch version.json
 //    from the configured url. Called from nowhere automatically except at startup when enabled.
@@ -37,33 +37,37 @@ int firewallRuleState() {
     return code == 0 ? 0 : 1;
 }
 
-void firstRunFlow(bool firstRun, int width, int height, int quality, const char* gpu) {
-    std::string flag = exeDir() + "breach_firstrun.flag";
-    if (fileExists(flag)) return;                       // asked before
-    if (!firstRun) return;
+FirstRunNotice firstRunPrepare(bool firstRun, bool crashed, int width, int height, int quality, const char* gpu) {
+    FirstRunNotice n;
+    n.firstRun = firstRun && !fileExists(exeDir() + "breach_firstrun.flag");   // asked before
+    n.show = n.firstRun || crashed;
+    if (!n.show) return n;
+    n.title = n.firstRun ? "WELCOME TO BREACH" : "BREACH CLOSED UNEXPECTEDLY";
+    if (crashed) n.body = "The last run closed unexpectedly. A report with GPU, driver and the last log lines was saved as breach_crash_prev.log next to the game. Please send it along if you report the problem.\n";
+    if (!n.firstRun) return n;
     logLine("[firstrun] resolution %dx%d, quality tier %d, GPU %s", width, height, quality, gpu ? gpu : "?");
-    int st = firewallRuleState();
+    const int st = firewallRuleState();
     logLine("[firstrun] firewall rule state %d (0 present, 1 missing, -1 unknown)", st);
-    std::string script = exeDir() + "allow-lan-firewall.ps1";
-    if (!fileExists(script)) script = exeDir() + "..\\allow-lan-firewall.ps1";
-    char msg[900];
+    n.script = exeDir() + "allow-lan-firewall.ps1";
+    if (!fileExists(n.script)) n.script = exeDir() + "..\\allow-lan-firewall.ps1";
     static const char* q[] = {"LOW", "MEDIUM", "HIGH", "ULTRA"};
-    snprintf(msg, sizeof(msg), "Welcome to Breach.\n\nDetected: %dx%d, %s\nQuality preset chosen for you: %s (change it in SETTINGS > VIDEO).\n%s",
-             width, height, gpu ? gpu : "unknown GPU", q[quality < 0 ? 0 : (quality > 3 ? 3 : quality)],
-             (st == 1 && fileExists(script)) ?
-             "\nLAN play needs a Windows Firewall rule (UDP 25900, private networks only), which requires administrator rights.\n\nCreate it now? Windows will ask for your permission (UAC). Choose No to skip - you can run allow-lan-firewall.ps1 yourself later."
-             : "");
-    if (st == 1 && fileExists(script)) {
-        int r = MessageBoxA(nullptr, msg, "Breach - first run", MB_YESNO | MB_ICONQUESTION | MB_TOPMOST);
-        if (r == IDYES) {
-            std::string args = "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"";
-            HINSTANCE h = ShellExecuteA(nullptr, "runas", "powershell.exe", args.c_str(), nullptr, SW_SHOWNORMAL);
-            logLine("[firstrun] user consented, elevated script launched (code %d)", (int)(INT_PTR)h);
-        } else logLine("[firstrun] user declined the firewall rule");
-    } else {
-        MessageBoxA(nullptr, msg, "Breach - first run", MB_OK | MB_ICONINFORMATION | MB_TOPMOST);
-    }
-    FILE* f = fopen(flag.c_str(), "w"); if (f) { fputs("asked\n", f); fclose(f); }
+    char msg[400];
+    snprintf(msg, sizeof(msg), "Detected %dx%d on %s.\nQuality preset chosen for you: %s. Change it any time in Settings, Video.\n",
+             width, height, gpu ? gpu : "an unknown GPU", q[quality < 0 ? 0 : (quality > 3 ? 3 : quality)]);
+    n.body += msg;
+    n.askFirewall = st == 1 && fileExists(n.script);
+    if (n.askFirewall) n.body += "LAN play needs a Windows Firewall rule (UDP 25900, private networks only), which requires administrator rights. Windows will ask for your permission. You can also run allow-lan-firewall.ps1 yourself later.";
+    return n;
+}
+
+void firstRunFinish(const FirstRunNotice& n, bool allowFirewall) {
+    if (!n.firstRun) return;
+    if (n.askFirewall && allowFirewall) {
+        std::string args = "-NoProfile -ExecutionPolicy Bypass -File \"" + n.script + "\"";
+        HINSTANCE h = ShellExecuteA(nullptr, "runas", "powershell.exe", args.c_str(), nullptr, SW_SHOWNORMAL);
+        logLine("[firstrun] user consented, elevated script launched (code %d)", (int)(INT_PTR)h);
+    } else if (n.askFirewall) logLine("[firstrun] user declined the firewall rule");
+    FILE* f = fopen((exeDir() + "breach_firstrun.flag").c_str(), "w"); if (f) { fputs("asked\n", f); fclose(f); }
 }
 
 // ---- update check -----------------------------------------------------------------------------------------------------------------

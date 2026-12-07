@@ -55,6 +55,10 @@ void menuArt(HUD& hud,int map,float x,float y,float w,float h,float alpha=1) {
     hud.rectTex(x,y,w,h,u,v,1-u,1-v,Vec4(1,1,1,alpha));
     hud.setTexture(hud.whiteTex);
 }
+}
+// Map art for the loading card and the post-match vote.
+void drawMapArt(HUD& hud,int map,float x,float y,float w,float h,float alpha) { menuArt(hud,map,x,y,w,h,alpha); }
+namespace {
 // Small objective emblems are drawn natively over the renderer-captured scene.
 // They remain crisp at both card and preview sizes, with no new raster assets.
 void modeObjective(HUD& hud,int row,float x,float y,float size) {
@@ -132,7 +136,8 @@ std::string Game::menuHelp(int id) const {
         case RID_CASTEL:return "Wooden Palace: steal the enemy fourth-floor flag and return it to your fourth floor. Death returns their flag. Your team always spawns inside its own castle.";
         case RID_HUNT:return "LAN Hunt for 2 to 8 players. Escapers use X to hide as 24 local props. Hold RMB and move the mouse to rotate; release to lock the angle. Return to human to fight. The Hunter gets six E area scans per match. Prepare, survive and extract. One revive, no respawns.";
         case RID_HUNTCLASS:return "Choose a Survivor kit. While human, F1-F6 can change it once during preparation before spending equipment. Return to human to use weapons, equipment or revive; Medics revive faster and carry limited healing.";
-        case RID_ARSENAL:return "Inspect your collection, customize weapons in Gunsmith and activate a saved loadout. Changes apply at your next deployment or respawn.";
+        case RID_ARSENAL:return "Choose or edit a class. Within a few seconds of spawning, before you fire, use equipment or take damage, it applies at once; otherwise at your next spawn.";
+        case RID_SCOREBOARD:return "Scores, kills and pings for this match.";
         case RID_PROFILE:return "Your progression, statistics, challenges and identity cosmetics. Loadout customization is in the Armory.";
         case RID_SETTINGS:return "Make the game comfortable to play. Find aiming, key bindings, sound, performance and HUD options in dedicated sections.";
         case RID_QUIT:case RID_QUITDESK:return "Close BREACH and return to the desktop.";
