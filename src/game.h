@@ -2265,6 +2265,8 @@ public:
     void armoryBack();
     void armoryFocusLost();
     void armoryClose();
+    bool postLoadoutsAvailable() const;   // the results screen offers LOADOUTS (armory_ui.cpp)
+    void postLoadoutsDrop();              // forget the editor when the results screen goes away
     loadout::LoadoutPolicy classEditorPolicy(int returnPage) const;
     friend struct ClassUiAccess;           // armory_ui.cpp: weapon icons and preview
     uikit::Stack classStack;               // Loadouts / picker / Gunsmith pages

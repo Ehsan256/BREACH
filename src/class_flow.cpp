@@ -26,6 +26,7 @@ void Game::classGraceTick(float dt) {
 
 void Game::classChanged() {
     if (state == ST_MENU) return;
+    if (pvpPost.loadouts) { armoryUi.note("LOADOUT APPLIES NEXT ROUND"); return; }
     const auto* selected = armory::activeLoadout(prog::g_prof.inventory);
     if (!selected) return;
     const auto policy = loadoutPolicyNow();

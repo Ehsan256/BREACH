@@ -23,9 +23,9 @@ namespace {
 // controls that exist only on screens (rows use their RowId as the action)
 enum {
     SC_ADDR = RID_SCREEN0, SC_SERVER, SC_FILTER, SC_HIDEFULL, SC_TEAM, SC_REFRESH, SC_CONNECT, SC_JOIN, SC_PASSWORD,
-    SC_SEARCH, SC_WEAPON, SC_EMBLEM, SC_TITLE, SC_ROSTER_TEAM, SC_ROSTER_KICK, SC_READY, SC_PWCANCEL, SC_CANCEL
+    SC_SEARCH, SC_WEAPON, SC_EMBLEM, SC_TITLE, SC_ROSTER_TEAM, SC_ROSTER_KICK, SC_READY, SC_PWCANCEL, SC_CANCEL, SC_LOADOUTS
 };
-enum { KEY_PREV = 1, KEY_NEXT, KEY_DEPLOY, KEY_REFRESH };
+enum { KEY_PREV = 1, KEY_NEXT, KEY_DEPLOY, KEY_REFRESH, KEY_LOADOUTS };
 enum { ASK_QUIT = 1, ASK_CLOSE_LOBBY, ASK_RESET_KEYS, ASK_SECTION = 10, ASK_KICK = 100 };
 const char* const PROFILE_SECTIONS[3] = {"STATUS", "UNLOCKS", "IDENTITY"};
 
@@ -288,7 +288,11 @@ struct MenuScreen : uikit::Screen {
             button(f, SC_ROSTER_TEAM, {x + w - 170 * s, y, 84 * s, rh - 6 * s}, "TEAM", p.id);
             button(f, SC_ROSTER_KICK, {x + w - 80 * s, y, 80 * s, rh - 6 * s}, "KICK", p.id);
         }
-        if (g.net.active()) button(f, SC_READY, {x, rosterBottom() + 8 * s, 200 * s, 40 * s}, localReady() ? "READY: YES" : "READY: NO").selected = localReady();
+        if (g.net.active()) {
+            button(f, SC_READY, {x, rosterBottom() + 8 * s, 200 * s, 40 * s}, localReady() ? "READY: YES" : "READY: NO").selected = localReady();
+            button(f, SC_LOADOUTS, {x + 212 * s, rosterBottom() + 8 * s, 180 * s, 40 * s}, "LOADOUTS");
+            f.shortcuts.push_back({KEY_LOADOUTS, g_set.key[ACT_CHANGE_CLASS], 0x8000, "LOADOUTS"});
+        }
     }
     float rosterBottom() const { return top() + (bottom() - top()) * 0.58f; }
     bool playerReady(int id) const {
@@ -326,7 +330,7 @@ struct MenuScreen : uikit::Screen {
         const float s = scale(), m = 48 * s, w = W - 2 * m, ay = actionY(), ah = 52 * s;
         if (g.lobbyPwOpen) {
             Control& pw = f.add(uikit::TEXT_FIELD, SC_PASSWORD, {m, top(), 640 * s, 52 * s}, "PASSWORD");
-            pw.text = g.lobbyPwText; pw.maxLength = 24;
+            pw.text = g.lobbyPwText; pw.maxLength = 24; pw.secret = true;
             button(f, SC_JOIN, {m, top() + 64 * s, 314 * s, 52 * s}, "JOIN").enabled = !g.lobbyPwText.empty();
             button(f, SC_PWCANCEL, {m + 326 * s, top() + 64 * s, 314 * s, 52 * s}, "CANCEL");
             return SC_PASSWORD;
@@ -428,6 +432,7 @@ struct MenuScreen : uikit::Screen {
             else if (a == KEY_NEXT) adjust(1);
             else if (a == KEY_DEPLOY) g.menuActivate(RID_DEPLOY);
             else if (a == KEY_REFRESH) g.lobby.refreshNow();
+            else if (a == KEY_LOADOUTS) g.armoryOpen(page);
             return;
         }
         if (e.type == Event::SELECT) {
@@ -469,6 +474,7 @@ struct MenuScreen : uikit::Screen {
             case SC_FILTER: g.lobbyModeFilter = g.lobbyModeFilter + 1 >= LM_COUNT ? -1 : g.lobbyModeFilter + 1; return;
             case SC_TEAM: g.net.setPreferredTeam(g.net.preferredTeam() == 1 ? 0 : 1); return;
             case SC_REFRESH: g.lobby.refreshNow(); return;
+            case SC_LOADOUTS: g.armoryOpen(page); return;
             case SC_CONNECT: {
                 std::string ip; int port = LOBBY_PORT;
                 if (lobbyParseAddr(g.lobbyAddr, ip, port)) g.lobbyJoin(ip, port);
@@ -604,7 +610,8 @@ struct MenuScreen : uikit::Screen {
         std::string status = g.net.isHost() ? "YOU ARE HOST" : g.net.active() ? "WAITING FOR HOST" : "LOBBY NOT OPEN";
         if (g.net.active() && !g.net.isHost() && g.net.repLobby.total) status += "  /  " + std::to_string(g.net.repLobby.ready) + " OF " + std::to_string(g.net.repLobby.total) + " READY";
         if (g.gameMode == MODE_DEATHMATCH && g.pvpSel != PVP_HUNT) status += "  /  AI BOTS: " + std::to_string(g.pvpBotCount);
-        p.text(x + 212 * s, rosterBottom() + 18 * s, T::TYPE_LABEL, T::AMBER, status, w - 212 * s);
+        const float sx = g.net.active() ? 404 * s : 212 * s;
+        p.text(x + sx, rosterBottom() + 18 * s, T::TYPE_LABEL, T::AMBER, status, w - sx);
         helpPanel(p, {x - 8 * s, rosterBottom() + 58 * s, w + 16 * s, bottom() - rosterBottom() - 58 * s}, id, false);
     }
 

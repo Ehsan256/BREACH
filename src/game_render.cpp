@@ -473,7 +473,7 @@ void Game::render() {
         g_hudScale = fixedUi?1.f:g_set.hudScale; // Sensor markers and menu hit targets share client coordinates.
         const bool modalPanel=upg.open||gadgetPickOpen||msUi.open||waveSupport.open||coopTactics.wheel;   // fixed columns, like menus
         g_hudTextScale = fixedUi||modalPanel?1.f:g_set.hudTextSize;
-        if(state==ST_DEAD&&deathLoadoutOpen)arsenalDraw();else drawHUD(vp);
+        if((state==ST_DEAD&&deathLoadoutOpen)||(pvpPost.loadouts&&armoryVisible()))arsenalDraw();else drawHUD(vp);
         if (!aerial && state != ST_MENU && !pauseMenuOpen() && !deathLoadoutOpen && !(gameMode == MODE_EXTRACTION && ex.result)) drawBossBar();
         drawMatchChange();
         drawFps();               // menu.cpp: FPS / ping line (stats zone), drawn with the rest of the HUD so it scales with it

@@ -36,6 +36,7 @@ struct Control {
     std::vector<std::string> options;   // DROPDOWN
     int index = 0;                   // DROPDOWN current option
     int maxLength = 24;              // TEXT_FIELD
+    bool secret = false;             // TEXT_FIELD: the on-screen keyboard masks the draft
     int region = -1;                 // scroll region (State::region) that clips this control
     std::string tooltip;
 };
@@ -134,6 +135,12 @@ Rect dialogRect(float W, float H);
 std::vector<Control> dialogControls(const Dialog& d, float W, float H);
 std::vector<Rect> dropdownRects(const Control& owner, int cursor, float screenH, int& first);   // visible option rows
 
+// ---- on-screen keyboard (controller text entry) ----------------------------------------------------------------
+// Characters type themselves; the other keys carry these values.
+enum { OSK_DELETE = 1, OSK_CLEAR, OSK_CANCEL, OSK_DONE };
+Rect keyboardRect(const Rect& field, float W, float H);              // kept clear of the field being edited
+std::vector<Control> keyboardControls(const Rect& field, float W, float H);   // value = the key
+
 // ---- per screen UI state ----------------------------------------------------------------------------------------
 struct State {
     int focusAction = 0, focusValue = 0, focusIndex = 0;
@@ -148,6 +155,8 @@ struct State {
     int dropCursor = 0;
     bool editing = false;
     std::string editText;
+    bool osk = false;                // the on-screen keyboard is up (the controller was used while editing)
+    int keyAt = 0;                   // its focused key
     bool pad = false, reduceMotion = false;
     float pmx = -1, pmy = -1;
     bool mouseActive = false;        // a resting cursor stops counting as hover once the keys / pad take over

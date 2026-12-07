@@ -1,7 +1,6 @@
 // UI toolkit behaviour (ui/ui_core.h).
 #include "ui/ui_core.h"
 #include "ui/ui_theme.h"
-#include <cstring>
 #include <windows.h>
 
 namespace uikit {
@@ -96,6 +95,7 @@ Event press(State& s, const Control& c, bool click) {
         }
         case TEXT_FIELD: {
             s.editing = true; s.editText = c.text;
+            s.osk = s.pad; s.keyAt = 10;   // starts on Q
             Event e; e.cue = CUE_CLICK; return e;
         }
         default: break;
@@ -156,8 +156,6 @@ Event dropdownUpdate(State& s, const Control& owner, const Input& in, bool mouse
     return e;
 }
 
-const char CHARSET[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -.:";
-
 Event textUpdate(State& s, const Control& owner, const Input& in) {
     Event e;
     auto commit = [&]() {
@@ -166,28 +164,54 @@ Event textUpdate(State& s, const Control& owner, const Input& in) {
         e.text = s.editText;
         return e;
     };
-    if (in.pressed[VK_ESCAPE]) { s.editing = false; e.cue = CUE_BACK; return e; }
-    if (in.pressed[VK_RETURN] || (in.mousePressed && !owner.rect.contains(in.mx, in.my))) return commit();
+    auto cancel = [&]() { s.editing = false; e.cue = CUE_BACK; return e; };
+    if (in.pad) s.osk = true;
+    if (s.osk && (in.padPressed & 0x0010)) return commit();   // START (it also arrives as Esc, so test it first)
+    if (in.pressed[VK_ESCAPE]) return cancel();
     std::string& t = s.editText;
     auto add = [&](char ch) {
         if ((int)t.size() < owner.maxLength) { t += ch; e.cue = CUE_CHANGE; }
         else e.cue = CUE_DENY;
     };
     auto erase = [&]() { if (!t.empty()) { t.pop_back(); e.cue = CUE_CHANGE; } };
-    if (in.pad) {   // no on-screen keyboard: up / down cycles the last letter, right adds one, left deletes
-        const int count = (int)sizeof(CHARSET) - 1, dir = in.pressed[VK_UP] ? 1 : in.pressed[VK_DOWN] ? -1 : 0;
-        if (dir) {
-            if (t.empty()) add('A');
-            else {
-                const char* at = std::strchr(CHARSET, t.back());
-                t.back() = CHARSET[((at ? (int)(at - CHARSET) : 0) + dir + count) % count];
-                e.cue = CUE_CHANGE;
-            }
+    if (s.osk) {
+        const auto keys = keyboardControls(owner.rect, in.screenW, in.screenH);
+        const int n = (int)keys.size();
+        s.keyAt = std::max(0, std::min(s.keyAt, n - 1));
+        auto type = [&](int key) {
+            if (key == OSK_DONE) return commit();
+            if (key == OSK_CANCEL) return cancel();
+            if (key == OSK_DELETE) erase();
+            else if (key == OSK_CLEAR) { t.clear(); e.cue = CUE_CHANGE; }
+            else add((char)key);
+            return e;
+        };
+        if (in.mousePressed) {
+            for (int i = 0; i < n; i++) if (keys[i].rect.contains(in.mx, in.my)) { s.keyAt = i; return type(keys[i].value); }
+            if (!keyboardRect(owner.rect, in.screenW, in.screenH).contains(in.mx, in.my) && !owner.rect.contains(in.mx, in.my)) return commit();
+            return e;
         }
-        if (in.pressed[VK_RIGHT]) add('A');
-        if (in.pressed[VK_LEFT]) erase();
-        return e;
-    }
+        // The pad's face buttons are read directly: what A / X send as keys differs between menus and the death screen.
+        if (in.pad) {
+            const int dx = in.pressed[VK_RIGHT] ? 1 : in.pressed[VK_LEFT] ? -1 : 0;
+            const int dy = dx ? 0 : in.pressed[VK_DOWN] ? 1 : in.pressed[VK_UP] ? -1 : 0;
+            if (dx || dy) {
+                int next = navigate(keys, s.keyAt, dx, dy);
+                if (next == s.keyAt) {   // wrap at the edges
+                    for (int i = 0; i < n; i++) {
+                        const Rect &a = keys[i].rect, &b = keys[next].rect;
+                        if (dx ? a.y == b.y && (a.x - b.x) * dx < 0 : (a.y - b.y) * dy < 0 && std::fabs(a.x - keys[s.keyAt].rect.x) < a.w) next = i;
+                    }
+                }
+                s.keyAt = next; e.cue = CUE_FOCUS;
+            }
+            if (in.padPressed & 0x4000) erase();
+            if (in.padPressed & 0x8000) add(' ');
+            if (in.padPressed & 0x1000) return type(keys[s.keyAt].value);
+            return e;
+        }
+    } else if (in.mousePressed && !owner.rect.contains(in.mx, in.my)) return commit();
+    if (in.pressed[VK_RETURN]) return commit();
     for (int k = 'A'; k <= 'Z'; k++) if (in.pressed[k]) add((char)k);
     for (int k = 0; k <= 9; k++) if (in.pressed['0' + k] || in.pressed[VK_NUMPAD0 + k]) add((char)('0' + k));
     if (in.pressed[VK_SPACE]) add(' ');
@@ -195,6 +219,7 @@ Event textUpdate(State& s, const Control& owner, const Input& in) {
     if (in.pressed[VK_OEM_PERIOD] || in.pressed[VK_DECIMAL]) add('.');
     if (in.pressed[VK_OEM_1]) add(':');
     if (in.pressed[VK_BACK]) erase();
+    if (in.pressed[VK_DELETE]) { t.clear(); e.cue = CUE_CHANGE; }
     return e;
 }
 
@@ -351,6 +376,36 @@ std::vector<Control> dialogControls(const Dialog& d, float W, float H) {
         c.action = 1; c.value = d.buttons[i].id; c.label = d.buttons[i].label;
         out.push_back(c);
     }
+    return out;
+}
+
+Rect keyboardRect(const Rect& field, float W, float H) {
+    const float s = uiScale(W, H), w = 10 * 72 * s + 2 * uitheme::GUTTER * s, h = 52 * s + 5 * 62 * s + uitheme::GUTTER * s;
+    // below a field in the top half, above one in the bottom half; beside it when it sits in the left column
+    const float x = field.right() < W * 0.45f ? W - w - uitheme::SPACE_XL * s : (W - w) * 0.5f;
+    const float y = field.y + field.h * 0.5f < H * 0.5f ? H - h - 68 * s : 72 * s;
+    return {x, y, w, h};
+}
+
+std::vector<Control> keyboardControls(const Rect& field, float W, float H) {
+    static const char* const ROWS[4] = {"1234567890", "QWERTYUIOP", "ASDFGHJKL-", "ZXCVBNM.:"};
+    const float s = uiScale(W, H), cell = 72 * s, line = 62 * s, gap = 6 * s;
+    const Rect box = keyboardRect(field, W, H);
+    const float x0 = box.x + uitheme::GUTTER * s, y0 = box.y + 52 * s;
+    std::vector<Control> out;
+    auto add = [&](int key, const std::string& label, float col, int row, float span) {
+        Control c;
+        c.rect = {x0 + col * cell, y0 + row * line, span * cell - gap, line - gap};
+        c.action = 1; c.value = key; c.label = label;
+        out.push_back(c);
+    };
+    for (int row = 0; row < 4; row++)
+        for (int col = 0; ROWS[row][col]; col++) add(ROWS[row][col], std::string(1, ROWS[row][col]), (float)col, row, 1);
+    add(OSK_DELETE, "DEL", 9, 3, 1);
+    add(' ', "SPACE", 0, 4, 4);
+    add(OSK_CLEAR, "CLEAR", 4, 4, 2);
+    add(OSK_CANCEL, "CANCEL", 6, 4, 2);
+    add(OSK_DONE, "DONE", 8, 4, 2);
     return out;
 }
 
