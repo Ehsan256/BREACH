@@ -18,6 +18,18 @@ bool Game::infectionFrameRay(const Vec3& from,const Vec3& to,int pane) const {
     return rayBallistic(from,dir,distance,hit,normal);
 }
 
+bool Game::infectionFrameClear(const InfectionGrapple& route,const Vec3& eye,const Vec3& lock) const {
+    const float distance=length(lock-eye);
+    if(distance<.6f||distance>INFECTION_FRAME_RANGE||!infectionGrappleWindowClear(route))return false;
+    const int pane=infectionGrappleWindowPane(route);
+    if(infectionFrameRay(eye,lock,pane)||infectionFrameRay(eye,route.entry+Vec3(0,.65f,0),pane))return false;
+    Vec3 bounded=route.landing;clampToWorld(bounded);
+    if(length2(bounded-route.landing)>.001f||trav.deepAt(bounded.x,bounded.z,bounded.y)||
+       circleBlocked(bounded.x,bounded.z,bounded.y,.36f,1.25f,0))return false;
+    for(const auto& kill:trav.kills)if(kill.box.contains(bounded+Vec3(0,.05f,0)))return false;
+    return true;
+}
+
 bool Game::infectionFrameRoute(const Vec3& eye,const Vec3& dir,InfectionGrapple& route) const {
     float best=1.e9f;bool found=false;
     auto accept=[&](InfectionGrapple candidate){
@@ -30,13 +42,7 @@ bool Game::infectionFrameRoute(const Vec3& eye,const Vec3& dir,InfectionGrapple&
         const float along=dot(lock-eye,dir),off=length((lock-eye)-dir*along);
         if(along<.6f||along>INFECTION_FRAME_RANGE||length(lock-eye)>INFECTION_FRAME_RANGE||off>1.25f)return;
         const float score=along+off*3.f;
-        if(score>=best||!infectionGrappleWindowClear(candidate))return;
-        const int pane=infectionGrappleWindowPane(candidate);
-        if(infectionFrameRay(eye,lock,pane)||infectionFrameRay(eye,candidate.entry+Vec3(0,.65f,0),pane))return;
-        Vec3 bounded=candidate.landing;clampToWorld(bounded);
-        if(length2(bounded-candidate.landing)>.001f||trav.deepAt(bounded.x,bounded.z,bounded.y)||
-           circleBlocked(bounded.x,bounded.z,bounded.y,.36f,1.25f,0))return;
-        for(const auto& kill:trav.kills)if(kill.box.contains(bounded+Vec3(0,.05f,0)))return;
+        if(score>=best||!infectionFrameClear(candidate,eye,lock))return;
         best=score;route=candidate;found=true;
     };
     InfectionGrapple existing;
@@ -102,41 +108,6 @@ bool Game::infectionFrameRoute(const Vec3& eye,const Vec3& dir,InfectionGrapple&
         }
     }
     return found;
-}
-
-void Game::infectionFrameTap(){
-    auto& f=infectionFrameControl;const auto* p=pvpm.find(pvpLocalId());
-    if(!p||!p->alive||p->team!=INFECTION_INFECTED||p->infection.kind!=INFECTION_KNIGHTMARE)return;
-    if(f.tapUntil>gameTime&&f.epoch==pvpm.epoch&&f.life==p->life){
-        f.tapUntil=0;
-        InfectionGrapple confirmed;const Vec3 eye=player.pos+Vec3(0,1.5f,0),dir(-std::sin(player.yaw)*std::cos(player.pitch),std::sin(player.pitch),-std::cos(player.yaw)*std::cos(player.pitch));
-        if(pvpm.t<p->infection.grapple.ready||!infectionFrameRoute(eye,dir,confirmed)){f.feedbackUntil=gameTime+1.f;return;}
-        const int yaw=int(std::lround(std::remainder(player.yaw,2*PI)*1000)),pitch=int(std::lround(player.pitch*1000));
-        if(net.isHost()){
-            if(!infectionGrappleAction(p->id,pvpm.epoch,p->life,yaw,pitch,false,true))f.feedbackUntil=gameTime+1.f;
-        }else{
-            netPushLocal();net.sendModeInput("MI IF "+std::to_string(pvpm.epoch)+" "+std::to_string(p->life)+" Z "+std::to_string(yaw)+" "+std::to_string(pitch)+" "+std::to_string(p->infection.grapple.serial));
-        }
-        infectionGrapplePredict=gameTime+.3f;f.scanAt=-10;return;
-    }
-    const Vec3 eye=player.pos+Vec3(0,1.5f,0),dir(-std::sin(player.yaw)*std::cos(player.pitch),std::sin(player.pitch),-std::cos(player.yaw)*std::cos(player.pitch));
-    if(pvpm.t>=p->infection.grapple.ready&&infectionFrameRoute(eye,dir,f.route)){
-        f.epoch=pvpm.epoch;f.life=p->life;f.locked=true;f.eye=eye;f.aim=dir;f.tapUntil=gameTime+INFECTION_FRAME_TAP;
-        audio.play(SND_UI_CLICK,.25f,0,1.3f);
-    }else infectionGrappleInput();
-}
-
-void Game::infectionFrameUpdate(){
-    auto& f=infectionFrameControl;const auto* p=pvpm.find(pvpLocalId());
-    if(!p||!p->alive||p->team!=INFECTION_INFECTED||p->infection.kind!=INFECTION_KNIGHTMARE||pvpm.over||
-       state!=ST_PLAY||msUi.open||wpnMenuOpen||showScores||actPressed(ACT_JUMP)||pvpm.infection.phase!=INFECTION_ACTIVE){f={};return;}
-    if(f.epoch!=pvpm.epoch||f.life!=p->life){f={};f.epoch=pvpm.epoch;f.life=p->life;}
-    if(f.tapUntil>0&&gameTime>=f.tapUntil){f.tapUntil=0;infectionGrappleInput();}
-    if(infectionGrappleActive(p->id)){f.locked=false;return;}
-    if(gameTime<f.scanAt)return;
-    f.scanAt=gameTime+.12f;f.eye=player.pos+Vec3(0,1.5f,0);
-    f.aim={-std::sin(player.yaw)*std::cos(player.pitch),std::sin(player.pitch),-std::cos(player.yaw)*std::cos(player.pitch)};
-    f.locked=infectionFrameRoute(f.eye,f.aim,f.route);
 }
 
 void Game::infectionFrameHud(){

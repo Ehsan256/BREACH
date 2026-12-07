@@ -139,7 +139,7 @@ void infectionNativeProbe(Game& g,float){
             if(g.frameNo==g.shotFrame-1)logLine("[infection-render] window pane=%d tucked=%d at=%.2f %.2f %.2f",g.infectionGrappleWindowPane(route),g.infectionGrappleTucked(8),actor.pos.x,actor.pos.y,actor.pos.z);
         }
     }
-    if(view=="frame-ready"||view=="frame-armed") {
+    if(view=="frame-ready"||view=="frame-armed"||view=="frame-queued"||view=="frame-ambush") {
         g.infectionPreference=INFECTION_KNIGHTMARE;auto* local=g.pvpm.find(g.pvpLocalId());
         local->team=INFECTION_INFECTED;local->infection.kind=local->infection.selected=INFECTION_KNIGHTMARE;local->protectUntil=0;
         local->infection.grapple={};g.net.applyPvpTeam(local->id,local->team);
@@ -149,6 +149,15 @@ void infectionNativeProbe(Game& g,float){
         for(auto& actor:g.pvpm.pl)if(actor.id>1){actor.pos={0,0,15};auto* peer=g.net.findById(actor.id);peer->x=peer->rx=0;peer->y=peer->ry=0;peer->z=peer->rz=15;}
         auto& flow=g.infectionFrameControl;flow.epoch=g.pvpm.epoch;flow.life=local->life;flow.eye=g.player.pos+Vec3(0,1.5f,0);flow.aim=normalize(aim);
         flow.locked=g.infectionFrameRoute(flow.eye,flow.aim,flow.route);flow.scanAt=g.gameTime+1;flow.tapUntil=view=="frame-armed"?g.gameTime+.2f:0;
+        flow.lockPoint=(flow.route.entry+flow.route.exit)*.5f+Vec3(0,.65f,0);flow.lockAim=flow.aim;flow.lockUntil=g.gameTime+INFECTION_FRAME_GRACE;
+        if(view=="frame-queued"){
+            flow.queuedUntil=g.gameTime+.15f;flow.queuedFrame=true;flow.queuedSerial=0;
+            local->infection.grapple.ready=g.pvpm.t+.15f;
+        }
+        if(view=="frame-ambush"){
+            auto& rope=local->infection.grapple;rope=flow.route;rope.serial=1;rope.life=local->life;rope.at=g.pvpm.t-.5f;
+            rope.ready=rope.at+INFECTION_GRAPPLE_RECHARGE;rope.travel=2;local->infection.ambushUntil=g.pvpm.t+2.4f;
+        }
         if(g.frameNo==g.shotFrame-1)logLine("[infection-render] frame marker=%d armed=%d",flow.locked,flow.tapUntil>g.gameTime);
     }
     if(view=="teleport") {
