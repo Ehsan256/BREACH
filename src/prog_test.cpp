@@ -358,63 +358,26 @@ int runProgTests() {
         for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)migratedOk&=migrated.inventory.weapons[w];
         chk(migratedOk,"version 3 migration grants new rifles while preserving legacy ownership and XP");
         Profile roundtrip;chk(parse(serialize(migrated),roundtrip)&&serialize(roundtrip)==serialize(migrated),"migrated arsenal profile round-trips without further changes");
-        if(WEAPON_COUNT>37) {
-            auto versionTwelve=previousSchema;versionTwelve.replace(0,versionTwelve.find('\n')+1,"BREACHPROF 12\n");
-            auto atTwelve=versionTwelve.find("roster ");versionTwelve.replace(atTwelve,versionTwelve.find('\n',atTwelve)-atTwelve,"roster 72");
-            Profile batchTen;bool keptTwelve=parse(seal(versionTwelve),batchTen)&&batchTen.wxp[W_M4]==1234;
-            for(int w=0;w<72;w++)keptTwelve&=batchTen.inventory.weapons[w]==original.inventory.weapons[w];
-            for(int w=72;w<WEAPON_COUNT;w++)keptTwelve&=batchTen.inventory.weapons[w];
-            chk(keptTwelve,"version 12 migration preserves prior ownership and grants the final five additions");
-            auto versionEleven=previousSchema;versionEleven.replace(0,versionEleven.find('\n')+1,"BREACHPROF 11\n");
-            auto atEleven=versionEleven.find("roster ");versionEleven.replace(atEleven,versionEleven.find('\n',atEleven)-atEleven,"roster 67");
-            Profile batchNine;bool keptEleven=parse(seal(versionEleven),batchNine)&&batchNine.wxp[W_M4]==1234;
-            for(int w=0;w<67;w++)keptEleven&=batchNine.inventory.weapons[w]==original.inventory.weapons[w];
-            for(int w=67;w<WEAPON_COUNT;w++)keptEleven&=batchNine.inventory.weapons[w];
-            chk(keptEleven,"version 11 migration preserves prior ownership and grants subsequent additions");
-            auto versionTen=previousSchema;versionTen.replace(0,versionTen.find('\n')+1,"BREACHPROF 10\n");
-            auto atTen=versionTen.find("roster ");versionTen.replace(atTen,versionTen.find('\n',atTen)-atTen,"roster 62");
-            Profile batchEight;bool keptTen=parse(seal(versionTen),batchEight)&&batchEight.wxp[W_M4]==1234;
-            for(int w=0;w<62;w++)keptTen&=batchEight.inventory.weapons[w]==original.inventory.weapons[w];
-            for(int w=62;w<WEAPON_COUNT;w++)keptTen&=batchEight.inventory.weapons[w];
-            chk(keptTen,"version 10 migration crosses ownership word boundaries and grants subsequent additions");
-            auto versionNine=previousSchema;versionNine.replace(0,versionNine.find('\n')+1,"BREACHPROF 9\n");
-            auto atNine=versionNine.find("roster ");versionNine.replace(atNine,versionNine.find('\n',atNine)-atNine,"roster 57");
-            Profile batchSeven;bool keptNine=parse(seal(versionNine),batchSeven)&&batchSeven.wxp[W_M4]==1234;
-            for(int w=0;w<57;w++)keptNine&=batchSeven.inventory.weapons[w]==original.inventory.weapons[w];
-            for(int w=57;w<WEAPON_COUNT;w++)keptNine&=batchSeven.inventory.weapons[w];
-            chk(keptNine,"version 9 migration preserves prior ownership and grants subsequent additions");
-            auto versionEight=previousSchema;versionEight.replace(0,versionEight.find('\n')+1,"BREACHPROF 8\n");
-            auto atEight=versionEight.find("roster ");versionEight.replace(atEight,versionEight.find('\n',atEight)-atEight,"roster 52");
-            Profile batchSix;bool kept=parse(seal(versionEight),batchSix)&&batchSix.wxp[W_M4]==1234;
-            for(int w=0;w<52;w++)kept&=batchSix.inventory.weapons[w]==original.inventory.weapons[w];
-            for(int w=52;w<WEAPON_COUNT;w++)kept&=batchSix.inventory.weapons[w];
-            chk(kept,"version 8 migration preserves prior ownership and grants the later precision rifles");
-            auto versionSeven=previousSchema;versionSeven.replace(0,versionSeven.find('\n')+1,"BREACHPROF 7\n");
-            auto atSeven=versionSeven.find("roster ");versionSeven.replace(atSeven,versionSeven.find('\n',atSeven)-atSeven,"roster 47");
-            Profile batchFive;bool retained=parse(seal(versionSeven),batchFive)&&batchFive.wxp[W_M4]==1234;
-            for(int w=0;w<47;w++)retained&=batchFive.inventory.weapons[w]==original.inventory.weapons[w];
-            for(int w=47;w<WEAPON_COUNT;w++)retained&=batchFive.inventory.weapons[w];
-            chk(retained,"version 7 migration preserves prior ownership and grants subsequent additions");
-            auto previous=previousSchema;previous.replace(0,previous.find('\n')+1,"BREACHPROF 6\n");
-            auto previousRoster=previous.find("roster ");previous.replace(previousRoster,previous.find('\n',previousRoster)-previousRoster,"roster 42");
-            Profile batchFour;bool preserved=parse(seal(previous),batchFour)&&batchFour.wxp[W_M4]==1234;
-            for(int w=0;w<42;w++)preserved&=batchFour.inventory.weapons[w]==original.inventory.weapons[w];
-            for(int w=42;w<WEAPON_COUNT;w++)preserved&=batchFour.inventory.weapons[w];
-            chk(preserved,"version 6 migration preserves prior ownership and grants subsequent additions");
-            auto older=previousSchema;older.replace(0,older.find('\n')+1,"BREACHPROF 5\n");
-            auto at=older.find("roster ");older.replace(at,older.find('\n',at)-at,"roster 37");
-            Profile restored;bool ok=parse(seal(older),restored)&&restored.wxp[W_M4]==1234;
-            for(int w=0;w<37;w++)ok&=restored.inventory.weapons[w]==original.inventory.weapons[w];
-            for(int w=37;w<WEAPON_COUNT;w++)ok&=restored.inventory.weapons[w];
-            chk(ok,"version 5 migration preserves rifle ownership and grants subsequent additions");
+        // Every arsenal batch's format: its roster size then, and what that is in today's ids.
+        {
+            const int batch[][3]={{5,37,34},{6,42,39},{7,47,44},{8,52,49},{9,57,54},{10,62,59},{11,67,60},{12,72,62}};
+            for(const auto& v:batch){
+                auto older=previousSchema;older.replace(0,older.find('\n')+1,"BREACHPROF "+std::to_string(v[0])+"\n");
+                auto at=older.find("roster ");older.replace(at,older.find('\n',at)-at,"roster "+std::to_string(v[1]));
+                Profile restored;bool ok=parse(seal(older),restored)&&restored.wxp[W_M4]==1234;
+                for(int w=0;w<v[2];w++)ok&=restored.inventory.weapons[w]==original.inventory.weapons[w];
+                for(int w=v[2];w<WEAPON_COUNT;w++)ok&=restored.inventory.weapons[w];
+                snprintf(d,sizeof d,"version %d",v[0]);
+                chk(ok,"batch format migration preserves prior ownership and grants subsequent additions",d);
+            }
         }
         if(WEAPON_COUNT>32) {
             auto older=previousSchema;older.replace(0,older.find('\n')+1,"BREACHPROF 4\n");
             auto at=older.find("roster ");older.replace(at,older.find('\n',at)-at,"roster 32");
             at=older.find("owned_extra ");older.erase(at,older.find('\n',at)-at+1);
             Profile restored;bool ok=parse(seal(older),restored)&&restored.wxp[W_M4]==1234;
-            for(int w=0;w<32;w++)ok&=restored.inventory.weapons[w]==original.inventory.weapons[w];
-            for(int w=32;w<WEAPON_COUNT;w++)ok&=restored.inventory.weapons[w];
+            for(int w=0;w<29;w++)ok&=restored.inventory.weapons[w]==original.inventory.weapons[w];
+            for(int w=29;w<WEAPON_COUNT;w++)ok&=restored.inventory.weapons[w];
             chk(ok,"version 4 migration preserves the first rifle batch's explicit ownership and grants only newer IDs");
             auto wrongRoster=older;at=wrongRoster.find("roster 32");wrongRoster.replace(at,9,"roster "+std::to_string(WEAPON_COUNT));
             Profile rejected;chk(!parse(seal(wrongRoster),rejected),"an older profile schema cannot claim a roster that needs missing high ownership words");
@@ -425,6 +388,81 @@ int runProgTests() {
                 chk(highOk,"high ownership words and live weapon XP survive a current-profile save/load without aliasing");
             }
         }
+    }
+    // ---- profiles written before weapons were deleted: every record follows its gun to the new id
+    {
+        auto seal=[](std::string body){
+            unsigned hash=2166136261u;for(unsigned char c:body){hash^=c;hash*=16777619u;}
+            char suffix[32];snprintf(suffix,sizeof(suffix),"crc %08x\n",hash);return body+suffix;
+        };
+        // Format 17, 97 weapons. Old ids: 1 G22, 2 M134, 9 DEAGLE, 13 SANDSTORM, 20 RPG, 27 AR-01, 65 HG-03, 71 RV-03, 96 FUSEBOX.
+        std::string body="BREACHPROF 17\nroster 97\nxp 50000\nstats 900 100 50 20 5 30 12 9999\ncosm -1 0 0 -1\ngk 0 1 2\n"
+            "wk 0 1 2 3 4 5 6 9 71 20\nchal 20790 2970\ndprog 0 0 0 0 0 0\nwprog 0 0 0 0 0 0\n"
+            "w 1 500 0\nw 2 2000 3\nw 9 900 2\nw 13 800 1\nw 20 700 0\nw 27 600 0\nw 65 400 0\nw 71 1100 4\nw 96 300 0\n";
+        for(int n=0;n<5;n++)body+="cn "+std::to_string(n)+" CLASS\ncl "+std::to_string(n)+" 0 9 0 0 -1 0 0 -1 0 0 0 0\n";
+        // Not owned: SPAS (old 5) and RV-04 (old 72); neither is in a loadout, which only holds owned guns.
+        body+="armory 3 1\nowned 4294967263\nowned_extra 4294967295 4294967039 1\noa 1 2\noa 9 2\noa 71 2\nos 1 1\nos 13 1\n";
+        const char* guns[3][2]={{"2","1"},{"27","71"},{"13","65"}};
+        for(int n=0;n<3;n++){
+            const std::string i=std::to_string(n);
+            body+="ln "+i+" KIT "+i+"\nll "+i+" 0 0 0\nlg "+i+" 0 1 2\n";
+            for(int g=0;g<2;g++)body+="lc "+i+" "+std::to_string(g)+" "+guns[n][g]+(n==1&&g==0?" 2":" 0")+" 0 0 0 0 0 0 0 -1 0 0 0 0\n";
+        }
+        const std::string old17=seal(body);
+        const std::string path=tmpPath("breach_progtest_roster17.dat");
+        rmAll(path);DeleteFileA((path+".pre-loadout.bak").c_str());
+        writeFile(path,old17);
+        Profile p;const int status=loadFrom(path,p);
+        snprintf(d,sizeof d,"status %d",status);
+        chk(status==PL_OK&&!p.storageReadOnly&&p.xp==50000&&p.kills==900&&p.playSec==9999,"a 97-weapon profile loads with its career",d);
+        long total=0;for(long x:p.wxp)total+=x;
+        chk(p.wxp[W_M134]==2000&&p.wxp[W_DEAGLE]==900&&p.wxp[W_SANDSTORM]==800&&p.wxp[W_RPG]==700&&p.wxp[W_ARSENAL_AR_01]==600&&
+            p.wxp[W_ARSENAL_RV_03]==1100&&p.wxp[W_EXP_FUSEBOX]==300&&total==6400,"weapon XP follows each gun; only deleted guns lose theirs");
+        chk(p.camo[W_M134]==3&&p.camo[W_DEAGLE]==2&&p.camo[W_SANDSTORM]==1&&p.camo[W_ARSENAL_RV_03]==4&&p.camo[W_M4]==0,"equipped camos follow each gun");
+        chk(!p.inventory.weapons[W_SPAS]&&!p.inventory.weapons[W_ARSENAL_RV_04]&&p.inventory.weapons[W_KATANA]&&p.inventory.weapons[W_M320]&&p.inventory.weapons[W_ARSENAL_RV_03]&&p.inventory.weapons[W_EXP_FUSEBOX],
+            "ownership follows each gun");
+        chk(p.inventory.attachments.count({W_DEAGLE,armory::RED_DOT})&&p.inventory.attachments.count({W_ARSENAL_RV_03,armory::RED_DOT})&&
+            !p.inventory.attachments.count({W_M134,armory::RED_DOT})&&p.inventory.skins.count({W_SANDSTORM,1}),"owned attachments and camos follow each gun");
+        const auto& kits=p.inventory.loadouts;
+        chk(p.inventory.active==1&&kits.size()==3&&kits[0].build[0].weapon==W_M134&&kits[0].build[1].weapon==W_DEAGLE&&
+            kits[1].build[0].weapon==W_ARSENAL_AR_01&&kits[1].build[0].attachments[armory::OPTIC]==armory::RED_DOT&&kits[1].build[1].weapon==W_ARSENAL_RV_03&&
+            kits[2].build[0].weapon==W_SANDSTORM&&kits[2].build[1].weapon==W_DEAGLE,"loadouts keep their guns; a deleted pistol becomes the DEAGLE");
+        const std::array<int,10> keys{{W_M4,W_MP7,W_M134,W_M24,W_KATANA,W_SPAS,W_M320,W_DEAGLE,W_ARSENAL_RV_03,W_RPG}};
+        chk(p.weaponKeys==keys,"number keys follow their guns and the deleted G22's key is refilled");
+        Profile again;
+        chk(saveTo(p,path)&&loadFrom(path,again)==PL_OK&&serialize(again)==serialize(p)&&again.deletedWeaponIds.empty(),"the migrated profile is saved in current ids and never converted twice");
+        FILE* f=fopen((path+".pre-loadout.bak").c_str(),"rb");std::string kept(old17.size()+1,0);
+        if(f){kept.resize(fread(&kept[0],1,kept.size(),f));fclose(f);}
+        chk(f&&kept==old17,"the original file is kept beside it");
+        rmAll(path);DeleteFileA((path+".pre-loadout.bak").c_str());
+
+        // The two shorter renumberings of format 16, and format 16 already on today's ids.
+        const struct { int roster,deagle,rpg,rv3; } sixteen[]={{90,9,20,64},{88,9,18,62},{87,8,17,61}};
+        for(const auto& v:sixteen){
+            std::string s=body;
+            auto swap=[&](const std::string& from,const std::string& to){const auto at=s.find(from);if(at!=std::string::npos)s.replace(at,from.size(),to);};
+            swap("BREACHPROF 17\nroster 97","BREACHPROF 16\nroster "+std::to_string(v.roster));
+            const auto first=s.find("\nw ")+1,last=s.find("cn 0");
+            s.replace(first,last-first,"w "+std::to_string(v.deagle)+" 900 0\nw "+std::to_string(v.rpg)+" 700 0\nw "+std::to_string(v.rv3)+" 1100 0\n");
+            swap("owned_extra 4294967295 4294967167 1","owned_extra 4294967295 8388607 0");
+            swap("wk 0 1 2 3 4 5 6 9 71 20","wk 0 1 2 3 4 5 6 7 8 9");
+            for(const char* line:{"oa 71 2\n","os 13 1\n"})swap(line,"");
+            const auto lc=s.find("lc 0 0 ");s.resize(lc);
+            for(int n=0;n<3;n++){const std::string i=std::to_string(n);
+                if(n)s+="ln "+i+" KIT "+i+"\nll "+i+" 0 0 0\nlg "+i+" 0 1 2\n";
+                s+="lc "+i+" 0 0 0 0 0 0 0 0 0 0 -1 0 0 0 0\nlc "+i+" 1 "+std::to_string(v.deagle)+" 0 0 0 0 0 0 0 0 -1 0 0 0 0\n";}
+            Profile q;const bool ok=parse(seal(s),q);
+            snprintf(d,sizeof d,"roster %d parsed %d",v.roster,ok);
+            chk(ok&&q.wxp[W_DEAGLE]==900&&q.wxp[W_RPG]==700&&q.wxp[W_ARSENAL_RV_03]==1100&&q.inventory.loadouts[0].build[1].weapon==W_DEAGLE,
+                "format 16 ids are read through the roster that wrote them",d);
+        }
+        // Format 1: classes only, no ownership records.
+        std::string v1="BREACHPROF 1\nxp 1000\nstats 1 0 0 0 0 0 0 0\ncosm -1 0 0 0\nchal 1 1\ndprog 0 0 0 0 0 0\nwprog 0 0 0 0 0 0\nw 2 2000 0\nw 9 900 0\n";
+        for(int n=0;n<5;n++)v1+="cn "+std::to_string(n)+" CLASS\ncl "+std::to_string(n)+(n?" 8 9":" 2 1")+" 0 0 -1 0 0 -1 0 0 0 1\n";
+        Profile one;const bool ok=parse(seal(v1),one);
+        chk(ok&&one.wxp[W_M134]==2000&&one.wxp[W_DEAGLE]==900&&one.inventory.loadouts[0].build[0].weapon==W_M134&&one.inventory.loadouts[0].build[1].weapon==W_DEAGLE&&
+            one.inventory.loadouts[1].build[0].weapon==W_AK&&one.inventory.loadouts[1].build[1].weapon==W_DEAGLE,"format 1 classes are read with the old ids");
+        chk(currentWeaponId({1},1)==-1&&currentWeaponId({1},9)==W_DEAGLE&&currentWeaponId({},W_DEAGLE)==W_DEAGLE,"start weapon setting converts with the same rule");
     }
     // ---- post-match report (weapon XP bars, unlocks)
     {

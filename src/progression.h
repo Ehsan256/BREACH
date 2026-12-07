@@ -19,8 +19,6 @@ namespace prog {
 // Earlier production batches must reject future roster saves read-only.
 static const int VERSION = 5+(ARSENAL_WEAPON_COUNT+4)/5;
 static const int LOADOUT_VERSION = 18;     // first format with Loadout v2 and without the legacy class records
-// Written before arsenal pistols were deleted: its weapon ids no longer match this roster.
-static const int RENUMBERED_VERSION = 17;
 static const int MAX_LEVEL = 55;
 static const int WPN_MAX = WEAPON_STORAGE_CAP;
 static const int CAMO_COUNT = 12, CHARM_COUNT = 8, EMBLEM_COUNT = 8, TITLE_COUNT = 10;
@@ -55,6 +53,7 @@ struct Profile {
     long playSec = 0;
     long wxp[WPN_MAX] = {};
     int startClass = -1;                                    // not saved: slot migration made for the old start-weapon choice
+    std::vector<int> deletedWeaponIds;                      // not saved: set when the loaded file used older weapon ids
     std::array<int, 3> arsenalGadgets{{0, 1, 2}};             // Not saved: gadget kit while no class is selected, or a preset one.
     std::array<int, 10> weaponKeys{{W_M4,W_M134,W_M24,W_KATANA,W_SPAS,W_M320,W_MP7,W_AK,W_DEAGLE,W_RPG}}; // Slots 1..9,0; RPG has a normal number key.
     int camo[WPN_MAX] = {};                                 // selected camo per weapon (0 = none)
@@ -90,6 +89,8 @@ AwardResult award(Profile& p, int ev, int weapon, int wave, int day);
 void noteDeath(Profile& p);
 
 // ---- save / load ----
+// A weapon id from a file whose roster still had the `deleted` ids, in today's numbering; -1 = that gun is gone.
+int currentWeaponId(const std::vector<int>& deleted, int saved);
 enum LoadStatus { PL_OK = 0, PL_MISSING, PL_CORRUPT_DEFAULTS, PL_RECOVERED_BAK, PL_UNSUPPORTED_VERSION };
 std::string serialize(const Profile& p);
 bool parse(const std::string& text, Profile& out);           // false = malformed / unsupported version (out untouched)

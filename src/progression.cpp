@@ -287,6 +287,26 @@ std::vector<std::string> matchUnlocks(const MatchRecord& m, const Profile& now) 
 }
 
 // ------------------------------------------------------------------ save / load
+// Deleting a weapon moved every higher id down, so a file's ids are read through the roster that wrote it,
+// identified by its format version and "roster" size. These are the ids (in the writer's numbering) that are gone:
+//   versions up to 15 and 17     G22, M1911A1, P38, HG-01..06, RV-02
+//   version 16 with 90 weapons   G22, M1911A1, P38
+//   version 16 with 88 weapons   G22
+// Version 16 with 87 weapons and later versions use the current ids. Deleting another gun needs a new row here.
+static std::vector<int> deletedIds(int ver, int roster) {
+    static const int gone[] = {1, 16, 19, 63, 64, 65, 66, 67, 68, 70};
+    int n = 0;
+    if (ver <= 15 || ver == 17) n = 10;
+    else if (ver == 16) n = roster == 90 ? 3 : roster == 88 ? 1 : 0;
+    return std::vector<int>(gone, gone + n);
+}
+static int deletedBelow(const std::vector<int>& gone, int id) {
+    return (int)std::count_if(gone.begin(), gone.end(), [id](int g) { return g < id; });
+}
+int currentWeaponId(const std::vector<int>& gone, int saved) {
+    if (saved < 0 || std::find(gone.begin(), gone.end(), saved) != gone.end()) return -1;
+    return saved - deletedBelow(gone, saved);
+}
 static unsigned fnv(const char* s, size_t n) {
     unsigned h = 2166136261u;
     for (size_t i = 0; i < n; i++) { h ^= (unsigned char)s[i]; h *= 16777619u; }
@@ -347,7 +367,6 @@ bool parse(const std::string& text, Profile& out) {
     std::string key, extra;
     int ver;
     if (!(header >> key >> ver) || key != "BREACHPROF" || ver < 1 || ver > VERSION || (header >> extra)) return false;
-    if (ver == RENUMBERED_VERSION) return false;
     Profile p;
     std::array<armory::LegacyClass, armory::LEGACY_CLASS_COUNT> legacy;
     std::array<int, 3> legacyKit{{0, 1, 2}};
@@ -358,7 +377,22 @@ bool parse(const std::string& text, Profile& out) {
     int fields = 0, names = 0, classes = 0;
     WeaponBits wxSeen;
     bool hasArmory = false, hasOwned = false, hasOwnedExtra=false, hasGadgets = false, hasWeaponKeys = false;
-    bool hasRoster=false;int savedRoster=PRE_ARSENAL_WEAPON_COUNT;
+    // The ids depend on the roster size, so it is read before any record that holds one.
+    int savedRoster = 0;
+    const size_t rosterAt = text.find("\nroster ");
+    if (ver >= 4 && rosterAt != std::string::npos) savedRoster = atoi(text.c_str() + rosterAt + 8);
+    const std::vector<int> gone = deletedIds(ver, savedRoster);
+    const int savedCount = WEAPON_COUNT + (int)gone.size();
+    const int savedPreArsenal = PRE_ARSENAL_WEAPON_COUNT + deletedBelow(gone, 27);   // 27 = first arsenal id before the deletions
+    if (ver < 4) savedRoster = savedPreArsenal;
+    // A deleted gun was always a handgun: whoever carried one now carries the DEAGLE.
+    auto heldWeapon = [&](int& w) {
+        if (w < 0 || w >= savedCount) return;          // out of range: sanitize replaces it
+        const int now = currentWeaponId(gone, w);
+        w = now < 0 ? W_DEAGLE : now;
+    };
+    bool hasRoster=false;
+    std::array<bool, armory::WEAPON_CAP> savedOwned{};
     std::array<int, 12> loadFields{};
     size_t pos = first + 1;
     while (pos < cp) {
@@ -370,7 +404,8 @@ bool parse(const std::string& text, Profile& out) {
         if (!(in >> key)) return false;
         auto once = [&](int bit) { if (fields & bit) return false; fields |= bit; return true; };
         if(ver>=4&&key=="roster") {
-            if(hasRoster||!(in>>savedRoster)||savedRoster<PRE_ARSENAL_WEAPON_COUNT||savedRoster>WEAPON_COUNT)return false;hasRoster=true;
+            int n;
+            if(hasRoster||!(in>>n)||n!=savedRoster||n<savedPreArsenal||n>savedCount)return false;hasRoster=true;
         }
         else if (key == "xp") { if (!once(1) || !(in >> p.xp)) return false; }
         else if (key == "stats") { if (!once(2) || !(in >> p.kills >> p.headshots >> p.deaths >> p.waves >> p.objectives >> p.matches >> p.wins >> p.playSec)) return false; }
@@ -381,7 +416,10 @@ bool parse(const std::string& text, Profile& out) {
         }
         else if (ver >= 3 && key == "wk") {
             if(hasWeaponKeys)return false;
-            for(int& w:p.weaponKeys)if(!(in>>w))return false;
+            for(int& w:p.weaponKeys) {
+                if(!(in>>w))return false;
+                if(w>=0&&w<savedCount)w=currentWeaponId(gone,w);      // a deleted gun's key is refilled by sanitize
+            }
             hasWeaponKeys=true;
         }
         else if (key == "chal") { if (!once(8) || !(in >> p.dayStamp >> p.weekStamp)) return false; }
@@ -394,9 +432,12 @@ bool parse(const std::string& text, Profile& out) {
             for (int n = 0; n < 3; n++) { if (a[n] != 0 && a[n] != 1) return false; done[n] = a[n] != 0; }
         } else if (key == "w") {
             int n;
-            if (!(in >> n) || n < 0 || n >= WEAPON_COUNT || wxSeen.test(n)) return false;
+            if (!(in >> n) || n < 0 || n >= savedCount || wxSeen.test(n)) return false;
             wxSeen.set(n);
-            if (!(in >> p.wxp[n] >> p.camo[n])) return false;
+            long xp; int camo;
+            if (!(in >> xp >> camo)) return false;
+            const int now = currentWeaponId(gone, n);
+            if (now >= 0) { p.wxp[now] = xp; p.camo[now] = camo; }
         } else if (!v2 && (key == "cn" || key == "cl")) {
             int n;
             if (!(in >> n) || n < 0 || n >= armory::LEGACY_CLASS_COUNT) return false;
@@ -412,6 +453,7 @@ bool parse(const std::string& text, Profile& out) {
                 int s0, g0, s1, g1, used;
                 if (!(in >> c.primary >> c.secondary >> c.melee >> c.grenade >> c.optic[0] >> s0 >> g0 >> c.optic[1] >> s1 >> g1 >> c.perk >> used)) return false;
                 for (int b : {s0, g0, s1, g1, used}) if (b != 0 && b != 1) return false;
+                heldWeapon(c.primary); heldWeapon(c.secondary);
                 c.supp[0] = s0 != 0; c.grip[0] = g0 != 0; c.supp[1] = s1 != 0; c.grip[1] = g1 != 0; c.used = used != 0;
             }
         } else if (ver >= 2 && key == "armory") {
@@ -421,23 +463,24 @@ bool parse(const std::string& text, Profile& out) {
             p.inventory.active = active;
             p.inventory.loadouts.assign(count, armory::Loadout());
             legacyHeld.assign(count, 0);
-            p.inventory.weapons.fill(false);
         } else if (ver >= 2 && hasArmory && key == "owned") {
             unsigned long long mask;
             if (hasOwned || !(in >> mask) || mask > 0xffffffffULL) return false;
             hasOwned = true;
-            for (int w = 0; w < 32; w++) p.inventory.weapons[w] = (mask & (1ULL << w)) != 0;
+            for (int w = 0; w < 32; w++) savedOwned[w] = (mask & (1ULL << w)) != 0;
         } else if(ver>=5&&hasArmory&&key=="owned_extra") {
             unsigned long long middle,high,top=0;
             if(hasOwnedExtra||!(in>>middle>>high)||middle>0xffffffffULL||high>0xffffffffULL)return false;
             // Absent in the two-word format; every later build writes it.
             if(!(in>>top)){in.clear();top=0;}else if(top>0xffffffffULL)return false;
             hasOwnedExtra=true;
-            for(int w=32;w<armory::WEAPON_CAP;w++)p.inventory.weapons[w]=((w<64?middle:w<96?high:top)>>(w%32)&1ULL)!=0;
+            for(int w=32;w<armory::WEAPON_CAP;w++)savedOwned[w]=((w<64?middle:w<96?high:top)>>(w%32)&1ULL)!=0;
         } else if (ver >= 2 && hasArmory && (key == "oa" || key == "os")) {
             int w, id;
-            if (!(in >> w >> id) || !armory::weaponMeta(w)) return false;
-            if (key == "oa") { if (!armory::grantAttachment(p.inventory, w, id)) return false; }
+            if (!(in >> w >> id) || w < 0 || w >= savedCount) return false;
+            w = currentWeaponId(gone, w);
+            if (w < 0) {}                                  // parts and camos of a deleted gun go with it
+            else if (key == "oa") { if (!armory::grantAttachment(p.inventory, w, id)) return false; }
             else if (!armory::grantSkin(p.inventory, w, id)) return false;
         } else if (ver >= 2 && hasArmory && (key == "oc" || key == "ot")) {
             int id;
@@ -468,6 +511,8 @@ bool parse(const std::string& text, Profile& out) {
                 for (int& a : c.attachments) if (!(in >> a)) return false;
                 if (!(in >> c.skin >> c.charm)) return false;
                 for (int& s : c.stickers) if (!(in >> s)) return false;
+                if (c.weapon >= 0 && c.weapon < savedCount && currentWeaponId(gone, c.weapon) < 0) { c = armory::WeaponConfig(); c.weapon = W_DEAGLE; }
+                else heldWeapon(c.weapon);
             }
             if (loadFields[n] & flag) return false;
             loadFields[n] |= flag;
@@ -478,7 +523,7 @@ bool parse(const std::string& text, Profile& out) {
     }
     if (fields != 63 || (!v2 && (names != 31 || classes != 31))) return false;
     if(ver>=4&&!hasRoster)return false;
-    if(ver>=4&&savedRoster>PRE_ARSENAL_WEAPON_COUNT+5*(ver-3))return false;
+    if(ver>=4&&savedRoster>savedPreArsenal+5*(ver-3))return false;
     if(ver>=5&&savedRoster>32&&!hasOwnedExtra)return false;
     if (ver >= 2) {
         if (!hasArmory || !hasOwned) return false;
@@ -515,7 +560,13 @@ bool parse(const std::string& text, Profile& out) {
         }
         p.arsenalGadgets = legacyKit;
     }
-    for(int w=savedRoster;w<WEAPON_COUNT;w++)p.inventory.weapons[w]=true;
+    if (hasOwned) {
+        p.inventory.weapons.fill(false);
+        for (int w = 0; w < savedCount && w < armory::WEAPON_CAP; w++)
+            if (currentWeaponId(gone, w) >= 0) p.inventory.weapons[currentWeaponId(gone, w)] = savedOwned[w];
+    }
+    for(int w=savedRoster-deletedBelow(gone,savedRoster);w<WEAPON_COUNT;w++)p.inventory.weapons[w]=true;   // added since that save
+    p.deletedWeaponIds = gone;
     sanitize(p);
     out = p;
     return true;
@@ -562,10 +613,7 @@ static int fileVersion(const std::string& text) {
     }
     return n;
 }
-static bool unsupportedVersion(const std::string& text) {
-    const int v = fileVersion(text);
-    return v > VERSION || v == RENUMBERED_VERSION;
-}
+static bool unsupportedVersion(const std::string& text) { return fileVersion(text) > VERSION; }
 bool saveTo(const Profile& p, const std::string& path) {
     if (p.storageReadOnly) return false;
     bool exists;

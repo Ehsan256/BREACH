@@ -18,6 +18,14 @@ void Game::progInit(bool readOnly) {
     if (!readOnly) { // A real run always deploys a class; tests and captures keep the open arsenal.
         auto& inv = g_prof.inventory;
         if (inv.active < 0) inv.active = 0;
+        // breach.cfg's start weapon came from the same older build, so it uses the same ids. The profile is saved
+        // first: once it is in current ids nothing converts the setting a second time.
+        if (!g_prof.deletedWeaponIds.empty() && g_set.primary >= 0) {
+            const int now = currentWeaponId(g_prof.deletedWeaponIds, g_set.primary);
+            g_set.primary = now < 0 ? W_DEAGLE : now;
+            profileSave();
+            if (!g_prof.storageReadOnly) settingsSave();
+        }
         // A migrated "start weapon" player keeps that gun as the primary of the class made for it.
         if (g_prof.startClass >= 0 && g_prof.startClass < (int)inv.loadouts.size() && g_set.primary >= 0) {
             auto& l = inv.loadouts[g_prof.startClass];
