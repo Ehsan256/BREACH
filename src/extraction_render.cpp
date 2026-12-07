@@ -1,4 +1,5 @@
 #include "game.h"
+#include <cstring>
 #include "hud_layout.h"
 #include "extraction_assets.h"
 #include <cmath>
@@ -149,13 +150,10 @@ void Game::extractionDrawHud(const Mat4& vp) {
         if(exEndT>.8f)centered(H*.61f,.48f,fade(amber),(!net.active()||net.isHost())?"ENTER / NEW ATTEMPT     ESC / MENU":"WAITING FOR HOST TO RESTART     ESC / MENU");
         return;
     }
-    const HudRect& o=L[HE_OBJECTIVE];
+    ModeHud m;
     std::string chapter=ex.stage<7?EX_CHAPTERS[ex.stage].name:ex.stage==7?"08 / HOLD THE LANDING ZONE":"09 / THE LAST FLIGHT";
     std::string obj=ex.stage<7?EX_CHAPTERS[ex.stage].objective:ex.stage==7?"RESCUE DELAY / DEFEND UNTIL TOUCHDOWN":"ALL LIVING TEAMMATES INSIDE THE GREEN RING";
-    if(exReceived&&!ex.result)chapter+="  /  "+std::to_string((int)std::ceil(length(ex.objective()-player.pos)))+" M";
-    hud.rect(o.x-30*ui,o.y-2*ui,o.w+60*ui,34*ui,{.015f,.03f,.035f,.84f});
-    hud.rect(o.x-30*ui,o.y-2*ui,2*ui,34*ui,teal);
-    centered(o.y,.44f,teal,chapter,410);centered(o.y+16*ui,.36f,white,obj,410);
+    m.objective={chapter,obj,teal};
     if(!exReceived)centered(H*.45f,.65f,amber,"WAITING FOR THE HOST TO DEPLOY");
     if(exReceived && ex.stageTime<10 && !wpnMenuOpen && player.health>0) {
         std::string radio=ex.stage<7?EX_CHAPTERS[ex.stage].radio:ex.stage==7?"ECHO: Rescue inbound. Defend the landing zone. Keep a medical pack for the final approach.":"ECHO: Touchdown. All survivors to the helicopter. Stay in the green ring together.";
@@ -166,10 +164,9 @@ void Game::extractionDrawHud(const Mat4& vp) {
         centered(y,.44f,{teal.x,teal.y,teal.z,a},cut==std::string::npos?radio:radio.substr(0,cut),rw/ui-24);
         if(cut!=std::string::npos)centered(y+20*ui,.44f,{white.x,white.y,white.z,a},radio.substr(cut+1),rw/ui-24);
     }
-    if(ex.stage>=7){char b[96];snprintf(b,sizeof b,ex.stage==7?"RESCUE ETA  %02d:%02d":"DEPARTURE  %02d:%02d",(int)std::ceil(ex.timer)/60,(int)std::ceil(ex.timer)%60);centered(L[HE_BANNER].y,.85f,amber,b);}
+    if(ex.stage>=7){char b[96];snprintf(b,sizeof b,"%02d:%02d",(int)std::ceil(ex.timer)/60,(int)std::ceil(ex.timer)%60);m.banner={b,ex.stage==7?"RESCUE ETA":"DEPARTURE","",amber};}
     else if(ex.stageTime<12) {
-        std::string line=ex.stage==0?"SOLO OR LAN CO-OP / GATHER AT THE RADIO, THEN HOLD E":"FOLLOW THE AMBER LAMPS / OPTIONAL CACHES ARE OFF THE MAIN ROUTE";
-        centered(L[HE_BANNER].y,.38f,Vec4(teal.x,teal.y,teal.z,clampf((12-ex.stageTime)/2,0,1)),line);
+        m.banner={ex.stage==0?"GATHER AT THE RADIO":"FOLLOW THE AMBER LAMPS",ex.stage==0?"SOLO OR LAN CO-OP / THEN HOLD E":"OPTIONAL CACHES ARE OFF THE MAIN ROUTE","",teal,clampf((12-ex.stageTime)/2,0,1)};
     }
     if(!ex.result&&player.health>0&&!wpnMenuOpen) {
         Vec3 dest=ex.objective();float d=length(player.pos-dest);std::string prompt;
@@ -189,36 +186,30 @@ void Game::extractionDrawHud(const Mat4& vp) {
             else if(!room)prompt=name+" / AMMUNITION FULL";
             else prompt="E / "+std::string(c.emergency?"EMERGENCY / ":"")+name+" / +"+std::to_string(std::min(c.amount,room))+" ROUNDS";
         }
-        for(const auto& c:exAmmo.supplies)if(c.active&&c.emergency&&c.claimant==extractionLocalId()) {
-            float distance=length(player.pos-c.pos);
-            if(distance<=3||distance>45||!reachable(c.pos))continue;
-            float sx,sy;bool visible;projectToScreen(vp,c.pos+Vec3(0,1.2f,0),sx,sy,visible);
-            if(!visible||sx<40*ui||sx>W-40*ui||sy<100*ui||sy>H-100*ui)continue;
-            Vec4 color(.48f,.95f,.63f,.95f);
-            hud.rect(sx-3*ui,sy-3*ui,6*ui,6*ui,color);
-            hud.centered(fontSmall,sx,sy+9*ui,.34f*ui,color,"EMERGENCY AMMO / "+std::to_string((int)std::ceil(distance))+" M");
+        for(const auto& c:exAmmo.supplies)if(c.active) {
+            const float distance=length(player.pos-c.pos);
+            const bool mine=c.emergency&&c.claimant==extractionLocalId();
+            if(distance<=3||distance>(mine?45.f:12.f)||!reachable(c.pos))continue;
+            std::string owner="SHARED";
+            if(c.emergency){auto* peer=net.findById(c.claimant);owner=mine?"FOR YOU":peer?"FOR "+peer->name:"RESERVED";}
+            hudw::Waypoint w;w.pos=c.pos+Vec3(0,1.2f,0);w.label="AMMO +"+std::to_string(c.amount)+" / "+owner;w.icon=ICON_AMMO;
+            w.color=mine?Vec4(.48f,.95f,.63f,.95f):amber;w.edge=mine;m.waypoints.push_back(w);
         }
         for(int i=0;i<4;i++)if(exLife.medicine[i]>0&&length(player.pos-EX_MEDICINE[i])<2.3f&&reachable(EX_MEDICINE[i]))prompt=exLife.slots[extractionLocalId()].kits>=exLife.rules.carryLimit?"MEDICAL PACKS FULL":"E / MEDICAL PACK / "+std::to_string(exLife.medicine[i])+" LEFT";
         if(!prompt.empty()&&antiAirHandsBusy())prompt="LOWER LAUNCHER / ["+keyName(g_set.key[ACT_GRENADE])+"] / TO INTERACT";
-        if(!prompt.empty()&&reviveNearIdx()<0)centered(L[HE_PROMPT].y,.47f,amber,prompt);
+        if(!prompt.empty()&&reviveNearIdx()<0) {
+            m.prompt={"",prompt,amber};
+            for(const char* lead:{"HOLD E / ","E / "})if(m.prompt.text.rfind(lead,0)==0){m.prompt.text.erase(0,std::strlen(lead));m.prompt.key="E";break;}
+        }
         if(ex.stage==8 && d<8 && reviveNearIdx()<0) {
             int living=0;for(auto& p:extractionTeam())if(p.alive)living++;
-            centered(L[HE_PROMPT].y,.47f,teal,"BOARDING "+std::to_string(ex.boarded)+" / "+std::to_string(living)+" SURVIVORS / "+(ex.boarded<living?"REGROUP IN THE RING":"HOLD POSITION"));
-            hud.rect(cx-100*ui,L[HE_PROMPT].y+21*ui,200*ui,5*ui,{.1f,.2f,.2f,.8f});
-            hud.rect(cx-100*ui,L[HE_PROMPT].y+21*ui,200*ui*clampf(ex.hold/2,0,1),5*ui,teal);
+            m.prompt={"","BOARDING "+std::to_string(ex.boarded)+" / "+std::to_string(living)+" SURVIVORS / "+(ex.boarded<living?"REGROUP IN THE RING":"HOLD POSITION"),teal};
+            m.objective.progress=clampf(ex.hold/2,0,1);
         }
-        if(ex.hold>0&&ex.stage<7) {
-            float total=ex.stage==0?2:ex.stage==6?5:3;
-            hud.rect(cx-100*ui,L[HE_PROMPT].y+21*ui,200*ui,5*ui,{.1f,.2f,.2f,.8f});
-            hud.rect(cx-100*ui,L[HE_PROMPT].y+21*ui,200*ui*clampf(ex.hold/total,0,1),5*ui,teal);
-        }
-        float sx,sy;bool visible;projectToScreen(vp,dest+Vec3(0,2.7f,0),sx,sy,visible);
-        if(visible && d<65 && d>4) {
-            hud.rect(sx-3*ui,sy-3*ui,6*ui,6*ui,teal);
-            hud.centered(fontSmall,sx,sy+8*ui,.38f*ui,teal,std::to_string((int)d)+" M / OBJECTIVE");
-        }
+        if(ex.hold>0&&ex.stage<7&&!m.prompt.key.empty())m.prompt.progress=clampf(ex.hold/(ex.stage==0?2.f:ex.stage==6?5.f:3.f),0,1);
+        if(exReceived&&d>4) {hudw::Waypoint w;w.pos=dest+Vec3(0,2.2f,0);w.label="OBJECTIVE";w.color=teal;w.icon=ICON_EXTRACT;m.waypoints.push_back(w);}
         for(auto& e:enemies)if(e.alive&&e.creature>=XC_WARDEN&&e.tele>0) {
-            centered(L[HE_BANNER].y+25*ui,.55f,{1,.4f,.2f,1},e.atkKind==5?"SONIC RUPTURE / GET BEHIND SOLID COVER":"CHARGE / LEAVE THE MARKED PATH");break;
+            m.banner={e.atkKind==5?"SONIC RUPTURE":"CHARGE",e.atkKind==5?"GET BEHIND SOLID COVER":"LEAVE THE MARKED PATH","",{1,.4f,.2f,1}};break;
         }
     }
     float x=L[HE_POWERUPS].x,y=L[HE_POWERUPS].y;
@@ -231,18 +222,16 @@ void Game::extractionDrawHud(const Mat4& vp) {
         hud.text(fontSmall,x,y+65*ui,.34f*ui,teal,"MEDICAL PACKS "+std::to_string(self.kits)+" / HOLD H TO TREAT");
         for(int id=1;id<32;id++) {
             const auto& s=exLife.slots[id];if(!s.present||s.status!=XL_DOWN)continue;
-            float sx,sy;bool visible;projectToScreen(vp,s.pos+Vec3(0,1.35f,0),sx,sy,visible);
-            if(visible&&id!=extractionLocalId()) {
-                std::string name="OPERATOR "+std::to_string(id);if(auto* p=net.findById(id))name=p->name;
-                hud.centered(fontSmall,sx,sy,.40f*ui,{1,.4f,.25f,1},"+ "+name+" / "+std::to_string((int)std::ceil(s.bleed))+"s");
-            }
+            if(id==extractionLocalId())continue;
+            std::string name="TEAMMATE";if(auto* p=net.findById(id))name=p->name;
+            hudw::Waypoint w;w.pos=s.pos+Vec3(0,1.35f,0);w.icon=ICON_HEALTH;w.color={1,.4f,.25f,1};
+            w.label=name+" DOWN "+std::to_string((int)std::ceil(s.bleed))+"s";w.ring=s.progress>0?s.progress:-1;m.waypoints.push_back(w);
         }
         int nearest=reviveNearIdx();
         if(self.status==XL_ACTIVE&&nearest>=0) {
             const auto& s=exLife.slots[nearest];
-            centered(L[HE_PROMPT].y,.48f,teal,s.reviver>=0&&s.reviver!=extractionLocalId()?"TEAMMATE IS PROVIDING AID":"HOLD F / REVIVE / KEEP STILL");
-            hud.rect(cx-110*ui,L[HE_PROMPT].y+20*ui,220*ui,7*ui,{.04f,.08f,.07f,.85f});
-            hud.rect(cx-110*ui,L[HE_PROMPT].y+20*ui,220*ui*s.progress,7*ui,teal);
+            const bool other=s.reviver>=0&&s.reviver!=extractionLocalId();
+            m.prompt={other?"":"F",other?"TEAMMATE IS PROVIDING AID":"REVIVE / KEEP STILL",teal,other?-1:s.progress};
         }
         if(self.heal>0)centered(H*.62f,.5f,teal,"TREATING WOUNDS / "+std::to_string((int)(self.heal*100))+"% / KEEP STILL");
         if(self.status==XL_DOWN) {
@@ -258,4 +247,5 @@ void Game::extractionDrawHud(const Mat4& vp) {
             centered(H*.39f,.5f,white,name);centered(H*.44f,.42f,teal,"Q / E  CHANGE TEAMMATE / NEXT LIFE AT NEW ATTEMPT");
         }
     }
+    drawModeHud(m,vp);
 }

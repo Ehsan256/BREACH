@@ -12,6 +12,7 @@
 #include "settings.h"
 #include "rpg.h"
 #include "revive.h"
+#include "ui/hud_widgets.h"
 #include "hud_fx.h"
 #include "pvp.h"
 #include "evolution_decoy.h"
@@ -1980,6 +1981,15 @@ private:
     void drawViewmodel(const Mat4& proj);
     int viewHandSkin() const;
     void drawHUD(const Mat4& vp);
+    // shared HUD widgets (hud_widgets.cpp)
+    void hudScoreStrip(const hudw::ScoreStrip& s);
+    void hudObjective(const hudw::Objective& o);
+    void hudBanner(const hudw::Banner& b);
+    void hudCard(const hudw::Card& c);
+    void hudPrompt(const hudw::Prompt& p);
+    void hudWaypoint(const Mat4& vp, const hudw::Waypoint& w);
+    void drawModeHud(const ModeHud& m, const Mat4& vp);
+    void hudNameplates(const Mat4& vp);
     void drawMenu();
     // --- menu.cpp: settings, menus, loading screen (menu / pause / settings share one row model)
     void menuBuildRows(std::vector<MenuRow>& rows);

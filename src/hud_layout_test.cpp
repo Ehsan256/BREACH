@@ -4,6 +4,7 @@
 #include "game.h"
 #include "hud_layout.h"
 #include "ui/hud_context.h"
+#include "ui/hud_widgets.h"
 #include "ui/ui_project.h"
 #include "ui/ui_icons.h"
 #include "ui/ui_atlas.h"
@@ -40,6 +41,12 @@ void checkFoundation() {
     const ScreenMarker right = screenMarker(vp, Vec3(50, 0, -5), 1280, 720, 40), behind = screenMarker(vp, Vec3(-3, 0, 5), 1280, 720, 40), back = screenMarker(vp, Vec3(0, 0, 5), 1280, 720, 40);
     report("screenMarker clamps to the correct edge", !right.onScreen && std::fabs(right.pos.x - 1240) < 0.5f && std::fabs(right.angle - PI * 0.5f) < 0.01f &&
            !behind.onScreen && std::fabs(behind.pos.x - 40) < 0.5f && !back.onScreen && std::fabs(back.pos.y - 680) < 0.5f);
+    // shared HUD widgets
+    const ScreenMarker off = hudw::placeWaypoint(vp, Vec3(0, -50, -5), 1280, 720, 1), on = hudw::placeWaypoint(vp, Vec3(0, 0, -5), 1280, 720, 1);
+    report("waypoint arrows stay clear of the bottom panels", !off.onScreen && off.pos.y <= 720 - 170 + 0.5f && on.onScreen && std::fabs(on.pos.y - 360) < 0.5f);
+    const Vec3 eye(0, 1.1f, 0), ahead(0, 0, -1);
+    report("enemy names require aim", hudw::aimedAt(eye, ahead, Vec3(0.2f, 0, -10)) && !hudw::aimedAt(eye, ahead, Vec3(3, 0, -10)) &&
+           !hudw::aimedAt(eye, ahead, Vec3(0, 0, 10)) && !hudw::aimedAt(eye, ahead, Vec3(0, 0, -90)));
     // primitives only emit whole quads inside their bounds (no GL needed: nothing changes texture)
     HUD hud;
     hud.arc(100, 100, 40, 6, 0, PI, Vec4(1, 1, 1, 1));

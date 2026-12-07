@@ -72,11 +72,7 @@ void Game::castelDrawHud(const Mat4& vp) {
     if(!castelOn()||pvpm.over||gunshipActive())return;
     const auto* me=pvpm.find(pvpLocalId());if(!me)return;
     const int own=me->team,enemy=1-own;const bool carrying=pvpm.castleCarrier[enemy]==me->id;
-    const float ui=hud720((float)width,(float)height),cx=width*.5f;
-    const Vec4 ink(.93f,.93f,.88f,.98f),gold(1,.79f,.34f,1),panel(.025f,.032f,.04f,.83f);
-    hud.rect(cx-238*ui,93*ui,476*ui,48*ui,panel);
-    hud.rect(cx-238*ui,93*ui,3*ui,48*ui,carrying?gold:pvpTeamColor(own));
-    hud.centered(fontSmall,cx,101*ui,.34f*ui,carrying?gold:ink,carrying?"FLAG SECURED / RETURN TO YOUR FOURTH FLOOR":"CASTEL / STEAL AND RETURN THE ENEMY FLAG");
+    ModeHud m;
     std::string status;
     if(pvpm.castleCarrier[own]>=0) {
         const auto* p=pvpm.find(pvpm.castleCarrier[own]);
@@ -85,26 +81,20 @@ void Game::castelDrawHud(const Mat4& vp) {
         const auto* p=pvpm.find(pvpm.castleCarrier[enemy]);
         status="ESCORT "+(p?p->name:std::string("YOUR CARRIER"))+" TO YOUR FOURTH-FLOOR FLAG POINT";
     } else status=carrying?"RETURN TO THE HOME STAND / DEATH RESETS THE FLAG":"BOTH FLAGS ON FLOOR 4 / RESPAWN ONLY INSIDE YOUR OWN CASTLE";
-    hud.centered(fontSmall,cx,124*ui,.22f*ui,pvpm.castleCarrier[own]>=0?Vec4(1,.43f,.38f,1):ink,status);
+    m.objective={carrying?"FLAG SECURED / RETURN TO YOUR FOURTH FLOOR":"STEAL AND RETURN THE ENEMY FLAG",status,
+        carrying?uitheme::AMBER:pvpm.castleCarrier[own]>=0?uitheme::RED:pvpTeamColor(own)};
 
     // Fixed objective markers guide vertical traversal. Enemy carriers only
     // receive a marker when actually visible, preserving normal PvP concealment.
     for(int team=0;team<2;team++) {
-        Vec3 at=pvpm.rules->castleFlag[team]+Vec3(0,2.4f,0);
-        int carrier=pvpm.castleCarrier[team];
-        bool runner=false;
+        hudw::Waypoint w;w.pos=pvpm.rules->castleFlag[team]+Vec3(0,2.4f,0);w.icon=ICON_FLAG;w.color=pvpTeamColor(team);
+        const int carrier=pvpm.castleCarrier[team];
         if(carrier>=0) {
             const auto* p=pvpm.find(carrier);if(!p||carrier==me->id)continue;
-            at=p->pos+Vec3(0,3.0f,0);runner=true;
+            w.pos=p->pos+Vec3(0,3.0f,0);w.label="FLAG CARRIER";
             if(p->team!=own&&!lineOfSight(cameraPos(),p->pos+Vec3(0,1.5f,0)))continue;
-        }
-        Vec4 clip=vp*Vec4(at,1);if(clip.w<=.1f||clip.z< -clip.w||clip.z>clip.w)continue;
-        float x=(clip.x/clip.w*.5f+.5f)*width,y=(.5f-clip.y/clip.w*.5f)*height;
-        if(x<55*ui||x>width-55*ui||y<155*ui||y>height-150*ui)continue;
-        Vec4 color=pvpTeamColor(team);float r=7*ui;
-        hud.line(x-r,y,x,y-r,1.5f*ui,color);hud.line(x,y-r,x+r,y,1.5f*ui,color);
-        hud.line(x+r,y,x,y+r,1.5f*ui,color);hud.line(x,y+r,x-r,y,1.5f*ui,color);
-        char label[96];snprintf(label,sizeof label,"%s / %.0fm",runner?"FLAG CARRIER":team==own?(carrying?"RETURN HERE - F4":"DEFEND - F4"):"STEAL - F4",length(at-player.pos));
-        hud.centered(fontSmall,x,y+12*ui,.23f*ui,color,label);
+        } else w.label=team==own?(carrying?"RETURN HERE - F4":"DEFEND - F4"):"STEAL - F4";
+        m.waypoints.push_back(w);
     }
+    drawModeHud(m,vp);
 }
