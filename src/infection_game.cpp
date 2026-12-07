@@ -54,6 +54,7 @@ float Game::worldBlackoutBlend() const {
 }
 
 InfectionLighting Game::infectionLightingForLocal() const {
+    if(infectionMindVision())return {.4f,infectionMindSight(),.001f,.18f};
     if(infectionNightVisionActive())return {.78f,20.f,.11f,.18f};
     // Room lighting is local, never a global exposure boost for campers.
     if(nightCityOn())return {1.f,infectionInfected(pvpLocalId())?38.f:25.f,.038f,.6f};
@@ -204,7 +205,7 @@ void Game::infectionDrawLighting() {
 
 bool Game::infectionCanFight() const {
     const auto* local = pvpm.find(pvpLocalId());
-    return pvpm.infection.phase == INFECTION_ACTIVE && !pvpm.over && local && local->alive && local->life == pvpAppliedLife;
+    return pvpm.infection.phase == INFECTION_ACTIVE && !pvpm.over && local && local->alive && local->life == pvpAppliedLife && !infectionMindControlled(local->id);
 }
 
 bool Game::infectionWeaponAllowed(int weapon) const {
@@ -390,6 +391,7 @@ void Game::infectionPresentation() {
 
 void Game::infectionHud() {
     nightCityHud();
+    infectionMindHud();
     infectionScreamHud();
     infectionTeleportHud();
     infectionSpitHud();
@@ -451,7 +453,8 @@ void Game::infectionHud() {
                 device.deviceUntil+infectionConfig().howlCooldown-infectionConfig().howlDuration : device.deviceUntil;
             const int cooldown = (int)std::ceil(nextHowl-pvpm.t);
             std::string ability;
-            if(device.kind==INFECTION_SCREAMER)ability=device.screamUsed>=INFECTION_SCREAM_CHARGES?"SCREAMS SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / SCREAM / "+std::to_string(INFECTION_SCREAM_CHARGES-device.screamUsed)+" LEFT / REVEAL 3s";
+            if(device.kind==INFECTION_MIND_CONTROLLER)ability=pvpm.t<device.mind.ready?"MIND CONTROL RECHARGING / "+std::to_string(int(std::ceil(device.mind.ready-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / AIM AND LOCK HUMAN / 5s";
+            else if(device.kind==INFECTION_SCREAMER)ability=device.screamUsed>=INFECTION_SCREAM_CHARGES?"SCREAMS SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / SCREAM / "+std::to_string(INFECTION_SCREAM_CHARGES-device.screamUsed)+" LEFT / REVEAL 3s";
             else if(device.kind==INFECTION_KNIGHTMARE)ability=device.grapple.clinging?"WALL CLING / RELEASE "+keyName(g_set.key[ACT_GRENADE])+" TO GRAPPLE":infectionGrappleActive(local->id)?(device.grapple.frame?"FRAME BREACH / AUTOMATIC / 4X SPEED":"SWING / HOLD "+keyName(g_set.key[ACT_GRENADE])+" AT WALL TO CLING"):pvpm.t<device.grapple.ready?"GRAPPLE RECHARGING / "+std::to_string(int(std::ceil(device.grapple.ready-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / GRAPPLE / DOUBLE TAP: FRAME BREACH 80m";
             else if(device.kind==INFECTION_TELEPORTER)ability=device.teleportUsed>=INFECTION_TELEPORT_CHARGES?"TELEPORTS SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / TELEPORT 8.125m / "+std::to_string(INFECTION_TELEPORT_CHARGES-device.teleportUsed)+" LEFT";
             else if(device.kind==INFECTION_HARPY)ability=keyName(g_set.key[ACT_JUMP])+" / SKY LEAP / NO FALL DAMAGE / LMB CLAW 30";

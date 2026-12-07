@@ -121,7 +121,7 @@ static Texture& operatorTexture() {
 }
 struct OperatorLayout {
     float x, y, w, h, gap,rowGap; int count,columns;
-    OperatorLayout(float W, float H, int n=SKIN_COUNT) : x(W*.04f), y(H*.21f), w((W*.92f-W*.0133333f*((n>6?4:n)-1))/(n>6?4:n)), h(H*(n>6?.25f:.53f)), gap(W*.0133333f),rowGap(H*.02f),count(n),columns(n>6?4:n) {}
+    OperatorLayout(float W, float H, int n=SKIN_COUNT) : x(W*.04f), y(H*.21f), w((W*.92f-W*.0133333f*((n>8?5:n>6?4:n)-1))/(n>8?5:n>6?4:n)), h(H*(n>6?.25f:.53f)), gap(W*.0133333f),rowGap(H*.02f),count(n),columns(n>8?5:n>6?4:n) {}
     float left(int i) const {return x+(i%columns)*(w+gap);}
     float top(int i) const {return y+(i/columns)*(h+rowGap);}
     int hit(float mx, float my) const {
@@ -1034,15 +1034,15 @@ void Game::menuDraw(bool pauseCtx) {
             }
             float scale=std::min(.62f, cards.w/(fontSmall.measure(name,1)+20));
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.69f:.81f),scale,Vec4(.94f,.96f,1,1),name);
-            const char* stats[]={"100 HP / FAST RUN SPEED / CLAWS 70","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 3 PER LIFE","125 HP / SKY LEAP / CLAWS 30","135 HP / TELEPORT 8.125m / 2 PER LIFE","160 HP / FAST ROPE 96m / CLAWS 55","120 HP / ALL-SURFACE RUN / POUNCE 65"};
-            const char* tactics[]={"Sprint, flank and lunge into close combat.","G spits glowing poison. Deny escape routes.","Absorb fire and land devastating melee hits.","G screams. Reveal all humans for 3 seconds.","Four claws to kill. Leap high. No fall damage.","G flanks a human. One short step to strike.","Double G breaches frames / 80m / 4x speed.","G enters ceilings. LMB pounces. Sense campers."};
+            const char* stats[]={"100 HP / FAST RUN SPEED / CLAWS 70","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 3 PER LIFE","125 HP / SKY LEAP / CLAWS 30","135 HP / TELEPORT 8.125m / 2 PER LIFE","160 HP / FAST ROPE 96m / CLAWS 55","120 HP / ALL-SURFACE RUN / POUNCE 65","140 HP / 5s MIND LOCK / 40s RECHARGE"};
+            const char* tactics[]={"Sprint, flank and lunge into close combat.","G spits glowing poison. Deny escape routes.","Absorb fire and land devastating melee hits.","G screams. Reveal all humans for 3 seconds.","Four claws to kill. Leap high. No fall damage.","G flanks a human. One short step to strike.","Double G breaches frames / 80m / 4x speed.","G enters ceilings. LMB pounces. Sense campers.","G locks a visible human at any range. Disable and hunt."};
             const char* detail=inf?stats[i]:details[i];
             float ds=std::min(.34f,cards.w/(fontSmall.measure(detail,1)+16));
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.81f:.91f),ds,Vec4(.58f,.71f,.78f,1),detail);
             if(inf)hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*.91f,std::min(.30f,cards.w/(fontSmall.measure(tactics[i],1)+16)),Vec4(.68f,.78f,.77f,1),tactics[i]);
             if(on) hud.rect(x,y+cards.h-3,cards.w,3,line);
         }
-        hud.centered(fontSmall,W*.5f,H*.78f,.42f,Vec4(.64f,.74f,.80f,1),inf?"ARROWS OR 1-8 TO CHOOSE / ENTER TO CONFIRM / CHANGING FORM REDEPLOYS / NO LIFE COST":"ARROWS OR 1-4 TO CHOOSE / ENTER TO CONFIRM / " + keyName(g_set.key[ACT_SIGNATURE]) + " EQUIPS YOUR SIGNATURE IN GAME");
+        hud.centered(fontSmall,W*.5f,H*.78f,.42f,Vec4(.64f,.74f,.80f,1),inf?"ARROWS OR 1-9 TO CHOOSE / ENTER TO CONFIRM / CHANGING FORM REDEPLOYS / NO LIFE COST":"ARROWS OR 1-4 TO CHOOSE / ENTER TO CONFIRM / " + keyName(g_set.key[ACT_SIGNATURE]) + " EQUIPS YOUR SIGNATURE IN GAME");
         hud.rect(W*.20f,H*.84f,W*.27f,H*.07f,Vec4(.10f,.14f,.18f,1));
         hud.rect(W*.53f,H*.84f,W*.27f,H*.07f,Vec4(.08f,.33f,.45f,1));
         hud.centered(fontSmall,W*.335f,H*.857f,.52f,Vec4(.8f,.86f,.90f,1),"ESC  /  BACK");
