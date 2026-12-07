@@ -1489,7 +1489,6 @@ private:
     void pvpTeamworkUpdate(float dt);
     void pvpTeamworkRead(const char* line);
     void pvpTeamworkMedals(const std::vector<PvpMedal>& medals);
-    void pvpDrawMedals();
     void pvpPostUpdate(float dt);
     void pvpPostInput();
     bool pvpPostRequest(int player,int epoch,int request,int action,int value);
@@ -1662,7 +1661,6 @@ private:
     void equipmentInput();
     void fieldUpgradeTick(float dt);
     float fieldCharge() const;                       // 0..1, 1 = ready
-    void supportDrawHud();                           // modes_glue.cpp: the simple perk / scorestreak list
     int equipAction = ACT_GRENADE;                   // the key that owns the item in hand
     float streakLockT = 0; int streakHandType = -1;
     std::map<std::pair<int,int>,float> fieldTimers;  // (owner, GrenadeType) -> seconds recharged
@@ -1673,7 +1671,7 @@ private:
     void modesHostHit(const ModeHit& h);
     void modesDrawHud();
     void modesDrawWorld();
-    void modesMinimap(float mx, float my, float msz, float span, float padX, float padZ);
+    void modesMinimap(float mx, float my, float msz, float span, float padX, float padZ, const struct PvpMapTransform* view = nullptr);
     void modesScavenge();
     float modesReloadMul() const; float modesSprintMul() const; float modesRegenMul() const; float modesStepMul() const;
     void syncNetBots();
@@ -1905,6 +1903,9 @@ private:
     int hudFxKillScore(bool head);                                // combo multiplier, streak banners, score pops; returns the score to award
     void hudFxBulletHit();                                      // a bullet of the current shot hit something (accuracy, one per trigger pull)
     void hudFxHitmarker(bool head, bool kill);
+    void hudFxArmorHit(int pvpVictim = 0);                        // marker of the current hit: armor soaked it
+    void hudFxArmorBreak();
+    void hudFxXp(int xp, const std::string& what);                // +XP popup
     void hudFxPlayerHurt(float dmg, const Vec3& src);             // from damagePlayer
     void hudFxPlayerDied(const std::string& by);                  // from killPlayer
     void hudFxWaveStart();
@@ -2056,8 +2057,24 @@ private:
     bool squadEnabled() const;
     bool squadFriendly(int id) const;
     void squadDraw(const Mat4& vp);
-    void squadMinimap(float x,float y,float size,float span,float originX,float originZ,float padX,float padZ);
+    void squadMinimap(const struct PvpMapTransform& view);
     void drawCompass();
+    // ---- gameplay HUD widgets and their data (hud_gameplay.cpp)
+    void hudNoteShot(int key, bool player, const Vec3& pos);   // unsuppressed shot heard
+    void hudUpdateBlips(float dt);
+    bool hudBlipHostile(const HfxBlip& b) const;
+    bool hudRadarHides(int playerId) const;                    // Ghost, or our radar is jammed by a counter-UAV
+    std::vector<Vec3> hudSpottedEnemies();                     // enemies a UAV / drone shows right now
+    bool hudUavRevealsEnemies() const;
+    std::vector<HudEquip> hudEquipment() const;
+    std::vector<HudStreak> hudStreaks() const;
+    void hudDrawScoreBar();
+    void hudDrawVitals();
+    void hudDrawEquipment();
+    void hudDrawStreaks();
+    void hudDrawMedals();
+    void hudDrawKilledBy();
+    void hudDrawKillcam();
     void projectToScreen(const Mat4& vp, const Vec3& p, float& x, float& y, bool& visible) const;
 
     HINSTANCE hInst = nullptr;

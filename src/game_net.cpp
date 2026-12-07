@@ -685,6 +685,7 @@ void Game::drawNetPlayers() {
                 audio.playAt(SND_SLIDE,from,cameraPos(),cameraRight(),.068f,.83f,cover);
             } else audio.playAt(sound,from,cameraPos(),cameraRight(),suppressed?.16f:.4f,suppressed?1.22f:pitch,cover);
         }
+        if(shot&&!suppressed)hudNoteShot(p.id,true,tmp.pos);
         if(suppressed)tmp.muzzleFlash=0;
         else if(shot)tmp.muzzleFlash=.075f;
         else tmp.muzzleFlash=std::max(0.f,tmp.muzzleFlash-frameTime);

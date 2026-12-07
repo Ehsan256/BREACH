@@ -1,3 +1,4 @@
+#include "pvp_visibility.h"
 #include "game.h"
 #include "hud_layout.h"
 #include <algorithm>
@@ -235,11 +236,11 @@ void Game::squadDraw(const Mat4& vp) {
         hudWaypoint(vp,w);
     }
 }
-void Game::squadMinimap(float x,float y,float size,float span,float originX,float originZ,float padX,float padZ) {
-    if(!squadEnabled()||span<=0)return;
+void Game::squadMinimap(const PvpMapTransform& view) {
+    if(!squadEnabled())return;
     const float u=hudUi((float)width,(float)height);
     for(const auto& ping:squadState.pings)if(squadFriendly(ping.owner)) {
-        const float px=clampf(x+(ping.pos.x-originX)/span*size+padX,x+6*u,x+size-6*u),py=clampf(y+(ping.pos.z-originZ)/span*size+padZ,y+6*u,y+size-6*u);
-        pingIcon(hud,px,py,4*u,ping.kind,pingColor(ping.kind));
+        const Vec2 p=view.project(ping.pos,true,6*u);
+        pingIcon(hud,p.x,p.y,4*u,ping.kind,pingColor(ping.kind));
     }
 }
