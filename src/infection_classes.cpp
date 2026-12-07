@@ -25,7 +25,7 @@ bool Game::infectionChooseClass(int id,int epoch,int life,int kind){
     // fresh life stamp. No kill, score, ticket or death statistic is generated.
     // An already dead/exhausted zombie cannot obtain a life by changing class.
     if(p->alive && p->team==INFECTION_INFECTED && pvpm.infection.phase==INFECTION_ACTIVE && p->infection.kind!=kind) {
-        p->infection.redeploy=true;infectionGrappleEnd(*p,false);p->infection.ambushUntil=0;
+        p->infection.redeploy=true;infectionGrappleEnd(*p,false);infectionStalkerEnd(*p);p->infection.ambushUntil=0;
         p->infection.reinforcement=true;p->infection.entrance=0;
         p->alive=false;p->health=p->armor=0;p->protectUntil=0;
         p->impactSeq=p->impactLife=0;p->impactDamage=0;
@@ -48,6 +48,7 @@ void Game::infectionClassUpdate(float dt){
     infectionTeleportUpdate();
     infectionGrappleUpdate();
     infectionSpitFlowUpdate();
+    infectionStalkerUpdate();
     if(!net.isHost()){infectionSpitVisualUpdate(dt);return;}
     for(auto it=net.evModeIn.begin();it!=net.evModeIn.end();){
         const bool form=it->line.rfind("MI IC ",0)==0,spit=it->line.rfind("MI IS ",0)==0;
