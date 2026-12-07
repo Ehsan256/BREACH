@@ -28,6 +28,7 @@ struct HfxBanner {                 // DOUBLE KILL / KILLING SPREE ...
     std::string text;
     Vec4 col;
     float t = 0, maxT = 2.4f;
+    int points = 0, icon = 30;     // UiIcon of the medal card (default ICON_MEDAL_MULTIKILL)
 };
 
 struct HfxPop {                    // small score text rising next to the crosshair
@@ -35,6 +36,33 @@ struct HfxPop {                    // small score text rising next to the crossh
     Vec4 col;
     float t = 0, maxT = 1.6f;
 };
+
+struct HfxBlip {                   // an unsuppressed shot: red on the compass / minimap while it fades
+    int key = 0;                   // player id, or enemy netId
+    bool player = false;
+    Vec3 pos;
+    float t = 0;
+};
+
+struct HudEquip {                  // one equipment cell (Game::hudEquipment)
+    int type = 0, count = 0;       // GrenadeType
+    bool selected = false, fieldUpgrade = false, broken = false;
+    float charge = 0;              // field upgrade ring, 0..1
+    const char* label = "";
+};
+
+struct HudStreak {                 // one scorestreak row (Game::hudStreaks)
+    int icon = 0, have = 0, need = 0;
+    bool ready = false, next = false;   // next = the one the use key activates
+    const char* name = "";
+};
+
+// CPU clipped HUD geometry for rotated map content (hud_widgets.cpp)
+struct HUD;
+struct HudVertex;
+void hudClipPoly(HUD& hud, const HudVertex* verts, int count, float x0, float y0, float x1, float y1);
+void hudClipQuad(HUD& hud, const Vec2 p[4], const Vec4& color, float x0, float y0, float x1, float y1);
+void hudClipLine(HUD& hud, const Vec2& a, const Vec2& b, float thickness, const Vec4& color, float x0, float y0, float x1, float y1);
 
 // armor vest: absorbs ARMOR_ABSORB of every incoming hit until the vest points run out (plan 4.2)
 static const float ARMOR_ABSORB = 0.60f;
@@ -72,6 +100,10 @@ struct HudFx {
     // hit marker (X at the crosshair): driven by hudFxHitmarker
     float hmT = 0, hmDur = 0.22f;
     bool hmHead = false, hmKill = false;
+    int hmArmor = 0;                    // 0 flesh, 1 armor hit, 2 armor break
+    int armorWatch = 0;                 // PvP victim whose armor we are chipping
+    float armorWatchT = 0;
+    std::vector<HfxBlip> blips;
     float prevHitmarker = 0;
     bool hmFresh = false;               // hudFxHitmarker ran this frame (stops hudFxUpdate from re-triggering on the legacy hitmarker timer)
     float lastHitSnd = -1.0f;           // gameTime of the last hit tick sound (shotgun pellets must not stack 9 sounds)

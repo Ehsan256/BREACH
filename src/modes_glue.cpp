@@ -172,26 +172,15 @@ void Game::modesDrawHud() {
         C(oy, 0.5f, ms.hpContested ? Vec4(1, 0.5f, 0.3f, 1) : white, b);
         C(oy + 15.0f * ui, 0.4f, ms.hpOwner >= 0 ? teamC(ms.hpOwner) : dim, ms.hpContested ? "CONTESTED" : (ms.hpOwner >= 0 ? std::string(pvpTeamName(ms.hpOwner,pvpm.mode)) + " HOLD THE HILL" : std::string("UNCLAIMED")));
     }
-    // streak / perk column under the minimap (powerups zone)
-    if((huntOn() || pvpEvolutionOn() || worldWarOn() || rocketArenaOn()))return;
-    float px = HL[HE_POWERUPS].x, py = HL[HE_POWERUPS].y;
-    float y = py;
-    if (perk > 0) { hud.text(fontSmall, px, y, 0.4f * ui, dim, std::string("PERK  ") + PERK_NAMES[perk]); y += 14.0f * ui; }
-    for (auto& p : ms.pls) {
-        if (p.id != me) continue;
-        for (size_t i = 0; i < p.ready.size(); i++) { hud.text(fontSmall, px, y, 0.45f * ui, i == 0 ? gold : dim, std::string(i == 0 ? "Z  " : "   ") + STREAK_NAMES[clampInt(p.ready[i], 0, STK_COUNT - 1)] + " READY"); y += 14.0f * ui; }
-        int nxt = 0;
-        for (int t = 1; t < STK_COUNT; t++) if (p.kills < STREAK_AT[t]) { nxt = t; break; }
-        if (nxt) { hud.text(fontSmall, px, y, 0.38f * ui, dim, std::string("STREAK ") + std::to_string(p.kills) + "/" + std::to_string(STREAK_AT[nxt]) + " " + STREAK_NAMES[nxt]); y += 13.0f * ui; }
-    }
-    if (ms.teamSeesEnemies(pvpm, myTeam)) hud.text(fontSmall, px, y, 0.4f * ui, Vec4(0.4f, 0.9f, 1, 1), "UAV ONLINE " + std::to_string((int)std::ceil(ms.uavUntil[myTeam] - pvpm.t)));
+    // the scorestreak list and UAV status are shared HUD widgets (hud_widgets.cpp)
 }
 
-void Game::modesMinimap(float mx, float my, float msz, float span, float padX, float padZ) {
+void Game::modesMinimap(float mx, float my, float msz, float span, float padX, float padZ, const PvpMapTransform* view) {
     if (!pvpHudEnabled(pvpm.active,net.active(),net.coop(),gameMode==MODE_EXTRACTION)) return;
     const ModeState& ms = pvpm.ms;
     const float ui=hudUi((float)width,(float)height);
     PvpMapTransform map{mx,my,msz,span,bounds.minX,bounds.minZ,padX,padZ};
+    if(view)map=*view;
     auto M = [&](const Vec3& p) { return map.project(p,true,10*ui); };
     int me = pvpLocalId();
     const PvpPlayer* lp = pvpm.find(me);
@@ -252,20 +241,19 @@ void Game::modesMinimap(float mx, float my, float msz, float span, float padX, f
     const int bounty=pvpEvolutionOn()&&pvpm.evolutionPulseActive()?pvpm.evolutionLeader():-1;
     if(bounty>0&&bounty!=me)revealed.push_back(bounty);
     for(const auto& p:pvpm.pl)if(p.id!=me&&pvpEvolutionKatanaMarked(pvpm,p))revealed.push_back(p.id);
+    if(hudUavRevealsEnemies())for(const auto& contact:contacts)if(!contact.friendly)revealed.push_back(contact.id);
     const auto intel=pvpRadarIntel(contacts,player.pos,revealed);
     const float pulse=.5f+.5f*std::sin((pvpm.active?pvpm.t:gameTime)*4.f);
     for(const auto& region:intel.regions) {
         const float half=PVP_RADAR_REGION_METRES*.5f;
-        Vec2 a=map.project(region-Vec3(half,0,half),false),b=map.project(region+Vec3(half,0,half),false);
-        a.x=clampf(a.x,mx+ui,mx+msz-ui);a.y=clampf(a.y,my+ui,my+msz-ui);
-        b.x=clampf(b.x,mx+ui,mx+msz-ui);b.y=clampf(b.y,my+ui,my+msz-ui);
-        if(b.x-a.x<ui||b.y-a.y<ui)continue;
+        const Vec2 corner[4]={map.project(region+Vec3(-half,0,-half),false),map.project(region+Vec3(half,0,-half),false),
+                              map.project(region+Vec3(half,0,half),false),map.project(region+Vec3(-half,0,half),false)};
+        const float x0=mx+ui,y0=my+ui,x1=mx+msz-ui,y1=my+msz-ui;
         // Fill the whole uncertain region, with no precise central dot or
         // per-target pulse. Several enemies in one cell produce one patch.
         const Vec4 haze(1,.24f,.20f,.10f+.035f*pulse),rim(1,.24f,.20f,.20f+.05f*pulse);
-        hud.rect(a.x,a.y,b.x-a.x,b.y-a.y,haze);
-        hud.line(a.x,a.y,b.x,a.y,ui,rim);hud.line(a.x,b.y,b.x,b.y,ui,rim);
-        hud.line(a.x,a.y,a.x,b.y,ui,rim);hud.line(b.x,a.y,b.x,b.y,ui,rim);
+        hudClipQuad(hud,corner,haze,x0,y0,x1,y1);
+        for(int i=0;i<4;i++)hudClipLine(hud,corner[i],corner[(i+1)%4],ui,rim,x0,y0,x1,y1);
     }
     if(intel.nearby) {
         const Vec2 center=M(player.pos);
@@ -314,12 +302,12 @@ void Game::modesMinimap(float mx, float my, float msz, float span, float padX, f
         }
         hud.rect(q.x-4.5f*ui,q.y-4.5f*ui,9*ui,9*ui,ink);
         if(contact.friendly&&contact.heading) {
-            Vec2 f=pvpMapForward(contact.yaw),r(-f.y,f.x);
+            Vec2 f=map.dir(pvpMapForward(contact.yaw)),r(-f.y,f.x);
             hud.line(q.x+f.x*5*ui,q.y+f.y*5*ui,q.x-f.x*3*ui+r.x*3*ui,q.y-f.y*3*ui+r.y*3*ui,1.7f*ui,color);
             hud.line(q.x+f.x*5*ui,q.y+f.y*5*ui,q.x-f.x*3*ui-r.x*3*ui,q.y-f.y*3*ui-r.y*3*ui,1.7f*ui,color);
         } else {diamond(q,3.5f,color,1.7f);hud.rect(q.x-1.2f*ui,q.y-1.2f*ui,2.4f*ui,2.4f*ui,color);}
         if(!contact.friendly&&contact.heading&&droneScan) {
-            Vec2 f=pvpMapForward(contact.yaw);hud.line(q.x+f.x*3.5f*ui,q.y+f.y*3.5f*ui,q.x+f.x*7*ui,q.y+f.y*7*ui,1.5f*ui,color);
+            Vec2 f=map.dir(pvpMapForward(contact.yaw));hud.line(q.x+f.x*3.5f*ui,q.y+f.y*3.5f*ui,q.x+f.x*7*ui,q.y+f.y*7*ui,1.5f*ui,color);
         }
         elevation(q,contact.pos.y,color);
     }

@@ -205,6 +205,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 sprintf(b, "%.1fX", g_set.chSize);
                 add(RID_CHSIZE, "CROSSHAIR SIZE", b, KIND_SLIDER, frac(RID_CHSIZE));
                 add(RID_DMGNUM, "DAMAGE NUMBERS", onoff(g_set.showDamageNumbers), KIND_TOGGLE);
+                add(RID_MINIMAP, "MINIMAP", g_set.minimapNorthUp ? "NORTH UP" : "ROTATING", KIND_CHOICE);
                 add(RID_FX, "CAMERA EFFECTS", pct(g_set.fxScale), KIND_SLIDER, frac(RID_FX));
                 add(RID_HUDSCALE, "HUD SCALE", pct(g_set.hudScale), KIND_SLIDER, frac(RID_HUDSCALE));
                 add(RID_HUDOPAC, "HUD OPACITY", pct(g_set.hudOpacity), KIND_SLIDER, frac(RID_HUDOPAC));
@@ -516,6 +517,7 @@ void Game::menuAdjust(int id, int dir) {
         case RID_FPS: g_set.showFps = !g_set.showFps; g_setDirty = true; break;
         case RID_CHSTYLE: g_set.chStyle = (g_set.chStyle + dir + 5) % 5; g_setDirty = true; break;
         case RID_CHCOLOR: g_set.chColor = (g_set.chColor + dir + 6) % 6; g_setDirty = true; break;
+        case RID_MINIMAP: g_set.minimapNorthUp = !g_set.minimapNorthUp; g_setDirty = true; break;
         case RID_DMGNUM: g_set.showDamageNumbers = !g_set.showDamageNumbers; g_setDirty = true; break;
         case RID_AUTORELOAD: g_set.autoReload = !g_set.autoReload; g_setDirty = true; break;
         case RID_AUTOUPGRADE: g_set.autoUpgrade = !g_set.autoUpgrade; g_setDirty = true; break;

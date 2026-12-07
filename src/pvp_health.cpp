@@ -129,6 +129,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         const bool armored=soaked>0||icingAbsorbed>0||swingArmor;
         if(attacker==pvpLocalId()) {
             target->hitFeedbackSeq=target->vitalSeq;hudFxBulletHit();hudFxHitmarker(head,false);
+            if(soaked>0&&target->armor<=0)hudFxArmorBreak();else if(armored)hudFxArmorHit(victim);
             if(gameTime-hfx.lastHitSnd>.045f){hfx.lastHitSnd=gameTime;hudFxHitConfirm(head,false,armored);}
         }
         if(net.active()) {
@@ -166,6 +167,7 @@ bool Game::pvpReadVitals(const char* line) {
         auto* p=pvpm.find(victim);const auto* me=pvpm.find(attacker);
         if(!p||!me||!p->alive||p->health<=0||pvpm.sameSide(*me,*p)||life!=p->life||seq<=p->hitFeedbackSeq)return false;
         p->hitFeedbackSeq=seq;hudFxBulletHit();hudFxHitmarker(head!=0,false);
+        if(armored)hudFxArmorHit(victim);
         if(gameTime-hfx.lastHitSnd>.045f){hfx.lastHitSnd=gameTime;hudFxHitConfirm(head!=0,false,armored!=0);}
         return true;
     }

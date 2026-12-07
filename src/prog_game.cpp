@@ -57,6 +57,10 @@ void Game::progKill(bool head, bool pvp, int weapon) {
     AwardResult b;
     if (head) b = award(g_prof, XPE_HEADSHOT, w, wave, todayDay());
     g_profDirty = true;
+    if (pvp) {                     // PvE kills already pop their score (hudFxKillScore)
+        hudFxXp(a.xp, "KILL");
+        if (head) hudFxXp(b.xp, "HEADSHOT");
+    }
     ProgGameAccess::levelToast(*this, a);
     if (head) ProgGameAccess::levelToast(*this, b);
 }
@@ -68,6 +72,7 @@ void Game::progWaveClear() {
 void Game::progObjective() {
     AwardResult a = award(g_prof, XPE_OBJECTIVE, curWeapon, wave, todayDay());
     g_profDirty = true;
+    hudFxXp(a.xp, "OBJECTIVE");
     ProgGameAccess::levelToast(*this, a);
 }
 void Game::progDeath() {
