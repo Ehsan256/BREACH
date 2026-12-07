@@ -427,6 +427,8 @@ void Game::menuSetRole(int role) {
     net.setLocalSkin(g_set.skin);
     netChoice = role;
     if(role==1&&net.isHost()) {
+        // keep the open session, but apply the current choice: lobbyHostSync alone keeps the old co-op flag
+        net.configureSession(mapIndex,(gameMode==MODE_ZOMBIE||gameMode==MODE_EXTRACTION)||netMode==0,gameMode==MODE_EXTRACTION?2:gameMode==MODE_ZOMBIE?1:0,gameMode,pvpSel,difficulty,pvpBotCount,state!=ST_MENU,matchApplied);
         lobbyHostSync(true);
         return;
     }

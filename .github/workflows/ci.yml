@@ -5,7 +5,7 @@ on:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Install MinGW-w64 g++ (MSYS2 UCRT64)
@@ -28,18 +28,15 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -SkipOptionalMaps
           if ($LASTEXITCODE -ne 0) { throw "build failed" }
           if (!(Test-Path build\Breach.exe)) { throw "build produced no Breach.exe" }
-      - name: Headless tests (--alltests: every suite incl. padtest, tutorialtest, bottest)
+      - name: Headless tests (every suite, one process each, so one crash or hang cannot hide the rest)
         shell: pwsh
         run: |
-          Remove-Item build\mw4.log -ErrorAction SilentlyContinue
-          $p = Start-Process -FilePath build\Breach.exe -ArgumentList "--alltests","--mute" -Wait -PassThru
-          if (Test-Path build\mw4.log) { Select-String -Path build\mw4.log -Pattern "\[alltests\]|FAIL" | ForEach-Object { $_.Line } }
-          if (!(Select-String -Path build\mw4.log -Pattern "\[alltests\] bottest\s+OK" -Quiet)) { throw "bottest suite did not report OK" }
-          if ($p.ExitCode -ne 0) { throw "alltests failed (exit code $($p.ExitCode))" }
-      - name: Upload log
+          powershell -NoProfile -ExecutionPolicy Bypass -File run-tests.ps1 -Out build -Jobs 4
+          if ($LASTEXITCODE -ne 0) { throw "$LASTEXITCODE test suite(s) failed" }
+      - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mw4-log
-          path: build/mw4.log
+          name: mw4-logs
+          path: build/test-run/*/mw4.log
           if-no-files-found: ignore

@@ -15,7 +15,8 @@ const char* huntClassName(int c){static const char* n[]={"SCOUT","ENGINEER","MED
 const char* huntPhaseName(int p){static const char* n[]={"WAITING FOR PLAYERS","PREPARATION","THE HUNT","ESCALATION","EXTRACTION","ROUND COMPLETE"};return p>=0&&p<=HUNT_FINISHED?n[p]:"HUNT";}
 const char* huntOutcomeName(int r){static const char* n[]={"","HUNTER ELIMINATED","SURVIVOR EXTRACTED","ALL SURVIVORS ELIMINATED","TIME EXPIRED","HUNTER DISCONNECTED","SURVIVORS DISCONNECTED","MATCH INTERRUPTED"};return r>=0&&r<=HUNT_ABORTED?n[r]:"";}
 HuntKit huntKit(bool hunter,int c){
-    HuntKit k;if(hunter){k.primary=W_BASTION;k.primaryMag=80;k.primaryReserve=160;k.secondary=W_DEAGLE;k.secondaryMag=7;k.secondaryReserve=21;k.smoke=0;return k;}
+    HuntKit k;k.secondary=W_DEAGLE;k.secondaryMag=7;k.secondaryReserve=21;
+    if(hunter){k.primary=W_BASTION;k.primaryMag=80;k.primaryReserve=160;k.smoke=0;return k;}
     if(c==HUNT_SCOUT){k.primary=W_MP7;k.primaryMag=40;k.primaryReserve=80;k.flash=1;}
     else if(c==HUNT_ENGINEER){k.primary=W_SPAS;k.primaryMag=6;k.primaryReserve=18;}
     else if(c==HUNT_MEDIC){k.primary=W_MP7;k.primaryMag=40;k.primaryReserve=40;k.smoke=2;}

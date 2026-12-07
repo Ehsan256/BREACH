@@ -61,7 +61,7 @@ void Game::christmasGroundBots(float dt){
     const int piece=structureRay(eye,direction,std::min(range,wall+.003f),structureDistance);
     if(piece>=0){structureDamage(piece,35,eye);structureSync(true);addTracer(eye,eye+direction*structureDistance);}
     else if(entering)return;
-    else if(lineOfSight(eye,target->pos+Vec3(0,1.05f,0))){pvpDamage(santa->id,target->id,christmas.stage==CHRISTMAS_SIEGE?CHRISTMAS_SIEGE_RIFLE_DAMAGE:12.f,false,eye,christmas.stage==CHRISTMAS_SIEGE?0:1);addTracer(eye,target->pos+Vec3(0,1.05f,0));}
+    else if(lineOfSight(eye,target->pos+Vec3(0,1.05f,0))){pvpDamage(santa->id,target->id,christmas.stage==CHRISTMAS_SIEGE?CHRISTMAS_SIEGE_RIFLE_DAMAGE:12.f,false,eye,christmas.stage==CHRISTMAS_SIEGE?W_M4:W_DEAGLE);addTracer(eye,target->pos+Vec3(0,1.05f,0));}
     audio.playAt(christmas.stage==CHRISTMAS_SIEGE?SND_RIFLE:SND_PISTOL,eye,cameraPos(),cameraRight(),.6f);
-    for(auto& e:enemies)if(e.pvpBotId==santa->id){e.yaw=std::atan2(-direction.x,-direction.z);e.operatorPitch=std::asin(clampf(direction.y,-1,1));e.operatorWeapon=christmas.stage==CHRISTMAS_SIEGE?0:1;break;}
+    for(auto& e:enemies)if(e.pvpBotId==santa->id){e.yaw=std::atan2(-direction.x,-direction.z);e.operatorPitch=std::asin(clampf(direction.y,-1,1));e.operatorWeapon=christmas.stage==CHRISTMAS_SIEGE?W_M4:W_DEAGLE;break;}
 }

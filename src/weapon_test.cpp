@@ -108,7 +108,7 @@ int Game::runReloadTests() {
     };
 
     // ------------------------------------------------------------------ 1/2: normal + empty reload for every reloadable weapon
-    for (int wi = 0; wi < 4; wi++) {
+    for (int wi : {W_M4, W_DEAGLE, W_M134, W_M24}) {
         const WeaponDef& d = WEAPONS[wi];
         for (int empty = 0; empty < 2; empty++) {
             if (!empty && d.magSize <= 1) continue;      // a 1-round magazine is either full or empty: no tactical reload
@@ -142,7 +142,7 @@ int Game::runReloadTests() {
     {
         const float dts[4] = {1.0f / 240.0f, 1.0f / 60.0f, 1.0f / 15.0f, 0.37f};
         bool all = true; int bad = 0;
-        for (int wi = 0; wi < 4; wi++) for (int empty = 0; empty < 2; empty++) for (int k = 0; k < 4; k++) {
+        for (int wi : {W_M4, W_DEAGLE, W_M134, W_M24}) for (int empty = 0; empty < 2; empty++) for (int k = 0; k < 4; k++) {
             const int m0 = (empty || WEAPONS[wi].magSize <= 2) ? 0 : 2; WeaponState w; w.mag = m0; w.reserve = 500;
             int cnt[8] = {0}; int ev = reloadStart(w, wi);
             auto acc = [&](int e) {
@@ -172,7 +172,7 @@ int Game::runReloadTests() {
         bool midReload = w.reloading && !w.rl.committed;
         press('2'); tick(1);
         report("switch before commit: ammo unchanged, reload cleared",
-               midReload && curWeapon == W_DEAGLE && !W(W_M4).reloading && W(W_M4).rl.phase == RP_NONE && W(W_M4).mag == 10 && W(W_M4).reserve == 90,
+               midReload && curWeapon == W_M134 && !W(W_M4).reloading && W(W_M4).rl.phase == RP_NONE && W(W_M4).mag == 10 && W(W_M4).reserve == 90,
                "mid %d mag %d reserve %d cur %d", midReload, W(W_M4).mag, W(W_M4).reserve, curWeapon);
         tick(40);   // finish equip, nothing else must change
         report("switch before commit: no late commit after the weapon is gone", W(W_M4).mag == 10 && W(W_M4).reserve == 90, "mag %d reserve %d", W(W_M4).mag, W(W_M4).reserve);
@@ -358,7 +358,7 @@ int Game::runReloadTests() {
     }
 
     // ------------------------------------------------------------------ 13b: reload animation continuity (no hand / gun / mag pops)
-    for (int wi = 0; wi < 4; wi++) for (int empty = 0; empty < 2; empty++) {
+    for (int wi : {W_M4, W_DEAGLE, W_M134, W_M24}) for (int empty = 0; empty < 2; empty++) {
         resetAll(); selectWeapon(wi);
         setAmmo(wi, empty ? 0 : WEAPONS[wi].magSize / 2, WEAPONS[wi].magSize * 3);
         tick(90);   // let the pose settle
@@ -393,12 +393,12 @@ int Game::runReloadTests() {
         resetAll(); selectWeapon(W_M4); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0;
         tick(120);
         // sway lags behind the view rotation (turn left => gun shifts right in view) and returns
-        player.yaw += 0.10f; tick(1);
+        for (int i = 0; i < 12; i++) { player.yaw += 0.10f / 12; tick(1); }   // sway follows turn rate, so turn over several frames
         float sx = vm.swayX, sry = vm.swayRY;
         tick(150);
         report("sway: turning left shifts/rotates the gun the opposite way, then recovers", sx > 0.01f && sry < -0.01f && std::fabs(vm.swayX) < 0.001f,
                "swayX*1000 %d swayRY*1000 %d after %d", (int)(sx * 1000), (int)(sry * 1000), (int)(vm.swayX * 1000));
-        player.pitch += 0.06f; tick(1);
+        for (int i = 0; i < 12; i++) { player.pitch += 0.06f / 12; tick(1); }
         float sy = vm.swayY; tick(150);
         report("sway: looking up drops the gun, then recovers", sy < -0.01f && std::fabs(vm.swayY) < 0.001f, "swayY*1000 %d", (int)(sy * 1000));
 
@@ -479,17 +479,19 @@ int Game::runReloadTests() {
     {
         // transition time, eased and fixed (0.18 - 0.28 s) for every weapon, both ways
         bool timesOk = true; int tIn[4] = {0}, tOut[4] = {0};
-        for (int wi = 0; wi < 4; wi++) {
+        const int adsGuns[4] = {W_M4, W_DEAGLE, W_M134, W_M24};
+        for (int i = 0; i < 4; i++) {
+            const int wi = adsGuns[i];
             resetAll(); selectWeapon(wi); player.pos = Vec3(0, 0, 25); tick(30);
             mouseDown[1] = true; int n = 0;
             while (adsT < 0.999f && n < 120) { tick(1); n++; }
-            tIn[wi] = (int)(n * DT * 1000);
+            tIn[i] = (int)(n * DT * 1000);
             mouseDown[1] = false; int m = 0;
             while (adsT > 0.001f && m < 120) { tick(1); m++; }
-            tOut[wi] = (int)(m * DT * 1000);
+            tOut[i] = (int)(m * DT * 1000);
             if (n * DT < 0.17f || n * DT > 0.29f || m * DT > 0.29f || m == 0) timesOk = false;
         }
-        report("ADS in/out takes 0.18-0.28 s per weapon (M4/G22/M134/M24 ms in)", timesOk, "%d %d %d %d", tIn[0], tIn[1], tIn[2], tIn[3]);
+        report("ADS in/out takes 0.18-0.28 s per weapon (M4/DEAGLE/M134/M24 ms in)", timesOk, "%d %d %d %d", tIn[0], tIn[1], tIn[2], tIn[3]);
 
         // zoom FOV follows the same eased value as the gun pose
         resetAll(); selectWeapon(W_M4); tick(30); mouseDown[1] = true; tick(40);
@@ -687,7 +689,7 @@ int Game::runReloadTests() {
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: legacy IDs and seventy arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 97 && WEAPONS[W_MP7].magSize == 40 && WEAPONS[W_AK].magSize == 30 && WEAPONS[W_DEAGLE].magSize == 7 &&
+        report("weapon table: legacy IDs and seventy arsenal additions present", MODERN_WEAPON_COUNT == 13 && PRE_ARSENAL_WEAPON_COUNT==24 && WEAPON_COUNT == 87 && WEAPONS[W_MP7].magSize == 40 && WEAPONS[W_AK].magSize == 30 && WEAPONS[W_DEAGLE].magSize == 7 &&
                WEAPONS[W_MP7].automatic && !WEAPONS[W_DEAGLE].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint
@@ -1069,7 +1071,7 @@ int Game::runReloadTests() {
 
         selectWeapon(W_M4); tick(30); wheelQueue = 5;
         for (int i = 0; i < 60 * 4; i++) tick(1);
-        report("five fast notches queue up instead of being swallowed (0 -> 5)", curWeapon == W_SPAS && wheelQueue == 0, "slot %d queue %d", curWeapon, wheelQueue);
+        report("five fast notches queue up instead of being swallowed (0 -> 5)", curWeapon == W_M320 && wheelQueue == 0, "slot %d queue %d", curWeapon, wheelQueue);
     }
 
     // ---- katana: damage buff + three-hit chain + finisher cleave
@@ -1226,11 +1228,11 @@ int Game::runReloadTests() {
         int selAfter = wpnMenuSel; int gunDuring = curWeapon;
         tick(20); keys['X'] = false; tick(2);
         report("weapon menu: hold X opens it, the wheel drives the list (not the gun), releasing X equips the highlight",
-               opened && selAfter == 9 && gunDuring == W_M4 && curWeapon == W_DEAGLE && !wpnMenuOpen, "sel %d gun %d now %d open %d", selAfter, gunDuring, curWeapon, wpnMenuOpen);
+               opened && selAfter == W_RPG && gunDuring == W_M4 && curWeapon == W_RPG && !wpnMenuOpen, "sel %d gun %d now %d open %d", selAfter, gunDuring, curWeapon, wpnMenuOpen);
         resetAll(); selectWeapon(W_M4); tick(30);
         keys['X'] = true; pressed['X'] = true; tick(1); keys['X'] = false; tick(3); bool sticky = wpnMenuOpen;
         pressed['S'] = true; tick(1); pressed['S'] = false; pressed[VK_RETURN] = true; tick(1);
-        report("weapon menu: a tap keeps it open; S then Enter equips the next gun", sticky && curWeapon == W_DEAGLE && !wpnMenuOpen, "gun %d", curWeapon);
+        report("weapon menu: a tap keeps it open; S then Enter equips the next gun", sticky && curWeapon == W_M134 && !wpnMenuOpen, "gun %d", curWeapon);
         resetAll(); selectWeapon(W_M4); setAmmo(W_M4, 30, 90); tick(30); keys['X'] = true; pressed['X'] = true; tick(1); keys['X'] = false; tick(3);
         mouseDown[0] = true; mousePressed[0] = true; int m0 = weapons[W_M4].mag; wheelQueue = 0; tick(1); mouseDown[0] = false;
         report("weapon menu: the click equips the highlight and does not fire", weapons[W_M4].mag == m0);
@@ -1244,7 +1246,7 @@ int Game::runReloadTests() {
         int o; bool s, g;
         unpackAttach(packAttach(OPT_REDDOT, true, true), 0, o, s, g);
         bool rt = o == OPT_REDDOT && s && g;
-        unpackAttach(0xFF, 6, o, s, g);
+        unpackAttach(0xFF, W_M320, o, s, g);
         report("attachments pack into one byte and unknown bits are ignored (launcher takes none)", rt && o == -1 && !s && !g);
         int seq[4]; seq[0] = opticNow();
         for (int i = 1; i < 4; i++) { pressed['B'] = true; tick(1); seq[i] = opticNow(); tick(5); }
@@ -1380,7 +1382,7 @@ int Game::runReloadTests() {
                 }
             }
         }
-        report("B6 reload cancel at 14 points x 9 guns x switch/melee/grenade: ammo total never changes, reload ends", bad == 0 && runs == 9 * 3 * 14, "bad %d runs %d", bad, runs);
+        report("B6 reload cancel at 14 points x 8 guns x switch/melee/grenade: ammo total never changes, reload ends", bad == 0 && runs == 8 * 3 * 14, "bad %d runs %d", bad, runs);
         report("B6 a cancelled reload can be restarted and still fills the magazine", refill == 0, "bad %d", refill);
     }
 
@@ -1773,6 +1775,7 @@ int Game::runReloadTests() {
     {
         const UpgLevels savedLevels=g_upgLocal;
         for(int wi=PRE_ARSENAL_WEAPON_COUNT;wi<WEAPON_COUNT;wi++) {
+            if(isRemovedWeapon(wi))continue;   // retired guns cannot be equipped
             g_upgLocal.lvl[wi]=0;
             bool finite=true;
             for(int mode=0;mode<5;mode++) {
@@ -1856,7 +1859,7 @@ int Game::runReloadTests() {
         report("arsenal LMG: actual grasp contact reaches the modeled container surface",gap<.004f&&length(profile.geometry.grabP-profile.geometry.seat-contact)<1e-5f,
                "weapon %d gap tenths mm %d",wi,int(std::min(gap,9.f)*10000));
     }
-    for(int wi=W_ARSENAL_RV_01;wi<=W_ARSENAL_RV_04;wi++) {
+    for(int wi:{W_ARSENAL_RV_03}) {   // RV-01 and RV-04 are retired
         resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
         casings.clear();tryFire();tick(10);
         report("arsenal revolver: retains spent cases during firing and cycles its hammer",casings.empty()&&weaponEjectProfile(wi).when==EJ_ON_OPEN&&weaponFireSound(wi)==SND_PISTOL&&vm.slideBack==0,"weapon %d",wi);
@@ -1883,9 +1886,9 @@ int Game::runReloadTests() {
 
     }
     {
-        resetAll();selectWeapon(W_ARSENAL_RV_01);W(W_ARSENAL_RV_01).armoryConfigured=false;setAmmo(W_ARSENAL_RV_01,0,18);tick(30);press('R');tick(55);
+        resetAll();selectWeapon(W_ARSENAL_RV_03);W(W_ARSENAL_RV_03).armoryConfigured=false;setAmmo(W_ARSENAL_RV_03,0,18);tick(30);press('R');tick(55);
         const Mat4 crane=vm.handling.crane;switchWeapon(W_M4);
-        bool retained=vm.handling.holster&&vm.handling.holsterWeapon==W_ARSENAL_RV_01;
+        bool retained=vm.handling.holster&&vm.handling.holsterWeapon==W_ARSENAL_RV_03;
         for(int i=0;i<16;i++)retained&=std::fabs(vm.handling.holsterCrane.m[i]-crane.m[i])<.0001f;
         tick();report("arsenal revolver: switching retains the outgoing crane pose during the holster",retained&&vm.handling.holster);
     }

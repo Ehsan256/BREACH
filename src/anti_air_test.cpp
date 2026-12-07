@@ -37,6 +37,7 @@ int runAntiAirTests(Game& g) {
     auto activeMissiles=[&](){return (int)std::count_if(g.antiAir.missiles.begin(),g.antiAir.missiles.end(),[](const AntiAirMissile& m){return m.active;});};
     const auto originalRules=*pvpRulesForMap(g.mapIndex);auto rules=originalRules;rules.modeMask=(1u<<PVP_COUNT)-1;pvpRegisterRules(g.mapIndex,rules);
     for(int mode=0;mode<PVP_COUNT;mode++){
+        if(mode==PVP_INFECTION){ck("Infection is LAN-only and refuses an offline start",!g.pvpStart(mode));continue;}
         if(mode==PVP_CASTEL)continue; // Actual authored castle is covered by --palace-hazard-test.
         if(pvpFixedArenaMode(mode)){
             g.pvpStop();g.mapIndex=mode==PVP_CHRISTMAS?christmasMapId():mode==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();g.buildLevel();ready(mode);

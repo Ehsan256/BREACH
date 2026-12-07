@@ -105,7 +105,7 @@ int runArmoryGameTests(Game&) {
     auto& inventory = prog::g_prof.inventory;
     fresh(g);
     check("RPG is on zero by default and unassigned guns remain in the quick menu",
-        g.weaponSlot(9)==W_RPG&&g.weaponSlot(10)==W_DEAGLE&&g.weaponSlot(11)==signatureWeapon(g_set.skin));
+        g.weaponSlot(9)==W_RPG&&g.weaponSlot(8)==W_DEAGLE&&g.weaponSlot(10)==signatureWeapon(g_set.skin)&&g.weaponRows()==11);
     armory::assignWeaponKey(prog::g_prof.weaponKeys,1,W_RPG);
     g.pressed['2']=true;g.updateWeapons(.016f);
     check("actual number-key input selects the customized RPG slot",g.curWeapon==W_RPG);
