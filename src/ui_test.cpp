@@ -121,9 +121,53 @@ int runUiKitTests() {
     check("Enter commits the text", !st.editing && e.type == Event::CHANGE && e.text == "ABC");
     key(VK_RETURN); key('Z'); e = key(VK_ESCAPE);
     check("Escape discards the typing", !st.editing && e.type == Event::NONE);
-    key(VK_RETURN, true); key(VK_UP, true); key(VK_RIGHT, true);
-    check("The controller can enter text with the d-pad", st.editText == "ACA");
-    key(VK_LEFT, true); key(VK_ESCAPE, true);
+    {
+        auto padKey = [&](int vk, unsigned short mask) { Input in; in.pad = true; in.padPressed = mask; if (vk) in.pressed[vk] = true; return frame(in); };
+        auto a = [&]() { return padKey(VK_RETURN, 0x1000); };
+        padKey(VK_RETURN, 0x1000);
+        check("A on a text field opens the on-screen keyboard", st.editing && st.osk && st.editText == "AB");
+        padKey(0, 0x4000); padKey(0, 0x4000);
+        a(); padKey(VK_RIGHT, 0); a();
+        check("X deletes and the d-pad plus A types keys", st.editText == "QW");
+        padKey(0, 0x8000); padKey(VK_LEFT, 0); padKey(VK_LEFT, 0); a();
+        check("Y adds a space and the cursor wraps along a row", st.editText == "QW P");
+        a();
+        check("The keyboard respects the field length", st.editText == "QW P");
+        e = padKey(VK_ESCAPE, 0x0010);
+        check("START finishes even though it also arrives as Esc", !st.editing && e.type == Event::CHANGE && e.text == "QW P");
+        padKey(VK_RETURN, 0x1000); padKey(0, 0x4000); e = padKey(VK_ESCAPE, 0x2000);
+        check("B cancels the keyboard without a change", !st.editing && e.type == Event::NONE);
+        padKey(VK_RETURN, 0x1000); st.editText.clear();
+        bool reached = true;
+        for (const Control& k : keyboardControls(control(A_NAME).rect, W, H)) {   // walk to every key with the d-pad
+            const auto keys = keyboardControls(control(A_NAME).rect, W, H);
+            for (int step = 0; step < 40 && keys[st.keyAt].value != k.value; step++) {
+                const Rect &at = keys[st.keyAt].rect;
+                padKey(at.y < k.rect.y ? VK_DOWN : at.y > k.rect.y ? VK_UP : at.x < k.rect.x ? VK_RIGHT : VK_LEFT, 0);
+            }
+            reached &= keys[st.keyAt].value == k.value;
+        }
+        check("Every key is reachable with the d-pad", reached);
+        // the mouse works on the same keyboard, and a click inside it never ends the edit
+        const auto keys = keyboardControls(control(A_NAME).rect, W, H);
+        mouse(keys[10].rect.x + 4, keys[10].rect.y + 4, true);
+        const Rect box = keyboardRect(control(A_NAME).rect, W, H);
+        mouse(box.x + 2, box.y + 2, true);
+        check("Clicking a key types it and the panel keeps the edit open", st.editing && st.editText == "Q");
+        key(VK_BACK); key('Z');
+        check("A physical keyboard still types while the keyboard is up", st.editText == "Z");
+        e = mouse(keys.back().rect.x + 4, keys.back().rect.y + 4, true);
+        check("DONE commits the draft", !st.editing && e.type == Event::CHANGE && e.text == "Z");
+        bool clear = true;
+        for (const auto& size : {std::make_pair(800.f, 600.f), std::make_pair(1280.f, 720.f), std::make_pair(1920.f, 1080.f), std::make_pair(2560.f, 1080.f)}) {
+            const float s = uiScale(size.first, size.second);
+            for (const Rect& field : {Rect{48 * s, 120 * s, 270 * s, 44 * s}, Rect{48 * s, size.second - 118 * s, 480 * s, 52 * s}}) {
+                const Rect k = keyboardRect(field, size.first, size.second);
+                clear &= k.x >= 0 && k.y >= 0 && k.right() <= size.first && k.bottom() <= size.second && (k.bottom() <= field.y || k.y >= field.bottom());
+            }
+        }
+        check("The keyboard fits the screen and never covers its field", clear);
+    }
 
     // ---- tabs, shortcuts, back
     st.focus(A_PLAY); e = key('E');
@@ -259,5 +303,8 @@ int runUiGallery(HUD& hud, const Font& body, const Font& title, int w, int h, co
     draw("ui_gallery_dropdown.bmp");
     p->state.dropOpen = false; p->state.dialog = unsavedDialog(1);
     draw("ui_gallery_dialog.bmp");
+    p->state.dialog.open = false; p->state.focus(A_NAME); p->state.barValid = false; stack.update(in);
+    p->state.editing = p->state.osk = true; p->state.editText = "ALPHA"; p->state.keyAt = 10;
+    draw("ui_gallery_keyboard.bmp");
     return fail;
 }

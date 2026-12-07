@@ -135,6 +135,23 @@ void paintTooltip(Painter& p, const State& st, const Control& c, bool hovered) {
     p.wrapped({x + GUTTER * s, y + GUTTER * s, textW, h - GUTTER * s}, TYPE_LABEL, INK, c.tooltip);
 }
 
+void paintKeyboard(Painter& p, const State& st, const Control& owner) {
+    const float s = p.s;
+    const Rect box = shifted(keyboardRect(owner.rect, p.W, p.H), p.dx);
+    fill(p, box, PANEL);
+    frameRect(p, box, 2, alpha(DIM, 0.6f));
+    const std::string typed = (owner.secret ? std::string(st.editText.size(), '*') : st.editText) + "_";
+    p.text(box.x + GUTTER * s, box.y + 16 * s, TYPE_LABEL, DIM, owner.label, box.w * 0.28f);
+    p.text(box.x + box.w * 0.32f, box.y + 14 * s, TYPE_BODY, INK, typed, box.w * 0.66f);
+    const auto keys = keyboardControls(owner.rect, p.W, p.H);
+    for (int i = 0; i < (int)keys.size(); i++) {
+        const bool focused = i == st.keyAt;
+        const Rect r = shifted(keys[i].rect, p.dx);
+        fill(p, r, focused ? AMBER : FILL_HOVER);
+        p.centered(r, TYPE_BODY, focused ? ON_AMBER : INK, keys[i].label);
+    }
+}
+
 void paintDialog(Painter& p, const State& st) {
     const Dialog& d = st.dialog;
     const float s = p.s, pad = SPACE_L * s;
@@ -251,6 +268,7 @@ void paintStack(Painter& p, Stack& stack) {
             const State& st = screen.state;
             const int focus = findControl(frame.controls, st.focusAction, st.focusValue);
             if (st.dropOpen && focus >= 0) paintDropdown(p, st, frame.controls[focus]);
+            if (st.editing && st.osk && focus >= 0) paintKeyboard(p, st, frame.controls[focus]);
             if (st.dialog.open) paintDialog(p, st);
             paintFooter(p, st, frame);
             if (!st.dialog.open) {
@@ -299,8 +317,10 @@ std::vector<Shortcut> footerPrompts(const State& state, const Frame& frame) {
         Shortcut s; s.vk = vk; s.pad = pad; s.label = text; out.push_back(s);
     };
     const bool modal = state.dialog.open || state.dropOpen || state.editing;
-    add(VK_RETURN, 0x1000, state.editing ? "DONE" : "SELECT");
+    const bool typing = state.editing && state.osk && state.pad;   // controller prompts for the on-screen keyboard
+    add(VK_RETURN, 0x1000, typing ? "TYPE" : state.editing ? "DONE" : "SELECT");
     add(VK_ESCAPE, 0x2000, modal ? "CANCEL" : "BACK");
+    if (typing) { add(0, 0x4000, "DELETE"); add(0, 0x8000, "SPACE"); add(0, 0x0010, "DONE"); }
     if (modal) return out;
     int tabs = 0;
     for (const Control& c : frame.controls) tabs += c.kind == TAB && c.action != 0;

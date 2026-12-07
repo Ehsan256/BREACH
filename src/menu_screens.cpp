@@ -326,7 +326,7 @@ struct MenuScreen : uikit::Screen {
         const float s = scale(), m = 48 * s, w = W - 2 * m, ay = actionY(), ah = 52 * s;
         if (g.lobbyPwOpen) {
             Control& pw = f.add(uikit::TEXT_FIELD, SC_PASSWORD, {m, top(), 640 * s, 52 * s}, "PASSWORD");
-            pw.text = g.lobbyPwText; pw.maxLength = 24;
+            pw.text = g.lobbyPwText; pw.maxLength = 24; pw.secret = true;
             button(f, SC_JOIN, {m, top() + 64 * s, 314 * s, 52 * s}, "JOIN").enabled = !g.lobbyPwText.empty();
             button(f, SC_PWCANCEL, {m + 326 * s, top() + 64 * s, 314 * s, 52 * s}, "CANCEL");
             return SC_PASSWORD;
