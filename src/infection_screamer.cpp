@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hud_layout.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -52,7 +53,7 @@ bool Game::infectionTakeScreamCue(const PvpPlayer& p) {
 void Game::infectionScreamHud() {
     const float remaining=infectionScreamRemaining();if(remaining<=0)return;
     const auto* me=pvpm.find(pvpLocalId());if(!me || !me->alive || state!=ST_PLAY)return;
-    const float u=std::min(width/1280.f,height/720.f),fade=clampf(remaining/.22f,0,1);
+    const float u=hud720((float)width,(float)height),fade=clampf(remaining/.22f,0,1);
     const Vec4 red(1,.20f,.30f,fade);
     const bool infected=me->team==INFECTION_INFECTED;
     char title[96];std::snprintf(title,sizeof title,infected?"SCREAM / HUMAN SIGNALS  %.1fs":"SCREAMER HAS EXPOSED YOU  %.1fs",remaining);

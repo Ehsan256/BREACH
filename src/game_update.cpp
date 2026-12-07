@@ -448,6 +448,7 @@ void Game::update(float dt) {
             player.pitch = lerpf(player.pitch, -0.55f, std::min(1.0f, dt * 2.0f));
         }
         player.landDip = lerpf(player.landDip, 0.0f, dt * 2.0f);
+        updateLocoState(dt);
         if(!deathLoadoutOpen&&!deadPause) { if(huntOn())huntSpectate(dt);else if(gameMode==MODE_EXTRACTION)extractionLifeCamera(dt);else if(!infectionOn())progDeadUpdate(dt); }      // killcam / spectate / free cam camera (prog_game.cpp)
         updateFX(dt);
         if (net.active()) {   // keep syncing while dead: otherwise a dead host freezes every client's world
@@ -552,6 +553,11 @@ void Game::update(float dt) {
 }
 
 void Game::updatePlayer(float dt) {
+    updatePlayerMotion(dt);
+    updateLocoState(dt);
+}
+
+void Game::updatePlayerMotion(float dt) {
     rpgUpdateLocal(dt, player.onGround);      // RPG launch tumble / recovery bookkeeping (rpg_game.cpp)
     if(gunshipOperator(gunshipLocalId())) {
         const auto* f=gunshipLocalFlight();player.pos=f->body;player.vel={};player.yaw=f->bodyYaw;player.pitch=-.55f;
@@ -620,15 +626,60 @@ void Game::updatePlayer(float dt) {
     if(gameMode==MODE_EXTRACTION)player.rootT=std::max(0.f,exLife.slots[extractionLocalId()].recovery);
     if(player.rootT>0){ix=iz=0;player.vel.x=player.vel.z=0;}
     const bool harpy=infectionFlying(pvpLocalId());
-    const bool sprintIn=harpy||inputToggled(g_set.sprintToggle,sprintLatch,actDown(ACT_SPRINT),actPressed(ACT_SPRINT));
-    const bool jump=actDown(ACT_JUMP);
+    // Modern controller (M2-M4). Riot / Knockout, infected bodies and MW4_LEGACY_MOTION keep the previous rules.
+    const bool modern=modernMotion();
+    const bool creature=infectionOn()&&infectionInfected(pvpLocalId());
+    const LocoTuning& tune=locoTuning();
+    const LocoProfile& gait=locoProfile(curWeapon);
+    LocoControl& motion=player.motion;
+    const bool jumpHeld=actDown(ACT_JUMP);
+    const bool jumpEdge=actPressed(ACT_JUMP)||(jumpHeld&&!motion.jumpWas);
+    motion.jumpWas=jumpHeld;
+    motion.jumpBuffer=jumpEdge?tune.jumpBuffer+dt:std::max(0.f,motion.jumpBuffer-dt);
+    const bool jump=modern?motion.jumpBuffer>0:jumpHeld;      // modern: one press, one jump
+    const bool sprintDown=actDown(ACT_SPRINT);
+    const bool sprintEdge=actPressed(ACT_SPRINT)||(sprintDown&&!motion.sprintWas);
+    motion.sprintWas=sprintDown;
+    motion.sprintPressAge+=dt;
+    bool sprintPress=actPressed(ACT_SPRINT);
+    bool tacAsk=false;
+    if(modern&&sprintEdge) {
+        if(g_set.adsToggle)adsLatch=false;                      // sprinting drops a latched sight
+        tacAsk=g_set.autoTacSprint||motion.sprintPressAge<=tune.tacDoubleTap;
+        motion.sprintPressAge=0;
+        // Toggle sprint: a second press while running upgrades to tactical instead of stopping.
+        if(g_set.sprintToggle&&sprintLatch&&player.sprinting&&!motion.tacActive&&motion.tacCharge>=tune.tacMinStart&&gait.tacTime>0) {
+            tacAsk=true;sprintPress=false;
+        }
+    }
+    const bool sprintIn=harpy||inputToggled(g_set.sprintToggle,sprintLatch,sprintDown,sprintPress);
+    if(tacAsk)motion.tacWanted=true;
+    if(!sprintIn&&!g_set.sprintToggle&&motion.sprintPressAge>tune.tacDoubleTap)motion.tacWanted=false;
+    if(g_set.sprintToggle&&!sprintIn)motion.tacWanted=false;
+    // Fire / ADS intent ends the sprint; the weapon still needs its sprint-out time (updateWeapons).
+    bool combat=false;
+    if(modern&&!disguised&&state==ST_PLAY&&!wpnMenuOpen&&!upg.open&&!waveSupport.open) {
+        const bool adsWanted=g_set.adsToggle?adsLatch!=mousePressed[1]:mouseDown[1];
+        combat=adsWanted||mouseDown[0]||mousePressed[0]||fireBufT>0;
+    }
+    motion.sprintBlockT=combat?tune.sprintResume:std::max(0.f,motion.sprintBlockT-dt);
+    if(combat){motion.tacWanted=false;if(g_set.sprintToggle)sprintLatch=false;}
+    // Speed multipliers shared by every gait (weapon, mode, water).
+    const float weaponMove = weaponMovementMul(weapons[curWeapon], curWeapon);
+    const float riotSpeed=rocketRiotMoveScale();
+    float moveScale = antiAirHandsBusy() ? .8f : weaponMove;
+    if(huntOn())moveScale*=huntMoveScale(pvpLocalId());
+    if(infectionOn())moveScale*=pvpm.infectionSpeed(pvpLocalId());
+    if(christmasOn())moveScale*=christmas.moveScale(pvpLocalId());
+    moveScale*=pvpm.evolutionRushScale(pvpLocalId())*riotSpeed*trav.speedMul;     // trav: shallow water slowdown (1.0 elsewhere)
+    const float sprintTop=gait.sprint*modesSprintMul()*moveScale;
     player.slideCooldown=std::max(0.f,player.slideCooldown-dt);
     player.slideT=std::max(0.f,player.slideT-dt);
     player.slideBuffer=std::max(0.f,player.slideBuffer-dt);
     const float flatSpeed=length(Vec3(player.vel.x,0,player.vel.z));
     const bool slideAllowed=state==ST_PLAY&&player.health>0&&player.onGround&&!huntOn()&&!disguised&&
         !(huntPlayer&&huntPlayer->status==HUNT_DOWNED)&&!player.launch.active&&
-        player.rootT<=0&&player.mantleT<=0&&trav.onLadder<0&&!trav.waterAt(player.pos)&&!antiAirHandsBusy()&&!wpnMenuOpen&&!jump;
+        player.rootT<=0&&player.mantleT<=0&&trav.onLadder<0&&!trav.waterAt(player.pos)&&!antiAirHandsBusy()&&!wpnMenuOpen&&(modern||!jump);
     // host stamina rule (match settings): none = always empty, infinite = always full, else a tank of that percent
     const bool endlessStamina=christmasOn()||infectionEndlessStamina(); // overrides the host stamina rule
     if(endlessStamina)player.stamina=1;
@@ -637,25 +688,44 @@ void Game::updatePlayer(float dt) {
     const float staminaScale=matchApplied.staminaScale();
     const float slideCost=std::min(1.f,.12f*staminaScale);
     if(!slideAllowed||flatSpeed<2.6f)player.slideT=0;
-    const bool canBufferSlide=slideAllowed&&iz>.1f&&!aiming&&(endlessStamina||!matchApplied.staminaNone());
+    // Slide cancel: press again, hold-and-release, or jump (the slide-jump keeps the momentum).
+    bool slideCancelled=false;
+    if(modern&&player.slideT>0) {
+        motion.slideAge+=dt;
+        const bool held=actDown(ACT_SLIDE);
+        if(motion.slideKeyHeld&&held)motion.slideHold+=dt;
+        else if(motion.slideKeyHeld){motion.slideKeyHeld=false;slideCancelled=motion.slideHold>=tune.slideCancelHold;}
+        if(motion.slideAge>.1f&&(actPressed(ACT_SLIDE)||actPressed(ACT_CROUCH)))slideCancelled=true;
+        if(jumpEdge){slideCancelled=true;motion.slideJump=true;}
+        if(slideCancelled){player.slideT=0;crouchLatch=false;}
+    }
+    const bool canBufferSlide=slideAllowed&&iz>.1f&&(modern||!aiming)&&(endlessStamina||!matchApplied.staminaNone());
     if(!canBufferSlide)player.slideBuffer=0;
-    else if(actPressed(ACT_SLIDE)&&!player.crouched&&player.slideCooldown<=0)player.slideBuffer=.22f;
-    if(player.slideBuffer>0&&sprintIn&&flatSpeed>=4.5f&&player.stamina>=slideCost) {
-        player.slideT=.70f;
-        player.slideCooldown=1.15f;
+    else if(actPressed(ACT_SLIDE)&&!player.crouched&&player.slideCooldown<=0&&!slideCancelled)player.slideBuffer=.22f;
+    const float slideEntry=modern?sprintTop*tune.slideMinSpeed:4.5f;
+    if(player.slideBuffer>0&&sprintIn&&flatSpeed>=slideEntry&&player.stamina>=slideCost&&(!modern||motion.sprintBlockT<=0)) {
+        player.slideT=modern?tune.slideTime:.70f;
+        player.slideCooldown=modern?tune.slideCooldown:1.15f;
         player.slideBuffer=0;
         player.stamina=std::max(0.f,player.stamina-slideCost);
         player.staminaDelay=1.f;
+        if(modern) {
+            motion.slideAge=motion.slideHold=0;motion.slideKeyHeld=true;
+            // Entry boost, never stacking past sprint speed plus the boost.
+            const float boosted=std::max(flatSpeed,std::min(flatSpeed+tune.slideBoost,sprintTop+tune.slideBoost));
+            player.vel.x*=boosted/flatSpeed;player.vel.z*=boosted/flatSpeed;
+        }
     }
     player.slidePose+=(float(player.slideT>0)-player.slidePose)*(1-std::exp(-16.f*dt));
     // The default C binding also serves as a legacy crouch alias. Keep it
     // from dropping the player to crouch speed while a sprint slide builds.
     const int crouchKey=g_set.key[ACT_CROUCH];
     const bool slideOwnsAlias=g_set.key[ACT_SLIDE]==settingsAltKey(ACT_CROUCH)&&
-        ((canBufferSlide&&sprintIn)||player.slideT>0);
+        ((canBufferSlide&&sprintIn)||player.slideT>0||slideCancelled);
     const bool crouchDown=slideOwnsAlias?keys[crouchKey]:actDown(ACT_CROUCH);
     const bool crouchPressed=slideOwnsAlias?pressed[crouchKey]:actPressed(ACT_CROUCH);
-    bool wantCrouch=inputToggled(g_set.crouchToggle,crouchLatch,crouchDown,crouchPressed);
+    bool wantCrouch=inputToggled(g_set.crouchToggle,crouchLatch,crouchDown,crouchPressed&&!slideCancelled);
+    if(motion.slideJump){wantCrouch=false;crouchLatch=false;}
     if(player.slideT>0||infectionGrappleTucked(pvpLocalId()))wantCrouch=true;
     if (!wantCrouch && player.crouched) {
         // only stand up when there is headroom for the standing hull
@@ -688,9 +758,16 @@ void Game::updatePlayer(float dt) {
 
     if (g_set.sprintToggle && (iz <= 0.1f && player.onGround && length2(Vec3(player.vel.x, 0, player.vel.z)) < 0.25f && sprintAge > 0.25f)) sprintLatch = false;   // stopped: the latch ends (a press while standing waits for forward)
     sprintAge = sprintLatch ? (iz > 0.1f ? sprintAge + dt : sprintAge) : 0.0f;
-    bool wantSprint = sprintIn && !antiAirHandsBusy() && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f && player.rootT <= 0.0f;
+    bool wantSprint = sprintIn && !antiAirHandsBusy() && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f && player.rootT <= 0.0f &&
+        (!modern || motion.sprintBlockT <= 0.0f);
     if (g_set.sprintToggle && (aiming || (wantCrouch&&player.slideT<=0) || player.stamina <= 0.04f)) sprintLatch = false;
+    const bool wasSprinting = player.sprinting;
     player.sprinting = wantSprint && length2(wish) > 0.01f;
+    if (g_set.autoTacSprint && player.sprinting && !wasSprinting) motion.tacWanted = true;
+    // Tactical sprint: limited charge; a reload (or pressing reload) drops back to a normal sprint.
+    if (actPressed(ACT_RELOAD)) motion.tacWanted = false;
+    const bool tac = locoTacStep(motion, modern && player.sprinting && !weapons[curWeapon].reloading && !disguised && !trav.waterAt(player.pos),
+                                 gait.tacTime, dt, tune);
 
     if (player.sprinting) {
         player.stamina = std::max(0.0f, player.stamina - dt * 0.115f * staminaScale);
@@ -706,26 +783,27 @@ void Game::updatePlayer(float dt) {
     // ---- Source/CS-style movement (metres, seconds) ----
     bool walk = (keys[VK_MENU] || (actDown(ACT_SPRINT) && iz <= 0.1f)) && !wantCrouch && !player.sprinting;
     player.walking = walk;
-    float maxSpeed = 5.3f;
-    if (wantCrouch) maxSpeed = 2.6f;
-    else if (player.sprinting) maxSpeed = 7.9f * modesSprintMul();
-    else if (aiming) maxSpeed = 3.2f;
-    else if (walk) maxSpeed = 2.9f;
-
-    const float weaponMove = weaponMovementMul(weapons[curWeapon], curWeapon);
-    maxSpeed *= antiAirHandsBusy() ? .8f : weaponMove;
-    if(huntOn())maxSpeed*=huntMoveScale(pvpLocalId());
+    float maxSpeed;
+    if (modern) {
+        const float dir = locoDirScale(ix, iz, tune);
+        if (wantCrouch) maxSpeed = (aiming ? std::min(gait.crouch, gait.ads) : gait.crouch) * dir;
+        else if (player.sprinting) maxSpeed = (tac ? gait.tac : gait.sprint) * modesSprintMul();
+        else if (aiming) maxSpeed = gait.ads * dir;
+        else if (walk) maxSpeed = gait.walk * tune.slowWalk * dir;
+        else maxSpeed = gait.walk * dir;
+    } else {
+        maxSpeed = creature ? tune.infectedWalk : 5.3f;
+        if (wantCrouch) maxSpeed = creature ? tune.infectedCrouch : 2.6f;
+        else if (player.sprinting) maxSpeed = (creature ? tune.infectedSprint : 7.9f) * modesSprintMul();
+        else if (aiming) maxSpeed = creature ? tune.infectedAds : 3.2f;
+        else if (walk) maxSpeed = creature ? tune.infectedSlowWalk : 2.9f;
+    }
+    maxSpeed *= moveScale;
     if (infectionOn()) {
-        maxSpeed *= pvpm.infectionSpeed(pvpLocalId());
         if (infectionBraced()) maxSpeed=0;
         if (infectionInfected(pvpLocalId()) && meleeTimer > 0)
             maxSpeed *= infectionLunge ? (meleeStruck ? .50f : .57f) : (meleeStruck ? .84f : .68f);
     }
-    if(christmasOn())maxSpeed*=christmas.moveScale(pvpLocalId());
-    maxSpeed *= pvpm.evolutionRushScale(pvpLocalId());
-    const float riotSpeed=rocketRiotMoveScale();
-    maxSpeed *= riotSpeed;
-    maxSpeed *= trav.speedMul;     // traversal.h: shallow water slowdown (1.0 elsewhere)
     if (updateTraversal(dt, iz, wantCrouch, actPressed(ACT_JUMP))) {   // ladders, kill volumes, water
         if (player.launch.active) rpg::launchLand(player.launch, 0.0f, rpg::config());
         updateLocomotion(dt);
@@ -744,6 +822,7 @@ void Game::updatePlayer(float dt) {
             player.mantleT = player.mantleDur = mantleDuration(mTop - player.pos.y);     // 0.36 s for a low ledge .. 0.52 s for a 1.25 m one
             player.mantleFrom = player.pos; player.mantleTo = mTo;
             player.vel = Vec3(0, 0, 0); player.onGround = false;
+            motion.jumpBuffer = 0; motion.slideJump = false;
             audio.play(SND_JUMP, 0.30f, rndRange(-0.05f, 0.05f), rndRange(0.9f, 0.97f));
         }
     }
@@ -768,9 +847,11 @@ void Game::updatePlayer(float dt) {
         return;
     }
 
-    const float GRAVITY = 20.0f*evolutionChaosGravityScale()*rocketRiotGravityScale()*(harpy?INFECTION_HARPY_GRAVITY:1.f), JUMP_SPEED = harpy?INFECTION_HARPY_JUMP:rocketRiotJumpSpeed();
-    const float GROUND_ACCEL = refined?10.0f:6.0f, AIR_ACCEL = harpy?3.8f:12.0f, AIR_WISH_CAP = harpy?maxSpeed:0.76f;
-    const float FRICTION = refined?8.5f:6.0f, STOP_SPEED = 1.9f*riotSpeed, MAX_AIR_SPEED = (knockoutOn()?16.f:11.5f)*riotSpeed;
+    const float GRAVITY = 20.0f*evolutionChaosGravityScale()*rocketRiotGravityScale()*(harpy?INFECTION_HARPY_GRAVITY:1.f), JUMP_SPEED = harpy?INFECTION_HARPY_JUMP:modern?tune.jumpSpeed:rocketRiotJumpSpeed();
+    const float GROUND_ACCEL = modern?tune.accel:refined?10.0f:6.0f, AIR_ACCEL = harpy?3.8f:12.0f, AIR_WISH_CAP = harpy?maxSpeed:0.76f;
+    const auto* movementActor=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
+    const bool runner=movementActor&&movementActor->team==INFECTION_INFECTED&&movementActor->infection.kind==INFECTION_RUNNER;
+    const float FRICTION = modern?tune.friction:refined?8.5f:6.0f, STOP_SPEED = modern?tune.stopSpeed:1.9f*riotSpeed, MAX_AIR_SPEED = (runner?23.f:knockoutOn()?16.f:11.5f)*riotSpeed;
     // fall damage: fallDamage() in collision.h (C6)
 
     float wishLen = std::min(1.0f, length(wish));
@@ -788,12 +869,16 @@ void Game::updatePlayer(float dt) {
     // jump (before friction so chained hops keep their speed, like Source)
     if (jump && player.onGround && player.rootT <= 0.0f) {
         float hs = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
-        float cap = std::max(maxSpeed, 5.3f) * 1.12f;   // take-off speed cap (anti-bhop runaway)
+        // take-off speed cap (anti-bhop runaway); a slide-jump carries its momentum
+        float cap = !modern ? std::max(maxSpeed, 5.3f) * 1.12f : motion.slideJump ? sprintTop + tune.slideBoost : std::max(maxSpeed, gait.walk) * 1.05f;
         if (hs > cap) { player.vel.x *= cap / hs; player.vel.z *= cap / hs; }
         player.vel.y = JUMP_SPEED;
         player.onGround = false;
+        motion.jumpBuffer = 0;
         audio.play(SND_JUMP, 0.34f, rndRange(-0.05f, 0.05f), rndRange(0.96f, 1.05f));
     }
+
+    motion.slideJump = false;
 
     // Jump/traversal input was consumed once above. Substep only locomotion and
     // collision; blast flight retains its existing dedicated substep solver.
@@ -806,8 +891,17 @@ void Game::updatePlayer(float dt) {
         if (spd < 0.05f) {
             player.vel.x = player.vel.z = 0;
         } else {
-            const float drop = std::max(spd, STOP_SPEED) * (player.slideT>0?1.45f:FRICTION) * dt;
-            const float speed=std::max(0.f,spd-drop);
+            // Modern: never let the stop floor out-brake a slow wish speed (LMG backpedal while aiming).
+            const float floorSpeed = modern && wishSpeed > 0 ? std::min(STOP_SPEED, wishSpeed) : STOP_SPEED;
+            const float drop = std::max(spd, floorSpeed) * (player.slideT>0?1.45f:FRICTION) * dt;
+            float speed=std::max(0.f,spd-drop);
+            if(modern&&player.slideT>0) {
+                const Vec3 along=Vec3(player.vel.x,0,player.vel.z)/spd;
+                const auto floorAt=[&](float d){return groundHeightAt(player.pos.x+along.x*d,player.pos.z+along.z*d,.05f,player.pos.y,STEP_HEIGHT);};
+                const float slope=(floorAt(.35f)-floorAt(-.35f))/.7f;
+                speed=locoSlideSpeed(spd,slope,dt,tune);
+                if(slope<-.08f&&motion.slideAge<tune.slideMaxTime)player.slideT+=dt;      // downhill keeps the slide alive
+            }
             if(player.slideT>0) {
                 Vec3 direction=Vec3(player.vel.x,0,player.vel.z)/spd;
                 if(dot(direction,wishDir)>0)
@@ -830,6 +924,10 @@ void Game::updatePlayer(float dt) {
             player.vel.x += wishDir.x * a;
             player.vel.z += wishDir.z * a;
         }
+    } else if (modern && !player.launch.active) {
+        locoAirControl(player.vel, wishDir, wishSpeed, dt, tune);      // steering only, no air-strafe gain
+        float spd = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
+        if (spd > MAX_AIR_SPEED) { player.vel.x *= MAX_AIR_SPEED / spd; player.vel.z *= MAX_AIR_SPEED / spd; }
     } else {
         float cur = player.vel.x * wishDir.x + player.vel.z * wishDir.z;
         float add = std::min(wishSpeed, AIR_WISH_CAP) - cur;
@@ -1150,8 +1248,10 @@ void Game::updateWeapons(float dt) {
 
     bool adsIn = inputToggled(g_set.adsToggle, adsLatch, mouseDown[1], mousePressed[1]);   // C12: hold or toggle
     const bool droneHands=pvpOn()&&(pvpDroneLaunchT>0||evoDecoy.launchT>0||(cooking&&(grenadeType==GT_DRONE||grenadeType==GT_DECOY)));
-    aiming = adsIn && !droneHands && !player.sprinting && !w.reloading && w.switchTimer <= 0 && meleeTimer <= 0 && (def.kind == 0 || def.kind == 2);
-    if (g_set.adsToggle && !aiming) adsLatch = false;       // anything that ends the aim (sprint, reload, swap, melee) releases the latch
+    const bool modern = modernMotion();
+    const bool sprintingOut = modern && !dshk.on && sprintOutT > 0.0f;   // a mounted gun has no sprint pose
+    aiming = adsIn && !droneHands && !player.sprinting && !sprintingOut && !w.reloading && w.switchTimer <= 0 && meleeTimer <= 0 && (def.kind == 0 || def.kind == 2);
+    if (g_set.adsToggle && !aiming && !sprintingOut) adsLatch = false;       // anything that ends the aim (sprint, reload, swap, melee) releases the latch
     updateAds(dt);            // viewmodel.cpp: fixed-time ADS progress, scope state, FOV, breathing
 
     const float recoilRecovery = dshk.on ? dshk::RECOVERY : curWeapon == W_DEAGLE ? 8.4f : 9.0f;
@@ -1219,10 +1319,10 @@ void Game::updateWeapons(float dt) {
     // sprint-to-fire delay: the gun has to come out of the sprint pose first (SMG 0.08 s, rifle 0.12 s, sniper 0.3 s).
     // The delay is armed while sprinting; it only runs down once the trigger is held or the sprint has ended.
     if (cdef.kind == 0 || cdef.kind == 2) {
-        const float sd = weaponSprintFireDelay(cw, curWeapon);
-        if (player.sprinting && !mouseDown[0]) sprintOutT = sd;
+        const float sd = sprintOutDelay(cw, curWeapon, player.motion.tacActive);
+        if (player.sprinting && (modern || !mouseDown[0])) sprintOutT = sd;
         else sprintOutT = std::max(0.0f, sprintOutT - dt);
-        if (!cdef.automatic && mousePressed[0] && sprintOutT > 0.0f) fireBufT = sd + 0.1f;      // semi-auto click during the delay is remembered
+        if (!cdef.automatic && mousePressed[0] && sprintOutT > 0.0f) fireBufT = sprintOutT + 0.1f;      // semi-auto click during the delay is remembered
         else fireBufT = std::max(0.0f, fireBufT - dt);
         if (!cdef.automatic && fireBufT > 0.0f && sprintOutT <= 0.0f && !wpnMenuOpen) { wantFire = true; fireBufT = 0.0f; }
         if (sprintOutT > 0.0f) wantFire = false;

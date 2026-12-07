@@ -1,5 +1,6 @@
 #include "game.h"
 #include "hud_layout.h"
+#include "ui/ui_project.h"
 #include "pvp_visibility.h"
 #include <algorithm>
 #include <cmath>
@@ -12,7 +13,7 @@ void Game::gunshipDrawHud(const Mat4& vp) {
     const GunshipFlight* flight=gunshipLocalFlight();
     if(!flight||!gunshipActive())return;
     const float W=(float)width,H=(float)height,cx=W*.5f,cy=H*.5f;
-    const float ui=std::min(W/1280.f,H/720.f),m=24*ui;
+    const float ui=hud720(W,H),m=24*ui;
     const float top=28*ui,bottom=H-105*ui;
     const Vec4 ink(.76f,.91f,.92f,.94f),dim(.47f,.65f,.70f,.80f),green(.24f,1,.55f,.98f),red(1,.28f,.18f,.98f);
     const Vec4 panel(.012f,.024f,.031f,.86f),line(.45f,.65f,.71f,.30f);
@@ -25,9 +26,7 @@ void Game::gunshipDrawHud(const Mat4& vp) {
         }
     };
     auto project=[&](const Vec3& at,Vec2& out) {
-        const Vec4 q=vp*Vec4(at,1);
-        if(q.w<=.1f||q.z< -q.w||q.z>q.w)return false;
-        out={(q.x/q.w*.5f+.5f)*W,(.5f-q.y/q.w*.5f)*H};
+        if(!worldToScreen(vp,at,W,H,out))return false;
         return out.x>m&&out.x<W-m&&out.y>85*ui&&out.y<bottom-15*ui;
     };
     const Vec3 camera=gunshipCameraPos();

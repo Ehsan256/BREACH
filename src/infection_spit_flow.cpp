@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hud_layout.h"
 #include <algorithm>
 #include <cmath>
 #include <sstream>
@@ -124,7 +125,7 @@ void Game::infectionSpitVisualUpdate(float dt) {
 void Game::infectionSpitHud() {
     const auto* p=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
     if(!p||!p->alive||p->team!=INFECTION_INFECTED||p->infection.kind!=INFECTION_SPITTER||pvpm.over)return;
-    const auto& f=infectionSpitControl;const float u=std::min(width/1280.f,height/720.f),x=width*.5f,y=height*.77f,left=infectionSpitRemaining();
+    const auto& f=infectionSpitControl;const float u=hud720((float)width,(float)height),x=width*.5f,y=height*.77f,left=infectionSpitRemaining();
     const float progress=1-clampf(left/INFECTION_SPIT_RECHARGE,0,1),pulse=1-smoothstepf(0,.65f,gameTime-f.readyAt);
     const Vec4 green(.48f+.25f*pulse,1,.22f,.95f);const float r=(15+2*pulse)*u;
     for(int i=0;i<40;++i){const float a=-PI*.5f+i*2*PI/40,b=a+2*PI/40*.8f;

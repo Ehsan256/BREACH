@@ -469,15 +469,15 @@ void Game::render() {
     if (!(dbg & 64)) {
         hud.begin(width, height);
         const bool fixedUi=aerial||antiAirHandsBusy()||(pvpOn()&&pvpm.over)||state==ST_MENU||state==ST_PAUSE||state==ST_DEAD||wpnMenuOpen||armoryVisible();
-        hud.userScale = fixedUi?1.f:std::min(1.0f, g_set.hudScale); hud.userAlpha = fixedUi?1.f:g_set.hudOpacity;
-        g_hudBoost = fixedUi?1.f:std::max(1.f,g_set.hudScale); // Sensor markers and menu hit targets share client coordinates.
+        hud.userAlpha = fixedUi?1.f:g_set.hudOpacity;
+        g_hudScale = fixedUi?1.f:g_set.hudScale; // Sensor markers and menu hit targets share client coordinates.
         if(state==ST_DEAD&&deathLoadoutOpen)arsenalDraw();else drawHUD(vp);
         if (!aerial && state != ST_MENU && !pauseMenuOpen() && !deathLoadoutOpen && !(gameMode == MODE_EXTRACTION && ex.result)) drawBossBar();
         drawMatchChange();
         drawFps();               // menu.cpp: FPS / ping line (stats zone), drawn with the rest of the HUD so it scales with it
         drawPerfGraph();         // gfx_perf.cpp: F3 frametime graph
         drawNetDiagnostics();
-        hud.flush(); hud.userScale = 1.0f; hud.userAlpha = 1.0f; g_hudBoost = 1.0f;
+        hud.flush(); hud.userAlpha = 1.0f; g_hudScale = 1.0f;
         if (deployFade > 0 && state == ST_PLAY) {
             float a = smoothstepf(0, .55f, deployFade);
             hud.rect(0, 0, (float)width, (float)height, { .018f, .022f, .026f, a });

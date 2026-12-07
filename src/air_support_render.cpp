@@ -1,5 +1,6 @@
 #include "game.h"
 #include "hud_layout.h"
+#include "ui/ui_project.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -253,7 +254,7 @@ void Game::airDrawHud(const Mat4& vp) {
     const float ui=hudLayout((float)width,(float)height).ui;const bool sensor=gunshipActive();
     const Vec3 camera=sensor?gunshipCameraPos():cameraPos();const int me=gunshipLocalId();
     const AirStrike* closest=nullptr;float nearestDistance=28.f;
-    auto project=[&](Vec3 at,Vec2& out){Vec4 c=vp*Vec4(at,1);if(c.w<=.1f||c.z< -c.w||c.z>c.w)return false;out={(c.x/c.w*.5f+.5f)*width,(.5f-c.y/c.w*.5f)*height};return true;};
+    auto project=[&](Vec3 at,Vec2& out){return worldToScreen(vp,at,(float)width,(float)height,out);};
     auto visible=[&](Vec3 at){Vec3 d=at-camera;const float distance=length(d);float hit;Vec3 n;return distance>.05f&&!airRay(camera,d/distance,std::max(0.f,distance-.08f),hit,n);};
     const AirStrike* danger=nullptr;float priority=1e9f;std::vector<HudRect> labels;
     for(const auto& s:air.strikes)if(s.gunship&&s.planned&&s.receivedMask==(1<<AIR_BOMB_COUNT)-1) {
@@ -290,7 +291,7 @@ void Game::airDrawHud(const Mat4& vp) {
         for(int i=0;i<AIR_BOMB_COUNT;i++)if(airWarningStage(s,i)!=AIR_IMPACTED){stage=std::max(stage,airWarningStage(s,i));exposed=exposed||airExposed(s,player.pos,&s.bombs[i]);}
         const float remaining=airNextImpact(s),pulse=.82f+.18f*std::sin(s.age*(stage==AIR_IMMINENT_STAGE?12.f:4.f));
         const Vec4 accent=stage==AIR_ACQUIRED?Vec4(1,.69f,.25f,1):Vec4(1,.28f,.14f,pulse);
-        const float sensorUi=std::min(width/1280.f,height/720.f);
+        const float sensorUi=hud720((float)width,(float)height);
         const float w=std::min(width-32*ui,438.f*ui),x=(width-w)*.5f,y=sensor?height-119*sensorUi-75*ui:height*.215f;
         hud.rect(x,y,w,75*ui,{.018f,.020f,.025f,.91f});hud.rect(x,y,3*ui,75*ui,accent);
         hud.rect(x,y,w,2*ui,accent);char text[128];

@@ -1,13 +1,14 @@
 #pragma once
 // HUD layout system: one place that owns every in-game HUD rectangle.
 //
-//  - All sizes are in "ui" units: ui = clamp(min(H/900, W/1440), 0.7, 1.6), so the HUD follows resolution and aspect ratio
-//    (the user HUD scale slider is applied afterwards by HUD::flush, anchored to the screen edges).
+//  - All sizes are in "ui" units (900 line units) derived from the one scale rule uiScale() in ui/ui_theme.h, times the
+//    player's HUD SCALE.
 //  - A safe area (margin 24 ui, and never wider than a 16:9 frame so ultrawide HUDs stay near the centre) bounds every element.
 //  - Named anchor zones:  TL minimap + teammates | TC compass, wave/objective strip, boss bar, banner | TR score, kill feed,
 //    notices, fps/ping | BL vitals + power-ups | BR slots, ammo, grenade selector | BC help row | centre reticle + prompt.
 //  - Pure data / pure math (no Game, no GL) so --hudtest can verify "no overlap, all inside the safe area" headless.
 #include <algorithm>
+#include "ui/ui_theme.h"
 
 enum HudEl {
     HE_MINIMAP = 0, HE_TEAMMATES, HE_POWERUPS,                    // left column
@@ -32,14 +33,19 @@ inline bool hudOverlap(const HudRect& a, const HudRect& c) {
     return a.x < c.r() - e && c.x < a.r() - e && a.y < c.b() - e && c.y < a.b() - e;
 }
 
-// User HUD scale > 1 is applied here (grows the whole layout, capped so the top stack still clears the reticle); scale < 1 is
-// applied by HUD::flush (edge anchored shrink can never overflow). Set by drawHUD around the gameplay HUD only.
-inline float g_hudBoost = 1.0f;
+// The player's HUD SCALE (0.7..1.3). Set by Game::render around the gameplay HUD only (1 for menus and anything with
+// hit targets). It is applied to the layout itself, so panels, text and spacing shrink or grow together and stay
+// anchored to the safe area. Above 1 it is capped so the top stack still clears the reticle.
+inline float g_hudScale = 1.0f;
+inline float hudUiBase(float W, float H) { return std::max(0.7f, uiScale(W, H) * 1.2f); }   // 900 line units
 inline float hudUi(float W, float H) {
-    float u = std::max(0.7f, std::min(1.6f, std::min(H / 900.0f, W / 1440.0f)));
-    if (g_hudBoost > 1.0f) u = std::min(std::min(u * g_hudBoost, std::max(u, H / 864.0f)), std::max(u, W / 1250.0f));
-    return u;
+    float u = hudUiBase(W, H);
+    if (g_hudScale > 1.0f) return std::min(std::min(u * g_hudScale, std::max(u, H / 864.0f)), std::max(u, W / 1250.0f));
+    return u * g_hudScale;
 }
+inline float hudUserFactor(float W, float H) { return hudUi(W, H) / hudUiBase(W, H); }
+// For HUD panels authored against a 1280x720 canvas.
+inline float hud720(float W, float H) { return uiScale(W, H) * 1.5f * hudUserFactor(W, H); }
 
 struct HudLayout {
     float W = 0, H = 0, ui = 1, m = 24;

@@ -344,6 +344,7 @@ void Game::clearGameplayInput() {
     infectionAttackCharge=infectionShareHold=0;
     infectionShareSent=false;
     player.slideBuffer=0;
+    player.motion.jumpBuffer=player.motion.sprintBlockT=0;player.motion.tacWanted=player.motion.jumpWas=player.motion.sprintWas=false;player.motion.sprintPressAge=10;
     for(auto& weapon:weapons)weaponBurstCancel(weapon);
 }
 
@@ -999,6 +1000,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--pvp-perf-test")) { extern int runPvpPerfTests(Game&); return runPvpPerfTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--alltests")) return runAllTests() ? 1 : 0;   // alltests.cpp
     if (cmdline && strstr(cmdline, "--menu-test")) return runMenuTests() ? 1 : 0;
+    if (cmdline && strstr(cmdline, "--movetest")) { extern int runMoveTests(Game&); return runMoveTests(*this) ? 1 : 0; }   // movement controller (locomotion_test.cpp)
     if (cmdline && strstr(cmdline, "--bottest")) { extern int runBotTests(Game&); return runBotTests(*this) ? 1 : 0; }   // scripted bot matches (bot_test.cpp)
     if (cmdline && strstr(cmdline, "--padtest")) { extern int runPadTests(); return runPadTests() ? 1 : 0; }   // controller math (pad_test.cpp)
     if (cmdline && strstr(cmdline, "--tutorialtest")) { extern int runTutorialTests(); return runTutorialTests() ? 1 : 0; }   // tutorial step engine (tutorial.cpp)
@@ -1057,6 +1059,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--infection-teleport-flow-test")) {extern int runInfectionTeleportFlowTests(Game&);return runInfectionTeleportFlowTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--loadout-test")) return runLoadoutTests(*this) ? 1 : 0;
     if (cmdline && strstr(cmdline, "--infection-poison-test")) {extern int runInfectionPoisonTests(Game&);return runInfectionPoisonTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--infection-frame-test")) {extern int runInfectionFrameTests(Game&);return runInfectionFrameTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--infection-grapple-flow-test")) {extern int runInfectionGrappleFlowTests(Game&);return runInfectionGrappleFlowTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-harpy-test")) {extern int runInfectionHarpyTests(Game&);return runInfectionHarpyTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--melee-regression-test")) {extern int runMeleeRegressionTests(Game&);return runMeleeRegressionTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--katana-net-test")) {extern int runKatanaNetTests(Game&);return runKatanaNetTests(*this)?1:0;}
@@ -1120,6 +1124,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         { static bool gEnv = getenv("MW4_GRAPH") != nullptr; if (gEnv) { gfxperf::graphOn = true; gEnv = false; } }   // start with the graph visible (screenshots)
         if (pressed[VK_F3]) gfxperf::graphOn = !gfxperf::graphOn;          // frametime graph + per-pass GPU ms (gfx_perf.cpp)
         if (pressed[VK_F4]) netOverlay = !netOverlay;
+        if (pressed[VK_F5] && keys[VK_CONTROL]) addFeed(locoReloadTuning() ? "MOVEMENT TUNING RELOADED" : "MOVEMENT TUNING NOT LOADED - SEE mw4.log", Vec3(.6f, .9f, 1.f));
         {
             static int perfEnv = -1; if (perfEnv < 0) perfEnv = getenv("MW4_PERF") ? 1 : 0;
             gfxperf::gpuOn = gfxperf::graphOn || perfEnv || benchActive();

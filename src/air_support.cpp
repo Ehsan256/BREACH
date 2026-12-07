@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hud_layout.h"
 #include "mapdef.h"
 #include "pad.h"
 #include <algorithm>
@@ -155,7 +156,7 @@ bool Game::gadgetPickUpdate(){
     }
     if(!gadgetPickOpen){
         POINT pointer;if(hwnd&&GetCursorPos(&pointer)&&ScreenToClient(hwnd,&pointer)){mu.mx=(float)pointer.x;mu.my=(float)pointer.y;}
-        if(clicked&&mu.mx>=width*.5f-150*height/720.f&&mu.mx<=width*.5f+150*height/720.f&&mu.my>=height*.82f&&mu.my<=height*.89f){gadgetPickOpenNow();return true;}
+        if(clicked&&mu.mx>=width*.5f-150*hud720((float)width,(float)height)&&mu.mx<=width*.5f+150*hud720((float)width,(float)height)&&mu.my>=height*.82f&&mu.my<=height*.89f){gadgetPickOpenNow();return true;}
         return false;
     }
     int n=0;for(int i=0;i<gadgetPoolSize()&&i<16;i++)if(gadgetDraft[i])n++;
@@ -194,8 +195,8 @@ void Game::gadgetPickDraw(float W,float H){
     const Vec4 C_WHITE(1,1,1,1),C_DIM(.62f,.66f,.66f,1),C_ACCENT(.98f,.78f,.32f,1);
     if(!gadgetPickOpen){
         if(loadoutPolicyNow().gadgetPicker&&gadgetPoolSize()>3){
-            hud.rect(W*.5f-150*H/720.f,H*.82f,300*H/720.f,H*.07f,Vec4(.06f,.09f,.08f,.97f));
-            hud.centered(fontSmall,W*.5f,H*.84f,.52f*H/720.f,C_ACCENT,"[Y] CHANGE GADGETS");
+            hud.rect(W*.5f-150*hud720(W,H),H*.82f,300*hud720(W,H),H*.07f,Vec4(.06f,.09f,.08f,.97f));
+            hud.centered(fontSmall,W*.5f,H*.84f,.52f*hud720(W,H),C_ACCENT,"[Y] CHANGE GADGETS");
         }
         return;
     }

@@ -7,7 +7,7 @@
 //   CHARGE   -> bolt / slide rack (only on an EMPTY reload for mag guns, always for bolt/pump guns)
 //   RETURN   -> hand returns to the grip, then the reload is finished (event DONE)
 //
-// Cancelling (weapon switch, grenade, melee, sprint start) before COMMIT leaves ammo untouched.
+// Cancelling (weapon switch, grenade, melee) before COMMIT leaves ammo untouched. Sprinting does not cancel a reload.
 
 #include "math.h"
 

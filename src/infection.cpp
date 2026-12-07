@@ -10,13 +10,13 @@
 
 const InfectionClassDef& infectionClassDef(int kind) {
     static const InfectionClassDef forms[]={
-        {"RUNNER",100,1.30f,70,.8f,.36f,.58f,-1},
+        {"RUNNER",100,2.60f,70,.8f,.36f,.58f,-1},
         {"BILEWEAVER",125,1.05f,45,1.f,.36f,.58f,XC_SPITTER},
         {"IRONHIDE",450,.72f,700,1.35f,.55f,.82f,XC_BRUTE},
         {"SCREAMER",140,1.12f,85,.95f,.38f,.64f,XC_SIREN},
         {"HARPY",125,1.16f,30,.90f,.28f,.56f,XC_HUNTER},
         {"TELEPORTER",135,1.08f,85,.95f,.36f,.60f,XC_CHOIR},
-        {"KNIGHTMARE",160,1.04f,45,1.f,.38f,.64f,XC_HUNTER}
+        {"KNIGHTMARE",160,1.04f,55,1.f,.38f,.64f,XC_HUNTER}
     };
     return forms[clampInt(kind,0,INFECTION_CLASS_COUNT-1)];
 }
@@ -431,7 +431,7 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
 void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
     const auto& state = snapshot.infection;
     const auto deciseconds = [](float time) { return (int)std::lround(time * 10); };
-    out << " IF 17 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
+    out << " IF 18 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
         << ' ' << state.conversion << ' ' << state.convertedId << ' ' << state.event << ' ' << state.eventSerial
         << ' ' << state.supplySite << ' ' << deciseconds(state.elapsed) << ' ' << deciseconds(state.eventUntil)
         << ' ' << deciseconds(state.revealUntil) << ' ' << (int)state.reveal.x << ' ' << (int)state.reveal.z
@@ -455,7 +455,7 @@ void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
         }
         const auto& grapple=stats.grapple;out << ' ' << grapple.serial;
         if(grapple.serial>0) {
-            out << ' ' << grapple.life << ' ' << deciseconds(grapple.at) << ' ' << deciseconds(grapple.until) << ' ' << deciseconds(grapple.ready) << ' ' << (grapple.window?2:int(grapple.ledge));
+            out << ' ' << grapple.life << ' ' << deciseconds(grapple.at) << ' ' << deciseconds(grapple.until) << ' ' << deciseconds(grapple.ready) << ' ' << (grapple.frame?3:grapple.window?2:int(grapple.ledge));
             for(const auto& v:{grapple.anchor,grapple.normal,grapple.landing})out << ' ' << std::lround(v.x*100) << ' ' << std::lround(v.y*100) << ' ' << std::lround(v.z*100);
             out << ' ' << grapple.target << ' ' << grapple.targetLife << ' ' << std::lround(grapple.targetHeight*100);
             if(grapple.window)for(const auto& v:{grapple.entry,grapple.exit})out<<' '<<std::lround(v.x*100)<<' '<<std::lround(v.y*100)<<' '<<std::lround(v.z*100);
@@ -495,7 +495,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
              >> state.conversion >> state.convertedId >> state.event >> state.eventSerial >> state.supplySite
              >> elapsed >> eventUntil >> revealUntil >> x >> z >> firstConversion >> lastSurvivorAt
              >> nextReveal >> state.breakerSite >> breakerUntil >> breakerReady
-             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset >> clockMs) || tag != "IF" || version != 17) return false;
+             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset >> clockMs) || tag != "IF" || version != 18) return false;
     // A 200ms input buffer and 220ms release need the same precise clock as
     // their timestamps; the general PvP envelope is rounded to deciseconds.
     if(clockMs<0||clockMs>10000000||std::fabs(clockMs*.001f-snapshot.t)>.051f)return false;
@@ -568,8 +568,8 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
         if(grapple.serial>0) {
             int at,until,ready,ledge;
             const int recharge=int(std::lround(INFECTION_GRAPPLE_RECHARGE*10));
-            if(!(in>>grapple.life>>at>>until>>ready>>ledge)||grapple.life<1||grapple.life>player.life||at<0||at>int((snapshot.t+.1f)*10)||until<0||until>at+int((INFECTION_GRAPPLE_DURATION+INFECTION_CLING_SECONDS)*10)+1||ready<at+recharge-1||ready>at+recharge+1||ledge<0||ledge>2)return false;
-            grapple.at=at*.1f;grapple.until=until*.1f;grapple.ready=ready*.1f;grapple.ledge=ledge==1;grapple.window=ledge==2;
+            if(!(in>>grapple.life>>at>>until>>ready>>ledge)||grapple.life<1||grapple.life>player.life||at<0||at>int((snapshot.t+.1f)*10)||until<0||until>at+int((INFECTION_GRAPPLE_DURATION+INFECTION_CLING_SECONDS)*10)+1||ready<at+recharge-1||ready>at+recharge+1||ledge<0||ledge>3)return false;
+            grapple.at=at*.1f;grapple.until=until*.1f;grapple.ready=ready*.1f;grapple.ledge=ledge==1;grapple.window=ledge>=2;grapple.frame=ledge==3;
             for(auto* v:{&grapple.anchor,&grapple.normal,&grapple.landing}) {
                 int x,y,z;if(!(in>>x>>y>>z)||x< -200000||x>200000||y< -200000||y>200000||z< -200000||z>200000)return false;
                 *v={x*.01f,y*.01f,z*.01f};

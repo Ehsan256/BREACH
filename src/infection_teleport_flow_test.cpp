@@ -99,7 +99,7 @@ int runInfectionTeleportFlowTests(Game&){
     for(auto* g:{&h,&c,&o}){g->colliders.push_back({{-3,0,-2.5f},{3,4,-2}});g->buildCollisionGrid();}
     check("target marker never reveals a human through a wall",c.infectionTeleportVisibleTarget()==0);
     setup({0,0,4});check("target marker is hidden outside the view cone",c.infectionTeleportVisibleTarget()==0);
-    setup({0,0,-6.51f});pressG(c);drain(220);
+    setup({0,0,-INFECTION_TELEPORT_RANGE-.01f});pressG(c);drain(220);
     check("out-of-range failure is returned to the remote owner without spending a charge",c.infectionTeleportControl.feedback==IT_OUT_OF_RANGE&&c.infectionTeleportControl.feedbackUntil>c.gameTime&&!h.pvpm.find(cid)->infection.teleportUsed&&!c.infectionTeleportControl.waiting);
     // Enclose rear and sides without embedding the host's human in a solid.
     // An enclosing solid moves that human out of range during updatePlayer(0).

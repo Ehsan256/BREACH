@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hud_layout.h"
 #include "viewhand.h"
 #include <algorithm>
 #include <cmath>
@@ -210,7 +211,7 @@ void Game::antiAirDrawWorld() {
 
 void Game::antiAirDrawHud(const Mat4& vp) {
     if(!antiAirHandsBusy()&&antiAir.equipBlend<.03f)return;
-    const float W=(float)width,H=(float)height,cx=W*.5f,cy=H*.5f,ui=std::min(W/1280.f,H/720.f);
+    const float W=(float)width,H=(float)height,cx=W*.5f,cy=H*.5f,ui=hud720(W,H);
     const Vec4 ink(.82f,.92f,.85f,.95f),dim(.57f,.66f,.61f,.9f),amber(1,.72f,.22f,.98f),green(.36f,1,.60f,.98f),red(1,.28f,.20f,.98f);
     const int me=gunshipLocalId();auto unit=antiAir.units.find(me);const AntiAirUnit* u=unit==antiAir.units.end()?nullptr:&unit->second;
     auto text=[&](float x,float y,float size,Vec4 color,const std::string& s){hud.centered(fontSmall,x,y,size*ui,color,s);};

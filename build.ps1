@@ -61,7 +61,7 @@ $sources = Get-ChildItem $src -Filter *.cpp | Where-Object { $_.Name -ne "host.c
 # An object completed after a header changes can otherwise look fresh while using an old Game layout.
 function Get-BuildInputs {
     $inputs = @{}
-    Get-ChildItem $src -File -ErrorAction Stop | Where-Object { $_.Extension -in '.h', '.cpp', '.inl' } | ForEach-Object {
+    Get-ChildItem $src -File -Recurse -ErrorAction Stop | Where-Object { $_.Extension -in '.h', '.cpp', '.inl' } | ForEach-Object {
         $inputs[$_.Name] = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256 -ErrorAction Stop).Hash
     }
     return $inputs
@@ -289,6 +289,18 @@ if ($assetTarget -ne $assetSource) {
     Write-Host 'Copying runtime assets...'
     & robocopy $assetSource $assetTarget /E /XD (Join-Path $assetSource 'maps/pool_day/source') /R:2 /W:1 /NFL /NDL /NJH /NJS /NP
     if ($LASTEXITCODE -ge 8) { throw "Runtime asset copy failed (robocopy exit $LASTEXITCODE)." }
+}
+# UI distance field atlases (font + icons). Failure is not fatal: the game falls back to GDI text.
+$uiTarget = Join-Path $assetTarget 'ui'
+$uiInputs = @(Join-Path $root 'tools/bake-ui.ps1') + @(Get-ChildItem (Join-Path $root 'assets/ui/icons') -Filter *.svg | Sort-Object Name | ForEach-Object { $_.FullName })
+$uiStamp = ($uiInputs | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }) -join ''
+$uiReceipt = Join-Path $uiTarget 'bake.receipt'
+$uiFresh = (Test-Path -LiteralPath $uiReceipt) -and (Test-Path -LiteralPath (Join-Path $uiTarget 'font.png')) -and (Test-Path -LiteralPath (Join-Path $uiTarget 'icons.png')) -and ([IO.File]::ReadAllText($uiReceipt) -eq $uiStamp)
+if (!$uiFresh) {
+    try {
+        & (Join-Path $root 'tools/bake-ui.ps1') -Out $uiTarget
+        [IO.File]::WriteAllText($uiReceipt, $uiStamp)
+    } catch { Write-Warning "UI atlas bake failed: $_" }
 }
 if (!$SkipOptionalMaps) {
     & (Join-Path $root 'install-pool-map.ps1') -Output (Join-Path $assetTarget 'maps/pool_day') -CheckOnly -NoSync

@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hud_layout.h"
 #include "train_environment.h"
 #include "train_mode.h"
 #include <algorithm>
@@ -297,7 +298,7 @@ void Game::trainDrawShadows() {
 void Game::trainDrawHud(const Mat4& vp) {
     if(!trainOn()||state==ST_PAUSE)return;
     const auto* me=pvpm.find(pvpLocalId());if(!me)return;
-    const float ui=std::min(width/1280.f,height/720.f),cx=width*.5f;
+    const float ui=hud720((float)width,(float)height),cx=width*.5f;
     const Vec4 white(.90f,.93f,.89f,1),dim(.60f,.69f,.70f,1),blue(.22f,.70f,1,1),red(1,.28f,.18f,1),gold(1,.75f,.30f,1),panel(.025f,.045f,.05f,.90f);
     const float left=cx-252*ui,top=92*ui;
     hud.rect(left,top,504*ui,101*ui,panel);
