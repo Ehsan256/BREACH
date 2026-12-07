@@ -16,7 +16,7 @@
 int runInfectionTeleportFlowTests(Game&){
     int pass=0,fail=0;auto check=[&](const char* label,bool ok){(ok?pass:fail)++;logLine("[teleport-flow] %s %s",ok?"PASS":"FAIL",label);};
     const auto settings=g_set;const auto profile=prog::g_prof;const bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;settingsDefaultKeys();
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;settingsDefaultKeys();
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),observer=std::make_unique<Game>();Game& h=*host;Game& c=*client;Game& o=*observer;
     auto cleanup=[&](){for(auto* g:{&h,&c,&o}){g->pvpStop();g->net.leave();g->audio.shutdown();}g_set=settings;prog::g_prof=profile;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;};
     const auto* map=mapDefByKey("foundry");if(!map){cleanup();return 1;}
@@ -99,7 +99,7 @@ int runInfectionTeleportFlowTests(Game&){
     for(auto* g:{&h,&c,&o}){g->colliders.push_back({{-3,0,-2.5f},{3,4,-2}});g->buildCollisionGrid();}
     check("target marker never reveals a human through a wall",c.infectionTeleportVisibleTarget()==0);
     setup({0,0,4});check("target marker is hidden outside the view cone",c.infectionTeleportVisibleTarget()==0);
-    setup({0,0,-6.51f});pressG(c);drain(220);
+    setup({0,0,-INFECTION_TELEPORT_RANGE-.01f});pressG(c);drain(220);
     check("out-of-range failure is returned to the remote owner without spending a charge",c.infectionTeleportControl.feedback==IT_OUT_OF_RANGE&&c.infectionTeleportControl.feedbackUntil>c.gameTime&&!h.pvpm.find(cid)->infection.teleportUsed&&!c.infectionTeleportControl.waiting);
     // Enclose rear and sides without embedding the host's human in a solid.
     // An enclosing solid moves that human out of range during updatePlayer(0).

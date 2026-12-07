@@ -8,6 +8,7 @@
 #include "hunt_props.h"
 
 #include <algorithm>
+#include <sstream>
 #include <cmath>
 #include <cstdio>
 #include <unordered_set>
@@ -48,13 +49,68 @@ static std::string num(int v) {
     return std::string(b);
 }
 
+// The owner asks, the host answers with what it accepts, and everyone learns it from "LD".
+bool Game::loadoutNetAccept(int sender,int epoch,int life,unsigned req,bool grace,int op,const std::string& token) {
+    NetPlayer* peer=net.findById(sender);
+    armory::Loadout wanted;
+    if(!net.isHost()||!peer||epoch!=net.pvpEpoch||!req||op<0||op>=SKIN_COUNT||!netLoadoutDecode(token,wanted))return false;
+    if(pvpOn()){const auto* p=pvpm.find(sender);if(!p||life!=p->life)return false;}
+    if(req<=peer->loadoutReq) { // duplicate or reordered: repeat the newest answer
+        if(req==peer->loadoutReq&&!peer->loadout.empty())net.hostSetLoadout(sender,peer->loadoutLife,req,peer->loadout);
+        return false;
+    }
+    // One class per PvP life; anything after it is a swap and only the spawn window allows it (slack covers latency).
+    const bool swap=!peer->loadout.empty()&&(pvpOn()?peer->loadoutLife==life&&peer->loadoutEpoch==epoch:grace);
+    if(swap&&Net::steadyNow()-peer->loadoutSpawnAt>8.f){net.hostSetLoadout(sender,life,req,peer->loadout);return false;}
+    const bool legal=netLoadoutValidate(wanted,loadoutPolicyFor(sender),op,peer->team)==0;
+    if(!swap)peer->loadoutSpawnAt=Net::steadyNow();
+    net.hostSetLoadout(sender,life,req,netLoadoutEncode(wanted));
+    return legal;
+}
+
+void Game::loadoutNetPump() {
+    if(!net.active())return;
+    if(net.isHost())for(auto it=net.evModeIn.begin();it!=net.evModeIn.end();) {
+        if(it->line.rfind("MI LD ",0)!=0){++it;continue;}
+        std::istringstream in(it->line);std::string mi,kind,token,extra;int epoch,life,grace,op;unsigned req;
+        if((in>>mi>>kind>>epoch>>life>>req>>grace>>op>>token)&&!(in>>extra))loadoutNetAccept(it->player,epoch,life,req,grace!=0,op,token);
+        it=net.evModeIn.erase(it);
+    }
+    const NetPlayer* me=net.findById(net.myId());
+    if(net.status()!=NET_READY||!me||!loadoutNetHave)return;
+    const int life=pvpOn()?pvpAppliedLife:me->pvpLife;
+    if(pvpOn()&&life<=0)return;
+    const bool fresh=loadoutNetDirty||life!=loadoutNetLife||net.pvpEpoch!=loadoutNetEpoch;
+    if(fresh) {
+        loadoutNetSent=netLoadoutEncode(liveLoadout);
+        loadoutNetSentGrace=loadoutNetDirty&&loadoutNetGrace;
+        loadoutNetLife=life;loadoutNetEpoch=net.pvpEpoch;loadoutNetDirty=false;
+        ++loadoutNetReq;loadoutNetRetry=0;
+    }
+    if(me->loadoutReq<loadoutNetReq) { // unanswered
+        loadoutNetRetry-=frameTime;
+        if(!fresh&&loadoutNetRetry>0)return;
+        loadoutNetRetry=2.f;
+        if(net.isHost())loadoutNetAccept(net.myId(),loadoutNetEpoch,life,loadoutNetReq,loadoutNetSentGrace,g_set.skin,loadoutNetSent);
+        else net.sendModeInput("MI LD "+std::to_string(loadoutNetEpoch)+" "+std::to_string(life)+" "+std::to_string(loadoutNetReq)+
+            (loadoutNetSentGrace?" 1 ":" 0 ")+std::to_string(g_set.skin)+" "+loadoutNetSent);
+    }
+    me=net.findById(net.myId());
+    if(!me||me->loadoutReq!=loadoutNetReq||loadoutNetAnswered==loadoutNetReq)return;
+    loadoutNetAnswered=loadoutNetReq;
+    armory::Loadout accepted;
+    if(me->loadout==loadoutNetSent||!netLoadoutDecode(me->loadout,accepted))return;
+    accepted.name=liveLoadout.name;
+    loadoutApply(accepted,true);   // the host's answer replaces what it refused
+    loadoutNetDirty=false;
+}
+
 void Game::respawnPlayer() {
     dshkReset();
     if(gameMode==MODE_EXTRACTION)return;
     if (!pvpLocalMayRespawn()) return;     // PvP: the match decides when and where (pvp.cpp)
     // Once the host grants a requested life, do not leave its owner behind in
     // a corpse/menu state while the other peers already see an alive player.
-    if (gadgetPickOpen) gadgetPickClose(true);
     if(pvpOn()&&!pauseMenuOpen())msUi.open=false;
     if(pvpOn()) {
         clearGameplayInput();crouchLatch=false;aiming=false;adsT=scopeFade=0;
@@ -79,7 +135,8 @@ void Game::respawnPlayer() {
     player.damageFlash = 0;
     player.deathTimer = 0;
     player.slideT=player.slideCooldown=player.slidePose=player.slideBuffer=0;
-    deathLoadoutOpen=false;armoryFocusLost();armoryUi.initialized=false;
+    player.loco=LocoState();player.motion=LocoControl();
+    classEditorDrop();gadgetPickOpen=false; // no death-screen modal survives a spawn
     player.eye = 1.7f;
     player.eyeTarget = 1.7f;
     player.vel = Vec3(0, 0, 0);
@@ -92,20 +149,7 @@ void Game::respawnPlayer() {
         player.pos = t == 0 ? spawnPoints[0] : spawnPoints[1];       // per-map team spawns (applyMapSettings fills spawnPoints)
     }
     if (pvpOn()) pvpApplyLocalSpawn();
-    for (int i = 0; i < WEAPON_COUNT; i++) {
-        weapons[i].mag = WEAPONS[i].magSize;
-        weapons[i].reserve = i == W_RPG ? std::max(0, rpg::config().maxAmmo - 1) : WEAPONS[i].startReserve;
-        weapons[i].reloading = false;
-        weapons[i].reloadTimer = 0;
-    }
-    if (!huntOn() && !juggernautOn() && !pvpEvolutionOn() && !operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = W_M4;
-    grenades = 3;
-    knifeRefill();
-    const int relayWeapon=curWeapon;
-    progSpawnApply();        // active class loadout (prog_game.cpp)
-    if(juggernautOn()){curWeapon=relayWeapon;flashGren=smokeGren=GRENADE_START_COUNT;}
-    if(rocketArenaOn())rocketRiotLoadout();
-    if (infectionOn()) infectionSpawnLoadout();
+    progSpawnApply();        // issues ammunition, equipment and the selected class (loadout.cpp)
     prt.camOn = false;
     leaveDeadState(true);
     audio.play(SND_UI, 0.5f);
@@ -117,11 +161,15 @@ void Game::netPushLocal() {
     // exception local to the active event and retain bounded packet-loss motion.
     const bool fastMotion=rocketRiotEventActive(RIOT_EVENT_SPEED_DEMON) ||
         (infectionOn() && pvpm.infection.event==INFECTION_HUNT_SURGE);
-    for(auto& peer:net.players())peer.motion.maximumSpeed=fastMotion||infectionFlying(peer.id)||infectionGrappleActive(peer.id)?24.f:15.f;
+    for(auto& peer:net.players()){
+        const auto* actor=infectionOn()?pvpm.find(peer.id):nullptr;
+        const bool runner=actor&&actor->team==INFECTION_INFECTED&&actor->infection.kind==INFECTION_RUNNER;
+        peer.motion.maximumSpeed=infectionGrappleActive(peer.id)?infectionRopeSpeedLimit(actor->infection.grapple)+3.f:runner?30.f:fastMotion||infectionFlying(peer.id)?24.f:15.f;
+    }
     net.localArmory=[this](int weapon) {
         int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);
         armory::WeaponConfig c;c.weapon=w;
-        if(huntOn()||christmasOn()||worldWarOn()||pvpEvolutionOn()||rocketArenaOn())return c;
+        if(loadoutPolicyNow().stockBuilds)return c;
         const auto& ws=weapons[w];
         c=armoryAppearance(ws,w);
         if(gameMode==MODE_EXTRACTION)for(int slot=armory::MUZZLE;slot<armory::SLOT_COUNT;++slot)c.attachments[slot]=armory::ATT_STOCK;
@@ -130,7 +178,7 @@ void Game::netPushLocal() {
     net.armoryGate=[this](int shooter,const armory::WeaponConfig& c) {
         const auto* peer=net.findById(shooter);if(!peer)return false;
         if(huntOn())return huntWeaponAllowed(shooter,c.weapon)&&netArmoryAllowed(c,ARMORY_NET_EVOLUTION,peer->skin,peer->team,c.weapon);
-        auto policy=christmasOn()?ARMORY_NET_JUGGERNAUT:rocketArenaOn()?ARMORY_NET_ROCKET_RIOT:juggernautOn()?ARMORY_NET_JUGGERNAUT:worldWarOn()?ARMORY_NET_WW2:pvpEvolutionOn()?ARMORY_NET_EVOLUTION:gameMode==MODE_EXTRACTION?ARMORY_NET_EXTRACTION:ARMORY_NET_MODERN;
+        const auto policy=loadoutPolicyNow().net;
         const auto* p=pvpm.find(shooter);
         return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpm.evolutionWeapon(p->evolutionStage):-1);
     };
@@ -170,6 +218,9 @@ void Game::netPushLocal() {
         if(gunshipActive()){pose.flags=WP_CROUCH;pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         if(antiAirHandsBusy()){const auto aa=antiAir.units.find(gunshipLocalId());pose.flags=(aa!=antiAir.units.end()&&aa->second.aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0);pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         net.setLocalPresentation(pose);
+        LocoState loco=player.loco;     // movement truth observers animate from (locomotion.h)
+        if(gunshipActive()||antiAirHandsBusy()){loco=LocoState();loco.state=Loco::Crouch;loco.stance=1;}
+        net.setLocalLoco(loco);
     }
     net.pushLocal(player.pos.x, player.pos.y, player.pos.z, player.yaw, player.pitch,
                   player.health, player.health > 0.0f, curWeapon, netKills, netDeaths);
@@ -211,6 +262,7 @@ void Game::netHandleEvents() {
     }
     netxGamePump(*this);              // voice chat / map-change rejoin (netx_game.cpp)
     if (!net.active()) return;
+    loadoutNetPump();
     waveSupportNet();
     dshkNetPump(); // Host-owned emplacements and finite mounted fire, before shared mode queues drain.
     upgNetPump();                     // weapon upgrades (upgrade.cpp): host validates purchases, client applies answers
@@ -471,6 +523,10 @@ void Game::netSendBots() {
         b.zkind = e.zombie ? e.zKind : -1;
         b.type = e.zombie ? e.zVariant : e.type;          // zombies: the variant (screamer); soldiers: EnemyType
         b.tele = e.tele + ((!e.zombie && e.type == ET_BOSS && e.tele > 0.0f) ? (e.atkKind == 3 ? 2.0f : (e.atkKind == 4 ? 4.0f : 0.0f)) : 0.0f);   // boss floor telegraphs: +2 slam, +4 charge (old clients just see a bigger glow)
+        if((b.pvpId||b.coopId)&&e.body.init) {
+            b.hasLoco=true;b.loco=e.body.loco;b.pitch=e.operatorPitch;
+            if(validWeaponPresentation(e.presentation))b.pose=e.presentation;
+        }
         bs.push_back(b);
     }
     net.sendBots(bs);
@@ -514,6 +570,14 @@ void Game::syncNetBots() {
         if(b.pvpId>0) {
             e.pvpBotId=b.pvpId;e.pvpBotLife=b.pvpLife;e.operatorId=b.pvpSkin;e.operatorWeapon=b.pvpWeapon;e.worldWarFaction=b.pvpTeam;
             if(auto* bot=pvpm.find(b.pvpId)){bot->pos={b.x,b.y,b.z};bot->name="BOT "+std::to_string(b.pvpId-matchset::BOT_ID_BASE+1);}
+        }
+        if(b.hasLoco) {
+            const uint32_t stamp=(uint32_t)(b.seen*1000.f);
+            if(!e.body.driven||e.body.seq!=stamp) {
+                locoApplySnapshot(e.body.loco,b.loco);e.body.seq=stamp;e.body.driven=true;e.presentation=b.pose;
+            }
+            locoAdvance(e.body.loco,std::min(frameTime,.1f));
+            e.operatorPitch=lerpf(e.operatorPitch,b.pitch,follow);
         }
         if(e.creature>=0) {
             // Animate between 10 Hz snapshots using their receive clock, never
@@ -644,6 +708,14 @@ void Game::drawNetPlayers() {
         const bool mountedDshk=p.alive&&mountedGun!=dshkRemotes.end()&&mountedGun->second.deployed&&mountedGun->second.on;
         tmp.operatorWeapon = mountedDshk?PVP_DSHK_WEAPON:launcher?6:p.weapon;
         const auto* infectionActor = infectionOn() ? pvpm.find(p.id) : nullptr;
+        tmp.stowedWeapon=tmp.stowedMelee=-1;
+        armory::Loadout worn;
+        if(!launcher&&!mountedDshk&&loadoutPolicyFor(p.id).kit==loadout::KIT_PLAYER&&netLoadoutDecode(p.loadout,worn)) {
+            // With a gun in hand the other one is carried; with anything else the primary is.
+            tmp.stowedBuild=worn.build[p.weapon==worn.build[0].weapon?1:0];
+            tmp.stowedWeapon=tmp.stowedBuild.weapon;
+            tmp.stowedMelee=p.weapon==W_KATANA?-1:worn.melee;
+        }
         if (infectionOn() && (!infectionActor || !infectionActor->connected)) continue;
         const bool infected = infectionInfected(p.id);
         tmp.zombie = infected;tmp.creature=-1;tmp.scale=1;
@@ -679,6 +751,7 @@ void Game::drawNetPlayers() {
                 audio.playAt(SND_SLIDE,from,cameraPos(),cameraRight(),.068f,.83f,cover);
             } else audio.playAt(sound,from,cameraPos(),cameraRight(),suppressed?.16f:.4f,suppressed?1.22f:pitch,cover);
         }
+        if(shot&&!suppressed)hudNoteShot(p.id,true,tmp.pos);
         if(suppressed)tmp.muzzleFlash=0;
         else if(shot)tmp.muzzleFlash=.075f;
         else tmp.muzzleFlash=std::max(0.f,tmp.muzzleFlash-frameTime);
@@ -707,7 +780,13 @@ void Game::drawNetPlayers() {
         tmp.animThrowT=(tmp.presentation.flags&WP_THROW)?.95f*(1-tmp.presentation.actionU/1000.f):0;
         tmp.seed = (float)(p.id % 10) + 0.37f;
         tmp.passive = true;
+        if(p.hasLoco&&!p.local) {   // the owner's movement state; footfalls stay on the owner's gait phase
+            if(!tmp.body.driven||tmp.body.seq!=p.moveSeq){locoApplySnapshot(tmp.body.loco,p.loco);tmp.body.seq=p.moveSeq;tmp.body.driven=true;}
+            locoAdvance(tmp.body.loco,frameTime);
+        } else tmp.body.driven=false;
         enemyAnimUpdate(tmp, frameTime, gameTime);          // phase follows the distance the (interpolated) remote player travelled
+        if(tmp.body.init&&length2(tmp.pos-cameraPos())<35*35)
+            bodyGroundFeet(tmp.body,tmp.pos,tmp.yaw,[&](float x,float z){return groundHeightAt(x,z,.1f,tmp.pos.y,.45f);},frameTime);
         if(mountedDshk){tmp.animCrouch=1;tmp.presentation.flags=WP_CROUCH;tmp.muzzleFlash=0;tmp.operatorPitch=mountedGun->second.pitch;}
         const bool huntingListener = infectionOn() && p.alive && !infected && infectionInfected(pvpLocalId());
         const bool sliding = (p.presentation.flags & WP_SLIDE) != 0;
@@ -781,7 +860,7 @@ void Game::drawNetPlayers() {
             tmp.flightForm=infectionActor->infection.kind==INFECTION_HARPY;
             tmp.screamForm=infectionActor->infection.kind==INFECTION_SCREAMER;
             tmp.flightPose+=(((tmp.flightForm&&p.alive&&(p.presentation.flags&WP_HARPY_AIR))||(tmp.knightmareForm&&infectionGrappleActive(p.id))?1.f:0.f)-tmp.flightPose)*(1-std::exp(-12.f*frameTime));
-            tmp.windowPose+=(float(tmp.knightmareForm&&infectionGrappleTucked(p.id))-tmp.windowPose)*(1-std::exp(-16.f*frameTime));
+            tmp.windowPose+=(float(tmp.knightmareForm&&infectionGrappleTucked(p.id))-tmp.windowPose)*(1-std::exp(-(infectionActor->infection.grapple.frame?60.f:16.f)*frameTime));
             const float spitAge=pvpm.t-infectionActor->infection.spitAt;
             const float screamAge=pvpm.t-infectionActor->infection.screamAt;
             const bool spit=p.alive&&spitAge>=0&&spitAge<INFECTION_SPIT_WINDUP+.65f;
@@ -815,7 +894,10 @@ void Game::drawNetPlayers() {
                 lastSlot=-1;
                 return;
             }
-            if(drawHeldWeaponPart(m,id,tmp.presentation,p.attach)){lastSlot=-1;return;}
+            WeaponPresentation stowed;
+            const bool onBack=tmp.stowedWeapon>=0&&id>=WORLD_WEAPON_ID&&(id-WORLD_WEAPON_ID)/WORLD_WEAPON_STRIDE==tmp.stowedWeapon;
+            if(onBack){stowed.configuration=tmp.stowedBuild;stowed.armoryConfigured=true;stowed.camo=tmp.stowedBuild.skin;}
+            if(drawHeldWeaponPart(m,id,onBack?stowed:tmp.presentation,p.attach)){lastSlot=-1;return;}
             sceneShader.setMat4("uModel", m);
             if (id == ENEMY_FLASH_ID) {
                 sceneShader.set1i("uUseTex",0);sceneShader.set1i("uUseNormal",0);sceneShader.set1i("uOperatorSurface",0);

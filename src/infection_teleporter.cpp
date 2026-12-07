@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hud_layout.h"
 #include "train_layout.h"
 #include <algorithm>
 #include <cmath>
@@ -63,7 +64,7 @@ void Game::infectionTeleportUpdate(bool inputs) {
             const float forwardSpeed=dot(player.vel,oldForward),sideSpeed=dot(player.vel,oldRight);
             player.pos=t.teleportPos;player.yaw=t.teleportYaw;
             player.vel=Vec3(-std::sin(player.yaw),0,-std::cos(player.yaw))*forwardSpeed+Vec3(std::cos(player.yaw),0,-std::sin(player.yaw))*sideSpeed;
-            const float speed=length(player.vel),cap=std::max(1.f,7.9f*modesSprintMul()*weaponMovementMul(weapons[curWeapon],curWeapon)*pvpm.infectionSpeed(p.id));
+            const float speed=length(player.vel),cap=std::max(1.f,locoTuning().infectedSprint*modesSprintMul()*weaponMovementMul(weapons[curWeapon],curWeapon)*pvpm.infectionSpeed(p.id));
             if(speed>cap)player.vel*=cap/speed;
             if(state!=ST_PLAY)player.vel={};
             player.onGround=true;player.launch={};
@@ -111,7 +112,7 @@ void Game::infectionTeleportEffects() {
 void Game::infectionTeleportHud() {
     const auto* local=pvpm.find(pvpLocalId());if(!infectionOn()||pvpm.over||!local||!local->alive)return;
     infectionTeleportFlowHud();
-    const float u=std::min(width/1280.f,height/720.f);
+    const float u=hud720((float)width,(float)height);
     for(const auto& p:pvpm.pl) {
         const auto& t=p.infection;const float age=pvpm.t-t.teleportAt;
         if(t.teleportSerial<=0||age<0||age>2.4f||t.teleportTarget!=local->id)continue;

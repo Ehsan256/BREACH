@@ -35,7 +35,7 @@ int Game::runSettingsTests() {
     g_set.quality = 1; g_set.autoScale = false; g_set.showFps = true; g_set.chStyle = 3; g_set.chColor = 4; g_set.chSize = 1.5f;
     g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'U'; settingsBindKey(ACT_RELOAD,'L',true); g_set.key[ACT_FIRE] = VK_MBUTTON;
     g_set.key[ACT_PING] = VK_OEM_3; // Mouse 3 belongs to FIRE in this fixture; P belongs to companion orders.
-    g_set.key[ACT_WEAPON_MENU] = 'Z'; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = W_MP7; g_set.skin = 3; g_set.infectedClass = 2;
+    g_set.key[ACT_WEAPON_MENU] = VK_OEM_2; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = W_MP7; g_set.skin = 3; g_set.infectedClass = 2;
     g_set.vmPreset = 2; g_set.vmOffX = 0.05f; g_set.vmOffY = -0.04f; g_set.vmOffZ = 0.12f; g_set.vmFov = 71.0f;
     bool wrote = settingsSaveTo(tmp);
     Settings want = g_set;
@@ -186,7 +186,7 @@ int Game::runSettingsTests() {
             for(int i=0;i<15&&!started;++i) {
                 const float previousSpeed=length(Vec3(player.vel.x,0,player.vel.z));
                 updatePlayer(DT);
-                if(player.slideT>0)started=player.crouched&&length(Vec3(player.vel.x,0,player.vel.z))<=previousSpeed;
+                if(player.slideT>0)started=player.crouched&&length(Vec3(player.vel.x,0,player.vel.z))>previousSpeed;
             }
             for(int i=0;i<60;++i)updatePlayer(DT);
             const bool resumed=player.slideT<=0&&player.sprinting&&!player.crouched;
@@ -338,9 +338,9 @@ int Game::runSettingsTests() {
         report("new bindings default to X (weapon menu), I (inspect), B (optic), N (suppressor), H (grip); primary defaults to -1",
                d.key[ACT_WEAPON_MENU] == 'X' && d.key[ACT_INSPECT] == 'I' && d.key[ACT_OPTIC] == 'B' && d.key[ACT_SUPPRESSOR] == 'N' && d.key[ACT_GRIP] == 'H' && d.primary == -1);
         g_set = Settings();
-        g_set.key[ACT_WEAPON_MENU] = 'Z'; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = W_MP7;
+        g_set.key[ACT_WEAPON_MENU] = VK_OEM_2; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = W_MP7;
         settingsSaveTo(tmp); g_set = Settings(); settingsLoadFrom(tmp);
-        bool rt = g_set.key[ACT_WEAPON_MENU] == 'Z' && g_set.key[ACT_OPTIC] == 'O' && g_set.primary == W_MP7 && g_set.key[ACT_INSPECT] == 'I';
+        bool rt = g_set.key[ACT_WEAPON_MENU] == VK_OEM_2 && g_set.key[ACT_OPTIC] == 'O' && g_set.primary == W_MP7 && g_set.key[ACT_INSPECT] == 'I';
         FILE* f = fopen(tmp.c_str(), "wb"); fputs("primary_weapon=99\nkey_weapon_menu=27\n", f); fclose(f);
         settingsLoadFrom(tmp);
         report("new bindings and primary weapon persist; primary is clamped, a reserved key falls back to X",
@@ -620,7 +620,7 @@ int Game::runSettingsTests() {
             {"waist-high cover 1.2 m", 1.2f, 3.0f, 0.0f, 0},
             {"thin wall 1.0 m (vault)", 1.0f, 0.2f, 0.0f, 1},
             {"low step 0.4 m (walks, no mantle)", 0.4f, 3.0f, 0.0f, 2},
-            {"tall wall 1.6 m (blocked)", 1.6f, 3.0f, 0.0f, 3},
+            {"tall wall 2.3 m (blocked)", 2.3f, 3.0f, 0.0f, 3},
             {"1.0 m under a 1.9 m ceiling (blocked)", 1.0f, 3.0f, 1.9f, 3},
         };
         for (const Case& cs : cases) {
@@ -632,7 +632,7 @@ int Game::runSettingsTests() {
             player.pos = Vec3(0, 0, -0.1f); player.yaw = 0;
             keys['W'] = true; keys[' '] = true; pressed[' '] = true;
             bool sawMantle = false;
-            for (int i = 0; i < 100; i++) { updatePlayer(DT); pressed[' '] = false; if (player.mantleT > 0.0f) sawMantle = true; else if (sawMantle) keys['W'] = false; if (i > 60) keys[' '] = false; }
+            for (int i = 0; i < 100; i++) { updatePlayer(DT); pressed[' '] = false; if (player.mantleT > 0.0f) sawMantle = true; else if (sawMantle) keys['W'] = false; if (cs.kind == 2 && player.onGround && player.pos.z < -2.0f) keys['W'] = false; if (i > 60) keys[' '] = false; }   // one jump per press: stop on the step instead of running off its far end
             keys['W'] = false; keys[' '] = false;
             for (int i = 0; i < 30; i++) updatePlayer(DT);
             bool onTop = std::fabs(player.pos.y - cs.h) < 0.05f && player.pos.z < -0.6f && player.pos.z > -0.6f - cs.thick - 0.01f;
@@ -769,6 +769,19 @@ int Game::runSettingsTests() {
         enemyEmitParts(operatorModel,0,false,[&](const Mat4&,int id){if(id>=0&&id<ENEMY_FLASH_ID)operatorMeshes.insert(id);});
         int shared=0;for(int id:soldierMeshes)shared+=operatorMeshes.count(id)!=0;
         report("enemies: ordinary soldiers use the anatomical uniform body meshes",shared>=15);
+    }
+
+    {
+        const std::string tmp = settingsPath() + ".hudtest";
+        g_set = Settings();
+        g_set.hudMinimap = false; g_set.hudCompass = false; g_set.hudKillFeed = false; g_set.hudNameplates = false; g_set.hudHitmarkers = false;
+        g_set.hudStreakList = false; g_set.minimapShape = 1; g_set.minimapRotate = false; g_set.hudTextSize = 1.25f; g_set.colorblind = 2;
+        g_set.quickModes = 0x15; g_set.quickMaps = (1ull << 40) | 5;
+        const bool wrote = settingsSaveTo(tmp);
+        settingsLoadFrom(tmp);
+        report("HUD and Quick Play settings survive a save and reload", wrote && !hudMinimapOn() && !hudCompassOn() && !hudKillFeedOn() && !hudNameplatesOn() && !hudHitmarkersOn() &&
+               !hudStreakListOn() && hudMinimapRound() && !hudMinimapRotates() && hudTextSize() == 1.25f && g_set.colorblind == 2 && g_set.quickModes == 0x15 && g_set.quickMaps == ((1ull << 40) | 5));
+        remove(tmp.c_str());
     }
 
     g_set = saved;

@@ -129,6 +129,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         const bool armored=soaked>0||icingAbsorbed>0||swingArmor;
         if(attacker==pvpLocalId()) {
             target->hitFeedbackSeq=target->vitalSeq;hudFxBulletHit();hudFxHitmarker(head,false);
+            if(soaked>0&&target->armor<=0)hudFxArmorBreak();else if(armored)hudFxArmorHit(victim);
             if(gameTime-hfx.lastHitSnd>.045f){hfx.lastHitSnd=gameTime;hudFxHitConfirm(head,false,armored);}
         }
         if(net.active()) {
@@ -166,6 +167,7 @@ bool Game::pvpReadVitals(const char* line) {
         auto* p=pvpm.find(victim);const auto* me=pvpm.find(attacker);
         if(!p||!me||!p->alive||p->health<=0||pvpm.sameSide(*me,*p)||life!=p->life||seq<=p->hitFeedbackSeq)return false;
         p->hitFeedbackSeq=seq;hudFxBulletHit();hudFxHitmarker(head!=0,false);
+        if(armored)hudFxArmorHit(victim);
         if(gameTime-hfx.lastHitSnd>.045f){hfx.lastHitSnd=gameTime;hudFxHitConfirm(head!=0,false,armored!=0);}
         return true;
     }
@@ -209,20 +211,21 @@ void Game::pvpTickVitals(float dt) {
             me->regenSendT-=dt;
             if(me->regenSendT<=0) {
                 me->regenSendT=.5f;
-                net.sendModeInput("MI R "+std::to_string(pvpm.epoch)+" "+std::to_string(me->life)+" "+std::to_string(clampInt(perk,0,PERK_COUNT-1)));
+                net.sendModeInput("MI R "+std::to_string(pvpm.epoch)+" "+std::to_string(me->life)+" "+std::to_string(perkMask())+" "+
+                    std::to_string(liveLoadout.streaks[0])+" "+std::to_string(liveLoadout.streaks[1])+" "+std::to_string(liveLoadout.streaks[2]));
             }
         }
         return;
     }
     for(auto& p:pvpm.pl)if(p.present) {
         const float previous=p.health;
-        if(p.id==pvpLocalId()){p.regenPerk=(pvpEvolutionOn()||worldWarOn()||rocketArenaOn())?0:clampInt(perk,0,PERK_COUNT-1);p.perkLife=p.life;}
+        if(p.id==pvpLocalId()){p.regenPerk=hasPerk(PERK_REGEN)?PERK_REGEN:0;p.perkLife=p.life;pvpm.ms.setLoadout(p.id,perkMask(),liveLoadout.streaks.data());}
         if(p.alive&&!pvpm.over&&!infectionOn()) {
             // Only the part of this frame after the five-second delay heals.
             const float before=p.lastDamage;p.lastDamage=std::min(99.f,p.lastDamage+dt);
             float healingTime=std::min(dt,std::max(0.f,p.lastDamage-5.f));
             if(before>=5)healingTime=dt;
-            if(p.health>0&&p.health<100)p.health=std::min(100.f,p.health+16.f*healingTime*perkRegenScale(!pvpEvolutionOn()&&!worldWarOn()&&!rocketArenaOn()&&p.perkLife==p.life?p.regenPerk:0));
+            if(p.health>0&&p.health<100)p.health=std::min(100.f,p.health+16.f*healingTime*perkRegenScale(!pvpEvolutionOn()&&!rocketArenaOn()&&p.perkLife==p.life?p.regenPerk:0));
         }
         if(auto* peer=net.findById(p.id)){peer->health=p.health;peer->alive=p.alive&&p.health>0;}
         if(p.id==pvpLocalId())pvpApplyVitals(p.health,p.armor,false,p.pos);
@@ -268,9 +271,21 @@ void Game::pvpWorldRequests() {
             it=net.evModeIn.erase(it);continue;
         }
         if(it->line.rfind("MI R ",0)==0) {
-            std::istringstream in(it->line);std::string mi,kind,extra;int epoch,life,choice;
+            std::istringstream in(it->line);std::string mi,kind,extra;int epoch,life,picks[3];unsigned mask;
             auto* p=pvpm.find(it->player);
-            if((in>>mi>>kind>>epoch>>life>>choice)&&!(in>>extra)&&p&&p->alive&&epoch==pvpm.epoch&&life==p->life&&choice>=0&&choice<PERK_COUNT&&p->perkLife!=life){p->regenPerk=(pvpEvolutionOn()||worldWarOn()||rocketArenaOn())?0:choice;p->perkLife=life;}
+            if((in>>mi>>kind>>epoch>>life>>mask>>picks[0]>>picks[1]>>picks[2])&&!(in>>extra)&&p&&p->alive&&epoch==pvpm.epoch&&life==p->life&&mask<(1u<<PERK_COUNT)) {
+                // The accepted descriptor of this life outranks what the repeating report claims.
+                armory::Loadout accepted;
+                const auto* peer=net.findById(p->id);
+                if(peer&&peer->loadoutLife==life&&peer->loadoutEpoch==epoch&&netLoadoutDecode(peer->loadout,accepted)) {
+                    mask=0;
+                    for(int perk:accepted.perks)if(perk>PERK_NONE&&perk<PERK_COUNT)mask|=1u<<perk;
+                    for(int i=0;i<3;++i)picks[i]=accepted.streaks[i];
+                }
+                if(pvpEvolutionOn()||rocketArenaOn()||loadoutPolicyFor(p->id).slot[loadout::SLOT_PERKS]==loadout::HIDDEN)mask=0;
+                pvpm.ms.setLoadout(p->id,mask,picks);
+                if(p->perkLife!=life){p->regenPerk=perkIn(mask,PERK_REGEN)?PERK_REGEN:0;p->perkLife=life;}
+            }
             it=net.evModeIn.erase(it);continue;
         }
         if(it->line.rfind("MI H ",0)!=0){++it;continue;}

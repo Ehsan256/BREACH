@@ -17,7 +17,7 @@
 int runInfectionPredatorTests(Game&) {
     int pass=0,fail=0;auto check=[&](const char* label,bool ok){(ok?pass:fail)++;logLine("[infection-predator] %s %s",ok?"PASS":"FAIL",label);};
     const auto settings=g_set;const auto profile=prog::g_prof;const bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;settingsDefaultKeys();
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;settingsDefaultKeys();
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),observer=std::make_unique<Game>();Game& h=*host;Game& c=*client;Game& o=*observer;
     auto cleanup=[&](){for(auto* g:{&h,&c,&o}){g->pvpStop();g->net.leave();g->audio.shutdown();}g_set=settings;prog::g_prof=profile;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;};
     const auto* map=mapDefByKey("foundry");if(!map){cleanup();return 1;}
@@ -86,7 +86,7 @@ int runInfectionPredatorTests(Game&) {
     check("first connected animated melee after grapple deals 60 on all peers",hp(hid,40));
     check("the first connected strike consumes the ambush",h.pvpm.find(cid)->infection.ambushUntil==0&&c.pvpm.find(cid)->infection.ambushUntil==0);
     h.pvpm.find(hid)->health=100;h.pvpSyncVitals(hid);advance(.4f);c.melee();advance(.7f);
-    check("subsequent connected claw returns to 45 damage",hp(hid,55));
+    check("subsequent connected claw returns to 55 damage",hp(hid,45));
 
     reset();hold();check("second swing can cling again",reachWall());advance(3);
     // Releasing G aims at another world surface, retaining normal cooldowns.
@@ -96,7 +96,7 @@ int runInfectionPredatorTests(Game&) {
     advance(.35f);c.pressed[g_set.key[ACT_JUMP]]=true;c.updatePlayer(.02f);c.pressed[g_set.key[ACT_JUMP]]=false;drain(250);
     check("Space cancels the cable and armor on all peers",!h.infectionGrappleActive(cid)&&!c.infectionGrappleActive(cid)&&!o.infectionGrappleActive(cid)&&!h.infectionGrappleArmor(cid));
     advance(3.2f);place(c,{0,0,1.5f});place(h,{});drain(150);h.pvpm.find(hid)->health=100;h.pvpSyncVitals(hid);c.melee();advance(.7f);
-    check("expired ambush cannot enhance a later melee",hp(hid,55));
+    check("expired ambush cannot enhance a later melee",hp(hid,45));
 
     reset();hold();check("human-target retarget starts from a wall cling",reachWall());advance(3);
     const Vec3 at=c.player.pos;place(h,{at.x+6,0,at.z});drain(180);const Vec3 delta=h.player.pos+Vec3(0,1,0)-(c.player.pos+Vec3(0,1.5f,0));
@@ -128,6 +128,6 @@ int runInfectionPredatorTests(Game&) {
     check("host-local held G catches the same real wall",h.pvpm.find(hid)->infection.grapple.clinging&&c.pvpm.find(hid)->infection.grapple.clinging);
     h.pressed[g_set.key[ACT_JUMP]]=true;h.updatePlayer(.02f);h.clearGameplayInput();drain(180);
     check("host-local Space drops wall cling immediately",!h.infectionGrappleActive(hid)&&!c.infectionGrappleActive(hid));
-    check("Harpy uses 30 damage while Knightmare base damage remains 45",infectionClassDef(INFECTION_HARPY).damage==30&&infectionClassDef(INFECTION_KNIGHTMARE).damage==45);
+    check("Harpy uses 30 damage while Knightmare base damage is 55",infectionClassDef(INFECTION_HARPY).damage==30&&infectionClassDef(INFECTION_KNIGHTMARE).damage==55);
     cleanup();logLine("[infection-predator] summary %d passed %d failed",pass,fail);return fail;
 }

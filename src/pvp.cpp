@@ -1,5 +1,7 @@
 // PvP match logic (see pvp.h). Pure functions first, Game glue at the bottom.
 #include "pvp.h"
+#include "settings.h"
+#include "ui/ui_theme.h"
 #include "game.h"
 #include "modes.h"
 #include "level_pool.h"
@@ -137,9 +139,8 @@ bool pvpValidateRules(const PvpRules& r, std::string& err, const std::function<f
 
 const char* pvpTeamName(int team,int mode) { if(mode==PVP_JUGGERNAUT)return team==0?"CHALLENGERS":team==1?"JUGGERNAUT":"SPECTATOR";if(mode==PVP_INFECTION)return team==0?"SURVIVORS":team==1?"INFECTED":"SPECTATOR";if(mode==PVP_HUNT)return team==0?"SURVIVORS":team==1?"HUNTER":"SPECTATOR";if(mode==PVP_WW2)return team==0?"ALLIES":team==1?"AXIS":"SPECTATOR";return team == 0 ? "BLUE" : team == 1 ? "RED" : "FFA"; }
 Vec4 pvpTeamColor(int team) {
-    if (team == 0) return Vec4(0.45f, 0.68f, 1.0f, 1.0f);
-    if (team == 1) return Vec4(1.0f, 0.30f, 0.30f, 1.0f);
-    return Vec4(0.94f, 0.95f, 0.92f, 1.0f);
+    const uitheme::TeamPalette p = uitheme::palette(g_set.colorblind);
+    return team == 0 ? p.friendly : team == 1 ? p.enemy : p.neutral;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -454,7 +455,7 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     }
     v->teamwork.lastKiller=kr.credited?killer:0;
     v->teamwork.incoming.clear();
-    if (!pvpRocketArenaMode(mode)&&(kr.suicide || kr.teamKill || kr.credited)) ms.onKill(*this, kr.credited ? killer : -1, victim);
+    if (!pvpRocketArenaMode(mode)&&(kr.suicide || kr.teamKill || kr.credited)) ms.onKill(*this, kr.credited ? killer : -1, victim, weapon != AIR_WEAPON && weapon != GUNSHIP_WEAPON);
     events.push_back(ev);
     if(killedJuggernaut)juggernautAssign(kr.credited?killer:-1);
     checkEnd();
@@ -488,11 +489,11 @@ void PvpMatch::tickDomination(float dt) {
             if (s.progress >= 1.0f && s.owner != 0) {
                 s.owner = 0;
                 PvpEvent e; e.type = PvpEvent::CAPTURE; e.a = (int)i; e.b = 0; events.push_back(e);
-                if (PvpPlayer* p = find(nearest[0])) { p->objective++; p->score += 100; }
+                if (PvpPlayer* p = find(nearest[0])) { p->objective++; p->score += 100; ms.addPoints(*this, p->id, 150); }
             } else if (s.progress <= -1.0f && s.owner != 1) {
                 s.owner = 1;
                 PvpEvent e; e.type = PvpEvent::CAPTURE; e.a = (int)i; e.b = 1; events.push_back(e);
-                if (PvpPlayer* p = find(nearest[1])) { p->objective++; p->score += 100; }
+                if (PvpPlayer* p = find(nearest[1])) { p->objective++; p->score += 100; ms.addPoints(*this, p->id, 150); }
             }
         }
     }
@@ -1241,7 +1242,7 @@ void Game::pvpUpdate(float dt) {
     }
     if(updateMatchChange(dt))return;
     if (infectionOn() && state == ST_DEAD && !deadPause && !deathLoadoutOpen) infectionReinforcementInput();
-    const bool respawnInput=state==ST_DEAD&&!deadPause&&!deathLoadoutOpen&&!pressed['L']&&!gadgetPickOpen&&!actPressed(ACT_GRENADE_TYPE)&&pvpm.mode!=PVP_SND&&!huntOn()&&!infectionOn()&&pvpm.rules;
+    const bool respawnInput=state==ST_DEAD&&!deadPause&&!deathLoadoutOpen&&!pressed['L']&&!gadgetPickOpen&&pvpm.mode!=PVP_SND&&!huntOn()&&!infectionOn()&&pvpm.rules;
     if(respawnInput&&pressed[VK_SPACE]) {
         if(auto* local=pvpm.find(me)) {
             // Remember one tap, including taps made during the countdown.

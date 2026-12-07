@@ -81,8 +81,9 @@ bool Game::pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& 
     pvpStop();
     if(!net.active())for(const auto& row:roster)if(row.id==pvpLocalId())net.setPreferredTeam(row.team);
     pvpSel=mode;mapIndex=(MapId)map;gameMode=MODE_PRACTICE;hostilesEnabled=false;
-    if(hwnd)showLoading(mapDisplayName(map));
-    buildLevel();resetGame();state=ST_PLAY;
+    if(hwnd)showLoading(mapDisplayName(map),.1f,mode);
+    buildLevel();if(hwnd)showLoading(mapDisplayName(map),.7f,mode);
+    resetGame();state=ST_PLAY;
     for(const auto& pick:mapPickups){spawnPickup(pick.pos,pick.type);pickups.back().life=900;}
     prt=prog::Runtime(); // new match awards and spectator camera start fresh
     if(operatorCanUseWeapon(startWeapon,g_set.skin))curWeapon=startWeapon;

@@ -159,17 +159,6 @@ void Game::experienceDraw(const Mat4& vp) {
         hud.centered(fontSmall,px,py+12*ui,.38f*ui,gold,"GRENADE - MOVE");
     }
     if(scopeFade>.5f)return;
-    if(gameMode==MODE_EXTRACTION&&!ex.result) {
-        marker(ex.objective()+Vec3(0,1.8f,0),"OBJECTIVE  "+std::to_string((int)length(ex.objective()-player.pos))+" M",cyan);
-        for(const auto& s:exLife.slots)if(s.present&&s.status==XL_DOWN)marker(s.pos+Vec3(0,.9f,0),"DOWN - HOLD E TO REVIVE",gold);
-        const ExSupply* closest=nullptr;float dist=12;
-        for(const auto& supply:exAmmo.supplies)if(supply.active){float d=length(supply.pos-player.pos);if(d<dist){closest=&supply;dist=d;}}
-        if(closest&&lineOfSight(cameraPos(),closest->pos+Vec3(0,.6f,0))) {
-            std::string owner="SHARED";
-            if(closest->emergency){const auto* peer=net.findById(closest->claimant);owner=closest->claimant==extractionLocalId()?"FOR YOU":peer?"FOR "+peer->name:"RESERVED";}
-            marker(closest->pos+Vec3(0,.9f,0),std::string("AMMO +")+std::to_string(closest->amount)+" / "+owner,gold);
-        }
-    }
     if(x.rallyActive&&!wpnMenuOpen&&state==ST_PLAY) {
         const auto area=hudLayout((float)width,(float)height)[HE_OBJECTIVE];
         Vec3 d=x.rally-player.pos;d.y=0;
@@ -185,7 +174,7 @@ void Game::experienceDraw(const Mat4& vp) {
         float progress=x.scavenger?(x.rallyStage+clampf(x.rallyProgress/.75f,0,1))/3.f:clampf(x.rallyProgress/12,0,1);
         hud.rect(area.x+8*ui,area.b()-6*ui,area.w-16*ui,3*ui,{.2f,.27f,.3f,1});
         hud.rect(area.x+8*ui,area.b()-6*ui,(area.w-16*ui)*progress,3*ui,color);
-        marker(x.rally+Vec3(0,1.1f,0),title+"  "+std::to_string((int)flatDistance(player.pos,x.rally))+" M",color);
+        hudw::Waypoint w;w.pos=x.rally+Vec3(0,1.1f,0);w.label=title;w.color=color;w.ring=progress;hudWaypoint(vp,w);
     }
     // Enemy intent labels require actual sight and a nearby threat, never reveal through walls.
     const Enemy* threat=nullptr;float threatDistance=25;
@@ -202,8 +191,10 @@ void Game::experienceDraw(const Mat4& vp) {
         auto order=modeHillOrder(*pvpm.rules);
         if(!order.empty()) {
             int i=order[pvpm.ms.hpIndex%order.size()];const auto& p=pvpm.rules->points[i];
-            marker(p.pos+Vec3(0,1.6f,0),std::string(pvpm.ms.hpContested?"CONTESTED ":"HILL ")+p.name+"  "+std::to_string((int)length(p.pos-player.pos))+" M",gold);
-            if(pvpm.ms.hpLeft<=10){int n=order[(pvpm.ms.hpIndex+1)%order.size()];const auto& next=pvpm.rules->points[n];marker(next.pos+Vec3(0,1.6f,0),std::string("NEXT ")+next.name,cyan);}
+            hudw::Waypoint w;w.pos=p.pos+Vec3(0,1.6f,0);w.icon=ICON_HARDPOINT;w.color=pvpm.ms.hpContested?gold:cyan;
+            w.label=std::string(pvpm.ms.hpContested?"CONTESTED ":"HILL ")+p.name;hudWaypoint(vp,w);
+            if(pvpm.ms.hpLeft<=10){int n=order[(pvpm.ms.hpIndex+1)%order.size()];const auto& next=pvpm.rules->points[n];
+                w.pos=next.pos+Vec3(0,1.6f,0);w.color=uitheme::DIM;w.label=std::string("NEXT ")+next.name;hudWaypoint(vp,w);}
         }
     }
     if(pvpOn()&&pvpm.rules&&pvpm.mode==PVP_DOM) {
@@ -211,14 +202,20 @@ void Game::experienceDraw(const Mat4& vp) {
         for(size_t i=0;i<pvpm.rules->points.size();i++) {
             const auto& p=pvpm.rules->points[i];bool contested=i<pvpm.pts.size()&&pvpm.pts[i].present[0]&&pvpm.pts[i].present[1];
             const bool held=me&&i<pvpm.pts.size()&&pvpm.pts[i].owner==me->team;
-            marker(p.pos+Vec3(0,1.7f,0),std::string(contested?"CONTESTED ":held?"DEFEND ":"CAPTURE ")+p.name+"  "+std::to_string((int)length(p.pos-player.pos))+" M",contested?gold:cyan);
+            hudw::Waypoint w;w.pos=p.pos+Vec3(0,1.7f,0);w.icon=ICON_FLAG;w.color=contested?gold:held?uitheme::GREEN:cyan;
+            w.label=std::string(contested?"CONTESTED ":held?"DEFEND ":"CAPTURE ")+p.name;
+            if(i<pvpm.pts.size()&&std::fabs(pvpm.pts[i].progress)>0&&std::fabs(pvpm.pts[i].progress)<1)w.ring=std::fabs(pvpm.pts[i].progress);
+            hudWaypoint(vp,w);
         }
     }
     if(pvpOn()&&pvpm.mode==PVP_KC) {
         const auto* me=pvpm.find(pvpLocalId());int shown=0;
         std::vector<const ModeTag*> tags;for(const auto& tag:pvpm.ms.tags)tags.push_back(&tag);
         std::sort(tags.begin(),tags.end(),[&](const ModeTag* a,const ModeTag* b){return length2(a->pos-player.pos)<length2(b->pos-player.pos);});
-        for(const auto* tag:tags)if(shown++<2)marker(tag->pos+Vec3(0,.7f,0),me&&tag->team==me->team?"DENY TAG":"CONFIRM TAG",me&&tag->team==me->team?cyan:gold);
+        for(const auto* tag:tags)if(shown++<2) {
+            const bool deny=me&&tag->team==me->team;
+            hudw::Waypoint w;w.pos=tag->pos+Vec3(0,.7f,0);w.icon=ICON_DOGTAG;w.color=deny?cyan:gold;w.label=deny?"DENY TAG":"CONFIRM TAG";w.edge=false;hudWaypoint(vp,w);
+        }
     }
     if(net.active()) {
         NetStats stats=net.stats();

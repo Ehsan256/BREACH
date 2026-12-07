@@ -9,7 +9,7 @@ int runAntiAirNetTests(Game&) {
     int pass=0,fail=0;
     auto ck=[&](const char* name,bool ok){(ok?pass:fail)++;logLine("[antiairnet] %s %s",ok?"PASS":"FAIL",name);};
     const auto profile=prog::g_prof;const bool ro=prog::g_profReadOnly,dirty=prog::g_profDirty;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto host=std::make_unique<Game>(),pilot=std::make_unique<Game>(),shooter=std::make_unique<Game>();
     auto& h=*host;auto& p=*pilot;auto& s=*shooter;
     auto cleanup=[&](){for(auto* g:{&h,&p,&s}){g->pvpStop();g->net.leave();g->clearGameplayInput();}prog::g_prof=profile;prog::g_profReadOnly=ro;prog::g_profDirty=dirty;};

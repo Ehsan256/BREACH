@@ -76,10 +76,10 @@ and tonal fills. No new decorative emblem or imported artwork is required.
 
 ## Components
 
-- Main navigation pairs a left-hand destination list with contextual help and
-  the current match setup. Retain the live battlefield behind the menu.
-- Settings have six sections, a scrollable row list and a separate help column.
-  `MenuLayout` shares physical-coordinate targets between drawing and input.
+- Front-end pages are `uikit` screens under a six-entry top navigation, over the
+  live battlefield.
+- Settings have seven sections in a sidebar, search, a scrollable row list and a
+  help column.
 - Back and Deploy are pinned outside the scrolling body. Focus is amber with
   dark text; disabled options remain legible and explain their restrictions.
 - Menu text and hit targets are independent of the gameplay HUD scale.

@@ -1,4 +1,5 @@
 #include "game.h"
+#include "firstrun.h"
 #include "screen_ao.h"
 #include "basic_world.h"
 #include <stdexcept>
@@ -17,6 +18,7 @@
 #include "gfx_perf.h"
 #include "game_shaders.h"
 #include "classic_ak.h"
+#include "pad.h"
 #include "viewhand.h"
 #include "level_rocket_riot.h"
 #include "christmas_models.h"
@@ -94,6 +96,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_KEYDOWN: {
             int vk = (int)wp;
             bool repeat = (lp & 0x40000000) != 0;
+            padNoteKeyboardMouse();
             inputKey(vk, true, repeat);
             if (repeat && (vk == VK_ESCAPE || vk == VK_F11)) return 0;
             if (vk == VK_F11) toggleFullscreen();
@@ -103,6 +106,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             inputKey((int)wp, false, false);
             return 0;
         case WM_LBUTTONDOWN:
+            padNoteKeyboardMouse();
             inputKey(VK_LBUTTON, true, false);
             clicked = true;
             SetCapture(hwnd);
@@ -139,6 +143,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_MOUSEMOVE:   // C10: raw input off = ordinary pointer deltas, re-centred every move
+            { static LPARAM last = 0; if (!mouseCaptured && lp != last) { last = lp; padNoteKeyboardMouse(); } }
             if (!g_set.rawInput && mouseCaptured && GetForegroundWindow() == hwnd) {
                 RECT rc; GetClientRect(hwnd, &rc);
                 POINT c = { (rc.right - rc.left) / 2, (rc.bottom - rc.top) / 2 };
@@ -344,6 +349,7 @@ void Game::clearGameplayInput() {
     infectionAttackCharge=infectionShareHold=0;
     infectionShareSent=false;
     player.slideBuffer=0;
+    player.motion.jumpBuffer=player.motion.sprintBlockT=0;player.motion.tacWanted=player.motion.jumpWas=player.motion.sprintWas=false;player.motion.sprintPressAge=10;
     for(auto& weapon:weapons)weaponBurstCancel(weapon);
 }
 
@@ -496,7 +502,7 @@ bool Game::initResources() {
     // All peers can introduce a new weapon/skin mid-match. Prepare shared
     // procedural textures and common attachments behind the loading card,
     // rather than blocking the first visible shot or weapon switch.
-    showLoading("PREPARING EQUIPMENT");
+    showLoading("PREPARING EQUIPMENT", .5f);
     { extern void prepareGunMaterials();setGunMaterialQuality(gfxQuality);prepareGunMaterials(); }
     { extern GLuint camoTextureId(int); for(int skin=1;skin<prog::CAMO_COUNT;skin++)camoTextureId(skin); }
     { extern GLuint viewHandGloveTex(); extern GLuint viewHandGloveNormal(); viewHandGloveTex();viewHandGloveNormal(); }
@@ -652,17 +658,15 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
         }
     }
     if (!mute && !demo && shotPath.empty() && !menuShot && !benchActive()) {   // first-run consent box, crash notice, opt-in update check (firstrun.cpp, crash.cpp)
-        extern void firstRunFlow(bool, int, int, int, const char*); extern bool crashPreviousRunCrashed(std::string&); extern int updateCheckRun();
+        extern bool crashPreviousRunCrashed(std::string&); extern int updateCheckRun();
         std::string cs;
-        if (crashPreviousRunCrashed(cs)) {
-            logLine("[crash] previous run crashed: %s", cs.c_str());
-            MessageBoxA(nullptr, "Breach closed unexpectedly last time.\nA report with GPU, driver and the last log lines was saved as breach_crash_prev.log next to the game. Please send it along if you report the problem.", "Breach", MB_OK | MB_ICONINFORMATION | MB_TOPMOST);
-        }
-        firstRunFlow(firstRun, width, height, g_set.quality, (const char*)glGetString(GL_RENDERER));
+        const bool crashed = crashPreviousRunCrashed(cs);
+        if (crashed) logLine("[crash] previous run crashed: %s", cs.c_str());
+        welcomeOpen(firstRunPrepare(firstRun, crashed, width, height, g_set.quality, (const char*)glGetString(GL_RENDERER)));   // drawn over the main menu
         updateCheckRun();   // returns immediately unless breach_update.cfg has enabled=1
     }
     if (!compileShaders()) return false;
-    if (hud.init()) { setupFonts(); showLoading("STARTING UP"); }   // first frame: a loading card instead of a black window while textures load
+    if (hud.init()) { setupFonts(); showLoading("STARTING UP", .15f); }   // first frame: a loading card instead of a black window while textures load
     if (!initResources()) return false;
     if (colTest) { runCollisionTests(); if (shotPath.empty()) running = false; }
 
@@ -670,7 +674,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     state = ST_MENU;
     if(netChoice!=0 && !demo && cmd.find("--play")==std::string::npos && !getenv("MW4_MENUPAGE")) {
         if(netChoice==1) { menuGo(2); menuSetRole(1); }
-        else { lobbyOpen(); lobbyAddr=joinIp; lobbyAddrFocus=!joinIp.empty(); }
+        else { lobbyOpen(); lobbyAddr=joinIp; }
     }
     player.pos = Vec3(0, 0, 25);
     player.yaw = 0;
@@ -757,7 +761,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     if (getenv("MW4_PAUSE") && !menuShot) {                // screenshot hook: MW4_PAUSE=1 pause menu, =2 pause > settings, MW4_MENUPAGE sets the tab,row
         state = ST_PAUSE; captureMouse(false);
         mu.pausePage = clampInt(atoi(getenv("MW4_PAUSE"))-1,0,2);
-        if (const char* mp = getenv("MW4_MENUPAGE")) { int pg = 0, tb = 0, rw = 0; sscanf(mp, "%d,%d,%d", &pg, &tb, &rw); mu.tab = clampInt(tb, 0, 5); mu.row = rw; }
+        if (const char* mp = getenv("MW4_MENUPAGE")) { int pg = 0, tb = 0, rw = 0; sscanf(mp, "%d,%d,%d", &pg, &tb, &rw); mu.tab = clampInt(tb, 0, 6); mu.row = rw; }
     }
     if (getenv("MW4_OPERATOR_MENU")) {
         mu.operatorChoosing = true;
@@ -999,6 +1003,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--pvp-perf-test")) { extern int runPvpPerfTests(Game&); return runPvpPerfTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--alltests")) return runAllTests() ? 1 : 0;   // alltests.cpp
     if (cmdline && strstr(cmdline, "--menu-test")) return runMenuTests() ? 1 : 0;
+    if (cmdline && strstr(cmdline, "--bodytest")) { extern int runBodyTests(Game&); return runBodyTests(*this) ? 1 : 0; }   // third-person body + locomotion packets (body_graph_test.cpp)
+    if (cmdline && strstr(cmdline, "--movetest")) { extern int runMoveTests(Game&); return runMoveTests(*this) ? 1 : 0; }   // movement controller (locomotion_test.cpp)
     if (cmdline && strstr(cmdline, "--bottest")) { extern int runBotTests(Game&); return runBotTests(*this) ? 1 : 0; }   // scripted bot matches (bot_test.cpp)
     if (cmdline && strstr(cmdline, "--padtest")) { extern int runPadTests(); return runPadTests() ? 1 : 0; }   // controller math (pad_test.cpp)
     if (cmdline && strstr(cmdline, "--tutorialtest")) { extern int runTutorialTests(); return runTutorialTests() ? 1 : 0; }   // tutorial step engine (tutorial.cpp)
@@ -1055,7 +1061,10 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--infection-knightmare-test")) {extern int runInfectionKnightmareTests(Game&);return runInfectionKnightmareTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-teleporter-test")) {extern int runInfectionTeleporterTests(Game&);return runInfectionTeleporterTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-teleport-flow-test")) {extern int runInfectionTeleportFlowTests(Game&);return runInfectionTeleportFlowTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--loadout-test")) return runLoadoutTests(*this) ? 1 : 0;
     if (cmdline && strstr(cmdline, "--infection-poison-test")) {extern int runInfectionPoisonTests(Game&);return runInfectionPoisonTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--infection-frame-test")) {extern int runInfectionFrameTests(Game&);return runInfectionFrameTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--infection-grapple-flow-test")) {extern int runInfectionGrappleFlowTests(Game&);return runInfectionGrappleFlowTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-harpy-test")) {extern int runInfectionHarpyTests(Game&);return runInfectionHarpyTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--melee-regression-test")) {extern int runMeleeRegressionTests(Game&);return runMeleeRegressionTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--katana-net-test")) {extern int runKatanaNetTests(Game&);return runKatanaNetTests(*this)?1:0;}
@@ -1081,6 +1090,10 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         }
         shutdown();
         return 1;
+    }
+    if (cmdline && strstr(cmdline, "--ui-gallery-test")) {   // paints the UI toolkit widgets (ui_test.cpp)
+        extern int runUiGallery(HUD&, const Font&, const Font&, int, int, const std::function<void(const char*)>&);
+        return runUiGallery(hud, fontSmall, fontBig, width, height, [this](const char* path) { saveScreenshot(path); }) ? 1 : 0;
     }
     logLine("MW4 engine running %dx%d", width, height);
     if (serverEnabled()) serverInit(*this);                      // dedicated server: host + deploy right away
@@ -1119,6 +1132,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         { static bool gEnv = getenv("MW4_GRAPH") != nullptr; if (gEnv) { gfxperf::graphOn = true; gEnv = false; } }   // start with the graph visible (screenshots)
         if (pressed[VK_F3]) gfxperf::graphOn = !gfxperf::graphOn;          // frametime graph + per-pass GPU ms (gfx_perf.cpp)
         if (pressed[VK_F4]) netOverlay = !netOverlay;
+        if (pressed[VK_F5] && keys[VK_CONTROL]) hg::reload();
+        if (pressed[VK_F5] && keys[VK_CONTROL]) addFeed(locoReloadTuning() ? "MOVEMENT TUNING RELOADED" : "MOVEMENT TUNING NOT LOADED - SEE mw4.log", Vec3(.6f, .9f, 1.f));
         {
             static int perfEnv = -1; if (perfEnv < 0) perfEnv = getenv("MW4_PERF") ? 1 : 0;
             gfxperf::gpuOn = gfxperf::graphOn || perfEnv || benchActive();

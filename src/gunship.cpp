@@ -126,6 +126,7 @@ bool Game::gunshipBegin(int owner,int life,int request) {
         if(slot>=NET_MAX_PLAYERS)return false;
         gunship.colors[owner]=slot;f.colorSlot=slot;
     } else f.colorSlot=color->second;
+    if(!openKit()&&!streakConsume(owner,armory::SS_GUNSHIP))return false;
     f.id=throwNext++;f.remaining=available-1;rememberUsage(gunship,owner,life,f.remaining);
     gunship.flights[owner]=f;gunship.wasNetwork=net.active();
     if(auto* p=net.findById(owner)){p->gunshipLocked=true;p->presentation.flags=WP_CROUCH;p->pitch=-.55f;}

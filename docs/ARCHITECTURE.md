@@ -14,14 +14,16 @@ Native C++17 / OpenGL 3.3, Win32 + WGL, no engine dependency. `build.ps1` compil
 | Enemy types, boss, projectiles | `enemy_types.cpp/.h` |
 | Zombie mode | `zombie.cpp`, `zombie_ext.cpp` |
 | Levels | `game_level.cpp` (dispatch), `level_street/dock/desert/night/indoor.cpp`, `level_kit.*`, `level_props.cpp` |
-| Collision and movement | `collision.cpp/.h` |
+| Collision and movement | `collision.cpp/.h`, `locomotion.cpp/.h` (replicable `LocoState`, tuning from `assets/tuning/movement.json`, Ctrl+F5 reloads; `--movetest`) |
 | Rendering | `render.cpp/.h`, `game_render.cpp`, `game_shaders.h`, `tex_gen.cpp`, `gl_loader.*` |
 | Models | `models.cpp`, `models_prims.h`, `models_operators.h`, `models_weapons.cpp` |
 | First person weapon | `viewmodel.cpp` |
 | HUD effects, menus | `hud_fx.*`, `menu.cpp` |
+| UI foundation: theme and one scale rule, HUD context, projection, SDF text / icons | `ui/ui_theme.h`, `ui/hud_context.h`, `ui/ui_project.h`, `hud_layout.h`, `ui_atlas.cpp`, `ui_icons.cpp`; atlases baked by `tools/bake-ui.ps1` (run by `build.ps1`), icon sources in `assets/ui/icons` |
 | Audio (synth plus `assets/sfx` samples) | `audio.cpp/.h` |
 | Settings (`breach.cfg`, key bindings) | `settings.cpp/.h` |
 | LAN networking (UDP 25900) | `net.cpp/.h`, `game_net.cpp` |
+| Loadouts: saved classes (`armory.*`), mode policy and the one apply path (`loadout.*`: `loadoutPolicy`, `applyLoadout`) | `armory.cpp/.h`, `loadout.cpp/.h` |
 | Crash log and memory log | `crash.cpp` |
 | Headless tests | `collision_test.cpp`, `weapon_test.cpp`, `zombie_test.cpp`, `settings_test.cpp`, `stair_test.cpp`, `alltests.cpp` |
 
@@ -75,6 +77,7 @@ and behaviour in `zombie.cpp` / `zombie_ext.cpp`, and add cases to `zombie_test.
 
 | NET_PROTO | Introduced by | Notes |
 |---|---|---|
+| 82 | Third-person body (cod/body) | `P` appends the owner's `LocoState` block (state, time, velocity, stance, tactical charge, gait phase, mantle / slide endpoints) and is sent at 30 Hz; operator bot `B` lines append `L` pitch, presentation flags / reload progress and the same block. Presentation only: it never grants movement, ammo or damage. Loadout descriptor (cod/netloadout): at spawn and on a grace swap the owner sends `MI LD epoch life req grace operator token` (both weapon builds, melee, lethal, tactical, field upgrade, perks, streaks); the host validates it against `loadoutPolicy`, answers everyone with `LD id epoch life req token` (reliable, repeated with the 0.5 s roster stats) and takes `MI R` perks / streaks from it. XP unlocks are not host-verifiable. |
 | 41 | Graphics arsenal branch | Includes main protocol 40 Hunt props/scans plus append-only arsenal IDs; HELLO/WELCOME require a matching ARSENAL count during staged production. |
 | 42 | Arsenal storage expansion | 96-entry upgrade tables and three-word shop handoff ownership; preserves the Hunt and arsenal roster checks from 41. |
 | 43 | Graphics arsenal merge | Main's form-bound Hunt prop rotation plus expanded arsenal ownership/upgrades and the staged roster guard. |

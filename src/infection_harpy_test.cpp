@@ -19,7 +19,7 @@ int runInfectionHarpyTests(Game&) {
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[infection-harpy] %s %s",ok?"PASS":"FAIL",name);};
     const auto saved=g_set;const auto profile=prog::g_prof;
     const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     settingsDefaultKeys();g_set.sprintToggle=g_set.crouchToggle=false;
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),observer=std::make_unique<Game>();
     Game& h=*host;Game& c=*client;Game& o=*observer;
@@ -53,7 +53,7 @@ int runInfectionHarpyTests(Game&) {
     for(int a=0;a<INFECTION_CLASS_COUNT;++a)for(int b=0;b<INFECTION_CLASS_COUNT;++b){snap.pl[0].infection.kind=a;snap.pl[0].infection.selected=b;forms&=pvpDecodeState(pvpEncodeState(snap).c_str(),decoded)&&decoded.pl[0].infection.kind==a&&decoded.pl[0].infection.selected==b;}
     check("all current and preferred class pairs round-trip",forms);
     snap.pl[0].infection.kind=7;check("unknown class in a snapshot is rejected",!pvpDecodeState(pvpEncodeState(snap).c_str(),decoded));
-    auto wire=pvpEncodeState(h.pvpm.snapshot());const auto version=wire.find(" IF 17 ");if(version!=std::string::npos)wire.replace(version,7," IF 9 ");
+    auto wire=pvpEncodeState(h.pvpm.snapshot());const auto version=wire.find(" IF 18 ");if(version!=std::string::npos)wire.replace(version,7," IF 9 ");
     check("older infected snapshots cannot silently corrupt the match",!pvpDecodeState(wire.c_str(),decoded));
     Enemy e;e.creature=XC_HUNTER;e.flightForm=true;e.alive=true;e.seed=123;
     std::vector<Vertex> ground,air,attack;std::vector<uint32_t> indices;

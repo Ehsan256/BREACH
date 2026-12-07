@@ -20,7 +20,7 @@ int runInfectionTeleporterTests(Game&) {
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[infection-teleporter] %s %s",ok?"PASS":"FAIL",name);};
     const auto settings=g_set;const auto profile=prog::g_prof;
     const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;settingsDefaultKeys();
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;settingsDefaultKeys();
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),observer=std::make_unique<Game>();
     Game& h=*host;Game& c=*client;Game& o=*observer;
     auto cleanup=[&](){for(auto* g:{&h,&c,&o}){g->pvpStop();g->net.leave();g->audio.shutdown();}g_set=settings;prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;};
@@ -75,8 +75,8 @@ int runInfectionTeleporterTests(Game&) {
     std::vector<Vertex> headIdle,headStrike;std::vector<uint32_t> topology;
     bool sculpt=extractionSampleImported(form,1,headIdle,&topology);form.atkKind=1;form.tele=.75f;sculpt&=extractionSampleImported(form,1,headStrike);
     check("replacement sculpted head retains animated geometry",sculpt&&headIdle.size()>5000&&topology.size()>25000&&headIdle.size()==headStrike.size());
-    setup({0,0,-6.51f});check("outside 6.5 metres is rejected without spending a charge",!h.infectionTeleport(cid,epoch,life)&&!actor->infection.teleportUsed);
-    setup({0,0,-6.5f});check("exactly 6.5 metres is accepted",h.infectionTeleport(cid,epoch,life));
+    setup({0,0,-INFECTION_TELEPORT_RANGE-.01f});check("outside 8.125 metres is rejected without spending a charge",!h.infectionTeleport(cid,epoch,life)&&!actor->infection.teleportUsed);
+    setup({0,0,-INFECTION_TELEPORT_RANGE});check("exactly 8.125 metres is accepted",h.infectionTeleport(cid,epoch,life));
     check("host holds the destination until its owner acknowledges",!h.infectionTeleportPoseAllowed(cid));drain(500);
     setup({0,1.2f,-4});check("a jumping human can still be targeted with a safe grounded destination",h.infectionTeleport(cid,epoch,life)&&std::fabs(actor->infection.teleportPos.y)<.02f);drain(350);
     setup();h.colliders.push_back({{-7,0,-7.5f},{7,6,3}});h.buildCollisionGrid();

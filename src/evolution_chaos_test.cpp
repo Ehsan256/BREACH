@@ -29,7 +29,7 @@ int runEvolutionChaosTests(Game&){
     check("a long hitch schedules one warned event rather than a burst of missed events",discontinuity.serial==model.serial+1&&discontinuity.phase()==1&&discontinuity.beginsAt==100004);
 
     const auto profile=prog::g_prof;const auto settings=g_set;const bool dirty=prog::g_profDirty,readonly=prog::g_profReadOnly;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;g_set.autoReload=false;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;g_set.autoReload=false;
     auto game=std::make_unique<Game>();auto& g=*game;
     const auto* map=mapDefByKey("foundry");
     if(!map){check("foundry fixture exists",false);prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readonly;g_set=settings;return failed;}
@@ -49,7 +49,7 @@ int runEvolutionChaosTests(Game&){
     auto place=[&](){g.clearGameplayInput();g.state=ST_PLAY;g.player.pos=floor;g.player.vel={};g.player.onGround=true;g.player.rootT=0;g.player.mantleT=0;g.player.health=100;g.pvpm.find(id)->health=100;g.pvpm.find(id)->pos=floor;g.pvpm.find(id)->alive=true;};
     auto jump=[&](){place();float top=floor.y;g.keys[g_set.key[ACT_JUMP]]=true;for(int i=0;i<200;i++){g.updatePlayer(.01f);g.keys[g_set.key[ACT_JUMP]]=false;top=std::max(top,g.player.pos.y);if(i>3&&g.player.onGround)break;}return top-floor.y;};
     g.evoChaos.enabled=false;const float normal=jump();force(EVO_CHAOS_GRAVITY);const float moon=jump();
-    check("low gravity changes the actual jump arc and safely lands",normal>1.1f&&normal<1.3f&&moon>1.7f&&moon<2.f&&g.player.onGround&&g.player.health==100);
+    check("low gravity changes the actual jump arc and safely lands",normal>1.f&&normal<1.1f&&moon>1.5f&&moon<1.75f&&g.player.onGround&&g.player.health==100);
     g.evoChaos.clock=g.evoChaos.endsAt;const float restored=jump();
     check("gravity restores exactly at expiry without a respawn",std::fabs(restored-normal)<.02f&&g.evolutionChaosGravityScale()==1);
     force(EVO_CHAOS_GRAVITY);place();
@@ -100,7 +100,7 @@ int runEvolutionChaosTests(Game&){
 
 int runEvolutionChaosNetTests(Game&){
     int passed=0,failed=0;auto check=[&](const std::string& name,bool ok){(ok?passed:failed)++;logLine("[evolutionchaosnet] %s %s",ok?"PASS":"FAIL",name.c_str());};
-    const auto profile=prog::g_prof;const bool dirty=prog::g_profDirty,readonly=prog::g_profReadOnly;prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    const auto profile=prog::g_prof;const bool dirty=prog::g_profDirty,readonly=prog::g_profReadOnly;prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),late=std::make_unique<Game>();auto& h=*host;auto& c=*client;auto& l=*late;bool joinedLate=false;
     auto cleanup=[&](){for(auto* g:{&h,&c,&l}){g->pvpStop();g->net.leave();}prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readonly;};
     const auto* map=mapDefByKey("foundry");if(!map){check("native map exists",false);cleanup();return failed;}

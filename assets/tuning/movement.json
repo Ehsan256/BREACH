@@ -1,0 +1,34 @@
+{
+  "_comment": "Movement tuning (m/s, seconds). Ctrl+F5 reloads it in game. A missing or removed key uses the built-in value; a syntax error keeps the previous values. LAN peers should use the same file: Hunt validates movement against it.",
+
+  "classes": {
+    "_comment": "walk = the normal (not slow) pace. sprintOutScale multiplies the weapon's own sprint-to-fire delay.",
+    "pistol":  { "walk": 5.9, "sprint": 6.8, "tac": 8.3, "ads": 3.6, "crouch": 2.9, "tacTime": 5.0, "sprintOutScale": 1.1 },
+    "smg":     { "walk": 5.7, "sprint": 6.6, "tac": 8.1, "ads": 3.3, "crouch": 2.8, "tacTime": 4.5, "sprintOutScale": 1.5 },
+    "shotgun": { "walk": 5.5, "sprint": 6.4, "tac": 7.8, "ads": 3.0, "crouch": 2.7, "tacTime": 4.0, "sprintOutScale": 1.3 },
+    "ar":      { "walk": 5.3, "sprint": 6.3, "tac": 7.6, "ads": 2.8, "crouch": 2.6, "tacTime": 4.0, "sprintOutScale": 1.6 },
+    "br":      { "walk": 5.1, "sprint": 6.1, "tac": 7.3, "ads": 2.6, "crouch": 2.5, "tacTime": 3.5, "sprintOutScale": 1.5 },
+    "lmg":     { "walk": 4.8, "sprint": 5.8, "tac": 6.9, "ads": 2.3, "crouch": 2.3, "tacTime": 2.5, "sprintOutScale": 1.4 },
+    "sniper":  { "walk": 4.9, "sprint": 5.9, "tac": 7.0, "ads": 2.2, "crouch": 2.4, "tacTime": 3.0, "sprintOutScale": 1.1 }
+  },
+
+  "weapons": {
+    "_comment": "Per-weapon overrides keyed by the short weapon name: any class field, or \"class\" to move it to another class.",
+    "M134": { "walk": 4.5, "sprint": 5.5, "tac": 6.5, "ads": 2.0 }
+  },
+
+  "strafe": 0.90, "back": 0.70, "slowWalk": 0.55,
+  "accel": 12.0, "friction": 9.0, "stopSpeed": 2.4,
+  "airAccel": 6.0, "airMinSpeed": 2.0,
+  "jumpSpeed": 6.55, "jumpBuffer": 0.10,
+  "sprintResume": 0.25,
+  "tacRecharge": 4.0, "tacRechargeDelay": 0.75, "tacMinStart": 0.15, "tacDoubleTap": 0.30, "tacSprintOutMul": 1.4,
+  "slideBoost": 1.75, "slideMax": 11.0, "slideTime": 0.90, "slideMaxTime": 2.0, "slideBrake": 2.5, "slideDrag": 0.35,
+  "slideSlope": 10.0, "slideCooldown": 1.1, "slideMinSpeed": 0.90, "slideCancelHold": 0.25,
+
+  "crouchTime": 0.20,
+  "landMinSpeed": 5.0, "landFullSpeed": 14.0, "landMaxPenalty": 0.55, "landTime": 0.45,
+  "mantleHighTime": 0.95, "vaultMinTime": 0.30, "vaultMaxTime": 0.50,
+
+  "infected": { "walk": 5.3, "sprint": 7.9, "ads": 3.2, "crouch": 2.6, "slowWalk": 2.9 }
+}

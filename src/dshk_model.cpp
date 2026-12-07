@@ -1,4 +1,5 @@
 #include "dshk.h"
+#include "hud_layout.h"
 #include "models_prims.h"
 #include <algorithm>
 #include <cmath>
@@ -75,7 +76,7 @@ void Game::dshkDraw() {
     sceneShader.set1i("uUseTex",1);
 }
 void Game::dshkDrawHud() {
-    if(!dshk.deployed)return;const float ui=height/720.f,cx=width*.5f;
+    if(!dshk.deployed)return;const float ui=hud720((float)width,(float)height),cx=width*.5f;
     if(!dshk.on){if(state==ST_PLAY&&length(player.pos-dshk.anchor)<1.8f)hud.centered(fontSmall,cx,height*.71f,.48f*ui,{.95f,.84f,.55f,1},"[F] MOUNT DSHK / "+std::to_string(dshk.ammo)+" ROUNDS / "+std::to_string(int(dshk.health))+" HP");return;}
     const float w=310*ui,x=cx-w*.5f,y=height*.79f;
     hud.rect(x-12*ui,y-30*ui,w+24*ui,73*ui,{.018f,.025f,.023f,.86f});

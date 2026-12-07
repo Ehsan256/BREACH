@@ -1,10 +1,14 @@
 // Menus: main menu (Play / Multiplayer / Settings / Quit), pause menu, settings pages, loading screen, crosshair + FPS overlay.
 // One row model (MenuRow) drives input and drawing for every page so keyboard, mouse and drawing can never disagree.
 #include "game.h"
+#include "ui/ui_widgets.h"
 #include "hud_layout.h"
 #include "models.h"
 #include "menu_layout.h"
 #include "menu_navigation.h"
+#include "menu_internal.h"
+#include "pad.h"
+#include "ui/ui_theme.h"
 #include "mapdef.h"
 #include "level_pool.h"
 #include "level_rocket_riot.h"
@@ -22,10 +26,48 @@ int menuJuggernautMap() {
     if(const auto* map=mapDefByKey("shipment"))return map->id;
     return 0;
 }
-static bool menuRiotMapAllowed(int map,int mode,int pvp) {
-    if(map==cookieLandMapId())return mode==MODE_PRACTICE||(mode==MODE_DEATHMATCH&&(pvp==PVP_EVOLUTION||pvp==PVP_INFECTION));
-    if (mode == MODE_DEATHMATCH && pvp == PVP_INFECTION) return infectionMapSupported(map);
-    return (map!=christmasMapId()||mode==MODE_PRACTICE||(mode==MODE_DEATHMATCH&&pvp==PVP_CHRISTMAS)) && (map!=rocketRiotMapId()||mode==MODE_PRACTICE||(mode==MODE_DEATHMATCH&&pvp==PVP_ROCKET_RIOT)) && (map!=knockoutMapId()||mode==MODE_PRACTICE||(mode==MODE_DEATHMATCH&&pvp==PVP_KNOCKOUT));
+int menuFixedArenaMap(int pvp) {
+    return pvp==PVP_CHRISTMAS?christmasMapId():pvp==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();
+}
+// The one rule for which battlefields a mode may use (browser, setup, Quick Play).
+bool menuMapAllowed(int map,int mode,int pvp) {
+    if(map<0||map>=mapDefCount())return false;
+    const bool dm=mode==MODE_DEATHMATCH;
+    if(map==cookieLandMapId()&&mode!=MODE_PRACTICE&&!(dm&&(pvp==PVP_EVOLUTION||pvp==PVP_INFECTION)))return false;
+    if(!(dm&&pvp==PVP_INFECTION)&&mode!=MODE_PRACTICE) {
+        if(map==christmasMapId()&&!(dm&&pvp==PVP_CHRISTMAS))return false;
+        if(map==rocketRiotMapId()&&!(dm&&pvp==PVP_ROCKET_RIOT))return false;
+        if(map==knockoutMapId()&&!(dm&&pvp==PVP_KNOCKOUT))return false;
+    }
+    if(dm&&pvp==PVP_HUNT)return huntMapFor(map)!=nullptr;
+    if(mapDef(map).hidden)return false;
+    if(dm) {
+        const auto* rules=pvpRulesForMap(map);
+        if(!rules||!rules->supports(pvp))return false;
+        if(pvp==PVP_INFECTION)return infectionMapSupported(map);
+        if(pvpFixedArenaMode(pvp))return map==menuFixedArenaMap(pvp);
+        if(pvp==PVP_WW2)return map==worldWarMapId()||map==woodenPalaceMapId();
+        if(pvp==PVP_TRAIN)return map==trainMapId();
+        return true;
+    }
+    return map!=trainMapId()||mode==MODE_PRACTICE;
+}
+bool menuQuickMode(int pvp) { return pvp>=0&&pvp<PVP_COUNT&&pvp!=PVP_HUNT&&pvp!=PVP_INFECTION; }   // those need people
+
+// controller button bindings (SETTINGS > CONTROLS)
+static unsigned short* padSlot(int i) {
+    unsigned short* slots[MENU_PAD_SLOTS]={&g_pad.bJump,&g_pad.bCrouch,&g_pad.bReload,&g_pad.bSwitch,&g_pad.bGrenade,&g_pad.bMelee,&g_pad.bSprint};
+    return slots[i];
+}
+static const char* const PAD_SLOT_NAMES[MENU_PAD_SLOTS]={"PAD: JUMP","PAD: CROUCH","PAD: RELOAD","PAD: SWITCH WEAPON","PAD: GRENADE","PAD: MELEE","PAD: SPRINT"};
+static const unsigned short PAD_MASKS[]={0x1000,0x2000,0x4000,0x8000,0x0100,0x0200,0x0040,0x0080,0x0020};
+static const char* const PAD_MASK_NAMES[]={"A","B","X","Y","LB","RB","LEFT STICK","RIGHT STICK","BACK"};
+static const int PAD_MASK_COUNT=9;
+static int padMaskIndex(unsigned short mask) { for(int i=0;i<PAD_MASK_COUNT;i++)if(PAD_MASKS[i]==mask)return i; return 0; }
+static bool s_padDirty=false;
+void menuSaveSettings() {
+    if(g_setDirty)settingsSave();
+    if(s_padDirty){padConfigSave();s_padDirty=false;}
 }
 
 static const Vec4 C_DIM2(0.62f, 0.68f, 0.66f, 0.9f);
@@ -101,6 +143,10 @@ static void sliderRange(int id, float& lo, float& hi, float& step) {
         case RID_HUDSCALE: lo = 0.7f; hi = 1.3f; step = 0.05f; break;
         case RID_HUDOPAC: lo = 0.3f; hi = 1.0f; step = 0.05f; break;
         case RID_RSCALE: lo = 0.5f; hi = 1.0f; step = 0.05f; break;
+        case RID_TEXTSIZE: lo = 0.8f; hi = 1.4f; step = 0.05f; break;
+        case RID_PADSENS: lo = 0.25f; hi = 3.0f; step = 0.05f; break;
+        case RID_PADDEAD: case RID_PADTRIG: lo = 0.0f; hi = 0.5f; step = 0.01f; break;
+        case RID_PADCURVE: lo = 1.0f; hi = 3.0f; step = 0.1f; break;
         default: lo = 0.0f; hi = 1.0f; step = 0.05f; break;   // volumes, camera effects
     }
 }
@@ -122,6 +168,11 @@ static float* sliderPtr(int id) {
         case RID_SFX: return &g_set.sfx;
         case RID_MUSIC: return &g_set.music;
         case RID_VOICE: return &g_set.voice;
+        case RID_TEXTSIZE: return &g_set.hudTextSize;
+        case RID_PADSENS: return &g_pad.lookSens;
+        case RID_PADDEAD: return &g_pad.stickDead;
+        case RID_PADTRIG: return &g_pad.triggerDead;
+        case RID_PADCURVE: return &g_pad.curve;
         default: return nullptr;
     }
 }
@@ -133,14 +184,16 @@ static void sliderSet(int id, float t) {
     float v = lo + clampf(t, 0.0f, 1.0f) * (hi - lo);
     v = std::floor(v / step + 0.5f) * step;
     v = clampf(v, lo, hi);
-    if (std::fabs(v - *p) > 1e-4f) { *p = v; g_setDirty = true; }
+    if (std::fabs(v - *p) > 1e-4f) { *p = v; g_setDirty = true; if (id >= RID_PADSENS && id <= RID_PADCURVE) s_padDirty = true; }
 }
+void menuSliderSet(int id, float t) { sliderSet(id, t); }
+float menuSliderStep(int id) { float lo, hi, step; sliderRange(id, lo, hi, step); return step / (hi - lo); }
 
 // ------------------------------------------------------------------ rows
 void Game::menuBuildRows(std::vector<MenuRow>& rows) {
     rows.clear();
     auto add = [&](int id, const char* label, const std::string& value, int kind, float frac = 0.0f, bool en = true) {
-        if(net.active()&&!net.isHost()&&(id==RID_MODE||id==RID_MAP||id==RID_DIFF||id==RID_PVPMODE||id==RID_LANMODE||id==RID_BOTS||id==RID_DEPLOY||id==RID_LOBBYNAME))en=false;
+        if(net.active()&&!net.isHost()&&(id==RID_MODE||id==RID_MAP||id==RID_DIFF||id==RID_LANMODE||id==RID_BOTS||id==RID_DEPLOY||id==RID_LOBBYNAME))en=false;
         MenuRow r; r.id = id; r.label = label; r.value = value; r.kind = kind; r.frac = frac; r.enabled = en;
         rows.push_back(r);
     };
@@ -169,9 +222,17 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_ADSTOG, "AIM DOWN SIGHTS", g_set.adsToggle ? "TOGGLE" : "HOLD", KIND_CHOICE);
                 add(RID_CROUCHTOG, "CROUCH", g_set.crouchToggle ? "TOGGLE" : "HOLD", KIND_CHOICE);
                 add(RID_SPRINTTOG, "SPRINT", g_set.sprintToggle ? "TOGGLE" : "HOLD", KIND_CHOICE);
+                add(RID_AUTOTAC, "AUTO TACTICAL SPRINT", g_set.autoTacSprint ? "ON" : "OFF", KIND_CHOICE);
                 for (int a = 0; a < ACT_COUNT; a++)
                     add(RID_KEY0 + a, actionName(a), (mu.capturing && mu.capRow == RID_KEY0 + a) ? "PRESS A KEY..." : keyName(g_set.key[a]), KIND_KEY);
                 add(RID_RESETKEYS, "RESET KEY BINDINGS", "", KIND_BUTTON);
+                sprintf(b, "%.2f", g_pad.lookSens); add(RID_PADSENS, "CONTROLLER LOOK SPEED", b, KIND_SLIDER, frac(RID_PADSENS));
+                add(RID_PADDEAD, "STICK DEAD ZONE", pct(g_pad.stickDead), KIND_SLIDER, frac(RID_PADDEAD));
+                add(RID_PADTRIG, "TRIGGER DEAD ZONE", pct(g_pad.triggerDead), KIND_SLIDER, frac(RID_PADTRIG));
+                sprintf(b, "%.1f", g_pad.curve); add(RID_PADCURVE, "AIM RESPONSE CURVE", b, KIND_SLIDER, frac(RID_PADCURVE));
+                add(RID_PADVIBE, "VIBRATION", onoff(g_pad.vibration), KIND_TOGGLE);
+                add(RID_PADINVERT, "CONTROLLER INVERT Y", onoff(g_pad.invertY), KIND_TOGGLE);
+                for (int i = 0; i < MENU_PAD_SLOTS; i++) add(RID_PADBTN0 + i, PAD_SLOT_NAMES[i], PAD_MASK_NAMES[padMaskIndex(*padSlot(i))], KIND_CHOICE);
                 break;
             case 1:
                 add(RID_MASTER, "MASTER VOLUME", pct(g_set.master), KIND_SLIDER, frac(RID_MASTER));
@@ -203,10 +264,24 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_CHCOLOR, "CROSSHAIR COLOR", CH_COLORS[g_set.chColor], KIND_CHOICE);
                 sprintf(b, "%.1fX", g_set.chSize);
                 add(RID_CHSIZE, "CROSSHAIR SIZE", b, KIND_SLIDER, frac(RID_CHSIZE));
+                add(RID_HUDPRESET, "HUD PRESET", hudPresetName(settingsHudPresetIndex()), KIND_CHOICE);
+                add(RID_HUDMINIMAP, "MINIMAP", onoff(g_set.hudMinimap), KIND_TOGGLE);
+                add(RID_MINISHAPE, "MINIMAP SHAPE", g_set.minimapShape ? "ROUND" : "SQUARE", KIND_CHOICE);
+                add(RID_MINIROTATE, "MINIMAP ROTATION", g_set.minimapRotate ? "PLAYER UP" : "NORTH UP", KIND_CHOICE);
+                add(RID_HUDCOMPASS, "COMPASS", onoff(g_set.hudCompass), KIND_TOGGLE);
+                add(RID_HUDFEED, "KILL FEED", onoff(g_set.hudKillFeed), KIND_TOGGLE);
+                add(RID_HUDNAMES, "NAMEPLATES", onoff(g_set.hudNameplates), KIND_TOGGLE);
                 add(RID_DMGNUM, "DAMAGE NUMBERS", onoff(g_set.showDamageNumbers), KIND_TOGGLE);
-                add(RID_FX, "CAMERA EFFECTS", pct(g_set.fxScale), KIND_SLIDER, frac(RID_FX));
+                add(RID_HUDHITS, "HITMARKERS", onoff(g_set.hudHitmarkers), KIND_TOGGLE);
+                add(RID_HUDSTREAKS, "SCORESTREAK LIST", onoff(g_set.hudStreakList), KIND_TOGGLE);
                 add(RID_HUDSCALE, "HUD SCALE", pct(g_set.hudScale), KIND_SLIDER, frac(RID_HUDSCALE));
                 add(RID_HUDOPAC, "HUD OPACITY", pct(g_set.hudOpacity), KIND_SLIDER, frac(RID_HUDOPAC));
+                add(RID_TEXTSIZE, "HUD TEXT SIZE", pct(g_set.hudTextSize), KIND_SLIDER, frac(RID_TEXTSIZE));
+                add(RID_COLORBLIND, "COLORBLIND PRESET", uitheme::colorblindName(g_set.colorblind), KIND_CHOICE);
+                break;
+            case 6:
+                add(RID_REDUCEMOTION, "REDUCE MOTION", onoff(g_set.reduceMotion), KIND_TOGGLE);
+                add(RID_FX, "CAMERA EFFECTS", pct(g_set.fxScale), KIND_SLIDER, frac(RID_FX));
                 break;
             default:
                 add(RID_AUTORELOAD, "AUTO RELOAD", onoff(g_set.autoReload), KIND_TOGGLE);
@@ -221,13 +296,14 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
     }
     if (pauseCtx) {
         add(RID_RESUME, deadPause ? "RETURN TO SPECTATING" : "RESUME", "", KIND_BUTTON);
-        add(RID_MATCHSET, "MATCH SETTINGS", net.active() ? (net.isHost()?"HOST RULES / BOTS / TEAMS / ACTIONS":"VIEW HOST RULES / TEAMS") : "BOTS / RULES / TEAMS / ACTIONS   [F8]", KIND_BUTTON);
-        add(RID_RESTART, "RESTART MATCH", "", KIND_BUTTON, 0, !net.active());
+        add(RID_ARSENAL, "CHANGE CLASS", !loadoutPolicyNow().anyEditable() ? "MODE ASSIGNED" : state != ST_DEAD && classGraceOpen() ? "APPLIES NOW" : "APPLIES AT NEXT SPAWN", KIND_BUTTON);
+        add(RID_SCOREBOARD, "SCOREBOARD", "", KIND_BUTTON);
+        add(RID_SETTINGS, "SETTINGS", "", KIND_BUTTON);
+        if(!net.active()||net.isHost())add(RID_MATCHSET, "MATCH SETTINGS", net.active() ? "HOST RULES / BOTS / TEAMS / ACTIONS" : "BOTS / RULES / TEAMS / ACTIONS   [F8]", KIND_BUTTON);
+        if(!net.active())add(RID_RESTART, "RESTART MATCH", "", KIND_BUTTON);
         if(gameMode==MODE_ZOMBIE||gameMode==MODE_SURVIVAL)add(RID_CHECKPOINT_SAVE,"SAVE RUN CHECKPOINT",runCheckpointSafe()?"PRESERVE THIS INTERMISSION":"AVAILABLE AFTER CLEARING THE WAVE",KIND_BUTTON,0,runCheckpointSafe());
         if(net.isHost()&&net.coop())add(RID_TRANSFER_HOST,"TRANSFER HOST AND LEAVE",hostHandoffSafe()?"PASS THIS RUN TO THE NEXT CONNECTED PLAYER":"AVAILABLE AT A SAFE INTERMISSION",KIND_BUTTON,0,hostHandoffSafe());
-        add(RID_ARSENAL, "ARMORY", "CHANGES APPLY AT NEXT SPAWN", KIND_BUTTON);
-        add(RID_SETTINGS, "SETTINGS", "", KIND_BUTTON);
-        add(RID_TOMENU, "RETURN TO MAIN MENU", "", KIND_BUTTON);
+        add(RID_TOMENU, "LEAVE MATCH", "", KIND_BUTTON);
         add(RID_QUITDESK, "QUIT TO DESKTOP", "", KIND_BUTTON);
         return;
     }
@@ -242,18 +318,12 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             break;
         case PG_NETWORK:
             add(RID_HOST,"HOST MATCH","Create a lobby for your friends",KIND_BUTTON);
-            add(RID_JOIN,"JOIN MATCH","Browse lobbies or connect by address",KIND_BUTTON);
+            add(RID_JOIN,"SERVER BROWSER","Find lobbies on your network",KIND_BUTTON);
+            add(RID_DIRECTIP,"DIRECT IP","Connect to a host address",KIND_BUTTON);
             add(RID_BACK,"BACK","",KIND_BUTTON);
             break;
         case PG_MAPS:
-            for(int map=0;map<mapDefCount();map++)if((gameMode!=MODE_DEATHMATCH||(pvpSel==PVP_HUNT?huntMapFor(map)!=nullptr:(pvpRulesForMap(map)&&pvpRulesForMap(map)->supports(pvpSel))))&&(!mapDef(map).hidden||(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT&&huntMapFor(map))) &&
-                menuRiotMapAllowed(map,gameMode,pvpSel) &&
-                !(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2&&map!=worldWarMapId()&&map!=woodenPalaceMapId()) &&
-                !(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT&&!huntMapFor(map)) &&
-                !(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_TRAIN&&map!=trainMapId()) &&
-                !(map==trainMapId()&&gameMode!=MODE_PRACTICE&&(gameMode!=MODE_DEATHMATCH||!pvpRulesForMap(map)->supports(pvpSel))) &&
-                !(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_CASTEL||pvpSel==PVP_WW2)&&
-                  (!pvpRulesForMap(map)||!pvpRulesForMap(map)->supports(pvpSel))))
+            for(int map=0;map<mapDefCount();map++)if(menuMapAllowed(map,gameMode,pvpSel))
                 add(RID_MAP0+map,mapDisplayName(map),map==mapIndex?"SELECTED":"",KIND_BUTTON);
             add(RID_BACK,"BACK","",KIND_BUTTON);
             break;
@@ -261,19 +331,19 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_MODE, "GAME MODE", gameMode==MODE_DEATHMATCH?PVP_MODE_NAMES[clampInt(pvpSel,0,PVP_COUNT-1)]:MODE_NAMES[(int)gameMode], KIND_BUTTON);
             if(gameMode==MODE_DEATHMATCH&&!pvpIndividualMode(pvpSel)&&pvpSel!=PVP_HUNT&&pvpSel!=PVP_INFECTION)add(RID_TEAM,pvpSel==PVP_WW2?"YOUR FACTION":"YOUR TEAM",pvpTeamName(net.preferredTeam()==1?1:0,pvpSel),KIND_CHOICE);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_HUNTCLASS,"SURVIVOR CLASS",huntClassName(hunt.localClass),KIND_CHOICE);
-            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpFixedArenaMode(pvpSel))));
+            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_BUTTON,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpFixedArenaMode(pvpSel))));
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_INFECTION)add(RID_INFECTION_CLASS,"CHOOSE YOUR INFECTED",infectionClassDef(infectionPreference).name,KIND_BUTTON);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_INFECTION)add(RID_INFECTION_RESPAWNS,"ZOMBIE RESPAWNS",std::to_string(matchApplied.infectionRespawns)+" PER ZOMBIE",KIND_CHOICE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_RECON,"RECON GADGET",matchApplied.evolutionDogs?"DOGS - 3 PER LIFE / REACH TO REVEAL":"DRONES - CLASSIC SCAN",KIND_CHOICE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_CHAOS,"ARENA CHAOS",matchApplied.evolutionChaos?"ON - GRAVITY / LAUNCH PADS / OVERCLOCK":"OFF - CLASSIC EVOLUTION",KIND_TOGGLE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CHRISTMAS)add(RID_CHRISTMAS_STAGES,"CHRISTMAS STAGES",christmasStageSelectionName(matchApplied.christmasStageSelection),KIND_CHOICE,0,!net.active()||net.isHost());
 
-            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_KNIVES && pvpSel!=PVP_WW2&&pvpSel!=PVP_HUNT&&!pvpFixedArenaMode(pvpSel)) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_HUNT&&!net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
             if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel))add(RID_WEAPON,"LOADOUT",pvpSel==PVP_CHRISTMAS?"SANTA: ALL GUNS / COOKIES: SNOWBALLS":"RPG-7 ONLY / UNLIMITED RESERVE",KIND_CHOICE,0,false);else if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_WEAPON,"LOADOUT","FIXED BY HUNTER / SURVIVOR CLASS",KIND_CHOICE,0,false);
             else if (const auto* loadout=armory::activeLoadout(prog::g_prof.inventory))
-                add(RID_ARSENAL,"ARMORY LOADOUT",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"WWII USES FACTION ARSENAL":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION USES LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"KNIVES ONLY - NO FIREARMS":loadout->name,KIND_BUTTON);
+                add(RID_ARSENAL,"LOADOUT",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"WWII USES FACTION ARSENAL":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION USES LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"KNIVES ONLY - NO FIREARMS":loadout->name,KIND_BUTTON);
             else add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"THROWING KNIVES ONLY":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2||pvpSel==PVP_KNIVES)));
+            if(gameMode==MODE_PRACTICE)add(RID_ALLWEAPONS,"ALL WEAPONS",g_set.practiceAllWeapons?"ON - WHOLE ARSENAL":"OFF - LOADOUT ONLY",KIND_TOGGLE);
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             add(RID_HOSTILES, "HOSTILES", onoff(hostilesEnabled), KIND_TOGGLE,0,gameMode!=MODE_EXTRACTION);
             add(RID_DEPLOY, "DEPLOY", "", KIND_BUTTON);
@@ -284,14 +354,14 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_SKIN, "CHARACTER",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?(net.preferredTeam()==1?"AXIS FIELD UNIFORM":"ALLIED INFANTRY UNIFORM"):skinName(g_set.skin), KIND_BUTTON,0,!(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2));
             add(RID_MODE, "GAME MODE", gameMode==MODE_DEATHMATCH?PVP_MODE_NAMES[clampInt(pvpSel,0,PVP_COUNT-1)]:MODE_NAMES[(int)gameMode], KIND_BUTTON);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_HUNTCLASS,"SURVIVOR CLASS",huntClassName(hunt.localClass),KIND_CHOICE);
-            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpFixedArenaMode(pvpSel))));
+            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_BUTTON,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpFixedArenaMode(pvpSel))));
 
-            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_KNIVES && pvpSel!=PVP_WW2&&pvpSel!=PVP_HUNT&&!pvpFixedArenaMode(pvpSel)) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_HUNT&&!net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
             if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel))add(RID_WEAPON,"LOADOUT",pvpSel==PVP_CHRISTMAS?"SANTA: ALL GUNS / COOKIES: SNOWBALLS":"RPG-7 ONLY / UNLIMITED RESERVE",KIND_CHOICE,0,false);else if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_WEAPON,"LOADOUT","FIXED BY HUNTER / SURVIVOR CLASS",KIND_CHOICE,0,false);
             else if (const auto* loadout=armory::activeLoadout(prog::g_prof.inventory))
-                add(RID_ARSENAL,"ARMORY LOADOUT",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"WWII USES FACTION ARSENAL":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION USES LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"KNIVES ONLY - NO FIREARMS":loadout->name,KIND_BUTTON);
+                add(RID_ARSENAL,"LOADOUT",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"WWII USES FACTION ARSENAL":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION USES LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"KNIVES ONLY - NO FIREARMS":loadout->name,KIND_BUTTON);
             else add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"THROWING KNIVES ONLY":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2||pvpSel==PVP_KNIVES)));
+            if(gameMode==MODE_PRACTICE)add(RID_ALLWEAPONS,"ALL WEAPONS",g_set.practiceAllWeapons?"ON - WHOLE ARSENAL":"OFF - LOADOUT ONLY",KIND_TOGGLE);
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             const bool castelSetup=gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_CASTEL||pvpSel==PVP_HUNT||pvpSel==PVP_TRAIN||pvpSel==PVP_JUGGERNAUT||pvpFixedArenaMode(pvpSel));
             add(RID_LANMODE, "LAN MODE", castelSetup||netMode!=0?"PVP VS PLAYERS":"CO-OP VS BOTS", KIND_CHOICE,0,gameMode!=MODE_EXTRACTION&&!castelSetup);
@@ -306,36 +376,42 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CHRISTMAS)add(RID_CHRISTMAS_STAGES,"CHRISTMAS STAGES",christmasStageSelectionName(matchApplied.christmasStageSelection),KIND_CHOICE,0,!net.active()||net.isHost());
             add(RID_MATCHSET,"MATCH RULES",net.isHost()?"HOST CONTROLS":"VIEW HOST SETTINGS",KIND_BUTTON);
             if(gameMode==MODE_DEATHMATCH&&pvpSel!=PVP_HUNT)add(RID_BOTS,"BOTS",std::to_string(pvpBotCount),KIND_CHOICE,0,net.isHost());
-            add(RID_LOBBYNAME, "LOBBY NAME", (lobbyName.empty() && !lobbyNameSel ? lobbyDefaultName(playerName) : lobbyName) + (lobbyNameSel && ((int)(gameTime * 2.0f) % 2) ? "_" : ""), KIND_TEXT, 0, netChoice == 1);
+            add(RID_LOBBYNAME, "LOBBY NAME", lobbyName.empty() ? lobbyDefaultName(playerName) : lobbyName, KIND_TEXT, 0, netChoice == 1);
             const auto hostAddress=net.lanAddress();
             add(RID_DEPLOY, "DEPLOY",hostAddress.empty()?"":"LAN "+hostAddress,KIND_BUTTON);
             add(RID_BACK, "BACK", "", KIND_BUTTON);
             break;
         }
-        case PG_SETTINGS:
-            break;   // handled above
-        default:
-            add(RID_PLAY, "PLAY", "Choose a mode / solo or offline bots", KIND_BUTTON);
-            if(runCheckpointAvailable())add(RID_CHECKPOINT_LOAD,"RESUME SAVED RUN","Restore the last saved wave intermission",KIND_BUTTON);
-            add(RID_MULTI, "MULTIPLAYER", "Host or join friends on LAN", KIND_BUTTON);
-            add(RID_ARSENAL, "LOADOUTS", "Choose your kit / customize your weapons", KIND_BUTTON);
-            add(RID_PROFILE, "PROFILE", "Progression, stats & challenges", KIND_BUTTON);
-            add(RID_SETTINGS, "SETTINGS", "Controls, sound, graphics & HUD", KIND_BUTTON);
-            add(RID_QUIT, "QUIT", "Return to desktop", KIND_BUTTON);
+        case PG_QUICK:
+            for(int m=0;m<PVP_COUNT;m++)if(menuQuickMode(m))add(RID_QMODE0+m,PVP_MODE_NAMES[m],onoff((g_set.quickModes>>m&1)!=0),KIND_TOGGLE);
+            for(int map=0;map<mapDefCount()&&map<64;map++)if(!mapDef(map).hidden)add(RID_QMAP0+map,mapDisplayName(map),onoff((g_set.quickMaps>>map&1)!=0),KIND_TOGGLE);
+            add(RID_DIFF,"DIFFICULTY",DIFF_NAMES[(int)difficulty],KIND_CHOICE);
+            add(RID_QBOTS,"BOTS",std::to_string(clampInt(pvpBotCount?pvpBotCount:5,1,7)),KIND_CHOICE);
+            add(RID_QSTART,"START MATCH","",KIND_BUTTON);
+            add(RID_BACK,"BACK","",KIND_BUTTON);
             break;
+        case PG_OPERATORS:
+            for(int i=0;i<SKIN_COUNT;i++)add(RID_OPERATOR0+i,skinName(i),g_set.skin==i?"EQUIPPED":"",KIND_BUTTON);
+            break;
+        case PG_MAIN:
+            add(RID_QUICK,"QUICK PLAY","Tick modes and maps, then start with bots",KIND_BUTTON);
+            add(RID_PLAY,"CUSTOM MATCH","Every mode, map and rule",KIND_BUTTON);
+            add(RID_CAMPAIGN,"CAMPAIGN / EXTRACTION","Blackwater Quarantine, solo or co-op",KIND_BUTTON);
+            add(RID_SURVIVAL,"SURVIVAL","Enemy waves and field contracts",KIND_BUTTON);
+            add(RID_ZOMBIE,"ZOMBIE","Infected, upgrades and boss rounds",KIND_BUTTON);
+            if(runCheckpointAvailable())add(RID_CHECKPOINT_LOAD,"RESUME SAVED RUN","Restore the last saved wave intermission",KIND_BUTTON);
+            add(RID_QUIT,"QUIT","Return to desktop",KIND_BUTTON);
+            break;
+        default:
+            break;   // settings handled above; PROFILE and the server browser are built in menu_screens.cpp
     }
 }
 
 void Game::menuGo(int page) {
-    mu.rowMem[clampInt(mu.page,0,MENU_PAGE_COUNT-1)] = mu.row;
     mu.page = page;
-    mu.row = mu.rowMem[clampInt(page,0,MENU_PAGE_COUNT-1)];
     mu.scroll=0; mu.wheel=0;
     mu.capturing = false;
-    mu.drag = -1;
-    mu.pageT = 0;
-    mu.selY = -1;
-    lobbyNameSel=false;
+    if (state == ST_MENU && page != PG_ARSENAL) menuSync(false);
 }
 
 void Game::menuSetRole(int role) {
@@ -391,7 +467,7 @@ void Game::applyVideoSettings() {
 
 void Game::menuAdjust(int id, int dir) {
     if (dir == 0) return;
-    if(net.active()&&!net.isHost()&&(id==RID_MODE||id==RID_MAP||id==RID_PVPMODE||id==RID_DIFF||id==RID_LANMODE||id==RID_BOTS))return;
+    if(net.active()&&!net.isHost()&&(id==RID_MODE||id==RID_DIFF||id==RID_LANMODE||id==RID_BOTS))return;
     auto rehost = [&]() {
         if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel)){netMode=1;mapIndex=pvpSel==PVP_CHRISTMAS?(MapId)christmasMapId():pvpSel==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();}
         if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_JUGGERNAUT)netMode=1;
@@ -408,28 +484,16 @@ void Game::menuAdjust(int id, int dir) {
             if(gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2 && mapIndex!=woodenPalaceMapId())mapIndex=worldWarMapId();
             if(gameMode==MODE_DEATHMATCH && pvpSel==PVP_CASTEL)mapIndex=woodenPalaceMapId();
             if(gameMode==MODE_DEATHMATCH && pvpSel==PVP_TRAIN)mapIndex=trainMapId();
-            if(gameMode==MODE_DEATHMATCH && pvpFixedArenaMode(pvpSel))mapIndex=pvpSel==PVP_CHRISTMAS?(MapId)christmasMapId():pvpSel==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();
-            if(!menuRiotMapAllowed(mapIndex,gameMode,pvpSel))mapIndex=0;
-            if(mapIndex==trainMapId()&&gameMode!=MODE_PRACTICE&&(gameMode!=MODE_DEATHMATCH||!pvpRulesForMap(mapIndex)->supports(pvpSel)))mapIndex=0;
-            if(mapIndex!=oldMap)buildLevel(); rehost(); break; }
-        case RID_MAP:
-            if(gameMode==MODE_EXTRACTION || (gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpFixedArenaMode(pvpSel))))break;
-            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT){for(int n=0;n<mapDefCount();n++){mapIndex=(MapId)((mapIndex+dir+mapDefCount())%mapDefCount());if(huntMapFor(mapIndex))break;}buildLevel();rehost();break;}
-            for(int n=0;n<mapDefCount();n++) {
-                mapIndex = (MapId)mapMenuStep((int)mapIndex, dir);
-                if(!menuRiotMapAllowed(mapIndex,gameMode,pvpSel))continue;
-                if(mapIndex==trainMapId()&&gameMode!=MODE_PRACTICE&&(gameMode!=MODE_DEATHMATCH||!pvpRulesForMap(mapIndex)->supports(pvpSel)))continue;
-                const auto* rules=pvpRulesForMap(mapIndex);
-                if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT){if(huntMapFor(mapIndex))break;continue;}
-                if(gameMode!=MODE_DEATHMATCH||pvpSel!=PVP_WW2||(rules&&rules->supports(PVP_WW2)&&(mapIndex==worldWarMapId()||mapIndex==woodenPalaceMapId())))break;
+            if(gameMode==MODE_DEATHMATCH && pvpFixedArenaMode(pvpSel))mapIndex=(MapId)menuFixedArenaMap(pvpSel);
+            if(gameMode!=MODE_EXTRACTION&&!menuMapAllowed(mapIndex,gameMode,pvpSel)) {
+                mapIndex=0;
+                for(int m=0;m<mapDefCount();m++)if(menuMapAllowed(m,gameMode,pvpSel)){mapIndex=(MapId)m;break;}
             }
-            buildLevel();
-            rehost();
-            break;
+            if(mapIndex!=oldMap)buildLevel(); rehost(); break; }
         case RID_WEAPON:
             if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel))break;
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)break;
-            if (armory::activeLoadout(prog::g_prof.inventory)) { menuNotice="ACTIVE LOADOUT CONTROLS YOUR WEAPONS - OPEN ARMORY"; menuNoticeT=4; break; }
+            if (armory::activeLoadout(prog::g_prof.inventory)) { menuNotice="ACTIVE LOADOUT CONTROLS YOUR WEAPONS - OPEN LOADOUTS"; menuNoticeT=4; break; }
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_JUGGERNAUT){startWeapon=(startWeapon+1+dir+WEAPON_COUNT+1)%(WEAPON_COUNT+1)-1;break;}
             if (startWeapon >= 0 && !operatorCanUseWeapon(startWeapon,g_set.skin)) startWeapon=-1;
             if(dir>0) startWeapon=startWeapon<0 ? W_M4 : (startWeapon==signatureWeapon(g_set.skin)?-1:nextOperatorWeapon(startWeapon,1,g_set.skin));
@@ -437,7 +501,6 @@ void Game::menuAdjust(int id, int dir) {
             g_set.primary=startWeapon; g_setDirty=true; break;
         case RID_DIFF: difficulty = (Difficulty)(((int)difficulty + dir + DIFF_COUNT) % DIFF_COUNT); break;
         case RID_HOSTILES: if(gameMode==MODE_EXTRACTION)break;hostilesEnabled = !hostilesEnabled; break;
-        case RID_ROLE: menuSetRole(netChoice == 1 ? 2 : 1); break;
         case RID_LANMODE:
             if(gameMode==MODE_EXTRACTION)break;
             if(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_HUNT||pvpSel==PVP_INFECTION)){netMode=1;if(net.isHost()&&(net.coop()||net.netMap()!=mapIndex))rehost();break;}
@@ -471,18 +534,8 @@ void Game::menuAdjust(int id, int dir) {
                 matchDraft=matchApplied;rehost();
             }
             break;
-        case RID_PERK: perk = (perk + dir + PERK_COUNT) % PERK_COUNT; break;   // modes.h
+        case RID_ALLWEAPONS: g_set.practiceAllWeapons = !g_set.practiceAllWeapons; g_setDirty = true; break;
         case RID_BOTS:{const int cap=std::min(7,matchset::botCap(matchApplied.maxPlayers,msHumanCount()));pvpBotCount=(std::min(pvpBotCount,cap)+dir+cap+1)%(cap+1);botRosterCustom=false;break;}
-        case RID_PVPMODE: {   // pvp.h: cycle the modes this map supports
-            const PvpRules* pr = pvpRulesForMap(mapIndex);
-            for (int i = 0; pr && i < PVP_COUNT; i++) { pvpSel = (pvpSel + dir + PVP_COUNT) % PVP_COUNT; if (pr->supports(pvpSel)) break; }
-            if(pvpSel==PVP_WW2&&mapIndex!=woodenPalaceMapId()){mapIndex=worldWarMapId();buildLevel();rehost();}
-            if(pvpSel==PVP_CASTEL&&mapIndex!=woodenPalaceMapId()){mapIndex=woodenPalaceMapId();buildLevel();rehost();}
-            if(pvpSel==PVP_TRAIN){netMode=1;if(mapIndex!=trainMapId()){mapIndex=trainMapId();buildLevel();rehost();}}
-            if(pvpSel==PVP_HUNT){netMode=1;pvpBotCount=0;if(!huntMapFor(mapIndex)){mapIndex=(MapId)huntDefaultMap();buildLevel();}if(net.isHost()&&(net.coop()||net.netMap()!=mapIndex))rehost();}
-            if(mu.page==PG_MULTI&&netMode==0){netMode=1;rehost();}
-            break;
-        }
         case RID_INVERT: g_set.invertY = !g_set.invertY; g_setDirty = true; break;
         case RID_DISPLAYMODE:
             if(hwnd)toggleFullscreen();else g_set.fullscreen=!g_set.fullscreen;
@@ -501,6 +554,7 @@ void Game::menuAdjust(int id, int dir) {
         case RID_ADSTOG: g_set.adsToggle = !g_set.adsToggle; g_setDirty = true; adsLatch = false; break;
         case RID_CROUCHTOG: g_set.crouchToggle = !g_set.crouchToggle; g_setDirty = true; crouchLatch = false; break;
         case RID_SPRINTTOG: g_set.sprintToggle = !g_set.sprintToggle; g_setDirty = true; sprintLatch = false; break;
+        case RID_AUTOTAC: g_set.autoTacSprint = !g_set.autoTacSprint; g_setDirty = true; break;
         case RID_PRESET: {   // G15: from CUSTOM, a step right starts at LOW / a step left at ULTRA
             int cur = settingsPresetIndex();
             int next = cur < 0 ? (dir > 0 ? 0 : PRESET_COUNT - 1) : (cur + dir + PRESET_COUNT) % PRESET_COUNT;
@@ -512,6 +566,20 @@ void Game::menuAdjust(int id, int dir) {
         case RID_CHSTYLE: g_set.chStyle = (g_set.chStyle + dir + 5) % 5; g_setDirty = true; break;
         case RID_CHCOLOR: g_set.chColor = (g_set.chColor + dir + 6) % 6; g_setDirty = true; break;
         case RID_DMGNUM: g_set.showDamageNumbers = !g_set.showDamageNumbers; g_setDirty = true; break;
+        case RID_REDUCEMOTION: g_set.reduceMotion = !g_set.reduceMotion; g_setDirty = true; break;
+        case RID_HUDPRESET: { int cur=settingsHudPresetIndex(); settingsApplyHudPreset(cur<0?(dir>0?0:HUDPRESET_COUNT-1):(cur+dir+HUDPRESET_COUNT)%HUDPRESET_COUNT); break; }
+        case RID_HUDMINIMAP: g_set.hudMinimap = !g_set.hudMinimap; g_setDirty = true; break;
+        case RID_MINISHAPE: g_set.minimapShape = 1 - g_set.minimapShape; g_setDirty = true; break;
+        case RID_MINIROTATE: g_set.minimapRotate = !g_set.minimapRotate; g_setDirty = true; break;
+        case RID_HUDCOMPASS: g_set.hudCompass = !g_set.hudCompass; g_setDirty = true; break;
+        case RID_HUDFEED: g_set.hudKillFeed = !g_set.hudKillFeed; g_setDirty = true; break;
+        case RID_HUDNAMES: g_set.hudNameplates = !g_set.hudNameplates; g_setDirty = true; break;
+        case RID_HUDHITS: g_set.hudHitmarkers = !g_set.hudHitmarkers; g_setDirty = true; break;
+        case RID_HUDSTREAKS: g_set.hudStreakList = !g_set.hudStreakList; g_setDirty = true; break;
+        case RID_COLORBLIND: g_set.colorblind = (g_set.colorblind + dir + uitheme::CB_COUNT) % uitheme::CB_COUNT; g_setDirty = true; break;
+        case RID_PADVIBE: g_pad.vibration = !g_pad.vibration; g_setDirty = s_padDirty = true; break;
+        case RID_PADINVERT: g_pad.invertY = !g_pad.invertY; g_setDirty = s_padDirty = true; break;
+        case RID_QBOTS: pvpBotCount = (clampInt(pvpBotCount?pvpBotCount:5,1,7) - 1 + dir + 7) % 7 + 1; botRosterCustom = false; break;
         case RID_AUTORELOAD: g_set.autoReload = !g_set.autoReload; g_setDirty = true; break;
         case RID_AUTOUPGRADE: g_set.autoUpgrade = !g_set.autoUpgrade; g_setDirty = true; break;
         case RID_SKIN:
@@ -523,6 +591,14 @@ void Game::menuAdjust(int id, int dir) {
             menuNoticeT = 4.0f;
             break;
         default: {
+            if (id >= RID_QMODE0 && id < RID_QMODE0 + PVP_COUNT) { g_set.quickModes ^= 1u << (id - RID_QMODE0); g_setDirty = true; break; }
+            if (id >= RID_QMAP0 && id < RID_QMAP0 + 64) { g_set.quickMaps ^= 1ull << (id - RID_QMAP0); g_setDirty = true; break; }
+            if (id >= RID_PADBTN0 && id < RID_PADBTN0 + MENU_PAD_SLOTS) {
+                unsigned short* slot = padSlot(id - RID_PADBTN0);
+                const unsigned short next = PAD_MASKS[(padMaskIndex(*slot) + dir + PAD_MASK_COUNT) % PAD_MASK_COUNT];
+                for (int i = 0; i < MENU_PAD_SLOTS; i++) if (padSlot(i) != slot && *padSlot(i) == next) *padSlot(i) = *slot;   // swap, never double bind
+                *slot = next; g_setDirty = s_padDirty = true; break;
+            }
             float* p = sliderPtr(id);
             if (p) {
                 float lo, hi, st;
@@ -540,34 +616,31 @@ void Game::menuAdjust(int id, int dir) {
 
 void Game::menuActivate(int id) {
     auto snd = [&](SoundId s, float v) { if (!mute) audio.play(s, v); };
-    if(net.active()&&!net.isHost()&&(id==RID_MODE||id==RID_MAP||id==RID_PVPMODE||id==RID_LANMODE||(id>=500&&id<500+PVP_COUNT)||(id>=RID_MODE0&&id<RID_MODE0+MODE_COUNT)||(id>=RID_MAP0&&id<RID_MAP0+mapDefCount())))return;
+    if(net.active()&&!net.isHost()&&(id==RID_MODE||id==RID_MAP||id==RID_LANMODE||(id>=500&&id<500+PVP_COUNT)||(id>=RID_MODE0&&id<RID_MODE0+MODE_COUNT)||(id>=RID_MAP0&&id<RID_MAP0+mapDefCount())))return;
     if(id>=500&&id<500+PVP_COUNT) {
         const bool newRiot=pvpFixedArenaMode(id-500)&&(gameMode!=MODE_DEATHMATCH||pvpSel!=id-500);
         pvpSel=id-500;gameMode=MODE_DEATHMATCH;netMode=1;
         if (pvpSel == PVP_INFECTION) { mapIndex = MAP_NIGHT; pvpBotCount = 0; }
         else if(pvpSel==PVP_HUNT){mapIndex=(MapId)huntDefaultMap();pvpBotCount=0;}
         else if(pvpSel==PVP_JUGGERNAUT)mapIndex=(MapId)menuJuggernautMap();
-        else if(pvpFixedArenaMode(pvpSel)){mapIndex=pvpSel==PVP_CHRISTMAS?(MapId)christmasMapId():pvpSel==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();if(newRiot&&!net.active()&&netChoice==0)pvpBotCount=std::max(3,pvpBotCount);}
+        else if(pvpFixedArenaMode(pvpSel)){mapIndex=(MapId)menuFixedArenaMap(pvpSel);if(newRiot&&!net.active()&&netChoice==0)pvpBotCount=std::max(3,pvpBotCount);}
         else if(pvpSel==PVP_CASTEL)mapIndex=woodenPalaceMapId();
         else if(pvpSel==PVP_TRAIN)mapIndex=trainMapId();
         else if(pvpSel==PVP_WW2)mapIndex=worldWarMapId();
         else { const auto* r=pvpRulesForMap(mapIndex);if(!r||!r->supports(pvpSel))for(int m=0;m<mapDefCount();m++){const auto* c=pvpRulesForMap(m);if(!mapDef(m).hidden&&c&&c->supports(pvpSel)){mapIndex=m;break;}} }
-        buildLevel();if(net.isHost())menuSetRole(1);menuGo(mu.modeReturn);snd(SND_UI_CLICK,.6f);return;
+        buildLevel();if(net.isHost())menuSetRole(1);menuPicked(mu.modeReturn);snd(SND_UI_CLICK,.6f);return;
     }
     if(id>=RID_MODE0 && id<RID_MODE0+MODE_COUNT) {
         int mode=id-RID_MODE0;
         menuAdjust(RID_MODE,(mode-(int)gameMode+MODE_COUNT)%MODE_COUNT);
-        menuGo(mu.modeReturn); snd(SND_UI_CLICK,.6f); return;
+        menuPicked(mu.modeReturn); snd(SND_UI_CLICK,.6f); return;
     }
     if(id>=RID_MAP0 && id<RID_MAP0+mapDefCount()) {
         int map=id-RID_MAP0;
-        if(!menuRiotMapAllowed(map,gameMode,pvpSel)||(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel)&&map!=(pvpSel==PVP_CHRISTMAS?(MapId)christmasMapId():pvpSel==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId())))return;
-        const bool huntSetup=gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT;
-        if((mapDef(map).hidden&&!(huntSetup&&huntMapFor(map)))||(huntSetup&&!huntMapFor(map)))return;
-        if(map==trainMapId()&&gameMode!=MODE_PRACTICE&&(gameMode!=MODE_DEATHMATCH||!pvpRulesForMap(map)->supports(pvpSel)))return;
+        if(!menuMapAllowed(map,gameMode,pvpSel))return;
         mapIndex=map; buildLevel();
         if(net.isHost())menuSetRole(1);
-        menuGo(mu.mapReturn); snd(SND_UI_CLICK,.6f); return;
+        menuPicked(mu.mapReturn); snd(SND_UI_CLICK,.6f); return;
     }
     if (id >= RID_KEY0 && id < RID_KEY0 + ACT_COUNT) {
         mu.capturing = true;
@@ -596,15 +669,12 @@ void Game::menuActivate(int id) {
     if (id == RID_CONFIRM_YES) { int c = mu.confirm; mu.confirm = 0; s_confirmed = true; menuActivate(c); s_confirmed = false; return; }
     switch (id) {
         case RID_MODE:
-            mu.modeBack=mu.modeReturn=mu.page; menuGo(PG_MODES); mu.row=(int)gameMode;
+            mu.modeReturn=mu.page; menuOpenPicker(PG_MODES); menuFocus(gameMode==MODE_DEATHMATCH?500+pvpSel:RID_MODE0+(int)gameMode);
             snd(SND_UI_CLICK,.5f); break;
-        case RID_MAP: {
+        case RID_MAP:
             if(gameMode==MODE_EXTRACTION || (gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpFixedArenaMode(pvpSel))))break;
-            mu.mapReturn=mu.page; menuGo(PG_MAPS);
-            std::vector<MenuRow> maps; menuBuildRows(maps);
-            for(int i=0;i<(int)maps.size();i++)if(maps[i].id==RID_MAP0+mapIndex)mu.row=i;
+            mu.mapReturn=mu.page; menuOpenPicker(PG_MAPS); menuFocus(RID_MAP0+mapIndex);
             snd(SND_UI_CLICK,.5f); break;
-        }
         case RID_INFECTION_CLASS:
             mu.operatorChoosing=true;mu.infectedChoosing=true;mu.operatorChoice=infectionPreference;
             snd(SND_UI_CLICK,.5f);return;
@@ -614,68 +684,46 @@ void Game::menuActivate(int id) {
             mu.operatorChoosing = true; mu.operatorChoice = g_set.skin;
             snd(SND_UI_CLICK, .5f);
             return;
-        case RID_EXTRACTION:
-            netChoice=0;net.leave();netAutoDeploy=false;gameMode=MODE_EXTRACTION;netMode=0;hostilesEnabled=true;
-            {extern int extractionMapId();mapIndex=extractionMapId();}
-            buildLevel(); mu.setupReturn=PG_MAIN; menuGo(PG_PLAY);snd(SND_UI_CLICK,.6f);break;
+        case RID_QUICK:
+            netChoice = 0; net.leave(); netAutoDeploy = false;
+            menuGo(PG_QUICK); menuFocus(RID_QSTART); snd(SND_UI_CLICK, 0.6f); break;
+        case RID_QSTART: {
+            int mode = 0, map = 0;
+            if (!menuQuickPick((unsigned)GetTickCount(), mode, map)) { menuNotice = "TICK A MODE THAT CAN PLAY ON ONE OF THE TICKED MAPS"; menuNoticeT = 4; snd(SND_UI, .4f); break; }
+            net.leave(); netChoice = 0; netAutoDeploy = false;
+            gameMode = MODE_DEATHMATCH; pvpSel = mode; netMode = 1; mapIndex = (MapId)map;
+            pvpBotCount = clampInt(pvpBotCount ? pvpBotCount : 5, 1, 7);
+            menuSaveSettings();
+            deploy();
+            break;
+        }
+        case RID_CAMPAIGN: case RID_SURVIVAL: case RID_ZOMBIE: {
+            netChoice = 0; net.leave(); netAutoDeploy = false;
+            const int mode = id == RID_CAMPAIGN ? MODE_EXTRACTION : id == RID_SURVIVAL ? MODE_SURVIVAL : MODE_ZOMBIE;
+            if (mode != (int)gameMode) menuAdjust(RID_MODE, (mode - (int)gameMode + MODE_COUNT) % MODE_COUNT);
+            menuGo(PG_PLAY); menuFocus(RID_DEPLOY); snd(SND_UI_CLICK, 0.6f);
+            break;
+        }
         case RID_PLAY:
             netChoice = 0; net.leave(); netAutoDeploy = false;
-            mu.setupReturn=PG_MODES; mu.modeReturn=PG_PLAY; mu.modeBack=PG_MAIN;
-            menuGo(PG_MODES); mu.row=(int)gameMode;
+            mu.modeReturn=PG_PLAY;
+            menuGo(PG_MODES); menuFocus(gameMode==MODE_DEATHMATCH?500+pvpSel:RID_MODE0+(int)gameMode);
             snd(SND_UI_CLICK, 0.6f);
             break;
+        case RID_SCOREBOARD:
+            mu.pausePage=3;snd(SND_UI_CLICK,.5f);break;
         case RID_ARSENAL:
             armoryOpen(mu.page);
-            snd(SND_UI_CLICK, 0.6f);
-            break;
-        case RID_PROFILE:
-            menuGo(PG_PROFILE);
-            prt.uiTab = 0; prt.uiRow = 0; prt.editName = false;
-            snd(SND_UI_CLICK, 0.6f);
-            break;
-        case RID_MULTI:
-            menuGo(PG_NETWORK);
             snd(SND_UI_CLICK, 0.6f);
             break;
         case RID_HOST:
             menuGo(PG_MULTI); menuSetRole(1); snd(SND_UI_CLICK,.6f); break;
         case RID_JOIN:
             menuSetRole(2); snd(SND_UI_CLICK,.6f); break;
-        case RID_WW2:
-            net.leave();netChoice=0;gameMode=MODE_DEATHMATCH;pvpSel=PVP_WW2;netMode=1;
-            mapIndex=worldWarMapId();buildLevel();menuGo(PG_NETWORK);
-            snd(SND_UI_CLICK,.6f);break;
-        case RID_CASTEL: {
-            const bool multiplayer=mu.page==PG_MODES&&mu.modeReturn==PG_MULTI;
-            if(!multiplayer){net.leave();netChoice=0;}
-            gameMode=MODE_DEATHMATCH;pvpSel=PVP_CASTEL;netMode=1;
-            mapIndex=woodenPalaceMapId();buildLevel();
-            if(multiplayer){if(net.isHost())menuSetRole(1);menuGo(PG_MULTI);}
-            else {mu.setupReturn=PG_MAIN;menuGo(PG_PLAY);}
-            snd(SND_UI_CLICK,.6f);break;
-        }
-        case RID_TRAIN: {
-            const bool multiplayer=mu.page==PG_MODES&&mu.modeReturn==PG_MULTI;
-            if(!multiplayer){net.leave();netChoice=0;}
-            gameMode=MODE_DEATHMATCH;pvpSel=PVP_TRAIN;netMode=1;pvpBotCount=5;
-            mapIndex=trainMapId();buildLevel();
-            if(multiplayer){if(net.isHost())menuSetRole(1);menuGo(PG_MULTI);}
-            else {mu.setupReturn=PG_MAIN;menuGo(PG_PLAY);}
-            snd(SND_UI_CLICK,.6f);break;
-        }
-        case RID_ROCKET_RIOT:
-            net.leave();netChoice=0;gameMode=MODE_DEATHMATCH;pvpSel=PVP_ROCKET_RIOT;netMode=1;
-            mapIndex=pvpSel==PVP_CHRISTMAS?(MapId)christmasMapId():pvpSel==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();pvpBotCount=std::max(3,pvpBotCount);buildLevel();
-            mu.setupReturn=PG_MAIN;menuGo(PG_PLAY);snd(SND_UI_CLICK,.6f);break;
-        case RID_JUGGERNAUT:
-            net.leave();netChoice=0;gameMode=MODE_DEATHMATCH;pvpSel=PVP_JUGGERNAUT;netMode=1;
-            mapIndex=(MapId)menuJuggernautMap();pvpBotCount=std::max(3,pvpBotCount);buildLevel();
-            mu.setupReturn=PG_MAIN;menuGo(PG_PLAY);snd(SND_UI_CLICK,.6f);break;
-        case RID_HUNT:
-            net.leave();netChoice=0;gameMode=MODE_DEATHMATCH;pvpSel=PVP_HUNT;netMode=1;pvpBotCount=0;
-            mapIndex=(MapId)huntDefaultMap();buildLevel();menuGo(PG_NETWORK);snd(SND_UI_CLICK,.6f);break;
+        case RID_DIRECTIP:
+            menuSetRole(2); menuFocus(RID_SCREEN0); snd(SND_UI_CLICK,.6f); break;
         case RID_SETTINGS:
-            if (pauseMenuOpen()) { mu.pausePage = 1; mu.row = 0; mu.scroll=0; mu.pageT = 0; mu.selY = -1; }
+            if (pauseMenuOpen()) { mu.pausePage = 1; mu.row = 0; mu.scroll=0; mu.pageT = 0; mu.selY = -1; screens.reset(); }
             else menuGo(PG_SETTINGS);
             snd(SND_UI_CLICK, 0.6f);
             break;
@@ -705,15 +753,9 @@ void Game::menuActivate(int id) {
             deploy();
             break;
         case RID_BACK:
-            if (g_setDirty) settingsSave();
+            menuSaveSettings();
             if (pauseMenuOpen()) { mu.pausePage = 0; mu.row = 0; mu.pageT = 0; mu.selY = -1; mu.capturing = false; std::vector<MenuRow> choices; menuBuildRows(choices); for(int i=0;i<(int)choices.size();i++)if(choices[i].id==RID_SETTINGS){mu.row=i;break;} }
-            else {
-                if (mu.page == PG_MULTI) { net.leave(); netChoice = 0; netAutoDeploy = false; }
-                int target=mu.page==PG_MAPS?mu.mapReturn:mu.page==PG_MULTI?PG_NETWORK:
-                    mu.page==PG_PLAY?mu.setupReturn:mu.page==PG_MODES?mu.modeBack:PG_MAIN;
-                if(mu.page==PG_PLAY && target==PG_MODES)mu.modeBack=PG_MAIN;
-                menuGo(target);
-            }
+            else menuBack();
             snd(SND_UI_CLICK, 0.5f);
             break;
         case RID_RESUME:
@@ -755,9 +797,27 @@ void Game::menuActivate(int id) {
             snd(SND_UI_CLICK, 0.5f);
             break;
         default:
+            if (id >= RID_OPERATOR0 && id < RID_OPERATOR0 + SKIN_COUNT) {
+                g_set.skin = id - RID_OPERATOR0; net.setLocalSkin(g_set.skin); g_setDirty = true; menuSaveSettings();
+                menuNotice = std::string("OPERATOR EQUIPPED: ") + skinName(g_set.skin); menuNoticeT = 3.0f;
+                snd(SND_UI_CLICK, 0.6f); break;
+            }
             menuAdjust(id, 1);   // choices and toggles
             break;
     }
+}
+
+bool Game::menuQuickPick(unsigned roll, int& mode, int& map) const {
+    std::vector<std::pair<int,int>> found;
+    for(int m=0;m<PVP_COUNT;m++)if(menuQuickMode(m)&&(g_set.quickModes>>m&1))
+        for(int i=0;i<mapDefCount()&&i<64;i++)if((!g_set.quickMaps||(g_set.quickMaps>>i&1))&&menuMapAllowed(i,MODE_DEATHMATCH,m))found.push_back({m,i});
+    if(found.empty())return false;
+    // pick the mode first so a mode with many maps is not favoured
+    std::vector<int> modes; for(auto& f:found)if(modes.empty()||modes.back()!=f.first)modes.push_back(f.first);
+    mode=modes[roll%modes.size()];
+    std::vector<int> maps; for(auto& f:found)if(f.first==mode)maps.push_back(f.second);
+    map=maps[(roll/(unsigned)modes.size())%maps.size()];
+    return true;
 }
 
 // ------------------------------------------------------------------ update
@@ -768,7 +828,7 @@ void Game::updateMenu(float dt) {
         const char* a = getenv("MW4_MENUANG");
         if (a && *a) menuAngle = (float)atof(a);
         const char* p = getenv("MW4_MENUPAGE");
-        if (p && *p) { int pg = 0, tb = 0, rw = 0; sscanf(p, "%d,%d,%d", &pg, &tb, &rw); mu.page = clampInt(pg, 0, MENU_PAGE_COUNT-1); mu.tab = clampInt(tb, 0, MENU_TAB_COUNT-1); mu.row = rw; prt.uiTab = std::min(mu.tab,3); prt.uiRow = rw; if (const char* cm = getenv("MW4_CAMO")) prt.browse[0] = clampInt(atoi(cm), 0, prog::CAMO_COUNT - 1); }
+        if (p && *p) { int pg = 0, tb = 0, rw = 0; sscanf(p, "%d,%d,%d", &pg, &tb, &rw); mu.page = clampInt(pg, 0, MENU_PAGE_COUNT-1); mu.tab = clampInt(tb, 0, MENU_TAB_COUNT-1); mu.row = rw; prt.uiTab = std::min(mu.tab,2); prt.uiRow = rw; if (const char* cm = getenv("MW4_CAMO")) prt.browse[0] = clampInt(atoi(cm), 0, prog::CAMO_COUNT - 1); }
     }
     menuAngle += dt * 0.055f;
 
@@ -799,48 +859,39 @@ void Game::updatePause(float dt) {
     menuFrame(dt, true);
 }
 
+// The top bar of the Loadouts screen (menu_screens.cpp draws and handles it everywhere else).
 bool Game::menuNavigationInput() {
-    if(state!=ST_MENU||mu.operatorChoosing||mu.capturing||mu.confirm||matchModalVisible())return false;
+    if(state!=ST_MENU||!armoryVisible()||matchModalVisible())return false;
     POINT cursor;
     if(hwnd&&GetCursorPos(&cursor)&&ScreenToClient(hwnd,&cursor)){mu.mx=float(cursor.x);mu.my=float(cursor.y);}
     if(!clicked&&!pressed[VK_LBUTTON])return false;
-    for(int i=0;i<5;i++)if(menuSectionRect(float(width),float(height),i).contains(mu.mx,mu.my)) {
-        if(armoryVisible()&&(armoryUi.draftChanged||armoryUi.renaming||armoryUi.confirm!=armory::A_NONE)) {
-            armoryUi.notice="SAVE OR DISCARD YOUR EDIT BEFORE CHANGING SECTION";armoryUi.noticeT=5;return true;
+    for(int i=0;i<MENU_SECTION_COUNT;i++)if(menuSectionRect(float(width),float(height),i).contains(mu.mx,mu.my)) {
+        if(classStack.top()&&classStack.top()->dirty()) {
+            armoryUi.note("SAVE OR DISCARD YOUR EDIT BEFORE CHANGING SECTION");return true;
         }
-        if(prt.editName)return true;
-        if(prog::g_profDirty)prog::profileSave();
-        if(armoryVisible())armoryFocusLost();
-        switch(i) {
-            case 0: menuGo(PG_MAIN);break;
-            case 1: menuActivate(RID_MULTI);break;
-            case 2: armoryOpen(PG_MAIN);break;
-            case 3: menuActivate(RID_PROFILE);break;
-            case 4: menuActivate(RID_SETTINGS);break;
-        }
+        if(i!=2) { armoryFocusLost(); menuSection(i); }
         clearGameplayInput();return true;
     }
     return false;
 }
 void Game::menuNavigationDraw() {
-    const bool hostBrowser=(mu.page==PG_MODES&&mu.modeReturn==PG_MULTI)||(mu.page==PG_MAPS&&mu.mapReturn==PG_MULTI);
-    drawMenuSections(hud,fontSmall,float(width),float(height),hostBrowser?PG_MULTI:mu.page,state!=ST_MENU,mu.mx,mu.my);
+    drawMenuSections(hud,fontSmall,float(width),float(height),PG_ARSENAL,state!=ST_MENU,mu.mx,mu.my);
 }
 void Game::menuFrame(float dt, bool pauseCtx) {
+    if(!pauseCtx&&welcomeFrame(dt))return;
+    if(pauseCtx&&mu.pausePage==3) {   // scoreboard: any confirm / back returns to the pause list
+        if(pressed[VK_ESCAPE]||pressed[VK_RETURN]||pressed[VK_LBUTTON]){mu.pausePage=0;mu.row=0;mu.selY=-1;clearGameplayInput();}
+        return;
+    }
     if(menuNavigationInput())return;
     if (msUi.open && (pauseCtx||state==ST_MENU)) { matchModalFrame(dt); return; }
     if (armoryVisible()) { arsenalFrame(dt); return; }
-    if (!pauseCtx && mu.page == PG_PROFILE) { progProfileFrame(dt); return; }
-    if (!pauseCtx && mu.page == PG_LOBBY) { lobbyFrame(dt); return; }
     const float W = (float)width, H = (float)height;
     auto snd = [&](SoundId s, float v) { if (!mute) audio.play(s, v); };
 
     POINT pt;
     if (hwnd && GetCursorPos(&pt) && ScreenToClient(hwnd, &pt)) { mu.mx = (float)pt.x; mu.my = (float)pt.y; }
-    bool moved = mu.pmx >= 0 && (std::fabs(mu.mx - mu.pmx) > 0.5f || std::fabs(mu.my - mu.pmy) > 0.5f);   // (first frame: no hover-select)
-    mu.pmx = mu.mx; mu.pmy = mu.my;
     mu.pageT += dt;
-    mu.flash = std::max(0.0f, mu.flash - dt);
     if (menuNoticeT > 0) menuNoticeT -= dt;
 
     if (mu.operatorChoosing && !mu.infectedChoosing && gameMode==MODE_EXTRACTION && state!=ST_MENU)mu.operatorChoosing=false;
@@ -871,26 +922,6 @@ void Game::menuFrame(float dt, bool pauseCtx) {
         }
         return;
     }
-
-
-
-    const bool settingsView = !mu.confirm && (pauseCtx ? mu.pausePage == 1 : mu.page == PG_SETTINGS);
-    const bool setup=!pauseCtx && (mu.page==PG_PLAY || mu.page==PG_MULTI);
-    const int style = settingsView?2:setup?1:!pauseCtx && (mu.page==PG_MAPS||mu.page==PG_MODES)?3:0;
-    MenuLayout L{};
-    const int minRow = settingsView ? -1 : 0;
-
-    std::vector<MenuRow> rows;
-    menuBuildRows(rows);
-    auto rebuild = [&]() {
-        menuBuildRows(rows);
-        L=menuLayout(style,W,H,(int)rows.size(),!rows.empty() && rows.back().id==RID_BACK,setup,mu.scroll);
-        mu.scroll=L.first=menuVisibleScroll(L,mu.row);
-    };
-    rebuild();
-    int n = (int)rows.size();
-    if (mu.row >= n) mu.row = n - 1;
-    if (mu.row < minRow) mu.row = minRow;
 
     // ---- waiting for a key to bind (modal)
     if (mu.capturing) {
@@ -928,162 +959,30 @@ void Game::menuFrame(float dt, bool pauseCtx) {
         return;
     }
 
-    // ---- mouse drag on a slider
-    if (mu.drag >= 0) {
-        if (keys[VK_LBUTTON] && mu.drag < n && rows[mu.drag].kind == KIND_SLIDER) {
-            sliderSet(rows[mu.drag].id, (mu.mx - L.trackX0) / (L.trackX1 - L.trackX0));
-            if (rows[mu.drag].id >= RID_MASTER && rows[mu.drag].id <= RID_VOICE) applyAudioSettings();
-            if (rows[mu.drag].id == RID_RSCALE) { renderScale = g_set.renderScale; govFail = 1.1f; }
-        } else { mu.drag = -1; snd(SND_UI_CLICK, 0.4f); }
-        if(mu.drag>=0) { mu.wheel=0; return; }
-    }
+    if (!pauseCtx || (mu.pausePage == 1 && !mu.confirm)) { menuScreensFrame(dt, pauseCtx); return; }
 
-    MenuRow* cur = (mu.row >= 0 && mu.row < n) ? &rows[mu.row] : nullptr;
-    const bool typing = cur && cur->kind == KIND_TEXT && cur->enabled;
-    const bool nameEdit = typing && cur->id == RID_LOBBYNAME;
-    lobbyNameSel = nameEdit;
-
-    // ---- keyboard navigation
+    // ---- pause list
+    mu.wheel = 0;
+    std::vector<MenuRow> rows;
+    menuBuildRows(rows);
+    const int n = (int)rows.size();
+    if (!n) return;
+    mu.row = clampInt(mu.row, 0, n - 1);
     auto moveSel = [&](int d) {
         int r = mu.row;
-        for (int k = 0; k < n + 2; k++) {
-            r += d;
-            if (r > n - 1) r = minRow;
-            if (r < minRow) r = n - 1;
-            if (r == -1 || rows[r].enabled) break;
-        }
+        for (int k = 0; k < n; k++) { r = (r + d + n) % n; if (rows[r].enabled) break; }
         if (r != mu.row) { mu.row = r; snd(SND_UI_HOVER, 0.5f); }
     };
-    auto setTab = [&](int t) {
-        mu.tab = (t + MENU_TAB_COUNT) % MENU_TAB_COUNT;
-        mu.capturing = false;
-        mu.row=0; mu.scroll=0; mu.drag=-1;
-        rebuild(); n = (int)rows.size();
-        if (mu.row >= n) mu.row = n - 1;
-        mu.pageT = 0.1f;
-        snd(SND_UI_HOVER, 0.6f);
-    };
-    if (pressed[VK_DOWN] || (!nameEdit && pressed['S'])) moveSel(L.columns);
-    if (pressed[VK_UP] || (!nameEdit && pressed['W'])) moveSel(-L.columns);
-    if(L.columns>1&&!typing){if(pressed[VK_LEFT]||pressed['A'])moveSel(-1);if(pressed[VK_RIGHT]||pressed['D'])moveSel(1);}
-    if (pressed[VK_HOME]) { mu.row = minRow; if (mu.row >= 0 && !rows[mu.row].enabled) moveSel(1); else snd(SND_UI_HOVER, 0.5f); }          // I2: Home / End jump to the first / last enabled row
-    if (pressed[VK_END]) { mu.row = n - 1; if (!rows[mu.row].enabled) moveSel(-1); else snd(SND_UI_HOVER, 0.5f); }
-    if(pressed[VK_NEXT] || pressed[VK_PRIOR]) {
-        int d=pressed[VK_NEXT]?1:-1;
-        mu.row=clampInt(mu.row+d*L.capacity,0,std::max(0,L.body-1));
-        if(!rows[mu.row].enabled)moveSel(d);
+    if (pressed[VK_DOWN] || pressed['S']) moveSel(1);
+    if (pressed[VK_UP] || pressed['W']) moveSel(-1);
+    if (pressed[VK_HOME]) { mu.row = 0; if (!rows[mu.row].enabled) moveSel(1); }          // I2: Home / End jump to the first / last enabled row
+    if (pressed[VK_END]) { mu.row = n - 1; if (!rows[mu.row].enabled) moveSel(-1); }
+    if ((pressed[VK_RETURN] || pressed[VK_SPACE]) && rows[mu.row].enabled) { menuActivate(rows[mu.row].id); return; }
+    if (mu.confirm && pressed[VK_ESCAPE]) { menuActivate(RID_CONFIRM_NO); return; }   // I10
+    if (clicked) {
+        const MenuLayout layout = menuLayout(W, H, n);
+        for (int i = 0; i < n; i++) if (layout.row(i).contains(mu.mx, mu.my) && rows[i].enabled) { mu.row = i; menuActivate(rows[i].id); return; }
     }
-    if(mu.wheel) {
-        mu.scroll=clampInt(L.first-mu.wheel*3,0,std::max(0,L.body-L.capacity)); mu.wheel=0;
-        mu.row=clampInt(mu.row,mu.scroll,std::min(L.body-1,mu.scroll+L.capacity-1));
-        moved=false;
-    }
-    rebuild();
-    cur = (mu.row >= 0 && mu.row < n) ? &rows[mu.row] : nullptr;
-
-    if (settingsView) {
-        int td = (pressed['E'] || pressed[VK_TAB]) ? 1 : (pressed['Q'] ? -1 : 0);
-        if (td) { setTab(mu.tab + td); cur = (mu.row >= 0 && mu.row < n) ? &rows[mu.row] : nullptr; }
-    }
-
-    if (nameEdit) {   // lobby name entry (host): letters, digits, space and a few symbols
-        for (int vk = 'A'; vk <= 'Z'; vk++) if (pressed[vk] && lobbyName.size() < 24) lobbyName += (char)vk;
-        for (int vk = '0'; vk <= '9'; vk++) if (pressed[vk] && lobbyName.size() < 24) lobbyName += (char)vk;
-        if (pressed[VK_SPACE] && lobbyName.size() < 24 && !lobbyName.empty() && lobbyName.back() != ' ') lobbyName += ' ';
-        if (pressed[VK_OEM_MINUS] && lobbyName.size() < 24) lobbyName += '-';
-        if (pressed[VK_BACK] && !lobbyName.empty()) lobbyName.pop_back();
-    } else if (typing) {   // direct-join address entry
-        for (int vk = '0'; vk <= '9'; vk++) if (pressed[vk] && joinIp.size() < 15) joinIp += (char)vk;
-        for (int vk = VK_NUMPAD0; vk <= VK_NUMPAD9; vk++) if (pressed[vk] && joinIp.size() < 15) joinIp += (char)('0' + (vk - VK_NUMPAD0));
-        if ((pressed[VK_OEM_PERIOD] || pressed[VK_DECIMAL]) && joinIp.size() < 15) joinIp += '.';
-        if (pressed[VK_BACK] && !joinIp.empty()) joinIp.pop_back();
-    }
-
-    // left / right: change values (sliders repeat while held), switch tabs when the tab bar is selected
-    {
-        int dp = 0;
-        if (pressed[VK_LEFT] || pressed['A']) dp = -1;
-        else if (pressed[VK_RIGHT] || pressed['D']) dp = 1;
-        bool lh = keys[VK_LEFT] || keys['A'], rh = keys[VK_RIGHT] || keys['D'];
-        if (settingsView && mu.row == -1) {
-            if (dp) setTab(mu.tab + dp);
-        } else if (cur && cur->enabled) {
-            if (dp && (cur->kind == KIND_CHOICE || cur->kind == KIND_SLIDER || cur->kind == KIND_TOGGLE)) {
-                menuAdjust(cur->id, dp);
-                mu.repT = 0.35f;
-            } else if (cur->kind == KIND_SLIDER && (lh != rh)) {
-                mu.repT -= dt;
-                if (mu.repT <= 0) { menuAdjust(cur->id, lh ? -1 : 1); mu.repT = 0.045f; }
-            } else mu.repT = 0.35f;
-        }
-    }
-
-    // enter / space
-    {
-        if(setup && pressed[VK_F5] && !typing) { menuActivate(RID_DEPLOY); return; }
-        bool enter = pressed[VK_RETURN], space = pressed[VK_SPACE];
-        if(settingsView && mu.row==-1 && (enter || space)) { mu.row=0; return; }
-        cur = (mu.row >= 0 && mu.row < n) ? &rows[mu.row] : nullptr;
-        if (cur && cur->enabled && (enter || space)) {
-            int id = cur->id;
-            mu.flash = 0.22f; mu.flashY = L.py + mu.row * L.rh;
-            if(cur->kind==KIND_TEXT) { if(enter) { lobbyNameSel=false; moveSel(1); } }
-            else if (cur->kind == KIND_SLIDER) {}
-            else menuActivate(id);
-            return;
-        }
-    }
-
-    // escape: back one level (the pause menu's top level is handled by the window procedure)
-    if (pauseCtx && mu.confirm && pressed[VK_ESCAPE]) { menuActivate(RID_CONFIRM_NO); return; }   // I10
-    if (pressed[VK_ESCAPE]) {
-        if (pauseCtx ? mu.pausePage == 1 : mu.page != PG_MAIN) { menuActivate(RID_BACK); return; }
-    }
-
-    // ---- mouse: hover selects, click activates
-    {
-        int hover = -2;
-        if(clicked && L.body>L.capacity && MenuRect{L.px+L.pw,L.py,20*L.ui,L.capacity*L.rh}.contains(mu.mx,mu.my)) {
-            const float fraction=clampf((mu.my-L.py)/(L.capacity*L.rh),0,1);
-            mu.scroll=(int)(fraction*(L.body-L.capacity)+.5f);
-            mu.row=clampInt(mu.row,mu.scroll,mu.scroll+L.capacity-1); return;
-        }
-        if (settingsView && mu.my >= L.tabY && mu.my < L.tabY + L.tabH && mu.mx >= L.px && mu.mx < L.px + L.pw) hover = -1;
-        for (int i = 0; i < n && hover == -2; i++) {
-            if (L.row(i,n).contains(mu.mx,mu.my)) hover = i;
-        }
-        // Pointer hover never selects or changes a setting. Click owns activation.
-        if (clicked && hover != -2) {
-            if(hover>=0)mu.row=hover;
-            if (hover == -1) {
-                int t = (int)((mu.mx - L.px) / (L.pw / MENU_TAB_COUNT));
-                if (t != mu.tab) setTab(t);
-                snd(SND_UI_CLICK, 0.5f);
-            } else if (rows[hover].enabled) {
-                mu.row = hover;
-                MenuRow& r = rows[hover];
-                mu.flash = 0.22f; mu.flashY = L.py + hover * L.rh;
-                if (r.kind == KIND_SLIDER) {
-                    if (mu.mx >= L.trackX0 - 14 && mu.mx <= L.trackX1 + 14) {
-                        mu.drag = hover;
-                        sliderSet(r.id, (mu.mx - L.trackX0) / (L.trackX1 - L.trackX0));
-                        if (r.id >= RID_MASTER && r.id <= RID_VOICE) applyAudioSettings();
-                    }
-                } else if (r.kind == KIND_CHOICE) {
-                    const bool arrow=mu.mx>=L.px+L.pw*.48f-8*L.ui && mu.mx<=L.px+L.pw*.48f+24*L.ui;
-                    if((r.id==RID_MODE || r.id==RID_MAP) && !arrow && mu.mx<L.px+L.pw-40*L.ui)menuActivate(r.id);
-                    else menuAdjust(r.id, mu.mx < L.valX ? -1 : 1);
-                }
-                else if (r.kind == KIND_TEXT) {}
-                else menuActivate(r.id);
-            }
-            return;
-        }
-        if (pressed[VK_RBUTTON] && hover >= 0 && rows[hover].enabled && rows[hover].kind == KIND_CHOICE) menuAdjust(rows[hover].id, -1);
-    }
-
-    // persist once the user stopped dragging / holding (so a held slider writes the file once)
-    if (g_setDirty && mu.drag < 0 && !keys[VK_LBUTTON] && !keys[VK_LEFT] && !keys[VK_RIGHT] && !keys['A'] && !keys['D']) settingsSave();
 }
 
 // ------------------------------------------------------------------ draw
@@ -1091,10 +990,14 @@ void Game::drawMenu() { menuDraw(false); }
 void Game::drawPause() { menuDraw(true); }
 
 void Game::menuDraw(bool pauseCtx) {
+    if(!pauseCtx&&welcomeDraw())return;
+    if(pauseCtx&&mu.pausePage==3) {
+        drawScoreboard();
+        hud.centered(fontSmall,width*.5f,height*.93f,.45f,Vec4(.65f,.72f,.69f,1),"ESC / ENTER / CLICK TO GO BACK");
+        return;
+    }
     if (msUi.open && (pauseCtx||state==ST_MENU)) { matchModalDraw(); return; }
     if (armoryVisible()) { arsenalDraw(); return; }
-    if (!pauseCtx && mu.page == PG_PROFILE) { progProfileDraw(); menuNavigationDraw(); return; }
-    if (!pauseCtx && mu.page == PG_LOBBY) { lobbyDraw(); menuNavigationDraw(); return; }
     const float W = (float)width, H = (float)height;
     if (mu.operatorChoosing) {
         const bool inf=mu.infectedChoosing;
@@ -1125,8 +1028,8 @@ void Game::menuDraw(bool pauseCtx) {
             const char* name=inf?infectionClassDef(i).name:skinName(i);
             float scale=std::min(.62f, cards.w/(fontSmall.measure(name,1)+20));
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.69f:.81f),scale,Vec4(.94f,.96f,1,1),name);
-            const char* stats[]={"100 HP / FASTEST / CLAWS 70","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 3 PER LIFE","125 HP / SKY LEAP / CLAWS 30","135 HP / TELEPORT 6.5m / 2 PER LIFE","160 HP / ROPE 96m / AMBUSH 60"};
-            const char* tactics[]={"Sprint, flank and lunge into close combat.","G spits glowing poison. Deny escape routes.","Absorb fire and land devastating melee hits.","G screams. Reveal all humans for 3 seconds.","Four claws to kill. Leap high. No fall damage.","G flanks a human. One short step to strike.","Swing armor. Hold G at walls to cling for 8s."};
+            const char* stats[]={"100 HP / DOUBLE RUN SPEED / CLAWS 70","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 3 PER LIFE","125 HP / SKY LEAP / CLAWS 30","135 HP / TELEPORT 8.125m / 2 PER LIFE","160 HP / FAST ROPE 96m / CLAWS 55"};
+            const char* tactics[]={"Sprint, flank and lunge into close combat.","G spits glowing poison. Deny escape routes.","Absorb fire and land devastating melee hits.","G screams. Reveal all humans for 3 seconds.","Four claws to kill. Leap high. No fall damage.","G flanks a human. One short step to strike.","Double G breaches frames / 80m / 4x speed."};
             const char* detail=inf?stats[i]:details[i];
             float ds=std::min(.34f,cards.w/(fontSmall.measure(detail,1)+16));
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.81f:.91f),ds,Vec4(.58f,.71f,.78f,1),detail);
@@ -1140,34 +1043,49 @@ void Game::menuDraw(bool pauseCtx) {
         hud.centered(fontSmall,W*.665f,H*.857f,.52f,Vec4(.92f,.97f,1,1),inf?"CONFIRM INFECTED":"CONFIRM OPERATOR");
         return;
     }
+    if (!pauseCtx || (mu.pausePage == 1 && !mu.confirm)) { menuScreensDraw(pauseCtx); return; }
     menuDrawPage(pauseCtx);
-    menuNavigationDraw();
 }
 
 // ------------------------------------------------------------------ loading screen
-void Game::showLoading(const char* what) {
+void Game::showLoading(const char* what, float progress, int pvpMode) {
     if (!hdc || !glrc || !hud.initialized || !fontBig.tex) return;
+    extern void drawMapArt(HUD&, int, float, float, float, float, float);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, width, height);
     glClearColor(0.018f, 0.022f, 0.026f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    const float W = (float)width, H = (float)height, cx = W * 0.5f;
-    const float us = clampf(H / 900.0f, 0.7f, 1.5f);
+    const float W = (float)width, H = (float)height, s = uiScale(W, H), m = 72 * s;
+    const bool match = what && !strcmp(what, mapDisplayName((int)mapIndex));
     hud.begin(width, height);
-    hud.rect(0, H * 0.34f, W, H * 0.30f, Vec4(0.03f, 0.04f, 0.04f, 1.0f));
-    hud.rect(0, H * 0.34f, W, 2, Vec4(0.95f, 0.62f, 0.24f, 0.8f));
-    hud.rect(0, H * 0.64f - 2, W, 2, Vec4(0.95f, 0.62f, 0.24f, 0.35f));
-    Texture& logo = logoTexture();
-    if (logo.id) {
-        float ls = H * 0.12f;
-        hud.setTextureRGBA(logo.id);
-        hud.rectTex(cx - ls * 0.5f, H * 0.14f, ls, ls, 0, 0, 1, 1, Vec4(1, 1, 1, 1));
-        hud.setTexture(hud.whiteTex);
+    if (match) drawMapArt(hud, (int)mapIndex, 0, 0, W, H, .8f);
+    else {
+        Texture& logo = logoTexture();
+        if (logo.id) {
+            const float ls = H * 0.18f;
+            hud.setTextureRGBA(logo.id);
+            hud.rectTex((W - ls) * .5f, H * 0.2f, ls, ls, 0, 0, 1, 1, Vec4(1, 1, 1, 1));
+            hud.setTexture(hud.whiteTex);
+        }
     }
-    hud.centered(fontBig, cx, H * 0.375f, 1.1f * us, Vec4(0.96f, 0.94f, 0.88f, 1), "LOADING");
-    if (what && *what) hud.centered(fontSmall, cx, H * 0.375f + 86 * us, 0.62f * us, Vec4(0.95f, 0.62f, 0.24f, 1), what);
-    int tip = (int)((GetTickCount() / 3 + (unsigned)frameNo * 7u) % (unsigned)TIP_COUNT);
-    hud.centered(fontSmall, cx, H * 0.375f + 142 * us, 0.38f * us, C_DIM2, "TIP");
+    uikit::Painter p(hud, fontSmall, fontBig, W, H);
+    const float top = H - 330 * s;
+    hud.rect(0, top, W, H - top, uitheme::alpha(uitheme::BACKGROUND, .92f));
+    hud.rect(0, top, W, 3 * s, uitheme::AMBER);
+    static const char* soloRules[] = {"HOLD OUT AGAINST ESCALATING ENEMY WAVES.", "REACH THE SCORE LIMIT FIRST.", "PRACTISE WITH TARGETS AND UNLIMITED RESERVE AMMO.",
+        "SURVIVE EACH ROUND AND SPEND POINTS ON UPGRADES.", "COMPLETE THE OBJECTIVES AND REACH THE HELICOPTER."};
+    const int pvp = pvpMode >= 0 && pvpMode < PVP_COUNT ? pvpMode : -1;
+    std::string title = "LOADING", rules;
+    if (match) {
+        title = pvp >= 0 ? PVP_MODE_NAMES[pvp] : MODE_NAMES[clampInt((int)gameMode, 0, MODE_COUNT - 1)];
+        rules = pvp >= 0 ? PVP_MODE_DESC[pvp] : soloRules[clampInt((int)gameMode, 0, MODE_COUNT - 1)];
+        const size_t stop = rules.find(". ");
+        if (stop != std::string::npos) rules.resize(stop + 1);
+    }
+    p.text(m, top + 28 * s, uitheme::TYPE_DISPLAY, uitheme::INK, title, W - 2 * m, true);
+    p.text(m, top + 104 * s, uitheme::TYPE_HEADING, uitheme::AMBER, what ? what : "", W - 2 * m);
+    if (!rules.empty()) p.text(m, top + 146 * s, uitheme::TYPE_BODY, uitheme::INK, rules, W - 2 * m);
+    const int tip = (int)((GetTickCount() / 4000u) % (unsigned)TIP_COUNT);
     static const char* extractionTips[]={
         "KEEP A MEDICAL PACK FOR THE FINAL APPROACH. HOLD H TO TREAT WOUNDS.",
         "A VALID RESCUE PAUSES BLEED-OUT. HOLD F CLOSE TO A DOWNED TEAMMATE.",
@@ -1175,12 +1093,11 @@ void Game::showLoading(const char* what) {
         "THE TEAL DIAMOND MARKS YOUR OBJECTIVE. SEARCH SIDE ROOMS FOR SUPPLIES.",
         "AFTER TOUCHDOWN, ALL SURVIVORS MUST HOLD INSIDE THE GREEN RING."
     };
-    const char* text=gameMode==MODE_EXTRACTION?extractionTips[tip%5]:TIPS[tip];
-    float ts=hudFit(.50f*us,fontSmall.measure(text,.50f*us),W-64*us);
-    hud.centered(fontSmall, cx, H * 0.375f + 170 * us, ts, Vec4(0.86f, 0.88f, 0.86f, 1), text);
-    float bw = std::min(520.0f * us, W * 0.5f);
-    hud.rect(cx - bw * 0.5f, H * 0.64f + 30, bw, 4, Vec4(0.10f, 0.12f, 0.12f, 1));
-    hud.centered(fontSmall,cx,H*.64f+45*us,.38f*us,C_DIM2,"PREPARING THE AREA");
+    p.text(m, top + 196 * s, uitheme::TYPE_LABEL, uitheme::DIM, std::string("TIP  ") + (match && gameMode==MODE_EXTRACTION ? extractionTips[tip % 5] : TIPS[tip]), W - 2 * m);
+    const float done = clampf(progress, 0.f, 1.f), by = top + 250 * s;
+    hud.rect(m, by, W - 2 * m, 8 * s, uitheme::alpha(uitheme::DIM, .25f));
+    hud.rect(m, by, (W - 2 * m) * done, 8 * s, uitheme::AMBER);
+    p.text(m, by + 20 * s, uitheme::TYPE_CAPTION, uitheme::DIM, std::to_string((int)std::lround(done * 100)) + "%", 200 * s);
     hud.end();
     static int shotN = 0;
     if (getenv("MW4_SHOTLOAD") && !shotPath.empty()) saveScreenshot((shotPath + ".load" + std::to_string(shotN++) + ".png").c_str());   // screenshot hook for the loading card
@@ -1281,12 +1198,12 @@ void Game::inputKey(int vk, bool down, bool repeat) {
         if (state==ST_PLAY || (state==ST_DEAD && !deadPause && net.active())) {
             if(state==ST_DEAD) {
                 deadPause=true;
-                if(gadgetPickOpen)gadgetPickClose(true);
             } else state=ST_PAUSE;
             mu.pausePage=0; mu.row=0; mu.scroll=0; mu.capturing=false; mu.confirm=0; mu.selY=-1;
             captureMouse(false); clearGameplayInput(); if (!mute) audio.play(SND_UI,.5f); return;
         }
     }
+    if (down && !repeat && vk==g_set.key[ACT_CHANGE_CLASS] && !matchModalVisible() && classHotkey()) return;
     keys[vk] = down;
     if (down && !repeat) pressed[vk] = true;
     if (vk == g_set.key[ACT_FIRE]) { mouseDown[0] = down; if (down && !repeat) mousePressed[0] = true; }
@@ -1592,7 +1509,7 @@ void Game::drawWeaponMenu() {
     static const char* names[]={"ASSAULT RIFLES","SMGS","LMGS","PRECISION","SHOTGUNS","SIDEARMS","LAUNCHERS","MELEE"};
     const auto choices=quickWeaponList();
     const std::string category=wpnMenuCategory<0?"ALL CARRIED WEAPONS":names[wpnMenuCategory];
-    text(x+18*s,y+15*s,w-36*s,.58f,ink,"FIELD ARMORY / "+category);
+    text(x+18*s,y+15*s,w-36*s,.58f,ink,"LOADOUTS / "+category);
     text(x+18*s,y+43*s,w-36*s,.34f,dim,"Q / E  CATEGORY    |    WHEEL / UP / DOWN  SELECT    |    ENTER / CLICK  EQUIP");
     auto it=std::find(choices.begin(),choices.end(),wpnMenuSel);
     const int selected=it==choices.end()?0:int(it-choices.begin());

@@ -28,7 +28,7 @@
 // STAIRS / CRATES
 //   Any collider whose top is within STEP_HEIGHT (0.5 m) of the feet can be walked
 //   onto (stairs = a row of boxes each <= 0.5 m higher than the previous one).
-//   Taller boxes block; jump onto them (jump apex ~1.22 m).
+//   Taller boxes block; jump onto them (jump apex ~1.05 m, locomotion.h) or mantle.
 //
 // ENEMY AI AGENT
 //   Enemy y must follow the ground:  after moving an enemy call
@@ -115,4 +115,5 @@ inline float fallDamage(float impactSpeed) { return impactSpeed > FALL_SAFE_SPEE
 // ---- C2: mantle / vault ----
 static const float MANTLE_MAX_H = 1.25f;      // highest ledge (above the feet) that can be mantled: waist-high cover, car trunks / hoods (~1 m)
 static const float MANTLE_TIME = 0.50f;       // seconds the climb takes (legacy constant; Game uses mantleDuration)
+static const float MANTLE_HIGH_H = 2.0f;      // M5: modern movement only, and only onto a ledge wide enough to stand on
 inline float mantleDuration(float rise) { float k = rise < 0.0f ? 0.0f : (rise > 1.25f ? 1.0f : rise / 1.25f); return 0.36f + 0.16f * k; }   // faster than the old flat 0.5 s, scales with the ledge height

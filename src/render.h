@@ -177,39 +177,66 @@ Texture texBulletHole(int size = 64);
 Texture texVignette(int size = 256);
 Texture texScope(int size = 512);   // RGBA: black outside, clear circular aperture, soft rim
 
-// ---- font via GDI ----
+// ---- font via GDI (+ optional signed distance field atlas, see tools/bake-ui.ps1) ----
+// Text bytes are read as UTF-8 (Latin-1 range), a lone high byte as Latin-1. Metrics always come from GDI, so layout
+// is identical with or without the SDF atlas; the atlas only changes how glyphs are drawn (sharp at every size, outline).
+constexpr int FONT_FIRST = 32, FONT_GLYPHS = 224;       // code points 32..255
 struct Font {
     GLuint tex = 0;
-    int texW = 0, texH = 0;
+    int texW = 0, texH = 0, pixelHeight = 0;
     struct Glyph { float x, y, w, h, advance; };
-    Glyph glyphs[96];
+    Glyph glyphs[FONT_GLYPHS] = {};                      // indexed by code point - FONT_FIRST
+    struct SdfGlyph { float u0, v0, u1, v1, ox, oy, w, h; };   // offsets / size in em (multiples of pixelHeight)
+    GLuint sdfTex = 0;                                   // 0: atlas missing, the GDI bitmap is drawn instead
+    SdfGlyph sdf[FONT_GLYPHS] = {};
     bool create(const char* face, int pixelHeight);
+    void loadSdf();
     float measure(const std::string& text, float scale) const;
 };
+int fontNextCode(const std::string& s, size_t& i);       // next code point of s (advances i)
 
 // ---- HUD ----
-struct HudVertex { float x, y, u, v, r, g, b, a; };
+// edge: SDF quads only, how far (in distance field units, 0..0.45) the glyph / icon is grown, for outlines.
+struct HudVertex { float x, y, u, v, r, g, b, a, edge = 0; };
 
 struct HUD {
     Shader shader;
     GLuint vao = 0, vbo = 0;
     GLuint whiteTex = 0, fontTex = 0;
     int width = 1, height = 1;
-    std::vector<HudVertex> verts;
+    std::vector<HudVertex> verts;                        // 4 per quad
     GLuint currentTex = 0;
     bool initialized = false;
 
     bool init();
     void begin(int w, int h);
-    bool colorTex = false;
-    float userScale = 1.0f, userAlpha = 1.0f;   // I6: HUD scale (anchored to the screen edges) / opacity, applied in flush(); set by drawHUD around the gameplay HUD only
-    void setTexture(GLuint tex);
-    void setTextureRGBA(GLuint tex);
+    bool colorTex = false, sdfTex = false;
+    float userAlpha = 1.0f;   // HUD opacity, applied in flush() (HUD scale is part of the layout: hud_layout.h g_hudScale)
+    void setTexture(GLuint tex);                         // coverage mask
+    void setTextureRGBA(GLuint tex);                     // full colour
+    void setTextureSDF(GLuint tex);                      // signed distance field (fonts, icons)
     void rect(float x, float y, float w, float h, const Vec4& color);
-    void rectTex(float x, float y, float w, float h, float u0, float v0, float u1, float v1, const Vec4& color);
+    void rectTex(float x, float y, float w, float h, float u0, float v0, float u1, float v1, const Vec4& color, float edge = 0);
     void text(const Font& f, float x, float y, float scale, const Vec4& color, const std::string& s, bool shadow = true);
     void centered(const Font& f, float cx, float y, float scale, const Vec4& color, const std::string& s, bool shadow = true);
+    // Text with an outline of outlinePx screen pixels (readable over any background).
+    void textOutlined(const Font& f, float x, float y, float scale, const Vec4& color, const std::string& s,
+                      float outlinePx, const Vec4& outline);
     void line(float x0, float y0, float x1, float y1, float thickness, const Vec4& color);
+    // ---- primitives. Angles are radians, 0 = up, clockwise. ----
+    void quad(const Vec2 p[4], const Vec4 c[4]);         // any convex quad, per corner colour, corners clockwise
+    void gradientV(float x, float y, float w, float h, const Vec4& top, const Vec4& bottom);
+    void gradientH(float x, float y, float w, float h, const Vec4& left, const Vec4& right);
+    void outline(float x, float y, float w, float h, float thickness, const Vec4& color);   // drawn inside the rect
+    void circle(float cx, float cy, float radius, const Vec4& color);
+    void arc(float cx, float cy, float radius, float thickness, float start, float sweep, const Vec4& color);   // radius = outer edge
+    void ring(float cx, float cy, float radius, float thickness, const Vec4& color) { arc(cx, cy, radius, thickness, 0, 6.2831853f, color); }
+    // Nested clip rectangles in screen pixels (each intersects its parent). begin() / end() reset the stack.
+    struct Clip { float x0, y0, x1, y1; };
+    std::vector<Clip> clips;
+    void pushClip(float x, float y, float w, float h);
+    void popClip();
+    void applyClip();
     void flush();
     void end();
 };

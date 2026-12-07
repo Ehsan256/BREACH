@@ -8,7 +8,7 @@ int runEvolutionDecoyTests(Game&) {
     int passed=0,failed=0;
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[evodecoy] %s %s",ok?"PASS":"FAIL",name);};
     const auto settings=g_set;const auto profile=prog::g_prof;const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto fixture=std::make_unique<Game>();Game& g=*fixture;
     const auto* map=mapDefByKey("foundry");
     auto cleanup=[&](){g.pvpStop();g.net.leave();g_set=settings;prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;};

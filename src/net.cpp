@@ -41,6 +41,7 @@ static float realNow() {
     QueryPerformanceCounter(&c);
     return 1.0f+(float)((double)(c.QuadPart-origin.QuadPart) / (double)f.QuadPart);
 }
+float Net::steadyNow() { return realNow(); }
 
 float netSnapshotAge(float seen) {
     return std::isfinite(seen)?std::max(0.f,realNow()-seen):0.f;
@@ -175,15 +176,33 @@ bool netDecodeM(const char* line, NetMatch& o) {
     o = m;
     return true;
 }
+// Trailing " L pitch flags actionU phase phaseU shells shot <loco>" of an operator bot.
+static std::string netBotTail(const NetBot& bot) {
+    if(!bot.hasLoco)return std::string();
+    std::ostringstream out;
+    out<<" L "<<std::lround(clampf(bot.pitch,-1.5f,1.5f)*1000)<<' '<<bot.pose.flags<<' '<<bot.pose.actionU<<' '<<bot.pose.phase<<' '<<bot.pose.phaseU<<' '<<bot.pose.shellCount<<' '<<bot.pose.shot<<' ';
+    locoWrite(out,bot.loco);
+    return out.str();
+}
+static bool netReadBotTail(const char* line, NetBot& bot) {
+    bot.hasLoco=false;bot.pitch=0;bot.pose=WeaponPresentation();
+    const char* tail=strstr(line," L ");
+    if(!tail)return true;
+    std::istringstream in(tail+3);long pitch=0;WeaponPresentation pose;LocoState loco;std::string extra;
+    if(!(in>>pitch>>pose.flags>>pose.actionU>>pose.phase>>pose.phaseU>>pose.shellCount>>pose.shot)||pitch<-1500||pitch>1500||
+       !validWeaponPresentation(pose)||!locoRead(in,loco)||(in>>extra))return false;
+    bot.hasLoco=true;bot.pitch=pitch*.001f;bot.pose=pose;bot.loco=loco;
+    return true;
+}
 std::string netEncodeB(const NetBot& bot) {
     char msg[320];
     if(bot.coopId>0) {
         snprintf(msg,sizeof(msg),"B %d %d %.2f %.2f %.2f %.3f %.1f %d %.2f -1 0 0 -1 0 0 100 0 0 0 0 0 0 0 0 %d %d 0 %d",bot.id,bot.face,bot.x,bot.y,bot.z,bot.yaw,bot.hp,bot.alive?1:0,bot.muzzle,bot.pvpWeapon,bot.pvpSkin,bot.coopId);
-        return msg;
+        return msg+netBotTail(bot);
     }
     if(bot.pvpId>0) {
         snprintf(msg,sizeof(msg),"B %d %d %.2f %.2f %.2f %.3f %.1f %d %.2f %d %d %.2f -1 0 0 100 0 0 0 0 0 0 %d %d %d %d %d",bot.id,bot.face,bot.x,bot.y,bot.z,bot.yaw,bot.hp,bot.alive?1:0,bot.muzzle,bot.zkind,bot.type,bot.tele,bot.pvpId,bot.pvpTeam,bot.pvpWeapon,bot.pvpSkin,bot.pvpLife);
-        return msg;
+        return msg+netBotTail(bot);
     }
     if(bot.creature<0) {
         snprintf(msg,sizeof(msg),"B %d %d %.2f %.2f %.2f %.3f %.1f %d %.2f %d %d %.2f",bot.id,bot.face,bot.x,bot.y,bot.z,bot.yaw,bot.hp,bot.alive?1:0,bot.muzzle,bot.zkind,bot.type,bot.tele);
@@ -225,6 +244,8 @@ bool NetBotRepl::onLine(const char* line, float now) {
     if(coopId!=0&&(coopId<20||coopId>=36||pvpId!=0||pvpWeapon<0||pvpWeapon>=WEAPON_COUNT||pvpSkin<0||pvpSkin>=4))return false;
     for(float value:{x,y,z,yaw,hp,muz,btele,maxhp,tx,tz,recover,armor,charge,recoverMax})if(!std::isfinite(value))return false;
     if(std::fabs(x)>1000000||std::fabs(y)>1000000||std::fabs(z)>1000000||maxhp<0||recover<0||armor<0||charge<0||recoverMax<0||recoverMax>10)return false;
+    NetBot tail;
+    if(!netReadBotTail(line,tail))return false;
     if (alive) for (auto& t : tomb) if (t.first == id) return false;           // already announced dead: a late "alive" snapshot must not resurrect it
     NetBot* found = nullptr;
     for (auto& b : bots) if (b.id == id) { found = &b; break; }
@@ -248,6 +269,7 @@ bool NetBotRepl::onLine(const char* line, float now) {
     if(pvpId!=0 && (pvpId<20||pvpId>=36||pvpTeam<0||pvpTeam>1||pvpWeapon<0||pvpWeapon>=WEAPON_COUNT||pvpSkin<0||pvpSkin>=4||pvpLife<1||pvpLife>10000000))return false;
     found->pvpId=pvpId;found->pvpTeam=pvpTeam;found->pvpWeapon=pvpWeapon;found->pvpSkin=pvpSkin;found->pvpLife=pvpLife;
     found->coopId=coopId;
+    found->hasLoco=tail.hasLoco;found->loco=tail.loco;found->pitch=tail.pitch;found->pose=tail.pose;
     found->seen = now;
     fresh = true;
     return true;
@@ -331,6 +353,9 @@ void NetRelRx::ackFields(int& cum, unsigned& mask) const {
     for (auto& b : buf) { int d = b.first - (cum + 2); if (d >= 0 && d < 32) mask |= 1u << d; }
 }
 std::string netEncodeR(int seq, int base, const std::string& payload) { return "R " + std::to_string(seq) + " " + std::to_string(base) + " " + payload; }
+static std::string netEncodeLD(const NetPlayer& p,int epoch) {
+    return "LD "+std::to_string(p.id)+" "+std::to_string(epoch)+" "+std::to_string(p.loadoutLife)+" "+std::to_string(p.loadoutReq)+" "+p.loadout;
+}
 bool netDecodeR(const char* line, int& seq, int& base, std::string& payload) {
     int off = 0;
     if (sscanf(line, "R %d %d %n", &seq, &base, &off) < 2 || off <= 0 || seq <= 0 || base <= 0 || base > seq) return false;
@@ -376,7 +401,7 @@ float netLossFromProbes(const std::vector<std::pair<float, bool>>& probes, float
 float netEstimateHostBytesPerSec(int players, int bots) {
     int peers = std::max(0, players - 1);
     float perPeer = bots * 85.0f * 10.0f                      // B lines, 10 Hz
-                  + players * 100.0f * 20.0f                  // P lines, 20 Hz
+                  + players * 180.0f * 30.0f                  // P lines with locomotion, 30 Hz
                   + players * (30.0f + 14.0f) * 2.0f          // S + SK, 2 Hz
                   + 60.0f;                                    // Q/E/U refreshes
     return perPeer * peers;
@@ -1008,11 +1033,20 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
     float x = 0, y = 0, z = 0, yaw = 0, pitch = 0, hp = 100;
     char nm[24] = {0};
     int att = 0,ep=0,life=0; unsigned seq=0; double stamp=0;
-    WeaponPresentation pose;armory::WeaponConfig config;char token[29]={},trailing=0;
-    int n = sscanf(line.c_str(), "P %d %d %f %f %f %f %f %f %d %d %d %d %23s %d %u %lf %d %d %d %d %d %d %d %d %d %28s %c",
+    WeaponPresentation pose;armory::WeaponConfig config;char token[29]={};int consumed=0;
+    int n = sscanf(line.c_str(), "P %d %d %f %f %f %f %f %f %d %d %d %d %23s %d %u %lf %d %d %d %d %d %d %d %d %d %28s%n",
                    &id, &team, &x, &y, &z, &yaw, &pitch, &hp, &alive, &wpn, &k, &d, nm, &att,&seq,&stamp,&ep,&life,
-                   &pose.flags,&pose.camo,&pose.phase,&pose.phaseU,&pose.shellCount,&pose.actionU,&pose.shot,token,&trailing);
+                   &pose.flags,&pose.camo,&pose.phase,&pose.phaseU,&pose.shellCount,&pose.actionU,&pose.shot,token,&consumed);
     if(n!=26 || !validWeaponPresentation(pose) || !netArmoryDecode(token,config) || config.weapon!=wpn)return;
+    // Optional locomotion block: all of it or nothing, with no trailing data.
+    LocoState loco;bool hasLoco=false;
+    {
+        std::istringstream tail(line.substr((size_t)consumed));std::string extra;
+        if((tail>>std::ws).peek()!=std::char_traits<char>::eof()) {
+            if(!locoRead(tail,loco)||(tail>>extra))return;
+            hasLoco=true;
+        }
+    }
     if (id <= 0 || life<0 || ep<0 || !std::isfinite(hp) || hp<0 || hp>10000 || !std::isfinite(x+y+z+yaw+pitch) || std::fabs(x)+std::fabs(y)+std::fabs(z)>100000 || !std::isfinite(stamp)) return;
     NetPlayer* p = find(id);
     if (m_role == NET_HOST) {                               // clients may only report themselves, and never create players (a late "P" after BYE made ghosts)
@@ -1043,7 +1077,7 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
             if(!huntMoveGate(id,proposed,yaw,pitch,pose.flags))return;
             x=proposed.x;y=proposed.y;z=proposed.z;
         }
-        if(p->gunshipLocked){x=p->x;y=p->y;z=p->z;yaw=p->yaw;pitch=-.55f;pose.flags=WP_CROUCH;}
+        if(p->gunshipLocked){x=p->x;y=p->y;z=p->z;yaw=p->yaw;pitch=-.55f;pose.flags=WP_CROUCH;hasLoco=false;}
     }
     if(p && p->local)return;
     // Late roster packets from the previous round must not restore its counters.
@@ -1072,6 +1106,7 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
     pose.camo=config.skin;
     pose.configuration=config;pose.armoryConfigured=true;
     p->presentation=pose;
+    p->hasLoco=hasLoco;p->loco=loco;
     bool wasAlive = p->alive;
     p->attach = netArmoryAttach(config); // legacy appearance cache is derived, never a second source of stats
     p->team = team;
@@ -1649,6 +1684,15 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         }
         return;
     }
+    if (strncmp(line, "LD ", 3) == 0) {                          // accepted loadout, host only: LD id epoch life req token
+        if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
+        int id=0,ep=0,life=0,consumed=0;unsigned req=0;char token[LOADOUT_NET_TOKEN_SIZE+1]={};armory::Loadout decoded;
+        if(sscanf(line,"LD %d %d %d %u %96s%n",&id,&ep,&life,&req,token,&consumed)!=5||line[consumed]||ep!=pvpEpoch||life<0||!req||!netLoadoutDecode(token,decoded))return;
+        NetPlayer* p=find(id);
+        if(!p||req<p->loadoutReq)return;                          // reordered or stale
+        p->loadout=token;p->loadoutReq=req;p->loadoutLife=life;p->loadoutEpoch=ep;
+        return;
+    }
     if (strncmp(line, "LV ", 3) == 0) {                          // profile identity: LV id level title emblem charm
         int id = 0, lv = 1, ti = 0, em = 0, ch = -1;
         if (sscanf(line, "LV %d %d %d %d %d", &id, &lv, &ti, &em, &ch) != 5) return;
@@ -1848,6 +1892,18 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     }
 }
 
+static std::string netLocoTail(bool has,const LocoState& s) {
+    if(!has)return std::string();
+    std::ostringstream out;out<<' ';locoWrite(out,s);return out.str();
+}
+
+void Net::hostSetLoadout(int id,int life,unsigned req,const std::string& token) {
+    NetPlayer* p=find(id);
+    if(m_role!=NET_HOST||!p||token.size()!=LOADOUT_NET_TOKEN_SIZE)return;
+    p->loadout=token;p->loadoutReq=req;p->loadoutLife=life;p->loadoutEpoch=pvpEpoch;
+    sendRelAll(netEncodeLD(*p,pvpEpoch));
+}
+
 void Net::hostPlayerState() {
     NetPlayer* me = find(m_id);
     if (me) {
@@ -1862,6 +1918,7 @@ void Net::hostPlayerState() {
         me->armoryConfig=localArmoryConfig(m_localWeapon);me->armoryConfigured=true;
         me->attach=netArmoryAttach(me->armoryConfig);me->presentation.camo=me->armoryConfig.skin;
         me->presentation.configuration=me->armoryConfig;me->presentation.armoryConfigured=true;
+        me->loco=m_localLoco;me->hasLoco=m_hasLocalLoco;
         me->moveSeq=++m_moveSeq;me->moveTime=realNow();
     }
     char pl[384];
@@ -1875,7 +1932,7 @@ void Net::hostPlayerState() {
                  p.id, p.team, p.x, p.y, p.z, p.yaw, p.pitch, p.health,
                  p.alive ? 1 : 0, p.weapon, p.kills, p.deaths, p.name.c_str(), p.attach,p.moveSeq,p.moveTime,pvpEpoch,p.pvpLife,
                  pose.flags,config.skin,pose.phase,pose.phaseU,pose.shellCount,pose.actionU,pose.shot,token.c_str());
-        lines.push_back(pl);
+        lines.push_back(pl+netLocoTail(p.hasLoco,p.loco));
     }
     if(huntActive&&huntVisibility) {
         for(const auto& viewer:m_players)if(!viewer.local) {
@@ -2082,7 +2139,7 @@ void Net::hitPlayer(int targetId, float dmg, bool head, bool cleave, int weapon)
                 m_id,m_team,m_local[0],m_local[1],m_local[2],m_local[3],m_local[4],m_localHp,m_localAlive?1:0,
                 m_localWeapon,m_localKills,m_localDeaths,m_name.c_str(),m_localAttach,++m_moveSeq,double(realNow()),
                 pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,pose.flags,held.skin,pose.phase,pose.phaseU,pose.shellCount,pose.actionU,pose.shot,heldToken.c_str());
-            sendRel(m_hostAddr,poseLine);
+            sendRel(m_hostAddr,poseLine+netLocoTail(m_hasLocalLoco,m_localLoco));
         }
         sendRel(m_hostAddr, msg);
     } else if (m_role == NET_HOST) {
@@ -2196,8 +2253,8 @@ void Net::update(float) {
     }
 
     m_sendT += dt;
-    if (m_sendT >= 0.05f) {
-        m_sendT = std::fmod(m_sendT,.05f);
+    if (m_sendT >= NET_MOVE_INTERVAL) {
+        m_sendT = std::fmod(m_sendT,NET_MOVE_INTERVAL);
         if (m_role == NET_HOST) {
             hostPlayerState();
         } else {
@@ -2209,7 +2266,7 @@ void Net::update(float) {
                      m_localHp, m_localAlive ? 1 : 0, m_localWeapon, m_localKills, m_localDeaths,
                      m_name.c_str(), m_localAttach,++m_moveSeq,(double)now,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,
                      pose.flags,config.skin,pose.phase,pose.phaseU,pose.shellCount,pose.actionU,pose.shot,token.c_str());
-            sendTo(m_hostAddr, pl);
+            sendTo(m_hostAddr, pl+netLocoTail(m_hasLocalLoco,m_localLoco));
         }
     }
 
@@ -2228,6 +2285,7 @@ void Net::update(float) {
                 lines.push_back(sl);
                 snprintf(sl, sizeof(sl), "LV %d %d %d %d %d", p.id, p.level, p.title, p.emblem, p.charm);   // profile level / title
                 lines.push_back(sl);
+                if(!p.loadout.empty())lines.push_back(netEncodeLD(p,pvpEpoch));
             }
             sendLinesAllPeers(lines);
         } else {

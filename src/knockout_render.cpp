@@ -99,13 +99,6 @@ StadiumMeshes& meshes() {
     pixelText(labels,"GOALS",-7.4f,-1.55f,.065f,blue);pixelText(labels,"GOALS",7.4f,-1.55f,.065f,red);
     m.labels=labels.build();return m;
 }
-void hudCircle(HUD& h,float x,float y,float radius,float thickness,const Vec4& ink,int segments=24) {
-    for(int i=0;i<segments;i++){const float a=2*PI*i/segments,b=2*PI*(i+1)/segments;h.line(x+std::cos(a)*radius,y+std::sin(a)*radius,x+std::cos(b)*radius,y+std::sin(b)*radius,thickness,ink);}
-}
-float textScale(const Font& font,const std::string& text,float wanted,float width,float height) {
-    float row=1;for(unsigned char c:text)if(c>=32&&c<=126)row=std::max(row,font.glyphs[c-32].h);
-    return std::min(wanted,std::min(width/std::max(1.f,font.measure(text,1)),height/row));
-}
 }
 
 void Game::knockoutDrawWorld() {
@@ -155,70 +148,37 @@ void Game::knockoutDrawWorld() {
 
 void Game::knockoutHud() {
     if(!knockoutOn()||state==ST_MENU||wpnMenuOpen||gadgetPickOpen||upg.open||scopeFade>.5f)return;
-    const auto L=hudLayout((float)width,(float)height);const float u=L.ui;
-    const Vec4 white(.96f,.97f,.94f,1),dim(.65f,.76f,.80f,1),goldInk(gold,1),blueInk(blue,1),redInk(red,1);
-    const auto& status=L[HE_STATUS];
+    const Vec4 white(uitheme::INK),dim(uitheme::DIM),goldInk(gold,1),blueInk(blue,1),redInk(red,1);
     const int score[2]={std::max(pvpm.teamScore[0],knockout.teamScore[0]),std::max(pvpm.teamScore[1],knockout.teamScore[1])};
-    hud.rect(status.x-10*u,status.y,status.w+20*u,status.h,{.008f,.018f,.028f,.96f});
-    hud.rect(status.x-10*u,status.y,3*u,status.h,blueInk);hud.rect(status.r()+7*u,status.y,3*u,status.h,redInk);
-    hud.text(fontSmall,status.x+7*u,status.y+5*u,.33f*u,blueInk,"BLUE");hud.text(fontSmall,status.r()-39*u,status.y+5*u,.33f*u,redInk,"RED");
-    const std::string bs=std::to_string(score[0]),rs=std::to_string(score[1]);
-    const float blueScale=textScale(fontBig,bs,.60f*u,70*u,37*u),redScale=textScale(fontBig,rs,.60f*u,70*u,37*u);
-    hud.text(fontBig,status.x+6*u,status.y+20*u,blueScale,white,bs);
-    hud.text(fontBig,status.r()-8*u-fontBig.measure(rs,redScale),status.y+20*u,redScale,white,rs);
-    char clock[24];const int t=std::max(0,(int)std::ceil(pvpm.timeLeft));std::snprintf(clock,sizeof clock,"%02d:%02d",t/60,t%60);
-    hud.centered(fontSmall,width*.5f,status.y+6*u,.34f*u,dim,"SHOTGUN KNOCKOUT");
-    const std::string timeText=pvpm.riotOvertime?"OVERTIME":clock;
-    hud.centered(fontBig,width*.5f,status.y+23*u,textScale(fontBig,timeText,.48f*u,170*u,33*u),pvpm.riotOvertime?goldInk:white,timeText);
-    hud.centered(fontSmall,width*.5f,L[HE_OBJECTIVE].y+7*u,.31f*u,dim,pvpm.riotOvertime?"NEXT TEAM LEAD WINS":"GOAL +5   /   ELIMINATION +1   /   MOST POINTS WINS");
-    const auto* me=pvpm.find(pvpLocalId());const int ownTeam=me?clampInt(me->team,0,1):0;const Vec4 ownInk=ownTeam?redInk:blueInk;
-    const auto& card=L[HE_TEAMMATES];
-    hud.rect(card.x,card.y,card.w,99*u,{.008f,.021f,.028f,.94f});hud.rect(card.x,card.y,card.w,2*u,ownInk);
-    hud.text(fontSmall,card.x+10*u,card.y+8*u,.31f*u,ownInk,ownTeam?"RED / ATTACK BLUE GOAL":"BLUE / ATTACK RED GOAL");
-    char record[64];std::snprintf(record,sizeof record,"YOUR KILLS %d   TEAM GOALS %d",me?me->kills:0,knockout.goals[ownTeam]);
-    hud.text(fontSmall,card.x+10*u,card.y+29*u,textScale(fontSmall,record,.31f*u,card.w-20*u,13*u),white,record);
-    hud.text(fontSmall,card.x+10*u,card.y+50*u,.30f*u,dim,"BLAST THE BALL INTO THEIR NET");
-    hud.text(fontSmall,card.x+10*u,card.y+67*u,.30f*u,riot.jumpFlash>0?goldInk:dim,riot.jumpFlash>0?"ROCKET JUMP / AIRBORNE":"AIM DOWN / FIRE TO ROCKET JUMP");
-    hud.text(fontSmall,card.x+10*u,card.y+84*u,.28f*u,dim,"TEAMMATES TAKE NO BLAST DAMAGE");
-    if(keys[VK_TAB]||pvpm.over)return;
-    if(knockout.goalPulse>0&&knockout.lastGoalTeam>=0&&!hfx.pvpKill.active()) {
-        const float elapsed=KNOCKOUT_KICKOFF_TIME-knockout.goalPulse,enter=smoothstepf(0,.20f,elapsed),alpha=std::min(enter,knockout.goalPulse/.4f);
-        const Vec4 ink(knockout.lastGoalTeam?red:blue,alpha);const auto& banner=L[HE_BANNER];
-        const float y=banner.y+10*u*(1-enter),cx=width*.5f;
-        hud.rect(banner.x,y,banner.w,100*u,{.006f,.016f,.024f,.93f*alpha});hud.rect(banner.x,y,banner.w*enter,3*u,ink);
-        const std::string title=knockout.lastGoalTeam?"RED GOAL  +5":"BLUE GOAL  +5";
-        hud.centered(fontBig,cx,y+8*u,textScale(fontBig,title,(.66f+.04f*(1-enter))*u,banner.w-40*u,46*u),ink,title);
-        const auto* scorer=pvpm.find(knockout.lastScorer);
-        const std::string credit=scorer?scorer->name+"  /  GOAL SCORED":"TEAM GOAL  /  BALL RESET";
-        hud.centered(fontSmall,cx,y+62*u,textScale(fontSmall,credit,.34f*u,banner.w-30*u,14*u),{.93f,.96f,.98f,alpha},credit);
-        char countdown[32];std::snprintf(countdown,sizeof countdown,"KICKOFF IN %d",std::max(1,(int)std::ceil(knockout.kickoff)));
-        hud.centered(fontSmall,cx,y+82*u,.28f*u,{.67f,.77f,.82f,alpha},countdown);
-        // A short outward burst of team-colored chevrons celebrates the goal
-        // without a full-screen flash or covering the crosshair.
-        for(int side:{-1,1})for(int i=0;i<4;i++) {
-            const float x=cx+side*(240+18*i+elapsed*16)*u,yy=y+42*u;
-            hud.line(x-side*9*u,yy-11*u,x,yy,2*u,ink);hud.line(x,yy,x-side*9*u,yy+11*u,2*u,ink);
+    const auto* me=pvpm.find(pvpLocalId());const int ownTeam=me?clampInt(me->team,0,1):0;
+    char text[64];const int t=std::max(0,(int)std::ceil(pvpm.timeLeft));std::snprintf(text,sizeof text,"%02d:%02d",t/60,t%60);
+    ModeHud m;
+    m.score.show=true;
+    m.score.left={ownTeam==0?"BLUE / YOU":"BLUE",std::to_string(score[0]),blueInk};
+    m.score.right={ownTeam==1?"RED / YOU":"RED",std::to_string(score[1]),redInk};
+    m.score.clock=pvpm.riotOvertime?"OVERTIME":text;m.score.clockColor=pvpm.riotOvertime?goldInk:white;
+    m.score.caption="KNOCKOUT";
+    m.objective={pvpm.riotOvertime?"NEXT TEAM LEAD WINS":ownTeam?"ATTACK THE BLUE GOAL":"ATTACK THE RED GOAL",
+        pvpm.riotOvertime?"":"GOAL +5  /  ELIMINATION +1",ownTeam?redInk:blueInk};
+    std::snprintf(text,sizeof text,"YOUR KILLS %d / TEAM GOALS %d",me?me->kills:0,knockout.goals[ownTeam]);
+    m.card.title=ownTeam?"RED TEAM":"BLUE TEAM";m.card.accent=ownTeam?redInk:blueInk;
+    m.card.lines={{text,white},{riot.jumpFlash>0?"ROCKET JUMP / AIRBORNE":"AIM DOWN / FIRE TO JUMP",riot.jumpFlash>0?goldInk:dim},{"NO FRIENDLY BLAST DAMAGE",dim}};
+    if(!keys[VK_TAB]&&!pvpm.over) {
+        if(knockout.goalPulse>0&&knockout.lastGoalTeam>=0&&!hfx.pvpKill.active()) {
+            const float elapsed=KNOCKOUT_KICKOFF_TIME-knockout.goalPulse,enter=smoothstepf(0,.20f,elapsed);
+            const auto* scorer=pvpm.find(knockout.lastScorer);
+            std::snprintf(text,sizeof text,"KICKOFF IN %d",std::max(1,(int)std::ceil(knockout.kickoff)));
+            m.banner={knockout.lastGoalTeam?"RED GOAL  +5":"BLUE GOAL  +5",scorer?scorer->name+"  /  GOAL SCORED":"TEAM GOAL  /  BALL RESET",text,
+                knockout.lastGoalTeam?redInk:blueInk,std::min(enter,knockout.goalPulse/.4f)};
+        } else if((knockout.waiting||knockout.kickoff>0)&&!hfx.pvpKill.active()) {
+            std::snprintf(text,sizeof text,"KICKOFF IN %d",std::max(1,(int)std::ceil(knockout.kickoff)));
+            m.banner={knockout.waiting?"WAITING FOR BOTH TEAMS":text,"RPG ONLY / GOALS AND KILLS SCORE","",goldInk};
         }
-    } else if((knockout.waiting||knockout.kickoff>0)&&!hfx.pvpKill.active()) {
-        const auto& banner=L[HE_BANNER];hud.rect(banner.x+65*u,banner.y,banner.w-130*u,53*u,{.008f,.02f,.03f,.92f});
-        char text[64];std::snprintf(text,sizeof text,"KICKOFF IN %d",std::max(1,(int)std::ceil(knockout.kickoff)));
-        hud.centered(fontSmall,width*.5f,banner.y+9*u,.40f*u,goldInk,knockout.waiting?"WAITING FOR BOTH TEAMS":text);
-        hud.centered(fontSmall,width*.5f,banner.y+34*u,.25f*u,dim,"RPG ONLY / BIG JUMPS / GOALS AND KILLS SCORE");
+        if(length(knockout.renderPos-cameraPos())>3) {
+            hudw::Waypoint ball;ball.pos=knockout.renderPos+Vec3(0,1.15f,0);ball.label="BALL";
+            ball.color=knockout.lastTouchTeam==0?blueInk:knockout.lastTouchTeam==1?redInk:goldInk;
+            ball.pulse=.3f;m.waypoints.push_back(ball);
+        }
     }
-    const Vec3 target=knockout.renderPos+Vec3(0,1.15f,0);const float dist=length(knockout.renderPos-cameraPos());
-    const Vec4 clip=sceneFrame.vp*Vec4(target,1);
-    const float minX=width*.20f,maxX=width*.80f,minY=L[HE_BANNER].b()+14*u,maxY=height-150*u;
-    float x=width*.5f,y=height*.5f;bool off=true;
-    if(std::fabs(clip.w)>.01f) {
-        x=(clip.x/clip.w*.5f+.5f)*width;y=(.5f-clip.y/clip.w*.5f)*height;
-        if(clip.w<0){x=width-x;y=height-y;}
-        off=clip.w<=.05f||x<minX||x>maxX||y<minY||y>maxY;
-    }
-    if(off){const float dx=x-width*.5f,dy=y-height*.5f;const float ax=std::fabs(dx),ay=std::fabs(dy);const float scale=std::min((maxX-width*.5f)/std::max(1.f,ax),(height*.5f-minY)/std::max(1.f,ay));x=clampf(width*.5f+dx*scale,minX,maxX);y=clampf(height*.5f+dy*scale,minY,maxY);}
-    if(dist>3||off) {
-        const Vec4 ink(knockout.lastTouchTeam==0?blue:knockout.lastTouchTeam==1?red:gold,.90f);
-        hudCircle(hud,x,y,8*u,1.5f*u,ink,20);
-        if(off){float dx=x-width*.5f,dy=y-height*.5f;const float len=std::max(1.f,std::sqrt(dx*dx+dy*dy));dx/=len;dy/=len;hud.line(x+dx*18*u,y+dy*18*u,x+(dx*10-dy*5)*u,y+(dy*10+dx*5)*u,2*u,ink);hud.line(x+dx*18*u,y+dy*18*u,x+(dx*10+dy*5)*u,y+(dy*10-dx*5)*u,2*u,ink);}
-        char text[32];std::snprintf(text,sizeof text,"BALL %dm",(int)dist);hud.centered(fontSmall,x,y+13*u,.25f*u,ink,text);
-    }
+    drawModeHud(m,sceneFrame.vp);
 }

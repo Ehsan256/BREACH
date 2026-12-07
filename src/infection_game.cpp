@@ -1,4 +1,5 @@
 #include "game.h"
+#include <cstring>
 #include "hud_layout.h"
 #include "mapdef.h"
 #include "extraction_assets.h"
@@ -407,27 +408,29 @@ void Game::infectionHud() {
     std::snprintf(timer, sizeof timer, "%02d:%02d", seconds / 60, seconds % 60);
     const char* phase = round.phase == INFECTION_WAITING ? "WAITING FOR 2 PLAYERS" :
         round.phase == INFECTION_PREPARING ? "FIND COVER" : round.last > 0 ? "LAST SURVIVOR" : "OUTBREAK";
-    hud.rect(x-192*u, y, 384*u, 53*u, {.015f, .027f, .037f, .9f});
-    hud.centered(fontSmall, x, y+3*u, .57f*u, seconds <= 30 ? red : pale, round.phase == INFECTION_WAITING ? "--:--" : timer);
-    hud.centered(fontSmall, x, y+34*u, .29f*u, pale, phase);
-    hud.centered(fontSmall, x-124*u, y+10*u, .33f*u, pale, "SURVIVORS " + std::to_string(pvpm.infectionCount(INFECTION_SURVIVOR)));
-    hud.centered(fontSmall, x+124*u, y+10*u, .33f*u, red, "INFECTED " + std::to_string(pvpm.infectionCount(INFECTION_INFECTED)));
+    ModeHud m;
+    m.score.show = true;
+    m.score.clock = round.phase == INFECTION_WAITING ? "--:--" : timer;
+    m.score.clockColor = seconds <= 30 ? red : pale;
+    m.score.caption = phase;
+    m.score.left = {"SURVIVORS", std::to_string(pvpm.infectionCount(INFECTION_SURVIVOR)), pale};
+    m.score.right = {"INFECTED", std::to_string(pvpm.infectionCount(INFECTION_INFECTED)), red};
+    std::string status;
     if (round.phase == INFECTION_ACTIVE) {
-        const std::string power = round.breakerSite >= 0 && round.breakerUntil > pvpm.t ?
-            " / PWR "+std::to_string((int)std::ceil(round.breakerUntil-pvpm.t))+"s" : "";
         // Zombies see their own respawns; Survivors see what the horde has left in total.
         int reserves = 0;
         for (const auto& p : pvpm.pl) if (p.present && p.connected && p.team == INFECTION_INFECTED)
             reserves += std::max(0, round.respawnLimit - p.infection.respawnsUsed);
         if (infected && local) reserves = std::max(0, round.respawnLimit - local->infection.respawnsUsed);
-        hud.centered(fontSmall,x+124*u,y+30*u,.25f*u,reserves <= 1 ? red : pale,
-            (infected ? "YOUR RESPAWNS " : "RESERVES ")+std::to_string(reserves)+power);
+        status = (infected ? "YOUR RESPAWNS " : "RESERVES ")+std::to_string(reserves);
+        if (round.breakerSite >= 0 && round.breakerUntil > pvpm.t)
+            status += " / PWR "+std::to_string((int)std::ceil(round.breakerUntil-pvpm.t))+"s";
     }
     const int sector = infectionNearestRoute(mapIndex,player.pos);
     if (sector >= 0) {
         int count;
         const auto* routes = infectionRoutes(mapIndex,count);
-        hud.centered(fontSmall,x-124*u,y+30*u,.25f*u,pale,routes[sector].name);
+        status += (status.empty()?"":" / ")+std::string(routes[sector].name);
     }
     if (local) {
         const char* role = round.first == local->id ? "PATIENT ZERO" : infected ? "INFECTED" : round.last == local->id ? "LAST SURVIVOR" : "SURVIVOR";
@@ -438,16 +441,15 @@ void Game::infectionHud() {
                 gameTime < infectionAttackAt ? " / RECOVERING" : " / LMB CLAW";
             const float ready = 1-clampf((infectionAttackAt-gameTime)/
                 (infectionLunge?infectionLungeCooldown():infectionLocalClass().cooldown),0,1);
-            hud.rect(x-42*u,y+77*u,84*u,2*u,{.23f,.13f,.115f,1});
-            hud.rect(x-42*u,y+77*u,84*u*ready,2*u,red);
+            m.objective.progress=ready;
             const auto& device = local->infection;
             const float nextHowl = device.device == INFECTION_DEVICE_HOWL ?
                 device.deviceUntil+infectionConfig().howlCooldown-infectionConfig().howlDuration : device.deviceUntil;
             const int cooldown = (int)std::ceil(nextHowl-pvpm.t);
             std::string ability;
             if(device.kind==INFECTION_SCREAMER)ability=device.screamUsed>=INFECTION_SCREAM_CHARGES?"SCREAMS SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / SCREAM / "+std::to_string(INFECTION_SCREAM_CHARGES-device.screamUsed)+" LEFT / REVEAL 3s";
-            else if(device.kind==INFECTION_KNIGHTMARE)ability=device.grapple.clinging?"WALL CLING / RELEASE "+keyName(g_set.key[ACT_GRENADE])+" TO GRAPPLE":infectionGrappleActive(local->id)?"SWING / HOLD "+keyName(g_set.key[ACT_GRENADE])+" AT WALL TO CLING":pvpm.t<device.grapple.ready?"GRAPPLE RECHARGING / "+std::to_string(int(std::ceil(device.grapple.ready-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / GRAPPLE HUMAN OR OBJECT / 96m";
-            else if(device.kind==INFECTION_TELEPORTER)ability=device.teleportUsed>=INFECTION_TELEPORT_CHARGES?"TELEPORTS SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / TELEPORT 6.5m / "+std::to_string(INFECTION_TELEPORT_CHARGES-device.teleportUsed)+" LEFT";
+            else if(device.kind==INFECTION_KNIGHTMARE)ability=device.grapple.clinging?"WALL CLING / RELEASE "+keyName(g_set.key[ACT_GRENADE])+" TO GRAPPLE":infectionGrappleActive(local->id)?(device.grapple.frame?"FRAME BREACH / AUTOMATIC / 4X SPEED":"SWING / HOLD "+keyName(g_set.key[ACT_GRENADE])+" AT WALL TO CLING"):pvpm.t<device.grapple.ready?"GRAPPLE RECHARGING / "+std::to_string(int(std::ceil(device.grapple.ready-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / GRAPPLE / DOUBLE TAP: FRAME BREACH 80m";
+            else if(device.kind==INFECTION_TELEPORTER)ability=device.teleportUsed>=INFECTION_TELEPORT_CHARGES?"TELEPORTS SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / TELEPORT 8.125m / "+std::to_string(INFECTION_TELEPORT_CHARGES-device.teleportUsed)+" LEFT";
             else if(device.kind==INFECTION_HARPY)ability=keyName(g_set.key[ACT_JUMP])+" / SKY LEAP / NO FALL DAMAGE / LMB CLAW 30";
             else if(device.kind==INFECTION_SPITTER)ability=pvpm.t<device.nextSpit?"POISON READY IN "+std::to_string(int(std::ceil(device.nextSpit-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / THROW POISON";
             else ability=cooldown>0?"HOWL READY IN "+std::to_string(cooldown)+"s":keyName(g_set.key[ACT_GRENADE])+" / RALLY HOWL";
@@ -458,7 +460,7 @@ void Game::infectionHud() {
         if (!local->alive && local->respawnAt >= 0 && !pvpm.over)
             action = std::string(local->infection.redeploy?" / CHANGING FORM ":" / RESPAWN ") + std::to_string(std::max(0, (int)std::ceil(local->respawnAt-pvpm.t))) + "s";
         else if (!local->alive && infected && !pvpm.over) action = " / ELIMINATED";
-        hud.centered(fontSmall, x, y+60*u, .34f*u, infected ? red : pale, std::string(role)+" / "+std::to_string(local->score)+" PTS"+action);
+        m.objective.text = std::string(role)+" / "+std::to_string(local->score)+" PTS"+action;
         if (!local->alive && local->infection.reinforcement && !pvpm.over) {
             const auto entrances=pvpm.infectionEntrances(local->id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
             int count;
@@ -473,7 +475,7 @@ void Game::infectionHud() {
         }
         if (!infected && local->alive && round.phase==INFECTION_PREPARING && !infectionField.alarmUsed &&
             infectionDoorNear(player.pos)>=0)
-            hud.centered(fontSmall,x,y+130*u,.33f*u,pale,"E / HANG THE TEAM'S CAN ALARM");
+            m.prompt={"E","HANG THE TEAM'S CAN ALARM",pale};
         if (!infected && local->alive && round.phase == INFECTION_ACTIVE) {
             const float revealIn = round.nextReveal - pvpm.t;
             const bool warning = round.last == local->id && revealIn > 0 && revealIn <= infectionConfig().revealWarning;
@@ -495,7 +497,10 @@ void Game::infectionHud() {
             else if (breaker >= 0 && pvpm.t >= round.breakerReady) prompt = "E / POWER AND RESUPPLY";
             else if (breaker >= 0 && round.breakerSite != breaker) prompt = "BREAKER RESET "+std::to_string((int)std::ceil(round.breakerReady-pvpm.t))+"s";
             else prompt = "Y / EQUIPMENT    "+keyName(g_set.key[ACT_GRENADE])+" / USE    V / RADIO";
-            if (!prompt.empty()) hud.centered(fontSmall,x,y+130*u,.33f*u,warning?red:pale,prompt);
+            std::string key;
+            for (const char* lead : {"HOLD E / ", "E / "}) if (prompt.rfind(lead,0)==0) { prompt.erase(0,std::strlen(lead)); key="E"; break; }
+            if (key.empty() && !warning && !infectionBraced()) hud.centered(fontSmall,x,y+130*u,.33f*u,pale,prompt);
+            else m.prompt={key,prompt,warning?red:pale};
         }
     }
     if(local&&!infected&&local->alive&&!pvpm.over){
@@ -523,9 +528,11 @@ void Game::infectionHud() {
         if(infected){label=std::string(form.name)+" / "+label;if(local->infection.kind==INFECTION_SPITTER)label+=" / G POISON "+std::to_string(std::max(0,int(std::ceil(local->infection.nextSpit-pvpm.t))))+"s";}
         hud.centered(fontSmall,x,height*.88f,.29f*u,pale,label);
     }
-    if (round.event) {
-        hud.centered(fontSmall, x, y+84*u, .32f*u, red, std::string(infectionEventName(round.event))+" / "+std::to_string(std::max(0,(int)std::ceil(round.eventUntil-pvpm.t)))+"s");
-    }
+    if (round.event)
+        status = std::string(infectionEventName(round.event))+" / "+std::to_string(std::max(0,(int)std::ceil(round.eventUntil-pvpm.t)))+"s";
+    m.objective.detail = status;
+    m.objective.color = infected ? red : pale;
+    drawModeHud(m, sceneFrame.vp);
     if (round.phase==INFECTION_ACTIVE) {
         int count;
         const auto* routes=infectionRoutes(mapIndex,count);

@@ -2,6 +2,7 @@
 // Shared, weapon-space contact definitions. Gameplay owns the reload clock and
 // ammunition; this layer evaluates only the physical presentation of that state.
 #include "viewhand.h"
+#include "handling_graph.h"
 #include "weapon_roster.h"
 
 struct HandlingSocket { Vec3 a, n0; float yaw=0, tilt=0, scale=1; int preset=HP_WRAP; float radius=.026f; };
@@ -84,6 +85,7 @@ struct WeaponHandlingRuntime {
     bool holsterMag=false;
     ViewArmRig arms[2];
     bool armsInit=false;
+    hg::Graph graph;
 };
 
 struct HandlingPoseSample {

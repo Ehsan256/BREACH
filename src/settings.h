@@ -13,6 +13,9 @@ enum Action {
     ACT_PING,                        // tap contextual marker; hold for an ammunition request
     ACT_COOP_COMMAND,                // hold for companion orders; separate from contextual ping
     ACT_SLIDE,                       // crouch slide from a grounded sprint (C)
+    ACT_FIELD_UPGRADE,               // deploy the field upgrade (M)
+    ACT_STREAK,                      // call in the next ready scorestreak (Z)
+    ACT_CHANGE_CLASS,                // open Change Class during a match (,)
     ACT_COUNT
 };
 
@@ -25,14 +28,25 @@ struct Settings {
     bool adsToggle = false;         // C12: aim down sights on press / press again instead of holding
     bool crouchToggle = false;      // C12: crouch latches
     bool sprintToggle = false;      // C12: sprint latches until you stop moving forward
+    bool autoTacSprint = false;     // every sprint starts as a tactical sprint while there is charge
     float fxScale = 1.0f;           // C13: camera effects (head-bob, damage shake, FOV kick) 0 = none .. 1 = full
     float hudScale = 1.0f;          // I6: HUD size (0.7..1.3), anchored to the screen edges
     float hudOpacity = 1.0f;        // I6: HUD opacity (0.3..1)
+    int colorblind = 0;             // uitheme::Colorblind: team / enemy palette (ui/ui_theme.h)
+    bool reduceMotion = false;      // accessibility: no page slides / animated focus (ui/ui_core.h)
     float renderScale = 1.0f;       // G14: base internal resolution factor (0.5..1); the dynamic-resolution governor only lowers it from here
     int key[ACT_COUNT] = {'W', 'S', 'A', 'D', ' ', 0x11 /*VK_CONTROL*/, 0x10 /*VK_SHIFT*/, 'R', 'G', 'V', 0x01 /*VK_LBUTTON*/, 0x02 /*VK_RBUTTON*/,
-                        'X', 'I', 'B', 'N', 'H', 'Y', 'J', 'T', 'K', 'L', 0xDC /*VK_OEM_5 backslash*/,0x04 /*VK_MBUTTON*/,'P','C'};
+                        'X', 'I', 'B', 'N', 'H', 'Y', 'J', 'T', 'K', 'L', 0xDC /*VK_OEM_5 backslash*/,0x04 /*VK_MBUTTON*/,'P','C','M','Z',0xBC /*VK_OEM_COMMA*/};
     // audio (0..1)
     float master = 1.0f, sfx = 1.0f, music = 1.0f, voice = 1.0f;
+    // HUD elements (SETTINGS > HUD). Read them through the hud*() accessors below.
+    bool hudMinimap = true, hudCompass = true, hudKillFeed = true, hudNameplates = true, hudHitmarkers = true, hudStreakList = true;
+    int minimapShape = 0;           // 0 SQUARE, 1 ROUND
+    bool minimapRotate = true;      // true = player-up, false = north-up
+    float hudTextSize = 1.0f;       // HUD text multiplier (0.8..1.4), on top of hudScale
+    // Quick Play ticks: bit per PvpMode, bit per map id (no map bit = any map)
+    unsigned quickModes = 0x3;
+    unsigned long long quickMaps = 0;
     // video
     float fov = 80.0f;              // hip field of view in degrees (60..110)
     float vmFov = 62.0f;            // viewmodel (gun + hands) vertical field of view in degrees (50..90), independent of the world FOV
@@ -51,6 +65,7 @@ struct Settings {
     bool autoUpgrade = false;       // wave modes: level the held weapon automatically whenever the points allow (upgrade.cpp)
     bool autoReload = true;         // start a reload automatically when the magazine runs dry
     int primary = -1;               // Legacy start weapon; used when no Armory loadout is active. -1 = default.
+    bool practiceAllWeapons = true; // Practice: keep the whole arsenal instead of only the selected loadout.
     // character
     int infectedClass = 0;          // Preferred form, applied on the next infected spawn.
     int skin = 0;                   // Ghost, Captain Price, Soap, Farah
@@ -104,6 +119,22 @@ const char* presetName(int p);                    // "CUSTOM" for -1
 void settingsApplyPreset(int p);
 int  settingsPresetIndex();                       // matching preset or -1
 
+// HUD settings accessors: the HUD drawing code asks these instead of reading the fields.
+inline bool  hudMinimapOn()       { return g_set.hudMinimap; }
+inline bool  hudCompassOn()       { return g_set.hudCompass; }
+inline bool  hudKillFeedOn()      { return g_set.hudKillFeed; }
+inline bool  hudNameplatesOn()    { return g_set.hudNameplates; }
+inline bool  hudDamageNumbersOn() { return g_set.showDamageNumbers; }
+inline bool  hudHitmarkersOn()    { return g_set.hudHitmarkers; }
+inline bool  hudStreakListOn()    { return g_set.hudStreakList; }
+inline bool  hudMinimapRound()    { return g_set.minimapShape == 1; }
+inline bool  hudMinimapRotates()  { return g_set.minimapRotate; }
+inline float hudTextSize()        { return g_set.hudTextSize; }
+enum HudPreset { HUDPRESET_DEFAULT = 0, HUDPRESET_MINIMAL, HUDPRESET_HARDCORE, HUDPRESET_COUNT };
+const char* hudPresetName(int p);                 // "CUSTOM" for -1
+void settingsApplyHudPreset(int p);               // sets the element toggles only
+int  settingsHudPresetIndex();                    // matching preset or -1
+
 // C12: toggle-vs-hold. latch flips on every fresh press when toggle mode is on; in hold mode it just follows the key.
 inline bool inputToggled(bool toggleMode, bool& latch, bool down, bool freshPress) {
     if (!toggleMode) { latch = down; return down; }
@@ -128,23 +159,16 @@ struct MenuUi {
     int operatorChoice = 0;
     int page = 0;                   // main-menu page: 0 MAIN, 1 PLAY, 2 MULTIPLAYER, 3 SETTINGS, 4 ARMORY, 7 PROFILE
     int pausePage = 0;              // pause menu: 0 MAIN, 1 SETTINGS, 2 ARMORY
-    int row = 0;                    // selected row (-1 = tab bar on the settings page)
+    int row = 0;                    // pause menu: selected row (front-end focus lives in each screen)
     int tab = 0;                    // Controls, Audio, Video, Gameplay, Viewmodel, HUD
-    int rowMem[10] = {};            // remembered row per page when going back
     int scroll = 0, wheel = 0;
-    int modeReturn = 1, modeBack = 0, mapReturn = 1, setupReturn = 0;
+    int modeReturn = 1, mapReturn = 1;   // setup page the mode / map picker returns to
     bool capturing = false;         // waiting for a key to bind
     int capRow = -1;
-    int drag = -1;                  // slider row being dragged
     float mx = 0, my = 0, pmx = -1, pmy = -1;
     float selY = -1;                // animated highlight position
-    float flash = 0;                // click flash timer
-    float flashY = 0;
     float repT = 0;                 // left/right hold-repeat timer
     float pageT = 0;                // time since the page changed (fade-in)
-    int lastPage = -1, lastTab = -1;
-    float noticeT = 0;
-    std::string notice;
     int pendingVk = 0;              // C9: key waiting for a second press to confirm a swap (0 = none)
     int confirm = 0;                // I10: pending confirm dialog: 0 none, otherwise the RowId it will run (restart / return to menu / quit)
     float fpsAcc = 0; int fpsN = 0; float fpsShown = 0;

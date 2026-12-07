@@ -34,7 +34,7 @@ int runPvpHealthTests(Game&) {
         for(auto& p:g.pvpm.pl){p.life=1;p.health=100;p.armor=0;p.alive=true;p.pos={float(p.id*4),0,0};}
         g.state=ST_PLAY;g.gameMode=MODE_PRACTICE;g.player.health=100;g.player.armor=0;g.player.pos={};g.player.vel={};
         g.spawnShield=0;g.player.deathTimer=0;g.pvpAppliedLife=1;g.pvpApplyingVitals=false;g.pvpKillSeq=0;g.pvpDamageRequest=0;
-        g.pvpGrant=false;g.perk=PERK_NONE;g.gameTime=10;g.hudFxReset();
+        g.pvpGrant=false;g.liveLoadout.perks={};g.gameTime=10;g.hudFxReset();
     };
     const Vec3 source(4,0,0);
     reset();g.pvpm.find(1)->protectUntil=3;
@@ -63,17 +63,17 @@ int runPvpHealthTests(Game&) {
     check("delay boundary heals only the eligible half-frame",std::fabs(g.player.health-50.8f)<.002f);
     g.pvpm.find(1)->lastDamage=5;g.pvpTickVitals(.1f);
     check("ordinary PvP regeneration is sixteen health per second",std::fabs(g.player.health-52.4f)<.002f);
-    g.perk=PERK_REGEN;g.pvpTickVitals(.1f);
+    g.liveLoadout.perks={{0,PERK_REGEN,0}};g.pvpTickVitals(.1f);
     check("host regeneration perk applies its advertised double rate",std::fabs(g.player.health-55.6f)<.002f);
     g.pvpm.find(1)->health=g.player.health=99.5f;g.pvpTickVitals(.1f);
     check("regeneration clamps to the normal health cap",g.player.health==100);
     reset();g.player.health=g.pvpm.find(1)->health=50;g.net.m_role=NET_CLIENT;g.pvpTickVitals(.1f);
     check("client vital tick never heals locally",g.player.health==50&&g.pvpm.find(1)->health==50);
     reset();g.net.m_role=NET_HOST;
-    g.net.evModeIn.push_back({2,"MI R 77 1 3"});g.pvpWorldRequests();
+    g.net.evModeIn.push_back({2,"MI R 77 1 8 0 0 0"});g.pvpWorldRequests();
     g.pvpm.find(2)->health=50;g.pvpm.find(2)->lastDamage=5;g.pvpTickVitals(.1f);
     check("remote declared regeneration perk uses the same host-owned rate",g.pvpm.find(2)->regenPerk==PERK_REGEN&&std::fabs(g.pvpm.find(2)->health-53.2f)<.002f);
-    g.net.evModeIn.push_back({2,"MI R 77 1 0"});g.pvpWorldRequests();
+    g.net.evModeIn.push_back({2,"MI R 77 1 0 0 0 0"});g.pvpWorldRequests();
     check("same-life perk declaration cannot switch after acceptance",g.pvpm.find(2)->regenPerk==PERK_REGEN);
     g.pvpm.find(2)->health=100;g.net.evModeIn.push_back({2,"MI H 77 1 1 20"});g.net.evModeIn.push_back({2,"MI H 77 1 1 20"});g.pvpWorldRequests();
     check("duplicate environmental request applies exactly once",g.pvpm.find(2)->health==80&&g.pvpm.find(2)->lastWorldRequest==1);

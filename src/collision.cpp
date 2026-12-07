@@ -552,7 +552,7 @@ static bool rampSurface(const Ramp& r, float x, float z, float radius, float& hH
     return true;
 }
 
-void Game::moveCircle(Vec3& pos, float radius, const Vec3& deltaIn, float height, float stepH) const {
+void Game::moveCircle(Vec3& pos, float radius, const Vec3& deltaIn, float height, float stepH, int ignoreCollider) const {
     const Vec3 delta=coopBuildDelta(pos,deltaIn,radius,height,stepH);
     if(dust2Active()){dust2Move(pos,delta,height,stepH);return;}
     // Bound each sweep so a slow frame cannot jump through a thin fence.
@@ -561,7 +561,7 @@ void Game::moveCircle(Vec3& pos, float radius, const Vec3& deltaIn, float height
     if(travel>maxStep) {
         int steps=std::min(256,(int)std::ceil(travel/maxStep));
         Vec3 part=delta/(float)steps;
-        for(int i=0;i<steps;i++)moveCircle(pos,radius,part,height,stepH);
+        for(int i=0;i<steps;i++)moveCircle(pos,radius,part,height,stepH,ignoreCollider);
         return;
     }
     int ids[GATHER_CAP];
@@ -579,6 +579,7 @@ void Game::moveCircle(Vec3& pos, float radius, const Vec3& deltaIn, float height
         if(terrainWalkBlocked(mapIndex,pos.x,pos.z,pos.y,radius,stepH)){coord=oldCoord;continue;}
         for (int k = 0; k < n; k++) {
             int id = ids[k];
+            if(id==ignoreCollider)continue;
             float mnx, mxx, mnz, mxz, top, bottom, sh = stepH;
             if (id < nb) {
                 const AABB& b = colliders[id];
@@ -616,7 +617,7 @@ void Game::moveCircle(Vec3& pos, float radius, const Vec3& deltaIn, float height
             }
         }
         // do not step into a spot with a ceiling too low for the hull
-        if (coord != oldCoord && !hasHeadroom(pos.x, pos.z, radius, pos.y, height, stepH)) coord = oldCoord;
+        if (coord != oldCoord && !hasHeadroom(pos.x, pos.z, radius, pos.y, height, stepH,ignoreCollider)) coord = oldCoord;
     }
 }
 
@@ -625,7 +626,7 @@ void Game::clampToWorld(Vec3& p) const {
     p.z = clampf(p.z, bounds.minZ + 1.1f, bounds.maxZ - 1.1f);
 }
 
-float Game::groundHeightAt(float x, float z, float radius, float currentY, float stepH) const {
+float Game::groundHeightAt(float x, float z, float radius, float currentY, float stepH, int ignoreCollider) const {
     if(dust2Active())return dust2Ground(x,z,currentY,stepH);
     float limit = currentY + stepH;
     float best = trav.waters.empty() ? 0.0f : trav.sunkenFloorAt(x, z);   // ground plane (sunk to the sea bed under deep water volumes)
@@ -637,6 +638,7 @@ float Game::groundHeightAt(float x, float z, float radius, float currentY, float
     float r2 = radius * radius;
     for (int k = 0; k < n; k++) {
         int id = ids[k];
+        if(id==ignoreCollider)continue;
         if (id < nb) {
             const AABB& b = colliders[id];
             if (b.flags & CF_NO_PLAYER) continue;
@@ -659,7 +661,7 @@ float Game::groundHeightAt(float x, float z, float radius, float currentY, float
     return best;
 }
 
-float Game::ceilingHeightAt(float x, float z, float radius, float y) const {
+float Game::ceilingHeightAt(float x, float z, float radius, float y, int ignoreCollider) const {
     if(dust2Active())return dust2Ceiling(x,z,y);
     float best = 1.0e9f;
     int ids[GATHER_CAP];
@@ -669,6 +671,7 @@ float Game::ceilingHeightAt(float x, float z, float radius, float y) const {
     for (int k = 0; k < n; k++) {
         int id = ids[k];
         if (id >= nb) continue;   // ramps have no underside
+        if(id==ignoreCollider)continue;
         const AABB& b = colliders[id];
         if (b.flags & CF_NO_PLAYER) continue;
         if (b.mn.y < y + 0.02f || b.mn.y >= best) continue;
@@ -679,10 +682,10 @@ float Game::ceilingHeightAt(float x, float z, float radius, float y) const {
     return best;
 }
 
-bool Game::hasHeadroom(float x, float z, float radius, float feetY, float height, float stepH) const {
-    float g = groundHeightAt(x, z, radius, feetY, stepH);
+bool Game::hasHeadroom(float x, float z, float radius, float feetY, float height, float stepH, int ignoreCollider) const {
+    float g = groundHeightAt(x, z, radius, feetY, stepH,ignoreCollider);
     if (g <= feetY + 0.001f) return true;
-    float c = ceilingHeightAt(x, z, radius, g);
+    float c = ceilingHeightAt(x, z, radius, g,ignoreCollider);
     return c - g >= height - 0.02f;
 }
 
@@ -792,7 +795,7 @@ int Game::stepSoundAt(const Vec3& feet) const {
 
 // True if a walker (circle radius, feet at y, hull `height`) at (x,z) would be pushed out by the world -
 // the same overlap test moveCircle applies. Used by the navigation graph to validate stair / ramp edges.
-bool Game::circleBlocked(float x, float z, float y, float radius, float height, float stepH) const {
+bool Game::circleBlocked(float x, float z, float y, float radius, float height, float stepH, int ignoreCollider) const {
     if(coopBuildBlocked({x,y,z},radius,height,stepH))return true;
     if(dust2Active())return dust2Blocked(x,z,y,height,stepH);
     if(christmasSnowMap(mapIndex)&&christmasMountainBlocked(x,z,y,radius,stepH))return true;
@@ -802,6 +805,7 @@ bool Game::circleBlocked(float x, float z, float y, float radius, float height, 
     const int nb = colGrid.nBoxes;
     for (int k = 0; k < n; k++) {
         int id = ids[k];
+        if(id==ignoreCollider)continue;
         float mnx, mxx, mnz, mxz, top, bottom, sh = stepH;
         if (id < nb) {
             const AABB& b = colliders[id];
@@ -830,20 +834,22 @@ bool Game::circleBlocked(float x, float z, float y, float radius, float height, 
 // that is too narrow to stand on is vaulted to the far side instead.
 bool Game::findMantle(const Vec3& pos, float yaw, Vec3& to, float& top) const {
     const float PR = 0.36f, HULL = 1.8f;
+    const WaterPlane* water=trav.waterAt(pos);
+    // A swimmer keeps the old reach; so do Riot / Knockout / infected / legacy movement.
+    const float maxH = modernMotion() && !water ? MANTLE_HIGH_H : MANTLE_MAX_H;
     Vec3 fwd(-std::sin(yaw), 0.0f, -std::cos(yaw));
     // the ledge directly in front of the body
     float ax = pos.x + fwd.x * (PR + 0.12f), az = pos.z + fwd.z * (PR + 0.12f);
-    float ledge = groundHeightAt(ax, az, 0.1f, pos.y, MANTLE_MAX_H);
+    float ledge = groundHeightAt(ax, az, 0.1f, pos.y, maxH);
     float rise = ledge - pos.y;
-    if (rise <= STEP_HEIGHT + 0.02f || rise > MANTLE_MAX_H + 0.001f) return false;
+    if (rise <= STEP_HEIGHT + 0.02f || rise > maxH + 0.001f) return false;
     // a jump never lifts the reach: the ledge may be at most MANTLE_MAX_H above the surface the player is standing on / jumped from
     float base = groundHeightAt(pos.x, pos.z, PR, pos.y, 0.02f);
     // A swimmer is supported by buoyancy, not the bottom of the pool. Retain
     // the normal reach and all ceiling/landing checks when climbing its rim.
-    const WaterPlane* water=trav.waterAt(pos);
     if(water&&water->surfaceY-water->floorY>=Traversal::SWIM_DEPTH+.3f&&
        water->surfaceY-pos.y<=1.55f)base=std::max(base,pos.y);
-    if (ledge - base > MANTLE_MAX_H + 0.001f) return false;
+    if (ledge - base > maxH + 0.001f) return false;
     // something that tall must really be in the way, and the ledge must be hand-reachable: nothing above it at hull height right at the lip
     float c = ceilingHeightAt(ax, az, 0.1f, ledge);
     if (c - ledge < HULL - 0.02f) return false;
@@ -860,16 +866,17 @@ bool Game::findMantle(const Vec3& pos, float yaw, Vec3& to, float& top) const {
     // landing on top: a full body circle must fit on the same ledge height
     for (float d = PR + 0.30f; d <= PR + 0.62f; d += 0.16f) {
         float lx = pos.x + fwd.x * d, lz = pos.z + fwd.z * d;
-        float g = groundHeightAt(lx, lz, PR, pos.y, MANTLE_MAX_H);
+        float g = groundHeightAt(lx, lz, PR, pos.y, maxH);
         if (std::fabs(g - ledge) > 0.05f) continue;
-        if (std::fabs(groundHeightAt(lx, lz, 0.05f, pos.y, MANTLE_MAX_H) - ledge) > 0.05f) continue;   // the body centre must really be over the ledge (thin cover is vaulted instead)
-        if (std::fabs(groundHeightAt(lx + fwd.x * 0.3f, lz + fwd.z * 0.3f, 0.05f, pos.y, MANTLE_MAX_H) - ledge) > 0.05f) continue;   // and keep going 0.3 m further: a ledge too narrow to stand on is vaulted
+        if (std::fabs(groundHeightAt(lx, lz, 0.05f, pos.y, maxH) - ledge) > 0.05f) continue;   // the body centre must really be over the ledge (thin cover is vaulted instead)
+        if (std::fabs(groundHeightAt(lx + fwd.x * 0.3f, lz + fwd.z * 0.3f, 0.05f, pos.y, maxH) - ledge) > 0.05f) continue;   // and keep going 0.3 m further: a ledge too narrow to stand on is vaulted
         if (!hasHeadroom(lx, lz, PR, g, HULL, 0.05f)) continue;
         if (circleBlocked(lx, lz, g, PR, HULL, STEP_HEIGHT)) continue;
         to = Vec3(lx, g, lz); top = ledge;
         return true;
     }
-    // vault: land on the walkable ground behind it (about 1.3 m past the lip)
+    // vault: land on the walkable ground behind it (about 1.3 m past the lip). Low cover only: a tall thin wall stays a wall.
+    if (ledge - pos.y > MANTLE_MAX_H + 0.001f) return false;
     for (float d = PR + 0.9f; d <= PR + 1.5f; d += 0.2f) {
         float lx = pos.x + fwd.x * d, lz = pos.z + fwd.z * d;
         float g = groundHeightAt(lx, lz, PR, pos.y, STEP_HEIGHT);

@@ -87,8 +87,10 @@ void Game::resetGame() {
     curWeapon = W_M4;
     grenades = 3;
     flashGren = smokeGren = GRENADE_START_COUNT; grenadeType = 0; cooking = false; cookT = 0;
+    equipAction = ACT_GRENADE; streakLockT = 0; streakHandType = -1; fieldTimers.clear(); trackerPrints.clear();
     knifeRefill(); knifeList.clear();                    // new run: full blade inventory, nothing lying in the world
     gadgetKit[0] = 0; gadgetKit[1] = 1; gadgetKit[2] = 2; gadgetPickOpen = false;
+    carry = loadout::Carry(); liveLoadout = armory::Loadout();
     smokes.clear(); flashBlind = flashBlindTotal = 0; bloom = 0; actQueue = ActionQueue(); lungeT = lungeLeft = 0;
     adsT = 0;
     aiming = false;
@@ -212,8 +214,10 @@ void Game::deploy() {
     }
     pvpStop();                 // Retire the previous match before resetting and applying this deployment's loadout.
     applyDifficulty();
-    showLoading(mapDisplayName((int)mapIndex));   // menu.cpp: draw one frame (tip card) before the heavy level build
+    const int loadingPvp = gameMode == MODE_DEATHMATCH && pvpRulesForMap(mapIndex) ? pvpSel : -1;
+    showLoading(mapDisplayName((int)mapIndex), .1f, loadingPvp);   // menu.cpp: loading card; progress marks real stages
     buildLevel();
+    showLoading(mapDisplayName((int)mapIndex), .7f, loadingPvp);
     resetGame();
     spawnShield = 5.0f;                                // 5 s spawn immunity at the start of every run
     flashOn = getenv("MW4_FLASH") != nullptr;          // flashlight starts off (MW4_FLASH=1: on, for screenshots)
@@ -230,12 +234,13 @@ void Game::deploy() {
         player.pos = playerSpawn;
     }
     if (operatorCanUseWeapon(startWeapon, g_set.skin)||(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_JUGGERNAUT&&startWeapon>=0&&startWeapon<WEAPON_COUNT)) curWeapon = startWeapon;
+    std::fill(std::begin(prt.xpEvent), std::end(prt.xpEvent), 0); prt.xpBonus = 0;   // post-match XP breakdown
     progSpawnApply();        // active Armory loadout: primary / secondary, attachments, grenade (prog_game.cpp)
     state = ST_PLAY;
     const bool offlinePvp = !net.active() && gameMode == MODE_DEATHMATCH && pvpRulesForMap(mapIndex);
     const bool lanPvpHost = net.active() && !net.coop() && net.isHost();
     if (gameMode != MODE_EXTRACTION && (offlinePvp || lanPvpHost) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
-    if(pvpOn()&&!christmasOn()&&(!net.active()||net.isHost())&&!demo)startPvpBots();
+    if(pvpOn()&&!christmasOn()&&(!net.active()||net.isHost())&&!demo){showLoading(mapDisplayName((int)mapIndex), .9f, loadingPvp);startPvpBots();}
     if (gameMode == MODE_EXTRACTION) { extractionStart(); }
     else if (gameMode == MODE_PRACTICE || !hostilesEnabled) {
         wave = 0;
@@ -360,6 +365,7 @@ void Game::update(float dt) {
     if(demo)evoReplayNativeProbe(*this,dt);
     gunshipUpdate(dt);
     antiAirUpdate(dt);
+    fieldUpgradeTick(dt);
 
     if (audio.ready()) {   // music director (audio.h setMusicMode / setMusicIntensity) + wave stingers
         static int s_mode = -99, s_wave = 0; static bool s_clear = false; static float s_int = -1.0f;
@@ -418,6 +424,7 @@ void Game::update(float dt) {
         return;
     }
     if(pvpOn()&&pvpm.over) {
+        classEditorDrop();
         if(net.active()){netPushLocal();net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;}netHandleEvents();}
         pvpUpdate(dt);pvpPostInput();updateFX(dt);hudFxUpdate(dt);
         return;
@@ -447,6 +454,8 @@ void Game::update(float dt) {
             player.pitch = lerpf(player.pitch, -0.55f, std::min(1.0f, dt * 2.0f));
         }
         player.landDip = lerpf(player.landDip, 0.0f, dt * 2.0f);
+        updateLocoState(dt);
+        classRowInput();   // class cards on the death / deploy card (class_flow.cpp)
         if(!deathLoadoutOpen&&!deadPause) { if(huntOn())huntSpectate(dt);else if(gameMode==MODE_EXTRACTION)extractionLifeCamera(dt);else if(!infectionOn())progDeadUpdate(dt); }      // killcam / spectate / free cam camera (prog_game.cpp)
         updateFX(dt);
         if (net.active()) {   // keep syncing while dead: otherwise a dead host freezes every client's world
@@ -462,21 +471,13 @@ void Game::update(float dt) {
         if(gameMode==MODE_EXTRACTION) extractionUpdate(dt);
         updateEnemies(dt);
         updateTimers(dt);
-        if(state!=ST_DEAD) { deathLoadoutOpen=false;armoryFocusLost();return; }
+        if(state!=ST_DEAD) { classEditorDrop();return; }
         if(deadPause) { updatePause(dt); return; }
-        bool loadoutClick=false;
-        POINT cursor;
-        if(!deathLoadoutOpen&&pressed[VK_LBUTTON]&&hwnd&&GetCursorPos(&cursor)&&ScreenToClient(hwnd,&cursor)) {
-            const float ui=hudLayout(float(width),float(height)).ui;
-            loadoutClick=cursor.x>=width*.12f&&cursor.x<width*.88f&&cursor.y>=height-62*ui&&cursor.y<height-26*ui;
-        }
-        if(!deathLoadoutOpen&&(pressed['L']||loadoutClick)&&deathLoadoutAllowed()&&!(pvpOn()&&pvpm.over)) {
-            if(gadgetPickOpen)gadgetPickClose(true);
+        if(!deathLoadoutOpen&&pressed['L']&&loadoutPolicyNow().anyEditable()&&!(pvpOn()&&pvpm.over)) {
             armoryOpen();return;
         }
         if(deathLoadoutOpen) { arsenalFrame(dt); return; }
-        const bool pickerHasInput = gadgetPickUpdate();   // Y on the death screen opens the gadget picker; it holds the respawn click
-        if (!pickerHasInput && !gadgetPickOpen && !huntOn() && gameMode!=MODE_EXTRACTION && pressed[VK_SPACE] && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
+        if (!huntOn() && gameMode!=MODE_EXTRACTION && pressed[VK_SPACE] && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
             if (net.active()) respawnPlayer();
             else if (!pvpOn()) { gunScoreCarry += score; keepGunTier = true; deploy(); }
         }
@@ -484,8 +485,7 @@ void Game::update(float dt) {
     }
 
     // playing
-    if(deathLoadoutOpen) { deathLoadoutOpen=false;armoryFocusLost();armoryUi.initialized=false; }
-    if (gadgetPickOpen) gadgetPickClose(true);   // timed respawn (PvP) fired while the picker was open: apply a complete pick
+    classEditorDrop();
     if (demo && !demoStatic) {
         keys[g_set.key[ACT_FORWARD]] = true;
         if (vm.dbgFlags & 2) keys[g_set.key[ACT_SPRINT]] = true;
@@ -551,6 +551,11 @@ void Game::update(float dt) {
 }
 
 void Game::updatePlayer(float dt) {
+    updatePlayerMotion(dt);
+    updateLocoState(dt);
+}
+
+void Game::updatePlayerMotion(float dt) {
     rpgUpdateLocal(dt, player.onGround);      // RPG launch tumble / recovery bookkeeping (rpg_game.cpp)
     if(gunshipOperator(gunshipLocalId())) {
         const auto* f=gunshipLocalFlight();player.pos=f->body;player.vel={};player.yaw=f->bodyYaw;player.pitch=-.55f;
@@ -619,15 +624,60 @@ void Game::updatePlayer(float dt) {
     if(gameMode==MODE_EXTRACTION)player.rootT=std::max(0.f,exLife.slots[extractionLocalId()].recovery);
     if(player.rootT>0){ix=iz=0;player.vel.x=player.vel.z=0;}
     const bool harpy=infectionFlying(pvpLocalId());
-    const bool sprintIn=harpy||inputToggled(g_set.sprintToggle,sprintLatch,actDown(ACT_SPRINT),actPressed(ACT_SPRINT));
-    const bool jump=actDown(ACT_JUMP);
+    // Modern controller (M2-M4). Riot / Knockout, infected bodies and MW4_LEGACY_MOTION keep the previous rules.
+    const bool modern=modernMotion();
+    const bool creature=infectionOn()&&infectionInfected(pvpLocalId());
+    const LocoTuning& tune=locoTuning();
+    const LocoProfile& gait=locoProfile(curWeapon);
+    LocoControl& motion=player.motion;
+    const bool jumpHeld=actDown(ACT_JUMP);
+    const bool jumpEdge=actPressed(ACT_JUMP)||(jumpHeld&&!motion.jumpWas);
+    motion.jumpWas=jumpHeld;
+    motion.jumpBuffer=jumpEdge?tune.jumpBuffer+dt:std::max(0.f,motion.jumpBuffer-dt);
+    const bool jump=modern?motion.jumpBuffer>0:jumpHeld;      // modern: one press, one jump
+    const bool sprintDown=actDown(ACT_SPRINT);
+    const bool sprintEdge=actPressed(ACT_SPRINT)||(sprintDown&&!motion.sprintWas);
+    motion.sprintWas=sprintDown;
+    motion.sprintPressAge+=dt;
+    bool sprintPress=actPressed(ACT_SPRINT);
+    bool tacAsk=false;
+    if(modern&&sprintEdge) {
+        if(g_set.adsToggle)adsLatch=false;                      // sprinting drops a latched sight
+        tacAsk=g_set.autoTacSprint||motion.sprintPressAge<=tune.tacDoubleTap;
+        motion.sprintPressAge=0;
+        // Toggle sprint: a second press while running upgrades to tactical instead of stopping.
+        if(g_set.sprintToggle&&sprintLatch&&player.sprinting&&!motion.tacActive&&motion.tacCharge>=tune.tacMinStart&&gait.tacTime>0) {
+            tacAsk=true;sprintPress=false;
+        }
+    }
+    const bool sprintIn=harpy||inputToggled(g_set.sprintToggle,sprintLatch,sprintDown,sprintPress);
+    if(tacAsk)motion.tacWanted=true;
+    if(!sprintIn&&!g_set.sprintToggle&&motion.sprintPressAge>tune.tacDoubleTap)motion.tacWanted=false;
+    if(g_set.sprintToggle&&!sprintIn)motion.tacWanted=false;
+    // Fire / ADS intent ends the sprint; the weapon still needs its sprint-out time (updateWeapons).
+    bool combat=false;
+    if(modern&&!disguised&&state==ST_PLAY&&!wpnMenuOpen&&!upg.open&&!waveSupport.open) {
+        const bool adsWanted=g_set.adsToggle?adsLatch!=mousePressed[1]:mouseDown[1];
+        combat=adsWanted||mouseDown[0]||mousePressed[0]||fireBufT>0;
+    }
+    motion.sprintBlockT=combat?tune.sprintResume:std::max(0.f,motion.sprintBlockT-dt);
+    if(combat){motion.tacWanted=false;if(g_set.sprintToggle)sprintLatch=false;}
+    // Speed multipliers shared by every gait (weapon, mode, water).
+    const float weaponMove = weaponMovementMul(weapons[curWeapon], curWeapon);
+    const float riotSpeed=rocketRiotMoveScale();
+    float moveScale = antiAirHandsBusy() ? .8f : weaponMove;
+    if(huntOn())moveScale*=huntMoveScale(pvpLocalId());
+    if(infectionOn())moveScale*=pvpm.infectionSpeed(pvpLocalId());
+    if(christmasOn())moveScale*=christmas.moveScale(pvpLocalId());
+    moveScale*=pvpm.evolutionRushScale(pvpLocalId())*riotSpeed*trav.speedMul;     // trav: shallow water slowdown (1.0 elsewhere)
+    const float sprintTop=gait.sprint*modesSprintMul()*moveScale;
     player.slideCooldown=std::max(0.f,player.slideCooldown-dt);
     player.slideT=std::max(0.f,player.slideT-dt);
     player.slideBuffer=std::max(0.f,player.slideBuffer-dt);
     const float flatSpeed=length(Vec3(player.vel.x,0,player.vel.z));
     const bool slideAllowed=state==ST_PLAY&&player.health>0&&player.onGround&&!huntOn()&&!disguised&&
         !(huntPlayer&&huntPlayer->status==HUNT_DOWNED)&&!player.launch.active&&
-        player.rootT<=0&&player.mantleT<=0&&trav.onLadder<0&&!trav.waterAt(player.pos)&&!antiAirHandsBusy()&&!wpnMenuOpen&&!jump;
+        player.rootT<=0&&player.mantleT<=0&&trav.onLadder<0&&!trav.waterAt(player.pos)&&!antiAirHandsBusy()&&!wpnMenuOpen&&(modern||!jump);
     // host stamina rule (match settings): none = always empty, infinite = always full, else a tank of that percent
     const bool endlessStamina=christmasOn()||infectionEndlessStamina(); // overrides the host stamina rule
     if(endlessStamina)player.stamina=1;
@@ -636,25 +686,44 @@ void Game::updatePlayer(float dt) {
     const float staminaScale=matchApplied.staminaScale();
     const float slideCost=std::min(1.f,.12f*staminaScale);
     if(!slideAllowed||flatSpeed<2.6f)player.slideT=0;
-    const bool canBufferSlide=slideAllowed&&iz>.1f&&!aiming&&(endlessStamina||!matchApplied.staminaNone());
+    // Slide cancel: press again, hold-and-release, or jump (the slide-jump keeps the momentum).
+    bool slideCancelled=false;
+    if(modern&&player.slideT>0) {
+        motion.slideAge+=dt;
+        const bool held=actDown(ACT_SLIDE);
+        if(motion.slideKeyHeld&&held)motion.slideHold+=dt;
+        else if(motion.slideKeyHeld){motion.slideKeyHeld=false;slideCancelled=motion.slideHold>=tune.slideCancelHold;}
+        if(motion.slideAge>.1f&&(actPressed(ACT_SLIDE)||actPressed(ACT_CROUCH)))slideCancelled=true;
+        if(jumpEdge){slideCancelled=true;motion.slideJump=true;}
+        if(slideCancelled){player.slideT=0;crouchLatch=false;}
+    }
+    const bool canBufferSlide=slideAllowed&&iz>.1f&&(modern||!aiming)&&(endlessStamina||!matchApplied.staminaNone());
     if(!canBufferSlide)player.slideBuffer=0;
-    else if(actPressed(ACT_SLIDE)&&!player.crouched&&player.slideCooldown<=0)player.slideBuffer=.22f;
-    if(player.slideBuffer>0&&sprintIn&&flatSpeed>=4.5f&&player.stamina>=slideCost) {
-        player.slideT=.70f;
-        player.slideCooldown=1.15f;
+    else if(actPressed(ACT_SLIDE)&&!player.crouched&&player.slideCooldown<=0&&!slideCancelled)player.slideBuffer=.22f;
+    const float slideEntry=modern?sprintTop*tune.slideMinSpeed:4.5f;
+    if(player.slideBuffer>0&&sprintIn&&flatSpeed>=slideEntry&&player.stamina>=slideCost&&(!modern||motion.sprintBlockT<=0)) {
+        player.slideT=modern?tune.slideTime:.70f;
+        player.slideCooldown=modern?tune.slideCooldown:1.15f;
         player.slideBuffer=0;
         player.stamina=std::max(0.f,player.stamina-slideCost);
         player.staminaDelay=1.f;
+        if(modern) {
+            motion.slideAge=motion.slideHold=0;motion.slideKeyHeld=true;
+            // Entry boost, never stacking past sprint speed plus the boost.
+            const float boosted=std::max(flatSpeed,std::min(flatSpeed+tune.slideBoost,sprintTop+tune.slideBoost));
+            player.vel.x*=boosted/flatSpeed;player.vel.z*=boosted/flatSpeed;
+        }
     }
     player.slidePose+=(float(player.slideT>0)-player.slidePose)*(1-std::exp(-16.f*dt));
     // The default C binding also serves as a legacy crouch alias. Keep it
     // from dropping the player to crouch speed while a sprint slide builds.
     const int crouchKey=g_set.key[ACT_CROUCH];
     const bool slideOwnsAlias=g_set.key[ACT_SLIDE]==settingsAltKey(ACT_CROUCH)&&
-        ((canBufferSlide&&sprintIn)||player.slideT>0);
+        ((canBufferSlide&&sprintIn)||player.slideT>0||slideCancelled);
     const bool crouchDown=slideOwnsAlias?keys[crouchKey]:actDown(ACT_CROUCH);
     const bool crouchPressed=slideOwnsAlias?pressed[crouchKey]:actPressed(ACT_CROUCH);
-    bool wantCrouch=inputToggled(g_set.crouchToggle,crouchLatch,crouchDown,crouchPressed);
+    bool wantCrouch=inputToggled(g_set.crouchToggle,crouchLatch,crouchDown,crouchPressed&&!slideCancelled);
+    if(motion.slideJump){wantCrouch=false;crouchLatch=false;}
     if(player.slideT>0||infectionGrappleTucked(pvpLocalId()))wantCrouch=true;
     if (!wantCrouch && player.crouched) {
         // only stand up when there is headroom for the standing hull
@@ -668,7 +737,15 @@ void Game::updatePlayer(float dt) {
     player.eyeTarget = disguised ? huntPropHeight(huntPlayer->prop)+.12f : wantCrouch ? (player.slideT>0?.86f:1.12f) : 1.70f;
     if(infectionFlying(pvpLocalId()))player.eyeTarget=infectionHarpyEye(!player.onGround);
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(p&&p->status==HUNT_DOWNED)player.eyeTarget=.56f;}
-    {   // critically damped spring: eases in and out of the crouch instead of an exponential snap
+    // M5: standing, crouching and sliding take a fixed time. Other eye targets (downed, flying) keep the spring.
+    if(modern&&!disguised&&!(huntOn()&&hunt.find(pvpLocalId())&&hunt.find(pvpLocalId())->status==HUNT_DOWNED)) {
+        if(player.eyeTarget!=motion.eyeGoal){motion.eyeGoal=player.eyeTarget;motion.eyeFrom=player.eye;motion.eyeAge=0;}
+        motion.eyeAge+=dt;
+        const float u=clampf(motion.eyeAge/tune.crouchTime,0.f,1.f),before=player.eye;
+        player.eye=lerpf(motion.eyeFrom,player.eyeTarget,u*u*(3-2*u));
+        player.eyeV=u<1&&dt>0?(player.eye-before)/dt:0.f;
+    } else {   // critically damped spring: eases in and out of the crouch instead of an exponential snap
+        motion.eyeGoal=-1;
         if(refined)stepHandlingSpring(player.eye,player.eyeV,player.eyeTarget,15.f,dt,1.f);
         else {
         const float w = 15.0f;
@@ -687,9 +764,16 @@ void Game::updatePlayer(float dt) {
 
     if (g_set.sprintToggle && (iz <= 0.1f && player.onGround && length2(Vec3(player.vel.x, 0, player.vel.z)) < 0.25f && sprintAge > 0.25f)) sprintLatch = false;   // stopped: the latch ends (a press while standing waits for forward)
     sprintAge = sprintLatch ? (iz > 0.1f ? sprintAge + dt : sprintAge) : 0.0f;
-    bool wantSprint = sprintIn && !antiAirHandsBusy() && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f && player.rootT <= 0.0f;
+    bool wantSprint = sprintIn && !antiAirHandsBusy() && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f && player.rootT <= 0.0f &&
+        (!modern || motion.sprintBlockT <= 0.0f);
     if (g_set.sprintToggle && (aiming || (wantCrouch&&player.slideT<=0) || player.stamina <= 0.04f)) sprintLatch = false;
+    const bool wasSprinting = player.sprinting;
     player.sprinting = wantSprint && length2(wish) > 0.01f;
+    if (g_set.autoTacSprint && player.sprinting && !wasSprinting) motion.tacWanted = true;
+    // Tactical sprint: limited charge; a reload (or pressing reload) drops back to a normal sprint.
+    if (actPressed(ACT_RELOAD)) motion.tacWanted = false;
+    const bool tac = locoTacStep(motion, modern && player.sprinting && !weapons[curWeapon].reloading && !disguised && !trav.waterAt(player.pos),
+                                 gait.tacTime, dt, tune);
 
     if (player.sprinting) {
         player.stamina = std::max(0.0f, player.stamina - dt * 0.115f * staminaScale);
@@ -705,26 +789,29 @@ void Game::updatePlayer(float dt) {
     // ---- Source/CS-style movement (metres, seconds) ----
     bool walk = (keys[VK_MENU] || (actDown(ACT_SPRINT) && iz <= 0.1f)) && !wantCrouch && !player.sprinting;
     player.walking = walk;
-    float maxSpeed = 5.3f;
-    if (wantCrouch) maxSpeed = 2.6f;
-    else if (player.sprinting) maxSpeed = 7.9f * modesSprintMul();
-    else if (aiming) maxSpeed = 3.2f;
-    else if (walk) maxSpeed = 2.9f;
-
-    const float weaponMove = weaponMovementMul(weapons[curWeapon], curWeapon);
-    maxSpeed *= antiAirHandsBusy() ? .8f : weaponMove;
-    if(huntOn())maxSpeed*=huntMoveScale(pvpLocalId());
+    float maxSpeed;
+    if (modern) {
+        const float dir = locoDirScale(ix, iz, tune);
+        if (wantCrouch) maxSpeed = (aiming ? std::min(gait.crouch, gait.ads) : gait.crouch) * dir;
+        else if (player.sprinting) maxSpeed = (tac ? gait.tac : gait.sprint) * modesSprintMul();
+        else if (aiming) maxSpeed = gait.ads * dir;
+        else if (walk) maxSpeed = gait.walk * tune.slowWalk * dir;
+        else maxSpeed = gait.walk * dir;
+    } else {
+        maxSpeed = creature ? tune.infectedWalk : 5.3f;
+        if (wantCrouch) maxSpeed = creature ? tune.infectedCrouch : 2.6f;
+        else if (player.sprinting) maxSpeed = (creature ? tune.infectedSprint : 7.9f) * modesSprintMul();
+        else if (aiming) maxSpeed = creature ? tune.infectedAds : 3.2f;
+        else if (walk) maxSpeed = creature ? tune.infectedSlowWalk : 2.9f;
+    }
+    maxSpeed *= moveScale;
+    motion.landSlowT = std::max(0.f, motion.landSlowT - dt);
+    if (modern && motion.landSlowT > 0) maxSpeed *= 1 - motion.landPenalty * motion.landSlowT / tune.landTime;      // M5: landing slowdown
     if (infectionOn()) {
-        maxSpeed *= pvpm.infectionSpeed(pvpLocalId());
         if (infectionBraced()) maxSpeed=0;
         if (infectionInfected(pvpLocalId()) && meleeTimer > 0)
             maxSpeed *= infectionLunge ? (meleeStruck ? .50f : .57f) : (meleeStruck ? .84f : .68f);
     }
-    if(christmasOn())maxSpeed*=christmas.moveScale(pvpLocalId());
-    maxSpeed *= pvpm.evolutionRushScale(pvpLocalId());
-    const float riotSpeed=rocketRiotMoveScale();
-    maxSpeed *= riotSpeed;
-    maxSpeed *= trav.speedMul;     // traversal.h: shallow water slowdown (1.0 elsewhere)
     if (updateTraversal(dt, iz, wantCrouch, actPressed(ACT_JUMP))) {   // ladders, kill volumes, water
         if (player.launch.active) rpg::launchLand(player.launch, 0.0f, rpg::config());
         updateLocomotion(dt);
@@ -734,32 +821,55 @@ void Game::updatePlayer(float dt) {
 
     if(infectionGrappleMove(dt,wish)){updateLocomotion(dt);updateHealthRegen(dt);return;}
 
-    // ---- C2: mantle / vault over waist-high cover and car trunks (findMantle in collision.cpp). Jump into a ledge 0.5..1.25 m above the feet
+    // ---- C2 / M5: mantle (up to 2.0 m, high ledges in two stages) and sprint vault of low cover (findMantle in collision.cpp)
     player.mantleCd = std::max(0.0f, player.mantleCd - dt);
     if (!harpy && !disguised && player.mantleT <= 0.0f && player.mantleCd <= 0.0f && !player.launch.active && iz > 0.1f && !wantCrouch && player.rootT <= 0.0f && state == ST_PLAY &&
         ((player.onGround && actPressed(ACT_JUMP)) || (!player.onGround && actDown(ACT_JUMP) && player.vel.y > -4.0f))) {
         Vec3 mTo; float mTop = 0.0f;
-        if (findMantle(player.pos, player.yaw, mTo, mTop)) {
-            player.mantleT = player.mantleDur = mantleDuration(mTop - player.pos.y);     // 0.36 s for a low ledge .. 0.52 s for a 1.25 m one
+        int kind = -1;
+        // A sprinter reaches further for low cover and clears it without stopping.
+        if (modern && player.sprinting && player.onGround) {
+            for (int reach = 0; reach <= 7; reach++) {      // 0.1 m steps: the window beside a wall is narrow
+                const float ahead = reach * .10f;
+                const Vec3 probe = player.pos + fwd * ahead;
+                if (ahead > 0 && circleBlocked(probe.x, probe.z, probe.y, PR, 1.8f, STEP_HEIGHT)) break;
+                if (findMantle(probe, player.yaw, mTo, mTop) && mTo.y <= player.pos.y + STEP_HEIGHT && mTop - player.pos.y <= MANTLE_MAX_H) { kind = MK_VAULT; break; }
+            }
+        }
+        if (kind < 0 && findMantle(player.pos, player.yaw, mTo, mTop)) kind = mTop - player.pos.y > MANTLE_MAX_H ? MK_HIGH : MK_CLIMB;
+        if (kind >= 0) {
+            const Vec3 across(mTo.x - player.pos.x, 0, mTo.z - player.pos.z);
+            player.mantleDur = kind == MK_HIGH ? tune.mantleHighTime
+                             : kind == MK_VAULT ? clampf(length(across) / std::max(1.f, sprintTop), tune.vaultMinTime, tune.vaultMaxTime)
+                             : mantleDuration(mTop - player.pos.y);     // 0.36 s for a low ledge .. 0.52 s for a 1.25 m one
+            player.mantleT = player.mantleDur;
             player.mantleFrom = player.pos; player.mantleTo = mTo;
+            motion.mantleKind = kind; motion.mantleTop = mTop;
             player.vel = Vec3(0, 0, 0); player.onGround = false;
+            motion.jumpBuffer = 0; motion.slideJump = false;
             audio.play(SND_JUMP, 0.30f, rndRange(-0.05f, 0.05f), rndRange(0.9f, 0.97f));
         }
     }
     if (player.mantleT > 0.0f) {
         player.mantleT = std::max(0.0f, player.mantleT - dt);
         float t = 1.0f - player.mantleT / player.mantleDur;
-        auto sm = [](float x) { x = clampf(x, 0.0f, 1.0f); return x * x * x * (x * (x * 6.0f - 15.0f) + 10.0f); };   // smootherstep: no velocity jump at either end
-        float yv = sm(t / 0.62f), hv = sm((t - 0.30f) / 0.70f);      // climb first, then pull over
+        float yv, hv;
+        locoMantleCurve(motion.mantleKind, t, yv, hv);
         player.pos.x = lerpf(player.mantleFrom.x, player.mantleTo.x, hv);
         player.pos.z = lerpf(player.mantleFrom.z, player.mantleTo.z, hv);
-        player.pos.y = lerpf(player.mantleFrom.y, player.mantleTo.y, yv);
+        player.pos.y = motion.mantleKind == MK_VAULT
+            ? lerpf(player.mantleFrom.y, player.mantleTo.y, hv) + std::max(0.f, motion.mantleTop + .06f - player.mantleFrom.y) * yv
+            : lerpf(player.mantleFrom.y, player.mantleTo.y, yv);
         player.vel = Vec3(0, 0, 0);
         if (player.mantleT <= 0.0f) {
             player.pos = player.mantleTo;
             player.onGround = true;
             player.mantleCd = 0.35f;
-            player.landDipV += 2.5f;
+            if (motion.mantleKind == MK_VAULT) {          // keep running out of a vault
+                const Vec3 across(player.mantleTo.x - player.mantleFrom.x, 0, player.mantleTo.z - player.mantleFrom.z);
+                if (length2(across) > .01f) player.vel = normalize(across) * sprintTop;
+                player.landDipV += 1.2f;
+            } else player.landDipV += 2.5f;
             if (!mute) audio.play((SoundId)stepSoundAt(player.pos), 0.30f, 0.0f, rndRange(0.85f, 0.95f));
         }
         updateLocomotion(dt);
@@ -767,9 +877,11 @@ void Game::updatePlayer(float dt) {
         return;
     }
 
-    const float GRAVITY = 20.0f*evolutionChaosGravityScale()*rocketRiotGravityScale()*(harpy?INFECTION_HARPY_GRAVITY:1.f), JUMP_SPEED = harpy?INFECTION_HARPY_JUMP:rocketRiotJumpSpeed();
-    const float GROUND_ACCEL = refined?10.0f:6.0f, AIR_ACCEL = harpy?3.8f:12.0f, AIR_WISH_CAP = harpy?maxSpeed:0.76f;
-    const float FRICTION = refined?8.5f:6.0f, STOP_SPEED = 1.9f*riotSpeed, MAX_AIR_SPEED = (knockoutOn()?16.f:11.5f)*riotSpeed;
+    const float GRAVITY = 20.0f*evolutionChaosGravityScale()*rocketRiotGravityScale()*(harpy?INFECTION_HARPY_GRAVITY:1.f), JUMP_SPEED = harpy?INFECTION_HARPY_JUMP:modern?tune.jumpSpeed:rocketRiotJumpSpeed();
+    const float GROUND_ACCEL = modern?tune.accel:refined?10.0f:6.0f, AIR_ACCEL = harpy?3.8f:12.0f, AIR_WISH_CAP = harpy?maxSpeed:0.76f;
+    const auto* movementActor=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
+    const bool runner=movementActor&&movementActor->team==INFECTION_INFECTED&&movementActor->infection.kind==INFECTION_RUNNER;
+    const float FRICTION = modern?tune.friction:refined?8.5f:6.0f, STOP_SPEED = modern?tune.stopSpeed:1.9f*riotSpeed, MAX_AIR_SPEED = (runner?23.f:knockoutOn()?16.f:11.5f)*riotSpeed;
     // fall damage: fallDamage() in collision.h (C6)
 
     float wishLen = std::min(1.0f, length(wish));
@@ -787,12 +899,16 @@ void Game::updatePlayer(float dt) {
     // jump (before friction so chained hops keep their speed, like Source)
     if (jump && player.onGround && player.rootT <= 0.0f) {
         float hs = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
-        float cap = std::max(maxSpeed, 5.3f) * 1.12f;   // take-off speed cap (anti-bhop runaway)
+        // take-off speed cap (anti-bhop runaway); a slide-jump carries its momentum
+        float cap = !modern ? std::max(maxSpeed, 5.3f) * 1.12f : motion.slideJump ? sprintTop + tune.slideBoost : std::max(maxSpeed, gait.walk) * 1.05f;
         if (hs > cap) { player.vel.x *= cap / hs; player.vel.z *= cap / hs; }
         player.vel.y = JUMP_SPEED;
         player.onGround = false;
+        motion.jumpBuffer = 0;
         audio.play(SND_JUMP, 0.34f, rndRange(-0.05f, 0.05f), rndRange(0.96f, 1.05f));
     }
+
+    motion.slideJump = false;
 
     // Jump/traversal input was consumed once above. Substep only locomotion and
     // collision; blast flight retains its existing dedicated substep solver.
@@ -805,8 +921,17 @@ void Game::updatePlayer(float dt) {
         if (spd < 0.05f) {
             player.vel.x = player.vel.z = 0;
         } else {
-            const float drop = std::max(spd, STOP_SPEED) * (player.slideT>0?1.45f:FRICTION) * dt;
-            const float speed=std::max(0.f,spd-drop);
+            // Modern: never let the stop floor out-brake a slow wish speed (LMG backpedal while aiming).
+            const float floorSpeed = modern && wishSpeed > 0 ? std::min(STOP_SPEED, wishSpeed) : STOP_SPEED;
+            const float drop = std::max(spd, floorSpeed) * (player.slideT>0?1.45f:FRICTION) * dt;
+            float speed=std::max(0.f,spd-drop);
+            if(modern&&player.slideT>0) {
+                const Vec3 along=Vec3(player.vel.x,0,player.vel.z)/spd;
+                const auto floorAt=[&](float d){return groundHeightAt(player.pos.x+along.x*d,player.pos.z+along.z*d,.05f,player.pos.y,STEP_HEIGHT);};
+                const float slope=(floorAt(.35f)-floorAt(-.35f))/.7f;
+                speed=locoSlideSpeed(spd,slope,dt,tune);
+                if(slope<-.08f&&motion.slideAge<tune.slideMaxTime)player.slideT+=dt;      // downhill keeps the slide alive
+            }
             if(player.slideT>0) {
                 Vec3 direction=Vec3(player.vel.x,0,player.vel.z)/spd;
                 if(dot(direction,wishDir)>0)
@@ -829,6 +954,10 @@ void Game::updatePlayer(float dt) {
             player.vel.x += wishDir.x * a;
             player.vel.z += wishDir.z * a;
         }
+    } else if (modern && !player.launch.active) {
+        locoAirControl(player.vel, wishDir, wishSpeed, dt, tune);      // steering only, no air-strafe gain
+        float spd = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
+        if (spd > MAX_AIR_SPEED) { player.vel.x *= MAX_AIR_SPEED / spd; player.vel.z *= MAX_AIR_SPEED / spd; }
     } else {
         float cur = player.vel.x * wishDir.x + player.vel.z * wishDir.z;
         float add = std::min(wishSpeed, AIR_WISH_CAP) - cur;
@@ -893,6 +1022,10 @@ void Game::updatePlayer(float dt) {
             }
             if (impact > FALL_SAFE_SPEED && !rocketArenaOn() && !infectionNoFallDamage())
                 damagePlayer(fallDamage(impact), player.pos + Vec3(0, 0.1f, 0));
+            if (modern) {
+                const float penalty = locoLandPenalty(impact, tune);
+                if (penalty > motion.landPenalty * motion.landSlowT / tune.landTime) { motion.landPenalty = penalty; motion.landSlowT = tune.landTime; }
+            }
             newY = gA;
             player.vel.y = 0.0f;
             player.onGround = true;
@@ -1083,7 +1216,7 @@ void Game::updateWeapons(float dt) {
         else if(pvpEvolutionOn()){pvpEvolutionSyncLoadout();}
         else {
         if(curWeapon>=0 && curWeapon<WEAPON_COUNT) reloadCancel(weapons[curWeapon]);
-        curWeapon = W_M4; lastWeapon = W_M4; actQueue = ActionQueue();
+        curWeapon = lastWeapon = loadoutCarryActive() ? carry.primary : W_M4; actQueue = ActionQueue();
         aiming = false; adsT = scopeFade = 0; vm.poseValid = false;
         }
     }
@@ -1149,8 +1282,10 @@ void Game::updateWeapons(float dt) {
 
     bool adsIn = inputToggled(g_set.adsToggle, adsLatch, mouseDown[1], mousePressed[1]);   // C12: hold or toggle
     const bool droneHands=pvpOn()&&(pvpDroneLaunchT>0||evoDecoy.launchT>0||(cooking&&(grenadeType==GT_DRONE||grenadeType==GT_DECOY)));
-    aiming = adsIn && !droneHands && !player.sprinting && !w.reloading && w.switchTimer <= 0 && meleeTimer <= 0 && (def.kind == 0 || def.kind == 2);
-    if (g_set.adsToggle && !aiming) adsLatch = false;       // anything that ends the aim (sprint, reload, swap, melee) releases the latch
+    const bool modern = modernMotion();
+    const bool sprintingOut = modern && !dshk.on && sprintOutT > 0.0f;   // a mounted gun has no sprint pose
+    aiming = adsIn && !droneHands && !player.sprinting && !sprintingOut && !w.reloading && w.switchTimer <= 0 && meleeTimer <= 0 && (def.kind == 0 || def.kind == 2);
+    if (g_set.adsToggle && !aiming && !sprintingOut) adsLatch = false;       // anything that ends the aim (sprint, reload, swap, melee) releases the latch
     updateAds(dt);            // viewmodel.cpp: fixed-time ADS progress, scope state, FOV, breathing
 
     const float recoilRecovery = dshk.on ? dshk::RECOVERY : curWeapon == W_DEAGLE ? 8.4f : 9.0f;
@@ -1163,11 +1298,15 @@ void Game::updateWeapons(float dt) {
     runActionQueue(dt);                      // B6: buffered switch / grenade / melee / reload
     upgUpdate(dt);                           // weapon upgrade menu (upgrade.cpp): opens between waves, U toggles; eats its own keys
     updateWeaponMenu(dt);                    // X quick menu: owns the wheel / W S / click while open (plan 1.6)
-    for (int i = 0; i < (huntOn()?2:worldWarOn()?3:10); i++) if (!wpnMenuOpen&&pressed[i < 9 ? '1' + i : '0']) switchWeapon(weaponSlot(i));
+    for (int i = 0; i < (huntOn()?2:worldWarOn()?3:10); i++) if (!wpnMenuOpen&&pressed[i < 9 ? '1' + i : '0']) {
+        if (!loadoutCarryActive()) switchWeapon(weaponSlot(i));
+        else if (loadoutKeyWeapon(i) == loadout::KEY_KNIFE) melee();
+        else switchWeapon(loadoutKeyWeapon(i));
+    }
     if (actPressed(ACT_SIGNATURE) && !wpnMenuOpen && !upg.open) switchWeapon(signatureWeapon(g_set.skin));
     if (actPressed(ACT_RPG) && !wpnMenuOpen && !upg.open && !huntOn() && !worldWarOn()) switchWeapon(W_RPG);
     if (pressed['Q']&&!wpnMenuOpen&&!upg.open) {   // C11: quick swap back; a stale / out-of-range lastWeapon (new match, bad index) falls forward instead of doing nothing
-        if (!pvpEvolutionAllowedWeapon(lastWeapon)) lastWeapon = curWeapon;
+        if (!pvpEvolutionAllowedWeapon(lastWeapon) || !loadoutCarries(lastWeapon)) lastWeapon = curWeapon;
         switchWeapon(lastWeapon != curWeapon ? lastWeapon : nextMatchWeapon(curWeapon, 1));
     }
     // Mouse wheel: one notch per frame, queued in the WndProc so a fast flick lands on the right slot.
@@ -1214,10 +1353,10 @@ void Game::updateWeapons(float dt) {
     // sprint-to-fire delay: the gun has to come out of the sprint pose first (SMG 0.08 s, rifle 0.12 s, sniper 0.3 s).
     // The delay is armed while sprinting; it only runs down once the trigger is held or the sprint has ended.
     if (cdef.kind == 0 || cdef.kind == 2) {
-        const float sd = weaponSprintFireDelay(cw, curWeapon);
-        if (player.sprinting && !mouseDown[0]) sprintOutT = sd;
+        const float sd = sprintOutDelay(cw, curWeapon, player.motion.tacActive);
+        if (player.sprinting && (modern || !mouseDown[0])) sprintOutT = sd;
         else sprintOutT = std::max(0.0f, sprintOutT - dt);
-        if (!cdef.automatic && mousePressed[0] && sprintOutT > 0.0f) fireBufT = sd + 0.1f;      // semi-auto click during the delay is remembered
+        if (!cdef.automatic && mousePressed[0] && sprintOutT > 0.0f) fireBufT = sprintOutT + 0.1f;      // semi-auto click during the delay is remembered
         else fireBufT = std::max(0.0f, fireBufT - dt);
         if (!cdef.automatic && fireBufT > 0.0f && sprintOutT <= 0.0f && !wpnMenuOpen) { wantFire = true; fireBufT = 0.0f; }
         if (sprintOutT > 0.0f) wantFire = false;
@@ -1287,7 +1426,10 @@ void Game::updateWeaponMenu(float dt) {
         }
         audio.play(SND_UI_HOVER, 0.30f);
     }
-    for (int i = 0; i < (worldWarOn()?3:10); i++) if (pressed[i < 9 ? '1' + i : '0']) {wpnMenuSel = weaponSlot(i);wpnMenuCategory=-1;}
+    for (int i = 0; i < (worldWarOn()?3:10); i++) if (pressed[i < 9 ? '1' + i : '0']) {
+        const int pick = loadoutCarryActive() ? loadoutKeyWeapon(i) : weaponSlot(i);
+        if (pick >= 0) {wpnMenuSel = pick;wpnMenuCategory=-1;}
+    }
     if (!worldWarOn() && actPressed(ACT_SIGNATURE)) {wpnMenuSel = signatureWeapon(g_set.skin);wpnMenuCategory=-1;}
     if(wpnMenuSticky&&pressed[VK_LBUTTON]) {
         POINT cursor;
@@ -1689,10 +1831,11 @@ int Game::grenadeCount(int type) const {
     if(type==GT_DSHK)return dshkAvailable()?dshk.charges:0;
     if(type==GT_SENTRY)return pvpOn()&&!huntOn()&&!worldWarOn()&&!pvpm.over?sentryCharges:0;
     if(type==GT_ANTIAIR)return antiAirAvailable()?antiAirCount():0;
-    if(type==GT_AIR)return airAvailable()?air.charges:0;
+    if(type==GT_AIR)return !airAvailable()?0:openKit()?air.charges:streakAvailable(gunshipLocalId(),armory::SS_AIR_SUPPORT);
     if(type==GT_GUNSHIP){
         if(!gunshipAvailable())return 0;
-        return gunshipRemaining(gunship,gunshipLocalId(),airLife(gunshipLocalId()));
+        const int sorties=gunshipRemaining(gunship,gunshipLocalId(),airLife(gunshipLocalId()));
+        return openKit()?sorties:std::min(sorties,streakAvailable(gunshipLocalId(),armory::SS_GUNSHIP));
     }
     return type == GT_FLASH ? flashGren : (type == GT_SMOKE ? smokeGren : grenades);
 }
@@ -1764,10 +1907,14 @@ void Game::throwGrenade() {
 void Game::updateGrenadeInput(float dt) {
     if(rocketArenaOn()||christmasOn()||infectionOn()){cooking=false;cookT=0;return;}
     if (state != ST_PLAY) { cooking = false; cookT = 0; return; }
-    const bool press = actPressed(ACT_GRENADE), down = actDown(ACT_GRENADE);
-    if (actPressed(ACT_GRENADE_TYPE) && !cooking) cycleGrenadeType();
+    streakInput(dt);
+    const bool split = !openKit() && loadoutPolicyNow().splitEquipment && gadgetPoolSize() > 3;
+    if (split) equipmentInput();                          // each equipment key puts its own item in hand
+    const int key = split ? equipAction : (int)ACT_GRENADE;
+    const bool press = actPressed(key), down = actDown(key);
+    if (!split && actPressed(ACT_GRENADE_TYPE) && !cooking) cycleGrenadeType();
     // Out of the selected utility: G jumps to the next one that still has charges and uses it right away.
-    if (press && !cooking && grenadeCount(grenadeType) <= 0 && gadgetSlots() > 1 && !(grenadeType == GT_DSHK && dshk.on) && !antiAirHandsBusy()) {
+    if (!split && press && !cooking && grenadeCount(grenadeType) <= 0 && gadgetSlots() > 1 && !(grenadeType == GT_DSHK && dshk.on) && !antiAirHandsBusy()) {
         int cur = 0; for (int i = 0; i < gadgetSlots(); i++) if (gadgetSlot(i) == grenadeType) { cur = i; break; }
         for (int i = 1; i < gadgetSlots(); i++) {
             const int cand = gadgetSlot((cur + i) % gadgetSlots());
@@ -1838,6 +1985,7 @@ void Game::flashBang(const Vec3& pos) {
     bool los = d < 0.6f || lineOfSight(pos + Vec3(0, 0.15f, 0), eye);
     float blind = state == ST_PLAY ? flashPlayerBlind(d, facing, los) : 0.0f;
     if (blind > 0.0f) {
+        blind *= perkFlashScale(hasPerk(PERK_HARDENED) ? PERK_HARDENED : 0);
         if (blind > flashBlind) { flashBlind = blind; flashBlindTotal = blind; }
         audio.playTinnitus(std::min(blind, 4.5f));
     }
@@ -2725,9 +2873,12 @@ void Game::enterDeadState() {
     state=ST_DEAD;
     captureMouse(false);
     if(deadPause)clearGameplayInput();
+    // Killed while Change Class was open over a live match: the same editor carries on as the death editor.
+    if(deadPause&&mu.pausePage==2){deathLoadoutOpen=true;armoryUi.resumeOnClose=false;}
 }
 
 void Game::leaveDeadState(bool grabMouse) {
+    classEditorDrop();
     state=deadPause?ST_PAUSE:ST_PLAY;
     deadPause=false;
     captureMouse(grabMouse&&state==ST_PLAY);
@@ -3118,7 +3269,10 @@ void Game::updateTimers(float dt) {
     // Mode-independent gameplay clock. Extraction skips updateSpecials, so a
     // spawn timer owned there never expired. Solo pause intentionally freezes it.
     if(state==ST_PLAY || (state==ST_PAUSE&&net.active()))
+    {
         spawnShield=std::max(0.f,spawnShield-dt);
+        classGraceTick(dt);
+    }
     pvpUpdate(dt);                         // PvP match tick (pvp.cpp), returns at once when no match runs
     waveSupportUpdate(dt);
     coopTacticsUpdate(dt);

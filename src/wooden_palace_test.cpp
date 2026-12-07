@@ -351,7 +351,7 @@ int runWoodenPalaceTests(Game& g) {
 
     // Use an isolated real Game for damage and bot traversal. This exercises
     // the production health/AI paths without changing the runner's live match.
-    prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    prog::g_prof.inventory.active=-1;
     auto fixture=std::make_unique<Game>();Game& arena=*fixture;
     arena.mapIndex=woodenPalaceMapId();arena.gameMode=MODE_PRACTICE;arena.buildLevel();arena.resetGame();arena.state=ST_PLAY;arena.hostilesEnabled=false;arena.demo=false;arena.clearGameplayInput();
     const bool combatStarted=arena.pvpStart(PVP_TDM);check("covered-route combat fixture starts ordinary PvP on the real palace",combatStarted);

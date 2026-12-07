@@ -26,7 +26,7 @@ Vec3 relayPosition(const PvpPlayer& owner,const Net& net) {
 void Game::juggernautHud() {
     if(!pvpm.active||pvpm.mode!=PVP_JUGGERNAUT||state==ST_MENU||pvpm.over)return;
     const auto layout=hudLayout((float)width,(float)height);
-    const float u=layout.ui,cx=width*.5f;
+    const float u=layout.ui;
     const auto* me=pvpm.find(pvpLocalId());
     const auto* owner=pvpm.find(pvpm.juggernautId);
     const bool valid=owner&&owner->present&&owner->alive,own=valid&&owner->id==pvpLocalId();
@@ -44,9 +44,9 @@ void Game::juggernautHud() {
     // lifetime current while hidden, rather than painting over their controls.
     if(wpnMenuOpen||gadgetPickOpen||upg.open||scopeFade>.5f)return;
 
-    const auto& objective=layout[HE_OBJECTIVE];
-    hud.centered(fontSmall,cx,objective.y+7*u,.30f*u,dim,
-        !valid?"WAITING FOR TWO PLAYERS":own?"SURVIVE +1 / SECOND  |  ANY WEAPON / ALL GADGETS":"DEFEAT THE TARGET +25  |  TAKE THE ARMOR");
+    ModeHud m;
+    m.objective={!valid?"WAITING FOR TWO PLAYERS":own?"SURVIVE +1 / SECOND":"DEFEAT THE TARGET +25 / TAKE THE ARMOR",
+        own?"ANY WEAPON / ALL GADGETS":"",valid?accent:dim};
     const auto& bar=layout[HE_BOSS];
     hud.rect(bar.x,bar.y,bar.w,bar.h,{.015f,.023f,.03f,.90f});
     hud.rect(bar.x,bar.y,3*u,bar.h,valid?accent:dim);
@@ -62,55 +62,24 @@ void Game::juggernautHud() {
     hud.rect(bx,by,bw*fill,7*u,fill<.25f?red:gold);
     for(int i=1;i<10;i++)hud.rect(bx+bw*i/10,by,u,7*u,{.02f,.03f,.04f,.8f});
 
-    const auto& card=layout[HE_TEAMMATES];
-    hud.rect(card.x,card.y,card.w,85*u,{.013f,.024f,.032f,.90f});
-    hud.rect(card.x,card.y,card.w,2*u,valid?accent:dim);
-    hud.text(fontSmall,card.x+10*u,card.y+10*u,.33f*u,valid?accent:dim,!valid?"RELAY / GET READY":own?"ARMORED / STAY ALIVE":"CHALLENGER / TAKE IT");
-    hud.text(fontSmall,card.x+10*u,card.y+32*u,.70f*u,white,std::to_string(me?me->score:0));
-    hud.text(fontSmall,card.x+78*u,card.y+42*u,.27f*u,dim,"YOUR POINTS");
-    hud.text(fontSmall,card.x+10*u,card.y+68*u,.25f*u,dim,own?"+1 EACH SECOND YOU SURVIVE":"OTHER CHALLENGERS ARE ALLIES");
-    if(own) {
-        const float progress=std::fmod(std::max(0.f,pvpm.t),1.f);
-        hud.rect(card.x,card.y+83*u,card.w*progress,2*u,gold);
-    }
+    m.card.title=!valid?"RELAY / GET READY":own?"ARMORED / STAY ALIVE":"CHALLENGER / TAKE IT";
+    m.card.accent=valid?accent:dim;
+    m.card.lines={{own?"+1 EACH SECOND YOU SURVIVE":"OTHER CHALLENGERS ARE ALLIES",dim}};
+    if(own)m.card.lines.push_back({"YOUR POINTS "+std::to_string(me?me->score:0),white});
 
     // A public target beacon makes the relay easy to follow without revealing
     // the challengers. It uses the same interpolated origin as their model.
     if(valid&&!own&&me&&me->alive&&state==ST_PLAY) {
-        const Vec3 at=relayPosition(*owner,net)+Vec3(0,2.20f,0);
-        const Vec4 clip=sceneFrame.vp*Vec4(at,1);
-        if(std::isfinite(clip.x+clip.y+clip.z+clip.w)&&clip.w>.05f&&clip.z>=-clip.w) {
-            float x=(clip.x/clip.w*.5f+.5f)*width,y=(.5f-clip.y/clip.w*.5f)*height;
-            if(x>24*u&&x<width-24*u&&y>bar.b()+18*u&&y<height-125*u) {
-                const float pulse=1+.08f*std::sin(gameTime*4);
-                hud.rect(x-32*u,y-22*u,64*u,43*u,{.01f,.017f,.024f,.72f});
-                relayShield(hud,x,y-7*u,10*u*pulse,gold);
-                char distance[32];std::snprintf(distance,sizeof distance,"%.0f M",length(at-player.pos));
-                hud.centered(fontSmall,x,y+7*u,.25f*u,gold,distance);
-            }
-        }
+        hudw::Waypoint target;target.pos=relayPosition(*owner,net)+Vec3(0,2.20f,0);target.icon=ICON_ARMOR;target.color=gold;
+        target.pulse=.5f+.5f*std::sin(gameTime*4);
+        m.waypoints.push_back(target);
     }
     if(juggernautAnnounce>0&&valid&&state==ST_PLAY&&!elimination) {
-        const auto& banner=layout[HE_BANNER];
-        const float age=3.4f-juggernautAnnounce,enter=smoothstepf(0,.26f,age),fade=std::min(enter,clampf(juggernautAnnounce/.65f,0,1));
-        const float y=banner.y+(1-enter)*-11*u,w=banner.w;
-        hud.rect(banner.x,y,w,76*u,{.018f,.025f,.035f,.93f*fade});
-        const Vec4 ink(accent.x,accent.y,accent.z,fade);
-        hud.rect(banner.x,y,w*enter,3*u,ink);
-        hud.rect(banner.x,y+73*u,w*enter,2*u,{accent.x,accent.y,accent.z,.45f*fade});
-        relayShield(hud,banner.x+34*u,y+38*u,(20+2*(1-enter))*u,ink);
-        const char* title=own?"THE ARMOR IS YOURS":"NEW JUGGERNAUT";
-        hud.text(fontSmall,banner.x+68*u,y+12*u,.67f*u,ink,title);
-        const std::string sub=own?"EVERY SECOND COUNTS / KEEP MOVING":relayName(owner->name)+" HAS THE ARMOR / TAKE THEM DOWN";
-        hud.text(fontSmall,banner.x+68*u,y+48*u,hudFit(.30f*u,fontSmall.measure(sub,.30f*u),w-80*u),{.90f,.94f,.97f,fade},sub);
-        // Short outward chevrons give the handover a clear impact without
-        // full-screen flashes, camera shakes or concealing the crosshair.
-        for(int side:{-1,1})for(int i=0;i<3;i++) {
-            const float x=cx+side*(w*.5f+(8+i*8+age*12)*u);
-            hud.line(x-side*5*u,y+27*u,x,y+38*u,2*u,{accent.x,accent.y,accent.z,fade*(1-i*.24f)*std::max(0.f,1-age)});
-            hud.line(x,y+38*u,x-side*5*u,y+49*u,2*u,{accent.x,accent.y,accent.z,fade*(1-i*.24f)*std::max(0.f,1-age)});
-        }
+        const float age=3.4f-juggernautAnnounce,enter=smoothstepf(0,.26f,age);
+        m.banner={own?"THE ARMOR IS YOURS":"NEW JUGGERNAUT",own?"EVERY SECOND COUNTS / KEEP MOVING":relayName(owner->name)+" HAS THE ARMOR / TAKE THEM DOWN",
+            "",accent,std::min(enter,clampf(juggernautAnnounce/.65f,0,1))};
     }
+    drawModeHud(m,sceneFrame.vp);
 }
 
 void Game::juggernautDrawWorld() {

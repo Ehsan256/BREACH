@@ -85,7 +85,7 @@ int runCastelTests(Game&) {
     check("other modes cannot import Castel flag state",!pvpDecodeState(pvpEncodeState(malformed).c_str(),decoded));
 
     struct Restore {prog::Profile p=prog::g_prof;bool dirty=prog::g_profDirty,ro=prog::g_profReadOnly;Settings s=g_set;~Restore(){prog::g_prof=p;prog::g_profDirty=dirty;prog::g_profReadOnly=ro;g_set=s;}} restore;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto fixture=std::make_unique<Game>();Game& g=*fixture;
     const int map=woodenPalaceMapId();check("Wooden Palace registered for full Game checks",map>=0);
     if(map>=0) {

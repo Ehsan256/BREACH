@@ -59,7 +59,6 @@ int runPvpPerfTests(Game&) {
     RestoreGlobals restore;
     prog::g_prof = prog::Profile();
     prog::g_profReadOnly = true;
-    prog::g_prof.activeClass = -1;
     prog::g_prof.inventory.active = -1;
     // Saved bindings and loadouts must not alter the benchmark workload.
     settingsDefaultKeys();

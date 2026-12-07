@@ -84,9 +84,14 @@ bool Game::huntMoveAccept(int id,Vec3& proposed,float& yaw,float& pitch,int& fla
     auto& s=huntNet.shooters[id];
     if(!s.positioned||s.life!=v->life)huntAuthorityTeleport(id,v->pos);
     const float elapsed=clampf(gameTime-s.lastMove,0,.25f);s.lastMove=gameTime;
-    const float base=(p->status==HUNT_DOWNED||(flags&WP_CROUCH))?2.6f:(flags&WP_SPRINT)?7.9f:(flags&WP_AIM)?3.2f:5.3f;
     WeaponState equipped;const int weapon=clampInt(s.selected,0,WEAPON_COUNT-1);
-    const float speed=base*huntMoveScale(id)*weaponMovementMul(equipped,weapon);
+    // Same table as the controller (movement.json). WP_SPRINT covers tactical sprint, so budget for the faster one.
+    const LocoProfile gait=refinedMotionEnabled()?locoProfile(weapon):LocoProfile{LC_AR,5.3f,7.9f,7.9f,3.2f,2.6f};
+    const float base=(p->status==HUNT_DOWNED||(flags&WP_CROUCH))?gait.crouch:(flags&WP_SPRINT)?std::max(gait.sprint,gait.tac):(flags&WP_AIM)?gait.ads:gait.walk;
+    const float target=base*huntMoveScale(id)*weaponMovementMul(equipped,weapon);
+    // A cancelled sprint still brakes for a few tenths of a second.
+    const float speed=target+std::max(0.f,s.moveCarry-target)*std::exp(-locoTuning().friction*elapsed);
+    s.moveCarry=speed;
     s.moveBudget=std::min(speed*.25f+.15f,s.moveBudget+elapsed*speed);
     Vec3 accepted=s.accepted;const Vec3 delta=proposed-accepted;
     float planar=length(Vec3(delta.x,0,delta.z));bool valid=planar<=s.moveBudget+.005f;
@@ -119,7 +124,7 @@ bool Game::huntMoveAccept(int id,Vec3& proposed,float& yaw,float& pitch,int& fla
         else {std::ostringstream out;out<<"HC "<<hunt.epoch<<' '<<id<<' '<<v->life<<' '<<++hunt.event<<' '<<accepted.x<<' '<<accepted.y<<' '<<accepted.z;net.sendHunt(out.str(),false,id);}
     }else{s.moveBudget=std::max(0.f,s.moveBudget-planar);s.accepted=proposed;}
     yaw=std::remainder(yaw,2*PI);pitch=clampf(pitch,-1.5f,1.5f);
-    p->previousPos=p->pos;p->pos=proposed;p->moving=planar>.02f&&valid;p->sprinting=p->status==HUNT_ALIVE&&((flags&WP_SPRINT)||(valid&&elapsed>.001f&&planar/elapsed>5.6f*huntMoveScale(id)));
+    p->previousPos=p->pos;p->pos=proposed;p->moving=planar>.02f&&valid;p->sprinting=p->status==HUNT_ALIVE&&((flags&WP_SPRINT)||(valid&&elapsed>.001f&&planar/elapsed>std::max(5.6f,gait.walk*1.08f)*huntMoveScale(id)));
     v->pos=proposed;return true;
 }
 bool Game::huntCanObserve(int viewer,int subject)const{

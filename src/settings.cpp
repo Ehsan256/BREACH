@@ -17,12 +17,12 @@ bool g_setDirty = false;
 static const char* ACT_NAMES[ACT_COUNT] = {
     "MOVE FORWARD", "MOVE BACKWARD", "MOVE LEFT", "MOVE RIGHT", "JUMP", "CROUCH", "SPRINT",
     "RELOAD", "THROW GRENADE", "KNIFE", "FIRE", "AIM",
-    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE", "SIGNATURE WEAPON", "THERMAL VISION", "PUSH TO TALK", "THROWING KNIFE", "RPG LAUNCHER", "SQUAD PING / HOLD AMMO", "COMPANION COMMAND WHEEL", "GROUND SLIDE"
+    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE", "SIGNATURE WEAPON", "THERMAL VISION", "PUSH TO TALK", "THROWING KNIFE", "RPG LAUNCHER", "SQUAD PING / HOLD AMMO", "COMPANION COMMAND WHEEL", "GROUND SLIDE", "FIELD UPGRADE", "SCORESTREAK", "CHANGE CLASS"
 };
 static const char* ACT_CFG[ACT_COUNT] = {
     "key_forward", "key_back", "key_left", "key_right", "key_jump", "key_crouch", "key_sprint",
     "key_reload", "key_grenade", "key_knife", "key_fire", "key_aim",
-    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature", "key_thermal", "key_voice", "key_throw_knife", "key_rpg", "key_squad_ping", "key_coop_command", "key_slide"
+    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature", "key_thermal", "key_voice", "key_throw_knife", "key_rpg", "key_squad_ping", "key_coop_command", "key_slide", "key_field_upgrade", "key_streak", "key_change_class"
 };
 
 void settingsSetVmPreset(int p) {
@@ -30,6 +30,34 @@ void settingsSetVmPreset(int p) {
     g_set.vmFov = vmPresetDef(g_set.vmPreset).fov;
     g_set.vmOffX = g_set.vmOffY = g_set.vmOffZ = 0.0f;
     g_setDirty = true;
+}
+
+// element order: minimap, compass, kill feed, nameplates, damage numbers, hitmarkers, streak list
+static bool* hudElementFlag(int i) {
+    bool* flags[] = {&g_set.hudMinimap, &g_set.hudCompass, &g_set.hudKillFeed, &g_set.hudNameplates, &g_set.showDamageNumbers, &g_set.hudHitmarkers, &g_set.hudStreakList};
+    return flags[i];
+}
+static const bool HUD_PRESETS[HUDPRESET_COUNT][7] = {
+    {true, true, true, true, true, true, true},
+    {true, false, true, true, false, true, false},
+    {false, false, false, false, false, false, false},
+};
+const char* hudPresetName(int p) {
+    static const char* n[HUDPRESET_COUNT] = {"DEFAULT", "MINIMAL", "HARDCORE (OFF)"};
+    return p >= 0 && p < HUDPRESET_COUNT ? n[p] : "CUSTOM";
+}
+void settingsApplyHudPreset(int p) {
+    if (p < 0 || p >= HUDPRESET_COUNT) return;
+    for (int i = 0; i < 7; i++) *hudElementFlag(i) = HUD_PRESETS[p][i];
+    g_setDirty = true;
+}
+int settingsHudPresetIndex() {
+    for (int p = 0; p < HUDPRESET_COUNT; p++) {
+        int i = 0;
+        while (i < 7 && *hudElementFlag(i) == HUD_PRESETS[p][i]) i++;
+        if (i == 7) return p;
+    }
+    return -1;
 }
 
 const char* actionName(int act) { return (act >= 0 && act < ACT_COUNT) ? ACT_NAMES[act] : "?"; }
@@ -124,9 +152,23 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "ads_toggle")) g_set.adsToggle = iv != 0;
         else if (!strcmp(k, "crouch_toggle")) g_set.crouchToggle = iv != 0;
         else if (!strcmp(k, "sprint_toggle")) g_set.sprintToggle = iv != 0;
+        else if (!strcmp(k, "auto_tac_sprint")) g_set.autoTacSprint = iv != 0;
         else if (!strcmp(k, "camera_effects")) g_set.fxScale = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "hud_scale")) g_set.hudScale = clampF(fv, 0.7f, 1.3f);
         else if (!strcmp(k, "hud_opacity")) g_set.hudOpacity = clampF(fv, 0.3f, 1.0f);
+        else if (!strcmp(k, "colorblind")) g_set.colorblind = clampI(iv, 0, 3);
+        else if (!strcmp(k, "reduce_motion")) g_set.reduceMotion = iv != 0;
+        else if (!strcmp(k, "hud_minimap")) g_set.hudMinimap = iv != 0;
+        else if (!strcmp(k, "hud_compass")) g_set.hudCompass = iv != 0;
+        else if (!strcmp(k, "hud_kill_feed")) g_set.hudKillFeed = iv != 0;
+        else if (!strcmp(k, "hud_nameplates")) g_set.hudNameplates = iv != 0;
+        else if (!strcmp(k, "hud_hitmarkers")) g_set.hudHitmarkers = iv != 0;
+        else if (!strcmp(k, "hud_streak_list")) g_set.hudStreakList = iv != 0;
+        else if (!strcmp(k, "minimap_shape")) g_set.minimapShape = clampI(iv, 0, 1);
+        else if (!strcmp(k, "minimap_rotate")) g_set.minimapRotate = iv != 0;
+        else if (!strcmp(k, "hud_text_size")) g_set.hudTextSize = clampF(fv, 0.8f, 1.4f);
+        else if (!strcmp(k, "quick_modes")) g_set.quickModes = (unsigned)strtoul(v, nullptr, 10);
+        else if (!strcmp(k, "quick_maps")) g_set.quickMaps = strtoull(v, nullptr, 10);
         else if (!strcmp(k, "render_scale")) g_set.renderScale = parseRenderScale(v);
         else if (!strcmp(k, "volume_master")) g_set.master = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "volume_sfx")) g_set.sfx = clampF(fv, 0.0f, 1.0f);
@@ -144,6 +186,7 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "auto_reload")) g_set.autoReload = iv != 0;
         else if (!strcmp(k, "auto_upgrade")) g_set.autoUpgrade = iv != 0;
         else if (!strcmp(k, "primary_weapon")) g_set.primary = isArsenalWeapon(iv)?iv:clampI(iv, -1, MODERN_WEAPON_COUNT - 1);
+        else if (!strcmp(k, "practice_all_weapons")) g_set.practiceAllWeapons = iv != 0;
         else if (!strcmp(k, "infected_class")) g_set.infectedClass = clampI(iv, 0, INFECTION_CLASS_COUNT-1);
         else if (!strcmp(k, "character_skin")) g_set.skin = clampI(iv, 0, SKIN_COUNT - 1);
         else {
@@ -156,6 +199,7 @@ void settingsLoadFrom(const std::string& p) {
     // Let older migrations choose their established fallback keys first; the
     // newly introduced command action must not steal P from a saved layout.
     if(!bindingSeen[ACT_COOP_COMMAND])g_set.key[ACT_COOP_COMMAND]=0;
+    if(!bindingSeen[ACT_CHANGE_CLASS])g_set.key[ACT_CHANGE_CLASS]=0;   // placed after the older migrations
     // Upgrade a valid legacy layout without discarding unrelated custom keys.
     // A missing new action gets its default; an older action using T/K moves to
     // its own free default or a deterministic unused key. Explicit new bindings
@@ -200,6 +244,12 @@ void settingsLoadFrom(const std::string& p) {
         }
         g_setDirty=true;
     }
+    for(int action:{ACT_FIELD_UPGRADE,ACT_STREAK})if(!bindingSeen[action])
+        for(int old=0;old<action;old++)if(g_set.key[old]==g_set.key[action]){g_set.key[action]=freeBinding(action);g_setDirty=true;break;}
+    if(!bindingSeen[ACT_CHANGE_CLASS]){
+        g_set.key[ACT_CHANGE_CLASS]=settingsDefaultKey(ACT_CHANGE_CLASS);
+        for(int old=0;old<ACT_CHANGE_CLASS;old++)if(g_set.key[old]==g_set.key[ACT_CHANGE_CLASS]){g_set.key[ACT_CHANGE_CLASS]=freeBinding(ACT_CHANGE_CLASS);g_setDirty=true;break;}
+    }
     // a duplicated binding in a hand-edited file would make an action unreachable: fall back to all defaults
     bool dup = false;
     for (int a = 0; a < ACT_COUNT; a++)
@@ -223,9 +273,15 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "ads_toggle=%d\r\n", g_set.adsToggle ? 1 : 0);
     fprintf(f, "crouch_toggle=%d\r\n", g_set.crouchToggle ? 1 : 0);
     fprintf(f, "sprint_toggle=%d\r\n", g_set.sprintToggle ? 1 : 0);
+    fprintf(f, "auto_tac_sprint=%d\r\n", g_set.autoTacSprint ? 1 : 0);
     fprintf(f, "camera_effects=%.2f\r\n", g_set.fxScale);
     fprintf(f, "hud_scale=%.2f\r\n", g_set.hudScale);
     fprintf(f, "hud_opacity=%.2f\r\n", g_set.hudOpacity);
+    fprintf(f, "colorblind=%d\r\n", g_set.colorblind);
+    fprintf(f, "reduce_motion=%d\r\n", g_set.reduceMotion ? 1 : 0);
+    fprintf(f, "hud_minimap=%d\r\nhud_compass=%d\r\nhud_kill_feed=%d\r\nhud_nameplates=%d\r\n", (int)g_set.hudMinimap, (int)g_set.hudCompass, (int)g_set.hudKillFeed, (int)g_set.hudNameplates);
+    fprintf(f, "hud_hitmarkers=%d\r\nhud_streak_list=%d\r\nminimap_shape=%d\r\nminimap_rotate=%d\r\n", (int)g_set.hudHitmarkers, (int)g_set.hudStreakList, g_set.minimapShape, (int)g_set.minimapRotate);
+    fprintf(f, "hud_text_size=%.2f\r\nquick_modes=%u\r\nquick_maps=%llu\r\n", g_set.hudTextSize, g_set.quickModes, g_set.quickMaps);
     fprintf(f, "render_scale=%.2f\r\n", validRenderScale(g_set.renderScale));
     fprintf(f, "volume_master=%.3f\r\n", g_set.master);
     fprintf(f, "volume_sfx=%.3f\r\n", g_set.sfx);
@@ -244,6 +300,7 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "auto_upgrade=%d\r\n", g_set.autoUpgrade ? 1 : 0);
     fprintf(f, "primary_weapon=%d\r\n", g_set.primary);
     fprintf(f, "infected_class=%d\r\n", g_set.infectedClass);
+    fprintf(f, "practice_all_weapons=%d\r\n", g_set.practiceAllWeapons ? 1 : 0);
     fprintf(f, "character_skin=%d\r\n", g_set.skin);
     for (int a = 0; a < ACT_COUNT; a++) fprintf(f, "%s=%d\r\n", ACT_CFG[a], g_set.key[a]);
     fclose(f);

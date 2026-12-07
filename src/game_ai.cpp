@@ -160,6 +160,8 @@ void Game::updateEnemies(float dt) {
     static unsigned slopeTick = 0;
     slopeTick++;
     auto sampleSlope = [&](Enemy& e) {
+        if (e.alive && e.body.init && length2(e.pos - player.pos) < 35.0f * 35.0f)   // operator foot IK
+            bodyGroundFeet(e.body, e.pos, e.yaw, [&](float x, float z) { return groundHeightAt(x, z, 0.1f, e.pos.y, 0.45f); }, dt);
         if (!e.alive || e.passive || (e.netId + slopeTick) % 3u != 0u) return;
         float dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z;
         if (dx * dx + dz * dz > 40.0f * 40.0f) { e.animSlopeT = 0.0f; return; }

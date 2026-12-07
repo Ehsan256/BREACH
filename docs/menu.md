@@ -26,25 +26,23 @@ obvious with a mouse, keyboard or controller.
 
 ## Navigation
 
-- **Solo play:** Choose Survival, Deathmatch, Practice, Zombie or Extraction,
-  then configure the match. Extraction and World War 2 also have home shortcuts.
-- **Multiplayer:** Choose Host match or Join match before opening a session.
-  Joining opens the live LAN browser with direct-address entry.
-- **Map:** Enter or click opens the map list. Left/right still cycles maps.
-- **Armory:** Weapons, Gunsmith and saved loadouts. **Profile:** progression,
-  statistics and cosmetics.
-- **Settings:** Controls, Audio, Video, Gameplay, Viewmodel and HUD. Changes save
-  automatically. Mouse wheel scrolls long lists; the scrollbar also pages them.
+The front end and pause settings are `uikit` screens (`src/menu_screens.cpp`).
+The row model and actions stay in `src/menu.cpp`.
 
-Arrow keys / W and S navigate. Enter / controller A activates the focused
-control; left/right adjusts values. Escape / controller B goes back. Home/End
-jump to the start/end, and Page Up/Down move through lists. Q/E or controller
-shoulders switch settings sections. F5 starts a match from its setup screen.
+- **Top navigation:** Play, Multiplayer, Loadouts, Operators, Profile, Settings.
+  Q/E or the controller shoulders move between them.
+- **Play:** Quick Play (tick modes and maps, then Start with bots), Custom Match,
+  Campaign, Survival and Zombie.
+- **Multiplayer:** Host or browse. The browser has map thumbnails, filters and
+  Direct IP. The host roster shows team, ready state, ping, level and operator.
+- **Mode and map:** Opened as pickers; Back returns to setup. A map is applied
+  once, when picked.
+- **Settings:** Controls (including controller), Audio, Video, Gameplay, Weapon
+  View, HUD and Accessibility, with search. Changes save automatically.
 
-The deployment action is explicit: editing a setting or typing a lobby name
-never starts a match. Returning from a page restores the originating selection.
-The existing ASCII renderer and keyboard-binding conflict confirmation remain
-the platform's input model.
+Arrows / D-pad navigate, Enter / A activates, left/right adjusts, Escape / B goes
+back. Leaving a hosted or joined lobby, quitting, resetting bindings and kicking a
+player ask for confirmation. F5 starts a match from its setup screen.
 
 ## Multiplayer and equipment improvements
 
@@ -64,8 +62,8 @@ The screen shows a pending request; it never requires repeated key presses.
 Controller A requests respawn. On the death screen, Y opens the illustrated
 gadget picker. Use arrows and Space to select, Enter to save, and Y/Escape to
 cancel. Controller equivalents are arrows/D-pad and A to select, X to save,
-Y to open/cancel and B to cancel. Saved kits belong to the selected Armory loadout,
-with a separate fallback for Arsenal. Unsupported mode equipment uses a temporary
+Y to open/cancel and B to cancel. Saved kits belong to the selected loadout,
+with a separate fallback outside them. Unsupported mode equipment uses a temporary
 compatible selection without overwriting the saved preferences.
 
 ## Verification

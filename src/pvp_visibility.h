@@ -15,7 +15,10 @@ int pvpMapElevation(float targetY,float localY);
 
 struct PvpMapTransform {
     float x=0,y=0,size=1,span=1,minX=0,minZ=0,padX=0,padZ=0;
+    // Player-up view: world offsets from the focus are rotated and centred in the square.
+    bool rotate=false;float focusX=0,focusZ=0,c=1,s=0;
     Vec2 project(const Vec3& p,bool clamp=true,float margin=6) const;
+    Vec2 dir(const Vec2& d) const {return rotate?Vec2(c*d.x-s*d.y,s*d.x+c*d.y):d;}
 };
 PvpMapTransform pvpMapTransform(const WorldBounds& bounds,float x,float y,float size);
 

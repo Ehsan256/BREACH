@@ -12,6 +12,7 @@
 #include "settings.h"
 #include "rpg.h"
 #include "revive.h"
+#include "ui/hud_widgets.h"
 #include "hud_fx.h"
 #include "pvp.h"
 #include "evolution_decoy.h"
@@ -27,11 +28,14 @@
 #include "run_progress.h"
 #include "player_recovery.h"
 #include "traversal.h"
+#include "locomotion.h"
+#include "body_graph.h"
 #include "lobby.h"
 #include "progression.h"
 #include "armory.h"
 #include "armory_game.h"
 #include "armory_ui.h"
+#include "loadout.h"
 #include "armory_preview.h"
 #include "extraction.h"
 #include "extraction_ammo.h"
@@ -71,6 +75,7 @@
 
 #include <windows.h>
 #include <string>
+#include <memory>
 #include <vector>
 #include <functional>
 
@@ -300,6 +305,8 @@ struct PlayerState {
     rpg::Launch launch;                // RPG blast launch / tumble / recovery state (rpg_game.cpp)
     float mantleT = 0, mantleDur = 0.5f, mantleCd = 0;   // C2: seconds left in a mantle / vault, its duration, re-trigger cooldown
     Vec3 mantleFrom, mantleTo;
+    LocoState loco;                    // replicable movement state (locomotion.h)
+    LocoControl motion;                // movement controller memory (tac sprint charge, buffers)
 };
 
 struct WeaponState {
@@ -375,6 +382,8 @@ struct Enemy {
     int coopBotId=0; // friendly Zombie companion; never a hostile or PvP participant
     WeaponPresentation presentation;
     float operatorPitch=0;
+    int stowedWeapon=-1, stowedMelee=-1; // render only: back / holster gun and the class melee (0 knife, 1 katana)
+    armory::WeaponConfig stowedBuild;
     float rescuePose=0, rescueHelp=0; // Blackwater local articulated recovery / helping blend
     int worldWarFaction = -1; // Render-only, derived from authoritative PvP team.
     int operatorId = -1;          // multiplayer operator; -1 uses the enemy model
@@ -417,6 +426,7 @@ struct Enemy {
     int deathKind = -1;          // 0 knocked back, 1 crumples forward, 2 spins sideways; -1 = pick from seed (net clients)
     float deathSide = 1;         // +-1 which side the sideways death falls to
     float deathLift = 0, deathTilt = 0;              // corpse resting adjustment on ramps / stairs (see damageEnemy)
+    BodyAnim body;               // operator locomotion graph (body_graph.h); presentation only
     // --- anim extras (maintained by enemyAnimUpdate) ---
     float animYaw = 0, animTurn = 0;
     int animSteps = 0;           // foot plants so far (audio triggers on change)
@@ -674,12 +684,14 @@ bool serverEnabled();
 bool netxVoiceTalking();
 int netxVoiceChannel();
 
+namespace uikit { class Stack; }
 class Game {
     friend struct ArmoryGameAccess;
     friend struct ArmoryUiAccess;
     friend struct ArmoryPreviewAccess;
     friend struct ArmoryNetAccess;
     friend int runArmoryGameTests(Game&);
+    friend int runLoadoutTests(Game&);
     friend int runSquadSupportTests(Game&);
     friend int runSentryTests(Game&);
     friend int runArmoryNetTests(Game&);
@@ -725,6 +737,7 @@ class Game {
     friend int runRocketRiotEventTests(Game&);
     friend int runRocketRiotEventNetTests(Game&);
     friend int runRocketRiotMovementTests(Game&);
+    friend int runMoveTests(Game&);
     friend int runRocketRiotNetTests(Game&);
     friend int runRocketRiotArenaTests(Game&);
     friend int runKnockoutTests(Game&);
@@ -1239,10 +1252,17 @@ private:
     bool infectionGrappleActive(int id) const;
     bool infectionGrappleWindow(const Vec3& eye,const Vec3& dir,float range,InfectionGrapple& route) const;
     bool infectionGrappleWindowClear(const InfectionGrapple&) const;
+    int infectionGrappleWindowPane(const InfectionGrapple&) const;
+    bool infectionFrameRoute(const Vec3& eye,const Vec3& dir,InfectionGrapple& route) const;
+    bool infectionFrameRay(const Vec3& from,const Vec3& to,int pane=-1) const;
+    void infectionFrameTap();
+    void infectionFrameUpdate();
+    void infectionFrameHud();
+    InfectionFrameControl infectionFrameControl;
     bool infectionGrappleTucked(int id) const;
     int infectionGrappleWindowPhase=0;
     bool infectionGrappleAnchor(const InfectionGrapple& grapple,Vec3& anchor,bool rendered=false) const;
-    bool infectionGrappleAction(int id,int epoch,int life,int yaw,int pitch,bool release=false);
+    bool infectionGrappleAction(int id,int epoch,int life,int yaw,int pitch,bool release=false,bool frame=false);
     void infectionGrappleInput(bool release=false);
     bool infectionGrappleArmor(int id) const;
     void infectionGrappleEnd(PvpPlayer& p,bool reward=true);
@@ -1471,7 +1491,6 @@ private:
     void pvpTeamworkUpdate(float dt);
     void pvpTeamworkRead(const char* line);
     void pvpTeamworkMedals(const std::vector<PvpMedal>& medals);
-    void pvpDrawMedals();
     void pvpPostUpdate(float dt);
     void pvpPostInput();
     bool pvpPostRequest(int player,int epoch,int request,int action,int value);
@@ -1629,13 +1648,32 @@ private:
     void pvpDrawHud();                     // hud_fx.cpp: score / timer / points strip
     void pvpDrawSummary();                 // hud_fx.cpp: end of match card
     // extra PvP modes / streaks / perks (modes.h, modes_glue.cpp)
-    int perk = 0; float modeSyncT = 0; bool modeUseSent = false; size_t modePlayers = 0;
+    // ---- class systems (support_systems.cpp): perks, scorestreaks, lethal / tactical / field upgrade
+    bool openKit() const;                            // no class selected (tests, captures): old gadget pool, nothing to earn
+    int equipmentType(int slot) const;               // 0 lethal, 1 tactical, 2 field upgrade, as usable in this mode
+    unsigned perkMask() const;
+    bool hasPerk(int perk) const;
+    std::vector<int> streakChoices() const;          // the streaks this mode can award from the class, in slot order
+    std::vector<int> streakReady() const;            // what the streak key calls in next, first first
+    int streakAvailable(int owner, int streak) const;
+    bool streakConsume(int owner, int streak);       // host / offline only
+    bool streakProgress(int streak, int& have, int& need) const;
+    void streakActivate();
+    void streakInput(float dt);
+    void equipmentInput();
+    void fieldUpgradeTick(float dt);
+    float fieldCharge() const;                       // 0..1, 1 = ready
+    int equipAction = ACT_GRENADE;                   // the key that owns the item in hand
+    float streakLockT = 0; int streakHandType = -1;
+    std::map<std::pair<int,int>,float> fieldTimers;  // (owner, GrenadeType) -> seconds recharged
+    std::vector<std::pair<Vec3,float>> trackerPrints; float trackerT = 0;
+    float modeSyncT = 0; bool modeUseSent = false; size_t modePlayers = 0;
     void modesUpdate(float dt, bool authority);
     void modesOnEvent(const ModeEvent& e);
     void modesHostHit(const ModeHit& h);
     void modesDrawHud();
     void modesDrawWorld();
-    void modesMinimap(float mx, float my, float msz, float span, float padX, float padZ);
+    void modesMinimap(float mx, float my, float msz, float span, float padX, float padZ, const struct PvpMapTransform* view = nullptr);
     void modesScavenge();
     float modesReloadMul() const; float modesSprintMul() const; float modesRegenMul() const; float modesStepMul() const;
     void syncNetBots();
@@ -1712,6 +1750,10 @@ private:
     void practiceReset(bool resetStats);
     bool drawHeldWeaponPart(const Mat4& model,int id,const WeaponPresentation& pose,int attach=0);
     void updatePlayer(float dt);
+    void updatePlayerMotion(float dt);   // controller body; updatePlayer then refreshes player.loco
+    void updateLocoState(float dt);      // locomotion.cpp
+    bool modernMotion() const;           // false: Riot / Knockout / infected / MW4_LEGACY_MOTION physics
+    float sprintOutDelay(const WeaponState& state, int weapon, bool fromTac) const;
     void updateLocomotion(float dt);  // shared footfall phase, camera motion and footstep timing
     void updateWeapons(float dt);
     void updateEnemies(float dt);
@@ -1863,6 +1905,9 @@ private:
     int hudFxKillScore(bool head);                                // combo multiplier, streak banners, score pops; returns the score to award
     void hudFxBulletHit();                                      // a bullet of the current shot hit something (accuracy, one per trigger pull)
     void hudFxHitmarker(bool head, bool kill);
+    void hudFxArmorHit(int pvpVictim = 0);                        // marker of the current hit: armor soaked it
+    void hudFxArmorBreak();
+    void hudFxXp(int xp, const std::string& what);                // +XP popup
     void hudFxPlayerHurt(float dmg, const Vec3& src);             // from damagePlayer
     void hudFxPlayerDied(const std::string& by);                  // from killPlayer
     void hudFxWaveStart();
@@ -1891,15 +1936,15 @@ private:
     bool lineOfSight(const Vec3& a, const Vec3& b) const;
     bool canMelee(const Vec3& from, float fromScale, const Vec3& target, float reach) const;   // melee gate: reach + height band + LOS
     Vec3 hitNormal(const AABB& b, const Vec3& p) const;
-    void moveCircle(Vec3& pos, float radius, const Vec3& delta, float height, float stepH = STEP_HEIGHT) const;
+    void moveCircle(Vec3& pos, float radius, const Vec3& delta, float height, float stepH = STEP_HEIGHT, int ignoreCollider=-1) const;
     void clampToWorld(Vec3& p) const;
 
     // --- collision.cpp (documented in collision.h) ---
     void buildCollisionGrid();
     void addRamp(const Vec3& pos, const Vec3& size, int dir, float rise) { ramps.push_back(Ramp{pos, size, dir, rise}); }
-    float groundHeightAt(float x, float z, float radius, float currentY, float stepH = STEP_HEIGHT) const;
-    float ceilingHeightAt(float x, float z, float radius, float y) const;
-    bool hasHeadroom(float x, float z, float radius, float feetY, float height, float stepH) const;
+    float groundHeightAt(float x, float z, float radius, float currentY, float stepH = STEP_HEIGHT, int ignoreCollider=-1) const;
+    float ceilingHeightAt(float x, float z, float radius, float y, int ignoreCollider=-1) const;
+    bool hasHeadroom(float x, float z, float radius, float feetY, float height, float stepH, int ignoreCollider=-1) const;
     void settleOnGround(Vec3& p, float radius, float dt) const;
     bool rayWorldBrute(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal) const;
     bool rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal, bool anyHit, unsigned char skip = CF_NO_BULLET) const;   // skip: ColFlag bits a collider must NOT have to count
@@ -1910,7 +1955,7 @@ private:
     int runSettingsTests();           // settings_test.cpp: --settingstest (config file, key binding / sensitivity / auto reload routing)
     int runReloadTests();             // weapon_test.cpp: headless reload / ammo logic test (--reloadtest), returns #failures
     int runZombieTests();             // zombie_test.cpp: headless zombie mode test (--zombietest), returns #failures
-    bool circleBlocked(float x, float z, float y, float radius, float height, float stepH) const;   // moveCircle's overlap test (nav edge validation)
+    bool circleBlocked(float x, float z, float y, float radius, float height, float stepH, int ignoreCollider=-1) const;   // moveCircle's overlap test (nav edge validation)
     int surfaceKindAt(const Vec3& p) const;      // SurfKind (collision.h) of the surface at / under p
     int surfaceAt(const Vec3& hitPos) const;     // SND_IMPACT_* SoundId for a bullet hitting the world at hitPos
     int stepSoundAt(const Vec3& feet) const;     // SND_STEP_* SoundId for footsteps with feet at this point
@@ -1939,10 +1984,31 @@ private:
     void drawViewmodel(const Mat4& proj);
     int viewHandSkin() const;
     void drawHUD(const Mat4& vp);
+    // shared HUD widgets (hud_widgets.cpp)
+    void hudScoreStrip(const hudw::ScoreStrip& s);
+    void hudObjective(const hudw::Objective& o);
+    void hudBanner(const hudw::Banner& b);
+    void hudCard(const hudw::Card& c);
+    void hudPrompt(const hudw::Prompt& p);
+    void hudWaypoint(const Mat4& vp, const hudw::Waypoint& w);
+    void drawModeHud(const ModeHud& m, const Mat4& vp);
+    void hudNameplates(const Mat4& vp);
     void drawMenu();
     // --- menu.cpp: settings, menus, loading screen (menu / pause / settings share one row model)
     void menuBuildRows(std::vector<MenuRow>& rows);
-    void menuDrawPage(bool pauseCtx);
+    void menuDrawPage(bool pauseCtx);                 // pause list only; every other menu page is a uikit screen
+    // menu_screens.cpp: front end and settings as uikit screens; mu.page names the page on top of the stack
+    friend struct MenuScreen;
+    std::shared_ptr<uikit::Stack> screens;
+    void menuSync(bool pauseCtx);
+    void menuScreensFrame(float dt, bool pauseCtx);
+    void menuScreensDraw(bool pauseCtx);
+    void menuOpenPicker(int page);                    // push a picker even when that page is already below
+    void menuPicked(int returnPage);
+    void menuBack();
+    void menuSection(int section);                    // top navigation
+    bool menuFocus(int rowId);                        // focus a control on the current screen
+    bool menuQuickPick(unsigned roll, int& mode, int& map) const;
     bool menuNavigationInput();
     void menuNavigationDraw();
     std::string menuHelp(int id) const;
@@ -1955,7 +2021,7 @@ private:
     void menuGo(int page);
     void applyAudioSettings();
     void applyVideoSettings();
-    void showLoading(const char* what);
+    void showLoading(const char* what, float progress = 0, int pvpMode = -1);
     void drawCrosshair(float cx, float cy, float gap, float len, float lineA, float dotA);
     void drawFps();
     void drawPerfGraph();                 // gfx_perf.cpp: F3 frametime graph + per-pass GPU ms
@@ -1993,8 +2059,24 @@ private:
     bool squadEnabled() const;
     bool squadFriendly(int id) const;
     void squadDraw(const Mat4& vp);
-    void squadMinimap(float x,float y,float size,float span,float originX,float originZ,float padX,float padZ);
+    void squadMinimap(const struct PvpMapTransform& view);
     void drawCompass();
+    // ---- gameplay HUD widgets and their data (hud_gameplay.cpp)
+    void hudNoteShot(int key, bool player, const Vec3& pos);   // unsuppressed shot heard
+    void hudUpdateBlips(float dt);
+    bool hudBlipHostile(const HfxBlip& b) const;
+    bool hudRadarHides(int playerId) const;                    // Ghost, or our radar is jammed by a counter-UAV
+    std::vector<Vec3> hudSpottedEnemies();                     // enemies a UAV / drone shows right now
+    bool hudUavRevealsEnemies() const;
+    std::vector<HudEquip> hudEquipment() const;
+    std::vector<HudStreak> hudStreaks() const;
+    void hudDrawScoreBar();
+    void hudDrawVitals();
+    void hudDrawEquipment();
+    void hudDrawStreaks();
+    void hudDrawMedals();
+    void hudDrawKilledBy();
+    void hudDrawKillcam();
     void projectToScreen(const Mat4& vp, const Vec3& p, float& x, float& y, bool& visible) const;
 
     HINSTANCE hInst = nullptr;
@@ -2053,18 +2135,11 @@ private:
     // ---- plan 3 grenades / flash / smoke / bloom / queue / lunge state (see weapon_logic.h for the pure rules)
     int   flashGren = GRENADE_START_COUNT, smokeGren = GRENADE_START_COUNT;
     int   grenadeType = 0;            // selected GrenadeType (Y cycles)
-    // Gadget kit: a player carries exactly 3 gadgets (indices into the mode's pool). Y in play only cycles
-    // them; the picker opens on Y from the death screen and is the only place the kit can change.
+    // Runs with no class (tests, captures) carry 3 gadgets as indices into the mode's pool; a class uses equipmentType().
     int   gadgetKit[3] = {0, 1, 2};
-    bool  gadgetPickOpen = false;
-    bool  gadgetDraft[16] = {};
-    bool  gadgetKitEditable() const;
+    bool  gadgetPickOpen = false;     // never set since the death-screen picker was retired; free for the change-class modal
     int   gadgetPoolSize() const;
     int   gadgetPoolSlot(int i) const;
-    void  gadgetPickOpenNow();
-    void  gadgetPickClose(bool commit);
-    bool  gadgetPickUpdate();         // dead-screen input; true = swallow the respawn click this frame
-    void  gadgetPickDraw(float W, float H);
     bool  cooking = false;            // G held: the pin is out
     float cookT = 0;                  // seconds cooked so far
     // ---- throwing knives (throwing_knife.cpp): ACT_THROWKNIFE holds to aim, releases to throw; a direct hit kills outright
@@ -2138,17 +2213,57 @@ public:
     ArmoryPreview armoryPreview;
     int armoryMelee = 0;
     bool deathLoadoutOpen = false;
-    bool deathLoadoutAllowed() const;
+    // loadout.cpp: per-mode policy, the carry rule and the one path that issues a class (applyLoadout)
+    loadout::Carry carry;
+    armory::Loadout liveLoadout;                 // class issued at the last spawn / grace swap
+    loadout::LoadoutPolicy loadoutPolicyNow() const;
+    loadout::LoadoutPolicy loadoutPolicyFor(int player) const;
+    // game_net.cpp: the descriptor request / accept path (spawn and grace swaps)
+    bool loadoutNetHave = false, loadoutNetDirty = false, loadoutNetGrace = false, loadoutNetSentGrace = false;
+    unsigned loadoutNetReq = 0, loadoutNetAnswered = 0;
+    int loadoutNetLife = 0, loadoutNetEpoch = 0;
+    float loadoutNetRetry = 0;
+    std::string loadoutNetSent;
+    void loadoutNetPump();
+    bool loadoutNetAccept(int sender, int epoch, int life, unsigned req, bool grace, int operatorId, const std::string& token);
+    bool loadoutCarryActive() const;
+    bool loadoutCarries(int weapon) const;
+    std::vector<int> loadoutWeapons() const;
+    int  loadoutKeyWeapon(int key) const;
+    void loadoutGrant(int weapon);
+    void loadoutIssue(const armory::Loadout* selected, bool graceSwap);
+    bool loadoutApply(const armory::Loadout& selected, bool graceSwap);
     bool armoryVisible() const;
     void armoryOpen(int returnPage = 0);
     void armoryBack();
     void armoryFocusLost();
-    friend struct ProgUi;                  // prog_ui.cpp
+    void armoryClose();
+    loadout::LoadoutPolicy classEditorPolicy(int returnPage) const;
+    friend struct ClassUiAccess;           // armory_ui.cpp: weapon icons and preview
+    uikit::Stack classStack;               // Loadouts / picker / Gunsmith pages
+    armory::ClassContext classCtx;
+    // Change Class anytime (class_flow.cpp)
+    float classGraceT = 0, classGraceHealth = 0;
+    void classGraceStart();
+    void classGraceTick(float dt);
+    bool classGraceOpen() const { return classGraceT > 0; }
+    void classChanged();
+    bool classHotkey();
+    void classEditorDrop();
+    std::vector<uikit::Control> classRowControls() const;
+    void classPick(int id);
+    void classRowInput();
+    void classRowDraw();
+    // in-game first-run / crash notice
+    uikit::Stack welcome;
+    void welcomeOpen(const struct FirstRunNotice& notice);
+    bool welcomeFrame(float dt);
+    bool welcomeDraw();
     friend struct ProgGameAccess;          // prog_game.cpp
-    // profile / progression / cosmetics / spectate / killcam (prog_game.cpp, prog_ui.cpp, camo_gen.cpp)
+    // profile / progression / cosmetics / spectate / killcam (prog_game.cpp, camo_gen.cpp)
     prog::Runtime prt;
     void  progInit(bool readOnly = false);     // load profile.dat (readOnly: tests / screenshots never write it), announce level / title to the lobby
-    void  progSpawnApply();                    // deploy / respawn: apply the active class (zombie mode: secondary first)
+    void  progSpawnApply();                    // deploy / respawn: issue the selected class (zombie mode: secondary first)
     void  progKill(bool head, bool pvp, int weapon = -1); // Optional firing identity for delayed damage.
     void  progWaveClear();
     void  progObjective();
@@ -2159,18 +2274,15 @@ public:
     void  progKillcamOnKill(int killer, int victim);   // host: send the killcam to the victim
     void  progOverlayDraw();                   // toasts, spectate + killcam banners (HUD zones)
     GLuint progCamoTexture(int weapon);        // 0 = no camo selected for this weapon
-    void  progProfileFrame(float dt);          // main menu PROFILE page
-    void  progProfileDraw();
 private:
     // LAN lobby browser (lobby.cpp): the JOIN page, and the host-side info advertised to it
     LobbyBrowser lobby;
     std::string lobbyName, lobbySel, lobbyAddr;     // host: player-chosen lobby name (empty = "<NAME>'S GAME"); join page: selected host key, typed IP
-    bool lobbyAddrFocus = false, lobbyNameSel = false;   // lobbyNameSel: the host-page LOBBY NAME row is selected (typing)
-    int lobbyScroll = 0;
-    double lobbyClickT = -10;
+    bool lobbyPwOpen = false;                       // password prompt for a locked host
+    std::string lobbyPwText, lobbyPwIp;
+    int lobbyPwPort = 25900, lobbyModeFilter = -1;
+    bool lobbyHideFull = false;
     void  lobbyOpen();
-    void  lobbyFrame(float dt);
-    void  lobbyDraw();
     void  lobbyJoin(const std::string& ip, int port);
     double lobbyNextAdvertise=0;
     void  lobbyHostSync(bool force=false);

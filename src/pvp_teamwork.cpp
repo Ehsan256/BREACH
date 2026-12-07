@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hud_layout.h"
 #include <algorithm>
 #include <cmath>
 #include <sstream>
@@ -95,19 +96,3 @@ void Game::pvpTeamworkUpdate(float dt) {
     }
 }
 
-void Game::pvpDrawMedals() {
-    if(!pvpOn()||pvpm.over||pvpm.mode==PVP_EVOLUTION||hfx.pvpMedals.cards.empty()||state==ST_PAUSE)return;
-    const auto& card=hfx.pvpMedals.cards.front();
-    const float ui=std::min(width/1280.f,height/720.f),age=hfx.pvpMedals.age;
-    const float alpha=pvpFeedbackEase(age/.12f)*pvpFeedbackEase((1.8f-age)/.3f);
-    const float x=width*.5f,y=height*(state==ST_DEAD?.82f:.70f)-10*ui*(1-pvpFeedbackEase(age/.22f));
-    const Vec4 gold(.96f,.76f,.34f,alpha),white(.94f,.96f,1,alpha);
-    hud.rect(x-142*ui,y,284*ui,48*ui,{.02f,.04f,.055f,.88f*alpha});
-    hud.rect(x-142*ui,y,3*ui,48*ui,gold);
-    // A compact expanding diamond sits below the red elimination card.
-    const float r=(8+3*(1-pvpFeedbackEase(age/.22f)))*ui,cx=x-120*ui,cy=y+24*ui;
-    hud.line(cx,cy-r,cx+r,cy,1.5f*ui,gold);hud.line(cx+r,cy,cx,cy+r,1.5f*ui,gold);
-    hud.line(cx,cy+r,cx-r,cy,1.5f*ui,gold);hud.line(cx-r,cy,cx,cy-r,1.5f*ui,gold);
-    hud.centered(fontSmall,x+10*ui,y+5*ui,.49f*ui,gold,pvpMedalName(card.kind));
-    hud.centered(fontSmall,x+10*ui,y+27*ui,.31f*ui,white,"+"+std::to_string(card.points)+" SUPPORT");
-}

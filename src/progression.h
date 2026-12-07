@@ -6,8 +6,7 @@
 //  * Profile file: profile.dat next to the exe. Text, versioned ("BREACHPROF <n>"), FNV-1a checksum line, written to .tmp then renamed
 //    over the old file (the previous good file is kept as .bak). A corrupt / truncated / missing file never crashes: .bak is tried, then defaults.
 //    Version 1 migrates to Armory; the first save retains .v1.bak. Future versions open read-only.
-//  * Perk slot API: another module calls progRegisterPerks(list); a class stores a perk id (0 = none, 1..n = list index + 1).
-//    At spawn progPerkSpawnHook(perkId) is called (set it from the perk module).
+//  * Version LOADOUT_VERSION stores Loadout v2 (armory.h). Older files migrate on load (the old file is kept as .pre-loadout.bak).
 #include <functional>
 #include <map>
 #include <string>
@@ -18,9 +17,11 @@
 namespace prog {
 
 // Earlier production batches must reject future roster saves read-only.
-static const int VERSION = 3+(ARSENAL_WEAPON_COUNT+4)/5;
+static const int VERSION = 5+(ARSENAL_WEAPON_COUNT+4)/5;
+static const int LOADOUT_VERSION = 18;     // first format with Loadout v2 and without the legacy class records
+// Written before arsenal pistols were deleted: its weapon ids no longer match this roster.
+static const int RENUMBERED_VERSION = 17;
 static const int MAX_LEVEL = 55;
-static const int CLASS_SLOTS = 5;
 static const int WPN_MAX = WEAPON_STORAGE_CAP;
 static const int CAMO_COUNT = 12, CHARM_COUNT = 8, EMBLEM_COUNT = 8, TITLE_COUNT = 10;
 static const int NAME_MAX = 12;
@@ -36,15 +37,6 @@ int weaponXpValue(int ev);                // weapon XP granted to the weapon use
 
 // ---- unlock rules ----
 enum AttKind { ATT_OPTIC = 0, ATT_SUPP, ATT_GRIP };
-
-struct Class {
-    std::string name = "CLASS";
-    int primary = W_M4, secondary = W_DEAGLE, melee = 0, grenade = 0;     // weapon indices, melee 0 knife / 1 katana, grenade = GrenadeType
-    int optic[2] = {-1, -1};                                    // per gun (0 primary, 1 secondary): -1 = stock sight
-    bool supp[2] = {false, false}, grip[2] = {false, false};
-    int perk = 0;                                               // perk slot (0 none)
-    bool used = false;
-};
 
 enum ChKind { CH_KILLS = 0, CH_HEADSHOTS, CH_WAVES, CH_OBJECTIVES, CH_WEAPON_KILLS, CH_XP, CH_COUNT };
 struct ChallengeDef { int kind = 0, param = 0, target = 1, reward = 0; };
@@ -62,9 +54,8 @@ struct Profile {
     int kills = 0, headshots = 0, deaths = 0, waves = 0, objectives = 0, matches = 0, wins = 0;
     long playSec = 0;
     long wxp[WPN_MAX] = {};
-    Class cls[CLASS_SLOTS];
-    int activeClass = -1;                                   // -1 = no class: deploy with the ARSENAL choice
-    std::array<int, 3> arsenalGadgets{{0, 1, 2}};             // Kit used without an active Armory loadout.
+    int startClass = -1;                                    // not saved: slot migration made for the old start-weapon choice
+    std::array<int, 3> arsenalGadgets{{0, 1, 2}};             // Not saved: gadget kit while no class is selected, or a preset one.
     std::array<int, 10> weaponKeys{{W_M4,W_M134,W_M24,W_KATANA,W_SPAS,W_M320,W_MP7,W_AK,W_DEAGLE,W_RPG}}; // Slots 1..9,0; RPG has a normal number key.
     int camo[WPN_MAX] = {};                                 // selected camo per weapon (0 = none)
     int charm = -1, emblem = 0, title = 0;                  // -1 = no charm
@@ -89,20 +80,7 @@ const char* charmName(int i);
 const char* emblemName(int i);
 const char* titleName(int i);
 
-// ---- perk slot (leave-a-hook API) ----
-struct PerkInfo { const char* name; int minLevel; };
-void progRegisterPerks(const PerkInfo* list, int n);      // replaces the registered list (copy)
-int  progPerkCount();
-const PerkInfo* progPerk(int id);                           // id 1..count, nullptr otherwise
-extern std::function<void(int perkId)> progPerkSpawnHook;   // called at spawn with the class perk (only when perk > 0)
-
-// ---- classes ----
-// Fixes a class in place so it is always playable; returns the number of fields that had to change.
-// primary / secondary: firearm or launcher (never the katana), secondary != primary. Attachments must be allowed on the gun AND unlocked.
-int  classValidate(Class& c, const Profile& p);
-bool classIsValid(const Class& c, const Profile& p);
-std::string classSanitizeName(const std::string& s);
-Class classDefault(int slot);
+std::string classSanitizeName(const std::string& s);       // loadout names
 
 // ---- awards ----
 struct AwardResult { int xp = 0, levelBefore = 1, levelAfter = 1, challengesDone = 0, bonusXp = 0; };
@@ -115,7 +93,7 @@ void noteDeath(Profile& p);
 enum LoadStatus { PL_OK = 0, PL_MISSING, PL_CORRUPT_DEFAULTS, PL_RECOVERED_BAK, PL_UNSUPPORTED_VERSION };
 std::string serialize(const Profile& p);
 bool parse(const std::string& text, Profile& out);           // false = malformed / unsupported version (out untouched)
-void sanitize(Profile& p);                                   // clamp everything, validate classes
+void sanitize(Profile& p);                                   // clamp everything, validate loadouts
 bool saveTo(const Profile& p, const std::string& path);      // atomic (tmp + rename), keeps path.bak
 int  loadFrom(const std::string& path, Profile& out);        // LoadStatus, never throws, out is always valid afterwards
 std::string profilePath();                                   // <exe folder>\profile.dat
@@ -171,6 +149,7 @@ struct KcPlayer {
 
 // ---- per-run runtime state owned by Game (prog_game.cpp); plain data so game.h only needs this header
 struct Runtime {
+    int xpEvent[XPE_COUNT] = {}, xpBonus = 0;   // XP earned this match, for the post-match breakdown
     bool camOn = false;                                        // camera override (spectate / killcam), read by Game::cameraPos / Forward / Right
     float camX = 0, camY = 0, camZ = 0, camYaw = 0, camPitch = 0;
     SpecState spec;                                            // dead player's follow target / free cam
