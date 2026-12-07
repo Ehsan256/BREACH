@@ -188,6 +188,7 @@ std::string Game::menuHelp(int id) const {
         case RID_CHCOLOR:return "Choose a crosshair color that stands out against the battlefield.";
         case RID_CHSIZE:return "Adjust crosshair size. The preview reflects your current choice.";
         case RID_DMGNUM:return "Show damage values when you hit an enemy.";
+        case RID_REDUCEMOTION:return "Stop menu pages sliding and fading, and move the focus highlight instantly.";
         case RID_AUTORELOAD:return "Begin reloading automatically when the magazine is empty.";
         case RID_AUTOUPGRADE:return "In wave modes, automatically upgrade the weapon you hold when you have enough points.";
         case RID_SKIN:return gameMode==MODE_EXTRACTION && state!=ST_MENU?"Choose your operator before starting an Extraction operation.":"Choose Ghost, Captain Price, Soap or Farah. Each has a signature weapon; other players see your selected operator.";

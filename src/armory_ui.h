@@ -1,5 +1,6 @@
 #pragma once
 #include "armory.h"
+#include "ui/ui_core.h"
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -17,18 +18,9 @@ enum UiAction { A_NONE, A_BACK, A_CATEGORY, A_FILTER, A_WEAPON, A_EQUIPMENT, A_K
     A_ZOOM, A_ORBIT_RESET, A_CONFIRM, A_CANCEL, A_NAME_KEY, A_NAME_BACKSPACE, A_NAME_SAVE,
     A_SAVE_RETRY, A_PERK, A_WEAPON_KEY, A_SEARCH,
     A_OVERVIEW, A_CHANGE_PRIMARY, A_CHANGE_SECONDARY, A_MANAGE, A_SAVE_BUILD, A_DISCARD, A_BROWSE_GEAR, A_BROWSE_MELEE };
-struct UiRect {
-    float x = 0, y = 0, w = 0, h = 0;
-    float right() const { return x + w; }
-    float bottom() const { return y + h; }
-    bool contains(float px, float py) const { return px >= x && py >= y && px < right() && py < bottom(); }
-};
-struct UiControl {
-    UiRect rect;
-    int action = A_NONE, value = 0;
-    std::string label, detail;
-    bool enabled = true, selected = false;
-};
+// Rectangles, controls and spatial navigation are the shared toolkit's (ui/ui_core.h).
+using UiRect = uikit::Rect;
+using UiControl = uikit::Control;
 struct UiState {
     bool initialized = false;
     int returnPage = 0, screen = LOADOUT_OVERVIEW, category = UI_ALL, filter = FILTER_ALL;
@@ -88,21 +80,7 @@ inline void uiOrbit(UiState& ui, float dx, float dy, float dz = 0) {
 }
 // Directional navigation uses visual positions, including disabled items so restrictions remain inspectable.
 inline int uiNavigate(const std::vector<UiControl>& controls, int current, int dx, int dy) {
-    if (controls.empty()) return -1;
-    if (current < 0 || current >= (int)controls.size()) return 0;
-    auto center = [](const UiRect& r, bool x) { return x ? r.x+r.w*.5f : r.y+r.h*.5f; };
-    float best = 1e30f;
-    int found = current;
-    const auto& from = controls[current].rect;
-    for (int i=0; i<(int)controls.size(); ++i) {
-        if (i==current) continue;
-        float x = center(controls[i].rect,true)-center(from,true), y = center(controls[i].rect,false)-center(from,false);
-        float along = dx ? x*dx : y*dy, across = dx ? std::fabs(y) : std::fabs(x);
-        if (along <= .5f) continue;
-        float score = along + across*3.f + across*across/std::max(1.f,along);
-        if (score < best) { best=score; found=i; }
-    }
-    return found;
+    return uikit::navigate(controls, current, dx, dy);
 }
 std::vector<int> uiWeaponList(const UiState&, const Inventory&);
 std::vector<UiControl> uiControls(const UiState&, const prog::Profile&, const UiLayout&, int operatorId);
