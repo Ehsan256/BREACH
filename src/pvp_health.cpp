@@ -113,7 +113,13 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     const float soaked=(weapon==AIR_WEAPON||weapon==GUNSHIP_WEAPON)?0.f:std::min(target->armor,damage*(huntOn()&&hunt.hunter(victim)?.75f:ARMOR_ABSORB));
     const float healthLost=std::min(target->health,damage-soaked);
     target->armor=std::max(0.f,target->armor-soaked);target->health=std::max(0.f,target->health-healthLost);
-    if(ambushStrike&&healthLost+soaked>0){pvpm.find(attacker)->infection.ambushUntil=0;pvpSyncT=0;}
+    if(ambushStrike&&healthLost+soaked>0){
+        auto& field=pvpm.find(attacker)->infection;
+        // Only the host-confirmed first connected claw spends this reward.
+        // An already-ready cable stays ready; no charge is banked for later.
+        field.grapple.ready-=std::min(INFECTION_AMBUSH_REFUND,std::max(0.f,field.grapple.ready-pvpm.t));
+        field.ambushUntil=0;pvpSyncT=0;
+    }
     if(infectionOn()&&target->health<=0){infectionGrappleEnd(*target,false);target->infection.ambushUntil=0;}
     if(christmasOn()&&christmas.isSanta(victim))christmas.santaHealth=target->health;
     target->lastDamage=0;
