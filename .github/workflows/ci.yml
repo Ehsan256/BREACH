@@ -3,6 +3,20 @@ on:
   push:
   pull_request:
 jobs:
+  repository-recovery:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Report rewritten main history
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.forced == true
+        shell: pwsh
+        run: throw 'Main history was force-rewritten. Use feature branches and enable server-side force-push protection.'
+      - name: Test main recovery and local push guard
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/test-main-recovery.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Repository recovery tests failed' }
   windows:
     runs-on: windows-latest
     timeout-minutes: 90

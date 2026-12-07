@@ -5,6 +5,11 @@ Solo survival / deathmatch / practice / zombie modes, plus LAN co-op over UDP (p
 Architecture and how-to guides: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Asset licences: [CREDITS.md](CREDITS.md).
 Menu navigation and shortcuts: [docs/menu.md](docs/menu.md).
 
+If `git pull origin main` produces many conflicts after the history cleanup,
+use the [one-time main recovery guide](docs/git-recovery.md). It preserves local
+work and restores normal fast-forward pulls. New contributors can run
+`repair-main.bat` on main to install the same local pull and push safeguards.
+
 The [redesigned menus](docs/MENU_REDESIGN_2026_11.md) keep modes inside Play and
 Multiplayer. Loadouts opens your kit first; Customize Weapon separates
 attachments from appearance. Hover highlights only: click to select a change,
