@@ -8,6 +8,7 @@
 #include <cstdint>
 #include "netx.h"
 #include "net_motion.h"
+#include "locomotion.h"
 #include "net_pvp_snapshot.h"
 #include "weapon_presentation.h"
 #include "armory_net.h"
@@ -15,13 +16,14 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-    static const int NET_PROTO = 81;     // 81: validated frame breaches, double-tap input and fast movement; IF18.
+    static const int NET_PROTO = 82;     // 82: locomotion block on P (30 Hz) and on operator B lines (with pitch + presentation).
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
 // Bandwidth is NOT capped: the host sends one "B" line per replicated bot to every peer 10x/s (~85 bytes, ~11 lines per datagram), see netEstimateHostBytesPerSec.
 static const int NET_MAX_PLAYERS = 8;
 static const int NET_REL_MAX = 48;
+static const float NET_MOVE_INTERVAL = 1.f / 30;   // "P" snapshots
 static const float NET_BOT_TIMEOUT = 3.0f;   // client: a bot absent from the snapshots this long is a ghost and is removed
 static const float NET_PLAYER_TIMEOUT = 6.0f; // client: a remote player the host stopped reporting
 
@@ -120,6 +122,7 @@ struct NetPlayer {
     bool antiAirEquipped=false;   // Host-owned launcher state; ordinary firearm reports are blocked.
     bool gunshipLocked=false;      // Host owns seated position and rejects firearm reports while linked.
     WeaponPresentation presentation;
+    LocoState loco; bool hasLoco=false;    // owner's movement state, presentation only
     armory::WeaponConfig armoryConfig;
     bool armoryConfigured=false;
     int pvpLife=0, ownerLife=0;
@@ -157,6 +160,8 @@ struct NetBot {
     float x = 0, y = 0, z = 0, yaw = 0, hp = 100;
     bool alive = true;
     float muzzle = 0;
+    // operator bots (pvpId / coopId): movement state, aim pitch and held-weapon presentation
+    bool hasLoco=false; LocoState loco; float pitch=0; WeaponPresentation pose;
     float seen = 0;             // client: realNow() of the last snapshot line that mentioned this bot (ghost cleanup, NetBotRepl::prune)
 };
 
@@ -186,6 +191,7 @@ class Net {
     friend int runArmoryNetTests(Game&);
     friend int runReconnectTests(Game&);
     friend int runExtractionNetTests(Game&);
+    friend int runBodyTests(Game&);
 public:
     bool huntActive=false;
     std::function<bool(int,Vec3&,float&,float&,int&)> huntMoveGate;
@@ -226,6 +232,7 @@ public:
     int preferredTeam() const { return m_preferredTeam; }
     void setLocalAttach(int packed) { m_localAttach = packed & 15; }    // appended to the "P" packet (B3)
     void setLocalPresentation(const WeaponPresentation& p) { m_localPresentation=validWeaponPresentation(p)?p:WeaponPresentation(); }
+    void setLocalLoco(const LocoState& s) { m_localLoco=s; m_hasLocalLoco=true; }   // appended to "P"; never gameplay
     void setLocalArmory(const armory::WeaponConfig& c);
     std::function<armory::WeaponConfig(int weapon)> localArmory; // deployed state only; called at hit creation
     std::function<bool(int shooter,const armory::WeaponConfig&)> armoryGate; // host mode policy, no account ownership claims
@@ -454,6 +461,7 @@ private:
     std::vector<RelPeer> m_rel;              // host: one per peer; client: at most one (the host)
     int m_localAttach = 0;
     WeaponPresentation m_localPresentation;
+    LocoState m_localLoco; bool m_hasLocalLoco=false;
     armory::WeaponConfig m_localArmory;
     armory::WeaponConfig localArmoryConfig(int weapon) const;
     bool acceptArmory(int shooter,const armory::WeaponConfig&) const;
