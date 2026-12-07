@@ -1100,6 +1100,7 @@ bool Game::pvpStart(int mode) {
     return true;
 }
 void Game::pvpStop() {
+    postLoadoutsDrop();
     audio.stopClip(); infectionVoiceUntil=0;   // a long breath must not follow into the menu
     infectionWorldStop();
     rocketRiotReset();knockoutReset();christmasReset();

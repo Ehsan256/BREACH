@@ -426,7 +426,7 @@ void Game::update(float dt) {
     if(pvpOn()&&pvpm.over) {
         classEditorDrop();
         if(net.active()){netPushLocal();net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;}netHandleEvents();}
-        pvpUpdate(dt);pvpPostInput();updateFX(dt);hudFxUpdate(dt);
+        pvpUpdate(dt);if(pvpPost.loadouts)arsenalFrame(dt);else pvpPostInput();updateFX(dt);hudFxUpdate(dt);
         return;
     }
     if (state == ST_PAUSE) {

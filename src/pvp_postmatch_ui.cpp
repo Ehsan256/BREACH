@@ -1,4 +1,5 @@
 #include "game.h"
+#include "pad.h"
 #include <algorithm>
 #include <cmath>
 
@@ -103,6 +104,10 @@ void Game::pvpDrawSummary() {
             hud.rect(left+405*u,y,145*u,32*u,{.08f,.26f,.23f,1});
             text(left+415*u,y+6*u,.37f,green,"[G] START MODE");
         }
+    }
+    if(postLoadoutsAvailable()) {
+        hud.rect(l.x+700*u,l.teamY+20*u,230*u,32*u,{.07f,.13f,.15f,1});
+        text(l.x+712*u,l.teamY+26*u,.37f,white,(padInUse()?std::string("[Y]"):"["+keyName(g_set.key[ACT_CHANGE_CLASS])+"]")+" LOADOUTS");
     }
     const int total=(int)pvpPost.lobby.p.size(),ready=pvpPost.lobby.readyCount();
     right(l.x+l.w-20*u,huntStage?l.readyY-18*u:l.teamY+24*u,.38f,dim,std::to_string(ready)+" / "+std::to_string(total)+" READY");

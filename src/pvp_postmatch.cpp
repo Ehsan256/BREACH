@@ -1,5 +1,6 @@
 #include "game.h"
 #include "hud_layout.h"
+#include "pad.h"
 #include "mapdef.h"
 #include <algorithm>
 #include <cmath>
@@ -267,7 +268,8 @@ void Game::pvpPostInput() {
         if(pressed[VK_ESCAPE]||pressed[VK_RETURN]){pvpStop();net.leave();netChoice=0;state=ST_MENU;menuGo(0);captureMouse(false);}
         return;
     }
-    if(pressed[VK_ESCAPE]){pvpStop();net.leave();netChoice=0;netAutoDeploy=false;state=ST_MENU;menuGo(0);captureMouse(false);return;}
+    // The controller's B also arrives as Esc; backing out of Loadouts must not leave the session, so only START does.
+    if(pressed[VK_ESCAPE]&&!(padPressedButtons()&0x2000)){pvpStop();net.leave();netChoice=0;netAutoDeploy=false;state=ST_MENU;menuGo(0);captureMouse(false);return;}
     const auto l=pvpPostLayout(width,height);POINT pt{};GetCursorPos(&pt);if(hwnd)ScreenToClient(hwnd,&pt);
     const auto inside=[&](float x,float y,float w,float h){return clicked&&pt.x>=x&&pt.x<x+w&&pt.y>=y&&pt.y<y+h;};
     if (infectionOn() && net.isHost()) {
@@ -278,6 +280,8 @@ void Game::pvpPostInput() {
             return;
         }
     }
+    if(postLoadoutsAvailable()&&(pressed[g_set.key[ACT_CHANGE_CLASS]]||(padPressedButtons()&0x8000)||
+        inside(l.x+700*l.ui,l.teamY+20*l.ui,230*l.ui,32*l.ui))){armoryOpen();return;}
     const auto* me=localEntry(pvpPost,pvpLocalId());
     if(pressed[VK_RETURN]||inside(l.x+20*l.ui,l.readyY,l.w-40*l.ui,43*l.ui))pvpPostAction(0,me&&!me->ready?1:0);
     if(huntResultActive())return; // Brief battlefield stage keeps ready/leave usable, but hides vote controls.

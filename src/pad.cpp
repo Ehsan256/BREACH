@@ -136,7 +136,7 @@ void padFrame(Game& g, float dt) {
     freshButtons = ch & b;
     if (freshButtons || mx != 0 || my != 0 || lkx != 0 || lky != 0 || rt > 0.05f || lt > 0.05f) lastInputPad = true;
 
-    if (g.state == ST_PLAY) {
+    if (g.state == ST_PLAY && !(g.pvpOn() && g.pvpm.over)) {
         bool want[4] = { my > 0.35f, mx < -0.35f, my < -0.35f, mx > 0.35f };
         for (int i = 0; i < 4; i++) if (want[i] != mvDown[i]) { g.inputKey(g_set.key[moveAct[i]], want[i], false); mvDown[i] = want[i]; }
         float inv = g_pad.invertY ? -1.0f : 1.0f;

@@ -843,14 +843,16 @@ void Game::updateMenu(float dt) {
             matchApplied=matchDraft=net.sessionRules;net.sessionFresh=false;
         }
         if(netAutoDeploy&&!net.sessionStarted){menuGo(PG_MULTI);netAutoDeploy=false;menuNotice="CONNECTED - WAITING FOR HOST";menuNoticeT=6;}
-        if(net.sessionStarted&&!mu.operatorChoosing){netAutoDeploy=false;deploy();return;}
+        // the match never waits for the Loadouts editor: what was auto-saved is what spawns
+        if(net.sessionStarted&&!mu.operatorChoosing){netAutoDeploy=false;if(armoryVisible())armoryClose();deploy();return;}
     }
     if (net.status() == NET_FAILED) {
         menuNotice = net.statusText();
         menuNoticeT = 6.0f;
         netAutoDeploy = false;
         net.leave();
-        if (mu.page != PG_MULTI && mu.page != PG_LOBBY) netChoice = 0;
+        const int page = mu.page == PG_ARSENAL ? armoryUi.returnPage : mu.page;
+        if (page != PG_MULTI && page != PG_LOBBY) netChoice = 0;
     }
     menuFrame(dt, false);
 }
@@ -869,6 +871,8 @@ bool Game::menuNavigationInput() {
         if(classStack.top()&&classStack.top()->dirty()) {
             armoryUi.note("SAVE OR DISCARD YOUR EDIT BEFORE CHANGING SECTION");return true;
         }
+        // changing section drops the connection; from a live lobby only Back leaves this page (and returns to it)
+        if(i!=2&&net.active()){armoryUi.note("YOU ARE IN A LOBBY - PRESS BACK TO RETURN TO IT");clearGameplayInput();return true;}
         if(i!=2) { armoryFocusLost(); menuSection(i); }
         clearGameplayInput();return true;
     }

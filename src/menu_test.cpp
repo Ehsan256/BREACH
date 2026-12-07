@@ -1,5 +1,6 @@
 #include "game.h"
 #include "menu_layout.h"
+#include "menu_navigation.h"
 #include "mapdef.h"
 #include "menu_internal.h"
 #include "ui/ui_core.h"
@@ -197,6 +198,24 @@ int Game::runMenuTests() {
     t.menuActivate(RID_MATCHSET);
     check("Lobby match rules open without deployment",t.msUi.open&&t.state==ST_MENU);
     t.matchModalClose();
+    {
+        auto hostReady=[&](){for(const auto& p:t.net.players())if(p.local)for(const auto& q:t.net.lobbyCtl.p)if(q.id==p.id)return q.ready;return false;};
+        t.net.lobbySetReady(true); key(0);
+        const bool readyBefore=hostReady();
+        key(g_set.key[ACT_CHANGE_CLASS]);
+        const bool opened=t.armoryVisible()&&t.net.isHost()&&t.armoryUi.returnPage==PG_MULTI;
+        const MenuRect home=menuSectionRect(1280,720,0);
+        click(home.x+home.w*.5f,home.y+home.h*.5f);
+        const bool held=t.armoryVisible()&&t.net.isHost();
+        t.mu.mx=t.mu.my=0;
+        t.inputKey(VK_ESCAPE,true,false); key(0);
+        check("Lobby Loadouts opens and returns to the same lobby",opened&&!t.armoryVisible()&&t.mu.page==PG_MULTI&&t.net.isHost()&&t.net.generation==stableGeneration&&!t.net.sessionStarted);
+        check("The top bar cannot drop a live lobby from Loadouts",held);
+        check("Opening Loadouts keeps the ready flag",readyBefore&&hostReady());
+        t.menuFocus(RID_SCREEN0+18); key(VK_RETURN);
+        check("The lobby's Loadouts button opens the editor",t.armoryVisible());
+        t.armoryBack(); key(0);
+    }
     key(VK_ESCAPE); const bool closeAsked=asking()&&t.net.isHost(); key(VK_ESCAPE);
     check("Back from a hosted lobby asks first and cancel keeps it open",closeAsked&&t.net.isHost()&&t.mu.page==PG_MULTI);
     key('E');

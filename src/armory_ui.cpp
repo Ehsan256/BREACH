@@ -2,6 +2,8 @@
 #include "armory_ui.h"
 #include "armory_preview.h"
 #include "menu_layout.h"
+#include "menu_navigation.h"
+#include "pad.h"
 #include "ui/ui_widgets.h"
 #include <cstdio>
 
@@ -111,6 +113,10 @@ std::string restriction(int w, int op) {
     if (m->collection == SIGNATURE && m->operatorId != op) return std::string("REQUIRES ") + skinName(m->operatorId);
     return "";
 }
+std::string upper(std::string s) {
+    for (char& c : s) c = (char)toupper((unsigned char)c);
+    return s;
+}
 std::string partName(int id) {
     const auto* d = attachmentDef(id);
     return d ? d->name : "STOCK";
@@ -200,7 +206,8 @@ struct ClassScreen : uikit::Screen {
 
 // ------------------------------------------------------------------------------------------------- slot picker
 struct PickScreen : ClassScreen {
-    int slot, category = -1;
+    int slot, category = -1, filter = PICK_ALL;
+    std::string search, listed;      // listed: the query the list was last built for
     PickScreen(ClassContext& context, int s) : ClassScreen(context), slot(s) { state.focus(CA_PICK, current()); }
     bool weapons() const { return slot <= CS_SECONDARY; }
     int current() const {
@@ -212,11 +219,17 @@ struct PickScreen : ClassScreen {
         if (slot == CS_FIELD) return l.fieldUpgrade;
         return slot < CS_STREAK1 ? l.perks[slot - CS_PERK1] : l.streaks[slot - CS_STREAK1];
     }
+    // the list follows the draft while the search is being typed; cancelling restores the committed text
+    std::string query() const { return state.editing && state.focusAction == CA_SEARCH ? state.editText : search; }
     std::vector<int> options() const {
         std::vector<int> out;
         if (weapons()) {
-            for (const auto& w : weaponDefs())
-                if (!isRemovedWeapon(w.weapon) && w.category != MELEE && (category < 0 || w.category == category)) out.push_back(w.weapon);
+            const std::string q = upper(query());
+            for (const auto& w : weaponDefs()) {
+                if (isRemovedWeapon(w.weapon) || w.category == MELEE || (category >= 0 && w.category != category)) continue;
+                if (filter != PICK_ALL && ownsWeapon(c.profile->inventory, w.weapon) != (filter == PICK_OWNED)) continue;
+                if (upper(weaponName(w.weapon)).find(q) != std::string::npos) out.push_back(w.weapon);
+            }
         } else if (slot == CS_MELEE) out = {0, 1};
         else if (slot <= CS_FIELD) {
             for (int t = 0; t < GT_COUNT; ++t)
@@ -249,11 +262,21 @@ struct PickScreen : ClassScreen {
             static const char* names[] = {"ALL", "ASSAULT", "SMG", "SHOTGUN", "SNIPER", "LMG", "PISTOL", "LAUNCHER"};
             for (int i = 0; i < 8; ++i)
                 f.add(uikit::TAB, CA_CATEGORY, {m + i * 148 * s, top, 140 * s, 44 * s}, names[i], categories[i]).selected = category == categories[i];
-            top += 60 * s;
+            top += 56 * s;
+            Control& find = f.add(uikit::TEXT_FIELD, CA_SEARCH, {m, top, 360 * s, 44 * s}, "SEARCH");
+            find.text = search; find.maxLength = 18;
+            static const char* filters[] = {"ALL", "OWNED", "LOCKED"};
+            for (int i = 0; i < 3; ++i)
+                f.add(uikit::BUTTON, CA_FILTER, {m + (372 + i * 108) * s, top, 100 * s, 44 * s}, filters[i], i).selected = filter == i;
+            uikit::Shortcut key;
+            key.id = CA_SEARCH; key.vk = VK_OEM_2; key.pad = 0x8000; key.label = "SEARCH";
+            f.shortcuts.push_back(key);
+            top += 56 * s;
         }
         const auto list = options();
         const Rect view = {m, top, 640 * s, H - top - 110 * s};
         uikit::ScrollRegion& region = state.region(0, view, list.size() * 56 * s);
+        if (listed != query()) { listed = query(); region.offset = 0; }
         for (int i = 0; i < (int)list.size(); ++i) {
             const int id = list[i];
             const std::string why = requirement(id);
@@ -271,6 +294,7 @@ struct PickScreen : ClassScreen {
     void paint(Painter& p) override {
         background(p, slotTitle(slot), c.viewed().name);
         if (!weapons()) return;
+        if (options().empty()) p.text(MARGIN * 2 * p.s, 316 * p.s, TYPE_LABEL, DIM, "NO MATCHING WEAPONS - CHANGE THE SEARCH OR FILTER", 640 * p.s);
         const float s = p.s, x = MARGIN * 2 * s + 700 * s, w = p.W - x - MARGIN * 2 * s;
         const int d = described();
         const int weapon = d >= 0 && last.controls[d].action == CA_PICK ? last.controls[d].value : current();
@@ -285,8 +309,21 @@ struct PickScreen : ClassScreen {
     void event(uikit::Stack& stack, const Event& e) override {
         if (commonEvent(stack, e)) return;
         if (e.type == Event::DENIED) { if (e.action == CA_PICK) c.ui->note(requirement(e.value)); return; }
+        if (e.type == Event::SHORTCUT && e.action == CA_SEARCH) {
+            state.focus(CA_SEARCH);
+            state.editing = true; state.editText = search; state.osk = state.pad; state.keyAt = 10;
+            return;
+        }
+        if (e.type == Event::CHANGE && e.action == CA_SEARCH) {
+            search = e.text;
+            rewind();
+            const auto list = options();
+            if (!list.empty()) state.focus(CA_PICK, list.front());
+            return;
+        }
         if (e.type != Event::ACTIVATE) return;
         if (e.action == CA_CATEGORY) { category = e.value; rewind(); return; }
+        if (e.action == CA_FILTER) { filter = e.value; rewind(); return; }
         if (e.action != CA_PICK || !c.custom() || !requirement(e.value).empty()) return;
         const int id = e.value;
         c.edit([&] {
@@ -559,7 +596,19 @@ uikit::Rect classPreviewRect(uikit::Screen* top, float W, float H) {
 } // namespace armory
 
 // ------------------------------------------------------------------------------------------------- game glue
-bool Game::armoryVisible() const { return (state==ST_DEAD&&deathLoadoutOpen) || (state==ST_MENU && mu.page==4) || (state==ST_PAUSE && mu.pausePage==2); }
+bool Game::postLoadoutsAvailable() const {   // Christmas and the Hunt battlefield stage draw their own result screens
+    return pvpOn() && pvpm.over && pvpPost.open && !christmasOn() && !huntResultActive();
+}
+void Game::postLoadoutsDrop() {
+    if (!pvpPost.loadouts) return;
+    pvpPost.loadouts = false;
+    classStack.clear();
+    armoryUi.cancelTransient();
+    armoryUi.initialized = armoryUi.resumeOnClose = false;
+    clearGameplayInput();
+}
+
+bool Game::armoryVisible() const { return (pvpPost.loadouts && pvpOn() && pvpm.over) || (state==ST_DEAD&&deathLoadoutOpen) || (state==ST_MENU && mu.page==4) || (state==ST_PAUSE && mu.pausePage==2); }
 
 loadout::LoadoutPolicy Game::classEditorPolicy(int returnPage) const {
     if (state != ST_MENU) return loadoutPolicyNow();
@@ -584,8 +633,11 @@ void Game::armoryOpen(int returnPage) {
     classCtx.changed = [this] { classChanged(); };
     classStack.clear();
     classStack.push(armory::makeClassScreen(classCtx));
-    deathLoadoutOpen = state == ST_DEAD;
-    if (deathLoadoutOpen) { captureMouse(false); prt.kc.skip(); if (auto* local = pvpm.find(pvpLocalId())) local->respawnRequested = false; }
+    // Over the results screen the match state stays as it is, so ready / vote / countdown carry on underneath.
+    pvpPost.loadouts = pvpOn() && pvpm.over && state != ST_MENU;
+    deathLoadoutOpen = state == ST_DEAD && !pvpPost.loadouts;
+    if (pvpPost.loadouts) { captureMouse(false); mu.pausePage = 0; }
+    else if (deathLoadoutOpen) { captureMouse(false); prt.kc.skip(); if (auto* local = pvpm.find(pvpLocalId())) local->respawnRequested = false; }
     else if (state == ST_PAUSE) { mu.pausePage = 2; mu.confirm = 0; }
     else menuGo(PG_ARSENAL);
     clearGameplayInput();
@@ -596,6 +648,7 @@ void Game::armoryFocusLost() {
 }
 
 void Game::armoryClose() {
+    if (pvpPost.loadouts) { postLoadoutsDrop(); return; }
     const bool resume = armoryUi.resumeOnClose;
     classStack.clear();
     armoryUi.cancelTransient();
@@ -619,6 +672,8 @@ void Game::armoryClose() {
 // Esc / B: one level at a time (dialog, open field, picker page, editor).
 void Game::armoryBack() {
     uikit::Screen* top = classStack.top();
+    // START reaches here as Esc, but on the on-screen keyboard it means DONE (the toolkit reads the button).
+    if (top && top->state.editing && (padPressedButtons() & 0x0010)) return;
     if (top && (top->state.dialog.open || top->state.dropOpen || top->state.editing))
         top->state.dialog.open = top->state.dropOpen = top->state.editing = false;
     else if (classStack.depth() > 1) classStack.pop();
@@ -629,8 +684,9 @@ void Game::armoryBack() {
 void Game::arsenalFrame(float dt) {
     if (!armoryUi.initialized || classStack.empty()) armoryOpen();
     if (armoryUi.noticeT > 0) armoryUi.noticeT -= dt;
-    if (state != ST_MENU) classCtx.policy = loadoutPolicyNow();
-    const auto* streaks = state != ST_MENU && state != ST_DEAD && pvpOn() ? pvpm.ms.find(pvpLocalId()) : nullptr;
+    // follows the host too: a lobby client's mode can change while the editor is open
+    classCtx.policy = state != ST_MENU ? loadoutPolicyNow() : classEditorPolicy(armoryUi.returnPage);
+    const auto* streaks = state != ST_MENU && state != ST_DEAD && !pvpPost.loadouts && pvpOn() ? pvpm.ms.find(pvpLocalId()) : nullptr;
     classCtx.streaksLocked = streaks && streaks->score > 0;
     POINT pt;
     if (hwnd && GetCursorPos(&pt) && ScreenToClient(hwnd, &pt)) { mu.mx = (float)pt.x; mu.my = (float)pt.y; }
@@ -660,6 +716,13 @@ void Game::arsenalDraw() {
     menuNavigationDraw();
     uikit::Painter p(hud, fontSmall, fontBig, float(width), float(height));
     uikit::paintStack(p, classStack);
+    if (pvpPost.loadouts) {   // the next round does not wait for the editor
+        const float count = pvpPost.lobby.countdown;
+        p.text(p.W * .55f, 23 * menuUiScale(p.W, p.H), uitheme::TYPE_LABEL, uitheme::AMBER,   // right side of the top bar
+               count >= 0 ? "NEXT ROUND IN " + std::to_string((int)std::ceil(count))
+                          : std::to_string(pvpPost.lobby.readyCount()) + " / " + std::to_string(pvpPost.lobby.p.size()) + " READY - BACK RETURNS TO THE RESULTS",
+               p.W * .43f);
+    }
     if (armoryUi.noticeT > 0 || armoryUi.saveFailed)
         p.text(uitheme::MARGIN * 2 * p.s, p.H - 92 * p.s, uitheme::TYPE_LABEL,
                armoryUi.saveFailed ? uitheme::RED : uitheme::AMBER, armoryUi.notice, p.W - 4 * uitheme::MARGIN * p.s);

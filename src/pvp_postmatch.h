@@ -6,6 +6,7 @@
 // This round-scoped instance leaves dedicated-server rotation independent.
 struct PvpPostMatch {
     bool open=false;
+    bool loadouts=false;   // this player has the Loadouts screen over the results; local only, never sent
     int epoch=0,sequence=0,seen=-1,request=0,page=0;
     float sync=0,age=0;
     NetLobbyCtl lobby;
