@@ -21,4 +21,6 @@ Vec3 extractionAttackMouth(const Enemy& e);
 // Small baked socket tracks keep precision hits aligned during articulated
 // attacks. Returns false outside living attack/recovery presentation.
 bool extractionAttackHitCenters(const Enemy& e, Vec3& body, Vec3& head);
+// Reads the already evaluated Knightmare mesh; no extra skinning or upload.
+bool extractionGrappleHand(const Enemy& e,float time,Vec3& hand);
 int runExtractionAssetTests();

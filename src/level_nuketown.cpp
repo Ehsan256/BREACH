@@ -39,7 +39,13 @@ struct Builder {
         opn.push_back({ ax, ax ? w->pos.z : w->pos.x, st + (a + b) * 0.5f, w->pos.y + y0, b - a, y1 - y0, w->dim.z, glass });
     }
     void door(GeoItem* w, float a, float b, float hgt = 2.2f) { w->ops.push_back({ a, b, 0, hgt }); rec(w, a, b, 0, hgt, false); }
-    void win(GeoItem* w, float a, float b, float y0, float y1) { w->ops.push_back({ a, b, y0, y1 }); rec(w, a, b, y0, y1, true); }
+    void win(GeoItem* w, float a, float b, float y0, float y1) {
+        // Keep each glazed opening tall enough for Knightmare's rigged tuck.
+        // The pane still blocks ordinary players in every mode.
+        y1=std::min(w->dim.y-.15f,std::max(y1,y0+1.5f));
+        y0=std::min(y0,y1-1.5f);
+        w->ops.push_back({ a, b, y0, y1 }); rec(w, a, b, y0, y1, true);
+    }
     void gap(GeoItem* w, float a, float b) { w->ops.push_back({ a, b, 0, w->dim.y }); }
 };
 
@@ -60,7 +66,8 @@ void drawOpening(LevelKit& k, const Opn& o) {
     at(o.c, y1 + f * 0.5f, o.w + 2 * f, f);                                    // header
     if (o.glass) {
         at(o.c, o.y0 - f * 0.5f, o.w + 2 * f + 0.1f, f * 1.4f);              // sill board
-        if (o.w > 1.5f) at(o.c, o.y0 + o.h * 0.5f, 0.04f, o.h);              // centre mullion
+        // A single pane keeps the visible opening clear for a folded vault.
+        // The former deep centre trim blocked the grapple's real mesh ray.
         float g = 0.04f;
         V3 mn = o.alongX ? V3(o.c - o.w * 0.5f, o.y0, o.fixed - g) : V3(o.fixed - g, o.y0, o.c - o.w * 0.5f);
         V3 mx = o.alongX ? V3(o.c + o.w * 0.5f, y1, o.fixed + g) : V3(o.fixed + g, y1, o.c + o.w * 0.5f);
@@ -107,8 +114,8 @@ void buildManifestNuketown(Builder& B) {
         B.win(e, 9.15f, 10.95f, 0.9f, 2.2f);        // z 2.8..4.6, sill 0.9
         auto* w = mk("nt_hw_g_west", GC_WALL, GK_WALL, V3(-21, 0, 0), 90, V3(12.7f, 3.0f, 0.3f), MAT_WOOD, sidingW);
         B.door(w, 5.45f, 7.25f);                    // back door onto the spawn yard
-        B.win(w, 1.95f, 3.35f, 2.0f, 2.6f);         // transom z -4.4..-3.0 (above eye height: no sight into the yard)
-        B.win(w, 9.35f, 10.75f, 2.0f, 2.6f);        // transom z 3.0..4.4
+        B.win(w, 1.95f, 3.35f, 2.0f, 2.6f);         // rear window z -4.4..-3.0 (win expands to a rig-safe 1.5m opening)
+        B.win(w, 4.20f, 5.30f, 2.0f, 2.6f);        // rear window z -2.15..-1.05, clear of the stair rail
         auto* n = mk("nt_hw_g_north", GC_WALL, GK_WALL, V3(-15, 0, 6.5f), 0, V3(12.3f, 3.0f, 0.3f), MAT_WOOD, sidingW);
         B.door(n, 8.55f, 9.75f);                    // side door x -12.6..-11.4
         B.win(n, 10.65f, 11.85f, 1.1f, 2.2f);       // x -10.5..-9.3 (front room)
