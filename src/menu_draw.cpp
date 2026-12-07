@@ -152,7 +152,6 @@ std::string Game::menuHelp(int id) const {
         case RID_ADDR:return "Type the host's IP address, or leave it empty to browse nearby lobbies. Use the Connect button when ready.";
         case RID_LANMODE:return gameMode==MODE_EXTRACTION?"Extraction is a cooperative campaign.":"Co-op puts everyone against enemy waves. PvP puts players on opposing sides, using the selected competitive rules.";
         case RID_PVPMODE:return PVP_MODE_DESC[clampInt(pvpSel,0,PVP_COUNT-1)];
-        case RID_PERK:return "Choose a match perk: faster reloads, sprinting, health regeneration, quiet steps or ammunition scavenging.";
         case RID_BOTS:return "Choose AI opponents for the match. The host controls the bot roster, teams and skill. Hunt requires human players.";
         case RID_INFECTION_RESPAWNS:return "How many times each zombie can respawn in a round, from 0 to 20. Only the host can change it.";
         case RID_MATCHSET:return net.active()&&!net.isHost()?"View the host's shared match rules and player roster. Only the host can apply changes.":"Configure match rules, player capacity and bot teams or skill. Apply changes when ready.";

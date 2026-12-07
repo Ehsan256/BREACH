@@ -268,17 +268,18 @@ int runModeTests(Game& g) {
         report("perk multipliers", perkReloadScale(PERK_QUICK_RELOAD) < 1 && perkSprintScale(PERK_FAST_SPRINT) > 1 && perkRegenScale(PERK_REGEN) > 1 &&
                perkStepScale(PERK_SILENT) < 0.5f && perkScavengeAmmo(PERK_SCAVENGER) > 0 && perkReloadScale(PERK_NONE) == 1 && perkSprintScale(PERK_REGEN) == 1);
         Game& G = g;
-        int oldPerk = G.perk; bool wasActive = G.pvpm.active;
+        const auto oldPerks = G.liveLoadout.perks; bool wasActive = G.pvpm.active;
         G.pvpm.active = false;
         bool inert = G.modesReloadMul() == 1.0f && G.modesSprintMul() == 1.0f && G.modesRegenMul() == 1.0f && G.modesStepMul() == 1.0f;
-        G.perk = PERK_QUICK_RELOAD; bool inert2 = G.modesReloadMul() == 1.0f;
+        G.liveLoadout.perks = {}; bool inert2 = G.modesReloadMul() == 1.0f;
+        G.liveLoadout.perks[0] = PERK_QUICK_RELOAD;
         G.pvpm.active = true;
         bool q = G.modesReloadMul() > 1.3f;
-        G.perk = PERK_FAST_SPRINT; bool s = G.modesSprintMul() > 1.0f;
-        G.perk = PERK_REGEN; bool rg = G.modesRegenMul() > 1.0f;
-        G.perk = PERK_SILENT; bool sl = G.modesStepMul() < 0.5f;
-        G.perk = oldPerk; G.pvpm.active = wasActive;
-        report("perks are inert outside PvP and applied through the hooks inside it", inert && inert2 && q && s && rg && sl);
+        G.liveLoadout.perks[0] = PERK_FAST_SPRINT; bool s = G.modesSprintMul() > 1.0f;
+        G.liveLoadout.perks[0] = PERK_REGEN; bool rg = G.modesRegenMul() > 1.0f;
+        G.liveLoadout.perks[0] = PERK_SILENT; bool sl = G.modesStepMul() < 0.5f;
+        G.liveLoadout.perks = oldPerks; G.pvpm.active = wasActive;
+        report("class perks are applied through the hooks", inert && inert2 && q && s && rg && sl);
     }
 
     // ---------------------------------------------------------------- replication (loopback encode / decode, late join)

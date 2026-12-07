@@ -20,7 +20,7 @@ struct ModeId { int game = 0; int pvp = -1; };   // GameMode, and PvpMode while 
 struct LoadoutPolicy {
     SlotRule slot[SLOT_COUNT] = {};
     Kit kit = KIT_PLAYER;
-    bool gadgetPicker = true;                    // the 3-gadget kit (death screen picker) exists
+    bool splitEquipment = true;                  // lethal / tactical / field upgrade come from the class
     bool allWeaponsOption = false;               // Practice: the player may keep the whole arsenal instead
     bool stockBuilds = false;                    // peers see stock weapons, never saved attachments or cosmetics
     ArmoryNetPolicy net = ARMORY_NET_MODERN;     // how the host validates reported weapon builds

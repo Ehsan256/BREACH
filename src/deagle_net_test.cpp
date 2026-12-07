@@ -26,7 +26,7 @@ int runDeagleNetTests(Game&) {
     for(Game* g:{&h,&c}) {
         g->mute=true;g->mapIndex=map->id;g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();
         g->state=ST_PLAY;g->hostilesEnabled=false;g->demo=false;g->clearGameplayInput();
-        g->player.armor=0;g->perk=0;g->vm.dbgInit=true;g->vm.dbgReload=-1;g->vm.dbgFlags=0;
+        g->player.armor=0;g->liveLoadout.perks={};g->vm.dbgInit=true;g->vm.dbgReload=-1;g->vm.dbgFlags=0;
     }
     constexpr int port=25983;
     if(!h.net.host(port,false,map->id,"EAGLE_HOST")){check("bind loopback UDP host",false);cleanup();return failed;}

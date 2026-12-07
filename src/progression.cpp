@@ -459,6 +459,7 @@ bool parse(const std::string& text, Profile& out) {
                 auto& l = inv.loadouts[n];
                 l.gadgets = legacyKit; armory::normalizeGadgets(l.gadgets);
                 armory::equipmentFromKit(l, l.gadgets[0]);
+                if (!armory::isSidearm(l.build[1].weapon)) l.perks[0] = PERK_OVERKILL;   // keep an old two-primary class intact
             }
         }
         p.arsenalGadgets = legacyKit;

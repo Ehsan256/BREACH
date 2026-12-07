@@ -122,7 +122,7 @@ int runOperatorHandsTests(Game&) {
     g.mute=true;g.state=ST_PLAY;g.gameMode=MODE_PRACTICE;g.waveScaling=false;
     // Juggernaut explicitly permits the complete roster, including WWII,
     // signature and Evolution guns, while preserving finite ammunition.
-    g.pvpm.active=true;g.pvpm.mode=PVP_JUGGERNAUT;g.perk=PERK_NONE;
+    g.pvpm.active=true;g.pvpm.mode=PVP_JUGGERNAUT;g.liveLoadout.perks={};
     g.width=1600;g.height=900;g.colliders.clear();g.ramps.clear();g.buildCollisionGrid();
     auto setup=[&](int weapon) {
         g.curWeapon=weapon;g.weapons[weapon]=WeaponState();auto& w=g.weapons[weapon];
