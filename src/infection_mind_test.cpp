@@ -32,7 +32,7 @@ int runInfectionMindTests(Game&) {
     auto drain=[&](int ms){DWORD end=GetTickCount()+ms;do{for(auto* g:{&h,&c,&o}){g->frameTime=0;g->update(0);}Sleep(2);}while(int(end-GetTickCount())>0);};
     c.net.beginJoin(h.net.hostPort(),"127.0.0.1","HUMAN_CLIENT");drain(400);o.net.beginJoin(h.net.hostPort(),"127.0.0.1","OBSERVER");drain(400);
     const bool joined=c.net.status()==NET_READY&&o.net.status()==NET_READY&&h.net.peerCount()==3;
-    check("host victim and observer complete protocol 88 handshake",joined);if(!joined){cleanup();return failed;}
+    check("host victim and observer complete current protocol handshake",joined);if(!joined){cleanup();return failed;}
     const int hid=h.net.myId(),cid=c.net.myId(),oid=o.net.myId();
     auto advance=[&](float seconds){for(int i=0;i<int(std::ceil(seconds/.02f));++i){for(auto* g:{&h,&c,&o}){g->frameTime=.02f;g->update(.02f);}Sleep(2);}drain(160);};
     h.infectionPreference=INFECTION_MIND_CONTROLLER;

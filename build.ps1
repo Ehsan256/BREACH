@@ -22,7 +22,7 @@ if ($SkipOptionalMaps) {
 # playable without a third-party game installation.
 & (Join-Path $root 'install-cs16-ak.ps1') -Optional -NoSync
 $gpp = Join-Path $env:USERPROFILE "tools\w64devkit\bin\g++.exe"
-if (!(Test-Path $gpp)) { $gpp = "g++" }
+if (!(Test-Path $gpp)) { $gpp = (Get-Command g++ -CommandType Application -ErrorAction Stop).Source }
 
 $src = Join-Path $root "src"
 $out = if ([IO.Path]::IsPathRooted($Out)) { [IO.Path]::GetFullPath($Out) } else { [IO.Path]::GetFullPath((Join-Path $root $Out)) }

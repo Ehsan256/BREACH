@@ -107,13 +107,13 @@ int runInfectionExpansionNetTests(Game&){
         gearSend('F',1);gearSend('F',1);drain(700);
         bool sameFlare=true;for(auto& g:peers)sameFlare &= g->pvpm.find(gid)->infection.flaresUsed==1;
         check("one remote flare converges on four UDP peers despite duplicates and packet loss",sameFlare);
-        advance(.7f);gearSend('F',2);drain(600);advance(.7f);gearSend('F',3);drain(600);advance(.7f);gearSend('F',4);drain(600);
-        bool three=true;for(auto& g:peers)three &= g->pvpm.find(gid)->infection.flaresUsed==3;
-        check("all peers enforce three flares per round",three);
-        gearSend('N',5);drain(650);bool vision=true;
+        for(int request=2;request<=INFECTION_FLARES+1;++request){advance(.7f);gearSend('F',request);drain(600);}
+        bool five=true;for(auto& g:peers)five &= g->pvpm.find(gid)->infection.flaresUsed==INFECTION_FLARES;
+        check("all peers grant five flares and reject a sixth per round",five);
+        gearSend('N',INFECTION_FLARES+2);drain(650);bool vision=true;
         for(auto& g:peers)vision &= g->pvpm.find(gid)->infection.visionUsed==1 && std::fabs(g->pvpm.find(gid)->infection.visionUntil-h.pvpm.t-3)<.11f;
         check("three-second vision deadline is authoritative on all four peers",vision && gearClient.infectionNightVisionActive() && !h.infectionNightVisionActive());
-        advance(3.1f);gearSend('N',6);drain(600);
+        advance(3.1f);gearSend('N',INFECTION_FLARES+3);drain(600);
         check("vision expires locally and cannot be reactivated over LAN",!gearClient.infectionNightVisionActive() && h.pvpm.find(gid)->infection.visionUntil<h.pvpm.t);
         for(auto& g:peers)g->net.setTestImpairment(0,0);
         h.player.pos={0,0,-6};c.player.pos={};c.player.yaw=c.player.pitch=0;peers[2]->player.pos={20,0,-20};peers[3]->player.pos={-20,0,-20};
@@ -159,7 +159,7 @@ int runInfectionExpansionNetTests(Game&){
         auto snap=h.pvpm.snapshot();snap.seq+=1000;for(int id=20;int(snap.pl.size())<8;id++){auto p=snap.pl.front();p.id=id;snap.pl.push_back(p);}
         for(auto& p:snap.pl){p.infection.bottleAt=1;p.infection.bottlePos={123.4f,12.3f,433.4f};p.infection.infectedTime=200;p.infection.survived=200;p.damage=12345;p.score=4000;}
         for(int i=0;i<8;i++){InfectionSpit s;s.id=100+i;s.owner=cid;s.life=life;s.born=1;s.pos={123.4f,12.3f,433.4f};s.velocity={0,-12,18};snap.infection.spit.push_back(s);}if(snap.infection.spit.size()>8)snap.infection.spit.erase(snap.infection.spit.begin(),snap.infection.spit.end()-8);
-        for(auto& p:snap.pl) {p.infection.flaresUsed=3;p.infection.visionUsed=1;for(auto& f:p.infection.flares){f.start={123.45f,12.34f,433.45f};f.end={134.56f,12.34f,445.67f};f.born=1;f.flight=1.25f;f.arc=.7f;}}
+        for(auto& p:snap.pl) {p.infection.flaresUsed=INFECTION_FLARES;p.infection.visionUsed=1;for(auto& f:p.infection.flares){f.start={123.45f,12.34f,433.45f};f.end={134.56f,12.34f,445.67f};f.born=1;f.flight=1.25f;f.arc=.7f;}}
         const std::string wire=pvpEncodeState(snap);for(auto& g:peers){g->net.evPvp.clear();g->net.setTestImpairment(.15f,.2f,91+g->net.myId());}
         h.net.sendPvp(wire,true);handshake(1800);bool delivered=wire.size()>1000;for(int i=1;i<4;i++)delivered&=std::find(peers[i]->net.evPvp.begin(),peers[i]->net.evPvp.end(),wire)!=peers[i]->net.evPvp.end();
         logLine("[infection-expansion-net] snapshot bytes=%u",unsigned(wire.size()));check("large eight-player state survives real UDP loss, duplication and retransmission",delivered);
