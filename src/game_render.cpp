@@ -1224,7 +1224,9 @@ void Game::drawHUD(const Mat4& vp) {
         std::vector<int> visibleGadgets;
         for(int slot=0;slot<gadgetSlots();slot++){const int type=gadgetSlot(slot);if(!huntOn()||(!hunt.hunter(pvpLocalId())&&grenadeCount(type)>0))visibleGadgets.push_back(type);}
         const int gadgetCount=(int)visibleGadgets.size();
-        if(gadgetCount>0)T(fontSmall, G.x, G.y, 0.36f, C_DIM, std::string(huntOn()?"UTILITY":"GADGETS")+"   [" + keyName(g_set.key[ACT_GRENADE]) + "] USE   [" + keyName(g_set.key[ACT_GRENADE_TYPE]) + "] SWITCH");
+        const bool split=!openKit()&&loadoutPolicyNow().splitEquipment&&gadgetPoolSize()>3;
+        if(split)T(fontSmall,G.x,G.y,0.36f,C_DIM,"["+keyName(g_set.key[ACT_GRENADE])+"] LETHAL   ["+keyName(g_set.key[ACT_GRENADE_TYPE])+"] TACTICAL   ["+keyName(g_set.key[ACT_FIELD_UPGRADE])+"] FIELD "+(fieldCharge()>=1?std::string("READY"):std::to_string((int)(fieldCharge()*100))+"%"));
+        else if(gadgetCount>0)T(fontSmall, G.x, G.y, 0.36f, C_DIM, std::string(huntOn()?"UTILITY":"GADGETS")+"   [" + keyName(g_set.key[ACT_GRENADE]) + "] USE   [" + keyName(g_set.key[ACT_GRENADE_TYPE]) + "] SWITCH");
         else if(huntOn()&&!hunt.hunter(pvpLocalId()))T(fontSmall,G.x+8*ui,G.y+18*ui,.34f,C_DIM,"UTILITY DEPLETED");
         float gcw = (G.w - (gadgetCount-1) * 6 * ui) / std::max(1,gadgetCount), cy0 = G.y + 15 * ui, ch = G.h - 15 * ui;
         for (int slot = 0; slot < gadgetCount; slot++) {
@@ -1392,7 +1394,6 @@ void Game::drawHUD(const Mat4& vp) {
     }
 
     if (state == ST_DEAD) {
-        gadgetPickDraw(W,H);
         if(!gadgetPickOpen&&!(pvpOn()&&pvpm.over)) {
             const auto* kit=armory::activeLoadout(prog::g_prof.inventory);
             std::string line=loadoutPolicyNow().weaponsEditable()?"L  EDIT LOADOUT  /  ":"MODE ASSIGNED WEAPONS  /  ";

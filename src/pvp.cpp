@@ -455,7 +455,7 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     }
     v->teamwork.lastKiller=kr.credited?killer:0;
     v->teamwork.incoming.clear();
-    if (!pvpRocketArenaMode(mode)&&(kr.suicide || kr.teamKill || kr.credited)) ms.onKill(*this, kr.credited ? killer : -1, victim);
+    if (!pvpRocketArenaMode(mode)&&(kr.suicide || kr.teamKill || kr.credited)) ms.onKill(*this, kr.credited ? killer : -1, victim, weapon != AIR_WEAPON && weapon != GUNSHIP_WEAPON);
     events.push_back(ev);
     if(killedJuggernaut)juggernautAssign(kr.credited?killer:-1);
     checkEnd();
@@ -489,11 +489,11 @@ void PvpMatch::tickDomination(float dt) {
             if (s.progress >= 1.0f && s.owner != 0) {
                 s.owner = 0;
                 PvpEvent e; e.type = PvpEvent::CAPTURE; e.a = (int)i; e.b = 0; events.push_back(e);
-                if (PvpPlayer* p = find(nearest[0])) { p->objective++; p->score += 100; }
+                if (PvpPlayer* p = find(nearest[0])) { p->objective++; p->score += 100; ms.addPoints(*this, p->id, 150); }
             } else if (s.progress <= -1.0f && s.owner != 1) {
                 s.owner = 1;
                 PvpEvent e; e.type = PvpEvent::CAPTURE; e.a = (int)i; e.b = 1; events.push_back(e);
-                if (PvpPlayer* p = find(nearest[1])) { p->objective++; p->score += 100; }
+                if (PvpPlayer* p = find(nearest[1])) { p->objective++; p->score += 100; ms.addPoints(*this, p->id, 150); }
             }
         }
     }
@@ -1242,7 +1242,7 @@ void Game::pvpUpdate(float dt) {
     }
     if(updateMatchChange(dt))return;
     if (infectionOn() && state == ST_DEAD && !deadPause && !deathLoadoutOpen) infectionReinforcementInput();
-    const bool respawnInput=state==ST_DEAD&&!deadPause&&!deathLoadoutOpen&&!pressed['L']&&!gadgetPickOpen&&!actPressed(ACT_GRENADE_TYPE)&&pvpm.mode!=PVP_SND&&!huntOn()&&!infectionOn()&&pvpm.rules;
+    const bool respawnInput=state==ST_DEAD&&!deadPause&&!deathLoadoutOpen&&!pressed['L']&&!gadgetPickOpen&&pvpm.mode!=PVP_SND&&!huntOn()&&!infectionOn()&&pvpm.rules;
     if(respawnInput&&pressed[VK_SPACE]) {
         if(auto* local=pvpm.find(me)) {
             // Remember one tap, including taps made during the countdown.

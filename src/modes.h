@@ -9,21 +9,27 @@
 
 struct PvpRules; struct PvpMatch; struct PvpPlayer;
 
-// ---- perks (one per player, local choice; effects are multipliers the game hooks read)
-enum Perk { PERK_NONE = 0, PERK_QUICK_RELOAD, PERK_FAST_SPRINT, PERK_REGEN, PERK_SILENT, PERK_SCAVENGER, PERK_COUNT };
+// ---- perks (one per tier from the class; a player's set travels as a bit mask, bit = Perk id)
+// Persisted ids: never reorder. The tier of each perk is armory::perkTier.
+enum Perk { PERK_NONE = 0, PERK_QUICK_RELOAD, PERK_FAST_SPRINT, PERK_REGEN, PERK_SILENT, PERK_SCAVENGER,
+    PERK_OVERKILL, PERK_GHOST, PERK_TRACKER, PERK_HARDENED, PERK_COUNT };
 extern const char* const PERK_NAMES[PERK_COUNT];
 float perkReloadScale(int perk);     // reload time multiplier (< 1 faster)
 float perkSprintScale(int perk);     // sprint speed multiplier
 float perkRegenScale(int perk);      // health regen rate multiplier
 float perkStepScale(int perk);       // footstep volume multiplier
 float perkScavengeAmmo(int perk);    // fraction of a magazine/reserve refunded on a kill
+float perkFlashScale(int perk);      // flash blind duration multiplier
+inline bool perkIn(unsigned mask, int perk) { return perk > 0 && perk < PERK_COUNT && (mask >> perk & 1u); }
 
 // ---- streaks
 constexpr int SENTRY_GADGET_CHARGES = 2, SENTRY_GADGET_MAX = 2;
 constexpr float SENTRY_GADGET_SECONDS = 60.0f;
-enum Streak { STK_NONE = 0, STK_UAV, STK_CRATE, STK_SENTRY, STK_COUNT };
+// Same ids as armory::StreakId. Air support and the C130 stay "ready" until the aircraft is actually authorized.
+enum Streak { STK_NONE = 0, STK_UAV, STK_CRATE, STK_SENTRY, STK_AIR, STK_GUNSHIP, STK_CUAV, STK_COUNT };
 extern const char* const STREAK_NAMES[STK_COUNT];
-static const int STREAK_AT[STK_COUNT] = { 0, 3, 5, 7 };      // consecutive kills that award each streak
+static const int STREAK_COST[STK_COUNT] = { 0, 300, 500, 700, 800, 1100, 400 };   // score in one life
+constexpr int STREAK_KILL_SCORE = 100;
 enum CrateReward { CR_HEALTH = 0, CR_AMMO, CR_UAV, CR_SENTRY, CR_COUNT };
 extern const char* const CRATE_NAMES[CR_COUNT];
 
@@ -53,9 +59,16 @@ struct ModeState {
     // -------- Hardpoint
     int  hpIndex = 0; float hpLeft = 0, hpAcc = 0; int hpOwner = -1; bool hpContested = false;
     // -------- streaks
-    struct PlStreak { int id = 0; int kills = 0; std::vector<int> ready; };
+    struct PlStreak {
+        int id = 0; int kills = 0; std::vector<int> ready;
+        int score = 0;                       // streak score this life; wraps after the most expensive pick
+        unsigned perks = 0;                  // perk mask (replicated: Ghost needs it on every peer)
+        int pick[3] = { STK_UAV, STK_CRATE, STK_SENTRY };   // host only
+        bool picked = false;
+    };
     std::vector<PlStreak> pls;
     float uavUntil[2] = { 0, 0 };        // match-time until which that team sees the enemy
+    float cuavUntil[2] = { 0, 0 };       // match-time until which that team's counter-UAV jams the other radar
     std::vector<ModeCrate> crates;
     std::vector<ModeSentry> sentries;
     unsigned rng = 12345;
@@ -72,7 +85,7 @@ struct ModeState {
     void setUse(int id, bool on);
     bool using_(int id) const;
     // hooks called by PvpMatch
-    void onKill(PvpMatch& m, int killer, int victim);
+    void onKill(PvpMatch& m, int killer, int victim, bool scores = true);   // scores = false for streak weapons
     std::vector<int> tickMode(PvpMatch& m, float dt, const std::function<bool(const Vec3&, const Vec3&)>& los);   // returns ids to respawn (round start)
     // S&D
     std::vector<int> sndStartRound(PvpMatch& m);
@@ -85,6 +98,12 @@ struct ModeState {
     bool deploySentry(PvpMatch& m, int id, const Vec3& pos, float yaw);
     bool hasStreak(int id, int type);
     void addStreak(int id, int type);
+    const PlStreak* find(int id) const;
+    int readyCount(int id, int type) const;
+    bool consumeStreak(int id, int type);                    // removes one ready streak and announces it
+    void addPoints(const PvpMatch& m, int id, int points);   // kills and objectives; awards the picks it crosses
+    void setLoadout(int id, unsigned perks, const int picks[3]);
+    bool teamJammed(const PvpMatch& m, int team) const;
     bool teamSeesEnemies(const PvpMatch& m, int team) const;
     float rand01() { rng = rng * 1664525u + 1013904223u; return (float)((rng >> 8) & 0xFFFF) / 65536.0f; }
     void damageSentry(int sentryId, float dmg, int attacker, const PvpMatch& m);
