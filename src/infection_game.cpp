@@ -55,7 +55,8 @@ float Game::worldBlackoutBlend() const {
 
 InfectionLighting Game::infectionLightingForLocal() const {
     if(infectionNightVisionActive())return {.78f,20.f,.11f,.18f};
-    if(nightCityOn())return nightCityLightContains(player.pos)?InfectionLighting{.16f,50.f,.012f,1.25f}:InfectionLighting{.72f,infectionInfected(pvpLocalId())?38.f:25.f,.026f,.85f};
+    // Room lighting is local, never a global exposure boost for campers.
+    if(nightCityOn())return {1.f,infectionInfected(pvpLocalId())?38.f:25.f,.038f,.6f};
     return infectionLighting(infectionInfected(pvpLocalId()), pvpm.infection.event == INFECTION_BLACKOUT);
 }
 
@@ -135,7 +136,7 @@ void Game::infectionDrawLighting() {
         sceneShader.setMat4("uModel",Mat4::translation(position+Vec3(0,.16f,0))*Mat4::scaling({.11f,.17f,.11f}));sphereMesh.draw();
     }
     for (int i = 0; i < count; ++i) {
-        if (length2(routes[i].light-eye) > sight*sight) continue;
+        if (nightCityOn() || length2(routes[i].light-eye) > sight*sight) continue;
         const bool powered = round.breakerSite == i && pvpm.t < round.breakerUntil;
         const float flicker = !infected && !powered ? infectionEmergencyLamp(pvpm.t,i) : 1.f;
         sceneShader.set3f("uBaseColor", powered ? Vec3(3.4f,2.7f,1.44f) :

@@ -22,7 +22,7 @@ int runNightCityTests(Game&){
     const auto* map=mapDefByKey("night_city");check("Night City is registered",map!=nullptr);if(!map){cleanup();return fail;}
     for(auto* g:{&h,&c,&o}){g->mapIndex=map->id;g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();g->state=ST_PLAY;g->hostilesEnabled=false;g->clearGameplayInput();}
     check("medium 76 by 68 metre arena",map->bounds.maxX-map->bounds.minX==76&&map->bounds.maxZ-map->bounds.minZ==68);
-    check("two lifts have thirty dynamic colliders",h.colGrid.dynamic.size()==NC_LIFTS*NC_PARTS);
+    check("two lifts have bounded moving hulls and window frames",h.colGrid.dynamic.size()==NC_LIFTS*NC_PARTS);
     const auto* rules=pvpRulesForMap(map->id);std::string rulesError;
     check("Night City permits only Infected combat",rules&&rules->modeMask==(1u<<PVP_INFECTION)&&pvpValidateRules(*rules,rulesError));
     check("static geometry budget stays bounded",h.colliders.size()<4500);
@@ -70,7 +70,11 @@ int runNightCityTests(Game&){
     const auto packet=h.nightCitySnapshot();check("duplicate lift snapshots are ignored",!c.nightCityRead(packet));
     check("malformed lift state is rejected atomically",!c.nightCityRead("NC 1 999 nan")&&!c.nightCityRead(packet+" garbage"));
     for(auto* g:{&h,&c,&o})g->net.setTestImpairment(.10f,.15f);
-    call(c,0,3,20);advance(2);check("observer can reconnect while a lift is in service",o.net.reconnectTransport());advance(7);for(auto* g:{&h,&c,&o})g->net.setTestImpairment(0,0);drain(400);
+    call(c,0,3,20);advance(2);check("observer can reconnect while a lift is in service",o.net.reconnectTransport());advance(7);for(auto* g:{&h,&c,&o})g->net.setTestImpairment(0,0);
+    // Recovery needs live simulation ticks to emit the next complete snapshot.
+    // A zero-dt drain alone freezes its publication timer.
+    advance(.6f);drain(400);
+    logLine("[night-city] loss journey floors %d %d %d phases %d %d %d clocks %.3f %.3f %.3f owner-y %.3f trips %d %d %d",h.nightCity.lifts[0].floor,c.nightCity.lifts[0].floor,o.nightCity.lifts[0].floor,h.nightCity.lifts[0].phase,c.nightCity.lifts[0].phase,o.nightCity.lifts[0].phase,h.nightCity.clock,c.nightCity.clock,o.nightCity.clock,c.player.pos.y,h.nightCity.lifts[0].trip,c.nightCity.lifts[0].trip,o.nightCity.lifts[0].trip);
     check("loss and duplication converge without duplicated trips",h.nightCity.lifts[0].floor==3&&c.nightCity.lifts[0].floor==3&&o.nightCity.lifts[0].floor==3&&std::fabs(c.player.pos.y-12)<.2f);
     // Walk the switchback stairs with normal player physics, not teleporting.
     place(h,{-27.8f,0,-5.7f});h.player.yaw=PI;
@@ -86,15 +90,68 @@ int runNightCityTests(Game&){
     for(float sign:{-1.f,1.f}){const float y=sign<0?4.f:8.f;place(h,{sign*22,y,-6});bool linked=walk({sign*22,y,-18},5)&&walk({sign*6,y,-18},6);h.clearGameplayInput();
         logLine("[night-city] north link %.0f endpoint %.3f %.3f %.3f",sign,h.player.pos.x,h.player.pos.y,h.player.pos.z);
         check("north tower is reachable through a complete elevated route",linked&&std::fabs(h.player.pos.y-y)<.15f);}
-    roles(false);place(h,{-18,4,6});place(c,{-18,4,7.5f});place(o,{5,0,25});drain(150);
+    roles(false);place(h,{0,0,25});place(c,{-18,4,6});place(o,{5,0,25});
+    h.nightCity.roomStarted.fill(-1);h.nightCity.sync=0;drain(150);
+    check("infected entry does not start the room timer",h.nightCity.roomStarted[0]<0);
+    h.pvpm.find(hid)->alive=false;place(h,{-18,4,6});drain(100);
+    check("dead human does not start the room timer",h.nightCity.roomStarted[0]<0);
+    h.pvpm.find(hid)->alive=true;h.infectionBroadcastState();drain(100);
+    const float start=h.nightCity.roomStarted[0];
+    check("first living human starts a five second lit phase",start>=0&&nightCityRoomPowered(start,h.nightCity.clock)&&nightCityRoomRemaining(start,h.nightCity.clock)>4.9f);
+    check("room clocks replicate to both peers",std::fabs(c.nightCity.roomStarted[0]-start)<.001f&&std::fabs(o.nightCity.roomStarted[0]-start)<.001f);
+    check("rooms activate independently",h.nightCity.roomStarted[1]<0&&h.nightCity.roomStarted[2]<0);
+    const auto savedRooms=c.nightCity.roomStarted;const float savedClock=c.nightCity.clock;
+    ++h.nightCity.sequence;const auto complete=h.nightCitySnapshot();--h.nightCity.sequence;
+    check("invalid room timestamps reject the entire snapshot",!c.nightCityRead(complete.substr(0,complete.rfind(' '))+" nan")&&c.nightCity.roomStarted==savedRooms&&c.nightCity.clock==savedClock);
+    h.pointCount=0;h.nightCityLights(4,true);check("lit room provides a real local light",h.pointCount==1&&h.pointColor[1]>3);
+    const float roomDarkness=h.infectionLightingForLocal().darkness;
     h.curWeapon=W_M4;auto& gun=h.weapons[W_M4];gun.mag=20;gun.cooldown=gun.reloadTimer=gun.switchTimer=0;gun.reloading=false;
-    check("light rooms detect human firearms immediately",h.nightCityJammed(hid)&&!h.nightCityJammed(cid));h.tryFire();check("jam prevents consuming ammunition",gun.mag==20);
+    h.tryFire();check("human can fire inside a powered light room",gun.mag==19);
     h.pvpm.find(cid)->protectUntil=0;const float hpBefore=h.pvpm.find(cid)->health;
-    check("host rejects gun damage from within a light room",!h.pvpDamage(hid,cid,20,false,h.player.pos,W_M4)&&h.pvpm.find(cid)->health==hpBefore);
-    place(h,{-18,4,1});h.tryFire();check("exit restores firing immediately",gun.mag==19&&!h.nightCityJammed(hid));
-    check("gun damage outside room remains available",h.pvpDamage(hid,cid,20,false,h.player.pos,W_M4));
+    check("host accepts firearm damage inside a lit room",h.pvpDamage(hid,cid,20,false,h.player.pos,W_M4)&&h.pvpm.find(cid)->health<hpBefore);
+    place(h,{0,0,25});check("entering room never increases global outdoor exposure",h.infectionLightingForLocal().darkness==roomDarkness&&roomDarkness==1);
+    advance(4.7f);check("room remains lit before five seconds",nightCityRoomPowered(start,h.nightCity.clock));
+    place(h,{-18,4,6});advance(.6f);
+    check("room turns off after five seconds even after reentry",!nightCityRoomPowered(start,h.nightCity.clock)&&h.nightCity.roomStarted[0]==start);
+    check("both peers observe the same blackout",!nightCityRoomPowered(c.nightCity.roomStarted[0],c.nightCity.clock)&&!nightCityRoomPowered(o.nightCity.roomStarted[0],o.nightCity.clock));
+    h.pointCount=0;h.nightCityLights(4,true);check("unpowered room removes actual illumination",h.pointCount==0);
+    gun.cooldown=gun.switchTimer=0;gun.mag=20;h.tryFire();check("blackout does not jam firearms",gun.mag==19);
+    check("blackout firearm damage reaches the host health state",h.pvpDamage(hid,cid,20,false,h.player.pos,W_M4));
+    place(o,{26,8,6});drain(180);const float second=h.nightCity.roomStarted[1];
+    check("remote human independently activates second room",second>start+5&&std::fabs(c.nightCity.roomStarted[1]-second)<.001f);
+    advance(39.3f);check("lights remain off for the full forty seconds",!nightCityRoomPowered(start,h.nightCity.clock));
+    for(auto* g:{&h,&c,&o})g->net.setTestImpairment(.1f,.15f);
+    advance(.8f);check("lights return after forty dark seconds",nightCityRoomPowered(start,h.nightCity.clock));
+    check("light phase converges despite packet loss and duplication",nightCityRoomPowered(c.nightCity.roomStarted[0],c.nightCity.clock)&&nightCityRoomPowered(o.nightCity.roomStarted[0],o.nightCity.clock));
+    advance(5);for(auto* g:{&h,&c,&o})g->net.setTestImpairment(0,0);
+    check("light cycle repeats automatically",!nightCityRoomPowered(start,h.nightCity.clock));
+    place(h,{-27,0,-6.7f});h.pointCount=0;h.nightCityLights(4,false);
+    check("dark stairs have bounded blue or purple flare lights",h.pointCount>0&&h.pointCount<=4&&h.pointColor[2]>h.pointColor[1]);
     place(h,{-18,4,6});place(c,{-18,4,7.2f});c.player.yaw=0;c.netPushLocal();drain(150);h.pvpm.find(hid)->protectUntil=0;
     check("infected claws remain dangerous in light rooms",h.pvpDamage(cid,hid,18,false,c.player.pos,-2));
+    // Board a descending car through its actual window using normal owner
+    // movement. No teleport, invulnerability or host-written rider poses.
+    roles(false);place(h,nightCityLiftOrigin(0)+Vec3(0,12,-.4f));place(c,{0,0,25});place(o,{5,0,25});drain(180);
+    check("host can summon occupied car downward",h.nightCityRequest(hid,h.pvpm.epoch,h.pvpm.find(hid)->life,200,0,0));
+    for(int i=0;i<160&&h.nightCity.lifts[0].phase!=NC_MOVING;++i)tick();
+    advance(.8f);const float carHeight=nightCityLiftHeight(c.nightCity.lifts[0],c.nightCity.clock);
+    place(c,nightCityLiftOrigin(0)+Vec3(0,carHeight,2.35f));c.player.onGround=false;c.keys[g_set.key[ACT_FORWARD]]=true;c.keys[g_set.key[ACT_JUMP]]=true;
+    bool boarded=false,bodyClear=true,climbed=false;
+    for(int i=0;i<26;++i){tick();climbed|=c.nightCity.vaultLift==0;bodyClear&=!c.circleBlocked(c.player.pos.x,c.player.pos.z,c.player.pos.y+.03f,.35f,1.7f,0);}
+    c.clearGameplayInput();const float after=nightCityLiftHeight(c.nightCity.lifts[0],c.nightCity.clock);boarded=nightCityInCab(c.player.pos,0,after);
+    logLine("[night-city] window entry feet %.3f %.3f %.3f car=%.3f climbed=%d clear=%d",c.player.pos.x,c.player.pos.y,c.player.pos.z,after,climbed,bodyClear);
+    check("infected climbs through a moving window",climbed&&boarded&&h.nightCity.lifts[0].phase==NC_MOVING);
+    check("window traversal never overlaps a solid frame",bodyClear);
+    drain(200);remote=h.net.findById(cid);
+    check("host receives the boarded owner's normal pose",remote&&length(Vec3(remote->rx,remote->ry,remote->rz)-c.player.pos)<.3f);
+    h.pvpm.find(hid)->protectUntil=0;h.pvpm.find(cid)->infection.nextStrike=0;
+    check("infected can damage a passenger after moving-window entry",h.pvpDamage(cid,hid,18,false,c.player.pos,-2));
+    const float cabinH=nightCityLiftHeight(c.nightCity.lifts[0],c.nightCity.clock);const Vec3 center=nightCityLiftOrigin(0)+Vec3(0,cabinH,0);
+    check("rear access window is physically open",!c.circleBlocked(center.x,center.z+1.7f,center.y+.56f,.35f,1.8f,0));
+    check("window jamb still blocks a body",c.circleBlocked(center.x+1.4f,center.z+1.7f,center.y+.56f,.35f,1.8f,0));
+    check("side cage remains solid",c.circleBlocked(center.x+1.6f,center.z,center.y+.56f,.35f,1.8f,0));
+    place(c,center+Vec3(0,0,2.35f));c.player.onGround=false;c.nightCityVaultMove(.02f,{0,0,-1});
+    c.pvpm.find(cid)->alive=false;check("death interrupts window climbing",!c.nightCityVaultMove(.02f,{0,0,-1})&&c.nightCity.vaultLift<0);
     // The lock changes in the middle of a round, counts waiting infected, and
     // never awards a death or a fresh health bar to an existing Screamer.
     roles(false);auto* s=h.pvpm.find(cid);s->infection.kind=s->infection.selected=INFECTION_SCREAMER;s->infection.screamUsed=0;c.infectionPreference=INFECTION_SCREAMER;
@@ -116,6 +173,7 @@ int runNightCityTests(Game&){
     check("reselecting preferred Screamer after unlock can redeploy",h.infectionChooseClass(cid,h.pvpm.epoch,s->life,INFECTION_SCREAMER)&&!s->alive&&s->deaths==deaths);
     h.pvpm.find(oid)->connected=true;h.pvpStart(PVP_INFECTION);drain(350);
     check("round restart resets both cars queues and call history",h.nightCity.lifts[0].floor==0&&h.nightCity.lifts[0].queue==0&&h.nightCity.requests.empty());
+    check("round restart resets all light triggers",h.nightCity.roomStarted==std::array<float,3>{{-1,-1,-1}}&&c.nightCity.roomStarted==h.nightCity.roomStarted);
     h.audio.initOffline(false,false);h.audio.setMasterVolume(1);h.audio.setSfxVolume(1);
     for(auto sound:{SND_NIGHT_LIFT_MOTOR,SND_NIGHT_LIFT_DOOR,SND_NIGHT_LIFT_CHIME}){h.audio.resetVoices();h.audio.play(sound,.5f);std::vector<short> pcm(44100*2);h.audio.renderOffline(pcm.data(),44100);int peak=0,clipped=0;for(short sample:pcm){peak=std::max(peak,std::abs(int(sample)));clipped+=std::abs(int(sample))>=32760;}check("lift cue is audible without clipping",peak>100&&clipped<10);}
     cleanup();logLine("[night-city] summary %d passed %d failed",pass,fail);return fail;

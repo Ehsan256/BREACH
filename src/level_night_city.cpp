@@ -9,7 +9,21 @@ Vec3 nightCityLanding(int lift,int floor){return nightCityLiftOrigin(lift)+Vec3(
 const std::array<AABB,3>& nightCityLightRooms(){
     static const std::array<AABB,3> rooms={AABB{{-21,4,3},{-15,7.3f,9}},AABB{{23,8,3},{29,11.3f,9}},AABB{{-4,8,1},{4,11.3f,7}}};return rooms;
 }
-bool nightCityLightContains(const Vec3& p){for(const auto& b:nightCityLightRooms())if(b.contains(p+Vec3(0,1,0)))return true;return false;}
+int nightCityRoomAt(const Vec3& p){const auto& rooms=nightCityLightRooms();for(int i=0;i<NC_ROOMS;++i)if(rooms[i].contains(p+Vec3(0,1,0)))return i;return -1;}
+bool nightCityLightContains(const Vec3& p){return nightCityRoomAt(p)>=0;}
+const std::array<NightCityFlare,17>& nightCityFlares(){
+    // The same emissive core and finite-radius illumination as handheld flares.
+    // Small pools at stair corners and roof beacons leave the streets unlit.
+    static const std::array<NightCityFlare,17> lights=[](){std::array<NightCityFlare,17> a{};int i=0;
+        for(Vec3 c:{Vec3(-22,0,1),Vec3(22,0,1),Vec3(0,0,-22)}){
+            const Vec3 color=c.x<0?Vec3(2.3f,.12f,3.2f):Vec3(.12f,.65f,3.3f);
+            for(int f=0;f<3;++f)a[i++]={c+Vec3(-5,4.f*f+2.2f,-7.7f),color,3.6f};
+            for(float x:{-1.6f,1.6f})a[i++]={c+Vec3(x,15.3f,-5),color,4.f};
+        }
+        a[i++]={{-11,5.7f,23},{2.3f,.12f,3.2f},3.2f};
+        a[i++]={{11,5.7f,23},{.12f,.65f,3.3f},3.2f};return a;
+    }();return lights;
+}
 
 namespace {
 const Vec3 concrete(.30f,.34f,.42f),steel(.18f,.22f,.29f),purple(1.9f,.16f,2.6f),blue(.12f,1.05f,2.6f),amber(2.2f,.9f,.18f);
@@ -49,7 +63,7 @@ void tower(LevelKit& k,Vec3 center,Vec3 neon,int style){
             k.box(MAT_CONCRETE,{x+2,y+.6f,z-4.2f},{3.4f,1.2f,.65f},concrete);
             k.shelf({x+6.7f,y,z-4.5f},PI*.5f,2.2f,2.2f,.65f);
             k.crate({x+.2f,y+.47f,z+6.7f},.94f,0);
-            k.fluoStrip({x-5,y+3.35f,z-7.7f},2,true,y,true,true,2.5f);
+            k.fluoStrip({x-5,y+3.35f,z-7.7f},2,true,y,false,false,2.5f);
             digit(k,{x-1.7f,y+1.8f,z-8.81f},f,neon);
         }else{
             k.railing({x-8,y,z-9},{x+8,y,z-9},1.05f,steel);
@@ -111,24 +125,22 @@ void buildLevelNightCity(Game& g){
     for(float x:{-4.8f,4.8f})for(float z:{.2f,7.8f})k.box(MAT_METAL,{x,9.7f,z},{.3f,3.4f,.3f},steel);
     for(const auto& room:nightCityLightRooms()){
         const auto c=room.center();const auto s=room.size();
-        // Numerous visible fixtures share a small nearest-light budget.
-        for(float dx:{-1.7f,0.f,1.7f})k.fluoStrip({c.x+dx,room.mx.y-.2f,c.z},s.z*.72f,false,room.mn.y,true,true,2.4f);
-        k.glowRect({c.x,room.mn.y+.02f,c.z},s.x,s.z,{.28f,.6f,.65f});
-        for(float z:{room.mn.z,room.mx.z})strip(k,{c.x,room.mn.y+.03f,z},{s.x,.045f,.13f},{.1f,2.2f,1.8f});
+        // Only the housing is static: runtime owns tubes, thresholds and light.
+        for(float dx:{-1.7f,0.f,1.7f})k.fluoStrip({c.x+dx,room.mx.y-.2f,c.z},s.z*.72f,false,room.mn.y,false,false,2.4f);
         k.box(MAT_METAL,{room.mn.x+.25f,room.mn.y+.6f,room.mn.z+.8f},{.45f,1.2f,1.0f},steel);
-        strip(k,{room.mn.x+.5f,room.mn.y+1.1f,room.mn.z+.8f},{.06f,.20f,.55f},{.1f,2,1.5f});
     }
     for(int l=0;l<NC_LIFTS;++l){
         const auto c=nightCityLiftOrigin(l);const auto color=l?blue:purple;
         for(float x:{-1.8f,1.8f})for(float z:{-1.8f,1.8f})k.box(MAT_METAL,c+Vec3(x,8.65f,z),{.23f,17.3f,.23f},steel);
-        // A visible steel cage is transparent to bullets and vision, but
-        // leaves no body-sized opening into the empty shaft.
+        // Open the rear shaft as well as the moving cab window. Jambs remain
+        // solid; there is no invisible cage collider across the access route.
         for(int side=0;side<3;++side){
             const bool back=side==2;const float sign=side==0?-1.f:1.f;
             const Vec3 at=c+(back?Vec3(0,7.5f,1.75f):Vec3(sign*1.75f,7.5f,0));
             const Vec3 size=back?Vec3(3.5f,15,.12f):Vec3(.12f,15,3.5f);
-            const int id=int(g.colliders.size());k.colBox(at,size);g.colliders[id].flags=CF_NO_VISION|CF_NO_BULLET;
-            for(int i=0;i<11;++i){const float offset=-1.65f+i*.33f;k.box(MAT_METAL,at+(back?Vec3(offset,0,0):Vec3(0,0,offset)),{.055f,15,.055f},steel,false);}
+            if(back){for(float sx:{-1.f,1.f}){const int id=int(g.colliders.size());k.colBox(at+Vec3(sx*1.5f,0,0),{.5f,15,.12f});g.colliders[id].flags=CF_NO_VISION|CF_NO_BULLET;}}
+            else {const int id=int(g.colliders.size());k.colBox(at,size);g.colliders[id].flags=CF_NO_VISION|CF_NO_BULLET;}
+            for(int i=0;i<11;++i){const float offset=-1.65f+i*.33f;if(back&&std::fabs(offset)<1.25f)continue;k.box(MAT_METAL,at+(back?Vec3(offset,0,0):Vec3(0,0,offset)),{.055f,15,.055f},steel,false);}
         }
         for(int f=0;f<NC_FLOORS;++f){
             const auto landing=nightCityLanding(l,f);
@@ -145,7 +157,7 @@ void buildLevelNightCity(Game& g){
         k.container({sign*28,1.35f,24},0,{.22f,.27f,.34f});
         k.jersey({sign*10,0,-9},PI*.5f,4);
         k.trashBin({sign*12,0,11});k.crateStack({sign*32,0,-16},1.1f,0,2);
-        k.streetLamp({sign*11,0,23},0,6,sign<0?Vec3(.48f,.20f,1):Vec3(.12f,.48f,1),true);
+        k.streetLamp({sign*11,0,23},0,6,sign<0?Vec3(.48f,.20f,1):Vec3(.12f,.48f,1),false);
         for(int i=0;i<3;++i){const Vec3 at(sign*(13+i*2.7f),.02f,-14);strip(k,at,{1.7f,.035f,.12f},sign<0?purple:blue);}
     }
     // Recognizable city silhouette beyond the solid boundary, no playable
@@ -163,8 +175,8 @@ void buildLevelNightCity(Game& g){
 
 void nightCityDefine(MapDef& d){
     d.key="night_city";d.name="NIGHT CITY";d.build=buildLevelNightCity;d.bounds={-38,-34,38,34};d.modes=MM_TDM|MM_PRACTICE;
-    d.light={{.035f,.045f,.09f},.008f,normalize(Vec3(-.4f,.8f,.3f)),{.15f,.21f,.40f},{.18f,.22f,.32f},1,true,8,1,8,1.25f};
-    d.meta={"amb_highrise_wind_height","thumb_night_city","Three neon towers, four levels, working lifts and weapon-disrupting light rooms. Infection only.","infection|night|vertical|lifts"};
+    d.light={{0,0,0},.038f,normalize(Vec3(-.4f,.8f,.3f)),{0,0,0},{.0002f,.0003f,.0006f},1,true,8,1,4,.6f};
+    d.meta={"amb_highrise_wind_height","thumb_night_city","Three dark towers, flare-lit routes, breachable lifts and cycling light rooms. Infection only.","infection|night|vertical|lifts"};
     d.ffaSpawns={{-24,0,6},{24,0,6},{0,0,-27},{-33,0,19},{33,0,19},{0,0,24},{-19,4,0},{19,4,-3},{3,4,-25},{-19,8,5},{19,8,5},{3,8,-25},{-24,12,5},{26,12,6},{4,12,-22},{-11,0,-22}};
     d.playerSpawn=d.ffaSpawns[0];PvpRules r;r.modeMask=1u<<PVP_INFECTION;r.protectTime=2;r.respawnDelay=2;r.dangerRadius=9;r.losRange=32;
     for(size_t i=0;i<d.ffaSpawns.size();++i){const auto p=d.ffaSpawns[i];r.ffa.push_back({p,p.x<0?-PI*.5f:PI*.5f});(i%2?d.teamB:d.teamA).push_back(p);r.team[i%2].push_back(r.ffa.back());}

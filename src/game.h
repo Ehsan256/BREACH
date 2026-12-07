@@ -1329,7 +1329,8 @@ private:
     bool infectionScreamerWasLocked=false;
     NightCityState nightCity;
     bool nightCityOn() const;
-    bool nightCityJammed(int id) const;
+    bool nightCityVaultMove(float dt,const Vec3& wish);
+    void nightCityLights(int budget,bool roomsOnly);
     void nightCityGeometry();
     void nightCityUpdate(float dt);
     void nightCityInput();

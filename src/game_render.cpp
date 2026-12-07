@@ -263,6 +263,7 @@ void Game::render() {
     if (infectionOn()) {
         const auto light = infectionLightingForLocal();
         g_vegetationFrame.fogDensity = light.fogDensity;
+        if(nightCityOn()&&survivorView){g_vegetationFrame.ambient={.0002f,.0003f,.0006f};g_vegetationFrame.fogColor={0,0,0};g_vegetationFrame.lightColor={0,0,0};}
         if(infectionNightVisionActive()){g_vegetationFrame.ambient=Vec3(.12f,.19f,.12f);g_vegetationFrame.fogColor=Vec3(.005f,.015f,.007f);}
         if (!survivorView) {
             g_vegetationFrame.fogColor = Vec3(.045f,.063f,.060f);
@@ -760,6 +761,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     sceneShader.set1i("uUseTex", 0);
     const float lampGain = infectionOn() ? infectionLightingForLocal().mapLampGain : 1-worldBlackoutBlend();
     for (auto& l : lamps) {
+        if(nightCityOn())continue;
         if(length2(l.color)<.000001f)continue;
         if(huntOn()){bool own=false;for(const auto& item:huntWorld.items)if(item.lamp>=0&&item.lamp<(int)lamps.size()&& &lamps[item.lamp]==&l){own=true;break;}if(own)continue;}
         Mat4 m = Mat4::translation(l.pos) * Mat4::scaling(Vec3(0.22f, 0.13f, 0.22f));
