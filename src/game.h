@@ -28,6 +28,7 @@
 #include "player_recovery.h"
 #include "traversal.h"
 #include "locomotion.h"
+#include "body_graph.h"
 #include "lobby.h"
 #include "progression.h"
 #include "armory.h"
@@ -420,6 +421,7 @@ struct Enemy {
     int deathKind = -1;          // 0 knocked back, 1 crumples forward, 2 spins sideways; -1 = pick from seed (net clients)
     float deathSide = 1;         // +-1 which side the sideways death falls to
     float deathLift = 0, deathTilt = 0;              // corpse resting adjustment on ramps / stairs (see damageEnemy)
+    BodyAnim body;               // operator locomotion graph (body_graph.h); presentation only
     // --- anim extras (maintained by enemyAnimUpdate) ---
     float animYaw = 0, animTurn = 0;
     int animSteps = 0;           // foot plants so far (audio triggers on change)
