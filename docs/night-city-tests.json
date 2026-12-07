@@ -1,0 +1,195 @@
+{
+  "SourceCommit": "3f9200071b8fe3fae5833f65e22ad9b7cd079be3",
+  "Build": "build_melee_review/Breach.exe",
+  "EngineSHA256": "984F0173EDDFE5C87712F04348AE693BA0FEB912C5BF9ABF2BF6273D5CBD6150",
+  "Protocol": 86,
+  "PassedChecks": 881,
+  "FailedChecks": 0,
+  "Suites": [
+    {
+      "Suite": "infection-screamer-test",
+      "Arguments": "--infection-screamer-test --mute ",
+      "StartedUtc": "2026-12-07T12:23:11.6595474Z",
+      "ElapsedSeconds": 1.43,
+      "ExitCode": 0,
+      "Pass": 35,
+      "Fail": 0,
+      "EngineSHA256": "2FF907886C5712136147BBF1BE734F33E9483565A57B1684C80B602C9C04BCFB",
+      "Log": "headless-night-city-second-infection-screamer-test.log",
+      "FinalBuild": false
+    },
+    {
+      "Suite": "infection-expansion-test",
+      "Arguments": "--infection-expansion-test --mute ",
+      "StartedUtc": "2026-12-07T12:23:13.0941729Z",
+      "ElapsedSeconds": 3.21,
+      "ExitCode": 0,
+      "Pass": 41,
+      "Fail": 0,
+      "EngineSHA256": "2FF907886C5712136147BBF1BE734F33E9483565A57B1684C80B602C9C04BCFB",
+      "Log": "headless-night-city-second-infection-expansion-test.log",
+      "FinalBuild": false
+    },
+    {
+      "Suite": "infection-stalker-test",
+      "Arguments": "--infection-stalker-test --mute ",
+      "StartedUtc": "2026-12-07T12:23:16.3076530Z",
+      "ElapsedSeconds": 52.1,
+      "ExitCode": 0,
+      "Pass": 118,
+      "Fail": 0,
+      "EngineSHA256": "2FF907886C5712136147BBF1BE734F33E9483565A57B1684C80B602C9C04BCFB",
+      "Log": "headless-night-city-second-infection-stalker-test.log",
+      "FinalBuild": false
+    },
+    {
+      "Suite": "infection-loadout-test",
+      "Arguments": "--infection-loadout-test --mute ",
+      "StartedUtc": "2026-12-07T12:24:10.5274409Z",
+      "ElapsedSeconds": 0.3,
+      "ExitCode": 0,
+      "Pass": 31,
+      "Fail": 0,
+      "EngineSHA256": "2FF907886C5712136147BBF1BE734F33E9483565A57B1684C80B602C9C04BCFB",
+      "Log": "headless-night-city-second-infection-loadout-test.log",
+      "FinalBuild": false
+    },
+    {
+      "Suite": "infection-test",
+      "Arguments": "--infection-test --mute ",
+      "StartedUtc": "2026-12-07T12:41:56.0500054Z",
+      "ElapsedSeconds": 2.18,
+      "ExitCode": 0,
+      "Pass": 176,
+      "Fail": 0,
+      "EngineSHA256": "984F0173EDDFE5C87712F04348AE693BA0FEB912C5BF9ABF2BF6273D5CBD6150",
+      "Log": "headless-night-city-delivery-infection-test.log",
+      "FinalBuild": true
+    },
+    {
+      "Suite": "pvp-nettest",
+      "Arguments": "--pvp-nettest --mute ",
+      "StartedUtc": "2026-12-07T12:26:51.3230715Z",
+      "ElapsedSeconds": 85.86,
+      "ExitCode": 0,
+      "Pass": 172,
+      "Fail": 0,
+      "EngineSHA256": "8996E077ACA960BA004F8FAB7DA4A4E99665D8BF136DFD347FD7A9983C599DBD",
+      "Log": "headless-night-city-third-pvp-nettest.log",
+      "FinalBuild": false
+    },
+    {
+      "Suite": "movetest",
+      "Arguments": "--movetest --mute ",
+      "StartedUtc": "2026-12-07T12:28:17.2013010Z",
+      "ElapsedSeconds": 0.62,
+      "ExitCode": 0,
+      "Pass": 59,
+      "Fail": 0,
+      "EngineSHA256": "8996E077ACA960BA004F8FAB7DA4A4E99665D8BF136DFD347FD7A9983C599DBD",
+      "Log": "headless-night-city-third-movetest.log",
+      "FinalBuild": false
+    },
+    {
+      "Suite": "melee-regression-test",
+      "Arguments": "--melee-regression-test --mute ",
+      "StartedUtc": "2026-12-07T12:28:17.8251311Z",
+      "ElapsedSeconds": 43.69,
+      "ExitCode": 0,
+      "Pass": 29,
+      "Fail": 0,
+      "EngineSHA256": "8996E077ACA960BA004F8FAB7DA4A4E99665D8BF136DFD347FD7A9983C599DBD",
+      "Log": "headless-night-city-third-melee-regression-test.log",
+      "FinalBuild": false
+    },
+    {
+      "Suite": "ballistic-cover-test",
+      "Arguments": "--ballistic-cover-test --mute ",
+      "StartedUtc": "2026-12-07T12:29:01.5194184Z",
+      "ElapsedSeconds": 11.57,
+      "ExitCode": 0,
+      "Pass": 149,
+      "Fail": 0,
+      "EngineSHA256": "8996E077ACA960BA004F8FAB7DA4A4E99665D8BF136DFD347FD7A9983C599DBD",
+      "Log": "headless-night-city-third-ballistic-cover-test.log",
+      "FinalBuild": false
+    },
+    {
+      "Suite": "night-city-test",
+      "Arguments": "--night-city-test --mute ",
+      "StartedUtc": "2026-12-07T12:41:20.9598276Z",
+      "ElapsedSeconds": 35.03,
+      "ExitCode": 0,
+      "Pass": 71,
+      "Fail": 0,
+      "EngineSHA256": "984F0173EDDFE5C87712F04348AE693BA0FEB912C5BF9ABF2BF6273D5CBD6150",
+      "Log": "headless-night-city-delivery-night-city-test.log",
+      "FinalBuild": true
+    }
+  ],
+  "Captures": [
+    {
+      "Map": 34,
+      "View": "city-street",
+      "Exit": 0,
+      "Arguments": "--demo --static --noai --map 34 --mode 2 --quality 1 --scale 1 --noscale --frames 120 --shot infection-34-city-street.bmp --mute",
+      "Environment": "MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_INFECTION_FORMS=city-street",
+      "EngineSHA256": "984F0173EDDFE5C87712F04348AE693BA0FEB912C5BF9ABF2BF6273D5CBD6150"
+    },
+    {
+      "Map": 34,
+      "View": "city-room",
+      "Exit": 0,
+      "Arguments": "--demo --static --noai --map 34 --mode 2 --quality 1 --scale 1 --noscale --frames 120 --shot infection-34-city-room.bmp --mute",
+      "Environment": "MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_INFECTION_FORMS=city-room",
+      "EngineSHA256": "984F0173EDDFE5C87712F04348AE693BA0FEB912C5BF9ABF2BF6273D5CBD6150"
+    },
+    {
+      "Map": 34,
+      "View": "city-lift",
+      "Exit": 0,
+      "Arguments": "--demo --static --noai --map 34 --mode 2 --quality 1 --scale 1 --noscale --frames 900 --shot infection-34-city-lift.bmp --mute",
+      "Environment": "MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_INFECTION_FORMS=city-lift",
+      "EngineSHA256": "984F0173EDDFE5C87712F04348AE693BA0FEB912C5BF9ABF2BF6273D5CBD6150"
+    }
+  ],
+  "RenderedLiftArrivalHeight": 12.0,
+  "Benchmark": {
+    "Arguments": "--bench 34 --mode 2 --quality 1 --scale 1.00 --noscale --noai --static --mute --noai",
+    "Environment": "MW4_RES=1280x720;MW4_PERF=1;MW4_NOVSYNC=1;MW4_INFECTION_FORMS=survivor",
+    "Renderer": [
+      "GL_VERSION: 3.3.0 - Build 31.0.101.2140",
+      "GL_RENDERER: Intel(R) UHD Graphics 630"
+    ],
+    "Results": [
+      {
+        "Map": 34,
+        "Name": "NIGHT CITY",
+        "Quality": 1,
+        "Width": 1280,
+        "Height": 720,
+        "Draws": 171,
+        "TrianglesK": 391,
+        "Scale": 1.0,
+        "AverageMs": 23.34,
+        "FPS": 43.0,
+        "P95Ms": 32.76,
+        "P99Ms": 47.09,
+        "WorstMs": 80.64,
+        "GpuMs": 16.93,
+        "ShadowMs": 0.0,
+        "WorldMs": 10.74,
+        "EnemyMs": 0.41,
+        "SkyMs": 0.06,
+        "FxMs": 0.0,
+        "ViewmodelMs": 1.12,
+        "PostMs": 3.42
+      }
+    ]
+  },
+  "Limits": [
+    "LAN tests used three independent Game instances and real localhost UDP on one PC, not separate LAN PCs.",
+    "FinalBuild flags identify the final executable reruns. Other listed regression suites passed earlier in this change; subsequent changes were confined to Night City map/runtime presentation, map-specific requests and tests.",
+    "Benchmark is a scripted render fixture on the recorded machine, not a multiplayer frame-rate guarantee."
+  ]
+}
