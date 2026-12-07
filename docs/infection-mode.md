@@ -1,6 +1,6 @@
 # Infection
 
-Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 81 / snapshot IF18). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
+Host a LAN lobby and select **Infection**. Everyone needs the same build (network protocol 83 / snapshot IF19). The existing supported arenas, lobby, rematch, and map-voting paths are unchanged.
 
 ## Round rules
 
@@ -18,7 +18,7 @@ Other infected respawn after two seconds. Patient Zero's opening health multipli
 
 ## Choose your infected
 
-Open **Settings → Gameplay → Choose your infected**, or the same button in Infection multiplayer setup. The seven cards contain images rendered from the actual textured in-game meshes, class descriptions, and statistics. Use arrows, 1–7, or click a card, then confirm. The preference is saved. During an active round, confirming a different form retires the current infected body and automatically redeploys it after two seconds. This does not award a kill, add a death or consume a respawn ticket. Dead players keep their existing respawn schedule; an exhausted player cannot regain a life by changing forms. Humans select the form they will use if infected. **C no longer changes forms.**
+Open **Settings → Gameplay → Choose your infected**, or the same button in Infection multiplayer setup. The eight cards contain images rendered from the actual textured in-game meshes, class descriptions, and statistics. Use arrows, 1–8, or click a card, then confirm. The preference is saved. During an active round, confirming a different form retires the current infected body and automatically redeploys it after two seconds. This does not award a kill, add a death or consume a respawn ticket. Dead players keep their existing respawn schedule; an exhausted player cannot regain a life by changing forms. Humans select the form they will use if infected. **C no longer changes forms.**
 
 | Form | Standard HP | Role |
 | --- | ---: | --- |
@@ -29,8 +29,15 @@ Open **Settings → Gameplay → Choose your infected**, or the same button in I
 | Harpy | 125 | High steerable leap, endless running, no fall damage; left-click claws deal 30 damage (four hits against 100 HP). |
 | Teleporter | 135 | G flanks the nearest human within 8.125 m, twice per life; 1.9 m landing. |
 | Knightmare | 160 | G hooks objects or human bodies within 96 m; 2.78-second cooldown, moving swing armor, wall cling and a 60-damage ambush claw. Base claws deal 55. |
+| Ceiling Stalker | 120 | G enters a frame from outside and climbs onto the ceiling, or grips a visible wall/ceiling within 32 m. LMB pounces for 65; ground claws deal 40. |
 
-Tap fire to claw or hold for a lunge. Existing cover, range, cooldown, and poison collision checks still apply. Runner and Ironhide retain their rally howl on G. Bileweaver, Screamer, Teleporter and Knightmare use G for their class abilities instead. Right click listens for all forms; it never launches poison. The covered-entrance choice remains on 1/2 during respawn.
+Tap fire to claw or hold for a lunge. Existing cover, range, cooldown, and poison collision checks still apply. Runner and Ironhide retain their rally howl on G. Bileweaver, Screamer, Teleporter, Knightmare and Ceiling Stalker use G for their class abilities instead. Right click listens for all forms; it never launches poison. The covered-entrance choice remains on 1/2 during respawn.
+
+Ceiling Stalker can reach a building's interior ceiling with one G from outside a reachable doorway or window. The route sweeps its entire compact collision body, clears the frame header and climbs to the actual ceiling. Upper-window routes can bend upward around porch cover. Solid walls, closed openings and undersized passages still block entry. A lock marker identifies usable frames and surfaces. WASD crawls on the ceiling; forward climbs a wall and strafe follows it. The camera remains upright and mouse look stays live. Space drops safely or cancels a pending entry.
+
+Click LMB while attached to deliberately pounce along the selected aim. A short inhale warns nearby humans before release. Contact deals 65 damage once, with a seven-second recharge and a longer vulnerable recovery on a miss. A successful downward hit slides clear of the human's body during recovery. Surface movement and drops alone never deal damage. Humans can shoot the same hanging body they see, and the Stalker has no armor bonus. Its pale, continuous body uses nine authored animation clips, with quiet positional scratching while attached.
+
+Humans who stay within a small area for five seconds generate an intermittent heartbeat direction within 15 m. The Stalker receives broad directional arcs, not exact positions or silhouettes. Leaving the area clears that tracking. The existing class settings, respawn limits, conversion rules and round outcomes also apply to this form. See the [Ceiling Stalker validation](ceiling-stalker-validation.md) for the latest build and test results.
 
 Screamer has long volumetric hair and a torn gown on the existing licensed Siren rig, including a full scream pose. Her scream plays globally on the voice bus, respecting audio settings. It interrupts the positional zombie vocal channel and holds other growls until the reveal ends. Humans receive an exposure warning; living infected receive live human markers through cover and a temporary north-up radar. Markers disappear on conversion, death or expiry. The host validates class, life, spawn protection and remaining charge. Reliable snapshots carry a monotonic audio cue; duplicate packets cannot repeat it. A fresh scream can start when the previous three-second reveal has ended. All three charges return on respawn, while the cue history prevents delayed packets from replaying an old scream.
 

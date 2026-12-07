@@ -390,6 +390,7 @@ void Game::infectionHud() {
     infectionTeleportHud();
     infectionSpitHud();
     infectionGrappleHud();
+    infectionStalkerHud();
     infectionGearHud();
     const auto& round = pvpm.infection;
     const auto* local = pvpm.find(pvpLocalId());
@@ -449,6 +450,7 @@ void Game::infectionHud() {
             else if(device.kind==INFECTION_KNIGHTMARE)ability=device.grapple.clinging?"WALL CLING / RELEASE "+keyName(g_set.key[ACT_GRENADE])+" TO GRAPPLE":infectionGrappleActive(local->id)?(device.grapple.frame?"FRAME BREACH / AUTOMATIC / 4X SPEED":"SWING / HOLD "+keyName(g_set.key[ACT_GRENADE])+" AT WALL TO CLING"):pvpm.t<device.grapple.ready?"GRAPPLE RECHARGING / "+std::to_string(int(std::ceil(device.grapple.ready-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / GRAPPLE / DOUBLE TAP: FRAME BREACH 80m";
             else if(device.kind==INFECTION_TELEPORTER)ability=device.teleportUsed>=INFECTION_TELEPORT_CHARGES?"TELEPORTS SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / TELEPORT 8.125m / "+std::to_string(INFECTION_TELEPORT_CHARGES-device.teleportUsed)+" LEFT";
             else if(device.kind==INFECTION_HARPY)ability=keyName(g_set.key[ACT_JUMP])+" / SKY LEAP / NO FALL DAMAGE / LMB CLAW 30";
+            else if(device.kind==INFECTION_STALKER)ability=keyName(g_set.key[ACT_GRENADE])+" / CEILING ENTRY / LMB POUNCE 65 / CLAW 40";
             else if(device.kind==INFECTION_SPITTER)ability=pvpm.t<device.nextSpit?"POISON READY IN "+std::to_string(int(std::ceil(device.nextSpit-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / THROW POISON";
             else ability=cooldown>0?"HOWL READY IN "+std::to_string(cooldown)+"s":keyName(g_set.key[ACT_GRENADE])+" / RALLY HOWL";
             hud.centered(fontSmall,x,y+130*u,.33f*u,pale,ability);

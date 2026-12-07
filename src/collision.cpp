@@ -389,8 +389,10 @@ Vec3 Game::hitNormal(const AABB& b, const Vec3& p) const {
 // ===========================================================================
 PlayerHit Game::rayPlayer(const Vec3& ro, const Vec3& rd, float maxT) const {
     PlayerHit h;
-    if(infectionFlying(pvpLocalId())){
-        AABB body,head;infectionHarpyBoxes(player.pos,player.yaw,!player.onGround,body,head);
+    if(infectionFlying(pvpLocalId())||infectionStalker(pvpLocalId())){
+        AABB body,head;
+        if(infectionStalker(pvpLocalId()))infectionStalkerBoxes(player.pos,player.yaw,pvpm.find(pvpLocalId())->infection.stalker.normal,body,head);
+        else infectionHarpyBoxes(player.pos,player.yaw,!player.onGround,body,head);
         float enter,leave;
         if(rayAABB(ro,rd,body,enter,leave)&&enter>.001f&&enter<maxT){h.hit=true;h.t=enter;h.mult=1;}
         if(rayAABB(ro,rd,head,enter,leave)&&enter>.001f&&enter<maxT&&(!h.hit||enter<h.t)){h.hit=true;h.t=enter;h.mult=2;}

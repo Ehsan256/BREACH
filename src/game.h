@@ -351,6 +351,7 @@ extern const float ANCHOR_TENDRIL_DMG;
 struct Enemy {
     bool screamForm=false; // Infection-only long-haired Siren mesh; same animation rig.
     bool knightmareForm=false,knightmareDistant=false; float knightmareGlow=1;
+    bool stalkerForm=false; Vec3 stalkerNormal{0,1,0}; int stalkerPhase=0; float stalkerAge=0;
     bool teleportForm=false;
     bool flightForm=false; float flightPose=0,windowPose=0; // Harpy: blend authored airborne reach, never move its hitbox.
     int creature=-1, exPhase=0; // Extraction-only roster; ordinary modes retain -1
@@ -1204,6 +1205,24 @@ private:
     const InfectionClassDef& infectionLocalClass() const;
     bool infectionEndlessStamina() const; // Runner and Harpy sprint never drain
     bool infectionFlying(int id) const;
+    bool infectionStalker(int id) const;
+    bool infectionStalkerActive(int id) const;
+    bool infectionStalkerPlan(const Vec3& feet,const Vec3& aim,InfectionStalker& plan) const;
+    bool infectionStalkerClear(const Vec3& from,const Vec3& to,int pane=-1) const;
+    bool infectionStalkerSupport(const Vec3& feet,const Vec3& oldNormal,Vec3& normal,Vec3& adjusted) const;
+    int infectionStalkerPane(const InfectionStalker& s) const;
+    bool infectionStalkerAction(int id,int epoch,int life,int request,char action,int yaw,int pitch);
+    void infectionStalkerInput(char action='G');
+    void infectionStalkerUpdate();
+    void infectionStalkerContact(PvpPlayer& p,const Vec3& at);
+    void infectionStalkerEnd(PvpPlayer& p,bool recovery=false);
+    bool infectionStalkerMove(float dt,const Vec3& wish);
+    bool infectionStalkerAttackInput();
+    void infectionStalkerHud();
+    InfectionStalkerControl infectionStalkerControl;
+    std::unordered_map<int,InfectionCamper> infectionCampers;
+    std::unordered_map<int,int> infectionStalkerHeard;
+    bool infectionApplyingPounce=false;
     float infectionDrawDistance() const;
     void infectionClassInput();
     void infectionClassUpdate(float dt);
