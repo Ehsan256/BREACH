@@ -13,7 +13,7 @@ int Game::weaponSlot(int row) const {
     if (loadoutCarryActive()) { const auto held = loadoutWeapons(); return row >= 0 && row < (int)held.size() ? held[row] : -1; }
     if (infectionOn()) return row == 0 ? infectionPrimary : row == 1 ? infectionSecondary : -1;
     if(rocketArenaOn())return row==0?RIOT_WEAPON:-1;
-    if(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)return row==0?(christmas.stage==CHRISTMAS_SIEGE?0:1):-1;
+    if(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)return row==0?(christmas.stage==CHRISTMAS_SIEGE?W_M4:W_DEAGLE):-1;
     if(juggernautOn()||christmasOn())return row>=0&&row<WEAPON_COUNT?row:-1;
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(!p||row<0||row>1)return -1;const auto kit=huntKit(hunt.hunter(p->id),p->klass);return row?kit.secondary:kit.primary;}
     if(worldWarOn())return worldWarWeapon(worldWarTeam(),row);

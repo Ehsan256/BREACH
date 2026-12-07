@@ -61,9 +61,9 @@ int runChristmasCampaignTests(Game& g){
     check("repeater uses its own magazine and sixty-point damage path",cp->cookieMag[1]==15&&g.pvpm.find(santa)->health==880);
     g.player.health=g.pvpm.find(local)->health=61;g.christmas.phaseLeft=.01f;tick(.025f);
     check("siege timeout preserves both teams' health into the kingdom",g.christmas.stage==CHRISTMAS_KINGDOM&&g.player.health==61&&g.pvpm.find(santa)->health==880&&g.christmas.roundWinner==-1);
-    check("kingdom strips cookie firearms and gives Santa only a pistol",g.christmas.find(local)->cookieGun==0&&g.christmas.marshmallows.empty()&&g.christmasWeaponAllowed(santa,1)&&!g.christmasWeaponAllowed(santa,0)&&!g.christmasWeaponAllowed(local,1));
+    check("kingdom strips cookie firearms and gives Santa only a pistol",g.christmas.find(local)->cookieGun==0&&g.christmas.marshmallows.empty()&&g.christmasWeaponAllowed(santa,W_DEAGLE)&&!g.christmasWeaponAllowed(santa,W_M4)&&!g.christmasWeaponAllowed(local,W_DEAGLE));
     check("wrong-stage powerful weapon reports cannot damage cookies",!g.pvpDamage(santa,local,999,false,{0,0,550},W_RPG)&&g.player.health==61);
-    check("kingdom pistol has bounded twelve-point damage",g.pvpDamage(santa,local,999,false,{0,0,550},1)&&g.player.health==49);
+    check("kingdom pistol has bounded twelve-point damage",g.pvpDamage(santa,local,999,false,{0,0,550},W_DEAGLE)&&g.player.health==49);
     pose(local,{0,0,960});tick(.025f);
     check("honey lake escape wins and prevents subsequent damage",g.christmas.escaped(local)&&g.christmas.roundWinner==0&&!g.pvpDamage(santa,local,999,false,{0,0,950},1));
     setup();siege();tick(8.1f);pose(local,{0,0,546});for(auto& p:g.pvpm.pl)p.protectUntil=0;
