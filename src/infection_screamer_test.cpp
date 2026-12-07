@@ -18,7 +18,7 @@ int runInfectionScreamerTests(Game&) {
     for(auto& p:g.pvpm.pl){p.protectUntil=0;p.pos={float(p.id*4),0,0};}
     auto* owner=g.pvpm.find(2);owner->infection.kind=owner->infection.selected=INFECTION_SCREAMER;
     const int epoch=g.pvpm.epoch,life=owner->life;
-    check("fourth form has a distinct model and balanced melee stats",INFECTION_CLASS_COUNT==8 && infectionClassDef(3).creature==XC_SIREN && infectionClassDef(3).health==140);
+    check("fourth form has a distinct model and balanced melee stats",INFECTION_CLASS_COUNT==9 && infectionClassDef(3).creature==XC_SIREN && infectionClassDef(3).health==140);
     check("only living current-life Screamers can activate",!g.infectionScream(1,epoch,g.pvpm.find(1)->life) && !g.infectionScream(2,epoch-1,life) && !g.infectionScream(2,epoch,life-1));
     owner->protectUntil=g.pvpm.t+1;check("spawn protection cannot be used to scream safely",!g.infectionScream(2,epoch,life));owner->protectUntil=0;
     check("host accepts the first of three screams per life",g.infectionScream(2,epoch,life) && owner->infection.screamUsed==1 && owner->infection.screamSerial==1 && g.infectionScreamRemaining()==3);

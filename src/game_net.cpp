@@ -182,7 +182,7 @@ void Game::netPushLocal() {
         const auto* p=pvpm.find(shooter);
         return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpm.evolutionWeapon(p->evolutionStage):-1);
     };
-    if(net.isHost())net.playerPoseGate=[this](int id){return infectionTeleportPoseAllowed(id);};
+    if(net.isHost())net.playerPoseGate=[this](int id){return infectionTeleportPoseAllowed(id)&&!infectionMindControlled(id);};
     if(net.isHost())net.meleeContact=[this](int s,int t,float yaw,float pitch){return meleePlayerContact(s,t,yaw,pitch);};
     if(net.isHost())net.meleeCover=[this](int shooter,int target){return katanaCover(shooter,target);};
     net.setLocalSkin(g_set.skin);       // keep the operator skin in sync (changed in Settings / the lobby)
@@ -859,6 +859,8 @@ void Game::drawNetPlayers() {
             tmp.teleportForm=infectionActor->infection.kind==INFECTION_TELEPORTER;
             tmp.flightForm=infectionActor->infection.kind==INFECTION_HARPY;
             tmp.screamForm=infectionActor->infection.kind==INFECTION_SCREAMER;
+            tmp.mindForm=infectionActor->infection.kind==INFECTION_MIND_CONTROLLER;
+            tmp.mindAge=pvpm.t-infectionActor->infection.mind.at;tmp.mindRemaining=infectionActor->infection.mind.until-pvpm.t;
             tmp.stalkerForm=infectionActor->infection.kind==INFECTION_STALKER;
             if(tmp.stalkerForm){
                 const auto& s=infectionActor->infection.stalker;tmp.scale=1;tmp.stalkerNormal=s.normal;tmp.stalkerPhase=s.phase;
@@ -885,7 +887,7 @@ void Game::drawNetPlayers() {
             if (striking && (tmp.presentation.flags & WP_CLAW_LUNGE))
                 tmp.animReach=std::max(tmp.animReach,smoothstepf(.3f,.62f,progress));
             sceneShader.set1f("uHeat",p.alive?1.f:0.f);
-            if(tmp.flightForm||tmp.knightmareForm||tmp.teleportForm||tmp.stalkerForm){
+            if(tmp.flightForm||tmp.knightmareForm||tmp.teleportForm||tmp.stalkerForm||tmp.mindForm){
                 infectionAnimateRemoteBody(tmp,frameTime);
             }else extractionAnimate(tmp,frameTime);
             if(demo){extern void infectionPreviewPose(Enemy&);infectionPreviewPose(tmp);}

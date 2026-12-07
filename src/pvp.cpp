@@ -673,6 +673,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
         p->infection.spitRequest=0;p->infection.spitResult=IP_READY;p->infection.spitHitSerial=0;
         p->infection.teleportUsed = 0;
         p->infection.teleportRequest=0;p->infection.teleportResult=IT_READY;
+        p->infection.mind.until=0; // Cooldown survives respawn and class changes.
         p->infection.grapple.until=0; // Keep the cue and cooldown history; life stamps invalidate old tethers.
         p->infection.grapple.clinging=p->infection.grapple.armored=false;p->infection.ambushUntil=0;
         p->infection.redeploy = false;
@@ -1078,7 +1079,7 @@ bool Game::pvpStart(int mode) {
             pvpDamage(s,t,d,head,shooter?shooter->pos:Vec3(),weapon);
             return false; // PvP resolves armor, health and kill credit exactly once.
         };
-        net.playerPoseGate=[this](int id){return infectionTeleportPoseAllowed(id);};
+        net.playerPoseGate=[this](int id){return infectionTeleportPoseAllowed(id)&&!infectionMindControlled(id);};
         net.meleeContact=[this](int s,int t,float yaw,float pitch){return meleePlayerContact(s,t,yaw,pitch);};
         net.meleeCover=[this](int shooter,int target) {
             return katanaCover(shooter,target);

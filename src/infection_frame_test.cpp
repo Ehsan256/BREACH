@@ -116,7 +116,7 @@ int runInfectionFrameTests(Game&) {
     logLine("[frame] remote after tap state=%d kind=%d alive=%d hp=%.1f serial=%d/%d frame=%d feedback=%.3f pos %.2f %.2f %.2f",c.state,c.pvpm.find(cid)->infection.kind,c.pvpm.find(cid)->alive,c.player.health,c.pvpm.find(cid)->infection.grapple.serial,h.pvpm.find(cid)->infection.grapple.serial,c.pvpm.find(cid)->infection.grapple.frame,c.infectionFrameControl.feedbackUntil,c.player.pos.x,c.player.pos.y,c.player.pos.z);
     check("remote double-tap is host-authorized despite loss and duplication",h.pvpm.find(cid)->infection.grapple.frame&&h.pvpm.find(cid)->infection.grapple.serial==1&&c.infectionGrappleActive(cid)&&o.infectionGrappleActive(cid));
     const auto wire=pvpEncodeState(h.pvpm.snapshot());PvpSnapshot decoded;
-    check("IF19 round trips the fast frame route",pvpDecodeState(wire.c_str(),decoded)&&decoded.pl.size()==3&&decoded.pl[1].infection.grapple.frame);
+    check("IF20 round trips the fast frame route",pvpDecodeState(wire.c_str(),decoded)&&decoded.pl.size()==3&&decoded.pl[1].infection.grapple.frame);
     advance(2);for(auto* g:{&h,&c,&o})g->net.setTestImpairment(0,0);drain(400);
     check("three peers agree on the final body location",c.player.pos.z< -55.8f&&length(h.pvpm.find(cid)->pos-c.player.pos)<.25f&&length(Vec3(o.net.findById(cid)->rx,o.net.findById(cid)->ry,o.net.findById(cid)->rz)-c.player.pos)<.3f);
     check("automatic arrival releases the cable on every peer",!h.infectionGrappleActive(cid)&&!c.infectionGrappleActive(cid)&&!o.infectionGrappleActive(cid));

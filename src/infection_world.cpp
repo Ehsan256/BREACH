@@ -194,7 +194,7 @@ void Game::infectionReinforcementInput() {
 }
 
 void Game::infectionWorldInput() {
-    if (state!=ST_PLAY || wpnMenuOpen || showScores) return;
+    if (state!=ST_PLAY || wpnMenuOpen || showScores || infectionMindControlled(pvpLocalId())) return;
     const auto* local=pvpm.find(pvpLocalId());
     if (!local || !local->alive || local->life!=pvpAppliedLife) return;
     const bool survivor=local->team==INFECTION_SURVIVOR;
@@ -283,7 +283,7 @@ void Game::infectionWorldConverted(int id,const Vec3& pos) {
 
 bool Game::infectionWorldAction(int id,int life,char action,int a,int b,int c) {
     auto* p=pvpm.find(id);
-    if (!p || !p->connected || p->life!=life) return false;
+    if (!p || !p->connected || p->life!=life || infectionMindControlled(id)) return false;
     auto& field=infectionField;
     const Vec3 feet=id==pvpLocalId()?player.pos:p->pos;
     const Vec3 eye=feet+Vec3(0,1.25f,0);

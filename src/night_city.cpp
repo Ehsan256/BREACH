@@ -47,7 +47,7 @@ void Game::nightCityGeometry(){
 
 bool Game::nightCityRequest(int id,int epoch,int life,int serial,int lift,int floor){
     if(!nightCityOn()||(net.active()&&!net.isHost())||pvpm.over||epoch!=pvpm.epoch||life<=0||serial<=0||lift<0||lift>=NC_LIFTS||floor<0||floor>=NC_FLOORS)return false;
-    const auto* p=pvpm.find(id);if(!p||!p->alive||!p->connected||p->life!=life)return false;
+    const auto* p=pvpm.find(id);if(!p||!p->alive||!p->connected||p->life!=life||infectionMindControlled(id))return false;
     Vec3 at=p->pos;if(id==pvpLocalId())at=player.pos;else if(const auto* peer=net.findById(id))at={peer->rx,peer->ry,peer->rz};else return false;
     auto& s=nightCity.lifts[lift];
     // Allow the normal one-packet pose delay while stepping across the sill.

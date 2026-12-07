@@ -17,7 +17,8 @@ const InfectionClassDef& infectionClassDef(int kind) {
         {"HARPY",125,1.16f,30,.90f,.28f,.56f,XC_HUNTER},
         {"TELEPORTER",135,1.08f,85,.95f,.36f,.60f,XC_CHOIR},
         {"KNIGHTMARE",160,1.04f,55,1.f,.38f,.64f,XC_HUNTER},
-        {"CEILING STALKER",120,1.18f,40,.85f,.28f,.55f,XC_HUNTER}
+        {"CEILING STALKER",120,1.18f,40,.85f,.28f,.55f,XC_HUNTER},
+        {"MIND CONTROLLER",140,.96f,40,1.f,.38f,.64f,XC_CHOIR}
     };
     return forms[clampInt(kind,0,INFECTION_CLASS_COUNT-1)];
 }
@@ -452,7 +453,7 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
 void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
     const auto& state = snapshot.infection;
     const auto deciseconds = [](float time) { return (int)std::lround(time * 10); };
-    out << " IF 19 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
+    out << " IF 20 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
         << ' ' << state.conversion << ' ' << state.convertedId << ' ' << state.event << ' ' << state.eventSerial
         << ' ' << state.supplySite << ' ' << deciseconds(state.elapsed) << ' ' << deciseconds(state.eventUntil)
         << ' ' << deciseconds(state.revealUntil) << ' ' << (int)state.reveal.x << ' ' << (int)state.reveal.z
@@ -467,7 +468,7 @@ void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
             (stats.reinforcement ? 8 : 0) | (stats.entrance << 4) | (stats.redeploy ? 64 : 0);
         out << ' ' << deciseconds(stats.survived) << ' ' << deciseconds(stats.infectedTime)
             << ' ' << stats.infections << ' ' << stats.supplies << ' ' << flags << ' ' << player.damage << ' ' << stats.ammoGrants;
-        out << ' ' << (stats.kind+8*stats.selected) << ' ' << std::lround(stats.nextSpit*1000) << ' ' << std::lround(stats.spitAt*1000) << ' ' << deciseconds(stats.bottleAt) << ' ' << stats.screamUsed << ' ' << stats.screamSerial << ' ' << deciseconds(stats.screamAt);
+        out << ' ' << (stats.kind+16*stats.selected) << ' ' << std::lround(stats.nextSpit*1000) << ' ' << std::lround(stats.spitAt*1000) << ' ' << deciseconds(stats.bottleAt) << ' ' << stats.screamUsed << ' ' << stats.screamSerial << ' ' << deciseconds(stats.screamAt);
         out << ' ' << stats.spitRequest << ' ' << stats.spitResult << ' ' << stats.spitHitSerial;
         out << ' ' << stats.teleportUsed << ' ' << stats.teleportSerial << ' ' << stats.teleportRequest << ' ' << stats.teleportResult;
         if(stats.teleportSerial>0) {
@@ -484,7 +485,7 @@ void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
             if(grapple.clingAt>0)out << ' ' << std::lround(grapple.clingPos.x*100) << ' ' << std::lround(grapple.clingPos.y*100) << ' ' << std::lround(grapple.clingPos.z*100);
         }
         out << ' ' << deciseconds(stats.ambushUntil);
-        infectionStalkerEncode(out,stats.stalker);out << ' ' << int(stats.camping);
+        infectionStalkerEncode(out,stats.stalker);infectionMindEncode(out,stats.mind);out << ' ' << int(stats.camping);
         if (stats.bottleAt > 0)
             out << ' ' << std::lround(stats.bottlePos.x*10) << ' ' << std::lround(stats.bottlePos.y*10)
                 << ' ' << std::lround(stats.bottlePos.z*10);
@@ -517,7 +518,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
              >> state.conversion >> state.convertedId >> state.event >> state.eventSerial >> state.supplySite
              >> elapsed >> eventUntil >> revealUntil >> x >> z >> firstConversion >> lastSurvivorAt
              >> nextReveal >> state.breakerSite >> breakerUntil >> breakerReady
-             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset >> clockMs) || tag != "IF" || version != 19) return false;
+             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset >> clockMs) || tag != "IF" || version != 20) return false;
     // A 200ms input buffer and 220ms release need the same precise clock as
     // their timestamps; the general PvP envelope is rounded to deciseconds.
     if(clockMs<0||clockMs>10000000||std::fabs(clockMs*.001f-snapshot.t)>.051f)return false;
@@ -562,11 +563,11 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
             (((flags >> 4)&3) && !(flags & 8)) ||
             stats.infections < 0 || stats.infections > 100000 || stats.supplies < 0 || stats.supplies > 100 ||
             player.damage < 0 || player.damage > 1000000 || stats.ammoGrants < 0 || stats.ammoGrants > 100000 ||
-            forms < 0 || (forms&7) >= INFECTION_CLASS_COUNT || (forms>>3) >= INFECTION_CLASS_COUNT ||
+            forms < 0 || (forms&15) >= INFECTION_CLASS_COUNT || (forms>>4) >= INFECTION_CLASS_COUNT ||
             nextSpit < 0 || nextSpit > 10000000 || spitAt < -10000 || spitAt > 10000000 ||
             bottle < 0 || bottle/10.f > snapshot.t+1) return false;
         stats.screamAt=screamAt*.1f;
-        stats.kind=forms&7;stats.selected=forms>>3;stats.nextSpit=nextSpit*.001f;stats.spitAt=spitAt*.001f;
+        stats.kind=forms&15;stats.selected=forms>>4;stats.nextSpit=nextSpit*.001f;stats.spitAt=spitAt*.001f;
         if(!(in>>stats.spitRequest>>stats.spitResult>>stats.spitHitSerial)||stats.spitRequest<0||stats.spitRequest>10000000||
            stats.spitResult<IP_READY||stats.spitResult>IP_UNAVAILABLE||stats.spitHitSerial<0||stats.spitHitSerial>10000000||
            (stats.spitRequest==0)!=(stats.spitResult==IP_READY))return false;
@@ -634,7 +635,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
             (ambush&&(!grapple.serial||grapple.life!=player.life||stats.kind!=INFECTION_KNIGHTMARE)))return false;
         stats.ambushUntil=ambush*.1f;
         int camping;
-        if(!infectionStalkerDecode(in,stats.stalker,player.life,snapshot.t)||!(in>>camping)||camping<0||camping>1||
+        if(!infectionStalkerDecode(in,stats.stalker,player.life,snapshot.t)||!infectionMindDecode(in,stats.mind,player.life,snapshot.t)||!(in>>camping)||camping<0||camping>1||
            (stats.stalker.phase!=IS_GROUND&&(!player.alive||player.team!=INFECTION_INFECTED||stats.kind!=INFECTION_STALKER)))return false;
         stats.camping=camping!=0;
         if (bottle > 0) {

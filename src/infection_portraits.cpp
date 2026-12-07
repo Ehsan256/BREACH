@@ -48,6 +48,7 @@ frag=vec4(pow(clamp(lit,0.,1.),vec3(1./2.2)),1);}
         shader.setMat4("uVP",Mat4::perspective(deg2rad(35.f),.75f,.05f,20.f)*Mat4::lookAt(harpy?Vec3(0,.76f,2.5f):Vec3(0,1.25f,3.7f),harpy?Vec3(0,.58f,0):Vec3(0,1.05f,0),{0,1,0}));
         shader.set3f("uPortraitRim",harpy||kind==INFECTION_KNIGHTMARE||kind==INFECTION_TELEPORTER?Vec3(.12f,.12f,.13f):Vec3(.12f,.30f,.27f));
         Enemy e;e.netId=-9000-kind;e.creature=kind==INFECTION_RUNNER?XC_HUNTER:infectionClassDef(kind).creature;
+        e.mindForm=kind==INFECTION_MIND_CONTROLLER;
         e.knightmareForm=kind==INFECTION_KNIGHTMARE;
         e.knightmareGlow=e.knightmareForm?1.f:0.f;
         e.teleportForm=kind==INFECTION_TELEPORTER;
