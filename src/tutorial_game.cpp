@@ -56,8 +56,12 @@ void ensureDummies(Game& g, float dt) {
     Vec3 f(to.x / len, 0, to.z / len), r(-f.z, 0, f.x);
     static const float dist[5] = { 10, 14, 18, 22, 26 }, lat[5] = { 0, 3.5f, -3.5f, 7, -7 };
     Enemy e;
-    e.pos = g.playerSpawn + f * dist[idx] + r * lat[idx];
-    e.pos.y = g.groundHeightAt(e.pos.x, e.pos.z, 0.34f, 2.0f, 2.0f);
+    // slide along the fan until the dummy stands on the floor of the range, not on top of (or inside) a wall
+    for (float shift : { 0.0f, 2.0f, -2.0f, 4.0f, -4.0f, 6.0f, -6.0f }) {
+        e.pos = g.playerSpawn + f * dist[idx] + r * (lat[idx] + shift);
+        e.pos.y = g.groundHeightAt(e.pos.x, e.pos.z, 0.34f, 2.0f, 2.0f);
+        if (std::fabs(e.pos.y - g.playerSpawn.y) < 0.5f && !g.circleBlocked(e.pos.x, e.pos.z, e.pos.y, 0.34f, 1.82f, 0)) break;
+    }
     e.yaw = std::atan2(-(g.playerSpawn.x - e.pos.x), -(g.playerSpawn.z - e.pos.z));
     e.passive = true; e.targetId = -2; e.alive = true; e.maxHealth = e.health = 100;
     e.netId = 9000 + (int)(g.gameTime * 10) % 1000;
@@ -72,6 +76,7 @@ void tutorialFrame(Game& g, float dt) {
     if (g.state != ST_PLAY || !isTutorialMap(g)) { if (!isTutorialMap(g)) { T.active = false; s_init = false; } return; }
     if (!s_init || s_map != g.mapIndex) {
         s_init = true; s_map = g.mapIndex; T.begin();
+        g.player.yaw = std::atan2(g.playerSpawn.x, g.playerSpawn.z);   // face the range and its dummies, not the wall behind the spawn
         s_prevPos = g.player.pos; s_prevYaw = g.player.yaw; s_prevPitch = g.player.pitch; s_prevGround = g.player.onGround;
         s_prevHits = g.hfx.stats.shotsHit; s_prevWeapon = g.curWeapon; s_prevGren = g.grenades; s_prevReload = false;
         s_prevMantle = g.player.mantleT; s_prevMelee = g.meleeTimer; s_prevThrow = g.throwTimer;
@@ -117,16 +122,17 @@ void tutorialDraw(Game& g) {
     std::string line[2] = { fill(Tutorial::hint(T.step)), "" };
     const size_t cut = line[0].find('\n');
     if (cut != std::string::npos) { line[1] = line[0].substr(cut + 1); line[0].resize(cut); }
-    const float extra = line[1].empty() ? 0.0f : 20.0f * ui;
+    const float k = g_hudTextScale;   // larger HUD text: rows move apart
+    const float extra = line[1].empty() ? 0.0f : 20.0f * ui * k;
     float panelW = 520.0f * ui;
     for (const auto& l : line) panelW = std::max(panelW, g.fontSmall.measure(l, 0.5f * ui) + 32.0f * ui);
-    g.hud.rect(cx - panelW * 0.5f, y - 8.0f * ui, panelW, 70.0f * ui + extra, Vec4(0, 0, 0, 0.45f));
+    g.hud.rect(cx - panelW * 0.5f, y - 8.0f * ui, panelW, 70.0f * ui * k + extra, Vec4(0, 0, 0, 0.45f));
     g.hud.centered(g.fontSmall, cx, y, 0.62f * ui, Vec4(1.0f, 0.82f, 0.30f, 1.0f), title);
-    g.hud.centered(g.fontSmall, cx, y + 24.0f * ui, 0.5f * ui, Vec4(0.92f, 0.94f, 0.92f, 1.0f), line[0]);
-    if (!line[1].empty()) g.hud.centered(g.fontSmall, cx, y + 44.0f * ui, 0.5f * ui, Vec4(0.92f, 0.94f, 0.92f, 1.0f), line[1]);
+    g.hud.centered(g.fontSmall, cx, y + 24.0f * ui * k, 0.5f * ui, Vec4(0.92f, 0.94f, 0.92f, 1.0f), line[0]);
+    if (!line[1].empty()) g.hud.centered(g.fontSmall, cx, y + 44.0f * ui * k, 0.5f * ui, Vec4(0.92f, 0.94f, 0.92f, 1.0f), line[1]);
     y += extra;
     if (!T.done()) {
-        float bw = panelW - 40.0f * ui, bx = cx - bw * 0.5f, by = y + 46.0f * ui;
+        float bw = panelW - 40.0f * ui, bx = cx - bw * 0.5f, by = y + 46.0f * ui * k;
         g.hud.rect(bx, by, bw, 5.0f * ui, Vec4(1, 1, 1, 0.18f));
         g.hud.rect(bx, by, bw * T.progress(), 5.0f * ui, Vec4(0.55f, 0.95f, 0.45f, 0.95f));
         g.hud.centered(g.fontSmall, cx, by + 8.0f * ui, 0.34f * ui, Vec4(0.7f, 0.7f, 0.7f, 0.9f), "F5 SKIP STEP");
