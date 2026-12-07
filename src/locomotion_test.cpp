@@ -20,7 +20,7 @@ int runMoveTests(Game&) {
     const auto settings = g_set;
     const auto profile = prog::g_prof;
     const bool dirty = prog::g_profDirty, readOnly = prog::g_profReadOnly;
-    prog::g_profReadOnly = true; prog::g_prof.activeClass = -1; prog::g_prof.inventory.active = -1;
+    prog::g_profReadOnly = true; prog::g_prof.inventory.active = -1;
     g_set = Settings();
     auto fixture = std::make_unique<Game>();
     Game& g = *fixture;
