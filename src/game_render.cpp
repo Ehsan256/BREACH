@@ -1078,7 +1078,7 @@ void Game::drawHUD(const Mat4& vp) {
             TC_(fontBig, c2, S.y + 13 * ui + grow, 0.40f, C_WHITE, num(alive));
         } else {
             TC_(fontSmall, S.cx(), S.y + 3 * ui - grow * 0.5f, 0.42f, C_DIM, gameMode==MODE_EXTRACTION?"CONTAINMENT STATUS":"FREE ROAM");
-            std::string status=gameMode==MODE_PRACTICE&&!pvpOn()?num(alive)+" TRAINING TARGETS":hostilesEnabled?num(alive)+" HOSTILES":"NO HOSTILES";
+            std::string status=gameMode==MODE_PRACTICE&&!pvpOn()?num(alive)+(alive==1?" TRAINING TARGET":" TRAINING TARGETS"):hostilesEnabled?num(alive)+" HOSTILES":"NO HOSTILES";
             TC_(fontBig, S.cx(), S.y + 13 * ui + grow, hudFit(0.40f * ui, fontBig.measure(status, 0.40f * ui), S.w - 12 * ui) / ui, C_WHITE, status);
         }
     }
@@ -1087,12 +1087,12 @@ void Game::drawHUD(const Mat4& vp) {
     if (!lens) squadDraw(vp);
 
     // ---- BOTTOM LEFT: vitals (health, armor plates, sprint charge)
-    if (!lens) hudDrawVitals();
+    if (!lens && state != ST_DEAD) hudDrawVitals();   // dead: the class row owns the bottom edge
 
     // ---- BOTTOM RIGHT: slot bar / ammo panel / grenade selector (stacked, separated, never overlapping)
     WeaponState& w = weapons[curWeapon];
     const WeaponDef& def = WEAPONS[curWeapon];
-    if (!lens && !knifeModeOn() && !dshk.on && !infectionInfected(pvpLocalId()) && !(christmasOn()&&!christmas.isSanta(pvpLocalId()))) {   // cookies have their own ammo card // Mounted DShK replaces carried slots/ammo with its belt, heat and durability panel.
+    if (!lens && state != ST_DEAD && !knifeModeOn() && !dshk.on && !infectionInfected(pvpLocalId()) && !(christmasOn()&&!christmas.isSanta(pvpLocalId()))) {   // cookies have their own ammo card // Mounted DShK replaces carried slots/ammo with its belt, heat and durability panel.
         // slot bar: digits only (the equipped weapon is named in the ammo panel); the equipped slot is bright with a 0.6 s flash after any switch
         const HudRect& SL = HL[HE_SLOTS];
         float fl = clampf(wpnSlotFlash / 0.6f, 0.0f, 1.0f), cw = SL.w / weaponRows();
@@ -1177,7 +1177,7 @@ void Game::drawHUD(const Mat4& vp) {
     }
     (void)def;
 
-    if (knifeModeOn() || dshk.on) {
+    if (knifeModeOn() || dshk.on || experience.help) {   // the field guide covers this spot
     } else if (w.reloading && scopeFade < 0.5f) {
         hud.centered(fontSmall, cx, cy + 66.0f * ui, 0.55f * ui, Vec4(0.98f, 0.72f, 0.24f, 0.9f), "RELOADING");
     } else if (!w.reloading && def.kind != 1 && def.magSize > 1 && w.mag < def.magSize * 0.25f && scopeFade < 0.5f && state == ST_PLAY) {
@@ -1239,10 +1239,11 @@ void Game::drawHUD(const Mat4& vp) {
         float ts = hudFit(0.78f * ui, fontBig.measure(title, 0.78f * ui), BN.w);
         hud.centered(fontBig, BN.cx(), BN.y + 2 * ui, ts, Vec4(0.96f, 0.90f, 0.78f, a), title);
         const float subScale = hudFit(0.55f * ui, fontSmall.measure(sub, 0.55f * ui), BN.w);
-        hud.centered(fontSmall, BN.cx(), BN.y + 64 * ui, subScale, Vec4(0.95f, 0.62f, 0.24f, a), sub);
+        const float drop = (g_hudTextScale - 1.0f) * 34 * ui;   // larger text: keep the subtitle under the title
+        hud.centered(fontSmall, BN.cx(), BN.y + 64 * ui + drop, subScale, Vec4(0.95f, 0.62f, 0.24f, a), sub);
         const float rule = clampf((BN.w - fontSmall.measure(sub, subScale)) * 0.5f - 10 * ui, 0.0f, 150 * ui);   // never strike through the subtitle
-        hud.rect(BN.x, BN.y + 72 * ui, rule, 1.5f, Vec4(0.95f, 0.62f, 0.24f, a * 0.7f));
-        hud.rect(BN.r() - rule, BN.y + 72 * ui, rule, 1.5f, Vec4(0.95f, 0.62f, 0.24f, a * 0.7f));
+        hud.rect(BN.x, BN.y + 72 * ui + drop, rule, 1.5f, Vec4(0.95f, 0.62f, 0.24f, a * 0.7f));
+        hud.rect(BN.r() - rule, BN.y + 72 * ui + drop, rule, 1.5f, Vec4(0.95f, 0.62f, 0.24f, a * 0.7f));
     }
 
     // ---- BOTTOM CENTRE: help row. Collapsed to a one-word hint; F1 toggles the key list (H is the foregrip key). Shown for the first 22 s.
@@ -1298,7 +1299,7 @@ void Game::drawHUD(const Mat4& vp) {
                      "KILLS " + num(kills) + "   HEADSHOTS " + num(headshots));
         if (player.deathTimer > RESPAWN_WAIT) {
             float a = 0.55f + 0.45f * std::sin(gameTime * 4.0f);
-            hud.centered(fontSmall, cx, H * 0.62f, 0.72f, Vec4(0.98f, 0.78f, 0.32f, a), padAvailable()?"A  RESPAWN     Y  CHANGE GADGETS":"SPACE  RESPAWN     Y  CHANGE GADGETS");
+            hud.centered(fontSmall, cx, H * 0.62f, 0.72f, Vec4(0.98f, 0.78f, 0.32f, a), deathPrompt());
         }
     }
 
