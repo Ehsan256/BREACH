@@ -51,8 +51,15 @@ void paintControl(Painter& p, const State& st, const Control& c, const Rect& r, 
             if (c.selected) frameRect(p, r, 2, GREEN);
             break;
         case LIST_ITEM:
-            label(p, r, r.x + pad, TYPE_BODY, ink, c.label, r.w * 0.6f - pad);
-            if (!c.detail.empty()) label(p, r, r.x + r.w * 0.62f, TYPE_LABEL, dim, c.detail, r.w * 0.38f - pad);
+            if (c.detail.empty()) label(p, r, r.x + pad, TYPE_BODY, ink, c.label, r.w - 2 * pad);
+            else {
+                // the detail column starts at 62 %; a long requirement moves left as far as a short name allows
+                const float nameEnd = r.x + pad + std::min(p.body.measure(c.label, fontScale(p.body, TYPE_BODY, s)), r.w * 0.6f - pad) + pad;
+                const float fits = r.right() - pad - p.body.measure(c.detail, fontScale(p.body, TYPE_LABEL, s));
+                const float x = std::min(r.x + r.w * 0.62f, std::max(nameEnd, fits));
+                label(p, r, r.x + pad, TYPE_BODY, ink, c.label, r.w * 0.6f - pad);
+                label(p, r, x, TYPE_LABEL, dim, c.detail, r.right() - pad - x);
+            }
             if (c.selected) p.hud.rect(r.x, r.y, 4 * s, r.h, GREEN);
             break;
         case TOGGLE: {
