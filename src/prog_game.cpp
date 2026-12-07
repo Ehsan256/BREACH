@@ -270,7 +270,7 @@ void Game::progOverlayDraw() {
         hud.centered(fontSmall, HP.cx(), HP.y + 2 * ui, hs, Vec4(0.86f, 0.90f, 0.88f, 1), help);
         if (!prt.kc.active && player.deathTimer > RESPAWN_WAIT && !(pvpOn() && !pvpm.over)) {
             float a = 0.55f + 0.45f * std::sin(gameTime * 4.0f);
-            hud.centered(fontSmall, PR.cx(), PR.y, 0.5f * ui, Vec4(0.98f, 0.78f, 0.32f, a), padAvailable()?"A  RESPAWN     Y  CHANGE GADGETS":"SPACE  RESPAWN     Y  CHANGE GADGETS");
+            hud.centered(fontSmall, PR.cx(), PR.y, 0.5f * ui, Vec4(0.98f, 0.78f, 0.32f, a), deathPrompt());
         }
     }
 }
