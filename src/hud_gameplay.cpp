@@ -479,7 +479,7 @@ void Game::drawMinimap() {
     const HudLayout HL = hudLayout((float)width, (float)height);
     float mx = HL[HE_MINIMAP].x, my = HL[HE_MINIMAP].y, ms = HL[HE_MINIMAP].w;
     const bool pvp = pvpHudEnabled(pvpOn(), net.active(), net.coop(), gameMode == MODE_EXTRACTION);
-    const bool rotate = !g_set.minimapNorthUp;
+    const bool rotate = hudMinimapRotates();
     const float frameX = mx, frameY = my, frameSize = ms, ui = HL.ui;
     hud.rect(mx - 3, my - 3, ms + 6, ms + 6, Vec4(0.01f, 0.02f, 0.02f, 0.62f));
     hud.rect(mx, my, ms, ms, Vec4(0.12f, 0.16f, 0.13f, 0.42f));

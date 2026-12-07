@@ -77,7 +77,7 @@ int runPvpVisibilityTests(Game&) {
     }
 
     auto fixture=std::make_unique<Game>();Game& g=*fixture;
-    const bool savedNorthUp=g_set.minimapNorthUp;g_set.minimapNorthUp=true;   // fixed projection for the exact vertex checks
+    const bool savedRotate=g_set.minimapRotate;g_set.minimapRotate=false;   // fixed projection for the exact vertex checks
     g.width=1280;g.height=720;g.state=ST_PLAY;g.gameMode=MODE_PRACTICE;g.gameTime=30;g.player.health=100;g.player.pos={0,0,0};
     g.bounds.minX=-40;g.bounds.maxX=40;g.bounds.minZ=-20;g.bounds.maxZ=20;
     PvpRules rules;rules.points={{{-20,0,-5},4.5f,'A'},{{10,4,12},4.5f,'B'},{{25,0,-14},4.5f,'C'}};
@@ -163,6 +163,6 @@ int runPvpVisibilityTests(Game&) {
         bool within=!g.hud.verts.empty();for(const auto& v:g.hud.verts)within&=v.x>=-.01f&&v.x<=10.01f&&v.y>=-.01f&&v.y<=10.01f;
         check("rotated map geometry is clipped to its panel",within);
     }
-    g_set.minimapNorthUp=savedNorthUp;
+    g_set.minimapRotate=savedRotate;
     logLine("[pvpvisibility] end: %d pass, %d fail",passed,failed);return failed;
 }

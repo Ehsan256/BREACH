@@ -3,6 +3,9 @@
 #include "mapdef.h"
 #include "level_rocket_riot.h"
 #include "pad.h"
+#include "menu_internal.h"
+#include "menu_navigation.h"
+#include "hud_layout.h"
 #include <algorithm>
 #include <sstream>
 #include <map>
@@ -11,19 +14,21 @@
 // are representative authored battlefields, not a change to the match map.
 int menuArtworkMap(int row,int current) {
     if(row>=RID_MAP0&&row<RID_MAP0+mapDefCount())return row-RID_MAP0;
-    if(row==RID_CASTEL||row==500+PVP_CASTEL)return woodenPalaceMapId();
-    if(row==RID_TRAIN||row==500+PVP_TRAIN)return trainMapId();
-    if(row==RID_WW2||row==500+PVP_WW2)return worldWarMapId();
-    if(row==RID_HUNT||row==500+PVP_HUNT)return huntDefaultMap();
-    if(row==RID_JUGGERNAUT||row==500+PVP_JUGGERNAUT)return menuJuggernautMap();
-    if (row == 500 + PVP_INFECTION) return MAP_NIGHT;
+    if(row>=RID_QMAP0&&row<RID_QMAP0+mapDefCount())return row-RID_QMAP0;
+    if(row>=RID_QMODE0&&row<RID_QMODE0+PVP_COUNT)row=500+(row-RID_QMODE0);
+    if(row==500+PVP_CASTEL)return woodenPalaceMapId();
+    if(row==500+PVP_TRAIN)return trainMapId();
+    if(row==500+PVP_WW2)return worldWarMapId();
+    if(row==500+PVP_HUNT)return huntDefaultMap();
+    if(row==500+PVP_JUGGERNAUT)return menuJuggernautMap();
+    if(row==500+PVP_INFECTION)return MAP_NIGHT;
     if(row==500+PVP_CHRISTMAS)return christmasMapId();
     if(row==500+PVP_KNOCKOUT)return knockoutMapId();
-    if(row==RID_ROCKET_RIOT||row==500+PVP_ROCKET_RIOT)return rocketRiotMapId();
-    if(row==RID_EXTRACTION||row==RID_MODE0+MODE_EXTRACTION){extern int extractionMapId();return extractionMapId();}
-    if(row==RID_MODE0+MODE_SURVIVAL)return 0;
+    if(row==500+PVP_ROCKET_RIOT)return rocketRiotMapId();
+    if(row==RID_CAMPAIGN||row==RID_MODE0+MODE_EXTRACTION){extern int extractionMapId();return extractionMapId();}
+    if(row==RID_MODE0+MODE_SURVIVAL||row==RID_SURVIVAL)return 0;
     if(row==RID_MODE0+MODE_PRACTICE)return 2;
-    if(row==RID_MODE0+MODE_ZOMBIE)return 3;
+    if(row==RID_MODE0+MODE_ZOMBIE||row==RID_ZOMBIE)return 3;
     if(row>=500&&row<500+PVP_COUNT) {
         static const char* keys[PVP_COUNT]={"shoothouse","rust","foundry","sirocco","shipment","raid","nuketown","","","","","highrise","shipment","rocket_riot"};
         if(const auto* map=mapDefByKey(keys[row-500]))return map->id;
@@ -32,8 +37,6 @@ int menuArtworkMap(int row,int current) {
 }
 
 namespace {
-const Vec4 INK(.95f,.94f,.89f,1), DIM(.68f,.74f,.71f,1), ACCENT(.95f,.62f,.24f,1);
-const Vec4 PANEL(.025f,.038f,.035f,.97f), LINE(.19f,.24f,.21f,1);
 // Small, immutable battlefield captures are loaded once. Browsing never builds
 // a level or changes the selected match. The plain panel remains the fallback.
 const Texture& menuMapArt(int map) {
@@ -45,7 +48,8 @@ const Texture& menuMapArt(int map) {
     if(!tex.id)tex=loadTextureFile(("../"+path).c_str(),false,true);
     return cache.emplace(map,tex).first->second;
 }
-void menuArt(HUD& hud,int map,float x,float y,float w,float h,float alpha=1) {
+}
+void menuArt(HUD& hud,int map,float x,float y,float w,float h,float alpha) {
     const auto& tex=menuMapArt(map);
     hud.rect(x,y,w,h,Vec4(.09f,.12f,.11f,alpha));
     if(!tex.id)return;
@@ -55,16 +59,12 @@ void menuArt(HUD& hud,int map,float x,float y,float w,float h,float alpha=1) {
     hud.rectTex(x,y,w,h,u,v,1-u,1-v,Vec4(1,1,1,alpha));
     hud.setTexture(hud.whiteTex);
 }
-}
 // Map art for the loading card and the post-match vote.
 void drawMapArt(HUD& hud,int map,float x,float y,float w,float h,float alpha) { menuArt(hud,map,x,y,w,h,alpha); }
-namespace {
 // Small objective emblems are drawn natively over the renderer-captured scene.
 // They remain crisp at both card and preview sizes, with no new raster assets.
 void modeObjective(HUD& hud,int row,float x,float y,float size) {
     int mode=row>=500&&row<500+PVP_COUNT?row-500:-1;
-    if(row==RID_JUGGERNAUT)mode=PVP_JUGGERNAUT;
-    if(row==RID_ROCKET_RIOT)mode=PVP_ROCKET_RIOT;
     if(mode<0&&!(row>=RID_MODE0&&row<RID_MODE0+MODE_COUNT))return;
     const Vec4 ink(.95f,.94f,.89f,1),shadow(.015f,.024f,.02f,.87f),amber(.95f,.62f,.24f,1);
     hud.rect(x,y,size,size,shadow);
@@ -97,11 +97,7 @@ void modeObjective(HUD& hud,int row,float x,float y,float size) {
     else if(row==RID_MODE0+MODE_EXTRACTION) {line(12,10,12,38);line(12,38,29,38);line(27,17,37,24);line(37,24,27,31);line(17,24,37,24);}
     else {for(int i=0;i<3;i++){line(10,16+i*8,19,12+i*8);line(19,12+i*8,29,19+i*8);line(29,19+i*8,38,14+i*8);}}
 }
-std::string shortened(const Font& font,std::string text,float scale,float width) {
-    if(font.measure(text,scale)<=width)return text;
-    while(!text.empty() && font.measure(text+"...",scale)>width)text.pop_back();
-    return text+"...";
-}
+namespace {
 const char* modeHelp(int mode) {
     switch(mode) {
         case MODE_SURVIVAL:return "Hold out against escalating enemy waves. Recover supplies and complete optional field contracts between firefights.";
@@ -114,10 +110,10 @@ const char* modeHelp(int mode) {
 }
 
 std::string Game::menuHelp(int id) const {
-    if(id==RID_JUGGERNAUT||id==500+PVP_JUGGERNAUT)return "Five-minute relay. Survive as the armored Juggernaut for +1 point each second. Defeat the Juggernaut for +25 and take the armor. Challengers cooperate until the role changes. Highest personal score wins. Any weapon and every gadget are allowed; respawn after two seconds.";
+    if(id==500+PVP_JUGGERNAUT)return "Five-minute relay. Survive as the armored Juggernaut for +1 point each second. Defeat the Juggernaut for +25 and take the armor. Challengers cooperate until the role changes. Highest personal score wins. Any weapon and every gadget are allowed; respawn after two seconds.";
     if(id==500+PVP_CHRISTMAS)return "A 900-metre frozen valley. Every player takes one turn as a flying nightmare Santa. Cookies run between shelters, throw snowballs to frost Santa\'s vision and reach the warm Christmas house. Escapes +100, shelters +10, Santa eliminations +10. Death sends cookies to the start.";
     if(id==500+PVP_KNOCKOUT)return "Red versus blue in a floodlit stadium. Blast the ball into the enemy goal for five points; enemy kills add one. Five minutes, two-second respawns, bigger rocket jumps, unlimited RPG reserve and ten shared chaos events. Ties enter sudden-death overtime.";
-    if(id==RID_ROCKET_RIOT||id==500+PVP_ROCKET_RIOT)return "RPG-7 rockets, fast reloads and unlimited reserve. Most kills after five minutes wins; tied leaders enter sudden death. Shared arena events bring blackout, rocket rain and changing movement rules. Reduced self-damage enables rocket jumps, and blasts destroy wooden cover.";
+    if(id==500+PVP_ROCKET_RIOT)return "RPG-7 rockets, fast reloads and unlimited reserve. Most kills after five minutes wins; tied leaders enter sudden death. Shared arena events bring blackout, rocket rain and changing movement rules. Reduced self-damage enables rocket jumps, and blasts destroy wooden cover.";
     if(id>=500&&id<500+PVP_COUNT)return PVP_MODE_DESC[id-500];
     if(id>=RID_MODE0 && id<RID_MODE0+MODE_COUNT)return modeHelp(id-RID_MODE0);
     if(id>=RID_MAP0 && id<RID_MAP0+mapDefCount()) {
@@ -127,18 +123,39 @@ std::string Game::menuHelp(int id) const {
     if(id>=RID_KEY0 && id<RID_KEY0+ACT_COUNT)return mu.capturing?
         "Press a key or mouse button. Escape cancels. If that key is already assigned, press it again to confirm a swap.":
         "Select to rebind this action, then press a key or mouse button. Existing assignments are checked before a swap.";
+    if(id>=RID_QMODE0&&id<RID_QMODE0+PVP_COUNT)return std::string("Ticked modes can be picked by Quick Play. ")+PVP_MODE_DESC[id-RID_QMODE0];
+    if(id>=RID_QMAP0&&id<RID_QMAP0+mapDefCount())return "Ticked maps can be picked by Quick Play. With no map ticked, any suitable map is used.";
+    if(id>=RID_OPERATOR0&&id<RID_OPERATOR0+SKIN_COUNT)return "Appearance and signature weapon. Other players see your operator. Click to preview, click again or press Enter to equip.";
+    if(id>=RID_PADBTN0&&id<RID_PADBTN0+MENU_PAD_SLOTS)return "Choose the controller button for this action. A button already in use is swapped.";
     switch(id) {
-        case RID_PLAY:return "Choose how you want to play. Survival, Deathmatch, Practice, Zombie and Extraction each have their own match setup.";
-        case RID_MULTI:return "Play together over LAN. Create a match for your friends, or browse available lobbies and join by address.";
-        case RID_EXTRACTION:return modeHelp(MODE_EXTRACTION);
-        case RID_WW2:return "Allies versus Axis on Saint-Martin 1944. Choose a faction and host or join a match with six period weapons.";
-        case RID_TRAIN:return "Red: hold F at the locomotive to arm the dead end, then defend for ten minutes. Blue: reach the controls and hold F to brake. Each quarter locks in. Roofs and side catwalks offer flanks.";
-        case RID_CASTEL:return "Wooden Palace: steal the enemy fourth-floor flag and return it to your fourth floor. Death returns their flag. Your team always spawns inside its own castle.";
-        case RID_HUNT:return "LAN Hunt for 2 to 8 players. Escapers use X to hide as 24 local props. Hold RMB and move the mouse to rotate; release to lock the angle. Return to human to fight. The Hunter gets six E area scans per match. Prepare, survive and extract. One revive, no respawns.";
-        case RID_HUNTCLASS:return "Choose a Survivor kit. While human, F1-F6 can change it once during preparation before spending equipment. Return to human to use weapons, equipment or revive; Medics revive faster and carry limited healing.";
+        case RID_QUICK:return "One press to a match against bots, using the modes and maps you tick.";
+        case RID_PLAY:return "Pick any mode, then fine-tune map, rules and bots before deploying.";
+        case RID_CAMPAIGN:return modeHelp(MODE_EXTRACTION);
+        case RID_SURVIVAL:return modeHelp(MODE_SURVIVAL);
+        case RID_ZOMBIE:return modeHelp(MODE_ZOMBIE);
+        case RID_QSTART:return "Pick one ticked mode and a suitable map, add bots and deploy.";
+        case RID_QBOTS:return "How many bots join a Quick Play match.";
+        case RID_DIRECTIP:return "Type the host's address, as shown on their lobby screen, and connect.";
+        case RID_PADSENS:return "Right stick turning speed.";
+        case RID_PADDEAD:return "Stick movement ignored around the centre. Raise it if the view drifts.";
+        case RID_PADTRIG:return "How far a trigger is pulled before it counts.";
+        case RID_PADCURVE:return "1.0 is linear. Higher values are finer near the centre.";
+        case RID_PADVIBE:return "Rumble on hits and fire.";
+        case RID_PADINVERT:return "Pushing the right stick forward looks down.";
+        case RID_HUDPRESET:return "Default shows everything, Minimal keeps the essentials, Hardcore turns the HUD elements off.";
+        case RID_HUDMINIMAP:return "Show the minimap.";
+        case RID_MINISHAPE:return "Square or round minimap.";
+        case RID_MINIROTATE:return "Rotate the minimap with your view, or keep north up.";
+        case RID_HUDCOMPASS:return "Show the compass tape.";
+        case RID_HUDFEED:return "Show who eliminated whom.";
+        case RID_HUDNAMES:return "Show names above teammates.";
+        case RID_HUDHITS:return "Show a marker when your shot hits.";
+        case RID_HUDSTREAKS:return "Show your scorestreak progress.";
+        case RID_TEXTSIZE:return "Size of in-game HUD text.";
+        case RID_COLORBLIND:return "Change team, enemy and objective colours for colour vision differences.";
         case RID_ARSENAL:return "Choose or edit a class. Within a few seconds of spawning, before you fire, use equipment or take damage, it applies at once; otherwise at your next spawn.";
+        case RID_HUNTCLASS:return "Choose a Survivor kit. While human, F1-F6 can change it once during preparation before spending equipment. Return to human to use weapons, equipment or revive; Medics revive faster and carry limited healing.";
         case RID_SCOREBOARD:return "Scores, kills and pings for this match.";
-        case RID_PROFILE:return "Your progression, statistics, challenges and identity cosmetics. Loadout customization is in the Armory.";
         case RID_SETTINGS:return "Make the game comfortable to play. Find aiming, key bindings, sound, performance and HUD options in dedicated sections.";
         case RID_QUIT:case RID_QUITDESK:return "Close BREACH and return to the desktop.";
         case RID_HOST:return "Create a discoverable LAN lobby. Choose the mode, battlefield and rules, then start when your friends are ready.";
@@ -149,14 +166,11 @@ std::string Game::menuHelp(int id) const {
             gameMode==MODE_DEATHMATCH && pvpSel==PVP_CASTEL?"Breach wooden cover and castle walls. Destroy roofs to expose the fourth floor to air support.":
             gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2?"Choose Saint-Martin 1944 or Wooden Palace for World War 2.":
             "Enter or click to browse the map list. Left and right cycle maps. Your current selection is marked in the browser.";
-        case RID_WEAPON:return "Choose your starting weapon. To customize attachments and save a loadout, open Armory from the main menu.";
+        case RID_WEAPON:return "Choose your starting weapon. To customize attachments and save a loadout, open Loadouts from the top bar.";
         case RID_ALLWEAPONS:return "On: practise with every weapon on the number keys and X menu. Off: carry only your loadout, as in a match.";
         case RID_DIFF:return "Recruit is the gentlest starting point. Regular, Veteran and Elite increase hostile toughness, speed and damage.";
         case RID_HOSTILES:return gameMode==MODE_EXTRACTION?"Campaign threats are part of the operation and cannot be disabled.":"Turn hostile forces off for an empty battlefield. Practice still provides training targets.";
-        case RID_ROLE:return "Host creates a LAN match. Join opens the lobby browser.";
-        case RID_ADDR:return "Type the host's IP address, or leave it empty to browse nearby lobbies. Use the Connect button when ready.";
         case RID_LANMODE:return gameMode==MODE_EXTRACTION?"Extraction is a cooperative campaign.":"Co-op puts everyone against enemy waves. PvP puts players on opposing sides, using the selected competitive rules.";
-        case RID_PVPMODE:return PVP_MODE_DESC[clampInt(pvpSel,0,PVP_COUNT-1)];
         case RID_BOTS:return "Choose AI opponents for the match. The host controls the bot roster, teams and skill. Hunt requires human players.";
         case RID_INFECTION_RESPAWNS:return "How many times each zombie can respawn in a round, from 0 to 20. Only the host can change it.";
         case RID_MATCHSET:return net.active()&&!net.isHost()?"View the host's shared match rules and player roster. Only the host can apply changes.":"Configure match rules, player capacity and bot teams or skill. Apply changes when ready.";
@@ -209,199 +223,42 @@ std::string Game::menuHelp(int id) const {
     }
 }
 
-void Game::menuDrawPage(bool pauseCtx) {
+void Game::menuDrawPage(bool) {
     const float W=(float)width,H=(float)height;
-    const bool settingsView=!mu.confirm && (pauseCtx?mu.pausePage==1:mu.page==PG_SETTINGS);
-    const bool setup=!pauseCtx && (mu.page==PG_PLAY || mu.page==PG_MULTI);
-    const int style=settingsView?2:setup?1:(mu.page==PG_MAPS||mu.page==PG_MODES)&&!pauseCtx?3:0;
+    const Vec4 INK(.95f,.94f,.89f,1),DIM(.68f,.74f,.71f,1),ACCENT(.95f,.62f,.24f,1),PANEL(.025f,.038f,.035f,.97f),LINE(.19f,.24f,.21f,1);
     std::vector<MenuRow> rows; menuBuildRows(rows);
     const int n=(int)rows.size();
-    const bool back=n && rows.back().id==RID_BACK;
-    MenuLayout l=menuLayout(style,W,H,n,back,setup,mu.scroll);
-    l.first=menuVisibleScroll(l,mu.row);
+    const MenuLayout l=menuLayout(W,H,n);
     const float s=l.ui;
-    const bool home=!pauseCtx && mu.page==PG_MAIN;
-    const Vec4 dark(.025f,.033f,.030f,1);
-    hud.rect(0,0,W,H,Vec4(.013f,.022f,.019f,settingsView?.95f:pauseCtx?.88f:.82f));
+    hud.rect(0,0,W,H,Vec4(.013f,.022f,.019f,.88f));
     hud.rect(0,0,l.px+l.pw+18*s,H,Vec4(.019f,.028f,.026f,.96f));
-
-    const char* title=home?"BREACH":mu.confirm?"LEAVE THIS MATCH?":settingsView?"SETTINGS":pauseCtx?"PAUSED":
-        mu.page==PG_MODES?"CHOOSE YOUR MODE":mu.page==PG_NETWORK?"MULTIPLAYER":
-        mu.page==PG_MAPS?"CHOOSE YOUR MAP":mu.page==PG_MULTI?"MATCH LOBBY":"MATCH SETUP";
-    if(mu.confirm==RID_RESTART)title="RESTART THIS MATCH?";
-    if(mu.confirm==RID_QUITDESK)title="QUIT TO DESKTOP?";
-    float heading=(home?.92f:.62f)*s;
-    heading=std::min(heading,(l.pw+28*s)/std::max(1.f,fontBig.measure(title,1)));
-    hud.text(fontBig,l.px,82*s,heading,INK,title);
-    const char* subtitle=home?"CHOOSE YOUR NEXT OPERATION":settingsView?(mu.tab==0?"Mouse and aiming first. Scroll down for key bindings.":"Changes save automatically."):
-        mu.confirm?"Your current match will end.":pauseCtx?(net.active()?"The LAN match is still running.":"Take a moment. Resume when you're ready."):
-        mu.page==PG_MODES?"Pick an experience. Fine-tune it on the next screen.":
-        mu.page==PG_NETWORK?"Create a lobby or find your friends.":mu.page==PG_MAPS?"Browse battlefields. Select one to return to setup.":
-        "Choose your rules and equipment, then deploy.";
-    hud.text(fontSmall,l.px,(home?154:140)*s,.48f*s,DIM,shortened(fontSmall,subtitle,.48f*s,l.pw));
-
-    if(settingsView) {
-        const float tw=l.pw/MENU_TAB_COUNT;
-        for(int t=0;t<MENU_TAB_COUNT;t++) {
-            const bool on=t==mu.tab;
-            const float x=l.px+t*tw;
-            hud.rect(x,l.tabY,tw-2*s,l.tabH,on?Vec4(.18f,.16f,.10f,1):PANEL);
-            if(on)hud.rect(x,l.tabY+l.tabH-2*s,tw-2*s,2*s,ACCENT);
-            hud.centered(fontSmall,x+(tw-2*s)*.5f,l.tabY+11*s,.46f*s,on?INK:DIM,MENU_TABS[t]);
-        }
-        if(mu.row==-1)hud.rect(l.px,l.tabY-3*s,l.pw,s,INK);
-    }
-
+    drawMenuSections(hud,fontSmall,W,H,PG_MAIN,true,mu.mx,mu.my);
+    auto text=[&](const Font& font,float x,float y,float scale,const Vec4& color,const std::string& value,float maximum) {
+        hud.text(font,x,y,hudFit(scale,font.measure(value,scale),maximum),color,value);
+    };
+    const char* title=mu.confirm==RID_RESTART?"RESTART THIS MATCH?":mu.confirm==RID_QUITDESK?"QUIT TO DESKTOP?":mu.confirm?"LEAVE THIS MATCH?":"PAUSED";
+    text(fontBig,l.px,82*s,.62f*s,INK,title,l.pw);
+    text(fontSmall,l.px,140*s,.48f*s,DIM,mu.confirm?"Your current match will end.":net.active()?"The LAN match is still running.":"Take a moment. Resume when you're ready.",l.pw);
     for(int i=0;i<n;i++) {
-        const auto& r=rows[i]; const auto box=l.row(i,n);
-        if(box.h<=0)continue;
-        const bool hovered=box.contains(mu.mx,mu.my);
-        const bool focused=mu.row==i, selected=focused && r.enabled, primary=r.id==RID_DEPLOY || r.id==RID_RESUME;
-        Vec4 text=r.enabled?INK:Vec4(.48f,.53f,.50f,1);
-        if(primary)text=dark;
-        hud.rect(box.x,box.y,box.w,box.h,primary?ACCENT:selected?Vec4(.13f,.15f,.15f,1):hovered?Vec4(.075f,.095f,.095f,1):PANEL);
-        if(!selected && !primary && r.id!=RID_BACK)hud.rect(box.x,box.y+box.h-s,box.w,s,LINE);
-        if(selected) {
-            hud.rect(box.x,box.y,3*s,box.h,ACCENT);
-        }
-        if(focused && !r.enabled)hud.rect(box.x,box.y,3*s,box.h,DIM);
-        const float ty=box.y+(box.h-30*.54f*s)*.5f-2*s;
-        if(r.id==RID_BACK) {
-            hud.centered(fontSmall,box.x+box.w*.5f,ty,.52f*s,text,"<  BACK"); continue;
-        }
-        if(r.id==RID_DEPLOY) {
-            const char* action=netChoice==2?(net.status()==NET_READY?"WAITING FOR HOST":"CONNECT"):"START MATCH";
-            hud.text(fontSmall,box.x+16*s,box.y+11*s,.68f*s,text,action);
-            hud.text(fontSmall,box.x+box.w-60*s,box.y+16*s,.45f*s,primary?dark:DIM,"F5"); continue;
-        }
-        if(style==3) {
-            const int artMap=menuArtworkMap(r.id,mapIndex);
-            const float imageH=box.h-32*s;
-            menuArt(hud,artMap,box.x+3*s,box.y+3*s,box.w-6*s,imageH);
-            modeObjective(hud,r.id,box.x+box.w-44*s,box.y+9*s,32*s);
-            if(selected)hud.rect(box.x,box.y,box.w,3*s,ACCENT);
-            hud.text(fontSmall,box.x+10*s,box.y+imageH+9*s,.47f*s,text,shortened(fontSmall,r.label,.47f*s,box.w-29*s));
-            if(focused)hud.text(fontSmall,box.x+box.w-18*s,box.y+imageH+9*s,.47f*s,text,">");
-            continue;
-        }
-        if(style==0) {
-            hud.text(fontSmall,box.x+16*s,box.y+(r.value.empty()?14:4)*s,.67f*s,text,shortened(fontSmall,r.label,.67f*s,box.w-48*s));
-            if(!r.value.empty())hud.text(fontSmall,box.x+16*s,box.y+31*s,.43f*s,primary?dark:DIM,shortened(fontSmall,r.value,.43f*s,box.w-48*s));
-            if(selected)hud.text(fontSmall,box.x+box.w-25*s,box.y+14*s,.60f*s,text,">");
-            continue;
-        }
-        const float labelW=(r.kind==KIND_BUTTON && r.value.empty())?box.w-32*s:l.pw*.43f;
-        hud.text(fontSmall,box.x+12*s,ty,.52f*s,text,shortened(fontSmall,r.label,.52f*s,labelW));
-        const Vec4 valueColor=r.enabled?INK:DIM;
-        if(r.kind==KIND_SLIDER) {
-            const float y=box.y+box.h*.5f, tw=l.trackX1-l.trackX0;
-            hud.rect(l.trackX0,y-2*s,tw,4*s,LINE);
-            hud.rect(l.trackX0,y-2*s,tw*clampf(r.frac,0,1),4*s,ACCENT);
-            hud.rect(l.trackX0+tw*clampf(r.frac,0,1)-4*s,y-8*s,8*s,16*s,valueColor);
-            hud.text(fontSmall,l.trackX1+16*s,ty,.51f*s,valueColor,r.value);
-        } else {
-            const float valueW=l.pw*.45f-44*s;
-            const std::string value=shortened(fontSmall,r.value,.52f*s,valueW);
-            hud.centered(fontSmall,l.valX,ty,.52f*s,valueColor,value);
-            if(r.kind==KIND_CHOICE && r.enabled) {
-                hud.text(fontSmall,box.x+l.pw*.48f,ty,.52f*s,valueColor,"<");
-                hud.text(fontSmall,box.x+box.w-24*s,ty,.52f*s,valueColor,">");
-            } else if(r.kind==KIND_TOGGLE) {
-                hud.rect(box.x+box.w-23*s,box.y+box.h*.5f-4*s,8*s,8*s,selected?dark:r.value=="ON"?ACCENT:DIM);
-            }
-        }
+        const auto& r=rows[i]; const auto box=l.row(i);
+        const bool selected=mu.row==i, primary=r.id==RID_RESUME;
+        const Vec4 color=primary?Vec4(.025f,.033f,.030f,1):r.enabled?INK:Vec4(.48f,.53f,.50f,1);
+        hud.rect(box.x,box.y,box.w,box.h,primary?ACCENT:selected?Vec4(.13f,.15f,.15f,1):box.contains(mu.mx,mu.my)?Vec4(.075f,.095f,.095f,1):PANEL);
+        if(selected)hud.rect(box.x,box.y,4*s,box.h,primary?INK:r.enabled?ACCENT:DIM);
+        text(fontSmall,box.x+16*s,box.y+(r.value.empty()?box.h*.28f:box.h*.06f),(r.value.empty()?.62f:.54f)*s,color,r.label,box.w-32*s);
+        if(!r.value.empty())text(fontSmall,box.x+16*s,box.y+box.h*.58f,.40f*s,primary?color:DIM,r.value,box.w-32*s);
     }
-    if(l.body>l.capacity) {
-        const float trackH=(l.capacity/l.columns)*l.rh, thumbH=trackH*l.capacity/l.body;
-        const float thumbY=l.py+(trackH-thumbH)*l.first/(l.body-l.capacity);
-        hud.rect(l.px+l.pw+8*s,l.py,5*s,trackH,LINE);
-        hud.rect(l.px+l.pw+8*s,thumbY,5*s,thumbH,ACCENT);
-        const std::string range=std::to_string(l.first+1)+"-"+std::to_string(std::min(l.body,l.first+l.capacity))+" / "+std::to_string(l.body);
-        hud.text(fontSmall,l.px,l.py+trackH+8*s,.42f*s,DIM,range+"   Scroll for more");
-    }
-
-    const MenuRow* selected=mu.row>=0 && mu.row<n?&rows[mu.row]:nullptr;
-    const int id=selected?selected->id:RID_NONE;
-    const float hx=l.helpX, hw=l.helpW;
-    float hy=l.py+8*s;
-    auto wrap=[&](const std::string& text,float scale,Vec4 color,float gap) {
-        std::istringstream input(text); std::string word,line;
+    if(mu.row>=0&&mu.row<n) {
+        std::istringstream input(menuHelp(rows[mu.row].id)); std::string word,line; float y=l.py+16*s;
+        hud.rect(l.helpX,l.py,l.helpW,H-l.py-110*s,Vec4(.019f,.028f,.026f,.88f));
         while(input>>word) {
             const std::string next=line.empty()?word:line+" "+word;
-            if(!line.empty() && fontSmall.measure(next,scale)>hw-32*s) {
-                if(hy+gap>H-116*s)return;
-                hud.text(fontSmall,hx+16*s,hy,scale,color,line); hy+=gap; line=word;
-            } else line=next;
+            if(!line.empty()&&fontSmall.measure(next,.48f*s)>l.helpW-32*s) { hud.text(fontSmall,l.helpX+16*s,y,.48f*s,DIM,line); y+=22*s; line=word; }
+            else line=next;
         }
-        if(!line.empty() && hy+gap<=H-116*s) { hud.text(fontSmall,hx+16*s,hy,scale,color,shortened(fontSmall,line,scale,hw-32*s)); hy+=gap; }
-    };
-    hud.rect(hx,l.py,hw,H-l.py-120*s,Vec4(.019f,.028f,.026f,.88f));
-    if(!settingsView&&!pauseCtx&&!mu.confirm) {
-        const int preview=menuArtworkMap(id,mapIndex);
-        const float imageH=(setup?112.f:188.f)*s;
-        menuArt(hud,preview,hx+12*s,l.py+12*s,hw-24*s,imageH);
-        modeObjective(hud,id,hx+hw-68*s,l.py+24*s,44*s);
-        hud.rect(hx+12*s,l.py+12*s+imageH-3*s,hw-24*s,3*s,ACCENT);
-        hy=l.py+imageH+30*s;
-        if(setup) {
-            wrap(mapDisplayName(mapIndex),.68f*s,INK,28*s);
-            const std::string mode=gameMode==MODE_DEATHMATCH?PVP_MODE_NAMES[clampInt(pvpSel,0,PVP_COUNT-1)]:MODE_NAMES[(int)gameMode];
-            wrap(mode,.47f*s,ACCENT,24*s);
-            hy+=14*s;
-        }
+        if(!line.empty())hud.text(fontSmall,l.helpX+16*s,y,.48f*s,DIM,line);
     }
-    std::string helpTitle=selected?selected->label:settingsView?MENU_TABS[mu.tab]:"READY WHEN YOU ARE";
-    if(id==RID_DEPLOY)helpTitle="READY TO DEPLOY";
-    if(id==RID_BACK)helpTitle="BACK";
-    if(!setup) { wrap(helpTitle,.74f*s,INK,30*s); hy+=14*s; }
-    wrap(menuHelp(id),setup?.44f*s:.48f*s,DIM,setup?20*s:22*s);
-    if(selected && !selected->enabled && selected->value.empty()) { hy+=12*s; wrap("Unavailable with the current match rules.",.48f*s,ACCENT,22*s); }
-    if(selected && !selected->value.empty() && style!=0 && !setup) {
-        hy+=14*s; wrap(selected->value,.52f*s,ACCENT,24*s);
-    }
-    if(settingsView && mu.tab==5 && hy+126*s<H-140*s) {
-        hy+=16*s;
-        hud.rect(hx+16*s,hy,hw-32*s,100*s,Vec4(.07f,.10f,.085f,1));
-        drawCrosshair(hx+hw*.5f,hy+50*s,6*s,9*s,1,.9f);
-        hy+=108*s;
-        wrap("Live crosshair preview",.44f*s,DIM,22*s);
-    } else if(setup && mu.page==PG_MULTI) {
-        hy=std::max(hy+16*s,H-250*s);
-        hud.rect(hx+16*s,hy,hw-32*s,s,LINE);hy+=14*s;
-        wrap(net.isHost()?"PLAYERS  /  YOU ARE HOST":net.active()?"PLAYERS  /  WAITING FOR HOST":"PLAYERS",.43f*s,ACCENT,22*s);
-        int shown=0; const float rosterY=hy, cellW=(hw-32*s)*.5f;
-        for(const auto& player:net.players()) {
-            const float rowY=rosterY+(shown/2)*22*s;
-            if(rowY>H-130*s)break;
-            const std::string name=player.name+(player.local?" (YOU)":"");
-            hud.text(fontSmall,hx+16*s+(shown%2)*cellW,rowY,.40f*s,INK,shortened(fontSmall,name,.40f*s,cellW-8*s));
-            ++shown;
-        }
-        hy=rosterY+((shown+1)/2)*22*s;
-        if(!shown)wrap(playerName+"  (YOU)",.49f*s,INK,23*s);
-        if(hy<H-130*s && gameMode==MODE_DEATHMATCH && pvpSel!=PVP_HUNT)wrap("AI BOTS: "+std::to_string(pvpBotCount),.40f*s,DIM,22*s);
-    } else if(!settingsView && !mu.confirm && hy+146*s<H-130*s) {
-        hy=std::max(hy+32*s,H-306*s);
-        hud.rect(hx+16*s,hy,hw-32*s,s,LINE); hy+=18*s;
-        wrap("CURRENT SETUP",.42f*s,DIM,24*s);
-        wrap(mapDisplayName(mapIndex),.58f*s,INK,25*s);
-        wrap(MODE_NAMES[(int)gameMode],.47f*s,DIM,23*s);
-        if(const auto* loadout=armory::activeLoadout(prog::g_prof.inventory))wrap("Loadout: "+loadout->name,.47f*s,DIM,23*s);
-        else wrap(startWeapon>=0?std::string("Weapon: ")+WEAPONS[startWeapon].name:"Weapon: Random",.47f*s,DIM,23*s);
-        if(setup && mu.page==PG_MULTI)wrap(net.isHost()?"LAN lobby open  /  "+std::to_string(net.peerCount())+" players":"Lobby not open",.47f*s,ACCENT,23*s);
-    }
-
-    if(menuNoticeT>0 && !menuNotice.empty()) {
-        hud.rect(l.px,H-76*s,W-2*l.px,28*s,PANEL);
-        hud.text(fontSmall,l.px+10*s,H-72*s,.46f*s,ACCENT,shortened(fontSmall,menuNotice,.46f*s,W-2*l.px-20*s));
-    }
+    if(menuNoticeT>0&&!menuNotice.empty())text(fontSmall,l.px,H-76*s,.46f*s,ACCENT,menuNotice,W-2*l.px);
     hud.rect(l.px,H-42*s,W-2*l.px,s,LINE);
-    std::string footer=padAvailable()?"D-PAD  Navigate    A  Select":"CLICK  Select    ARROWS  Navigate    ENTER  Confirm";
-    if(!home)footer+=pauseCtx && !settingsView && !mu.confirm?(padAvailable()?"    B  Resume":"    ESC  Resume"):
-        (padAvailable()?"    B  Back":"    ESC  Back");
-    if(settingsView)footer+=padAvailable()?"    LB / RB  Section":"    Q / E  Section    WHEEL  Scroll";
-    else if(setup)footer+="    LEFT / RIGHT  Adjust    F5  Deploy";
-    else if(mu.page==PG_MAPS)footer+="    WHEEL / PAGE UP / DOWN  Browse";
-    if(settingsView && mu.tab==2)footer+="    F11 / ALT+ENTER  Fullscreen";
-    hud.text(fontSmall,l.px,H-28*s,.43f*s,DIM,shortened(fontSmall,footer,.43f*s,W-2*l.px));
+    text(fontSmall,l.px,H-28*s,.43f*s,DIM,padAvailable()?"D-PAD  Navigate    A  Select    B  Resume":"CLICK  Select    ARROWS  Navigate    ENTER  Confirm    ESC  Resume",W-2*l.px);
 }

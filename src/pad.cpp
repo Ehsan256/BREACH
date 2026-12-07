@@ -177,16 +177,6 @@ void padFrame(Game& g, float dt) {
         if (g.armoryVisible()) {   // sticks orbit the Gunsmith preview; bumpers / X reach the toolkit directly
             armory::uiOrbit(g.armoryUi,lkx*dt*1.6f,-lky*dt*1.6f,(rt-lt)*dt*.7f);
         }
-        else if ((g.state==ST_MENU && g.mu.page==3) || (g.pauseMenuOpen() && g.mu.pausePage==1)) {
-            if(!g.mu.capturing && !g.mu.operatorChoosing && !g.mu.confirm) {
-                if(edge(0x0100))g.inputKey('Q',true,false);
-                if(edge(0x0200))g.inputKey('E',true,false);
-            }
-        } else if(g.state==ST_MENU && g.mu.page==5) {
-            if(edge(0x0100))g.inputKey('T',true,false);
-            if(edge(0x0200))g.inputKey(VK_TAB,true,false);
-            if(edge(0x4000))g.inputKey(VK_F5,true,false);
-        }
     }
     prevBtn = b;
 }

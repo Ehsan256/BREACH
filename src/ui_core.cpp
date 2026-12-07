@@ -156,7 +156,7 @@ Event dropdownUpdate(State& s, const Control& owner, const Input& in, bool mouse
     return e;
 }
 
-const char CHARSET[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -.";
+const char CHARSET[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -.:";
 
 Event textUpdate(State& s, const Control& owner, const Input& in) {
     Event e;
@@ -193,6 +193,7 @@ Event textUpdate(State& s, const Control& owner, const Input& in) {
     if (in.pressed[VK_SPACE]) add(' ');
     if (in.pressed[VK_OEM_MINUS] || in.pressed[VK_SUBTRACT]) add('-');
     if (in.pressed[VK_OEM_PERIOD] || in.pressed[VK_DECIMAL]) add('.');
+    if (in.pressed[VK_OEM_1]) add(':');
     if (in.pressed[VK_BACK]) erase();
     return e;
 }

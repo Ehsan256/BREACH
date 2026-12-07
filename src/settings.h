@@ -39,6 +39,14 @@ struct Settings {
                         'X', 'I', 'B', 'N', 'H', 'Y', 'J', 'T', 'K', 'L', 0xDC /*VK_OEM_5 backslash*/,0x04 /*VK_MBUTTON*/,'P','C','M','Z',0xBC /*VK_OEM_COMMA*/};
     // audio (0..1)
     float master = 1.0f, sfx = 1.0f, music = 1.0f, voice = 1.0f;
+    // HUD elements (SETTINGS > HUD). Read them through the hud*() accessors below.
+    bool hudMinimap = true, hudCompass = true, hudKillFeed = true, hudNameplates = true, hudHitmarkers = true, hudStreakList = true;
+    int minimapShape = 0;           // 0 SQUARE, 1 ROUND
+    bool minimapRotate = true;      // true = player-up, false = north-up
+    float hudTextSize = 1.0f;       // HUD text multiplier (0.8..1.4), on top of hudScale
+    // Quick Play ticks: bit per PvpMode, bit per map id (no map bit = any map)
+    unsigned quickModes = 0x3;
+    unsigned long long quickMaps = 0;
     // video
     float fov = 80.0f;              // hip field of view in degrees (60..110)
     float vmFov = 62.0f;            // viewmodel (gun + hands) vertical field of view in degrees (50..90), independent of the world FOV
@@ -53,7 +61,6 @@ struct Settings {
     int chStyle = 0;                // crosshair: 0 CROSS, 1 DOT, 2 CIRCLE, 3 T-SHAPE, 4 CROSS + DOT
     int chColor = 0;                // 0 WHITE, 1 GREEN, 2 CYAN, 3 YELLOW, 4 RED, 5 MAGENTA
     float chSize = 1.0f;            // crosshair size multiplier (0.5..2)
-    bool minimapNorthUp = false;    // minimap: false = rotates with the player
     bool showDamageNumbers = true;  // read by the hit-feedback code
     bool autoUpgrade = false;       // wave modes: level the held weapon automatically whenever the points allow (upgrade.cpp)
     bool autoReload = true;         // start a reload automatically when the magazine runs dry
@@ -112,6 +119,22 @@ const char* presetName(int p);                    // "CUSTOM" for -1
 void settingsApplyPreset(int p);
 int  settingsPresetIndex();                       // matching preset or -1
 
+// HUD settings accessors: the HUD drawing code asks these instead of reading the fields.
+inline bool  hudMinimapOn()       { return g_set.hudMinimap; }
+inline bool  hudCompassOn()       { return g_set.hudCompass; }
+inline bool  hudKillFeedOn()      { return g_set.hudKillFeed; }
+inline bool  hudNameplatesOn()    { return g_set.hudNameplates; }
+inline bool  hudDamageNumbersOn() { return g_set.showDamageNumbers; }
+inline bool  hudHitmarkersOn()    { return g_set.hudHitmarkers; }
+inline bool  hudStreakListOn()    { return g_set.hudStreakList; }
+inline bool  hudMinimapRound()    { return g_set.minimapShape == 1; }
+inline bool  hudMinimapRotates()  { return g_set.minimapRotate; }
+inline float hudTextSize()        { return g_set.hudTextSize; }
+enum HudPreset { HUDPRESET_DEFAULT = 0, HUDPRESET_MINIMAL, HUDPRESET_HARDCORE, HUDPRESET_COUNT };
+const char* hudPresetName(int p);                 // "CUSTOM" for -1
+void settingsApplyHudPreset(int p);               // sets the element toggles only
+int  settingsHudPresetIndex();                    // matching preset or -1
+
 // C12: toggle-vs-hold. latch flips on every fresh press when toggle mode is on; in hold mode it just follows the key.
 inline bool inputToggled(bool toggleMode, bool& latch, bool down, bool freshPress) {
     if (!toggleMode) { latch = down; return down; }
@@ -136,23 +159,16 @@ struct MenuUi {
     int operatorChoice = 0;
     int page = 0;                   // main-menu page: 0 MAIN, 1 PLAY, 2 MULTIPLAYER, 3 SETTINGS, 4 ARMORY, 7 PROFILE
     int pausePage = 0;              // pause menu: 0 MAIN, 1 SETTINGS, 2 ARMORY
-    int row = 0;                    // selected row (-1 = tab bar on the settings page)
+    int row = 0;                    // pause menu: selected row (front-end focus lives in each screen)
     int tab = 0;                    // Controls, Audio, Video, Gameplay, Viewmodel, HUD
-    int rowMem[10] = {};            // remembered row per page when going back
     int scroll = 0, wheel = 0;
-    int modeReturn = 1, modeBack = 0, mapReturn = 1, setupReturn = 0;
+    int modeReturn = 1, mapReturn = 1;   // setup page the mode / map picker returns to
     bool capturing = false;         // waiting for a key to bind
     int capRow = -1;
-    int drag = -1;                  // slider row being dragged
     float mx = 0, my = 0, pmx = -1, pmy = -1;
     float selY = -1;                // animated highlight position
-    float flash = 0;                // click flash timer
-    float flashY = 0;
     float repT = 0;                 // left/right hold-repeat timer
     float pageT = 0;                // time since the page changed (fade-in)
-    int lastPage = -1, lastTab = -1;
-    float noticeT = 0;
-    std::string notice;
     int pendingVk = 0;              // C9: key waiting for a second press to confirm a swap (0 = none)
     int confirm = 0;                // I10: pending confirm dialog: 0 none, otherwise the RowId it will run (restart / return to menu / quit)
     float fpsAcc = 0; int fpsN = 0; float fpsShown = 0;

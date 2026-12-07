@@ -1274,14 +1274,6 @@ void Game::drawHUD(const Mat4& vp) {
     zombieDirectorHud(vp); // after anchored HUD/banners so shared objectives and support modal remain readable
     coopTacticsHud(vp);
 
-    if (state == ST_PAUSE) {
-        hud.rect(0, 0, W, H, Vec4(0.01f, 0.02f, 0.02f, 0.72f));
-        hud.centered(fontBig, cx, H * 0.30f, 1.35f, C_WHITE, "PAUSED");
-        hud.centered(fontSmall, cx, H * 0.47f, 0.70f, C_ACCENT, "CLICK TO RESUME");
-        hud.centered(fontSmall, cx, H * 0.55f, 0.50f, C_DIM, "ESC RESUME    F11 FULLSCREEN");
-        hud.centered(fontSmall, cx, H * 0.63f, 0.44f, C_DIM, "WASD MOVE   SHIFT SPRINT   RMB AIM   R RELOAD   G FRAG   V KNIFE");
-    }
-
     if (gameMode==MODE_EXTRACTION) extractionDrawHud(vp);
     if (gameMode!=MODE_EXTRACTION && !pvpOn() && state == ST_DEAD && prt.camOn) progOverlayDraw();        // Managed PvP owns its concise respawn/waiting card
     else if (gameMode!=MODE_EXTRACTION && !pvpOn() && state == ST_DEAD) {
