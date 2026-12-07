@@ -295,6 +295,10 @@ float sprintFireDelay(int weaponIdx) {
     if(isArsenalRevolver(weaponIdx))return weaponIdx==W_ARSENAL_RV_03?.15f:.10f;
     if(isArsenalPrecision(weaponIdx)){const float delay[]={.25f,.28f,.26f,.20f,.18f,.36f};return delay[weaponIdx-W_ARSENAL_SR_01];}
     if(isArsenalLmg(weaponIdx)){const float delay[]={.18f,.23f,.16f,.20f,.14f,.25f};return delay[weaponIdx-W_ARSENAL_LMG_01];}
+    // Arsenal rifles, SMGs and shotguns share their class reference (M4 / MP7 / SPAS).
+    if(isArsenalSmg(weaponIdx))return .08f;
+    if(isArsenalShotgun(weaponIdx))return .14f;
+    if(weaponIdx>=W_ARSENAL_AR_01&&weaponIdx<=W_ARSENAL_AR_10)return .12f;
     if (weaponIdx == W_RPG) weaponIdx = W_M320;   // RPG-7 handles like the M320
     switch (weaponIdx) {
         case W_M4: return 0.12f;     // M4 (rifle)
@@ -421,6 +425,7 @@ float weaponAdsSettleTime(int w) {
     if(isArsenalRevolver(w))return w==W_ARSENAL_RV_03?.29f:.24f;
     if(isArsenalPrecision(w)){const float delay[]={.29f,.31f,.30f,.24f,.23f,.38f};return delay[w-W_ARSENAL_SR_01];}
     if(isArsenalLmg(w)){const float delay[]={.31f,.37f,.27f,.34f,.26f,.40f};return delay[w-W_ARSENAL_LMG_01];}
+    if(isArsenalSmg(w))return .17f;   // as the MP7
     if (w == W_RPG) w = W_M320;   // RPG-7 handles like the M320
     switch (w) {
         case W_M134: return 0.28f; case W_M24: return 0.28f; case W_SPAS: return 0.26f;

@@ -455,6 +455,8 @@ int runPvpTests(Game& g) {
         g.state = ST_PLAY;
         bool started = g.pvpStart(PVP_FFA);
         report("pvpStart works on a map with rules, refuses an unsupported mode", started && g.pvpOn() && !g.pvpm.rules->supports(PVP_COUNT));
+        report("SPAS pellets need four hits on a player, other guns are unscaled",
+            std::fabs(WEAPONS[W_SPAS].damage*g.versusDamageMul(W_SPAS)-30.f)<.01f && g.versusDamageMul(W_M4)==1.f);
         int me = g.pvpLocalId();
         g.pvpm.addPlayer(2, 0, "RIVAL");
         bool prot = g.pvpm.isProtected(me);

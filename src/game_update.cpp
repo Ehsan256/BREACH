@@ -1480,7 +1480,8 @@ void Game::tryFire() {
     if(mounted&&(dshk.ammo<=0||dshk.overheated||dshk.fireCd>.0001f||(net.active()&&!net.isHost())))return;
     struct ShotTagRestore { HudFx& feedback;const char* tag;~ShotTagRestore(){feedback.srcTag=tag;} } restoreShotTag{hfx,hfx.srcTag};
     if(mounted)hfx.srcTag="DSHK";
-    const WeaponDef def = mounted ? dshkWeaponDef() : armoryWeaponDef(w, curWeapon);
+    WeaponDef def = mounted ? dshkWeaponDef() : armoryWeaponDef(w, curWeapon);
+    if (!mounted) def.damage *= versusDamageMul(curWeapon);
 
     if (!mounted && w.mag <= 0) {               // dry fire: one click, then the reload starts (instead of clicking forever)
         weaponBurstCancel(w);
