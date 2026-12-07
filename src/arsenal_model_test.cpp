@@ -9,6 +9,8 @@
 
 void logLine(const char*,...);
 namespace {
+// HG-01..06 (37..42) and RV-02 (44) were removed from the game; catalog numbers keep their authored values.
+bool removedSpec(int number){return (number>=37&&number<=42)||number==44;}
 bool rayHits(const ArsenalModel& model,Vec3 origin,Vec3 direction,float maximum,bool includeGlass=true) {
     for(const auto& part:model.parts)if(includeGlass||part.material!=ARS_GLASS)for(size_t i=0;i+2<part.mesh.indices.size();i+=3) {
         Vec3 a=part.local.transformPoint(part.mesh.vertices[part.mesh.indices[i]].pos),
@@ -25,6 +27,7 @@ bool rayHits(const ArsenalModel& model,Vec3 origin,Vec3 direction,float maximum,
 void exportModels(const std::filesystem::path& root) {
     std::filesystem::create_directories(root);
     for(int number=1;number<=ARSENAL_AUTHORED_COUNT;number++)for(int lod=0;lod<3;lod++) {
+        if(removedSpec(number))continue;
         std::string stem=arsenalGeometry(number).code;for(auto& c:stem){if(c=='-')c='_';else if(c>='A'&&c<='Z')c+=char('a'-'A');}
         char name[80];snprintf(name,sizeof(name),"%s_lod%d.obj",stem.c_str(),lod);auto path=root/name;
         FILE* file=fopen(path.string().c_str(),"w");if(!file)throw std::runtime_error("Cannot export arsenal geometry");
@@ -67,7 +70,9 @@ int runArsenalModelTests() {
     int failed=0;auto check=[&](bool ok,const char* text){logLine("[arsenal-art] %s %s",ok?"PASS":"FAIL",text);if(!ok)failed++;};
     bool valid=true,parts=true,lods=true,anchors=true,connected=true,openScopes=true;
     const std::set<std::string> required={"Body_Main","Handguard","Barrel_Outer","Muzzle_Device","Top_Rail","Stock","Stock_Pad","Grip","Trigger_Group","Magazine","Action","Sights"};
+    bool removedRejected=true;
     for(int number=1;number<=ARSENAL_AUTHORED_COUNT;number++) {
+        if(removedSpec(number)){try{arsenalGeometry(number);removedRejected=false;}catch(const std::out_of_range&){}continue;}
         const auto& geometry=arsenalGeometry(number);size_t previous=size_t(-1);
         for(int lod=0;lod<3;lod++) {
             const auto& model=arsenalModel(number,lod);std::set<std::string> names;size_t triangles=0;
@@ -131,6 +136,7 @@ int runArsenalModelTests() {
         anchors&=!rayHits(arsenalModel(number,0),geometry.muzzle-Vec3(0,0,.015f),{0,0,1},.025f);
         if((number>=25&&number<=30)||(number>=51&&number!=60&&number!=62))openScopes&=!rayHits(arsenalModel(number,0),geometry.opticRail+Vec3(0,geometry.opticAxisHeight,geometry.opticRearOffset+.02f),{0,0,-1},number>=51?2.f:geometry.opticRearOffset+.35f,false);
     }
+    check(removedRejected,"removed pistol and revolver catalog numbers stay unbuilt");
     check(valid,"all authored LODs have finite normalized geometry, valid winding/indices and handheld bounds");
     check(parts&&anchors,"named material parts, detachable magazine origins and open muzzle crowns match handling anchors");
     check(lods,"each authored weapon reduces triangle count across three nonempty LODs");
