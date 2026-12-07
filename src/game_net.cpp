@@ -8,6 +8,7 @@
 #include "hunt_props.h"
 
 #include <algorithm>
+#include <sstream>
 #include <cmath>
 #include <cstdio>
 #include <unordered_set>
@@ -60,9 +61,9 @@ bool Game::loadoutNetAccept(int sender,int epoch,int life,unsigned req,bool grac
     }
     // One class per PvP life; anything after it is a swap and only the spawn window allows it (slack covers latency).
     const bool swap=!peer->loadout.empty()&&(pvpOn()?peer->loadoutLife==life&&peer->loadoutEpoch==epoch:grace);
-    if(swap&&realNow()-peer->loadoutSpawnAt>8.f){net.hostSetLoadout(sender,life,req,peer->loadout);return false;}
+    if(swap&&Net::steadyNow()-peer->loadoutSpawnAt>8.f){net.hostSetLoadout(sender,life,req,peer->loadout);return false;}
     const bool legal=netLoadoutValidate(wanted,loadoutPolicyFor(sender),op,peer->team)==0;
-    if(!swap)peer->loadoutSpawnAt=realNow();
+    if(!swap)peer->loadoutSpawnAt=Net::steadyNow();
     net.hostSetLoadout(sender,life,req,netLoadoutEncode(wanted));
     return legal;
 }

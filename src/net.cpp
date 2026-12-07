@@ -41,6 +41,7 @@ static float realNow() {
     QueryPerformanceCounter(&c);
     return 1.0f+(float)((double)(c.QuadPart-origin.QuadPart) / (double)f.QuadPart);
 }
+float Net::steadyNow() { return realNow(); }
 
 float netSnapshotAge(float seen) {
     return std::isfinite(seen)?std::max(0.f,realNow()-seen):0.f;

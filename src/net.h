@@ -239,6 +239,7 @@ public:
     void setLocalArmory(const armory::WeaponConfig& c);
     std::function<armory::WeaponConfig(int weapon)> localArmory; // deployed state only; called at hit creation
     std::function<bool(int shooter,const armory::WeaponConfig&)> armoryGate; // host mode policy, no account ownership claims
+    static float steadyNow();   // the transport clock (loadout spawn window)
     void hostSetLoadout(int id,int life,unsigned req,const std::string& token);   // host -> everyone, reliable; repeated with the roster stats
     void setLocalSkin(int skin);                                        // shared via "SK" messages (operator skins)
     void setLocalIdent(int level, int title, int emblem, int charm);    // shared via "LV" messages (level / title in lobby + scoreboard)
