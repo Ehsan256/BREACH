@@ -21,6 +21,7 @@ int runGunshipTests(Game& g) {
     const PvpRules originalRules=*pvpRulesForMap(g.mapIndex);
     PvpRules allModeRules=originalRules;allModeRules.modeMask=(1u<<PVP_COUNT)-1;pvpRegisterRules(g.mapIndex,allModeRules);
     for(int mode=0;mode<PVP_COUNT;mode++) {
+        if(mode==PVP_INFECTION){ck("Infection is LAN-only and refuses an offline start",!g.pvpStart(mode));continue;}
         if(mode==PVP_CASTEL)continue; // Actual authored castle is covered by --palace-hazard-test.
         if(pvpFixedArenaMode(mode)){
             g.pvpStop();g.mapIndex=mode==PVP_CHRISTMAS?christmasMapId():mode==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();g.buildLevel();ready(mode);

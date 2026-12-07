@@ -17,6 +17,7 @@ int runAirSupportTests(Game& g) {
             ck("authored fixed arena rejects air support and every gadget slot",started&&(g.rocketArenaOn()||g.christmasOn())&&g.pvpm.mode==mode&&g.gadgetSlots()==0&&g.grenadeCount(GT_AIR)==0&&!g.airAvailable()&&!g.airReserve(g.pvpLocalId(),g.airLife(g.pvpLocalId())));
             g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();g.colliders.clear();g.buildCollisionGrid();continue;
         }
+        if(mode==PVP_INFECTION){ck("Infection is LAN-only and refuses an offline start",!g.pvpStart(mode));continue;}
         if(mode==PVP_HUNT){
             g.pvpStop();g.mapIndex=huntDefaultMap();g.buildLevel();g.pvpStart(mode);
             bool listed=false;for(int i=0;i<g.gadgetSlots();i++)listed|=g.gadgetSlot(i)==GT_AIR;
