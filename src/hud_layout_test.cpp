@@ -100,7 +100,7 @@ void checkCase(float W, float H, float us) {
     // modal pieces: the X menu replaces the left column + banner; the summary card only sits over the reticle by design
     bool menuOk = inside(L.weaponMenu, L.safe), sumOk = inside(L.summary, L.safe);
     for (int i = 0; i < HE_COUNT; i++) {
-        bool hiddenByMenu = i == HE_MINIMAP || i == HE_TEAMMATES || i == HE_POWERUPS || i == HE_BANNER || i == HE_RETICLE || i == HE_PROMPT;
+        bool hiddenByMenu = i == HE_MINIMAP || i == HE_SCORE || i == HE_KILLFEED || i == HE_NOTICES || i == HE_MEDALS || i == HE_TEAMMATES || i == HE_POWERUPS || i == HE_BANNER || i == HE_RETICLE || i == HE_PROMPT;
         if (!hiddenByMenu && hudOverlap(L.weaponMenu, r[i])) { menuOk = false; snprintf(detail, sizeof detail, "weapon menu x %s", hudElName(i)); }
         if (i != HE_RETICLE && i != HE_PROMPT && hudOverlap(L.summary, r[i])) { sumOk = false; snprintf(detail, sizeof detail, "summary card x %s", hudElName(i)); }
     }

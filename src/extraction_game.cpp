@@ -82,14 +82,16 @@ void Game::extractionHitTeam(const Vec3& at,float radius,float dmg,bool los) {
 void Game::extractionDamage(Enemy& e,float dmg,bool head,const Vec3& hit,int weapon) {
     if(!e.alive||ex.result||!std::isfinite(dmg)||dmg<=0)return;
     if(net.active()&&!net.isHost()) {bool power=hfx.srcTag&&std::string(hfx.srcTag)=="KATANA POWER";net.hitBot(e.netId,power?220.f:dmg,head,power,weapon);e.hitFlash=.12f;addImpact(hit,normalize(hit-cameraPos()),true,dmg,head);return;}
+    bool shellBroke=false;
     if(e.exArmor>0 && e.exRecover<=0) {
         e.exArmor=std::max(0.f,e.exArmor-dmg*(head?.9f:.55f));dmg*=head?.55f:.25f;
-        if(e.exArmor<=0){interruptExtractionAttack(e,3.5f);addFeed("SHELL BROKEN / CORE EXPOSED",{1,.62f,.24f});}
+        if(e.exArmor<=0){shellBroke=true;interruptExtractionAttack(e,3.5f);addFeed("SHELL BROKEN / CORE EXPOSED",{1,.62f,.24f});}
     }
     e.health=std::max(0.f,e.health-dmg);e.hitFlash=.15f;e.hearT=8;
     addImpact(hit,normalize(hit-cameraPos()),true,dmg,head);
     bool dead=e.health<=0;
     hudFxEnemyHit(e,dmg,head,hit,dead,creditKill);
+    if(creditKill&&!dead){if(shellBroke)hudFxArmorBreak();else if(e.exArmor>0)hudFxArmorHit();}
     if(!dead) {audio.playAt(SND_ENEMY_PAIN,e.pos,cameraPos(),cameraRight(),.35f,.55f+e.creature*.04f);return;}
     e.alive=false;e.deathTime=0;e.tele=0;e.chargeT=0;ex.slain++;
     kills++;if(head)headshots++;if(creditKill){netKills++;score+=hudFxKillScore(head);}

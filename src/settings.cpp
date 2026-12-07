@@ -143,6 +143,7 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "crosshair_style")) g_set.chStyle = clampI(iv, 0, 4);
         else if (!strcmp(k, "crosshair_color")) g_set.chColor = clampI(iv, 0, 5);
         else if (!strcmp(k, "crosshair_size")) g_set.chSize = clampF(fv, 0.5f, 2.0f);
+        else if (!strcmp(k, "minimap_north_up")) g_set.minimapNorthUp = iv != 0;
         else if (!strcmp(k, "damage_numbers")) g_set.showDamageNumbers = iv != 0;
         else if (!strcmp(k, "auto_reload")) g_set.autoReload = iv != 0;
         else if (!strcmp(k, "auto_upgrade")) g_set.autoUpgrade = iv != 0;
@@ -253,6 +254,7 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "crosshair_style=%d\r\n", g_set.chStyle);
     fprintf(f, "crosshair_color=%d\r\n", g_set.chColor);
     fprintf(f, "crosshair_size=%.2f\r\n", g_set.chSize);
+    fprintf(f, "minimap_north_up=%d\r\n", g_set.minimapNorthUp ? 1 : 0);
     fprintf(f, "damage_numbers=%d\r\n", g_set.showDamageNumbers ? 1 : 0);
     fprintf(f, "auto_reload=%d\r\n", g_set.autoReload ? 1 : 0);
     fprintf(f, "auto_upgrade=%d\r\n", g_set.autoUpgrade ? 1 : 0);

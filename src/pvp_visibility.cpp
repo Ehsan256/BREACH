@@ -31,6 +31,10 @@ PvpMapTransform pvpMapTransform(const WorldBounds& bounds,float x,float y,float 
 Vec2 PvpMapTransform::project(const Vec3& p,bool clip,float margin) const {
     float px=std::isfinite(p.x)?p.x:minX,pz=std::isfinite(p.z)?p.z:minZ;
     Vec2 q(x+(px-minX)/std::max(1.f,span)*size+padX,y+(pz-minZ)/std::max(1.f,span)*size+padZ);
+    if(rotate) {
+        const float k=size/std::max(1.f,span);const Vec2 d=dir(Vec2((px-focusX)*k,(pz-focusZ)*k));
+        q=Vec2(x+size*.5f+d.x,y+size*.5f+d.y);
+    }
     if(clip) {float edge=clampf(margin,0,size*.49f);q.x=clampf(q.x,x+edge,x+size-edge);q.y=clampf(q.y,y+edge,y+size-edge);}
     return q;
 }
