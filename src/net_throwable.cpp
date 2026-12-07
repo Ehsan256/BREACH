@@ -163,7 +163,7 @@ void Game::throwDetonate(Grenade& g,bool dud) {
         float base=g.selfDmg>=0?g.selfDmg:g.dmg*(58.f/165.f);
         if(!g.impact)base*=PVP_FRAG_DAMAGE_MULTIPLIER;
         for(auto& p:pvpm.pl)if(p.present&&p.alive){
-            Vec3 at=p.pos,exposed=at+Vec3(0,1,0);
+            Vec3 at=p.pos,exposed=actorPoint(p.id,at,AP_CENTRE);
             if(huntOn())if(const auto* h=hunt.find(p.id)){at=h->pos;exposed=at+Vec3(0,1,0);if(h->prop>=0){const auto box=huntPropBounds(h->prop,at,h->propYaw);exposed=(box.mn+box.mx)*.5f;}}
             float d=length(at-g.pos);
             if(d<radius&&lineOfSight(g.pos+Vec3(0,.18f,0),exposed))
@@ -216,7 +216,7 @@ void Game::throwDetonate(Grenade& g,bool dud) {
         creditKill=savedCredit;hfx.shooter.clear();hfx.shooterWeapon=-1;hfx.srcTag=nullptr;
     }
     for(auto& p:net.players())if(net.blastEligible(g.throwOwner,p.id,g.throwTeam)) {
-        Vec3 at=p.local?player.pos:Vec3(p.x,p.y,p.z),exposed=at+Vec3(0,1,0);
+        Vec3 at=p.local?player.pos:Vec3(p.x,p.y,p.z),exposed=actorPoint(p.id,at,AP_CENTRE);
         if(huntOn())if(const auto* h=hunt.find(p.id)){at=h->pos;exposed=at+Vec3(0,1,0);if(h->prop>=0){const auto box=huntPropBounds(h->prop,at,h->propYaw);exposed=(box.mn+box.mx)*.5f;}}
         float d=length(at-g.pos);
         if(d<radius && lineOfSight(g.pos+Vec3(0,.18f,0),exposed)){

@@ -185,7 +185,7 @@ bool Game::rpgStepRocket(Grenade& g, float dt, bool authority) {
         if (segDist2(prev, f.pos, e.pos, e.pos + Vec3(0, 1.9f * sc, 0)) < rr * rr) { boom = true; at = f.pos; break; }
     }
     if (!boom && pvpOn() && !net.active() && g.throwOwner != pvpLocalId() && player.health > 0)
-        if (segDist2(prev, f.pos, player.pos, player.pos + Vec3(0, 1.8f, 0)) < 0.3f) { boom = true; at = f.pos; }
+        if (segDist2(prev, f.pos, player.pos, player.pos + Vec3(0, actorTop(pvpLocalId()), 0)) < 0.3f) { boom = true; at = f.pos; }
     if (!boom && net.active()) for (auto& p : net.players()) if (p.alive && p.id != g.throwOwner && net.blastEligible(g.throwOwner, p.id, g.throwTeam)) {
         Vec3 base = p.local ? player.pos : Vec3(p.x, p.y, p.z);
         if(rocketArenaOn()&&!p.local) {
@@ -193,7 +193,7 @@ bool Game::rpgStepRocket(Grenade& g, float dt, bool authority) {
             if(!life||!life->present||!life->alive)continue;
             base=life->pos;
         }
-        if (segDist2(prev, f.pos, base, base + Vec3(0, 1.8f, 0)) < 0.3f) { boom = true; at = f.pos; break; }
+        if (segDist2(prev, f.pos, base, base + Vec3(0, actorTop(p.id), 0)) < 0.3f) { boom = true; at = f.pos; break; }
     }
     const bool expired = g.rocketAge >= c.lifetime;
     if (!boom && !expired) { g.pos = f.pos; return false; }
@@ -295,9 +295,9 @@ void Game::rpgBlast(Grenade& g, const Vec3& at) {
     const Vec3 heading = length2(g.heading) > 0.01f ? normalize(g.heading) : Vec3();
     rpgBlastFx(at, c.radius, heading, true);
     const float R = c.radius;
-    auto exposed = [&](const Vec3& base) {        // any of feet / torso / head visible from the blast centre
+    auto exposed = [&](const Vec3& base, int id) {   // any of legs / torso / head (as posed) visible from the blast centre
         if (length(base + Vec3(0, 0.9f, 0) - at) < 0.9f) return true;
-        return lineOfSight(at, base + Vec3(0, 0.95f, 0)) || lineOfSight(at, base + Vec3(0, 1.6f, 0)) || lineOfSight(at, base + Vec3(0, 0.25f, 0));
+        return lineOfSight(at, actorPoint(id, base, AP_CENTRE)) || lineOfSight(at, actorPoint(id, base, AP_HEAD)) || lineOfSight(at, actorPoint(id, base, AP_LEGS));
     };
     auto distTo = [&](const Vec3& base) { return length(base + Vec3(0, 0.9f, 0) - at); };
     const bool lan = net.active();
@@ -315,7 +315,7 @@ void Game::rpgBlast(Grenade& g, const Vec3& at) {
             float sc = e.scale > 0 ? e.scale : 1.0f;
             Vec3 centre = e.pos + Vec3(0, 0.9f * sc, 0);
             float d = length(centre - at);
-            if (d >= R || !exposed(e.pos)) continue;
+            if (d >= R || !exposed(e.pos, 0)) continue;
             damageEnemy(e, rpg::enemyDamage(d, c), false, centre, false, W_RPG);
             if (e.alive) { e.hurtT = std::max(e.hurtT, 0.6f); rpgLaunchEnemy(e, rpg::knockbackImpulse(at, centre, heading, c), at); }
         }
@@ -326,7 +326,7 @@ void Game::rpgBlast(Grenade& g, const Vec3& at) {
     if (!lan && !pvpOn()) {                               // solo / co-op offline: the local player is the shooter
         if (state == ST_PLAY && player.health > 0) {
             float d = distTo(player.pos);
-            if (d < R && exposed(player.pos)) {
+            if (d < R && exposed(player.pos, pvpLocalId())) {
                 float dmg = rpg::playerDamage(d, true, c);
                 if (dmg > 0.01f) damagePlayer(dmg, at);
                 rpg::Impulse imp = rpg::knockbackImpulse(at, player.pos + Vec3(0, 0.9f, 0), heading, c);
@@ -341,7 +341,7 @@ void Game::rpgBlast(Grenade& g, const Vec3& at) {
             if (!local) for (auto& e : enemies) if (e.pvpBotId == p.id) { body = &e; break; }
             Vec3 base = local ? player.pos : (body ? body->pos : p.pos);
             float d = distTo(base);
-            if (d >= R || !exposed(base)) continue;
+            if (d >= R || !exposed(base, p.id)) continue;
             const bool self = p.id == owner;
             bool hit = pvpDamage(owner, p.id, rpg::playerDamage(d, self, c), false, at, W_RPG);
             if (!hit && !self) continue;                  // teammates / protected players are not shoved either
@@ -355,7 +355,7 @@ void Game::rpgBlast(Grenade& g, const Vec3& at) {
             if (!net.blastEligible(g.throwOwner, p.id, g.throwTeam)) continue;
             Vec3 base = p.local ? player.pos : Vec3(p.x, p.y, p.z);
             float d = distTo(base);
-            if (d >= R || !exposed(base)) continue;
+            if (d >= R || !exposed(base, p.id)) continue;
             const bool self = p.id == g.throwOwner || (g.throwOwner == 0 && p.local);
             float dmg = rpg::playerDamage(d, self, c);
             if (dmg > 0.01f) {

@@ -1548,14 +1548,13 @@ void Game::tryFire() {
                 if (np.local || !np.alive || (!net.ffa() && np.team == net.myTeam())) continue;
                 if(christmasOn()){const auto* cp=christmas.find(np.id);if(!cp||!cp->connected||cp->status!=CHRISTMAS_ALIVE)continue;}
                 Vec3 base(np.rx, np.ry, np.rz);
-                // The wider torso must end at the head's lower boundary;
-                // otherwise it intercepts face-height rays before the head.
-                AABB body{base + Vec3(-0.38f, 0.0f, -0.38f), base + Vec3(0.38f, 1.55f, 0.38f)};
-                AABB head{base + Vec3(-0.20f, 1.55f, -0.20f), base + Vec3(0.20f, 1.94f, 0.20f)};
-                if(infectionFlying(np.id))infectionHarpyBoxes(base,np.rYaw,(np.presentation.flags&WP_HARPY_AIR)!=0,body,head);
-                if(infectionStalker(np.id))infectionStalkerBoxes(base,np.rYaw,pvpm.find(np.id)->infection.stalker.normal,body,head);
-                AABB seatedLegs;bool seated=false;
-                if(gunshipOperator(np.id)) {
+                if(!gunshipOperator(np.id)) {
+                    float t=0;bool head=false;
+                    if(rayPeer(np,base,np.rYaw,ro,dir,pt,t,head)&&t>.05f){pt=t;pi=np.id;phead=head;}
+                    continue;
+                }
+                AABB body,head,seatedLegs;
+                {
                     // Use the same animated head transform the observer sees. A
                     // seated operator must not retain an invisible standing head
                     // box, and their boots extend forward beyond the torso.
@@ -1586,11 +1585,10 @@ void Game::tryFire() {
                     body=box(root,{-.34f,.06f,-.29f},{.34f,std::max(.35f,head.mn.y-base.y),.29f});
                     const float sit=clampf(pose.gunshipSit,0,1);
                     seatedLegs=box(root,{-.36f,0,lerpf(-.36f,-.98f,sit)},{.36f,lerpf(.85f,.51f,sit),.18f});
-                    seated=true;
                 }
                 float t0 = 0, t1 = 0;
                 if (rayAABB(ro, dir, body, t0, t1) && t0 > 0.05f && t0 < pt) { pt = t0; pi = np.id; phead = false; }
-                if (seated&&rayAABB(ro,dir,seatedLegs,t0,t1)&&t0>.05f&&t0<pt){pt=t0;pi=np.id;phead=false;}
+                if (rayAABB(ro,dir,seatedLegs,t0,t1)&&t0>.05f&&t0<pt){pt=t0;pi=np.id;phead=false;}
                 if (rayAABB(ro, dir, head, t0, t1) && t0 > 0.05f && t0 < pt) { pt = t0; pi = np.id; phead = true; }
             }
         }
@@ -2198,7 +2196,7 @@ void Game::meleeStrike() {
         for (auto& np : net.players()) {
             if (np.local || !np.alive || (!net.ffa()&&np.team == net.myTeam())) continue;
             Vec3 contact;
-            const float height=infectionStalker(np.id)?INFECTION_STALKER_HEIGHT:infectionFlying(np.id)?infectionHarpyHeight((np.presentation.flags&WP_HARPY_AIR)!=0):gunshipOperator(np.id)?1.1f:(np.presentation.flags&WP_CROUCH)?1.25f:1.8f;
+            const float height=infectionStalker(np.id)?INFECTION_STALKER_HEIGHT:infectionFlying(np.id)?infectionHarpyHeight((np.presentation.flags&WP_HARPY_AIR)!=0):gunshipOperator(np.id)?1.1f:actorTop(np.id);
             if (!meleeCapsuleContact(ro,f,{np.rx,np.ry,np.rz},height,reach,halfCos,contact)) continue;
             const Vec3 delta=contact-ro;const float d=length(delta);float wall;Vec3 normal;
             if (d >= pd || (d>.01f && rayBallistic(ro,delta/d,std::max(0.f,d-.04f),wall,normal))) continue;
@@ -2967,9 +2965,9 @@ void Game::updateGrenadesStep(float dt) {
                 }
             }
             if(!boom&&pvpOn()&&!net.active()&&g.throwOwner!=pvpLocalId()&&player.health>0)
-                if(segSegDist2(prev,g.pos,player.pos,player.pos+Vec3(0,1.8f,0))<.3f){boom=true;at=g.pos;}
+                if(segSegDist2(prev,g.pos,player.pos,player.pos+Vec3(0,actorTop(pvpLocalId()),0))<.3f){boom=true;at=g.pos;}
             if(!boom && net.active())for(auto& p:net.players())if(p.alive && p.id!=g.throwOwner && net.blastEligible(g.throwOwner,p.id,g.throwTeam)) {
-                Vec3 base(p.x,p.y,p.z);if(segSegDist2(prev,g.pos,base,base+Vec3(0,1.8f,0))<.3f){boom=true;at=g.pos;break;}
+                Vec3 base(p.x,p.y,p.z);if(segSegDist2(prev,g.pos,base,base+Vec3(0,actorTop(p.id),0))<.3f){boom=true;at=g.pos;break;}
             }
             if (boom && g.armDist > 0.0f && length(at - g.origin) < g.armDist) {
                 if(net.active()||pvpOn()){g.pos=at;throwDetonate(g,true);continue;}

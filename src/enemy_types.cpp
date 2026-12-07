@@ -509,7 +509,7 @@ bool Game::enemyTypeThink(Enemy& e, float dt, EnemyCtx& c) {
                             PlayerHit ph = rayPlayer(muzzle, pd, maxT);
                             if (ph.hit) { end = muzzle + pd * ph.t; hits++; }
                         } else if (net.active() && net.isHost()) {
-                            Vec3 tp = c.ppos + Vec3(0, 1.0f, 0);
+                            Vec3 tp = actorPoint(e.targetId, c.ppos, AP_CENTRE);
                             Vec3 to2 = tp - muzzle;
                             float along = dot(to2, pd);
                             if (along > 0.0f && along < maxT && length(to2 - pd * along) < 0.6f) hits++;

@@ -31,6 +31,7 @@
 #include "night_city.h"
 #include "locomotion.h"
 #include "body_graph.h"
+#include <array>
 #include "lobby.h"
 #include "progression.h"
 #include "armory.h"
@@ -429,7 +430,8 @@ struct Enemy {
     int deathKind = -1;          // 0 knocked back, 1 crumples forward, 2 spins sideways; -1 = pick from seed (net clients)
     float deathSide = 1;         // +-1 which side the sideways death falls to
     float deathLift = 0, deathTilt = 0;              // corpse resting adjustment on ramps / stairs (see damageEnemy)
-    BodyAnim body;               // operator locomotion graph (body_graph.h); presentation only
+    BodyAnim body;               // operator locomotion graph (body_graph.h); hit tests read it too
+    float poseStamp=-1;          // gameTime `body` was last advanced for a remote player
     // --- anim extras (maintained by enemyAnimUpdate) ---
     float animYaw = 0, animTurn = 0;
     int animSteps = 0;           // foot plants so far (audio triggers on change)
@@ -743,6 +745,7 @@ class Game {
     friend int runRocketRiotEventNetTests(Game&);
     friend int runRocketRiotMovementTests(Game&);
     friend int runMoveTests(Game&);
+    friend int runHitPoseTests(Game&);
     friend int runRocketRiotNetTests(Game&);
     friend int runRocketRiotArenaTests(Game&);
     friend int runKnockoutTests(Game&);
@@ -1980,6 +1983,18 @@ private:
     bool meleePlayerContact(int shooter,int target,float yaw,float pitch,bool checkArc=true);
     PlayerHit rayPlayer(const Vec3& ro, const Vec3& rd, float maxT) const;
     bool rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int& idxOut, float& multOut) const;
+    // Operator hit volumes follow the third-person pose (body_graph.h). `shown`: the interpolated
+    // position on this screen rather than the newest report.
+    struct PosedActor { Vec3 feet; float yaw = 0; BodyHit body; Vec3 world(const Vec3& local) const; };
+    enum ActorPoint { AP_HEAD, AP_CHEST, AP_CENTRE, AP_LEGS };
+    bool posedActor(int id, PosedActor& out, bool shown = false) const;     // false: not an operator body
+    bool rayActor(const PosedActor& a, const Vec3& ro, const Vec3& rd, float maxT, float& t, bool& head) const;
+    // Another human: posed operator, else the classic / infected boxes.
+    bool rayPeer(const NetPlayer& p, const Vec3& base, float yaw, const Vec3& ro, const Vec3& rd, float maxT, float& t, bool& head) const;
+    Vec3 actorPoint(int id, const Vec3& feet, ActorPoint point) const;     // world aim / sight point
+    float actorTop(int id) const;                                          // height of the crown above the feet
+    mutable std::array<float, 12> localPoseKey{};
+    mutable BodyHit localPose;
     bool lineOfSight(const Vec3& a, const Vec3& b) const;
     bool canMelee(const Vec3& from, float fromScale, const Vec3& target, float reach) const;   // melee gate: reach + height band + LOS
     Vec3 hitNormal(const AABB& b, const Vec3& p) const;

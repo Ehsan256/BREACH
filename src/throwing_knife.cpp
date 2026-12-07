@@ -71,9 +71,8 @@ float Game::knifeAimDistance() {
         for (const auto& np : net.players()) {
             if (np.local || !np.alive || (!net.ffa() && np.team == net.myTeam())) continue;
             const Vec3 base(np.rx, np.ry, np.rz);
-            const AABB body{ base + Vec3(-0.38f, 0.0f, -0.38f), base + Vec3(0.38f, 1.88f, 0.38f) };
-            float t0 = 0, t1 = 0;
-            if (rayAABB(ro, f, body, t0, t1) && t1 > 0.0f && t0 < best) best = std::max(t0, 0.0f);
+            float t = 0; bool head = false;
+            if (rayPeer(np, base, np.rYaw, ro, f, best, t, head)) best = t;
         }
     }
     return clampf(best, 3.0f, 60.0f);
@@ -202,17 +201,12 @@ bool Game::knifeHitTargets(ThrowKnife& k, const Vec3& a, const Vec3& b) {
     const bool eh = rayEnemy(a, dir, len, et, ei, mult);
 
     int pi = -1; float pt = 1.0e9f; bool phead = false;
-    if (net.active() && !net.coop()) {                               // LAN PvP: the same body / head boxes bullets use
+    if (net.active() && !net.coop()) {                               // LAN PvP: the same hit volumes bullets use
         for (const auto& np : net.players()) {
             if (np.local || !np.alive || (!net.ffa() && np.team == net.myTeam())) continue;
             const Vec3 base(np.rx, np.ry, np.rz);
-            AABB body{ base + Vec3(-0.38f, 0.0f, -0.38f), base + Vec3(0.38f, 1.88f, 0.38f) };
-            AABB head{ base + Vec3(-0.20f, 1.55f, -0.20f), base + Vec3(0.20f, 1.94f, 0.20f) };
-            if(infectionFlying(np.id))infectionHarpyBoxes(base,np.rYaw,(np.presentation.flags&WP_HARPY_AIR)!=0,body,head);
-            if(infectionStalker(np.id))infectionStalkerBoxes(base,np.rYaw,pvpm.find(np.id)->infection.stalker.normal,body,head);
-            float t0 = 0, t1 = 0;
-            if (rayAABB(a, dir, body, t0, t1) && t1 > 0.0f && std::max(t0, 0.0f) < len && std::max(t0, 0.0f) < pt) { pt = std::max(t0, 0.0f); pi = np.id; phead = false; }
-            if (rayAABB(a, dir, head, t0, t1) && t1 > 0.0f && std::max(t0, 0.0f) < len && std::max(t0, 0.0f) < pt) { pt = std::max(t0, 0.0f); pi = np.id; phead = true; }
+            float t = 0; bool head = false;
+            if (rayPeer(np, base, np.rYaw, a, dir, std::min(len, pt), t, head)) { pt = t; pi = np.id; phead = head; }
         }
     }
     if (!eh && pi < 0) return false;
@@ -246,7 +240,7 @@ bool Game::knifeHitTargets(ThrowKnife& k, const Vec3& a, const Vec3& b) {
 void Game::knifeBotThrow(int botId, const Vec3& from, int targetId, float aimError) {
     const PvpPlayer* tp = pvpm.find(targetId);
     if (!tp) return;
-    const Vec3 chest = tp->pos + Vec3(0, 1.25f, 0);
+    const Vec3 chest = actorPoint(targetId, tp->pos, AP_CHEST);
     const Vec3 start = from + Vec3(0, 1.45f, 0);
     Vec3 flat = chest - start; flat.y = 0;
     const Vec3 side = length2(flat) > 1e-4f ? normalize(Vec3(-flat.z, 0, flat.x)) : Vec3(1, 0, 0);
@@ -298,7 +292,7 @@ void Game::updateKnives(float dt) {
                 if (k.botTarget) {                                   // a bot's blade only ever threatens the player it was thrown at
                     const PvpPlayer* tp = pvpm.find(k.botTarget);
                     float ct = 0;
-                    if (tp && tp->alive && knifeSegmentHitsCapsule(a, stop, tp->pos, 1.8f, KNIFE_PLAYER_RADIUS, ct)) {
+                    if (tp && tp->alive && knifeSegmentHitsCapsule(a, stop, tp->pos, actorTop(tp->id), KNIFE_PLAYER_RADIUS, ct)) {
                         const Vec3 at = a + dir * (len * ct);
                         pvpDamage(k.owner, tp->id, KNIFE_DAMAGE, false, a, KNIFE_WEAPON);
                         knifeImpactFx(at, -dir, true, false);

@@ -715,9 +715,9 @@ void Game::enemyThink(Enemy& e, float dt) {
     }
     Vec3 eye = e.pos + Vec3(0, 1.55f * (e.scale > 0.05f ? e.scale : 1.0f), 0);
     Vec3 ppos = player.pos;
-    Vec3 peye = player.pos + Vec3(0, player.eye * 0.92f, 0);
+    Vec3 peye;
     Vec3 pvel = player.vel;
-    float chestH = player.eye * 0.82f;
+    float chestH = 0;
     bool localTarget = true;
     e.targetId = -1;
     if (net.active() && net.isHost()) {
@@ -729,12 +729,15 @@ void Game::enemyThink(Enemy& e, float dt) {
                 best = d2;
                 e.targetId = np.id;
                 ppos = Vec3(np.x, np.y, np.z);
-                peye = ppos + Vec3(0, 1.55f, 0);
                 pvel = Vec3(0, 0, 0);
-                chestH = 1.4f;
                 localTarget = false;
             }
         }
+    }
+    {   // sight and aim points follow the target's stance
+        const int tid = localTarget ? pvpLocalId() : e.targetId;
+        peye = actorPoint(tid, ppos, AP_HEAD);
+        chestH = actorPoint(tid, ppos, AP_CHEST).y - ppos.y;
     }
     Vec3 to = ppos - e.pos;
     to.y = 0;
@@ -1082,13 +1085,12 @@ void Game::enemyShoot(Enemy& e) {
     Vec3 visMuzzle = enemyMuzzleWorld(e, gameTime);                                          // where the gun barrel really is (tracer / flash)
     if (length2(visMuzzle - muzzle) > 4.0f) visMuzzle = muzzle;
     Vec3 ppos = player.pos;
-    float eyeH = player.eye * 0.82f;
     if (e.targetId >= 0) {
         NetPlayer* tp = net.findById(e.targetId);
-        if (tp) { ppos = Vec3(tp->x, tp->y, tp->z); eyeH = 1.4f; }
+        if (tp) ppos = Vec3(tp->x, tp->y, tp->z);
         else e.targetId = -1;
     }
-    Vec3 target = ppos + Vec3(0, eyeH, 0);
+    Vec3 target = actorPoint(e.targetId >= 0 ? e.targetId : pvpLocalId(), ppos, AP_CHEST);
     if (length2(e.aimPos) > 0.01f) target = e.aimPos;      // lagged aim point (see enemyThink)
     Vec3 dir = normalize(target - muzzle);
     float aimDist = length(target - muzzle);
@@ -1130,7 +1132,7 @@ void Game::enemyShoot(Enemy& e) {
     } else if (e.targetId >= 0) {
         float dmg = (5.2f + std::min(wave * 0.45f, 6.0f)) * rndRange(0.82f, 1.18f) * difficultyDamage * td.dmg;
         NetPlayer* tp = net.findById(e.targetId);
-        if (tp && lineOfSight(muzzle, ppos + Vec3(0, 1.0f, 0))) {
+        if (tp && lineOfSight(muzzle, actorPoint(e.targetId, ppos, AP_CENTRE))) {
             net.damageClient(e.targetId, dmg, e.pos.x, e.pos.z);
             end = muzzle + dir * length(ppos - muzzle);
             addImpact(end, normalize(muzzle - end), true);

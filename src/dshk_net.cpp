@@ -23,6 +23,12 @@ void Game::dshkRemoteFire(int owner,DshkState& gun) {
     bool enemyHit=rayEnemy(origin,direction,worldLimit,hit,enemy,mult);float participantT=worldLimit;int participant=0;bool headshot=false;
     if(pvpOn())for(const auto& target:pvpm.pl)if(target.present&&target.alive&&target.id!=owner) {
         const auto* shooter=pvpm.find(owner);if(shooter&&pvpm.sameSide(*shooter,target)&&!pvpm.friendlyFire)continue;
+        PosedActor posed;
+        if(posedActor(target.id,posed)) {
+            float t=0;bool head=false;
+            if(rayActor(posed,origin,direction,participantT,t,head)){participantT=t;participant=target.id;headshot=head;}
+            continue;
+        }
         float entry=0,exit=0;
         if(rayAABB(origin,direction,{target.pos+Vec3(-.38f,0,-.38f),target.pos+Vec3(.38f,1.55f,.38f)},entry,exit)&&entry>.01f&&entry<participantT){participantT=entry;participant=target.id;headshot=false;}
         if(rayAABB(origin,direction,{target.pos+Vec3(-.20f,1.55f,-.20f),target.pos+Vec3(.20f,1.94f,.20f)},entry,exit)&&entry>.01f&&entry<participantT){participantT=entry;participant=target.id;headshot=true;}

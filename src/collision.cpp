@@ -1,5 +1,6 @@
 #include "game.h"
 #include "infection_shape.h"
+#include "models.h"
 #include "classic_dust2.h"
 #include "terrain.h"
 #include "level_christmas.h"
@@ -477,6 +478,8 @@ Vec3 Game::hitNormal(const AABB& b, const Vec3& p) const {
 // ===========================================================================
 // Player / enemy hit tests
 // ===========================================================================
+namespace { bool nearBody(const Vec3& feet, float sc, const Vec3& ro, const Vec3& rd); }   // below
+
 PlayerHit Game::rayPlayer(const Vec3& ro, const Vec3& rd, float maxT) const {
     PlayerHit h;
     if(infectionFlying(pvpLocalId())||infectionStalker(pvpLocalId())){
@@ -486,6 +489,13 @@ PlayerHit Game::rayPlayer(const Vec3& ro, const Vec3& rd, float maxT) const {
         float enter,leave;
         if(rayAABB(ro,rd,body,enter,leave)&&enter>.001f&&enter<maxT){h.hit=true;h.t=enter;h.mult=1;}
         if(rayAABB(ro,rd,head,enter,leave)&&enter>.001f&&enter<maxT&&(!h.hit||enter<h.t)){h.hit=true;h.t=enter;h.mult=2;}
+        return h;
+    }
+    PosedActor posed;
+    if(!nearBody(player.pos,1.f,ro,rd))return h;
+    if(posedActor(pvpLocalId(),posed)) {
+        bool crown=false;
+        if(rayActor(posed,ro,rd,maxT,h.t,crown)){h.hit=true;h.mult=crown?2.f:1.f;}
         return h;
     }
     AABB body{player.pos + Vec3(-0.35f, 0.05f, -0.35f),
@@ -553,6 +563,13 @@ const HitBox HB_BOXES[] = {
     { Vec3(-0.27f, 1.10f, -0.17f), Vec3(0.27f, 1.47f, 0.17f), HB_TORSO_MULT },   // chest
     { Vec3(-0.24f, 0.80f, -0.15f), Vec3(0.24f, 1.10f, 0.15f), HB_TORSO_MULT },   // abdomen
 };
+// arms of a posed operator, in its torso frame
+const HitCapsule HB_ARMS[] = {
+    { Vec3(0.30f, 0.445f, -0.02f),  Vec3(0.34f, 0.215f, -0.17f),  0.09f, HB_LIMB_MULT },
+    { Vec3(0.34f, 0.215f, -0.17f),  Vec3(0.30f, 0.115f, -0.34f),  0.08f, HB_LIMB_MULT },
+    { Vec3(-0.30f, 0.445f, -0.02f), Vec3(-0.33f, 0.225f, -0.20f), 0.09f, HB_LIMB_MULT },
+    { Vec3(-0.33f, 0.225f, -0.20f), Vec3(-0.22f, 0.105f, -0.36f), 0.08f, HB_LIMB_MULT },
+};
 const HitCapsule HB_CAPS[] = {
     { Vec3(0.0f, 1.49f, 0.0f),    Vec3(0.0f, 1.58f, 0.0f),     0.095f, HB_NECK_MULT },   // neck
     { Vec3(0.30f, 1.38f, -0.02f), Vec3(0.34f, 1.15f, -0.17f),  0.09f,  HB_LIMB_MULT },   // R upper arm
@@ -564,6 +581,139 @@ const HitCapsule HB_CAPS[] = {
     { Vec3(0.14f, 0.45f, 0.0f),   Vec3(0.14f, 0.09f, -0.03f),  0.105f, HB_LIMB_MULT },   // R shin
     { Vec3(-0.14f, 0.45f, 0.0f),  Vec3(-0.14f, 0.09f, -0.03f), 0.105f, HB_LIMB_MULT },   // L shin
 };
+}
+
+// ---- posed operators: the same volumes, hung on the joints of the body graph -------------------------
+namespace {
+Vec3 yawLocal(const Vec3& v, float s, float c) { return Vec3(c * v.x - s * v.z, v.y, s * v.x + c * v.z); }
+
+// Ray in the body's model space. Returns the part's multiplier through `mult`.
+bool rayPosed(const BodyHit& h, const Vec3& ro, const Vec3& rd, float maxT, float& best, float& mult) {
+    best = maxT;
+    bool hit = false;
+    const auto take = [&](float t, float m) { if (t > 0.001f && t < best) { best = t; mult = m; hit = true; } };
+    float t0, t1;
+    if (raySphere(ro, rd, h.head, BODY_HEAD_R, t0)) take(t0, HB_HEAD_MULT);
+    const auto box = [&](const BodyFrame& f, const Vec3& mn, const Vec3& mx) {
+        const Vec3 d = ro - f.o;
+        if (rayAABB(Vec3(dot(d, f.x), dot(d, f.y), dot(d, f.z)), Vec3(dot(rd, f.x), dot(rd, f.y), dot(rd, f.z)), AABB{mn, mx}, t0, t1))
+            take(t0, HB_TORSO_MULT);
+    };
+    box(h.torso, {-0.27f, 0.165f, -0.17f}, {0.27f, 0.535f, 0.17f});     // chest
+    box(h.pelvis, {-0.24f, -0.115f, -0.15f}, {0.24f, 0.185f, 0.15f});   // abdomen
+    const auto capsule = [&](const Vec3& a, const Vec3& b, float r, float m) { if (rayCapsule(ro, rd, a, b, r, t0)) take(t0, m); };
+    capsule(h.torso.at({0, 0.52f, 0}), h.head, 0.085f, HB_NECK_MULT);
+    for (const HitCapsule& arm : HB_ARMS) capsule(h.torso.at(arm.a), h.torso.at(arm.b), arm.r, arm.mult);
+    for (int side = 0; side < 2; side++) {
+        capsule(h.hip[side], h.knee[side], 0.12f, HB_LIMB_MULT);
+        capsule(h.knee[side], h.ankle[side], 0.10f, HB_LIMB_MULT);
+    }
+    return hit;
+}
+// Cheap reject before any pose is built: every stance (slide and swim included) fits in this sphere.
+bool nearBody(const Vec3& feet, float sc, const Vec3& ro, const Vec3& rd) {
+    const Vec3 oc = ro - (feet + Vec3(0, 0.9f * sc, 0));
+    const float bq = dot(oc, rd), cq = dot(oc, oc) - 1.5f * 1.5f * sc * sc;
+    return cq <= 0.0f || (bq <= 0.0f && bq * bq - cq >= 0.0f);
+}
+// World ray against a posed body standing at `feet`; sc is the model scale.
+bool rayPosedAt(const BodyHit& h, const Vec3& feet, float yaw, float sc, const Vec3& ro, const Vec3& rd, float maxT, float& t, float& mult) {
+    if (!nearBody(feet, sc, ro, rd)) return false;
+    const float s = std::sin(yaw), c = std::cos(yaw);
+    if (!rayPosed(h, yawLocal(ro - feet, s, c) * (1.0f / sc), yawLocal(rd, s, c), maxT / sc, t, mult)) return false;
+    t *= sc;
+    return true;
+}
+bool posedEnemy(const Enemy& e) {
+    return e.body.init && !e.zombie && e.operatorId >= 0 && e.operatorWeapon >= 0 && !e.gunshipOperator && !e.launch.active;
+}
+}
+
+Vec3 Game::PosedActor::world(const Vec3& p) const {
+    const float s = std::sin(yaw), c = std::cos(yaw);
+    return feet + Vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
+}
+
+bool Game::posedActor(int id, PosedActor& out, bool shown) const {
+    if (id <= 0 || christmasOn() || (infectionOn() && (infectionInfected(id) || infectionFlying(id) || infectionStalker(id)))) return false;
+    if (id == pvpLocalId()) {
+        if (gunshipActive() || player.eye < 0.8f || player.launch.active) return false;     // seated, downed or tumbling
+        BodyInput in;
+        in.pos = player.pos; in.yaw = player.yaw; in.aimPitch = player.pitch; in.verticalSpeed = player.vel.y; in.weapon = curWeapon;
+        in.flags = (aiming ? WP_AIM : 0) | (player.crouched ? WP_CROUCH : 0) | (player.sprinting ? WP_SPRINT : 0) | (player.slideT > 0 ? WP_SLIDE : 0);
+        out.feet = player.pos; out.yaw = player.yaw;
+        // many rays per frame ask for the same local pose: settle it once
+        const LocoState& l = player.loco;
+        const std::array<float, 12> key = {gameTime, in.yaw, in.aimPitch, in.verticalSpeed, (float)in.flags, (float)in.weapon,
+                                           (float)l.state, l.stateT, l.moveDir, l.vel.x, l.vel.z, in.pos.y};
+        if (key != localPoseKey) { localPoseKey = key; localPose = bodyHit(bodySettled(in, &l), in); }
+        out.body = localPose;
+        return true;
+    }
+    for (const auto& e : enemies) if (e.pvpBotId == id) {
+        if (!pvpOn() || !posedEnemy(e)) return false;
+        out.feet = e.pos; out.yaw = e.yaw;
+        out.body = bodyHit(e.body, bodyInput(e));
+        return true;
+    }
+    const NetPlayer* p = net.findById(id);
+    if (!p || gunshipOperator(id)) return false;
+    if (huntOn()) { const auto* hp = hunt.find(id); if (hp && (hp->status == HUNT_DOWNED || hp->prop >= 0)) return false; }
+    out.feet = shown ? Vec3(p->rx, p->ry, p->rz) : Vec3(p->x, p->y, p->z);
+    out.yaw = shown ? p->rYaw : p->yaw;
+    const auto gun = dshkRemotes.find(id);
+    const bool mounted = gun != dshkRemotes.end() && gun->second.deployed && gun->second.on;
+    const auto drawn = remoteAnimations.find(id);
+    if (!mounted && drawn != remoteAnimations.end() && drawn->second.body.init && drawn->second.alive &&
+        drawn->second.poseStamp >= 0 && std::fabs(gameTime - drawn->second.poseStamp) < 0.2f) {
+        out.body = bodyHit(drawn->second.body, bodyInput(drawn->second));      // exactly the body on screen
+        return true;
+    }
+    BodyInput in;
+    in.pos = out.feet; in.yaw = out.yaw; in.aimPitch = clampf(p->motion.pitch, -1.4f, 1.4f); in.weapon = p->weapon;
+    in.flags = mounted ? WP_CROUCH : p->presentation.flags;
+    out.body = bodyHit(bodySettled(in, p->hasLoco && !mounted ? &p->loco : nullptr), in);
+    return true;
+}
+
+bool Game::rayActor(const PosedActor& a, const Vec3& ro, const Vec3& rd, float maxT, float& t, bool& head) const {
+    float mult = 1.0f;
+    if (!rayPosedAt(a.body, a.feet, a.yaw, 1.0f, ro, rd, maxT, t, mult)) return false;
+    head = mult == HB_HEAD_MULT;
+    return true;
+}
+
+bool Game::rayPeer(const NetPlayer& p, const Vec3& base, float yaw, const Vec3& ro, const Vec3& rd, float maxT, float& t, bool& head) const {
+    PosedActor posed;
+    if (!nearBody(base, 1.0f, ro, rd) && !infectionFlying(p.id) && !infectionStalker(p.id)) return false;
+    if (posedActor(p.id, posed, true)) { posed.feet = base; posed.yaw = yaw; return rayActor(posed, ro, rd, maxT, t, head); }
+    // The wider torso ends at the head's lower boundary, or it would intercept face-height rays.
+    AABB body{base + Vec3(-0.38f, 0.0f, -0.38f), base + Vec3(0.38f, 1.55f, 0.38f)};
+    AABB crown{base + Vec3(-0.20f, 1.55f, -0.20f), base + Vec3(0.20f, 1.94f, 0.20f)};
+    if (infectionFlying(p.id)) infectionHarpyBoxes(base, yaw, (p.presentation.flags & WP_HARPY_AIR) != 0, body, crown);
+    if (infectionStalker(p.id)) infectionStalkerBoxes(base, yaw, pvpm.find(p.id)->infection.stalker.normal, body, crown);
+    float best = maxT, t0 = 0, t1 = 0;
+    bool hit = false;
+    if (rayAABB(ro, rd, body, t0, t1) && t0 > 0.001f && t0 < best) { best = t0; hit = true; head = false; }
+    if (rayAABB(ro, rd, crown, t0, t1) && t0 > 0.001f && t0 < best) { best = t0; hit = true; head = true; }
+    if (hit) t = best;
+    return hit;
+}
+
+Vec3 Game::actorPoint(int id, const Vec3& feet, ActorPoint point) const {
+    PosedActor posed;
+    if (posedActor(id, posed)) {
+        posed.feet = feet;
+        return posed.world(point == AP_HEAD ? posed.body.head : point == AP_CHEST ? posed.body.chest() :
+                           point == AP_CENTRE ? posed.body.centre() : posed.body.legs());
+    }
+    static const float STANDING[] = {1.6f, 1.35f, 1.0f, 0.25f};
+    return feet + Vec3(0, STANDING[point], 0);
+}
+
+float Game::actorTop(int id) const {
+    PosedActor posed;
+    return posedActor(id, posed) ? posed.body.head.y + BODY_HEAD_R : 1.8f;
 }
 
 bool Game::rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int& idxOut, float& multOut) const {
@@ -591,6 +741,12 @@ bool Game::rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int
             float bq = dot(oc, rd);
             float cq = dot(oc, oc) - 1.35f * 1.35f * sc * sc;
             if (cq > 0.0f && (bq > 0.0f || bq * bq - cq < 0.0f)) continue;
+        }
+
+        if (posedEnemy(e)) {                                      // PvP / co-op operators follow their drawn pose
+            float t, m;
+            if (rayPosedAt(bodyHit(e.body, bodyInput(e)), e.pos, e.yaw, sc, ro, rd, best, t, m)) { best = t; bestIdx = i; bestMult = m; }
+            continue;
         }
 
         float s = std::sin(e.yaw), c = std::cos(e.yaw);

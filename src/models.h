@@ -46,6 +46,7 @@ int enemyFaceFor(const Enemy& e);                  // face sheet expression (0..
 void enemyEmitParts(const Enemy& e, float time, bool faceFallback,
                     const std::function<void(const Mat4&, int)>& part);
 Mat4 enemyHeadMatrix(const Enemy& e, float time);   // transform for curved face meshes (head-local space)
+struct BodyInput bodyInput(const Enemy& e);               // what the operator body graph is fed (body_graph.h)
 void enemyDrawMesh(int id);
 int enemyMeshSlot(int id);
 bool loadOperatorHead(MeshBuilder& mesh, int operatorId); // CPU import; also usable by headless asset checks
