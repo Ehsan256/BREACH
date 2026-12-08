@@ -22,7 +22,7 @@ if ($SkipOptionalMaps) {
 # playable without a third-party game installation.
 & (Join-Path $root 'install-cs16-ak.ps1') -Optional -NoSync
 $gpp = Join-Path $env:USERPROFILE "tools\w64devkit\bin\g++.exe"
-if (!(Test-Path $gpp)) { $gpp = (Get-Command g++ -CommandType Application -ErrorAction Stop).Source }
+if (!(Test-Path $gpp)) { $gpp = (Get-Command g++ -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source }
 
 $src = Join-Path $root "src"
 $out = if ([IO.Path]::IsPathRooted($Out)) { [IO.Path]::GetFullPath($Out) } else { [IO.Path]::GetFullPath((Join-Path $root $Out)) }
@@ -45,7 +45,7 @@ $ccache = $null
 if (!$NoCcache) {
     $bundled = Join-Path (Split-Path -Parent $gpp) 'ccache.exe'
     if (Test-Path -LiteralPath $bundled) { $ccache = $bundled }
-    elseif ($found = Get-Command ccache -ErrorAction SilentlyContinue) { $ccache = $found.Source }
+    elseif ($found = Get-Command ccache -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1) { $ccache = $found.Source }
 }
 if ($ccache) {
     # Correctness first: no mtime/ctime sloppiness, so a header edited during a build is always re-read.
@@ -72,7 +72,7 @@ if (Test-Path -LiteralPath $inputPath) {
     (Get-Content -LiteralPath $inputPath -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $previousInputs[$_.Name] = $_.Value }
 }
 $buildInputs = Get-BuildInputs
-$compilerPath = (Get-Command $gpp -ErrorAction Stop).Source
+$compilerPath = (Get-Command $gpp -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $compilerHash = (Get-FileHash -LiteralPath $compilerPath -Algorithm SHA256).Hash
 $compilerOptions = $common -join ' '
 $headersChanged = $previousInputs.Count -eq 0
