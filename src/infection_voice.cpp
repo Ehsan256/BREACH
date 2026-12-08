@@ -105,7 +105,7 @@ void Game::infectionVoiceUpdate() {
     // Every frame: the sound in the air follows its zombie and the listener.
     if (gameTime < infectionVoiceUntil) {
         const auto* speaker = pvpm.find(infectionVoiceSpeaker);
-        if (infectionVoiceSpeaker >= 0 && !isZombie(speaker)) {
+        if (infectionVoiceSpeaker >= 0 && (!isZombie(speaker)||(infectionShapeHuman(infectionVoiceSpeaker)&&infectionVoiceLast!=BREATH))) {
             audio.stopClip();   // a dead zombie makes no more noise
             infectionVoiceUntil = gameTime;
         } else {
@@ -141,6 +141,15 @@ void Game::infectionVoiceUpdate() {
             voice = InfectionVoice();
             voice.life = zombie->life;
             voice.spitSeen = spitSeen;
+        }
+        if(infectionShapeHuman(zombie->id)){
+            // This close, positional breath is the disguise's audio tell. It
+            // replaces ordinary monster roars and is never broadcast map-wide.
+            if(voice.shapeSerial!=zombie->infection.shape.serial){voice.shapeSerial=zombie->infection.shape.serial;voice.shapeBreathAt=-1;}
+            if(!infectionInfected(me)&&gameTime>=voice.shapeBreathAt&&length2(zombie->pos+HEAD-ear)<INFECTION_SHAPE_BREATH_RANGE*INFECTION_SHAPE_BREATH_RANGE){
+                if(infectionVoiceSpeak(zombie->id,zombie->pos+HEAD,BREATH,INFECTION_SHAPE_BREATH_RANGE,.95f,ATTACK))voice.shapeBreathAt=gameTime+3.5f;
+            }
+            continue;
         }
         bool sees = false;
         for (const auto& prey : pvpm.pl) {

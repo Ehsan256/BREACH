@@ -629,7 +629,7 @@ void Game::updatePlayerMotion(float dt) {
     const bool harpy=infectionFlying(pvpLocalId());
     // Modern controller (M2-M4). Riot / Knockout, infected bodies and MW4_LEGACY_MOTION keep the previous rules.
     const bool modern=modernMotion();
-    const bool creature=infectionOn()&&infectionInfected(pvpLocalId());
+    const bool creature=infectionOn()&&infectionInfected(pvpLocalId())&&!infectionShapeHuman(pvpLocalId());
     const LocoTuning& tune=locoTuning();
     const LocoProfile& gait=locoProfile(curWeapon);
     LocoControl& motion=player.motion;
@@ -1174,7 +1174,7 @@ void Game::updateWeapons(float dt) {
     if (infectionOn() && (!infectionCanFight() || infectionInfected(pvpLocalId()))) {
         aiming = adsLatch = false;
         adsT = scopeFade = 0;
-        if (infectionCanFight()) {
+        if (infectionCanFight()&&!infectionShapePacified(pvpLocalId())) {
             const bool teleportInput=infectionStalkerAttackInput()||infectionTeleportAttackInput()||infectionSpitHandsBusy();
             if (!teleportInput && (actPressed(ACT_KNIFE) || (mousePressed[0] && !mouseDown[0]))) {
                 infectionLunge=false;
@@ -2103,6 +2103,7 @@ bool Game::gunBashWeapon() const {
 }
 
 void Game::melee() {
+    if(infectionShapePacified(pvpLocalId()))return;
     if (infectionOn() && (!infectionCanFight() || (infectionInfected(pvpLocalId()) && gameTime < infectionAttackAt))) return;
     if(rocketArenaOn()||(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire())))return;
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy()||antiAir.equipBlend>.02f)return;
@@ -2157,6 +2158,7 @@ void Game::melee() {
 }
 
 void Game::meleeStrike() {
+    if(infectionShapePacified(pvpLocalId()))return;
     if (infectionOn() && !infectionCanFight()) return;
     if(rocketArenaOn()||(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire())))return;
     if(huntOn()){if(huntCanAct(pvpLocalId())&&!disguiseBlocksCombat(hunt,pvpLocalId()))huntWeaponIntent(4,curWeapon);return;}

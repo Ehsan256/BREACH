@@ -18,7 +18,8 @@ const InfectionClassDef& infectionClassDef(int kind) {
         {"TELEPORTER",135,1.08f,85,.95f,.36f,.60f,XC_CHOIR},
         {"KNIGHTMARE",160,1.04f,55,1.f,.38f,.64f,XC_HUNTER},
         {"CEILING STALKER",120,1.18f,40,.85f,.28f,.55f,XC_HUNTER},
-        {"MIND CONTROLLER",140,.96f,40,1.f,.38f,.64f,XC_CHOIR}
+        {"MIND CONTROLLER",140,.96f,40,1.f,.38f,.64f,XC_CHOIR},
+        {"SHAPE SHIFTER",125,1.08f,45,.9f,.32f,.58f,XC_CHOIR}
     };
     return forms[clampInt(kind,0,INFECTION_CLASS_COUNT-1)];
 }
@@ -236,6 +237,8 @@ bool PvpMatch::infectionScreamerLocked() const {
 
 float PvpMatch::infectionSpeed(int id) const {
     const auto* p = find(id);
+    if(p&&p->alive&&p->team==INFECTION_INFECTED&&p->infection.kind==INFECTION_SHAPE_SHIFTER&&
+        p->infection.shape.human&&p->infection.shape.life==p->life&&p->infection.shape.serial>0)return INFECTION_SHAPE_SPEED;
     const auto& config = infectionConfig();
     float speed = 1;
     if (p && p->team == INFECTION_INFECTED)
@@ -299,6 +302,7 @@ PvpKillResult PvpMatch::infectionKill(int killer, PvpPlayer& victim, int weapon)
     result.credited = attacker != nullptr;
     result.suicide = !attacker;
     victim.alive = false;
+    victim.infection.shape={};
     victim.health = 0;
     victim.protectUntil = 0;
     ++victim.deaths;
@@ -453,7 +457,7 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
 void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
     const auto& state = snapshot.infection;
     const auto deciseconds = [](float time) { return (int)std::lround(time * 10); };
-    out << " IF 20 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
+    out << " IF 21 " << state.phase << ' ' << state.first << ' ' << state.last << ' ' << state.playersAtStart
         << ' ' << state.conversion << ' ' << state.convertedId << ' ' << state.event << ' ' << state.eventSerial
         << ' ' << state.supplySite << ' ' << deciseconds(state.elapsed) << ' ' << deciseconds(state.eventUntil)
         << ' ' << deciseconds(state.revealUntil) << ' ' << (int)state.reveal.x << ' ' << (int)state.reveal.z
@@ -485,7 +489,7 @@ void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot) {
             if(grapple.clingAt>0)out << ' ' << std::lround(grapple.clingPos.x*100) << ' ' << std::lround(grapple.clingPos.y*100) << ' ' << std::lround(grapple.clingPos.z*100);
         }
         out << ' ' << deciseconds(stats.ambushUntil);
-        infectionStalkerEncode(out,stats.stalker);infectionMindEncode(out,stats.mind);out << ' ' << int(stats.camping);
+        infectionStalkerEncode(out,stats.stalker);infectionMindEncode(out,stats.mind);infectionShapeEncode(out,stats.shape);out << ' ' << int(stats.camping);
         if (stats.bottleAt > 0)
             out << ' ' << std::lround(stats.bottlePos.x*10) << ' ' << std::lround(stats.bottlePos.y*10)
                 << ' ' << std::lround(stats.bottlePos.z*10);
@@ -518,7 +522,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
              >> state.conversion >> state.convertedId >> state.event >> state.eventSerial >> state.supplySite
              >> elapsed >> eventUntil >> revealUntil >> x >> z >> firstConversion >> lastSurvivorAt
              >> nextReveal >> state.breakerSite >> breakerUntil >> breakerReady
-             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset >> clockMs) || tag != "IF" || version != 20) return false;
+             >> state.respawnLimit >> state.ticketsUsed >> state.outcome >> state.preset >> clockMs) || tag != "IF" || version != 21) return false;
     // A 200ms input buffer and 220ms release need the same precise clock as
     // their timestamps; the general PvP envelope is rounded to deciseconds.
     if(clockMs<0||clockMs>10000000||std::fabs(clockMs*.001f-snapshot.t)>.051f)return false;
@@ -635,7 +639,9 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
             (ambush&&(!grapple.serial||grapple.life!=player.life||stats.kind!=INFECTION_KNIGHTMARE)))return false;
         stats.ambushUntil=ambush*.1f;
         int camping;
-        if(!infectionStalkerDecode(in,stats.stalker,player.life,snapshot.t)||!infectionMindDecode(in,stats.mind,player.life,snapshot.t)||!(in>>camping)||camping<0||camping>1||
+        if(!infectionStalkerDecode(in,stats.stalker,player.life,snapshot.t)||!infectionMindDecode(in,stats.mind,player.life,snapshot.t)||
+           !infectionShapeDecode(in,stats.shape,player.life,snapshot.t)||!(in>>camping)||camping<0||camping>1||
+           (stats.shape.human&&(!player.alive||player.team!=INFECTION_INFECTED||stats.kind!=INFECTION_SHAPE_SHIFTER))||
            (stats.stalker.phase!=IS_GROUND&&(!player.alive||player.team!=INFECTION_INFECTED||stats.kind!=INFECTION_STALKER)))return false;
         stats.camping=camping!=0;
         if (bottle > 0) {

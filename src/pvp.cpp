@@ -680,7 +680,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
         p->infection.screamUsed = 0; // Historical cue remains for reliable audio/reveal across respawns.
         p->health = infectionHealth(id);
         p->infection.nextStrike = 0;
-        p->infection.stalker={};p->infection.camping=false;
+        p->infection.stalker={};p->infection.shape={};p->infection.camping=false;
         p->infection.reinforcement = false;
         p->infection.entrance = 0;
     }

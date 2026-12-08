@@ -1278,6 +1278,7 @@ void Game::drawHUD(const Mat4& vp) {
                 if(infectionOn())t=infectionInfected(pvpLocalId())?
                     "WASD MOVE   LMB CLAW / HOLD TO LUNGE   ESC SETTINGS / INFECTED FORM   TAB SCORES   F1 HIDE":
                     "WASD MOVE   RMB AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   F FLASHLIGHT   Y EQUIPMENT   G USE   E INTERACT   TAB SCORES   F1 HIDE";
+                if(infectionShapeHuman(pvpLocalId()))t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_GRENADE])+" REVEAL MONSTER   DECOY CANNOT ATTACK   TAB SCORES   F1 HIDE";
                 float sc = hudFit(0.42f * ui, fontSmall.measure(t, 0.42f * ui), HP.w - 16 * ui);
                 hud.rect(HP.cx() - fontSmall.measure(t, sc) * 0.5f - 8 * ui, HP.y, fontSmall.measure(t, sc) + 16 * ui, HP.h, Vec4(0.02f, 0.03f, 0.03f, 0.55f));
                 hud.centered(fontSmall, HP.cx(), HP.y + 2 * ui, sc, Vec4(0.86f, 0.90f, 0.88f, intro ? clampf((22.0f - gameTime) / 3.0f, 0.0f, 1.0f) : 1.0f), t);

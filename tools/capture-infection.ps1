@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Build,
     [int[]]$Maps=@(3,25,26,31),
-    [ValidateSet('mind','mind-side','mind-back','mind-cast','mind-red','mind-gameplay','mind-ready','city-overview','city-street','city-room','city-room-off','city-window','city-lift','stalker-gameplay','stalker-wall','stalker','stalker-side','stalker-back','stalker-ceiling','stalker-pounce','stalker-entry','survivor','infected','attack','nightvision','flares','picker','scream','poison','poison-ready','poison-windup','poison-recharge','poison-hit','poison-fade','flight','teleport','teleport-ready','teleport-blink','teleport-blocked','recharge','knightmare','grapple','grapple-human','grapple-window','frame-ready','frame-armed','frame-queued','frame-ambush','frame-vault','knightmare-far','knightmare-back','knightmare-side','harpy','teleporter-face','teleporter-side','teleporter-back','knightmare-50','knightmare-55','knightmare-50-back','harpy-face','harpy-side','harpy-back','knightmare-face','proportions')][string]$View='infected',
+    [ValidateSet('shifter','shifter-side','shifter-back','shifter-human','shifter-fp','shifter-gameplay','shifter-ghost','shifter-soap','shifter-farah','shifter-gun','mind','mind-side','mind-back','mind-cast','mind-red','mind-gameplay','mind-ready','city-overview','city-street','city-room','city-room-off','city-window','city-lift','stalker-gameplay','stalker-wall','stalker','stalker-side','stalker-back','stalker-ceiling','stalker-pounce','stalker-entry','survivor','infected','attack','nightvision','flares','picker','scream','poison','poison-ready','poison-windup','poison-recharge','poison-hit','poison-fade','flight','teleport','teleport-ready','teleport-blink','teleport-blocked','recharge','knightmare','grapple','grapple-human','grapple-window','frame-ready','frame-armed','frame-queued','frame-ambush','frame-vault','knightmare-far','knightmare-back','knightmare-side','harpy','teleporter-face','teleporter-side','teleporter-back','knightmare-50','knightmare-55','knightmare-50-back','harpy-face','harpy-side','harpy-back','knightmare-face','proportions')][string]$View='infected',
     [ValidateRange(0,3)][int]$Quality=1,
     [ValidateRange(1,900)][int]$Frames=90,
     [ValidateSet('','idle','walk','run','attack','death','vault')][string]$Pose='',
@@ -24,9 +24,13 @@ try {
         $arguments="--demo --static --noai --map $map --mode 2 --quality $Quality --scale 1 --noscale --frames $Frames --shot $name.bmp --mute"
         $environment="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_INFECTION_FORMS=$View"
         if($Pose){$environment+=";MW4_INFECTED_POSE=$Pose;MW4_INFECTED_PHASE="+$Phase.ToString([Globalization.CultureInfo]::InvariantCulture)}
+        $runtimeLog=Join-Path $root 'mw4.log'
+        $logStart=if(Test-Path -LiteralPath $runtimeLog){([IO.File]::ReadAllText($runtimeLog)).Length}else{0}
         $code=[BreachGraphicsCapture]::Run($desktopName,(Join-Path $root 'Breach.exe'),$arguments,$root,$environment,180000)
         $log=Join-Path $directory "$name.log"
-        Copy-Item -LiteralPath (Join-Path $root 'mw4.log') -Destination $log -Force
+        $logText=[IO.File]::ReadAllText($runtimeLog)
+        if($logText.Length -lt $logStart){$logStart=0}
+        [IO.File]::WriteAllText($log,$logText.Substring($logStart))
         $image=Join-Path $root "$name.bmp"
         $png=Join-Path $directory "$name.png"
         if($code -ne 0 -or !(Test-Path -LiteralPath $image)){throw "Capture $name failed: exit $code. See $log"}

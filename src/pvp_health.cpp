@@ -64,7 +64,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if (infectionOn()) {
         if (!target->connected) return false;
         if (attacker >= 0) {
-            if(infectionMindControlled(attacker))return false;
+            if(infectionMindControlled(attacker)||infectionShapePacified(attacker))return false;
             if (infectionField.bracer==attacker && infectionField.braceUntil>pvpm.t) return false;
             auto* shooter = pvpm.find(attacker);
             if (!shooter || !shooter->connected || !shooter->alive || pvpm.sameSide(*shooter, *target) || !infectionTeleportPoseAllowed(attacker)) return false;

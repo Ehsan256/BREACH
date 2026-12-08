@@ -93,6 +93,7 @@ int Game::loadoutKeyWeapon(int key) const {
 // ---------------------------------------------------------------------------------------------------- apply
 // `selected` is null when no class is chosen (tests and capture runs): the arsenal stays open.
 void Game::loadoutIssue(const armory::Loadout* selected, bool graceSwap) {
+    infectionShapeRestoreWeapon();
     using loadout::Kit;
     const auto policy = loadoutPolicyNow();
     const Kit kit = policy.kit;

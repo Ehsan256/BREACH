@@ -209,11 +209,13 @@ bool Game::infectionCanFight() const {
 }
 
 bool Game::infectionWeaponAllowed(int weapon) const {
+    if(infectionShapeHuman(pvpLocalId()))return weapon==pvpm.find(pvpLocalId())->infection.shape.weapon.weapon;
     if (infectionInfected(pvpLocalId())) return weapon == W_M4;
     return weapon == infectionPrimary || weapon == infectionSecondary;
 }
 
 void Game::infectionSpawnLoadout() {
+    infectionShapeRestoreWeapon();infectionShapeControl={};
     const bool infected = infectionInfected(pvpLocalId());
     infectionPrimary = survivorGun(curWeapon) && curWeapon != W_DEAGLE && !isArsenalHandgun(curWeapon) ? curWeapon : W_M4;
     infectionSecondary = survivorGun(lastWeapon) && (lastWeapon == W_DEAGLE || isArsenalHandgun(lastWeapon)) ? lastWeapon : W_DEAGLE;
@@ -392,6 +394,7 @@ void Game::infectionPresentation() {
 void Game::infectionHud() {
     nightCityHud();
     infectionMindHud();
+    infectionShapeHud();
     infectionScreamHud();
     infectionTeleportHud();
     infectionSpitHud();
@@ -445,6 +448,7 @@ void Game::infectionHud() {
             action = infectionListening()?" / LISTENING":infectionAttackCharge>0?" / HOLD TO LUNGE":
                 meleeTimer > 0 && !meleeStruck ? (infectionLunge?" / LUNGE":" / WIND-UP") :
                 gameTime < infectionAttackAt ? " / RECOVERING" : " / LMB CLAW";
+            if(infectionShapeHuman(local->id))action=" / DISGUISED / ATTACKS DISABLED";
             const float ready = 1-clampf((infectionAttackAt-gameTime)/
                 (infectionLunge?infectionLungeCooldown():infectionLocalClass().cooldown),0,1);
             m.objective.progress=ready;
@@ -454,6 +458,7 @@ void Game::infectionHud() {
             const int cooldown = (int)std::ceil(nextHowl-pvpm.t);
             std::string ability;
             if(device.kind==INFECTION_MIND_CONTROLLER)ability=pvpm.t<device.mind.ready?"MIND CONTROL RECHARGING / "+std::to_string(int(std::ceil(device.mind.ready-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / AIM AND LOCK HUMAN / "+std::to_string(int(INFECTION_MIND_SECONDS))+"s";
+            else if(device.kind==INFECTION_SHAPE_SHIFTER)ability=keyName(g_set.key[ACT_GRENADE])+(infectionShapeHuman(pvpLocalId())?" / REVEAL MONSTER / DECOY CANNOT ATTACK":" / COPY LIVING HUMAN / UNLIMITED");
             else if(device.kind==INFECTION_SCREAMER)ability=device.screamUsed>=INFECTION_SCREAM_CHARGES?"SCREAMS SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / SCREAM / "+std::to_string(INFECTION_SCREAM_CHARGES-device.screamUsed)+" LEFT / REVEAL 3s";
             else if(device.kind==INFECTION_KNIGHTMARE)ability=device.grapple.clinging?"WALL CLING / RELEASE "+keyName(g_set.key[ACT_GRENADE])+" TO GRAPPLE":infectionGrappleActive(local->id)?(device.grapple.frame?"FRAME BREACH / AUTOMATIC / 4X SPEED":"SWING / HOLD "+keyName(g_set.key[ACT_GRENADE])+" AT WALL TO CLING"):pvpm.t<device.grapple.ready?"GRAPPLE RECHARGING / "+std::to_string(int(std::ceil(device.grapple.ready-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / GRAPPLE / DOUBLE TAP: FRAME BREACH 80m";
             else if(device.kind==INFECTION_TELEPORTER)ability=device.teleportUsed>=INFECTION_TELEPORT_CHARGES?"TELEPORTS SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / TELEPORT 8.125m / "+std::to_string(INFECTION_TELEPORT_CHARGES-device.teleportUsed)+" LEFT";

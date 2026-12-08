@@ -98,7 +98,7 @@ int runInfectionMindTests(Game&) {
     check("ability can be used at forty seconds",h.infectionMindAction(hid,epoch,life,0,0,first.request+4));
     h.infectionBroadcastState();drain(300);
     auto snapshot=h.pvpm.snapshot();snapshot.map=h.mapIndex;PvpSnapshot decoded;
-    check("full IF20 state including ninth form round trips",pvpDecodeState(pvpEncodeState(snapshot).c_str(),decoded));
+    check("full IF21 state including ninth form round trips",pvpDecodeState(pvpEncodeState(snapshot).c_str(),decoded));
     auto wire=h.pvpm.find(hid)->infection.mind;std::ostringstream out;infectionMindEncode(out,wire);std::istringstream input(out.str());InfectionMind decodedMind;
     check("millisecond wire keeps exact effect deadlines",infectionMindDecode(input,decodedMind,life,h.pvpm.t)&&std::fabs(decodedMind.until-wire.until)<.002f&&decodedMind.target==cid);
     bool clockEdges=true;

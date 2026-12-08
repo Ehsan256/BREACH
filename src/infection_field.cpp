@@ -38,7 +38,7 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
     if ((action=='K'||action=='U'||action=='Z')&&c!=p->infection.grapple.serial) return false;
     if (action=='K'||action=='U'||action=='Z') return infectionGrappleAction(id,epoch,life,a,b,action=='U',action=='Z');
     if (action=='F' || action=='N') return infectionUseGear(id,life,action,a);
-    if (action=='D') return false; // Human equipment is exclusively flares and emergency vision.
+    if (action=='D') return infectionShapeAction(id,epoch,life,a);
     if (action!='B' && action!='D' && action!='F' && action!='H')
         return infectionWorldAction(id,life,action,a,b,c);
     if (!p->alive || pvpm.infection.phase != INFECTION_ACTIVE) return false;
@@ -56,7 +56,7 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
             (ally.id == id || (length2(ally.pos-feet) < 25 && lineOfSight(feet+Vec3(0,1,0),ally.pos+Vec3(0,1,0))))) ++ally.infection.ammoGrants;
         pvpm.infectionAward(*p,30);
     } else if (action == 'H') {
-        if(p->infection.kind==INFECTION_SPITTER || p->infection.kind==INFECTION_SCREAMER || p->infection.kind==INFECTION_TELEPORTER || p->infection.kind==INFECTION_KNIGHTMARE || p->infection.kind==INFECTION_STALKER || p->infection.kind==INFECTION_MIND_CONTROLLER)return false;
+        if(p->infection.kind==INFECTION_SPITTER || p->infection.kind==INFECTION_SCREAMER || p->infection.kind==INFECTION_TELEPORTER || p->infection.kind==INFECTION_KNIGHTMARE || p->infection.kind==INFECTION_STALKER || p->infection.kind==INFECTION_MIND_CONTROLLER || p->infection.kind==INFECTION_SHAPE_SHIFTER)return false;
         auto& field = p->infection;
         if (field.device == INFECTION_DEVICE_FLARE && pvpm.t < field.deviceUntil) return false;
         if (field.device == INFECTION_DEVICE_HOWL && pvpm.t < field.deviceUntil + config.howlCooldown-config.howlDuration) return false;
@@ -80,6 +80,7 @@ void Game::infectionFieldInput() {
     const bool infected = local->team == INFECTION_INFECTED;
     char action = 0;
     if (infected) {
+        if(actPressed(ACT_GRENADE)&&local->infection.kind==INFECTION_SHAPE_SHIFTER){infectionShapeInput();return;}
         if(actPressed(ACT_GRENADE)&&local->infection.kind==INFECTION_MIND_CONTROLLER){infectionMindInput();return;}
         if(actPressed(ACT_GRENADE)&&local->infection.kind==INFECTION_STALKER){infectionStalkerInput();return;}
         // Knightmare owns a single short input buffer, including claw recovery.

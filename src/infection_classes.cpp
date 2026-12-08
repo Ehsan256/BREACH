@@ -31,6 +31,7 @@ bool Game::infectionChooseClass(int id,int epoch,int life,int kind){
         p->infection.redeploy=true;infectionGrappleEnd(*p,false);infectionStalkerEnd(*p);p->infection.ambushUntil=0;
         p->infection.reinforcement=true;p->infection.entrance=0;
         p->alive=false;p->health=p->armor=0;p->protectUntil=0;
+        p->infection.shape={};
         p->impactSeq=p->impactLife=0;p->impactDamage=0;
         p->respawnAt=pvpm.t+infectionConfig().infectedRespawn;p->respawnRequested=true;
         infectionBroadcastState();pvpSyncVitals(id);
@@ -65,6 +66,7 @@ void Game::infectionClassUpdate(float dt){
             else net.sendModeInput("MI IC "+std::to_string(pvpm.epoch)+" "+std::to_string(local->life)+" "+std::to_string(infectionPreference));
         }
     }
+    infectionShapeUpdate();
     infectionMindUpdate();
     infectionTeleportUpdate();
     infectionGrappleUpdate();
