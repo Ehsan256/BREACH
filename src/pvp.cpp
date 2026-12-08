@@ -1283,7 +1283,9 @@ void Game::pvpUpdate(float dt) {
             if (authority && !pvpm.find(p.id)) pvpm.addPlayer(p.id, p.team, p.name);
             PvpPlayer* q = pvpm.find(p.id);
             if (!q) continue;
-            q->name=p.name;
+            // A pose/roster packet can arrive before its name. Do not replace
+            // a known match identity with the transport's default placeholder.
+            if(p.name!="PLAYER"||q->name.empty())q->name=p.name;
             // A retained Christmas peer still owns a vulnerable body during
             // transport recovery. Only BYE or expired grace removes its slot.
             if(authority&&christmasOn())q->connected=true;

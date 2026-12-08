@@ -1288,6 +1288,8 @@ private:
     void infectionMindHud();
     InfectionMindControl infectionMindControl;
     bool infectionShapeHuman(int id) const;
+    bool infectionShapeDeceives(int observer, int id) const;
+    std::string infectionShapeName(int id) const;
     bool infectionShapePacified(int id) const;
     bool infectionShapeAction(int id,int epoch,int life,int request);
     void infectionShapeInput();
@@ -2146,6 +2148,7 @@ private:
     bool squadInput(int sender,const std::string&);
     bool squadEnabled() const;
     bool squadFriendly(int id) const;
+    int squadPingKind(const squad::Ping& ping) const;
     void squadDraw(const Mat4& vp);
     void squadMinimap(const struct PvpMapTransform& view);
     void drawCompass();

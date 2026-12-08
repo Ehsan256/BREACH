@@ -28,8 +28,8 @@ int runSquadSupportTests(Game&) {
     check(state.pings.size()==1&&state.pings[0].kind==squad::HELP,"new requests replace one owner's marker instead of flooding HUD");
     int epoch,map,mode;squad::Ping wire;
     check(squad::decodePing(squad::encodePing(81,2,MODE_ZOMBIE,ping),epoch,map,mode,wire)&&epoch==81&&map==2&&mode==MODE_ZOMBIE&&wire.owner==2,"host snapshot round-trip includes deployment map mode and authenticated owner");
-    squad::Ping hello;squad::receive(state,82,hello);
-    check(state.epoch==82&&state.pings.empty()&&!squad::receive(state,81,ping),"new host epoch clears markers and rejects stale snapshots");
+    state.generation=19;squad::Ping hello;squad::receive(state,82,hello);
+    check(state.epoch==82&&state.generation==19&&state.pings.empty()&&!squad::receive(state,81,ping),"new host epoch clears markers but retains transport generation and rejects stale snapshots");
     ping.sequence=1;squad::receive(state,82,ping);for(int i=0;i<61;i++)squad::expire(state,.25f);
     check(state.pings.empty(),"help markers expire when their owner stops requesting assistance");
     check(squad::threatSound(ZK_SPITTER)!=squad::threatSound(ZK_TANK)&&squad::threatSound(ZK_TANK)!=squad::threatSound(ZK_VOLATILE)&&squad::threatSound(ZK_SHAMBLER)==-1,"special threats use distinct recognizable sound families while common zombies stay quiet");

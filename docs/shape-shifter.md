@@ -19,6 +19,10 @@ portrait, shortcut **0**). Monster form has 125 base HP and 45-damage claws.
 - The disguised player remains infected for damage, scoring and victory rules.
   Humans can shoot her normally. Her copied nameplate appears friendly to humans;
   infected allies retain her actual identity. The scoreboard retains real teams.
+- While disguised, her HUD says **YOU ARE MIMICKING <survivor name>**. A missing
+  transport name falls back to that survivor's known roster identity. It never
+  substitutes a different survivor's name. Humans pinging her get an ordinary
+  location marker, rather than a red enemy pin; revealing restores enemy marking.
 - Death, redeployment and a new round clear the disguise and restore the owner's
   weapon configuration. A copied survivor dying or leaving does not break an
   existing disguise. No living survivor means no new disguise can be acquired.
@@ -64,6 +68,7 @@ channel. No new third-party download is required.
 ./tools/run-headless-tests.ps1 -Build build_melee_review -Label shifter -Suites infection-shifter-test
 ./tools/capture-infection.ps1 -Build build_melee_review -Maps 3 -View shifter
 ./tools/capture-infection.ps1 -Build build_melee_review -Maps 3 -View shifter-fp
+./tools/capture-infection.ps1 -Build build_melee_review -Maps 3 -View shifter-ping
 ./tools/capture-infection.ps1 -Build build_melee_review -Maps 3 -View shifter-gameplay -Frames 240
 ```
 
@@ -72,7 +77,7 @@ movement, damage, audio mixer, snapshot and character importer paths. Render
 fixtures run the game renderer on a private desktop. These checks do not replace
 a playtest on separate LAN PCs.
 
-## Verified on 8 December 2026
+## Initial model integration verified on 8 December 2026
 
 The review build completed successfully. **675 checks passed, zero failed**:
 
@@ -105,3 +110,43 @@ Engine SHA-256: `cbaf02c5e357a73dbe0c66cde9ffc91c84e62b39dc7709299f969788cca9194
 Character SHA-256: `7296303f831e56204626c6fdcc07dd858cee1b9ee923794c3eaa2bd743b399df`.
 Detailed logs and capture manifests are in the ignored `build_melee_review`
 folder. Separate physical LAN computers were not available for testing.
+
+## Held jumping and disguise identity fixes
+
+Holding **Space** now requests another jump on each landing. Releasing stops
+the chain. Tap buffering, jump height, grounded/rooted checks and air-speed
+limits remain in place, including for humans and disguised Shape Shifters.
+
+Human squad pings now classify the visible disguise rather than its real team.
+Previously placed enemy pins also use an ordinary location marker when a
+disguised body is at that location; world markers, compass and minimap agree.
+Joining a session resets old ping epochs, and accepting the host epoch preserves
+the connection generation so clients retain subsequent markers.
+
+Names use the captured survivor identity, with the known roster name as a
+fallback when the transport record still contains `PLAYER`. Late roster data can
+repair that placeholder without changing which human was copied. The nameplate
+and the owner's **YOU ARE MIMICKING** message use the same identity.
+
+Native rendered captures on the Night Depot map confirmed a blue
+`CAPTAIN_MASON / SURVIVOR` nameplate with a cyan location pin, and the owner HUD
+reading `YOU ARE MIMICKING CAPTAIN_MASON` above the inert copied weapon.
+
+Final build validation on 8 December 2026, with diagnostic tracing disabled:
+
+| Suite | Passed | Failed |
+| --- | ---: | ---: |
+| Shape Shifter, three localhost UDP peers | 70 | 0 |
+| Movement, including held jumps at 30/60/144 FPS | 66 | 0 |
+| Squad markers and UDP delivery | 28 | 0 |
+
+Broader checks during this change also passed: core Infected (176), Rocket Riot
+movement (24), melee regression (34), and PvP networking (172). Earlier failing
+marker tests were resolved before the final run. Multiplayer verification used
+real localhost UDP, including loss/duplication; separate physical LAN PCs were
+not available.
+
+Final engine SHA-256:
+`90b716d6fb3975d496a525db4b8da42ee83f06f8dd2aca32f57c3a31462ec91a`.
+The final test manifest is `build_melee_review/headless-bunny-identity-release.json`;
+the rendered screenshots and their manifests are in `infection-captures` there.

@@ -7,6 +7,7 @@
 
 namespace {
 bool live(const PvpPlayer* p){return p&&p->present&&p->connected&&p->alive&&p->health>0;}
+bool named(const std::string& name){return !name.empty()&&name!="PLAYER";}
 }
 
 bool Game::infectionShapeHuman(int id) const {
@@ -20,6 +21,24 @@ bool Game::infectionShapePacified(int id) const {
     const auto& s=p->infection.shape;
     return infectionShapeHuman(id)||(s.serial>0&&s.life==p->life&&pvpm.t<s.at+INFECTION_SHAPE_TRANSITION)||
         (id==pvpLocalId()&&infectionShapeControl.waiting&&gameTime-infectionShapeControl.sentAt<1.2f);
+}
+bool Game::infectionShapeDeceives(int observer,int id) const {
+    const auto* viewer=infectionOn()?pvpm.find(observer):nullptr;
+    return viewer&&viewer->team==INFECTION_SURVIVOR&&infectionShapeHuman(id);
+}
+std::string Game::infectionShapeName(int id) const {
+    const auto* p=pvpm.find(id);if(!p)return {};
+    const auto& s=p->infection.shape;
+    if(named(s.name))return s.name;
+    // An identity snapshot may precede the target's named roster packet. Use
+    // only that copied human, never a different survivor or the monster's name.
+    const auto* target=pvpm.find(s.target);
+    if(live(target)&&target->life==s.targetLife&&target->team==INFECTION_SURVIVOR){
+        const auto* peer=net.findById(s.target);
+        if(peer&&named(peer->name))return peer->name.substr(0,23);
+        if(named(target->name))return target->name.substr(0,23);
+    }
+    return s.name;
 }
 bool Game::infectionShapeAction(int id,int epoch,int life,int request) {
     if(!net.isHost()||!infectionOn()||pvpm.over||pvpm.infection.phase!=INFECTION_ACTIVE||epoch!=pvpm.epoch||request<1||request>1000000)return false;
@@ -44,7 +63,7 @@ bool Game::infectionShapeAction(int id,int epoch,int life,int request) {
             armory::fromLegacy(weapon,optic,suppress,grip,human.presentation.camo);
         armory::normalize(s.weapon);
         s.target=target->id;s.targetLife=target->life;s.skin=clampInt(human.skin,0,SKIN_COUNT-1);
-        s.name=human.name.substr(0,23);s.loadout=human.loadout;
+        s.name=(named(human.name)?human.name:!target->name.empty()?target->name:human.name).substr(0,23);s.loadout=human.loadout;
         armory::Loadout kit;if(!netLoadoutDecode(s.loadout,kit))s.loadout.clear();
     }
     s.human=!s.human;s.life=life;s.at=pvpm.t;++s.serial;
@@ -78,6 +97,10 @@ void Game::infectionShapeUpdate() {
         if(s.serial&&(!live(&p)||p.team!=INFECTION_INFECTED||p.infection.kind!=INFECTION_SHAPE_SHIFTER||s.life!=p.life)){
             s={};pvpSyncT=0;
         }
+        else if(s.serial&&!named(s.name)){
+            const auto name=infectionShapeName(p.id);
+            if(named(name)){s.name=name;pvpSyncT=0;}
+        }
     }
     const auto* p=pvpm.find(pvpLocalId());
     if(!p||f.epoch!=pvpm.epoch||f.life!=p->life){infectionShapeRestoreWeapon();f={};f.epoch=pvpm.epoch;f.life=p?p->life:0;}
@@ -109,11 +132,12 @@ void Game::infectionShapeHud() {
     if(f.waiting)label="RESHAPING...";
     else if(s.serial&&pvpm.t<s.at+INFECTION_SHAPE_TRANSITION)label="REFORMING...";
     else if(gameTime<f.feedbackUntil&&s.result==ISH_NO_HUMAN)label="NO LIVING HUMAN TO COPY";
-    else label=infectionShapeHuman(p->id)?"DISGUISED AS "+s.name+" / "+keyName(g_set.key[ACT_GRENADE])+" REVEAL AND HUNT":
+    else label=infectionShapeHuman(p->id)?"YOU ARE MIMICKING "+infectionShapeName(p->id):
         keyName(g_set.key[ACT_GRENADE])+" / COPY NEAREST LIVING HUMAN / UNLIMITED";
     const float u=hud720(float(width),float(height));
-    hud.centered(fontSmall,width*.5f,height*.73f,.35f*u,{.95f,.34f,.37f,1},label);
-    if(infectionShapeHuman(p->id))hud.centered(fontSmall,width*.5f,height*.73f+24*u,.29f*u,{.8f,.7f,.7f,1},"DECOY WEAPON / ATTACKS DISABLED / +20% HUMAN MOVEMENT");
+    hud.centered(fontSmall,width*.5f,height*.73f,hudFit(.35f*u,fontSmall.measure(label,.35f*u),width*.8f),{.95f,.34f,.37f,1},label);
+    if(infectionShapeHuman(p->id))hud.centered(fontSmall,width*.5f,height*.73f+24*u,.29f*u,{.8f,.7f,.7f,1},
+        keyName(g_set.key[ACT_GRENADE])+" REVEAL AND HUNT / DECOY CANNOT ATTACK / +20% SPEED");
 }
 
 void infectionShapeEncode(std::ostream& out,const InfectionShape& s) {

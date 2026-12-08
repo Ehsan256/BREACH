@@ -39,7 +39,7 @@ bool accept(State& s,int sender,const Request& q,int life,const Vec3& origin,boo
 bool receive(State& s,int epoch,const Ping& p) {
     if(epoch<=0||epoch<s.epoch||p.owner<0||p.owner>=CAP||!valid(p.kind)||!finite(p.pos))return false;
     if(p.owner==0) {
-        if(epoch>s.epoch){const float clock=s.clock;s=State();s.clock=clock;s.epoch=epoch;}
+        if(epoch>s.epoch){const float clock=s.clock;const int generation=s.generation;s=State();s.clock=clock;s.generation=generation;s.epoch=epoch;}
         return true;
     }
     if(epoch!=s.epoch||p.sequence<=s.seen[p.owner])return false;
@@ -70,6 +70,18 @@ bool Game::squadFriendly(int id) const {
     const auto* p=pvpm.find(id);const auto* me=pvpm.find(pvpLocalId());
     return pvpOn()?p&&me&&p->present&&p->team==me->team:peer->team==net.myTeam();
 }
+int Game::squadPingKind(const squad::Ping& ping) const {
+    if(ping.kind!=squad::ENEMY||!infectionOn())return ping.kind;
+    // Pins mark a fixed world location, not a tracked player. If a body at
+    // that marker changes disguise after publication, do not leave a red pin
+    // above its human nameplate. Retain the location as an ordinary blue ping.
+    const PvpPlayer* nearest=nullptr;float best=.75f*.75f;
+    for(const auto& p:pvpm.pl)if(p.present&&p.connected&&p.alive){
+        const float d=length2(p.pos+Vec3(0,1.8f,0)-ping.pos);
+        if(d<best){best=d;nearest=&p;}
+    }
+    return nearest&&infectionShapeDeceives(ping.owner,nearest->id)?squad::OBJECTIVE:ping.kind;
+}
 void Game::squadReset() {
     static int epoch=1;
     squadState=squad::State();
@@ -96,11 +108,11 @@ bool Game::squadInput(int sender,const std::string& text) {
         ping.kind=squad::OBJECTIVE;
         // The host derives the label from visible world objects; client labels cannot fabricate contacts.
         for(const auto& e:enemies)if(e.alive&&!e.coopBotId&&length2(e.pos+Vec3(0,1,0)-q.pos)<16&&lineOfSight(eye,e.pos+Vec3(0,1,0))) {
-            if(e.pvpBotId&&pvpOn()){const auto* enemy=pvpm.find(e.pvpBotId);const auto* me=pvpm.find(sender);if(!enemy||!me||enemy->team==me->team)continue;}
+            if(e.pvpBotId&&pvpOn()){const auto* enemy=pvpm.find(e.pvpBotId);const auto* me=pvpm.find(sender);if(!enemy||!me||enemy->team==me->team||infectionShapeDeceives(sender,enemy->id))continue;}
             ping.kind=squad::ENEMY;ping.pos=e.pos+Vec3(0,1.8f,0);break;
         }
         if(pvpOn())for(const auto& enemy:pvpm.pl)if(enemy.present&&enemy.alive) {
-            const auto* me=pvpm.find(sender);if(me&&enemy.team!=me->team&&length2(enemy.pos+Vec3(0,1,0)-q.pos)<16&&lineOfSight(eye,enemy.pos+Vec3(0,1,0))){ping.kind=squad::ENEMY;ping.pos=enemy.pos+Vec3(0,1.8f,0);break;}
+            const auto* me=pvpm.find(sender);if(me&&enemy.team!=me->team&&!infectionShapeDeceives(sender,enemy.id)&&length2(enemy.pos+Vec3(0,1,0)-q.pos)<16&&lineOfSight(eye,enemy.pos+Vec3(0,1,0))){ping.kind=squad::ENEMY;ping.pos=enemy.pos+Vec3(0,1.8f,0);break;}
         }
         if(ping.kind!=squad::ENEMY)for(const auto& pickup:pickups)if(pickup.life>0&&!pickup.granted&&length2(pickup.pos-q.pos)<16&&lineOfSight(eye,pickup.pos+Vec3(0,.4f,0))) {
             ping.kind=squad::SUPPLY;ping.pos=pickup.pos+Vec3(0,.6f,0);break;
@@ -125,6 +137,7 @@ void Game::squadNetPump() {
     } else for(auto it=net.evPvp.begin();it!=net.evPvp.end();) {
         if(it->rfind("SQP ",0)!=0){++it;continue;}
         int epoch,map,mode;squad::Ping ping;
+        if(std::getenv("MW4_SQUAD_TRACE"))logLine("[squad-trace] peer=%d local=%d/%d packet=%s",net.myId(),int(mapIndex),int(gameMode),it->c_str());
         if(squad::decodePing(*it,epoch,map,mode,ping)&&map==mapIndex&&mode==gameMode&&(ping.owner==0||squadFriendly(ping.owner))) {
             if(squad::receive(squadState,epoch,ping)&&ping.owner&&audio.ready())audio.play(SND_UI_HOVER,.22f,0,ping.kind==squad::ENEMY?.8f:1.3f);
         }
@@ -133,6 +146,9 @@ void Game::squadNetPump() {
 }
 
 void Game::squadUpdate(float dt) {
+    // Joining/rehosting replaces transport ownership. A client's old offline
+    // epoch must not reject the new host's markers as stale.
+    if(squadState.generation!=net.generation)squadReset();
     squad::expire(squadState,dt);
     if(!squadEnabled()){squadState.held=false;return;}
     if(squadState.epoch==0&&(!net.active()||net.isHost()))squadReset();
@@ -231,8 +247,9 @@ void Game::squadDraw(const Mat4& vp) {
     if(row)hud.text(fontSmall,box.x,box.y,.43f*u,{.78f,.85f,.83f,1},"SQUAD");
     if(!modeCard){const std::string help=keyName(g_set.key[ACT_PING])+" PING / HOLD: AMMO";hud.text(fontSmall,box.x,box.y+21*u+row*rowHeight+3*u,hudFit(.38f*u,fontSmall.measure(help,.38f*u),panelWidth),{.72f,.82f,.8f,1},help);}
     for(const auto& ping:squadState.pings)if(squadFriendly(ping.owner)) {
-        hudw::Waypoint w;w.pos=ping.pos;w.label=squad::name(ping.kind);w.color=pingColor(ping.kind);
-        w.icon=ping.kind==squad::ENEMY?ICON_PING_ENEMY:ping.kind==squad::HELP?ICON_HEALTH:ping.kind==squad::AMMO?ICON_AMMO:ping.kind==squad::SUPPLY?ICON_PING_ITEM:ICON_PING_MOVE;
+        const int kind=squadPingKind(ping);
+        hudw::Waypoint w;w.pos=ping.pos;w.label=squad::name(kind);w.color=pingColor(kind);
+        w.icon=kind==squad::ENEMY?ICON_PING_ENEMY:kind==squad::HELP?ICON_HEALTH:kind==squad::AMMO?ICON_AMMO:kind==squad::SUPPLY?ICON_PING_ITEM:ICON_PING_MOVE;
         hudWaypoint(vp,w);
     }
 }
@@ -241,6 +258,7 @@ void Game::squadMinimap(const PvpMapTransform& view) {
     const float u=hudUi((float)width,(float)height);
     for(const auto& ping:squadState.pings)if(squadFriendly(ping.owner)) {
         const Vec2 p=view.project(ping.pos,true,6*u);
-        pingIcon(hud,p.x,p.y,4*u,ping.kind,pingColor(ping.kind));
+        const int kind=squadPingKind(ping);
+        pingIcon(hud,p.x,p.y,4*u,kind,pingColor(kind));
     }
 }

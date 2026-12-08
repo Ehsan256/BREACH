@@ -140,10 +140,24 @@ int runMoveTests(Game&) {
         const float h = apex();
         snprintf(buf, sizeof(buf), "apex %.3f m", h);
         check("jump reaches about 1.0-1.1 m", h > 1.0f && h < 1.1f, buf);
-        place(W_M4); hold(ACT_JUMP);
-        int takeoffs = 0; bool grounded = true;
-        for (int i = 0; i < 180; i++) { step(); if (grounded && !g.player.onGround) takeoffs++; grounded = g.player.onGround; }
-        check("holding jump does not re-jump", takeoffs == 1 && g.player.onGround);
+        for(int fps:{30,60,144}){
+            dt=1.f/fps;place(W_M4);hold(ACT_JUMP);
+            int takeoffs=0,airJumps=0;bool grounded=true;
+            for(int i=0;i<fps*3;++i){
+                const float vy=g.player.vel.y;step();
+                if(grounded&&!g.player.onGround)++takeoffs;
+                if(!grounded&&vy<0&&g.player.vel.y>0)++airJumps;
+                grounded=g.player.onGround;
+            }
+            snprintf(buf,sizeof(buf),"%d fps, %d takeoffs, %d air jumps",fps,takeoffs,airJumps);
+            check("held Space repeats only on landing",takeoffs>=4&&takeoffs<=6&&airJumps==0,buf);
+            hold(ACT_JUMP,false);run(1.2f);
+            check("releasing Space stops chained hops",g.player.onGround&&std::fabs(g.player.vel.y)<.01f,buf);
+        }
+        dt=1.f/60;place(W_M4);tap(ACT_JUMP);run(1.5f);
+        check("a single tap still lands without re-jumping",g.player.onGround);
+        place(W_M4);g.player.rootT=1;hold(ACT_JUMP);run(.3f);
+        check("held jump respects movement immobilization",g.player.onGround&&std::fabs(g.player.pos.y)<.01f);
         g.clearGameplayInput();
         place(W_M4); hold(ACT_FORWARD); run(.6f); tap(ACT_JUMP);
         const float takeoff = speed(); float top = takeoff;
