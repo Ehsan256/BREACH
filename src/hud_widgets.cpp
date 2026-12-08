@@ -160,7 +160,7 @@ void Game::hudNameplates(const Mat4& vp) {
         if (huntOn() && (huntPlayerDisguised(hunt, p.id) || !p.huntVisible || (!net.isHost() && netSnapshotAge(p.huntSeen) > .6f) || !huntCanObserve(pvpLocalId(), p.id))) continue;
         const PvpPlayer* match = pvpOn() ? pvpm.find(p.id) : nullptr;
         bool mate = !pvpHud || pvpHudFriendly(ffaHud, hudTeam, match ? match->team : p.team);     // outside PvP everyone is a partner
-        const bool falseSurvivor=infectionShapeHuman(p.id)&&!infectionInfected(pvpLocalId());
+        const bool falseSurvivor=infectionShapeDeceives(pvpLocalId(),p.id);
         if(falseSurvivor)mate=true;
         if (juggernautOn() && match && local) mate = pvpm.sameSide(*local, *match);
         const bool alive = p.alive && (!match || match->alive);
@@ -169,7 +169,7 @@ void Game::hudNameplates(const Mat4& vp) {
         if (infectionOn() && (!infectionVisible || !mate)) continue;
         const bool shown = infectionVisible || pvpWorldMarkerVisible(pvpHud, mate, alive, !pvpOn() || (match && match->present));
         if (!shown && (mate || !alive || huntOn() || !aimed(feet))) continue;
-        std::string label = falseSurvivor?match->infection.shape.name:p.name;
+        std::string label = falseSurvivor?infectionShapeName(p.id):p.name;
         if (infectionVisible) label += falseSurvivor?" / SURVIVOR":match->id == pvpm.infection.first ? " / PATIENT ZERO" : match->team == INFECTION_INFECTED ? " / INFECTED" : " / SURVIVOR";
         if (mate && net.coop()) label += "  " + std::to_string((int)length(feet - player.pos)) + " M";
         plate(feet, label, mate, (pvpHud && match ? match->health : p.health) / (infectionOn() ? pvpMaxHealth(p.id) : 100.f));

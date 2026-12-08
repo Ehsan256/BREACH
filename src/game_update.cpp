@@ -637,7 +637,9 @@ void Game::updatePlayerMotion(float dt) {
     const bool jumpEdge=actPressed(ACT_JUMP)||(jumpHeld&&!motion.jumpWas);
     motion.jumpWas=jumpHeld;
     motion.jumpBuffer=jumpEdge?tune.jumpBuffer+dt:std::max(0.f,motion.jumpBuffer-dt);
-    const bool jump=modern?motion.jumpBuffer>0:jumpHeld;      // modern: one press, one jump
+    // Holding jump requests the next grounded takeoff; a short tap still uses
+    // the modern landing buffer. The grounded gate below prevents air jumps.
+    const bool jump=jumpHeld||(modern&&motion.jumpBuffer>0);
     const bool sprintDown=actDown(ACT_SPRINT);
     const bool sprintEdge=actPressed(ACT_SPRINT)||(sprintDown&&!motion.sprintWas);
     motion.sprintWas=sprintDown;

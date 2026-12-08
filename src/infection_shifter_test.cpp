@@ -27,19 +27,30 @@ int runInfectionShifterTests(Game&) {
     prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;settingsDefaultKeys();
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),observer=std::make_unique<Game>();
     Game& h=*host;Game& c=*client;Game& o=*observer;
+    h.playerName="SHIFTER_HOST";c.playerName="HUMAN_CLIENT";o.playerName="OBSERVER";
     auto cleanup=[&](){for(auto* g:{&h,&c,&o}){g->pvpStop();g->net.leave();g->audio.shutdown();}g_set=settings;prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;};
     const auto* map=mapDefByKey("foundry");if(!map){cleanup();return 1;}
     for(auto* g:{&h,&c,&o}){g->mapIndex=map->id;g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();g->state=ST_PLAY;g->hostilesEnabled=false;g->clearGameplayInput();}
     check("UDP host binds",h.net.host(0,false,map->id,"SHIFTER_HOST"));
-    auto drain=[&](int ms){DWORD end=GetTickCount()+ms;do{for(auto* g:{&h,&c,&o}){g->frameTime=0;g->update(0);}Sleep(2);}while(int(end-GetTickCount())>0);};
-    c.net.beginJoin(h.net.hostPort(),"127.0.0.1","HUMAN_CLIENT");drain(400);o.net.beginJoin(h.net.hostPort(),"127.0.0.1","OBSERVER");drain(400);
+    auto drain=[&](int ms){DWORD end=GetTickCount()+ms;int pumps=0;do{for(auto* g:{&h,&c,&o}){g->frameTime=0;g->update(0);}++pumps;Sleep(2);}while(pumps<5||int(end-GetTickCount())>0);};
+    auto join=[&](Game& g,const char* name){g.net.beginJoin(h.net.hostPort(),"127.0.0.1",name);DWORD end=GetTickCount()+5000;do{drain(50);}while(g.net.status()!=NET_READY&&int(end-GetTickCount())>0);drain(100);};
+    join(c,"HUMAN_CLIENT");join(o,"OBSERVER");
     const bool joined=c.net.status()==NET_READY&&o.net.status()==NET_READY&&h.net.peerCount()==3;
     check("three peers handshake with protocol 91",joined&&NET_PROTO==91);if(!joined){cleanup();return failed;}
     const int hid=h.net.myId(),cid=c.net.myId(),oid=o.net.myId();
     auto advance=[&](float seconds){for(int i=0;i<int(std::ceil(seconds/.02f));++i){for(auto* g:{&h,&c,&o}){g->frameTime=.02f;g->update(.02f);}Sleep(2);}drain(100);};
-    auto emptyLane=[&](){for(auto* g:{&h,&c,&o}){g->colliders.clear();g->ballisticWorld.clear();g->ramps.clear();g->trav.clear();g->enemies.clear();g->colliders.push_back({{-600,-2,-600},{600,0,600}});g->buildCollisionGrid();}};
+    auto emptyLane=[&](){for(auto* g:{&h,&c,&o}){g->colliders.clear();g->ballisticWorld.clear();g->ramps.clear();g->trav.clear();g->enemies.clear();g->pickups.clear();g->colliders.push_back({{-600,-2,-600},{600,0,600}});g->buildCollisionGrid();}};
     auto place=[&](Game& g,Vec3 at,float yaw=0){g.clearGameplayInput();g.player.pos=at;g.player.vel={};g.player.yaw=yaw;g.player.pitch=0;g.player.onGround=true;g.player.crouched=false;g.player.rootT=g.player.mantleT=g.player.slideT=0;g.netPushLocal();};
     auto pressG=[&](Game& g){g.pressed[g_set.key[ACT_GRENADE]]=true;g.infectionFieldInput();g.pressed[g_set.key[ACT_GRENADE]]=false;};
+    auto pingRequest=[&](Game& sender,int target){
+        const auto* p=h.pvpm.find(target);const auto* owner=h.pvpm.find(sender.pvpLocalId());
+        const Vec3 at=p->pos+Vec3(0,1.8f,0);
+        std::ostringstream out;out<<"MI PING "<<h.squadState.epoch<<' '<<owner->life<<' '<<++sender.squadState.request<<' '<<squad::ENEMY<<' '<<at.x<<' '<<at.y<<' '<<at.z;
+        if(sender.net.isHost())h.squadInput(owner->id,out.str());else sender.net.sendModeInput(out.str());
+    };
+    auto marked=[&](const Game& viewer,int owner,int kind){
+        return std::any_of(viewer.squadState.pings.begin(),viewer.squadState.pings.end(),[&](const squad::Ping& p){return p.owner==owner&&p.kind==kind;});
+    };
     h.infectionPreference=INFECTION_SHAPE_SHIFTER;
     h.pvpStart(PVP_INFECTION);drain(300);h.pvpm.infectionStarters={cid,oid};advance(10.5f);emptyLane();
     place(h,{});place(c,{0,0,-1.5f});place(o,{12,0,-12});drain(200);
@@ -52,12 +63,28 @@ int runInfectionShifterTests(Game&) {
     check("invalid serial rejected",!h.infectionShapeAction(hid,epoch,life,0)&&!h.infectionShapeAction(hid,epoch,life,1000001));
     h.player.vel={1,0,-4};h.player.pitch=.2f;const auto velocity=h.player.vel;const auto position=h.player.pos;
     const auto original=h.weapons[W_M4].configuration;const bool configured=h.weapons[W_M4].armoryConfigured;
+    // A real roster name must survive an incomplete transport identity, and
+    // the host must capture it before the next owner pose repairs that cache.
+    h.net.findById(cid)->name="PLAYER";h.pvpUpdate(0);
+    check("placeholder transport name cannot overwrite known match name",h.pvpm.find(cid)->name=="HUMAN_CLIENT");
     pressG(h);h.infectionShapeUpdate();
+    check("disguise captures known survivor name despite placeholder pose",h.pvpm.find(hid)->infection.shape.name=="HUMAN_CLIENT");
+    h.net.findById(cid)->name="HUMAN_CLIENT";
     check("G preserves position velocity and vertical aim",length(h.player.pos-position)<.001f&&length(h.player.vel-velocity)<.001f&&std::fabs(h.player.pitch-.2f)<.001f);
     h.player.vel={};h.player.pitch=0;drain(300);
     auto first=h.pvpm.find(hid)->infection.shape;
     check("host copies nearest living human",h.infectionShapeHuman(hid)&&first.target==cid&&first.targetLife==c.pvpAppliedLife&&first.name=="HUMAN_CLIENT");
     check("both remote peers agree on disguise",c.infectionShapeHuman(hid)&&o.infectionShapeHuman(hid)&&c.pvpm.find(hid)->infection.shape.skin==first.skin&&o.pvpm.find(hid)->infection.shape.target==cid);
+    check("owner and observers resolve the same copied identity",h.infectionShapeName(hid)=="HUMAN_CLIENT"&&c.infectionShapeName(hid)=="HUMAN_CLIENT"&&o.infectionShapeName(hid)=="HUMAN_CLIENT");
+    check("disguise fools human presentation without changing allegiance",h.infectionShapeDeceives(cid,hid)&&c.infectionShapeDeceives(oid,hid)&&!h.infectionShapeDeceives(hid,hid));
+    h.pvpm.find(hid)->infection.shape.name="PLAYER";h.infectionShapeUpdate();
+    check("late named roster repairs an active placeholder identity",h.pvpm.find(hid)->infection.shape.name=="HUMAN_CLIENT");
+    check("joined clients replace offline ping epochs with host epoch",h.squadState.epoch>0&&c.squadState.epoch==h.squadState.epoch&&o.squadState.epoch==h.squadState.epoch);
+    pingRequest(c,hid);drain(350);
+    for(auto* g:{&h,&c,&o}){logLine("[infection-shifter] ping peer=%d epoch=%d markers=%d map=%d mode=%d heartbeat=%.1f",g->pvpLocalId(),g->squadState.epoch,int(g->squadState.pings.size()),int(g->mapIndex),int(g->gameMode),g->squadState.heartbeat);for(const auto& p:g->squadState.pings)logLine("[infection-shifter] ping owner=%d kind=%d",p.owner,p.kind);}
+    check("human ping of disguised host is a location marker on both clients",marked(h,cid,squad::OBJECTIVE)&&marked(c,cid,squad::OBJECTIVE)&&marked(o,cid,squad::OBJECTIVE));
+    squad::Ping oldPin;oldPin.owner=cid;oldPin.kind=squad::ENEMY;oldPin.pos=h.pvpm.find(hid)->pos+Vec3(0,1.8f,0);
+    check("previous red pin cannot reveal a transformed body",h.squadPingKind(oldPin)==squad::OBJECTIVE&&c.squadPingKind(oldPin)==squad::OBJECTIVE);
     check("disguise has exactly 20 percent human movement",std::fabs(h.pvpm.infectionSpeed(hid)-1.2f)<.0001f&&std::fabs(c.pvpm.infectionSpeed(hid)-1.2f)<.0001f);
     {
         const auto hostBody=h.player,humanBody=c.player;
@@ -66,6 +93,14 @@ int runInfectionShifterTests(Game&) {
         const float humanSpeed=length(Vec3(c.player.vel.x,0,c.player.vel.z)),copySpeed=length(Vec3(h.player.vel.x,0,h.player.vel.z));
         logLine("[infection-shifter] walking human=%.3f disguised=%.3f",humanSpeed,copySpeed);
         check("real human movement controller reaches 1.2x speed",h.modernMotion()==c.modernMotion()&&humanSpeed>1&&std::fabs(copySpeed/humanSpeed-1.2f)<.025f);
+        place(h,{});place(c,{});h.keys[g_set.key[ACT_JUMP]]=c.keys[g_set.key[ACT_JUMP]]=true;
+        int hostHops=0,humanHops=0;bool hostGround=true,humanGround=true;
+        for(int i=0;i<150;++i){
+            h.updatePlayerMotion(.02f);c.updatePlayerMotion(.02f);
+            if(hostGround&&!h.player.onGround)++hostHops;if(humanGround&&!c.player.onGround)++humanHops;
+            hostGround=h.player.onGround;humanGround=c.player.onGround;
+        }
+        check("human and disguised shifter can both hold Space to bunny hop",hostHops>=4&&humanHops>=4);
         h.clearGameplayInput();c.clearGameplayInput();h.player=hostBody;c.player=humanBody;h.netPushLocal();c.netPushLocal();
     }
     h.pvpm.infection.event=INFECTION_HUNT_SURGE;check("horde bonuses do not accelerate disguise",std::fabs(h.pvpm.infectionSpeed(hid)-1.2f)<.0001f);h.pvpm.infection.event=0;
@@ -77,10 +112,16 @@ int runInfectionShifterTests(Game&) {
     check("duplicate request and rapid spam cannot double toggle",!h.infectionShapeAction(hid,epoch,life,first.request)&&!h.infectionShapeAction(hid,epoch,life,first.request+1)&&h.infectionShapeHuman(hid));
     advance(65);
     check("human disguise has no duration or recharge limit",h.infectionShapeHuman(hid)&&c.infectionShapeHuman(hid)&&h.pvpm.find(hid)->infection.shape.serial==first.serial);
+    const bool sessionReady=h.net.peerCount()==3&&c.net.status()==NET_READY&&o.net.status()==NET_READY&&!h.pvpm.over;
+    check("three peers remain connected through sustained disguise",sessionReady);
+    if(!sessionReady){cleanup();logLine("[infection-shifter] summary %d passed %d failed",passed,failed);return failed;}
     // Exercise every operator and retain the host's canonical weapon build,
     // rather than trusting the disguise owner's requested skin or loadout.
     for(int skin=0;skin<SKIN_COUNT;++skin){
+        const DWORD began=GetTickCount();
+        logLine("[infection-shifter] operator=%d before reveal clientAge=%.2f observerAge=%.2f",skin,netSnapshotAge(h.net.findById(cid)->lastHeard),netSnapshotAge(h.net.findById(oid)->lastHeard));
         pressG(h);advance(.4f);
+        logLine("[infection-shifter] operator=%d reveal elapsed=%lu ms over=%d",skin,GetTickCount()-began,h.pvpm.over);
         auto* human=h.net.findById(cid);human->skin=skin;human->weapon=skin%2?W_MP7:W_M4;
         human->armoryConfig=armory::fromLegacy(human->weapon,1,true,true,0);human->armoryConfigured=true;
         armory::Loadout kit;kit.build[0]=human->armoryConfig;kit.build[1]=armory::fromLegacy(W_DEAGLE,-1,false,false);human->loadout=netLoadoutEncode(kit);
@@ -105,6 +146,11 @@ int runInfectionShifterTests(Game&) {
     const float before=h.pvpm.find(hid)->health;check("humans can damage disguised body normally",h.pvpDamage(cid,hid,20,false,c.player.pos,W_M4)&&h.pvpm.find(hid)->health<before);drain(180);
     pressG(h);advance(.4f);
     check("G reveals on all peers and restores old weapon configuration",!h.infectionShapeHuman(hid)&&!c.infectionShapeHuman(hid)&&!o.infectionShapeHuman(hid)&&h.weapons[W_M4].armoryConfigured==configured&&netArmoryEncode(h.weapons[W_M4].configuration)==netArmoryEncode(original));
+    advance(.6f);pingRequest(c,hid);drain(250);
+    check("revealed monster can again receive a red enemy pin",marked(h,cid,squad::ENEMY)&&marked(c,cid,squad::ENEMY)&&marked(o,cid,squad::ENEMY)&&h.squadPingKind(oldPin)==squad::ENEMY);
+    advance(.5f);pressG(h);drain(200);
+    check("existing enemy pin becomes a blue location while body is disguised",marked(c,cid,squad::ENEMY)&&std::all_of(c.squadState.pings.begin(),c.squadState.pings.end(),[&](const squad::Ping& p){return p.owner!=cid||c.squadPingKind(p)==squad::OBJECTIVE;}));
+    advance(.4f);pressG(h);advance(.4f);
     h.pvpm.find(cid)->connected=h.pvpm.find(oid)->connected=false;
     check("no living human gives feedback without acquiring disguise",!h.infectionShapeAction(hid,epoch,life,h.pvpm.find(hid)->infection.shape.request+1)&&h.pvpm.find(hid)->infection.shape.result==ISH_NO_HUMAN&&!h.infectionShapeHuman(hid));
     h.pvpm.find(cid)->connected=h.pvpm.find(oid)->connected=true;h.infectionBroadcastState();
@@ -122,6 +168,9 @@ int runInfectionShifterTests(Game&) {
     for(auto* g:{&h,&c,&o})g->net.setTestImpairment(.15f,.25f,391+g->net.myId());
     pressG(c);drain(1800);
     check("remote G disguises with loss and duplication",h.infectionShapeHuman(cid)&&c.infectionShapeHuman(cid)&&o.infectionShapeHuman(cid)&&h.pvpm.find(cid)->infection.shape.target==hid);
+    check("remote disguise copies host name on owner and both observers",h.infectionShapeName(cid)=="SHIFTER_HOST"&&c.infectionShapeName(cid)=="SHIFTER_HOST"&&o.infectionShapeName(cid)=="SHIFTER_HOST");
+    pingRequest(h,cid);drain(600);
+    check("host ping of disguised client remains a location under packet loss",marked(h,hid,squad::OBJECTIVE)&&marked(o,hid,squad::OBJECTIVE));
     auto remote=h.pvpm.find(cid)->infection.shape;
     c.net.sendModeInput("MI IF "+std::to_string(h.pvpm.epoch)+" "+std::to_string(c.pvpAppliedLife)+" D "+std::to_string(remote.request)+" 0 0");drain(300);
     check("retransmission does not undo disguise",h.pvpm.find(cid)->infection.shape.serial==remote.serial&&h.infectionShapeHuman(cid));

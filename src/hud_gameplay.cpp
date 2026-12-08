@@ -459,10 +459,11 @@ void Game::drawCompass() {
     if (squadEnabled())
         for (const auto& ping : squadState.pings) {
             if (!squadFriendly(ping.owner)) continue;
-            const UiIcon icon = ping.kind == squad::ENEMY ? ICON_PING_ENEMY : ping.kind == squad::SUPPLY || ping.kind == squad::AMMO ? ICON_PING_ITEM
-                              : ping.kind == squad::HELP ? ICON_PING_DANGER : ICON_PING_MOVE;
+            const int kind = squadPingKind(ping);
+            const UiIcon icon = kind == squad::ENEMY ? ICON_PING_ENEMY : kind == squad::SUPPLY || kind == squad::AMMO ? ICON_PING_ITEM
+                              : kind == squad::HELP ? ICON_PING_DANGER : ICON_PING_MOVE;
             uiIcon(hud, icon, cx + clampf(bearing(ping.pos), -70, 70) * perDegree, y + h - 6 * ui, 13 * ui,
-                   ping.kind == squad::ENEMY ? pal.enemy : pal.objective, ui);
+                   kind == squad::ENEMY ? pal.enemy : pal.objective, ui);
         }
     auto objective = [&](const Vec3& at, char letter, const Vec4& c) {
         const float px = cx + clampf(bearing(at), -70, 70) * perDegree;

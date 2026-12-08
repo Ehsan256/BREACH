@@ -52,7 +52,7 @@ void infectionNativeProbe(Game& g,float){
     if(view.substr(0,7)=="shifter"){
         auto& local=*g.pvpm.find(g.pvpLocalId());auto& actor=*g.pvpm.find(2);auto& peer=*g.net.findById(2);
         const bool firstPerson=view=="shifter-fp"||view=="shifter-gameplay";
-        const bool human=view=="shifter-human"||view=="shifter-ghost"||view=="shifter-soap"||view=="shifter-farah"||view=="shifter-gun";
+        const bool human=view=="shifter-human"||view=="shifter-ping"||view=="shifter-ghost"||view=="shifter-soap"||view=="shifter-farah"||view=="shifter-gun";
         local.team=firstPerson?INFECTION_INFECTED:INFECTION_SURVIVOR;local.protectUntil=0;
         actor.team=firstPerson?INFECTION_SURVIVOR:INFECTION_INFECTED;actor.protectUntil=0;
         if(view!="shifter-gameplay"){local.health=g.player.health=125;actor.health=125;}
@@ -67,10 +67,21 @@ void infectionNativeProbe(Game& g,float){
         g.freecam=!firstPerson;g.freecamPos=origin+Vec3(0,1.45f,view=="shifter-gun"?-2.5f:.35f);g.freecamYaw=0;g.freecamPitch=view=="shifter-gun"?-.32f:-.10f;
         if(human||view=="shifter-fp"){
             auto& p=firstPerson?local:actor;auto& s=p.infection.shape;
-            s.serial=s.request=1;s.life=p.life;s.human=true;s.at=std::max(0.f,g.pvpm.t-1);
-            s.target=firstPerson?2:local.id;s.targetLife=firstPerson?actor.life:local.life;s.skin=skin;s.name="SURVIVOR";s.result=ISH_CHANGED;
-            s.weapon=armory::fromLegacy(W_M4,1,true,false);armory::Loadout kit;kit.build[0]=s.weapon;kit.build[1]=armory::fromLegacy(W_DEAGLE,-1,false,false);s.loadout=netLoadoutEncode(kit);
+            auto& target=firstPerson?actor:local;auto& targetPeer=*g.net.findById(target.id);
+            target.name=targetPeer.name="CAPTAIN_MASON";targetPeer.skin=skin;targetPeer.weapon=W_M4;
+            targetPeer.armoryConfig=armory::fromLegacy(W_M4,1,true,false);targetPeer.armoryConfigured=true;
+            armory::Loadout kit;kit.build[0]=targetPeer.armoryConfig;kit.build[1]=armory::fromLegacy(W_DEAGLE,-1,false,false);targetPeer.loadout=netLoadoutEncode(kit);
+            if(!s.human)g.infectionShapeAction(p.id,g.pvpm.epoch,p.life,s.request+1);
             if(firstPerson)g.infectionShapeUpdate();
+            if(view=="shifter-ping"&&g.squadState.pings.empty()){
+                const Vec3 at=actor.pos+Vec3(0,1.8f,0);
+                g.squadInput(local.id,"MI PING "+std::to_string(g.squadState.epoch)+" "+std::to_string(local.life)+" "+std::to_string(++g.squadState.request)+" 1 "+std::to_string(at.x)+" "+std::to_string(at.y)+" "+std::to_string(at.z));
+            }
+            if(g.frameNo==g.shotFrame-1){
+                const bool identity=g.infectionShapeName(p.id)=="CAPTAIN_MASON"&&g.infectionShapeHuman(p.id);
+                const bool ping=view!="shifter-ping"||(!g.squadState.pings.empty()&&g.squadPingKind(g.squadState.pings.back())==squad::OBJECTIVE);
+                logLine("[shifter-identity] %s copied=%s ordinary-ping=%d",identity&&ping?"PASS":"FAIL",g.infectionShapeName(p.id).c_str(),ping);
+            }
         }
         if(view=="shifter-gameplay"){
             static int stage=0;static float began=0,health=0;
