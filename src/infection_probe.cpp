@@ -2,6 +2,7 @@
 #include "game.h"
 #include "mapdef.h"
 #include "gfx_perf.h"
+#include "armory_net.h"
 #include <cstdlib>
 #include <cmath>
 #include <string_view>
@@ -48,6 +49,47 @@ void infectionNativeProbe(Game& g,float){
         logLine("[infection-render] map=%s lane=%d form=%s draw-distance=%.0f transport=fixture",mapDef(map).key,found,value,g.infectionDrawDistance());
     }
     if(!g.infectionOn())return;
+    if(view.substr(0,7)=="shifter"){
+        auto& local=*g.pvpm.find(g.pvpLocalId());auto& actor=*g.pvpm.find(2);auto& peer=*g.net.findById(2);
+        const bool firstPerson=view=="shifter-fp"||view=="shifter-gameplay";
+        const bool human=view=="shifter-human"||view=="shifter-ghost"||view=="shifter-soap"||view=="shifter-farah"||view=="shifter-gun";
+        local.team=firstPerson?INFECTION_INFECTED:INFECTION_SURVIVOR;local.protectUntil=0;
+        actor.team=firstPerson?INFECTION_SURVIVOR:INFECTION_INFECTED;actor.protectUntil=0;
+        if(view!="shifter-gameplay"){local.health=g.player.health=125;actor.health=125;}
+        actor.infection.kind=actor.infection.selected=INFECTION_SHAPE_SHIFTER;
+        if(firstPerson)local.infection.kind=local.infection.selected=g.infectionPreference=INFECTION_SHAPE_SHIFTER;
+        g.net.applyPvpTeam(local.id,local.team);g.net.applyPvpTeam(2,actor.team);g.pvpAppliedLife=local.life;
+        actor.pos=origin+Vec3(0,0,-3.6f);peer.x=peer.rx=actor.pos.x;peer.y=peer.ry=actor.pos.y;peer.z=peer.rz=actor.pos.z;
+        peer.yaw=peer.rYaw=view=="shifter-side"?PI*.57f:view=="shifter-back"?0:PI;peer.pitch=0;peer.ownerLife=peer.pvpLife=actor.life;
+        for(auto& p:g.pvpm.pl)if(p.id>2){p.pos=origin+Vec3(float(p.id),0,25);auto* n=g.net.findById(p.id);n->x=n->rx=p.pos.x;n->y=n->ry=p.pos.y;n->z=n->rz=p.pos.z;}
+        const int skin=view=="shifter-ghost"?0:view=="shifter-soap"?2:view=="shifter-farah"?3:1;
+        g.player.pos=origin;g.player.vel={};g.player.yaw=0;g.player.pitch=-.12f;g.flashOn=true;
+        g.freecam=!firstPerson;g.freecamPos=origin+Vec3(0,1.45f,view=="shifter-gun"?-2.5f:.35f);g.freecamYaw=0;g.freecamPitch=view=="shifter-gun"?-.32f:-.10f;
+        if(human||view=="shifter-fp"){
+            auto& p=firstPerson?local:actor;auto& s=p.infection.shape;
+            s.serial=s.request=1;s.life=p.life;s.human=true;s.at=std::max(0.f,g.pvpm.t-1);
+            s.target=firstPerson?2:local.id;s.targetLife=firstPerson?actor.life:local.life;s.skin=skin;s.name="SURVIVOR";s.result=ISH_CHANGED;
+            s.weapon=armory::fromLegacy(W_M4,1,true,false);armory::Loadout kit;kit.build[0]=s.weapon;kit.build[1]=armory::fromLegacy(W_DEAGLE,-1,false,false);s.loadout=netLoadoutEncode(kit);
+            if(firstPerson)g.infectionShapeUpdate();
+        }
+        if(view=="shifter-gameplay"){
+            static int stage=0;static float began=0,health=0;
+            if(!stage){
+                peer.skin=1;peer.weapon=W_M4;peer.name="PRICE";g.infectionShapeInput();g.infectionShapeUpdate();began=g.pvpm.t;stage=1;
+                logLine("[shifter-gameplay] %s real G copied living human",g.infectionShapeHuman(local.id)?"PASS":"FAIL");
+            }
+            if(stage==1&&g.pvpm.t>began+.5f){
+                health=actor.health;g.tryFire();g.melee();
+                logLine("[shifter-gameplay] %s decoy gun and claws blocked",g.meleeTimer==0&&actor.health==health?"PASS":"FAIL");
+                g.infectionShapeInput();g.infectionShapeUpdate();began=g.pvpm.t;stage=2;
+            }
+            if(stage==2&&g.pvpm.t>began+.5f){g.player.pos=actor.pos+Vec3(0,0,1.5f);g.player.pitch=0;g.melee();stage=3;began=g.pvpm.t;}
+            if(stage==3){g.player.pos=actor.pos+Vec3(0,0,1.5f);g.player.pitch=0;if(g.pvpm.t>began+.7f){const bool hit=std::fabs(health-actor.health-45)<.01f;logLine("[shifter-gameplay] %s revealed animated claw health %.0f -> %.0f",hit?"PASS":"FAIL",health,actor.health);stage=hit?4:-1;}}
+            if(g.frameNo==g.shotFrame-1)logLine("[shifter-gameplay] %s stage=%d",stage==4?"PASS":"FAIL",stage);
+        }
+        if(g.frameNo==g.shotFrame-1)logLine("[infection-render] Shape Shifter view=%s disguise=%d",value,human||g.infectionShapeHuman(local.id));
+        return;
+    }
     if(view.substr(0,4)=="mind"){
         auto& local=*g.pvpm.find(g.pvpLocalId());auto& actor=*g.pvpm.find(2);auto& peer=*g.net.findById(2);
         const bool caster=view=="mind-ready";
@@ -62,7 +104,7 @@ void infectionNativeProbe(Game& g,float){
         if(caster){local.infection.kind=local.infection.selected=g.infectionPreference=INFECTION_MIND_CONTROLLER;g.infectionMindControl.preview=2;}
         if(view=="mind-red"||view=="mind-cast"){
             auto& m=actor.infection.mind;m.serial=m.request=1;m.life=actor.life;m.target=local.id;m.targetLife=local.life;
-            m.result=IM_LOCKED;m.at=g.pvpm.t-1;m.until=m.at+5;m.ready=m.at+40;m.anchor=origin;m.yaw=0;m.pitch=-.12f;
+            m.result=IM_LOCKED;m.at=g.pvpm.t-1;m.until=m.at+INFECTION_MIND_SECONDS;m.ready=m.at+INFECTION_MIND_RECHARGE;m.anchor=origin;m.yaw=0;m.pitch=-.12f;
             if(view=="mind-cast"){
                 // Keep the presentation lock valid without applying red vision
                 // to the observing player. This is not a LAN verification.
@@ -83,7 +125,7 @@ void infectionNativeProbe(Game& g,float){
             if(stage==1){
                 g.keys[g_set.key[ACT_FORWARD]]=g.keys[g_set.key[ACT_JUMP]]=true;g.mouseDX=120;g.mouseDY=80;
                 g.updatePlayerMotion(.016f);
-                if(g.pvpm.t<began+5){
+                if(g.pvpm.t<began+INFECTION_MIND_SECONDS){
                     if(length(g.player.pos-anchor)>.02f||std::fabs(g.player.yaw-yaw)>.01f||!g.infectionMindVision()){
                         logLine("[mind-gameplay] FAIL body camera or red vision escaped lock");stage=-1;
                     }

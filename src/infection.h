@@ -1,6 +1,7 @@
 #pragma once
 
 #include "math.h"
+#include "armory.h"
 #include <vector>
 #include <array>
 #include <algorithm>
@@ -8,8 +9,27 @@
 
 constexpr int INFECTION_SURVIVOR = 0;
 constexpr int INFECTION_INFECTED = 1;
-enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_HARPY, INFECTION_TELEPORTER, INFECTION_KNIGHTMARE, INFECTION_STALKER, INFECTION_MIND_CONTROLLER, INFECTION_CLASS_COUNT };
-constexpr float INFECTION_MIND_SECONDS=5.f, INFECTION_MIND_RECHARGE=40.f;
+enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_HARPY, INFECTION_TELEPORTER, INFECTION_KNIGHTMARE, INFECTION_STALKER, INFECTION_MIND_CONTROLLER, INFECTION_SHAPE_SHIFTER, INFECTION_CLASS_COUNT };
+constexpr float INFECTION_MIND_SECONDS=2.f, INFECTION_MIND_RECHARGE=40.f;
+constexpr float INFECTION_SHAPE_TRANSITION=.35f, INFECTION_SHAPE_SPEED=1.2f, INFECTION_SHAPE_BREATH_RANGE=7.f;
+enum InfectionShapeResult { ISH_READY, ISH_CHANGED, ISH_NO_HUMAN, ISH_BUSY };
+struct InfectionShape {
+    int request=0,serial=0,life=0,target=0,targetLife=0,skin=0,result=ISH_READY;
+    bool human=false;
+    float at=0;
+    armory::WeaponConfig weapon;
+    std::string name,loadout;
+};
+struct InfectionShapeControl {
+    int epoch=-1,life=0,request=0,applied=0;
+    float sentAt=-10,feedbackUntil=0;
+    bool waiting=false;
+    int savedWeapon=-1;
+    bool savedConfigured=false;
+    armory::WeaponConfig savedConfig;
+};
+void infectionShapeEncode(std::ostream&,const InfectionShape&);
+bool infectionShapeDecode(std::istream&,InfectionShape&,int life,float now);
 enum InfectionMindResult { IM_READY, IM_LOCKED, IM_NO_TARGET, IM_RECHARGING, IM_PROTECTED, IM_BUSY, IM_UNAVAILABLE };
 struct InfectionMind {
     int request=0,result=IM_READY,serial=0,life=0,target=0,targetLife=0;
@@ -225,6 +245,7 @@ struct InfectionPlayer {
     InfectionGrapple grapple;
     InfectionStalker stalker;
     InfectionMind mind;
+    InfectionShape shape;
     bool camping=false;
     float ambushUntil=0;
     float survived = 0, infectedTime = 0, nextStrike = 0;

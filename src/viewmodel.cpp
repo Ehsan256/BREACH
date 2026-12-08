@@ -1725,7 +1725,7 @@ void Game::updateViewmodel(float dtIn) {
     } else if(wi==W_KESTREL||wi==W_TRIDENT||wi==W_ATLAS||(isArsenalWeapon(wi)&&!isPumpWeapon(wi)&&!isBoltActionWeapon(wi))) {
         const float travel=handlingSlideTravel(wi);
         if(trackOn)vm.slideBack=P.v[B0]*travel;
-        else if(w.mag==0)vm.slideBack=travel;
+        else if(w.mag==0&&!infectionShapeHuman(pvpLocalId()))vm.slideBack=travel;
         else if(w.cooldown>0) {
             const float interval=60.f/std::max(1.f,def.rpm);
             const float shotCooldown=wi==W_TRIDENT&&w.burstLeft==0?std::max(.24f,interval):interval;
@@ -1733,14 +1733,14 @@ void Game::updateViewmodel(float dtIn) {
         }
     } else if (isSignatureWeapon(wi) || wi==W_GARAND || wi==W_THOMPSON || wi==W_MP40) {
         if(trackOn) { vm.slideBack=P.v[B0]*.075f; vm.boltRot=P.v[B1]; }
-        else if(w.mag==0) vm.slideBack=.075f;
+        else if(w.mag==0&&!infectionShapeHuman(pvpLocalId())) vm.slideBack=.075f;
         else if(w.cooldown>0) {
             float since=60.0f/def.rpm-w.cooldown;
             vm.slideBack=.075f*std::sin(PI*clampf(since/.065f,0,1));
         }
     } else if (wi == W_M4) {
         if (trackOn) vm.slideBack = P.v[B0] * .066f;
-        else if (w.mag == 0) vm.slideBack = .066f;
+        else if (w.mag == 0&&!infectionShapeHuman(pvpLocalId())) vm.slideBack = .066f;
         else if (w.cooldown > 0.0f) {
             float sinceShot = 60.0f / def.rpm - w.cooldown;
             vm.slideBack = .066f * std::sin(PI * clampf(sinceShot / .045f, 0.0f, 1.0f));
@@ -1753,7 +1753,7 @@ void Game::updateViewmodel(float dtIn) {
         } else if(handling.trackReturnAge>0)vm.slideBack=P.v[B0]*geo.slideTravel;
     } else if(wi==W_DEAGLE) {
         if(trackOn)vm.slideBack=P.v[B0]*geo.slideTravel;
-        else if(w.mag==0)vm.slideBack=geo.slideTravel;
+        else if(w.mag==0&&!infectionShapeHuman(pvpLocalId()))vm.slideBack=geo.slideTravel;
         else if(w.cooldown>0) {
             // A committed reload can be interrupted before the thumb release.
             // An actual shot owns the action even while the hand eases home.
@@ -1762,7 +1762,7 @@ void Game::updateViewmodel(float dtIn) {
         } else if(handling.trackReturnAge>0)vm.slideBack=P.v[B0]*geo.slideTravel;
     } else if (geo.slideTravel > 0.0f) {
         if (trackOn) vm.slideBack = P.v[B0] * geo.slideTravel;
-        else if (w.mag == 0) vm.slideBack = geo.slideTravel;
+        else if (w.mag == 0&&!infectionShapeHuman(pvpLocalId())) vm.slideBack = geo.slideTravel;
         else vm.slideBack = clampf(vmKick * 0.06f, 0.0f, geo.slideTravel + 0.004f);
     } else if (isPumpWeapon(wi)) {
         if (trackOn) vm.pumpBack = P.v[B0];
@@ -2255,7 +2255,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     if (!vm.extrasBuilt) buildViewmodelExtras();
     if (!vm.poseValid) updateViewmodel(0.0f);
     const int wi = curWeapon;
-    const bool infected = infectionInfected(pvpLocalId());
+    const bool infected = infectionInfected(pvpLocalId())&&!infectionShapeHuman(pvpLocalId());
     const armory::WeaponConfig appearance=armoryAppearance(weapons[wi],wi);
     const WeaponDef& def = WEAPONS[wi];
     const Geo& geo = geoFor(wi);
@@ -2295,6 +2295,11 @@ void Game::drawViewmodel(const Mat4& proj) {
             const float lift=std::sin(age/1.25f*PI);
             DV=DV*Mat4::translation({.004f*std::sin(age*65)*lift,.10f*lift,.035f*lift})*Mat4::rotationX(.12f*lift);
         }
+    }
+    if(const auto* p=infectionOn()?pvpm.find(pvpLocalId()):nullptr)if(p->infection.kind==INFECTION_SHAPE_SHIFTER&&p->infection.shape.serial){
+        const float age=pvpm.t-p->infection.shape.at;
+        const float fold=age>=0&&age<INFECTION_SHAPE_TRANSITION?std::sin(age/INFECTION_SHAPE_TRANSITION*PI):0;
+        DV=DV*Mat4::translation({0,-.16f*fold,.035f*fold})*Mat4::rotationX(.3f*fold);
     }
     const Mat4 model = DV * vm.model;
     const Mat4 handM = DV * vm.handM, sleeveM = DV * vm.sleeveM, magM = DV * vm.magM;
@@ -2410,7 +2415,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     static const bool hideGun = getenv("MW4_VMHIDE") && strstr(getenv("MW4_VMHIDE"), "gun");      // debug: gloves only
     for (int i = 0; i < VMM_COUNT; i++) {
         if (!meshes[i].indexCount || infected || (hideGun && i < 3)) continue;
-        if(i<3){drawArmoryWeaponPart(*this,vmShader,model,appearance,i);continue;}
+        if(i<3){drawArmoryWeaponPart(*this,vmShader,model,appearance,i);if(i==0&&infectionShapeHuman(pvpLocalId()))infectionShapeVeins(vmShader,model,wi);continue;}
         vmShader.set3f("uBaseColor", i < 3 ? gunTint : Vec3(1, 1, 1));       // metal/wood parts only, hands and sleeves keep their colour
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, vmTex[i]->id);

@@ -1,6 +1,7 @@
 #include "game.h"
 
 int Game::viewHandSkin() const {
+    if(infectionShapeHuman(pvpLocalId()))return pvpm.find(pvpLocalId())->infection.shape.skin;
     // Match the visible operator. The armored relay owner and period soldiers
     // use neutral service gloves; ordinary challengers retain their operator.
     if(worldWarOn() || (juggernautOn() && pvpm.juggernautId==pvpLocalId()))return 4;

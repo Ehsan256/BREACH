@@ -217,6 +217,7 @@ void Game::netPushLocal() {
         pose.actionU=(int)(1000*clampf(throwTimer>0?1-throwTimer/.62f:meleeTimer>0?1-meleeTimer/std::max(.001f,meleeDur):vm.inspectT>0?vm.inspectT/2.8f:ws.switchTimer>0?ws.switchTimer/.42f:(shotSpan-ws.cooldown)/shotInterval,0,1));
         if(gunshipActive()){pose.flags=WP_CROUCH;pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         if(antiAirHandsBusy()){const auto aa=antiAir.units.find(gunshipLocalId());pose.flags=(aa!=antiAir.units.end()&&aa->second.aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0);pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
+        if(infectionShapeHuman(pvpLocalId())){pose.flags&=WP_SPRINT|WP_CROUCH|WP_SLIDE;pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         net.setLocalPresentation(pose);
         LocoState loco=player.loco;     // movement truth observers animate from (locomotion.h)
         if(gunshipActive()||antiAirHandsBusy()){loco=LocoState();loco.state=Loco::Crouch;loco.stance=1;}
@@ -701,25 +702,32 @@ void Game::drawNetPlayers() {
         tmp.flinch=std::max(0.f,tmp.flinch-frameTime*3.4f);
         tmp.hitFlash=std::max(0.f,tmp.hitFlash-frameTime);
         tmp.faceId = 0;
+        const auto* infectionActor = infectionOn() ? pvpm.find(p.id) : nullptr;
+        const bool disguised=infectionShapeHuman(p.id);
+        const auto* disguise=disguised?&infectionActor->infection.shape:nullptr;
+        const int shownSkin=disguised?disguise->skin:p.skin;
+        const int shownWeapon=disguised?disguise->weapon.weapon:p.weapon;
+        const int shownAttach=disguised?netArmoryAttach(disguise->weapon):p.attach;
         tmp.worldWarFaction=worldWarOn()?p.team:-1;
-        tmp.operatorId = worldWarOn()?2:p.skin;
+        tmp.operatorId = worldWarOn()?2:shownSkin;
         const bool launcher=antiAirOperator(p.id);
         const auto mountedGun=dshkRemotes.find(p.id);
         const bool mountedDshk=p.alive&&mountedGun!=dshkRemotes.end()&&mountedGun->second.deployed&&mountedGun->second.on;
-        tmp.operatorWeapon = mountedDshk?PVP_DSHK_WEAPON:launcher?6:p.weapon;
-        const auto* infectionActor = infectionOn() ? pvpm.find(p.id) : nullptr;
+        tmp.operatorWeapon = mountedDshk?PVP_DSHK_WEAPON:launcher?6:shownWeapon;
         tmp.stowedWeapon=tmp.stowedMelee=-1;
         armory::Loadout worn;
         float stepPerk=1.f;      // Dead Silence quiets the wearer for everyone who listens
-        if(!launcher&&!mountedDshk&&loadoutPolicyFor(p.id).kit==loadout::KIT_PLAYER&&netLoadoutDecode(p.loadout,worn)) {
+        if(!launcher&&!mountedDshk&&(disguised||loadoutPolicyFor(p.id).kit==loadout::KIT_PLAYER)&&netLoadoutDecode(disguised?disguise->loadout:p.loadout,worn)) {
             for(int perk:worn.perks)if(perk==PERK_SILENT)stepPerk=perkStepScale(PERK_SILENT);
             // With a gun in hand the other one is carried; with anything else the primary is.
-            tmp.stowedBuild=worn.build[p.weapon==worn.build[0].weapon?1:0];
+            tmp.stowedBuild=worn.build[shownWeapon==worn.build[0].weapon?1:0];
             tmp.stowedWeapon=tmp.stowedBuild.weapon;
-            tmp.stowedMelee=p.weapon==W_KATANA?-1:worn.melee;
+            tmp.stowedMelee=shownWeapon==W_KATANA?-1:worn.melee;
         }
         if (infectionOn() && (!infectionActor || !infectionActor->connected)) continue;
-        const bool infected = infectionInfected(p.id);
+        const bool infected = infectionInfected(p.id)&&!disguised;
+        tmp.shifterForm=infected&&infectionActor->infection.kind==INFECTION_SHAPE_SHIFTER;
+        tmp.shifterAge=tmp.shifterForm&&infectionActor->infection.shape.serial?pvpm.t-infectionActor->infection.shape.at:-10;
         tmp.zombie = infected;tmp.creature=-1;tmp.scale=1;
         if(infected){tmp.creature=infectionClassDef(infectionActor->infection.kind).creature;tmp.netId=100000+p.id;}
         if (infected) {
@@ -727,8 +735,8 @@ void Game::drawNetPlayers() {
             tmp.operatorId = tmp.operatorWeapon = -1;
         }
         const bool suppressed=p.weapon==W_SPECTRE||(p.armoryConfigured?armory::resolve(p.armoryConfig).suppressed:(p.attach&4)!=0);
-        const bool shot=!mountedDshk&&!tmp.gunshipOperator&&!launcher&&!freshActor&&p.presentation.shot>tmp.presentation.shot&&p.alive;
-        if(!mountedDshk&&!tmp.gunshipOperator&&!launcher&&!freshActor&&p.alive&&p.presentation.phase!=tmp.presentation.phase&&p.presentation.phase>RP_NONE&&length2(tmp.pos-player.pos)<18*18) {
+        const bool shot=!disguised&&!mountedDshk&&!tmp.gunshipOperator&&!launcher&&!freshActor&&p.presentation.shot>tmp.presentation.shot&&p.alive;
+        if(!disguised&&!mountedDshk&&!tmp.gunshipOperator&&!launcher&&!freshActor&&p.alive&&p.presentation.phase!=tmp.presentation.phase&&p.presentation.phase>RP_NONE&&length2(tmp.pos-player.pos)<18*18) {
             SoundId sound=p.presentation.phase==RP_MAG_IN?SND_MAG_IN:p.presentation.phase==RP_CHARGE?SND_BOLT:SND_MAG_OUT;
             if(p.presentation.phase!=RP_RETURN) {
                 const bool listening=infectionListening()&&!infected;
@@ -761,6 +769,13 @@ void Game::drawNetPlayers() {
         const bool wasStriking = (tmp.presentation.flags & WP_MELEE) != 0;
         const bool wasSliding = (tmp.presentation.flags & WP_SLIDE) != 0;
         tmp.presentation=p.presentation;
+        if(disguised){
+            tmp.presentation.configuration=disguise->weapon;tmp.presentation.armoryConfigured=true;
+            tmp.presentation.camo=disguise->weapon.skin;
+            tmp.presentation.flags&=WP_SPRINT|WP_CROUCH|WP_SLIDE;
+            tmp.presentation.phase=RP_NONE;tmp.presentation.phaseU=tmp.presentation.actionU=0;
+            tmp.muzzleFlash=tmp.swingT=0;
+        }
         if (infected) {
             const bool striking = p.alive && (tmp.presentation.flags & WP_MELEE) != 0;
             const float progress = tmp.presentation.actionU / 1000.f;
@@ -771,7 +786,7 @@ void Game::drawNetPlayers() {
             if (striking) tmp.animSwMax = .5f;
             tmp.muzzleFlash = 0;
         }
-        if(!infected&&!p.local&&!freshActor&&p.alive&&!wasStriking&&(p.presentation.flags&WP_MELEE)&&length2(tmp.pos-player.pos)<30*30) {
+        if(!infected&&!disguised&&!p.local&&!freshActor&&p.alive&&!wasStriking&&(p.presentation.flags&WP_MELEE)&&length2(tmp.pos-player.pos)<30*30) {
             const Vec3 source=tmp.pos+Vec3(0,1.2f,0);
             audio.playAt(p.weapon==W_KATANA?SND_KNIFE:SND_BASH_SWING,source,cameraPos(),cameraRight(),.65f,1.f,
                          lineOfSight(cameraPos(),source)?0.f:.55f);
@@ -898,14 +913,14 @@ void Game::drawNetPlayers() {
             if (striking && (tmp.presentation.flags & WP_CLAW_LUNGE))
                 tmp.animReach=std::max(tmp.animReach,smoothstepf(.3f,.62f,progress));
             sceneShader.set1f("uHeat",p.alive?1.f:0.f);
-            if(tmp.flightForm||tmp.knightmareForm||tmp.teleportForm||tmp.stalkerForm||tmp.mindForm){
+            if(tmp.flightForm||tmp.knightmareForm||tmp.teleportForm||tmp.stalkerForm||tmp.mindForm||tmp.shifterForm){
                 infectionAnimateRemoteBody(tmp,frameTime);
             }else extractionAnimate(tmp,frameTime);
             if(demo){extern void infectionPreviewPose(Enemy&);infectionPreviewPose(tmp);}
             if(extractionDrawImported(tmp,gameTime,sceneShader,false))continue;
         }
         EnemyLook look = enemyLookFor(0, tmp.seed);
-        if(worldWarOn())worldWarLook(look,p.team);else applySkinLook(look, p.skin);        // models.cpp: gear / boots / gloves / skin tone from the operator skin
+        if(worldWarOn())worldWarLook(look,p.team);else applySkinLook(look, shownSkin);        // Same operator materials for a copied survivor.
         if(tmp.juggernautArmor)look=enemyLookForEnemy(tmp);
         // Keep operator identity; team labels and name markers identify friendlies.
         if(huntOn()){const auto* hp=hunt.find(p.id);if(hp&&hp->status==HUNT_DOWNED){tmp.presentation.flags=WP_CROUCH;tmp.animCrouch=1;}}
@@ -922,7 +937,10 @@ void Game::drawNetPlayers() {
             WeaponPresentation stowed;
             const bool onBack=tmp.stowedWeapon>=0&&id>=WORLD_WEAPON_ID&&(id-WORLD_WEAPON_ID)/WORLD_WEAPON_STRIDE==tmp.stowedWeapon;
             if(onBack){stowed.configuration=tmp.stowedBuild;stowed.armoryConfigured=true;stowed.camo=tmp.stowedBuild.skin;}
-            if(drawHeldWeaponPart(m,id,onBack?stowed:tmp.presentation,p.attach)){lastSlot=-1;return;}
+            if(drawHeldWeaponPart(m,id,onBack?stowed:tmp.presentation,shownAttach)){
+                if(disguised&&!onBack&&id==WORLD_WEAPON_ID+shownWeapon*WORLD_WEAPON_STRIDE)infectionShapeVeins(sceneShader,m,shownWeapon);
+                lastSlot=-1;return;
+            }
             sceneShader.setMat4("uModel", m);
             if (id == ENEMY_FLASH_ID) {
                 sceneShader.set1i("uUseTex",0);sceneShader.set1i("uUseNormal",0);sceneShader.set1i("uOperatorSurface",0);

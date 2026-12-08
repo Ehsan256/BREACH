@@ -124,6 +124,7 @@ void Game::infectionSyncDoors() {
 }
 
 void Game::infectionWorldStop() {
+    infectionShapeRestoreWeapon();infectionShapeControl={};
     if (infectionDoorMap==mapIndex) {
         const auto matches=[&](int i){
             const int index=infectionDoorColliders[i];
@@ -282,6 +283,7 @@ void Game::infectionWorldConverted(int id,const Vec3& pos) {
 }
 
 bool Game::infectionWorldAction(int id,int life,char action,int a,int b,int c) {
+    if(action=='J'&&infectionShapePacified(id))return false;
     auto* p=pvpm.find(id);
     if (!p || !p->connected || p->life!=life || infectionMindControlled(id)) return false;
     auto& field=infectionField;

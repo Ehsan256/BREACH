@@ -69,7 +69,7 @@ int runInfectionMindTests(Game&) {
     pressG(h);drain(350);
     auto first=h.pvpm.find(hid)->infection.mind;
     check("host G locks selected remote human",first.target==cid&&first.serial==1&&first.result==IM_LOCKED&&h.infectionMindControlled(cid));
-    check("lock and recharge deadlines are exactly five and forty seconds",std::fabs(first.until-first.at-5)<.001f&&std::fabs(first.ready-first.at-40)<.001f);
+    check("lock and recharge deadlines are exactly two and forty seconds",std::fabs(first.until-first.at-2)<.001f&&std::fabs(first.ready-first.at-40)<.001f);
     check("UDP victim and observer agree on lock target and deadline",c.infectionMindControlled(cid)&&o.infectionMindControlled(cid)&&std::fabs(c.pvpm.find(hid)->infection.mind.until-first.until)<.002f&&std::fabs(o.pvpm.find(hid)->infection.mind.ready-first.ready)<.002f);
     check("red vision affects victim only without spending human NV",c.infectionMindVision()&&c.infectionVisionActive()&&!h.infectionMindVision()&&!o.infectionMindVision()&&!c.infectionNightVisionActive()&&!c.pvpm.find(cid)->infection.visionUsed);
     check("red vision extends world visibility",c.infectionDrawDistance()>=128&&c.infectionLightingForLocal().fogDensity<=.0011f);
@@ -87,8 +87,8 @@ int runInfectionMindTests(Game&) {
     second->team=INFECTION_INFECTED;second->infection.kind=INFECTION_MIND_CONTROLLER;second->pos={2,0,0};
     check("second controller cannot extend or stack existing lock",!h.infectionMindAction(oid,epoch,second->life,int(std::lround(std::atan2(2.f,12.f)*1000)),0,1)&&second->infection.mind.result==IM_BUSY&&second->infection.mind.ready==0&&h.pvpm.find(hid)->infection.mind.until==first.until);
     second->team=INFECTION_SURVIVOR;second->infection=secondState;second->pos=secondPos;h.infectionBroadcastState();drain(150);
-    const float savedClock=h.pvpm.t;h.pvpm.t=first.until-.001f;check("lock holds immediately before five-second boundary",h.infectionMindControlled(cid));h.pvpm.t=first.until;check("lock ends at exactly five-second boundary",!h.infectionMindControlled(cid));h.pvpm.t=savedClock;
-    advance(5.1f);
+    const float savedClock=h.pvpm.t;h.pvpm.t=first.until-.001f;check("lock holds immediately before two-second boundary",h.infectionMindControlled(cid));h.pvpm.t=first.until;check("lock ends at exactly two-second boundary",!h.infectionMindControlled(cid));h.pvpm.t=savedClock;
+    advance(2.1f);
     check("all peers release expired lock and red vision",!h.infectionMindControlled(cid)&&!c.infectionMindVision()&&!o.infectionMindControlled(cid)&&c.infectionCanFight());
     c.mouseDX=40;c.updatePlayerMotion(.02f);check("camera responds again after release",std::fabs(c.player.yaw-yaw)>.01f);
     check("ability still recharging after victim is released",!h.infectionMindAction(hid,epoch,life,0,0,first.request+2));
@@ -98,16 +98,19 @@ int runInfectionMindTests(Game&) {
     check("ability can be used at forty seconds",h.infectionMindAction(hid,epoch,life,0,0,first.request+4));
     h.infectionBroadcastState();drain(300);
     auto snapshot=h.pvpm.snapshot();snapshot.map=h.mapIndex;PvpSnapshot decoded;
-    check("full IF20 state including ninth form round trips",pvpDecodeState(pvpEncodeState(snapshot).c_str(),decoded));
+    check("full IF21 state including ninth form round trips",pvpDecodeState(pvpEncodeState(snapshot).c_str(),decoded));
     auto wire=h.pvpm.find(hid)->infection.mind;std::ostringstream out;infectionMindEncode(out,wire);std::istringstream input(out.str());InfectionMind decodedMind;
     check("millisecond wire keeps exact effect deadlines",infectionMindDecode(input,decodedMind,life,h.pvpm.t)&&std::fabs(decodedMind.until-wire.until)<.002f&&decodedMind.target==cid);
     bool clockEdges=true;
     for(float t:{33.3195f,64.1235f,128.4995f,255.0005f,300.6415f}){
-        auto edge=wire;edge.at=t;edge.until=t+5;edge.ready=t+40;
+        auto edge=wire;edge.at=t;edge.until=t+2;edge.ready=t+40;
         std::ostringstream encoded;infectionMindEncode(encoded,edge);std::istringstream reader(encoded.str());
-        clockEdges&=infectionMindDecode(reader,decodedMind,life,t+1)&&std::fabs(decodedMind.until-decodedMind.at-5)<.0001f;
+        clockEdges&=infectionMindDecode(reader,decodedMind,life,t+1)&&std::fabs(decodedMind.until-decodedMind.at-2)<.0001f;
     }
     check("float half-millisecond boundaries cannot poison snapshots",clockEdges);
+    auto legacy=wire;legacy.until=legacy.at+5;
+    std::ostringstream legacyWire;infectionMindEncode(legacyWire,legacy);std::istringstream legacyReader(legacyWire.str());
+    check("obsolete five-second lock snapshot is rejected",!infectionMindDecode(legacyReader,decodedMind,life,h.pvpm.t));
     for(int invalid=0;invalid<5;++invalid){auto bad=wire;if(invalid==0)bad.until+=.25f;if(invalid==1)bad.ready-=1;if(invalid==2)bad.life=life+1;if(invalid==3)bad.targetLife=0;if(invalid==4)bad.anchor.x=3000;
         std::ostringstream encoded;infectionMindEncode(encoded,bad);std::istringstream reader(encoded.str());check("malformed lock snapshot rejected",!infectionMindDecode(reader,decodedMind,life,h.pvpm.t));}
     auto crowded=snapshot;crowded.pl.clear();crowded.infection.playersAtStart=8;crowded.infection.first=crowded.infection.last=-1;

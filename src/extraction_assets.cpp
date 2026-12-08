@@ -21,8 +21,8 @@ struct Asset {
     std::vector<uint32_t> indices,bodyIndices,glowIndices,headIndices; std::vector<Clip> clips;std::vector<float> restHeight,faceBlend,upperBodyBlend;
     int grappleHand=-1;
 };
-Asset assets[9];
-const char* assetNames[]={"horror","thin","crawler","screamer","knightmare","harpy","teleporter","stalker","mind_controller"};
+Asset assets[10];
+const char* assetNames[]={"horror","thin","crawler","screamer","knightmare","harpy","teleporter","stalker","mind_controller","shape_shifter"};
 struct Reader {
     const std::vector<uint8_t>& data; size_t at=0; bool ok=true;
     bool bytes(void* p,size_t n) { if(!ok||n>data.size()-at){ok=false;return false;} std::memcpy(p,data.data()+at,n);at+=n;return true; }
@@ -62,9 +62,9 @@ bool parse(const std::vector<uint8_t>& bytes,Asset& result,std::string* error) {
     a.valid=a.attempted=true;result=std::move(a);return true;
 }
 int assetIndex(int k){return k==XC_STALKER||k==XC_LURKER?2:k==XC_SIREN||k==XC_HUNTER||k==XC_CHOIR?1:0;}
-Asset* load(int k,bool screamForm=false,bool knightmare=false,bool harpy=false,bool teleport=false,bool stalker=false,bool mind=false) {
+Asset* load(int k,bool screamForm=false,bool knightmare=false,bool harpy=false,bool teleport=false,bool stalker=false,bool mind=false,bool shifter=false) {
     if(k<0||k>=XC_COUNT)return nullptr;
-    int id=mind?8:stalker?7:teleport?6:harpy?5:knightmare?4:screamForm?3:assetIndex(k);Asset& a=assets[id];if(a.attempted)return a.valid?&a:nullptr;a.attempted=true;
+    int id=shifter?9:mind?8:stalker?7:teleport?6:harpy?5:knightmare?4:screamForm?3:assetIndex(k);Asset& a=assets[id];if(a.attempted)return a.valid?&a:nullptr;a.attempted=true;
     std::string path=std::string("assets/extraction/creatures/")+assetNames[id]+".bwm";
     std::ifstream f(path,std::ios::binary|std::ios::ate);if(!f){f.clear();f.open("../"+path,std::ios::binary|std::ios::ate);}
     if(!f){logLine("[creature] Missing authored mesh %s",path.c_str());return nullptr;}
@@ -79,7 +79,7 @@ Asset* load(int k,bool screamForm=false,bool knightmare=false,bool harpy=false,b
         }
     }
     const bool replacementHead=teleport||harpy||knightmare;
-    if(replacementHead||mind)for(size_t i=0;i<a.indices.size();i+=3) {
+    if(replacementHead||mind||shifter)for(size_t i=0;i<a.indices.size();i+=3) {
         const auto uv=a.uv[a.indices[i]];
         auto& target=uv.x>3.5f?a.glowIndices:uv.x>1.5f?a.headIndices:a.bodyIndices;
         target.insert(target.end(),a.indices.begin()+i,a.indices.begin()+i+3);
@@ -192,7 +192,7 @@ bool evaluate(const Enemy& e,float time,Asset& a,std::vector<Vertex>& out,std::v
         const Clip& idle=clip(a,"idle");sample(a,idle,(time+e.seed)/idle.duration,out);
         float travel=clampf(e.animReach,0,1);
         bool rushContext=e.chargeT>0||((e.atkKind==2||e.atkKind==6)&&e.exRecover>0);
-        const bool remoteBody=e.passive&&(e.flightForm||e.knightmareForm||e.teleportForm||e.stalkerForm||e.mindForm);
+        const bool remoteBody=e.passive&&(e.flightForm||e.knightmareForm||e.teleportForm||e.stalkerForm||e.mindForm||e.shifterForm);
         if(travel>.001f){const Clip& walk=clip(a,rushContext||e.animSpd>(remoteBody?.82f:3.8f)?"run":"walk");sample(a,walk,e.walkPhase/(2*PI),secondary);blend(out,secondary,travel);}
         float phase=0,attack=0,recoveryAge=0;
         bool rushing=e.chargeT>0;
@@ -240,9 +240,13 @@ bool evaluate(const Enemy& e,float time,Asset& a,std::vector<Vertex>& out,std::v
         const float fade=smoothstepf(0,.10f,e.mindAge)*smoothstepf(0,.3f,e.mindRemaining);
         for(size_t i=0;i<out.size();++i){const float w=fade*a.upperBodyBlend[i];out[i].pos=lerp(out[i].pos,secondary[i].pos,w);out[i].normal=normalize(lerp(out[i].normal,secondary[i].normal,w));}
     }
+    if(e.shifterForm&&e.alive&&e.shifterAge>=0&&e.shifterAge<INFECTION_SHAPE_TRANSITION){
+        const float phase=e.shifterAge/INFECTION_SHAPE_TRANSITION;
+        sample(a,clip(a,"cast"),phase,secondary);blend(out,secondary,std::sin(phase*PI));
+    }
     // These complete characters have their own proportions, skeletons and
     // locomotion. Extraction's legacy torso warp would break their neck joins.
-    if(e.flightForm||e.knightmareForm||e.teleportForm||e.stalkerForm||e.mindForm) {
+    if(e.flightForm||e.knightmareForm||e.teleportForm||e.stalkerForm||e.mindForm||e.shifterForm) {
         if(e.alive&&e.animHitS>.001f)for(auto& v:out){
             const float w=smoothstepf(.35f,1.45f,v.pos.y);
             v.pos.z+=.045f*w*clampf(e.animHitS,0,1);
@@ -251,7 +255,7 @@ bool evaluate(const Enemy& e,float time,Asset& a,std::vector<Vertex>& out,std::v
     return true;
 }
 struct TextureSet {GLuint color=0,normal=0,rough=0;bool attempted=false;};
-TextureSet textures[13];
+TextureSet textures[14];
 GLuint texture(const std::string& name,bool srgb) {
     std::vector<unsigned char> pixels;int w=0,h=0;std::string path="assets/extraction/creatures/textures/"+name+".png";
     if(!loadImagePixels(path.c_str(),pixels,w,h)&&!loadImagePixels(("../"+path).c_str(),pixels,w,h))return 0;
@@ -262,17 +266,18 @@ TextureSet& material(int k,bool knightmare=false) {
     if(!t.attempted){t.attempted=true;std::string stem=n==4?"knightmare":n==3?"thin":n==2?"horror_olive":n==1?"horror_pale":"horror_red";t.color=texture(stem+"_albedo",true);if(n<3){t.normal=texture(stem+"_normal",false);t.rough=texture(stem+"_rough",false);}if(!t.color)logLine("[creature] Missing material %s",stem.c_str());}return t;
 }
 TextureSet& characterMaterial(const Enemy& e) {
-    if(!e.flightForm&&!e.knightmareForm&&!e.teleportForm&&!e.stalkerForm&&!e.mindForm)return material(e.creature);
-    int index=e.mindForm?12:e.stalkerForm?11:e.flightForm?8:e.knightmareForm?9:10;auto& t=textures[index];
-    if(!t.attempted){t.attempted=true;t.color=texture(e.mindForm?"mind_controller_body":e.stalkerForm?"stalker_body":e.flightForm?"harpy_body":e.knightmareForm?"knightmare_body":"teleporter_body",true);}
+    if(!e.flightForm&&!e.knightmareForm&&!e.teleportForm&&!e.stalkerForm&&!e.mindForm&&!e.shifterForm)return material(e.creature);
+    int index=e.shifterForm?13:e.mindForm?12:e.stalkerForm?11:e.flightForm?8:e.knightmareForm?9:10;auto& t=textures[index];
+    if(!t.attempted){t.attempted=true;t.color=texture(e.shifterForm?"shape_shifter_body":e.mindForm?"mind_controller_body":e.stalkerForm?"stalker_body":e.flightForm?"harpy_body":e.knightmareForm?"knightmare_body":"teleporter_body",true);}
     return t;
 }
 struct Instance {Mesh mesh,glow,head;std::vector<Vertex> vertices,glowVertices,secondary,deathStart,cancelStart;float time=-1e30f,lastSeen=-1e30f,cancelTime=-1e30f;int kind=-1,lastAttack=0;bool dead=false;};
 std::map<uint64_t,Instance> instances;
-uint64_t key(const Enemy& e){uint32_t seed=0;std::memcpy(&seed,&e.seed,4);return (uint64_t(uint32_t(e.netId))<<32)|(seed^uint32_t(e.creature*0x45d9f3b)^(e.screamForm?0x70000000u:0)^(e.flightForm?0x08000000u:0)^(e.teleportForm?0x04000000u:0)^(e.knightmareForm?0x02000000u:0)^(e.stalkerForm?0x01000000u:0)^(e.mindForm?0x00800000u:0));}
+uint64_t key(const Enemy& e){uint32_t seed=0;std::memcpy(&seed,&e.seed,4);return (uint64_t(uint32_t(e.netId))<<32)|(seed^uint32_t(e.creature*0x45d9f3b)^(e.screamForm?0x70000000u:0)^(e.flightForm?0x08000000u:0)^(e.teleportForm?0x04000000u:0)^(e.knightmareForm?0x02000000u:0)^(e.stalkerForm?0x01000000u:0)^(e.mindForm?0x00800000u:0)^(e.shifterForm?0x00400000u:0));}
 }
 
 void extractionPrepareInfectionAssets(){
+    load(XC_CHOIR,false,false,false,false,false,false,true);Enemy shifter;shifter.shifterForm=true;characterMaterial(shifter);
     for(int kind:{XC_SPITTER,XC_BRUTE,XC_SIREN}){load(kind);material(kind);}
     load(XC_SIREN,true);load(XC_HUNTER,false,true);load(XC_HUNTER,false,false,true);load(XC_CHOIR,false,false,false,true);
     load(XC_CHOIR,false,false,false,false,false,true);Enemy mind;mind.mindForm=true;characterMaterial(mind);
@@ -293,7 +298,7 @@ bool extractionGrappleHand(const Enemy& e,float time,Vec3& hand){
     hand=(Mat4::translation(e.pos)*Mat4::rotationY(e.yaw)*Mat4::scaling(Vec3(e.scale))).transformPoint(it->second.vertices[a->grappleHand].pos);
     return true;
 }
-bool extractionSampleImported(const Enemy& e,float time,std::vector<Vertex>& vertices,std::vector<uint32_t>* indices){Asset* a=load(e.creature,e.screamForm,e.knightmareForm,e.flightForm,e.teleportForm,e.stalkerForm,e.mindForm);if(!a)return false;if(indices)*indices=a->indices;thread_local std::vector<Vertex> secondary;return evaluate(e,time,*a,vertices,secondary);}
+bool extractionSampleImported(const Enemy& e,float time,std::vector<Vertex>& vertices,std::vector<uint32_t>* indices){Asset* a=load(e.creature,e.screamForm,e.knightmareForm,e.flightForm,e.teleportForm,e.stalkerForm,e.mindForm,e.shifterForm);if(!a)return false;if(indices)*indices=a->indices;thread_local std::vector<Vertex> secondary;return evaluate(e,time,*a,vertices,secondary);}
 Vec3 extractionAttackMouth(const Enemy& e){
     auto pose=deformSocket(e,socketFrame(assetIndex(e.creature),"spit",.60f));
     return (Mat4::translation(e.pos)*Mat4::rotationY(e.yaw)*Mat4::scaling(Vec3(e.scale))).transformPoint(pose.mouth);
@@ -315,7 +320,7 @@ bool extractionAttackHitCenters(const Enemy& e,Vec3& body,Vec3& head) {
     return true;
 }
 bool extractionDrawImported(const Enemy& e,float time,Shader& shader,bool shadowPass) {
-    Asset* a=load(e.creature,e.screamForm,e.knightmareForm,e.flightForm,e.teleportForm,e.stalkerForm,e.mindForm);if(!a||!glGenVertexArrays)return false;
+    Asset* a=load(e.creature,e.screamForm,e.knightmareForm,e.flightForm,e.teleportForm,e.stalkerForm,e.mindForm,e.shifterForm);if(!a||!glGenVertexArrays)return false;
     // A bounded instance cache keeps CPU skinning and the VBO upload at one per
     // visible actor per frame, shared by shadow and main scene submissions.
     uint64_t id=key(e);if(instances.size()>128)for(auto it=instances.begin();it!=instances.end();){if(time-it->second.lastSeen>2||time<it->second.lastSeen){it->second.mesh.destroy();it->second.glow.destroy();it->second.head.destroy();it=instances.erase(it);}else ++it;}
@@ -337,7 +342,7 @@ bool extractionDrawImported(const Enemy& e,float time,Shader& shader,bool shadow
         in.time=time;in.kind=e.creature;in.dead=!e.alive;in.lastAttack=e.atkKind;
     }
     shader.setMat4("uModel",e.stalkerForm?infectionStalkerRoot(e.pos,e.yaw,e.stalkerNormal)*Mat4::scaling(Vec3(e.scale)):Mat4::translation(e.pos)*Mat4::rotationY(e.yaw)*Mat4::scaling(Vec3(e.scale)));
-    const bool authored=e.flightForm||e.knightmareForm||e.teleportForm||e.stalkerForm||e.mindForm;
+    const bool authored=e.flightForm||e.knightmareForm||e.teleportForm||e.stalkerForm||e.mindForm||e.shifterForm;
     if(!shadowPass){auto& t=characterMaterial(e);shader.set1i("uUseTex",t.color?1:0);shader.set1i("uUseNormal",t.normal?1:0);shader.set1i("uUseRough",t.rough?1:0);shader.set1i("uOperatorSurface",0);shader.set1f("uDetail",0);shader.set1f("uRoughness",authored?.96f:.76f);shader.set1f("uSpecular",authored?.008f:.035f);
         glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,t.color);glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,t.normal);glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,t.rough);glActiveTexture(GL_TEXTURE0);
         Vec3 tint=e.alive?Vec3(authored?.80f:1.f):Vec3(.72f);if(e.hitFlash>0)tint=lerp(tint,Vec3(.95f,.22f,.16f),clampf(e.hitFlash/.12f,0,1)*.5f);shader.set3f("uBaseColor",tint);
@@ -359,17 +364,17 @@ bool extractionDrawImported(const Enemy& e,float time,Shader& shader,bool shadow
         in.head.draw();
         if(!shadowPass)shader.set1i("uFaceProjection",0);
     }
-    if((e.knightmareForm||e.mindForm)&&!shadowPass&&e.alive&&(e.mindForm||e.knightmareGlow>.001f)&&!a->glowIndices.empty()) {
+    if((e.knightmareForm||e.mindForm||e.shifterForm)&&!shadowPass&&e.alive&&(e.shifterForm||e.mindForm||e.knightmareGlow>.001f)&&!a->glowIndices.empty()) {
         // Keep thin eye/grin geometry from disappearing between pixels at
         // range. This is a small surface expansion, still depth tested, never
         // a screen marker; the close-up sculpt remains unchanged.
         in.glowVertices=in.vertices;
-        const float spread=e.mindForm?0.f:(1-clampf(e.knightmareGlow,0,1))*.065f;
+        const float spread=(e.shifterForm||e.mindForm)?0.f:(1-clampf(e.knightmareGlow,0,1))*.065f;
         for(auto& vertex:in.glowVertices)if(vertex.uv.x>3.5f)vertex.pos+=vertex.normal*spread;
         if(!in.glow.vao)in.glow.upload(in.glowVertices,a->glowIndices);
         else {glBindBuffer(GL_ARRAY_BUFFER,in.glow.vbo);glBufferSubData(GL_ARRAY_BUFFER,0,GLsizeiptr(in.glowVertices.size()*sizeof(Vertex)),in.glowVertices.data());glBindBuffer(GL_ARRAY_BUFFER,0);}
         shader.set1i("uUseTex",0);shader.set1i("uUseNormal",0);shader.set1i("uUseRough",0);
-        shader.set3f("uBaseColor",e.mindForm?Vec3(1.15f,.008f,.045f)*(e.mindRemaining>0?1.f:.60f):Vec3(1.7f,.012f,.006f)*e.knightmareGlow);shader.set1f("uEmissive",1.8f);shader.set1i("uFaceGlow",e.mindForm?0:1);
+        shader.set3f("uBaseColor",e.shifterForm?Vec3(.6f,.008f,.025f):e.mindForm?Vec3(1.15f,.008f,.045f)*(e.mindRemaining>0?1.f:.60f):Vec3(1.7f,.012f,.006f)*e.knightmareGlow);shader.set1f("uEmissive",1.8f);shader.set1i("uFaceGlow",(e.shifterForm||e.mindForm)?0:1);
         in.glow.draw();shader.set1f("uEmissive",0);shader.set1i("uFaceGlow",0);
     }
     if(!shadowPass){shader.set1i("uClothAtlas",0);shader.set1i("uUseTex",0);shader.set1i("uUseNormal",0);shader.set1i("uUseRough",0);shader.set1i("uOperatorSurface",0);glActiveTexture(GL_TEXTURE0);}

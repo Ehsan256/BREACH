@@ -401,7 +401,7 @@ bool locoTacStep(LocoControl& c, bool allowed, float tacTime, float dt, const Lo
 
 bool Game::modernMotion() const {
     // Rocket Riot / Knockout and the infected bodies keep their own physics; MW4_LEGACY_MOTION is the rollback.
-    return refinedMotionEnabled() && !rocketArenaOn() && !(infectionOn() && infectionInfected(pvpLocalId()));
+    return refinedMotionEnabled() && !rocketArenaOn() && !(infectionOn() && infectionInfected(pvpLocalId())&&!infectionShapeHuman(pvpLocalId()));
 }
 
 float Game::sprintOutDelay(const WeaponState& state, int weapon, bool fromTac) const {

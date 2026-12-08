@@ -886,6 +886,7 @@ void Game::shutdown() {
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
     for (int i = MAT_DESERT_SAND; i < MAT_COUNT; i++) matMaps[i].destroy();
     cubeMesh.destroy();
+    infectionParasiteMesh.destroy();
     cylMesh.destroy();
     sphereMesh.destroy();
     for (int w = 0; w < WEAPON_COUNT; w++) for (int i = 0; i < VMM_COUNT; i++) vmGun[w][i].destroy();
@@ -1066,6 +1067,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--infection-frame-test")) {extern int runInfectionFrameTests(Game&);return runInfectionFrameTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-pursuit-test")) {extern int runInfectionPursuitTests(Game&);return runInfectionPursuitTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--night-city-test")) {extern int runNightCityTests(Game&);return runNightCityTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--infection-shifter-test")) {extern int runInfectionShifterTests(Game&);return runInfectionShifterTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-mind-test")) {extern int runInfectionMindTests(Game&);return runInfectionMindTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-stalker-test")) {extern int runInfectionStalkerTests(Game&);return runInfectionStalkerTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-grapple-flow-test")) {extern int runInfectionGrappleFlowTests(Game&);return runInfectionGrappleFlowTests(*this)?1:0;}

@@ -362,6 +362,7 @@ struct Enemy {
     bool screamForm=false; // Infection-only long-haired Siren mesh; same animation rig.
     bool knightmareForm=false,knightmareDistant=false; float knightmareGlow=1;
     bool mindForm=false; float mindAge=-10,mindRemaining=0;
+    bool shifterForm=false; float shifterAge=-10;
     bool stalkerForm=false; Vec3 stalkerNormal{0,1,0}; int stalkerPhase=0; float stalkerAge=0;
     bool teleportForm=false;
     bool flightForm=false; float flightPose=0,windowPose=0; // Harpy: blend authored airborne reach, never move its hitbox.
@@ -1286,6 +1287,16 @@ private:
     Vec3 infectionMindPosition(const InfectionMind& mind) const;
     void infectionMindHud();
     InfectionMindControl infectionMindControl;
+    bool infectionShapeHuman(int id) const;
+    bool infectionShapePacified(int id) const;
+    bool infectionShapeAction(int id,int epoch,int life,int request);
+    void infectionShapeInput();
+    void infectionShapeUpdate();
+    void infectionShapeRestoreWeapon();
+    void infectionShapeHud();
+    void infectionShapeVeins(Shader& shader,const Mat4& model,int weapon);
+    InfectionShapeControl infectionShapeControl;
+    Mesh infectionParasiteMesh;
     bool infectionUseGear(int id,int life,char action,int request);
     void infectionGearInput();
     void infectionGearHud();
@@ -1386,7 +1397,7 @@ private:
     void infectionGiveAmmo(int primaryMags, int secondaryMags);
     void infectionPresentation();
     void infectionVoiceUpdate();   // zombie vocals (infection_voice.cpp)
-    struct InfectionVoice { int life=-1; float seenAt=-100, signatureAt=-100, idleAt=-1, chaseAt=-1, attackAt=-100, spitSeen=-10; bool hunting=false, pending=false; };
+    struct InfectionVoice { int life=-1, shapeSerial=0; float seenAt=-100, signatureAt=-100, idleAt=-1, chaseAt=-1, attackAt=-100, spitSeen=-10, shapeBreathAt=-1; bool hunting=false, pending=false; };
     InfectionVoice infectionVoices[32];
     float infectionVoiceUntil=0, infectionVoiceScan=0, infectionBreathAt=0;
     int infectionVoiceEpoch=-1, infectionVoiceLast=-1, infectionVoiceSpeaker=-1;

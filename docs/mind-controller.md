@@ -7,7 +7,7 @@ disabling a human so the other infected can close in.
 - Aim at a human and press **G**. A red targeting bracket confirms acquisition.
   There is no distance limit; solid geometry still blocks the initial lock.
 - A successful lock disables the human's movement, aiming, shooting, melee and
-  equipment for exactly five seconds on the host's match clock.
+  equipment for exactly two seconds on the host's match clock.
   A passenger still rides the supporting Night City lift; paralysis cannot leave
   the human suspended in the elevator shaft.
 - The victim sees a bright red nightmare version of the existing night vision,
@@ -28,8 +28,9 @@ temporarily gated on the host, and combat/equipment requests are independently
 rejected there. The owning client freezes its controls and renders the local
 effect from the same state. Expiry does not depend on receiving an unlock packet.
 
-Protocol **89** / infection snapshot **IF20** adds the ninth class and the lock
-state. All players in a match need this version. Class IDs 0–7 are unchanged.
+Protocol **90** / infection snapshot **IF20** uses the two-second lock. Older
+clients require five-second snapshot deadlines, so all players in a match must
+update together. Class IDs 0–7 are unchanged.
 
 Human equipment now includes **five flares per round**, with **20% brighter**
 dynamic lighting and flare emission. Burn time, light radius and the renderer's
@@ -82,6 +83,8 @@ from the real activation/expiry probe. These are not a substitute for testing on
 separate PCs over physical LAN.
 
 ## Recorded validation — 7 December 2026
+
+These original results and captures precede the two-second balance update.
 
 The Windows development build completed successfully. The latest passing results
 from 14 native suites total **1,003 checks, zero remaining failures**:
