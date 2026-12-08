@@ -18,6 +18,7 @@
 #include "extraction_assets.h"
 #include "net_pvp_snapshot.h"
 #include "armory_net.h"
+#include "infection_shifter_view.h"
 
 int runInfectionShifterTests(Game&) {
     int passed=0,failed=0;
@@ -31,6 +32,13 @@ int runInfectionShifterTests(Game&) {
     auto cleanup=[&](){for(auto* g:{&h,&c,&o}){g->pvpStop();g->net.leave();g->audio.shutdown();}g_set=settings;prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;};
     const auto* map=mapDefByKey("foundry");if(!map){cleanup();return 1;}
     for(auto* g:{&h,&c,&o}){g->mapIndex=map->id;g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();g->state=ST_PLAY;g->hostilesEnabled=false;g->clearGameplayInput();}
+    // Prepare audio before opening the three UDP peers. Cold disk reads inside
+    // this single-process fixture must not stop their real heartbeat clocks.
+    check("offline sound device initializes",c.audio.initOffline(false,false));c.audio.setMusicMode(MUSIC_OFF);
+    const auto idleMatch=c.pvpm;
+    c.pvpm.active=true;c.pvpm.mode=PVP_INFECTION;c.pvpm.infection.phase=INFECTION_ACTIVE;
+    check("positional voice assets load before peers connect",c.infectionVoiceReady()&&c.audio.clipsLoaded());
+    c.pvpm=idleMatch;
     check("UDP host binds",h.net.host(0,false,map->id,"SHIFTER_HOST"));
     auto drain=[&](int ms){DWORD end=GetTickCount()+ms;int pumps=0;do{for(auto* g:{&h,&c,&o}){g->frameTime=0;g->update(0);}++pumps;Sleep(2);}while(pumps<5||int(end-GetTickCount())>0);};
     auto join=[&](Game& g,const char* name){g.net.beginJoin(h.net.hostPort(),"127.0.0.1",name);DWORD end=GetTickCount()+5000;do{drain(50);}while(g.net.status()!=NET_READY&&int(end-GetTickCount())>0);drain(100);};
@@ -135,7 +143,6 @@ int runInfectionShifterTests(Game&) {
     check("disguise keeps actual infected allegiance",h.pvpm.find(hid)->team==INFECTION_INFECTED&&h.net.findById(hid)->team==INFECTION_INFECTED&&!h.pvpm.sameSide(*h.pvpm.find(hid),*h.pvpm.find(cid)));
     // Offline mixing uses the actual positional voice channel, without playing
     // audio on the user's speakers or depending on a sound device.
-    check("offline sound device initializes",c.audio.initOffline(false,false));c.audio.setMusicMode(MUSIC_OFF);
     c.infectionVoiceEpoch=-1;c.infectionVoiceUpdate();
     std::vector<short> pcm(8192);c.audio.renderOffline(pcm.data(),4096);long long energy=0;for(short v:pcm)energy+=std::abs(int(v));
     check("nearby survivor hears actual monster breathing clip",c.infectionVoiceSpeaker==hid&&c.infectionVoiceLast==2&&c.infectionVoiceUntil>c.gameTime&&energy>100);
@@ -159,6 +166,18 @@ int runInfectionShifterTests(Game&) {
     check("revealed animated melee connects for 45 damage",std::fabs(h.pvpm.find(cid)->health-beforeClaw+45)<.01f);
     h.melee();advance(1);h.melee();advance(1);
     check("revealed repeated melee can infect a human",h.pvpm.find(cid)->team==INFECTION_INFECTED&&!h.pvpm.find(cid)->alive);
+    // Host-owned disguise: the sole survivor is on a remote client. Copy a
+    // converted player's original operator, not that survivor's own identity.
+    advance(3);place(h,{});place(c,{0,0,-4});place(o,{0,0,-1.5f});drain(180);
+    const int allySkin=h.net.findById(cid)->skin;
+    pressG(h);drain(450);
+    const auto hostMask=h.pvpm.find(hid)->infection.shape;
+    const auto clientIllusion=infectionShapeIllusion(o.pvpm,oid);
+    check("last survivor forces host to copy an infected identity",hostMask.human&&hostMask.target==cid&&hostMask.name=="HUMAN_CLIENT"&&hostMask.skin==allySkin);
+    check("only last survivor client receives the false human roster",clientIllusion.actor==hid&&clientIllusion.row==cid&&clientIllusion.name=="HUMAN_CLIENT"&&!infectionShapeIllusion(h.pvpm,hid)&&!infectionShapeIllusion(c.pvpm,cid));
+    check("false roster leaves authoritative teams and counts untouched",h.pvpm.infectionCount(INFECTION_SURVIVOR)==1&&h.pvpm.infectionCount(INFECTION_INFECTED)==2&&h.pvpm.find(cid)->team==INFECTION_INFECTED&&!h.pvpm.over);
+    advance(.4f);pressG(h);drain(300);
+    check("revealing removes the remote survivor illusion",!infectionShapeIllusion(o.pvpm,oid));
     // Reverse ownership and use the real reliable MI IF path under loss and
     // duplication; the host and another client must see the same identity.
     h.infectionPreference=INFECTION_RUNNER;c.infectionPreference=INFECTION_SHAPE_SHIFTER;
@@ -188,8 +207,65 @@ int runInfectionShifterTests(Game&) {
     for(auto it=packets.rbegin();it!=packets.rend();++it)assembly.push(it->c_str(),1,assembled);
     check("eight player identity snapshot stays within fragment budget",packets.size()>1&&wire.size()<=7200&&assembled==wire&&pvpDecodeState(assembled.c_str(),decoded));
     logLine("[infection-shifter] eight-player bytes=%d fragments=%d",int(wire.size()),int(packets.size()));
+
+    // Client-owned disguise: convert the other human through actual remote
+    // claw input, leaving the host as the last survivor.
+    advance(.4f);pressG(c);advance(.4f);place(c,{12,0,-10.5f});place(o,{12,0,-12});drain(180);
+    for(int i=0;i<3;++i){c.melee();advance(1.f);}
+    check("remote claws create a real last-survivor situation",h.pvpm.find(oid)->team==INFECTION_INFECTED&&h.pvpm.infectionCount(INFECTION_SURVIVOR)==1);
+    advance(3);place(c,{});place(h,{0,0,-1.5f});place(o,{12,0,-12});drain(180);
+    const auto truthBefore=h.pvpm.snapshot();const float survivorHealth=h.pvpm.find(hid)->health;
+    for(auto* g:{&h,&c,&o})g->net.setTestImpairment(.15f,.25f,617+g->net.myId());
+    pressG(c);drain(1800);
+    const auto lastMask=h.pvpm.find(cid)->infection.shape;
+    const auto hostIllusion=infectionShapeIllusion(h.pvpm,hid);
+    check("remote last-survivor disguise copies infected rather than nearby human",lastMask.human&&lastMask.target==oid&&lastMask.name=="OBSERVER"&&c.infectionShapeName(cid)=="OBSERVER");
+    check("host sees exactly one fabricated survivor under loss and duplication",hostIllusion.actor==cid&&hostIllusion.row==oid&&hostIllusion.name=="OBSERVER"&&!infectionShapeIllusion(c.pvpm,cid)&&!infectionShapeIllusion(o.pvpm,oid));
+    const auto truthAfter=h.pvpm.snapshot();
+    check("view projection changes no health score or actual population",h.pvpm.infectionCount(INFECTION_SURVIVOR)==1&&h.pvpm.find(hid)->health==survivorHealth&&h.pvpm.find(oid)->team==INFECTION_INFECTED&&truthAfter.teamScore[0]==truthBefore.teamScore[0]&&truthAfter.teamScore[1]==truthBefore.teamScore[1]);
+    for(auto* g:{&h,&c,&o})g->net.setTestImpairment(0,0);
+    {
+        auto viewMatch=h.pvpm;auto* second=viewMatch.find(oid);
+        second->infection.kind=INFECTION_SHAPE_SHIFTER;second->infection.shape=lastMask;
+        second->infection.shape.life=second->life;second->infection.shape.target=cid;
+        second->infection.shape.targetLife=viewMatch.find(cid)->life;second->infection.shape.name="HUMAN_CLIENT";second->infection.shape.at+=.1f;
+        const auto multiple=infectionShapeIllusion(viewMatch,hid);int extra=0;
+        for(const auto& p:viewMatch.pl)if(multiple.replaces(p.id))++extra;
+        check("multiple disguised casters still fabricate only one extra human",multiple.actor==cid&&extra==1);
+        viewMatch.find(cid)->alive=false;
+        check("another active mimic takes over after the selected caster dies",infectionShapeIllusion(viewMatch,hid).actor==oid);
+        viewMatch.find(oid)->alive=false;
+        check("all casters dying clears the false roster",!infectionShapeIllusion(viewMatch,hid));
+        viewMatch=h.pvpm;viewMatch.find(oid)->connected=false;
+        const auto disconnected=infectionShapeIllusion(viewMatch,hid);int visible=0,copied=0;
+        for(const auto& p:viewMatch.pl)if(p.present&&!disconnected.hides(p.id)){
+            ++visible;if((disconnected.replaces(p.id)?disconnected.name:p.name)==lastMask.name)++copied;
+        }
+        check("reconnecting source leaves one copied name and exactly two visible rows",disconnected.row==cid&&visible==2&&copied==1);
+        viewMatch.removePlayer(oid);
+        check("departed identity falls back to the caster row",infectionShapeIllusion(viewMatch,hid).row==cid);
+        viewMatch=h.pvpm;viewMatch.over=true;
+        check("finished match exposes the true scoreboard",!infectionShapeIllusion(viewMatch,hid));
+        viewMatch=h.pvpm;viewMatch.find(hid)->alive=false;
+        check("dead survivors never keep the illusion",!infectionShapeIllusion(viewMatch,hid));
+        viewMatch.infectionCheckEnd();
+        check("false survivor cannot prevent the infected victory",viewMatch.over&&viewMatch.winnerTeam==INFECTION_INFECTED);
+        viewMatch=h.pvpm;viewMatch.timeLeft=0;viewMatch.infectionCheckEnd();
+        check("timeout still awards the real surviving human",viewMatch.over&&viewMatch.winnerTeam==INFECTION_SURVIVOR&&!infectionShapeIllusion(viewMatch,hid));
+        viewMatch=h.pvpm;viewMatch.find(oid)->team=INFECTION_SURVIVOR;
+        check("two real humans disable the last-survivor illusion",!infectionShapeIllusion(viewMatch,hid));
+    }
+    // With no other connected infected, the mask uses its own original human
+    // identity. Only the host chooses this fallback; G still needs no charges.
+    advance(.4f);pressG(c);advance(.4f);
+    h.pvpm.find(oid)->connected=false;
+    const bool soloMask=h.infectionShapeAction(cid,h.pvpm.epoch,h.pvpm.find(cid)->life,h.pvpm.find(cid)->infection.shape.request+1);
+    check("one-versus-one copies own operator instead of the lone human",soloMask&&h.pvpm.find(cid)->infection.shape.target==cid&&h.pvpm.find(cid)->infection.shape.name=="HUMAN_CLIENT");
+    h.pvpm.find(oid)->connected=true;h.infectionBroadcastState();drain(300);
+    check("self-identity illusion replicates without a new wire format",infectionShapeIllusion(h.pvpm,hid).row==cid&&c.pvpm.find(cid)->infection.shape.target==cid);
     check("human can kill disguised remote player",h.pvpDamage(hid,cid,500,false,h.player.pos,W_M4));drain(250);
     check("death clears disguise and damage protection on all peers",!h.infectionShapeHuman(cid)&&!c.infectionShapeHuman(cid)&&!o.infectionShapeHuman(cid)&&c.infectionShapeControl.savedWeapon<0);
+    check("caster death immediately restores real survivor count in the view",!infectionShapeIllusion(h.pvpm,hid));
     advance(3);check("respawn starts as monster",h.pvpm.find(cid)->alive&&h.pvpm.find(cid)->infection.shape.serial==0&&!c.infectionShapeHuman(cid));
     pressG(c);drain(300);const int used=h.pvpm.find(cid)->infection.respawnsUsed;
     c.infectionPreference=INFECTION_TELEPORTER;h.infectionChooseClass(cid,h.pvpm.epoch,h.pvpm.find(cid)->life,INFECTION_TELEPORTER);advance(3);

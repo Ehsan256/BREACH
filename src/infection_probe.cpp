@@ -3,6 +3,7 @@
 #include "mapdef.h"
 #include "gfx_perf.h"
 #include "armory_net.h"
+#include "infection_shifter_view.h"
 #include <cstdlib>
 #include <cmath>
 #include <string_view>
@@ -27,6 +28,7 @@ void infectionNativeProbe(Game& g,float){
         g.net.setPassword("CAPTURE_"+std::to_string(GetTickCount64()));
         for(int id=2;id<=8;id++){NetPlayer p;p.id=id;p.name=infectionClassDef(id-2).name;p.lastHeard=netSnapshotAge(0);g.net.players().push_back(p);}
         if(!g.pvpStart(PVP_INFECTION))return;
+        for(auto& p:g.net.players())if(!p.local){p.lastHeard=netSnapshotAge(0);p.disconnected=false;}
         g.pvpm.infectionStarters={1,3,4,5,6,7,8};g.pvpUpdate(10);g.pvpm.infection.first=-1;
         origin=g.playerSpawn;
         // Choose a clear local lane from the map's authored spawn positions.
@@ -49,9 +51,13 @@ void infectionNativeProbe(Game& g,float){
         logLine("[infection-render] map=%s lane=%d form=%s draw-distance=%.0f transport=fixture",mapDef(map).key,found,value,g.infectionDrawDistance());
     }
     if(!g.infectionOn())return;
+    // These stand-ins have no sockets. Keep their fixture heartbeat alive
+    // while first-use mesh/texture uploads stall a captured frame.
+    for(auto& p:g.net.players())if(!p.local){p.lastHeard=netSnapshotAge(0);p.disconnected=false;}
     if(view.substr(0,7)=="shifter"){
         auto& local=*g.pvpm.find(g.pvpLocalId());auto& actor=*g.pvpm.find(2);auto& peer=*g.net.findById(2);
-        const bool firstPerson=view=="shifter-fp"||view=="shifter-gameplay";
+        const bool lastSurvivor=view.substr(0,12)=="shifter-last";
+        const bool firstPerson=view=="shifter-fp"||view=="shifter-gameplay"||view=="shifter-last-owner"||view=="shifter-last-owner-tab";
         const bool human=view=="shifter-human"||view=="shifter-ping"||view=="shifter-ghost"||view=="shifter-soap"||view=="shifter-farah"||view=="shifter-gun";
         local.team=firstPerson?INFECTION_INFECTED:INFECTION_SURVIVOR;local.protectUntil=0;
         actor.team=firstPerson?INFECTION_SURVIVOR:INFECTION_INFECTED;actor.protectUntil=0;
@@ -59,28 +65,41 @@ void infectionNativeProbe(Game& g,float){
         actor.infection.kind=actor.infection.selected=INFECTION_SHAPE_SHIFTER;
         if(firstPerson)local.infection.kind=local.infection.selected=g.infectionPreference=INFECTION_SHAPE_SHIFTER;
         g.net.applyPvpTeam(local.id,local.team);g.net.applyPvpTeam(2,actor.team);g.pvpAppliedLife=local.life;
+        // Ordinary disguise views exercise copying a living human; the last-
+        // survivor views exercise the special infected-identity rule instead.
+        auto& other=*g.pvpm.find(8);other.team=lastSurvivor?INFECTION_INFECTED:INFECTION_SURVIVOR;g.net.applyPvpTeam(8,other.team);
+        g.showScores=g.keys[VK_TAB]=view=="shifter-last-tab"||view=="shifter-last-glitch"||view=="shifter-last-owner-tab"||view=="shifter-last-reveal";
         actor.pos=origin+Vec3(0,0,-3.6f);peer.x=peer.rx=actor.pos.x;peer.y=peer.ry=actor.pos.y;peer.z=peer.rz=actor.pos.z;
         peer.yaw=peer.rYaw=view=="shifter-side"?PI*.57f:view=="shifter-back"?0:PI;peer.pitch=0;peer.ownerLife=peer.pvpLife=actor.life;
         for(auto& p:g.pvpm.pl)if(p.id>2){p.pos=origin+Vec3(float(p.id),0,25);auto* n=g.net.findById(p.id);n->x=n->rx=p.pos.x;n->y=n->ry=p.pos.y;n->z=n->rz=p.pos.z;}
         const int skin=view=="shifter-ghost"?0:view=="shifter-soap"?2:view=="shifter-farah"?3:1;
         g.player.pos=origin;g.player.vel={};g.player.yaw=0;g.player.pitch=-.12f;g.flashOn=true;
         g.freecam=!firstPerson;g.freecamPos=origin+Vec3(0,1.45f,view=="shifter-gun"?-2.5f:.35f);g.freecamYaw=0;g.freecamPitch=view=="shifter-gun"?-.32f:-.10f;
-        if(human||view=="shifter-fp"){
+        if(human||view=="shifter-fp"||lastSurvivor){
             auto& p=firstPerson?local:actor;auto& s=p.infection.shape;
-            auto& target=firstPerson?actor:local;auto& targetPeer=*g.net.findById(target.id);
+            auto& target=lastSurvivor?*g.pvpm.find(3):firstPerson?actor:local;auto& targetPeer=*g.net.findById(target.id);
             target.name=targetPeer.name="CAPTAIN_MASON";targetPeer.skin=skin;targetPeer.weapon=W_M4;
             targetPeer.armoryConfig=armory::fromLegacy(W_M4,1,true,false);targetPeer.armoryConfigured=true;
             armory::Loadout kit;kit.build[0]=targetPeer.armoryConfig;kit.build[1]=armory::fromLegacy(W_DEAGLE,-1,false,false);targetPeer.loadout=netLoadoutEncode(kit);
-            if(!s.human)g.infectionShapeAction(p.id,g.pvpm.epoch,p.life,s.request+1);
+            // A separate capture triggers G just before the shot so the real
+            // transient chromatic glitch is inspected without altering its clock.
+            if(s.serial==0&&(view!="shifter-last-glitch"||g.frameNo>=g.shotFrame-5))g.infectionShapeAction(p.id,g.pvpm.epoch,p.life,s.request+1);
+            if(view=="shifter-last-reveal"&&s.human&&g.pvpm.t>s.at+.5f)g.infectionShapeAction(p.id,g.pvpm.epoch,p.life,s.request+1);
             if(firstPerson)g.infectionShapeUpdate();
             if(view=="shifter-ping"&&g.squadState.pings.empty()){
                 const Vec3 at=actor.pos+Vec3(0,1.8f,0);
                 g.squadInput(local.id,"MI PING "+std::to_string(g.squadState.epoch)+" "+std::to_string(local.life)+" "+std::to_string(++g.squadState.request)+" 1 "+std::to_string(at.x)+" "+std::to_string(at.y)+" "+std::to_string(at.z));
             }
             if(g.frameNo==g.shotFrame-1){
-                const bool identity=g.infectionShapeName(p.id)=="CAPTAIN_MASON"&&g.infectionShapeHuman(p.id);
+                const bool identity=g.infectionShapeName(p.id)=="CAPTAIN_MASON"&&g.infectionShapeHuman(p.id)==(view!="shifter-last-reveal");
                 const bool ping=view!="shifter-ping"||(!g.squadState.pings.empty()&&g.squadPingKind(g.squadState.pings.back())==squad::OBJECTIVE);
                 logLine("[shifter-identity] %s copied=%s ordinary-ping=%d",identity&&ping?"PASS":"FAIL",g.infectionShapeName(p.id).c_str(),ping);
+                if(lastSurvivor){
+                    const auto illusion=infectionShapeIllusion(g.pvpm,local.id);
+                    const bool expect=view=="shifter-last-tab"||view=="shifter-last-glitch";
+                    const bool correct=g.pvpm.infectionCount(INFECTION_SURVIVOR)==1&&s.target==3&&target.team==INFECTION_INFECTED&&bool(illusion)==expect&&(!expect||illusion.row==3);
+                    logLine("[shifter-last-survivor] %s actual=1 displayed=%d source=%d viewer=%s disguise=%d",correct?"PASS":"FAIL",1+(illusion?1:0),s.target,firstPerson?"infected":"human",s.human);
+                }
             }
         }
         if(view=="shifter-gameplay"){
