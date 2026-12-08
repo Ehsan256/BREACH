@@ -1,6 +1,7 @@
 #include "game.h"
 #include "armory_net.h"
 #include "hud_layout.h"
+#include "infection_shifter_view.h"
 #include <cmath>
 #include <iomanip>
 #include <sstream>
@@ -8,6 +9,29 @@
 namespace {
 bool live(const PvpPlayer* p){return p&&p->present&&p->connected&&p->alive&&p->health>0;}
 bool named(const std::string& name){return !name.empty()&&name!="PLAYER";}
+}
+
+InfectionShapeIllusion infectionShapeIllusion(const PvpMatch& match,int viewer) {
+    InfectionShapeIllusion view;
+    const auto* observer=match.find(viewer);
+    if(!match.active||match.mode!=PVP_INFECTION||match.over||match.infection.phase!=INFECTION_ACTIVE||
+       !live(observer)||observer->team!=INFECTION_SURVIVOR||match.infectionCount(INFECTION_SURVIVOR)!=1)return view;
+    for(const auto& p:match.pl){
+        const auto& s=p.infection.shape;
+        if(!live(&p)||p.team!=INFECTION_INFECTED||p.infection.kind!=INFECTION_SHAPE_SHIFTER||
+           !s.human||s.serial<=0||s.life!=p.life||s.target==viewer||s.name.empty())continue;
+        const auto* identity=match.find(s.target);
+        if(identity&&identity->team!=INFECTION_INFECTED)continue;
+        // Several mimics still fabricate only one additional survivor. Keep a
+        // stable choice on all peers; removing it lets another active mimic win.
+        if(view&&(s.at>view.at||(s.at==view.at&&p.id>view.actor)))continue;
+        view.actor=p.id;view.at=s.at;view.name=s.name;
+        view.row=identity&&identity->present&&identity->connected?identity->id:p.id;
+        // Reconnecting slots stay in the roster temporarily. Hide that stale
+        // row when borrowing the caster's slot so the copied name occurs once.
+        view.hiddenRow=identity&&!identity->connected?identity->id:0;
+    }
+    return view;
 }
 
 bool Game::infectionShapeHuman(int id) const {
@@ -31,9 +55,9 @@ std::string Game::infectionShapeName(int id) const {
     const auto& s=p->infection.shape;
     if(named(s.name))return s.name;
     // An identity snapshot may precede the target's named roster packet. Use
-    // only that copied human, never a different survivor or the monster's name.
+    // only the captured source, never an unrelated player's identity.
     const auto* target=pvpm.find(s.target);
-    if(live(target)&&target->life==s.targetLife&&target->team==INFECTION_SURVIVOR){
+    if(target&&target->present&&target->connected&&target->life==s.targetLife){
         const auto* peer=net.findById(s.target);
         if(peer&&named(peer->name))return peer->name.substr(0,23);
         if(named(target->name))return target->name.substr(0,23);
@@ -50,13 +74,24 @@ bool Game::infectionShapeAction(int id,int epoch,int life,int request) {
     auto finish=[&](int result){s.result=result;infectionBroadcastState();return result==ISH_CHANGED;};
     if(s.serial>0&&pvpm.t<s.at+INFECTION_SHAPE_TRANSITION)return finish(ISH_BUSY);
     if(!s.human){
+        const int survivors=pvpm.infectionCount(INFECTION_SURVIVOR);
+        if(survivors==0)return finish(ISH_NO_HUMAN);
+        const bool lastSurvivor=survivors==1;
         const PvpPlayer* target=nullptr;float closest=1e30f;
-        for(const auto& candidate:pvpm.pl)if(live(&candidate)&&candidate.team==INFECTION_SURVIVOR&&net.findById(candidate.id)){
+        for(const auto& candidate:pvpm.pl)if(candidate.present&&candidate.connected&&candidate.life>0&&net.findById(candidate.id)){
+            if(lastSurvivor){
+                if(candidate.team!=INFECTION_INFECTED||candidate.id==id)continue;
+            }else if(!live(&candidate)||candidate.team!=INFECTION_SURVIVOR)continue;
             const float distance=length2(candidate.pos-p->pos);
-            if(distance<closest||(distance==closest&&target&&candidate.id<target->id)){target=&candidate;closest=distance;}
+            // A living infected's original operator is preferred; a respawning
+            // teammate is also a valid identity. The sole human is never copied.
+            if(!target||(live(&candidate)&&!live(target))||(live(&candidate)==live(target)&&
+               (distance<closest||(distance==closest&&candidate.id<target->id)))){target=&candidate;closest=distance;}
         }
+        if(lastSurvivor&&!target)target=p; // 1v1: use the mimic's own human identity.
         if(!target)return finish(ISH_NO_HUMAN);
-        const auto& human=*net.findById(target->id);
+        const auto* source=net.findById(target->id);if(!source)return finish(ISH_NO_HUMAN);
+        const auto& human=*source;
         const int weapon=clampInt(human.weapon,0,WEAPON_COUNT-1);
         int optic=0;bool suppress=false,grip=false;unpackAttach(human.attach,weapon,optic,suppress,grip);
         s.weapon=human.armoryConfigured&&human.armoryConfig.weapon==weapon?human.armoryConfig:
@@ -133,7 +168,8 @@ void Game::infectionShapeHud() {
     else if(s.serial&&pvpm.t<s.at+INFECTION_SHAPE_TRANSITION)label="REFORMING...";
     else if(gameTime<f.feedbackUntil&&s.result==ISH_NO_HUMAN)label="NO LIVING HUMAN TO COPY";
     else label=infectionShapeHuman(p->id)?"YOU ARE MIMICKING "+infectionShapeName(p->id):
-        keyName(g_set.key[ACT_GRENADE])+" / COPY NEAREST LIVING HUMAN / UNLIMITED";
+        keyName(g_set.key[ACT_GRENADE])+(pvpm.infectionCount(INFECTION_SURVIVOR)==1?
+            " / BORROW AN INFECTED'S HUMAN IDENTITY / UNLIMITED":" / COPY NEAREST LIVING HUMAN / UNLIMITED");
     const float u=hud720(float(width),float(height));
     hud.centered(fontSmall,width*.5f,height*.73f,hudFit(.35f*u,fontSmall.measure(label,.35f*u),width*.8f),{.95f,.34f,.37f,1},label);
     if(infectionShapeHuman(p->id))hud.centered(fontSmall,width*.5f,height*.73f+24*u,.29f*u,{.8f,.7f,.7f,1},

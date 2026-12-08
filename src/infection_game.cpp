@@ -3,6 +3,7 @@
 #include "hud_layout.h"
 #include "mapdef.h"
 #include "extraction_assets.h"
+#include "infection_shifter_view.h"
 
 #include <algorithm>
 #include <cmath>
@@ -404,6 +405,7 @@ void Game::infectionHud() {
     const auto& round = pvpm.infection;
     const auto* local = pvpm.find(pvpLocalId());
     const bool infected = infectionInfected(pvpLocalId());
+    const auto illusion=infectionShapeIllusion(pvpm,pvpLocalId());
     const float u = hudUi((float)width, (float)height);
     const float x = width * .5f, y = hudLayout((float)width, (float)height)[HE_STATUS].y;
     const Vec4 pale(.80f, .91f, .93f, 1), red(1, .47f, .37f, 1);
@@ -416,14 +418,14 @@ void Game::infectionHud() {
     char timer[20];
     std::snprintf(timer, sizeof timer, "%02d:%02d", seconds / 60, seconds % 60);
     const char* phase = round.phase == INFECTION_WAITING ? "WAITING FOR 2 PLAYERS" :
-        round.phase == INFECTION_PREPARING ? "FIND COVER" : round.last > 0 ? "LAST SURVIVOR" : "OUTBREAK";
+        round.phase == INFECTION_PREPARING ? "FIND COVER" : round.last > 0&&!illusion ? "LAST SURVIVOR" : "OUTBREAK";
     ModeHud m;
     m.score.show = true;
     m.score.clock = round.phase == INFECTION_WAITING ? "--:--" : timer;
     m.score.clockColor = seconds <= 30 ? red : pale;
     m.score.caption = phase;
-    m.score.left = {"SURVIVORS", std::to_string(pvpm.infectionCount(INFECTION_SURVIVOR)), pale};
-    m.score.right = {"INFECTED", std::to_string(pvpm.infectionCount(INFECTION_INFECTED)), red};
+    m.score.left = {"SURVIVORS", std::to_string(pvpm.infectionCount(INFECTION_SURVIVOR)+(illusion?1:0)), pale};
+    m.score.right = {"INFECTED", std::to_string(std::max(0,pvpm.infectionCount(INFECTION_INFECTED)-(illusion?1:0))), red};
     std::string status;
     if (round.phase == INFECTION_ACTIVE) {
         // Zombies see their own respawns; Survivors see what the horde has left in total.
@@ -442,7 +444,7 @@ void Game::infectionHud() {
         status += (status.empty()?"":" / ")+std::string(routes[sector].name);
     }
     if (local) {
-        const char* role = round.first == local->id ? "PATIENT ZERO" : infected ? "INFECTED" : round.last == local->id ? "LAST SURVIVOR" : "SURVIVOR";
+        const char* role = round.first == local->id ? "PATIENT ZERO" : infected ? "INFECTED" : round.last == local->id&&!illusion ? "LAST SURVIVOR" : "SURVIVOR";
         std::string action;
         if (infected && local->alive) {
             action = infectionListening()?" / LISTENING":infectionAttackCharge>0?" / HOLD TO LUNGE":

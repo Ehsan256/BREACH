@@ -2,6 +2,7 @@
 // low-health effects, health regen rule, armor, end-of-wave summary card, live scoreboard (Tab).
 // Everything here is Game member functions (declared in game.h, state in hud_fx.h).
 #include "game.h"
+#include "infection_shifter_view.h"
 #include "armory_game.h"
 #include "hud_layout.h"
 #include "pad.h"
@@ -837,7 +838,9 @@ void Game::drawHudFx(const Mat4& vp) {
     {
         float ny = noticeY0;
         int nn = 0;
+        const bool illusion=bool(infectionShapeIllusion(pvpm,pvpLocalId()));
         for (auto& f : feeds) {
+            if(illusion&&(f.text=="YOU ARE THE LAST SURVIVOR"||f.text=="LAST SURVIVOR!"))continue;
             if (wpnMenuOpen || nn++ >= (comboOn ? 2 : 3)) break;   // the third line belongs to the combo label
             float a = clampf(f.t / 1.2f, 0.0f, 1.0f);
             float ns = hudFit(0.42f * ui, fontSmall.measure(f.text, 0.42f * ui), HL[HE_NOTICES].w);
@@ -905,13 +908,19 @@ void Game::drawScoreboard() {
     std::vector<Row> rows;
     int myAcc = accuracyPct();
     const bool siegeScores=christmasOn()&&christmas.stage==CHRISTMAS_SIEGE;
+    const auto illusion=infectionShapeIllusion(pvpm,pvpLocalId());
     if (pvpOn()) {
         for(const auto& p:pvpm.pl)if(p.present){
+            if(illusion.hides(p.id))continue;
             Row r;r.name=p.name;r.team=p.team;r.local=p.id==pvpLocalId();r.alive=p.alive;
             r.kills=p.kills;r.deaths=p.deaths;r.score=p.score;r.hs=p.headshots;r.assists=p.teamwork.assists+p.teamwork.recon;r.bonus=p.teamwork.bonus;
             if(siegeScores)if(const auto* cookie=christmas.find(p.id))r.kills=cookie->siegeKills;
             r.acc=p.shots>0?clampInt((int)std::lround(100.f*p.hits/p.shots),0,100):-1;
             if(const auto* peer=net.findById(p.id)){r.name="L"+std::to_string(peer->level)+" "+p.name;r.ping=peer->local&&net.isHost()?0:peer->ping;}
+            if(illusion.replaces(p.id)){
+                r.team=INFECTION_SURVIVOR;r.alive=true;r.name=illusion.name;
+                if(const auto* peer=net.findById(p.id))r.name="L"+std::to_string(peer->level)+" "+illusion.name;
+            }
             r.juggernaut=juggernautOn()&&p.id==pvpm.juggernautId;r.held=p.objective;
             rows.push_back(r);
         }
@@ -974,6 +983,9 @@ void Game::drawScoreboard() {
     if(pvpOn())mode=PVP_MODE_NAMES[pvpm.mode];
     L(cName, py + 14.0f * ui, 0.74f * ui, H_WHITE, "SCOREBOARD");
     std::string sub = mode + "   " + mapDisplayName((int)mapIndex) + "   " + DIFF_NAMES[(int)difficulty];
+    if(infectionOn())sub=mode+"   "+mapDisplayName((int)mapIndex)+"   SURVIVORS "+
+        numS(pvpm.infectionCount(INFECTION_SURVIVOR)+(illusion?1:0))+" / INFECTED "+
+        numS(std::max(0,pvpm.infectionCount(INFECTION_INFECTED)-(illusion?1:0)));
     L(cName, py + 14.0f * ui + 34.0f * ui, hudFit(0.44f * ui, fontSmall.measure(sub, 0.44f * ui), panelW - 44.0f * ui), H_DIM, sub);
     {
         std::string right = (gameMode == MODE_ZOMBIE ? "ROUND " : "WAVE ") + numS(wave) + "   TIME " + clockS(gameTime - h.runT0);
@@ -1029,7 +1041,29 @@ void Game::drawScoreboard() {
         }
         L(cName, fyy, hudFit(0.42f * ui, fontSmall.measure(b, 0.42f * ui), panelW - 44.0f * ui), H_DIM, b);
     }
+    // Brief chromatic tearing over the panel, never a full-screen flash. The
+    // fabricated roster stays legible and has no label that gives it away.
+    const float glitchPhase=std::fmod(std::max(0.f,pvpm.t-illusion.at),2.8f);
+    const bool glitch=illusion&&(pvpm.t-illusion.at<.45f||glitchPhase<.22f);
+    if(glitch){
+        const float shift=3.f*ui*std::sin(gameTime*37.f);
+        for(const auto& t:small){
+            hud.text(*t.f,t.x+shift,t.y,t.s,{.95f,.12f,.22f,.24f},t.t,false);
+            hud.text(*t.f,t.x-shift,t.y+ui,t.s,{.16f,.85f,1,.2f},t.t,false);
+        }
+    }
     for (auto& t : small) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
+    if(illusion){
+        // Bound the strips directly. Changing the HUD's GL scissor here can
+        // clip other HUD passes when the driver batches their text draws.
+        const float scan=std::fmod(std::max(0.f,gameTime)*.24f,1.f);
+        hud.rect(px,py+(panelH-2*ui)*scan,panelW,2*ui,{.24f,.86f,.94f,.12f});
+        if(glitch)for(int i=0;i<4;++i){
+            const float at=std::fmod(scan+i*.217f,1.f);
+            const float band=(i%2?2.f:5.f)*ui;
+            hud.rect(px+panelW*.03f,py+(panelH-band)*at,panelW*.94f,band,{.8f,.12f,.23f,.09f});
+        }
+    }
 }
 
 // =====================================================================================================
