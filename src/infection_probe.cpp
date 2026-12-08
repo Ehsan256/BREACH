@@ -62,7 +62,7 @@ void infectionNativeProbe(Game& g,float){
         if(caster){local.infection.kind=local.infection.selected=g.infectionPreference=INFECTION_MIND_CONTROLLER;g.infectionMindControl.preview=2;}
         if(view=="mind-red"||view=="mind-cast"){
             auto& m=actor.infection.mind;m.serial=m.request=1;m.life=actor.life;m.target=local.id;m.targetLife=local.life;
-            m.result=IM_LOCKED;m.at=g.pvpm.t-1;m.until=m.at+5;m.ready=m.at+40;m.anchor=origin;m.yaw=0;m.pitch=-.12f;
+            m.result=IM_LOCKED;m.at=g.pvpm.t-1;m.until=m.at+INFECTION_MIND_SECONDS;m.ready=m.at+INFECTION_MIND_RECHARGE;m.anchor=origin;m.yaw=0;m.pitch=-.12f;
             if(view=="mind-cast"){
                 // Keep the presentation lock valid without applying red vision
                 // to the observing player. This is not a LAN verification.
@@ -83,7 +83,7 @@ void infectionNativeProbe(Game& g,float){
             if(stage==1){
                 g.keys[g_set.key[ACT_FORWARD]]=g.keys[g_set.key[ACT_JUMP]]=true;g.mouseDX=120;g.mouseDY=80;
                 g.updatePlayerMotion(.016f);
-                if(g.pvpm.t<began+5){
+                if(g.pvpm.t<began+INFECTION_MIND_SECONDS){
                     if(length(g.player.pos-anchor)>.02f||std::fabs(g.player.yaw-yaw)>.01f||!g.infectionMindVision()){
                         logLine("[mind-gameplay] FAIL body camera or red vision escaped lock");stage=-1;
                     }

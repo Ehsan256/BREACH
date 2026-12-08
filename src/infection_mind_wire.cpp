@@ -8,7 +8,7 @@ void infectionMindEncode(std::ostream& out,const InfectionMind& m) {
     out<<' '<<m.result<<' '<<m.serial;
     if(!m.serial)return;
     // Round the shared origin once. Independently rounding float deadlines
-    // near half a millisecond can otherwise turn a valid 5s lock into 5001ms
+    // near half a millisecond can otherwise extend a valid lock by 1ms
     // and make the strict snapshot decoder reject the rest of the match.
     const auto at=std::lround(m.at*1000);
     out<<' '<<m.life<<' '<<m.target<<' '<<m.targetLife<<' '<<at
@@ -25,7 +25,8 @@ bool infectionMindDecode(std::istream& in,InfectionMind& m,int life,float now) {
     int at,until,ready,yaw,pitch,x,y,z,liftHeight;
     if(!(in>>m.life>>m.target>>m.targetLife>>at>>until>>ready>>yaw>>pitch>>x>>y>>z>>m.lift>>liftHeight)||
        m.life<1||m.life>life||m.target<1||m.target>1000000||m.targetLife<1||m.targetLife>1000000||
-       at<0||at>(now+.1f)*1000||at>10000000||(until!=0&&until!=at+5000)||ready!=at+40000||
+       at<0||at>(now+.1f)*1000||at>10000000||
+       (until!=0&&until!=at+std::lround(INFECTION_MIND_SECONDS*1000))||ready!=at+std::lround(INFECTION_MIND_RECHARGE*1000)||
        yaw< -3142||yaw>3142||pitch< -1520||pitch>1520||
        x< -200000||x>200000||y< -200000||y>200000||z< -200000||z>200000||
        m.lift< -1||m.lift>1||liftHeight<0||liftHeight>12000||(m.lift<0&&liftHeight!=0))return false;
