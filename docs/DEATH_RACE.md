@@ -1,6 +1,6 @@
 # Death Race
 
-Host a LAN lobby, choose **Death Race**, select Blue or Red, and start on **Christmas Circuit**. Use the same build on every computer. Each car has a driver and an exposed rear gunner; three players give one team a solo driver who can also shoot. Two solo drivers can race, and the lobby admits at most four people.
+Host a LAN lobby, choose **Death Race**, select Blue or Red, and start on **Christmas Circuit**. Use the same build on every computer. Each car has a driver and an exposed rear gunner, and both can shoot. Two solo drivers can race, and the lobby admits at most four people.
 
 | Default control | Action |
 | --- | --- |
@@ -9,12 +9,16 @@ Host a LAN lobby, choose **Death Race**, select Blue or Red, and start on **Chri
 | Shift | Spend Nitro for extra acceleration and speed |
 | Space + steering at speed | Drift |
 | Space without steering | Brake |
-| Mouse / right click / R | Existing aiming, sights and reload |
+| Mouse / left click / right click / R | Look / fire / aim / reload in either seat |
 | F | Exchange driver and rear gunner seats |
 | Backspace during a rollover | Recover twice as quickly |
 | Hold Backspace while nearly stopped | Return to the last checkpoint |
 
-The rear gunner uses the existing arsenal, selected with X, including weapon builds, sights and reload animations. A paired driver operates the car while the gunner aims freely, including behind the vehicle. On-foot gadgets remain disabled in this mode.
+Both seats use the existing arsenal, selected with X, including weapon builds, sights and reload animations. Drivers steer with WASD while aiming independently with the mouse, and can shoot and reload with a rear passenger aboard. Driving does not turn their weapon aim. The visible driver holds and animates the weapon, and its hitbox follows the same seated pose. On-foot gadgets remain disabled in this mode. Countdown, death, seat exchange and rollover still block firing.
+
+The cockpit has two physical hinged pedals, a stitched steering rim with metal spokes, an instrument hood, vents and switches. The accelerator depresses under forward or reverse throttle; S first presses the brake when moving forward, and Space also presses the brake. Both pedals release when input ends or the driver loses control. The steering wheel turns with the front-wheel steering input. Pedal travel is host-owned, replicated, and interpolated on remote computers.
+
+Speedometer and tachometer needles, a digital speed readout, forward/neutral/reverse gear display, Nitro and armor bars, and brake/boost lamps follow the car's state. RPM falls on simulated gear changes and responds to throttle and Nitro. Ignition and gauge lighting turn off when the driver is dead or the vehicle is disabled. The instruments and pedals can be inspected by looking down in the driver's seat; the shooting view remains available above the dashboard.
 
 Two laps decide the winner. Checkpoints must be crossed in order and in the forward direction. At eight minutes, the greatest validated race progress wins; equal progress uses earlier checkpoint arrival and then a deterministic alternating tie-break. A team without any connected crew forfeits after fifteen seconds.
 
@@ -56,25 +60,34 @@ Five original synthesized cues cover engine, Nitro, wind, skid and tire impacts.
 - `src/death_race_track.cpp`: shared pickup layout, atomic collection and winter surface rules.
 - `src/death_race_game.cpp`: input leases, authoritative weapon/component hits, crew lifecycle and local prediction.
 - `src/death_race_render.cpp`, `death_race_glass.cpp`, `death_race_effects.cpp`: cached meshes, glass, HUD, local particles, camera and sound.
+- `src/death_race_cockpit.cpp` / `.h`: physical wheel and pedal transforms, instrument values, cached dashboard geometry and animated gauges.
 - `src/level_death_race.cpp`: visible ice, warning signs and snowbanks on the existing Christmas circuit.
 - `src/audio.cpp`, `game_update.cpp`, `game_net.cpp`: appended audio cues, bounded headlight pools and seated presentation.
 - `assets/tuning/death_race.json`: editable, validated gameplay values; restart the match after changing them.
 
-The host owns health, components, pickups, shields, roles, checkpoints and results. Inputs expire after a short lease and travel at 30 Hz. Vehicle snapshots run at 20 Hz, with reliable round/role/objective transitions. Clients predict driving and interpolate remote cars; prediction never grants damage, repairs or progress. Epoch, life, sequence and seat revision checks reject stale actions. Protocol 93 requires matching builds.
+The host owns health, components, pickups, shields, roles, checkpoints and results. Inputs expire after a short lease and travel at 30 Hz. Vehicle snapshots run at 20 Hz, with reliable round/role/objective transitions. Clients predict driving and interpolate remote cars; prediction never grants damage, repairs or progress. Epoch, life, sequence and seat revision checks reject stale actions. Protocol 94 adds cockpit pedal travel and requires matching builds on every PC.
 
-All added state, including pickup timers, fits one datagram. The native stress test encodes maximum tuning values and large counters in **971 bytes**, below the 1,400-byte payload limit. Cosmetics are derived locally rather than transmitted as particle messages. Vehicle and pickup meshes are cached, effects are distance culled and rate limited, and headlights use the existing graphics-quality light budget.
+All added state, including pickup timers and pedals, fits one datagram. The native stress test encodes maximum tuning values and large counters in **991 bytes**, below the 1,400-byte payload limit. Cosmetics are derived locally rather than transmitted as particle messages. Vehicle, cockpit and pickup meshes are cached, effects are distance culled and rate limited, and headlights use the existing graphics-quality light budget.
 
 ## Verification
 
+The driver/cockpit follow-up was rebuilt and tested on 2026-12-09. Death Race rules/game integration passed **81 checks** and the three/four-player localhost UDP suite passed **39 checks**. Added coverage exercises a host driver firing with a rear passenger, a remote driver steering and firing without rotating weapon aim, reloading while accelerating, actual launcher impacts, pedal replication, gauge values and seated weapon/head geometry. All **852** rerun PvP rules, PvP UDP, Infection Shape Shifter and menu checks passed. Health assertions account for the existing three-decimal network encoding after fractional explosion damage.
+
+The new geometry and instrument logic live in `death_race_cockpit.cpp`; no external assets are needed. Pedals and the wheel animate from driving input; character hands use the existing weapon grip and reload poses. The driver's vehicle HUD sits at the right of the screen to keep the lower cockpit instruments visible.
+
+Six native scenes were captured and inspected: driver, rear gunner, both vehicles from outside, accelerating cockpit, braking cockpit and the pedal footwell. The cockpit scenes use the actual seated player camera. Final pedal clearance and HUD fitting changes were rebuilt and recaptured; all 81 rules/integration checks still pass.
+
+The final medium-quality boost benchmark on Intel UHD 630 at 1280x720 measured **31.39 ms average (32 FPS), 38.43 ms p95**, with 0.293 ms gameplay update and 24.07 ms GPU time. This now includes the driver's visible weapon (1.18 ms GPU viewmodel cost); the earlier Phase 2 scene hid it. The integrated-GPU scene remains below 60 FPS. Physical multi-PC LAN testing was unavailable.
+
 ```powershell
 .\build.ps1 -Out build_melee_review -MaxJobs 8 -SkipOptionalMaps
-.\tools\run-headless-tests.ps1 -Build build_melee_review -Label race2 -Suites death-race-test,death-race-nettest
+.\tools\run-headless-tests.ps1 -Build build_melee_review -Label cockpit -Suites death-race-test,death-race-nettest
 .\tools\capture-death-race.ps1 -Build build_melee_review
 .\tools\benchmark-pvp.ps1 -Build build_melee_review -Label race2-boost -Maps 35 -Mode 2 -Environment @{MW4_DEATH_RACE_PROBE='boost'}
 .\run-tests.ps1 -Out build_melee_review -Suites death-race,death-race-net -Jobs 2
 ```
 
-The Windows build completed successfully. Native verification on 2026-12-09:
+The Windows build completed successfully. Phase 2 verification before the driver/cockpit follow-up on 2026-12-09:
 
 | Suite | Passed / failed | Coverage |
 | --- | --- | --- |

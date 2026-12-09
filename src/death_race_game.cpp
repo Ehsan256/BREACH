@@ -19,13 +19,13 @@ Vec3 Game::deathRaceBody(int id,bool visual)const{
     const auto* car=deathRaceVehicle(id,visual);if(!car)return {};
     const int role=race.roleOf(id);Vec3 seat=deathRaceSeat(*car,role);
     if(car->swap>0)seat=lerp(deathRaceSeat(*car,1-role),seat,smoothstepf(0,1,1-car->swap/race.config.swapSeconds));
-    float yaw=car->yaw;if(role==DR_GUNNER||race.solo(race.teamOf(id))){if(id==pvpLocalId())yaw=player.yaw;else if(const auto* peer=net.findById(id))yaw=visual?peer->rYaw:peer->yaw;}
+    float yaw=car->yaw;if(id==pvpLocalId())yaw=player.yaw;else if(const auto* peer=net.findById(id))yaw=visual?peer->rYaw:peer->yaw;
     return seat-(Mat4::rotationY(yaw)*Mat4::rotationX(car->pitch)*Mat4::rotationZ(car->roll)).transformDir({0,.55f,0});
 }
 bool Game::deathRaceCanFire(int id)const{
     if(!deathRaceOn())return true;if(id<0)id=pvpLocalId();const auto* p=pvpm.find(id);const auto* c=deathRaceVehicle(id);
     return race.phase==DR_RACING&&!pvpm.over&&p&&p->alive&&c&&c->health>0&&c->respawn<=0&&c->swap<=0&&c->rollover<=0&&
-        (race.roleOf(id)==DR_GUNNER||race.solo(p->team));
+        race.roleOf(id)!=DR_NO_SEAT;
 }
 void Game::deathRaceAnchor(){
     if(!deathRaceOn())return;
@@ -76,26 +76,26 @@ void Game::deathRaceUpdate(float dt){
         for(int t=0;t<2;t++){const auto& c=race.cars[t];const auto it=raceRt.leases.find(c.driver);const auto* p=pvpm.find(c.driver);
             if(it!=raceRt.leases.end()&&p&&it->second.life==p->life&&it->second.revision==c.revision&&it->second.until>=raceRt.age)inputs[t]=it->second.input;
         }
-        const int before=race.event;const auto* previousCar=deathRaceVehicle(me);const float previousYaw=previousCar?previousCar->yaw:0;
+        const int before=race.event;
         const int wrecks[2]={race.cars[0].destructions,race.cars[1].destructions};
         race.tick(dt,actors,inputs,[this](const Vec3& p,float r){return circleBlocked(p.x,p.z,p.y,r,1.1f,0);});
         for(int t=0;t<2;++t)if(wrecks[t]!=race.cars[t].destructions)deathRaceKillCrew(t);
         raceRt.visual=race.cars;raceRt.ready=true;
-        if(controls&&race.roleOf(me)==DR_DRIVER&&!race.solo(race.teamOf(me)))player.yaw+=turn(race.cars[race.teamOf(me)].yaw-previousYaw);
         raceRt.sync-=dt;
         if(net.isHost()&&(raceRt.sync<=0||before!=race.event)){raceRt.sync=1.f/20;++race.sequence;net.sendThrowable(deathRaceEncode(race),before!=race.event);}
     }else if(raceRt.ready){
         for(int t=0;t<2;t++){auto& visual=raceRt.visual[t];const auto& target=race.cars[t];
-            const Vec3 prior=visual.pos;const float priorYaw=visual.yaw;const bool localDriver=target.driver==me;
+            const bool localDriver=target.driver==me;
             if(localDriver&&controls&&race.phase==DR_RACING&&target.driverAlive&&target.respawn<=0)deathRaceDrive(visual,input,dt,race.config);
             else if(raceRt.age<.15f&&target.driverAlive&&target.respawn<=0)visual.pos+=target.vel*dt;
             const Vec3 expected=target.pos+target.vel*std::min(.10f,raceRt.age);
             const float blend=length2(expected-visual.pos)>12*12||visual.revision!=target.revision?1.f:1-std::exp(-dt*(localDriver?5.f:15.f));
             Vec3 pos=lerp(visual.pos,expected,blend);float yaw=turn(visual.yaw+turn(target.yaw-visual.yaw)*blend),wheels=visual.wheels;
             const bool predictedBoost=visual.boosting,predictedDrift=visual.drifting;
+            const float gas=visual.acceleratorPedal,brake=visual.brakePedal;
             visual=target;visual.pos=pos;visual.yaw=yaw;visual.wheels=localDriver?wheels:target.wheels+target.speed*std::min(.10f,raceRt.age)/.62f;
+            visual.acceleratorPedal=lerpf(gas,target.acceleratorPedal,blend);visual.brakePedal=lerpf(brake,target.brakePedal,blend);
             if(localDriver&&controls){visual.boosting=predictedBoost;visual.drifting=predictedDrift;}
-            if(localDriver&&race.solo(t)==false&&controls)player.yaw+=turn(yaw-priorYaw);
         }
     }
     if(raceRt.announced!=race.phase){raceRt.announced=race.phase;if(race.phase==DR_RACING){addFeed("DEATH RACE - DRIVE / F SWAP SEATS / WIN THE CIRCUIT",{1,.78f,.3f});audio.play(SND_WAVE_START,.6f);}}
@@ -145,7 +145,7 @@ bool Game::deathRaceRead(int sender,const std::string& line){
 bool Game::deathRaceRayPlayer(int id,const Vec3& ro,const Vec3& rd,float maximum,float& hit,bool& head)const{
     const auto* c=deathRaceVehicle(id,true);const auto* p=pvpm.find(id);if(!c||!p||!p->alive||c->respawn>0)return false;
     const Vec3 root=deathRaceBody(id,true);float best=maximum,a,b;bool found=false;
-    float yaw=c->yaw;if(race.roleOf(id)==DR_GUNNER||race.solo(p->team)){if(id==pvpLocalId())yaw=player.yaw;else if(const auto* peer=net.findById(id))yaw=peer->rYaw;}
+    float yaw=c->yaw;if(id==pvpLocalId())yaw=player.yaw;else if(const auto* peer=net.findById(id))yaw=peer->rYaw;
     const Mat4 inverse=Mat4::rotationZ(-c->roll)*Mat4::rotationX(-c->pitch)*Mat4::rotationY(-yaw);
     const Vec3 origin=inverse.transformDir(ro-root),direction=inverse.transformDir(rd);
     // The seated pelvis is .55 above the model root; the head remains directly

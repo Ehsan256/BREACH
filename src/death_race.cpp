@@ -133,6 +133,9 @@ void deathRaceDrive(DeathRaceCar& c,const DeathRaceInput& input,float dt,const D
         c.boostCooldown=std::max(0.f,c.boostCooldown-h);c.nearMissCooldown=std::max(0.f,c.nearMissCooldown-h);
         c.drifting=input.brake&&std::fabs(steer)>.18f&&c.speed>config.driftMinimumSpeed&&c.grounded;
         c.braking=(input.brake&&!c.drifting)||throttle*c.speed<-.1f;
+        const float pedalBlend=1-std::exp(-h*18);
+        c.acceleratorPedal=lerpf(c.acceleratorPedal,c.braking?0.f:std::fabs(throttle),pedalBlend);
+        c.brakePedal=lerpf(c.brakePedal,input.brake||c.braking?1.f:0.f,pedalBlend);
         const bool canBoost=input.nitro&&throttle>.1f&&!input.brake&&c.boostCooldown==0&&c.nitro>=(c.boosting?.01f:15.f);
         if(c.boosting&&!canBoost)c.boostCooldown=config.nitroCooldown;
         c.boosting=canBoost;
@@ -225,10 +228,13 @@ void DeathRaceState::recover(int t,bool wreck){
     auto& c=cars[t];auto p=deathRaceTrackAt(c.passed*deathRaceTrackLength()/DEATH_RACE_GATES+2);
     c.pos=p.pos+Vec3(-p.tangent.z,0,p.tangent.x)*(t?2.6f:-2.6f);c.yaw=yawOf(p.tangent);
     c.speed=c.steer=c.pitch=c.roll=0;c.vel={};c.grounded=true;c.recover=c.rollover=0;c.boosting=c.drifting=false;c.airTime=c.airDistance=c.landing=0;
+    c.acceleratorPedal=c.brakePedal=0;c.braking=false;
     if(wreck){c.health=config.health;c.protect=config.protection;c.tires.fill(config.tireHealth);c.zones.fill(config.zoneHealth);c.nitro=std::min(c.nitro,config.nitroCapacity*.6f);c.shield=0;}c.respawn=0;++c.event;++event;
 }
 void DeathRaceState::tick(float dt,const std::vector<DeathRaceActor>& list,const std::array<DeathRaceInput,2>& controls,const DeathRaceObstacle& blocked){
-    if(!std::isfinite(dt)||dt<0)return;dt=std::min(dt,.1f);roster(list);if(phase==DR_FINISHED)return;
+    if(!std::isfinite(dt)||dt<0)return;dt=std::min(dt,.1f);roster(list);
+    for(auto& c:cars)if(phase!=DR_RACING||!c.driverAlive||c.respawn>0||c.rollover>0){c.acceleratorPedal=c.brakePedal=0;c.braking=false;}
+    if(phase==DR_FINISHED)return;
     const bool both=cars[0].driver&&cars[1].driver;
     if(phase==DR_WAITING){if(both){phase=DR_COUNTDOWN;countdown=config.countdown;++event;}return;}
     if(phase==DR_COUNTDOWN){if(!both){phase=DR_WAITING;return;}countdown=std::max(0.f,countdown-dt);if(countdown==0){phase=DR_RACING;++event;}return;}
@@ -285,6 +291,7 @@ std::string deathRaceEncode(const DeathRaceState& s){
         o<<' '<<c.shield<<' '<<c.collisionCooldown<<' '<<c.impact<<' '<<c.rollover<<' '<<c.rollDirection<<' '<<c.hitEvent<<' '<<c.lastHitPart<<' '<<c.impactEvent;}
     for(float timer:s.pickupTimers)o<<' '<<timer;
     for(const auto& c:s.cars)o<<' '<<c.pickupEvent<<' '<<c.lastPickup<<' '<<c.landingEvent<<' '<<c.landing<<' '<<c.surface;
+    for(const auto& c:s.cars)o<<' '<<c.acceleratorPedal<<' '<<c.brakePedal;
     return o.str();
 }
 bool deathRaceDecode(const std::string& wire,DeathRaceState& out){
@@ -312,5 +319,6 @@ bool deathRaceDecode(const std::string& wire,DeathRaceState& out){
     }
     for(float& timer:s.pickupTimers)if(!(in>>timer)||!finite(timer,0,s.config.pickupSeconds))return false;
     for(auto& c:s.cars)if(!(in>>c.pickupEvent>>c.lastPickup>>c.landingEvent>>c.landing>>c.surface)||c.pickupEvent<0||c.lastPickup< -1||c.lastPickup>DR_SHIELD||c.landingEvent<0||!finite(c.landing,0,1)||c.surface<0||c.surface>2)return false;
+    for(auto& c:s.cars)if(!(in>>c.acceleratorPedal>>c.brakePedal)||!finite(c.acceleratorPedal,0,1)||!finite(c.brakePedal,0,1))return false;
     if(in>>extra)return false;out=s;return true;
 }

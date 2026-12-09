@@ -1,5 +1,6 @@
 #include "game.h"
 #include "hud_layout.h"
+#include "death_race_cockpit.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -14,11 +15,11 @@ Mesh& pickupModel(int kind){static Mesh meshes[3];static bool ready=false;if(!re
         else{b.addRoundedBox({0,.12f,0},{.68f,.55f,.16f},.06f,color);for(int side:{-1,1})b.addCapsule({side*.31f,-.12f,0},{0,-.48f,0},.09f,8,color);}
         for(int i=0;i<16;++i){const float a=i*PI/8,aa=(i+1)*PI/8;b.addCapsule({std::cos(a)*.62f,-.52f,std::sin(a)*.62f},{std::cos(aa)*.62f,-.52f,std::sin(aa)*.62f},.025f,6,color);}
         meshes[k]=b.build();}ready=true;}return meshes[kind];}
-struct RaceModel { Mesh body,trim,rubber,lights,tail,wheel,rim,seat,steering,panels[4],scars[4];bool ready=false; };
+struct RaceModel { Mesh body,trim,rubber,lights,tail,wheel,rim,seat,panels[4],scars[4];bool ready=false; };
 void tube(MeshBuilder& b,Vec3 a,Vec3 end,float r,Vec3 color){b.addCapsule(a,end,r,10,color);}
 RaceModel& model(int team){
     static RaceModel models[2];auto& m=models[team];if(m.ready)return m;
-    MeshBuilder paint,steel,dark,light,tail,wheel,rim,seat,steering,panels[4],scars[4];
+    MeshBuilder paint,steel,dark,light,tail,wheel,rim,seat,panels[4],scars[4];
     const bool blue=team==0;const Vec3 color=blue?Vec3(.065f,.19f,.34f):Vec3(.40f,.045f,.025f);
     const Vec3 metal(.25f,.28f,.30f),black(.055f,.065f,.07f),silver(.57f,.61f,.63f),cloth(.12f,.14f,.14f);
     // Both models are authored from their separate Ravager/Warden concepts.
@@ -85,10 +86,6 @@ RaceModel& model(int team){
     // remains beyond the glass; neither trim nor bracing crosses the aperture.
     for(int side:{-1,1})tube(steel,{side*.88f,1.40f,.75f},{side*.88f,2.22f,.75f},.04f,metal);
     for(float y:{1.40f,2.22f})tube(steel,{-.88f,y,.75f},{.88f,y,.75f},.04f,metal);
-    dark.addRoundedBox({0,1.35f,-.96f},{1.82f,.27f,.20f},.045f,black);
-    for(int i=0;i<3;i++)light.addBox({-.63f+i*.18f,1.45f,-.845f},{.11f,.065f,.014f},{.24f,.72f,.57f});
-    for(int n=0;n<24;n++){float a=n*2*PI/24,b=(n+1)*2*PI/24;tube(steering,{.25f*std::cos(a),.22f*std::sin(a),0},{.25f*std::cos(b),.22f*std::sin(b),0},.028f,black);}
-    tube(steering,{-.24f,0,0},{.24f,0,0},.025f,metal);
     // Open rear pedestal. The whole chair rotates with the gunner's aim.
     panels[DR_REAR].addRoundedBox({0,.96f,1.43f},{1.87f,.17f,1.88f},.06f,color*.8f);
     steel.addCylinder({0,1.02f,1.45f},.16f,.73f,20,metal);
@@ -114,7 +111,7 @@ RaceModel& model(int team){
         const Vec3 size=part<2?Vec3(.12f,.013f,.018f):Vec3(.012f,.025f,.17f);
         scars[part].addBoxMat(Mat4::translation(at)*Mat4::rotationZ(.2f+i*.11f),size,{.47f,.43f,.37f});}
         m.panels[part]=panels[part].build();m.scars[part]=scars[part].build();}
-    m.body=paint.build();m.trim=steel.build();m.rubber=dark.build();m.lights=light.build();m.tail=tail.build();m.wheel=wheel.build();m.rim=rim.build();m.seat=seat.build();m.steering=steering.build();m.ready=true;return m;
+    m.body=paint.build();m.trim=steel.build();m.rubber=dark.build();m.lights=light.build();m.tail=tail.build();m.wheel=wheel.build();m.rim=rim.build();m.seat=seat.build();m.ready=true;return m;
 }
 }
 void Game::deathRaceDraw(bool shadow){
@@ -144,7 +141,7 @@ void Game::deathRaceDraw(bool shadow){
         float gunnerYaw=car.yaw;if(car.gunner==pvpLocalId())gunnerYaw=player.yaw;else if(const auto* peer=net.findById(car.gunner))gunnerYaw=peer->rYaw;
         if(!shadow){shader.set1f("uRoughness",.93f);shader.set1f("uSpecular",0);}
         shader.setMat4("uModel",root*Mat4::translation({0,1.85f,1.45f})*Mat4::rotationY(gunnerYaw-car.yaw));mesh.seat.draw();
-        shader.setMat4("uModel",root*Mat4::translation({-.45f,1.43f,-.85f})*Mat4::rotationZ(-car.steer*.75f));mesh.steering.draw();
+        drawDeathRaceCockpit(shader,car,race.config,shadow,sceneFrame.camPos);
     }
     if(!shadow){shader.set1f("uEmissive",.7f);shader.set1f("uRoughness",.35f);shader.set1f("uSpecular",.12f);
         for(int i=0;i<DEATH_RACE_PICKUPS;++i){const auto& item=deathRacePickups()[i];if(race.pickupTimers[i]>0||length2(item.pos-sceneFrame.camPos)>150*150)continue;
@@ -153,7 +150,10 @@ void Game::deathRaceDraw(bool shadow){
 }
 void Game::deathRaceHud(){
     if(!deathRaceOn()||state==ST_PAUSE)return;const auto* p=pvpm.find(pvpLocalId());if(!p)return;const auto* car=deathRaceVehicle(p->id,true);if(!car)return;
-    const float s=std::min(width/1280.f,height/720.f),w=360*s,x=width*.5f-w*.5f,y=height-154*s;
+    const bool driver=race.roleOf(p->id)==DR_DRIVER;
+    const float s=std::min(width/1280.f,height/720.f),w=360*s;
+    // The driver's physical instruments occupy the lower center of the view.
+    const float x=driver?width-w-24*s:width*.5f-w*.5f,y=driver?245*s:height-154*s;
     const Vec4 ink(.9f,.95f,1,1),gold(1,.77f,.25f,1),dim(.48f,.58f,.68f,1),team=pvpTeamColor(p->team);
     if(!wpnMenuOpen){
         const float left=18*s,top=18*s,mw=154*s,mh=166*s;
@@ -168,7 +168,7 @@ void Game::deathRaceHud(){
         hud.text(fontSmall,left+8*s,top+mh-18*s,.34f*s,pvpTeamColor(0),"BLUE");
         hud.text(fontSmall,left+mw-40*s,top+mh-18*s,.34f*s,pvpTeamColor(1),"RED");
     }
-    auto text=[&](float ox,float oy,const std::string& str,float size,Vec4 color){hud.text(fontSmall,x+ox*s,y+oy*s,size*s/24,color,str);};
+    auto text=[&](float ox,float oy,const std::string& str,float size,Vec4 color){const float scale=std::min(size*s/24,(w-ox*s)/std::max(1.f,fontSmall.measure(str,1)));hud.text(fontSmall,x+ox*s,y+oy*s,scale,color,str);};
     const float charge=clampf(car->nitro/race.config.nitroCapacity,0,1);
     const Vec4 nitro=charge<.15f?Vec4(1,.4f,.18f,1):car->boosting?Vec4(.25f,.82f,1,1):Vec4(.2f,.65f,.95f,1);
     hud.rect(x-12*s,y-49*s,w+24*s,33*s,{.025f,.045f,.06f,.9f});

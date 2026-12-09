@@ -1,6 +1,7 @@
 #include "game.h"
 #include "mapdef.h"
 #include "models.h"
+#include "death_race_cockpit.h"
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -95,6 +96,25 @@ int runDeathRaceTests(){
     stress.pickupTimers.fill(stress.config.pickupSeconds);wire=deathRaceEncode(stress);
     logLine("[death-race-wire] stressed snapshot %u bytes / 1400-byte payload limit",unsigned(wire.size()));
     check("complete state at tuning limits stays below the fragmentation budget",wire.size()<1400&&deathRaceDecode(wire,decoded));
+    auto controlsCar=carAt(300);controlsCar.driverAlive=true;DeathRaceInput controls;controls.throttle=1;
+    for(int i=0;i<20;++i)deathRaceDrive(controlsCar,controls,.02f,cfg);
+    check("accelerator pedal follows held throttle even at speed",controlsCar.acceleratorPedal>.99f&&controlsCar.brakePedal==0);
+    controls.throttle=-1;for(int i=0;i<15;++i)deathRaceDrive(controlsCar,controls,.02f,cfg);
+    check("opposite throttle presses brake before selecting reverse",controlsCar.brakePedal>.99f&&controlsCar.acceleratorPedal<.01f&&controlsCar.speed>0);
+    controls={};for(int i=0;i<20;++i)deathRaceDrive(controlsCar,controls,.02f,cfg);
+    check("both pedals release smoothly after input ends",controlsCar.brakePedal<.001f&&controlsCar.acceleratorPedal<.001f);
+    bool hinges=true;for(int i=0;i<2;++i){Vec3 rest=deathRacePedal(i,0).transformPoint({0,.25f,0}),pressed=deathRacePedal(i,1).transformPoint({0,.25f,0});hinges&=pressed.z<rest.z-.13f&&std::fabs(pressed.x-rest.x)<.001f;}
+    check("independent pedal plates pivot away from the driver",hinges);
+    const auto leftWheel=deathRaceSteering(-1).transformPoint({0,.245f,0}),rightWheel=deathRaceSteering(1).transformPoint({0,.245f,0});
+    check("steering rim turns in both directions around its mounted column",leftWheel.x<-.65f&&rightWheel.x>-.25f);
+    controlsCar.speed=-4;controlsCar.nitro=25;controlsCar.health=700;auto instruments=deathRaceInstruments(controlsCar,cfg);
+    check("dashboard reads actual reverse speed nitro and armor",std::fabs(instruments.speed-14.4f)<.01f&&instruments.gear==-1&&instruments.rpm>=850&&instruments.nitro==.25f&&instruments.armor==.5f);
+    controlsCar.speed=39;const auto fifth=deathRaceInstruments(controlsCar,cfg);controlsCar.speed=41;instruments=deathRaceInstruments(controlsCar,cfg);
+    check("tachometer does not invent a sixth gear under nitro",fifth.gear==5&&instruments.gear==5&&instruments.rpm>fifth.rpm);
+    controlsCar.respawn=1;instruments=deathRaceInstruments(controlsCar,cfg);check("disabled vehicles turn off ignition and tachometer",!instruments.powered&&instruments.rpm==0&&instruments.gear==0);
+    stress.cars[0].acceleratorPedal=.47f;stress.cars[1].brakePedal=.83f;
+    check("both pedal controls survive a complete network snapshot",deathRaceDecode(deathRaceEncode(stress),decoded)&&std::fabs(decoded.cars[0].acceleratorPedal-.47f)<.001f&&std::fabs(decoded.cars[1].brakePedal-.83f)<.001f);
+    stress.cars[0].acceleratorPedal=2;check("snapshot rejects invalid pedal travel",!deathRaceDecode(deathRaceEncode(stress),decoded));
     auto sound=std::make_unique<Audio>();check("vehicle audio bank initializes without a sound device",sound->initOffline(false,false));
     bool audible=true;for(int id=SND_RACE_ENGINE;id<=SND_RACE_TIRE;++id){audible&=sound->variationCount((SoundId)id)>0;const auto& pcm=sound->variationData((SoundId)id,0);int peak=0;for(short sample:pcm)peak=std::max(peak,std::abs(int(sample)));audible&=peak>1000&&peak<32767;}
     check("engine nitro wind skid and tire cues contain bounded non-silent audio",audible);
@@ -110,10 +130,9 @@ int runDeathRaceGameTests(Game&){
     const bool started=g.pvpStart(PVP_DEATH_RACE);check("normal PvP lifecycle starts Death Race",started);
     if(!started){g_set=settings;prog::g_profReadOnly=readOnly;return fail;}
     const int me=g.pvpLocalId();g.pvpm.addPlayer(20,1,"RED DRIVER");g.pvpm.spawnNow(20,{});g.pvpm.addPlayer(21,1,"RED GUNNER");g.pvpm.spawnNow(21,{});g.deathRaceUpdate(.02f);g.race.phase=DR_RACING;
-    check("solo player can drive and fire while paired driver cannot fire",g.deathRaceCanFire(me)&&!g.deathRaceCanFire(20)&&g.deathRaceCanFire(21));
-    g.pvpm.addPlayer(22,0,"BLUE GUNNER");g.pvpm.spawnNow(22,{});g.deathRaceUpdate(0);g.meleeTimer=0;g.melee();
-    check("paired driver cannot start a melee attack while steering",g.meleeTimer==0);
-    g.pvpm.find(22)->connected=false;g.deathRaceUpdate(0);
+    check("solo driver paired driver and rear gunner can all fire",g.deathRaceCanFire(me)&&g.deathRaceCanFire(20)&&g.deathRaceCanFire(21));
+    g.pvpm.addPlayer(22,0,"BLUE GUNNER");g.pvpm.spawnNow(22,{});g.deathRaceUpdate(0);g.meleeTimer=0;g.race.phase=DR_COUNTDOWN;g.melee();
+    check("countdown still prevents driver shooting and melee",g.meleeTimer==0&&!g.deathRaceCanFire(me));g.race.phase=DR_RACING;
     int blocked=0;for(float d=0;d<deathRaceTrackLength();d+=3){const auto point=deathRaceTrackAt(d);for(float lane:{-2.6f,0.f,2.6f}){const Vec3 at=point.pos+Vec3(-point.tangent.z,0,point.tangent.x)*lane;
         if(g.circleBlocked(at.x,at.z,at.y+.65f,1.18f,1.1f,0)){if(blocked<12)logLine("[death-race-map] blocked at %.2f %.2f %.2f distance %.2f lane %.1f",at.x,at.y,at.z,d,lane);blocked++;}
     }}check("entire circuit has a clear physical driving corridor",blocked==0);
@@ -144,15 +163,19 @@ int runDeathRaceGameTests(Game&){
         const Vec3 origin=transform.transformPoint(outside),dir=normalize(transform.transformPoint(wheel)-origin);
         wheelsHit&=g.deathRaceRayCar(origin,dir,10,hit,0,false,&part)==1&&part==DR_TIRE_FL+i;}
     check("each of four actual wheel hitboxes is separately targetable",wheelsHit);
-    const auto upright=car;bool seatedHits=true;
+    const auto upright=car;bool seatedHits=true,driverWeapon=false;const auto peerCount=g.net.players().size();
+    for(int id:{20,21}){NetPlayer peer;peer.id=id;peer.rYaw=peer.yaw=car.yaw+.8f;g.net.players().push_back(peer);}
     for(float roll:{0.f,.7f,PI})for(int id:{20,21}){car.pitch=.2f;car.roll=roll;car.rollover=roll>1?1.2f:0;g.raceRt.visual=g.race.cars;
-        Enemy actor;actor.alive=true;actor.scale=1;actor.operatorId=0;actor.operatorWeapon=W_M4;actor.raceSeat=g.race.roleOf(id);actor.racePitch=car.pitch;actor.raceRoll=car.roll;actor.pos=g.deathRaceBody(id,true);actor.yaw=car.yaw;
+        Enemy actor;actor.alive=true;actor.scale=1;actor.operatorId=0;actor.operatorWeapon=W_M4;actor.raceSeat=g.race.roleOf(id);actor.racePitch=car.pitch;actor.raceRoll=car.roll;actor.pos=g.deathRaceBody(id,true);actor.yaw=car.yaw+.8f;
+        if(id==20&&roll==0){int parts=0;enemyEmitParts(actor,0,false,[&](const Mat4&,int mesh){if(enemyMeshSlot(mesh)==SL_GUN)++parts;});driverWeapon=parts>=3;}
         // Head matrices attach at the neck; the face itself is .20 above it.
-        const Vec3 headPoint=enemyHeadMatrix(actor,0).transformPoint({0,.20f,0});const Vec3 across=deathRaceTransform(car).transformDir({1,0,0});
+        const Vec3 headPoint=enemyHeadMatrix(actor,0).transformPoint({0,.20f,0});const Vec3 across=(Mat4::rotationY(actor.yaw)*Mat4::rotationX(car.pitch)*Mat4::rotationZ(car.roll)).transformDir({1,0,0});
         const bool valid=g.deathRaceRayPlayer(id,headPoint+across*8,-across,10,hit,head)&&head;
         if(!valid)logLine("[death-race-pose] id=%d roll=%.2f head=%.3f %.3f %.3f body=%.3f %.3f %.3f",id,roll,headPoint.x,headPoint.y,headPoint.z,actor.pos.x,actor.pos.y,actor.pos.z);
         seatedHits&=valid;}
-    check("seated operator head geometry and hitboxes stay aligned during roll and pitch",seatedHits);car=upright;g.raceRt.visual=g.race.cars;
+    check("seated operator head geometry and hitboxes stay aligned during free aim roll and pitch",seatedHits);
+    check("paired driver renders the actual weapon instead of empty steering hands",driverWeapon);
+    g.net.players().resize(peerCount);car=upright;g.raceRt.visual=g.race.cars;
     // Resolve a genuine seat-to-armor shot through world and car geometry.
     g.race.cars[1].pos=g.race.cars[0].pos+deathRaceTrackAt(2).tangent*14;g.raceRt.visual=g.race.cars;g.deathRaceAnchor();
     g.curWeapon=W_M4;const Vec3 origin=g.player.pos+Vec3(0,1.45f,0),direction=normalize(g.race.cars[1].pos+Vec3(0,.7f,0)-origin);

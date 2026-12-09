@@ -1086,8 +1086,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     if(seated>0.01f)rifleM=torsoM*T(.27f,.15f,.20f)*RX(.80f)*RZ(-.20f);
     if (muzzleOut) *muzzleOut = rifleM.transformPoint(playerWeapon?wp.muzzle:Vec3(0, gd.flashY, gd.flashZ));
     if (!cb) return;
-    if(e.raceSeat==DR_DRIVER) { /* hands occupy the wheel; the solo driver still displays their firing weapon */ }
-    else if(!c.zombie&&playerWeapon&&!mountedDshk) {
+    if(!c.zombie&&playerWeapon&&!mountedDshk) {
         for(int slot=0;slot<3;slot++)(*cb)(rifleM*wp.gun,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+slot);
         if(wp.drawMagazine)(*cb)(rifleM*wp.magazine,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+3);
         Mat4 action=held==W_M134?wp.gun*T(0,0,-.70f)*RZ(c.spin):wp.action;
@@ -1192,7 +1191,6 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             Vec3 controls=torsoM.transformPoint(Vec3(sg*.178f,.09f+(.0015f*std::sin(time*3+side)),-.34f));
             grip=lerp(grip,controls,seated);curlAxis=torsoM.transformDir(Vec3(0,0,1));
         }
-        if(e.raceSeat==DR_DRIVER){const float turn=-e.raceSteer*.75f;grip=rootBase.transformPoint({sg*.22f*std::cos(turn),.88f+sg*.22f*std::sin(turn),-.50f});curlAxis=rootBase.transformDir({0,0,1});}
         if(mountedDshk) {
             const Mat4 mount=T(e.pos+Vec3(0,.98f,0))*RY(e.yaw)*T(0,0,-dshk::STANDOFF)*RX(e.operatorPitch);
             grip=mount.transformPoint({sg*.20f,0,.28f});curlAxis=mount.transformDir({0,1,0});

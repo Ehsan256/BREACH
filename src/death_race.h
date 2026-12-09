@@ -44,6 +44,7 @@ struct DeathRaceCar {
     bool grounded=true,driverAlive=false,gunnerAlive=false;
     float nitro=60,boostCooldown=0,driftTime=0,slip=0,acceleration=0,nearMissCooldown=0;
     bool boosting=false,drifting=false,braking=false;
+    float acceleratorPedal=0,brakePedal=0;
     std::array<float,4> tires={{120,120,120,120}},zones={{380,380,380,380}};
     float shield=0,collisionCooldown=0,impact=0,rollover=0,rollDirection=1,airTime=0,airDistance=0,landing=0;
     int hitEvent=0,lastHitPart=-1,impactEvent=0,pickupEvent=0,lastPickup=-1,landingEvent=0;
