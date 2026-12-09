@@ -239,7 +239,7 @@ void Game::render() {
         proj = Mat4::perspective(deg2rad(evoReplayActive()&&evoReplay.ready&&evoReplay.started?58.f:aerial?gunshipFov():fovNow), (float)width / height, aerial?.3f:.045f, christmasOn()?1450.f:aerial?800.f:infectionOn()?std::max(54.f,infectionDrawDistance()):400.f);
     }
     Vec3 camUp(0, 1, 0);
-    const float camRollNow = evoReplayActive()?0:player.camRoll + (state == ST_PLAY && !aerial && !freecam ? rpg::cameraRoll(player.launch) * g_set.fxScale : 0.0f);   // + RPG launch tumble
+    const float camRollNow = evoReplayActive()?0:player.camRoll + (state == ST_PLAY && !aerial && !freecam ? (deathRaceOn()?raceRt.viewRoll:rpg::cameraRoll(player.launch)*g_set.fxScale) : 0.0f);
     if (!evoReplayActive() && state == ST_PLAY && !aerial && !freecam && std::fabs(rpg::cameraPitch(player.launch)) > 1e-4f) {
         Vec3 rr = normalize(cross(fwd, Vec3(0, 1, 0)));
         fwd = normalize(fwd + normalize(cross(rr, fwd)) * (rpg::cameraPitch(player.launch) * g_set.fxScale));
@@ -1272,7 +1272,7 @@ void Game::drawHUD(const Mat4& vp) {
                 std::string t = "WASD MOVE   " + keyName(g_set.key[ACT_SPRINT]) + " SPRINT   " + keyName(g_set.key[ACT_CROUCH]) + " CROUCH   RMB AIM   " +
                                 keyName(g_set.key[ACT_RELOAD]) + " RELOAD   " + keyName(g_set.key[ACT_GRENADE]) + " GRENADE   " + keyName(g_set.key[ACT_GRENADE_TYPE]) +
                                 " GRENADE TYPE   " + keyName(g_set.key[ACT_KNIFE]) + " MELEE   " + keyName(g_set.key[ACT_THROWKNIFE]) + " THROW KNIFE   " + keyName(g_set.key[ACT_WEAPON_MENU]) + " WEAPONS   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
-                if(deathRaceOn())t="WASD DRIVE   SPACE BRAKE   F SWAP SEATS   RMB AIM   R RELOAD   X ALL WEAPONS   HOLD BACKSPACE RECOVER   TAB SCORES";
+                if(deathRaceOn())t="WASD DRIVE   SHIFT NITRO   SPACE DRIFT / BRAKE   F SWAP   RMB AIM   R RELOAD   X WEAPONS   BACKSPACE RECOVER   TAB SCORES";
                 if(knifeModeOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   HOLD "+keyName(g_set.key[ACT_THROWKNIFE])+" AIM / RELEASE TO THROW   WALK OVER BLADES TO RECOVER THEM   TAB SCORES   F1 HIDE";
                 if(rocketArenaOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   AIM DOWN / FIRE TO BLAST JUMP   "+std::string(knockoutOn()?"GOAL +5 / KILL +1":"MOST KILLS WINS")+"   TAB SCORES   F1 HIDE";
                 if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" GADGET   "+keyName(g_set.key[ACT_GRENADE_TYPE])+(evoDogsOn()?" DOG / DECOY   ":" DRONE / DECOY   ")+keyName(g_set.key[ACT_KNIFE])+" FINAL KATANA   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";

@@ -96,7 +96,7 @@ public static class BreachDeathRaceCapture {
 }
 
 # Scenarios use the native Death Race fixture and actual world/objective rendering.
-$cases=@('overview','blue','red','rear','driver','gunner')
+$cases=@('overview','blue','red','rear','driver','gunner','window','boost','drift','brake','damage','rollover','jump','pickups','ice')
 $requested=@($Only | ForEach-Object {$_ -split ','} | Where-Object {$_})
 if(!$requested.Count){$requested=$cases}
 foreach($name in $requested){if($name -notin $cases){throw "Unknown capture: $name. Available: $($cases -join ', ')"}}

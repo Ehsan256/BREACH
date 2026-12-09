@@ -13,6 +13,11 @@ struct DeathRaceRuntime {
     float send=0,sync=0,age=0,sound=0;
     bool ready=false;
     std::string pending;
+    float fxClock=0,viewFov=0,viewRoll=0,noticeTime=0;
+    Vec3 viewOffset;
+    std::string notice;
+    float engineClock[2]={0,0},rpm[2]={0,0};
+    DeathRaceCar effects[2];bool effectsReady=false;
 };
 void deathRaceDefine(MapDef&);
 void buildDeathRaceLevel(Game&);

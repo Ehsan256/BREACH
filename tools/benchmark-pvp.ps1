@@ -19,7 +19,7 @@ param(
 # 14 passive actors and follows a deterministic camera orbit; it is not a LAN
 # match or a frame-pacing guarantee on other hardware.
 $ErrorActionPreference='Stop'
-if(!$Maps.Count -or @($Maps|Where-Object {$_ -lt 0 -or $_ -gt 34}).Count){throw 'Provide one or more valid map IDs from 0 through 34.'}
+if(!$Maps.Count -or @($Maps|Where-Object {$_ -lt 0 -or $_ -gt 35}).Count){throw 'Provide one or more valid map IDs from 0 through 35.'}
 if($Arguments -match '(?i)--(?:shot|frames|bench)(?:\s|$)'){throw 'Screenshot/frame overrides are incompatible with wall-clock benchmarks.'}
 $resolved=(Resolve-Path -LiteralPath $Build).Path
 $buildRoot=if(Test-Path -LiteralPath $resolved -PathType Container){$resolved}else{Split-Path -Parent $resolved}

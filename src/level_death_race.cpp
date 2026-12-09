@@ -13,7 +13,11 @@ void buildDeathRaceLayout(LevelKit& k){
         if(d+2.5f>=length)b=deathRaceTrackAt(0);
         Vec3 ar(-a.tangent.z,0,a.tangent.x),br(-b.tangent.z,0,b.tangent.x);
         Vec3 A=a.pos-ar*a.halfWidth+Vec3(0,.055f,0),B=b.pos-br*b.halfWidth+Vec3(0,.055f,0),C=b.pos+br*b.halfWidth+Vec3(0,.055f,0),D=a.pos+ar*a.halfWidth+Vec3(0,.055f,0);
-        k.mesh(MAT_GROUND).addQuad(D,C,B,A,normalize(cross(C-D,B-D)),{0,d/4},{0,(d+2.5f)/4},{4,(d+2.5f)/4},{4,d/4},{.38f,.47f,.56f});
+        const bool ice=deathRaceSurface(a.pos)==1;
+        k.mesh(ice?MAT_METAL:MAT_GROUND).addQuad(D,C,B,A,normalize(cross(C-D,B-D)),{0,d/4},{0,(d+2.5f)/4},{4,(d+2.5f)/4},{4,d/4},ice?Vec3(.49f,.73f,.83f):Vec3(.38f,.47f,.56f));
+        if(ice&&int(d/2.5f)%4==0)for(int side:{-1,1})k.tube(MAT_WHITE,a.pos+ar*(side*2.f)+Vec3(0,.08f,0),b.pos+ar*(side*3.f)+Vec3(0,.08f,0),.023f,{.68f,.89f,1},false,4);
+        if(int(d/2.5f)%2==0)for(int side:{-1,1}){const Vec3 bank=a.pos+ar*(side*(a.halfWidth-.8f));if(deathRaceSurface(bank)==2)
+            k.ellipsoid(MAT_WHITE,Mat4::translation(bank+Vec3(0,.06f,0))*Mat4::rotationY(std::atan2(-a.tangent.x,-a.tangent.z)),{1.9f,.32f,2.7f},{.79f,.87f,.94f},12,6,.07f,int(d),3);}
         if(int(d/2.5f)%3==0)k.tube(MAT_WHITE,a.pos+Vec3(0,.07f,0),b.pos+Vec3(0,.07f,0),.035f,{.95f,.79f,.32f},false,4);
         if(int(d/2.5f)%2==0)for(int side:{-1,1}){
             const Vec3 at=a.pos+ar*(side*(a.halfWidth+.25f));
@@ -23,6 +27,12 @@ void buildDeathRaceLayout(LevelKit& k){
             k.boxM(MAT_WHITE,m*Mat4::translation({-side*.215f,.22f,0}),{.025f,.18f,2.4f},side<0?Vec3(.92f,.18f,.13f):Vec3(.20f,.60f,.98f),1);
         }
     }
+    for(float u:{.237f,.602f}){const auto road=deathRaceTrackAt(length*u);const Vec3 right(-road.tangent.z,0,road.tangent.x);
+        for(int side:{-1,1}){const Mat4 sign=Mat4::translation(road.pos+right*(side*(road.halfWidth+.7f))+Vec3(0,2.5f,0))*Mat4::rotationY(std::atan2(-road.tangent.x,-road.tangent.z));
+            k.boxM(MAT_METAL,sign*Mat4::translation({0,-1.25f,0}),{.07f,2.5f,.07f},{.25f,.3f,.34f});
+            k.boxM(MAT_WHITE,sign,{1.4f,.85f,.1f},{.15f,.65f,.85f});
+            for(int i=-1;i<=1;++i)k.boxM(MAT_WHITE,sign*Mat4::translation({i*.3f,0,-.07f})*Mat4::rotationZ(.3f),{.07f,.58f,.02f},{.9f,.96f,1});
+        }}
     for(int gate=0;gate<DEATH_RACE_GATES;gate++){
         const auto p=deathRaceTrackAt(length*gate/DEATH_RACE_GATES);const Vec3 right(-p.tangent.z,0,p.tangent.x);
         const float width=p.halfWidth+1;

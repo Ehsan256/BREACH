@@ -810,7 +810,7 @@ void Game::drawNetPlayers() {
         } else tmp.body.driven=false;
         enemyAnimUpdate(tmp, frameTime, gameTime);          // phase follows the distance the (interpolated) remote player travelled
         tmp.poseStamp=gameTime;                             // hit tests use this body while it is current
-        if(tmp.body.init&&length2(tmp.pos-cameraPos())<35*35)
+        if(tmp.raceSeat<0&&tmp.body.init&&length2(tmp.pos-cameraPos())<35*35)
             bodyGroundFeet(tmp.body,tmp.pos,tmp.yaw,[&](float x,float z){return groundHeightAt(x,z,.1f,tmp.pos.y,.45f);},frameTime);
         if(mountedDshk){tmp.animCrouch=1;tmp.presentation.flags=WP_CROUCH;tmp.muzzleFlash=0;tmp.operatorPitch=mountedGun->second.pitch;}
         const bool huntingListener = infectionOn() && p.alive && !infected && infectionInfected(pvpLocalId());
@@ -827,7 +827,8 @@ void Game::drawNetPlayers() {
         }
         const bool friendly=net.coop()||(!net.ffa()&&p.team==net.myTeam());
         const float sideGain=(friendly?.5f:1.f)*stepPerk;
-        if(!p.local&&!infected)operatorMoveSounds(tmp,sideGain,!huntingListener);   // the infection hunter has its own slide cue above
+        if(tmp.raceSeat<0&&!p.local&&!infected)operatorMoveSounds(tmp,sideGain,!huntingListener);   // the infection hunter has its own slide cue above
+        if(tmp.raceSeat>=0)tmp.animStepsHeard=tmp.animSteps; // moving seats do not make running footsteps
         if (tmp.animSteps != tmp.animStepsHeard) {          // remote footsteps (same sound as enemies, nearby only)
             tmp.animStepsHeard = tmp.animSteps;
             float surfaceGain;

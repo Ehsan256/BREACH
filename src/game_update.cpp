@@ -247,7 +247,7 @@ void Game::deploy() {
         wave = 0;
         toSpawn = 0;
         bannerTimer = 4.0f;
-        if (!christmasOn()) addFeed(hostilesEnabled ? "FREE ROAM - PRACTICE" : "HOSTILES DISABLED", Vec3(0.45f, 0.9f, 1.0f));
+        if (!christmasOn()&&!deathRaceOn()) addFeed(hostilesEnabled ? "FREE ROAM - PRACTICE" : "HOSTILES DISABLED", Vec3(0.45f, 0.9f, 1.0f));
     } else if (gameMode == MODE_DEATHMATCH) {
         wave = 1;
         toSpawn = 0;
@@ -3340,6 +3340,7 @@ Vec3 Game::cameraPos() const {
     Vec3 p = player.pos;
     p.y += player.eye + bob - player.landDip * fx + player.camStep;
     p += right * side;
+    if(deathRaceOn()&&state==ST_PLAY)p+=raceRt.viewOffset;
     if (player.shake > 0.0f && fx > 0.0f) {
         p.x += std::sin(gameTime * 71.0f) * player.shake * 0.018f * fx;
         p.y += std::cos(gameTime * 83.0f) * player.shake * 0.014f * fx;
@@ -3380,7 +3381,7 @@ float Game::currentFov() const {
     if(evoReplayActive()&&evoReplay.ready&&evoReplay.started)return 58.f;
     if(antiAirHandsBusy()||antiAir.aimBlend>.01f)return lerpf(g_set.fov,55.f,antiAir.aimBlend);
     // world FOV: hip FOV (with the sprint kick) -> the weapon's zoom FOV, on the same eased ADS value as the gun pose
-    return lerpf(vm.fovBase, vm.zoomFov, adsCurve(adsT));
+    return lerpf(vm.fovBase+(deathRaceOn()&&!freecam?raceRt.viewFov:0), vm.zoomFov, adsCurve(adsT));
 }
 
 void Game::updatePointLights() {
@@ -3403,6 +3404,11 @@ void Game::updatePointLights() {
         pointColor[i * 3 + 2] = c.z;
     };
     nightCityLights(budget,true);
+    if(deathRaceOn()&&raceRt.ready){const int own=race.teamOf(pvpLocalId());const int first=own>=0?own:0;
+        for(int t:{first,1-first}){const auto& car=raceRt.visual[t];if(car.respawn>0||!car.driver||length2(car.pos-cameraPos())>70*70)continue;
+            const Vec3 pool=deathRaceTransform(car).transformPoint({0,1.4f,-5.5f});
+            add(pool,t==0?Vec3(2.1f,1.8f,1.25f):Vec3(1.55f,1.9f,2.3f),8.f);
+        }}
     if (infection) {
         const Vec3 eye = cameraPos();
         int count;

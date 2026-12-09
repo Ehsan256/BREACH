@@ -2202,7 +2202,7 @@ void Net::update(float) {
     }
 
     for (int guard = 0; guard < 1024; guard++) {
-        char buf[1024];
+        char buf[2048]; // Vehicle packets remain bounded to 1400 bytes.
         sockaddr_in from{};
         int fl = sizeof(from);
         int n = recvfrom(m_sock, buf, sizeof(buf) - 1, 0, (sockaddr*)&from, &fl);

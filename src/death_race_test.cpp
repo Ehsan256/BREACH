@@ -1,5 +1,6 @@
 #include "game.h"
 #include "mapdef.h"
+#include "models.h"
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -23,7 +24,7 @@ int runDeathRaceTests(){
     check("vehicle destruction occurs once",s.damage(0,1500,3)&&s.cars[0].destructions==1&&s.cars[0].respawn==6&&!s.damage(0,10,3));
     inputs={};advance(6.1f);check("wreck respawns with armor and short protection",s.cars[0].health==s.config.health&&s.cars[0].respawn==0&&s.cars[0].protect>0&&!s.damage(0,10,3));
     auto wire=deathRaceEncode(s);DeathRaceState decoded;
-    check("bounded snapshot roundtrip carries cars, roles, health and gates",wire.size()<1000&&deathRaceDecode(wire,decoded)&&decoded.cars[0].driver==1&&decoded.cars[0].destructions==1&&decoded.phase==s.phase);
+    check("bounded snapshot roundtrip carries cars, roles, health and gates",wire.size()<1400&&deathRaceDecode(wire,decoded)&&decoded.cars[0].driver==1&&decoded.cars[0].destructions==1&&decoded.phase==s.phase);
     auto duplicate=s;duplicate.cars[1].driver=1;check("duplicate occupants and trailing data are rejected",!deathRaceDecode(deathRaceEncode(duplicate),decoded)&&!deathRaceDecode(wire+" garbage",decoded));
     DeathRaceConfig config;std::string error;check("bounded tuning rejects unknown and malformed settings",deathRaceParseConfig("{\"laps\":3,\"topSpeed\":900}",config,&error)&&config.laps==3&&config.topSpeed==40&&!deathRaceParseConfig("{\"typo\":5}",config)&&!deathRaceParseConfig("{\"laps\":\"oops\"}",config));
     s.reset(20);s.phase=DR_RACING;s.roster(actors);inputs={};
@@ -34,6 +35,69 @@ int runDeathRaceTests(){
     s.reset(21);s.phase=DR_RACING;s.roster(actors);s.cars[1].passed=3;s.recover(1,false);s.time=s.config.seconds-.01f;s.tick(.02f,actors,inputs);
     check("deadline awards greatest validated race progress",s.phase==DR_FINISHED&&s.winner==1);
     s.reset(22);s.phase=DR_RACING;s.roster(actors);actors[0].connected=actors[1].connected=false;advance(15.1f);check("team disconnect produces a graceful forfeit",s.phase==DR_FINISHED&&s.winner==1);
+    auto carAt=[&](float d){DeathRaceCar c;const auto road=deathRaceTrackAt(d);c.pos=road.pos;c.yaw=std::atan2(-road.tangent.x,-road.tangent.z);c.speed=15;c.vel=road.tangent*15;return c;};
+    DeathRaceConfig cfg;auto normal=carAt(300),boost=normal;DeathRaceInput pedal;pedal.throttle=1;
+    for(int i=0;i<100;++i){deathRaceDrive(normal,pedal,.02f,cfg);pedal.nitro=true;deathRaceDrive(boost,pedal,.02f,cfg);pedal.nitro=false;}
+    check("nitro gives real acceleration while spending bounded charge",boost.speed>normal.speed+4&&boost.nitro<15&&boost.nitro>=0&&boost.speed<=48);
+    pedal.nitro=true;for(int i=0;i<160;++i)deathRaceDrive(boost,pedal,.02f,cfg);
+    check("holding nitro cannot sustain an unlimited boost",!boost.boosting&&boost.nitro<15&&boost.speed<cfg.topSpeed+1);
+    auto idle=carAt(300);idle.speed=0;idle.vel={};idle.nitro=0;DeathRaceInput spin;spin.brake=true;spin.steer=1;
+    for(int i=0;i<200;++i)deathRaceDrive(idle,spin,.02f,cfg);
+    check("stationary steering and handbrake cannot farm charge",idle.nitro==0&&!idle.drifting);
+    auto drift=carAt(300);drift.speed=25;drift.vel=deathRaceTrackAt(300).tangent*25;drift.nitro=10;DeathRaceInput slide;slide.throttle=1;slide.steer=.35f;slide.brake=true;
+    for(int i=0;i<50;++i)deathRaceDrive(drift,slide,.02f,cfg);
+    check("controlled drift slides the rear and charges faster than cruising",drift.drifting&&std::fabs(drift.slip)>.08f&&drift.nitro>10+cfg.driveCharge*2);
+    s.cars[0]=drift;s.cars[0].driver=1;s.cars[0].gunner=0;s.cars[1].driver=3;s.cars[1].gunner=4;
+    check("snapshot carries nitro and effective host tuning",deathRaceDecode(deathRaceEncode(s),decoded)&&std::fabs(decoded.cars[0].nitro-drift.nitro)<.01f&&decoded.config.driftCharge==cfg.driftCharge);
+    s.reset(30);s.phase=DR_RACING;actors={{1,0,1,true,true},{2,0,1,true,true},{3,1,1,true,true},{4,1,1,true,true}};s.roster(actors);
+    const float reward=s.cars[1].nitro;for(int i=0;i<4;++i)s.damage(0,40,3,DR_TIRE_FL);
+    check("rifle-sized hits progressively puncture only the targeted tire",s.cars[0].tires[0]==0&&s.cars[0].tires[1]==cfg.tireHealth&&s.cars[0].health>cfg.health-40&&s.cars[1].nitro==reward+cfg.tireReward);
+    s.damage(0,40,3,DR_TIRE_FL);check("already punctured tire cannot farm nitro rewards",s.cars[1].nitro==reward+cfg.tireReward);
+    normal=carAt(300);auto damaged=normal;damaged.tires[0]=damaged.tires[2]=0;pedal.nitro=false;
+    for(int i=0;i<80;++i){deathRaceDrive(normal,pedal,.02f,cfg);deathRaceDrive(damaged,pedal,.02f,cfg);}
+    check("punctured tires reduce speed and pull toward the damaged side",damaged.speed<normal.speed-1&&std::fabs(damaged.yaw-normal.yaw)>.04f);
+    s.damage(0,100,3,DR_REAR);check("body zones record damage independently of tire health",s.cars[0].zones[DR_REAR]<cfg.zoneHealth&&s.cars[0].zones[DR_FRONT]==cfg.zoneHealth);
+    s.cars[0]=carAt(300);s.cars[0].driver=1;s.cars[0].gunner=2;s.cars[0].speed=32;s.cars[0].vel=deathRaceTrackAt(300).tangent*32;s.cars[0].passed=2;inputs={};
+    s.tick(.02f,actors,inputs,[](const Vec3&,float){return true;});
+    const float crashed=s.cars[0].health;const int impacts=s.cars[0].impactEvent;
+    check("hard obstacle collision damages a zone and starts a recoverable rollover",crashed<cfg.health&&s.cars[0].zones[DR_FRONT]<cfg.zoneHealth&&s.cars[0].rollover>0&&impacts==1);
+    for(int i=0;i<60;++i)s.tick(.02f,actors,inputs,[](const Vec3&,float){return true;});
+    wire=deathRaceEncode(s);check("upside-down state and component health fit one UDP snapshot",wire.size()<1400&&deathRaceDecode(wire,decoded)&&std::fabs(decoded.cars[0].roll)>2&&decoded.cars[0].zones[DR_FRONT]<cfg.zoneHealth);
+    advance(2);check("automatic recovery keeps health and gates without duplicate crash damage",s.cars[0].rollover==0&&std::fabs(s.cars[0].roll)<.01f&&s.cars[0].health==crashed&&s.cars[0].passed==2&&s.cars[0].impactEvent==impacts);
+    s.cars[0]=carAt(300);s.cars[0].driver=1;s.cars[0].gunner=2;s.cars[0].speed=3;s.cars[0].vel=deathRaceTrackAt(300).tangent*3;s.tick(.02f,actors,inputs,[](const Vec3&,float){return true;});
+    check("parking-speed obstacle contact is not a damaging crash",s.cars[0].health==cfg.health&&s.cars[0].rollover==0);
+    s.cars[0].tires.fill(0);s.cars[0].zones.fill(0);s.recover(0,true);
+    check("wreck recovery repairs all tires and armor zones",s.cars[0].tires[3]==cfg.tireHealth&&s.cars[0].zones[0]==cfg.zoneHealth);
+    s.reset(31);s.phase=DR_RACING;s.roster(actors);const auto& loot=deathRacePickups();
+    s.cars[0].pos=s.cars[1].pos=loot[0].pos;s.cars[0].nitro=s.cars[1].nitro=0;
+    check("one shared pickup awards nitro once across competing teams",s.collect(0,0)&&!s.collect(1,0)&&s.cars[0].nitro==cfg.pickupNitro&&s.cars[1].nitro==0&&s.pickupTimers[0]==cfg.pickupSeconds);
+    s.cars[0].pos=loot[1].pos;s.cars[0].health=600;s.cars[0].tires[2]=0;s.cars[0].zones[0]=100;
+    check("repair pickup restores bounded hull health and the worst tire",s.collect(0,1)&&s.cars[0].health==600+cfg.repairHealth&&s.cars[0].tires[2]==cfg.tireHealth&&s.cars[0].zones[0]>100);
+    s.cars[0].pos=loot[2].pos;const bool shield=s.collect(0,2);const float hp=s.cars[0].health;s.damage(0,100,3);
+    check("temporary shield reduces incoming vehicle damage without invulnerability",shield&&std::fabs(hp-s.cars[0].health-100*(1-cfg.shieldReduction))<.01f&&s.cars[0].shield==cfg.shieldSeconds);
+    s.cars[0].pos=deathRaceTrackAt(300).pos;s.cars[1].pos=deathRaceTrackAt(200).pos;inputs={};advance(cfg.shieldSeconds+.1f);const float unshielded=s.cars[0].health;s.damage(0,100,3);
+    check("shield expires and normal damage resumes",s.cars[0].shield==0&&s.cars[0].health==unshielded-100);
+    advance(cfg.pickupSeconds);s.cars[0].pos=loot[0].pos;s.cars[0].nitro=0;
+    check("shared pickup reappears after its configured cooldown",s.pickupTimers[0]==0&&s.collect(0,0));
+    check("pickup visibility and collection events survive snapshot roundtrip",deathRaceDecode(deathRaceEncode(s),decoded)&&decoded.pickupTimers[0]>0&&decoded.cars[0].pickupEvent==s.cars[0].pickupEvent&&decoded.cars[0].lastPickup==DR_NITRO);
+    auto ice=deathRaceTrackAt(deathRaceTrackLength()*.25f),snow=deathRaceTrackAt(deathRaceTrackLength()*.37f);
+    check("ice and snow hazards match their authored track positions",deathRaceSurface(ice.pos)==1&&deathRaceSurface(snow.pos+Vec3(-snow.tangent.z,0,snow.tangent.x)*4.6f)==2&&deathRaceSurface(snow.pos)==0);
+    auto falling=carAt(300);falling.pos.y+=5;falling.vel.y=-7;falling.grounded=false;falling.nitro=0;DeathRaceConfig jumpConfig=cfg;jumpConfig.driveCharge=0;
+    for(int i=0;i<45;++i)deathRaceDrive(falling,pedal,.02f,jumpConfig);
+    const float jumpCharge=falling.nitro;const int landings=falling.landingEvent;
+    check("traveling jump lands with a bounded nitro reward",falling.grounded&&landings==1&&jumpCharge>0&&jumpCharge<=cfg.jumpReward*1.5f);
+    falling.pos.y+=5;falling.vel.y=-7;falling.grounded=false;for(int i=0;i<45;++i)deathRaceDrive(falling,pedal,.02f,jumpConfig);
+    check("repeating a jump at the same checkpoint cannot farm nitro",falling.landingEvent==landings+1&&falling.nitro==jumpCharge);
+    s.reset(32);check("new round clears shared pickup cooldowns",s.pickupTimers[0]==0&&s.pickupTimers[1]==0&&s.cars[0].pickupEvent==0);
+    DeathRaceState stress;stress.reset(2147483647);stress.sequence=999999;stress.event=999999;stress.config.health=20000;
+    for(const auto& setting:deathRaceTuning())stress.config.*setting.value=setting.maximum;
+    for(int i=0;i<2;++i){auto& c=stress.cars[i];c.driver=999990+i*2;c.gunner=c.driver+1;c.health=20000;c.pos={-148,49.9f,-579.9f};c.vel={-48,-50,-48};c.wheels=99999;c.hitEvent=c.pickupEvent=c.landingEvent=c.impactEvent=999999;c.nitro=stress.config.nitroCapacity;c.tires.fill(stress.config.tireHealth);c.zones.fill(stress.config.zoneHealth);}
+    stress.pickupTimers.fill(stress.config.pickupSeconds);wire=deathRaceEncode(stress);
+    logLine("[death-race-wire] stressed snapshot %u bytes / 1400-byte payload limit",unsigned(wire.size()));
+    check("complete state at tuning limits stays below the fragmentation budget",wire.size()<1400&&deathRaceDecode(wire,decoded));
+    auto sound=std::make_unique<Audio>();check("vehicle audio bank initializes without a sound device",sound->initOffline(false,false));
+    bool audible=true;for(int id=SND_RACE_ENGINE;id<=SND_RACE_TIRE;++id){audible&=sound->variationCount((SoundId)id)>0;const auto& pcm=sound->variationData((SoundId)id,0);int peak=0;for(short sample:pcm)peak=std::max(peak,std::abs(int(sample)));audible&=peak>1000&&peak<32767;}
+    check("engine nitro wind skid and tire cues contain bounded non-silent audio",audible);
     logLine("[death-race] %d passed %d failed",pass,fail);return fail;
 }
 
@@ -69,12 +133,26 @@ int runDeathRaceGameTests(Game&){
     logLine("[death-race-driving] gates=%d time=%.2f position=%.2f %.2f %.2f airFrames=%d maximumStep=%.3f",driving.cars[0].passed,driving.time,driving.cars[0].pos.x,driving.cars[0].pos.y,driving.cars[0].pos.z,airFrames,maximumStep);
     check("continuous driving completes all gates against actual map collision",driving.phase==DR_FINISHED&&driving.winner==0&&driving.cars[0].passed==20);
     check("ramps launch and land without position discontinuities",airFrames>0&&driving.cars[0].grounded&&maximumStep<1.5f);
+    check("both circuit ramps trigger landing feedback and valid jump progress",driving.cars[0].landingEvent>=2&&driving.cars[0].jumpRewardGate>=0);
     check("all existing weapons remain selectable and utility gadgets stay disabled",g.weaponRows()==WEAPON_COUNT&&g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpEvolutionAllowedWeapon(W_SPECTRE)&&g.grenadeCount(GT_FRAG)==0&&g.gadgetSlots()==0);
     auto& car=g.race.cars[1];g.raceRt.visual=g.race.cars;g.raceRt.ready=true;g.deathRaceAnchor();
     const Vec3 body=g.deathRaceBody(21);float hit;bool head;
     check("exposed gunner head hitbox follows the vehicle seat",g.deathRaceRayPlayer(21,body+Vec3(0,1.45f,-8),{0,0,1},20,hit,head)&&head);
     const Vec3 old=body;car.pos.x+=6;g.raceRt.visual=g.race.cars;g.deathRaceAnchor();
     check("old world-space body cannot be shot after car movement",!g.deathRaceRayPlayer(21,old+Vec3(0,1.45f,-8),{0,0,1},20,hit,head));
+    bool wheelsHit=true;for(int i=0;i<4;++i){const Mat4 transform=deathRaceTransform(car);const Vec3 wheel=deathRaceWheel(i),outside=wheel+Vec3(i%2?4.f:-4.f,0,0);int part=-1;
+        const Vec3 origin=transform.transformPoint(outside),dir=normalize(transform.transformPoint(wheel)-origin);
+        wheelsHit&=g.deathRaceRayCar(origin,dir,10,hit,0,false,&part)==1&&part==DR_TIRE_FL+i;}
+    check("each of four actual wheel hitboxes is separately targetable",wheelsHit);
+    const auto upright=car;bool seatedHits=true;
+    for(float roll:{0.f,.7f,PI})for(int id:{20,21}){car.pitch=.2f;car.roll=roll;car.rollover=roll>1?1.2f:0;g.raceRt.visual=g.race.cars;
+        Enemy actor;actor.alive=true;actor.scale=1;actor.operatorId=0;actor.operatorWeapon=W_M4;actor.raceSeat=g.race.roleOf(id);actor.racePitch=car.pitch;actor.raceRoll=car.roll;actor.pos=g.deathRaceBody(id,true);actor.yaw=car.yaw;
+        // Head matrices attach at the neck; the face itself is .20 above it.
+        const Vec3 headPoint=enemyHeadMatrix(actor,0).transformPoint({0,.20f,0});const Vec3 across=deathRaceTransform(car).transformDir({1,0,0});
+        const bool valid=g.deathRaceRayPlayer(id,headPoint+across*8,-across,10,hit,head)&&head;
+        if(!valid)logLine("[death-race-pose] id=%d roll=%.2f head=%.3f %.3f %.3f body=%.3f %.3f %.3f",id,roll,headPoint.x,headPoint.y,headPoint.z,actor.pos.x,actor.pos.y,actor.pos.z);
+        seatedHits&=valid;}
+    check("seated operator head geometry and hitboxes stay aligned during roll and pitch",seatedHits);car=upright;g.raceRt.visual=g.race.cars;
     // Resolve a genuine seat-to-armor shot through world and car geometry.
     g.race.cars[1].pos=g.race.cars[0].pos+deathRaceTrackAt(2).tangent*14;g.raceRt.visual=g.race.cars;g.deathRaceAnchor();
     g.curWeapon=W_M4;const Vec3 origin=g.player.pos+Vec3(0,1.45f,0),direction=normalize(g.race.cars[1].pos+Vec3(0,.7f,0)-origin);

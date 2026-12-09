@@ -24,6 +24,10 @@ int runDeathRaceNetTests(Game&){
     h.keys['W']=a.keys['W']=true;advance(1.1f);h.keys['W']=a.keys['W']=false;
     check("local and remote driving inputs move authoritative cars",h.race.cars[0].speed>5&&h.race.cars[1].speed>5);
     check("remote occupants remain attached to authoritative seats",length(h.pvpm.find(bid)->pos-h.deathRaceBody(bid))<.01f&&length(b.player.pos-b.deathRaceBody(bid,true))<.02f);
+    const float charge=h.race.cars[1].nitro;a.keys['W']=a.keys[g_set.key[ACT_SPRINT]]=true;advance(.7f);
+    check("remote nitro input accelerates and spends host-owned charge in a three-player race",h.race.cars[1].boosting&&h.race.cars[1].nitro<charge-10&&a.race.cars[1].boosting&&b.race.cars[1].boosting&&std::fabs(a.race.cars[1].nitro-h.race.cars[1].nitro)<2);
+    check("speed camera responds without changing gunner aim",a.raceRt.viewFov>1&&std::fabs(b.player.pitch)<.1f);
+    a.keys['W']=a.keys[g_set.key[ACT_SPRINT]]=false;advance(.3f);
     const int oldDriver=h.race.cars[1].driver;b.pressed['F']=true;step(.02f);b.pressed['F']=false;advance(.6f);
     check("remote F swaps roles exactly once and replicates them",h.race.cars[1].driver==bid&&h.race.cars[1].gunner==oldDriver&&a.race.cars[1].driver==bid&&b.race.cars[1].driver==bid);
     // Owner P messages cannot drag a visible seat or its hitbox across the map.
@@ -44,6 +48,15 @@ int runDeathRaceNetTests(Game&){
     aim(a,W_M4,h.race.cars[0].pos+Vec3(0,.7f,0));const float carHealth=h.race.cars[0].health;
     a.tryFire();drain(230);
     check("remote rifle trigger damages vehicle and converges on all peers",h.race.cars[0].health<carHealth&&std::fabs(a.race.cars[0].health-h.race.cars[0].health)<.1f&&std::fabs(c.race.cars[0].health-h.race.cars[0].health)<.1f);
+    check("remote shooter receives a confirmed vehicle hit marker",a.hitmarker>0);
+    a.hitmarker=0;++h.race.sequence;h.net.sendThrowable(deathRaceEncode(h.race),true);drain(120);
+    check("a newer snapshot of the same hit does not repeat hit feedback",a.hitmarker==0);
+    const float priorYaw=h.race.cars[0].yaw;h.race.cars[0].yaw+=PI*.5f;advance(.2f);
+    int chosen=-1;Vec3 target;for(int i=0;i<4;++i){const auto at=deathRaceTransform(h.race.cars[0]).transformPoint(deathRaceWheel(i));int part=-1;float distance;
+        if(h.deathRaceRayCar(a.cameraPos(),normalize(at-a.cameraPos()),100,distance,1,false,&part)==0&&part==DR_TIRE_FL+i){chosen=i;target=at;break;}}
+    if(chosen>=0){aim(a,W_M4,target);advance(.2f);a.tryFire();drain(250);}
+    check("remote rifle hits a specific tire and all four peers receive its health",chosen>=0&&h.race.cars[0].tires[chosen]<h.race.config.tireHealth&&std::fabs(c.race.cars[0].tires[chosen]-h.race.cars[0].tires[chosen])<.1f&&std::fabs(b.race.cars[0].tires[chosen]-h.race.cars[0].tires[chosen])<.1f);
+    h.race.cars[0].yaw=priorYaw;advance(.2f);
     const float humanHealth=h.pvpm.find(c.net.myId())->health;
     aim(a,W_M4,h.deathRaceBody(c.net.myId())+Vec3(0,1.45f,0));advance(.2f);a.tryFire();drain(250);
     check("actual gunner head hit lowers the remote player's authoritative health",h.pvpm.find(c.net.myId())->health<humanHealth&&c.player.health==h.pvpm.find(c.net.myId())->health);
@@ -58,6 +71,21 @@ int runDeathRaceNetTests(Game&){
     advance(.5f);check("two-second automatic respawn preserves driver's role",b.state==ST_PLAY&&b.pvpAppliedLife>life&&h.race.cars[1].driver==bid&&h.race.cars[1].driverAlive);
     h.deathRaceDamageCar(1,h.race.config.health+1,hid);advance(.1f);check("destruction and crew deaths replicate to all four peers",h.race.cars[1].destructions==1&&a.race.cars[1].health==0&&b.race.cars[1].respawn>0&&c.race.cars[1].destructions==1);
     advance(6.3f);check("vehicle and both players recover without losing roles",h.race.cars[1].health==h.race.config.health&&a.state==ST_PLAY&&b.state==ST_PLAY&&a.race.cars[1].driver==bid&&b.race.cars[1].gunner==aid);
+    // The host simulates a hard obstacle collision; clients consume the same
+    // extended snapshot and keep all occupants attached during the roll.
+    h.race.cars[0].protect=0;h.race.cars[0].speed=30;h.race.cars[0].vel=deathRaceTrackAt(2).tangent*30;
+    std::vector<DeathRaceActor> roster;for(const auto& p:h.pvpm.pl)roster.push_back({p.id,p.team,p.life,p.alive,p.present&&p.connected});
+    h.race.tick(.02f,roster,{},[](const Vec3&,float){return true;});advance(.7f);
+    check("rollover and damage replicate without detaching the gunner",h.race.cars[0].rollover>0&&a.race.cars[0].rollover>0&&std::fabs(b.race.cars[0].health-h.race.cars[0].health)<.1f&&length(c.player.pos-c.deathRaceBody(c.net.myId(),true))<.02f);
+    h.keys[VK_BACK]=true;advance(1.1f);h.keys[VK_BACK]=false;
+    check("driver recovery input rights the car on all four peers",h.race.cars[0].rollover==0&&a.race.cars[0].rollover==0&&b.race.cars[0].rollover==0&&c.race.cars[0].rollover==0);
+    bool repaired=false;for(int index=0;index<3;++index){auto& car=h.race.cars[0];car.pos=deathRacePickups()[index].pos;car.speed=0;car.vel={};car.nitro=0;car.tires[0]=0;car.health=700;car.protect=0;advance(.12f);
+        if(index==1)repaired=car.tires[0]==h.race.config.tireHealth&&a.race.cars[0].tires[0]==car.tires[0]&&std::fabs(c.race.cars[0].health-car.health)<.1f&&car.health>=700+h.race.config.repairHealth;}
+    check("repair health and restored tire converge on remote crews",repaired);
+    check("host overlap collects nitro repair and shield with four-player replication",h.race.cars[0].pickupEvent>=3&&a.race.cars[0].shield>0&&b.race.pickupTimers[1]>0&&c.race.cars[0].lastPickup==DR_SHIELD&&h.race.pickupTimers[0]>0);
+    const int collections=h.race.cars[0].pickupEvent;advance(.2f);
+    check("remaining in a pickup cannot award duplicate resources",h.race.cars[0].pickupEvent==collections&&a.race.cars[0].pickupEvent==collections&&b.race.cars[0].pickupEvent==collections&&c.race.cars[0].pickupEvent==collections);
+    h.race.recover(0,false);advance(.1f);
     const auto oldWire=deathRaceEncode(h.race);const auto oldEpoch=h.pvpm.epoch;
     for(auto* g:peers)g->net.setTestImpairment(.15f,.25f,200+g->net.myId());
     b.keys['W']=true;advance(1.1f);b.keys['W']=false;advance(.5f);
@@ -67,5 +95,6 @@ int runDeathRaceNetTests(Game&){
     check("deadline produces identical winner and completion on all four peers",h.pvpm.over&&a.pvpm.over&&b.pvpm.over&&c.pvpm.over&&h.pvpm.winnerTeam==0&&a.pvpm.winnerTeam==0&&b.pvpm.winnerTeam==0&&c.pvpm.winnerTeam==0);
     check("same lobby starts a clean rematch",h.pvpStart(PVP_DEATH_RACE));drain(950);advance(.2f);h.net.sendThrowable(oldWire,true);drain(200);
     check("stale prior-round state cannot overwrite rematch",h.pvpm.epoch>oldEpoch&&a.race.epoch==h.pvpm.epoch&&a.race.cars[0].passed==0&&!a.pvpm.over&&c.race.cars[1].destructions==0);
+    check("rematch resets pickups and component damage on every peer",a.race.pickupTimers[0]==0&&b.race.cars[0].tires[0]==h.race.config.tireHealth&&c.race.cars[0].shield==0);
     cleanup();logLine("[death-race-net] %d passed %d failed (localhost UDP, not a physical LAN)",pass,fail);return fail;
 }
