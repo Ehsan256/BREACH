@@ -34,11 +34,12 @@ A killed player automatically returns after two seconds, in the same seat. Killi
 .\build.ps1 -Out build_melee_review -MaxJobs 8 -SkipOptionalMaps
 .\tools\run-headless-tests.ps1 -Build build_melee_review -Label death-race -Suites death-race-test,death-race-nettest
 .\tools\capture-death-race.ps1 -Build build_melee_review
+.\run-tests.ps1 -Out build_melee_review -Suites death-race,death-race-net -Jobs 2
 ```
 
 ## Verified on 2026-12-09
 
-The Windows development build completed successfully. The native test runs completed with these results:
+The Windows development build completed successfully. Both Death Race suites are registered in `--alltests` and the standard CI runner. The native test runs completed with these results:
 
 | Suite | Passed / failed | Coverage |
 | --- | --- | --- |
