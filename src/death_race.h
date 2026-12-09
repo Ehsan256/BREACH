@@ -47,6 +47,7 @@ struct DeathRaceCar {
     std::array<float,4> tires={{120,120,120,120}},zones={{380,380,380,380}};
     float shield=0,collisionCooldown=0,impact=0,rollover=0,rollDirection=1,airTime=0,airDistance=0,landing=0;
     int hitEvent=0,lastHitPart=-1,impactEvent=0,pickupEvent=0,lastPickup=-1,landingEvent=0;
+    float pendingImpact=0;int pendingPart=0,jumpRewardGate=-1,surface=0;
 };
 enum DeathRacePart { DR_FRONT,DR_REAR,DR_LEFT,DR_RIGHT,DR_TIRE_FL,DR_TIRE_FR,DR_TIRE_RL,DR_TIRE_RR,DR_BODY };
 enum DeathRacePickupKind { DR_NITRO,DR_REPAIR,DR_SHIELD };
@@ -55,6 +56,7 @@ struct DeathRacePickup { Vec3 pos;int kind=0; };
 const std::array<DeathRacePickup,DEATH_RACE_PICKUPS>& deathRacePickups();
 Vec3 deathRaceWheel(int index);
 Mat4 deathRaceTransform(const DeathRaceCar&);
+int deathRaceSurface(const Vec3&);
 using DeathRaceObstacle=std::function<bool(const Vec3&,float)>;
 void deathRaceDrive(DeathRaceCar&,const DeathRaceInput&,float dt,const DeathRaceConfig&,const DeathRaceObstacle& blocked={});
 Vec3 deathRaceSeat(const DeathRaceCar&,int role);

@@ -48,6 +48,12 @@ int runDeathRaceNetTests(Game&){
     aim(a,W_M4,h.race.cars[0].pos+Vec3(0,.7f,0));const float carHealth=h.race.cars[0].health;
     a.tryFire();drain(230);
     check("remote rifle trigger damages vehicle and converges on all peers",h.race.cars[0].health<carHealth&&std::fabs(a.race.cars[0].health-h.race.cars[0].health)<.1f&&std::fabs(c.race.cars[0].health-h.race.cars[0].health)<.1f);
+    const float priorYaw=h.race.cars[0].yaw;h.race.cars[0].yaw+=PI*.5f;advance(.2f);
+    int chosen=-1;Vec3 target;for(int i=0;i<4;++i){const auto at=deathRaceTransform(h.race.cars[0]).transformPoint(deathRaceWheel(i));int part=-1;float distance;
+        if(h.deathRaceRayCar(a.cameraPos(),normalize(at-a.cameraPos()),100,distance,1,false,&part)==0&&part==DR_TIRE_FL+i){chosen=i;target=at;break;}}
+    if(chosen>=0){aim(a,W_M4,target);advance(.2f);a.tryFire();drain(250);}
+    check("remote rifle hits a specific tire and all four peers receive its health",chosen>=0&&h.race.cars[0].tires[chosen]<h.race.config.tireHealth&&std::fabs(c.race.cars[0].tires[chosen]-h.race.cars[0].tires[chosen])<.1f&&std::fabs(b.race.cars[0].tires[chosen]-h.race.cars[0].tires[chosen])<.1f);
+    h.race.cars[0].yaw=priorYaw;advance(.2f);
     const float humanHealth=h.pvpm.find(c.net.myId())->health;
     aim(a,W_M4,h.deathRaceBody(c.net.myId())+Vec3(0,1.45f,0));advance(.2f);a.tryFire();drain(250);
     check("actual gunner head hit lowers the remote player's authoritative health",h.pvpm.find(c.net.myId())->health<humanHealth&&c.player.health==h.pvpm.find(c.net.myId())->health);
@@ -62,6 +68,14 @@ int runDeathRaceNetTests(Game&){
     advance(.5f);check("two-second automatic respawn preserves driver's role",b.state==ST_PLAY&&b.pvpAppliedLife>life&&h.race.cars[1].driver==bid&&h.race.cars[1].driverAlive);
     h.deathRaceDamageCar(1,h.race.config.health+1,hid);advance(.1f);check("destruction and crew deaths replicate to all four peers",h.race.cars[1].destructions==1&&a.race.cars[1].health==0&&b.race.cars[1].respawn>0&&c.race.cars[1].destructions==1);
     advance(6.3f);check("vehicle and both players recover without losing roles",h.race.cars[1].health==h.race.config.health&&a.state==ST_PLAY&&b.state==ST_PLAY&&a.race.cars[1].driver==bid&&b.race.cars[1].gunner==aid);
+    // The host simulates a hard obstacle collision; clients consume the same
+    // extended snapshot and keep all occupants attached during the roll.
+    h.race.cars[0].protect=0;h.race.cars[0].speed=30;h.race.cars[0].vel=deathRaceTrackAt(2).tangent*30;
+    std::vector<DeathRaceActor> roster;for(const auto& p:h.pvpm.pl)roster.push_back({p.id,p.team,p.life,p.alive,p.present&&p.connected});
+    h.race.tick(.02f,roster,{},[](const Vec3&,float){return true;});advance(.7f);
+    check("rollover and damage replicate without detaching the gunner",h.race.cars[0].rollover>0&&a.race.cars[0].rollover>0&&std::fabs(b.race.cars[0].health-h.race.cars[0].health)<.1f&&length(c.player.pos-c.deathRaceBody(c.net.myId(),true))<.02f);
+    h.keys[VK_BACK]=true;advance(1.1f);h.keys[VK_BACK]=false;
+    check("driver recovery input rights the car on all four peers",h.race.cars[0].rollover==0&&a.race.cars[0].rollover==0&&b.race.cars[0].rollover==0&&c.race.cars[0].rollover==0);
     const auto oldWire=deathRaceEncode(h.race);const auto oldEpoch=h.pvpm.epoch;
     for(auto* g:peers)g->net.setTestImpairment(.15f,.25f,200+g->net.myId());
     b.keys['W']=true;advance(1.1f);b.keys['W']=false;advance(.5f);

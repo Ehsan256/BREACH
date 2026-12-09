@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 
-void Game::deathRaceNotice(const std::string& message){raceRt.notice=message;raceRt.noticeTime=1.8f;}
+void Game::deathRaceNotice(const std::string& message){if(raceRt.noticeTime>1.2f)return;raceRt.notice=message;raceRt.noticeTime=1.8f;}
 void Game::deathRaceEffects(float dt){
     if(!deathRaceOn()||!raceRt.ready)return;
     dt=clampf(dt,0,.1f);raceRt.noticeTime=std::max(0.f,raceRt.noticeTime-dt);raceRt.fxClock-=dt;
@@ -10,11 +10,28 @@ void Game::deathRaceEffects(float dt){
     const int own=race.teamOf(pvpLocalId());const Vec3 eye=cameraPos();
     auto particle=[&](Vec3 pos,Vec3 vel,Vec3 color,float life,float size,int kind,bool glow=false){
         if(!emit||!fxRoom(12)||length2(pos-eye)>85*85)return;
-        Particle p;p.pos=pos;p.vel=vel;p.color=color;p.life=p.maxLife=life;p.size0=size;p.size1=size*2;p.alpha=glow?.75f:.3f;p.additive=glow;p.texKind=kind;p.drag=1.5f;p.gravity=glow?0:1;fx.ps.push_back(p);
+        Particle p;p.pos=pos;p.vel=vel;p.color=color;p.life=p.maxLife=life;p.size0=size;p.size1=size*2;p.alpha=glow?.75f:.3f;p.additive=glow;p.texKind=kind;p.drag=1.5f;p.gravity=glow?0:1;p.streak=kind==0?.12f:0;fx.ps.push_back(p);
     };
     for(int t=0;t<2;++t){const auto& c=raceRt.visual[t];const auto& before=raceRt.effects[t];
         const float speed=std::fabs(c.speed),rate=clampf(speed/race.config.topSpeed,0,1.6f);const bool live=c.driver&&c.respawn<=0&&race.phase!=DR_FINISHED;
         const Mat4 model=deathRaceTransform(c);const Vec3 back=model.transformDir({0,0,1});
+        if(raceRt.effectsReady){
+            if(c.hitEvent!=before.hitEvent){const bool tire=c.lastHitPart>=DR_TIRE_FL&&c.lastHitPart<=DR_TIRE_RR;
+                const Vec3 at=model.transformPoint(tire?deathRaceWheel(c.lastHitPart-DR_TIRE_FL):Vec3(0,1,c.lastHitPart==DR_FRONT?-2.f:2.f));
+                if(emit)audio.playAt(tire?SND_RACE_TIRE:SND_IMPACT_METAL,at,eye,cameraRight(),.32f);
+                for(int i=0;i<5;++i)particle(at,{std::sin(i*2.f)*3,1.f+i*.4f,std::cos(i*2.f)*3},{1,.6f,.15f},.22f,.035f,0,true);
+                for(int i=0;i<4;++i)if(c.tires[i]==0&&before.tires[i]>0){audio.playAt(SND_RACE_TIRE,at,eye,cameraRight(),.6f,.7f);deathRaceNotice(t==own?"TIRE PUNCTURED / FIND REPAIR":"ENEMY TIRE PUNCTURED");}
+            }
+            if(c.impactEvent!=before.impactEvent){audio.playAt(SND_IMPACT_METAL,c.pos,eye,cameraRight(),.35f+c.impact*.4f,.65f);}
+            if(c.rollover>0&&before.rollover==0&&t==own)deathRaceNotice("ROLLOVER / BACKSPACE TO RECOVER FASTER");
+            if(c.health<race.config.health*.3f&&before.health>=race.config.health*.3f&&t==own)deathRaceNotice("CRITICAL ARMOR / FIND REPAIR");
+            if(c.respawn==0&&before.respawn>0&&t==own){audio.play(SND_PICKUP_ARMOR,.4f);deathRaceNotice("VEHICLE RESTORED");}
+            if(c.driverAlive!=before.driverAlive&&!c.driverAlive&&t!=own)deathRaceNotice("ENEMY DRIVER DOWN");
+            if(c.destructions!=before.destructions&&t!=own)deathRaceNotice("ENEMY VEHICLE DESTROYED");
+        }
+        if(live&&c.health<race.config.health*.3f)particle(model.transformPoint({0,1.3f,-1.6f}),{0,1.6f,0},{.16f,.18f,.20f},1.3f,.22f,3);
+        if(live&&c.zones[DR_REAR]<race.config.zoneHealth*.3f)particle(model.transformPoint({.7f,.7f,2.5f}),back*2+Vec3(0,.4f,0),{.22f,.23f,.25f},.7f,.16f,3);
+        if(live&&speed>3)for(int i=0;i<4;++i)if(c.tires[i]==0)particle(model.transformPoint(deathRaceWheel(i)-Vec3(0,.45f,0)),back*4+Vec3(0,1,0),{1,.5f,.1f},.22f,.035f,0,true);
         const int gear=std::min(4,int(speed/8));const float pitch=.65f+.17f*gear+.30f*std::fmod(speed,8.f)/8+(c.boosting?.18f:0);
         raceRt.rpm[t]=lerpf(raceRt.rpm[t],pitch,1-std::exp(-dt*7));raceRt.engineClock[t]-=dt;
         if(dt>0&&live&&raceRt.engineClock[t]<=0&&length2(c.pos-eye)<100*100){
@@ -40,6 +57,7 @@ void Game::deathRaceEffects(float dt){
         raceRt.viewRoll=lerpf(raceRt.viewRoll,clampf(c.slip*.09f,-.035f,.035f)*motion*(1-adsT),1-std::exp(-dt*7));
         Vec3 offset=deathRaceTransform(c).transformDir({-c.slip*.04f,-std::min(.045f,std::fabs(c.acceleration)*.0013f),clampf(c.acceleration*.002f,-.05f,.05f)});
         offset.y+=std::sin(gameTime*32)*.006f*speed*(c.boosting?1.8f:1.f);
+        offset+=Vec3(std::sin(gameTime*43),std::cos(gameTime*37),0)*(.045f*c.impact);
         raceRt.viewOffset=lerp(raceRt.viewOffset,offset*motion*(1-.8f*adsT),1-std::exp(-dt*9));
         if(emit&&speed>.5f&&motion>0){const auto right=cameraRight(),forward=cameraForward(false);for(int side:{-1,1})
             particle(eye+forward*4+right*(side*(2.6f+.3f*std::sin(gameTime*11)))+Vec3(0,std::sin(gameTime*8)*1.4f,0),-forward*18,{.55f,.70f,.85f},.15f,.025f,0);}

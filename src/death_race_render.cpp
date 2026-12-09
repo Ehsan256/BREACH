@@ -103,16 +103,17 @@ void Game::deathRaceDraw(bool shadow){
     if(!deathRaceOn()||!raceRt.ready)return;Shader& shader=shadow?shadowShader:sceneShader;shader.use();
     if(!shadow){shader.set1i("uUseTex",0);shader.set1i("uUseNormal",0);shader.set1i("uUseRough",0);shader.set1i("uOperatorSurface",0);shader.set1i("uFaceMask",0);shader.set1f("uDetail",0);shader.set1f("uHeat",0);shader.set1f("uEmissive",0);shader.set3f("uBaseColor",1,1,1);shader.set1f("uRoughness",.48f);shader.set1f("uSpecular",.45f);}
     for(int t=0;t<2;t++){const auto& car=raceRt.visual[t];if(car.respawn>0)continue;auto& mesh=model(t);
-        Mat4 root=Mat4::translation(car.pos)*Mat4::rotationY(car.yaw)*Mat4::rotationX(car.pitch)*Mat4::rotationZ(car.roll);
+        Mat4 root=deathRaceTransform(car);
         shader.setMat4("uModel",root);
         if(!shadow){shader.set1f("uRoughness",.56f);shader.set1f("uSpecular",.10f);}mesh.body.draw();
         if(!shadow){shader.set1f("uRoughness",.43f);shader.set1f("uSpecular",.20f);}mesh.trim.draw();
         if(!shadow){shader.set1f("uRoughness",.96f);shader.set1f("uSpecular",0);}mesh.rubber.draw();
         if(!shadow){shader.set1f("uEmissive",.8f);mesh.lights.draw();shader.set1f("uEmissive",0);}
-        for(int side:{-1,1})for(float z:{-1.65f,1.65f}){
-            Mat4 at=root*Mat4::translation({side*1.10f,.64f,z})*Mat4::rotationY(z<0?-car.steer*.40f:0)*Mat4::rotationZ(PI*.5f)*Mat4::rotationY(car.wheels);
-            shader.setMat4("uModel",at);
+        for(int i=0;i<4;++i){const bool flat=car.tires[i]<=0;Vec3 wheel=deathRaceWheel(i);wheel.y-=flat?.18f:0;
+            Mat4 at=root*Mat4::translation(wheel)*Mat4::rotationY(i<2?-car.steer*.40f:0)*Mat4::rotationZ(PI*.5f)*Mat4::rotationY(car.wheels);
+            shader.setMat4("uModel",at*Mat4::scaling({flat?.72f:1.f,1,flat?.72f:1.f}));
             if(!shadow){shader.set1f("uRoughness",.98f);shader.set1f("uSpecular",0);}mesh.wheel.draw();
+            shader.setMat4("uModel",at);
             if(!shadow){shader.set1f("uRoughness",.48f);shader.set1f("uSpecular",.16f);}mesh.rim.draw();
         }
         float gunnerYaw=car.yaw;if(car.gunner==pvpLocalId())gunnerYaw=player.yaw;else if(const auto* peer=net.findById(car.gunner))gunnerYaw=peer->rYaw;
@@ -154,7 +155,16 @@ void Game::deathRaceHud(){
     auto name=[&](int id){const auto* q=pvpm.find(id);return q?q->name:std::string("SOLO");};
     text(0,73,"DRIVE: "+name(car->driver)+"   GUN: "+name(car->gunner),10,dim);
     text(0,94,"SHIFT NITRO  SPACE DRIFT / BRAKE  F SWAP  BACKSPACE RECOVER",9,dim);
-    const char* status=race.phase==DR_WAITING?"WAITING FOR BOTH TEAMS":car->respawn>0?"VEHICLE DESTROYED / RECOVERING":!car->driverAlive?"DRIVER DOWN / VEHICLE DISABLED":car->swap>0?"SWAPPING SEATS":car->recover>0?"RECOVERING TO CHECKPOINT":race.phase==DR_COUNTDOWN?"START YOUR ENGINES":"";
+    if(!wpnMenuOpen){const float dx=x-100*s,dy=y+10*s;hud.rect(dx-13*s,dy-20*s,84*s,120*s,{.025f,.045f,.06f,.9f});
+        auto condition=[](float hp,float maximum){const float u=clampf(hp/maximum,0,1);return u>.65f?Vec4(.3f,.85f,.66f,1):u>.2f?Vec4(1,.7f,.25f,1):Vec4(1,.23f,.16f,1);};
+        hud.text(fontSmall,dx-5*s,dy-14*s,.32f*s,ink,"CONDITION");hud.rect(dx+8*s,dy+8*s,28*s,57*s,{.15f,.22f,.26f,1});
+        hud.rect(dx+9*s,dy+8*s,26*s,8*s,condition(car->zones[DR_FRONT],race.config.zoneHealth));hud.rect(dx+9*s,dy+57*s,26*s,8*s,condition(car->zones[DR_REAR],race.config.zoneHealth));
+        hud.rect(dx+8*s,dy+22*s,5*s,29*s,condition(car->zones[DR_LEFT],race.config.zoneHealth));hud.rect(dx+31*s,dy+22*s,5*s,29*s,condition(car->zones[DR_RIGHT],race.config.zoneHealth));
+        for(int i=0;i<4;++i)hud.rect(dx+(i%2?39.f:-4.f)*s,dy+(i<2?13.f:49.f)*s,9*s,14*s,condition(car->tires[i],race.config.tireHealth));
+        const std::string label=car->shield>0?"SHIELD "+std::to_string(int(std::ceil(car->shield)))+"s":car->health<race.config.health*.3f?"CRITICAL":"TIRES / HULL";
+        hud.text(fontSmall,dx-7*s,dy+78*s,.30f*s,car->shield>0?nitro:ink,label);
+    }
+    const char* status=race.phase==DR_WAITING?"WAITING FOR BOTH TEAMS":car->respawn>0?"VEHICLE DESTROYED / RECOVERING":car->rollover>0?"ROLLOVER / RECOVERING":!car->driverAlive?"DRIVER DOWN / VEHICLE DISABLED":car->swap>0?"SWAPPING SEATS":car->recover>0?"RECOVERING TO CHECKPOINT":race.phase==DR_COUNTDOWN?"START YOUR ENGINES":"";
     if(*status){snprintf(line,sizeof line,"%s%s",status,car->protect>0?" / SHIELDED":"");std::string message=line;if(car->respawn>0)message+=" / "+std::to_string(int(std::ceil(car->respawn)))+" S";hud.text(fontSmall,width*.5f-fontSmall.measure(message,16*s/24)*.5f,height*.28f,16*s/24,gold,message);}
     if(race.phase==DR_COUNTDOWN){snprintf(line,sizeof line,"%d",int(std::ceil(race.countdown)));hud.text(fontBig,width*.5f-fontBig.measure(line,s)*.5f,height*.34f,s,gold,line);}
     // Full-course strip: progress comes from validated checkpoints, never just

@@ -955,11 +955,12 @@ private:
     const DeathRaceCar* deathRaceVehicle(int,bool visual=false) const;
     void deathRaceAnchor();
     bool deathRaceRayPlayer(int,const Vec3&,const Vec3&,float,float&,bool&) const;
-    int deathRaceRayCar(const Vec3&,const Vec3&,float,float&,int skipTeam=-1,bool visual=false) const;
+    int deathRaceRayCar(const Vec3&,const Vec3&,float,float&,int skipTeam=-1,bool visual=false,int* part=nullptr) const;
     bool deathRaceShoot(int,int,int,const Vec3&,const Vec3&);
     bool deathRaceShot(int,int,int,int,int,int,const Vec3&,const Vec3&);
     void deathRaceBlast(const Vec3&,float,float,int);
-    void deathRaceDamageCar(int,float,int);
+    void deathRaceDamageCar(int,float,int,int part=DR_BODY);
+    void deathRaceKillCrew(int);
     void deathRaceDraw(bool shadow=false);
     void deathRaceHud();
     void deathRaceEffects(float);
