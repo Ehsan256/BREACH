@@ -2,7 +2,10 @@
 #include <algorithm>
 #include <cmath>
 
-void Game::deathRaceNotice(const std::string& message){if(raceRt.noticeTime>1.2f)return;raceRt.notice=message;raceRt.noticeTime=1.8f;}
+void Game::deathRaceNotice(const std::string& message){
+    const bool urgent=message.find("DESTROYED")!=std::string::npos||message.find("PUNCTURED")!=std::string::npos||message.find("CRITICAL")!=std::string::npos||message.find("ROLLOVER")!=std::string::npos;
+    if(raceRt.noticeTime>1.2f&&(!urgent||raceRt.notice==message))return;raceRt.notice=message;raceRt.noticeTime=1.8f;
+}
 void Game::deathRaceEffects(float dt){
     if(!deathRaceOn()||!raceRt.ready)return;
     dt=clampf(dt,0,.1f);raceRt.noticeTime=std::max(0.f,raceRt.noticeTime-dt);raceRt.fxClock-=dt;
@@ -17,7 +20,8 @@ void Game::deathRaceEffects(float dt){
         const Mat4 model=deathRaceTransform(c);const Vec3 back=model.transformDir({0,0,1});
         if(raceRt.effectsReady){
             if(c.hitEvent!=before.hitEvent){const bool tire=c.lastHitPart>=DR_TIRE_FL&&c.lastHitPart<=DR_TIRE_RR;
-                const Vec3 at=model.transformPoint(tire?deathRaceWheel(c.lastHitPart-DR_TIRE_FL):Vec3(0,1,c.lastHitPart==DR_FRONT?-2.f:2.f));
+                const Vec3 component=c.lastHitPart==DR_FRONT?Vec3(0,1,-2.2f):c.lastHitPart==DR_REAR?Vec3(0,1,2.2f):Vec3(c.lastHitPart==DR_LEFT?-1.1f:1.1f,1,0);
+                const Vec3 at=model.transformPoint(tire?deathRaceWheel(c.lastHitPart-DR_TIRE_FL):component);
                 if(emit)audio.playAt(tire?SND_RACE_TIRE:SND_IMPACT_METAL,at,eye,cameraRight(),.32f);
                 for(int i=0;i<5;++i)particle(at,{std::sin(i*2.f)*3,1.f+i*.4f,std::cos(i*2.f)*3},{1,.6f,.15f},.22f,.035f,0,true,true);
                 for(int i=0;i<4;++i)if(c.tires[i]==0&&before.tires[i]>0){audio.playAt(SND_RACE_TIRE,at,eye,cameraRight(),.6f,.7f);deathRaceNotice(t==own?"TIRE PUNCTURED / FIND REPAIR":"ENEMY TIRE PUNCTURED");}
@@ -29,7 +33,7 @@ void Game::deathRaceEffects(float dt){
             if(c.driverAlive!=before.driverAlive&&!c.driverAlive&&t!=own)deathRaceNotice("ENEMY DRIVER DOWN");
             if(c.destructions!=before.destructions&&t!=own)deathRaceNotice("ENEMY VEHICLE DESTROYED");
             if(c.pickupEvent!=before.pickupEvent&&t==own){audio.play(c.lastPickup==DR_REPAIR?SND_PICKUP_HEALTH:c.lastPickup==DR_SHIELD?SND_PICKUP_ARMOR:SND_POWERUP,.5f);
-                deathRaceNotice(c.lastPickup==DR_NITRO?"NITRO PICKUP / CHARGE RESTORED":c.lastPickup==DR_REPAIR?"REPAIR / TIRE AND HULL RESTORED":"SHIELD ACTIVE / 5 SECONDS");}
+                deathRaceNotice(c.lastPickup==DR_NITRO?"NITRO PICKUP / CHARGE RESTORED":c.lastPickup==DR_REPAIR?"REPAIR / TIRE AND HULL RESTORED":"SHIELD ACTIVE");}
             if(c.landingEvent!=before.landingEvent){audio.playAt(SND_LAND,c.pos,eye,cameraRight(),.25f+c.landing*.5f,.7f);
                 for(int i=0;i<10;++i)particle(c.pos+Vec3(std::sin(i*2.f)*1.2f,.3f,std::cos(i*2.f)*1.7f),{std::sin(i*2.f)*3,1.4f,std::cos(i*2.f)*3},{.7f,.79f,.87f},.55f,.18f,3,false,true);}
             if(t==own&&c.surface!=before.surface&&c.surface>0)deathRaceNotice(c.surface==1?"ICE / REDUCED TRACTION":"DEEP SNOW / KEEP TO THE ROAD");
@@ -37,6 +41,7 @@ void Game::deathRaceEffects(float dt){
         if(live&&c.health<race.config.health*.3f)particle(model.transformPoint({0,1.3f,-1.6f}),{0,1.6f,0},{.16f,.18f,.20f},1.3f,.22f,3);
         if(live&&c.zones[DR_REAR]<race.config.zoneHealth*.3f)particle(model.transformPoint({.7f,.7f,2.5f}),back*2+Vec3(0,.4f,0),{.22f,.23f,.25f},.7f,.16f,3);
         if(live&&speed>3)for(int i=0;i<4;++i)if(c.tires[i]==0)particle(model.transformPoint(deathRaceWheel(i)-Vec3(0,.45f,0)),back*4+Vec3(0,1,0),{1,.5f,.1f},.22f,.035f,0,true);
+        if(live&&c.shield>0)for(int side:{-1,1})for(int end:{-1,1})particle(model.transformPoint({side*1.22f,1.25f,end*2.1f}),{0,.5f,0},{.12f,.8f,1.3f},.35f,.065f,5,true);
         const int gear=std::min(4,int(speed/8));const float pitch=.65f+.17f*gear+.30f*std::fmod(speed,8.f)/8+(c.boosting?.18f:0);
         raceRt.rpm[t]=lerpf(raceRt.rpm[t],pitch,1-std::exp(-dt*7));raceRt.engineClock[t]-=dt;
         if(dt>0&&live&&raceRt.engineClock[t]<=0&&length2(c.pos-eye)<100*100){
@@ -52,6 +57,7 @@ void Game::deathRaceEffects(float dt){
         if(live&&c.boosting)for(int side:{-1,1}){
             const Vec3 tail=model.transformPoint({side*.68f,.68f,2.55f});particle(tail,back*5,{.1f,.45f,1.3f},.20f,.18f,5,true);
             particle(tail+back*.22f,back*7,{1,.4f,.06f},.15f,.12f,1,true);
+            particle(tail,back*9+Vec3(0,.4f,0),{1,.65f,.15f},.15f,.025f,0,true);
         }
         raceRt.effects[t]=c;
     }

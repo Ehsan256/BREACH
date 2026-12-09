@@ -247,7 +247,7 @@ void Game::deploy() {
         wave = 0;
         toSpawn = 0;
         bannerTimer = 4.0f;
-        if (!christmasOn()) addFeed(hostilesEnabled ? "FREE ROAM - PRACTICE" : "HOSTILES DISABLED", Vec3(0.45f, 0.9f, 1.0f));
+        if (!christmasOn()&&!deathRaceOn()) addFeed(hostilesEnabled ? "FREE ROAM - PRACTICE" : "HOSTILES DISABLED", Vec3(0.45f, 0.9f, 1.0f));
     } else if (gameMode == MODE_DEATHMATCH) {
         wave = 1;
         toSpawn = 0;
@@ -3404,6 +3404,11 @@ void Game::updatePointLights() {
         pointColor[i * 3 + 2] = c.z;
     };
     nightCityLights(budget,true);
+    if(deathRaceOn()&&raceRt.ready){const int own=race.teamOf(pvpLocalId());const int first=own>=0?own:0;
+        for(int t:{first,1-first}){const auto& car=raceRt.visual[t];if(car.respawn>0||!car.driver||length2(car.pos-cameraPos())>70*70)continue;
+            const Vec3 pool=deathRaceTransform(car).transformPoint({0,1.4f,-5.5f});
+            add(pool,t==0?Vec3(2.1f,1.8f,1.25f):Vec3(1.55f,1.9f,2.3f),8.f);
+        }}
     if (infection) {
         const Vec3 eye = cameraPos();
         int count;

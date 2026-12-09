@@ -48,6 +48,9 @@ int runDeathRaceNetTests(Game&){
     aim(a,W_M4,h.race.cars[0].pos+Vec3(0,.7f,0));const float carHealth=h.race.cars[0].health;
     a.tryFire();drain(230);
     check("remote rifle trigger damages vehicle and converges on all peers",h.race.cars[0].health<carHealth&&std::fabs(a.race.cars[0].health-h.race.cars[0].health)<.1f&&std::fabs(c.race.cars[0].health-h.race.cars[0].health)<.1f);
+    check("remote shooter receives a confirmed vehicle hit marker",a.hitmarker>0);
+    a.hitmarker=0;++h.race.sequence;h.net.sendThrowable(deathRaceEncode(h.race),true);drain(120);
+    check("a newer snapshot of the same hit does not repeat hit feedback",a.hitmarker==0);
     const float priorYaw=h.race.cars[0].yaw;h.race.cars[0].yaw+=PI*.5f;advance(.2f);
     int chosen=-1;Vec3 target;for(int i=0;i<4;++i){const auto at=deathRaceTransform(h.race.cars[0]).transformPoint(deathRaceWheel(i));int part=-1;float distance;
         if(h.deathRaceRayCar(a.cameraPos(),normalize(at-a.cameraPos()),100,distance,1,false,&part)==0&&part==DR_TIRE_FL+i){chosen=i;target=at;break;}}
@@ -76,7 +79,9 @@ int runDeathRaceNetTests(Game&){
     check("rollover and damage replicate without detaching the gunner",h.race.cars[0].rollover>0&&a.race.cars[0].rollover>0&&std::fabs(b.race.cars[0].health-h.race.cars[0].health)<.1f&&length(c.player.pos-c.deathRaceBody(c.net.myId(),true))<.02f);
     h.keys[VK_BACK]=true;advance(1.1f);h.keys[VK_BACK]=false;
     check("driver recovery input rights the car on all four peers",h.race.cars[0].rollover==0&&a.race.cars[0].rollover==0&&b.race.cars[0].rollover==0&&c.race.cars[0].rollover==0);
-    for(int index=0;index<3;++index){auto& car=h.race.cars[0];car.pos=deathRacePickups()[index].pos;car.speed=0;car.vel={};car.nitro=0;car.tires[0]=0;car.health=700;car.protect=0;advance(.12f);}
+    bool repaired=false;for(int index=0;index<3;++index){auto& car=h.race.cars[0];car.pos=deathRacePickups()[index].pos;car.speed=0;car.vel={};car.nitro=0;car.tires[0]=0;car.health=700;car.protect=0;advance(.12f);
+        if(index==1)repaired=car.tires[0]==h.race.config.tireHealth&&a.race.cars[0].tires[0]==car.tires[0]&&std::fabs(c.race.cars[0].health-car.health)<.1f&&car.health>=700+h.race.config.repairHealth;}
+    check("repair health and restored tire converge on remote crews",repaired);
     check("host overlap collects nitro repair and shield with four-player replication",h.race.cars[0].pickupEvent>=3&&a.race.cars[0].shield>0&&b.race.pickupTimers[1]>0&&c.race.cars[0].lastPickup==DR_SHIELD&&h.race.pickupTimers[0]>0);
     const int collections=h.race.cars[0].pickupEvent;advance(.2f);
     check("remaining in a pickup cannot award duplicate resources",h.race.cars[0].pickupEvent==collections&&a.race.cars[0].pickupEvent==collections&&b.race.cars[0].pickupEvent==collections&&c.race.cars[0].pickupEvent==collections);

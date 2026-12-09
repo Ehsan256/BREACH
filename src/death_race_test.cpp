@@ -1,5 +1,6 @@
 #include "game.h"
 #include "mapdef.h"
+#include "models.h"
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -88,6 +89,12 @@ int runDeathRaceTests(){
     falling.pos.y+=5;falling.vel.y=-7;falling.grounded=false;for(int i=0;i<45;++i)deathRaceDrive(falling,pedal,.02f,jumpConfig);
     check("repeating a jump at the same checkpoint cannot farm nitro",falling.landingEvent==landings+1&&falling.nitro==jumpCharge);
     s.reset(32);check("new round clears shared pickup cooldowns",s.pickupTimers[0]==0&&s.pickupTimers[1]==0&&s.cars[0].pickupEvent==0);
+    DeathRaceState stress;stress.reset(2147483647);stress.sequence=999999;stress.event=999999;stress.config.health=20000;
+    for(const auto& setting:deathRaceTuning())stress.config.*setting.value=setting.maximum;
+    for(int i=0;i<2;++i){auto& c=stress.cars[i];c.driver=999990+i*2;c.gunner=c.driver+1;c.health=20000;c.pos={-148,49.9f,-579.9f};c.vel={-48,-50,-48};c.wheels=99999;c.hitEvent=c.pickupEvent=c.landingEvent=c.impactEvent=999999;c.nitro=stress.config.nitroCapacity;c.tires.fill(stress.config.tireHealth);c.zones.fill(stress.config.zoneHealth);}
+    stress.pickupTimers.fill(stress.config.pickupSeconds);wire=deathRaceEncode(stress);
+    logLine("[death-race-wire] stressed snapshot %u bytes / 1400-byte payload limit",unsigned(wire.size()));
+    check("complete state at tuning limits stays below the fragmentation budget",wire.size()<1400&&deathRaceDecode(wire,decoded));
     auto sound=std::make_unique<Audio>();check("vehicle audio bank initializes without a sound device",sound->initOffline(false,false));
     bool audible=true;for(int id=SND_RACE_ENGINE;id<=SND_RACE_TIRE;++id){audible&=sound->variationCount((SoundId)id)>0;const auto& pcm=sound->variationData((SoundId)id,0);int peak=0;for(short sample:pcm)peak=std::max(peak,std::abs(int(sample)));audible&=peak>1000&&peak<32767;}
     check("engine nitro wind skid and tire cues contain bounded non-silent audio",audible);
@@ -137,6 +144,15 @@ int runDeathRaceGameTests(Game&){
         const Vec3 origin=transform.transformPoint(outside),dir=normalize(transform.transformPoint(wheel)-origin);
         wheelsHit&=g.deathRaceRayCar(origin,dir,10,hit,0,false,&part)==1&&part==DR_TIRE_FL+i;}
     check("each of four actual wheel hitboxes is separately targetable",wheelsHit);
+    const auto upright=car;bool seatedHits=true;
+    for(float roll:{0.f,.7f,PI})for(int id:{20,21}){car.pitch=.2f;car.roll=roll;car.rollover=roll>1?1.2f:0;g.raceRt.visual=g.race.cars;
+        Enemy actor;actor.alive=true;actor.scale=1;actor.operatorId=0;actor.operatorWeapon=W_M4;actor.raceSeat=g.race.roleOf(id);actor.racePitch=car.pitch;actor.raceRoll=car.roll;actor.pos=g.deathRaceBody(id,true);actor.yaw=car.yaw;
+        // Head matrices attach at the neck; the face itself is .20 above it.
+        const Vec3 headPoint=enemyHeadMatrix(actor,0).transformPoint({0,.20f,0});const Vec3 across=deathRaceTransform(car).transformDir({1,0,0});
+        const bool valid=g.deathRaceRayPlayer(id,headPoint+across*8,-across,10,hit,head)&&head;
+        if(!valid)logLine("[death-race-pose] id=%d roll=%.2f head=%.3f %.3f %.3f body=%.3f %.3f %.3f",id,roll,headPoint.x,headPoint.y,headPoint.z,actor.pos.x,actor.pos.y,actor.pos.z);
+        seatedHits&=valid;}
+    check("seated operator head geometry and hitboxes stay aligned during roll and pitch",seatedHits);car=upright;g.raceRt.visual=g.race.cars;
     // Resolve a genuine seat-to-armor shot through world and car geometry.
     g.race.cars[1].pos=g.race.cars[0].pos+deathRaceTrackAt(2).tangent*14;g.raceRt.visual=g.race.cars;g.deathRaceAnchor();
     g.curWeapon=W_M4;const Vec3 origin=g.player.pos+Vec3(0,1.45f,0),direction=normalize(g.race.cars[1].pos+Vec3(0,.7f,0)-origin);

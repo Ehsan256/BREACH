@@ -116,7 +116,8 @@ bool Game::deathRaceRead(int sender,const std::string& line){
         if(!deathRaceOn()||next.epoch!=pvpm.epoch||next.sequence<=raceRt.seen)return false;
         if(race.epoch==next.epoch&&race.phase==DR_FINISHED&&next.phase!=DR_FINISHED)return false;
         if(!raceRt.ready){raceRt.visual=next.cars;raceRt.ready=true;}
-        for(int t=0;t<2;t++)if(next.cars[t].lastDamager==pvpLocalId()&&next.cars[t].health<race.cars[t].health){hitmarker=.18f;hitmarkerHead=false;hudFxHitConfirm(false,false,true);}
+        // Confirm once on receipt, not again when the visual car catches up.
+        for(int t=0;t<2;t++)if(next.cars[t].lastDamager==pvpLocalId()&&next.cars[t].hitEvent!=race.cars[t].hitEvent){hitmarker=.18f;hitmarkerHead=false;hudFxHitConfirm(false,false,true);}
         race=next;raceRt.seen=next.sequence;raceRt.age=0;return true;
     }
     if(!net.isHost()||!deathRaceOn()||pvpm.over)return false;
@@ -149,8 +150,10 @@ bool Game::deathRaceRayPlayer(int id,const Vec3& ro,const Vec3& rd,float maximum
     const Vec3 origin=inverse.transformDir(ro-root),direction=inverse.transformDir(rd);
     // The seated pelvis is .55 above the model root; the head remains directly
     // above that seat. No invisible standing shins or stale world-space body.
-    if(rayAABB(origin,direction,{{-.32f,.43f,-.3f},{.32f,1.25f,.3f}},a,b)&&a>.001f&&a<best){best=a;head=false;found=true;}
-    if(rayAABB(origin,direction,{{-.21f,1.25f,-.22f},{.21f,1.65f,.22f}},a,b)&&a>.001f&&a<best){best=a;head=true;found=true;}
+    // The seated rig attaches its neck at .55 + .02 + .51 = 1.08.
+    // Keeping a standing torso up to 1.25 misclassified the seated face.
+    if(rayAABB(origin,direction,{{-.32f,.43f,-.3f},{.32f,1.10f,.3f}},a,b)&&a>.001f&&a<best){best=a;head=false;found=true;}
+    if(rayAABB(origin,direction,{{-.21f,1.10f,-.22f},{.21f,1.55f,.22f}},a,b)&&a>.001f&&a<best){best=a;head=true;found=true;}
     if(found)hit=best;return found;
 }
 int Game::deathRaceRayCar(const Vec3& ro,const Vec3& rd,float maximum,float& hit,int skip,bool visual,int* part)const{

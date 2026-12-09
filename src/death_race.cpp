@@ -113,7 +113,7 @@ Vec3 deathRaceSeat(const DeathRaceCar& c,int role){
     const Vec3 seat=role==DR_DRIVER?Vec3(-.45f,1.10f,-.35f):Vec3(0,1.85f,1.45f);
     return deathRaceTransform(c).transformPoint(seat);
 }
-Mat4 deathRaceTransform(const DeathRaceCar& c){const float lift=c.rollover>0?.7f*(1-std::cos(c.roll))+.4f*std::fabs(std::sin(c.roll)):0;return Mat4::translation(c.pos+Vec3(0,lift,0))*Mat4::rotationY(c.yaw)*Mat4::rotationX(c.pitch)*Mat4::rotationZ(c.roll);}
+Mat4 deathRaceTransform(const DeathRaceCar& c){const float lift=c.rollover>0?1.65f*(1-std::cos(c.roll))+.4f*std::fabs(std::sin(c.roll)):0;return Mat4::translation(c.pos+Vec3(0,lift,0))*Mat4::rotationY(c.yaw)*Mat4::rotationX(c.pitch)*Mat4::rotationZ(c.roll);}
 Vec3 deathRaceWheel(int index){return {index%2?1.10f:-1.10f,.64f,index<2?-1.65f:1.65f};}
 float deathRaceProgress(const DeathRaceCar& c){
     const float length=deathRaceTrackLength(),leg=length/DEATH_RACE_GATES;

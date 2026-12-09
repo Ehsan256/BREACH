@@ -10,3 +10,7 @@ Both prompts requested a single unoccupied vehicle in a three-quarter front-side
 - `concepts/orthographic.png`: supplementary side and rear studies of both designs, generated from the two original references.
 
 These PNGs are design references. The game renders actual multi-part geometry authored in `src/death_race_render.cpp`: separate body, metal trim, rubber/interior, lamps, tire, rim and swiveling chair meshes. The images are not billboards or substitutions for 3D geometry.
+
+Phase 2 extends those same models with four independently deforming body panels, paint scuffs, punctured tires, suspension travel, separate brake lamps, and a framed transparent rear window. `src/death_race_glass.cpp` reuses the existing optical-glass shader. The exposed gunner pedestal and rotating chair are retained. Boost bottles, repair crosses and shield pickups are also cached 3D meshes; ice markings and snowbanks are authored into the circuit geometry.
+
+Five original procedural sound cues are synthesized by `synthRace` in `src/audio.cpp`: engine, Nitro, wind, skid and tire impact. The engine changes pitch with speed and shifts through five gear bands. Existing metal impacts, landings, explosions, armor and health pickup cues provide the remaining feedback. No new external audio, textures, model downloads or runtime dependencies are required for Phase 2.
