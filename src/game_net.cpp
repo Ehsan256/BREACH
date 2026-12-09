@@ -164,7 +164,7 @@ void Game::netPushLocal() {
     for(auto& peer:net.players()){
         const auto* actor=infectionOn()?pvpm.find(peer.id):nullptr;
         const bool runner=actor&&actor->team==INFECTION_INFECTED&&actor->infection.kind==INFECTION_RUNNER;
-        peer.motion.maximumSpeed=infectionStalkerActive(peer.id)?38.f:infectionGrappleActive(peer.id)?infectionRopeSpeedLimit(actor->infection.grapple)+3.f:runner?21.f:fastMotion||infectionFlying(peer.id)?24.f:15.f;
+        peer.motion.maximumSpeed=deathRaceOn()?50.f:infectionStalkerActive(peer.id)?38.f:infectionGrappleActive(peer.id)?infectionRopeSpeedLimit(actor->infection.grapple)+3.f:runner?21.f:fastMotion||infectionFlying(peer.id)?24.f:15.f;
     }
     net.localArmory=[this](int weapon) {
         int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);
@@ -693,6 +693,8 @@ void Game::drawNetPlayers() {
         const auto* relayPlayer=pvpm.find(p.id);
         tmp.juggernautIntegrity=relayPlayer?clampf(relayPlayer->health/std::max(1.f,(float)pvpm.juggernautHealth),0,1):1;
         if(huntOn()){const auto* hp=hunt.find(p.id);if(hp&&hp->status==HUNT_DOWNED){tmp.presentation.flags=WP_CROUCH;tmp.animCrouch=1;}}
+        tmp.raceSeat=deathRaceOn()?race.roleOf(p.id):-1;
+        if(tmp.raceSeat>=0){const auto* c=deathRaceVehicle(p.id,true);if(c->respawn>0)continue;tmp.pos=deathRaceBody(p.id,true);tmp.racePitch=c->pitch;tmp.raceRoll=c->roll;tmp.raceSteer=c->steer;if(tmp.raceSeat==DR_DRIVER&&!race.solo(p.team))tmp.yaw=c->yaw;else if(tmp.raceSeat==DR_DRIVER)tmp.raceSeat=DR_GUNNER;}
         tmp.gunshipOperator=gunshipOperator(p.id);
         if(tmp.gunshipOperator) {
             auto flight=gunship.flights.find(p.id);

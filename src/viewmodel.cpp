@@ -2249,6 +2249,7 @@ void Game::updateViewmodel(float dtIn) {
 
 // ---------------------------------------------------------------- draw
 void Game::drawViewmodel(const Mat4& proj) {
+    if(deathRaceOn()&&!deathRaceCanFire())return;
     if(demo&&std::getenv("MW4_INFECTED_POSE"))return;
     if(christmasDrawViewmodel())return;
     viewHandSelect(viewHandSkin());

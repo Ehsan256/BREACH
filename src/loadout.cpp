@@ -21,6 +21,12 @@ LoadoutPolicy loadoutPolicy(ModeId mode, Role role) {
                 p.reason = "CAMPAIGN ISSUES WEAPONS AND AMMUNITION";
             } else p.allWeaponsOption = mode.game == MODE_PRACTICE;
             break;
+        case PVP_DEATH_RACE:
+            p.net = ARMORY_NET_JUGGERNAUT;
+            p.splitEquipment = false;
+            rule(SLOT_LETHAL, SLOT_STREAKS, HIDDEN);
+            p.reason = "ALL WEAPONS / VEHICLE CREW COMBAT";
+            break;
         case PVP_JUGGERNAUT:
             p.net = ARMORY_NET_JUGGERNAUT;
             if (role == ROLE_JUGGERNAUT) {
@@ -62,6 +68,7 @@ loadout::LoadoutPolicy Game::loadoutPolicyFor(int player) const {
     return loadout::loadoutPolicy({gameMode, mode}, role);
 }
 bool Game::loadoutCarryActive() const {
+    if (deathRaceOn()) return false;
     if (!carry.restricted) return false;
     const auto policy = loadoutPolicyNow();
     return policy.kit == loadout::KIT_PLAYER && !(policy.allWeaponsOption && g_set.practiceAllWeapons);

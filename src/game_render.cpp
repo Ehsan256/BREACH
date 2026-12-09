@@ -537,7 +537,7 @@ void Game::drawShadowCasters() {
     christmasDrawShadows(shadowShader);evoDogsDraw(shadowShader,true);
     airDrawShadows();
     gunshipDrawShadows();
-    structureDrawShadows();riotCoverDrawShadows();trainDrawShadows();
+    structureDrawShadows();riotCoverDrawShadows();trainDrawShadows();deathRaceDraw(true);
     if(huntOn()){
         huntDrawFixtureShadows(shadowShader,mapIndex,huntWorld);
         for(const auto& h:hunt.players)if(huntPlayerDisguised(hunt,h.id)){
@@ -802,7 +802,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
 
 void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     if(evoReplayActive()){
-        if(!shadowPass){evoReplayDrawActors(false);structureDrawWorld();riotCoverDrawWorld();trainDrawWorld();palaceDrawWorld();}
+        if(!shadowPass){evoReplayDrawActors(false);structureDrawWorld();riotCoverDrawWorld();trainDrawWorld();deathRaceDraw();palaceDrawWorld();}
         return;
     }
     if (shadowPass) return;
@@ -918,7 +918,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     airDrawWorld();
     gunshipDrawWorld();
     antiAirDrawWorld();
-    structureDrawWorld();riotCoverDrawWorld();trainDrawWorld();palaceDrawWorld();huntWorldDraw();
+    structureDrawWorld();riotCoverDrawWorld();trainDrawWorld();deathRaceDraw();palaceDrawWorld();huntWorldDraw();
     if(huntOn()&&huntPlayerDisguised(hunt,pvpLocalId())){
         huntDrawProp(sceneShader,*hunt.find(pvpLocalId()),player.pos,hunt.clock);
         sceneShader.setMat4("uModel",Mat4());sceneShader.set1f("uSpecular",.02f);sceneShader.set1f("uRoughness",.88f);
@@ -1042,7 +1042,7 @@ void Game::drawHUD(const Mat4& vp) {
     const bool lens = scopeFade > 0.5f || (pvpOn() && state == ST_DEAD && prt.kc.active);   // the killcam owns the screen too
     if (!lens) {
         if(!huntOn())drawCompass();
-        if (!wpnMenuOpen && !christmasOn()) drawMinimap();      // the X menu owns the left column
+        if (!wpnMenuOpen && !christmasOn() && !deathRaceOn()) drawMinimap();      // the X menu owns the left column
     }
 
     hudNameplates(vp);      // hud_nameplates (hud_widgets.cpp)
@@ -1057,7 +1057,7 @@ void Game::drawHUD(const Mat4& vp) {
     auto TC_ = [&](const Font& f, float xc, float y, float s, const Vec4& c, const std::string& t) { hud.text(f, xc - f.measure(t, s * ui) * 0.5f, y, s * ui, c, t); };
 
     // ---- under the minimap: score / timer bar; right side: scorestreaks
-    if (!lens) { hudDrawScoreBar(); hudDrawStreaks(); }
+    if (!lens && !deathRaceOn()) { hudDrawScoreBar(); hudDrawStreaks(); }
 
     // ---- TOP CENTRE: wave / hostiles remaining / mode (PvP draws its own strip into the same zone: pvpDrawHud)
     if (!lens && !pvpOn()) {
@@ -1111,9 +1111,9 @@ void Game::drawHUD(const Mat4& vp) {
                 hud.centered(fontSmall,x+cell*.5f,SL.y+5*ui,sc,selected?C_WHITE:C_DIM,label);
             }
         } else if(pvpEvolutionOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"EVOLUTION / ASSIGNED WEAPON");
-        if(juggernautOn()&&!loadoutCarryActive())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"X / ALL "+num(WEAPON_COUNT)+" WEAPONS  -  SCROLL TO SELECT");
+        if((juggernautOn()||deathRaceOn())&&!loadoutCarryActive())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"X / ALL "+num(WEAPON_COUNT)+" WEAPONS  -  SCROLL TO SELECT");
         if(rocketArenaOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"RPG-7 ONLY / UNLIMITED RESERVE");
-        for (int row=0;!christmasOn()&&!huntOn()&&!pvpEvolutionOn()&&(!juggernautOn()||loadoutCarryActive())&&!rocketArenaOn()&&row<weaponRows();row++) {
+        for (int row=0;!christmasOn()&&!huntOn()&&!pvpEvolutionOn()&&!deathRaceOn()&&(!juggernautOn()||loadoutCarryActive())&&!rocketArenaOn()&&row<weaponRows();row++) {
             int i=weaponSlot(row);
             float x = SL.x + row * cw;
             bool cur = i == curWeapon;
@@ -1272,6 +1272,7 @@ void Game::drawHUD(const Mat4& vp) {
                 std::string t = "WASD MOVE   " + keyName(g_set.key[ACT_SPRINT]) + " SPRINT   " + keyName(g_set.key[ACT_CROUCH]) + " CROUCH   RMB AIM   " +
                                 keyName(g_set.key[ACT_RELOAD]) + " RELOAD   " + keyName(g_set.key[ACT_GRENADE]) + " GRENADE   " + keyName(g_set.key[ACT_GRENADE_TYPE]) +
                                 " GRENADE TYPE   " + keyName(g_set.key[ACT_KNIFE]) + " MELEE   " + keyName(g_set.key[ACT_THROWKNIFE]) + " THROW KNIFE   " + keyName(g_set.key[ACT_WEAPON_MENU]) + " WEAPONS   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
+                if(deathRaceOn())t="WASD DRIVE   SPACE BRAKE   F SWAP SEATS   RMB AIM   R RELOAD   X ALL WEAPONS   HOLD BACKSPACE RECOVER   TAB SCORES";
                 if(knifeModeOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   HOLD "+keyName(g_set.key[ACT_THROWKNIFE])+" AIM / RELEASE TO THROW   WALK OVER BLADES TO RECOVER THEM   TAB SCORES   F1 HIDE";
                 if(rocketArenaOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   AIM DOWN / FIRE TO BLAST JUMP   "+std::string(knockoutOn()?"GOAL +5 / KILL +1":"MOST KILLS WINS")+"   TAB SCORES   F1 HIDE";
                 if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" GADGET   "+keyName(g_set.key[ACT_GRENADE_TYPE])+(evoDogsOn()?" DOG / DECOY   ":" DRONE / DECOY   ")+keyName(g_set.key[ACT_KNIFE])+" FINAL KATANA   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
@@ -1309,7 +1310,7 @@ void Game::drawHUD(const Mat4& vp) {
     classRowDraw();   // death / deploy card class row (class_flow.cpp)
     airDrawHud(vp);
     hudDrawKilledBy();hudDrawKillcam();
-    palaceDrawHud();castelDrawHud(vp);trainDrawHud(vp);huntHud();juggernautHud();rocketRiotHud();knockoutHud();christmasHud();
+    palaceDrawHud();castelDrawHud(vp);trainDrawHud(vp);deathRaceHud();huntHud();juggernautHud();rocketRiotHud();knockoutHud();christmasHud();
     if (pvpOn()&&!christmasOn()) { pvpDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
     thermalHint();
     if (keys[VK_TAB] || (hfx.dbg & 2)) drawScoreboard();       // hold Tab: live scoreboard in every mode

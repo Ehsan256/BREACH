@@ -1151,7 +1151,7 @@ void Game::hudFxPvpKill(int eventId,const std::string& victim,bool head,bool cre
 
 void Game::pvpDrawHud() {
     if (infectionOn()) { infectionHud(); return; }
-    if (!pvpm.active || huntOn()) return;
+    if (!pvpm.active || huntOn() || deathRaceOn()) return;
     if(juggernautOn()&&(wpnMenuOpen||gadgetPickOpen||upg.open))return;
     pvpEvolutionHud();
     evoRivalryDrawHud();evolutionChaosDrawHud();evoDecoyDrawHud();evoDogsHud();

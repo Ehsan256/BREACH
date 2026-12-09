@@ -1,0 +1,52 @@
+#include "level_kit.h"
+#include "death_race_game.h"
+#include <cmath>
+
+int deathRaceMapId(){const auto* map=mapDefByKey("death_race");return map?map->id:-1;}
+void buildDeathRaceLayout(LevelKit& k){
+    buildChristmasSnowLayout(k,true,true);
+    const float length=deathRaceTrackLength();
+    // This is the existing valley, with a continuous snow-packed road cut
+    // through its outer forest, not a second Christmas campaign simulation.
+    for(float d=0;d<length;d+=2.5f){
+        auto a=deathRaceTrackAt(d),b=deathRaceTrackAt(std::min(length-.001f,d+2.5f));
+        if(d+2.5f>=length)b=deathRaceTrackAt(0);
+        Vec3 ar(-a.tangent.z,0,a.tangent.x),br(-b.tangent.z,0,b.tangent.x);
+        Vec3 A=a.pos-ar*a.halfWidth+Vec3(0,.055f,0),B=b.pos-br*b.halfWidth+Vec3(0,.055f,0),C=b.pos+br*b.halfWidth+Vec3(0,.055f,0),D=a.pos+ar*a.halfWidth+Vec3(0,.055f,0);
+        k.mesh(MAT_GROUND).addQuad(D,C,B,A,normalize(cross(C-D,B-D)),{0,d/4},{0,(d+2.5f)/4},{4,(d+2.5f)/4},{4,d/4},{.38f,.47f,.56f});
+        if(int(d/2.5f)%3==0)k.tube(MAT_WHITE,a.pos+Vec3(0,.07f,0),b.pos+Vec3(0,.07f,0),.035f,{.95f,.79f,.32f},false,4);
+        if(int(d/2.5f)%2==0)for(int side:{-1,1}){
+            const Vec3 at=a.pos+ar*(side*(a.halfWidth+.25f));
+            const Mat4 m=Mat4::translation(at+Vec3(0,.60f,0))*Mat4::rotationY(std::atan2(-a.tangent.x,-a.tangent.z));
+            k.boxM(MAT_CONCRETE,m,{.40f,1.2f,4.9f},{.48f,.53f,.57f},1.5f);
+            k.boxM(MAT_WHITE,m*Mat4::translation({0,.61f,0}),{.48f,.10f,4.92f},{.88f,.92f,.98f},2);
+            k.boxM(MAT_WHITE,m*Mat4::translation({-side*.215f,.22f,0}),{.025f,.18f,2.4f},side<0?Vec3(.92f,.18f,.13f):Vec3(.20f,.60f,.98f),1);
+        }
+    }
+    for(int gate=0;gate<DEATH_RACE_GATES;gate++){
+        const auto p=deathRaceTrackAt(length*gate/DEATH_RACE_GATES);const Vec3 right(-p.tangent.z,0,p.tangent.x);
+        const float width=p.halfWidth+1;
+        for(int side:{-1,1}){
+            const Vec3 foot=p.pos+right*(side*width);
+            k.tube(MAT_METAL,foot,foot+Vec3(0,6,0),.18f,{.20f,.24f,.27f},false,10);
+            k.box(MAT_CONCRETE,foot+Vec3(0,.3f,0),{1,.6f,1},{.34f,.38f,.43f},false);
+            k.cyl(MAT_WHITE,foot+Vec3(0,5.7f,0),.24f,.36f,gate==0?Vec3(1,.30f,.16f):Vec3(.2f,.85f,1),false,12);
+        }
+        k.tube(MAT_METAL,p.pos-right*width+Vec3(0,6,0),p.pos+right*width+Vec3(0,6,0),.13f,{.25f,.29f,.34f},false,10);
+        const Mat4 m=Mat4::translation(p.pos+Vec3(0,5.45f,0))*Mat4::rotationY(std::atan2(-p.tangent.x,-p.tangent.z));
+        k.boxM(MAT_METAL,m,{7,.85f,.15f},{.06f,.12f,.16f},2);
+        for(int i=0;i<14;i++)k.boxM(MAT_WHITE,m*Mat4::translation({-3.25f+i*.5f,.15f,-.09f}),{.5f,.42f,.035f},i%2?Vec3(.9f,.94f,.98f):Vec3(.07f,.10f,.13f),1);
+        if(gate==0)for(int i=0;i<24;i++)k.boxM(MAT_WHITE,Mat4::translation(p.pos+right*(-p.halfWidth+(i+.5f)*p.halfWidth/12)+Vec3(0,.08f,0))*Mat4::rotationY(std::atan2(-p.tangent.x,-p.tangent.z)),{p.halfWidth/12,.02f,1.4f},i%2?Vec3(.9f,.94f,.98f):Vec3(.06f,.08f,.1f),1);
+    }
+}
+void buildDeathRaceLevel(Game& g){LevelKit k(g.colliders,g.lamps,g.ramps);buildDeathRaceLayout(k);k.finish(g.levelMeshes);k.finishGlow(g.glowMesh);}
+void deathRaceDefine(MapDef& d){
+    d.key="death_race";d.name="CHRISTMAS CIRCUIT";d.build=buildDeathRaceLevel;d.bounds={-148,-580,148,575};d.modes=MM_TDM|MM_PRACTICE;
+    d.light={{.16f,.22f,.32f},.0012f,normalize(Vec3(-.35f,.79f,-.42f)),{.72f,.81f,.98f},{.34f,.40f,.49f},.7f,false,6,1.f,19,1.2f};
+    d.meta={"amb_highrise_wind_height","thumb_christmas","Two combat cars race the snowbound Frostlight valley. Forest bends, village overlooks, ramps and a lit finish line.","race|snow|team|vehicle"};
+    DeathRaceState race;race.reset(1);PvpRules r;r.deathRaceAuthored=true;r.modeMask=1u<<PVP_DEATH_RACE;r.respawnDelay=2;r.protectTime=1.5f;r.timeLimit[PVP_DEATH_RACE]=r.scoreLimit[PVP_DEATH_RACE]=0;
+    for(int t=0;t<2;t++)for(int role=0;role<2;role++){
+        const Vec3 pos=deathRaceSeat(race.cars[t],role)-Vec3(0,.55f,0);r.team[t].push_back({pos,race.cars[t].yaw});r.ffa.push_back(r.team[t].back());(t?d.teamB:d.teamA).push_back(pos);d.ffaSpawns.push_back(pos);
+    }
+    r.fallback=r.ffa;d.playerSpawn=r.ffa.front().pos;for(int i=0;i<9;i++)d.lanSpawns[i]=r.ffa[i%4].pos;pvpRegisterRules(d.id,r);
+}

@@ -14,7 +14,7 @@ int Game::weaponSlot(int row) const {
     if (infectionOn()) return row == 0 ? infectionPrimary : row == 1 ? infectionSecondary : -1;
     if(rocketArenaOn())return row==0?RIOT_WEAPON:-1;
     if(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)return row==0?(christmas.stage==CHRISTMAS_SIEGE?W_M4:W_DEAGLE):-1;
-    if(juggernautOn()||christmasOn())return row>=0&&row<WEAPON_COUNT?row:-1;
+    if(juggernautOn()||christmasOn()||deathRaceOn())return row>=0&&row<WEAPON_COUNT?row:-1;
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(!p||row<0||row>1)return -1;const auto kit=huntKit(hunt.hunter(p->id),p->klass);return row?kit.secondary:kit.primary;}
     if(worldWarOn())return worldWarWeapon(worldWarTeam(),row);
     // rows 0..9 are the number keys, then any standard gun / RPG left without a key, then the signature
@@ -33,7 +33,7 @@ int Game::weaponRows() const {
     if (loadoutCarryActive()) return (int)loadoutWeapons().size();
     if (infectionOn()) return 2;
     if (rocketArenaOn()||(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)) return 1;
-    if (juggernautOn()||christmasOn()) return WEAPON_COUNT;
+    if (juggernautOn()||christmasOn()||deathRaceOn()) return WEAPON_COUNT;
     if (huntOn()) return 2;
     if (worldWarOn()) return WW2_SLOTS;
     int rows=10;while(weaponSlot(rows)>=0)rows++;

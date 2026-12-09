@@ -1,0 +1,71 @@
+#include "game.h"
+#include <cmath>
+#include <memory>
+
+int runDeathRaceNetTests(Game&){
+    int pass=0,fail=0;auto check=[&](const char* label,bool ok){(ok?pass:fail)++;logLine("[death-race-net] %s %s",ok?"PASS":"FAIL",label);};
+    const auto settings=g_set;const auto profile=prog::g_prof;const bool dirty=prog::g_profDirty,readonly=prog::g_profReadOnly;prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
+    std::array<std::unique_ptr<Game>,4> storage;std::vector<Game*> peers;
+    for(auto& ptr:storage){ptr=std::make_unique<Game>();auto& g=*ptr;g.mapIndex=deathRaceMapId();g.gameMode=MODE_PRACTICE;g.buildLevel();g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;g.pvpBotCount=0;g.clearGameplayInput();}
+    auto& h=*storage[0];auto& a=*storage[1];auto& b=*storage[2];auto& c=*storage[3];
+    auto cleanup=[&](){for(auto& g:storage){g->pvpStop();g->net.leave();}g_set=settings;prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readonly;};
+    const char* names[]={"BLUE DRIVER","RED DRIVER","RED GUNNER","BLUE GUNNER"};
+    for(int i=0;i<4;i++){storage[i]->playerName=names[i];storage[i]->net.setPreferredTeam(i==0||i==3?0:1);}
+    const int port=25992;check("real UDP host starts",h.net.host(port,false,deathRaceMapId(),h.playerName.c_str()));if(!h.net.active()){cleanup();return fail;}
+    h.net.setMaxPlayers(4);peers={&h,&a,&b};a.net.beginJoin(port,"127.0.0.1",a.playerName.c_str());b.net.beginJoin(port,"127.0.0.1",b.playerName.c_str());
+    DWORD until=GetTickCount()+2500;do{for(auto* g:peers)g->net.update(0);Sleep(2);}while((int)(until-GetTickCount())>0&&(a.net.status()!=NET_READY||b.net.status()!=NET_READY));
+    check("three players complete the actual handshake",a.net.status()==NET_READY&&b.net.status()==NET_READY);if(a.net.status()!=NET_READY||b.net.status()!=NET_READY){cleanup();return fail;}
+    const bool started=h.pvpStart(PVP_DEATH_RACE);check("host starts mode through normal PvP lifecycle",started);if(!started){cleanup();return fail;}
+    auto step=[&](float dt){for(auto* g:peers){g->frameTime=dt;g->update(dt);}Sleep(2);};
+    auto drain=[&](int ms){DWORD end=GetTickCount()+ms;do{step(0);}while((int)(end-GetTickCount())>0);};
+    auto advance=[&](float seconds){for(int i=0;i<int(std::ceil(seconds/.02f));i++)step(.02f);drain(150);};
+    drain(900);advance(5.3f);const int hid=h.net.myId(),aid=a.net.myId(),bid=b.net.myId();
+    check("three-player round has solo driver and paired rear gunner on every peer",h.race.solo(0)&&a.deathRaceOn()&&b.deathRaceOn()&&h.race.roleOf(bid)==DR_GUNNER&&a.race.phase==DR_RACING&&b.race.phase==DR_RACING);
+    h.keys['W']=a.keys['W']=true;advance(1.1f);h.keys['W']=a.keys['W']=false;
+    check("local and remote driving inputs move authoritative cars",h.race.cars[0].speed>5&&h.race.cars[1].speed>5);
+    check("remote occupants remain attached to authoritative seats",length(h.pvpm.find(bid)->pos-h.deathRaceBody(bid))<.01f&&length(b.player.pos-b.deathRaceBody(bid,true))<.02f);
+    const int oldDriver=h.race.cars[1].driver;b.pressed['F']=true;step(.02f);b.pressed['F']=false;advance(.6f);
+    check("remote F swaps roles exactly once and replicates them",h.race.cars[1].driver==bid&&h.race.cars[1].gunner==oldDriver&&a.race.cars[1].driver==bid&&b.race.cars[1].driver==bid);
+    // Owner P messages cannot drag a visible seat or its hitbox across the map.
+    b.player.pos={130,30,400};b.netPushLocal();drain(220);
+    check("host rejects detached owner body coordinates while preserving aim",length(h.pvpm.find(bid)->pos-h.deathRaceBody(bid))<.01f&&length(h.pvpm.find(bid)->pos-Vec3(130,30,400))>50);
+    c.net.beginJoin(port,"127.0.0.1",c.playerName.c_str());peers.push_back(&c);drain(1200);advance(.2f);
+    check("fourth player joins the empty rear seat without resetting race",c.net.status()==NET_READY&&h.race.cars[0].gunner==c.net.myId()&&c.deathRaceOn()&&c.race.cars[1].driver==bid&&h.race.time>1);
+    // Fire real player weapons from the moving-seat path over UDP. No direct
+    // vehicle damage calls are used for these three combat assertions.
+    for(int t=0;t<2;++t){const auto point=deathRaceTrackAt(200+t*16);auto& car=h.race.cars[t];car.pos=point.pos;car.yaw=std::atan2(-point.tangent.x,-point.tangent.z);car.speed=0;car.vel={};car.protect=0;}
+    h.raceRt.visual=h.race.cars;h.deathRaceAnchor();advance(.1f);drain(250);
+    for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}
+    auto aim=[&](Game& shooter,int weapon,Vec3 target){
+        shooter.curWeapon=shooter.lastWeapon=weapon;auto& w=shooter.weapons[weapon];reloadCancel(w);w.mag=WEAPONS[weapon].magSize;w.reserve=WEAPONS[weapon].startReserve;w.cooldown=w.switchTimer=0;
+        shooter.aiming=true;shooter.adsT=1;shooter.bloom=0;shooter.player.vel={};
+        Vec3 dir=normalize(target-shooter.cameraPos());shooter.player.yaw=std::atan2(-dir.x,-dir.z);shooter.player.pitch=std::asin(dir.y);shooter.netPushLocal();drain(220);
+    };
+    aim(a,W_M4,h.race.cars[0].pos+Vec3(0,.7f,0));const float carHealth=h.race.cars[0].health;
+    a.tryFire();drain(230);
+    check("remote rifle trigger damages vehicle and converges on all peers",h.race.cars[0].health<carHealth&&std::fabs(a.race.cars[0].health-h.race.cars[0].health)<.1f&&std::fabs(c.race.cars[0].health-h.race.cars[0].health)<.1f);
+    const float humanHealth=h.pvpm.find(c.net.myId())->health;
+    aim(a,W_M4,h.deathRaceBody(c.net.myId())+Vec3(0,1.45f,0));advance(.2f);a.tryFire();drain(250);
+    check("actual gunner head hit lowers the remote player's authoritative health",h.pvpm.find(c.net.myId())->health<humanHealth&&c.player.health==h.pvpm.find(c.net.myId())->health);
+    advance(2.2f);
+    aim(a,W_M320,h.race.cars[0].pos+Vec3(0,.9f,0));const float launcherHealth=h.race.cars[0].health;
+    a.tryFire();advance(1.2f);
+    check("remote launcher flight and impact damage vehicle armor",h.race.cars[0].health<launcherHealth&&std::fabs(a.race.cars[0].health-h.race.cars[0].health)<.1f);
+    for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}h.spawnShield=0;
+    const int life=b.pvpAppliedLife;check("ordinary host damage kills the remote driver",h.pvpDamage(hid,bid,150,false,h.player.pos,W_M4));drain(250);advance(.1f);
+    check("all peers observe driver death and disabled car",b.state==ST_DEAD&&!h.race.cars[1].driverAlive&&h.race.cars[1].speed==0&&!c.race.cars[1].driverAlive);
+    advance(1.7f);check("driver cannot respawn early",b.state==ST_DEAD&&b.pvpAppliedLife==life);
+    advance(.5f);check("two-second automatic respawn preserves driver's role",b.state==ST_PLAY&&b.pvpAppliedLife>life&&h.race.cars[1].driver==bid&&h.race.cars[1].driverAlive);
+    h.deathRaceDamageCar(1,h.race.config.health+1,hid);advance(.1f);check("destruction and crew deaths replicate to all four peers",h.race.cars[1].destructions==1&&a.race.cars[1].health==0&&b.race.cars[1].respawn>0&&c.race.cars[1].destructions==1);
+    advance(6.3f);check("vehicle and both players recover without losing roles",h.race.cars[1].health==h.race.config.health&&a.state==ST_PLAY&&b.state==ST_PLAY&&a.race.cars[1].driver==bid&&b.race.cars[1].gunner==aid);
+    const auto oldWire=deathRaceEncode(h.race);const auto oldEpoch=h.pvpm.epoch;
+    for(auto* g:peers)g->net.setTestImpairment(.15f,.25f,200+g->net.myId());
+    b.keys['W']=true;advance(1.1f);b.keys['W']=false;advance(.5f);
+    check("movement and snapshot convergence survive packet loss and duplicates",h.race.cars[1].speed>1&&std::abs(a.race.cars[1].passed-h.race.cars[1].passed)==0&&length(a.race.cars[1].pos-h.race.cars[1].pos)<6);
+    for(auto* g:peers)g->net.setTestImpairment(0,0);
+    h.race.cars[0].passed=3;h.race.recover(0,false);h.race.time=h.race.config.seconds-.05f;advance(.15f);
+    check("deadline produces identical winner and completion on all four peers",h.pvpm.over&&a.pvpm.over&&b.pvpm.over&&c.pvpm.over&&h.pvpm.winnerTeam==0&&a.pvpm.winnerTeam==0&&b.pvpm.winnerTeam==0&&c.pvpm.winnerTeam==0);
+    check("same lobby starts a clean rematch",h.pvpStart(PVP_DEATH_RACE));drain(950);advance(.2f);h.net.sendThrowable(oldWire,true);drain(200);
+    check("stale prior-round state cannot overwrite rematch",h.pvpm.epoch>oldEpoch&&a.race.epoch==h.pvpm.epoch&&a.race.cars[0].passed==0&&!a.pvpm.over&&c.race.cars[1].destructions==0);
+    cleanup();logLine("[death-race-net] %d passed %d failed (localhost UDP, not a physical LAN)",pass,fail);return fail;
+}

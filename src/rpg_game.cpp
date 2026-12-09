@@ -69,6 +69,8 @@ void Game::rpgFire(const Vec3& muzzle, const Vec3& aimDir, const Vec3& eye) {
     float dist = rayBallistic(eye, aimDir, 120.0f, tHit, n) ? tHit : 90.0f;
     float et = 0, mult = 1; int ei = -1;
     if (rayEnemy(eye, aimDir, dist, et, ei, mult)) dist = et;
+    float carDistance=0;
+    if(deathRaceRayCar(eye,aimDir,dist,carDistance,race.teamOf(pvpLocalId()),true)>=0)dist=carDistance;
     Vec3 ballAim;
     if (knockoutOn() && knockoutBallHit(eye, eye + aimDir * dist, ballAim)) dist = length(ballAim - eye);
     dist = std::max(dist, 2.0f);
@@ -145,7 +147,7 @@ bool Game::rpgStepRocket(Grenade& g, float dt, bool authority) {
     Vec3 at = f.pos;
     if (len > 1e-6f) {
         float tHit = 0; Vec3 n, ballContact;
-        const bool worldContact = rayWorld(prev, d / len, len + 0.06f, tHit, n);
+        const bool worldContact = deathRaceOn()?rayBallistic(prev,d/len,len+.06f,tHit,n):rayWorld(prev, d / len, len + 0.06f, tHit, n);
         const bool ballContacted = knockoutOn() && knockoutBallHit(prev, f.pos, ballContact);
         if (ballContacted && (!worldContact || length2(ballContact - prev) < tHit * tHit)) {
             // Sweep the actual ball surface, then stop on the incoming side.
@@ -165,6 +167,9 @@ bool Game::rpgStepRocket(Grenade& g, float dt, bool authority) {
                 boom = true; at = prev - d / len * .08f; break;
             }
         }
+    }
+    if(deathRaceOn()&&len>.001f){float hit;const float limit=boom?std::min(len,length(at-prev)):len;
+        if(deathRaceRayCar(prev,d/len,limit,hit,race.teamOf(g.throwOwner))>=0){boom=true;at=prev+d/len*std::max(0.f,hit-.08f);}
     }
     if(evoDogsOn()&&len>.001f){
         float limit=boom?std::min(len,length(at-prev)):len;
@@ -302,6 +307,7 @@ void Game::rpgBlast(Grenade& g, const Vec3& at) {
     auto distTo = [&](const Vec3& base) { return length(base + Vec3(0, 0.9f, 0) - at); };
     const bool lan = net.active();
     const int owner = g.throwOwner ? g.throwOwner : (pvpOn() ? pvpLocalId() : (lan ? net.myId() : 1));
+    deathRaceBlast(at,R,rpg::enemyDamage(0,c),owner);
 
     // ---- AI soldiers / zombies / PvP bots
     if (!g.owner) {

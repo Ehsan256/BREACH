@@ -1,0 +1,15 @@
+{
+  "laps": 2,
+  "countdown": 5,
+  "matchSeconds": 480,
+  "vehicleHealth": 1400,
+  "vehicleRespawnSeconds": 6,
+  "spawnProtectionSeconds": 1.5,
+  "topSpeed": 30,
+  "reverseSpeed": 8,
+  "acceleration": 11,
+  "braking": 24,
+  "grip": 9,
+  "gravity": 18,
+  "recoveryHoldSeconds": 2
+}

@@ -72,6 +72,7 @@
 #include "weapon_handling.h"
 #include "train_layout.h"
 #include "train_game.h"
+#include "death_race_game.h"
 #include "squad_support.h"
 #include "sentry_render.h"
 
@@ -458,6 +459,8 @@ struct Enemy {
     bool juggernautArmor = false;
     float juggernautIntegrity = 1.0f;           // presentation only: health / armor-role maximum
     float gunshipSit = 0, gunshipSitV = 0;      // smooth controller seating / standing transition
+    int raceSeat=-1;
+    float racePitch=0,raceRoll=0,raceSteer=0;
     float animReloadT = 0;                     // soldier reload gesture time left (set by the AI when a burst ends), 0 = none
     // --- enemy types / specials (enemy_types.cpp) ---
     int type = 0;                // EnemyType (soldiers); zombies stay ET_RIFLEMAN and use zKind
@@ -940,6 +943,29 @@ private:
     bool riotCoverRead(int sender,const std::string& line);
     void riotCoverDrawWorld();
     void riotCoverDrawShadows();
+    DeathRaceState race;
+    DeathRaceRuntime raceRt;
+    bool deathRaceOn() const;
+    void deathRaceReset();
+    void deathRaceUpdate(float);
+    bool deathRaceMoveLocal(float);
+    bool deathRaceCanFire(int id=-1) const;
+    bool deathRaceRead(int,const std::string&);
+    Vec3 deathRaceBody(int,bool visual=false) const;
+    const DeathRaceCar* deathRaceVehicle(int,bool visual=false) const;
+    void deathRaceAnchor();
+    bool deathRaceRayPlayer(int,const Vec3&,const Vec3&,float,float&,bool&) const;
+    int deathRaceRayCar(const Vec3&,const Vec3&,float,float&,int skipTeam=-1,bool visual=false) const;
+    bool deathRaceShoot(int,int,int,const Vec3&,const Vec3&);
+    bool deathRaceShot(int,int,int,int,int,int,const Vec3&,const Vec3&);
+    void deathRaceBlast(const Vec3&,float,float,int);
+    void deathRaceDamageCar(int,float,int);
+    void deathRaceDraw(bool shadow=false);
+    void deathRaceHud();
+    friend void buildDeathRaceLevel(Game&);
+    friend void deathRaceNativeProbe(Game&,float);
+    friend int runDeathRaceGameTests(Game&);
+    friend int runDeathRaceNetTests(Game&);
     TrainMatch train;
     TrainRuntime trainRt;
     bool trainOn() const;

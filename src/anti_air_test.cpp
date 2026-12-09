@@ -40,8 +40,8 @@ int runAntiAirTests(Game& g) {
         if(mode==PVP_INFECTION){ck("Infection is LAN-only and refuses an offline start",!g.pvpStart(mode));continue;}
         if(mode==PVP_CASTEL)continue; // Actual authored castle is covered by --palace-hazard-test.
         if(pvpFixedArenaMode(mode)){
-            g.pvpStop();g.mapIndex=mode==PVP_CHRISTMAS?christmasMapId():mode==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();g.buildLevel();ready(mode);
-            ck("authored fixed arena rejects anti-air and every gadget slot",(g.rocketArenaOn()||g.christmasOn())&&g.pvpm.mode==mode&&g.gadgetSlots()==0&&g.antiAirCount()==0&&!g.antiAirAvailable()&&!g.antiAirRequest(g.pvpLocalId(),g.airLife(g.pvpLocalId()),1,0,false));
+            g.pvpStop();g.mapIndex=mode==PVP_DEATH_RACE?deathRaceMapId():mode==PVP_CHRISTMAS?christmasMapId():mode==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();g.buildLevel();ready(mode);
+            ck("authored fixed arena rejects anti-air and every gadget slot",(g.rocketArenaOn()||g.christmasOn()||g.deathRaceOn())&&g.pvpm.mode==mode&&g.gadgetSlots()==0&&g.antiAirCount()==0&&!g.antiAirAvailable()&&!g.antiAirRequest(g.pvpLocalId(),g.airLife(g.pvpLocalId()),1,0,false));
             g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();continue;
         }
         if(mode==PVP_TRAIN){

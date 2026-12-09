@@ -11,6 +11,7 @@
 namespace {
 std::vector<int> portalColliders;
 bool snowArena=false;
+bool snowRace=false;
 const std::vector<Vec3>& authoredShelters(){
     static const std::vector<Vec3> p={{-28,0,-300},{35,0,-150},{-38,0,0},{30,0,150},{-20,0,300}};
     return p;
@@ -286,12 +287,12 @@ void freightDistrict(LevelKit& k){
     // A genuine alternate route: freight cars break long sightlines, while
     // loading platforms and their covered gantry connect to the main trail.
     trail(k,{0,0,-410},{-68,0,-400},6);trail(k,{-68,0,-400},{-68,0,-335},7);trail(k,{-68,0,-335},{-30,0,-320},6);
-    for(float x:{-92.f,-68.f}){
+    for(float x:{snowRace?-102.f:-92.f,-68.f}){
         for(int side:{-1,1})k.box(MAT_METAL,{x+side*1.2f,.08f,-370},{.12f,.16f,81},{.24f,.28f,.30f},false);
         for(int i=0;i<36;i++)k.box(MAT_WOOD_PLANKS,{x,.04f,-410+i*2.3f},{3.2f,.08f,.30f},wood*.55f,false);
     }
     for(int i=0;i<4;i++){
-        ChristmasStructureCapture carriage(k);const Vec3 c(i%2?-92.f:-68.f,0,-395+(i/2)*33.f);
+        ChristmasStructureCapture carriage(k);const Vec3 c(i%2?(snowRace?-102.f:-92.f):-68.f,0,-395+(i/2)*33.f);
         if(i%2)k.flatcar(c,0,{.30f,.17f,.10f});else k.boxcar(c,0,{.18f,.32f,.28f});
         for(int j=0;j<3;j++)k.crate(c+Vec3(0,1.7f,-3.4f+j*3.1f),1.4f,.12f*j,true);
         drift(k,c+Vec3(0,i%2?1.16f:3.1f,0),{1.5f,.32f,5.7f},421+i);
@@ -300,7 +301,7 @@ void freightDistrict(LevelKit& k){
         for(int i=0;i<3;i++){k.crate({-51,.6f,-371+i*5.f},1.2f,.1f*i,true);gift(k,{-45,0,-371+i*5.f},.85f,i);}
         k.box(MAT_WOOD_PLANKS,{-48,.18f,-365},{10,.36f,22},wood,true);
     }
-    for(int i=0;i<5;i++){ChristmasStructureCapture cargo(k);k.crate({-84,.8f,-410+i*15.f},1.6f,.15f*i,true);drift(k,{-84,1.65f,-410+i*15.f},{1,.25f,1},221+i);}
+    for(int i=0;i<5;i++){ChristmasStructureCapture cargo(k);const Vec3 at(snowRace?-38.f:-84.f,.8f,snowRace?-375+i*5.f:-410+i*15.f);k.crate(at,1.6f,.15f*i,true);drift(k,at+Vec3(0,.85f,0),{1,.25f,1},221+i);}
 }
 void millDistrict(LevelKit& k){
     trail(k,{-15,0,-268},{70,0,-268},7);trail(k,{70,0,-268},{74,0,-207},5);trail(k,{74,0,-207},{35,0,-182},5);
@@ -329,7 +330,7 @@ void marketDistrict(LevelKit& k){
         for(int j=0;j<5;j++)gift(k,c+Vec3(-2.6f+j*1.3f,1.6f,2.5f),.48f+(j%2)*.12f,i+j);
         wreath(k,c+Vec3(0,3.9f,-5.6f),.55f);
     }
-    {ChristmasStructureCapture bakery(k);cabin(k,{100,0,50},16,20,4.8f,{.48f,.25f,.18f});
+    {ChristmasStructureCapture bakery(k);cabin(k,{snowRace?87.f:100.f,0,50},16,20,4.8f,{.48f,.25f,.18f});
         k.box(MAT_STONE_BLOCKS,{96,1.5f,57},{4,3,3},rock,true);snowRoof(k,{96,0,57},4.8f,3.8f,3,1.3f);
     }
     for(int side:{-1,1}){ChristmasStructureCapture fence(k);k.fenceLine({24,0,52+side*7.f},{82,0,52+side*7.f},1.4f,wood,{{24,34}},true);}
@@ -360,7 +361,7 @@ void gardenDistrict(LevelKit& k){
     }
     {ChristmasStructureCapture gazebo(k);shelter(k,{71,0,243},12,12,4.5f,1);wreath(k,{71,4.5f,236.8f},.7f);}
     {ChristmasStructureCapture gate(k);k.arch({71,0,280},0,12,4.4f,.8f,.8f,wood);lightString(k,{65,4.2f,280},{77,4.2f,280},12,.25f);}
-    {ChristmasStructureCapture greenhouse(k);cabin(k,{108,0,245},13,22,4.2f,{.25f,.34f,.26f});}
+    {ChristmasStructureCapture greenhouse(k);cabin(k,{snowRace?90.f:108.f,0,245},13,22,4.2f,{.25f,.34f,.26f});}
     // Last alternative lane has readable snow walls and a festive covered
     // tram stop, joining the destination avenue before the invulnerable home.
     trail(k,{-15,0,335},{68,0,340},6);trail(k,{68,0,340},{20,0,394},6);
@@ -393,7 +394,7 @@ void house(LevelKit& k){
     snowRoof(k,{0,0,409.8f},18,9.0f,5.1f,2.4f);
     k.plane(MAT_STONE_BLOCKS,{0,0,409.8f},18,9,{.61f,.60f,.55f},2,.025f);
     for(float z=400;z<414;z+=2.0f)k.plane(MAT_STONE_BLOCKS,{0,0,z},5.8f,1.7f,{.56f,.49f,.39f},2,.029f);
-    for(int side:{-1,1})for(int i=0;i<5;i++)lantern(k,{side*6.5f,0,398+i*3.f},1.4f,i==1||i==4);
+    for(int side:{-1,1})for(int i=snowRace?3:0;i<5;i++)lantern(k,{side*6.5f,0,398+i*3.f},1.4f,i==1||i==4);
     lightString(k,{-12.5f,8,412.4f},{0,13.8f,412.4f},18,.1f);
     lightString(k,{0,13.8f,412.4f},{12.5f,8,412.4f},18,.1f);
     lightString(k,{-12.5f,7.8f,412.5f},{12.5f,7.8f,412.5f},32,.55f);
@@ -578,7 +579,8 @@ void kingdom(LevelKit& k){
 }
 }
 
-void buildChristmasSnowLayout(LevelKit& k,bool arena){
+void buildChristmasSnowLayout(LevelKit& k,bool arena,bool race){
+    struct RaceScope {bool previous;RaceScope(bool value):previous(snowRace){snowRace=value;}~RaceScope(){snowRace=previous;}} raceScope(race);
     struct ArenaScope { bool previous; ArenaScope(bool value):previous(snowArena){snowArena=value;} ~ArenaScope(){snowArena=previous;} } scope(arena);
     ChristmasStaticLayout keepBuildings(arena);
     christmasStructureLayoutReset();christmasMountainsReset();portalColliders.clear();k.rngState=0xDEC251u;ground(k);
@@ -598,7 +600,7 @@ void buildChristmasSnowLayout(LevelKit& k,bool arena){
     // height and branch phase, rather than repeating an asset on a grid.
     for(int i=0;i<260;i++){
         float z=k.rr(-438,435),x=k.rr(-137,137);
-        if(std::fabs(x-pathX(z))<19)continue;
+        if(std::fabs(x-pathX(z))<19||(race&&deathRaceNearTrack(christmasStretchZ({x,0,z}),7)))continue;
         bool close=false;for(auto& p:authoredShelters())if(length(Vec3(x,0,z)-p)<29)close=true;
         if((x<-45&&z<-310)||(x>50&&z>-305&&z<-235)||(x>15&&z>10&&z<100)||(x<-45&&z>115&&z<215)||(x>50&&z>205&&z<375))close=true;
         if(z>380&&std::fabs(x)<36)close=true;
