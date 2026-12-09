@@ -773,12 +773,15 @@ bool Net::kick(int id, bool ban, const std::string& reason) {
 void Net::configureSession(int map,bool coop,int zombie,int mode,int pvp,int difficulty,int bots,bool started,const matchset::Config& rules) {
     if(!isHost())return;
     if((map!=m_map||(started&&!sessionStarted))&&!requireMap(map))return;
-    setMaxPlayers(rules.maxPlayers);
+    const bool raceSession=!coop&&zombie==0&&pvp==PVP_DEATH_RACE;
+    const int capacity=raceSession?4:rules.maxPlayers;
+    if(raceSession)bots=0;
+    setMaxPlayers(capacity);
     int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0)|(rules.evolutionChaos?32:0)|(rules.evolutionDogs?256:0)|((pvpEvolutionGunCount(rules.evolutionGunsPerRotation)-20)/10<<6);
     flags|=(std::clamp(rules.christmasStageSelection,-1,2)+1)<<9;
     flags|=(std::clamp(rules.infectionPreset,0,2)<<11)|(rules.infectionRescue?0x2000:0)|(std::clamp(rules.infectionRespawns,0,20)<<14);
-    std::string body=std::to_string(map)+" "+std::to_string(coop)+" "+std::to_string(zombie)+" "+std::to_string(mode)+" "+std::to_string(pvp)+" "+std::to_string(difficulty)+" "+std::to_string(bots)+" "+std::to_string(started)+" "+std::to_string(rules.maxPlayers)+" "+std::to_string(rules.roundSeconds)+" "+std::to_string(rules.freezeSeconds)+" "+std::to_string(flags)+" "+std::to_string(std::max(matchset::STAMINA_NONE,std::min(matchset::STAMINA_INFINITE,rules.stamina)));
-    if(body!=m_sessionBody){m_sessionBody=body;++sessionRevision;m_map=map;m_coop=coop;m_zombie=zombie;sessionStarted=started;sessionRules=rules;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=difficulty;sessionBots=bots;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
+    std::string body=std::to_string(map)+" "+std::to_string(coop)+" "+std::to_string(zombie)+" "+std::to_string(mode)+" "+std::to_string(pvp)+" "+std::to_string(difficulty)+" "+std::to_string(bots)+" "+std::to_string(started)+" "+std::to_string(capacity)+" "+std::to_string(rules.roundSeconds)+" "+std::to_string(rules.freezeSeconds)+" "+std::to_string(flags)+" "+std::to_string(std::max(matchset::STAMINA_NONE,std::min(matchset::STAMINA_INFINITE,rules.stamina)));
+    if(body!=m_sessionBody){m_sessionBody=body;++sessionRevision;m_map=map;m_coop=coop;m_zombie=zombie;sessionStarted=started;sessionRules=rules;sessionRules.maxPlayers=capacity;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=difficulty;sessionBots=bots;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
     if(m_sessionJoined!=m_joinedTotal){m_sessionJoined=m_joinedTotal;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
 }
 
@@ -818,7 +821,7 @@ void Net::leave() {
     huntActive=false;huntMoveGate=nullptr;huntVisibility=nullptr;huntVoiceGate=nullptr;huntFilter=nullptr;evHunt.clear();
     m_localPresentation=WeaponPresentation();
     m_localArmory=armory::WeaponConfig();localArmory=nullptr;armoryGate=nullptr;
-    m_cleave.clear();meleeCover=nullptr;meleeContact=nullptr;playerPoseGate=nullptr;
+    m_cleave.clear();meleeCover=nullptr;meleeContact=nullptr;playerPoseGate=nullptr;vehiclePose=nullptr;
     generation++; evThrowable.clear(); m_moveSeq=0; m_sendT=m_lastNow=0;
     m_ffa=false;
     pvpHealth=false;pvpEpoch=0;
@@ -1078,6 +1081,7 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
             if(!huntMoveGate(id,proposed,yaw,pitch,pose.flags))return;
             x=proposed.x;y=proposed.y;z=proposed.z;
         }
+        if(m_role==NET_HOST&&vehiclePose){Vec3 seat(x,y,z);if(!vehiclePose(id,seat))return;x=seat.x;y=seat.y;z=seat.z;}
         if(p->gunshipLocked){x=p->x;y=p->y;z=p->z;yaw=p->yaw;pitch=-.55f;pose.flags=WP_CROUCH;hasLoco=false;}
     }
     if(p && p->local)return;
@@ -1381,6 +1385,13 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         kickedText += strlen(line) > 7 ? line + 7 : "";
         m_status = NET_LOST; m_statusText = kickedText;
         logLine("net: %s", kickedText.c_str());
+        return;
+    }
+    if(!strncmp(line,"DRI ",4)||!strncmp(line,"DRA ",4)||!strncmp(line,"DRH ",4)||!strncmp(line,"DRS ",4)) {
+        NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
+        const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
+        const bool snapshot=line[2]=='S';
+        if(strlen(line)<=1400&&evThrowable.size()<256&&((m_role==NET_HOST&&sender&&!snapshot)||(m_role==NET_CLIENT&&hostSource&&snapshot)))evThrowable.push_back({sender?sender->id:0,line});
         return;
     }
     if(line[0]=='C' && line[1] && line[2]==' ' && strchr("RDBQ",line[1])) {

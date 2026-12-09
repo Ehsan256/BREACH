@@ -24,11 +24,11 @@ constexpr int PVP_DSHK_WEAPON = -7; // Only host-simulated emplacement fire may 
 #include <string>
 #include <vector>
 
-enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_HUNT, PVP_TRAIN, PVP_KNIVES, PVP_JUGGERNAUT, PVP_ROCKET_RIOT, PVP_KNOCKOUT, PVP_CHRISTMAS, PVP_INFECTION, PVP_COUNT };
-inline bool pvpFixedArenaMode(int mode) { return mode == PVP_CHRISTMAS || mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT; }
+enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_HUNT, PVP_TRAIN, PVP_KNIVES, PVP_JUGGERNAUT, PVP_ROCKET_RIOT, PVP_KNOCKOUT, PVP_CHRISTMAS, PVP_INFECTION, PVP_DEATH_RACE, PVP_COUNT };
+inline bool pvpFixedArenaMode(int mode) { return mode == PVP_DEATH_RACE || mode == PVP_CHRISTMAS || mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT; }
 inline bool pvpRocketArenaMode(int mode) { return mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT; }
 inline bool pvpIndividualMode(int mode) { return mode == PVP_CHRISTMAS || mode == PVP_FFA || mode == PVP_EVOLUTION || mode == PVP_KNIVES || mode == PVP_JUGGERNAUT || mode == PVP_ROCKET_RIOT; }
-inline bool pvpDronesInMode(int mode) { return mode != PVP_CHRISTMAS && mode != PVP_HUNT && mode != PVP_WW2 && mode != PVP_INFECTION && !pvpRocketArenaMode(mode); }
+inline bool pvpDronesInMode(int mode) { return mode != PVP_DEATH_RACE && mode != PVP_CHRISTMAS && mode != PVP_HUNT && mode != PVP_WW2 && mode != PVP_INFECTION && !pvpRocketArenaMode(mode); }
 extern const char* const PVP_MODE_NAMES[PVP_COUNT];
 extern const char* const PVP_MODE_DESC[PVP_COUNT];
 static const int PVP_MAX_PLAYERS = 16;
@@ -67,6 +67,7 @@ struct PvpRules {
     bool riotAuthored = false;
     bool knockoutAuthored = false;
     bool christmasAuthored = false;
+    bool deathRaceAuthored = false;
     float riotRotate = 25.f, riotVertical = 1.8f;
     Vec3 castleFlag[2], castleHomeMin[2], castleHomeMax[2];
     float castleCaptureRadius = 1.5f, castleCaptureVertical = .8f;
@@ -77,6 +78,7 @@ struct PvpRules {
     }
     bool supports(int mode) const {
         if (mode < 0 || mode >= PVP_COUNT || !(modeMask & (1u << mode))) return false;
+        if (mode == PVP_DEATH_RACE && !deathRaceAuthored) return false;
         if (mode == PVP_CHRISTMAS && !christmasAuthored) return false;
         if (mode == PVP_KNOCKOUT && (!knockoutAuthored || team[0].empty() || team[1].empty())) return false;
         if (mode == PVP_HUNT && !huntAuthored) return false;

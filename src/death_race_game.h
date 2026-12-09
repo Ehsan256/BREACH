@@ -1,0 +1,22 @@
+#pragma once
+#include "death_race.h"
+#include <map>
+class Game;
+struct MapDef;
+struct LevelKit;
+struct DeathRaceLease { DeathRaceInput input;int life=0,revision=0,action=0,shot=0,shotLife=0;unsigned pellets=0;float until=0,shotAt=-100; };
+struct DeathRaceRuntime {
+    std::map<int,DeathRaceLease> leases;
+    std::array<DeathRaceCar,2> visual;
+    DeathRaceInput input;
+    int request=0,action=0,seen=-1,announced=-1,events[2]={-1,-1},wrecks[2]={0,0};
+    float send=0,sync=0,age=0,sound=0;
+    bool ready=false;
+    std::string pending;
+};
+void deathRaceDefine(MapDef&);
+void buildDeathRaceLevel(Game&);
+void buildDeathRaceLayout(LevelKit&);
+void deathRaceNativeProbe(Game&,float);
+int runDeathRaceGameTests(Game&);
+int runDeathRaceNetTests(Game&);

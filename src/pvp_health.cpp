@@ -30,6 +30,7 @@ void Game::pvpApplyVitals(float health,float armor,bool feedback,const Vec3& sou
 bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& source,int weapon) {
     if(!pvpOn()||pvpm.over||(net.active()&&!net.isHost())||!std::isfinite(damage)||damage<=0||damage>50000||!finiteSource(source))return false;
     if(knockoutOn()&&knockoutWaiting())return false;
+    if(deathRaceOn()){const auto* car=deathRaceVehicle(victim);if(race.phase!=DR_RACING||!car||car->respawn>0||car->protect>0)return false;}
     if(christmasOn()){
         const auto* cookie=christmas.find(victim);
         if(!christmas.fighting()||!cookie||!cookie->connected||cookie->status!=CHRISTMAS_ALIVE)return false;
@@ -100,11 +101,11 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         // receives trusted, already-launched grenades and deployed sentries,
         // whose owner may have died before impact.
         if(!shooter||(attacker!=victim&&weapon!=GUNSHIP_WEAPON&&pvpm.sameSide(*shooter,*target)&&!pvpm.friendlyFire))return false;
-        if(!christmasOn()&&!juggernautOn()&&!pvpEvolutionOn()&&weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
-        if((isEvolutionWeapon(weapon)||isExpansionWeapon(weapon))&&!pvpEvolutionOn()&&!juggernautOn()&&!christmasOn())return false;
+        if(!deathRaceOn()&&!christmasOn()&&!juggernautOn()&&!pvpEvolutionOn()&&weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
+        if((isEvolutionWeapon(weapon)||isExpansionWeapon(weapon))&&!pvpEvolutionOn()&&!juggernautOn()&&!christmasOn()&&!deathRaceOn())return false;
         if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage))return false;
     }
-    if((pvpEvolutionOn()||juggernautOn())&&weapon==W_TRIDENT&&attacker!=victim) {
+    if((pvpEvolutionOn()||juggernautOn()||deathRaceOn())&&weapon==W_TRIDENT&&attacker!=victim) {
         auto* shooter=pvpm.find(attacker);
         if(shooter&&!pvpEvolutionAcceptBurst(shooter->evolution,shooter->life,pvpm.t))return false;
     }

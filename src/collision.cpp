@@ -447,6 +447,7 @@ bool Game::lineOfSight(const Vec3& a, const Vec3& b) const {
     float buildT=0;if(coopBuildRay(a,d,lim,buildT)>=0)return false;
     float t;
     Vec3 n;
+    if(deathRaceOn())return !rayBallistic(a,d,lim,t,n);
     return !trainEnvironmentRay(a,d,lim,t,n) && !rayWorldGrid(a, d, lim, t, n, true, CF_NO_VISION);
 }
 
@@ -684,6 +685,7 @@ bool Game::rayActor(const PosedActor& a, const Vec3& ro, const Vec3& rd, float m
 }
 
 bool Game::rayPeer(const NetPlayer& p, const Vec3& base, float yaw, const Vec3& ro, const Vec3& rd, float maxT, float& t, bool& head) const {
+    if(deathRaceOn())return deathRaceRayPlayer(p.id,ro,rd,maxT,t,head);
     PosedActor posed;
     if (!nearBody(base, 1.0f, ro, rd) && !infectionFlying(p.id) && !infectionStalker(p.id)) return false;
     if (posedActor(p.id, posed, true)) { posed.feet = base; posed.yaw = yaw; return rayActor(posed, ro, rd, maxT, t, head); }

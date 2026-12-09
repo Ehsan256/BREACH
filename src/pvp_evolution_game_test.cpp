@@ -41,7 +41,7 @@ int runPvpEvolutionGameTests(Game&) {
         unsigned seed=1;while(pvpEvolutionWeapon(0,seed,g.pvpm.evolutionGunsPerRotation)!=wi)++seed;
         g.pvpm.evolutionSeed=seed;g.pvpm.find(id)->evolutionStage=0;g.pvpEvolutionSyncLoadout();
     };
-    seedFirst(7);const int rifleStage=0;
+    seedFirst(W_AK);const int rifleStage=0;
     g.meleeTimer=0;g.pvpm.find(id)->evolutionStage=rifleStage;g.pvpEvolutionSyncLoadout();
     int gun=g.curWeapon;g.weapons[gun].mag--;g.weapons[gun].reserve--;int reserve=g.weapons[gun].reserve;
     g.pvpEvolutionSyncLoadout();g.updateWeapons(0);
@@ -58,7 +58,7 @@ int runPvpEvolutionGameTests(Game&) {
     // Measure the real reload state machine before and after three actual
     // authoritative deaths at the same earned weapon stage.
     g.pvpStop();g.pvpStart(PVP_EVOLUTION);id=g.pvpLocalId();g.clearGameplayInput();
-    seedFirst(0);
+    seedFirst(W_M4);
     auto reloadDuration=[&](){
         g.clearGameplayInput();g.curWeapon=W_M4;g.weapons[W_M4]=WeaponState();g.weapons[W_M4].mag=0;
         g.weapons[W_M4].reserve=WEAPONS[W_M4].magSize*2;g.player.sprinting=false;g.pvpDroneLaunchT=0;g.startReload();
@@ -137,7 +137,7 @@ int runPvpEvolutionGameTests(Game&) {
     // Fire and normally reload past the launcher's finite life budget.
     // Keep projectile damage outside this isolated ammunition fixture; the UDP
     // test below uses actual unarmed impacts against the map's floor.
-    seedFirst(6);const int launcherStage=0;
+    seedFirst(W_M320);const int launcherStage=0;
     g.pvpm.find(id)->evolutionStage=launcherStage;g.pvpEvolutionSyncLoadout();g.clearGameplayInput();
     g_set.autoReload=true;g.player.sprinting=false;g.player.vel={};g.pvpDroneLaunchT=0;
     auto weaponTick=[&](int frames){for(int i=0;i<frames;i++){g.gameTime+=.02f;g.updateWeapons(.02f);}};

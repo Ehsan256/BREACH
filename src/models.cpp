@@ -634,6 +634,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     float sgnRoll = c.roll < 0 ? -1.0f : 1.0f;
     const float SC = c.S;                                   // model scale (heavy / boss / tank / exploder swell)
     const float seated = clampf(e.gunshipSit,0,1)*(c.dead?1.0f-ease(c.t/.70f):1.0f);
+    if(e.raceSeat>=0)c.amp=0;
     if(seated>0) {c.amp*=1-seated;c.aim*=1-seated;c.flash=0;c.reload=c.thr=-1;}
     GunDef gd = gunFor(c.type, c.zombie);
     int held = e.operatorWeapon >= 0 ? e.operatorWeapon : signatureWeapon(op);
@@ -742,6 +743,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             deathXf = T(0, lift, 0) * RY(sgnRoll * .24f * std::sin(PI * u)) * RZ(sgnRoll * th);
         }
     }
+    if(e.raceSeat>=0)rootBase=rootBase*Mat4::rotationX(e.racePitch)*Mat4::rotationZ(e.raceRoll);
     Mat4 body = rootBase * deathXf * scaleM(L.bulk * SC, SC, L.bulk * SC);
 
     // ---------------- locomotion parameters
@@ -751,7 +753,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     if (!c.dead && !c.zombie && c.reload >= 0.0f) { float r = c.reload; reloadW = r < 0.25f ? ease(r / 0.25f) : (r < 0.70f ? 1.0f : 1.0f - ease((r - 0.70f) / 0.30f)); aim *= 1.0f - 0.55f * reloadW; }
     float throwW = 0.0f;                   // grenade throw: weapon lowers, the support hand pulls the pin, winds up overhead and lobs
     if (!c.dead && !c.zombie && c.thr >= 0.0f) { float r = c.thr; throwW = r < 0.15f ? ease(r / 0.15f) : (r < 0.80f ? 1.0f : 1.0f - ease((r - 0.80f) / 0.20f)); aim *= 1.0f - 0.5f * throwW; }
-    const bool graph=!c.zombie&&!c.dead&&playerWeapon&&e.body.init&&!mountedDshk&&seated<=0&&e.rescuePose<=0&&e.rescueHelp<=0&&!e.launch.active&&dbg().mode<0;
+    const bool graph=!c.zombie&&!c.dead&&playerWeapon&&e.body.init&&!mountedDshk&&e.raceSeat<0&&seated<=0&&e.rescuePose<=0&&e.rescueHelp<=0&&!e.launch.active&&dbg().mode<0;
     BodyPose bp;
     if(graph){bp=bodySample(e.body,bodyInput(e),L.bulk);amp=e.body.move;}
     float ph = graph ? e.body.phase : c.phase;
@@ -822,6 +824,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         legYawL=lerpf(legYawL,.22f,seated);legYawR=lerpf(legYawR,-.22f,seated);
     }
 
+    if(e.raceSeat>=0){thL=thR=1.42f;kL=kR=1.55f;legYawL=.12f;legYawR=-.12f;}
+
     // Pelvis height + leg pose. Walking uses a stance / swing split with 2-bone IK: the leg that carries the body (left when co < 0) is straight
     // with its foot flat on the floor, the swinging leg follows the same foot-x path (thL / thR below) while its foot rises in an arch and
     // lands exactly at the end of the swing, with the thigh lifting and the knee bending to get there. (The old rule "pelvis follows the longer
@@ -868,6 +872,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     float hbz = c.hitAmt > 0.0f ? c.hitBz : 0.8f;
     float startle = c.alert * (1.0f - c.alert) * 4.0f;                 // alert reaction: quick recoil as the player is noticed
 
+    if(e.raceSeat>=0){pelvisY=.55f;sway=pyaw=proll=0;}
     Mat4 pelvisM = body * T(sway, pelvisY, 0) * RY(pyaw) * RZ(proll);
     if(graph) pelvisM = body * T(bp.pelvisX, bp.pelvisY, bp.pelvisZ) * RY(bp.hipYaw) * RX(bp.pelvisPitch) * RZ(bp.pelvisRoll);
 
@@ -1081,7 +1086,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     if(seated>0.01f)rifleM=torsoM*T(.27f,.15f,.20f)*RX(.80f)*RZ(-.20f);
     if (muzzleOut) *muzzleOut = rifleM.transformPoint(playerWeapon?wp.muzzle:Vec3(0, gd.flashY, gd.flashZ));
     if (!cb) return;
-    if(!c.zombie&&playerWeapon&&!mountedDshk) {
+    if(e.raceSeat==DR_DRIVER) { /* hands occupy the wheel; the solo driver still displays their firing weapon */ }
+    else if(!c.zombie&&playerWeapon&&!mountedDshk) {
         for(int slot=0;slot<3;slot++)(*cb)(rifleM*wp.gun,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+slot);
         if(wp.drawMagazine)(*cb)(rifleM*wp.magazine,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+3);
         Mat4 action=held==W_M134?wp.gun*T(0,0,-.70f)*RZ(c.spin):wp.action;
@@ -1186,6 +1192,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             Vec3 controls=torsoM.transformPoint(Vec3(sg*.178f,.09f+(.0015f*std::sin(time*3+side)),-.34f));
             grip=lerp(grip,controls,seated);curlAxis=torsoM.transformDir(Vec3(0,0,1));
         }
+        if(e.raceSeat==DR_DRIVER){const float turn=-e.raceSteer*.75f;grip=rootBase.transformPoint({sg*.22f*std::cos(turn),.88f+sg*.22f*std::sin(turn),-.50f});curlAxis=rootBase.transformDir({0,0,1});}
         if(mountedDshk) {
             const Mat4 mount=T(e.pos+Vec3(0,.98f,0))*RY(e.yaw)*T(0,0,-dshk::STANDOFF)*RX(e.operatorPitch);
             grip=mount.transformPoint({sg*.20f,0,.28f});curlAxis=mount.transformDir({0,1,0});

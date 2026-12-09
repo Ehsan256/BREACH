@@ -43,7 +43,7 @@ Mesh buildKnifeMesh() {
 
 // ------------------------------------------------------------------------------------------------------------ availability / inventory
 bool Game::knivesAvailable() const {
-    if (christmasOn() || huntOn() || pvpEvolutionOn()) return false;               // Hunt resolves intents on the host with fixed kits; Evolution is a fixed weapon ladder
+    if (deathRaceOn() || christmasOn() || huntOn() || pvpEvolutionOn()) return false;               // Hunt resolves intents on the host with fixed kits; Evolution is a fixed weapon ladder
     if (infectionOn()) return false;                                              // the knife key throws a flare in Infection
     if (state != ST_PLAY || player.health <= 0) return false;
     if (gunshipOperator(gunshipLocalId()) || antiAirHandsBusy() || antiAir.equipBlend > .02f) return false;
@@ -378,7 +378,7 @@ void Game::drawKnives() {
 
 // ------------------------------------------------------------------------------------------------------------ HUD
 void Game::hudKnifeDraw(const Mat4& vp) {
-    if (infectionOn() || state != ST_PLAY || huntOn() || pvpEvolutionOn() || rocketArenaOn() || christmasOn()) return;
+    if (deathRaceOn() || infectionOn() || state != ST_PLAY || huntOn() || pvpEvolutionOn() || rocketArenaOn() || christmasOn()) return;
     const float W = (float)width, H = (float)height;
     const float ui = hudUi(W, H);
     const HudLayout HL = hudLayout(W, H);

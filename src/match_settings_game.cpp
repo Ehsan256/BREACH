@@ -29,6 +29,7 @@ bool Game::msBotsAvailable(std::string* why) const {
     if (net.active()&&!net.isHost()) { if (why) *why = "ONLY THE HOST CAN MANAGE BOTS"; return false; }
     if(gameMode==MODE_ZOMBIE)return true;
     if (!pvpOn()) { if (why) *why = "THIS MODE HAS NO TEAM BOTS - ITS ENEMIES COME FROM THE WAVE DIRECTOR"; return false; }
+    if (deathRaceOn()) { if (why) *why = "DEATH RACE REQUIRES HUMAN CREWS"; return false; }
     if (infectionOn()) { if (why) *why = "INFECTION REQUIRES HUMAN PLAYERS"; return false; }
     if (huntOn()) { if (why) *why = "HUNT IS A HUMAN-ONLY MODE"; return false; }
     if (!pvpm.rules) return false;
@@ -209,7 +210,7 @@ int Game::msBalanceBots() {
 }
 
 bool Game::msSwitchLocalTeam() {
-    if (!pvpOn() || pvpm.over || huntOn() || infectionOn() || !pvpm.teamMode() || !matchApplied.allowTeamSwitch || (pvpm.mode==PVP_SND&&pvpm.ms.roundLive)) return false;
+    if (!pvpOn() || pvpm.over || huntOn() || infectionOn() || deathRaceOn() || !pvpm.teamMode() || !matchApplied.allowTeamSwitch || (pvpm.mode==PVP_SND&&pvpm.ms.roundLive)) return false;
     auto* me = pvpm.find(pvpLocalId());
     if (!me) return false;
     const int team = me->team ? 0 : 1;
@@ -229,7 +230,7 @@ bool Game::msSwitchLocalTeam() {
 }
 
 bool Game::msSwitchPlayerTeam(int id,int team) {
-    if(!pvpOn()||!net.isHost()||pvpm.over||huntOn()||infectionOn()||!pvpm.teamMode()||!matchApplied.allowTeamSwitch||team<0||team>1||
+    if(!pvpOn()||!net.isHost()||pvpm.over||huntOn()||infectionOn()||deathRaceOn()||!pvpm.teamMode()||!matchApplied.allowTeamSwitch||team<0||team>1||
        (pvpm.mode==PVP_SND&&pvpm.ms.roundLive))return false;
     auto* p=pvpm.find(id);if(!p||!net.findById(id)||p->team==team)return false;
     auto& ms=pvpm.ms;
@@ -351,7 +352,8 @@ bool Game::msRestartRound() {
 
 bool Game::msEndMatch() {
     if (!pvpOn() || huntOn() || (net.active()&&!net.isHost()) || pvpm.over) return false;
-    if(christmasOn()){christmas.finish();christmasReconcile();christmasRt.send=0;}
+    if(deathRaceOn()){race.time=race.config.seconds;race.phase=DR_RACING;deathRaceUpdate(0);}
+    else if(christmasOn()){christmas.finish();christmasReconcile();christmasRt.send=0;}
     else pvpm.forceEnd();
     msUi.open = false;
     state = ST_PLAY; captureMouse(true); clearGameplayInput();   // the end-of-match card takes over from here
@@ -383,7 +385,7 @@ bool Game::msChangeMode(int pvpMode, int pveMode) {
             pvpSel = pvpMode;
             return true;
         }
-        if(pvpFixedArenaMode(pvpMode))mapIndex=pvpMode==PVP_CHRISTMAS?(MapId)christmasMapId():pvpMode==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();
+        if(pvpFixedArenaMode(pvpMode))mapIndex=pvpMode==PVP_DEATH_RACE?deathRaceMapId():pvpMode==PVP_CHRISTMAS?(MapId)christmasMapId():pvpMode==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();
         else if(mapIndex==rocketRiotMapId()||mapIndex==knockoutMapId()||mapIndex==christmasMapId())return false;
         gameMode = MODE_DEATHMATCH; pvpSel = pvpMode;
         state = ST_PLAY; deploy();

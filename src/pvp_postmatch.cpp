@@ -103,7 +103,7 @@ bool Game::pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& 
 }
 
 bool Game::canScheduleMatchChange(int map,int mode) const {
-    return mode>=0&&mode<PVP_COUNT&&available(map,mode,mapIndex)&&!netMapError(map);
+    return mode>=0&&mode<PVP_COUNT&&(mode!=PVP_DEATH_RACE||net.peerCount()<=4)&&available(map,mode,mapIndex)&&!netMapError(map);
 }
 
 bool Game::scheduleMatchChange(int map,int mode,int seconds) {

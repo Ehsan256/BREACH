@@ -947,6 +947,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--native-polish-test")){extern int runNativePolishTests(Game&);return runNativePolishTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--anti-air-nettest"))return runAntiAirNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--palace-nettest"))return runPalaceHazardNetTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--death-race-nettest"))return runDeathRaceNetTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--death-race-test"))return (runDeathRaceTests()+runDeathRaceGameTests(*this))?1:0;
     if(cmdline && strstr(cmdline,"--train-nettest"))return runTrainNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--train-map-test"))return runTrainMapTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--train-test"))return (runTrainModeTests()+runTrainGameTests(*this))?1:0;

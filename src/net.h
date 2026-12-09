@@ -17,7 +17,7 @@
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
     static const int UPG_LINE_MAX = 400;   // longest weapon-upgrade line: one level per weapon slot (128) is ~265 characters
-    static const int NET_PROTO = 91;     // 91: IF21, ten infected forms and authoritative Shape Shifter identities.
+    static const int NET_PROTO = 92;     // 92: Death Race mode, authoritative vehicles and seat input protocol.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -256,6 +256,7 @@ public:
     NetPlayer* findById(int id) { return find(id); }
     const NetPlayer* findById(int id) const { for(const auto& p:m_players)if(p.id==id)return &p;return nullptr; }
     void hitPlayer(int targetId, float dmg, bool head, bool cleave=false, int weapon=-1);
+    std::function<bool(int,Vec3&)> vehiclePose; // host-owned seats preserve owner aim, never owner position
     std::function<bool(int)> playerPoseGate; // host holds a relocated body until its owner acknowledges
     uint32_t localMoveSequence() const { return m_moveSeq; }
     void relocatePlayer(int id,const Vec3& pos,float yaw);

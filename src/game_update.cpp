@@ -349,6 +349,7 @@ void Game::update(float dt) {
     if(demo)operatorHandsNativeProbe(*this,dt);
     if(demo)palaceNativeProbe(*this,dt);
     if(demo)trainNativeProbe(*this,dt);
+    if(demo)deathRaceNativeProbe(*this,dt);
     trainPresentationUpdate(dt);
     if(demo)palaceStructureNativeProbe(*this,dt);
     if(demo)huntNativeProbe(*this,dt);
@@ -587,7 +588,7 @@ void Game::updatePlayerMotion(float dt) {
     player.pitch = clampf(player.pitch, -1.52f, 1.52f);
 
     if(huntOn())huntRotateLocal(-mouseDX*sens,dt);
-    if(christmasMoveLocal(dt)){mouseDX=mouseDY=0;return;}
+    if(christmasMoveLocal(dt)||deathRaceMoveLocal(dt)){mouseDX=mouseDY=0;return;}
 
     const bool refined=refinedMotionEnabled();
     const float lookStep=refined?(dt>0?1.f/(60.f*std::max(dt,1.f/240.f)):0.f):1.f;
@@ -1335,7 +1336,7 @@ void Game::updateWeapons(float dt) {
     if(!waveSupport.open) {
     if (actPressed(ACT_RELOAD)) startReload();          // ignored while a reload is running / mag full / no reserve
     updateGrenadeInput(dt);                              // G hold = cook / aim, release = throw; Y = gadget type
-    if(!rocketArenaOn()&&!infectionOn())updateKnifeInput(dt);              // Rocket Riot has only the launcher.
+    if(!rocketArenaOn()&&!infectionOn()&&!deathRaceOn())updateKnifeInput(dt);              // Rocket Riot has only the launcher.
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy())return; // Linking takes the hands before same-frame weapon actions.
     if (actPressed(ACT_KNIFE)) {
         if (armoryMelee == 1 && curWeapon != W_KATANA && !infectionOn() && !worldWarOn() && !pvpEvolutionOn() && gameMode != MODE_EXTRACTION) switchWeapon(W_KATANA);
@@ -1350,7 +1351,7 @@ void Game::updateWeapons(float dt) {
     updateRevive(dt);                                              // C15: hold F near a downed teammate (eats the F press)
     waveSupportInput();
     { extern void shopUpdate(Game&, float); shopUpdate(*this, dt); }   // zombie shop (shop.cpp): wall buys / mystery box / pack-a-punch on E
-    if (!infectionOn() && pressed['F'] && state == ST_PLAY && !trainCanUseControl(pvpLocalId())) toggleFlashlight();      // flashlight (F, not rebindable; works on every map)
+    if (!deathRaceOn() && !infectionOn() && pressed['F'] && state == ST_PLAY && !trainCanUseControl(pvpLocalId())) toggleFlashlight();      // flashlight (F, not rebindable; works on every map)
 
     WeaponState& cw = weapons[curWeapon];     // may have changed through switchWeapon
     const WeaponDef& cdef = WEAPONS[curWeapon];
@@ -1465,6 +1466,7 @@ void Game::updateWeaponMenu(float dt) {
 }
 
 void Game::tryFire() {
+    if(!deathRaceCanFire())return;
     if (infectionOn() && (!infectionCanFight() || infectionInfected(pvpLocalId()) || !infectionWeaponAllowed(curWeapon))) return;
     if(christmasOn()&&!christmasCanFire())return;
     if(knockoutOn()&&knockoutWaiting())return;
@@ -1597,6 +1599,8 @@ void Game::tryFire() {
             }
         }
         auto falloff = [&](float d) { return weaponFalloff(def, d); };
+        float carT=0;int car=deathRaceRayCar(ro,dir,std::min(maxT,std::min(eh?et:1.e9f,pt)),carT,race.teamOf(pvpLocalId()),true);
+        if(car>=0){deathRaceShoot(shotWeapon,emplacementRequest,pellet,ro,dir);addImpact(ro+dir*carT,-dir,false);return ro+dir*carT;}
         float buildT=0;int built=coopBuildRay(ro,dir,std::min(maxT+.002f,std::min(eh?et:1.e9f,pt)),buildT);
         if(built>=0){evoDecoyShot(ro,dir,buildT,shotWeapon,emplacementRequest,pellet);coopBuildShoot(built,dir);const Vec3 impact=ro+dir*buildT;addImpact(impact,-dir,false);return impact;}
 
@@ -1832,7 +1836,7 @@ void Game::grenadeThrowInit(Vec3& pos, Vec3& vel) const {
 }
 
 int Game::grenadeCount(int type) const {
-    if(rocketArenaOn()||christmasOn()||infectionOn())return 0;
+    if(rocketArenaOn()||christmasOn()||infectionOn()||deathRaceOn())return 0;
     if(knifeModeOn())return 0;                           // knife duel: blades only
     if(worldWarOn()&&(type==GT_DRONE||type==GT_FLASH))return 0;
     if(pvpEvolutionOn()&&type!=GT_DRONE&&type!=GT_DECOY)return 0;
@@ -1865,7 +1869,7 @@ void Game::cycleGrenadeType() {
 }
 
 void Game::throwGrenade() {
-    if(rocketArenaOn()||christmasOn()||infectionOn())return;
+    if(rocketArenaOn()||christmasOn()||infectionOn()||deathRaceOn())return;
     if(knifeModeOn()||knifeBusy())return;
     if(huntOn()&&(!huntCanAct(pvpLocalId())||grenadeType>GT_SMOKE||disguiseBlocksCombat(hunt,pvpLocalId())))return;
     if (meleeTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
@@ -1915,7 +1919,7 @@ void Game::throwGrenade() {
 
 // G: hold = pin out (frag cooks), release = throw. A tap that begins and ends inside one frame throws at once.
 void Game::updateGrenadeInput(float dt) {
-    if(rocketArenaOn()||christmasOn()||infectionOn()){cooking=false;cookT=0;return;}
+    if(rocketArenaOn()||christmasOn()||infectionOn()||deathRaceOn()){cooking=false;cookT=0;return;}
     if (state != ST_PLAY) { cooking = false; cookT = 0; return; }
     streakInput(dt);
     const bool split = !openKit() && loadoutPolicyNow().splitEquipment && gadgetPoolSize() > 3;
@@ -2105,6 +2109,7 @@ bool Game::gunBashWeapon() const {
 }
 
 void Game::melee() {
+    if(!deathRaceCanFire())return;
     if(infectionShapePacified(pvpLocalId()))return;
     if (infectionOn() && (!infectionCanFight() || (infectionInfected(pvpLocalId()) && gameTime < infectionAttackAt))) return;
     if(rocketArenaOn()||(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire())))return;
@@ -2160,6 +2165,7 @@ void Game::melee() {
 }
 
 void Game::meleeStrike() {
+    if(!deathRaceCanFire())return;
     if(infectionShapePacified(pvpLocalId()))return;
     if (infectionOn() && !infectionCanFight()) return;
     if(rocketArenaOn()||(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire())))return;
@@ -2764,7 +2770,7 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
     }
     // Apply actor damage against the intact cover before opening a breach. The
     // replicated visual-only explosion cannot damage the same panel again.
-    if(!throwEffectsOnly){structureBlast(pos,radius,maxDmg,gunshipLocalId(),explodeIsLauncher?(explodeWeapon>=0?explodeWeapon:W_M320):-2);sentryBlast(pos,radius,maxDmg,explodeHurtEnemies?gunshipLocalId():-1);}
+    if(!throwEffectsOnly){deathRaceBlast(pos,radius,maxDmg,gunshipLocalId());structureBlast(pos,radius,maxDmg,gunshipLocalId(),explodeIsLauncher?(explodeWeapon>=0?explodeWeapon:W_M320):-2);sentryBlast(pos,radius,maxDmg,explodeHurtEnemies?gunshipLocalId():-1);}
 }
 
 void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee, int weapon) {
@@ -2955,7 +2961,11 @@ void Game::updateGrenadesStep(float dt) {
             Vec3 at = g.pos;
             if (len > 1e-5f) {
                 float tHit = 0; Vec3 n;
-                if (rayWorld(prev, d / len, len + 0.06f, tHit, n)) { boom = true; at = prev + (d / len) * std::max(0.0f, tHit - 0.08f); }
+                if (deathRaceOn()?rayBallistic(prev,d/len,len+.06f,tHit,n):rayWorld(prev, d / len, len + 0.06f, tHit, n)) { boom = true; at = prev + (d / len) * std::max(0.0f, tHit - 0.08f); }
+            }
+            if(deathRaceOn()&&len>.001f){
+                float limit=boom?std::min(len,length(at-prev)):len,hit;
+                if(deathRaceRayCar(prev,d/len,limit,hit,race.teamOf(g.throwOwner))>=0){boom=true;at=prev+d/len*std::max(0.f,hit-.04f);}
             }
             if(evoDogsOn()&&len>.001f){
                 float limit=boom?std::min(len,length(at-prev)):len;

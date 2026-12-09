@@ -9,7 +9,7 @@ int cookieLandMapId();
 int snowInfectionMapId();
 bool christmasSnowMap(int map);
 void snowInfectionDefine(MapDef&);
-void buildChristmasSnowLayout(LevelKit&,bool arena);
+void buildChristmasSnowLayout(LevelKit&,bool arena,bool race=false);
 void buildSnowInfectionLevel(Game&);
 void cookieLandDefine(MapDef&);
 void buildCookieLandLayout(LevelKit&);

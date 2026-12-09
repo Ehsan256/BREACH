@@ -1,0 +1,12 @@
+# Death Race vehicle references
+
+The two original concept images were generated on 2026-12-09 with the built-in image generation tool, before authoring the corresponding vehicle meshes. No third-party vehicle model is included.
+
+- `concepts/ravager.png`: low red off-road racing buggy with a wedge nose, exposed roll cage, reinforced ram bumper, large tires and a prominent exposed rear gunner chair.
+- `concepts/warden.png`: taller blue military technical with a boxy hood, split windshield frame, round protected lamps, armored side panels and an open rear platform with a swivel gunner chair.
+
+Both prompts requested a single unoccupied vehicle in a three-quarter front-side view, approximately five metres long and two and a half metres wide, realistic weathered metal, a visible integrated rear seat/backrest/footrest, no fixed turret, no people, no text and a neutral studio background. The second prompt explicitly required a different silhouette from the first.
+
+- `concepts/orthographic.png`: supplementary side and rear studies of both designs, generated from the two original references.
+
+These PNGs are design references. The game renders actual multi-part geometry authored in `src/death_race_render.cpp`: separate body, metal trim, rubber/interior, lamps, tire, rim and swiveling chair meshes. The images are not billboards or substitutions for 3D geometry.

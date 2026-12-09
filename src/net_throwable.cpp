@@ -42,8 +42,9 @@ int Net::reliablePendingMax() const {
     int pending=0;for(const auto& peer:m_rel)pending=std::max(pending,peer.tx.pending());return pending;
 }
 void Net::sendThrowable(const std::string& line,bool reliable,int recipient) {
-    if(!active() || line.size()>700)return;
+    if(!active() || line.size()>(line.rfind("DR",0)==0?1400u:700u))return;
     if(!isHost()) {
+        if(line.rfind("DRI ",0)==0||line.rfind("DRA ",0)==0||line.rfind("DRH ",0)==0){if(reliable)sendRel(m_hostAddr,line);else sendTo(m_hostAddr,line);return;}
         if(line.compare(0,3,"TR ")==0||line.compare(0,3,"GR ")==0||line.compare(0,3,"WR ")==0||line.compare(0,3,"DR ")==0||line.compare(0,3,"CR ")==0||line.compare(0,3,"CQ ")==0)sendRel(m_hostAddr,line);
         else if(line.compare(0,3,"AR ")==0||line.compare(0,3,"QR ")==0){if(reliable)sendRel(m_hostAddr,line);else sendTo(m_hostAddr,line);}
         return;
@@ -169,6 +170,7 @@ void Game::throwDetonate(Grenade& g,bool dud) {
             if(d<radius&&lineOfSight(g.pos+Vec3(0,.18f,0),exposed))
                 pvpDamage(owner,p.id,base*(1-d/radius),false,g.pos,g.impact?grenadeWeaponId(g):PVP_FRAG_WEAPON);
         }
+        deathRaceBlast(g.pos,g.radius,g.dmg,owner);
         evoDogsBlast(g.pos,radius,base,g.impact?grenadeWeaponId(g):PVP_FRAG_WEAPON,owner);
         structureBlast(g.pos,g.radius,g.dmg*(g.impact?1.f:PVP_FRAG_DAMAGE_MULTIPLIER),owner,g.impact?grenadeWeaponId(g):-2);
         sentryBlast(g.pos,g.radius,g.dmg*(g.impact?1.f:PVP_FRAG_DAMAGE_MULTIPLIER),owner);
@@ -224,6 +226,7 @@ void Game::throwDetonate(Grenade& g,bool dud) {
             else net.blastHit(g.throwOwner,p.id,damage*(1-d/radius),g.pos.x,g.pos.z,g.throwTeam,g.impact?grenadeWeaponId(g):-2);
         }
     }
+    deathRaceBlast(g.pos,g.radius,g.dmg,g.throwOwner);
     evoDogsBlast(g.pos,radius,damage,g.impact?grenadeWeaponId(g):PVP_FRAG_WEAPON,g.throwOwner);
     structureBlast(g.pos,g.radius,g.dmg*((pvpOn()&&!g.impact&&!g.owner)?PVP_FRAG_DAMAGE_MULTIPLIER:1.f),g.throwOwner,g.impact?grenadeWeaponId(g):-2);
     sentryBlast(g.pos,g.radius,g.dmg*((pvpOn()&&!g.impact&&!g.owner)?PVP_FRAG_DAMAGE_MULTIPLIER:1.f),g.owner?-1:g.throwOwner);
@@ -287,6 +290,7 @@ void Game::throwPump() {
     };
     for(auto& ev:net.evThrowable) {
         const std::string& s=ev.line;int epoch=0,id=0;
+        if(s.rfind("DRS ",0)==0||s.rfind("DRI ",0)==0||s.rfind("DRA ",0)==0||s.rfind("DRH ",0)==0){deathRaceRead(ev.sender,s);continue;}
         if(s.compare(0,3,"CR ")==0||s.compare(0,3,"CD ")==0||s.compare(0,3,"CB ")==0||s.compare(0,3,"CQ ")==0){christmasStructureRead(ev.sender,s);continue;}
         if(s.rfind("RI ",0)==0){if(!rocketRiotRead(ev.sender,s))deferRiot(ev);continue;}
         if(s.rfind("RCV ",0)==0){riotCoverRead(ev.sender,s);continue;}
@@ -327,6 +331,7 @@ void Game::throwPump() {
             if(g.requestId<=throwRequests[ev.sender])continue;
             throwRequests[ev.sender]=g.requestId;
             if(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire(ev.sender)||!g.impact||g.type!=GT_FRAG)){reject();continue;}
+            if(deathRaceOn()&&(!g.impact||g.type!=GT_FRAG||!deathRaceCanFire(ev.sender))){reject();continue;}
             if(rocketArenaOn()) {
                 const auto* shooter=pvpm.find(p->id);
                 const Vec3 eye(p->x,p->y+1.6f,p->z);const float speed=length(g.vel);

@@ -45,7 +45,7 @@ bool Game::hasPerk(int perk) const { return perkIn(perkMask(), perk); }
 // ---------------------------------------------------------------------------------------------------- scorestreaks
 std::vector<int> Game::streakChoices() const {
     std::vector<int> out;
-    if (assignedKit(loadoutPolicyNow()) || infectionOn()) return out;
+    if (assignedKit(loadoutPolicyNow()) || infectionOn() || deathRaceOn()) return out;
     if (pvpOn()) {
         for (int s : liveLoadout.streaks)
             if (s > armory::SS_NONE && s < armory::SS_COUNT && (pvpm.teamMode() || (s != armory::SS_UAV && s != armory::SS_COUNTER_UAV))) out.push_back(s);

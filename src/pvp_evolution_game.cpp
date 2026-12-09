@@ -33,7 +33,7 @@ bool Game::pvpEvolutionAllowedWeapon(int weapon) const {
     // Explicit offline screenshot fixtures inspect the exclusive roster using
     // the real update/render path; live matches still enforce assigned stages.
     if(demo&&!net.active()&&!pvpOn()&&!shotPath.empty()&&(isEvolutionWeapon(weapon)||isExpansionWeapon(weapon)))return true;
-    if(juggernautOn())return weapon>=0&&weapon<WEAPON_COUNT;
+    if(juggernautOn()||deathRaceOn())return weapon>=0&&weapon<WEAPON_COUNT;
     if(huntOn())return huntWeaponAllowed(pvpLocalId(),weapon);
     if(worldWarOn())return worldWarCanUseWeapon(weapon,worldWarTeam());
     if(!pvpEvolutionOn())return operatorCanUseWeapon(weapon,g_set.skin);
