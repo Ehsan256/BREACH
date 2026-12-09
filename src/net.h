@@ -17,7 +17,7 @@
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
     static const int UPG_LINE_MAX = 400;   // longest weapon-upgrade line: one level per weapon slot (128) is ~265 characters
-    static const int NET_PROTO = 92;     // 92: Death Race mode, authoritative vehicles and seat input protocol.
+    static const int NET_PROTO = 93;     // 93: Death Race nitro, components and track state.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.

@@ -962,6 +962,9 @@ private:
     void deathRaceDamageCar(int,float,int);
     void deathRaceDraw(bool shadow=false);
     void deathRaceHud();
+    void deathRaceEffects(float);
+    void deathRaceNotice(const std::string&);
+    void deathRaceGlass();
     friend void buildDeathRaceLevel(Game&);
     friend void deathRaceNativeProbe(Game&,float);
     friend int runDeathRaceGameTests(Game&);

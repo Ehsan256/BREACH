@@ -59,7 +59,7 @@ void Game::deathRaceUpdate(float dt){
     const auto* playerState=pvpm.find(me);const auto* vehicle=deathRaceVehicle(me);
     const bool controls=state==ST_PLAY&&!freecam&&!wpnMenuOpen&&!armoryVisible()&&playerState&&playerState->alive&&vehicle&&!pvpm.over;
     DeathRaceInput input;
-    if(controls&&race.roleOf(me)==DR_DRIVER){input.throttle=float(actDown(ACT_FORWARD))-float(actDown(ACT_BACK));input.steer=float(actDown(ACT_RIGHT))-float(actDown(ACT_LEFT));input.brake=actDown(ACT_JUMP);input.recover=keys[VK_BACK];}
+    if(controls&&race.roleOf(me)==DR_DRIVER){input.throttle=float(actDown(ACT_FORWARD))-float(actDown(ACT_BACK));input.steer=float(actDown(ACT_RIGHT))-float(actDown(ACT_LEFT));input.brake=actDown(ACT_JUMP);input.recover=keys[VK_BACK];input.nitro=actDown(ACT_SPRINT);}
     raceRt.input=input;
     if(controls&&pressed['F']){
         if(authority)race.swap(me);
@@ -67,7 +67,7 @@ void Game::deathRaceUpdate(float dt){
     }
     raceRt.age+=dt;raceRt.send-=dt;
     if(!authority&&raceRt.send<=0&&playerState&&vehicle){raceRt.send=1.f/30;
-        std::ostringstream o;o<<"DRI "<<race.epoch<<' '<<++raceRt.request<<' '<<playerState->life<<' '<<vehicle->revision<<' '<<input.throttle<<' '<<input.steer<<' '<<input.brake<<' '<<input.recover;
+        std::ostringstream o;o<<"DRI "<<race.epoch<<' '<<++raceRt.request<<' '<<playerState->life<<' '<<vehicle->revision<<' '<<input.throttle<<' '<<input.steer<<' '<<input.brake<<' '<<input.recover<<' '<<input.nitro;
         net.sendThrowable(o.str(),false);
     }
     if(authority){
@@ -90,16 +90,14 @@ void Game::deathRaceUpdate(float dt){
             const Vec3 expected=target.pos+target.vel*std::min(.10f,raceRt.age);
             const float blend=length2(expected-visual.pos)>12*12||visual.revision!=target.revision?1.f:1-std::exp(-dt*(localDriver?5.f:15.f));
             Vec3 pos=lerp(visual.pos,expected,blend);float yaw=turn(visual.yaw+turn(target.yaw-visual.yaw)*blend),wheels=visual.wheels;
+            const bool predictedBoost=visual.boosting,predictedDrift=visual.drifting;
             visual=target;visual.pos=pos;visual.yaw=yaw;visual.wheels=localDriver?wheels:target.wheels+target.speed*std::min(.10f,raceRt.age)/.62f;
+            if(localDriver&&controls){visual.boosting=predictedBoost;visual.drifting=predictedDrift;}
             if(localDriver&&race.solo(t)==false&&controls)player.yaw+=turn(yaw-priorYaw);
         }
     }
     if(raceRt.announced!=race.phase){raceRt.announced=race.phase;if(race.phase==DR_RACING){addFeed("DEATH RACE - DRIVE / F SWAP SEATS / WIN THE CIRCUIT",{1,.78f,.3f});audio.play(SND_WAVE_START,.6f);}}
-    raceRt.sound-=dt;
-    if(raceRt.sound<=0){raceRt.sound=.75f;for(const auto& c:raceRt.visual)if(c.driver&&c.respawn<=0){
-        audio.playAt(SND_AIR_ENGINE,c.pos,cameraPos(),cameraRight(),.13f+std::fabs(c.speed)*.004f,.65f+std::fabs(c.speed)*.025f);
-        if(c.grounded&&std::fabs(c.steer)>.65f&&std::fabs(c.speed)>16)audio.playAt(SND_SLIDE,c.pos,cameraPos(),cameraRight(),.16f,.70f);
-    }}
+    deathRaceEffects(dt);
     for(int t=0;t<2;t++)if(raceRt.wrecks[t]!=race.cars[t].destructions){raceRt.wrecks[t]=race.cars[t].destructions;
         audio.playAt(SND_EXPLOSION,race.cars[t].pos,cameraPos(),cameraRight(),.85f);
         rpgBlastFx(race.cars[t].pos+Vec3(0,1,0),4,{0,1,0},false);
@@ -126,9 +124,9 @@ bool Game::deathRaceRead(int sender,const std::string& line){
     if(!p||!p->alive||!p->connected||p->life!=life||!c)return false;
     auto& lease=raceRt.leases[sender];
     if(tag=="DRI"){
-        int revision,brake,recover;DeathRaceInput input;
-        if(!(in>>revision>>input.throttle>>input.steer>>brake>>recover)||in>>extra||!std::isfinite(input.throttle+input.steer)||std::fabs(input.throttle)>1||std::fabs(input.steer)>1||brake<0||brake>1||recover<0||recover>1||revision!=c->revision||c->driver!=sender||request<=lease.input.sequence)return false;
-        input.brake=brake;input.recover=recover;input.sequence=request;lease.input=input;lease.life=life;lease.revision=revision;lease.until=raceRt.age+race.config.inputLease;return true;
+        int revision,brake,recover,nitro;DeathRaceInput input;
+        if(!(in>>revision>>input.throttle>>input.steer>>brake>>recover>>nitro)||in>>extra||!std::isfinite(input.throttle+input.steer)||std::fabs(input.throttle)>1||std::fabs(input.steer)>1||brake<0||brake>1||recover<0||recover>1||nitro<0||nitro>1||revision!=c->revision||c->driver!=sender||request<=lease.input.sequence)return false;
+        input.brake=brake;input.recover=recover;input.nitro=nitro;input.sequence=request;lease.input=input;lease.life=life;lease.revision=revision;lease.until=raceRt.age+race.config.inputLease;return true;
     }
     if(tag=="DRA"){
         int revision;if(!(in>>revision)||in>>extra||revision!=c->revision||request<=lease.action)return false;

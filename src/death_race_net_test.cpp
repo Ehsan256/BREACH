@@ -24,6 +24,10 @@ int runDeathRaceNetTests(Game&){
     h.keys['W']=a.keys['W']=true;advance(1.1f);h.keys['W']=a.keys['W']=false;
     check("local and remote driving inputs move authoritative cars",h.race.cars[0].speed>5&&h.race.cars[1].speed>5);
     check("remote occupants remain attached to authoritative seats",length(h.pvpm.find(bid)->pos-h.deathRaceBody(bid))<.01f&&length(b.player.pos-b.deathRaceBody(bid,true))<.02f);
+    const float charge=h.race.cars[1].nitro;a.keys['W']=a.keys[g_set.key[ACT_SPRINT]]=true;advance(.7f);
+    check("remote nitro input accelerates and spends host-owned charge in a three-player race",h.race.cars[1].boosting&&h.race.cars[1].nitro<charge-10&&a.race.cars[1].boosting&&b.race.cars[1].boosting&&std::fabs(a.race.cars[1].nitro-h.race.cars[1].nitro)<2);
+    check("speed camera responds without changing gunner aim",a.raceRt.viewFov>1&&std::fabs(b.player.pitch)<.1f);
+    a.keys['W']=a.keys[g_set.key[ACT_SPRINT]]=false;advance(.3f);
     const int oldDriver=h.race.cars[1].driver;b.pressed['F']=true;step(.02f);b.pressed['F']=false;advance(.6f);
     check("remote F swaps roles exactly once and replicates them",h.race.cars[1].driver==bid&&h.race.cars[1].gunner==oldDriver&&a.race.cars[1].driver==bid&&b.race.cars[1].driver==bid);
     // Owner P messages cannot drag a visible seat or its hitbox across the map.

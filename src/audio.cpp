@@ -112,6 +112,11 @@ static const SndParam PARAMS[] = {
     {"mantle",         3, 4, 0.040f, 0.05f, 1.30f},
     {"bash_swing",     3, 4, 0.050f, 0.06f, 1.30f},
     {"bash_hit",       4, 4, 0.050f, 0.06f, 1.00f},
+    {"race_engine",    1, 6, 0, 0, .65f},
+    {"race_nitro",     2, 3, .01f, .02f, .60f},
+    {"race_wind",      1, 4, 0, 0, 1.f},
+    {"race_skid",      2, 4, .015f, .03f, .75f},
+    {"race_tire",      2, 3, .02f, .03f, .85f},
 };
 // volume category per sound: 0 = sfx, 1 = voices (enemy / zombie / boss vocalisations)
 static int catOf(int id) {
@@ -1702,6 +1707,19 @@ static Buf synthArsenalReport(int sr,int var,bool energy) {
     }return b;
 }
 
+// Original engine grains overlap at half their duration. Soft edges avoid
+// clicks while speed, load and gear shifts modulate pitch at the source.
+static Buf synthRace(int sr,int var,int kind){
+    const float seconds=kind==1?.6f:kind==4?.42f:.36f;Buf b=mk(sr,seconds);Rng rng(89321+var*17+kind*103);float low=0,mid=0;
+    for(size_t i=0;i<b.size();++i){const float t=float(i)/sr,u=t/seconds,n=rng.f();low+=(n-low)*rcoef(350,sr);mid+=(n-mid)*rcoef(2800,sr);
+        const float envelope=std::pow(std::sin(PI*u),kind==4?.5f:1.f);
+        if(kind==0)b[i]=envelope*(.43f*std::sin(TAU*82*t)+.22f*std::sin(TAU*164*t)+.11f*std::sin(TAU*246*t)+.30f*low);
+        else if(kind==1)b[i]=envelope*(.4f*mid+.20f*std::sin(TAU*(130*t+400*t*t))+.22f*low);
+        else if(kind==2)b[i]=envelope*(.48f*mid+.18f*low);
+        else if(kind==3)b[i]=envelope*(.32f*mid+.17f*std::sin(TAU*(650+var*50)*t)+.16f*low);
+        else b[i]=envelope*(.7f*mid*std::exp(-t*10)+.4f*low+.15f*std::sin(TAU*(140*t-55*t*t)));
+    }return b;
+}
 static std::vector<short> synthSound(int id, int var, int sr) {
     Buf b;
     float peak, fade;
@@ -1792,6 +1810,11 @@ static std::vector<short> synthSound(int id, int var, int sr) {
     case SND_MANTLE:     b = synthMantle(sr, var); break;
     case SND_BASH_SWING: b = synthBashSwing(sr, var); break;
     case SND_BASH_HIT:   b = synthBashHit(sr, var); break;
+    case SND_RACE_ENGINE: b=synthRace(sr,var,0);break;
+    case SND_RACE_NITRO: b=synthRace(sr,var,1);break;
+    case SND_RACE_WIND: b=synthRace(sr,var,2);break;
+    case SND_RACE_SKID: b=synthRace(sr,var,3);break;
+    case SND_RACE_TIRE: b=synthRace(sr,var,4);break;
     default: b = mk(sr, 0.01f); break;
     }
     return finish(b, sr, peak, fade);
@@ -1900,6 +1923,7 @@ static const float kSynthLoud[] = {
     0.f,0.f,0.f, // Original quiet Stalker Foley retains its authored dynamics.
     0.f,0.f,0.f, // Original lift mechanics/chime retain their authored dynamics.
     0.f,0.f,0.f,0.f, // body slide, mantle, gun bash swing / impact: synthesized only
+    0.f,0.f,0.f,0.f,0.f, // original vehicle cues retain their authored dynamics
 };
 static_assert(sizeof(kSynthLoud) / sizeof(kSynthLoud[0]) == SND_COUNT, "kSynthLoud must match SoundId (re-measure with audio_test)");
 static void matchLoudness(std::vector<short>& d, int sr, float peak, float target) {

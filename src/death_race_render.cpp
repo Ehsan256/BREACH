@@ -139,6 +139,12 @@ void Game::deathRaceHud(){
         hud.text(fontSmall,left+mw-40*s,top+mh-18*s,.34f*s,pvpTeamColor(1),"RED");
     }
     auto text=[&](float ox,float oy,const std::string& str,float size,Vec4 color){hud.text(fontSmall,x+ox*s,y+oy*s,size*s/24,color,str);};
+    const float charge=clampf(car->nitro/race.config.nitroCapacity,0,1);
+    const Vec4 nitro=car->boosting?Vec4(.25f,.82f,1,1):charge<.15f?Vec4(1,.4f,.18f,1):Vec4(.2f,.65f,.95f,1);
+    hud.rect(x-12*s,y-49*s,w+24*s,33*s,{.025f,.045f,.06f,.9f});
+    hud.rect(x,y-27*s,w,6*s,{.10f,.15f,.2f,1});hud.rect(x,y-27*s,w*charge,6*s,nitro);
+    text(0,-45,std::string(car->boosting?"NITRO ACTIVE":car->drifting?"DRIFT / CHARGING":charge>.99f?"NITRO FULL":"NITRO")+"  "+std::to_string(int(charge*100))+"%  / SHIFT",11,nitro);
+    if(raceRt.noticeTime>0)hud.centered(fontSmall,width*.5f,height*.34f,.55f*s,nitro,raceRt.notice);
     hud.rect(x-12*s,y-10*s,w+24*s,124*s,{.025f,.045f,.06f,.90f});hud.rect(x-12*s,y-10*s,4*s,124*s,team);
     char line[180];const char* role=race.solo(p->team)?"SOLO / DRIVER + GUNNER":race.roleOf(p->id)==DR_DRIVER?"DRIVER":"REAR GUNNER";
     snprintf(line,sizeof line,"%s  /  %s",p->team==0?"WARDEN":"RAVAGER",role);text(0,0,line,12,team);
@@ -147,7 +153,7 @@ void Game::deathRaceHud(){
     snprintf(line,sizeof line,"ARMOR %04.0f / %.0f",car->health,race.config.health);text(0,54,line,11,ink);
     auto name=[&](int id){const auto* q=pvpm.find(id);return q?q->name:std::string("SOLO");};
     text(0,73,"DRIVE: "+name(car->driver)+"   GUN: "+name(car->gunner),10,dim);
-    text(0,94,"WASD DRIVE  SPACE BRAKE  F SWAP  HOLD BACKSPACE RECOVER",9,dim);
+    text(0,94,"SHIFT NITRO  SPACE DRIFT / BRAKE  F SWAP  BACKSPACE RECOVER",9,dim);
     const char* status=race.phase==DR_WAITING?"WAITING FOR BOTH TEAMS":car->respawn>0?"VEHICLE DESTROYED / RECOVERING":!car->driverAlive?"DRIVER DOWN / VEHICLE DISABLED":car->swap>0?"SWAPPING SEATS":car->recover>0?"RECOVERING TO CHECKPOINT":race.phase==DR_COUNTDOWN?"START YOUR ENGINES":"";
     if(*status){snprintf(line,sizeof line,"%s%s",status,car->protect>0?" / SHIELDED":"");std::string message=line;if(car->respawn>0)message+=" / "+std::to_string(int(std::ceil(car->respawn)))+" S";hud.text(fontSmall,width*.5f-fontSmall.measure(message,16*s/24)*.5f,height*.28f,16*s/24,gold,message);}
     if(race.phase==DR_COUNTDOWN){snprintf(line,sizeof line,"%d",int(std::ceil(race.countdown)));hud.text(fontBig,width*.5f-fontBig.measure(line,s)*.5f,height*.34f,s,gold,line);}

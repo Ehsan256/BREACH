@@ -34,6 +34,23 @@ int runDeathRaceTests(){
     s.reset(21);s.phase=DR_RACING;s.roster(actors);s.cars[1].passed=3;s.recover(1,false);s.time=s.config.seconds-.01f;s.tick(.02f,actors,inputs);
     check("deadline awards greatest validated race progress",s.phase==DR_FINISHED&&s.winner==1);
     s.reset(22);s.phase=DR_RACING;s.roster(actors);actors[0].connected=actors[1].connected=false;advance(15.1f);check("team disconnect produces a graceful forfeit",s.phase==DR_FINISHED&&s.winner==1);
+    auto carAt=[&](float d){DeathRaceCar c;const auto road=deathRaceTrackAt(d);c.pos=road.pos;c.yaw=std::atan2(-road.tangent.x,-road.tangent.z);c.speed=15;c.vel=road.tangent*15;return c;};
+    DeathRaceConfig cfg;auto normal=carAt(300),boost=normal;DeathRaceInput pedal;pedal.throttle=1;
+    for(int i=0;i<100;++i){deathRaceDrive(normal,pedal,.02f,cfg);pedal.nitro=true;deathRaceDrive(boost,pedal,.02f,cfg);pedal.nitro=false;}
+    check("nitro gives real acceleration while spending bounded charge",boost.speed>normal.speed+4&&boost.nitro<15&&boost.nitro>=0&&boost.speed<=48);
+    pedal.nitro=true;for(int i=0;i<160;++i)deathRaceDrive(boost,pedal,.02f,cfg);
+    check("holding nitro cannot sustain an unlimited boost",!boost.boosting&&boost.nitro<15&&boost.speed<cfg.topSpeed+1);
+    auto idle=carAt(300);idle.speed=0;idle.vel={};idle.nitro=0;DeathRaceInput spin;spin.brake=true;spin.steer=1;
+    for(int i=0;i<200;++i)deathRaceDrive(idle,spin,.02f,cfg);
+    check("stationary steering and handbrake cannot farm charge",idle.nitro==0&&!idle.drifting);
+    auto drift=carAt(300);drift.speed=25;drift.vel=deathRaceTrackAt(300).tangent*25;drift.nitro=10;DeathRaceInput slide;slide.throttle=1;slide.steer=.35f;slide.brake=true;
+    for(int i=0;i<50;++i)deathRaceDrive(drift,slide,.02f,cfg);
+    check("controlled drift slides the rear and charges faster than cruising",drift.drifting&&std::fabs(drift.slip)>.08f&&drift.nitro>10+cfg.driveCharge*2);
+    s.cars[0]=drift;s.cars[0].driver=1;s.cars[0].gunner=0;s.cars[1].driver=3;s.cars[1].gunner=4;
+    check("snapshot carries nitro and effective host tuning",deathRaceDecode(deathRaceEncode(s),decoded)&&std::fabs(decoded.cars[0].nitro-drift.nitro)<.01f&&decoded.config.driftCharge==cfg.driftCharge);
+    auto sound=std::make_unique<Audio>();check("vehicle audio bank initializes without a sound device",sound->initOffline(false,false));
+    bool audible=true;for(int id=SND_RACE_ENGINE;id<=SND_RACE_TIRE;++id){audible&=sound->variationCount((SoundId)id)>0;const auto& pcm=sound->variationData((SoundId)id,0);int peak=0;for(short sample:pcm)peak=std::max(peak,std::abs(int(sample)));audible&=peak>1000&&peak<32767;}
+    check("engine nitro wind skid and tire cues contain bounded non-silent audio",audible);
     logLine("[death-race] %d passed %d failed",pass,fail);return fail;
 }
 

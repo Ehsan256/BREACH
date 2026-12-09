@@ -3340,6 +3340,7 @@ Vec3 Game::cameraPos() const {
     Vec3 p = player.pos;
     p.y += player.eye + bob - player.landDip * fx + player.camStep;
     p += right * side;
+    if(deathRaceOn()&&state==ST_PLAY)p+=raceRt.viewOffset;
     if (player.shake > 0.0f && fx > 0.0f) {
         p.x += std::sin(gameTime * 71.0f) * player.shake * 0.018f * fx;
         p.y += std::cos(gameTime * 83.0f) * player.shake * 0.014f * fx;
@@ -3380,7 +3381,7 @@ float Game::currentFov() const {
     if(evoReplayActive()&&evoReplay.ready&&evoReplay.started)return 58.f;
     if(antiAirHandsBusy()||antiAir.aimBlend>.01f)return lerpf(g_set.fov,55.f,antiAir.aimBlend);
     // world FOV: hip FOV (with the sprint kick) -> the weapon's zoom FOV, on the same eased ADS value as the gun pose
-    return lerpf(vm.fovBase, vm.zoomFov, adsCurve(adsT));
+    return lerpf(vm.fovBase+(deathRaceOn()&&!freecam?raceRt.viewFov:0), vm.zoomFov, adsCurve(adsT));
 }
 
 void Game::updatePointLights() {
