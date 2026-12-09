@@ -76,6 +76,11 @@ int runDeathRaceNetTests(Game&){
     check("rollover and damage replicate without detaching the gunner",h.race.cars[0].rollover>0&&a.race.cars[0].rollover>0&&std::fabs(b.race.cars[0].health-h.race.cars[0].health)<.1f&&length(c.player.pos-c.deathRaceBody(c.net.myId(),true))<.02f);
     h.keys[VK_BACK]=true;advance(1.1f);h.keys[VK_BACK]=false;
     check("driver recovery input rights the car on all four peers",h.race.cars[0].rollover==0&&a.race.cars[0].rollover==0&&b.race.cars[0].rollover==0&&c.race.cars[0].rollover==0);
+    for(int index=0;index<3;++index){auto& car=h.race.cars[0];car.pos=deathRacePickups()[index].pos;car.speed=0;car.vel={};car.nitro=0;car.tires[0]=0;car.health=700;car.protect=0;advance(.12f);}
+    check("host overlap collects nitro repair and shield with four-player replication",h.race.cars[0].pickupEvent>=3&&a.race.cars[0].shield>0&&b.race.pickupTimers[1]>0&&c.race.cars[0].lastPickup==DR_SHIELD&&h.race.pickupTimers[0]>0);
+    const int collections=h.race.cars[0].pickupEvent;advance(.2f);
+    check("remaining in a pickup cannot award duplicate resources",h.race.cars[0].pickupEvent==collections&&a.race.cars[0].pickupEvent==collections&&b.race.cars[0].pickupEvent==collections&&c.race.cars[0].pickupEvent==collections);
+    h.race.recover(0,false);advance(.1f);
     const auto oldWire=deathRaceEncode(h.race);const auto oldEpoch=h.pvpm.epoch;
     for(auto* g:peers)g->net.setTestImpairment(.15f,.25f,200+g->net.myId());
     b.keys['W']=true;advance(1.1f);b.keys['W']=false;advance(.5f);
@@ -85,5 +90,6 @@ int runDeathRaceNetTests(Game&){
     check("deadline produces identical winner and completion on all four peers",h.pvpm.over&&a.pvpm.over&&b.pvpm.over&&c.pvpm.over&&h.pvpm.winnerTeam==0&&a.pvpm.winnerTeam==0&&b.pvpm.winnerTeam==0&&c.pvpm.winnerTeam==0);
     check("same lobby starts a clean rematch",h.pvpStart(PVP_DEATH_RACE));drain(950);advance(.2f);h.net.sendThrowable(oldWire,true);drain(200);
     check("stale prior-round state cannot overwrite rematch",h.pvpm.epoch>oldEpoch&&a.race.epoch==h.pvpm.epoch&&a.race.cars[0].passed==0&&!a.pvpm.over&&c.race.cars[1].destructions==0);
+    check("rematch resets pickups and component damage on every peer",a.race.pickupTimers[0]==0&&b.race.cars[0].tires[0]==h.race.config.tireHealth&&c.race.cars[0].shield==0);
     cleanup();logLine("[death-race-net] %d passed %d failed (localhost UDP, not a physical LAN)",pass,fail);return fail;
 }

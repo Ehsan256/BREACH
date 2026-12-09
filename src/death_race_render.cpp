@@ -5,6 +5,15 @@
 #include <cstdio>
 
 namespace {
+Vec3 pickupColor(int kind){return kind==DR_NITRO?Vec3(.12f,.65f,1):kind==DR_REPAIR?Vec3(.18f,1,.48f):Vec3(1,.73f,.16f);}
+Mesh& pickupModel(int kind){static Mesh meshes[3];static bool ready=false;if(!ready){
+    for(int k=0;k<3;++k){MeshBuilder b;const Vec3 color=pickupColor(k);
+        // Three unmistakable silhouettes: boost bottles, repair cross, shield.
+        if(k==DR_NITRO)for(int side:{-1,1}){b.addCylinder({side*.19f,0,0},.15f,.65f,16,color);b.addRoundedBox({side*.19f,.38f,0},{.16f,.12f,.16f},.025f,{.7f,.85f,.9f});}
+        else if(k==DR_REPAIR){b.addRoundedBox({0,0,0},{.22f,.86f,.22f},.04f,color);b.addRoundedBox({0,0,0},{.78f,.24f,.22f},.04f,color);}
+        else{b.addRoundedBox({0,.12f,0},{.68f,.55f,.16f},.06f,color);for(int side:{-1,1})b.addCapsule({side*.31f,-.12f,0},{0,-.48f,0},.09f,8,color);}
+        for(int i=0;i<16;++i){const float a=i*PI/8,aa=(i+1)*PI/8;b.addCapsule({std::cos(a)*.62f,-.52f,std::sin(a)*.62f},{std::cos(aa)*.62f,-.52f,std::sin(aa)*.62f},.025f,6,color);}
+        meshes[k]=b.build();}ready=true;}return meshes[kind];}
 struct RaceModel { Mesh body,trim,rubber,lights,wheel,rim,seat,steering;bool ready=false; };
 void tube(MeshBuilder& b,Vec3 a,Vec3 end,float r,Vec3 color){b.addCapsule(a,end,r,10,color);}
 RaceModel& model(int team){
@@ -121,7 +130,10 @@ void Game::deathRaceDraw(bool shadow){
         shader.setMat4("uModel",root*Mat4::translation({0,1.85f,1.45f})*Mat4::rotationY(gunnerYaw-car.yaw));mesh.seat.draw();
         shader.setMat4("uModel",root*Mat4::translation({-.45f,1.43f,-.85f})*Mat4::rotationZ(-car.steer*.75f));mesh.steering.draw();
     }
-    if(!shadow){shader.set1f("uEmissive",0);shader.set3f("uBaseColor",1,1,1);}
+    if(!shadow){shader.set1f("uEmissive",.7f);shader.set1f("uRoughness",.35f);shader.set1f("uSpecular",.12f);
+        for(int i=0;i<DEATH_RACE_PICKUPS;++i){const auto& item=deathRacePickups()[i];if(race.pickupTimers[i]>0||length2(item.pos-sceneFrame.camPos)>150*150)continue;
+            shader.setMat4("uModel",Mat4::translation(item.pos+Vec3(0,1.15f+.12f*std::sin(gameTime*3+i),0))*Mat4::rotationY(gameTime+i));pickupModel(item.kind).draw();}
+        shader.set1f("uEmissive",0);shader.set3f("uBaseColor",1,1,1);}
 }
 void Game::deathRaceHud(){
     if(!deathRaceOn()||state==ST_PAUSE)return;const auto* p=pvpm.find(pvpLocalId());if(!p)return;const auto* car=deathRaceVehicle(p->id,true);if(!car)return;
@@ -134,6 +146,7 @@ void Game::deathRaceHud(){
         const auto& points=deathRaceTrack();
         for(size_t i=0;i+1<points.size();++i){const auto a=map(points[i].pos),b=map(points[i+1].pos);hud.line(a.x,a.y,b.x,b.y,5*s,{.28f,.35f,.40f,1});}
         for(int t=0;t<2;++t){const auto at=map(raceRt.visual[t].pos);hud.rect(at.x-3*s,at.y-3*s,6*s,6*s,pvpTeamColor(t));}
+        for(int i=0;i<DEATH_RACE_PICKUPS;++i)if(race.pickupTimers[i]<=0){const auto& item=deathRacePickups()[i];const auto at=map(item.pos);const Vec3 color=pickupColor(item.kind);hud.rect(at.x-1.5f*s,at.y-1.5f*s,3*s,3*s,{color.x,color.y,color.z,1});}
         const auto start=map(deathRaceGate(0));hud.rect(start.x-5*s,start.y-1*s,10*s,2*s,gold);
         hud.text(fontSmall,left+8*s,top+7*s,.36f*s,ink,"CHRISTMAS CIRCUIT");
         hud.text(fontSmall,left+8*s,top+mh-18*s,.34f*s,pvpTeamColor(0),"BLUE");

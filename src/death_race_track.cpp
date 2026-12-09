@@ -1,0 +1,35 @@
+#include "death_race.h"
+#include <algorithm>
+#include <cmath>
+
+// The simulation, track markings and pickup renderer all use this layout.
+const std::array<DeathRacePickup,DEATH_RACE_PICKUPS>& deathRacePickups(){
+    static const auto points=[](){std::array<DeathRacePickup,DEATH_RACE_PICKUPS> out;
+        const float fractions[]={.09f,.15f,.28f,.40f,.47f,.55f,.65f,.79f,.88f};
+        for(int i=0;i<DEATH_RACE_PICKUPS;++i){const auto road=deathRaceTrackAt(deathRaceTrackLength()*fractions[i]);
+            out[i].pos=road.pos+Vec3(-road.tangent.z,0,road.tangent.x)*(i%2?2.7f:-2.7f);out[i].kind=i%3;}
+        return out;
+    }();return points;
+}
+int deathRaceSurface(const Vec3& pos){
+    float side;const auto road=deathRaceProject(pos,&side);const float u=road.distance/deathRaceTrackLength();
+    if((u>.245f&&u<.27f)||(u>.61f&&u<.635f))return 1;
+    if(((u>.36f&&u<.38f)||(u>.83f&&u<.85f))&&std::fabs(side)>3.8f)return 2;
+    return 0;
+}
+bool DeathRaceState::collect(int team,int index){
+    if(phase!=DR_RACING||team<0||team>1||index<0||index>=DEATH_RACE_PICKUPS||pickupTimers[index]>0)return false;
+    auto& c=cars[team];const auto& item=deathRacePickups()[index];
+    if(!c.driverAlive||c.health<=0||c.respawn>0||c.rollover>0||std::fabs(c.pos.y-item.pos.y)>1.8f)return false;
+    const Vec3 offset=c.pos-item.pos;if(offset.x*offset.x+offset.z*offset.z>2.4f*2.4f)return false;
+    // Do not consume an item that cannot help this crew. A competing vehicle
+    // can still collect it; a repair is never an instant full-hull refill.
+    if(item.kind==DR_NITRO){if(c.nitro>=config.nitroCapacity)return false;c.nitro=std::min(config.nitroCapacity,c.nitro+config.pickupNitro);}
+    else if(item.kind==DR_REPAIR){
+        const auto worst=std::min_element(c.tires.begin(),c.tires.end());const auto zone=std::min_element(c.zones.begin(),c.zones.end());
+        if(c.health>=config.health&&*worst>=config.tireHealth&&*zone>=config.zoneHealth)return false;
+        c.health=std::min(config.health,c.health+config.repairHealth);*worst=config.tireHealth;
+        for(auto& health:c.zones)health=std::min(config.zoneHealth,health+config.repairHealth*.35f);
+    }else{if(c.shield>0)return false;c.shield=config.shieldSeconds;}
+    pickupTimers[index]=config.pickupSeconds;c.lastPickup=item.kind;++c.pickupEvent;++event;return true;
+}

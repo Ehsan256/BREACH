@@ -162,8 +162,8 @@ int Game::deathRaceRayCar(const Vec3& ro,const Vec3& rd,float maximum,float& hit
         const AABB parts[]={{{-1.05f,.35f,-2.5f},{1.05f,.92f,2.45f}},{{-.96f,.9f,-2.35f},{.96f,t==0?1.42f:1.23f,-1.02f}},{{-1.07f,.9f,-.9f},{-.90f,1.31f,.8f}},{{.90f,.9f,-.9f},{1.07f,1.31f,.8f}},{{-1.03f,2.22f,-.98f},{1.03f,2.35f,.7f}}};
         for(const auto& box:parts){float a,b;if(rayAABB(origin,dir,box,a,b)&&a>.001f&&a<best){best=a;result=t;if(part){const Vec3 at=origin+dir*a;*part=at.z< -1?DR_FRONT:at.z>1?DR_REAR:at.x<0?DR_LEFT:DR_RIGHT;}}}
         for(int wheel=0;wheel<4;++wheel){const bool flat=c.tires[wheel]<=0;Vec3 center=deathRaceWheel(wheel);center.y-=flat?.18f:0;
-            const Vec3 p=origin-center;const float height=flat?.46f:.64f;
-            const Vec3 q(p.x/.29f,p.y/height,p.z/.64f),v(dir.x/.29f,dir.y/height,dir.z/.64f);
+            const Mat4 wheelRotation=Mat4::rotationY(wheel<2?c.steer*.40f:0);const Vec3 p=wheelRotation.transformDir(origin-center),direction=wheelRotation.transformDir(dir);const float height=flat?.46f:.64f;
+            const Vec3 q(p.x/.29f,p.y/height,p.z/height),v(direction.x/.29f,direction.y/height,direction.z/height);
             const float aa=dot(v,v),bb=dot(q,v),cc=dot(q,q)-1,disc=bb*bb-aa*cc;
             if(disc>=0&&aa>.0001f){const float at=(-bb-std::sqrt(disc))/aa;if(at>.001f&&at<best){best=at;result=t;if(part)*part=DR_TIRE_FL+wheel;}}
         }

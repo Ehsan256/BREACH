@@ -67,6 +67,27 @@ int runDeathRaceTests(){
     check("parking-speed obstacle contact is not a damaging crash",s.cars[0].health==cfg.health&&s.cars[0].rollover==0);
     s.cars[0].tires.fill(0);s.cars[0].zones.fill(0);s.recover(0,true);
     check("wreck recovery repairs all tires and armor zones",s.cars[0].tires[3]==cfg.tireHealth&&s.cars[0].zones[0]==cfg.zoneHealth);
+    s.reset(31);s.phase=DR_RACING;s.roster(actors);const auto& loot=deathRacePickups();
+    s.cars[0].pos=s.cars[1].pos=loot[0].pos;s.cars[0].nitro=s.cars[1].nitro=0;
+    check("one shared pickup awards nitro once across competing teams",s.collect(0,0)&&!s.collect(1,0)&&s.cars[0].nitro==cfg.pickupNitro&&s.cars[1].nitro==0&&s.pickupTimers[0]==cfg.pickupSeconds);
+    s.cars[0].pos=loot[1].pos;s.cars[0].health=600;s.cars[0].tires[2]=0;s.cars[0].zones[0]=100;
+    check("repair pickup restores bounded hull health and the worst tire",s.collect(0,1)&&s.cars[0].health==600+cfg.repairHealth&&s.cars[0].tires[2]==cfg.tireHealth&&s.cars[0].zones[0]>100);
+    s.cars[0].pos=loot[2].pos;const bool shield=s.collect(0,2);const float hp=s.cars[0].health;s.damage(0,100,3);
+    check("temporary shield reduces incoming vehicle damage without invulnerability",shield&&std::fabs(hp-s.cars[0].health-100*(1-cfg.shieldReduction))<.01f&&s.cars[0].shield==cfg.shieldSeconds);
+    s.cars[0].pos=deathRaceTrackAt(300).pos;s.cars[1].pos=deathRaceTrackAt(200).pos;inputs={};advance(cfg.shieldSeconds+.1f);const float unshielded=s.cars[0].health;s.damage(0,100,3);
+    check("shield expires and normal damage resumes",s.cars[0].shield==0&&s.cars[0].health==unshielded-100);
+    advance(cfg.pickupSeconds);s.cars[0].pos=loot[0].pos;s.cars[0].nitro=0;
+    check("shared pickup reappears after its configured cooldown",s.pickupTimers[0]==0&&s.collect(0,0));
+    check("pickup visibility and collection events survive snapshot roundtrip",deathRaceDecode(deathRaceEncode(s),decoded)&&decoded.pickupTimers[0]>0&&decoded.cars[0].pickupEvent==s.cars[0].pickupEvent&&decoded.cars[0].lastPickup==DR_NITRO);
+    auto ice=deathRaceTrackAt(deathRaceTrackLength()*.25f),snow=deathRaceTrackAt(deathRaceTrackLength()*.37f);
+    check("ice and snow hazards match their authored track positions",deathRaceSurface(ice.pos)==1&&deathRaceSurface(snow.pos+Vec3(-snow.tangent.z,0,snow.tangent.x)*4.6f)==2&&deathRaceSurface(snow.pos)==0);
+    auto falling=carAt(300);falling.pos.y+=5;falling.vel.y=-7;falling.grounded=false;falling.nitro=0;DeathRaceConfig jumpConfig=cfg;jumpConfig.driveCharge=0;
+    for(int i=0;i<45;++i)deathRaceDrive(falling,pedal,.02f,jumpConfig);
+    const float jumpCharge=falling.nitro;const int landings=falling.landingEvent;
+    check("traveling jump lands with a bounded nitro reward",falling.grounded&&landings==1&&jumpCharge>0&&jumpCharge<=cfg.jumpReward*1.5f);
+    falling.pos.y+=5;falling.vel.y=-7;falling.grounded=false;for(int i=0;i<45;++i)deathRaceDrive(falling,pedal,.02f,jumpConfig);
+    check("repeating a jump at the same checkpoint cannot farm nitro",falling.landingEvent==landings+1&&falling.nitro==jumpCharge);
+    s.reset(32);check("new round clears shared pickup cooldowns",s.pickupTimers[0]==0&&s.pickupTimers[1]==0&&s.cars[0].pickupEvent==0);
     auto sound=std::make_unique<Audio>();check("vehicle audio bank initializes without a sound device",sound->initOffline(false,false));
     bool audible=true;for(int id=SND_RACE_ENGINE;id<=SND_RACE_TIRE;++id){audible&=sound->variationCount((SoundId)id)>0;const auto& pcm=sound->variationData((SoundId)id,0);int peak=0;for(short sample:pcm)peak=std::max(peak,std::abs(int(sample)));audible&=peak>1000&&peak<32767;}
     check("engine nitro wind skid and tire cues contain bounded non-silent audio",audible);
@@ -105,6 +126,7 @@ int runDeathRaceGameTests(Game&){
     logLine("[death-race-driving] gates=%d time=%.2f position=%.2f %.2f %.2f airFrames=%d maximumStep=%.3f",driving.cars[0].passed,driving.time,driving.cars[0].pos.x,driving.cars[0].pos.y,driving.cars[0].pos.z,airFrames,maximumStep);
     check("continuous driving completes all gates against actual map collision",driving.phase==DR_FINISHED&&driving.winner==0&&driving.cars[0].passed==20);
     check("ramps launch and land without position discontinuities",airFrames>0&&driving.cars[0].grounded&&maximumStep<1.5f);
+    check("both circuit ramps trigger landing feedback and valid jump progress",driving.cars[0].landingEvent>=2&&driving.cars[0].jumpRewardGate>=0);
     check("all existing weapons remain selectable and utility gadgets stay disabled",g.weaponRows()==WEAPON_COUNT&&g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpEvolutionAllowedWeapon(W_SPECTRE)&&g.grenadeCount(GT_FRAG)==0&&g.gadgetSlots()==0);
     auto& car=g.race.cars[1];g.raceRt.visual=g.race.cars;g.raceRt.ready=true;g.deathRaceAnchor();
     const Vec3 body=g.deathRaceBody(21);float hit;bool head;
