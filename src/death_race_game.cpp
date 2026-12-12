@@ -19,8 +19,7 @@ Vec3 Game::deathRaceBody(int id,bool visual)const{
     const auto* car=deathRaceVehicle(id,visual);if(!car)return {};
     const int role=race.roleOf(id);Vec3 seat=deathRaceSeat(*car,role);
     if(car->swap>0)seat=lerp(deathRaceSeat(*car,1-role),seat,smoothstepf(0,1,1-car->swap/race.config.swapSeconds));
-    float yaw=car->yaw;if(id==pvpLocalId())yaw=player.yaw;else if(const auto* peer=net.findById(id))yaw=visual?peer->rYaw:peer->yaw;
-    return seat-(Mat4::rotationY(yaw)*Mat4::rotationX(car->pitch)*Mat4::rotationZ(car->roll)).transformDir({0,.55f,0});
+    return seat-deathRaceTransform(*car).transformDir({0,.55f,0});
 }
 bool Game::deathRaceCanFire(int id)const{
     if(!deathRaceOn())return true;if(id<0)id=pvpLocalId();const auto* p=pvpm.find(id);const auto* c=deathRaceVehicle(id);
@@ -33,7 +32,7 @@ void Game::deathRaceAnchor(){
         if(auto* peer=net.findById(p.id)){peer->x=p.pos.x;peer->y=p.pos.y;peer->z=p.pos.z;peer->rx=p.pos.x;peer->ry=p.pos.y;peer->rz=p.pos.z;peer->motion.maximumSpeed=50;}
     }
     if(state!=ST_DEAD&&deathRaceVehicle(pvpLocalId())){
-        player.pos=deathRaceBody(pvpLocalId(),true);player.vel={};player.onGround=true;player.eye=1.45f;player.camBob=player.camStep=player.landDip=0;
+        player.pos=deathRaceBody(pvpLocalId(),true);player.vel={};player.launch={};player.onGround=true;player.eye=1.45f;player.camRoll=player.camBob=player.camStep=player.landDip=0;
         player.sprinting=player.walking=player.crouched=false;player.eyeTarget=1.45f;player.eyeV=0;
     }
 }
@@ -61,9 +60,10 @@ void Game::deathRaceUpdate(float dt){
     DeathRaceInput input;
     if(controls&&race.roleOf(me)==DR_DRIVER){input.throttle=float(actDown(ACT_FORWARD))-float(actDown(ACT_BACK));input.steer=float(actDown(ACT_RIGHT))-float(actDown(ACT_LEFT));input.brake=actDown(ACT_JUMP);input.recover=keys[VK_BACK];input.nitro=actDown(ACT_SPRINT);}
     raceRt.input=input;
-    if(controls&&pressed['F']){
-        if(authority)race.swap(me);
-        else {std::ostringstream o;o<<"DRA "<<race.epoch<<' '<<++raceRt.action<<' '<<playerState->life<<' '<<vehicle->revision;net.sendThrowable(o.str(),true);}
+    const int action=pressed['F']?DR_EXCHANGE:actPressed(ACT_GRENADE)?DR_PULSE:actPressed(ACT_GRENADE_TYPE)?DR_GUARD:-1;
+    if(controls&&action>=0){
+        if(authority){if(race.use(me,action))raceRt.sync=0;}
+        else {std::ostringstream o;o<<"DRA "<<race.epoch<<' '<<++raceRt.action<<' '<<playerState->life<<' '<<vehicle->revision<<' '<<action;net.sendThrowable(o.str(),true);}
     }
     raceRt.age+=dt;raceRt.send-=dt;
     if(!authority&&raceRt.send<=0&&playerState&&vehicle){raceRt.send=1.f/30;
@@ -132,8 +132,11 @@ bool Game::deathRaceRead(int sender,const std::string& line){
         input.brake=brake;input.recover=recover;input.nitro=nitro;input.sequence=request;lease.input=input;lease.life=life;lease.revision=revision;lease.until=raceRt.age+race.config.inputLease;return true;
     }
     if(tag=="DRA"){
-        int revision;if(!(in>>revision)||in>>extra||revision!=c->revision||request<=lease.action)return false;
-        lease.action=request;bool swapped=race.swap(sender);if(swapped){raceRt.sync=0;++race.sequence;net.sendThrowable(deathRaceEncode(race),true);}return swapped;
+        int revision,action;
+        if(!(in>>revision>>action)||in>>extra||revision!=c->revision||request<=lease.action||action<DR_EXCHANGE||action>DR_GUARD)return false;
+        lease.action=request;
+        if(!race.use(sender,action))return false;
+        raceRt.sync=0;++race.sequence;net.sendThrowable(deathRaceEncode(race),true);return true;
     }
     if(tag=="DRH"){
         int weapon,pellet;Vec3 origin,dir;if(!(in>>weapon>>pellet>>origin.x>>origin.y>>origin.z>>dir.x>>dir.y>>dir.z)||in>>extra)return false;
@@ -146,7 +149,7 @@ bool Game::deathRaceRayPlayer(int id,const Vec3& ro,const Vec3& rd,float maximum
     const auto* c=deathRaceVehicle(id,true);const auto* p=pvpm.find(id);if(!c||!p||!p->alive||c->respawn>0)return false;
     const Vec3 root=deathRaceBody(id,true);float best=maximum,a,b;bool found=false;
     float yaw=c->yaw;if(id==pvpLocalId())yaw=player.yaw;else if(const auto* peer=net.findById(id))yaw=peer->rYaw;
-    const Mat4 inverse=Mat4::rotationZ(-c->roll)*Mat4::rotationX(-c->pitch)*Mat4::rotationY(-yaw);
+    const Mat4 inverse=Mat4::rotationY(c->yaw-yaw)*Mat4::rotationZ(-c->roll)*Mat4::rotationX(-c->pitch)*Mat4::rotationY(-c->yaw);
     const Vec3 origin=inverse.transformDir(ro-root),direction=inverse.transformDir(rd);
     // The seated pelvis is .55 above the model root; the head remains directly
     // above that seat. No invisible standing shins or stale world-space body.

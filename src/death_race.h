@@ -16,6 +16,7 @@ struct DeathRaceConfig {
     float driftGrip=2.8f,driftMinimumSpeed=12,jumpReward=6,nearMissReward=3,ramReward=8,tireReward=6,wreckReward=22;
     float tireHealth=120,tireDamageMultiplier=.75f,zoneHealth=380,collisionDamage=1.2f,collisionThreshold=8,rollThreshold=24,rollRecovery=2.5f;
     float pickupSeconds=22,pickupNitro=45,repairHealth=280,shieldSeconds=5,shieldReduction=.65f,airControl=.5f,landingDamage=2;
+    float pursuitSpeed=.22f,pursuitCharge=5,draftSeconds=.9f;
 };
 struct DeathRaceTuning { const char* name;float DeathRaceConfig::* value;float minimum,maximum; };
 const std::vector<DeathRaceTuning>& deathRaceTuning();
@@ -36,6 +37,21 @@ int deathRaceMapId();
 
 struct DeathRaceInput { float throttle=0,steer=0;bool brake=false,recover=false,nitro=false;int sequence=0; };
 struct DeathRaceActor { int id=0,team=-1,life=0;bool alive=false,connected=false; };
+constexpr int DEATH_RACE_PICKUPS=9;
+enum DeathRaceAction { DR_EXCHANGE,DR_PULSE,DR_GUARD };
+enum DeathRaceEvent { DR_NORMAL,DR_FRENZY,DR_MAGNET,DR_MOON };
+enum DeathRaceCue { DR_QUIET,DR_LAUNCH,DR_SLINGSHOT,DR_DRIFT_EXIT,DR_FAST_LANE,DR_SERVICE,DR_RING,DR_COUNTER,DR_ESCAPED,DR_JAMMED,DR_PULSE_SENT,DR_GUARDED };
+struct DeathRaceArcade {
+    float pursuit=0,draft=0,draftLock=0,burst=0;
+    float pulseCooldown=0,guardCooldown=0,warning=0,jam=0;
+    int cue=DR_QUIET,serial=0,ringMask=0,trackEvent=DR_NORMAL;
+    bool launchArmed=false,throttleHeld=false;
+};
+struct DeathRaceWindow { int active=DR_NORMAL,next=DR_NORMAL;float seconds=0; };
+DeathRaceWindow deathRaceWindow(int epoch,float time);
+bool deathRaceFork(int gate);
+DeathRaceTrackPoint deathRaceHoop(int ramp);
+Mat4 deathRaceSeatRotation(float carYaw,float pitch,float roll,float aimYaw);
 struct DeathRaceCar {
     Vec3 pos,vel;
     float yaw=0,pitch=0,roll=0,speed=0,steer=0,wheels=0,health=1400;
@@ -49,10 +65,11 @@ struct DeathRaceCar {
     float shield=0,collisionCooldown=0,impact=0,rollover=0,rollDirection=1,airTime=0,airDistance=0,landing=0;
     int hitEvent=0,lastHitPart=-1,impactEvent=0,pickupEvent=0,lastPickup=-1,landingEvent=0;
     float pendingImpact=0;int pendingPart=0,jumpRewardGate=-1,surface=0;
+    std::array<float,DEATH_RACE_PICKUPS> pickupTimers={};
+    DeathRaceArcade arcade;
 };
 enum DeathRacePart { DR_FRONT,DR_REAR,DR_LEFT,DR_RIGHT,DR_TIRE_FL,DR_TIRE_FR,DR_TIRE_RL,DR_TIRE_RR,DR_BODY };
 enum DeathRacePickupKind { DR_NITRO,DR_REPAIR,DR_SHIELD };
-constexpr int DEATH_RACE_PICKUPS=9;
 struct DeathRacePickup { Vec3 pos;int kind=0; };
 const std::array<DeathRacePickup,DEATH_RACE_PICKUPS>& deathRacePickups();
 Vec3 deathRaceWheel(int index);
@@ -67,13 +84,15 @@ struct DeathRaceState {
     float time=0,left=480,countdown=5,missing[2]={0,0};
     DeathRaceConfig config;
     std::array<DeathRaceCar,2> cars;
-    std::array<float,DEATH_RACE_PICKUPS> pickupTimers={};
     void reset(int epoch,const DeathRaceConfig& config=DeathRaceConfig());
     void roster(const std::vector<DeathRaceActor>&);
     int teamOf(int id)const;
     int roleOf(int id)const;
     bool solo(int team)const;
     bool swap(int actor);
+    bool use(int actor,int action);
+    void arcadeTick(float dt,const std::array<DeathRaceInput,2>&);
+    void arcadeCross(int team,Vec3 old,int gate);
     bool damage(int team,float amount,int attacker,int part=DR_BODY);
     bool collect(int team,int pickup);
     void recover(int team,bool wreck);

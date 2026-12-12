@@ -1,6 +1,7 @@
 #include "game.h"
 #include "hud_layout.h"
 #include "death_race_cockpit.h"
+#include "death_race_arcade.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -17,6 +18,60 @@ Mesh& pickupModel(int kind){static Mesh meshes[3];static bool ready=false;if(!re
         meshes[k]=b.build();}ready=true;}return meshes[kind];}
 struct RaceModel { Mesh body,trim,rubber,lights,tail,wheel,rim,seat,panels[4],scars[4];bool ready=false; };
 void tube(MeshBuilder& b,Vec3 a,Vec3 end,float r,Vec3 color){b.addCapsule(a,end,r,10,color);}
+// These are unlit course markings. Their transforms use the very same
+// checkpoint and ring planes as the server's swept crossing tests.
+Mesh& forkSigns(){
+    static Mesh signs=[](){
+        MeshBuilder b;
+        const Vec3 cyan(.04f,.65f,1),mint(.12f,.95f,.45f),ink(.018f,.045f,.08f);
+        for(int side:{-1,1}){
+            const float x=side*3.15f;
+            const Vec3 color=side<0?cyan:mint;
+            b.addRoundedBox({x,4.55f,0},{4.25f,1.32f,.22f},.10f,ink);
+            b.addBox({x,3.94f,.12f},{4.05f,.08f,.05f},color);
+            b.addBox({x,.11f,0},{5.8f,.02f,.34f},color);
+            for(int i=-1;i<=1;++i){
+                if(side<0){
+                    for(int d:{-1,1}){
+                        tube(b,{x+i*.96f+d*.36f,4.33f,.15f},{x+i*.96f,4.95f,.15f},.09f,color);
+                        tube(b,{x+d*1.31f,.13f,5.2f+i*2},{x,.13f,4.f+i*2},.08f,color);
+                    }
+                }else{
+                    b.addBox({x+i*.96f,4.59f,.15f},{.22f,.77f,.06f},color);
+                    b.addBox({x+i*.96f,4.59f,.15f},{.77f,.22f,.06f},color);
+                }
+            }
+            if(side>0){
+                b.addBox({x,.13f,5},{1.05f,.03f,5.4f},color);
+                b.addBox({x,.13f,5},{3.45f,.03f,1.6f},color);
+            }
+        }
+        return b.build();
+    }();
+    return signs;
+}
+Mesh& trackRing(){
+    static Mesh ring=[](){
+        MeshBuilder b;
+        for(int i=0;i<48;++i){
+            const Mat4 turn=Mat4::rotationZ(i*PI/24);
+            b.addBoxMat(turn*Mat4::translation({2.68f,0,0}),{.13f,.36f,.16f},{1,.51f,.065f});
+            if(i%6<4)b.addBoxMat(turn*Mat4::translation({2.9f,0,0}),{.09f,.39f,.08f},{1,.86f,.37f});
+            if(i%6==0)b.addBoxMat(turn*Mat4::translation({2.50f,0,0}),{.24f,.065f,.065f},{1,.94f,.66f});
+        }
+        return b.build();
+    }();
+    return ring;
+}
+Mesh& pulseRing(){
+    static Mesh ring=[](){
+        MeshBuilder b;
+        for(int i=0;i<36;++i)if(i%6!=5)
+            b.addBoxMat(Mat4::rotationY(i*PI/18)*Mat4::translation({1,0,0}),{.025f,.07f,.178f},{1,.14f,.025f});
+        return b.build();
+    }();
+    return ring;
+}
 RaceModel& model(int team){
     static RaceModel models[2];auto& m=models[team];if(m.ready)return m;
     MeshBuilder paint,steel,dark,light,tail,wheel,rim,seat,panels[4],scars[4];
@@ -144,13 +199,42 @@ void Game::deathRaceDraw(bool shadow){
         drawDeathRaceCockpit(shader,car,race.config,shadow,sceneFrame.camPos);
     }
     if(!shadow){shader.set1f("uEmissive",.7f);shader.set1f("uRoughness",.35f);shader.set1f("uSpecular",.12f);
-        for(int i=0;i<DEATH_RACE_PICKUPS;++i){const auto& item=deathRacePickups()[i];if(race.pickupTimers[i]>0||length2(item.pos-sceneFrame.camPos)>150*150)continue;
+        const int crew=race.teamOf(pvpLocalId());
+        for(int i=0;i<DEATH_RACE_PICKUPS;++i){const auto& item=deathRacePickups()[i];if((crew>=0&&race.cars[crew].pickupTimers[i]>0)||length2(item.pos-sceneFrame.camPos)>150*150)continue;
             shader.setMat4("uModel",Mat4::translation(item.pos+Vec3(0,1.15f+.12f*std::sin(gameTime*3+i),0))*Mat4::rotationY(gameTime+i));pickupModel(item.kind).draw();}
+        auto frame=[](const DeathRaceTrackPoint& road){
+            return Mat4::translation(road.pos)*Mat4::rotationY(std::atan2(-road.tangent.x,-road.tangent.z));
+        };
+        shader.set1f("uEmissive",.55f);
+        for(int gate=0;gate<DEATH_RACE_GATES;++gate)if(deathRaceFork(gate)){
+            const auto road=deathRaceTrackAt(gate*deathRaceTrackLength()/DEATH_RACE_GATES);
+            if(length2(road.pos-sceneFrame.camPos)>155*155)continue;
+            shader.setMat4("uModel",frame(road));
+            forkSigns().draw();
+        }
+        shader.set1f("uEmissive",1.1f);
+        for(int ramp=0;ramp<2;++ramp){
+            const auto ring=deathRaceHoop(ramp);
+            if(length2(ring.pos-sceneFrame.camPos)>155*155)continue;
+            shader.setMat4("uModel",frame(ring)*Mat4::rotationZ(race.time*.85f));
+            trackRing().draw();
+        }
+        for(const auto& car:raceRt.visual)if(car.arcade.warning>0&&length2(car.pos-sceneFrame.camPos)<95*95){
+            const float remaining=car.arcade.warning/raceArcade::warningTime;
+            const float r=2.6f+remaining*5;
+            shader.setMat4("uModel",Mat4::translation(car.pos+Vec3(0,.32f,0))*Mat4::rotationY(race.time*3)*Mat4::scaling({r,1,r}));
+            pulseRing().draw();
+        }
         shader.set1f("uEmissive",0);shader.set3f("uBaseColor",1,1,1);deathRaceGlass();}
 }
 void Game::deathRaceHud(){
     if(!deathRaceOn()||state==ST_PAUSE)return;const auto* p=pvpm.find(pvpLocalId());if(!p)return;const auto* car=deathRaceVehicle(p->id,true);if(!car)return;
+    const int own=race.teamOf(p->id);
+    if(own<0)return;
     const bool driver=race.roleOf(p->id)==DR_DRIVER;
+    const auto& crew=race.cars[own];
+    const auto& rival=race.cars[1-own];
+    const auto& a=crew.arcade;
     const float s=std::min(width/1280.f,height/720.f),w=360*s;
     // The driver's physical instruments occupy the lower center of the view.
     const float x=driver?width-w-24*s:width*.5f-w*.5f,y=driver?245*s:height-154*s;
@@ -162,7 +246,7 @@ void Game::deathRaceHud(){
         const auto& points=deathRaceTrack();
         for(size_t i=0;i+1<points.size();++i){const auto a=map(points[i].pos),b=map(points[i+1].pos);hud.line(a.x,a.y,b.x,b.y,5*s,{.28f,.35f,.40f,1});}
         for(int t=0;t<2;++t){const auto at=map(raceRt.visual[t].pos);hud.rect(at.x-3*s,at.y-3*s,6*s,6*s,pvpTeamColor(t));}
-        for(int i=0;i<DEATH_RACE_PICKUPS;++i)if(race.pickupTimers[i]<=0){const auto& item=deathRacePickups()[i];const auto at=map(item.pos);const Vec3 color=pickupColor(item.kind);hud.rect(at.x-1.5f*s,at.y-1.5f*s,3*s,3*s,{color.x,color.y,color.z,1});}
+        for(int i=0;i<DEATH_RACE_PICKUPS;++i)if(crew.pickupTimers[i]<=0){const auto& item=deathRacePickups()[i];const auto at=map(item.pos);const Vec3 color=pickupColor(item.kind);hud.rect(at.x-1.5f*s,at.y-1.5f*s,3*s,3*s,{color.x,color.y,color.z,1});}
         const auto start=map(deathRaceGate(0));hud.rect(start.x-5*s,start.y-1*s,10*s,2*s,gold);
         hud.text(fontSmall,left+8*s,top+7*s,.36f*s,ink,"CHRISTMAS CIRCUIT");
         hud.text(fontSmall,left+8*s,top+mh-18*s,.34f*s,pvpTeamColor(0),"BLUE");
@@ -175,8 +259,17 @@ void Game::deathRaceHud(){
     hud.rect(x,y-27*s,w,6*s,{.10f,.15f,.2f,1});hud.rect(x,y-27*s,w*charge,6*s,nitro);
     if(charge>.99f||car->boosting){const float pulse=.15f+.18f*(.5f+.5f*std::sin(gameTime*(car->boosting?12:4)));hud.rect(x,y-30*s,w*charge,12*s,{nitro.x,nitro.y,nitro.z,pulse});}
     else if(car->speed>4&&charge>.02f){const float streak=std::fmod(gameTime*.35f,charge);hud.rect(x+w*streak,y-27*s,std::min(14*s,w*(charge-streak)),6*s,{.7f,.92f,1,.7f});}
-    text(0,-45,std::string(car->boosting?"NITRO ACTIVE":car->drifting?"DRIFT / CHARGING":charge>.99f?"NITRO FULL":"NITRO")+"  "+std::to_string(int(charge*100))+"%  / SHIFT",11,nitro);
-    if(raceRt.noticeTime>0)hud.centered(fontSmall,width*.5f,height*.34f,.55f*s,nitro,raceRt.notice);
+    const Vec4 cyan(.23f,.86f,1,1),mint(.32f,1,.63f,1),orange(1,.44f,.18f,1),panel(.021f,.042f,.063f,.91f);
+    const std::string sprint=keyName(g_set.key[ACT_SPRINT]);
+    const std::string guard=keyName(g_set.key[ACT_GRENADE_TYPE]);
+    if(a.jam>0)text(0,-45,"NITRO JAMMED  /  "+std::to_string(int(std::ceil(a.jam)))+" S",11,orange);
+    else if(a.trackEvent==DR_FRENZY)text(0,-45,"FREE NITRO  /  HOLD "+sprint,11,gold);
+    else if(a.burst>0)text(0,-45,"BURST  /  "+std::to_string(int(charge*100))+"% NITRO IN RESERVE",11,mint);
+    else text(0,-45,std::string(car->boosting?"NITRO ACTIVE":car->drifting?"DRIFT / CHARGING":charge>.99f?"NITRO FULL":"NITRO")+"  "+std::to_string(int(charge*100))+"%  / "+sprint,11,nitro);
+    const float mid=width*.5f;
+    const float noticeScale=std::min(.50f*s,258*s/std::max(1.f,fontSmall.measure(raceRt.notice,1)));
+    if(raceRt.noticeTime>0&&race.phase==DR_RACING&&!wpnMenuOpen&&a.warning<=0)
+        hud.centered(fontSmall,mid,245*s,noticeScale,ink,raceRt.notice);
     hud.rect(x-12*s,y-10*s,w+24*s,124*s,{.025f,.045f,.06f,.90f});hud.rect(x-12*s,y-10*s,4*s,124*s,team);
     char line[180];const char* role=race.solo(p->team)?"SOLO / DRIVER + GUNNER":race.roleOf(p->id)==DR_DRIVER?"DRIVER":"REAR GUNNER";
     snprintf(line,sizeof line,"%s  /  %s",p->team==0?"WARDEN":"RAVAGER",role);text(0,0,line,12,team);
@@ -185,7 +278,7 @@ void Game::deathRaceHud(){
     snprintf(line,sizeof line,"ARMOR %04.0f / %.0f",car->health,race.config.health);text(0,54,line,11,ink);
     auto name=[&](int id){const auto* q=pvpm.find(id);return q?q->name:std::string("SOLO");};
     text(0,73,"DRIVE: "+name(car->driver)+"   GUN: "+name(car->gunner),10,dim);
-    text(0,94,"SHIFT NITRO  SPACE DRIFT / BRAKE  F SWAP  BACKSPACE RECOVER",9,dim);
+    text(0,94,sprint+" NITRO   "+keyName(g_set.key[ACT_JUMP])+" DRIFT   F SWAP   BACKSPACE RECOVER",9,dim);
     if(!wpnMenuOpen){const float dx=x-100*s,dy=y+10*s;hud.rect(dx-13*s,dy-20*s,84*s,120*s,{.025f,.045f,.06f,.9f});
         auto condition=[](float hp,float maximum){const float u=clampf(hp/maximum,0,1);return u>.65f?Vec4(.3f,.85f,.66f,1):u>.2f?Vec4(1,.7f,.25f,1):Vec4(1,.23f,.16f,1);};
         hud.text(fontSmall,dx-5*s,dy-14*s,.32f*s,ink,"CONDITION");hud.rect(dx+8*s,dy+8*s,28*s,57*s,{.15f,.22f,.26f,1});
@@ -195,13 +288,79 @@ void Game::deathRaceHud(){
         const std::string label=car->shield>0?"SHIELD "+std::to_string(int(std::ceil(car->shield)))+"s":car->health<race.config.health*.3f?"CRITICAL":"TIRES / HULL";
         hud.text(fontSmall,dx-7*s,dy+78*s,.30f*s,car->shield>0?nitro:ink,label);
     }
-    const char* status=race.phase==DR_WAITING?"WAITING FOR BOTH TEAMS":car->respawn>0?"VEHICLE DESTROYED / RECOVERING":car->rollover>0?"ROLLOVER / RECOVERING":!car->driverAlive?"DRIVER DOWN / VEHICLE DISABLED":car->swap>0?"SWAPPING SEATS":car->recover>0?"RECOVERING TO CHECKPOINT":race.phase==DR_COUNTDOWN?"START YOUR ENGINES":"";
+    const char* status=race.phase==DR_WAITING?"WAITING FOR BOTH TEAMS":car->respawn>0?"VEHICLE DESTROYED / RECOVERING":car->rollover>0?"CRASH / RECOVERING":!car->driverAlive?"DRIVER DOWN / VEHICLE DISABLED":car->swap>0?"SWAPPING SEATS":car->recover>0?"RECOVERING TO CHECKPOINT":race.phase==DR_COUNTDOWN?"START YOUR ENGINES":"";
     if(*status){snprintf(line,sizeof line,"%s%s",status,car->protect>0?" / SHIELDED":"");std::string message=line;if(car->respawn>0)message+=" / "+std::to_string(int(std::ceil(car->respawn)))+" S";hud.text(fontSmall,width*.5f-fontSmall.measure(message,16*s/24)*.5f,height*.28f,16*s/24,gold,message);}
-    if(race.phase==DR_COUNTDOWN){snprintf(line,sizeof line,"%d",int(std::ceil(race.countdown)));hud.text(fontBig,width*.5f-fontBig.measure(line,s)*.5f,height*.34f,s,gold,line);}
+    if(race.phase==DR_COUNTDOWN){
+        const bool now=race.countdown<=raceArcade::launchWindow;
+        const Vec4 light=now?mint:gold;
+        hud.rect(width*.5f-138*s,height*.32f,276*s,98*s,panel);
+        snprintf(line,sizeof line,"%d",int(std::ceil(race.countdown)));
+        hud.centered(fontBig,width*.5f,height*.325f,.69f*s,light,line);
+        for(int i=0;i<3;++i)hud.rect(width*.5f+(-83+58*i)*s,height*.32f+59*s,50*s,5*s,
+            race.countdown<=3-i?light:Vec4(.22f,.26f,.31f,1));
+        const auto gas=keyName(g_set.key[ACT_FORWARD]);
+        const bool early=driver&&actDown(ACT_FORWARD)&&!a.launchArmed&&!now;
+        hud.centered(fontSmall,width*.5f,height*.32f+74*s,.50f*s,light,
+            a.launchArmed?"LAUNCH ARMED":!driver?"DRIVER LAUNCH":early?"RELEASE "+gas+" UNTIL GREEN":now?"PRESS "+gas+" NOW":"PRESS "+gas+" ON GREEN");
+    }
     // Full-course strip: progress comes from validated checkpoints, never just
     // the nearest road segment. Two independent rows remain readable on ties.
     for(int t=0;t<2;t++){const float yy=125*s+t*22*s,bar=280*s,xx=width*.5f-bar*.5f;hud.rect(xx,yy,bar,7*s,{.08f,.12f,.16f,.9f});float u=clampf(deathRaceProgress(race.cars[t])/(deathRaceTrackLength()*race.config.laps),0,1);hud.rect(xx,yy,std::max(4*s,bar*u),7*s,pvpTeamColor(t));
         snprintf(line,sizeof line,"%s  %02d/%02d",t?"RED":"BLUE",race.cars[t].passed,race.config.laps*DEATH_RACE_GATES);hud.text(fontSmall,xx-100*s,yy-3*s,.40f*s,pvpTeamColor(t),line);}
-    const float difference=deathRaceProgress(race.cars[p->team])-deathRaceProgress(race.cars[1-p->team]);
-    const int seconds=int(std::ceil(race.left));snprintf(line,sizeof line,"%02d:%02d  /  %s",seconds/60,seconds%60,std::fabs(difference)<1?"LEVEL":difference>0?"LEADING":"CHASING");hud.text(fontSmall,width*.5f-fontSmall.measure(line,12*s/24)*.5f,174*s,12*s/24,ink,line);
+    const float progress=deathRaceProgress(crew),difference=progress-deathRaceProgress(rival);
+    const int seconds=int(std::ceil(race.left));
+    snprintf(line,sizeof line,"%02d:%02d  /  %s  %.0f M",seconds/60,seconds%60,std::fabs(difference)<1?"LEVEL":difference>0?"AHEAD":"BEHIND",std::fabs(difference));
+    hud.centered(fontSmall,width*.5f,172*s,.5f*s,ink,line);
+    if(race.phase!=DR_RACING||wpnMenuOpen)return;
+
+    // Shared car actions sit under the map so the sights stay clear for both seats.
+    const bool target=raceArcade::pulseTarget(crew,rival);
+    auto meter=[&](int row,const std::string& label,const std::string& value,float amount,Vec4 color){
+        const float xx=18*s,yy=(191+row*30)*s;
+        hud.rect(xx,yy,186*s,28*s,panel);
+        hud.rect(xx,yy+25*s,186*s*clampf(amount,0,1),3*s,color);
+        const float scale=std::min(.44f*s,104*s/std::max(1.f,fontSmall.measure(label,1)));
+        hud.text(fontSmall,xx+8*s,yy+6*s,scale,ink,label);
+        hud.text(fontSmall,xx+178*s-fontSmall.measure(value,.42f*s),yy+6*s,.42f*s,color,value);
+    };
+    auto leftSecs=[](float t){return std::to_string(int(std::ceil(t)))+" S";};
+    const bool usable=p->alive&&raceArcade::running(crew)&&crew.swap<=0;
+    meter(0,keyName(g_set.key[ACT_GRENADE])+"  /  PULSE",!usable?"OFFLINE":a.pulseCooldown>0?leftSecs(a.pulseCooldown):target?"LOCK":"45 M MAX",
+        1-a.pulseCooldown/raceArcade::pulseRecharge,!usable||a.pulseCooldown>0||!target?dim:orange);
+    meter(1,guard+"  /  GUARD",!usable?"OFFLINE":crew.shield>0?"ACTIVE":a.guardCooldown>0?leftSecs(a.guardCooldown):"READY",
+        1-a.guardCooldown/raceArcade::guardRecharge,usable&&(a.guardCooldown<=0||crew.shield>0)?mint:dim);
+    if(a.draft>0)meter(2,"SLIPSTREAM",std::to_string(int(a.draft*100))+"%",a.draft,cyan);
+    else if(a.pursuit*race.config.pursuitSpeed>=.005f)meter(2,"PURSUIT","+"+std::to_string(int(std::round(a.pursuit*race.config.pursuitSpeed*100)))+"%",a.pursuit,cyan);
+    else if(car->drifting)meter(2,"DRIFT",car->driftTime>=raceArcade::driftThreshold?"RELEASE":"HOLD",car->driftTime/raceArcade::driftThreshold,gold);
+    else if(a.burst>0)meter(2,"BURST",leftSecs(a.burst),a.burst/2,gold);
+
+    const auto window=deathRaceWindow(race.epoch,race.time);
+    if(window.active!=DR_NORMAL||window.seconds<=4){
+        const char* names[]={"","FREE NITRO","PICKUP MAGNET","MOON GATES"};
+        const bool live=window.active!=DR_NORMAL;
+        const std::string label=std::string(live?"":"NEXT  /  ")+names[live?window.active:window.next]+"  "+leftSecs(window.seconds);
+        hud.rect(width*.5f-125*s,83*s,250*s,28*s,panel);
+        hud.rect(width*.5f-125*s,108*s,250*s*window.seconds/(live?raceArcade::eventTime:4),3*s,live?gold:cyan);
+        hud.centered(fontSmall,width*.5f,89*s,.48f*s,live?gold:cyan,label);
+    }
+    const float toGate=(crew.passed+1)*deathRaceTrackLength()/DEATH_RACE_GATES-progress;
+    if(a.warning>0){
+        const bool shielded=crew.shield>=a.warning;
+        const Vec4 col=shielded?mint:orange;
+        const std::string defense=shielded?"GUARD ACTIVE":a.guardCooldown>0?"PULL AWAY":guard+" TO GUARD";
+        const std::string alert="PULSE INCOMING  /  "+defense;
+        const float scale=std::min(.50f*s,254*s/std::max(1.f,fontSmall.measure(alert,1)));
+        hud.rect(mid-136*s,230*s,272*s,35*s,panel);
+        hud.centered(fontSmall,mid,238*s,scale,col,alert);
+        hud.rect(mid-136*s,262*s,272*s*a.warning/raceArcade::warningTime,3*s,col);
+    }else if(!*status&&deathRaceFork(crew.passed+1)&&toGate<85){
+        hud.rect(width*.5f-138*s,196*s,276*s,24*s,panel);
+        hud.centered(fontSmall,width*.5f-69*s,201*s,.47f*s,cyan,"LEFT  /  BURST");
+        hud.centered(fontSmall,width*.5f+69*s,201*s,.47f*s,mint,"RIGHT  /  REPAIR");
+    }else if(!*status&&raceRt.passBanner>0){
+        const float u=raceRt.passBanner/1.5f;
+        hud.rect(width*.5f-92*s,196*s,184*s,25*s,panel);
+        hud.rect(width*.5f-92*s*u,219*s,184*s*u,2*s,gold);
+        hud.centered(fontSmall,width*.5f,201*s,.49f*s,raceRt.leader==own?mint:orange,raceRt.leader==own?"OVERTAKE":"LEAD LOST");
+    }
 }

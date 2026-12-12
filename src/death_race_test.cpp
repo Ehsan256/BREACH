@@ -6,8 +6,120 @@
 #include <limits>
 #include <memory>
 
+static void arcadeTests(const std::function<void(const char*,bool)>& check){
+    const std::vector<DeathRaceActor> actors={{1,0,1,true,true},{2,0,1,true,true},{3,1,1,true,true},{4,1,1,true,true}};
+    DeathRaceState s;
+    auto& blue=s.cars[0];auto& red=s.cars[1];
+    std::array<DeathRaceInput,2> inputs;
+    const float lap=deathRaceTrackLength(),leg=lap/DEATH_RACE_GATES;
+    auto start=[&](int epoch=60){
+        inputs={};s.reset(epoch);s.roster(actors);s.phase=DR_RACING;
+    };
+    auto place=[&](DeathRaceCar& c,float distance,float lateral=0,float speed=30){
+        const auto road=deathRaceTrackAt(distance);
+        c.pos=road.pos+Vec3(-road.tangent.z,0,road.tangent.x)*lateral;
+        c.speed=speed;c.vel=road.tangent*speed;c.yaw=std::atan2(-road.tangent.x,-road.tangent.z);
+        c.passed=int(distance/leg);
+    };
+    auto step=[&](int frames){for(int i=0;i<frames;++i)s.tick(.02f,actors,inputs);};
+    start();s.phase=DR_COUNTDOWN;s.countdown=1;
+    inputs[1].throttle=1;step(30);inputs[0].throttle=1;step(25);
+    check("only a late throttle press earns a launch and accelerates faster",blue.arcade.cue==DR_LAUNCH&&red.arcade.burst==0&&blue.speed>red.speed);
+    step(80);check("launch boost expires",blue.arcade.burst==0);
+    start();place(blue,600,-2);place(red,630,2);
+    inputs[0].throttle=inputs[1].throttle=1;step(150);
+    const float gap=deathRaceProgress(red)-deathRaceProgress(blue);
+    logLine("[death-race-pursuit] equal throttle 30m gap after 3s %.2fm, speeds %.2f %.2f",gap,blue.speed,red.speed);
+    check("trailing car closes a real 30m gap and gains extra charge without slowing the leader",
+        gap<25&&gap>0&&blue.nitro>red.nitro&&blue.speed>red.speed&&red.speed>=29.99f&&red.arcade.pursuit==0);
+    inputs[0].nitro=true;step(145);
+    logLine("[death-race-pursuit] after 2.9s of nitro, new lead %.2fm, bonuses %.3f %.3f",
+        deathRaceProgress(blue)-deathRaceProgress(red),blue.arcade.pursuit,red.arcade.pursuit);
+    check("a clean nitro pass removes the former chaser bonus",deathRaceProgress(blue)>deathRaceProgress(red)&&blue.arcade.pursuit==0&&red.arcade.pursuit>0);
+    // Neither crew has a bottle or any starting Nitro. Both hold full throttle.
+    // Pull out of the wake as soon as it has charged the burst.
+    start();place(blue,555);place(red,570);blue.nitro=red.nitro=0;
+    inputs[0].throttle=inputs[1].throttle=1;
+    float closest=100;
+    for(int i=0;i<210;++i){
+        const auto road=deathRaceTrackAt(deathRaceProject(blue.pos).distance+14);
+        const auto target=road.pos+Vec3(-road.tangent.z,0,road.tangent.x)*(blue.arcade.serial?-3.6f:0);
+        const auto direction=target-blue.pos;
+        const float angle=std::atan2(-direction.x,-direction.z)-blue.yaw;
+        inputs[0].steer=clampf(-std::remainder(angle,2*PI)*3,-1,1);
+        step(1);
+        closest=std::min(closest,length(red.pos-blue.pos));
+    }
+    logLine("[death-race-pursuit] empty tanks, 15m behind to %.2fm ahead, minimum separation %.2fm",
+        deathRaceProgress(blue)-deathRaceProgress(red),closest);
+    check("a draft pass from an empty tank beats a full-throttle leader without contact",
+        deathRaceProgress(blue)>deathRaceProgress(red)&&closest>2.55f&&!blue.impactEvent&&!red.impactEvent&&red.speed>=29.99f);
+    start();place(blue,530,-2.5f);place(red,670,2.5f);
+    inputs[0].throttle=inputs[1].throttle=1;step(100);
+    check("a large lead caps pursuit at the tuned bonus",blue.arcade.pursuit==1&&blue.speed>36&&blue.speed<=30*(1+s.config.pursuitSpeed)+.01f);
+    start();place(blue,lap-9);place(red,lap+8);
+    inputs[0].throttle=inputs[1].throttle=1;step(1);
+    check("pursuit follows validated progress across the lap seam",blue.arcade.pursuit>0&&red.arcade.pursuit==0);
+    inputs[0].throttle=-1;step(1);check("reverse cannot earn pursuit",blue.arcade.pursuit==0);
+    start();place(blue,600);place(red,623);inputs[0].throttle=inputs[1].throttle=1;
+    step(25);check("following in the wake fills the slipstream meter",blue.arcade.draft>.45f&&red.arcade.draft==0);
+    step(23);check("slipstream pays a short burst with a lockout",blue.arcade.cue==DR_SLINGSHOT&&blue.arcade.burst>1&&blue.arcade.draftLock>4&&blue.arcade.draft==0);
+    start();place(blue,600,-3);place(red,623,3);inputs[0].throttle=inputs[1].throttle=1;step(48);
+    check("adjacent lanes cannot farm slipstream",blue.arcade.draft==0&&blue.arcade.burst==0);
+    start();place(blue,300,0,25);inputs[0].throttle=1;inputs[0].brake=true;inputs[0].steer=.35f;step(50);
+    inputs[0].brake=false;step(1);
+    check("actual controlled drift release awards one burst",blue.arcade.cue==DR_DRIFT_EXIT&&blue.arcade.burst>1&&blue.driftTime==0);
+    inputs[0].brake=true;step(1);inputs[0].brake=false;step(1);
+    check("tapping the brake cannot farm drift boosts",blue.arcade.serial==1);
+    start();place(blue,2*leg-1,-2.8f);place(red,2*leg-1,2.8f);red.health=850;red.tires[1]=0;
+    inputs[0].throttle=inputs[1].throttle=1;step(4);
+    check("crossing opposite sides of a split gate awards speed or service",blue.arcade.cue==DR_FAST_LANE&&red.arcade.cue==DR_SERVICE&&red.health>850&&red.tires[1]==s.config.tireHealth);
+    step(3);check("split awards cannot repeat after the checkpoint",red.arcade.serial==1&&blue.arcade.serial==1);
+    for(int i=0;i<2;++i){
+        start();const auto hoop=deathRaceHoop(i);
+        place(blue,hoop.distance-40);inputs[0].throttle=1;blue.nitro=0;step(73);
+        check(i?"second ramp awards a midair ring":"first ramp awards a midair ring",
+            blue.arcade.cue==DR_RING&&blue.arcade.ringMask==(1<<i)&&blue.nitro>=15);
+        blue.pos=hoop.pos+hoop.tangent;blue.grounded=false;
+        s.arcadeCross(0,hoop.pos-hoop.tangent,-1);
+        check("repeat ring sweep earns nothing on the same lap",blue.arcade.serial==1);
+        start();place(blue,hoop.distance-40,3);inputs[0].throttle=1;step(73);
+        check("a jump outside the ring earns no ring burst",blue.arcade.ringMask==0);
+    }
+    start();place(blue,600,0,0);place(red,630,0,0);
+    check("rear gunner can pulse but the driver shares its cooldown",s.use(2,DR_PULSE)&&!s.use(1,DR_PULSE)&&red.arcade.warning>1);
+    step(20);check("either defender can time a guard with no stacking",s.use(3,DR_GUARD)&&!s.use(4,DR_GUARD));
+    step(48);check("a blocked pulse gives a counter boost",red.arcade.jam==0&&red.arcade.cue==DR_COUNTER&&red.arcade.burst>1);
+    step(840);check("both crew abilities recharge on race time",blue.arcade.pulseCooldown==0&&red.arcade.guardCooldown==0);
+    start();place(blue,600,0,0);place(red,630,0,0);s.use(1,DR_PULSE);step(67);
+    inputs[1].throttle=1;inputs[1].nitro=true;step(10);
+    check("unblocked pulse briefly jams nitro but leaves driving intact",red.arcade.jam>2&&!red.boosting&&red.speed>1);
+    step(125);check("nitro works again after jam",red.arcade.jam==0&&red.boosting);
+    start();place(blue,600,0,0);place(red,650,0,0);
+    check("out of range actions and unknown actors spend nothing",!s.use(1,DR_PULSE)&&!s.use(99,DR_GUARD)&&!s.use(2,73)&&blue.arcade.pulseCooldown==0);
+    place(red,640);s.use(1,DR_PULSE);inputs[1].throttle=1;step(68);
+    check("the defending car can outrun a pulse",red.arcade.cue==DR_ESCAPED&&red.arcade.jam==0);
+    start();s.time=16;blue.nitro=0;inputs[0].throttle=1;inputs[0].nitro=true;step(3);
+    check("nitro frenzy permits an empty tank",blue.boosting&&blue.nitro==0);
+    s.time=26;step(1);check("frenzy ends on race time",!blue.boosting&&blue.arcade.trackEvent==DR_NORMAL);
+    start();blue.pos=deathRacePickups()[0].pos+Vec3(6,0,0);blue.nitro=0;
+    check("ordinary pickup is out of range",!s.collect(0,0));s.time=42;step(1);
+    check("magnet collects across lanes once",blue.pickupEvent==1&&blue.arcade.trackEvent==DR_MAGNET&&!s.collect(0,0));
+    start();s.time=68;place(blue,leg-1);inputs[0].throttle=1;step(5);
+    check("moon gates pop moving cars into the air",blue.arcade.trackEvent==DR_MOON&&!blue.grounded&&blue.vel.y>4);
+    step(40);check("moon jump returns to the road",blue.grounded&&blue.landingEvent==1);
+    start();s.time=17;place(blue,630);place(red,600);inputs[1].throttle=1;s.use(2,DR_PULSE);step(3);
+    DeathRaceState copy;
+    check("snapshot preserves warning, cooldown, chase and race event",deathRaceDecode(deathRaceEncode(s),copy)&&copy.cars[1].arcade.warning>1&&
+        copy.cars[0].arcade.pulseCooldown>17&&copy.cars[1].arcade.pursuit>0&&copy.cars[1].arcade.trackEvent==DR_FRENZY);
+    blue.arcade.draft=2;check("reject malformed draft meter",!deathRaceDecode(deathRaceEncode(s),copy));
+    blue.arcade.draft=0;blue.roll=PI;check("reject inverted seat snapshots",!deathRaceDecode(deathRaceEncode(s),copy));
+    s.reset(65);check("rematch clears all crew effects",blue.arcade.pulseCooldown==0&&red.arcade.warning==0&&red.arcade.pursuit==0);
+}
+
 int runDeathRaceTests(){
     int pass=0,fail=0;auto check=[&](const char* label,bool ok){(ok?pass:fail)++;logLine("[death-race] %s %s",ok?"PASS":"FAIL",label);};
+    arcadeTests(check);
     std::vector<DeathRaceActor> actors={{1,0,1,true,true},{2,0,1,true,true},{3,1,1,true,true},{4,1,1,true,true}};
     DeathRaceState s;s.reset(10);s.roster(actors);std::array<DeathRaceInput,2> inputs;
     check("four players receive unique front/rear seats",s.cars[0].driver==1&&s.cars[0].gunner==2&&s.cars[1].driver==3&&s.cars[1].gunner==4);
@@ -62,8 +174,17 @@ int runDeathRaceTests(){
     s.tick(.02f,actors,inputs,[](const Vec3&,float){return true;});
     const float crashed=s.cars[0].health;const int impacts=s.cars[0].impactEvent;
     check("hard obstacle collision damages a zone and starts a recoverable rollover",crashed<cfg.health&&s.cars[0].zones[DR_FRONT]<cfg.zoneHealth&&s.cars[0].rollover>0&&impacts==1);
-    for(int i=0;i<60;++i)s.tick(.02f,actors,inputs,[](const Vec3&,float){return true;});
-    wire=deathRaceEncode(s);check("upside-down state and component health fit one UDP snapshot",wire.size()<1400&&deathRaceDecode(wire,decoded)&&std::fabs(decoded.cars[0].roll)>2&&decoded.cars[0].zones[DR_FRONT]<cfg.zoneHealth);
+    bool upright=true;
+    for(int i=0;i<60;++i){
+        s.tick(.02f,actors,inputs,[](const Vec3&,float){return true;});
+        const auto& c=s.cars[0];
+        for(float aim:{c.yaw,c.yaw+PI,c.yaw-.5f*PI}){
+            const auto up=deathRaceSeatRotation(c.yaw,c.pitch,c.roll,aim).transformDir({0,1,0});
+            upright&=up.y>.85f&&length(up-deathRaceTransform(c).transformDir({0,1,0}))<.001f;
+        }
+    }
+    check("free aim keeps both seats on the chassis up axis through a hard crash",upright);
+    wire=deathRaceEncode(s);check("upright crash state and component health fit one UDP snapshot",wire.size()<1400&&deathRaceDecode(wire,decoded)&&std::fabs(decoded.cars[0].roll)<.5f&&decoded.cars[0].zones[DR_FRONT]<cfg.zoneHealth);
     advance(2);check("automatic recovery keeps health and gates without duplicate crash damage",s.cars[0].rollover==0&&std::fabs(s.cars[0].roll)<.01f&&s.cars[0].health==crashed&&s.cars[0].passed==2&&s.cars[0].impactEvent==impacts);
     s.cars[0]=carAt(300);s.cars[0].driver=1;s.cars[0].gunner=2;s.cars[0].speed=3;s.cars[0].vel=deathRaceTrackAt(300).tangent*3;s.tick(.02f,actors,inputs,[](const Vec3&,float){return true;});
     check("parking-speed obstacle contact is not a damaging crash",s.cars[0].health==cfg.health&&s.cars[0].rollover==0);
@@ -71,7 +192,9 @@ int runDeathRaceTests(){
     check("wreck recovery repairs all tires and armor zones",s.cars[0].tires[3]==cfg.tireHealth&&s.cars[0].zones[0]==cfg.zoneHealth);
     s.reset(31);s.phase=DR_RACING;s.roster(actors);const auto& loot=deathRacePickups();
     s.cars[0].pos=s.cars[1].pos=loot[0].pos;s.cars[0].nitro=s.cars[1].nitro=0;
-    check("one shared pickup awards nitro once across competing teams",s.collect(0,0)&&!s.collect(1,0)&&s.cars[0].nitro==cfg.pickupNitro&&s.cars[1].nitro==0&&s.pickupTimers[0]==cfg.pickupSeconds);
+    check("each car can collect the same nitro independently",s.collect(0,0)&&s.collect(1,0)&&s.cars[0].nitro==cfg.pickupNitro&&s.cars[1].nitro==cfg.pickupNitro&&s.cars[0].pickupTimers[0]==cfg.pickupSeconds);
+    s.cars[0].nitro=0;
+    check("spending nitro cannot bypass the same team's pickup cooldown",!s.collect(0,0));
     s.cars[0].pos=loot[1].pos;s.cars[0].health=600;s.cars[0].tires[2]=0;s.cars[0].zones[0]=100;
     check("repair pickup restores bounded hull health and the worst tire",s.collect(0,1)&&s.cars[0].health==600+cfg.repairHealth&&s.cars[0].tires[2]==cfg.tireHealth&&s.cars[0].zones[0]>100);
     s.cars[0].pos=loot[2].pos;const bool shield=s.collect(0,2);const float hp=s.cars[0].health;s.damage(0,100,3);
@@ -79,8 +202,8 @@ int runDeathRaceTests(){
     s.cars[0].pos=deathRaceTrackAt(300).pos;s.cars[1].pos=deathRaceTrackAt(200).pos;inputs={};advance(cfg.shieldSeconds+.1f);const float unshielded=s.cars[0].health;s.damage(0,100,3);
     check("shield expires and normal damage resumes",s.cars[0].shield==0&&s.cars[0].health==unshielded-100);
     advance(cfg.pickupSeconds);s.cars[0].pos=loot[0].pos;s.cars[0].nitro=0;
-    check("shared pickup reappears after its configured cooldown",s.pickupTimers[0]==0&&s.collect(0,0));
-    check("pickup visibility and collection events survive snapshot roundtrip",deathRaceDecode(deathRaceEncode(s),decoded)&&decoded.pickupTimers[0]>0&&decoded.cars[0].pickupEvent==s.cars[0].pickupEvent&&decoded.cars[0].lastPickup==DR_NITRO);
+    check("team pickup reappears after its configured cooldown",s.cars[0].pickupTimers[0]==0&&s.collect(0,0));
+    check("pickup visibility and collection events survive snapshot roundtrip",deathRaceDecode(deathRaceEncode(s),decoded)&&decoded.cars[0].pickupTimers[0]>0&&decoded.cars[0].pickupEvent==s.cars[0].pickupEvent&&decoded.cars[0].lastPickup==DR_NITRO);
     auto ice=deathRaceTrackAt(deathRaceTrackLength()*.25f),snow=deathRaceTrackAt(deathRaceTrackLength()*.37f);
     check("ice and snow hazards match their authored track positions",deathRaceSurface(ice.pos)==1&&deathRaceSurface(snow.pos+Vec3(-snow.tangent.z,0,snow.tangent.x)*4.6f)==2&&deathRaceSurface(snow.pos)==0);
     auto falling=carAt(300);falling.pos.y+=5;falling.vel.y=-7;falling.grounded=false;falling.nitro=0;DeathRaceConfig jumpConfig=cfg;jumpConfig.driveCharge=0;
@@ -89,11 +212,16 @@ int runDeathRaceTests(){
     check("traveling jump lands with a bounded nitro reward",falling.grounded&&landings==1&&jumpCharge>0&&jumpCharge<=cfg.jumpReward*1.5f);
     falling.pos.y+=5;falling.vel.y=-7;falling.grounded=false;for(int i=0;i<45;++i)deathRaceDrive(falling,pedal,.02f,jumpConfig);
     check("repeating a jump at the same checkpoint cannot farm nitro",falling.landingEvent==landings+1&&falling.nitro==jumpCharge);
-    s.reset(32);check("new round clears shared pickup cooldowns",s.pickupTimers[0]==0&&s.pickupTimers[1]==0&&s.cars[0].pickupEvent==0);
+    s.reset(32);check("new round clears team pickup cooldowns",s.cars[0].pickupTimers[0]==0&&s.cars[0].pickupTimers[1]==0&&s.cars[0].pickupEvent==0);
     DeathRaceState stress;stress.reset(2147483647);stress.sequence=999999;stress.event=999999;stress.config.health=20000;
     for(const auto& setting:deathRaceTuning())stress.config.*setting.value=setting.maximum;
     for(int i=0;i<2;++i){auto& c=stress.cars[i];c.driver=999990+i*2;c.gunner=c.driver+1;c.health=20000;c.pos={-148,49.9f,-579.9f};c.vel={-48,-50,-48};c.wheels=99999;c.hitEvent=c.pickupEvent=c.landingEvent=c.impactEvent=999999;c.nitro=stress.config.nitroCapacity;c.tires.fill(stress.config.tireHealth);c.zones.fill(stress.config.zoneHealth);}
-    stress.pickupTimers.fill(stress.config.pickupSeconds);wire=deathRaceEncode(stress);
+    for(auto& car:stress.cars){
+        car.pickupTimers.fill(stress.config.pickupSeconds);
+        auto& a=car.arcade;a.warning=1.3f;a.jam=2.5f;a.burst=2;a.pursuit=a.draft=1;
+        a.guardCooldown=14;a.pulseCooldown=18;a.cue=DR_GUARDED;a.serial=999999;
+    }
+    wire=deathRaceEncode(stress);
     logLine("[death-race-wire] stressed snapshot %u bytes / 1400-byte payload limit",unsigned(wire.size()));
     check("complete state at tuning limits stays below the fragmentation budget",wire.size()<1400&&deathRaceDecode(wire,decoded));
     auto controlsCar=carAt(300);controlsCar.driverAlive=true;DeathRaceInput controls;controls.throttle=1;
@@ -155,6 +283,11 @@ int runDeathRaceGameTests(Game&){
     check("both circuit ramps trigger landing feedback and valid jump progress",driving.cars[0].landingEvent>=2&&driving.cars[0].jumpRewardGate>=0);
     check("all existing weapons remain selectable and utility gadgets stay disabled",g.weaponRows()==WEAPON_COUNT&&g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpEvolutionAllowedWeapon(W_SPECTRE)&&g.grenadeCount(GT_FRAG)==0&&g.gadgetSlots()==0);
     auto& car=g.race.cars[1];g.raceRt.visual=g.race.cars;g.raceRt.ready=true;g.deathRaceAnchor();
+    g.rpgLaunchLocal({0,14,3},g.player.pos-Vec3(2,0,0));
+    check("blast impulse cannot start an on-foot tumble in the driver seat",!g.player.launch.active);
+    g.player.launch.active=true;g.player.launch.roll=PI;g.player.camRoll=PI;
+    g.deathRaceAnchor();
+    check("seating clears stale tumble and camera rotation",!g.player.launch.active&&g.player.launch.roll==0&&g.player.camRoll==0);
     const Vec3 body=g.deathRaceBody(21);float hit;bool head;
     check("exposed gunner head hitbox follows the vehicle seat",g.deathRaceRayPlayer(21,body+Vec3(0,1.45f,-8),{0,0,1},20,hit,head)&&head);
     const Vec3 old=body;car.pos.x+=6;g.raceRt.visual=g.race.cars;g.deathRaceAnchor();
@@ -165,11 +298,11 @@ int runDeathRaceGameTests(Game&){
     check("each of four actual wheel hitboxes is separately targetable",wheelsHit);
     const auto upright=car;bool seatedHits=true,driverWeapon=false;const auto peerCount=g.net.players().size();
     for(int id:{20,21}){NetPlayer peer;peer.id=id;peer.rYaw=peer.yaw=car.yaw+.8f;g.net.players().push_back(peer);}
-    for(float roll:{0.f,.7f,PI})for(int id:{20,21}){car.pitch=.2f;car.roll=roll;car.rollover=roll>1?1.2f:0;g.raceRt.visual=g.race.cars;
-        Enemy actor;actor.alive=true;actor.scale=1;actor.operatorId=0;actor.operatorWeapon=W_M4;actor.raceSeat=g.race.roleOf(id);actor.racePitch=car.pitch;actor.raceRoll=car.roll;actor.pos=g.deathRaceBody(id,true);actor.yaw=car.yaw+.8f;
+    for(float roll:{0.f,.36f,-.36f})for(int id:{20,21}){car.pitch=.2f;car.roll=roll;car.rollover=roll!=0?1.2f:0;g.raceRt.visual=g.race.cars;
+        Enemy actor;actor.alive=true;actor.scale=1;actor.operatorId=0;actor.operatorWeapon=W_M4;actor.raceSeat=g.race.roleOf(id);actor.racePitch=car.pitch;actor.raceRoll=car.roll;actor.raceYaw=car.yaw;actor.launch.roll=PI;actor.launch.active=true;actor.pos=g.deathRaceBody(id,true);actor.yaw=car.yaw+.8f;
         if(id==20&&roll==0){int parts=0;enemyEmitParts(actor,0,false,[&](const Mat4&,int mesh){if(enemyMeshSlot(mesh)==SL_GUN)++parts;});driverWeapon=parts>=3;}
         // Head matrices attach at the neck; the face itself is .20 above it.
-        const Vec3 headPoint=enemyHeadMatrix(actor,0).transformPoint({0,.20f,0});const Vec3 across=(Mat4::rotationY(actor.yaw)*Mat4::rotationX(car.pitch)*Mat4::rotationZ(car.roll)).transformDir({1,0,0});
+        const Vec3 headPoint=enemyHeadMatrix(actor,0).transformPoint({0,.20f,0});const Vec3 across=deathRaceSeatRotation(car.yaw,car.pitch,car.roll,actor.yaw).transformDir({1,0,0});
         const bool valid=g.deathRaceRayPlayer(id,headPoint+across*8,-across,10,hit,head)&&head;
         if(!valid)logLine("[death-race-pose] id=%d roll=%.2f head=%.3f %.3f %.3f body=%.3f %.3f %.3f",id,roll,headPoint.x,headPoint.y,headPoint.z,actor.pos.x,actor.pos.y,actor.pos.z);
         seatedHits&=valid;}

@@ -18,12 +18,12 @@ int deathRaceSurface(const Vec3& pos){
     return 0;
 }
 bool DeathRaceState::collect(int team,int index){
-    if(phase!=DR_RACING||team<0||team>1||index<0||index>=DEATH_RACE_PICKUPS||pickupTimers[index]>0)return false;
+    if(phase!=DR_RACING||team<0||team>1||index<0||index>=DEATH_RACE_PICKUPS||cars[team].pickupTimers[index]>0)return false;
     auto& c=cars[team];const auto& item=deathRacePickups()[index];
     if(!c.driverAlive||c.health<=0||c.respawn>0||c.rollover>0||std::fabs(c.pos.y-item.pos.y)>1.8f)return false;
-    const Vec3 offset=c.pos-item.pos;if(offset.x*offset.x+offset.z*offset.z>2.4f*2.4f)return false;
-    // Do not consume an item that cannot help this crew. A competing vehicle
-    // can still collect it; a repair is never an instant full-hull refill.
+    const float radius=c.arcade.trackEvent==DR_MAGNET?10.f:2.4f;
+    const Vec3 offset=c.pos-item.pos;if(offset.x*offset.x+offset.z*offset.z>radius*radius)return false;
+    // Only consume this crew's copy, and only when it can help.
     if(item.kind==DR_NITRO){if(c.nitro>=config.nitroCapacity)return false;c.nitro=std::min(config.nitroCapacity,c.nitro+config.pickupNitro);}
     else if(item.kind==DR_REPAIR){
         const auto worst=std::min_element(c.tires.begin(),c.tires.end());const auto zone=std::min_element(c.zones.begin(),c.zones.end());
@@ -31,5 +31,5 @@ bool DeathRaceState::collect(int team,int index){
         c.health=std::min(config.health,c.health+config.repairHealth);*worst=config.tireHealth;
         for(auto& health:c.zones)health=std::min(config.zoneHealth,health+config.repairHealth*.35f);
     }else{if(c.shield>0)return false;c.shield=config.shieldSeconds;}
-    pickupTimers[index]=config.pickupSeconds;c.lastPickup=item.kind;++c.pickupEvent;++event;return true;
+    c.pickupTimers[index]=config.pickupSeconds;c.lastPickup=item.kind;++c.pickupEvent;++event;return true;
 }

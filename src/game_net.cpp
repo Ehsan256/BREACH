@@ -194,7 +194,7 @@ void Game::netPushLocal() {
         pose.configuration=config;pose.armoryConfigured=true;
         pose.flags=(aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0)|(player.sprinting?WP_SPRINT:0)|
             (ws.reloading?WP_RELOAD:0)|((ws.rl.empty||(curWeapon==W_DEAGLE&&!ws.reloading&&ws.mag==0))?WP_EMPTY:0)|(throwTimer>0?WP_THROW:0)|
-            (meleeTimer>0?WP_MELEE:0)|(vm.inspectT>0?WP_INSPECT:0)|(ws.switchTimer>0?WP_EQUIP:0)|(ws.cooldown>0?WP_FIRE:0)|(player.launch.active?WP_LAUNCHED:0);
+            (meleeTimer>0?WP_MELEE:0)|(vm.inspectT>0?WP_INSPECT:0)|(ws.switchTimer>0?WP_EQUIP:0)|(ws.cooldown>0?WP_FIRE:0)|(player.launch.active&&!deathRaceOn()?WP_LAUNCHED:0);
         if (infectionOn()) {
             if (infectionFlashlightIntensity() > .25f) pose.flags |= WP_FLASHLIGHT;
             if (infectionLunge && (pose.flags & WP_MELEE) && infectionInfected(pvpLocalId())) pose.flags |= WP_CLAW_LUNGE;
@@ -694,7 +694,7 @@ void Game::drawNetPlayers() {
         tmp.juggernautIntegrity=relayPlayer?clampf(relayPlayer->health/std::max(1.f,(float)pvpm.juggernautHealth),0,1):1;
         if(huntOn()){const auto* hp=hunt.find(p.id);if(hp&&hp->status==HUNT_DOWNED){tmp.presentation.flags=WP_CROUCH;tmp.animCrouch=1;}}
         tmp.raceSeat=deathRaceOn()?race.roleOf(p.id):-1;
-        if(tmp.raceSeat>=0){const auto* c=deathRaceVehicle(p.id,true);if(c->respawn>0)continue;tmp.pos=deathRaceBody(p.id,true);tmp.racePitch=c->pitch;tmp.raceRoll=c->roll;tmp.raceSteer=c->steer;}
+        if(tmp.raceSeat>=0){const auto* c=deathRaceVehicle(p.id,true);if(c->respawn>0)continue;tmp.pos=deathRaceBody(p.id,true);tmp.racePitch=c->pitch;tmp.raceRoll=c->roll;tmp.raceYaw=c->yaw;}
         tmp.gunshipOperator=gunshipOperator(p.id);
         if(tmp.gunshipOperator) {
             auto flight=gunship.flights.find(p.id);
@@ -793,7 +793,10 @@ void Game::drawNetPlayers() {
             audio.playAt(p.weapon==W_KATANA?SND_KNIFE:SND_BASH_SWING,source,cameraPos(),cameraRight(),.65f,1.f,
                          lineOfSight(cameraPos(),source)?0.f:.55f);
         }
-        {   // RPG launch: the owner publishes WP_LAUNCHED, every observer plays the same tumble on its copy of the body
+        if(tmp.raceSeat>=0){
+            // A stale on-foot launch must never add another rotation to a seat.
+            tmp.launch={};tmp.presentation.flags&=~WP_LAUNCHED;
+        }else{   // The owner publishes WP_LAUNCHED, observers play the same on-foot tumble.
             const bool fly=(p.presentation.flags&WP_LAUNCHED)!=0&&p.alive;
             if(fly&&!tmp.launch.active)rpg::launchBegin(tmp.launch,Vec3(0,10,0),Vec3(0,1,0),(unsigned)p.id*7919u+(unsigned)tmp.launch.seq,rpg::config());
             else if(!fly&&tmp.launch.active)rpg::launchLand(tmp.launch,8,rpg::config());

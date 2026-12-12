@@ -394,6 +394,7 @@ void Game::rpgBlast(Grenade& g, const Vec3& at) {
 
 // ---------------------------------------------------------------------------------------------- launched bodies
 void Game::rpgLaunchLocal(const Vec3& impulse, const Vec3& blast) {
+    if(deathRaceOn())return; // Vehicle motion owns both seats, even during a swap.
     if ((state != ST_PLAY && !(state == ST_PAUSE && net.active())) || player.health <= 0) return;
     if (!std::isfinite(impulse.x + impulse.y + impulse.z)) return;
     const rpg::Config& c = rpg::config();
