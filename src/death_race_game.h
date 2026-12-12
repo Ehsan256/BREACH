@@ -18,6 +18,8 @@ struct DeathRaceRuntime {
     std::string notice;
     float engineClock[2]={0,0},rpm[2]={0,0};
     DeathRaceCar effects[2];bool effectsReady=false;
+    int lastTrackEvent=DR_NORMAL,leader=-1;
+    float passBanner=0;
 };
 void deathRaceDefine(MapDef&);
 void buildDeathRaceLevel(Game&);

@@ -460,7 +460,7 @@ struct Enemy {
     float juggernautIntegrity = 1.0f;           // presentation only: health / armor-role maximum
     float gunshipSit = 0, gunshipSitV = 0;      // smooth controller seating / standing transition
     int raceSeat=-1;
-    float racePitch=0,raceRoll=0,raceSteer=0;
+    float racePitch=0,raceRoll=0,raceYaw=0;
     float animReloadT = 0;                     // soldier reload gesture time left (set by the AI when a burst ends), 0 = none
     // --- enemy types / specials (enemy_types.cpp) ---
     int type = 0;                // EnemyType (soldiers); zombies stay ET_RIFLEMAN and use zKind

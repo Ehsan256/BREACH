@@ -96,7 +96,7 @@ public static class BreachDeathRaceCapture {
 }
 
 # Scenarios use the native Death Race fixture and actual world/objective rendering.
-$cases=@('overview','blue','red','rear','driver','gunner','window','boost','drift','brake','damage','rollover','jump','pickups','ice','cockpit','cockpit-brake','pedals')
+$cases=@('overview','blue','red','rear','driver','gunner','window','boost','drift','brake','damage','rollover','jump','pickups','ice','cockpit','cockpit-brake','pedals','fork','ring','pursuit','pulse','launch')
 $requested=@($Only | ForEach-Object {$_ -split ','} | Where-Object {$_})
 if(!$requested.Count){$requested=$cases}
 foreach($name in $requested){if($name -notin $cases){throw "Unknown capture: $name. Available: $($cases -join ', ')"}}
@@ -112,8 +112,8 @@ try {
         if(Test-Path -LiteralPath $log){Clear-Content -LiteralPath $log}
         $settings="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_DEATH_RACE_PROBE=$name"
         # Existing profiling flag hides only the first-person viewmodel for the
-        # external overview. Gameplay captures keep their normal weapon view.
-        if($name -eq 'overview'){$settings+=';MW4_DBG=32'}
+        # external overview and side-on crash inspection.
+        if($name -in @('overview','rollover')){$settings+=';MW4_DBG=32'}
         $arguments="--demo --static --noai --mode 2 --map $Map --weapon 0 --quality 1 --scale 1 --frames 120 --shot $shot --mute"
         $started=Get-Date;Write-Output "Capturing $Phase/$name on a private desktop"
         $exitCode=[BreachDeathRaceCapture]::Run($desktopName,$executable,$arguments,$buildRoot,$settings)

@@ -11,10 +11,12 @@ Host a LAN lobby, choose **Death Race**, select Blue or Red, and start on **Chri
 | Space without steering | Brake |
 | Mouse / left click / right click / R | Look / fire / aim / reload in either seat |
 | F | Exchange driver and rear gunner seats |
-| Backspace during a rollover | Recover twice as quickly |
+| G | Send a pulse to the other car within 45 metres |
+| Y | Guard the car and counter an incoming pulse |
+| Backspace during a crash | Recover twice as quickly |
 | Hold Backspace while nearly stopped | Return to the last checkpoint |
 
-Both seats use the existing arsenal, selected with X, including weapon builds, sights and reload animations. Drivers steer with WASD while aiming independently with the mouse, and can shoot and reload with a rear passenger aboard. Driving does not turn their weapon aim. The visible driver holds and animates the weapon, and its hitbox follows the same seated pose. On-foot gadgets remain disabled in this mode. Countdown, death, seat exchange and rollover still block firing.
+Both seats use the existing arsenal, selected with X, including weapon builds, sights and reload animations. Drivers steer with WASD while aiming independently with the mouse, and can shoot and reload with a rear passenger aboard. Driving does not turn their weapon aim. The visible driver holds and animates the weapon, and its hitbox follows the same seated pose. On-foot gadgets remain disabled in this mode. Countdown, death, seat exchange and crash recovery still block firing.
 
 The cockpit has two physical hinged pedals, a stitched steering rim with metal spokes, an instrument hood, vents and switches. The accelerator depresses under forward or reverse throttle; S first presses the brake when moving forward, and Space also presses the brake. Both pedals release when input ends or the driver loses control. The steering wheel turns with the front-wheel steering input. Pedal travel is host-owned, replicated, and interpolated on remote computers.
 
@@ -26,11 +28,26 @@ A killed player returns after two seconds in the same seat. Killing the driver s
 
 ## Driving and resources
 
+**Pursuit** helps the car behind. Each car's last valid checkpoint, lap and distance along the next section determine the gap. Drive forward to gain up to 22% extra top speed and up to five extra Nitro points per second while charging. The bonus tapers near the other car and ends on taking the lead. The leader keeps normal engine power. The HUD shows the gap in metres and the current bonus.
+
+### Eight ways to change a race
+
+| Move | How it works |
+| --- | --- |
+| Launch | Press forward during the last 0.55 seconds of the countdown and hold through green for a 1.45-second burst. Holding forward from the start misses the timing. |
+| Slipstream | Follow the other car in its lane, 5–36 metres behind, for 0.9 seconds. Use the 1.9-second burst to pull alongside. The meter locks for five seconds after paying out. |
+| Drift exit | Hold a controlled slide for at least 0.38 seconds. Release the brake with the throttle down to earn up to two seconds of extra speed. |
+| Split gates | At gates 2, 7, 12 and 17 each lap, take the cyan left lane for a 1.85-second burst or the green right lane for 140 hull points and a repair to the worst tire. |
+| Air rings | Fly through the centre of either gold ring above the ramps for 15 Nitro and a 1.6-second burst. Each ring pays once per lap. |
+| Pulse | Either seat can press G within 45 metres. The other crew has 1.3 seconds to defend or get more than 55 metres away. Otherwise Nitro and bursts stop for 2.5 seconds. Steering, shooting and pursuit still work. Both seats share an 18-second cooldown. |
+| Guard | Either seat can press Y for 2.4 seconds of vehicle shielding. Blocking a pulse with a shield earns a counter burst. The crew shares a 14-second cooldown. |
+| Track events | After each 16-second quiet stretch, a 10-second event grants free Nitro, widens pickup collection to ten metres or launches moving cars over checkpoints. The HUD previews the next event four seconds in advance. |
+
 Nitro starts at 60% of its 100-point capacity. Holding Shift spends 26 points per second, increases acceleration by 1.9x and raises the default speed limit from 30 to 40.5 metres per second. Depletion eases back toward normal speed. Starting a boost needs at least 15 points, and a short cooldown prevents rapid toggling. All tuning is bounded; even customized boosts remain capped at 48 metres per second.
 
 Forward driving earns charge slowly. Controlled drifts earn more, increasing with sustained drift duration. Stationary spinning, reversing and uncontrolled rotations do not earn drift charge. Successful traveling jumps, close passes beside barriers, damaging rams, tire damage and enemy vehicle destruction also earn bounded charge. Jump rewards cannot be farmed repeatedly at the same checkpoint; near misses and collisions have cooldowns. Damaging an already punctured tire earns no further tire reward.
 
-Nine shared pickups sit along the circuit, with three of each type:
+Each crew has its own supply at nine pickup locations, with three of each type.
 
 | Pickup | Default effect |
 | --- | --- |
@@ -38,7 +55,7 @@ Nine shared pickups sit along the circuit, with three of each type:
 | Green repair cross | Restore 280 hull health, repair the worst tire and partially repair body zones |
 | Gold shield | Reduce vehicle damage by 65% for five seconds; crew remain vulnerable |
 
-An item that cannot help the car is left for another crew. The host consumes each pickup once and applies a shared 22-second cooldown. Available pickups appear on the course minimap. Cooldowns, repairs and shields reset for a new round.
+The host starts a separate 22-second timer for each car at each location. The leader can collect a bottle and the second car can collect its own bottle immediately afterward. An item that cannot help a car remains available. Each crew sees its own remaining items on the road and minimap. A new round resets both sets of timers.
 
 The existing ramps, narrow passages and bends remain. Pale blue road sections with warning signs have reduced traction. Visible snowbanks slow cars that stray onto the shoulder. Drivers retain limited air steering, and landing produces a suspension response, snow and audio. Severe landings cause vehicle damage. The gunner stays attached through jumps, turns and rolls.
 
@@ -46,7 +63,7 @@ The existing ramps, narrow passages and bends remain. Pale blue road sections wi
 
 Each tire has 120 health and receives 75% of the weapon's damage. Bullets test the actual wheel position and steering orientation separately from the hull. A puncture deflates the tire, reduces speed and grip, and pulls toward the damaged side. Four independent body zones record front, rear, left and right damage. Worn front armor becomes more vulnerable, while rear damage reduces engine acceleration. Overall hull health remains the destruction condition.
 
-Collision damage depends on impact severity. Gentle contact is harmless; hard impacts produce sparks, sound, damage and a recoverable arcade rollover. Repeated contact cannot apply crash damage every frame. Automatic and accelerated rollover recovery preserve health, component damage and race progress. Wreck recovery restores the vehicle; ordinary checkpoint recovery does not grant repairs.
+Collision damage depends on impact severity. Gentle contact is harmless. Hard impacts rock the suspension, play impact effects and briefly disable the vehicle. Both occupants swivel around the chassis up axis and ignore on-foot blast tumbles. Repeated contact cannot apply crash damage every frame. Automatic and accelerated crash recovery preserve health, component damage and race progress. Wreck recovery restores the vehicle. Ordinary checkpoint recovery does not grant repairs.
 
 The two original Warden and Ravager models now include independently bending panels, paint scuffs, flattened tires, wheel rotation and suspension movement. A lower driver's headrest and framed transparent rear glass open the rear view while retaining the raised swivel gunner seat. Headlights illuminate the road, rear lights brighten under braking, and boosting produces exhaust flames and sparks. Critical hull and rear damage emit smoke.
 
@@ -57,7 +74,8 @@ Five original synthesized cues cover engine, Nitro, wind, skid and tire impacts.
 ## Implementation and networking
 
 - `src/death_race.cpp` / `.h`: driving, Nitro, components, collisions, recovery, gates and bounded state codec.
-- `src/death_race_track.cpp`: shared pickup layout, atomic collection and winter surface rules.
+- `src/death_race_track.cpp` defines the pickup layout, per-crew collection and winter surface rules.
+- `src/death_race_arcade.cpp` calculates pursuit, slipstream, drift rewards, crew abilities, event timing, split gates and ring crossings.
 - `src/death_race_game.cpp`: input leases, authoritative weapon/component hits, crew lifecycle and local prediction.
 - `src/death_race_render.cpp`, `death_race_glass.cpp`, `death_race_effects.cpp`: cached meshes, glass, HUD, local particles, camera and sound.
 - `src/death_race_cockpit.cpp` / `.h`: physical wheel and pedal transforms, instrument values, cached dashboard geometry and animated gauges.
@@ -65,11 +83,28 @@ Five original synthesized cues cover engine, Nitro, wind, skid and tire impacts.
 - `src/audio.cpp`, `game_update.cpp`, `game_net.cpp`: appended audio cues, bounded headlight pools and seated presentation.
 - `assets/tuning/death_race.json`: editable, validated gameplay values; restart the match after changing them.
 
-The host owns health, components, pickups, shields, roles, checkpoints and results. Inputs expire after a short lease and travel at 30 Hz. Vehicle snapshots run at 20 Hz, with reliable round/role/objective transitions. Clients predict driving and interpolate remote cars; prediction never grants damage, repairs or progress. Epoch, life, sequence and seat revision checks reject stale actions. Protocol 94 adds cockpit pedal travel and requires matching builds on every PC.
+The host owns health, components, pickups, shields, roles, checkpoints, crew actions and results. Inputs expire after a short lease and travel at 30 Hz. Vehicle snapshots run at 20 Hz, with reliable round, role and objective transitions. Clients predict driving and interpolate remote cars. Prediction never grants damage, repairs or progress. Epoch, life, sequence and seat revision checks reject stale actions. Protocol 95 carries per-car pickup timers and crew actions. Every PC in the lobby needs the same build.
 
-All added state, including pickup timers and pedals, fits one datagram. The native stress test encodes maximum tuning values and large counters in **991 bytes**, below the 1,400-byte payload limit. Cosmetics are derived locally rather than transmitted as particle messages. Vehicle, cockpit and pickup meshes are cached, effects are distance culled and rate limited, and headlights use the existing graphics-quality light budget.
+The native stress test encodes maximum tuning values, large counters, crew timers and pickup clocks in **1,158 bytes**, below the 1,400-byte payload limit. Clients derive the track event from the host's race clock. Vehicle, cockpit, sign, ring and pickup meshes are cached. Effects are distance culled and rate limited.
 
 ## Verification
+
+The comeback update passed 124 native gameplay and integration checks and 48 localhost UDP checks with three and four players. Network coverage includes independent pickup clocks, a pulse sent by a remote gunner, a guard from the other car, a successful jam, role swaps, packet loss and duplicates, rematch reset and a timed launch by a remote driver. Physical multi-PC play remains unverified.
+
+Two reproducible driving checks use full throttle on the straight. From 30 metres behind, the gap fell to 23.82 metres after three seconds. With 2.9 seconds of Nitro input the trailing car passed and finished 6.19 metres ahead. With both tanks empty, a slipstream and lane change turned a 15-metre deficit into a 4.81-metre lead without contact. A separate continuous drive cleared all 20 checkpoints against actual level collision. These are controlled scenarios. Results in human matches depend on steering, damage and timing.
+
+The regression run passed 500 PvP rules checks, 172 PvP network checks, 92 Infection Shape Shifter checks, 88 menu checks and 27 RPG checks.
+
+The split-gate render benchmark averaged 15.40 ms per frame with a 17.35 ms 95th percentile on Intel UHD Graphics 730 at 1280×720, quality 1. This used the local render fixture, 90 warmup frames and 360 measured frames. Network play and other hardware can have different frame times.
+
+```powershell
+.\build.ps1 -Out build_race_review -MaxJobs 8 -SkipOptionalMaps
+.\tools\run-headless-tests.ps1 -Build build_race_review -Label race -Suites death-race-test,death-race-nettest
+.\tools\capture-death-race.ps1 -Build build_race_review -Only launch,pursuit,fork,ring,pulse,rollover,gunner
+.\tools\benchmark-pvp.ps1 -Build build_race_review -Label comeback -Maps 35 -Quality 1 -Scale 1 -Mode 2 -Environment @{MW4_DEATH_RACE_PROBE='fork'}
+```
+
+### Earlier releases
 
 The driver/cockpit follow-up was rebuilt and tested on 2026-12-09. Death Race rules/game integration passed **81 checks** and the three/four-player localhost UDP suite passed **39 checks**. Added coverage exercises a host driver firing with a rear passenger, a remote driver steering and firing without rotating weapon aim, reloading while accelerating, actual launcher impacts, pedal replication, gauge values and seated weapon/head geometry. All **852** rerun PvP rules, PvP UDP, Infection Shape Shifter and menu checks passed. Health assertions account for the existing three-decimal network encoding after fractional explosion damage.
 

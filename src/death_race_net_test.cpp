@@ -107,10 +107,49 @@ int runDeathRaceNetTests(Game&){
     bool repaired=false;for(int index=0;index<3;++index){auto& car=h.race.cars[0];car.pos=deathRacePickups()[index].pos;car.speed=0;car.vel={};car.nitro=0;car.tires[0]=0;car.health=700;car.protect=0;advance(.12f);
         if(index==1)repaired=car.tires[0]==h.race.config.tireHealth&&a.race.cars[0].tires[0]==car.tires[0]&&std::fabs(c.race.cars[0].health-car.health)<.1f&&car.health>=700+h.race.config.repairHealth;}
     check("repair health and restored tire converge on remote crews",repaired);
-    check("host overlap collects nitro repair and shield with four-player replication",h.race.cars[0].pickupEvent>=3&&a.race.cars[0].shield>0&&b.race.pickupTimers[1]>0&&c.race.cars[0].lastPickup==DR_SHIELD&&h.race.pickupTimers[0]>0);
+    check("host overlap collects nitro repair and shield with four-player replication",h.race.cars[0].pickupEvent>=3&&a.race.cars[0].shield>0&&b.race.cars[0].pickupTimers[1]>0&&c.race.cars[0].lastPickup==DR_SHIELD&&h.race.cars[0].pickupTimers[0]>0);
     const int collections=h.race.cars[0].pickupEvent;advance(.2f);
     check("remaining in a pickup cannot award duplicate resources",h.race.cars[0].pickupEvent==collections&&a.race.cars[0].pickupEvent==collections&&b.race.cars[0].pickupEvent==collections&&c.race.cars[0].pickupEvent==collections);
-    h.race.recover(0,false);advance(.1f);
+    auto& blueCar=h.race.cars[0];auto& redCar=h.race.cars[1];
+    // Use the far straight. The earlier shooting fixture parks red beside
+    // pickup zero, where a magnet event can already have spent its charge.
+    constexpr int bottle=6;
+    const auto at=deathRacePickups()[bottle].pos;
+    blueCar.pos=at;blueCar.speed=0;blueCar.vel={};blueCar.nitro=0;
+    advance(.20f);
+    check("leader taking nitro leaves the trailing crew's copy visible",
+        a.race.cars[0].pickupTimers[bottle]>0&&a.race.cars[1].pickupTimers[bottle]==0&&blueCar.nitro>=h.race.config.pickupNitro);
+    blueCar.pos=deathRaceTrackAt(deathRaceProject(at).distance+19).pos;
+    redCar.pos=at;redCar.speed=0;redCar.vel={};redCar.nitro=0;redCar.protect=0;
+    advance(.16f);
+    logLine("[death-race-net] bottle timers %.2f %.2f, red nitro %.2f %.2f",a.race.cars[0].pickupTimers[bottle],
+        a.race.cars[1].pickupTimers[bottle],redCar.nitro,c.race.cars[1].nitro);
+    check("red collects the same nitro on every peer",
+        redCar.nitro>=h.race.config.pickupNitro&&a.race.cars[1].pickupTimers[bottle]>a.race.cars[0].pickupTimers[bottle]&&
+        b.race.cars[0].pickupTimers[bottle]>0&&std::fabs(c.race.cars[1].nitro-redCar.nitro)<.01f);
+    h.race.recover(0,false);h.race.recover(1,false);
+    blueCar.shield=redCar.shield=0;h.race.time=16.2f;
+    blueCar.passed=redCar.passed=0;
+    const auto road=deathRaceTrackAt(20);
+    blueCar.pos=road.pos;redCar.pos=deathRaceTrackAt(42).pos;
+    blueCar.yaw=redCar.yaw=std::atan2(-road.tangent.x,-road.tangent.z);
+    h.keys['W']=true;advance(.25f);h.keys['W']=false;
+    check("both crews receive chase assist and synchronized track event",
+        a.race.cars[0].arcade.pursuit>0&&b.race.cars[1].arcade.pursuit==0&&
+        c.race.cars[0].arcade.trackEvent!=DR_NORMAL&&a.race.cars[1].arcade.trackEvent==blueCar.arcade.trackEvent);
+    auto activate=[&](Game& player,int binding){
+        player.pressed[g_set.key[binding]]=true;step(.02f);player.pressed[g_set.key[binding]]=false;advance(.14f);
+    };
+    activate(a,ACT_GRENADE);
+    check("remote crew pulse warns both defenders and charges both attackers",
+        blueCar.arcade.warning>0&&c.race.cars[0].arcade.warning>0&&a.race.cars[1].arcade.pulseCooldown>17&&b.race.cars[1].arcade.pulseCooldown>17);
+    activate(c,ACT_GRENADE_TYPE);advance(1.12f);
+    check("remote guard intercepts the pulse on all four peers",
+        blueCar.arcade.cue==DR_COUNTER&&c.race.cars[0].arcade.cue==DR_COUNTER&&a.race.cars[0].arcade.burst>0&&b.race.cars[0].arcade.jam==0);
+    activate(h,ACT_GRENADE);advance(1.26f);
+    check("unopposed host pulse jams only the opposing crew",
+        redCar.arcade.jam>2&&a.race.cars[1].arcade.jam>2&&b.race.cars[1].arcade.jam>2&&c.race.cars[0].arcade.jam==0);
+    h.race.recover(0,false);h.race.recover(1,false);advance(.1f);
     const auto oldWire=deathRaceEncode(h.race);const auto oldEpoch=h.pvpm.epoch;
     for(auto* g:peers)g->net.setTestImpairment(.15f,.25f,200+g->net.myId());
     b.keys['W']=true;advance(1.1f);b.keys['W']=false;advance(.5f);
@@ -120,6 +159,16 @@ int runDeathRaceNetTests(Game&){
     check("deadline produces identical winner and completion on all four peers",h.pvpm.over&&a.pvpm.over&&b.pvpm.over&&c.pvpm.over&&h.pvpm.winnerTeam==0&&a.pvpm.winnerTeam==0&&b.pvpm.winnerTeam==0&&c.pvpm.winnerTeam==0);
     check("same lobby starts a clean rematch",h.pvpStart(PVP_DEATH_RACE));drain(950);advance(.2f);h.net.sendThrowable(oldWire,true);drain(200);
     check("stale prior-round state cannot overwrite rematch",h.pvpm.epoch>oldEpoch&&a.race.epoch==h.pvpm.epoch&&a.race.cars[0].passed==0&&!a.pvpm.over&&c.race.cars[1].destructions==0);
-    check("rematch resets pickups and component damage on every peer",a.race.pickupTimers[0]==0&&b.race.cars[0].tires[0]==h.race.config.tireHealth&&c.race.cars[0].shield==0);
+    check("rematch resets pickups and component damage on every peer",a.race.cars[0].pickupTimers[0]==0&&b.race.cars[0].tires[0]==h.race.config.tireHealth&&c.race.cars[0].shield==0);
+    check("rematch clears pulse, guard and jam on both teams",a.race.cars[1].arcade.jam==0&&b.race.cars[0].arcade.pulseCooldown==0&&c.race.cars[0].arcade.guardCooldown==0);
+    h.keys[g_set.key[ACT_FORWARD]]=true;
+    advance(std::max(0.f,h.race.countdown-.39f));
+    a.keys[g_set.key[ACT_FORWARD]]=b.keys[g_set.key[ACT_FORWARD]]=true;
+    advance(.20f);
+    check("remote late throttle arms a launch before green",redCar.arcade.launchArmed&&c.race.cars[1].arcade.launchArmed&&!blueCar.arcade.launchArmed);
+    advance(.40f);
+    check("both crews see the remote launch and only its car gains speed",
+        redCar.arcade.burst>0&&blueCar.arcade.burst==0&&redCar.speed>blueCar.speed&&
+        a.race.cars[1].arcade.cue==DR_LAUNCH&&b.race.cars[1].arcade.burst>0&&c.race.cars[0].arcade.burst==0);
     cleanup();logLine("[death-race-net] %d passed %d failed (localhost UDP, not a physical LAN)",pass,fail);return fail;
 }

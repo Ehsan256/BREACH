@@ -712,7 +712,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
 
     // ---------------- root (death: pivot about the feet)
     Mat4 rootBase = T(c.pos) * RY(c.yaw);
-    if (e.launch.roll != 0.0f || e.launch.pitch != 0.0f)     // RPG launch tumble about the body centre (rpg.h)
+    if (e.raceSeat<0 && (e.launch.roll != 0.0f || e.launch.pitch != 0.0f))     // RPG launch tumble about the body centre (rpg.h)
         rootBase = T(c.pos + Vec3(0, 0.9f, 0)) * RY(c.yaw) * RZ(e.launch.roll) * RX(e.launch.pitch) * T(0, -0.9f, 0);
     Mat4 deathXf;
     float tD = c.t;
@@ -743,7 +743,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             deathXf = T(0, lift, 0) * RY(sgnRoll * .24f * std::sin(PI * u)) * RZ(sgnRoll * th);
         }
     }
-    if(e.raceSeat>=0)rootBase=rootBase*Mat4::rotationX(e.racePitch)*Mat4::rotationZ(e.raceRoll);
+    if(e.raceSeat>=0)rootBase=T(c.pos)*deathRaceSeatRotation(e.raceYaw,e.racePitch,e.raceRoll,c.yaw);
     Mat4 body = rootBase * deathXf * scaleM(L.bulk * SC, SC, L.bulk * SC);
 
     // ---------------- locomotion parameters
