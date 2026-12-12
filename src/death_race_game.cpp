@@ -60,7 +60,8 @@ void Game::deathRaceUpdate(float dt){
     DeathRaceInput input;
     if(controls&&race.roleOf(me)==DR_DRIVER){input.throttle=float(actDown(ACT_FORWARD))-float(actDown(ACT_BACK));input.steer=float(actDown(ACT_RIGHT))-float(actDown(ACT_LEFT));input.brake=actDown(ACT_JUMP);input.recover=keys[VK_BACK];input.nitro=actDown(ACT_SPRINT);}
     raceRt.input=input;
-    const int action=pressed['F']?DR_EXCHANGE:actPressed(ACT_GRENADE)?DR_PULSE:actPressed(ACT_GRENADE_TYPE)?DR_GUARD:-1;
+    const int action=pressed['F']?DR_EXCHANGE:pressed['H']?DR_GRAPPLE:pressed['O']?DR_OIL:
+        actPressed(ACT_GRENADE)?DR_PULSE:actPressed(ACT_GRENADE_TYPE)?DR_GUARD:-1;
     if(controls&&action>=0){
         if(authority){if(race.use(me,action))raceRt.sync=0;}
         else {std::ostringstream o;o<<"DRA "<<race.epoch<<' '<<++raceRt.action<<' '<<playerState->life<<' '<<vehicle->revision<<' '<<action;net.sendThrowable(o.str(),true);}
@@ -99,6 +100,7 @@ void Game::deathRaceUpdate(float dt){
         }
     }
     if(raceRt.announced!=race.phase){raceRt.announced=race.phase;if(race.phase==DR_RACING){addFeed("DEATH RACE - DRIVE / F SWAP SEATS / WIN THE CIRCUIT",{1,.78f,.3f});audio.play(SND_WAVE_START,.6f);}}
+    deathRaceRushEffects(dt);
     deathRaceEffects(dt);
     for(int t=0;t<2;t++)if(raceRt.wrecks[t]!=race.cars[t].destructions){raceRt.wrecks[t]=race.cars[t].destructions;
         audio.playAt(SND_EXPLOSION,race.cars[t].pos,cameraPos(),cameraRight(),.85f);
@@ -133,7 +135,7 @@ bool Game::deathRaceRead(int sender,const std::string& line){
     }
     if(tag=="DRA"){
         int revision,action;
-        if(!(in>>revision>>action)||in>>extra||revision!=c->revision||request<=lease.action||action<DR_EXCHANGE||action>DR_GUARD)return false;
+        if(!(in>>revision>>action)||in>>extra||revision!=c->revision||request<=lease.action||action<DR_EXCHANGE||action>DR_OIL)return false;
         lease.action=request;
         if(!race.use(sender,action))return false;
         raceRt.sync=0;++race.sequence;net.sendThrowable(deathRaceEncode(race),true);return true;

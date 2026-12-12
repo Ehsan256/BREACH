@@ -380,6 +380,13 @@ void Game::update(float dt) {
             } else m = MUSIC_OFF;
         }
         else if (christmasOn()) m = MUSIC_OFF;
+        else if (deathRaceOn()&&race.phase==DR_RACING){
+            const auto* car=deathRaceVehicle(pvpLocalId());
+            const bool finale=car&&car->rush.finalLap;
+            m=finale?MUSIC_BOSS:MUSIC_COMBAT;
+            ti=finale?1.f:race.potato.carrier>=0?.80f:.35f;
+            if(state==ST_PAUSE)ti*=.3f;
+        }
         else if (gameMode == MODE_EXTRACTION) {
             float danger = 0;
             for (const auto& e : enemies) if (e.alive && e.creature >= 0) {

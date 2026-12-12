@@ -1,0 +1,178 @@
+#include "death_race_rush.h"
+#include "death_race_arcade.h"
+#include <algorithm>
+#include <cmath>
+
+namespace circuit {
+DeathRaceWindow window(const DeathRaceState& s){
+    if(s.finalAt<0)return deathRaceWindow(s.epoch,s.time);
+    // Change the speed of the quiet part of the clock without interrupting
+    // the event already on screen when the first car starts its last lap.
+    constexpr float quiet=raceArcade::quietTime,active=raceArcade::eventTime;
+    constexpr float cycle=quiet+active,fast=quiet*.5f+active;
+    const int period=int(s.finalAt/cycle);
+    const float elapsed=s.finalAt-period*cycle;
+    const float scaled=elapsed-std::min(quiet,elapsed)*.5f+s.time-s.finalAt;
+    const int n=int(scaled/fast);
+    const float phase=scaled-n*fast;
+    const float clock=(period+n)*cycle+phase+std::min(quiet*.5f,phase);
+    auto w=deathRaceWindow(s.epoch,clock);
+    if(w.active==DR_NORMAL)w.seconds*=.5f;
+    return w;
+}
+bool hookTarget(const DeathRaceState& s,int team){
+    const auto& c=s.cars[team];const auto& other=s.cars[1-team];
+    const auto delta=other.pos-c.pos;
+    const float gap=deathRaceProgress(other)-deathRaceProgress(c);
+    if(!raceArcade::running(c)||!raceArcade::running(other)||other.shield>0||other.protect>0||
+       c.rush.route!=other.rush.route||gap<6||gap>hookRange+5||length2(delta)>hookRange*hookRange||
+       dot(delta,Vec3(-std::sin(c.yaw),0,-std::cos(c.yaw)))<5)return false;
+    if(c.rush.route<0)for(int i=0;i<2;++i){
+        const auto tr=train(i,s.time);
+        if(tr.blocked&&dot(c.pos-tr.rail.pos,tr.rail.tangent)<0&&dot(other.pos-tr.rail.pos,tr.rail.tangent)>0)return false;
+    }
+    return true;
+}
+bool deploy(DeathRaceState& s,int team,int actor,int action){
+    auto& c=s.cars[team];auto& r=c.rush;
+    if(action==DR_GRAPPLE){
+        if((c.gunner&&c.gunner!=actor)||r.hookCooldown>0||!hookTarget(s,team))return false;
+        r.hook=hookSeconds;r.hookCooldown=hookRecharge;
+    }else if(action==DR_OIL){
+        if(r.oils<=0||r.oilCooldown>0||!c.grounded||c.speed<6)return false;
+        auto& slot=r.slicks[r.slicks[0].life<=r.slicks[1].life?0:1];
+        slot.pos=c.pos+Vec3(std::sin(c.yaw),0,std::cos(c.yaw))*3.3f;
+        const auto road=deathRaceProject(slot.pos);
+        slot.pos.y=r.route<0?road.pos.y:routeHeight(r.route,road.distance);
+        slot.life=oilSeconds;
+        --r.oils;r.oilCooldown=oilWait;
+    }else return false;
+    ++s.event;
+    return true;
+}
+
+void hazards(DeathRaceState& s,int team,Vec3 previous){
+    auto& car=s.cars[team];auto& r=car.rush;
+    if(!raceArcade::running(car))return;
+    if(r.route==timber){
+        const float d=deathRaceProject(car.pos).distance;
+        for(int i=0;i<3;++i){
+            const int bit=1<<i;
+            if((r.planks&bit)||d<routes()[timber].begin+68+i*58)continue;
+            r.planks|=bit;
+            auto& other=s.cars[1-team];
+            if(other.passed/DEATH_RACE_GATES==car.passed/DEATH_RACE_GATES)other.rush.planks|=bit;
+            car.speed*=.965f;++s.event;
+        }
+    }
+    if(r.route<0)for(int i=0;i<2;++i){
+        const auto tr=train(i,s.time);
+        if(!tr.blocked||length2(car.pos-tr.rail.pos)>25*25)continue;
+        const auto dir=tr.rail.tangent;
+        const float old=dot(previous-tr.rail.pos,dir),now=dot(car.pos-tr.rail.pos,dir);
+        if((old<=0&&now> -6)||(old>0&&now<6)){
+            // The barrier closes just before the nose reaches the road. A
+            // car already on the rails is cleared onto the nearest side.
+            car.pos+=dir*((old<=0?-6.f:6.f)-now);
+            car.vel={};car.speed=0;car.boosting=false;car.braking=true;
+            if(!r.trainStop)++s.event;
+            r.trainStop=true;
+        }
+    }
+    if(!car.grounded||car.protect>0||car.shield>0||r.skid!=0)return;
+    const auto step=car.pos-previous;
+    for(auto& slick:s.cars[1-team].rush.slicks)if(slick.life>0){
+        const float u=clampf(dot(slick.pos-previous,step)/std::max(.001f,length2(step)),0,1);
+        const Vec3 delta=lerp(previous,car.pos,u)-slick.pos;
+        if(std::fabs(delta.y)>1.1f||delta.x*delta.x+delta.z*delta.z>2.55f*2.55f)continue;
+        const float side=dot(delta,Vec3(std::cos(car.yaw),0,-std::sin(car.yaw)));
+        r.skid=side<0?-1.45f:1.45f;
+        slick.life=0;car.speed*=.92f;car.driftTime=0;++s.event;
+        break;
+    }
+}
+
+static float nextPotato(const DeathRaceState& s){
+    unsigned seed=unsigned(s.epoch)*2654435761u+unsigned(s.potato.blasts+1)*2246822519u;
+    seed^=seed>>16;
+    return s.time+(s.finalAt<0?20.f:12.f)+float(seed%1000)*.009f;
+}
+}
+
+void DeathRaceState::rushGate(int team){
+    auto& c=cars[team];
+    if(c.passed%DEATH_RACE_GATES==0&&c.finishAt<0){
+        c.rush.oils=2;c.rush.planks=0;
+    }
+    if(finalAt<0&&c.passed>=(config.laps-1)*DEATH_RACE_GATES){
+        finalAt=time;
+        for(auto& car:cars)car.rush.finalLap=true;
+        if(potato.next>time+16)potato.next=time+16;
+        ++event;
+    }
+}
+
+void DeathRaceState::rushTick(float dt){
+    if(config.laps==1&&finalAt<0)rushGate(0);
+    for(int t=0;t<2;++t){
+        auto& c=cars[t];auto& r=c.rush;
+        const auto& rival=cars[1-t];
+        const float recharge=dt*(r.finalLap?2:1);
+        r.hookCooldown=std::max(0.f,r.hookCooldown-recharge);
+        r.oilCooldown=std::max(0.f,r.oilCooldown-recharge);
+        r.revenge=std::max(0.f,r.revenge-dt);
+        for(auto& slot:r.slicks)slot.life=std::max(0.f,slot.life-dt);
+        if(r.hook>0){
+            const bool dodged=std::fabs(rival.steer)>.77f&&rival.speed>12;
+            r.hook=std::max(0.f,r.hook-dt);
+            if(dodged||!circuit::hookTarget(*this,t))r.hook=0;
+            if(r.hook>0){
+                const Vec3 right(std::cos(c.yaw),0,-std::sin(c.yaw));
+                // Pull laterally toward the moving target without rotating
+                // the driver's camera or overriding their steering input.
+                c.vel+=right*(clampf(dot(rival.pos-c.pos,right)*1.6f,-8,8)*dt);
+            }
+            if(r.hook==0)++event;
+        }
+        if(r.trainStop){
+            bool closed=false;
+            for(int i=0;i<2;++i){
+                const auto tr=circuit::train(i,time);
+                closed|=tr.blocked&&length2(c.pos-tr.rail.pos)<12*12;
+            }
+            if(!closed)r.trainStop=false;
+        }
+    }
+}
+
+void DeathRaceState::rushContact(float dt,bool contact){
+    auto& p=potato;
+    const bool enter=contact&&!p.touching;
+    p.touching=contact;
+    if(p.carrier<0){
+        if(p.next==0)p.next=circuit::nextPotato(*this);
+        if(time<p.next||!raceArcade::running(cars[0])||!raceArcade::running(cars[1])||
+           cars[0].protect>0||cars[1].protect>0)return;
+        const float lead=deathRaceProgress(cars[0])-deathRaceProgress(cars[1]);
+        if(std::fabs(lead)<1)return;
+        p.carrier=lead>0?0:1;p.fuse=circuit::hotSeconds;p.lock=0;++event;
+        return;
+    }
+    if(cars[p.carrier].respawn>0||!cars[p.carrier].driver){
+        p.carrier=-1;p.fuse=p.lock=0;p.next=circuit::nextPotato(*this);++event;
+        return;
+    }
+    p.lock=std::max(0.f,p.lock-dt);
+    p.fuse=std::max(0.f,p.fuse-dt);
+    const auto& recipient=cars[1-p.carrier];
+    if(p.fuse>0&&enter&&p.lock<=0&&recipient.protect<=0&&recipient.respawn<=0&&recipient.driver){
+        p.carrier=1-p.carrier;p.lock=1;++event;
+    }
+    if(p.fuse<=0){
+        const int team=p.carrier;
+        auto& c=cars[team];
+        c.nitro=0;c.boosting=false;c.arcade.burst=0;
+        damage(team,config.health*.36f,0);
+        p.lastBlast=team;++p.blasts;p.carrier=-1;p.lock=0;p.next=circuit::nextPotato(*this);++event;
+    }
+}
