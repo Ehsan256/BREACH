@@ -1,4 +1,5 @@
 #include "game.h"
+#include "death_race_rush.h"
 #include <cmath>
 #include <memory>
 
@@ -96,6 +97,8 @@ int runDeathRaceNetTests(Game&){
     advance(.5f);check("two-second automatic respawn preserves driver's role",b.state==ST_PLAY&&b.pvpAppliedLife>life&&h.race.cars[1].driver==bid&&h.race.cars[1].driverAlive);
     h.deathRaceDamageCar(1,h.race.config.health+1,hid);advance(.1f);check("destruction and crew deaths replicate to all four peers",h.race.cars[1].destructions==1&&a.race.cars[1].health==0&&b.race.cars[1].respawn>0&&c.race.cars[1].destructions==1);
     advance(6.3f);check("vehicle and both players recover without losing roles",h.race.cars[1].health==h.race.config.health&&a.state==ST_PLAY&&b.state==ST_PLAY&&a.race.cars[1].driver==bid&&b.race.cars[1].gunner==aid);
+    check("wreck revenge and protection reach driver, gunner and opposition",
+        b.race.cars[1].rush.revenge>7&&a.race.cars[1].protect>2&&c.race.cars[1].rush.revenge>7);
     // The host simulates a hard obstacle collision; clients consume the same
     // extended snapshot and keep all occupants attached during the roll.
     h.race.cars[0].protect=0;h.race.cars[0].speed=30;h.race.cars[0].vel=deathRaceTrackAt(2).tangent*30;
@@ -149,6 +152,58 @@ int runDeathRaceNetTests(Game&){
     activate(h,ACT_GRENADE);advance(1.26f);
     check("unopposed host pulse jams only the opposing crew",
         redCar.arcade.jam>2&&a.race.cars[1].arcade.jam>2&&b.race.cars[1].arcade.jam>2&&c.race.cars[0].arcade.jam==0);
+    auto stage=[&](DeathRaceCar& car,float d,float speed=0){
+        const auto road=deathRaceTrackAt(d);
+        car.pos=road.pos;car.vel=road.tangent*speed;car.speed=speed;car.grounded=true;
+        car.yaw=std::atan2(-road.tangent.x,-road.tangent.z);
+        car.passed=int(d*DEATH_RACE_GATES/deathRaceTrackLength());car.shield=car.protect=0;
+    };
+    auto press=[&](Game& player,int key){
+        player.pressed[key]=true;step(.02f);player.pressed[key]=false;advance(.14f);
+    };
+    h.race.potato={};h.race.potato.next=200;
+    stage(blueCar,510);stage(redCar,545);advance(.12f);
+    press(h,'H');
+    check("paired driver cannot steal the rear gunner's hook",blueCar.rush.hook==0&&blueCar.rush.hookCooldown==0);
+    press(c,'H');
+    check("remote gunner pulls the authoritative car and all peers see the cable",
+        blueCar.speed>0&&blueCar.rush.hook>3&&a.race.cars[0].rush.hook>3&&b.race.cars[0].rush.hook>3&&c.race.cars[0].rush.hookCooldown>24);
+    press(b,g_set.key[ACT_GRENADE_TYPE]);
+    check("opposing remote guard cuts the cable everywhere",!blueCar.rush.hook&&!c.race.cars[0].rush.hook&&!a.race.cars[0].rush.hook&&redCar.shield>0);
+    stage(blueCar,510,23);stage(redCar,535,21);
+    b.keys['W']=h.keys['W']=true;advance(.14f);
+    // Issue both requests on the same update, before either seat has seen
+    // the host acknowledge the other seat's request.
+    a.pressed['O']=b.pressed['O']=true;step(.02f);
+    a.pressed['O']=b.pressed['O']=false;advance(.30f);
+    check("simultaneous seat requests spend one oil charge and publish one slick",
+        redCar.rush.oils==1&&a.race.cars[1].rush.oils==1&&b.race.cars[1].rush.slicks[0].life>0&&c.race.cars[1].rush.slicks[1].life==0);
+    advance(.74f);h.keys['W']=b.keys['W']=false;
+    check("only the following car skids and the slick disappears on all four peers",
+        blueCar.rush.skid!=0&&redCar.rush.skid==0&&b.race.cars[0].rush.skid!=0&&c.race.cars[1].rush.slicks[0].life==0&&a.race.cars[1].rush.slicks[0].life==0);
+    stage(blueCar,510);stage(redCar,535);
+    h.race.potato.next=h.race.time+.02f;advance(.14f);
+    check("hot potato leader and fuse replicate",h.race.potato.carrier==1&&a.race.potato.carrier==1&&c.race.potato.fuse>11);
+    stage(redCar,514);advance(.14f);
+    check("contact changes carrier once on every peer",h.race.potato.carrier==0&&a.race.potato.carrier==0&&b.race.potato.carrier==0&&c.race.potato.lock>0);
+    stage(redCar,535);h.race.potato.fuse=.1f;blueCar.health=h.race.config.health;blueCar.nitro=60;
+    advance(.22f);
+    check("hot potato expiry converges on one health and nitro result",
+        h.race.potato.blasts==1&&a.race.potato.blasts==1&&b.race.cars[0].nitro==0&&std::fabs(c.race.cars[0].health-blueCar.health)<.05f);
+    const auto crossing=circuit::train(0,9.5f);h.race.time=9.5f;
+    stage(blueCar,crossing.rail.distance-10,30);h.keys['W']=true;advance(.3f);h.keys['W']=false;
+    check("host barrier holds the same car for every crew",blueCar.rush.trainStop&&a.race.cars[0].rush.trainStop&&b.race.cars[0].speed==0&&c.race.cars[0].rush.trainStop);
+    h.race.time=15;advance(.14f);
+    check("crossing reopens on remote peers",!blueCar.rush.trainStop&&!a.race.cars[0].rush.trainStop);
+    const auto& lane=circuit::routes()[circuit::timber];
+    stage(redCar,lane.begin-1,30);redCar.pos+=Mat4::rotationY(redCar.yaw).transformDir({-6.4f,0,0});
+    b.keys['W']=true;advance(.22f);b.keys['W']=false;
+    check("driving onto a side road replicates the accepted branch",redCar.rush.route==circuit::timber&&
+        c.race.cars[1].rush.route==circuit::timber&&b.race.cars[1].rush.route==circuit::timber);
+    stage(blueCar,deathRaceTrackLength()-1,20);blueCar.rush.oils=0;advance(.22f);
+    check("lap transition gives one oil refill and synchronizes madness for everyone",blueCar.rush.oils==2&&redCar.rush.oils==1&&
+        a.race.cars[0].rush.finalLap&&b.race.cars[1].rush.finalLap&&c.race.finalAt==a.race.finalAt);
+    blueCar.passed=redCar.passed=0;
     h.race.recover(0,false);h.race.recover(1,false);advance(.1f);
     const auto oldWire=deathRaceEncode(h.race);const auto oldEpoch=h.pvpm.epoch;
     for(auto* g:peers)g->net.setTestImpairment(.15f,.25f,200+g->net.myId());
@@ -161,6 +216,8 @@ int runDeathRaceNetTests(Game&){
     check("stale prior-round state cannot overwrite rematch",h.pvpm.epoch>oldEpoch&&a.race.epoch==h.pvpm.epoch&&a.race.cars[0].passed==0&&!a.pvpm.over&&c.race.cars[1].destructions==0);
     check("rematch resets pickups and component damage on every peer",a.race.cars[0].pickupTimers[0]==0&&b.race.cars[0].tires[0]==h.race.config.tireHealth&&c.race.cars[0].shield==0);
     check("rematch clears pulse, guard and jam on both teams",a.race.cars[1].arcade.jam==0&&b.race.cars[0].arcade.pulseCooldown==0&&c.race.cars[0].arcade.guardCooldown==0);
+    check("rematch clears new crew equipment, hazards and final-lap state",
+        a.race.cars[0].rush.hookCooldown==0&&b.race.cars[1].rush.oils==2&&c.race.potato.blasts==0&&!c.race.cars[0].rush.finalLap);
     h.keys[g_set.key[ACT_FORWARD]]=true;
     advance(std::max(0.f,h.race.countdown-.39f));
     a.keys[g_set.key[ACT_FORWARD]]=b.keys[g_set.key[ACT_FORWARD]]=true;

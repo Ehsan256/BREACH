@@ -1,0 +1,159 @@
+#include "game.h"
+#include "death_race_rush.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+void Game::deathRaceRushHud(){
+    using namespace circuit;
+    const int own=race.teamOf(pvpLocalId());
+    if(own<0)return;
+    const auto& c=race.cars[own];const auto& r=c.rush;
+    const auto& p=race.potato;const auto& enemy=race.cars[1-own];
+    const float s=std::min(width/1280.f,height/720.f);
+    const Vec4 dark(.015f,.028f,.05f,.91f),amber(1,.74f,.16f,1),red(1,.27f,.10f,1),cyan(.28f,.89f,1,1),white(.95f,.98f,1,1);
+    auto badge=[&](float center,float y,float w,const std::string& text,Vec4 color,float fill=1){
+        const float scale=std::min(.49f*s,(w-15)*s/std::max(1.f,fontSmall.measure(text,1)));
+        hud.rect(center-w*.5f*s,y*s,w*s,28*s,dark);
+        hud.rect(center-w*.5f*s,(y+25)*s,w*s*clampf(fill,0,1),3*s,color);
+        hud.centered(fontSmall,center,(y+6)*s,scale,color,text);
+    };
+    if(r.finalLap){
+        const float u=clampf(raceRt.finalBanner/3,0,1);
+        badge(width*.5f,48,218+64*u,u>0?"FINAL LAP MADNESS  /  HALF COOLDOWNS":"FINAL LAP MADNESS",amber);
+        if(u>0)for(int side:{-1,1})for(int j=0;j<4;++j){
+            const float x=width*.5f+side*(159+j*9+(g_set.reduceMotion?0:18*(1-u)))*s;
+            hud.line(x,51*s,x-8*s,72*s,5*s,{1,.65f,.1f,u});
+        }
+    }
+    const float box=width-163*s;
+    if(p.carrier>=0){
+        const bool mine=p.carrier==own;
+        const float beat=std::sin(race.time*(p.fuse<3?22:9));
+        const Vec4 accent=mine?red:amber;
+        const float x=width-307*s;
+        hud.rect(x,18*s,289*s,79*s,dark);
+        hud.rect(x,18*s,5*s,79*s,accent);
+        hud.text(fontSmall,x+14*s,27*s,.56f*s,accent,"HOT POTATO");
+        char digits[24];std::snprintf(digits,sizeof digits,"%04.1f",p.fuse);
+        hud.centered(fontBig,x+232*s,22*s,.49f*s,p.fuse<3&&beat>0?red:white,digits);
+        const std::string action=p.lock>0?"TRANSFER LOCK  /  1 S":mine?"TOUCH RIVAL TO PASS":"KEEP CLEAR OF RIVAL";
+        hud.text(fontSmall,x+14*s,60*s,.47f*s,white,action);
+        hud.rect(x+14*s,85*s,260*s*p.fuse/hotSeconds,4*s,accent);
+        if(mine&&!g_set.reduceMotion)for(int side:{0,1})
+            hud.rect(side?width-6*s:0,0,6*s,float(height),{1,.18f,.03f,.4f+.3f*beat});
+    }
+    if(r.revenge>0){
+        const auto label=raceRt.revengeBanner>0?"REVENGE ACTIVATED":"REVENGE  /  FREE NITRO";
+        badge(box,101,286,std::string(label)+"  "+std::to_string(int(std::ceil(r.revenge)))+" S",red,r.revenge/revengeTime);
+    }
+    if(enemy.rush.hook>0)badge(box,134,286,"HOOKED  /  SHARP TURN OR GUARD",red,enemy.rush.hook/hookSeconds);
+    else if(r.hook>0)badge(box,134,286,"CABLE ATTACHED",cyan,r.hook/hookSeconds);
+    if(r.skid!=0)badge(box,166,286,r.skid>0?"OIL  /  STEER LEFT":"OIL  /  STEER RIGHT",amber,std::fabs(r.skid)/1.45f);
+
+    const float d=deathRaceProject(c.pos).distance;
+    const float left=291*s;
+    if(r.route>=0){
+        const auto& path=routes()[r.route];
+        badge(left,58,213,path.name,cyan,(d-path.begin)/(path.end-path.begin));
+    }else for(const auto& path:routes()){
+        const float gap=path.begin-d;
+        if(gap<=0||gap>125)continue;
+        badge(left,58,213,std::string(path.side<0?"LEFT  /  ":"RIGHT  /  ")+path.name,amber);
+        badge(left,88,213,"GOLD LANE  "+std::to_string(int(std::ceil(gap)))+" M",white,1-gap/125);
+    }
+    for(int j=0;j<2;++j){
+        const auto tr=circuit::train(j,race.time);
+        const float gap=tr.rail.distance-d;
+        if(gap< -5||gap>175)continue;
+        if(r.route>=0){
+            if(tr.blocked)badge(left,121,213,"UNDERPASS OPEN",cyan);
+        }else if(tr.approach||tr.blocked){
+            badge(left,121,213,std::string(tr.blocked?"TRACK CLOSED  ":"TRAIN IN  ")+std::to_string(int(std::ceil(tr.until)))+" S",red,tr.until/5.5f);
+        }
+    }
+}
+
+void Game::deathRaceRushEffects(float dt){
+    using namespace circuit;
+    if(race.phase!=DR_RACING||!raceRt.ready)return;
+    const int own=race.teamOf(pvpLocalId());
+    if(own<0)return;
+    dt=clampf(dt,0,.1f);
+    const auto eye=cameraPos();const bool first=!raceRt.effectsReady;
+    const auto& p=race.potato;
+    raceRt.finalBanner=std::max(0.f,raceRt.finalBanner-dt);
+    raceRt.revengeBanner=std::max(0.f,raceRt.revengeBanner-dt);
+    if(p.carrier!=raceRt.lastCarrier){
+        raceRt.lastCarrier=p.carrier;raceRt.beep=0;
+        if(p.carrier>=0)audio.play(SND_RACE_HOOK,.46f,0,.82f);
+    }
+    if(p.carrier>=0){
+        raceRt.beep-=dt;
+        if(raceRt.beep<=0){
+            audio.play(SND_RACE_BEEP,p.carrier==own?.60f:.33f,0,1+.55f*(1-p.fuse/hotSeconds));
+            raceRt.beep=p.fuse<3?.12f+.09f*p.fuse:.44f+.035f*p.fuse;
+        }
+    }
+    if(p.blasts!=raceRt.lastBlasts){
+        raceRt.lastBlasts=p.blasts;
+        if(!first&&p.lastBlast>=0){
+            const auto& c=race.cars[p.lastBlast];
+            if(c.respawn<=0){
+                audio.playAt(SND_EXPLOSION,c.pos,eye,cameraRight(),.76f);
+                rpgBlastFx(c.pos+Vec3(0,2,0),3,{0,1,0},false);
+            }
+            deathRaceNotice(p.lastBlast==own?"HOT POTATO / NITRO LOST":"RIVAL LOST NITRO");
+        }
+    }
+    for(int i=0;i<2;++i){
+        const auto tr=circuit::train(i,race.time);
+        const int phase=tr.approach?1:tr.blocked?2:0;
+        const bool audible=length2(tr.rail.pos-eye)<170*170;
+        if(audible&&phase&&phase!=raceRt.trainPhase[i])
+            audio.playAt(SND_RACE_HORN,tr.rail.pos,eye,cameraRight(),.75f,phase==1?1:.86f);
+        raceRt.trainPhase[i]=audible?phase:-1;
+        raceRt.trainSound[i]-=dt;
+        if(audible&&tr.blocked&&raceRt.trainSound[i]<=0){
+            audio.playAt(SND_RACE_RAIL,tr.rail.pos,eye,cameraRight(),.60f);
+            raceRt.trainSound[i]=.46f;
+        }
+    }
+    auto particle=[&](Vec3 pos,Vec3 velocity,Vec3 color,float life,float size,bool flame){
+        if(!fxRoom(10)||length2(pos-eye)>90*90)return;
+        Particle fxp;fxp.pos=pos;fxp.vel=velocity;fxp.color=color;fxp.life=fxp.maxLife=life;
+        fxp.size0=size;fxp.size1=size*2.2f;fxp.texKind=flame?5:3;fxp.alpha=flame?.82f:.56f;
+        fxp.additive=flame;fxp.drag=1.4f;fxp.gravity=flame?0:.45f;fx.ps.push_back(fxp);
+    };
+    for(int t=0;t<2;++t){
+        const auto& c=raceRt.visual[t];const auto& r=c.rush;const auto& before=raceRt.effects[t].rush;
+        if(!first){
+            if(t==own&&r.finalLap&&!before.finalLap){raceRt.finalBanner=3;audio.play(SND_WAVE_START,.63f,0,1.18f);}
+            if(t==own&&r.revenge>0&&before.revenge<=0){raceRt.revengeBanner=2;audio.play(SND_POWERUP,.58f,0,.77f);}
+            if(r.hook>0){
+                raceRt.cableSound[t]-=dt;
+                if(before.hook<=0||raceRt.cableSound[t]<=0){
+                    const float tension=clampf(length(c.pos-raceRt.visual[1-t].pos)/hookRange,0,1);
+                    audio.play(SND_RACE_HOOK,before.hook<=0?.55f:.13f,0,.86f+tension*.36f);
+                    raceRt.cableSound[t]=.84f-.3f*tension;
+                }
+            }
+            if(r.hook<=0&&before.hook>0)audio.play(SND_RACE_HOOK,.36f,0,.59f);
+            if(r.skid!=0&&before.skid==0)audio.playAt(SND_RACE_SKID,c.pos,eye,cameraRight(),.7f,.76f);
+            if(t==own&&r.oils<before.oils)audio.play(SND_RACE_TIRE,.27f,0,.75f);
+            if(r.route==timber&&(r.planks&~before.planks)){
+                audio.playAt(SND_RACE_WOOD,c.pos,eye,cameraRight(),.82f);
+                for(int j=0;j<13;++j)particle(c.pos+Vec3(0,1.25f,0),{std::sin(j*2.f)*6,1.f+j*.35f,std::cos(j*2.f)*4},
+                    {.72f,.39f,.16f},.52f,.13f,false);
+            }
+        }
+        if(c.respawn>0||raceRt.fxClock>dt||dt<=0)continue;
+        const auto xf=deathRaceTransform(c);
+        for(int side:{-1,1}){
+            if(r.skid!=0)particle(xf.transformPoint({side*1.06f,.25f,1.66f}),xf.transformDir({side*1.8f,2.1f,4}),
+                {.57f,.56f,.65f},.65f,.34f,false);
+            if(r.revenge>0)particle(xf.transformPoint({side*.68f,.68f,2.6f}),xf.transformDir({0,.52f,7}),
+                {1.6f,.09f,.02f},.36f,.24f,true);
+        }
+    }
+}

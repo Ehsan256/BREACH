@@ -963,6 +963,9 @@ private:
     void deathRaceKillCrew(int);
     void deathRaceDraw(bool shadow=false);
     void deathRaceHud();
+    void deathRaceRushHud();
+    void deathRaceRushDraw();
+    void deathRaceRushEffects(float);
     void deathRaceEffects(float);
     void deathRaceNotice(const std::string&);
     void deathRaceGlass();

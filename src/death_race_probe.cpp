@@ -1,5 +1,6 @@
 #include "game.h"
 #include "gfx_perf.h"
+#include "death_race_rush.h"
 #include <cstdlib>
 #include <cmath>
 
@@ -63,14 +64,40 @@ void deathRaceNativeProbe(Game& g,float){
         if(mode=="pulse"){c.arcade.warning=.89f;g.race.cars[1].arcade.pulseCooldown=17.6f;}
         if(mode=="launch"){g.race.phase=DR_COUNTDOWN;g.race.countdown=.42f;}
     }
+    const int branch=mode=="ice-lake"?0:mode=="timber"?1:mode=="ridge"?2:mode=="rooftop"?3:mode=="subway"?4:-1;
+    const bool spectacle=mode=="grapple"||mode=="oil"||mode=="revenge"||mode=="potato"||mode=="madness";
+    const bool rail=mode=="freight";
+    if(branch>=0||spectacle||rail){
+        const float d=branch>=0?circuit::routes()[branch].begin+(branch==1?46:branch==3?143:92):
+            rail?circuit::train(0,0).rail.distance-22:520;
+        g.race.time=rail?9.96f:mode=="madness"?68:12;g.race.potato.next=500;
+        for(int j=0;j<2;++j){
+            auto& subject=g.race.cars[j];
+            const float at=d+j*(spectacle?17:160);
+            const auto road=!j&&branch>=0?circuit::branch(branch,at):deathRaceTrackAt(at);
+            subject.pos=road.pos;subject.yaw=std::atan2(-road.tangent.x,-road.tangent.z);
+            subject.passed=int(at*DEATH_RACE_GATES/deathRaceTrackLength());
+            subject.rush.route=j?-1:branch;subject.rush.planks=0;
+            subject.speed=rail?0:28;subject.vel=road.tangent*subject.speed;
+            if(mode=="madness"){subject.passed+=DEATH_RACE_GATES;subject.rush.finalLap=true;}
+        }
+        if(mode=="potato"){g.race.potato.carrier=0;g.race.potato.fuse=2.56f;}
+        if(mode=="madness"){g.race.finalAt=66;g.raceRt.finalBanner=1.85f;}
+        if(mode=="grapple"){c.rush.hook=2;c.rush.hookCooldown=23;}
+        if(mode=="oil"){c.rush.skid=1.18f;g.race.cars[1].rush.slicks[0]={deathRaceTrackAt(d+7).pos,8};}
+        if(mode=="revenge"){c.rush.revenge=7;g.raceRt.revengeBanner=1.3f;}
+    }
     if(cockpit){c.speed=mode=="cockpit-brake"?8:24;c.acceleratorPedal=mode=="cockpit-brake"?0:1;c.brakePedal=mode=="cockpit-brake"?1:0;c.steer=mode=="cockpit-brake"?-.65f:.65f;c.nitro=65;c.braking=mode=="cockpit-brake";}
     g.raceRt.visual=g.race.cars;
-    g.freecam=mode!="driver"&&mode!="gunner"&&mode!="window"&&!cockpit&&!arcade;
+    g.freecam=mode!="driver"&&mode!="gunner"&&mode!="window"&&!cockpit&&!arcade&&!rail&&branch!=1&&branch!=4&&mode!="madness";
     if(g.freecam){
         const Mat4 transform=Mat4::translation(c.pos)*Mat4::rotationY(c.yaw);
         Vec3 offset=mode=="overview"?Vec3(0,85,-95):mode=="rear"||mode=="boost"||mode=="brake"?Vec3(7,4,9):mode=="ice"?Vec3(-8,11,-12):Vec3(-7,4,-8);
         if(mode=="rollover")offset={-5.6f,1.95f,.5f};
-        const Vec3 focus=mode=="pickups"?deathRacePickups()[0].pos:c.pos+Vec3(0,1,0);
+        if(spectacle||branch>=0)offset={-4,5,7};
+        if(mode=="grapple"||mode=="oil")offset={-6,5,6};
+        const auto forward=transform.transformDir({0,0,-1});
+        const Vec3 focus=mode=="pickups"?deathRacePickups()[0].pos:c.pos+Vec3(0,1,0)+forward*(spectacle||branch>=0?4.f:0.f);
         g.freecamPos=mode=="pickups"?focus+Vec3(4,3,5):transform.transformPoint(offset);Vec3 look=normalize(focus-g.freecamPos);
         g.freecamYaw=std::atan2(-look.x,-look.z);g.freecamPitch=std::asin(look.y);
     }else{

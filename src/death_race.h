@@ -38,7 +38,7 @@ int deathRaceMapId();
 struct DeathRaceInput { float throttle=0,steer=0;bool brake=false,recover=false,nitro=false;int sequence=0; };
 struct DeathRaceActor { int id=0,team=-1,life=0;bool alive=false,connected=false; };
 constexpr int DEATH_RACE_PICKUPS=9;
-enum DeathRaceAction { DR_EXCHANGE,DR_PULSE,DR_GUARD };
+enum DeathRaceAction { DR_EXCHANGE,DR_PULSE,DR_GUARD,DR_GRAPPLE,DR_OIL };
 enum DeathRaceEvent { DR_NORMAL,DR_FRENZY,DR_MAGNET,DR_MOON };
 enum DeathRaceCue { DR_QUIET,DR_LAUNCH,DR_SLINGSHOT,DR_DRIFT_EXIT,DR_FAST_LANE,DR_SERVICE,DR_RING,DR_COUNTER,DR_ESCAPED,DR_JAMMED,DR_PULSE_SENT,DR_GUARDED };
 struct DeathRaceArcade {
@@ -46,6 +46,18 @@ struct DeathRaceArcade {
     float pulseCooldown=0,guardCooldown=0,warning=0,jam=0;
     int cue=DR_QUIET,serial=0,ringMask=0,trackEvent=DR_NORMAL;
     bool launchArmed=false,throttleHeld=false;
+};
+struct DeathRaceSlick { Vec3 pos;float life=0; };
+struct DeathRaceRush {
+    float hook=0,hookCooldown=0,oilCooldown=0,skid=0,revenge=0;
+    int oils=2,route=-1,planks=0;
+    bool finalLap=false,trainStop=false;
+    std::array<DeathRaceSlick,2> slicks;
+};
+struct DeathRacePotato {
+    int carrier=-1,lastBlast=-1,blasts=0;
+    float fuse=0,lock=0,next=0;
+    bool touching=false;
 };
 struct DeathRaceWindow { int active=DR_NORMAL,next=DR_NORMAL;float seconds=0; };
 DeathRaceWindow deathRaceWindow(int epoch,float time);
@@ -67,6 +79,7 @@ struct DeathRaceCar {
     float pendingImpact=0;int pendingPart=0,jumpRewardGate=-1,surface=0;
     std::array<float,DEATH_RACE_PICKUPS> pickupTimers={};
     DeathRaceArcade arcade;
+    DeathRaceRush rush;
 };
 enum DeathRacePart { DR_FRONT,DR_REAR,DR_LEFT,DR_RIGHT,DR_TIRE_FL,DR_TIRE_FR,DR_TIRE_RL,DR_TIRE_RR,DR_BODY };
 enum DeathRacePickupKind { DR_NITRO,DR_REPAIR,DR_SHIELD };
@@ -84,6 +97,8 @@ struct DeathRaceState {
     float time=0,left=480,countdown=5,missing[2]={0,0};
     DeathRaceConfig config;
     std::array<DeathRaceCar,2> cars;
+    DeathRacePotato potato;
+    float finalAt=-1;
     void reset(int epoch,const DeathRaceConfig& config=DeathRaceConfig());
     void roster(const std::vector<DeathRaceActor>&);
     int teamOf(int id)const;
@@ -91,6 +106,9 @@ struct DeathRaceState {
     bool solo(int team)const;
     bool swap(int actor);
     bool use(int actor,int action);
+    void rushTick(float dt);
+    void rushContact(float dt,bool contact);
+    void rushGate(int team);
     void arcadeTick(float dt,const std::array<DeathRaceInput,2>&);
     void arcadeCross(int team,Vec3 old,int gate);
     bool damage(int team,float amount,int attacker,int part=DR_BODY);

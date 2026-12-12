@@ -117,6 +117,11 @@ static const SndParam PARAMS[] = {
     {"race_wind",      1, 4, 0, 0, 1.f},
     {"race_skid",      2, 4, .015f, .03f, .75f},
     {"race_tire",      2, 3, .02f, .03f, .85f},
+    {"race_beep",      1, 3, 0, 0, .55f},
+    {"race_horn",      1, 2, 0, 0, .75f},
+    {"race_rail",      1, 3, 0, 0, .55f},
+    {"race_hook",      1, 3, 0, 0, .60f},
+    {"race_wood",      2, 4, .02f, .02f, .75f},
 };
 // volume category per sound: 0 = sfx, 1 = voices (enemy / zombie / boss vocalisations)
 static int catOf(int id) {
@@ -1720,6 +1725,29 @@ static Buf synthRace(int sr,int var,int kind){
         else b[i]=envelope*(.7f*mid*std::exp(-t*10)+.4f*low+.15f*std::sin(TAU*(140*t-55*t*t)));
     }return b;
 }
+static Buf synthCircuit(int sr,int var,int id){
+    const float seconds=id==SND_RACE_BEEP?.095f:id==SND_RACE_HORN?1.25f:id==SND_RACE_RAIL?.52f:.38f;
+    Buf b=mk(sr,seconds);Rng rng(467+var*172);float bass=0,high=0;
+    for(size_t i=0;i<b.size();++i){
+        const float t=float(i)/sr,u=t/seconds,n=rng.f();
+        bass+=(n-bass)*rcoef(210,sr);high+=(n-high)*rcoef(3100,sr);
+        const float env=std::min(1.f,t*180)*std::min(1.f,(1-u)*6);
+        if(id==SND_RACE_BEEP)b[i]=env*(.52f*std::sin(TAU*810*t)+.12f*std::sin(TAU*1620*t));
+        else if(id==SND_RACE_HORN){
+            const float p=TAU*t*(1+.002f*std::sin(13*t));
+            b[i]=env*std::min(1.f,u*12)*(.31f*std::sin(p*219)+.24f*std::sin(p*277)+.23f*std::sin(p*331)+.08f*std::sin(p*438)+.14f*bass);
+        }else if(id==SND_RACE_RAIL){
+            const float wheel=std::exp(-std::fmod(t,.13f)*52);
+            b[i]=env*(.95f*bass+wheel*(.62f*high+.21f*std::sin(TAU*137*t)));
+        }else if(id==SND_RACE_HOOK){
+            b[i]=env*(high*.75f*std::exp(-t*19)+std::sin(TAU*(180*t+1030*t*t))*.3f*(1-u)+.15f*std::sin(TAU*1430*t)*std::exp(-t*9));
+        }else{
+            const float splinter=std::exp(-std::fmod(t,.038f+var*.003f)*110);
+            b[i]=env*std::exp(-t*6)*(1.5f*high+splinter*n+.4f*std::sin(TAU*105*t));
+        }
+    }
+    return b;
+}
 static std::vector<short> synthSound(int id, int var, int sr) {
     Buf b;
     float peak, fade;
@@ -1815,6 +1843,8 @@ static std::vector<short> synthSound(int id, int var, int sr) {
     case SND_RACE_WIND: b=synthRace(sr,var,2);break;
     case SND_RACE_SKID: b=synthRace(sr,var,3);break;
     case SND_RACE_TIRE: b=synthRace(sr,var,4);break;
+    case SND_RACE_BEEP:case SND_RACE_HORN:case SND_RACE_RAIL:case SND_RACE_HOOK:case SND_RACE_WOOD:
+        b=synthCircuit(sr,var,id);break;
     default: b = mk(sr, 0.01f); break;
     }
     return finish(b, sr, peak, fade);
@@ -1924,6 +1954,7 @@ static const float kSynthLoud[] = {
     0.f,0.f,0.f, // Original lift mechanics/chime retain their authored dynamics.
     0.f,0.f,0.f,0.f, // body slide, mantle, gun bash swing / impact: synthesized only
     0.f,0.f,0.f,0.f,0.f, // original vehicle cues retain their authored dynamics
+    0.f,0.f,0.f,0.f,0.f, // circuit warning, rail, grapple and timber cues
 };
 static_assert(sizeof(kSynthLoud) / sizeof(kSynthLoud[0]) == SND_COUNT, "kSynthLoud must match SoundId (re-measure with audio_test)");
 static void matchLoudness(std::vector<short>& d, int sr, float peak, float target) {

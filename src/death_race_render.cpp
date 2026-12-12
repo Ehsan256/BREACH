@@ -2,6 +2,7 @@
 #include "hud_layout.h"
 #include "death_race_cockpit.h"
 #include "death_race_arcade.h"
+#include "death_race_rush.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -225,6 +226,7 @@ void Game::deathRaceDraw(bool shadow){
             shader.setMat4("uModel",Mat4::translation(car.pos+Vec3(0,.32f,0))*Mat4::rotationY(race.time*3)*Mat4::scaling({r,1,r}));
             pulseRing().draw();
         }
+        deathRaceRushDraw();
         shader.set1f("uEmissive",0);shader.set3f("uBaseColor",1,1,1);deathRaceGlass();}
 }
 void Game::deathRaceHud(){
@@ -245,7 +247,18 @@ void Game::deathRaceHud(){
         auto map=[&](Vec3 point){return Vec2(left+mw*.5f+point.x*.48f*s,top+mh*.5f+point.z*.125f*s);};
         const auto& points=deathRaceTrack();
         for(size_t i=0;i+1<points.size();++i){const auto a=map(points[i].pos),b=map(points[i+1].pos);hud.line(a.x,a.y,b.x,b.y,5*s,{.28f,.35f,.40f,1});}
-        for(int t=0;t<2;++t){const auto at=map(raceRt.visual[t].pos);hud.rect(at.x-3*s,at.y-3*s,6*s,6*s,pvpTeamColor(t));}
+        for(int route=0;route<circuit::routeCount;++route){
+            const auto& path=circuit::routes()[route];
+            for(float d=path.begin;d<path.end;d+=14){
+                const auto a=map(circuit::branch(route,d).pos),b=map(circuit::branch(route,std::min(path.end,d+14)).pos);
+                hud.line(a.x,a.y,b.x,b.y,1.6f*s,crew.rush.route==route?gold:dim);
+            }
+        }
+        for(int t=0;t<2;++t){
+            const auto at=map(raceRt.visual[t].pos);
+            if(race.potato.carrier==t)hud.rect(at.x-5*s,at.y-5*s,10*s,10*s,gold);
+            hud.rect(at.x-3*s,at.y-3*s,6*s,6*s,pvpTeamColor(t));
+        }
         for(int i=0;i<DEATH_RACE_PICKUPS;++i)if(crew.pickupTimers[i]<=0){const auto& item=deathRacePickups()[i];const auto at=map(item.pos);const Vec3 color=pickupColor(item.kind);hud.rect(at.x-1.5f*s,at.y-1.5f*s,3*s,3*s,{color.x,color.y,color.z,1});}
         const auto start=map(deathRaceGate(0));hud.rect(start.x-5*s,start.y-1*s,10*s,2*s,gold);
         hud.text(fontSmall,left+8*s,top+7*s,.36f*s,ink,"CHRISTMAS CIRCUIT");
@@ -263,7 +276,7 @@ void Game::deathRaceHud(){
     const std::string sprint=keyName(g_set.key[ACT_SPRINT]);
     const std::string guard=keyName(g_set.key[ACT_GRENADE_TYPE]);
     if(a.jam>0)text(0,-45,"NITRO JAMMED  /  "+std::to_string(int(std::ceil(a.jam)))+" S",11,orange);
-    else if(a.trackEvent==DR_FRENZY)text(0,-45,"FREE NITRO  /  HOLD "+sprint,11,gold);
+    else if(a.trackEvent==DR_FRENZY||crew.rush.revenge>0)text(0,-45,"FREE NITRO  /  HOLD "+sprint,11,gold);
     else if(a.burst>0)text(0,-45,"BURST  /  "+std::to_string(int(charge*100))+"% NITRO IN RESERVE",11,mint);
     else text(0,-45,std::string(car->boosting?"NITRO ACTIVE":car->drifting?"DRIFT / CHARGING":charge>.99f?"NITRO FULL":"NITRO")+"  "+std::to_string(int(charge*100))+"%  / "+sprint,11,nitro);
     const float mid=width*.5f;
@@ -312,29 +325,39 @@ void Game::deathRaceHud(){
     snprintf(line,sizeof line,"%02d:%02d  /  %s  %.0f M",seconds/60,seconds%60,std::fabs(difference)<1?"LEVEL":difference>0?"AHEAD":"BEHIND",std::fabs(difference));
     hud.centered(fontSmall,width*.5f,172*s,.5f*s,ink,line);
     if(race.phase!=DR_RACING||wpnMenuOpen)return;
+    deathRaceRushHud();
 
     // Shared car actions sit under the map so the sights stay clear for both seats.
     const bool target=raceArcade::pulseTarget(crew,rival);
     auto meter=[&](int row,const std::string& label,const std::string& value,float amount,Vec4 color){
-        const float xx=18*s,yy=(191+row*30)*s;
+        const float xx=(row<3?18:209)*s,yy=(191+(row%3)*30)*s;
         hud.rect(xx,yy,186*s,28*s,panel);
         hud.rect(xx,yy+25*s,186*s*clampf(amount,0,1),3*s,color);
         const float scale=std::min(.44f*s,104*s/std::max(1.f,fontSmall.measure(label,1)));
         hud.text(fontSmall,xx+8*s,yy+6*s,scale,ink,label);
         hud.text(fontSmall,xx+178*s-fontSmall.measure(value,.42f*s),yy+6*s,.42f*s,color,value);
     };
+    const auto& r=crew.rush;
     auto leftSecs=[](float t){return std::to_string(int(std::ceil(t)))+" S";};
+    auto recharge=[&](float t){return leftSecs(t/(r.finalLap?2.f:1.f));};
     const bool usable=p->alive&&raceArcade::running(crew)&&crew.swap<=0;
-    meter(0,keyName(g_set.key[ACT_GRENADE])+"  /  PULSE",!usable?"OFFLINE":a.pulseCooldown>0?leftSecs(a.pulseCooldown):target?"LOCK":"45 M MAX",
+    meter(0,keyName(g_set.key[ACT_GRENADE])+"  /  PULSE",!usable?"OFFLINE":a.pulseCooldown>0?recharge(a.pulseCooldown):target?"LOCK":"45 M MAX",
         1-a.pulseCooldown/raceArcade::pulseRecharge,!usable||a.pulseCooldown>0||!target?dim:orange);
-    meter(1,guard+"  /  GUARD",!usable?"OFFLINE":crew.shield>0?"ACTIVE":a.guardCooldown>0?leftSecs(a.guardCooldown):"READY",
+    meter(1,guard+"  /  GUARD",!usable?"OFFLINE":crew.shield>0?"ACTIVE":a.guardCooldown>0?recharge(a.guardCooldown):"READY",
         1-a.guardCooldown/raceArcade::guardRecharge,usable&&(a.guardCooldown<=0||crew.shield>0)?mint:dim);
     if(a.draft>0)meter(2,"SLIPSTREAM",std::to_string(int(a.draft*100))+"%",a.draft,cyan);
     else if(a.pursuit*race.config.pursuitSpeed>=.005f)meter(2,"PURSUIT","+"+std::to_string(int(std::round(a.pursuit*race.config.pursuitSpeed*100)))+"%",a.pursuit,cyan);
     else if(car->drifting)meter(2,"DRIFT",car->driftTime>=raceArcade::driftThreshold?"RELEASE":"HOLD",car->driftTime/raceArcade::driftThreshold,gold);
     else if(a.burst>0)meter(2,"BURST",leftSecs(a.burst),a.burst/2,gold);
 
-    const auto window=deathRaceWindow(race.epoch,race.time);
+    const bool gunner=!driver||race.solo(own);
+    const bool lock=gunner&&usable&&circuit::hookTarget(race,own);
+    meter(3,"H  /  HOOK",!usable?"OFFLINE":r.hook>0?"TOWING":r.hookCooldown>0?recharge(r.hookCooldown):
+        !gunner?"GUNNER":lock?"LOCK":"90 M MAX",1-r.hookCooldown/circuit::hookRecharge,lock&&r.hookCooldown==0?cyan:dim);
+    const bool oilReady=usable&&r.oils&&r.oilCooldown<=0&&crew.grounded&&crew.speed>=6;
+    meter(4,"O  /  OIL  x"+std::to_string(r.oils),!usable?"OFFLINE":!r.oils?"EMPTY":r.oilCooldown>0?recharge(r.oilCooldown):
+        oilReady?"READY":"DRIVE",r.oils*.5f,oilReady?gold:dim);
+    const auto window=circuit::window(race);
     if(window.active!=DR_NORMAL||window.seconds<=4){
         const char* names[]={"","FREE NITRO","PICKUP MAGNET","MOON GATES"};
         const bool live=window.active!=DR_NORMAL;
@@ -353,7 +376,7 @@ void Game::deathRaceHud(){
         hud.rect(mid-136*s,230*s,272*s,35*s,panel);
         hud.centered(fontSmall,mid,238*s,scale,col,alert);
         hud.rect(mid-136*s,262*s,272*s*a.warning/raceArcade::warningTime,3*s,col);
-    }else if(!*status&&deathRaceFork(crew.passed+1)&&toGate<85){
+    }else if(!*status&&r.route<0&&deathRaceFork(crew.passed+1)&&toGate<85){
         hud.rect(width*.5f-138*s,196*s,276*s,24*s,panel);
         hud.centered(fontSmall,width*.5f-69*s,201*s,.47f*s,cyan,"LEFT  /  BURST");
         hud.centered(fontSmall,width*.5f+69*s,201*s,.47f*s,mint,"RIGHT  /  REPAIR");

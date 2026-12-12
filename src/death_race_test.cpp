@@ -2,6 +2,7 @@
 #include "mapdef.h"
 #include "models.h"
 #include "death_race_cockpit.h"
+#include "death_race_rush.h"
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -120,6 +121,7 @@ static void arcadeTests(const std::function<void(const char*,bool)>& check){
 int runDeathRaceTests(){
     int pass=0,fail=0;auto check=[&](const char* label,bool ok){(ok?pass:fail)++;logLine("[death-race] %s %s",ok?"PASS":"FAIL",label);};
     arcadeTests(check);
+    circuit::testRush(check);
     std::vector<DeathRaceActor> actors={{1,0,1,true,true},{2,0,1,true,true},{3,1,1,true,true},{4,1,1,true,true}};
     DeathRaceState s;s.reset(10);s.roster(actors);std::array<DeathRaceInput,2> inputs;
     check("four players receive unique front/rear seats",s.cars[0].driver==1&&s.cars[0].gunner==2&&s.cars[1].driver==3&&s.cars[1].gunner==4);
@@ -216,7 +218,10 @@ int runDeathRaceTests(){
     DeathRaceState stress;stress.reset(2147483647);stress.sequence=999999;stress.event=999999;stress.config.health=20000;
     for(const auto& setting:deathRaceTuning())stress.config.*setting.value=setting.maximum;
     for(int i=0;i<2;++i){auto& c=stress.cars[i];c.driver=999990+i*2;c.gunner=c.driver+1;c.health=20000;c.pos={-148,49.9f,-579.9f};c.vel={-48,-50,-48};c.wheels=99999;c.hitEvent=c.pickupEvent=c.landingEvent=c.impactEvent=999999;c.nitro=stress.config.nitroCapacity;c.tires.fill(stress.config.tireHealth);c.zones.fill(stress.config.zoneHealth);}
+    stress.potato.carrier=0;stress.potato.fuse=12;stress.potato.lock=1;
     for(auto& car:stress.cars){
+        for(auto& slick:car.rush.slicks){slick.life=14;slick.pos={-145,12.34f,577.89f};}
+        car.rush.hookCooldown=25;car.rush.revenge=8;car.rush.skid=-1.45f;
         car.pickupTimers.fill(stress.config.pickupSeconds);
         auto& a=car.arcade;a.warning=1.3f;a.jam=2.5f;a.burst=2;a.pursuit=a.draft=1;
         a.guardCooldown=14;a.pulseCooldown=18;a.cue=DR_GUARDED;a.serial=999999;
@@ -244,8 +249,8 @@ int runDeathRaceTests(){
     check("both pedal controls survive a complete network snapshot",deathRaceDecode(deathRaceEncode(stress),decoded)&&std::fabs(decoded.cars[0].acceleratorPedal-.47f)<.001f&&std::fabs(decoded.cars[1].brakePedal-.83f)<.001f);
     stress.cars[0].acceleratorPedal=2;check("snapshot rejects invalid pedal travel",!deathRaceDecode(deathRaceEncode(stress),decoded));
     auto sound=std::make_unique<Audio>();check("vehicle audio bank initializes without a sound device",sound->initOffline(false,false));
-    bool audible=true;for(int id=SND_RACE_ENGINE;id<=SND_RACE_TIRE;++id){audible&=sound->variationCount((SoundId)id)>0;const auto& pcm=sound->variationData((SoundId)id,0);int peak=0;for(short sample:pcm)peak=std::max(peak,std::abs(int(sample)));audible&=peak>1000&&peak<32767;}
-    check("engine nitro wind skid and tire cues contain bounded non-silent audio",audible);
+    bool audible=true;for(int id=SND_RACE_ENGINE;id<=SND_RACE_WOOD;++id){audible&=sound->variationCount((SoundId)id)>0;const auto& pcm=sound->variationData((SoundId)id,0);int peak=0;for(short sample:pcm)peak=std::max(peak,std::abs(int(sample)));audible&=peak>1000&&peak<32767;}
+    check("all ten vehicle and circuit cues contain bounded non-silent audio",audible);
     logLine("[death-race] %d passed %d failed",pass,fail);return fail;
 }
 
@@ -267,20 +272,42 @@ int runDeathRaceGameTests(Game&){
     DeathRaceState driving;DeathRaceConfig oneLap;oneLap.laps=1;driving.reset(99,oneLap);driving.phase=DR_RACING;
     const std::vector<DeathRaceActor> drivers={{1,0,1,true,true},{2,1,1,true,true}};driving.roster(drivers);
     int airFrames=0;float maximumStep=0;const float step=.02f;
-    for(int i=0;i<15000&&driving.phase==DR_RACING;++i){
-        auto& car=driving.cars[0];const auto road=deathRaceProject(car.pos),ahead=deathRaceTrackAt(road.distance+12+std::fabs(car.speed)*.3f);
-        const Vec3 goal=ahead.pos+Vec3(-ahead.tangent.z,0,ahead.tangent.x)*-2.6f;
+    auto steerCar=[](const DeathRaceCar& car,float lane){
+        const auto road=deathRaceProject(car.pos),ahead=deathRaceTrackAt(road.distance+12+std::fabs(car.speed)*.3f);
+        const Vec3 goal=ahead.pos+Vec3(-ahead.tangent.z,0,ahead.tangent.x)*lane;
         const Vec3 direction=goal-car.pos;float error=std::atan2(-direction.x,-direction.z)-car.yaw;
         while(error>PI)error-=2*PI;while(error< -PI)error+=2*PI;
-        std::array<DeathRaceInput,2> input;input[0].steer=clampf(-error*3,-1,1);
-        const float desired=std::fabs(error)>.20f?16.f:28.f;input[0].throttle=car.speed<desired?1.f:0.f;
-        const Vec3 before=car.pos;driving.tick(step,drivers,input,[&](const Vec3& p,float radius){return g.circleBlocked(p.x,p.z,p.y,radius,1.1f,0);});
+        DeathRaceInput input;input.steer=clampf(-error*3,-1,1);
+        const float desired=std::fabs(error)>.20f?16.f:28.f;input.throttle=car.speed<desired?1.f:0.f;
+        return input;
+    };
+    const DeathRaceObstacle obstacle=[&](const Vec3& p,float radius){return g.circleBlocked(p.x,p.z,p.y,radius,1.1f,0);};
+    for(int i=0;i<15000&&driving.phase==DR_RACING;++i){
+        const auto& car=driving.cars[0];
+        std::array<DeathRaceInput,2> input;input[0]=steerCar(car,-2.6f);
+        const Vec3 before=car.pos;driving.tick(step,drivers,input,obstacle);
         maximumStep=std::max(maximumStep,length(car.pos-before));airFrames+=!car.grounded;
     }
     logLine("[death-race-driving] gates=%d time=%.2f position=%.2f %.2f %.2f airFrames=%d maximumStep=%.3f",driving.cars[0].passed,driving.time,driving.cars[0].pos.x,driving.cars[0].pos.y,driving.cars[0].pos.z,airFrames,maximumStep);
     check("continuous driving completes all gates against actual map collision",driving.phase==DR_FINISHED&&driving.winner==0&&driving.cars[0].passed==20);
+    circuit::testBranches(check,obstacle);
     check("ramps launch and land without position discontinuities",airFrames>0&&driving.cars[0].grounded&&maximumStep<1.5f);
     check("both circuit ramps trigger landing feedback and valid jump progress",driving.cars[0].landingEvent>=2&&driving.cars[0].jumpRewardGate>=0);
+    DeathRaceState duel;duel.reset(108);duel.phase=DR_RACING;duel.roster(drivers);
+    bool cleanSnapshots=true;
+    for(int frame=0;frame<15000&&duel.phase==DR_RACING;++frame){
+        duel.tick(step,drivers,{steerCar(duel.cars[0],-2.6f),steerCar(duel.cars[1],2.6f)},obstacle);
+        if(frame%10==0){
+            DeathRaceState remote;
+            cleanSnapshots&=deathRaceDecode(deathRaceEncode(duel),remote)&&remote.potato.carrier==duel.potato.carrier&&
+                remote.cars[0].rush.finalLap==duel.cars[0].rush.finalLap;
+        }
+    }
+    logLine("[death-race-duel] gates=%d/%d winner=%d finalAt=%.2f time=%.2f blasts=%d",
+            duel.cars[0].passed,duel.cars[1].passed,duel.winner,duel.finalAt,duel.time,duel.potato.blasts);
+    check("two moving crews race through madness to the second finish line",duel.phase==DR_FINISHED&&duel.winner>=0&&
+        duel.cars[duel.winner].passed==2*DEATH_RACE_GATES&&duel.finalAt>0&&duel.time>duel.finalAt&&duel.potato.blasts>0);
+    check("race snapshots stay valid across both laps",cleanSnapshots);
     check("all existing weapons remain selectable and utility gadgets stay disabled",g.weaponRows()==WEAPON_COUNT&&g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpEvolutionAllowedWeapon(W_SPECTRE)&&g.grenadeCount(GT_FRAG)==0&&g.gadgetSlots()==0);
     auto& car=g.race.cars[1];g.raceRt.visual=g.race.cars;g.raceRt.ready=true;g.deathRaceAnchor();
     g.rpgLaunchLocal({0,14,3},g.player.pos-Vec3(2,0,0));

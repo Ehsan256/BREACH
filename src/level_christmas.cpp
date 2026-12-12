@@ -589,7 +589,7 @@ void buildChristmasSnowLayout(LevelKit& k,bool arena,bool race){
     for(int side:{-1,1}){
         k.addCol({side<0?-156.f:149.f,-1,-456},{side<0?-149.f:156.f,48,456});
         for(int i=0;i<30;i++){
-            float z=-450+i*30.5f,x=side*(153+k.rr(0,9));
+            float z=-450+i*30.5f,x=side*((snowRace?162:153)+k.rr(0,9));
             ridge(k,{x,-2,z},k.rr(14,22),k.rr(14,26),k.rr(15,24),104+i);
         }
         for(int i=0;i<10;i++)ridge(k,{side*(210.f+k.rr(0,35)),-5,-440+i*100.f},k.rr(45,68),k.rr(60,120),k.rr(50,90),232+i);
@@ -600,7 +600,7 @@ void buildChristmasSnowLayout(LevelKit& k,bool arena,bool race){
     // height and branch phase, rather than repeating an asset on a grid.
     for(int i=0;i<260;i++){
         float z=k.rr(-438,435),x=k.rr(-137,137);
-        if(std::fabs(x-pathX(z))<19||(race&&deathRaceNearTrack(christmasStretchZ({x,0,z}),7)))continue;
+        if(std::fabs(x-pathX(z))<19||(race&&deathRaceNearTrack(christmasStretchZ({x,0,z}),23)))continue;
         bool close=false;for(auto& p:authoredShelters())if(length(Vec3(x,0,z)-p)<29)close=true;
         if((x<-45&&z<-310)||(x>50&&z>-305&&z<-235)||(x>15&&z>10&&z<100)||(x<-45&&z>115&&z<215)||(x>50&&z>205&&z<375))close=true;
         if(z>380&&std::fabs(x)<36)close=true;

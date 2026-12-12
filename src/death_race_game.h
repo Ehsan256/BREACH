@@ -20,6 +20,8 @@ struct DeathRaceRuntime {
     DeathRaceCar effects[2];bool effectsReady=false;
     int lastTrackEvent=DR_NORMAL,leader=-1;
     float passBanner=0;
+    int lastCarrier=-1,lastBlasts=0,trainPhase[2]={-1,-1};
+    float beep=0,finalBanner=0,revengeBanner=0,trainSound[2]={},cableSound[2]={};
 };
 void deathRaceDefine(MapDef&);
 void buildDeathRaceLevel(Game&);

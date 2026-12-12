@@ -1,4 +1,5 @@
 #include "death_race_arcade.h"
+#include "death_race_rush.h"
 #include <algorithm>
 #include <cmath>
 
@@ -47,6 +48,7 @@ bool DeathRaceState::use(int id,int action){
     auto& a=c.arcade;
     auto& other=cars[1-t];
     if(!running(c) || c.swap>0 || (id==c.gunner && !c.gunnerAlive))return false;
+    if(action==DR_GRAPPLE||action==DR_OIL)return circuit::deploy(*this,t,id,action);
     if(action==DR_PULSE){
         if(a.pulseCooldown>0 || !raceArcade::pulseTarget(c,other))return false;
         a.pulseCooldown=raceArcade::pulseRecharge;
@@ -56,6 +58,7 @@ bool DeathRaceState::use(int id,int action){
         if(a.guardCooldown>0 || c.shield>0)return false;
         a.guardCooldown=raceArcade::guardRecharge;
         c.shield=raceArcade::guardTime;
+        other.rush.hook=0;
         cue(c,DR_GUARDED);
     }else return false;
     ++event;
@@ -66,14 +69,17 @@ void DeathRaceState::arcadeTick(float dt,const std::array<DeathRaceInput,2>& inp
     // Sample both cars before moving either. Checkpoint progress accounts for
     // laps and prevents a shortcut or the start line from reversing the gap.
     const float lead=deathRaceProgress(cars[1])-deathRaceProgress(cars[0]);
-    const auto window=deathRaceWindow(epoch,time);
+    const auto window=circuit::window(*this);
     for(int t=0;t<2;++t){
         auto& c=cars[t];
         auto& a=c.arcade;
         const auto& other=cars[1-t];
         const auto& in=inputs[t];
         a.trackEvent=window.active;
-        for(float* clock:{&a.burst,&a.draftLock,&a.pulseCooldown,&a.guardCooldown,&a.jam})
+        const float recharge=dt*(c.rush.finalLap?2:1);
+        a.pulseCooldown=std::max(0.f,a.pulseCooldown-recharge);
+        a.guardCooldown=std::max(0.f,a.guardCooldown-recharge);
+        for(float* clock:{&a.burst,&a.draftLock,&a.jam})
             *clock=std::max(0.f,*clock-dt);
         if(!running(c)){
             a.burst=a.draft=a.warning=a.pursuit=0;
@@ -124,6 +130,7 @@ void DeathRaceState::arcadeCross(int team,Vec3 old,int gate){
     if(!running(c))return;
     auto& a=c.arcade;
     if(gate==0)a.ringMask=0;
+    if(c.rush.route>=0)return;
     if(deathRaceFork(gate)){
         const auto road=deathRaceTrackAt(gate*deathRaceTrackLength()/DEATH_RACE_GATES);
         const float u=crossing(road,old,c.pos);
