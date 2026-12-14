@@ -13,7 +13,8 @@ const char* const UI_ICON_NAMES[ICON_COUNT] = {
     "medal_headshot", "medal_multikill", "medal_streak", "medal_revenge", "medal_assist",
     "ping_enemy", "ping_move", "ping_item", "ping_danger",
     "skull", "health", "armor", "armor_break", "ammo", "stamina", "lock", "check", "arrow",
-    "pad_start", "pad_back", "pad_dpad_up", "pad_dpad_down", "pad_dpad_left", "pad_dpad_right"
+    "pad_start", "pad_back", "pad_dpad_up", "pad_dpad_down", "pad_dpad_left", "pad_dpad_right",
+    "shock", "emp", "stim", "ammo_crate"
 };
 
 namespace {

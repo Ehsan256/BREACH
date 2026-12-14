@@ -275,7 +275,7 @@ void Game::hudDrawVitals() {
 
 // ---------------------------------------------------------------------------------------------------- equipment
 void Game::hudDrawEquipment() {
-    static const UiIcon icons[] = {ICON_FRAG, ICON_FLASH, ICON_SMOKE, ICON_DRONE, ICON_AIRSTRIKE, ICON_GUNSHIP, ICON_ANTIAIR, ICON_SENTRY, ICON_DSHK, ICON_DECOY};
+    static const UiIcon icons[] = {ICON_FRAG, ICON_FLASH, ICON_SMOKE, ICON_DRONE, ICON_AIRSTRIKE, ICON_GUNSHIP, ICON_ANTIAIR, ICON_SENTRY, ICON_DSHK, ICON_DECOY, ICON_SHOCK, ICON_EMP, ICON_STIM, ICON_AMMO_CRATE};
     static_assert(sizeof icons / sizeof icons[0] == GT_COUNT && ICON_MEDAL_MULTIKILL == 30, "one icon per gadget; HfxBanner default icon");
     const HudLayout HL = hudLayout((float)width, (float)height);
     const HudRect& G = HL[HE_GRENADE];

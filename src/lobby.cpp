@@ -13,6 +13,7 @@ const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM 
 
 int lobbyModeForPvp(int mode) {
     switch(mode) {
+        case PVP_HVT:return LM_TDM;
         case PVP_DEATH_RACE:return LM_DEATH_RACE;
         case PVP_CHRISTMAS:return LM_CHRISTMAS;
         case PVP_INFECTION:return LM_INFECTION;

@@ -88,6 +88,7 @@ void Game::resetGame() {
     curWeapon = W_M4;
     grenades = 3;
     flashGren = smokeGren = GRENADE_START_COUNT; grenadeType = 0; cooking = false; cookT = 0;
+    refillGadgetCharges();
     equipAction = ACT_GRENADE; streakLockT = 0; streakHandType = -1; fieldTimers.clear(); trackerPrints.clear();
     knifeRefill(); knifeList.clear();                    // new run: full blade inventory, nothing lying in the world
     gadgetKit[0] = 0; gadgetKit[1] = 1; gadgetKit[2] = 2; gadgetPickOpen = false;
@@ -178,17 +179,18 @@ void Game::deploy() {
         }
     }
     if(gameMode==MODE_EXTRACTION && (!net.active() || net.isHost())) { extern int extractionMapId(); mapIndex=extractionMapId(); hostilesEnabled=true; netMode=0; }
+    if(gameMode==MODE_GAUNTLET && (!net.active() || net.isHost())) { hostilesEnabled=true; netMode=0; }
     net.setLocalSkin(g_set.skin);
     if (netChoice != 0 && !net.active()) {
         if (netChoice == 1) {
-            bool coop = (gameMode == MODE_ZOMBIE || gameMode == MODE_EXTRACTION) || netMode == 0;
+            bool coop = (gameMode == MODE_ZOMBIE || gameMode == MODE_EXTRACTION || gameMode == MODE_GAUNTLET) || netMode == 0;
             if (!net.host(25900, coop, mapIndex, playerName)) {
                 menuNotice = net.statusText();
                 menuNoticeT = 4.0f;
                 audio.play(SND_UI, 0.3f);
                 return;
             }
-            net.setZombieMode(gameMode == MODE_EXTRACTION ? 2 : gameMode == MODE_ZOMBIE ? 1 : 0);
+            net.setZombieMode(gameMode == MODE_EXTRACTION ? 2 : gameMode == MODE_GAUNTLET ? 3 : gameMode == MODE_ZOMBIE ? 1 : 0);
         } else {
             state = ST_MENU;
             if (joinIp.empty()) { lobbyOpen(); return; }   // never auto-join: the player picks a host in the lobby browser
@@ -201,7 +203,7 @@ void Game::deploy() {
         }
     }
     if (net.active()) {
-        gameMode = net.zombieMode()==2 ? MODE_EXTRACTION : net.zombieMode() ? MODE_ZOMBIE : (net.coop() ? MODE_SURVIVAL : MODE_DEATHMATCH);
+        gameMode = net.zombieMode()==2 ? MODE_EXTRACTION : net.zombieMode()==3 ? MODE_GAUNTLET : net.zombieMode() ? MODE_ZOMBIE : (net.coop() ? MODE_SURVIVAL : MODE_DEATHMATCH);
         mapIndex = (MapId)clampInt(net.netMap(), 0, mapDefCount() - 1);
         hostilesEnabled = net.coop();
     }
@@ -243,6 +245,14 @@ void Game::deploy() {
     if (gameMode != MODE_EXTRACTION && (offlinePvp || lanPvpHost) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
     if(pvpOn()&&!christmasOn()&&(!net.active()||net.isHost())&&!demo){showLoading(mapDisplayName((int)mapIndex), .9f, loadingPvp);startPvpBots();}
     if (gameMode == MODE_EXTRACTION) { extractionStart(); }
+    else if (gameMode == MODE_GAUNTLET) {
+        wave = 0;
+        toSpawn = 0;
+        bannerTimer = 4.6f;
+        if (net.active()) addFeed(net.isHost() ? "GAUNTLET CO-OP - YOU ARE THE HOST" : "GAUNTLET CO-OP - JOINED HOST", Vec3(0.55f, 0.95f, 0.45f));
+        else addFeed("GAUNTLET - BOSS RUSH", Vec3(0.55f, 0.95f, 0.45f));
+        gauntletInitialize();
+    }
     else if (gameMode == MODE_PRACTICE || !hostilesEnabled) {
         wave = 0;
         toSpawn = 0;
@@ -368,6 +378,7 @@ void Game::update(float dt) {
     gunshipUpdate(dt);
     antiAirUpdate(dt);
     fieldUpgradeTick(dt);
+    updateGadgets(dt);
 
     if (audio.ready()) {   // music director (audio.h setMusicMode / setMusicIntensity) + wave stingers
         static int s_mode = -99, s_wave = 0; static bool s_clear = false; static float s_int = -1.0f;
@@ -681,6 +692,7 @@ void Game::updatePlayerMotion(float dt) {
     float moveScale = antiAirHandsBusy() ? .8f : weaponMove;
     if(huntOn())moveScale*=huntMoveScale(pvpLocalId());
     if(infectionOn())moveScale*=pvpm.infectionSpeed(pvpLocalId());
+    if(stimT>0)moveScale*=1.14f;
     if(christmasOn())moveScale*=christmas.moveScale(pvpLocalId());
     moveScale*=pvpm.evolutionRushScale(pvpLocalId())*riotSpeed*trav.speedMul;     // trav: shallow water slowdown (1.0 elsewhere)
     const float sprintTop=gait.sprint*modesSprintMul()*moveScale;
@@ -1858,6 +1870,10 @@ int Game::grenadeCount(int type) const {
         const int sorties=gunshipRemaining(gunship,gunshipLocalId(),airLife(gunshipLocalId()));
         return openKit()?sorties:std::min(sorties,streakAvailable(gunshipLocalId(),armory::SS_GUNSHIP));
     }
+    if(type==GT_SHOCK)return shockCharges;
+    if(type==GT_EMP)return empCharges;
+    if(type==GT_STIM)return stimCharges;
+    if(type==GT_AMMO_CRATE)return ammoCrateCharges;
     return type == GT_FLASH ? flashGren : (type == GT_SMOKE ? smokeGren : grenades);
 }
 
@@ -1887,6 +1903,8 @@ void Game::throwGrenade() {
     if(type==GT_DSHK){cooking=false;cookT=0;if(dshk.on)dshkDismount(true);else dshkDeploy();return;}
     if(type==GT_DECOY){evoDecoyRelease();return;}
     if(type==GT_DRONE){pvpDroneRelease();return;}
+    if(type==GT_STIM){cooking=false;cookT=0;useCombatStim();return;}
+    if(type==GT_AMMO_CRATE){cooking=false;cookT=0;deployAmmoCrate();return;}
     if(type==GT_GUNSHIP){cooking=false;cookT=0;gunshipLaunch();return;}
     if(type==GT_SENTRY){
         cooking=false;cookT=0;
@@ -1905,7 +1923,7 @@ void Game::throwGrenade() {
     if(huntOn()&&(!net.active()||net.isHost())&&!huntConsumeGrenade(caller,type))return;
     if(type==GT_AIR&&(!net.active()||net.isHost())&&!airReserve(caller,airLife(caller)))return;
     cancelReload();
-    if(type==GT_AIR)air.charges--; else if (type == GT_FLASH) flashGren--; else if (type == GT_SMOKE) smokeGren--; else grenades--;
+    if(type==GT_AIR)air.charges--; else if (type == GT_FLASH) flashGren--; else if (type == GT_SMOKE) smokeGren--; else if (type == GT_SHOCK) shockCharges--; else if (type == GT_EMP) empCharges--; else grenades--;
     throwTimer = 0.62f;
     Grenade g;
     grenadeThrowInit(g.pos, g.vel);
@@ -1915,6 +1933,10 @@ void Game::throwGrenade() {
     if (type == GT_FRAG) {
         g.dmg *= powerupDamageMul();
         g.selfDmg = 58.0f;                      // self damage stays un-boosted (old 165 * 58/165)
+    } else if (type == GT_SHOCK) {
+        g.dmg = 55.0f; g.radius = 6.2f; g.selfDmg = 12.0f;
+    } else if (type == GT_EMP) {
+        g.dmg = 18.0f; g.radius = 9.0f; g.selfDmg = 4.0f;
     } else {
         g.dmg = 0.0f; g.selfDmg = 0.0f;
     }
@@ -1949,6 +1971,8 @@ void Game::updateGrenadeInput(float dt) {
     }
     if(grenadeType==GT_ANTIAIR){cooking=false;cookT=0;if(press)antiAirToggle();return;}
     if(grenadeType==GT_GUNSHIP){cooking=false;cookT=0;if(press)gunshipLaunch();return;}
+    if(grenadeType==GT_STIM){cooking=false;cookT=0;if(press)useCombatStim();return;}
+    if(grenadeType==GT_AMMO_CRATE){cooking=false;cookT=0;if(press)deployAmmoCrate();return;}
     if (press && !cooking) {
         if (!down) { throwGrenade(); return; }
         if (grenadeCount(grenadeType) > 0 && throwTimer <= 0.0f && meleeTimer <= 0.0f) { cooking = true; cookT = 0; audio.play(SND_SLIDE, 0.25f, 0.0f, 1.5f); }
@@ -1964,7 +1988,7 @@ void Game::updateGrenadeInput(float dt) {
 }
 
 int Game::grenadeArc(Vec3* out, int maxPts) const {
-    if(grenadeType==GT_DECOY||grenadeType==GT_DRONE||grenadeType==GT_GUNSHIP||grenadeType==GT_ANTIAIR||grenadeType==GT_SENTRY||grenadeType==GT_DSHK)return 0;
+    if(grenadeType==GT_DECOY||grenadeType==GT_DRONE||grenadeType==GT_GUNSHIP||grenadeType==GT_ANTIAIR||grenadeType==GT_SENTRY||grenadeType==GT_DSHK||grenadeType==GT_STIM||grenadeType==GT_AMMO_CRATE)return 0;
     Vec3 p, v;
     grenadeThrowInit(p, v);
     int n = 0;
@@ -2021,6 +2045,128 @@ void Game::flashBang(const Vec3& pos) {
     }
 }
 
+// ---- appended gadgets: shock charge, EMP charge, combat stim, supply crate
+void Game::shockBlast(const Vec3& pos) {
+    if(!throwEffectsOnly) {
+        audio.playAt(SND_EXPLOSION, pos, cameraPos(), cameraRight(), 0.5f, 1.3f);
+        audio.playAt(SND_HITMARKER_HEAD, pos, cameraPos(), cameraRight(), 0.35f, 0.8f);
+    }
+    LightFx lf;
+    lf.pos = pos + Vec3(0, 0.4f, 0); lf.color = Vec3(0.35f, 0.65f, 1.0f); lf.radius = 18.0f; lf.t = lf.maxT = 0.24f;
+    lightFx.push_back(lf);
+    for (int i = 0; i < 16; i++) {
+        Particle p;
+        p.pos = pos + Vec3(0, 0.35f, 0);
+        p.vel = Vec3(rndRange(-6, 6), rndRange(0.4f, 4.2f), rndRange(-6, 6));
+        p.color = Vec3(0.42f, 0.72f, 1.0f);
+        p.life = p.maxLife = rndRange(0.2f, 0.5f);
+        p.size0 = 0.2f; p.size1 = 0.9f; p.alpha = 0.9f; p.additive = 1; p.texKind = 2;
+        fx.ps.push_back(p);
+    }
+    alertEnemies(pos, 32.0f);
+    if (throwEffectsOnly) return;
+    for (auto& e : enemies) {
+        if (!e.alive) continue;
+        const float d = length(e.pos - pos);
+        if (d > 6.4f) continue;
+        if (d > 0.9f && !lineOfSight(pos + Vec3(0, 0.3f, 0), e.pos + Vec3(0, 1.2f, 0))) continue;
+        e.stunT = std::max(e.stunT, 2.2f - d * 0.18f);
+        if (e.blindT < 0.4f) e.blindT = 0.4f;
+    }
+    explode(pos, 6.2f, 55.0f, 12.0f);
+}
+
+void Game::empBlast(const Vec3& pos) {
+    if(!throwEffectsOnly) {
+        audio.playAt(SND_EXPLOSION, pos, cameraPos(), cameraRight(), 0.45f, 1.6f);
+        audio.playAt(SND_UI_HOVER, pos, cameraPos(), cameraRight(), 0.5f, 0.5f);
+    }
+    LightFx lf;
+    lf.pos = pos + Vec3(0, 0.5f, 0); lf.color = Vec3(0.55f, 0.35f, 1.0f); lf.radius = 26.0f; lf.t = lf.maxT = 0.45f;
+    lightFx.push_back(lf);
+    for (int i = 0; i < 24; i++) {
+        Particle p;
+        p.pos = pos + Vec3(0, 0.5f, 0);
+        const float a = (float)i * (6.2831853f / 24.0f);
+        p.vel = Vec3(std::cos(a) * rndRange(3, 6), rndRange(0.1f, 1.4f), std::sin(a) * rndRange(3, 6));
+        p.color = Vec3(0.62f, 0.44f, 1.0f);
+        p.life = p.maxLife = rndRange(0.25f, 0.6f);
+        p.size0 = 0.24f; p.size1 = 1.1f; p.alpha = 0.85f; p.additive = 1; p.texKind = 2;
+        fx.ps.push_back(p);
+    }
+    alertEnemies(pos, 28.0f);
+    if (throwEffectsOnly) return;
+    // Blinds optics: drones lose their feed and deployed hardware inside the ring goes down.
+    pvpDroneScanUntil = 0;
+    if (pvpm.active) sentryBlast(pos, 9.0f, 400.0f, pvpLocalId());
+    explode(pos, 9.0f, 18.0f, 4.0f);
+    for (auto& e : enemies) if (e.alive && length(e.pos - pos) < 9.0f) e.stunT = std::max(e.stunT, 1.2f);
+}
+
+void Game::useCombatStim() {
+    if (stimCharges <= 0) return;
+    stimCharges--;
+    stimT = 8.0f;
+    throwTimer = 0.35f;
+    audio.play(SND_PICKUP_HEALTH, 0.5f);          // reuse the medkit sting
+    addFeed("COMBAT STIM - HEAL + SPEED", Vec3(0.55f, 1.0f, 0.7f));
+    if (!net.active() || net.isHost() || !pvpOn()) {
+        if (pvpOn() && pvpm.active) {
+            const int id = pvpLocalId();
+            if (auto* p = pvpm.find(id)) {
+                if (p->alive) {
+                    p->health = std::min(pvpMaxHealth(id), p->health + 45.0f);
+                    p->armor = std::min(pvpMaxArmor(id), p->armor + 15.0f);
+                    player.health = p->health; player.armor = p->armor;
+                    pvpSyncVitals(id);
+                }
+            }
+        } else if (state == ST_PLAY) {
+            player.health = std::min(100.0f, player.health + 45.0f);
+        }
+    }
+}
+
+void Game::deployAmmoCrate() {
+    if (ammoCrateCharges <= 0) return;
+    ammoCrateCharges--;
+    ammoCrateT = 14.0f;
+    ammoCrateAcc = 0.0f;
+    ammoCratePos = player.pos + Vec3(0, 0.05f, 0);
+    throwTimer = 0.45f;
+    audio.play(SND_BOUNCE, 0.45f, 0.1f);
+    addFeed("AMMO CRATE DEPLOYED - 14s", Vec3(0.8f, 0.9f, 0.6f));
+}
+
+void Game::updateGadgets(float dt) {
+    if (stimT > 0.0f) stimT = std::max(0.0f, stimT - dt);
+    if (ammoCrateT <= 0.0f) return;
+    ammoCrateT = std::max(0.0f, ammoCrateT - dt);
+    ammoCrateAcc += dt;
+    if (ammoCrateAcc < 0.5f) return;
+    ammoCrateAcc = 0.0f;
+    if (state != ST_PLAY) return;
+    const float reach = 3.6f;
+    if (length(player.pos - ammoCratePos) > reach) return;
+    for (int i = 0; i < WEAPON_COUNT; i++)
+        if (weapons[i].reserve < WEAPONS[i].startReserve) weapons[i].reserve = std::min(WEAPONS[i].startReserve, weapons[i].reserve + std::max(1, WEAPONS[i].magSize));
+    grenades = std::min(6, grenades + 1);
+    if (flashGren < GRENADE_START_COUNT) flashGren++;
+    if (smokeGren < GRENADE_START_COUNT) smokeGren++;
+    if (shockCharges < SHOCK_START_COUNT) shockCharges++;
+    if (empCharges < EMP_START_COUNT) empCharges++;
+    if (stimCharges < STIM_START_COUNT) stimCharges++;
+}
+
+void Game::refillGadgetCharges() {
+    shockCharges = SHOCK_START_COUNT;
+    empCharges = EMP_START_COUNT;
+    stimCharges = STIM_START_COUNT;
+    ammoCrateCharges = AMMO_CRATE_START_COUNT;
+    stimT = 0.0f;
+    ammoCrateT = ammoCrateAcc = 0.0f;
+}
+
 bool Game::smokeBlocks(const Vec3& a, const Vec3& b) const {
     for (const auto& s : smokes) if (smokeBlocksSegment(s, a, b)) return true;
     return false;
@@ -2069,6 +2215,8 @@ void Game::detonateGrenade(Grenade& g) {
         }
         return;
     }
+    if(g.type==GT_SHOCK){shockBlast(g.pos);return;}
+    if(g.type==GT_EMP){empBlast(g.pos);return;}
     if(g.type==GT_DRONE||g.type==GT_DECOY)return;
     const float pvpFrag=pvpOn()&&g.type==GT_FRAG&&!g.impact&&!g.owner?PVP_FRAG_DAMAGE_MULTIPLIER:1.f;
     const float self=g.selfDmg>=0?g.selfDmg:g.dmg*(58.f/165.f);
@@ -3267,6 +3415,54 @@ void Game::updateWaves(float dt) {
             }
             waveClearTimer -= dt;
             if (waveClearTimer <= 0) startWave();
+        }
+        return;
+    }
+
+    if (gameMode == MODE_GAUNTLET) {
+        if (wave <= 0) return;
+        gauntletUpdate(dt);
+        if (bossPending) {
+            spawnTimer -= dt;
+            if (spawnTimer <= 0.0f && !gauntlet.wave.bossSpawned) {
+                spawnBoss();
+                gauntlet.wave.bossSpawned = true;
+                bossPending = false;
+                spawnTimer = 1.5f;
+            }
+            return;
+        }
+        if (toSpawn > 0 && gauntlet.wave.bossSpawned) {
+            spawnTimer -= dt;
+            int cap = std::min(4 + wave, 8);
+            if (spawnTimer <= 0 && aliveEnemies() < cap) {
+                spawnEnemy();
+                toSpawn--;
+                spawnTimer = rndRange(0.65f, 1.45f);
+            }
+        } else if (aliveEnemies() == 0 && gauntlet.wave.complete) {
+            if (!waveClear) {
+                waveClear = true;
+                waveClearTimer = 6.0f;
+                bannerTimer = 4.0f;
+                score += 500 + wave * 200;
+                for (int i = 0; i < WEAPON_COUNT; i++)
+                    weapons[i].reserve = std::min(weaponMaxReserve(weapons[i], i), weapons[i].reserve + WEAPONS[i].startReserve / 3);
+                player.health = std::min(100.0f, player.health + 35.0f);
+                addFeed("WAVE CLEARED - BOSS DEFEATED", Vec3(1.0f, 0.6f, 0.25f));
+                audio.play(SND_WAVE_CLEAR, 0.8f);
+                hudFxWaveClear();
+            }
+            waveClearTimer -= dt;
+            if (waveClearTimer <= 0 && !gauntlet.finished()) {
+                gauntlet.startWave(wave + 1);
+                wave++;
+                toSpawn = GAUNTLET_MIN_SUPPORTS + wave;
+                spawnTimer = GAUNTLET_BOSS_SPAWN_DELAY;
+                bossPending = true;
+                bannerTimer = 4.8f;
+                addFeed(std::string("GAUNTLET WAVE ") + std::to_string(wave) + " - BRING IT ON", Vec3(1.0f, 0.6f, 0.25f));
+            }
         }
         return;
     }

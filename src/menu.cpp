@@ -53,7 +53,7 @@ bool menuMapAllowed(int map,int mode,int pvp) {
     }
     return map!=trainMapId()||mode==MODE_PRACTICE;
 }
-bool menuQuickMode(int pvp) { return pvp>=0&&pvp<PVP_COUNT&&pvp!=PVP_HUNT&&pvp!=PVP_INFECTION&&pvp!=PVP_DEATH_RACE; }   // those need people
+bool menuQuickMode(int pvp) { return pvp>=0&&pvp<PVP_COUNT&&pvp!=PVP_HUNT&&pvp!=PVP_INFECTION&&pvp!=PVP_DEATH_RACE&&pvp!=PVP_HVT; }   // those need people or specific maps
 
 // controller button bindings (SETTINGS > CONTROLS)
 static unsigned short* padSlot(int i) {
@@ -315,7 +315,8 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             for(int mode=0;mode<MODE_COUNT;mode++)if(mode!=MODE_DEATHMATCH)
                 add(RID_MODE0+mode,MODE_NAMES[mode],mode==MODE_PRACTICE?"Targets, weapons & unlimited reserve ammo":
                     mode==MODE_SURVIVAL?"Enemy waves & field contracts":mode==MODE_DEATHMATCH?"Competitive matches & offline bots":
-                    mode==MODE_ZOMBIE?"Infected, upgrades & boss rounds":"Blackwater Quarantine campaign",KIND_BUTTON);
+                    mode==MODE_ZOMBIE?"Infected, upgrades & boss rounds":mode==MODE_EXTRACTION?"Blackwater Quarantine campaign":
+                    "Boss rush - defeat escalating boss waves",KIND_BUTTON);
             for(int mode=0;mode<PVP_COUNT;mode++)add(500+mode,PVP_MODE_NAMES[mode],PVP_MODE_DESC[mode],KIND_BUTTON);
             add(RID_BACK,"BACK","",KIND_BUTTON);
             break;
@@ -1102,7 +1103,7 @@ void Game::showLoading(const char* what, float progress, int pvpMode) {
     hud.rect(0, top, W, H - top, uitheme::alpha(uitheme::BACKGROUND, .92f));
     hud.rect(0, top, W, 3 * s, uitheme::AMBER);
     static const char* soloRules[] = {"HOLD OUT AGAINST ESCALATING ENEMY WAVES.", "REACH THE SCORE LIMIT FIRST.", "PRACTISE WITH TARGETS AND UNLIMITED RESERVE AMMO.",
-        "SURVIVE EACH ROUND AND SPEND POINTS ON UPGRADES.", "COMPLETE THE OBJECTIVES AND REACH THE HELICOPTER."};
+        "SURVIVE EACH ROUND AND SPEND POINTS ON UPGRADES.", "COMPLETE THE OBJECTIVES AND REACH THE HELICOPTER.", "BOSS RUSH - DEFEAT ESCALATING BOSS WAVES BEFORE THE TIMER RUNS OUT."};
     const int pvp = pvpMode >= 0 && pvpMode < PVP_COUNT ? pvpMode : -1;
     std::string title = "LOADING", rules;
     if (match) {
