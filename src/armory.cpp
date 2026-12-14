@@ -128,7 +128,9 @@ const std::vector<EquipmentDef>& equipmentDefs() {
     static const std::vector<EquipmentDef> defs = {
         {GT_FRAG, "FRAG", true}, {GT_FLASH, "FLASH", true}, {GT_SMOKE, "SMOKE", true},
         {GT_DRONE, "RECON DRONE", false}, {GT_AIR, "AIR SUPPORT", false}, {GT_GUNSHIP, "C130 GUNSHIP", false}, {GT_ANTIAIR, "ANTI-AIR LAUNCHER", false},
-        {GT_SENTRY, "SENTRY TURRET", false}, {GT_DSHK, "DSHK 38", false}, {GT_DECOY, "HOLOGRAPHIC DECOY", false}
+        {GT_SENTRY, "SENTRY TURRET", false}, {GT_DSHK, "DSHK 38", false}, {GT_DECOY, "HOLOGRAPHIC DECOY", false},
+        {GT_SHOCK, "SHOCK CHARGE", true}, {GT_EMP, "EMP CHARGE", true},
+        {GT_STIM, "COMBAT STIM", true}, {GT_AMMO_CRATE, "AMMO CRATE", true}
     };
     return defs;
 }
@@ -377,8 +379,8 @@ bool isSidearm(int weapon) {
     return m && (m->category == PISTOL || m->category == LAUNCHER || m->category == MELEE);
 }
 bool isLethal(int t) { return t == GT_FRAG; }
-bool isTactical(int t) { return t == GT_FLASH || t == GT_SMOKE; }
-bool isFieldUpgrade(int t) { return t == GT_DRONE || t == GT_SENTRY || t == GT_DSHK || t == GT_ANTIAIR || t == GT_DECOY; }
+bool isTactical(int t) { return t == GT_FLASH || t == GT_SMOKE || t == GT_SHOCK || t == GT_EMP; }
+bool isFieldUpgrade(int t) { return t == GT_DRONE || t == GT_SENTRY || t == GT_DSHK || t == GT_ANTIAIR || t == GT_DECOY || t == GT_STIM || t == GT_AMMO_CRATE; }
 void equipmentFromKit(Loadout& l, int held) {
     // The held grenade stays first so the migrated kit deploys with the same item in hand.
     for (int i = 1; i < 3; i++) if (l.gadgets[i] == held) std::swap(l.gadgets[0], l.gadgets[i]);

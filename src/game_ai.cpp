@@ -708,6 +708,12 @@ void Game::alertEnemies(const Vec3& pos, float radius) {
 
 void Game::enemyThink(Enemy& e, float dt) {
     e.stepped = false;
+    if (e.stunT > 0.0f) {                 // shock charge: no movement, no aiming, no fire
+        e.stunT = std::max(0.0f, e.stunT - dt);
+        e.aiT += dt;
+        if (!e.stepped) aiAccelerate(e, Vec3(0, 0, 0), dt);
+        return;
+    }
     if (e.zombie) {
         zombieThink(e, dt);
         if (!e.stepped) aiAccelerate(e, Vec3(0, 0, 0), dt);       // coast to a stop instead of freezing

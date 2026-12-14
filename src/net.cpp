@@ -1208,7 +1208,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             return;
         }
         m_resumeToken=got>=7&&strcmp(resume,"-")?resume:"";
-        m_zombie = zomb>=0 && zomb<=2 ? zomb : 0;
+        m_zombie = zomb>=0 && zomb<=3 ? zomb : 0;
         m_bots.clear();
         m_haveMatch = false; repMatchFresh = false;
         m_id = id;
@@ -1493,7 +1493,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     if(strncmp(line,"LCFG ",5)==0) {
         if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
         unsigned rev=0;int map,coop,zombie,mode,pvp,diff,bots,started,maxp,round,freeze,flags,stamina;
-        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags,&stamina)!=14||stamina<matchset::STAMINA_NONE||stamina>matchset::STAMINA_INFINITE||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>2||mode<0||mode>4||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>0x7ffff||((flags>>14)&31)>20||(flags&192)==192||((flags>>11)&3)==3)return;
+        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags,&stamina)!=14||stamina<matchset::STAMINA_NONE||stamina>matchset::STAMINA_INFINITE||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>3||mode<0||mode>5||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>0x7ffff||((flags>>14)&31)>20||(flags&192)==192||((flags>>11)&3)==3)return;
         if(!requireMap(map))return;
         sessionRevision=rev;m_map=map;m_coop=coop;m_zombie=zombie;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=diff;sessionBots=bots;sessionStarted=started;
         sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.evolutionChaos=flags&32;sessionRules.evolutionDogs=flags&256;sessionRules.evolutionGunsPerRotation=20+10*((flags>>6)&3);

@@ -158,6 +158,21 @@ void Game::throwDetonate(Grenade& g,bool dud) {
     }
     if(pvpOn()&&!net.active()) {
         if(!dud&&g.type==GT_FLASH){flashBang(g.pos);return;}
+        if(!dud&&(g.type==GT_SHOCK||g.type==GT_EMP)) {
+            throwPresent(g,false);
+            int owner=g.throwOwner?g.throwOwner:pvpLocalId();
+            const float radius=g.radius*.875f;
+            const float base=g.type==GT_SHOCK?55.f:18.f;
+            for(auto& p:pvpm.pl)if(p.present&&p.alive){
+                Vec3 at=p.pos,exposed=actorPoint(p.id,at,AP_CENTRE);
+                float d=length(at-g.pos);
+                if(d<radius&&lineOfSight(g.pos+Vec3(0,.18f,0),exposed))
+                    pvpDamage(owner,p.id,base*(1-d/radius),false,g.pos);
+            }
+            if(g.type==GT_SHOCK)for(auto& e:enemies)if(e.alive&&length(e.pos-g.pos)<6.4f)e.stunT=std::max(e.stunT,2.0f);
+            else sentryBlast(g.pos,radius,400.f,owner);
+            return;
+        }
         throwPresent(g,dud);if(dud||g.type!=GT_FRAG)return;
         int owner=g.throwOwner?g.throwOwner:pvpLocalId();
         float radius=g.radius*.875f;
@@ -216,6 +231,7 @@ void Game::throwDetonate(Grenade& g,bool dud) {
             }
         }
         creditKill=savedCredit;hfx.shooter.clear();hfx.shooterWeapon=-1;hfx.srcTag=nullptr;
+        if(g.type==GT_SHOCK)for(auto& e:enemies)if(e.alive&&length(e.pos-g.pos)<6.4f)e.stunT=std::max(e.stunT,2.0f);
     }
     for(auto& p:net.players())if(net.blastEligible(g.throwOwner,p.id,g.throwTeam)) {
         Vec3 at=p.local?player.pos:Vec3(p.x,p.y,p.z),exposed=actorPoint(p.id,at,AP_CENTRE);
@@ -296,6 +312,7 @@ void Game::throwPump() {
         if(s.rfind("RCV ",0)==0){riotCoverRead(ev.sender,s);continue;}
         if(s.compare(0,3,"RK ")==0){rpgRead(ev.sender,s);continue;}
         if(s.compare(0,3,"QR ")==0||s.compare(0,3,"QS ")==0){trainRead(ev.sender,s);continue;}
+        if(s.compare(0,3,"HV ")==0||s.compare(0,3,"HR ")==0){hvtRead(ev.sender,s);continue;}
         if(s.compare(0,3,"DR ")==0||s.compare(0,3,"DS ")==0){
             if(!structureRead(ev.sender,s)&&!net.isHost()&&ev.sender==0&&s.compare(0,3,"DS ")==0&&s.size()<=700&&
                sscanf(s.c_str()+3,"%d",&epoch)==1&&epoch>throwEpoch&&structureDeferred.size()<32)structureDeferred.push_back(ev);
@@ -371,7 +388,9 @@ void Game::throwPump() {
                 g.armDist=profile.armDistance;g.origin=g.pos;
                 const float speed=length(g.vel);if(speed>profile.speed+12)g.vel=g.vel*((profile.speed+12)/speed);
             }
-            if(g.type!=GT_FRAG)g.dmg=g.selfDmg=0;
+            if(g.type==GT_SHOCK){g.radius=6.2f;g.dmg=55.f;g.selfDmg=12.f;}
+            else if(g.type==GT_EMP){g.radius=9.f;g.dmg=18.f;g.selfDmg=4.f;}
+            else if(g.type!=GT_FRAG)g.dmg=g.selfDmg=0;
             if(g.type==GT_AIR)g.fuse=grenadeFuse(GT_AIR);
             if(g.rocket) {   // RPG: every blast number comes from the host's rpg.cfg, the request only chooses the aim
                 const rpg::Config rc=rocketArenaOn()?rocketRiotRocketConfig():rpg::config();

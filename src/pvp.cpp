@@ -23,7 +23,7 @@ static void resetPvpLifeVitals(PvpPlayer& p) {
     p.impactDamage=0;p.impactHead=false;p.impactSource={};
 }
 
-const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "THE TRAIN", "THROWING KNIVES", "JUGGERNAUT RELAY", "ROCKET RIOT", "SHOTGUN KNOCKOUT", "CHRISTMAS NIGHTMARE", "INFECTION", "DEATH RACE" };
+const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "THE TRAIN", "THROWING KNIVES", "JUGGERNAUT RELAY", "ROCKET RIOT", "SHOTGUN KNOCKOUT", "CHRISTMAS NIGHTMARE", "INFECTION", "DEATH RACE", "HIGH VALUE TARGET" };
 static const char* killMethodLabel(int weapon) {
     if(weapon==CHRISTMAS_COOKIE_WEAPON)return "COOKIE GUN";
     if(weapon==INFECTION_POISON_WEAPON)return "TOXIC SPIT";
@@ -54,7 +54,8 @@ const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "RED VS BLUE - GOALS +5 / KILLS +1 - FIVE MINUTES - RPG STADIUM CHAOS",
     "HUNT / HOUSE SIEGE / HONEY LAKE ESCAPE - DEFEND TOGETHER - EVERYONE ROTATES AS SANTA",
     "SURVIVE THE OUTBREAK OR INFECT EVERY SURVIVOR - 2 TO 8 PLAYERS",
-    "TWO COMBAT CARS - DRIVE / GUN / F SWAP - FIRST TO FINISH THE CHRISTMAS CIRCUIT"
+    "TWO COMBAT CARS - DRIVE / GUN / F SWAP - FIRST TO FINISH THE CHRISTMAS CIRCUIT",
+    "HIGH VALUE TARGET - ESCORT THE PAYLOAD TO THE DESTINATION - OVERWATCH-STYLE OPERATOR COMBAT"
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -72,6 +73,7 @@ void pvpRegisterRules(int mapIndex, const PvpRules& r) {
     if(!c.christmasAuthored)c.modeMask &= ~(1u << PVP_CHRISTMAS);
     if(!c.knockoutAuthored)c.modeMask &= ~(1u << PVP_KNOCKOUT);
     if(!c.riotAuthored)c.modeMask &= ~(1u << PVP_ROCKET_RIOT);
+    if(!c.hvtAuthored)c.modeMask &= ~(1u << PVP_HVT);
     // Legacy arenas derive objectives for these modes. Pool Day deliberately
     // supplies a limited mask; its compact original layout has no bomb sites.
     if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&mapIndex!=poolMapId())c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP) | (1u << PVP_KNIVES);
@@ -249,6 +251,7 @@ bool PvpMatch::start(const PvpRules& r, int m) {
     events.clear();
     domAcc = 0;
     ms.reset(r, m);
+    hvt = HvtMatch();
     return true;
 }
 PvpPlayer* PvpMatch::find(int id) { for (auto& p : pl) if (p.id == id && p.present) return &p; return nullptr; }
@@ -526,7 +529,7 @@ bool PvpMatch::knockoutGoal(int team,int scorer) {
 }
 void PvpMatch::checkEnd() {
     if (!active || over || !rules || infiniteWarmup) return;
-    if(mode==PVP_HUNT||mode==PVP_TRAIN||mode==PVP_CHRISTMAS||mode==PVP_DEATH_RACE)return;
+    if(mode==PVP_HUNT||mode==PVP_TRAIN||mode==PVP_CHRISTMAS||mode==PVP_DEATH_RACE||mode==PVP_HVT)return;
     if(mode==PVP_KNOCKOUT) {
         if(!knockoutParticipants(0)||!knockoutParticipants(1)||timeLeft>0)return;
         if(teamScore[0]==teamScore[1]){riotOvertime=true;return;}
@@ -697,7 +700,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
 std::vector<PvpRespawn> PvpMatch::tick(float dt, const PvpLosFn& los) {
     std::vector<PvpRespawn> out;
     if (!active || over || !rules) return out;
-    if(mode==PVP_HUNT||mode==PVP_CHRISTMAS)return out; // Hunt owns its phase clock and never schedules respawns.
+    if(mode==PVP_HUNT||mode==PVP_CHRISTMAS||mode==PVP_HVT)return out; // HVT/Christmas/Hunt own their phase clock and never schedule respawns through the generic tick.
     if(!std::isfinite(dt)||dt<0)return out;
     if (mode == PVP_INFECTION) return infectionTick(dt, los);
     const bool relayClock=mode==PVP_JUGGERNAUT&&juggernautParticipants()>=2;
@@ -773,6 +776,9 @@ PvpSnapshot PvpMatch::snapshot() const {
     s.castleCarrier[0]=castleCarrier[0]; s.castleCarrier[1]=castleCarrier[1];
     s.juggernautId=juggernautId;s.juggernautEvent=juggernautEvent;s.juggernautHealth=juggernautHealth;
     s.riotZone=riotZone;s.riotEvent=riotEvent;s.riotOccupant=riotOccupant;s.riotContested=riotContested;s.riotOvertime=riotOvertime;s.riotWaiting=riotWaiting;s.riotZoneLeft=riotZoneLeft;s.riotProgress=riotProgress;
+    s.hvtProgress = (float)hvt.progress;
+    s.hvtOutcome = hvt.outcome;
+    s.hvtWinner = hvt.winner;
     for (auto& p : pts) { PvpSnapshot::Pt q; q.owner = p.owner; q.progress = p.progress; s.pts.push_back(q); }
     for (auto& p : pl) {
         if (!p.present) continue;
@@ -807,6 +813,14 @@ void PvpMatch::apply(const PvpSnapshot& s) {
     castleCarrier[0]=s.castleCarrier[0]; castleCarrier[1]=s.castleCarrier[1];
     juggernautId=s.juggernautId;juggernautEvent=s.juggernautEvent;juggernautHealth=s.juggernautHealth;
     riotZone=s.riotZone;riotEvent=s.riotEvent;riotOccupant=s.riotOccupant;riotContested=s.riotContested;riotOvertime=s.riotOvertime;riotWaiting=s.riotWaiting;riotZoneLeft=s.riotZoneLeft;riotProgress=s.riotProgress;
+    if (s.mode == PVP_HVT) {
+        hvt.progress = s.hvtProgress;
+        hvt.outcome = s.hvtOutcome;
+        hvt.winner = s.hvtWinner;
+        hvt.clock = s.t;
+        hvt.epoch = s.epoch;
+        if (hvt.finished()) { over = true; winnerTeam = hvt.winner; timeLeft = hvt.remaining(); }
+    }
     pts.resize(s.pts.size());
     for (size_t i = 0; i < s.pts.size(); i++) { pts[i].owner = s.pts[i].owner; pts[i].progress = s.pts[i].progress; }
     for (auto& q : s.pl) {
@@ -856,6 +870,7 @@ std::string pvpEncodeState(const PvpSnapshot& s) {
     if(s.mode==PVP_JUGGERNAUT)o << " JG 1 " << s.juggernautId << ' ' << s.juggernautEvent << ' ' << s.juggernautHealth;
     if(pvpRocketArenaMode(s.mode))o << " RR 1 " << s.riotZone << ' ' << s.riotEvent << ' ' << s.riotOccupant << ' ' << (s.riotContested?1:0) << ' ' << (s.riotOvertime?1:0) << ' ' << (s.riotWaiting?1:0) << ' ' << (int)std::lround(s.riotZoneLeft*1000.f) << ' ' << std::min(999,(int)std::floor(s.riotProgress*1000.f));
     if (s.mode == PVP_INFECTION) infectionEncode(o, s);
+    if(s.mode==PVP_HVT)o << " HV 1 " << std::min(99999,(int)std::floor(s.hvtProgress*100000.f)) << ' ' << s.hvtOutcome << ' ' << s.hvtWinner;
     return o.str();
 }
 bool pvpDecodeState(const char* line, PvpSnapshot& out) {
@@ -944,6 +959,14 @@ bool pvpDecodeState(const char* line, PvpSnapshot& out) {
         s.riotContested=contested!=0;s.riotOvertime=overtime!=0;s.riotWaiting=waiting!=0;s.riotZoneLeft=left/1000.f;s.riotProgress=progress/1000.f;
     }
     if (s.mode == PVP_INFECTION && !infectionDecode(in, s)) return false;
+    if(s.mode==PVP_HVT) {
+        std::string extension;int version=0,pr=0;
+        if(!(in>>extension>>version>>pr>>s.hvtOutcome>>s.hvtWinner)||extension!="HV"||version!=1)return false;
+        if(pr<0||pr>100000||s.hvtOutcome<0||s.hvtOutcome>HVT_ABORTED||s.hvtWinner<-1||s.hvtWinner>1)return false;
+        if(s.hvtOutcome==HVT_NO_RESULT&&s.hvtWinner!=-1)return false;
+        if(s.hvtOutcome!=HVT_NO_RESULT&&s.hvtWinner<0)return false;
+        s.hvtProgress=pr/100000.f;
+    }
     std::string extra; if(in>>extra)return false;
     out = s;
     return true;
@@ -1042,6 +1065,7 @@ bool Game::pvpStart(int mode) {
     // Preserve that validated dependency while adopting the new match.
     const std::string pendingTrain=net.active()&&!net.isHost()?trainRt.pending:std::string();
     trainReset();trainRt.pending=pendingTrain;
+    hvtReset();
     const auto pendingRace=net.active()&&!net.isHost()?raceRt.pending:std::string();deathRaceReset();raceRt.pending=pendingRace;
     worldWarLife=worldWarEpoch=0;worldWarAppliedTeam=-1;
     pvpGrant = false;
@@ -1115,6 +1139,7 @@ void Game::pvpStop() {
     infectionWorldStop();
     rocketRiotReset();knockoutReset();christmasReset();
     trainReset();deathRaceReset();
+    hvtReset();
     huntWorldStop();
     huntNetReset();
     net.meleeCover=nullptr;net.meleeContact=nullptr;net.playerPoseGate=nullptr;
@@ -1143,7 +1168,7 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if (!kr.valid) return;
     const bool botVictim=std::any_of(botRoster.begin(),botRoster.end(),[&](const auto& bot){return bot.id==victim;});
     if (converted && !pvpm.over) infectionWorldConverted(victim,before->pos);
-    if(!botVictim&&pvpm.mode!=PVP_SND&&!huntOn()&&!juggernautOn()&&!rocketArenaOn()&&!infectionOn()&&!deathRaceOn())if(auto* victimState=pvpm.find(victim))victimState->respawnRequested=false;
+    if(!botVictim&&pvpm.mode!=PVP_SND&&!huntOn()&&!hvtOn()&&!juggernautOn()&&!rocketArenaOn()&&!infectionOn()&&!deathRaceOn())if(auto* victimState=pvpm.find(victim))victimState->respawnRequested=false;
     if(juggernautOn())juggernautUpdate(0);
     pvpTeamworkMedals(kr.medals);
     if(kr.droneGranted)pvpDroneResupplied(killer);
@@ -1172,7 +1197,7 @@ void Game::pvpFeedKill(const std::string& killer, const std::string& victim, int
     if (!hfx.killFeed.empty() && pvpm.teamMode()) { hfx.killFeed.front().kTeam = kTeam; hfx.killFeed.front().vTeam = vTeam; }
 }
 void Game::pvpSpawnLocal() {
-    if(huntOn()||christmasOn())return;
+    if(huntOn()||christmasOn()||hvtOn())return;
     const PvpPlayer* p = pvpm.find(pvpLocalId());
     if (!p || !pvpm.rules) return;
     PvpRespawn rs = pvpm.spawnNow(pvpLocalId(), [this](const Vec3& a, const Vec3& b) { return lineOfSight(a, b); });
@@ -1184,7 +1209,8 @@ void Game::pvpApplyLocalSpawn() {
     pvpGrant = false;
     pvpAppliedLife=pvpGrantLife;
     msPendingLocalRespawn=false;
-    sentryCharges=2;
+    sentryCharges=SENTRY_GADGET_CHARGES;
+    refillGadgetCharges();
     knifeRefill();
     pvpDroneCharges=PVP_DRONE_CHARGES;pvpDroneRequest=pvpDronePending=0;pvpDroneLaunchT=pvpDroneScanUntil=pvpDroneExposedUntil=0;pvpDroneExposedBy.clear();
     if(auto* p=pvpm.find(pvpLocalId())){p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=p->droneGrant=0;p->droneUntil=0;p->droneTargets.clear();}
@@ -1197,7 +1223,7 @@ void Game::pvpApplyLocalSpawn() {
 bool Game::pvpLocalMayRespawn() const {
     if(!pvpm.active)return true;
     return !pvpm.over&&pvpGrant&&pvpGrantLife>pvpAppliedLife&&
-        (state!=ST_DEAD||pvpAppliedLife==0||pvpm.mode==PVP_SND||huntOn()||christmasOn()||infectionOn()||player.deathTimer+.0001f>=((juggernautOn()||rocketArenaOn()||deathRaceOn())?2.f:pvpm.rules->respawnDelay));
+        (state!=ST_DEAD||pvpAppliedLife==0||pvpm.mode==PVP_SND||huntOn()||hvtOn()||christmasOn()||infectionOn()||player.deathTimer+.0001f>=((juggernautOn()||rocketArenaOn()||deathRaceOn())?2.f:pvpm.rules->respawnDelay));
 }
 void Game::pvpQueueSpawnResend(int id,int life,const std::string& line) {
     if(!net.active()||!net.isHost()||id==pvpLocalId()||life<=0||line.empty())return;
@@ -1374,6 +1400,7 @@ void Game::pvpUpdate(float dt) {
             }
         }
         if(trainOn())trainUpdate(dt);
+        if(hvtOn())hvtUpdate(dt);
         if(deathRaceOn())deathRaceUpdate(dt);
         const bool flagChanged=pvpm.mode==PVP_CASTEL&&std::any_of(pvpm.events.begin(),pvpm.events.end(),[](const PvpEvent& e){
             return e.type==PvpEvent::FLAG_TAKEN||e.type==PvpEvent::FLAG_RETURNED||e.type==PvpEvent::CAPTURE;
@@ -1395,9 +1422,10 @@ void Game::pvpUpdate(float dt) {
     } else {
         pvpTickVitals(dt);
         if(trainOn())trainUpdate(dt);
+        if(hvtOn())hvtUpdate(dt);
         if(deathRaceOn())deathRaceUpdate(dt);
         pvpm.t += dt;                                          // client clock runs between snapshots
-        if (!deathRaceOn() && !christmasOn() && !trainOn() && (!juggernautOn()||pvpm.juggernautId>0) && (!rocketArenaOn()||!pvpm.riotWaiting) && pvpm.timeLeft > 0 && !pvpm.over) pvpm.timeLeft = std::max(0.0f, pvpm.timeLeft - dt);
+        if (!deathRaceOn() && !christmasOn() && !trainOn() && !hvtOn() && (!juggernautOn()||pvpm.juggernautId>0) && (!rocketArenaOn()||!pvpm.riotWaiting) && pvpm.timeLeft > 0 && !pvpm.over) pvpm.timeLeft = std::max(0.0f, pvpm.timeLeft - dt);
         // Rocket Riot has no capture-zone timer; its event clock is synchronized separately.
     }
     // Future-match grants can beat an unreliable initial snapshot. Keep them

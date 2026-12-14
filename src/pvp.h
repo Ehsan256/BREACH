@@ -19,16 +19,17 @@ constexpr int PVP_DSHK_WEAPON = -7; // Only host-simulated emplacement fire may 
 #include "pvp_drone.h"
 #include "pvp_evolution.h"
 #include "pvp_teamwork.h"
+#include "hvt_mode.h"
 #include <functional>
 #include <iosfwd>
 #include <string>
 #include <vector>
 
-enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_HUNT, PVP_TRAIN, PVP_KNIVES, PVP_JUGGERNAUT, PVP_ROCKET_RIOT, PVP_KNOCKOUT, PVP_CHRISTMAS, PVP_INFECTION, PVP_DEATH_RACE, PVP_COUNT };
+enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_HUNT, PVP_TRAIN, PVP_KNIVES, PVP_JUGGERNAUT, PVP_ROCKET_RIOT, PVP_KNOCKOUT, PVP_CHRISTMAS, PVP_INFECTION, PVP_DEATH_RACE, PVP_HVT, PVP_COUNT };
 inline bool pvpFixedArenaMode(int mode) { return mode == PVP_DEATH_RACE || mode == PVP_CHRISTMAS || mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT; }
 inline bool pvpRocketArenaMode(int mode) { return mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT; }
 inline bool pvpIndividualMode(int mode) { return mode == PVP_CHRISTMAS || mode == PVP_FFA || mode == PVP_EVOLUTION || mode == PVP_KNIVES || mode == PVP_JUGGERNAUT || mode == PVP_ROCKET_RIOT; }
-inline bool pvpDronesInMode(int mode) { return mode != PVP_DEATH_RACE && mode != PVP_CHRISTMAS && mode != PVP_HUNT && mode != PVP_WW2 && mode != PVP_INFECTION && !pvpRocketArenaMode(mode); }
+inline bool pvpDronesInMode(int mode) { return mode != PVP_DEATH_RACE && mode != PVP_CHRISTMAS && mode != PVP_HUNT && mode != PVP_WW2 && mode != PVP_INFECTION && mode != PVP_HVT && !pvpRocketArenaMode(mode); }
 extern const char* const PVP_MODE_NAMES[PVP_COUNT];
 extern const char* const PVP_MODE_DESC[PVP_COUNT];
 static const int PVP_MAX_PLAYERS = 16;
@@ -42,8 +43,8 @@ struct PvpPoint { Vec3 pos; float radius = 4.5f; char name = 'A'; };
 
 struct PvpRules {
     unsigned modeMask = 127;                        // bit per PvpMode this map supports
-    int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250, PVP_EVOLUTION_STAGES, 75, 1, 1, 1, 20, 0, 0, 0 };
-    float timeLimit[PVP_COUNT] = { 600, 600, 600, 0, 600, 600, 0, 600, 0, 600, 600, 480, 300, 300, 300 }; // Evolution ends only with the final katana kill
+    int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250, PVP_EVOLUTION_STAGES, 75, 1, 1, 1, 20, 0, 0, 0, 0, 0, 0, 0 };
+    float timeLimit[PVP_COUNT] = { 600, 600, 600, 0, 600, 600, 0, 600, 0, 600, 600, 480, 300, 300, 300, 300, 0, 0, 480 }; // Evolution ends only with the final katana kill
     float protectTime = 2.0f;                       // spawn protection after (re)spawn; ends early when the protected player fires
     float respawnDelay = 2.0f;
     float dangerRadius = 12.0f;                     // candidates closer than this to a living enemy are rejected
@@ -68,6 +69,8 @@ struct PvpRules {
     bool knockoutAuthored = false;
     bool christmasAuthored = false;
     bool deathRaceAuthored = false;
+    bool hvtAuthored = false;
+    std::vector<Vec3> hvtPath;                  // payload waypoints (HVT escort mode)
     float riotRotate = 25.f, riotVertical = 1.8f;
     Vec3 castleFlag[2], castleHomeMin[2], castleHomeMax[2];
     float castleCaptureRadius = 1.5f, castleCaptureVertical = .8f;
@@ -89,6 +92,7 @@ struct PvpRules {
             for(const auto& p:points)if(!std::isfinite(p.pos.x+p.pos.y+p.pos.z+p.radius)||p.radius<1||p.radius>20)return false;
         }
         if (mode == PVP_CASTEL && (!castleAuthored || team[0].empty() || team[1].empty())) return false;
+        if (mode == PVP_HVT && (!hvtAuthored || ffa.empty())) return false;
         if (mode == PVP_DOM && points.size() != 3) return false;
         if (mode == PVP_SND && sites.size() < 2 && points.size() < 2) return false;
         if (mode == PVP_HP && points.size() < 2) return false;
@@ -188,6 +192,8 @@ struct PvpSnapshot {                           // what the host broadcasts ("PV"
     int riotZone = 0, riotEvent = 0, riotOccupant = -1;
     bool riotContested = false, riotOvertime = false, riotWaiting = true;
     float riotZoneLeft = 25.f, riotProgress = 0;
+    float hvtProgress = 0;
+    int hvtOutcome = 0, hvtWinner = -1;
     struct Pt { int owner = -1; float progress = 0; };
     std::vector<Pt> pts;
     struct Pl { int id = 0, team = 0, kills = 0, deaths = 0, score = 0; bool alive = true; float protect = 0, respawn = -1; int life = 0, evolutionStage = 0; PvpEvolutionRun evolution; InfectionPlayer infection; int damage = 0; bool connected = true; };
@@ -214,6 +220,7 @@ struct PvpMatch {
     int riotZone = 0, riotEvent = 0, riotOccupant = -1;
     bool riotContested = false, riotOvertime = false, riotWaiting = true;
     float riotZoneLeft = 25.f, riotProgress = 0;
+    HvtMatch hvt;
     std::vector<PvpPlayer> pl;
     std::vector<PvpPointState> pts;
     PvpSpawnHistory hist[3];                   // team 0, team 1, ffa
@@ -232,6 +239,7 @@ struct PvpMatch {
     bool sameSide(const PvpPlayer& a, const PvpPlayer& b) const {
         if (a.id == b.id) return true;
         if (mode == PVP_JUGGERNAUT) return a.id != juggernautId && b.id != juggernautId;
+        if (mode == PVP_HVT) return a.team == b.team;
         return teamMode() && a.team == b.team;
     }
     bool isProtected(int id) const;

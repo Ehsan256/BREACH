@@ -72,6 +72,8 @@
 #include "weapon_handling.h"
 #include "train_layout.h"
 #include "train_game.h"
+#include "hvt_game.h"
+#include "gauntlet_mode.h"
 #include "death_race_game.h"
 #include "squad_support.h"
 #include "sentry_render.h"
@@ -87,17 +89,18 @@ static const int DEFAULT_H = 900;
 
 enum GameState { ST_MENU, ST_PLAY, ST_PAUSE, ST_DEAD };
 enum VmMat { VMM_METAL = 0, VMM_TAN, VMM_BLACK, VMM_GLOVE, VMM_SLEEVE, VMM_COUNT };
-enum GameMode { MODE_SURVIVAL = 0, MODE_DEATHMATCH, MODE_PRACTICE, MODE_ZOMBIE, MODE_EXTRACTION, MODE_COUNT };
+enum GameMode { MODE_SURVIVAL = 0, MODE_DEATHMATCH, MODE_PRACTICE, MODE_ZOMBIE, MODE_EXTRACTION, MODE_GAUNTLET, MODE_COUNT };
 enum Difficulty { DIFF_RECRUIT = 0, DIFF_REGULAR, DIFF_VETERAN, DIFF_ELITE, DIFF_COUNT };
 enum MapId { MAP_STREET = 0, MAP_DOCK, MAP_DESERT, MAP_NIGHT, MAP_TOWER, MAP_COUNT };
 
-static const char* MODE_NAMES[MODE_COUNT] = { "SURVIVAL", "DEATHMATCH", "PRACTICE", "ZOMBIE", "EXTRACTION MODE" };
+static const char* MODE_NAMES[MODE_COUNT] = { "SURVIVAL", "DEATHMATCH", "PRACTICE", "ZOMBIE", "EXTRACTION MODE", "GAUNTLET" };
 static const char* MODE_DESC[MODE_COUNT] = {
     "HOLD THE COMPOUND AGAINST ESCALATING WAVES",
     "FRAG RACE - REACH THE KILL TARGET BEFORE YOU FALL",
     "FREE ROAM - NO WAVES, NO PRESSURE",
     "ZOMBIE ROUNDS - SHAMBLERS, RUNNERS AND BRUTES IN EVER HARDER WAVES",
-    "BLACKWATER QUARANTINE - A HORROR CAMPAIGN FOR SOLO OR LAN CO-OP"
+    "BLACKWATER QUARANTINE - A HORROR CAMPAIGN FOR SOLO OR LAN CO-OP",
+    "BOSS RUSH - DEFEAT ESCALATING BOSS WAVES BEFORE THE TIMER RUNS OUT"
 };
 static const char* DIFF_NAMES[DIFF_COUNT] = { "RECRUIT", "REGULAR", "VETERAN", "ELITE" };
 static const char* MAP_NAMES[MAP_COUNT] = { "BLACKOUT STREET", "DOCKYARD", "DESERT OUTPOST", "NIGHT DEPOT", "BREACH TOWER" };   // legacy; use mapDisplayName()
@@ -466,6 +469,7 @@ struct Enemy {
     int type = 0;                // EnemyType (soldiers); zombies stay ET_RIFLEMAN and use zKind
     float scale = 1.0f;          // model + hit volume scale (heavy 1.1, boss 1.6, tank 1.4 ...), set by applyEnemyType / zombie spawn
     float blindT = 0;            // flashbang: seconds the AI cannot see the player (game_ai.cpp reads it, updateGrenades counts it down)
+    float stunT = 0;             // shock charge: seconds the AI stands stunned (no movement, no fire)
     float armorMul = 1.0f;       // damage multiplier for non-head hits (heavy / boss armor, tank shrugs bullets)
     float atkT = 0;              // telegraph timer of the charging special attack (sniper laser, boss wind-up, spit, charge, swell)
     Vec3 wdPos; float wdT = 0;   // zombie progress watchdog: net movement over 6 s (jitter / oscillation never trips stuckRun)
@@ -947,6 +951,7 @@ private:
     DeathRaceRuntime raceRt;
     bool deathRaceOn() const;
     void deathRaceReset();
+    bool gauntletOn() const { return !pvpOn() && gameMode == MODE_GAUNTLET && hostilesEnabled; }
     void deathRaceUpdate(float);
     bool deathRaceMoveLocal(float);
     bool deathRaceCanFire(int id=-1) const;
@@ -984,6 +989,13 @@ private:
     std::string trainSnapshot() const;
     void trainDrawWorld();
     void trainDrawHud(const Mat4& vp);
+    HvtRuntime hvtRt;
+    bool hvtOn() const;
+    void hvtReset();
+    void hvtUpdate(float dt);
+    bool hvtRead(int sender,const std::string& line);
+    std::string hvtSnapshot() const;
+    void hvtApplyLoadout();
     void trainDrawShadows();
     void trainPresentationUpdate(float dt);
     double trainEnvironmentClock() const;
@@ -1948,8 +1960,14 @@ private:
     void updateGrenadeInput(float dt);               // G held = cook, released = throw; also the T key and the arc preview
     void grenadeThrowInit(Vec3& pos, Vec3& vel) const;   // hand position + velocity of a throw right now
     int  grenadeArc(Vec3* out, int maxPts) const;    // predicted flight of a throw right now (arc preview), returns points written
-    void detonateGrenade(Grenade& g);                // type dispatch at the end of the fuse (frag / flash / smoke)
+    void detonateGrenade(Grenade& g);                // type dispatch at the end of the fuse (frag / flash / smoke / shock / EMP)
     void flashBang(const Vec3& pos);                 // white-out + tinnitus for the player, blind AI
+    void shockBlast(const Vec3& pos);                // shock charge: electric damage + a short AI stun
+    void empBlast(const Vec3& pos);                  // EMP charge: blinds optics, drops deployed enemy hardware
+    void useCombatStim();                            // field upgrade: instant heal + short speed/regen surge
+    void deployAmmoCrate();                          // field upgrade: supply crate that refills reserves nearby
+    void updateGadgets(float dt);                    // stim timer, supply crate refill and expiry
+    void refillGadgetCharges();                      // spawn / reset: stock the four appended gadgets
     bool smokeBlocks(const Vec3& a, const Vec3& b) const;   // some smoke volume hides the segment (lineOfSight hook)
     void updateSmoke(float dt);
     void updateMeleeLunge(float dt);                 // B21 forward step + aim assist
@@ -2258,6 +2276,11 @@ private:
     int grenades = 3;                 // frag grenades (the original counter)
     // ---- plan 3 grenades / flash / smoke / bloom / queue / lunge state (see weapon_logic.h for the pure rules)
     int   flashGren = GRENADE_START_COUNT, smokeGren = GRENADE_START_COUNT;
+    int   shockCharges = 0, empCharges = 0;       // new tactical charges (refilled per spawn)
+    int   stimCharges = 0, ammoCrateCharges = 0;  // field upgrades: instant heal / deployed supply
+    float stimT = 0;                              // combat stim surge seconds left
+    float ammoCrateT = 0, ammoCrateAcc = 0;       // deployed crate lifetime and refill cadence
+    Vec3  ammoCratePos;
     int   grenadeType = 0;            // selected GrenadeType (Y cycles)
     // Runs with no class (tests, captures) carry 3 gadgets as indices into the mode's pool; a class uses equipmentType().
     int   gadgetKit[3] = {0, 1, 2};
@@ -2449,6 +2472,9 @@ private:
     Vec3 zombieEventPos;
     WaveSupportState waveSupport;
     tactics::State coopTactics;
+    GauntletState gauntlet;
+    void gauntletInitialize();
+    void gauntletUpdate(float dt);
 
     int gameMode = MODE_SURVIVAL;
     int difficulty = DIFF_REGULAR;

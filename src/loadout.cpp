@@ -124,6 +124,7 @@ void Game::loadoutIssue(const armory::Loadout* selected, bool graceSwap) {
             weapons[i].reloadTimer = 0;
         }
         grenades = 3;
+        refillGadgetCharges();
         knifeRefill();
         if (juggernautOn()) flashGren = smokeGren = GRENADE_START_COUNT;
     }

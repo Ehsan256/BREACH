@@ -132,8 +132,11 @@ float bloomAdsScale(float adsE);                   // 1 at the hip -> 0 fully ai
 float weaponAdsSettleTime(int weaponIdx);            // seconds to settle into the sights (same table as Game::adsDurationBase, shown in the arsenal)
 
 // G releases the selected gadget; the drone is available only in PvP.
-enum GrenadeType { GT_FRAG = 0, GT_FLASH, GT_SMOKE, GT_DRONE, GT_AIR, GT_GUNSHIP, GT_ANTIAIR, GT_SENTRY, GT_DSHK, GT_DECOY, GT_COUNT };
+// Appended entries keep the historical ids stable (replays, loadouts, network lines).
+enum GrenadeType { GT_FRAG = 0, GT_FLASH, GT_SMOKE, GT_DRONE, GT_AIR, GT_GUNSHIP, GT_ANTIAIR, GT_SENTRY, GT_DSHK, GT_DECOY, GT_SHOCK, GT_EMP, GT_STIM, GT_AMMO_CRATE, GT_COUNT };
 static const int   GRENADE_START_COUNT = 3;
+// Charges handed out on spawn / reset for the appended gadgets.
+static const int   SHOCK_START_COUNT = 2, EMP_START_COUNT = 1, STIM_START_COUNT = 2, AMMO_CRATE_START_COUNT = 1;
 static const float GRENADE_COOK_MAX = 2.4f;        // a frag held longer than its fuse goes off in the hand
 const char* grenadeName(int type);
 float grenadeFuse(int type);                       // seconds from the pin to the bang
