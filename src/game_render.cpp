@@ -790,7 +790,8 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
 
     dshkDraw();             // dshk.cpp: the emplaced DShK 38 while the player is on it
     modesDrawWorld();
-    nmDrawWorld();   // Phase 3 loot/zone/nitro/taunt markers       // modes_glue.cpp: dog tags, crates, sentries, bomb, hardpoint pillars (no-op without a PvP match)
+    nmDrawWorld();
+    p5DrawWorld();   // Phase 5 ring/ropes/big heads/decoys   // Phase 3 loot/zone/nitro/taunt markers       // modes_glue.cpp: dog tags, crates, sentries, bomb, hardpoint pillars (no-op without a PvP match)
     waveSupportDrawWorld();
     coopTacticsDrawWorld();
 
@@ -1004,7 +1005,15 @@ void Game::drawHUD(const Mat4& vp) {
         drawMenu();
         return;
     }
-    if(pvpOn()&&pvpm.over){if(christmasOn())christmasHud();else if(evoReplayActive())evoReplayDrawHud();else if(trainOn()&&trainRt.resultAge<3.2f)trainDrawHud(vp);else if(pvpEvolutionOn()&&evolutionVictoryT>gameTime)pvpEvolutionHud();else pvpDrawSummary();return;}
+    if(pvpOn()&&pvpm.over){
+        if(p5.potmPlaying){   // Phase 5 ghost replay owns the screen, summary after
+            const float ui=hudUi((float)width,(float)height);
+            hud.rect(width*.5f-260*ui,54*ui,520*ui,58*ui,Vec4(.02f,.03f,.03f,.55f));
+            hud.centered(fontBig,width*.5f,60*ui,.45f*ui,Vec4(.96f,.94f,.88f,1),"PLAY OF THE MATCH");
+            hud.centered(fontSmall,width*.5f,92*ui,.42f*ui,Vec4(.95f,.62f,.24f,1),p5.potmName+"  -  SPACE TO SKIP");
+            return;
+        }
+        if(christmasOn())christmasHud();else if(evoReplayActive())evoReplayDrawHud();else if(trainOn()&&trainRt.resultAge<3.2f)trainDrawHud(vp);else if(pvpEvolutionOn()&&evolutionVictoryT>gameTime)pvpEvolutionHud();else pvpDrawSummary();return;}
     if (pauseMenuOpen() && !(gameMode==MODE_EXTRACTION && ex.result)) {
         drawPause();
         if (keys[VK_TAB]) drawScoreboard();
@@ -1053,7 +1062,7 @@ void Game::drawHUD(const Mat4& vp) {
     { extern void tutorialDraw(Game&); tutorialDraw(*this); }   // tutorial prompt in the HUD prompt zone (tutorial_game.cpp)
     if(antiAirHandsBusy()&&state==ST_PLAY) {
         drawMinimap();hudDrawScoreBar();antiAirDrawHud(vp);drawHudFx(vp);airDrawHud(vp);
-        if(pvpOn()&&!christmasOn()){pvpDrawHud();nmHud();pvpDrawDroneHud(vp);}
+        if(pvpOn()&&!christmasOn()){pvpDrawHud();nmHud();p5Hud();pvpDrawDroneHud(vp);}
         if(gameMode==MODE_EXTRACTION)extractionDrawHud(vp);
         thermalHint();
         if(keys[VK_TAB])drawScoreboard();return;

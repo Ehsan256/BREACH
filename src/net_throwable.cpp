@@ -42,7 +42,7 @@ int Net::reliablePendingMax() const {
     int pending=0;for(const auto& peer:m_rel)pending=std::max(pending,peer.tx.pending());return pending;
 }
 void Net::sendThrowable(const std::string& line,bool reliable,int recipient) {
-    if(!active() || line.size()>(line.rfind("DR",0)==0?1400u:700u))return;
+    if(!active() || line.size()>(line.rfind("DR",0)==0?2600u:700u))return;
     if(!isHost()) {
         if(line.rfind("DRI ",0)==0||line.rfind("DRA ",0)==0||line.rfind("DRH ",0)==0){if(reliable)sendRel(m_hostAddr,line);else sendTo(m_hostAddr,line);return;}
         if(line.compare(0,3,"TR ")==0||line.compare(0,3,"GR ")==0||line.compare(0,3,"WR ")==0||line.compare(0,3,"DR ")==0||line.compare(0,3,"CR ")==0||line.compare(0,3,"CQ ")==0)sendRel(m_hostAddr,line);

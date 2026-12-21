@@ -21,6 +21,7 @@ constexpr int PVP_DSHK_WEAPON = -7; // Only host-simulated emplacement fire may 
 #include "pvp_teamwork.h"
 #include "hvt_mode.h"
 #include "new_modes.h"
+#include "phase5.h"
 #include <functional>
 #include <iosfwd>
 #include <string>
@@ -221,6 +222,7 @@ struct PvpSnapshot {                           // what the host broadcasts ("PV"
     bool riotContested = false, riotOvertime = false, riotWaiting = true;
     float riotZoneLeft = 25.f, riotProgress = 0;
     NewModesState nm;
+    P5State p5;                        // Phase 5 extension state
     float hvtProgress = 0;
     int hvtOutcome = 0, hvtWinner = -1;
     struct Pt { int owner = -1; float progress = 0; };
@@ -253,6 +255,7 @@ struct PvpMatch {
     float riotZoneLeft = 25.f, riotProgress = 0;
     HvtMatch hvt;
     NewModesState nm;                  // Phase 3 modes (new_modes.h)
+    P5State p5;                        // Phase 5 (phase5.h): sky ring, decoys, grapples
     std::vector<PvpPlayer> pl;
     std::vector<PvpPointState> pts;
     PvpSpawnHistory hist[3];                   // team 0, team 1, ffa

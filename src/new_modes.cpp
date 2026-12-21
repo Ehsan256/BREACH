@@ -76,15 +76,15 @@ DerbyInput derbyBotInput(const Vec3& pos, float yaw, float speed, const Vec3& ta
     return in;
 }
 
-Vec3 skyfallBotGoal(const Vec3& pos, const Vec3& enemy, bool hasEnemy) {
+Vec3 skyfallBotGoal(const Vec3& pos, const Vec3& enemy, bool hasEnemy, float safeRadius) {
     const float r = std::sqrt(pos.x * pos.x + pos.z * pos.z);
-    if (r > SKY_RADIUS - 4.5f) return Vec3(0, SKY_PLATFORM_Y, 0);   // rim first
+    if (r > safeRadius - 2.5f) return Vec3(0, SKY_PLATFORM_Y, 0);   // rim first
     if (hasEnemy) {
         const float er = std::sqrt(enemy.x * enemy.x + enemy.z * enemy.z);
         // Push the enemy outward: aim past them toward the rim, but never
         // follow them off it.
         Vec3 goal = enemy;
-        if (er > 1.f) goal = enemy * std::min(1.25f, (SKY_RADIUS - 2.f) / er);
+        if (er > 1.f) goal = enemy * std::min(1.25f, std::max(1.f, safeRadius - 1.f) / er);
         goal.y = SKY_PLATFORM_Y;
         return goal;
     }
@@ -322,7 +322,7 @@ bool PvpMatch::nmBotGoal(int id, Vec3& goal) const {
             const float d = flatDist(bot->pos, p.pos);
             if (d < best) { best = d; enemy = &p; }
         }
-        goal = newmodes::skyfallBotGoal(bot->pos, enemy ? enemy->pos : Vec3(), enemy != nullptr);
+        goal = newmodes::skyfallBotGoal(bot->pos, enemy ? enemy->pos : Vec3(), enemy != nullptr, p5.skyRadius);
         return true;
     }
     return false;

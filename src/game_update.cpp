@@ -593,6 +593,7 @@ void Game::update(float dt) {
 void Game::updatePlayer(float dt) {
     updatePlayerMotion(dt);
     p4WallRunUpdate(dt);   // Phase 4 wall-run momentum
+    p5Update(dt);          // Phase 5 shrink/grapple/abilities/decoy/POTM
     dropkickTick(dt);   // landing recovery / cooldown / exhaustion (dropkick.cpp)
     flintFallProtectT = std::max(0.0f, flintFallProtectT - dt);   // Flint-Knock self-launch fall protection
     updateLocoState(dt);

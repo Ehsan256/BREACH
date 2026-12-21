@@ -20,7 +20,7 @@ void encode(const DeathRaceState& s,std::ostream& out){
     const auto& p=s.potato;
     put(s.finalAt<0?0:int(std::lround(s.finalAt*1000))+1,4);
     put(p.carrier+1,1);put(p.lastBlast+1,1);put(p.blasts,2);ms(p.fuse,3);ms(p.lock,2);
-    for(const auto& c:s.cars){
+    for(int ci=0;ci<2;++ci){const auto& c=s.cars[ci];   // Phase 5: rush state is 2-car Death Race only; derby FFA cars ride DB2
         const auto& r=c.rush;
         ms(r.hook,3);ms(r.hookCooldown,3);ms(r.oilCooldown,2);
         ms(r.skid+2,2);ms(r.revenge,3);
@@ -58,7 +58,7 @@ bool decode(DeathRaceState& s,std::istream& in){
     p.carrier=get(1,2)-1;p.lastBlast=get(1,2)-1;p.blasts=get(2,4095);
     p.fuse=ms(3,hotSeconds);p.lock=ms(2,1);
     if(p.carrier<0&&(p.fuse>0||p.lock>0))return false;
-    for(auto& c:s.cars){
+    for(int ci=0;ci<2;++ci){auto& c=s.cars[ci];
         auto& r=c.rush;
         r.hook=ms(3,hookSeconds);r.hookCooldown=ms(3,hookRecharge);r.oilCooldown=ms(2,oilWait);
         r.skid=ms(2,3.45f)-2;r.revenge=ms(3,revengeTime);

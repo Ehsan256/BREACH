@@ -48,6 +48,18 @@ const ToggleDef TOGGLES[] = {
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::captionsVoice, false },
     { "perf_scaling", "PERF SCALING", "Shadow/prepass/AO quality tiers (docs/PERF.md).",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::perfScaling, false },
+    { "skyfall_shrink", "SKYFALL SHRINKING PLATFORM", "Staged platform shrink with warnings (docs/PHASE5.md).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::skyfallShrink, false },
+    { "grapple_all", "GRAPPLE FOR ALL", "Stamina-gated grappling hook for everyone (H).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::grappleAll, false },
+    { "derby_ffa", "DERBY N-CAR FFA", "4-8 car free-for-all derby; OFF is the legacy 2v2.",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::derbyFfa, false },
+    { "prop_multi_hunter", "PROP PANIC MULTI-HUNTER", "Extra hunters in 6+ player Prop Panic lobbies.",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::propMultiHunter, false },
+    { "evolve_abilities", "EVOLVE! FORM ABILITIES", "One ability per Evolve! form (G).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::evolveAbilities, false },
+    { "potm_replay", "PLAY OF THE MATCH REPLAY", "Ghost-camera replay of the best moment after the match.",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::potmReplay, false },
 };
 
 int clampValue(const ToggleDef& def, int value) {
@@ -105,7 +117,7 @@ std::string encode(const matchset::Config& cfg) {
     // The mutator mask is not a toggle row (its rows are per-bit in the menus),
     // but it rides the same token so host selection syncs/persists with the rest.
     out += ",mutator_mask=";
-    out += std::to_string(cfg.mutatorMask & ((1 << 10) - 1));
+    out += std::to_string(cfg.mutatorMask & ((1 << 11) - 1));
     return out;
 }
 
@@ -125,7 +137,7 @@ bool decode(const std::string& token, matchset::Config& cfg) {
         char* end = nullptr;
         const long value = std::strtol(raw.c_str(), &end, 10);
         if (!end || *end != 0) return false;
-        if (key == "mutator_mask") next.mutatorMask = (int)value & ((1 << 10) - 1);
+        if (key == "mutator_mask") next.mutatorMask = (int)value & ((1 << 11) - 1);
         else if (const ToggleDef* def = findToggle(key.c_str())) set(*def, next, (int)value);
         // Unknown keys are ignored: a newer host may send toggles this build lacks.
         if (comma == std::string::npos) break;
@@ -138,7 +150,7 @@ bool decode(const std::string& token, matchset::Config& cfg) {
 
 void capturePrefs(const matchset::Config& cfg, std::map<std::string, int>& prefs) {
     for (const auto& def : TOGGLES) prefs[def.key] = get(def, cfg);
-    prefs["mutator_mask"] = cfg.mutatorMask & ((1 << 10) - 1);
+    prefs["mutator_mask"] = cfg.mutatorMask & ((1 << 11) - 1);
 }
 
 void applyPrefs(const std::map<std::string, int>& prefs, matchset::Config& cfg) {
@@ -147,7 +159,7 @@ void applyPrefs(const std::map<std::string, int>& prefs, matchset::Config& cfg) 
         if (it != prefs.end()) set(def, cfg, it->second);
     }
     auto mask = prefs.find("mutator_mask");
-    if (mask != prefs.end()) cfg.mutatorMask = mask->second & ((1 << 10) - 1);
+    if (mask != prefs.end()) cfg.mutatorMask = mask->second & ((1 << 11) - 1);
 }
 
 } // namespace hostcfg

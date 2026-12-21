@@ -111,7 +111,13 @@ void Game::modesUpdate(float dt, bool authority) {
                 }
             }
         }
-        net.evModeIn.clear();
+        // Phase 5 grapple/evolve/decoy requests are consumed by p5Update
+        // next frame (updatePlayer runs before net.update fills evModeIn).
+        net.evModeIn.erase(std::remove_if(net.evModeIn.begin(), net.evModeIn.end(),
+            [](const Net::EvModeIn& e) {
+                return e.line.rfind("MI GR ", 0) != 0 && e.line.rfind("MI EV ", 0) != 0 &&
+                       e.line.rfind("MI PD ", 0) != 0;
+            }), net.evModeIn.end());
         for (auto& h : ms.hits) modesHostHit(h);
         ms.hits.clear();
         ms.rewards.clear();

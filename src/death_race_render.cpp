@@ -74,9 +74,12 @@ Mesh& pulseRing(){
     return ring;
 }
 RaceModel& model(int team){
-    static RaceModel models[2];auto& m=models[team];if(m.ready)return m;
+    static RaceModel models[8];auto& m=models[team&7];if(m.ready)return m;
     MeshBuilder paint,roof,headrest,steel,dark,light,tail,wheel,rim,seat,panels[4],scars[4];
-    const bool blue=team==0;const Vec3 color=blue?Vec3(.065f,.19f,.34f):Vec3(.40f,.045f,.025f);
+    const bool blue=(team&1)==0;
+    static const Vec3 palette[8]={{.065f,.19f,.34f},{.40f,.045f,.025f},{.05f,.30f,.12f},{.38f,.26f,.03f},
+                                  {.24f,.06f,.34f},{.03f,.30f,.32f},{.36f,.10f,.22f},{.16f,.16f,.18f}};
+    const Vec3 color=palette[team&7];
     const Vec3 metal(.25f,.28f,.30f),black(.055f,.065f,.07f),silver(.57f,.61f,.63f),cloth(.23f,.25f,.26f);
     const Vec3 accent=blue?Vec3(.72f,.80f,.86f):Vec3(.88f,.72f,.28f);
     // Both models are authored from their separate Ravager/Warden concepts.
@@ -183,7 +186,7 @@ void Game::deathRaceDraw(bool shadow){
     if(!deathRaceOn()||!raceRt.ready)return;Shader& shader=shadow?shadowShader:sceneShader;shader.use();
     if(!shadow){shader.set1i("uUseTex",0);shader.set1i("uUseNormal",0);shader.set1i("uUseRough",0);shader.set1i("uOperatorSurface",0);shader.set1i("uFaceMask",0);shader.set1f("uDetail",0);shader.set1f("uHeat",0);shader.set1f("uEmissive",0);shader.set3f("uBaseColor",1,1,1);shader.set1f("uRoughness",.48f);shader.set1f("uSpecular",.45f);}
     const int ownTeam=race.teamOf(pvpLocalId()),ownRole=race.roleOf(pvpLocalId());
-    for(int t=0;t<2;t++){const auto& car=raceRt.visual[t];if(car.respawn>0)continue;auto& mesh=model(t);
+    for(int t=0;t<race.carCount;t++){const auto& car=raceRt.visual[t];if(car.respawn>0)continue;auto& mesh=model(t);
         const bool hideCabin=!shadow&&t==ownTeam&&deathRaceViewInCabin();
         Mat4 root=deathRaceTransform(car);
         shader.setMat4("uModel",root);
