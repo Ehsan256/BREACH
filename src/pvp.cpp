@@ -65,6 +65,7 @@ const char* const PVP_MODE_DESC[PVP_COUNT] = {
 static std::map<int, PvpRules>& rulesTable() { static std::map<int, PvpRules> t; return t; }
 void pvpRegisterRules(int mapIndex, const PvpRules& r) {
     PvpRules c = r;
+    c.modeMask &= ~pvpRemovedModeMask();   // removed modes stay tombstoned even on maps that authored them
     // Older maps may use an all-modes mask; appended modes still need their own authored objectives.
     if(!c.castleAuthored)c.modeMask &= ~(1u << PVP_CASTEL);
     c.huntAuthored=huntMapFor(mapIndex)!=nullptr;
@@ -1052,6 +1053,7 @@ bool pvpDecodeKill(const char* line, int& killer, int& victim, bool& head,int* e
 int Game::pvpLocalId() const { return net.active() ? net.myId() : 1; }
 
 bool Game::pvpStart(int mode) {
+    if (pvpModeRemoved(mode)) { logLine("pvp: refusing removed mode %d", mode); return false; }
     const PvpRules* r = pvpRulesForMap(mapIndex);
     if(mode==PVP_HUNT&&!r){
         const auto* map=huntMapFor(mapIndex);std::string error;if(!map||!huntMapValid(*map,error))return false;

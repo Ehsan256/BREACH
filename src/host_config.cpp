@@ -1,0 +1,113 @@
+#include "host_config.h"
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
+
+namespace hostcfg {
+namespace {
+
+const char* const DROPKICK_VALUES[] = { "OFF", "NORMAL - 35 DMG + KNOCKDOWN", "HEAVY - 55 DMG + KNOCKDOWN" };
+const char* const ON_OFF_VALUES[] = { "OFF", "ON" };
+
+// The registry. Append new toggles at the end; keys are persisted in breach.cfg and
+// sent on the wire, so never rename or reuse a key. Feature toggles default ON.
+const ToggleDef TOGGLES[] = {
+    { "dropkick", "DROPKICK", "Sprint-jump melee dropkick with knockdown (host damage cap).",
+      matchset::DROPKICK_NORMAL, 3, DROPKICK_VALUES, &matchset::Config::dropkick, nullptr, false },
+    { "team_switch", "ALLOW TEAM SWITCHING", "Players may move themselves to the other team mid-match.",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::allowTeamSwitch, true },
+};
+
+int clampValue(const ToggleDef& def, int value) {
+    return std::max(0, std::min(def.valueCount - 1, value));
+}
+
+} // namespace
+
+const ToggleDef* toggles() { return TOGGLES; }
+int toggleCount() { return (int)(sizeof(TOGGLES) / sizeof(TOGGLES[0])); }
+
+const ToggleDef* findToggle(const char* key) {
+    if (!key) return nullptr;
+    for (const auto& def : TOGGLES) if (!std::strcmp(def.key, key)) return &def;
+    return nullptr;
+}
+
+int get(const ToggleDef& def, const matchset::Config& cfg) {
+    if (def.intField) return clampValue(def, cfg.*def.intField);
+    if (def.boolField) return (cfg.*def.boolField) ? 1 : 0;
+    return clampValue(def, def.defaultValue);
+}
+
+void set(const ToggleDef& def, matchset::Config& cfg, int value) {
+    value = clampValue(def, value);
+    if (def.intField) cfg.*def.intField = value;
+    else if (def.boolField) cfg.*def.boolField = value != 0;
+}
+
+int cycle(const ToggleDef& def, matchset::Config& cfg, int dir) {
+    const int n = def.valueCount;
+    const int next = ((get(def, cfg) + dir) % n + n) % n;
+    set(def, cfg, next);
+    return next;
+}
+
+const char* valueName(const ToggleDef& def, int value) {
+    return def.valueNames[clampValue(def, value)];
+}
+
+void applyDefaults(matchset::Config& cfg) {
+    for (const auto& def : TOGGLES) set(def, cfg, def.defaultValue);
+}
+
+std::string encode(const matchset::Config& cfg) {
+    std::string out = "HC1:";
+    bool first = true;
+    for (const auto& def : TOGGLES) {
+        if (!first) out += ',';
+        first = false;
+        out += def.key;
+        out += '=';
+        out += std::to_string(get(def, cfg));
+    }
+    return out;
+}
+
+bool decode(const std::string& token, matchset::Config& cfg) {
+    if (token.rfind("HC1:", 0) != 0 || token.size() > 512) return false;
+    matchset::Config next = cfg;   // apply onto a copy: malformed input changes nothing
+    size_t at = 4;
+    if (at >= token.size()) return false;
+    while (at < token.size()) {
+        const size_t comma = token.find(',', at);
+        const std::string pair = token.substr(at, comma == std::string::npos ? std::string::npos : comma - at);
+        const size_t eq = pair.find('=');
+        if (eq == std::string::npos || eq == 0 || eq + 1 >= pair.size()) return false;
+        const std::string key = pair.substr(0, eq);
+        for (char c : key) if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) return false;
+        const std::string raw = pair.substr(eq + 1);
+        char* end = nullptr;
+        const long value = std::strtol(raw.c_str(), &end, 10);
+        if (!end || *end != 0) return false;
+        if (const ToggleDef* def = findToggle(key.c_str())) set(*def, next, (int)value);
+        // Unknown keys are ignored: a newer host may send toggles this build lacks.
+        if (comma == std::string::npos) break;
+        at = comma + 1;
+        if (at >= token.size()) return false;   // trailing comma
+    }
+    cfg = next;
+    return true;
+}
+
+void capturePrefs(const matchset::Config& cfg, std::map<std::string, int>& prefs) {
+    for (const auto& def : TOGGLES) prefs[def.key] = get(def, cfg);
+}
+
+void applyPrefs(const std::map<std::string, int>& prefs, matchset::Config& cfg) {
+    for (const auto& def : TOGGLES) {
+        auto it = prefs.find(def.key);
+        if (it != prefs.end()) set(def, cfg, it->second);
+    }
+}
+
+} // namespace hostcfg

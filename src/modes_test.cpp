@@ -66,13 +66,13 @@ int runModeTests(Game& g) {
         PvpRules unreach = R;
         report("unreachable site is rejected", !modeValidate(unreach, err, [](const Vec3&, const Vec3& b) { return b.x < -10 ? -1.0f : 5.0f; }), err.c_str());
         PvpRules two = R; two.points.resize(1);
-        report("S&D / hardpoint need two sites / zones; KC does not", !two.supports(PVP_SND) && !two.supports(PVP_HP) && two.supports(PVP_KC));
+        report("removed S&D is never supported; hardpoint needs two zones; KC does not", !two.supports(PVP_SND) && !R.supports(PVP_SND) && !two.supports(PVP_HP) && two.supports(PVP_KC));
         PvpRules ord = R; ord.hpOrder = { 2, 0, 1 };
         std::vector<int> o = modeHillOrder(ord), o2 = modeHillOrder(R);
         report("hardpoint rotation order comes from map data (default A,B,C)", o.size() == 3 && o[0] == 2 && o[1] == 0 && o2[0] == 0 && o2[2] == 2);
         PvpRules own = R; PvpPoint a; a.pos = Vec3(5, 0, 5); PvpPoint b; b.pos = Vec3(5, 0, -5); own.sites = { a, b };
         report("authored sites override the derived ones", modeBombSites(own)[0].z == 5);
-        report("mode names registered", std::strcmp(PVP_MODE_NAMES[PVP_SND], "SEARCH & DESTROY") == 0 && std::strcmp(PVP_MODE_NAMES[PVP_KC], "KILL CONFIRMED") == 0 &&
+        report("tombstone mode names stay registered for old saves", std::strcmp(PVP_MODE_NAMES[PVP_SND], "SEARCH & DESTROY") == 0 && std::strcmp(PVP_MODE_NAMES[PVP_KC], "KILL CONFIRMED") == 0 &&
                std::strcmp(PVP_MODE_NAMES[PVP_HP], "HARDPOINT") == 0 && std::strcmp(LOBBY_MODE_NAMES[LM_SND], "SEARCH & DESTROY") == 0 &&
                std::strcmp(LOBBY_MODE_NAMES[LM_KC], "KILL CONFIRMED") == 0 && std::strcmp(LOBBY_MODE_NAMES[LM_HP], "HARDPOINT") == 0);
         LobbyInfo li; li.mode = LM_HP; li.name = "X"; li.mapName = "M"; LobbyInfo o3; unsigned tok = 0;
@@ -320,12 +320,13 @@ int runModeTests(Game& g) {
         PvpRules r = makeRules();
         pvpRegisterRules(0, r);
         g.state = ST_PLAY;
-        bool started = g.pvpStart(PVP_SND);
-        report("pvpStart accepts Search & Destroy on a map with rules", started && g.pvpm.mode == PVP_SND);
+        report("pvpStart refuses removed Search & Destroy", !g.pvpStart(PVP_SND) && !g.pvpOn());
+        bool started = g.pvpStart(PVP_TDM);
+        report("pvpStart accepts Team Deathmatch on a map with rules", started && g.pvpm.mode == PVP_TDM);
         int me = g.pvpLocalId();
         g.pvpm.addPlayer(2, 1, "RIVAL"); g.pvpm.find(2)->team = 1; g.pvpm.find(2)->kills = 0; g.pvpm.find(me)->team = 0;
         for (int i = 0; i < 20; i++) g.pvpUpdate(0.05f);
-        report("round is live through the Game path", g.pvpm.ms.roundLive);
+        report("match is live through the Game path", g.pvpOn() && !g.pvpm.over);
         g.pvpm.ms.hits.clear();
         ModeHit h; h.attacker = 2; h.victim = me; h.dmg = 5; h.sentry = true;
         g.pvpm.find(me)->protectUntil = 0; g.pvpm.find(2)->protectUntil = 0;
@@ -375,30 +376,20 @@ int runModeTests(Game& g) {
                 for (int point : pr->hpOrder) valid = valid && point >= 0 && point < (int)pr->points.size();
                 if (!valid) { bad++; logLine("[modetest]   map %d advertises HP without valid hills / rotation", mi); }
             }
-            if (!(pr->modeMask & (1u << PVP_SND))) continue;
-            if (!pr->supports(PVP_SND)) { bad++; logLine("[modetest]   map %d advertises S&D without valid sites", mi); continue; }
-            std::vector<Vec3> sites = modeBombSites(*pr);
-            std::string err;
-            auto pathTime = [&](const Vec3& a, const Vec3& b) {
-                std::vector<Vec3> path;
-                if (!(g.nav.findPath(a, b, path) && !g.nav.lastPathPartial())) return -1.0f;
-                float len = 0; for (size_t i = 1; i < path.size(); i++) len += length2(path[i] - path[i - 1]) > 0 ? std::sqrt(length2(path[i] - path[i - 1])) : 0.0f;
-                return len / 5.0f;
-            };
-            bool ok = modeValidate(*pr, err, pathTime);
-            for (auto& s : sites) if (g.circleBlocked(s.x, s.z, s.y, 0.34f, 1.8f, 0.5f)) { ok = false; err = "site blocked"; }
+            // Removed modes must not be advertised by any map (registration strips their bits).
+            if (pr->modeMask & pvpRemovedModeMask()) { bad++; logLine("[modetest]   map %d advertises a removed mode", mi); }
+            if (pr->supports(PVP_SND) || pr->supports(PVP_CASTEL) || pr->supports(PVP_TRAIN)) { bad++; logLine("[modetest]   map %d supports a removed mode", mi); }
             checked++;
-            if (!ok) { bad++; logLine("[modetest]   map %d (%s): %s", mi, D.name, err.c_str()); }
         }
         g.mapIndex = oldMap; g.buildLevel();
-        snprintf(buf, sizeof buf, "%d S&D / %d KC / %d HP maps checked, %d bad", checked, checkedKC, checkedHP, bad);
-        report("advertised objective modes: S&D sites reachable and clear; KC supported; HP hills and rotation valid",
+        snprintf(buf, sizeof buf, "%d maps / %d KC / %d HP checked, %d bad", checked, checkedKC, checkedHP, bad);
+        report("advertised objective modes: no removed mode anywhere; KC supported; HP hills and rotation valid",
             checked >= 5 && checkedKC >= 5 && checkedHP >= 5 && bad == 0, buf);
         const MapDef* trainMap = mapDefByKey("the_train");
         const PvpRules* trainRules = trainMap ? pvpRulesForMap(trainMap->id) : nullptr;
         const unsigned unsupported = (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP);
-        report("Train explicitly offers Train / TDM / FFA without advertising S&D, KC or HP",
-            trainRules && trainRules->trainAuthored && trainRules->supports(PVP_TRAIN) &&
+        report("Train map stays playable (TDM / FFA) without the removed Train mode or S&D/KC/HP",
+            trainRules && trainRules->trainAuthored && !trainRules->supports(PVP_TRAIN) &&
             trainRules->supports(PVP_TDM) && trainRules->supports(PVP_FFA) && !(trainRules->modeMask & unsupported) &&
             !trainRules->supports(PVP_SND) && !trainRules->supports(PVP_KC) && !trainRules->supports(PVP_HP));
     }

@@ -1,6 +1,7 @@
 #pragma once
 // Player settings (breach.cfg next to the exe) + menu UI state. Read the live values anywhere through the global `g_set`:
 //   g_set.showDamageNumbers, g_set.autoReload, g_set.sens, g_set.fov, g_set.key[ACT_*], volumes, crosshair, ...
+#include <map>
 #include <string>
 
 enum Action {
@@ -88,6 +89,10 @@ struct Settings {
     // character
     int infectedClass = 0;          // Preferred form, applied on the next infected spawn.
     int skin = 0;                   // Ghost, Captain Price, Soap, Farah
+    // Host-config toggle preferences (host_config.h registry): breach.cfg hostcfg_<key>=<value>.
+    // Only keys the player changed from the registry default need an entry; unknown keys and
+    // out-of-range values are dropped/clamped on load, so old/new configs never crash a build.
+    std::map<std::string, int> hostTogglePrefs;
 };
 
 // operator skins shared in LAN games (names for the menus, looks applied in models.cpp)

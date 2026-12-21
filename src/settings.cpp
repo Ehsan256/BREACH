@@ -1,6 +1,8 @@
 #include "settings.h"
 #include "weapon_roster.h"
 #include "infection.h"
+#include "host_config.h"
+#include "pvp.h"   // pvpModeRemoved / pvpRemovedModeMask: migrate removed-mode saves on load
 
 #include <windows.h>
 #include <cstdio>
@@ -85,7 +87,9 @@ static bool validMapKey(const std::string& k) {
     return true;
 }
 static bool validMatchEntry(const RecentMatch& m) {
-    return (m.kind == 0 || m.kind == 1) && m.mode >= 0 && m.mode < 32 && validMapKey(m.mapKey);
+    // kind 1 = PvpMode: removed modes (S&D/Castel/Train) never enter or survive the shelf.
+    return (m.kind == 0 || m.kind == 1) && m.mode >= 0 && m.mode < 32 && validMapKey(m.mapKey) &&
+           !(m.kind == 1 && pvpModeRemoved(m.mode));
 }
 std::string settingsEncodeMatches(const RecentMatch* list, int count) {
     std::string out;
@@ -376,12 +380,31 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "practice_all_weapons")) g_set.practiceAllWeapons = iv != 0;
         else if (!strcmp(k, "infected_class")) g_set.infectedClass = clampI(iv, 0, INFECTION_CLASS_COUNT-1);
         else if (!strcmp(k, "character_skin")) g_set.skin = clampI(iv, 0, SKIN_COUNT - 1);
+        else if (!strncmp(k, "hostcfg_", 8)) {
+            // Host-config preference; unknown toggle keys are kept out so a config written by a
+            // newer build cannot poison this one, values clamp through the registry on apply.
+            if (hostcfg::findToggle(k + 8)) g_set.hostTogglePrefs[k + 8] = iv;
+        }
         else {
             for (int a = 0; a < ACT_COUNT; a++)
                 if (!strcmp(k, ACT_CFG[a]) && iv > 0 && iv < 256 && !keyReserved(iv)) {g_set.key[a] = iv;bindingSeen[a]=true;}
         }
     }
     fclose(f);
+    // Removed-mode migration (Phase 1): old configs may tick Search & Destroy / Castel / The Train
+    // in Quick Play or carry them on the recent/favourite shelf. Drop those references; the rest
+    // of the config is untouched and the next save writes the cleaned values back.
+    g_set.quickModes &= ~pvpRemovedModeMask();
+    {
+        auto dropRemoved = [](RecentMatch* list, int& count) {
+            int n = 0;
+            for (int i = 0; i < count; i++)
+                if (!(list[i].kind == 1 && pvpModeRemoved(list[i].mode))) list[n++] = list[i];
+            count = n;
+        };
+        dropRemoved(g_set.recentMatches, g_set.recentMatchCount);
+        dropRemoved(g_set.favoriteMatches, g_set.favoriteMatchCount);
+    }
     if(g_set.veryLow)g_set.quality=0;
     // Let older migrations choose their established fallback keys first; the
     // newly introduced command action must not steal P from a saved layout.
@@ -503,6 +526,8 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "infected_class=%d\r\n", g_set.infectedClass);
     fprintf(f, "practice_all_weapons=%d\r\n", g_set.practiceAllWeapons ? 1 : 0);
     fprintf(f, "character_skin=%d\r\n", g_set.skin);
+    for (const auto& kv : g_set.hostTogglePrefs)
+        if (hostcfg::findToggle(kv.first.c_str())) fprintf(f, "hostcfg_%s=%d\r\n", kv.first.c_str(), kv.second);
     for (int a = 0; a < ACT_COUNT; a++) fprintf(f, "%s=%d\r\n", ACT_CFG[a], g_set.key[a]);
     fclose(f);
     g_setDirty = false;

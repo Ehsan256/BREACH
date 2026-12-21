@@ -3,6 +3,7 @@
 // see is always what you can click. Every control calls a Game::ms* function from match_settings_game.cpp.
 #include "game.h"
 #include "mapdef.h"
+#include "host_config.h"
 #include <algorithm>
 #include <cmath>
 
@@ -18,6 +19,7 @@ enum Id {
     G_RESTART_MATCH = 300, G_RESTART_ROUND, G_END, G_MAP, G_MAP_GO, G_MODE, G_MODE_GO, G_DELAY, G_SCHEDULE,
     T_SWITCH = 400,                                          // + row index
     T_KICK = 500,                                            // + row index
+    M_HOSTCFG0 = 700,                                        // + host-config registry index (host_config.h)
     F_APPLY = 900, F_RESET, F_CLOSE, F_YES, F_NO
 };
 enum Confirm { CF_NONE = 0, CF_RESTART_MATCH, CF_RESTART_ROUND, CF_END, CF_MAP, CF_MODE, CF_CLEAR, CF_SCHEDULE };
@@ -76,7 +78,7 @@ static std::vector<std::pair<std::pair<int, int>, std::string>> msModeCandidates
     }
     const PvpRules* r = pvpRulesForMap((int)g.mapIndex);
     if (r) for (int m = 0; m < PVP_COUNT; m++)
-        if (m != PVP_HUNT && m != PVP_INFECTION && m != PVP_TRAIN && m != PVP_CASTEL && r->supports(m)) out.push_back({ { m, -1 }, PVP_MODE_NAMES[m] });
+        if (m != PVP_HUNT && m != PVP_INFECTION && r->supports(m))   // supports() also gates removed modes out.push_back({ { m, -1 }, PVP_MODE_NAMES[m] });
     if(!g.net.active()) {
         out.push_back({ { -1, MODE_SURVIVAL }, "SURVIVAL" });
         out.push_back({ { -1, MODE_ZOMBIE }, "ZOMBIE" });
@@ -88,7 +90,7 @@ static std::vector<std::pair<std::pair<int, int>, std::string>> msModeCandidates
 static bool msModeSwitchable(const Game& g, std::string* why) {
     if (g.net.active()&&(!g.net.isHost()||!g.pvpOn())) { *why = "HOST CONTROLS REQUIRE A RUNNING PVP MATCH"; return false; }
     if (g.gameMode == MODE_EXTRACTION) { *why = "EXTRACTION IS A FIXED CAMPAIGN"; return false; }
-    if (g.pvpOn() && (g.pvpm.mode == PVP_HUNT || g.pvpm.mode == PVP_TRAIN || g.pvpm.mode == PVP_CASTEL)) { *why = "THIS MODE IS BOUND TO ITS OWN MAP"; return false; }
+    if (g.pvpOn() && g.pvpm.mode == PVP_HUNT) { *why = "THIS MODE IS BOUND TO ITS OWN MAP"; return false; }
     return true;
 }
 
@@ -126,7 +128,7 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
     const std::string lockWhy = "LAN MATCH - THE HOST OWNS THE MATCH RULES";
 
     if (g.msUi.tab == 0) {   // ------------------------------------------------------------ BOTS
-        if (!bots) { header("BOT MANAGEMENT"); info(botsWhy, ACCENT); info("Bots exist in every PvP mode (TDM, FFA, Domination, S&D, Kill Confirmed, Hardpoint, Evolution, WW2, Castel, Train).", DIM); }
+        if (!bots) { header("BOT MANAGEMENT"); info(botsWhy, ACCENT); info("Bots exist in the PvP modes (TDM, FFA, Domination, Kill Confirmed, Hardpoint, Evolution, WW2 and the party modes).", DIM); }
         else {
             int n[2] = { 0, 0 }, bn = g.msBotCount();
             for (const auto& p : g.pvpm.pl) if (p.present) n[p.team ? 1 : 0]++;
@@ -165,7 +167,6 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
         const bool timed = g.msHasTimeLimit();
         const std::string rd = d.roundSeconds <= 0 ? "MAP DEFAULT" : std::to_string(d.roundSeconds / 60) + ":" + (d.roundSeconds % 60 < 10 ? "0" : "") + std::to_string(d.roundSeconds % 60);
         row(M_ROUND, K_CHOICE, g.msRoundBased() ? "ROUND DURATION" : "MATCH DURATION", rd, editable && timed, editable ? "THIS MODE HAS NO TIME LIMIT" : lockWhy, d.roundSeconds != a.roundSeconds);
-        if((g.pvpOn()?g.pvpm.mode:g.pvpSel)!=PVP_EVOLUTION)row(M_FREEZE, K_CHOICE, "FREEZE TIME", d.freezeSeconds < 0 ? "MAP DEFAULT" : std::to_string(d.freezeSeconds) + " S", editable && g.msRoundBased(), editable ? "ONLY MODES WITH A ROUND FREEZE (SEARCH & DESTROY)" : lockWhy, d.freezeSeconds != a.freezeSeconds);
         row(M_FF, K_TOGGLE, "FRIENDLY FIRE", onoff(d.friendlyFire), editable && pvp && (g.pvpOn()?g.pvpm.teamMode():!pvpIndividualMode(g.pvpSel)), editable ? "TEAM MODES ONLY" : lockWhy, d.friendlyFire != a.friendlyFire, false, d.friendlyFire);
         const bool infection=(g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_INFECTION;
         row(M_AMMO, K_TOGGLE, infection?"UNLIMITED RESERVES":"INFINITE AMMO", infection?"ALWAYS ON / RELOAD REQUIRED":onoff(d.infiniteAmmo), editable&&!infection, infection?"FIXED IN INFECTION":lockWhy, !infection&&d.infiniteAmmo != a.infiniteAmmo, false, infection||d.infiniteAmmo);
@@ -179,9 +180,14 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
             const std::string st = d.stamina <= STAMINA_NONE ? "NONE (NO SPRINT)" : d.stamina >= STAMINA_INFINITE ? "INFINITE" : std::to_string(d.stamina) + "%";
             row(M_STAMINA, K_CHOICE, "STAMINA", st, editable, lockWhy, d.stamina != a.stamina);
         }
-        row(M_DROPKICK, K_CHOICE, "DROPKICK",
-            d.dropkick <= DROPKICK_OFF ? "OFF" : d.dropkick >= DROPKICK_HEAVY ? "HEAVY - 55 DMG + KNOCKDOWN" : "NORMAL - 35 DMG + KNOCKDOWN",
-            editable, lockWhy, d.dropkick != a.dropkick);
+        header("HOST FEATURES (DEFAULT ON)");
+        for (int i = 0; i < hostcfg::toggleCount(); i++) {
+            const auto& def = hostcfg::toggles()[i];
+            const bool teamOk = !def.teamModesOnly || (pvp && (g.pvpOn() ? g.pvpm.teamMode() : !pvpIndividualMode(g.pvpSel)));
+            row(M_HOSTCFG0 + i, K_CHOICE, def.label, hostcfg::valueName(def, hostcfg::get(def, d)),
+                editable && teamOk, editable ? "TEAM MODES ONLY" : lockWhy,
+                hostcfg::get(def, d) != hostcfg::get(def, a), false, hostcfg::get(def, d) != 0);
+        }
         if((g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_EVOLUTION)
             row(M_EVO_GUNS,K_CHOICE,"GUNS PER ROTATION",std::to_string(d.evolutionGunsPerRotation)+(d.evolutionGunsPerRotation==10?" / SHORT - 2 ROTATIONS + FINAL KATANA":" / 2 ROTATIONS + FINAL KATANA"),editable&&g.state==ST_MENU,
                 editable?"CHOOSE BEFORE DEPLOYING / 10 IS THE SHORT SMALL-GROUP RACE":lockWhy,d.evolutionGunsPerRotation!=a.evolutionGunsPerRotation);
@@ -193,7 +199,6 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
                 editable?"CHOOSE IN THE LOBBY BEFORE DEPLOYING":lockWhy,d.evolutionChaos!=a.evolutionChaos,false,d.evolutionChaos);
         row(M_WARM, K_TOGGLE, "INFINITE WARMUP (NO MATCH END)", onoff(d.infiniteWarmup), editable && pvp, editable ? "PVP MATCHES ONLY" : lockWhy, d.infiniteWarmup != a.infiniteWarmup, false, d.infiniteWarmup);
         row(M_BAL, K_TOGGLE, "AUTO TEAM BALANCE", onoff(d.autoBalance), editable && pvp && (g.pvpOn()?g.pvpm.teamMode():!pvpIndividualMode(g.pvpSel)), editable ? "TEAM MODES ONLY" : lockWhy, d.autoBalance != a.autoBalance, false, d.autoBalance);
-        row(M_SWITCH, K_TOGGLE, "ALLOW TEAM SWITCHING", onoff(d.allowTeamSwitch), editable && pvp && (g.pvpOn()?g.pvpm.teamMode():!pvpIndividualMode(g.pvpSel)), editable ? "TEAM MODES ONLY" : lockWhy, d.allowTeamSwitch != a.allowTeamSwitch, false, d.allowTeamSwitch);
         row(M_CHEATS, K_TOGGLE, "CHEATS (PRIVATE OFFLINE MATCH)", onoff(d.cheats), editable&&!g.net.active(), g.net.active()?"OFFLINE ONLY":lockWhy, d.cheats != a.cheats, true, d.cheats);
         if (d.cheats) row(M_GOD, K_TOGGLE, "   GOD MODE", onoff(d.godMode), editable, lockWhy, d.godMode != a.godMode, true, d.godMode);
     } else if (g.msUi.tab == 2) {   // ------------------------------------------------------- TEAMS
@@ -228,7 +233,7 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
         const bool pending=g.matchChange.active();
         header("MATCH CONTROL");
         row(G_RESTART_MATCH, K_BUTTON, "RESTART MATCH", "", !online&&!pending, pending?"MATCH CHANGE SCHEDULED":"LAN MATCH - THE HOST RESTARTS IT", false, true);
-        row(G_RESTART_ROUND, K_BUTTON, "RESTART ROUND", "", !online && g.msRoundBased() && !g.pvpm.over, online ? "LAN MATCH" : "ROUND-BASED MODES ONLY (SEARCH & DESTROY)", false, true);
+        row(G_RESTART_ROUND, K_BUTTON, "RESTART ROUND", "", !online && g.msRoundBased() && !g.pvpm.over, online ? "LAN MATCH" : "ROUND-BASED MODES ONLY", false, true);
         row(G_END, K_BUTTON, "END MATCH (LEADER WINS)", "", !online && g.pvpOn() && !g.huntOn() && !g.pvpm.over, online ? "LAN MATCH" : "PVP MATCHES ONLY - USE RETURN TO MAIN MENU TO LEAVE", false, true);
         header("MAP AND MODE");
         std::string why;
@@ -375,6 +380,10 @@ void Game::matchModalFrame(float dt) {
     click();
     Config& d = matchDraft;
     auto cycle = [&](int v, int n) { return ((v + dir) % n + n) % n; };
+    if (c.id >= M_HOSTCFG0 && c.id < M_HOSTCFG0 + hostcfg::toggleCount()) {
+        hostcfg::cycle(hostcfg::toggles()[c.id - M_HOSTCFG0], d, dir);   // draft only; APPLY persists + syncs
+        return;
+    }
     switch (c.id) {
         case B_TEAM: u.botTeamPick = cycle(u.botTeamPick, 3); break;
         case B_SKILL: u.botSkill = cycle(u.botSkill, SKILL_COUNT); break;
@@ -417,13 +426,11 @@ void Game::matchModalFrame(float dt) {
         }
         case M_EVO_GUNS: if(state==ST_MENU)d.evolutionGunsPerRotation=10*(1+(((d.evolutionGunsPerRotation/10-1+dir)%4+4)%4)); break;
         case M_INFECTION_PRESET: d.infectionRespawns = cycle(d.infectionRespawns,INFECTION_MAX_RESPAWNS+1); break;
-        case M_DROPKICK: d.dropkick = cycle(d.dropkick, 3); break;   // OFF / NORMAL / HEAVY, host-enforced
         case M_INFECTION_RESCUE: d.infectionRescue = !d.infectionRescue; break;
         case M_CHRISTMAS_STAGES: d.christmasStageSelection = cycle(d.christmasStageSelection+1,4)-1; break;
         case M_EVO_RECON: if(state==ST_MENU)d.evolutionDogs=!d.evolutionDogs; break;
         case M_EVO_CHAOS: if(state==ST_MENU)d.evolutionChaos=!d.evolutionChaos; break;
         case M_WARM: d.infiniteWarmup = !d.infiniteWarmup; break;
-        case M_SWITCH: d.allowTeamSwitch = !d.allowTeamSwitch; break;
         case M_CHEATS: d.cheats = !d.cheats; if (!d.cheats) d.godMode = false; break;
         case M_GOD: d.godMode = !d.godMode; break;
         case G_RESTART_MATCH: u.pendingConfirm = CF_RESTART_MATCH; u.confirmFocus = 1; break;

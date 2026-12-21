@@ -112,7 +112,8 @@ and behaviour in `zombie.cpp` / `zombie_ext.cpp`, and add cases to `zombie_test.
 | 97 | Dropkick | Sprint+jump+melee dropkick: presentation flag, host-validated kick damage/launch, stamina rules. |
 | 98 | Dropkick knockdown + host setting; Death Race ammo/cooldown | `WP_KNOCKDOWN` pose, reliable `DK` knockdown arm, host DROPKICK OFF/NORMAL/HEAVY bits in `LCFG`. The Death Race circuit suffix also carries per-car launcher ammo and fair-reset cooldown (suffix 91 -> 97 chars), folded into 98 before it shipped rather than bumping again. |
 
-| 99 | Flint-Knock pistol (current) | Weapon id 87 appended after the arsenal batches (`WEAPON_COUNT` 88); self-knockback impulse and enemy shove are host-validated, older builds reject the new weapon id at the handshake. |
+| 100 | Mode cleanup + host config (current) | Search & Destroy / Castel / The Train removed (ids tombstoned, `pvpModeRemoved` gate); lobby `LCFG` appends the host-config `HC1:key=value,...` token (`src/host_config.h`, docs/host-config.md). |
+| 99 | Flint-Knock pistol | Weapon id 87 appended after the arsenal batches (`WEAPON_COUNT` 88); self-knockback impulse and enemy shove are host-validated, older builds reject the new weapon id at the handshake. |
 
 > Gap note: rows 85-95 were never recorded in this table and are not reconstructed here; `src/net.h` history is the source of truth for those bumps. Add a row for every future bump (CI checks the README protocol number against `net.h`).
 

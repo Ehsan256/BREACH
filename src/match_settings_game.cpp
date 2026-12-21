@@ -3,13 +3,14 @@
 #include "game.h"
 #include "mapdef.h"
 #include "level_rocket_riot.h"
+#include "host_config.h"
 #include <algorithm>
 #include <cmath>
 
 using namespace matchset;
 
 namespace {
-bool fixedMapMode(int mode) { return mode == PVP_HUNT || mode == PVP_TRAIN || mode == PVP_CASTEL || mode == PVP_JUGGERNAUT || pvpFixedArenaMode(mode); }
+bool fixedMapMode(int mode) { return mode == PVP_HUNT || mode == PVP_JUGGERNAUT || pvpFixedArenaMode(mode); }
 void applyRuleOverrides(PvpRules& r, const Config& s, int mode) {
     if (s.roundSeconds > 0) {
         if (mode == PVP_SND) r.sndRound = (float)s.roundSeconds;
@@ -41,12 +42,12 @@ int Game::msBotCount() const {
     for (const auto& b : botRoster) if (gameMode==MODE_ZOMBIE||pvpm.find(b.id)) ++n;
     return n;
 }
-bool Game::msRoundBased() const { return pvpOn()?pvpm.mode==PVP_SND:gameMode==MODE_DEATHMATCH&&pvpSel==PVP_SND; }
+bool Game::msRoundBased() const { return false; }   // the only round-based mode (Search & Destroy) was removed in Phase 1
 bool Game::msHasTimeLimit() const {
     const auto* r=pvpOn()?pvpm.rules:gameMode==MODE_DEATHMATCH?pvpRulesForMap(mapIndex):nullptr;
     if(!r)return false;
     const int m=pvpOn()?pvpm.mode:pvpSel;
-    return m==PVP_SND||(!fixedMapMode(m)&&m!=PVP_EVOLUTION&&r->timeLimit[m]>0);
+    return !fixedMapMode(m)&&m!=PVP_EVOLUTION&&r->timeLimit[m]>0;
 }
 
 const PvpRules* Game::msRulesFor(const PvpRules& base, int mode) {
@@ -58,6 +59,10 @@ const PvpRules* Game::msRulesFor(const PvpRules& base, int mode) {
 
 void Game::msScopeReset() {
     matchApplied = matchDraft = Config();
+    // Host-config toggles start from the host's persisted preference (registry defaults
+    // are ON); a LAN client's copy is overwritten by the host's LCFG sync on join.
+    hostcfg::applyPrefs(g_set.hostTogglePrefs, matchApplied);
+    matchDraft = matchApplied;
     botRoster.clear(); botRosterCustom = false;
     msUi = MatchUi();
     msPendingLocalRespawn = false;
@@ -270,6 +275,8 @@ void Game::msApplyDraft() {
     const Config old = matchApplied;
     if (d == old) { msNotice("NO CHANGES TO APPLY", false); return; }
     matchApplied = d; matchDraft = d;
+    // Persist host-config choices as the host preference for the next match/session.
+    hostcfg::capturePrefs(matchApplied, g_set.hostTogglePrefs); g_setDirty = true; settingsSave();
     if(gameMode==MODE_ZOMBIE)while(msBotCount()>botCap(d.maxPlayers,msHumanCount())&&!botRoster.empty())msRemoveBot(botRoster.back().id);
     if (pvpOn()) {
         pvpm.friendlyFire = (knockoutOn()||christmasOn()||infectionOn())?false:d.friendlyFire; pvpm.infiniteWarmup = d.infiniteWarmup;

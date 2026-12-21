@@ -94,11 +94,9 @@ int runMatchSettingsTests(Game&) {
     check(g.pvpm.rules == &g.matchRules && g.pvpm.rules->timeLimit[PVP_TDM] == 120 && std::fabs(g.pvpm.timeLeft - 119.95f) < .01f, "round duration override reaches the match clock after the fixture's 50ms tick");
     g.matchDraft = g.matchApplied; g.matchDraft.roundSeconds = 300; g.msApplyDraft();
     check(std::fabs(g.pvpm.timeLeft - 300) < 1.f && g.pvpm.rules->timeLimit[PVP_TDM] == 300, "applying a new duration shifts the running clock");
-    g.matchApplied = Config(); g.matchApplied.freezeSeconds = 7; g.matchApplied.roundSeconds = 75; begin(PVP_SND);
-    check(g.pvpm.rules->sndFreeze == 7 && g.pvpm.rules->sndRound == 75, "S&D freeze and round overrides");
-    g.pvpm.ms.roundLeft = 10; check(g.msRestartRound() && !g.pvpm.ms.roundLive, "restart round");
-    for (int i = 0; i < 60; i++) g.pvpm.tick(.05f, noLos);
-    check(g.pvpm.ms.roundLive && g.pvpm.ms.roundLeft > 60, "round restarts with a full clock");
+    g.matchApplied = Config(); g.matchApplied.freezeSeconds = 7; g.matchApplied.roundSeconds = 75;
+    check(!begin(PVP_SND) && !g.msRoundBased(), "removed Search & Destroy cannot start; no round-based mode remains");
+    check(begin(PVP_TDM) && g.pvpm.rules->timeLimit[PVP_TDM] == 75, "duration override still reaches surviving modes");
     g.matchApplied = Config(); g.matchApplied.infiniteWarmup = true; begin(PVP_TDM);
     float left = g.pvpm.timeLeft; for (int i = 0; i < 40; i++) g.pvpm.tick(.05f, noLos);
     g.pvpm.teamScore[0] = 99999; g.pvpm.checkEnd();
