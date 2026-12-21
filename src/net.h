@@ -17,7 +17,7 @@
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
     static const int UPG_LINE_MAX = 400;   // longest weapon-upgrade line: one level per weapon slot (128) is ~265 characters
-    static const int NET_PROTO = 102;    // 102: Phase 3 new modes (Skyfall/Prop Panic/Derby/Loot Run/Evolve! PV NM extension, Derby DRS flag, mode host toggles on HC1). 101: mutators + Chaos Playlist (mutator_mask + mutators/chaos_playlist on HC1, one-hit melee ceiling). 100: mode cleanup (S&D/Castel/Train removed) + host-config HC1 token on LCFG. 99: Flint-Knock pistol (weapon id 87). 98: dropkick knockdown + host dropkick setting. All players need the same build.
+    static const int NET_PROTO = 103;    // 103: Phase 4 (GT_BREACH_CHARGE/GT_TROPHY appended, handicap + superlative fields on PV/PL, party queue on PL, nine host toggles on HC1). 102: Phase 3 new modes (Skyfall/Prop Panic/Derby/Loot Run/Evolve! PV NM extension, Derby DRS flag, mode host toggles on HC1). 101: mutators + Chaos Playlist (mutator_mask + mutators/chaos_playlist on HC1, one-hit melee ceiling). 100: mode cleanup (S&D/Castel/Train removed) + host-config HC1 token on LCFG. 99: Flint-Knock pistol (weapon id 87). 98: dropkick knockdown + host dropkick setting. All players need the same build.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
 // "lost" after 8 s. Vehicle payloads are bounded to 1400 bytes (2048-byte receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.

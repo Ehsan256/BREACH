@@ -1,4 +1,5 @@
 #include "game.h"
+#include "phase4.h"
 #include "death_race_cockpit.h"
 #include <algorithm>
 #include <cmath>
@@ -84,6 +85,31 @@ void Game::deathRaceUpdate(float dt){
         std::array<DeathRaceInput,2> inputs;
         for(int t=0;t<2;t++){const auto& c=race.cars[t];const auto it=raceRt.leases.find(c.driver);const auto* p=pvpm.find(c.driver);
             if(it!=raceRt.leases.end()&&p&&it->second.life==p->life&&it->second.revision==c.revision&&it->second.until>=raceRt.age)inputs[t]=it->second.input;
+            if(!race.derby&&matchApplied.huntRaceBots&&c.driver>=matchset::BOT_ID_BASE&&c.driverAlive&&race.phase==DR_RACING){
+                // Phase 4 (#9): pure-pursuit centreline driver.
+                const auto proj=deathRaceProject(c.pos);
+                const float look=10.f+std::fabs(c.speed)*0.9f;
+                const auto ahead=deathRaceTrackAt(proj.distance+look);
+                const auto further=deathRaceTrackAt(proj.distance+look*2.2f);
+                Vec3 to=ahead.pos-c.pos;to.y=0;
+                const float desired=std::atan2(-to.x,-to.z);
+                float err=desired-c.yaw;
+                while(err>PI)err-=2*PI;while(err<-PI)err+=2*PI;
+                Vec3 t1=ahead.tangent,t2=further.tangent;t1.y=t2.y=0;
+                const float curvature=length(t1)>0.01f&&length(t2)>0.01f
+                    ? std::min(1.f,length(normalize(t2)-normalize(t1))*1.6f) : 0.f;
+                const auto& foe=race.cars[1-t];
+                const float gap=std::max(0.f,deathRaceProject(foe.pos).distance-proj.distance);
+                nmDerbyStuck[t]=std::fabs(c.speed)<.8f?nmDerbyStuck[t]+dt:0;
+                p4::RaceInput rin;rin.headingErr=err;rin.curvature=curvature;
+                rin.speed=c.speed;rin.topSpeed=42.f;rin.gapToLeader=gap;rin.stuckFor=nmDerbyStuck[t];
+                const auto ctl=p4::raceBotControl(rin);
+                if(nmDerbyStuck[t]>3.5f)nmDerbyStuck[t]=0;
+                inputs[t].steer=ctl.steer;
+                inputs[t].throttle=ctl.reverse?-1.f:ctl.throttle;
+                inputs[t].brake=ctl.throttle<-0.1f&&!ctl.reverse;
+                inputs[t].nitro=ctl.nitro&&c.nitro>10;
+            }
             if(race.derby&&c.driver>=matchset::BOT_ID_BASE&&c.driverAlive&&race.phase==DR_RACING){
                 // Bot driver: pursuit steering toward the enemy car (or a
                 // nitro pad when dry), reverse out when wedged.
@@ -97,7 +123,7 @@ void Game::deathRaceUpdate(float dt){
                 inputs[t].throttle=in.throttle;inputs[t].steer=in.steer;inputs[t].brake=in.brake;inputs[t].nitro=in.nitro;
             }
         }
-        if(race.derby&&race.phase==DR_RACING){
+        if((race.derby||matchApplied.huntRaceBots)&&race.phase==DR_RACING){
             // Bot gunner: periodic host-checked fire at the enemy car.
             nmDerbyGunnerT-=dt;
             if(nmDerbyGunnerT<=0){

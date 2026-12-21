@@ -16,7 +16,7 @@ bool Game::infectionScream(int id,int epoch,int life) {
     if(!net.isHost() || !infectionOn() || pvpm.over || epoch!=pvpm.epoch ||
         pvpm.infection.phase!=INFECTION_ACTIVE)return false;
     auto* p=pvpm.find(id);
-    if(!p || !net.findById(id) || !p->present || !p->connected || !p->alive || p->life!=life ||
+    if(!p || (!net.findById(id) && id<matchset::BOT_ID_BASE) || !p->present   // Phase 4: bot screamers || !p->connected || !p->alive || p->life!=life ||
         p->team!=INFECTION_INFECTED || p->infection.kind!=INFECTION_SCREAMER ||
         p->infection.screamUsed>=INFECTION_SCREAM_CHARGES ||
         (p->infection.screamUsed>0 && pvpm.t<p->infection.screamAt+INFECTION_SCREAM_SECONDS) || pvpm.isProtected(id))return false;

@@ -1,4 +1,5 @@
 #include "game.h"
+#include "phase4.h"
 #include "death_race_cockpit.h"
 #include "screen_ao.h"
 #include "hunt_props.h"
@@ -373,7 +374,10 @@ void Game::render() {
     sceneFrame.vp=vp;sceneFrame.camPos=camPos;
     beginArmoryGlassFrame(*this);
     gfxperf::passBegin(GP_DEPTH);
-    if(!(dbg&8)) {
+    // Phase 4 (#16): depth prepass skipped on LOW/MEDIUM when perf scaling
+    // is on (host toggle). AO below already follows its quality policy.
+    const p4::PerfTier p4Tier = p4::perfTier(gfxQuality, matchApplied.perfScaling);
+    if(!(dbg&8) && p4Tier.depthPrepass) {
         const bool aerialBsp=aerial&&dust2Active();
         if(aerialBsp)glDisable(GL_CULL_FACE);
         glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
@@ -388,7 +392,7 @@ void Game::render() {
     gfxperf::passEnd(GP_DEPTH);
     gfxperf::passBegin(GP_AO);
     screenAoRender(usePost?post.sceneFbo:0,usePost&&!(dbg&8)?post.sceneDepth:0,
-                   usePost?post.w:width,usePost?post.h:height,usePost?post.rw:width,usePost?post.rh:height,proj,gfxQuality);
+                   usePost?post.w:width,usePost?post.h:height,usePost?post.rw:width,usePost?post.rh:height,proj,p4Tier.ao?gfxQuality:0);
     gfxperf::passEnd(GP_AO);
     gfxperf::passBegin(GP_WORLD);
     if (!(dbg & 8)) drawScene(vp, view, camPos);
@@ -1195,6 +1199,7 @@ void Game::drawHUD(const Mat4& vp) {
         }
 
         hudDrawEquipment();     // lethal / tactical / field upgrade cells
+        p4CaptionsDraw();       // Phase 4 captions
     }
     (void)def;
 

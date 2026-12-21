@@ -1,4 +1,5 @@
 #include "game.h"
+#include "phase4.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -82,6 +83,14 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if (infectionOn() && pvpm.infection.phase != INFECTION_ACTIVE) return false;
     PvpPlayer* target=pvpm.find(victim);
     if(!target||!target->alive||target->health<=0||pvpm.isProtected(victim))return false;
+    // Phase 4 handicap damage multiplier (host choke point; special-health
+    // modes capped). World/self damage and fixed-kit modes are untouched.
+    if (matchApplied.partyLobby && attacker>=0 && attacker!=victim && !infectionOn() &&
+        !skyfallOn() && !evolveOn() && !propPanicOn())
+        if (const auto* atk = pvpm.find(attacker)) {
+            const bool special = juggernautOn()||huntOn()||christmasOn()||deathRaceOn()||derbyOn();
+            damage *= p4::handicapForMode({1,atk->handicapDmg,1}, special).dmg;
+        }
     // Dropkick host rules: OFF refuses kick damage outright, NORMAL/HEAVY cap
     // it host-side (fall credit below re-labels world damage later and is
     // not capped). A knocked-down attacker cannot deal direct damage;

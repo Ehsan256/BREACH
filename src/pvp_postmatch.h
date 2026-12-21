@@ -11,6 +11,11 @@ struct PvpPostMatch {
     float sync=0,age=0;
     NetLobbyCtl lobby;
     std::vector<std::pair<int,int>> requests;
+    // Phase 4 party lobby (#7): next-mode queue votes + per-player handicaps.
+    std::vector<std::pair<int,int>> queueVotes;              // player id -> mode id
+    int queuedMode = -1;                                     // host-resolved winner
+    struct PartyHandicap { int id; float hp=1,dmg=1,respawn=1; };
+    std::vector<PartyHandicap> handicaps;
 };
 std::string pvpEncodePost(const PvpPostMatch&);
 bool pvpDecodePost(const char*,PvpPostMatch&);

@@ -55,7 +55,7 @@ bool menuMapAllowed(int map,int mode,int pvp) {
     }
     return map!=trainMapId()||mode==MODE_PRACTICE;
 }
-bool menuQuickMode(int pvp) { return pvpModeSelectable(pvp)&&pvp!=PVP_HUNT&&pvp!=PVP_DEATH_RACE&&pvp!=PVP_HVT; }   // removed modes never; Hunt/Death Race/HVT need people; Phase 3 modes all bot-fill
+bool menuQuickMode(int pvp) { const auto it=g_set.hostTogglePrefs.find("hunt_race_bots"); const bool botFill=it==g_set.hostTogglePrefs.end()||it->second!=0; return pvpModeSelectable(pvp)&&pvp!=PVP_HVT&&(botFill||(pvp!=PVP_HUNT&&pvp!=PVP_DEATH_RACE)); }   // Phase 4: Hunt/Death Race bot-fill into Quick Play
 
 static bool shelfResolves(const RecentMatch& m,int& map) {
     if(m.kind==0&&m.mode>=MODE_COUNT)return false;
