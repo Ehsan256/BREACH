@@ -77,6 +77,16 @@ void Game::pvpPostAction(int action,int value) {
 }
 
 bool Game::pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& roster) {
+    // Chaos Playlist rematch: the host re-rolls. Offline Quick Play also
+    // re-rolls mode+map from the ticked pool; on LAN the voted map/mode stand
+    // and only the mutators re-roll, synced to clients before the PN launch.
+    if(chaosMatch&&matchApplied.chaosPlaylist&&matchApplied.mutatorsEnabled&&(!net.active()||net.isHost())){
+        if(!net.active()){int m2=mode,map2=map;if(menuQuickPick((unsigned)GetTickCount()^0x5EEDu,m2,map2)){mode=m2;map=map2;}}
+        matchApplied.mutatorMask=mutators::rollChaosMask((unsigned)GetTickCount()^0xCA05u,mode,true);
+        mutators::applyDerived(matchApplied,mode);
+        matchDraft=matchApplied;
+        if(net.isHost())net.configureSession(map,net.coop(),0,MODE_DEATHMATCH,mode,difficulty,pvpBotCount,true,matchApplied);
+    }
     if(!available(map,mode,mapIndex))return false;
     if(!net.applyPvpRematch(map,roster))return false;
     pvpStop();
@@ -91,6 +101,7 @@ bool Game::pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& 
     progSpawnApply();
     if(!pvpStart(mode))return false;
     if((!net.active()||net.isHost())&&!demo&&!christmasOn())startPvpBots();
+    mutatorBanner();
     net.evModeIn.clear();clearGameplayInput();
     deployFade=.65f;captureMouse(!demo&&!serverEnabled());
     lobbyHostSync();

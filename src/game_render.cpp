@@ -1006,6 +1006,15 @@ void Game::drawHUD(const Mat4& vp) {
         return;
     }
     if (gameMode == MODE_EXTRACTION && ex.result) { extractionDrawHud(vp); return; }
+    // NO HUD mutator: keep only damage feedback (flash, direction arcs via
+    // drawHudFx) and the scoreboard; pause/summary above already returned.
+    if (mutatorOn(mutators::NO_HUD) && state == ST_PLAY) {
+        if (player.damageFlash > 0.001f) hud.rect(0, 0, W, H, Vec4(0.55f, 0.04f, 0.02f, player.damageFlash * 0.30f));
+        drawLowHealthFx();
+        drawHudFx(vp);
+        if (keys[VK_TAB]) drawScoreboard();
+        return;
+    }
     if(gunshipActive()){gunshipDrawHud(vp);if(keys[VK_TAB])drawScoreboard();return;}
     auto thermalHint=[&]() {
         if(!thermalActive()||scopeFade>.5f||wpnMenuOpen)return;

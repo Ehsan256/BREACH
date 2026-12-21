@@ -267,11 +267,12 @@ void Game::msApplyDraft() {
     Config d = matchDraft; d.clamp();
     // Chaos is a pre-match choice. Applying another rule (or resetting the
     // draft) must never turn a live shared event on/off under clients' feet.
-    if(state!=ST_MENU){d.evolutionDogs=matchApplied.evolutionDogs;d.evolutionChaos=matchApplied.evolutionChaos;d.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
+    if(state!=ST_MENU){d.evolutionDogs=matchApplied.evolutionDogs;d.evolutionChaos=matchApplied.evolutionChaos;d.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;d.mutatorsEnabled=matchApplied.mutatorsEnabled;d.mutatorMask=matchApplied.mutatorMask;}   // mutators lock after deploy
     if(net.active()){
         d.cheats=d.godMode=false;
         d.maxPlayers=std::max(d.maxPlayers,msHumanCount());
     }
+    mutators::applyDerived(d, pvpOn() ? pvpm.mode : pvpSel);
     const Config old = matchApplied;
     if (d == old) { msNotice("NO CHANGES TO APPLY", false); return; }
     matchApplied = d; matchDraft = d;
@@ -314,6 +315,7 @@ void Game::msApplyDraft() {
     if (d.evolutionChaos != old.evolutionChaos) note(d.evolutionChaos ? "ARENA CHAOS ON" : "ARENA CHAOS OFF");
     if(d.christmasStageSelection!=old.christmasStageSelection)note("CHRISTMAS STAGES ON RESTART");
     if(d.infectionRespawns!=old.infectionRespawns)note("ZOMBIE RESPAWNS NEXT ROUND");
+    if(d.mutatorMask!=old.mutatorMask||d.mutatorsEnabled!=old.mutatorsEnabled)note(d.mutatorsEnabled&&d.mutatorMask?("MUTATORS: "+mutators::maskLabel(mutators::activeMask(d,pvpOn()?pvpm.mode:pvpSel))).c_str():"MUTATORS OFF");
     if(d.dropkick!=old.dropkick)note(d.dropkick<=DROPKICK_OFF?"DROPKICK OFF":d.dropkick>=DROPKICK_HEAVY?"DROPKICK HEAVY":"DROPKICK NORMAL");
     if(d.infectionRescue!=old.infectionRescue)note(d.infectionRescue?"RESCUE ENDING NEXT ROUND":"STANDARD ENDING NEXT ROUND");
     if (d.infiniteWarmup != old.infiniteWarmup) note(d.infiniteWarmup ? "INFINITE WARMUP ON" : "INFINITE WARMUP OFF");
@@ -331,7 +333,7 @@ void Game::msApplyDraft() {
 }
 void Game::msResetDraft() {
     matchDraft = Config();
-    if(state!=ST_MENU){matchDraft.evolutionDogs=matchApplied.evolutionDogs;matchDraft.evolutionChaos=matchApplied.evolutionChaos;matchDraft.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
+    if(state!=ST_MENU){matchDraft.evolutionDogs=matchApplied.evolutionDogs;matchDraft.evolutionChaos=matchApplied.evolutionChaos;matchDraft.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;matchDraft.mutatorsEnabled=matchApplied.mutatorsEnabled;matchDraft.mutatorMask=matchApplied.mutatorMask;}
     msNotice(matchDraft == matchApplied ? "ALREADY AT DEFAULTS" : "DEFAULTS LOADED - PRESS APPLY TO USE THEM", true);
 }
 

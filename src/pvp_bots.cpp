@@ -62,6 +62,10 @@ void Game::spawnPvpBot(const matchset::BotSlot& slot) {
     const float reactionScale[matchset::SKILL_COUNT]={1.6f,1.f,.75f,.5f};
     Enemy e;e.pvpBotId=id;e.pvpBotLife=bot->life;e.pos=rs.spawn.spawn.pos;e.yaw=rs.spawn.spawn.yaw;
     e.operatorId=i%SKIN_COUNT;e.operatorWeapon=rocketArenaOn()?RIOT_WEAPON:pvpEvolutionOn()?pvpm.evolutionWeapon(0):weapons[i%(int)(sizeof(weapons)/sizeof(weapons[0]))];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
+    // Mutators: bots carry the same restricted/random kit as humans.
+    if(mutatorOn(mutators::FLINT_KNOCK_ONLY))e.operatorWeapon=W_FLINTKNOCK;
+    else if(mutatorOn(mutators::PISTOLS_ONLY))e.operatorWeapon=W_DEAGLE;
+    else if(mutatorOn(mutators::RANDOM_LOADOUTS)){static const int pool[]={W_M4,W_MP7,W_AK,W_SPAS,W_M24,W_DEAGLE};e.operatorWeapon=pool[(i+bot->life)%6];}
     if(worldWarOn()){e.worldWarFaction=bot->team;e.operatorId=2;e.operatorWeapon=worldWarWeapon(e.worldWarFaction,i%WW2_SLOTS);}
     e.seed=(i+1)*.37f;e.speed=3.4f;e.maxHealth=e.health=100;e.netId=99010+i+bot->life*100;e.reaction=.4f*reactionScale[matchset::clampSkill(slot.skill)];
     enemies.push_back(e);auto& w=pvpBotWeapons[id];w=WeaponState();w.mag=rocketArenaOn()?1:WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
@@ -119,6 +123,8 @@ void Game::updatePvpBots(float dt) {
             if(pvpm.infection.phase!=INFECTION_ACTIVE){e.vel={};weaponBurstCancel(w);continue;}
         }
         if(rocketArenaOn()&&e.operatorWeapon!=RIOT_WEAPON){e.operatorWeapon=RIOT_WEAPON;w=WeaponState();w.mag=1;w.reserve=32;}
+        if(mutatorOn(mutators::FLINT_KNOCK_ONLY)&&e.operatorWeapon!=W_FLINTKNOCK){e.operatorWeapon=W_FLINTKNOCK;w=WeaponState();w.mag=WEAPONS[W_FLINTKNOCK].magSize;w.reserve=1000;}
+        else if(mutatorOn(mutators::PISTOLS_ONLY)&&!mutatorWeaponAllowed(e.operatorWeapon)){e.operatorWeapon=W_DEAGLE;w=WeaponState();w.mag=WEAPONS[W_DEAGLE].magSize;w.reserve=1000;}
         if(pvpEvolutionOn()&&e.operatorWeapon!=pvpm.evolutionWeapon(bot->evolutionStage)){
             e.operatorWeapon=pvpm.evolutionWeapon(bot->evolutionStage);w=WeaponState();
             w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;e.attackT=0;e.reaction=.45f;
@@ -127,6 +133,7 @@ void Game::updatePvpBots(float dt) {
         if(e.pvpBotLife!=bot->life) {
             e.pvpBotLife=bot->life;e.netId=99010+(bot->id-matchset::BOT_ID_BASE)+bot->life*100;e.pos=bot->pos;e.deathTime=0;e.deathLift=0;e.path.clear();e.pathIdx=0;e.vel={};
             e.yaw=0;w=WeaponState();w.mag=rocketArenaOn()?1:def.magSize;w.reserve=1000;e.reaction=.4f;e.attackT=0;e.wanderT=0;
+            if(mutatorOn(mutators::RANDOM_LOADOUTS)&&!rocketArenaOn()&&!pvpEvolutionOn()){static const int pool[]={W_M4,W_MP7,W_AK,W_SPAS,W_M24,W_DEAGLE};e.operatorWeapon=pool[(bot->id+bot->life)%6];w.mag=WEAPONS[e.operatorWeapon].magSize;}
         }
         if(!e.alive||pvpm.over){e.vel={};weaponBurstCancel(w);continue;}
         // Launched bot (dropkick / blast): fly the body first; no thinking,
@@ -307,6 +314,7 @@ void Game::updatePvpBots(float dt) {
         if(infBot)speed=4.2f*pvpm.infectionSpeed(bot->id);
         if(pvpEvolutionOn())speed*=pvpm.evolutionRushScale(bot->id);
         speed*=rocketRiotMoveScale();
+        speed*=mutators::speedScale(matchApplied,pvpm.mode);   // SPEED mutator
         if(target&&nearest<8&&!objective&&def.kind!=1&&!infBot) {
             Vec3 away=e.pos-target->pos;away.y=0;
             if(length2(away)>.01f)goal=e.pos+normalize(away)*3;
@@ -321,7 +329,7 @@ void Game::updatePvpBots(float dt) {
         if(follow)stop=3.5f;
         if(pvpm.mode==PVP_KC&&objective)stop=std::min(stop,pvpm.rules->tagRadius*.65f);
         if((pvpm.mode==PVP_SND||pvpm.mode==PVP_CASTEL)&&objective)stop=.85f;
-        const float floorBefore=(pvpEvolutionOn()||rocketArenaOn())?groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0):e.pos.y;
+        const float floorBefore=(pvpEvolutionOn()||rocketArenaOn()||mutatorOn(mutators::LOW_GRAVITY))?groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0):e.pos.y;
         const bool grounded=std::fabs(e.vel.y)<.001f&&e.pos.y<=floorBefore+.08f;
         float lift=evolutionChaosPadImpulse(bot->id,bot->life,e.pos,grounded);
         // Bots join the low-gravity event using ordinary jumps, with the same
@@ -333,8 +341,11 @@ void Game::updatePvpBots(float dt) {
         if(rocketRiotEventActive(RIOT_EVENT_LOW_GRAVITY)&&grounded&&lift==0&&shouldMove&&
             (int)((pvpm.t+bot->id)*.25f)!=(int)((pvpm.t-dt+bot->id)*.25f)&&
             ceilingHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y+.05f)>e.pos.y+3.9f)lift=rocketRiotJumpSpeed();
+        if(mutatorOn(mutators::LOW_GRAVITY)&&grounded&&lift==0&&shouldMove&&
+            (int)((pvpm.t+bot->id)*.25f)!=(int)((pvpm.t-dt+bot->id)*.25f)&&
+            ceilingHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y+.05f)>e.pos.y+3.9f)lift=7.f*mutators::jumpScale(matchApplied,pvpm.mode);
         if(lift>0)e.vel.y=lift;
-        const bool flying=(pvpEvolutionOn()||rocketArenaOn())&&(std::fabs(e.vel.y)>.001f||((evoChaos.enabled||rocketArenaOn())&&e.pos.y>floorBefore+.1f));
+        const bool flying=(pvpEvolutionOn()||rocketArenaOn()||mutatorOn(mutators::LOW_GRAVITY))&&(std::fabs(e.vel.y)>.001f||((evoChaos.enabled||rocketArenaOn()||mutatorOn(mutators::LOW_GRAVITY))&&e.pos.y>floorBefore+.1f));
         if(flying){
             // Do not ask the walking navigator to snap a flying body to its
             // current floor. Capsule sweeps retain wall and ceiling collision.
@@ -342,7 +353,7 @@ void Game::updatePvpBots(float dt) {
             if(rocketRiotEventActive(RIOT_EVENT_REVERSE_CONTROLS))wish=wish*-1.f;
             const float blend=std::min(1.f,dt*2.f);e.vel.x=lerpf(e.vel.x,shouldMove?wish.x:0,blend);e.vel.z=lerpf(e.vel.z,shouldMove?wish.z:0,blend);
             moveCircle(e.pos,.34f,Vec3(e.vel.x*dt,0,e.vel.z*dt),1.82f,AIR_STEP_HEIGHT);clampToWorld(e.pos);
-            e.vel.y=std::max(rocketRiotEventActive(RIOT_EVENT_LOW_GRAVITY)?-8.5f:-40.f,e.vel.y-20.f*evolutionChaosGravityScale()*rocketRiotGravityScale()*dt);
+            e.vel.y=std::max(rocketRiotEventActive(RIOT_EVENT_LOW_GRAVITY)?-8.5f:mutators::terminalVelocity(matchApplied,pvpm.mode),e.vel.y-20.f*evolutionChaosGravityScale()*rocketRiotGravityScale()*mutators::gravityScale(matchApplied,pvpm.mode)*dt);
             float y=e.pos.y+e.vel.y*dt;
             const float ceiling=ceilingHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y+.05f);
             if(e.vel.y>0&&y+1.82f>ceiling){y=std::max(e.pos.y,ceiling-1.82f);e.vel.y=0;}
@@ -361,7 +372,7 @@ void Game::updatePvpBots(float dt) {
             const float floor=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,STEP_HEIGHT);
             // Walking off a balcony starts a fall rather than snapping the bot
             // down several metres; airborne movement retains capsule sweeps.
-            if(rocketArenaOn()&&e.pos.y>floor+STEP_HEIGHT)e.vel.y=-.01f;else e.pos.y=floor;
+            if((rocketArenaOn()||mutatorOn(mutators::LOW_GRAVITY))&&e.pos.y>floor+STEP_HEIGHT)e.vel.y=-.01f;else e.pos.y=floor;
         }
         bot->pos=e.pos;
         if(target) {

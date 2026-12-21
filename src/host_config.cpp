@@ -16,6 +16,10 @@ const ToggleDef TOGGLES[] = {
       matchset::DROPKICK_NORMAL, 3, DROPKICK_VALUES, &matchset::Config::dropkick, nullptr, false },
     { "team_switch", "ALLOW TEAM SWITCHING", "Players may move themselves to the other team mid-match.",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::allowTeamSwitch, true },
+    { "mutators", "MUTATORS", "Master switch for host-selected mutators (docs/MUTATORS.md).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::mutatorsEnabled, false },
+    { "chaos_playlist", "CHAOS PLAYLIST", "Quick Play and chaos rematches roll 1-3 mutators.",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::chaosPlaylist, false },
 };
 
 int clampValue(const ToggleDef& def, int value) {
@@ -70,6 +74,10 @@ std::string encode(const matchset::Config& cfg) {
         out += '=';
         out += std::to_string(get(def, cfg));
     }
+    // The mutator mask is not a toggle row (its rows are per-bit in the menus),
+    // but it rides the same token so host selection syncs/persists with the rest.
+    out += ",mutator_mask=";
+    out += std::to_string(cfg.mutatorMask & ((1 << 10) - 1));
     return out;
 }
 
@@ -89,7 +97,8 @@ bool decode(const std::string& token, matchset::Config& cfg) {
         char* end = nullptr;
         const long value = std::strtol(raw.c_str(), &end, 10);
         if (!end || *end != 0) return false;
-        if (const ToggleDef* def = findToggle(key.c_str())) set(*def, next, (int)value);
+        if (key == "mutator_mask") next.mutatorMask = (int)value & ((1 << 10) - 1);
+        else if (const ToggleDef* def = findToggle(key.c_str())) set(*def, next, (int)value);
         // Unknown keys are ignored: a newer host may send toggles this build lacks.
         if (comma == std::string::npos) break;
         at = comma + 1;
@@ -101,6 +110,7 @@ bool decode(const std::string& token, matchset::Config& cfg) {
 
 void capturePrefs(const matchset::Config& cfg, std::map<std::string, int>& prefs) {
     for (const auto& def : TOGGLES) prefs[def.key] = get(def, cfg);
+    prefs["mutator_mask"] = cfg.mutatorMask & ((1 << 10) - 1);
 }
 
 void applyPrefs(const std::map<std::string, int>& prefs, matchset::Config& cfg) {
@@ -108,6 +118,8 @@ void applyPrefs(const std::map<std::string, int>& prefs, matchset::Config& cfg) 
         auto it = prefs.find(def.key);
         if (it != prefs.end()) set(def, cfg, it->second);
     }
+    auto mask = prefs.find("mutator_mask");
+    if (mask != prefs.end()) cfg.mutatorMask = mask->second & ((1 << 10) - 1);
 }
 
 } // namespace hostcfg

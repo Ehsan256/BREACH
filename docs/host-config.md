@@ -43,12 +43,19 @@ removed modes can no longer be hosted, so older builds are refused at the handsh
 Reusable host-owned feature toggles. One registry entry drives defaults, UI, sync,
 persistence and enforcement, generalizing the old hand-wired dropkick host setting.
 
-Migrated toggles (both default ON):
+Toggles (all default ON):
 
 | Key | Label | Values | Field |
 |---|---|---|---|
 | `dropkick` | DROPKICK | OFF / NORMAL (35 dmg + knockdown) / HEAVY (55 dmg + knockdown) | `matchset::Config::dropkick` |
 | `team_switch` | ALLOW TEAM SWITCHING | OFF / ON (team modes only) | `matchset::Config::allowTeamSwitch` |
+| `mutators` | MUTATORS | OFF / ON (master switch, Phase 2) | `matchset::Config::mutatorsEnabled` |
+| `chaos_playlist` | CHAOS PLAYLIST | OFF / ON (Phase 2) | `matchset::Config::chaosPlaylist` |
+
+Phase 2 also rides the selected mutator bitmask on the same token as
+`mutator_mask=<int>` (persisted as `hostcfg_mutator_mask`); it is not a toggle
+row — its per-bit rows live in the menus. See [MUTATORS.md](MUTATORS.md).
+`NET_PROTO` is **101** for that addition.
 
 How it works:
 

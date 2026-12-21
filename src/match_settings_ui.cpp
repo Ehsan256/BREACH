@@ -20,6 +20,7 @@ enum Id {
     T_SWITCH = 400,                                          // + row index
     T_KICK = 500,                                            // + row index
     M_HOSTCFG0 = 700,                                        // + host-config registry index (host_config.h)
+    M_MUT0 = 720,                                            // + mutators::Bit (docs/MUTATORS.md)
     F_APPLY = 900, F_RESET, F_CLOSE, F_YES, F_NO
 };
 enum Confirm { CF_NONE = 0, CF_RESTART_MATCH, CF_RESTART_ROUND, CF_END, CF_MAP, CF_MODE, CF_CLEAR, CF_SCHEDULE };
@@ -187,6 +188,17 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
             row(M_HOSTCFG0 + i, K_CHOICE, def.label, hostcfg::valueName(def, hostcfg::get(def, d)),
                 editable && teamOk, editable ? "TEAM MODES ONLY" : lockWhy,
                 hostcfg::get(def, d) != hostcfg::get(def, a), false, hostcfg::get(def, d) != 0);
+        }
+        header("MUTATORS (HOST-SELECTED, LOCKED AFTER DEPLOY)");
+        for (int b = 0; b < mutators::COUNT; b++) {
+            const int mode = g.pvpOn() ? g.pvpm.mode : g.pvpSel;
+            const bool on = (d.mutatorMask & (1 << b)) != 0;
+            const char* why = mutators::blockedReason(mode, b, d.mutatorMask);
+            row(M_MUT0 + b, K_TOGGLE, mutators::label(b),
+                !d.mutatorsEnabled ? "MUTATORS OFF" : why[0] ? why : onoff(on),
+                editable && g.state == ST_MENU && d.mutatorsEnabled && !why[0],
+                editable ? (g.state == ST_MENU ? why : "LOCKED AFTER DEPLOY - CHOOSE IN THE LOBBY") : lockWhy,
+                on != ((a.mutatorMask & (1 << b)) != 0), false, on);
         }
         if((g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_EVOLUTION)
             row(M_EVO_GUNS,K_CHOICE,"GUNS PER ROTATION",std::to_string(d.evolutionGunsPerRotation)+(d.evolutionGunsPerRotation==10?" / SHORT - 2 ROTATIONS + FINAL KATANA":" / 2 ROTATIONS + FINAL KATANA"),editable&&g.state==ST_MENU,
@@ -380,6 +392,14 @@ void Game::matchModalFrame(float dt) {
     click();
     Config& d = matchDraft;
     auto cycle = [&](int v, int n) { return ((v + dir) % n + n) % n; };
+    if (c.id >= M_MUT0 && c.id < M_MUT0 + mutators::COUNT) {
+        if (state == ST_MENU) {   // locked after deploy, like Evolution Chaos
+            const int bit = c.id - M_MUT0;
+            d.mutatorMask ^= (1 << bit);
+            d.mutatorMask = mutators::sanitizeMask(pvpSel, d.mutatorMask);
+        }
+        return;
+    }
     if (c.id >= M_HOSTCFG0 && c.id < M_HOSTCFG0 + hostcfg::toggleCount()) {
         hostcfg::cycle(hostcfg::toggles()[c.id - M_HOSTCFG0], d, dir);   // draft only; APPLY persists + syncs
         return;
