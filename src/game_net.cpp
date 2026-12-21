@@ -288,6 +288,11 @@ void Game::netHandleEvents() {
                 if(christmasOn())christmasRemoteHit(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,cap),hb.head,hb.weapon);
                 else pvpDamage(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,cap),hb.head,{source->x,source->y,source->z},hb.weapon);
                 if(const auto* bot=pvpm.find(enemies[idx].pvpBotId)){enemies[idx].health=bot->health;enemies[idx].alive=bot->alive;}
+                if (hb.weapon == W_FLINTKNOCK && enemies[idx].alive) {
+                    // Flint-Knock shove: host launches the bot body it owns.
+                    const Vec3 to = enemies[idx].pos - Vec3(source->x, source->y, source->z);
+                    flintKnockEnemy(enemies[idx], to, length(to));
+                }
                 continue;
             }
             if(hb.cleave&&(hb.head||!net.katanaBotAccept(hb.shooter,hb.bot,enemies[idx].pos,hb.dmg)))continue;
@@ -313,7 +318,11 @@ void Game::netHandleEvents() {
                 if(w==W_KATANA)ceiling=hb.cleave?220:170;
                 damage=std::min(damage,ceiling);
             }
-            damageEnemy(enemies[idx], damage, hb.head, hp,hb.cleave,hb.weapon);
+            damageEnemy(enemies[idx], damage, hb.head, hp, hb.cleave, hb.weapon);
+            if (hb.weapon == W_FLINTKNOCK && enemies[idx].alive) {
+                const Vec3 to = enemies[idx].pos - Vec3(source->x, source->y, source->z);
+                flintKnockEnemy(enemies[idx], to, length(to));
+            }
             hfx.shooter.clear();
             hfx.shooterWeapon = -1;
             creditKill = true;

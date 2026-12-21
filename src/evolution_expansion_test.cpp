@@ -31,8 +31,8 @@ int runEvolutionExpansionTests(){
     check(coverage,"every new gun appears across deterministic random baskets");
     std::array<int,WEAPON_COUNT> basketFrequency{};
     for(unsigned seed=1;seed<=4096;seed++)for(int stage=0;stage<20;stage++)++basketFrequency[pvpEvolutionWeapon(stage,seed,20)];
-    const float expected=4096.f*20/(WEAPON_COUNT-1);bool balanced=true;
-    for(int w=0;w<WEAPON_COUNT;w++)if(w!=W_KATANA)balanced&=basketFrequency[w]>expected*.75f&&basketFrequency[w]<expected*1.25f;
+    const float expected=4096.f*20/(WEAPON_COUNT-2);bool balanced=true;
+    for(int w=0;w<WEAPON_COUNT;w++)if(w!=W_KATANA&&w!=W_FLINTKNOCK)balanced&=basketFrequency[w]>expected*.75f&&basketFrequency[w]<expected*1.25f;
     check(balanced,"4096 short baskets do not systematically favor older weapon IDs");
     std::set<std::string> codes;
     for(int w=W_EXP_HARRIER;w<=W_EXP_FUSEBOX;w++){

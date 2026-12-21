@@ -11,8 +11,10 @@ std::array<int,PVP_EVOLUTION_MAX_STAGES> evolutionOrder(unsigned seed,int count=
     count=pvpEvolutionGunCount(count);
     std::array<int,PVP_EVOLUTION_MAX_STAGES> order;order.fill(W_KATANA);
     for(int rotation=0;rotation<PVP_EVOLUTION_ROTATIONS;rotation++) {
-        std::array<int,WEAPON_COUNT-1> pool{};int n=0;
-        for(int weapon=0;weapon<WEAPON_COUNT;weapon++)if(weapon!=W_KATANA)pool[n++]=weapon;
+        // The Flint-Knock stays a loadout gun: its launch and one-ball reload
+        // would change the ladder every other stage was balanced around.
+        std::array<int,WEAPON_COUNT-2> pool{};int n=0;
+        for(int weapon=0;weapon<WEAPON_COUNT;weapon++)if(weapon!=W_KATANA&&weapon!=W_FLINTKNOCK)pool[n++]=weapon;
         // Independent deterministic streams; never consume combat/bot RNG.
         unsigned rng=(seed?seed:0x9e3779b9u)^(0x85ebca6bu*(rotation+1));
         // Mix all seed bits before choosing a swap. Taking the low bits of

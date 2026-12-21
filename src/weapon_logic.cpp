@@ -10,7 +10,7 @@ SoundId weaponFireSound(int w) {
     if(w==W_KATANA)return SND_KNIFE;
     if(isArsenalLauncher(w))return SND_LAUNCHER;
     if(w==W_ARSENAL_SP_04)return SND_ENERGY;
-    if(w==W_DEAGLE||w==W_MARSHAL||isArsenalRevolver(w))return SND_PISTOL;
+    if(w==W_DEAGLE||w==W_MARSHAL||w==W_FLINTKNOCK||isArsenalRevolver(w))return SND_PISTOL;
     if(WEAPONS[w].pellets>1)return SND_SHOTGUN;
     if(w==W_MP7||w==W_THOMPSON||w==W_MP40||w==W_KESTREL||isArsenalSmg(w))return SND_SMG;
     return SND_RIFLE;
@@ -45,6 +45,8 @@ const ReloadProfile PROF_FRONTIER = {0,0,0,0,0.32f,false,0,0,0.55f,false,1,true}
 const ReloadProfile PROF_COACH = {0.24f,0.34f,0.25f,0.08f,0.09f,true,0,0.55f,0.55f,true,1};
 const ReloadProfile PROF_MARSHAL = {0.22f,0.30f,0.28f,0.10f,0.10f,true,0,0.54f,0.60f,true,1};
 const ReloadProfile PROF_REVOLVER = {0.22f,0.30f,0.28f,0.10f,0.10f,true,0,0.54f,0.60f,false,1};
+// flintlock: prime the pan, pour powder and ball down the muzzle, ram, cock the hammer (always: it is the reload)
+const ReloadProfile PROF_FLINT = {0.26f,0.34f,0.24f,0.06f,0.10f,true,0,0.55f,0.60f,true,1};
 const float SHELL_TIME = 0.5f, SHELL_OPEN = 0.30f, SHELL_RET = 0.25f;
 
 void computeDurations(ReloadState& r, int wi, int capacity, float scale, float chargeScale,
@@ -197,6 +199,7 @@ const ReloadProfile& reloadProfile(int wi) {
         case W_FRONTIER: return PROF_FRONTIER;
         case W_COACH: return PROF_COACH;
         case W_MARSHAL: return PROF_MARSHAL;
+        case W_FLINTKNOCK: return PROF_FLINT;
         default: return PROF_M4;
     }
 }
@@ -278,7 +281,7 @@ void reloadDebugFreeze(WeaponState& w, int wi, bool empty, float f) {
 void recoilPatternStep(int weaponIdx, int shot, float& pitchMul, float& yawMul) {
     // A deliberate trigger pull has a repeatable vertical kick, without the
     // automatic rifle pattern's accumulated sideways drift.
-    if (weaponIdx == W_DEAGLE) { pitchMul = 1.0f; yawMul = 0.0f; return; }
+    if (weaponIdx == W_DEAGLE || weaponIdx == W_FLINTKNOCK) { pitchMul = 1.0f; yawMul = 0.0f; return; }
     static const float vert[4] = {1.00f, 1.15f, 1.30f, 1.20f};
     if (shot < 0) shot = 0;
     if (shot < 4) { pitchMul = vert[shot]; yawMul = 0.0f; return; }
@@ -312,6 +315,7 @@ float sprintFireDelay(int weaponIdx) {
         case W_KESTREL: return .075f; case W_TRIDENT: return .11f; case W_ATLAS: return .16f;
         case W_FRONTIER: return .14f; case W_COACH: return .12f; case W_MARSHAL: return .08f;
         case W_DEAGLE: return 0.14f;     // heavy pistol returns from high ready
+        case W_FLINTKNOCK: return 0.10f; // light flintlock, quick to present
         default: return 0.0f;
     }
 }
@@ -408,6 +412,7 @@ BloomRow bloomRow(int w) {
         case W_COACH: return {.80f,1.6f,1.8f};
         case W_MARSHAL: return {.65f,1.7f,2.2f};
         case W_DEAGLE: return {0.85f, 1.90f, 2.8f};      // .50 AE: recover between deliberate shots
+        case W_FLINTKNOCK: return {0.90f, 1.90f, 2.4f};  // one ball: the bloom is gone before the reload ends
         default: return {0, 0, 1.0f};
     }
 }
@@ -432,7 +437,7 @@ float weaponAdsSettleTime(int w) {
         case W_SPECTRE: return 0.20f; case W_BASTION: return 0.32f; case W_THUNDER: return 0.25f; case W_SANDSTORM: return 0.35f;
         case W_KESTREL: return .16f; case W_TRIDENT: return .21f; case W_ATLAS: return .27f;
         case W_FRONTIER: return .23f; case W_COACH: return .22f; case W_MARSHAL: return .17f;
-        case W_M320: return 0.30f; case W_MP7: return 0.17f; case W_DEAGLE: return 0.19f; default: return 0.22f;
+        case W_M320: return 0.30f; case W_MP7: return 0.17f; case W_DEAGLE: return 0.19f; case W_FLINTKNOCK: return 0.18f; default: return 0.22f;
     }
 }
 float bloomAdsScale(float e) { e = std::min(1.0f, std::max(0.0f, e)); return 1.0f - e; }

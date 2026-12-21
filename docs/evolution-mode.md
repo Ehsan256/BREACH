@@ -4,7 +4,7 @@ Choose **Deathmatch**, then **PvP Mode: Evolution**. It supports offline practic
 
 Before deploying, the host opens **Match Settings → Match → Guns per Rotation** and selects **20, 30 or 40** (default 20), then applies the setting. Each match contains **two gun rotations followed by one final Katana stage**: 41, 61 or 81 stages in total. The setting is locked during a live match and retained for a rematch.
 
-One kill with the assigned weapon advances to the next stage. Each rotation draws without replacement from **all 76 non-Katana weapons**, including the 50 arsenal additions, WWII guns and RPG. The second rotation shuffles afresh; a gun may appear in both rotations, but the rotation boundary never repeats the same gun immediately. Every participant receives the host's same seeded order, and a rematch reshuffles it. The HUD shows rotation, position, current gun and next gun. Katana appears only after both gun rotations.
+One kill with the assigned weapon advances to the next stage. Each rotation draws without replacement from **all 86 ladder weapons** (every gun except the Katana and the Flint-Knock), including the 50 arsenal additions, WWII guns and RPG. The second rotation shuffles afresh; a gun may appear in both rotations, but the rotation boundary never repeats the same gun immediately. Every participant receives the host's same seeded order, and a rematch reshuffles it. The HUD shows rotation, position, current gun and next gun. Katana appears only after both gun rotations.
 
 ## Six Evolution firearms
 

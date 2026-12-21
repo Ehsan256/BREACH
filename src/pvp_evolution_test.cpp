@@ -21,7 +21,7 @@ int runPvpEvolutionTests(Game& testGame) {
         completeRemixes&=pvpEvolutionWeapon(pvpEvolutionStageCount(count)-1,seed,count)==W_KATANA;
     }
     check("128 deterministic remixes preserve two unique gun rotations and final Katana",completeRemixes);
-    check("random baskets cover the full registered firearm roster",available.size()==WEAPON_COUNT-1);
+    check("random baskets cover the full ladder roster and never the Flint-Knock",available.size()==WEAPON_COUNT-2&&!available.count(W_FLINTKNOCK));
     bool shotgunCurve=true;
     for(int w:{(int)W_SPAS,(int)W_THUNDER,(int)W_COACH}) {
         shotgunCurve&=pvpEvolutionDamageMultiplier(w,0)==5&&pvpEvolutionDamageMultiplier(w,6)==5&&
