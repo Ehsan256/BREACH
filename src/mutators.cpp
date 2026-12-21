@@ -26,6 +26,7 @@ const Def DEFS[COUNT] = {
     { "no_hud",         "NO HUD",               "No HUD. Scoreboard and pause still work." },
     { "infinite_ammo",  "INFINITE AMMO",        "Magazines never empty." },
     { "heavy_dropkick", "HEAVY DROPKICK",       "Heavy dropkick for all, stamina capped at 50%." },
+    { "big_head",       "BIG HEAD",             "Giant heads: 1.9x head hitbox for everyone." },
 };
 
 bool removedMode(int mode) { return mode == M_SND || mode == M_CASTEL || mode == M_TRAIN; }
@@ -49,15 +50,15 @@ bool allowedInMode(int mode, int bit) {
         case M_EVOLUTION:
             // The ladder owns weapons/ammo and kill credit drives promotion:
             // no weapon, random, vampire, one-hit or infinite-ammo mutators.
-            return bit == LOW_GRAVITY || bit == SPEED || bit == NO_HUD || bit == HEAVY_DROPKICK;
+            return bit == LOW_GRAVITY || bit == SPEED || bit == NO_HUD || bit == HEAVY_DROPKICK || bit == BIG_HEAD;
         case M_ROCKET_RIOT: case M_KNOCKOUT:
             // RPG-only arena with its own events; movement/HUD mutators stack.
-            return bit == LOW_GRAVITY || bit == SPEED || bit == NO_HUD;
+            return bit == LOW_GRAVITY || bit == SPEED || bit == NO_HUD || bit == BIG_HEAD;
         case M_KNIVES:
             return !weaponBit(bit) && bit != RANDOM_LOADOUTS && bit != INFINITE_AMMO;
         case M_SKYFALL:
             // Flint-Knock + dropkick is the mode; movement/HUD mutators stack.
-            return bit == LOW_GRAVITY || bit == SPEED || bit == NO_HUD || bit == HEAVY_DROPKICK;
+            return bit == LOW_GRAVITY || bit == SPEED || bit == NO_HUD || bit == HEAVY_DROPKICK || bit == BIG_HEAD;
         case M_EVOLVE:
             // The form ladder owns weapons and health; movement/HUD stack.
             return bit == LOW_GRAVITY || bit == SPEED || bit == NO_HUD || bit == HEAVY_DROPKICK;
@@ -107,6 +108,7 @@ int activeMask(const matchset::Config& cfg, int mode) {
 float gravityScale(const matchset::Config& cfg, int mode) { return on(cfg, mode, LOW_GRAVITY) ? 0.35f : 1.0f; }
 float jumpScale(const matchset::Config& cfg, int mode) { return on(cfg, mode, LOW_GRAVITY) ? 1.35f : 1.0f; }
 float terminalVelocity(const matchset::Config& cfg, int mode) { return on(cfg, mode, LOW_GRAVITY) ? -12.0f : -40.0f; }
+float headScale(const matchset::Config& cfg, int mode) { return on(cfg, mode, BIG_HEAD) ? 1.9f : 1.0f; }
 float speedScale(const matchset::Config& cfg, int mode) { return on(cfg, mode, SPEED) ? 1.5f : 1.0f; }
 float meleeDamage(const matchset::Config& cfg, int mode, float base) {
     return on(cfg, mode, ONE_HIT_MELEE) ? std::max(base, 200.0f) : base;

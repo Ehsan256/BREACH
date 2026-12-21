@@ -1039,6 +1039,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--mutatorstest")) { extern int runMutatorsTests(Game&); return runMutatorsTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--newmodestest")) { extern int runNewModesTests(Game&); return runNewModesTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--phase4test")) { extern int runPhase4Tests(Game&); return runPhase4Tests(*this) ? 1 : 0; }
+    if (cmdline && strstr(cmdline, "--phase5test")) { extern int runPhase5Tests(Game&); return runPhase5Tests(*this) ? 1 : 0; }
     if(cmdline&&strstr(cmdline,"--evolutionarcadetest"))return runEvolutionArcadeTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutionarcadenettest"))return runEvolutionArcadeNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutiondognettest"))return runEvolutionDogNetTests(*this)?1:0;

@@ -1620,6 +1620,28 @@ private:
     bool p4DeployTrophy();
     int breachCharges=1, trophyCharges=1;
     float p4WallRoll=0;
+    // Phase 5 (phase5.h / phase5_game.cpp)
+    bool p5Authority() const;
+    void p5Update(float dt);          // skyfall shrink, grapple, evolve ability, decoy input, POTM
+    void p5DrawWorld();               // shrink ring, grapple ropes, big heads, decoys
+    void p5Hud();                     // shrink warning / grapple / ability line
+    float p5HeadScale() const;        // Big-Head mutator scale for hitboxes+render
+    bool p5GrappleRequest(int id,int epoch,int life,int yaw,int pitch);  // host-validated
+    bool p5EvolveAbility(int id,int epoch,int life,int yaw,int pitch);   // host-validated
+    bool p5PropDecoy(int id);         // host: drop a decoy of current disguise
+    void p5NoteKill(int killer,int victim,bool head,int weapon);  // POTM moment scoring (host)
+    void p5PotmReceive(int killer,const std::vector<prog::KcSample>& samples);  // client CAM sentinel
+    struct P5Local {
+        bool grappling=false; Vec3 anchor; float grappleUntil=0, grappleReadyAt=0;
+        float evolveReadyAt=0; int skyStageSeen=0; float skyOutsideSince=-1;
+        std::map<int,float> grappleReady;    // host: per-player cooldown (match time)
+        std::map<int,float> evolveReady;     // host: per-player cooldown
+        std::map<int,float> skyOutside;      // host: per-player outside-since
+        std::map<int,std::pair<int,int>> wrongShots;  // prop hunters: shots/hits seen
+        int potmScore=0, potmKiller=-1, potmVictim=-1, potmEpoch=-1;
+        std::vector<prog::KcSample> potmSamples; bool potmSent=false, potmPlaying=false;
+        prog::KcPlayer potmPlayer; std::string potmName;
+    } p5;
     struct MatchChange {
         int map = -1, mode = -1, sequence = 0;
         float remaining = 0, sync = 0;
@@ -1685,7 +1707,7 @@ private:
     void nmDrawWorld();                  // loot / extraction markers
     void nmHud();                        // objective line
     int nmWrongShotShots = 0, nmWrongShotHits = 0;   // Prop Panic hunter tracking
-    float nmDerbyStuck[2] = {0, 0}, nmDerbyGunnerT = 0;
+    float nmDerbyStuck[8] = {}, nmDerbyGunnerT = 0;
     bool pvpEvolutionAllowedWeapon(int weapon) const;
     void pvpEvolutionSyncLoadout(bool force=false);
     void pvpEvolutionHud();

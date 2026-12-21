@@ -7,9 +7,9 @@ struct LevelKit;
 struct DeathRaceLease { DeathRaceInput input;int life=0,revision=0,action=0,shot=0,shotLife=0;unsigned pellets=0;float until=0,shotAt=-100; };
 struct DeathRaceRuntime {
     std::map<int,DeathRaceLease> leases;
-    std::array<DeathRaceCar,2> visual;
+    std::array<DeathRaceCar,DeathRaceState::MAX_CARS> visual;
     DeathRaceInput input;
-    int request=0,action=0,seen=-1,announced=-1,events[2]={-1,-1},wrecks[2]={0,0};
+    int request=0,action=0,seen=-1,announced=-1,events[2]={-1,-1},wrecks[DeathRaceState::MAX_CARS]={};
     float send=0,sync=0,age=0,sound=0;
     bool ready=false;
     std::string pending;
@@ -17,7 +17,7 @@ struct DeathRaceRuntime {
     Vec3 viewOffset;
     std::string notice;
     float engineClock[2]={0,0},rpm[2]={0,0};
-    DeathRaceCar effects[2];bool effectsReady=false;
+    DeathRaceCar effects[DeathRaceState::MAX_CARS];bool effectsReady=false;
     int lastTrackEvent=DR_NORMAL,leader=-1;
     float passBanner=0;
     int lastCarrier=-1,lastBlasts=0,trainPhase[2]={-1,-1};

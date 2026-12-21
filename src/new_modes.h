@@ -43,10 +43,9 @@ constexpr float SKY_TIME = 300.f, SKY_HEALTH = 300.f, SKY_GUN_DAMAGE = 1.f;
 constexpr float SKY_KNOCK_CREDIT = 6.f;   // seconds a knock stays credited
 inline bool skyRingOut(const Vec3& pos) { return pos.y < SKY_KILL_Y; }
 
-// ---- EVOLVE!: stat/melee class ladder only (v1). Kill with the claw to
-// promote, a dropkick kill demotes the victim, the final-form kill wins.
-// No infected abilities (spit / teleport / mind / stalker / shifter): those
-// stay Infection-only and are deferred for this mode (docs/NEW_MODES.md).
+// ---- EVOLVE!: stat/melee class ladder. Kill with the claw to promote, a
+// dropkick kill demotes the victim, the final-form kill wins. Phase 5
+// adds one host-validated ability per form (phase5.h evolveAbility).
 constexpr int EVOLVE_STAGES = 5;
 constexpr float EVOLVE_TIME = 480.f;
 int evolveKind(int stage);              // InfectionClass id for the stage
@@ -56,20 +55,19 @@ float evolveSpeed(int stage);           // move-speed multiplier vs a human
 float evolveClawDamage(int stage);
 float evolveClawCooldown(int stage);
 
-// ---- PROP PANIC: Hunt preset. 30 s hide, 3 min hunt, unarmed props with a
-// limited number of disguise changes, a taunt reveal every 20 s, and a
-// wrong-shot health penalty for the hunter. HuntState has exactly one
-// hunter, so the hunter scales with the prop count instead of multiplying;
-// multi-hunter is deferred (docs/NEW_MODES.md).
+// ---- PROP PANIC: Hunt preset. 30 s hide, 3 min hunt, unarmed props, a
+// taunt reveal every 20 s, and a wrong-shot health penalty for hunters.
+// Phase 5: multi-hunter in big lobbies, free disguise changes while
+// hiding then exactly one change in the hunt, one decoy per prop.
 constexpr float PROP_HIDE = 30.f, PROP_HUNT = 180.f, PROP_TAUNT_EVERY = 20.f;
 constexpr float PROP_TAUNT_REVEAL = 3.f, PROP_WRONG_SHOT = 10.f;
-constexpr int PROP_DISGUISE_CHARGES = 3;
+constexpr int PROP_DISGUISE_CHARGES = 1;   // hunt-phase changes (hide changes are free)
 inline int propHunterHealth(int props) { return 100 + 25 * (props < 1 ? 1 : props); }
 inline int propScanCharges(int props) { return 2 + (props < 0 ? 0 : props) / 2; }
 
-// ---- DEMOLITION DERBY: 2v2 team cars in the Knockout stadium (the
-// DeathRaceState two-car constraint; an N-car FFA derby is deferred).
-// First team to 5 destructions, or most destructions in 4 minutes.
+// ---- DEMOLITION DERBY: N-car FFA in the Knockout stadium (Phase 5;
+// host toggle derby_ffa OFF restores the legacy 2v2 team cars).
+// First driver to 5 credited destructions, or most in 4 minutes.
 constexpr int DERBY_TARGET = 5;
 constexpr float DERBY_TIME = 240.f, DERBY_ARENA_R = 38.f, DERBY_WEAPONS_GRACE = 2.f;
 constexpr int DERBY_LAUNCHERS = 2;      // per car, refilled on wreck respawn
@@ -84,7 +82,7 @@ struct DerbyInput { float throttle = 0, steer = 0; bool nitro = false, brake = f
 // while trying to move). Pure so the test suite can drive it headless.
 DerbyInput derbyBotInput(const Vec3& pos, float yaw, float speed, const Vec3& target, float stuckFor);
 // Skyfall bot goal: stay off the rim first, close on the enemy second.
-Vec3 skyfallBotGoal(const Vec3& pos, const Vec3& enemy, bool hasEnemy);
+Vec3 skyfallBotGoal(const Vec3& pos, const Vec3& enemy, bool hasEnemy, float safeRadius = SKY_RADIUS);
 
 } // namespace newmodes
 
@@ -98,6 +96,7 @@ struct NmPlayer {
     float nextRevealAt = 0;     // LOOT carrier reveal / PROP taunt schedule
     float revealUntil = 0;      // revealed to everyone until this match time
     float snatchReadyAt = 0;    // LOOT melee-snatch cooldown
+    int decoys = 1;             // PROP PANIC decoy drops left (Phase 5)
 };
 struct NmLoot { int id = 0; Vec3 pos; float expire = 0; };
 struct NmEvent {

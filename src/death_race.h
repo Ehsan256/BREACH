@@ -84,6 +84,7 @@ struct DeathRaceCar {
     float respawn=0,protect=0,recover=0,swap=0,checkpointAt=0,finishAt=-1;
     float driverDeadFor=0;int launchers=DEATH_RACE_LAUNCHERS_PER_LAP;
     int driver=0,gunner=0,revision=1,passed=0,destructions=0,event=0,lastDamager=0;
+    int score=0;   // Phase 5 derby FFA: credited destructions by this car
     bool grounded=true,driverAlive=false,gunnerAlive=false;
     float nitro=60,boostCooldown=0,driftTime=0,slip=0,acceleration=0,nearMissCooldown=0;
     bool boosting=false,drifting=false,braking=false;
@@ -109,13 +110,16 @@ Vec3 deathRaceSeat(const DeathRaceCar&,int role);
 float deathRaceProgress(const DeathRaceCar&);
 struct DeathRaceState {
     int epoch=0,sequence=0,phase=DR_WAITING,winner=-1,event=0;
-    float time=0,left=480,countdown=5,missing[2]={0,0};
+    float time=0,left=480,countdown=5,missing[8]={};
     DeathRaceConfig config;
-    std::array<DeathRaceCar,2> cars;
+    static constexpr int MAX_CARS=8;
+    std::array<DeathRaceCar,MAX_CARS> cars;
+    int carCount=2;     // 2 = Death Race / legacy derby; 4..8 = derby FFA
     DeathRacePotato potato;
-    bool derby=false;   // DEMOLITION DERBY preset: 2v2 stadium, first to 5 destructions (N-car FFA deferred: cars is array<Car,2>)
+    bool derby=false;   // DEMOLITION DERBY preset: stadium arena
+    bool derbyFfa=false;// Phase 5: N-car FFA (each driver own car, no gunner)
     float finalAt=-1;
-    void reset(int epoch,const DeathRaceConfig& config=DeathRaceConfig(),bool derbyMode=false);
+    void reset(int epoch,const DeathRaceConfig& config=DeathRaceConfig(),bool derbyMode=false,bool ffa=false,int ffaCars=4);
     void roster(const std::vector<DeathRaceActor>&);
     int teamOf(int id)const;
     int roleOf(int id)const;
@@ -134,7 +138,9 @@ struct DeathRaceState {
     bool damage(int team,float amount,int attacker,int part=DR_BODY,int kind=DR_DMG_GENERIC);
     bool collect(int team,int pickup);
     void recover(int team,bool wreck);
-    void tick(float dt,const std::vector<DeathRaceActor>&,const std::array<DeathRaceInput,2>&,const DeathRaceObstacle& blocked={});
+    void tick(float dt,const std::vector<DeathRaceActor>&,const std::array<DeathRaceInput,MAX_CARS>&,const DeathRaceObstacle& blocked={});
+    void tick(float dt,const std::vector<DeathRaceActor>& list,const std::array<DeathRaceInput,2>& two,const DeathRaceObstacle& blocked={}){
+        std::array<DeathRaceInput,MAX_CARS> all;all[0]=two[0];all[1]=two[1];tick(dt,list,all,blocked);}
 };
 std::string deathRaceEncode(const DeathRaceState&);
 bool deathRaceDecode(const std::string&,DeathRaceState&);

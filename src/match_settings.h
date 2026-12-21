@@ -57,6 +57,13 @@ struct Config {
     bool wallRun = true;            // #14 wall-run momentum
     bool captionsVoice = true;      // #15 captions + per-player voice mute
     bool perfScaling = true;        // #16 quality-tier perf scaling
+    // Phase 5 feature toggles (hostcfg, default ON; docs/PHASE5.md).
+    bool skyfallShrink = true;      // #1 staged shrinking Skyfall platform
+    bool grappleAll = true;         // #2 grappling hook for everyone
+    bool derbyFfa = true;           // #5 N-car FFA derby (OFF = legacy 2v2)
+    bool propMultiHunter = true;    // #7 extra Prop Panic hunters in big lobbies
+    bool evolveAbilities = true;    // #6 Evolve! per-form abilities
+    bool potmReplay = true;         // #8 Play-of-the-Match ghost replay
     // multiplier applied to every stamina drain / cost / regen: 0 = free (infinite), 1 = normal, 100 = a 1% tank
     float staminaScale() const { return stamina >= STAMINA_INFINITE ? 0.f : stamina <= 0 ? 1.f : 100.f / (float)stamina; }
     bool staminaNone() const { return stamina <= STAMINA_NONE; }

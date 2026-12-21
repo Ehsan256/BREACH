@@ -62,7 +62,7 @@ void Game::deathRaceEffects(float dt){
         if((!emit&&!event)||!fxRoom(12)||length2(pos-eye)>85*85)return;
         Particle p;p.pos=pos;p.vel=vel;p.color=color;p.life=p.maxLife=life;p.size0=size;p.size1=size*2;p.alpha=glow?.75f:.3f;p.additive=glow;p.texKind=kind;p.drag=1.5f;p.gravity=glow?0:1;p.streak=kind==0?.12f:0;fx.ps.push_back(p);
     };
-    for(int t=0;t<2;++t){const auto& c=raceRt.visual[t];const auto& before=raceRt.effects[t];
+    for(int t=0;t<race.carCount;++t){const auto& c=raceRt.visual[t];const auto& before=raceRt.effects[t];
         const float speed=std::fabs(c.speed),rate=clampf(speed/race.config.topSpeed,0,1.6f);const bool live=c.driver&&c.respawn<=0&&race.phase!=DR_FINISHED;
         const Mat4 model=deathRaceTransform(c);const Vec3 back=model.transformDir({0,0,1});
         if(raceRt.effectsReady){

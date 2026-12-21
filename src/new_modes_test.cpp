@@ -205,7 +205,7 @@ int runNewModesTests(Game& g) {
         check("death race reset is not derby", !plain.derby && plain.cars[0].protect == DEATH_RACE_WEAPONS_GRACE);
         check("DRS wire rejects a missing derby token", [&] {
             std::string wire = deathRaceEncode(plain);
-            const size_t at = wire.rfind(" DB 1 ");
+            const size_t at = wire.rfind(" DB 2 ");
             if (at == std::string::npos) return false;
             DeathRaceState out;
             return !deathRaceDecode(wire.substr(0, at), out);

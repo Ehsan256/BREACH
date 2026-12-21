@@ -58,11 +58,11 @@ const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "SURVIVE THE OUTBREAK OR INFECT EVERY SURVIVOR - 2 TO 8 PLAYERS",
     "TWO COMBAT CARS - DRIVE / GUN / F SWAP - FIRST TO FINISH THE CHRISTMAS CIRCUIT",
     "HIGH VALUE TARGET - ESCORT THE PAYLOAD TO THE DESTINATION - OVERWATCH-STYLE OPERATOR COMBAT",
-    "RING-OUT PLATFORM - FLINT-KNOCK AND DROPKICK ONLY - FIRST TO 10 RING-OUTS",
-    "DISGUISE AS A PROP - 30S TO HIDE, 3 MINUTES TO SURVIVE THE HUNTER",
-    "2V2 STADIUM CAR DERBY - FIRST TEAM TO 5 DESTRUCTIONS",
+    "RING-OUT PLATFORM - FLINT-KNOCK AND DROPKICK - PLATFORM SHRINKS - FIRST TO 10",
+    "DISGUISE AS A PROP - 30S TO HIDE, ONE CHANGE, A DECOY - SURVIVE THE HUNTERS",
+    "N-CAR FFA STADIUM DERBY - 4-8 CARS - FIRST DRIVER TO 5 DESTRUCTIONS",
     "GRAB LOOT, CARRY UP TO 3, BANK IT AT THE EXTRACTION ZONE - FIRST TO 8",
-    "CLAW KILLS EVOLVE YOUR FORM - RUNNER TO IRONHIDE - FINAL FORM KILL WINS"
+    "CLAW KILLS EVOLVE YOUR FORM - ABILITY PER FORM (G) - FINAL FORM KILL WINS"
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -276,6 +276,7 @@ bool PvpMatch::start(const PvpRules& r, int m) {
     ms.reset(r, m);
     hvt = HvtMatch();
     nm.reset(m);
+    p5.reset();
     if(m==PVP_EVOLVE)for(auto& p:pl){p.team=INFECTION_INFECTED;p.infection.kind=newmodes::evolveKind(0);}
     return true;
 }
@@ -886,6 +887,7 @@ PvpSnapshot PvpMatch::snapshot() const {
     s.juggernautId=juggernautId;s.juggernautEvent=juggernautEvent;s.juggernautHealth=juggernautHealth;
     s.riotZone=riotZone;s.riotEvent=riotEvent;s.riotOccupant=riotOccupant;s.riotContested=riotContested;s.riotOvertime=riotOvertime;s.riotWaiting=riotWaiting;s.riotZoneLeft=riotZoneLeft;s.riotProgress=riotProgress;
     s.nm = nm;
+    s.p5 = p5;
     s.hvtProgress = (float)hvt.progress;
     s.hvtOutcome = hvt.outcome;
     s.hvtWinner = hvt.winner;
@@ -927,6 +929,7 @@ void PvpMatch::apply(const PvpSnapshot& s) {
     juggernautId=s.juggernautId;juggernautEvent=s.juggernautEvent;juggernautHealth=s.juggernautHealth;
     riotZone=s.riotZone;riotEvent=s.riotEvent;riotOccupant=s.riotOccupant;riotContested=s.riotContested;riotOvertime=s.riotOvertime;riotWaiting=s.riotWaiting;riotZoneLeft=s.riotZoneLeft;riotProgress=s.riotProgress;
     if (newmodes::isNewMode(s.mode)) nm = s.nm;
+    p5 = s.p5;
     if (s.mode == PVP_HVT) {
         hvt.progress = s.hvtProgress;
         hvt.outcome = s.hvtOutcome;
@@ -996,6 +999,17 @@ std::string pvpEncodeState(const PvpSnapshot& s) {
     for (const auto& p : s.pl) o << ' ' << (int)std::lround(p.handicapHp*100) << ' ' << (int)std::lround(p.handicapDmg*100)
         << ' ' << (int)std::lround(p.handicapRespawn*100) << ' ' << p.dropkickKills << ' ' << p.meleeKills
         << ' ' << p.carDestructions << ' ' << (int)std::lround(p.longestLife*10) << ' ' << (p.firstBlood?1:0);
+    // Phase 5: skyfall safe-ring radius, prop decoys, live grapple anchors.
+    o << " P5 1 " << (int)std::lround(s.p5.skyRadius*10.f) << ' ' << s.p5.decoys.size();
+    for (const auto& d : s.p5.decoys)
+        o << ' ' << d.kind << ' ' << d.owner << ' ' << (int)std::lround(d.pos.x*10.f)
+          << ' ' << (int)std::lround(d.pos.y*10.f) << ' ' << (int)std::lround(d.pos.z*10.f)
+          << ' ' << (int)std::lround(d.yaw*100.f);
+    o << ' ' << s.p5.grapples.size();
+    for (const auto& g : s.p5.grapples)
+        o << ' ' << g.id << ' ' << (int)std::lround(g.anchor.x*10.f)
+          << ' ' << (int)std::lround(g.anchor.y*10.f) << ' ' << (int)std::lround(g.anchor.z*10.f)
+          << ' ' << (int)std::lround(g.until*10.f);
     return o.str();
 }
 bool pvpDecodeState(const char* line, PvpSnapshot& out) {
@@ -1110,6 +1124,19 @@ bool pvpDecodeState(const char* line, PvpSnapshot& out) {
            p.meleeKills<0||p.meleeKills>100000||p.carDestructions<0||p.carDestructions>100000||ll<0||ll>1000000||fb<0||fb>1)return false;
         p.handicapHp=hp/100.f; p.handicapDmg=dmg/100.f; p.handicapRespawn=rs/100.f;
         p.longestLife=ll/10.f; p.firstBlood=fb!=0; } }
+    { std::string ext; int ver=0, sky10=0; size_t nd=0, ng=0;
+      if(!(in>>ext>>ver>>sky10>>nd)||ext!="P5"||ver!=1)return false;
+      if(sky10<0||sky10>200||nd>16)return false;
+      s.p5.skyRadius=sky10/10.f;
+      for(size_t i=0;i<nd;i++){ P5Decoy d; int x,y,z,yaw100;
+        if(!(in>>d.kind>>d.owner>>x>>y>>z>>yaw100))return false;
+        if(d.kind<-1||d.kind>64||d.owner<0||d.owner>1000000||std::abs(x)>2000||std::abs(y)>1000||std::abs(z)>2000||std::abs(yaw100)>400)return false;
+        d.pos=Vec3(x/10.f,y/10.f,z/10.f); d.yaw=yaw100/100.f; s.p5.decoys.push_back(d); }
+      if(!(in>>ng)||ng>16)return false;
+      for(size_t i=0;i<ng;i++){ P5Grapple g; int x,y,z,until10;
+        if(!(in>>g.id>>x>>y>>z>>until10))return false;
+        if(g.id<=0||g.id>1000000||std::abs(x)>2000||std::abs(y)>1000||std::abs(z)>2000||until10<0||until10>36000)return false;
+        g.anchor=Vec3(x/10.f,y/10.f,z/10.f); g.until=until10/10.f; s.p5.grapples.push_back(g); } }
     std::string extra; if(in>>extra)return false;
     out = s;
     return true;
@@ -1163,7 +1190,7 @@ bool Game::pvpStart(int mode) {
         rules.ffa=rules.team[0];rules.fallback=rules.team[0];authored[mapIndex]=rules;r=&authored[mapIndex];
     }
     if(mode==PVP_DEATH_RACE){if(net.active()&&net.peerCount()>4)return false;if(!matchApplied.huntRaceBots){pvpBotCount=0;botRoster.clear();}}   // Phase 4 bot fill
-    if(mode==PVP_DERBY&&net.active()&&net.peerCount()>4)return false;   // 2v2 cars; bots fill empty seats
+    if(mode==PVP_DERBY&&net.active()&&net.peerCount()>(matchApplied.derbyFfa?8:4))return false;   // N-car FFA grid; bots fill empty cars
     if (mode == PVP_INFECTION) {
         if (!net.active() || net.coop() || !infectionMapSupported(mapIndex)) return false;
         pvpBotCount = 0;
@@ -1368,6 +1395,7 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if(auto* np=net.findById(killer))if(k)np->kills=k->kills;
     pvpSyncT=0;
     if (net.isHost()) { net.sendPvp(pvpEncodeKill(killer, victim, head,pvpm.epoch,event,kr.credited,weapon), true); if(!huntOn()&&!infectionOn()&&!evoReplayActive())progKillcamOnKill(killer, victim); }
+    if (kr.credited) p5NoteKill(killer, victim, head, weapon);   // Phase 5 POTM moment
 }
 void Game::pvpFeedKill(const std::string& killer, const std::string& victim, int kTeam, int vTeam, bool head, bool byYou, bool victimYou) {
     if (byYou && !pvpEvolutionOn()&&!huntOn()&&!juggernautOn()&&!rocketArenaOn()) modesScavenge();

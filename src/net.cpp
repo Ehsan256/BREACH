@@ -1399,7 +1399,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
         const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
         const bool snapshot=line[2]=='S';
-        if(strlen(line)<=1400&&evThrowable.size()<256&&((m_role==NET_HOST&&sender&&!snapshot)||(m_role==NET_CLIENT&&hostSource&&snapshot)))evThrowable.push_back({sender?sender->id:0,line});
+        if(strlen(line)<=2600&&evThrowable.size()<256&&((m_role==NET_HOST&&sender&&!snapshot)||(m_role==NET_CLIENT&&hostSource&&snapshot)))evThrowable.push_back({sender?sender->id:0,line});
         return;
     }
     if(line[0]=='C' && line[1] && line[2]==' ' && strchr("RDBQ",line[1])) {
@@ -2233,7 +2233,7 @@ void Net::update(float) {
     }
 
     for (int guard = 0; guard < 1024; guard++) {
-        char buf[2048]; // Vehicle packets remain bounded to 1400 bytes.
+        char buf[4096]; // Phase 5: N-car derby DRS snapshots run to ~2.6 KB (LAN fragmentation accepted).
         sockaddr_in from{};
         int fl = sizeof(from);
         int n = recvfrom(m_sock, buf, sizeof(buf) - 1, 0, (sockaddr*)&from, &fl);
