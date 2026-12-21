@@ -777,7 +777,8 @@ void Net::configureSession(int map,bool coop,int zombie,int mode,int pvp,int dif
     const int capacity=raceSession?4:rules.maxPlayers;
     if(raceSession)bots=0;
     setMaxPlayers(capacity);
-    int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0)|(rules.evolutionChaos?32:0)|(rules.evolutionDogs?256:0)|((pvpEvolutionGunCount(rules.evolutionGunsPerRotation)-20)/10<<6);
+    const int evolutionGunIndex=pvpEvolutionGunCount(rules.evolutionGunsPerRotation)==10?3:(pvpEvolutionGunCount(rules.evolutionGunsPerRotation)-20)/10;
+    int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0)|(rules.evolutionChaos?32:0)|(rules.evolutionDogs?256:0)|(evolutionGunIndex<<6);
     flags|=(std::clamp(rules.christmasStageSelection,-1,2)+1)<<9;
     flags|=(std::clamp(rules.infectionPreset,0,2)<<11)|(rules.infectionRescue?0x2000:0)|(std::clamp(rules.infectionRespawns,0,20)<<14);
     std::string body=std::to_string(map)+" "+std::to_string(coop)+" "+std::to_string(zombie)+" "+std::to_string(mode)+" "+std::to_string(pvp)+" "+std::to_string(difficulty)+" "+std::to_string(bots)+" "+std::to_string(started)+" "+std::to_string(capacity)+" "+std::to_string(rules.roundSeconds)+" "+std::to_string(rules.freezeSeconds)+" "+std::to_string(flags)+" "+std::to_string(std::max(matchset::STAMINA_NONE,std::min(matchset::STAMINA_INFINITE,rules.stamina)));
@@ -1493,10 +1494,10 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     if(strncmp(line,"LCFG ",5)==0) {
         if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
         unsigned rev=0;int map,coop,zombie,mode,pvp,diff,bots,started,maxp,round,freeze,flags,stamina;
-        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags,&stamina)!=14||stamina<matchset::STAMINA_NONE||stamina>matchset::STAMINA_INFINITE||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>3||mode<0||mode>5||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>0x7ffff||((flags>>14)&31)>20||(flags&192)==192||((flags>>11)&3)==3)return;
+        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags,&stamina)!=14||stamina<matchset::STAMINA_NONE||stamina>matchset::STAMINA_INFINITE||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>3||mode<0||mode>5||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>0x7ffff||((flags>>14)&31)>20||((flags>>11)&3)==3)return; // gun-index 3 is the 10-gun short race
         if(!requireMap(map))return;
         sessionRevision=rev;m_map=map;m_coop=coop;m_zombie=zombie;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=diff;sessionBots=bots;sessionStarted=started;
-        sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.evolutionChaos=flags&32;sessionRules.evolutionDogs=flags&256;sessionRules.evolutionGunsPerRotation=20+10*((flags>>6)&3);
+        sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.evolutionChaos=flags&32;sessionRules.evolutionDogs=flags&256;sessionRules.evolutionGunsPerRotation=((flags>>6)&3)==3?10:20+10*((flags>>6)&3);
         sessionRules.christmasStageSelection=((flags>>9)&3)-1;
         sessionRules.infectionPreset=(flags>>11)&3;
         sessionRules.infectionRescue=(flags&0x2000)!=0;

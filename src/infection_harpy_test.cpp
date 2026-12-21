@@ -101,7 +101,7 @@ int runInfectionHarpyTests(Game&) {
     check("landing nearby is not an area damage attack",agree(100));
     setup({0,0,0});place(c,{0,1.9f,0},-1.52f);drain(200);c.melee();
     for(int i=0;i<35;i++){c.gameTime+=.02f;h.pvpm.t+=.02f;c.updateWeapons(.02f);c.netPushLocal();drain(3);}drain(200);
-    check("downward aimed claws deal exactly 30 damage on every peer",agree(70));
+    check("downward aimed claws deal exactly 40 damage on every peer",agree(60));
     setup({0,0,0});place(c,{0,8,0},-1.52f);drain(180);c.melee();
     for(int i=0;i<35;i++){c.gameTime+=.02f;h.pvpm.t+=.02f;c.updateWeapons(.02f);c.netPushLocal();drain(3);}drain(200);
     check("airborne claws cannot hit a human far below",agree(100));
@@ -121,9 +121,9 @@ int runInfectionHarpyTests(Game&) {
     check("even a weakened human survives a landing without a claw input",h.pvpm.find(hid)->team==INFECTION_SURVIVOR&&agree(70));
     h.pvpm.find(hid)->health=100;h.pvpSyncVitals(hid);
     place(c,{0,0,1.5f});drain(200);
-    for(int hit=1;hit<=3;++hit){c.melee();advance(1.1f);check("each deliberate Harpy claw removes 30 HP without an early conversion",agree(100-30.f*hit)&&h.pvpm.find(hid)->team==INFECTION_SURVIVOR);}
+    for(int hit=1;hit<=2;++hit){c.melee();advance(1.1f);check("each deliberate Harpy claw removes 40 HP without an early conversion",agree(100-40.f*hit)&&h.pvpm.find(hid)->team==INFECTION_SURVIVOR);}
     c.melee();advance(3);
-    check("the fourth Harpy claw converts a full-health human on every peer",h.pvpm.find(hid)->team==INFECTION_INFECTED&&c.pvpm.find(hid)->team==INFECTION_INFECTED&&o.pvpm.find(hid)->alive);
+    check("the third Harpy claw converts a full-health human on every peer",h.pvpm.find(hid)->team==INFECTION_INFECTED&&c.pvpm.find(hid)->team==INFECTION_INFECTED&&o.pvpm.find(hid)->alive);
     h.infectionPreference=INFECTION_HARPY;
     h.pvpStart(PVP_INFECTION);drain(450);h.pvpm.infectionStarters={cid,oid};advance(10.5f);emptyLane();
     place(h,{});place(c,{});place(o,{18,0,-18});drain(200);

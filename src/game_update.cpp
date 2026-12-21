@@ -152,8 +152,7 @@ void Game::applyDifficulty() {
 
 void Game::deploy() {
     if (gameMode == MODE_DEATHMATCH && pvpSel == PVP_INFECTION && (!net.active() || net.isHost())) {
-        netMode = 1;
-        pvpBotCount = 0;
+        netMode = 1; // keep the host's bot-fill count (menu defaults to 3)
         if (!infectionMapSupported(mapIndex)) mapIndex = MAP_NIGHT;
         if (net.isHost() && (net.coop() || net.netMap() != mapIndex)) { menuSetRole(1); if (!net.isHost()) return; }
     }
@@ -2270,7 +2269,8 @@ void Game::melee() {
     if (infectionOn() && (!infectionCanFight() || (infectionInfected(pvpLocalId()) && gameTime < infectionAttackAt))) return;
     if(rocketArenaOn()||(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire())))return;
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy()||antiAir.equipBlend>.02f)return;
-    if(pvpEvolutionOn()&&curWeapon!=W_KATANA)return;
+    // Evolution allows the gun-bash: it demotes the victim one stage and
+    // never advances the attacker (host rules in PvpMatch::kill).
     if(knifeModeOn()||knifeBusy())return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !extractionActive(extractionLocalId())))return;
     if (state != ST_PLAY || player.health <= 0) return;

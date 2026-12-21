@@ -349,6 +349,82 @@ int runInfectionTests(Game& game) {
     reveal.tick(config.revealDuration+1, los);
     check("the reveal expires on the authoritative clock", reveal.infection.revealUntil < reveal.t);
 
+    // Bot fill: two humans plus three bots (ids >= 20). Patient Zero must
+    // rotate among the humans, and the opening grace blocks instant claws.
+    for (int round = 0; round < 2; ++round) {
+        PvpMatch filled;
+        filled.start(rules, PVP_INFECTION);
+        filled.addPlayer(1, 0, "Human A");
+        filled.addPlayer(2, 0, "Human B");
+        for (int id = 20; id <= 22; ++id) filled.addPlayer(id, 0, "BOT");
+        filled.tick(config.preparation, los);
+        check("bot fill starts a five-participant round with a human Patient Zero",
+            filled.infection.phase == INFECTION_ACTIVE && filled.infection.playersAtStart == 5 &&
+            filled.infection.first >= 1 && filled.infection.first <= 2 &&
+            filled.infectionCount(INFECTION_SURVIVOR) == 4);
+        const int zero = filled.infection.first, prey = zero == 1 ? 2 : 1;
+        check("opening grace blocks an instant claw and an instant shot",
+            filled.isProtected(prey) && filled.isProtected(zero) &&
+            !filled.kill(zero, prey, false, -2).valid && !filled.kill(prey, zero, false, 0).valid);
+        filled.tick(config.openingGrace + .1f, los);
+        check("the hunt opens once the grace expires",
+            !filled.isProtected(prey) && filled.kill(zero, prey, false, -2).credited &&
+            filled.find(prey)->team == INFECTION_INFECTED);
+        // Carry the rotation into the next round of the same lobby.
+        if (round == 0) {
+            PvpMatch next;
+            next.infectionStarters = filled.infectionStarters;
+            next.infectionPreviousFirst = filled.infectionPreviousFirst;
+            next.start(rules, PVP_INFECTION);
+            next.addPlayer(1, 0, "Human A");
+            next.addPlayer(2, 0, "Human B");
+            for (int id = 20; id <= 22; ++id) next.addPlayer(id, 0, "BOT");
+            next.tick(config.preparation, los);
+            check("the other human hunts next round, never a bot",
+                next.infection.first == prey);
+        }
+    }
+    // A solo human keeps the full pool: bots can be Patient Zero too.
+    {
+        bool botHunted = false, humanHunted = false;
+        for (int i = 0; i < 40 && !(botHunted && humanHunted); ++i) {
+            PvpMatch solo;
+            solo.start(rules, PVP_INFECTION);
+            solo.addPlayer(1, 0, "Solo");
+            for (int id = 20; id <= 22; ++id) solo.addPlayer(id, 0, "BOT");
+            solo.tick(config.preparation, los);
+            if (solo.infection.first >= 20) botHunted = true;
+            if (solo.infection.first == 1) humanHunted = true;
+        }
+        check("solo bot fill can hunt or be hunted", botHunted && humanHunted);
+    }
+    // Final-minute anti-stall pulse cycles every survivor, not just the last.
+    {
+        PvpMatch stall;
+        stall.start(rules, PVP_INFECTION);
+        for (int id = 1; id <= 4; ++id) stall.addPlayer(id, 0, "Player");
+        stall.tick(config.preparation + config.openingGrace + .1f, los);
+        stall.timeLeft = config.finalRevealWindow - 1;
+        std::vector<int> shown;
+        for (const auto& p : stall.pl) if (p.team == INFECTION_SURVIVOR)
+            stall.find(p.id)->pos = {float(p.id * 30), 0, float(p.id * -30)};
+        for (int pulse = 0; pulse < 3; ++pulse) {
+            stall.infection.nextReveal = stall.t;
+            stall.tick(.1f, los);
+            check("final minute pulses a coarse survivor area",
+                stall.infection.last <= 0 && stall.infection.revealUntil > stall.t &&
+                stall.infection.nextReveal >= stall.t + config.finalRevealInterval - .1f);
+            shown.push_back((int)stall.infection.reveal.x);
+            stall.tick(config.finalRevealInterval, los);
+        }
+        std::sort(shown.begin(), shown.end());
+        check("the pulse cycles through all camping survivors",
+            std::adjacent_find(shown.begin(), shown.end()) == shown.end());
+    }
+    check("utility forms pay a claw tax and Harpy is a three-hit form",
+        infectionClassDef(INFECTION_SCREAMER).damage == infectionClassDef(INFECTION_RUNNER).damage &&
+        infectionClassDef(INFECTION_HARPY).damage == 40);
+
     Audio mixer;
     mixer.initOffline();
     mixer.setAmbientVolume(0);

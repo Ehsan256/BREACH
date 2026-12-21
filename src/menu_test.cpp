@@ -89,6 +89,23 @@ int Game::runMenuTests() {
         check("Quick Play respects the ticked maps",t.menuQuickPick(7,mode2,map2)&&map2==map);
         g_set.quickMaps=0; g_set.quickModes=1u<<PVP_HUNT;
         check("Quick Play never fills a human-only mode",!t.menuQuickPick(1,mode,map));
+        // Evolution is bot-filled, so Quick Play offers it and fresh configs tick it by default.
+        // Infection bot-fills now, so both fun modes are Quick Play eligible.
+        check("Quick Play includes Evolution and Infection (bot-filled)",menuQuickMode(PVP_EVOLUTION)&&menuQuickMode(PVP_INFECTION));
+        Settings fresh;
+        check("Fresh configs tick Evolution for Quick Play",(fresh.quickModes>>PVP_EVOLUTION&1)!=0);
+        g_set.quickModes=1u<<PVP_EVOLUTION; mode=-1; map=-1;
+        check("Quick Play picks Evolution on a suitable map",t.menuQuickPick(99,mode,map)&&mode==PVP_EVOLUTION&&menuMapAllowed(map,MODE_DEATHMATCH,mode));
+        check("Infection card briefs objective, win condition and infected controls",
+            t.menuHelp(500+PVP_INFECTION).find("Patient Zero")!=std::string::npos&&
+            t.menuHelp(500+PVP_INFECTION).find("surviving the")!=std::string::npos&&
+            t.menuHelp(500+PVP_INFECTION).find("tap fire to claw")!=std::string::npos);
+        check("Evolution card briefs the ladder, katana win and stage keeping",
+            t.menuHelp(500+PVP_EVOLUTION).find("final katana kill wins")!=std::string::npos&&
+            t.menuHelp(500+PVP_EVOLUTION).find("Death keeps your stage")!=std::string::npos);
+        check("Quick Play tick help reuses the Evolution briefing",
+            t.menuHelp(RID_QMODE0+PVP_EVOLUTION).find("Ticked modes")!=std::string::npos&&
+            t.menuHelp(RID_QMODE0+PVP_EVOLUTION).find("katana")!=std::string::npos);
         g_set.quickModes=saved.quickModes; g_set.quickMaps=saved.quickMaps; g_setDirty=false;
     }
     {

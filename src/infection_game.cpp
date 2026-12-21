@@ -493,7 +493,7 @@ void Game::infectionHud() {
             m.prompt={"E","HANG THE TEAM'S CAN ALARM",pale};
         if (!infected && local->alive && round.phase == INFECTION_ACTIVE) {
             const float revealIn = round.nextReveal - pvpm.t;
-            const bool warning = round.last == local->id && revealIn > 0 && revealIn <= infectionConfig().revealWarning;
+            const bool warning = (round.last == local->id || pvpm.timeLeft <= infectionConfig().finalRevealWindow) && revealIn > 0 && revealIn <= infectionConfig().revealWarning;
             const int breaker = infectionNearbyBreaker(player.pos);
             std::string prompt;
             int count;

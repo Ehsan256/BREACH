@@ -221,10 +221,16 @@ int runPvpEvolutionNetTests(Game&) {
     // all three reliable hit reports must survive host cadence validation.
     advance(2.1f);lineUp(6);
     auto assignRemote=[&](int weapon){
-        unsigned seed=1;while(pvpEvolutionWeapon(0,seed,h.pvpm.evolutionGunsPerRotation)!=weapon)++seed;
+        // Shaped rotations never open with a hard gun (the Coach shotgun), so
+        // hard fixtures locate their assigning stage; easy guns keep stage 0.
+        unsigned seed=1;int stage=0;
+        if(!pvpEvolutionHardStage(weapon)){while(pvpEvolutionWeapon(0,seed,h.pvpm.evolutionGunsPerRotation)!=weapon)++seed;}
+        else for(;;++seed){for(stage=0;stage<pvpEvolutionStageCount(h.pvpm.evolutionGunsPerRotation)-1;stage++)
+            if(pvpEvolutionWeapon(stage,seed,h.pvpm.evolutionGunsPerRotation)==weapon)break;
+            if(stage<pvpEvolutionStageCount(h.pvpm.evolutionGunsPerRotation)-1)break;}
         h.pvpStart(PVP_EVOLUTION);h.pvpm.evolutionSeed=seed;h.pvpSyncT=0;
         drain(600);advance(2.1f);lineUp(6);
-        h.pvpm.find(cid)->evolutionStage=0;h.pvpSyncT=0;drain(250);advance(.5f);
+        h.pvpm.find(cid)->evolutionStage=stage;h.pvpSyncT=0;drain(250);advance(.5f);
         h.pvpm.find(hid)->health=100;h.pvpm.find(hid)->armor=100;h.pvpm.find(hid)->protectUntil=0;
         h.pvpm.find(cid)->protectUntil=0;h.pvpSyncVitals(hid,false,{});drain(150);
         c.player.yaw=0;c.player.pitch=-.055f;c.player.recoilPitch=c.player.recoilYaw=0;c.player.vel={};
