@@ -179,13 +179,15 @@ static void makeChallenges(unsigned seed, bool weekly, ChallengeDef out[3]) {
         }
         // Phase 3 modes join slot 2 append-only: one roll in three swaps the
         // fun challenge for a new-mode one; slots 0/1 never reshuffle.
-        if (roll == 2 && lcg(s) % 3 == 0) switch (lcg(s) % 6) {
+        if (roll == 2 && lcg(s) % 3 == 0) switch (lcg(s) % 8) {
             case 0: c.kind = CH_RINGOUTS; c.target = pick(s, 5, 10, 1) * (weekly ? 4 : 1); break;
             case 1: c.kind = CH_LOOT_BANKED; c.target = pick(s, 4, 8, 1) * (weekly ? 4 : 1); break;
             case 2: c.kind = CH_EVOLVE_FORMS; c.target = pick(s, 2, 4, 1) * (weekly ? 3 : 1); break;
             case 3: c.kind = CH_PROP_SURVIVE; c.target = weekly ? 3 : 1; break;
             case 4: c.kind = CH_DERBY_WRECKS; c.target = pick(s, 2, 5, 1) * (weekly ? 3 : 1); break;
-            default: c.kind = CH_FUN_WIN; c.param = 2 + (int)(lcg(s) % 5); c.target = weekly ? 3 : 1; break;
+            case 5: c.kind = CH_BLACKBOX_HOLD; c.target = pick(s, 30, 60, 10) * (weekly ? 3 : 1); break;
+            case 6: c.kind = CH_CONVOY_TRUCK; c.target = pick(s, 300, 900, 100) * (weekly ? 3 : 1); break;
+            default: c.kind = CH_FUN_WIN; c.param = 2 + (int)(lcg(s) % 7); c.target = weekly ? 3 : 1; break;
         }
         c.reward = weekly ? 2200 : 450;
         out[2] = c;
@@ -205,13 +207,15 @@ std::string challengeText(const ChallengeDef& c) {
         case CH_CONVERSIONS: snprintf(b, sizeof b, "CONVERT %d SURVIVORS IN INFECTION", c.target); break;
         case CH_SURVIVE: snprintf(b, sizeof b, "SURVIVE %d SECONDS IN INFECTION", c.target); break;
         case CH_EVOLUTION: snprintf(b, sizeof b, "EARN %d EVOLUTION PROMOTIONS", c.target); break;
-        case CH_FUN_WIN: { static const char* names[] = {"INFECTION","EVOLUTION","SKYFALL","PROP PANIC","DEMOLITION DERBY","LOOT RUN","EVOLVE!"};
-            snprintf(b, sizeof b, "WIN %d %s MATCH%s", c.target, names[c.param >= 0 && c.param < 7 ? c.param : 0], c.target == 1 ? "" : "ES"); } break;
+        case CH_FUN_WIN: { static const char* names[] = {"INFECTION","EVOLUTION","SKYFALL","PROP PANIC","DEMOLITION DERBY","LOOT RUN","EVOLVE!","BLACK BOX","CONVOY AMBUSH"};
+            snprintf(b, sizeof b, "WIN %d %s MATCH%s", c.target, names[c.param >= 0 && c.param < 9 ? c.param : 0], c.target == 1 ? "" : "ES"); } break;
         case CH_RINGOUTS: snprintf(b, sizeof b, "SCORE %d SKYFALL RING-OUTS", c.target); break;
         case CH_LOOT_BANKED: snprintf(b, sizeof b, "BANK %d LOOT IN LOOT RUN", c.target); break;
         case CH_EVOLVE_FORMS: snprintf(b, sizeof b, "REACH FORM %d IN EVOLVE!", c.target + 1); break;
         case CH_PROP_SURVIVE: snprintf(b, sizeof b, "SURVIVE %d PROP PANIC HUNT%s AS A PROP", c.target, c.target == 1 ? "" : "S"); break;
         case CH_DERBY_WRECKS: snprintf(b, sizeof b, "WRECK %d CARS IN DEMOLITION DERBY", c.target); break;
+        case CH_BLACKBOX_HOLD: snprintf(b, sizeof b, "HOLD THE BLACK BOX FOR %d SECONDS", c.target); break;
+        case CH_CONVOY_TRUCK: snprintf(b, sizeof b, "DEAL %d CLAW DAMAGE TO THE CONVOY TRUCK/CARS", c.target); break;
         case CH_DROPKICK_KILLS: snprintf(b, sizeof b, "GET %d DROPKICK KILLS (SPRINT, JUMP, MELEE)", c.target); break;
         default: snprintf(b, sizeof b, "?"); break;
     }

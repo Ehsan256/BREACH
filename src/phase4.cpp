@@ -83,7 +83,12 @@ BotAbility infectionBotAbility(const BotAbilityInput& in) {
             if (!in.disguised && !in.seenBySurvivor && in.dist > 10.f) return BA_SHAPE;
             if (in.disguised && in.dist <= 3.5f) return BA_SHAPE;
             return BA_NONE;
-        default: return BA_NONE; // Runner/Harpy/Knightmare claw; Stalker/Mind deferred
+        case 7: // Stalker: grapple to a surface at mid range, pounce from it
+            if (in.onSurface) return (in.los && in.dist >= 3.f && in.dist <= 20.f) ? BA_POUNCE : BA_NONE;
+            return (in.los && in.dist >= 8.f && in.dist <= 28.f) ? BA_STALK : BA_NONE;
+        case 8: // Mind Controller: lock a survivor it can see at range
+            return (in.los && in.dist >= 6.f && in.dist <= 30.f) ? BA_MIND : BA_NONE;
+        default: return BA_NONE; // Runner/Harpy/Knightmare/Brute claw
     }
 }
 int survivorBotGadget(float dist, bool los, int frags, int flashes, int smokes,

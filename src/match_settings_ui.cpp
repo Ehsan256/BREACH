@@ -20,7 +20,7 @@ enum Id {
     T_SWITCH = 400,                                          // + row index
     T_KICK = 500,                                            // + row index
     M_HOSTCFG0 = 700,                                        // + host-config registry index (host_config.h)
-    M_MUT0 = 720,                                            // + mutators::Bit (docs/MUTATORS.md)
+    M_MUT0 = 760,                                            // + mutators::Bit (docs/MUTATORS.md)
     F_APPLY = 900, F_RESET, F_CLOSE, F_YES, F_NO
 };
 enum Confirm { CF_NONE = 0, CF_RESTART_MATCH, CF_RESTART_ROUND, CF_END, CF_MAP, CF_MODE, CF_CLEAR, CF_SCHEDULE };

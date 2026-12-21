@@ -1620,6 +1620,48 @@ private:
     bool p4DeployTrophy();
     int breachCharges=1, trophyCharges=1;
     float p4WallRoll=0;
+    // Phase 5 (phase5.h / phase5_game.cpp)
+    bool p5Authority() const;
+    void p5Update(float dt);          // skyfall shrink, grapple, evolve ability, decoy input, POTM
+    void p5DrawWorld();               // shrink ring, grapple ropes, big heads, decoys
+    void p5Hud();                     // shrink warning / grapple / ability line
+    float p5HeadScale() const;        // Big-Head mutator scale for hitboxes+render
+    bool p5GrappleRequest(int id,int epoch,int life,int yaw,int pitch);  // host-validated
+    bool p5EvolveAbility(int id,int epoch,int life,int yaw,int pitch);   // host-validated
+    bool p5PropDecoy(int id);         // host: drop a decoy of current disguise
+    void p5NoteKill(int killer,int victim,bool head,int weapon);  // POTM moment scoring (host)
+    void p5PotmReceive(int killer,const std::vector<prog::KcSample>& samples);  // client CAM sentinel
+    struct P5Local {
+        bool grappling=false; Vec3 anchor; float grappleUntil=0, grappleReadyAt=0;
+        float evolveReadyAt=0; int skyStageSeen=0; float skyOutsideSince=-1;
+        std::map<int,float> grappleReady;    // host: per-player cooldown (match time)
+        std::map<int,float> evolveReady;     // host: per-player cooldown
+        std::map<int,float> skyOutside;      // host: per-player outside-since
+        std::map<int,std::pair<int,int>> wrongShots;  // prop hunters: shots/hits seen
+        int potmScore=0, potmKiller=-1, potmVictim=-1, potmEpoch=-1;
+        std::vector<prog::KcSample> potmSamples; bool potmSent=false, potmPlaying=false;
+        prog::KcPlayer potmPlayer; std::string potmName;
+    } p5;
+    // Phase 7 (phase7.h / phase7_game.cpp): photo mode, emotes, editor lite.
+    void p7Update(float dt);          // photo/emote/editor input + MI EM host drain
+    void p7DrawWorld();               // emote poses, editor pieces + ghost
+    void p7Hud();                     // photo hint / emote wheel / editor line
+    bool p7EmoteRequest(int id,int epoch,int life,int emote);  // host-validated
+    bool p7LayoutReceive(const std::string& line);             // client LAY share
+    void p7LayoutApply();             // rebuild colliders from pvpm.p7.layout
+    bool p7PhotoFrozen() const;       // offline photo freeze owns update()
+    struct P7Local {
+        bool photo=false, frozen=false;
+        bool wheelOpen=false; float wheelDx=0, wheelDy=0; int wheelSel=-1;
+        float emoteReadyAt=0; int lastEmote=-1; float lastEmoteAt=-99;
+        std::map<int,float> emoteReady;              // host anti-spam
+        std::map<int,std::pair<int,float>> emoteLast; // host repeat guard
+        std::map<int,float> emoteSeenUntil;          // sound-once tracking
+        bool editor=false; int edKind=0, edYaw=0, edLevel=0;
+        int edGx=0, edGz=0; bool edGhostOk=false;
+        int baseColliders=-1, baseRamps=-1, appliedRev=-1, appliedArena=-1;
+        float layoutResendAt=0; int layoutPeers=-1;
+    } p7;
     struct MatchChange {
         int map = -1, mode = -1, sequence = 0;
         float remaining = 0, sync = 0;
@@ -1677,6 +1719,22 @@ private:
     bool propPanicOn() const { return pvpOn() && pvpm.mode == PVP_PROP; }
     bool derbyOn() const { return pvpOn() && pvpm.mode == PVP_DERBY; }
     bool lootRunOn() const { return pvpOn() && pvpm.mode == PVP_LOOT; }
+    bool blackBoxOn() const { return pvpOn() && pvpm.mode == PVP_BLACKBOX; }
+    bool convoyOn() const { return pvpOn() && pvpm.mode == PVP_CONVOY; }
+    bool convoyAmbusher(int id) const { const auto* p=pvpm.find(id); return convoyOn() && p && p->team==1; }
+    // Phase 6 (phase6.h / phase6_game.cpp)
+    void p6Update(float dt);           // draft, events feed, MI MD host consume
+    void p6DrawWorld();                // case / truck / escort cars / airdrop
+    void p6Hud();                      // objective + event + draft cards
+    void p6DraftOpen(int wave);        // Zombie/Gauntlet wave start
+    bool p6DraftPick(int playerId,int wave,int mut,bool fromNet);
+    const p6::MutationStacks& p6Stacks(int playerId) const;
+    float p6DraftDamageScale(bool melee) const;
+    struct P6Local {
+        std::map<int,p6::MutationStacks> stacks;
+        int draftWave=0; float draftUntil=0; bool draftPicked=true;
+        unsigned draftSeed=0; int evSerialSeen=0;
+    } p6local;
     bool evolveOn() const { return pvpOn() && pvpm.mode == PVP_EVOLVE; }
     bool newModeOn() const { return pvpOn() && newmodes::isNewMode(pvpm.mode); }
     bool infectedFormOn(int id) const;   // Infection infected OR Evolve! form (body/claw only)
@@ -1685,7 +1743,7 @@ private:
     void nmDrawWorld();                  // loot / extraction markers
     void nmHud();                        // objective line
     int nmWrongShotShots = 0, nmWrongShotHits = 0;   // Prop Panic hunter tracking
-    float nmDerbyStuck[2] = {0, 0}, nmDerbyGunnerT = 0;
+    float nmDerbyStuck[8] = {}, nmDerbyGunnerT = 0;
     bool pvpEvolutionAllowedWeapon(int weapon) const;
     void pvpEvolutionSyncLoadout(bool force=false);
     void pvpEvolutionHud();

@@ -21,6 +21,9 @@ constexpr int PVP_DSHK_WEAPON = -7; // Only host-simulated emplacement fire may 
 #include "pvp_teamwork.h"
 #include "hvt_mode.h"
 #include "new_modes.h"
+#include "phase5.h"
+#include "phase6.h"
+#include "phase7.h"
 #include <functional>
 #include <iosfwd>
 #include <string>
@@ -29,12 +32,13 @@ constexpr int PVP_DSHK_WEAPON = -7; // Only host-simulated emplacement fire may 
 // Persisted/wire ids: never reorder or reuse. PVP_SND (3), PVP_CASTEL (8) and PVP_TRAIN (10) are
 // REMOVED modes (Phase 1 mode cleanup): Search & Destroy was the bomb plant/defuse mode, Castel was
 // locked to the Wooden Palace map and The Train to the Train map. Their ids, names and dormant
-// simulation code stay as tombstones so old saves, favourites, recents, Quick Play ticks and net
+// names and wire fields stay as tombstones (Phase 7 deleted their simulations) so old saves, favourites, recents, Quick Play ticks and net
 // lines decode safely, but no menu, Quick Play, lobby, match-settings or start path offers them:
 // pvpModeRemoved() is the single gate (PvpRules::supports, Game::pvpStart, menu, net sync).
 // The Wooden Palace and Train maps remain playable in the surviving modes.
 enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_HUNT, PVP_TRAIN, PVP_KNIVES, PVP_JUGGERNAUT, PVP_ROCKET_RIOT, PVP_KNOCKOUT, PVP_CHRISTMAS, PVP_INFECTION, PVP_DEATH_RACE, PVP_HVT,
-    PVP_SKYFALL = 19, PVP_PROP = 20, PVP_DERBY = 21, PVP_LOOT = 22, PVP_EVOLVE = 23, PVP_COUNT };   // Phase 3 appends; ids stable, bitmasks stay unsigned
+    PVP_SKYFALL = 19, PVP_PROP = 20, PVP_DERBY = 21, PVP_LOOT = 22, PVP_EVOLVE = 23,
+    PVP_BLACKBOX = 24, PVP_CONVOY = 25, PVP_COUNT };   // Phase 3/6 appends; ids stable, bitmasks stay unsigned
 inline bool pvpModeRemoved(int mode) { return mode == PVP_SND || mode == PVP_CASTEL || mode == PVP_TRAIN; }
 inline bool pvpModeSelectable(int mode) { return mode >= 0 && mode < PVP_COUNT && !pvpModeRemoved(mode); }
 inline int pvpSelectableModeCount() { int n = 0; for (int m = 0; m < PVP_COUNT; m++) if (pvpModeSelectable(m)) n++; return n; }
@@ -43,8 +47,8 @@ inline int pvpSanitizeMode(int mode, int fallback = PVP_TDM) { return pvpModeSel
 inline unsigned pvpRemovedModeMask() { return (1u << PVP_SND) | (1u << PVP_CASTEL) | (1u << PVP_TRAIN); }
 inline bool pvpFixedArenaMode(int mode) { return mode == PVP_DEATH_RACE || mode == PVP_CHRISTMAS || mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT || mode == PVP_SKYFALL || mode == PVP_DERBY; }
 inline bool pvpRocketArenaMode(int mode) { return mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT; }
-inline bool pvpIndividualMode(int mode) { return mode == PVP_CHRISTMAS || mode == PVP_FFA || mode == PVP_EVOLUTION || mode == PVP_KNIVES || mode == PVP_JUGGERNAUT || mode == PVP_ROCKET_RIOT || mode == PVP_SKYFALL || mode == PVP_LOOT || mode == PVP_EVOLVE; }
-inline bool pvpDronesInMode(int mode) { return mode != PVP_DEATH_RACE && mode != PVP_CHRISTMAS && mode != PVP_HUNT && mode != PVP_WW2 && mode != PVP_INFECTION && mode != PVP_HVT && mode != PVP_SKYFALL && mode != PVP_PROP && mode != PVP_DERBY && mode != PVP_EVOLVE && !pvpRocketArenaMode(mode); }   // LOOT RUN keeps drones
+inline bool pvpIndividualMode(int mode) { return mode == PVP_CHRISTMAS || mode == PVP_FFA || mode == PVP_EVOLUTION || mode == PVP_KNIVES || mode == PVP_JUGGERNAUT || mode == PVP_ROCKET_RIOT || mode == PVP_SKYFALL || mode == PVP_LOOT || mode == PVP_EVOLVE || mode == PVP_BLACKBOX; }
+inline bool pvpDronesInMode(int mode) { return mode != PVP_DEATH_RACE && mode != PVP_CHRISTMAS && mode != PVP_HUNT && mode != PVP_WW2 && mode != PVP_INFECTION && mode != PVP_HVT && mode != PVP_SKYFALL && mode != PVP_PROP && mode != PVP_DERBY && mode != PVP_EVOLVE && mode != PVP_CONVOY && !pvpRocketArenaMode(mode); }   // LOOT RUN / BLACK BOX keep drones
 extern const char* const PVP_MODE_NAMES[PVP_COUNT];
 extern const char* const PVP_MODE_DESC[PVP_COUNT];
 static const int PVP_MAX_PLAYERS = 16;
@@ -58,8 +62,8 @@ struct PvpPoint { Vec3 pos; float radius = 4.5f; char name = 'A'; };
 
 struct PvpRules {
     unsigned modeMask = 127;                        // bit per PvpMode this map supports
-    int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250, PVP_EVOLUTION_STAGES, 75, 1, 1, 1, 20, 0, 0, 0, 0, 0, 0, 0, newmodes::SKY_TARGET, 0, newmodes::DERBY_TARGET, newmodes::LOOT_TARGET, newmodes::EVOLVE_STAGES };
-    float timeLimit[PVP_COUNT] = { 600, 600, 600, 0, 600, 600, 0, 600, 0, 600, 600, 480, 300, 300, 300, 300, 0, 0, 480, newmodes::SKY_TIME, newmodes::PROP_HIDE + newmodes::PROP_HUNT, newmodes::DERBY_TIME, newmodes::LOOT_TIME, newmodes::EVOLVE_TIME }; // Evolution ends only with the final katana kill
+    int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250, PVP_EVOLUTION_STAGES, 75, 1, 1, 1, 20, 0, 0, 0, 0, 0, 0, 0, newmodes::SKY_TARGET, 0, newmodes::DERBY_TARGET, newmodes::LOOT_TARGET, newmodes::EVOLVE_STAGES, p6::BB_TARGET, 0 };
+    float timeLimit[PVP_COUNT] = { 600, 600, 600, 0, 600, 600, 0, 600, 0, 600, 600, 480, 300, 300, 300, 300, 0, 0, 480, newmodes::SKY_TIME, newmodes::PROP_HIDE + newmodes::PROP_HUNT, newmodes::DERBY_TIME, newmodes::LOOT_TIME, newmodes::EVOLVE_TIME, p6::BB_TIME, p6::CV_TIME }; // Evolution ends only with the final katana kill
     float protectTime = 2.0f;                       // spawn protection after (re)spawn; ends early when the protected player fires
     float respawnDelay = 2.0f;
     float dangerRadius = 12.0f;                     // candidates closer than this to a living enemy are rejected
@@ -116,6 +120,8 @@ struct PvpRules {
         if (mode == PVP_PROP && !huntAuthored) return false;
         if (mode == PVP_LOOT && (points.size() < 3 || ffa.size() < 8)) return false;
         if (mode == PVP_EVOLVE && ffa.size() < 8) return false;
+        if (mode == PVP_BLACKBOX && (points.size() < 3 || ffa.size() < 8)) return false;
+        if (mode == PVP_CONVOY && (points.size() < 2 || team[0].size() < 4 || team[1].size() < 4)) return false;
         if (mode == PVP_DOM && points.size() != 3) return false;
         if (mode == PVP_SND && sites.size() < 2 && points.size() < 2) return false;
         if (mode == PVP_HP && points.size() < 2) return false;
@@ -221,6 +227,9 @@ struct PvpSnapshot {                           // what the host broadcasts ("PV"
     bool riotContested = false, riotOvertime = false, riotWaiting = true;
     float riotZoneLeft = 25.f, riotProgress = 0;
     NewModesState nm;
+    P5State p5;                        // Phase 5 extension state
+    P6State p6;                        // Phase 6 extension state
+    P7State p7;                        // Phase 7 extension state
     float hvtProgress = 0;
     int hvtOutcome = 0, hvtWinner = -1;
     struct Pt { int owner = -1; float progress = 0; };
@@ -253,6 +262,10 @@ struct PvpMatch {
     float riotZoneLeft = 25.f, riotProgress = 0;
     HvtMatch hvt;
     NewModesState nm;                  // Phase 3 modes (new_modes.h)
+    P5State p5;                        // Phase 5 (phase5.h): sky ring, decoys, grapples
+    P6State p6;                        // Phase 6 (phase6.h): case, truck, cars, events
+    bool eventsOn = true;              // host toggle dynamic_events (matchApplied)
+    P7State p7;                        // Phase 7 (phase7.h): emotes, shared arena layout
     std::vector<PvpPlayer> pl;
     std::vector<PvpPointState> pts;
     PvpSpawnHistory hist[3];                   // team 0, team 1, ffa
@@ -334,6 +347,12 @@ struct PvpMatch {
     float nmMaxHealth(int id) const;                          // 0 = mode default
     bool nmBotGoal(int id, Vec3& goal) const;                 // objective goal for bots
     bool nmRevealed(int id) const;
+    // Phase 6 (phase6.cpp): BLACK BOX / CONVOY AMBUSH / dynamic events.
+    void p6Tick(float dt);
+    void p6OnKill(int killer, int victim);
+    bool p6Carrier(int id) const;
+    float p6SpeedScale(int id) const;  // carrier slow / infected form / event
+    bool p6BotGoal(int id, Vec3& goal) const;
 };
 
 void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot);

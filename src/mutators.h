@@ -10,8 +10,8 @@
 // selection persists as hostcfg_mutator_mask in breach.cfg. Mutators lock after
 // deploy (match_settings_game.cpp msApplyDraft), like Evolution Chaos.
 //
-// Big-head mode is deliberately NOT here: it needs replicated head-scale
-// presentation + hitbox work and is deferred (docs/MUTATORS.md).
+// Big-Head (Phase 5) is bit 10: head hitbox + presentation scale ride the
+// same mask sync, so every peer agrees (docs/PHASE5.md).
 #include "match_settings.h"
 #include <string>
 
@@ -29,7 +29,8 @@ enum Bit {
     NO_HUD = 7,           // no HUD; scoreboard, pause and damage feedback stay
     INFINITE_AMMO = 8,    // forces the existing infinite-ammo match rule on
     HEAVY_DROPKICK = 9,   // dropkick rule forced HEAVY + stamina capped at 50%
-    COUNT = 10
+    BIG_HEAD = 10,        // 1.9x head hitbox + presentation (Phase 5)
+    COUNT = 11
 };
 constexpr int ALL_MASK = (1 << COUNT) - 1;
 
@@ -61,6 +62,7 @@ float terminalVelocity(const matchset::Config& cfg, int mode); // -12 (else -40)
 float speedScale(const matchset::Config& cfg, int mode);     // 1.5
 float meleeDamage(const matchset::Config& cfg, int mode, float base); // one-hit: 200
 float meleeCeiling(const matchset::Config& cfg, int mode);   // host hit ceiling: 55 / 200
+float headScale(const matchset::Config& cfg, int mode);  // 1.9 with BIG_HEAD
 float healOnKill(const matchset::Config& cfg, int mode, float health, float maxHealth);
 
 // Weapon policy. `category` is an armory::Category id (PISTOL == 5) or -1 for

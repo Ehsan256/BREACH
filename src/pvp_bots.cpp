@@ -1,4 +1,5 @@
 #include "game.h"
+#include "phase5.h"
 #include "phase4.h"
 #include "models.h"
 #include "wooden_palace.h"
@@ -91,7 +92,16 @@ void Game::startPvpBots() {
     // Infection snapshots carry at most eight participants; bot fill pads
     // a small lobby toward that ceiling and never past it.
     if(infectionOn())cap=std::min(cap,std::max(0,8-msHumanCount()));
-    if(derbyOn()||deathRaceOn())cap=std::min(cap,std::max(0,4-msHumanCount()));
+    if(derbyOn()&&matchApplied.derbyFfa){
+        // Phase 5 N-car FFA: bot-fill the grid to at least 4 cars, cap 8.
+        cap=std::min(cap,std::max(0,8-msHumanCount()));
+        const int need=std::max(0,4-msHumanCount());
+        while((int)botRoster.size()<need&&(int)botRoster.size()<cap){
+            matchset::BotSlot slot;slot.id=matchset::BOT_ID_BASE+(int)botRoster.size();
+            slot.team=(int)botRoster.size()%2;
+            slot.skill=clampInt(difficulty,0,matchset::SKILL_COUNT-1);botRoster.push_back(slot);}
+    }
+    else if(derbyOn()||deathRaceOn())cap=std::min(cap,std::max(0,4-msHumanCount()));
     if(huntOn())cap=std::min(cap,std::max(0,8-msHumanCount()));
     if(propPanicOn())cap=std::min(cap,std::max(0,8-msHumanCount()));
     if((int)botRoster.size()>cap)botRoster.resize(cap);
@@ -101,18 +111,19 @@ void Game::startPvpBots() {
         // Bots only claw, so give them forms whose melee carries the role
         // (no ability-dependent Screamer/Teleporter/Shifter bots). The
         // selected form is what they hunt as after conversion.
-        // Phase 4 (#5): with bot abilities ON, bots also take the ability
-        // forms (Spitter/Screamer/Teleporter/Shifter). Stalker flight/grapple
-        // and Mind Controller bots stay deferred (docs/PHASE4.md).
+        // Phase 4/5 (#5/#4): with bot abilities ON, bots also take the
+        // ability forms, now including Stalker and Mind Controller.
         static const int forms[]={INFECTION_RUNNER,INFECTION_KNIGHTMARE,INFECTION_RUNNER,INFECTION_HARPY};
         static const int abilityForms[]={INFECTION_SPITTER,INFECTION_SCREAMER,INFECTION_TELEPORTER,
-                                         INFECTION_SHAPE_SHIFTER,INFECTION_RUNNER,INFECTION_KNIGHTMARE,
-                                         INFECTION_HARPY,INFECTION_SPITTER};
+                                         INFECTION_SHAPE_SHIFTER,INFECTION_STALKER,INFECTION_MIND_CONTROLLER,
+                                         INFECTION_RUNNER,INFECTION_KNIGHTMARE};
         for(const auto& slot:botRoster)if(auto* bot=pvpm.find(slot.id))
             bot->infection.selected=matchApplied.botAbilities
                 ? abilityForms[(slot.id-matchset::BOT_ID_BASE)%8]
                 : forms[(slot.id-matchset::BOT_ID_BASE)%4];
     }
+    if(convoyOn())for(const auto& slot:botRoster)if(auto* bot=pvpm.find(slot.id))
+        if(bot->team==1)bot->infection.selected=p6::convoyClass(-1,slot.id-matchset::BOT_ID_BASE);
     if(!derbyOn()&&!deathRaceOn())for(const auto& slot:botRoster)spawnPvpBot(slot);   // derby/race bots are seated crew, no Enemy body
 }
 void Game::updatePvpBots(float dt) {
@@ -122,7 +133,7 @@ void Game::updatePvpBots(float dt) {
         auto* bot=pvpm.find(e.pvpBotId);if(!bot||!bot->present)continue;
         e.alive=bot->alive;e.health=bot->health;ms.setUse(bot->id,false);
         auto& w=pvpBotWeapons[bot->id];
-        const bool infBot=(infectionOn()&&bot->team==INFECTION_INFECTED)||evolveOn();
+        const bool infBot=(infectionOn()&&bot->team==INFECTION_INFECTED)||evolveOn()||(convoyOn()&&bot->team==1);
         if(infectionOn()) {
             // The replicated body must read as the infected form, not as a
             // rifleman: clients draw creature/zombie from these fields.
@@ -137,6 +148,8 @@ void Game::updatePvpBots(float dt) {
             if(pvpm.infection.phase!=INFECTION_ACTIVE){e.vel={};weaponBurstCancel(w);continue;}
         }
         if(evolveOn()){e.zombie=true;e.creature=infectionClassDef(bot->infection.kind).creature;e.operatorWeapon=-1;e.maxHealth=std::max(1.f,newmodes::evolveHealth(bot->evolutionStage));}
+        if(convoyOn()&&bot->team==1){e.zombie=true;e.creature=infectionClassDef(bot->infection.kind).creature;e.operatorWeapon=-1;e.maxHealth=std::max(1.f,infectionClassDef(bot->infection.kind).health);}
+        if(blackBoxOn()&&pvpm.p6Carrier(bot->id)&&e.operatorWeapon!=W_DEAGLE){e.operatorWeapon=W_DEAGLE;w=WeaponState();w.mag=WEAPONS[W_DEAGLE].magSize;w.reserve=1000;}   // carrier pistol-only
         if(skyfallOn()&&e.operatorWeapon!=W_FLINTKNOCK){e.operatorWeapon=W_FLINTKNOCK;w=WeaponState();w.mag=WEAPONS[W_FLINTKNOCK].magSize;w.reserve=1000;}
         if(rocketArenaOn()&&e.operatorWeapon!=RIOT_WEAPON){e.operatorWeapon=RIOT_WEAPON;w=WeaponState();w.mag=1;w.reserve=32;}
         if(mutatorOn(mutators::FLINT_KNOCK_ONLY)&&e.operatorWeapon!=W_FLINTKNOCK){e.operatorWeapon=W_FLINTKNOCK;w=WeaponState();w.mag=WEAPONS[W_FLINTKNOCK].magSize;w.reserve=1000;}
@@ -180,13 +193,14 @@ void Game::updatePvpBots(float dt) {
             const Vec3 eye=e.pos+Vec3(0,1.5f,0);        // sight follows the target's stance: chest or head showing
             if(d<nearest&&(lineOfSight(eye,actorPoint(p.id,p.pos,AP_CHEST))||lineOfSight(eye,actorPoint(p.id,p.pos,AP_HEAD)))){nearest=d;target=&p;}
         }
+        if(target&&pvpm.p6.evKind==p6::EV_BLACKOUT&&pvpm.t<pvpm.p6.evUntil&&nearest>34.f*p6::eventBotSightScale(p6::EV_BLACKOUT)&&!infBot){target=nullptr;nearest=1e9f;}   // blackout blinds bots
         bool follow=false;
         if(infBot) {
             // Infected bots hunt by scent like the zombie AI: nearest living
             // survivor, seen or not. Pathing (aiMoveTo) still has to walk
             // there, and the claw itself is host-checked for range/cover.
             target=nullptr;nearest=1e9f;
-            for(const auto& p:pvpm.pl)if(p.present&&p.alive&&p.id!=bot->id&&(evolveOn()||(p.connected&&p.team==INFECTION_SURVIVOR))) {
+            for(const auto& p:pvpm.pl)if(p.present&&p.alive&&p.id!=bot->id&&(evolveOn()||(convoyOn()&&p.team==0)||(p.connected&&p.team==INFECTION_SURVIVOR))) {
                 float d=length(p.pos-e.pos);
                 if(d<nearest){nearest=d;target=&p;}
             }
@@ -324,12 +338,20 @@ void Game::updatePvpBots(float dt) {
                     }else if(hp&&hp->prop<0&&flat(e.pos,goal)<2.2f&&hunt.phase>=HUNT_PREPARATION){
                         disguise();
                     }
-                    if(hp&&hp->prop>=0&&!threatened)goal=e.pos;   // sit still as a prop
+                    if(hp&&hp->prop>=0&&!threatened){
+                        // Phase 5: leave a decoy of this disguise, then
+                        // relocate to another hiding spot.
+                        auto& q=pvpm.nm.ensure(bot->id);
+                        if(pvpm.nm.hidePhase&&q.decoys>0&&p5PropDecoy(bot->id))
+                            goal=hmap->survivors[(pick+3)%hmap->survivors.size()].pos;
+                        else goal=e.pos;   // sit still as a prop
+                    }
                     target=nullptr;nearest=1e9f;
                 }
             }
         }
         else if((lootRunOn()||skyfallOn())&&pvpm.nmBotGoal(bot->id,goal))objective=true;
+        else if((blackBoxOn()||convoyOn()||pvpm.p6.evKind==p6::EV_AIRDROP)&&pvpm.p6BotGoal(bot->id,goal))objective=true;
         else if(trainOn()){goal=trainBotGoal(bot->id,e.pos);objective=true;}
         else if(pvpm.mode==PVP_CASTEL) {
             const int enemy=1-bot->team;
@@ -376,7 +398,9 @@ void Game::updatePvpBots(float dt) {
         // Infected bots run at their form's pace (Runner ~7.6 m/s, Harpy
         // ~4.9, Knightmare ~4.4): catchable, but a survivor cannot simply
         // out-walk the horde. No lunge/teleport/grapple abilities.
-        if(infBot)speed=4.2f*(evolveOn()?newmodes::evolveSpeed(bot->evolutionStage):pvpm.infectionSpeed(bot->id));
+        if(infBot)speed=4.2f*(evolveOn()?newmodes::evolveSpeed(bot->evolutionStage):convoyOn()?infectionClassDef(bot->infection.kind).speed:pvpm.infectionSpeed(bot->id));
+        if(blackBoxOn())speed*=p6::bbSpeedScale(pvpm.p6Carrier(bot->id));
+        if(pvpm.p6.evKind!=p6::EV_NONE&&pvpm.t<pvpm.p6.evUntil)speed*=p6::eventSpeedScale(pvpm.p6.evKind);
         if(lootRunOn())speed*=newmodes::lootSpeedScale(pvpm.nmCarry(bot->id));
         if(pvpEvolutionOn())speed*=pvpm.evolutionRushScale(bot->id);
         speed*=rocketRiotMoveScale();
@@ -386,7 +410,7 @@ void Game::updatePvpBots(float dt) {
             if(length2(away)>.01f)goal=e.pos+normalize(away)*3;
         }
         bool shouldMove=!target||objective||nearest>14||nearest<7||def.kind==1;
-        if(infBot)shouldMove=target!=nullptr;
+        if(infBot)shouldMove=target!=nullptr||convoyOn();
         if(follow)shouldMove=flat(e.pos,goal)>3.5f;
         // Pickup/interaction radii are smaller than a combat stopping distance.
         // In particular a dropped bomb needs <1.5 m, so stopping at 1.6 m stalls it.
@@ -477,14 +501,50 @@ void Game::updatePvpBots(float dt) {
                 in.survivorsNear = nearSurvivors;
                 in.disguised = bot->infection.shape.human;
                 in.seenBySurvivor = in.los && nearest < 18.f;
+                in.onSurface = bot->infection.stalker.phase == IS_SURFACE;
                 const int req = (int)(pvpm.t * 10) + bot->id;
                 switch (p4::infectionBotAbility(in)) {
                     case p4::BA_SPIT: infectionLaunchSpit(bot->id, pvpm.epoch, bot->life, req); nextAt = pvpm.t + 6.f; break;
                     case p4::BA_SCREAM: infectionScream(bot->id, pvpm.epoch, bot->life); nextAt = pvpm.t + 12.f; break;
                     case p4::BA_TELEPORT: infectionTeleportRequest(bot->id, pvpm.epoch, bot->life, req); nextAt = pvpm.t + 8.f; break;
                     case p4::BA_SHAPE: infectionShapeAction(bot->id, pvpm.epoch, bot->life, req); nextAt = pvpm.t + 5.f; break;
+                    case p4::BA_STALK: case p4::BA_POUNCE: {
+                        // Aim at the survivor; the host plans the surface
+                        // route (G) or validates the pounce (P) itself.
+                        Vec3 d = target->pos + Vec3(0,1.2f,0) - (e.pos + Vec3(0,1.2f,0));
+                        const int yaw = (int)std::lround(std::atan2(-d.x,-d.z)*1000);
+                        const int pitch = (int)std::lround(std::atan2(d.y,std::max(.1f,flat(e.pos,target->pos)))*1000);
+                        const int sreq = std::max(req, bot->infection.stalker.request + 1);
+                        infectionStalkerAction(bot->id, pvpm.epoch, bot->life, sreq,
+                            p4::infectionBotAbility(in) == p4::BA_POUNCE ? 'P' : 'G', yaw, pitch);
+                        nextAt = pvpm.t + 7.f; break; }
+                    case p4::BA_MIND: {
+                        Vec3 d = target->pos + Vec3(0,1.2f,0) - (e.pos + Vec3(0,1.5f,0));
+                        const int yaw = (int)std::lround(std::atan2(-d.x,-d.z)*1000);
+                        const int pitch = (int)std::lround(std::atan2(d.y,std::max(.1f,flat(e.pos,target->pos)))*1000);
+                        const int mreq = std::max(req, bot->infection.mind.request + 1);
+                        infectionMindAction(bot->id, pvpm.epoch, bot->life, yaw, pitch, mreq);
+                        nextAt = pvpm.t + 12.f; break; }
                     default: nextAt = pvpm.t + 0.7f; break;
                 }
+            }
+        }
+        if(infBot && evolveOn() && matchApplied.evolveAbilities && target) {
+            // Phase 5: form ability through the host entry point; movement
+            // forms impulse the bot body, scream/slam are host AoE.
+            static std::map<int,float> evoNext;
+            float& nextAt = evoNext[bot->id];
+            const auto& def = p5::evolveAbility(bot->evolutionStage);
+            const bool inRange = def.radius > 0 ? nearest <= def.radius
+                                                : nearest >= 4.f && nearest <= 14.f;
+            if (pvpm.t >= nextAt && inRange &&
+                p5EvolveAbility(bot->id, pvpm.epoch, bot->life, 0, 0)) {
+                Vec3 to = target->pos - e.pos; to.y = 0;
+                if (length2(to) > .01f) to = normalize(to);
+                if (def.kind == p5::EA_DASH) { e.vel.x = to.x*13.f; e.vel.z = to.z*13.f; e.vel.y = std::max(e.vel.y,2.f); }
+                else if (def.kind == p5::EA_LEAP) { e.vel.x = to.x*8.f; e.vel.z = to.z*8.f; e.vel.y = 10.5f; }
+                else if (def.kind == p5::EA_LUNGE) { e.vel.x = to.x*16.f; e.vel.z = to.z*16.f; e.vel.y = std::max(e.vel.y,3.f); }
+                nextAt = pvpm.t + def.cooldown;
             }
         }
         if(infBot) {

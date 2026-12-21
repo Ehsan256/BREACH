@@ -75,14 +75,14 @@ void Game::huntInput(int id,const std::string& line){
             if(circleBlocked(p->pos.x,p->pos.z,p->pos.y+.025f,.36f,1.8f,0))return;
             p->lastProp=p->prop;p->prop=-1;
         }else{
-            if(hunt.propPanic&&pvpm.nm.ensure(id).charges<=0)return;   // disguise charges spent
+            if(hunt.propPanic&&!pvpm.nm.hidePhase&&pvpm.nm.ensure(id).charges<=0)return;   // change-once spent
             if(circleBlocked(p->pos.x,p->pos.z,p->pos.y+.025f,.53f,1.8f,0))return;
             auto kinds=huntPropKinds(mapIndex);
             kinds.erase(std::remove(kinds.begin(),kinds.end(),p->lastProp),kinds.end());
             if(kinds.empty())return;
             auto& seed=huntRotation.random;seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;
             p->prop=kinds[seed%kinds.size()];p->lastProp=p->prop;p->propYaw=yaw;
-            if(hunt.propPanic)pvpm.nm.ensure(id).charges--;
+            if(hunt.propPanic&&!pvpm.nm.hidePhase)pvpm.nm.ensure(id).charges--;   // hide changes are free
         }
         p->propChangedAt=now;p->propReady=now+HUNT_PROP_COOLDOWN;p->propVisualValid=false;
         if(p->prop>=0)p->reconUntil=0; // A stowed drone must not audibly reveal a hidden prop.
@@ -156,6 +156,8 @@ std::string Game::huntSnapshot(int viewer)const{
         if(hunter){int slot=0;for(const auto& row:hunt.players)if(row.connected){if(row.id==c.id)break;++slot;}out<<' '<<slot<<' '<<(int)c.pos.x<<' '<<(int)c.pos.z;}
         else out<<' '<<c.id<<' '<<c.kind<<' '<<c.pos.x<<' '<<c.pos.y<<' '<<c.pos.z<<' '<<c.until<<' '<<c.radius;
     }
+    out<<" MH "<<hunt.hunterIds.size();   // Phase 5 multi-hunter roster
+    for(int hid:hunt.hunterIds)out<<' '<<hid;
     return out.str();
 }
 bool Game::huntReceive(const char* line){
@@ -210,7 +212,14 @@ bool Game::huntReceive(const char* line){
             if(next.hunter(c.id)||c.kind!=HUNT_NOISE_SCAN+1||next.scanUntil<=next.clock||std::fabs(c.until-next.scanUntil)>.1f||c.radius!=HUNT_SCAN_CELL*.5f||c.pos.y!=0||!centered(c.pos.x)||!centered(c.pos.z))return false;
         }else if(!next.hunter(c.id)||(c.kind!=7&&c.kind!=8)||(c.kind==7&&c.radius!=5)||(c.kind==8&&c.radius!=12))return false;
         next.contacts.push_back(c);
-    }if(in>>extra)return false;
+    }
+    { std::string mh; size_t nh=0;
+      if(!(in>>mh>>nh)||mh!="MH"||nh>3)return false;
+      next.hunterIds.clear();
+      for(size_t i=0;i<nh;i++){int hid;if(!(in>>hid)||hid<1||hid>1000000)return false;
+          if(!next.find(hid))return false;next.hunterIds.push_back(hid);}
+      if(nh&&next.hunterIds[0]!=next.hunterId)return false; }
+    if(in>>extra)return false;
     next.scanContacts=next.hunter(self)?next.contacts:std::vector<HuntContact>();
     const auto* oldSelf=hunt.find(self);const bool formChanged=oldSelf&&(oldSelf->prop!=p->prop||oldSelf->propChangedAt!=p->propChangedAt);
     next.started=started!=0;next.released=released!=0;next.seen=next.sequence;hunt=std::move(next);

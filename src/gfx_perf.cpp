@@ -31,6 +31,7 @@ double gpuMs[GP_COUNT] = {0};
 double gpuTotalMs = 0;
 double cpuUpdateMs = 0, cpuSubmitMs = 0;
 int lastDraws = 0; long lastTris = 0;
+int enemyDrawsBefore = 0, enemyDrawsAfter = 0;
 bool graphOn = false;
 
 static const int RING = 12;
@@ -121,7 +122,7 @@ void Game::drawPerfGraph() {
     double avg = 0, mx = 0;
     for (int i = 0; i < n; i++) { avg += f[i]; mx = std::max<double>(mx, f[i]); }
     if (n) avg /= n;
-    snprintf(b, sizeof b, "%.1f MS AVG  %.1f MAX  DRAWS %d  TRIS %ldK  SCALE %.2f  GPU %.1f", avg, mx, gfxperf::lastDraws, gfxperf::lastTris / 1000, renderScale, gfxperf::gpuTotalMs);
+    snprintf(b, sizeof b, "%.1f MS AVG  %.1f MAX  DRAWS %d  TRIS %ldK  ENEMY %d->%d  SCALE %.2f  GPU %.1f", avg, mx, gfxperf::lastDraws, gfxperf::lastTris / 1000, gfxperf::enemyDrawsBefore, gfxperf::enemyDrawsAfter, renderScale, gfxperf::gpuTotalMs);
     hud.text(fontSmall, gx, gy - 26.0f * s, 0.34f * s, Vec4(0.9f, 1.0f, 0.9f, 0.95f), b);
     std::string pl;
     for (int p = 0; p < GP_COUNT; p++) { snprintf(b, sizeof b, "%s %.2f  ", gfxperf::passName(p), gfxperf::gpuMs[p]); pl += b; }

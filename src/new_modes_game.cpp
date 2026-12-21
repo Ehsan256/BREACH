@@ -1,5 +1,6 @@
 // Phase 3 new fun modes: Game glue (host checks, kits, markers, HUD, bots).
 #include "game.h"
+#include "hud_layout.h"
 #include <algorithm>
 #include <cmath>
 
@@ -7,6 +8,7 @@ bool Game::infectedFormOn(int id) const {
     // Narrow helper: creature body/claw presentation only. Infection
     // abilities stay gated on infectionOn() and never leak into EVOLVE!.
     if (infectionInfected(id)) return true;
+    if (convoyAmbusher(id)) return true;   // Phase 6: ambushers are infected forms
     if (!evolveOn()) return false;
     const auto* p = pvpm.find(id);
     return p && p->present;
@@ -20,6 +22,12 @@ void Game::nmApplyKit() {
         curWeapon = lastWeapon = W_FLINTKNOCK;
         grenades = flashGren = smokeGren = 0;
         carry = {true, W_FLINTKNOCK, W_FLINTKNOCK, -1, {}};
+        prt.spawnApplied = true;
+    } else if (convoyOn() && convoyAmbusher(pvpLocalId())) {
+        for (int w = 0; w < WEAPON_COUNT; w++) { weapons[w].mag = weapons[w].reserve = 0; }
+        curWeapon = lastWeapon = W_DEAGLE;   // empty hands: melee is the claw
+        grenades = flashGren = smokeGren = 0;
+        carry = {true, W_DEAGLE, W_DEAGLE, -1, {}};
         prt.spawnApplied = true;
     } else if (evolveOn()) {
         for (int w = 0; w < WEAPON_COUNT; w++) { weapons[w].mag = weapons[w].reserve = 0; }
@@ -51,17 +59,20 @@ void Game::nmUpdate(float dt) {
     }
     if (authority && propPanicOn()) {
         pvpm.nmTick(dt);   // hide timer + taunt schedule (Hunt owns the clock)
-        // Wrong-shot penalty: hunter shots that hit nobody cost health.
-        const int hunter = hunt.hunterId;
-        if (hunter > 0 && hunt.fighting()) {
-            const auto* hp = pvpm.find(hunter);
-            if (hp && hp->alive) {
-                const int shots = hp->shots, hits = hp->hits;
-                if (nmWrongShotShots == 0 && nmWrongShotHits == 0) {
-                    nmWrongShotShots = shots; nmWrongShotHits = hits;
-                } else if (shots > nmWrongShotShots) {
-                    const int missed = (shots - nmWrongShotShots) - (hits - nmWrongShotHits);
-                    nmWrongShotShots = shots; nmWrongShotHits = hits;
+        // Wrong-shot penalty: every hunter's shots that hit nobody cost
+        // health (Phase 5 multi-hunter tracks each hunter separately).
+        if (hunt.fighting()) {
+            const std::vector<int> hunters = hunt.hunterIds.empty()
+                ? std::vector<int>{hunt.hunterId} : hunt.hunterIds;
+            for (int hunter : hunters) {
+                const auto* hp = pvpm.find(hunter);
+                if (!hp || !hp->alive) continue;
+                auto& seen = p5.wrongShots[hunter];
+                if (seen.first == 0 && seen.second == 0) {
+                    seen = {hp->shots, hp->hits};
+                } else if (hp->shots > seen.first) {
+                    const int missed = (hp->shots - seen.first) - (hp->hits - seen.second);
+                    seen = {hp->shots, hp->hits};
                     if (missed > 0) {
                         auto* target = pvpm.find(hunter);
                         target->health = std::max(0.f, target->health - missed * newmodes::PROP_WRONG_SHOT);
@@ -181,8 +192,14 @@ void Game::nmHud() {
                    std::to_string(q ? q->charges : newmodes::PROP_DISGUISE_CHARGES);
         }
     } else if (derbyOn()) {
-        line = "DESTRUCTIONS " + std::to_string(pvpm.teamScore[0]) + " - " + std::to_string(pvpm.teamScore[1]) +
-               " - FIRST TO " + std::to_string(newmodes::DERBY_TARGET);
+        if (race.derbyFfa) {
+            int leader = 0;
+            for (int t = 0; t < race.carCount; t++) leader = std::max(leader, race.cars[t].score);
+            line = "YOUR DESTRUCTIONS " + std::to_string(me->score) + " - LEADER " +
+                   std::to_string(leader) + " - FIRST TO " + std::to_string(newmodes::DERBY_TARGET);
+        } else
+            line = "DESTRUCTIONS " + std::to_string(pvpm.teamScore[0]) + " - " + std::to_string(pvpm.teamScore[1]) +
+                   " - FIRST TO " + std::to_string(newmodes::DERBY_TARGET);
     }
     if (!line.empty())
         hud.centered(fontSmall, cx, 64 * ui, .34f * ui, {.92f, .95f, .9f, .95f}, line);

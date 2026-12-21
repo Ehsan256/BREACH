@@ -601,8 +601,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     mapIndex = (MapId)clampInt(numArg("--map ", 0), 0, mapDefCount() - 1);   // hidden registry maps (greybox = 5) are reachable only this way
     if(cmd.find("--extraction")!=std::string::npos || gameMode==MODE_EXTRACTION) {gameMode=MODE_EXTRACTION;extern int extractionMapId();mapIndex=extractionMapId();}
     difficulty = (Difficulty)clampInt(numArg("--diff ", 1), 0, DIFF_COUNT - 1);
-    pvpSel=clampInt(numArg("--pvp-mode ",PVP_TDM),0,PVP_COUNT-1);
-    if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CASTEL)mapIndex=woodenPalaceMapId();
+    pvpSel=pvpSanitizeMode(clampInt(numArg("--pvp-mode ",PVP_TDM),0,PVP_COUNT-1));   // Phase 7: removed modes migrate to TDM
     if(gameMode==MODE_DEATHMATCH&&pvpRocketArenaMode(pvpSel))mapIndex=pvpSel==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();
     if(cmdline&&strstr(cmdline,"--team blue"))net.setPreferredTeam(0);
     if(cmdline&&strstr(cmdline,"--team red"))net.setPreferredTeam(1);
@@ -1039,6 +1038,9 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--mutatorstest")) { extern int runMutatorsTests(Game&); return runMutatorsTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--newmodestest")) { extern int runNewModesTests(Game&); return runNewModesTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--phase4test")) { extern int runPhase4Tests(Game&); return runPhase4Tests(*this) ? 1 : 0; }
+    if (cmdline && strstr(cmdline, "--phase5test")) { extern int runPhase5Tests(Game&); return runPhase5Tests(*this) ? 1 : 0; }
+    if (cmdline && strstr(cmdline, "--phase6test")) { extern int runPhase6Tests(Game&); return runPhase6Tests(*this) ? 1 : 0; }
+    if (cmdline && strstr(cmdline, "--phase7test")) { extern int runPhase7Tests(Game&); return runPhase7Tests(*this) ? 1 : 0; }
     if(cmdline&&strstr(cmdline,"--evolutionarcadetest"))return runEvolutionArcadeTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutionarcadenettest"))return runEvolutionArcadeNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutiondognettest"))return runEvolutionDogNetTests(*this)?1:0;

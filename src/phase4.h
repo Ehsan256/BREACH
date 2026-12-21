@@ -45,9 +45,10 @@ DashDecision katanaDash(float dist, bool los, float cooldownLeft);
 
 // ---- #5 infection bot abilities -----------------------------------------
 // kind uses the InfectionClass ids (infection.h): 0 Runner, 1 Spitter,
-// 3 Screamer, 5 Teleporter, 9 Shape Shifter. Stalker (7) flight/grapple and
-// Mind Controller (8) bots are deliberately deferred (docs/PHASE4.md).
-enum BotAbility { BA_NONE = 0, BA_SPIT, BA_SCREAM, BA_TELEPORT, BA_SHAPE };
+// 3 Screamer, 5 Teleporter, 7 Stalker, 8 Mind Controller, 9 Shape Shifter
+// (Stalker/Mind completed in Phase 5).
+enum BotAbility { BA_NONE = 0, BA_SPIT, BA_SCREAM, BA_TELEPORT, BA_SHAPE,
+                  BA_STALK, BA_POUNCE, BA_MIND };
 struct BotAbilityInput {
     int kind = 0;
     float dist = 999.f;        // to nearest survivor
@@ -56,6 +57,7 @@ struct BotAbilityInput {
     float cooldownLeft = 0;    // ability recharge remaining
     bool disguised = false;    // shifter currently in human form
     bool seenBySurvivor = false;
+    bool onSurface = false;    // stalker attached to a wall/ceiling (pounce ready)
 };
 BotAbility infectionBotAbility(const BotAbilityInput& in);
 // Survivor bot gadget pick: 0 none, 1 frag, 2 flash, 3 smoke. Counts are the

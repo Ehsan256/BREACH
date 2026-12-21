@@ -1,4 +1,6 @@
-// Search & Destroy, Kill Confirmed, Hardpoint, killstreaks and perks (see modes.h). Pure logic.
+// Kill Confirmed, Hardpoint, killstreaks and perks (see modes.h). Pure logic.
+// Phase 7: Search & Destroy (PVP_SND, id 3) bomb simulation deleted; its
+// ModeState fields and PM wire shape stay as tombstones (docs/PHASE7.md).
 #include "modes.h"
 #include "sentry_render.h"
 #include "pvp.h"
@@ -147,46 +149,10 @@ void ModeState::onKill(PvpMatch& m, int killer, int victim, bool scores) {
         if (tags.size() >= 24) tags.erase(tags.begin());
         tags.push_back(tg);
     }
-    if (m.mode == PVP_SND && victim == carrier) {
-        carrier = -1;
-        if (v) bombPos = v->pos;
-        events.push_back({ ModeEvent::BOMB_DROP, victim, 0 });
-    }
-    if (m.mode == PVP_SND && victim == planter) plantProg = 0;
 }
 
-void ModeState::sndEndRound(PvpMatch& m, int winner, int reason) {
-    if (!roundLive) return;
-    roundLive = false; roundWinner = winner; roundReason = reason;
-    wins[winner]++;
-    m.teamScore[winner] = wins[winner];
-    round++;
-    interLeft = m.rules ? m.rules->sndInter : 5.0f;
-    plantProg = defuseProg = 0; planter = defuser = -1;
-    events.push_back({ ModeEvent::ROUND_END, winner, reason });
-    int half = m.rules ? std::max(1, (2 * m.rules->scoreLimit[PVP_SND] - 1) / 2) : 5;
-    if (round == half && !swapped) { swapped = true; attackers = 1; events.push_back({ ModeEvent::SWAP, attackers, 0 }); }
-    m.checkEnd();
-}
-
-std::vector<int> ModeState::sndStartRound(PvpMatch& m) {
-    std::vector<int> ids;
-    attackers = swapped ? 1 : 0;
-    planted = false; site = -1; bombLeft = 0; plantProg = defuseProg = 0; planter = defuser = -1; roundWinner = -1; roundReason = 0;
-    startCount[0] = startCount[1] = 0;
-    std::vector<int> att;
-    for (auto& p : m.pl) {
-        if (!p.present) continue;
-        ids.push_back(p.id);
-        startCount[p.team ? 1 : 0]++;
-        if (p.team == attackers) att.push_back(p.id);
-    }
-    carrier = att.empty() ? -1 : att[(size_t)(rand01() * att.size()) % att.size()];
-    roundLeft = m.rules ? m.rules->sndRound : 100.0f;
-    roundLive = true;
-    events.push_back({ ModeEvent::ROUND_START, round, attackers });
-    return ids;
-}
+void ModeState::sndEndRound(PvpMatch&, int, int) {}            // deleted
+std::vector<int> ModeState::sndStartRound(PvpMatch&) { return {}; }   // deleted
 
 bool ModeState::useStreak(PvpMatch& m, int id, int type, const Vec3& pos, float yaw) {
     if (!streakMode(m.mode)) return false;
@@ -239,59 +205,6 @@ std::vector<int> ModeState::tickMode(PvpMatch& m, float dt, const std::function<
     std::vector<int> respawn;
     if (!m.rules) return respawn;
     const PvpRules& R = *m.rules;
-    // ---------------- Search & Destroy
-    if (m.mode == PVP_SND) {
-        if (!roundLive) {
-            if (!m.over && interLeft > 0) interLeft -= dt;
-            if (!m.over && interLeft <= 0) respawn = sndStartRound(m);
-        } else {
-            if (carrier >= 0) { const PvpPlayer* c = m.find(carrier); if (c && c->alive) bombPos = c->pos; else carrier = -1; }
-            if (!planted && carrier < 0) {
-                for (auto& p : m.pl)
-                    if (p.present && p.alive && p.team == attackers && d2(p.pos, bombPos) < 1.5f) { carrier = p.id; events.push_back({ ModeEvent::BOMB_PICKUP, p.id, 0 }); break; }
-            }
-            if (!planted) {
-                const PvpPlayer* c = carrier >= 0 ? m.find(carrier) : nullptr;
-                int s = -1;
-                if (c && c->alive && using_(carrier) && sndNearSite(m, c->pos, &s)) {
-                    planter = carrier;
-                    plantProg += dt / std::max(0.1f, R.sndPlant);
-                    if (plantProg >= 1.0f) {
-                        planted = true; site = s; bombPos = c->pos; bombLeft = R.sndBomb; plantProg = 0; planter = -1;
-                        events.push_back({ ModeEvent::PLANT, s, carrier });
-                        if (PvpPlayer* pp = m.find(carrier)) { pp->objective++; pp->score += 100; addPoints(m, pp->id, 200); }
-                        carrier = -1;
-                    }
-                } else { plantProg = 0; planter = -1; }
-                if (!planted) roundLeft -= dt;
-            }
-            if (planted) {
-                bombLeft -= dt;
-                int d = -1;
-                for (auto& p : m.pl)
-                    if (p.present && p.alive && p.team != attackers && using_(p.id) && d2(p.pos, bombPos) < 2.2f) { d = p.id; break; }
-                if (d >= 0) { if (d != defuser) defuseProg = 0; defuser = d; defuseProg += dt / std::max(0.1f, R.sndDefuse); }
-                else { defuser = -1; defuseProg = 0; }
-                if (defuseProg >= 1.0f) {
-                    events.push_back({ ModeEvent::DEFUSE, site, defuser });
-                    if (PvpPlayer* pp = m.find(defuser)) { pp->objective++; pp->score += 100; addPoints(m, pp->id, 200); }
-                    sndEndRound(m, 1 - attackers, 2);
-                } else if (bombLeft <= 0) {
-                    events.push_back({ ModeEvent::EXPLODE, site, 0 });
-                    sndEndRound(m, attackers, 1);
-                }
-            }
-            if (roundLive) {
-                int def = 1 - attackers;
-                int aA = sndAlive(m, attackers), aD = sndAlive(m, def);
-                bool attDead = startCount[attackers] > 0 && aA == 0, defDead = startCount[def] > 0 && aD == 0;
-                if (planted) { if (defDead) sndEndRound(m, attackers, 3); }
-                else if (attDead) sndEndRound(m, def, 3);
-                else if (defDead) sndEndRound(m, attackers, 3);
-                else if (roundLeft <= 0) sndEndRound(m, def, 4);
-            }
-        }
-    }
     // ---------------- Kill Confirmed
     if (m.mode == PVP_KC) {
         for (size_t i = 0; i < tags.size();) {

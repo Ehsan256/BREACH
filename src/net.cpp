@@ -1399,7 +1399,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
         const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
         const bool snapshot=line[2]=='S';
-        if(strlen(line)<=1400&&evThrowable.size()<256&&((m_role==NET_HOST&&sender&&!snapshot)||(m_role==NET_CLIENT&&hostSource&&snapshot)))evThrowable.push_back({sender?sender->id:0,line});
+        if(strlen(line)<=2600&&evThrowable.size()<256&&((m_role==NET_HOST&&sender&&!snapshot)||(m_role==NET_CLIENT&&hostSource&&snapshot)))evThrowable.push_back({sender?sender->id:0,line});
         return;
     }
     if(line[0]=='C' && line[1] && line[2]==' ' && strchr("RDBQ",line[1])) {
@@ -1596,7 +1596,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         }
         return;
     }
-    if ((strncmp(line,"PCG ",4)==0 || strncmp(line,"ER ",3)==0 || strncmp(line,"KD ",3)==0 || strncmp(line,"ED ",3)==0 || strncmp(line,"EC ",3)==0 || strncmp(line,"REVT ",5)==0 || strncmp(line,"CX ",3)==0 || strncmp(line,"NC ",3)==0 || strncmp(line,"IX ",3)==0 || strncmp(line,"KO ",3)==0 || strncmp(line,"EVR ",4)==0 || strncmp(line,"SQP ",4)==0 || strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line,"PR ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0 || strncmp(line, "PX ", 3) == 0) && m_role == NET_CLIENT) {
+    if ((strncmp(line,"PCG ",4)==0 || strncmp(line,"ER ",3)==0 || strncmp(line,"KD ",3)==0 || strncmp(line,"ED ",3)==0 || strncmp(line,"EC ",3)==0 || strncmp(line,"REVT ",5)==0 || strncmp(line,"CX ",3)==0 || strncmp(line,"NC ",3)==0 || strncmp(line,"IX ",3)==0 || strncmp(line,"KO ",3)==0 || strncmp(line,"EVR ",4)==0 || strncmp(line,"SQP ",4)==0 || strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line,"PR ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0 || strncmp(line, "PX ", 3) == 0 || strncmp(line, "LAY ", 4) == 0) && m_role == NET_CLIENT) {
         if(!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port||strlen(line)>1000)return;
         // Both the reliable rematch command and its repeated state snapshot
         // can cause a map build. Refuse missing assets before queuing either.
@@ -2233,7 +2233,7 @@ void Net::update(float) {
     }
 
     for (int guard = 0; guard < 1024; guard++) {
-        char buf[2048]; // Vehicle packets remain bounded to 1400 bytes.
+        char buf[4096]; // Phase 5: N-car derby DRS snapshots run to ~2.6 KB (LAN fragmentation accepted).
         sockaddr_in from{};
         int fl = sizeof(from);
         int n = recvfrom(m_sock, buf, sizeof(buf) - 1, 0, (sockaddr*)&from, &fl);

@@ -22,6 +22,9 @@ enum Action {
     ACT_VEHICLE_SWAP,                // swap driver/gunner seat (F)
     ACT_VEHICLE_OIL,                 // drop an oil slick (O)
     ACT_VEHICLE_RESET,               // hold: fair reset / recover (Backspace)
+    ACT_PHOTO,                       // Phase 7 photo mode toggle ([)
+    ACT_EMOTE,                       // Phase 7 emote wheel, hold (U)
+    ACT_EDITOR,                      // Phase 7 map editor lite toggle (])
     ACT_COUNT
 };
 
@@ -50,7 +53,7 @@ struct Settings {
     bool reduceMotion = false;      // accessibility: no page slides / animated focus (ui/ui_core.h)
     float renderScale = 1.0f;       // G14: base internal resolution factor (0.5..1); the dynamic-resolution governor only lowers it from here
     int key[ACT_COUNT] = {'W', 'S', 'A', 'D', ' ', 0x11 /*VK_CONTROL*/, 0x10 /*VK_SHIFT*/, 'R', 'G', 'V', 0x01 /*VK_LBUTTON*/, 0x02 /*VK_RBUTTON*/,
-                        'X', 'I', 'B', 'N', 'H', 'Y', 'J', 'T', 'K', 'L', 0xDC /*VK_OEM_5 backslash*/,0x04 /*VK_MBUTTON*/,'P','C','M','Z',0xBC /*VK_OEM_COMMA*/,'F','O',0x08 /*VK_BACK*/};
+                        'X', 'I', 'B', 'N', 'H', 'Y', 'J', 'T', 'K', 'L', 0xDC /*VK_OEM_5 backslash*/,0x04 /*VK_MBUTTON*/,'P','C','M','Z',0xBC /*VK_OEM_COMMA*/,'F','O',0x08 /*VK_BACK*/,0xDB /*VK_OEM_4 [*/,'U',0xDD /*VK_OEM_6 ]*/};
     // audio (0..1)
     float master = 1.0f, sfx = 1.0f, music = 1.0f, voice = 1.0f;
     // HUD elements (SETTINGS > HUD). Read them through the hud*() accessors below.
@@ -61,7 +64,7 @@ struct Settings {
     // Quick Play ticks: bit per PvpMode, bit per map id (no map bit = any map).
     // Fresh configs tick Team Deathmatch, Free-for-All and Evolution (bit 6, the bot-friendly fun mode);
     // Infection stays unticked and unlisted until it can fill a lobby with bots.
-    unsigned quickModes = (1u<<0)|(1u<<1)|(1u<<6)|(1u<<9)|(1u<<17)|(1u<<19)|(1u<<20)|(1u<<21)|(1u<<22)|(1u<<23);   // + Phase 3 modes + Hunt/Death Race (Phase 4 bot-fill)
+    unsigned quickModes = (1u<<0)|(1u<<1)|(1u<<6)|(1u<<9)|(1u<<17)|(1u<<19)|(1u<<20)|(1u<<21)|(1u<<22)|(1u<<23)|(1u<<24)|(1u<<25);   // + Phase 3/6 modes + Hunt/Death Race (Phase 4 bot-fill)
     unsigned long long quickMaps = 0;
     // main-menu shelf + rejoin (breach.cfg: recent_matches / favorite_matches / last_hosts)
     RecentMatch recentMatches[5];   int recentMatchCount = 0;

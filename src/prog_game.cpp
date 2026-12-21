@@ -112,7 +112,8 @@ void Game::progTick(float dt) {
     if (!net.evKc.empty()) {
         for (auto& ln : net.evKc) {
             int k, v; std::vector<KcSample> s;
-            if (kcDecode(ln.c_str(), k, v, s) && v == pvpLocalId() && s.size() >= 2 && (!pvpOn() || (state==ST_DEAD&&player.deathTimer<.75f))) { prt.kcPending = s; prt.kcKiller = k; prt.kcRecvT = prt.clock; }
+            if (kcDecode(ln.c_str(), k, v, s) && v == -7) p5PotmReceive(k, s);   // Phase 5 POTM replay
+            else if (kcDecode(ln.c_str(), k, v, s) && v == pvpLocalId() && s.size() >= 2 && (!pvpOn() || (state==ST_DEAD&&player.deathTimer<.75f))) { prt.kcPending = s; prt.kcKiller = k; prt.kcRecvT = prt.clock; }
         }
         net.evKc.clear();
     }
@@ -149,15 +150,18 @@ void Game::progTick(float dt) {
             prt.xpBonus += c.bonusXp + s.bonusXp;
             ProgGameAccess::levelToast(*this, c);
             ProgGameAccess::levelToast(*this, s);
-        } else if (me && newmodes::isNewMode(pvpm.mode)) {
+        } else if (me && (newmodes::isNewMode(pvpm.mode) || p6::isPhase6Mode(pvpm.mode))) {
             const int funParam = pvpm.mode == PVP_SKYFALL ? 2 : pvpm.mode == PVP_PROP ? 3 :
-                                 pvpm.mode == PVP_DERBY ? 4 : pvpm.mode == PVP_LOOT ? 5 : 6;
+                                 pvpm.mode == PVP_DERBY ? 4 : pvpm.mode == PVP_LOOT ? 5 :
+                                 pvpm.mode == PVP_BLACKBOX ? 7 : pvpm.mode == PVP_CONVOY ? 8 : 6;
             AwardResult c;
             if (pvpm.mode == PVP_SKYFALL) c = noteChallenge(g_prof, CH_RINGOUTS, 0, me->objective, todayDay());
             else if (pvpm.mode == PVP_LOOT) c = noteChallenge(g_prof, CH_LOOT_BANKED, 0, me->objective, todayDay());
             else if (pvpm.mode == PVP_EVOLVE) c = noteChallenge(g_prof, CH_EVOLVE_FORMS, 0, me->evolutionStage, todayDay());
             else if (pvpm.mode == PVP_PROP) c = noteChallenge(g_prof, CH_PROP_SURVIVE, 0, me->team == 0 && me->alive ? 1 : 0, todayDay());
             else if (pvpm.mode == PVP_DERBY) c = noteChallenge(g_prof, CH_DERBY_WRECKS, 0, pvpm.teamScore[me->team == 1 ? 1 : 0], todayDay());
+            else if (pvpm.mode == PVP_BLACKBOX) c = noteChallenge(g_prof, CH_BLACKBOX_HOLD, 0, me->objective, todayDay());
+            else if (pvpm.mode == PVP_CONVOY) c = noteChallenge(g_prof, CH_CONVOY_TRUCK, 0, me->objective, todayDay());
             prt.xpBonus += c.bonusXp;
             ProgGameAccess::levelToast(*this, c);
             if (won) {

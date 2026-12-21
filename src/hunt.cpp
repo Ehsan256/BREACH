@@ -38,6 +38,10 @@ const HuntPlayer* HuntState::find(int id)const{for(const auto& p:players)if(p.id
 bool HuntState::live(int id)const{auto* p=find(id);return p&&p->connected&&p->admitted&&p->status==HUNT_ALIVE;}
 bool HuntState::participant(int id)const{auto* p=find(id);return p&&p->connected&&p->admitted&&p->status<=HUNT_DOWNED;}
 void HuntState::reset(int e,const HuntRules& r){int choice=localClass;*this=HuntState();epoch=e;rules=r;localClass=choice;phaseLeft=r.preparation;}
+bool HuntState::anyHunterLive()const{
+    if(hunterIds.empty()){const auto* h=find(hunterId);return h&&h->connected&&h->status!=HUNT_ELIMINATED;}
+    for(int id:hunterIds){const auto* h=find(id);if(h&&h->connected&&h->status!=HUNT_ELIMINATED)return true;}
+    return false;}
 void HuntState::admit(int id,bool late){
     // Only a new roster entry may receive a life and equipment. Repeated
     // snapshots or admission attempts must not resurrect an eliminated player.
@@ -67,12 +71,12 @@ void HuntState::finish(int team,int reason){if(phase==HUNT_FINISHED)return;phase
 void HuntState::disconnect(int id){auto* p=find(id);if(!p||!p->connected)return;p->connected=false;p->holdTarget=-1;p->extractProgress=0;
     clearProp(*p);clearScanSubject(*this,id);
     if(p->admitted)p->status=HUNT_ELIMINATED;dirty=true;
-    if(started&&hunter(id))finish(0,HUNT_HUNTER_LEFT);
+    if(started&&hunter(id)&&!anyHunterLive())finish(0,HUNT_HUNTER_LEFT);
 }
 bool HuntState::fatal(int id){auto* p=find(id);if(!p||!participant(id)||phase==HUNT_FINISHED)return false;
     p->holdTarget=-1;p->extractProgress=0;p->reviveProgress=0;p->reviver=-1;
     clearProp(*p);clearScanSubject(*this,id);
-    if(hunter(id)){p->status=HUNT_ELIMINATED;finish(0,HUNT_HUNTER_DEAD);return false;}
+    if(hunter(id)){p->status=HUNT_ELIMINATED;dirty=true;event++;if(!anyHunterLive())finish(0,HUNT_HUNTER_DEAD);return false;}
     if(!propPanic&&p->status==HUNT_ALIVE&&p->revivesUsed==0){p->status=HUNT_DOWNED;p->bleed=rules.bleedSeconds;dirty=true;event++;return true;}
     p->status=HUNT_ELIMINATED;p->bleed=0;dirty=true;event++;return false;
 }
@@ -107,8 +111,9 @@ void HuntState::tick(float dt,const std::function<bool(const Vec3&,const Vec3&)>
         const bool inside=phase==HUNT_EXTRACTION&&p.status==HUNT_ALIVE&&length2(Vec3(p.pos.x-extractionPoint.x,0,p.pos.z-extractionPoint.z))<=rules.extractionRadius*rules.extractionRadius&&std::fabs(p.pos.y-extractionPoint.y)<=rules.extractionVertical&&(!los||los(p.pos+Vec3(0,.7f,0),extractionPoint+Vec3(0,.7f,0)));
         if(inside){p.extractProgress+=std::max(0.f,clock-std::max(old,extract))/rules.extractionHold;if(p.extractProgress>=1){p.extractions++;finish(0,HUNT_EXTRACTED);return;}}else p.extractProgress=0;
     }
-    const auto* h=find(hunterId);if(!h||!h->connected){finish(0,HUNT_HUNTER_LEFT);return;}
-    if(h->status==HUNT_ELIMINATED){finish(0,HUNT_HUNTER_DEAD);return;}
+    if(!anyHunterLive()){
+        const auto* h=find(hunterId);
+        finish(0,h&&h->connected?HUNT_HUNTER_DEAD:HUNT_HUNTER_LEFT);return;}
     if(!connected){finish(1,HUNT_SURVIVORS_LEFT);return;}
     if(!remaining){finish(1,HUNT_ALL_ELIMINATED);return;}
     if(clock>=rules.total())finish(propPanic?0:1,HUNT_TIMEOUT);   // Prop Panic: surviving the hunt is the win
