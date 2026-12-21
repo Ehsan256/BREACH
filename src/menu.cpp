@@ -55,6 +55,35 @@ bool menuMapAllowed(int map,int mode,int pvp) {
 }
 bool menuQuickMode(int pvp) { return pvp>=0&&pvp<PVP_COUNT&&pvp!=PVP_HUNT&&pvp!=PVP_DEATH_RACE&&pvp!=PVP_HVT; }   // those need people or specific maps; Infection bot-fills
 
+static bool shelfResolves(const RecentMatch& m,int& map) {
+    if(m.kind==0&&m.mode>=MODE_COUNT)return false;
+    if(m.kind==1&&m.mode>=PVP_COUNT)return false;
+    const MapDef* d=mapDefByKey(m.mapKey.c_str());
+    if(!d||d->hidden)return false;
+    map=d->id;
+    return menuMapAllowed(map,m.kind?MODE_DEATHMATCH:m.mode,m.kind?m.mode:0);
+}
+std::vector<MenuShelfEntry> menuShelfEntries() {
+    auto prune=[](RecentMatch* list,int& count){
+        int n=0;
+        for(int i=0;i<count;i++){int map;if(shelfResolves(list[i],map))list[n++]=list[i];}
+        if(n!=count){count=n;g_setDirty=true;}
+    };
+    prune(g_set.favoriteMatches,g_set.favoriteMatchCount);
+    prune(g_set.recentMatches,g_set.recentMatchCount);
+    std::vector<MenuShelfEntry> out;
+    for(int i=0;i<g_set.favoriteMatchCount;i++){int map;shelfResolves(g_set.favoriteMatches[i],map);out.push_back({g_set.favoriteMatches[i],true,map});}
+    for(int i=0;i<g_set.recentMatchCount;i++){
+        const auto& m=g_set.recentMatches[i];
+        if(settingsIsFavoriteMatch(m.kind,m.mode,m.mapKey))continue;
+        int map;shelfResolves(m,map);out.push_back({m,false,map});
+    }
+    return out;
+}
+static std::string shelfModeName(const RecentMatch& m) {
+    return m.kind?PVP_MODE_NAMES[m.mode]:MODE_NAMES[m.mode];
+}
+
 // controller button bindings (SETTINGS > CONTROLS)
 static unsigned short* padSlot(int i) {
     unsigned short* slots[MENU_PAD_SLOTS]={&g_pad.bJump,&g_pad.bCrouch,&g_pad.bReload,&g_pad.bSwitch,&g_pad.bGrenade,&g_pad.bMelee,&g_pad.bSprint};
@@ -312,18 +341,32 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
     }
     switch (mu.page) {
         case PG_MODES:
-            for(int mode=0;mode<MODE_COUNT;mode++)if(mode!=MODE_DEATHMATCH)
-                add(RID_MODE0+mode,MODE_NAMES[mode],mode==MODE_PRACTICE?"Targets, weapons & unlimited reserve ammo":
-                    mode==MODE_SURVIVAL?"Enemy waves & field contracts":mode==MODE_DEATHMATCH?"Competitive matches & offline bots":
+            for(int mode=0;mode<MODE_COUNT;mode++)if(mode!=MODE_DEATHMATCH) {
+                std::string desc=mode==MODE_PRACTICE?"Targets, weapons & unlimited reserve ammo":
+                    mode==MODE_SURVIVAL?"Enemy waves & field contracts":
                     mode==MODE_ZOMBIE?"Infected, upgrades & boss rounds":mode==MODE_EXTRACTION?"Blackwater Quarantine campaign":
-                    "Boss rush - defeat escalating boss waves",KIND_BUTTON);
-            for(int mode=0;mode<PVP_COUNT;mode++)add(500+mode,PVP_MODE_NAMES[mode],PVP_MODE_DESC[mode],KIND_BUTTON);
+                    "Boss rush - defeat escalating boss waves";
+                for(int i=0;i<g_set.favoriteMatchCount;i++)
+                    if(g_set.favoriteMatches[i].kind==0&&g_set.favoriteMatches[i].mode==mode)desc+="  /  FAV";
+                add(RID_MODE0+mode,MODE_NAMES[mode],desc,KIND_BUTTON);
+            }
+            for(int mode=0;mode<PVP_COUNT;mode++) {
+                std::string desc=PVP_MODE_DESC[mode];
+                for(int i=0;i<g_set.favoriteMatchCount;i++)
+                    if(g_set.favoriteMatches[i].kind==1&&g_set.favoriteMatches[i].mode==mode)desc+="  /  FAV";
+                add(500+mode,PVP_MODE_NAMES[mode],desc,KIND_BUTTON);
+            }
             add(RID_BACK,"BACK","",KIND_BUTTON);
             break;
         case PG_NETWORK:
             add(RID_HOST,"HOST MATCH","Create a lobby for your friends",KIND_BUTTON);
             add(RID_JOIN,"SERVER BROWSER","Find lobbies on your network",KIND_BUTTON);
             add(RID_DIRECTIP,"DIRECT IP","Connect to a host address",KIND_BUTTON);
+            for(int i=0;i<g_set.lastHostCount&&i<3;i++) {
+                const auto& h=g_set.lastHosts[i];
+                add(RID_REJOIN0+i,("REJOIN "+(h.name.empty()?h.ip:h.name)).c_str(),
+                    h.mode+" / "+h.map+" / "+h.ip+":"+std::to_string(h.port)+(h.locked?" / LOCKED":""),KIND_BUTTON);
+            }
             add(RID_BACK,"BACK","",KIND_BUTTON);
             break;
         case PG_MAPS:
@@ -402,6 +445,10 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
         case PG_MAIN:
             add(RID_QUICK,"QUICK PLAY","Tick modes and maps, then start with bots",KIND_BUTTON);
             add(RID_PLAY,"CUSTOM MATCH","Every mode, map and rule",KIND_BUTTON);
+            { const auto shelf=menuShelfEntries();
+              for(int i=0;i<(int)shelf.size()&&i<11;i++)
+                  add(RID_SHELF0+i,((shelf[i].favorite?"FAV ":"")+shelfModeName(shelf[i].match)).c_str(),
+                      mapDisplayName(shelf[i].map),KIND_BUTTON); }
             add(RID_CAMPAIGN,"CAMPAIGN / EXTRACTION","Blackwater Quarantine, solo or co-op",KIND_BUTTON);
             add(RID_SURVIVAL,"SURVIVAL","Enemy waves and field contracts",KIND_BUTTON);
             add(RID_ZOMBIE,"ZOMBIE","Infected, upgrades and boss rounds",KIND_BUTTON);
@@ -606,6 +653,36 @@ void Game::menuAdjust(int id, int dir) {
             menuNoticeT = 4.0f;
             break;
         default: {
+            // Left/right on a mode card or shelf row stars/unstars that match
+            // (current map for cards, the row's own map for shelf rows).
+            if (id >= RID_SHELF0 && id < RID_SHELF0 + 11) {
+                const auto shelf = menuShelfEntries();
+                const int i = id - RID_SHELF0;
+                if (i < (int)shelf.size()) {
+                    const bool fav = settingsToggleFavoriteMatch(shelf[i].match.kind, shelf[i].match.mode, shelf[i].match.mapKey);
+                    menuNotice = std::string(fav ? "FAVOURITE: " : "UNSTARRED: ") + shelfModeName(shelf[i].match);
+                    menuNoticeT = 3; menuSaveSettings();
+                }
+                break;
+            }
+            if ((id >= 500 && id < 500 + PVP_COUNT) || (id >= RID_MODE0 && id < RID_MODE0 + MODE_COUNT)) {
+                const int kind = id >= 500 ? 1 : 0;
+                const int mode = kind ? id - 500 : id - RID_MODE0;
+                if (kind == 0 && mode == MODE_DEATHMATCH) break;
+                int map = mapIndex;
+                if (!menuMapAllowed(map, kind ? MODE_DEATHMATCH : mode, kind ? mode : 0)) {
+                    map = -1;
+                    for (int m = 0; m < mapDefCount(); m++)
+                        if (!mapDef(m).hidden && menuMapAllowed(m, kind ? MODE_DEATHMATCH : mode, kind ? mode : 0)) { map = m; break; }
+                }
+                if (map >= 0) {
+                    const bool fav = settingsToggleFavoriteMatch(kind, mode, mapDef(map).key);
+                    menuNotice = std::string(fav ? "FAVOURITE: " : "UNSTARRED: ") +
+                                 (kind ? PVP_MODE_NAMES[mode] : MODE_NAMES[mode]) + " / " + mapDisplayName(map);
+                    menuNoticeT = 3; menuSaveSettings();
+                }
+                break;
+            }
             if (id >= RID_QMODE0 && id < RID_QMODE0 + PVP_COUNT) { g_set.quickModes ^= 1u << (id - RID_QMODE0); g_setDirty = true; break; }
             if (id >= RID_QMAP0 && id < RID_QMAP0 + 64) { g_set.quickMaps ^= 1ull << (id - RID_QMAP0); g_setDirty = true; break; }
             if (id >= RID_PADBTN0 && id < RID_PADBTN0 + MENU_PAD_SLOTS) {
@@ -662,6 +739,41 @@ void Game::menuActivate(int id) {
         mu.pendingVk = 0;
         mu.capRow = id;
         snd(SND_UI_CLICK, 0.5f);
+        return;
+    }
+    if (id >= RID_SHELF0 && id < RID_SHELF0 + 11) {
+        const auto shelf = menuShelfEntries();
+        const int i = id - RID_SHELF0;
+        if (i >= (int)shelf.size()) return;
+        const auto entry = shelf[i];
+        netChoice = 0; net.leave(); netAutoDeploy = false;
+        if (entry.match.kind == 1) {
+            pvpSel = entry.match.mode; gameMode = MODE_DEATHMATCH; netMode = 1;
+            if (pvpSel == PVP_INFECTION && pvpBotCount == 0) pvpBotCount = 3;
+            if (pvpSel == PVP_HUNT) pvpBotCount = 0;
+        } else if (entry.match.mode != (int)gameMode) {
+            menuAdjust(RID_MODE, (entry.match.mode - (int)gameMode + MODE_COUNT) % MODE_COUNT);
+        }
+        mapIndex = (MapId)entry.map; buildLevel();
+        mu.modeReturn = PG_PLAY;
+        menuGo(PG_PLAY); menuFocus(RID_DEPLOY); snd(SND_UI_CLICK, .6f);
+        return;
+    }
+    if (id >= RID_REJOIN0 && id < RID_REJOIN0 + 3) {
+        const int i = id - RID_REJOIN0;
+        if (i >= g_set.lastHostCount) return;
+        const RecentHost host = g_set.lastHosts[i];
+        const std::string addr = host.ip + (host.port != LOBBY_PORT ? ":" + std::to_string(host.port) : std::string());
+        if (host.locked) {
+            lobbyOpen();                 // browser + password prompt; no password is ever stored
+            lobbyAddr = addr;            // prefill Direct IP too
+            lobbyPwOpen = true; lobbyPwText.clear(); lobbyPwIp = host.ip; lobbyPwPort = host.port;
+            menuFocus(RID_SCREEN0 + 8);  // SC_PASSWORD in menu_screens.cpp
+        } else {
+            lobbyAddr = addr;
+            lobbyJoin(host.ip, host.port);
+        }
+        snd(SND_UI_CLICK, .6f);
         return;
     }
     // I10: the pause menu asks before anything destructive
@@ -869,6 +981,19 @@ void Game::updateMenu(float dt) {
             gameMode=(GameMode)net.sessionMode;pvpSel=net.sessionPvp;difficulty=(Difficulty)net.sessionDifficulty;pvpBotCount=net.sessionBots;netMode=net.coop()?0:1;
             if(net.netMap()>=0&&net.netMap()<mapDefCount()&&mapIndex!=net.netMap()){mapIndex=net.netMap();buildLevel();}
             matchApplied=matchDraft=net.sessionRules;net.sessionFresh=false;
+            {   // Successful join: remember the host for one-press rejoin.
+                // Name/locked come from the browser listing when we have it;
+                // the password itself is never recorded.
+                RecentHost rh;
+                rh.ip=net.hostAddrText();
+                rh.port=lobbyPwIp==rh.ip?lobbyPwPort:LOBBY_PORT;
+                rh.name="LAN HOST";
+                rh.mode=gameMode==MODE_DEATHMATCH?PVP_MODE_NAMES[clampInt(pvpSel,0,PVP_COUNT-1)]:MODE_NAMES[(int)gameMode];
+                rh.map=mapDisplayName((int)mapIndex);
+                for(const auto& h:lobby.list.hosts)
+                    if(h.ip==rh.ip&&h.port==rh.port){if(!h.info.name.empty())rh.name=h.info.name;rh.locked=(h.info.flags&LF_LOCKED)!=0;break;}
+                if(!rh.ip.empty()){settingsRecordRecentHost(rh);menuSaveSettings();}
+            }
         }
         if(netAutoDeploy&&!net.sessionStarted){menuGo(PG_MULTI);netAutoDeploy=false;menuNotice="CONNECTED - WAITING FOR HOST";menuNoticeT=6;}
         // the match never waits for the Loadouts editor: what was auto-saved is what spawns

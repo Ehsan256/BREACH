@@ -1,5 +1,6 @@
 #pragma once
 #include "death_race.h"
+#include <functional>
 struct Shader;
 struct DeathRaceInstruments {
     float speed=0,rpm=0,nitro=0,armor=0;
@@ -39,7 +40,8 @@ Vec3 deathRaceEye(const DeathRaceCar&,int role);
 struct DeathRaceViewState {
     bool chase=false;      // toggled with V; first person is the default
     float blend=0;         // 0 = first person, 1 = chase (smoothed)
-    bool lookBack=false;   // held look-back (glue: hold middle mouse)
+    bool lookBack=false;   // held look-back (glue: hold the ping binding)
+    float chaseDist=7.59f; // smoothed eye->chase distance; pulled in fast by walls, eased back out
 };
 DeathRaceViewState& deathRaceViewState();
 void deathRaceViewReset();
@@ -50,10 +52,15 @@ void deathRaceViewUpdate(bool togglePressed,bool lookBackHeld,float dt);
 // headrest and gunner seat should be hidden (they would fill the screen).
 bool deathRaceViewInCabin();
 struct DeathRaceCamera { Vec3 pos,forward; };
+// World-obstacle probe for the chase camera: true + hit distance when the
+// ray from the seat eye toward the desired chase position is blocked.
+// Empty callback = no collision (the pre-existing behaviour; tests stay pure).
+using DeathRaceCameraObstacle=std::function<bool(const Vec3& origin,const Vec3& dir,float maxDist,float& hitDist)>;
 // Blend the first-person camera (fpPos/fpForward, already including shake
 // and viewOffset) toward a chase camera behind/above the seat eye, orbiting
 // with the player's yaw so gunner aim and the crosshair stay aligned.
 // lookBack flips the view direction 180 degrees in either mode. When blend
 // is 0 and lookBack is off this returns the FP camera unchanged.
 DeathRaceCamera deathRaceViewCamera(const DeathRaceCar&,int role,float yaw,float pitch,
-                                    const Vec3& fpPos,const Vec3& fpForward);
+                                    const Vec3& fpPos,const Vec3& fpForward,
+                                    const DeathRaceCameraObstacle& obstacle={});

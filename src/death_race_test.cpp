@@ -221,6 +221,28 @@ static void overhaulTests(const std::function<void(const char*,bool)>& check){
     const auto chase=deathRaceViewCamera(parked,DR_DRIVER,0,0,fpEye,{0,0,-1});
     check("V toggles a chase camera behind and above the car",deathRaceViewState().chase&&!deathRaceViewInCabin()&&
         chase.pos.z>fpEye.z+5&&chase.pos.y>fpEye.y+1&&chase.forward.z<0);
+    // Chase collision: a wall 3 m behind the eye pulls the camera in front
+    // of it (fast), and clearing the wall eases it back out (slow).
+    auto wall=[](const Vec3&,const Vec3&,float,float& hit){hit=3;return true;};
+    DeathRaceCamera pulled=chase;
+    for(int i=0;i<30;i++)pulled=deathRaceViewCamera(parked,DR_DRIVER,0,0,fpEye,{0,0,-1},wall);
+    check("chase camera pulls in front of a wall behind the car",
+        length(pulled.pos-fpEye)>2.4f&&length(pulled.pos-fpEye)<2.85f&&pulled.forward.z<0);
+    auto clear=[](const Vec3&,const Vec3&,float,float&){return false;};
+    const auto easing=deathRaceViewCamera(parked,DR_DRIVER,0,0,fpEye,{0,0,-1},clear);
+    check("chase camera eases back out slowly instead of popping",
+        length(easing.pos-fpEye)>length(pulled.pos-fpEye)&&length(easing.pos-fpEye)<4.5f);
+    for(int i=0;i<200;i++)deathRaceViewCamera(parked,DR_DRIVER,0,0,fpEye,{0,0,-1},clear);
+    check("chase camera returns to full distance with a clear view",
+        std::fabs(deathRaceViewState().chaseDist-7.59f)<.05f);
+    // Look-back chase collides on the flipped side too, and a point-blank
+    // wall still leaves the minimum 1.2 m.
+    deathRaceViewUpdate(false,true,0);
+    auto pointBlank=[](const Vec3&,const Vec3& dir,float,float& hit){hit=dir.z<0?.5f:99;return dir.z<0;};
+    DeathRaceCamera backChase=chase;
+    for(int i=0;i<30;i++)backChase=deathRaceViewCamera(parked,DR_DRIVER,0,0,fpEye,{0,0,-1},pointBlank);
+    check("look-back chase camera respects walls with a 1.2 m floor",
+        backChase.pos.z<fpEye.z&&length(backChase.pos-fpEye)>=1.19f&&length(backChase.pos-fpEye)<1.35f);
     deathRaceViewReset();
 }
 

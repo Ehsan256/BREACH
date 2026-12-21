@@ -49,7 +49,7 @@ void Game::deathRaceEffects(float dt){
                     if(guide.cooldown>0)
                         std::snprintf(line,sizeof line,"RESET READY IN %.0f S",std::ceil(guide.cooldown));
                     else
-                        std::snprintf(line,sizeof line,"HOLD BACKSPACE TO RESET");
+                        std::snprintf(line,sizeof line,"HOLD %s TO RESET",keyName(g_set.key[ACT_VEHICLE_RESET]).c_str());
                     deathRaceNotice(line);warnAt=race.time;
                 }
             }
@@ -85,7 +85,7 @@ void Game::deathRaceEffects(float dt){
                 for(int i=0;i<4;++i)if(c.tires[i]==0&&before.tires[i]>0){audio.playAt(SND_RACE_TIRE,at,eye,cameraRight(),.6f,.7f);deathRaceNotice(t==own?"TIRE PUNCTURED / FIND REPAIR":"ENEMY TIRE PUNCTURED");}
             }
             if(c.impactEvent!=before.impactEvent){audio.playAt(SND_IMPACT_METAL,c.pos,eye,cameraRight(),.35f+c.impact*.4f,.65f);}
-            if(c.rollover>0&&before.rollover==0&&t==own)deathRaceNotice("CRASH / BACKSPACE TO RECOVER FASTER");
+            if(c.rollover>0&&before.rollover==0&&t==own)deathRaceNotice("CRASH / "+keyName(g_set.key[ACT_VEHICLE_RESET])+" TO RECOVER FASTER");
             if(c.health<race.config.health*.3f&&before.health>=race.config.health*.3f&&t==own)deathRaceNotice("CRITICAL ARMOR / FIND REPAIR");
             if(c.respawn==0&&before.respawn>0&&t==own){audio.play(SND_PICKUP_ARMOR,.4f);deathRaceNotice("VEHICLE RESTORED");}
             if(c.driverAlive!=before.driverAlive&&!c.driverAlive&&t!=own)deathRaceNotice("ENEMY DRIVER DOWN");

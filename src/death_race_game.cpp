@@ -59,11 +59,13 @@ void Game::deathRaceUpdate(float dt){
     }
     const auto* playerState=pvpm.find(me);const auto* vehicle=deathRaceVehicle(me);
     const bool controls=state==ST_PLAY&&!freecam&&!wpnMenuOpen&&!armoryVisible()&&playerState&&playerState->alive&&vehicle&&!pvpm.over;
-    deathRaceViewUpdate(controls&&pressed['V'],controls&&keys[VK_MBUTTON],dt);
+    // Camera reuses the melee binding, look-back the ping binding (squad ping
+    // is suppressed while seated, see squadEnabled), so rebinds just work.
+    deathRaceViewUpdate(controls&&actPressed(ACT_KNIFE),controls&&actDown(ACT_PING),dt);
     DeathRaceInput input;
-    if(controls&&race.roleOf(me)==DR_DRIVER){input.throttle=float(actDown(ACT_FORWARD))-float(actDown(ACT_BACK));input.steer=float(actDown(ACT_RIGHT))-float(actDown(ACT_LEFT));input.brake=actDown(ACT_JUMP);input.recover=keys[VK_BACK];input.nitro=actDown(ACT_SPRINT);}
+    if(controls&&race.roleOf(me)==DR_DRIVER){input.throttle=float(actDown(ACT_FORWARD))-float(actDown(ACT_BACK));input.steer=float(actDown(ACT_RIGHT))-float(actDown(ACT_LEFT));input.brake=actDown(ACT_JUMP);input.recover=actDown(ACT_VEHICLE_RESET);input.nitro=actDown(ACT_SPRINT);}
     raceRt.input=input;
-    const int action=pressed['F']?DR_EXCHANGE:pressed['H']?DR_GRAPPLE:pressed['O']?DR_OIL:
+    const int action=actPressed(ACT_VEHICLE_SWAP)?DR_EXCHANGE:actPressed(ACT_GRIP)?DR_GRAPPLE:actPressed(ACT_VEHICLE_OIL)?DR_OIL:
         actPressed(ACT_GRENADE)?DR_PULSE:actPressed(ACT_GRENADE_TYPE)?DR_GUARD:-1;
     if(controls&&action>=0){
         if(authority){if(race.use(me,action))raceRt.sync=0;}
@@ -102,7 +104,7 @@ void Game::deathRaceUpdate(float dt){
             if(localDriver&&controls){visual.boosting=predictedBoost;visual.drifting=predictedDrift;}
         }
     }
-    if(raceRt.announced!=race.phase){raceRt.announced=race.phase;if(race.phase==DR_RACING){addFeed("DEATH RACE - DRIVE / F SWAP SEATS / WIN THE CIRCUIT",{1,.78f,.3f});audio.play(SND_WAVE_START,.6f);}}
+    if(raceRt.announced!=race.phase){raceRt.announced=race.phase;if(race.phase==DR_RACING){addFeed("DEATH RACE - DRIVE / "+keyName(g_set.key[ACT_VEHICLE_SWAP])+" SWAP SEATS / WIN THE CIRCUIT",{1,.78f,.3f});audio.play(SND_WAVE_START,.6f);}}
     deathRaceRushEffects(dt);
     deathRaceEffects(dt);
     for(int t=0;t<2;t++)if(raceRt.wrecks[t]!=race.cars[t].destructions){raceRt.wrecks[t]=race.cars[t].destructions;

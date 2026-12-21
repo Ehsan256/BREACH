@@ -1,4 +1,5 @@
 #include "game.h"
+#include "mapdef.h"   // mapDef(): recent-match shelf recording in deploy()
 #include "melee_contact.h"
 #include "infection_shape.h"
 #include "hunt_props.h"
@@ -154,6 +155,7 @@ void Game::applyDifficulty() {
 }
 
 void Game::deploy() {
+    const bool deployFromMenu = state == ST_MENU;   // shelf recents record menu launches, not restarts
     if (gameMode == MODE_DEATHMATCH && pvpSel == PVP_INFECTION && (!net.active() || net.isHost())) {
         netMode = 1; // keep the host's bot-fill count (menu defaults to 3)
         if (!infectionMapSupported(mapIndex)) mapIndex = MAP_NIGHT;
@@ -282,6 +284,14 @@ void Game::deploy() {
     } else {
         if (net.active()) addFeed(net.isHost() ? "LAN CO-OP - YOU ARE THE HOST" : "LAN CO-OP - JOINED HOST", Vec3(0.5f, 0.9f, 1.0f));
         startWave();
+    }
+    // Shelf: remember this match for the main menu (not training / hidden
+    // maps, not demo playback). Saved now so a crash still keeps it.
+    if (deployFromMenu && !demo && !mapDef(mapIndex).hidden) {
+        settingsRecordRecentMatch(gameMode == MODE_DEATHMATCH ? 1 : 0,
+                                  gameMode == MODE_DEATHMATCH ? pvpSel : (int)gameMode,
+                                  mapDef(mapIndex).key);
+        settingsSave();
     }
     captureMouse(true);
     clearGameplayInput();
@@ -1364,7 +1374,7 @@ void Game::updateWeapons(float dt) {
     updateGrenadeInput(dt);                              // G hold = cook / aim, release = throw; Y = gadget type
     if(!rocketArenaOn()&&!infectionOn()&&!deathRaceOn())updateKnifeInput(dt);              // Rocket Riot has only the launcher.
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy())return; // Linking takes the hands before same-frame weapon actions.
-    if (actPressed(ACT_KNIFE) && !(deathRaceOn() && pressed['V'])) {
+    if (actPressed(ACT_KNIFE) && !deathRaceOn()) {   // seated: the melee key toggles the vehicle camera
         if (armoryMelee == 1 && curWeapon != W_KATANA && !infectionOn() && !worldWarOn() && !pvpEvolutionOn() && gameMode != MODE_EXTRACTION && !dropkickReady()) switchWeapon(W_KATANA);
         else melee();
     }
@@ -1372,7 +1382,7 @@ void Game::updateWeapons(float dt) {
         w.switchTimer <= 0.0f && throwTimer <= 0.0f && meleeTimer <= 0.0f) vm.inspectT = 0.001f;     // I: inspect (idle rotate, no gameplay effect)
     if (actPressed(ACT_OPTIC)) cycleOptic();
     if (actPressed(ACT_SUPPRESSOR)) toggleSuppressor();
-    if (actPressed(ACT_GRIP)) toggleGrip();
+    if (actPressed(ACT_GRIP) && !deathRaceOn()) toggleGrip();   // seated: the grip key fires the grapple hook
     }
     updateRevive(dt);                                              // C15: hold F near a downed teammate (eats the F press)
     waveSupportInput();

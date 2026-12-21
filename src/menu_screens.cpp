@@ -23,7 +23,7 @@ namespace {
 // controls that exist only on screens (rows use their RowId as the action)
 enum {
     SC_ADDR = RID_SCREEN0, SC_SERVER, SC_FILTER, SC_HIDEFULL, SC_TEAM, SC_REFRESH, SC_CONNECT, SC_JOIN, SC_PASSWORD,
-    SC_SEARCH, SC_WEAPON, SC_EMBLEM, SC_TITLE, SC_ROSTER_TEAM, SC_ROSTER_KICK, SC_READY, SC_PWCANCEL, SC_CANCEL, SC_LOADOUTS
+    SC_SEARCH, SC_WEAPON, SC_EMBLEM, SC_TITLE, SC_ROSTER_TEAM, SC_ROSTER_KICK, SC_READY, SC_PWCANCEL, SC_CANCEL, SC_LOADOUTS, SC_REJOIN
 };
 enum { KEY_PREV = 1, KEY_NEXT, KEY_DEPLOY, KEY_REFRESH, KEY_LOADOUTS };
 enum { ASK_QUIT = 1, ASK_CLOSE_LOBBY, ASK_RESET_KEYS, ASK_SECTION = 10, ASK_KICK = 100 };
@@ -253,9 +253,13 @@ struct MenuScreen : uikit::Screen {
             button(f, RID_BACK, {x, ay, 180 * s, ah}, "BACK");
         }
 
-        // left / right change the focused choice
+        // left / right change the focused choice; on mode cards and shelf
+        // rows they star/unstar the match instead (menuAdjust handles it)
         for (const MenuRow& r : rows)
-            if (r.kind == KIND_CHOICE && r.enabled && r.id == state.focusAction) {
+            if (r.enabled && r.id == state.focusAction &&
+                (r.kind == KIND_CHOICE || (r.id >= RID_SHELF0 && r.id < RID_SHELF0 + 11) ||
+                 (r.id >= 500 && r.id < 500 + PVP_COUNT) ||
+                 (r.id >= RID_MODE0 && r.id < RID_MODE0 + MODE_COUNT))) {
                 f.shortcuts.push_back({KEY_PREV, VK_LEFT, 0, "PREVIOUS"});
                 f.shortcuts.push_back({KEY_NEXT, VK_RIGHT, 0, "NEXT"});
             }
@@ -357,6 +361,9 @@ struct MenuScreen : uikit::Screen {
         addr.text = g.lobbyAddr; addr.maxLength = 21;
         button(f, SC_CONNECT, {m + 492 * s, ay, 200 * s, ah}, "CONNECT").enabled = !g.lobbyAddr.empty();
         button(f, SC_JOIN, {m + 704 * s, ay, 220 * s, ah}, "JOIN SELECTED").enabled = !g.lobbySel.empty();
+        if (g_set.lastHostCount > 0)
+            button(f, SC_REJOIN, {m + 936 * s, ay, 220 * s, ah},
+                   "REJOIN " + (g_set.lastHosts[0].name.empty() ? g_set.lastHosts[0].ip : g_set.lastHosts[0].name));
         return list.empty() ? SC_ADDR : SC_SERVER;
     }
 
@@ -471,6 +478,7 @@ struct MenuScreen : uikit::Screen {
             case RID_RESETKEYS: state.dialog = uikit::confirmDialog(ASK_RESET_KEYS, "RESET KEY BINDINGS?", "Every keyboard and mouse binding returns to its default.", "RESET", true); return;
             case SC_SERVER: { const auto list = servers(); if (e.value < (int)list.size()) { g.lobbySel = list[e.value].key(); joinSelected(); } return; }
             case SC_JOIN: joinSelected(); return;
+            case SC_REJOIN: g.menuActivate(RID_REJOIN0); return;
             case SC_FILTER: g.lobbyModeFilter = g.lobbyModeFilter + 1 >= LM_COUNT ? -1 : g.lobbyModeFilter + 1; return;
             case SC_TEAM: g.net.setPreferredTeam(g.net.preferredTeam() == 1 ? 0 : 1); return;
             case SC_REFRESH: g.lobby.refreshNow(); return;

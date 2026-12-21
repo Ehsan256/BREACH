@@ -29,11 +29,14 @@ void encode(const DeathRaceState& s,std::ostream& out){
             for(float v:{slick.pos.x,slick.pos.y,slick.pos.z})put(int(std::lround(v*100))+60000,3);
             put(int(std::lround(slick.life*100)),2);
         }
+        // Launcher ammo + fair-reset cooldown (protocol 98): clients used to
+        // guess both, so the HUD lied and the host silently rejected rockets.
+        put(c.launchers,1);put(int(std::lround(r.resetCd*100)),2);
     }
 }
 bool decode(DeathRaceState& s,std::istream& in){
     std::string data;
-    if(!(in>>data)||data.size()!=91)return false;
+    if(!(in>>data)||data.size()!=97)return false;
     size_t at=0;bool valid=true;
     auto get=[&](int count,int limit){
         int v=0;
@@ -69,6 +72,8 @@ bool decode(DeathRaceState& s,std::istream& in){
             if(std::fabs(slick.pos.x)>170||slick.pos.y< -5||slick.pos.y>50)return false;
             slick.life=get(2,int(oilSeconds*100))*.01f;
         }
+        c.launchers=get(1,DEATH_RACE_LAUNCHERS_PER_LAP);
+        r.resetCd=get(2,int(resetCooldown*100))*.01f;
     }
     return valid&&at==data.size();
 }

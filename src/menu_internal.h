@@ -1,6 +1,13 @@
 #pragma once
 // Shared between menu.cpp (row model and actions), menu_draw.cpp (art, help, pause list) and menu_screens.cpp.
+#include "settings.h"
+#include <vector>
 class HUD;
+
+// One main-menu shelf row: a favourite or recent match that still resolves
+// against the map registry (unresolvable entries are pruned, not shown).
+struct MenuShelfEntry { RecentMatch match; bool favorite = false; int map = 0; };
+std::vector<MenuShelfEntry> menuShelfEntries();
 
 constexpr int MENU_PAD_SLOTS = 7;                     // rebindable controller buttons (PadConfig)
 

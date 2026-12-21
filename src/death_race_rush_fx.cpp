@@ -72,8 +72,10 @@ void Game::deathRaceRushHud(){
         if(guide.wrongWay)badge(left,154,213,"WRONG WAY / GATE "+std::to_string(int(std::fabs(guide.distance)))+" M",red);
         else if(guide.missed)badge(left,154,213,"MISSED GATE "+std::to_string(int(std::fabs(guide.distance)))+" M",amber);
         else badge(left,154,213,std::string(arrow)+"NEXT GATE "+std::to_string(int(std::ceil(std::max(0.f,guide.distance))))+" M",cyan);
-        if(guide.canReset&&std::fabs(c.speed)<2.5f)badge(left,184,213,"HOLD BACKSPACE TO RESET",amber);
+        if(guide.canReset&&std::fabs(c.speed)<2.5f)badge(left,184,213,"HOLD "+keyName(g_set.key[ACT_VEHICLE_RESET])+" TO RESET",amber);
         else if(guide.cooldown>0)badge(left,184,213,"RESET IN "+std::to_string(int(std::ceil(guide.cooldown)))+" S",white,1-guide.cooldown/circuit::resetCooldown);
+        badge(left,214,213,"ROCKETS "+std::to_string(c.launchers)+"/"+std::to_string(DEATH_RACE_LAUNCHERS_PER_LAP),
+              c.launchers>0?cyan:red,float(c.launchers)/DEATH_RACE_LAUNCHERS_PER_LAP);
     }
     for(int j=0;j<2;++j){
         const auto tr=circuit::train(j,race.time);

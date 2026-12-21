@@ -239,7 +239,9 @@ void Game::render() {
         fwd = aerial?gunshipCameraForward():cameraForward();
         if(deathRaceOn()&&state==ST_PLAY&&!aerial&&!freecam){
             if(const auto* car=deathRaceVehicle(pvpLocalId(),true)){
-                const auto cam=deathRaceViewCamera(*car,race.roleOf(pvpLocalId()),player.yaw,player.pitch,camPos,fwd);
+                // rayBallistic (world geometry), not lineOfSight: smoke must not shove the camera.
+                const auto cam=deathRaceViewCamera(*car,race.roleOf(pvpLocalId()),player.yaw,player.pitch,camPos,fwd,
+                    [this](const Vec3& o,const Vec3& d,float m,float& t){Vec3 n;return rayBallistic(o,d,m,t,n);});
                 camPos=cam.pos;fwd=cam.forward;
             }
         }
@@ -1279,7 +1281,7 @@ void Game::drawHUD(const Mat4& vp) {
                 std::string t = "WASD MOVE   " + keyName(g_set.key[ACT_SPRINT]) + " SPRINT   " + keyName(g_set.key[ACT_CROUCH]) + " CROUCH   RMB AIM   " +
                                 keyName(g_set.key[ACT_RELOAD]) + " RELOAD   " + keyName(g_set.key[ACT_GRENADE]) + " GRENADE   " + keyName(g_set.key[ACT_GRENADE_TYPE]) +
                                 " GRENADE TYPE   " + keyName(g_set.key[ACT_KNIFE]) + " MELEE / SPRINT+JUMP+" + keyName(g_set.key[ACT_KNIFE]) + " DROPKICK (HALF STAMINA, KNOCKS DOWN)   " + keyName(g_set.key[ACT_THROWKNIFE]) + " THROW KNIFE   " + keyName(g_set.key[ACT_WEAPON_MENU]) + " WEAPONS   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
-                if(deathRaceOn())t="WASD DRIVE   "+keyName(g_set.key[ACT_SPRINT])+" NITRO   "+keyName(g_set.key[ACT_JUMP])+" DRIFT   F SWAP   "+keyName(g_set.key[ACT_GRENADE])+" PULSE   "+keyName(g_set.key[ACT_GRENADE_TYPE])+" GUARD   H HOOK   O OIL   RMB AIM   BACKSPACE RECOVER   TAB SCORES";
+                if(deathRaceOn())t="WASD DRIVE   "+keyName(g_set.key[ACT_SPRINT])+" NITRO   "+keyName(g_set.key[ACT_JUMP])+" DRIFT   "+keyName(g_set.key[ACT_VEHICLE_SWAP])+" SWAP   "+keyName(g_set.key[ACT_GRENADE])+" PULSE   "+keyName(g_set.key[ACT_GRENADE_TYPE])+" GUARD   "+keyName(g_set.key[ACT_GRIP])+" HOOK   "+keyName(g_set.key[ACT_VEHICLE_OIL])+" OIL   "+keyName(g_set.key[ACT_KNIFE])+" CAMERA   HOLD "+keyName(g_set.key[ACT_PING])+" LOOK BACK   RMB AIM   "+keyName(g_set.key[ACT_VEHICLE_RESET])+" RECOVER   TAB SCORES";
                 if(knifeModeOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   HOLD "+keyName(g_set.key[ACT_THROWKNIFE])+" AIM / RELEASE TO THROW   WALK OVER BLADES TO RECOVER THEM   TAB SCORES   F1 HIDE";
                 if(rocketArenaOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   AIM DOWN / FIRE TO BLAST JUMP   "+std::string(knockoutOn()?"GOAL +5 / KILL +1":"MOST KILLS WINS")+"   TAB SCORES   F1 HIDE";
                 if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" GADGET   "+keyName(g_set.key[ACT_GRENADE_TYPE])+(evoDogsOn()?" DOG / DECOY   ":" DRONE / DECOY   ")+keyName(g_set.key[ACT_KNIFE])+" FINAL KATANA   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
