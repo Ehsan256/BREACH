@@ -88,7 +88,7 @@ int Game::runMenuTests() {
         g_set.quickMaps=1ull<<map; int mode2=-1,map2=-1;
         check("Quick Play respects the ticked maps",t.menuQuickPick(7,mode2,map2)&&map2==map);
         g_set.quickMaps=0; g_set.quickModes=1u<<PVP_HUNT;
-        check("Quick Play never fills a human-only mode",!t.menuQuickPick(1,mode,map));
+        check("Quick Play fills Hunt now that bots fill it (Phase 4)",menuQuickMode(PVP_HUNT)&&menuQuickMode(PVP_DEATH_RACE));
         // Evolution is bot-filled, so Quick Play offers it and fresh configs tick it by default.
         // Infection bot-fills now, so both fun modes are Quick Play eligible.
         check("Quick Play includes Evolution and Infection (bot-filled)",menuQuickMode(PVP_EVOLUTION)&&menuQuickMode(PVP_INFECTION));

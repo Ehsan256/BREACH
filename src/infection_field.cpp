@@ -145,6 +145,8 @@ void Game::infectionFieldAudio() {
         audio.stopClip(); // Interrupt the ambient/attack vocal already in flight.
         audio.play(SND_INFECTION_SCREAM,.95f,0,1.f);
         player.shake=std::max(player.shake,.10f);
+        { const Vec3 to=p.pos-player.pos;   // Phase 4 directional caption
+          p4Caption("[screamer scream]", std::atan2(-to.x,-to.z), true); }
     }
     const Vec3 eye = cameraPos(), right = cameraRight();
     for(const auto& p:pvpm.pl)for(int i=0;i<p.infection.flaresUsed;++i) {

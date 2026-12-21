@@ -61,7 +61,7 @@ struct Settings {
     // Quick Play ticks: bit per PvpMode, bit per map id (no map bit = any map).
     // Fresh configs tick Team Deathmatch, Free-for-All and Evolution (bit 6, the bot-friendly fun mode);
     // Infection stays unticked and unlisted until it can fill a lobby with bots.
-    unsigned quickModes = (1u<<0)|(1u<<1)|(1u<<6);
+    unsigned quickModes = (1u<<0)|(1u<<1)|(1u<<6)|(1u<<9)|(1u<<17)|(1u<<19)|(1u<<20)|(1u<<21)|(1u<<22)|(1u<<23);   // + Phase 3 modes + Hunt/Death Race (Phase 4 bot-fill)
     unsigned long long quickMaps = 0;
     // main-menu shelf + rejoin (breach.cfg: recent_matches / favorite_matches / last_hosts)
     RecentMatch recentMatches[5];   int recentMatchCount = 0;
@@ -82,6 +82,8 @@ struct Settings {
     int chColor = 0;                // 0 WHITE, 1 GREEN, 2 CYAN, 3 YELLOW, 4 RED, 5 MAGENTA
     float chSize = 1.0f;            // crosshair size multiplier (0.5..2)
     bool showDamageNumbers = true;  // read by the hit-feedback code
+    bool captions = true;           // Phase 4 directional captions (default ON)
+    std::string voiceMutes;         // Phase 4 per-player voice mute names, comma list
     bool autoUpgrade = false;       // wave modes: level the held weapon automatically whenever the points allow (upgrade.cpp)
     bool autoReload = true;         // start a reload automatically when the magazine runs dry
     int primary = -1;               // Legacy start weapon; used when no Armory loadout is active. -1 = default.

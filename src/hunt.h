@@ -62,6 +62,7 @@ struct HuntState {
     int scanCharges=HUNT_SCAN_CHARGES; float scanUntil=0;
     Vec3 extractionPoint; int extractionIndex=-1,event=0,lastEvent=0,nextEvidence=1,nextTrap=1;
     bool dirty=true,started=false,released=false,classRequestSent=false; float sync=0,input=0;
+    bool propPanic=false;   // PROP PANIC preset: unarmed props, no classes/revive/extraction, timeout = props win
     int localClass=HUNT_SCOUT,localRequest=0,appliedEpoch=-1,appliedLife=-1,appliedClass=-1,teleportSeen=0,rewardSeen=0,rewardSequence=0;
     std::vector<HuntPlayer> players; std::vector<HuntEvidence> evidence; std::vector<HuntContact> contacts; std::vector<HuntTrap> traps;
     std::vector<HuntContact> scanContacts; // Fixed coarse areas captured on the host when E is accepted.

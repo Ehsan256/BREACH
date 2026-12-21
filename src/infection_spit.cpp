@@ -23,11 +23,14 @@ bool Game::infectionSpitWorld(const Vec3& origin,const Vec3& direction,float dis
 }
 
 bool Game::infectionSpitOrigin(int id,Vec3& origin,Vec3& forward) const {
-    const auto* actor=pvpm.find(id);const auto* peer=net.findById(id);if(!actor||!peer)return false;
-    const bool local=id==pvpLocalId();const Vec3 feet=local?player.pos:Vec3(peer->x,peer->y,peer->z);
-    const float yaw=local?player.yaw:peer->yaw,pitch=local?player.pitch:peer->pitch;
+    const auto* actor=pvpm.find(id);const auto* peer=net.findById(id);
+    if(!actor||(!peer&&id<matchset::BOT_ID_BASE))return false;   // Phase 4: bot spitters aim from their body
+    const bool local=id==pvpLocalId();
+    float botYaw=0; for(const auto& e:enemies)if(e.pvpBotId==id)botYaw=e.yaw;
+    const Vec3 feet=local?player.pos:peer?Vec3(peer->x,peer->y,peer->z):actor->pos;
+    const float yaw=local?player.yaw:peer?peer->yaw:botYaw,pitch=local?player.pitch:peer?peer->pitch:0.f;
     forward={-std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch)};
-    const bool crouched=local?player.crouched:(peer->presentation.flags&WP_CROUCH)!=0;
+    const bool crouched=local?player.crouched:peer&&(peer->presentation.flags&WP_CROUCH)!=0;
     const Vec3 eye=feet+Vec3(0,crouched?.98f:1.45f,0);float wall;Vec3 normal;
     origin=eye+forward*.32f;
     return !infectionSpitWorld(eye,forward,.32f,wall,normal);
@@ -45,13 +48,13 @@ void Game::infectionSpitReply(int id,int life,int request,int result) {
 bool Game::infectionLaunchSpit(int id,int epoch,int life,int request) {
     if(!net.isHost()||!infectionOn()||pvpm.over||pvpm.infection.phase!=INFECTION_ACTIVE||epoch!=pvpm.epoch||request<1||request>10000000)return false;
     auto* p=pvpm.find(id);const auto* peer=net.findById(id);
-    if(!p||!peer||!p->connected||!p->alive||p->life!=life||p->team!=INFECTION_INFECTED||p->infection.kind!=INFECTION_SPITTER)return false;
+    if(!p||(!peer&&id<matchset::BOT_ID_BASE)||!p->connected||!p->alive||p->life!=life||p->team!=INFECTION_INFECTED||p->infection.kind!=INFECTION_SPITTER)return false;
     auto& stats=p->infection;
     if(request<stats.spitRequest)return false;
     if(request==stats.spitRequest){infectionSpitReply(id,life,request,stats.spitResult);return false;}
     stats.spitRequest=request;
     int result=IP_WINDUP;Vec3 origin,forward;
-    if(peer->ownerLife!=life)result=IP_UNAVAILABLE;
+    if(peer&&peer->ownerLife!=life)result=IP_UNAVAILABLE;
     else if(pvpm.t+.0001f<stats.nextSpit)result=IP_RECHARGING;
     else if(pvpm.isProtected(id))result=IP_PROTECTED;
     else if(pvpm.infection.spit.size()>=8)result=IP_BUSY;

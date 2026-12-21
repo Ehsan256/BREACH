@@ -217,10 +217,13 @@ void Game::deploy() {
         const int christmasStages=matchApplied.christmasStageSelection;
         const int zombieRespawns=matchApplied.infectionRespawns;
         const int dropkickRule=matchApplied.dropkick;   // host rule survives a rematch like the other lobby choices
+        const bool mutOn=matchApplied.mutatorsEnabled, chaosOn=matchApplied.chaosPlaylist;
+        const int mutMask=matchApplied.mutatorMask;
         msScopeReset();matchApplied.evolutionChaos=chaos;matchApplied.evolutionDogs=dogs;
         matchApplied.christmasStageSelection=christmasStages;
         matchApplied.infectionRespawns=zombieRespawns;
         matchApplied.dropkick=dropkickRule;
+        matchApplied.mutatorsEnabled=mutOn;matchApplied.chaosPlaylist=chaosOn;matchApplied.mutatorMask=mutMask;
     }
     pvpStop();                 // Retire the previous match before resetting and applying this deployment's loadout.
     applyDifficulty();
@@ -245,12 +248,14 @@ void Game::deploy() {
     }
     if (operatorCanUseWeapon(startWeapon, g_set.skin)||(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_JUGGERNAUT&&startWeapon>=0&&startWeapon<WEAPON_COUNT)) curWeapon = startWeapon;
     std::fill(std::begin(prt.xpEvent), std::end(prt.xpEvent), 0); prt.xpBonus = 0;   // post-match XP breakdown
+    if(!net.active()||net.isHost())mutators::applyDerived(matchApplied,pvpSel);   // infinite-ammo / heavy-dropkick derivation
     progSpawnApply();        // active Armory loadout: primary / secondary, attachments, grenade (prog_game.cpp)
     state = ST_PLAY;
     const bool offlinePvp = !net.active() && gameMode == MODE_DEATHMATCH && pvpRulesForMap(mapIndex);
     const bool lanPvpHost = net.active() && !net.coop() && net.isHost();
     if (gameMode != MODE_EXTRACTION && (offlinePvp || lanPvpHost) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
     if(pvpOn()&&!christmasOn()&&(!net.active()||net.isHost())&&!demo){showLoading(mapDisplayName((int)mapIndex), .9f, loadingPvp);startPvpBots();}
+    if(pvpOn())mutatorBanner();
     if (gameMode == MODE_EXTRACTION) { extractionStart(); }
     else if (gameMode == MODE_GAUNTLET) {
         wave = 0;
@@ -587,6 +592,7 @@ void Game::update(float dt) {
 
 void Game::updatePlayer(float dt) {
     updatePlayerMotion(dt);
+    p4WallRunUpdate(dt);   // Phase 4 wall-run momentum
     dropkickTick(dt);   // landing recovery / cooldown / exhaustion (dropkick.cpp)
     flintFallProtectT = std::max(0.0f, flintFallProtectT - dt);   // Flint-Knock self-launch fall protection
     updateLocoState(dt);
@@ -711,7 +717,9 @@ void Game::updatePlayerMotion(float dt) {
     if(infectionOn())moveScale*=pvpm.infectionSpeed(pvpLocalId());
     if(stimT>0)moveScale*=1.14f;
     if(christmasOn())moveScale*=christmas.moveScale(pvpLocalId());
-    moveScale*=pvpm.evolutionRushScale(pvpLocalId())*riotSpeed*trav.speedMul;     // trav: shallow water slowdown (1.0 elsewhere)
+    if(newModeOn())moveScale*=pvpm.nmSpeedScale(pvpLocalId());   // loot carry slow / evolve form speed
+    moveScale*=pvpm.evolutionRushScale(pvpLocalId())*riotSpeed*trav.speedMul;
+    moveScale*=mutators::speedScale(matchApplied,mutatorMode());   // SPEED mutator (1.5x)     // trav: shallow water slowdown (1.0 elsewhere)
     const float sprintTop=gait.sprint*modesSprintMul()*moveScale;
     player.slideCooldown=std::max(0.f,player.slideCooldown-dt);
     player.slideT=std::max(0.f,player.slideT-dt);
@@ -925,11 +933,11 @@ void Game::updatePlayerMotion(float dt) {
         return;
     }
 
-    const float GRAVITY = 20.0f*evolutionChaosGravityScale()*rocketRiotGravityScale()*(harpy?INFECTION_HARPY_GRAVITY:1.f), JUMP_SPEED = harpy?INFECTION_HARPY_JUMP:modern?tune.jumpSpeed:rocketRiotJumpSpeed();
+    const float GRAVITY = 20.0f*evolutionChaosGravityScale()*rocketRiotGravityScale()*mutators::gravityScale(matchApplied,mutatorMode())*(harpy?INFECTION_HARPY_GRAVITY:1.f), JUMP_SPEED = (harpy?INFECTION_HARPY_JUMP:modern?tune.jumpSpeed:rocketRiotJumpSpeed())*mutators::jumpScale(matchApplied,mutatorMode());
     const float GROUND_ACCEL = modern?tune.accel:refined?10.0f:6.0f, AIR_ACCEL = harpy?3.8f:12.0f, AIR_WISH_CAP = harpy?maxSpeed:0.76f;
     const auto* movementActor=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
     const bool runner=movementActor&&movementActor->team==INFECTION_INFECTED&&movementActor->infection.kind==INFECTION_RUNNER;
-    const float FRICTION = modern?tune.friction:refined?8.5f:6.0f, STOP_SPEED = modern?tune.stopSpeed:1.9f*riotSpeed, MAX_AIR_SPEED = (runner?16.1f:knockoutOn()?16.f:11.5f)*riotSpeed;
+    const float FRICTION = modern?tune.friction:refined?8.5f:6.0f, STOP_SPEED = modern?tune.stopSpeed:1.9f*riotSpeed, MAX_AIR_SPEED = (runner?16.1f:knockoutOn()?16.f:11.5f)*riotSpeed*mutators::speedScale(matchApplied,mutatorMode());
     // fall damage: fallDamage() in collision.h (C6)
 
     float wishLen = std::min(1.0f, length(wish));
@@ -1050,7 +1058,7 @@ void Game::updatePlayerMotion(float dt) {
         }
     }
     if (!player.onGround) {
-        player.vel.y = std::max(rocketRiotGravityScale()<1?-8.5f:-40.f, player.vel.y - GRAVITY * dt);
+        player.vel.y = std::max(rocketRiotGravityScale()<1?-8.5f:mutators::terminalVelocity(matchApplied,mutatorMode()), player.vel.y - GRAVITY * dt);
         float newY = player.pos.y + player.vel.y * dt;
         if (player.vel.y > 0.0f) {
             float ceil = ceilingHeightAt(player.pos.x, player.pos.z, PR, player.pos.y + 0.05f);
@@ -1914,6 +1922,8 @@ int Game::grenadeCount(int type) const {
     if(type==GT_EMP)return empCharges;
     if(type==GT_STIM)return stimCharges;
     if(type==GT_AMMO_CRATE)return ammoCrateCharges;
+    if(type==GT_BREACH_CHARGE)return matchApplied.newGadgets?breachCharges:0;
+    if(type==GT_TROPHY)return matchApplied.newGadgets?trophyCharges:0;
     return type == GT_FLASH ? flashGren : (type == GT_SMOKE ? smokeGren : grenades);
 }
 
@@ -1945,6 +1955,8 @@ void Game::throwGrenade() {
     if(type==GT_DRONE){pvpDroneRelease();return;}
     if(type==GT_STIM){cooking=false;cookT=0;useCombatStim();return;}
     if(type==GT_AMMO_CRATE){cooking=false;cookT=0;deployAmmoCrate();return;}
+    if(type==GT_BREACH_CHARGE){cooking=false;cookT=0;p4DeployBreach();return;}
+    if(type==GT_TROPHY){cooking=false;cookT=0;p4DeployTrophy();return;}
     if(type==GT_GUNSHIP){cooking=false;cookT=0;gunshipLaunch();return;}
     if(type==GT_SENTRY){
         cooking=false;cookT=0;
@@ -2013,6 +2025,8 @@ void Game::updateGrenadeInput(float dt) {
     if(grenadeType==GT_GUNSHIP){cooking=false;cookT=0;if(press)gunshipLaunch();return;}
     if(grenadeType==GT_STIM){cooking=false;cookT=0;if(press)useCombatStim();return;}
     if(grenadeType==GT_AMMO_CRATE){cooking=false;cookT=0;if(press)deployAmmoCrate();return;}
+    if(grenadeType==GT_BREACH_CHARGE){cooking=false;cookT=0;if(press)p4DeployBreach();return;}
+    if(grenadeType==GT_TROPHY){cooking=false;cookT=0;if(press)p4DeployTrophy();return;}
     if (press && !cooking) {
         if (!down) { throwGrenade(); return; }
         if (grenadeCount(grenadeType) > 0 && throwTimer <= 0.0f && meleeTimer <= 0.0f) { cooking = true; cookT = 0; audio.play(SND_SLIDE, 0.25f, 0.0f, 1.5f); }
@@ -2028,7 +2042,7 @@ void Game::updateGrenadeInput(float dt) {
 }
 
 int Game::grenadeArc(Vec3* out, int maxPts) const {
-    if(grenadeType==GT_DECOY||grenadeType==GT_DRONE||grenadeType==GT_GUNSHIP||grenadeType==GT_ANTIAIR||grenadeType==GT_SENTRY||grenadeType==GT_DSHK||grenadeType==GT_STIM||grenadeType==GT_AMMO_CRATE)return 0;
+    if(grenadeType==GT_DECOY||grenadeType==GT_DRONE||grenadeType==GT_GUNSHIP||grenadeType==GT_ANTIAIR||grenadeType==GT_SENTRY||grenadeType==GT_DSHK||grenadeType==GT_STIM||grenadeType==GT_AMMO_CRATE||grenadeType==GT_BREACH_CHARGE||grenadeType==GT_TROPHY)return 0;
     Vec3 p, v;
     grenadeThrowInit(p, v);
     int n = 0;
@@ -2203,6 +2217,8 @@ void Game::refillGadgetCharges() {
     empCharges = EMP_START_COUNT;
     stimCharges = STIM_START_COUNT;
     ammoCrateCharges = AMMO_CRATE_START_COUNT;
+    breachCharges = BREACH_CHARGE_START_COUNT;
+    trophyCharges = TROPHY_START_COUNT;
     stimT = 0.0f;
     ammoCrateT = ammoCrateAcc = 0.0f;
 }
@@ -2253,6 +2269,14 @@ void Game::detonateGrenade(Grenade& g) {
             p.size0 = 0.8f; p.size1 = 3.2f; p.alpha = 0.40f; p.additive = 0; p.texKind = 3;
             fx.ps.push_back(p);
         }
+        return;
+    }
+    if(g.type==GT_TROPHY)return;   // Phase 4: device expiry, no blast
+    if(g.type==GT_BREACH_CHARGE){
+        // Blast + stun; explode() also damages destructible cover/structure
+        // pieces where present. There are no generic doors to breach.
+        shockBlast(g.pos);
+        explode(g.pos, g.radius, g.dmg, g.selfDmg);
         return;
     }
     if(g.type==GT_SHOCK){shockBlast(g.pos);return;}
@@ -2387,7 +2411,7 @@ void Game::meleeStrike() {
     Vec3 ro = cameraPos();
     const float reach = infectionInfected(pvpLocalId())&&pvpm.find(pvpLocalId())->infection.kind==INFECTION_TELEPORTER ? INFECTION_TELEPORT_REACH : katana ? (stage == 1 ? 3.9f : 3.3f) : 2.7f;
     const float dmgMul = katana ? (stage == 0 ? 1.0f : (stage == 1 ? 320.0f / 240.0f : 2.0f)) : 1.0f;
-    const float baseDmg = katana ? 85.0f : 55.0f;
+    const float baseDmg = mutators::meleeDamage(matchApplied, mutatorMode(), katana ? 85.0f : 55.0f);   // ONE-HIT MELEE mutator
     const float halfCos = std::cos(deg2rad(infectionInfected(pvpLocalId()) ? 44.f : stage == 2 ? 65.f : 55.f));
 
     float dogHit;if(katana&&evoDogsShot(ro,f,reach,W_KATANA,++sentryRuntime.request,0,dogHit)){katanaChain=0;return;}
@@ -3151,6 +3175,11 @@ void Game::updateGrenadesStep(float dt) {
                 else if (dud) { g.alive = false; audio.playAt(SND_BOUNCE, g.pos, cameraPos(), cameraRight(), 0.6f, 0.6f); }
                 else rpgBlast(g, g.pos);
             } else if (g.restT < 0.0f) rpgTrail(g, dt);
+            continue;
+        }
+        if(g.type==GT_BREACH_CHARGE||g.type==GT_TROPHY){   // Phase 4 planted charges
+            g.fuse-=dt;
+            if(g.fuse<=0)detonateGrenade(g);
             continue;
         }
         g.netAge+=dt;

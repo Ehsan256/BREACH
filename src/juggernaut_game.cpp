@@ -1,15 +1,23 @@
 #include "game.h"
+#include "phase4.h"
 #include <algorithm>
 
 bool Game::juggernautOn() const { return pvpOn() && pvpm.mode==PVP_JUGGERNAUT; }
 float Game::pvpMaxHealth(int id) const {
     if (infectionOn()) return pvpm.infectionHealth(id);
     if(christmasOn())return christmas.isSanta(id)?1000.f:100.f;
-    return juggernautOn() && id==pvpm.juggernautId ? (float)pvpm.juggernautHealth : huntMaxHealth(id);
+    if(newModeOn()&&pvpm.nmMaxHealth(id)>0)return pvpm.nmMaxHealth(id) * (matchApplied.partyLobby&&pvpm.find(id)?p4::handicapForMode({pvpm.find(id)->handicapHp,1,1},true).hp:1.f);
+    { float base = juggernautOn() && id==pvpm.juggernautId ? (float)pvpm.juggernautHealth : huntMaxHealth(id);
+      if (matchApplied.partyLobby) if (const auto* p = pvpm.find(id)) {
+          const bool special = juggernautOn()||huntOn()||christmasOn()||deathRaceOn();
+          base *= p4::handicapForMode({p->handicapHp,1,1}, special).hp;
+      }
+      return base; }
 }
 float Game::pvpMaxArmor(int id) const {
     if (infectionOn()) return 0;
     if(christmasOn())return 0;
+    if(skyfallOn()||evolveOn())return 0;
     return juggernautOn() && id==pvpm.juggernautId ? PVP_JUGGERNAUT_ARMOR : huntMaxArmor(id);
 }
 void Game::juggernautUpdate(float dt) {

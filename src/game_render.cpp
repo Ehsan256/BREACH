@@ -1,4 +1,5 @@
 #include "game.h"
+#include "phase4.h"
 #include "death_race_cockpit.h"
 #include "screen_ao.h"
 #include "hunt_props.h"
@@ -373,7 +374,10 @@ void Game::render() {
     sceneFrame.vp=vp;sceneFrame.camPos=camPos;
     beginArmoryGlassFrame(*this);
     gfxperf::passBegin(GP_DEPTH);
-    if(!(dbg&8)) {
+    // Phase 4 (#16): depth prepass skipped on LOW/MEDIUM when perf scaling
+    // is on (host toggle). AO below already follows its quality policy.
+    const p4::PerfTier p4Tier = p4::perfTier(gfxQuality, matchApplied.perfScaling);
+    if(!(dbg&8) && p4Tier.depthPrepass) {
         const bool aerialBsp=aerial&&dust2Active();
         if(aerialBsp)glDisable(GL_CULL_FACE);
         glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
@@ -388,7 +392,7 @@ void Game::render() {
     gfxperf::passEnd(GP_DEPTH);
     gfxperf::passBegin(GP_AO);
     screenAoRender(usePost?post.sceneFbo:0,usePost&&!(dbg&8)?post.sceneDepth:0,
-                   usePost?post.w:width,usePost?post.h:height,usePost?post.rw:width,usePost?post.rh:height,proj,gfxQuality);
+                   usePost?post.w:width,usePost?post.h:height,usePost?post.rw:width,usePost?post.rh:height,proj,p4Tier.ao?gfxQuality:0);
     gfxperf::passEnd(GP_AO);
     gfxperf::passBegin(GP_WORLD);
     if (!(dbg & 8)) drawScene(vp, view, camPos);
@@ -785,7 +789,8 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     }
 
     dshkDraw();             // dshk.cpp: the emplaced DShK 38 while the player is on it
-    modesDrawWorld();       // modes_glue.cpp: dog tags, crates, sentries, bomb, hardpoint pillars (no-op without a PvP match)
+    modesDrawWorld();
+    nmDrawWorld();   // Phase 3 loot/zone/nitro/taunt markers       // modes_glue.cpp: dog tags, crates, sentries, bomb, hardpoint pillars (no-op without a PvP match)
     waveSupportDrawWorld();
     coopTacticsDrawWorld();
 
@@ -1006,6 +1011,15 @@ void Game::drawHUD(const Mat4& vp) {
         return;
     }
     if (gameMode == MODE_EXTRACTION && ex.result) { extractionDrawHud(vp); return; }
+    // NO HUD mutator: keep only damage feedback (flash, direction arcs via
+    // drawHudFx) and the scoreboard; pause/summary above already returned.
+    if (mutatorOn(mutators::NO_HUD) && state == ST_PLAY) {
+        if (player.damageFlash > 0.001f) hud.rect(0, 0, W, H, Vec4(0.55f, 0.04f, 0.02f, player.damageFlash * 0.30f));
+        drawLowHealthFx();
+        drawHudFx(vp);
+        if (keys[VK_TAB]) drawScoreboard();
+        return;
+    }
     if(gunshipActive()){gunshipDrawHud(vp);if(keys[VK_TAB])drawScoreboard();return;}
     auto thermalHint=[&]() {
         if(!thermalActive()||scopeFade>.5f||wpnMenuOpen)return;
@@ -1039,7 +1053,7 @@ void Game::drawHUD(const Mat4& vp) {
     { extern void tutorialDraw(Game&); tutorialDraw(*this); }   // tutorial prompt in the HUD prompt zone (tutorial_game.cpp)
     if(antiAirHandsBusy()&&state==ST_PLAY) {
         drawMinimap();hudDrawScoreBar();antiAirDrawHud(vp);drawHudFx(vp);airDrawHud(vp);
-        if(pvpOn()&&!christmasOn()){pvpDrawHud();pvpDrawDroneHud(vp);}
+        if(pvpOn()&&!christmasOn()){pvpDrawHud();nmHud();pvpDrawDroneHud(vp);}
         if(gameMode==MODE_EXTRACTION)extractionDrawHud(vp);
         thermalHint();
         if(keys[VK_TAB])drawScoreboard();return;
@@ -1185,6 +1199,7 @@ void Game::drawHUD(const Mat4& vp) {
         }
 
         hudDrawEquipment();     // lethal / tactical / field upgrade cells
+        p4CaptionsDraw();       // Phase 4 captions
     }
     (void)def;
 

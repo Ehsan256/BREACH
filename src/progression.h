@@ -36,9 +36,10 @@ int weaponXpValue(int ev);                // weapon XP granted to the weapon use
 // ---- unlock rules ----
 enum AttKind { ATT_OPTIC = 0, ATT_SUPP, ATT_GRIP };
 
-// CH_FUN_WIN param: 0 = Infection, 1 = Evolution (prog_game.cpp maps the live mode; progression stays mode-agnostic).
+// CH_FUN_WIN param: 0 = Infection, 1 = Evolution, 2..6 = Skyfall/Prop Panic/Derby/Loot Run/Evolve! (prog_game.cpp maps the live mode).
 enum ChKind { CH_KILLS = 0, CH_HEADSHOTS, CH_WAVES, CH_OBJECTIVES, CH_WEAPON_KILLS, CH_XP,
-              CH_CONVERSIONS, CH_SURVIVE, CH_EVOLUTION, CH_FUN_WIN, CH_DROPKICK_KILLS, CH_COUNT };
+              CH_CONVERSIONS, CH_SURVIVE, CH_EVOLUTION, CH_FUN_WIN, CH_DROPKICK_KILLS,
+              CH_RINGOUTS, CH_LOOT_BANKED, CH_EVOLVE_FORMS, CH_PROP_SURVIVE, CH_DERBY_WRECKS, CH_COUNT };   // Phase 3 kinds appended (slot 2 only)
 struct ChallengeDef { int kind = 0, param = 0, target = 1, reward = 0; };
 void dailyChallenges(int day, ChallengeDef out[3]);       // deterministic from the day number
 void weeklyChallenges(int week, ChallengeDef out[3]);

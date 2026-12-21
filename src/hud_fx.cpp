@@ -922,6 +922,15 @@ void Game::drawScoreboard() {
                 if(const auto* peer=net.findById(p.id))r.name="L"+std::to_string(peer->level)+" "+illusion.name;
             }
             r.juggernaut=juggernautOn()&&p.id==pvpm.juggernautId;r.held=p.objective;
+            // Phase 4: handicaps are visible on the scoreboard; voice state too.
+            if(matchApplied.partyLobby&&(p.handicapHp!=1||p.handicapDmg!=1||p.handicapRespawn!=1)){
+                char hb[64];snprintf(hb,sizeof hb," [HC %.2gx/%.2gx/%.2gx]",p.handicapHp,p.handicapDmg,p.handicapRespawn);
+                r.name+=hb;
+            }
+            if(matchApplied.captionsVoice&&net.active()){
+                if(netxVoiceMuted(*this,p.name))r.name+=" [MUTED]";
+                else if(netxVoiceSpeaking(*this,p.id))r.name+=" [VOICE]";
+            }
             rows.push_back(r);
         }
         std::sort(rows.begin(),rows.end(),[](const Row& a,const Row& b){return a.score!=b.score?a.score>b.score:a.kills!=b.kills?a.kills>b.kills:a.deaths<b.deaths;});

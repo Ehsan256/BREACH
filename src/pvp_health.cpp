@@ -1,4 +1,5 @@
 #include "game.h"
+#include "phase4.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -53,16 +54,50 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if(christmas.santaFreeze>0&&attacker>=0&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0)return false;
     }
     if(rocketArenaOn()&&attacker>=0&&weapon!=RIOT_WEAPON)return false;
+    // Phase 3 fixed kits, host-enforced.
+    if(skyfallOn()&&attacker>=0&&attacker!=victim){
+        if(weapon!=W_FLINTKNOCK&&weapon!=-2&&weapon!=dropkick::WEAPON)return false;
+        if(weapon==W_FLINTKNOCK)damage=newmodes::SKY_GUN_DAMAGE;   // the shove is the weapon
+        pvpm.nmNoteKnock(attacker,victim,weapon);
+    }
+    if(evolveOn()&&attacker>=0&&attacker!=victim){
+        if(weapon!=-2&&weapon!=dropkick::WEAPON)return false;
+        if(weapon==-2){
+            const auto* shooter=pvpm.find(attacker);
+            if(!shooter||!shooter->alive)return false;
+            if(pvpm.t+.075f<shooter->infection.nextStrike)return false;
+            const_cast<PvpPlayer*>(shooter)->infection.nextStrike=std::max(pvpm.t,shooter->infection.nextStrike)+newmodes::evolveClawCooldown(shooter->evolutionStage);
+            damage=newmodes::evolveClawDamage(shooter->evolutionStage);head=false;
+        }
+    }
+    if(propPanicOn()&&attacker>=0&&attacker!=victim){
+        const auto* shooter=pvpm.find(attacker);
+        if(!shooter||shooter->team==0)return false;   // props are unarmed
+    }
+    if(lootRunOn()&&attacker>=0&&attacker!=victim&&weapon==-2)pvpm.nmSnatch(attacker,victim);   // melee snatch rides the bash
+    // Weapon mutators, host-enforced: a firearm outside the mutator pool never
+    // deals damage, whatever the client claims to carry. Melee (-2, katana)
+    // and the dropkick stay legal; world damage (weapon -1) is untouched.
+    if(attacker>=0&&attacker!=victim&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0&&
+       mutators::weaponMutatorOn(matchApplied,pvpm.mode)&&!mutatorWeaponAllowed(weapon))return false;
     if (infectionOn() && pvpm.infection.phase != INFECTION_ACTIVE) return false;
     PvpPlayer* target=pvpm.find(victim);
     if(!target||!target->alive||target->health<=0||pvpm.isProtected(victim))return false;
+    // Phase 4 handicap damage multiplier (host choke point; special-health
+    // modes capped). World/self damage and fixed-kit modes are untouched.
+    if (matchApplied.partyLobby && attacker>=0 && attacker!=victim && !infectionOn() &&
+        !skyfallOn() && !evolveOn() && !propPanicOn())
+        if (const auto* atk = pvpm.find(attacker)) {
+            const bool special = juggernautOn()||huntOn()||christmasOn()||deathRaceOn()||derbyOn();
+            damage *= p4::handicapForMode({1,atk->handicapDmg,1}, special).dmg;
+        }
     // Dropkick host rules: OFF refuses kick damage outright, NORMAL/HEAVY cap
     // it host-side (fall credit below re-labels world damage later and is
     // not capped). A knocked-down attacker cannot deal direct damage;
     // already-launched grenades/traps (other weapon ids) still resolve.
     if(weapon==dropkick::WEAPON&&attacker>=0&&attacker!=victim){
-        if(!dropkick::settingEnabled(matchApplied.dropkick))return false;
-        damage=std::min(damage,dropkick::pvpDamage(matchApplied.dropkick));
+        if(!skyfallOn()&&!evolveOn()&&!dropkick::settingEnabled(matchApplied.dropkick))return false;   // forced in Skyfall/Evolve!
+        damage=std::min(damage,dropkick::pvpDamage(skyfallOn()||evolveOn()?dropkick::NORMAL:matchApplied.dropkick));
     }
     if(attacker>=0&&attacker!=victim&&dropkickHostKnocked(attacker)&&
        (weapon==dropkick::WEAPON||weapon==-2||(weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0)))return false;

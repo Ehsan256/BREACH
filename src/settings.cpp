@@ -374,6 +374,8 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "crosshair_color")) g_set.chColor = clampI(iv, 0, 5);
         else if (!strcmp(k, "crosshair_size")) g_set.chSize = clampF(fv, 0.5f, 2.0f);
         else if (!strcmp(k, "damage_numbers")) g_set.showDamageNumbers = iv != 0;
+        else if (!strcmp(k, "captions")) g_set.captions = iv != 0;
+        else if (!strcmp(k, "voice_mutes")) g_set.voiceMutes = v;
         else if (!strcmp(k, "auto_reload")) g_set.autoReload = iv != 0;
         else if (!strcmp(k, "auto_upgrade")) g_set.autoUpgrade = iv != 0;
         else if (!strcmp(k, "primary_weapon")) g_set.primary = iv >= -1 && iv < WEAPON_COUNT ? iv : clampI(iv, -1, MODERN_WEAPON_COUNT - 1);
@@ -383,7 +385,7 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strncmp(k, "hostcfg_", 8)) {
             // Host-config preference; unknown toggle keys are kept out so a config written by a
             // newer build cannot poison this one, values clamp through the registry on apply.
-            if (hostcfg::findToggle(k + 8)) g_set.hostTogglePrefs[k + 8] = iv;
+            if (hostcfg::findToggle(k + 8) || !strcmp(k + 8, "mutator_mask")) g_set.hostTogglePrefs[k + 8] = iv;
         }
         else {
             for (int a = 0; a < ACT_COUNT; a++)
@@ -520,6 +522,8 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "crosshair_color=%d\r\n", g_set.chColor);
     fprintf(f, "crosshair_size=%.2f\r\n", g_set.chSize);
     fprintf(f, "damage_numbers=%d\r\n", g_set.showDamageNumbers ? 1 : 0);
+    fprintf(f, "captions=%d\r\n", g_set.captions ? 1 : 0);
+    fprintf(f, "voice_mutes=%s\r\n", g_set.voiceMutes.c_str());
     fprintf(f, "auto_reload=%d\r\n", g_set.autoReload ? 1 : 0);
     fprintf(f, "auto_upgrade=%d\r\n", g_set.autoUpgrade ? 1 : 0);
     fprintf(f, "primary_weapon=%d\r\n", g_set.primary);
@@ -527,7 +531,7 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "practice_all_weapons=%d\r\n", g_set.practiceAllWeapons ? 1 : 0);
     fprintf(f, "character_skin=%d\r\n", g_set.skin);
     for (const auto& kv : g_set.hostTogglePrefs)
-        if (hostcfg::findToggle(kv.first.c_str())) fprintf(f, "hostcfg_%s=%d\r\n", kv.first.c_str(), kv.second);
+        if (hostcfg::findToggle(kv.first.c_str()) || kv.first == "mutator_mask") fprintf(f, "hostcfg_%s=%d\r\n", kv.first.c_str(), kv.second);
     for (int a = 0; a < ACT_COUNT; a++) fprintf(f, "%s=%d\r\n", ACT_CFG[a], g_set.key[a]);
     fclose(f);
     g_setDirty = false;

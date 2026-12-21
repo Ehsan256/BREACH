@@ -64,6 +64,16 @@ bool Game::loadoutNetAccept(int sender,int epoch,int life,unsigned req,bool grac
     const bool swap=!peer->loadout.empty()&&(pvpOn()?peer->loadoutLife==life&&peer->loadoutEpoch==epoch:grace);
     if(swap&&Net::steadyNow()-peer->loadoutSpawnAt>8.f){net.hostSetLoadout(sender,life,req,peer->loadout);return false;}
     const bool legal=netLoadoutValidate(wanted,loadoutPolicyFor(sender),op,peer->team)==0;
+    // Weapon mutators: host validates legality, not equality (random kits
+    // differ per peer). Illegal builds are replaced with the forced kit and
+    // the answer below carries it back to the owner.
+    if(mutators::weaponMutatorOn(matchApplied,mutatorMode())){
+        for(int g=0;g<2;g++)if(!mutatorWeaponAllowed(wanted.build[g].weapon)){
+            wanted.build[g]=armory::WeaponConfig();
+            wanted.build[g].weapon=mutatorOn(mutators::FLINT_KNOCK_ONLY)?W_FLINTKNOCK:W_DEAGLE;
+        }
+        wanted.streaks={armory::SS_NONE,armory::SS_NONE,armory::SS_NONE};
+    }
     if(!swap)peer->loadoutSpawnAt=Net::steadyNow();
     net.hostSetLoadout(sender,life,req,netLoadoutEncode(wanted));
     return legal;
@@ -165,7 +175,7 @@ void Game::netPushLocal() {
     for(auto& peer:net.players()){
         const auto* actor=infectionOn()?pvpm.find(peer.id):nullptr;
         const bool runner=actor&&actor->team==INFECTION_INFECTED&&actor->infection.kind==INFECTION_RUNNER;
-        peer.motion.maximumSpeed=deathRaceOn()?50.f:infectionStalkerActive(peer.id)?38.f:infectionGrappleActive(peer.id)?infectionRopeSpeedLimit(actor->infection.grapple)+3.f:runner?21.f:fastMotion||infectionFlying(peer.id)?24.f:15.f;
+        peer.motion.maximumSpeed=(deathRaceOn()?50.f:infectionStalkerActive(peer.id)?38.f:infectionGrappleActive(peer.id)?infectionRopeSpeedLimit(actor->infection.grapple)+3.f:runner?21.f:fastMotion||infectionFlying(peer.id)?24.f:15.f)*mutators::speedScale(matchApplied,mutatorMode());   // SPEED mutator raises the peer cap
     }
     net.localArmory=[this](int weapon) {
         int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);
@@ -179,6 +189,7 @@ void Game::netPushLocal() {
     net.armoryGate=[this](int shooter,const armory::WeaponConfig& c) {
         const auto* peer=net.findById(shooter);if(!peer)return false;
         if(huntOn())return huntWeaponAllowed(shooter,c.weapon)&&netArmoryAllowed(c,ARMORY_NET_EVOLUTION,peer->skin,peer->team,c.weapon);
+        if(mutators::weaponMutatorOn(matchApplied,mutatorMode())&&!mutatorWeaponAllowed(c.weapon))return false;
         const auto policy=loadoutPolicyNow().net;
         const auto* p=pvpm.find(shooter);
         return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpm.evolutionWeapon(p->evolutionStage):-1);
@@ -745,7 +756,7 @@ void Game::drawNetPlayers() {
         tmp.flinch=std::max(0.f,tmp.flinch-frameTime*3.4f);
         tmp.hitFlash=std::max(0.f,tmp.hitFlash-frameTime);
         tmp.faceId = 0;
-        const auto* infectionActor = infectionOn() ? pvpm.find(p.id) : nullptr;
+        const auto* infectionActor = (infectionOn()||evolveOn()) ? pvpm.find(p.id) : nullptr;   // Evolve! forms reuse the creature body
         const bool disguised=infectionShapeHuman(p.id);
         const auto* disguise=disguised?&infectionActor->infection.shape:nullptr;
         const int shownSkin=disguised?disguise->skin:p.skin;
@@ -768,8 +779,8 @@ void Game::drawNetPlayers() {
             tmp.stowedMelee=shownWeapon==W_KATANA?-1:worn.melee;
         }
         if (infectionOn() && (!infectionActor || !infectionActor->connected)) continue;
-        const bool infected = infectionInfected(p.id)&&!disguised;
-        tmp.shifterForm=infected&&infectionActor->infection.kind==INFECTION_SHAPE_SHIFTER;
+        const bool infected = infectedFormOn(p.id)&&!disguised;
+        tmp.shifterForm=infectionOn()&&infected&&infectionActor->infection.kind==INFECTION_SHAPE_SHIFTER;
         tmp.shifterAge=tmp.shifterForm&&infectionActor->infection.shape.serial?pvpm.t-infectionActor->infection.shape.at:-10;
         tmp.zombie = infected;tmp.creature=-1;tmp.scale=1;
         if(infected){tmp.creature=infectionClassDef(infectionActor->infection.kind).creature;tmp.netId=100000+p.id;}
@@ -822,7 +833,7 @@ void Game::drawNetPlayers() {
         if (infected) {
             const bool striking = p.alive && (tmp.presentation.flags & WP_MELEE) != 0;
             const float progress = tmp.presentation.actionU / 1000.f;
-            if (striking && !wasStriking && progress < .56f && !infectionInfected(pvpLocalId()))
+            if (infectionOn() && striking && !wasStriking && progress < .56f && !infectionInfected(pvpLocalId()))
                 infectionVoiceAttack(p.id, tmp.pos, (tmp.presentation.flags & WP_CLAW_LUNGE) != 0);
             tmp.presentation.flags &= WP_SPRINT | WP_CROUCH | WP_MELEE | WP_CLAW_LUNGE | WP_KNOCKDOWN;
             // Knocked-down infected: no operator graph, so the fallen weight
