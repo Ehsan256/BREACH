@@ -160,10 +160,10 @@ void deathRaceDrive(DeathRaceCar& c,const DeathRaceInput& input,float dt,const D
         c.steer=lerpf(c.steer,steer,1-std::exp(-h*12));
         if(input.brake&&!c.drifting)c.speed*=std::max(0.f,1-config.braking*h/std::max(1.f,std::fabs(c.speed)));
         else if(throttle*c.speed<-.1f)c.speed+=throttle*config.braking*h;
-        else c.speed+=throttle*config.acceleration*engine*((c.boosting?config.nitroAcceleration:1.f)+.25f*pursuit+(burst?.75f:0)+(fastLane?.65f:0))*h;
+        else c.speed+=throttle*config.acceleration*engine*((c.boosting?config.nitroAcceleration:1.f)+.25f*pursuit+(burst?.75f:0))*h;
         if(towing)c.speed+=21*h;
         c.speed*=std::exp(-h*((std::fabs(throttle)<.02f&&!towing&&c.swap<=0?1.2f:.11f)+(c.surface==2?.6f:0)));
-        const float laneBoost=r.route==circuit::pass?.36f:r.route<=circuit::timber?.59f:.52f;
+        const float laneBoost=.12f; // shortcut is a small edge, not mandatory
         const float cap=std::min(48.f,config.topSpeed*(1-tireLoss*.065f)*
             ((c.boosting?config.nitroSpeed:1.f)+pursuit*config.pursuitSpeed+(burst?.30f:0)+(towing?.56f:fastLane?laneBoost:0)));
         if(c.speed>cap)c.speed=std::max(cap,std::min(previousSpeed,c.speed)-12*h);
@@ -184,13 +184,13 @@ void deathRaceDrive(DeathRaceCar& c,const DeathRaceInput& input,float dt,const D
         c.vel.x=lerpf(c.vel.x,wanted.x,grip);c.vel.z=lerpf(c.vel.z,wanted.z,grip);
         c.pos.x+=c.vel.x*h;c.pos.z+=c.vel.z*h;
         float side;auto road=deathRaceProject(c.pos,&side);float edge=road.halfWidth-1.55f;
-        circuit::routeDrive(c,road,prior,side,edge);
+        circuit::routeDrive(c,road,prior,side,edge,h);
         prior=road.distance;
         const float advance=dot(flat(c.pos-previous),road.tangent);
         c.slip=length2(flat(c.vel))>1?angle(yawOf(c.vel)-c.yaw):0;
         const bool controlled=c.drifting&&r.skid==0&&advance>h*8&&std::fabs(c.slip)>.08f&&std::fabs(c.slip)<.85f&&std::fabs(side)<edge-.25f;
         c.driftTime=controlled?std::min(4.f,c.driftTime+h):std::max(0.f,c.driftTime-h*3);
-        if(!c.boosting&&advance>h*4){
+        if(c.driverAlive&&!c.boosting&&advance>h*4){
             const float base=controlled?config.driftCharge*(1+std::min(1.f,c.driftTime*.25f)):config.driveCharge;
             c.nitro=std::min(config.nitroCapacity,c.nitro+h*(base+pursuit*config.pursuitCharge)*(r.finalLap?1.3f:1));
         }
@@ -233,7 +233,7 @@ void deathRaceDrive(DeathRaceCar& c,const DeathRaceInput& input,float dt,const D
 
 void DeathRaceState::reset(int ep,const DeathRaceConfig& cfg){
     *this=DeathRaceState();epoch=ep;config=cfg;left=cfg.seconds;countdown=cfg.countdown;
-    for(int t=0;t<2;++t){cars[t].health=cfg.health;cars[t].nitro=cfg.nitroCapacity*.6f;cars[t].tires.fill(cfg.tireHealth);cars[t].zones.fill(cfg.zoneHealth);recover(t,false);cars[t].protect=0;}
+    for(int t=0;t<2;++t){cars[t].health=cfg.health;cars[t].nitro=cfg.nitroCapacity*.6f;cars[t].tires.fill(cfg.tireHealth);cars[t].zones.fill(cfg.zoneHealth);recover(t,false);cars[t].protect=DEATH_RACE_WEAPONS_GRACE;cars[t].launchers=DEATH_RACE_LAUNCHERS_PER_LAP;cars[t].driverDeadFor=0;}
     event=0;
 }
 int DeathRaceState::teamOf(int id)const{if(id>0)for(int t=0;t<2;++t)if(cars[t].driver==id||cars[t].gunner==id)return t;return -1;}
@@ -252,21 +252,63 @@ void DeathRaceState::roster(const std::vector<DeathRaceActor>& list){
         c.driverAlive=driver&&driver->alive;c.gunnerAlive=gunner&&gunner->alive;
     }
 }
+bool DeathRaceState::weaponsLive(int t)const{
+    return phase==DR_RACING&&t>=0&&t<2&&time>=DEATH_RACE_WEAPONS_GRACE&&cars[t].passed>=DEATH_RACE_WEAPONS_GATE;
+}
+float DeathRaceState::weaponsLiveIn(int t)const{
+    // Time left on the lock; the gate condition can extend it past zero,
+    // so HUDs should pair this with weaponsLive() ("...AT GATE 2").
+    if(t<0||t>1||weaponsLive(t))return 0;
+    return phase==DR_RACING?std::max(0.f,DEATH_RACE_WEAPONS_GRACE-time):DEATH_RACE_WEAPONS_GRACE;
+}
+bool DeathRaceState::consumeLauncher(int id){
+    const int t=teamOf(id);
+    if(t<0||!weaponsLive(t)||cars[t].launchers<=0)return false;
+    --cars[t].launchers;++event;return true;
+}
+int DeathRaceState::launcherAmmo(int t)const{return t>=0&&t<2?cars[t].launchers:0;}
 bool DeathRaceState::swap(int id){
     int t=teamOf(id);if(t<0||phase==DR_FINISHED)return false;auto& c=cars[t];
-    if(!c.driverAlive||!c.gunnerAlive||c.respawn>0||c.swap>0||c.rollover>0)return false;
-    std::swap(c.driver,c.gunner);c.arcade.launchArmed=c.arcade.throttleHeld=false;
+    if(!c.gunner||!c.gunnerAlive||c.respawn>0||c.swap>0||c.rollover>0)return false;
+    if(!c.driverAlive&&c.driverDeadFor<1)return false;
+    std::swap(c.driver,c.gunner);std::swap(c.driverAlive,c.gunnerAlive);c.driverDeadFor=0;c.arcade.launchArmed=c.arcade.throttleHeld=false;
     ++c.revision;c.swap=config.swapSeconds;++event;return true;
 }
-bool DeathRaceState::damage(int t,float amount,int attacker,int part){
-    if(t<0||t>1||phase!=DR_RACING||!std::isfinite(amount)||amount<=0||part<0||part>DR_BODY)return false;auto& c=cars[t];
+bool DeathRaceState::damage(int t,float amount,int attacker,int part,int kind){
+    if(t<0||t>1||phase!=DR_RACING||!std::isfinite(amount)||amount<=0||part<0||part>DR_BODY||kind<DR_DMG_GENERIC||kind>DR_DMG_POTATO)return false;auto& c=cars[t];
     if(c.respawn>0||c.protect>0||c.health<=0)return false;
     const int owner=teamOf(attacker);if(owner==t)return false;
+    // Fair start is enforced here too, so a shot that slips past the fire
+    // gate still cannot hurt a car whose weapons are not live yet.
+    if(owner>=0&&(!weaponsLive(owner)||!weaponsLive(t)))return false;
+    // Hot Potato blast is 18% of hull. The rush caller still passes the old
+    // 36% figure generically; recognise that exact amount until it tags
+    // DR_DMG_POTATO (or passes 18% itself, which needs no scaling).
+    if(kind==DR_DMG_POTATO)amount=std::min(amount,config.health*.18f);
+    else if(kind==DR_DMG_GENERIC&&attacker==0&&std::fabs(amount-config.health*.36f)<.01f)amount=config.health*.18f;
+    // Gap-scaled weapon damage: a trailing shooter hits harder, a leader
+    // shooting back hits softer, once the cars are well separated.
+    if(owner>=0&&(kind==DR_DMG_BULLET||kind==DR_DMG_BLAST)){
+        const float gap=deathRaceProgress(c)-deathRaceProgress(cars[owner]);
+        if(gap>80)amount*=1.15f;else if(gap<-80)amount*=.85f;
+    }
     amount*=c.shield>0?1-config.shieldReduction:1.f;
-    if(part>=DR_TIRE_FL&&part<=DR_TIRE_RR){const int wheel=part-DR_TIRE_FL;const float dealt=std::min(c.tires[wheel],amount*config.tireDamageMultiplier);c.tires[wheel]-=dealt;
+    if(part>=DR_TIRE_FL&&part<=DR_TIRE_RR){const int wheel=part-DR_TIRE_FL;
+        // tireDamageMultiplier is the total bullet-to-tire scale (0.5); the
+        // bullet hull scale below must not shrink it a second time.
+        float dealt=std::min(c.tires[wheel],amount*config.tireDamageMultiplier);
+        if(kind==DR_DMG_BLAST)dealt=std::min(dealt,DEATH_RACE_BLAST_TIRE_CAP);
+        c.tires[wheel]-=dealt;
         if(owner>=0&&!cars[owner].boosting)cars[owner].nitro=std::min(config.nitroCapacity,cars[owner].nitro+dealt/config.tireHealth*config.tireReward);
-        amount*=.18f;
-    }else if(part<4){const float weak=1-clampf(c.zones[part]/config.zoneHealth,0,1);c.zones[part]=std::max(0.f,c.zones[part]-amount);amount*=1+weak*(part==DR_FRONT?.25f:.12f);}
+        // Blast hull damage is already capped on the body hit; tire hits
+        // from the same blast add no extra hull spill.
+        amount=kind==DR_DMG_BLAST?0:amount*.18f*(kind==DR_DMG_BULLET?DEATH_RACE_BULLET_HULL:1.f);
+    }else if(part<4){if(kind==DR_DMG_BULLET)amount*=DEATH_RACE_BULLET_HULL;
+        if(kind==DR_DMG_BLAST)amount=std::min(amount,DEATH_RACE_BLAST_HULL_CAP);
+        const float weak=1-clampf(c.zones[part]/config.zoneHealth,0,1);c.zones[part]=std::max(0.f,c.zones[part]-amount);amount*=1+weak*(part==DR_FRONT?.25f:.12f);
+        if(kind==DR_DMG_BLAST)amount=std::min(amount,DEATH_RACE_BLAST_HULL_CAP);
+    }else if(kind==DR_DMG_BULLET)amount*=DEATH_RACE_BULLET_HULL;
+    else if(kind==DR_DMG_BLAST)amount=std::min(amount,DEATH_RACE_BLAST_HULL_CAP);
     c.health=std::max(0.f,c.health-amount);c.lastDamager=attacker;c.lastHitPart=part;++c.hitEvent;
     if(c.health==0){c.respawn=config.respawn;c.speed=0;c.vel={};c.boosting=c.drifting=false;c.rollover=c.roll=0;++c.destructions;++c.event;++event;
         c.rush.hook=cars[1-t].rush.hook=c.rush.revenge=c.rush.skid=0;c.rush.trainStop=false;
@@ -276,7 +318,7 @@ bool DeathRaceState::damage(int t,float amount,int attacker,int part){
 void DeathRaceState::recover(int t,bool wreck){
     auto& c=cars[t];auto p=deathRaceTrackAt(c.passed*deathRaceTrackLength()/DEATH_RACE_GATES+2);
     c.pos=p.pos+Vec3(-p.tangent.z,0,p.tangent.x)*(t?2.6f:-2.6f);c.yaw=yawOf(p.tangent);
-    c.speed=c.steer=c.pitch=c.roll=0;c.vel={};c.grounded=true;c.recover=c.rollover=0;c.boosting=c.drifting=false;c.airTime=c.airDistance=c.landing=0;
+    c.speed=c.steer=c.pitch=c.roll=0;c.vel={};c.grounded=true;c.recover=c.rollover=c.driverDeadFor=0;c.boosting=c.drifting=false;c.airTime=c.airDistance=c.landing=0;
     c.acceleratorPedal=c.brakePedal=0;c.braking=false;
     c.arcade.draft=c.arcade.burst=c.arcade.pursuit=c.driftTime=0;
     c.rush.route=-1;c.rush.hook=c.rush.skid=0;c.rush.trainStop=false;
@@ -321,28 +363,49 @@ void DeathRaceState::tick(float dt,const std::vector<DeathRaceActor>& list,const
     };
     for(int t=0;t<2;++t){auto& c=cars[t];missing[t]=c.driver?0:missing[t]+dt;
         c.protect=std::max(0.f,c.protect-dt);c.swap=std::max(0.f,c.swap-dt);c.shield=std::max(0.f,c.shield-dt);
+        c.driverDeadFor=c.driverAlive?0:c.driverDeadFor+dt;
         c.collisionCooldown=std::max(0.f,c.collisionCooldown-dt);c.impact=std::max(0.f,c.impact-dt*2.5f);
         if(c.respawn>0){c.respawn=std::max(0.f,c.respawn-dt);if(c.respawn==0)recover(t,true);continue;}
         if(c.rollover>0){c.rollover=std::max(0.f,c.rollover-dt*(controls[t].recover?2.f:1.f));
             // A heavy crash rocks onto the suspension, never onto the roof.
             const float u=1-c.rollover/config.rollRecovery;c.roll=c.rollover>0?c.rollDirection*.48f*std::sin(PI*u)*std::sin(2*PI*u):0;
-            c.speed=0;c.vel={};c.boosting=c.drifting=false;continue;}
-        if(!c.driverAlive){c.speed=0;c.vel={};c.boosting=c.drifting=false;continue;}
-        if(controls[t].recover&&std::fabs(c.speed)<3){c.recover+=dt;if(c.recover>=config.recoveryHold){recover(t,false);continue;}}else c.recover=0;
+            c.speed=0;c.vel={};c.boosting=c.drifting=false;
+            if(controls[t].recover){c.recover+=dt;if(c.recover>=circuit::resetHold&&circuit::fairReset(*this,t))continue;}else c.recover=0;
+            continue;}
+        if(!c.driverAlive){c.boosting=c.drifting=false;
+            // Coast on zero input: off-throttle drag, road clamp and gravity
+            // still apply, so the car rolls to a stop instead of freezing.
+            // No gate credit while driverless; the following gate forgives it.
+            deathRaceDrive(c,DeathRaceInput(),dt,config,blocked);continue;}
+        if(controls[t].recover&&(std::fabs(c.speed)<8||c.rollover>0)){c.recover+=dt;if(c.recover>=circuit::resetHold){circuit::fairReset(*this,t);continue;}}else c.recover=0;
         const Vec3 old=c.pos;deathRaceDrive(c,controls[t],dt,config,blocked);
         circuit::hazards(*this,t,old);
         crash(t,c.pendingImpact,c.pendingPart,0);
         for(int i=0;i<DEATH_RACE_PICKUPS;++i)collect(t,i);
-        const int next=(c.passed+1)%DEATH_RACE_GATES;auto gate=deathRaceTrackAt(next*deathRaceTrackLength()/DEATH_RACE_GATES);
-        const float before=dot(flat(old-gate.pos),gate.tangent),after=dot(flat(c.pos-gate.pos),gate.tangent);
-        const auto checkpoint=c.rush.route<0?gate:circuit::branch(c.rush.route,gate.distance);
-        const bool crossed=c.respawn<=0&&c.rollover<=0&&before<=0&&after>0&&length(flat(c.pos-checkpoint.pos))<checkpoint.halfWidth+5&&dot(flat(c.vel),gate.tangent)>0;
-        if(crossed){
-            ++c.passed;c.checkpointAt=time-dt+dt*(-before/std::max(.001f,after-before));++c.event;++event;
+        // Gate forgiveness: a wider credit radius, credit from the main
+        // road or the branch checkpoint, and crossing the following gate
+        // auto-credits a missed one instead of freezing progress.
+        int credit=0,creditedGate=-1;float crossedAt=time;
+        if(c.respawn<=0&&c.rollover<=0)for(int step=1;step<=2;++step){
+            const int gateIndex=(c.passed+step)%DEATH_RACE_GATES;
+            const auto gate=deathRaceTrackAt(gateIndex*deathRaceTrackLength()/DEATH_RACE_GATES);
+            const float before=dot(flat(old-gate.pos),gate.tangent),after=dot(flat(c.pos-gate.pos),gate.tangent);
+            if(before>0||after<=0||dot(flat(c.vel),gate.tangent)<=0)continue;
+            bool near=length(flat(c.pos-gate.pos))<gate.halfWidth+9;
+            if(!near&&c.rush.route>=0){const auto branch=circuit::branch(c.rush.route,gate.distance);
+                near=length(flat(c.pos-branch.pos))<branch.halfWidth+9;}
+            if(near){credit=step;creditedGate=gateIndex;
+                crossedAt=time-dt+dt*(-before/std::max(.001f,after-before));break;}
+        }
+        if(credit){
+            const int lapBefore=c.passed/DEATH_RACE_GATES;
+            c.passed=std::min(config.laps*DEATH_RACE_GATES,c.passed+credit);
+            c.checkpointAt=crossedAt;++c.event;++event;
+            if(c.passed/DEATH_RACE_GATES>lapBefore)c.launchers=DEATH_RACE_LAUNCHERS_PER_LAP;
             if(c.passed>=config.laps*DEATH_RACE_GATES)c.finishAt=c.checkpointAt;
             rushGate(t);
         }
-        if(crossed||!c.grounded)arcadeCross(t,old,crossed?next:-1);
+        if(credit||!c.grounded)arcadeCross(t,old,credit?creditedGate:-1);
     }
     // Capsule-to-capsule contacts permit genuine side-by-side overtaking.
     auto& a=cars[0];auto& b=cars[1];bool contact=false;
@@ -390,7 +453,7 @@ bool deathRaceDecode(const std::string& wire,DeathRaceState& out){
     std::vector<int> seats;
     for(auto& c:s.cars){int driverAlive,gunnerAlive,grounded;
         if(!(in>>c.pos.x>>c.pos.y>>c.pos.z>>c.vel.x>>c.vel.y>>c.vel.z>>c.yaw>>c.pitch>>c.roll>>c.speed>>c.steer>>c.wheels>>c.health>>c.respawn>>c.protect>>c.swap>>c.driver>>c.gunner>>c.revision>>c.passed>>c.destructions>>c.event>>driverAlive>>gunnerAlive>>grounded>>c.lastDamager))return false;
-        if(!finite(c.pos.x,-170,170)||!finite(c.pos.y,-5,50)||!finite(c.pos.z,-600,600)||!finite(c.vel.x,-60,60)||!finite(c.vel.y,-60,60)||!finite(c.vel.z,-60,60)||!finite(c.yaw,-PI-.01f,PI+.01f)||!finite(c.pitch,-.65f,.65f)||!finite(c.roll,-.5f,.5f)||!finite(c.speed,-20,48.01f)||!finite(c.steer,-1,1)||!finite(c.wheels,-100000,100000)||!finite(c.health,0,s.config.health)||!finite(c.respawn,0,20)||!finite(c.protect,0,4)||!finite(c.swap,0,1)||c.driver<0||c.driver>1000000||c.gunner<0||c.gunner>1000000||c.revision<1||c.passed<0||c.passed>s.config.laps*DEATH_RACE_GATES||c.event<0||c.destructions<0||driverAlive<0||driverAlive>1||gunnerAlive<0||gunnerAlive>1||grounded<0||grounded>1||c.lastDamager<0||c.lastDamager>1000000)return false;
+        if(!finite(c.pos.x,-170,170)||!finite(c.pos.y,-5,50)||!finite(c.pos.z,-600,600)||!finite(c.vel.x,-60,60)||!finite(c.vel.y,-60,60)||!finite(c.vel.z,-60,60)||!finite(c.yaw,-PI-.01f,PI+.01f)||!finite(c.pitch,-.65f,.65f)||!finite(c.roll,-.5f,.5f)||!finite(c.speed,-20,48.01f)||!finite(c.steer,-1,1)||!finite(c.wheels,-100000,100000)||!finite(c.health,0,s.config.health)||!finite(c.respawn,0,20)||!finite(c.protect,0,10)||!finite(c.swap,0,1)||c.driver<0||c.driver>1000000||c.gunner<0||c.gunner>1000000||c.revision<1||c.passed<0||c.passed>s.config.laps*DEATH_RACE_GATES||c.event<0||c.destructions<0||driverAlive<0||driverAlive>1||gunnerAlive<0||gunnerAlive>1||grounded<0||grounded>1||c.lastDamager<0||c.lastDamager>1000000)return false;
         for(int id:{c.driver,c.gunner})if(id){if(std::find(seats.begin(),seats.end(),id)!=seats.end())return false;seats.push_back(id);}
         if((driverAlive&&!c.driver)||(gunnerAlive&&!c.gunner)||(c.gunner&&!c.driver))return false;
         c.driverAlive=driverAlive;c.gunnerAlive=gunnerAlive;c.grounded=grounded;

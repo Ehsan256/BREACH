@@ -5,6 +5,49 @@
 
 void buildCircuitBranches(LevelKit&);
 
+namespace {
+Vec3 roadRight(const DeathRaceTrackPoint& p){return {-p.tangent.z,0,p.tangent.x};}
+Vec3 roadPoint(float d,float side,float lift=.10f){
+    const auto road=deathRaceTrackAt(d);
+    return road.pos+roadRight(road)*side+Vec3(0,lift,0);
+}
+// Painted chevrons (non-colliding): apex toward `apexSide` for bend warning,
+// or apex forward at the centre for the narrow-section merge.
+void paintChevron(LevelKit& k,float d,float apexSide,bool forward){
+    const Vec3 red(.92f,.25f,.15f);
+    if(forward){
+        const Vec3 apex=roadPoint(d+3,0);
+        for(int side:{-1,1})k.tube(MAT_WHITE,roadPoint(d-3,side*3.5f),apex,.13f,red,false,5);
+    }else{
+        const Vec3 apex=roadPoint(d,apexSide);
+        k.tube(MAT_WHITE,roadPoint(d-4,apexSide-7*(apexSide>0?1:-1)),apex,.13f,red,false,5);
+        k.tube(MAT_WHITE,apex,roadPoint(d+4,apexSide-7*(apexSide>0?1:-1)),.13f,red,false,5);
+    }
+}
+// Edge chicane: jersey barriers protruding from one shoulder. The inner
+// face sits at |side| 4.3, so the +-2.6 driving lanes (and the corridor
+// test) stay clear while the edge lane must lift or move over; the gap
+// behind the barrier is too narrow to sneak through on the shoulder.
+void chicane(LevelKit& k,float d,float side,bool crates){
+    for(float along:{-3.f,0.f,3.f}){
+        const auto road=deathRaceTrackAt(d+along);
+        const Vec3 base=road.pos+roadRight(road)*(side*6.1f);
+        const float yaw=std::atan2(-road.tangent.x,-road.tangent.z)+PI*.5f;
+        k.jersey(base,yaw,3.6f);
+    }
+    if(crates)for(float along:{-2.6f,2.6f}){
+        const auto road=deathRaceTrackAt(d+along);
+        const float yaw=std::atan2(-road.tangent.x,-road.tangent.z);
+        k.crate(road.pos+roadRight(road)*(side*8.8f)+Vec3(0,.75f,0),1.5f,yaw,true);
+    }
+    if(crates){
+        const auto road=deathRaceTrackAt(d);
+        const float yaw=std::atan2(-road.tangent.x,-road.tangent.z);
+        k.crate(road.pos+roadRight(road)*(side*8.8f)+Vec3(0,2.15f,0),1.3f,yaw+.3f,false);
+    }
+}
+}
+
 int deathRaceMapId(){const auto* map=mapDefByKey("death_race");return map?map->id:-1;}
 void buildDeathRaceLayout(LevelKit& k){
     buildChristmasSnowLayout(k,true,true);
@@ -18,11 +61,27 @@ void buildDeathRaceLayout(LevelKit& k){
         Vec3 A=a.pos-ar*a.halfWidth+Vec3(0,.055f,0),B=b.pos-br*b.halfWidth+Vec3(0,.055f,0),C=b.pos+br*b.halfWidth+Vec3(0,.055f,0),D=a.pos+ar*a.halfWidth+Vec3(0,.055f,0);
         const bool ice=deathRaceSurface(a.pos)==1;
         k.mesh(ice?MAT_METAL:MAT_GROUND).addQuad(D,C,B,A,normalize(cross(C-D,B-D)),{0,d/4},{0,(d+2.5f)/4},{4,(d+2.5f)/4},{4,d/4},ice?Vec3(.49f,.73f,.83f):Vec3(.38f,.47f,.56f));
+        // Packed-snow soft shoulder (2.5 m drivable, with drag) and white
+        // edge lines, so the road boundary reads at speed in flat light.
+        for(int side:{-1,1}){
+            const Vec3 innerA=a.pos+ar*(side*a.halfWidth)+Vec3(0,.04f,0);
+            const Vec3 innerB=b.pos+br*(side*b.halfWidth)+Vec3(0,.04f,0);
+            const Vec3 outerA=a.pos+ar*(side*(a.halfWidth+2.6f))+Vec3(0,.04f,0);
+            const Vec3 outerB=b.pos+br*(side*(b.halfWidth+2.6f))+Vec3(0,.04f,0);
+            auto& shoulder=k.mesh(MAT_GROUND);
+            if(side>0)shoulder.addQuad(outerA,outerB,innerB,innerA,{0,1,0},{0,d/4},{1,(d+2.5f)/4},{2,(d+2.5f)/4},{2,d/4},{.55f,.62f,.70f});
+            else shoulder.addQuad(innerA,innerB,outerB,outerA,{0,1,0},{0,d/4},{1,(d+2.5f)/4},{2,(d+2.5f)/4},{2,d/4},{.55f,.62f,.70f});
+            if(!circuit::opening(d,side))
+                k.tube(MAT_WHITE,a.pos+ar*(side*(a.halfWidth-.35f))+Vec3(0,.085f,0),
+                       b.pos+br*(side*(b.halfWidth-.35f))+Vec3(0,.085f,0),.045f,{.92f,.96f,1},false,4,false);
+        }
         if(a.pos.y>0||b.pos.y>0){
             const Vec3 downA(0,A.y+.1f,0),downB(0,B.y+.1f,0),wall(.39f,.43f,.46f);
+            const Vec3 edgeA=a.pos-ar*(a.halfWidth+2.6f)+Vec3(0,.04f,0),edgeB=b.pos-br*(b.halfWidth+2.6f)+Vec3(0,.04f,0);
+            const Vec3 edgeC=b.pos+br*(b.halfWidth+2.6f)+Vec3(0,.04f,0),edgeD=a.pos+ar*(a.halfWidth+2.6f)+Vec3(0,.04f,0);
             auto& sides=k.mesh(MAT_CONCRETE);
-            sides.addQuad(A,B,B-downB,A-downA,-ar,{0,0},{1,0},{1,B.y*.4f},{0,A.y*.4f},wall);
-            sides.addQuad(D-downA,C-downB,C,D,ar,{0,D.y*.4f},{1,C.y*.4f},{1,0},{0,0},wall);
+            sides.addQuad(edgeA,edgeB,edgeB-downB,edgeA-downA,-ar,{0,0},{1,0},{1,B.y*.4f},{0,A.y*.4f},wall);
+            sides.addQuad(edgeD-downA,edgeC-downB,edgeC,edgeD,ar,{0,D.y*.4f},{1,C.y*.4f},{1,0},{0,0},wall);
         }
         if(ice&&int(d/2.5f)%4==0)for(int side:{-1,1})k.tube(MAT_WHITE,a.pos+ar*(side*2.f)+Vec3(0,.08f,0),b.pos+ar*(side*3.f)+Vec3(0,.08f,0),.023f,{.68f,.89f,1},false,4);
         if(int(d/2.5f)%2==0)for(int side:{-1,1}){const Vec3 bank=a.pos+ar*(side*(a.halfWidth-.8f));if(deathRaceSurface(bank)==2)
@@ -30,7 +89,7 @@ void buildDeathRaceLayout(LevelKit& k){
         if(int(d/2.5f)%3==0)k.tube(MAT_WHITE,a.pos+Vec3(0,.07f,0),b.pos+Vec3(0,.07f,0),.035f,{.95f,.79f,.32f},false,4);
         if(int(d/2.5f)%2==0)for(int side:{-1,1}){
             if(circuit::opening(d,side))continue;
-            const Vec3 at=a.pos+ar*(side*(a.halfWidth+.25f));
+            const Vec3 at=a.pos+ar*(side*(a.halfWidth+2.75f));
             const Mat4 m=Mat4::translation(at+Vec3(0,.60f,0))*Mat4::rotationY(std::atan2(-a.tangent.x,-a.tangent.z));
             k.boxM(MAT_CONCRETE,m,{.40f,1.2f,4.9f},{.48f,.53f,.57f},1.5f);
             k.boxM(MAT_WHITE,m*Mat4::translation({0,.61f,0}),{.48f,.10f,4.92f},{.88f,.92f,.98f},2);
@@ -38,15 +97,32 @@ void buildDeathRaceLayout(LevelKit& k){
         }
     }
     buildCircuitBranches(k);
+    // Slalom edge chicanes on the straights (alternating sides, always
+    // opposite or clear of the branch merge on that stretch), painted
+    // chevrons before both bends and the narrow section, and the main-road
+    // boost pads. Placements avoid gates/forks/ramps/rail crossings.
+    chicane(k,300,1,true);chicane(k,660,1,true);chicane(k,850,-1,false);
+    chicane(k,980,-1,true);chicane(k,1450,1,true);chicane(k,1580,-1,false);
+    chicane(k,2050,1,true);
+    for(float d:{length-230,length-180,length-130,935.f,985.f,1035.f})paintChevron(k,d,3.6f,false);
+    for(float d:{398.f,428.f,458.f})paintChevron(k,d,0,true);
+    for(const auto& pad:circuit::boostPads()){
+        const auto road=deathRaceTrackAt(pad.distance);
+        const Mat4 m=Mat4::translation(road.pos)*Mat4::rotationY(std::atan2(-road.tangent.x,-road.tangent.z));
+        k.boxM(MAT_METAL,m*Mat4::translation({pad.side,.09f,0}),{3.4f,.06f,8},{.10f,.80f,.75f},1);
+        const Vec3 apex=roadPoint(pad.distance+3,pad.side,.16f);
+        for(int side:{-1,1})
+            k.tube(MAT_WHITE,roadPoint(pad.distance-3,pad.side+side*1.2f,.16f),apex,.09f,{1,.75f,.20f},false,5);
+    }
     for(float u:{.237f,.602f}){const auto road=deathRaceTrackAt(length*u);const Vec3 right(-road.tangent.z,0,road.tangent.x);
-        for(int side:{-1,1}){const Mat4 sign=Mat4::translation(road.pos+right*(side*(road.halfWidth+.7f))+Vec3(0,2.5f,0))*Mat4::rotationY(std::atan2(-road.tangent.x,-road.tangent.z));
+        for(int side:{-1,1}){const Mat4 sign=Mat4::translation(road.pos+right*(side*(road.halfWidth+3.1f))+Vec3(0,2.5f,0))*Mat4::rotationY(std::atan2(-road.tangent.x,-road.tangent.z));
             k.boxM(MAT_METAL,sign*Mat4::translation({0,-1.25f,0}),{.07f,2.5f,.07f},{.25f,.3f,.34f});
             k.boxM(MAT_WHITE,sign,{1.4f,.85f,.1f},{.15f,.65f,.85f});
             for(int i=-1;i<=1;++i)k.boxM(MAT_WHITE,sign*Mat4::translation({i*.3f,0,-.07f})*Mat4::rotationZ(.3f),{.07f,.58f,.02f},{.9f,.96f,1});
         }}
     for(int gate=0;gate<DEATH_RACE_GATES;gate++){
         const auto p=deathRaceTrackAt(length*gate/DEATH_RACE_GATES);const Vec3 right(-p.tangent.z,0,p.tangent.x);
-        const float width=p.halfWidth+1;
+        const float width=p.halfWidth+3.1f;
         for(int side:{-1,1}){
             const Vec3 foot=p.pos+right*(side*width);
             k.tube(MAT_METAL,foot,foot+Vec3(0,6,0),.18f,{.20f,.24f,.27f},false,10);

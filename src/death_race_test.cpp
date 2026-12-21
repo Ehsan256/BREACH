@@ -14,7 +14,10 @@ static void arcadeTests(const std::function<void(const char*,bool)>& check){
     std::array<DeathRaceInput,2> inputs;
     const float lap=deathRaceTrackLength(),leg=lap/DEATH_RACE_GATES;
     auto start=[&](int epoch=60){
+        // Fixtures start past the fair-start spawn protection (8s) so pulse
+        // targeting etc. behave as mid-race; the lock itself is tested below.
         inputs={};s.reset(epoch);s.roster(actors);s.phase=DR_RACING;
+        s.cars[0].protect=s.cars[1].protect=0;
     };
     auto place=[&](DeathRaceCar& c,float distance,float lateral=0,float speed=30){
         const auto road=deathRaceTrackAt(distance);
@@ -55,7 +58,7 @@ static void arcadeTests(const std::function<void(const char*,bool)>& check){
         deathRaceProgress(blue)-deathRaceProgress(red),closest);
     check("a draft pass from an empty tank beats a full-throttle leader without contact",
         deathRaceProgress(blue)>deathRaceProgress(red)&&closest>2.55f&&!blue.impactEvent&&!red.impactEvent&&red.speed>=29.99f);
-    start();place(blue,530,-2.5f);place(red,670,2.5f);
+    start();place(blue,530,2.5f);place(red,670,2.5f); // off the boost-pad lane
     inputs[0].throttle=inputs[1].throttle=1;step(100);
     check("a large lead caps pursuit at the tuned bonus",blue.arcade.pursuit==1&&blue.speed>36&&blue.speed<=30*(1+s.config.pursuitSpeed)+.01f);
     start();place(blue,lap-9);place(red,lap+8);
@@ -118,9 +121,113 @@ static void arcadeTests(const std::function<void(const char*,bool)>& check){
     s.reset(65);check("rematch clears all crew effects",blue.arcade.pulseCooldown==0&&red.arcade.warning==0&&red.arcade.pursuit==0);
 }
 
+static void overhaulTests(const std::function<void(const char*,bool)>& check){
+    const std::vector<DeathRaceActor> actors={{1,0,1,true,true},{2,0,1,true,true},{3,1,1,true,true},{4,1,1,true,true}};
+    DeathRaceState s;std::array<DeathRaceInput,2> inputs;
+    const float leg=deathRaceTrackLength()/DEATH_RACE_GATES;
+    auto& blue=s.cars[0];auto& red=s.cars[1];
+    auto place=[&](DeathRaceCar& c,float distance,float speed=0,float lane=0){
+        const auto road=deathRaceTrackAt(distance);
+        c.pos=road.pos+Vec3(-road.tangent.z,0,road.tangent.x)*lane;
+        c.speed=speed;c.vel=road.tangent*speed;c.yaw=std::atan2(-road.tangent.x,-road.tangent.z);
+        c.passed=int(distance/leg);
+    };
+    auto live=[&](int epoch=70){
+        inputs={};s.reset(epoch);s.roster(actors);s.phase=DR_RACING;
+        s.time=DEATH_RACE_WEAPONS_GRACE;blue.passed=red.passed=DEATH_RACE_WEAPONS_GATE;
+        blue.protect=red.protect=0;place(blue,300);place(red,310);blue.passed=red.passed=2;
+    };
+    auto step=[&](int frames,const std::vector<DeathRaceActor>& who){for(int i=0;i<frames;++i)s.tick(.02f,who,inputs);};
+    // Fair start: locked at green, both conditions required, per car.
+    inputs={};s.reset(70);s.roster(actors);s.phase=DR_RACING;
+    check("spawn protection matches the eight-second weapons lock",blue.protect==DEATH_RACE_WEAPONS_GRACE&&
+        red.protect==DEATH_RACE_WEAPONS_GRACE&&!s.weaponsLive(0)&&s.weaponsLiveIn(0)==DEATH_RACE_WEAPONS_GRACE);
+    check("locked weapons cannot damage a car or spend a launcher",!s.damage(1,500,1,DR_BODY,DR_DMG_BLAST)&&
+        red.health==s.config.health&&!s.consumeLauncher(1)&&s.launcherAmmo(0)==DEATH_RACE_LAUNCHERS_PER_LAP);
+    blue.passed=red.passed=DEATH_RACE_WEAPONS_GATE;blue.protect=red.protect=0;s.time=DEATH_RACE_WEAPONS_GRACE-.01f;
+    check("passing gate two early does not unlock weapons before eight seconds",!s.weaponsLive(0)&&s.weaponsLiveIn(0)>0);
+    s.time=DEATH_RACE_WEAPONS_GRACE;blue.passed=DEATH_RACE_WEAPONS_GATE-1;
+    check("eight seconds alone does not unlock weapons before gate two",!s.weaponsLive(0)&&s.weaponsLiveIn(0)==0&&s.weaponsLive(1));
+    check("a live car still cannot hurt a car whose weapons are locked",
+        !s.damage(0,100,3,DR_BODY,DR_DMG_BULLET)&&blue.health==s.config.health);
+    blue.passed=DEATH_RACE_WEAPONS_GATE;
+    check("weapons go live at eight seconds past gate two",s.weaponsLive(0)&&s.weaponsLiveIn(0)==0);
+    // Weapon damage scaling, with the cars close so gap scaling stays neutral.
+    live();
+    check("bullet hull damage is scaled by 0.55",s.damage(1,100,1,DR_BODY,DR_DMG_BULLET)&&
+        std::fabs(red.health-(s.config.health-55))<.01f);
+    check("bullet zone damage is scaled by 0.55",s.damage(1,100,1,DR_FRONT,DR_DMG_BULLET)&&
+        std::fabs(red.zones[DR_FRONT]-(s.config.zoneHealth-55))<.01f);
+    live();
+    check("one blast cannot deal more than 320 hull damage",s.damage(1,1008,1,DR_BODY,DR_DMG_BLAST)&&
+        std::fabs(red.health-(s.config.health-DEATH_RACE_BLAST_HULL_CAP))<.01f);
+    live();
+    check("blast tire damage caps at 45 with no hull spill",s.damage(1,1000,1,DR_TIRE_FL,DR_DMG_BLAST)&&
+        std::fabs(red.tires[0]-(s.config.tireHealth-DEATH_RACE_BLAST_TIRE_CAP))<.01f&&red.health==s.config.health);
+    check("seated crew take half blast damage",deathRaceCrewBlastDamage(100)==50);
+    live();place(blue,300);place(red,500);blue.passed=2;red.passed=4;
+    const float chaserHit=100*DEATH_RACE_BULLET_HULL*1.15f,leaderHit=100*DEATH_RACE_BULLET_HULL*.85f;
+    check("a trailing shooter hits harder and the leader shooting back hits softer",
+        s.damage(1,100,1,DR_BODY,DR_DMG_BULLET)&&std::fabs(red.health-(s.config.health-chaserHit))<.01f&&
+        s.damage(0,100,3,DR_BODY,DR_DMG_BULLET)&&std::fabs(blue.health-(s.config.health-leaderHit))<.01f);
+    live();
+    check("hot potato blast is capped at 18% of hull",s.damage(0,9999,0,DR_BODY,DR_DMG_POTATO)&&
+        std::fabs(blue.health-s.config.health*.82f)<.01f);
+    blue.health=s.config.health;
+    check("the legacy 36% potato figure is also dealt as 18%",s.damage(0,s.config.health*.36f,0)&&
+        std::fabs(blue.health-s.config.health*.82f)<.01f);
+    // Launcher budget: two per lap shared by both seats, refilled on the lap.
+    live();
+    check("launcher budget is two rockets shared by both seats",s.consumeLauncher(1)&&s.consumeLauncher(2)&&
+        !s.consumeLauncher(1)&&s.launcherAmmo(0)==0&&s.launcherAmmo(1)==DEATH_RACE_LAUNCHERS_PER_LAP);
+    place(blue,deathRaceTrackLength()-5,25,-2.6f);blue.passed=DEATH_RACE_GATES-1;place(red,300);
+    step(15,actors);
+    check("crossing into a new lap refills the launcher budget",blue.passed==DEATH_RACE_GATES&&
+        s.launcherAmmo(0)==DEATH_RACE_LAUNCHERS_PER_LAP);
+    // Gate forgiveness: crossing the following gate credits a missed one, and
+    // a branch checkpoint credits its gate from the branch road.
+    live();place(blue,6*leg-1,20);blue.passed=4;inputs[0].throttle=1;step(3,actors);
+    check("crossing the following gate auto-credits a missed gate",blue.passed==6);
+    live();const auto ridgeGate=circuit::branch(circuit::pass,9*leg-1);
+    blue.pos=ridgeGate.pos;blue.rush.route=circuit::pass;blue.speed=25;blue.vel=ridgeGate.tangent*25;
+    blue.yaw=std::atan2(-ridgeGate.tangent.x,-ridgeGate.tangent.z);blue.passed=8;inputs[0].throttle=1;step(3,actors);
+    check("a branch checkpoint credits its gate from the branch road",blue.passed==9);
+    // Dead driver: coast with no gate credit, gunner may swap after one second.
+    live();place(blue,5*leg-3,20);blue.passed=4;
+    auto crew=actors;crew[0].alive=false;step(10,crew);
+    check("driverless car coasts across a gate plane without credit",blue.passed==4&&blue.speed>0&&blue.speed<20&&!s.swap(2));
+    step(45,crew);
+    check("gunner can swap into the driver seat after one second",s.swap(2)&&blue.driver==2&&blue.gunner==1&&blue.driverAlive);
+    // Seated eye heights and the local camera modes.
+    check("driver and gunner eye heights are the seated constants",
+        DEATH_RACE_DRIVER_EYE_Y==1.78f&&DEATH_RACE_GUNNER_EYE_Y==2.65f&&
+        deathRaceEyeLocal(DR_DRIVER).y==1.78f&&deathRaceEyeLocal(DR_GUNNER).y==2.65f&&
+        std::fabs(deathRaceEyeOffset(DR_DRIVER)-1.23f)<.001f&&std::fabs(deathRaceEyeOffset(DR_GUNNER)-1.35f)<.001f);
+    check("driver eye clears the dash and looks through the rear glass",
+        DEATH_RACE_DRIVER_EYE_Y>1.67f&&DEATH_RACE_DRIVER_EYE_Y<2.18f);
+    check("gunner eye sees over the roof inside the head hitbox",
+        DEATH_RACE_GUNNER_EYE_Y>2.36f&&DEATH_RACE_GUNNER_EYE_Y>2.40f&&DEATH_RACE_GUNNER_EYE_Y<2.85f);
+    DeathRaceCar parked;parked.pos={10,0,20};
+    check("world eye follows the seat anchor",length(deathRaceEye(parked,DR_DRIVER)-Vec3(9.55f,1.78f,19.65f))<.001f&&
+        length(deathRaceEye(parked,DR_GUNNER)-Vec3(10,2.65f,21.45f))<.001f);
+    deathRaceViewReset();
+    const Vec3 fpEye=deathRaceEye(parked,DR_DRIVER);
+    const auto fp=deathRaceViewCamera(parked,DR_DRIVER,0,0,fpEye,{0,0,-1});
+    check("first person is the default camera",length(fp.pos-fpEye)<.001f&&fp.forward.z<-0.99f&&deathRaceViewInCabin());
+    deathRaceViewUpdate(false,true,0);
+    const auto back=deathRaceViewCamera(parked,DR_DRIVER,0,0,fpEye,{0,0,-1});
+    check("held look-back flips the view from the same eye",length(back.pos-fpEye)<.001f&&back.forward.z>0.99f);
+    deathRaceViewUpdate(true,false,2);
+    const auto chase=deathRaceViewCamera(parked,DR_DRIVER,0,0,fpEye,{0,0,-1});
+    check("V toggles a chase camera behind and above the car",deathRaceViewState().chase&&!deathRaceViewInCabin()&&
+        chase.pos.z>fpEye.z+5&&chase.pos.y>fpEye.y+1&&chase.forward.z<0);
+    deathRaceViewReset();
+}
+
 int runDeathRaceTests(){
     int pass=0,fail=0;auto check=[&](const char* label,bool ok){(ok?pass:fail)++;logLine("[death-race] %s %s",ok?"PASS":"FAIL",label);};
     arcadeTests(check);
+    overhaulTests(check);
     circuit::testRush(check);
     std::vector<DeathRaceActor> actors={{1,0,1,true,true},{2,0,1,true,true},{3,1,1,true,true},{4,1,1,true,true}};
     DeathRaceState s;s.reset(10);s.roster(actors);std::array<DeathRaceInput,2> inputs;
@@ -129,15 +236,18 @@ int runDeathRaceTests(){
     advance(5.1f);check("countdown enters racing once both teams exist",s.phase==DR_RACING);
     inputs[0].throttle=1;advance(1);check("driver acceleration actually moves the car",s.cars[0].speed>5&&length(s.cars[0].vel)>4);
     const float speed=s.cars[0].speed;check("F atomically exchanges both roles without stopping",s.swap(2)&&s.roleOf(2)==DR_DRIVER&&s.roleOf(1)==DR_GUNNER&&s.cars[0].speed==speed&&!s.swap(1));
-    advance(.5f);actors[1].alive=false;const Vec3 stopped=s.cars[0].pos;advance(.3f);check("dead driver disables car and living gunner cannot swap",s.cars[0].speed==0&&length(s.cars[0].pos-stopped)<.001f&&!s.swap(1)&&s.cars[0].driver==2);
+    advance(.5f);actors[1].alive=false;const Vec3 stopped=s.cars[0].pos;const float coastSpeed=s.cars[0].speed;advance(.3f);
+    check("dead driver coasts to a stop and the gunner cannot swap in the first second",
+        s.cars[0].speed>0&&s.cars[0].speed<coastSpeed&&length(s.cars[0].pos-stopped)>.1f&&!s.swap(1)&&s.cars[0].driver==2);
     actors[1].alive=true;actors[1].life++;advance(.4f);check("same driver's respawn restores control",s.cars[0].driver==2&&s.cars[0].speed>0);
     actors[0].alive=false;advance(.2f);check("gunner death leaves the driver in control",s.cars[0].speed>0&&s.cars[0].gunner==1);
     actors[0].connected=false;s.roster(actors);check("three players make one car solo",s.solo(0)&&!s.solo(1));
     actors[1].connected=false;s.roster(actors);check("empty car has no stale owner",s.cars[0].driver==0&&s.cars[0].gunner==0);
     s.reset(11);actors={{1,0,1,true,true},{2,0,1,true,true},{3,1,1,true,true},{4,1,1,true,true}};s.roster(actors);s.phase=DR_RACING;
+    s.time=DEATH_RACE_WEAPONS_GRACE;s.cars[0].passed=s.cars[1].passed=DEATH_RACE_WEAPONS_GATE;s.cars[0].protect=s.cars[1].protect=0;
     check("damage lowers vehicle health and rejects invalid values",s.damage(0,100,3)&&s.cars[0].health==1300&&!s.damage(0,std::numeric_limits<float>::quiet_NaN(),3));
-    check("vehicle destruction occurs once",s.damage(0,1500,3)&&s.cars[0].destructions==1&&s.cars[0].respawn==6&&!s.damage(0,10,3));
-    inputs={};advance(6.1f);check("wreck respawns with armor and short protection",s.cars[0].health==s.config.health&&s.cars[0].respawn==0&&s.cars[0].protect>0&&!s.damage(0,10,3));
+    check("vehicle destruction occurs once and starts the five-second respawn",s.damage(0,1500,3)&&s.cars[0].destructions==1&&s.cars[0].respawn==5&&s.config.respawn==5&&!s.damage(0,10,3));
+    inputs={};advance(5.1f);check("wreck respawns with armor and short protection",s.cars[0].health==s.config.health&&s.cars[0].respawn==0&&s.cars[0].protect>0&&!s.damage(0,10,3));
     auto wire=deathRaceEncode(s);DeathRaceState decoded;
     check("bounded snapshot roundtrip carries cars, roles, health and gates",wire.size()<1400&&deathRaceDecode(wire,decoded)&&decoded.cars[0].driver==1&&decoded.cars[0].destructions==1&&decoded.phase==s.phase);
     auto duplicate=s;duplicate.cars[1].driver=1;check("duplicate occupants and trailing data are rejected",!deathRaceDecode(deathRaceEncode(duplicate),decoded)&&!deathRaceDecode(wire+" garbage",decoded));
@@ -150,7 +260,7 @@ int runDeathRaceTests(){
     s.reset(21);s.phase=DR_RACING;s.roster(actors);s.cars[1].passed=3;s.recover(1,false);s.time=s.config.seconds-.01f;s.tick(.02f,actors,inputs);
     check("deadline awards greatest validated race progress",s.phase==DR_FINISHED&&s.winner==1);
     s.reset(22);s.phase=DR_RACING;s.roster(actors);actors[0].connected=actors[1].connected=false;advance(15.1f);check("team disconnect produces a graceful forfeit",s.phase==DR_FINISHED&&s.winner==1);
-    auto carAt=[&](float d){DeathRaceCar c;const auto road=deathRaceTrackAt(d);c.pos=road.pos;c.yaw=std::atan2(-road.tangent.x,-road.tangent.z);c.speed=15;c.vel=road.tangent*15;return c;};
+    auto carAt=[&](float d){DeathRaceCar c;const auto road=deathRaceTrackAt(d);c.pos=road.pos;c.yaw=std::atan2(-road.tangent.x,-road.tangent.z);c.speed=15;c.vel=road.tangent*15;c.driverAlive=true;return c;}; // drive charge needs a living driver
     DeathRaceConfig cfg;auto normal=carAt(300),boost=normal;DeathRaceInput pedal;pedal.throttle=1;
     for(int i=0;i<100;++i){deathRaceDrive(normal,pedal,.02f,cfg);pedal.nitro=true;deathRaceDrive(boost,pedal,.02f,cfg);pedal.nitro=false;}
     check("nitro gives real acceleration while spending bounded charge",boost.speed>normal.speed+4&&boost.nitro<15&&boost.nitro>=0&&boost.speed<=48);
@@ -165,9 +275,12 @@ int runDeathRaceTests(){
     s.cars[0]=drift;s.cars[0].driver=1;s.cars[0].gunner=0;s.cars[1].driver=3;s.cars[1].gunner=4;
     check("snapshot carries nitro and effective host tuning",deathRaceDecode(deathRaceEncode(s),decoded)&&std::fabs(decoded.cars[0].nitro-drift.nitro)<.01f&&decoded.config.driftCharge==cfg.driftCharge);
     s.reset(30);s.phase=DR_RACING;actors={{1,0,1,true,true},{2,0,1,true,true},{3,1,1,true,true},{4,1,1,true,true}};s.roster(actors);
-    const float reward=s.cars[1].nitro;for(int i=0;i<4;++i)s.damage(0,40,3,DR_TIRE_FL);
+    s.time=DEATH_RACE_WEAPONS_GRACE;s.cars[0].passed=s.cars[1].passed=DEATH_RACE_WEAPONS_GATE;s.cars[0].protect=s.cars[1].protect=0;
+    // Bullet-to-tire scale is the tuned 0.5 total (not 0.5 x 0.55): six
+    // 40-damage rifle hits deal 20 each to the 120-health tire.
+    const float reward=s.cars[1].nitro;for(int i=0;i<6;++i)s.damage(0,40,3,DR_TIRE_FL,DR_DMG_BULLET);
     check("rifle-sized hits progressively puncture only the targeted tire",s.cars[0].tires[0]==0&&s.cars[0].tires[1]==cfg.tireHealth&&s.cars[0].health>cfg.health-40&&s.cars[1].nitro==reward+cfg.tireReward);
-    s.damage(0,40,3,DR_TIRE_FL);check("already punctured tire cannot farm nitro rewards",s.cars[1].nitro==reward+cfg.tireReward);
+    s.damage(0,40,3,DR_TIRE_FL,DR_DMG_BULLET);check("already punctured tire cannot farm nitro rewards",s.cars[1].nitro==reward+cfg.tireReward);
     normal=carAt(300);auto damaged=normal;damaged.tires[0]=damaged.tires[2]=0;pedal.nitro=false;
     for(int i=0;i<80;++i){deathRaceDrive(normal,pedal,.02f,cfg);deathRaceDrive(damaged,pedal,.02f,cfg);}
     check("punctured tires reduce speed and pull toward the damaged side",damaged.speed<normal.speed-1&&std::fabs(damaged.yaw-normal.yaw)>.04f);
@@ -192,14 +305,16 @@ int runDeathRaceTests(){
     check("parking-speed obstacle contact is not a damaging crash",s.cars[0].health==cfg.health&&s.cars[0].rollover==0);
     s.cars[0].tires.fill(0);s.cars[0].zones.fill(0);s.recover(0,true);
     check("wreck recovery repairs all tires and armor zones",s.cars[0].tires[3]==cfg.tireHealth&&s.cars[0].zones[0]==cfg.zoneHealth);
-    s.reset(31);s.phase=DR_RACING;s.roster(actors);const auto& loot=deathRacePickups();
+    s.reset(31);s.phase=DR_RACING;s.roster(actors);s.cars[0].protect=s.cars[1].protect=0;
+    s.cars[0].passed=s.cars[1].passed=DEATH_RACE_WEAPONS_GATE;s.potato.next=9999; // isolate pickup clocks from Hot Potato
+    const auto& loot=deathRacePickups();
     s.cars[0].pos=s.cars[1].pos=loot[0].pos;s.cars[0].nitro=s.cars[1].nitro=0;
     check("each car can collect the same nitro independently",s.collect(0,0)&&s.collect(1,0)&&s.cars[0].nitro==cfg.pickupNitro&&s.cars[1].nitro==cfg.pickupNitro&&s.cars[0].pickupTimers[0]==cfg.pickupSeconds);
     s.cars[0].nitro=0;
     check("spending nitro cannot bypass the same team's pickup cooldown",!s.collect(0,0));
     s.cars[0].pos=loot[1].pos;s.cars[0].health=600;s.cars[0].tires[2]=0;s.cars[0].zones[0]=100;
     check("repair pickup restores bounded hull health and the worst tire",s.collect(0,1)&&s.cars[0].health==600+cfg.repairHealth&&s.cars[0].tires[2]==cfg.tireHealth&&s.cars[0].zones[0]>100);
-    s.cars[0].pos=loot[2].pos;const bool shield=s.collect(0,2);const float hp=s.cars[0].health;s.damage(0,100,3);
+    s.cars[0].pos=loot[2].pos;const bool shield=s.collect(0,2);const float hp=s.cars[0].health;s.time=DEATH_RACE_WEAPONS_GRACE;s.damage(0,100,3);
     check("temporary shield reduces incoming vehicle damage without invulnerability",shield&&std::fabs(hp-s.cars[0].health-100*(1-cfg.shieldReduction))<.01f&&s.cars[0].shield==cfg.shieldSeconds);
     s.cars[0].pos=deathRaceTrackAt(300).pos;s.cars[1].pos=deathRaceTrackAt(200).pos;inputs={};advance(cfg.shieldSeconds+.1f);const float unshielded=s.cars[0].health;s.damage(0,100,3);
     check("shield expires and normal damage resumes",s.cars[0].shield==0&&s.cars[0].health==unshielded-100);
@@ -263,7 +378,11 @@ int runDeathRaceGameTests(Game&){
     const bool started=g.pvpStart(PVP_DEATH_RACE);check("normal PvP lifecycle starts Death Race",started);
     if(!started){g_set=settings;prog::g_profReadOnly=readOnly;return fail;}
     const int me=g.pvpLocalId();g.pvpm.addPlayer(20,1,"RED DRIVER");g.pvpm.spawnNow(20,{});g.pvpm.addPlayer(21,1,"RED GUNNER");g.pvpm.spawnNow(21,{});g.deathRaceUpdate(.02f);g.race.phase=DR_RACING;
-    check("solo driver paired driver and rear gunner can all fire",g.deathRaceCanFire(me)&&g.deathRaceCanFire(20)&&g.deathRaceCanFire(21));
+    check("weapons stay locked at green until eight seconds and gate two",!g.deathRaceCanFire(me)&&!g.deathRaceCanFire(20)&&
+        g.race.cars[0].protect==DEATH_RACE_WEAPONS_GRACE&&g.race.weaponsLiveIn(0)>0);
+    g.race.time=DEATH_RACE_WEAPONS_GRACE;g.race.cars[0].passed=g.race.cars[1].passed=DEATH_RACE_WEAPONS_GATE;
+    g.race.cars[0].protect=g.race.cars[1].protect=0;
+    check("solo driver paired driver and rear gunner can all fire once weapons are live",g.deathRaceCanFire(me)&&g.deathRaceCanFire(20)&&g.deathRaceCanFire(21));
     g.pvpm.addPlayer(22,0,"BLUE GUNNER");g.pvpm.spawnNow(22,{});g.deathRaceUpdate(0);g.meleeTimer=0;g.race.phase=DR_COUNTDOWN;g.melee();
     check("countdown still prevents driver shooting and melee",g.meleeTimer==0&&!g.deathRaceCanFire(me));g.race.phase=DR_RACING;
     int blocked=0;for(float d=0;d<deathRaceTrackLength();d+=3){const auto point=deathRaceTrackAt(d);for(float lane:{-2.6f,0.f,2.6f}){const Vec3 at=point.pos+Vec3(-point.tangent.z,0,point.tangent.x)*lane;
@@ -350,8 +469,10 @@ int runDeathRaceGameTests(Game&){
     check("solid cover blocks both vehicle shots and explosion visibility",!g.deathRaceShot(me,g.race.epoch,g.airLife(me),502,W_M4,0,origin,direction)&&g.race.cars[1].health==after&&!g.lineOfSight(origin,origin+direction*12));
     g.colGrid.dynamic.pop_back();g.colliders.pop_back();
     for(auto& p:g.pvpm.pl){p.protectUntil=0;p.armor=0;}g.spawnShield=0;
+    g.race.cars[1].speed=18;g.race.cars[1].vel=deathRaceTrackAt(20).tangent*18;
     check("ordinary PvP damage kills a driver",g.pvpDamage(me,20,150,false,g.player.pos,W_M4)&&!g.pvpm.find(20)->alive);
-    g.deathRaceUpdate(.02f);check("driver death locks the actual car and cannot be bypassed by F",!g.race.cars[1].driverAlive&&!g.race.swap(21)&&g.race.cars[1].speed==0);
+    g.deathRaceUpdate(.02f);check("driver death coasts the actual car and cannot be bypassed by F in the first second",
+        !g.race.cars[1].driverAlive&&!g.race.swap(21)&&g.race.cars[1].speed>0&&g.race.cars[1].speed<18);
     auto advance=[&](float dt){auto spawns=g.pvpm.tick(dt,{});g.deathRaceUpdate(std::min(.1f,dt));};advance(1.9f);check("driver remains dead before two seconds",!g.pvpm.find(20)->alive);advance(.11f);check("driver automatically respawns in the same role",g.pvpm.find(20)->alive&&g.race.cars[1].driver==20&&g.race.cars[1].driverAlive);
     g.deathRaceDamageCar(1,2000,me);check("vehicle destruction kills crew once and starts recovery",g.race.cars[1].destructions==1&&!g.pvpm.find(20)->alive&&!g.pvpm.find(21)->alive&&g.race.cars[1].respawn>0);
     g.race.cars[1].passed=2;check("host end-match action uses race progress rather than kill scores",g.msEndMatch()&&g.pvpm.over&&g.pvpm.winnerTeam==1);

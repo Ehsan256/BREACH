@@ -58,9 +58,22 @@ void Game::deathRaceRushHud(){
         badge(left,58,213,path.name,cyan,(d-path.begin)/(path.end-path.begin));
     }else for(const auto& path:routes()){
         const float gap=path.begin-d;
-        if(gap<=0||gap>125)continue;
+        if(gap<=0||gap>200)continue;
         badge(left,58,213,std::string(path.side<0?"LEFT  /  ":"RIGHT  /  ")+path.name,amber);
-        badge(left,88,213,"GOLD LANE  "+std::to_string(int(std::ceil(gap)))+" M",white,1-gap/125);
+        badge(left,88,213,"GOLD LANE  "+std::to_string(int(std::ceil(gap)))+" M",white,1-gap/200);
+    }
+    if(race.phase==DR_RACING&&!race.weaponsLive(own)){
+        const float liveIn=race.weaponsLiveIn(own);
+        badge(width*.5f,88,260,liveIn>0?"WEAPONS LIVE IN "+std::to_string(int(std::ceil(liveIn))):"WEAPONS LIVE AT GATE 2",amber);
+    }
+    {
+        const auto guide=circuit::guidance(race,own);
+        const char* arrow=guide.heading>.35f?"<- ":guide.heading<-.35f?"-> ":"^ ";
+        if(guide.wrongWay)badge(left,154,213,"WRONG WAY / GATE "+std::to_string(int(std::fabs(guide.distance)))+" M",red);
+        else if(guide.missed)badge(left,154,213,"MISSED GATE "+std::to_string(int(std::fabs(guide.distance)))+" M",amber);
+        else badge(left,154,213,std::string(arrow)+"NEXT GATE "+std::to_string(int(std::ceil(std::max(0.f,guide.distance))))+" M",cyan);
+        if(guide.canReset&&std::fabs(c.speed)<2.5f)badge(left,184,213,"HOLD BACKSPACE TO RESET",amber);
+        else if(guide.cooldown>0)badge(left,184,213,"RESET IN "+std::to_string(int(std::ceil(guide.cooldown)))+" S",white,1-guide.cooldown/circuit::resetCooldown);
     }
     for(int j=0;j<2;++j){
         const auto tr=circuit::train(j,race.time);

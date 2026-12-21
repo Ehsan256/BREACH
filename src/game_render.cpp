@@ -1,4 +1,5 @@
 #include "game.h"
+#include "death_race_cockpit.h"
 #include "screen_ao.h"
 #include "hunt_props.h"
 #include "classic_dust2.h"
@@ -236,6 +237,12 @@ void Game::render() {
         // the seated operator's ordinary camera/body position on the ground.
         camPos = aerial?gunshipCameraPos():cameraPos();
         fwd = aerial?gunshipCameraForward():cameraForward();
+        if(deathRaceOn()&&state==ST_PLAY&&!aerial&&!freecam){
+            if(const auto* car=deathRaceVehicle(pvpLocalId(),true)){
+                const auto cam=deathRaceViewCamera(*car,race.roleOf(pvpLocalId()),player.yaw,player.pitch,camPos,fwd);
+                camPos=cam.pos;fwd=cam.forward;
+            }
+        }
         proj = Mat4::perspective(deg2rad(evoReplayActive()&&evoReplay.ready&&evoReplay.started?58.f:aerial?gunshipFov():fovNow), (float)width / height, aerial?.3f:.045f, christmasOn()?1450.f:aerial?800.f:infectionOn()?std::max(54.f,infectionDrawDistance()):400.f);
     }
     Vec3 camUp(0, 1, 0);

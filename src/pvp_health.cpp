@@ -30,7 +30,7 @@ void Game::pvpApplyVitals(float health,float armor,bool feedback,const Vec3& sou
 bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& source,int weapon) {
     if(!pvpOn()||pvpm.over||(net.active()&&!net.isHost())||!std::isfinite(damage)||damage<=0||damage>50000||!finiteSource(source))return false;
     if(knockoutOn()&&knockoutWaiting())return false;
-    if(deathRaceOn()){const auto* car=deathRaceVehicle(victim);if(race.phase!=DR_RACING||!car||car->respawn>0||car->protect>0)return false;}
+    if(deathRaceOn()){const auto* car=deathRaceVehicle(victim);if(race.phase!=DR_RACING||!car||car->respawn>0||car->protect>0)return false;if(attacker>=0&&(!race.weaponsLive(race.teamOf(attacker))||!race.weaponsLive(race.teamOf(victim))))return false;if(weapon==W_RPG||weapon==W_M320||isArsenalLauncher(weapon)||weapon==-2)damage=deathRaceCrewBlastDamage(damage);}
     if(christmasOn()){
         const auto* cookie=christmas.find(victim);
         if(!christmas.fighting()||!cookie||!cookie->connected||cookie->status!=CHRISTMAS_ALIVE)return false;

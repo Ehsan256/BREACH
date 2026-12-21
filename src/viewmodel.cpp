@@ -2,6 +2,7 @@
 // machine in weapon_logic.cpp), critically-damped viewmodel springs (sway, kick, bob, sprint, landing, wall),
 // muzzle / ejection port transforms, dropped magazines and the viewmodel draw call.
 #include "game.h"
+#include "death_race_cockpit.h"
 #include "hunt_props.h"
 #include "models.h"
 #include "arsenal_model.h"
@@ -2249,7 +2250,7 @@ void Game::updateViewmodel(float dtIn) {
 
 // ---------------------------------------------------------------- draw
 void Game::drawViewmodel(const Mat4& proj) {
-    if(deathRaceOn()&&!deathRaceCanFire())return;
+    if(deathRaceOn()&&(!deathRaceCanFire()||deathRaceViewState().blend>.05f))return;
     if(demo&&std::getenv("MW4_INFECTED_POSE"))return;
     if(christmasDrawViewmodel())return;
     viewHandSelect(viewHandSkin());

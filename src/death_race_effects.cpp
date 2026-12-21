@@ -1,9 +1,11 @@
 #include "game.h"
+#include "death_race_rush.h"
+#include <cstdio>
 #include <algorithm>
 #include <cmath>
 
 void Game::deathRaceNotice(const std::string& message){
-    const bool urgent=message.find("DESTROYED")!=std::string::npos||message.find("PUNCTURED")!=std::string::npos||message.find("CRITICAL")!=std::string::npos||message.find("CRASH")!=std::string::npos;
+    const bool urgent=message.find("DESTROYED")!=std::string::npos||message.find("PUNCTURED")!=std::string::npos||message.find("CRITICAL")!=std::string::npos||message.find("CRASH")!=std::string::npos||message.find("WRONG WAY")!=std::string::npos||message.find("MISSED GATE")!=std::string::npos;
     if(raceRt.noticeTime>1.2f&&(!urgent||raceRt.notice==message))return;raceRt.notice=message;raceRt.noticeTime=1.8f;
 }
 void Game::deathRaceEffects(float dt){
@@ -21,6 +23,36 @@ void Game::deathRaceEffects(float dt){
                 if(ahead==own)audio.play(SND_POWERUP,.38f,0,1.22f);
             }
             raceRt.leader=ahead;
+        }
+        // Road-recovery guidance on the existing notice line: wrong way,
+        // missed gate, and a reset prompt when genuinely stuck. The 3D
+        // beacon/arrow (death_race_rush_render.cpp) shows where to go.
+        {
+            static float warnAt=-9,stuckSince=-1;
+            static int warnEpoch=-1;
+            if(warnEpoch!=race.epoch){warnEpoch=race.epoch;warnAt=-9;stuckSince=-1;}
+            const auto& me=race.cars[own];
+            const auto guide=circuit::guidance(race,own);
+            const bool stuck=me.driverAlive&&me.respawn<=0&&me.finishAt<0&&
+                             std::fabs(me.speed)<2.5f&&race.time>6;
+            if(!stuck)stuckSince=-1;
+            else if(stuckSince<0)stuckSince=race.time;
+            if(race.time-warnAt>=3){
+                char line[96];
+                if(guide.wrongWay){
+                    std::snprintf(line,sizeof line,"WRONG WAY / GATE %.0f M",std::fabs(guide.distance));
+                    deathRaceNotice(line);warnAt=race.time;
+                }else if(guide.missed){
+                    std::snprintf(line,sizeof line,"MISSED GATE / FOLLOW THE ARROW %.0f M",std::fabs(guide.distance));
+                    deathRaceNotice(line);warnAt=race.time;
+                }else if(stuckSince>=0&&race.time-stuckSince>2.5f){
+                    if(guide.cooldown>0)
+                        std::snprintf(line,sizeof line,"RESET READY IN %.0f S",std::ceil(guide.cooldown));
+                    else
+                        std::snprintf(line,sizeof line,"HOLD BACKSPACE TO RESET");
+                    deathRaceNotice(line);warnAt=race.time;
+                }
+            }
         }
         const int active=race.cars[own].arcade.trackEvent;
         if(active!=DR_NORMAL&&active!=raceRt.lastTrackEvent)audio.play(SND_WAVE_START,.38f,0,1.25f);

@@ -23,6 +23,8 @@ int runDeathRaceNetTests(Game&){
     auto advance=[&](float seconds){for(int i=0;i<int(std::ceil(seconds/.02f));i++)step(.02f);drain(150);};
     drain(900);advance(5.3f);const int hid=h.net.myId(),aid=a.net.myId(),bid=b.net.myId();
     check("three-player round has solo driver and paired rear gunner on every peer",h.race.solo(0)&&a.deathRaceOn()&&b.deathRaceOn()&&h.race.roleOf(bid)==DR_GUNNER&&a.race.phase==DR_RACING&&b.race.phase==DR_RACING);
+    check("fair start locks weapons and spawn protection replicates at green",!h.race.weaponsLive(0)&&!a.race.weaponsLive(1)&&
+        h.race.cars[0].protect>0&&a.race.cars[0].protect>0&&!h.deathRaceCanFire(hid));
     h.keys['W']=a.keys['W']=true;advance(1.1f);h.keys['W']=a.keys['W']=false;
     check("local and remote driving inputs move authoritative cars",h.race.cars[0].speed>5&&h.race.cars[1].speed>5);
     check("remote occupants remain attached to authoritative seats",length(h.pvpm.find(bid)->pos-h.deathRaceBody(bid))<.01f&&length(b.player.pos-b.deathRaceBody(bid,true))<.02f);
@@ -40,7 +42,10 @@ int runDeathRaceNetTests(Game&){
     check("fourth player joins the empty rear seat without resetting race",c.net.status()==NET_READY&&h.race.cars[0].gunner==c.net.myId()&&c.deathRaceOn()&&c.race.cars[1].driver==bid&&h.race.time>1);
     // Fire real player weapons from the moving-seat path over UDP. No direct
     // vehicle damage calls are used for the driver and gunner weapon assertions.
-    for(int t=0;t<2;++t){const auto point=deathRaceTrackAt(200+t*16);auto& car=h.race.cars[t];car.pos=point.pos;car.yaw=std::atan2(-point.tangent.x,-point.tangent.z);car.speed=0;car.vel={};car.protect=0;}
+    // Shooting fixtures run mid-race: past the 8s + gate-2 weapons lock on
+    // the host, then drained so every client's clock/gates agree.
+    h.race.time=DEATH_RACE_WEAPONS_GRACE;
+    for(int t=0;t<2;++t){const auto point=deathRaceTrackAt(200+t*16);auto& car=h.race.cars[t];car.pos=point.pos;car.yaw=std::atan2(-point.tangent.x,-point.tangent.z);car.speed=0;car.vel={};car.protect=0;car.passed=DEATH_RACE_WEAPONS_GATE;}
     h.raceRt.visual=h.race.cars;h.deathRaceAnchor();advance(.1f);drain(250);
     for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}
     auto aim=[&](Game& shooter,int weapon,Vec3 target){
@@ -62,7 +67,8 @@ int runDeathRaceNetTests(Game&){
     check("brake pedal input reaches every cockpit",h.race.cars[1].brakePedal>.95f&&a.raceRt.visual[1].brakePedal>.9f&&c.race.cars[1].brakePedal>.9f);
     b.keys[VK_SPACE]=false;h.race.cars=parked;advance(.1f);drain(200);
     aim(b,W_M320,h.race.cars[0].pos+Vec3(0,.9f,0));targetHealth=h.race.cars[0].health;b.tryFire();advance(1.2f);
-    check("remote driver launcher flight damages the enemy car",h.race.cars[0].health<targetHealth&&std::fabs(c.race.cars[0].health-h.race.cars[0].health)<.1f);
+    check("remote driver launcher flight damages the enemy car within the blast cap",h.race.cars[0].health<targetHealth&&
+        targetHealth-h.race.cars[0].health<=DEATH_RACE_BLAST_HULL_CAP+.1f&&std::fabs(c.race.cars[0].health-h.race.cars[0].health)<.1f);
     advance(2.3f); // Allow crew killed by the launcher to respawn before the next fixture.
     for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}
     h.race.cars=parked;advance(.1f);drain(200);
@@ -89,14 +95,21 @@ int runDeathRaceNetTests(Game&){
     advance(2.2f);
     aim(a,W_M320,h.race.cars[0].pos+Vec3(0,.9f,0));const float launcherHealth=h.race.cars[0].health;
     a.tryFire();advance(1.2f);
-    check("remote launcher flight and impact damage vehicle armor",h.race.cars[0].health<launcherHealth&&std::fabs(a.race.cars[0].health-h.race.cars[0].health)<.1f);
+    check("remote launcher flight and impact damage vehicle armor within the blast cap",h.race.cars[0].health<launcherHealth&&
+        launcherHealth-h.race.cars[0].health<=DEATH_RACE_BLAST_HULL_CAP+.1f&&std::fabs(a.race.cars[0].health-h.race.cars[0].health)<.1f);
+    // Both red seats have now fired one rocket each: the host budget of two
+    // per lap is exhausted even though launcher ammo is not on the wire.
+    check("host launcher budget is exhausted after two remote rockets",
+        h.race.launcherAmmo(1)==0&&!h.race.consumeLauncher(bid)&&h.race.launcherAmmo(0)==DEATH_RACE_LAUNCHERS_PER_LAP);
     for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}h.spawnShield=0;
+    h.race.cars[1].speed=18;h.race.cars[1].vel=deathRaceTrackAt(216).tangent*18;
     const int life=b.pvpAppliedLife;check("ordinary host damage kills the remote driver",h.pvpDamage(hid,bid,150,false,h.player.pos,W_M4));drain(250);advance(.1f);
-    check("all peers observe driver death and disabled car",b.state==ST_DEAD&&!h.race.cars[1].driverAlive&&h.race.cars[1].speed==0&&!c.race.cars[1].driverAlive);
+    check("all peers observe driver death while the car coasts",b.state==ST_DEAD&&!h.race.cars[1].driverAlive&&
+        h.race.cars[1].speed>0&&h.race.cars[1].speed<18&&!c.race.cars[1].driverAlive);
     advance(1.7f);check("driver cannot respawn early",b.state==ST_DEAD&&b.pvpAppliedLife==life);
     advance(.5f);check("two-second automatic respawn preserves driver's role",b.state==ST_PLAY&&b.pvpAppliedLife>life&&h.race.cars[1].driver==bid&&h.race.cars[1].driverAlive);
     h.deathRaceDamageCar(1,h.race.config.health+1,hid);advance(.1f);check("destruction and crew deaths replicate to all four peers",h.race.cars[1].destructions==1&&a.race.cars[1].health==0&&b.race.cars[1].respawn>0&&c.race.cars[1].destructions==1);
-    advance(6.3f);check("vehicle and both players recover without losing roles",h.race.cars[1].health==h.race.config.health&&a.state==ST_PLAY&&b.state==ST_PLAY&&a.race.cars[1].driver==bid&&b.race.cars[1].gunner==aid);
+    advance(5.3f);check("vehicle and both players recover after the five-second respawn without losing roles",h.race.cars[1].health==h.race.config.health&&a.state==ST_PLAY&&b.state==ST_PLAY&&a.race.cars[1].driver==bid&&b.race.cars[1].gunner==aid);
     check("wreck revenge and protection reach driver, gunner and opposition",
         b.race.cars[1].rush.revenge>7&&a.race.cars[1].protect>2&&c.race.cars[1].rush.revenge>7);
     // The host simulates a hard obstacle collision; clients consume the same
@@ -200,8 +213,9 @@ int runDeathRaceNetTests(Game&){
     b.keys['W']=true;advance(.22f);b.keys['W']=false;
     check("driving onto a side road replicates the accepted branch",redCar.rush.route==circuit::timber&&
         c.race.cars[1].rush.route==circuit::timber&&b.race.cars[1].rush.route==circuit::timber);
-    stage(blueCar,deathRaceTrackLength()-1,20);blueCar.rush.oils=0;advance(.22f);
-    check("lap transition gives one oil refill and synchronizes madness for everyone",blueCar.rush.oils==2&&redCar.rush.oils==1&&
+    stage(blueCar,deathRaceTrackLength()-1,20);blueCar.rush.oils=0;blueCar.launchers=0;redCar.launchers=1;advance(.22f);
+    check("lap transition gives one oil and launcher refill and synchronizes madness for everyone",blueCar.rush.oils==2&&redCar.rush.oils==1&&
+        blueCar.launchers==DEATH_RACE_LAUNCHERS_PER_LAP&&redCar.launchers==1&&
         a.race.cars[0].rush.finalLap&&b.race.cars[1].rush.finalLap&&c.race.finalAt==a.race.finalAt);
     blueCar.passed=redCar.passed=0;
     h.race.recover(0,false);h.race.recover(1,false);advance(.1f);
@@ -218,6 +232,9 @@ int runDeathRaceNetTests(Game&){
     check("rematch clears pulse, guard and jam on both teams",a.race.cars[1].arcade.jam==0&&b.race.cars[0].arcade.pulseCooldown==0&&c.race.cars[0].arcade.guardCooldown==0);
     check("rematch clears new crew equipment, hazards and final-lap state",
         a.race.cars[0].rush.hookCooldown==0&&b.race.cars[1].rush.oils==2&&c.race.potato.blasts==0&&!c.race.cars[0].rush.finalLap);
+    check("rematch restores the fair-start lock, protection and launcher budget",
+        !a.race.weaponsLive(0)&&a.race.cars[0].protect>0&&h.race.launcherAmmo(0)==DEATH_RACE_LAUNCHERS_PER_LAP&&
+        h.race.launcherAmmo(1)==DEATH_RACE_LAUNCHERS_PER_LAP);
     h.keys[g_set.key[ACT_FORWARD]]=true;
     advance(std::max(0.f,h.race.countdown-.39f));
     a.keys[g_set.key[ACT_FORWARD]]=b.keys[g_set.key[ACT_FORWARD]]=true;

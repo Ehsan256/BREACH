@@ -1357,7 +1357,7 @@ void Game::updateWeapons(float dt) {
     updateGrenadeInput(dt);                              // G hold = cook / aim, release = throw; Y = gadget type
     if(!rocketArenaOn()&&!infectionOn()&&!deathRaceOn())updateKnifeInput(dt);              // Rocket Riot has only the launcher.
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy())return; // Linking takes the hands before same-frame weapon actions.
-    if (actPressed(ACT_KNIFE)) {
+    if (actPressed(ACT_KNIFE) && !(deathRaceOn() && pressed['V'])) {
         if (armoryMelee == 1 && curWeapon != W_KATANA && !infectionOn() && !worldWarOn() && !pvpEvolutionOn() && gameMode != MODE_EXTRACTION) switchWeapon(W_KATANA);
         else melee();
     }
@@ -1514,6 +1514,7 @@ void Game::tryFire() {
         if (w.reserve > 0 && g_set.autoReload) startReload();
         return;
     }
+    if(deathRaceOn()&&def.kind==2&&!race.consumeLauncher(pvpLocalId()))return; // 2 rockets per lap in Death Race
 
     if(huntOn())huntShotIntent();
     float hspeed = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
