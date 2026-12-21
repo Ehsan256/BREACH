@@ -144,6 +144,22 @@ void Game::progTick(float dt) {
             prt.xpBonus += c.bonusXp + s.bonusXp;
             ProgGameAccess::levelToast(*this, c);
             ProgGameAccess::levelToast(*this, s);
+        } else if (me && newmodes::isNewMode(pvpm.mode)) {
+            const int funParam = pvpm.mode == PVP_SKYFALL ? 2 : pvpm.mode == PVP_PROP ? 3 :
+                                 pvpm.mode == PVP_DERBY ? 4 : pvpm.mode == PVP_LOOT ? 5 : 6;
+            AwardResult c;
+            if (pvpm.mode == PVP_SKYFALL) c = noteChallenge(g_prof, CH_RINGOUTS, 0, me->objective, todayDay());
+            else if (pvpm.mode == PVP_LOOT) c = noteChallenge(g_prof, CH_LOOT_BANKED, 0, me->objective, todayDay());
+            else if (pvpm.mode == PVP_EVOLVE) c = noteChallenge(g_prof, CH_EVOLVE_FORMS, 0, me->evolutionStage, todayDay());
+            else if (pvpm.mode == PVP_PROP) c = noteChallenge(g_prof, CH_PROP_SURVIVE, 0, me->team == 0 && me->alive ? 1 : 0, todayDay());
+            else if (pvpm.mode == PVP_DERBY) c = noteChallenge(g_prof, CH_DERBY_WRECKS, 0, pvpm.teamScore[me->team == 1 ? 1 : 0], todayDay());
+            prt.xpBonus += c.bonusXp;
+            ProgGameAccess::levelToast(*this, c);
+            if (won) {
+                const AwardResult w = noteChallenge(g_prof, CH_FUN_WIN, funParam, 1, todayDay());
+                prt.xpBonus += w.bonusXp;
+                ProgGameAccess::levelToast(*this, w);
+            }
         } else if (me && pvpm.mode == PVP_EVOLUTION) {
             const AwardResult e = noteChallenge(g_prof, CH_EVOLUTION, 0, me->evolutionStage, todayDay());
             prt.xpBonus += e.bonusXp;

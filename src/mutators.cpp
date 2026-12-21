@@ -10,7 +10,8 @@ constexpr int M_TDM = 0, M_FFA = 1, M_DOM = 2, M_SND = 3, M_KC = 4, M_HP = 5,
               M_EVOLUTION = 6, M_WW2 = 7, M_CASTEL = 8, M_HUNT = 9, M_TRAIN = 10,
               M_KNIVES = 11, M_JUGGERNAUT = 12, M_ROCKET_RIOT = 13, M_KNOCKOUT = 14,
               M_CHRISTMAS = 15, M_INFECTION = 16, M_DEATH_RACE = 17, M_HVT = 18,
-              M_COUNT = 19;
+              M_SKYFALL = 19, M_PROP = 20, M_DERBY = 21, M_LOOT = 22, M_EVOLVE = 23,
+              M_COUNT = 24;
 
 constexpr int CAT_PISTOL = 5, CAT_MELEE = 7;   // armory::Category ids
 
@@ -30,7 +31,7 @@ const Def DEFS[COUNT] = {
 bool removedMode(int mode) { return mode == M_SND || mode == M_CASTEL || mode == M_TRAIN; }
 // Modes with their own complete ruleset: no mutators at all.
 bool sealedMode(int mode) {
-    return mode == M_DEATH_RACE || mode == M_INFECTION || mode == M_HUNT || mode == M_CHRISTMAS;
+    return mode == M_DEATH_RACE || mode == M_INFECTION || mode == M_HUNT || mode == M_CHRISTMAS || mode == M_PROP || mode == M_DERBY;
 }
 bool weaponBit(int bit) { return bit == PISTOLS_ONLY || bit == FLINT_KNOCK_ONLY; }
 
@@ -54,11 +55,17 @@ bool allowedInMode(int mode, int bit) {
             return bit == LOW_GRAVITY || bit == SPEED || bit == NO_HUD;
         case M_KNIVES:
             return !weaponBit(bit) && bit != RANDOM_LOADOUTS && bit != INFINITE_AMMO;
+        case M_SKYFALL:
+            // Flint-Knock + dropkick is the mode; movement/HUD mutators stack.
+            return bit == LOW_GRAVITY || bit == SPEED || bit == NO_HUD || bit == HEAVY_DROPKICK;
+        case M_EVOLVE:
+            // The form ladder owns weapons and health; movement/HUD stack.
+            return bit == LOW_GRAVITY || bit == SPEED || bit == NO_HUD || bit == HEAVY_DROPKICK;
         case M_WW2:
             // Faction arsenal is the mode identity; the rest stacks.
             return !weaponBit(bit) && bit != RANDOM_LOADOUTS;
         default:
-            return true;   // TDM / FFA / DOM / KC / HP / Juggernaut / HVT
+            return true;   // TDM / FFA / DOM / KC / HP / Juggernaut / HVT / Loot Run
     }
 }
 
@@ -74,6 +81,8 @@ const char* blockedReason(int mode, int bit, int mask) {
         case M_ROCKET_RIOT: case M_KNOCKOUT: return "ROCKET ARENA IS RPG-ONLY";
         case M_KNIVES: return "KNIVES ONLY ALREADY FIXES THE KIT";
         case M_WW2: return "WW2 FACTION ARSENAL IS FIXED";
+        case M_SKYFALL: return "SKYFALL IS FLINT-KNOCK AND DROPKICK ONLY";
+        case M_EVOLVE: return "EVOLVE! FORM LADDER OWNS WEAPONS AND HEALTH";
         default: return "NOT AVAILABLE IN THIS MODE";
     }
 }

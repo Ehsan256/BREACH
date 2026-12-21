@@ -20,7 +20,7 @@ arenas (Death Race / Christmas / Rocket Riot / Knockout) were kept deliberately.
 
 Tombstone rules:
 
-- Enum/wire ids, names and dormant simulation code stay (`PVP_COUNT` is still 19) so
+- Enum/wire ids, names and dormant simulation code stay (`PVP_COUNT` was 19 then; Phase 3 appended five modes → 24) so
   old saves, favourites, recents, Quick Play ticks, configs and net lines decode safely.
 - `pvpModeRemoved(mode)` in `src/pvp.h` is the single gate: `PvpRules::supports()`
   refuses removed modes on every map, rule registration strips their mask bits,
@@ -51,11 +51,20 @@ Toggles (all default ON):
 | `team_switch` | ALLOW TEAM SWITCHING | OFF / ON (team modes only) | `matchset::Config::allowTeamSwitch` |
 | `mutators` | MUTATORS | OFF / ON (master switch, Phase 2) | `matchset::Config::mutatorsEnabled` |
 | `chaos_playlist` | CHAOS PLAYLIST | OFF / ON (Phase 2) | `matchset::Config::chaosPlaylist` |
+| `mode_skyfall` | MODE: SKYFALL | OFF / ON (Phase 3) | `matchset::Config::skyfallEnabled` |
+| `mode_prop_panic` | MODE: PROP PANIC | OFF / ON (Phase 3) | `matchset::Config::propPanicEnabled` |
+| `mode_derby` | MODE: DEMOLITION DERBY | OFF / ON (Phase 3) | `matchset::Config::derbyEnabled` |
+| `mode_loot_run` | MODE: LOOT RUN | OFF / ON (Phase 3) | `matchset::Config::lootRunEnabled` |
+| `mode_evolve` | MODE: EVOLVE! | OFF / ON (Phase 3) | `matchset::Config::evolveEnabled` |
+
+Phase 3 mode toggles: OFF removes that mode from selection, Quick Play and
+match start on host and clients. `NET_PROTO` is **102** (PV `NM` extension,
+Death Race `DB` flag, these toggles). See [NEW_MODES.md](NEW_MODES.md).
 
 Phase 2 also rides the selected mutator bitmask on the same token as
 `mutator_mask=<int>` (persisted as `hostcfg_mutator_mask`); it is not a toggle
 row — its per-bit rows live in the menus. See [MUTATORS.md](MUTATORS.md).
-`NET_PROTO` is **101** for that addition.
+`NET_PROTO` was **101** for that addition (102 since Phase 3).
 
 How it works:
 

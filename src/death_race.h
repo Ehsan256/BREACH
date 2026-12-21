@@ -104,7 +104,7 @@ Vec3 deathRaceWheel(int index);
 Mat4 deathRaceTransform(const DeathRaceCar&);
 int deathRaceSurface(const Vec3&);
 using DeathRaceObstacle=std::function<bool(const Vec3&,float)>;
-void deathRaceDrive(DeathRaceCar&,const DeathRaceInput&,float dt,const DeathRaceConfig&,const DeathRaceObstacle& blocked={});
+void deathRaceDrive(DeathRaceCar&,const DeathRaceInput&,float dt,const DeathRaceConfig&,const DeathRaceObstacle& blocked={},bool arena=false);   // arena: DEMOLITION DERBY stadium (no track projection/edge clamp)
 Vec3 deathRaceSeat(const DeathRaceCar&,int role);
 float deathRaceProgress(const DeathRaceCar&);
 struct DeathRaceState {
@@ -113,8 +113,9 @@ struct DeathRaceState {
     DeathRaceConfig config;
     std::array<DeathRaceCar,2> cars;
     DeathRacePotato potato;
+    bool derby=false;   // DEMOLITION DERBY preset: 2v2 stadium, first to 5 destructions (N-car FFA deferred: cars is array<Car,2>)
     float finalAt=-1;
-    void reset(int epoch,const DeathRaceConfig& config=DeathRaceConfig());
+    void reset(int epoch,const DeathRaceConfig& config=DeathRaceConfig(),bool derbyMode=false);
     void roster(const std::vector<DeathRaceActor>&);
     int teamOf(int id)const;
     int roleOf(int id)const;

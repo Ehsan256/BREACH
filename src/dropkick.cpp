@@ -32,7 +32,7 @@ bool Game::dropkickReady() const {
     f.stamina = player.stamina;
     f.cooldownT = dropkickCdT;
     f.recoveryT = dropkickRecoveryT;
-    f.setting = matchApplied.dropkick;   // OFF: melee press is the ordinary swing, no stamina paid
+    f.setting = (skyfallOn() || evolveOn()) ? dropkick::NORMAL : matchApplied.dropkick;   // forced in Skyfall/Evolve!
     return dropkick::canTrigger(f);
 }
 
@@ -295,7 +295,7 @@ void Game::dropkickStrike() {
 // existing melee contact + ceiling path in net.cpp before this is called
 // for players; for bots this gate runs from the HB handler.
 bool Game::dropkickHostGate(int shooter) {
-    if (!dropkick::settingEnabled(matchApplied.dropkick)) return false;   // host setting OFF: no kick reports, ever
+    if (!skyfallOn() && !evolveOn() && !dropkick::settingEnabled(matchApplied.dropkick)) return false;   // host setting OFF: no kick reports (forced in Skyfall/Evolve!)
     if (dropkickHostKnocked(shooter)) return false;                       // downed players cannot kick
     if (shooter == pvpLocalId()) return true;   // the host's own kick already paid locally
     const NetPlayer* sp = net.findById(shooter);

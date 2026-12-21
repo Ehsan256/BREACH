@@ -1,4 +1,5 @@
 #include "death_race.h"
+#include "new_modes.h"
 #include <algorithm>
 #include <cmath>
 
@@ -19,7 +20,16 @@ int deathRaceSurface(const Vec3& pos){
 }
 bool DeathRaceState::collect(int team,int index){
     if(phase!=DR_RACING||team<0||team>1||index<0||index>=DEATH_RACE_PICKUPS||cars[team].pickupTimers[index]>0)return false;
-    auto& c=cars[team];const auto& item=deathRacePickups()[index];
+    auto& c=cars[team];
+    if(derby){   // arena nitro set only, respawning on the pickup timer
+        if(index>=newmodes::DERBY_NITRO_COUNT||!c.driverAlive||c.health<=0||c.respawn>0||c.rollover>0)return false;
+        const Vec3 at=newmodes::derbyNitro(index);
+        const Vec3 offset=c.pos-at;if(offset.x*offset.x+offset.z*offset.z>2.4f*2.4f)return false;
+        if(c.nitro>=config.nitroCapacity)return false;
+        c.nitro=std::min(config.nitroCapacity,c.nitro+config.pickupNitro);
+        c.pickupTimers[index]=15;c.lastPickup=DR_NITRO;++c.pickupEvent;++event;return true;
+    }
+    const auto& item=deathRacePickups()[index];
     if(!c.driverAlive||c.health<=0||c.respawn>0||c.rollover>0||std::fabs(c.pos.y-item.pos.y)>1.8f)return false;
     const float radius=c.arcade.trackEvent==DR_MAGNET?10.f:2.4f;
     const Vec3 offset=c.pos-item.pos;if(offset.x*offset.x+offset.z*offset.z>radius*radius)return false;

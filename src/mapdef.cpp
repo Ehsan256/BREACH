@@ -8,6 +8,7 @@
 #include "level_shipment_source.h"
 #include "level_rocket_riot.h"
 #include "level_knockout.h"
+#include "level_skyfall.h"
 #include "level_christmas.h"
 #include "classic_dust2.h"
 #include "wooden_palace.h"
@@ -211,6 +212,7 @@ std::vector<MapDef>& registry() {
     { MapDef d;d.id=(int)R.size();snowInfectionDefine(d);R.push_back(d); }
     { MapDef d;d.id=(int)R.size();nightCityDefine(d);R.push_back(d); }
     { MapDef d;d.id=(int)R.size();deathRaceDefine(d);R.push_back(d); }
+    { MapDef d;d.id=(int)R.size();skyfallDefine(d);R.push_back(d); }   // Phase 3 SKYFALL arena (appended id)
     return R;
 }
 }

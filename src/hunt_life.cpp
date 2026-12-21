@@ -40,6 +40,7 @@ void Game::huntInput(int id,const std::string& line){
     }
     p->request=sequence;
     if(p->prop>=0&&action!=HUNT_DISGUISE&&action!=HUNT_CANCEL_HOLD)return;
+    if(hunt.propPanic&&action!=HUNT_DISGUISE&&action!=HUNT_CANCEL_HOLD&&action!=HUNT_SCAN&&action!=HUNT_ROTATE)return;   // no classes/abilities/revive/heal in Prop Panic
     if(action==HUNT_SELECT_CLASS){
         if(target<0||target>=HUNT_CLASS_COUNT||hunt.phase>HUNT_PREPARATION||hunt.hunter(id)||p->classLocked)return;
         if(p->klass==target)return;p->klass=target;
@@ -74,12 +75,14 @@ void Game::huntInput(int id,const std::string& line){
             if(circleBlocked(p->pos.x,p->pos.z,p->pos.y+.025f,.36f,1.8f,0))return;
             p->lastProp=p->prop;p->prop=-1;
         }else{
+            if(hunt.propPanic&&pvpm.nm.ensure(id).charges<=0)return;   // disguise charges spent
             if(circleBlocked(p->pos.x,p->pos.z,p->pos.y+.025f,.53f,1.8f,0))return;
             auto kinds=huntPropKinds(mapIndex);
             kinds.erase(std::remove(kinds.begin(),kinds.end(),p->lastProp),kinds.end());
             if(kinds.empty())return;
             auto& seed=huntRotation.random;seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;
             p->prop=kinds[seed%kinds.size()];p->lastProp=p->prop;p->propYaw=yaw;
+            if(hunt.propPanic)pvpm.nm.ensure(id).charges--;
         }
         p->propChangedAt=now;p->propReady=now+HUNT_PROP_COOLDOWN;p->propVisualValid=false;
         if(p->prop>=0)p->reconUntil=0; // A stowed drone must not audibly reveal a hidden prop.

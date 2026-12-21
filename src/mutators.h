@@ -80,7 +80,7 @@ void applyDerived(matchset::Config& cfg, int mode);
 
 // Chaos Playlist: roll 1-3 compatible, non-conflicting mutators for `mode`.
 // Deterministic for a given seed (tests); returns 0 when the mode allows none
-// (Death Race / Infection / Hunt / Christmas) or the master toggle is off.
+// (Death Race / Infection / Hunt / Christmas / Prop Panic / Derby) or the master toggle is off.
 int rollChaosMask(unsigned seed, int mode, bool masterEnabled);
 // "LOW GRAVITY + SPEED" for banners/post-match; "" for an empty mask.
 std::string maskLabel(int mask);

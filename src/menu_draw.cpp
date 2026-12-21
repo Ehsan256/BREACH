@@ -27,12 +27,15 @@ int menuArtworkMap(int row,int current) {
     if(row==500+PVP_KNOCKOUT)return knockoutMapId();
     if(row==500+PVP_ROCKET_RIOT)return rocketRiotMapId();
     if(row==500+PVP_HVT)return trainMapId();
+    if(row==500+PVP_SKYFALL)return skyfallMapId();
+    if(row==500+PVP_DERBY)return knockoutMapId();
+    if(row==500+PVP_PROP)return huntDefaultMap();
     if(row==RID_CAMPAIGN||row==RID_MODE0+MODE_EXTRACTION){extern int extractionMapId();return extractionMapId();}
     if(row==RID_MODE0+MODE_SURVIVAL||row==RID_SURVIVAL)return 0;
     if(row==RID_MODE0+MODE_PRACTICE||row==RID_TRAINING)return 2;
     if(row==RID_MODE0+MODE_ZOMBIE||row==RID_ZOMBIE)return 3;
     if(row>=500&&row<500+PVP_COUNT) {
-        static const char* keys[PVP_COUNT]={"shoothouse","rust","foundry","sirocco","shipment","raid","nuketown","","","","","highrise","shipment","rocket_riot","","","","",""};
+        static const char* keys[PVP_COUNT]={"shoothouse","rust","foundry","sirocco","shipment","raid","nuketown","","","","","highrise","shipment","rocket_riot","","","","","","skyfall","","knockout","shipment","nuketown"};
         if(const auto* map=mapDefByKey(keys[row-500]))return map->id;
     }
     return current;
@@ -129,6 +132,11 @@ std::string Game::menuHelp(int id) const {
     if(id==500+PVP_WW2)return "Allies versus Axis on Saint-Martin 1944 or Wooden Palace, with period faction arsenals on keys 1, 2 and 3 instead of your modern loadout. First team to 75 kills wins inside ten minutes. Uniforms mark your side, so check targets before firing. Up to seven offline bots, LAN teams, and Quick Play can pick it.";
     if(id==500+PVP_HUNT)return "2-8 humans, no bots and not in Quick Play: one Hunter with 2,000 health and six area scans (E) hunts Survivors who disguise as 24 kinds of scenery props (X to transform, hold RMB to rotate). Ten minutes: prepare, hide, escalation, extraction. Survivors win by killing the Hunter or extracting; the Hunter wins by eliminating everyone or stopping the extraction. Survivor classes use F1-F6 in preparation; the Hunter role rotates between rematches.";
     if(id==500+PVP_KNIVES)return "Throwing knives only, one hit kills: the first player to 20 kills wins inside eight minutes. Blades stick in walls and floors - walk over them to recover your ammunition, and never throw your last knife from the open. No firearms, no loadout choices, just aim and movement. Up to seven offline bots, LAN free-for-all, and Quick Play can pick it.";
+    if(id==500+PVP_SKYFALL)return "Free-for-all ring-out on a railless platform over the fog. Flint-Knock and dropkick only - the gun barely scratches, the shove is the weapon. Knock rivals off the edge: first to 10 ring-outs wins inside five minutes, falling on your own costs a point. Respawn protection gives you a breath back on the deck. Bots fill the platform and Quick Play can pick it; the host can disable the mode in Host Config.";
+    if(id==500+PVP_PROP)return "Hide and seek with teeth: props get 30 seconds to disguise as scenery (X to transform, three disguises each), then one armed Hunter has three minutes to find everyone. Props are unarmed and taunt every 20 seconds, giving themselves away for a moment; wrong shots cost the Hunter health. Survive the clock and the props win. Bots fill both sides and Quick Play can pick it; the host can disable the mode in Host Config.";
+    if(id==500+PVP_DERBY)return "2v2 demolition derby in the Knockout stadium: two combat cars, no track, no laps. Ram, shoot and rocket the enemy car - first team to 5 destructions wins inside four minutes. Two launchers per car, refilled when you wreck; nitro pads sit in the corners and weapons unlock two seconds in. Bot drivers and gunners fill empty seats, Quick Play can pick it, and the host can disable the mode in Host Config.";
+    if(id==500+PVP_LOOT)return "Free-for-all loot heist: gold loot spawns at rotating points, carry up to three (each one slows you), then hold the green extraction zone for four seconds to bank it. Death drops everything, a melee bash snatches one piece from a carrier, and carriers are revealed every ten seconds. First to bank 8 wins inside six minutes. Normal loadouts, bots and Quick Play included; the host can disable the mode in Host Config.";
+    if(id==500+PVP_EVOLVE)return "Claw your way up the form ladder: Runner, Harpy, Knightmare, Screamer, Ironhide. A claw kill evolves you, a dropkick kill demotes the victim, and dying on your own demotes you. Reach the final form and land one more kill to win; otherwise the highest form takes it at eight minutes. No guns, no abilities - just claws and the dropkick. Bots climb the ladder too and Quick Play can pick it; the host can disable the mode in Host Config.";
     if(id>=500&&id<500+PVP_COUNT)return PVP_MODE_DESC[id-500];
     if(id>=RID_MODE0 && id<RID_MODE0+MODE_COUNT)return modeHelp(id-RID_MODE0);
     if(id>=RID_MAP0 && id<RID_MAP0+mapDefCount()) {

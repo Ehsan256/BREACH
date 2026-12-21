@@ -216,6 +216,7 @@ void Game::loadoutIssue(const armory::Loadout* selected, bool graceSwap) {
     }
     if (infectionOn()) infectionSpawnLoadout();
     mutatorApplyKit();   // weapon/random mutators replace or reroll the issued kit (mutators_game.cpp)
+    nmApplyKit();        // Skyfall/Evolve! fixed kits win over mutators
 }
 
 bool applyLoadout(Game& game, const armory::Loadout& selected, ApplyWhen when) {

@@ -716,6 +716,7 @@ void Game::updatePlayerMotion(float dt) {
     if(infectionOn())moveScale*=pvpm.infectionSpeed(pvpLocalId());
     if(stimT>0)moveScale*=1.14f;
     if(christmasOn())moveScale*=christmas.moveScale(pvpLocalId());
+    if(newModeOn())moveScale*=pvpm.nmSpeedScale(pvpLocalId());   // loot carry slow / evolve form speed
     moveScale*=pvpm.evolutionRushScale(pvpLocalId())*riotSpeed*trav.speedMul;
     moveScale*=mutators::speedScale(matchApplied,mutatorMode());   // SPEED mutator (1.5x)     // trav: shallow water slowdown (1.0 elsewhere)
     const float sprintTop=gait.sprint*modesSprintMul()*moveScale;
