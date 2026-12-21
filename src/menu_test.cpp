@@ -299,6 +299,73 @@ int Game::runMenuTests() {
     g_set.quality=2; t.menuAdjust(RID_QUALITY,1);
     check("Graphics quality can select Ultra",g_set.quality==3); g_set=saved; g_setDirty=false;
 
+
+    {
+        // Mode help: every PvP card briefs objective/win and bots; Gauntlet
+        // no longer falls through to the Extraction text.
+        auto lower=[](std::string v){for(char& c:v)if(c>='A'&&c<='Z')c=char(c+32);return v;};
+        bool helpOk=true;
+        for(int mode=0;mode<PVP_COUNT;mode++){
+            const std::string h=lower(t.menuHelp(500+mode));
+            helpOk&=h.size()>150&&h.find("win")!=std::string::npos&&h.find("bot")!=std::string::npos;
+        }
+        check("every PvP mode help is rich and mentions winning and bots",helpOk);
+        check("Gauntlet help is the boss rush, not Extraction",
+            t.menuHelp(RID_MODE0+MODE_GAUNTLET).find("seven waves")!=std::string::npos&&
+            t.menuHelp(RID_MODE0+MODE_GAUNTLET)!=t.menuHelp(RID_MODE0+MODE_EXTRACTION));
+        check("Hunt and HVT help say Quick Play never picks them",
+            t.menuHelp(500+PVP_HUNT).find("not in Quick Play")!=std::string::npos&&
+            t.menuHelp(500+PVP_HVT).find("Quick Play never picks it")!=std::string::npos);
+    }
+    {
+        // Shelf: favourites + recents on PG_MAIN, garbage pruned, activate
+        // loads setup (not instant deploy), left/right stars.
+        int tdmMap=-1;
+        for(int m=0;m<mapDefCount();m++)if(!mapDef(m).hidden&&menuMapAllowed(m,MODE_DEATHMATCH,PVP_TDM)){tdmMap=m;break;}
+        g_set.recentMatchCount=0;g_set.favoriteMatchCount=0;
+        settingsRecordRecentMatch(1,PVP_TDM,mapDef(tdmMap).key);
+        g_set.recentMatches[g_set.recentMatchCount++]={1,PVP_FFA,"no_such_map_key"};
+        settingsToggleFavoriteMatch(1,PVP_TDM,mapDef(tdmMap).key);
+        reset(PG_MAIN);
+        const auto shelfRows=rows();
+        bool shelfShown=false;
+        for(const auto& r:shelfRows)if(r.id==RID_SHELF0)shelfShown=r.label.rfind("FAV ",0)==0&&r.value==mapDisplayName(tdmMap);
+        check("shelf shows the favourite with FAV label and map value, garbage pruned",
+            shelfShown&&g_set.recentMatchCount==1);
+        t.menuActivate(RID_SHELF0);
+        check("shelf row loads match setup focused on DEPLOY without deploying",
+            t.mu.page==PG_PLAY&&focused()==RID_DEPLOY&&t.state==ST_MENU&&
+            t.gameMode==MODE_DEATHMATCH&&t.pvpSel==PVP_TDM&&(int)t.mapIndex==tdmMap);
+        reset(PG_MAIN);
+        t.menuAdjust(RID_SHELF0,1);
+        check("left/right on a shelf row unstars it",!settingsIsFavoriteMatch(1,PVP_TDM,mapDef(tdmMap).key));
+        t.mapIndex=(MapId)tdmMap;
+        t.menuAdjust(500+PVP_TDM,1);
+        check("left/right on a mode card stars it on the current map",
+            settingsIsFavoriteMatch(1,PVP_TDM,mapDef(tdmMap).key));
+        g_set.recentMatchCount=0;g_set.favoriteMatchCount=0;g_setDirty=false;
+    }
+    {
+        // Rejoin rows + locked password prompt + Direct IP prefill.
+        g_set.lastHostCount=0;
+        settingsRecordRecentHost({"192.168.1.5",25900,"BOB","DEATH RACE","CIRCUIT",true});
+        reset(PG_NETWORK);
+        bool rowShown=false;
+        for(const auto& r:rows())if(r.id==RID_REJOIN0)rowShown=r.label=="REJOIN BOB"&&r.value.find("LOCKED")!=std::string::npos;
+        check("network page shows a REJOIN row for the last host",rowShown);
+        t.menuActivate(RID_REJOIN0);
+        check("locked rejoin opens the password prompt and prefills Direct IP",
+            t.lobbyPwOpen&&t.lobbyPwIp=="192.168.1.5"&&t.lobbyAddr=="192.168.1.5");
+        t.lobbyPwOpen=false;t.lobby.close();g_set.lastHostCount=0;g_setDirty=false;
+    }
+    {
+        reset(PG_SETTINGS);t.mu.tab=0;
+        bool vehicleRows=false;
+        for(const auto& r:rows())
+            if(r.id==RID_KEY0+ACT_VEHICLE_SWAP)vehicleRows=r.label.find("SWAP SEAT")!=std::string::npos;
+        check("controls list includes the vehicle actions",vehicleRows);
+    }
+
     bool bounds=true,reachable=true;
     const int sizes[][2]={{1280,720},{1920,1080},{1024,768},{800,600},{2560,1080}};
     for(auto& size:sizes)for(int page:{PG_MAIN,PG_QUICK,PG_MODES,PG_NETWORK,PG_PLAY,PG_MULTI,PG_MAPS,PG_LOBBY,PG_OPERATORS,PG_PROFILE,PG_SETTINGS}) {

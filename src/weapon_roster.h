@@ -13,7 +13,9 @@ static const int EVOLUTION_EXTRA_COUNT = 6;
 static const int PRE_ARSENAL_WEAPON_COUNT = MODERN_WEAPON_COUNT + WW2_WEAPON_COUNT + RPG_WEAPON_COUNT + EVOLUTION_EXTRA_COUNT;
 static const int ARSENAL_WEAPON_COUNT = 63; // Only fully authored batches receive gameplay IDs (HG-01..06 and RV-02 were deleted).
 static const int ARSENAL_SPEC_COUNT = 70;   // Catalog / model numbers 1..70 stay as authored; deleted guns leave gaps (see arsenalWeaponSpec).
-static const int WEAPON_COUNT = PRE_ARSENAL_WEAPON_COUNT + ARSENAL_WEAPON_COUNT;
+static const int ARSENAL_END = PRE_ARSENAL_WEAPON_COUNT + ARSENAL_WEAPON_COUNT; // first ID past the arsenal batches
+static const int FLINT_KNOCK_COUNT = 1;     // the Flint-Knock flintlock pistol, appended after the arsenal so every saved / wired ID stays valid
+static const int WEAPON_COUNT = ARSENAL_END + FLINT_KNOCK_COUNT;
 enum ArsenalWeapon { W_ARSENAL_AR_01=PRE_ARSENAL_WEAPON_COUNT,W_ARSENAL_AR_02,W_ARSENAL_AR_03,W_ARSENAL_AR_04,W_ARSENAL_AR_05,
     W_ARSENAL_AR_06,W_ARSENAL_AR_07,W_ARSENAL_AR_08,W_ARSENAL_AR_09,W_ARSENAL_AR_10,
     W_ARSENAL_SMG_01,W_ARSENAL_SMG_02,W_ARSENAL_SMG_03,W_ARSENAL_SMG_04,W_ARSENAL_SMG_05,
@@ -26,7 +28,9 @@ enum ExpansionWeapon { W_EXP_HARRIER = W_ARSENAL_SP_04 + 1, W_EXP_IRONWOLF, W_EX
 inline bool isExpansionWeapon(int w){return w>=W_EXP_HARRIER&&w<=W_EXP_FUSEBOX;}
 inline bool isTopFedWeapon(int w){return w==W_ARSENAL_LMG_02||w==W_EXP_HORNET||w==W_EXP_LONGHORN;}
 inline bool isSingleLoadLauncher(int w){return w==W_ARSENAL_SP_01||w==W_EXP_MANTICORE||w==W_EXP_FUSEBOX;}
-inline bool isArsenalWeapon(int w){return w>=PRE_ARSENAL_WEAPON_COUNT&&w<WEAPON_COUNT;}
+inline bool isArsenalWeapon(int w){return w>=PRE_ARSENAL_WEAPON_COUNT&&w<ARSENAL_END;}
+enum { W_FLINTKNOCK = ARSENAL_END };
+inline bool isFlintKnock(int w){return w==W_FLINTKNOCK;}
 inline bool isArsenalSmg(int w){return (w>=W_EXP_FIREFLY&&w<=W_EXP_WHIRLWIND)||w>=W_ARSENAL_SMG_01&&w<=W_ARSENAL_SMG_08;}
 inline bool isArsenalShotgun(int w){return (w>=W_EXP_DOORBREAKER&&w<=W_EXP_SAWBUCK)||w>=W_ARSENAL_SG_01&&w<=W_ARSENAL_SG_06;}
 inline bool isArsenalPrecision(int w){return (w>=W_EXP_SENTINEL&&w<=W_EXP_BLACKFIN)||w>=W_ARSENAL_SR_01&&w<=W_ARSENAL_SR_06;}

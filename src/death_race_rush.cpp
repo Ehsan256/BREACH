@@ -60,24 +60,10 @@ float wrapDelta(float delta,float length){
     return delta;
 }
 Vec3 flat(Vec3 v){v.y=0;return v;}
-// Fair-reset cooldown is host-local (the reset itself travels as the car's
-// new pose/protection), so it is keyed by car identity + race epoch here
-// instead of widening the wire snapshot.
-struct ResetMark { const DeathRaceCar* car=nullptr;int epoch=-1;float at=-1e9f; };
-ResetMark& resetMark(const DeathRaceCar& c,int epoch){
-    static std::array<ResetMark,8> marks;
-    ResetMark* slot=nullptr;
-    for(auto& m:marks)if(m.car==&c){slot=&m;break;}
-    if(!slot)for(auto& m:marks)if(!m.car){slot=&m;break;}
-    if(!slot)slot=&marks[0];
-    if(slot->car!=&c||slot->epoch!=epoch)*slot={&c,epoch,-1e9f};
-    return *slot;
 }
-}
-
 float resetCooldownLeft(const DeathRaceState& s,int team){
     if(team<0||team>1)return 0;
-    return std::max(0.f,resetCooldown-(s.time-resetMark(s.cars[team],s.epoch).at));
+    return std::max(0.f,s.cars[team].rush.resetCd);
 }
 
 Guidance guidance(const DeathRaceState& s,int team){
@@ -110,9 +96,8 @@ bool fairReset(DeathRaceState& s,int team){
     auto& c=s.cars[team];
     if(s.phase!=DR_RACING||!c.driverAlive||c.respawn>0||c.finishAt>=0)return false;
     if(std::fabs(c.speed)>=8&&c.rollover<=0)return false;
-    auto& mark=resetMark(c,s.epoch);
-    if(s.time-mark.at<resetCooldown){c.recover=0;return false;}
-    mark.at=s.time;
+    if(c.rush.resetCd>0){c.recover=0;return false;}
+    c.rush.resetCd=resetCooldown;
     const float length=deathRaceTrackLength(),leg=length/DEATH_RACE_GATES;
     // Placed at min(progress, next gate - 15 m): a reset can recover the road
     // but can never gain progress or skip the gate it was stuck before.
@@ -231,6 +216,7 @@ void DeathRaceState::rushTick(float dt){
         r.hookCooldown=std::max(0.f,r.hookCooldown-recharge);
         r.oilCooldown=std::max(0.f,r.oilCooldown-recharge);
         r.revenge=std::max(0.f,r.revenge-dt);
+        r.resetCd=std::max(0.f,r.resetCd-dt);
         for(auto& slot:r.slicks)slot.life=std::max(0.f,slot.life-dt);
         if(r.hook>0){
             const bool dodged=std::fabs(rival.steer)>.77f&&rival.speed>12;

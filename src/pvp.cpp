@@ -1152,6 +1152,16 @@ bool Game::pvpStart(int mode) {
             if(pvpEvolutionOn()&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==2)return false; // launcher damage comes from host-simulated blast only
             const auto* shooter=pvpm.find(s);
             pvpDamage(s,t,d,head,shooter?shooter->pos:Vec3(),weapon);
+            if (weapon == W_FLINTKNOCK) {
+                // Validated Flint-Knock hit (host or remote shooter): shove the
+                // victim along the shot line. Direction/distance come from the
+                // host's own replicated bodies, never from the report.
+                const auto* victim = pvpm.find(t);
+                if (victim && victim->alive && shooter) {
+                    const Vec3 to = victim->pos - shooter->pos;
+                    flintLaunchVictim(t, flint::enemyKnockback(to, flint::enemyScale(length(to))), shooter->pos);
+                }
+            }
             if (weapon == dropkick::WEAPON && s != pvpLocalId()) {
                 // Validated client kick (net.cpp gate): launch the victim.
                 // The host's own kick launches in dropkickStrike instead.

@@ -1,4 +1,5 @@
 #include "game.h"
+#include "mapdef.h"   // mapDef(): recent-match shelf recording in deploy()
 #include "melee_contact.h"
 #include "infection_shape.h"
 #include "hunt_props.h"
@@ -154,6 +155,7 @@ void Game::applyDifficulty() {
 }
 
 void Game::deploy() {
+    const bool deployFromMenu = state == ST_MENU;   // shelf recents record menu launches, not restarts
     if (gameMode == MODE_DEATHMATCH && pvpSel == PVP_INFECTION && (!net.active() || net.isHost())) {
         netMode = 1; // keep the host's bot-fill count (menu defaults to 3)
         if (!infectionMapSupported(mapIndex)) mapIndex = MAP_NIGHT;
@@ -282,6 +284,14 @@ void Game::deploy() {
     } else {
         if (net.active()) addFeed(net.isHost() ? "LAN CO-OP - YOU ARE THE HOST" : "LAN CO-OP - JOINED HOST", Vec3(0.5f, 0.9f, 1.0f));
         startWave();
+    }
+    // Shelf: remember this match for the main menu (not training / hidden
+    // maps, not demo playback). Saved now so a crash still keeps it.
+    if (deployFromMenu && !demo && !mapDef(mapIndex).hidden) {
+        settingsRecordRecentMatch(gameMode == MODE_DEATHMATCH ? 1 : 0,
+                                  gameMode == MODE_DEATHMATCH ? pvpSel : (int)gameMode,
+                                  mapDef(mapIndex).key);
+        settingsSave();
     }
     captureMouse(true);
     clearGameplayInput();
@@ -577,6 +587,7 @@ void Game::update(float dt) {
 void Game::updatePlayer(float dt) {
     updatePlayerMotion(dt);
     dropkickTick(dt);   // landing recovery / cooldown / exhaustion (dropkick.cpp)
+    flintFallProtectT = std::max(0.0f, flintFallProtectT - dt);   // Flint-Knock self-launch fall protection
     updateLocoState(dt);
 }
 
@@ -1056,7 +1067,7 @@ void Game::updatePlayerMotion(float dt) {
                 audio.play(SND_LAND, lv, 0.0f, rndRange(0.94f, 1.06f));
                 audio.play((SoundId)stepSoundAt(player.pos), lv * 0.55f, 0.0f, rndRange(0.85f, 0.95f));
             }
-            if (impact > FALL_SAFE_SPEED && !rocketArenaOn() && !infectionNoFallDamage())
+            if (impact > FALL_SAFE_SPEED && !rocketArenaOn() && !infectionNoFallDamage() && !flint::fallProtected(flintFallProtectT, impact))
                 damagePlayer(fallDamage(impact), player.pos + Vec3(0, 0.1f, 0));
             if (modern) {
                 const float penalty = locoLandPenalty(impact, tune);
@@ -1364,7 +1375,7 @@ void Game::updateWeapons(float dt) {
     updateGrenadeInput(dt);                              // G hold = cook / aim, release = throw; Y = gadget type
     if(!rocketArenaOn()&&!infectionOn()&&!deathRaceOn())updateKnifeInput(dt);              // Rocket Riot has only the launcher.
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy())return; // Linking takes the hands before same-frame weapon actions.
-    if (actPressed(ACT_KNIFE) && !(deathRaceOn() && pressed['V'])) {
+    if (actPressed(ACT_KNIFE) && !deathRaceOn()) {   // seated: the melee key toggles the vehicle camera
         if (armoryMelee == 1 && curWeapon != W_KATANA && !infectionOn() && !worldWarOn() && !pvpEvolutionOn() && gameMode != MODE_EXTRACTION && !dropkickReady()) switchWeapon(W_KATANA);
         else melee();
     }
@@ -1372,7 +1383,7 @@ void Game::updateWeapons(float dt) {
         w.switchTimer <= 0.0f && throwTimer <= 0.0f && meleeTimer <= 0.0f) vm.inspectT = 0.001f;     // I: inspect (idle rotate, no gameplay effect)
     if (actPressed(ACT_OPTIC)) cycleOptic();
     if (actPressed(ACT_SUPPRESSOR)) toggleSuppressor();
-    if (actPressed(ACT_GRIP)) toggleGrip();
+    if (actPressed(ACT_GRIP) && !deathRaceOn()) toggleGrip();   // seated: the grip key fires the grapple hook
     }
     updateRevive(dt);                                              // C15: hold F near a downed teammate (eats the F press)
     waveSupportInput();
@@ -1677,6 +1688,10 @@ void Game::tryFire() {
             const bool waveMode = gameMode == MODE_ZOMBIE || gameMode == MODE_SURVIVAL;
             float shotDmg = zbal::capBodyShot(hitDmg * (mounted?dshkDamageMul():gunDamageMul()), enemies[ei].maxHealth, isHead, heavyShot, enemies[ei].type == ET_BOSS, waveMode);
             damageEnemy(enemies[ei], shotDmg, isHead, end, false, shotWeapon);
+            // Flint-Knock shove: the authority that owns the body launches it
+            // (a LAN client's bot hit is launched by the host via HB instead).
+            if (!mounted && curWeapon == W_FLINTKNOCK && enemies[ei].alive && (!net.active() || net.isHost()))
+                flintKnockEnemy(enemies[ei], dir, et);
             hfx.nextLimb = false;
             if (!mounted && curWeapon == W_SPAS && !pvpOn() && !splashDone) {                                // Wave-only crowd splash; PvP pellets must connect.
                 splashDone = true;
@@ -1781,6 +1796,19 @@ void Game::tryFire() {
     if(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)w.cooldown=christmas.stage==CHRISTMAS_SIEGE?.25f:.42f;
     // Match the accelerated reload so local follow-ups pass host rate limits.
     if(rocketArenaOn())w.cooldown=rocketRiotFireInterval();
+    if (!mounted && curWeapon == W_FLINTKNOCK) {
+        // The signature: the shot throws the shooter opposite their aim
+        // (flint_knock.cpp), under a cloud of black-powder smoke.
+        flintSelfKnock(f);
+        for (int i = 0; i < 10; i++) {
+            Particle p;
+            p.pos = muzzle; p.vel = mdir * rndRange(1.5f, 4.5f) + Vec3(rndRange(-0.7f, 0.7f), rndRange(0.3f, 1.2f), rndRange(-0.7f, 0.7f));
+            p.color = Vec3(0.72f, 0.70f, 0.66f);
+            p.life = p.maxLife = rndRange(0.8f, 1.6f);
+            p.size0 = 0.15f; p.size1 = 0.85f; p.alpha = 0.45f; p.additive = 0; p.texKind = 3;
+            fx.ps.push_back(p);
+        }
+    }
     vmKick = 1.0f;
     vmFlash = supp ? 0.0f : 0.055f;
     vmFire(def.recoil * upgRecoilMul(curWeapon));
@@ -1838,6 +1866,9 @@ void Game::tryFire() {
         case W_FRONTIER: shot(SND_RIFLE,.94f,.04f,.66f);break;
         case W_COACH: shot(SND_SHOTGUN,1.f,.04f,.76f);audio.play(SND_BOUNCE,.15f,0,.60f);break;
         case W_MARSHAL: shot(SND_PISTOL,.96f,.04f,.78f);audio.play(SND_IMPACT_METAL,.08f,0,1.35f);break;
+        case W_FLINTKNOCK: // black-powder boom: shotgun body pitched deep, pistol crack, low thump, pan click
+            shot(SND_SHOTGUN, 1.0f, .04f, .62f); shot(SND_PISTOL, .50f, 0, .55f);
+            audio.play(SND_BOUNCE, .18f, 0, .50f); audio.play(SND_IMPACT_METAL, .10f, .05f, 1.6f); break;
         case W_M134: shot(SND_RIFLE, 0.58f, 0.04f); break;
         case W_SPAS: shot(SND_SHOTGUN, 0.90f, 0.04f); break;                       // 12 gauge boom (real shotgun recordings, synth fallback)
         case W_M320: audio.play(SND_RIFLE, 0.70f, 0.04f, 0.45f); audio.play(SND_BOUNCE, 0.35f, 0.0f, 0.7f); break;   // launcher thump
@@ -2483,6 +2514,7 @@ void Game::addWeaponFlash(const Vec3& pos, const Vec3& dir, int weapon) {
         case W_SPAS: big = 1.7f; break;                  // 12 gauge: big flash
         case W_M24: big = 1.6f; break;                  // sniper
         case W_DEAGLE: big = 1.5f; break;                  // hand cannon
+        case W_FLINTKNOCK: big = 1.9f; break;              // black powder: the biggest flash of any pistol
         case W_M320: big = 1.5f; break;                  // launcher
         case W_AK: big = 1.15f; break;
         case W_M134: big = 0.85f; break;                 // minigun strobes fast, keep each flash smaller
@@ -2520,7 +2552,7 @@ void Game::addWeaponFlash(const Vec3& pos, const Vec3& dir, int weapon) {
     }
 
     // burning-powder sparks
-    int ns = fxCount(supp ? 1 : (weapon == W_SPAS ? 7 : 4));
+    int ns = fxCount(supp ? 1 : (weapon == W_SPAS || weapon == W_FLINTKNOCK ? 7 : 4));
     for (int i = 0; i < ns; i++) {
         Vec3 v = dir * fxRndRange(6.0f, 16.0f) + side * fxRndRange(-2.5f, 2.5f) + up2 * fxRndRange(-2.5f, 2.5f);
         Particle s = fxP(pos + dir * 0.05f, v, Vec3(1.0f, fxRndRange(0.55f, 0.85f), 0.22f), fxRndRange(0.09f, 0.2f), 0.018f, 0.012f, 1.0f, 1, 0);
@@ -2530,7 +2562,7 @@ void Game::addWeaponFlash(const Vec3& pos, const Vec3& dir, int weapon) {
 
     // barrel smoke: a few slow rising wisps (more from the big guns); skipped when the particle budget is spent
     if (fxRoom(30)) {
-        bool heavy = weapon == W_SPAS || weapon == W_M24 || weapon == W_DEAGLE || weapon == W_M320;
+        bool heavy = weapon == W_SPAS || weapon == W_M24 || weapon == W_DEAGLE || weapon == W_M320 || weapon == W_FLINTKNOCK;
         int nw = supp ? (fxRnd01() < 0.6f ? 1 : 0) : (heavy ? 3 : (enemy ? (fxRnd01() < 0.25f ? 1 : 0) : (fxRnd01() < 0.55f ? 1 : 0)));
         nw = (int)(nw * (gfxQuality <= 0 ? 0.5f : 1.0f) + 0.5f);
         for (int i = 0; i < nw; i++) {

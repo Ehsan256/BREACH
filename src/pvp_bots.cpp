@@ -488,7 +488,20 @@ void Game::updatePvpBots(float dt) {
                     audio.playAt(SND_AIR_RELEASE,from,cameraPos(),cameraRight(),.55f,1.25f);
                 } else audio.playAt(sound,e.pos+Vec3(0,1.3f,0),cameraPos(),cameraRight(),.4f);
                 if(def.kind!=2&&hit&&lineOfSight(from,to)) {if(target->id==pvpLocalId()){hfx.lastAttacker=bot->name;hfx.lastAttackerWeapon=def.name;}
-                    if(pvpDamage(bot->id,target->id,def.damage*versusDamageMul(wi)*std::min(4,def.pellets)*weaponFalloff(def,nearest),false,e.pos,wi))bot->hits++;}
+                    if(pvpDamage(bot->id,target->id,def.damage*versusDamageMul(wi)*std::min(4,def.pellets)*weaponFalloff(def,nearest),false,e.pos,wi))bot->hits++;
+                    // Flint-Knock shove on the victim (host owns both bodies here).
+                    if(wi==W_FLINTKNOCK) {
+                        const Vec3 toT = target->pos - e.pos;
+                        const Vec3 imp = flint::enemyKnockback(toT, flint::enemyScale(length(toT)));
+                        if(target->id==pvpLocalId()) rpgLaunchLocal(imp, e.pos);
+                        else for(auto& body:enemies) if(body.pvpBotId==target->id && body.alive) { flintKnockEnemy(body, toT, length(toT)); break; }
+                    }}
+                // Flint-Knock self-knock for bots: capped share (flint::BOT_SCALE)
+                // so the kick reads without throwing their pathing off ledges.
+                if(wi==W_FLINTKNOCK) {
+                    const Vec3 aim = normalize(to - from);
+                    e.vel = flint::selfKnockVelocity(e.vel, aim, grounded, flint::BOT_SCALE);
+                }
             }
         }
         e.presentation.flags=(target?WP_AIM:0)|(w.reloading?WP_RELOAD:0)|(w.rl.empty?WP_EMPTY:0)|(w.cooldown>0?WP_FIRE:0);

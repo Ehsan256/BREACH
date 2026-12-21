@@ -64,8 +64,9 @@ const RightSock& rightSock(int w) {
         t[W_FRONTIER].H={0,-.075f,-.36f};
         t[W_COACH].H={0,-.080f,-.34f};
         t[W_MARSHAL]=pistol;t[W_MARSHAL].H={0,-.105f,-.19f};
-        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++){t[w]=t[W_M4];t[w].H=arsenalGeometry(arsenalWeaponSpec(w)).primaryGrip;}
-        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)if(isArsenalRevolver(w)) {
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<ARSENAL_END;w++){t[w]=t[W_M4];t[w].H=arsenalGeometry(arsenalWeaponSpec(w)).primaryGrip;}
+        t[W_FLINTKNOCK]=pistol;t[W_FLINTKNOCK].H={0,-.105f,-.19f};
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<ARSENAL_END;w++)if(isArsenalRevolver(w)) {
             t[w]=pistol;t[w].H=arsenalGeometry(arsenalWeaponSpec(w)).primaryGrip;t[w].s.a={0,1,0};t[w].s.radius=w==W_ARSENAL_RV_03?.035f:w==W_ARSENAL_RV_04?.024f:.027f;
         }
         for(int w=W_ARSENAL_SP_01;w<=W_ARSENAL_SP_04;w++){t[w].s.a={0,std::cos(-.18f),std::sin(-.18f)};t[w].s.radius=w==W_ARSENAL_SP_02?.041f:.037f;}
@@ -84,7 +85,8 @@ const HandSock& leftSock(int w) {
         const HandSock pistol = {normalize(Vec3(0, 0.95f, -0.34f)), Vec3(1, 0, 0), 0.0f, 0.0f, 1.0f, HP_CUP};   // shared handgun support cup
         t[W_DEAGLE] = pistol; t[W_DEAGLE].scale = 1.1f;
         t[W_MARSHAL]=pistol;
-        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)if(isArsenalHandgun(w)){t[w]=pistol;t[w].a=rightSock(w).s.a;}
+        t[W_FLINTKNOCK]=pistol;
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<ARSENAL_END;w++)if(isArsenalHandgun(w)){t[w]=pistol;t[w].a=rightSock(w).s.a;}
         for(int w=W_ARSENAL_SP_01;w<=W_ARSENAL_SP_03;w++){t[w]={{0,std::cos(-.10f),std::sin(-.10f)},{1,0,0},0,0,1,HP_VGRIP};t[w].radius=.033f;}
         for(int w:{W_EXP_CHAINSAW,W_EXP_MANTICORE,W_EXP_FUSEBOX}){t[w]={{0,1,0},{1,0,0},0,0,1,HP_VGRIP};t[w].radius=.026f;}
         t[W_EXP_DOORBREAKER].preset=t[W_EXP_SAWBUCK].preset=HP_PUMP;
@@ -116,6 +118,7 @@ Tune tuneFor(int w) {
     else if (w == W_MP7) t = {Vec3(0.30f, -0.295f, -0.50f), Vec3(0.0f, -0.0870f, -0.070f), 1.0f, 0.24f, -0.03f, 0.0f};      // MP7: enlarged red dot axis y 0.087
     else if (w == W_AK) t = {Vec3(0.345f, -0.33f, -0.63f), Vec3(0.0f, -0.0810f, 0.263f), 0.88f, 0.30f, -0.045f, 0.0f};    // AK-47: post top y 0.092
     else if (w == W_DEAGLE) t = {Vec3(.255f, -.278f, -.50f), Vec3(0, -.0935f, -.135f), 1.0f, .16f, -.045f, .015f}; // steel hand cannon; sight axis unchanged
+    else if (w == W_FLINTKNOCK) t = {Vec3(.27f, -.285f, -.47f), Vec3(0, -.072f, -.14f), 1.0f, .18f, -.035f, .01f}; // flintlock: front post top y .072, rear notch z -.16
     else if (w == W_SPECTRE) t = {Vec3(.34f,-.33f,-.66f),Vec3(0,-.1305f,.110f),.90f,.30f,-.04f,0};
     else if (w == W_BASTION) t = {Vec3(.39f,-.36f,-.73f),Vec3(0,-.1305f,.110f),.90f,.28f,-.045f,0};
     else if (w == W_THUNDER) t = {Vec3(.36f,-.34f,-.65f),Vec3(0,-.1305f,.110f),.90f,.30f,-.04f,0};
@@ -145,7 +148,7 @@ Tune tuneFor(int w) {
     }
     // big, close framing (CoD / Battlefield style): gun pulled toward the camera and into the lower right; the ADS pose is untouched
     if (w == W_KATANA) t.hip.z += 0.05f;
-    else t.hip += Vec3(-0.05f, (w == W_DEAGLE || w==W_MARSHAL||isArsenalHandgun(w)) ? 0.085f : 0.03f, 0.17f);
+    else t.hip += Vec3(-0.05f, (w == W_DEAGLE || w==W_MARSHAL||w==W_FLINTKNOCK||isArsenalHandgun(w)) ? 0.085f : 0.03f, 0.17f);
     return t;
 }
 
@@ -285,7 +288,7 @@ const Geo& geoFor(int w) {
             g[w].slideTravel=0;g[w].roundsMag=w>=W_FRONTIER;
             g[w].restR={};g[w].seatTilt=0;
         }
-        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++) {
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<ARSENAL_END;w++) {
             const auto& d=arsenalGeometry(arsenalWeaponSpec(w));g[w]=isArsenalHandgun(w)?pistol:g[W_M4];
             g[w].gripL=d.supportGrip;g[w].muzzle=d.muzzle;g[w].eject=d.eject;g[w].seat=d.magazineSeat;
             g[w].grabP=d.magazineSeat+Vec3(0,-.018f,0);g[w].chargeP=d.charge;g[w].reach=isArsenalHandgun(w)?.70f:1.05f;
@@ -332,6 +335,13 @@ const Geo& geoFor(int w) {
         g[W_MARSHAL].gripL={-.012f,-.167f,-.222f};g[W_MARSHAL].muzzle={0,.038f,-.56f};
         g[W_MARSHAL].eject={-.069f,-.028f,-.245f};g[W_MARSHAL].seat={};
         g[W_MARSHAL].grabP={-.069f,-.028f,-.245f};g[W_MARSHAL].grabR={};g[W_MARSHAL].reach=.75f;
+        // Flint-Knock: pistol rig, support hand under the fore-stock, powder horn to the muzzle on reload
+        g[W_FLINTKNOCK]=pistol;
+        g[W_FLINTKNOCK].gripL={0,-.045f,-.44f};g[W_FLINTKNOCK].muzzle={0,.038f,-.62f};
+        g[W_FLINTKNOCK].eject={.035f,.045f,-.24f};g[W_FLINTKNOCK].seat={};g[W_FLINTKNOCK].seatTilt=0;
+        g[W_FLINTKNOCK].hasMag=true;g[W_FLINTKNOCK].roundsMag=true;
+        g[W_FLINTKNOCK].grabP={0,.075f,-.60f};g[W_FLINTKNOCK].grabR={};g[W_FLINTKNOCK].reach=.80f;
+        g[W_FLINTKNOCK].chargeP={.02f,.075f,-.20f};g[W_FLINTKNOCK].slideTravel=0;
         g[W_DEAGLE].slideTravel = 0.055f; g[W_DEAGLE].slideP = Vec3(-0.06f, 0.04f, -0.21f);
         g[W_DEAGLE].chargeP = Vec3(-.034f, -.006f, -.265f); // slide stop beneath the stationary barrel
     }
@@ -464,6 +474,9 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
                 p.magazineSocket.tilt=.65f;
             }
             if(w>=W_FRONTIER&&w<=W_MARSHAL){p.magazineContact={0,0,.014f};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=w==W_FRONTIER?.010f:w==W_COACH?.030f:.032f;}
+            if(w==W_FLINTKNOCK){p.magazineContact={0,0,.014f};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=.020f;
+                p.trigger={0,-.068f,-.27f};p.primaryPose.middle=.76f;p.primaryPose.ring=.795f;p.primaryPose.pinky=.825f;
+                p.supportPose.index=.75f;p.supportPose.middle=.77f;p.supportPose.ring=.79f;p.supportPose.pinky=.805f;}
             // A support hand closes around the actual feed device. A long
             // rifle magazine, narrow pistol magazine, belt-box handle and
             // individual cartridge need different thumb/finger opposition.

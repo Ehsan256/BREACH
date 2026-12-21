@@ -63,6 +63,7 @@ struct DeathRaceArcade {
 struct DeathRaceSlick { Vec3 pos;float life=0; };
 struct DeathRaceRush {
     float hook=0,hookCooldown=0,oilCooldown=0,skid=0,revenge=0;
+    float resetCd=0;   // fair-reset cooldown left; replicated in the circuit wire suffix
     int oils=2,route=-1,planks=0;
     bool finalLap=false,trainStop=false;
     std::array<DeathRaceSlick,2> slicks;

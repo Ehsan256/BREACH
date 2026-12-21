@@ -10,20 +10,20 @@ Host a LAN lobby, choose **Death Race**, select Blue or Red, and start on **Chri
 | Space + steering at speed | Drift |
 | Space without steering | Brake |
 | Mouse / left click / right click / R | Look / fire / aim / reload in either seat |
-| F | Exchange driver and rear gunner seats |
+| F (VEHICLE: SWAP SEAT, rebindable) | Exchange driver and rear gunner seats |
 | G | Send a pulse to the other car within 45 metres |
 | Y | Guard the car, break an incoming hook or counter a pulse |
-| H | Grapple the rival ahead as the rear gunner or a solo driver |
-| O | Drop oil from either seat while driving forward |
-| V | Toggle chase camera (first person is the default) |
-| Hold middle mouse (Mouse3) | Look back while held, in either camera |
-| Hold Backspace 0.8 s while slow or rolled | Fair reset onto the road (see Recovery) |
+| H (FOREGRIP / VEHICLE HOOK binding) | Grapple the rival ahead as the rear gunner or a solo driver |
+| O (VEHICLE: DROP OIL, rebindable) | Drop oil from either seat while driving forward |
+| V (MELEE / VEHICLE CAMERA binding) | Toggle chase camera (first person is the default) |
+| Hold middle mouse (SQUAD PING / VEHICLE LOOK BACK binding) | Look back while held, in either camera; squad ping is suppressed while seated |
+| Hold Backspace 0.8 s while slow or rolled (VEHICLE: RESET / RECOVER, rebindable) | Fair reset onto the road (see Recovery) |
 
 Both seats use the existing arsenal, selected with X, including weapon builds, sights and reload animations. Drivers steer with WASD while aiming independently with the mouse, and can shoot and reload with a rear passenger aboard. Driving does not turn their weapon aim. The visible driver holds and animates the weapon, and its hitbox follows the same seated pose. On-foot gadgets remain disabled in this mode. Countdown, death, seat exchange and crash recovery still block firing.
 
 **Fair start.** Weapons stay locked for each car until **eight seconds of racing have passed and that car has passed gate 2**, whichever is later. The HUD counts the lock down, then shows "WEAPONS LIVE AT GATE 2" if the gates are the hold-up. Spawn protection lasts the same eight seconds, and the host damage path enforces the lock as well: a locked car can neither deal nor take weapon damage, so nobody can be wrecked off the line. Driving, Nitro, the launch burst and crew abilities work from green.
 
-**Camera.** First person is the default, from the seated eye (driver 1.78 m, gunner 2.65 m in car space, so the driver clears the dash and sees through the rear glass and the gunner sees over the roof). **V** toggles a smoothed chase camera behind and above the car; holding **middle mouse** flips the view 180 degrees in either mode. The camera is local and cosmetic: aim and shots always use the seated eye, and firing is blocked while looking back.
+**Camera.** First person is the default, from the seated eye (driver 1.78 m, gunner 2.65 m in car space, so the driver clears the dash and sees through the rear glass and the gunner sees over the roof). **V** (the melee binding) toggles a smoothed chase camera behind and above the car; holding **middle mouse** (the ping binding; squad ping is suppressed while seated) flips the view 180 degrees in either mode. The chase camera collides with world geometry: it pulls in fast in front of walls behind the car (1.2 m minimum) and eases back out slowly, in look-back too. All vehicle keys are rebindable in Settings > Controls and prompts show the bound key. The camera is local and cosmetic: aim and shots always use the seated eye, and firing is blocked while looking back.
 
 The cockpit has two physical hinged pedals, a stitched steering rim with metal spokes, an instrument hood, vents and switches. The accelerator depresses under forward or reverse throttle; S first presses the brake when moving forward, and Space also presses the brake. Both pedals release when input ends or the driver loses control. The steering wheel turns with the front-wheel steering input. Pedal travel is host-owned, replicated, and interpolated on remote computers.
 
@@ -127,9 +127,9 @@ Ten synthesized cues cover the engine, Nitro, wind, skids, tire impacts, fuse be
 - `src/audio.cpp`, `game_update.cpp`, `game_net.cpp`: appended audio cues, bounded headlight pools and seated presentation.
 - `assets/tuning/death_race.json`: editable, validated gameplay values; restart the match after changing them.
 
-The host owns health, components, pickups, shields, roles, checkpoints, crew actions, the launcher budget and results. Inputs expire after a short lease and travel at 30 Hz. Vehicle snapshots run at 20 Hz, with reliable round, role and objective transitions. Clients predict driving and interpolate remote cars. Prediction never grants damage, repairs or progress. Epoch, life, sequence and seat revision checks reject stale actions. Protocol 96 adds a fixed-width suffix in `src/death_race_wire.cpp` for the new race state and four oil patches. The fair-start lock needs no new wire fields (race time, gates and protection already replicate); launcher ammo and the fair-reset cooldown are host-local, with the reset itself travelling as the car's new pose and protection and extra remote rockets rejected by the host. Every PC in the lobby needs the same build.
+The host owns health, components, pickups, shields, roles, checkpoints, crew actions, the launcher budget and results. Inputs expire after a short lease and travel at 30 Hz. Vehicle snapshots run at 20 Hz, with reliable round, role and objective transitions. Clients predict driving and interpolate remote cars. Prediction never grants damage, repairs or progress. Epoch, life, sequence and seat revision checks reject stale actions. Protocol 96 adds a fixed-width suffix in `src/death_race_wire.cpp` for the new race state and four oil patches. The fair-start lock needs no new wire fields (race time, gates and protection already replicate). Since protocol 98 the suffix also carries each car's launcher ammo and fair-reset cooldown (97 chars, was 91), so clients show the real ROCKETS n/2 badge (red at zero) and reset countdown instead of guessing; the host still rejects extra remote rockets. Every PC in the lobby needs the same build.
 
-The native stress test encodes maximum tuning values, large counters, crew timers and pickup clocks in **1,250 bytes**, below the 1,400-byte payload limit. Clients derive track events and train positions from the host's race clock. The renderer caches meshes and limits distant effects.
+The native stress test encodes maximum tuning values, large counters, crew timers and pickup clocks below the 1,400-byte payload limit (the circuit suffix grew by six chars in protocol 98). Clients derive track events and train positions from the host's race clock. The renderer caches meshes and limits distant effects.
 
 ## Verification
 
