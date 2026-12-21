@@ -19,8 +19,8 @@ int runCastelTests(Game&) {
     auto clear=[](const Vec3&,const Vec3&){return true;};auto blocked=[](const Vec3&,const Vec3&){return false;};
     auto setup=[&](PvpMatch& m){m.addPlayer(1,0,"BLUE RUNNER");m.addPlayer(2,1,"RED RUNNER");m.start(r,PVP_CASTEL);m.spawnNow(1,blocked);m.spawnNow(2,blocked);m.t=3;};
     PvpMatch m;setup(m);
-    check("Castel retains its original mode ID",PVP_WW2==7&&PVP_CASTEL==8&&PVP_COUNT>=9);
-    check("only explicitly authored maps offer Castel",r.supports(PVP_CASTEL)&&!PvpRules().supports(PVP_CASTEL));
+    check("Castel retains its tombstoned mode ID",PVP_WW2==7&&PVP_CASTEL==8&&PVP_COUNT>=9&&pvpModeRemoved(PVP_CASTEL));
+    check("no map offers removed Castel, even explicitly authored ones",!r.supports(PVP_CASTEL)&&!PvpRules().supports(PVP_CASTEL));
     m.setPos(1,r.castleFlag[0]);m.tick(.01f,clear);
     check("own fourth-floor flag cannot be stolen",m.castleCarrier[0]<0&&m.castleCarrier[1]<0&&!m.over);
     m.setPos(1,r.castleFlag[1]+Vec3(1.6f,0,0));m.tick(.01f,clear);
@@ -90,45 +90,15 @@ int runCastelTests(Game&) {
     const int map=woodenPalaceMapId();check("Wooden Palace registered for full Game checks",map>=0);
     if(map>=0) {
         g.mapIndex=map;g.gameMode=MODE_PRACTICE;g.buildLevel();g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;g.demo=false;g.clearGameplayInput();
-        bool started=g.pvpStart(PVP_CASTEL);check("full Game starts authored Castel and grants a home deployment",started&&g.castelOn()&&g.pvpm.rules->castleHome(0,g.player.pos));
-        if(started) {
-            const int local=g.pvpLocalId();g.player.pos=g.pvpm.rules->castleFlag[1];g.pvpUpdate(.01f);
-            check("actual map collision permits genuine fourth-floor flag pickup",g.pvpm.castleCarrier[1]==local&&!g.pvpm.over);
-            g.player.pos=g.pvpm.rules->castleFlag[0];g.pvpUpdate(.01f);
-            check("actual Game update ends on physical home delivery",g.pvpm.over&&g.pvpm.winnerTeam==0);
-            g.pvpStart(PVP_CASTEL);g.pvpBotCount=1;g.startPvpBots();
-            // One unopposed runner traverses the actual map/nav/AI path in both
-            // directions. The local spectator is excluded from objective logic.
-            auto* player=g.pvpm.find(local);player->alive=false;player->health=0;player->respawnAt=-1;
-            g.player.pos={0,0,65};bool carried=false;
-            for(int i=0;i<9000&&!g.pvpm.over;i++) {
-                g.gameTime+=.05f;g.updatePvpBots(.05f);
-                g.pvpm.tick(.05f,[&](const Vec3& a,const Vec3& b){return g.lineOfSight(a,b);});
-                carried|=g.pvpm.castleCarrier[0]==20;
-                if(i%1500==1499)if(const auto* bot=g.pvpm.find(20))logLine("[castel] bot traversal t=%.1f pos=(%.2f,%.2f,%.2f) flag=%d",g.pvpm.t,bot->pos.x,bot->pos.y,bot->pos.z,g.pvpm.castleCarrier[0]);
-            }
-            check("offline bot crosses courtyard and physically climbs to steal fourth-floor flag",carried);
-            check("offline bot returns through both castles and completes Castel without teleporting",g.pvpm.over&&g.pvpm.winnerTeam==1&&g.pvpm.winnerPlayer==20);
-            g.pvpStop();
-            for(int side=0;side<2;side++)for(int count:{1,3}) {
-                g.net.setPreferredTeam(side);g.pvpStart(PVP_CASTEL);g.pvpBotCount=count;g.startPvpBots();
-                int teams[2]={0,0};bool homes=true;
-                for(const auto& participant:g.pvpm.pl)if(participant.present){teams[participant.team]++;homes&=g.pvpm.rules->castleHome(participant.team,participant.pos);}
-                check("either chosen team receives an opposing first bot and balanced home deployments",g.pvpm.find(20)&&g.pvpm.find(20)->team==1-side&&teams[0]==teams[1]&&homes);
-                g.pvpStop();
-            }
-            g.pvpBotCount=0;g.netMode=0;g.netChoice=0;g.gameMode=MODE_DEATHMATCH;g.pvpSel=PVP_CASTEL;g.mapIndex=0;
-            g.deploy();
-            check("direct deployment repairs stale map and co-op settings before Castel starts",g.castelOn()&&g.mapIndex==map&&g.netMode==1&&g.pvpm.rules->castleHome(1,g.player.pos));
-            g.pvpStop();
-            bool staleHost=g.net.host(0,true,0,"STALE_CASTEL_SETUP");
-            check("deployment fixture opens an isolated stale co-op lobby",staleHost);
-            if(staleHost) {
-                g.gameMode=MODE_DEATHMATCH;g.pvpSel=PVP_CASTEL;g.netMode=0;g.mapIndex=0;g.netChoice=1;g.deploy();
-                check("deployment repairs stale host as PvP on the required castle map",g.net.isHost()&&!g.net.coop()&&g.net.netMap()==map&&g.castelOn()&&g.netMode==1);
-            }
-            g.pvpStop();g.net.leave();
-        }
+        check("full Game refuses removed Castel",!g.pvpStart(PVP_CASTEL)&&!g.castelOn()&&!g.pvpOn());
+        check("Wooden Palace map stays playable in Team Deathmatch",g.pvpStart(PVP_TDM)&&g.pvpOn()&&!g.castelOn());
+        g.pvpStop();
+        // A stale selection (old save / shelf / config) must migrate, never start Castel.
+        g.pvpBotCount=0;g.netMode=0;g.netChoice=0;g.gameMode=MODE_DEATHMATCH;g.pvpSel=pvpSanitizeMode(PVP_CASTEL);g.mapIndex=map;
+        check("stale Castel selection migrates to Team Deathmatch",g.pvpSel==PVP_TDM);
+        g.deploy();
+        check("deployment starts the migrated mode, not Castel",g.pvpOn()&&g.pvpm.mode==PVP_TDM&&!g.castelOn());
+        g.pvpStop();g.net.leave();
     }
     logLine("[castel] ---- %d pass, %d fail ----",pass,fail);return fail;
 }

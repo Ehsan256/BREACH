@@ -25,7 +25,20 @@ constexpr int PVP_DSHK_WEAPON = -7; // Only host-simulated emplacement fire may 
 #include <string>
 #include <vector>
 
+// Persisted/wire ids: never reorder or reuse. PVP_SND (3), PVP_CASTEL (8) and PVP_TRAIN (10) are
+// REMOVED modes (Phase 1 mode cleanup): Search & Destroy was the bomb plant/defuse mode, Castel was
+// locked to the Wooden Palace map and The Train to the Train map. Their ids, names and dormant
+// simulation code stay as tombstones so old saves, favourites, recents, Quick Play ticks and net
+// lines decode safely, but no menu, Quick Play, lobby, match-settings or start path offers them:
+// pvpModeRemoved() is the single gate (PvpRules::supports, Game::pvpStart, menu, net sync).
+// The Wooden Palace and Train maps remain playable in the surviving modes.
 enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_HUNT, PVP_TRAIN, PVP_KNIVES, PVP_JUGGERNAUT, PVP_ROCKET_RIOT, PVP_KNOCKOUT, PVP_CHRISTMAS, PVP_INFECTION, PVP_DEATH_RACE, PVP_HVT, PVP_COUNT };
+inline bool pvpModeRemoved(int mode) { return mode == PVP_SND || mode == PVP_CASTEL || mode == PVP_TRAIN; }
+inline bool pvpModeSelectable(int mode) { return mode >= 0 && mode < PVP_COUNT && !pvpModeRemoved(mode); }
+inline int pvpSelectableModeCount() { int n = 0; for (int m = 0; m < PVP_COUNT; m++) if (pvpModeSelectable(m)) n++; return n; }
+// Migrate a persisted/wire mode id: removed or out-of-range ids fall back (default Team Deathmatch).
+inline int pvpSanitizeMode(int mode, int fallback = PVP_TDM) { return pvpModeSelectable(mode) ? mode : fallback; }
+inline unsigned pvpRemovedModeMask() { return (1u << PVP_SND) | (1u << PVP_CASTEL) | (1u << PVP_TRAIN); }
 inline bool pvpFixedArenaMode(int mode) { return mode == PVP_DEATH_RACE || mode == PVP_CHRISTMAS || mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT; }
 inline bool pvpRocketArenaMode(int mode) { return mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT; }
 inline bool pvpIndividualMode(int mode) { return mode == PVP_CHRISTMAS || mode == PVP_FFA || mode == PVP_EVOLUTION || mode == PVP_KNIVES || mode == PVP_JUGGERNAUT || mode == PVP_ROCKET_RIOT; }
@@ -80,6 +93,7 @@ struct PvpRules {
         return p.x>lo.x && p.x<hi.x && p.z>lo.z && p.z<hi.z && p.y>=lo.y-.05f && p.y<hi.y;
     }
     bool supports(int mode) const {
+        if (pvpModeRemoved(mode)) return false;   // tombstoned modes are never offered, whatever the map authored
         if (mode < 0 || mode >= PVP_COUNT || !(modeMask & (1u << mode))) return false;
         if (mode == PVP_DEATH_RACE && !deathRaceAuthored) return false;
         if (mode == PVP_CHRISTMAS && !christmasAuthored) return false;

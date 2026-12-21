@@ -12,6 +12,7 @@
 #include "mapdef.h"
 #include "level_pool.h"
 #include "level_rocket_riot.h"
+#include "host_config.h"
 
 #include <cmath>
 #include <cstdio>
@@ -53,7 +54,7 @@ bool menuMapAllowed(int map,int mode,int pvp) {
     }
     return map!=trainMapId()||mode==MODE_PRACTICE;
 }
-bool menuQuickMode(int pvp) { return pvp>=0&&pvp<PVP_COUNT&&pvp!=PVP_HUNT&&pvp!=PVP_DEATH_RACE&&pvp!=PVP_HVT; }   // those need people or specific maps; Infection bot-fills
+bool menuQuickMode(int pvp) { return pvpModeSelectable(pvp)&&pvp!=PVP_HUNT&&pvp!=PVP_DEATH_RACE&&pvp!=PVP_HVT; }   // removed modes never; Hunt/Death Race/HVT need people or specific maps; Infection bot-fills
 
 static bool shelfResolves(const RecentMatch& m,int& map) {
     if(m.kind==0&&m.mode>=MODE_COUNT)return false;
@@ -350,7 +351,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                     if(g_set.favoriteMatches[i].kind==0&&g_set.favoriteMatches[i].mode==mode)desc+="  /  FAV";
                 add(RID_MODE0+mode,MODE_NAMES[mode],desc,KIND_BUTTON);
             }
-            for(int mode=0;mode<PVP_COUNT;mode++) {
+            for(int mode=0;mode<PVP_COUNT;mode++)if(pvpModeSelectable(mode)) {
                 std::string desc=PVP_MODE_DESC[mode];
                 for(int i=0;i<g_set.favoriteMatchCount;i++)
                     if(g_set.favoriteMatches[i].kind==1&&g_set.favoriteMatches[i].mode==mode)desc+="  /  FAV";
@@ -384,7 +385,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_RECON,"RECON GADGET",matchApplied.evolutionDogs?"DOGS - 3 PER LIFE / REACH TO REVEAL":"DRONES - CLASSIC SCAN",KIND_CHOICE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_CHAOS,"ARENA CHAOS",matchApplied.evolutionChaos?"ON - GRAVITY / LAUNCH PADS / OVERCLOCK":"OFF - CLASSIC EVOLUTION",KIND_TOGGLE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CHRISTMAS)add(RID_CHRISTMAS_STAGES,"CHRISTMAS STAGES",christmasStageSelectionName(matchApplied.christmasStageSelection),KIND_CHOICE,0,!net.active()||net.isHost());
-            if(gameMode==MODE_DEATHMATCH)add(RID_DROPKICK,"DROPKICK",matchApplied.dropkick<=matchset::DROPKICK_OFF?"OFF":matchApplied.dropkick>=matchset::DROPKICK_HEAVY?"HEAVY - 55 DMG + KNOCKDOWN":"NORMAL - 35 DMG + KNOCKDOWN",KIND_CHOICE,0,!net.active()||net.isHost());
+            if(gameMode==MODE_DEATHMATCH)for(int i=0;i<hostcfg::toggleCount();i++){const auto& def=hostcfg::toggles()[i];if(def.teamModesOnly&&pvpIndividualMode(pvpSel))continue;add(RID_HOSTCFG0+i,def.label,hostcfg::valueName(def,hostcfg::get(def,matchApplied)),KIND_CHOICE,0,!net.active()||net.isHost());}   // host-config registry rows (host_config.h)
 
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_HUNT&&pvpSel!=PVP_DEATH_RACE&&!net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
             if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel)&&pvpSel!=PVP_DEATH_RACE)add(RID_WEAPON,"LOADOUT",pvpSel==PVP_CHRISTMAS?"SANTA: ALL GUNS / COOKIES: SNOWBALLS":"RPG-7 ONLY / UNLIMITED RESERVE",KIND_CHOICE,0,false);else if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_WEAPON,"LOADOUT","FIXED BY HUNTER / SURVIVOR CLASS",KIND_CHOICE,0,false);
@@ -422,7 +423,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_RECON,"RECON GADGET",matchApplied.evolutionDogs?"DOGS - 3 PER LIFE / REACH TO REVEAL":"DRONES - CLASSIC SCAN",KIND_CHOICE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_CHAOS,"ARENA CHAOS",matchApplied.evolutionChaos?"ON - GRAVITY / LAUNCH PADS / OVERCLOCK":"OFF - CLASSIC EVOLUTION",KIND_TOGGLE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CHRISTMAS)add(RID_CHRISTMAS_STAGES,"CHRISTMAS STAGES",christmasStageSelectionName(matchApplied.christmasStageSelection),KIND_CHOICE,0,!net.active()||net.isHost());
-            if(gameMode==MODE_DEATHMATCH)add(RID_DROPKICK,"DROPKICK",matchApplied.dropkick<=matchset::DROPKICK_OFF?"OFF":matchApplied.dropkick>=matchset::DROPKICK_HEAVY?"HEAVY - 55 DMG + KNOCKDOWN":"NORMAL - 35 DMG + KNOCKDOWN",KIND_CHOICE,0,!net.active()||net.isHost());
+            if(gameMode==MODE_DEATHMATCH)for(int i=0;i<hostcfg::toggleCount();i++){const auto& def=hostcfg::toggles()[i];if(def.teamModesOnly&&pvpIndividualMode(pvpSel))continue;add(RID_HOSTCFG0+i,def.label,hostcfg::valueName(def,hostcfg::get(def,matchApplied)),KIND_CHOICE,0,!net.active()||net.isHost());}   // host-config registry rows (host_config.h)
             add(RID_MATCHSET,"MATCH RULES",net.isHost()?"HOST CONTROLS":"VIEW HOST SETTINGS",KIND_BUTTON);
             if(gameMode==MODE_DEATHMATCH&&pvpSel!=PVP_HUNT)add(RID_BOTS,"BOTS",std::to_string(pvpBotCount),KIND_CHOICE,0,net.isHost());
             add(RID_LOBBYNAME, "LOBBY NAME", lobbyName.empty() ? lobbyDefaultName(playerName) : lobbyName, KIND_TEXT, 0, netChoice == 1);
@@ -532,6 +533,17 @@ void Game::menuAdjust(int id, int dir) {
     if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_TRAIN){netMode=1;mapIndex=trainMapId();}
         if(net.isHost())net.configureSession(mapIndex,(gameMode==MODE_ZOMBIE||gameMode==MODE_EXTRACTION)||netMode==0,gameMode==MODE_EXTRACTION?2:gameMode==MODE_ZOMBIE?1:0,gameMode,pvpSel,difficulty,pvpBotCount,false,matchApplied);
     };
+    if(id>=RID_HOSTCFG0&&id<RID_HOSTCFG0+hostcfg::toggleCount()){
+        // Host-config toggle (host_config.h): host/offline cycles it, the choice persists as
+        // the host preference and rehost() syncs it to clients in the LCFG HC1 token.
+        if(state==ST_MENU&&gameMode==MODE_DEATHMATCH&&(!net.active()||net.isHost())){
+            hostcfg::cycle(hostcfg::toggles()[id-RID_HOSTCFG0],matchApplied,dir);
+            matchDraft=matchApplied;
+            hostcfg::capturePrefs(matchApplied,g_set.hostTogglePrefs);g_setDirty=true;menuSaveSettings();
+            rehost();
+        }
+        if(!mute)audio.play(SND_UI_CLICK,.5f);return;
+    }
     bool click = true;
     switch (id) {
         case RID_MODE: { int oldMap=mapIndex; gameMode = (GameMode)(((int)gameMode + dir + MODE_COUNT) % MODE_COUNT);
@@ -590,12 +602,7 @@ void Game::menuAdjust(int id, int dir) {
                 matchDraft=matchApplied;rehost();
             }
             break;
-        case RID_DROPKICK:
-            if(state==ST_MENU&&gameMode==MODE_DEATHMATCH&&(!net.active()||net.isHost())){
-                matchApplied.dropkick=(matchApplied.dropkick+dir+3)%3;
-                matchDraft=matchApplied;rehost();
-            }
-            break;
+        case RID_DROPKICK: break;   // retired row id; host-config rows are RID_HOSTCFG0+i (handled above the switch)
         case RID_ALLWEAPONS: g_set.practiceAllWeapons = !g_set.practiceAllWeapons; g_setDirty = true; break;
         case RID_BOTS:{const int cap=std::min(7,matchset::botCap(matchApplied.maxPlayers,msHumanCount()));pvpBotCount=(std::min(pvpBotCount,cap)+dir+cap+1)%(cap+1);botRosterCustom=false;break;}
         case RID_INVERT: g_set.invertY = !g_set.invertY; g_setDirty = true; break;
@@ -710,6 +717,7 @@ void Game::menuActivate(int id) {
     auto snd = [&](SoundId s, float v) { if (!mute) audio.play(s, v); };
     if(net.active()&&!net.isHost()&&(id==RID_MODE||id==RID_MAP||id==RID_LANMODE||(id>=500&&id<500+PVP_COUNT)||(id>=RID_MODE0&&id<RID_MODE0+MODE_COUNT)||(id>=RID_MAP0&&id<RID_MAP0+mapDefCount())))return;
     if(id>=500&&id<500+PVP_COUNT) {
+        if(pvpModeRemoved(id-500))return;   // tombstoned modes have no card and cannot be activated
         const bool newRiot=pvpFixedArenaMode(id-500)&&(gameMode!=MODE_DEATHMATCH||pvpSel!=id-500);
         pvpSel=id-500;gameMode=MODE_DEATHMATCH;netMode=1;
         if (pvpSel == PVP_INFECTION) { mapIndex = MAP_NIGHT; if(pvpBotCount==0)pvpBotCount=3; } // bot fill pads a small lobby; host can set BOTS to 0
@@ -748,7 +756,7 @@ void Game::menuActivate(int id) {
         const auto entry = shelf[i];
         netChoice = 0; net.leave(); netAutoDeploy = false;
         if (entry.match.kind == 1) {
-            pvpSel = entry.match.mode; gameMode = MODE_DEATHMATCH; netMode = 1;
+            pvpSel = pvpSanitizeMode(entry.match.mode); gameMode = MODE_DEATHMATCH; netMode = 1;
             if (pvpSel == PVP_INFECTION && pvpBotCount == 0) pvpBotCount = 3;
             if (pvpSel == PVP_HUNT) pvpBotCount = 0;
         } else if (entry.match.mode != (int)gameMode) {
@@ -978,7 +986,7 @@ void Game::updateMenu(float dt) {
     lobbyHostSync();   // lobby.cpp: keep the advertised lobby info current
     if(net.active()&&!net.isHost()&&net.status()==NET_READY) {
         if(net.sessionFresh){
-            gameMode=(GameMode)net.sessionMode;pvpSel=net.sessionPvp;difficulty=(Difficulty)net.sessionDifficulty;pvpBotCount=net.sessionBots;netMode=net.coop()?0:1;
+            gameMode=(GameMode)net.sessionMode;pvpSel=pvpSanitizeMode(net.sessionPvp);difficulty=(Difficulty)net.sessionDifficulty;pvpBotCount=net.sessionBots;netMode=net.coop()?0:1;
             if(net.netMap()>=0&&net.netMap()<mapDefCount()&&mapIndex!=net.netMap()){mapIndex=net.netMap();buildLevel();}
             matchApplied=matchDraft=net.sessionRules;net.sessionFresh=false;
             {   // Successful join: remember the host for one-press rejoin.

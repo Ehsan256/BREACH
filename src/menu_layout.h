@@ -27,6 +27,7 @@ enum RowId {
     RID_QMODE0 = 600, RID_QMAP0 = 700, RID_OPERATOR0 = 800, RID_PADBTN0 = 840,
     RID_SHELF0 = 850,   // 850..860 recent/favourite shelf rows on PG_MAIN
     RID_REJOIN0 = 862,  // 862..864 recent-host rows on PG_NETWORK
+    RID_HOSTCFG0 = 865, // 865..899 host-config toggle rows (host_config.h registry order)
     // screen-only controls (menu_screens.cpp)
     RID_NAV0 = 900, RID_SECTION0 = 920, RID_SCREEN0 = 940
 };

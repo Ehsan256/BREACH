@@ -137,26 +137,21 @@ int Game::runMenuTests() {
     check("Leaving Join restores gateway without starting a host",browsing && t.mu.page==PG_NETWORK && focused()==RID_JOIN && !t.net.active() && t.netChoice==0);
 
     auto pickMode=[&](int pvp) { reset(PG_MODES);t.mu.modeReturn=PG_PLAY;t.menuActivate(500+pvp); };
-    pickMode(PVP_CASTEL);
-    check("Castel card selects its authored map and exposes team selection",t.mu.page==PG_PLAY&&t.pvpSel==PVP_CASTEL&&t.mapIndex==woodenPalaceMapId()&&select(RID_TEAM));
-    reset(PG_MULTI);t.netChoice=1;t.mu.modeReturn=PG_MULTI;t.mu.page=PG_MODES;
-    select(500+PVP_CASTEL);key(VK_RETURN);
-    check("Castel mode selection preserves multiplayer setup",t.mu.page==PG_MULTI&&t.netChoice==1&&t.netMode==1&&t.pvpSel==PVP_CASTEL);
-    bool coopLocked=false;for(const auto& row:rows())if(row.id==RID_LANMODE)coopLocked=!row.enabled&&row.value=="PVP VS PLAYERS";
-    t.menuAdjust(RID_LANMODE,1);
-    check("Castel multiplayer disables the incompatible co-op selector",coopLocked&&t.netMode==1);
-    t.netMode=0;t.menuAdjust(RID_LANMODE,-1);
-    check("Castel rejects a stale co-op choice through direct menu input",t.netMode==1);
-    t.netMode=0;const bool castelBound=isolatedHost(true);if(castelBound)t.menuSetRole(1);
-    check("configuring an isolated Castel host repairs stale co-op configuration",castelBound&&t.net.isHost()&&!t.net.coop()&&t.netMode==1&&t.net.netMap()==woodenPalaceMapId());
-    t.net.leave();
-
-    pickMode(PVP_TRAIN);
-    check("Train card selects team mode and its moving battlefield",t.mu.page==PG_PLAY&&t.pvpSel==PVP_TRAIN&&t.mapIndex==trainMapId()&&select(RID_TEAM));
-    bool mapLocked=false;for(const auto& row:rows())if(row.id==RID_MAP)mapLocked=!row.enabled;
-    check("Train map is fixed while ordinary practice can browse it",mapLocked);
-    t.netMode=0;const bool trainBound=isolatedHost(true);if(trainBound)t.menuSetRole(1);
-    check("configuring an isolated Train host repairs stale co-op settings",trainBound&&t.net.isHost()&&!t.net.coop()&&t.net.netMap()==trainMapId());t.net.leave();
+    // Removed modes (Phase 1): no cards, activation refused, Quick Play never offers them.
+    reset(PG_MODES);t.mu.modeReturn=PG_PLAY;
+    check("Removed S&D/Castel/Train cards are gone from the mode list",
+          !select(500+PVP_SND)&&!select(500+PVP_CASTEL)&&!select(500+PVP_TRAIN)&&select(500+PVP_TDM)&&select(500+PVP_INFECTION));
+    t.pvpSel=PVP_TDM;t.menuActivate(500+PVP_CASTEL);
+    check("Activating a removed mode card is refused",t.mu.page==PG_MODES&&t.pvpSel==PVP_TDM);
+    check("Quick Play never offers removed modes",
+          !menuQuickMode(PVP_SND)&&!menuQuickMode(PVP_CASTEL)&&!menuQuickMode(PVP_TRAIN)&&menuQuickMode(PVP_TDM));
+    reset(PG_QUICK);
+    check("Quick Play page has no removed-mode ticks",
+          !select(RID_QMODE0+PVP_SND)&&!select(RID_QMODE0+PVP_CASTEL)&&!select(RID_QMODE0+PVP_TRAIN)&&select(RID_QMODE0+PVP_TDM));
+    // The Wooden Palace and Train maps remain selectable for surviving modes.
+    reset(PG_MAPS);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;
+    check("Wooden Palace and Train maps stay available for Team Deathmatch",
+          select(RID_MAP0+woodenPalaceMapId())&&select(RID_MAP0+trainMapId()));
 
     pickMode(PVP_JUGGERNAUT);
     check("Juggernaut card selects a compact compatible arena without a team selector",t.mu.page==PG_PLAY&&t.pvpSel==PVP_JUGGERNAUT&&t.mapIndex==menuJuggernautMap()&&pvpRulesForMap(t.mapIndex)&&pvpRulesForMap(t.mapIndex)->supports(PVP_JUGGERNAUT)&&!select(RID_TEAM)&&select(RID_BOTS));
@@ -248,7 +243,7 @@ int Game::runMenuTests() {
     check("Confirming closes the lobby and goes back",!t.net.active()&&t.mu.page!=PG_MULTI);
     t.net.leave();
     reset(PG_MODES);t.mu.modeReturn=PG_PLAY;
-    check("Direct competitive modes are visible before choosing a map",select(500+PVP_DOM)&&select(500+PVP_SND));
+    check("Direct competitive modes are visible before choosing a map",select(500+PVP_DOM)&&select(500+PVP_KC)&&!select(500+PVP_SND));
     t.menuActivate(500+PVP_DOM);
     check("Direct mode selection selects compatible authored map",t.gameMode==MODE_DEATHMATCH&&t.pvpSel==PVP_DOM&&pvpRulesForMap(t.mapIndex)&&pvpRulesForMap(t.mapIndex)->supports(PVP_DOM)&&t.state==ST_MENU);
 

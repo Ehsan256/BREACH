@@ -156,6 +156,7 @@ void Game::applyDifficulty() {
 
 void Game::deploy() {
     const bool deployFromMenu = state == ST_MENU;   // shelf recents record menu launches, not restarts
+    if (gameMode == MODE_DEATHMATCH) pvpSel = pvpSanitizeMode(pvpSel);   // removed modes (S&D/Castel/Train) migrate to TDM, never deploy
     if (gameMode == MODE_DEATHMATCH && pvpSel == PVP_INFECTION && (!net.active() || net.isHost())) {
         netMode = 1; // keep the host's bot-fill count (menu defaults to 3)
         if (!infectionMapSupported(mapIndex)) mapIndex = MAP_NIGHT;

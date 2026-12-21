@@ -12,6 +12,8 @@
 const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM DEATHMATCH", "FREE FOR ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EXTRACTION", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "JUGGERNAUT RELAY", "ROCKET RIOT", "SHOTGUN KNOCKOUT", "CHRISTMAS NIGHTMARE", "INFECTION", "DEATH RACE" };
 
 int lobbyModeForPvp(int mode) {
+    // Removed modes (S&D/Castel/Train) have no lobby listing; LM_SND/LM_CASTEL stay as
+    // tombstone wire ids so an old host's listing still decodes (proto mismatch blocks join).
     switch(mode) {
         case PVP_HVT:return LM_TDM;
         case PVP_DEATH_RACE:return LM_DEATH_RACE;
@@ -21,12 +23,10 @@ int lobbyModeForPvp(int mode) {
         case PVP_ROCKET_RIOT:return LM_ROCKET_RIOT;
         case PVP_JUGGERNAUT:return LM_JUGGERNAUT;
         case PVP_HUNT:return LM_HUNT;
-        case PVP_CASTEL:return LM_CASTEL;
         case PVP_WW2:return LM_WW2;
         case PVP_EVOLUTION:return LM_EVOLUTION;
         case PVP_FFA:case PVP_KNIVES:return LM_FFA;
         case PVP_DOM:return LM_DOM;
-        case PVP_SND:return LM_SND;
         case PVP_KC:return LM_KC;
         case PVP_HP:return LM_HP;
         default:return LM_TDM;

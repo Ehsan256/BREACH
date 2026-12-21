@@ -6,6 +6,7 @@
 #include "voice.h"
 #include "throwing_knife.h"
 #include "dropkick.h"
+#include "host_config.h"
 #include "pvp.h"
 
 #include <iphlpapi.h>
@@ -773,6 +774,7 @@ bool Net::kick(int id, bool ban, const std::string& reason) {
 
 void Net::configureSession(int map,bool coop,int zombie,int mode,int pvp,int difficulty,int bots,bool started,const matchset::Config& rules) {
     if(!isHost())return;
+    pvp=pvpSanitizeMode(pvp);   // removed modes (S&D/Castel/Train) can never be hosted again
     if((map!=m_map||(started&&!sessionStarted))&&!requireMap(map))return;
     const bool raceSession=!coop&&zombie==0&&pvp==PVP_DEATH_RACE;
     const int capacity=raceSession?4:rules.maxPlayers;
@@ -783,7 +785,9 @@ void Net::configureSession(int map,bool coop,int zombie,int mode,int pvp,int dif
     flags|=(std::clamp(rules.christmasStageSelection,-1,2)+1)<<9;
     flags|=(std::clamp(rules.infectionPreset,0,2)<<11)|(rules.infectionRescue?0x2000:0)|(std::clamp(rules.infectionRespawns,0,20)<<14);
     flags|=std::clamp(rules.dropkick,matchset::DROPKICK_OFF,matchset::DROPKICK_HEAVY)<<19;   // host dropkick rule: OFF/NORMAL/HEAVY
-    std::string body=std::to_string(map)+" "+std::to_string(coop)+" "+std::to_string(zombie)+" "+std::to_string(mode)+" "+std::to_string(pvp)+" "+std::to_string(difficulty)+" "+std::to_string(bots)+" "+std::to_string(started)+" "+std::to_string(capacity)+" "+std::to_string(rules.roundSeconds)+" "+std::to_string(rules.freezeSeconds)+" "+std::to_string(flags)+" "+std::to_string(std::max(matchset::STAMINA_NONE,std::min(matchset::STAMINA_INFINITE,rules.stamina)));
+    // Host-config toggles ride as one extensible HC1 token (host_config.h); the legacy flag
+    // bits above stay for log readability but the token is authoritative on clients.
+    std::string body=std::to_string(map)+" "+std::to_string(coop)+" "+std::to_string(zombie)+" "+std::to_string(mode)+" "+std::to_string(pvp)+" "+std::to_string(difficulty)+" "+std::to_string(bots)+" "+std::to_string(started)+" "+std::to_string(capacity)+" "+std::to_string(rules.roundSeconds)+" "+std::to_string(rules.freezeSeconds)+" "+std::to_string(flags)+" "+std::to_string(std::max(matchset::STAMINA_NONE,std::min(matchset::STAMINA_INFINITE,rules.stamina)))+" "+hostcfg::encode(rules);
     if(body!=m_sessionBody){m_sessionBody=body;++sessionRevision;m_map=map;m_coop=coop;m_zombie=zombie;sessionStarted=started;sessionRules=rules;sessionRules.maxPlayers=capacity;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=difficulty;sessionBots=bots;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
     if(m_sessionJoined!=m_joinedTotal){m_sessionJoined=m_joinedTotal;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
 }
@@ -1500,9 +1504,14 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     }
     if(strncmp(line,"LCFG ",5)==0) {
         if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
-        unsigned rev=0;int map,coop,zombie,mode,pvp,diff,bots,started,maxp,round,freeze,flags,stamina;
-        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags,&stamina)!=14||stamina<matchset::STAMINA_NONE||stamina>matchset::STAMINA_INFINITE||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>3||mode<0||mode>5||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>0x1fffff||((flags>>14)&31)>20||((flags>>11)&3)==3||((flags>>19)&3)==3)return; // gun-index 3 is the 10-gun short race
+        unsigned rev=0;int map,coop,zombie,mode,pvp,diff,bots,started,maxp,round,freeze,flags,stamina;char hcToken[256]={};
+        const int lcfgFields=sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d %d %255s",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags,&stamina,hcToken);
+        if((lcfgFields!=14&&lcfgFields!=15)||stamina<matchset::STAMINA_NONE||stamina>matchset::STAMINA_INFINITE||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>3||mode<0||mode>5||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>0x1fffff||((flags>>14)&31)>20||((flags>>11)&3)==3||((flags>>19)&3)==3)return; // gun-index 3 is the 10-gun short race
         if(!requireMap(map))return;
+        // Validate the host-config token before mutating any session state: host and client
+        // must agree on the rules, never half-apply them.
+        matchset::Config hcRules;
+        if(lcfgFields==15&&!hostcfg::decode(hcToken,hcRules))return;
         sessionRevision=rev;m_map=map;m_coop=coop;m_zombie=zombie;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=diff;sessionBots=bots;sessionStarted=started;
         sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.evolutionChaos=flags&32;sessionRules.evolutionDogs=flags&256;sessionRules.evolutionGunsPerRotation=((flags>>6)&3)==3?10:20+10*((flags>>6)&3);
         sessionRules.christmasStageSelection=((flags>>9)&3)-1;
@@ -1510,6 +1519,9 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         sessionRules.infectionRescue=(flags&0x2000)!=0;
         sessionRules.infectionRespawns=(flags>>14)&31;
         sessionRules.dropkick=(flags>>19)&3;
+        // Host-config token wins over the legacy bits (validated above into hcRules).
+        if(lcfgFields==15)hostcfg::decode(hcToken,sessionRules);
+        sessionPvp=pvpSanitizeMode(sessionPvp);   // a removed mode from any host migrates to TDM
         sessionRules.stamina=stamina;sessionRules.cheats=sessionRules.godMode=false;sessionRules.clamp();sessionFresh=true;return;
     }
     if (strncmp(line, "LSTA ", 5) == 0 && m_role == NET_CLIENT) {
