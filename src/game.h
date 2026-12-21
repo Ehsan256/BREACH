@@ -23,6 +23,7 @@
 #include "evolution_replay.h"
 #include "evolution_rivalry.h"
 #include "match_settings.h"
+#include "mutators.h"
 #include "throwing_knife.h"
 #include "pvp_postmatch.h"
 #include "upgrade.h"
@@ -1835,6 +1836,12 @@ private:
         float mx=0, my=0;
     };
     matchset::Config matchApplied, matchDraft;
+    bool chaosMatch=false;   // this match came from the Chaos Playlist: rematch re-rolls (docs/MUTATORS.md)
+    int mutatorMode() const { return pvpOn() ? pvpm.mode : pvpSel; }
+    bool mutatorOn(int bit) const { return mutators::on(matchApplied, mutatorMode(), bit); }
+    bool mutatorWeaponAllowed(int weapon) const;   // weapon-mutator predicate (mutators_game.cpp)
+    void mutatorApplyKit();                        // forced pistol/flint kit or random kit, per life
+    void mutatorBanner();                          // feed line naming the active mutators
     PvpRules matchRules;                    // per-match copy of the map rules with the round / freeze overrides applied
     std::vector<matchset::BotSlot> botRoster; bool botRosterCustom=false; unsigned botRng=2463534242u;
     MatchUi msUi;

@@ -36,6 +36,7 @@ bool Game::pvpEvolutionAllowedWeapon(int weapon) const {
     if(juggernautOn()||deathRaceOn())return weapon>=0&&weapon<WEAPON_COUNT;
     if(huntOn())return huntWeaponAllowed(pvpLocalId(),weapon);
     if(worldWarOn())return worldWarCanUseWeapon(weapon,worldWarTeam());
+    if(mutators::weaponMutatorOn(matchApplied,mutatorMode())&&!mutatorWeaponAllowed(weapon))return false;   // pistols/flint-knock mutator gate
     if(!pvpEvolutionOn())return operatorCanUseWeapon(weapon,g_set.skin);
     const auto* p=pvpm.find(pvpLocalId());
     return p && weapon==pvpm.evolutionWeapon(p->evolutionStage);

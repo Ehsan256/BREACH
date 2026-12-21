@@ -28,11 +28,12 @@ void Config::clamp() {
     if (!cheats) godMode = false;
     stamina = std::max(STAMINA_NONE, std::min(STAMINA_INFINITE, stamina));
     dropkick = std::max(DROPKICK_OFF, std::min(DROPKICK_HEAVY, dropkick));
+    mutatorMask &= (1 << 10) - 1;   // mutators::ALL_MASK (10 bits); mode compat is mutators::sanitizeMask
 }
 bool Config::operator==(const Config& o) const {
     return maxPlayers == o.maxPlayers && roundSeconds == o.roundSeconds && freezeSeconds == o.freezeSeconds && friendlyFire == o.friendlyFire &&
            infiniteAmmo == o.infiniteAmmo && evolutionDogs == o.evolutionDogs && evolutionChaos == o.evolutionChaos && evolutionGunsPerRotation==o.evolutionGunsPerRotation && infiniteWarmup == o.infiniteWarmup && autoBalance == o.autoBalance &&
-           allowTeamSwitch == o.allowTeamSwitch && cheats == o.cheats && godMode == o.godMode && stamina == o.stamina && dropkick == o.dropkick &&
+           allowTeamSwitch == o.allowTeamSwitch && mutatorsEnabled == o.mutatorsEnabled && mutatorMask == o.mutatorMask && chaosPlaylist == o.chaosPlaylist && cheats == o.cheats && godMode == o.godMode && stamina == o.stamina && dropkick == o.dropkick &&
            infectionPreset == o.infectionPreset && infectionRespawns == o.infectionRespawns && infectionRescue == o.infectionRescue &&
            christmasStageSelection == o.christmasStageSelection;
 }

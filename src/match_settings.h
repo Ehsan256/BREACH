@@ -40,6 +40,9 @@ struct Config {
     bool godMode = false;         // only effective while cheats are on
     int  stamina = STAMINA_DEFAULT; // host rule: STAMINA_NONE (no sprint/slide/dash), 1..100 = percent of normal capacity, STAMINA_INFINITE
     int  dropkick = DROPKICK_NORMAL; // host rule: DROPKICK_OFF / NORMAL / HEAVY (docs/DROPKICK.md)
+    bool mutatorsEnabled = true;  // host master toggle for mutators (hostcfg "mutators", default ON; docs/MUTATORS.md)
+    int  mutatorMask = 0;         // mutators::Bit mask, host-selected, synced on HC1, locked after deploy
+    bool chaosPlaylist = true;    // hostcfg "chaos_playlist" (default ON): Quick Play / chaos rematch rolls mutators
     // multiplier applied to every stamina drain / cost / regen: 0 = free (infinite), 1 = normal, 100 = a 1% tank
     float staminaScale() const { return stamina >= STAMINA_INFINITE ? 0.f : stamina <= 0 ? 1.f : 100.f / (float)stamina; }
     bool staminaNone() const { return stamina <= STAMINA_NONE; }

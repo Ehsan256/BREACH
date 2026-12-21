@@ -383,7 +383,7 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strncmp(k, "hostcfg_", 8)) {
             // Host-config preference; unknown toggle keys are kept out so a config written by a
             // newer build cannot poison this one, values clamp through the registry on apply.
-            if (hostcfg::findToggle(k + 8)) g_set.hostTogglePrefs[k + 8] = iv;
+            if (hostcfg::findToggle(k + 8) || !strcmp(k + 8, "mutator_mask")) g_set.hostTogglePrefs[k + 8] = iv;
         }
         else {
             for (int a = 0; a < ACT_COUNT; a++)
@@ -527,7 +527,7 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "practice_all_weapons=%d\r\n", g_set.practiceAllWeapons ? 1 : 0);
     fprintf(f, "character_skin=%d\r\n", g_set.skin);
     for (const auto& kv : g_set.hostTogglePrefs)
-        if (hostcfg::findToggle(kv.first.c_str())) fprintf(f, "hostcfg_%s=%d\r\n", kv.first.c_str(), kv.second);
+        if (hostcfg::findToggle(kv.first.c_str()) || kv.first == "mutator_mask") fprintf(f, "hostcfg_%s=%d\r\n", kv.first.c_str(), kv.second);
     for (int a = 0; a < ACT_COUNT; a++) fprintf(f, "%s=%d\r\n", ACT_CFG[a], g_set.key[a]);
     fclose(f);
     g_setDirty = false;

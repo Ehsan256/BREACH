@@ -1246,6 +1246,14 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     // Match rules grant Evolution momentum once, before this authoritative
     // health message. Replayed kill packets never enter the reward path.
     if(pvpEvolutionOn()&&kr.credited&&k&&k->alive&&k->health>0)pvpSyncVitals(killer,false);
+    // VAMPIRE mutator: +35 on a credited kill, capped (Juggernaut role never
+    // heals past 100; sealed modes never allow the mutator at all).
+    if(kr.credited&&k&&k->alive&&k->health>0&&mutatorOn(mutators::VAMPIRE)){
+        if(auto* kh=pvpm.find(killer)){
+            const float heal=mutators::healOnKill(matchApplied,pvpm.mode,kh->health,pvpMaxHealth(killer));
+            if(heal>0){kh->health+=heal;pvpSyncVitals(killer,false);}
+        }
+    }
     int me = pvpLocalId();
     const int event=++pvpKillSeq;
     if(kr.credited){evoRivalryOnKill(killer,victim,event);evoReplayOnKill(killer,victim,weapon,event);}

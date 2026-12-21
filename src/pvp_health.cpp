@@ -53,6 +53,11 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if(christmas.santaFreeze>0&&attacker>=0&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0)return false;
     }
     if(rocketArenaOn()&&attacker>=0&&weapon!=RIOT_WEAPON)return false;
+    // Weapon mutators, host-enforced: a firearm outside the mutator pool never
+    // deals damage, whatever the client claims to carry. Melee (-2, katana)
+    // and the dropkick stay legal; world damage (weapon -1) is untouched.
+    if(attacker>=0&&attacker!=victim&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0&&
+       mutators::weaponMutatorOn(matchApplied,pvpm.mode)&&!mutatorWeaponAllowed(weapon))return false;
     if (infectionOn() && pvpm.infection.phase != INFECTION_ACTIVE) return false;
     PvpPlayer* target=pvpm.find(victim);
     if(!target||!target->alive||target->health<=0||pvpm.isProtected(victim))return false;
