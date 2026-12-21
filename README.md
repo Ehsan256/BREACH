@@ -168,6 +168,7 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 | Ctrl / C | crouch | Right button | aim down sights |
 | Space | jump | R | reload |
 | G | frag grenade | V | knife stab / slash (katana cut) |
+| Shift + Space + V (airborne) | dropkick: launches enemies, costs half your stamina | | |
 | 1-9, 0 | select weapon | Q / wheel | quick swap / next weapon |
 | X | weapon quick menu | I | inspect weapon |
 | B | cycle optic | N | suppressor on / off |

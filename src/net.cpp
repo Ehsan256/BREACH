@@ -5,6 +5,7 @@
 #include "settings.h"
 #include "voice.h"
 #include "throwing_knife.h"
+#include "dropkick.h"
 #include "pvp.h"
 
 #include <iphlpapi.h>
@@ -822,7 +823,7 @@ void Net::leave() {
     huntActive=false;huntMoveGate=nullptr;huntVisibility=nullptr;huntVoiceGate=nullptr;huntFilter=nullptr;evHunt.clear();
     m_localPresentation=WeaponPresentation();
     m_localArmory=armory::WeaponConfig();localArmory=nullptr;armoryGate=nullptr;
-    m_cleave.clear();meleeCover=nullptr;meleeContact=nullptr;playerPoseGate=nullptr;vehiclePose=nullptr;
+    m_cleave.clear();meleeCover=nullptr;meleeContact=nullptr;dropkickGate=nullptr;playerPoseGate=nullptr;vehiclePose=nullptr;
     generation++; evThrowable.clear(); m_moveSeq=0; m_sendT=m_lastNow=0;
     m_ffa=false;
     pvpHealth=false;pvpEpoch=0;
@@ -1790,8 +1791,9 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         if (fields==9&&bot>0&&head>=0&&head<=1&&cleave>=0&&cleave<=1&&(!cleave||(!head&&weapon==W_KATANA&&dmg<=220.1f))) {
             EvHitBot e;
             NetPlayer* sender=findByAddr(from);if(!sender||sender->id!=shooter||!sender->alive||sender->gunshipLocked||sender->antiAirEquipped||!std::isfinite(dmg)||dmg<=0||dmg>(m_zombie==2?50000.f:1.e10f)||evHitBots.size()>=256)return;
-            if(ep!=pvpEpoch||life!=sender->pvpLife||(weapon < -2&&weapon!=KNIFE_WEAPON)||weapon==-1||weapon>=WEAPON_COUNT||!netArmoryDecode(token,config)||
+            if(ep!=pvpEpoch||life!=sender->pvpLife||(weapon < -2&&weapon!=KNIFE_WEAPON&&weapon!=dropkick::WEAPON)||weapon==-1||weapon>=WEAPON_COUNT||!netArmoryDecode(token,config)||
                (weapon>=0&&config.weapon!=weapon)||!acceptArmory(shooter,config))return;
+            if(weapon==dropkick::WEAPON&&(head||cleave||dmg>500.f))return;   // host caps exactly in game_net.cpp
             e.bot = bot;
             e.shooter = shooter;
             e.dmg = dmg;
@@ -1808,7 +1810,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         float dmg = 0;
         armory::WeaponConfig config;
         int fields=sscanf(line, "HP %d %d %f %d %d %d %d %d %d %28s%n", &shooter, &target, &dmg, &head,&ep,&sl,&tl,&cleave,&weapon,token,&consumed);
-        if(fields!=10 || cleave<0 || cleave>1 || (weapon < -2 && weapon != KNIFE_WEAPON) || weapon >= WEAPON_COUNT || head<0 || head>1 || (cleave&&weapon!=W_KATANA)||
+        if(fields!=10 || cleave<0 || cleave>1 || (weapon < -2 && weapon != KNIFE_WEAPON && weapon != dropkick::WEAPON) || weapon >= WEAPON_COUNT || head<0 || head>1 || (cleave&&weapon!=W_KATANA)||
            !netArmoryDecode(token,config)||(weapon>=0&&config.weapon!=weapon))return;
         if(!std::isfinite(dmg)||dmg<=0||dmg>50000)return;
         // The reliable hit can precede the next 20 Hz movement report. Carry
@@ -1830,7 +1832,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             if(!sender||sender->id!=shooter||!sender->alive||!victim||ep!=pvpEpoch||sl!=sender->pvpLife||tl!=victim->pvpLife||
                weapon==-1||!acceptArmory(shooter,config))return;
             // HP is a human firearm/knife report. Explosives and air support use host simulation.
-            float ceiling=weapon==-2?(head?0.f:55.f):weapon==KNIFE_WEAPON?KNIFE_DAMAGE:netArmoryDamageCeiling(config,head!=0,cleave!=0);   // KNIFE_WEAPON = thrown knife (throwing_knife.h)
+            float ceiling=weapon==-2?(head?0.f:55.f):weapon==dropkick::WEAPON?(head?0.f:dropkick::PVP_DAMAGE):weapon==KNIFE_WEAPON?KNIFE_DAMAGE:netArmoryDamageCeiling(config,head!=0,cleave!=0);   // KNIFE_WEAPON = thrown knife (throwing_knife.h)
             if(dmg>ceiling+.11f)return; // one-decimal wire rounding
             if(weapon==KNIFE_WEAPON){const float dx=sender->rx-victim->rx,dz=sender->rz-victim->rz,reach=KNIFE_RANGE+8.f;if(dx*dx+dz*dz>reach*reach)return;}   // a blade cannot cross the map
         }
@@ -1841,12 +1843,20 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
                ep!=pvpEpoch || sl!=sp->pvpLife || tl!=tp->pvpLife || !meleeContact ||
                !meleeContact(shooter,target,hasShotAim?shotYaw:sp->yaw,hasShotAim?shotPitch:sp->pitch))return;
         }
+        if(weapon==dropkick::WEAPON) {
+            // Host-authoritative kick: pose + airborne momentum + cooldown +
+            // cone/cover, all in the Game gate. No gate, no kick.
+            const auto* sp=find(shooter);const auto* tp=find(target);
+            if(head || cleave || !sp || !tp || !sp->alive || !tp->alive ||
+               ep!=pvpEpoch || sl!=sp->pvpLife || tl!=tp->pvpLife || !dropkickGate ||
+               !dropkickGate(shooter,target,hasShotAim?shotYaw:sp->yaw,hasShotAim?shotPitch:sp->pitch))return;
+        }
         if(pvpHealth) {
             auto* sp=find(shooter);auto* tp=find(target);
             if(ep!=pvpEpoch||!sp||!tp||sl!=sp->pvpLife||tl!=tp->pvpLife||!sp->alive||!tp->alive)return;
             if(cleave || weapon==W_KATANA) {
                 if(!katanaAccept(sp,tp,dmg,head!=0,cleave!=0,now))return;
-            } else if(from.sin_family && weapon!=-2 && weapon!=KNIFE_WEAPON && !acceptsShotAim(sp,tp))return;
+            } else if(from.sin_family && weapon!=-2 && weapon!=dropkick::WEAPON && weapon!=KNIFE_WEAPON && !acceptsShotAim(sp,tp))return;
         } else if(cleave||weapon==W_KATANA) {
             if(!katanaAccept(find(shooter),find(target),dmg,head!=0,cleave!=0,now))return;
         }
@@ -1870,7 +1880,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         NetPlayer* tp = find(target);
         NetPlayer* sp = find(shooter);
         if (!tp || !tp->alive) return;
-        if (!cleave&&weapon!=-2&&weapon!=W_KATANA&&weapon!=KNIFE_WEAPON&&!acceptsShotAim(sp,tp)) return;      // firearm aim plausibility; katana uses its area cone above
+        if (!cleave&&weapon!=-2&&weapon!=dropkick::WEAPON&&weapon!=W_KATANA&&weapon!=KNIFE_WEAPON&&!acceptsShotAim(sp,tp)) return;      // firearm aim plausibility; katana uses its area cone above
         if (sp && sp->team == tp->team && !m_ffa) return;
         tp->health -= dmg;
         if (tp->health <= 0.0f) {
@@ -2142,7 +2152,7 @@ void Net::hitPlayer(int targetId, float dmg, bool head, bool cleave, int weapon)
     char msg[192];
     snprintf(msg, sizeof(msg), "HP %d %d %.1f %d %d %d %d %d %d %s %.6f %.6f", m_id, targetId, dmg, head ? 1 : 0,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,find(targetId)?find(targetId)->pvpLife:0,cleave?1:0,weapon,token.c_str(),shotYaw,m_local[4]);
     if (m_role == NET_CLIENT) {
-        if(weapon==-2||weapon==W_KATANA) {
+        if(weapon==-2||weapon==dropkick::WEAPON||weapon==W_KATANA) {
             // A lunge or descending claw can contact between the 20 Hz movement
             // ticks. Order its current body before HP on the same reliable
             // channel, so loss/reordering cannot validate against the old body.

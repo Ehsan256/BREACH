@@ -33,6 +33,7 @@ static const char* killMethodLabel(int weapon) {
     if(weapon==AIR_WEAPON)return "AIRSTRIKE";
     if(weapon==PVP_FRAG_WEAPON)return "FRAG";
     if(weapon==PVP_DSHK_WEAPON)return "DSHK";
+    if(weapon==dropkick::WEAPON)return "DROPKICK";
     if(weapon==-2)return "MELEE";
     return "WORLD";
 }
@@ -425,7 +426,7 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     // launcher blast may promote its owner once, never skip several stages.
     // A gun-bash is the one exception: it demotes the victim (below) and
     // never advances the attacker, so it cannot substitute for the ladder.
-    const bool evolutionMelee=mode==PVP_EVOLUTION&&k&&weapon==PVP_EVOLUTION_MELEE_WEAPON;
+    const bool evolutionMelee=mode==PVP_EVOLUTION&&k&&(weapon==PVP_EVOLUTION_MELEE_WEAPON||weapon==dropkick::WEAPON);   // bash and dropkick both demote, never advance
     if (mode == PVP_EVOLUTION && k && !evolutionMelee && weapon != evolutionWeapon(k->evolutionStage)) return kr;
     if (evolutionMelee && (!k->alive || evolutionWeapon(k->evolutionStage)==W_KATANA)) return kr;
     if(k && weapon>=0 && mode!=PVP_DEATH_RACE && mode!=PVP_JUGGERNAUT && mode!=PVP_EVOLUTION && mode!=PVP_CHRISTMAS && (mode==PVP_WW2?!worldWarCanUseWeapon(weapon,k->team):isWorldWarWeapon(weapon)))return kr;
@@ -1143,7 +1144,7 @@ bool Game::pvpStart(int mode) {
             if(rocketArenaOn())return false; // Only host-simulated launcher blasts may issue Riot damage.
             if(worldWarOn()) {
                 // Grenade damage enters pvpDamage from the host simulation, never HP.
-                if(weapon<0&&weapon!=-2&&weapon!=KNIFE_WEAPON)return false;
+                if(weapon<0&&weapon!=-2&&weapon!=dropkick::WEAPON&&weapon!=KNIFE_WEAPON)return false;
                 const auto* peer=net.findById(s);
                 if(weapon>=0&&(!peer||!worldWarCanUseWeapon(weapon,peer->team)))return false;
                 // Net validates the at-fire build/damage; the current held gun may already have changed.
@@ -1151,10 +1152,23 @@ bool Game::pvpStart(int mode) {
             if(pvpEvolutionOn()&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==2)return false; // launcher damage comes from host-simulated blast only
             const auto* shooter=pvpm.find(s);
             pvpDamage(s,t,d,head,shooter?shooter->pos:Vec3(),weapon);
+            if (weapon == dropkick::WEAPON && s != pvpLocalId()) {
+                // Validated client kick (net.cpp gate): launch the victim.
+                // The host's own kick launches in dropkickStrike instead.
+                const auto* victim = pvpm.find(t);
+                const auto* peer = net.findById(s);
+                if (victim && victim->alive && peer) {
+                    const Vec3 fwd(-std::sin(peer->yaw), 0, -std::cos(peer->yaw));
+                    dropkickLaunchVictim(s, t, dropkick::knockback(fwd), shooter ? shooter->pos : Vec3());
+                }
+            }
             return false; // PvP resolves armor, health and kill credit exactly once.
         };
         net.playerPoseGate=[this](int id){return infectionTeleportPoseAllowed(id)&&!infectionMindControlled(id);};
         net.meleeContact=[this](int s,int t,float yaw,float pitch){return meleePlayerContact(s,t,yaw,pitch);};
+        net.dropkickGate=[this](int s,int t,float yaw,float pitch){
+            return dropkickHostGate(s)&&(t<0||meleePlayerContact(s,t,yaw,pitch,true,dropkick::REACH,dropkick::CONE_DEG));
+        };
         net.meleeCover=[this](int shooter,int target) {
             return katanaCover(shooter,target);
         };
@@ -1185,7 +1199,7 @@ void Game::pvpStop() {
     hvtReset();
     huntWorldStop();
     huntNetReset();
-    net.meleeCover=nullptr;net.meleeContact=nullptr;net.playerPoseGate=nullptr;
+    net.meleeCover=nullptr;net.meleeContact=nullptr;net.dropkickGate=nullptr;net.playerPoseGate=nullptr;
     enemies.erase(std::remove_if(enemies.begin(),enemies.end(),[](const Enemy& e){return e.pvpBotId!=0;}),enemies.end());
     pvpBotWeapons.clear();
     pvpm.active = false;
@@ -1227,7 +1241,7 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if(!hfx.killFeed.empty())hfx.killFeed.front().weapon=killMethodLabel(weapon);
     hudFxPvpKill(event,v?v->name:"PLAYER",head,killer==me&&kr.credited);
     // PvP's -1 means non-weapon damage; progKill's -1 means the held weapon.
-    if (killer == me && kr.credited) progKill(head, true, weapon<0?-2:weapon);
+    if (killer == me && kr.credited) progKill(head, true, weapon==dropkick::WEAPON?weapon:(weapon<0?-2:weapon));
     if(victim==me)pvpGrant=false;
     if(auto* np=net.findById(victim)){np->health=0;np->alive=false;np->deaths=v?v->deaths:np->deaths;}
     if(auto* np=net.findById(killer))if(k)np->kills=k->kills;
@@ -1528,7 +1542,7 @@ void Game::pvpUpdate(float dt) {
             pvpFeedKill(kp ? kp->name : std::string("WORLD"), vp ? vp->name : std::string("PLAYER"), kp ? kp->team : -1, vp ? vp->team : -1, h, k == me&&credited, v == me);
             if(!hfx.killFeed.empty())hfx.killFeed.front().weapon=killMethodLabel(weapon);
             hudFxPvpKill(event,vp?vp->name:"PLAYER",h,k==me&&credited);
-            if(k==me&&credited)progKill(h,true,weapon<0?-2:weapon);
+            if(k==me&&credited)progKill(h,true,weapon==dropkick::WEAPON?weapon:(weapon<0?-2:weapon));
         }
     }
     // Spawn assignments are applied before health messages, even when UDP reordered them.

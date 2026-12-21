@@ -185,6 +185,9 @@ void Game::netPushLocal() {
     };
     if(net.isHost())net.playerPoseGate=[this](int id){return infectionTeleportPoseAllowed(id)&&!infectionMindControlled(id);};
     if(net.isHost())net.meleeContact=[this](int s,int t,float yaw,float pitch){return meleePlayerContact(s,t,yaw,pitch);};
+    if(net.isHost())net.dropkickGate=[this](int s,int t,float yaw,float pitch){
+        return dropkickHostGate(s)&&(t<0||meleePlayerContact(s,t,yaw,pitch,true,dropkick::REACH,dropkick::CONE_DEG));
+    };
     if(net.isHost())net.meleeCover=[this](int shooter,int target){return katanaCover(shooter,target);};
     net.setLocalSkin(g_set.skin);       // keep the operator skin in sync (changed in Settings / the lobby)
     {   // B3: attachments of the current weapon ride on the P packet (optic / suppressor / grip, weapon_logic.h)
@@ -195,7 +198,7 @@ void Game::netPushLocal() {
         pose.configuration=config;pose.armoryConfigured=true;
         pose.flags=(aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0)|(player.sprinting?WP_SPRINT:0)|
             (ws.reloading?WP_RELOAD:0)|((ws.rl.empty||(curWeapon==W_DEAGLE&&!ws.reloading&&ws.mag==0))?WP_EMPTY:0)|(throwTimer>0?WP_THROW:0)|
-            (meleeTimer>0?WP_MELEE:0)|(vm.inspectT>0?WP_INSPECT:0)|(ws.switchTimer>0?WP_EQUIP:0)|(ws.cooldown>0?WP_FIRE:0)|(player.launch.active&&!deathRaceOn()?WP_LAUNCHED:0);
+            (meleeTimer>0?WP_MELEE:0)|(dropkickActive()?WP_DROPKICK:0)|(vm.inspectT>0?WP_INSPECT:0)|(ws.switchTimer>0?WP_EQUIP:0)|(ws.cooldown>0?WP_FIRE:0)|(player.launch.active&&!deathRaceOn()?WP_LAUNCHED:0);
         if (infectionOn()) {
             if (infectionFlashlightIntensity() > .25f) pose.flags |= WP_FLASHLIGHT;
             if (infectionLunge && (pose.flags & WP_MELEE) && infectionInfected(pvpLocalId())) pose.flags |= WP_CLAW_LUNGE;
@@ -282,12 +285,29 @@ void Game::netHandleEvents() {
             if (enemies[i].netId == hb.bot) { idx = (int)i; break; }
         }
         if (idx >= 0 && enemies[idx].alive) {
+            const bool kicked = hb.weapon == dropkick::WEAPON;
+            if (kicked) {
+                // Host-authoritative kick vs a bot/zombie: pose, airborne
+                // momentum and cooldown from the gate, plus a hard range cap
+                // from the shooter's replicated body.
+                const float dx = enemies[idx].pos.x - source->x, dz = enemies[idx].pos.z - source->z;
+                if (hb.head || !net.dropkickGate || !net.dropkickGate(hb.shooter, -1, source->yaw, source->pitch) ||
+                    dx * dx + dz * dz > (dropkick::REACH + 1.5f) * (dropkick::REACH + 1.5f)) continue;
+            }
             if(enemies[idx].pvpBotId&&pvpOn()) {
                 const auto def=armory::resolveWeapon(hb.armoryConfig);
                 const float cap=hb.cleave?220.f:hb.weapon<0?170.f:def.damage*std::max(1,def.pellets)*std::max(1.f,def.headMul);
-                if(christmasOn())christmasRemoteHit(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,cap),hb.head,hb.weapon);
-                else pvpDamage(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,cap),hb.head,{source->x,source->y,source->z},hb.weapon);
+                const float dmgCap = kicked ? dropkick::PVP_DAMAGE : cap;
+                if(christmasOn())christmasRemoteHit(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,dmgCap),hb.head,hb.weapon);
+                else pvpDamage(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,dmgCap),hb.head,{source->x,source->y,source->z},hb.weapon);
                 if(const auto* bot=pvpm.find(enemies[idx].pvpBotId)){enemies[idx].health=bot->health;enemies[idx].alive=bot->alive;}
+                if (kicked && enemies[idx].alive) {
+                    const Vec3 fwd(-std::sin(source->yaw), 0, -std::cos(source->yaw));
+                    rpg::Impulse imp; imp.v = dropkick::knockback(fwd); imp.scale = 1;
+                    enemies[idx].hurtT = std::max(enemies[idx].hurtT, 0.6f);
+                    rpgLaunchEnemy(enemies[idx], imp, {source->x, source->y, source->z});
+                    dropkickCredit[enemies[idx].pvpBotId] = hb.shooter; dropkickCreditAt[enemies[idx].pvpBotId] = gameTime;
+                }
                 continue;
             }
             if(hb.cleave&&(hb.head||!net.katanaBotAccept(hb.shooter,hb.bot,enemies[idx].pos,hb.dmg)))continue;
@@ -313,7 +333,16 @@ void Game::netHandleEvents() {
                 if(w==W_KATANA)ceiling=hb.cleave?220:170;
                 damage=std::min(damage,ceiling);
             }
-            damageEnemy(enemies[idx], damage, hb.head, hp,hb.cleave,hb.weapon);
+            if (kicked) damage = std::min(damage, dropkick::AI_DAMAGE * 2.0f / std::max(0.05f, enemies[idx].armorMul));
+            damageEnemy(enemies[idx], damage, hb.head, hp, hb.cleave || kicked, hb.weapon);
+            if (kicked && enemies[idx].alive) {
+                const bool big = enemies[idx].zKind == ZK_BRUTE || enemies[idx].zKind == ZK_TANK ||
+                                 enemies[idx].zKind == ZK_HOST || (enemies[idx].type == ET_BOSS && !enemies[idx].zombie);
+                const Vec3 fwd(-std::sin(source->yaw), 0, -std::cos(source->yaw));
+                rpg::Impulse imp; imp.v = dropkick::knockback(fwd, big ? dropkick::BIG_KNOCK_SCALE : dropkick::AI_KNOCK_SCALE); imp.scale = 1;
+                enemies[idx].hurtT = std::max(enemies[idx].hurtT, 0.6f);
+                rpgLaunchEnemy(enemies[idx], imp, {source->x, source->y, source->z});
+            }
             hfx.shooter.clear();
             hfx.shooterWeapon = -1;
             creditKill = true;
@@ -791,7 +820,7 @@ void Game::drawNetPlayers() {
         }
         if(!infected&&!disguised&&!p.local&&!freshActor&&p.alive&&!wasStriking&&(p.presentation.flags&WP_MELEE)&&length2(tmp.pos-player.pos)<30*30) {
             const Vec3 source=tmp.pos+Vec3(0,1.2f,0);
-            audio.playAt(p.weapon==W_KATANA?SND_KNIFE:SND_BASH_SWING,source,cameraPos(),cameraRight(),.65f,1.f,
+            audio.playAt(p.weapon==W_KATANA?SND_KNIFE:SND_BASH_SWING,source,cameraPos(),cameraRight(),.65f,(p.presentation.flags&WP_DROPKICK)?.8f:1.f,
                          lineOfSight(cameraPos(),source)?0.f:.55f);
         }
         if(tmp.raceSeat>=0){

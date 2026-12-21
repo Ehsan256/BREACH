@@ -1,4 +1,5 @@
 #include "progression.h"
+#include "dropkick.h"
 #include "game.h"
 #include "weapon_logic.h"
 #include <windows.h>
@@ -169,11 +170,12 @@ static void makeChallenges(unsigned seed, bool weekly, ChallengeDef out[3]) {
         const unsigned roll = lcg(s) % 3;
         if (roll == 0) { c.kind = CH_OBJECTIVES; c.target = (int)(pick(s, 2, 5, 1) * m); }
         else if (roll == 1) { c.kind = CH_XP; c.target = (int)(pick(s, 600, 1200, 200) * m); }
-        else switch (lcg(s) % 4) {   // weekly targets scale gentler than x5: these need whole matches, not kills
+        else switch (lcg(s) % 5) {   // weekly targets scale gentler than x5: these need whole matches, not kills
             case 0: c.kind = CH_CONVERSIONS; c.target = pick(s, 2, 4, 1) * (weekly ? 3 : 1); break;
             case 1: c.kind = CH_SURVIVE; c.target = pick(s, 90, 180, 30) * (weekly ? 4 : 1); break;
             case 2: c.kind = CH_EVOLUTION; c.target = pick(s, 10, 20, 5) * (weekly ? 4 : 1); break;
-            default: c.kind = CH_FUN_WIN; c.param = 1; c.target = weekly ? 3 : 1; break;   // win Evolution
+            case 3: c.kind = CH_FUN_WIN; c.param = 1; c.target = weekly ? 3 : 1; break;   // win Evolution
+            default: c.kind = CH_DROPKICK_KILLS; c.target = weekly ? 15 : 3; break;
         }
         c.reward = weekly ? 2200 : 450;
         out[2] = c;
@@ -194,6 +196,7 @@ std::string challengeText(const ChallengeDef& c) {
         case CH_SURVIVE: snprintf(b, sizeof b, "SURVIVE %d SECONDS IN INFECTION", c.target); break;
         case CH_EVOLUTION: snprintf(b, sizeof b, "EARN %d EVOLUTION PROMOTIONS", c.target); break;
         case CH_FUN_WIN: snprintf(b, sizeof b, "WIN %d %s MATCH%s", c.target, c.param == 1 ? "EVOLUTION" : "INFECTION", c.target == 1 ? "" : "ES"); break;
+        case CH_DROPKICK_KILLS: snprintf(b, sizeof b, "GET %d DROPKICK KILLS (SPRINT, JUMP, MELEE)", c.target); break;
         default: snprintf(b, sizeof b, "?"); break;
     }
     return b;
@@ -231,6 +234,7 @@ AwardResult award(Profile& p, int ev, int weapon, int wave, int day) {
     if (ev == XPE_KILL || ev == XPE_PVP_KILL) {
         p.kills++;
         bonus += cnt(chNote(p, CH_KILLS, weapon, 1, day));
+        if (weapon == dropkick::WEAPON) bonus += cnt(chNote(p, CH_DROPKICK_KILLS, weapon, 1, day));
         if (wOk(weapon)) bonus += cnt(chNote(p, CH_WEAPON_KILLS, weapon, 1, day));
     } else if (ev == XPE_HEADSHOT) { p.headshots++; bonus += cnt(chNote(p, CH_HEADSHOTS, weapon, 1, day)); }
     else if (ev == XPE_OBJECTIVE) { p.objectives++; bonus += cnt(chNote(p, CH_OBJECTIVES, weapon, 1, day)); }

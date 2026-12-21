@@ -301,8 +301,26 @@ BodyPose bodySample(const BodyAnim& b, const BodyInput& in, float bulk) {
         const float w = u < .25f ? smooth(u / .25f) : 1.f - smooth((u - .25f) / .75f);
         gun(Vec3(.24f, .05f, .05f), .35f, -1.25f, .35f, w);
     }
+    // ---- dropkick: both feet driven forward, pelvis dropped, torso thrown
+    // back, gun pulled in tight. actionU runs the whole kick; the feet peak
+    // at the contact frame (u ~ 0.5) and tuck back for the landing.
+    if (in.flags & WP_DROPKICK) {
+        const float u = clampf(in.actionU / 1000.f, 0, 1);
+        const float thrust = u < .5f ? smooth(u / .5f) : 1.f - smooth((u - .5f) / .5f);
+        const float w = clampf(thrust * 1.4f, 0, 1);
+        for (int side = 0; side < 2; ++side) {
+            const float sg = side == 0 ? 1.f : -1.f;
+            mix(p.foot[side].pos, Vec3(sg * .15f, .62f, -.66f), w);
+            mix(p.foot[side].pitch, -.9f, w);   // soles toward the victim
+        }
+        mix(p.pelvisY, .58f, w);
+        mix(p.pelvisPitch, .38f, w);
+        mix(p.torsoPitch, .42f, w);             // lean back into the kick
+        mix(p.torsoYaw, 0.f, w);
+        gun(Vec3(.16f, .18f, -.16f), .55f, -.5f, .35f, w);
+    }
     // ---- gun bash: pull back, drive the stock through
-    if ((in.flags & WP_MELEE) && in.weapon != W_KATANA) {
+    if ((in.flags & WP_MELEE) && !(in.flags & WP_DROPKICK) && in.weapon != W_KATANA) {
         const float u = clampf(in.actionU / 1000.f, 0, 1);
         const float wind = u < .22f ? smooth(u / .22f) : 1.f - smooth((u - .22f) / .16f);
         const float hit = u < .22f ? 0.f : (u < .45f ? smooth((u - .22f) / .23f) : 1.f - smooth((u - .45f) / .55f));

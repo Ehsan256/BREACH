@@ -99,6 +99,8 @@ void Game::resetGame() {
     vmKick = vmSwayX = vmSwayY = vmFlash = 0;
     throwTimer = meleeTimer = 0;
     meleeStruck = false;
+    dropkickCdT = dropkickRecoveryT = 0; dropkickUsedAir = dropkickExhausted = dropkickWasAir = false;
+    dropkickHostCd.clear(); dropkickCredit.clear(); dropkickCreditAt.clear();
     wave = 0;
     zombieEvent=zombieEventWave=zombieRewardWave=0;zombieEventProgress=zombieEventTime=0;
     waveSupportReset();
@@ -571,6 +573,7 @@ void Game::update(float dt) {
 
 void Game::updatePlayer(float dt) {
     updatePlayerMotion(dt);
+    dropkickTick(dt);   // landing recovery / cooldown / exhaustion (dropkick.cpp)
     updateLocoState(dt);
 }
 
@@ -790,7 +793,7 @@ void Game::updatePlayerMotion(float dt) {
 
     if (g_set.sprintToggle && (iz <= 0.1f && player.onGround && length2(Vec3(player.vel.x, 0, player.vel.z)) < 0.25f && sprintAge > 0.25f)) sprintLatch = false;   // stopped: the latch ends (a press while standing waits for forward)
     sprintAge = sprintLatch ? (iz > 0.1f ? sprintAge + dt : sprintAge) : 0.0f;
-    bool wantSprint = sprintIn && !antiAirHandsBusy() && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f && player.rootT <= 0.0f &&
+    bool wantSprint = sprintIn && !antiAirHandsBusy() && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f && player.rootT <= 0.0f && dropkickRecoveryT <= 0.0f && !dropkickActive() &&
         (!modern || motion.sprintBlockT <= 0.0f);
     if (g_set.sprintToggle && (aiming || (wantCrouch&&player.slideT<=0) || player.stamina <= 0.04f)) sprintLatch = false;
     const bool wasSprinting = player.sprinting;
@@ -1313,7 +1316,7 @@ void Game::updateWeapons(float dt) {
     const bool droneHands=pvpOn()&&(pvpDroneLaunchT>0||evoDecoy.launchT>0||(cooking&&(grenadeType==GT_DRONE||grenadeType==GT_DECOY)));
     const bool modern = modernMotion();
     const bool sprintingOut = modern && !dshk.on && sprintOutT > 0.0f;   // a mounted gun has no sprint pose
-    aiming = adsIn && !droneHands && !player.sprinting && !sprintingOut && !w.reloading && w.switchTimer <= 0 && meleeTimer <= 0 && (def.kind == 0 || def.kind == 2);
+    aiming = adsIn && !droneHands && !player.sprinting && !sprintingOut && !w.reloading && w.switchTimer <= 0 && meleeTimer <= 0 && dropkickRecoveryT <= 0 && (def.kind == 0 || def.kind == 2);
     if (g_set.adsToggle && !aiming && !sprintingOut) adsLatch = false;       // anything that ends the aim (sprint, reload, swap, melee) releases the latch
     updateAds(dt);            // viewmodel.cpp: fixed-time ADS progress, scope state, FOV, breathing
 
@@ -1357,7 +1360,7 @@ void Game::updateWeapons(float dt) {
     if(!rocketArenaOn()&&!infectionOn()&&!deathRaceOn())updateKnifeInput(dt);              // Rocket Riot has only the launcher.
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy())return; // Linking takes the hands before same-frame weapon actions.
     if (actPressed(ACT_KNIFE) && !(deathRaceOn() && pressed['V'])) {
-        if (armoryMelee == 1 && curWeapon != W_KATANA && !infectionOn() && !worldWarOn() && !pvpEvolutionOn() && gameMode != MODE_EXTRACTION) switchWeapon(W_KATANA);
+        if (armoryMelee == 1 && curWeapon != W_KATANA && !infectionOn() && !worldWarOn() && !pvpEvolutionOn() && gameMode != MODE_EXTRACTION && !dropkickReady()) switchWeapon(W_KATANA);
         else melee();
     }
     if (actPressed(ACT_INSPECT) && state == ST_PLAY && !wpnMenuOpen && !w.reloading && !aiming && !player.sprinting && vm.inspectT <= 0.0f &&
@@ -1402,7 +1405,7 @@ void Game::updateWeapons(float dt) {
         } else cw.emptyT = 0.0f;
     }
     if (wantFire && cw.cooldown <= 0 && !cw.reloading && cw.switchTimer <= 0 &&
-        meleeTimer <= 0 && throwTimer <= 0 && state == ST_PLAY) {
+        meleeTimer <= 0 && throwTimer <= 0 && dropkickRecoveryT <= 0 && state == ST_PLAY) {
         if (cdef.kind == 1) {
             melee();
             cw.cooldown = 60.0f / (cdef.rpm * upgRpmMul(curWeapon));
@@ -2260,7 +2263,7 @@ void Game::runActionQueue(float dt) {
 
 // Quick melee with a gun in hand strikes with the weapon (handling/<class>.json "gunBash"); katana and claws keep their own.
 bool Game::gunBashWeapon() const {
-    return curWeapon!=W_KATANA&&hg::enabled()&&hg::poses(curWeapon).gunBash>0&&!infectionInfected(pvpLocalId());
+    return meleeStage!=4&&curWeapon!=W_KATANA&&hg::enabled()&&hg::poses(curWeapon).gunBash>0&&!infectionInfected(pvpLocalId());
 }
 
 void Game::melee() {
@@ -2274,7 +2277,18 @@ void Game::melee() {
     if(knifeModeOn()||knifeBusy())return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !extractionActive(extractionLocalId())))return;
     if (state != ST_PLAY || player.health <= 0) return;
+    if (dropkickRecoveryT > 0) return;   // landing recovery: hands and feet are busy, nothing buffers
     if (meleeTimer > 0 || throwTimer > 0) { queuePush(actQueue, QA_MELEE); return; }    // B6: buffered, runs when the hands are free
+    // Dropkick: sprint-jump + melee binding. Airborne with forward momentum
+    // and half a stamina tank turns the swing into a both-feet launch
+    // (dropkick.h); anything less is the ordinary knife/bash/katana.
+    // Hunt and Christmas keep their own combat rules, and an Evolution
+    // finalist must win with the katana itself.
+    if (!huntOn() && !christmasOn() && !(pvpEvolutionOn() && curWeapon == W_KATANA) && dropkickReady()) {
+        cancelReload();
+        dropkickStart();
+        return;
+    }
     cancelReload();
     const bool katana0 = curWeapon == W_KATANA;
     // Katana chain: 0 slash -> 1 back-slash -> 2 overhead finisher, if the next swing is inside
@@ -2326,6 +2340,7 @@ void Game::meleeStrike() {
     if (infectionOn() && !infectionCanFight()) return;
     if(rocketArenaOn()||(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire())))return;
     if(huntOn()){if(huntCanAct(pvpLocalId())&&!disguiseBlocksCombat(hunt,pvpLocalId()))huntWeaponIntent(4,curWeapon);return;}
+    if (meleeStage == 4) { dropkickStrike(); return; }
     if (player.health <= 0 || state != ST_PLAY) return;
     const bool katana = curWeapon == W_KATANA;
     const bool bash = gunBashWeapon();

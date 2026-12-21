@@ -1,0 +1,84 @@
+#pragma once
+#include "math.h"
+#include <algorithm>
+#include <cmath>
+
+// Dropkick (docs/DROPKICK.md): a Dying Light style both-feet kick. Sprint,
+// jump, then press the melee binding (default V, rebindable, controller melee
+// button) while airborne with real forward momentum. Pure rules only, like
+// rpg.h, so every number is unit tested headless (dropkick_test.cpp); the
+// Game glue lives in dropkick.cpp.
+//
+// Anti-spam is the point of the design, so it is layered:
+//   * stamina: the pool is 0..1, sprint drains 0.115/s and regen is 0.16/s
+//     after a 1 s delay (game_update.cpp), a slide costs 0.12. One kick
+//     costs 0.45 -- about 3.9 s of sprinting, or 2.8 s of regen plus the
+//     delay -- and needs 0.50 in the tank to start at all, so a whiffed
+//     kick still leaves you unable to kick again until you have recovered.
+//   * exhaustion: if the kick leaves the tank under 0.25 you are exhausted
+//     and the next kick needs 0.60, not 0.50.
+//   * once per airborne period, a 1.6 s cooldown floor from the trigger,
+//     and a 0.75 s landing recovery (no firing, no sprint) with the weapon
+//     lowered. There is no way to chain kicks: every kick ends on the
+//     ground, winded, with the gun down.
+namespace dropkick {
+
+constexpr int   WEAPON = -6;          // kill-feed / progression identity, like KNIFE_WEAPON=-5, melee=-2
+constexpr float STAMINA_COST = 0.45f; // share of the 0..1 pool, paid on trigger even on a whiff
+constexpr float STAMINA_MIN = 0.50f;  // minimum tank to start a kick
+constexpr float EXHAUST_BELOW = 0.25f;// post-kick tank under this = exhausted
+constexpr float EXHAUST_CLEAR = 0.60f;// exhausted players need this much tank for the next kick
+constexpr float COOLDOWN = 1.6f;      // seconds from trigger before another kick can start
+constexpr float RECOVERY = 0.75f;     // landing recovery: no fire, no sprint, weapon lowered
+constexpr float DURATION = 0.36f;     // kick animation; contact lands at the halfway frame (0.18 s)
+constexpr float MIN_FORWARD_SPEED = 5.6f; // m/s along facing: walk is 5.3, sprint gaits are 6.3+
+constexpr float REACH = 3.1f;         // metres, a little past the 2.7 m knife / 2.85 m host melee reach
+constexpr float CONE_DEG = 50.0f;     // frontal half-angle (knife/bash use 55)
+constexpr float PVP_DAMAGE = 35.0f;   // vs knife/bash 55 and katana 85: the launch is the weapon
+constexpr float AI_DAMAGE = 90.0f;    // vs zombies/AI, above a knife hit so the kick clears a doorway
+constexpr float KNOCK_FORWARD = 11.0f;// m/s horizontal launch (RPG blast centre is 24)
+constexpr float KNOCK_UP = 6.5f;      // m/s vertical: ~1.1 m of rise, lands under fall-damage speed on flat ground
+constexpr float AI_KNOCK_SCALE = 1.25f; // zombies/AI fly a little further than players
+constexpr float BIG_KNOCK_SCALE = 0.35f;// brutes/tanks/bosses shrug most of it off
+
+struct Facts {
+    bool airborne = false;
+    bool usedThisAir = false;   // already kicked since leaving the ground
+    bool exhausted = false;
+    float forwardSpeed = 0;     // velocity along facing, m/s (negative = backward)
+    float stamina = 0;          // 0..1
+    float cooldownT = 0;        // seconds of cooldown floor left
+    float recoveryT = 0;        // seconds of landing recovery left
+};
+
+inline float staminaRequired(bool exhausted) { return exhausted ? EXHAUST_CLEAR : STAMINA_MIN; }
+
+// Every gate in one place: standing, walking, backward, slow-jump, tired and
+// repeat kicks all fail here, on the client and in the host check alike.
+inline bool canTrigger(const Facts& f) {
+    return f.airborne && !f.usedThisAir && f.forwardSpeed >= MIN_FORWARD_SPEED &&
+           f.stamina >= staminaRequired(f.exhausted) && f.cooldownT <= 0 && f.recoveryT <= 0;
+}
+
+// Pay the stamina. Returns the new tank; sets exhausted when the kick
+// emptied it. A whiff pays exactly the same as a hit.
+inline float payStamina(float stamina, bool& exhausted) {
+    const float left = std::max(0.0f, stamina - STAMINA_COST);
+    if (left < EXHAUST_BELOW) exhausted = true;
+    return left;
+}
+inline bool clearExhaustion(float stamina, bool exhausted) {
+    return exhausted && stamina >= EXHAUST_CLEAR ? false : exhausted;
+}
+
+// Launch velocity for a victim, from the kicker's flat facing. The victim's
+// own momentum is replaced, not added to, so the flight is readable and the
+// same on every machine. `scale` is AI_KNOCK_SCALE / BIG_KNOCK_SCALE / 1.
+inline Vec3 knockback(const Vec3& flatForward, float scale = 1.0f) {
+    const float len = std::sqrt(flatForward.x * flatForward.x + flatForward.z * flatForward.z);
+    if (len < 1e-4f || !std::isfinite(len)) return Vec3(0, KNOCK_UP * scale, 0);
+    return Vec3(flatForward.x / len * KNOCK_FORWARD * scale, KNOCK_UP * scale,
+                flatForward.z / len * KNOCK_FORWARD * scale);
+}
+
+} // namespace dropkick

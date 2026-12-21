@@ -38,7 +38,7 @@ enum AttKind { ATT_OPTIC = 0, ATT_SUPP, ATT_GRIP };
 
 // CH_FUN_WIN param: 0 = Infection, 1 = Evolution (prog_game.cpp maps the live mode; progression stays mode-agnostic).
 enum ChKind { CH_KILLS = 0, CH_HEADSHOTS, CH_WAVES, CH_OBJECTIVES, CH_WEAPON_KILLS, CH_XP,
-              CH_CONVERSIONS, CH_SURVIVE, CH_EVOLUTION, CH_FUN_WIN, CH_COUNT };
+              CH_CONVERSIONS, CH_SURVIVE, CH_EVOLUTION, CH_FUN_WIN, CH_DROPKICK_KILLS, CH_COUNT };
 struct ChallengeDef { int kind = 0, param = 0, target = 1, reward = 0; };
 void dailyChallenges(int day, ChallengeDef out[3]);       // deterministic from the day number
 void weeklyChallenges(int week, ChallengeDef out[3]);

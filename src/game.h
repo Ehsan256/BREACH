@@ -11,6 +11,7 @@
 #include "weapon_logic.h"
 #include "settings.h"
 #include "rpg.h"
+#include "dropkick.h"
 #include "revive.h"
 #include "ui/hud_widgets.h"
 #include "hud_fx.h"
@@ -754,6 +755,7 @@ class Game {
     friend int runRocketRiotEventNetTests(Game&);
     friend int runRocketRiotMovementTests(Game&);
     friend int runMoveTests(Game&);
+    friend int runDropkickTests(Game&);
     friend int runHitPoseTests(Game&);
     friend int runRocketRiotNetTests(Game&);
     friend int runRocketRiotArenaTests(Game&);
@@ -1979,6 +1981,19 @@ private:
     void hudFxPvpKill(int eventId,const std::string& victim,bool head,bool credited);
     void melee();
     bool gunBashWeapon() const;
+    // Dropkick (dropkick.cpp / dropkick.h): sprint-jump + melee binding.
+    bool dropkickReady() const;        // airborne, forward momentum, stamina, anti-spam gates
+    bool dropkickActive() const { return meleeTimer > 0 && meleeStage == 4; }
+    void dropkickStart();              // pays stamina, starts the kick animation
+    void dropkickStrike();             // contact frame: frontal cone, damage + launch
+    void dropkickTick(float dt);       // cooldown / recovery / exhaustion / landing bookkeeping
+    bool dropkickHostGate(int shooter); // LAN host: presentation + loco + per-player cooldown
+    void dropkickLaunchVictim(int kicker, int victim, const Vec3& impulse, const Vec3& from); // host/offline: RK impulse or local launch
+    float dropkickCdT = 0, dropkickRecoveryT = 0;
+    bool dropkickUsedAir = false, dropkickExhausted = false, dropkickWasAir = false;
+    std::map<int, float> dropkickHostCd; // host only: last accepted kick per player (gameTime)
+    std::map<int, int> dropkickCredit;   // host/offline: victim -> kicker, for fall-kill credit
+    std::map<int, float> dropkickCreditAt; // when the kick landed (credit expires after 6 s)
     void operatorMoveSounds(Enemy& e,float gain,bool slides=true);   // game_ai.cpp: slide / mantle / jump / land of another soldier
     void meleeStrike();
     void explode(const Vec3& pos, float radius = 8.0f, float dmg = 165.0f, float playerMaxDmg = -1.0f);
@@ -2059,7 +2074,7 @@ private:
     bool katanaPowerAttack();
     void updateKatanaDash(float dt);
     bool katanaCover(int shooter,int target);
-    bool meleePlayerContact(int shooter,int target,float yaw,float pitch,bool checkArc=true);
+    bool meleePlayerContact(int shooter,int target,float yaw,float pitch,bool checkArc=true,float reachOverride=0,float coneDegOverride=0);
     PlayerHit rayPlayer(const Vec3& ro, const Vec3& rd, float maxT) const;
     bool rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int& idxOut, float& multOut) const;
     // Operator hit volumes follow the third-person pose (body_graph.h). `shown`: the interpolated
@@ -2328,7 +2343,7 @@ private:
     float vmKick = 0, vmSwayX = 0, vmSwayY = 0, vmFlash = 0;
     float throwTimer = 0, meleeTimer = 0;
     float meleeDur = 0.5f;   // current swing length (katana chain swings are faster than a cold swing)
-    int   meleeStage = 0;    // 0 diagonal slash, 1 back-slash, 2 overhead finisher, 3 quick knife
+    int   meleeStage = 0;    // 0 diagonal slash, 1 back-slash, 2 overhead finisher, 3 quick knife, 4 dropkick
     int   katanaChain = 0;   // landed hits in the current chain (0 -> slash, 1 -> back-slash, 2 -> finisher)
     float katanaChainT = 0;  // combo window; the chain resets when it reaches 0
     int   wheelQueue = 0;    // mouse-wheel notches waiting to be applied (WndProc -> updateWeapons)
