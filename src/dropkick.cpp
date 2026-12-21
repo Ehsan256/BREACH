@@ -5,6 +5,12 @@
 // Victims are launched through the RPG launch system (rpg_game.cpp): AI and
 // offline bots fly on the host/offline machine, remote players get one
 // reliable "RK" impulse and integrate their own body, exactly like a blast.
+// A player/bot victim is also thrown to the ground: the host arms the
+// knockdown at the kick (reliable "DK" to a remote victim, direct state for
+// bots and the host), it starts on the victim's touchdown, locks fire /
+// move / sprint / melee for ~1 s with a fallen WP_KNOCKDOWN pose everyone
+// sees, then grants 2 s of knockdown immunity. The host match setting
+// (OFF / NORMAL 35 / HEAVY 55) is enforced here and in the host gates.
 #include "game.h"
 #include "melee_contact.h"
 #include <algorithm>
@@ -14,6 +20,7 @@
 bool Game::dropkickReady() const {
     if (state != ST_PLAY || player.health <= 0 || meleeTimer > 0 || throwTimer > 0) return false;
     if (infectionInfected(pvpLocalId())) return false;   // claws keep their own lunge
+    if (knockLocal.down()) return false;                 // on the ground: no kick, no melee
     if (player.mantleT > 0 || player.launch.active || player.rootT > 0 || player.crouched) return false;
     if (trav.onLadder >= 0 || trav.waterAt(player.pos)) return false;
     dropkick::Facts f;
@@ -25,6 +32,7 @@ bool Game::dropkickReady() const {
     f.stamina = player.stamina;
     f.cooldownT = dropkickCdT;
     f.recoveryT = dropkickRecoveryT;
+    f.setting = matchApplied.dropkick;   // OFF: melee press is the ordinary swing, no stamina paid
     return dropkick::canTrigger(f);
 }
 
@@ -54,6 +62,35 @@ void Game::dropkickStart() {
     netPushLocal();   // publish WP_DROPKICK + airborne loco at once, not at the next tick
 }
 
+bool Game::dropkickHostKnocked(int id) const {
+    const auto it = knockHost.find(id);
+    return it != knockHost.end() && it->second.down();
+}
+
+void Game::dropkickArmBot(Enemy& e) {
+    // Host/offline bot victim: the Enemy state drives its AI lock and pose;
+    // the host map mirrors it for immunity and damage-report refusal.
+    if (!e.alive || !e.pvpBotId) return;
+    if (e.knock.arm()) knockHost[e.pvpBotId].arm();
+}
+
+// Client side of the host knockdown arm: "DK <epoch> <id> <victim> <kicker>".
+// Only the host may send it (net.cpp routes DK host->client only, like RK);
+// the id dedupes reliable resends. Arming is all it does: the knockdown
+// itself starts on this body's touchdown in dropkickTick.
+bool Game::dropkickRead(int sender, const std::string& line) {
+    if (line.compare(0, 3, "DK ") != 0) return false;
+    if (!net.active() || net.isHost() || sender != 0 || line.size() > 200) return true;
+    int epoch = 0, id = 0, victim = 0, kicker = 0;
+    if (sscanf(line.c_str() + 3, "%d %d %d %d", &epoch, &id, &victim, &kicker) != 4) return true;
+    if (epoch != throwEpoch || id <= 0 || victim != pvpLocalId()) return true;
+    if (knockSeen.count(id)) return true;
+    knockSeen[id] = 1;
+    while (knockSeen.size() > 256) knockSeen.erase(knockSeen.begin());
+    if (player.health > 0 && state == ST_PLAY) knockLocal.arm();   // immunity/down rejection is in arm()
+    return true;
+}
+
 void Game::dropkickTick(float dt) {
     dropkickCdT = std::max(0.0f, dropkickCdT - dt);
     dropkickRecoveryT = std::max(0.0f, dropkickRecoveryT - dt);
@@ -71,6 +108,62 @@ void Game::dropkickTick(float dt) {
     }
     dropkickWasAir = air;
     if (player.health <= 0) { dropkickUsedAir = false; dropkickRecoveryT = 0; }
+
+    // Local knockdown: starts on touchdown (immediately if the launch was
+    // low), never if the kick or the fall killed. While down, rootT holds
+    // movement/sprint/jump at zero (look stays free); fire/melee gates read
+    // dropkickKnocked(). Eye height and camera roll follow the pose in
+    // game_update.cpp.
+    const bool grounded = player.onGround && !player.launch.active;
+    if (knockLocal.tick(dt, grounded, player.health > 0 && state == ST_PLAY)) {
+        player.sprinting = false; sprintLatch = false;
+        player.landDipV += 3.0f;
+        player.shake = std::min(1.4f, player.shake + 0.25f * g_set.fxScale);
+        if (audio.ready()) audio.play(SND_LAND, 0.8f, 0, 0.7f);
+        addFeed("KNOCKED DOWN", Vec3(1.0f, 0.55f, 0.30f));
+        netPushLocal();   // publish WP_KNOCKDOWN at once, not at the next tick
+    }
+    if (knockLocal.down()) {
+        player.rootT = std::max(player.rootT, knockLocal.downT);
+        player.sprinting = false;
+    }
+
+    // Host/offline authority mirror: tick every armed player/bot so
+    // immunity expires and damage reports from a downed attacker are
+    // refused (pvp_health.cpp). Remote grounded truth is their replicated
+    // loco + launch flag; bots read their own body.
+    if (!net.active() || net.isHost()) {
+        for (auto it = knockHost.begin(); it != knockHost.end();) {
+            const int id = it->first;
+            bool alive = false, down = false;
+            if (id == pvpLocalId()) { alive = player.health > 0; down = grounded; }
+            else if (const NetPlayer* np = net.findById(id)) {
+                alive = np->alive;
+                down = np->hasLoco && np->loco.grounded && !(np->presentation.flags & WP_LAUNCHED);
+            } else if (const auto* p = pvpm.find(id)) {
+                alive = p->alive;
+                for (const auto& e : enemies) if (e.pvpBotId == id) {
+                    down = !e.launch.active &&
+                           e.pos.y <= groundHeightAt(e.pos.x, e.pos.z, 0.34f, e.pos.y, 0) + 0.08f;
+                    break;
+                }
+            }
+            it->second.tick(dt, down, alive);
+            if (!alive) it = knockHost.erase(it); else ++it;
+        }
+        // Bots: the Enemy state is the one updatePvpBots and the renderer read.
+        for (auto& e : enemies) {
+            if (!e.pvpBotId || (!e.knock.down() && !e.knock.pending() && !e.knock.immune())) continue;
+            const bool gnd = !e.launch.active &&
+                             e.pos.y <= groundHeightAt(e.pos.x, e.pos.z, 0.34f, e.pos.y, 0) + 0.08f;
+            if (e.knock.tick(dt, gnd, e.alive)) {
+                e.launch = rpg::Launch(); e.flyVel = Vec3(); e.vel = Vec3();
+                e.hurtT = std::max(e.hurtT, 0.6f);
+                audio.playAt(SND_LAND, e.pos, cameraPos(), cameraRight(), 0.6f, 0.75f);
+            }
+            if (!e.alive) e.knock.clear();
+        }
+    }
 }
 
 // Host/offline: send the victim flying. Remote players integrate their own
@@ -80,13 +173,26 @@ void Game::dropkickTick(float dt) {
 // resolved in pvpDamage when the landing damage arrives.
 void Game::dropkickLaunchVictim(int kicker, int victim, const Vec3& impulse, const Vec3& from) {
     dropkickCredit[victim] = kicker; dropkickCreditAt[victim] = gameTime;
-    if (victim == pvpLocalId()) { rpgLaunchLocal(impulse, from); return; }   // host is the victim
+    // Arm the knockdown (rejected while down/armed/immune). The victim must
+    // still be alive: callers check, and tick() cancels on death, so a
+    // lethal kick or fall never produces a knockdown.
+    const bool armed = knockHost[victim].arm();
+    if (victim == pvpLocalId()) {   // host is the victim
+        if (armed) knockLocal.arm();
+        rpgLaunchLocal(impulse, from);
+        return;
+    }
     if (net.active() && net.isHost()) {
         const int id = throwNext++;   // shared throwable id space: unique, positive, deduped by rpgRead
         char b[200];
         snprintf(b, sizeof b, "RK %d %d %d %.3f %.3f %.3f %.3f %.3f %.3f", throwEpoch,
                  id, id, impulse.x, impulse.y, impulse.z, from.x, from.y, from.z);
         net.sendThrowable(b, true, victim);
+        if (armed) {
+            const int dkId = throwNext++;
+            snprintf(b, sizeof b, "DK %d %d %d %d", throwEpoch, dkId, victim, kicker);
+            net.sendThrowable(b, true, victim);
+        }
     }
 }
 
@@ -116,7 +222,7 @@ void Game::dropkickStrike() {
         }
         if (peer >= 0) {
             netPushLocal();   // current aim/body before HP, like the melee strike
-            net.hitPlayer(peer, dropkick::PVP_DAMAGE, false, false, dropkick::WEAPON);
+            net.hitPlayer(peer, dropkick::pvpDamage(matchApplied.dropkick), false, false, dropkick::WEAPON);
             // The host launches the victim after validating (dropkickHostGate
             // + hitGate); offline/host kicks launch here directly.
             if (net.isHost()) dropkickLaunchVictim(pvpLocalId(), peer, dropkick::knockback(flatFwd), player.pos);
@@ -148,7 +254,7 @@ void Game::dropkickStrike() {
             const bool big = e.zKind == ZK_BRUTE || e.zKind == ZK_TANK || e.zKind == ZK_HOST ||
                              (e.type == ET_BOSS && !e.zombie);
             hfx.srcTag = "DROPKICK";
-            damageEnemy(e, (bot ? dropkick::PVP_DAMAGE : dropkick::AI_DAMAGE) * powerupDamageMul(),
+            damageEnemy(e, (bot ? dropkick::pvpDamage(matchApplied.dropkick) : dropkick::AI_DAMAGE) * powerupDamageMul(),
                         false, e.pos + Vec3(0, 1.2f, 0), true, dropkick::WEAPON);
             hfx.srcTag = nullptr;
             if (e.alive) {
@@ -162,7 +268,7 @@ void Game::dropkickStrike() {
                     rpg::Impulse imp; imp.v = dropkick::knockback(flatFwd, scale); imp.scale = 1;
                     e.hurtT = std::max(e.hurtT, 0.6f);
                     rpgLaunchEnemy(e, imp, player.pos);
-                    if (bot) { dropkickCredit[e.pvpBotId] = pvpLocalId(); dropkickCreditAt[e.pvpBotId] = gameTime; }
+                    if (bot) { dropkickCredit[e.pvpBotId] = pvpLocalId(); dropkickCreditAt[e.pvpBotId] = gameTime; dropkickArmBot(e); }
                 }
             }
             connected = true;
@@ -189,6 +295,8 @@ void Game::dropkickStrike() {
 // existing melee contact + ceiling path in net.cpp before this is called
 // for players; for bots this gate runs from the HB handler.
 bool Game::dropkickHostGate(int shooter) {
+    if (!dropkick::settingEnabled(matchApplied.dropkick)) return false;   // host setting OFF: no kick reports, ever
+    if (dropkickHostKnocked(shooter)) return false;                       // downed players cannot kick
     if (shooter == pvpLocalId()) return true;   // the host's own kick already paid locally
     const NetPlayer* sp = net.findById(shooter);
     if (!sp || !sp->alive) return false;

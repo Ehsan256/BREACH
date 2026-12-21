@@ -100,6 +100,7 @@ void Game::resetGame() {
     throwTimer = meleeTimer = 0;
     meleeStruck = false;
     dropkickCdT = dropkickRecoveryT = 0; dropkickUsedAir = dropkickExhausted = dropkickWasAir = false;
+    knockLocal.clear(); knockHost.clear(); knockSeen.clear();
     dropkickHostCd.clear(); dropkickCredit.clear(); dropkickCreditAt.clear();
     wave = 0;
     zombieEvent=zombieEventWave=zombieRewardWave=0;zombieEventProgress=zombieEventTime=0;
@@ -212,9 +213,11 @@ void Game::deploy() {
         const bool chaos=matchApplied.evolutionChaos,dogs=matchApplied.evolutionDogs;
         const int christmasStages=matchApplied.christmasStageSelection;
         const int zombieRespawns=matchApplied.infectionRespawns;
+        const int dropkickRule=matchApplied.dropkick;   // host rule survives a rematch like the other lobby choices
         msScopeReset();matchApplied.evolutionChaos=chaos;matchApplied.evolutionDogs=dogs;
         matchApplied.christmasStageSelection=christmasStages;
         matchApplied.infectionRespawns=zombieRespawns;
+        matchApplied.dropkick=dropkickRule;
     }
     pvpStop();                 // Retire the previous match before resetting and applying this deployment's loadout.
     applyDifficulty();
@@ -766,6 +769,7 @@ void Game::updatePlayerMotion(float dt) {
     if(infectionFlying(pvpLocalId()))player.eyeTarget=infectionHarpyEye(!player.onGround);
     if(stalker)player.eyeTarget=INFECTION_STALKER_EYE;
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(p&&p->status==HUNT_DOWNED)player.eyeTarget=.56f;}
+    if(dropkickPose()>0)player.eyeTarget=lerpf(player.eyeTarget,.45f,dropkickPose());   // knocked down: camera on the ground, rising with the get-up
     // M5: standing, crouching and sliding take a fixed time. Other eye targets (downed, flying) keep the spring.
     if(modern&&!disguised&&!(huntOn()&&hunt.find(pvpLocalId())&&hunt.find(pvpLocalId())->status==HUNT_DOWNED)) {
         if(player.eyeTarget!=motion.eyeGoal){motion.eyeGoal=player.eyeTarget;motion.eyeFrom=player.eye;motion.eyeAge=0;}
@@ -1125,6 +1129,7 @@ void Game::updateLocomotion(float dt) {
         float rt = clampf(lat / 5.3f, -1.2f, 1.2f) * 0.017f * (1.0f - 0.75f * adsT) * (player.onGround ? 1.0f : 0.5f);
         rt += std::cos(player.bobPhase) * .0025f * player.camBob * (1.0f - adsCurve(adsT));
         rt += rocketRiotQuakeRoll();
+        rt += .38f * dropkickPose();   // knocked down: the world tilts until the get-up
         rt *= g_set.fxScale;                                                         // C13
         player.camRoll += (rt - player.camRoll) * (1.0f - std::exp(-dt * 9.0f));
     }
@@ -1316,7 +1321,7 @@ void Game::updateWeapons(float dt) {
     const bool droneHands=pvpOn()&&(pvpDroneLaunchT>0||evoDecoy.launchT>0||(cooking&&(grenadeType==GT_DRONE||grenadeType==GT_DECOY)));
     const bool modern = modernMotion();
     const bool sprintingOut = modern && !dshk.on && sprintOutT > 0.0f;   // a mounted gun has no sprint pose
-    aiming = adsIn && !droneHands && !player.sprinting && !sprintingOut && !w.reloading && w.switchTimer <= 0 && meleeTimer <= 0 && dropkickRecoveryT <= 0 && (def.kind == 0 || def.kind == 2);
+    aiming = adsIn && !droneHands && !player.sprinting && !sprintingOut && !w.reloading && w.switchTimer <= 0 && meleeTimer <= 0 && dropkickRecoveryT <= 0 && !dropkickKnocked() && (def.kind == 0 || def.kind == 2);
     if (g_set.adsToggle && !aiming && !sprintingOut) adsLatch = false;       // anything that ends the aim (sprint, reload, swap, melee) releases the latch
     updateAds(dt);            // viewmodel.cpp: fixed-time ADS progress, scope state, FOV, breathing
 
@@ -1405,7 +1410,7 @@ void Game::updateWeapons(float dt) {
         } else cw.emptyT = 0.0f;
     }
     if (wantFire && cw.cooldown <= 0 && !cw.reloading && cw.switchTimer <= 0 &&
-        meleeTimer <= 0 && throwTimer <= 0 && dropkickRecoveryT <= 0 && state == ST_PLAY) {
+        meleeTimer <= 0 && throwTimer <= 0 && dropkickRecoveryT <= 0 && !dropkickKnocked() && state == ST_PLAY) {
         if (cdef.kind == 1) {
             melee();
             cw.cooldown = 60.0f / (cdef.rpm * upgRpmMul(curWeapon));
@@ -2278,6 +2283,7 @@ void Game::melee() {
     if(gameMode==MODE_EXTRACTION && (ex.result || !extractionActive(extractionLocalId())))return;
     if (state != ST_PLAY || player.health <= 0) return;
     if (dropkickRecoveryT > 0) return;   // landing recovery: hands and feet are busy, nothing buffers
+    if (dropkickKnocked()) return;       // knocked down: no melee until the get-up finishes
     if (meleeTimer > 0 || throwTimer > 0) { queuePush(actQueue, QA_MELEE); return; }    // B6: buffered, runs when the hands are free
     // Dropkick: sprint-jump + melee binding. Airborne with forward momentum
     // and half a stamina tank turns the swing into a both-feet launch

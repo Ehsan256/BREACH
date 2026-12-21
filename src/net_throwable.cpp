@@ -311,6 +311,7 @@ void Game::throwPump() {
         if(s.rfind("RI ",0)==0){if(!rocketRiotRead(ev.sender,s))deferRiot(ev);continue;}
         if(s.rfind("RCV ",0)==0){riotCoverRead(ev.sender,s);continue;}
         if(s.compare(0,3,"RK ")==0){rpgRead(ev.sender,s);continue;}
+        if(s.compare(0,3,"DK ")==0){dropkickRead(ev.sender,s);continue;}
         if(s.compare(0,3,"QR ")==0||s.compare(0,3,"QS ")==0){trainRead(ev.sender,s);continue;}
         if(s.compare(0,3,"HV ")==0||s.compare(0,3,"HR ")==0){hvtRead(ev.sender,s);continue;}
         if(s.compare(0,3,"DR ")==0||s.compare(0,3,"DS ")==0){

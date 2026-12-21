@@ -307,6 +307,7 @@ void Game::msApplyDraft() {
     if (d.evolutionChaos != old.evolutionChaos) note(d.evolutionChaos ? "ARENA CHAOS ON" : "ARENA CHAOS OFF");
     if(d.christmasStageSelection!=old.christmasStageSelection)note("CHRISTMAS STAGES ON RESTART");
     if(d.infectionRespawns!=old.infectionRespawns)note("ZOMBIE RESPAWNS NEXT ROUND");
+    if(d.dropkick!=old.dropkick)note(d.dropkick<=DROPKICK_OFF?"DROPKICK OFF":d.dropkick>=DROPKICK_HEAVY?"DROPKICK HEAVY":"DROPKICK NORMAL");
     if(d.infectionRescue!=old.infectionRescue)note(d.infectionRescue?"RESCUE ENDING NEXT ROUND":"STANDARD ENDING NEXT ROUND");
     if (d.infiniteWarmup != old.infiniteWarmup) note(d.infiniteWarmup ? "INFINITE WARMUP ON" : "INFINITE WARMUP OFF");
     if (d.autoBalance != old.autoBalance) note(d.autoBalance ? "AUTO BALANCE ON" : "AUTO BALANCE OFF");

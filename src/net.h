@@ -17,7 +17,7 @@
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
     static const int UPG_LINE_MAX = 400;   // longest weapon-upgrade line: one level per weapon slot (128) is ~265 characters
-    static const int NET_PROTO = 97;     // 97: dropkick (weapon -6 reports, WP_DROPKICK pose flag, RK kick impulses). 96: Death Race routes, hazards and crew equipment.
+    static const int NET_PROTO = 98;     // 98: dropkick knockdown (WP_KNOCKDOWN pose, DK arm) + host dropkick setting in LCFG flags. 97: dropkick. All players need the same build.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
 // "lost" after 8 s. Vehicle payloads are bounded to 1400 bytes (2048-byte receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.

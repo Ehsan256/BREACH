@@ -1573,6 +1573,12 @@ void Game::updateViewmodel(float dtIn) {
 
     }
 
+    // ---- knocked down: weapon sprawled low, rising with the get-up
+    if (dropkickPose() > 0.0f && meleeTimer <= 0.0f) {
+        const float w = sm01(dropkickPose());
+        pos.x += w * 0.10f; pos.y -= w * 0.34f; pos.z += w * 0.10f;
+        rotZ += w * 0.55f; rotX += w * 0.65f;
+    }
     // ---- dropkick landing recovery: weapon lowered while you get your feet back
     if (dropkickRecoveryT > 0.0f && meleeTimer <= 0.0f) {
         const float w = sm01(clampf(dropkickRecoveryT / 0.35f, 0.0f, 1.0f));

@@ -129,6 +129,24 @@ void Game::updatePvpBots(float dt) {
             e.yaw=0;w=WeaponState();w.mag=rocketArenaOn()?1:def.magSize;w.reserve=1000;e.reaction=.4f;e.attackT=0;e.wanderT=0;
         }
         if(!e.alive||pvpm.over){e.vel={};weaponBurstCancel(w);continue;}
+        // Launched bot (dropkick / blast): fly the body first; no thinking,
+        // moving or firing until touchdown, when the knockdown starts.
+        if(e.launch.active){
+            rpgUpdateEnemyFlight(e,dt);
+            bot->pos=e.pos;e.vel={};weaponBurstCancel(w);
+            e.presentation.flags=WP_LAUNCHED;e.presentation.actionU=0;
+            if(e.launch.active)continue;
+        }
+        // Knocked down: on the ground, no move/fire/melee until the get-up
+        // ends. The fallen pose replicates through the bot snapshot pose.
+        if(e.knock.down()||(e.knock.pending()&&!e.launch.active)){
+            e.vel={};weaponBurstCancel(w);bot->pos=e.pos;
+            e.presentation.flags=WP_KNOCKDOWN;
+            e.presentation.actionU=(int)(1000*e.knock.pose());
+            e.rescuePose=infBot?e.knock.pose():0;   // infected forms have no operator graph
+            continue;
+        }
+        if(e.rescuePose>0)e.rescuePose=0;
         if(pvpm.mode==PVP_SND&&(!ms.roundLive||pvpm.isProtected(bot->id)))continue;
         // A decoy can distract a grounded bot; a body already in flight must
         // finish its collision/landing update before it can stop to investigate.

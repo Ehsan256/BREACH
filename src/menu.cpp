@@ -341,6 +341,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_RECON,"RECON GADGET",matchApplied.evolutionDogs?"DOGS - 3 PER LIFE / REACH TO REVEAL":"DRONES - CLASSIC SCAN",KIND_CHOICE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_CHAOS,"ARENA CHAOS",matchApplied.evolutionChaos?"ON - GRAVITY / LAUNCH PADS / OVERCLOCK":"OFF - CLASSIC EVOLUTION",KIND_TOGGLE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CHRISTMAS)add(RID_CHRISTMAS_STAGES,"CHRISTMAS STAGES",christmasStageSelectionName(matchApplied.christmasStageSelection),KIND_CHOICE,0,!net.active()||net.isHost());
+            if(gameMode==MODE_DEATHMATCH)add(RID_DROPKICK,"DROPKICK",matchApplied.dropkick<=matchset::DROPKICK_OFF?"OFF":matchApplied.dropkick>=matchset::DROPKICK_HEAVY?"HEAVY - 55 DMG + KNOCKDOWN":"NORMAL - 35 DMG + KNOCKDOWN",KIND_CHOICE,0,!net.active()||net.isHost());
 
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_HUNT&&pvpSel!=PVP_DEATH_RACE&&!net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
             if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel)&&pvpSel!=PVP_DEATH_RACE)add(RID_WEAPON,"LOADOUT",pvpSel==PVP_CHRISTMAS?"SANTA: ALL GUNS / COOKIES: SNOWBALLS":"RPG-7 ONLY / UNLIMITED RESERVE",KIND_CHOICE,0,false);else if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_WEAPON,"LOADOUT","FIXED BY HUNTER / SURVIVOR CLASS",KIND_CHOICE,0,false);
@@ -378,6 +379,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_RECON,"RECON GADGET",matchApplied.evolutionDogs?"DOGS - 3 PER LIFE / REACH TO REVEAL":"DRONES - CLASSIC SCAN",KIND_CHOICE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_CHAOS,"ARENA CHAOS",matchApplied.evolutionChaos?"ON - GRAVITY / LAUNCH PADS / OVERCLOCK":"OFF - CLASSIC EVOLUTION",KIND_TOGGLE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CHRISTMAS)add(RID_CHRISTMAS_STAGES,"CHRISTMAS STAGES",christmasStageSelectionName(matchApplied.christmasStageSelection),KIND_CHOICE,0,!net.active()||net.isHost());
+            if(gameMode==MODE_DEATHMATCH)add(RID_DROPKICK,"DROPKICK",matchApplied.dropkick<=matchset::DROPKICK_OFF?"OFF":matchApplied.dropkick>=matchset::DROPKICK_HEAVY?"HEAVY - 55 DMG + KNOCKDOWN":"NORMAL - 35 DMG + KNOCKDOWN",KIND_CHOICE,0,!net.active()||net.isHost());
             add(RID_MATCHSET,"MATCH RULES",net.isHost()?"HOST CONTROLS":"VIEW HOST SETTINGS",KIND_BUTTON);
             if(gameMode==MODE_DEATHMATCH&&pvpSel!=PVP_HUNT)add(RID_BOTS,"BOTS",std::to_string(pvpBotCount),KIND_CHOICE,0,net.isHost());
             add(RID_LOBBYNAME, "LOBBY NAME", lobbyName.empty() ? lobbyDefaultName(playerName) : lobbyName, KIND_TEXT, 0, netChoice == 1);
@@ -538,6 +540,12 @@ void Game::menuAdjust(int id, int dir) {
             if(state==ST_MENU&&gameMode==MODE_DEATHMATCH&&pvpSel==PVP_INFECTION&&(!net.active()||net.isHost())){
                 const int choices=INFECTION_MAX_RESPAWNS+1;
                 matchApplied.infectionRespawns=(matchApplied.infectionRespawns+dir+choices)%choices;
+                matchDraft=matchApplied;rehost();
+            }
+            break;
+        case RID_DROPKICK:
+            if(state==ST_MENU&&gameMode==MODE_DEATHMATCH&&(!net.active()||net.isHost())){
+                matchApplied.dropkick=(matchApplied.dropkick+dir+3)%3;
                 matchDraft=matchApplied;rehost();
             }
             break;

@@ -198,7 +198,7 @@ void Game::netPushLocal() {
         pose.configuration=config;pose.armoryConfigured=true;
         pose.flags=(aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0)|(player.sprinting?WP_SPRINT:0)|
             (ws.reloading?WP_RELOAD:0)|((ws.rl.empty||(curWeapon==W_DEAGLE&&!ws.reloading&&ws.mag==0))?WP_EMPTY:0)|(throwTimer>0?WP_THROW:0)|
-            (meleeTimer>0?WP_MELEE:0)|(dropkickActive()?WP_DROPKICK:0)|(vm.inspectT>0?WP_INSPECT:0)|(ws.switchTimer>0?WP_EQUIP:0)|(ws.cooldown>0?WP_FIRE:0)|(player.launch.active&&!deathRaceOn()?WP_LAUNCHED:0);
+            (meleeTimer>0?WP_MELEE:0)|(dropkickActive()?WP_DROPKICK:0)|(dropkickKnocked()?WP_KNOCKDOWN:0)|(vm.inspectT>0?WP_INSPECT:0)|(ws.switchTimer>0?WP_EQUIP:0)|(ws.cooldown>0?WP_FIRE:0)|(player.launch.active&&!deathRaceOn()?WP_LAUNCHED:0);
         if (infectionOn()) {
             if (infectionFlashlightIntensity() > .25f) pose.flags |= WP_FLASHLIGHT;
             if (infectionLunge && (pose.flags & WP_MELEE) && infectionInfected(pvpLocalId())) pose.flags |= WP_CLAW_LUNGE;
@@ -219,6 +219,7 @@ void Game::netPushLocal() {
         const float shotInterval=std::max(.001f,60.f/WEAPONS[curWeapon].rpm);
         const float shotSpan=curWeapon==W_TRIDENT&&ws.burstLeft==0?std::max(.24f,shotInterval):shotInterval;
         pose.actionU=(int)(1000*clampf(throwTimer>0?1-throwTimer/.62f:meleeTimer>0?1-meleeTimer/std::max(.001f,meleeDur):vm.inspectT>0?vm.inspectT/2.8f:ws.switchTimer>0?ws.switchTimer/.42f:(shotSpan-ws.cooldown)/shotInterval,0,1));
+        if(dropkickKnocked())pose.actionU=(int)(1000*dropkickPose());   // fallen weight: drop, sprawl, get-up (body_graph.cpp)
         if(gunshipActive()){pose.flags=WP_CROUCH;pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         if(antiAirHandsBusy()){const auto aa=antiAir.units.find(gunshipLocalId());pose.flags=(aa!=antiAir.units.end()&&aa->second.aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0);pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         if(infectionShapeHuman(pvpLocalId())){pose.flags&=WP_SPRINT|WP_CROUCH|WP_SLIDE;pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
@@ -297,7 +298,7 @@ void Game::netHandleEvents() {
             if(enemies[idx].pvpBotId&&pvpOn()) {
                 const auto def=armory::resolveWeapon(hb.armoryConfig);
                 const float cap=hb.cleave?220.f:hb.weapon<0?170.f:def.damage*std::max(1,def.pellets)*std::max(1.f,def.headMul);
-                const float dmgCap = kicked ? dropkick::PVP_DAMAGE : cap;
+                const float dmgCap = kicked ? dropkick::pvpDamage(matchApplied.dropkick) : cap;   // host setting: NORMAL 35 / HEAVY 55
                 if(christmasOn())christmasRemoteHit(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,dmgCap),hb.head,hb.weapon);
                 else pvpDamage(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,dmgCap),hb.head,{source->x,source->y,source->z},hb.weapon);
                 if(const auto* bot=pvpm.find(enemies[idx].pvpBotId)){enemies[idx].health=bot->health;enemies[idx].alive=bot->alive;}
@@ -307,6 +308,7 @@ void Game::netHandleEvents() {
                     enemies[idx].hurtT = std::max(enemies[idx].hurtT, 0.6f);
                     rpgLaunchEnemy(enemies[idx], imp, {source->x, source->y, source->z});
                     dropkickCredit[enemies[idx].pvpBotId] = hb.shooter; dropkickCreditAt[enemies[idx].pvpBotId] = gameTime;
+                    dropkickArmBot(enemies[idx]);   // thrown to the ground on landing
                 }
                 continue;
             }
@@ -813,7 +815,10 @@ void Game::drawNetPlayers() {
             const float progress = tmp.presentation.actionU / 1000.f;
             if (striking && !wasStriking && progress < .56f && !infectionInfected(pvpLocalId()))
                 infectionVoiceAttack(p.id, tmp.pos, (tmp.presentation.flags & WP_CLAW_LUNGE) != 0);
-            tmp.presentation.flags &= WP_SPRINT | WP_CROUCH | WP_MELEE | WP_CLAW_LUNGE;
+            tmp.presentation.flags &= WP_SPRINT | WP_CROUCH | WP_MELEE | WP_CLAW_LUNGE | WP_KNOCKDOWN;
+            // Knocked-down infected: no operator graph, so the fallen weight
+            // rides rescuePose (models.cpp dead-pose blend) instead.
+            tmp.rescuePose=(p.alive&&(p.presentation.flags&WP_KNOCKDOWN))?clampf(p.presentation.actionU/1000.f,0,1):0;
             tmp.swingT = striking ? .5f * (1 - infectionClawPose(progress,.57f,infectionActor->infection.kind)) : 0;
             if (striking) tmp.animSwMax = .5f;
             tmp.muzzleFlash = 0;
