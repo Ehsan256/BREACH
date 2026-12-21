@@ -266,10 +266,14 @@ void Game::hudDrawVitals() {
     const bool tac = player.motion.tacActive || player.motion.tacCharge < 0.999f;
     const float charge = clampf(tac ? player.motion.tacCharge : player.stamina, 0.0f, 1.0f);
     if (tac || player.stamina < 0.999f) {
-        const Vec4 c = tac ? (player.motion.tacActive ? uitheme::AMBER : uitheme::DIM) : Vec4(0.55f, 0.72f, 0.88f, 0.9f);
+        const Vec4 c = tac ? (player.motion.tacActive ? uitheme::AMBER : uitheme::DIM)
+                     : dropkickExhausted ? Vec4(0.92f, 0.38f, 0.30f, 0.95f)   // exhausted: next kick needs 60%
+                     : Vec4(0.55f, 0.72f, 0.88f, 0.9f);
         uiIcon(hud, ICON_STAMINA, bx - 10 * u, V.y + 52 * u, 13 * u, c);
         hud.rect(bx, V.y + 50 * u, bw, 4 * u, Vec4(0, 0, 0, 0.5f));
         hud.rect(bx, V.y + 50 * u, bw * charge, 4 * u, c);
+        if (!tac)   // dropkick threshold tick: 50% normally, 60% while exhausted
+            hud.rect(bx + bw * dropkick::staminaRequired(dropkickExhausted), V.y + 49 * u, 1.5f * u, 6 * u, Vec4(1, 1, 1, 0.85f));
     }
 }
 

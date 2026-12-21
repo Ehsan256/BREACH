@@ -44,7 +44,7 @@ int runInfectionShifterTests(Game&) {
     auto join=[&](Game& g,const char* name){g.net.beginJoin(h.net.hostPort(),"127.0.0.1",name);DWORD end=GetTickCount()+5000;do{drain(50);}while(g.net.status()!=NET_READY&&int(end-GetTickCount())>0);drain(100);};
     join(c,"HUMAN_CLIENT");join(o,"OBSERVER");
     const bool joined=c.net.status()==NET_READY&&o.net.status()==NET_READY&&h.net.peerCount()==3;
-    check("three peers handshake with current protocol",joined&&NET_PROTO==96);if(!joined){cleanup();return failed;}
+    check("three peers handshake with current protocol",joined&&NET_PROTO==97);if(!joined){cleanup();return failed;}
     const int hid=h.net.myId(),cid=c.net.myId(),oid=o.net.myId();
     auto advance=[&](float seconds){for(int i=0;i<int(std::ceil(seconds/.02f));++i){for(auto* g:{&h,&c,&o}){g->frameTime=.02f;g->update(.02f);}Sleep(2);}drain(100);};
     auto emptyLane=[&](){for(auto* g:{&h,&c,&o}){g->colliders.clear();g->ballisticWorld.clear();g->ramps.clear();g->trav.clear();g->enemies.clear();g->pickups.clear();g->colliders.push_back({{-600,-2,-600},{600,0,600}});g->buildCollisionGrid();}};

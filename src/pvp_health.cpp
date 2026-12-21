@@ -74,9 +74,9 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
                 damage=INFECTION_STALKER_POUNCE;head=false;
             } else if(weapon==INFECTION_POISON_WEAPON) {
                 if(!infectionApplyingPoison||shooter->team!=INFECTION_INFECTED)return false;
-            } else if (shooter->team == INFECTION_INFECTED || weapon == -2) {
+            } else if (shooter->team == INFECTION_INFECTED || weapon == -2 || weapon == dropkick::WEAPON) {
                 if(infectionStalkerActive(attacker))return false;
-                if (weapon != -2 || head || !meleePlayerContact(attacker,victim,0,0,false)) return false;
+                if ((weapon != -2 && weapon != dropkick::WEAPON) || head || (shooter->team == INFECTION_INFECTED && weapon == dropkick::WEAPON) || !meleePlayerContact(attacker,victim,0,0,false)) return false;
                 // Bound arrival jitter without allowing repeated early packets to speed up the cadence.
                 if (pvpm.t+.075f < shooter->infection.nextStrike) return false;
                 shooter->infection.nextStrike = std::max(pvpm.t,shooter->infection.nextStrike) + infectionClassDef(shooter->infection.kind).cooldown;
@@ -107,7 +107,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         // counts (it demotes, never advances; see PvpMatch::kill), except for
         // a finalist, who must win with the katana itself.
         if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage) &&
-           !(weapon==PVP_EVOLUTION_MELEE_WEAPON&&pvpm.evolutionWeapon(shooter->evolutionStage)!=W_KATANA))return false;
+           !((weapon==PVP_EVOLUTION_MELEE_WEAPON||weapon==dropkick::WEAPON)&&pvpm.evolutionWeapon(shooter->evolutionStage)!=W_KATANA))return false;
     }
     if((pvpEvolutionOn()||juggernautOn()||deathRaceOn())&&weapon==W_TRIDENT&&attacker!=victim) {
         auto* shooter=pvpm.find(attacker);
@@ -120,6 +120,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         const float distance=shooter?length(target->pos-shooter->pos):length(target->pos-source);
         damage*=pvpEvolutionDamageMultiplier(weapon,distance);
         if(weapon==PVP_EVOLUTION_MELEE_WEAPON)damage=std::min(damage,55.f);
+        if(weapon==dropkick::WEAPON)damage=std::min(damage,dropkick::PVP_DAMAGE);
         // Spawn protection is a shield for repositioning, not a free first
         // shot: dealing direct damage ends it at once. Launcher blasts are
         // exempt because the launch itself already ended protection and the
@@ -127,6 +128,15 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if(shooter&&attacker!=victim&&weapon!=-1&&
            !(weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==2))
             shooter->protectUntil=std::min(shooter->protectUntil,pvpm.t);
+    }
+    // Dropkick fall credit: a victim launched within the last 6 s who now
+    // takes world/fall damage (attacker -1 or self, weapon -1) credits the
+    // kicker, so kicking someone off a roof is a dropkick kill.
+    if ((attacker < 0 || attacker == victim) && weapon == -1 && dropkickCredit.count(victim) &&
+        gameTime - dropkickCreditAt[victim] <= 6.0f && dropkickCredit[victim] != victim &&
+        pvpm.find(dropkickCredit[victim])) {
+        attacker = dropkickCredit[victim];
+        weapon = dropkick::WEAPON;
     }
     float icingAbsorbed=0;
     if(christmasOn()){
@@ -152,7 +162,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     const bool downed=target->health<=0&&huntOn()&&huntOnFatal(victim);
     if(huntOn()){if(auto* h=hunt.find(victim))h->damageReceived+=healthLost+soaked;if(auto* h=hunt.find(attacker))h->damageDealt+=healthLost+soaked;hunt.dirty=true;}
     combatPeerImpact(victim,source,healthLost+soaked,head,target->health<=0&&!downed);
-    if(target->health<=0&&!downed){if(huntOn())if(auto* h=hunt.find(attacker))h->eliminations++;pvpHandleKill(attacker,victim,head,weapon);}
+    if(target->health<=0&&!downed){if(huntOn())if(auto* h=hunt.find(attacker))h->eliminations++;pvpHandleKill(attacker,victim,head,weapon);dropkickCredit.erase(victim);dropkickCreditAt.erase(victim);}
     pvpSyncVitals(victim,true,source,healthLost+soaked,head);
     if(target->health>0&&enemyHit&&weapon!=INFECTION_POISON_WEAPON) {
         const bool armored=soaked>0||icingAbsorbed>0||swingArmor;

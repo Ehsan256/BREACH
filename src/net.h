@@ -17,7 +17,7 @@
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
     static const int UPG_LINE_MAX = 400;   // longest weapon-upgrade line: one level per weapon slot (128) is ~265 characters
-    static const int NET_PROTO = 96;     // 96: Death Race routes, hazards and crew equipment.
+    static const int NET_PROTO = 97;     // 97: dropkick (weapon -6 reports, WP_DROPKICK pose flag, RK kick impulses). 96: Death Race routes, hazards and crew equipment.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
 // "lost" after 8 s. Vehicle payloads are bounded to 1400 bytes (2048-byte receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -261,6 +261,7 @@ public:
     uint32_t localMoveSequence() const { return m_moveSeq; }
     void relocatePlayer(int id,const Vec3& pos,float yaw);
     std::function<bool(int shooter,int target,float yaw,float pitch)> meleeContact; // host capsule, arc, cover and bounded rewind for knife/claws
+    std::function<bool(int shooter,int target,float yaw,float pitch)> dropkickGate; // host dropkick validation: kick pose, airborne momentum, cooldown, cone/cover (target -1 = bot report)
     std::function<bool(int shooter,int target)> meleeCover; // host Game checks actual solid cover before katana damage
     std::function<bool(int,float,float,float)> damageAuthority; // optional mode-owned health resolution
     void damageClient(int targetId, float dmg, float sx, float sz);
