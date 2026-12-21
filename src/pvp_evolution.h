@@ -30,6 +30,7 @@ struct PvpEvolutionRun {
 int pvpEvolutionWeapon(int stage);
 int pvpEvolutionWeapon(int stage,unsigned seed);
 int pvpEvolutionWeapon(int stage,unsigned seed,int gunsPerRotation);
+bool pvpEvolutionHardStage(int weapon);   // slow/trick stage: shaped rotations never open, cluster or close on it
 unsigned pvpEvolutionNextSeed(unsigned previous);
 bool pvpEvolutionValidStage(int stage);
 // Slow, situational stages (launchers, shotguns, bolt snipers). Rotations are

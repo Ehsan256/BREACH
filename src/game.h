@@ -12,6 +12,7 @@
 #include "settings.h"
 #include "rpg.h"
 #include "dropkick.h"
+#include "flint_knock.h"
 #include "revive.h"
 #include "ui/hud_widgets.h"
 #include "hud_fx.h"
@@ -112,7 +113,7 @@ int mapDefCount();                         // all registered maps incl. hidden
 int mapMenuStep(int cur, int dir);         // next menu-visible map in direction dir (+1 / -1)
 #include "weapon_roster.h"
 #include "world_war.h"
-static const char* WEAPON_SHORT[] = { "M4A1", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "KAR98K", "MP40", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK", "SMG-06 LUMEN", "SMG-07 BADGER", "SMG-08 WISP", "SG-01 MASTIFF", "SG-02 BREACH", "SG-03 RIPTIDE", "SG-04 IRONCLAD", "SG-05 UNDERTOW", "SG-06 THUNDERHEAD", "SR-01 LONGVIEW", "SR-02 GLACIER", "SR-03 MONARCH", "SR-04 NIGHTJAR", "SR-05 PEREGRINE", "SR-06 COLOSSUS", "LMG-01 ATLAS", "LMG-02 GOLIATH", "LMG-03 DRUMLINE", "LMG-04 FORGE", "LMG-05 TEMPEST", "LMG-06 BULWARK", "RV-01 OUTLAW", "RV-03 KINGSNAKE", "RV-04 PILGRIM", "SP-01 JAVELIN", "SP-02 CYCLONE", "SP-03 QUAKE", "SP-04 ASTERION", "AR-11 HARRIER", "BR-12 IRONWOLF", "BP-13 NIGHTFALL", "CAR-14 SIDEWINDER", "AR-15 LANCER", "SM-09 FIREFLY", "SM-10 RICOCHET", "PDW-11 HORNET", "SM-12 WHIRLWIND", "SG-07 DOORBREAKER", "SG-08 JACKHAMMER", "SG-09 SAWBUCK", "DMR-07 SENTINEL", "SR-08 WHITEOUT", "SR-09 BLACKFIN", "LM-07 CITADEL", "LM-08 CHAINSAW", "LM-09 LONGHORN", "SP-05 MANTICORE", "SP-06 FUSEBOX" };
+static const char* WEAPON_SHORT[] = { "M4A1", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "KAR98K", "MP40", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK", "SMG-06 LUMEN", "SMG-07 BADGER", "SMG-08 WISP", "SG-01 MASTIFF", "SG-02 BREACH", "SG-03 RIPTIDE", "SG-04 IRONCLAD", "SG-05 UNDERTOW", "SG-06 THUNDERHEAD", "SR-01 LONGVIEW", "SR-02 GLACIER", "SR-03 MONARCH", "SR-04 NIGHTJAR", "SR-05 PEREGRINE", "SR-06 COLOSSUS", "LMG-01 ATLAS", "LMG-02 GOLIATH", "LMG-03 DRUMLINE", "LMG-04 FORGE", "LMG-05 TEMPEST", "LMG-06 BULWARK", "RV-01 OUTLAW", "RV-03 KINGSNAKE", "RV-04 PILGRIM", "SP-01 JAVELIN", "SP-02 CYCLONE", "SP-03 QUAKE", "SP-04 ASTERION", "AR-11 HARRIER", "BR-12 IRONWOLF", "BP-13 NIGHTFALL", "CAR-14 SIDEWINDER", "AR-15 LANCER", "SM-09 FIREFLY", "SM-10 RICOCHET", "PDW-11 HORNET", "SM-12 WHIRLWIND", "SG-07 DOORBREAKER", "SG-08 JACKHAMMER", "SG-09 SAWBUCK", "DMR-07 SENTINEL", "SR-08 WHITEOUT", "SR-09 BLACKFIN", "LM-07 CITADEL", "LM-08 CHAINSAW", "LM-09 LONGHORN", "SP-05 MANTICORE", "SP-06 FUSEBOX", "FLINT-KNOCK" };
 static_assert(sizeof(WEAPON_SHORT)/sizeof(WEAPON_SHORT[0])==WEAPON_COUNT,"Every weapon needs a short name");
 
 static const int FACE_COUNT = 20;
@@ -252,7 +253,12 @@ static const WeaponDef WEAPONS[] = {
     { "LM-08 CHAINSAW", 100, 200, 400, 25.0f, 900.0f, true, deg2rad(3.8f), deg2rad(0.48f), 5.4f, 0.9f, 260.0f, 60.0f, 0, 1, 1, 28.0f, 130.0f, 0.58f, 2.0f, 0.72f },
     { "LM-09 LONGHORN", 40, 120, 240, 42.0f, 460.0f, true, deg2rad(3.1f), deg2rad(0.25f), 3.6f, 1.5f, 360.0f, 56.0f, 0, 1, 1, 45.0f, 180.0f, 0.7f, 2.0f, 0.75f },
     { "SP-05 MANTICORE", 1, 5, 10, 450.0f, 28.0f, false, deg2rad(4.8f), deg2rad(0.65f), 3.7f, 3.0f, 600.0f, 58.0f, 2, 1, 1, 50.0f, 240.0f, 0.7f, 1.0f, 1.0f },
-    { "SP-06 FUSEBOX", 1, 8, 16, 260.0f, 45.0f, false, deg2rad(4.8f), deg2rad(0.85f), 2.5f, 2.3f, 240.0f, 60.0f, 2, 1, 1, 25.0f, 100.0f, 0.7f, 1.0f, 1.0f }
+    { "SP-06 FUSEBOX", 1, 8, 16, 260.0f, 45.0f, false, deg2rad(4.8f), deg2rad(0.85f), 2.5f, 2.3f, 240.0f, 60.0f, 2, 1, 1, 25.0f, 100.0f, 0.7f, 1.0f, 1.0f },
+    // Flint-Knock (flint_knock.h / docs/FLINT_KNOCK.md): one black-powder ball, then a full reload.
+    // Damage sits with the other hand cannons up close (DEAGLE 75 / MARSHAL 68 / Kingsnake 96) but
+    // falls off far harder (68 -> ~26) and the 36 rpm cycle is the reload, so the self-knockback
+    // launch, not the DPS, is what the gun is for.
+    { "FLINT-KNOCK", 1, 12, 24, 68.0f, 36.0f, false, deg2rad(2.60f), deg2rad(0.35f), 1.65f, 3.00f, 120.0f, 62.0f, 0, 1, 0, 12.0f, 45.0f, 0.38f, 2.0f, 0.75f }
 };
 static_assert(sizeof(WEAPONS)/sizeof(WEAPONS[0])==WEAPON_COUNT,"Every weapon needs gameplay stats");
 
@@ -2003,6 +2009,11 @@ private:
     std::map<int, float> dropkickHostCd; // host only: last accepted kick per player (gameTime)
     std::map<int, int> dropkickCredit;   // host/offline: victim -> kicker, for fall-kill credit
     std::map<int, float> dropkickCreditAt; // when the kick landed (credit expires after 6 s)
+    // Flint-Knock (flint_knock.cpp / flint_knock.h): single-shot flintlock, self-knockback launch.
+    void flintSelfKnock(const Vec3& aimDir);              // local shot: impulse opposite aim + fall protection
+    void flintLaunchVictim(int victim, const Vec3& impulse, const Vec3& from); // host/offline: RK impulse or local launch (no knockdown)
+    void flintKnockEnemy(Enemy& e, const Vec3& shotDir, float distance);      // AI / bot body shove on hit
+    float flintFallProtectT = 0;                          // seconds of self-launch fall protection left
     void operatorMoveSounds(Enemy& e,float gain,bool slides=true);   // game_ai.cpp: slide / mantle / jump / land of another soldier
     void meleeStrike();
     void explode(const Vec3& pos, float radius = 8.0f, float dmg = 165.0f, float playerMaxDmg = -1.0f);

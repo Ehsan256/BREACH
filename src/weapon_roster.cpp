@@ -1,7 +1,7 @@
 #include "weapon_roster.h"
 
 // Retired (kept in code, not selectable): RV-01 Outlaw, RV-04 Pilgrim and SP-03 Quake.
-// Handguns in play: DEAGLE .50, MARSHAL .357 and RV-03 Kingsnake.
+// Handguns in play: DEAGLE .50, MARSHAL .357, RV-03 Kingsnake and the Flint-Knock.
 bool isRemovedWeapon(int w) {
     return w == W_ARSENAL_RV_01 ||
            w == W_ARSENAL_RV_04 || w == W_ARSENAL_SP_03;
@@ -9,7 +9,7 @@ bool isRemovedWeapon(int w) {
 
 bool operatorCanUseWeapon(int w, int skin) {
     if (isRemovedWeapon(w) || isExpansionWeapon(w)) return false;
-    return isArsenalWeapon(w) || w == W_RPG || (w >= 0 && w < MODERN_WEAPON_COUNT && (w < STANDARD_WEAPON_COUNT || w == signatureWeapon(skin)));
+    return isArsenalWeapon(w) || w == W_FLINTKNOCK || w == W_RPG || (w >= 0 && w < MODERN_WEAPON_COUNT && (w < STANDARD_WEAPON_COUNT || w == signatureWeapon(skin)));
 }
 
 int nextOperatorWeapon(int w, int dir, int skin) {
