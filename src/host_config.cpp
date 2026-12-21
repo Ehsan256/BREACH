@@ -20,6 +20,16 @@ const ToggleDef TOGGLES[] = {
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::mutatorsEnabled, false },
     { "chaos_playlist", "CHAOS PLAYLIST", "Quick Play and chaos rematches roll 1-3 mutators.",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::chaosPlaylist, false },
+    { "mode_skyfall", "MODE: SKYFALL", "Ring-out platform mode (docs/NEW_MODES.md).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::skyfallEnabled, false },
+    { "mode_prop_panic", "MODE: PROP PANIC", "Prop disguise hunt mode (docs/NEW_MODES.md).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::propPanicEnabled, false },
+    { "mode_derby", "MODE: DEMOLITION DERBY", "2v2 stadium car derby (docs/NEW_MODES.md).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::derbyEnabled, false },
+    { "mode_loot_run", "MODE: LOOT RUN", "Carry-and-bank loot mode (docs/NEW_MODES.md).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::lootRunEnabled, false },
+    { "mode_evolve", "MODE: EVOLVE!", "Infected-form class ladder (docs/NEW_MODES.md).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::evolveEnabled, false },
 };
 
 int clampValue(const ToggleDef& def, int value) {

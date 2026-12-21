@@ -66,6 +66,7 @@
 #include "christmas_structure.h"
 #include "level_christmas.h"
 #include "level_knockout.h"
+#include "level_skyfall.h"
 #include "rocket_riot_events.h"
 #include "rocket_riot_movement.h"
 #include "combat_reactions.h"
@@ -1658,6 +1659,20 @@ private:
     void worldWarLoadout(bool force=false);
     int worldWarLife=0,worldWarEpoch=0,worldWarAppliedTeam=-1;
     bool pvpEvolutionOn() const;
+    // Phase 3 new modes (new_modes.h / new_modes_game.cpp)
+    bool skyfallOn() const { return pvpOn() && pvpm.mode == PVP_SKYFALL; }
+    bool propPanicOn() const { return pvpOn() && pvpm.mode == PVP_PROP; }
+    bool derbyOn() const { return pvpOn() && pvpm.mode == PVP_DERBY; }
+    bool lootRunOn() const { return pvpOn() && pvpm.mode == PVP_LOOT; }
+    bool evolveOn() const { return pvpOn() && pvpm.mode == PVP_EVOLVE; }
+    bool newModeOn() const { return pvpOn() && newmodes::isNewMode(pvpm.mode); }
+    bool infectedFormOn(int id) const;   // Infection infected OR Evolve! form (body/claw only)
+    void nmUpdate(float dt);             // host ring-outs, events, wrong-shot, derby bots
+    void nmApplyKit();                   // forced kit per mode (loadoutIssue tail)
+    void nmDrawWorld();                  // loot / extraction markers
+    void nmHud();                        // objective line
+    int nmWrongShotShots = 0, nmWrongShotHits = 0;   // Prop Panic hunter tracking
+    float nmDerbyStuck[2] = {0, 0}, nmDerbyGunnerT = 0;
     bool pvpEvolutionAllowedWeapon(int weapon) const;
     void pvpEvolutionSyncLoadout(bool force=false);
     void pvpEvolutionHud();

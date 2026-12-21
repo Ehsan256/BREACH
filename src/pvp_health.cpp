@@ -53,6 +53,27 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if(christmas.santaFreeze>0&&attacker>=0&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0)return false;
     }
     if(rocketArenaOn()&&attacker>=0&&weapon!=RIOT_WEAPON)return false;
+    // Phase 3 fixed kits, host-enforced.
+    if(skyfallOn()&&attacker>=0&&attacker!=victim){
+        if(weapon!=W_FLINTKNOCK&&weapon!=-2&&weapon!=dropkick::WEAPON)return false;
+        if(weapon==W_FLINTKNOCK)damage=newmodes::SKY_GUN_DAMAGE;   // the shove is the weapon
+        pvpm.nmNoteKnock(attacker,victim,weapon);
+    }
+    if(evolveOn()&&attacker>=0&&attacker!=victim){
+        if(weapon!=-2&&weapon!=dropkick::WEAPON)return false;
+        if(weapon==-2){
+            const auto* shooter=pvpm.find(attacker);
+            if(!shooter||!shooter->alive)return false;
+            if(pvpm.t+.075f<shooter->infection.nextStrike)return false;
+            const_cast<PvpPlayer*>(shooter)->infection.nextStrike=std::max(pvpm.t,shooter->infection.nextStrike)+newmodes::evolveClawCooldown(shooter->evolutionStage);
+            damage=newmodes::evolveClawDamage(shooter->evolutionStage);head=false;
+        }
+    }
+    if(propPanicOn()&&attacker>=0&&attacker!=victim){
+        const auto* shooter=pvpm.find(attacker);
+        if(!shooter||shooter->team==0)return false;   // props are unarmed
+    }
+    if(lootRunOn()&&attacker>=0&&attacker!=victim&&weapon==-2)pvpm.nmSnatch(attacker,victim);   // melee snatch rides the bash
     // Weapon mutators, host-enforced: a firearm outside the mutator pool never
     // deals damage, whatever the client claims to carry. Melee (-2, katana)
     // and the dropkick stay legal; world damage (weapon -1) is untouched.
@@ -66,8 +87,8 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     // not capped). A knocked-down attacker cannot deal direct damage;
     // already-launched grenades/traps (other weapon ids) still resolve.
     if(weapon==dropkick::WEAPON&&attacker>=0&&attacker!=victim){
-        if(!dropkick::settingEnabled(matchApplied.dropkick))return false;
-        damage=std::min(damage,dropkick::pvpDamage(matchApplied.dropkick));
+        if(!skyfallOn()&&!evolveOn()&&!dropkick::settingEnabled(matchApplied.dropkick))return false;   // forced in Skyfall/Evolve!
+        damage=std::min(damage,dropkick::pvpDamage(skyfallOn()||evolveOn()?dropkick::NORMAL:matchApplied.dropkick));
     }
     if(attacker>=0&&attacker!=victim&&dropkickHostKnocked(attacker)&&
        (weapon==dropkick::WEAPON||weapon==-2||(weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0)))return false;

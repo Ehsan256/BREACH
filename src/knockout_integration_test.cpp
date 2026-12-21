@@ -14,7 +14,7 @@ int runKnockoutIntegrationTests(Game&) {
     int pass=0,fail=0;
     auto check=[&](const char* name,bool ok){(ok?pass:fail)++;logLine("[knockoutintegration] %s %s",ok?"PASS":"FAIL",name);};
     const auto* map=mapDefByKey("knockout_stadium");
-    check("new mode and stadium preserve all existing wire identifiers",PVP_KNOCKOUT==14&&PVP_INFECTION==16&&PVP_DEATH_RACE==17&&PVP_COUNT==19&&PVP_ROCKET_RIOT==13&&PVP_HVT==18&&map&&map->id==29&&rocketRiotMapId()==28&&std::string(mapDef(27).key)=="pool_day");
+    check("new mode and stadium preserve all existing wire identifiers",PVP_KNOCKOUT==14&&PVP_INFECTION==16&&PVP_DEATH_RACE==17&&PVP_COUNT==24&&PVP_ROCKET_RIOT==13&&PVP_HVT==18&&map&&map->id==29&&rocketRiotMapId()==28&&std::string(mapDef(27).key)=="pool_day");
     if(!map)return ++fail;
     g.menuActivate(500+PVP_KNOCKOUT);
     check("mode picker selects authored stadium with offline opponents",g.gameMode==MODE_DEATHMATCH&&g.pvpSel==PVP_KNOCKOUT&&g.mapIndex==map->id&&g.netMode==1&&g.pvpBotCount>=3);

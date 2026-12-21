@@ -10,7 +10,7 @@ float turn(float a){while(a>PI)a-=2*PI;while(a< -PI)a+=2*PI;return a;}
 bool finite(Vec3 p){return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z);}
 Vec3 local(const DeathRaceCar& c,Vec3 p,bool direction=false){if(!direction)p-=deathRaceTransform(c).transformPoint({});return (Mat4::rotationZ(-c.roll)*Mat4::rotationX(-c.pitch)*Mat4::rotationY(-c.yaw)).transformDir(p);}
 }
-bool Game::deathRaceOn()const{return pvpm.active&&pvpm.mode==PVP_DEATH_RACE;}
+bool Game::deathRaceOn()const{return pvpm.active&&(pvpm.mode==PVP_DEATH_RACE||pvpm.mode==PVP_DERBY);}   // DEMOLITION DERBY is a Death Race arena preset (race.derby)
 void Game::deathRaceReset(){race=DeathRaceState();raceRt=DeathRaceRuntime();net.vehiclePose=nullptr;deathRaceViewReset();}
 const DeathRaceCar* Game::deathRaceVehicle(int id,bool visual)const{
     if(!deathRaceOn())return nullptr;const int team=race.teamOf(id);if(team<0)return nullptr;
@@ -45,7 +45,10 @@ bool Game::deathRaceMoveLocal(float){
 void Game::deathRaceUpdate(float dt){
     if(!deathRaceOn()||!std::isfinite(dt)||dt<0)return;
     const bool authority=!net.active()||net.isHost();const int me=pvpLocalId();
-    if(race.epoch!=pvpm.epoch){const auto pending=raceRt.pending;race.reset(pvpm.epoch,deathRaceLoadConfig());raceRt=DeathRaceRuntime();raceRt.pending=pending;}
+    if(race.epoch!=pvpm.epoch){const auto pending=raceRt.pending;DeathRaceConfig cfg=deathRaceLoadConfig();
+        const bool derby=pvpm.mode==PVP_DERBY;
+        if(derby){cfg.seconds=newmodes::DERBY_TIME;cfg.countdown=3;cfg.health=900;cfg.respawn=4;cfg.protection=2;}
+        race.reset(pvpm.epoch,cfg,derby);raceRt=DeathRaceRuntime();raceRt.pending=pending;}
     if(!raceRt.pending.empty()){auto pending=std::move(raceRt.pending);raceRt.pending.clear();deathRaceRead(0,pending);}
     std::vector<DeathRaceActor> actors;
     if(authority){
@@ -67,7 +70,7 @@ void Game::deathRaceUpdate(float dt){
     raceRt.input=input;
     const int action=actPressed(ACT_VEHICLE_SWAP)?DR_EXCHANGE:actPressed(ACT_GRIP)?DR_GRAPPLE:actPressed(ACT_VEHICLE_OIL)?DR_OIL:
         actPressed(ACT_GRENADE)?DR_PULSE:actPressed(ACT_GRENADE_TYPE)?DR_GUARD:-1;
-    if(controls&&action>=0){
+    if(controls&&action>=0&&(!race.derby||action==DR_EXCHANGE)){   // derby: seat swap only, no grapple/oil/pulse/guard
         if(authority){if(race.use(me,action))raceRt.sync=0;}
         else {std::ostringstream o;o<<"DRA "<<race.epoch<<' '<<++raceRt.action<<' '<<playerState->life<<' '<<vehicle->revision<<' '<<action;net.sendThrowable(o.str(),true);}
     }
@@ -81,6 +84,33 @@ void Game::deathRaceUpdate(float dt){
         std::array<DeathRaceInput,2> inputs;
         for(int t=0;t<2;t++){const auto& c=race.cars[t];const auto it=raceRt.leases.find(c.driver);const auto* p=pvpm.find(c.driver);
             if(it!=raceRt.leases.end()&&p&&it->second.life==p->life&&it->second.revision==c.revision&&it->second.until>=raceRt.age)inputs[t]=it->second.input;
+            if(race.derby&&c.driver>=matchset::BOT_ID_BASE&&c.driverAlive&&race.phase==DR_RACING){
+                // Bot driver: pursuit steering toward the enemy car (or a
+                // nitro pad when dry), reverse out when wedged.
+                const auto& foe=race.cars[1-t];
+                Vec3 goal=foe.pos;
+                if(c.nitro<25)for(int i=0;i<newmodes::DERBY_NITRO_COUNT;i++)
+                    if(c.pickupTimers[i]<=0){goal=newmodes::derbyNitro(i);break;}
+                nmDerbyStuck[t]=std::fabs(c.speed)<.8f?nmDerbyStuck[t]+dt:0;
+                const auto in=newmodes::derbyBotInput(c.pos,c.yaw,c.speed,goal,nmDerbyStuck[t]);
+                if(nmDerbyStuck[t]>2.2f)nmDerbyStuck[t]=0;
+                inputs[t].throttle=in.throttle;inputs[t].steer=in.steer;inputs[t].brake=in.brake;inputs[t].nitro=in.nitro;
+            }
+        }
+        if(race.derby&&race.phase==DR_RACING){
+            // Bot gunner: periodic host-checked fire at the enemy car.
+            nmDerbyGunnerT-=dt;
+            if(nmDerbyGunnerT<=0){
+                nmDerbyGunnerT=.9f;
+                for(int t=0;t<2;t++){const auto& c=race.cars[t];
+                    if(c.gunner<matchset::BOT_ID_BASE||!c.gunnerAlive||!race.weaponsLive(t))continue;
+                    const auto& foe=race.cars[1-t];
+                    const float dist=length(foe.pos-c.pos);
+                    if(dist>42||foe.respawn>0||foe.protect>0)continue;
+                    if(!lineOfSight(c.pos+Vec3(0,1.4f,0),foe.pos+Vec3(0,.8f,0)))continue;
+                    race.damage(1-t,26,c.gunner,DR_BODY,DR_DMG_BULLET);
+                }
+            }
         }
         const int before=race.event;
         const int wrecks[2]={race.cars[0].destructions,race.cars[1].destructions};
@@ -92,7 +122,7 @@ void Game::deathRaceUpdate(float dt){
     }else if(raceRt.ready){
         for(int t=0;t<2;t++){auto& visual=raceRt.visual[t];const auto& target=race.cars[t];
             const bool localDriver=target.driver==me;
-            if(localDriver&&controls&&race.phase==DR_RACING&&target.driverAlive&&target.respawn<=0)deathRaceDrive(visual,input,dt,race.config);
+            if(localDriver&&controls&&race.phase==DR_RACING&&target.driverAlive&&target.respawn<=0)deathRaceDrive(visual,input,dt,race.config,{},race.derby);
             else if(raceRt.age<.15f&&target.driverAlive&&target.respawn<=0)visual.pos+=target.vel*dt;
             const Vec3 expected=target.pos+target.vel*std::min(.10f,raceRt.age);
             const float blend=length2(expected-visual.pos)>12*12||visual.revision!=target.revision?1.f:1-std::exp(-dt*(localDriver?5.f:15.f));
@@ -104,14 +134,15 @@ void Game::deathRaceUpdate(float dt){
             if(localDriver&&controls){visual.boosting=predictedBoost;visual.drifting=predictedDrift;}
         }
     }
-    if(raceRt.announced!=race.phase){raceRt.announced=race.phase;if(race.phase==DR_RACING){addFeed("DEATH RACE - DRIVE / "+keyName(g_set.key[ACT_VEHICLE_SWAP])+" SWAP SEATS / WIN THE CIRCUIT",{1,.78f,.3f});audio.play(SND_WAVE_START,.6f);}}
+    if(raceRt.announced!=race.phase){raceRt.announced=race.phase;if(race.phase==DR_RACING){addFeed(race.derby?"DEMOLITION DERBY - FIRST TO 5 DESTRUCTIONS":("DEATH RACE - DRIVE / "+keyName(g_set.key[ACT_VEHICLE_SWAP])+" SWAP SEATS / WIN THE CIRCUIT").c_str(),{1,.78f,.3f});audio.play(SND_WAVE_START,.6f);}}
     deathRaceRushEffects(dt);
     deathRaceEffects(dt);
     for(int t=0;t<2;t++)if(raceRt.wrecks[t]!=race.cars[t].destructions){raceRt.wrecks[t]=race.cars[t].destructions;
         audio.playAt(SND_EXPLOSION,race.cars[t].pos,cameraPos(),cameraRight(),.85f);
         rpgBlastFx(race.cars[t].pos+Vec3(0,1,0),4,{0,1,0},false);
     }
-    if(race.phase==DR_FINISHED){pvpm.over=true;pvpm.winnerTeam=race.winner;pvpm.winnerPlayer=-1;pvpm.teamScore[0]=race.winner==0?1:0;pvpm.teamScore[1]=race.winner==1?1:0;}
+    if(race.derby){pvpm.teamScore[0]=race.cars[1].destructions;pvpm.teamScore[1]=race.cars[0].destructions;pvpm.nm.destructions[0]=pvpm.teamScore[0];pvpm.nm.destructions[1]=pvpm.teamScore[1];}
+    if(race.phase==DR_FINISHED){pvpm.over=true;pvpm.winnerTeam=race.winner;pvpm.winnerPlayer=-1;if(!race.derby){pvpm.teamScore[0]=race.winner==0?1:0;pvpm.teamScore[1]=race.winner==1?1:0;}}
     pvpm.timeLeft=race.left;deathRaceAnchor();
 }
 

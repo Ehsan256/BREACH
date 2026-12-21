@@ -61,18 +61,20 @@ void Game::spawnPvpBot(const matchset::BotSlot& slot) {
     if(rs.spawn.index<0){bot->present=false;return;}
     const float reactionScale[matchset::SKILL_COUNT]={1.6f,1.f,.75f,.5f};
     Enemy e;e.pvpBotId=id;e.pvpBotLife=bot->life;e.pos=rs.spawn.spawn.pos;e.yaw=rs.spawn.spawn.yaw;
-    e.operatorId=i%SKIN_COUNT;e.operatorWeapon=rocketArenaOn()?RIOT_WEAPON:pvpEvolutionOn()?pvpm.evolutionWeapon(0):weapons[i%(int)(sizeof(weapons)/sizeof(weapons[0]))];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
+    e.operatorId=i%SKIN_COUNT;e.operatorWeapon=rocketArenaOn()?RIOT_WEAPON:pvpEvolutionOn()?pvpm.evolutionWeapon(0):skyfallOn()?W_FLINTKNOCK:evolveOn()?-1:weapons[i%(int)(sizeof(weapons)/sizeof(weapons[0]))];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
     // Mutators: bots carry the same restricted/random kit as humans.
     if(mutatorOn(mutators::FLINT_KNOCK_ONLY))e.operatorWeapon=W_FLINTKNOCK;
     else if(mutatorOn(mutators::PISTOLS_ONLY))e.operatorWeapon=W_DEAGLE;
     else if(mutatorOn(mutators::RANDOM_LOADOUTS)){static const int pool[]={W_M4,W_MP7,W_AK,W_SPAS,W_M24,W_DEAGLE};e.operatorWeapon=pool[(i+bot->life)%6];}
     if(worldWarOn()){e.worldWarFaction=bot->team;e.operatorId=2;e.operatorWeapon=worldWarWeapon(e.worldWarFaction,i%WW2_SLOTS);}
+    if(evolveOn()){e.zombie=true;e.creature=infectionClassDef(bot->infection.kind).creature;e.maxHealth=e.health=newmodes::evolveHealth(bot->evolutionStage);}
+    if(skyfallOn())e.maxHealth=e.health=newmodes::SKY_HEALTH;
     e.seed=(i+1)*.37f;e.speed=3.4f;e.maxHealth=e.health=100;e.netId=99010+i+bot->life*100;e.reaction=.4f*reactionScale[matchset::clampSkill(slot.skill)];
-    enemies.push_back(e);auto& w=pvpBotWeapons[id];w=WeaponState();w.mag=rocketArenaOn()?1:WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
+    enemies.push_back(e);auto& w=pvpBotWeapons[id];w=WeaponState();w.mag=rocketArenaOn()?1:e.operatorWeapon>=0?WEAPONS[e.operatorWeapon].magSize:0;w.reserve=1000;
 }
 void Game::startPvpBots() {
-    if (deathRaceOn()) return;
-    if(huntOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
+    if (deathRaceOn() && !derbyOn()) return;   // Derby bots fill the 2v2 seats
+    if((huntOn()&&!propPanicOn())||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;   // Prop Panic bots fill props/hunter
     const auto* local=pvpm.find(pvpLocalId());
     const int localTeam=local?local->team:0;
     // A roster edited in the match settings survives restarts / map / mode changes; otherwise it is rebuilt from the menu's bot count.
@@ -88,6 +90,8 @@ void Game::startPvpBots() {
     // Infection snapshots carry at most eight participants; bot fill pads
     // a small lobby toward that ceiling and never past it.
     if(infectionOn())cap=std::min(cap,std::max(0,8-msHumanCount()));
+    if(derbyOn())cap=std::min(cap,std::max(0,4-msHumanCount()));
+    if(propPanicOn())cap=std::min(cap,std::max(0,8-msHumanCount()));
     if((int)botRoster.size()>cap)botRoster.resize(cap);
     pvpBotCount=(int)botRoster.size();
     for(const auto& slot:botRoster)pvpm.addPlayer(slot.id,slot.team,"BOT "+std::to_string(slot.id-matchset::BOT_ID_BASE+1));
@@ -99,16 +103,16 @@ void Game::startPvpBots() {
         for(const auto& slot:botRoster)if(auto* bot=pvpm.find(slot.id))
             bot->infection.selected=forms[(slot.id-matchset::BOT_ID_BASE)%4];
     }
-    for(const auto& slot:botRoster)spawnPvpBot(slot);
+    if(!derbyOn())for(const auto& slot:botRoster)spawnPvpBot(slot);   // derby bots are seated crew, no Enemy body
 }
 void Game::updatePvpBots(float dt) {
-    if(huntOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
+    if((huntOn()&&!propPanicOn())||derbyOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
     auto& ms=pvpm.ms;
     for(auto& e:enemies)if(e.pvpBotId) {
         auto* bot=pvpm.find(e.pvpBotId);if(!bot||!bot->present)continue;
         e.alive=bot->alive;e.health=bot->health;ms.setUse(bot->id,false);
         auto& w=pvpBotWeapons[bot->id];
-        const bool infBot=infectionOn()&&bot->team==INFECTION_INFECTED;
+        const bool infBot=(infectionOn()&&bot->team==INFECTION_INFECTED)||evolveOn();
         if(infectionOn()) {
             // The replicated body must read as the infected form, not as a
             // rifleman: clients draw creature/zombie from these fields.
@@ -122,6 +126,8 @@ void Game::updatePvpBots(float dt) {
             // survivors are still finding cover, Patient Zero is not out.
             if(pvpm.infection.phase!=INFECTION_ACTIVE){e.vel={};weaponBurstCancel(w);continue;}
         }
+        if(evolveOn()){e.zombie=true;e.creature=infectionClassDef(bot->infection.kind).creature;e.operatorWeapon=-1;e.maxHealth=std::max(1.f,newmodes::evolveHealth(bot->evolutionStage));}
+        if(skyfallOn()&&e.operatorWeapon!=W_FLINTKNOCK){e.operatorWeapon=W_FLINTKNOCK;w=WeaponState();w.mag=WEAPONS[W_FLINTKNOCK].magSize;w.reserve=1000;}
         if(rocketArenaOn()&&e.operatorWeapon!=RIOT_WEAPON){e.operatorWeapon=RIOT_WEAPON;w=WeaponState();w.mag=1;w.reserve=32;}
         if(mutatorOn(mutators::FLINT_KNOCK_ONLY)&&e.operatorWeapon!=W_FLINTKNOCK){e.operatorWeapon=W_FLINTKNOCK;w=WeaponState();w.mag=WEAPONS[W_FLINTKNOCK].magSize;w.reserve=1000;}
         else if(mutatorOn(mutators::PISTOLS_ONLY)&&!mutatorWeaponAllowed(e.operatorWeapon)){e.operatorWeapon=W_DEAGLE;w=WeaponState();w.mag=WEAPONS[W_DEAGLE].magSize;w.reserve=1000;}
@@ -170,7 +176,7 @@ void Game::updatePvpBots(float dt) {
             // survivor, seen or not. Pathing (aiMoveTo) still has to walk
             // there, and the claw itself is host-checked for range/cover.
             target=nullptr;nearest=1e9f;
-            for(const auto& p:pvpm.pl)if(p.present&&p.alive&&p.connected&&p.team==INFECTION_SURVIVOR) {
+            for(const auto& p:pvpm.pl)if(p.present&&p.alive&&p.id!=bot->id&&(evolveOn()||(p.connected&&p.team==INFECTION_SURVIVOR))) {
                 float d=length(p.pos-e.pos);
                 if(d<nearest){nearest=d;target=&p;}
             }
@@ -265,7 +271,52 @@ void Game::updatePvpBots(float dt) {
             }
             if(finalist){goal=finalist->pos;objective=true;}
         }
-        if(trainOn()){goal=trainBotGoal(bot->id,e.pos);objective=true;}
+        if(propPanicOn()){
+            objective=true;
+            const bool hunterBot=hunt.hunter(bot->id);
+            e.operatorWeapon=hunterBot?W_M4:-1;
+            if(hunterBot&&w.mag<=0&&!w.reloading)w.mag=WEAPONS[W_M4].magSize;
+            if(!hunterBot)w.mag=0;
+            const HuntMap* hmap=huntMapFor(mapIndex);
+            auto disguise=[&](){
+                const auto* hp=hunt.find(bot->id);
+                if(!hp)return;
+                huntInput(bot->id,"MI U "+std::to_string(pvpm.epoch)+" "+std::to_string(bot->life)+" "+
+                          std::to_string(hp->request+1)+" "+std::to_string(HUNT_DISGUISE)+" -1");
+            };
+            if(hmap&&!hmap->survivors.empty()){
+                if(hunterBot){
+                    // Dumb LOS search: sweep survivor spawns; only engage a
+                    // prop that is undisguised, moving, or taunt-revealed.
+                    if(target){
+                        const auto* tp=hunt.find(target->id);
+                        const bool obvious=tp&&(tp->prop<0||tp->moving||pvpm.nmRevealed(target->id));
+                        if(!obvious){target=nullptr;nearest=1e9f;}
+                    }
+                    if(!target)goal=hmap->survivors[(bot->id+(int)(hunt.clock/9))%hmap->survivors.size()].pos;
+                    else goal=target->pos;
+                }else{
+                    const auto* hp=hunt.find(bot->id);
+                    const auto* hunter=hunt.find(hunt.hunterId);
+                    // Hide at a survivor spawn away from the hunter, disguise
+                    // there, then sit still. Flee only if the hunter closes in.
+                    size_t pick=(size_t)(bot->id)%hmap->survivors.size();
+                    goal=hmap->survivors[pick].pos;
+                    const bool threatened=hunter&&hunt.fighting()&&flat(e.pos,hunter->pos)<9&&
+                        lineOfSight(hunter->pos+Vec3(0,1.6f,0),e.pos+Vec3(0,1,0));
+                    if(threatened){
+                        if(hp&&hp->prop>=0)disguise();   // shed the disguise and run
+                        goal=hmap->survivors[(pick+2)%hmap->survivors.size()].pos;
+                    }else if(hp&&hp->prop<0&&flat(e.pos,goal)<2.2f&&hunt.phase>=HUNT_PREPARATION){
+                        disguise();
+                    }
+                    if(hp&&hp->prop>=0&&!threatened)goal=e.pos;   // sit still as a prop
+                    target=nullptr;nearest=1e9f;
+                }
+            }
+        }
+        else if((lootRunOn()||skyfallOn())&&pvpm.nmBotGoal(bot->id,goal))objective=true;
+        else if(trainOn()){goal=trainBotGoal(bot->id,e.pos);objective=true;}
         else if(pvpm.mode==PVP_CASTEL) {
             const int enemy=1-bot->team;
             goal=pvpm.rules->castleFlag[pvpm.castleCarrier[enemy]==bot->id?bot->team:enemy];
@@ -311,7 +362,8 @@ void Game::updatePvpBots(float dt) {
         // Infected bots run at their form's pace (Runner ~7.6 m/s, Harpy
         // ~4.9, Knightmare ~4.4): catchable, but a survivor cannot simply
         // out-walk the horde. No lunge/teleport/grapple abilities.
-        if(infBot)speed=4.2f*pvpm.infectionSpeed(bot->id);
+        if(infBot)speed=4.2f*(evolveOn()?newmodes::evolveSpeed(bot->evolutionStage):pvpm.infectionSpeed(bot->id));
+        if(lootRunOn())speed*=newmodes::lootSpeedScale(pvpm.nmCarry(bot->id));
         if(pvpEvolutionOn())speed*=pvpm.evolutionRushScale(bot->id);
         speed*=rocketRiotMoveScale();
         speed*=mutators::speedScale(matchApplied,pvpm.mode);   // SPEED mutator
@@ -448,6 +500,21 @@ void Game::updatePvpBots(float dt) {
             e.muzzleFlash=.075f;e.presentation.flags=WP_MELEE;e.presentation.actionU=0;
             audio.playAt(SND_BASH_HIT,e.pos,cameraPos(),cameraRight(),.5f);
             pvpDamage(bot->id,target->id,55,false,e.pos,PVP_EVOLUTION_MELEE_WEAPON);
+            continue;
+        }
+        if(propPanicOn()&&!hunt.hunter(bot->id)){e.presentation.flags=0;continue;}   // props never shoot
+        if(target&&(skyfallOn()||lootRunOn())&&nearest<2.4f&&e.reaction<=0&&e.attackT<=0&&!pvpm.isProtected(target->id)){
+            // Skyfall bots shove at the rim; Loot bots bash to snatch.
+            pvpm.noteFire(bot->id,false,false);e.attackT=.55f;w.cooldown=std::max(w.cooldown,.5f);
+            e.presentation.flags=WP_MELEE;e.presentation.actionU=0;
+            audio.playAt(SND_BASH_HIT,e.pos,cameraPos(),cameraRight(),.5f);
+            if(skyfallOn()){
+                pvpm.nmNoteKnock(bot->id,target->id,-2);
+                const Vec3 toT=target->pos-e.pos;
+                if(target->id==pvpLocalId())rpgLaunchLocal(flint::enemyKnockback(toT,flint::enemyScale(length(toT))),e.pos);
+                else for(auto& body:enemies)if(body.pvpBotId==target->id&&body.alive){flintKnockEnemy(body,toT,length(toT));break;}
+                pvpDamage(bot->id,target->id,1,false,e.pos,-2);
+            }else pvpDamage(bot->id,target->id,55,false,e.pos,-2);   // snatch rides the bash
             continue;
         }
         if(target&&(!ballObjective||ballShotReady)&&nearest<def.range&&e.reaction<=0&&w.cooldown<=0&&!w.reloading) {

@@ -47,13 +47,14 @@ outside the pool deals no host damage whatever a client claims to carry.
 Blocked mutators are inert even if a hostile/corrupt mask carries them
 (`mutators::sanitizeMask` / `mutators::on` gate every enforcement site):
 
-- **Death Race, Infection, Hunt, Christmas**: no mutators (own rulesets).
+- **Death Race, Infection, Hunt, Christmas, Prop Panic, Demolition Derby**: no mutators (own rulesets).
 - **Evolution**: Low Gravity, Speed, No HUD, Heavy Dropkick only (the ladder
   owns weapons, ammo and kill credit).
 - **Rocket Riot, Knockout**: Low Gravity, Speed, No HUD only.
 - **Knives**: no weapon/random/infinite-ammo mutators.
 - **WW2**: no weapon/random mutators (faction arsenal is fixed).
-- **TDM, FFA, Domination, Kill Confirmed, Hardpoint, Juggernaut, HVT**: all.
+- **Skyfall, Evolve!**: Low Gravity, Speed, No HUD, Heavy Dropkick only (fixed kits).
+- **TDM, FFA, Domination, Kill Confirmed, Hardpoint, Juggernaut, HVT, Loot Run**: all.
 - Removed modes (S&D/Castel/Train) allow nothing and are never rolled.
 
 ## Chaos Playlist

@@ -12,7 +12,7 @@ int runHostConfigTests(Game&) {
     using namespace matchset;
 
     // ---- mode enumeration: exactly S&D / Castel / Train are removed, ids tombstoned
-    check(PVP_SND == 3 && PVP_CASTEL == 8 && PVP_TRAIN == 10 && PVP_COUNT == 19,
+    check(PVP_SND == 3 && PVP_CASTEL == 8 && PVP_TRAIN == 10 && PVP_COUNT == 24,
           "removed mode ids are tombstoned in place (SND=3 CASTEL=8 TRAIN=10 COUNT=19)");
     check(pvpModeRemoved(PVP_SND) && pvpModeRemoved(PVP_CASTEL) && pvpModeRemoved(PVP_TRAIN),
           "Search & Destroy, Castel and The Train are the removed modes");

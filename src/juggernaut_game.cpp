@@ -5,11 +5,13 @@ bool Game::juggernautOn() const { return pvpOn() && pvpm.mode==PVP_JUGGERNAUT; }
 float Game::pvpMaxHealth(int id) const {
     if (infectionOn()) return pvpm.infectionHealth(id);
     if(christmasOn())return christmas.isSanta(id)?1000.f:100.f;
+    if(newModeOn()&&pvpm.nmMaxHealth(id)>0)return pvpm.nmMaxHealth(id);
     return juggernautOn() && id==pvpm.juggernautId ? (float)pvpm.juggernautHealth : huntMaxHealth(id);
 }
 float Game::pvpMaxArmor(int id) const {
     if (infectionOn()) return 0;
     if(christmasOn())return 0;
+    if(skyfallOn()||evolveOn())return 0;
     return juggernautOn() && id==pvpm.juggernautId ? PVP_JUGGERNAUT_ARMOR : huntMaxArmor(id);
 }
 void Game::juggernautUpdate(float dt) {

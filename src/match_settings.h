@@ -43,6 +43,10 @@ struct Config {
     bool mutatorsEnabled = true;  // host master toggle for mutators (hostcfg "mutators", default ON; docs/MUTATORS.md)
     int  mutatorMask = 0;         // mutators::Bit mask, host-selected, synced on HC1, locked after deploy
     bool chaosPlaylist = true;    // hostcfg "chaos_playlist" (default ON): Quick Play / chaos rematch rolls mutators
+    // Phase 3 mode feature toggles (hostcfg, default ON): OFF removes the mode
+    // from selection / Quick Play / start on the host and every client.
+    bool skyfallEnabled = true, propPanicEnabled = true, derbyEnabled = true;
+    bool lootRunEnabled = true, evolveEnabled = true;
     // multiplier applied to every stamina drain / cost / regen: 0 = free (infinite), 1 = normal, 100 = a 1% tank
     float staminaScale() const { return stamina >= STAMINA_INFINITE ? 0.f : stamina <= 0 ? 1.f : 100.f / (float)stamina; }
     bool staminaNone() const { return stamina <= STAMINA_NONE; }

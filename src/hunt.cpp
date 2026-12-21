@@ -73,7 +73,7 @@ bool HuntState::fatal(int id){auto* p=find(id);if(!p||!participant(id)||phase==H
     p->holdTarget=-1;p->extractProgress=0;p->reviveProgress=0;p->reviver=-1;
     clearProp(*p);clearScanSubject(*this,id);
     if(hunter(id)){p->status=HUNT_ELIMINATED;finish(0,HUNT_HUNTER_DEAD);return false;}
-    if(p->status==HUNT_ALIVE&&p->revivesUsed==0){p->status=HUNT_DOWNED;p->bleed=rules.bleedSeconds;dirty=true;event++;return true;}
+    if(!propPanic&&p->status==HUNT_ALIVE&&p->revivesUsed==0){p->status=HUNT_DOWNED;p->bleed=rules.bleedSeconds;dirty=true;event++;return true;}
     p->status=HUNT_ELIMINATED;p->bleed=0;dirty=true;event++;return false;
 }
 void HuntState::evidenceAt(int,int,const Vec3&,float){
@@ -111,5 +111,5 @@ void HuntState::tick(float dt,const std::function<bool(const Vec3&,const Vec3&)>
     if(h->status==HUNT_ELIMINATED){finish(0,HUNT_HUNTER_DEAD);return;}
     if(!connected){finish(1,HUNT_SURVIVORS_LEFT);return;}
     if(!remaining){finish(1,HUNT_ALL_ELIMINATED);return;}
-    if(clock>=rules.total())finish(1,HUNT_TIMEOUT);
+    if(clock>=rules.total())finish(propPanic?0:1,HUNT_TIMEOUT);   // Prop Panic: surviving the hunt is the win
 }

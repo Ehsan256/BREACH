@@ -10,7 +10,7 @@
 using namespace matchset;
 
 namespace {
-bool fixedMapMode(int mode) { return mode == PVP_HUNT || mode == PVP_JUGGERNAUT || pvpFixedArenaMode(mode); }
+bool fixedMapMode(int mode) { return mode == PVP_HUNT || mode == PVP_PROP || mode == PVP_JUGGERNAUT || pvpFixedArenaMode(mode); }
 void applyRuleOverrides(PvpRules& r, const Config& s, int mode) {
     if (s.roundSeconds > 0) {
         if (mode == PVP_SND) r.sndRound = (float)s.roundSeconds;
@@ -30,9 +30,9 @@ bool Game::msBotsAvailable(std::string* why) const {
     if (net.active()&&!net.isHost()) { if (why) *why = "ONLY THE HOST CAN MANAGE BOTS"; return false; }
     if(gameMode==MODE_ZOMBIE)return true;
     if (!pvpOn()) { if (why) *why = "THIS MODE HAS NO TEAM BOTS - ITS ENEMIES COME FROM THE WAVE DIRECTOR"; return false; }
-    if (deathRaceOn()) { if (why) *why = "DEATH RACE REQUIRES HUMAN CREWS"; return false; }
+    if (deathRaceOn() && !derbyOn()) { if (why) *why = "DEATH RACE REQUIRES HUMAN CREWS"; return false; }
     if (infectionOn()) { if (why) *why = "INFECTION REQUIRES HUMAN PLAYERS"; return false; }
-    if (huntOn()) { if (why) *why = "HUNT IS A HUMAN-ONLY MODE"; return false; }
+    if (huntOn() && !propPanicOn()) { if (why) *why = "HUNT IS A HUMAN-ONLY MODE"; return false; }
     if (!pvpm.rules) return false;
     return true;
 }
@@ -395,7 +395,7 @@ bool Game::msChangeMode(int pvpMode, int pveMode) {
             pvpSel = pvpMode;
             return true;
         }
-        if(pvpFixedArenaMode(pvpMode))mapIndex=pvpMode==PVP_DEATH_RACE?deathRaceMapId():pvpMode==PVP_CHRISTMAS?(MapId)christmasMapId():pvpMode==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();
+        if(pvpFixedArenaMode(pvpMode))mapIndex=pvpMode==PVP_DEATH_RACE?deathRaceMapId():pvpMode==PVP_CHRISTMAS?(MapId)christmasMapId():pvpMode==PVP_KNOCKOUT||pvpMode==PVP_DERBY?knockoutMapId():pvpMode==PVP_SKYFALL?skyfallMapId():rocketRiotMapId();
         else if(mapIndex==rocketRiotMapId()||mapIndex==knockoutMapId()||mapIndex==christmasMapId())return false;
         gameMode = MODE_DEATHMATCH; pvpSel = pvpMode;
         state = ST_PLAY; deploy();

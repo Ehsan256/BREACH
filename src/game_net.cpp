@@ -756,7 +756,7 @@ void Game::drawNetPlayers() {
         tmp.flinch=std::max(0.f,tmp.flinch-frameTime*3.4f);
         tmp.hitFlash=std::max(0.f,tmp.hitFlash-frameTime);
         tmp.faceId = 0;
-        const auto* infectionActor = infectionOn() ? pvpm.find(p.id) : nullptr;
+        const auto* infectionActor = (infectionOn()||evolveOn()) ? pvpm.find(p.id) : nullptr;   // Evolve! forms reuse the creature body
         const bool disguised=infectionShapeHuman(p.id);
         const auto* disguise=disguised?&infectionActor->infection.shape:nullptr;
         const int shownSkin=disguised?disguise->skin:p.skin;
@@ -779,8 +779,8 @@ void Game::drawNetPlayers() {
             tmp.stowedMelee=shownWeapon==W_KATANA?-1:worn.melee;
         }
         if (infectionOn() && (!infectionActor || !infectionActor->connected)) continue;
-        const bool infected = infectionInfected(p.id)&&!disguised;
-        tmp.shifterForm=infected&&infectionActor->infection.kind==INFECTION_SHAPE_SHIFTER;
+        const bool infected = infectedFormOn(p.id)&&!disguised;
+        tmp.shifterForm=infectionOn()&&infected&&infectionActor->infection.kind==INFECTION_SHAPE_SHIFTER;
         tmp.shifterAge=tmp.shifterForm&&infectionActor->infection.shape.serial?pvpm.t-infectionActor->infection.shape.at:-10;
         tmp.zombie = infected;tmp.creature=-1;tmp.scale=1;
         if(infected){tmp.creature=infectionClassDef(infectionActor->infection.kind).creature;tmp.netId=100000+p.id;}
@@ -833,7 +833,7 @@ void Game::drawNetPlayers() {
         if (infected) {
             const bool striking = p.alive && (tmp.presentation.flags & WP_MELEE) != 0;
             const float progress = tmp.presentation.actionU / 1000.f;
-            if (striking && !wasStriking && progress < .56f && !infectionInfected(pvpLocalId()))
+            if (infectionOn() && striking && !wasStriking && progress < .56f && !infectionInfected(pvpLocalId()))
                 infectionVoiceAttack(p.id, tmp.pos, (tmp.presentation.flags & WP_CLAW_LUNGE) != 0);
             tmp.presentation.flags &= WP_SPRINT | WP_CROUCH | WP_MELEE | WP_CLAW_LUNGE | WP_KNOCKDOWN;
             // Knocked-down infected: no operator graph, so the fallen weight
