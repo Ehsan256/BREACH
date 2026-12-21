@@ -130,7 +130,7 @@ int runFlintKnockTests(Game&) {
     check("classified as a hard/trick stage", pvpEvolutionHardStage(W_FLINTKNOCK));
     {
         bool shaped = true, seen = false;
-        for (int count : {20, 30, 40}) {   // the host-selectable rotation sizes
+        for (int count : {10, 20, 30, 40}) {   // the host-selectable rotation sizes
             for (unsigned seed = 1; seed <= 512; seed++) {
                 for (int round = 0; round < 2; round++) {
                     std::set<int> unique;
