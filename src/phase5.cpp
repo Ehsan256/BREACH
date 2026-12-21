@@ -46,7 +46,8 @@ bool grappleModeAllowed(int pvpMode) {
     // Infection (Knightmare owns the grapple), Christmas (own rules).
     switch (pvpMode) {
         case 9: case 15: case 16: case 17: case 20: case 21: return false;
-        default: return pvpMode >= 0 && pvpMode < 24;
+        case 25: return false;   // Convoy ambushers are infected forms; escort keeps guns
+        default: return pvpMode >= 0 && pvpMode < 26;
     }
 }
 GrappleGate grappleGate(bool enabled, bool modeAllowed, float stamina,

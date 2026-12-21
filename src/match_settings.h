@@ -64,6 +64,11 @@ struct Config {
     bool propMultiHunter = true;    // #7 extra Prop Panic hunters in big lobbies
     bool evolveAbilities = true;    // #6 Evolve! per-form abilities
     bool potmReplay = true;         // #8 Play-of-the-Match ghost replay
+    // Phase 6 feature toggles (hostcfg, default ON; docs/PHASE6.md).
+    bool blackBoxEnabled = true;    // #9 BLACK BOX mode
+    bool convoyEnabled = true;      // #10 CONVOY AMBUSH mode
+    bool mutationDraft = true;      // #11 Zombie/Gauntlet mutation draft
+    bool dynamicEvents = true;      // #12 dynamic map events
     // Phase 7 feature toggles (hostcfg, default ON; docs/PHASE7.md).
     bool photoMode = true;          // #13 photo free-cam + hidden HUD ([)
     bool emotes = true;             // #13 emote / taunt wheel (hold U)

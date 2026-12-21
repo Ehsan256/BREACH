@@ -1,9 +1,7 @@
 # Phase 7 — photo / editor / perf / dormant cleanup (#13–#16)
 
-Stacked initially on Phase 5 (`muse/finish-deferred`, proto 104) in
-parallel with Phase 6. **NET_PROTO 106** (105 is reserved for Phase 6
-BLACK BOX/CONVOY; after Phase 6 lands this branch retargets/rebases onto
-`muse/blackbox-convoy-draft` and stays at 106, above Phase 6's 105):
+Stacked on Phase 6 (`muse/blackbox-convoy-draft`, proto 105; BLACK
+BOX/CONVOY modes 24/25 preserved). **NET_PROTO 106**:
 PV snapshot `P7` extension (live emotes + arena layout revision/hash),
 `MI EM` emote requests, reliable `LAY` layout share, four host toggles
 on `HC1`. All players need the same build. Actions/CI untouched

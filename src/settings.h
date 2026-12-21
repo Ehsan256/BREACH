@@ -64,7 +64,7 @@ struct Settings {
     // Quick Play ticks: bit per PvpMode, bit per map id (no map bit = any map).
     // Fresh configs tick Team Deathmatch, Free-for-All and Evolution (bit 6, the bot-friendly fun mode);
     // Infection stays unticked and unlisted until it can fill a lobby with bots.
-    unsigned quickModes = (1u<<0)|(1u<<1)|(1u<<6)|(1u<<9)|(1u<<17)|(1u<<19)|(1u<<20)|(1u<<21)|(1u<<22)|(1u<<23);   // + Phase 3 modes + Hunt/Death Race (Phase 4 bot-fill)
+    unsigned quickModes = (1u<<0)|(1u<<1)|(1u<<6)|(1u<<9)|(1u<<17)|(1u<<19)|(1u<<20)|(1u<<21)|(1u<<22)|(1u<<23)|(1u<<24)|(1u<<25);   // + Phase 3/6 modes + Hunt/Death Race (Phase 4 bot-fill)
     unsigned long long quickMaps = 0;
     // main-menu shelf + rejoin (breach.cfg: recent_matches / favorite_matches / last_hosts)
     RecentMatch recentMatches[5];   int recentMatchCount = 0;

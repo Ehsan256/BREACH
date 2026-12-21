@@ -29,7 +29,7 @@ int runPhase5Tests(Game& g) {
               hostcfg::decode(hostcfg::encode(cfg), back) && !back.grappleAll &&
               !back.derbyFfa && back.skyfallShrink &&
               (back.mutatorMask & (1 << mutators::BIG_HEAD)) != 0);
-        check("proto at least 104 (Phase 7: 106)", NET_PROTO >= 104);
+        check("proto at least 106 (Phase 7)", NET_PROTO >= 106);
     }
     // #1 Skyfall shrink schedule.
     check("sky full deck early", near(p5::skyRadiusAt(0, true), 14.f) &&

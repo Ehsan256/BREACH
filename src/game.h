@@ -1719,6 +1719,22 @@ private:
     bool propPanicOn() const { return pvpOn() && pvpm.mode == PVP_PROP; }
     bool derbyOn() const { return pvpOn() && pvpm.mode == PVP_DERBY; }
     bool lootRunOn() const { return pvpOn() && pvpm.mode == PVP_LOOT; }
+    bool blackBoxOn() const { return pvpOn() && pvpm.mode == PVP_BLACKBOX; }
+    bool convoyOn() const { return pvpOn() && pvpm.mode == PVP_CONVOY; }
+    bool convoyAmbusher(int id) const { const auto* p=pvpm.find(id); return convoyOn() && p && p->team==1; }
+    // Phase 6 (phase6.h / phase6_game.cpp)
+    void p6Update(float dt);           // draft, events feed, MI MD host consume
+    void p6DrawWorld();                // case / truck / escort cars / airdrop
+    void p6Hud();                      // objective + event + draft cards
+    void p6DraftOpen(int wave);        // Zombie/Gauntlet wave start
+    bool p6DraftPick(int playerId,int wave,int mut,bool fromNet);
+    const p6::MutationStacks& p6Stacks(int playerId) const;
+    float p6DraftDamageScale(bool melee) const;
+    struct P6Local {
+        std::map<int,p6::MutationStacks> stacks;
+        int draftWave=0; float draftUntil=0; bool draftPicked=true;
+        unsigned draftSeed=0; int evSerialSeen=0;
+    } p6local;
     bool evolveOn() const { return pvpOn() && pvpm.mode == PVP_EVOLVE; }
     bool newModeOn() const { return pvpOn() && newmodes::isNewMode(pvpm.mode); }
     bool infectedFormOn(int id) const;   // Infection infected OR Evolve! form (body/claw only)
