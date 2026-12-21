@@ -162,8 +162,12 @@ Vec3 centroid(const std::vector<PvpSpawn>& spawns, const Vec3& fallback) {
     for (const auto& s : spawns) sum = sum + s.pos;
     return sum * (1.f / (float)spawns.size());
 }
-// Convoy route: escort home -> authored points -> ambusher home.
+// Convoy route: the authored centreline from the dedicated map
+// (PvpRules::convoyRoute). The spawn-centroid fallback only serves
+// pure-rule tests that build their own rules; real maps must author
+// the route or supports(PVP_CONVOY) is false.
 std::vector<Vec3> convoyRoute(const PvpRules& r) {
+    if (r.convoyRoute.size() >= 2) return r.convoyRoute;
     std::vector<Vec3> route;
     route.push_back(centroid(r.team[0], Vec3()));
     for (const auto& p : r.points) route.push_back(p.pos);
@@ -334,14 +338,21 @@ void PvpMatch::p6Tick(float dt) {
     const float groundY = p6.truckPos.y;   // glue ground-snaps; route y is authored, not terrain
     p6.truckPos = routeAt(route, p6.truckProg, &yaw);
     p6.truckPos.y = groundY;
-    p6.truckYaw = yaw;
+    // Ease the heading toward the segment direction (max ~0.9 rad/s)
+    // so the 8.7 m truck steers through bends instead of snapping.
+    float dyaw = yaw - p6.truckYaw;
+    while (dyaw > PI) dyaw -= 2 * PI;
+    while (dyaw < -PI) dyaw += 2 * PI;
+    const float maxTurn = .9f * std::max(dt, .001f);
+    p6.truckYaw += clampf(dyaw, -maxTurn, maxTurn);
+    yaw = p6.truckYaw;
     // Escort cars flank the truck (Death Race car state, mobile cover).
     const Vec3 fwd(-std::sin(yaw), 0, -std::cos(yaw));
     const Vec3 side(std::cos(yaw), 0, -std::sin(yaw));
     for (int i = 0; i < 2; i++) {
         DeathRaceCar& car = p6.cars[i];
         if (car.health > 0) {
-            car.pos = p6.truckPos + fwd * (i == 0 ? 6.f : -6.f) + side * (i == 0 ? 2.5f : -2.5f);
+            car.pos = p6.truckPos + fwd * (i == 0 ? 6.5f : -6.5f) + side * (i == 0 ? 2.3f : -2.3f);
             car.yaw = yaw;
             car.speed = p6.truckMoving ? p6::convoyTruckSpeed(total) * p6.truckSpeedScale : 0.f;
             car.wheels += car.speed * dt;

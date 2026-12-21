@@ -2,6 +2,7 @@
 #include "game.h"
 #include "host_config.h"
 #include "phase6.h"
+#include "mapdef.h"
 #include <cmath>
 
 namespace {
@@ -20,6 +21,8 @@ PvpRules testRules() {
         r.team[1].push_back({ Vec3(30, 0, -9.f + i * 2.5f), 0 });
     }
     r.points = { { Vec3(-18, 0, 0), 5, 'A' }, { Vec3(0, 0, 0), 5, 'B' }, { Vec3(18, 0, 0), 5, 'C' } };
+    r.convoyAuthored = true;   // authored centreline, like the real map
+    for (int i = 0; i <= 12; i++) r.convoyRoute.push_back(Vec3(-30.f + i * 5.f, 0, 0));
     r.fallback = r.ffa;
     return r;
 }
@@ -30,7 +33,7 @@ int runPhase6Tests(Game& g) {
     failures = 0;
     {
         matchset::Config cfg;
-        check("phase6 toggles: black box/draft ON, convoy/events OFF (stop-bleeding)", cfg.blackBoxEnabled && !cfg.convoyEnabled &&
+        check("phase6 toggles: black box/draft/convoy ON, events OFF", cfg.blackBoxEnabled && cfg.convoyEnabled &&
               cfg.mutationDraft && !cfg.dynamicEvents);
         cfg.convoyEnabled = false; cfg.dynamicEvents = false;
         matchset::Config back;
@@ -40,6 +43,8 @@ int runPhase6Tests(Game& g) {
         check("proto at least 105 (Phase 7: 106)", NET_PROTO >= 105);
         check("mode ids appended", PVP_BLACKBOX == 24 && PVP_CONVOY == 25 && PVP_COUNT == 26);
         check("enabled gate", p6::enabled(cfg, PVP_BLACKBOX) && !p6::enabled(cfg, PVP_CONVOY));
+        cfg.convoyEnabled = true;
+        check("convoy default ON gate", p6::enabled(cfg, PVP_CONVOY));
     }
     // #9 BLACK BOX: pickup (+armor), 1 pt/s, bounty + killer window on
     // drop, pulse-hunting bots, return to mid, win at 50.
@@ -94,10 +99,10 @@ int runPhase6Tests(Game& g) {
               p6::convoySpeedScale(1, 0, 100) == 1.f && p6::convoySpeedScale(1, 1, 100) == .4f &&
               p6::convoySpeedScale(2, 2, 100) == 0.f && p6::convoySpeedScale(0, 0, 100) == 0.f &&
               p6::convoyTruckRolls(1, 1, 100) && !p6::convoyTruckRolls(1, 2, 100));
-        check("convoy retune: 5:00, 1800 HP, min 75s delivery",
-              p6::CV_TIME == 300.f && p6::CV_TRUCK_HP == 1800.f &&
-              nearEq(p6::convoyTruckSpeed(49.f), 49.f / 75.f) &&
-              p6::convoyTruckSpeed(600.f) == p6::CV_TRUCK_SPEED);
+        check("convoy long-route retune: 10:00, 2600 HP, min 360s delivery",
+              p6::CV_TIME == 600.f && p6::CV_TRUCK_HP == 2600.f &&
+              nearEq(p6::convoyTruckSpeed(720.f), 2.f) &&
+              p6::convoyTruckSpeed(1112.f) == p6::CV_TRUCK_SPEED);
         check("route viability whitelist",
               p6::convoyRouteViable({{-30,0,-9},{-30,0,-3},{-30,0,3},{-30,0,9}},
                                     {{30,0,-9},{30,0,-3},{30,0,3},{30,0,9}},
@@ -215,6 +220,68 @@ int runPhase6Tests(Game& g) {
         m.eventsOn = false;
         m.t = p6::eventStartAt(1) + 1; m.p6Tick(0.1f);
         check("host toggle seals events", m.p6.evKind == p6::EV_NONE);
+    }
+    // Dedicated AMBUSH PASS map: registration, whitelist, authored
+    // route and -- the clip-through regression -- collider clearance
+    // from the truck centreline on the real built level.
+    {
+        const int savedMap = g.mapIndex;
+        const int cmap = convoyMapId();
+        check("convoy map registered after skyfall", cmap > skyfallMapId() &&
+              mapDefByKey("convoy") && mapDefByKey("convoy")->id == cmap);
+        const PvpRules* cr = cmap >= 0 ? pvpRulesForMap(cmap) : nullptr;
+        check("ambush pass supports only convoy", cr && cr->supports(PVP_CONVOY) &&
+              !cr->supports(PVP_TDM) && !cr->supports(PVP_BLACKBOX) && !cr->supports(PVP_LOOT));
+        const PvpRules* street = pvpRulesForMap(0);
+        check("borrowed maps no longer offer convoy", !street || !street->supports(PVP_CONVOY));
+        const float routeLen = convoyRouteLength();
+        // ~1,112 m at the 3.0 m/s cap = 6.2 min rolling, ~7-8 min
+        // contested, inside the 600 s clock. Death Race lap ~2,323 m.
+        check("authored route ~1.1km, 6-8min escort at truck speed",
+              routeLen > 1050.f && routeLen < 1180.f &&
+              p6::convoyTruckSpeed(routeLen) == p6::CV_TRUCK_SPEED &&
+              routeLen / p6::CV_TRUCK_SPEED > 360.f &&
+              routeLen / p6::CV_TRUCK_SPEED < 420.f &&
+              routeLen / (p6::CV_TRUCK_SPEED * .8f) < p6::CV_TIME);
+        if (cr) {
+            PvpMatch m;
+            check("convoy starts on ambush pass", m.start(*cr, PVP_CONVOY));
+            const Vec3 start = convoyWaypoints().front();
+            check("truck starts at start depot on route",
+                  nearEq(m.p6.truckPos.x, start.x) && nearEq(m.p6.truckPos.z, start.z));
+            bool spawnsClear = true;
+            for (const auto& s : cr->team[1]) {
+                float best = 1e9f;
+                for (const auto& p : cr->convoyRoute) {
+                    const float dx = s.pos.x - p.x, dz = s.pos.z - p.z;
+                    best = std::min(best, std::sqrt(dx * dx + dz * dz));
+                }
+                if (best < 9.f) spawnsClear = false;   // outside contest ring
+            }
+            check("infected spawns off the road", spawnsClear);
+        }
+        if (cmap >= 0) {
+            g.pvpStop(); g.net.leave();
+            g.mapIndex = cmap; g.gameMode = MODE_PRACTICE; g.buildLevel();
+            const auto route = convoySmoothedRoute();
+            float minClear = 1e9f;
+            for (const auto& c : g.colliders) {
+                if (c.mx.y < .35f || c.mn.y > 3.0f) continue;   // kerbs / roofs / gantry beams
+                for (size_t i = 1; i < route.size(); i++)
+                    for (int j = 0; j < 4; j++) {
+                        const Vec3 p = route[i - 1] + (route[i] - route[i - 1]) * (j * .25f);
+                        const float dx = std::max({c.mn.x - p.x, 0.f, p.x - c.mx.x});
+                        const float dz = std::max({c.mn.z - p.z, 0.f, p.z - c.mx.z});
+                        minClear = std::min(minClear, std::sqrt(dx * dx + dz * dz));
+                    }
+            }
+            logLine("[phase6] ambush pass route collider clearance %.2fm (%d colliders)",
+                    minClear, (int)g.colliders.size());
+            // Truck half-width 1.25, escort-car outer edge 3.4: anything
+            // inside 4.2 m of the centreline could touch the convoy.
+            check("route clearance: no collider within 4.2m of centreline", minClear > 4.2f);
+            g.mapIndex = savedMap; g.buildLevel();
+        }
     }
     logLine("[phase6] %s (%d failures)", failures ? "FAIL" : "PASS", failures);
     return failures;

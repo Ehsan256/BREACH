@@ -95,35 +95,31 @@ void pvpRegisterRules(int mapIndex, const PvpRules& r) {
     if(c.huntAuthored)c.modeMask |= 1u << PVP_PROP;
     // Legacy arenas derive objectives for these modes. Pool Day deliberately
     // supplies a limited mask; its compact original layout has no bomb sites.
-    if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&mapIndex!=poolMapId())c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP) | (1u << PVP_KNIVES);
-    if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&!c.ffa.empty())c.modeMask|=1u<<PVP_JUGGERNAUT;
+    if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&!c.convoyAuthored&&mapIndex!=poolMapId())c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP) | (1u << PVP_KNIVES);
+    if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&!c.convoyAuthored&&!c.ffa.empty())c.modeMask|=1u<<PVP_JUGGERNAUT;
     else c.modeMask&=~(1u<<PVP_JUGGERNAUT);
     // Cookie Land is the campaign realm offered for Evolution and Infection. Do
     // not synthesize bomb sites, team objectives or Christmas stage rules.
     // LOOT RUN needs rotating points; EVOLVE! rides Evolution maps. Compact
     // maps (Shipment, Pool Day) qualify through their authored points.
     if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&
-       !c.deathRaceAuthored&&!c.skyfallAuthored&&c.points.size()>=3&&c.ffa.size()>=8)
+       !c.deathRaceAuthored&&!c.skyfallAuthored&&!c.convoyAuthored&&c.points.size()>=3&&c.ffa.size()>=8)
         c.modeMask |= 1u << PVP_LOOT;
     if((c.modeMask & (1u << PVP_EVOLUTION)) && c.ffa.size()>=8 && !c.skyfallAuthored)
         c.modeMask |= 1u << PVP_EVOLVE;
-    // Phase 6: BLACK BOX rides LOOT RUN maps (mid point + FFA spawns);
-    // CONVOY needs a route (points) and both team spawn sets.
+    // Phase 6: BLACK BOX rides LOOT RUN maps (mid point + FFA spawns).
+    // CONVOY AMBUSH runs only on its dedicated authored-route map
+    // (AMBUSH PASS): borrowing other maps' points ghosted the truck
+    // through buildings, so the geometry whitelist is gone.
     if((c.modeMask & (1u << PVP_LOOT)) && !c.skyfallAuthored)
         c.modeMask |= 1u << PVP_BLACKBOX;
-    if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&
-       !c.deathRaceAuthored&&!c.skyfallAuthored&&c.points.size()>=2&&
-       c.team[0].size()>=4&&c.team[1].size()>=4) {
-        // Whitelist by route geometry: compact maps cannot fit the truck.
-        std::vector<Vec3> t0, t1, pts;
-        for (const auto& s : c.team[0]) t0.push_back(s.pos);
-        for (const auto& s : c.team[1]) t1.push_back(s.pos);
-        for (const auto& s : c.points) pts.push_back(s.pos);
-        if (p6::convoyRouteViable(t0, t1, pts)) c.modeMask |= 1u << PVP_CONVOY;
-    }
+    if(c.convoyAuthored && c.convoyRoute.size()>=8 &&
+       c.team[0].size()>=4 && c.team[1].size()>=4)
+        c.modeMask |= 1u << PVP_CONVOY;
     if(mapIndex==cookieLandMapId())c.modeMask&=(1u<<PVP_EVOLUTION)|(1u<<PVP_INFECTION);
     if(r.modeMask==(1u<<PVP_INFECTION))c.modeMask=r.modeMask;
     if(c.deathRaceAuthored)c.modeMask=1u<<PVP_DEATH_RACE;
+    if(c.convoyAuthored)c.modeMask=1u<<PVP_CONVOY;   // dedicated map: no borrowed modes
     rulesTable()[mapIndex] = c;
 }
 void pvpClearRules(int mapIndex) { rulesTable().erase(mapIndex); }
@@ -299,8 +295,16 @@ bool PvpMatch::start(const PvpRules& r, int m) {
     if(m==PVP_CONVOY){
         int slot=0;
         for(auto& p:pl){ if(p.team==1){ p.infection.kind=p6::convoyClass(p.infection.selected,slot++); } }
-        if(!r.team[0].empty()){ Vec3 sum; for(auto& s:r.team[0])sum=sum+s.pos; p6.truckPos=sum*(1.f/(float)r.team[0].size()); }
-        for(int i=0;i<2;i++){ p6.cars[i].pos=p6.truckPos+Vec3(i? -6.f:6.f,0,i?-2.5f:2.5f); }
+        // Truck starts on the authored route (start depot), facing
+        // down it; escort cars flank fore/aft. Never a spawn centroid.
+        if(r.convoyRoute.size()>=2){
+            p6.truckPos=r.convoyRoute.front();
+            const Vec3 d=r.convoyRoute[1]-r.convoyRoute[0];
+            p6.truckYaw=std::atan2(-d.x,-d.z);
+        } else if(!r.team[0].empty()){ Vec3 sum; for(auto& s:r.team[0])sum=sum+s.pos; p6.truckPos=sum*(1.f/(float)r.team[0].size()); }
+        const Vec3 tf(-std::sin(p6.truckYaw),0,-std::cos(p6.truckYaw));
+        const Vec3 ts(std::cos(p6.truckYaw),0,-std::sin(p6.truckYaw));
+        for(int i=0;i<2;i++){ p6.cars[i].pos=p6.truckPos+tf*(i?-6.5f:6.5f)+ts*(i?-2.3f:2.3f); p6.cars[i].yaw=p6.truckYaw; }
     }
     p7.reset();
     if(m==PVP_EVOLVE)for(auto& p:pl){p.team=INFECTION_INFECTED;p.infection.kind=newmodes::evolveKind(0);}
@@ -800,6 +804,25 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     // both read this spawn).
     if (mode == PVP_SKYFALL && out.spawn.index >= 0)
         out.spawn.spawn.pos = newmodes::skyClampSpawn(out.spawn.spawn.pos, p5.skyRadius);
+    // CONVOY: forward respawns near the truck. The route is ~1.1 km;
+    // respawning at the start depot would strand escorts minutes
+    // behind it. Escorts rejoin behind the truck (road shoulder,
+    // clear of props), ambushers re-enter ahead of it outside the
+    // 7 m contest ring once it is rolling (authored ambush spawns
+    // cover the opening).
+    if (mode == PVP_CONVOY && out.spawn.index >= 0) {
+        const Vec3 fwd(-std::sin(p6.truckYaw), 0, -std::cos(p6.truckYaw));
+        const Vec3 side(std::cos(p6.truckYaw), 0, -std::sin(p6.truckYaw));
+        const float lat = (id % 2) ? 1.f : -1.f;
+        if (p->team == 0) {
+            out.spawn.spawn.pos = p6.truckPos - fwd * 9.f + side * (lat * 5.f);
+            out.spawn.spawn.yaw = p6.truckYaw;
+        } else if (p6.truckProg > .02f) {
+            out.spawn.spawn.pos = p6.truckPos + fwd * 24.f + side * (lat * 8.5f);
+            out.spawn.spawn.yaw = p6.truckYaw + PI;
+        }
+        out.spawn.spawn.pos.y = p6.truckPos.y;
+    }
     if ((mode==PVP_CASTEL||mode==PVP_TRAIN||mode==PVP_KNOCKOUT||mode==PVP_INFECTION) && out.spawn.index<0) { p->alive=false; p->respawnAt=t+1; return out; }
     castleRelease(id);
     p->alive = true; p->respawnAt = -1;

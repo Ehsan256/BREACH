@@ -73,7 +73,7 @@ struct Config {
     bool potmReplay = true;         // #8 Play-of-the-Match ghost replay
     // Phase 6 feature toggles (hostcfg, default ON; docs/PHASE6.md).
     bool blackBoxEnabled = true;    // #9 BLACK BOX mode
-    bool convoyEnabled = false;      // #10 CONVOY AMBUSH mode
+    bool convoyEnabled = true;       // #10 CONVOY AMBUSH mode (dedicated AMBUSH PASS map)
     bool mutationDraft = true;      // #11 Zombie/Gauntlet mutation draft
     bool dynamicEvents = false;      // #12 dynamic map events
     // Phase 7 feature toggles (hostcfg, default ON; docs/PHASE7.md).

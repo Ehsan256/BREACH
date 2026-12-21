@@ -3,6 +3,13 @@
 #include <map>
 class Game;
 struct MapDef;
+struct Shader;
+struct Vec3;
+// Draw the exact Death Race car model (death_race_render.cpp model())
+// at a pose/scale -- CONVOY escort cars reuse it verbatim instead of
+// inventing a second vehicle. damage 0..1 darkens panels + shows scars.
+void drawDeathRaceCarModel(Shader& shader, const Vec3& pos, float yaw, int team,
+                           float scale, float wheelSpin, float damage);
 struct LevelKit;
 struct DeathRaceLease { DeathRaceInput input;int life=0,revision=0,action=0,shot=0,shotLife=0;unsigned pellets=0;float until=0,shotAt=-100; };
 struct DeathRaceRuntime {

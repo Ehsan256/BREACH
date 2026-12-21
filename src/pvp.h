@@ -45,7 +45,7 @@ inline int pvpSelectableModeCount() { int n = 0; for (int m = 0; m < PVP_COUNT; 
 // Migrate a persisted/wire mode id: removed or out-of-range ids fall back (default Team Deathmatch).
 inline int pvpSanitizeMode(int mode, int fallback = PVP_TDM) { return pvpModeSelectable(mode) ? mode : fallback; }
 inline unsigned pvpRemovedModeMask() { return (1u << PVP_SND) | (1u << PVP_CASTEL) | (1u << PVP_TRAIN); }
-inline bool pvpFixedArenaMode(int mode) { return mode == PVP_DEATH_RACE || mode == PVP_CHRISTMAS || mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT || mode == PVP_SKYFALL || mode == PVP_DERBY; }
+inline bool pvpFixedArenaMode(int mode) { return mode == PVP_DEATH_RACE || mode == PVP_CHRISTMAS || mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT || mode == PVP_SKYFALL || mode == PVP_DERBY || mode == PVP_CONVOY; }   // CONVOY: dedicated AMBUSH PASS map only
 inline bool pvpRocketArenaMode(int mode) { return mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT; }
 inline bool pvpIndividualMode(int mode) { return mode == PVP_CHRISTMAS || mode == PVP_FFA || mode == PVP_EVOLUTION || mode == PVP_KNIVES || mode == PVP_JUGGERNAUT || mode == PVP_ROCKET_RIOT || mode == PVP_SKYFALL || mode == PVP_LOOT || mode == PVP_EVOLVE || mode == PVP_BLACKBOX; }
 inline bool pvpDronesInMode(int mode) { return mode != PVP_DEATH_RACE && mode != PVP_CHRISTMAS && mode != PVP_HUNT && mode != PVP_WW2 && mode != PVP_INFECTION && mode != PVP_HVT && mode != PVP_SKYFALL && mode != PVP_PROP && mode != PVP_DERBY && mode != PVP_LOOT && mode != PVP_EVOLVE && mode != PVP_CONVOY && !pvpRocketArenaMode(mode); }   // LOOT RUN: no drones (extraction-zone camping); BLACK BOX keeps drones
@@ -91,6 +91,8 @@ struct PvpRules {
     bool hvtAuthored = false;
     bool skyfallAuthored = false;   // Phase 3: only the Skyfall platform map
     bool derbyAuthored = false;     // Phase 3: only the Knockout stadium
+    bool convoyAuthored = false;    // CONVOY AMBUSH: only the dedicated route map
+    std::vector<Vec3> convoyRoute;  // authored truck centreline (smoothed), start -> finish
     std::vector<Vec3> hvtPath;                  // payload waypoints (HVT escort mode)
     float riotRotate = 25.f, riotVertical = 1.8f;
     Vec3 castleFlag[2], castleHomeMin[2], castleHomeMax[2];
@@ -121,7 +123,7 @@ struct PvpRules {
         if (mode == PVP_LOOT && (points.size() < 3 || ffa.size() < 8)) return false;
         if (mode == PVP_EVOLVE && ffa.size() < 8) return false;
         if (mode == PVP_BLACKBOX && (points.size() < 3 || ffa.size() < 8)) return false;
-        if (mode == PVP_CONVOY && (points.size() < 2 || team[0].size() < 4 || team[1].size() < 4)) return false;
+        if (mode == PVP_CONVOY && (!convoyAuthored || convoyRoute.size() < 8 || team[0].size() < 4 || team[1].size() < 4)) return false;
         if (mode == PVP_DOM && points.size() != 3) return false;
         if (mode == PVP_SND && sites.size() < 2 && points.size() < 2) return false;
         if (mode == PVP_HP && points.size() < 2) return false;

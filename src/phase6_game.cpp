@@ -174,12 +174,12 @@ void Game::p6Update(float dt) {
         }
     }
     pvpm.eventsOn = matchApplied.dynamicEvents;
-    // ---- CONVOY AMBUSH glue (experimental, default OFF): world knowledge
-    // the pure rules cannot see -- LOS contest, ground snap, route-block
-    // probe, truck push-out -- plus ambusher class select / G ability /
-    // swing claw requests. Authored routes/colliders are still TODO, so
-    // a blocked route halts the truck honestly instead of ghosting
-    // through a building.
+    // ---- CONVOY AMBUSH glue: world knowledge the pure rules cannot
+    // see -- LOS contest, ground snap, route-block probe, truck/car
+    // push-out -- plus ambusher class select / G ability / swing claw
+    // requests. The truck follows the authored AMBUSH PASS centreline
+    // (level_convoy.cpp, clearance-tested); the probe is the backstop
+    // that halts it instead of ghosting through anything unexpected.
     if (convoyOn() && !pvpm.over) {
         static std::map<int, float> abilityReady;
         static int abilityEpoch = -1, classSentEpoch = -1, classSentKind = -1;
@@ -269,25 +269,38 @@ void Game::p6Update(float dt) {
             const float targetY = (lo + hi) * .5f;
             const float step = std::max(dt, .001f) * 3.f;
             pvpm.p6.truckPos.y += clampf(targetY - pvpm.p6.truckPos.y, -step, step);
-            const Vec3 ahead = pvpm.p6.truckPos + fwd * 5.4f;
-            pvpm.p6.routeBlocked = circleBlocked(ahead.x, ahead.z, pvpm.p6.truckPos.y,
-                                                 1.25f, 2.3f, .7f);
+            // Blocked probe over the truck footprint (nose + flanks):
+            // on the authored route this never fires, but if anything
+            // ever intrudes the truck stops instead of clipping through.
+            pvpm.p6.routeBlocked = false;
+            for (float along : {3.2f, 5.6f}) for (float lat : {-1.05f, 0.f, 1.05f}) {
+                const Vec3 at = pvpm.p6.truckPos + fwd * along + side * lat;
+                if (circleBlocked(at.x, at.z, pvpm.p6.truckPos.y, .62f, 2.9f, .7f))
+                    pvpm.p6.routeBlocked = true;
+            }
         }
         // Push bodies out of the truck box (mobile cover, no standing
         // inside the cargo). Local body on every peer; bots on host.
-        auto pushOut = [&](Vec3& pos) {
-            const float yaw = pvpm.p6.truckYaw;
+        auto pushOutBox = [&](Vec3& pos, const Vec3& centre, float yaw,
+                              float alongMin, float alongMax, float latMax, float topY) {
             const Vec3 fwd(-std::sin(yaw), 0, -std::cos(yaw));
             const Vec3 side(std::cos(yaw), 0, -std::sin(yaw));
-            Vec3 rel = pos - pvpm.p6.truckPos;
-            if (rel.y < -.5f || rel.y > 2.3f) return;
+            Vec3 rel = pos - centre;
+            if (rel.y < -.5f || rel.y > topY) return;
             const float along = rel.x * fwd.x + rel.z * fwd.z;
             const float lat = rel.x * side.x + rel.z * side.z;
-            if (along < -3.55f || along > 5.15f || std::fabs(lat) > 1.5f) return;
-            const float penLat = 1.5f - std::fabs(lat);
-            const float penAlong = std::min(along + 3.55f, 5.15f - along);
+            if (along < alongMin || along > alongMax || std::fabs(lat) > latMax) return;
+            const float penLat = latMax - std::fabs(lat);
+            const float penAlong = std::min(along - alongMin, alongMax - along);
             if (penLat <= penAlong) pos = pos + side * ((lat >= 0 ? penLat : -penLat));
-            else pos = pos + fwd * (along < .8f ? -penAlong : penAlong);
+            else pos = pos + fwd * (along < (alongMin + alongMax) * .5f ? -penAlong : penAlong);
+        };
+        auto pushOut = [&](Vec3& pos) {
+            // Truck cargo+cab box (matches the model: -3.6..5.1 long).
+            pushOutBox(pos, pvpm.p6.truckPos, pvpm.p6.truckYaw, -3.85f, 5.35f, 1.55f, 3.1f);
+            for (const auto& car : pvpm.p6.cars)
+                if (car.health > 0)
+                    pushOutBox(pos, car.pos, car.yaw, -2.7f, 2.7f, 1.25f, 2.2f);   // DR model at .92 scale
         };
         if (state == ST_PLAY && player.health > 0) pushOut(player.pos);
         if (authority) for (auto& e : enemies) if (e.pvpBotId && e.alive) {
@@ -402,20 +415,171 @@ void Game::p6DrawWorld() {
             box(at + Vec3(0, 1.6f, 0), Vec3(.12f, 3.2f, .12f), Vec3(2.6f, 1.9f, .35f));
     }
     if (convoyOn()) {
+        // --- the truck, built ONLY from Death Race car parts: same
+        // MeshBuilder primitives, palette[2] green + accent, metal /
+        // black / silver / cloth constants, grille slats, round
+        // headlights with guard tubes, bull bar, mirrors, mudguards,
+        // lathe tire + rim + bolts, scar decals and the exact shader
+        // roughness/specular/emissive values from deathRaceDraw --
+        // scaled up to an 8.7 m cargo truck. Local frame matches the
+        // DR model: nose at -z, rear doors at +z. Escort cars below
+        // are the literal DR model (drawDeathRaceCarModel).
+        struct TruckModel { Mesh body, trim, rubber, lights, tail, wheel, rim, scars; bool ready = false; };
+        static TruckModel tm;
+        if (!tm.ready) {
+            MeshBuilder paint, steel, dark, light, tail, wheel, rim, scars;
+            const Vec3 color(.05f, .30f, .12f);              // DR palette[2]
+            const Vec3 accent(.72f, .80f, .86f);             // DR blue accent
+            const Vec3 metal(.25f, .28f, .30f), black(.055f, .065f, .07f);
+            const Vec3 silver(.57f, .61f, .63f), cloth(.23f, .25f, .26f);
+            auto tube = [](MeshBuilder& b, Vec3 a, Vec3 e, float r, Vec3 c) {
+                b.addCapsule(a, e, r, 10, c);
+            };
+            // Chassis + side rails (DR chassis, lengthened).
+            steel.addRoundedBox({0, .52f, .65f}, {2.10f, .30f, 8.6f}, .08f, metal);
+            for (int side : {-1, 1}) {
+                tube(steel, {side * .78f, .55f, -4.4f}, {side * .78f, .55f, 3.4f}, .10f, metal);
+                // Cargo side panels + accent strips (DR side panel part).
+                for (float z : {-.55f, 1.0f, 2.55f}) {
+                    paint.addRoundedBox({side * 1.24f, 2.02f, z}, {.08f, 1.72f, 1.42f}, .06f, color * .92f);
+                    paint.addBox({side * 1.29f, 2.62f, z}, {.02f, .07f, 1.34f}, accent);
+                }
+                // Mudguards (DR part, verbatim size) over each axle.
+                for (float z : {-3.55f, 1.15f, 2.65f})
+                    paint.addRoundedBox({side * 1.04f, 1.20f, z}, {.45f, .14f, 1.35f}, .06f, color);
+                // Mirrors (DR part, verbatim).
+                tube(steel, {side * 1.08f, 2.28f, -4.05f}, {side * 1.42f, 2.24f, -4.2f}, .035f, metal);
+                dark.addRoundedBox({side * 1.42f, 2.26f, -4.2f}, {.15f, .27f, .22f}, .04f, black);
+                steel.addBox({side * 1.43f, 2.26f, -4.07f}, {.12f, .20f, .025f}, silver);
+                // Tail / reverse lights (DR part, verbatim colours).
+                tail.addBox({side * .75f, .89f, 3.68f}, {.27f, .12f, .04f}, {.85f, .025f, .015f});
+                light.addBox({side * .45f, .89f, 3.685f}, {.16f, .05f, .02f}, {.9f, .95f, 1});
+            }
+            // Cargo box + roof + accent stripe (DR roof part, scaled).
+            paint.addRoundedBox({0, 2.02f, 1.0f}, {2.5f, 2.0f, 5.2f}, .09f, color);
+            paint.addRoundedBox({0, 3.08f, 1.0f}, {2.58f, .14f, 5.35f}, .05f, color);
+            paint.addBox({0, 3.16f, 1.0f}, {.34f, .02f, 5.3f}, accent);
+            // Rear doors (DR front-face treatment: color*.85).
+            for (int side : {-1, 1}) {
+                paint.addRoundedBox({side * .62f, 2.02f, 3.62f}, {1.2f, 1.94f, .07f}, .04f, color * .85f);
+                for (float y : {1.35f, 2.7f})
+                    dark.addBox({side * 1.18f, y, 3.67f}, {.12f, .3f, .05f}, black);
+            }
+            dark.addBox({0, .89f, 3.66f}, {1.80f, .16f, .05f}, black);
+            tail.addBox({0, .89f, 3.69f}, {1.23f, .07f, .04f}, {.85f, .025f, .015f});
+            // Cab: DR front panel + open glasshouse pillars + roof.
+            paint.addRoundedBox({0, 1.12f, -3.25f}, {2.34f, 1.15f, 2.6f}, .09f, color);
+            paint.addBox({0, 2.62f, -3.15f}, {.34f, .02f, 2.3f}, accent);
+            paint.addRoundedBox({0, 2.64f, -3.15f}, {2.34f, .13f, 2.4f}, .05f, color);
+            for (int side : {-1, 1}) {
+                tube(steel, {side * 1.08f, 1.55f, -4.28f}, {side * 1.08f, 2.60f, -4.18f}, .065f, metal);
+                tube(steel, {side * 1.08f, 1.55f, -2.05f}, {side * 1.08f, 2.60f, -2.08f}, .07f, metal);
+                paint.addRoundedBox({side * 1.14f, 1.85f, -2.6f}, {.12f, .44f, 1.1f}, .04f, color);
+            }
+            tube(steel, {0, 1.60f, -4.30f}, {0, 2.58f, -4.20f}, .034f, metal);   // split windshield rail
+            // Seats (DR cloth seat + headrest, verbatim sizes).
+            for (float x : {-.45f, .45f}) {
+                dark.addRoundedBox({x, 1.07f, -3.35f}, {.57f, .17f, .57f}, .07f, cloth);
+                dark.addRoundedBox({x, 1.36f, -3.02f}, {.56f, .56f, .15f}, .07f, cloth);
+                dark.addRoundedBox({x, 1.64f, -3.01f}, {.36f, .18f, .15f}, .06f, cloth);
+            }
+            // Nose: DR blue face, grille slats, round lamps, bull bar.
+            paint.addBox({0, .98f, -4.58f}, {2.2f, .70f, .14f}, color * .85f);
+            for (int n = 0; n < 13; n++)
+                dark.addRoundedBox({-.81f + n * .135f, 1.02f, -4.67f}, {.065f, .40f, .055f}, .02f, black);
+            for (int side : {-1, 1}) {
+                light.addCylinderMat(Mat4::translation({side * .88f, 1.12f, -4.70f}) *
+                                     Mat4::rotationX(PI * .5f), .16f, .05f, 24, {1, .88f, .62f});
+                for (int n = -1; n < 2; n++)
+                    tube(steel, {side * .88f - .16f, 1.12f + n * .08f, -4.76f},
+                         {side * .88f + .16f, 1.12f + n * .08f, -4.76f}, .013f, black);
+            }
+            steel.addRoundedBox({0, .65f, -4.84f}, {2.35f, .25f, .30f}, .055f, metal);
+            tube(steel, {-.95f, .7f, -4.95f}, {-.95f, 1.48f, -4.95f}, .065f, black);
+            tube(steel, {.95f, .7f, -4.95f}, {.95f, 1.48f, -4.95f}, .065f, black);
+            tube(steel, {-.95f, 1.48f, -4.95f}, {.95f, 1.48f, -4.95f}, .065f, black);
+            // Fuel tank + exhaust stack (DR steel cylinder parts).
+            steel.addRoundedBox({1.18f, .72f, -1.2f}, {.42f, .62f, 1.5f}, .08f, metal);
+            steel.addCylinder({-1.28f, .25f, -1.78f}, .085f, 2.5f, 16, metal);
+            // Tire lathe + lugs + rim + bolts: DR profile at 0.82 scale.
+            const float ts = .82f;
+            std::vector<Vec2> prof;
+            for (Vec2 p : {Vec2{.28f, -.24f}, Vec2{.51f, -.25f}, Vec2{.62f, -.15f}, Vec2{.64f, 0},
+                           Vec2{.62f, .15f}, Vec2{.51f, .25f}, Vec2{.28f, .24f}})
+                prof.push_back(p * ts);
+            wheel.addLathe(prof, 36, black);
+            for (int n = 0; n < 32; n++) for (int side : {-1, 1}) {
+                const float a = n * 2 * PI / 32 + side * .025f;
+                wheel.addBoxMat(Mat4::rotationY(a) * Mat4::translation({.635f * ts, side * .12f * ts, 0}) *
+                                Mat4::rotationX(side * .30f),
+                                {.055f * ts, .19f * ts, .105f * ts}, {.08f, .09f, .10f});
+            }
+            rim.addCylinder({0, -.255f * ts, 0}, .29f * ts, .51f * ts, 24, metal);
+            for (int side : {-1, 1}) for (int n = 0; n < 6; n++) {
+                const float a = n * PI / 3;
+                rim.addSphere({.19f * ts * std::cos(a), side * .27f * ts, .19f * ts * std::sin(a)},
+                              {.025f, .018f, .025f}, silver, 8, 4);
+            }
+            // Scar decals (DR part/colour) across both cargo sides.
+            for (int side : {-1, 1}) for (int i = 0; i < 16; i++) {
+                const float z = -.9f + i * .26f;
+                scars.addBoxMat(Mat4::translation({side * 1.29f, 1.7f + (i % 4) * .28f, z}) *
+                                Mat4::rotationZ(.2f + i * .11f),
+                                {.012f, .025f, .17f}, {.47f, .43f, .37f});
+            }
+            tm.body = paint.build(); tm.trim = steel.build(); tm.rubber = dark.build();
+            tm.lights = light.build(); tm.tail = tail.build();
+            tm.wheel = wheel.build(); tm.rim = rim.build(); tm.scars = scars.build();
+            tm.ready = true;
+        }
         const Vec3 t = pvpm.p6.truckPos;
         const float yaw = pvpm.p6.truckYaw;
         const float hpFrac = std::max(0.f, pvpm.p6.truckHp / p6::CV_TRUCK_HP);
-        box(t + Vec3(0, 1.15f, 0), Vec3(2.3f, 2.3f, 6.4f), Vec3(.32f, .38f, .3f), yaw);       // cargo bed
-        box(t + Vec3(-std::sin(yaw) * 3.9f, .95f, -std::cos(yaw) * 3.9f),
-            Vec3(2.1f, 1.9f, 1.8f), Vec3(.22f, .3f, .34f), yaw);                              // cab
-        box(t + Vec3(0, 2.75f, 0), Vec3(2.5f * hpFrac, .18f, .3f),
-            Vec3(2.4f * (1 - hpFrac), 2.2f * hpFrac, .3f), yaw);                              // HP bar
-        for (int i = 0; i < 2; i++) {   // escort cars (Death Race car state)
+        const float damage = 1.f - hpFrac;
+        const Vec3 fwd(-std::sin(yaw), 0, -std::cos(yaw));
+        const Vec3 side(std::cos(yaw), 0, -std::sin(yaw));
+        const Mat4 root = Mat4::translation(t) * Mat4::rotationY(yaw);
+        sceneShader.setMat4("uModel", root);
+        sceneShader.set1f("uRoughness", .56f); sceneShader.set1f("uSpecular", .10f);
+        sceneShader.set3f("uBaseColor", Vec3(1 - damage * .32f));   // DR panel damage tint
+        tm.body.draw();
+        if (damage > .08f) { sceneShader.set3f("uBaseColor", Vec3(.5f + damage * .5f)); tm.scars.draw(); }
+        sceneShader.set3f("uBaseColor", 1, 1, 1);
+        sceneShader.set1f("uRoughness", .43f); sceneShader.set1f("uSpecular", .20f); tm.trim.draw();
+        sceneShader.set1f("uRoughness", .96f); sceneShader.set1f("uSpecular", 0); tm.rubber.draw();
+        sceneShader.set1f("uEmissive", 1.1f); tm.lights.draw();
+        sceneShader.set1f("uEmissive", .25f); sceneShader.set3f("uBaseColor", Vec3(.55f)); tm.tail.draw();
+        sceneShader.set3f("uBaseColor", 1, 1, 1); sceneShader.set1f("uEmissive", 0);
+        const float spin = pvpm.p6.truckProg * 1112.f / .525f;
+        for (float z : {-3.55f, 1.15f, 2.65f}) for (int s = -1; s <= 1; s += 2) {
+            const Mat4 at = root * Mat4::translation({s * 1.06f, .525f, z}) *
+                            Mat4::rotationZ(PI * .5f) * Mat4::rotationY(spin);
+            sceneShader.setMat4("uModel", at);
+            sceneShader.set1f("uRoughness", .98f); sceneShader.set1f("uSpecular", 0); tm.wheel.draw();
+            sceneShader.set1f("uRoughness", .48f); sceneShader.set1f("uSpecular", .16f); tm.rim.draw();
+        }
+        // Spare wheel on the rear doors (same DR tire/rim).
+        {
+            const Mat4 at = root * Mat4::translation({0, 2.0f, 3.82f}) * Mat4::rotationX(PI * .5f);
+            sceneShader.setMat4("uModel", at);
+            sceneShader.set1f("uRoughness", .98f); sceneShader.set1f("uSpecular", 0); tm.wheel.draw();
+            sceneShader.set1f("uRoughness", .48f); sceneShader.set1f("uSpecular", .16f); tm.rim.draw();
+        }
+        sceneShader.set1f("uRoughness", .48f); sceneShader.set1f("uSpecular", .45f);
+        // HP bar above the cargo roof.
+        box(t + fwd * -1.f + Vec3(0, 3.42f, 0), Vec3(2.5f, .15f, .26f), Vec3(.08f, .09f, .10f), yaw);
+        box(t + fwd * -1.f + side * (1.25f * (hpFrac - 1.f)) + Vec3(0, 3.43f, 0),
+            Vec3(2.5f * hpFrac, .16f, .28f),
+            Vec3(1.9f * (1 - hpFrac), 1.8f * hpFrac, .28f), yaw);
+        // Escort cars: the literal Death Race model (Warden blue /
+        // green palette), scaled .92, damage from car health.
+        for (int i = 0; i < 2; i++) {
             const DeathRaceCar& car = pvpm.p6.cars[i];
             if (car.health <= 0) continue;
-            box(car.pos + Vec3(0, .55f, 0), Vec3(1.8f, 1.1f, 4.2f), Vec3(.2f, .45f, .9f), car.yaw);
-            box(car.pos + Vec3(0, 1.25f, 0), Vec3(1.6f, .5f, 2.0f), Vec3(.15f, .3f, .6f), car.yaw);
+            drawDeathRaceCarModel(sceneShader, car.pos, car.yaw, i == 0 ? 0 : 2, .92f,
+                                  car.wheels, 1.f - car.health / p6::CV_CAR_HP);
         }
+        sceneShader.set1f("uRoughness", .48f); sceneShader.set1f("uSpecular", .45f);
         // Truck beacon + scream-revealed escorts.
         box(t + Vec3(0, 4.6f + bob, 0), Vec3(.5f, .5f, .5f), Vec3(2.6f, 1.9f, .35f));
         box(t + Vec3(0, 7.f, 0), Vec3(.14f, 4.4f, .14f), Vec3(2.6f, 1.9f, .35f));
@@ -424,7 +588,7 @@ void Game::p6DrawWorld() {
             box(q.pos + Vec3(0, 2.6f + bob, 0), Vec3(.34f, .34f, .34f), Vec3(2.8f, .4f, 2.2f));
         }
         // Next checkpoint marker.
-        if (pvpm.rules && pvpm.p6.checkpoint < 2 &&
+        if (pvpm.rules && pvpm.p6.checkpoint < 3 &&
             pvpm.p6.checkpoint < (int)pvpm.rules->points.size()) {
             const Vec3 cp = pvpm.rules->points[pvpm.p6.checkpoint].pos;
             box(cp + Vec3(0, 2.4f + bob, 0), Vec3(.5f, .5f, .5f), Vec3(.3f, 2.4f, .8f));

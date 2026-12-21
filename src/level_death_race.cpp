@@ -33,9 +33,9 @@ float yawOf(const DeathRaceTrackPoint& p){return std::atan2(-p.tangent.x,-p.tang
 
 // Paint tints over the concrete albedo (mean ~0.42): >1 values are the
 // established HDR-tint convention (cf. street paintY 1.25).
-const Vec3 paintWhite(1.82f,1.85f,1.88f),paintRed(1.95f,.34f,.28f),
-           paintYellow(1.90f,1.42f,.42f),paintBlack(.15f,.16f,.18f),
-           paintTeal(.14f,1.45f,1.30f),paintBlue(.28f,.78f,1.90f);
+const Vec3 paintWhite(1.60f,1.62f,1.60f),paintRed(1.48f,.50f,.44f),
+           paintYellow(1.52f,1.20f,.60f),paintBlack(.20f,.21f,.23f),
+           paintTeal(.30f,.95f,.88f),paintBlue(.42f,.72f,1.25f);
 
 // One ribbon quad between lateral offsets s0<s1 on segment a->b. UVs are in
 // metres/tile so texture density is constant whatever the road width does.
@@ -191,7 +191,7 @@ void buildDeathRaceLayout(LevelKit& k){
     // Asphalt circuit cut through the snow valley. Segment length and deck
     // heights are unchanged from the snow-road version, so suspension,
     // shoulder drag and gate logic see exactly the same geometry.
-    const float seg=2.5f,tile=3.4f;
+    const float seg=2.5f,tile=5.0f; // existing maps: asphalt tile 4-7m (dock 5)
     for(float d=0;d<length;d+=seg){
         const int si=int(d/seg+.5f);
         auto a=deathRaceTrackAt(d),b=deathRaceTrackAt(std::min(length-.001f,d+seg));
@@ -215,12 +215,12 @@ void buildDeathRaceLayout(LevelKit& k){
             const float s0=bounds[i],s1=bounds[i+1];
             if(s1<=-hw||s0>=hw||s1-s0<.05f)continue;
             const float c=std::fabs((s0+s1)*.5f);
-            float f=c<1.15f?1.04f:c<2.05f?.94f:c<3.15f?.74f:c<4.05f?.93f:c<5.6f?.88f:.82f;
+            float f=c<1.15f?1.0f:c<2.05f?.96f:c<3.15f?.87f:c<4.05f?.96f:c<5.6f?.93f:.90f;
             f*=wear*patch*(.96f+.07f*lvNoise3(d*.02f,float(i)*1.37f,0,97));
-            Vec3 tint=Vec3(.96f,.99f,1.05f)*f;
-            if(c>4.05f)tint=lerp(tint,Vec3(1.10f,1.22f,1.42f)*f,.35f); // snow dusting
+            Vec3 tint=Vec3(.74f,.77f,.82f)*f; // dock asphalt tint .78/.80/.84
+            if(c>4.05f)tint=lerp(tint,Vec3(.82f,.87f,.95f)*f,.30f); // snow dusting
             // Frozen asphalt: same aggregate/crack texture, lifted blue.
-            tint=lerp(tint,Vec3(1.85f,2.45f,3.05f)*f,ice);
+            tint=lerp(tint,Vec3(.88f,.98f,1.08f)*f,ice);
             // Band edges follow each end's own half width.
             const float e0a=s0<=-hw+.01f?-hw:s0,e1a=s1>=hw-.01f?hw:s1;
             const float e0b=s0<=-hw+.01f?-hwB:s0,e1b=s1>=hw-.01f?hwB:s1;
@@ -242,16 +242,16 @@ void buildDeathRaceLayout(LevelKit& k){
         }
         // Centre dashes (worn yellow-white) and solid edge lines.
         if(si%2==0&&d>8&&d<length-8)
-            paintStrip(k,a,b,-.09f,.09f,.068f,
+            paintStrip(k,a,b,-.075f,.075f,.068f,
                        paintYellow*(.78f+.20f*hashf(unsigned(si)*40503u)),d,d+seg);
         for(int side:{-1,1}){
             const bool open=circuit::opening(d,side);
             if(!open){
                 const float scuff=hashf(unsigned(si*2+(side>0)) *2246822519u)<.10f?.55f:1.f;
-                paintStrip(k,a,b,side*(hw-.62f),side*(hw-.40f),.068f,
+                paintStrip(k,a,b,side*(hw-.58f),side*(hw-.43f),.068f,
                            paintWhite*scuff*(.86f+.12f*lvNoise3(d*.03f,float(side),0,7)),d,d+seg);
                 // Red/white kerb: sloped painted band plus outer skirt.
-                const Vec3 kerb=(si%2?paintRed:paintWhite)*
+                const Vec3 kerb=(int(d/1.25f)%2?paintRed:paintWhite)*
                                 (.88f+.10f*hashf(unsigned(si*3+(side>0))*3266489917u));
                 ribbon(k,MAT_CONCRETE,a,b,side*hw,side*(hw+.87f),.075f,.045f,-8,
                        kerb,.05f+d/8,.05f+(d+seg)/8);
@@ -273,7 +273,7 @@ void buildDeathRaceLayout(LevelKit& k){
             if(!open&&si%8==(side>0?0:4)){
                 const Mat4 m=Mat4::translation(a.pos+ar*(side*(hw-.51f))+Vec3(0,.085f,0))
                             *Mat4::rotationY(yawOf(a));
-                k.boxM(MAT_CONCRETE,m,{.13f,.035f,.20f},Vec3(2.4f,1.15f,.30f),8);
+                k.boxM(MAT_CONCRETE,m,{.13f,.035f,.20f},Vec3(1.7f,.95f,.38f),8);
             }
         }
         // Oil/rubber stains: flattened dark blobs in the driving lanes.
@@ -371,7 +371,7 @@ void buildDeathRaceLayout(LevelKit& k){
             const Vec3 foot=p.pos+right*(side*width);
             k.tube(MAT_METAL,foot,foot+Vec3(0,6,0),.18f,{.20f,.24f,.27f},false,10);
             k.box(MAT_CONCRETE,foot+Vec3(0,.3f,0),{1,.6f,1},{.55f,.59f,.64f},false,2.2f);
-            k.cyl(MAT_WHITE,foot+Vec3(0,5.7f,0),.24f,.36f,gate==0?Vec3(2.6f,.55f,.30f):Vec3(.35f,1.7f,2.2f),false,12);
+            k.cyl(MAT_WHITE,foot+Vec3(0,5.7f,0),.24f,.36f,gate==0?Vec3(1.9f,.62f,.42f):Vec3(.50f,1.15f,1.55f),false,12);
             // Painted post base band in the gate colour.
             k.cyl(MAT_CONCRETE,foot+Vec3(0,.62f,0),.21f,.5f,gate==0?paintRed:paintBlue,false,10,8);
         }

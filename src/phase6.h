@@ -51,11 +51,13 @@ inline bool bbPickupAllowed(float now, float windowUntil, int killerId, int id) 
 // is near and no ambusher contests it. Escort wins by delivering the
 // truck; ambushers win by destroying it or running out the clock.
 // Respawn waves: escort every 8 s, infected every 12 s.
-// Retuned (audit): 5:00 clock, 1800 HP truck (claw-killable), speed cap
-// 3.0 m/s but a route can never be delivered in under CV_MIN_DELIVERY
-// seconds of rolling, so short routes no longer end in ~20 s.
-constexpr float CV_TIME = 300.f, CV_TRUCK_HP = 1800.f, CV_TRUCK_SPEED = 3.0f;
-constexpr float CV_MIN_DELIVERY = 75.f, CV_CHECKPOINT_REPAIR = 300.f;
+// Long-route retune: the dedicated AMBUSH PASS route is ~1,112 m
+// (about half a Death Race lap). At the 3.0 m/s cap that is 6.2 min
+// of pure rolling, ~7-8 min contested, inside a 10:00 clock.
+// CV_MIN_DELIVERY (360 s) keeps the speed formula honest on any
+// shorter authored route. Truck HP/repair scale with the exposure.
+constexpr float CV_TIME = 600.f, CV_TRUCK_HP = 2600.f, CV_TRUCK_SPEED = 3.0f;
+constexpr float CV_MIN_DELIVERY = 360.f, CV_CHECKPOINT_REPAIR = 450.f;
 constexpr float CV_ESCORT_R = 10.f, CV_CONTEST_R = 7.f, CV_CLAW_R = 3.4f;
 constexpr float CV_ESCORT_WAVE = 8.f, CV_INFECTED_WAVE = 12.f;
 constexpr float CV_CAR_HP = 1400.f;   // DeathRaceCar health, reused as-is
@@ -72,9 +74,9 @@ float convoySpeedScale(int escortsNear, int ambushersNear, float hp);
 bool convoyTruckRolls(int escortsNear, int ambushersNear, float hp);
 // Effective rolling speed for a route of this length (min-delivery cap).
 float convoyTruckSpeed(float routeLength);
-// Map whitelist by geometry: route/centroids big enough for a 6.4 m
-// truck (Shipment-scale maps are out). Authored routes still TODO --
-// the mode stays default OFF / experimental until they exist.
+// Legacy route-geometry check, kept for the pure-rule tests. Real
+// maps no longer borrow a route: CONVOY only runs on the dedicated
+// authored-route map (level_convoy.cpp, PvpRules::convoyAuthored).
 bool convoyRouteViable(const std::vector<Vec3>& team0, const std::vector<Vec3>& team1,
                        const std::vector<Vec3>& points);
 // Next respawn-wave time at/after `now` for a side (0 escort, 1 infected).

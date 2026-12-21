@@ -17,18 +17,18 @@ int runMutatorsTests(Game&) {
     {
         Config c;
         check(c.mutatorsEnabled && !c.chaosPlaylist && c.mutatorMask == 0 &&
-              !c.grappleAll && !c.emotes && !c.mapEditor && !c.dynamicEvents && !c.convoyEnabled,
-              "mutators master ON; chaos/grapple/emotes/editor/events/convoy default OFF");
+              !c.grappleAll && !c.emotes && !c.mapEditor && !c.dynamicEvents && c.convoyEnabled,
+              "mutators master ON; chaos/grapple/emotes/editor/events default OFF, convoy ON");
         const hostcfg::ToggleDef* m = hostcfg::findToggle("mutators");
         const hostcfg::ToggleDef* ch = hostcfg::findToggle("chaos_playlist");
         check(m && m->defaultValue == 1 && ch && ch->defaultValue == 0,
               "host-config registry: mutators default ON, chaos_playlist default OFF");
         bool offDefaults = true;
-        for (const char* key : {"grapple_all", "emotes", "map_editor", "dynamic_events", "mode_convoy"}) {
+        for (const char* key : {"grapple_all", "emotes", "map_editor", "dynamic_events"}) {
             const hostcfg::ToggleDef* d = hostcfg::findToggle(key);
             offDefaults &= d && d->defaultValue == 0;
         }
-        check(offDefaults, "host-config registry: grapple/emotes/editor/events/convoy default OFF");
+        check(offDefaults, "host-config registry: grapple/emotes/editor/events default OFF");
     }
 
     // ---- compatibility matrix

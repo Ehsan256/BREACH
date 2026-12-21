@@ -11,7 +11,8 @@ const char* const ON_OFF_VALUES[] = { "OFF", "ON" };
 
 // The registry. Append new toggles at the end; keys are persisted in breach.cfg and
 // sent on the wire, so never rename or reuse a key. Most feature toggles default ON;
-// stop-bleeding defaults OFF: chaos_playlist, grapple_all, mode_convoy, dynamic_events, emotes, map_editor.
+// stop-bleeding defaults OFF: chaos_playlist, grapple_all, dynamic_events, emotes, map_editor.
+// (mode_convoy went default ON with its dedicated authored-route map, AMBUSH PASS.)
 const ToggleDef TOGGLES[] = {
     { "dropkick", "DROPKICK", "Sprint-jump melee dropkick with knockdown (host damage cap).",
       matchset::DROPKICK_NORMAL, 3, DROPKICK_VALUES, &matchset::Config::dropkick, nullptr, false },
@@ -63,8 +64,8 @@ const ToggleDef TOGGLES[] = {
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::potmReplay, false },
     { "mode_black_box", "MODE: BLACK BOX", "Carrier scores 1 pt/s, marked + pistol-only (docs/PHASE6.md).",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::blackBoxEnabled, false },
-    { "mode_convoy", "MODE: CONVOY AMBUSH (EXPERIMENTAL)", "Escort the truck vs infected-class ambushers (docs/PHASE6.md).",
-      0, 2, ON_OFF_VALUES, nullptr, &matchset::Config::convoyEnabled, false },
+    { "mode_convoy", "MODE: CONVOY AMBUSH", "Escort the truck down Ambush Pass vs infected-class ambushers (docs/PHASE6.md).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::convoyEnabled, false },
     { "mutation_draft", "MUTATION DRAFT", "Pick 1 of 3 upgrades each Zombie/Gauntlet wave.",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::mutationDraft, false },
     { "dynamic_events", "DYNAMIC MAP EVENTS", "Airdrops, storms, blackouts and overclock surges.",

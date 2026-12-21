@@ -28,7 +28,7 @@ int menuJuggernautMap() {
     return 0;
 }
 int menuFixedArenaMap(int pvp) {
-    return pvp==PVP_DEATH_RACE?deathRaceMapId():pvp==PVP_CHRISTMAS?christmasMapId():pvp==PVP_KNOCKOUT||pvp==PVP_DERBY?knockoutMapId():pvp==PVP_SKYFALL?skyfallMapId():rocketRiotMapId();
+    return pvp==PVP_DEATH_RACE?deathRaceMapId():pvp==PVP_CHRISTMAS?christmasMapId():pvp==PVP_KNOCKOUT||pvp==PVP_DERBY?knockoutMapId():pvp==PVP_SKYFALL?skyfallMapId():pvp==PVP_CONVOY?convoyMapId():rocketRiotMapId();
 }
 // The one rule for which battlefields a mode may use (browser, setup, Quick Play).
 bool menuMapAllowed(int map,int mode,int pvp) {
@@ -41,6 +41,7 @@ bool menuMapAllowed(int map,int mode,int pvp) {
         if(map==rocketRiotMapId()&&!(dm&&pvp==PVP_ROCKET_RIOT))return false;
         if(map==knockoutMapId()&&!(dm&&(pvp==PVP_KNOCKOUT||pvp==PVP_DERBY)))return false;
         if(map==skyfallMapId()&&!(dm&&pvp==PVP_SKYFALL))return false;
+        if(map==convoyMapId()&&!(dm&&pvp==PVP_CONVOY))return false;
     }
     if(dm&&(pvp==PVP_HUNT||pvp==PVP_PROP))return huntMapFor(map)!=nullptr;
     if(mapDef(map).hidden)return false;
