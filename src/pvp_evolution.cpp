@@ -11,7 +11,9 @@ bool pvpEvolutionHardStage(int weapon) {
     const WeaponDef& d=WEAPONS[weapon];
     // Launchers need an armed blast, shotguns need point-blank range and bolt
     // snipers need a scoped hit: all three stall a small group when clustered.
-    return d.kind==2||d.pellets>1||(d.rpm<=65.f&&d.damage>=80.f);
+    // The Flint-Knock is hard by hand: one ball per 1.65 s reload, and every
+    // shot throws the shooter, so it stalls a race exactly like the others.
+    return weapon==W_FLINTKNOCK||d.kind==2||d.pellets>1||(d.rpm<=65.f&&d.damage>=80.f);
 }
 
 namespace {
@@ -34,7 +36,7 @@ bool evolutionShapeFeasible(int hard,int easy,int count,bool prevHard,signed cha
 std::array<int,PVP_EVOLUTION_MAX_STAGES> evolutionOrder(unsigned seed,int count=20) {
     count=pvpEvolutionGunCount(count);
     std::array<int,PVP_EVOLUTION_MAX_STAGES> order;order.fill(W_KATANA);
-    // Caps keep the expected mix (6 launchers / 27 hard guns in an 86-gun
+    // Caps keep the expected mix (6 launchers / 28 hard guns in an 87-gun
     // pool) while removing the clustered tails: at 20 guns an unshaped draw
     // averages 1.4 launchers but reaches 3+ in ~14% of rotations.
     const int launcherCap=count/10; // 10->1, 20->2, 30->3, 40->4

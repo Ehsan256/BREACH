@@ -829,6 +829,55 @@ void buildDeagleSlide(MeshBuilder& m) {
     cylz(m,0,.0425f,-.139f,-.1387f,.0030f,dark,12);
 }
 
+// Flint-Knock: a long-barrelled flintlock pistol. Barrel axis y=.038, muzzle
+// z=-.62, grip hole matches the Marshal hand rig (0,-.105,-.19). The cock is
+// drawn at full cock with the flint in its jaws over the priming pan; there
+// is no moving action part (the reload profile cocks it by hand pose).
+void buildFlintKnock(MeshBuilder* b) {
+    auto& MT = b[VMM_METAL]; auto& TN = b[VMM_TAN]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
+    const Vec3 steel(.52f,.55f,.60f), polished(.72f,.76f,.82f), dark(.05f,.05f,.055f);
+    const Vec3 wood(.36f,.20f,.095f), woodDark(.26f,.14f,.065f), brass(.78f,.58f,.24f), flint(.16f,.17f,.19f);
+    // Faceted barrel with a brass muzzle ring and a dark bore.
+    cylz(MT, 0, .038f, -.62f, -.20f, .0165f, steel, 12, .001f);
+    cylz(MT, 0, .038f, -.62f, -.595f, .019f, brass, 12);
+    cylz(BK, 0, .038f, -.621f, -.617f, .009f, dark, 16);
+    for (float z : {-.34f, -.48f}) cylz(MT, 0, .038f, z - .006f, z + .006f, .0185f, brass, 12);   // barrel bands
+    // Breech plug and the tang running back over the wrist.
+    pil(MT, {0,.038f,-.185f}, {.034f,.040f,.050f}, steel, .005f, 3.6f);
+    pil(MT, {0,.054f,-.140f}, {.014f,.008f,.075f}, polished, .002f, 3.4f, RX(.16f));
+    // Wooden fore-stock under the barrel, brass nose cap, ramrod in its pipes.
+    pil(TN, {0,.006f,-.42f}, {.038f,.046f,.42f}, wood, .010f, 3.2f);
+    pil(TN, {0,.010f,-.605f}, {.040f,.042f,.032f}, brass, .006f, 3.4f);
+    cylz(MT, 0, -.010f, -.60f, -.25f, .0045f, woodDark, 10);
+    cylz(MT, 0, -.010f, -.615f, -.60f, .006f, brass, 10);
+    for (float z : {-.30f, -.45f}) cylz(MT, 0, -.010f, z - .008f, z + .008f, .007f, brass, 10);
+    // Lock plates both sides; pan, frizzen and cock on the right.
+    pil(MT, {.021f,.018f,-.235f}, {.006f,.046f,.115f}, polished, .003f, 3.6f);
+    pil(MT, {-.021f,.018f,-.235f}, {.005f,.042f,.105f}, steel, .003f, 3.6f);
+    pil(MT, {.030f,.040f,-.252f}, {.020f,.006f,.032f}, brass, .002f, 3.4f);                        // priming pan
+    pil(MT, {.030f,.063f,-.268f}, {.005f,.042f,.020f}, steel, .002f, 3.6f, RX(-.18f));             // frizzen, closed
+    tube(MT, {{.028f,.028f,-.202f},{.028f,.062f,-.190f},{.028f,.086f,-.178f},{.028f,.092f,-.198f}},
+         {.007f,.006f,.0055f,.005f}, polished, 10);                                                // cock at full cock
+    pil(BK, {.028f,.089f,-.208f}, {.013f,.015f,.020f}, flint, .002f, 3.0f, RX(.25f));              // the flint
+    cylX(MT, .028f, -.202f, .020f, .034f, .006f, brass, 12);                                       // cock screw
+    // Brass trigger guard and the trigger inside it.
+    tube(MT, {{0,-.006f,-.305f},{0,-.046f,-.295f},{0,-.056f,-.242f},{0,-.040f,-.192f}},
+         {.0042f,.0042f,.0042f,.0042f}, brass, 10);
+    tube(MT, {{0,-.014f,-.258f},{0,-.034f,-.262f},{0,-.042f,-.254f}}, {.0032f,.003f,.0028f}, polished, 8);
+    // Curved wooden grip (saw-handle) with a brass pommel cap and medallion.
+    loftPath(TN, {{0,-.018f,-.172f},{0,-.078f,-.166f},{0,-.138f,-.150f},{0,-.182f,-.126f}},
+             {.021f,.023f,.022f,.019f}, {.030f,.032f,.030f,.026f}, wood, 3.0f, 16, true);
+    ellipsoid(MT, {0,-.190f,-.120f}, {.024f,.020f,.030f}, brass, 14, 9);
+    for (int side : {-1, 1}) cylX(MT, -.105f, -.160f, side * .021f, side * .0235f, .007f, brass, 14);
+    // Sights: front post and rear notch ears, both tops at y=.072 (the ADS axis).
+    pil(BK, {0,.062f,-.565f}, {.006f,.020f,.008f}, dark, .001f, 3.4f);
+    for (int side : {-1, 1}) pil(BK, {side * .011f,.064f,-.160f}, {.008f,.016f,.010f}, dark, .001f, 3.4f);
+    Vec3 hole(0.0f, -0.105f, -0.172f);
+    Vec3 armD = normalize(Vec3(0.38f, -0.30f, 0.87f));
+    float s = 1.08f;
+    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0.95f, -0.34f), armD, s, normalize(Vec3(0.20f, -0.80f, 0.56f)), 1.05f, true, false, true);
+}
+
 // ---------------------------------------------------------------- magazines / rounds for the new weapons
 void buildNewMag(MeshBuilder& m, int which) {
     if (which == W_RPG) which = W_M320;   // RPG-7 shares the M320 launcher model
@@ -861,6 +910,13 @@ void buildNewMag(MeshBuilder& m, int which) {
             pil(m, Vec3(0, lerpf(0.090f, -0.110f, f), -0.075f * f * f), Vec3(0.050f, 0.005f, 0.092f), METAL * 0.7f, 0.002f, 3.0f);
         }
         pil(m, Vec3(0, -0.113f, -0.080f), Vec3(0.052f, 0.012f, 0.096f), METAL * 0.8f, 0.004f, 3.4f);
+    } else if (which == W_FLINTKNOCK) {   // powder horn and a lead ball, carried to the muzzle
+        const Vec3 horn(.48f,.36f,.20f), hornDark(.34f,.24f,.13f);
+        ellipsoid(m, Vec3(0, 0, 0.012f), Vec3(0.027f, 0.033f, 0.056f), horn, 16, 10);
+        ellipsoid(m, Vec3(0, -0.004f, 0.052f), Vec3(0.023f, 0.028f, 0.020f), hornDark, 14, 9);
+        cylz(m, 0, 0.012f, -0.078f, -0.038f, 0.008f, BRASS * 0.85f, 12, 0.001f);   // brass spout
+        cylz(m, 0, 0.012f, -0.046f, -0.036f, 0.011f, BRASS * 0.7f, 12);           // spout collar
+        ellipsoid(m, Vec3(0.030f, -0.040f, -0.018f), Vec3(0.013f, 0.013f, 0.013f), Vec3(0.42f,0.44f,0.48f), 12, 8); // the ball
     } else if (which == W_DEAGLE) {       // Desert Eagle magazine (same axes as the G22 one)
         const Vec3 steel(.47f,.50f,.54f),dark(.035f,.038f,.042f);
         pil(m,{0,0,0},{.0415f,.122f,.066f},steel,.004f,4.f);
@@ -985,6 +1041,7 @@ void buildWeaponModel(int which, MeshBuilder* b) {
         case W_MP7: buildMP7(b); break;
         case W_AK: buildAK(b); break;
         case W_DEAGLE: buildDeagle(b); break;
+        case W_FLINTKNOCK: buildFlintKnock(b); break;
         default: buildKatana(b); break;
     }
     g_skipFist = false;

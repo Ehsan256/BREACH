@@ -693,7 +693,7 @@ int Game::runReloadTests() {
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: legacy IDs and seventy arsenal additions present", MODERN_WEAPON_COUNT == 13 && PRE_ARSENAL_WEAPON_COUNT==24 && WEAPON_COUNT == 87 && WEAPONS[W_MP7].magSize == 40 && WEAPONS[W_AK].magSize == 30 && WEAPONS[W_DEAGLE].magSize == 7 &&
+        report("weapon table: legacy IDs and seventy arsenal additions present", MODERN_WEAPON_COUNT == 13 && PRE_ARSENAL_WEAPON_COUNT==24 && WEAPON_COUNT == 88 && WEAPONS[W_MP7].magSize == 40 && WEAPONS[W_AK].magSize == 30 && WEAPONS[W_DEAGLE].magSize == 7 &&
                WEAPONS[W_MP7].automatic && !WEAPONS[W_DEAGLE].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint
@@ -1701,7 +1701,7 @@ int Game::runReloadTests() {
         int savedSkin=g_set.skin, savedEnemyNetId=nextEnemyNetId;
         bool owners=true,cycle=true;
         for(int skin=0;skin<SKIN_COUNT;skin++) {
-            auto allowedFor=[&](int i){return (i<STANDARD_WEAPON_COUNT || i==signatureWeapon(skin) || isArsenalWeapon(i)) && !isRemovedWeapon(i) && !isExpansionWeapon(i);};
+            auto allowedFor=[&](int i){return (i<STANDARD_WEAPON_COUNT || i==signatureWeapon(skin) || isArsenalWeapon(i) || i==W_FLINTKNOCK) && !isRemovedWeapon(i) && !isExpansionWeapon(i);};
             int seen[WEAPON_COUNT]={}, w=W_M4, wheelCount=0, last=0;
             for(int i=0;i<WEAPON_COUNT;i++)if(allowedFor(i)){wheelCount++;last=i;}
             for(int n=0;n<wheelCount;n++) { seen[w]++; w=nextOperatorWeapon(w,1,skin); }
