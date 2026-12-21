@@ -310,6 +310,11 @@ void Game::netHandleEvents() {
                     dropkickCredit[enemies[idx].pvpBotId] = hb.shooter; dropkickCreditAt[enemies[idx].pvpBotId] = gameTime;
                     dropkickArmBot(enemies[idx]);   // thrown to the ground on landing
                 }
+                if (hb.weapon == W_FLINTKNOCK && enemies[idx].alive) {
+                    // Flint-Knock shove: host launches the bot body it owns.
+                    const Vec3 to = enemies[idx].pos - Vec3(source->x, source->y, source->z);
+                    flintKnockEnemy(enemies[idx], to, length(to));
+                }
                 continue;
             }
             if(hb.cleave&&(hb.head||!net.katanaBotAccept(hb.shooter,hb.bot,enemies[idx].pos,hb.dmg)))continue;
@@ -337,6 +342,10 @@ void Game::netHandleEvents() {
             }
             if (kicked) damage = std::min(damage, dropkick::AI_DAMAGE * 2.0f / std::max(0.05f, enemies[idx].armorMul));
             damageEnemy(enemies[idx], damage, hb.head, hp, hb.cleave || kicked, hb.weapon);
+            if (hb.weapon == W_FLINTKNOCK && enemies[idx].alive) {
+                const Vec3 to = enemies[idx].pos - Vec3(source->x, source->y, source->z);
+                flintKnockEnemy(enemies[idx], to, length(to));
+            }
             if (kicked && enemies[idx].alive) {
                 const bool big = enemies[idx].zKind == ZK_BRUTE || enemies[idx].zKind == ZK_TANK ||
                                  enemies[idx].zKind == ZK_HOST || (enemies[idx].type == ET_BOSS && !enemies[idx].zombie);

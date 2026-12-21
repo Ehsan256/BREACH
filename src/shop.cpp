@@ -37,7 +37,7 @@ int shopWallPrice(int w) {
     return 0;
 }
 int shopWallAmmoPrice(int w) { int p = shopWallPrice(w); return p > 0 ? std::max(50, (p / 2 / 50) * 50) : 0; }
-bool shopBoxEligible(int w) { return w >= 0 && w < WEAPON_COUNT && (w < STANDARD_WEAPON_COUNT||isArsenalWeapon(w)) && WEAPONS[w].kind != 1; }
+bool shopBoxEligible(int w) { return w >= 0 && w < WEAPON_COUNT && (w < STANDARD_WEAPON_COUNT||isArsenalWeapon(w)||w==W_FLINTKNOCK) && WEAPONS[w].kind != 1; }
 static uint32_t rngNext(uint32_t& s) { s = s * 1664525u + 1013904223u; return s >> 8; }
 int shopBoxRoll(uint32_t& rng, int held, WeaponBits owned) {
     int pool[WEAPON_STORAGE_CAP], n = 0;

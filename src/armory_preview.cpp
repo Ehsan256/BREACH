@@ -350,7 +350,7 @@ struct ArmoryPreviewAccess {
     static void prepareArsenal(Game& game) {
         if(!glGenVertexArrays)return;
         prepareWorldWeaponShader();
-        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++) {
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<ARSENAL_END;w++) {
             buildGlass(game.armoryPreview.geometry[w],w);
             for(int lod=1;lod<3;lod++)buildGeometry(game.armoryPreview.arsenalLods[{w,lod}],w,lod);
         }

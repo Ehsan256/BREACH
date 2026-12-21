@@ -47,7 +47,7 @@ selected in match setup instead of a saved loadout.
 
 - Open **Loadouts** to see the current kit. Click Primary or Secondary to
   change a weapon; **Customize Weapon** edits the existing weapon in that slot.
-- In the weapon list, categories, search and paging help browse the 77-weapon
+- In the weapon list, categories, search and paging help browse the 78-weapon
   catalog. **Equip Primary/Secondary** saves the chosen weapon to that slot.
 - Customize uses **Attachments** and **Appearance** tabs. Click an item to
   select it, then **Save Changes** to persist. Hover and directional keyboard

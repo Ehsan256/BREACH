@@ -110,7 +110,9 @@ and behaviour in `zombie.cpp` / `zombie_ext.cpp`, and add cases to `zombie_test.
 | 41 | Hunt object rotation (current) | Form-bound absolute rotation input with independent ordering; existing HU yaw carries accepted angles. Every peer must update. |
 | 96 | Death Race circuit | Death Race routes, hazards and crew equipment; vehicle snapshots append the fixed-width circuit suffix in `death_race_wire.cpp` (Hot Potato, hook/oil timers, slicks). |
 | 97 | Dropkick | Sprint+jump+melee dropkick: presentation flag, host-validated kick damage/launch, stamina rules. |
-| 98 | Dropkick knockdown + host setting; Death Race ammo/cooldown (current) | `WP_KNOCKDOWN` pose, reliable `DK` knockdown arm, host DROPKICK OFF/NORMAL/HEAVY bits in `LCFG`. The Death Race circuit suffix also carries per-car launcher ammo and fair-reset cooldown (suffix 91 -> 97 chars), folded into 98 before it shipped rather than bumping again. |
+| 98 | Dropkick knockdown + host setting; Death Race ammo/cooldown | `WP_KNOCKDOWN` pose, reliable `DK` knockdown arm, host DROPKICK OFF/NORMAL/HEAVY bits in `LCFG`. The Death Race circuit suffix also carries per-car launcher ammo and fair-reset cooldown (suffix 91 -> 97 chars), folded into 98 before it shipped rather than bumping again. |
+
+| 99 | Flint-Knock pistol (current) | Weapon id 87 appended after the arsenal batches (`WEAPON_COUNT` 88); self-knockback impulse and enemy shove are host-validated, older builds reject the new weapon id at the handshake. |
 
 > Gap note: rows 85-95 were never recorded in this table and are not reconstructed here; `src/net.h` history is the source of truth for those bumps. Add a row for every future bump (CI checks the README protocol number against `net.h`).
 
