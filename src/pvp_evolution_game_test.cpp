@@ -19,7 +19,7 @@ int runPvpEvolutionGameTests(Game&) {
     check("unassigned weapons are empty and ordinary grenades unavailable",exclusive&&g.grenadeCount(GT_FRAG)==0&&g.grenadeCount(GT_FLASH)==0&&g.grenadeCount(GT_SMOKE)==0);
     g.switchWeapon((first+1)%WEAPON_COUNT);g.pressed['X']=true;g.updateWeaponMenu(.1f);g.pressed['X']=false;
     check("number-key and quick-menu switching cannot leave the ladder",g.curWeapon==first&&!g.wpnMenuOpen);
-    g.melee();check("quick knife cannot substitute for the assigned gun",g.meleeTimer==0);
+    g.melee();check("gun-bash swings in Evolution but cannot substitute for the assigned gun",g.meleeTimer>0&&g.curWeapon==first);g.meleeTimer=0;
     g.grenadeType=GT_FRAG;g.throwGrenade();check("frag input cannot create a hidden explosive",g.grenadesList.empty());
     g.cycleGrenadeType();g.throwGrenade();
     check("Evolution retains the existing drone ability",g.grenadeType==GT_DRONE&&g.pvpDroneCharges==2&&g.pvpDroneScanning());
@@ -37,11 +37,18 @@ int runPvpEvolutionGameTests(Game&) {
     check("final stage can perform the real katana swing",g.meleeTimer>0&&g.curWeapon==W_KATANA);
     // Random baskets need not contain any particular firearm. Give isolated
     // mechanic fixtures a deterministic seed that assigns the requested gun.
+    // Shaped rotations never open with a hard gun (launcher/shotgun/sniper),
+    // so fixtures locate the stage that assigns the requested weapon.
     auto seedFirst=[&](int wi){
-        unsigned seed=1;while(pvpEvolutionWeapon(0,seed,g.pvpm.evolutionGunsPerRotation)!=wi)++seed;
-        g.pvpm.evolutionSeed=seed;g.pvpm.find(id)->evolutionStage=0;g.pvpEvolutionSyncLoadout();
+        unsigned seed=1;int stage=0;
+        if(!pvpEvolutionHardStage(wi)){while(pvpEvolutionWeapon(0,seed,g.pvpm.evolutionGunsPerRotation)!=wi)++seed;}
+        else for(;;++seed){for(stage=0;stage<pvpEvolutionStageCount(g.pvpm.evolutionGunsPerRotation)-1;stage++)
+            if(pvpEvolutionWeapon(stage,seed,g.pvpm.evolutionGunsPerRotation)==wi)break;
+            if(stage<pvpEvolutionStageCount(g.pvpm.evolutionGunsPerRotation)-1)break;}
+        g.pvpm.evolutionSeed=seed;g.pvpm.find(id)->evolutionStage=stage;g.pvpEvolutionSyncLoadout();
+        return stage;
     };
-    seedFirst(W_AK);const int rifleStage=0;
+    const int rifleStage=seedFirst(W_AK);
     g.meleeTimer=0;g.pvpm.find(id)->evolutionStage=rifleStage;g.pvpEvolutionSyncLoadout();
     int gun=g.curWeapon;g.weapons[gun].mag--;g.weapons[gun].reserve--;int reserve=g.weapons[gun].reserve;
     g.pvpEvolutionSyncLoadout();g.updateWeapons(0);
@@ -137,7 +144,7 @@ int runPvpEvolutionGameTests(Game&) {
     // Fire and normally reload past the launcher's finite life budget.
     // Keep projectile damage outside this isolated ammunition fixture; the UDP
     // test below uses actual unarmed impacts against the map's floor.
-    seedFirst(W_M320);const int launcherStage=0;
+    const int launcherStage=seedFirst(W_M320);
     g.pvpm.find(id)->evolutionStage=launcherStage;g.pvpEvolutionSyncLoadout();g.clearGameplayInput();
     g_set.autoReload=true;g.player.sprinting=false;g.player.vel={};g.pvpDroneLaunchT=0;
     auto weaponTick=[&](int frames){for(int i=0;i<frames;i++){g.gameTime+=.02f;g.updateWeapons(.02f);}};

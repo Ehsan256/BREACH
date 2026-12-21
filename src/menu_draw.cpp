@@ -118,6 +118,8 @@ std::string Game::menuHelp(int id) const {
     if(id==500+PVP_CHRISTMAS)return "A 900-metre frozen valley. Every player takes one turn as a flying nightmare Santa. Cookies run between shelters, throw snowballs to frost Santa\'s vision and reach the warm Christmas house. Escapes +100, shelters +10, Santa eliminations +10. Death sends cookies to the start.";
     if(id==500+PVP_KNOCKOUT)return "Red versus blue in a floodlit stadium. Blast the ball into the enemy goal for five points; enemy kills add one. Five minutes, two-second respawns, bigger rocket jumps, unlimited RPG reserve and ten shared chaos events. Ties enter sudden-death overtime.";
     if(id==500+PVP_ROCKET_RIOT)return "RPG-7 rockets, fast reloads and unlimited reserve. Most kills after five minutes wins; tied leaders enter sudden death. Shared arena events bring blackout, rocket rain and changing movement rules. Reduced self-damage enables rocket jumps, and blasts destroy wooden cover.";
+    if(id==500+PVP_INFECTION)return "2-8 players in a LAN lobby. After a ten-second preparation one Patient Zero turns: the infected win by converting every human, humans win by surviving the 3-5 minute timer or exhausting the horde's respawns (the host sets 0-20). Late joiners turn infected; the Last Survivor gets bonus health and speed. Infected: tap fire to claw, hold to lunge, G for your form ability, right-click to listen. Pick your infected form in setup before you turn.";
+    if(id==500+PVP_EVOLUTION)return "Free-for-all gun ladder, against bots or on LAN. Kill with the assigned gun to advance through two shuffled rotations (the host picks 20, 30 or 40 guns each), then the katana: the final katana kill wins, with no timer. Death keeps your stage and the HUD shows your current and next gun. The leader is marked by a bounty pulse and finalists carry a KATANA marker. Loadouts, perks and streaks are off; the assigned gun cannot be swapped.";
     if(id>=500&&id<500+PVP_COUNT)return PVP_MODE_DESC[id-500];
     if(id>=RID_MODE0 && id<RID_MODE0+MODE_COUNT)return modeHelp(id-RID_MODE0);
     if(id>=RID_MAP0 && id<RID_MAP0+mapDefCount()) {
@@ -127,7 +129,7 @@ std::string Game::menuHelp(int id) const {
     if(id>=RID_KEY0 && id<RID_KEY0+ACT_COUNT)return mu.capturing?
         "Press a key or mouse button. Escape cancels. If that key is already assigned, press it again to confirm a swap.":
         "Select to rebind this action, then press a key or mouse button. Existing assignments are checked before a swap.";
-    if(id>=RID_QMODE0&&id<RID_QMODE0+PVP_COUNT)return std::string("Ticked modes can be picked by Quick Play. ")+PVP_MODE_DESC[id-RID_QMODE0];
+    if(id>=RID_QMODE0&&id<RID_QMODE0+PVP_COUNT)return std::string("Ticked modes can be picked by Quick Play. ")+menuHelp(500+(id-RID_QMODE0));
     if(id>=RID_QMAP0&&id<RID_QMAP0+mapDefCount())return "Ticked maps can be picked by Quick Play. With no map ticked, any suitable map is used.";
     if(id>=RID_OPERATOR0&&id<RID_OPERATOR0+SKIN_COUNT)return "Appearance and signature weapon. Other players see your operator. Click to preview, click again or press Enter to equip.";
     if(id>=RID_PADBTN0&&id<RID_PADBTN0+MENU_PAD_SLOTS)return "Choose the controller button for this action. A button already in use is swapped.";

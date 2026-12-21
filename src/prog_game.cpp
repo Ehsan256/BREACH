@@ -135,6 +135,25 @@ void Game::progTick(float dt) {
             ProgGameAccess::count(*this, XPE_MATCH_WIN, w);
             ProgGameAccess::levelToast(*this, w);
         }
+        // Fun-mode challenges settle once, at match end, from the local player's final line:
+        // conversions credited and seconds survived as a human, or Evolution promotions
+        // (stage 0 is the first gun, so the stage index is the promotion count) and the win.
+        if (me && pvpm.mode == PVP_INFECTION) {
+            const AwardResult c = noteChallenge(g_prof, CH_CONVERSIONS, 0, me->infection.infections, todayDay());
+            const AwardResult s = noteChallenge(g_prof, CH_SURVIVE, 0, (int)me->infection.survived, todayDay());
+            prt.xpBonus += c.bonusXp + s.bonusXp;
+            ProgGameAccess::levelToast(*this, c);
+            ProgGameAccess::levelToast(*this, s);
+        } else if (me && pvpm.mode == PVP_EVOLUTION) {
+            const AwardResult e = noteChallenge(g_prof, CH_EVOLUTION, 0, me->evolutionStage, todayDay());
+            prt.xpBonus += e.bonusXp;
+            ProgGameAccess::levelToast(*this, e);
+            if (won) {
+                const AwardResult w = noteChallenge(g_prof, CH_FUN_WIN, 1, 1, todayDay());
+                prt.xpBonus += w.bonusXp;
+                ProgGameAccess::levelToast(*this, w);
+            }
+        }
         g_profDirty = true;
     }
     if (!pvpm.active || !pvpm.over) prt.matchAwarded = false;

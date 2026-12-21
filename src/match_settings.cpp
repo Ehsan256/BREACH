@@ -17,7 +17,7 @@ template <size_t N> int nearest(const int (&a)[N], int v) {
 }
 
 void Config::clamp() {
-    if(evolutionGunsPerRotation!=30&&evolutionGunsPerRotation!=40)evolutionGunsPerRotation=20;
+    if(evolutionGunsPerRotation!=10&&evolutionGunsPerRotation!=30&&evolutionGunsPerRotation!=40)evolutionGunsPerRotation=20;
     infectionPreset = std::clamp(infectionPreset,0,2);
     infectionRespawns = std::clamp(infectionRespawns,0,20);
     christmasStageSelection = std::clamp(christmasStageSelection,-1,2);

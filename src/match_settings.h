@@ -25,7 +25,7 @@ struct Config {
     bool infiniteAmmo = false;
     bool evolutionDogs = false; // host choice before deploy: tracker dogs replace recon drones
     bool evolutionChaos = false;  // opt-in Evolution events; locked after deploy, retained by rematch
-    int evolutionGunsPerRotation = 20; // host lobby choice: 20, 30 or 40; two rotations, then katana
+    int evolutionGunsPerRotation = 20; // host lobby choice: 10 (short), 20, 30 or 40; two rotations, then katana
     int infectionPreset = 0;
     int infectionRespawns = 20;   // host choice: respawns each zombie gets per round (0..20)
     bool infectionRescue = false;

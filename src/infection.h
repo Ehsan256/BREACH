@@ -109,6 +109,15 @@ struct InfectionConfig {
         {240, 225, 2}, {240, 225, 2}, {300, 250, 1.5f}, {300, 250, 1.5f}
     };
     float preparation = 10, infectedHealth = 150, infectedRespawn = 2;
+    // Symmetric opening grace: nobody can be clawed or shot for the first
+    // seconds of the hunt, so a close Patient Zero spawn cannot end a
+    // small-group round before survivors have even left their spawns.
+    // Firing ends your own protection (noteFire), as with spawn protection.
+    float openingGrace = 3;
+    // Anti-stall: in the final minute every survivor (not just the last)
+    // is coarse-pulsed to the infected on this interval, cycling through
+    // the survivors, so a camping pair cannot simply wait out the clock.
+    float finalRevealWindow = 60, finalRevealInterval = 15;
     float infectedSpeed = 1.2f, openingSpeed = 1.25f, meleeDamage = 70, meleeCooldown = .8f;
     float clawWindup = .36f, clawDuration = .58f;
     float flashlightRange = 7.5f, flashlightVisibility = 32, flashlightDownTilt = .18f;

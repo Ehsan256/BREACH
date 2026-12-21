@@ -53,7 +53,7 @@ bool menuMapAllowed(int map,int mode,int pvp) {
     }
     return map!=trainMapId()||mode==MODE_PRACTICE;
 }
-bool menuQuickMode(int pvp) { return pvp>=0&&pvp<PVP_COUNT&&pvp!=PVP_HUNT&&pvp!=PVP_INFECTION&&pvp!=PVP_DEATH_RACE&&pvp!=PVP_HVT; }   // those need people or specific maps
+bool menuQuickMode(int pvp) { return pvp>=0&&pvp<PVP_COUNT&&pvp!=PVP_HUNT&&pvp!=PVP_DEATH_RACE&&pvp!=PVP_HVT; }   // those need people or specific maps; Infection bot-fills
 
 // controller button bindings (SETTINGS > CONTROLS)
 static unsigned short* padSlot(int i) {
@@ -627,7 +627,7 @@ void Game::menuActivate(int id) {
     if(id>=500&&id<500+PVP_COUNT) {
         const bool newRiot=pvpFixedArenaMode(id-500)&&(gameMode!=MODE_DEATHMATCH||pvpSel!=id-500);
         pvpSel=id-500;gameMode=MODE_DEATHMATCH;netMode=1;
-        if (pvpSel == PVP_INFECTION) { mapIndex = MAP_NIGHT; pvpBotCount = 0; }
+        if (pvpSel == PVP_INFECTION) { mapIndex = MAP_NIGHT; if(pvpBotCount==0)pvpBotCount=3; } // bot fill pads a small lobby; host can set BOTS to 0
         else if(pvpSel==PVP_HUNT){mapIndex=(MapId)huntDefaultMap();pvpBotCount=0;}
         else if(pvpSel==PVP_JUGGERNAUT)mapIndex=(MapId)menuJuggernautMap();
         else if(pvpFixedArenaMode(pvpSel)){mapIndex=(MapId)menuFixedArenaMap(pvpSel);if(newRiot&&pvpSel!=PVP_DEATH_RACE&&!net.active()&&netChoice==0)pvpBotCount=std::max(3,pvpBotCount);}

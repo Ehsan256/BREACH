@@ -44,8 +44,10 @@ struct Settings {
     int minimapShape = 0;           // 0 SQUARE, 1 ROUND
     bool minimapRotate = true;      // true = player-up, false = north-up
     float hudTextSize = 1.0f;       // HUD text multiplier (0.8..1.4), on top of hudScale
-    // Quick Play ticks: bit per PvpMode, bit per map id (no map bit = any map)
-    unsigned quickModes = 0x3;
+    // Quick Play ticks: bit per PvpMode, bit per map id (no map bit = any map).
+    // Fresh configs tick Team Deathmatch, Free-for-All and Evolution (bit 6, the bot-friendly fun mode);
+    // Infection stays unticked and unlisted until it can fill a lobby with bots.
+    unsigned quickModes = (1u<<0)|(1u<<1)|(1u<<6);
     unsigned long long quickMaps = 0;
     // video
     float fov = 80.0f;              // hip field of view in degrees (60..110)

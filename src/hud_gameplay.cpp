@@ -357,7 +357,7 @@ void Game::hudDrawMedals() {
         y += 38 * u;
     };
     int cards = 0;
-    if (pvpm.active && !pvpm.over && pvpm.mode != PVP_EVOLUTION && state != ST_PAUSE && !hfx.pvpMedals.cards.empty()) {
+    if (pvpm.active && !pvpm.over && state != ST_PAUSE && !hfx.pvpMedals.cards.empty()) {
         const auto& m = hfx.pvpMedals.cards.front();
         const float age = hfx.pvpMedals.age;
         const int icon = m.kind == PVP_REVENGE ? ICON_MEDAL_REVENGE : ICON_MEDAL_ASSIST;

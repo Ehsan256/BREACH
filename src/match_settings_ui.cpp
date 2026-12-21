@@ -180,8 +180,8 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
             row(M_STAMINA, K_CHOICE, "STAMINA", st, editable, lockWhy, d.stamina != a.stamina);
         }
         if((g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_EVOLUTION)
-            row(M_EVO_GUNS,K_CHOICE,"GUNS PER ROTATION",std::to_string(d.evolutionGunsPerRotation)+" / 2 ROTATIONS + FINAL KATANA",editable&&g.state==ST_MENU,
-                editable?"CHOOSE BEFORE DEPLOYING / RANDOM FROM ALL GUNS":lockWhy,d.evolutionGunsPerRotation!=a.evolutionGunsPerRotation);
+            row(M_EVO_GUNS,K_CHOICE,"GUNS PER ROTATION",std::to_string(d.evolutionGunsPerRotation)+(d.evolutionGunsPerRotation==10?" / SHORT - 2 ROTATIONS + FINAL KATANA":" / 2 ROTATIONS + FINAL KATANA"),editable&&g.state==ST_MENU,
+                editable?"CHOOSE BEFORE DEPLOYING / 10 IS THE SHORT SMALL-GROUP RACE":lockWhy,d.evolutionGunsPerRotation!=a.evolutionGunsPerRotation);
         if((g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_EVOLUTION)
             row(M_EVO_RECON,K_CHOICE,"EVOLUTION RECON",d.evolutionDogs?"DOGS / 3 PER LIFE":"DRONES / CLASSIC",editable&&g.state==ST_MENU,
                 editable?"DOGS MUST REACH A TARGET / SHOOT THEM TO STOP THE REVEAL":lockWhy,d.evolutionDogs!=a.evolutionDogs);
@@ -412,7 +412,7 @@ void Game::matchModalFrame(float dt) {
             else d.stamina = clampInt(v + dir * step, STAMINA_NONE, STAMINA_INFINITE);
             break;
         }
-        case M_EVO_GUNS: if(state==ST_MENU)d.evolutionGunsPerRotation=20+10*((((d.evolutionGunsPerRotation-20)/10+dir)%3+3)%3); break;
+        case M_EVO_GUNS: if(state==ST_MENU)d.evolutionGunsPerRotation=10*(1+(((d.evolutionGunsPerRotation/10-1+dir)%4+4)%4)); break;
         case M_INFECTION_PRESET: d.infectionRespawns = cycle(d.infectionRespawns,INFECTION_MAX_RESPAWNS+1); break;
         case M_INFECTION_RESCUE: d.infectionRescue = !d.infectionRescue; break;
         case M_CHRISTMAS_STAGES: d.christmasStageSelection = cycle(d.christmasStageSelection+1,4)-1; break;

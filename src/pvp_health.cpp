@@ -103,7 +103,11 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if(!shooter||(attacker!=victim&&weapon!=GUNSHIP_WEAPON&&pvpm.sameSide(*shooter,*target)&&!pvpm.friendlyFire))return false;
         if(!deathRaceOn()&&!christmasOn()&&!juggernautOn()&&!pvpEvolutionOn()&&weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
         if((isEvolutionWeapon(weapon)||isExpansionWeapon(weapon))&&!pvpEvolutionOn()&&!juggernautOn()&&!christmasOn()&&!deathRaceOn())return false;
-        if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage))return false;
+        // The assigned gun is the only firearm that counts. A gun-bash also
+        // counts (it demotes, never advances; see PvpMatch::kill), except for
+        // a finalist, who must win with the katana itself.
+        if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage) &&
+           !(weapon==PVP_EVOLUTION_MELEE_WEAPON&&pvpm.evolutionWeapon(shooter->evolutionStage)!=W_KATANA))return false;
     }
     if((pvpEvolutionOn()||juggernautOn()||deathRaceOn())&&weapon==W_TRIDENT&&attacker!=victim) {
         auto* shooter=pvpm.find(attacker);
@@ -115,6 +119,14 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         auto* shooter=pvpm.find(attacker);
         const float distance=shooter?length(target->pos-shooter->pos):length(target->pos-source);
         damage*=pvpEvolutionDamageMultiplier(weapon,distance);
+        if(weapon==PVP_EVOLUTION_MELEE_WEAPON)damage=std::min(damage,55.f);
+        // Spawn protection is a shield for repositioning, not a free first
+        // shot: dealing direct damage ends it at once. Launcher blasts are
+        // exempt because the launch itself already ended protection and the
+        // projectile may land after a respawn.
+        if(shooter&&attacker!=victim&&weapon!=-1&&
+           !(weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==2))
+            shooter->protectUntil=std::min(shooter->protectUntil,pvpm.t);
     }
     float icingAbsorbed=0;
     if(christmasOn()){

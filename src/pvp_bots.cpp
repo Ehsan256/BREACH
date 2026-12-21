@@ -67,7 +67,7 @@ void Game::spawnPvpBot(const matchset::BotSlot& slot) {
     enemies.push_back(e);auto& w=pvpBotWeapons[id];w=WeaponState();w.mag=rocketArenaOn()?1:WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
 }
 void Game::startPvpBots() {
-    if (infectionOn() || deathRaceOn()) return;
+    if (deathRaceOn()) return;
     if(huntOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
     const auto* local=pvpm.find(pvpLocalId());
     const int localTeam=local?local->team:0;
@@ -80,10 +80,21 @@ void Game::startPvpBots() {
             slot.skill=clampInt(difficulty,0,matchset::SKILL_COUNT-1);botRoster.push_back(slot);
         }
     }
-    const int cap=matchset::botCap(matchApplied.maxPlayers,msHumanCount());
+    int cap=matchset::botCap(matchApplied.maxPlayers,msHumanCount());
+    // Infection snapshots carry at most eight participants; bot fill pads
+    // a small lobby toward that ceiling and never past it.
+    if(infectionOn())cap=std::min(cap,std::max(0,8-msHumanCount()));
     if((int)botRoster.size()>cap)botRoster.resize(cap);
     pvpBotCount=(int)botRoster.size();
     for(const auto& slot:botRoster)pvpm.addPlayer(slot.id,slot.team,"BOT "+std::to_string(slot.id-matchset::BOT_ID_BASE+1));
+    if(infectionOn()) {
+        // Bots only claw, so give them forms whose melee carries the role
+        // (no ability-dependent Screamer/Teleporter/Shifter bots). The
+        // selected form is what they hunt as after conversion.
+        static const int forms[]={INFECTION_RUNNER,INFECTION_KNIGHTMARE,INFECTION_RUNNER,INFECTION_HARPY};
+        for(const auto& slot:botRoster)if(auto* bot=pvpm.find(slot.id))
+            bot->infection.selected=forms[(slot.id-matchset::BOT_ID_BASE)%4];
+    }
     for(const auto& slot:botRoster)spawnPvpBot(slot);
 }
 void Game::updatePvpBots(float dt) {
@@ -93,12 +104,26 @@ void Game::updatePvpBots(float dt) {
         auto* bot=pvpm.find(e.pvpBotId);if(!bot||!bot->present)continue;
         e.alive=bot->alive;e.health=bot->health;ms.setUse(bot->id,false);
         auto& w=pvpBotWeapons[bot->id];
+        const bool infBot=infectionOn()&&bot->team==INFECTION_INFECTED;
+        if(infectionOn()) {
+            // The replicated body must read as the infected form, not as a
+            // rifleman: clients draw creature/zombie from these fields.
+            e.zombie=infBot;
+            e.creature=infBot?infectionClassDef(bot->infection.kind).creature:-1;
+            e.zKind=bot->id==pvpm.infection.first?ZK_SHAMBLER:ZK_RUNNER;
+            e.maxHealth=std::max(1.f,pvpm.infectionHealth(bot->id));
+            if(infBot)e.operatorWeapon=-1;
+            else if(e.operatorWeapon<0)e.operatorWeapon=W_M4;
+            // Nobody hunts or shoots during preparation / after the round:
+            // survivors are still finding cover, Patient Zero is not out.
+            if(pvpm.infection.phase!=INFECTION_ACTIVE){e.vel={};weaponBurstCancel(w);continue;}
+        }
         if(rocketArenaOn()&&e.operatorWeapon!=RIOT_WEAPON){e.operatorWeapon=RIOT_WEAPON;w=WeaponState();w.mag=1;w.reserve=32;}
         if(pvpEvolutionOn()&&e.operatorWeapon!=pvpm.evolutionWeapon(bot->evolutionStage)){
             e.operatorWeapon=pvpm.evolutionWeapon(bot->evolutionStage);w=WeaponState();
             w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;e.attackT=0;e.reaction=.45f;
         }
-        const int wi=e.operatorWeapon;const auto& def=WEAPONS[wi];
+        const int wi=std::max(0,e.operatorWeapon);const auto& def=WEAPONS[wi]; // infected bots carry no gun (operatorWeapon -1)
         if(e.pvpBotLife!=bot->life) {
             e.pvpBotLife=bot->life;e.netId=99010+(bot->id-matchset::BOT_ID_BASE)+bot->life*100;e.pos=bot->pos;e.deathTime=0;e.deathLift=0;e.path.clear();e.pathIdx=0;e.vel={};
             e.yaw=0;w=WeaponState();w.mag=rocketArenaOn()?1:def.magSize;w.reserve=1000;e.reaction=.4f;e.attackT=0;e.wanderT=0;
@@ -114,8 +139,28 @@ void Game::updatePvpBots(float dt) {
             const Vec3 eye=e.pos+Vec3(0,1.5f,0);        // sight follows the target's stance: chest or head showing
             if(d<nearest&&(lineOfSight(eye,actorPoint(p.id,p.pos,AP_CHEST))||lineOfSight(eye,actorPoint(p.id,p.pos,AP_HEAD)))){nearest=d;target=&p;}
         }
+        bool follow=false;
+        if(infBot) {
+            // Infected bots hunt by scent like the zombie AI: nearest living
+            // survivor, seen or not. Pathing (aiMoveTo) still has to walk
+            // there, and the claw itself is host-checked for range/cover.
+            target=nullptr;nearest=1e9f;
+            for(const auto& p:pvpm.pl)if(p.present&&p.alive&&p.connected&&p.team==INFECTION_SURVIVOR) {
+                float d=length(p.pos-e.pos);
+                if(d<nearest){nearest=d;target=&p;}
+            }
+        } else if(infectionOn()&&!target) {
+            // Survivor bots stick with the nearest human survivor instead of
+            // wandering off alone; with no human left they sweep spawns.
+            float best=1e9f;
+            for(const auto& p:pvpm.pl)if(p.present&&p.alive&&p.connected&&p.team==INFECTION_SURVIVOR&&
+                p.id<matchset::BOT_ID_BASE) {
+                float d=length(p.pos-e.pos);
+                if(d<best){best=d;e.pathGoal=p.pos;follow=true;}
+            }
+        }
         Vec3 goal=target?target->pos:e.pathGoal;
-        bool objective=false,ballObjective=false,ballShotReady=false;
+        bool objective=follow,ballObjective=false,ballShotReady=false;
         PvpPlayer ballTarget;
         Vec3 ballAim;
         if(knockoutOn()) {
@@ -184,6 +229,17 @@ void Game::updatePvpBots(float dt) {
         if(!target&&pvpEvolutionOn()&&pvpm.evolutionPulseActive()) {
             if(const auto* leader=pvpm.find(pvpm.evolutionLeader()))if(leader->id!=bot->id){goal=leader->pos;objective=true;}
         }
+        // The katana warning mark is continuous for humans, so bots also
+        // converge on the nearest marked finalist instead of wandering off
+        // while a human finalist closes on the win unopposed.
+        if(!target&&pvpEvolutionOn()) {
+            const PvpPlayer* finalist=nullptr;float nearestFinalist=1e9f;
+            for(const auto& p:pvpm.pl)if(p.id!=bot->id&&pvpEvolutionKatanaMarked(pvpm,p)) {
+                const float d=length(p.pos-e.pos);
+                if(d<nearestFinalist){nearestFinalist=d;finalist=&p;}
+            }
+            if(finalist){goal=finalist->pos;objective=true;}
+        }
         if(trainOn()){goal=trainBotGoal(bot->id,e.pos);objective=true;}
         else if(pvpm.mode==PVP_CASTEL) {
             const int enemy=1-bot->team;
@@ -227,16 +283,24 @@ void Game::updatePvpBots(float dt) {
             if(!spawns.empty())goal=spawns[(bot->id+(int)(pvpm.t/12))%spawns.size()].pos;
         }
         float speed=def.kind==1?6.2f:bot->health<30?2.6f:knockoutOn()?5.4f:3.4f;
+        // Infected bots run at their form's pace (Runner ~7.6 m/s, Harpy
+        // ~4.9, Knightmare ~4.4): catchable, but a survivor cannot simply
+        // out-walk the horde. No lunge/teleport/grapple abilities.
+        if(infBot)speed=4.2f*pvpm.infectionSpeed(bot->id);
         if(pvpEvolutionOn())speed*=pvpm.evolutionRushScale(bot->id);
         speed*=rocketRiotMoveScale();
-        if(target&&nearest<8&&!objective&&def.kind!=1) {
+        if(target&&nearest<8&&!objective&&def.kind!=1&&!infBot) {
             Vec3 away=e.pos-target->pos;away.y=0;
             if(length2(away)>.01f)goal=e.pos+normalize(away)*3;
         }
         bool shouldMove=!target||objective||nearest>14||nearest<7||def.kind==1;
+        if(infBot)shouldMove=target!=nullptr;
+        if(follow)shouldMove=flat(e.pos,goal)>3.5f;
         // Pickup/interaction radii are smaller than a combat stopping distance.
         // In particular a dropped bomb needs <1.5 m, so stopping at 1.6 m stalls it.
         float stop=def.kind==1?1.4f:objective?1.1f:1.6f;
+        if(infBot)stop=1.2f;
+        if(follow)stop=3.5f;
         if(pvpm.mode==PVP_KC&&objective)stop=std::min(stop,pvpm.rules->tagRadius*.65f);
         if((pvpm.mode==PVP_SND||pvpm.mode==PVP_CASTEL)&&objective)stop=.85f;
         const float floorBefore=(pvpEvolutionOn()||rocketArenaOn())?groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0):e.pos.y;
@@ -288,6 +352,7 @@ void Game::updatePvpBots(float dt) {
             e.operatorPitch=std::atan2(d.y,std::max(.1f,flat(e.pos,target->pos)));
         }
         w.cooldown=std::max(0.f,w.cooldown-dt);
+        if(def.kind!=1)e.attackT=std::max(0.f,e.attackT-dt);
         if(!target)weaponBurstCancel(w);
         if(rocketArenaOn())w.reserve=32;
         else if(pvpEvolutionOn()&&def.kind==2)w.reserve=weaponMaxReserve(w,wi);
@@ -300,6 +365,24 @@ void Game::updatePvpBots(float dt) {
         if(rocketArenaOn()&&w.mag<=0&&!w.reloading)reloadStart(w,wi);
         if(rocketArenaOn())w.mag=std::min(w.mag,1);
         e.reaction=std::max(0.f,e.reaction-dt);
+        if(infBot) {
+            // Claw through the same host authority as a human infected:
+            // pvpDamage checks contact range/cover, spawn protection and
+            // the form's cooldown, and applies the form's claw damage.
+            if(e.attackT>0)e.attackT=std::max(0.f,e.attackT-dt);
+            if(target&&nearest<2.6f&&std::fabs(target->pos.y-e.pos.y)<1.6f&&e.reaction<=0&&
+                pvpm.t>=bot->infection.nextStrike) {
+                bot->pos=e.pos;
+                if(pvpDamage(bot->id,target->id,1,false,e.pos,-2)) {
+                    e.attackT=infectionClassDef(bot->infection.kind).duration;
+                    e.reaction=infectionClassDef(bot->infection.kind).cooldown;
+                    audio.playAt(SND_KNIFE,e.pos,cameraPos(),cameraRight(),.5f);
+                } else e.reaction=.25f; // protected / no contact: retry shortly, never spin
+            }
+            e.presentation.flags=e.attackT>0?WP_MELEE:0;
+            e.presentation.actionU=(int)(1000*(1-e.attackT/std::max(.01f,infectionClassDef(bot->infection.kind).duration)));
+            continue;
+        }
         if(pvpm.mode==PVP_KNIVES){                         // knife duel: bots carry the same three blades and regenerate them like players
             w.mag=std::min(w.mag,KNIFE_MAX_COUNT);
             if(w.mag<KNIFE_MAX_COUNT){w.reloadTimer+=dt;if(w.reloadTimer>=KNIFE_REGEN_SECONDS){w.reloadTimer=0;w.mag++;}}
@@ -326,6 +409,16 @@ void Game::updatePvpBots(float dt) {
                 audio.playAt(SND_KNIFE,e.pos,cameraPos(),cameraRight(),.5f);
             }
             e.presentation.flags=e.attackT>0?WP_MELEE:0;e.presentation.actionU=(int)(1000*(1-e.attackT/.5f));
+            continue;
+        }
+        // Point-blank bots gun-bash like humans: 55 damage, and a kill demotes
+        // the victim one stage instead of advancing the bot. A bot finalist
+        // keeps swinging the katana through the melee branch above.
+        if(target&&pvpEvolutionOn()&&def.kind!=1&&nearest<2.4f&&e.reaction<=0&&e.attackT<=0&&!pvpm.isProtected(target->id)) {
+            pvpm.noteFire(bot->id,false,false);e.attackT=.55f;w.cooldown=std::max(w.cooldown,.45f);
+            e.muzzleFlash=.075f;e.presentation.flags=WP_MELEE;e.presentation.actionU=0;
+            audio.playAt(SND_BASH_HIT,e.pos,cameraPos(),cameraRight(),.5f);
+            pvpDamage(bot->id,target->id,55,false,e.pos,PVP_EVOLUTION_MELEE_WEAPON);
             continue;
         }
         if(target&&(!ballObjective||ballShotReady)&&nearest<def.range&&e.reaction<=0&&w.cooldown<=0&&!w.reloading) {

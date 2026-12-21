@@ -43,7 +43,7 @@ const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "ATTACK OR DEFEND - PLANT THE BOMB AT A OR B, ONE LIFE PER ROUND",
     "COLLECT DOG TAGS FROM FALLEN ENEMIES TO SCORE - DENY YOUR OWN",
     "HOLD THE ROTATING ZONE - ONLY ONE TEAM INSIDE SCORES",
-    "TWO RANDOM GUN ROTATIONS - HOST PICKS 20/30/40 EACH - FINAL KATANA KILL WINS",
+    "TWO SHAPED GUN ROTATIONS - HOST PICKS 10/20/30/40 EACH - MELEE DEMOTES - FINAL KATANA KILL WINS",
     "ALLIES VS AXIS - PERIOD ARSENALS - FIRST TO 75 KILLS",
     "STEAL THE ENEMY FOURTH-FLOOR FLAG - RETURN IT TO YOUR OWN FLAG POINT",
     "24 MAP DISGUISES - SIX HUNTER AREA SCANS - SURVIVE AND EXTRACT",
@@ -397,7 +397,14 @@ bool PvpMatch::evolutionPulseActive() const {
 }
 float PvpMatch::evolutionReloadScale(int id) const {
     const auto* p=find(id);
-    return active&&!over&&mode==PVP_EVOLUTION&&p&&p->alive&&p->evolution.deathsAtStage>=PVP_EVOLUTION_COMEBACK_DEATHS?.8f:1.f;
+    if(!active||over||mode!=PVP_EVOLUTION||!p||!p->alive)return 1.f;
+    int best=p->evolutionStage;
+    for(const auto& q:pl)if(q.present)best=std::max(best,q.evolutionStage);
+    // A racer far behind the front needs one fewer same-stage death to earn
+    // the same bounded reload help; the boost itself never grows.
+    const int needed=best-p->evolutionStage>=PVP_EVOLUTION_COMEBACK_GAP
+        ?PVP_EVOLUTION_COMEBACK_DEATHS-1:PVP_EVOLUTION_COMEBACK_DEATHS;
+    return p->evolution.deathsAtStage>=needed?.8f:1.f;
 }
 float PvpMatch::evolutionRushScale(int id) const {
     const auto* p=find(id);
@@ -416,11 +423,23 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     if(pvpRocketArenaMode(mode)&&k&&(k->life<=0||weapon!=RIOT_WEAPON||isProtected(victim)))return kr;
     // Reject obsolete firearm/projectile kills after promotion. A single
     // launcher blast may promote its owner once, never skip several stages.
-    if (mode == PVP_EVOLUTION && k && weapon != evolutionWeapon(k->evolutionStage)) return kr;
+    // A gun-bash is the one exception: it demotes the victim (below) and
+    // never advances the attacker, so it cannot substitute for the ladder.
+    const bool evolutionMelee=mode==PVP_EVOLUTION&&k&&weapon==PVP_EVOLUTION_MELEE_WEAPON;
+    if (mode == PVP_EVOLUTION && k && !evolutionMelee && weapon != evolutionWeapon(k->evolutionStage)) return kr;
+    if (evolutionMelee && (!k->alive || evolutionWeapon(k->evolutionStage)==W_KATANA)) return kr;
     if(k && weapon>=0 && mode!=PVP_DEATH_RACE && mode!=PVP_JUGGERNAUT && mode!=PVP_EVOLUTION && mode!=PVP_CHRISTMAS && (mode==PVP_WW2?!worldWarCanUseWeapon(weapon,k->team):isWorldWarWeapon(weapon)))return kr;
     const bool killedJuggernaut=mode==PVP_JUGGERNAUT&&victim==juggernautId;
     if(mode==PVP_JUGGERNAUT&&k&&isProtected(victim))return kr;
     const bool evolutionBounty=mode==PVP_EVOLUTION&&k&&k->alive&&evolutionLeader()==victim;
+    // A runaway leader still promotes, but momentum healing shrinks so one
+    // hot streak cannot keep refilling the health bar it is defending.
+    bool evolutionSnowball=false;
+    if(mode==PVP_EVOLUTION&&k&&!evolutionMelee) {
+        int runnerUp=-1;
+        for(const auto& q:pl)if(q.present&&q.id!=k->id)runnerUp=std::max(runnerUp,q.evolutionStage);
+        evolutionSnowball=runnerUp>=0&&k->evolutionStage-runnerUp>=PVP_EVOLUTION_SNOWBALL_LEAD;
+    }
     kr.valid = true;
     castleRelease(victim);
     v->alive = false; v->health=0; v->deaths++; v->respawnAt = (mode == PVP_SND||mode==PVP_HUNT) ? -1.0f : t + ((mode==PVP_JUGGERNAUT||pvpRocketArenaMode(mode))?2.f:(rules ? rules->respawnDelay : 2.0f)); v->protectUntil = 0;
@@ -430,6 +449,15 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     if (!k) {
         kr.suicide = true;
         if (mode == PVP_FFA || mode == PVP_KNIVES) { v->score = std::max(0, v->score - 1); kr.killerScore = -1; }
+        if (mode == PVP_EVOLUTION) {
+            // Suicide, falls and world deaths demote one stage (never below
+            // the first gun): dying on purpose cannot deny a bounty hunter
+            // their promotion, shed the katana mark, or buy a free reposition.
+            // It also never charges comeback help at the new stage.
+            v->evolutionStage=std::max(0,v->evolutionStage-1);
+            v->score=v->evolutionStage;
+            v->evolution.deathsAtStage=0;
+        }
     } else if (sameSide(*k,*v)) {
         kr.teamKill = true; k->teamKills++;
     } else {
@@ -445,6 +473,15 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
             if(killedJuggernaut&&juggernautParticipants()>=2){k->score+=PVP_JUGGERNAUT_KILL_POINTS;kr.killerScore=PVP_JUGGERNAUT_KILL_POINTS;}
         }
         else if(mode==PVP_ROCKET_RIOT) { k->score=k->kills;kr.killerScore=1; }
+        else if (mode == PVP_EVOLUTION && evolutionMelee) {
+            // Classic gun-game demotion: the victim drops one stage (the
+            // finalist loses the katana), the attacker earns no stage, heal,
+            // combo or rush for closing to bash range.
+            v->evolutionStage=std::max(0,v->evolutionStage-1);
+            v->score=v->evolutionStage;
+            v->evolution.deathsAtStage=0;
+            kr.killerScore=0;
+        }
         else if (mode == PVP_EVOLUTION) {
             k->score = k->evolutionStage + 1; kr.killerScore = 1;
             if (k->evolutionStage + 1 < evolutionStageCount()) ++k->evolutionStage;
@@ -455,7 +492,7 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
             ++run.event;run.eventAt=t;
             run.flags=(evolutionBounty?PVP_EVO_BOUNTY:0)|(k->evolutionStage==evolutionStageCount()-1?PVP_EVO_FINAL:0);
             const float before=k->health;
-            if(k->alive&&k->health>0)k->health=std::min(100.f,k->health+(evolutionBounty?50.f:25.f));
+            if(k->alive&&k->health>0)k->health=std::min(100.f,k->health+(evolutionBounty?50.f:evolutionSnowball?10.f:25.f));
             run.heal=std::max(0.f,k->health-before);
         }
         else { k->score += 10; kr.killerScore = 10; }          // domination / KC / HP / S&D: kills only feed the player's own score
@@ -692,7 +729,11 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     }
     if(mode==PVP_EVOLUTION){p->evolution.combo=0;p->evolution.comboUntil=0;}
     p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=p->droneGrant=0;p->droneLife=0;p->droneUntil=0;p->droneTargets.clear();
-    p->protectUntil = t + rules->protectTime;
+    // Evolution respawns that could not find a safe candidate (every spawn in
+    // enemy sight or inside the danger radius) get one extra protected second
+    // to break contact; dealing damage still ends protection immediately.
+    p->protectUntil = t + ((mode==PVP_EVOLUTION&&!out.spawn.safe)
+        ?std::max(rules->protectTime,3.f):rules->protectTime);
     if (out.spawn.index >= 0) p->pos = out.spawn.spawn.pos;
     PvpEvent e; e.type = PvpEvent::RESPAWN; e.a = id; events.push_back(e);
     return out;
@@ -827,9 +868,11 @@ void PvpMatch::apply(const PvpSnapshot& s) {
         PvpPlayer* p = find(q.id);
         if (!p) { addPlayer(q.id, q.team, "PLAYER"); p = find(q.id); }
         // Spawn/health grants can overtake PV. Never restore a previous life's
-        // combo or remove earned comeback assistance, and Evolution has no
-        // legitimate stage/reward rollback inside an epoch.
-        if(sameEvolution&&(q.life<p->life||q.evolutionStage<p->evolutionStage||q.evolution.event<p->evolution.event))continue;
+        // combo or remove earned comeback assistance. A stage rollback in the
+        // same life is stale state; a lower stage on a newer life is a real
+        // melee/suicide demotion the host applied before that respawn.
+        if(sameEvolution&&(q.life<p->life||q.evolution.event<p->evolution.event||
+           (q.evolutionStage<p->evolutionStage&&q.life==p->life)))continue;
         p->team = q.team; p->kills = q.kills; p->deaths = q.deaths; p->score = q.score; p->evolutionStage=q.evolutionStage;
         p->evolution=q.evolution;
         if (mode == PVP_INFECTION) { p->infection = q.infection; p->connected = q.connected; p->damage = (float)q.damage; }
@@ -904,7 +947,7 @@ bool pvpDecodeState(const char* line, PvpSnapshot& out) {
     if(s.mode==PVP_EVOLUTION) {
         std::string extension;unsigned long long seed=0;
         if(!(in>>extension>>seed>>s.evolutionGunsPerRotation)||extension!="EV"||seed==0||seed>0x7fffffffu)return false;
-        if(s.evolutionGunsPerRotation!=20&&s.evolutionGunsPerRotation!=30&&s.evolutionGunsPerRotation!=40)return false;
+        if(s.evolutionGunsPerRotation!=10&&s.evolutionGunsPerRotation!=20&&s.evolutionGunsPerRotation!=30&&s.evolutionGunsPerRotation!=40)return false;
         for(const auto& p:s.pl)if(p.evolutionStage>=pvpEvolutionStageCount(s.evolutionGunsPerRotation)||p.score>pvpEvolutionStageCount(s.evolutionGunsPerRotation))return false;
         s.evolutionSeed=(unsigned)seed;
         for(auto& p:s.pl) {
@@ -1355,7 +1398,7 @@ void Game::pvpUpdate(float dt) {
     if (authority) {
         if(juggernautOn())juggernautUpdate(0);
         pvpWorldRequests();pvpTickVitals(dt);
-        if(!huntOn()&&!christmasOn()&&!infectionOn()&&!deathRaceOn())updatePvpBots(dt);
+        if(!huntOn()&&!christmasOn()&&!deathRaceOn())updatePvpBots(dt); // Infection bots hunt/claw in updatePvpBots
         if (!huntOn()&&!christmasOn()&&state == ST_DEAD && !pvpGrant) { const PvpPlayer* lp = pvpm.find(me); if (lp && lp->alive) pvpHandleKill(-1, me, false); }
         auto los = [this](const Vec3& a, const Vec3& b) { return lineOfSight(a, b); };
         std::vector<PvpRespawn> rs = pvpm.tick(dt, los);

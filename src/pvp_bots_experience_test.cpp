@@ -84,6 +84,47 @@ int runPvpBotExperienceTests(Game&) {
     g.player.deathTimer=3;g.pressed[VK_SPACE]=true;g.pvpUpdate(.05f);g.pressed[VK_SPACE]=false;
     check(human&&human->alive&&g.state!=ST_DEAD,"Space requests and consumes an authoritative human spawn");
 
+    // Infection bot fill: three bots pad a solo host into a real round.
+    rules.modeMask|=1u<<PVP_INFECTION;pvpRegisterRules(0,rules);
+    g.pvpBotCount=3;g.botRosterCustom=false;
+    started=begin(PVP_INFECTION);
+    check(started&&g.pvpm.find(20)&&g.pvpm.find(21)&&g.pvpm.find(22),
+        "infection bot fill seats three bots beside a solo host");
+    tick(11); // preparation (10s) plus the opening grace
+    check(g.pvpm.infection.phase==INFECTION_ACTIVE&&g.pvpm.infection.playersAtStart==4,
+        "filled infection round activates with four participants");
+    // Force bot 20 infected beside the human: body reads as a creature and
+    // the claw lands through host authority.
+    auto* infBot=g.pvpm.find(20);auto* prey=g.pvpm.find(g.pvpLocalId());
+    if(infBot&&prey) {
+        for(auto& p:g.pvpm.pl){p.team=p.id==20?INFECTION_INFECTED:INFECTION_SURVIVOR;p.alive=true;p.protectUntil=0;}
+        g.pvpm.infection.first=20;g.pvpm.infection.last=-1;
+        infBot->infection.kind=infBot->infection.selected=INFECTION_RUNNER;
+        infBot->health=g.pvpm.infectionHealth(20);infBot->infection.nextStrike=0;
+        prey->health=100;g.player.health=100;g.player.pos={0,0,0};prey->pos={0,0,0};
+        if(auto* other=g.pvpm.find(21))other->pos={28,0,28};
+        if(auto* other=g.pvpm.find(22))other->pos={-28,0,28};
+        place({1.2f,0,0});if(bot())bot()->reaction=0;
+        tick(.3f);
+        check(bot()&&bot()->zombie&&bot()->operatorWeapon<0,
+            "infected bot body replicates as a creature, not a rifleman");
+        check(prey->health<100||prey->team==INFECTION_INFECTED,
+            "infected bot claws the survivor through host damage authority");
+    }
+    // A survivor bot follows the human instead of wandering alone.
+    if(infBot&&prey) {
+        for(auto& p:g.pvpm.pl){p.team=p.id==21?INFECTION_INFECTED:INFECTION_SURVIVOR;p.alive=true;p.protectUntil=0;}
+        g.pvpm.infection.first=21;g.pvpm.infection.last=-1;
+        prey->health=100;g.player.health=100;g.player.pos={-20,0,20};prey->pos={-20,0,20};
+        if(auto* far=g.pvpm.find(21))far->pos={28,0,-28};
+        place({10,0,-10});if(bot())bot()->reaction=10000;
+        const float before=length(bot()->pos-g.player.pos);
+        tick(4);
+        check(bot()&&length(bot()->pos-g.player.pos)<before-5,
+            "survivor bot closes on the human survivor it follows");
+    }
+    g.pvpBotCount=1;
+
     // Real host session proves LAN bots survive participant cleanup and replicate identity.
     g.pvpStop();g.enemies.clear();g.state=ST_PLAY;g.player.health=100;g.pvpBotCount=1;g.botRosterCustom=false;
     bool hosting=g.net.host(25961,false,0,"BOT_HOST");
