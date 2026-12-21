@@ -709,6 +709,8 @@ void serverConsolePump(Game&);
 bool serverEnabled();
 bool netxVoiceTalking();
 int netxVoiceChannel();
+bool netxVoiceSpeaking(Game& g, int id);          // Phase 4 speaking indicator
+bool netxVoiceMuted(Game& g, const std::string& name);
 
 namespace uikit { class Stack; }
 class Game {
@@ -1607,6 +1609,17 @@ private:
     void huntRotateLocal(float deltaYaw,float dt);
     void huntSpectate(float dt);
     PvpPostMatch pvpPost;
+    // Phase 4 (phase4.h / phase4_game.cpp)
+    std::map<int,std::array<float,3>> p4NextHandicaps;   // carried into next match
+    void p4ApplyHandicaps();                             // stamp p4NextHandicaps onto pvpm.pl
+    void p4Caption(const std::string& text, float bearing=0, bool directional=false);
+    void p4CaptionsDraw();
+    void p4WallRunUpdate(float dt);
+    void p4TrophyTick(float dt);
+    bool p4DeployBreach();
+    bool p4DeployTrophy();
+    int breachCharges=1, trophyCharges=1;
+    float p4WallRoll=0;
     struct MatchChange {
         int map = -1, mode = -1, sequence = 0;
         float remaining = 0, sync = 0;

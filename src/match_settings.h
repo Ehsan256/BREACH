@@ -47,6 +47,16 @@ struct Config {
     // from selection / Quick Play / start on the host and every client.
     bool skyfallEnabled = true, propPanicEnabled = true, derbyEnabled = true;
     bool lootRunEnabled = true, evolveEnabled = true;
+    // Phase 4 feature toggles (hostcfg, default ON; docs/PHASE4.md).
+    bool botAbilities = true;       // #5 infection bot abilities + survivor bot gadgets
+    bool evoAssist = true;          // #6 Evolution assist promotion + bot katana dash
+    bool partyLobby = true;         // #7 next-mode queue, team shuffle, handicaps
+    bool playOfMatch = true;        // #8 superlative cards on the postmatch screen
+    bool huntRaceBots = true;       // #9 Hunt + Death Race bot fill
+    bool newGadgets = true;         // #13 Breach Charge + Trophy System
+    bool wallRun = true;            // #14 wall-run momentum
+    bool captionsVoice = true;      // #15 captions + per-player voice mute
+    bool perfScaling = true;        // #16 quality-tier perf scaling
     // multiplier applied to every stamina drain / cost / regen: 0 = free (infinite), 1 = normal, 100 = a 1% tank
     float staminaScale() const { return stamina >= STAMINA_INFINITE ? 0.f : stamina <= 0 ? 1.f : 100.f / (float)stamina; }
     bool staminaNone() const { return stamina <= STAMINA_NONE; }

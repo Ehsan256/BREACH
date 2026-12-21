@@ -1,4 +1,5 @@
 #include "game.h"
+#include "phase4.h"
 #include "pad.h"
 #include <algorithm>
 #include <cmath>
@@ -75,6 +76,32 @@ void Game::pvpDrawSummary() {
         right(l.x+l.w-20*u,l.y+43*u,.45f,gold,result);
     }
     if(pages>1)right(l.x+l.w-20*u,l.y+121*u,.28f,dim,"LEFT / RIGHT   PAGE "+std::to_string(page+1)+" / "+std::to_string(pages));
+    // Phase 4 (#8/#15): Play of the Match superlative cards + recap line.
+    if(matchApplied.playOfMatch){
+        std::vector<p4::PlayerStats> stats;
+        for(const auto& p:pvpm.pl)if(p.present){
+            p4::PlayerStats st;st.id=p.id;st.name=p.name;st.kills=p.kills;st.deaths=p.deaths;
+            st.headshots=p.headshots;st.assists=p.teamwork.assists+p.teamwork.recon;st.objective=p.objective;
+            st.dropkickKills=p.dropkickKills;st.meleeKills=p.meleeKills;st.carDestructions=p.carDestructions;
+            st.longestLife=p.longestLife;st.firstBlood=p.firstBlood;stats.push_back(st);
+        }
+        const auto cards=p4::superlatives(stats,4);
+        const float cy=l.progY+68*u;
+        for(size_t i=0;i<cards.size();i++){
+            const float x=left+i*278*u;
+            hud.rect(x,cy,266*u,40*u,Vec4(.10f,.08f,.03f,1));
+            hud.rect(x,cy,266*u,2*u,gold);
+            std::string who;for(const auto& st:stats)if(st.id==cards[i].playerId)who=st.name;
+            text(x+10*u,cy+5*u,.30f,gold,std::string(cards[i].title));
+            text(x+10*u,cy+21*u,.34f,white,fit(who+"  /  "+cards[i].detail,246*u,.34f));
+        }
+        if(const auto* me2=pvpm.find(pvpLocalId()))
+            right(l.x+l.w-20*u,l.teamY,.28f,dim,"YOUR MATCH: "+std::to_string(me2->kills)+" KILLS / "+
+                 std::to_string(me2->teamwork.assists+me2->teamwork.recon)+" ASSISTS / "+
+                 std::to_string((int)me2->longestLife)+"S LONGEST LIFE"+
+                 (matchApplied.partyLobby&&pvpPost.queuedMode>=0?std::string("   /   QUEUED NEXT: ")+PVP_MODE_NAMES[pvpPost.queuedMode]:"")+
+                 (matchApplied.partyLobby?"   /   [Q] QUEUE MODE  [S] SHUFFLE (HOST)  [H] HANDICAP":""));
+    }
     }
     if(!huntStage){
     text(left,l.voteY,.35f,white,infectionOn()?"CHANGE MAP / VOTE FOR THE NEXT ROUND":"VOTE FOR THE NEXT MAP");
@@ -82,10 +109,10 @@ void Game::pvpDrawSummary() {
     for(int i=0;i<(int)pvpPost.lobby.maps.size();i++) {
         int map=pvpPost.lobby.maps[i],votes=0;for(const auto& p:pvpPost.lobby.p)if(p.vote==i)++votes;
         const bool selected=me&&me->vote==i;float x=l.x+(20+i*370)*u,y=l.voteY+24*u;
-        hud.rect(x,y,360*u,69*u,selected?Vec4(.12f,.23f,.27f,1):Vec4(.055f,.085f,.11f,1));
+        hud.rect(x,y,360*u,52*u,selected?Vec4(.12f,.23f,.27f,1):Vec4(.055f,.085f,.11f,1));
         hud.rect(x,y,3*u,69*u,selected?green:i==winner?gold:dim);
         extern void drawMapArt(HUD&,int,float,float,float,float,float);
-        drawMapArt(hud,map,x+7*u,y+4*u,106*u,61*u,1);
+        drawMapArt(hud,map,x+7*u,y+4*u,92*u,44*u,1);
         text(x+123*u,y+9*u,.43f,white,fit("["+std::to_string(i+1)+"] "+mapDisplayName(map),228*u,.43f));
         text(x+123*u,y+38*u,.30f,selected?green:dim,"VOTES: "+std::to_string(votes)+(selected?" / YOUR PICK":"")+(map==mapIndex?" / REMATCH":"")+(i==winner?" / LEADING":""));
     }

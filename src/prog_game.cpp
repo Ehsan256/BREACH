@@ -1,6 +1,7 @@
 // Game glue for progression.h: class loadout at spawn, XP awards, dead-player spectating, killcam, HUD banners.
 // Rules (spectate / killcam) are pure and tested in prog_test.cpp; this file only feeds them live data.
 #include "game.h"
+#include "phase4.h"
 #include "armory_game.h"
 #include "hud_layout.h"
 #include "pad.h"
@@ -123,7 +124,11 @@ void Game::progTick(float dt) {
     bool clr = waveClear && state == ST_PLAY && hostilesEnabled && gameMode != MODE_PRACTICE && !pvpOn();
     if (clr && !prt.lastClear) progWaveClear();
     prt.lastClear = clr || (waveClear && state != ST_PLAY && prt.lastClear);
-    if (pvpm.active && pvpm.over && !prt.matchAwarded && !(huntOn()&&hunt.outcome==HUNT_ABORTED)) {
+    // Phase 4: handicaps (like cheats) disable XP/challenge settlement.
+    const bool p4Progression = [&]{ std::vector<p4::Handicap> hs;
+        for (const auto& p : pvpm.pl) if (p.present) hs.push_back({p.handicapHp,p.handicapDmg,p.handicapRespawn});
+        return p4::progressionAllowed(matchApplied.cheats, hs); }();
+    if (pvpm.active && pvpm.over && !prt.matchAwarded && p4Progression && !(huntOn()&&hunt.outcome==HUNT_ABORTED)) {
         prt.matchAwarded = true;
         const PvpPlayer* me = pvpm.find(pvpLocalId());
         bool won = me && ((pvpm.teamMode() && pvpm.winnerTeam == me->team && pvpm.winnerTeam >= 0) || (!pvpm.teamMode() && pvpm.winnerPlayer == me->id));

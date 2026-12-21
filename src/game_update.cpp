@@ -592,6 +592,7 @@ void Game::update(float dt) {
 
 void Game::updatePlayer(float dt) {
     updatePlayerMotion(dt);
+    p4WallRunUpdate(dt);   // Phase 4 wall-run momentum
     dropkickTick(dt);   // landing recovery / cooldown / exhaustion (dropkick.cpp)
     flintFallProtectT = std::max(0.0f, flintFallProtectT - dt);   // Flint-Knock self-launch fall protection
     updateLocoState(dt);
@@ -1921,6 +1922,8 @@ int Game::grenadeCount(int type) const {
     if(type==GT_EMP)return empCharges;
     if(type==GT_STIM)return stimCharges;
     if(type==GT_AMMO_CRATE)return ammoCrateCharges;
+    if(type==GT_BREACH_CHARGE)return matchApplied.newGadgets?breachCharges:0;
+    if(type==GT_TROPHY)return matchApplied.newGadgets?trophyCharges:0;
     return type == GT_FLASH ? flashGren : (type == GT_SMOKE ? smokeGren : grenades);
 }
 
@@ -1952,6 +1955,8 @@ void Game::throwGrenade() {
     if(type==GT_DRONE){pvpDroneRelease();return;}
     if(type==GT_STIM){cooking=false;cookT=0;useCombatStim();return;}
     if(type==GT_AMMO_CRATE){cooking=false;cookT=0;deployAmmoCrate();return;}
+    if(type==GT_BREACH_CHARGE){cooking=false;cookT=0;p4DeployBreach();return;}
+    if(type==GT_TROPHY){cooking=false;cookT=0;p4DeployTrophy();return;}
     if(type==GT_GUNSHIP){cooking=false;cookT=0;gunshipLaunch();return;}
     if(type==GT_SENTRY){
         cooking=false;cookT=0;
@@ -2020,6 +2025,8 @@ void Game::updateGrenadeInput(float dt) {
     if(grenadeType==GT_GUNSHIP){cooking=false;cookT=0;if(press)gunshipLaunch();return;}
     if(grenadeType==GT_STIM){cooking=false;cookT=0;if(press)useCombatStim();return;}
     if(grenadeType==GT_AMMO_CRATE){cooking=false;cookT=0;if(press)deployAmmoCrate();return;}
+    if(grenadeType==GT_BREACH_CHARGE){cooking=false;cookT=0;if(press)p4DeployBreach();return;}
+    if(grenadeType==GT_TROPHY){cooking=false;cookT=0;if(press)p4DeployTrophy();return;}
     if (press && !cooking) {
         if (!down) { throwGrenade(); return; }
         if (grenadeCount(grenadeType) > 0 && throwTimer <= 0.0f && meleeTimer <= 0.0f) { cooking = true; cookT = 0; audio.play(SND_SLIDE, 0.25f, 0.0f, 1.5f); }
@@ -2035,7 +2042,7 @@ void Game::updateGrenadeInput(float dt) {
 }
 
 int Game::grenadeArc(Vec3* out, int maxPts) const {
-    if(grenadeType==GT_DECOY||grenadeType==GT_DRONE||grenadeType==GT_GUNSHIP||grenadeType==GT_ANTIAIR||grenadeType==GT_SENTRY||grenadeType==GT_DSHK||grenadeType==GT_STIM||grenadeType==GT_AMMO_CRATE)return 0;
+    if(grenadeType==GT_DECOY||grenadeType==GT_DRONE||grenadeType==GT_GUNSHIP||grenadeType==GT_ANTIAIR||grenadeType==GT_SENTRY||grenadeType==GT_DSHK||grenadeType==GT_STIM||grenadeType==GT_AMMO_CRATE||grenadeType==GT_BREACH_CHARGE||grenadeType==GT_TROPHY)return 0;
     Vec3 p, v;
     grenadeThrowInit(p, v);
     int n = 0;
@@ -2210,6 +2217,8 @@ void Game::refillGadgetCharges() {
     empCharges = EMP_START_COUNT;
     stimCharges = STIM_START_COUNT;
     ammoCrateCharges = AMMO_CRATE_START_COUNT;
+    breachCharges = BREACH_CHARGE_START_COUNT;
+    trophyCharges = TROPHY_START_COUNT;
     stimT = 0.0f;
     ammoCrateT = ammoCrateAcc = 0.0f;
 }
@@ -2260,6 +2269,14 @@ void Game::detonateGrenade(Grenade& g) {
             p.size0 = 0.8f; p.size1 = 3.2f; p.alpha = 0.40f; p.additive = 0; p.texKind = 3;
             fx.ps.push_back(p);
         }
+        return;
+    }
+    if(g.type==GT_TROPHY)return;   // Phase 4: device expiry, no blast
+    if(g.type==GT_BREACH_CHARGE){
+        // Blast + stun; explode() also damages destructible cover/structure
+        // pieces where present. There are no generic doors to breach.
+        shockBlast(g.pos);
+        explode(g.pos, g.radius, g.dmg, g.selfDmg);
         return;
     }
     if(g.type==GT_SHOCK){shockBlast(g.pos);return;}
@@ -3158,6 +3175,11 @@ void Game::updateGrenadesStep(float dt) {
                 else if (dud) { g.alive = false; audio.playAt(SND_BOUNCE, g.pos, cameraPos(), cameraRight(), 0.6f, 0.6f); }
                 else rpgBlast(g, g.pos);
             } else if (g.restT < 0.0f) rpgTrail(g, dt);
+            continue;
+        }
+        if(g.type==GT_BREACH_CHARGE||g.type==GT_TROPHY){   // Phase 4 planted charges
+            g.fuse-=dt;
+            if(g.fuse<=0)detonateGrenade(g);
             continue;
         }
         g.netAge+=dt;

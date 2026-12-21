@@ -1,4 +1,5 @@
 #include "game.h"
+#include "phase4.h"
 #include "models.h"
 #include "wooden_palace.h"
 #include <algorithm>
@@ -73,8 +74,8 @@ void Game::spawnPvpBot(const matchset::BotSlot& slot) {
     enemies.push_back(e);auto& w=pvpBotWeapons[id];w=WeaponState();w.mag=rocketArenaOn()?1:e.operatorWeapon>=0?WEAPONS[e.operatorWeapon].magSize:0;w.reserve=1000;
 }
 void Game::startPvpBots() {
-    if (deathRaceOn() && !derbyOn()) return;   // Derby bots fill the 2v2 seats
-    if((huntOn()&&!propPanicOn())||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;   // Prop Panic bots fill props/hunter
+    if (deathRaceOn() && !derbyOn() && !matchApplied.huntRaceBots) return;   // Phase 4: race bots fill seats
+    if((huntOn()&&!propPanicOn()&&!matchApplied.huntRaceBots)||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
     const auto* local=pvpm.find(pvpLocalId());
     const int localTeam=local?local->team:0;
     // A roster edited in the match settings survives restarts / map / mode changes; otherwise it is rebuilt from the menu's bot count.
@@ -90,7 +91,8 @@ void Game::startPvpBots() {
     // Infection snapshots carry at most eight participants; bot fill pads
     // a small lobby toward that ceiling and never past it.
     if(infectionOn())cap=std::min(cap,std::max(0,8-msHumanCount()));
-    if(derbyOn())cap=std::min(cap,std::max(0,4-msHumanCount()));
+    if(derbyOn()||deathRaceOn())cap=std::min(cap,std::max(0,4-msHumanCount()));
+    if(huntOn())cap=std::min(cap,std::max(0,8-msHumanCount()));
     if(propPanicOn())cap=std::min(cap,std::max(0,8-msHumanCount()));
     if((int)botRoster.size()>cap)botRoster.resize(cap);
     pvpBotCount=(int)botRoster.size();
@@ -99,14 +101,22 @@ void Game::startPvpBots() {
         // Bots only claw, so give them forms whose melee carries the role
         // (no ability-dependent Screamer/Teleporter/Shifter bots). The
         // selected form is what they hunt as after conversion.
+        // Phase 4 (#5): with bot abilities ON, bots also take the ability
+        // forms (Spitter/Screamer/Teleporter/Shifter). Stalker flight/grapple
+        // and Mind Controller bots stay deferred (docs/PHASE4.md).
         static const int forms[]={INFECTION_RUNNER,INFECTION_KNIGHTMARE,INFECTION_RUNNER,INFECTION_HARPY};
+        static const int abilityForms[]={INFECTION_SPITTER,INFECTION_SCREAMER,INFECTION_TELEPORTER,
+                                         INFECTION_SHAPE_SHIFTER,INFECTION_RUNNER,INFECTION_KNIGHTMARE,
+                                         INFECTION_HARPY,INFECTION_SPITTER};
         for(const auto& slot:botRoster)if(auto* bot=pvpm.find(slot.id))
-            bot->infection.selected=forms[(slot.id-matchset::BOT_ID_BASE)%4];
+            bot->infection.selected=matchApplied.botAbilities
+                ? abilityForms[(slot.id-matchset::BOT_ID_BASE)%8]
+                : forms[(slot.id-matchset::BOT_ID_BASE)%4];
     }
-    if(!derbyOn())for(const auto& slot:botRoster)spawnPvpBot(slot);   // derby bots are seated crew, no Enemy body
+    if(!derbyOn()&&!deathRaceOn())for(const auto& slot:botRoster)spawnPvpBot(slot);   // derby/race bots are seated crew, no Enemy body
 }
 void Game::updatePvpBots(float dt) {
-    if((huntOn()&&!propPanicOn())||derbyOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
+    if((huntOn()&&!propPanicOn()&&!matchApplied.huntRaceBots)||derbyOn()||deathRaceOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
     auto& ms=pvpm.ms;
     for(auto& e:enemies)if(e.pvpBotId) {
         auto* bot=pvpm.find(e.pvpBotId);if(!bot||!bot->present)continue;
@@ -271,7 +281,7 @@ void Game::updatePvpBots(float dt) {
             }
             if(finalist){goal=finalist->pos;objective=true;}
         }
-        if(propPanicOn()){
+        if(propPanicOn()||huntOn()){   // Phase 4: Hunt bots share the prop/hunter logic; hunter engages on contacts only
             objective=true;
             const bool hunterBot=hunt.hunter(bot->id);
             e.operatorWeapon=hunterBot?W_M4:-1;
@@ -290,7 +300,11 @@ void Game::updatePvpBots(float dt) {
                     // prop that is undisguised, moving, or taunt-revealed.
                     if(target){
                         const auto* tp=hunt.find(target->id);
-                        const bool obvious=tp&&(tp->prop<0||tp->moving||pvpm.nmRevealed(target->id));
+                        bool contact=false;
+                        if(huntOn()&&!propPanicOn())
+                            for(const auto& c:huntContacts(bot->id))if(c.id==target->id)contact=true;
+                        const bool obvious=tp&&p4::huntBotEngage(true,tp->prop<0,tp->moving,
+                            pvpm.nmRevealed(target->id),contact,nearest);
                         if(!obvious){target=nullptr;nearest=1e9f;}
                     }
                     if(!target)goal=hmap->survivors[(bot->id+(int)(hunt.clock/9))%hmap->survivors.size()].pos;
@@ -446,6 +460,33 @@ void Game::updatePvpBots(float dt) {
         if(rocketArenaOn()&&w.mag<=0&&!w.reloading)reloadStart(w,wi);
         if(rocketArenaOn())w.mag=std::min(w.mag,1);
         e.reaction=std::max(0.f,e.reaction-dt);
+        if(infBot && infectionOn() && matchApplied.botAbilities && target) {
+            // Phase 4 (#5): class abilities through the same host entry
+            // points humans use; replication already exists, no wire change.
+            static std::map<int,float> abilityNext;
+            float& nextAt = abilityNext[bot->id];
+            if (pvpm.t >= nextAt) {
+                int nearSurvivors = 0;
+                for (const auto& p : pvpm.pl)
+                    if (p.present && p.alive && p.team == INFECTION_SURVIVOR &&
+                        length(p.pos - e.pos) <= 30.f) nearSurvivors++;
+                p4::BotAbilityInput in;
+                in.kind = bot->infection.kind;
+                in.dist = nearest;
+                in.los = lineOfSight(e.pos + Vec3(0,1.5f,0), target->pos + Vec3(0,1.2f,0));
+                in.survivorsNear = nearSurvivors;
+                in.disguised = bot->infection.shape.human;
+                in.seenBySurvivor = in.los && nearest < 18.f;
+                const int req = (int)(pvpm.t * 10) + bot->id;
+                switch (p4::infectionBotAbility(in)) {
+                    case p4::BA_SPIT: infectionLaunchSpit(bot->id, pvpm.epoch, bot->life, req); nextAt = pvpm.t + 6.f; break;
+                    case p4::BA_SCREAM: infectionScream(bot->id, pvpm.epoch, bot->life); nextAt = pvpm.t + 12.f; break;
+                    case p4::BA_TELEPORT: infectionTeleportRequest(bot->id, pvpm.epoch, bot->life, req); nextAt = pvpm.t + 8.f; break;
+                    case p4::BA_SHAPE: infectionShapeAction(bot->id, pvpm.epoch, bot->life, req); nextAt = pvpm.t + 5.f; break;
+                    default: nextAt = pvpm.t + 0.7f; break;
+                }
+            }
+        }
         if(infBot) {
             // Claw through the same host authority as a human infected:
             // pvpDamage checks contact range/cover, spawn protection and
@@ -480,6 +521,27 @@ void Game::updatePvpBots(float dt) {
             continue;
         }
         if(def.kind==1){
+            // Phase 4 (#6): bot katana dash — 3.5-8 m, LOS, cooldown,
+            // impulse toward the target, swept strike stays the 85 branch.
+            if (pvpEvolutionOn() && matchApplied.evoAssist && target && e.attackT <= 0) {
+                static std::map<int,float> dashNext;
+                const bool los = lineOfSight(e.pos + Vec3(0,1.4f,0), target->pos + Vec3(0,1.2f,0));
+                const auto dash = p4::katanaDash(nearest, los, dashNext[bot->id] - pvpm.t);
+                if (dash.dash) {
+                    Vec3 to = target->pos - e.pos; to.y = 0;
+                    if (length2(to) > 0.01f) {
+                        to = normalize(to);
+                        e.vel.x = to.x * dash.impulse;
+                        e.vel.z = to.z * dash.impulse;
+                        e.vel.y = std::max(e.vel.y, 2.2f);
+                    }
+                    dashNext[bot->id] = pvpm.t + p4::KATANA_DASH_COOLDOWN;
+                    pvpm.noteFire(bot->id,false,false);
+                    e.attackT = 0.5f; w.cooldown = 0.7f;
+                    e.presentation.flags = WP_MELEE;
+                    audio.playAt(SND_KNIFE,e.pos,cameraPos(),cameraRight(),.5f);
+                }
+            }
             if(e.attackT>0){
                 float before=e.attackT;e.attackT=std::max(0.f,e.attackT-dt);
                 if(before>.25f&&e.attackT<=.25f&&target&&nearest<3.1f&&lineOfSight(e.pos+Vec3(0,1.2f,0),actorPoint(target->id,target->pos,AP_CENTRE)))
@@ -516,6 +578,38 @@ void Game::updatePvpBots(float dt) {
                 pvpDamage(bot->id,target->id,1,false,e.pos,-2);
             }else pvpDamage(bot->id,target->id,55,false,e.pos,-2);   // snatch rides the bash
             continue;
+        }
+        if(target && infectionOn() && matchApplied.botAbilities && bot->team == INFECTION_SURVIVOR) {
+            // Phase 4 (#5): survivor bots throw frag/flash/smoke, own
+            // per-life counters (2/1/1), through throwSubmit like humans.
+            static std::map<int,std::array<int,4>> gadgetState;   // life, frags, flashes, smokes
+            auto& gs = gadgetState[bot->id];
+            if (gs[0] != bot->life) gs = {bot->life, 2, 1, 1};
+            static std::map<int,float> gadgetNext;
+            if (pvpm.t >= gadgetNext[bot->id]) {
+                int grouped = 0;
+                for (const auto& p : pvpm.pl)
+                    if (p.present && p.alive && p.team == INFECTION_INFECTED &&
+                        length(p.pos - target->pos) < 6.f) grouped++;
+                const bool los = lineOfSight(e.pos + Vec3(0,1.5f,0), target->pos + Vec3(0,1.2f,0));
+                const int pick = p4::survivorBotGadget(nearest, los, gs[1], gs[2], gs[3],
+                                                       grouped >= 2, bot->health < 35.f);
+                if (pick) {
+                    Grenade g;
+                    g.type = pick == 1 ? GT_FRAG : pick == 2 ? GT_FLASH : GT_SMOKE;
+                    g.pos = e.pos + Vec3(0, 1.5f, 0);
+                    Vec3 to = target->pos - e.pos;
+                    const float dist = std::max(1.f, length(to));
+                    g.vel = to / dist * std::min(16.f, 6.f + dist * 0.55f) + Vec3(0, 3.2f, 0);
+                    g.fuse = grenadeFuse(g.type);
+                    g.throwOwner = bot->id; g.throwTeam = bot->team;
+                    throwSubmit(g);
+                    grenadesList.push_back(g);
+                    gs[pick]--;
+                    gadgetNext[bot->id] = pvpm.t + 7.f;
+                    e.presentation.flags = WP_THROW;
+                } else gadgetNext[bot->id] = pvpm.t + 1.5f;
+            }
         }
         if(target&&(!ballObjective||ballShotReady)&&nearest<def.range&&e.reaction<=0&&w.cooldown<=0&&!w.reloading) {
             if(w.mag<=0){reloadStart(w,wi);audio.playAt(SND_MAG_OUT,e.pos,cameraPos(),cameraRight(),.25f);}

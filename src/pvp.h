@@ -175,6 +175,11 @@ struct PvpPlayer {
     PvpEvolutionRun evolution;
     InfectionPlayer infection;
     float damage = 0;
+    // Phase 4 (#7/#8): host handicaps (1 = neutral) and superlative counters.
+    float handicapHp = 1, handicapDmg = 1, handicapRespawn = 1;
+    int dropkickKills = 0, meleeKills = 0, carDestructions = 0;
+    float longestLife = 0, lifeStart = 0;
+    bool firstBlood = false;
     float protectUntil = 0;     // match time
     bool respawnRequested = true; // Game human deaths wait for explicit input; pure match users retain automatic respawn.
     float respawnAt = -1;       // match time when dead
@@ -220,7 +225,9 @@ struct PvpSnapshot {                           // what the host broadcasts ("PV"
     int hvtOutcome = 0, hvtWinner = -1;
     struct Pt { int owner = -1; float progress = 0; };
     std::vector<Pt> pts;
-    struct Pl { int id = 0, team = 0, kills = 0, deaths = 0, score = 0; bool alive = true; float protect = 0, respawn = -1; int life = 0, evolutionStage = 0; PvpEvolutionRun evolution; InfectionPlayer infection; int damage = 0; bool connected = true; };
+    struct Pl { int id = 0, team = 0, kills = 0, deaths = 0, score = 0; bool alive = true; float protect = 0, respawn = -1; int life = 0, evolutionStage = 0; PvpEvolutionRun evolution; InfectionPlayer infection; int damage = 0; bool connected = true;
+        float handicapHp = 1, handicapDmg = 1, handicapRespawn = 1;   // Phase 4 P4 extension
+        int dropkickKills = 0, meleeKills = 0, carDestructions = 0; float longestLife = 0; bool firstBlood = false; };
     std::vector<Pl> pl;
 };
 
@@ -252,6 +259,9 @@ struct PvpMatch {
     std::vector<PvpEvent> events;              // drained by the caller
     float domAcc = 0;
     bool friendlyFire = false;                 // match settings: teammates can hurt each other (offline matches only)
+    bool evoAssistOn = true;                   // Phase 4 host toggle: assist promotion (matchApplied.evoAssist)
+    bool partyOn = true;                       // Phase 4 host toggle: handicaps apply (matchApplied.partyLobby)
+    int firstBloodId = -1;                     // Phase 4 superlative
     bool infiniteWarmup = false;               // match settings: no clock and no score limit, the match never ends
     ModeState ms;                              // S&D / KC / HP / streak state (modes.cpp)
 
