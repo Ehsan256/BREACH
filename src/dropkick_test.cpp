@@ -60,6 +60,15 @@ int runDropkickTests(Game&) {
           nearEq(kb2.y, KNOCK_UP * AI_KNOCK_SCALE));
     check("flat-ground landing from the launch stays under fall-damage speed",
           KNOCK_UP < 13.0f);   // FALL_SAFE_SPEED, collision.h
+    // Feel retune: the launch must read as a throw, not a shove, and the
+    // touchdown must clear the rpg_game.cpp ground-bounce threshold (8.5).
+    check("victim launch is a real throw with a bounce",
+          KNOCK_FORWARD >= 15.0f && KNOCK_UP > 8.5f &&
+          KNOCK_FORWARD * (2 * KNOCK_UP / 20.0f) > 15.0f);   // >15 m to first touchdown at g=20
+    check("host setting scales the launch (OFF 0 / NORMAL 1 / HEAVY harder)",
+          knockScale(SETTING_OFF) == 0 && knockScale(SETTING_NORMAL) == 1.0f &&
+          knockScale(SETTING_HEAVY) > 1.1f &&
+          KNOCK_UP * knockScale(SETTING_HEAVY) < 13.0f);   // HEAVY touchdown still fall-safe
 
     // ---- host setting: OFF / NORMAL / HEAVY ----
     check("setting damage is 0 / 35 / 55", pvpDamage(SETTING_OFF) == 0 && pvpDamage(SETTING_NORMAL) == 35.0f &&
@@ -171,7 +180,7 @@ int runDropkickTests(Game&) {
     for (int i = 0; i < 30 && gm.meleeTimer > 0; i++) gm.updateWeapons(1.0f / 60);
     check("cone hit deals AI damage", gm.enemies[0].health < 500 - AI_DAMAGE + 1 && gm.enemies[0].alive);
     check("victim is launched forward and up",
-          gm.enemies[0].launch.active && gm.enemies[0].flyVel.z < -8.0f && gm.enemies[0].flyVel.y > 4.0f);
+          gm.enemies[0].launch.active && gm.enemies[0].flyVel.z < -15.0f && gm.enemies[0].flyVel.y > 10.0f);
     check("kicker momentum is spent on connect", std::fabs(gm.player.vel.z) < 3.0f);
 
     // Once per airborne period: still in the air, next melee is a knife.

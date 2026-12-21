@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+struct PvpMatch;
 namespace p6 {
 
 constexpr int BLACKBOX = 24, CONVOY = 25;
@@ -16,16 +17,30 @@ inline bool isPhase6Mode(int mode) { return mode == BLACKBOX || mode == CONVOY; 
 bool enabled(const matchset::Config& cfg, int mode);   // host toggle per mode
 
 // ---- #9 BLACK BOX: FFA. One case at mid-map; the carrier scores
-// 1 pt/s, first to 120 (8:00 backstop). The carrier is permanently
-// marked (beacon), slowed to 0.82x and pistol-only: the case rides in
-// the off hand, so two-handed weapons are sealed host-side -- without
-// that, a rifle carrier out-trades every challenger and the mode
-// snowballs. Death drops the case where the carrier fell; an untouched
-// case returns to mid after 20 s so it cannot be lost in a corner.
-constexpr int BB_TARGET = 120;
-constexpr float BB_TIME = 480.f, BB_PICKUP_R = 1.9f, BB_SLOW = .82f;
-constexpr float BB_RETURN_AFTER = 20.f, BB_GRACE = 1.0f;   // re-pickup grace for the dropper's killer race
+// 1 pt/s, first to 50 (6:00 backstop; audit retune - 120 at 0.82x with
+// 100 HP vs rifle hunters was unreachable and always timed out). The
+// carrier is permanently marked (beacon + edge marker), slowed to
+// 0.90x, granted +50 armor on pickup and pistol-only: the case rides in
+// the off hand, auto-equipped locally and sealed host-side (rifles,
+// launchers, grenades, streaks) -- without that, a rifle carrier
+// out-trades every challenger and the mode snowballs. Killing the
+// carrier pays a +5 bounty and a 0.5 s exclusive pickup window. Death
+// drops the case where the carrier fell; an untouched case returns to
+// mid after 20 s so it cannot be lost in a corner.
+constexpr int BB_TARGET = 50;
+constexpr float BB_TIME = 360.f, BB_PICKUP_R = 1.9f, BB_SLOW = .90f;
+constexpr float BB_ARMOR = 50.f;        // armor floor granted on pickup
+constexpr int BB_KILL_BOUNTY = 5;       // points for killing the carrier
+constexpr float BB_RETURN_AFTER = 20.f;
+constexpr float BB_KILLER_WINDOW = .5f; // killer-exclusive pickup window after a drop
+constexpr float BB_PULSE_EVERY = 5.f;   // bot hunters get a last-known pulse, not wallhack
+constexpr int BB_HUNTERS = 3;           // max bots pulse-hunting at once
 inline float bbSpeedScale(bool carrier) { return carrier ? BB_SLOW : 1.f; }
+// During the killer window only the killer may pick the case up; with no
+// killer (suicide/world) the window blocks everyone briefly.
+inline bool bbPickupAllowed(float now, float windowUntil, int killerId, int id) {
+    return now >= windowUntil || id == killerId;
+}
 
 // ---- #10 CONVOY AMBUSH: team 0 escorts a moving truck (guns + two
 // Death Race escort cars as mobile cover) along the map route; team 1
@@ -36,7 +51,11 @@ inline float bbSpeedScale(bool carrier) { return carrier ? BB_SLOW : 1.f; }
 // is near and no ambusher contests it. Escort wins by delivering the
 // truck; ambushers win by destroying it or running out the clock.
 // Respawn waves: escort every 8 s, infected every 12 s.
-constexpr float CV_TIME = 480.f, CV_TRUCK_HP = 3200.f, CV_TRUCK_SPEED = 2.3f;
+// Retuned (audit): 5:00 clock, 1800 HP truck (claw-killable), speed cap
+// 3.0 m/s but a route can never be delivered in under CV_MIN_DELIVERY
+// seconds of rolling, so short routes no longer end in ~20 s.
+constexpr float CV_TIME = 300.f, CV_TRUCK_HP = 1800.f, CV_TRUCK_SPEED = 3.0f;
+constexpr float CV_MIN_DELIVERY = 75.f, CV_CHECKPOINT_REPAIR = 300.f;
 constexpr float CV_ESCORT_R = 10.f, CV_CONTEST_R = 7.f, CV_CLAW_R = 3.4f;
 constexpr float CV_ESCORT_WAVE = 8.f, CV_INFECTED_WAVE = 12.f;
 constexpr float CV_CAR_HP = 1400.f;   // DeathRaceCar health, reused as-is
@@ -47,8 +66,17 @@ int convoyClass(int selected, int slot);
 // Claw damage an infected class deals the truck/cars per strike
 // (class claw damage, capped so a Brute cannot solo the truck).
 float convoyTruckClawDamage(int kind);
-// Truck motion gate: rolls with escort present, halts when contested.
+// Truck motion: needs an escort near; one LOS contester slows it to
+// 40% (never a permanent freeze), two or more stop it.
+float convoySpeedScale(int escortsNear, int ambushersNear, float hp);
 bool convoyTruckRolls(int escortsNear, int ambushersNear, float hp);
+// Effective rolling speed for a route of this length (min-delivery cap).
+float convoyTruckSpeed(float routeLength);
+// Map whitelist by geometry: route/centroids big enough for a 6.4 m
+// truck (Shipment-scale maps are out). Authored routes still TODO --
+// the mode stays default OFF / experimental until they exist.
+bool convoyRouteViable(const std::vector<Vec3>& team0, const std::vector<Vec3>& team1,
+                       const std::vector<Vec3>& points);
 // Next respawn-wave time at/after `now` for a side (0 escort, 1 infected).
 float convoyWaveAt(float now, int team);
 
@@ -94,11 +122,16 @@ float eventSpeedScale(int ev);       // storm .88, overclock 1.15
 float eventBotSightScale(int ev);    // blackout .45 (bots react)
 float eventWindPush(int ev);         // storm lateral push m/s
 
+// Swing-driven truck/car claw (host): ambusher only, class cadence,
+// truck-box reach. Returns damage dealt (0 = whiff / on cooldown).
+// Standing near the truck no longer auto-damages it.
+float convoyTruckClaw(PvpMatch& m, int playerId);
 } // namespace p6
 
 struct P6Event {   // drained by the glue (feed / audio / progression)
     enum Type { BB_PICKUP, BB_DROP, BB_RETURN, CV_CHECKPOINT, CV_TRUCK_DOWN,
-                CV_CAR_DOWN, EV_WARN, EV_START, EV_END, EV_AIRDROP_TAKEN } type = BB_PICKUP;
+                CV_CAR_DOWN, EV_WARN, EV_START, EV_END, EV_AIRDROP_TAKEN,
+                CV_TRUCK_CLAW } type = BB_PICKUP;   // a=player b=damage (swing feedback)
     int a = 0, b = 0;
 };
 
@@ -108,11 +141,19 @@ struct P6State {
     int carrier = -1;
     Vec3 casePos; bool caseHome = true;
     float caseIdle = 0, scoreAcc = 0, pickupGraceUntil = 0;
+    int dropKiller = -1;             // killer-exclusive pickup window owner
+    Vec3 lastKnownPos; float lastKnownAt = -99.f;   // bot pulse-hunting (host-only)
     // CONVOY AMBUSH
     Vec3 truckPos; float truckYaw = 0, truckHp = p6::CV_TRUCK_HP;
     float truckProg = 0;             // 0..1 along the route
     int checkpoint = 0;              // checkpoints passed (0..3)
     bool truckMoving = false, truckContested = false;
+    float truckSpeedScale = 0;       // 0 / .4 / 1 contest scale (HUD)
+    // Host-only world knowledge written by the glue each frame (never
+    // replicated): LOS-verified contesters and a blocked route ahead.
+    // contestKnown=false (pure tests) falls back to distance+height.
+    bool contestKnown = false, routeBlocked = false;
+    std::vector<int> contestIds;
     DeathRaceCar cars[2];            // escort cars (Death Race reuse)
     float clawReady[16] = {};        // host-only per-slot truck claw cadence
     // Dynamic events

@@ -562,6 +562,9 @@ void Game::drawShadowCasters() {
                 if(!p->huntVisible||(!net.isHost()&&netSnapshotAge(p->huntSeen)>.6f)||!huntCanObserve(pvpLocalId(),h.id))continue;
                 huntDrawProp(shadowShader,h,{p->rx,p->ry,p->rz},hunt.clock,true);
             }
+            else if(!net.active()||net.isHost()){   // bot prop: authoritative body, host/solo only
+                if(const auto* q=pvpm.find(h.id))huntDrawProp(shadowShader,h,q->pos,hunt.clock,true);
+            }
         }
     }
     Mat4 id;
@@ -848,6 +851,12 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     const bool p7Batch = matchApplied.enemyBatching;
     for (auto& e : enemies) {
         if(christmasOn()&&e.pvpBotId)continue;
+        // Bot props have no net peer to carry their disguise mesh: draw the
+        // prop here and never the operator body underneath it.
+        if(huntOn()&&e.pvpBotId&&huntPlayerDisguised(hunt,e.pvpBotId)){
+            if(e.alive&&enemyInFrustum(g_camFrustum,e))huntDrawProp(sceneShader,*hunt.find(e.pvpBotId),e.pos,hunt.clock);
+            continue;
+        }
         if (!enemyInFrustum(g_camFrustum, e)) continue;
         if(e.creature>=0) {
             actorShader(actorVariant==3?1:0);
@@ -1022,6 +1031,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         sceneShader.set1i("uFaceMask", 1);
         for (auto& e : enemies) {
         if(christmasOn()&&e.pvpBotId)continue;
+        if(huntOn()&&e.pvpBotId&&huntPlayerDisguised(hunt,e.pvpBotId))continue;
             if (e.operatorId >= 0 || e.creature>=0) continue;
             if (!enemyInFrustum(g_camFrustum, e)) continue;
             int fid = clampInt(enemyFaceFor(e), 0, FACE_COUNT - 1);

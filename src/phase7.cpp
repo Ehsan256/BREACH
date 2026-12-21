@@ -17,6 +17,9 @@ PhotoGate photoGate(bool enabled, bool inMatch, bool matchOver) {
 bool photoFreezeAllowed(bool netActive, bool isHost) {
     return !netActive || isHost;
 }
+bool photoExitNeeded(bool alive, bool inMatch, bool matchOver) {
+    return !alive || !inMatch || matchOver;
+}
 Vec3 photoCamStep(Vec3 pos, float& yaw, float& pitch, float strafe,
                   float rise, float forward, float dYaw, float dPitch,
                   float dt, bool fast) {

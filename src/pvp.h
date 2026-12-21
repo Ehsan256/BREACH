@@ -48,7 +48,7 @@ inline unsigned pvpRemovedModeMask() { return (1u << PVP_SND) | (1u << PVP_CASTE
 inline bool pvpFixedArenaMode(int mode) { return mode == PVP_DEATH_RACE || mode == PVP_CHRISTMAS || mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT || mode == PVP_SKYFALL || mode == PVP_DERBY; }
 inline bool pvpRocketArenaMode(int mode) { return mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT; }
 inline bool pvpIndividualMode(int mode) { return mode == PVP_CHRISTMAS || mode == PVP_FFA || mode == PVP_EVOLUTION || mode == PVP_KNIVES || mode == PVP_JUGGERNAUT || mode == PVP_ROCKET_RIOT || mode == PVP_SKYFALL || mode == PVP_LOOT || mode == PVP_EVOLVE || mode == PVP_BLACKBOX; }
-inline bool pvpDronesInMode(int mode) { return mode != PVP_DEATH_RACE && mode != PVP_CHRISTMAS && mode != PVP_HUNT && mode != PVP_WW2 && mode != PVP_INFECTION && mode != PVP_HVT && mode != PVP_SKYFALL && mode != PVP_PROP && mode != PVP_DERBY && mode != PVP_EVOLVE && mode != PVP_CONVOY && !pvpRocketArenaMode(mode); }   // LOOT RUN / BLACK BOX keep drones
+inline bool pvpDronesInMode(int mode) { return mode != PVP_DEATH_RACE && mode != PVP_CHRISTMAS && mode != PVP_HUNT && mode != PVP_WW2 && mode != PVP_INFECTION && mode != PVP_HVT && mode != PVP_SKYFALL && mode != PVP_PROP && mode != PVP_DERBY && mode != PVP_LOOT && mode != PVP_EVOLVE && mode != PVP_CONVOY && !pvpRocketArenaMode(mode); }   // LOOT RUN: no drones (extraction-zone camping); BLACK BOX keeps drones
 extern const char* const PVP_MODE_NAMES[PVP_COUNT];
 extern const char* const PVP_MODE_DESC[PVP_COUNT];
 static const int PVP_MAX_PLAYERS = 16;

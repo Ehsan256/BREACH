@@ -62,9 +62,14 @@ struct Settings {
     bool minimapRotate = true;      // true = player-up, false = north-up
     float hudTextSize = 1.0f;       // HUD text multiplier (0.8..1.4), on top of hudScale
     // Quick Play ticks: bit per PvpMode, bit per map id (no map bit = any map).
-    // Fresh configs tick Team Deathmatch, Free-for-All and Evolution (bit 6, the bot-friendly fun mode);
-    // Infection stays unticked and unlisted until it can fill a lobby with bots.
-    unsigned quickModes = (1u<<0)|(1u<<1)|(1u<<6)|(1u<<9)|(1u<<17)|(1u<<19)|(1u<<20)|(1u<<21)|(1u<<22)|(1u<<23)|(1u<<24)|(1u<<25);   // + Phase 3/6 modes + Hunt/Death Race (Phase 4 bot-fill)
+    // Stop-bleeding (2026-12-21 playtest): Quick Play defaults to the polished
+    // pre-Phase-3 modes only. New modes (19-25) stay manually selectable but
+    // are never ticked by default / listed in Quick Play until each passes
+    // the solo+LAN natural-win gate (docs audit fix plan step 1).
+    static constexpr unsigned QUICK_MODES_DEFAULT =
+        (1u<<0)|(1u<<1)|(1u<<2)|(1u<<4)|(1u<<5)|(1u<<6)|(1u<<9)|(1u<<11)|
+        (1u<<12)|(1u<<13)|(1u<<14)|(1u<<16)|(1u<<17);   // TDM FFA DOM KC HP Evolution Hunt Knives Juggernaut RocketRiot Knockout Infection DeathRace
+    unsigned quickModes = QUICK_MODES_DEFAULT;
     unsigned long long quickMaps = 0;
     // main-menu shelf + rejoin (breach.cfg: recent_matches / favorite_matches / last_hosts)
     RecentMatch recentMatches[5];   int recentMatchCount = 0;

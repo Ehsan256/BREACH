@@ -20,9 +20,9 @@ int runPhase7Tests(Game& g) {
     // (105 reserved for Phase 6, this branch stacks on it after retarget).
     {
         matchset::Config cfg;
-        check("phase7 toggles default ON", cfg.photoMode && cfg.emotes &&
-              cfg.mapEditor && cfg.enemyBatching);
-        cfg.photoMode = false; cfg.enemyBatching = false;
+        check("phase7 toggles: photo/batching ON, emotes/editor OFF (stop-bleeding)", cfg.photoMode && !cfg.emotes &&
+              !cfg.mapEditor && cfg.enemyBatching);
+        cfg.photoMode = false; cfg.enemyBatching = false; cfg.emotes = true; cfg.mapEditor = true;
         matchset::Config back;
         check("phase7 toggles HC1 round-trip",
               hostcfg::decode(hostcfg::encode(cfg), back) && !back.photoMode &&
@@ -41,6 +41,11 @@ int runPhase7Tests(Game& g) {
           !p7::photoGate(false, true, false).ok &&
           !p7::photoGate(true, false, false).ok &&
           !p7::photoGate(true, true, true).ok);
+    check("photo exits on death/match end/leaving play",
+          p7::photoExitNeeded(false, true, false) &&
+          p7::photoExitNeeded(true, true, true) &&
+          p7::photoExitNeeded(true, false, false) &&
+          !p7::photoExitNeeded(true, true, false));
     check("photo freeze offline/host only",
           p7::photoFreezeAllowed(false, false) &&
           p7::photoFreezeAllowed(true, true) &&

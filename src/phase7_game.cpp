@@ -12,6 +12,11 @@
 #include <sstream>
 
 namespace {
+// Photo-mode local state that has no Game field (game.h untouched):
+// the body anchor the player is pinned to while the camera flies, and
+// the shutter countdown (frames until capture, hint hidden meanwhile).
+Vec3 photoAnchorPos; float photoAnchorYaw = 0, photoAnchorPitch = 0;
+int photoShutterIn = 0;
 std::string layoutPath(int arena) {
     return std::string("layouts/") +
            (arena == p7::ARENA_DERBY ? "derby" : "skyfall") + ".layout";
@@ -59,6 +64,23 @@ void Game::p7LayoutApply() {
     if (arena < 0 || !pvpm.p7.layoutApplied ||
         pvpm.p7.layout.arena != arena)
         return;
+    // 2nd-match collider fix: baseColliders was captured once and never
+    // refreshed, so after buildLevel() rebuilt the arena for a new match
+    // the stale base truncated the fresh level (or kept the old count)
+    // and layout colliders silently went missing/wrong. Detect a level
+    // rebuild by size: while our pieces are applied, colliders must be
+    // exactly base + applied pieces; any other size means the level was
+    // rebuilt underneath us and the current arrays are the fresh base.
+    static int appliedPieceColliders = 0, appliedPieceRamps = 0;
+    const bool levelRebuilt = p7.baseColliders >= 0 &&
+        ((int)colliders.size() != p7.baseColliders + appliedPieceColliders ||
+         (int)ramps.size() != p7.baseRamps + appliedPieceRamps);
+    if (levelRebuilt) {
+        p7.baseColliders = (int)colliders.size();
+        p7.baseRamps = (int)ramps.size();
+        appliedPieceColliders = appliedPieceRamps = 0;
+        p7.appliedRev = -1;   // force the rebuild below
+    }
     if (p7.appliedRev == pvpm.p7.layoutRev && p7.appliedArena == arena)
         return;
     if (p7.baseColliders < 0 || (int)colliders.size() < p7.baseColliders) {
@@ -84,6 +106,9 @@ void Game::p7LayoutApply() {
         }
     }
     buildCollisionGrid();
+    appliedPieceColliders = 0; appliedPieceRamps = 0;
+    for (const auto& pc : pvpm.p7.layout.pieces)
+        (pc.kind == p7::PIECE_CRATE ? appliedPieceColliders : appliedPieceRamps)++;
     p7.appliedRev = pvpm.p7.layoutRev;
     p7.appliedArena = arena;
 }
@@ -167,7 +192,19 @@ void Game::p7Update(float dt) {
         }
     }
     if (pvpOn()) p7LayoutApply();
-    if (state != ST_PLAY) { p7.photo = false; p7.editor = false; p7.wheelOpen = false; return; }
+    if (state != ST_PLAY) {
+        // Freecam must not leak into menus/death/pause: clear it with photo.
+        p7.photo = false; p7.frozen = false; freecam = false; photoShutterIn = 0;
+        p7.editor = false; p7.wheelOpen = false;
+        return;
+    }
+    // Photo exit on death / match end (body no longer yours to fly from).
+    if (p7.photo && p7::photoExitNeeded(player.health > 0,
+                                        pvpOn() || gameMode == MODE_PRACTICE,
+                                        pvpm.over)) {
+        p7.photo = false; p7.frozen = false; freecam = false; photoShutterIn = 0;
+        addFeed("PHOTO MODE OFF", Vec3(.8f, .85f, .8f));
+    }
 
     // ---- #13 photo mode toggle + free camera
     if (actPressed(ACT_PHOTO)) {
@@ -185,8 +222,11 @@ void Game::p7Update(float dt) {
                 freecam = true;
                 freecamPos = cameraPos();
                 freecamYaw = player.yaw; freecamPitch = player.pitch;
-                addFeed(p7.frozen ? "PHOTO MODE - FROZEN, WASD/SPACE/C FLY, F UNFREEZE"
-                                  : "PHOTO MODE - WASD/SPACE/C FLY (MATCH RUNS ON)",
+                photoAnchorPos = player.pos;
+                photoAnchorYaw = player.yaw; photoAnchorPitch = player.pitch;
+                photoShutterIn = 0;
+                addFeed(p7.frozen ? "PHOTO MODE - FROZEN, WASD/SPACE/C FLY, CLICK SHUTTER, F UNFREEZE"
+                                  : "PHOTO MODE - WASD/SPACE/C FLY, CLICK SHUTTER (MATCH RUNS ON)",
                         Vec3(.65f, .95f, .75f));
             }
         }
@@ -209,8 +249,34 @@ void Game::p7Update(float dt) {
                                       -mouseDY * sens * (g_set.invertY ? -1.f : 1.f),
                                       dt, actDown(ACT_SPRINT));
         mouseDX = mouseDY = 0;
-        player.vel = Vec3(0, 0, 0);          // body stays where it stood
+        // Shutter: click / Enter captures the last rendered frame to
+        // photos/photo_<n>.bmp after one hint-free frame (p7Hud hides
+        // its hint while photoShutterIn > 0).
+        if (photoShutterIn > 0 && --photoShutterIn == 0) {
+            static int photoShotNo = 0;
+            std::error_code ec;
+            std::filesystem::create_directories("photos", ec);
+            const std::string path = "photos/photo_" +
+                std::to_string(++photoShotNo) + ".bmp";
+            saveScreenshot(path.c_str());
+            addFeed("PHOTO SAVED - " + path, Vec3(.65f, .95f, .75f));
+            audio.play(SND_UI, .5f, 0, 1.8f);
+        } else if (mousePressed[0] || pressed[VK_RETURN]) {
+            photoShutterIn = 2;
+            pressed[VK_RETURN] = false;
+        }
+        // Input lock: the body is pinned to its anchor (movement keys
+        // fly the camera, they must not walk/fight the body in a live
+        // match) and every combat press is swallowed.
+        player.pos = photoAnchorPos;
+        player.yaw = photoAnchorYaw; player.pitch = photoAnchorPitch;
+        player.vel = Vec3(0, 0, 0);
         mouseDown[0] = mousePressed[0] = false;   // no firing from photo
+        for (int act : {ACT_RELOAD, ACT_GRENADE, ACT_KNIFE, ACT_OPTIC,
+                        ACT_SUPPRESSOR, ACT_GRIP, ACT_GRENADE_TYPE,
+                        ACT_SIGNATURE, ACT_THROWKNIFE, ACT_STREAK,
+                        ACT_FIELD_UPGRADE, ACT_JUMP})
+            pressed[g_set.key[act]] = false;
         return;
     }
 
@@ -224,8 +290,18 @@ void Game::p7Update(float dt) {
         else {
             p7.editor = true;
             if (!pvpm.p7.layoutApplied || pvpm.p7.layout.arena != p7Arena()) {
-                p7::Layout fresh; fresh.arena = p7Arena();
-                p7LayoutCommit(fresh);
+                // Auto-load the saved layout for this arena if one exists.
+                std::ifstream in(layoutPath(p7Arena()));
+                std::string line; p7::Layout loaded;
+                if (in && std::getline(in, line) &&
+                    p7::layoutDecode(line, loaded) && loaded.arena == p7Arena()) {
+                    p7LayoutCommit(loaded);
+                    addFeed("LAYOUT AUTO-LOADED - " + layoutPath(p7Arena()),
+                            Vec3(.65f, .95f, .75f));
+                } else {
+                    p7::Layout fresh; fresh.arena = p7Arena();
+                    p7LayoutCommit(fresh);
+                }
             }
             addFeed("EDITOR - 1 CRATE 2 RAMP, B PLACE, N REMOVE, R ROTATE, T STACK, F5 SAVE, F6 LOAD",
                     Vec3(.65f, .95f, .75f));
@@ -304,14 +380,23 @@ void Game::p7Update(float dt) {
     p7.editor = false;
 
     // ---- #13 emote wheel: hold U, steer with the mouse, release to play
-    if (actDown(ACT_EMOTE) && matchApplied.emotes && pvpOn() && !pvpm.over) {
+    {
+        const auto* me = pvpm.find(pvpLocalId());
+        const bool sealed = deathRaceOn() || derbyOn() || huntOn() || propPanicOn();
+        if (actPressed(ACT_EMOTE) && matchApplied.emotes && pvpOn() && !pvpm.over &&
+            (sealed || !me || !me->alive))
+            addFeed(sealed ? "EMOTES SEALED IN THIS MODE" : "EMOTES NEED A LIVE BODY",
+                    Vec3(.85f, .6f, .35f));
+        if (actDown(ACT_EMOTE) && matchApplied.emotes && pvpOn() && !pvpm.over &&
+            !sealed && me && me->alive) {
         if (!p7.wheelOpen) { p7.wheelOpen = true; p7.wheelDx = p7.wheelDy = 0; }
         p7.wheelDx += mouseDX * 0.01f;
         p7.wheelDy += mouseDY * 0.01f;
         mouseDX = mouseDY = 0;
         p7.wheelSel = p7::emoteFromWheel(p7.wheelDx, p7.wheelDy);
-        mouseDown[0] = mousePressed[0] = false;
-        return;
+            mouseDown[0] = mousePressed[0] = false;
+            return;
+        }
     }
     if (p7.wheelOpen) {
         p7.wheelOpen = false;
@@ -391,23 +476,32 @@ void Game::p7DrawWorld() {
         if (env <= 0) continue;
         const Vec3 feet = e.id == pvpLocalId() ? player.pos : p->pos;
         const float bob = std::sin(age * 9.f) * def.bob * env;
-        const Vec3 head = feet + Vec3(0, 1.95f + bob, 0);
+        // Lean shifts the marker sideways; high armRaise poses (WAVE /
+        // DANCE / FLEX) raise both arms, low ones a single arm.
+        const Vec3 head = feet + Vec3(def.lean * env * 1.6f, 1.95f + bob, 0);
         box(head, Vec3(.34f, .1f, .34f) * (0.6f + 0.4f * env),
             Vec3(2.2f, 1.7f, .45f), def.lean * env * 4.f);
-        if (def.armRaise > 0.05f)
+        if (def.armRaise > 0.05f) {
             box(feet + Vec3(.42f, 1.35f + def.armRaise * .45f * env + bob, 0),
                 Vec3(.09f, .7f * def.armRaise * env, .09f),
                 Vec3(1.9f, 1.45f, .5f));
+            if (def.armRaise > 0.75f)
+                box(feet + Vec3(-.42f, 1.35f + def.armRaise * .45f * env - bob, 0),
+                    Vec3(.09f, .7f * def.armRaise * env, .09f),
+                    Vec3(1.9f, 1.45f, .5f));
+        }
     }
 }
 
 void Game::p7Hud() {
     const float ui = hudUi((float)width, (float)height), cx = width * .5f;
     if (p7.photo) {
+        if (photoShutterIn > 0) return;   // clean frame for the shutter
         hud.centered(fontSmall, cx, height - 34 * ui, .32f * ui,
                      Vec4(.9f, .95f, .9f, .8f),
-                     p7.frozen ? "PHOTO - FROZEN - [ EXIT - F UNFREEZE"
-                               : "PHOTO - [ EXIT - F FREEZE");
+                     std::string("PHOTO") + (p7.frozen ? " - FROZEN" : "") +
+                     " - CLICK SHUTTER - F " + (p7.frozen ? "UNFREEZE" : "FREEZE") +
+                     " - " + keyName(g_set.key[ACT_PHOTO]) + " EXIT");
         return;
     }
     if (p7.wheelOpen) {

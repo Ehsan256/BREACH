@@ -19,20 +19,20 @@
 namespace flint {
 
 // ---- self-knockback (the signature) ----
-constexpr float SELF_IMPULSE = 11.0f;  // m/s opposite the aim direction, added to velocity.
-                                       // Straight down: ~3.0 m apex (jump is ~1.1 m), ~1.1 s of air.
-                                       // 45 degrees down: 7.8 back + 7.8 up. Level: 11 back, which the
+constexpr float SELF_IMPULSE = 12.0f;  // m/s opposite the aim direction, added to velocity.
+                                       // Straight down: ~3.6 m apex (jump is ~1.1 m), ~1.2 s of air.
+                                       // 45 degrees down: 8.5 back + 8.5 up. Level: 12 back, which the
                                        // 11.5 air cap then holds, so it reads as a fast backward dash.
-constexpr float GROUND_POP = 4.5f;     // minimum upward velocity for a grounded shot that is not
+constexpr float GROUND_POP = 5.0f;     // minimum upward velocity for a grounded shot that is not
                                        // aimed steeply up: breaks ground friction so a level shot
-                                       // hops (~0.5 m) instead of skidding. A steep-up grounded shot
+                                       // hops (~0.6 m) instead of skidding. A steep-up grounded shot
                                        // gets no pop, just the backward shove.
 constexpr float POP_MAX_AIM_Y = 0.35f; // aimDir.y above this (~20 degrees up) suppresses the pop
-constexpr float MAX_SPEED = 16.0f;     // total-speed ceiling after the impulse. Reload (1.65 s) is
+constexpr float MAX_SPEED = 17.0f;     // total-speed ceiling after the impulse. Reload (1.65 s) is
                                        // the anti-spam, this cap stops chained air shots from
                                        // accelerating forever or leaving the map.
 constexpr float BOT_SCALE = 0.40f;     // bots get a capped share: full impulse would throw their
-                                       // pathing off ledges they cannot plan around. 4.4 m/s still
+                                       // pathing off ledges they cannot plan around. 4.8 m/s still
                                        // visibly kicks them and preserves the stage's identity.
 
 // ---- fall-damage protection ----
@@ -47,14 +47,19 @@ inline bool fallProtected(float protectT, float impactSpeed) {
 }
 
 // ---- enemy knockback on hit ----
-// Less than the dropkick victim launch (11 forward / 6.5 up): the bullet
-// already did the damage, this just shoves. Full strength inside
-// ENEMY_FULL_RANGE, easing to ENEMY_MIN_SCALE at ENEMY_FAR_RANGE.
-constexpr float ENEMY_FORWARD = 8.0f;  // m/s along the shot's flat direction
-constexpr float ENEMY_UP = 4.5f;       // m/s up: ~0.5 m of rise, lands under fall-damage speed
-constexpr float ENEMY_FULL_RANGE = 10.0f;
+// Less than the dropkick victim launch (15.5 forward / 10.5 up): the bullet
+// already did the damage, but the shove is the gun's identity, so it has to
+// read at a glance. Feel retune: the old 8 / 4.5 was 0.45 s of air, ~3.6 m
+// and no ground bounce (touchdown under the rpg_game.cpp bounce threshold).
+// Close range is now ~2.0 m of rise, ~0.9 s of air, ~12 m to first
+// touchdown plus a bounce; the 9 m/s touchdown stays under fall-damage
+// speed (13). Full strength inside ENEMY_FULL_RANGE, easing to
+// ENEMY_MIN_SCALE at ENEMY_FAR_RANGE (still a visible 5.9 / 4.1 shove).
+constexpr float ENEMY_FORWARD = 13.0f; // m/s along the shot's flat direction
+constexpr float ENEMY_UP = 9.0f;       // m/s up: ~2.0 m of rise, bounces, lands under fall-damage speed
+constexpr float ENEMY_FULL_RANGE = 12.0f;
 constexpr float ENEMY_FAR_RANGE = 40.0f;
-constexpr float ENEMY_MIN_SCALE = 0.40f;
+constexpr float ENEMY_MIN_SCALE = 0.45f;
 constexpr float BIG_SCALE = 0.35f;     // brutes/tanks/bosses shrug most of it off (as dropkick)
 
 inline float enemyScale(float distance) {

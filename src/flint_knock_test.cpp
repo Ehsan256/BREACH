@@ -25,7 +25,7 @@ int runFlintKnockTests(Game&) {
     check("aim straight down launches straight up at full impulse",
           nearEq(down.y, flint::SELF_IMPULSE) && nearEq(down.x, 0) && nearEq(down.z, 0));
     check("down-shot apex clears a jump by about 3x",
-          down.y * down.y / 40.0f > 2.9f && down.y * down.y / 40.0f < 3.1f);   // v^2/2g, g=20
+          down.y * down.y / 40.0f > 3.4f && down.y * down.y / 40.0f < 3.8f);   // v^2/2g, g=20
     Vec3 level = flint::selfKnockVelocity({0, 0, 0}, {0, 0, -1}, true);
     check("level grounded shot hops backward with the minimum pop",
           nearEq(level.z, flint::SELF_IMPULSE) && nearEq(level.y, flint::GROUND_POP));
@@ -73,6 +73,12 @@ int runFlintKnockTests(Game&) {
           flint::enemyScale(25.0f) < 1.0f && flint::enemyScale(25.0f) > flint::ENEMY_MIN_SCALE);
     check("enemy shove is gentler than the dropkick launch",
           flint::ENEMY_FORWARD < dropkick::KNOCK_FORWARD && flint::ENEMY_UP < dropkick::KNOCK_UP);
+    // Feel retune: close-range shove is a visible throw that bounces
+    // (touchdown over the 8.5 rpg_game.cpp threshold), far shove still moves.
+    check("enemy shove throws and bounces, far shove still shoves",
+          flint::ENEMY_FORWARD >= 12.0f && flint::ENEMY_UP > 8.5f && flint::ENEMY_UP < 13.0f &&
+          flint::ENEMY_FORWARD * flint::enemyScale(40.0f) > 5.0f &&
+          flint::enemyScale(flint::ENEMY_FULL_RANGE) == 1.0f);
 
     // ---- weapon definition vs the other hand cannons ----
     const WeaponDef& d = WEAPONS[W_FLINTKNOCK];
@@ -240,7 +246,8 @@ int runFlintKnockTests(Game&) {
     gm.adsT = 1; gm.aiming = true; gm.bloom = 0; rnd01Seed(831);
     gm.tryFire();
     check("hit enemy takes damage and is shoved away",
-          gm.enemies[0].health < 500 && gm.enemies[0].launch.active && gm.enemies[0].flyVel.z < -5.0f);
+          gm.enemies[0].health < 500 && gm.enemies[0].launch.active && gm.enemies[0].flyVel.z < -10.0f &&
+          gm.enemies[0].flyVel.y > 7.0f);
 
     g_set = settings; prog::g_prof = profile0;
     prog::g_profDirty = dirty; prog::g_profReadOnly = readOnly;

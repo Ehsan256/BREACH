@@ -97,7 +97,7 @@ bool ModeState::consumeStreak(int id, int type) {
     events.push_back({ ModeEvent::STREAK_USED, id, type });
     return true;
 }
-static bool streakMode(int mode) { return mode != PVP_EVOLUTION && mode != PVP_KNIVES && !pvpRocketArenaMode(mode); }
+static bool streakMode(int mode) { return mode != PVP_EVOLUTION && mode != PVP_KNIVES && mode != PVP_LOOT && !pvpRocketArenaMode(mode); }   // LOOT RUN: no streaks (extraction-zone camping)
 void ModeState::addPoints(const PvpMatch& m, int id, int points) {
     if (!streakMode(m.mode) || points <= 0 || !m.find(id)) return;
     PlStreak& s = st(id);

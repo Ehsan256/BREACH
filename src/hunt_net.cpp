@@ -312,6 +312,17 @@ void Game::huntNetUpdate(float dt){
     for(auto& p:net.players())if(!p.local){if(net.isHost())p.huntVisible=huntCanObserve(pvpLocalId(),p.id);else if(netSnapshotAge(p.huntSeen)>.6f)p.huntVisible=false;}
 }
 
+int huntAimedPropKind(int map,const Vec3& eye,const Vec3& dir,float maxDist){
+    // Aim-to-copy: nearest authored prop fixture under the crosshair.
+    // -1 = X rolls a random disguise (or returns to human).
+    int best=-1;float bestT=maxDist;
+    for(const auto& f:huntFixtures(map)){
+        if(f.kind<HD_CRATE||!huntPropValid(map,f.kind))continue;
+        float t0,t1;if(!rayAABB(eye,dir,huntFixtureBounds(f),t0,t1))continue;
+        if(t0>.1f&&t0<bestT){bestT=t0;best=f.kind;}
+    }
+    return best;
+}
 void Game::huntLocalControls(float dt){
     if(!huntOn())return;
     const int id=pvpLocalId();const auto* p=hunt.find(id);
@@ -322,12 +333,16 @@ void Game::huntLocalControls(float dt){
     if(!p||!p->admitted||pvpm.over)return;
     if(p->status==HUNT_DOWNED){player.crouched=true;player.sprinting=false;aiming=false;}
     if(!huntCanAct(id))return;
-    if(hunt.phase==HUNT_PREPARATION&&!hunt.hunter(id))for(int klass=0;klass<HUNT_CLASS_COUNT;++klass)if(pressed[VK_F1+klass])huntSendInput(HUNT_SELECT_CLASS,klass);
+    if(!hunt.propPanic&&hunt.phase==HUNT_PREPARATION&&!hunt.hunter(id))for(int klass=0;klass<HUNT_CLASS_COUNT;++klass)if(pressed[VK_F1+klass])huntSendInput(HUNT_SELECT_CLASS,klass);
     // Hunt replaces portable thermal and the legacy Hunter powers with E scan.
     const bool hunter=hunt.hunter(id);
     if(hunter&&pressed['E']){huntSendInput(HUNT_SCAN);huntNet.deviceUntil=hunt.clock+.75f;pressed['E']=false;}
-    if(!hunter&&pressed['X'])huntSendInput(HUNT_DISGUISE);
-    if(!hunter&&p->prop<0){
+    if(!hunter&&pressed['X']){
+        float wall=6.f;Vec3 normal;const Vec3 eye=cameraPos(),dir=cameraForward(false);
+        if(rayWorld(eye,dir,6.f,wall,normal))wall=std::max(0.f,wall-.02f);else wall=6.f;
+        huntSendInput(HUNT_DISGUISE,huntAimedPropKind(mapIndex,eye,dir,wall));   // aim at an object to copy it; aim at nothing for random/human
+    }
+    if(!hunter&&p->prop<0&&!hunt.propPanic){   // no class ability / heal / interact in Prop Panic
         if(pressed['Q']){huntSendInput(HUNT_CLASS_ABILITY);huntNet.deviceUntil=hunt.clock+.75f;}
         if(pressed['H']){int target=-1;float nearest=hunt.rules.reviveRange;for(const auto& ally:hunt.players)if(ally.id!=id&&!hunt.hunter(ally.id)&&ally.status==HUNT_ALIVE){Vec3 delta=ally.pos-player.pos;float distance=length(delta);if(distance<nearest&&dot(normalize(delta),cameraForward(false))>.55f){nearest=distance;target=ally.id;}}huntSendInput(HUNT_HEAL,target);}
         if(pressed['E'])huntWorldUseNearby();
@@ -335,7 +350,7 @@ void Game::huntLocalControls(float dt){
     for(int key:{'Q','Z','X','H'})pressed[key]=false;
     if(hunter)pressed['C']=false;
     int target=-1;float nearest=hunt.rules.reviveRange;
-    if(keys['F']&&!hunter&&p->prop<0)for(const auto& b:hunt.players)if(b.id!=id&&!hunt.hunter(b.id)&&b.status==HUNT_DOWNED&&b.connected){float d=length(b.pos-player.pos);if(d<nearest&&lineOfSight(player.pos+Vec3(0,.8f,0),b.pos+Vec3(0,.5f,0))){target=b.id;nearest=d;}}
+    if(keys['F']&&!hunter&&p->prop<0&&!hunt.propPanic)for(const auto& b:hunt.players)if(b.id!=id&&!hunt.hunter(b.id)&&b.status==HUNT_DOWNED&&b.connected){float d=length(b.pos-player.pos);if(d<nearest&&lineOfSight(player.pos+Vec3(0,.8f,0),b.pos+Vec3(0,.5f,0))){target=b.id;nearest=d;}}
     if(target>0)pressed['F']=false; // Rescue shares F with the flashlight; consume it on every valid rescue frame.
     huntNet.lease-=dt;
     if(huntNet.lease<=0){
@@ -350,7 +365,22 @@ void Game::huntSpectate(float){
     if(pressed['Q'])prt.spec.target=prog::specCycle(targets,prt.spec.target,-1);
     if(pressed['E'])prt.spec.target=prog::specCycle(targets,prt.spec.target,1);
     if(std::find(targets.begin(),targets.end(),prt.spec.target)==targets.end())prt.spec.target=targets.empty()?-1:targets.front();
-    if(const auto* peer=net.findById(prt.spec.target)){
-        prt.camX=peer->rx;prt.camY=peer->ry+1.6f;prt.camZ=peer->rz;prt.camYaw=peer->rYaw;prt.camPitch=peer->pitch;
-    }else{prt.camX=0;prt.camY=-100;prt.camZ=0;prt.camYaw=0;prt.camPitch=0;}
+    // Authoritative bodies first: bot props (solo) and LAN props the hunter
+    // may not observe have no usable net peer pose, which used to drop the
+    // spectate camera to y=-100. Peer pose only refines yaw/pitch when fresh.
+    const auto* body=hunt.find(prt.spec.target);
+    const auto* vital=pvpm.find(prt.spec.target);
+    if(body||vital){
+        const Vec3 at=body?body->pos:vital->pos;
+        const float eye=body&&body->prop>=0?huntPropHeight(body->prop)+.45f:1.6f;
+        prt.camX=at.x;prt.camY=at.y+eye;prt.camZ=at.z;
+        prt.camYaw=body&&body->prop>=0?body->propYaw:0;prt.camPitch=0;
+        if(const auto* peer=net.findById(prt.spec.target);peer&&peer->huntVisible){
+            prt.camX=peer->rx;prt.camY=peer->ry+eye;prt.camZ=peer->rz;prt.camYaw=peer->rYaw;prt.camPitch=peer->pitch;
+        }
+    }else{   // nobody left to watch: hold over the arena, never under the world
+        const HuntMap* map=huntMapFor(mapIndex);
+        const Vec3 at=map?map->release.pos:player.pos;
+        prt.camX=at.x;prt.camY=at.y+6.f;prt.camZ=at.z;prt.camYaw=0;prt.camPitch=-.5f;
+    }
 }

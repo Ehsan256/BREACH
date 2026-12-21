@@ -6,6 +6,7 @@
 
 void Game::deathRaceRushHud(){
     using namespace circuit;
+    if(race.derby)return;   // circuit rush systems do not exist in the arena (and cars[1-own] is OOB in FFA)
     const int own=race.teamOf(pvpLocalId());
     if(own<0)return;
     const auto& c=race.cars[own];const auto& r=c.rush;

@@ -312,6 +312,7 @@ void settingsLoadFrom(const std::string& p) {
     FILE* f = fopen(p.c_str(), "rb");
     if (!f) return;
     bool bindingSeen[ACT_COUNT]={};
+    int settingsVersion = 0;   // absent in pre-stop-bleeding configs
     char line[512];   // last_hosts with three entries needs the room
     while (fgets(line, sizeof(line), f)) {
         char* c = strchr(line, '#');
@@ -327,7 +328,8 @@ void settingsLoadFrom(const std::string& p) {
         for (char* e = v + strlen(v); e > v && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r' || e[-1] == '\n'); ) *--e = 0;
         float fv = (float)atof(v);
         int iv = atoi(v);
-        if (!strcmp(k, "sensitivity")) g_set.sens = clampF(fv, 0.1f, 3.0f);
+        if (!strcmp(k, "settings_version")) settingsVersion = iv;
+        else if (!strcmp(k, "sensitivity")) g_set.sens = clampF(fv, 0.1f, 3.0f);
         else if (!strcmp(k, "invert_y")) g_set.invertY = iv != 0;
         else if (!strcmp(k, "fov")) g_set.fov = clampF(fv, 60.0f, 110.0f);
         else if (!strcmp(k, "viewmodel_fov")) g_set.vmFov = clampF(fv, 50.0f, 90.0f);
@@ -397,6 +399,21 @@ void settingsLoadFrom(const std::string& p) {
     // in Quick Play or carry them on the recent/favourite shelf. Drop those references; the rest
     // of the config is untouched and the next save writes the cleaned values back.
     g_set.quickModes &= ~pvpRemovedModeMask();
+    // Stop-bleeding migration (settings_version 1, one time): existing configs
+    // were saved with Quick Play ticking every new mode and host prefs forcing
+    // Chaos/grapple/emotes/editor/events/Convoy ON (capturePrefs writes every
+    // toggle, so changing registry defaults alone would not reach them).
+    // Reset QP ticks to the polished pool and those prefs to OFF once; every
+    // other setting and all key bindings are preserved. Players can re-enable
+    // any of it manually afterwards and it will stick.
+    if (settingsVersion < 1) {
+        g_set.quickModes = Settings::QUICK_MODES_DEFAULT;
+        for (const char* key : {"chaos_playlist", "grapple_all", "emotes",
+                                "map_editor", "dynamic_events", "mode_convoy",
+                                "mutator_mask"})
+            g_set.hostTogglePrefs[key] = 0;
+        g_setDirty = true;
+    }
     {
         auto dropRemoved = [](RecentMatch* list, int& count) {
             int n = 0;
@@ -464,11 +481,13 @@ void settingsLoadFrom(const std::string& p) {
         g_set.key[ACT_CHANGE_CLASS]=settingsDefaultKey(ACT_CHANGE_CLASS);
         for(int old=0;old<ACT_CHANGE_CLASS;old++)if(g_set.key[old]==g_set.key[ACT_CHANGE_CLASS]){g_set.key[ACT_CHANGE_CLASS]=freeBinding(ACT_CHANGE_CLASS);g_setDirty=true;break;}
     }
-    // Vehicle actions: an older file keeps every custom binding; each new
+    // Vehicle + Phase 7 actions: an older file keeps every custom binding; each new
+    // (photo/emote/editor were zeroed above and never restored, so the duplicate
+    // check below reset ALL bindings for existing players — stop-bleeding fix).
     // action takes its default (F / O / Backspace) unless a saved binding
     // already owns that key, then the next free one. This runs before the
     // duplicate check below so a legacy F/O binding never resets the layout.
-    for(int action:{ACT_VEHICLE_SWAP,ACT_VEHICLE_OIL,ACT_VEHICLE_RESET})if(!bindingSeen[action]){
+    for(int action:{ACT_VEHICLE_SWAP,ACT_VEHICLE_OIL,ACT_VEHICLE_RESET,ACT_PHOTO,ACT_EMOTE,ACT_EDITOR})if(!bindingSeen[action]){
         g_set.key[action]=settingsDefaultKey(action);
         for(int old=0;old<ACT_COUNT;old++)if(old!=action&&g_set.key[old]==g_set.key[action]){g_set.key[action]=freeBinding(action);g_setDirty=true;break;}
     }
@@ -484,6 +503,7 @@ bool settingsSaveTo(const std::string& p) {
     FILE* f = fopen(p.c_str(), "wb");
     if (!f) { logLine("settings: cannot write %s", p.c_str()); return false; }
     fprintf(f, "# BREACH settings (edited by the in-game Settings menu; key_* are Windows virtual-key codes)\r\n");
+    fprintf(f, "settings_version=1\r\n");
     fprintf(f, "sensitivity=%.3f\r\n", g_set.sens);
     fprintf(f, "invert_y=%d\r\n", g_set.invertY ? 1 : 0);
     fprintf(f, "fov=%.1f\r\n", g_set.fov);

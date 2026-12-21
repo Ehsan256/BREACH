@@ -94,6 +94,14 @@ int Game::runMenuTests() {
         check("Quick Play includes Evolution and Infection (bot-filled)",menuQuickMode(PVP_EVOLUTION)&&menuQuickMode(PVP_INFECTION));
         Settings fresh;
         check("Fresh configs tick Evolution for Quick Play",(fresh.quickModes>>PVP_EVOLUTION&1)!=0);
+        check("Stop-bleeding: Quick Play pool is polished modes only, new modes excluded",
+              fresh.quickModes==Settings::QUICK_MODES_DEFAULT &&
+              (fresh.quickModes>>PVP_DOM&1)&&(fresh.quickModes>>PVP_INFECTION&1)&&(fresh.quickModes>>PVP_DEATH_RACE&1) &&
+              !(fresh.quickModes>>PVP_SKYFALL&1)&&!(fresh.quickModes>>PVP_PROP&1)&&!(fresh.quickModes>>PVP_DERBY&1) &&
+              !(fresh.quickModes>>PVP_LOOT&1)&&!(fresh.quickModes>>PVP_EVOLVE&1)&&!(fresh.quickModes>>PVP_BLACKBOX&1)&&
+              !(fresh.quickModes>>PVP_CONVOY&1) &&
+              !menuQuickMode(PVP_SKYFALL)&&!menuQuickMode(PVP_PROP)&&!menuQuickMode(PVP_DERBY)&&
+              !menuQuickMode(PVP_LOOT)&&!menuQuickMode(PVP_EVOLVE)&&!menuQuickMode(PVP_BLACKBOX)&&!menuQuickMode(PVP_CONVOY));
         g_set.quickModes=1u<<PVP_EVOLUTION; mode=-1; map=-1;
         check("Quick Play picks Evolution on a suitable map",t.menuQuickPick(99,mode,map)&&mode==PVP_EVOLUTION&&menuMapAllowed(map,MODE_DEATHMATCH,mode));
         check("Infection card briefs objective, win condition and infected controls",

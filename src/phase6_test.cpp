@@ -30,8 +30,8 @@ int runPhase6Tests(Game& g) {
     failures = 0;
     {
         matchset::Config cfg;
-        check("phase6 toggles default ON", cfg.blackBoxEnabled && cfg.convoyEnabled &&
-              cfg.mutationDraft && cfg.dynamicEvents);
+        check("phase6 toggles: black box/draft ON, convoy/events OFF (stop-bleeding)", cfg.blackBoxEnabled && !cfg.convoyEnabled &&
+              cfg.mutationDraft && !cfg.dynamicEvents);
         cfg.convoyEnabled = false; cfg.dynamicEvents = false;
         matchset::Config back;
         check("phase6 toggles HC1 round-trip",
@@ -41,7 +41,8 @@ int runPhase6Tests(Game& g) {
         check("mode ids appended", PVP_BLACKBOX == 24 && PVP_CONVOY == 25 && PVP_COUNT == 26);
         check("enabled gate", p6::enabled(cfg, PVP_BLACKBOX) && !p6::enabled(cfg, PVP_CONVOY));
     }
-    // #9 BLACK BOX: pickup, 1 pt/s, drop on death, return to mid, win at 120.
+    // #9 BLACK BOX: pickup (+armor), 1 pt/s, bounty + killer window on
+    // drop, pulse-hunting bots, return to mid, win at 50.
     {
         PvpRules r = testRules();
         PvpMatch m;
@@ -52,20 +53,32 @@ int runPhase6Tests(Game& g) {
         a->pos = Vec3(0, 0, 0); b->pos = Vec3(10, 0, 10);
         m.t = 1; m.p6Tick(0.1f);
         check("case pickup at mid", m.p6.carrier == 1 && m.p6Carrier(1));
+        check("carrier armor floor + retune", a->armor >= p6::BB_ARMOR &&
+              p6::BB_TARGET == 50 && nearEq(p6::BB_TIME, 360) && nearEq(p6::BB_SLOW, .90f));
         check("carrier slowed", nearEq(m.p6SpeedScale(1), p6::BB_SLOW) && nearEq(m.p6SpeedScale(2), 1.f));
         for (int i = 0; i < 50; i++) { m.t += 0.1f; m.p6Tick(0.1f); }
         check("carrier scores 1pt/s", a->score == 5 && a->objective == 5);
         Vec3 goal;
-        check("bot hunts carrier", m.p6BotGoal(2, goal) && nearEq(goal.x, a->pos.x));
+        check("bot hunts carrier pulse", m.p6BotGoal(2, goal) && nearEq(goal.x, a->pos.x));
+        // Pulse, not wallhack: carrier teleports, bot goal stays last-known.
+        a->pos = Vec3(30, 0, 30);
+        check("bot goal is last-known, not live pos",
+              m.p6BotGoal(2, goal) && !nearEq(goal.x, 30.f));
+        a->pos = Vec3(0, 0, 0);
+        const int bScore0 = b->score;
         m.kill(2, 1, false, 0);
         check("drop on death", m.p6.carrier == -1 && !m.p6.caseHome);
+        check("kill-carrier bounty", b->score == bScore0 + p6::BB_KILL_BOUNTY);
+        check("killer pickup window", p6::bbPickupAllowed(m.t, m.p6.pickupGraceUntil, m.p6.dropKiller, 2) &&
+              !p6::bbPickupAllowed(m.t, m.p6.pickupGraceUntil, m.p6.dropKiller, 1) &&
+              p6::bbPickupAllowed(m.t + p6::BB_KILLER_WINDOW + .1f, m.p6.pickupGraceUntil, m.p6.dropKiller, 1));
         b->pos = Vec3(25, 0, 25);
         for (int i = 0; i < 220; i++) { m.t += 0.1f; m.p6Tick(0.1f); }
         check("idle case returns to mid", m.p6.caseHome && nearEq(m.p6.casePos.x, 0));
-        a->alive = true; a->health = 100; a->pos = Vec3(0, 0, 0); a->score = 119;
+        a->alive = true; a->health = 100; a->pos = Vec3(0, 0, 0); a->score = p6::BB_TARGET - 1;
         m.p6.pickupGraceUntil = 0; m.p6Tick(0.1f);
         for (int i = 0; i < 12 && !m.over; i++) { m.t += 0.1f; m.p6Tick(0.1f); }
-        check("first to 120 wins", m.over && m.winnerPlayer == 1);
+        check("first to 50 wins", m.over && m.winnerPlayer == 1);
     }
     // #10 CONVOY: infected classes, truck gate, claw damage, checkpoints,
     // respawn waves, both win conditions.
@@ -77,8 +90,21 @@ int runPhase6Tests(Game& g) {
               p6::convoyClass(INFECTION_HARPY, 0) == INFECTION_HARPY);
         check("truck claw capped", p6::convoyTruckClawDamage(INFECTION_BRUTE) == 90.f &&
               p6::convoyTruckClawDamage(INFECTION_RUNNER) == 70.f);
-        check("truck gate", p6::convoyTruckRolls(1, 0, 100) && !p6::convoyTruckRolls(0, 0, 100) &&
-              !p6::convoyTruckRolls(2, 1, 100) && !p6::convoyTruckRolls(1, 0, 0));
+        check("truck contest: 1 slows to 40%, 2+ stops, escort required",
+              p6::convoySpeedScale(1, 0, 100) == 1.f && p6::convoySpeedScale(1, 1, 100) == .4f &&
+              p6::convoySpeedScale(2, 2, 100) == 0.f && p6::convoySpeedScale(0, 0, 100) == 0.f &&
+              p6::convoyTruckRolls(1, 1, 100) && !p6::convoyTruckRolls(1, 2, 100));
+        check("convoy retune: 5:00, 1800 HP, min 75s delivery",
+              p6::CV_TIME == 300.f && p6::CV_TRUCK_HP == 1800.f &&
+              nearEq(p6::convoyTruckSpeed(49.f), 49.f / 75.f) &&
+              p6::convoyTruckSpeed(600.f) == p6::CV_TRUCK_SPEED);
+        check("route viability whitelist",
+              p6::convoyRouteViable({{-30,0,-9},{-30,0,-3},{-30,0,3},{-30,0,9}},
+                                    {{30,0,-9},{30,0,-3},{30,0,3},{30,0,9}},
+                                    {{-18,0,0},{0,0,0},{18,0,0}}) &&
+              !p6::convoyRouteViable({{-8,0,-3},{-8,0,-1},{-8,0,1},{-8,0,3}},
+                                     {{8,0,-3},{8,0,-1},{8,0,1},{8,0,3}},
+                                     {{-4,0,0},{0,0,0},{4,0,0}}));
         check("respawn waves", nearEq(p6::convoyWaveAt(1, 0), 8) && nearEq(p6::convoyWaveAt(9, 0), 16) &&
               nearEq(p6::convoyWaveAt(1, 1), 12) && nearEq(p6::convoyWaveAt(13, 1), 24));
         PvpRules r = testRules();
@@ -96,8 +122,18 @@ int runPhase6Tests(Game& g) {
         amb->pos = m.p6.truckPos + Vec3(2, 0, 0);
         const float hp0 = m.p6.truckHp, prog1 = m.p6.truckProg;
         m.p6Tick(0.1f);
-        check("contested truck halts + clawed", !m.p6.truckMoving && m.p6.truckContested &&
-              nearEq(m.p6.truckProg, prog1) && m.p6.truckHp < hp0 && amb->objective > 0);
+        check("one contester slows (not freezes), no auto claw damage",
+              m.p6.truckMoving && m.p6.truckContested && m.p6.truckSpeedScale == .4f &&
+              m.p6.truckProg > prog1 && nearEq(m.p6.truckHp, hp0));
+        check("swing claw damages truck on cadence",
+              p6::convoyTruckClaw(m, 2) > 0 && m.p6.truckHp < hp0 && amb->objective > 0 &&
+              p6::convoyTruckClaw(m, 2) == 0);   // immediate re-swing gated
+        // LOS gate: host says contester cannot see the truck -> no contest.
+        amb->infection.nextStrike = 0;
+        m.p6.contestKnown = true; m.p6.contestIds.clear();
+        m.p6Tick(0.1f);
+        check("no-LOS ambusher does not contest", !m.p6.truckContested && m.p6.truckSpeedScale == 1.f);
+        m.p6.contestKnown = false;
         check("ambusher gun kill rejected", !m.kill(2, 1, false, 0).valid);
         check("ambusher claw kill credited", m.kill(2, 1, false, -2).credited);
         check("escort respawn wave", nearEq(esc->respawnAt, p6::convoyWaveAt(m.t + 2, 0)));
@@ -112,7 +148,8 @@ int runPhase6Tests(Game& g) {
         m2.find(1)->pos = Vec3(80, 0, 80);
         m2.find(2)->pos = m2.p6.truckPos;
         m2.p6.truckHp = 50;
-        m2.t = 1; m2.timeLeft = 400; m2.p6Tick(0.1f);
+        m2.t = 1; m2.timeLeft = 400;
+        check("swing claw destroys truck", p6::convoyTruckClaw(m2, 2) > 0);
         check("destroyed truck wins for ambushers", m2.over && m2.winnerTeam == 1);
         // Clock: ambushers win on timeout.
         PvpMatch m3; m3.start(r, PVP_CONVOY);

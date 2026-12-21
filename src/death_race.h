@@ -85,6 +85,7 @@ struct DeathRaceCar {
     float driverDeadFor=0;int launchers=DEATH_RACE_LAUNCHERS_PER_LAP;
     int driver=0,gunner=0,revision=1,passed=0,destructions=0,event=0,lastDamager=0;
     int score=0;   // Phase 5 derby FFA: credited destructions by this car
+    std::array<float,8> ledger={};   // derby: hull damage taken from each car this life; wreck credit goes to the biggest contributor, not the last tap
     bool grounded=true,driverAlive=false,gunnerAlive=false;
     float nitro=60,boostCooldown=0,driftTime=0,slip=0,acceleration=0,nearMissCooldown=0;
     bool boosting=false,drifting=false,braking=false;

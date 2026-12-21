@@ -21,8 +21,19 @@ int deathRaceSurface(const Vec3& pos){
 bool DeathRaceState::collect(int team,int index){
     if(phase!=DR_RACING||team<0||team>=carCount||index<0||index>=DEATH_RACE_PICKUPS||cars[team].pickupTimers[index]>0)return false;
     auto& c=cars[team];
-    if(derby){   // arena nitro set only, respawning on the pickup timer
-        if(index>=newmodes::DERBY_NITRO_COUNT||!c.driverAlive||c.health<=0||c.respawn>0||c.rollover>0)return false;
+    if(derby){   // arena nitro + repair pads, respawning on the pickup timer
+        if(index>=newmodes::DERBY_NITRO_COUNT+newmodes::DERBY_REPAIR_COUNT||!c.driverAlive||c.health<=0||c.respawn>0||c.rollover>0)return false;
+        if(index>=newmodes::DERBY_NITRO_COUNT){
+            // Repair pad: heal 40% hull plus partial zones/tires. Per-car
+            // timer like nitro, so one car cannot deny the pad to everyone.
+            const Vec3 at=newmodes::derbyRepair(index-newmodes::DERBY_NITRO_COUNT);
+            const Vec3 offset=c.pos-at;if(offset.x*offset.x+offset.z*offset.z>3.4f*3.4f)return false;
+            if(c.health>=config.health)return false;
+            c.health=std::min(config.health,c.health+newmodes::DERBY_REPAIR_HEAL);
+            for(auto& health:c.zones)health=std::min(config.zoneHealth,health+newmodes::DERBY_REPAIR_HEAL*.5f);
+            for(auto& health:c.tires)health=std::min(config.tireHealth,health+config.tireHealth*.5f);
+            c.pickupTimers[index]=20;c.lastPickup=DR_REPAIR;++c.pickupEvent;++event;return true;
+        }
         const Vec3 at=newmodes::derbyNitro(index);
         const Vec3 offset=c.pos-at;if(offset.x*offset.x+offset.z*offset.z>2.4f*2.4f)return false;
         if(c.nitro>=config.nitroCapacity)return false;

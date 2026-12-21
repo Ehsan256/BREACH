@@ -30,6 +30,8 @@ HuntRules huntLoadRules();
 const char* huntClassName(int klass);
 const char* huntPhaseName(int phase);
 const char* huntOutcomeName(int outcome);
+struct HuntState;
+int huntScanPool(const HuntState&);   // Hunt: HUNT_SCAN_CHARGES; Prop Panic: shared 2+props/2 pool (newmodes::propScanCharges)
 struct HuntSpawn { Vec3 pos; float yaw=0; };
 struct HuntDevice { Vec3 pos; int kind=0; float radius=2; };
 struct HuntMap {

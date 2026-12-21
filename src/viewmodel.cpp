@@ -1540,7 +1540,7 @@ void Game::updateViewmodel(float dtIn) {
         vm.katanaStrike = strike; vm.katanaRoll = roll;
     } else if (meleeTimer > 0.0f && !gunBash) {
         // commando knife: the equipped gun dips out of the way, the knife hand slashes / stabs
-        const bool claw = infectionInfected(pvpLocalId());
+        const bool claw = infectedFormOn(pvpLocalId());   // Infection + EVOLVE! + Convoy ambusher
         float k = clampf(1.f - meleeTimer / (claw || meleeStage == 4 ? std::max(meleeDur,.01f) : MELEE_TIME), 0.f, 1.f);
         if (claw) k = infectionClawPose(k,.56f,pvpm.find(pvpLocalId())?pvpm.find(pvpLocalId())->infection.kind:0);
         // equipped gun lowered off screen while the knife is up

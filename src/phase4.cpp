@@ -154,7 +154,11 @@ WallRunOut wallRunStep(WallRun& s, const WallRunInput& in) {
     }
     if (expired) { s.lastWallId = s.wallId; s.active = false; return out; }
     out.active = true;
-    out.vy = -WALLRUN_SINK;
+    // Grip phase first: a slight rise easing into the sink, instead of
+    // pinning vy to -WALLRUN_SINK on the catch frame (which read as glue).
+    out.vy = s.time < WALLRUN_GRIP
+        ? 0.9f - (0.9f + WALLRUN_SINK) * (s.time / WALLRUN_GRIP)
+        : -WALLRUN_SINK;
     out.roll = 0.16f * (s.side >= 0 ? 1.f : -1.f);
     out.staminaDrain = WALLRUN_STAMINA * std::max(0.f, in.dt);
     return out;
@@ -190,7 +194,7 @@ std::vector<Superlative> superlatives(const std::vector<PlayerStats>& rows, int 
 
 void CaptionQueue::push(const std::string& text, float now, float seconds, float bearing, bool directional) {
     prune(now);
-    for (auto& c : items) if (c.text == text) { c.until = now + seconds; c.bearing = bearing; return; }
+    for (auto& c : items) if (c.text == text) { c.until = now + seconds; c.bearing = bearing; c.directional = directional; return; }
     if (items.size() >= MAX) items.erase(items.begin());
     items.push_back({text, now + seconds, bearing, directional});
 }
