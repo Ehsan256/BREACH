@@ -10,7 +10,7 @@ void check(const char* name, bool ok) {
     logLine("[phase7] %s %s", ok ? "PASS" : "FAIL", name);
     if (!ok) failures++;
 }
-bool near(float a, float b) { return std::fabs(a - b) < 0.01f; }
+bool nearEq(float a, float b) { return std::fabs(a - b) < 0.01f; }
 } // namespace
 
 int runPhase7Tests(Game& g) {
@@ -70,7 +70,7 @@ int runPhase7Tests(Game& g) {
           p7::emoteFromWheel(0, 1) == 4 && p7::emoteFromWheel(-1, 0) == 6 &&
           p7::emoteFromWheel(0, 0) == -1);
     check("emote envelope", p7::emoteEnvelope(0, 2) == 0 &&
-          near(p7::emoteEnvelope(1, 2), 1) && p7::emoteEnvelope(2, 2) == 0);
+          nearEq(p7::emoteEnvelope(1, 2), 1) && p7::emoteEnvelope(2, 2) == 0);
     // #14 layout validation / encode / caps.
     {
         p7::Layout layout; layout.arena = p7::ARENA_SKYFALL;
@@ -110,7 +110,7 @@ int runPhase7Tests(Game& g) {
               !p7::layoutDecode("BL1 0 65", junk) &&
               !p7::layoutDecode("nonsense", junk));
         check("piece centre on skyfall floor",
-              near(p7::pieceCentre(layout, layout.pieces[0]).y, 14.6f));
+              nearEq(p7::pieceCentre(layout, layout.pieces[0]).y, 14.6f));
     }
     // #15 merge accounting: 14 soldiers x 22 parts, shared looks.
     {

@@ -117,7 +117,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     // already-launched grenades/traps (other weapon ids) still resolve.
     if(weapon==dropkick::WEAPON&&attacker>=0&&attacker!=victim){
         if(!skyfallOn()&&!evolveOn()&&!dropkick::settingEnabled(matchApplied.dropkick))return false;   // forced in Skyfall/Evolve!
-        damage=std::min(damage,dropkick::pvpDamage(skyfallOn()||evolveOn()?dropkick::NORMAL:matchApplied.dropkick))*(matchApplied.mutationDraft?p6::mutDropkickScale(p6Stacks(pvpLocalId())):1.f);
+        damage=std::min(damage,dropkick::pvpDamage(skyfallOn()||evolveOn()?dropkick::SETTING_NORMAL:matchApplied.dropkick))*(matchApplied.mutationDraft?p6::mutDropkickScale(p6Stacks(pvpLocalId())):1.f);
     }
     if(attacker>=0&&attacker!=victim&&dropkickHostKnocked(attacker)&&
        (weapon==dropkick::WEAPON||weapon==-2||(weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0)))return false;

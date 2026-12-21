@@ -116,7 +116,7 @@ int runDeathRaceNetTests(Game&){
     // extended snapshot and keep all occupants attached during the roll.
     h.race.cars[0].protect=0;h.race.cars[0].speed=30;h.race.cars[0].vel=deathRaceTrackAt(2).tangent*30;
     std::vector<DeathRaceActor> roster;for(const auto& p:h.pvpm.pl)roster.push_back({p.id,p.team,p.life,p.alive,p.present&&p.connected});
-    h.race.tick(.02f,roster,{},[](const Vec3&,float){return true;});advance(.7f);
+    h.race.tick(.02f,roster,std::array<DeathRaceInput,DeathRaceState::MAX_CARS>{},[](const Vec3&,float){return true;});advance(.7f);
     check("rollover and damage replicate without detaching the gunner",h.race.cars[0].rollover>0&&a.race.cars[0].rollover>0&&std::fabs(b.race.cars[0].health-h.race.cars[0].health)<.1f&&length(c.player.pos-c.deathRaceBody(c.net.myId(),true))<.02f);
     h.keys[g_set.key[ACT_VEHICLE_RESET]]=true;advance(1.1f);h.keys[g_set.key[ACT_VEHICLE_RESET]]=false;
     check("driver recovery input rights the car on all four peers",h.race.cars[0].rollover==0&&a.race.cars[0].rollover==0&&b.race.cars[0].rollover==0&&c.race.cars[0].rollover==0);

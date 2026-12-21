@@ -13,6 +13,7 @@
 // (OFF / NORMAL 35 / HEAVY 55) is enforced here and in the host gates.
 #include "game.h"
 #include "melee_contact.h"
+#include "infection_shape.h"   // infectionHarpyHeight (harpy capsule height)
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -32,7 +33,7 @@ bool Game::dropkickReady() const {
     f.stamina = player.stamina;
     f.cooldownT = dropkickCdT;
     f.recoveryT = dropkickRecoveryT;
-    f.setting = (skyfallOn() || evolveOn()) ? dropkick::NORMAL : matchApplied.dropkick;   // forced in Skyfall/Evolve!
+    f.setting = (skyfallOn() || evolveOn()) ? dropkick::SETTING_NORMAL : matchApplied.dropkick;   // forced in Skyfall/Evolve!
     return dropkick::canTrigger(f);
 }
 

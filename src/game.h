@@ -713,6 +713,7 @@ bool netxVoiceSpeaking(Game& g, int id);          // Phase 4 speaking indicator
 bool netxVoiceMuted(Game& g, const std::string& name);
 
 namespace uikit { class Stack; }
+namespace p7 { struct Layout; }   // phase7.h: arena layout (p7LayoutCommit takes it by ref)
 class Game {
     friend struct ArmoryGameAccess;
     friend struct ArmoryUiAccess;
@@ -839,7 +840,9 @@ class Game {
     friend int runPvpDroneNetTests(Game&);
     friend void pvpNativeProbe(Game&, float);
     friend void buildLevelRelay(Game&);   // level_relay.cpp builds straight into the private level state
+    friend void buildSkyfallLevel(Game&); // level_skyfall.cpp: same, SKYFALL arena
     friend void netxGamePump(Game&);      // netx_game.cpp: voice chat / map-change rejoin
+    friend bool netxVoiceSpeaking(Game&,int); // netx_game.cpp: speaking indicator reads gameTime
     friend void serverInit(Game&);        // server.cpp: dedicated server
     friend void serverTick(Game&, float);
     friend void serverConsolePump(Game&);
@@ -1650,6 +1653,9 @@ private:
     bool p7LayoutReceive(const std::string& line);             // client LAY share
     void p7LayoutApply();             // rebuild colliders from pvpm.p7.layout
     bool p7PhotoFrozen() const;       // offline photo freeze owns update()
+    int p7Arena() const;              // p7::ARENA_* for the live mode, -1 = no editor arena
+    void p7LayoutShare();             // host: reliable LAY share of pvpm.p7.layout
+    void p7LayoutCommit(const p7::Layout& layout); // adopt + apply + share a layout
     struct P7Local {
         bool photo=false, frozen=false;
         bool wheelOpen=false; float wheelDx=0, wheelDy=0; int wheelSel=-1;
@@ -1926,6 +1932,7 @@ private:
     int mutatorMode() const { return pvpOn() ? pvpm.mode : pvpSel; }
     bool mutatorOn(int bit) const { return mutators::on(matchApplied, mutatorMode(), bit); }
     bool mutatorWeaponAllowed(int weapon) const;   // weapon-mutator predicate (mutators_game.cpp)
+    std::vector<int> mutatorLegalPool(bool pistolsOnly) const; // legal kit pool for mutatorApplyKit
     void mutatorApplyKit();                        // forced pistol/flint kit or random kit, per life
     void mutatorBanner();                          // feed line naming the active mutators
     PvpRules matchRules;                    // per-match copy of the map rules with the round / freeze overrides applied

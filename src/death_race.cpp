@@ -415,10 +415,10 @@ void DeathRaceState::tick(float dt,const std::vector<DeathRaceActor>& list,const
             const auto gate=deathRaceTrackAt(gateIndex*deathRaceTrackLength()/DEATH_RACE_GATES);
             const float before=dot(flat(old-gate.pos),gate.tangent),after=dot(flat(c.pos-gate.pos),gate.tangent);
             if(before>0||after<=0||dot(flat(c.vel),gate.tangent)<=0)continue;
-            bool near=length(flat(c.pos-gate.pos))<gate.halfWidth+9;
-            if(!near&&c.rush.route>=0){const auto branch=circuit::branch(c.rush.route,gate.distance);
-                near=length(flat(c.pos-branch.pos))<branch.halfWidth+9;}
-            if(near){credit=step;creditedGate=gateIndex;
+            bool nearGate=length(flat(c.pos-gate.pos))<gate.halfWidth+9;
+            if(!nearGate&&c.rush.route>=0){const auto branch=circuit::branch(c.rush.route,gate.distance);
+                nearGate=length(flat(c.pos-branch.pos))<branch.halfWidth+9;}
+            if(nearGate){credit=step;creditedGate=gateIndex;
                 crossedAt=time-dt+dt*(-before/std::max(.001f,after-before));break;}
         }
         if(credit){

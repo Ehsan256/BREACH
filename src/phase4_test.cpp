@@ -10,7 +10,7 @@ void check(const char* name, bool ok) {
     logLine("[phase4] %s %s", ok ? "PASS" : "FAIL", name);
     if (!ok) failures++;
 }
-bool near(float a, float b) { return std::fabs(a - b) < 0.001f; }
+bool nearEq(float a, float b) { return std::fabs(a - b) < 0.001f; }
 } // namespace
 
 int runPhase4Tests(Game& g) {
@@ -65,11 +65,11 @@ int runPhase4Tests(Game& g) {
     }
     // #7 party lobby.
     {
-        check("handicap clamp/snap", near(p4::clampHandicap(3.f), 2.f) &&
-              near(p4::clampHandicap(0.1f), 0.5f) && near(p4::clampHandicap(1.13f), 1.25f));
+        check("handicap clamp/snap", nearEq(p4::clampHandicap(3.f), 2.f) &&
+              nearEq(p4::clampHandicap(0.1f), 0.5f) && nearEq(p4::clampHandicap(1.13f), 1.25f));
         check("special-health handicap cap",
-              near(p4::handicapForMode({2, 2, 2}, true).hp, 1.25f) &&
-              near(p4::handicapForMode({2, 2, 2}, false).hp, 2.f));
+              nearEq(p4::handicapForMode({2, 2, 2}, true).hp, 1.25f) &&
+              nearEq(p4::handicapForMode({2, 2, 2}, false).hp, 2.f));
         check("progression disabled by handicap/cheats",
               p4::progressionAllowed(false, {{1, 1, 1}}) &&
               !p4::progressionAllowed(false, {{1.5f, 1, 1}}) &&
@@ -105,7 +105,7 @@ int runPhase4Tests(Game& g) {
         check("race bot brakes for curvature", p4::raceBotControl(in).throttle < 0);
         in.stuckFor = 3;
         check("race bot recovers stuck", p4::raceBotControl(in).reverse);
-        check("rubber-band capped", near(p4::rubberBandScale(0), 1.f) &&
+        check("rubber-band capped", nearEq(p4::rubberBandScale(0), 1.f) &&
               p4::rubberBandScale(500) <= 1.f + p4::RUBBER_BAND_CAP + 0.001f);
     }
     // #14 wall-run.
@@ -115,7 +115,7 @@ int runPhase4Tests(Game& g) {
         in.wallId = 3; in.side = 1; in.dt = 0.016f;
         auto out = p4::wallRunStep(s, in);
         check("wall-run engages, sinks slowly, rolls", out.active &&
-              near(out.vy, -p4::WALLRUN_SINK) && out.roll > 0 && out.staminaDrain > 0);
+              nearEq(out.vy, -p4::WALLRUN_SINK) && out.roll > 0 && out.staminaDrain > 0);
         in.jumpPressed = true;
         out = p4::wallRunStep(s, in);
         check("wall-kick exits", out.wallKick && !s.active);
@@ -160,7 +160,7 @@ int runPhase4Tests(Game& g) {
         s.pl.push_back(p);
         PvpSnapshot back;
         check("PV P4 extension round-trip", pvpDecodeState(pvpEncodeState(s).c_str(), back) &&
-              back.pl.size() == 1 && near(back.pl[0].handicapHp, 1.5f) &&
+              back.pl.size() == 1 && nearEq(back.pl[0].handicapHp, 1.5f) &&
               back.pl[0].dropkickKills == 2 && back.pl[0].firstBlood);
     }
     // PL party extension round-trip.
@@ -175,7 +175,7 @@ int runPhase4Tests(Game& g) {
         PvpPostMatch back;
         check("PL party extension round-trip", pvpDecodePost(pvpEncodePost(post).c_str(), back) &&
               back.queuedMode == PVP_FFA && back.handicaps.size() == 1 &&
-              near(back.handicaps[0].hp, 1.5f));
+              nearEq(back.handicaps[0].hp, 1.5f));
     }
     return failures;
 }

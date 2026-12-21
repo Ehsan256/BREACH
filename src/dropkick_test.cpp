@@ -15,7 +15,7 @@ int runDropkickTests(Game&) {
         logLine("[dropkick] %s %s", ok ? "PASS" : "FAIL", name);
     };
     using namespace dropkick;
-    auto near = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
+    auto nearEq = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
 
     // ---- pure trigger gates ----
     Facts f; f.airborne = true; f.forwardSpeed = 7.0f; f.stamina = 1.0f;
@@ -41,9 +41,9 @@ int runDropkickTests(Game&) {
 
     // ---- stamina bill ----
     bool exh = false;
-    check("kick costs 45 percent of the pool", near(payStamina(1.0f, exh), 0.55f) && !exh);
+    check("kick costs 45 percent of the pool", nearEq(payStamina(1.0f, exh), 0.55f) && !exh);
     check("kick from half a tank leaves 5 percent and exhausts",
-          near(payStamina(0.50f, exh), 0.05f) && exh);
+          nearEq(payStamina(0.50f, exh), 0.05f) && exh);
     check("exhaustion clears only at 60 percent",
           clearExhaustion(0.59f, true) && !clearExhaustion(0.60f, true));
     check("two kicks need a full regen cycle between them",
@@ -53,11 +53,11 @@ int runDropkickTests(Game&) {
     check("PvP damage is moderate, under the 55 knife/bash", PVP_DAMAGE == 35.0f && PVP_DAMAGE < 55.0f);
     check("AI damage beats a knife hit", AI_DAMAGE == 90.0f && AI_DAMAGE > 55.0f);
     Vec3 kb = knockback(Vec3(0, 0, -1));
-    check("knockback launches forward and up", near(kb.x, 0) && near(kb.y, KNOCK_UP) && near(kb.z, -KNOCK_FORWARD));
+    check("knockback launches forward and up", nearEq(kb.x, 0) && nearEq(kb.y, KNOCK_UP) && nearEq(kb.z, -KNOCK_FORWARD));
     Vec3 kb2 = knockback(Vec3(3, 0, 4), AI_KNOCK_SCALE);
     check("knockback normalizes facing and scales for AI",
-          near(std::sqrt(kb2.x * kb2.x + kb2.z * kb2.z), KNOCK_FORWARD * AI_KNOCK_SCALE) &&
-          near(kb2.y, KNOCK_UP * AI_KNOCK_SCALE));
+          nearEq(std::sqrt(kb2.x * kb2.x + kb2.z * kb2.z), KNOCK_FORWARD * AI_KNOCK_SCALE) &&
+          nearEq(kb2.y, KNOCK_UP * AI_KNOCK_SCALE));
     check("flat-ground landing from the launch stays under fall-damage speed",
           KNOCK_UP < 13.0f);   // FALL_SAFE_SPEED, collision.h
 
@@ -127,14 +127,14 @@ int runDropkickTests(Game&) {
 
     // ---- challenge ----
     {
-        ChallengeDef c; c.kind = CH_DROPKICK_KILLS; c.target = 3;
+        prog::ChallengeDef c; c.kind = prog::CH_DROPKICK_KILLS; c.target = 3;
         check("challenge text explains the input",
-              challengeText(c).find("DROPKICK") != std::string::npos);
+              prog::challengeText(c).find("DROPKICK") != std::string::npos);
         bool progressed = false;
         for (int day = 0; day < 90 && !progressed; day++) {
-            ChallengeDef d[3]; dailyChallenges(day, d);
-            for (int i = 0; i < 3; i++) if (d[i].kind == CH_DROPKICK_KILLS) {
-                Profile p; award(p, XPE_KILL, WEAPON, 1, day);
+            prog::ChallengeDef d[3]; prog::dailyChallenges(day, d);
+            for (int i = 0; i < 3; i++) if (d[i].kind == prog::CH_DROPKICK_KILLS) {
+                prog::Profile p; prog::award(p, prog::XPE_KILL, WEAPON, 1, day);
                 progressed = p.dprog[i] == 1;
             }
         }
@@ -167,7 +167,7 @@ int runDropkickTests(Game&) {
     gm.melee();
     check("melee binding starts the dropkick, not the knife",
           gm.meleeStage == 4 && gm.dropkickActive());
-    check("stamina is paid on trigger", near(gm.player.stamina, 0.55f));
+    check("stamina is paid on trigger", nearEq(gm.player.stamina, 0.55f));
     for (int i = 0; i < 30 && gm.meleeTimer > 0; i++) gm.updateWeapons(1.0f / 60);
     check("cone hit deals AI damage", gm.enemies[0].health < 500 - AI_DAMAGE + 1 && gm.enemies[0].alive);
     check("victim is launched forward and up",
@@ -193,7 +193,7 @@ int runDropkickTests(Game&) {
     fresh();
     gm.melee();
     for (int i = 0; i < 30 && gm.meleeTimer > 0; i++) gm.updateWeapons(1.0f / 60);
-    check("whiffed kick still pays full stamina", near(gm.player.stamina, 0.55f));
+    check("whiffed kick still pays full stamina", nearEq(gm.player.stamina, 0.55f));
     fresh(); gm.player.stamina = 0.49f;
     check("tired player is not dropkick-ready", !gm.dropkickReady());
     gm.melee();
@@ -204,7 +204,7 @@ int runDropkickTests(Game&) {
     check("backward jump is not dropkick-ready", !gm.dropkickReady());
     fresh(); gm.player.stamina = 0.55f; gm.melee();
     check("kick from 55 percent exhausts the player",
-          gm.meleeStage == 4 && gm.dropkickExhausted && near(gm.player.stamina, 0.10f));
+          gm.meleeStage == 4 && gm.dropkickExhausted && nearEq(gm.player.stamina, 0.10f));
 
     // Behind / out of cone is not hit.
     fresh(); addEnemy({0, 0, 2.2f}, 500);
@@ -217,7 +217,7 @@ int runDropkickTests(Game&) {
     check("OFF setting is not dropkick-ready", !gm.dropkickReady());
     gm.melee();
     check("OFF setting falls back to the ordinary swing, stamina untouched",
-          gm.meleeStage != 4 && near(gm.player.stamina, 1.0f));
+          gm.meleeStage != 4 && nearEq(gm.player.stamina, 1.0f));
     gm.meleeTimer = 0; gm.matchApplied.dropkick = SETTING_HEAVY;
     check("HEAVY setting is dropkick-ready", gm.dropkickReady());
     gm.matchApplied.dropkick = SETTING_NORMAL;

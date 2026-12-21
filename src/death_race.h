@@ -139,7 +139,10 @@ struct DeathRaceState {
     bool collect(int team,int pickup);
     void recover(int team,bool wreck);
     void tick(float dt,const std::vector<DeathRaceActor>&,const std::array<DeathRaceInput,MAX_CARS>&,const DeathRaceObstacle& blocked={});
-    void tick(float dt,const std::vector<DeathRaceActor>& list,const std::array<DeathRaceInput,2>& two,const DeathRaceObstacle& blocked={}){
+    // Two-car convenience wrapper. Deliberately NOT named tick: an overload
+    // differing only in array<2> vs array<MAX_CARS> makes brace-init calls
+    // (tick(dt,list,{}), tick(dt,list,{a,b})) ambiguous.
+    void tickTwo(float dt,const std::vector<DeathRaceActor>& list,const std::array<DeathRaceInput,2>& two,const DeathRaceObstacle& blocked={}){
         std::array<DeathRaceInput,MAX_CARS> all;all[0]=two[0];all[1]=two[1];tick(dt,list,all,blocked);}
 };
 std::string deathRaceEncode(const DeathRaceState&);
