@@ -5,6 +5,7 @@
 namespace matchset {
 
 const char* const SKILL_NAMES[SKILL_COUNT] = { "EASY", "NORMAL", "HARD", "EXPERT" };
+const char* dropkickName(int s) { return s <= DROPKICK_OFF ? "OFF" : s >= DROPKICK_HEAVY ? "HEAVY" : "NORMAL"; }
 
 namespace {
 const int ROUND_PRESETS[] = { 0, 60, 90, 120, 180, 300, 420, 600, 900, 1200, 1800 };
@@ -26,11 +27,12 @@ void Config::clamp() {
     freezeSeconds = freezeSeconds < 0 ? -1 : FREEZE_PRESETS[freezePresetIndex(freezeSeconds)];
     if (!cheats) godMode = false;
     stamina = std::max(STAMINA_NONE, std::min(STAMINA_INFINITE, stamina));
+    dropkick = std::max(DROPKICK_OFF, std::min(DROPKICK_HEAVY, dropkick));
 }
 bool Config::operator==(const Config& o) const {
     return maxPlayers == o.maxPlayers && roundSeconds == o.roundSeconds && freezeSeconds == o.freezeSeconds && friendlyFire == o.friendlyFire &&
            infiniteAmmo == o.infiniteAmmo && evolutionDogs == o.evolutionDogs && evolutionChaos == o.evolutionChaos && evolutionGunsPerRotation==o.evolutionGunsPerRotation && infiniteWarmup == o.infiniteWarmup && autoBalance == o.autoBalance &&
-           allowTeamSwitch == o.allowTeamSwitch && cheats == o.cheats && godMode == o.godMode && stamina == o.stamina &&
+           allowTeamSwitch == o.allowTeamSwitch && cheats == o.cheats && godMode == o.godMode && stamina == o.stamina && dropkick == o.dropkick &&
            infectionPreset == o.infectionPreset && infectionRespawns == o.infectionRespawns && infectionRescue == o.infectionRescue &&
            christmasStageSelection == o.christmasStageSelection;
 }

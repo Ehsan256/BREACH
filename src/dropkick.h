@@ -35,6 +35,72 @@ constexpr float MIN_FORWARD_SPEED = 5.6f; // m/s along facing: walk is 5.3, spri
 constexpr float REACH = 3.1f;         // metres, a little past the 2.7 m knife / 2.85 m host melee reach
 constexpr float CONE_DEG = 50.0f;     // frontal half-angle (knife/bash use 55)
 constexpr float PVP_DAMAGE = 35.0f;   // vs knife/bash 55 and katana 85: the launch is the weapon
+constexpr float HEAVY_DAMAGE = 55.0f; // host HEAVY setting: knife/bash damage plus the launch
+
+// Host match setting (match_settings.h Config::dropkick, synced in LCFG).
+enum Setting { SETTING_OFF = 0, SETTING_NORMAL = 1, SETTING_HEAVY = 2 };
+inline int clampSetting(int s) { return s < SETTING_OFF ? SETTING_OFF : s > SETTING_HEAVY ? SETTING_HEAVY : s; }
+inline bool settingEnabled(int s) { return clampSetting(s) != SETTING_OFF; }
+// Player/bot damage for a setting; OFF is 0 because the kick never starts
+// (the melee press falls back to the ordinary swing, no stamina paid).
+inline float pvpDamage(int s) { return clampSetting(s) == SETTING_HEAVY ? HEAVY_DAMAGE
+                                      : clampSetting(s) == SETTING_NORMAL ? PVP_DAMAGE : 0.0f; }
+
+// Victim knockdown: a kicked player/bot is thrown to the ground on landing
+// and stays down about a second (the last GETUP_TIME is the get-up), unable
+// to fire, move, sprint or melee (looking stays free). Two seconds of
+// knockdown immunity after getting up stop stun-lock chains; a kick during
+// immunity still damages and launches, it just cannot knock down again.
+constexpr float KNOCKDOWN_TIME = 1.0f;  // total time on the ground, get-up included
+constexpr float GETUP_TIME = 0.35f;     // tail of KNOCKDOWN_TIME spent rising
+constexpr float KNOCK_IMMUNE = 2.0f;    // post-get-up knockdown immunity
+constexpr float KNOCK_PENDING_MAX = 4.0f; // longest flight that still ends in a knockdown
+
+struct KnockState {
+    float pendingT = 0;   // armed by the host, waiting for touchdown
+    float downT = 0;      // seconds of knockdown left (get-up included)
+    float immuneT = 0;    // seconds of post-get-up immunity left
+    bool down() const { return downT > 0; }
+    bool pending() const { return pendingT > 0; }
+    bool immune() const { return immuneT > 0; }
+    void clear() { pendingT = downT = immuneT = 0; }
+    // Host arms the knockdown at the kick. Rejected while already down,
+    // already armed, or immune: that rejection is the anti-chain rule.
+    bool arm() {
+        if (downT > 0 || pendingT > 0 || immuneT > 0) return false;
+        pendingT = KNOCK_PENDING_MAX;
+        return true;
+    }
+    // Advance one tick. `grounded` is the victim's own touchdown truth
+    // (owner-simulated movement); `alive` false cancels everything, so a
+    // victim who dies from the kick or the fall is never knocked down.
+    // Returns true on the frame the knockdown starts.
+    bool tick(float dt, bool grounded, bool alive) {
+        if (!alive) { clear(); return false; }
+        if (downT > 0) {
+            downT -= dt;
+            if (downT <= 0) { downT = 0; immuneT = KNOCK_IMMUNE; }
+            return false;
+        }
+        if (pendingT > 0) {
+            if (grounded) { pendingT = 0; downT = KNOCKDOWN_TIME; return true; }
+            pendingT = std::max(0.0f, pendingT - dt);
+            return false;
+        }
+        immuneT = std::max(0.0f, immuneT - dt);
+        return false;
+    }
+    // Fallen-pose weight 0..1 for rendering and the victim camera: a fast
+    // drop, a held sprawl, then the get-up over the last GETUP_TIME.
+    float pose() const {
+        if (downT <= 0) return 0.0f;
+        const float elapsed = KNOCKDOWN_TIME - downT;
+        auto smooth = [](float x) { x = std::max(0.0f, std::min(1.0f, x)); return x * x * (3 - 2 * x); };
+        if (elapsed < 0.12f) return smooth(elapsed / 0.12f);
+        if (downT > GETUP_TIME) return 1.0f;
+        return smooth(downT / GETUP_TIME);
+    }
+};
 constexpr float AI_DAMAGE = 90.0f;    // vs zombies/AI, above a knife hit so the kick clears a doorway
 constexpr float KNOCK_FORWARD = 11.0f;// m/s horizontal launch (RPG blast centre is 24)
 constexpr float KNOCK_UP = 6.5f;      // m/s vertical: ~1.1 m of rise, lands under fall-damage speed on flat ground
@@ -49,6 +115,7 @@ struct Facts {
     float stamina = 0;          // 0..1
     float cooldownT = 0;        // seconds of cooldown floor left
     float recoveryT = 0;        // seconds of landing recovery left
+    int setting = SETTING_NORMAL; // host match setting; OFF never triggers
 };
 
 inline float staminaRequired(bool exhausted) { return exhausted ? EXHAUST_CLEAR : STAMINA_MIN; }
@@ -56,7 +123,7 @@ inline float staminaRequired(bool exhausted) { return exhausted ? EXHAUST_CLEAR 
 // Every gate in one place: standing, walking, backward, slow-jump, tired and
 // repeat kicks all fail here, on the client and in the host check alike.
 inline bool canTrigger(const Facts& f) {
-    return f.airborne && !f.usedThisAir && f.forwardSpeed >= MIN_FORWARD_SPEED &&
+    return settingEnabled(f.setting) && f.airborne && !f.usedThisAir && f.forwardSpeed >= MIN_FORWARD_SPEED &&
            f.stamina >= staminaRequired(f.exhausted) && f.cooldownT <= 0 && f.recoveryT <= 0;
 }
 

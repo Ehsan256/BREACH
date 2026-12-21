@@ -56,6 +56,16 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if (infectionOn() && pvpm.infection.phase != INFECTION_ACTIVE) return false;
     PvpPlayer* target=pvpm.find(victim);
     if(!target||!target->alive||target->health<=0||pvpm.isProtected(victim))return false;
+    // Dropkick host rules: OFF refuses kick damage outright, NORMAL/HEAVY cap
+    // it host-side (fall credit below re-labels world damage later and is
+    // not capped). A knocked-down attacker cannot deal direct damage;
+    // already-launched grenades/traps (other weapon ids) still resolve.
+    if(weapon==dropkick::WEAPON&&attacker>=0&&attacker!=victim){
+        if(!dropkick::settingEnabled(matchApplied.dropkick))return false;
+        damage=std::min(damage,dropkick::pvpDamage(matchApplied.dropkick));
+    }
+    if(attacker>=0&&attacker!=victim&&dropkickHostKnocked(attacker)&&
+       (weapon==dropkick::WEAPON||weapon==-2||(weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0)))return false;
     if(victim==pvpLocalId()&&!net.active()&&matchApplied.godActive())return false;   // match settings cheat: god mode
     // Host-simulated traps and already-launched grenades survive their owner's
     // death. Direct shots/melee still require an active, living participant.
@@ -120,7 +130,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         const float distance=shooter?length(target->pos-shooter->pos):length(target->pos-source);
         damage*=pvpEvolutionDamageMultiplier(weapon,distance);
         if(weapon==PVP_EVOLUTION_MELEE_WEAPON)damage=std::min(damage,55.f);
-        if(weapon==dropkick::WEAPON)damage=std::min(damage,dropkick::PVP_DAMAGE);
+        if(weapon==dropkick::WEAPON)damage=std::min(damage,dropkick::pvpDamage(matchApplied.dropkick));
         // Spawn protection is a shield for repositioning, not a free first
         // shot: dealing direct damage ends it at once. Launcher blasts are
         // exempt because the launch itself already ended protection and the

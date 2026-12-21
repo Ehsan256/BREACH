@@ -495,6 +495,7 @@ struct Enemy {
     bool goalLevelMiss = false;  // the current path ends at the nearest reachable spot, not at the goal's own level (aiMoveTo)
     int hitPart = 0;             // last body part hit: 0 none, 1 head, 2 torso, 3 arm, 4 leg (enemyHitReact, D2)
     float staggerT = 0, barkCd = 0;   // torso/arm hit stagger (slows + blends the flinch), per-enemy bark cooldown (D2 / D8)
+    dropkick::KnockState knock;       // dropkick knockdown (PvP bots; zombies keep flight + stagger)
     rpg::Launch launch;               // RPG blast: tumble state of this body (AI soldiers, PvP bots, remote players); rpg_game.cpp
     Vec3 flyVel;                      // ballistic velocity while launch.active (the AI does not run meanwhile)
 };
@@ -1988,9 +1989,17 @@ private:
     void dropkickStrike();             // contact frame: frontal cone, damage + launch
     void dropkickTick(float dt);       // cooldown / recovery / exhaustion / landing bookkeeping
     bool dropkickHostGate(int shooter); // LAN host: presentation + loco + per-player cooldown
-    void dropkickLaunchVictim(int kicker, int victim, const Vec3& impulse, const Vec3& from); // host/offline: RK impulse or local launch
+    void dropkickLaunchVictim(int kicker, int victim, const Vec3& impulse, const Vec3& from); // host/offline: RK + DK knockdown arm, or local launch
+    bool dropkickKnocked() const { return knockLocal.down(); }        // local victim is on the ground
+    float dropkickPose() const { return knockLocal.pose(); }          // fallen weight for camera / viewmodel
+    bool dropkickHostKnocked(int id) const;                           // host: this player/bot is down (damage reports refused)
+    bool dropkickRead(int sender, const std::string& line);           // client: host "DK" knockdown arm (net_throwable.cpp)
+    void dropkickArmBot(Enemy& e);                                    // host/offline: arm a PvP bot's knockdown
     float dropkickCdT = 0, dropkickRecoveryT = 0;
     bool dropkickUsedAir = false, dropkickExhausted = false, dropkickWasAir = false;
+    dropkick::KnockState knockLocal;                       // local player's knockdown (host-armed via DK)
+    std::map<int, dropkick::KnockState> knockHost;         // host only: knockdown per player/bot id (immunity + refusal)
+    std::map<int, int> knockSeen;                          // client: DK ids already applied (reliable resend dedupe)
     std::map<int, float> dropkickHostCd; // host only: last accepted kick per player (gameTime)
     std::map<int, int> dropkickCredit;   // host/offline: victim -> kicker, for fall-kill credit
     std::map<int, float> dropkickCreditAt; // when the kick landed (credit expires after 6 s)

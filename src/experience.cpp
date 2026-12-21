@@ -250,7 +250,7 @@ void Game::experienceDraw(const Mat4& vp) {
     else if(pvpOn()&&pvpm.mode==PVP_EVOLUTION)goal="KILL WITH THE ASSIGNED GUN TO ADVANCE / FINAL KATANA KILL WINS";
     else if(pvpOn())goal=PVP_MODE_DESC[pvpm.mode];
     line(4,goal,cyan);
-    line(5,keyName(g_set.key[ACT_SPRINT])+" SPRINT + "+keyName(g_set.key[ACT_JUMP])+" JUMP + "+keyName(g_set.key[ACT_KNIFE])+" DROPKICK: LAUNCHES ENEMIES, COSTS HALF YOUR STAMINA",white);
+    line(5,keyName(g_set.key[ACT_SPRINT])+" SPRINT + "+keyName(g_set.key[ACT_JUMP])+" JUMP + "+keyName(g_set.key[ACT_KNIFE])+" DROPKICK: LAUNCHES + KNOCKS DOWN ENEMIES, COSTS HALF YOUR STAMINA (HOST CAN SET OFF/NORMAL/HEAVY)",white);
     line(6,"SETTINGS: HUD SIZE / CAMERA EFFECTS / KEY BINDINGS",white);
     line(7,practice?"FACE A CLEAR LANE / F12 TO PLACE YOUR TARGET":pvpOn()&&pvpm.mode==PVP_INFECTION?
         "INFECTED: TAP FIRE CLAW, HOLD LUNGE / G ABILITY / RIGHT-CLICK LISTEN":pvpOn()&&pvpm.mode==PVP_EVOLUTION?

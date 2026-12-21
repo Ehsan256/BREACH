@@ -61,13 +61,68 @@ int runDropkickTests(Game&) {
     check("flat-ground landing from the launch stays under fall-damage speed",
           KNOCK_UP < 13.0f);   // FALL_SAFE_SPEED, collision.h
 
-    // ---- third-person pose: both feet forward ----
+    // ---- host setting: OFF / NORMAL / HEAVY ----
+    check("setting damage is 0 / 35 / 55", pvpDamage(SETTING_OFF) == 0 && pvpDamage(SETTING_NORMAL) == 35.0f &&
+          pvpDamage(SETTING_HEAVY) == 55.0f && HEAVY_DAMAGE == 55.0f);
+    check("setting clamps out-of-range values", clampSetting(-3) == SETTING_OFF && clampSetting(9) == SETTING_HEAVY &&
+          !settingEnabled(SETTING_OFF) && settingEnabled(SETTING_HEAVY));
+    { Facts s = f; s.setting = SETTING_OFF;
+      check("OFF setting never triggers", !canTrigger(s));
+      s.setting = SETTING_HEAVY;
+      check("HEAVY setting triggers like NORMAL", canTrigger(s)); }
+
+    // ---- knockdown state machine ----
+    {
+        KnockState k;
+        check("knockdown arms once", k.arm() && k.pending() && !k.arm());
+        check("no knockdown while still flying", !k.tick(0.5f, false, true) && k.pending() && !k.down());
+        check("knockdown starts on touchdown", k.tick(0.01f, true, true) && k.down());
+        check("pose sprawls then holds", k.pose() >= 0 && [&]{ k.tick(0.2f, true, true); return k.pose() > 0.95f; }());
+        check("cannot re-arm while down", !k.arm());
+        for (int i = 0; i < 200 && k.down(); i++) k.tick(1.0f / 60, true, true);
+        check("down about one second, then immune", !k.down() && k.immune() && !k.arm());
+        for (int i = 0; i < 60; i++) k.tick(1.0f / 60, true, true);
+        check("still immune one second after get-up", k.immune() && !k.arm());
+        for (int i = 0; i < 70; i++) k.tick(1.0f / 60, true, true);
+        check("immunity ends after two seconds", !k.immune() && k.arm());
+        check("death cancels a pending knockdown", !k.tick(0.01f, true, false) && !k.down() && !k.pending());
+        KnockState low; low.arm();
+        check("low launch knocks down immediately", low.tick(0.001f, true, true) && low.down());
+        KnockState ledge; ledge.arm();
+        for (int i = 0; i < 300; i++) ledge.tick(1.0f / 60, false, true);
+        check("very long fall outlives the pending window", !ledge.pending() && !ledge.down());
+        KnockState getup; getup.arm(); getup.tick(0.01f, true, true);
+        for (int i = 0; i < 48; i++) getup.tick(1.0f / 60, true, true);   // 0.8 s: inside the get-up
+        check("get-up pose is partway up", getup.down() && getup.pose() > 0.05f && getup.pose() < 0.95f);
+    }
+
+    // ---- third-person pose: both feet forward, held at the contact frame ----
     {
         BodyInput in; in.pos = Vec3(0, 1, 0); in.flags = WP_DROPKICK | WP_MELEE; in.actionU = 500;
         BodyAnim b = bodySettled(in, nullptr);
         BodyPose p = bodySample(b, in, 1.0f);
         check("observer pose drives both feet forward",
-              p.foot[0].pos.z < -0.45f && p.foot[1].pos.z < -0.45f && p.pelvisY < 0.75f);
+              p.foot[0].pos.z < -0.60f && p.foot[1].pos.z < -0.60f && p.pelvisY < 0.65f && p.torsoPitch > 0.4f);
+        in.actionU = 600;   // hold window after the 0.18 s contact peak
+        BodyPose held = bodySample(b, in, 1.0f);
+        check("kick pose holds briefly after contact",
+              held.foot[0].pos.z < -0.60f && held.foot[1].pos.z < -0.60f);
+        in.actionU = 1000;
+        BodyPose done = bodySample(b, in, 1.0f);
+        check("kick pose recovers by the end", done.foot[0].pos.z > held.foot[0].pos.z + 0.3f);
+    }
+    // ---- third-person knockdown pose: flat on the ground ----
+    {
+        BodyInput in; in.pos = Vec3(0, 0, 0); in.flags = WP_KNOCKDOWN; in.actionU = 1000;
+        BodyAnim b = bodySettled(in, nullptr);
+        BodyPose p = bodySample(b, in, 1.0f);
+        check("knockdown pose is fallen and horizontal",
+              p.pelvisY < 0.35f && p.torsoPitch > 1.0f && p.foot[0].pos.y < 0.25f && p.foot[1].pos.y < 0.25f);
+        in.actionU = 0;
+        BodyPose up = bodySample(b, in, 1.0f);
+        check("get-up returns to standing", up.pelvisY > 0.8f && up.torsoPitch < 0.3f);
+        WeaponPresentation wp; wp.flags = WP_KNOCKDOWN | WP_DROPKICK;
+        check("knockdown flag passes presentation validation", validWeaponPresentation(wp));
     }
 
     // ---- challenge ----
@@ -157,6 +212,32 @@ int runDropkickTests(Game&) {
     for (int i = 0; i < 30 && gm.meleeTimer > 0; i++) gm.updateWeapons(1.0f / 60);
     check("enemy behind the kicker is untouched", gm.enemies[0].health == 500);
 
+    // ---- host setting OFF: ordinary melee, no stamina bill ----
+    fresh(); gm.matchApplied.dropkick = SETTING_OFF;
+    check("OFF setting is not dropkick-ready", !gm.dropkickReady());
+    gm.melee();
+    check("OFF setting falls back to the ordinary swing, stamina untouched",
+          gm.meleeStage != 4 && near(gm.player.stamina, 1.0f));
+    gm.meleeTimer = 0; gm.matchApplied.dropkick = SETTING_HEAVY;
+    check("HEAVY setting is dropkick-ready", gm.dropkickReady());
+    gm.matchApplied.dropkick = SETTING_NORMAL;
+
+    // ---- local knockdown flow ----
+    fresh(); gm.player.onGround = false; gm.player.vel = {0, -3.0f, -8.0f};
+    check("knockdown arms on the local victim", gm.knockLocal.arm());
+    gm.dropkickTick(1.0f / 60);
+    check("still flying: not down yet", !gm.dropkickKnocked());
+    gm.player.onGround = true; gm.player.vel = {};
+    gm.dropkickTick(1.0f / 60);
+    check("touchdown throws the victim to the ground", gm.dropkickKnocked() && gm.player.rootT > 0);
+    gm.meleeTimer = 0; gm.melee();
+    check("no melee while knocked down", gm.meleeTimer == 0);
+    check("knocked victim cannot dropkick", !gm.dropkickReady());
+    for (int i = 0; i < 90 && gm.dropkickKnocked(); i++) gm.dropkickTick(1.0f / 60);
+    check("victim gets up after about a second", !gm.dropkickKnocked() && gm.knockLocal.immune());
+    check("immunity blocks an immediate re-knockdown", !gm.knockLocal.arm());
+    gm.knockLocal.clear();
+
     // ---- host gate ----
     fresh();
     NetPlayer peer; peer.id = 2; peer.alive = true; peer.yaw = 0;
@@ -175,6 +256,14 @@ int runDropkickTests(Game&) {
     gm.net.m_players.back().loco.vel = {0, 1, -7};
     gm.net.m_players.back().presentation.flags = WP_MELEE;
     check("host rejects a report with no kick pose", !gm.dropkickHostGate(2));
+    gm.net.m_players.back().presentation.flags = WP_DROPKICK | WP_MELEE;
+    gm.gameTime += COOLDOWN;
+    gm.matchApplied.dropkick = SETTING_OFF;
+    check("host setting OFF rejects every kick report", !gm.dropkickHostGate(2));
+    gm.matchApplied.dropkick = SETTING_NORMAL;
+    gm.knockHost[2].arm(); gm.knockHost[2].tick(0.01f, true, true);
+    check("host rejects a kick from a knocked-down player", gm.dropkickHostKnocked(2) && !gm.dropkickHostGate(2));
+    gm.knockHost.clear();
 
     gm.pvpStop(); gm.net.leave();
     g_set = settings; prog::g_prof = profile;

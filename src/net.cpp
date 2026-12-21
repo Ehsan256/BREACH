@@ -782,6 +782,7 @@ void Net::configureSession(int map,bool coop,int zombie,int mode,int pvp,int dif
     int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0)|(rules.evolutionChaos?32:0)|(rules.evolutionDogs?256:0)|(evolutionGunIndex<<6);
     flags|=(std::clamp(rules.christmasStageSelection,-1,2)+1)<<9;
     flags|=(std::clamp(rules.infectionPreset,0,2)<<11)|(rules.infectionRescue?0x2000:0)|(std::clamp(rules.infectionRespawns,0,20)<<14);
+    flags|=std::clamp(rules.dropkick,matchset::DROPKICK_OFF,matchset::DROPKICK_HEAVY)<<19;   // host dropkick rule: OFF/NORMAL/HEAVY
     std::string body=std::to_string(map)+" "+std::to_string(coop)+" "+std::to_string(zombie)+" "+std::to_string(mode)+" "+std::to_string(pvp)+" "+std::to_string(difficulty)+" "+std::to_string(bots)+" "+std::to_string(started)+" "+std::to_string(capacity)+" "+std::to_string(rules.roundSeconds)+" "+std::to_string(rules.freezeSeconds)+" "+std::to_string(flags)+" "+std::to_string(std::max(matchset::STAMINA_NONE,std::min(matchset::STAMINA_INFINITE,rules.stamina)));
     if(body!=m_sessionBody){m_sessionBody=body;++sessionRevision;m_map=map;m_coop=coop;m_zombie=zombie;sessionStarted=started;sessionRules=rules;sessionRules.maxPlayers=capacity;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=difficulty;sessionBots=bots;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
     if(m_sessionJoined!=m_joinedTotal){m_sessionJoined=m_joinedTotal;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
@@ -1444,6 +1445,11 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         if(m_role==NET_CLIENT&&hostSource&&strlen(line)<=700&&evThrowable.size()<256)evThrowable.push_back({0,line});
         return;
     }
+    if(strncmp(line,"DK ",3)==0) {   // Host dropkick knockdown arm for the victim (dropkick.cpp).
+        const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
+        if(m_role==NET_CLIENT&&hostSource&&strlen(line)<=200&&evThrowable.size()<256)evThrowable.push_back({0,line});
+        return;
+    }
     if(line[0]=='R' && (line[1]=='K'||line[1]=='I') && line[2]==' ') {   // Authoritative RPG / Rocket Riot impulses.
         const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
         if(m_role==NET_CLIENT&&hostSource&&strlen(line)<=200&&evThrowable.size()<256)evThrowable.push_back({0,line});
@@ -1495,7 +1501,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     if(strncmp(line,"LCFG ",5)==0) {
         if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
         unsigned rev=0;int map,coop,zombie,mode,pvp,diff,bots,started,maxp,round,freeze,flags,stamina;
-        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags,&stamina)!=14||stamina<matchset::STAMINA_NONE||stamina>matchset::STAMINA_INFINITE||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>3||mode<0||mode>5||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>0x7ffff||((flags>>14)&31)>20||((flags>>11)&3)==3)return; // gun-index 3 is the 10-gun short race
+        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags,&stamina)!=14||stamina<matchset::STAMINA_NONE||stamina>matchset::STAMINA_INFINITE||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>3||mode<0||mode>5||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>0x1fffff||((flags>>14)&31)>20||((flags>>11)&3)==3||((flags>>19)&3)==3)return; // gun-index 3 is the 10-gun short race
         if(!requireMap(map))return;
         sessionRevision=rev;m_map=map;m_coop=coop;m_zombie=zombie;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=diff;sessionBots=bots;sessionStarted=started;
         sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.evolutionChaos=flags&32;sessionRules.evolutionDogs=flags&256;sessionRules.evolutionGunsPerRotation=((flags>>6)&3)==3?10:20+10*((flags>>6)&3);
@@ -1503,6 +1509,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         sessionRules.infectionPreset=(flags>>11)&3;
         sessionRules.infectionRescue=(flags&0x2000)!=0;
         sessionRules.infectionRespawns=(flags>>14)&31;
+        sessionRules.dropkick=(flags>>19)&3;
         sessionRules.stamina=stamina;sessionRules.cheats=sessionRules.godMode=false;sessionRules.clamp();sessionFresh=true;return;
     }
     if (strncmp(line, "LSTA ", 5) == 0 && m_role == NET_CLIENT) {
@@ -1832,7 +1839,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             if(!sender||sender->id!=shooter||!sender->alive||!victim||ep!=pvpEpoch||sl!=sender->pvpLife||tl!=victim->pvpLife||
                weapon==-1||!acceptArmory(shooter,config))return;
             // HP is a human firearm/knife report. Explosives and air support use host simulation.
-            float ceiling=weapon==-2?(head?0.f:55.f):weapon==dropkick::WEAPON?(head?0.f:dropkick::PVP_DAMAGE):weapon==KNIFE_WEAPON?KNIFE_DAMAGE:netArmoryDamageCeiling(config,head!=0,cleave!=0);   // KNIFE_WEAPON = thrown knife (throwing_knife.h)
+            float ceiling=weapon==-2?(head?0.f:55.f):weapon==dropkick::WEAPON?(head?0.f:dropkick::pvpDamage(sessionRules.dropkick)):weapon==KNIFE_WEAPON?KNIFE_DAMAGE:netArmoryDamageCeiling(config,head!=0,cleave!=0);   // KNIFE_WEAPON = thrown knife (throwing_knife.h)
             if(dmg>ceiling+.11f)return; // one-decimal wire rounding
             if(weapon==KNIFE_WEAPON){const float dx=sender->rx-victim->rx,dz=sender->rz-victim->rz,reach=KNIFE_RANGE+8.f;if(dx*dx+dz*dz>reach*reach)return;}   // a blade cannot cross the map
         }

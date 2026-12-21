@@ -31,6 +31,10 @@ int runMatchSettingsTests(Game&) {
         st.stamina = STAMINA_NONE; check(st.staminaNone(), "stamina can be disabled");
         st.stamina = 500; st.clamp(); check(st.stamina == STAMINA_INFINITE, "stamina clamps into range");
         st.stamina = -4; st.clamp(); check(st.stamina == STAMINA_NONE, "negative stamina clamps to none");
+        Config dk; check(dk.dropkick == DROPKICK_NORMAL, "dropkick defaults to NORMAL");
+        dk.dropkick = DROPKICK_HEAVY; check(Config() != dk && std::string(dropkickName(dk.dropkick)) == "HEAVY", "dropkick HEAVY is a real setting change");
+        dk.dropkick = 99; dk.clamp(); check(dk.dropkick == DROPKICK_HEAVY, "dropkick clamps high to HEAVY");
+        dk.dropkick = -2; dk.clamp(); check(dk.dropkick == DROPKICK_OFF && std::string(dropkickName(dk.dropkick)) == "OFF", "dropkick clamps low to OFF");
     }
     // ---- live match on a synthetic arena (same fixture style as the offline bot experience test)
     const auto profile = prog::g_prof; const bool dirty = prog::g_profDirty, readOnly = prog::g_profReadOnly;

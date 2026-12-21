@@ -14,7 +14,7 @@ enum Id {
     C_NONE = 0,
     C_TAB0 = 10,                                             // 10..13
     B_TEAM = 100, B_SKILL, B_ADD, B_ADD_A, B_ADD_B, B_REMOVE, B_COUNT, B_CLEAR, B_BALANCE,
-    M_MAXP = 200, M_ROUND, M_FREEZE, M_FF, M_AMMO, M_WARM, M_BAL, M_SWITCH, M_CHEATS, M_GOD, M_EVO_CHAOS, M_EVO_GUNS, M_EVO_RECON, M_STAMINA, M_INFECTION_PRESET, M_CHRISTMAS_STAGES, M_INFECTION_RESCUE,
+    M_MAXP = 200, M_ROUND, M_FREEZE, M_FF, M_AMMO, M_WARM, M_BAL, M_SWITCH, M_CHEATS, M_GOD, M_EVO_CHAOS, M_EVO_GUNS, M_EVO_RECON, M_STAMINA, M_INFECTION_PRESET, M_CHRISTMAS_STAGES, M_INFECTION_RESCUE, M_DROPKICK,
     G_RESTART_MATCH = 300, G_RESTART_ROUND, G_END, G_MAP, G_MAP_GO, G_MODE, G_MODE_GO, G_DELAY, G_SCHEDULE,
     T_SWITCH = 400,                                          // + row index
     T_KICK = 500,                                            // + row index
@@ -179,6 +179,9 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
             const std::string st = d.stamina <= STAMINA_NONE ? "NONE (NO SPRINT)" : d.stamina >= STAMINA_INFINITE ? "INFINITE" : std::to_string(d.stamina) + "%";
             row(M_STAMINA, K_CHOICE, "STAMINA", st, editable, lockWhy, d.stamina != a.stamina);
         }
+        row(M_DROPKICK, K_CHOICE, "DROPKICK",
+            d.dropkick <= DROPKICK_OFF ? "OFF" : d.dropkick >= DROPKICK_HEAVY ? "HEAVY - 55 DMG + KNOCKDOWN" : "NORMAL - 35 DMG + KNOCKDOWN",
+            editable, lockWhy, d.dropkick != a.dropkick);
         if((g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_EVOLUTION)
             row(M_EVO_GUNS,K_CHOICE,"GUNS PER ROTATION",std::to_string(d.evolutionGunsPerRotation)+(d.evolutionGunsPerRotation==10?" / SHORT - 2 ROTATIONS + FINAL KATANA":" / 2 ROTATIONS + FINAL KATANA"),editable&&g.state==ST_MENU,
                 editable?"CHOOSE BEFORE DEPLOYING / 10 IS THE SHORT SMALL-GROUP RACE":lockWhy,d.evolutionGunsPerRotation!=a.evolutionGunsPerRotation);
@@ -414,6 +417,7 @@ void Game::matchModalFrame(float dt) {
         }
         case M_EVO_GUNS: if(state==ST_MENU)d.evolutionGunsPerRotation=10*(1+(((d.evolutionGunsPerRotation/10-1+dir)%4+4)%4)); break;
         case M_INFECTION_PRESET: d.infectionRespawns = cycle(d.infectionRespawns,INFECTION_MAX_RESPAWNS+1); break;
+        case M_DROPKICK: d.dropkick = cycle(d.dropkick, 3); break;   // OFF / NORMAL / HEAVY, host-enforced
         case M_INFECTION_RESCUE: d.infectionRescue = !d.infectionRescue; break;
         case M_CHRISTMAS_STAGES: d.christmasStageSelection = cycle(d.christmasStageSelection+1,4)-1; break;
         case M_EVO_RECON: if(state==ST_MENU)d.evolutionDogs=!d.evolutionDogs; break;
