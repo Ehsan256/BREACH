@@ -8,6 +8,7 @@ bool Game::infectedFormOn(int id) const {
     // Narrow helper: creature body/claw presentation only. Infection
     // abilities stay gated on infectionOn() and never leak into EVOLVE!.
     if (infectionInfected(id)) return true;
+    if (convoyAmbusher(id)) return true;   // Phase 6: ambushers are infected forms
     if (!evolveOn()) return false;
     const auto* p = pvpm.find(id);
     return p && p->present;
@@ -21,6 +22,12 @@ void Game::nmApplyKit() {
         curWeapon = lastWeapon = W_FLINTKNOCK;
         grenades = flashGren = smokeGren = 0;
         carry = {true, W_FLINTKNOCK, W_FLINTKNOCK, -1, {}};
+        prt.spawnApplied = true;
+    } else if (convoyOn() && convoyAmbusher(pvpLocalId())) {
+        for (int w = 0; w < WEAPON_COUNT; w++) { weapons[w].mag = weapons[w].reserve = 0; }
+        curWeapon = lastWeapon = W_DEAGLE;   // empty hands: melee is the claw
+        grenades = flashGren = smokeGren = 0;
+        carry = {true, W_DEAGLE, W_DEAGLE, -1, {}};
         prt.spawnApplied = true;
     } else if (evolveOn()) {
         for (int w = 0; w < WEAPON_COUNT; w++) { weapons[w].mag = weapons[w].reserve = 0; }

@@ -60,6 +60,14 @@ const ToggleDef TOGGLES[] = {
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::evolveAbilities, false },
     { "potm_replay", "PLAY OF THE MATCH REPLAY", "Ghost-camera replay of the best moment after the match.",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::potmReplay, false },
+    { "mode_black_box", "MODE: BLACK BOX", "Carrier scores 1 pt/s, marked + pistol-only (docs/PHASE6.md).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::blackBoxEnabled, false },
+    { "mode_convoy", "MODE: CONVOY AMBUSH", "Escort the truck vs infected-class ambushers (docs/PHASE6.md).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::convoyEnabled, false },
+    { "mutation_draft", "MUTATION DRAFT", "Pick 1 of 3 upgrades each Zombie/Gauntlet wave.",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::mutationDraft, false },
+    { "dynamic_events", "DYNAMIC MAP EVENTS", "Airdrops, storms, blackouts and overclock surges.",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::dynamicEvents, false },
 };
 
 int clampValue(const ToggleDef& def, int value) {

@@ -791,6 +791,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     dshkDraw();             // dshk.cpp: the emplaced DShK 38 while the player is on it
     modesDrawWorld();
     nmDrawWorld();
+    p6DrawWorld();
     p5DrawWorld();   // Phase 5 ring/ropes/big heads/decoys   // Phase 3 loot/zone/nitro/taunt markers       // modes_glue.cpp: dog tags, crates, sentries, bomb, hardpoint pillars (no-op without a PvP match)
     waveSupportDrawWorld();
     coopTacticsDrawWorld();
@@ -1062,7 +1063,7 @@ void Game::drawHUD(const Mat4& vp) {
     { extern void tutorialDraw(Game&); tutorialDraw(*this); }   // tutorial prompt in the HUD prompt zone (tutorial_game.cpp)
     if(antiAirHandsBusy()&&state==ST_PLAY) {
         drawMinimap();hudDrawScoreBar();antiAirDrawHud(vp);drawHudFx(vp);airDrawHud(vp);
-        if(pvpOn()&&!christmasOn()){pvpDrawHud();nmHud();p5Hud();pvpDrawDroneHud(vp);}
+        if(pvpOn()&&!christmasOn()){pvpDrawHud();nmHud();p5Hud();p6Hud();pvpDrawDroneHud(vp);}else p6Hud();
         if(gameMode==MODE_EXTRACTION)extractionDrawHud(vp);
         thermalHint();
         if(keys[VK_TAB])drawScoreboard();return;

@@ -1,5 +1,6 @@
 // Phase 3 new fun modes: pure rules + PvpMatch integration (see new_modes.h).
 #include "new_modes.h"
+#include "phase6.h"
 #include "pvp.h"
 #include "dropkick.h"
 #include <algorithm>
@@ -16,6 +17,8 @@ bool enabled(const matchset::Config& cfg, int mode) {
         case DERBY: return cfg.derbyEnabled;
         case LOOT: return cfg.lootRunEnabled;
         case EVOLVE: return cfg.evolveEnabled;
+        case p6::BLACKBOX: return cfg.blackBoxEnabled;
+        case p6::CONVOY: return cfg.convoyEnabled;
         default: return true;
     }
 }
