@@ -219,7 +219,7 @@ std::vector<MapDef>& registry() {
 
 const MapDef& mapDef(int id) { auto& R = registry(); return R[id < 0 ? 0 : id >= (int)R.size() ? (int)R.size() - 1 : id]; }
 int mapDefCount() { return (int)registry().size(); }
-const MapDef* mapDefByKey(const char* key) { if(!strcmp(key,"dust2"))key="sirocco";if(!strcmp(key,"pool")||!strcmp(key,"fy_pool_day"))key="pool_day";if(!strcmp(key,"shipment_source")||!strcmp(key,"mp-shipment")||!strcmp(key,"mp_shipment_source"))key="mp_shipment";for (auto& d : registry()) if (!strcmp(d.key, key)) return &d; return nullptr; }
+const MapDef* mapDefByKey(const char* key) { if(!key)return nullptr; if(!strcmp(key,"dust2"))key="sirocco";if(!strcmp(key,"pool")||!strcmp(key,"fy_pool_day"))key="pool_day";if(!strcmp(key,"shipment_source")||!strcmp(key,"mp-shipment")||!strcmp(key,"mp_shipment_source"))key="mp_shipment";for (auto& d : registry()) if (!strcmp(d.key, key)) return &d; return nullptr; }
 const char* mapDisplayName(int id) { return mapDef(id).name; }
 int mapMenuStep(int cur, int dir) {
     int n = mapDefCount();

@@ -301,6 +301,7 @@ int Game::runMenuTests() {
         auto lower=[](std::string v){for(char& c:v)if(c>='A'&&c<='Z')c=char(c+32);return v;};
         bool helpOk=true;
         for(int mode=0;mode<PVP_COUNT;mode++){
+            if(!pvpModeSelectable(mode))continue;   // removed modes keep stable ids but have no cards
             const std::string h=lower(t.menuHelp(500+mode));
             helpOk&=h.size()>150&&h.find("win")!=std::string::npos&&h.find("bot")!=std::string::npos;
         }
