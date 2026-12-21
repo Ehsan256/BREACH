@@ -10,7 +10,7 @@ void check(const char* name, bool ok) {
     logLine("[phase6] %s %s", ok ? "PASS" : "FAIL", name);
     if (!ok) failures++;
 }
-bool near(float a, float b) { return std::fabs(a - b) < 0.01f; }
+bool nearEq(float a, float b) { return std::fabs(a - b) < 0.01f; }
 PvpRules testRules() {
     PvpRules r;
     r.modeMask = (1u << PVP_BLACKBOX) | (1u << PVP_CONVOY) | (1u << PVP_TDM);
@@ -52,16 +52,16 @@ int runPhase6Tests(Game& g) {
         a->pos = Vec3(0, 0, 0); b->pos = Vec3(10, 0, 10);
         m.t = 1; m.p6Tick(0.1f);
         check("case pickup at mid", m.p6.carrier == 1 && m.p6Carrier(1));
-        check("carrier slowed", near(m.p6SpeedScale(1), p6::BB_SLOW) && near(m.p6SpeedScale(2), 1.f));
+        check("carrier slowed", nearEq(m.p6SpeedScale(1), p6::BB_SLOW) && nearEq(m.p6SpeedScale(2), 1.f));
         for (int i = 0; i < 50; i++) { m.t += 0.1f; m.p6Tick(0.1f); }
         check("carrier scores 1pt/s", a->score == 5 && a->objective == 5);
         Vec3 goal;
-        check("bot hunts carrier", m.p6BotGoal(2, goal) && near(goal.x, a->pos.x));
+        check("bot hunts carrier", m.p6BotGoal(2, goal) && nearEq(goal.x, a->pos.x));
         m.kill(2, 1, false, 0);
         check("drop on death", m.p6.carrier == -1 && !m.p6.caseHome);
         b->pos = Vec3(25, 0, 25);
         for (int i = 0; i < 220; i++) { m.t += 0.1f; m.p6Tick(0.1f); }
-        check("idle case returns to mid", m.p6.caseHome && near(m.p6.casePos.x, 0));
+        check("idle case returns to mid", m.p6.caseHome && nearEq(m.p6.casePos.x, 0));
         a->alive = true; a->health = 100; a->pos = Vec3(0, 0, 0); a->score = 119;
         m.p6.pickupGraceUntil = 0; m.p6Tick(0.1f);
         for (int i = 0; i < 12 && !m.over; i++) { m.t += 0.1f; m.p6Tick(0.1f); }
@@ -79,8 +79,8 @@ int runPhase6Tests(Game& g) {
               p6::convoyTruckClawDamage(INFECTION_RUNNER) == 70.f);
         check("truck gate", p6::convoyTruckRolls(1, 0, 100) && !p6::convoyTruckRolls(0, 0, 100) &&
               !p6::convoyTruckRolls(2, 1, 100) && !p6::convoyTruckRolls(1, 0, 0));
-        check("respawn waves", near(p6::convoyWaveAt(1, 0), 8) && near(p6::convoyWaveAt(9, 0), 16) &&
-              near(p6::convoyWaveAt(1, 1), 12) && near(p6::convoyWaveAt(13, 1), 24));
+        check("respawn waves", nearEq(p6::convoyWaveAt(1, 0), 8) && nearEq(p6::convoyWaveAt(9, 0), 16) &&
+              nearEq(p6::convoyWaveAt(1, 1), 12) && nearEq(p6::convoyWaveAt(13, 1), 24));
         PvpRules r = testRules();
         PvpMatch m;
         check("convoy supports", r.supports(PVP_CONVOY));
@@ -97,10 +97,10 @@ int runPhase6Tests(Game& g) {
         const float hp0 = m.p6.truckHp, prog1 = m.p6.truckProg;
         m.p6Tick(0.1f);
         check("contested truck halts + clawed", !m.p6.truckMoving && m.p6.truckContested &&
-              near(m.p6.truckProg, prog1) && m.p6.truckHp < hp0 && amb->objective > 0);
+              nearEq(m.p6.truckProg, prog1) && m.p6.truckHp < hp0 && amb->objective > 0);
         check("ambusher gun kill rejected", !m.kill(2, 1, false, 0).valid);
         check("ambusher claw kill credited", m.kill(2, 1, false, -2).credited);
-        check("escort respawn wave", near(esc->respawnAt, p6::convoyWaveAt(m.t + 2, 0)));
+        check("escort respawn wave", nearEq(esc->respawnAt, p6::convoyWaveAt(m.t + 2, 0)));
         // Deliver: escort-only run to the finish.
         esc->alive = true; esc->health = 100; amb->pos = Vec3(80, 0, 80);
         m.p6.truckProg = 0.999f;
@@ -121,7 +121,7 @@ int runPhase6Tests(Game& g) {
         check("clock wins for ambushers", m3.over && m3.winnerTeam == 1);
         Vec3 goal;
         check("escort bot goal at truck", m3.p6BotGoal(1, goal));
-        check("ambusher bot goal at truck", m3.p6BotGoal(2, goal) && near(goal.x, m3.p6.truckPos.x));
+        check("ambusher bot goal at truck", m3.p6BotGoal(2, goal) && nearEq(goal.x, m3.p6.truckPos.x));
     }
     // #11 Mutation Draft offers/stacks.
     {
@@ -136,8 +136,8 @@ int runPhase6Tests(Game& g) {
         check("bot auto-pick in range", pick >= 0 && pick < 3);
         p6::MutationStacks s;
         s.n[p6::MUT_DAMAGE] = 2; s.n[p6::MUT_HEALTH] = 1; s.n[p6::MUT_GRAPPLE] = 1;
-        check("mutation scales", near(p6::mutDamageScale(s), 1.24f) &&
-              near(p6::mutMaxHealth(s), 125.f) && near(p6::mutGrappleCooldown(s), 3.f) &&
+        check("mutation scales", nearEq(p6::mutDamageScale(s), 1.24f) &&
+              nearEq(p6::mutMaxHealth(s), 125.f) && nearEq(p6::mutGrappleCooldown(s), 3.f) &&
               s.total() == 4);
     }
     // #12 Dynamic events schedule/compat/effects + PV P6 wire round-trip.
@@ -149,7 +149,7 @@ int runPhase6Tests(Game& g) {
         for (int i = 1; i < 24; i++)
             if (p6::eventKindFor(42, i) == p6::eventKindFor(42, i - 1)) noRepeat = false;
         check("events never repeat back-to-back", noRepeat);
-        check("event schedule", near(p6::eventStartAt(0), 60) && near(p6::eventStartAt(1), 145));
+        check("event schedule", nearEq(p6::eventStartAt(0), 60) && nearEq(p6::eventStartAt(1), 145));
         check("event scales", p6::eventSpeedScale(p6::EV_STORM) < 1 &&
               p6::eventSpeedScale(p6::EV_OVERCLOCK) > 1 &&
               p6::eventBotSightScale(p6::EV_BLACKOUT) < 1);

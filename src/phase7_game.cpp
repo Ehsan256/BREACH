@@ -12,17 +12,18 @@
 #include <sstream>
 
 namespace {
-bool authorityOf(const Game& g) { return !g.net.active() || g.net.isHost(); }
-int arenaOf(const Game& g) {
-    if (g.skyfallOn()) return p7::ARENA_SKYFALL;
-    if (g.derbyOn()) return p7::ARENA_DERBY;
-    return -1;
-}
 std::string layoutPath(int arena) {
     return std::string("layouts/") +
            (arena == p7::ARENA_DERBY ? "derby" : "skyfall") + ".layout";
 }
 } // namespace
+
+// Host/offline authority is Game::p5Authority() (phase5_game.cpp).
+int Game::p7Arena() const {
+    if (skyfallOn()) return p7::ARENA_SKYFALL;
+    if (derbyOn()) return p7::ARENA_DERBY;
+    return -1;
+}
 
 bool Game::p7PhotoFrozen() const {
     return p7.photo && p7.frozen && !net.active() && state == ST_PLAY;
@@ -32,7 +33,7 @@ bool Game::p7PhotoFrozen() const {
 // The host owns the anti-spam cooldown and the replicated pose; clients
 // request with MI EM and render from the PV P7 extension.
 bool Game::p7EmoteRequest(int id, int epoch, int life, int emote) {
-    if (!authorityOf(*this) || !pvpOn() || pvpm.over || epoch != pvpm.epoch)
+    if (!p5Authority() || !pvpOn() || pvpm.over || epoch != pvpm.epoch)
         return false;
     auto* p = pvpm.find(id);
     if (!p || !p->present || !p->alive || p->life != life) return false;
@@ -54,7 +55,7 @@ bool Game::p7EmoteRequest(int id, int epoch, int life, int emote) {
 
 // ---- #14 layout apply / share ----------------------------------------------
 void Game::p7LayoutApply() {
-    const int arena = arenaOf(*this);
+    const int arena = p7Arena();
     if (arena < 0 || !pvpm.p7.layoutApplied ||
         pvpm.p7.layout.arena != arena)
         return;
@@ -89,7 +90,7 @@ void Game::p7LayoutApply() {
 
 bool Game::p7LayoutReceive(const std::string& line) {
     // LAY <epoch> <rev> BL1 ...  (host -> clients, reliable)
-    if (authorityOf(*this) || line.rfind("LAY ", 0) != 0) return false;
+    if (p5Authority() || line.rfind("LAY ", 0) != 0) return false;
     std::istringstream in(line.substr(4));
     int epoch = -1, rev = -1;
     if (!(in >> epoch >> rev) || epoch != pvpm.epoch || rev < 0) return false;
@@ -108,26 +109,25 @@ bool Game::p7LayoutReceive(const std::string& line) {
     return true;
 }
 
-namespace {
-void layoutShare(Game& g) {
-    if (!g.net.isHost() || !g.pvpm.p7.layoutApplied) return;
-    g.net.sendPvp("LAY " + std::to_string(g.pvpm.epoch) + " " +
-                  std::to_string(g.pvpm.p7.layoutRev) + " " +
-                  p7::layoutEncode(g.pvpm.p7.layout), true);
+void Game::p7LayoutShare() {
+    if (!net.isHost() || !pvpm.p7.layoutApplied) return;
+    net.sendPvp("LAY " + std::to_string(pvpm.epoch) + " " +
+                std::to_string(pvpm.p7.layoutRev) + " " +
+                p7::layoutEncode(pvpm.p7.layout), true);
 }
-void layoutCommit(Game& g, const p7::Layout& layout) {
-    g.pvpm.p7.layout = layout;
-    g.pvpm.p7.layoutRev++;
-    g.pvpm.p7.layoutHash = p7::layoutHash(layout);
-    g.pvpm.p7.layoutApplied = true;
-    g.p7.appliedRev = -1;
-    g.p7LayoutApply();
-    layoutShare(g);
+
+void Game::p7LayoutCommit(const p7::Layout& layout) {
+    pvpm.p7.layout = layout;
+    pvpm.p7.layoutRev++;
+    pvpm.p7.layoutHash = p7::layoutHash(layout);
+    pvpm.p7.layoutApplied = true;
+    p7.appliedRev = -1;
+    p7LayoutApply();
+    p7LayoutShare();
 }
-} // namespace
 
 void Game::p7Update(float dt) {
-    const bool authority = authorityOf(*this);
+    const bool authority = p5Authority();
     // Host: consume emote requests from clients.
     if (net.isHost()) {
         for (auto it = net.evModeIn.begin(); it != net.evModeIn.end();) {
@@ -163,7 +163,7 @@ void Game::p7Update(float dt) {
         if (peers != p7.layoutPeers || pvpm.t >= p7.layoutResendAt) {
             p7.layoutPeers = peers;
             p7.layoutResendAt = pvpm.t + 5.f;
-            layoutShare(*this);
+            p7LayoutShare();
         }
     }
     if (pvpOn()) p7LayoutApply();
@@ -220,21 +220,21 @@ void Game::p7Update(float dt) {
         if (p7.editor) { p7.editor = false; addFeed("EDITOR CLOSED - LAYOUT LIVE", Vec3(.8f, .85f, .8f)); }
         else if (!matchApplied.mapEditor) addFeed("MAP EDITOR DISABLED BY HOST", Vec3(.85f, .4f, .35f));
         else if (!authority) addFeed("ONLY THE HOST EDITS THE ARENA", Vec3(.85f, .6f, .35f));
-        else if (arenaOf(*this) < 0) addFeed("EDITOR: SKYFALL / DERBY ARENAS ONLY", Vec3(.85f, .6f, .35f));
+        else if (p7Arena() < 0) addFeed("EDITOR: SKYFALL / DERBY ARENAS ONLY", Vec3(.85f, .6f, .35f));
         else {
             p7.editor = true;
-            if (!pvpm.p7.layoutApplied || pvpm.p7.layout.arena != arenaOf(*this)) {
-                p7::Layout fresh; fresh.arena = arenaOf(*this);
-                layoutCommit(*this, fresh);
+            if (!pvpm.p7.layoutApplied || pvpm.p7.layout.arena != p7Arena()) {
+                p7::Layout fresh; fresh.arena = p7Arena();
+                p7LayoutCommit(fresh);
             }
             addFeed("EDITOR - 1 CRATE 2 RAMP, B PLACE, N REMOVE, R ROTATE, T STACK, F5 SAVE, F6 LOAD",
                     Vec3(.65f, .95f, .75f));
         }
     }
-    if (p7.editor && authority && arenaOf(*this) >= 0) {
+    if (p7.editor && authority && p7Arena() >= 0) {
         // Ghost cell: where the aim ray meets the arena floor plane.
         const Vec3 ro = cameraPos(), rd = cameraForward();
-        const float floorY = p7::arenaFloorY(arenaOf(*this));
+        const float floorY = p7::arenaFloorY(p7Arena());
         p7.edGhostOk = false;
         if (std::fabs(rd.y) > 0.02f) {
             const float t = (floorY - ro.y) / rd.y;
@@ -259,7 +259,7 @@ void Game::p7Update(float dt) {
             if (p7::layoutCanAdd(pvpm.p7.layout, ghost(), &why)) {
                 p7::Layout next = pvpm.p7.layout;
                 next.pieces.push_back(ghost());
-                layoutCommit(*this, next);
+                p7LayoutCommit(next);
                 audio.play(SND_UI, .45f, 0, 1.2f);
             } else addFeed("CANNOT PLACE: " + why, Vec3(.85f, .4f, .35f));
         }
@@ -274,7 +274,7 @@ void Game::p7Update(float dt) {
             if (best >= 0) {
                 next.pieces.erase(next.pieces.begin() + best);
                 std::string why;
-                if (p7::layoutValid(next, &why)) layoutCommit(*this, next);
+                if (p7::layoutValid(next, &why)) p7LayoutCommit(next);
                 else addFeed("CANNOT REMOVE: " + why, Vec3(.85f, .4f, .35f));
             }
         }
@@ -282,19 +282,19 @@ void Game::p7Update(float dt) {
             pressed[VK_F5] = false;
             std::error_code ec;
             std::filesystem::create_directories("layouts", ec);
-            std::ofstream out(layoutPath(arenaOf(*this)));
+            std::ofstream out(layoutPath(p7Arena()));
             if (out) { out << p7::layoutEncode(pvpm.p7.layout) << "\n";
-                       addFeed("LAYOUT SAVED - " + layoutPath(arenaOf(*this)), Vec3(.65f, .95f, .75f)); }
+                       addFeed("LAYOUT SAVED - " + layoutPath(p7Arena()), Vec3(.65f, .95f, .75f)); }
             else addFeed("LAYOUT SAVE FAILED", Vec3(.85f, .4f, .35f));
         }
         if (pressed[VK_F6]) {
             pressed[VK_F6] = false;
-            std::ifstream in(layoutPath(arenaOf(*this)));
+            std::ifstream in(layoutPath(p7Arena()));
             std::string line;
             p7::Layout loaded;
             if (in && std::getline(in, line) && p7::layoutDecode(line, loaded) &&
-                loaded.arena == arenaOf(*this)) {
-                layoutCommit(*this, loaded);
+                loaded.arena == p7Arena()) {
+                p7LayoutCommit(loaded);
                 addFeed("LAYOUT LOADED + SHARED", Vec3(.65f, .95f, .75f));
             } else addFeed("NO VALID LAYOUT FILE FOR THIS ARENA", Vec3(.85f, .4f, .35f));
         }
@@ -349,7 +349,7 @@ void Game::p7DrawWorld() {
         cubeMesh.draw();
     };
     // #14 applied layout pieces (+ editor ghost).
-    const int arena = arenaOf(*this);
+    const int arena = p7Arena();
     if (arena >= 0 && pvpm.p7.layoutApplied && pvpm.p7.layout.arena == arena) {
         const float floorY = p7::arenaFloorY(arena);
         auto drawPiece = [&](const p7::Piece& pc, const Vec3& col) {

@@ -116,7 +116,7 @@ int runPvpBotExperienceTests(Game&) {
         for(auto& p:g.pvpm.pl){p.team=p.id==21?INFECTION_INFECTED:INFECTION_SURVIVOR;p.alive=true;p.protectUntil=0;}
         g.pvpm.infection.first=21;g.pvpm.infection.last=-1;
         prey->health=100;g.player.health=100;g.player.pos={-20,0,20};prey->pos={-20,0,20};
-        if(auto* far=g.pvpm.find(21))far->pos={28,0,-28};
+        if(auto* farPtr=g.pvpm.find(21))farPtr->pos={28,0,-28};
         place({10,0,-10});if(bot())bot()->reaction=10000;
         const float before=length(bot()->pos-g.player.pos);
         tick(4);

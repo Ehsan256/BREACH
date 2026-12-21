@@ -18,19 +18,20 @@ void Game::mutatorBanner() {
             Vec3(0.95f, 0.75f, 0.35f));
 }
 
-namespace {
 // Legal firearm pool for the random kit / forced pistol: armory-meta weapons
 // the mutator predicate accepts, excluding melee and launchers from primaries.
-std::vector<int> legalPool(const Game& g, bool pistolsOnly) {
+std::vector<int> Game::mutatorLegalPool(bool pistolsOnly) const {
     std::vector<int> pool;
     for (const auto& meta : armory::weaponDefs()) {
         if (meta.category == armory::MELEE) continue;
         if (pistolsOnly && meta.category != armory::PISTOL) continue;
         if (!pistolsOnly && meta.category == armory::LAUNCHER) continue;
-        if (g.mutatorWeaponAllowed(meta.weapon)) pool.push_back(meta.weapon);
+        if (mutatorWeaponAllowed(meta.weapon)) pool.push_back(meta.weapon);
     }
     return pool;
 }
+
+namespace {
 unsigned rollNext(unsigned& s) { s = s * 1664525u + 1013904223u; return s >> 8; }
 } // namespace
 
@@ -53,8 +54,8 @@ void Game::mutatorApplyKit() {
     if (flint) {
         primary = W_FLINTKNOCK;
     } else if (random) {
-        const std::vector<int> primaries = legalPool(*this, pistols);
-        const std::vector<int> sidearms = legalPool(*this, true);
+        const std::vector<int> primaries = mutatorLegalPool(pistols);
+        const std::vector<int> sidearms = mutatorLegalPool(true);
         if (!primaries.empty()) primary = primaries[rollNext(rng) % primaries.size()];
         if (!sidearms.empty()) secondary = sidearms[rollNext(rng) % sidearms.size()];
         if (secondary == primary) secondary = -1;

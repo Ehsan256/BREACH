@@ -45,15 +45,15 @@ void ExtractionState::fail(int why) { if(!result) {result=2;reason=why;hold=0;} 
 void ExtractionState::tick(float dt,const std::vector<ExtractParticipant>& team) {
     if(result || !std::isfinite(dt) || dt<=0) return;
     dt=std::min(dt,.1f);participants=std::max(1,(int)team.size());peakPlayers=std::max(peakPlayers,participants);
-    int alive=0,near=0;bool use=false;Vec3 o=objective();
-    for(auto& p:team) if(p.alive) { alive++;float d=length(p.pos-o);if(d<(stage==8?6.0f:3.2f)) {near++;use|=p.use;} }
+    int alive=0,nearCount=0;bool use=false;Vec3 o=objective();
+    for(auto& p:team) if(p.alive) { alive++;float d=length(p.pos-o);if(d<(stage==8?6.0f:3.2f)) {nearCount++;use|=p.use;} }
     wipe=alive?0:wipe+dt;if(wipe>2.5f) {fail(1);return;}
     if(stage>0) elapsed+=dt;
     stageTime+=dt;if(elapsed>=1800) {fail(4);return;}
     if(stage==7) { timer=std::max(0.0f,timer-dt);if(timer<=0) {stage=8;stageTime=hold=0;timer=45;}return; }
     if(stage==8) {
-        timer=std::max(0.0f,timer-dt);boarded=near;
-        hold=near==alive && alive>0 ? hold+dt : 0;
+        timer=std::max(0.0f,timer-dt);boarded=nearCount;
+        hold=nearCount==alive && alive>0 ? hold+dt : 0;
         if(hold>=2) {result=1;return;}
         if(timer<=0) fail(2);
         return;

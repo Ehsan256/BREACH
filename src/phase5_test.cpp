@@ -11,7 +11,7 @@ void check(const char* name, bool ok) {
     logLine("[phase5] %s %s", ok ? "PASS" : "FAIL", name);
     if (!ok) failures++;
 }
-bool near(float a, float b) { return std::fabs(a - b) < 0.01f; }
+bool nearEq(float a, float b) { return std::fabs(a - b) < 0.01f; }
 } // namespace
 
 int runPhase5Tests(Game& g) {
@@ -32,18 +32,18 @@ int runPhase5Tests(Game& g) {
         check("proto at least 106 (Phase 7)", NET_PROTO >= 106);
     }
     // #1 Skyfall shrink schedule.
-    check("sky full deck early", near(p5::skyRadiusAt(0, true), 14.f) &&
-          near(p5::skyRadiusAt(44, true), 14.f));
+    check("sky full deck early", nearEq(p5::skyRadiusAt(0, true), 14.f) &&
+          nearEq(p5::skyRadiusAt(44, true), 14.f));
     check("sky shrink interpolates", p5::skyRadiusAt(50, true) < 14.f &&
-          p5::skyRadiusAt(50, true) > 10.5f && near(p5::skyRadiusAt(55, true), 10.5f));
-    check("sky final ring", near(p5::skyRadiusAt(300, true), 3.2f) &&
+          p5::skyRadiusAt(50, true) > 10.5f && nearEq(p5::skyRadiusAt(55, true), 10.5f));
+    check("sky final ring", nearEq(p5::skyRadiusAt(300, true), 3.2f) &&
           p5::skyStageAt(300, true) == 4);
-    check("sky disabled pins deck", near(p5::skyRadiusAt(300, false), 14.f) &&
+    check("sky disabled pins deck", nearEq(p5::skyRadiusAt(300, false), 14.f) &&
           p5::skyStageAt(300, false) == 0 && p5::skyWarnIn(42, false) < 0);
     {
         float next = 0;
         check("sky warning window", p5::skyWarnIn(42, true, &next) > 0 &&
-              near(next, 10.5f) && p5::skyWarnIn(30, true) < 0);
+              nearEq(next, 10.5f) && p5::skyWarnIn(30, true) < 0);
     }
     check("sky outside test", p5::skyOutside(Vec3(10, 14, 0), 7.5f) &&
           !p5::skyOutside(Vec3(3, 14, 4), 7.5f));
@@ -66,8 +66,8 @@ int runPhase5Tests(Game& g) {
         matchset::Config cfg;
         cfg.mutatorMask = 1 << mutators::BIG_HEAD;
         check("big head bit appended", mutators::BIG_HEAD == 10 && mutators::COUNT == 11);
-        check("big head scale + compat", near(mutators::headScale(cfg, 0), 1.9f) &&
-              near(mutators::headScale(cfg, 23), 1.f) &&   // Evolve! creature bodies sealed
+        check("big head scale + compat", nearEq(mutators::headScale(cfg, 0), 1.9f) &&
+              nearEq(mutators::headScale(cfg, 23), 1.f) &&   // Evolve! creature bodies sealed
               mutators::allowedInMode(19, mutators::BIG_HEAD) &&
               !mutators::allowedInMode(17, mutators::BIG_HEAD));
         check("big head survives sanitize", (mutators::sanitizeMask(0, cfg.mutatorMask) &
@@ -95,7 +95,7 @@ int runPhase5Tests(Game& g) {
         bool ring = true;
         for (int i = 0; i < 8; i++) {
             Vec3 p = p5::derbyFfaSpawn(i, 8);
-            ring = ring && near(std::sqrt(p.x * p.x + p.z * p.z), 24.f);
+            ring = ring && nearEq(std::sqrt(p.x * p.x + p.z * p.z), 24.f);
         }
         check("derby ring spawns", ring);
     }
@@ -127,7 +127,7 @@ int runPhase5Tests(Game& g) {
         legacy.reset(7, cfg, true, false, 4);
         { std::array<DeathRaceInput, 2> inputs;
           std::vector<DeathRaceActor> two = {{1, 0, 1, true, true}, {2, 1, 1, true, true}};
-          for (int i = 0; i < 50 && legacy.phase != DR_RACING; i++) legacy.tick(0.1f, two, inputs); }
+          for (int i = 0; i < 50 && legacy.phase != DR_RACING; i++) legacy.tickTwo(0.1f, two, inputs); }
         DeathRaceState legacyBack;
         check("derby legacy 2v2 wire round-trip",
               deathRaceDecode(deathRaceEncode(legacy), legacyBack) &&
@@ -177,7 +177,7 @@ int runPhase5Tests(Game& g) {
         PvpSnapshot back;
         const std::string wire = pvpEncodeState(snap);
         check("P5 PV extension round-trip", pvpDecodeState(wire.c_str(), back) &&
-              near(back.p5.skyRadius, 7.5f) && back.p5.decoys.size() == 1 &&
+              nearEq(back.p5.skyRadius, 7.5f) && back.p5.decoys.size() == 1 &&
               back.p5.decoys[0].kind == 2 && back.p5.grapples.size() == 1 &&
               back.p5.grapples[0].id == 9);
     }

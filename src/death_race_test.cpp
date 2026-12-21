@@ -25,7 +25,7 @@ static void arcadeTests(const std::function<void(const char*,bool)>& check){
         c.speed=speed;c.vel=road.tangent*speed;c.yaw=std::atan2(-road.tangent.x,-road.tangent.z);
         c.passed=int(distance/leg);
     };
-    auto step=[&](int frames){for(int i=0;i<frames;++i)s.tick(.02f,actors,inputs);};
+    auto step=[&](int frames){for(int i=0;i<frames;++i)s.tickTwo(.02f,actors,inputs);};
     start();s.phase=DR_COUNTDOWN;s.countdown=1;
     inputs[1].throttle=1;step(30);inputs[0].throttle=1;step(25);
     check("only a late throttle press earns a launch and accelerates faster",blue.arcade.cue==DR_LAUNCH&&red.arcade.burst==0&&blue.speed>red.speed);
@@ -137,7 +137,7 @@ static void overhaulTests(const std::function<void(const char*,bool)>& check){
         s.time=DEATH_RACE_WEAPONS_GRACE;blue.passed=red.passed=DEATH_RACE_WEAPONS_GATE;
         blue.protect=red.protect=0;place(blue,300);place(red,310);blue.passed=red.passed=2;
     };
-    auto step=[&](int frames,const std::vector<DeathRaceActor>& who){for(int i=0;i<frames;++i)s.tick(.02f,who,inputs);};
+    auto step=[&](int frames,const std::vector<DeathRaceActor>& who){for(int i=0;i<frames;++i)s.tickTwo(.02f,who,inputs);};
     // Fair start: locked at green, both conditions required, per car.
     inputs={};s.reset(70);s.roster(actors);s.phase=DR_RACING;
     check("spawn protection matches the eight-second weapons lock",blue.protect==DEATH_RACE_WEAPONS_GRACE&&
@@ -254,7 +254,7 @@ int runDeathRaceTests(){
     std::vector<DeathRaceActor> actors={{1,0,1,true,true},{2,0,1,true,true},{3,1,1,true,true},{4,1,1,true,true}};
     DeathRaceState s;s.reset(10);s.roster(actors);std::array<DeathRaceInput,2> inputs;
     check("four players receive unique front/rear seats",s.cars[0].driver==1&&s.cars[0].gunner==2&&s.cars[1].driver==3&&s.cars[1].gunner==4);
-    auto advance=[&](float seconds){for(int i=0;i<int(std::ceil(seconds/.02f));i++)s.tick(.02f,actors,inputs);};
+    auto advance=[&](float seconds){for(int i=0;i<int(std::ceil(seconds/.02f));i++)s.tickTwo(.02f,actors,inputs);};
     advance(5.1f);check("countdown enters racing once both teams exist",s.phase==DR_RACING);
     inputs[0].throttle=1;advance(1);check("driver acceleration actually moves the car",s.cars[0].speed>5&&length(s.cars[0].vel)>4);
     const float speed=s.cars[0].speed;check("F atomically exchanges both roles without stopping",s.swap(2)&&s.roleOf(2)==DR_DRIVER&&s.roleOf(1)==DR_GUNNER&&s.cars[0].speed==speed&&!s.swap(1));
@@ -275,11 +275,11 @@ int runDeathRaceTests(){
     auto duplicate=s;duplicate.cars[1].driver=1;check("duplicate occupants and trailing data are rejected",!deathRaceDecode(deathRaceEncode(duplicate),decoded)&&!deathRaceDecode(wire+" garbage",decoded));
     DeathRaceConfig config;std::string error;check("bounded tuning rejects unknown and malformed settings",deathRaceParseConfig("{\"laps\":3,\"topSpeed\":900}",config,&error)&&config.laps==3&&config.topSpeed==40&&!deathRaceParseConfig("{\"typo\":5}",config)&&!deathRaceParseConfig("{\"laps\":\"oops\"}",config));
     s.reset(20);s.phase=DR_RACING;s.roster(actors);inputs={};
-    auto crossGate=[&](int team,int index){auto point=deathRaceTrackAt(index*deathRaceTrackLength()/DEATH_RACE_GATES);auto& c=s.cars[team];c.pos=point.pos-point.tangent*.25f+Vec3(-point.tangent.z,0,point.tangent.x)*(team?2.6f:-2.6f);c.yaw=std::atan2(-point.tangent.x,-point.tangent.z);c.speed=15;c.vel=point.tangent*15;s.tick(.05f,actors,inputs);};
+    auto crossGate=[&](int team,int index){auto point=deathRaceTrackAt(index*deathRaceTrackLength()/DEATH_RACE_GATES);auto& c=s.cars[team];c.pos=point.pos-point.tangent*.25f+Vec3(-point.tangent.z,0,point.tangent.x)*(team?2.6f:-2.6f);c.yaw=std::atan2(-point.tangent.x,-point.tangent.z);c.speed=15;c.vel=point.tangent*15;s.tickTwo(.05f,actors,inputs);};
     crossGate(0,8);check("skipping directly to a distant gate cannot award progress",s.cars[0].passed==0);
     for(int gate=1;gate<=s.config.laps*DEATH_RACE_GATES;gate++)crossGate(0,gate%DEATH_RACE_GATES);
     check("all ordered checkpoints and both laps produce a finish",s.phase==DR_FINISHED&&s.winner==0&&s.cars[0].passed==40);
-    s.reset(21);s.phase=DR_RACING;s.roster(actors);s.cars[1].passed=3;s.recover(1,false);s.time=s.config.seconds-.01f;s.tick(.02f,actors,inputs);
+    s.reset(21);s.phase=DR_RACING;s.roster(actors);s.cars[1].passed=3;s.recover(1,false);s.time=s.config.seconds-.01f;s.tickTwo(.02f,actors,inputs);
     check("deadline awards greatest validated race progress",s.phase==DR_FINISHED&&s.winner==1);
     s.reset(22);s.phase=DR_RACING;s.roster(actors);actors[0].connected=actors[1].connected=false;advance(15.1f);check("team disconnect produces a graceful forfeit",s.phase==DR_FINISHED&&s.winner==1);
     auto carAt=[&](float d){DeathRaceCar c;const auto road=deathRaceTrackAt(d);c.pos=road.pos;c.yaw=std::atan2(-road.tangent.x,-road.tangent.z);c.speed=15;c.vel=road.tangent*15;c.driverAlive=true;return c;}; // drive charge needs a living driver
@@ -308,12 +308,12 @@ int runDeathRaceTests(){
     check("punctured tires reduce speed and pull toward the damaged side",damaged.speed<normal.speed-1&&std::fabs(damaged.yaw-normal.yaw)>.04f);
     s.damage(0,100,3,DR_REAR);check("body zones record damage independently of tire health",s.cars[0].zones[DR_REAR]<cfg.zoneHealth&&s.cars[0].zones[DR_FRONT]==cfg.zoneHealth);
     s.cars[0]=carAt(300);s.cars[0].driver=1;s.cars[0].gunner=2;s.cars[0].speed=32;s.cars[0].vel=deathRaceTrackAt(300).tangent*32;s.cars[0].passed=2;inputs={};
-    s.tick(.02f,actors,inputs,[](const Vec3&,float){return true;});
+    s.tickTwo(.02f,actors,inputs,[](const Vec3&,float){return true;});
     const float crashed=s.cars[0].health;const int impacts=s.cars[0].impactEvent;
     check("hard obstacle collision damages a zone and starts a recoverable rollover",crashed<cfg.health&&s.cars[0].zones[DR_FRONT]<cfg.zoneHealth&&s.cars[0].rollover>0&&impacts==1);
     bool upright=true;
     for(int i=0;i<60;++i){
-        s.tick(.02f,actors,inputs,[](const Vec3&,float){return true;});
+        s.tickTwo(.02f,actors,inputs,[](const Vec3&,float){return true;});
         const auto& c=s.cars[0];
         for(float aim:{c.yaw,c.yaw+PI,c.yaw-.5f*PI}){
             const auto up=deathRaceSeatRotation(c.yaw,c.pitch,c.roll,aim).transformDir({0,1,0});
@@ -323,7 +323,7 @@ int runDeathRaceTests(){
     check("free aim keeps both seats on the chassis up axis through a hard crash",upright);
     wire=deathRaceEncode(s);check("upright crash state and component health fit one UDP snapshot",wire.size()<1400&&deathRaceDecode(wire,decoded)&&std::fabs(decoded.cars[0].roll)<.5f&&decoded.cars[0].zones[DR_FRONT]<cfg.zoneHealth);
     advance(2);check("automatic recovery keeps health and gates without duplicate crash damage",s.cars[0].rollover==0&&std::fabs(s.cars[0].roll)<.01f&&s.cars[0].health==crashed&&s.cars[0].passed==2&&s.cars[0].impactEvent==impacts);
-    s.cars[0]=carAt(300);s.cars[0].driver=1;s.cars[0].gunner=2;s.cars[0].speed=3;s.cars[0].vel=deathRaceTrackAt(300).tangent*3;s.tick(.02f,actors,inputs,[](const Vec3&,float){return true;});
+    s.cars[0]=carAt(300);s.cars[0].driver=1;s.cars[0].gunner=2;s.cars[0].speed=3;s.cars[0].vel=deathRaceTrackAt(300).tangent*3;s.tickTwo(.02f,actors,inputs,[](const Vec3&,float){return true;});
     check("parking-speed obstacle contact is not a damaging crash",s.cars[0].health==cfg.health&&s.cars[0].rollover==0);
     s.cars[0].tires.fill(0);s.cars[0].zones.fill(0);s.recover(0,true);
     check("wreck recovery repairs all tires and armor zones",s.cars[0].tires[3]==cfg.tireHealth&&s.cars[0].zones[0]==cfg.zoneHealth);
@@ -426,7 +426,7 @@ int runDeathRaceGameTests(Game&){
     for(int i=0;i<15000&&driving.phase==DR_RACING;++i){
         const auto& car=driving.cars[0];
         std::array<DeathRaceInput,2> input;input[0]=steerCar(car,-2.6f);
-        const Vec3 before=car.pos;driving.tick(step,drivers,input,obstacle);
+        const Vec3 before=car.pos;driving.tickTwo(step,drivers,input,obstacle);
         maximumStep=std::max(maximumStep,length(car.pos-before));airFrames+=!car.grounded;
     }
     logLine("[death-race-driving] gates=%d time=%.2f position=%.2f %.2f %.2f airFrames=%d maximumStep=%.3f",driving.cars[0].passed,driving.time,driving.cars[0].pos.x,driving.cars[0].pos.y,driving.cars[0].pos.z,airFrames,maximumStep);
@@ -437,7 +437,7 @@ int runDeathRaceGameTests(Game&){
     DeathRaceState duel;duel.reset(108);duel.phase=DR_RACING;duel.roster(drivers);
     bool cleanSnapshots=true;
     for(int frame=0;frame<15000&&duel.phase==DR_RACING;++frame){
-        duel.tick(step,drivers,{steerCar(duel.cars[0],-2.6f),steerCar(duel.cars[1],2.6f)},obstacle);
+        duel.tickTwo(step,drivers,{steerCar(duel.cars[0],-2.6f),steerCar(duel.cars[1],2.6f)},obstacle);
         if(frame%10==0){
             DeathRaceState remote;
             cleanSnapshots&=deathRaceDecode(deathRaceEncode(duel),remote)&&remote.potato.carrier==duel.potato.carrier&&

@@ -1,5 +1,6 @@
 // Phase 3 new fun modes: headless rules tests (pure state, no rendering).
 #include "game.h"
+#include "mapdef.h"   // mapDef(): registry accessor, not declared by game.h
 #include "host_config.h"
 #include "mutators.h"
 #include <cmath>
@@ -183,7 +184,7 @@ int runNewModesTests(Game& g) {
         std::vector<DeathRaceActor> actors = {{1, 0, 1, true, true}, {2, 0, 1, true, true},
                                               {3, 1, 1, true, true}, {4, 1, 1, true, true}};
         std::array<DeathRaceInput, 2> inputs;
-        for (int i = 0; i < 200 && race.phase != DR_RACING; i++) race.tick(0.1f, actors, inputs);
+        for (int i = 0; i < 200 && race.phase != DR_RACING; i++) race.tickTwo(0.1f, actors, inputs);
         check("derby reaches racing", race.phase == DR_RACING);
         race.time = newmodes::DERBY_WEAPONS_GRACE + 0.1f;
         check("derby weapons live after grace, no gates", race.weaponsLive(0));
@@ -192,7 +193,7 @@ int runNewModesTests(Game& g) {
             race.damage(1, 500, 1, DR_BODY, DR_DMG_GENERIC);
             if (race.cars[1].respawn > 0) race.recover(1, true);
         }
-        race.tick(0.1f, actors, inputs);
+        race.tickTwo(0.1f, actors, inputs);
         check("first to 5 destructions wins", race.phase == DR_FINISHED && race.winner == 0);
         const auto in = newmodes::derbyBotInput(Vec3(-18, 0, 0), newmodes::derbyYaw(0), 0, Vec3(18, 0, 0), 0);
         check("bot driver throttles toward the enemy", in.throttle > 0.5f);
@@ -237,14 +238,14 @@ int runNewModesTests(Game& g) {
     }
     // Challenges: new kinds exist and text names the modes.
     {
-        ChallengeDef c; c.kind = CH_RINGOUTS; c.target = 5;
-        check("challenge text names skyfall", challengeText(c).find("SKYFALL") != std::string::npos);
-        c.kind = CH_FUN_WIN; c.param = 5; c.target = 1;
-        check("fun-win param 5 is loot run", challengeText(c).find("LOOT RUN") != std::string::npos);
+        prog::ChallengeDef c; c.kind = prog::CH_RINGOUTS; c.target = 5;
+        check("challenge text names skyfall", prog::challengeText(c).find("SKYFALL") != std::string::npos);
+        c.kind = prog::CH_FUN_WIN; c.param = 5; c.target = 1;
+        check("fun-win param 5 is loot run", prog::challengeText(c).find("LOOT RUN") != std::string::npos);
         bool sawNew = false;
         for (int day = 0; day < 400 && !sawNew; day++) {
-            ChallengeDef out[3]; dailyChallenges(day, out);
-            if (out[2].kind >= CH_RINGOUTS) sawNew = true;
+            prog::ChallengeDef out[3]; prog::dailyChallenges(day, out);
+            if (out[2].kind >= prog::CH_RINGOUTS) sawNew = true;
         }
         check("slot 2 rolls new-mode challenges", sawNew);
     }
