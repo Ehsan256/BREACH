@@ -116,7 +116,7 @@ void Game::modesUpdate(float dt, bool authority) {
         net.evModeIn.erase(std::remove_if(net.evModeIn.begin(), net.evModeIn.end(),
             [](const Net::EvModeIn& e) {
                 return e.line.rfind("MI GR ", 0) != 0 && e.line.rfind("MI EV ", 0) != 0 &&
-                       e.line.rfind("MI PD ", 0) != 0;
+                       e.line.rfind("MI PD ", 0) != 0 && e.line.rfind("MI MD ", 0) != 0;
             }), net.evModeIn.end());
         for (auto& h : ms.hits) modesHostHit(h);
         ms.hits.clear();

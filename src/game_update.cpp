@@ -316,6 +316,7 @@ void Game::startWave() {
         first = false;
     }
     wave++;
+    p6DraftOpen(wave);   // Phase 6 mutation draft (Zombie/Gauntlet, host toggle)
     pveWaveStart();
     hudFxWaveStart();   // snapshot for the end-of-wave summary card
     if (gameMode == MODE_ZOMBIE) {
@@ -594,6 +595,7 @@ void Game::updatePlayer(float dt) {
     updatePlayerMotion(dt);
     p4WallRunUpdate(dt);   // Phase 4 wall-run momentum
     p5Update(dt);          // Phase 5 shrink/grapple/abilities/decoy/POTM
+    p6Update(dt);          // Phase 6 draft/events/feed
     dropkickTick(dt);   // landing recovery / cooldown / exhaustion (dropkick.cpp)
     flintFallProtectT = std::max(0.0f, flintFallProtectT - dt);   // Flint-Knock self-launch fall protection
     updateLocoState(dt);
@@ -719,6 +721,8 @@ void Game::updatePlayerMotion(float dt) {
     if(stimT>0)moveScale*=1.14f;
     if(christmasOn())moveScale*=christmas.moveScale(pvpLocalId());
     if(newModeOn())moveScale*=pvpm.nmSpeedScale(pvpLocalId());   // loot carry slow / evolve form speed
+    if(blackBoxOn()||convoyOn()||pvpm.p6.evKind!=p6::EV_NONE)moveScale*=pvpm.p6SpeedScale(pvpLocalId());   // carrier slow / infected form / event
+    if(matchApplied.mutationDraft)moveScale*=p6::mutSpeedScale(p6Stacks(pvpLocalId()));
     moveScale*=pvpm.evolutionRushScale(pvpLocalId())*riotSpeed*trav.speedMul;
     moveScale*=mutators::speedScale(matchApplied,mutatorMode());   // SPEED mutator (1.5x)     // trav: shallow water slowdown (1.0 elsewhere)
     const float sprintTop=gait.sprint*modesSprintMul()*moveScale;
@@ -734,7 +738,7 @@ void Game::updatePlayerMotion(float dt) {
     if(endlessStamina)player.stamina=1;
     else if(matchApplied.staminaNone()){player.stamina=0;player.staminaDelay=1.f;}
     else if(matchApplied.staminaInfinite())player.stamina=1;
-    const float staminaScale=matchApplied.staminaScale();
+    const float staminaScale=matchApplied.staminaScale()*(matchApplied.mutationDraft?p6::mutStaminaScale(p6Stacks(pvpLocalId())):1.f);
     const float slideCost=std::min(1.f,.12f*staminaScale);
     if(!slideAllowed||flatSpeed<2.6f)player.slideT=0;
     // Slide cancel: press again, hold-and-release, or jump (the slide-jump keeps the momentum).
@@ -3009,7 +3013,8 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
 }
 
 void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee, int weapon) {
-    if(e.coopBotId)return; // companions are always friendly, including splash and peer reports
+    if(e.coopBotId)return;
+    if(!pvpOn()&&(gameMode==MODE_ZOMBIE||gameMode==MODE_GAUNTLET))dmg*=p6DraftDamageScale(melee);   // Phase 6 mutation draft // companions are always friendly, including splash and peer reports
     if(e.targetId==-77&&gameMode==MODE_PRACTICE&&!pvpOn()&&!net.active()) {
         if(!e.alive)return;
         dmg=enemyIncomingDamage(e,dmg,head,melee);e.health-=dmg;e.hitFlash=.12f;

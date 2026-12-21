@@ -70,6 +70,26 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
             damage=newmodes::evolveClawDamage(shooter->evolutionStage);head=false;
         }
     }
+    // Phase 6 BLACK BOX: the carrier is pistol-only (case in the off
+    // hand), host-enforced like the other fixed kits.
+    if(blackBoxOn()&&attacker>=0&&attacker!=victim&&pvpm.p6Carrier(attacker)&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0){
+        const armory::WeaponMeta* meta=armory::weaponMeta(weapon);
+        if(!meta||(int)meta->category!=5)return false;   // PISTOL == 5
+    }
+    // Phase 6 CONVOY: ambushers are infected classes -- claw only,
+    // class damage/cooldown host-owned (same authority as Evolve!).
+    if(convoyOn()&&attacker>=0&&attacker!=victim){
+        const auto* shooter=pvpm.find(attacker);
+        if(shooter&&shooter->team==1){
+            if(weapon!=-2&&weapon!=dropkick::WEAPON)return false;
+            if(weapon==-2){
+                if(!shooter->alive)return false;
+                if(pvpm.t+.075f<shooter->infection.nextStrike)return false;
+                const_cast<PvpPlayer*>(shooter)->infection.nextStrike=std::max(pvpm.t,shooter->infection.nextStrike)+infectionClassDef(shooter->infection.kind).cooldown;
+                damage=infectionClassDef(shooter->infection.kind).damage;head=false;
+            }
+        }
+    }
     if(propPanicOn()&&attacker>=0&&attacker!=victim){
         const auto* shooter=pvpm.find(attacker);
         if(!shooter||shooter->team==0)return false;   // props are unarmed
@@ -97,7 +117,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     // already-launched grenades/traps (other weapon ids) still resolve.
     if(weapon==dropkick::WEAPON&&attacker>=0&&attacker!=victim){
         if(!skyfallOn()&&!evolveOn()&&!dropkick::settingEnabled(matchApplied.dropkick))return false;   // forced in Skyfall/Evolve!
-        damage=std::min(damage,dropkick::pvpDamage(skyfallOn()||evolveOn()?dropkick::NORMAL:matchApplied.dropkick));
+        damage=std::min(damage,dropkick::pvpDamage(skyfallOn()||evolveOn()?dropkick::NORMAL:matchApplied.dropkick))*(matchApplied.mutationDraft?p6::mutDropkickScale(p6Stacks(pvpLocalId())):1.f);
     }
     if(attacker>=0&&attacker!=victim&&dropkickHostKnocked(attacker)&&
        (weapon==dropkick::WEAPON||weapon==-2||(weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0)))return false;
