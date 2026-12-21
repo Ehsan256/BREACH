@@ -16,7 +16,10 @@ void testRush(const Check& check){
     DeathRaceState s,copy;
     auto& a=s.cars[0];auto& b=s.cars[1];
     std::array<DeathRaceInput,2> in;
-    auto reset=[&](){s.reset(109);s.phase=DR_RACING;s.roster(teams);in={};place(a,500);place(b,535);};
+    // Fixtures start past the fair-start spawn protection (8s); the weapons
+    // lock itself is covered in death_race_test.cpp. Damage fixtures below
+    // also advance the clock past the lock before shooting a car.
+    auto reset=[&](){s.reset(109);s.phase=DR_RACING;s.roster(teams);in={};place(a,500);place(b,535);a.protect=b.protect=0;};
     auto step=[&](int n){for(int i=0;i<n;++i)s.tick(.02f,teams,in);};
     reset();s.potato.next=.02f;step(1);
     check("hot potato starts on the leader with a twelve-second fuse",s.potato.carrier==1&&s.potato.fuse==12);
@@ -27,11 +30,11 @@ void testRush(const Check& check){
     place(b,535);step(50);place(b,504);step(1);
     check("new contact after the lock transfers it back",s.potato.carrier==1);
     place(b,535);step(544);
-    check("expiry drains the holder and deals one bounded hull hit",b.nitro==0&&b.health<s.config.health*.65f&&
+    check("expiry drains the holder and deals exactly 18% hull damage",b.nitro==0&&std::fabs(b.health-s.config.health*.82f)<.01f&&
           a.health==s.config.health&&s.potato.carrier==-1&&s.potato.blasts==1&&s.potato.lastBlast==1);
     const float hp=b.health;step(40);
     check("no duplicate detonation and a future randomized event",b.health==hp&&s.potato.next>s.time);
-    reset();s.potato.carrier=1;s.potato.fuse=3;s.damage(1,9999,1);step(1);
+    reset();s.potato.carrier=1;s.potato.fuse=3;s.time=DEATH_RACE_WEAPONS_GRACE;s.damage(1,9999,1);step(1);
     check("a wreck cancels a carried potato",s.potato.carrier==-1&&s.potato.blasts==0);
     reset();in[0].throttle=in[1].throttle=1;
     check("only the paired rear gunner can fire the hook",!s.use(1,DR_GRAPPLE)&&s.use(2,DR_GRAPPLE)&&!s.use(2,DR_GRAPPLE));
@@ -64,15 +67,18 @@ void testRush(const Check& check){
     step(130);a.speed=15;check("third oil rejected even after cooldown",!s.use(1,DR_OIL));
     s.recover(0,false);check("manual recovery grants no oil or revenge",a.rush.oils==0&&a.rush.revenge==0);
     step(600);check("uncollected oil expires",a.rush.slicks[0].life==0&&a.rush.slicks[1].life==0);
-    reset();a.nitro=0;a.rush.oils=0;s.damage(0,2000,3);step(302);
+    reset();a.nitro=0;a.rush.oils=0;s.time=DEATH_RACE_WEAPONS_GRACE;
+    check("wreck starts the five-second vehicle respawn",s.damage(0,2000,3)&&a.respawn==s.config.respawn&&s.config.respawn==5);
+    step(252);
     check("wreck recovery starts eight seconds of revenge with three protected",a.rush.revenge>7.9f&&a.protect>2.9f&&a.rush.oils==0&&!s.damage(0,50,3));
     in[0].throttle=1;in[0].nitro=true;step(155);
     check("empty tank allows revenge boost after protection ends",a.boosting&&a.nitro==0&&s.damage(0,50,3));
     step(250);check("revenge ends on race time",a.rush.revenge==0&&!a.boosting);
-    reset();a.rush.oils=0;b.rush.oils=1;place(a,deathRaceTrackLength()-.4f,23);
+    reset();a.rush.oils=0;b.rush.oils=1;a.launchers=0;b.launchers=1;place(a,deathRaceTrackLength()-.4f,23);
     step(2);
-    check("lap crossing refreshes only the crossing crew's oil and enables global madness",
-        a.rush.oils==2&&b.rush.oils==1&&a.rush.finalLap&&b.rush.finalLap&&s.finalAt>=0);
+    check("lap crossing refreshes only the crossing crew's oil and launchers and enables global madness",
+        a.rush.oils==2&&b.rush.oils==1&&a.launchers==DEATH_RACE_LAUNCHERS_PER_LAP&&b.launchers==1&&
+        a.rush.finalLap&&b.rush.finalLap&&s.finalAt>=0);
     place(b,550,20);place(a,510,20);a.nitro=b.nitro=0;in[0].throttle=in[1].throttle=1;
     a.rush.hookCooldown=25;a.arcade.guardCooldown=14;b.arcade.pulseCooldown=18;step(50);
     check("final lap halves recharge times without shortening effects",
@@ -105,6 +111,62 @@ void testRush(const Check& check){
         !deathRaceDecode(packet.substr(0,packet.size()-1)+"!",copy));
     a.rush.route=routeCount;
     check("invalid branch cannot enter the renderer",!deathRaceDecode(deathRaceEncode(s),copy));
+    // Next-gate guidance: forward, wrong way, and stranded past a plane.
+    reset();place(a,500,20);
+    const float leg=deathRaceTrackLength()/DEATH_RACE_GATES;
+    auto guide=guidance(s,0);
+    check("guidance points at the next gate with its distance",guide.gate==5&&!guide.wrongWay&&!guide.missed&&
+        std::fabs(guide.distance-(5*leg-500))<1&&std::fabs(guide.heading)<.35f);
+    a.yaw+=PI;a.vel=deathRaceTrackAt(500).tangent*-20;
+    guide=guidance(s,0);
+    check("guidance flags driving the wrong way",guide.wrongWay&&std::fabs(guide.heading)>2.5f);
+    reset();place(a,5*leg+30,20);a.passed=4;guide=guidance(s,0);
+    check("guidance flags a missed gate behind the car",guide.missed&&guide.gate==5&&guide.distance<-10);
+    place(a,5*leg+leg*.75f,20);a.passed=4;guide=guidance(s,0);
+    check("guidance retargets the following gate once well past a missed plane",
+        guide.missed&&guide.gate==6&&guide.distance>0&&guide.distance<leg);
+    // Fair reset: rolling restart on the road, never a progress gain, with a
+    // ten-second cooldown. Times run forward so the host-local cooldown mark
+    // from one fixture cannot leak into the next.
+    reset();s.time=100;place(a,540,0,6.5f);
+    const float stuckAt=deathRaceProgress(a);const int stuckGate=a.passed;
+    check("fair reset restarts a stuck car rolling on its own lane",fairReset(s,0)&&a.speed==resetRollingSpeed&&
+        a.protect>=resetProtect&&a.passed==stuckGate&&deathRaceProgress(a)<=stuckAt+.01f);
+    float resetSide=0;deathRaceProject(a.pos,&resetSide);
+    check("fair reset places the car inside the paved edge",std::fabs(resetSide)<3.5f&&a.rush.route<0);
+    a.speed=0;
+    check("fair reset cooldown blocks an immediate second reset",!fairReset(s,0)&&resetCooldownLeft(s,0)>9&&
+        guidance(s,0).cooldown>9&&!guidance(s,0).canReset);
+    s.time+=resetCooldown+.1f;
+    check("fair reset is ready again after the cooldown",fairReset(s,0)&&resetCooldownLeft(s,0)>9);
+    reset();s.time=200;place(a,5*leg-5,0);
+    check("fair reset before a gate cannot skip or gain on that gate",fairReset(s,0)&&a.passed==4&&
+        deathRaceProgress(a)<=5*leg-14&&deathRaceProgress(a)>=4*leg);
+    reset();s.time=300;place(a,540,20);
+    check("fair reset rejects a car still moving at speed",!fairReset(s,0)&&!guidance(s,0).canReset);
+    // Forgiving branch entry: late at the mouth, deep in the corridor, and
+    // with a missed gate behind the car (no exact gate-index lockout).
+    reset();const auto& lakeLane=routes()[lake];
+    place(a,lakeLane.begin+20,25,-5.5f);a.passed=0;in[0].throttle=1;step(1);
+    check("late branch entry past the mouth is accepted despite a missed gate",a.rush.route==lake);
+    reset();const auto corridor=branch(lake,lakeLane.begin+80);
+    a.pos=corridor.pos;a.speed=25;a.vel=corridor.tangent*25;
+    a.yaw=std::atan2(-corridor.tangent.x,-corridor.tangent.z);a.passed=1;in[0].throttle=1;step(1);
+    check("rejoining the branch corridor mid-route is accepted",a.rush.route==lake);
+    // Main-road boost pad pays the split-gate burst in its own lane only.
+    reset();const auto pad=boostPads()[0];
+    place(a,pad.distance-10,25,pad.side);in[0].throttle=1;step(25);
+    check("main-road boost pad grants a burst in its lane",a.arcade.cue==DR_FAST_LANE&&a.arcade.burst>0);
+    reset();place(a,pad.distance-10,25,-pad.side);in[0].throttle=1;step(25);
+    check("boost pad does not pay the opposite lane",a.arcade.serial==0&&a.arcade.burst==0);
+    // Shortcut edge is +12% top speed: a branch car holds 33.6 m/s under
+    // throttle while a main-road car at the same speed decays to the cap.
+    reset();const auto branchRoad=branch(lake,270);
+    a.pos=branchRoad.pos;a.rush.route=lake;a.speed=33.6f;a.vel=branchRoad.tangent*33.6f;
+    a.yaw=std::atan2(-branchRoad.tangent.x,-branchRoad.tangent.z);
+    place(b,270,33.6f);a.passed=b.passed=2;in[0].throttle=in[1].throttle=1;step(25); // level progress: no pursuit bonus
+    logLine("[death-race-route] shortcut cap speeds branch %.2f main %.2f",a.speed,b.speed);
+    check("shortcut holds only the +12% top-speed edge",a.speed>32.5f&&a.speed<=30*1.12f+.05f&&b.speed<31);
     reset();check("rematch clears rush state",s.finalAt<0&&s.potato.carrier==-1&&a.rush.hookCooldown==0&&b.rush.oils==2&&b.rush.skid==0);
 }
 
@@ -147,7 +209,9 @@ void testBranches(const Check& check,const DeathRaceObstacle& obstacle){
         const float saving=(lane.end-lane.begin+approach+3)/30-elapsed;
         logLine("[death-race-route] %s time=%.2f saved=%.2f entered=%d air=%d under=%d boards=%d gates=%d/%d height=%.2f step=%.2f impacts=%d d=%.2f",
             lane.name,elapsed,saving,entered,air,under,car.rush.planks,car.passed,next,height,maxStep,car.impactEvent,deathRaceProject(car.pos).distance);
-        check(lane.name,entered&&car.rush.route<0&&car.passed==next&&maxStep<1.5f&&elapsed<15&&car.impactEvent==0&&saving>1);
+        // The branch top-speed edge is only +12% now, so a clean shortcut
+        // saves well under the old multi-second margins but still pays.
+        check(lane.name,entered&&car.rush.route<0&&car.passed==next&&maxStep<1.5f&&elapsed<15&&car.impactEvent==0&&saving>.4f);
         if(i==lake)check("ice road uses reduced traction",ice);
         if(i==timber)check("all three wooden barricades break for both crews",car.rush.planks==7&&s.cars[1].rush.planks==7);
         if(i==pass)check("ridge climbs above the road",height>5);

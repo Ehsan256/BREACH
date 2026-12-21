@@ -349,6 +349,7 @@ void Game::throwPump() {
             throwRequests[ev.sender]=g.requestId;
             if(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire(ev.sender)||!g.impact||g.type!=GT_FRAG)){reject();continue;}
             if(deathRaceOn()&&(!g.impact||g.type!=GT_FRAG||!deathRaceCanFire(ev.sender))){reject();continue;}
+            if(deathRaceOn()&&g.impact&&WEAPONS[p->weapon].kind==2&&!race.consumeLauncher(ev.sender)){reject();continue;}
             if(rocketArenaOn()) {
                 const auto* shooter=pvpm.find(p->id);
                 const Vec3 eye(p->x,p->y+1.6f,p->z);const float speed=length(g.vel);

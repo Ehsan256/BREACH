@@ -1,4 +1,5 @@
 #include "game.h"
+#include "death_race_cockpit.h"
 #include "extraction_assets.h"
 #include "extraction_animation.h"
 #include "infection_animation.h"
@@ -667,7 +668,7 @@ void Game::drawNetPlayers() {
     }
     for (auto& p : actors) {
         if(huntOn()&&!p.local&&(!p.huntVisible||(net.isHost()&&!huntCanObserve(pvpLocalId(),p.id))))continue;
-        if (p.local&&!gunshipActive()) continue;
+        if (p.local&&!gunshipActive()&&!(deathRaceOn()&&deathRaceViewState().blend>.5f)) continue;
         if(p.local) {p.rx=player.pos.x;p.ry=player.pos.y;p.rz=player.pos.z;p.rYaw=player.yaw;p.alive=player.health>0;}
         // A first-person replay must not render the operator around its camera.
         if(pvpOn()&&state==ST_DEAD&&prt.camOn&&prt.kc.active&&p.id==prt.kcKiller)continue;

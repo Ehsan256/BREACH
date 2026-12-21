@@ -51,9 +51,119 @@ bool deploy(DeathRaceState& s,int team,int actor,int action){
     return true;
 }
 
+
+namespace {
+float wrapDelta(float delta,float length){
+    delta=std::fmod(delta,length);
+    if(delta<-length*.5f)delta+=length;
+    if(delta>length*.5f)delta-=length;
+    return delta;
+}
+Vec3 flat(Vec3 v){v.y=0;return v;}
+// Fair-reset cooldown is host-local (the reset itself travels as the car's
+// new pose/protection), so it is keyed by car identity + race epoch here
+// instead of widening the wire snapshot.
+struct ResetMark { const DeathRaceCar* car=nullptr;int epoch=-1;float at=-1e9f; };
+ResetMark& resetMark(const DeathRaceCar& c,int epoch){
+    static std::array<ResetMark,8> marks;
+    ResetMark* slot=nullptr;
+    for(auto& m:marks)if(m.car==&c){slot=&m;break;}
+    if(!slot)for(auto& m:marks)if(!m.car){slot=&m;break;}
+    if(!slot)slot=&marks[0];
+    if(slot->car!=&c||slot->epoch!=epoch)*slot={&c,epoch,-1e9f};
+    return *slot;
+}
+}
+
+float resetCooldownLeft(const DeathRaceState& s,int team){
+    if(team<0||team>1)return 0;
+    return std::max(0.f,resetCooldown-(s.time-resetMark(s.cars[team],s.epoch).at));
+}
+
+Guidance guidance(const DeathRaceState& s,int team){
+    Guidance g;
+    if(team<0||team>1)return g;
+    const auto& c=s.cars[team];
+    const float length=deathRaceTrackLength(),leg=length/DEATH_RACE_GATES;
+    const auto road=deathRaceProject(c.pos);
+    int gate=(c.passed+1)%DEATH_RACE_GATES;
+    float distance=wrapDelta(gate*leg-road.distance,length);
+    g.missed=distance<-10;
+    // Stranded past a gate plane: point at the following gate, which
+    // the tick auto-credits, instead of back at the missed plane.
+    if(distance<-leg*.5f){gate=(gate+1)%DEATH_RACE_GATES;distance+=leg;}
+    const auto point=deathRaceTrackAt(gate*leg);
+    g.gate=gate;g.distance=distance;
+    g.gatePos=c.rush.route>=0?branch(c.rush.route,point.distance).pos:point.pos;
+    const Vec3 to=flat(g.gatePos-c.pos);
+    g.heading=length2(to)>.01f?std::remainder(std::atan2(-to.x,-to.z)-c.yaw,2*PI):0.f;
+    g.wrongWay=s.phase==DR_RACING&&c.respawn<=0&&std::fabs(c.speed)>4&&
+               dot(flat(c.vel),road.tangent)<-3.5f;
+    g.cooldown=resetCooldownLeft(s,team);
+    g.canReset=s.phase==DR_RACING&&c.driverAlive&&c.respawn<=0&&c.finishAt<0&&
+               g.cooldown<=0&&(std::fabs(c.speed)<8||c.rollover>0);
+    return g;
+}
+
+
+bool fairReset(DeathRaceState& s,int team){
+    auto& c=s.cars[team];
+    if(s.phase!=DR_RACING||!c.driverAlive||c.respawn>0||c.finishAt>=0)return false;
+    if(std::fabs(c.speed)>=8&&c.rollover<=0)return false;
+    auto& mark=resetMark(c,s.epoch);
+    if(s.time-mark.at<resetCooldown){c.recover=0;return false;}
+    mark.at=s.time;
+    const float length=deathRaceTrackLength(),leg=length/DEATH_RACE_GATES;
+    // Placed at min(progress, next gate - 15 m): a reset can recover the road
+    // but can never gain progress or skip the gate it was stuck before.
+    const float place=std::min(deathRaceProgress(c),(c.passed+1)*leg-15.f);
+    const auto road=deathRaceTrackAt(std::max(c.passed*leg,place));
+    c.pos=road.pos+Vec3(-road.tangent.z,0,road.tangent.x)*(team?2.6f:-2.6f);
+    c.yaw=std::atan2(-road.tangent.x,-road.tangent.z);
+    c.speed=resetRollingSpeed;c.vel=road.tangent*resetRollingSpeed;
+    c.steer=c.pitch=c.roll=0;c.grounded=true;
+    c.recover=c.rollover=0;c.boosting=c.drifting=c.braking=false;
+    c.airTime=c.airDistance=c.landing=0;
+    c.acceleratorPedal=c.brakePedal=0;
+    c.arcade.draft=c.arcade.burst=c.arcade.pursuit=c.driftTime=0;
+    c.rush.route=-1;c.rush.hook=c.rush.skid=0;c.rush.trainStop=false;
+    c.protect=std::max(c.protect,resetProtect);
+    ++c.event;++s.event;
+    return true;
+}
+
+const std::array<BoostPad,4>& boostPads(){
+    static const auto pads=[](){
+        const float n=deathRaceTrackLength();
+        // Main-road pads opposite the branch side at each stretch, clear of
+        // gates, forks, ramps, rail crossings and pickups.
+        return std::array<BoostPad,4>{{{.142f*n,2.4f},{.242f*n,-2.4f},
+                                       {.646f*n,2.4f},{.775f*n,2.4f}}};
+    }();
+    return pads;
+}
+
 void hazards(DeathRaceState& s,int team,Vec3 previous){
     auto& car=s.cars[team];auto& r=car.rush;
     if(!raceArcade::running(car))return;
+    if(r.route<0&&car.grounded&&car.speed>8&&car.arcade.burst<=0&&car.arcade.jam<=0){
+        // Boost pads reuse the split-gate burst (same cue, notice and wire
+        // timer): crossing the pad plane in its lane grants the burst once.
+        float side=0;
+        const float now=deathRaceProject(car.pos,&side).distance;
+        const float length=deathRaceTrackLength();
+        const float was=deathRaceProject(previous).distance;
+        const float advance=wrapDelta(now-was,length);
+        if(advance>0)for(const auto& pad:boostPads()){
+            float toPad=std::fmod(pad.distance-was,length);
+            if(toPad<0)toPad+=length;
+            if(toPad>0&&toPad<=advance&&std::fabs(side-pad.side)<1.7f){
+                car.arcade.burst=1.25f;car.arcade.cue=DR_FAST_LANE;
+                ++car.arcade.serial;++s.event;
+                break;
+            }
+        }
+    }
     if(r.route==timber){
         const float d=deathRaceProject(car.pos).distance;
         for(int i=0;i<3;++i){

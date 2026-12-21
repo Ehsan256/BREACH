@@ -30,6 +30,52 @@ void turnout(LevelKit& k,const circuit::Route& r,bool out){
         }
     }
 }
+Vec3 mainPoint(float d,float side,float lift=.12f){
+    const auto road=deathRaceTrackAt(d);
+    return road.pos+right(road)*side+Vec3(0,lift,0);
+}
+// Earlier shortcut signage: gold lane paint from 220 m out, painted arrows
+// at 200/150/100 m, a sign board at 200 m (skipped where a same-side branch
+// already occupies that verge, e.g. UNDERWORKS behind ROOFTOPS), and merge
+// arrows after the exit. All paint/boards are non-colliding visuals.
+void shortcutSignage(LevelKit& k,const circuit::Route& r){
+    auto lane=[&](float d){
+        const float half=deathRaceTrackAt(d).halfWidth;
+        return r.side*std::min(4.6f,half-1.3f);
+    };
+    for(float back=220;back>=20;back-=10){
+        const float d=r.begin-back;
+        k.tube(MAT_WHITE,mainPoint(d,lane(d)),mainPoint(d+5,lane(d+5)),.07f,gold,false,4,false);
+    }
+    for(float back:{200.f,150.f,100.f}){
+        const float d=r.begin-back,at=lane(d);
+        const Vec3 apex=mainPoint(d+2.5f,at+r.side*1.1f);
+        k.tube(MAT_WHITE,mainPoint(d-2.5f,at-r.side*1.4f),apex,.10f,gold,false,5);
+        k.tube(MAT_WHITE,mainPoint(d-2.5f,at+r.side*1.4f),apex,.10f,gold,false,5);
+    }
+    for(float ahead:{40.f,80.f}){
+        const float d=r.end+ahead,at=lane(d);
+        const Vec3 apex=mainPoint(d+2.5f,at-r.side*1.1f);
+        k.tube(MAT_WHITE,mainPoint(d-2.5f,at-r.side*1.4f),apex,.10f,gold,false,5);
+        k.tube(MAT_WHITE,mainPoint(d-2.5f,at+r.side*1.4f),apex,.10f,gold,false,5);
+    }
+    float signAt=r.begin-200;
+    // Keep the board off ramp/rail embankments (TIMBER/PASS approaches).
+    if(deathRaceTrackAt(signAt).pos.y>.5f)signAt-=60;
+    bool occupied=false;
+    for(const auto& other:circuit::routes())
+        if(other.side==r.side&&signAt>=other.begin-43&&signAt<=other.end+43&&
+           &other!=&r)occupied=true;
+    if(occupied)return;
+    const auto road=deathRaceTrackAt(signAt);
+    const Mat4 f=frame(road);
+    const float x=r.side*(road.halfWidth+3.6f);
+    k.boxM(MAT_METAL,f*Mat4::translation({x,1.15f,0}),{.14f,2.3f,.14f},dark);
+    k.boxM(MAT_WHITE,f*Mat4::translation({x,2.3f,0}),{2.4f,1.15f,.12f},gold);
+    for(float offset:{-.55f,.15f})
+        k.boxM(MAT_WHITE,f*Mat4::translation({x+offset,2.3f,-.09f})*Mat4::rotationZ(r.side*.65f),
+               {.18f,.85f,.03f},snow);
+}
 void crossing(LevelKit& k,int index){
     const auto rail=circuit::train(index,0).rail;
     const Mat4 f=frame(rail);
@@ -51,6 +97,7 @@ void buildCircuitBranches(LevelKit& k){
     const Vec3 paints[]={Vec3(.42f,.83f,1),Vec3(.67f,.44f,.21f),Vec3(.43f,.51f,.56f),Vec3(.38f,.44f,.5f),Vec3(.2f,.26f,.32f)};
     for(int id=0;id<routeCount;++id){
         const auto& r=routes()[id];
+        shortcutSignage(k,r);
         turnout(k,r,false);turnout(k,r,true);
         int segment=0;
         for(float d=r.begin;d<r.end;d+=3,++segment){
@@ -61,6 +108,11 @@ void buildCircuitBranches(LevelKit& k){
             const Vec3 A=a.pos-ar*w+Vec3(0,.085f,0),B=b.pos-br*b.halfWidth+Vec3(0,.085f,0);
             const Vec3 D=a.pos+ar*w+Vec3(0,.085f,0),C=b.pos+br*b.halfWidth+Vec3(0,.085f,0);
             strip(k,id==timber?MAT_WOOD:id==pass?MAT_GROUND:id==tunnel?MAT_CONCRETE:MAT_METAL,A,B,C,D,paints[id]);
+            for(int sign:{-1,1}){
+                if(inset<18&&sign!=r.side)continue;
+                const Vec3 from=sign<0?A:D,to=sign<0?B:C;
+                k.tube(MAT_WHITE,from+Vec3(0,.03f,0),to+Vec3(0,.03f,0),.04f,snow,false,4,false);
+            }
             const Mat4 f=frame(a);
             auto block=[&](int mat,Vec3 p,Vec3 size,Vec3 color){k.boxM(mat,f*Mat4::translation(p),size,color);};
             if(id==lake){

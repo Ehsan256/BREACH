@@ -9,7 +9,7 @@ Mat4 trackFrame(const DeathRaceTrackPoint& road){
     return Mat4::translation(road.pos)*Mat4::rotationY(std::atan2(-road.tangent.x,-road.tangent.z));
 }
 struct CircuitModels {
-    Mesh loco,freight,lamps,signal,bar,oil,boards,cable,clasp,beacon,halo,turn;
+    Mesh loco,freight,lamps,signal,bar,oil,boards,cable,clasp,beacon,halo,turn,pillar;
     CircuitModels(){
         for(bool engine:{false,true}){
             MeshBuilder b;
@@ -49,7 +49,7 @@ struct CircuitModels {
             }
             (engine?loco:freight)=b.build();
         }
-        MeshBuilder light,red,gate,pool,slats,line,hook,timer,rim,arrow;
+        MeshBuilder light,red,gate,pool,slats,line,hook,timer,rim,arrow,beam;
         for(int side:{-1,1}){
             light.addBox({3.84f,2.75f,side*.95f},{.11f,.4f,.47f},{1,.89f,.58f});
             timer.addBox({side*.46f,0,0},{.11f,.5f,.56f},iron);
@@ -75,7 +75,8 @@ struct CircuitModels {
         rim.addRoundedBox({0,.23f,0},{.65f,.13f,.37f},.05f,{1,.06f,.01f});
         for(int side:{-1,1})rim.addBox({0,0,side*.27f},{.66f,.12f,.05f},{1,.14f,.015f});
         lamps=light.build();signal=red.build();bar=gate.build();oil=pool.build();boards=slats.build();
-        cable=line.build();clasp=hook.build();beacon=timer.build();halo=rim.build();turn=arrow.build();
+        beam.addCylinder({0,0,0},.75f,42,16,{.25f,.85f,1});
+        cable=line.build();clasp=hook.build();beacon=timer.build();halo=rim.build();turn=arrow.build();pillar=beam.build();
     }
 };
 }
@@ -99,6 +100,30 @@ void Game::deathRaceRushDraw(){
                 draw(m.turn,trackFrame(marker)*Mat4::translation({r.side*2.55f,1.8f,0})*Mat4::rotationY(r.side>0?0:PI),
                      Vec3(1),.72f+.37f*std::sin(now*7+j*2));
             }
+        }
+        // Earlier shortcut signage: floating arrows in the branch lane from
+        // 180 m out, so the commit decision is not made at the mouth.
+        if(own>=0&&car.rush.route<0)for(float back:{180.f,120.f,60.f}){
+            const auto marker=deathRaceTrackAt(r.begin-back);
+            if(length2(marker.pos-eye)>160*160)continue;
+            draw(m.turn,trackFrame(marker)*Mat4::translation({r.side*4.6f,1.7f,0})*Mat4::rotationY(r.side>0?0:PI),
+                 Vec3(1),.55f+.30f*std::sin(now*5+back*.05f));
+        }
+    }
+    if(own>=0&&race.phase==DR_RACING&&car.finishAt<0){
+        // Next-gate light pillar (branch checkpoint while on a branch) plus a
+        // direction arrow over the own car: recovery is always visible, even
+        // after a spin or a missed gate.
+        const auto guide=guidance(race,own);
+        const float pulse=.85f+.20f*std::sin(now*4);
+        draw(m.pillar,Mat4::translation(guide.gatePos)*Mat4::scaling({pulse,1,pulse}),
+             guide.missed||guide.wrongWay?Vec3(1,.35f,.15f):Vec3(1),1.5f);
+        const Vec3 at=raceRt.visual[own].pos+Vec3(0,3.6f+.25f*std::sin(now*3),0);
+        Vec3 to=guide.gatePos-raceRt.visual[own].pos;to.y=0;
+        if(length2(to)>4){
+            to=normalize(to);
+            draw(m.turn,Mat4::translation(at)*Mat4::rotationY(std::atan2(-to.z,to.x))*Mat4::scaling({1.5f,1.5f,1.5f}),
+                 guide.missed||guide.wrongWay?Vec3(1,.35f,.15f):Vec3(1),1.1f);
         }
     }
     for(int j=0;j<3;++j)if(!(car.rush.planks&(1<<j))){
