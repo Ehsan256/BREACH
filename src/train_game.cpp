@@ -15,6 +15,9 @@ Vec3 Game::trainBotGoal(int,const Vec3& from)const{return from;}
 std::string Game::trainSnapshot()const{return "";}
 bool Game::trainRead(int,const std::string&){return false;}
 void Game::trainUpdate(float){}
+// Phase 7 tombstone: the Train native probe died with the mode; keep the
+// symbol as a no-op so the demo update call site still links.
+void trainNativeProbe(Game&,float) {}
 bool Game::trainEnvironmentRay(const Vec3& ro,const Vec3& rd,float maxT,float& hit,Vec3& normal)const{
     if(mapIndex!=trainMapId())return false;
     std::array<AABB,5> boxes;trainEnvironmentSolids(trainEnvironmentClock(),boxes);
