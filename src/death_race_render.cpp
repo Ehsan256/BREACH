@@ -17,7 +17,7 @@ Mesh& pickupModel(int kind){static Mesh meshes[3];static bool ready=false;if(!re
         else{b.addRoundedBox({0,.12f,0},{.68f,.55f,.16f},.06f,color);for(int side:{-1,1})b.addCapsule({side*.31f,-.12f,0},{0,-.48f,0},.09f,8,color);}
         for(int i=0;i<16;++i){const float a=i*PI/8,aa=(i+1)*PI/8;b.addCapsule({std::cos(a)*.62f,-.52f,std::sin(a)*.62f},{std::cos(aa)*.62f,-.52f,std::sin(aa)*.62f},.025f,6,color);}
         meshes[k]=b.build();}ready=true;}return meshes[kind];}
-struct RaceModel { Mesh body,trim,rubber,lights,tail,wheel,rim,seat,panels[4],scars[4];bool ready=false; };
+struct RaceModel { Mesh body,roof,headrest,trim,rubber,lights,tail,wheel,rim,seat,panels[4],scars[4];bool ready=false; };
 void tube(MeshBuilder& b,Vec3 a,Vec3 end,float r,Vec3 color){b.addCapsule(a,end,r,10,color);}
 // These are unlit course markings. Their transforms use the very same
 // checkpoint and ring planes as the server's swept crossing tests.
@@ -75,9 +75,10 @@ Mesh& pulseRing(){
 }
 RaceModel& model(int team){
     static RaceModel models[2];auto& m=models[team];if(m.ready)return m;
-    MeshBuilder paint,steel,dark,light,tail,wheel,rim,seat,panels[4],scars[4];
+    MeshBuilder paint,roof,headrest,steel,dark,light,tail,wheel,rim,seat,panels[4],scars[4];
     const bool blue=team==0;const Vec3 color=blue?Vec3(.065f,.19f,.34f):Vec3(.40f,.045f,.025f);
-    const Vec3 metal(.25f,.28f,.30f),black(.055f,.065f,.07f),silver(.57f,.61f,.63f),cloth(.12f,.14f,.14f);
+    const Vec3 metal(.25f,.28f,.30f),black(.055f,.065f,.07f),silver(.57f,.61f,.63f),cloth(.23f,.25f,.26f);
+    const Vec3 accent=blue?Vec3(.72f,.80f,.86f):Vec3(.88f,.72f,.28f);
     // Both models are authored from their separate Ravager/Warden concepts.
     // Shared physics dimensions keep handling fair; the panels, cabin, nose,
     // lights, roll structure and rear deck are different actual geometry.
@@ -90,6 +91,7 @@ RaceModel& model(int team){
             for(int ring=0;ring<7;ring++)steel.addCylinder({side*.85f,.62f+ring*.055f,z+.1f},.09f,.022f,12,color);
         }
         panels[side<0?DR_LEFT:DR_RIGHT].addRoundedBox({side*1.0f,1.01f,.1f},{.20f,.60f,1.8f},.06f,color);
+        panels[side<0?DR_LEFT:DR_RIGHT].addBox({side*1.105f,1.18f,.1f},{.02f,.07f,1.7f},accent);
         steel.addRoundedBox({side*1.08f,.52f,.10f},{.34f,.13f,1.45f},.035f,metal);
         for(int i=0;i<9;i++)dark.addBox({side*1.09f,.60f,-.52f+i*.15f},{.32f,.02f,.045f},black);
         for(int i=0;i<7;i++)steel.addSphere({side*1.12f,1.21f,-.6f+i*.22f},{.025f,.025f,.025f},silver,8,4);
@@ -100,6 +102,7 @@ RaceModel& model(int team){
     }
     if(blue){
         panels[DR_FRONT].addRoundedBox({0,1.15f,-1.64f},{1.94f,.47f,1.37f},.09f,color);
+        panels[DR_FRONT].addBox({0,1.39f,-1.64f},{.34f,.02f,1.30f},accent);
         panels[DR_FRONT].addBox({0,.98f,-2.36f},{1.96f,.70f,.14f},color*.85f);
         for(int n=0;n<9;n++)dark.addRoundedBox({-.54f+n*.135f,1.02f,-2.45f},{.065f,.40f,.055f},.02f,black);
         for(int side:{-1,1}){
@@ -110,7 +113,8 @@ RaceModel& model(int team){
             panels[DR_REAR].addRoundedBox({side*.99f,1.1f,1.53f},{.12f,.44f,1.35f},.04f,color);
             for(float z:{-1.65f,1.65f})paint.addRoundedBox({side*1.04f,1.20f,z},{.45f,.14f,1.35f},.06f,color);
         }
-        paint.addRoundedBox({0,2.29f,-.02f},{2.05f,.13f,1.7f},.05f,color);
+        roof.addRoundedBox({0,2.29f,-.02f},{2.05f,.13f,1.7f},.05f,color);
+        roof.addBox({0,2.36f,-.02f},{.34f,.02f,1.66f},accent);
         tube(steel,{0,1.45f,-.97f},{0,2.24f,-.83f},.034f,metal); // split windshield rail, no opaque glass
         steel.addRoundedBox({0,.65f,-2.62f},{2.35f,.25f,.30f},.055f,metal);
         tube(steel,{-.95f,.7f,-2.73f},{-.95f,1.48f,-2.73f},.065f,black);
@@ -119,6 +123,7 @@ RaceModel& model(int team){
     }else{
         // Low wedge nose, sloping exoskeleton and separate angular mudguards.
         panels[DR_FRONT].addBoxMat(Mat4::translation({0,1.09f,-1.70f})*Mat4::rotationX(-.16f),{1.78f,.27f,1.45f},color);
+        panels[DR_FRONT].addBoxMat(Mat4::translation({0,1.245f,-1.70f})*Mat4::rotationX(-.16f),{.30f,.02f,1.40f},accent);
         steel.addBoxMat(Mat4::translation({0,.67f,-2.55f})*Mat4::rotationX(-.28f),{2.22f,.36f,.20f},metal);
         for(int side:{-1,1}){
             panels[DR_FRONT].addBoxMat(Mat4::translation({side*.79f,1.05f,-2.22f})*Mat4::rotationZ(side*.16f),{.43f,.22f,.18f},color*.7f);
@@ -130,14 +135,15 @@ RaceModel& model(int team){
             for(float z:{-1.65f,1.65f})paint.addBoxMat(Mat4::translation({side*1.06f,1.19f,z})*Mat4::rotationZ(side*.10f),{.48f,.12f,1.30f},color);
         }
         tube(steel,{-.89f,2.23f,-.33f},{.89f,2.23f,-.33f},.065f,black);
-        paint.addBox({0,2.27f,.22f},{1.65f,.06f,1.04f},color);
+        roof.addBox({0,2.27f,.22f},{1.65f,.06f,1.04f},color);
+        roof.addBox({0,2.305f,.22f},{.30f,.02f,1.0f},accent);
         for(int n=0;n<6;n++)dark.addBox({-.48f+n*.19f,1.29f,-1.46f},{.07f,.025f,.48f},black);
         for(int side:{-1,1})tube(steel,{side*.45f,.64f,1.1f},{side*.70f,.70f,2.55f},.11f,metal);
     }
     // Cabin, pedals, instrument cluster and a proper steering wheel.
     dark.addRoundedBox({-.45f,1.07f,-.35f},{.57f,.17f,.57f},.07f,cloth);
-    dark.addRoundedBox({-.45f,1.36f,-.02f},{.56f,.56f,.15f},.07f,cloth);
-    dark.addRoundedBox({-.45f,1.64f,-.01f},{.36f,.18f,.15f},.06f,cloth);
+    headrest.addRoundedBox({-.45f,1.36f,-.02f},{.56f,.56f,.15f},.07f,cloth);
+    headrest.addRoundedBox({-.45f,1.64f,-.01f},{.36f,.18f,.15f},.06f,cloth);
     // A clear rear pane above a low headrest. The exposed rear swivel seat
     // remains beyond the glass; neither trim nor bracing crosses the aperture.
     for(int side:{-1,1})tube(steel,{side*.88f,1.40f,.75f},{side*.88f,2.22f,.75f},.04f,metal);
@@ -154,7 +160,10 @@ RaceModel& model(int team){
         tube(steel,{side*.97f,.99f,.90f},{side*.97f,1.48f,.90f},.035f,metal);
         tube(steel,{side*.97f,1.48f,.90f},{side*.97f,1.48f,2.22f},.035f,metal);
         tail.addBox({side*.75f,.89f,2.47f},{.27f,.12f,.04f},{.85f,.025f,.015f});
+        light.addBox({side*.45f,.89f,2.475f},{.16f,.05f,.02f},{.9f,.95f,1});
     }
+    dark.addBox({0,.89f,2.44f},{1.80f,.16f,.05f},black);
+    tail.addBox({0,.89f,2.47f},{1.23f,.07f,.04f},{.85f,.025f,.015f});
     // Tire lathe has a crowned contact patch and individual staggered lugs.
     wheel.addLathe({{.28f,-.24f},{.51f,-.25f},{.62f,-.15f},{.64f,0},{.62f,.15f},{.51f,.25f},{.28f,.24f}},36,black);
     for(int n=0;n<32;n++)for(int side:{-1,1}){
@@ -167,16 +176,19 @@ RaceModel& model(int team){
         const Vec3 size=part<2?Vec3(.12f,.013f,.018f):Vec3(.012f,.025f,.17f);
         scars[part].addBoxMat(Mat4::translation(at)*Mat4::rotationZ(.2f+i*.11f),size,{.47f,.43f,.37f});}
         m.panels[part]=panels[part].build();m.scars[part]=scars[part].build();}
-    m.body=paint.build();m.trim=steel.build();m.rubber=dark.build();m.lights=light.build();m.tail=tail.build();m.wheel=wheel.build();m.rim=rim.build();m.seat=seat.build();m.ready=true;return m;
+    m.body=paint.build();m.roof=roof.build();m.headrest=headrest.build();m.trim=steel.build();m.rubber=dark.build();m.lights=light.build();m.tail=tail.build();m.wheel=wheel.build();m.rim=rim.build();m.seat=seat.build();m.ready=true;return m;
 }
 }
 void Game::deathRaceDraw(bool shadow){
     if(!deathRaceOn()||!raceRt.ready)return;Shader& shader=shadow?shadowShader:sceneShader;shader.use();
     if(!shadow){shader.set1i("uUseTex",0);shader.set1i("uUseNormal",0);shader.set1i("uUseRough",0);shader.set1i("uOperatorSurface",0);shader.set1i("uFaceMask",0);shader.set1f("uDetail",0);shader.set1f("uHeat",0);shader.set1f("uEmissive",0);shader.set3f("uBaseColor",1,1,1);shader.set1f("uRoughness",.48f);shader.set1f("uSpecular",.45f);}
+    const int ownTeam=race.teamOf(pvpLocalId()),ownRole=race.roleOf(pvpLocalId());
     for(int t=0;t<2;t++){const auto& car=raceRt.visual[t];if(car.respawn>0)continue;auto& mesh=model(t);
+        const bool hideCabin=!shadow&&t==ownTeam&&deathRaceViewInCabin();
         Mat4 root=deathRaceTransform(car);
         shader.setMat4("uModel",root);
         if(!shadow){shader.set1f("uRoughness",.56f);shader.set1f("uSpecular",.10f);}mesh.body.draw();
+        if(!hideCabin)mesh.roof.draw();
         for(int part=0;part<4;++part){const float damage=1-clampf(car.zones[part]/race.config.zoneHealth,0,1);
             const Vec3 pivot=part==DR_FRONT?Vec3(0,.8f,-1):part==DR_REAR?Vec3(0,.8f,1):Vec3(part==DR_LEFT?-1.f:1.f,.7f,0);
             const Mat4 bent=root*Mat4::translation(pivot)*Mat4::rotationX(part<2?damage*(part==DR_FRONT?-.13f:.09f):0)*Mat4::rotationZ(part>=2?damage*(part==DR_LEFT?-.11f:.11f):0)*Mat4::scaling({1-damage*.04f,1-damage*.08f,1-damage*.06f})*Mat4::translation(-pivot);
@@ -185,6 +197,7 @@ void Game::deathRaceDraw(bool shadow){
         shader.setMat4("uModel",root);if(!shadow)shader.set3f("uBaseColor",1,1,1);
         if(!shadow){shader.set1f("uRoughness",.43f);shader.set1f("uSpecular",.20f);}mesh.trim.draw();
         if(!shadow){shader.set1f("uRoughness",.96f);shader.set1f("uSpecular",0);}mesh.rubber.draw();
+        if(!(hideCabin&&ownRole==DR_DRIVER))mesh.headrest.draw();
         if(!shadow){shader.set1f("uEmissive",1.1f);mesh.lights.draw();shader.set1f("uEmissive",car.braking?3.f:.25f);shader.set3f("uBaseColor",Vec3(car.braking?1.4f:.55f));mesh.tail.draw();shader.set3f("uBaseColor",1,1,1);shader.set1f("uEmissive",0);}
         for(int i=0;i<4;++i){const bool flat=car.tires[i]<=0;Vec3 wheel=deathRaceWheel(i);wheel.y-=flat?.18f:0;
             wheel.y+=car.grounded?std::sin(car.wheels*1.4f+i)*std::min(.025f,std::fabs(car.speed)*.0012f)+clampf(car.acceleration*.001f,-.025f,.025f)*(i<2?-1.f:1.f):-.07f;
@@ -196,7 +209,8 @@ void Game::deathRaceDraw(bool shadow){
         }
         float gunnerYaw=car.yaw;if(car.gunner==pvpLocalId())gunnerYaw=player.yaw;else if(const auto* peer=net.findById(car.gunner))gunnerYaw=peer->rYaw;
         if(!shadow){shader.set1f("uRoughness",.93f);shader.set1f("uSpecular",0);}
-        shader.setMat4("uModel",root*Mat4::translation({0,1.85f,1.45f})*Mat4::rotationY(gunnerYaw-car.yaw));mesh.seat.draw();
+        shader.setMat4("uModel",root*Mat4::translation({0,1.85f,1.45f})*Mat4::rotationY(gunnerYaw-car.yaw));
+        if(!(hideCabin&&ownRole==DR_GUNNER))mesh.seat.draw();
         drawDeathRaceCockpit(shader,car,race.config,shadow,sceneFrame.camPos);
     }
     if(!shadow){shader.set1f("uEmissive",.7f);shader.set1f("uRoughness",.35f);shader.set1f("uSpecular",.12f);
@@ -291,7 +305,7 @@ void Game::deathRaceHud(){
     snprintf(line,sizeof line,"ARMOR %04.0f / %.0f",car->health,race.config.health);text(0,54,line,11,ink);
     auto name=[&](int id){const auto* q=pvpm.find(id);return q?q->name:std::string("SOLO");};
     text(0,73,"DRIVE: "+name(car->driver)+"   GUN: "+name(car->gunner),10,dim);
-    text(0,94,sprint+" NITRO   "+keyName(g_set.key[ACT_JUMP])+" DRIFT   F SWAP   BACKSPACE RECOVER",9,dim);
+    text(0,94,sprint+" NITRO  "+keyName(g_set.key[ACT_JUMP])+" DRIFT  F SWAP  V CAMERA ("+(deathRaceViewState().chase?"CHASE":"COCKPIT")+")  HOLD MOUSE3 LOOK BACK  BACKSPACE RECOVER",9,dim);
     if(!wpnMenuOpen){const float dx=x-100*s,dy=y+10*s;hud.rect(dx-13*s,dy-20*s,84*s,120*s,{.025f,.045f,.06f,.9f});
         auto condition=[](float hp,float maximum){const float u=clampf(hp/maximum,0,1);return u>.65f?Vec4(.3f,.85f,.66f,1):u>.2f?Vec4(1,.7f,.25f,1):Vec4(1,.23f,.16f,1);};
         hud.text(fontSmall,dx-5*s,dy-14*s,.32f*s,ink,"CONDITION");hud.rect(dx+8*s,dy+8*s,28*s,57*s,{.15f,.22f,.26f,1});

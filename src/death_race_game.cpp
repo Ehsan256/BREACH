@@ -1,4 +1,5 @@
 #include "game.h"
+#include "death_race_cockpit.h"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -10,7 +11,7 @@ bool finite(Vec3 p){return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite
 Vec3 local(const DeathRaceCar& c,Vec3 p,bool direction=false){if(!direction)p-=deathRaceTransform(c).transformPoint({});return (Mat4::rotationZ(-c.roll)*Mat4::rotationX(-c.pitch)*Mat4::rotationY(-c.yaw)).transformDir(p);}
 }
 bool Game::deathRaceOn()const{return pvpm.active&&pvpm.mode==PVP_DEATH_RACE;}
-void Game::deathRaceReset(){race=DeathRaceState();raceRt=DeathRaceRuntime();net.vehiclePose=nullptr;}
+void Game::deathRaceReset(){race=DeathRaceState();raceRt=DeathRaceRuntime();net.vehiclePose=nullptr;deathRaceViewReset();}
 const DeathRaceCar* Game::deathRaceVehicle(int id,bool visual)const{
     if(!deathRaceOn())return nullptr;const int team=race.teamOf(id);if(team<0)return nullptr;
     return &(visual&&raceRt.ready?raceRt.visual:race.cars)[team];
@@ -23,7 +24,7 @@ Vec3 Game::deathRaceBody(int id,bool visual)const{
 }
 bool Game::deathRaceCanFire(int id)const{
     if(!deathRaceOn())return true;if(id<0)id=pvpLocalId();const auto* p=pvpm.find(id);const auto* c=deathRaceVehicle(id);
-    return race.phase==DR_RACING&&!pvpm.over&&p&&p->alive&&c&&c->health>0&&c->respawn<=0&&c->swap<=0&&c->rollover<=0&&
+    return race.phase==DR_RACING&&race.weaponsLive(race.teamOf(id))&&!pvpm.over&&p&&p->alive&&c&&c->health>0&&c->respawn<=0&&c->swap<=0&&c->rollover<=0&&
         race.roleOf(id)!=DR_NO_SEAT;
 }
 void Game::deathRaceAnchor(){
@@ -32,8 +33,9 @@ void Game::deathRaceAnchor(){
         if(auto* peer=net.findById(p.id)){peer->x=p.pos.x;peer->y=p.pos.y;peer->z=p.pos.z;peer->rx=p.pos.x;peer->ry=p.pos.y;peer->rz=p.pos.z;peer->motion.maximumSpeed=50;}
     }
     if(state!=ST_DEAD&&deathRaceVehicle(pvpLocalId())){
-        player.pos=deathRaceBody(pvpLocalId(),true);player.vel={};player.launch={};player.onGround=true;player.eye=1.45f;player.camRoll=player.camBob=player.camStep=player.landDip=0;
-        player.sprinting=player.walking=player.crouched=false;player.eyeTarget=1.45f;player.eyeV=0;
+        const int role=race.roleOf(pvpLocalId());float eyeOff=deathRaceEyeOffset(role);if(const auto* c=deathRaceVehicle(pvpLocalId(),true);c&&c->swap>0)eyeOff=lerpf(deathRaceEyeOffset(1-role),eyeOff,smoothstepf(0,1,1-c->swap/race.config.swapSeconds));
+        player.pos=deathRaceBody(pvpLocalId(),true);player.vel={};player.launch={};player.onGround=true;player.eye=eyeOff;player.camRoll=player.camBob=player.camStep=player.landDip=0;
+        player.sprinting=player.walking=player.crouched=false;player.eyeTarget=eyeOff;player.eyeV=0;
     }
 }
 bool Game::deathRaceMoveLocal(float){
@@ -57,6 +59,7 @@ void Game::deathRaceUpdate(float dt){
     }
     const auto* playerState=pvpm.find(me);const auto* vehicle=deathRaceVehicle(me);
     const bool controls=state==ST_PLAY&&!freecam&&!wpnMenuOpen&&!armoryVisible()&&playerState&&playerState->alive&&vehicle&&!pvpm.over;
+    deathRaceViewUpdate(controls&&pressed['V'],controls&&keys[VK_MBUTTON],dt);
     DeathRaceInput input;
     if(controls&&race.roleOf(me)==DR_DRIVER){input.throttle=float(actDown(ACT_FORWARD))-float(actDown(ACT_BACK));input.steer=float(actDown(ACT_RIGHT))-float(actDown(ACT_LEFT));input.brake=actDown(ACT_JUMP);input.recover=keys[VK_BACK];input.nitro=actDown(ACT_SPRINT);}
     raceRt.input=input;
@@ -179,6 +182,7 @@ int Game::deathRaceRayCar(const Vec3& ro,const Vec3& rd,float maximum,float& hit
     if(result>=0)hit=best;return result;
 }
 bool Game::deathRaceShoot(int weapon,int request,int pellet,const Vec3& origin,const Vec3& dir){
+    if(deathRaceViewState().lookBack)return false;
     if(net.active()&&!net.isHost()){
         std::ostringstream o;o<<std::setprecision(7)<<"DRH "<<race.epoch<<' '<<request<<' '<<airLife(pvpLocalId())<<' '<<weapon<<' '<<pellet<<' '<<origin.x<<' '<<origin.y<<' '<<origin.z<<' '<<dir.x<<' '<<dir.y<<' '<<dir.z;
         net.sendThrowable(o.str(),true);return true;
@@ -188,7 +192,7 @@ bool Game::deathRaceShoot(int weapon,int request,int pellet,const Vec3& origin,c
 bool Game::deathRaceShot(int owner,int epoch,int life,int request,int weapon,int pellet,const Vec3& origin,const Vec3& dir){
     if(!deathRaceOn()||(net.active()&&!net.isHost())||epoch!=race.epoch||life!=airLife(owner)||!deathRaceCanFire(owner)||request<=0||weapon<0||weapon>=WEAPON_COUNT||pellet<0||pellet>=32||!finite(origin)||!finite(dir)||std::fabs(length2(dir)-1)>.04f)return false;
     const auto* p=pvpm.find(owner);if(!p)return false;
-    Vec3 eye=deathRaceBody(owner)+Vec3(0,1.45f,0);armory::WeaponConfig config;config.weapon=weapon;
+    Vec3 eye=deathRaceBody(owner)+Vec3(0,deathRaceEyeOffset(race.roleOf(owner)),0);armory::WeaponConfig config;config.weapon=weapon;
     float yaw=player.yaw,pitch=player.pitch;
     if(owner==pvpLocalId()){if(curWeapon!=weapon)return false;config=armoryAppearance(weapons[weapon],weapon);}
     else{const auto* peer=net.findById(owner);if(!peer||peer->weapon!=weapon)return false;if(peer->armoryConfigured)config=peer->armoryConfig;yaw=peer->yaw;pitch=peer->pitch;}
@@ -201,16 +205,16 @@ bool Game::deathRaceShot(int owner,int epoch,int life,int request,int weapon,int
     float hit;int part=DR_BODY,team=deathRaceRayCar(origin,dir,maximum,hit,p->team,false,&part);if(team<0)return false;
     for(const auto& actor:pvpm.pl)if(actor.id!=owner&&actor.alive&&actor.team!=p->team){float distance;bool head;if(deathRaceRayPlayer(actor.id,origin,dir,hit,distance,head))return false;}
     if(!continued){lease.shot=request;lease.shotLife=life;lease.pellets=0;lease.shotAt=gameTime;}lease.pellets|=1u<<pellet;
-    deathRaceDamageCar(team,def.damage*weaponFalloff(def,hit),owner,part);return true;
+    deathRaceDamageCar(team,def.damage*weaponFalloff(def,hit),owner,part,DR_DMG_BULLET);return true;
 }
 void Game::deathRaceKillCrew(int team){
     const int owner=race.cars[team].lastDamager>0?race.cars[team].lastDamager:-1;
     for(int id:{race.cars[team].driver,race.cars[team].gunner})if(auto* victim=pvpm.find(id))if(victim->alive){pvpHandleKill(owner,id,false);if(id==pvpLocalId()){pvpApplyingVitals=true;killPlayer();pvpApplyingVitals=false;}else pvpSyncVitals(id);}
 }
-void Game::deathRaceDamageCar(int team,float damage,int owner,int part){
+void Game::deathRaceDamageCar(int team,float damage,int owner,int part,int kind){
     if(!deathRaceOn()||(net.active()&&!net.isHost()))return;
     const auto* p=pvpm.find(owner);if(!p||p->team==team)return;
-    if(!race.damage(team,damage,owner,part))return;
+    if(!race.damage(team,damage,owner,part,kind))return;
     if(owner==pvpLocalId()){hitmarker=.18f;hitmarkerHead=false;hudFxHitConfirm(false,false,true);}
     if(race.cars[team].health<=0)deathRaceKillCrew(team);
     raceRt.sync=0;
@@ -220,9 +224,9 @@ void Game::deathRaceBlast(const Vec3& pos,float radius,float damage,int owner){
     const auto* p=pvpm.find(owner);if(!p)return;for(int t=0;t<2;t++)if(t!=p->team){const Vec3 centre=race.cars[t].pos+Vec3(0,1,0);float d=std::max(0.f,length(centre-pos)-2.1f);
         if(d<radius&&lineOfSight(pos+Vec3(0,.12f,0),centre)){
             const auto localBlast=local(race.cars[t],pos);const int part=std::fabs(localBlast.z)>std::fabs(localBlast.x)?(localBlast.z<0?DR_FRONT:DR_REAR):(localBlast.x<0?DR_LEFT:DR_RIGHT);
-            deathRaceDamageCar(t,damage*(1-d/radius),owner,part);
+            deathRaceDamageCar(t,damage*(1-d/radius),owner,part,DR_DMG_BLAST);
             for(int i=0;i<4;++i){const Vec3 wheel=deathRaceTransform(race.cars[t]).transformPoint(deathRaceWheel(i));const float distance=length(wheel-pos);
-                if(distance<radius&&lineOfSight(pos+Vec3(0,.12f,0),wheel))deathRaceDamageCar(t,damage*.22f*(1-distance/radius),owner,DR_TIRE_FL+i);}
+                if(distance<radius&&lineOfSight(pos+Vec3(0,.12f,0),wheel))deathRaceDamageCar(t,damage*.22f*(1-distance/radius),owner,DR_TIRE_FL+i,DR_DMG_BLAST);}
         }
     }
 }

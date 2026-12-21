@@ -964,7 +964,7 @@ private:
     bool deathRaceShoot(int,int,int,const Vec3&,const Vec3&);
     bool deathRaceShot(int,int,int,int,int,int,const Vec3&,const Vec3&);
     void deathRaceBlast(const Vec3&,float,float,int);
-    void deathRaceDamageCar(int,float,int,int part=DR_BODY);
+    void deathRaceDamageCar(int,float,int,int part=DR_BODY,int kind=DR_DMG_GENERIC);
     void deathRaceKillCrew(int);
     void deathRaceDraw(bool shadow=false);
     void deathRaceHud();

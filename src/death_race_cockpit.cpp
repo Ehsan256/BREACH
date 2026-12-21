@@ -19,8 +19,54 @@ Mat4 deathRaceSteering(float steer){
 Mat4 deathRacePedal(int pedal,float amount){
     return Mat4::translation(pedal?Vec3(-.65f,.70f,-.81f):Vec3(-.27f,.68f,-.84f))*Mat4::rotationX(-.10f-clampf(amount,0,1)*.65f);
 }
+Vec3 deathRaceEyeLocal(int role){
+    return role==DR_DRIVER?Vec3(-.45f,DEATH_RACE_DRIVER_EYE_Y,-.35f)
+                          :Vec3(0,DEATH_RACE_GUNNER_EYE_Y,1.45f);
+}
+float deathRaceEyeOffset(int role){
+    // Seat cushion heights from deathRaceSeat(); body root is 0.55 below.
+    const float seatY=role==DR_DRIVER?1.10f:1.85f;
+    return deathRaceEyeLocal(role).y-(seatY-.55f);
+}
+Vec3 deathRaceEye(const DeathRaceCar& car,int role){
+    return deathRaceTransform(car).transformPoint(deathRaceEyeLocal(role));
+}
+DeathRaceViewState& deathRaceViewState(){static DeathRaceViewState view;return view;}
+void deathRaceViewReset(){deathRaceViewState()=DeathRaceViewState();}
+void deathRaceViewUpdate(bool togglePressed,bool lookBackHeld,float dt){
+    auto& view=deathRaceViewState();
+    if(togglePressed)view.chase=!view.chase;
+    view.lookBack=lookBackHeld;
+    const float target=view.chase?1.f:0.f;
+    if(dt>0)view.blend+=(target-view.blend)*(1-std::exp(-dt*6.f));
+    if(std::fabs(view.blend-target)<.01f)view.blend=target;
+}
+bool deathRaceViewInCabin(){return deathRaceViewState().blend<.85f;}
+DeathRaceCamera deathRaceViewCamera(const DeathRaceCar& car,int role,float yaw,float pitch,
+                                    const Vec3& fpPos,const Vec3& fpForward){
+    const auto& view=deathRaceViewState();
+    if(view.blend<=0&&!view.lookBack)return {fpPos,fpForward};
+    const float viewYaw=yaw+(view.lookBack?PI:0);
+    const float viewPitch=view.lookBack?-pitch*.5f:pitch;
+    const float cp=std::cos(viewPitch);
+    const Vec3 forward=normalize(Vec3(-std::sin(viewYaw)*cp,std::sin(viewPitch),-std::cos(viewYaw)*cp));
+    if(view.blend<=0)return {fpPos,forward}; // FP look-back: same eye, flipped view
+    // Chase: behind the seat eye along the view yaw (not the car yaw, so the
+    // gunner's aim stays centred), raised enough to see the whole car and
+    // the road ahead of it. Yaw-only offset keeps pitch from burying the
+    // camera in the road or lifting it into a top-down shot.
+    const Vec3 eye=deathRaceEye(car,role);
+    const Vec3 back(std::sin(viewYaw),0,std::cos(viewYaw));
+    const Vec3 chasePos=eye+back*7.2f+Vec3(0,2.4f,0);
+    const float u=smoothstepf(0,1,view.blend);
+    const Vec3 pos=lerp(fpPos,chasePos,u);
+    // Aim well past the car so it sits low in frame and the crosshair stays
+    // close to the seated shot line (shots still originate at the FP eye).
+    const Vec3 look=eye+forward*30.f;
+    return {pos,normalize(lerp(fpForward,normalize(look-pos),u))};
+}
 namespace {
-const Vec3 black(.025f,.032f,.04f),metal(.42f,.47f,.51f),ink(.65f,.84f,.88f);
+const Vec3 black(.025f,.032f,.04f),metal(.42f,.47f,.51f),ink(.65f,.84f,.88f),shellCol(.11f,.14f,.16f);
 struct CockpitMeshes{Mesh shell,trim,face,marks,wheel,wheelMetal,pedal[2],needle,digit[10],neutral,reverse,led;bool ready=false;};
 void tube(MeshBuilder& b,Vec3 a,Vec3 z,float r,Vec3 color){b.addCapsule(a,z,r,8,color);}
 void ring(MeshBuilder& b,float radius,float width,float z,Vec3 color){
@@ -36,8 +82,8 @@ void label(MeshBuilder& b,const char* str,Vec3 at,float size,Vec3 color){
 }
 CockpitMeshes& cockpit(){static CockpitMeshes m;if(m.ready)return m;
     MeshBuilder shell,trim,face,marks,wheel,wm,needle,led;
-    shell.addRoundedBox({0,1.28f,-1.04f},{1.83f,.32f,.23f},.06f,black);
-    shell.addRoundedBox({-.43f,1.49f,-1.01f},{.98f,.29f,.20f},.05f,{.035f,.05f,.06f});
+    shell.addRoundedBox({0,1.28f,-1.04f},{1.83f,.32f,.23f},.06f,shellCol);
+    shell.addRoundedBox({-.43f,1.49f,-1.01f},{.98f,.29f,.20f},.05f,{.14f,.17f,.19f});
     trim.addRoundedBox({-.43f,1.42f,-.879f},{.98f,.22f,.018f},.025f,metal);
     face.addRoundedBox({-.43f,1.42f,-.864f},{.95f,.20f,.018f},.02f,black);
     // Two clear analog dials sit above the wheel; raised hood keeps glare down.

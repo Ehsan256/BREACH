@@ -9,12 +9,12 @@
 // system. Rendering never owns progress, health, roles or the finish result.
 struct DeathRaceConfig {
     int laps=2;
-    float countdown=5,seconds=480,health=1400,respawn=6,protection=1.5f;
+    float countdown=5,seconds=480,health=1400,respawn=5,protection=1.5f;
     float topSpeed=30,reverseSpeed=8,acceleration=11,braking=24,grip=9,gravity=18;
     float inputLease=.35f,swapSeconds=.4f,recoveryHold=2;
     float nitroCapacity=100,nitroDrain=26,driveCharge=1.4f,driftCharge=8,nitroCooldown=1.2f,nitroSpeed=1.35f,nitroAcceleration=1.9f;
     float driftGrip=2.8f,driftMinimumSpeed=12,jumpReward=6,nearMissReward=3,ramReward=8,tireReward=6,wreckReward=22;
-    float tireHealth=120,tireDamageMultiplier=.75f,zoneHealth=380,collisionDamage=1.2f,collisionThreshold=8,rollThreshold=24,rollRecovery=2.5f;
+    float tireHealth=120,tireDamageMultiplier=.5f,zoneHealth=380,collisionDamage=1.2f,collisionThreshold=8,rollThreshold=24,rollRecovery=2.5f;
     float pickupSeconds=22,pickupNitro=45,repairHealth=280,shieldSeconds=5,shieldReduction=.65f,airControl=.5f,landingDamage=2;
     float pursuitSpeed=.22f,pursuitCharge=5,draftSeconds=.9f;
 };
@@ -23,6 +23,19 @@ const std::vector<DeathRaceTuning>& deathRaceTuning();
 bool deathRaceParseConfig(const std::string&,DeathRaceConfig&,std::string* error=nullptr);
 DeathRaceConfig deathRaceLoadConfig();
 constexpr int DEATH_RACE_GATES=20;
+// Fair start: weapons stay locked for the first seconds of racing and until
+// the car has passed this many gates, whichever is later. Spawn protection
+// at reset matches the time lock so nobody can be wrecked off the line.
+constexpr float DEATH_RACE_WEAPONS_GRACE=8;
+constexpr int DEATH_RACE_WEAPONS_GATE=2;
+constexpr float DEATH_RACE_BLAST_HULL_CAP=320,DEATH_RACE_BLAST_TIRE_CAP=45;
+constexpr float DEATH_RACE_BULLET_HULL=0.55f,DEATH_RACE_CREW_BLAST=0.5f;
+constexpr int DEATH_RACE_LAUNCHERS_PER_LAP=2;
+// Callers tag weapon damage so balance scaling never touches crashes or
+// other generic hull damage. Generic is the legacy default.
+enum DeathRaceDamageKind { DR_DMG_GENERIC,DR_DMG_BULLET,DR_DMG_BLAST,DR_DMG_POTATO };
+// Seated crew take half blast damage; the PvP damage path applies this.
+inline float deathRaceCrewBlastDamage(float amount){return amount*DEATH_RACE_CREW_BLAST;}
 enum DeathRacePhase { DR_WAITING,DR_COUNTDOWN,DR_RACING,DR_FINISHED };
 enum DeathRaceRole { DR_NO_SEAT=-1,DR_DRIVER=0,DR_GUNNER=1 };
 struct DeathRaceTrackPoint { Vec3 pos,tangent;float distance=0,halfWidth=7; };
@@ -68,6 +81,7 @@ struct DeathRaceCar {
     Vec3 pos,vel;
     float yaw=0,pitch=0,roll=0,speed=0,steer=0,wheels=0,health=1400;
     float respawn=0,protect=0,recover=0,swap=0,checkpointAt=0,finishAt=-1;
+    float driverDeadFor=0;int launchers=DEATH_RACE_LAUNCHERS_PER_LAP;
     int driver=0,gunner=0,revision=1,passed=0,destructions=0,event=0,lastDamager=0;
     bool grounded=true,driverAlive=false,gunnerAlive=false;
     float nitro=60,boostCooldown=0,driftTime=0,slip=0,acceleration=0,nearMissCooldown=0;
@@ -111,7 +125,11 @@ struct DeathRaceState {
     void rushGate(int team);
     void arcadeTick(float dt,const std::array<DeathRaceInput,2>&);
     void arcadeCross(int team,Vec3 old,int gate);
-    bool damage(int team,float amount,int attacker,int part=DR_BODY);
+    bool weaponsLive(int team)const;
+    float weaponsLiveIn(int team)const;
+    bool consumeLauncher(int actor);
+    int launcherAmmo(int team)const;
+    bool damage(int team,float amount,int attacker,int part=DR_BODY,int kind=DR_DMG_GENERIC);
     bool collect(int team,int pickup);
     void recover(int team,bool wreck);
     void tick(float dt,const std::vector<DeathRaceActor>&,const std::array<DeathRaceInput,2>&,const DeathRaceObstacle& blocked={});

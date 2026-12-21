@@ -15,18 +15,27 @@ Host a LAN lobby, choose **Death Race**, select Blue or Red, and start on **Chri
 | Y | Guard the car, break an incoming hook or counter a pulse |
 | H | Grapple the rival ahead as the rear gunner or a solo driver |
 | O | Drop oil from either seat while driving forward |
-| Backspace during a crash | Recover twice as quickly |
-| Hold Backspace while nearly stopped | Return to the last checkpoint |
+| V | Toggle chase camera (first person is the default) |
+| Hold middle mouse (Mouse3) | Look back while held, in either camera |
+| Hold Backspace 0.8 s while slow or rolled | Fair reset onto the road (see Recovery) |
 
 Both seats use the existing arsenal, selected with X, including weapon builds, sights and reload animations. Drivers steer with WASD while aiming independently with the mouse, and can shoot and reload with a rear passenger aboard. Driving does not turn their weapon aim. The visible driver holds and animates the weapon, and its hitbox follows the same seated pose. On-foot gadgets remain disabled in this mode. Countdown, death, seat exchange and crash recovery still block firing.
+
+**Fair start.** Weapons stay locked for each car until **eight seconds of racing have passed and that car has passed gate 2**, whichever is later. The HUD counts the lock down, then shows "WEAPONS LIVE AT GATE 2" if the gates are the hold-up. Spawn protection lasts the same eight seconds, and the host damage path enforces the lock as well: a locked car can neither deal nor take weapon damage, so nobody can be wrecked off the line. Driving, Nitro, the launch burst and crew abilities work from green.
+
+**Camera.** First person is the default, from the seated eye (driver 1.78 m, gunner 2.65 m in car space, so the driver clears the dash and sees through the rear glass and the gunner sees over the roof). **V** toggles a smoothed chase camera behind and above the car; holding **middle mouse** flips the view 180 degrees in either mode. The camera is local and cosmetic: aim and shots always use the seated eye, and firing is blocked while looking back.
 
 The cockpit has two physical hinged pedals, a stitched steering rim with metal spokes, an instrument hood, vents and switches. The accelerator depresses under forward or reverse throttle; S first presses the brake when moving forward, and Space also presses the brake. Both pedals release when input ends or the driver loses control. The steering wheel turns with the front-wheel steering input. Pedal travel is host-owned, replicated, and interpolated on remote computers.
 
 Speedometer and tachometer needles, a digital speed readout, forward/neutral/reverse gear display, Nitro and armor bars, and brake/boost lamps follow the car's state. RPM falls on simulated gear changes and responds to throttle and Nitro. Ignition and gauge lighting turn off when the driver is dead or the vehicle is disabled. The instruments and pedals can be inspected by looking down in the driver's seat; the shooting view remains available above the dashboard.
 
-Two laps decide the winner. Checkpoints must be crossed in order and in the forward direction. At eight minutes, the greatest validated race progress wins; equal progress uses earlier checkpoint arrival and then a deterministic alternating tie-break. A team without any connected crew forfeits after fifteen seconds.
+Two laps decide the winner. Checkpoints must be crossed in order and in the forward direction, but the credit is forgiving: the gate radius is wide, a branch checkpoint credits its gate from the branch road, and crossing the following gate automatically credits a missed one instead of freezing progress. A light pillar and an arrow over your car always point at the next gate, and the HUD shows its distance, a wrong-way or missed-gate warning, and the reset prompt/cooldown when you are stuck. At eight minutes, the greatest validated race progress wins; equal progress uses earlier checkpoint arrival and then a deterministic alternating tie-break. A team without any connected crew forfeits after fifteen seconds.
 
-A killed player returns after two seconds in the same seat. Killing the driver stops the car until that driver respawns. The gunner cannot bypass this by swapping seats. A destroyed car kills its crew and recovers at the last checkpoint after six seconds, with repaired components and brief protection. A disconnected driver's remaining partner can drive.
+A killed player returns after two seconds in the same seat. Killing the driver leaves the car coasting to a stop under drag (it earns no gate credit driverless); the gunner may swap into the driver seat after the driver has been dead for one second. A destroyed car kills its crew and recovers at the last checkpoint after **five seconds**, with repaired components, three seconds of protection and Revenge Mode. A disconnected driver's remaining partner can drive.
+
+### Recovery
+
+Hold **Backspace for 0.8 seconds** while travelling under 8 m/s (or while rolled) for a fair reset: the car is placed back on the road in its own lane at no more than its current validated progress and at least 15 metres before the next gate, already rolling at 12 m/s with 2.5 seconds of protection. A reset can therefore never gain progress, skip a gate, or grant repairs, oil or rockets, and it has a **ten-second cooldown** shown on the HUD. Straying off the paved edge onto the 2.5-metre packed-snow shoulder slows the car with drag before the snowbank stops it, so most excursions recover by steering back rather than resetting.
 
 ## Driving and resources
 
@@ -34,19 +43,21 @@ A killed player returns after two seconds in the same seat. Killing the driver s
 
 ### Overtaking and defending
 
-**Hot Potato.** A timed charge appears on the leading car after a randomized delay. Touch the other car to pass it. Both crews see the same 12-second countdown, with faster beeps in the last three seconds. A transfer keeps the remaining time and starts a one-second lock. Separate and make fresh contact to pass it again. Expiry empties the holder's Nitro and deals 36% of maximum hull health before shielding. A wreck cancels a carried charge.
+**Hot Potato.** A timed charge appears on the leading car after a randomized delay. Touch the other car to pass it. Both crews see the same 12-second countdown, with faster beeps in the last three seconds. A transfer keeps the remaining time and starts a one-second lock. Separate and make fresh contact to pass it again. Expiry empties the holder's Nitro and deals **18% of maximum hull health** (252 of the default 1,400) before shielding. A wreck cancels a carried charge.
 
 **Grappling Hook.** When the rival is ahead on the same route within 90 metres, the hook meter shows LOCK. H pulls your car toward them for up to four seconds. Steer while being towed. The other crew can use Guard or take a sharp turn at speed to break the cable. Shields, protection, a closed crossing and splitting onto different roads prevent towing. The recharge takes 25 seconds.
 
-**Oil Slick.** Each car starts each lap with two shared charges. Drive forward at 6 metres per second or faster and press O to leave a patch for up to 14 seconds. Allow 2.5 seconds between deployments. The first unprotected opposing car to touch the patch consumes it and slides for 1.45 seconds. Follow the steering hint to counter the slide. Wrecks and checkpoint recovery do not refill oil.
+**Oil Slick.** Each car starts each lap with two shared charges. Drive forward at 6 metres per second or faster and press O to leave a patch for up to 14 seconds. Allow 2.5 seconds between deployments. The first unprotected opposing car to touch the patch consumes it and slides for 1.45 seconds. Follow the steering hint to counter the slide. Wrecks and fair resets do not refill oil.
 
-**Revenge Mode.** After a wreck the car returns with red exhaust flames, three seconds of protection and eight seconds of free Nitro. Accelerate and hold Shift to use it. Recovering manually or losing an individual crew member gives no bonus.
+**Revenge Mode.** After a wreck the car returns with red exhaust flames, three seconds of protection and eight seconds of free Nitro. Accelerate and hold Shift to use it. A fair reset or losing an individual crew member gives no bonus.
 
 **Final Lap Madness.** When the first car starts its last lap, both teams get 30% more Nitro from driving and drifting. Remaining cooldowns for Nitro, hook, oil, pulse and Guard tick twice as fast. Quiet stretches between track events shrink from 16 to eight seconds. Active events keep their remaining duration. Hot Potato returns more frequently, the banner animates and the music switches to the boss score. A one-lap race starts with these rules.
 
 ### Shortcuts and moving trains
 
-Watch for a direction and distance on the HUD. Follow the gold arrows onto the widened shoulder before the entrance. Keep accelerating and follow the cyan arrows to merge back onto the main road. The host checks the same sequence of 20 gates per lap on both paths.
+Watch for a direction and distance on the HUD; floating arrows mark the branch lane from 180 metres out. Follow the gold arrows onto the widened shoulder before the entrance. Entry is forgiving: committing to the branch side anywhere in the first 30 metres past the mouth counts, rejoining the branch corridor later counts too, and a missed gate never locks a branch. Keep accelerating and follow the cyan arrows to merge back onto the main road; driving back on the main road for over a second ends the branch cleanly. The host checks the same sequence of 20 gates per lap on both paths.
+
+A shortcut is a small edge, not a requirement: branch driving raises the top speed by **12%** (33.6 m/s at default tuning) with no extra acceleration, and a clean scripted shortcut saves roughly 0.6–2.1 seconds depending on the route (see Verification). The main road pays too: four teal **boost pads** opposite the branch side grant a 1.25-second burst when crossed in their lane.
 
 | Route in lap order | Side | What to expect |
 | --- | --- | --- |
@@ -85,13 +96,15 @@ Each crew has its own supply at nine pickup locations, with three of each type.
 
 The host starts a separate 22-second timer for each car at each location. The leader can collect a bottle and the second car can collect its own bottle immediately afterward. An item that cannot help a car remains available. Each crew sees its own remaining items on the road and minimap. A new round resets both sets of timers.
 
-The existing ramps, narrow passages and bends remain. Pale blue road sections with warning signs have reduced traction. Visible snowbanks slow cars that stray onto the shoulder. Drivers retain limited air steering, and landing produces a suspension response, snow and audio. Severe landings cause vehicle damage. The gunner stays attached through jumps, turns and rolls.
+The existing ramps, narrow passages and bends remain. Pale blue road sections with warning signs have reduced traction. White edge lines and the packed-snow shoulder make the road boundary readable at speed, painted red chevrons warn before both bends and the narrow section, and seven edge chicanes (jersey barriers with crates, alternating sides) punish using the full road width on the straights while leaving the normal driving lanes clear. Drivers retain limited air steering, and landing produces a suspension response, snow and audio. Severe landings cause vehicle damage. The gunner stays attached through jumps, turns and rolls.
 
 ## Vehicle combat and presentation
 
-Each tire has 120 health and receives 75% of the weapon's damage. Bullets test the actual wheel position and steering orientation separately from the hull. A puncture deflates the tire, reduces speed and grip, and pulls toward the damaged side. Four independent body zones record front, rear, left and right damage. Worn front armor becomes more vulnerable, while rear damage reduces engine acceleration. Overall hull health remains the destruction condition.
+Weapon damage against the car is scaled so shooting supports the race instead of replacing it. **Bullets deal 55% of their damage to hull and body zones.** Each tire has 120 health and receives **50% of the weapon's damage** in total; bullets test the actual wheel position and steering orientation separately from the hull. **One blast can deal at most 320 hull damage and 45 tire damage**, blast tire hits add no extra hull spill, and seated crew take **half blast damage**. When the cars are more than 80 metres apart, bullet and blast damage from the trailing car is raised 15% and from the leader shooting back is cut 15%. Crash and Hot Potato damage are not gap-scaled. A puncture deflates the tire, reduces speed and grip, and pulls toward the damaged side. Four independent body zones record front, rear, left and right damage. Worn front armor becomes more vulnerable, while rear damage reduces engine acceleration. Overall hull health remains the destruction condition.
 
-Collision damage depends on impact severity. Gentle contact is harmless. Hard impacts rock the suspension, play impact effects and briefly disable the vehicle. Both occupants swivel around the chassis up axis and ignore on-foot blast tumbles. Repeated contact cannot apply crash damage every frame. Automatic and accelerated crash recovery preserve health, component damage and race progress. Wreck recovery restores the vehicle. Ordinary checkpoint recovery does not grant repairs.
+**Launchers are limited to two rockets per car per lap**, shared by both seats and refilled when that car crosses into a new lap. The host enforces the budget, so a third rocket in the same lap is rejected even from a remote client.
+
+Collision damage depends on impact severity. Gentle contact is harmless. Hard impacts rock the suspension, play impact effects and briefly disable the vehicle. Both occupants swivel around the chassis up axis and ignore on-foot blast tumbles. Repeated contact cannot apply crash damage every frame. Automatic crash recovery and the fair reset preserve health, component damage and race progress; neither grants repairs. Wreck recovery restores the vehicle.
 
 The two original Warden and Ravager models now include independently bending panels, paint scuffs, flattened tires, wheel rotation and suspension movement. A lower driver's headrest and framed transparent rear glass open the rear view while retaining the raised swivel gunner seat. Headlights illuminate the road, rear lights brighten under braking, and boosting produces exhaust flames and sparks. Critical hull and rear damage emit smoke.
 
@@ -104,35 +117,43 @@ Ten synthesized cues cover the engine, Nitro, wind, skids, tire impacts, fuse be
 - `src/death_race.cpp` / `.h`: driving, Nitro, components, collisions, recovery, gates and bounded state codec.
 - `src/death_race_track.cpp` defines the pickup layout, per-crew collection and winter surface rules.
 - `src/death_race_arcade.cpp` calculates pursuit, slipstream, drift rewards, crew abilities, event timing, split gates and ring crossings.
-- `src/death_race_rush.cpp` manages Hot Potato, towing, oil, revenge and the final lap.
-- `src/death_race_routes.cpp` and `src/death_race_layout.cpp` share route geometry, rail timing and surface heights between the driving simulation and map.
+- `src/death_race_rush.cpp` manages Hot Potato, towing, oil, revenge, the final lap, next-gate guidance, the fair reset and main-road boost pads.
+- `src/death_race_routes.cpp` and `src/death_race_layout.cpp` share route geometry, rail timing and surface heights between the driving simulation and map; route driving also owns the soft shoulder and forgiving branch entry/exit.
 - `src/death_race_rush_render.cpp` and `src/death_race_rush_fx.cpp` draw the trains, gates, boards, hook, slicks and charge and handle the HUD, particles and sound.
 - `src/death_race_game.cpp`: input leases, authoritative weapon/component hits, crew lifecycle and local prediction.
 - `src/death_race_render.cpp`, `death_race_glass.cpp`, `death_race_effects.cpp`: cached meshes, glass, HUD, local particles, camera and sound.
-- `src/death_race_cockpit.cpp` / `.h`: physical wheel and pedal transforms, instrument values, cached dashboard geometry and animated gauges.
-- `src/level_death_race.cpp`: visible ice, warning signs and snowbanks on the existing Christmas circuit.
+- `src/death_race_cockpit.cpp` / `.h`: physical wheel and pedal transforms, instrument values, cached dashboard geometry, animated gauges, the shared seated eye heights and the local first-person/chase/look-back camera state.
+- `src/level_death_race.cpp`: visible ice, warning signs, snowbanks, edge lines and soft shoulders, edge chicanes, painted chevrons and boost pads on the existing Christmas circuit.
 - `src/audio.cpp`, `game_update.cpp`, `game_net.cpp`: appended audio cues, bounded headlight pools and seated presentation.
 - `assets/tuning/death_race.json`: editable, validated gameplay values; restart the match after changing them.
 
-The host owns health, components, pickups, shields, roles, checkpoints, crew actions and results. Inputs expire after a short lease and travel at 30 Hz. Vehicle snapshots run at 20 Hz, with reliable round, role and objective transitions. Clients predict driving and interpolate remote cars. Prediction never grants damage, repairs or progress. Epoch, life, sequence and seat revision checks reject stale actions. Protocol 96 adds a fixed-width suffix in `src/death_race_wire.cpp` for the new race state and four oil patches. Every PC in the lobby needs the same build.
+The host owns health, components, pickups, shields, roles, checkpoints, crew actions, the launcher budget and results. Inputs expire after a short lease and travel at 30 Hz. Vehicle snapshots run at 20 Hz, with reliable round, role and objective transitions. Clients predict driving and interpolate remote cars. Prediction never grants damage, repairs or progress. Epoch, life, sequence and seat revision checks reject stale actions. Protocol 96 adds a fixed-width suffix in `src/death_race_wire.cpp` for the new race state and four oil patches. The fair-start lock needs no new wire fields (race time, gates and protection already replicate); launcher ammo and the fair-reset cooldown are host-local, with the reset itself travelling as the car's new pose and protection and extra remote rockets rejected by the host. Every PC in the lobby needs the same build.
 
 The native stress test encodes maximum tuning values, large counters, crew timers and pickup clocks in **1,250 bytes**, below the 1,400-byte payload limit. Clients derive track events and train positions from the host's race clock. The renderer caches meshes and limits distant effects.
 
 ## Verification
 
-The circuit update passed **180 gameplay and integration checks** and **62 localhost UDP checks**. Three and four players exercised the host and client paths. The tests cover action ownership, simultaneous oil requests, skid replication, hook and Guard, Hot Potato transfers and expiry, train stops, branch entry, revenge, the final lap and rematch cleanup. Physical multi-PC LAN play remains unverified.
+### Fair-start and recovery overhaul
 
-Two scripted cars completed a race against actual map collision in 167.92 seconds. They reached gates 38 and 40, with five Hot Potato detonations. The final lap began at 84.62 seconds. The test encoded and decoded race state every 200 milliseconds.
+The test suites were updated for the overhaul rather than weakened: fixtures that shoot a car now start past the fair-start lock explicitly, the dead-driver checks assert coasting instead of a frozen car, wreck timing uses the five-second respawn, tire checks use the 0.5 bullet-to-tire scale, and the branch drives assert the smaller +12% shortcut saving. New checks cover weapons locked at green and live only after eight seconds **and** gate 2, bullet hull scaling (×0.55), blast caps (320 hull / 45 tire, half crew blast), gap-scaled weapon damage, Hot Potato at 18%, the two-rocket launcher budget and its lap refill, gate auto-credit and branch checkpoint credit, late/corridor branch entry, fair-reset placement/cooldown/no-progress-gain, wrong-way and missed-gate guidance, boost pads, the +12% shortcut cap, seat eye heights, the V chase camera and held look-back, and swapping after one second with a dead driver. The network suite additionally checks the lock and protection replicating at green, blast-capped remote launcher hits, the host launcher budget after two remote rockets, coasting replication, and the lock returning on rematch.
 
-Each branch test starts 45 metres before the entrance in the center of the main road at 30 m/s. The driver steers onto the branch under full throttle and continues three metres beyond the exit. All five completed without an impact or missed gate. Savings below compare each drive with covering the corresponding main-road distance at 30 m/s. Nitro, traffic and player steering will change those times.
+Headless verification for this change compiled the simulation files (`death_race.cpp`, arcade, rush, routes, track, wire, plus the cockpit eye/view section) with the real `death_race_rush_test.cpp`, `testBranches`, and the arcade/overhaul/main-flow portions of `death_race_test.cpp` extracted verbatim: **59 rush checks, 11 branch checks and 182 of 183 main-flow checks passed**; the one failure is the tuning-JSON parser, which the headless harness stubs out, and the audio checks ran against a stub bank. The full Windows game/network suites and physical multi-PC LAN play still need a run on the game build; the counts below are from the previous circuit update.
+
+Each branch test starts 45 metres before the entrance in the center of the main road at 30 m/s. The driver steers onto the branch under full throttle and continues three metres beyond the exit. All five completed without an impact or missed gate in the headless run. Savings below compare each drive with covering the corresponding main-road distance at 30 m/s, and now reflect the +12% branch top-speed edge. Nitro, traffic and player steering will change those times.
 
 | Route | Test drive | Time saved |
 | --- | ---: | ---: |
-| Frozen Lake | 6.94 s | 2.48 s |
-| Timber Run | 7.62 s | 3.04 s |
-| Ridge Pass | 8.50 s | 3.40 s |
-| Rooftops | 8.90 s | 3.15 s |
-| Underworks | 9.52 s | 3.69 s |
+| Frozen Lake | 8.80 s | 0.62 s |
+| Timber Run | 9.80 s | 0.86 s |
+| Ridge Pass | 9.84 s | 2.06 s |
+| Rooftops | 11.20 s | 0.85 s |
+| Underworks | 12.10 s | 1.11 s |
+
+### Previous circuit update
+
+The circuit update passed **180 gameplay and integration checks** and **62 localhost UDP checks**. Three and four players exercised the host and client paths. The tests cover action ownership, simultaneous oil requests, skid replication, hook and Guard, Hot Potato transfers and expiry, train stops, branch entry, revenge, the final lap and rematch cleanup. Physical multi-PC LAN play remains unverified.
+
+Two scripted cars completed a race against actual map collision in 167.92 seconds. They reached gates 38 and 40, with five Hot Potato detonations. The final lap began at 84.62 seconds. The test encoded and decoded race state every 200 milliseconds.
 
 Both covered routes cleared moving trains while the main crossings were closed. Separate checks drove into each barrier at speed and resumed under throttle after it opened.
 
