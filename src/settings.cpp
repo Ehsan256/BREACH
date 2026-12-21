@@ -19,12 +19,12 @@ bool g_setDirty = false;
 static const char* ACT_NAMES[ACT_COUNT] = {
     "MOVE FORWARD", "MOVE BACKWARD", "MOVE LEFT", "MOVE RIGHT", "JUMP", "CROUCH", "SPRINT",
     "RELOAD", "THROW GRENADE", "MELEE / DROPKICK / VEHICLE CAMERA", "FIRE", "AIM",
-    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP / VEHICLE HOOK", "GRENADE TYPE", "SIGNATURE WEAPON", "THERMAL VISION", "PUSH TO TALK", "THROWING KNIFE", "RPG LAUNCHER", "SQUAD PING / VEHICLE LOOK BACK", "COMPANION COMMAND WHEEL", "GROUND SLIDE", "FIELD UPGRADE", "SCORESTREAK", "CHANGE CLASS", "VEHICLE: SWAP SEAT", "VEHICLE: DROP OIL", "VEHICLE: RESET / RECOVER"
+    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP / VEHICLE HOOK", "GRENADE TYPE", "SIGNATURE WEAPON", "THERMAL VISION", "PUSH TO TALK", "THROWING KNIFE", "RPG LAUNCHER", "SQUAD PING / VEHICLE LOOK BACK", "COMPANION COMMAND WHEEL", "GROUND SLIDE", "FIELD UPGRADE", "SCORESTREAK", "CHANGE CLASS", "VEHICLE: SWAP SEAT", "VEHICLE: DROP OIL", "VEHICLE: RESET / RECOVER", "PHOTO MODE", "EMOTE WHEEL (HOLD)", "MAP EDITOR LITE"
 };
 static const char* ACT_CFG[ACT_COUNT] = {
     "key_forward", "key_back", "key_left", "key_right", "key_jump", "key_crouch", "key_sprint",
     "key_reload", "key_grenade", "key_knife", "key_fire", "key_aim",
-    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature", "key_thermal", "key_voice", "key_throw_knife", "key_rpg", "key_squad_ping", "key_coop_command", "key_slide", "key_field_upgrade", "key_streak", "key_change_class", "key_vehicle_swap", "key_vehicle_oil", "key_vehicle_reset"
+    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature", "key_thermal", "key_voice", "key_throw_knife", "key_rpg", "key_squad_ping", "key_coop_command", "key_slide", "key_field_upgrade", "key_streak", "key_change_class", "key_vehicle_swap", "key_vehicle_oil", "key_vehicle_reset", "key_photo", "key_emote", "key_editor"
 };
 
 void settingsSetVmPreset(int p) {
@@ -412,7 +412,7 @@ void settingsLoadFrom(const std::string& p) {
     // newly introduced command action must not steal P from a saved layout.
     if(!bindingSeen[ACT_COOP_COMMAND])g_set.key[ACT_COOP_COMMAND]=0;
     if(!bindingSeen[ACT_CHANGE_CLASS])g_set.key[ACT_CHANGE_CLASS]=0;   // placed after the older migrations
-    for(int action:{ACT_VEHICLE_SWAP,ACT_VEHICLE_OIL,ACT_VEHICLE_RESET})
+    for(int action:{ACT_VEHICLE_SWAP,ACT_VEHICLE_OIL,ACT_VEHICLE_RESET,ACT_PHOTO,ACT_EMOTE,ACT_EDITOR})
         if(!bindingSeen[action])g_set.key[action]=0;   // placed after the older migrations
     // Upgrade a valid legacy layout without discarding unrelated custom keys.
     // A missing new action gets its default; an older action using T/K moves to

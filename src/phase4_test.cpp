@@ -26,7 +26,7 @@ int runPhase4Tests(Game& g) {
         matchset::Config back;
         check("phase4 toggles HC1 round-trip", hostcfg::decode(hostcfg::encode(cfg), back) &&
               !back.wallRun && !back.partyLobby && back.botAbilities);
-        check("proto 104", NET_PROTO == 104);
+        check("proto at least 104", NET_PROTO >= 104);
     }
     // #13 gadget ids appended.
     check("gadget ids appended", GT_BREACH_CHARGE == 14 && GT_TROPHY == 15 && GT_COUNT == 16);

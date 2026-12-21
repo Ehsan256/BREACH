@@ -44,19 +44,6 @@ void Game::modesOnEvent(const ModeEvent& e) {
     const Vec3 gold(0.95f, 0.85f, 0.35f), white(0.9f, 0.9f, 0.9f);
     auto nameOf = [&](int id) { const PvpPlayer* p = pvpm.find(id); return p ? p->name : std::string("PLAYER"); };
     switch (e.type) {
-        case ModeEvent::PLANT: addFeed(std::string("BOMB PLANTED AT ") + (char)('A' + e.a), gold); audio.play(SND_UI_CLICK, 0.6f); break;
-        case ModeEvent::DEFUSE: addFeed("BOMB DEFUSED", gold); break;
-        case ModeEvent::EXPLODE: addFeed("BOMB DETONATED", Vec3(1.0f, 0.4f, 0.2f)); break;
-        case ModeEvent::ROUND_END: {
-            const char* why[] = { "", "BOMB DETONATED", "BOMB DEFUSED", "ELIMINATION", "TIME EXPIRED" };
-            addFeed(std::string(pvpTeamName(e.a,pvpm.mode)) + " WIN THE ROUND - " + why[clampInt(e.b, 0, 4)], gold);
-            break;
-        }
-        case ModeEvent::ROUND_START:
-            addFeed(std::string("ROUND ") + std::to_string(e.a + 1) + (e.b == (net.active() ? net.myTeam() : 0) ? " - ATTACK" : " - DEFEND"), white);
-            if (state == ST_PLAY && pvpm.mode == PVP_SND) pvpApplyLocalSpawn();
-            break;
-        case ModeEvent::SWAP: addFeed("SIDES SWAPPED", gold); break;
         case ModeEvent::TAG_CONFIRM: addFeed(e.a == me ? "KILL CONFIRMED" : nameOf(e.a) + " CONFIRMED A KILL", gold); break;
         case ModeEvent::TAG_DENY: addFeed(e.a == me ? "KILL DENIED" : nameOf(e.a) + " DENIED A TAG", white); break;
         case ModeEvent::STREAK_EARNED: if (e.a == me) addFeed(std::string(STREAK_NAMES[clampInt(e.b, 0, STK_COUNT - 1)]) + " READY - PRESS " + keyName(g_set.key[ACT_STREAK]), gold); break;
@@ -116,7 +103,7 @@ void Game::modesUpdate(float dt, bool authority) {
         net.evModeIn.erase(std::remove_if(net.evModeIn.begin(), net.evModeIn.end(),
             [](const Net::EvModeIn& e) {
                 return e.line.rfind("MI GR ", 0) != 0 && e.line.rfind("MI EV ", 0) != 0 &&
-                       e.line.rfind("MI PD ", 0) != 0;
+                       e.line.rfind("MI PD ", 0) != 0 && e.line.rfind("MI EM ", 0) != 0;
             }), net.evModeIn.end());
         for (auto& h : ms.hits) modesHostHit(h);
         ms.hits.clear();
@@ -146,26 +133,7 @@ void Game::modesDrawHud() {
     Vec4 dim(0.75f, 0.78f, 0.75f, 0.95f), white(1, 1, 1, 1), gold(0.95f, 0.85f, 0.35f, 1);
     auto C = [&](float y, float s, const Vec4& c, const std::string& t) { hud.centered(fontSmall, cx, y, s * ui, c, t); };
     float oy = HL[HE_OBJECTIVE].y + 2.0f * ui;
-    if (pvpm.mode == PVP_SND) {
-        bool att = myTeam == ms.attackers;
-        char b[96];
-        if (ms.roundLive) snprintf(b, sizeof b, "ROUND %d   %s   %d:%02d", ms.round + 1, att ? "ATTACK" : "DEFEND", (int)(ms.planted ? ms.bombLeft : ms.roundLeft) / 60, (int)(ms.planted ? ms.bombLeft : ms.roundLeft) % 60);
-        else snprintf(b, sizeof b, "ROUND %d COMPLETE   NEXT IN %d", ms.round, (int)std::ceil(std::max(0.0f, ms.interLeft)));
-        C(oy, 0.5f, ms.planted ? Vec4(1.0f, 0.45f, 0.25f, 1) : white, b);
-        std::string st;
-        if (ms.planted) st = std::string("BOMB PLANTED AT ") + (char)('A' + std::max(0, ms.site)) + (att ? " - PROTECT IT" : " - DEFUSE (HOLD E)");
-        else if (ms.carrier == me) st = "YOU HAVE THE BOMB - HOLD E AT A SITE TO PLANT";
-        else if (att) st = ms.carrier >= 0 ? "PROTECT THE BOMB CARRIER" : "RECOVER THE BOMB";
-        else st = "STOP THE PLANT AT A OR B";
-        C(oy + 15.0f * ui, 0.4f, dim, st);
-        float prog = ms.planter >= 0 ? ms.plantProg : (ms.defuser >= 0 ? ms.defuseProg : 0.0f);
-        if (prog > 0) {
-            float bw = 220.0f * ui, bx = cx - bw * 0.5f, by = HL[HE_PROMPT].y + 18.0f * ui;
-            hud.rect(bx, by, bw, 8.0f * ui, Vec4(0, 0, 0, 0.6f));
-            hud.rect(bx, by, bw * prog, 8.0f * ui, ms.planter >= 0 ? Vec4(1, 0.7f, 0.2f, 1) : Vec4(0.3f, 0.8f, 1, 1));
-            C(by + 10.0f * ui, 0.4f, white, ms.planter >= 0 ? "PLANTING" : "DEFUSING");
-        }
-    } else if (pvpm.mode == PVP_KC) {
+    if (pvpm.mode == PVP_KC) {
         C(oy, 0.45f, dim, "COLLECT ENEMY TAGS TO CONFIRM - GRAB YOURS TO DENY");
     } else if (pvpm.mode == PVP_HP) {
         std::vector<int> ord = modeHillOrder(*pvpm.rules);
@@ -218,14 +186,6 @@ void Game::modesMinimap(float mx, float my, float msz, float span, float padX, f
             objective(point.pos,point.name,color,state&&state->owner==myTeam);
             if(state&&std::fabs(state->progress)>.01f) {Vec2 q=M(point.pos);hud.rect(q.x-6*ui,q.y+8*ui,12*ui*clampf(std::fabs(state->progress),0,1),1.5f*ui,color);}
         }
-    }
-    if (pvpm.active && pvpm.mode == PVP_SND && pvpm.rules) {
-        std::vector<Vec3> sites = modeBombSites(*pvpm.rules);
-        for (size_t i = 0; i < sites.size(); i++) {
-            bool planted=ms.planted&&ms.site==(int)i;
-            objective(sites[i],char('A'+i),planted?hostile:gold,planted);
-        }
-        if(ms.roundLive&&!ms.planted&&ms.carrier<0){Vec2 q=M(ms.bombPos);hud.rect(q.x-3*ui,q.y-3*ui,6*ui,6*ui,gold);diamond(q,5,gold);}
     }
     if (pvpm.active && pvpm.mode == PVP_HP && pvpm.rules) {
         std::vector<int> ord = modeHillOrder(*pvpm.rules);
@@ -347,10 +307,6 @@ void Game::modesDrawWorld() {
     for (const auto& sentry : ms.sentries) sentryDraw(sentry,pvpm.t);
     if (hasPerk(PERK_TRACKER)) for (const auto& print : trackerPrints)
         box(print.first + Vec3(0, 0.03f, 0), Vec3(0.16f, 0.02f, 0.16f), Vec3(2.6f, 0.9f, 0.2f) * (print.second / 4.0f));
-    if (pvpm.mode == PVP_SND && (ms.planted || ms.carrier < 0) && ms.roundLive) {
-        bool blink = !ms.planted || std::fmod(pvpm.t, std::max(0.2f, ms.bombLeft / 20.0f)) < 0.1f;
-        box(ms.bombPos + Vec3(0, 0.12f, 0), Vec3(0.4f, 0.24f, 0.25f), blink ? Vec3(3.0f, 0.4f, 0.2f) : Vec3(0.3f, 0.1f, 0.1f));
-    }
     if (pvpm.mode == PVP_HP && pvpm.rules) {
         std::vector<int> ord = modeHillOrder(*pvpm.rules);
         if (!ord.empty()) {

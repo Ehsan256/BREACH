@@ -277,6 +277,7 @@ bool PvpMatch::start(const PvpRules& r, int m) {
     hvt = HvtMatch();
     nm.reset(m);
     p5.reset();
+    p7.reset();
     if(m==PVP_EVOLVE)for(auto& p:pl){p.team=INFECTION_INFECTED;p.infection.kind=newmodes::evolveKind(0);}
     return true;
 }
@@ -888,6 +889,7 @@ PvpSnapshot PvpMatch::snapshot() const {
     s.riotZone=riotZone;s.riotEvent=riotEvent;s.riotOccupant=riotOccupant;s.riotContested=riotContested;s.riotOvertime=riotOvertime;s.riotWaiting=riotWaiting;s.riotZoneLeft=riotZoneLeft;s.riotProgress=riotProgress;
     s.nm = nm;
     s.p5 = p5;
+    s.p7 = p7;
     s.hvtProgress = (float)hvt.progress;
     s.hvtOutcome = hvt.outcome;
     s.hvtWinner = hvt.winner;
@@ -930,6 +932,16 @@ void PvpMatch::apply(const PvpSnapshot& s) {
     riotZone=s.riotZone;riotEvent=s.riotEvent;riotOccupant=s.riotOccupant;riotContested=s.riotContested;riotOvertime=s.riotOvertime;riotWaiting=s.riotWaiting;riotZoneLeft=s.riotZoneLeft;riotProgress=s.riotProgress;
     if (newmodes::isNewMode(s.mode)) nm = s.nm;
     p5 = s.p5;
+    {   // Phase 7: snapshot carries emotes + layout rev/hash; the layout
+        // body arrives on the reliable LAY line, so keep the applied body
+        // while the revision matches and drop it when the host moves on.
+        p7::Layout keep = p7.layout; bool keepApplied = p7.layoutApplied;
+        int keepRev = p7.layoutRev; unsigned keepHash = p7.layoutHash;
+        p7 = s.p7;
+        if (keepApplied && keepRev == p7.layoutRev && keepHash == p7.layoutHash) {
+            p7.layout = keep; p7.layoutApplied = true;
+        }
+    }
     if (s.mode == PVP_HVT) {
         hvt.progress = s.hvtProgress;
         hvt.outcome = s.hvtOutcome;
@@ -1010,6 +1022,10 @@ std::string pvpEncodeState(const PvpSnapshot& s) {
         o << ' ' << g.id << ' ' << (int)std::lround(g.anchor.x*10.f)
           << ' ' << (int)std::lround(g.anchor.y*10.f) << ' ' << (int)std::lround(g.anchor.z*10.f)
           << ' ' << (int)std::lround(g.until*10.f);
+    // Phase 7: live emotes + shared arena layout revision/hash (body on LAY).
+    o << " P7 1 " << s.p7.layoutRev << ' ' << s.p7.layoutHash << ' ' << s.p7.emotes.size();
+    for (const auto& e : s.p7.emotes)
+        o << ' ' << e.id << ' ' << e.emote << ' ' << (int)std::lround(e.until*10.f);
     return o.str();
 }
 bool pvpDecodeState(const char* line, PvpSnapshot& out) {
@@ -1137,6 +1153,14 @@ bool pvpDecodeState(const char* line, PvpSnapshot& out) {
         if(!(in>>g.id>>x>>y>>z>>until10))return false;
         if(g.id<=0||g.id>1000000||std::abs(x)>2000||std::abs(y)>1000||std::abs(z)>2000||until10<0||until10>36000)return false;
         g.anchor=Vec3(x/10.f,y/10.f,z/10.f); g.until=until10/10.f; s.p5.grapples.push_back(g); } }
+    { std::string ext; int ver=0; size_t ne=0;
+      if(!(in>>ext>>ver>>s.p7.layoutRev>>s.p7.layoutHash>>ne)||ext!="P7"||ver!=1)return false;
+      if(s.p7.layoutRev<0||s.p7.layoutRev>1000000||ne>16)return false;
+      for(size_t i=0;i<ne;i++){ P7Emote e; int until10;
+        if(!(in>>e.id>>e.emote>>until10))return false;
+        if(e.id<=0||e.id>1000000||!p7::emoteValid(e.emote)||until10<0||until10>36000)return false;
+        for(const auto& q:s.p7.emotes)if(q.id==e.id)return false;
+        e.until=until10/10.f; s.p7.emotes.push_back(e); } }
     std::string extra; if(in>>extra)return false;
     out = s;
     return true;
@@ -1681,6 +1705,7 @@ void Game::pvpUpdate(float dt) {
                 }
             }
         }
+        else if (!authority && ln.rfind("LAY ",0)==0) p7LayoutReceive(ln);   // Phase 7 host-shared arena layout
         else if (!authority && modeDecode(ln.c_str(), pvpm)) {}
         else if (!authority && modeDecodeEvent(ln.c_str(), mev)) modesOnEvent(mev);
         else if (!authority && pvpDecodeKill(ln.c_str(), k, v, h,&ep,&event,&credited,&weapon)) {

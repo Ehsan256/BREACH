@@ -1642,6 +1642,26 @@ private:
         std::vector<prog::KcSample> potmSamples; bool potmSent=false, potmPlaying=false;
         prog::KcPlayer potmPlayer; std::string potmName;
     } p5;
+    // Phase 7 (phase7.h / phase7_game.cpp): photo mode, emotes, editor lite.
+    void p7Update(float dt);          // photo/emote/editor input + MI EM host drain
+    void p7DrawWorld();               // emote poses, editor pieces + ghost
+    void p7Hud();                     // photo hint / emote wheel / editor line
+    bool p7EmoteRequest(int id,int epoch,int life,int emote);  // host-validated
+    bool p7LayoutReceive(const std::string& line);             // client LAY share
+    void p7LayoutApply();             // rebuild colliders from pvpm.p7.layout
+    bool p7PhotoFrozen() const;       // offline photo freeze owns update()
+    struct P7Local {
+        bool photo=false, frozen=false;
+        bool wheelOpen=false; float wheelDx=0, wheelDy=0; int wheelSel=-1;
+        float emoteReadyAt=0; int lastEmote=-1; float lastEmoteAt=-99;
+        std::map<int,float> emoteReady;              // host anti-spam
+        std::map<int,std::pair<int,float>> emoteLast; // host repeat guard
+        std::map<int,float> emoteSeenUntil;          // sound-once tracking
+        bool editor=false; int edKind=0, edYaw=0, edLevel=0;
+        int edGx=0, edGz=0; bool edGhostOk=false;
+        int baseColliders=-1, baseRamps=-1, appliedRev=-1, appliedArena=-1;
+        float layoutResendAt=0; int layoutPeers=-1;
+    } p7;
     struct MatchChange {
         int map = -1, mode = -1, sequence = 0;
         float remaining = 0, sync = 0;

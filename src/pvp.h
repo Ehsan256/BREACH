@@ -22,6 +22,7 @@ constexpr int PVP_DSHK_WEAPON = -7; // Only host-simulated emplacement fire may 
 #include "hvt_mode.h"
 #include "new_modes.h"
 #include "phase5.h"
+#include "phase7.h"
 #include <functional>
 #include <iosfwd>
 #include <string>
@@ -30,7 +31,7 @@ constexpr int PVP_DSHK_WEAPON = -7; // Only host-simulated emplacement fire may 
 // Persisted/wire ids: never reorder or reuse. PVP_SND (3), PVP_CASTEL (8) and PVP_TRAIN (10) are
 // REMOVED modes (Phase 1 mode cleanup): Search & Destroy was the bomb plant/defuse mode, Castel was
 // locked to the Wooden Palace map and The Train to the Train map. Their ids, names and dormant
-// simulation code stay as tombstones so old saves, favourites, recents, Quick Play ticks and net
+// names and wire fields stay as tombstones (Phase 7 deleted their simulations) so old saves, favourites, recents, Quick Play ticks and net
 // lines decode safely, but no menu, Quick Play, lobby, match-settings or start path offers them:
 // pvpModeRemoved() is the single gate (PvpRules::supports, Game::pvpStart, menu, net sync).
 // The Wooden Palace and Train maps remain playable in the surviving modes.
@@ -223,6 +224,7 @@ struct PvpSnapshot {                           // what the host broadcasts ("PV"
     float riotZoneLeft = 25.f, riotProgress = 0;
     NewModesState nm;
     P5State p5;                        // Phase 5 extension state
+    P7State p7;                        // Phase 7 extension state
     float hvtProgress = 0;
     int hvtOutcome = 0, hvtWinner = -1;
     struct Pt { int owner = -1; float progress = 0; };
@@ -256,6 +258,7 @@ struct PvpMatch {
     HvtMatch hvt;
     NewModesState nm;                  // Phase 3 modes (new_modes.h)
     P5State p5;                        // Phase 5 (phase5.h): sky ring, decoys, grapples
+    P7State p7;                        // Phase 7 (phase7.h): emotes, shared arena layout
     std::vector<PvpPlayer> pl;
     std::vector<PvpPointState> pts;
     PvpSpawnHistory hist[3];                   // team 0, team 1, ffa

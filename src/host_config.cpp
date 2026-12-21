@@ -60,6 +60,14 @@ const ToggleDef TOGGLES[] = {
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::evolveAbilities, false },
     { "potm_replay", "PLAY OF THE MATCH REPLAY", "Ghost-camera replay of the best moment after the match.",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::potmReplay, false },
+    { "photo_mode", "PHOTO MODE", "Free camera + hidden HUD ([); freeze offline/host (docs/PHASE7.md).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::photoMode, false },
+    { "emotes", "EMOTE / TAUNT WHEEL", "Replicated emote poses + sounds, anti-spam cooldown (hold U).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::emotes, false },
+    { "map_editor", "MAP EDITOR LITE", "Custom Skyfall/Derby crate+ramp layouts, host-shared on LAN (]).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::mapEditor, false },
+    { "enemy_batching", "ENEMY DRAW-CALL MERGE", "Instanced enemy part batching + far LOD (docs/PHASE7.md).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::enemyBatching, false },
 };
 
 int clampValue(const ToggleDef& def, int value) {

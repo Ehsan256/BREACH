@@ -356,6 +356,7 @@ void Game::startWave() {
 }
 
 void Game::update(float dt) {
+    if(p7PhotoFrozen()){p7Update(dt);return;}   // Phase 7 offline photo freeze
     if(hostHandoffTick())return; // Explicit transfer freezes simulation, never equipment or life state.
     if(net.status()==NET_LOST||net.status()==NET_FAILED) {
         if(demo)christmasLifecycleProbe(*this,dt);
@@ -591,6 +592,7 @@ void Game::update(float dt) {
 }
 
 void Game::updatePlayer(float dt) {
+    p7Update(dt);           // Phase 7 photo/emote/editor (may consume input)
     updatePlayerMotion(dt);
     p4WallRunUpdate(dt);   // Phase 4 wall-run momentum
     p5Update(dt);          // Phase 5 shrink/grapple/abilities/decoy/POTM

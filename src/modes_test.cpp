@@ -79,86 +79,18 @@ int runModeTests(Game& g) {
         report("lobby info packet round-trips the new modes", lobbyDecodeInfo(lobbyEncodeInfo(li, 3).c_str(), o3, tok) && o3.mode == LM_HP);
     }
 
-    // ---------------------------------------------------------------- Search & Destroy
+    // ---------------------------------------------------------------- Search & Destroy tombstone (Phase 7)
     {
         PvpMatch m; setup(m, R, PVP_SND);
-        run(m, 0.1f);
-        bool live = m.ms.roundLive;
-        int att = m.ms.attackers;
-        report("round starts on the first tick, team 0 attacks", live && att == 0 && m.ms.round == 0);
-        report("bomb carrier is an attacker", m.ms.carrier == 1 || m.ms.carrier == 2);
-        report("everyone is alive and protected at round start", m.find(3)->alive && m.isProtected(3));
-        run(m, 1.0f);
-        // one life per round
-        int victim = 3;
-        m.kill(1, victim, false);
-        run(m, 10.0f);
-        report("one life per round: a dead player does not respawn mid-round", !m.find(victim)->alive);
-        // plant: carrier walks to site A and holds the key
-        int carrier = m.ms.carrier;
-        pos(m, carrier, Vec3(-18, 0, 1));
-        m.ms.setUse(carrier, true);
-        run(m, 2.0f);
-        report("planting needs time (progress, no instant plant)", !m.ms.planted && m.ms.plantProg > 0.3f && m.ms.planter == carrier);
-        m.ms.setUse(carrier, false); run(m, 0.1f);
-        report("releasing the key resets plant progress", m.ms.plantProg == 0 && !m.ms.planted);
-        pos(m, carrier, Vec3(10, 0, 30));
-        m.ms.setUse(carrier, true); run(m, 6.0f);
-        report("cannot plant away from a site", !m.ms.planted);
-        pos(m, carrier, Vec3(0, 0, 2));
-        run(m, 4.5f);
-        report("plants at site B after the plant time", m.ms.planted && m.ms.site == 1 && m.ms.bombLeft > 30);
-        m.ms.setUse(carrier, false);
-        // defuse with progress by the surviving defender (id 4); a defender far away cannot
-        pos(m, 4, Vec3(20, 0, 20)); m.ms.setUse(4, true); run(m, 8.0f);
-        report("defuse needs the defuser next to the bomb", m.ms.planted && m.ms.defuseProg == 0 && m.ms.roundLive);
-        pos(m, 4, Vec3(0, 0, 1)); run(m, 3.0f);
-        report("defuse progresses with the defuser present", m.ms.planted && m.ms.defuseProg > 0.3f && m.ms.defuser == 4);
-        pos(m, 4, Vec3(30, 0, 30)); run(m, 0.1f);
-        report("leaving resets defuse progress", m.ms.defuseProg == 0);
-        pos(m, 4, Vec3(0, 0, 1)); run(m, 7.5f);
-        report("defusing ends the round for the defenders", !m.ms.roundLive && m.ms.roundWinner == 1 && m.ms.roundReason == 2 && m.ms.wins[1] == 1 && m.teamScore[1] == 1);
-        // next round starts after the intermission, everybody is back
-        run(m, 1.5f);
-        report("next round respawns everyone", m.ms.roundLive && m.ms.round == 1 && m.find(victim)->alive && m.find(1)->alive);
-        // explosion
-        carrier = m.ms.carrier;
-        pos(m, carrier, Vec3(-18, 0, 0)); m.ms.setUse(carrier, true); run(m, 4.5f);
-        report("round 2: bomb planted at A", m.ms.planted && m.ms.site == 0);
-        m.ms.setUse(carrier, false);
-        pos(m, carrier, Vec3(-30, 0, 0));
-        run(m, 40.2f);
-        report("an undefused bomb detonates and attackers win the round", m.ms.wins[0] == 1 && m.ms.roundReason == 1 && !m.ms.roundLive);
-        // elimination: kill both defenders before a plant
-        run(m, 1.5f);
-        m.kill(1, 3, false); m.kill(1, 4, false); run(m, 0.1f);
-        report("eliminating the defenders ends the round for the attackers", m.ms.wins[0] == 2 && m.ms.roundReason == 3);
-        // time expiry: nobody plants -> defenders win. Round 4 -> half is (2*3-1)/2 = 2 rounds, swap happened after round 2
-        report("sides swap at the half (after 2 of up to 5 rounds with a limit of 3)", m.ms.swapped && m.ms.attackers == 1);
-        run(m, 1.5f);
-        report("after the swap team 1 attacks, carrier belongs to team 1", m.ms.roundLive && (m.ms.carrier == 3 || m.ms.carrier == 4) && m.ms.attackers == 1);
-        run(m, 101.0f);
-        report("timeout without a plant: defenders win", m.ms.roundReason == 4 && m.ms.roundWinner == 0 && m.ms.wins[0] == 3);
-        report("reaching the round limit ends the match", m.over && m.winnerTeam == 0 && m.summary().headline == "BLUE WINS");
-        PvpSummary sm = m.summary();
-        report("scoreboard rows exist for all players with objective credit", sm.rows.size() == 4 && sm.teamScore[0] == 3);
-    }
-    {   // attackers dead but bomb planted: round continues; planted + defenders dead: attackers win
-        PvpMatch m; setup(m, R, PVP_SND); run(m, 1.0f);
-        int c = m.ms.carrier; pos(m, c, Vec3(0, 0, 0)); m.ms.setUse(c, true); run(m, 4.5f);
-        bool planted = m.ms.planted; m.ms.setUse(c, false);
-        m.kill(3, 1, false); m.kill(3, 2, false); run(m, 0.2f);
-        report("all attackers dead but bomb planted: round goes on", planted && m.ms.roundLive);
-        m.kill(1, 3, false); run(m, 0.1f); m.kill(1, 4, false) ; run(m, 0.1f);
-        report("planted bomb and defenders eliminated: attackers win", !m.ms.roundLive && m.ms.roundWinner == 0);
-        // dropped bomb pickup
-        PvpMatch d; setup(d, R, PVP_SND); run(d, 1.0f);
-        int cc = d.ms.carrier; int other = cc == 1 ? 2 : 1;
-        pos(d, cc, Vec3(-20, 0, 5)); pos(d, other, Vec3(-30, 0, 5)); run(d, 0.1f);
-        d.kill(3, cc, false);
-        bool dropped = d.ms.carrier == -1;
-        pos(d, other, d.ms.bombPos + Vec3(0.5f, 0, 0)); run(d, 0.2f);
-        report("bomb carrier death drops the bomb, a teammate picks it up", dropped && d.ms.carrier == other);
+        report("removed S&D cannot start a match", !m.active && pvpModeRemoved(PVP_SND));
+        m.ms.tickMode(m, 1.0f, LOS);
+        report("bomb simulation deleted: no round, carrier or plant ever",
+               !m.ms.roundLive && m.ms.carrier == -1 && !m.ms.planted &&
+               m.ms.sndStartRound(m).empty());
+        std::string wire = modeEncode(m);
+        PvpMatch back; back.mode = PVP_TDM;
+        report("PM wire shape with tombstone bomb fields still round-trips",
+               modeDecode(wire.c_str(), back));
     }
 
     // ---------------------------------------------------------------- Kill Confirmed

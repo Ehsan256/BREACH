@@ -272,7 +272,7 @@ void Game::huntNetUpdate(float dt){
         for(auto it=net.evModeIn.begin();it!=net.evModeIn.end();){
             if(it->line.rfind("MI U ",0)==0){huntInput(it->player,it->line);it=net.evModeIn.erase(it);}
             else if(it->line.rfind("MI H",0)==0){huntCombatInput(it->player,it->line);it=net.evModeIn.erase(it);}
-            else if(it->line.rfind("MI L ",0)==0||it->line.rfind("MI PD ",0)==0||it->line.rfind("MI GR ",0)==0||it->line.rfind("MI EV ",0)==0)++it; // lobby + Phase 5 consumers run later
+            else if(it->line.rfind("MI L ",0)==0||it->line.rfind("MI PD ",0)==0||it->line.rfind("MI GR ",0)==0||it->line.rfind("MI EV ",0)==0||it->line.rfind("MI EM ",0)==0)++it; // lobby + Phase 5/7 consumers run later
             else it=net.evModeIn.erase(it);
         }
         huntNet.noise-=dt;if(huntNet.noise<=0){huntNet.noise=.65f;for(const auto& p:hunt.players)if(hunt.live(p.id)&&p.moving&&p.sprinting)huntEvidence(p.id,HUNT_NOISE_SPRINT,p.pos);}

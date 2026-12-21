@@ -74,7 +74,7 @@ connected player. See [companion tactics](docs/coop-tactics.md),
 Menu rebuild: choose a game mode directly, then choose a compatible map using
 battlefield thumbnails. LAN players wait in the lobby until the host selects
 Start Match. The host can edit match rules and manage PvP bots. Both peers need
-network protocol **100**. Ordinary PvP respawn requires **Space** after the cooldown; **Y** on
+network protocol **106**. Ordinary PvP respawn requires **Space** after the cooldown; **Y** on
 the death screen opens the illustrated three-gadget selector. Save gadgets with
 Enter, then press Space to return to the match. Hunt and round-based modes retain
 their own life rules. Juggernaut Relay and Rocket Riot automatically respawn players after two seconds.
@@ -329,7 +329,7 @@ floors rather than falling through any floor above 3 m.
 New function-key shortcuts defer to custom gameplay bindings. Existing Settings
 provide HUD scale/opacity, camera-effects strength, crosshair options, remapping and
 hold/toggle controls. Grenade warnings and objective labels use shapes and words as
-well as color. LAN play requires the current network protocol **100** on every PC; older builds are refused at the handshake.
+well as color. LAN play requires the current network protocol **106** on every PC; older builds are refused at the handshake.
 
 Hitscan bullets and the weapon wall-clearance probe now intersect the visible
 level triangles rather than broad walking boxes. Clear railing gaps and absent

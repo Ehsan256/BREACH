@@ -15,6 +15,7 @@ namespace gfxperf {
     // Previous frame's CPU wall time; submit includes driver waits, excludes SwapBuffers.
     extern double cpuUpdateMs, cpuSubmitMs;
     extern int lastDraws; extern long lastTris;   // totals of the last completed frame
+    extern int enemyDrawsBefore, enemyDrawsAfter; // Phase 7 enemy merge accounting (per frame)
     extern bool graphOn;               // F3 toggles the in-game frametime graph
     bool gpuInit();                    // true when timer queries are usable
     void frameBegin();                 // call at the start of Game::render

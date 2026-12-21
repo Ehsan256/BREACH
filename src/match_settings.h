@@ -64,6 +64,11 @@ struct Config {
     bool propMultiHunter = true;    // #7 extra Prop Panic hunters in big lobbies
     bool evolveAbilities = true;    // #6 Evolve! per-form abilities
     bool potmReplay = true;         // #8 Play-of-the-Match ghost replay
+    // Phase 7 feature toggles (hostcfg, default ON; docs/PHASE7.md).
+    bool photoMode = true;          // #13 photo free-cam + hidden HUD ([)
+    bool emotes = true;             // #13 emote / taunt wheel (hold U)
+    bool mapEditor = true;          // #14 Skyfall/Derby arena layout editor (])
+    bool enemyBatching = true;      // #15 instanced enemy draw-call merge
     // multiplier applied to every stamina drain / cost / regen: 0 = free (infinite), 1 = normal, 100 = a 1% tank
     float staminaScale() const { return stamina >= STAMINA_INFINITE ? 0.f : stamina <= 0 ? 1.f : 100.f / (float)stamina; }
     bool staminaNone() const { return stamina <= STAMINA_NONE; }
