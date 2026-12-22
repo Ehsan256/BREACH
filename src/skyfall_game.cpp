@@ -28,6 +28,7 @@ void Game::skyfallShove(int attacker, int victim) {
 
 void Game::skyfallUpdate(float) {
     if (!skyfallOn() || pvpm.over) return;
+    knives = 0;   // knives do nothing here, so the HUD must not offer them
     const int stage = sky::stageAt(pvpm.t);
     if (skyfallEpoch != pvpm.epoch) { skyfallEpoch = pvpm.epoch; skyfallStage = stage; skyfallOutside.clear(); }
     if (stage > skyfallStage) {

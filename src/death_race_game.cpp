@@ -1,5 +1,6 @@
 #include "game.h"
 #include "death_race_bot.h"
+#include "death_race_rush.h"
 #include "death_race_cockpit.h"
 #include "death_race_hazards.h"
 #include <algorithm>
@@ -91,10 +92,10 @@ void Game::deathRaceUpdate(float dt){
             if(c.driver>=matchset::BOT_ID_BASE&&c.driverAlive&&race.phase==DR_RACING){
                 // Pure-pursuit centreline driver.
                 const auto proj=deathRaceProject(c.pos);
-                const float look=10.f+std::fabs(c.speed)*0.9f;
+                const float look=12.f+std::fabs(c.speed)*.3f;
                 const auto ahead=deathRaceTrackAt(proj.distance+look);
                 const auto further=deathRaceTrackAt(proj.distance+look*2.2f);
-                Vec3 to=ahead.pos-c.pos;to.y=0;
+                Vec3 to=ahead.pos+Vec3(-ahead.tangent.z,0,ahead.tangent.x)*(t?1.6f:-1.6f)-c.pos;to.y=0;   // each car keeps its own lane
                 const float desired=std::atan2(-to.x,-to.z);
                 float err=desired-c.yaw;
                 while(err>PI)err-=2*PI;while(err<-PI)err+=2*PI;
@@ -103,13 +104,18 @@ void Game::deathRaceUpdate(float dt){
                     ? std::min(1.f,length(normalize(t2)-normalize(t1))*1.6f) : 0.f;
                 const auto& foe=race.cars[1-t];
                 const float gap=std::max(0.f,deathRaceProject(foe.pos).distance-proj.distance);
-                raceRt.botStuck[t]=std::fabs(c.speed)<.8f?raceRt.botStuck[t]+dt:0;
+                // Counts up while wedged; once backing out, reverse until the timer runs down.
+                if(raceRt.botStuck[t]<=1.2f)raceRt.botStuck[t]=std::fabs(c.speed)<.8f?raceRt.botStuck[t]+dt:0;
+                else raceRt.botStuck[t]+=dt;
                 raceBot::Input rin;rin.headingErr=err;rin.curvature=curvature;
-                rin.speed=c.speed;rin.topSpeed=42.f;rin.gapToLeader=gap;rin.stuckFor=raceRt.botStuck[t];
+                rin.speed=c.speed;rin.topSpeed=30.f;rin.gapToLeader=gap;rin.stuckFor=raceRt.botStuck[t];
                 const auto ctl=raceBot::control(rin);
-                if(raceRt.botStuck[t]>3.5f)raceRt.botStuck[t]=0;
+                if(raceRt.botStuck[t]>2.6f)raceRt.botStuck[t]=0;
+                // No headway for a while: hold the same road reset a player has.
+                auto& stall=raceRt.botStall[t];stall=c.respawn>0?0.f:std::max(0.f,stall+(c.speed<4.f?dt:-2*dt));
+                inputs[t].recover=stall>5.f;if(stall>5.3f+circuit::resetHold)stall=0;
                 inputs[t].steer=ctl.steer;
-                inputs[t].throttle=ctl.reverse?-1.f:ctl.throttle;
+                inputs[t].throttle=inputs[t].recover?0.f:ctl.reverse?-1.f:ctl.throttle;
                 inputs[t].brake=ctl.throttle<-0.1f&&!ctl.reverse;
                 inputs[t].nitro=ctl.nitro&&c.nitro>10;
             }

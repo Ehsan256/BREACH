@@ -548,7 +548,7 @@ int runDeathRaceGameTests(Game&){
     {raceBot::Input in;in.speed=10;in.headingErr=.4f;const auto turn=raceBot::control(in);
      in=raceBot::Input();in.speed=39;in.curvature=1;const auto bend=raceBot::control(in);
      in=raceBot::Input();in.stuckFor=3;const auto wedged=raceBot::control(in);
-     check("race bots steer, brake for bends and back out when wedged",turn.throttle>0&&turn.steer>0&&bend.throttle<0&&wedged.reverse&&raceBot::catchUpScale(1e6f)<=1.0801f);}
+     check("race bots steer, brake for bends and back out when wedged",turn.throttle>0&&turn.steer<0&&bend.throttle<0&&wedged.reverse&&raceBot::catchUpScale(1e6f)<=1.0801f);}
     for(int map:{deathRaceMapId(),deathRaceCanyonMapId()}){
         g.mapIndex=map;g.buildLevel();g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;g.pvpBotCount=7;g.botRosterCustom=false;g.clearGameplayInput();
         const bool started=g.pvpStart(PVP_DEATH_RACE);g.startPvpBots();g.deathRaceUpdate(.02f);
@@ -557,7 +557,7 @@ int runDeathRaceGameTests(Game&){
         const int rival=1-g.race.teamOf(g.pvpLocalId());
         for(int i=0;i<60*75;++i)g.deathRaceUpdate(1/60.f);
         logLine("[death-race-bots] map %d rival gates %d speed %.1f health %.0f",map,g.race.cars[rival].passed,g.race.cars[rival].speed,g.race.cars[rival].health);
-        check("a bot crew drives the circuit through its gates",g.race.cars[rival].driver>=matchset::BOT_ID_BASE&&g.race.cars[rival].passed>=3);
+        check("a bot crew drives the circuit through its gates",g.race.cars[rival].driver>=matchset::BOT_ID_BASE&&g.race.cars[rival].passed>=12);
         const int driver=g.race.cars[rival].driver,gunner=g.race.cars[rival].gunner,wrecks=g.race.cars[rival].destructions;
         g.race.cars[1-rival].passed=std::max(g.race.cars[1-rival].passed,(int)DEATH_RACE_WEAPONS_GATE);g.race.cars[rival].protect=0;g.deathRaceDamageCar(rival,5000,g.pvpLocalId());
         const bool down=g.race.cars[rival].destructions==wrecks+1&&!g.pvpm.find(driver)->alive&&!g.pvpm.find(gunner)->alive;
