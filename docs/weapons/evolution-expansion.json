@@ -203,7 +203,7 @@
     "name": "SP-05 MANTICORE",
     "category": "LAUNCHER",
     "magazine": 1,
-    "damage": 450,
+    "damage": 675,
     "rpm": 28,
     "reload": 3.7,
     "pellets": 1
@@ -214,7 +214,7 @@
     "name": "SP-06 FUSEBOX",
     "category": "LAUNCHER",
     "magazine": 1,
-    "damage": 260,
+    "damage": 390,
     "rpm": 45,
     "reload": 2.5,
     "pellets": 1

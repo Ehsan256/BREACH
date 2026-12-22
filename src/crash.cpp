@@ -52,6 +52,19 @@ LONG WINAPI crashFilter(EXCEPTION_POINTERS* ep) {
                 fprintf(f, "module: %s base %p (offset 0x%llX)\n", mp, (void*)mod, (unsigned long long)((char*)addr - (char*)mod));
             }
         }
+        // Stack frames (exe/module + offset) so a crash can be symbolized against the unstripped DLL.
+        {
+            void* frames[48];
+            USHORT count = CaptureStackBackTrace(0, 48, frames, nullptr);
+            fprintf(f, "stack (%u frames):\n", (unsigned)count);
+            for (USHORT i = 0; i < count; i++) {
+                HMODULE mod = nullptr;
+                if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)frames[i], &mod) || !mod) continue;
+                char mp[MAX_PATH] = {0};
+                GetModuleFileNameA(mod, mp, MAX_PATH);
+                fprintf(f, "  #%u %s + 0x%llX\n", (unsigned)i, mp, (unsigned long long)((char*)frames[i] - (char*)mod));
+            }
+        }
         fprintf(f, "build: Breach %s (%s %s)\n", BREACH_VERSION_STR, __DATE__, __TIME__);
         fprintf(f, "gpu: %s | %s | GL %s\n", g_gpuVendor[0] ? g_gpuVendor : "?", g_gpuRenderer[0] ? g_gpuRenderer : "?", g_gpuVersion[0] ? g_gpuVersion : "?");
         {

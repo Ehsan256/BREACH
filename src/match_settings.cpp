@@ -20,6 +20,7 @@ void Config::clamp() {
     if(evolutionGunsPerRotation!=30&&evolutionGunsPerRotation!=40)evolutionGunsPerRotation=20;
     infectionPreset = std::clamp(infectionPreset,0,2);
     infectionRespawns = std::clamp(infectionRespawns,0,20);
+    infectionPowers &= 127;
     christmasStageSelection = std::clamp(christmasStageSelection,-1,2);
     maxPlayers = std::max(PLAYERS_MIN, std::min(PLAYERS_MAX, maxPlayers));
     roundSeconds = roundSeconds <= 0 ? 0 : ROUND_PRESETS[roundPresetIndex(roundSeconds)];
@@ -31,7 +32,7 @@ bool Config::operator==(const Config& o) const {
     return maxPlayers == o.maxPlayers && roundSeconds == o.roundSeconds && freezeSeconds == o.freezeSeconds && friendlyFire == o.friendlyFire &&
            infiniteAmmo == o.infiniteAmmo && evolutionDogs == o.evolutionDogs && evolutionChaos == o.evolutionChaos && evolutionGunsPerRotation==o.evolutionGunsPerRotation && infiniteWarmup == o.infiniteWarmup && autoBalance == o.autoBalance &&
            allowTeamSwitch == o.allowTeamSwitch && cheats == o.cheats && godMode == o.godMode && stamina == o.stamina &&
-           infectionPreset == o.infectionPreset && infectionRespawns == o.infectionRespawns && infectionRescue == o.infectionRescue &&
+           infectionPreset == o.infectionPreset && infectionRespawns == o.infectionRespawns && infectionRescue == o.infectionRescue && infectionPowers == o.infectionPowers &&
            christmasStageSelection == o.christmasStageSelection;
 }
 

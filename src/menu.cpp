@@ -34,6 +34,7 @@ int menuFixedArenaMap(int pvp,int current) {
 bool menuMapAllowed(int map,int mode,int pvp) {
     if(map<0||map>=mapDefCount())return false;
     const bool dm=mode==MODE_DEATHMATCH;
+    if(dm&&pvp==PVP_INFECTION)return infectionMapSupported(map); // Infection plays on every visible map
     if(isDeathRaceMap(map)&&mode!=MODE_PRACTICE&&!(dm&&pvp==PVP_DEATH_RACE))return false;
     if(map==cookieLandMapId()&&mode!=MODE_PRACTICE&&!(dm&&(pvp==PVP_EVOLUTION||pvp==PVP_INFECTION)))return false;
     if(!(dm&&pvp==PVP_INFECTION)&&mode!=MODE_PRACTICE) {
@@ -1381,7 +1382,7 @@ int weaponStats(int i, WStat* out) {
         add("ARMOR", 0.90f, "IGNORED");
         return n;
     }
-    float dmg = d.kind == 2 ? 252.0f : d.damage;
+    float dmg = d.kind == 2 ? 378.0f : d.damage;
     if (d.kind == 2) add("DAMAGE", std::sqrt(dmg / 650.0f), "%.0f BLAST", dmg);
     else if (d.pellets > 1) add("DAMAGE", std::sqrt(dmg * d.pellets / 650.0f), "%.0f X%.0f", dmg, (float)d.pellets);
     else add("DAMAGE", std::sqrt(dmg / 650.0f), "%.0f", dmg);

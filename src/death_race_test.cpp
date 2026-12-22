@@ -1,3 +1,4 @@
+#include "death_race_bot.h"
 #include "game.h"
 #include "mapdef.h"
 #include "models.h"
@@ -543,6 +544,23 @@ int runDeathRaceGameTests(Game&){
     g.curWeapon=W_M4;{auto& w=g.weapons[W_M4];reloadCancel(w);w.mag=10;w.cooldown=w.switchTimer=0;g.tryFire();
     check("looking back locks the local trigger before ammo is spent",w.mag==10&&!g.deathRaceCanFire()&&g.deathRaceCanFire(driver));}
     deathRaceViewReset();g.pvpStop();
+    // Bots fill the empty seats offline and actually race, on both circuits.
+    {raceBot::Input in;in.speed=10;in.headingErr=.4f;const auto turn=raceBot::control(in);
+     in=raceBot::Input();in.speed=39;in.curvature=1;const auto bend=raceBot::control(in);
+     in=raceBot::Input();in.stuckFor=3;const auto wedged=raceBot::control(in);
+     check("race bots steer, brake for bends and back out when wedged",turn.throttle>0&&turn.steer>0&&bend.throttle<0&&wedged.reverse&&raceBot::catchUpScale(1e6f)<=1.0801f);}
+    for(int map:{deathRaceMapId(),deathRaceCanyonMapId()}){
+        g.mapIndex=map;g.buildLevel();g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;g.pvpBotCount=7;g.botRosterCustom=false;g.clearGameplayInput();
+        const bool started=g.pvpStart(PVP_DEATH_RACE);g.startPvpBots();g.deathRaceUpdate(.02f);
+        int seats=0;for(const auto& car:g.race.cars)seats+=(car.driver>0)+(car.gunner>0);
+        check("bots fill exactly the three empty seats without soldier bodies",started&&g.pvpm.pl.size()==4&&seats==4&&g.enemies.empty()&&g.botRoster.size()==3);
+        const int rival=1-g.race.teamOf(g.pvpLocalId());
+        for(int i=0;i<60*75;++i)g.deathRaceUpdate(1/60.f);
+        logLine("[death-race-bots] map %d rival gates %d speed %.1f health %.0f",map,g.race.cars[rival].passed,g.race.cars[rival].speed,g.race.cars[rival].health);
+        check("a bot crew drives the circuit through its gates",g.race.cars[rival].driver>=matchset::BOT_ID_BASE&&g.race.cars[rival].passed>=3);
+        g.pvpStop();
+    }
+    g.pvpBotCount=0;g.botRoster.clear();
     g_set=settings;prog::g_profReadOnly=readOnly;
     logLine("[death-race-game] %d passed %d failed",pass,fail);return fail;
 }

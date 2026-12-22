@@ -24,7 +24,7 @@ int runJuggernautTests() {
     auto unprotect=[](PvpMatch& m){for(auto& p:m.pl)p.protectUntil=m.t;};
     auto decode=[](const PvpSnapshot& s){PvpSnapshot out;return pvpDecodeState(pvpEncodeState(s).c_str(),out);};
 
-    check("appended mode preserves all established wire identifiers",PVP_JUGGERNAUT==12&&PVP_KNIVES==11&&PVP_TRAIN==10&&PVP_ROCKET_RIOT==13&&PVP_INFECTION==16&&PVP_DEATH_RACE==17&&PVP_COUNT==19&&PVP_KNOCKOUT==14&&PVP_CHRISTMAS==15&&PVP_HVT==18);
+    check("appended mode preserves all established wire identifiers",PVP_JUGGERNAUT==12&&PVP_KNIVES==11&&PVP_TRAIN==10&&PVP_ROCKET_RIOT==13&&PVP_INFECTION==16&&PVP_DEATH_RACE==17&&PVP_COUNT==20&&PVP_KNOCKOUT==14&&PVP_CHRISTMAS==15&&PVP_HVT==18);
     check("five-minute individual points contest has no score limit",rules.timeLimit[PVP_JUGGERNAUT]==300&&rules.scoreLimit[PVP_JUGGERNAUT]==0&&pvpIndividualMode(PVP_JUGGERNAUT));
     PvpRules registered=rules;registered.modeMask=3;
     pvpRegisterRules(904,registered);

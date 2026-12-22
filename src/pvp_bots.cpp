@@ -366,7 +366,7 @@ void Game::updatePvpBots(float dt) {
                 if(!hit)to.x+=.8f;
                 if(def.kind==2){
                     Grenade round;round.sourceWeapon=wi;round.pos=from;round.origin=from;round.impact=true;round.armDist=LAUNCHER_ARM_DIST;
-                    round.radius=7.2f;round.dmg=pvpEvolutionOn()?504.f:252.f;round.selfDmg=150*(58.f/165.f);round.fuse=4;
+                    round.radius=7.2f;round.dmg=pvpEvolutionOn()?756.f:378.f;round.selfDmg=225*(58.f/165.f);round.fuse=4;
                     round.throwOwner=bot->id;round.throwTeam=bot->team;
                     if(rocketArenaOn()){
                         to=ballObjective?ballAim:target->pos+Vec3(hit?0:1.3f,.25f,hit?0:-.8f);

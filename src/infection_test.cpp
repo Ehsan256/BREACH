@@ -74,7 +74,7 @@ int runInfectionTests(Game& game) {
         // Large player-only layouts have spawn/supply collision and LAN-launch checks
         // in infection_expansion_test; this suite audits the six original grids
         // and Night City's authored supply approaches on multiple floors.
-        if (key=="cookie_land" || key=="wooden_palace" || key=="the_train" || key=="frostlight_infected") continue;
+        if (key!="night" && key!="foundry" && key!="street" && key!="maze" && key!="nuketown" && key!="shoothouse" && key!="night_city") continue;
         ++mapCount;
         game.mapIndex = (MapId)map;
         game.buildLevel();

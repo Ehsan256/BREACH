@@ -373,12 +373,12 @@ void Game::throwPump() {
             g.sourceWeapon=g.impact?p->weapon:-1;
             g.owner=0;g.throwOwner=ev.sender;g.throwTeam=p->team;g.throwId=throwNext++;g.throwSeq=1;g.mirror=false;
             // Radius and player damage are fixed gameplay rules, never chosen by a request.
-            g.radius=g.impact?7.2f:8;g.selfDmg=g.impact?150*(58.0f/165.0f):58;
+            g.radius=g.impact?7.2f:8;g.selfDmg=g.impact?225*(58.0f/165.0f):58;
             if(!g.impact)g.dmg=165*powerupDamageMul();
             else {
                 float scale=gameMode==MODE_EXTRACTION?1.f:gunDamageMul()/upgDamageMul(curWeapon);
                 int level=upg.table[ev.sender].lvl[W_M320];
-                g.dmg=(pvpEvolutionOn()?504.f:252.f)*scale*(gameMode==MODE_EXTRACTION?1.f:upgEffect(level,2).damage);
+                g.dmg=(pvpEvolutionOn()?756.f:378.f)*scale*(gameMode==MODE_EXTRACTION?1.f:upgEffect(level,2).damage);
             }
             if(g.impact&&isArsenalLauncher(g.sourceWeapon)) {
                 const auto profile=weaponLauncherProfile(g.sourceWeapon);

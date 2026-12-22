@@ -4,8 +4,8 @@ Choose an operator in Settings or the multiplayer lobby. **J** equips that opera
 
 | Operator | Exclusive weapon | Role | Base damage | Capacity / starting reserve |
 | --- | --- | --- | --- | --- |
-| Ghost | SPECTRE .300 | Accurate automatic rifle with integral suppression and a smaller enemy alert radius | 140 | 30 / 90 |
-| Captain Price | BASTION 7.62 | Heavy automatic support fire; ammunition box, belt and cover reload | 125 | 100 / 200 |
+| Ghost | SPECTRE .300 | Accurate automatic rifle with integral suppression and a smaller enemy alert radius | 140 | 35 / 72 |
+| Captain Price | BASTION 7.62 | Heavy automatic support fire; ammunition box, belt and cover reload | 125 | 90 / 192 |
 | Soap | THUNDER-12 | Automatic shotgun with ten pellets and a detachable drum | 90 per pellet | 20 / 60 |
 | Farah | SANDSTORM .50 | Semi-automatic precision rifle, magnified scope, heavy recoil and 600 m range | 1,800 | 8 / 16 |
 

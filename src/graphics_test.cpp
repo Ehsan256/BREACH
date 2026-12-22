@@ -104,7 +104,7 @@ int runGraphicsTests() {
     }
     {
         bool complete=true;
-        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++) {
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<ARSENAL_END;w++) {
             MeshBuilder body[3],whole[3],magazine,action,crane;
             buildArsenalWeapon(w,body);buildArsenalComplete(w,whole);buildArsenalMagazine(magazine,w);buildArsenalAction(action,w);buildArsenalCrane(crane,w);
             size_t assembled=magazine.indices.size()+action.indices.size()+crane.indices.size(),authored=0;

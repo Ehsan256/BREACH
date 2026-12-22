@@ -601,9 +601,9 @@ int shellInHandPhase(float c) {
 }
 
 LauncherProfile weaponLauncherProfile(int w) {
-    if(w==W_EXP_MANTICORE)return {78.f,5.f,6.f,WEAPONS[w].damage,170.f,3.5f};
-    if(w==W_EXP_FUSEBOX)return {52.f,11.f,4.5f,WEAPONS[w].damage,140.f,3.f};
+    if(w==W_EXP_MANTICORE)return {78.f,5.f,6.f,WEAPONS[w].damage,255.f,3.5f};
+    if(w==W_EXP_FUSEBOX)return {52.f,11.f,4.5f,WEAPONS[w].damage,210.f,3.f};
     if(w==W_ARSENAL_SP_01)return {72.f,6.f,8.f,WEAPONS[w].damage,WEAPONS[w].damage*(65.f/640.f),4.f};
     if(w==W_ARSENAL_SP_03)return {48.f,11.f,5.2f,WEAPONS[w].damage,38.f,3.f};
-    return {58.f,11.f,7.2f,504.f,150.f*(58.f/165.f),3.f};
+    return {58.f,11.f,7.2f,756.f,225.f*(58.f/165.f),3.f};
 }

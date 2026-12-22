@@ -43,6 +43,7 @@ void Game::infectionSpitReply(int id,int life,int request,int result) {
 }
 
 bool Game::infectionLaunchSpit(int id,int epoch,int life,int request) {
+    if(infectionOn()&&pvpm.infectionStunned(id))return false;
     if(!net.isHost()||!infectionOn()||pvpm.over||pvpm.infection.phase!=INFECTION_ACTIVE||epoch!=pvpm.epoch||request<1||request>10000000)return false;
     auto* p=pvpm.find(id);const auto* peer=net.findById(id);
     if(!p||!peer||!p->connected||!p->alive||p->life!=life||p->team!=INFECTION_INFECTED||p->infection.kind!=INFECTION_SPITTER)return false;

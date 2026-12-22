@@ -666,7 +666,7 @@ int Game::runReloadTests() {
             Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -12.0f)); t.passive = true; t.health = t.maxHealth = 1.0e6f; t.armorMul = 1.0f;
             enemies.push_back(t);
             adsT = 0.0f; weapons[W_M320].cooldown = 0; tryFire();
-            bool round = !grenadesList.empty() && approx(grenadesList.back().dmg, 504.0f) && approx(grenadesList.back().radius, 7.2f);
+            bool round = !grenadesList.empty() && approx(grenadesList.back().dmg, 756.0f) && approx(grenadesList.back().radius, 7.2f);
             if (round) {
                 enemies[0].pos.y = 0.5f;                       // lift the target so the round can sit exactly at its feet centre
                 Grenade& g = grenadesList.back();

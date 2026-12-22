@@ -70,7 +70,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if (infectionOn()) {
         if (!target->connected) return false;
         if (attacker >= 0) {
-            if(infectionMindControlled(attacker)||infectionShapePacified(attacker))return false;
+            if(infectionMindControlled(attacker)||infectionShapePacified(attacker)||pvpm.infectionStunned(attacker))return false;
             if (infectionField.bracer==attacker && infectionField.braceUntil>pvpm.t) return false;
             auto* shooter = pvpm.find(attacker);
             if (!shooter || !shooter->connected || !shooter->alive || pvpm.sameSide(*shooter, *target) || !infectionTeleportPoseAllowed(attacker)) return false;
@@ -89,6 +89,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
                 if (shooter->team == INFECTION_INFECTED) {
                     ambushStrike=shooter->infection.kind==INFECTION_KNIGHTMARE&&shooter->infection.ambushUntil>pvpm.t&&shooter->infection.grapple.life==shooter->life;
                     damage=ambushStrike?INFECTION_AMBUSH_DAMAGE:infectionClassDef(shooter->infection.kind).damage;
+                    if(attacker==pvpm.infection.powers.alpha)damage*=INFECTION_ALPHA_DAMAGE;
                 }
             } else if (weapon < 0 || weapon >= WEAPON_COUNT || WEAPONS[weapon].kind != 0 || weapon == W_M134 || isArsenalLmg(weapon)) return false;
             // Passive durability applies to every accepted human attack, including

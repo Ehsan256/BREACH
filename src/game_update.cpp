@@ -26,9 +26,9 @@ bool refinedMotionEnabled() {
     return enabled;
 }
 
-static const float LAUNCHER_DMG = 1008.0f;       // M320 blast damage (doubled)
+static const float LAUNCHER_DMG = 1512.0f;       // M320 blast damage
 static const float LAUNCHER_RADIUS = 7.2f;
-static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast damage for the player's own self damage
+static const float LAUNCHER_SELF_BASE = 225.0f;   // un-boosted launcher blast damage for the player's own self damage
 
 static bool disguiseBlocksCombat(const HuntState& hunt,int id) {
     const auto* p=hunt.find(id);
@@ -210,10 +210,10 @@ void Game::deploy() {
     if(state==ST_MENU&&!net.active()){
         const bool chaos=matchApplied.evolutionChaos,dogs=matchApplied.evolutionDogs;
         const int christmasStages=matchApplied.christmasStageSelection;
-        const int zombieRespawns=matchApplied.infectionRespawns;
+        const int zombieRespawns=matchApplied.infectionRespawns,infectionPowers=matchApplied.infectionPowers;
         msScopeReset();matchApplied.evolutionChaos=chaos;matchApplied.evolutionDogs=dogs;
         matchApplied.christmasStageSelection=christmasStages;
-        matchApplied.infectionRespawns=zombieRespawns;
+        matchApplied.infectionRespawns=zombieRespawns;matchApplied.infectionPowers=infectionPowers;
     }
     pvpStop();                 // Retire the previous match before resetting and applying this deployment's loadout.
     applyDifficulty();
@@ -1488,6 +1488,7 @@ void Game::updateWeaponMenu(float dt) {
 void Game::tryFire() {
     if(!deathRaceCanFire())return;
     if (infectionOn() && (!infectionCanFight() || infectionInfected(pvpLocalId()) || !infectionWeaponAllowed(curWeapon))) return;
+    if (infectionCureEquipped()) { infectionFireCureInput(); return; } // fires antidote darts, never bullets
     if(christmasOn()&&!christmasCanFire())return;
     if(knockoutOn()&&knockoutWaiting())return;
     if(rocketArenaOn()&&(curWeapon!=RIOT_WEAPON||pvpm.over))return;

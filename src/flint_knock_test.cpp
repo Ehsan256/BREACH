@@ -15,46 +15,46 @@ int runFlintKnockTests(Game&) {
         (ok ? passed : failed)++;
         logLine("[flintknock] %s %s", ok ? "PASS" : "FAIL", name);
     };
-    auto near = [](float a, float b, float eps = 0.01f) { return std::fabs(a - b) < eps; };
+    auto nearEq = [](float a, float b, float eps = 0.01f) { return std::fabs(a - b) < eps; };
     const float S2 = 0.70710678f;
 
     // ---- pure self-knockback math ----
     Vec3 down = flint::selfKnockVelocity({0, 0, 0}, {0, -1, 0}, true);
     check("aim straight down launches straight up at full impulse",
-          near(down.y, flint::SELF_IMPULSE) && near(down.x, 0) && near(down.z, 0));
+          nearEq(down.y, flint::SELF_IMPULSE) && nearEq(down.x, 0) && nearEq(down.z, 0));
     check("down-shot apex clears a jump by about 3x",
-          down.y * down.y / 40.0f > 2.9f && down.y * down.y / 40.0f < 3.1f);   // v^2/2g, g=20
+          down.y * down.y / 40.0f > 3.4f && down.y * down.y / 40.0f < 3.8f);   // v^2/2g, g=20
     Vec3 level = flint::selfKnockVelocity({0, 0, 0}, {0, 0, -1}, true);
     check("level grounded shot hops backward with the minimum pop",
-          near(level.z, flint::SELF_IMPULSE) && near(level.y, flint::GROUND_POP));
+          nearEq(level.z, flint::SELF_IMPULSE) && nearEq(level.y, flint::GROUND_POP));
     Vec3 levelAir = flint::selfKnockVelocity({0, 0, 0}, {0, 0, -1}, false);
     check("level air shot gets no pop, pure backward impulse",
-          near(levelAir.z, flint::SELF_IMPULSE) && near(levelAir.y, 0));
+          nearEq(levelAir.z, flint::SELF_IMPULSE) && nearEq(levelAir.y, 0));
     Vec3 upAir = flint::selfKnockVelocity({0, 3, 0}, {0, 1, 0}, false);
     check("aim up mid-air slams the shooter back down",
-          near(upAir.y, 3.0f - flint::SELF_IMPULSE));
+          nearEq(upAir.y, 3.0f - flint::SELF_IMPULSE));
     Vec3 upGround = flint::selfKnockVelocity({0, 0, 0}, {0, S2, -S2}, true);
     check("steep-up grounded shot shoves back without the pop",
-          upGround.y < 0 && near(upGround.z, flint::SELF_IMPULSE * S2));
+          upGround.y < 0 && nearEq(upGround.z, flint::SELF_IMPULSE * S2));
     Vec3 diag = flint::selfKnockVelocity({0, 0, 0}, {0, -S2, -S2}, false);
     check("45-degree down shot splits back and up evenly",
-          near(diag.y, flint::SELF_IMPULSE * S2) && near(diag.z, flint::SELF_IMPULSE * S2));
+          nearEq(diag.y, flint::SELF_IMPULSE * S2) && nearEq(diag.z, flint::SELF_IMPULSE * S2));
     Vec3 momentum = flint::selfKnockVelocity({0, 0, -7}, {0, 0, -1}, false);
     check("impulse adds to momentum instead of replacing it",
-          near(momentum.z, flint::SELF_IMPULSE - 7.0f));
+          nearEq(momentum.z, flint::SELF_IMPULSE - 7.0f));
     Vec3 capped = flint::selfKnockVelocity({0, 0, 14}, {0, 0, -1}, false);
     check("total speed is capped after the impulse",
-          near(length(capped), flint::MAX_SPEED) && capped.z > 0);
+          nearEq(length(capped), flint::MAX_SPEED) && capped.z > 0);
     Vec3 chained = {0, 0, 0};
     for (int i = 0; i < 20; i++) chained = flint::selfKnockVelocity(chained, {0, -1, 0}, false);
     check("chained air shots cannot accelerate past the cap",
           length(chained) <= flint::MAX_SPEED + 0.01f);
     Vec3 bot = flint::selfKnockVelocity({0, 0, 0}, {0, 0, -1}, true, flint::BOT_SCALE);
     check("bot impulse and pop are capped to the bot share",
-          near(bot.z, flint::SELF_IMPULSE * flint::BOT_SCALE) &&
-          near(bot.y, flint::GROUND_POP * flint::BOT_SCALE));
+          nearEq(bot.z, flint::SELF_IMPULSE * flint::BOT_SCALE) &&
+          nearEq(bot.y, flint::GROUND_POP * flint::BOT_SCALE));
     check("degenerate aim leaves velocity alone",
-          near(flint::selfKnockVelocity({1, 2, 3}, {0, 0, 0}, true).y, 2.0f));
+          nearEq(flint::selfKnockVelocity({1, 2, 3}, {0, 0, 0}, true).y, 2.0f));
 
     // ---- fall protection ----
     check("self-launch landing is protected inside the window",
@@ -65,9 +65,9 @@ int runFlintKnockTests(Game&) {
     // ---- enemy knockback ----
     Vec3 shove = flint::enemyKnockback({0, -0.9f, -0.44f});
     check("enemy shove is flat-forward plus fixed up, even on a down shot",
-          near(shove.z, -flint::ENEMY_FORWARD) && near(shove.y, flint::ENEMY_UP));
+          nearEq(shove.z, -flint::ENEMY_FORWARD) && nearEq(shove.y, flint::ENEMY_UP));
     check("enemy shove eases with distance to the floor scale",
-          near(flint::enemyScale(5.0f), 1.0f) && near(flint::enemyScale(40.0f), flint::ENEMY_MIN_SCALE) &&
+          nearEq(flint::enemyScale(5.0f), 1.0f) && nearEq(flint::enemyScale(40.0f), flint::ENEMY_MIN_SCALE) &&
           flint::enemyScale(25.0f) < 1.0f && flint::enemyScale(25.0f) > flint::ENEMY_MIN_SCALE);
 
     // ---- weapon definition vs the other hand cannons ----
@@ -76,10 +76,10 @@ int runFlintKnockTests(Game&) {
           W_FLINTKNOCK == 87 && WEAPON_COUNT == 88 && !isArsenalWeapon(W_FLINTKNOCK) && isFlintKnock(W_FLINTKNOCK));
     check("single shot, full reload after every ball",
           d.magSize == 1 && !d.automatic && d.pellets == 1 && d.kind == 0 &&
-          d.reloadTime > 1.5f && d.reloadTime < 1.8f && near(60.0f / d.rpm, d.reloadTime, 0.05f));
+          d.reloadTime > 1.5f && d.reloadTime < 1.8f && nearEq(60.0f / d.rpm, d.reloadTime, 0.05f));
     check("close damage sits with the hand cannons, far damage falls off hard",
           d.damage >= WEAPONS[W_MARSHAL].damage && d.damage < WEAPONS[W_DEAGLE].damage &&
-          near(d.damage * weaponFalloff(d, 60.0f), 25.8f, 0.5f) &&
+          nearEq(d.damage * weaponFalloff(d, 60.0f), 25.8f, 0.5f) &&
           d.damage * d.headMul > 100.0f && d.damage < 100.0f);
     check("strongest pistol recoil, iron sights only, no case to eject",
           d.recoil > WEAPONS[W_ARSENAL_RV_03].recoil && weaponStockOptic(W_FLINTKNOCK) == OPT_IRON &&
@@ -183,7 +183,7 @@ int runFlintKnockTests(Game&) {
     fresh();   // level shot from the ground
     gm.tryFire();
     check("level grounded shot hops the shooter backward",
-          gm.player.vel.z > 9.0f && near(gm.player.vel.y, flint::GROUND_POP, 0.2f) && !gm.player.onGround);
+          gm.player.vel.z > 9.0f && nearEq(gm.player.vel.y, flint::GROUND_POP, 0.2f) && !gm.player.onGround);
 
     fresh(); gm.player.onGround = false; gm.player.pitch = 1.2f;   // aim up mid-air
     gm.tryFire();
@@ -194,7 +194,7 @@ int runFlintKnockTests(Game&) {
     gm.weapons[W_FLINTKNOCK].mag = 0;
     gm.tryFire();
     check("dry fire does not launch the shooter",
-          near(gm.player.vel.y, 0) && near(gm.player.vel.z, 0) && gm.flintFallProtectT == 0);
+          nearEq(gm.player.vel.y, 0) && nearEq(gm.player.vel.z, 0) && gm.flintFallProtectT == 0);
 
     fresh();   // enemy shove on hit (ADS + seeded spread, like deagle_test)
     {

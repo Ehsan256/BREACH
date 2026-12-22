@@ -14,7 +14,7 @@ enum Id {
     C_NONE = 0,
     C_TAB0 = 10,                                             // 10..13
     B_TEAM = 100, B_SKILL, B_ADD, B_ADD_A, B_ADD_B, B_REMOVE, B_COUNT, B_CLEAR, B_BALANCE,
-    M_MAXP = 200, M_ROUND, M_FREEZE, M_FF, M_AMMO, M_WARM, M_BAL, M_SWITCH, M_CHEATS, M_GOD, M_EVO_CHAOS, M_EVO_GUNS, M_EVO_RECON, M_STAMINA, M_INFECTION_PRESET, M_CHRISTMAS_STAGES, M_INFECTION_RESCUE,
+    M_MAXP = 200, M_ROUND, M_FREEZE, M_FF, M_AMMO, M_WARM, M_BAL, M_SWITCH, M_CHEATS, M_GOD, M_EVO_CHAOS, M_EVO_GUNS, M_EVO_RECON, M_STAMINA, M_INFECTION_PRESET, M_CHRISTMAS_STAGES, M_INFECTION_RESCUE, M_INFECTION_POWER0 /* .. +IPW_COUNT */,
     G_RESTART_MATCH = 300, G_RESTART_ROUND, G_END, G_MAP, G_MAP_GO, G_MODE, G_MODE_GO, G_DELAY, G_SCHEDULE,
     T_SWITCH = 400,                                          // + row index
     T_KICK = 500,                                            // + row index
@@ -172,6 +172,11 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
         if (infection)
             row(M_INFECTION_PRESET,K_CHOICE,"ZOMBIE RESPAWNS",std::to_string(d.infectionRespawns),editable,
                 "PER ZOMBIE / APPLIES NEXT ROUND",d.infectionRespawns != a.infectionRespawns);
+        if (infection) for (int i = 0; i < IPW_COUNT; i++) {
+            static const char* const names[IPW_COUNT] = { "ANTIDOTE GUN", "LAST STAND", "EMERGENCY SIREN", "UV LAMP", "ALPHA EVOLUTION", "HORDE BLACKOUT", "CORPSE NEST" };
+            const bool on = d.infectionPowers >> i & 1;
+            row(M_INFECTION_POWER0+i,K_TOGGLE,names[i],onoff(on),editable,lockWhy,on != bool(a.infectionPowers >> i & 1),false,on);
+        }
         if ((g.pvpOn()?g.pvpm.mode:g.pvpSel) == PVP_CHRISTMAS)
             row(M_CHRISTMAS_STAGES,K_CHOICE,"CHRISTMAS STAGES",christmasStageSelectionName(d.christmasStageSelection),editable,
                 "APPLIES ON RESTART",d.christmasStageSelection != a.christmasStageSelection);
@@ -414,6 +419,8 @@ void Game::matchModalFrame(float dt) {
         }
         case M_EVO_GUNS: if(state==ST_MENU)d.evolutionGunsPerRotation=20+10*((((d.evolutionGunsPerRotation-20)/10+dir)%3+3)%3); break;
         case M_INFECTION_PRESET: d.infectionRespawns = cycle(d.infectionRespawns,INFECTION_MAX_RESPAWNS+1); break;
+        case M_INFECTION_POWER0+IPW_ANTIDOTE: case M_INFECTION_POWER0+IPW_LAST_STAND: case M_INFECTION_POWER0+IPW_SIREN: case M_INFECTION_POWER0+IPW_UV:
+        case M_INFECTION_POWER0+IPW_ALPHA: case M_INFECTION_POWER0+IPW_BLACKOUT: case M_INFECTION_POWER0+IPW_NEST: d.infectionPowers ^= 1 << (c.id-M_INFECTION_POWER0); break;
         case M_INFECTION_RESCUE: d.infectionRescue = !d.infectionRescue; break;
         case M_CHRISTMAS_STAGES: d.christmasStageSelection = cycle(d.christmasStageSelection+1,4)-1; break;
         case M_EVO_RECON: if(state==ST_MENU)d.evolutionDogs=!d.evolutionDogs; break;

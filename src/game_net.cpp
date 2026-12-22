@@ -126,6 +126,7 @@ void Game::respawnPlayer() {
         for(auto& w:weapons){w.switchTimer=0;w.cooldown=0;w.rl=ReloadState();w.emptyT=0;}
     }
     player.health = 100;
+    player.launch=rpg::Launch();flintFallProtectT=0;   // no tumble carries into a new life
     air.charges=pvpEvolutionOn()?0:1;
     katanaDashT=katanaDashCooldown=0;katanaDashDir={};katanaDashHits.clear();
     spawnShield = 5.0f;
@@ -740,7 +741,7 @@ void Game::drawNetPlayers() {
         const bool infected = infectionInfected(p.id)&&!disguised;
         tmp.shifterForm=infected&&infectionActor->infection.kind==INFECTION_SHAPE_SHIFTER;
         tmp.shifterAge=tmp.shifterForm&&infectionActor->infection.shape.serial?pvpm.t-infectionActor->infection.shape.at:-10;
-        tmp.zombie = infected;tmp.creature=-1;tmp.scale=1;
+        tmp.zombie = infected;tmp.creature=-1;tmp.scale=infectionOn()&&infected&&pvpm.infection.powers.alpha==p.id?INFECTION_ALPHA_SCALE:1;
         if(infected){tmp.creature=infectionClassDef(infectionActor->infection.kind).creature;tmp.netId=100000+p.id;}
         if (infected) {
             tmp.zKind = p.id == pvpm.infection.first ? ZK_SHAMBLER : ZK_RUNNER;

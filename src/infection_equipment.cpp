@@ -67,7 +67,7 @@ bool Game::infectionUseGear(int id,int life,char action,int request) {
 void Game::infectionGearInput() {
     if(!infectionOn())return;
     if(infectionGearEpoch!=pvpm.epoch) {
-        infectionGearEpoch=pvpm.epoch;infectionGearRequest=0;infectionGear=0;
+        infectionGearEpoch=pvpm.epoch;infectionGearRequest=0;infectionGear=IGEAR_FLARE;
         infectionGearPredict=infectionVisionHeard=0;
     }
     vm.handling.context.device=clampf((infectionGearPredict-gameTime)*2,0,1);
@@ -77,11 +77,15 @@ void Game::infectionGearInput() {
         infectionVisionHeard=local->infection.visionUntil;
         audio.play(SND_ENERGY,.36f,0,.67f);
     }
-    if(pressed['Y']) {infectionGear=1-infectionGear;audio.play(SND_UI_CLICK,.35f);}
+    if(pressed['Y']) { // cycle: flare, Last Light, then whatever powers are on offer
+        do infectionGear=(infectionGear+1)%IGEAR_COUNT;while(!infectionGearAvailable(infectionGear));
+        audio.play(SND_UI_CLICK,.35f);
+    }
     // The throw-knife key (L by default) throws a flare whichever gadget is selected.
     const bool quickFlare=actPressed(ACT_THROWKNIFE);
+    if(!quickFlare && infectionGear>=IGEAR_UV)return; // infectionPowersInput owns those slots
     if((!quickFlare && !actPressed(ACT_GRENADE)) || gameTime<infectionGearPredict)return;
-    const bool vision=!quickFlare && infectionGear;
+    const bool vision=!quickFlare && infectionGear==IGEAR_VISION;
     const auto& gear=local->infection;
     if(vision ? infectionVisionCooldown(gear,pvpm.t)>0 : gear.flaresUsed>=INFECTION_FLARES) {
         audio.play(SND_UI_CLICK,.23f,0,.55f);return;

@@ -78,6 +78,7 @@ int runEvolutionChaosTests(Game&){
     auto reload=[&](){place();g.curWeapon=W_M4;g.weapons[W_M4]=WeaponState();g.weapons[W_M4].mag=0;g.weapons[W_M4].reserve=WEAPONS[W_M4].magSize*2;g.pvpDroneLaunchT=0;g.startReload();float elapsed=0;
         for(int i=0;i<1800&&g.weapons[W_M4].reloading;i++){g.updateWeapons(1.f/240);elapsed+=1.f/240;}return g.weapons[W_M4].mag==WEAPONS[W_M4].magSize?elapsed:0.f;};
     g.evoChaos.enabled=false;const float standardReload=reload();force(EVO_CHAOS_OVERCLOCK);const float clockedReload=reload();
+    logLine("[evolutionchaos] reload %.4f overclocked %.4f ratio %.4f reserve %d of %d",standardReload,clockedReload,clockedReload/std::max(.001f,standardReload),g.weapons[W_M4].reserve,WEAPONS[W_M4].magSize);
     check("Overclock accelerates the real reload animation without creating rounds",standardReload>0&&clockedReload>0&&std::fabs(clockedReload/standardReload-.8f)<.01f&&g.weapons[W_M4].reserve==WEAPONS[W_M4].magSize);
     g.pvpm.find(id)->evolution.deathsAtStage=3;
     check("comeback plus Overclock uses a bounded reload multiplier",g.modesReloadMul()<=1.501f&&g.modesReloadMul()>=1.49f);

@@ -68,8 +68,8 @@ int runSkyfallTests(Game&) {
     Game& g = *game;
     g.width = 1280; g.height = 720; g.mapIndex = skyfallMapId(); g.gameMode = MODE_DEATHMATCH; g.pvpSel = PVP_SKYFALL;
     g.pvpBotCount = 3; g.botRosterCustom = false;
-    g.buildLevel(); g.startGame();
-    if (!g.skyfallOn()) g.pvpStart(PVP_SKYFALL);
+    g.buildLevel(); g.resetGame(); g.state = ST_PLAY; g.hostilesEnabled = false; g.pvpBotCount = 3; g.clearGameplayInput();
+    if (g.pvpStart(PVP_SKYFALL)) g.startPvpBots();
     check("offline match starts on the platform with three bots", g.skyfallOn() && g.pvpm.pl.size() == 4 && g.enemies.size() == 3);
     if (!g.skyfallOn()) return failed;
     check("the Flint-Knock is the whole kit", g.curWeapon == W_FLINTKNOCK && g.weapons[W_FLINTKNOCK].mag == 1 && g.weapons[W_M4].mag == 0 && g.gadgetPoolSize() == 0 && !g.airAvailable());

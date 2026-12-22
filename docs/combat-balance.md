@@ -1,6 +1,6 @@
 # Combat balance and Blackwater supplies
 
-Shared weapon definitions drive actual hitscan, pellet and projectile damage. Optics no longer multiply damage, zombie heads use the same weapon-specific hit multipliers as other targets, and the launcher has a single 252-damage blast budget instead of a stacked 6,552-damage buff. Knife damage is 55; katana combinations deal 85/113/170. Pellets still require actual hits; crowd splash is small, bounded and blocked by solid cover. Armor and distance falloff remain in the actual damage path.
+Shared weapon definitions drive actual hitscan, pellet and projectile damage. Optics no longer multiply damage, zombie heads use the same weapon-specific hit multipliers as other targets, and the launcher has a single 378-damage blast budget instead of a stacked 6,552-damage buff. Knife damage is 55; katana combinations deal 85/113/170. Pellets still require actual hits; crowd splash is small, bounded and blocked by solid cover. Armor and distance falloff remain in the actual damage path.
 
 Current per-weapon numbers are in the table under [Balance pass](#balance-pass-december-2026). Signature weapons retain advantages in range, output or precision, but no longer bypass encounter durability. PvP uses these base definitions (one exception, the SPAS-12, below); wave modes add explicit progression. Blackwater uses fixed base stats on every difficulty. Its difficulty changes enemy pressure, never player damage.
 
@@ -114,8 +114,8 @@ tactical sprint multiplies it by 1.4. Launchers kill on a hit.
 | MP7 SMG | smg | 21 | 900 | 40 | 6 / 0.33 | 7 / 0.40 | 9 / 0.53 | 9 / 0.53 | 0.17 | 0.12 | 1.67 / 1.93 |
 | AK-47 | ar | 37 | 600 | 30 | 3 / 0.20 | 3 / 0.20 | 4 / 0.30 | 4 / 0.30 | 0.22 | 0.19 | 2.35 / 2.75 |
 | DEAGLE .50 | pistol | 75 | 180 | 7 | 2 / 0.33 | 2 / 0.33 | 2 / 0.33 | 3 / 0.67 | 0.19 | 0.15 | 1.95 / 2.29 |
-| SPECTRE .300 | ar | 40 | 650 | 30 | 3 / 0.18 | 3 / 0.18 | 3 / 0.18 | 3 / 0.18 | 0.20 | 0.16 | 2.55 / 2.87 |
-| BASTION 7.62 | lmg | 32 | 750 | 80 | 4 / 0.24 | 4 / 0.24 | 4 / 0.24 | 4 / 0.24 | 0.32 | 0.34 | 5.20 / 5.20 |
+| SPECTRE .300 | ar | 40 | 650 | 35 | 3 / 0.18 | 3 / 0.18 | 3 / 0.18 | 3 / 0.18 | 0.20 | 0.16 | 2.55 / 2.87 |
+| BASTION 7.62 | lmg | 32 | 750 | 90 | 4 / 0.24 | 4 / 0.24 | 4 / 0.24 | 4 / 0.24 | 0.32 | 0.34 | 5.20 / 5.20 |
 | THUNDER-12 | shotgun | 15 x10 | 180 | 12 | 2 / 0.33 | 2 / 0.33 | 8 / 2.33 | 8 / 2.33 | 0.25 | 0.21 | 3.65 / 4.07 |
 | SANDSTORM .50 | sniper | 180 | 45 | 5 | 1 / 0.00 | 1 / 0.00 | 1 / 0.00 | 1 / 0.00 | 0.35 | 0.35 | 4.10 / 4.58 |
 | RPG-7 | sniper | blast | 40 | 1 | one hit | one hit | one hit | one hit | 0.30 | 0.17 | 3.40 / 3.40 |
@@ -192,7 +192,7 @@ none is strictly worse than another in its tier.
 - Battle Hardened only shortens flashes. Weakest of its tier on paper.
 - RV-03 KINGSNAKE is behind the Deagle in most numbers. Its one niche: with Soft
   Point ammunition (101.8) it kills with one body shot at close range.
-- The M320 holds 4 rounds with a 504 blast; this page used to say 1 and 252. A
+- The M320 holds 4 rounds with a 756 blast; this page used to say 1 and 252. A
   test pins the 4 rounds.
 - SMGs kill slower than rifles at every range. Their edge is movement and handling.
 - Arsenal shotguns use the .22 s rifle ADS time (SPAS .26 s).

@@ -29,6 +29,9 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
     const auto* peer = net.findById(id);
     if (!p || !peer || !p->connected || p->life != life) return false;
     if(infectionMindControlled(id))return false;
+    if(p->alive&&pvpm.infectionStunned(id))return false;
+    // Comeback powers (infection_powers.cpp).
+    if(action=='G'||action=='L'||action=='W'||action=='E'||action=='O'||action=='I')return infectionPowerAction(id,action,a);
     // Q is reserved for psychic control; M remains human ammunition sharing.
     if(action=='Q')return infectionMindAction(id,epoch,life,a,b,c);
     if (action=='S') return infectionScream(id,epoch,life);
@@ -73,6 +76,7 @@ void Game::infectionFieldInput() {
     nightCityInput();
     infectionWorldInput();
     infectionGearInput();
+    infectionPowersInput();
     if (!infectionOn() || !infectionCanFight() || state != ST_PLAY ||
         wpnMenuOpen || showScores) return;
     const auto* local = pvpm.find(pvpLocalId());
@@ -92,8 +96,8 @@ void Game::infectionFieldInput() {
             else if(local->infection.kind==INFECTION_SCREAMER)action='S';
             else if(local->infection.kind!=INFECTION_SPITTER)action='H';
         }
-        else if (pressed['E'] && pvpm.infection.first==local->id && !infectionField.spoilUsed) action='X';
-    } else if (pressed['E'] && infectionNearbyBreaker(player.pos) >= 0 && pvpm.t >= pvpm.infection.breakerReady) action = 'B';
+        else if (pressed['E'] && !infectionSirenInReach() && pvpm.infection.first==local->id && !infectionField.spoilUsed) action='X';
+    } else if (pressed['E'] && !infectionSirenInReach() && infectionNearbyBreaker(player.pos) >= 0 && pvpm.t >= pvpm.infection.breakerReady) action = 'B';
     if (!action) return;
     if (net.isHost()) infectionFieldAction(local->id,pvpm.epoch,local->life,action);
     else net.sendModeInput("MI IF "+std::to_string(pvpm.epoch)+" "+std::to_string(local->life)+" "+action);

@@ -671,6 +671,17 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
             out.spawn.safe = true;
         }
     }
+    // Corpse nest: a zombie that has not picked an entrance climbs out of it,
+    // unless a survivor is standing on top of it.
+    if (mode == PVP_INFECTION && p->team == INFECTION_INFECTED && p->infection.reinforcement &&
+        p->infection.entrance == 0 && infection.powers.nestUses > 0 && infection.powers.on(IPW_NEST) &&
+        std::none_of(enemies.begin(), enemies.end(), [this](const Vec3& e) {
+            return length2(e - infection.powers.nest) < INFECTION_NEST_SPAWN_CLEARANCE*INFECTION_NEST_SPAWN_CLEARANCE; })) {
+        --infection.powers.nestUses;
+        out.spawn.index = 0;
+        out.spawn.spawn.pos = infection.powers.nest;
+        out.spawn.safe = true;
+    }
     if (out.spawn.index < 0) out.spawn = pvpPickSpawn(*rules, mode, p->team, enemies, friends, los, hist[h]);
     if ((mode==PVP_CASTEL||mode==PVP_TRAIN||mode==PVP_KNOCKOUT||mode==PVP_INFECTION) && out.spawn.index<0) { p->alive=false; p->respawnAt=t+1; return out; }
     if (mode == PVP_SKYFALL && out.spawn.index >= 0) out.spawn.spawn.pos = sky::clampSpawn(out.spawn.spawn.pos, skyfallRadius());
@@ -695,6 +706,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
         p->health = infectionHealth(id);
         p->infection.nextStrike = 0;
         p->infection.stalker={};p->infection.shape={};p->infection.camping=false;
+        p->infection.stunUntil=0;p->infection.uvOn=false;
         p->infection.reinforcement = false;
         p->infection.entrance = 0;
     }
@@ -1038,6 +1050,11 @@ bool Game::pvpStart(int mode) {
             infectionRules.team[i%2].push_back(spawn);
             infectionRules.fallback.push_back(spawn);
         }
+        // Arenas built for another mode may author no free-for-all or team lists.
+        if (infectionRules.ffa.empty()) for (const auto& at : mapDef(mapIndex).ffaSpawns) infectionRules.ffa.push_back({at, 0.f});
+        if (infectionRules.ffa.empty()) for (const auto& at : spawnPoints) infectionRules.ffa.push_back({at, 0.f});
+        if (infectionRules.team[INFECTION_SURVIVOR].empty()) infectionRules.team[INFECTION_SURVIVOR] = infectionRules.ffa;
+        if (infectionRules.fallback.empty()) infectionRules.fallback = infectionRules.ffa;
         for (const auto& spawn : infectionRules.ffa) infectionRules.team[INFECTION_INFECTED].push_back(spawn);
         r = &infectionRules;
     }
@@ -1384,6 +1401,7 @@ void Game::pvpUpdate(float dt) {
             infectionClassUpdate(dt);infectionFieldUpdate();
             infectionSupplyUpdate();
             infectionWorldUpdate();
+            infectionPowersUpdate(dt);
         }
         for (auto& r : rs) {
             if (r.spawn.index < 0) continue;
