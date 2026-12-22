@@ -558,6 +558,12 @@ int runDeathRaceGameTests(Game&){
         for(int i=0;i<60*75;++i)g.deathRaceUpdate(1/60.f);
         logLine("[death-race-bots] map %d rival gates %d speed %.1f health %.0f",map,g.race.cars[rival].passed,g.race.cars[rival].speed,g.race.cars[rival].health);
         check("a bot crew drives the circuit through its gates",g.race.cars[rival].driver>=matchset::BOT_ID_BASE&&g.race.cars[rival].passed>=3);
+        const int driver=g.race.cars[rival].driver,gunner=g.race.cars[rival].gunner,wrecks=g.race.cars[rival].destructions;
+        g.race.cars[1-rival].passed=std::max(g.race.cars[1-rival].passed,(int)DEATH_RACE_WEAPONS_GATE);g.race.cars[rival].protect=0;g.deathRaceDamageCar(rival,5000,g.pvpLocalId());
+        const bool down=g.race.cars[rival].destructions==wrecks+1&&!g.pvpm.find(driver)->alive&&!g.pvpm.find(gunner)->alive;
+        for(int i=0;i<60*12;++i){g.pvpm.tick(1/60.f,nullptr);g.deathRaceUpdate(1/60.f);}
+        logLine("[death-race-bots] wreck down %d driver %d gunner %d seat %d respawn %.2f over %d wrecks %d/%d roster %d %d",down,g.pvpm.find(driver)->alive,g.pvpm.find(gunner)->alive,g.race.cars[rival].driverAlive,g.race.cars[rival].respawn,g.pvpm.over,wrecks,g.race.cars[rival].destructions,driver,gunner);
+        check("a wrecked bot crew comes back and drives on",down&&g.pvpm.find(driver)->alive&&g.pvpm.find(gunner)->alive&&g.race.cars[rival].driverAlive&&g.race.cars[rival].respawn<=0);
         g.pvpStop();
     }
     g.pvpBotCount=0;g.botRoster.clear();

@@ -684,7 +684,7 @@ int Game::runSettingsTests() {
         state = ST_PAUSE; mu.pausePage = 0; mu.confirm = 0; mu.row = 0;
         std::vector<MenuRow> rows; menuBuildRows(rows);
         auto idOf = [&](const char* label) { for (const MenuRow& r : rows) if (r.label == label) return r.id; return -1; };
-        int restartId = idOf("RESTART MATCH"), menuId = idOf("RETURN TO MAIN MENU");
+        int restartId = idOf("RESTART MATCH"), menuId = idOf("LEAVE MATCH");
         menuActivate(menuId);
         bool asked = state == ST_PAUSE && mu.confirm == menuId;
         std::vector<MenuRow> cr; menuBuildRows(cr);

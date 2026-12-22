@@ -405,7 +405,7 @@ void Game::updatePvpBots(float dt) {
                     if(wi==W_FLINTKNOCK&&!pvpm.isProtected(target->id)) {
                         const Vec3 toT = target->pos - e.pos;
                         const Vec3 imp = flint::enemyKnockback(toT, flint::enemyScale(length(toT)));
-                        if(target->id==pvpLocalId()) rpgLaunchLocal(imp, e.pos);
+                        if(target->id<matchset::BOT_ID_BASE) flintLaunchVictim(target->id, imp, e.pos);   // local or remote human
                         else for(auto& body:enemies) if(body.pvpBotId==target->id && body.alive) { flintKnockEnemy(body, toT, length(toT)); break; }
                     }}
                 // Flint-Knock self-knock for bots: capped share (flint::BOT_SCALE)

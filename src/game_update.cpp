@@ -1680,7 +1680,7 @@ void Game::tryFire() {
             // Flint-Knock shove: the authority that owns the body launches it
             // (a LAN client's bot hit is launched by the host via HB instead).
             if (!mounted && curWeapon == W_FLINTKNOCK && enemies[ei].alive && (!net.active() || net.isHost()))
-                flintKnockEnemy(enemies[ei], dir, et);
+                flintKnockEnemy(enemies[ei], dir, et, pvpLocalId());
             hfx.nextLimb = false;
             if (!mounted && curWeapon == W_SPAS && !pvpOn() && !splashDone) {                                // Wave-only crowd splash; PvP pellets must connect.
                 splashDone = true;

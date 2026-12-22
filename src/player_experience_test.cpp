@@ -163,7 +163,7 @@ int runPlayerExperienceTests(Game& g) {
         g.pvpStop();g.mapIndex=map;g.buildLevel();g.gameMode=MODE_PRACTICE;g.state=ST_PLAY;g.player.health=100;g.pvpBotCount=3;
         bool started=g.pvpStart(mode);if(started)g.startPvpBots();
         int bots=0;for(auto& e:g.enemies)if(e.pvpBotId){bots++;e.reaction=999;}
-        check(started&&bots==3&&g.pvpm.pl.size()==4,"mode "+std::to_string(mode)+": offline match creates managed allies and opponents");
+        check(started&&bots==(mode==PVP_DEATH_RACE?0:3)&&g.pvpm.pl.size()==4,"mode "+std::to_string(mode)+": offline match creates managed allies and opponents");
         for(int i=0;i<20;i++)g.pvpUpdate(.1f);
         bool valid=true;for(const auto& e:g.enemies)if(e.pvpBotId){const auto* q=g.pvpm.find(e.pvpBotId);valid&=q&&q->life>0&&std::isfinite(e.pos.x+e.pos.y+e.pos.z)&&length(e.pos-q->pos)<.01f;}
         check(valid,"mode "+std::to_string(mode)+": bot bodies stay attached to authoritative lives and positions");

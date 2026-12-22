@@ -113,7 +113,9 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
     }
     const bool editable = g.msSettingsEditable();
     std::string botsWhy; const bool bots = g.msBotsAvailable(&botsWhy);
-    const float rowH = 34 * ui, gap = 3 * ui;
+    // Infection carries the most rules: tighter rows keep every one above the footer.
+    const bool infectionRules = g.msUi.tab == 1 && (g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_INFECTION;
+    const float rowH = (infectionRules ? 27 : 34) * ui, gap = 3 * ui;
     float y = L.bodyY;
     auto header = [&](const std::string& t) { Ctl c; c.kind = K_HEADER; c.label = t; c.x = L.bodyX; c.y = y; c.w = L.bodyW; c.h = 24 * ui; add(c); y += 26 * ui; };
     auto info = [&](const std::string& t, Vec4 tint = DIM) { Ctl c; c.kind = K_INFO; c.label = t; c.tint = tint; c.x = L.bodyX; c.y = y; c.w = L.bodyW; c.h = 22 * ui; add(c); y += 24 * ui; };
@@ -172,10 +174,16 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
         if (infection)
             row(M_INFECTION_PRESET,K_CHOICE,"ZOMBIE RESPAWNS",std::to_string(d.infectionRespawns),editable,
                 "PER ZOMBIE / APPLIES NEXT ROUND",d.infectionRespawns != a.infectionRespawns);
-        if (infection) for (int i = 0; i < IPW_COUNT; i++) {
-            static const char* const names[IPW_COUNT] = { "ANTIDOTE GUN", "LAST STAND", "EMERGENCY SIREN", "UV LAMP", "ALPHA EVOLUTION", "HORDE BLACKOUT", "CORPSE NEST" };
-            const bool on = d.infectionPowers >> i & 1;
-            row(M_INFECTION_POWER0+i,K_TOGGLE,names[i],onoff(on),editable,lockWhy,on != bool(a.infectionPowers >> i & 1),false,on);
+        if (infection) {   // seven comeback powers, four to a line
+            static const char* const names[IPW_COUNT] = { "ANTIDOTE GUN", "LAST STAND", "SIREN", "UV LAMP", "ALPHA", "BLACKOUT", "CORPSE NEST" };
+            const float cell = (L.bodyW - 18 * ui) / 4;
+            for (int i = 0; i < IPW_COUNT; i++) {
+                const bool on = d.infectionPowers >> i & 1;
+                Ctl c; c.id = M_INFECTION_POWER0+i; c.kind = K_TOGGLE; c.label = names[i]; c.value = onoff(on); c.enabled = editable; c.reason = lockWhy;
+                c.changed = on != bool(a.infectionPowers >> i & 1); c.on = on;
+                c.x = L.bodyX + (i%4) * (cell + 6 * ui); c.y = y; c.w = cell; c.h = rowH; add(c);
+                if (i%4 == 3 || i == IPW_COUNT-1) y += rowH + gap;
+            }
         }
         if ((g.pvpOn()?g.pvpm.mode:g.pvpSel) == PVP_CHRISTMAS)
             row(M_CHRISTMAS_STAGES,K_CHOICE,"CHRISTMAS STAGES",christmasStageSelectionName(d.christmasStageSelection),editable,

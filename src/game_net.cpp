@@ -292,7 +292,7 @@ void Game::netHandleEvents() {
                 if (hb.weapon == W_FLINTKNOCK && enemies[idx].alive) {
                     // Flint-Knock shove: host launches the bot body it owns.
                     const Vec3 to = enemies[idx].pos - Vec3(source->x, source->y, source->z);
-                    flintKnockEnemy(enemies[idx], to, length(to));
+                    flintKnockEnemy(enemies[idx], to, length(to), hb.shooter);
                 }
                 continue;
             }
@@ -662,19 +662,35 @@ void Game::projectToScreen(const Mat4& vp, const Vec3& p, float& x, float& y, bo
 
 void Game::drawNetPlayers() {
     if(christmasOn())return;
-    if (!net.active()&&!gunshipActive()&&!benchActive()) return;
+    if (!net.active()&&!gunshipActive()&&!benchActive()&&!deathRaceOn()) return;
     const RemoteActorView actorView(sceneFrame.vp);
     sceneShader.use();
     sceneShader.set1i("uUseTex", 0);
     sceneShader.set1i("uUseNormal", 0);
     sceneShader.set1i("uUseRough", 0);
     if(remoteGeneration!=net.generation){remoteAnimations.clear();remoteGeneration=net.generation;}
-    for(auto it=remoteAnimations.begin();it!=remoteAnimations.end();)if(!net.findById(it->first)&&!(gunshipActive()&&it->first==gunshipLocalId()))it=remoteAnimations.erase(it);else ++it;
+    for(auto it=remoteAnimations.begin();it!=remoteAnimations.end();)if(!net.findById(it->first)&&!(gunshipActive()&&it->first==gunshipLocalId())&&!(deathRaceOn()&&pvpm.find(it->first)))it=remoteAnimations.erase(it);else ++it;
     std::vector<NetPlayer> actors=net.players();
     if(!net.active()&&gunshipActive()) {
         NetPlayer local;local.id=gunshipLocalId();local.local=true;local.skin=g_set.skin;local.weapon=curWeapon;
         local.team=pvpOn()&&pvpm.find(local.id)?pvpm.find(local.id)->team:0;
         actors.push_back(local);
+    }
+    if(deathRaceOn()) {
+        // Seated bots have no Enemy body and no peer, and offline neither has the local driver.
+        for(const auto& member:pvpm.pl) {
+            const int role=race.roleOf(member.id);const auto* car=deathRaceVehicle(member.id,true);
+            const bool bot=member.id>=matchset::BOT_ID_BASE,self=!net.active()&&!gunshipActive()&&member.id==pvpLocalId();
+            if(!member.present||role<0||!car||(!bot&&!self))continue;
+            NetPlayer seat;seat.id=member.id;seat.local=self;seat.team=member.team;seat.alive=member.alive;
+            seat.skin=self?g_set.skin:member.id%2;seat.weapon=self?curWeapon:W_M4;
+            const Vec3 at=deathRaceBody(member.id,true);seat.rx=at.x;seat.ry=at.y;seat.rz=at.z;seat.rYaw=car->yaw;
+            if(bot&&role==1) {   // the rear gunner watches the other car
+                const Vec3 to=raceRt.visual[1-race.teamOf(member.id)].pos-at;
+                seat.rYaw=std::atan2(-to.x,-to.z);seat.presentation.flags=WP_AIM;
+            }
+            actors.push_back(seat);
+        }
     }
     for (auto& p : actors) {
         if(huntOn()&&!p.local&&(!p.huntVisible||(net.isHost()&&!huntCanObserve(pvpLocalId(),p.id))))continue;

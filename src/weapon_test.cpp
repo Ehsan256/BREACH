@@ -658,7 +658,7 @@ int Game::runReloadTests() {
             cadence(W_DEAGLE, .32f, .35f, "DEAGLE 180 rpm: deliberate semi-auto cadence");
             cadence(W_SPAS, .84f, .90f, "SPAS-12 70 rpm: pump cadence");
         }
-        // Launcher: current 504-point blast carried by one round, radius 7.2.
+        // Launcher: current 1512-point blast carried by one round, radius 7.2.
         {
             resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(W_M320); setAmmo(W_M320, 1, 5);
             player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0; player.eye = 1.2f; player.eyeTarget = 1.2f;
@@ -666,7 +666,7 @@ int Game::runReloadTests() {
             Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -12.0f)); t.passive = true; t.health = t.maxHealth = 1.0e6f; t.armorMul = 1.0f;
             enemies.push_back(t);
             adsT = 0.0f; weapons[W_M320].cooldown = 0; tryFire();
-            bool round = !grenadesList.empty() && approx(grenadesList.back().dmg, 756.0f) && approx(grenadesList.back().radius, 7.2f);
+            bool round = !grenadesList.empty() && approx(grenadesList.back().dmg, 1512.0f) && approx(grenadesList.back().radius, 7.2f);
             if (round) {
                 enemies[0].pos.y = 0.5f;                       // lift the target so the round can sit exactly at its feet centre
                 Grenade& g = grenadesList.back();
@@ -674,7 +674,7 @@ int Game::runReloadTests() {
                 for (int i = 0; i < 10 && !grenadesList.empty(); i++) updateGrenades(DT);
             }
             float d = 1.0e6f - enemies[0].health;
-            report("M320 blast centre deals 504, radius 7.2", round && d > 502.f && d <= 504.1f, "round %d dmg %d", round, (int)d);
+            report("M320 blast centre deals 1512, radius 7.2", round && d > 1506.f && d <= 1512.6f, "round %d dmg %d", round, (int)d);
         }
         // splash end to end: a pellet that hits enemy A also hurts a crowd standing next to it, never the player
         {

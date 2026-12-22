@@ -142,9 +142,9 @@ void Game::deathRaceUpdate(float dt){
                     audio.playAt(SND_ENEMY_SHOT,muzzle,cameraPos(),cameraRight(),.8f);
                     if(!hit)continue;
                     const float dmg=BOT_GUNNER_DAMAGE;
-                    if(race.damage(foeIdx,dmg,shooter,DR_BODY,DR_DMG_BULLET)&&
-                       (foe.driver==me||foe.gunner==me))
-                        hudFxPlayerHurt(dmg*DEATH_RACE_BULLET_HULL,muzzle);   // direction arc
+                    if(!race.damage(foeIdx,dmg,shooter,DR_BODY,DR_DMG_BULLET))continue;
+                    if(foe.driver==me||foe.gunner==me)hudFxPlayerHurt(dmg*DEATH_RACE_BULLET_HULL,muzzle);   // direction arc
+                    if(foe.health<=0)deathRaceKillCrew(foeIdx);
                 }
             }
         }
@@ -291,7 +291,7 @@ bool Game::deathRaceShot(int owner,int epoch,int life,int request,int weapon,int
     float trapHit;const int target=deathRaceRayTrap(origin,dir,team>=0?hit:maximum,trapHit);
     if(target>=0){if(!race.triggerTrap(target,owner))return false;raceRt.sync=0;return true;}
     if(team<0)return false;
-    for(const auto& actor:pvpm.pl)if(actor.id!=owner&&actor.alive&&race.teamOf(actor.id)!=race.teamOf(owner)){float distance;bool head;if(deathRaceRayPlayer(actor.id,origin,dir,hit,distance,head))return false;}
+    for(const auto& actor:pvpm.pl)if(actor.id!=owner&&actor.id<matchset::BOT_ID_BASE&&actor.alive&&race.teamOf(actor.id)!=race.teamOf(owner)){float distance;bool head;if(deathRaceRayPlayer(actor.id,origin,dir,hit,distance,head))return false;}
     if(!continued){lease.shot=request;lease.shotLife=life;lease.pellets=0;lease.shotAt=gameTime;}lease.pellets|=1u<<pellet;
     deathRaceDamageCar(team,def.damage*weaponFalloff(def,hit),owner,part,DR_DMG_BULLET);return true;
 }

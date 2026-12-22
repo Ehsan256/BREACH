@@ -391,8 +391,9 @@ void Game::infectionPowersUpdate(float dt) {
 bool Game::infectionSirenInReach() const {
     const auto& powers = pvpm.infection.powers;
     if (!infectionOn() || pvpm.infection.phase != INFECTION_ACTIVE || !powers.on(IPW_SIREN) || powers.sirenSerial) return false;
+    const bool infected = infectionInfected(pvpLocalId());
     for (int site = 0; site < INFECTION_SIREN_SITES; ++site)
-        if (length2(player.pos + Vec3(0, .9f, 0) - infectionSirenPos(mapIndex, site)) <= INFECTION_SIREN_REACH*INFECTION_SIREN_REACH) return true;
+        if ((infected ? powers.siren[site] > 0 : powers.siren[site] < 1) && length2(player.pos + Vec3(0, .9f, 0) - infectionSirenPos(mapIndex, site)) <= INFECTION_SIREN_REACH*INFECTION_SIREN_REACH) return true;
     return false;
 }
 

@@ -1135,7 +1135,7 @@ private:
     void rpgBlast(Grenade& g, const Vec3& at);                                              // authority: damage + knockback + fx, exactly once
     void rpgBlastFx(const Vec3& at, float radius, const Vec3& heading, bool local);       // visuals, camera shake, audio on any machine
     void rpgLaunchLocal(const Vec3& impulse, const Vec3& blast);                           // push the local body (physics, not a teleport)
-    void rpgLaunchEnemy(Enemy& e, const rpg::Impulse& imp, const Vec3& blast);
+    void rpgLaunchEnemy(Enemy& e, const rpg::Impulse& imp, const Vec3& blast, bool shove = false);
     void rpgUpdateLocal(float dt, bool grounded);                                          // tumble / recovery bookkeeping of the local body
     bool rpgMoveLaunched(float dt, float hull, float radius);                              // launched player integration (collision, bounce, landing)
     void rpgUpdateEnemyFlight(Enemy& e, float dt);
@@ -2024,7 +2024,7 @@ private:
     // Flint-Knock (flint_knock.cpp / flint_knock.h): single-shot flintlock, self-knockback launch.
     void flintSelfKnock(const Vec3& aimDir);              // local shot: impulse opposite aim + fall protection
     void flintLaunchVictim(int victim, const Vec3& impulse, const Vec3& from); // host/offline: RK impulse or local launch (no knockdown)
-    void flintKnockEnemy(Enemy& e, const Vec3& shotDir, float distance);      // AI / bot body shove on hit
+    void flintKnockEnemy(Enemy& e, const Vec3& shotDir, float distance, int shooter = -1);      // AI / bot body shove on hit
     float flintFallProtectT = 0;                          // seconds of self-launch fall protection left
     void operatorMoveSounds(Enemy& e,float gain,bool slides=true);   // game_ai.cpp: slide / mantle / jump / land of another soldier
     void meleeStrike();

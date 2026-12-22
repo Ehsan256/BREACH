@@ -230,7 +230,7 @@ inline float infectionPoisonFade(float age) { return 1-smoothstepf(INFECTION_POI
 constexpr float INFECTION_SCREAM_SECONDS = 3.f;
 constexpr int INFECTION_SCREAM_CHARGES = 3;
 
-// Comeback powers. Each one is a host toggle (host_config.cpp "inf_*").
+// Comeback powers. Each one has a host row in MATCH RULES (matchset::Config::infectionPowers).
 enum InfectionPower { IPW_ANTIDOTE, IPW_LAST_STAND, IPW_SIREN, IPW_UV, IPW_ALPHA, IPW_BLACKOUT, IPW_NEST, IPW_COUNT };
 constexpr float INFECTION_CURE_BONUS=60.f, INFECTION_CURE_RELOAD=4.f, INFECTION_CURE_RANGE=45.f;
 constexpr int INFECTION_STAND_KILLS=3;

@@ -57,12 +57,16 @@ void Game::flintLaunchVictim(int victim, const Vec3& impulse, const Vec3& from) 
 // AI soldier / zombie / PvP bot body: same launch state as a blast, scaled
 // down for the big kinds. rpgLaunchEnemy itself refuses bosses and passive
 // bodies, and ignores a shove too weak to leave the ground.
-void Game::flintKnockEnemy(Enemy& e, const Vec3& shotDir, float distance) {
+void Game::flintKnockEnemy(Enemy& e, const Vec3& shotDir, float distance, int shooter) {
     if (!e.alive) return;
+    if (pvpOn() && e.pvpBotId && shooter > 0 && !pvpm.friendlyFire) {   // no shoving teammates about
+        const auto *from = pvpm.find(shooter), *to = pvpm.find(e.pvpBotId);
+        if (from && to && pvpm.sameSide(*from, *to)) return;
+    }
     if (pvpOn() && e.pvpBotId && pvpm.isProtected(e.pvpBotId)) return;
     const bool big = e.zKind == ZK_BRUTE || e.zKind == ZK_TANK || e.zKind == ZK_HOST;
     rpg::Impulse imp;
     imp.v = flint::enemyKnockback(shotDir, flint::enemyScale(distance) * (big ? flint::BIG_SCALE : 1.0f));
     imp.scale = 1.0f;
-    rpgLaunchEnemy(e, imp, e.pos - shotDir);
+    rpgLaunchEnemy(e, imp, e.pos - shotDir, true);
 }

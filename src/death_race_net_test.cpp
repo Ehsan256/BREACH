@@ -257,5 +257,17 @@ int runDeathRaceNetTests(Game&){
     check("both crews see the remote launch and only its car gains speed",
         redCar.arcade.burst>0&&blueCar.arcade.burst==0&&redCar.speed>blueCar.speed&&
         a.race.cars[1].arcade.cue==DR_LAUNCH&&b.race.cars[1].arcade.burst>0&&c.race.cars[0].arcade.burst==0);
+    // A friend joining a race full of bots takes a bot's seat.
+    h.keys[g_set.key[ACT_FORWARD]]=false;for(auto* g:{&a,&b,&c})g->net.leave();
+    peers={&h};drain(600);h.pvpStop();drain(100);h.pvpBotCount=3;h.botRosterCustom=false;
+    const bool botRace=h.pvpStart(PVP_DEATH_RACE);h.startPvpBots();advance(.3f);
+    auto crew=[&](){int n=0;for(const auto& p:h.pvpm.pl)n+=p.present&&p.connected;return n;};
+    auto seats=[&](){int n=0;for(const auto& car:h.race.cars)n+=(car.driver>0)+(car.gunner>0);return n;};
+    check("a LAN host alone races with three bots",botRace&&h.botRoster.size()==3&&crew()==4&&seats()==4);
+    auto late=std::make_unique<Game>();late->mapIndex=deathRaceMapId();late->gameMode=MODE_PRACTICE;late->buildLevel();late->resetGame();late->state=ST_PLAY;late->hostilesEnabled=false;late->pvpBotCount=0;
+    late->playerName="LATE BLUE";late->net.setPreferredTeam(0);late->net.beginJoin(port,"127.0.0.1",late->playerName.c_str());peers.push_back(late.get());drain(1500);advance(.4f);
+    const int lid=late->net.myId();
+    check("a late human replaces one bot and gets a seat",late->net.status()==NET_READY&&h.botRoster.size()==2&&crew()==4&&seats()==4&&h.race.roleOf(lid)>=0&&h.race.teamOf(lid)>=0);
+    peers={&h};late->pvpStop();late->net.leave();late.reset();
     cleanup();logLine("[death-race-net] %d passed %d failed (localhost UDP, not a physical LAN)",pass,fail);return fail;
 }

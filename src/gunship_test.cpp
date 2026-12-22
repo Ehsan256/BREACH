@@ -23,7 +23,7 @@ int runGunshipTests(Game& g) {
     for(int mode=0;mode<PVP_COUNT;mode++) {
         if(mode==PVP_INFECTION){ck("Infection is LAN-only and refuses an offline start",!g.pvpStart(mode));continue;}
         if(mode==PVP_CASTEL)continue; // Actual authored castle is covered by --palace-hazard-test.
-        if(mode==PVP_HVT)continue; // Rules refuse HVT on maps without its authored route (pvp.cpp); --hvt covers it.
+        if(mode==PVP_HVT)continue; // Rules refuse HVT on maps without its authored route (pvp.cpp).
         if(pvpFixedArenaMode(mode)){
             g.pvpStop();g.mapIndex=mode==PVP_DEATH_RACE?deathRaceMapId():mode==PVP_CHRISTMAS?christmasMapId():mode==PVP_KNOCKOUT?knockoutMapId():mode==PVP_SKYFALL?skyfallMapId():rocketRiotMapId();g.buildLevel();ready(mode);
             ck("authored fixed arena rejects C130 and every gadget slot",(g.rocketArenaOn()||g.christmasOn()||g.deathRaceOn()||g.skyfallOn())&&g.pvpm.mode==mode&&g.gadgetSlots()==0&&g.grenadeCount(GT_GUNSHIP)==0&&!g.gunshipAvailable()&&!g.gunshipBegin(g.pvpLocalId(),g.airLife(g.pvpLocalId()),1));

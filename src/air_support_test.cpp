@@ -12,7 +12,7 @@ int runAirSupportTests(Game& g) {
     g.colliders.clear();g.buildCollisionGrid();g.hostilesEnabled=false;
     for(int mode=0;mode<PVP_COUNT;mode++) {
         if(mode==PVP_CASTEL)continue; // Requires the authored Wooden Palace flag rooms.
-        if(mode==PVP_HVT)continue; // Rules refuse HVT on maps without its authored route (pvp.cpp); --hvt covers it.
+        if(mode==PVP_HVT)continue; // Rules refuse HVT on maps without its authored route (pvp.cpp).
         if(pvpFixedArenaMode(mode)){
             g.pvpStop();g.mapIndex=mode==PVP_DEATH_RACE?deathRaceMapId():mode==PVP_CHRISTMAS?christmasMapId():mode==PVP_KNOCKOUT?knockoutMapId():mode==PVP_SKYFALL?skyfallMapId():rocketRiotMapId();g.buildLevel();const bool started=g.pvpStart(mode);
             ck("authored fixed arena rejects air support and every gadget slot",started&&(g.rocketArenaOn()||g.christmasOn()||g.deathRaceOn()||g.skyfallOn())&&g.pvpm.mode==mode&&g.gadgetSlots()==0&&g.grenadeCount(GT_AIR)==0&&!g.airAvailable()&&!g.airReserve(g.pvpLocalId(),g.airLife(g.pvpLocalId())));

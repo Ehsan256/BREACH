@@ -275,6 +275,23 @@ Track buildTrack(int wi, bool empty) {
         add(M(RP_CHARGE,.48f).h(openGrip));
         add(K(RP_CHARGE,.95f).gr(.04f,.12f,-.06f).h(G.gripL).b(0,0));
         add(K(RP_CHARGE,1));add(K(RP_RETURN,1));
+    } else if(wi==W_FLINTKNOCK) {
+        // Muzzle up: horn and ball from the pouch, seat them, ram twice, cock the hammer.
+        const Vec3 mouth=G.grabP,pouch(-.22f,-.34f,-.28f),above=mouth+Vec3(-.02f,.05f,-.12f);
+        auto M=[&](int phase,float u){return K(phase,u).g(-.03f,.02f,-.06f).gr(.42f,-.22f,.10f);};
+        add(K(RP_MAG_OUT,0));
+        add(M(RP_MAG_OUT,.45f).h(G.gripL));
+        add(M(RP_MAG_OUT,1).h(pouch));
+        add(M(RP_MAG_SWAP,.55f).h(pouch));
+        add(M(RP_MAG_SWAP,1).h(above));
+        add(M(RP_MAG_IN,.25f).h(mouth));
+        add(M(RP_MAG_IN,.45f).h(above));
+        add(M(RP_MAG_IN,.65f).h(mouth));
+        add(M(RP_MAG_IN,.82f).h(above));
+        add(M(RP_MAG_IN,1).h(mouth));
+        add(M(RP_CHARGE,.55f).h(G.chargeP));
+        add(M(RP_CHARGE,1).h(G.chargeP));
+        add(K(RP_RETURN,1));
     } else if(wi==W_MARSHAL) {
         const Vec3 cylinder(-.069f,-.028f,-.245f),release(-.032f,.015f,-.235f);
         auto M=[&](int phase,float u){return K(phase,u).g(-.04f,.035f,.035f).gr(.17f,-.23f,.42f).b(0,1);};

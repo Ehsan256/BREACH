@@ -413,9 +413,9 @@ void Game::rpgLaunchLocal(const Vec3& requested, const Vec3& blast) {
     audio.play(SND_JUMP, 0.5f, 0.0f, 0.8f);
 }
 
-void Game::rpgLaunchEnemy(Enemy& e, const rpg::Impulse& requested, const Vec3& blast) {
-    // PvP bots are passive-flagged participants, not scenery: a shove may move them.
-    if (!e.alive || requested.scale <= 0 || e.creature >= 0 || e.type == ET_BOSS || (e.passive && !e.pvpBotId)) return;
+void Game::rpgLaunchEnemy(Enemy& e, const rpg::Impulse& requested, const Vec3& blast, bool shove) {
+    // Passive bodies ignore blasts. A Flint-Knock shove still moves a PvP bot.
+    if (!e.alive || requested.scale <= 0 || e.creature >= 0 || e.type == ET_BOSS || (e.passive && !(shove && e.pvpBotId))) return;
     rpg::Impulse imp = requested;
     if (skyfallOn()) imp.v = sky::capLaunch(imp.v);
     const rpg::Config& c = rpg::config();

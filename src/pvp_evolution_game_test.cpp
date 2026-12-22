@@ -218,7 +218,7 @@ int runPvpEvolutionGameTests(Game&) {
     javelin.dmg=javelinProfile.damage;javelin.selfDmg=javelinProfile.selfDamage;
     g.throwDetonate(javelin,false);
     check("actual PvP Javelin blast applies fivefold human damage with unchanged radius falloff",
-          std::fabs(g.pvpm.find(94)->health-(100-325.f/7.f))<.01f);
+          std::fabs(g.pvpm.find(94)->health-(100-487.5f/7.f))<.01f);
     g.pvpm.removePlayer(94);g.colliders=savedColliders;g.buildCollisionGrid();
     bool reloadsNew=true,ammoNew=true;
     for(int wi=W_KESTREL;wi<=W_MARSHAL;wi++) {

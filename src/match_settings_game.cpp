@@ -29,7 +29,7 @@ bool Game::msBotsAvailable(std::string* why) const {
     if (net.active()&&!net.isHost()) { if (why) *why = "ONLY THE HOST CAN MANAGE BOTS"; return false; }
     if(gameMode==MODE_ZOMBIE)return true;
     if (!pvpOn()) { if (why) *why = "THIS MODE HAS NO TEAM BOTS - ITS ENEMIES COME FROM THE WAVE DIRECTOR"; return false; }
-    if (deathRaceOn()) { if (why) *why = "DEATH RACE REQUIRES HUMAN CREWS"; return false; }
+    if (deathRaceOn()) { if (why) *why = "DEATH RACE FILLS ITS EMPTY SEATS WITH BOTS BY ITSELF"; return false; }
     if (infectionOn()) { if (why) *why = "INFECTION REQUIRES HUMAN PLAYERS"; return false; }
     if (huntOn()) { if (why) *why = "HUNT IS A HUMAN-ONLY MODE"; return false; }
     if (!pvpm.rules) return false;
@@ -105,7 +105,7 @@ int Game::msAddBot(int teamPick, int skill, std::string* why) {
 }
 
 bool Game::msRemoveBot(int id) {
-    if (!msBotsAvailable()) return false;
+    if (!msBotsAvailable() && !(deathRaceOn() && (!net.active() || net.isHost()))) return false;
     if(gameMode==MODE_ZOMBIE) {
         auto slot=std::find_if(botRoster.begin(),botRoster.end(),[&](const BotSlot& b){return b.id==id;});
         if(slot==botRoster.end())return false;
@@ -148,8 +148,8 @@ int Game::msRemoveAllBots() {
 }
 
 int Game::msReserveHumanSlots() {
-    if(!net.isHost()||!msBotsAvailable())return 0;
-    const int cap=botCap(matchApplied.maxPlayers,msHumanCount());
+    if(!net.isHost()||(!msBotsAvailable()&&!deathRaceOn()))return 0;
+    const int cap=deathRaceOn()?std::max(0,4-msHumanCount()):botCap(matchApplied.maxPlayers,msHumanCount());
     const bool balance=matchApplied.autoBalance;matchApplied.autoBalance=false;
     int removed=0;
     while(msBotCount()>cap) {
@@ -158,6 +158,11 @@ int Game::msReserveHumanSlots() {
         ++removed;
     }
     matchApplied.autoBalance=balance;
+    if(deathRaceOn()) {   // two seats a car: a bot changes cars when humans overfill one
+        int crew[2]={0,0};for(const auto& p:pvpm.pl)if(p.present&&p.connected)++crew[p.team?1:0];
+        for(int t=0;t<2;++t)if(crew[t]>2&&crew[1-t]<2)for(auto& slot:botRoster)if(auto* bot=pvpm.find(slot.id))if(bot->team==t){bot->team=slot.team=1-t;break;}
+        return removed;
+    }
     if(removed&&balance)msBalanceBots();
     return removed;
 }
