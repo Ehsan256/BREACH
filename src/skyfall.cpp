@@ -31,12 +31,10 @@ Vec3 clampSpawn(const Vec3& pos, float safeRadius) {
     if (r <= want || r < .01f) return pos;
     return Vec3(pos.x * want / r, pos.y, pos.z * want / r);
 }
-Vec3 capLaunch(const Vec3& v) {
-    const float flat = std::sqrt(v.x * v.x + v.z * v.z);
-    float scale = 1.f;
-    if (flat > MAX_LAUNCH_FLAT) scale = MAX_LAUNCH_FLAT / flat;
-    if (v.y > MAX_LAUNCH_UP) scale = std::min(scale, MAX_LAUNCH_UP / v.y);
-    return v * scale;
+Vec3 shove(const Vec3& direction) {
+    const float flat = std::sqrt(direction.x * direction.x + direction.z * direction.z);
+    if (!(flat > 1e-4f) || !std::isfinite(flat)) return Vec3(0, SHOVE_UP, 0);
+    return Vec3(direction.x / flat * SHOVE_FLAT, SHOVE_UP, direction.z / flat * SHOVE_FLAT);
 }
 Vec3 botGoal(const Vec3& pos, const Vec3& enemy, bool hasEnemy, float safeRadius, int botId) {
     const float safe = std::max(3.f, safeRadius);

@@ -68,7 +68,7 @@ void Game::spawnPvpBot(const matchset::BotSlot& slot) {
     enemies.push_back(e);auto& w=pvpBotWeapons[id];w=WeaponState();w.mag=rocketArenaOn()?1:WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
 }
 void Game::startPvpBots() {
-    if (infectionOn()) return;
+    if (infectionOn() || deathRaceOn()) return;
     if(huntOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
     const auto* local=pvpm.find(pvpLocalId());
     const int localTeam=local?local->team:0;
@@ -81,15 +81,14 @@ void Game::startPvpBots() {
             slot.skill=clampInt(difficulty,0,matchset::SKILL_COUNT-1);botRoster.push_back(slot);
         }
     }
-    int cap=matchset::botCap(matchApplied.maxPlayers,msHumanCount());
-    if(deathRaceOn())cap=std::min(cap,std::max(0,4-msHumanCount()));   // two cars, two seats each
+    const int cap=matchset::botCap(matchApplied.maxPlayers,msHumanCount());
     if((int)botRoster.size()>cap)botRoster.resize(cap);
     pvpBotCount=(int)botRoster.size();
     for(const auto& slot:botRoster)pvpm.addPlayer(slot.id,slot.team,"BOT "+std::to_string(slot.id-matchset::BOT_ID_BASE+1));
-    if(!deathRaceOn())for(const auto& slot:botRoster)spawnPvpBot(slot);   // race bots are seated crew, no Enemy body
+    for(const auto& slot:botRoster)spawnPvpBot(slot);
 }
 void Game::updatePvpBots(float dt) {
-    if(huntOn()||deathRaceOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
+    if(huntOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
     auto& ms=pvpm.ms;
     for(auto& e:enemies)if(e.pvpBotId) {
         auto* bot=pvpm.find(e.pvpBotId);if(!bot||!bot->present)continue;

@@ -770,6 +770,8 @@ void Game::menuActivate(int id) {
                 menuGo(PG_MULTI); menuSetRole(1); break;
             }
             if (mu.page == PG_PLAY && pvpSel != PVP_INFECTION && pvpSel != PVP_DEATH_RACE) { netChoice = 0; if (net.active()) net.leave(); }
+            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_DEATH_RACE&&net.peerCount()<2){menuNotice="DEATH RACE NEEDS AT LEAST 2 PLAYERS";menuNoticeT=5;break;}
+            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_DEATH_RACE&&net.peerCount()==2&&net.players()[0].team==net.players()[1].team){menuNotice="DEATH RACE NEEDS ONE PLAYER ON EACH TEAM";menuNoticeT=5;break;}
             if(pvpSel==PVP_DEATH_RACE&&net.peerCount()>4){menuNotice="DEATH RACE HAS FOUR SEATS / USE A 3-4 PLAYER LOBBY";menuNoticeT=5;break;}
             if(net.isHost())net.configureSession(mapIndex,net.coop(),gameMode==MODE_EXTRACTION?2:gameMode==MODE_ZOMBIE?1:0,gameMode,pvpSel,difficulty,pvpBotCount,true,matchApplied);
             deploy();

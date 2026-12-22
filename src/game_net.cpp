@@ -677,18 +677,13 @@ void Game::drawNetPlayers() {
         actors.push_back(local);
     }
     if(deathRaceOn()) {
-        // Seated bots have no Enemy body and no peer, and offline neither has the local driver.
-        for(const auto& member:pvpm.pl) {
+        // Offline there is no peer entry for the local driver.
+        if(!net.active()&&!gunshipActive())for(const auto& member:pvpm.pl) {
             const int role=race.roleOf(member.id);const auto* car=deathRaceVehicle(member.id,true);
-            const bool bot=member.id>=matchset::BOT_ID_BASE,self=!net.active()&&!gunshipActive()&&member.id==pvpLocalId();
-            if(!member.present||role<0||!car||(!bot&&!self))continue;
-            NetPlayer seat;seat.id=member.id;seat.local=self;seat.team=member.team;seat.alive=member.alive;
-            seat.skin=self?g_set.skin:member.id%2;seat.weapon=self?curWeapon:W_M4;
+            if(member.id!=pvpLocalId()||!member.present||role<0||!car)continue;
+            NetPlayer seat;seat.id=member.id;seat.local=true;seat.team=member.team;seat.alive=member.alive;
+            seat.skin=g_set.skin;seat.weapon=curWeapon;
             const Vec3 at=deathRaceBody(member.id,true);seat.rx=at.x;seat.ry=at.y;seat.rz=at.z;seat.rYaw=car->yaw;
-            if(bot&&role==1) {   // the rear gunner watches the other car
-                const Vec3 to=raceRt.visual[1-race.teamOf(member.id)].pos-at;
-                seat.rYaw=std::atan2(-to.x,-to.z);seat.presentation.flags=WP_AIM;
-            }
             actors.push_back(seat);
         }
     }

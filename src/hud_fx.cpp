@@ -2,6 +2,7 @@
 // low-health effects, health regen rule, armor, end-of-wave summary card, live scoreboard (Tab).
 // Everything here is Game member functions (declared in game.h, state in hud_fx.h).
 #include "game.h"
+#include "skyfall.h"
 #include "infection_shifter_view.h"
 #include "armory_game.h"
 #include "hud_layout.h"
@@ -1081,7 +1082,7 @@ void Game::hudFxDrawCrosshair(float cx, float cy, float gap, float len, float li
     if (d.kind == 1) { drawCrosshair(cx, cy, gap, len, lineA, dotA); return; }
     // the real spread of THIS weapon (same formula as tryFire: hip -> ADS, movement, bob, plus the hip bloom)
     float hsp = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
-    float spread = weaponShotSpread(weapons[curWeapon], curWeapon, adsT, adsCurve(adsT), hsp, player.bobAmt, bloom);
+    float spread = skyfallOn() ? sky::GUN_SPREAD : weaponShotSpread(weapons[curWeapon], curWeapon, adsT, adsCurve(adsT), hsp, player.bobAmt, bloom);
     float g = 5.0f + rad2deg(spread) * 16.0f + hsp * 0.9f;
     if (weaponCrosshairFixed(curWeapon)) g = 4.0f;               // sniper: a fixed dot, the scope is the real aid
     g = std::min(g, 72.0f);

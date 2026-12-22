@@ -1,4 +1,5 @@
 #include "game.h"
+#include "skyfall.h"
 #include "melee_contact.h"
 #include "infection_shape.h"
 #include "hunt_props.h"
@@ -1521,7 +1522,7 @@ void Game::tryFire() {
 
     if(huntOn())huntShotIntent();
     float hspeed = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
-    const float spread = mounted ? dshk::SPREAD : weaponShotSpread(w, curWeapon, adsT, adsCurve(adsT), hspeed, player.bobAmt, bloom);
+    const float spread = mounted ? dshk::SPREAD : skyfallOn() ? sky::GUN_SPREAD : weaponShotSpread(w, curWeapon, adsT, adsCurve(adsT), hspeed, player.bobAmt, bloom);
 
     Vec3 ro = cameraPos();
     Vec3 f = cameraForward();

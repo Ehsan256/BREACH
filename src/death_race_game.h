@@ -21,7 +21,6 @@ struct DeathRaceRuntime {
     bool trapWasActive[DeathRaceState::TRAPS]={};
     Vec3 viewOffset;
     std::string notice;
-    float botStuck[DeathRaceState::MAX_CARS]={},botStall[DeathRaceState::MAX_CARS]={},botGunner=0;
     float engineClock[2]={0,0},rpm[2]={0,0};
     DeathRaceCar effects[DeathRaceState::MAX_CARS];bool effectsReady=false;
     int lastTrackEvent=DR_NORMAL,leader=-1;

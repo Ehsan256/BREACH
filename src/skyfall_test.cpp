@@ -30,7 +30,7 @@ int runSkyfallTests(Game&) {
     check("the ring interpolates to each stage", sky::radiusAt(65) < 14 && sky::radiusAt(65) > 10.5f && close(sky::radiusAt(70), 10.5f) && close(sky::radiusAt(240), 5) && sky::stageAt(240) == 4);
     check("five-second warning names the next radius", close(sky::warnIn(57, &next), 3) && close(next, 10.5f) && sky::warnIn(30) < 0);
     check("respawns stay inside the ring", close(sky::clampSpawn({8, 14, 0}, 5).x, 3) && close(sky::clampSpawn({2, 14, 0}, 5).x, 2) && close(sky::spawnRadius(14), 8));
-    check("launches are capped, small shoves are untouched", close(sky::capLaunch({26, 9, 0}).x, 12) && close(sky::capLaunch({5, 4, 0}).x, 5));
+    check("near, far and downward hits all shove the same", close(sky::shove({26, 9, 0}).x, sky::SHOVE_FLAT) && close(sky::shove({.5f, -9, 0}).x, sky::SHOVE_FLAT) && close(sky::shove({5, 4, 0}).y, sky::SHOVE_UP) && close(sky::shove({}).y, sky::SHOVE_UP));
     check("bots recover from the rim and never aim outside", sky::botGoal({13, 14, 0}, {0, 14, 0}, true).x < 11 && sky::botGoal({6, 14, 0}, {12, 14, 0}, true, 14, 1).x <= 13.01f);
 
     // ---- match rules
@@ -91,6 +91,25 @@ int runSkyfallTests(Game&) {
     const int deaths = g.pvpm.find(foe)->deaths;
     g.skyfallUpdate(.016f);
     check("one fall is one ring-out", g.pvpm.find(foe)->deaths == deaths);
+    // A hit throws a player the same way whether they stood, charged or fled.
+    {
+        Vec3 out[4]; const Vec3 moving[4] = {{0, 0, 0}, {-6, 0, 0}, {6, 0, 0}, {3, -9, 7}};
+        for (int i = 0; i < 4; ++i) {
+            g.player.launch = rpg::Launch(); g.player.pos = {0, sky::PLATFORM_Y, 0}; g.player.onGround = true; g.player.vel = moving[i];
+            g.flintLaunchVictim(me, flint::enemyKnockback({1, 0, 0}, flint::enemyScale(2.f + i * 8.f)), {-2, sky::PLATFORM_Y, 0});
+            out[i] = g.player.vel;
+        }
+        bool same = close(out[0].x, sky::SHOVE_FLAT) && close(out[0].y, sky::SHOVE_UP);
+        for (const Vec3& v : out) same &= close(length(v - out[0]), 0);
+        check("every hit throws a player equally, at any range and speed", same);
+        // Fly it out: a hit from the centre is big but survivable on the full deck.
+        g.player.launch = rpg::Launch(); g.player.pos = {0, sky::PLATFORM_Y, 0}; g.player.onGround = true; g.player.vel = {};
+        g.flintLaunchVictim(me, {1, 0, 0}, {-2, sky::PLATFORM_Y, 0});
+        for (int i = 0; i < 240 && g.player.launch.active; ++i) g.rpgMoveLaunched(1 / 60.f, 1.8f, .34f);
+        logLine("[skyfall] centre hit carries %.2f m", g.player.pos.x);
+        check("a centre hit always moves you at least a third of the deck", g.player.pos.x > 7.f && g.player.pos.x < sky::RADIUS && g.player.onGround);
+        g.player.launch = rpg::Launch(); g.player.vel = {};
+    }
     // Standing outside the shrunken ring: grace first, then the floor goes.
     g.pvpm.t = 80;
     g.player.pos = {13, sky::PLATFORM_Y, 0};

@@ -1037,7 +1037,7 @@ bool Game::pvpStart(int mode) {
         for(const auto& s:map->survivors)rules.team[0].push_back({s.pos,s.yaw});rules.team[1].push_back({map->prison.pos,map->prison.yaw});
         rules.ffa=rules.team[0];rules.fallback=rules.team[0];authored[mapIndex]=rules;r=&authored[mapIndex];
     }
-    if(mode==PVP_DEATH_RACE&&net.active()&&net.peerCount()>4)return false;
+    if(mode==PVP_DEATH_RACE){if(net.active()&&net.peerCount()>4)return false;pvpBotCount=0;botRoster.clear();}
     if (mode == PVP_INFECTION) {
         if (!net.active() || net.coop() || !infectionMapSupported(mapIndex)) return false;
         pvpBotCount = 0;

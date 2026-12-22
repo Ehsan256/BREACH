@@ -399,10 +399,10 @@ void Game::rpgLaunchLocal(const Vec3& requested, const Vec3& blast) {
     if(deathRaceOn())return; // Vehicle motion owns both seats, even during a swap.
     if ((state != ST_PLAY && !(state == ST_PAUSE && net.active())) || player.health <= 0) return;
     if (!std::isfinite(requested.x + requested.y + requested.z)) return;
-    const Vec3 impulse = skyfallOn() ? sky::capLaunch(requested) : requested;
+    const Vec3 impulse = skyfallOn() ? sky::shove(requested) : requested;
     const rpg::Config& c = rpg::config();
     rpg::Impulse imp; imp.v = impulse; imp.scale = 1;
-    player.vel = rpg::applyImpulse(player.vel, imp, c);
+    player.vel = rpg::applyImpulse(skyfallOn() ? Vec3() : player.vel, imp, c);
     if (player.vel.y > 0.5f) { player.onGround = false; player.pos.y += 0.02f; }
     else if (length2(Vec3(player.vel.x, 0, player.vel.z)) > 36.0f) player.onGround = false;
     if (player.onGround) return;                          // a weak push on the ground is just a shove
@@ -417,9 +417,9 @@ void Game::rpgLaunchEnemy(Enemy& e, const rpg::Impulse& requested, const Vec3& b
     // Passive bodies ignore blasts. A Flint-Knock shove still moves a PvP bot.
     if (!e.alive || requested.scale <= 0 || e.creature >= 0 || e.type == ET_BOSS || (e.passive && !(shove && e.pvpBotId))) return;
     rpg::Impulse imp = requested;
-    if (skyfallOn()) imp.v = sky::capLaunch(imp.v);
+    if (skyfallOn()) imp.v = sky::shove(imp.v);
     const rpg::Config& c = rpg::config();
-    e.flyVel = rpg::applyImpulse(e.launch.active ? e.flyVel : Vec3(), imp, c);
+    e.flyVel = rpg::applyImpulse(e.launch.active && !skyfallOn() ? e.flyVel : Vec3(), imp, c);
     if (e.flyVel.y < 2.0f && length2(Vec3(e.flyVel.x, 0, e.flyVel.z)) < 25.0f) { e.flyVel = Vec3(); return; }
     e.pos.y += 0.02f;
     Vec3 away = e.pos - blast;

@@ -15,7 +15,8 @@ constexpr float CHIP_DAMAGE = 15.f;       // melee damage in-mode
 constexpr float KNOCK_CREDIT = 6.f;       // seconds a knock stays credited
 constexpr float SELF_KNOCK_SCALE = .5f;   // a level shot must not throw the shooter off the deck
 constexpr float RESPAWN_GRACE = 3.f;
-constexpr float MAX_LAUNCH_FLAT = 12.f, MAX_LAUNCH_UP = 8.5f;
+constexpr float SHOVE_FLAT = 12.f, SHOVE_UP = 8.f;   // every hit, at every range
+constexpr float GUN_SPREAD = .0009f;      // rad: the ball goes where the crosshair points
 
 // ---- shrinking safe ring
 constexpr float WARN_SECONDS = 5.f, SHRINK_SECONDS = 10.f;
@@ -36,8 +37,9 @@ inline float spawnRadius(float safeRadius) {
     return r < 2.5f ? 2.5f : r > 8.f ? 8.f : r;
 }
 Vec3 clampSpawn(const Vec3& pos, float safeRadius);
-// Victim launches are capped so the middle of the deck stays recoverable.
-Vec3 capLaunch(const Vec3& v);
+// The victim's new velocity. It replaces whatever they were doing, so running
+// toward or away from the shooter never changes how far a hit throws them.
+Vec3 shove(const Vec3& direction);
 // Recover inside the ring first, then take the inside line on the enemy.
 Vec3 botGoal(const Vec3& pos, const Vec3& enemy, bool hasEnemy, float safeRadius = RADIUS, int botId = 0);
 }

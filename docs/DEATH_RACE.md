@@ -1,6 +1,6 @@
 # Death Race
 
-Host a LAN lobby, choose **Death Race**, select Blue or Red, and start on **Christmas Circuit** or **Sunscorch Canyon** (the host picks the map). Use the same build on every computer. Each car has a driver and an exposed rear gunner, and both can shoot. Two solo drivers can race, and the lobby admits at most four people. Bots fill empty seats when the bot count allows it: they drive a pure-pursuit line, brake for bends, back out when wedged and fire bursts from the rear seat.
+Host a LAN lobby, choose **Death Race**, select Blue or Red, and start on **Christmas Circuit** or **Sunscorch Canyon** (the host picks the map). Use the same build on every computer. Each car has a driver and an exposed rear gunner, and both can shoot. Two solo drivers can race, and the lobby admits at most four people. There are no bots: the match needs at least two people, one in each car.
 
 | Default control | Action |
 | --- | --- |

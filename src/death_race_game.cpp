@@ -1,6 +1,4 @@
 #include "game.h"
-#include "death_race_bot.h"
-#include "death_race_rush.h"
 #include "death_race_cockpit.h"
 #include "death_race_hazards.h"
 #include <algorithm>
@@ -9,7 +7,6 @@
 #include <sstream>
 
 namespace {
-constexpr float BOT_GUNNER_DAMAGE=26.f;
 float turn(float a){while(a>PI)a-=2*PI;while(a< -PI)a+=2*PI;return a;}
 bool finite(Vec3 p){return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z);}
 Vec3 local(const DeathRaceCar& c,Vec3 p,bool direction=false){if(!direction)p-=deathRaceTransform(c).transformPoint({});return (Mat4::rotationZ(-c.roll)*Mat4::rotationX(-c.pitch)*Mat4::rotationY(-c.yaw)).transformDir(p);}
@@ -89,70 +86,6 @@ void Game::deathRaceUpdate(float dt){
         std::array<DeathRaceInput,DeathRaceState::MAX_CARS> inputs;
         for(int t=0;t<DeathRaceState::MAX_CARS;t++){const auto& c=race.cars[t];const auto it=raceRt.leases.find(c.driver);const auto* p=pvpm.find(c.driver);
             if(it!=raceRt.leases.end()&&p&&it->second.life==p->life&&it->second.revision==c.revision&&it->second.until>=raceRt.age)inputs[t]=it->second.input;
-            if(c.driver>=matchset::BOT_ID_BASE&&c.driverAlive&&race.phase==DR_RACING){
-                // Pure-pursuit centreline driver.
-                const auto proj=deathRaceProject(c.pos);
-                const float look=12.f+std::fabs(c.speed)*.3f;
-                const auto ahead=deathRaceTrackAt(proj.distance+look);
-                const auto further=deathRaceTrackAt(proj.distance+look*2.2f);
-                Vec3 to=ahead.pos+Vec3(-ahead.tangent.z,0,ahead.tangent.x)*(t?1.6f:-1.6f)-c.pos;to.y=0;   // each car keeps its own lane
-                const float desired=std::atan2(-to.x,-to.z);
-                float err=desired-c.yaw;
-                while(err>PI)err-=2*PI;while(err<-PI)err+=2*PI;
-                Vec3 t1=ahead.tangent,t2=further.tangent;t1.y=t2.y=0;
-                const float curvature=length(t1)>0.01f&&length(t2)>0.01f
-                    ? std::min(1.f,length(normalize(t2)-normalize(t1))*1.6f) : 0.f;
-                const auto& foe=race.cars[1-t];
-                const float gap=std::max(0.f,deathRaceProject(foe.pos).distance-proj.distance);
-                // Counts up while wedged; once backing out, reverse until the timer runs down.
-                if(raceRt.botStuck[t]<=1.2f)raceRt.botStuck[t]=std::fabs(c.speed)<.8f?raceRt.botStuck[t]+dt:0;
-                else raceRt.botStuck[t]+=dt;
-                raceBot::Input rin;rin.headingErr=err;rin.curvature=curvature;
-                rin.speed=c.speed;rin.topSpeed=30.f;rin.gapToLeader=gap;rin.stuckFor=raceRt.botStuck[t];
-                const auto ctl=raceBot::control(rin);
-                if(raceRt.botStuck[t]>2.6f)raceRt.botStuck[t]=0;
-                // No headway for a while: hold the same road reset a player has.
-                auto& stall=raceRt.botStall[t];stall=c.respawn>0?0.f:std::max(0.f,stall+(c.speed<4.f?dt:-2*dt));
-                inputs[t].recover=stall>5.f;if(stall>5.3f+circuit::resetHold)stall=0;
-                inputs[t].steer=ctl.steer;
-                inputs[t].throttle=inputs[t].recover?0.f:ctl.reverse?-1.f:ctl.throttle;
-                inputs[t].brake=ctl.throttle<-0.1f&&!ctl.reverse;
-                inputs[t].nitro=ctl.nitro&&c.nitro>10;
-            }
-        }
-        if(race.phase==DR_RACING){
-            // Bot rear gunners fire host-checked bursts with a visible tracer,
-            // a positional shot sound and a hit chance.
-            raceRt.botGunner-=dt;
-            if(raceRt.botGunner<=0){
-                raceRt.botGunner=.9f;
-                for(int t=0;t<DeathRaceState::MAX_CARS;t++){const auto& c=race.cars[t];
-                    const int shooter=c.gunner;
-                    const bool shooterAlive=c.gunnerAlive;
-                    if(shooter<matchset::BOT_ID_BASE||!shooterAlive||!race.weaponsLive(t))continue;
-                    int foeIdx=-1;float bestD=1e18f;
-                    for(int u=0;u<DeathRaceState::MAX_CARS;++u){if(u==t)continue;const auto& o=race.cars[u];
-                        const float d=length(o.pos-c.pos);if(d<bestD){bestD=d;foeIdx=u;}}
-                    if(foeIdx<0)continue;
-                    const auto& foe=race.cars[foeIdx];
-                    const float range=42.f;
-                    if(bestD>range||foe.respawn>0||foe.protect>0)continue;
-                    const Vec3 muzzle=c.pos+Vec3(0,1.4f,0),aim=foe.pos+Vec3(0,.8f,0);
-                    if(!lineOfSight(muzzle,aim))continue;
-                    // Skill variance per car; fast/distant targets are harder.
-                    const float skill=.85f+.1f*float(t%3);
-                    const float hitChance=clampf((.82f-bestD/range*.38f-std::fabs(foe.speed)*.008f)*skill,.25f,.85f);
-                    const bool hit=rnd01()<hitChance;
-                    const Vec3 end=hit?aim:aim+Vec3(rndRange(-2.2f,2.2f),rndRange(-.4f,1.2f),rndRange(-2.2f,2.2f));
-                    addTracer(muzzle,end,.05f);
-                    audio.playAt(SND_ENEMY_SHOT,muzzle,cameraPos(),cameraRight(),.8f);
-                    if(!hit)continue;
-                    const float dmg=BOT_GUNNER_DAMAGE;
-                    if(!race.damage(foeIdx,dmg,shooter,DR_BODY,DR_DMG_BULLET))continue;
-                    if(foe.driver==me||foe.gunner==me)hudFxPlayerHurt(dmg*DEATH_RACE_BULLET_HULL,muzzle);   // direction arc
-                    if(foe.health<=0)deathRaceKillCrew(foeIdx);
-                }
-            }
         }
         const int before=race.event;
         int wrecks[DeathRaceState::MAX_CARS];for(int t=0;t<DeathRaceState::MAX_CARS;++t)wrecks[t]=race.cars[t].destructions;
@@ -198,21 +131,6 @@ bool Game::deathRaceRead(int sender,const std::string& line){
         if(!raceRt.ready){raceRt.visual=next.cars;raceRt.ready=true;}
         // Confirm once on receipt, not again when the visual car catches up.
         for(int t=0;t<DeathRaceState::MAX_CARS;t++)if(next.cars[t].lastDamager==pvpLocalId()&&next.cars[t].hitEvent!=race.cars[t].hitEvent){hitmarker=.18f;hitmarkerHead=false;hudFxHitConfirm(false,false,true);}
-        // Bot gunner fire is host-simulated; rebuild its tracer/sound (and
-        // the damage-direction arc when we are the victim) from the snapshot
-        // hit event so LAN clients do not take invisible damage either.
-        if(race.epoch==next.epoch)for(int t=0;t<DeathRaceState::MAX_CARS;t++){
-            const auto& victim=next.cars[t];
-            if(victim.hitEvent==race.cars[t].hitEvent||victim.lastDamager<matchset::BOT_ID_BASE)continue;
-            const int from=next.teamOf(victim.lastDamager);
-            if(from<0||from==t)continue;
-            const Vec3 muzzle=next.cars[from].pos+Vec3(0,1.4f,0),aim=victim.pos+Vec3(0,.8f,0);
-            if(length(aim-muzzle)<6)continue;   // a ram, not gunfire
-            addTracer(muzzle,aim,.05f);
-            audio.playAt(SND_ENEMY_SHOT,muzzle,cameraPos(),cameraRight(),.8f);
-            if(victim.driver==pvpLocalId()||victim.gunner==pvpLocalId())
-                hudFxPlayerHurt(BOT_GUNNER_DAMAGE*DEATH_RACE_BULLET_HULL,muzzle);
-        }
         race=next;raceRt.seen=next.sequence;raceRt.age=0;return true;
     }
     if(!net.isHost()||!deathRaceOn()||pvpm.over)return false;
@@ -297,7 +215,7 @@ bool Game::deathRaceShot(int owner,int epoch,int life,int request,int weapon,int
     float trapHit;const int target=deathRaceRayTrap(origin,dir,team>=0?hit:maximum,trapHit);
     if(target>=0){if(!race.triggerTrap(target,owner))return false;raceRt.sync=0;return true;}
     if(team<0)return false;
-    for(const auto& actor:pvpm.pl)if(actor.id!=owner&&actor.id<matchset::BOT_ID_BASE&&actor.alive&&race.teamOf(actor.id)!=race.teamOf(owner)){float distance;bool head;if(deathRaceRayPlayer(actor.id,origin,dir,hit,distance,head))return false;}
+    for(const auto& actor:pvpm.pl)if(actor.id!=owner&&actor.alive&&race.teamOf(actor.id)!=race.teamOf(owner)){float distance;bool head;if(deathRaceRayPlayer(actor.id,origin,dir,hit,distance,head))return false;}
     if(!continued){lease.shot=request;lease.shotLife=life;lease.pellets=0;lease.shotAt=gameTime;}lease.pellets|=1u<<pellet;
     deathRaceDamageCar(team,def.damage*weaponFalloff(def,hit),owner,part,DR_DMG_BULLET);return true;
 }

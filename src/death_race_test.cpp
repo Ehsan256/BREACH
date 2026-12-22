@@ -1,4 +1,3 @@
-#include "death_race_bot.h"
 #include "game.h"
 #include "mapdef.h"
 #include "models.h"
@@ -544,26 +543,12 @@ int runDeathRaceGameTests(Game&){
     g.curWeapon=W_M4;{auto& w=g.weapons[W_M4];reloadCancel(w);w.mag=10;w.cooldown=w.switchTimer=0;g.tryFire();
     check("looking back locks the local trigger before ammo is spent",w.mag==10&&!g.deathRaceCanFire()&&g.deathRaceCanFire(driver));}
     deathRaceViewReset();g.pvpStop();
-    // Bots fill the empty seats offline and actually race, on both circuits.
-    {raceBot::Input in;in.speed=10;in.headingErr=.4f;const auto turn=raceBot::control(in);
-     in=raceBot::Input();in.speed=39;in.curvature=1;const auto bend=raceBot::control(in);
-     in=raceBot::Input();in.stuckFor=3;const auto wedged=raceBot::control(in);
-     check("race bots steer, brake for bends and back out when wedged",turn.throttle>0&&turn.steer<0&&bend.throttle<0&&wedged.reverse&&raceBot::catchUpScale(1e6f)<=1.0801f);}
+    // People only: asking for bots seats nobody and the race waits for a rival.
     for(int map:{deathRaceMapId(),deathRaceCanyonMapId()}){
         g.mapIndex=map;g.buildLevel();g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;g.pvpBotCount=7;g.botRosterCustom=false;g.clearGameplayInput();
-        const bool started=g.pvpStart(PVP_DEATH_RACE);g.startPvpBots();g.deathRaceUpdate(.02f);
+        const bool started=g.pvpStart(PVP_DEATH_RACE);g.startPvpBots();for(int i=0;i<60*8;++i)g.deathRaceUpdate(1/60.f);
         int seats=0;for(const auto& car:g.race.cars)seats+=(car.driver>0)+(car.gunner>0);
-        check("bots fill exactly the three empty seats without soldier bodies",started&&g.pvpm.pl.size()==4&&seats==4&&g.enemies.empty()&&g.botRoster.size()==3);
-        const int rival=1-g.race.teamOf(g.pvpLocalId());
-        for(int i=0;i<60*75;++i)g.deathRaceUpdate(1/60.f);
-        logLine("[death-race-bots] map %d rival gates %d speed %.1f health %.0f",map,g.race.cars[rival].passed,g.race.cars[rival].speed,g.race.cars[rival].health);
-        check("a bot crew drives the circuit through its gates",g.race.cars[rival].driver>=matchset::BOT_ID_BASE&&g.race.cars[rival].passed>=12);
-        const int driver=g.race.cars[rival].driver,gunner=g.race.cars[rival].gunner,wrecks=g.race.cars[rival].destructions;
-        g.race.cars[1-rival].passed=std::max(g.race.cars[1-rival].passed,(int)DEATH_RACE_WEAPONS_GATE);g.race.cars[rival].protect=0;g.deathRaceDamageCar(rival,5000,g.pvpLocalId());
-        const bool down=g.race.cars[rival].destructions==wrecks+1&&!g.pvpm.find(driver)->alive&&!g.pvpm.find(gunner)->alive;
-        for(int i=0;i<60*12;++i){g.pvpm.tick(1/60.f,nullptr);g.deathRaceUpdate(1/60.f);}
-        logLine("[death-race-bots] wreck down %d driver %d gunner %d seat %d respawn %.2f over %d wrecks %d/%d roster %d %d",down,g.pvpm.find(driver)->alive,g.pvpm.find(gunner)->alive,g.race.cars[rival].driverAlive,g.race.cars[rival].respawn,g.pvpm.over,wrecks,g.race.cars[rival].destructions,driver,gunner);
-        check("a wrecked bot crew comes back and drives on",down&&g.pvpm.find(driver)->alive&&g.pvpm.find(gunner)->alive&&g.race.cars[rival].driverAlive&&g.race.cars[rival].respawn<=0);
+        check("Death Race has no bots and one person alone never starts it",started&&g.pvpm.pl.size()==1&&seats==1&&g.enemies.empty()&&g.botRoster.empty()&&g.race.phase==DR_WAITING);
         g.pvpStop();
     }
     g.pvpBotCount=0;g.botRoster.clear();
