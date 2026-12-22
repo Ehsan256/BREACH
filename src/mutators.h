@@ -79,10 +79,22 @@ bool grantsAllowed(const matchset::Config& cfg, int mode);
 // capped at 50%. Idempotent; call on the host/offline before deploy and
 // before configureSession so clients receive the derived values on LCFG.
 void applyDerived(matchset::Config& cfg, int mode);
+// Undo applyDerived: restore the host's own infiniteAmmo/dropkick/stamina.
+void clearDerived(matchset::Config& cfg);
 
-// Chaos Playlist: roll 1-3 compatible, non-conflicting mutators for `mode`.
+// Chaos Playlist: roll 1-2 mutators from a curated pool for `mode`.
+// Curated = mode-compatible minus NO_HUD (objective modes need their HUD;
+// chaos must never hide the objective) and BIG_HEAD (presentation is a
+// floating cube; manual host pick only), with exclusion pairs on top of
+// the weapon-mutator mutual exclusion: FLINT-KNOCK never pairs with
+// INFINITE AMMO (semi-auto flintlock) or RANDOM LOADOUTS (the random kit
+// collapses to the flintlock), and SPEED never pairs with LOW GRAVITY
+// (uncontrollable airtime). Manual host selection is NOT capped/curated.
 // Deterministic for a given seed (tests); returns 0 when the mode allows none
 // (Death Race / Infection / Hunt / Christmas / Prop Panic / Derby) or the master toggle is off.
+constexpr int CHAOS_MAX = 2;
+bool chaosAllowed(int mode, int bit);   // curated-pool membership
+bool chaosConflict(int a, int b);       // exclusion pair (order-free)
 int rollChaosMask(unsigned seed, int mode, bool masterEnabled);
 // "LOW GRAVITY + SPEED" for banners/post-match; "" for an empty mask.
 std::string maskLabel(int mask);

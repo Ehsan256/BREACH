@@ -13,15 +13,22 @@ int runMutatorsTests(Game&) {
     using namespace mutators;
     using matchset::Config;
 
-    // ---- defaults: master + chaos ON, no mutators selected
+    // ---- defaults: master ON, chaos OFF (stop-bleeding), no mutators selected
     {
         Config c;
-        check(c.mutatorsEnabled && c.chaosPlaylist && c.mutatorMask == 0,
-              "mutators master and Chaos Playlist default ON, mask empty");
+        check(c.mutatorsEnabled && !c.chaosPlaylist && c.mutatorMask == 0 &&
+              !c.grappleAll && !c.emotes && !c.mapEditor && !c.dynamicEvents && c.convoyEnabled,
+              "mutators master ON; chaos/grapple/emotes/editor/events default OFF, convoy ON");
         const hostcfg::ToggleDef* m = hostcfg::findToggle("mutators");
         const hostcfg::ToggleDef* ch = hostcfg::findToggle("chaos_playlist");
-        check(m && m->defaultValue == 1 && ch && ch->defaultValue == 1,
-              "host-config registry carries mutators + chaos_playlist, both default ON");
+        check(m && m->defaultValue == 1 && ch && ch->defaultValue == 0,
+              "host-config registry: mutators default ON, chaos_playlist default OFF");
+        bool offDefaults = true;
+        for (const char* key : {"grapple_all", "emotes", "map_editor", "dynamic_events"}) {
+            const hostcfg::ToggleDef* d = hostcfg::findToggle(key);
+            offDefaults &= d && d->defaultValue == 0;
+        }
+        check(offDefaults, "host-config registry: grapple/emotes/editor/events default OFF");
     }
 
     // ---- compatibility matrix
@@ -104,6 +111,25 @@ int runMutatorsTests(Game&) {
         applyDerived(sealed, PVP_DEATH_RACE);
         check(sealed.mutatorMask == 0 && !sealed.infiniteAmmo,
               "derived: sealed mode sanitizes the mask away");
+        // Leak regression: derivation is reversible and idempotent. The host's
+        // own settings come back when the mutators go away, however often
+        // applyDerived runs in between.
+        Config leak;
+        leak.stamina = 80; leak.dropkick = matchset::DROPKICK_NORMAL; leak.infiniteAmmo = false;
+        leak.mutatorMask = (1 << INFINITE_AMMO) | (1 << HEAVY_DROPKICK);
+        applyDerived(leak, PVP_TDM);
+        applyDerived(leak, PVP_TDM);   // re-derive must not capture derived values as base
+        check(leak.infiniteAmmo && leak.dropkick == matchset::DROPKICK_HEAVY && leak.stamina == 50,
+              "derived: re-deriving keeps the forced rules");
+        leak.mutatorMask = 0;
+        applyDerived(leak, PVP_TDM);
+        check(!leak.infiniteAmmo && leak.dropkick == matchset::DROPKICK_NORMAL && leak.stamina == 80,
+              "derived: mask cleared restores host ammo/dropkick/stamina (no leak)");
+        leak.mutatorMask = (1 << INFINITE_AMMO) | (1 << HEAVY_DROPKICK);
+        applyDerived(leak, PVP_TDM);
+        clearDerived(leak);
+        check(!leak.infiniteAmmo && leak.dropkick == matchset::DROPKICK_NORMAL && leak.stamina == 80,
+              "derived: clearDerived restores host settings");
     }
 
     // ---- HC1 sync + persistence roundtrip
@@ -137,17 +163,30 @@ int runMutatorsTests(Game&) {
             const int mask = rollChaosMask(seed * 7919u, PVP_TDM, true);
             int bits = 0;
             for (int b = 0; b < COUNT; b++) if (mask & (1 << b)) bits++;
-            ok &= bits >= 1 && bits <= 3;
+            ok &= bits >= 1 && bits <= CHAOS_MAX;
             ok &= !((mask & (1 << PISTOLS_ONLY)) && (mask & (1 << FLINT_KNOCK_ONLY)));
+            ok &= !(mask & (1 << NO_HUD)) && !(mask & (1 << BIG_HEAD));
+            ok &= !((mask & (1 << FLINT_KNOCK_ONLY)) && (mask & (1 << INFINITE_AMMO)));
+            ok &= !((mask & (1 << FLINT_KNOCK_ONLY)) && (mask & (1 << RANDOM_LOADOUTS)));
+            ok &= !((mask & (1 << SPEED)) && (mask & (1 << LOW_GRAVITY)));
             ok &= mask == sanitizeMask(PVP_TDM, mask);
             if (first < 0) first = mask; else if (mask != first) varied = true;
         }
-        check(ok && varied, "chaos rolls 1-3 compatible, non-conflicting mutators");
+        check(ok && varied, "chaos rolls 1-2 curated, non-conflicting mutators (no No HUD/Big Head)");
         check(rollChaosMask(42, PVP_DEATH_RACE, true) == 0 &&
               rollChaosMask(42, PVP_INFECTION, true) == 0 &&
               rollChaosMask(42, PVP_SND, true) == 0 &&
               rollChaosMask(42, PVP_TDM, false) == 0,
               "chaos never rolls sealed/removed modes or with the master off");
+        check(chaosAllowed(PVP_TDM, SPEED) && !chaosAllowed(PVP_TDM, NO_HUD) &&
+              !chaosAllowed(PVP_TDM, BIG_HEAD) && allowedInMode(PVP_TDM, NO_HUD) &&
+              chaosConflict(FLINT_KNOCK_ONLY, INFINITE_AMMO) &&
+              chaosConflict(SPEED, LOW_GRAVITY) && !chaosConflict(SPEED, VAMPIRE),
+              "chaos curated pool/exclusions are chaos-only (manual picks unaffected)");
+        bool objectiveOk = true;
+        for (unsigned seed = 1; seed <= 200; seed++)
+            objectiveOk &= !(rollChaosMask(seed * 104729u, PVP_DOM, true) & (1 << NO_HUD));
+        check(objectiveOk, "chaos never rolls No HUD in objective modes");
         const int evo = rollChaosMask(1234, PVP_EVOLUTION, true);
         check(evo == sanitizeMask(PVP_EVOLUTION, evo) && !(evo & (1 << VAMPIRE)),
               "chaos respects Evolution exclusions");

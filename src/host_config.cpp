@@ -10,7 +10,9 @@ const char* const DROPKICK_VALUES[] = { "OFF", "NORMAL - 35 DMG + KNOCKDOWN", "H
 const char* const ON_OFF_VALUES[] = { "OFF", "ON" };
 
 // The registry. Append new toggles at the end; keys are persisted in breach.cfg and
-// sent on the wire, so never rename or reuse a key. Feature toggles default ON.
+// sent on the wire, so never rename or reuse a key. Most feature toggles default ON;
+// stop-bleeding defaults OFF: chaos_playlist, grapple_all, dynamic_events, emotes, map_editor.
+// (mode_convoy went default ON with its dedicated authored-route map, AMBUSH PASS.)
 const ToggleDef TOGGLES[] = {
     { "dropkick", "DROPKICK", "Sprint-jump melee dropkick with knockdown (host damage cap).",
       matchset::DROPKICK_NORMAL, 3, DROPKICK_VALUES, &matchset::Config::dropkick, nullptr, false },
@@ -18,11 +20,11 @@ const ToggleDef TOGGLES[] = {
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::allowTeamSwitch, true },
     { "mutators", "MUTATORS", "Master switch for host-selected mutators (docs/MUTATORS.md).",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::mutatorsEnabled, false },
-    { "chaos_playlist", "CHAOS PLAYLIST", "Quick Play and chaos rematches roll 1-3 mutators.",
-      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::chaosPlaylist, false },
+    { "chaos_playlist", "CHAOS PLAYLIST", "Quick Play and chaos rematches roll 1-2 curated mutators (default OFF).",
+      0, 2, ON_OFF_VALUES, nullptr, &matchset::Config::chaosPlaylist, false },
     { "mode_skyfall", "MODE: SKYFALL", "Ring-out platform mode (docs/NEW_MODES.md).",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::skyfallEnabled, false },
-    { "mode_prop_panic", "MODE: PROP PANIC", "Prop disguise hunt mode (docs/NEW_MODES.md).",
+    { "mode_prop_panic", "MODE: PROP PANIC (EXPERIMENTAL)", "Prop disguise hunt mode (docs/NEW_MODES.md).",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::propPanicEnabled, false },
     { "mode_derby", "MODE: DEMOLITION DERBY", "2v2 stadium car derby (docs/NEW_MODES.md).",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::derbyEnabled, false },
@@ -51,7 +53,7 @@ const ToggleDef TOGGLES[] = {
     { "skyfall_shrink", "SKYFALL SHRINKING PLATFORM", "Staged platform shrink with warnings (docs/PHASE5.md).",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::skyfallShrink, false },
     { "grapple_all", "GRAPPLE FOR ALL", "Stamina-gated grappling hook for everyone (H).",
-      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::grappleAll, false },
+      0, 2, ON_OFF_VALUES, nullptr, &matchset::Config::grappleAll, false },
     { "derby_ffa", "DERBY N-CAR FFA", "4-8 car free-for-all derby; OFF is the legacy 2v2.",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::derbyFfa, false },
     { "prop_multi_hunter", "PROP PANIC MULTI-HUNTER", "Extra hunters in 6+ player Prop Panic lobbies.",
@@ -62,18 +64,18 @@ const ToggleDef TOGGLES[] = {
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::potmReplay, false },
     { "mode_black_box", "MODE: BLACK BOX", "Carrier scores 1 pt/s, marked + pistol-only (docs/PHASE6.md).",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::blackBoxEnabled, false },
-    { "mode_convoy", "MODE: CONVOY AMBUSH", "Escort the truck vs infected-class ambushers (docs/PHASE6.md).",
+    { "mode_convoy", "MODE: CONVOY AMBUSH", "Escort the truck down Ambush Pass vs infected-class ambushers (docs/PHASE6.md).",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::convoyEnabled, false },
     { "mutation_draft", "MUTATION DRAFT", "Pick 1 of 3 upgrades each Zombie/Gauntlet wave.",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::mutationDraft, false },
     { "dynamic_events", "DYNAMIC MAP EVENTS", "Airdrops, storms, blackouts and overclock surges.",
-      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::dynamicEvents, false },
+      0, 2, ON_OFF_VALUES, nullptr, &matchset::Config::dynamicEvents, false },
     { "photo_mode", "PHOTO MODE", "Free camera + hidden HUD ([); freeze offline/host (docs/PHASE7.md).",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::photoMode, false },
     { "emotes", "EMOTE / TAUNT WHEEL", "Replicated emote poses + sounds, anti-spam cooldown (hold U).",
-      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::emotes, false },
+      0, 2, ON_OFF_VALUES, nullptr, &matchset::Config::emotes, false },
     { "map_editor", "MAP EDITOR LITE", "Custom Skyfall/Derby crate+ramp layouts, host-shared on LAN (]).",
-      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::mapEditor, false },
+      0, 2, ON_OFF_VALUES, nullptr, &matchset::Config::mapEditor, false },
     { "enemy_batching", "ENEMY DRAW-CALL MERGE", "Instanced enemy part batching + far LOD (docs/PHASE7.md).",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::enemyBatching, false },
 };

@@ -28,7 +28,7 @@ int menuJuggernautMap() {
     return 0;
 }
 int menuFixedArenaMap(int pvp) {
-    return pvp==PVP_DEATH_RACE?deathRaceMapId():pvp==PVP_CHRISTMAS?christmasMapId():pvp==PVP_KNOCKOUT||pvp==PVP_DERBY?knockoutMapId():pvp==PVP_SKYFALL?skyfallMapId():rocketRiotMapId();
+    return pvp==PVP_DEATH_RACE?deathRaceMapId():pvp==PVP_CHRISTMAS?christmasMapId():pvp==PVP_KNOCKOUT||pvp==PVP_DERBY?knockoutMapId():pvp==PVP_SKYFALL?skyfallMapId():pvp==PVP_CONVOY?convoyMapId():rocketRiotMapId();
 }
 // The one rule for which battlefields a mode may use (browser, setup, Quick Play).
 bool menuMapAllowed(int map,int mode,int pvp) {
@@ -41,6 +41,7 @@ bool menuMapAllowed(int map,int mode,int pvp) {
         if(map==rocketRiotMapId()&&!(dm&&pvp==PVP_ROCKET_RIOT))return false;
         if(map==knockoutMapId()&&!(dm&&(pvp==PVP_KNOCKOUT||pvp==PVP_DERBY)))return false;
         if(map==skyfallMapId()&&!(dm&&pvp==PVP_SKYFALL))return false;
+        if(map==convoyMapId()&&!(dm&&pvp==PVP_CONVOY))return false;
     }
     if(dm&&(pvp==PVP_HUNT||pvp==PVP_PROP))return huntMapFor(map)!=nullptr;
     if(mapDef(map).hidden)return false;
@@ -55,7 +56,7 @@ bool menuMapAllowed(int map,int mode,int pvp) {
     }
     return map!=trainMapId()||mode==MODE_PRACTICE;
 }
-bool menuQuickMode(int pvp) { const auto it=g_set.hostTogglePrefs.find("hunt_race_bots"); const bool botFill=it==g_set.hostTogglePrefs.end()||it->second!=0; return pvpModeSelectable(pvp)&&pvp!=PVP_HVT&&(botFill||(pvp!=PVP_HUNT&&pvp!=PVP_DEATH_RACE)); }   // Phase 4: Hunt/Death Race bot-fill into Quick Play
+bool menuQuickMode(int pvp) { const auto it=g_set.hostTogglePrefs.find("hunt_race_bots"); const bool botFill=it==g_set.hostTogglePrefs.end()||it->second!=0; return pvpModeSelectable(pvp)&&pvp!=PVP_HVT&&pvp<PVP_SKYFALL&&(botFill||(pvp!=PVP_HUNT&&pvp!=PVP_DEATH_RACE)); }   // stop-bleeding: new modes (19-25) out of Quick Play until each passes the solo+LAN gate; still manually selectable
 
 static bool shelfResolves(const RecentMatch& m,int& map) {
     if(m.kind==0&&m.mode>=MODE_COUNT)return false;
@@ -442,7 +443,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             for(int map=0;map<mapDefCount()&&map<64;map++)if(!mapDef(map).hidden)add(RID_QMAP0+map,mapDisplayName(map),onoff((g_set.quickMaps>>map&1)!=0),KIND_TOGGLE);
             add(RID_DIFF,"DIFFICULTY",DIFF_NAMES[(int)difficulty],KIND_CHOICE);
             add(RID_QBOTS,"BOTS",std::to_string(clampInt(pvpBotCount?pvpBotCount:5,1,7)),KIND_CHOICE);
-            add(RID_QCHAOS,"CHAOS PLAYLIST",matchApplied.chaosPlaylist?"ON - ROLLS 1-3 MUTATORS":"OFF",KIND_TOGGLE);
+            add(RID_QCHAOS,"CHAOS PLAYLIST",matchApplied.chaosPlaylist?"ON - ROLLS 1-2 MUTATORS":"OFF",KIND_TOGGLE);
             add(RID_QSTART,"START MATCH","",KIND_BUTTON);
             add(RID_BACK,"BACK","",KIND_BUTTON);
             break;
@@ -559,7 +560,9 @@ void Game::menuAdjust(int id, int dir) {
         if(!mute)audio.play(SND_UI_CLICK,.5f);return;
     }
     if(id==RID_QCHAOS){
-        matchApplied.chaosPlaylist=!matchApplied.chaosPlaylist;matchDraft=matchApplied;
+        matchApplied.chaosPlaylist=!matchApplied.chaosPlaylist;
+        if(!matchApplied.chaosPlaylist){matchApplied.mutatorMask=0;chaosMatch=false;mutators::applyDerived(matchApplied,pvpSel);}   // Chaos OFF clears the rolled mask + derived rules
+        matchDraft=matchApplied;
         hostcfg::capturePrefs(matchApplied,g_set.hostTogglePrefs);g_setDirty=true;menuSaveSettings();
         if(!mute)audio.play(SND_UI_CLICK,.5f);return;
     }
@@ -568,6 +571,7 @@ void Game::menuAdjust(int id, int dir) {
         // the host preference and rehost() syncs it to clients in the LCFG HC1 token.
         if(state==ST_MENU&&gameMode==MODE_DEATHMATCH&&(!net.active()||net.isHost())){
             hostcfg::cycle(hostcfg::toggles()[id-RID_HOSTCFG0],matchApplied,dir);
+            if(!strcmp(hostcfg::toggles()[id-RID_HOSTCFG0].key,"chaos_playlist")&&!matchApplied.chaosPlaylist){matchApplied.mutatorMask=0;chaosMatch=false;mutators::applyDerived(matchApplied,pvpSel);}   // Chaos OFF clears the rolled mask + derived rules (manual mask untouched by other toggles)
             matchDraft=matchApplied;
             hostcfg::capturePrefs(matchApplied,g_set.hostTogglePrefs);g_setDirty=true;menuSaveSettings();
             rehost();
@@ -855,13 +859,15 @@ void Game::menuActivate(int id) {
             netChoice = 0; net.leave(); netAutoDeploy = false;
             menuGo(PG_QUICK); menuFocus(RID_QSTART); snd(SND_UI_CLICK, 0.6f); break;
         case RID_CHAOSROLL: {
-            // Host rolls 1-3 compatible mutators for the chosen mode; clients
+            // Host rolls 1-2 curated mutators for the chosen mode; clients
             // receive the mask via configureSession (HC1) before deploy.
             if((!net.active()||net.isHost())&&matchApplied.mutatorsEnabled){
                 matchApplied.mutatorMask=mutators::rollChaosMask((unsigned)GetTickCount()^0xC0FFEEu,pvpSel,true);
                 mutators::applyDerived(matchApplied,pvpSel);
                 matchDraft=matchApplied;chaosMatch=true;
-                hostcfg::capturePrefs(matchApplied,g_set.hostTogglePrefs);g_setDirty=true;menuSaveSettings();
+                {const auto prevMask=g_set.hostTogglePrefs.find("mutator_mask");const int keep=prevMask==g_set.hostTogglePrefs.end()?0:prevMask->second;
+                 hostcfg::capturePrefs(matchApplied,g_set.hostTogglePrefs);g_set.hostTogglePrefs["mutator_mask"]=keep;}   // rolled mask is match-only, never the persisted host pref
+                g_setDirty=true;menuSaveSettings();
                 if(net.isHost())net.configureSession(mapIndex,net.coop(),0,gameMode,pvpSel,difficulty,pvpBotCount,false,matchApplied);
                 menuNotice=matchApplied.mutatorMask?("CHAOS: "+mutators::maskLabel(matchApplied.mutatorMask)):"CHAOS: NO MUTATORS FOR THIS MODE";
                 menuNoticeT=4;
@@ -873,10 +879,12 @@ void Game::menuActivate(int id) {
             if (!menuQuickPick((unsigned)GetTickCount(), mode, map)) { menuNotice = "TICK A MODE THAT CAN PLAY ON ONE OF THE TICKED MAPS"; menuNoticeT = 4; snd(SND_UI, .4f); break; }
             net.leave(); netChoice = 0; netAutoDeploy = false;
             gameMode = MODE_DEATHMATCH; pvpSel = mode; netMode = 1; mapIndex = (MapId)map;
-            // Chaos Playlist (default ON): roll 1-3 compatible mutators for
+            // Chaos Playlist (default OFF): roll 1-2 curated mutators for
             // the rolled mode. Removed modes are never picked (menuQuickMode).
             chaosMatch=matchApplied.chaosPlaylist&&matchApplied.mutatorsEnabled;
-            if(chaosMatch)matchApplied.mutatorMask=mutators::rollChaosMask((unsigned)GetTickCount()^0xBEEFu,mode,true);
+            if(chaosMatch){matchApplied.mutatorMask=mutators::rollChaosMask((unsigned)GetTickCount()^0xBEEFu,mode,true);
+                menuNotice=matchApplied.mutatorMask?("CHAOS: "+mutators::maskLabel(matchApplied.mutatorMask)):"CHAOS: NO MUTATORS FOR THIS MODE";menuNoticeT=4;}
+            else if(chaosMatch){matchApplied.mutatorMask=0;chaosMatch=false;mutators::applyDerived(matchApplied,mode);}   // no chaos: a stale rolled mask never leaks into a manual match (host-picked mask stands)
             pvpBotCount = clampInt(pvpBotCount ? pvpBotCount : 5, 1, 7);
             menuSaveSettings();
             deploy();

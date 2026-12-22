@@ -393,10 +393,32 @@ void Game::rpgBlast(Grenade& g, const Vec3& at) {
 }
 
 // ---------------------------------------------------------------------------------------------- launched bodies
-void Game::rpgLaunchLocal(const Vec3& impulse, const Vec3& blast) {
+namespace {
+// SKYFALL victim-launch cap: the deck is R14 with spawns on an R8 ring, so
+// the global feel-retuned launches (Flint-Knock 13/9, dropkick 15.5/10.5)
+// would ring a victim out from anywhere, including dead centre. In-mode
+// every launch is scaled down to at most 12 flat / 8.5 up (~10 m to first
+// touchdown plus the ground bounce): still a ring-out from the outer half
+// of the deck, recoverable from the middle. This replaces the old
+// scale-up of the pre-retune 8/4.5 Flint shove (SKY_ENEMY_KNOCK_SCALE in
+// new_modes.h, now unused by this path). Every victim path funnels through
+// rpgLaunchLocal / rpgLaunchEnemy - bot shove, host RK impulse, client
+// RK read - so capping here covers solo and LAN exactly once.
+Vec3 skyfallKnockScale(const Vec3& v, bool skyfall) {
+    if (!skyfall) return v;
+    const float flat = std::sqrt(v.x * v.x + v.z * v.z);
+    float scale = 1.0f;
+    if (flat > 12.0f) scale = std::min(scale, 12.0f / flat);
+    if (v.y > 8.5f) scale = std::min(scale, 8.5f / v.y);
+    return v * scale;
+}
+} // namespace
+
+void Game::rpgLaunchLocal(const Vec3& impulseIn, const Vec3& blast) {
     if(deathRaceOn())return; // Vehicle motion owns both seats, even during a swap.
     if ((state != ST_PLAY && !(state == ST_PAUSE && net.active())) || player.health <= 0) return;
-    if (!std::isfinite(impulse.x + impulse.y + impulse.z)) return;
+    if (!std::isfinite(impulseIn.x + impulseIn.y + impulseIn.z)) return;
+    const Vec3 impulse = skyfallKnockScale(impulseIn, skyfallOn());
     const rpg::Config& c = rpg::config();
     rpg::Impulse imp; imp.v = impulse; imp.scale = 1;
     player.vel = rpg::applyImpulse(player.vel, imp, c);
@@ -410,8 +432,14 @@ void Game::rpgLaunchLocal(const Vec3& impulse, const Vec3& blast) {
     audio.play(SND_JUMP, 0.5f, 0.0f, 0.8f);
 }
 
-void Game::rpgLaunchEnemy(Enemy& e, const rpg::Impulse& imp, const Vec3& blast) {
-    if (!e.alive || imp.scale <= 0 || e.creature >= 0 || e.type == ET_BOSS || e.passive) return;
+void Game::rpgLaunchEnemy(Enemy& e, const rpg::Impulse& impIn, const Vec3& blast) {
+    // PvP bots are passive-flagged participants, not scenery: exempt them
+    // from the passive refusal or Flint-Knock / dropkick can never move a
+    // bot (the SKYFALL solo P0). True passive AI stays unlaunchable.
+    if (!e.alive || impIn.scale <= 0 || e.creature >= 0 || e.type == ET_BOSS ||
+        (e.passive && !e.pvpBotId)) return;
+    rpg::Impulse imp = impIn;
+    imp.v = skyfallKnockScale(imp.v, skyfallOn());
     const rpg::Config& c = rpg::config();
     e.flyVel = rpg::applyImpulse(e.launch.active ? e.flyVel : Vec3(), imp, c);
     if (e.flyVel.y < 2.0f && length2(Vec3(e.flyVel.x, 0, e.flyVel.z)) < 25.0f) { e.flyVel = Vec3(); return; }
@@ -446,8 +474,12 @@ void Game::rpgUpdateEnemyFlight(Enemy& e, float dt) {
         if (e.flyVel.y <= 0 && newY <= gA) {
             float impact = -e.flyVel.y;
             e.pos.y = gA;
-            if (impact > 9.0f && e.launch.bounces < 1) {      // one heavy bounce, then the body stays down
-                e.launch.bounces++; e.flyVel.y = impact * c.restitution * 0.55f; e.flyVel.x *= 0.7f; e.flyVel.z *= 0.7f;
+            if (impact > 7.0f && e.launch.bounces < 2) {      // ragdoll bounce(s), then the body stays down
+                // Feel retune: rebound was impact*restitution*0.55 (~0.17x, a
+                // 0.1 m hop nobody saw). 0.34x capped at 4.6 reads as the body
+                // hitting and skidding on; a second, smaller bounce is allowed
+                // for genuinely huge flights (rebound must clear 7 again).
+                e.launch.bounces++; e.flyVel.y = std::min(4.6f, impact * 0.34f); e.flyVel.x *= 0.7f; e.flyVel.z *= 0.7f;
                 audio.playAt(SND_LAND, e.pos, cameraPos(), cameraRight(), 0.5f, 0.8f);
             } else {
                 rpg::launchLand(e.launch, impact, c);
@@ -503,9 +535,19 @@ bool Game::rpgMoveLaunched(float dt, float hull, float radius) {
         if (player.vel.y <= 0 && newY <= gA) {
             float impact = -player.vel.y;
             player.pos.y = gA;
-            if (impact > 11.0f && L.bounces < 2 && L.t > 0.15f) {   // a hard touchdown bounces once
+            if (impact > 8.5f && L.bounces < 2 && L.t > 0.15f) {   // a hard touchdown bounces (ragdoll skid)
+                // Feel retune: threshold 11 -> 8.5 and rebound
+                // impact*restitution*0.5 (~0.15x) -> 0.38x capped at 5, so a
+                // dropkick (10.5 up) / Flint-Knock (9 up) victim visibly
+                // bounces and skids instead of stopping dead. A bounce is not
+                // fall immunity: a touchdown past FALL_SAFE_SPEED still pays
+                // the same halved, non-lethal fall damage as a final landing.
+                if (impact > FALL_SAFE_SPEED && !rocketArenaOn()) {
+                    float dmg = std::min(fallDamage(impact) * 0.5f, std::max(0.0f, player.health - 1.0f));
+                    if (dmg > 0.5f) damagePlayer(dmg, player.pos + Vec3(0, 0.1f, 0));
+                }
                 L.bounces++;
-                player.vel.y = impact * c.restitution * 0.5f;
+                player.vel.y = std::min(5.0f, impact * 0.38f);
                 player.vel.x *= 0.75f; player.vel.z *= 0.75f;
                 player.landDipV += std::min(0.22f, impact * 0.013f) * 22.0f;
                 audio.play(SND_LAND, 0.8f, 0.0f, 0.85f);

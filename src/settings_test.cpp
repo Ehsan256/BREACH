@@ -796,6 +796,33 @@ int Game::runSettingsTests() {
         report("legacy layout with F bound keeps it; vehicle swap takes a free key, oil/reset take defaults",
                g_set.key[ACT_KNIFE]=='F'&&g_set.key[ACT_FORWARD]=='E'&&g_set.key[ACT_VEHICLE_SWAP]!='F'&&
                g_set.key[ACT_VEHICLE_OIL]=='O'&&g_set.key[ACT_VEHICLE_RESET]==VK_BACK&&uniq);
+        // Stop-bleeding migration: a pre-version config with every new mode
+        // ticked and chaos/grapple/etc forced ON in host prefs, plus a custom
+        // binding and no photo/emote/editor keys. One load must reset the QP
+        // pool + those prefs, keep the custom binding, and give the Phase 7
+        // actions real keys instead of wiping the whole layout.
+        { FILE* f=fopen(tmp.c_str(),"wb");
+          fputs("key_forward=69\nquick_modes=67108863\nhostcfg_chaos_playlist=1\nhostcfg_grapple_all=1\n"
+                "hostcfg_emotes=1\nhostcfg_map_editor=1\nhostcfg_dynamic_events=1\nhostcfg_mode_convoy=1\n"
+                "hostcfg_mutator_mask=1023\nsensitivity=1.5\n",f); fclose(f); }
+        settingsLoadFrom(tmp);
+        bool uniq2=true;for(int a=0;a<ACT_COUNT;a++)for(int b=0;b<a;b++)uniq2&=g_set.key[a]!=g_set.key[b];
+        report("stop-bleeding migration resets QP pool + experiment prefs, keeps bindings/settings",
+               g_set.quickModes==Settings::QUICK_MODES_DEFAULT &&
+               g_set.hostTogglePrefs["chaos_playlist"]==0 && g_set.hostTogglePrefs["grapple_all"]==0 &&
+               g_set.hostTogglePrefs["emotes"]==0 && g_set.hostTogglePrefs["map_editor"]==0 &&
+               g_set.hostTogglePrefs["dynamic_events"]==0 && g_set.hostTogglePrefs["mode_convoy"]==0 &&
+               g_set.hostTogglePrefs["mutator_mask"]==0 &&
+               g_set.key[ACT_FORWARD]=='E' && g_set.sens==1.5f &&
+               g_set.key[ACT_PHOTO]!=0 && g_set.key[ACT_EMOTE]!=0 && g_set.key[ACT_EDITOR]!=0 && uniq2);
+        // Migration runs once: after a save (settings_version=1) the player's
+        // own re-ticks and re-enabled chaos survive the next load.
+        g_set.quickModes=(1u<<PVP_SKYFALL)|(1u<<PVP_TDM);
+        g_set.hostTogglePrefs["chaos_playlist"]=1;
+        settingsSaveTo(tmp); settingsLoadFrom(tmp);
+        report("stop-bleeding migration is one-time; later choices stick",
+               g_set.quickModes==((1u<<PVP_SKYFALL)|(1u<<PVP_TDM)) &&
+               g_set.hostTogglePrefs["chaos_playlist"]==1);
         g_set=Settings();
         for(int i=0;i<7;i++)settingsRecordRecentMatch(1,i,"map"+std::to_string(i));
         settingsRecordRecentMatch(1,3,"map3");

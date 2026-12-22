@@ -20,6 +20,10 @@ namespace p7 {
 struct PhotoGate { bool ok = false; const char* why = ""; };
 PhotoGate photoGate(bool enabled, bool inMatch, bool matchOver);
 bool photoFreezeAllowed(bool netActive, bool isHost);   // offline or host
+// Freecam must never outlive the life/match it was opened in: exit on
+// death, match end, or leaving play (menu/pause handled by the caller
+// clearing freecam with the same helper).
+bool photoExitNeeded(bool alive, bool inMatch, bool matchOver);
 constexpr float PHOTO_CAM_SPEED = 9.f;                  // m/s, shift = x3
 constexpr float PHOTO_CAM_RADIUS = 140.f;               // from arena centre
 constexpr float PHOTO_CAM_MIN_Y = -2.f, PHOTO_CAM_MAX_Y = 90.f;

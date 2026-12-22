@@ -168,7 +168,7 @@ int runHuntGameTests(Game&){
         check("real X requests reach every one of24 map props without an immediate repeat",transforms&&kinds.size()>=24&&seen.size()==kinds.size());
     }
     reset();g.colliders.push_back({{-2,1.4f,-2},{2,1.6f,2}});g.buildCollisionGrid();input(1,1,HUNT_DISGUISE);check("transform requires full standing headroom",g.hunt.find(1)->prop==-1&&g.hunt.find(1)->propReady==0);
-    reset();g.colliders.push_back({{.45f,0,-2},{.55f,2,2}});g.buildCollisionGrid();input(1,1,HUNT_DISGUISE);check("transform refuses a footprint that would overlap nearby cover",g.hunt.find(1)->prop==-1);
+    reset();g.colliders.push_back({{.15f,0,-2},{.25f,2,2}});g.buildCollisionGrid();input(1,1,HUNT_DISGUISE);check("transform refuses when even the smallest prop footprint overlaps nearby cover",g.hunt.find(1)->prop==-1);
     reset();g.player.mantleT=.2f;input(1,1,HUNT_DISGUISE);g.player.mantleT=0;g.trav.onLadder=0;input(1,2,HUNT_DISGUISE);g.trav.onLadder=-1;g.hunt.find(1)->pos.y=1;input(1,3,HUNT_DISGUISE);check("mantling climbing and airborne players cannot transform",g.hunt.find(1)->prop==-1);
     reset();g.hunt.phase=HUNT_PREPARATION;input(1,1,HUNT_DISGUISE);const int classBefore=g.hunt.find(1)->klass;input(1,2,HUNT_SELECT_CLASS,HUNT_MEDIC);check("forged class selection cannot replace a disguised escaper loadout",g.hunt.find(1)->prop>=0&&g.hunt.find(1)->klass==classBefore&&!g.hunt.find(1)->classLocked);
     reset();g.hunt.find(1)->klass=HUNT_MEDIC;g.hunt.find(1)->healCharges=2;g.pvpm.find(3)->health=40;input(1,1,HUNT_DISGUISE);input(1,2,HUNT_HEAL,3);g.hunt.find(3)->status=HUNT_DOWNED;input(1,3,HUNT_HOLD_REVIVE,3);check("disguised requests cannot heal or start a rescue",g.hunt.find(1)->healCharges==2&&g.pvpm.find(3)->health==40&&g.hunt.find(1)->holdTarget==-1);
@@ -223,6 +223,45 @@ int runHuntGameTests(Game&){
     g.pvpStop();g.mu.mapReturn=PG_PLAY;g.menuActivate(RID_MAP0+22);check("Hunt map selection opens its otherwise hidden Blackwater scenario",g.mapIndex==22&&g.mu.page==PG_PLAY);
     g.menuActivate(RID_MAP0);check("Hunt map selection rejects unauthored maps",g.mapIndex==22);
     g.pvpStop();g.mapIndex=0;check("unsupported maps cannot bypass the authored Hunt deployment gate",!g.pvpStart(PVP_HUNT)&&!g.huntOn());
+    // PROP PANIC repair: aim-to-copy, direct swap, scan pool, prop radius, spectate.
+    reset();
+    {
+        auto* actor=g.hunt.find(1);int seq=0;
+        auto copyNear=[&](int avoidKind)->const HuntFixture*{
+            for(const auto& f:huntFixtures(g.mapIndex)){
+                if(f.kind<HD_CRATE||f.kind==avoidKind)continue;
+                actor->pos=f.pos+Vec3(2,0,0);g.pvpm.find(1)->pos=actor->pos;
+                g.hunt.clock+=HUNT_PROP_COOLDOWN+.01f;input(1,++seq,HUNT_DISGUISE,f.kind);
+                if(actor->prop==f.kind)return &f;
+            }
+            return nullptr;
+        };
+        const HuntFixture* first=copyNear(-1);
+        check("aim-to-copy disguises as the aimed fixture kind with its heading",
+              first&&std::fabs(std::remainder(actor->propYaw-first->yaw,2*PI))<.001f);
+        if(first){
+            const float changedAt=actor->propChangedAt;g.hunt.clock+=HUNT_PROP_COOLDOWN+.01f;
+            input(1,++seq,HUNT_DISGUISE,first->kind);
+            check("copying the object you already are is a no-op",actor->prop==first->kind&&actor->propChangedAt==changedAt);
+            const HuntFixture* second=copyNear(first->kind);
+            check("aim-to-copy swaps disguise directly without a human step",second&&actor->prop==second->kind);
+            if(second){
+                actor->pos={500,0,500};g.pvpm.find(1)->pos=actor->pos;g.hunt.clock+=HUNT_PROP_COOLDOWN+.01f;
+                input(1,++seq,HUNT_DISGUISE,first->kind);
+                check("copying a kind with no example nearby is rejected",actor->prop==second->kind);
+            }
+        }
+    }
+    reset();check("plain Hunt scan pool is six",huntScanPool(g.hunt)==HUNT_SCAN_CHARGES);
+    g.hunt.propPanic=true;check("Prop Panic scan pool scales with props, not the Hunt six",huntScanPool(g.hunt)==3);
+    {
+        bool bounded=true,small=false;
+        for(int kind:huntPropKinds(g.mapIndex)){const float r=huntPropRadius(kind);bounded=bounded&&r>=.18f&&r<=.53f;small=small||r<.36f;}
+        check("prop movement radius is prop-sized and bounded",bounded&&small);
+    }
+    reset();g.clearGameplayInput();g.prt.spec.target=-1;g.huntSpectate(.016f);
+    check("spectate follows an authoritative body instead of falling under the world",
+          g.prt.camY>-10.f&&std::fabs(g.prt.camX-g.hunt.find(3)->pos.x)<.01f);
     failed+=runThermalTests(g);
     prog::g_prof=savedProfile;prog::g_profDirty=dirty;logLine("[hunt-game] RESULT failures=%d",failed);return failed;
 }

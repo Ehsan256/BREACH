@@ -13,8 +13,8 @@ int runAirSupportTests(Game& g) {
     for(int mode=0;mode<PVP_COUNT;mode++) {
         if(mode==PVP_CASTEL)continue; // Requires the authored Wooden Palace flag rooms.
         if(pvpFixedArenaMode(mode)){
-            g.pvpStop();g.mapIndex=mode==PVP_DEATH_RACE?deathRaceMapId():mode==PVP_CHRISTMAS?christmasMapId():mode==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();g.buildLevel();const bool started=g.pvpStart(mode);
-            ck("authored fixed arena rejects air support and every gadget slot",started&&(g.rocketArenaOn()||g.christmasOn()||g.deathRaceOn())&&g.pvpm.mode==mode&&g.gadgetSlots()==0&&g.grenadeCount(GT_AIR)==0&&!g.airAvailable()&&!g.airReserve(g.pvpLocalId(),g.airLife(g.pvpLocalId())));
+            g.pvpStop();g.mapIndex=mode==PVP_DEATH_RACE?deathRaceMapId():mode==PVP_CHRISTMAS?christmasMapId():mode==PVP_KNOCKOUT||mode==PVP_DERBY?knockoutMapId():mode==PVP_SKYFALL?skyfallMapId():mode==PVP_CONVOY?convoyMapId():rocketRiotMapId();g.buildLevel();const bool started=g.pvpStart(mode);
+            ck("authored fixed arena rejects air support and every gadget slot",started&&(g.rocketArenaOn()||g.christmasOn()||g.deathRaceOn()||g.skyfallOn()||g.convoyOn())&&g.pvpm.mode==mode&&g.gadgetSlots()==0&&g.grenadeCount(GT_AIR)==0&&!g.airAvailable()&&!g.airReserve(g.pvpLocalId(),g.airLife(g.pvpLocalId())));
             g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();g.colliders.clear();g.buildCollisionGrid();continue;
         }
         if(mode==PVP_INFECTION){ck("Infection is LAN-only and refuses an offline start",!g.pvpStart(mode));continue;}

@@ -226,7 +226,10 @@ void Game::dropkickStrike() {
             net.hitPlayer(peer, dropkick::pvpDamage(matchApplied.dropkick), false, false, dropkick::WEAPON);
             // The host launches the victim after validating (dropkickHostGate
             // + hitGate); offline/host kicks launch here directly.
-            if (net.isHost()) dropkickLaunchVictim(pvpLocalId(), peer, dropkick::knockback(flatFwd), player.pos);
+            if (net.isHost()) {
+                const int eff = (skyfallOn() || evolveOn()) ? dropkick::SETTING_NORMAL : matchApplied.dropkick;
+                dropkickLaunchVictim(pvpLocalId(), peer, dropkick::knockback(flatFwd, dropkick::knockScale(eff)), player.pos);
+            }
             connected = true;
         }
     }
@@ -263,8 +266,9 @@ void Game::dropkickStrike() {
                 // is the knockdown. Big bodies barely move. A LAN client does
                 // not launch host-owned bodies; the host does it in hitGate
                 // (HB) validation -- see dropkickHostGate callers in net.cpp.
-                const float scale = big ? dropkick::BIG_KNOCK_SCALE
-                                  : bot ? 1.0f : dropkick::AI_KNOCK_SCALE;
+                const int eff = (skyfallOn() || evolveOn()) ? dropkick::SETTING_NORMAL : matchApplied.dropkick;
+                const float scale = (big ? dropkick::BIG_KNOCK_SCALE
+                                   : bot ? 1.0f : dropkick::AI_KNOCK_SCALE) * dropkick::knockScale(eff);
                 if (!net.active() || net.isHost()) {
                     rpg::Impulse imp; imp.v = dropkick::knockback(flatFwd, scale); imp.scale = 1;
                     e.hurtT = std::max(e.hurtT, 0.6f);

@@ -141,7 +141,7 @@ struct MenuScreen : uikit::Screen {
             Control& c = f.add(uikit::CARD, rows[i].id, area.place((i % columns) * (cw + gap), (i / columns) * (ch + gap), cw, ch), rows[i].label);
             c.region = 0;
             c.selected = preview == rows[i].id;
-            c.detail = rows[i].id >= RID_MAP0 && rows[i].id < RID_MAP0 + mapDefCount() ? rows[i].value : std::string();
+            c.detail = rows[i].value;   // mode cards carry their description, map cards SELECTED
         }
     }
     std::vector<MenuRow> pageRows() {

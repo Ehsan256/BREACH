@@ -29,8 +29,35 @@ float convoyTruckClawDamage(int kind) {
     // one-shot vs humans, not vs a 3200 HP truck.
     return std::min(90.f, infectionClassDef(kind).damage);
 }
+float convoySpeedScale(int escortsNear, int ambushersNear, float hp) {
+    if (hp <= 0 || escortsNear <= 0) return 0.f;
+    if (ambushersNear >= 2) return 0.f;
+    return ambushersNear == 1 ? .4f : 1.f;
+}
 bool convoyTruckRolls(int escortsNear, int ambushersNear, float hp) {
-    return hp > 0 && escortsNear > 0 && ambushersNear == 0;
+    return convoySpeedScale(escortsNear, ambushersNear, hp) > 0;
+}
+float convoyTruckSpeed(float routeLength) {
+    if (routeLength <= 1.f) return CV_TRUCK_SPEED;
+    return std::min(CV_TRUCK_SPEED, routeLength / CV_MIN_DELIVERY);
+}
+bool convoyRouteViable(const std::vector<Vec3>& team0, const std::vector<Vec3>& team1,
+                       const std::vector<Vec3>& points) {
+    if (team0.size() < 4 || team1.size() < 4 || points.size() < 2) return false;
+    auto centre = [](const std::vector<Vec3>& v) {
+        Vec3 sum; for (const auto& p : v) sum = sum + p;
+        return sum * (1.f / (float)v.size());
+    };
+    auto flat = [](const Vec3& a, const Vec3& b) {
+        const float dx = a.x - b.x, dz = a.z - b.z;
+        return std::sqrt(dx * dx + dz * dz);
+    };
+    const Vec3 a = centre(team0), b = centre(team1);
+    if (flat(a, b) < 34.f) return false;          // homes too close: no ambush run
+    float route = flat(a, points.front());
+    for (size_t i = 1; i < points.size(); i++) route += flat(points[i - 1], points[i]);
+    route += flat(points.back(), b);
+    return route >= 45.f;
 }
 float convoyWaveAt(float now, int team) {
     const float period = team == 1 ? CV_INFECTED_WAVE : CV_ESCORT_WAVE;
@@ -135,8 +162,12 @@ Vec3 centroid(const std::vector<PvpSpawn>& spawns, const Vec3& fallback) {
     for (const auto& s : spawns) sum = sum + s.pos;
     return sum * (1.f / (float)spawns.size());
 }
-// Convoy route: escort home -> authored points -> ambusher home.
+// Convoy route: the authored centreline from the dedicated map
+// (PvpRules::convoyRoute). The spawn-centroid fallback only serves
+// pure-rule tests that build their own rules; real maps must author
+// the route or supports(PVP_CONVOY) is false.
 std::vector<Vec3> convoyRoute(const PvpRules& r) {
+    if (r.convoyRoute.size() >= 2) return r.convoyRoute;
     std::vector<Vec3> route;
     route.push_back(centroid(r.team[0], Vec3()));
     for (const auto& p : r.points) route.push_back(p.pos);
@@ -185,14 +216,20 @@ float PvpMatch::p6SpeedScale(int id) const {
 }
 
 void PvpMatch::p6OnKill(int killer, int victim) {
-    (void)killer;
     if (mode == PVP_BLACKBOX && p6.carrier == victim) {
         const PvpPlayer* v = find(victim);
         p6.carrier = -1;
         p6.casePos = v ? v->pos : p6.casePos;
         p6.caseHome = false; p6.caseIdle = 0; p6.scoreAcc = 0;
-        p6.pickupGraceUntil = t + p6::BB_GRACE;
-        p6.events.push_back({ P6Event::BB_DROP, victim, 0 });
+        // Killer-exclusive pickup window (was: grace blocked everyone,
+        // including the killer who earned the drop).
+        p6.dropKiller = (killer >= 0 && killer != victim && find(killer)) ? killer : -1;
+        p6.pickupGraceUntil = t + p6::BB_KILLER_WINDOW;
+        if (p6.dropKiller >= 0) {
+            if (PvpPlayer* k = find(killer)) { k->score += p6::BB_KILL_BOUNTY; k->objective += p6::BB_KILL_BOUNTY; }
+            checkEnd();
+        }
+        p6.events.push_back({ P6Event::BB_DROP, victim, p6.dropKiller });
     }
 }
 
@@ -242,20 +279,27 @@ void PvpMatch::p6Tick(float dt) {
                 p6.casePos = caseHome(*rules); p6.caseHome = true; p6.caseIdle = 0;
                 p6.events.push_back({ P6Event::BB_RETURN, 0, 0 });
             }
-            if (t >= p6.pickupGraceUntil) {
-                for (auto& p : pl) {
-                    if (!p.present || !p.alive) continue;
-                    if (flatDist(p.pos, p6.casePos) <= p6::BB_PICKUP_R &&
-                        std::fabs(p.pos.y - p6.casePos.y) < 2.2f) {
-                        p6.carrier = p.id; p6.caseHome = false; p6.scoreAcc = 0;
-                        p6.events.push_back({ P6Event::BB_PICKUP, p.id, 0 });
-                        break;
-                    }
+            for (auto& p : pl) {
+                if (!p.present || !p.alive) continue;
+                if (!p6::bbPickupAllowed(t, p6.pickupGraceUntil, p6.dropKiller, p.id)) continue;
+                if (flatDist(p.pos, p6.casePos) <= p6::BB_PICKUP_R &&
+                    std::fabs(p.pos.y - p6.casePos.y) < 2.2f) {
+                    p6.carrier = p.id; p6.caseHome = false; p6.scoreAcc = 0;
+                    p6.dropKiller = -1;
+                    p.armor = std::max(p.armor, p6::BB_ARMOR);   // carrier plate
+                    p6.lastKnownPos = p.pos; p6.lastKnownAt = t;
+                    p6.events.push_back({ P6Event::BB_PICKUP, p.id, 0 });
+                    break;
                 }
             }
         } else if (PvpPlayer* c = find(p6.carrier)) {
             if (!c->alive) { p6OnKill(-1, c->id); return; }
             p6.casePos = c->pos;
+            // Bot hunters pulse: last-known refreshes every BB_PULSE_EVERY
+            // seconds instead of tracking the carrier through walls.
+            if (t - p6.lastKnownAt >= p6::BB_PULSE_EVERY) {
+                p6.lastKnownPos = c->pos; p6.lastKnownAt = t;
+            }
             p6.scoreAcc += dt;
             while (p6.scoreAcc >= 1.f) {   // 1 pt per second held
                 p6.scoreAcc -= 1.f;
@@ -273,57 +317,55 @@ void PvpMatch::p6Tick(float dt) {
     for (const auto& p : pl) {
         if (!p.present || !p.alive) continue;
         const float d = flatDist(p.pos, p6.truckPos);
-        if (p.team == 0 && d <= p6::CV_ESCORT_R) escortsNear++;
-        if (p.team == 1 && d <= p6::CV_CONTEST_R) ambushersNear++;
+        if (p.team == 0 && d <= p6::CV_ESCORT_R && std::fabs(p.pos.y - p6.truckPos.y) < 4.f) escortsNear++;
+        if (p.team == 1 && d <= p6::CV_CONTEST_R && std::fabs(p.pos.y - p6.truckPos.y) < 3.f) {
+            // Contest needs line of sight (host glue verifies); without
+            // host knowledge, distance+height is the pure fallback. An
+            // ambusher inside/behind a wall no longer freezes the truck.
+            if (!p6.contestKnown ||
+                std::find(p6.contestIds.begin(), p6.contestIds.end(), p.id) != p6.contestIds.end())
+                ambushersNear++;
+        }
     }
     p6.truckContested = ambushersNear > 0;
-    p6.truckMoving = p6::convoyTruckRolls(escortsNear, ambushersNear, p6.truckHp);
-    if (p6.truckMoving) p6.truckProg = std::min(1.f, p6.truckProg + p6::CV_TRUCK_SPEED * dt / total);
+    p6.truckSpeedScale = p6.routeBlocked ? 0.f
+                                         : p6::convoySpeedScale(escortsNear, ambushersNear, p6.truckHp);
+    p6.truckMoving = p6.truckSpeedScale > 0;
+    if (p6.truckMoving)
+        p6.truckProg = std::min(1.f, p6.truckProg +
+            p6::convoyTruckSpeed(total) * p6.truckSpeedScale * dt / total);
     float yaw = p6.truckYaw;
+    const float groundY = p6.truckPos.y;   // glue ground-snaps; route y is authored, not terrain
     p6.truckPos = routeAt(route, p6.truckProg, &yaw);
-    p6.truckYaw = yaw;
+    p6.truckPos.y = groundY;
+    // Ease the heading toward the segment direction (max ~0.9 rad/s)
+    // so the 8.7 m truck steers through bends instead of snapping.
+    float dyaw = yaw - p6.truckYaw;
+    while (dyaw > PI) dyaw -= 2 * PI;
+    while (dyaw < -PI) dyaw += 2 * PI;
+    const float maxTurn = .9f * std::max(dt, .001f);
+    p6.truckYaw += clampf(dyaw, -maxTurn, maxTurn);
+    yaw = p6.truckYaw;
     // Escort cars flank the truck (Death Race car state, mobile cover).
     const Vec3 fwd(-std::sin(yaw), 0, -std::cos(yaw));
     const Vec3 side(std::cos(yaw), 0, -std::sin(yaw));
     for (int i = 0; i < 2; i++) {
         DeathRaceCar& car = p6.cars[i];
         if (car.health > 0) {
-            car.pos = p6.truckPos + fwd * (i == 0 ? 6.f : -6.f) + side * (i == 0 ? 2.5f : -2.5f);
+            car.pos = p6.truckPos + fwd * (i == 0 ? 6.5f : -6.5f) + side * (i == 0 ? 2.3f : -2.3f);
             car.yaw = yaw;
-            car.speed = p6.truckMoving ? p6::CV_TRUCK_SPEED : 0.f;
+            car.speed = p6.truckMoving ? p6::convoyTruckSpeed(total) * p6.truckSpeedScale : 0.f;
             car.wheels += car.speed * dt;
         }
     }
-    // Infected claws vs truck / cars (host cadence per player slot).
-    for (size_t i = 0; i < pl.size() && i < 16; i++) {
-        PvpPlayer& p = pl[i];
-        if (!p.present || !p.alive || p.team != 1 || t < p6.clawReady[i]) continue;
-        const float dmg = p6::convoyTruckClawDamage(p.infection.kind);
-        bool struck = false;
-        if (flatDist(p.pos, p6.truckPos) <= p6::CV_CLAW_R && std::fabs(p.pos.y - p6.truckPos.y) < 3.f) {
-            p6.truckHp = std::max(0.f, p6.truckHp - dmg);
-            p.objective += (int)dmg;
-            struck = true;
-        } else {
-            for (int c = 0; c < 2; c++) {
-                DeathRaceCar& car = p6.cars[c];
-                if (car.health > 0 && flatDist(p.pos, car.pos) <= p6::CV_CLAW_R) {
-                    car.health = std::max(0.f, car.health - dmg);
-                    p.objective += (int)dmg;
-                    struck = true;
-                    if (car.health <= 0) p6.events.push_back({ P6Event::CV_CAR_DOWN, c, p.id });
-                    break;
-                }
-            }
-        }
-        if (struck) p6.clawReady[i] = t + infectionClassDef(p.infection.kind).cooldown;
-    }
+    // Truck/car damage is swing-driven now (p6::convoyTruckClaw): no
+    // auto-damage for standing nearby.
     // Checkpoints: repair + fresh escort cars.
     const int reached = p6.truckProg >= 1.f ? 3 : p6.truckProg >= 2.f / 3.f ? 2
                         : p6.truckProg >= 1.f / 3.f ? 1 : 0;
     if (reached > p6.checkpoint && reached < 3) {
         p6.checkpoint = reached;
-        p6.truckHp = std::min(p6::CV_TRUCK_HP, p6.truckHp + 500.f);
+        p6.truckHp = std::min(p6::CV_TRUCK_HP, p6.truckHp + p6::CV_CHECKPOINT_REPAIR);
         for (auto& car : p6.cars) if (car.health <= 0) car.health = p6::CV_CAR_HP;
         teamScore[0] = reached;
         p6.events.push_back({ P6Event::CV_CHECKPOINT, reached, 0 });
@@ -342,6 +384,51 @@ void PvpMatch::p6Tick(float dt) {
     }
 }
 
+namespace p6 {
+float convoyTruckClaw(PvpMatch& m, int playerId) {
+    if (m.mode != PVP_CONVOY || m.over) return 0.f;
+    PvpPlayer* p = m.find(playerId);
+    if (!p || !p->present || !p->alive || p->team != 1) return 0.f;
+    if (m.t + .075f < p->infection.nextStrike) return 0.f;   // shared claw cadence
+    auto inBox = [&](const Vec3& centre, float yaw, float alongMin, float alongMax, float latMax) {
+        const Vec3 rel = p->pos - centre;
+        if (std::fabs(rel.y) > 3.f) return false;
+        const Vec3 fwd(-std::sin(yaw), 0, -std::cos(yaw));
+        const Vec3 side(std::cos(yaw), 0, -std::sin(yaw));
+        const float along = rel.x * fwd.x + rel.z * fwd.z;
+        const float lat = rel.x * side.x + rel.z * side.z;
+        return along >= alongMin && along <= alongMax && std::fabs(lat) <= latMax;
+    };
+    const float dmg = convoyTruckClawDamage(p->infection.kind);
+    float dealt = 0;
+    if (inBox(m.p6.truckPos, m.p6.truckYaw, -3.9f, 5.5f, 1.95f)) {
+        dealt = std::min(dmg, m.p6.truckHp);
+        m.p6.truckHp = std::max(0.f, m.p6.truckHp - dmg);
+    } else {
+        for (int c = 0; c < 2; c++) {
+            DeathRaceCar& car = m.p6.cars[c];
+            if (car.health > 0 && inBox(car.pos, car.yaw, -2.9f, 2.9f, 1.7f)) {
+                dealt = std::min(dmg, car.health);
+                car.health = std::max(0.f, car.health - dmg);
+                if (car.health <= 0) m.p6.events.push_back({ P6Event::CV_CAR_DOWN, c, p->id });
+                break;
+            }
+        }
+    }
+    if (dealt <= 0) return 0.f;
+    p->infection.nextStrike = std::max(m.t, p->infection.nextStrike) +
+                              infectionClassDef(p->infection.kind).cooldown;
+    p->objective += (int)dealt;
+    m.p6.events.push_back({ P6Event::CV_TRUCK_CLAW, p->id, (int)dealt });
+    if (m.p6.truckHp <= 0 && !m.over) {   // finish now, not next tick
+        m.p6.events.push_back({ P6Event::CV_TRUCK_DOWN, 0, 0 });
+        m.over = true; m.winnerTeam = 1; m.winnerPlayer = -1;
+        m.events.push_back({ PvpEvent::END, 1, -1, false });
+    }
+    return dealt;
+}
+} // namespace p6
+
 bool PvpMatch::p6BotGoal(int id, Vec3& goal) const {
     const PvpPlayer* bot = find(id);
     if (!bot || !rules) return false;
@@ -352,33 +439,50 @@ bool PvpMatch::p6BotGoal(int id, Vec3& goal) const {
     }
     if (mode == PVP_BLACKBOX) {
         if (p6.carrier == id) {
-            // Carrier kites: head for the farthest FFA spawn from trouble.
-            float best = -1;
-            for (const auto& s : rules->ffa) {
+            // Carrier kites between authored points / spawns, preferring
+            // spots far from trouble but not map corners it cannot leave:
+            // score = nearest-enemy distance, minus travel and cornering.
+            float best = -1e18f; bool found = false;
+            auto consider = [&](const Vec3& at) {
                 float nearest = 1e9f;
                 for (const auto& p : pl)
                     if (p.present && p.alive && p.id != id)
-                        nearest = std::min(nearest, flatDist(s.pos, p.pos));
-                if (nearest > best) { best = nearest; goal = s.pos; }
-            }
-            return best >= 0;
+                        nearest = std::min(nearest, flatDist(at, p.pos));
+                const float score = nearest - flatDist(bot->pos, at) * .35f;
+                if (score > best) { best = score; goal = at; found = true; }
+            };
+            for (const auto& pt : rules->points) consider(pt.pos);
+            for (const auto& s : rules->ffa) consider(s.pos);
+            return found;
         }
         if (p6.carrier >= 0) {
-            const PvpPlayer* c = find(p6.carrier);
-            if (c) { goal = c->pos; return true; }   // marked carrier: hunt them
+            // Pulse-hunting: only the BB_HUNTERS closest bots chase the
+            // carrier's last-known pulse (refreshed every 5 s); the rest
+            // hold mid / cut off at a point instead of wallhack-swarming.
+            int rank = 0;
+            const float myDist = flatDist(bot->pos, p6.lastKnownPos);
+            for (const auto& p : pl) {
+                if (!p.present || !p.alive || p.id == id || p.id == p6.carrier) continue;
+                if (flatDist(p.pos, p6.lastKnownPos) < myDist) rank++;
+            }
+            if (rank < p6::BB_HUNTERS) { goal = p6.lastKnownPos; return true; }
+            if (!rules->points.empty()) {
+                goal = rules->points[(size_t)(id < 0 ? 0 : id) % rules->points.size()].pos;
+                return true;
+            }
+            goal = p6.lastKnownPos;
+            return true;
         }
         goal = p6.casePos;
         return true;
     }
     if (mode == PVP_CONVOY) {
-        if (bot->team == 0) {
-            // Escort ring around the truck, staggered by id.
-            const float a = (float)(bot->id % 6) * PI / 3.f;
-            goal = p6.truckPos + Vec3(std::cos(a) * 5.f, 0, std::sin(a) * 5.f);
-            return true;
-        }
-        // Ambushers: strike the truck, unless an escort is closer prey.
-        goal = p6.truckPos;
+        // Ring positions staggered by id/radius: bots cover the truck
+        // instead of piling into its box / one shared point.
+        const float a = (float)(bot->id % 8) * PI / 4.f + (bot->team ? .4f : 0.f);
+        const float r = bot->team == 0 ? 4.5f + (float)(bot->id % 3) * 1.6f
+                                       : 2.9f + (float)(bot->id % 2) * .8f;
+        goal = p6.truckPos + Vec3(std::cos(a) * r, 0, std::sin(a) * r);
         return true;
     }
     return false;

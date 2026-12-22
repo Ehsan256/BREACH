@@ -28,7 +28,10 @@
 void Game::flintSelfKnock(const Vec3& aimDir) {
     if (deathRaceOn()) return;
     if (state != ST_PLAY || player.health <= 0) return;
-    player.vel = flint::selfKnockVelocity(player.vel, aimDir, player.onGround);
+    // SKYFALL: half self-knock (6.0 m/s) so a level shot from the spawn
+    // ring does not throw the shooter off the deck (new_modes.h).
+    player.vel = flint::selfKnockVelocity(player.vel, aimDir, player.onGround,
+                                          skyfallOn() ? newmodes::SKY_SELF_KNOCK_SCALE : 1.0f);
     if (player.vel.y > 0.5f) { player.onGround = false; player.pos.y += 0.02f; }
     if (!player.onGround) { player.sprinting = false; sprintLatch = false; }
     flintFallProtectT = flint::FALL_PROTECT_TIME;

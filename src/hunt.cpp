@@ -14,6 +14,11 @@ void clearScanSubject(HuntState& h,int id){
 const char* huntClassName(int c){static const char* n[]={"SCOUT","ENGINEER","MEDIC","TECHNICIAN","ASSAULT","RECON"};return c>=0&&c<HUNT_CLASS_COUNT?n[c]:"SURVIVOR";}
 const char* huntPhaseName(int p){static const char* n[]={"WAITING FOR PLAYERS","PREPARATION","THE HUNT","ESCALATION","EXTRACTION","ROUND COMPLETE"};return p>=0&&p<=HUNT_FINISHED?n[p]:"HUNT";}
 const char* huntOutcomeName(int r){static const char* n[]={"","HUNTER ELIMINATED","SURVIVOR EXTRACTED","ALL SURVIVORS ELIMINATED","TIME EXPIRED","HUNTER DISCONNECTED","SURVIVORS DISCONNECTED","MATCH INTERRUPTED"};return r>=0&&r<=HUNT_ABORTED?n[r]:"";}
+int huntScanPool(const HuntState& h){
+    if(!h.propPanic)return HUNT_SCAN_CHARGES;
+    int props=0;for(const auto& p:h.players)if(p.admitted&&!h.hunter(p.id))props++;
+    return 2+props/2;   // keep in step with newmodes::propScanCharges; host fixes the pool at round start
+}
 HuntKit huntKit(bool hunter,int c){
     HuntKit k;k.secondary=W_DEAGLE;k.secondaryMag=7;k.secondaryReserve=21;
     if(hunter){k.primary=W_BASTION;k.primaryMag=80;k.primaryReserve=160;k.smoke=0;return k;}
@@ -108,7 +113,8 @@ void HuntState::tick(float dt,const std::function<bool(const Vec3&,const Vec3&)>
             if(p.status==HUNT_DOWNED&&p.bleed<=0){p.status=HUNT_ELIMINATED;p.reviveProgress=0;p.reviver=-1;dirty=true;event++;}
         }
         if(p.status<=HUNT_DOWNED)remaining++;
-        const bool inside=phase==HUNT_EXTRACTION&&p.status==HUNT_ALIVE&&length2(Vec3(p.pos.x-extractionPoint.x,0,p.pos.z-extractionPoint.z))<=rules.extractionRadius*rules.extractionRadius&&std::fabs(p.pos.y-extractionPoint.y)<=rules.extractionVertical&&(!los||los(p.pos+Vec3(0,.7f,0),extractionPoint+Vec3(0,.7f,0)));
+        const bool inside=!propPanic&&phase==HUNT_EXTRACTION&&   // Prop Panic has no extraction; its .5s tail phases must never extract a prop
+            p.status==HUNT_ALIVE&&length2(Vec3(p.pos.x-extractionPoint.x,0,p.pos.z-extractionPoint.z))<=rules.extractionRadius*rules.extractionRadius&&std::fabs(p.pos.y-extractionPoint.y)<=rules.extractionVertical&&(!los||los(p.pos+Vec3(0,.7f,0),extractionPoint+Vec3(0,.7f,0)));
         if(inside){p.extractProgress+=std::max(0.f,clock-std::max(old,extract))/rules.extractionHold;if(p.extractProgress>=1){p.extractions++;finish(0,HUNT_EXTRACTED);return;}}else p.extractProgress=0;
     }
     if(!anyHunterLive()){

@@ -38,6 +38,10 @@ bool Game::p5GrappleRequest(int id, int epoch, int life, int yaw, int pitch) {
         p5::grappleModeAllowed(pvpm.mode), 100.f, ready - pvpm.t,
         solid ? hit : 999.f, solid);
     if (!gate.ok) return false;
+    // Carriers may not hook away with the objective (Black Box case /
+    // Loot Run loot), even though their modes allow grapple for others.
+    if (p5::grappleCarrierSealed(pvpm.p6Carrier(id) || pvpm.nmCarry(id) > 0))
+        return false;
     const Vec3 anchor = eye + dir * hit;
     pvpm.p5.grapples.erase(std::remove_if(pvpm.p5.grapples.begin(), pvpm.p5.grapples.end(),
         [&](const P5Grapple& g) { return g.id == id; }), pvpm.p5.grapples.end());
@@ -82,7 +86,7 @@ bool Game::p5EvolveAbility(int id, int epoch, int life, int yaw, int pitch) {
                 e.vel.y = std::max(e.vel.y, def.knock * .35f);
             }
             if (def.kind == p5::EA_SCREAM) pvpm.nm.ensure(v.id).revealUntil = pvpm.t + 3.f;
-            if (def.damage > 0) pvpDamage(id, v.id, def.damage * (1.f - d / (def.radius * 1.6f)), false, at, -2);
+            if (def.damage > 0) pvpDamage(id, v.id, def.damage * (1.f - d / (def.radius * 1.6f)), false, at, newmodes::EVOLVE_SLAM_WEAPON);   // own id: not eaten by claw cooldown
         }
         audio.playAt(SND_EXPLOSION, at, cameraPos(), cameraRight(), .5f, 1.4f);
     }
@@ -211,10 +215,45 @@ void Game::p5Update(float dt) {
     }
 
     // ---- #2 grapple input + local winch
+    // Key-conflict fix: ACT_GRIP (H) is also the foregrip toggle, which
+    // runs later in updateWeapons. While grapple is
+    // enabled and allowed in this mode, the press is consumed here so it
+    // fires/cancels the hook ONLY; with grapple off or sealed, H keeps
+    // toggling the foregrip exactly as before.
     const auto* me = pvpm.find(pvpLocalId());
+    const bool grappleUsable = matchApplied.grappleAll &&
+        p5::grappleModeAllowed(pvpm.mode) && !deathRaceOn() && !huntOn();
+    // Client refund bookkeeping: a client pays stamina + cooldown when it
+    // sends MI GR, before the host decides. If no grant arrives in the
+    // snapshot within the window, the host rejected it (bad anchor /
+    // carrier / cooldown) and the payment is refunded.
+    static float grapplePendingAt = -1.f;
+    static int grapplePendingEpoch = -1, grapplePendingLife = -1;
+    if (grapplePendingAt >= 0) {
+        if (p5.grappling || grapplePendingEpoch != pvpm.epoch ||
+            !me || me->life != grapplePendingLife) {
+            grapplePendingAt = -1.f;   // granted (or life/match moved on)
+        } else if (pvpm.t - grapplePendingAt > 0.6f) {
+            grapplePendingAt = -1.f;
+            player.stamina = std::min(1.f, player.stamina + p5::GRAPPLE_STAMINA / 100.f);
+            if (p5.grappleReadyAt > pvpm.t) p5.grappleReadyAt = pvpm.t;
+            addFeed("GRAPPLE REJECTED - STAMINA REFUNDED", Vec3(.8f, .6f, .35f));
+        }
+    }
     if (state == ST_PLAY && me && me->alive && !pvpm.over &&
-        actPressed(ACT_GRIP) && !deathRaceOn() && !huntOn()) {
-        if (player.stamina * 100.f < p5::GRAPPLE_STAMINA) {
+        actPressed(ACT_GRIP) && grappleUsable) {
+        pressed[g_set.key[ACT_GRIP]] = false;   // consumed: no foregrip toggle
+        const int alt = settingsAltKey(ACT_GRIP);
+        if (alt) pressed[alt] = false;
+        if (p5.grappling) {
+            // Press again to cancel the winch (jump also releases).
+            p5.grappling = false;
+            if (authority) pvpm.p5.grapples.erase(std::remove_if(
+                pvpm.p5.grapples.begin(), pvpm.p5.grapples.end(),
+                [&](const P5Grapple& g) { return g.id == pvpLocalId(); }), pvpm.p5.grapples.end());
+        } else if (p5::grappleCarrierSealed(pvpm.p6Carrier(me->id) || pvpm.nmCarry(me->id) > 0)) {
+            addFeed("GRAPPLE: NO HOOK WHILE CARRYING", Vec3(.8f, .35f, .3f));
+        } else if (player.stamina * 100.f < p5::GRAPPLE_STAMINA) {
             addFeed("GRAPPLE: NOT ENOUGH STAMINA", Vec3(.8f, .35f, .3f));
         } else if (pvpm.t < p5.grappleReadyAt) {
             addFeed("GRAPPLE RECHARGING", Vec3(.8f, .35f, .3f));
@@ -227,6 +266,9 @@ void Game::p5Update(float dt) {
                 net.sendModeInput("MI GR " + std::to_string(pvpm.epoch) + " " +
                     std::to_string(me->life) + " " + std::to_string(yaw) + " " + std::to_string(pitch));
                 sent = true;   // grant arrives via the P5 snapshot extension
+                grapplePendingAt = pvpm.t;
+                grapplePendingEpoch = pvpm.epoch;
+                grapplePendingLife = me->life;
             }
             if (sent) {
                 player.stamina = std::max(0.f, player.stamina - p5::GRAPPLE_STAMINA / 100.f);
@@ -245,15 +287,30 @@ void Game::p5Update(float dt) {
     }
     if (p5.grappling) {
         const float dist = length(p5.anchor - player.pos);
-        if (pvpm.t >= p5.grappleUntil || dist < p5::GRAPPLE_RELEASE_DIST ||
+        const bool mantle = dist < 2.4f && p5.anchor.y > player.pos.y + 1.2f &&
+                            state == ST_PLAY && player.health > 0;
+        if (mantle) {
+            // Mantle pop instead of a wall slam: arriving at a ledge
+            // anchor boosts you up and over it, then releases.
+            const Vec3 fwd(-std::sin(player.yaw), 0, -std::cos(player.yaw));
+            player.vel.x = fwd.x * 3.5f; player.vel.z = fwd.z * 3.5f;
+            player.vel.y = std::max(player.vel.y, 5.5f);
+            player.onGround = false;
+            p5.grappling = false;
+            if (authority) pvpm.p5.grapples.erase(std::remove_if(
+                pvpm.p5.grapples.begin(), pvpm.p5.grapples.end(),
+                [&](const P5Grapple& g) { return g.id == pvpLocalId(); }), pvpm.p5.grapples.end());
+        } else if (pvpm.t >= p5.grappleUntil || dist < p5::GRAPPLE_RELEASE_DIST ||
             state != ST_PLAY || player.health <= 0 || actPressed(ACT_JUMP)) {
             p5.grappling = false;
             if (authority) pvpm.p5.grapples.erase(std::remove_if(
                 pvpm.p5.grapples.begin(), pvpm.p5.grapples.end(),
                 [&](const P5Grapple& g) { return g.id == pvpLocalId(); }), pvpm.p5.grapples.end());
         } else {
-            player.vel = p5::grapplePull(player.vel, player.pos, p5.anchor, dt);
-            player.onGround = false;
+            player.vel = p5::grapplePull(player.vel, player.pos, p5.anchor, dt,
+                                         player.onGround);
+            if (!player.onGround || p5.anchor.y > player.pos.y + 1.0f)
+                player.onGround = false;
         }
     }
     if (authority)
@@ -422,4 +479,94 @@ void Game::p5Hud() {
     }
     if (!line.empty())
         hud.centered(fontSmall, cx, 88 * ui, .34f * ui, col, line);
+
+    // Shared objective detail for the new modes (the mode line itself is
+    // nmHud/p6Hud at 64u): distance to the thing you must reach, so bots
+    // no longer know the map better than the human does.
+    {
+        std::string detail;
+        const auto* me = pvpm.find(pvpLocalId());
+        auto distTo = [&](const Vec3& at) {
+            return std::to_string((int)std::lround(length(at - player.pos))) + "M";
+        };
+        if (me && lootRunOn() && pvpm.rules && !pvpm.rules->points.empty()) {
+            if (pvpm.nmCarry(me->id) > 0) {
+                const Vec3 zone = pvpm.rules->points[
+                    pvpm.nm.extractPoint % (int)pvpm.rules->points.size()].pos;
+                detail = "EXTRACTION ZONE " + distTo(zone);
+            } else if (!pvpm.nm.loot.empty()) {
+                float best = 1e9f;
+                for (const auto& item : pvpm.nm.loot)
+                    best = std::min(best, length(item.pos - player.pos));
+                detail = "NEAREST LOOT " + std::to_string((int)std::lround(best)) + "M";
+            }
+        } else if (me && blackBoxOn() && pvpm.p6.carrier != me->id) {
+            detail = std::string(pvpm.p6.carrier >= 0 ? "CASE CARRIER " : "CASE ") +
+                     distTo(pvpm.p6.casePos);
+        } else if (me && convoyOn()) {
+            detail = "TRUCK " + distTo(pvpm.p6.truckPos);
+            if (pvpm.rules && pvpm.p6.checkpoint < (int)pvpm.rules->points.size())
+                detail += " - CHECKPOINT " +
+                    distTo(pvpm.rules->points[pvpm.p6.checkpoint].pos);
+        } else if (me && evolveOn()) {
+            const PvpPlayer* leader = nullptr;
+            for (const auto& q : pvpm.pl)
+                if (q.present && q.id != me->id &&
+                    (!leader || q.evolutionStage > leader->evolutionStage))
+                    leader = &q;
+            if (leader && leader->evolutionStage > me->evolutionStage)
+                detail = "LEADER " + leader->name + " - FORM " +
+                         std::to_string(leader->evolutionStage + 1) + "/5";
+        }
+        if (!detail.empty())
+            hud.centered(fontSmall, cx, 112 * ui, .32f * ui,
+                         Vec4(.85f, .9f, .85f, .9f), detail);
+    }
+
+    // Chaos roll, shown for the whole match (not just the transient feed
+    // banner): the rolled mutators are the match rules, keep them visible.
+    {
+        const int mask = mutators::activeMask(matchApplied, mutatorMode());
+        if (mask && chaosMatch)
+            hud.centered(fontSmall, cx, 136 * ui, .30f * ui,
+                         Vec4(.95f, .75f, .35f, .9f),
+                         "CHAOS: " + mutators::maskLabel(mask));
+    }
+
+    // Grapple indicator: key + state + cooldown bar, bottom-right, plus a
+    // crosshair anchor dot (green = solid anchor in range and ready).
+    if (matchApplied.grappleAll && p5::grappleModeAllowed(pvpm.mode)) {
+        const auto* me = pvpm.find(pvpLocalId());
+        if (me && me->alive) {
+            const bool carrying = pvpm.p6Carrier(me->id) || pvpm.nmCarry(me->id) > 0;
+            const float left = std::max(0.f, p5.grappleReadyAt - pvpm.t);
+            const bool ready = left <= 0 && !carrying &&
+                               player.stamina * 100.f >= p5::GRAPPLE_STAMINA;
+            std::string text = "[" + keyName(g_set.key[ACT_GRIP]) + "] GRAPPLE ";
+            Vec4 c(.55f, .95f, .6f, .95f);
+            if (p5.grappling) { text += "- WINCHING, PRESS AGAIN / JUMP TO RELEASE"; c = Vec4(.95f, .85f, .4f, 1); }
+            else if (carrying) { text += "SEALED WHILE CARRYING"; c = Vec4(.8f, .5f, .4f, .9f); }
+            else if (left > 0) { text += std::to_string((int)std::ceil(left)) + "S"; c = Vec4(.75f, .78f, .75f, .9f); }
+            else if (!ready) { text += "NEEDS STAMINA"; c = Vec4(.8f, .6f, .4f, .9f); }
+            else text += "READY";
+            const float x = width - 24 * ui, y = height - 92 * ui;
+            const float scale = .32f * ui;
+            hud.text(fontSmall, x - fontSmall.measure(text, scale), y, scale, c, text);
+            if (left > 0) {
+                const float w = 120 * ui, frac = 1.f - left / p5::GRAPPLE_COOLDOWN;
+                hud.rect(x - w, y + 20 * ui, w, 4 * ui, Vec4(0, 0, 0, .55f));
+                hud.rect(x - w, y + 20 * ui, w * clampf(frac, 0, 1), 4 * ui, c);
+            }
+            if (ready && !p5.grappling) {
+                float hit = 0; Vec3 normal;
+                const Vec3 eye = player.pos + Vec3(0, 1.55f, 0);
+                if (rayWorld(eye, cameraForward(), p5::GRAPPLE_RANGE, hit, normal) &&
+                    hit >= p5::GRAPPLE_MIN_RANGE) {
+                    const float cy = height * .5f;
+                    hud.rect(cx - 3 * ui, cy + 14 * ui, 6 * ui, 6 * ui,
+                             Vec4(.45f, 1, .55f, .95f));
+                }
+            }
+        }
+    }
 }

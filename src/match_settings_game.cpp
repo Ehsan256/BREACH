@@ -64,6 +64,8 @@ void Game::msScopeReset() {
     hostcfg::applyPrefs(g_set.hostTogglePrefs, matchApplied);
     matchDraft = matchApplied;
     botRoster.clear(); botRosterCustom = false;
+    p5 = P5Local();   // grapple/evolve cooldowns + POTM state never carry between matches
+    p7 = P7Local();   // photo/emote/editor state + cooldowns never carry between matches
     msUi = MatchUi();
     msPendingLocalRespawn = false;
 }

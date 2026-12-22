@@ -329,11 +329,18 @@ bool DeathRaceState::damage(int t,float amount,int attacker,int part,int kind){
         if(kind==DR_DMG_BLAST)amount=std::min(amount,DEATH_RACE_BLAST_HULL_CAP);
     }else if(kind==DR_DMG_BULLET)amount*=DEATH_RACE_BULLET_HULL;
     else if(kind==DR_DMG_BLAST)amount=std::min(amount,DEATH_RACE_BLAST_HULL_CAP);
+    if(derby&&owner>=0&&owner!=t)c.ledger[owner]+=std::min(amount,c.health);
     c.health=std::max(0.f,c.health-amount);c.lastDamager=attacker;c.lastHitPart=part;++c.hitEvent;
     if(c.health==0){c.respawn=config.respawn;c.speed=0;c.vel={};c.boosting=c.drifting=false;c.rollover=c.roll=0;++c.destructions;++c.event;++event;
         c.rush.hook=c.rush.revenge=c.rush.skid=0;if(carCount==2)cars[1-t].rush.hook=0;c.rush.trainStop=false;
-        if(owner>=0&&owner!=t)++cars[owner].score;   // credited destruction (derby FFA scoring)
-        if(owner>=0&&!cars[owner].boosting)cars[owner].nitro=std::min(config.nitroCapacity,cars[owner].nitro+config.wreckReward);
+        // Derby wreck credit: whoever did the most damage this life, so a
+        // last-tap steal cannot erase a whole fight (ties keep the finisher).
+        int credit=owner;
+        if(derby){float best=owner>=0?c.ledger[owner]:0;
+            for(int u=0;u<carCount;++u)if(u!=t&&c.ledger[u]>best){best=c.ledger[u];credit=u;}
+            if(best<=0)credit=owner;}
+        if(credit>=0&&credit!=t)++cars[credit].score;   // credited destruction (derby FFA scoring)
+        if(credit>=0&&!cars[credit].boosting)cars[credit].nitro=std::min(config.nitroCapacity,cars[credit].nitro+config.wreckReward);
     }return true;
 }
 void DeathRaceState::recover(int t,bool wreck){
@@ -347,7 +354,7 @@ void DeathRaceState::recover(int t,bool wreck){
     c.arcade.draft=c.arcade.burst=c.arcade.pursuit=c.driftTime=0;
     c.rush.route=-1;c.rush.hook=c.rush.skid=0;c.rush.trainStop=false;
     if(wreck)c.arcade.jam=c.arcade.warning=0;
-    if(wreck){c.health=config.health;c.protect=std::max(3.f,config.protection);c.rush.revenge=circuit::revengeTime;
+    if(wreck){c.health=config.health;c.ledger.fill(0);c.protect=std::max(3.f,config.protection);c.rush.revenge=circuit::revengeTime;
         c.tires.fill(config.tireHealth);c.zones.fill(config.zoneHealth);c.nitro=std::min(c.nitro,config.nitroCapacity*.6f);c.shield=0;if(derby)c.launchers=newmodes::DERBY_LAUNCHERS;}   // launcher cap refills on wreck respawn
     c.respawn=0;++c.event;++event;
 }
@@ -442,7 +449,20 @@ void DeathRaceState::tick(float dt,const std::vector<DeathRaceActor>& list,const
             if(d<2.55f){contact=true;Vec3 normal=d>.01f?delta/d:Vec3(1,0,0);float push=(2.55f-d)*.5f;ca.pos+=normal*push;cb.pos-=normal*push;
                 const float closing=dot(ca.vel-cb.vel,normal);if(closing<0){ca.vel-=normal*closing*.6f;cb.vel+=normal*closing*.6f;ca.speed*=.96f;cb.speed*=.96f;
                     auto part=[](const DeathRaceCar& car,const Vec3& away){const float along=dot(away,forward(car.yaw));return std::fabs(along)>.65f?(along<0?DR_FRONT:DR_REAR):dot(away,Vec3(std::cos(car.yaw),0,-std::sin(car.yaw)))>0?DR_LEFT:DR_RIGHT;};
-                    crash(i,-closing,part(ca,normal),cb.driver);crash(j,-closing,part(cb,-normal),ca.driver);}}
+                    const int partI=part(ca,normal),partJ=part(cb,-normal);
+                    float sevI=-closing,sevJ=-closing;
+                    if(derby){
+                        // Ram asymmetry: the car driving its nose into the
+                        // other takes a crumple fraction; the victim takes
+                        // the full hit. Symmetric damage made ramming a
+                        // suicide trade and the target unreachable.
+                        const float aToward=dot(ca.vel,-normal),bToward=dot(cb.vel,normal);
+                        const float thr=config.collisionThreshold;
+                        auto crumple=[&](float sev){return thr+(sev-thr)*.35f;};
+                        if(partI==DR_FRONT&&aToward>bToward+2)sevI=crumple(sevI);
+                        else if(partJ==DR_FRONT&&bToward>aToward+2)sevJ=crumple(sevJ);
+                    }
+                    crash(i,sevI,partI,cb.driver);crash(j,sevJ,partJ,ca.driver);}}
         }
     }
     if(!derby&&a.finishAt<0&&b.finishAt<0)rushContact(dt,contact);

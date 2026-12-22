@@ -12,7 +12,7 @@ int runHostConfigTests(Game&) {
     using namespace matchset;
 
     // ---- mode enumeration: exactly S&D / Castel / Train are removed, ids tombstoned
-    check(PVP_SND == 3 && PVP_CASTEL == 8 && PVP_TRAIN == 10 && PVP_COUNT == 24,
+    check(PVP_SND == 3 && PVP_CASTEL == 8 && PVP_TRAIN == 10 && PVP_COUNT == 26,
           "removed mode ids are tombstoned in place (SND=3 CASTEL=8 TRAIN=10 COUNT=19)");
     check(pvpModeRemoved(PVP_SND) && pvpModeRemoved(PVP_CASTEL) && pvpModeRemoved(PVP_TRAIN),
           "Search & Destroy, Castel and The Train are the removed modes");
@@ -68,14 +68,22 @@ int runHostConfigTests(Game&) {
           "registry has dropkick + team_switch and rejects unknown keys");
     {
         bool defaultsOn = true, keysValid = true;
+        // Stop-bleeding: these experiment toggles default OFF, everything else ON.
+        auto expectOff = [](const char* key) {
+            for (const char* k : {"chaos_playlist", "grapple_all", "mode_convoy",
+                                  "dynamic_events", "emotes", "map_editor"})
+                if (!std::strcmp(key, k)) return true;
+            return false;
+        };
         for (int i = 0; i < hostcfg::toggleCount(); i++) {
             const auto& def = hostcfg::toggles()[i];
-            defaultsOn &= def.defaultValue != 0 && def.defaultValue < def.valueCount;
+            defaultsOn &= (expectOff(def.key) ? def.defaultValue == 0 : def.defaultValue != 0) &&
+                          def.defaultValue < def.valueCount;
             keysValid &= def.key && def.label && def.valueNames && (def.intField != nullptr) != (def.boolField != nullptr);
             for (const char* k = def.key; *k; k++)
                 keysValid &= (*k >= 'a' && *k <= 'z') || (*k >= '0' && *k <= '9') || *k == '_';
         }
-        check(defaultsOn, "every host-config toggle defaults ON");
+        check(defaultsOn, "host-config defaults: ON except stop-bleeding experiment toggles OFF");
         check(keysValid, "registry entries have valid keys/labels and exactly one Config field");
     }
     {

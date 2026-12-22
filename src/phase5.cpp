@@ -43,13 +43,16 @@ bool skyOutside(const Vec3& pos, float radius) {
 
 bool grappleModeAllowed(int pvpMode) {
     // Sealed: Death Race/Derby (seated), Hunt/Prop Panic (disguise hunt),
-    // Infection (Knightmare owns the grapple), Christmas (own rules).
+    // Infection (Knightmare owns the grapple), Christmas (own rules),
+    // Skyfall (19: a hook undoes ring-outs), Convoy (25: ambushers are
+    // infected forms; escort keeps guns).
     switch (pvpMode) {
-        case 9: case 15: case 16: case 17: case 20: case 21: return false;
-        case 25: return false;   // Convoy ambushers are infected forms; escort keeps guns
+        case 9: case 15: case 16: case 17: case 19: case 20: case 21: return false;
+        case 25: return false;
         default: return pvpMode >= 0 && pvpMode < 26;
     }
 }
+bool grappleCarrierSealed(bool carryingObjective) { return carryingObjective; }
 GrappleGate grappleGate(bool enabled, bool modeAllowed, float stamina,
                         float cooldownLeft, float anchorDist, bool anchorSolid) {
     if (!enabled) return {false, "GRAPPLE OFF (HOST)"};
@@ -60,16 +63,28 @@ GrappleGate grappleGate(bool enabled, bool modeAllowed, float stamina,
     if (anchorDist < GRAPPLE_MIN_RANGE) return {false, "TOO CLOSE"};
     return {true, ""};
 }
-Vec3 grapplePull(const Vec3& vel, const Vec3& pos, const Vec3& anchor, float dt) {
+Vec3 grapplePull(const Vec3& vel, const Vec3& pos, const Vec3& anchor, float dt,
+                 bool grounded) {
     Vec3 to = anchor - pos;
     const float dist = length(to);
     if (dist < 0.01f || dt <= 0) return vel;
     to = to * (1.f / dist);
+    // Grounded + low anchor: no floor drag. Only the upward component of
+    // the pull applies (a hop toward a ledge), horizontal velocity is
+    // left to the player's own movement.
+    if (grounded && anchor.y < pos.y + 1.0f) {
+        Vec3 v = vel;
+        if (to.y > 0) v.y += to.y * GRAPPLE_PULL * dt;
+        return v;
+    }
     Vec3 v = vel + to * (GRAPPLE_PULL * dt);
     // Gravity still fights the winch a little so arcs feel physical.
     v.y -= 6.f * dt;
+    // Soft arrival: the speed cap shrinks as the anchor nears, so you
+    // arrive at the wall instead of slamming into it at full winch speed.
+    const float cap = std::min(GRAPPLE_MAX_SPEED, 3.f + dist * 2.5f);
     const float speed = length(v);
-    if (speed > GRAPPLE_MAX_SPEED) v = v * (GRAPPLE_MAX_SPEED / speed);
+    if (speed > cap) v = v * (cap / speed);
     return v;
 }
 
@@ -87,8 +102,11 @@ Vec3 derbyFfaSpawn(int index, int count) {
     return Vec3(std::sin(a) * 24.f, 0, std::cos(a) * 24.f);
 }
 float derbyFfaYaw(int index, int count) {
-    const Vec3 p = derbyFfaSpawn(index, count);
-    return std::atan2(p.x, p.z);   // forward(yaw)=(-sin,-cos): face centre
+    // Tangent to the spawn ring, all cars rolling the same way around the
+    // arena. Facing centre turned every start/respawn into a head-on pile.
+    const int n = std::max(2, count);
+    const float a = 2.f * PI * (float)(index % n) / (float)n;
+    return a - PI * .5f;   // forward(yaw)=(-sin,-cos) = (cos a,-sin a), the ring tangent
 }
 int derbyFfaWinner(const std::vector<int>& scores, int target) {
     int best = -1, bestScore = -1; bool tie = false;

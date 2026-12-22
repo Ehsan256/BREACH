@@ -315,7 +315,8 @@ void Game::netHandleEvents() {
                 if(const auto* bot=pvpm.find(enemies[idx].pvpBotId)){enemies[idx].health=bot->health;enemies[idx].alive=bot->alive;}
                 if (kicked && enemies[idx].alive) {
                     const Vec3 fwd(-std::sin(source->yaw), 0, -std::cos(source->yaw));
-                    rpg::Impulse imp; imp.v = dropkick::knockback(fwd); imp.scale = 1;
+                    const int eff = (skyfallOn() || evolveOn()) ? dropkick::SETTING_NORMAL : matchApplied.dropkick;
+                    rpg::Impulse imp; imp.v = dropkick::knockback(fwd, dropkick::knockScale(eff)); imp.scale = 1;
                     enemies[idx].hurtT = std::max(enemies[idx].hurtT, 0.6f);
                     rpgLaunchEnemy(enemies[idx], imp, {source->x, source->y, source->z});
                     dropkickCredit[enemies[idx].pvpBotId] = hb.shooter; dropkickCreditAt[enemies[idx].pvpBotId] = gameTime;
@@ -361,7 +362,8 @@ void Game::netHandleEvents() {
                 const bool big = enemies[idx].zKind == ZK_BRUTE || enemies[idx].zKind == ZK_TANK ||
                                  enemies[idx].zKind == ZK_HOST || (enemies[idx].type == ET_BOSS && !enemies[idx].zombie);
                 const Vec3 fwd(-std::sin(source->yaw), 0, -std::cos(source->yaw));
-                rpg::Impulse imp; imp.v = dropkick::knockback(fwd, big ? dropkick::BIG_KNOCK_SCALE : dropkick::AI_KNOCK_SCALE); imp.scale = 1;
+                const int eff = (skyfallOn() || evolveOn()) ? dropkick::SETTING_NORMAL : matchApplied.dropkick;
+                rpg::Impulse imp; imp.v = dropkick::knockback(fwd, (big ? dropkick::BIG_KNOCK_SCALE : dropkick::AI_KNOCK_SCALE) * dropkick::knockScale(eff)); imp.scale = 1;
                 enemies[idx].hurtT = std::max(enemies[idx].hurtT, 0.6f);
                 rpgLaunchEnemy(enemies[idx], imp, {source->x, source->y, source->z});
             }

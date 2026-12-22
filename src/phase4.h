@@ -101,9 +101,11 @@ struct WallRun {
     int lastWallId = -1;       // no same-wall regrab until grounded
     float side = 0;            // -1 wall on left, +1 wall on right
 };
-constexpr float WALLRUN_MAX = 1.5f, WALLRUN_MIN_SPEED = 5.5f;
-constexpr float WALLRUN_SINK = 1.2f;         // slow sink while running (m/s)
-constexpr float WALLRUN_STAMINA = 18.f;      // stamina per second
+constexpr float WALLRUN_MAX = 1.8f, WALLRUN_MIN_SPEED = 5.5f;
+constexpr float WALLRUN_SINK = 1.2f;         // slow sink while running (m/s), after the grip phase
+constexpr float WALLRUN_GRIP = 0.45f;        // opening grip: vy eases +0.9 -> -WALLRUN_SINK over this long,
+                                             // so catching the wall does not instantly kill the jump arc
+constexpr float WALLRUN_STAMINA = 14.f;      // stamina per second (a full run + kick ~= 0.33 of the pool)
 struct WallRunInput {
     bool airborne = false, grounded = false;
     float speed = 0;           // horizontal speed

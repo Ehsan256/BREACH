@@ -68,7 +68,7 @@ void Game::p4WallRunUpdate(float dt) {
     bool wallNear = false; float side = 0; Vec3 wallNormal;
     for (int s = 0; s < 2 && !wallNear; s++) {
         const Vec3 dir = s == 0 ? right : right * -1.f;
-        if (rayWorld(eye, dir, 0.85f, hit, normal) && std::fabs(normal.y) < 0.35f) {
+        if (rayWorld(eye, dir, 1.0f, hit, normal) && std::fabs(normal.y) < 0.35f) {  // catch radius: hugging the wall exactly was too strict
             wallNear = true; side = s == 0 ? 1.f : -1.f; wallNormal = normal;
         }
     }
@@ -88,9 +88,9 @@ void Game::p4WallRunUpdate(float dt) {
         // Kick away from the wall and up; no same-wall regrab (pure rule).
         Vec3 away = wallNormal; away.y = 0;
         if (length2(away) > 0.01f) away = normalize(away);
-        player.vel.x = away.x * 5.5f + player.vel.x * 0.35f;
-        player.vel.z = away.z * 5.5f + player.vel.z * 0.35f;
-        player.vel.y = 6.5f;
+        player.vel.x = away.x * 6.0f + player.vel.x * 0.45f;   // keep more tangent momentum: the kick should
+        player.vel.z = away.z * 6.0f + player.vel.z * 0.45f;   // continue the run, not cancel it sideways
+        player.vel.y = 7.0f;
         player.stamina = std::max(0.f, player.stamina - 0.08f);
         player.staminaDelay = std::max(player.staminaDelay, 0.6f);
         audio.play(SND_STEP_GROUND, 0.35f, 0, 1.3f);
@@ -148,6 +148,7 @@ bool Game::p4DeployTrophy() {
     if (circleBlocked(at.x, at.z, at.y, 0.35f, 1.2f, 0)) return false;
     Grenade g;
     g.type = GT_TROPHY;
+    g.airLife = p4::TROPHY_CHARGES;   // charges ride airLife on the wire; 0 must mean spent, not uninitialised
     g.pos = at + Vec3(0, 0.5f, 0); g.vel = Vec3();
     g.fuse = 45.f;                 // device lifetime; detonate is a no-op expiry
     g.radius = p4::TROPHY_RADIUS;
@@ -170,7 +171,9 @@ void Game::p4TrophyTick(float dt) {
     for (const auto& g : grenadesList) {
         if (!g.alive || g.type != GT_TROPHY) continue;
         Trophy t; t.pos = g.pos; t.owner = g.throwOwner; t.team = g.throwTeam;
-        t.charges = g.airLife > 0 ? g.airLife : p4::TROPHY_CHARGES;
+        // Clamp, never reset: airLife 0 is a spent device. (The old
+        // `airLife > 0 ? airLife : TROPHY_CHARGES` refilled it forever.)
+        t.charges = std::max(0, std::min(p4::TROPHY_CHARGES, g.airLife));
         trophies.push_back(t);
     }
     if (trophies.empty()) return;
@@ -195,7 +198,32 @@ void Game::p4TrophyTick(float dt) {
             break;
         }
     }
-    // Thrown knives (knife mode / throwing knife projectiles).
-    // (Knife projectiles live in their own list; intercept by proximity.)
-    // See docs/PHASE4.md: knife intercept uses the same radius/LOS rule.
+    // Thrown knives: same radius/LOS/charge rule (kind 2). Only blades this
+    // machine actually simulates can be intercepted -- the local player's
+    // own blade (owner 0 offline / pvp id in PvP) and offline bot blades
+    // (mirror + botTarget); remote mirrors are visual only and their host
+    // copy is intercepted on the host. Enemy = different owner and, in a
+    // team mode, different team (owner 0 offline is the local player, whose
+    // team is read from the roster when present).
+    for (auto& k : knifeList) {
+        if (!k.alive || k.state != KS_FLYING) continue;
+        if (k.mirror && !k.botTarget) continue;
+        const int owner = k.owner ? k.owner : pvpLocalId();
+        for (auto& t : trophies) {
+            const auto* thrower = pvpm.find(owner);
+            const bool enemy = owner != t.owner &&
+                (!pvpOn() || !pvpm.teamMode() || !thrower || thrower->team != t.team);
+            const float dist = length(k.pos - t.pos);
+            if (!p4::trophyIntercepts(enemy, 2, dist,
+                    lineOfSight(t.pos, k.pos), t.charges)) continue;
+            t.charges--;
+            for (auto& dev : grenadesList)
+                if (dev.alive && dev.type == GT_TROPHY && length(dev.pos - t.pos) < 0.1f)
+                    dev.airLife = std::max(0, t.charges);
+            k.alive = false;
+            audio.playAt(SND_HITMARKER_HEAD, k.pos, cameraPos(), cameraRight(), 0.5f, 1.6f);
+            if (t.owner == pvpLocalId()) addFeed("TROPHY INTERCEPT", Vec3(0.7f, 0.95f, 0.75f));
+            break;
+        }
+    }
 }

@@ -196,13 +196,30 @@ void Game::updatePvpBots(float dt) {
         if(target&&pvpm.p6.evKind==p6::EV_BLACKOUT&&pvpm.t<pvpm.p6.evUntil&&nearest>34.f*p6::eventBotSightScale(p6::EV_BLACKOUT)&&!infBot){target=nullptr;nearest=1e9f;}   // blackout blinds bots
         bool follow=false;
         if(infBot) {
-            // Infected bots hunt by scent like the zombie AI: nearest living
-            // survivor, seen or not. Pathing (aiMoveTo) still has to walk
-            // there, and the claw itself is host-checked for range/cover.
+            // Infected bots hunt by scent like the zombie AI in Infection.
+            // EVOLVE!/Convoy get sanity instead: no wallhack scent across
+            // the map, hunt the leader, spread off a crowded target, and
+            // ambushers only fight escorts they can actually see nearby
+            // (otherwise the truck is the objective).
             target=nullptr;nearest=1e9f;
+            float bestScore=1e9f;
             for(const auto& p:pvpm.pl)if(p.present&&p.alive&&p.id!=bot->id&&(evolveOn()||(convoyOn()&&p.team==0)||(p.connected&&p.team==INFECTION_SURVIVOR))) {
                 float d=length(p.pos-e.pos);
-                if(d<nearest){nearest=d;target=&p;}
+                if(infectionOn()){ if(d<nearest){nearest=d;target=&p;} continue; }
+                if(pvpm.isProtected(p.id))continue;
+                const bool los=lineOfSight(e.pos+Vec3(0,1.5f,0),actorPoint(p.id,p.pos,AP_CHEST));
+                float score=d;
+                if(evolveOn()){
+                    const bool known=los||d<30.f||pvpm.nmRevealed(p.id)||p.evolutionStage>=3;
+                    if(!known)continue;
+                    score-=p.evolutionStage*7.f;   // hunt the leader/finalist
+                    for(const auto& other:enemies)
+                        if(other.pvpBotId&&other.pvpBotId!=bot->id&&other.alive&&length(p.pos-other.pos)<d-2.f)
+                            {score+=9.f;break;}    // don't pile onto one prey
+                }else{   // convoy ambusher
+                    if(!los||d>20.f)continue;
+                }
+                if(score<bestScore){bestScore=score;nearest=d;target=&p;}
             }
         } else if(infectionOn()&&!target) {
             // Survivor bots stick with the nearest human survivor instead of
@@ -310,6 +327,27 @@ void Game::updatePvpBots(float dt) {
             };
             if(hmap&&!hmap->survivors.empty()){
                 if(hunterBot){
+                    if(hunt.phase==HUNT_PREPARATION){target=nullptr;nearest=1e9f;goal=e.pos;}   // locked in during the hide, like a human hunter
+                    else{
+                    // Taunt investigate: a revealed prop is a destination, not
+                    // just a target if it happens to be in the generic LOS set.
+                    const PvpPlayer* taunt=nullptr;float tauntDist=1e9f;
+                    for(const auto& pp:pvpm.pl)if(pp.present&&pp.alive&&pp.team==0&&pvpm.nmRevealed(pp.id)){
+                        const float d=flat(e.pos,pp.pos);if(d<tauntDist){tauntDist=d;taunt=&pp;}
+                    }
+                    if(taunt&&lineOfSight(e.pos+Vec3(0,1.5f,0),taunt->pos+Vec3(0,.5f,0))){target=taunt;nearest=length(taunt->pos-e.pos);}
+                    // Spend scan charges on a slow cadence while searching.
+                    if(!target&&hunt.fighting()&&hunt.scanCharges>0&&hunt.scanUntil<=hunt.clock){
+                        static std::map<int,std::pair<int,float>> scanNext;   // id -> (epoch, next clock)
+                        auto& scanSlot=scanNext[bot->id];
+                        if(scanSlot.first!=pvpm.epoch)scanSlot={pvpm.epoch,0};
+                        if(hunt.clock>=scanSlot.second){
+                            scanSlot.second=hunt.clock+25.f;
+                            if(const auto* hp=hunt.find(bot->id))
+                                huntInput(bot->id,"MI U "+std::to_string(pvpm.epoch)+" "+std::to_string(bot->life)+" "+
+                                          std::to_string(hp->request+1)+" "+std::to_string(HUNT_SCAN)+" -1");
+                        }
+                    }
                     // Dumb LOS search: sweep survivor spawns; only engage a
                     // prop that is undisguised, moving, or taunt-revealed.
                     if(target){
@@ -321,8 +359,9 @@ void Game::updatePvpBots(float dt) {
                             pvpm.nmRevealed(target->id),contact,nearest);
                         if(!obvious){target=nullptr;nearest=1e9f;}
                     }
-                    if(!target)goal=hmap->survivors[(bot->id+(int)(hunt.clock/9))%hmap->survivors.size()].pos;
+                    if(!target)goal=taunt?taunt->pos:hmap->survivors[(bot->id+(int)(hunt.clock/9))%hmap->survivors.size()].pos;
                     else goal=target->pos;
+                    }
                 }else{
                     const auto* hp=hunt.find(bot->id);
                     const auto* hunter=hunt.find(hunt.hunterId);
@@ -337,6 +376,8 @@ void Game::updatePvpBots(float dt) {
                         goal=hmap->survivors[(pick+2)%hmap->survivors.size()].pos;
                     }else if(hp&&hp->prop<0&&flat(e.pos,goal)<2.2f&&hunt.phase>=HUNT_PREPARATION){
                         disguise();
+                    }else if(hp&&hp->prop<0&&hunt.phase==HUNT_PREPARATION&&hunt.phaseLeft<3.f){
+                        disguise();   // hide is ending: transform where you stand rather than be caught undisguised
                     }
                     if(hp&&hp->prop>=0&&!threatened){
                         // Phase 5: leave a decoy of this disguise, then
@@ -351,7 +392,12 @@ void Game::updatePvpBots(float dt) {
             }
         }
         else if((lootRunOn()||skyfallOn())&&pvpm.nmBotGoal(bot->id,goal))objective=true;
-        else if((blackBoxOn()||convoyOn()||pvpm.p6.evKind==p6::EV_AIRDROP)&&pvpm.p6BotGoal(bot->id,goal))objective=true;
+        else if((blackBoxOn()||convoyOn()||pvpm.p6.evKind==p6::EV_AIRDROP)&&pvpm.p6BotGoal(bot->id,goal)){
+            objective=true;
+            // Convoy: fight a close visible opponent instead of ringing
+            // the truck past them; otherwise hold the objective ring.
+            if(convoyOn()&&target&&nearest<(bot->team==1?10.f:12.f))goal=target->pos;
+        }
         else if(trainOn()){goal=trainBotGoal(bot->id,e.pos);objective=true;}
         else if(pvpm.mode==PVP_CASTEL) {
             const int enemy=1-bot->team;
@@ -435,7 +481,8 @@ void Game::updatePvpBots(float dt) {
             (int)((pvpm.t+bot->id)*.25f)!=(int)((pvpm.t-dt+bot->id)*.25f)&&
             ceilingHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y+.05f)>e.pos.y+3.9f)lift=7.f*mutators::jumpScale(matchApplied,pvpm.mode);
         if(lift>0)e.vel.y=lift;
-        const bool flying=(pvpEvolutionOn()||rocketArenaOn()||mutatorOn(mutators::LOW_GRAVITY))&&(std::fabs(e.vel.y)>.001f||((evoChaos.enabled||rocketArenaOn()||mutatorOn(mutators::LOW_GRAVITY))&&e.pos.y>floorBefore+.1f));
+        const bool flying=((pvpEvolutionOn()||rocketArenaOn()||mutatorOn(mutators::LOW_GRAVITY))&&(std::fabs(e.vel.y)>.001f||((evoChaos.enabled||rocketArenaOn()||mutatorOn(mutators::LOW_GRAVITY))&&e.pos.y>floorBefore+.1f)))
+            ||(infBot&&(evolveOn()||convoyOn())&&std::fabs(e.vel.y)>.001f);   // dash/leap/lunge keep vertical velocity
         if(flying){
             // Do not ask the walking navigator to snap a flying body to its
             // current floor. Capsule sweeps retain wall and ceiling collision.
@@ -552,6 +599,28 @@ void Game::updatePvpBots(float dt) {
             // pvpDamage checks contact range/cover, spawn protection and
             // the form's cooldown, and applies the form's claw damage.
             if(e.attackT>0)e.attackT=std::max(0.f,e.attackT-dt);
+            if(convoyOn()&&bot->team==1&&target&&nearest>=5.f&&nearest<13.f&&e.reaction<=0){
+                // Ambusher lunge/leap to close on a visible escort.
+                static std::map<int,float> lungeNext;
+                if(pvpm.t>=lungeNext[bot->id]){
+                    lungeNext[bot->id]=pvpm.t+8.f;
+                    Vec3 to=target->pos-e.pos;to.y=0;
+                    if(length2(to)>.01f){to=normalize(to);
+                        const bool harpy=bot->infection.kind==INFECTION_HARPY;
+                        e.vel.x=to.x*(harpy?8.f:12.f);e.vel.z=to.z*(harpy?8.f:12.f);
+                        e.vel.y=std::max(e.vel.y,harpy?9.f:2.5f);}
+                }
+            }
+            if(convoyOn()&&bot->team==1&&e.reaction<=0&&pvpm.t>=bot->infection.nextStrike&&
+               length(pvpm.p6.truckPos-e.pos)<6.5f&&(!target||nearest>=2.6f)){
+                // Swing at the truck/cars (host box+cadence in phase6).
+                bot->pos=e.pos;
+                if(p6::convoyTruckClaw(pvpm,bot->id)>0){
+                    e.attackT=infectionClassDef(bot->infection.kind).duration;
+                    e.reaction=infectionClassDef(bot->infection.kind).cooldown;
+                    audio.playAt(SND_BASH_HIT,e.pos,cameraPos(),cameraRight(),.5f,.8f);
+                }
+            }
             if(target&&nearest<2.6f&&std::fabs(target->pos.y-e.pos.y)<1.6f&&e.reaction<=0&&
                 pvpm.t>=bot->infection.nextStrike) {
                 bot->pos=e.pos;

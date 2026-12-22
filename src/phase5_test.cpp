@@ -20,29 +20,29 @@ int runPhase5Tests(Game& g) {
     // Host toggles default ON and round-trip through HC1; proto bumped.
     {
         matchset::Config cfg;
-        check("phase5 toggles default ON", cfg.skyfallShrink && cfg.grappleAll &&
+        check("phase5 toggles default ON except grapple (stop-bleeding OFF)", cfg.skyfallShrink && !cfg.grappleAll &&
               cfg.derbyFfa && cfg.propMultiHunter && cfg.evolveAbilities && cfg.potmReplay);
-        cfg.grappleAll = false; cfg.derbyFfa = false;
+        cfg.grappleAll = true; cfg.derbyFfa = false;
         cfg.mutatorMask = 1 << mutators::BIG_HEAD;
         matchset::Config back;
         check("phase5 toggles + big-head mask HC1 round-trip",
-              hostcfg::decode(hostcfg::encode(cfg), back) && !back.grappleAll &&
+              hostcfg::decode(hostcfg::encode(cfg), back) && back.grappleAll &&
               !back.derbyFfa && back.skyfallShrink &&
               (back.mutatorMask & (1 << mutators::BIG_HEAD)) != 0);
         check("proto at least 106 (Phase 7)", NET_PROTO >= 106);
     }
     // #1 Skyfall shrink schedule.
     check("sky full deck early", nearEq(p5::skyRadiusAt(0, true), 14.f) &&
-          nearEq(p5::skyRadiusAt(44, true), 14.f));
-    check("sky shrink interpolates", p5::skyRadiusAt(50, true) < 14.f &&
-          p5::skyRadiusAt(50, true) > 10.5f && nearEq(p5::skyRadiusAt(55, true), 10.5f));
-    check("sky final ring", nearEq(p5::skyRadiusAt(300, true), 3.2f) &&
-          p5::skyStageAt(300, true) == 4);
+          nearEq(p5::skyRadiusAt(59, true), 14.f));
+    check("sky shrink interpolates", p5::skyRadiusAt(65, true) < 14.f &&
+          p5::skyRadiusAt(65, true) > 10.5f && nearEq(p5::skyRadiusAt(70, true), 10.5f));
+    check("sky final ring r=5, grace 3s", nearEq(p5::skyRadiusAt(240, true), 5.f) &&
+          p5::skyStageAt(240, true) == 4 && nearEq(p5::SKY_OUTSIDE_GRACE, 3.f));
     check("sky disabled pins deck", nearEq(p5::skyRadiusAt(300, false), 14.f) &&
           p5::skyStageAt(300, false) == 0 && p5::skyWarnIn(42, false) < 0);
     {
         float next = 0;
-        check("sky warning window", p5::skyWarnIn(42, true, &next) > 0 &&
+        check("sky warning window", p5::skyWarnIn(57, true, &next) > 0 &&
               nearEq(next, 10.5f) && p5::skyWarnIn(30, true) < 0);
     }
     check("sky outside test", p5::skyOutside(Vec3(10, 14, 0), 7.5f) &&
@@ -54,12 +54,23 @@ int runPhase5Tests(Game& g) {
     check("grapple gate range/solid", !p5::grappleGate(true, true, 100, 0, 40, true).ok &&
           !p5::grappleGate(true, true, 100, 0, 12, false).ok &&
           !p5::grappleGate(true, true, 100, 0, 1, true).ok);
-    check("grapple sealed modes", !p5::grappleModeAllowed(17) &&
+    check("grapple sealed modes (incl. Skyfall ring-outs)", !p5::grappleModeAllowed(17) &&
           !p5::grappleModeAllowed(20) && !p5::grappleModeAllowed(16) &&
-          p5::grappleModeAllowed(19) && p5::grappleModeAllowed(0));
+          !p5::grappleModeAllowed(19) && !p5::grappleModeAllowed(25) &&
+          p5::grappleModeAllowed(0) && p5::grappleModeAllowed(24));
+    check("grapple carrier seal", p5::grappleCarrierSealed(true) &&
+          !p5::grappleCarrierSealed(false));
     {
         Vec3 v = p5::grapplePull(Vec3(), Vec3(0, 0, 0), Vec3(0, 10, 0), .1f);
         check("grapple pull accelerates up capped", v.y > 0 && length(v) <= p5::GRAPPLE_MAX_SPEED + .01f);
+        // Soft arrival: near the anchor the cap shrinks (no wall slam).
+        Vec3 nearVec = p5::grapplePull(Vec3(0, 0, -13), Vec3(0, 0, 0), Vec3(0, 0, -2), .016f);
+        check("grapple soft arrival caps near-anchor speed", length(nearVec) < 9.f);
+        // Grounded + low anchor: no horizontal floor drag.
+        Vec3 drag = p5::grapplePull(Vec3(), Vec3(0, 0, 0), Vec3(10, 0.2f, 0), .1f, true);
+        check("grapple grounded low anchor does not drag", std::fabs(drag.x) < .01f);
+        Vec3 hop = p5::grapplePull(Vec3(), Vec3(0, 0, 0), Vec3(3, 6, 0), .1f, true);
+        check("grapple grounded high anchor still pulls", hop.x > 0 && hop.y > 0);
     }
     // #3 Big-Head mutator.
     {

@@ -8,6 +8,7 @@
 #include "dshk.h"
 #include "hud_layout.h"
 #include "handling_graph.h"
+#include "phase4.h"   // Breach Charge stun falloff (p4::breachStunAt)
 int fieldWeaponHit(int,int,const std::vector<int>&,int,float,float);
 
 #include <cmath>
@@ -661,9 +662,9 @@ void Game::updatePlayerMotion(float dt) {
 
     const auto* huntPlayer=huntOn()?hunt.find(pvpLocalId()):nullptr;
     const bool disguised=huntPlayer&&huntPlayer->prop>=0;
-    // Keep full standing clearance while disguised, including the real prop's
-    // wider corners, so returning to human cannot strand the player in a wall.
-    const float PR = disguised?.53f:.36f;
+    // Prop-sized footprint while disguised (tiny props fit tiny gaps);
+    // returning to human is separately checked against the .36 hull.
+    const float PR = disguised?huntPropRadius(huntPlayer->prop):.36f;
     const bool stalker=infectionStalker(pvpLocalId());
     const float HULL_STAND = stalker?INFECTION_STALKER_HEIGHT:1.80f, HULL_CROUCH = stalker?INFECTION_STALKER_HEIGHT:1.25f;
     float ix = float(actDown(ACT_RIGHT))-float(actDown(ACT_LEFT));
@@ -1269,6 +1270,30 @@ void Game::updateWeapons(float dt) {
                     audio.play(SND_KNIFE, .55f, 0, .82f);
                     meleeStrike();
                 }
+            }
+        }
+        updateViewmodel(dt);
+        return;
+    }
+    if ((evolveOn() || convoyAmbusher(pvpLocalId())) && state == ST_PLAY && player.health > 0) {
+        // EVOLVE! / Convoy ambusher: LMB (hold to repeat at claw cadence)
+        // and the melee key both claw with Infection presentation; the
+        // empty Deagle never fires. G ability / class keys live in
+        // phase5_game / phase6_game.
+        aiming = adsLatch = false;
+        adsT = scopeFade = 0;
+        if ((actPressed(ACT_KNIFE) || (mouseDown[0] && gameTime >= infectionAttackAt)) && meleeTimer <= 0)   // V still dropkicks during claw cadence
+            melee();
+        if (meleeTimer > 0) {
+            const float previous = meleeDur - meleeTimer;
+            meleeTimer = std::max(0.f, meleeTimer - dt);
+            const float age = meleeDur - meleeTimer;
+            const float contact = meleeStage == 4 ? meleeDur * .5f : infectionLocalClass().windup;
+            (void)previous;
+            if (!meleeStruck && age >= contact) {
+                meleeStruck = true;
+                audio.play(SND_KNIFE, .55f, 0, .82f);
+                meleeStrike();
             }
         }
         updateViewmodel(dt);
@@ -2280,9 +2305,18 @@ void Game::detonateGrenade(Grenade& g) {
     }
     if(g.type==GT_TROPHY)return;   // Phase 4: device expiry, no blast
     if(g.type==GT_BREACH_CHARGE){
-        // Blast + stun; explode() also damages destructible cover/structure
-        // pieces where present. There are no generic doors to breach.
-        shockBlast(g.pos);
+        // One blast at the gadget's own numbers (90 / R5.5, phase4.h) plus
+        // its stun falloff on AI. This used to also call shockBlast(), whose
+        // own explode(55 / R6.2) stacked on top -- ~145 centre damage and a
+        // 2.2 s stun, far past the authored gadget. explode() also damages
+        // destructible cover/structure pieces where present. There are no
+        // generic doors to breach.
+        if(!throwEffectsOnly) for (auto& e : enemies) {
+            if (!e.alive) continue;
+            const float d = length(e.pos - g.pos);
+            const float stun = p4::breachStunAt(d, d <= 0.9f || lineOfSight(g.pos + Vec3(0, 0.3f, 0), e.pos + Vec3(0, 1.2f, 0)));
+            if (stun > 0) { e.stunT = std::max(e.stunT, stun); if (e.blindT < 0.4f) e.blindT = 0.4f; }
+        }
         explode(g.pos, g.radius, g.dmg, g.selfDmg);
         return;
     }
@@ -2331,7 +2365,7 @@ void Game::runActionQueue(float dt) {
 
 // Quick melee with a gun in hand strikes with the weapon (handling/<class>.json "gunBash"); katana and claws keep their own.
 bool Game::gunBashWeapon() const {
-    return meleeStage!=4&&curWeapon!=W_KATANA&&hg::enabled()&&hg::poses(curWeapon).gunBash>0&&!infectionInfected(pvpLocalId());
+    return meleeStage!=4&&curWeapon!=W_KATANA&&hg::enabled()&&hg::poses(curWeapon).gunBash>0&&!infectedFormOn(pvpLocalId());
 }
 
 void Game::melee() {
@@ -2358,19 +2392,24 @@ void Game::melee() {
         dropkickStart();
         return;
     }
+    if (infectedFormOn(pvpLocalId()) && !infectionOn() && gameTime < infectionAttackAt) return;   // claw cadence
     cancelReload();
     const bool katana0 = curWeapon == W_KATANA;
     // Katana chain: 0 slash -> 1 back-slash -> 2 overhead finisher, if the next swing is inside
     // KATANA_CHAIN_WIN and the previous one connected. Whiffing or waiting resets the chain.
     const int stage0 = katana0 ? clampInt(katanaChain, 0, 2) : 3;
     meleeStage = stage0;
-    const bool claw = infectionInfected(pvpLocalId());
+    const bool claw = infectedFormOn(pvpLocalId());
     meleeDur = claw ? infectionLocalClass().duration : (katana0 && stage0 > 0) ? .34f : .50f;
     meleeTimer = meleeDur;
 
     meleeStruck = false;
-    if (infectionInfected(pvpLocalId()))
-        infectionAttackAt = gameTime + (infectionLunge ? infectionLungeCooldown() : infectionLocalClass().cooldown);
+    if (claw) {
+        const auto* self = pvpm.find(pvpLocalId());
+        infectionAttackAt = gameTime + (infectionOn() && infectionLunge ? infectionLungeCooldown()
+            : evolveOn() && self ? newmodes::evolveClawCooldown(self->evolutionStage)
+            : infectionLocalClass().cooldown);
+    }
     {   // B21: lunge + aim assist. A target inside a 10 degree cone pulls the swing onto it and the player steps toward it.
         // Reach, damage and timings are untouched (katana numbers stay): the step just brings the target into the existing reach.
         const float reach0 = katana0 ? (stage0 == 1 ? 3.9f : 3.3f) : 2.7f;
@@ -2399,7 +2438,8 @@ void Game::melee() {
         }
     }
     vm.knifeSlash = !vm.knifeSlash;         // alternate straight stab / diagonal slash (commando knife viewmodel)
-    if (claw) infectionVoiceAttack(pvpLocalId(), player.pos, infectionLunge);
+    if (claw && infectionOn()) infectionVoiceAttack(pvpLocalId(), player.pos, infectionLunge);
+    else if (claw) audio.play(SND_ZOMBIE_GROWL, .4f, 0, 1.15f);   // EVOLVE!/Convoy claw swing
     else if (audio.ready()) { const bool bash=gunBashWeapon(); audio.play(bash?SND_BASH_SWING:SND_KNIFE, bash?.6f:.45f, 0, bash?1.f:1.15f); }
 }
 
@@ -2411,15 +2451,39 @@ void Game::meleeStrike() {
     if(huntOn()){if(huntCanAct(pvpLocalId())&&!disguiseBlocksCombat(hunt,pvpLocalId()))huntWeaponIntent(4,curWeapon);return;}
     if (meleeStage == 4) { dropkickStrike(); return; }
     if (player.health <= 0 || state != ST_PLAY) return;
+    if (convoyAmbusher(pvpLocalId())) {
+        // Swing-driven truck/car claw (host-validated box + cadence).
+        const Vec3 fwd(-std::sin(player.yaw), 0, -std::cos(player.yaw));
+        auto facing = [&](const Vec3& at, float maxDist) {
+            Vec3 to = at - player.pos; to.y = 0;
+            const float d = length(to);
+            return d < maxDist && (d < .01f || dot(to / d, fwd) > .25f);
+        };
+        if (facing(pvpm.p6.truckPos, 6.5f) || facing(pvpm.p6.cars[0].pos, 4.5f) ||
+            facing(pvpm.p6.cars[1].pos, 4.5f)) {
+            if (!net.active() || net.isHost()) {
+                if (p6::convoyTruckClaw(pvpm, pvpLocalId()) > 0) {
+                    hitmarker = .22f; hitmarkerHead = false;
+                    audio.play(SND_BASH_HIT, .7f, 0, .8f);
+                }
+            } else {
+                const auto* self = pvpm.find(pvpLocalId());
+                if (self) net.sendModeInput("MI CV C " + std::to_string(pvpm.epoch) + " " +
+                                             std::to_string(self->life));
+                hitmarker = .22f; hitmarkerHead = false;   // predicted; host cadence is authority
+                audio.play(SND_BASH_HIT, .7f, 0, .8f);
+            }
+        }
+    }
     const bool katana = curWeapon == W_KATANA;
     const bool bash = gunBashWeapon();
     const int stage = meleeStage;
     Vec3 f = cameraForward();
     Vec3 ro = cameraPos();
-    const float reach = infectionInfected(pvpLocalId())&&pvpm.find(pvpLocalId())->infection.kind==INFECTION_TELEPORTER ? INFECTION_TELEPORT_REACH : katana ? (stage == 1 ? 3.9f : 3.3f) : 2.7f;
+    const float reach = infectionInfected(pvpLocalId())&&pvpm.find(pvpLocalId())->infection.kind==INFECTION_TELEPORTER ? INFECTION_TELEPORT_REACH : katana ? (stage == 1 ? 3.9f : 3.3f) : infectedFormOn(pvpLocalId()) ? 2.9f : 2.7f;
     const float dmgMul = katana ? (stage == 0 ? 1.0f : (stage == 1 ? 320.0f / 240.0f : 2.0f)) : 1.0f;
     const float baseDmg = mutators::meleeDamage(matchApplied, mutatorMode(), katana ? 85.0f : 55.0f);   // ONE-HIT MELEE mutator
-    const float halfCos = std::cos(deg2rad(infectionInfected(pvpLocalId()) ? 44.f : stage == 2 ? 65.f : 55.f));
+    const float halfCos = std::cos(deg2rad(infectedFormOn(pvpLocalId()) ? 44.f : stage == 2 ? 65.f : 55.f));
 
     float dogHit;if(katana&&evoDogsShot(ro,f,reach,W_KATANA,++sentryRuntime.request,0,dogHit)){katanaChain=0;return;}
     struct Hit { int idx; float dist; };

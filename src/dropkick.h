@@ -102,10 +102,26 @@ struct KnockState {
     }
 };
 constexpr float AI_DAMAGE = 90.0f;    // vs zombies/AI, above a knife hit so the kick clears a doorway
-constexpr float KNOCK_FORWARD = 11.0f;// m/s horizontal launch (RPG blast centre is 24)
-constexpr float KNOCK_UP = 6.5f;      // m/s vertical: ~1.1 m of rise, lands under fall-damage speed on flat ground
+// Victim launch (feel retune: the old 11 / 6.5 read as a shove -- 0.65 s of
+// air, ~7 m, and the 6.5 m/s touchdown never reached the ground-bounce
+// threshold in rpg_game.cpp, so victims just stopped dead). At gravity
+// 20 m/s^2 the NORMAL launch below is ~2.8 m of rise, ~1.05 s of air and
+// ~16 m before the first touchdown, then a real ground bounce (rebound
+// ~4 m/s, another ~5 m) into the knockdown. The 10.5 m/s flat touchdown
+// stays under FALL_SAFE_SPEED (13), so the flight itself never deals fall
+// damage; the cost is the stamina bill, landing recovery and 1 s knockdown
+// immunity, not extra damage. RPG blast centre (24 / 14) still out-throws it.
+constexpr float KNOCK_FORWARD = 15.5f;// m/s horizontal launch (RPG blast centre is 24)
+constexpr float KNOCK_UP = 10.5f;     // m/s vertical: ~2.8 m of rise, bounces on touchdown, under fall-damage speed
 constexpr float AI_KNOCK_SCALE = 1.25f; // zombies/AI fly a little further than players
 constexpr float BIG_KNOCK_SCALE = 0.35f;// brutes/tanks/bosses shrug most of it off
+// The host setting scales the launch as well as the damage: HEAVY throws
+// ~18% harder (18.3 / 12.4, touchdown still under fall-damage speed), OFF
+// never launches because the kick never starts. Callers in modes that force
+// NORMAL (Skyfall/Evolve!) must pass SETTING_NORMAL, not the raw setting.
+constexpr float HEAVY_KNOCK_SCALE = 1.18f;
+inline float knockScale(int s) { return clampSetting(s) == SETTING_HEAVY ? HEAVY_KNOCK_SCALE
+                                       : clampSetting(s) == SETTING_NORMAL ? 1.0f : 0.0f; }
 
 struct Facts {
     bool airborne = false;

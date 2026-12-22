@@ -45,7 +45,7 @@ bool Game::hasPerk(int perk) const { return perkIn(perkMask(), perk); }
 // ---------------------------------------------------------------------------------------------------- scorestreaks
 std::vector<int> Game::streakChoices() const {
     std::vector<int> out;
-    if (assignedKit(loadoutPolicyNow()) || infectionOn() || deathRaceOn()) return out;
+    if (assignedKit(loadoutPolicyNow()) || infectionOn() || deathRaceOn() || lootRunOn()) return out;   // LOOT RUN: no streaks
     if (!mutators::grantsAllowed(matchApplied, mutatorMode())) return out;   // weapon mutators zero streaks
     if (pvpOn()) {
         for (int s : liveLoadout.streaks)

@@ -15,15 +15,17 @@
 namespace p5 {
 
 // ---- #1 Skyfall shrinking platform ---------------------------------------
-// Staged shrink over the 5:00 match: full deck, then four shrink stages
-// with a 5 s warning before each 10 s shrink. Radius is the safe ring;
-// the deck outside it is gone (host ring-out after a short grace).
+// Staged shrink over the 4:00 match: full deck, then four shrink stages
+// with a 5 s warning before each 10 s shrink, ending at r=5 (the old
+// r=3.2 finale + 1 s grace executed respawns). Radius is the safe ring;
+// the deck outside it is gone (host ring-out after the grace, which
+// matches the 3 s respawn protection).
 constexpr float SKY_FULL_RADIUS = 14.f;
 constexpr float SKY_WARN_SECONDS = 5.f, SKY_SHRINK_SECONDS = 10.f;
-constexpr float SKY_OUTSIDE_GRACE = 1.0f;   // seconds outside before the floor goes
+constexpr float SKY_OUTSIDE_GRACE = 3.0f;   // seconds outside before the floor goes
 struct SkyStage { float startAt; float radius; };
 constexpr SkyStage SKY_STAGES[] = {
-    { 45.f, 10.5f }, { 90.f, 7.5f }, { 135.f, 5.0f }, { 180.f, 3.2f },
+    { 60.f, 10.5f }, { 110.f, 8.0f }, { 160.f, 6.0f }, { 210.f, 5.0f },
 };
 constexpr int SKY_STAGE_COUNT = 4;
 // Safe-ring radius at match time t (enabled=false pins the full deck).
@@ -36,10 +38,12 @@ float skyWarnIn(float t, bool enabled, float* nextRadius = nullptr);
 bool skyOutside(const Vec3& pos, float radius);   // flat distance from centre
 
 // ---- #2 grapple-for-all ----------------------------------------------------
-// Movement hook for everyone (ACT_GRIP / H): fire at a solid surface,
-// winch toward it. Stamina-gated with a hard cooldown so it cannot be
-// spammed into flight; the host validates the anchor raycast and the
-// cooldown, clients only request (MI GR) and pull locally once granted.
+// Movement hook for everyone (ACT_GRIP / H; while grapple is enabled and
+// allowed the press is consumed by phase5_game.cpp so it no longer also
+// toggles the foregrip): fire at a solid surface, winch toward it.
+// Stamina-gated with a hard cooldown so it cannot be spammed into flight;
+// the host validates the anchor raycast and the cooldown, clients only
+// request (MI GR) and pull locally once granted. Default OFF (host toggle).
 constexpr float GRAPPLE_RANGE = 26.f, GRAPPLE_MIN_RANGE = 3.f;
 constexpr float GRAPPLE_STAMINA = 30.f;        // 0..100 tank
 constexpr float GRAPPLE_COOLDOWN = 4.f;        // seconds between fires
@@ -50,11 +54,19 @@ constexpr float GRAPPLE_RELEASE_DIST = 1.6f;   // auto-release near anchor
 struct GrappleGate { bool ok = false; const char* why = ""; };
 GrappleGate grappleGate(bool enabled, bool modeAllowed, float stamina,
                         float cooldownLeft, float anchorDist, bool anchorSolid);
-// Velocity after one winch step: accelerate toward the anchor, cap speed,
-// never pull a grounded player along the floor (needs an upward anchor).
-Vec3 grapplePull(const Vec3& vel, const Vec3& pos, const Vec3& anchor, float dt);
-// Modes where grapple-for-all is sealed (own movement rules own the body).
+// Velocity after one winch step: accelerate toward the anchor, cap speed
+// with a soft arrival (cap shrinks near the anchor so the winch does not
+// slam you into the wall it is anchored to), and never drag a grounded
+// player along the floor toward a low anchor (needs an upward anchor).
+Vec3 grapplePull(const Vec3& vel, const Vec3& pos, const Vec3& anchor, float dt,
+                 bool grounded = false);
+// Modes where grapple-for-all is sealed (own movement rules own the body):
+// seated/disguise/infected modes, Convoy, and SKYFALL (a hook would undo
+// every ring-out, which is the whole mode).
 bool grappleModeAllowed(int pvpMode);
+// Carriers are sealed even in allowed modes: Black Box case carrier and
+// Loot Run loot carriers may not hook away with the objective.
+bool grappleCarrierSealed(bool carryingObjective);
 
 // ---- #3 Big-Head mutator ---------------------------------------------------
 constexpr float BIG_HEAD_SCALE = 1.9f;

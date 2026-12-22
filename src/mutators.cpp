@@ -135,7 +135,22 @@ bool weaponAllowed(const matchset::Config& cfg, int mode, int weapon, int catego
 }
 bool grantsAllowed(const matchset::Config& cfg, int mode) { return !weaponMutatorOn(cfg, mode); }
 
+void clearDerived(matchset::Config& cfg) {
+    if (!cfg.mutatorDerived) return;
+    cfg.infiniteAmmo = cfg.mutatorBaseInfiniteAmmo;
+    cfg.dropkick = cfg.mutatorBaseDropkick;
+    cfg.stamina = cfg.mutatorBaseStamina;
+    cfg.mutatorDerived = false;
+}
+
 void applyDerived(matchset::Config& cfg, int mode) {
+    // Reversible derivation: first undo any previous derivation so the base
+    // captured below is always the host's own setting, never a leaked one.
+    clearDerived(cfg);
+    cfg.mutatorBaseInfiniteAmmo = cfg.infiniteAmmo;
+    cfg.mutatorBaseDropkick = cfg.dropkick;
+    cfg.mutatorBaseStamina = cfg.stamina;
+    cfg.mutatorDerived = true;
     cfg.mutatorMask = sanitizeMask(mode, cfg.mutatorMask);
     if (on(cfg, mode, INFINITE_AMMO)) cfg.infiniteAmmo = true;
     if (on(cfg, mode, HEAVY_DROPKICK)) {
@@ -147,18 +162,36 @@ void applyDerived(matchset::Config& cfg, int mode) {
     }
 }
 
+bool chaosAllowed(int mode, int bit) {
+    if (!allowedInMode(mode, bit)) return false;
+    // Curated pool: chaos is a surprise, not a punishment. NO_HUD hides
+    // the objective the mode is about; BIG_HEAD presentation is a cube.
+    return bit != NO_HUD && bit != BIG_HEAD;
+}
+bool chaosConflict(int a, int b) {
+    if (a == b) return false;
+    if (weaponBit(a) && weaponBit(b)) return true;
+    auto pair = [&](int x, int y) { return (a == x && b == y) || (a == y && b == x); };
+    return pair(FLINT_KNOCK_ONLY, INFINITE_AMMO) ||
+           pair(FLINT_KNOCK_ONLY, RANDOM_LOADOUTS) ||
+           pair(SPEED, LOW_GRAVITY);
+}
+
 int rollChaosMask(unsigned seed, int mode, bool masterEnabled) {
     if (!masterEnabled) return 0;
     int pool[COUNT], n = 0;
-    for (int bit = 0; bit < COUNT; bit++) if (allowedInMode(mode, bit)) pool[n++] = bit;
+    for (int bit = 0; bit < COUNT; bit++) if (chaosAllowed(mode, bit)) pool[n++] = bit;
     if (n == 0) return 0;
     unsigned s = seed ? seed : 0x9E3779B9u;
-    const int want = std::min(n, 1 + (int)(nextRand(s) % 3));   // 1-3 mutators
+    const int want = std::min(n, 1 + (int)(nextRand(s) % CHAOS_MAX));   // 1-2 mutators
     int mask = 0, picked = 0;
     for (int guard = 0; picked < want && guard < 64; guard++) {
         const int bit = pool[nextRand(s) % (unsigned)n];
         if (mask & (1 << bit)) continue;
-        if (weaponBit(bit) && (mask & ((1 << PISTOLS_ONLY) | (1 << FLINT_KNOCK_ONLY)))) continue;
+        bool conflict = false;
+        for (int other = 0; other < COUNT; other++)
+            if ((mask & (1 << other)) && chaosConflict(bit, other)) conflict = true;
+        if (conflict) continue;
         mask |= 1 << bit;
         picked++;
     }

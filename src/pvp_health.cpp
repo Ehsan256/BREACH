@@ -58,10 +58,12 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if(skyfallOn()&&attacker>=0&&attacker!=victim){
         if(weapon!=W_FLINTKNOCK&&weapon!=-2&&weapon!=dropkick::WEAPON)return false;
         if(weapon==W_FLINTKNOCK)damage=newmodes::SKY_GUN_DAMAGE;   // the shove is the weapon
+        else damage=newmodes::SKY_CHIP_DAMAGE;   // melee/dropkick chip (health pool is 100)
         pvpm.nmNoteKnock(attacker,victim,weapon);
     }
     if(evolveOn()&&attacker>=0&&attacker!=victim){
-        if(weapon!=-2&&weapon!=dropkick::WEAPON)return false;
+        if(weapon!=newmodes::EVOLVE_SLAM_WEAPON&&weapon!=-2&&weapon!=dropkick::WEAPON)return false;
+        if(weapon==newmodes::EVOLVE_SLAM_WEAPON)damage=std::min(damage,60.f);   // slam: no claw cadence
         if(weapon==-2){
             const auto* shooter=pvpm.find(attacker);
             if(!shooter||!shooter->alive)return false;
@@ -71,17 +73,25 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         }
     }
     // Phase 6 BLACK BOX: the carrier is pistol-only (case in the off
-    // hand), host-enforced like the other fixed kits.
-    if(blackBoxOn()&&attacker>=0&&attacker!=victim&&pvpm.p6Carrier(attacker)&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0){
-        const armory::WeaponMeta* meta=armory::weaponMeta(weapon);
-        if(!meta||(int)meta->category!=5)return false;   // PISTOL == 5
+    // hand), host-enforced like the other fixed kits. Launchers (kind 2)
+    // and streak weapons are sealed too, not just non-pistol firearms;
+    // melee (-2) and the dropkick stay legal. The local kit lock in
+    // phase6_game.cpp auto-equips the pistol so this never silently
+    // zeroes a rifle the carrier can still see in hand.
+    if(blackBoxOn()&&attacker>=0&&attacker!=victim&&pvpm.p6Carrier(attacker)){
+        if(weapon==AIR_WEAPON||weapon==GUNSHIP_WEAPON)return false;   // no streaks while carrying
+        if(weapon>=0&&weapon<WEAPON_COUNT){
+            const armory::WeaponMeta* meta=armory::weaponMeta(weapon);
+            if(WEAPONS[weapon].kind!=0||!meta||(int)meta->category!=5)return false;   // PISTOL == 5
+        }
     }
     // Phase 6 CONVOY: ambushers are infected classes -- claw only,
     // class damage/cooldown host-owned (same authority as Evolve!).
     if(convoyOn()&&attacker>=0&&attacker!=victim){
         const auto* shooter=pvpm.find(attacker);
         if(shooter&&shooter->team==1){
-            if(weapon!=-2&&weapon!=dropkick::WEAPON)return false;
+            if(weapon!=newmodes::EVOLVE_SLAM_WEAPON&&weapon!=-2&&weapon!=dropkick::WEAPON)return false;
+            if(weapon==newmodes::EVOLVE_SLAM_WEAPON)damage=std::min(damage,40.f);   // Brute slam
             if(weapon==-2){
                 if(!shooter->alive)return false;
                 if(pvpm.t+.075f<shooter->infection.nextStrike)return false;
@@ -222,7 +232,10 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if(christmasOn()&&christmas.isSanta(victim))christmas.santaHealth=target->health;
     target->lastDamage=0;
     const auto* scorer=pvpm.find(attacker);const bool enemyHit=scorer&&attacker!=victim&&!pvpm.sameSide(*scorer,*target);
-    if(enemyHit){pvpm.noteDamage(attacker,healthLost+soaked);pvpRecordContribution(pvpm,attacker,victim,healthLost+soaked);}
+    if(enemyHit){pvpm.noteDamage(attacker,healthLost+soaked);pvpRecordContribution(pvpm,attacker,victim,healthLost+soaked);
+        if(evolveOn()&&healthLost+soaked>0){auto& q=pvpm.nm.ensure(victim);
+            if(q.lastHurtBy!=attacker){q.prevHurtBy=q.lastHurtBy;q.prevHurtAt=q.lastHurtAt;}
+            q.lastHurtBy=attacker;q.lastHurtAt=pvpm.t;}}   // EVOLVE! assist ledger
     // Credit follows the armored result, never a raw-damage prediction.
     const bool downed=target->health<=0&&huntOn()&&huntOnFatal(victim);
     if(huntOn()){if(auto* h=hunt.find(victim))h->damageReceived+=healthLost+soaked;if(auto* h=hunt.find(attacker))h->damageDealt+=healthLost+soaked;hunt.dirty=true;}

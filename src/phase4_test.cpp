@@ -57,7 +57,10 @@ int runPhase4Tests(Game& g) {
         in.kind = INFECTION_SHAPE_SHIFTER; in.dist = 20; in.seenBySurvivor = false;
         check("shifter bot disguises unseen", p4::infectionBotAbility(in) == p4::BA_SHAPE);
         in.kind = INFECTION_STALKER;
-        check("stalker bot deferred (no ability)", p4::infectionBotAbility(in) == p4::BA_NONE);
+        check("stalker bot grapples to a surface, then pounces",
+              p4::infectionBotAbility(in) == p4::BA_STALK &&
+              [&]{ in.onSurface = true; in.dist = 10;
+                   return p4::infectionBotAbility(in) == p4::BA_POUNCE; }());
         check("survivor bot gadgets", p4::survivorBotGadget(15, true, 2, 1, 1, true, false) == 1 &&
               p4::survivorBotGadget(15, true, 0, 1, 1, false, false) == 2 &&
               p4::survivorBotGadget(15, false, 2, 1, 1, false, true) == 3 &&
@@ -114,8 +117,11 @@ int runPhase4Tests(Game& g) {
         in.airborne = true; in.speed = 8; in.stamina = 80; in.wallNear = true;
         in.wallId = 3; in.side = 1; in.dt = 0.016f;
         auto out = p4::wallRunStep(s, in);
-        check("wall-run engages, sinks slowly, rolls", out.active &&
-              nearEq(out.vy, -p4::WALLRUN_SINK) && out.roll > 0 && out.staminaDrain > 0);
+        check("wall-run engages with grip (no instant sink), rolls", out.active &&
+              out.vy > 0 && out.roll > 0 && out.staminaDrain > 0);
+        for (int i = 0; i < 40; i++) out = p4::wallRunStep(s, in);   // past the grip phase
+        check("wall-run settles into the slow sink", out.active &&
+              nearEq(out.vy, -p4::WALLRUN_SINK));
         in.jumpPressed = true;
         out = p4::wallRunStep(s, in);
         check("wall-kick exits", out.wallKick && !s.active);

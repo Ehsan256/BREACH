@@ -67,6 +67,7 @@
 #include "level_christmas.h"
 #include "level_knockout.h"
 #include "level_skyfall.h"
+#include "level_convoy.h"
 #include "rocket_riot_events.h"
 #include "rocket_riot_movement.h"
 #include "combat_reactions.h"
@@ -841,6 +842,8 @@ class Game {
     friend void pvpNativeProbe(Game&, float);
     friend void buildLevelRelay(Game&);   // level_relay.cpp builds straight into the private level state
     friend void buildSkyfallLevel(Game&); // level_skyfall.cpp: same, SKYFALL arena
+    friend void buildConvoyLevel(Game&);  // level_convoy.cpp: same, CONVOY AMBUSH map
+    friend int runPhase6Tests(Game&);     // phase6_test.cpp: route-clearance check reads colliders
     friend void netxGamePump(Game&);      // netx_game.cpp: voice chat / map-change rejoin
     friend bool netxVoiceSpeaking(Game&,int); // netx_game.cpp: speaking indicator reads gameTime
     friend void serverInit(Game&);        // server.cpp: dedicated server

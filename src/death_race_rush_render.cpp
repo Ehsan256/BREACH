@@ -83,6 +83,7 @@ struct CircuitModels {
 
 void Game::deathRaceRushDraw(){
     using namespace circuit;
+    if(race.derby)return;   // no circuit props in the derby arena
     static CircuitModels m;
     const auto eye=sceneFrame.camPos;
     const float now=race.time+(net.active()&&!net.isHost()?std::min(.08f,raceRt.age):0.f);

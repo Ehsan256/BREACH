@@ -69,7 +69,7 @@ void Game::pvpDroneRelease() {
     if(evoDogsOn()){evoDogsRelease();return;}
     cooking=false;cookT=0;
     const auto* owner=pvpm.find(pvpLocalId());
-    if(huntOn()||worldWarOn()||!pvpOn()||pvpm.over||state!=ST_PLAY||!owner||!owner->alive||owner->life!=pvpAppliedLife||pvpDroneCharges<=0||pvpDronePending||activeDrone(pvpm,*owner))return;
+    if(huntOn()||worldWarOn()||!pvpOn()||!pvpDronesInMode(pvpm.mode)||pvpm.over||state!=ST_PLAY||!owner||!owner->alive||owner->life!=pvpAppliedLife||pvpDroneCharges<=0||pvpDronePending||activeDrone(pvpm,*owner))return;
     cancelReload();aiming=false;adsLatch=false;adsT=scopeFade=0;
     --pvpDroneCharges;pvpDroneScanUntil=0;pvpDroneLaunchT=PVP_DRONE_LAUNCH_SECONDS;throwTimer=.62f;
     const int request=++pvpDroneRequest;
@@ -83,7 +83,7 @@ void Game::pvpDroneRelease() {
 }
 bool Game::pvpDroneActivate(int ownerId,int life,int request) {
     if(evoDogsOn())return false;
-    if(huntOn()||worldWarOn()||!pvpOn()||pvpm.over||(net.active()&&!net.isHost())||request<=0||request>10000000)return false;
+    if(huntOn()||worldWarOn()||!pvpOn()||!pvpDronesInMode(pvpm.mode)||pvpm.over||(net.active()&&!net.isHost())||request<=0||request>10000000)return false;
     auto* owner=pvpm.find(ownerId);
     if(!owner||!owner->present||!owner->alive||owner->health<=0||owner->life!=life||request<=owner->droneRequest)return false;
     // Reject an overlapping launch once, even if its reliable request is replayed
