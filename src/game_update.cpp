@@ -180,18 +180,17 @@ void Game::deploy() {
         }
     }
     if(gameMode==MODE_EXTRACTION && (!net.active() || net.isHost())) { extern int extractionMapId(); mapIndex=extractionMapId(); hostilesEnabled=true; netMode=0; }
-    if(gameMode==MODE_GAUNTLET && (!net.active() || net.isHost())) { hostilesEnabled=true; netMode=0; }
     net.setLocalSkin(g_set.skin);
     if (netChoice != 0 && !net.active()) {
         if (netChoice == 1) {
-            bool coop = (gameMode == MODE_ZOMBIE || gameMode == MODE_EXTRACTION || gameMode == MODE_GAUNTLET) || netMode == 0;
+            bool coop = (gameMode == MODE_ZOMBIE || gameMode == MODE_EXTRACTION) || netMode == 0;
             if (!net.host(25900, coop, mapIndex, playerName)) {
                 menuNotice = net.statusText();
                 menuNoticeT = 4.0f;
                 audio.play(SND_UI, 0.3f);
                 return;
             }
-            net.setZombieMode(gameMode == MODE_EXTRACTION ? 2 : gameMode == MODE_GAUNTLET ? 3 : gameMode == MODE_ZOMBIE ? 1 : 0);
+            net.setZombieMode(gameMode == MODE_EXTRACTION ? 2 : gameMode == MODE_ZOMBIE ? 1 : 0);
         } else {
             state = ST_MENU;
             if (joinIp.empty()) { lobbyOpen(); return; }   // never auto-join: the player picks a host in the lobby browser
@@ -204,7 +203,7 @@ void Game::deploy() {
         }
     }
     if (net.active()) {
-        gameMode = net.zombieMode()==2 ? MODE_EXTRACTION : net.zombieMode()==3 ? MODE_GAUNTLET : net.zombieMode() ? MODE_ZOMBIE : (net.coop() ? MODE_SURVIVAL : MODE_DEATHMATCH);
+        gameMode = net.zombieMode()==2 ? MODE_EXTRACTION : net.zombieMode() ? MODE_ZOMBIE : (net.coop() ? MODE_SURVIVAL : MODE_DEATHMATCH);
         mapIndex = (MapId)clampInt(net.netMap(), 0, mapDefCount() - 1);
         hostilesEnabled = net.coop();
     }
@@ -246,14 +245,6 @@ void Game::deploy() {
     if (gameMode != MODE_EXTRACTION && (offlinePvp || lanPvpHost) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
     if(pvpOn()&&!christmasOn()&&(!net.active()||net.isHost())&&!demo){showLoading(mapDisplayName((int)mapIndex), .9f, loadingPvp);startPvpBots();}
     if (gameMode == MODE_EXTRACTION) { extractionStart(); }
-    else if (gameMode == MODE_GAUNTLET) {
-        wave = 0;
-        toSpawn = 0;
-        bannerTimer = 4.6f;
-        if (net.active()) addFeed(net.isHost() ? "GAUNTLET CO-OP - YOU ARE THE HOST" : "GAUNTLET CO-OP - JOINED HOST", Vec3(0.55f, 0.95f, 0.45f));
-        else addFeed("GAUNTLET - BOSS RUSH", Vec3(0.55f, 0.95f, 0.45f));
-        gauntletInitialize();
-    }
     else if (gameMode == MODE_PRACTICE || !hostilesEnabled) {
         wave = 0;
         toSpawn = 0;
@@ -3446,54 +3437,6 @@ void Game::updateWaves(float dt) {
             }
             waveClearTimer -= dt;
             if (waveClearTimer <= 0) startWave();
-        }
-        return;
-    }
-
-    if (gameMode == MODE_GAUNTLET) {
-        if (wave <= 0) return;
-        gauntletUpdate(dt);
-        if (bossPending) {
-            spawnTimer -= dt;
-            if (spawnTimer <= 0.0f && !gauntlet.wave.bossSpawned) {
-                spawnBoss();
-                gauntlet.wave.bossSpawned = true;
-                bossPending = false;
-                spawnTimer = 1.5f;
-            }
-            return;
-        }
-        if (toSpawn > 0 && gauntlet.wave.bossSpawned) {
-            spawnTimer -= dt;
-            int cap = std::min(4 + wave, 8);
-            if (spawnTimer <= 0 && aliveEnemies() < cap) {
-                spawnEnemy();
-                toSpawn--;
-                spawnTimer = rndRange(0.65f, 1.45f);
-            }
-        } else if (aliveEnemies() == 0 && gauntlet.wave.complete) {
-            if (!waveClear) {
-                waveClear = true;
-                waveClearTimer = 6.0f;
-                bannerTimer = 4.0f;
-                score += 500 + wave * 200;
-                for (int i = 0; i < WEAPON_COUNT; i++)
-                    weapons[i].reserve = std::min(weaponMaxReserve(weapons[i], i), weapons[i].reserve + WEAPONS[i].startReserve / 3);
-                player.health = std::min(100.0f, player.health + 35.0f);
-                addFeed("WAVE CLEARED - BOSS DEFEATED", Vec3(1.0f, 0.6f, 0.25f));
-                audio.play(SND_WAVE_CLEAR, 0.8f);
-                hudFxWaveClear();
-            }
-            waveClearTimer -= dt;
-            if (waveClearTimer <= 0 && !gauntlet.finished()) {
-                gauntlet.startWave(wave + 1);
-                wave++;
-                toSpawn = GAUNTLET_MIN_SUPPORTS + wave;
-                spawnTimer = GAUNTLET_BOSS_SPAWN_DELAY;
-                bossPending = true;
-                bannerTimer = 4.8f;
-                addFeed(std::string("GAUNTLET WAVE ") + std::to_string(wave) + " - BRING IT ON", Vec3(1.0f, 0.6f, 0.25f));
-            }
         }
         return;
     }

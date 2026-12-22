@@ -59,7 +59,7 @@ Local raw logs remain under `build_ac130_review` with `ac130-targeted`, `ac130-f
 
 Zombie T46 runs 9,000 measured AI/spawn steps on each of three maps. On the final run, its 25 ms maximum wall-time guard failed on maps 2 and 4 (38.533 and 82.896 ms); map 0 peaked at 13.808 ms. There were no frozen enemies, unbounded corpses or pending spawns. The earlier run's worst sample was 391.363 ms.
 
-The measured interval calls `updateWaves`, `flushPendingSpawns` and `updateEnemies`; it does not call the new bomb simulation, rendering, effects or synthesis. Those AI/spawn/test sources are unchanged. Some wall-time spikes consumed little thread CPU time, suggesting scheduling or waiting contributed, but not proving that every expensive update is external. Similar failures and a later passing run are recorded in [the earlier Hunt validation](hunt-validation.md). The threshold has not been weakened, the failure remains unresolved, and this report makes no universal frame-rate guarantee.
+The measured interval calls `updateWaves`, `flushPendingSpawns` and `updateEnemies`; it does not call the new bomb simulation, rendering, effects or synthesis. Those AI/spawn/test sources are unchanged. Some wall-time spikes consumed little thread CPU time, suggesting scheduling or waiting contributed, but not proving that every expensive update is external. Similar failures and a later passing run are recorded in Hunt (withdrawn). The threshold has not been weakened, the failure remains unresolved, and this report makes no universal frame-rate guarantee.
 
 ## Scope of evidence
 

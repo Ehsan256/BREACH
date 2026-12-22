@@ -46,13 +46,6 @@ int runPvpBotExperienceTests(Game&) {
     if(!order.empty())place(g.pvpm.rules->points[order[0]].pos+Vec3(0,0,5));tick(4);
     check(started&&g.pvpm.teamScore[1]>0&&g.pvpm.find(20)->objective>0,"enters the active Hardpoint and earns hold score");
 
-    started=begin(PVP_KC);place({10,0,0});ModeTag tag;tag.id=100;tag.team=0;tag.pos={10,0,-4};tag.expire=30;
-    g.pvpm.ms.tags.push_back(tag);tick(3);
-    check(started&&g.pvpm.ms.tags.empty()&&g.pvpm.teamScore[1]==1&&g.pvpm.find(20)->objective==1,"approaches and confirms an enemy dog tag");
-    place({10,0,0});tag.id=101;tag.team=1;tag.pos={10,0,-4};tag.expire=g.pvpm.t+30;
-    int score=g.pvpm.find(20)->score;g.pvpm.ms.tags.push_back(tag);tick(3);
-    check(g.pvpm.ms.tags.empty()&&g.pvpm.teamScore[1]==1&&g.pvpm.find(20)->score==score+10,"denies a friendly dog tag without awarding a confirm");
-
     started=begin(PVP_SND);
     auto* b=g.pvpm.find(20);auto* local=g.pvpm.find(g.pvpLocalId());
     if(b&&local){b->team=0;local->team=1;g.pvpm.ms.attackers=0;g.pvpm.ms.startCount[0]=g.pvpm.ms.startCount[1]=1;}

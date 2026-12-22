@@ -1,7 +1,7 @@
 # BREACH
 
 Native C++17 / OpenGL 3.3 tactical shooter for Windows (Win32 + WGL, no engine dependency).
-Solo survival / deathmatch / practice / zombie modes, plus LAN co-op over UDP (port 25900).
+Solo survival / deathmatch / zombie modes, plus LAN co-op over UDP (port 25900).
 Architecture and how-to guides: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Asset licences: [CREDITS.md](CREDITS.md).
 Menu navigation and shortcuts: [docs/menu.md](docs/menu.md).
 
@@ -74,8 +74,8 @@ battlefield thumbnails. LAN players wait in the lobby until the host selects
 Start Match. The host can edit match rules and manage PvP bots. Both peers need
 network protocol **109**. Ordinary PvP respawn requires **Space** after the cooldown; **Y** on
 the death screen opens the illustrated three-gadget selector. Save gadgets with
-Enter, then press Space to return to the match. Hunt and round-based modes retain
-their own life rules. Juggernaut Relay and Rocket Riot automatically respawn players after two seconds.
+Enter, then press Space to return to the match. Round-based modes retain
+their own life rules. Rocket Riot automatically respawns players after two seconds.
 
 Controller death-screen controls are **A** to request respawn/select a gadget,
 **X** to save the gadget kit, **Y** to open/cancel the picker, and **B** to cancel.
@@ -83,7 +83,7 @@ Gadget kits save with each Armory loadout (or the Arsenal fallback) and restore
 on later deployments. Existing profile versions 1 and 2 migrate to version 3.
 In supported team modes, **Match Settings > Teams** requests a host-approved
 team change when Allow Team Switching is enabled; live Search & Destroy rounds
-and Hunt keep their own team rules. Joining humans replace bots as needed to
+keep their own team rules. Joining humans replace bots as needed to
 respect the combined player limit. LAN supports up to 8 humans and 16 total
 participants, subject to the host's configured limit.
 
@@ -142,14 +142,13 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 
 ## Game modes and maps
 
-- Modes: Survival, Deathmatch, Practice, Zombie (rounds with shambler / runner / brute and special zombies, boss waves), and **Extraction Mode**.
+- Modes: Survival, Deathmatch, Zombie (rounds with shambler / runner / brute and special zombies, boss waves), and **Extraction Mode**.
 - [Blackwater Quarantine](docs/extraction-mode.md): a seven-sector solo/LAN co-op horror campaign with nine creatures, three bosses, optional team caches and helicopter extraction. Launch with `--extraction` or the main menu entry. Hold E to operate mission terminals.
 - [World War 2](docs/world-war-2.md): Allies versus Axis team PvP, six exclusive period weapons, faction uniforms and the Saint-Martin 1944 village map. Open **WORLD WAR 2** from the main menu, choose a faction and host or join a LAN match.
 - [Wooden Palace and Castel](docs/wooden-palace.md): two opposing four-floor castles, sniper windows, traps and powder kegs. Steal the enemy flag and return it to your own fourth floor; carrier death resets the flag. Air strikes work in the courtyard only. The map also supports the other PvP modes, Survival, Zombie and Practice.
 - [The Train](docs/THE_TRAIN.md): twelve moving carriages, roofs and catwalks. Red arms the dead-end route; Blue reaches the locomotive and holds F to brake before ten minutes expire. Supports offline bots and LAN teams.
 - [Skyfall](docs/SKYFALL.md): Flint-Knock ring-out on a shrinking platform, solo with bots or LAN. First to six.
 - [Death Race](docs/DEATH_RACE.md): two combat cars on the Christmas Circuit or Sunscorch Canyon. It needs 2-4 people and has no bots.
-- [Juggernaut Relay](docs/juggernaut-relay.md): choose **JUGGERNAUT RELAY** on the main menu, then select an arena and offline bots or a LAN lobby. Earn one point per second as the armored Juggernaut and 25 points for defeating the current owner; the highest personal score after five minutes wins. All 27 weapons and ten gadget choices are available. Challengers cooperate until the role changes; deaths have a two-second automatic respawn.
 - [Rocket Riot](docs/rocket-riot.md): launcher-only free-for-all on **BLAST FOUNDRY**, with replenishing ammunition, rocket jumps and destructible wooden cover. Most kills after five minutes wins, with overtime for ties. Ten shared arena events include blackout, low gravity and rocket rain; normal RPG blasts reach 9 metres with unchanged damage. Supports offline bots and LAN lobbies.
 - [Air support](docs/air-support.md): one purple-smoke marker per spawn, a four-second warning and a 10-metre bombardment zone. Available in supported PvP, WWII, Survival, Zombie, Practice and Extraction; excluded from Evolution and Rocket Riot.
 - Maps: Blackout Street, Dockyard, Desert Outpost, Night Depot, Breach Tower.
@@ -200,9 +199,6 @@ Headless, no window, no GPU needed:
     Breach.exe --menu-test --mute         # navigation, safe activation, scrolling and responsive menu targets
     Breach.exe --ww2-test --mute          # WWII loadouts, faction restrictions, weapons, map and round lifecycle
     Breach.exe --ww2-nettest --mute       # real loopback UDP combat with all six WWII weapons
-    Breach.exe --juggernaut-test --mute   # scoring, ownership, respawns, complete arsenal and bounded snapshots
-    Breach.exe --juggernaut-game-test --mute # runtime health, equipment and role-transfer integration
-    Breach.exe --juggernaut-nettest --mute # real localhost UDP role, health, late-join and respawn synchronization
     Breach.exe --rocket-riot-test --mute # zone scoring, overtime, respawns and bounded mode snapshots
     Breach.exe --rocket-riot-game-test --mute # launcher damage, rocket jumping and offline bot gameplay
     Breach.exe --rocket-riot-arena-test --mute # roof routes, physical cover and destructible geometry
@@ -244,7 +240,7 @@ The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 
 See [PvP combat polish](docs/pvp-combat-polish.md) for two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.
 
-C130 gunship support is available in supported gadget modes; Evolution, Hunt, Knives and Rocket Riot exclude it. Select **C130** with **Y**, press **G** to link, aim with the mouse and use **LMB** for each of two strikes. **RMB** or the wheel changes optical zoom; **Y** leaves the aircraft camera. Two sorties are issued per respawn. Red smoke warns everyone before the bombardment: its damage is five times the original C130 damage (475 against players), and it can kill teammates and the caller with one exposed hit. The seated operator remains vulnerable on the ground. See [WWII and support details](docs/world-war-2.md).
+C130 gunship support is available in supported gadget modes; Evolution, Knives and Rocket Riot exclude it. Select **C130** with **Y**, press **G** to link, aim with the mouse and use **LMB** for each of two strikes. **RMB** or the wheel changes optical zoom; **Y** leaves the aircraft camera. Two sorties are issued per respawn. Red smoke warns everyone before the bombardment: its damage is five times the original C130 damage (475 against players), and it can kill teammates and the caller with one exposed hit. The seated operator remains vulnerable on the ground. See [WWII and support details](docs/world-war-2.md).
 
 To counter aircraft, select **ANTI-AIR** with **Y**, equip with **G**, hold **RMB** on an aircraft to lock, and fire with **LMB**. Each life has three missiles; two hits destroy a C130. Each owner has a distinct aircraft color. The operator receives lock and incoming-missile warnings plus an airframe-health display. A destroyed aircraft leaves its owner's C130 gadget **BROKEN** for the rest of the match, including respawns. Starting a new match restores it. Friendly aircraft can also be shot down.
 
@@ -281,9 +277,8 @@ respect floor height; vehicle cab/cargo collision rotates with the vehicle. Stre
 sidewalks/kerbs have matching stepped collision. Background windows face outward
 and include shallow modeled sills.
 
-Selecting Survival, Zombie or Practice on a map with PvP rules now retains the chosen
-mode. Competitive submodes are offered under Deathmatch. Offline Practice supplies
-unlimited reserve ammunition while preserving magazines/reloads. Survival wave
+Selecting Survival or Zombie on a map with PvP rules now retains the chosen
+mode. Competitive submodes are offered under Deathmatch. Survival wave
 rewards resupply all ammo-based weapon families within their normal caps.
 See [combat balance](docs/combat-balance.md) for further mode-specific priorities.
 
@@ -294,10 +289,6 @@ See [combat balance](docs/combat-balance.md) for further mode-specific prioritie
   for 220 base damage, 20% stamina and a five-second cooldown. Each enemy can be
   struck once per dash. Solid cover, ledges, teammates and spawn protection remain
   effective; LAN hosts validate area hits and cooldowns.
-- Offline **Practice**: **F6** cycles 5/10/20/30/50 m, **F7** toggles moving targets,
-  **F10** toggles armor, and **F12** places a target along your facing direction and
-  resets the accuracy/recoil report. Blocked lanes are refused. Training targets
-  grant no XP or loot; shotgun accuracy counts trigger pulls rather than pellets.
 - Offline Deathmatch setup offers **OFFLINE BOTS (0–7)**. Bots share the match's
   health, armor, respawn, protection and score rules, and pursue mode objectives.
   LAN games retain the human roster.
@@ -371,7 +362,7 @@ All **nine dedicated network suites** passed on the final linked build.
 The verified runtime is installed in `C:\Users\CNE\mw4-opengl-improvements\build`;
 binary-backup and checksum details are in the Armory documentation.
 
-For a direct launch, use `Breach.exe --play --mode 2` for Practice, or
+For a direct launch, use
 `Breach.exe --play --mode 1 --map 8` for an offline competitive match.
 
 Map/contract pass validation: **18/18 regression suites**, **280/280 map checks**,

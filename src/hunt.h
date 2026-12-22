@@ -76,5 +76,3 @@ struct HuntState {
     void tick(float dt,const std::function<bool(const Vec3&,const Vec3&)>& los);
 };
 class Game;
-int runHuntTests(Game&);
-int runHuntGameTests(Game&);

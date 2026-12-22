@@ -19,17 +19,20 @@ constexpr int PVP_DSHK_WEAPON = -7; // Only host-simulated emplacement fire may 
 #include "pvp_drone.h"
 #include "pvp_evolution.h"
 #include "pvp_teamwork.h"
-#include "hvt_mode.h"
 #include <functional>
 #include <iosfwd>
 #include <string>
 #include <vector>
 
-enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_HUNT, PVP_TRAIN, PVP_KNIVES, PVP_JUGGERNAUT, PVP_ROCKET_RIOT, PVP_KNOCKOUT, PVP_CHRISTMAS, PVP_INFECTION, PVP_DEATH_RACE, PVP_HVT, PVP_SKYFALL, PVP_COUNT };
+enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_HUNT, PVP_TRAIN, PVP_KNIVES, PVP_JUGGERNAUT, PVP_ROCKET_RIOT, PVP_KNOCKOUT, PVP_CHRISTMAS, PVP_INFECTION, PVP_DEATH_RACE, PVP_RETIRED_18, PVP_SKYFALL, PVP_COUNT };
+// Withdrawn modes. Their ids stay reserved because map masks, saves and packets
+// number modes by position, but no map supports them and no match can start one.
+inline bool pvpModeRetired(int mode) { return mode == PVP_KC || mode == PVP_HUNT || mode == PVP_JUGGERNAUT || mode == PVP_RETIRED_18; }
+constexpr unsigned PVP_RETIRED_MASK = (1u << PVP_KC) | (1u << PVP_HUNT) | (1u << PVP_JUGGERNAUT) | (1u << PVP_RETIRED_18);
 inline bool pvpFixedArenaMode(int mode) { return mode == PVP_DEATH_RACE || mode == PVP_CHRISTMAS || mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT || mode == PVP_SKYFALL; }
 inline bool pvpRocketArenaMode(int mode) { return mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT; }
 inline bool pvpIndividualMode(int mode) { return mode == PVP_CHRISTMAS || mode == PVP_FFA || mode == PVP_EVOLUTION || mode == PVP_KNIVES || mode == PVP_JUGGERNAUT || mode == PVP_ROCKET_RIOT || mode == PVP_SKYFALL; }
-inline bool pvpDronesInMode(int mode) { return mode != PVP_DEATH_RACE && mode != PVP_CHRISTMAS && mode != PVP_HUNT && mode != PVP_WW2 && mode != PVP_INFECTION && mode != PVP_HVT && mode != PVP_SKYFALL && !pvpRocketArenaMode(mode); }
+inline bool pvpDronesInMode(int mode) { return mode != PVP_DEATH_RACE && mode != PVP_CHRISTMAS && mode != PVP_HUNT && mode != PVP_WW2 && mode != PVP_INFECTION && mode != PVP_SKYFALL && !pvpRocketArenaMode(mode); }
 extern const char* const PVP_MODE_NAMES[PVP_COUNT];
 extern const char* const PVP_MODE_DESC[PVP_COUNT];
 static const int PVP_MAX_PLAYERS = 16;
@@ -69,9 +72,7 @@ struct PvpRules {
     bool knockoutAuthored = false;
     bool christmasAuthored = false;
     bool deathRaceAuthored = false;
-    bool hvtAuthored = false;
     bool skyfallAuthored = false;
-    std::vector<Vec3> hvtPath;                  // payload waypoints (HVT escort mode)
     float riotRotate = 25.f, riotVertical = 1.8f;
     Vec3 castleFlag[2], castleHomeMin[2], castleHomeMax[2];
     float castleCaptureRadius = 1.5f, castleCaptureVertical = .8f;
@@ -81,7 +82,7 @@ struct PvpRules {
         return p.x>lo.x && p.x<hi.x && p.z>lo.z && p.z<hi.z && p.y>=lo.y-.05f && p.y<hi.y;
     }
     bool supports(int mode) const {
-        if (mode < 0 || mode >= PVP_COUNT || !(modeMask & (1u << mode))) return false;
+        if (mode < 0 || mode >= PVP_COUNT || pvpModeRetired(mode) || !(modeMask & (1u << mode))) return false;
         if (mode == PVP_DEATH_RACE && !deathRaceAuthored) return false;
         if (mode == PVP_CHRISTMAS && !christmasAuthored) return false;
         if (mode == PVP_SKYFALL && (!skyfallAuthored || ffa.empty())) return false;
@@ -94,7 +95,6 @@ struct PvpRules {
             for(const auto& p:points)if(!std::isfinite(p.pos.x+p.pos.y+p.pos.z+p.radius)||p.radius<1||p.radius>20)return false;
         }
         if (mode == PVP_CASTEL && (!castleAuthored || team[0].empty() || team[1].empty())) return false;
-        if (mode == PVP_HVT && (!hvtAuthored || ffa.empty())) return false;
         if (mode == PVP_DOM && points.size() != 3) return false;
         if (mode == PVP_SND && sites.size() < 2 && points.size() < 2) return false;
         if (mode == PVP_HP && points.size() < 2) return false;
@@ -195,8 +195,6 @@ struct PvpSnapshot {                           // what the host broadcasts ("PV"
     int riotZone = 0, riotEvent = 0, riotOccupant = -1;
     bool riotContested = false, riotOvertime = false, riotWaiting = true;
     float riotZoneLeft = 25.f, riotProgress = 0;
-    float hvtProgress = 0;
-    int hvtOutcome = 0, hvtWinner = -1;
     struct Pt { int owner = -1; float progress = 0; };
     std::vector<Pt> pts;
     struct Pl { int id = 0, team = 0, kills = 0, deaths = 0, score = 0; bool alive = true; float protect = 0, respawn = -1; int life = 0, evolutionStage = 0; PvpEvolutionRun evolution; InfectionPlayer infection; int damage = 0; bool connected = true; };
@@ -223,7 +221,6 @@ struct PvpMatch {
     int riotZone = 0, riotEvent = 0, riotOccupant = -1;
     bool riotContested = false, riotOvertime = false, riotWaiting = true;
     float riotZoneLeft = 25.f, riotProgress = 0;
-    HvtMatch hvt;
     std::vector<PvpPlayer> pl;
     std::vector<PvpPointState> pts;
     PvpSpawnHistory hist[3];                   // team 0, team 1, ffa
@@ -242,7 +239,6 @@ struct PvpMatch {
     bool sameSide(const PvpPlayer& a, const PvpPlayer& b) const {
         if (a.id == b.id) return true;
         if (mode == PVP_JUGGERNAUT) return a.id != juggernautId && b.id != juggernautId;
-        if (mode == PVP_HVT) return a.team == b.team;
         return teamMode() && a.team == b.team;
     }
     bool isProtected(int id) const;
@@ -313,6 +309,5 @@ int runPvpTests(Game& g);                                                // pvp_
 int runPvpNetTests(Game& g);
 int runPvpVisibilityTests(Game& g);
 int runPvpFeedbackTests();
-int runJuggernautTests();
 int runRocketRiotTests();
 void pvpNativeProbe(Game& g, float dt);

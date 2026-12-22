@@ -312,7 +312,6 @@ void Game::throwPump() {
         if(s.rfind("RCV ",0)==0){riotCoverRead(ev.sender,s);continue;}
         if(s.compare(0,3,"RK ")==0){rpgRead(ev.sender,s);continue;}
         if(s.compare(0,3,"QR ")==0||s.compare(0,3,"QS ")==0){trainRead(ev.sender,s);continue;}
-        if(s.compare(0,3,"HV ")==0||s.compare(0,3,"HR ")==0){hvtRead(ev.sender,s);continue;}
         if(s.compare(0,3,"DR ")==0||s.compare(0,3,"DS ")==0){
             if(!structureRead(ev.sender,s)&&!net.isHost()&&ev.sender==0&&s.compare(0,3,"DS ")==0&&s.size()<=700&&
                sscanf(s.c_str()+3,"%d",&epoch)==1&&epoch>throwEpoch&&structureDeferred.size()<32)structureDeferred.push_back(ev);

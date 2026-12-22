@@ -76,11 +76,10 @@ static std::vector<std::pair<std::pair<int, int>, std::string>> msModeCandidates
     }
     const PvpRules* r = pvpRulesForMap((int)g.mapIndex);
     if (r) for (int m = 0; m < PVP_COUNT; m++)
-        if (m != PVP_HUNT && m != PVP_INFECTION && m != PVP_TRAIN && m != PVP_CASTEL && r->supports(m)) out.push_back({ { m, -1 }, PVP_MODE_NAMES[m] });
+        if (m != PVP_INFECTION && m != PVP_TRAIN && m != PVP_CASTEL && r->supports(m)) out.push_back({ { m, -1 }, PVP_MODE_NAMES[m] });
     if(!g.net.active()) {
         out.push_back({ { -1, MODE_SURVIVAL }, "SURVIVAL" });
         out.push_back({ { -1, MODE_ZOMBIE }, "ZOMBIE" });
-        out.push_back({ { -1, MODE_PRACTICE }, "PRACTICE" });
     }
     return out;
 }

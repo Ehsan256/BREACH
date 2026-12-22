@@ -13,7 +13,7 @@ int runSkyfallTests(Game&) {
     auto close = [](float a, float b) { return std::fabs(a - b) < .01f; };
 
     // ---- registration
-    check("mode id is appended after the shipped modes", PVP_SKYFALL == 19 && PVP_COUNT == 20 && PVP_HVT == 18);
+    check("mode id is appended after the shipped modes", PVP_SKYFALL == 19 && PVP_COUNT == 20);
     check("free-for-all fixed arena without drones", pvpIndividualMode(PVP_SKYFALL) && pvpFixedArenaMode(PVP_SKYFALL) && !pvpDronesInMode(PVP_SKYFALL));
     check("map keeps its shipped id", std::string(mapDef(skyfallMapId()).key) == "skyfall" && skyfallMapId() == 36);
     const PvpRules* arena = pvpRulesForMap(skyfallMapId());

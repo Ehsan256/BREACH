@@ -471,7 +471,10 @@ struct MenuScreen : uikit::Screen {
             case RID_RESETKEYS: state.dialog = uikit::confirmDialog(ASK_RESET_KEYS, "RESET KEY BINDINGS?", "Every keyboard and mouse binding returns to its default.", "RESET", true); return;
             case SC_SERVER: { const auto list = servers(); if (e.value < (int)list.size()) { g.lobbySel = list[e.value].key(); joinSelected(); } return; }
             case SC_JOIN: joinSelected(); return;
-            case SC_FILTER: g.lobbyModeFilter = g.lobbyModeFilter + 1 >= LM_COUNT ? -1 : g.lobbyModeFilter + 1; return;
+            case SC_FILTER:
+                do g.lobbyModeFilter = g.lobbyModeFilter + 1 >= LM_COUNT ? -1 : g.lobbyModeFilter + 1;
+                while (g.lobbyModeFilter == LM_KC || g.lobbyModeFilter == LM_HUNT || g.lobbyModeFilter == LM_JUGGERNAUT);
+                return;
             case SC_TEAM: g.net.setPreferredTeam(g.net.preferredTeam() == 1 ? 0 : 1); return;
             case SC_REFRESH: g.lobby.refreshNow(); return;
             case SC_LOADOUTS: g.armoryOpen(page); return;

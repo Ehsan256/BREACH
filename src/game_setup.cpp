@@ -997,12 +997,6 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline&&strstr(cmdline,"--rocket-riot-arena-test"))return runRocketRiotArenaTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--rocket-riot-game-test"))return runRocketRiotGameTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--rocket-riot-test"))return runRocketRiotTests()?1:0;
-    if(cmdline&&strstr(cmdline,"--juggernaut-nettest"))return runJuggernautNetTests(*this)?1:0;
-    if(cmdline&&strstr(cmdline,"--juggernaut-game-test"))return runJuggernautGameTests(*this)?1:0;
-    if(cmdline&&strstr(cmdline,"--juggernaut-test"))return runJuggernautTests()?1:0;
-    if(cmdline&&strstr(cmdline,"--hunt-nettest"))return runHuntNetTests(*this)?1:0;
-    if(cmdline&&strstr(cmdline,"--hunt-world-test"))return runHuntWorldTests(*this)?1:0;
-    if(cmdline&&strstr(cmdline,"--hunt-test"))return (runHuntTests(*this)+runHuntGameTests(*this))?1:0;
     if (cmdline && strstr(cmdline, "--pvp-perf-test")) { extern int runPvpPerfTests(Game&); return runPvpPerfTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--alltests")) return runAllTests() ? 1 : 0;   // alltests.cpp
     if (cmdline && strstr(cmdline, "--menu-test")) return runMenuTests() ? 1 : 0;

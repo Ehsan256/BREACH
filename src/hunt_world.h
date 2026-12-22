@@ -18,7 +18,6 @@ struct HuntAudioState {
 unsigned huntAudioAdvance(const HuntState&,int local,float healthFraction,bool visibleHunterNear,HuntAudioState&);
 class Audio;
 void huntPlayAbilityCues(Audio&,unsigned cues,int klass);
-int runHuntAudioTests();
 struct HuntWorld {
     int map=-1,epoch=-1,sequence=0,seen=-1,audioPhase=-1,audioEvent=-1;
     float sync=0,heartbeat=0,ambient=0,messageUntil=0,lastEmp=-1,footstep=0;
@@ -34,4 +33,3 @@ struct HuntWorld {
 std::vector<std::string> huntWorldPackets(int epoch,int sequence,const HuntWorld&,const std::vector<HuntTrap>&);
 bool huntWorldDecode(HuntWorld&,std::vector<HuntTrap>&,int epoch,const std::string&);
 class Game;
-int runHuntWorldTests(Game&);

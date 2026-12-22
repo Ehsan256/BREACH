@@ -21,9 +21,9 @@ int runGunshipTests(Game& g) {
     const PvpRules originalRules=*pvpRulesForMap(g.mapIndex);
     PvpRules allModeRules=originalRules;allModeRules.modeMask=(1u<<PVP_COUNT)-1;pvpRegisterRules(g.mapIndex,allModeRules);
     for(int mode=0;mode<PVP_COUNT;mode++) {
+        if(pvpModeRetired(mode)){g.pvpStop();ck("a withdrawn mode cannot start",!g.pvpStart(mode));continue;}
         if(mode==PVP_INFECTION){ck("Infection is LAN-only and refuses an offline start",!g.pvpStart(mode));continue;}
         if(mode==PVP_CASTEL)continue; // Actual authored castle is covered by --palace-hazard-test.
-        if(mode==PVP_HVT)continue; // Rules refuse HVT on maps without its authored route (pvp.cpp).
         if(pvpFixedArenaMode(mode)){
             g.pvpStop();g.mapIndex=mode==PVP_DEATH_RACE?deathRaceMapId():mode==PVP_CHRISTMAS?christmasMapId():mode==PVP_KNOCKOUT?knockoutMapId():mode==PVP_SKYFALL?skyfallMapId():rocketRiotMapId();g.buildLevel();ready(mode);
             ck("authored fixed arena rejects C130 and every gadget slot",(g.rocketArenaOn()||g.christmasOn()||g.deathRaceOn()||g.skyfallOn())&&g.pvpm.mode==mode&&g.gadgetSlots()==0&&g.grenadeCount(GT_GUNSHIP)==0&&!g.gunshipAvailable()&&!g.gunshipBegin(g.pvpLocalId(),g.airLife(g.pvpLocalId()),1));
@@ -49,12 +49,6 @@ int runGunshipTests(Game& g) {
                 ck("real Train aerial view designates a visible carriage surface and creates a planned strike",targeted&&struck&&g.air.strikes.size()==1&&g.air.strikes[0].planned&&g.gunshipLocalFlight()&&g.gunshipLocalFlight()->shots==1);
             }
             g.pvpStop();g.gunshipReset();g.mapIndex=worldWarMapId();g.buildLevel();continue;
-        }
-        if(mode==PVP_HUNT){
-            g.pvpStop();g.mapIndex=huntDefaultMap();g.buildLevel();ready(mode);bool listed=false;
-            for(int i=0;i<g.gadgetSlots();i++)listed|=g.gadgetSlot(i)==GT_GUNSHIP;
-            ck("Hunt disables C130 and excludes its selector",g.huntOn()&&!listed&&g.grenadeCount(GT_GUNSHIP)==0&&!g.gunshipAvailable()&&!g.gunshipBegin(g.pvpLocalId(),1,1));
-            g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();continue;
         }
         ready(mode);bool selectable=false;for(int i=0;i<g.gadgetSlots();i++)selectable|=g.gadgetSlot(i)==GT_GUNSHIP;
         const bool eligible=mode!=PVP_EVOLUTION&&mode!=PVP_KNIVES;

@@ -10,7 +10,7 @@
 namespace {
 bool available(int map,int mode,int current) {
     if(map<0||map>=mapDefCount())return false;
-    if(mode==PVP_HUNT)return huntMapFor(map)!=nullptr;
+    if(pvpModeRetired(mode))return false;
     if (mode == PVP_INFECTION) return infectionMapSupported(map);
     const auto* rules=pvpRulesForMap(map);
     return (map==current||!mapDef(map).hidden)&&((rules&&rules->supports(mode))||(!rules&&map==current&&(mode==PVP_TDM||mode==PVP_FFA||mode==PVP_EVOLUTION||mode==PVP_KNIVES)));

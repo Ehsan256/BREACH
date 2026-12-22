@@ -34,6 +34,7 @@ int menuFixedArenaMap(int pvp,int current) {
 bool menuMapAllowed(int map,int mode,int pvp) {
     if(map<0||map>=mapDefCount())return false;
     const bool dm=mode==MODE_DEATHMATCH;
+    if(dm&&pvpModeRetired(pvp))return false;
     if(dm&&pvp==PVP_INFECTION)return infectionMapSupported(map); // Infection plays on every visible map
     if(isDeathRaceMap(map)&&mode!=MODE_PRACTICE&&!(dm&&pvp==PVP_DEATH_RACE))return false;
     if(map==cookieLandMapId()&&mode!=MODE_PRACTICE&&!(dm&&(pvp==PVP_EVOLUTION||pvp==PVP_INFECTION)))return false;
@@ -43,7 +44,6 @@ bool menuMapAllowed(int map,int mode,int pvp) {
         if(map==knockoutMapId()&&!(dm&&pvp==PVP_KNOCKOUT))return false;
         if(map==skyfallMapId()&&!(dm&&pvp==PVP_SKYFALL))return false;
     }
-    if(dm&&pvp==PVP_HUNT)return huntMapFor(map)!=nullptr;
     if(mapDef(map).hidden)return false;
     if(dm) {
         const auto* rules=pvpRulesForMap(map);
@@ -56,7 +56,7 @@ bool menuMapAllowed(int map,int mode,int pvp) {
     }
     return map!=trainMapId()||mode==MODE_PRACTICE;
 }
-bool menuQuickMode(int pvp) { return pvp>=0&&pvp<PVP_COUNT&&pvp!=PVP_HUNT&&pvp!=PVP_INFECTION&&pvp!=PVP_DEATH_RACE&&pvp!=PVP_HVT&&pvp!=PVP_SKYFALL; }   // those need people or specific maps
+bool menuQuickMode(int pvp) { return pvp>=0&&pvp<PVP_COUNT&&!pvpModeRetired(pvp)&&pvp!=PVP_INFECTION&&pvp!=PVP_DEATH_RACE&&pvp!=PVP_SKYFALL; }   // those need people or specific maps
 
 // controller button bindings (SETTINGS > CONTROLS)
 static unsigned short* padSlot(int i) {
@@ -197,6 +197,8 @@ float menuSliderStep(int id) { float lo, hi, step; sliderRange(id, lo, hi, step)
 
 // ------------------------------------------------------------------ rows
 void Game::menuBuildRows(std::vector<MenuRow>& rows) {
+    // A finished PvP match leaves its internal mode behind; the menu shows the real one.
+    if(state==ST_MENU&&gameMode==MODE_PRACTICE)gameMode=MODE_DEATHMATCH;
     rows.clear();
     auto add = [&](int id, const char* label, const std::string& value, int kind, float frac = 0.0f, bool en = true) {
         if(net.active()&&!net.isHost()&&(id==RID_MODE||id==RID_MAP||id==RID_DIFF||id==RID_LANMODE||id==RID_BOTS||id==RID_DEPLOY||id==RID_LOBBYNAME))en=false;
@@ -315,12 +317,10 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
     }
     switch (mu.page) {
         case PG_MODES:
-            for(int mode=0;mode<MODE_COUNT;mode++)if(mode!=MODE_DEATHMATCH)
-                add(RID_MODE0+mode,MODE_NAMES[mode],mode==MODE_PRACTICE?"Targets, weapons & unlimited reserve ammo":
-                    mode==MODE_SURVIVAL?"Enemy waves & field contracts":mode==MODE_DEATHMATCH?"Competitive matches & offline bots":
-                    mode==MODE_ZOMBIE?"Infected, upgrades & boss rounds":mode==MODE_EXTRACTION?"Blackwater Quarantine campaign":
-                    "Boss rush - defeat escalating boss waves",KIND_BUTTON);
-            for(int mode=0;mode<PVP_COUNT;mode++)add(500+mode,PVP_MODE_NAMES[mode],PVP_MODE_DESC[mode],KIND_BUTTON);
+            for(int mode=0;mode<MODE_COUNT;mode++)if(mode!=MODE_DEATHMATCH&&mode!=MODE_PRACTICE)
+                add(RID_MODE0+mode,MODE_NAMES[mode],mode==MODE_SURVIVAL?"Enemy waves & field contracts":mode==MODE_DEATHMATCH?"Competitive matches & offline bots":
+                    mode==MODE_ZOMBIE?"Infected, upgrades & boss rounds":"Blackwater Quarantine campaign",KIND_BUTTON);
+            for(int mode=0;mode<PVP_COUNT;mode++)if(!pvpModeRetired(mode))add(500+mode,PVP_MODE_NAMES[mode],PVP_MODE_DESC[mode],KIND_BUTTON);
             add(RID_BACK,"BACK","",KIND_BUTTON);
             break;
         case PG_NETWORK:
@@ -350,7 +350,6 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             else if (const auto* loadout=armory::activeLoadout(prog::g_prof.inventory))
                 add(RID_ARSENAL,"LOADOUT",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"WWII USES FACTION ARSENAL":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION USES LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"KNIVES ONLY - NO FIREARMS":loadout->name,KIND_BUTTON);
             else add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"THROWING KNIVES ONLY":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2||pvpSel==PVP_KNIVES)));
-            if(gameMode==MODE_PRACTICE)add(RID_ALLWEAPONS,"ALL WEAPONS",g_set.practiceAllWeapons?"ON - WHOLE ARSENAL":"OFF - LOADOUT ONLY",KIND_TOGGLE);
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             add(RID_HOSTILES, "HOSTILES", onoff(hostilesEnabled), KIND_TOGGLE,0,gameMode!=MODE_EXTRACTION);
             add(RID_DEPLOY, "DEPLOY", "", KIND_BUTTON);
@@ -368,7 +367,6 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             else if (const auto* loadout=armory::activeLoadout(prog::g_prof.inventory))
                 add(RID_ARSENAL,"LOADOUT",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"WWII USES FACTION ARSENAL":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION USES LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"KNIVES ONLY - NO FIREARMS":loadout->name,KIND_BUTTON);
             else add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"THROWING KNIVES ONLY":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2||pvpSel==PVP_KNIVES)));
-            if(gameMode==MODE_PRACTICE)add(RID_ALLWEAPONS,"ALL WEAPONS",g_set.practiceAllWeapons?"ON - WHOLE ARSENAL":"OFF - LOADOUT ONLY",KIND_TOGGLE);
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             const bool castelSetup=gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_CASTEL||pvpSel==PVP_HUNT||pvpSel==PVP_TRAIN||pvpSel==PVP_JUGGERNAUT||pvpFixedArenaMode(pvpSel));
             add(RID_LANMODE, "LAN MODE", castelSetup||netMode!=0?"PVP VS PLAYERS":"CO-OP VS BOTS", KIND_CHOICE,0,gameMode!=MODE_EXTRACTION&&!castelSetup);
@@ -489,6 +487,7 @@ void Game::menuAdjust(int id, int dir) {
     bool click = true;
     switch (id) {
         case RID_MODE: { int oldMap=mapIndex; gameMode = (GameMode)(((int)gameMode + dir + MODE_COUNT) % MODE_COUNT);
+            if(gameMode==MODE_PRACTICE)gameMode=dir<0?MODE_DEATHMATCH:MODE_ZOMBIE;   // internal only: PvP matches and training run on it
             if(gameMode==MODE_EXTRACTION){extern int extractionMapId();mapIndex=extractionMapId();netMode=0;hostilesEnabled=true;}
             else {extern int extractionMapId();if(mapIndex==extractionMapId())mapIndex=0;}
             if(gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2 && mapIndex!=woodenPalaceMapId())mapIndex=worldWarMapId();
@@ -627,6 +626,7 @@ void Game::menuAdjust(int id, int dir) {
 void Game::menuActivate(int id) {
     auto snd = [&](SoundId s, float v) { if (!mute) audio.play(s, v); };
     if(net.active()&&!net.isHost()&&(id==RID_MODE||id==RID_MAP||id==RID_LANMODE||(id>=500&&id<500+PVP_COUNT)||(id>=RID_MODE0&&id<RID_MODE0+MODE_COUNT)||(id>=RID_MAP0&&id<RID_MAP0+mapDefCount())))return;
+    if((id>=500&&id<500+PVP_COUNT&&pvpModeRetired(id-500))||id==RID_MODE0+MODE_PRACTICE)return;
     if(id>=500&&id<500+PVP_COUNT) {
         const bool newRiot=pvpFixedArenaMode(id-500)&&(gameMode!=MODE_DEATHMATCH||pvpSel!=id-500);
         pvpSel=id-500;gameMode=MODE_DEATHMATCH;netMode=1;
@@ -1108,7 +1108,7 @@ void Game::showLoading(const char* what, float progress, int pvpMode) {
     hud.rect(0, top, W, H - top, uitheme::alpha(uitheme::BACKGROUND, .92f));
     hud.rect(0, top, W, 3 * s, uitheme::AMBER);
     static const char* soloRules[] = {"HOLD OUT AGAINST ESCALATING ENEMY WAVES.", "REACH THE SCORE LIMIT FIRST.", "PRACTISE WITH TARGETS AND UNLIMITED RESERVE AMMO.",
-        "SURVIVE EACH ROUND AND SPEND POINTS ON UPGRADES.", "COMPLETE THE OBJECTIVES AND REACH THE HELICOPTER.", "BOSS RUSH - DEFEAT ESCALATING BOSS WAVES BEFORE THE TIMER RUNS OUT."};
+        "SURVIVE EACH ROUND AND SPEND POINTS ON UPGRADES.", "COMPLETE THE OBJECTIVES AND REACH THE HELICOPTER."};
     const int pvp = pvpMode >= 0 && pvpMode < PVP_COUNT ? pvpMode : -1;
     std::string title = "LOADING", rules;
     if (match) {

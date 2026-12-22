@@ -66,7 +66,7 @@ int runModeTests(Game& g) {
         PvpRules unreach = R;
         report("unreachable site is rejected", !modeValidate(unreach, err, [](const Vec3&, const Vec3& b) { return b.x < -10 ? -1.0f : 5.0f; }), err.c_str());
         PvpRules two = R; two.points.resize(1);
-        report("S&D / hardpoint need two sites / zones; KC does not", !two.supports(PVP_SND) && !two.supports(PVP_HP) && two.supports(PVP_KC));
+        report("S&D / hardpoint need two sites / zones; withdrawn KC is never supported", !two.supports(PVP_SND) && !two.supports(PVP_HP) && !two.supports(PVP_KC));
         PvpRules ord = R; ord.hpOrder = { 2, 0, 1 };
         std::vector<int> o = modeHillOrder(ord), o2 = modeHillOrder(R);
         report("hardpoint rotation order comes from map data (default A,B,C)", o.size() == 3 && o[0] == 2 && o[1] == 0 && o2[0] == 0 && o2[2] == 2);
@@ -159,30 +159,6 @@ int runModeTests(Game& g) {
         bool dropped = d.ms.carrier == -1;
         pos(d, other, d.ms.bombPos + Vec3(0.5f, 0, 0)); run(d, 0.2f);
         report("bomb carrier death drops the bomb, a teammate picks it up", dropped && d.ms.carrier == other);
-    }
-
-    // ---------------------------------------------------------------- Kill Confirmed
-    {
-        PvpMatch m; setup(m, R, PVP_KC); run(m, 1.0f);
-        for (auto& p : m.pl) p.protectUntil = 0;
-        pos(m, 3, Vec3(5, 0, 5)); pos(m, 1, Vec3(-30, 0, 0)); pos(m, 2, Vec3(-30, 5, 0)); pos(m, 4, Vec3(30, 0, 30));
-        m.kill(1, 3, false);
-        report("a kill drops a tag at the victim, no score yet", m.ms.tags.size() == 1 && m.teamScore[0] == 0 && m.ms.tags[0].team == 1);
-        pos(m, 1, Vec3(5.5f, 0, 5)); run(m, 0.1f);
-        report("an enemy collecting the tag confirms the kill (team score, objective)", m.teamScore[0] == 1 && m.ms.tags.empty() && m.find(1)->objective == 1);
-        pos(m, 1, Vec3(-30, 0, 0));
-        pos(m, 4, Vec3(30, 0, 30)); m.kill(1, 4, false);
-        pos(m, 3, Vec3(30.2f, 0, 30)); m.find(3)->alive = true; m.find(3)->respawnAt = -1; run(m, 0.1f);
-        report("a teammate of the victim denies the tag (no team score)", m.teamScore[0] == 1 && m.ms.tags.empty());
-        pos(m, 1, Vec3(-30, 0, 0)); m.find(2)->pos = Vec3(-30, 0, 5);
-        pos(m, 3, Vec3(0, 0, -8)); m.kill(1, 3, false);
-        pos(m, 3, Vec3(50, 0, 50)); pos(m, 4, Vec3(50, 0, 51)); pos(m, 1, Vec3(-30, 0, 0)); pos(m, 2, Vec3(-30, 0, 4));
-        for (auto& p : m.pl) if (p.id == 3) p.respawnAt = 1e9f;
-        run(m, 31.0f);
-        report("uncollected tags expire", m.ms.tags.empty() && m.teamScore[0] == 1);
-        // limit
-        m.teamScore[0] = 2; m.find(3)->alive = true; pos(m, 3, Vec3(8, 0, 8)); m.kill(1, 3, false); pos(m, 1, Vec3(8, 0, 8)); run(m, 0.1f);
-        report("confirm limit ends the match", m.over && m.winnerTeam == 0);
     }
 
     // ---------------------------------------------------------------- Hardpoint
@@ -392,8 +368,8 @@ int runModeTests(Game& g) {
         }
         g.mapIndex = oldMap; g.buildLevel();
         snprintf(buf, sizeof buf, "%d S&D / %d KC / %d HP maps checked, %d bad", checked, checkedKC, checkedHP, bad);
-        report("advertised objective modes: S&D sites reachable and clear; KC supported; HP hills and rotation valid",
-            checked >= 5 && checkedKC >= 5 && checkedHP >= 5 && bad == 0, buf);
+        report("advertised objective modes: S&D sites reachable and clear; KC withdrawn; HP hills and rotation valid",
+            checked >= 5 && checkedKC == 0 && checkedHP >= 5 && bad == 0, buf);
         const MapDef* trainMap = mapDefByKey("the_train");
         const PvpRules* trainRules = trainMap ? pvpRulesForMap(trainMap->id) : nullptr;
         const unsigned unsupported = (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP);

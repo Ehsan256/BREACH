@@ -74,8 +74,6 @@
 #include "weapon_handling.h"
 #include "train_layout.h"
 #include "train_game.h"
-#include "hvt_game.h"
-#include "gauntlet_mode.h"
 #include "death_race_game.h"
 #include "squad_support.h"
 #include "sentry_render.h"
@@ -91,18 +89,17 @@ static const int DEFAULT_H = 900;
 
 enum GameState { ST_MENU, ST_PLAY, ST_PAUSE, ST_DEAD };
 enum VmMat { VMM_METAL = 0, VMM_TAN, VMM_BLACK, VMM_GLOVE, VMM_SLEEVE, VMM_COUNT };
-enum GameMode { MODE_SURVIVAL = 0, MODE_DEATHMATCH, MODE_PRACTICE, MODE_ZOMBIE, MODE_EXTRACTION, MODE_GAUNTLET, MODE_COUNT };
+enum GameMode { MODE_SURVIVAL = 0, MODE_DEATHMATCH, MODE_PRACTICE, MODE_ZOMBIE, MODE_EXTRACTION, MODE_COUNT };
 enum Difficulty { DIFF_RECRUIT = 0, DIFF_REGULAR, DIFF_VETERAN, DIFF_ELITE, DIFF_COUNT };
 enum MapId { MAP_STREET = 0, MAP_DOCK, MAP_DESERT, MAP_NIGHT, MAP_TOWER, MAP_COUNT };
 
-static const char* MODE_NAMES[MODE_COUNT] = { "SURVIVAL", "DEATHMATCH", "PRACTICE", "ZOMBIE", "EXTRACTION MODE", "GAUNTLET" };
+static const char* MODE_NAMES[MODE_COUNT] = { "SURVIVAL", "DEATHMATCH", "PRACTICE", "ZOMBIE", "EXTRACTION MODE" };
 static const char* MODE_DESC[MODE_COUNT] = {
     "HOLD THE COMPOUND AGAINST ESCALATING WAVES",
     "FRAG RACE - REACH THE KILL TARGET BEFORE YOU FALL",
     "FREE ROAM - NO WAVES, NO PRESSURE",
     "ZOMBIE ROUNDS - SHAMBLERS, RUNNERS AND BRUTES IN EVER HARDER WAVES",
-    "BLACKWATER QUARANTINE - A HORROR CAMPAIGN FOR SOLO OR LAN CO-OP",
-    "BOSS RUSH - DEFEAT ESCALATING BOSS WAVES BEFORE THE TIMER RUNS OUT"
+    "BLACKWATER QUARANTINE - A HORROR CAMPAIGN FOR SOLO OR LAN CO-OP"
 };
 static const char* DIFF_NAMES[DIFF_COUNT] = { "RECRUIT", "REGULAR", "VETERAN", "ELITE" };
 static const char* MAP_NAMES[MAP_COUNT] = { "BLACKOUT STREET", "DOCKYARD", "DESERT OUTPOST", "NIGHT DEPOT", "BREACH TOWER" };   // legacy; use mapDisplayName()
@@ -752,9 +749,6 @@ class Game {
     friend void operatorHandsNativeProbe(Game&,float);
     friend void classicAkNativeProbe(Game&,float);
     friend void deagleNativeProbe(Game&,float);
-    friend int runHuntTests(Game&);
-    friend int runJuggernautGameTests(Game&);
-    friend int runJuggernautNetTests(Game&);
     friend void juggernautNativeProbe(Game&,float);
     friend int runRocketRiotGameTests(Game&);
     friend int runRocketRiotEventTests(Game&);
@@ -785,9 +779,6 @@ class Game {
     friend bool christmasLifecycleProbe(Game&,float);
     friend void rocketRiotNativeProbe(Game&,float);
     friend void buildRocketRiotLevel(Game&);
-    friend int runHuntGameTests(Game&);
-    friend int runHuntNetTests(Game&);
-    friend int runHuntWorldTests(Game&);
     friend void huntNativeProbe(Game&,float);
     friend void palaceNativeProbe(Game&,float);
     friend int runPalaceStructureTests(Game&);
@@ -967,7 +958,6 @@ private:
     DeathRaceRuntime raceRt;
     bool deathRaceOn() const;
     void deathRaceReset();
-    bool gauntletOn() const { return !pvpOn() && gameMode == MODE_GAUNTLET && hostilesEnabled; }
     void deathRaceUpdate(float);
     bool deathRaceMoveLocal(float);
     bool deathRaceCanFire(int id=-1) const;
@@ -1009,13 +999,6 @@ private:
     std::string trainSnapshot() const;
     void trainDrawWorld();
     void trainDrawHud(const Mat4& vp);
-    HvtRuntime hvtRt;
-    bool hvtOn() const;
-    void hvtReset();
-    void hvtUpdate(float dt);
-    bool hvtRead(int sender,const std::string& line);
-    std::string hvtSnapshot() const;
-    void hvtApplyLoadout();
     void trainDrawShadows();
     void trainPresentationUpdate(float dt);
     double trainEnvironmentClock() const;
@@ -2519,9 +2502,6 @@ private:
     Vec3 zombieEventPos;
     WaveSupportState waveSupport;
     tactics::State coopTactics;
-    GauntletState gauntlet;
-    void gauntletInitialize();
-    void gauntletUpdate(float dt);
 
     int gameMode = MODE_SURVIVAL;
     int difficulty = DIFF_REGULAR;

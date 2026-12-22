@@ -4,7 +4,7 @@ Press **T** during play to toggle thermal vision in Survival, Practice, Zombie, 
 
 The selected view survives ordinary respawns and pauses, but is inactive while dead, downed, spectating, in menus or on a result screen. A new match starts with it off. Aircraft thermal remains independent: C130 keeps its own sensor while the portable toggle is unavailable inside the aircraft view. Returning to the player restores the selected portable view.
 
-Hunt disables portable thermal for both roles so it cannot reveal prop disguises. Its Hunter instead has three approximate area scans on E. See [the Hunt refactor](hunt-prop-refactor.md) for current behavior and validation; the dated results below describe the earlier thermal implementation.
+Hunt disables portable thermal for both roles so it cannot reveal prop disguises. Its Hunter instead has three approximate area scans on E. See Hunt (withdrawn) for current behavior and validation; the dated results below describe the earlier thermal implementation.
 
 **K** is now the default push-to-talk key, so T never also opens the microphone. Both actions are rebindable under Settings / Controls. Existing configurations gain the new defaults; conflicting legacy T/K actions move to their free original key or another unused key without resetting unrelated controls. Explicit saved thermal and voice bindings are retained.
 
