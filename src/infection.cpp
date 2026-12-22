@@ -736,7 +736,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
         stats.reinforcement = (flags & 8) != 0;
         stats.entrance = (flags >> 4)&3;
         stats.redeploy = (flags&64)!=0;
-        if(stats.redeploy&&(player.alive||player.team!=INFECTION_INFECTED||player.respawn<0))return false;
+        if(stats.redeploy&&(player.alive||player.respawn<0))return false;
         player.connected = (flags & 4) != 0;
     }
     int count=0;if(!(in>>state.spitSerial>>count)||state.spitSerial<0||state.spitSerial>10000000||count<0||count>8)return false;
@@ -750,5 +750,5 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
         p.released=released!=0;p.born=born*.001f;p.impact=impact*.001f;p.simulated=sampled*.001f;
         p.pos={x*.01f,y*.01f,z*.01f};p.velocity={vx*.01f,vy*.01f,vz*.01f};state.spit.push_back(p);
     }
-    return true;
+    return infectionPowersDecode(in, snapshot);
 }
