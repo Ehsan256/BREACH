@@ -140,7 +140,7 @@ std::string encode(const matchset::Config& cfg) {
 }
 
 bool decode(const std::string& token, matchset::Config& cfg) {
-    if (token.rfind("HC1:", 0) != 0 || token.size() > 512) return false;
+    if (token.rfind("HC1:", 0) != 0 || token.size() >= (size_t)WIRE_TOKEN_MAX) return false;
     matchset::Config next = cfg;   // apply onto a copy: malformed input changes nothing
     size_t at = 4;
     if (at >= token.size()) return false;

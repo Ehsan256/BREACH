@@ -347,7 +347,9 @@ bool PvpMatch::nmSnatch(int attacker, int victim) {
     if (qa.carry == 0) qa.nextRevealAt = t + newmodes::LOOT_REVEAL_EVERY;
     qv.carry--; qa.carry++;
     if (qv.carry == 0) qv.revealUntil = 0;
-    qa.snatchReadyAt = t + 1.5f;
+    // Mutual short cooldown: prevents instant snatch-back ping-pong while
+    // still letting either side steal again after 1.5 s.
+    qa.snatchReadyAt = qv.snatchReadyAt = t + 1.5f;
     nm.events.push_back({ NmEvent::LOOT_SNATCH, attacker, victim });
     return true;
 }

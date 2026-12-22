@@ -254,6 +254,11 @@ void Game::deploy() {
     state = ST_PLAY;
     const bool offlinePvp = !net.active() && gameMode == MODE_DEATHMATCH && pvpRulesForMap(mapIndex);
     const bool lanPvpHost = net.active() && !net.coop() && net.isHost();
+    // Snapshot the shelf identity before pvpStart() rewrites gameMode to MODE_PRACTICE
+    // (PvP uses the practice simulation internally) - otherwise every PvP match is
+    // remembered on the main menu as a "PRACTICE" row.
+    const bool shelfPvp = gameMode == MODE_DEATHMATCH;
+    const int shelfMode = shelfPvp ? pvpSel : (int)gameMode;
     if (gameMode != MODE_EXTRACTION && (offlinePvp || lanPvpHost) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
     if(pvpOn()&&!christmasOn()&&(!net.active()||net.isHost())&&!demo){showLoading(mapDisplayName((int)mapIndex), .9f, loadingPvp);startPvpBots();}
     if(pvpOn())mutatorBanner();
@@ -294,10 +299,8 @@ void Game::deploy() {
     }
     // Shelf: remember this match for the main menu (not training / hidden
     // maps, not demo playback). Saved now so a crash still keeps it.
-    if (deployFromMenu && !demo && !mapDef(mapIndex).hidden) {
-        settingsRecordRecentMatch(gameMode == MODE_DEATHMATCH ? 1 : 0,
-                                  gameMode == MODE_DEATHMATCH ? pvpSel : (int)gameMode,
-                                  mapDef(mapIndex).key);
+    if (deployFromMenu && !demo && !mapDef(mapIndex).hidden && !(!shelfPvp && shelfMode == MODE_PRACTICE)) {
+        settingsRecordRecentMatch(shelfPvp ? 1 : 0, shelfMode, mapDef(mapIndex).key);
         settingsSave();
     }
     captureMouse(true);

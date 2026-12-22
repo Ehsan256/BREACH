@@ -329,13 +329,17 @@ int Game::runMenuTests() {
         g_set.recentMatchCount=0;g_set.favoriteMatchCount=0;
         settingsRecordRecentMatch(1,PVP_TDM,mapDef(tdmMap).key);
         g_set.recentMatches[g_set.recentMatchCount++]={1,PVP_FFA,"no_such_map_key"};
+        g_set.recentMatches[g_set.recentMatchCount++]={0,MODE_PRACTICE,mapDef(tdmMap).key};   // legacy mis-recorded shelf row
         settingsToggleFavoriteMatch(1,PVP_TDM,mapDef(tdmMap).key);
         reset(PG_MAIN);
         const auto shelfRows=rows();
-        bool shelfShown=false;
-        for(const auto& r:shelfRows)if(r.id==RID_SHELF0)shelfShown=r.label.rfind("FAV ",0)==0&&r.value==mapDisplayName(tdmMap);
-        check("shelf shows the favourite with FAV label and map value, garbage pruned",
-            shelfShown&&g_set.recentMatchCount==1);
+        bool shelfShown=false, practiceShown=false;
+        for(const auto& r:shelfRows) {
+            if(r.id==RID_SHELF0)shelfShown=r.label.rfind("FAV ",0)==0&&r.value==mapDisplayName(tdmMap);
+            if(r.label.find("PRACTICE")!=std::string::npos)practiceShown=true;
+        }
+        check("shelf shows the favourite with FAV label and map value, garbage and Practice pruned",
+            shelfShown&&!practiceShown&&g_set.recentMatchCount==1);
         t.menuActivate(RID_SHELF0);
         check("shelf row loads match setup focused on DEPLOY without deploying",
             t.mu.page==PG_PLAY&&focused()==RID_DEPLOY&&t.state==ST_MENU&&

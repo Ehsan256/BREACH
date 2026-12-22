@@ -88,8 +88,10 @@ static bool validMapKey(const std::string& k) {
 }
 static bool validMatchEntry(const RecentMatch& m) {
     // kind 1 = PvpMode: removed modes (S&D/Castel/Train) never enter or survive the shelf.
+    // Solo Practice (MODE_PRACTICE = 2) is intentionally not a shelf entry; PvP matches are
+    // recorded as kind 1 with their pvp mode id, never as kind 0/2.
     return (m.kind == 0 || m.kind == 1) && m.mode >= 0 && m.mode < 32 && validMapKey(m.mapKey) &&
-           !(m.kind == 1 && pvpModeRemoved(m.mode));
+           !(m.kind == 0 && m.mode == 2) && !(m.kind == 1 && pvpModeRemoved(m.mode));
 }
 std::string settingsEncodeMatches(const RecentMatch* list, int count) {
     std::string out;
@@ -418,7 +420,8 @@ void settingsLoadFrom(const std::string& p) {
         auto dropRemoved = [](RecentMatch* list, int& count) {
             int n = 0;
             for (int i = 0; i < count; i++)
-                if (!(list[i].kind == 1 && pvpModeRemoved(list[i].mode))) list[n++] = list[i];
+                if (!(list[i].kind == 1 && pvpModeRemoved(list[i].mode)) &&
+                    !(list[i].kind == 0 && list[i].mode == 2)) list[n++] = list[i];   // legacy mis-recorded Practice shelf rows
             count = n;
         };
         dropRemoved(g_set.recentMatches, g_set.recentMatchCount);

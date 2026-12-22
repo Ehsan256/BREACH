@@ -163,7 +163,12 @@ int runPhase6Tests(Game& g) {
         check("clock wins for ambushers", m3.over && m3.winnerTeam == 1);
         Vec3 goal;
         check("escort bot goal at truck", m3.p6BotGoal(1, goal));
-        check("ambusher bot goal at truck", m3.p6BotGoal(2, goal) && nearEq(goal.x, m3.p6.truckPos.x));
+        {
+            const bool ok = m3.p6BotGoal(2, goal);
+            const float dx = goal.x - m3.p6.truckPos.x, dz = goal.z - m3.p6.truckPos.z;
+            const float ring = std::sqrt(dx * dx + dz * dz);
+            check("ambusher bot goal at truck", ok && ring > 2.4f && ring < 8.5f && nearEq(goal.y, m3.p6.truckPos.y));
+        }
     }
     // #11 Mutation Draft offers/stacks.
     {

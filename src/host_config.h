@@ -53,6 +53,10 @@ void applyDefaults(matchset::Config& cfg);
 // Wire format: "HC1:dropkick=1,team_switch=1" (no spaces; appended to LCFG).
 // decode() ignores unknown keys (a newer host's extra toggles), clamps values, and
 // returns false only for a malformed token; cfg is left untouched on failure.
+// One registry entry per toggle keeps growing the token; it is already ~500 chars
+// for the current 32 toggles, so the legacy 255-byte token buffer truncated it and
+// made clients reject every LCFG. Callers must keep at least WIRE_TOKEN_MAX bytes.
+constexpr int WIRE_TOKEN_MAX = 2048;
 std::string encode(const matchset::Config& cfg);
 bool decode(const std::string& token, matchset::Config& cfg);
 

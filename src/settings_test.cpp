@@ -33,9 +33,9 @@ int Game::runSettingsTests() {
     g_set = Settings();
     g_set.sens = 1.75f; g_set.invertY = true; g_set.fov = 95; g_set.master = 0.5f; g_set.sfx = 0.25f; g_set.music = 0.75f; g_set.voice = 0.1f;
     g_set.quality = 1; g_set.autoScale = false; g_set.showFps = true; g_set.chStyle = 3; g_set.chColor = 4; g_set.chSize = 1.5f;
-    g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'U'; settingsBindKey(ACT_RELOAD,'L',true); g_set.key[ACT_FIRE] = VK_MBUTTON;
+    g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'E'; settingsBindKey(ACT_RELOAD,'L',true); g_set.key[ACT_FIRE] = VK_MBUTTON;
     g_set.key[ACT_PING] = VK_OEM_3; // Mouse 3 belongs to FIRE in this fixture; P belongs to companion orders.
-    g_set.key[ACT_WEAPON_MENU] = VK_OEM_2; g_set.key[ACT_OPTIC] = 'O'; g_set.key[ACT_VEHICLE_OIL] = VK_OEM_6; g_set.primary = W_MP7; g_set.skin = 3; g_set.infectedClass = 2;
+    g_set.key[ACT_WEAPON_MENU] = VK_OEM_2; g_set.key[ACT_OPTIC] = 'O'; g_set.key[ACT_VEHICLE_OIL] = VK_OEM_1; g_set.primary = W_MP7; g_set.skin = 3; g_set.infectedClass = 2;
     g_set.vmPreset = 2; g_set.vmOffX = 0.05f; g_set.vmOffY = -0.04f; g_set.vmOffZ = 0.12f; g_set.vmFov = 71.0f;
     bool wrote = settingsSaveTo(tmp);
     Settings want = g_set;
@@ -338,7 +338,7 @@ int Game::runSettingsTests() {
         report("new bindings default to X (weapon menu), I (inspect), B (optic), N (suppressor), H (grip); primary defaults to -1",
                d.key[ACT_WEAPON_MENU] == 'X' && d.key[ACT_INSPECT] == 'I' && d.key[ACT_OPTIC] == 'B' && d.key[ACT_SUPPRESSOR] == 'N' && d.key[ACT_GRIP] == 'H' && d.primary == -1);
         g_set = Settings();
-        g_set.key[ACT_WEAPON_MENU] = VK_OEM_2; g_set.key[ACT_OPTIC] = 'O'; g_set.key[ACT_VEHICLE_OIL] = VK_OEM_6; g_set.primary = W_MP7;
+        g_set.key[ACT_WEAPON_MENU] = VK_OEM_2; g_set.key[ACT_OPTIC] = 'O'; g_set.key[ACT_VEHICLE_OIL] = VK_OEM_1; g_set.primary = W_MP7;
         settingsSaveTo(tmp); g_set = Settings(); settingsLoadFrom(tmp);
         bool rt = g_set.key[ACT_WEAPON_MENU] == VK_OEM_2 && g_set.key[ACT_OPTIC] == 'O' && g_set.primary == W_MP7 && g_set.key[ACT_INSPECT] == 'I';
         FILE* f = fopen(tmp.c_str(), "wb"); fputs("primary_weapon=99\nkey_weapon_menu=27\n", f); fclose(f);
@@ -684,7 +684,7 @@ int Game::runSettingsTests() {
         state = ST_PAUSE; mu.pausePage = 0; mu.confirm = 0; mu.row = 0;
         std::vector<MenuRow> rows; menuBuildRows(rows);
         auto idOf = [&](const char* label) { for (const MenuRow& r : rows) if (r.label == label) return r.id; return -1; };
-        int restartId = idOf("RESTART MATCH"), menuId = idOf("RETURN TO MAIN MENU");
+        int restartId = idOf("RESTART MATCH"), menuId = idOf("LEAVE MATCH");
         menuActivate(menuId);
         bool asked = state == ST_PAUSE && mu.confirm == menuId;
         std::vector<MenuRow> cr; menuBuildRows(cr);
@@ -824,15 +824,16 @@ int Game::runSettingsTests() {
                g_set.quickModes==((1u<<PVP_SKYFALL)|(1u<<PVP_TDM)) &&
                g_set.hostTogglePrefs["chaos_playlist"]==1);
         g_set=Settings();
-        for(int i=0;i<7;i++)settingsRecordRecentMatch(1,i,"map"+std::to_string(i));
-        settingsRecordRecentMatch(1,3,"map3");
+        const int keptModes[7]={PVP_TDM,PVP_FFA,PVP_DOM,PVP_KC,PVP_HP,PVP_EVOLUTION,PVP_WW2};
+        for(int i=0;i<7;i++)settingsRecordRecentMatch(1,keptModes[i],"map"+std::to_string(i));
+        settingsRecordRecentMatch(1,keptModes[3],"map3");
         report("recent matches cap at five, newest first, deduped",
-               g_set.recentMatchCount==5&&g_set.recentMatches[0].mode==3&&g_set.recentMatches[1].mode==6);
+               g_set.recentMatchCount==5&&g_set.recentMatches[0].mode==keptModes[3]&&g_set.recentMatches[1].mode==keptModes[6]);
         bool on=settingsToggleFavoriteMatch(1,0,"rust");
         bool off=!settingsToggleFavoriteMatch(1,0,"rust");
-        for(int i=0;i<7;i++)settingsToggleFavoriteMatch(1,i,"m"+std::to_string(i));
+        for(int i=0;i<7;i++)settingsToggleFavoriteMatch(1,keptModes[i],"m"+std::to_string(i));
         report("favourites toggle and cap at six evicting the oldest",
-               on&&off&&g_set.favoriteMatchCount==6&&g_set.favoriteMatches[0].mode==6&&!settingsIsFavoriteMatch(1,0,"m0"));
+               on&&off&&g_set.favoriteMatchCount==6&&g_set.favoriteMatches[0].mode==keptModes[6]&&!settingsIsFavoriteMatch(1,0,"m0"));
         RecentMatch decoded[6];
         int n=settingsDecodeMatches("1:0:rust;9:0:rust;1:x:rust;0:2:Bad Key;1:0:rust;garbage;1:3:",decoded,6);
         report("match decoder drops garbage, bad kinds and duplicates",n==1&&decoded[0].mapKey=="rust");

@@ -13,16 +13,17 @@ int runHostConfigTests(Game&) {
 
     // ---- mode enumeration: exactly S&D / Castel / Train are removed, ids tombstoned
     check(PVP_SND == 3 && PVP_CASTEL == 8 && PVP_TRAIN == 10 && PVP_COUNT == 26,
-          "removed mode ids are tombstoned in place (SND=3 CASTEL=8 TRAIN=10 COUNT=19)");
+          "removed mode ids are tombstoned in place (SND=3 CASTEL=8 TRAIN=10 COUNT=26)");
     check(pvpModeRemoved(PVP_SND) && pvpModeRemoved(PVP_CASTEL) && pvpModeRemoved(PVP_TRAIN),
           "Search & Destroy, Castel and The Train are the removed modes");
     {
         const int kept[] = { PVP_TDM, PVP_FFA, PVP_DOM, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_HUNT,
                              PVP_KNIVES, PVP_JUGGERNAUT, PVP_ROCKET_RIOT, PVP_KNOCKOUT, PVP_CHRISTMAS,
-                             PVP_INFECTION, PVP_DEATH_RACE, PVP_HVT };
+                             PVP_INFECTION, PVP_DEATH_RACE, PVP_HVT, PVP_SKYFALL, PVP_PROP, PVP_DERBY,
+                             PVP_LOOT, PVP_EVOLVE, PVP_BLACKBOX, PVP_CONVOY };
         bool allKept = true;
         for (int m : kept) allKept &= pvpModeSelectable(m);
-        check(allKept && pvpSelectableModeCount() == 16, "all 16 surviving PvP modes stay selectable (incl. Hunt/Death Race/HVT/Infection/Evolution)");
+        check(allKept && pvpSelectableModeCount() == 23, "all 23 surviving PvP modes stay selectable (incl. Hunt/Death Race/HVT/Infection/Evolution/new modes)");
     }
     check(!pvpModeSelectable(-1) && !pvpModeSelectable(PVP_COUNT) && !pvpModeRemoved(-1),
           "out-of-range mode ids are neither selectable nor removed");
@@ -69,8 +70,9 @@ int runHostConfigTests(Game&) {
     {
         bool defaultsOn = true, keysValid = true;
         // Stop-bleeding: these experiment toggles default OFF, everything else ON.
+        // mode_convoy now defaults ON (it has its own authored Ambush Pass route).
         auto expectOff = [](const char* key) {
-            for (const char* k : {"chaos_playlist", "grapple_all", "mode_convoy",
+            for (const char* k : {"chaos_playlist", "grapple_all",
                                   "dynamic_events", "emotes", "map_editor"})
                 if (!std::strcmp(key, k)) return true;
             return false;
@@ -103,10 +105,12 @@ int runHostConfigTests(Game&) {
     {
         Config host; host.dropkick = DROPKICK_OFF; host.allowTeamSwitch = false;
         const std::string token = hostcfg::encode(host);
-        check(token == "HC1:dropkick=0,team_switch=0", "encode produces the HC1 token");
+        check(token.rfind("HC1:dropkick=0,team_switch=0,", 0) == 0 && token.size() > 255 && token.size() < (size_t)hostcfg::WIRE_TOKEN_MAX,
+              "encode produces the full HC1 token (larger than the old 255-byte buffer)");
         Config client;   // defaults ON; host value must win
         check(hostcfg::decode(token, client) && client.dropkick == DROPKICK_OFF && !client.allowTeamSwitch,
               "decode applies host values over client defaults");
+        check(hostcfg::encode(client) == token, "the full-length HC1 token round-trips exactly");
         Config future;
         check(hostcfg::decode("HC1:dropkick=2,future_mutator=1,team_switch=1", future) &&
               future.dropkick == DROPKICK_HEAVY && future.allowTeamSwitch,
