@@ -97,6 +97,7 @@ public static class BreachDeathRaceCapture {
 
 # Scenarios use the native Death Race fixture and actual world/objective rendering.
 $cases=@('overview','blue','red','rear','driver','gunner','window','boost','drift','brake','damage','rollover','jump','pickups','ice','cockpit','cockpit-brake','pedals','fork','ring','pursuit','pulse','launch')
+$cases+=@('canyon','storm','trap','stats')
 $cases+=@('freight','grapple','oil','potato','revenge','timber','ice-lake','ridge','rooftop','subway','madness')
 $requested=@($Only | ForEach-Object {$_ -split ','} | Where-Object {$_})
 if(!$requested.Count){$requested=$cases}

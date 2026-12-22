@@ -188,7 +188,8 @@ void testBranches(const Check& check,const DeathRaceObstacle& obstacle){
         auto& car=s.cars[0];place(car,lane.begin-approach,30);
         const int next=int(lane.end*DEATH_RACE_GATES/deathRaceTrackLength());
         bool entered=false,air=false,ice=false,under=false;float height=0,maxStep=0;
-        if(i==timber||i==tunnel){
+        const bool crosses=i==timber||(i==tunnel&&def().crossings>1);
+        if(crosses){
             const int index=i==timber?0:1;
             s.time=(index?18.f:9.f)-(train(index,0).rail.distance-lane.begin)/44-approach/30;
         }
@@ -209,7 +210,7 @@ void testBranches(const Check& check,const DeathRaceObstacle& obstacle){
             if(impacts!=car.impactEvent)logLine("[death-race-route] contact %s at %.2f severity %.2f turn %.3f speed %.2f part %d",
                 lane.name,d,car.pendingImpact,turn,car.speed,car.pendingPart);
             entered|=car.rush.route==i;air|=!car.grounded;ice|=car.surface==1;
-            if(i==timber||i==tunnel){
+            if(crosses){
                 const auto tr=train(i==timber?0:1,s.time);
                 under|=tr.blocked&&std::fabs(d-tr.rail.distance)<2&&car.pos.y<1;
             }
@@ -226,7 +227,7 @@ void testBranches(const Check& check,const DeathRaceObstacle& obstacle){
         if(i==timber)check("all three wooden barricades break for both crews",car.rush.planks==7&&s.cars[1].rush.planks==7);
         if(i==pass)check("ridge climbs above the road",height>5);
         if(i==roof)check("rooftop jump takes off and lands",height>6&&air&&car.grounded);
-        if(i==timber||i==tunnel)check("alternate route clears a moving train underneath",under);
+        if(crosses)check("alternate route clears a moving train underneath",under);
     }
 }
 }

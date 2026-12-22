@@ -1,5 +1,6 @@
 #pragma once
 #include "math.h"
+#include "death_race_circuit.h"
 #include <array>
 #include <functional>
 #include <string>
@@ -66,6 +67,7 @@ struct DeathRaceRush {
     float resetCd=0;   // fair-reset cooldown left; replicated in the circuit wire suffix
     int oils=2,route=-1,planks=0;
     bool finalLap=false,trainStop=false;
+    float mainRoad=0;  // host only: seconds back on the main road while branched
     std::array<DeathRaceSlick,2> slicks;
 };
 struct DeathRacePotato {
@@ -78,6 +80,11 @@ DeathRaceWindow deathRaceWindow(int epoch,float time);
 bool deathRaceFork(int gate);
 DeathRaceTrackPoint deathRaceHoop(int ramp);
 Mat4 deathRaceSeatRotation(float carYaw,float pitch,float roll,float aimYaw);
+// Counted by the host, replicated, shown on the finish screen.
+struct DeathRaceStats {
+    float topSpeed=0,damage=0,bestLap=0,lapStart=0; // m/s, hull+tire points, seconds
+    int hits=0,overtakes=0;
+};
 struct DeathRaceCar {
     Vec3 pos,vel;
     float yaw=0,pitch=0,roll=0,speed=0,steer=0,wheels=0,health=1400;
@@ -97,6 +104,7 @@ struct DeathRaceCar {
     std::array<float,DEATH_RACE_PICKUPS> pickupTimers={};
     DeathRaceArcade arcade;
     DeathRaceRush rush;
+    DeathRaceStats stats;
 };
 enum DeathRacePart { DR_FRONT,DR_REAR,DR_LEFT,DR_RIGHT,DR_TIRE_FL,DR_TIRE_FR,DR_TIRE_RL,DR_TIRE_RR,DR_BODY };
 enum DeathRacePickupKind { DR_NITRO,DR_REPAIR,DR_SHIELD };
@@ -120,6 +128,16 @@ struct DeathRaceState {
     bool derby=false;   // DEMOLITION DERBY preset: stadium arena
     bool derbyFfa=false;// Phase 5: N-car FFA (each driver own car, no gunner)
     float finalAt=-1;
+    // Shootable traps (hazard circuits). trapAt<0 = idle; spent = already
+    // fired this lap. trapHits/trapLap are host only.
+    static constexpr int TRAPS=3;
+    std::array<float,TRAPS> trapAt={{-1,-1,-1}};
+    std::array<bool,TRAPS> trapSpent={};
+    std::array<int,TRAPS> trapLap={},trapHits={};
+    int leader=-1;      // host only, for the overtake count
+    static int rivalOf(int team){return 1-team;}   // two-car circuit rules only
+    bool triggerTrap(int trap,int actor);
+    void hazardTick(float dt);
     void reset(int epoch,const DeathRaceConfig& config=DeathRaceConfig(),bool derbyMode=false,bool ffa=false,int ffaCars=4);
     void roster(const std::vector<DeathRaceActor>&);
     int teamOf(int id)const;

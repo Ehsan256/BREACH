@@ -5,17 +5,20 @@
 
 // The simulation, track markings and pickup renderer all use this layout.
 const std::array<DeathRacePickup,DEATH_RACE_PICKUPS>& deathRacePickups(){
-    static const auto points=[](){std::array<DeathRacePickup,DEATH_RACE_PICKUPS> out;
-        const float fractions[]={.09f,.15f,.28f,.40f,.47f,.55f,.65f,.79f,.88f};
-        for(int i=0;i<DEATH_RACE_PICKUPS;++i){const auto road=deathRaceTrackAt(deathRaceTrackLength()*fractions[i]);
+    static std::array<DeathRacePickup,DEATH_RACE_PICKUPS> sets[circuit::circuitCount];
+    static bool ready[circuit::circuitCount]={};
+    const int id=circuit::active();auto& out=sets[id];
+    if(!ready[id]){
+        for(int i=0;i<DEATH_RACE_PICKUPS;++i){const auto road=deathRaceTrackAt(deathRaceTrackLength()*circuit::def().pickups[i]);
             out[i].pos=road.pos+Vec3(-road.tangent.z,0,road.tangent.x)*(i%2?2.7f:-2.7f);out[i].kind=i%3;}
-        return out;
-    }();return points;
+        ready[id]=true;
+    }
+    return out;
 }
 int deathRaceSurface(const Vec3& pos){
     float side;const auto road=deathRaceProject(pos,&side);const float u=road.distance/deathRaceTrackLength();
-    if((u>.245f&&u<.27f)||(u>.61f&&u<.635f))return 1;
-    if(((u>.36f&&u<.38f)||(u>.83f&&u<.85f))&&std::fabs(side)>3.8f)return 2;
+    for(const auto& span:circuit::def().slippery)if(u>span.from&&u<span.to)return 1;
+    for(const auto& span:circuit::def().drifted)if(u>span.from&&u<span.to&&std::fabs(side)>3.8f)return 2;
     return 0;
 }
 bool DeathRaceState::collect(int team,int index){

@@ -19,15 +19,15 @@ void drawDeathRaceCockpit(Shader&,const DeathRaceCar&,const DeathRaceConfig&,boo
 // under the roof underside (2.225) with the rear sightline crossing the roof
 // slab -- and the gunner eye at y=2.75. These are the seated eye heights the
 // camera, shot-origin validation and head placement should all share:
-// driver 1.78 clears the dash/wheel (top ~1.67) and looks through the rear
-// glass (1.44..2.18); gunner 2.65 sits inside the head hitbox (2.40..2.85)
+// driver 2.00 is the original high first-person view (standing operator offset
+// on the seat), under the roof underside (2.225); gunner 2.65 sits inside the head hitbox (2.40..2.85)
 // and sees over the roof (top ~2.36) to the hood.
-constexpr float DEATH_RACE_DRIVER_EYE_Y=1.78f;
+constexpr float DEATH_RACE_DRIVER_EYE_Y=2.00f;
 constexpr float DEATH_RACE_GUNNER_EYE_Y=2.65f;
 // Eye position in car-local space (x/z match the seat anchors).
 Vec3 deathRaceEyeLocal(int role);
 // Eye height above the deathRaceBody() root, for player.eye / eyeTarget:
-// driver 1.78-(1.10-0.55)=1.23, gunner 2.65-(1.85-0.55)=1.35.
+// driver 2.00-(1.10-0.55)=1.45, gunner 2.65-(1.85-0.55)=1.35.
 float deathRaceEyeOffset(int role);
 // World-space eye for a seat (swap blending stays with the caller).
 Vec3 deathRaceEye(const DeathRaceCar&,int role);

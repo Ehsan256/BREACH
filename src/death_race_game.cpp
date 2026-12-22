@@ -2,6 +2,7 @@
 #include "phase4.h"
 #include "phase5.h"
 #include "death_race_cockpit.h"
+#include "death_race_hazards.h"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -25,7 +26,8 @@ Vec3 Game::deathRaceBody(int id,bool visual)const{
     return seat-deathRaceTransform(*car).transformDir({0,.55f,0});
 }
 bool Game::deathRaceCanFire(int id)const{
-    if(!deathRaceOn())return true;if(id<0)id=pvpLocalId();const auto* p=pvpm.find(id);const auto* c=deathRaceVehicle(id);
+    // Looking back blocks the local trigger itself, so no ammo or rocket is spent.
+    if(!deathRaceOn())return true;if(id<0){if(deathRaceViewState().lookBack)return false;id=pvpLocalId();}const auto* p=pvpm.find(id);const auto* c=deathRaceVehicle(id);
     return race.phase==DR_RACING&&race.weaponsLive(race.teamOf(id))&&!pvpm.over&&p&&p->alive&&c&&c->health>0&&c->respawn<=0&&c->swap<=0&&c->rollover<=0&&
         race.roleOf(id)!=DR_NO_SEAT;
 }
@@ -47,6 +49,7 @@ bool Game::deathRaceMoveLocal(float){
 void Game::deathRaceUpdate(float dt){
     if(!deathRaceOn()||!std::isfinite(dt)||dt<0)return;
     const bool authority=!net.active()||net.isHost();const int me=pvpLocalId();
+    circuit::activate(deathRaceCircuitForMap(mapIndex));   // every PC derives the circuit from the map
     if(race.epoch!=pvpm.epoch){const auto pending=raceRt.pending;DeathRaceConfig cfg=deathRaceLoadConfig();
         const bool derby=pvpm.mode==PVP_DERBY;
         if(derby){cfg.seconds=newmodes::DERBY_TIME;cfg.countdown=3;cfg.health=newmodes::DERBY_HEALTH;cfg.respawn=4;cfg.protection=2;
@@ -118,7 +121,8 @@ void Game::deathRaceUpdate(float dt){
             if(race.derby&&c.driver>=matchset::BOT_ID_BASE&&c.driverAlive&&race.phase==DR_RACING){
                 // Bot driver: pursuit steering toward the nearest rival car
                 // (or a nitro pad when dry), reverse out when wedged.
-                const DeathRaceCar* foe=&race.cars[1-t<race.carCount?1-t:0];
+                // Any other car; 1-t went negative (cars[-1]) from the third car on.
+                const DeathRaceCar* foe=&race.cars[t==0?1:0];
                 float bestD=1e18f;
                 for(int u=0;u<race.carCount;++u){if(u==t)continue;const auto& o=race.cars[u];
                     if(o.respawn>0)continue;const float d=length(o.pos-c.pos);
@@ -305,7 +309,6 @@ int Game::deathRaceRayCar(const Vec3& ro,const Vec3& rd,float maximum,float& hit
     if(result>=0)hit=best;return result;
 }
 bool Game::deathRaceShoot(int weapon,int request,int pellet,const Vec3& origin,const Vec3& dir){
-    if(deathRaceViewState().lookBack)return false;
     if(net.active()&&!net.isHost()){
         std::ostringstream o;o<<std::setprecision(7)<<"DRH "<<race.epoch<<' '<<request<<' '<<airLife(pvpLocalId())<<' '<<weapon<<' '<<pellet<<' '<<origin.x<<' '<<origin.y<<' '<<origin.z<<' '<<dir.x<<' '<<dir.y<<' '<<dir.z;
         net.sendThrowable(o.str(),true);return true;
@@ -320,15 +323,23 @@ bool Game::deathRaceShot(int owner,int epoch,int life,int request,int weapon,int
     if(owner==pvpLocalId()){if(curWeapon!=weapon)return false;config=armoryAppearance(weapons[weapon],weapon);}
     else{const auto* peer=net.findById(owner);if(!peer||peer->weapon!=weapon)return false;if(peer->armoryConfigured)config=peer->armoryConfig;yaw=peer->yaw;pitch=peer->pitch;}
     const Vec3 forward(-std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));
-    if(length2(origin-eye)>9||dot(forward,dir)<.90f)return false;
+    // A moving seat is a snapshot behind on the client: widen with speed.
+    const float slack=3+std::fabs(deathRaceVehicle(owner)->speed)*.25f;
+    if(length2(origin-eye)>slack*slack||dot(forward,dir)<.90f)return false;
     const auto def=armory::resolveWeapon(config);if(def.kind!=0||pellet>=std::max(1,def.pellets))return false;
     auto& lease=raceRt.leases[owner];const bool same=lease.shotLife==life;const bool continued=same&&lease.shot==request;
     if(same&&(request<lease.shot||(continued&&(lease.pellets&(1u<<pellet)))||(!continued&&gameTime-lease.shotAt<60.f/std::max(60.f,def.rpm)*.7f)))return false;
     float maximum=def.range,world;Vec3 normal;if(rayBallistic(origin,dir,maximum,world,normal))maximum=world;
-    float hit;int part=DR_BODY,team=deathRaceRayCar(origin,dir,maximum,hit,race.teamOf(owner),false,&part);if(team<0)return false;
+    float hit=maximum;int part=DR_BODY,team=deathRaceRayCar(origin,dir,maximum,hit,race.teamOf(owner),false,&part);
+    float trapHit;const int target=deathRaceRayTrap(origin,dir,team>=0?hit:maximum,trapHit);
+    if(target>=0){if(!race.triggerTrap(target,owner))return false;raceRt.sync=0;return true;}
+    if(team<0)return false;
     for(const auto& actor:pvpm.pl)if(actor.id!=owner&&actor.alive&&race.teamOf(actor.id)!=race.teamOf(owner)){float distance;bool head;if(deathRaceRayPlayer(actor.id,origin,dir,hit,distance,head))return false;}
     if(!continued){lease.shot=request;lease.shotLife=life;lease.pellets=0;lease.shotAt=gameTime;}lease.pellets|=1u<<pellet;
     deathRaceDamageCar(team,def.damage*weaponFalloff(def,hit),owner,part,DR_DMG_BULLET);return true;
+}
+int Game::deathRaceRayTrap(const Vec3& origin,const Vec3& dir,float maximum,float& hit)const{
+    return deathRaceOn()?hazard::ray(race,origin,dir,maximum,hit):-1;
 }
 void Game::deathRaceKillCrew(int team){
     const int owner=race.cars[team].lastDamager>0?race.cars[team].lastDamager:-1;
@@ -344,7 +355,9 @@ void Game::deathRaceDamageCar(int team,float damage,int owner,int part,int kind)
 }
 void Game::deathRaceBlast(const Vec3& pos,float radius,float damage,int owner){
     if(!deathRaceOn()||(net.active()&&!net.isHost())||radius<=0||damage<=0)return;
-    const auto* p=pvpm.find(owner);if(!p)return;for(int t=0;t<race.carCount;t++)if(t!=race.teamOf(owner)){const Vec3 centre=race.cars[t].pos+Vec3(0,1,0);float d=std::max(0.f,length(centre-pos)-2.1f);
+    const auto* p=pvpm.find(owner);if(!p)return;
+    for(int i=0;i<DeathRaceState::TRAPS;++i)if(hazard::armed(race,i)&&length(hazard::trigger(i)-pos)<radius+hazard::triggerRadius&&race.triggerTrap(i,owner))raceRt.sync=0;
+    for(int t=0;t<race.carCount;t++)if(t!=race.teamOf(owner)){const Vec3 centre=race.cars[t].pos+Vec3(0,1,0);float d=std::max(0.f,length(centre-pos)-2.1f);
         if(d<radius&&lineOfSight(pos+Vec3(0,.12f,0),centre)){
             const auto localBlast=local(race.cars[t],pos);const int part=std::fabs(localBlast.z)>std::fabs(localBlast.x)?(localBlast.z<0?DR_FRONT:DR_REAR):(localBlast.x<0?DR_LEFT:DR_RIGHT);
             deathRaceDamageCar(t,damage*(1-d/radius),owner,part,DR_DMG_BLAST);

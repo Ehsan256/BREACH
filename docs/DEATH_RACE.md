@@ -1,6 +1,6 @@
 # Death Race
 
-Host a LAN lobby, choose **Death Race**, select Blue or Red, and start on **Christmas Circuit**. Use the same build on every computer. Each car has a driver and an exposed rear gunner, and both can shoot. Two solo drivers can race, and the lobby admits at most four people.
+Host a LAN lobby, choose **Death Race**, select Blue or Red, and start on **Christmas Circuit** or **Sunscorch Canyon** (the host picks the map). Use the same build on every computer. Each car has a driver and an exposed rear gunner, and both can shoot. Two solo drivers can race, and the lobby admits at most four people.
 
 | Default control | Action |
 | --- | --- |
@@ -23,7 +23,7 @@ Both seats use the existing arsenal, selected with X, including weapon builds, s
 
 **Fair start.** Weapons stay locked for each car until **eight seconds of racing have passed and that car has passed gate 2**, whichever is later. The HUD counts the lock down, then shows "WEAPONS LIVE AT GATE 2" if the gates are the hold-up. Spawn protection lasts the same eight seconds, and the host damage path enforces the lock as well: a locked car can neither deal nor take weapon damage, so nobody can be wrecked off the line. Driving, Nitro, the launch burst and crew abilities work from green.
 
-**Camera.** First person is the default, from the seated eye (driver 1.78 m, gunner 2.65 m in car space, so the driver clears the dash and sees through the rear glass and the gunner sees over the roof). **V** (the melee binding) toggles a smoothed chase camera behind and above the car; holding **middle mouse** (the ping binding; squad ping is suppressed while seated) flips the view 180 degrees in either mode. The chase camera collides with world geometry: it pulls in fast in front of walls behind the car (1.2 m minimum) and eases back out slowly, in look-back too. All vehicle keys are rebindable in Settings > Controls and prompts show the bound key. The camera is local and cosmetic: aim and shots always use the seated eye, and firing is blocked while looking back.
+**Camera.** First person is the default, from the seated eye (driver 2.00 m, gunner 2.65 m in car space). The driver keeps their own roof and headrest in view; the gunner sees over the roof. **V** (the melee binding) toggles a smoothed chase camera behind and above the car; holding **middle mouse** (the ping binding; squad ping is suppressed while seated) flips the view 180 degrees in either mode. The chase camera collides with world geometry: it pulls in fast in front of walls behind the car (1.2 m minimum) and eases back out slowly, in look-back too. All vehicle keys are rebindable in Settings > Controls and prompts show the bound key. The camera is local and cosmetic: aim and shots always use the seated eye, and the trigger is locked while looking back (no ammo or rocket is spent).
 
 The cockpit has two physical hinged pedals, a stitched steering rim with metal spokes, an instrument hood, vents and switches. The accelerator depresses under forward or reverse throttle; S first presses the brake when moving forward, and Space also presses the brake. Both pedals release when input ends or the driver loses control. The steering wheel turns with the front-wheel steering input. Pedal travel is host-owned, replicated, and interpolated on remote computers.
 
@@ -36,6 +36,18 @@ A killed player returns after two seconds in the same seat. Killing the driver l
 ### Recovery
 
 Hold **Backspace for 0.8 seconds** while travelling under 8 m/s (or while rolled) for a fair reset: the car is placed back on the road in its own lane at no more than its current validated progress and at least 15 metres before the next gate, already rolling at 12 m/s with 2.5 seconds of protection. A reset can therefore never gain progress, skip a gate, or grant repairs, oil or rockets, and it has a **ten-second cooldown** shown on the HUD. Straying off the paved edge onto the 2.5-metre packed-snow shoulder slows the car with drag before the snowbank stops it, so most excursions recover by steering back rather than resetting.
+
+## Sunscorch Canyon
+
+The second circuit is an S-bending desert loop with the same lap rules, gates, pickups, boost pads and crew abilities. Its five side roads are Salt Flat (left, low grip), Old Trestle (left, wooden barriers), Mesa Ledge (right, elevated), Gorge Jump (left) and Mine Shaft (left). One ore train crosses the main road.
+
+**Living sandstorm.** A 320 metre wall of sand travels the lap at 14 m/s. Inside it the air turns thick and Nitro charges 7 points per second faster. Its position comes from the race clock, so every PC sees the same storm; the minimap and a "STORM FRONT" badge show it coming.
+
+**Shootable traps.** Three red targets stand beside the main road: a rockslide, a water tower and a dynamite charge. After weapons are live, either seat can set one off with bullets or a rocket. One second of warning, then six seconds of hazard: rocks (14% hull, heavy slowdown), flooded road (a skid), or a blast (10% hull, two seconds of Nitro jam). A trap hits each car once per activation, including the crew that fired it, and re-arms when the leader starts a new lap. Cars on a side road are safe.
+
+## Race stats
+
+The finish screen compares top speed, best lap, damage dealt, hits landed and overtakes for both crews. The host counts them.
 
 ## Driving and resources
 
@@ -114,18 +126,23 @@ Ten synthesized cues cover the engine, Nitro, wind, skids, tire impacts, fuse be
 
 ## Implementation and networking
 
-- `src/death_race.cpp` / `.h`: driving, Nitro, components, collisions, recovery, gates and bounded state codec.
+- `src/death_race.cpp` / `.h`: driving, Nitro, components, collisions, recovery, gates and stats.
+- `src/death_race_circuit.cpp` / `.h`: everything that differs between the two maps. The active circuit is chosen from the map id.
+- `src/death_race_hazards.cpp` / `.h`: sandstorm and traps.
 - `src/death_race_track.cpp` defines the pickup layout, per-crew collection and winter surface rules.
 - `src/death_race_arcade.cpp` calculates pursuit, slipstream, drift rewards, crew abilities, event timing, split gates and ring crossings.
 - `src/death_race_rush.cpp` manages Hot Potato, towing, oil, revenge, the final lap, next-gate guidance, the fair reset and main-road boost pads.
 - `src/death_race_routes.cpp` and `src/death_race_layout.cpp` share route geometry, rail timing and surface heights between the driving simulation and map; route driving also owns the soft shoulder and forgiving branch entry/exit.
 - `src/death_race_rush_render.cpp` and `src/death_race_rush_fx.cpp` draw the trains, gates, boards, hook, slicks and charge and handle the HUD, particles and sound.
 - `src/death_race_game.cpp`: input leases, authoritative weapon/component hits, crew lifecycle and local prediction.
-- `src/death_race_render.cpp`, `death_race_glass.cpp`, `death_race_effects.cpp`: cached meshes, glass, HUD, local particles, camera and sound.
+- `src/death_race_models.cpp` (car meshes, shared with Convoy), `death_race_render.cpp`, `death_race_hud.cpp`, `death_race_glass.cpp`, `death_race_effects.cpp`: drawing, HUD, particles, camera and sound.
+- `src/level_death_race.cpp` also builds the shared road; `src/level_death_race_canyon.cpp` adds the desert scenery.
 - `src/death_race_cockpit.cpp` / `.h`: physical wheel and pedal transforms, instrument values, cached dashboard geometry, animated gauges, the shared seated eye heights and the local first-person/chase/look-back camera state.
 - `src/level_death_race.cpp`: visible ice, warning signs, snowbanks, edge lines and soft shoulders, edge chicanes, painted chevrons and boost pads on the existing Christmas circuit.
 - `src/audio.cpp`, `game_update.cpp`, `game_net.cpp`: appended audio cues, bounded headlight pools and seated presentation.
 - `assets/tuning/death_race.json`: editable, validated gameplay values; restart the match after changing them.
+
+The whole game is at network protocol 107; every PC needs the same build. Trap state and race stats ride the circuit suffix, encoded in `src/death_race_wire.cpp` with the rest of the snapshot.
 
 The host owns health, components, pickups, shields, roles, checkpoints, crew actions, the launcher budget and results. Inputs expire after a short lease and travel at 30 Hz. Vehicle snapshots run at 20 Hz, with reliable round, role and objective transitions. Clients predict driving and interpolate remote cars. Prediction never grants damage, repairs or progress. Epoch, life, sequence and seat revision checks reject stale actions. Protocol 96 adds a fixed-width suffix in `src/death_race_wire.cpp` for the new race state and four oil patches. The fair-start lock needs no new wire fields (race time, gates and protection already replicate). Since protocol 98 the suffix also carries each car's launcher ammo and fair-reset cooldown (97 chars, was 91), so clients show the real ROCKETS n/2 badge (red at zero) and reset countdown instead of guessing; the host still rejects extra remote rockets. Every PC in the lobby needs the same build.
 

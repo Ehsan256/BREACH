@@ -14,7 +14,7 @@ void Game::deathRaceEffects(float dt){
     const bool emit=dt>0&&raceRt.fxClock<=0;if(emit)raceRt.fxClock=gfxQuality? .05f:.1f;
     const int own=race.teamOf(pvpLocalId());const Vec3 eye=cameraPos();
     raceRt.passBanner=std::max(0.f,raceRt.passBanner-dt);
-    if(own>=0&&race.phase==DR_RACING){
+    if(own>=0&&own<2&&!race.derby&&race.phase==DR_RACING){   // gates, lead changes and events are circuit-only
         const float lead=deathRaceProgress(race.cars[0])-deathRaceProgress(race.cars[1]);
         if(std::fabs(lead)>2){
             const int ahead=lead>0?0:1;
@@ -28,9 +28,7 @@ void Game::deathRaceEffects(float dt){
         // missed gate, and a reset prompt when genuinely stuck. The 3D
         // beacon/arrow (death_race_rush_render.cpp) shows where to go.
         {
-            static float warnAt=-9,stuckSince=-1;
-            static int warnEpoch=-1;
-            if(warnEpoch!=race.epoch){warnEpoch=race.epoch;warnAt=-9;stuckSince=-1;}
+            float& warnAt=raceRt.warnAt;float& stuckSince=raceRt.stuckSince;
             const auto& me=race.cars[own];
             const auto guide=circuit::guidance(race,own);
             const bool stuck=me.driverAlive&&me.respawn<=0&&me.finishAt<0&&
@@ -94,7 +92,7 @@ void Game::deathRaceEffects(float dt){
                 deathRaceNotice(c.lastPickup==DR_NITRO?"NITRO PICKUP / CHARGE RESTORED":c.lastPickup==DR_REPAIR?"REPAIR / TIRE AND HULL RESTORED":"SHIELD ACTIVE");}
             if(c.landingEvent!=before.landingEvent){audio.playAt(SND_LAND,c.pos,eye,cameraRight(),.25f+c.landing*.5f,.7f);
                 for(int i=0;i<10;++i)particle(c.pos+Vec3(std::sin(i*2.f)*1.2f,.3f,std::cos(i*2.f)*1.7f),{std::sin(i*2.f)*3,1.4f,std::cos(i*2.f)*3},{.7f,.79f,.87f},.55f,.18f,3,false,true);}
-            if(t==own&&c.surface!=before.surface&&c.surface>0)deathRaceNotice(c.surface==1?"ICE / REDUCED TRACTION":"DEEP SNOW / KEEP TO THE ROAD");
+            if(t==own&&c.surface!=before.surface&&c.surface>0)deathRaceNotice(c.surface==1?circuit::def().slipperyNotice:circuit::def().driftNotice);
         }
         if(live&&c.health<race.config.health*.3f)particle(model.transformPoint({0,1.3f,-1.6f}),{0,1.6f,0},{.16f,.18f,.20f},1.3f,.22f,3);
         if(live&&c.zones[DR_REAR]<race.config.zoneHealth*.3f)particle(model.transformPoint({.7f,.7f,2.5f}),back*2+Vec3(0,.4f,0),{.22f,.23f,.25f},.7f,.16f,3);

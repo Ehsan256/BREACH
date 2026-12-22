@@ -980,6 +980,7 @@ private:
     void deathRaceAnchor();
     bool deathRaceRayPlayer(int,const Vec3&,const Vec3&,float,float&,bool&) const;
     int deathRaceRayCar(const Vec3&,const Vec3&,float,float&,int skipTeam=-1,bool visual=false,int* part=nullptr) const;
+    int deathRaceRayTrap(const Vec3&,const Vec3&,float,float&) const;
     bool deathRaceShoot(int,int,int,const Vec3&,const Vec3&);
     bool deathRaceShot(int,int,int,int,int,int,const Vec3&,const Vec3&);
     void deathRaceBlast(const Vec3&,float,float,int);
@@ -989,6 +990,7 @@ private:
     void deathRaceHud();
     void deathRaceRushHud();
     void deathRaceRushDraw();
+    void deathRaceHazardDraw();
     void deathRaceRushEffects(float);
     void deathRaceEffects(float);
     void deathRaceNotice(const std::string&);
