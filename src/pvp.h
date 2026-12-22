@@ -25,11 +25,11 @@ constexpr int PVP_DSHK_WEAPON = -7; // Only host-simulated emplacement fire may 
 #include <string>
 #include <vector>
 
-enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_HUNT, PVP_TRAIN, PVP_KNIVES, PVP_JUGGERNAUT, PVP_ROCKET_RIOT, PVP_KNOCKOUT, PVP_CHRISTMAS, PVP_INFECTION, PVP_DEATH_RACE, PVP_HVT, PVP_COUNT };
-inline bool pvpFixedArenaMode(int mode) { return mode == PVP_DEATH_RACE || mode == PVP_CHRISTMAS || mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT; }
+enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_HUNT, PVP_TRAIN, PVP_KNIVES, PVP_JUGGERNAUT, PVP_ROCKET_RIOT, PVP_KNOCKOUT, PVP_CHRISTMAS, PVP_INFECTION, PVP_DEATH_RACE, PVP_HVT, PVP_SKYFALL, PVP_COUNT };
+inline bool pvpFixedArenaMode(int mode) { return mode == PVP_DEATH_RACE || mode == PVP_CHRISTMAS || mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT || mode == PVP_SKYFALL; }
 inline bool pvpRocketArenaMode(int mode) { return mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT; }
-inline bool pvpIndividualMode(int mode) { return mode == PVP_CHRISTMAS || mode == PVP_FFA || mode == PVP_EVOLUTION || mode == PVP_KNIVES || mode == PVP_JUGGERNAUT || mode == PVP_ROCKET_RIOT; }
-inline bool pvpDronesInMode(int mode) { return mode != PVP_DEATH_RACE && mode != PVP_CHRISTMAS && mode != PVP_HUNT && mode != PVP_WW2 && mode != PVP_INFECTION && mode != PVP_HVT && !pvpRocketArenaMode(mode); }
+inline bool pvpIndividualMode(int mode) { return mode == PVP_CHRISTMAS || mode == PVP_FFA || mode == PVP_EVOLUTION || mode == PVP_KNIVES || mode == PVP_JUGGERNAUT || mode == PVP_ROCKET_RIOT || mode == PVP_SKYFALL; }
+inline bool pvpDronesInMode(int mode) { return mode != PVP_DEATH_RACE && mode != PVP_CHRISTMAS && mode != PVP_HUNT && mode != PVP_WW2 && mode != PVP_INFECTION && mode != PVP_HVT && mode != PVP_SKYFALL && !pvpRocketArenaMode(mode); }
 extern const char* const PVP_MODE_NAMES[PVP_COUNT];
 extern const char* const PVP_MODE_DESC[PVP_COUNT];
 static const int PVP_MAX_PLAYERS = 16;
@@ -43,8 +43,8 @@ struct PvpPoint { Vec3 pos; float radius = 4.5f; char name = 'A'; };
 
 struct PvpRules {
     unsigned modeMask = 127;                        // bit per PvpMode this map supports
-    int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250, PVP_EVOLUTION_STAGES, 75, 1, 1, 1, 20, 0, 0, 0, 0, 0, 0, 0 };
-    float timeLimit[PVP_COUNT] = { 600, 600, 600, 0, 600, 600, 0, 600, 0, 600, 600, 480, 300, 300, 300, 300, 0, 0, 480 }; // Evolution ends only with the final katana kill
+    int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250, PVP_EVOLUTION_STAGES, 75, 1, 1, 1, 20, 0, 0, 0, 0, 0, 0, 0, 6 };
+    float timeLimit[PVP_COUNT] = { 600, 600, 600, 0, 600, 600, 0, 600, 0, 600, 600, 480, 300, 300, 300, 300, 0, 0, 480, 240 }; // Evolution ends only with the final katana kill
     float protectTime = 2.0f;                       // spawn protection after (re)spawn; ends early when the protected player fires
     float respawnDelay = 2.0f;
     float dangerRadius = 12.0f;                     // candidates closer than this to a living enemy are rejected
@@ -70,6 +70,7 @@ struct PvpRules {
     bool christmasAuthored = false;
     bool deathRaceAuthored = false;
     bool hvtAuthored = false;
+    bool skyfallAuthored = false;
     std::vector<Vec3> hvtPath;                  // payload waypoints (HVT escort mode)
     float riotRotate = 25.f, riotVertical = 1.8f;
     Vec3 castleFlag[2], castleHomeMin[2], castleHomeMax[2];
@@ -83,6 +84,7 @@ struct PvpRules {
         if (mode < 0 || mode >= PVP_COUNT || !(modeMask & (1u << mode))) return false;
         if (mode == PVP_DEATH_RACE && !deathRaceAuthored) return false;
         if (mode == PVP_CHRISTMAS && !christmasAuthored) return false;
+        if (mode == PVP_SKYFALL && (!skyfallAuthored || ffa.empty())) return false;
         if (mode == PVP_KNOCKOUT && (!knockoutAuthored || team[0].empty() || team[1].empty())) return false;
         if (mode == PVP_HUNT && !huntAuthored) return false;
         if (mode == PVP_TRAIN && !trainAuthored) return false;
@@ -155,6 +157,7 @@ struct PvpPlayer {
     float protectUntil = 0;     // match time
     bool respawnRequested = true; // Game human deaths wait for explicit input; pure match users retain automatic respawn.
     float respawnAt = -1;       // match time when dead
+    int knockBy = -1, knockWeapon = -1; float knockAt = 0;   // SKYFALL: last shove this life, credits the ring-out
     Vec3 pos;
 };
 struct PvpPointState { int owner = -1; float progress = 0; int present[2] = { 0, 0 }; };   // progress +1 = team 0 side, -1 = team 1 side
@@ -243,6 +246,9 @@ struct PvpMatch {
         return teamMode() && a.team == b.team;
     }
     bool isProtected(int id) const;
+    float skyfallRadius() const;                          // current safe ring (skyfall.cpp)
+    void skyfallKnock(int attacker, int victim, int weapon);
+    int skyfallCredit(int victim) const;                  // who shoved this player last, -1 = own fault
     bool canDamage(int attacker, int victim) const;       // alive, not friendly, victim not under spawn protection
     void noteFire(int id, bool hit, bool head);           // shots / hits / headshots; the first shot ends spawn protection
     void noteDamage(int id, float dmg) { if (PvpPlayer* p = find(id)) p->damage += dmg; }

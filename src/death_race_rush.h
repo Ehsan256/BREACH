@@ -10,8 +10,6 @@ constexpr float hotSeconds=12,revengeTime=8;
 // Road recovery: a soft snow shoulder past the paved edge, then the clamp.
 constexpr float shoulderWidth=2.5f,branchEntryMeters=30,branchEntrySide=4.5f;
 constexpr float resetHold=.8f,resetCooldown=10,resetRollingSpeed=12,resetProtect=2.5f;
-constexpr int lake=0,timber=1,pass=2,roof=3,tunnel=4,routeCount=5;
-struct Route { const char* name;float begin,end,side,offset,halfWidth; };
 const std::array<Route,routeCount>& routes();
 float spread(int id,float d);
 float routeHeight(int id,float d);
@@ -43,7 +41,6 @@ Guidance guidance(const DeathRaceState&,int team);
 bool fairReset(DeathRaceState&,int team);
 float resetCooldownLeft(const DeathRaceState&,int team);
 // Main-road boost pads (opposite the branch side, so the main road pays too).
-struct BoostPad { float distance,side; };
 const std::array<BoostPad,4>& boostPads();
 bool hookTarget(const DeathRaceState&,int team);
 bool deploy(DeathRaceState&,int team,int actor,int action);

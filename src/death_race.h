@@ -1,5 +1,6 @@
 #pragma once
 #include "math.h"
+#include "death_race_circuit.h"
 #include <array>
 #include <functional>
 #include <string>
@@ -63,8 +64,10 @@ struct DeathRaceArcade {
 struct DeathRaceSlick { Vec3 pos;float life=0; };
 struct DeathRaceRush {
     float hook=0,hookCooldown=0,oilCooldown=0,skid=0,revenge=0;
+    float resetCd=0;   // fair-reset cooldown left; replicated in the circuit wire suffix
     int oils=2,route=-1,planks=0;
     bool finalLap=false,trainStop=false;
+    float mainRoad=0;  // host only: seconds back on the main road while branched
     std::array<DeathRaceSlick,2> slicks;
 };
 struct DeathRacePotato {
@@ -77,6 +80,11 @@ DeathRaceWindow deathRaceWindow(int epoch,float time);
 bool deathRaceFork(int gate);
 DeathRaceTrackPoint deathRaceHoop(int ramp);
 Mat4 deathRaceSeatRotation(float carYaw,float pitch,float roll,float aimYaw);
+// Counted by the host, replicated, shown on the finish screen.
+struct DeathRaceStats {
+    float topSpeed=0,damage=0,bestLap=0,lapStart=0; // m/s, hull+tire points, seconds
+    int hits=0,overtakes=0;
+};
 struct DeathRaceCar {
     Vec3 pos,vel;
     float yaw=0,pitch=0,roll=0,speed=0,steer=0,wheels=0,health=1400;
@@ -94,6 +102,7 @@ struct DeathRaceCar {
     std::array<float,DEATH_RACE_PICKUPS> pickupTimers={};
     DeathRaceArcade arcade;
     DeathRaceRush rush;
+    DeathRaceStats stats;
 };
 enum DeathRacePart { DR_FRONT,DR_REAR,DR_LEFT,DR_RIGHT,DR_TIRE_FL,DR_TIRE_FR,DR_TIRE_RL,DR_TIRE_RR,DR_BODY };
 enum DeathRacePickupKind { DR_NITRO,DR_REPAIR,DR_SHIELD };
@@ -108,11 +117,22 @@ Vec3 deathRaceSeat(const DeathRaceCar&,int role);
 float deathRaceProgress(const DeathRaceCar&);
 struct DeathRaceState {
     int epoch=0,sequence=0,phase=DR_WAITING,winner=-1,event=0;
-    float time=0,left=480,countdown=5,missing[2]={0,0};
+    float time=0,left=480,countdown=5,missing[2]={};
     DeathRaceConfig config;
-    std::array<DeathRaceCar,2> cars;
+    static constexpr int MAX_CARS=2;
+    std::array<DeathRaceCar,MAX_CARS> cars;
     DeathRacePotato potato;
     float finalAt=-1;
+    // Shootable traps (hazard circuits). trapAt<0 = idle; spent = already
+    // fired this lap. trapHits/trapLap are host only.
+    static constexpr int TRAPS=3;
+    std::array<float,TRAPS> trapAt={{-1,-1,-1}};
+    std::array<bool,TRAPS> trapSpent={};
+    std::array<int,TRAPS> trapLap={},trapHits={};
+    int leader=-1;      // host only, for the overtake count
+    static int rivalOf(int team){return 1-team;}   // two-car circuit rules only
+    bool triggerTrap(int trap,int actor);
+    void hazardTick(float dt);
     void reset(int epoch,const DeathRaceConfig& config=DeathRaceConfig());
     void roster(const std::vector<DeathRaceActor>&);
     int teamOf(int id)const;
@@ -132,7 +152,7 @@ struct DeathRaceState {
     bool damage(int team,float amount,int attacker,int part=DR_BODY,int kind=DR_DMG_GENERIC);
     bool collect(int team,int pickup);
     void recover(int team,bool wreck);
-    void tick(float dt,const std::vector<DeathRaceActor>&,const std::array<DeathRaceInput,2>&,const DeathRaceObstacle& blocked={});
+    void tick(float dt,const std::vector<DeathRaceActor>&,const std::array<DeathRaceInput,MAX_CARS>&,const DeathRaceObstacle& blocked={});
 };
 std::string deathRaceEncode(const DeathRaceState&);
 bool deathRaceDecode(const std::string&,DeathRaceState&);

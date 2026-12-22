@@ -14,7 +14,7 @@ void Game::deathRaceEffects(float dt){
     const bool emit=dt>0&&raceRt.fxClock<=0;if(emit)raceRt.fxClock=gfxQuality? .05f:.1f;
     const int own=race.teamOf(pvpLocalId());const Vec3 eye=cameraPos();
     raceRt.passBanner=std::max(0.f,raceRt.passBanner-dt);
-    if(own>=0&&race.phase==DR_RACING){
+    if(own>=0&&own<2&&race.phase==DR_RACING){
         const float lead=deathRaceProgress(race.cars[0])-deathRaceProgress(race.cars[1]);
         if(std::fabs(lead)>2){
             const int ahead=lead>0?0:1;
@@ -28,9 +28,7 @@ void Game::deathRaceEffects(float dt){
         // missed gate, and a reset prompt when genuinely stuck. The 3D
         // beacon/arrow (death_race_rush_render.cpp) shows where to go.
         {
-            static float warnAt=-9,stuckSince=-1;
-            static int warnEpoch=-1;
-            if(warnEpoch!=race.epoch){warnEpoch=race.epoch;warnAt=-9;stuckSince=-1;}
+            float& warnAt=raceRt.warnAt;float& stuckSince=raceRt.stuckSince;
             const auto& me=race.cars[own];
             const auto guide=circuit::guidance(race,own);
             const bool stuck=me.driverAlive&&me.respawn<=0&&me.finishAt<0&&
@@ -49,7 +47,7 @@ void Game::deathRaceEffects(float dt){
                     if(guide.cooldown>0)
                         std::snprintf(line,sizeof line,"RESET READY IN %.0f S",std::ceil(guide.cooldown));
                     else
-                        std::snprintf(line,sizeof line,"HOLD BACKSPACE TO RESET");
+                        std::snprintf(line,sizeof line,"HOLD %s TO RESET",keyName(g_set.key[ACT_VEHICLE_RESET]).c_str());
                     deathRaceNotice(line);warnAt=race.time;
                 }
             }
@@ -62,7 +60,7 @@ void Game::deathRaceEffects(float dt){
         if((!emit&&!event)||!fxRoom(12)||length2(pos-eye)>85*85)return;
         Particle p;p.pos=pos;p.vel=vel;p.color=color;p.life=p.maxLife=life;p.size0=size;p.size1=size*2;p.alpha=glow?.75f:.3f;p.additive=glow;p.texKind=kind;p.drag=1.5f;p.gravity=glow?0:1;p.streak=kind==0?.12f:0;fx.ps.push_back(p);
     };
-    for(int t=0;t<2;++t){const auto& c=raceRt.visual[t];const auto& before=raceRt.effects[t];
+    for(int t=0;t<DeathRaceState::MAX_CARS;++t){const auto& c=raceRt.visual[t];const auto& before=raceRt.effects[t];
         const float speed=std::fabs(c.speed),rate=clampf(speed/race.config.topSpeed,0,1.6f);const bool live=c.driver&&c.respawn<=0&&race.phase!=DR_FINISHED;
         const Mat4 model=deathRaceTransform(c);const Vec3 back=model.transformDir({0,0,1});
         if(raceRt.effectsReady){
@@ -85,7 +83,7 @@ void Game::deathRaceEffects(float dt){
                 for(int i=0;i<4;++i)if(c.tires[i]==0&&before.tires[i]>0){audio.playAt(SND_RACE_TIRE,at,eye,cameraRight(),.6f,.7f);deathRaceNotice(t==own?"TIRE PUNCTURED / FIND REPAIR":"ENEMY TIRE PUNCTURED");}
             }
             if(c.impactEvent!=before.impactEvent){audio.playAt(SND_IMPACT_METAL,c.pos,eye,cameraRight(),.35f+c.impact*.4f,.65f);}
-            if(c.rollover>0&&before.rollover==0&&t==own)deathRaceNotice("CRASH / BACKSPACE TO RECOVER FASTER");
+            if(c.rollover>0&&before.rollover==0&&t==own)deathRaceNotice("CRASH / "+keyName(g_set.key[ACT_VEHICLE_RESET])+" TO RECOVER FASTER");
             if(c.health<race.config.health*.3f&&before.health>=race.config.health*.3f&&t==own)deathRaceNotice("CRITICAL ARMOR / FIND REPAIR");
             if(c.respawn==0&&before.respawn>0&&t==own){audio.play(SND_PICKUP_ARMOR,.4f);deathRaceNotice("VEHICLE RESTORED");}
             if(c.driverAlive!=before.driverAlive&&!c.driverAlive&&t!=own)deathRaceNotice("ENEMY DRIVER DOWN");
@@ -94,7 +92,7 @@ void Game::deathRaceEffects(float dt){
                 deathRaceNotice(c.lastPickup==DR_NITRO?"NITRO PICKUP / CHARGE RESTORED":c.lastPickup==DR_REPAIR?"REPAIR / TIRE AND HULL RESTORED":"SHIELD ACTIVE");}
             if(c.landingEvent!=before.landingEvent){audio.playAt(SND_LAND,c.pos,eye,cameraRight(),.25f+c.landing*.5f,.7f);
                 for(int i=0;i<10;++i)particle(c.pos+Vec3(std::sin(i*2.f)*1.2f,.3f,std::cos(i*2.f)*1.7f),{std::sin(i*2.f)*3,1.4f,std::cos(i*2.f)*3},{.7f,.79f,.87f},.55f,.18f,3,false,true);}
-            if(t==own&&c.surface!=before.surface&&c.surface>0)deathRaceNotice(c.surface==1?"ICE / REDUCED TRACTION":"DEEP SNOW / KEEP TO THE ROAD");
+            if(t==own&&c.surface!=before.surface&&c.surface>0)deathRaceNotice(c.surface==1?circuit::def().slipperyNotice:circuit::def().driftNotice);
         }
         if(live&&c.health<race.config.health*.3f)particle(model.transformPoint({0,1.3f,-1.6f}),{0,1.6f,0},{.16f,.18f,.20f},1.3f,.22f,3);
         if(live&&c.zones[DR_REAR]<race.config.zoneHealth*.3f)particle(model.transformPoint({.7f,.7f,2.5f}),back*2+Vec3(0,.4f,0),{.22f,.23f,.25f},.7f,.16f,3);

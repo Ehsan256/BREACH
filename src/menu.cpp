@@ -26,19 +26,21 @@ int menuJuggernautMap() {
     if(const auto* map=mapDefByKey("shipment"))return map->id;
     return 0;
 }
-int menuFixedArenaMap(int pvp) {
-    return pvp==PVP_DEATH_RACE?deathRaceMapId():pvp==PVP_CHRISTMAS?christmasMapId():pvp==PVP_KNOCKOUT?knockoutMapId():rocketRiotMapId();
+int menuFixedArenaMap(int pvp,int current) {
+    // Death Race has two circuits, so an already chosen one stays chosen.
+    return pvp==PVP_DEATH_RACE?(isDeathRaceMap(current)?current:deathRaceMapId()):pvp==PVP_CHRISTMAS?christmasMapId():pvp==PVP_KNOCKOUT?knockoutMapId():pvp==PVP_SKYFALL?skyfallMapId():rocketRiotMapId();
 }
 // The one rule for which battlefields a mode may use (browser, setup, Quick Play).
 bool menuMapAllowed(int map,int mode,int pvp) {
     if(map<0||map>=mapDefCount())return false;
     const bool dm=mode==MODE_DEATHMATCH;
-    if(map==deathRaceMapId()&&mode!=MODE_PRACTICE&&!(dm&&pvp==PVP_DEATH_RACE))return false;
+    if(isDeathRaceMap(map)&&mode!=MODE_PRACTICE&&!(dm&&pvp==PVP_DEATH_RACE))return false;
     if(map==cookieLandMapId()&&mode!=MODE_PRACTICE&&!(dm&&(pvp==PVP_EVOLUTION||pvp==PVP_INFECTION)))return false;
     if(!(dm&&pvp==PVP_INFECTION)&&mode!=MODE_PRACTICE) {
         if(map==christmasMapId()&&!(dm&&pvp==PVP_CHRISTMAS))return false;
         if(map==rocketRiotMapId()&&!(dm&&pvp==PVP_ROCKET_RIOT))return false;
         if(map==knockoutMapId()&&!(dm&&pvp==PVP_KNOCKOUT))return false;
+        if(map==skyfallMapId()&&!(dm&&pvp==PVP_SKYFALL))return false;
     }
     if(dm&&pvp==PVP_HUNT)return huntMapFor(map)!=nullptr;
     if(mapDef(map).hidden)return false;
@@ -46,14 +48,14 @@ bool menuMapAllowed(int map,int mode,int pvp) {
         const auto* rules=pvpRulesForMap(map);
         if(!rules||!rules->supports(pvp))return false;
         if(pvp==PVP_INFECTION)return infectionMapSupported(map);
-        if(pvpFixedArenaMode(pvp))return map==menuFixedArenaMap(pvp);
+        if(pvpFixedArenaMode(pvp))return map==menuFixedArenaMap(pvp,map);
         if(pvp==PVP_WW2)return map==worldWarMapId()||map==woodenPalaceMapId();
         if(pvp==PVP_TRAIN)return map==trainMapId();
         return true;
     }
     return map!=trainMapId()||mode==MODE_PRACTICE;
 }
-bool menuQuickMode(int pvp) { return pvp>=0&&pvp<PVP_COUNT&&pvp!=PVP_HUNT&&pvp!=PVP_INFECTION&&pvp!=PVP_DEATH_RACE&&pvp!=PVP_HVT; }   // those need people or specific maps
+bool menuQuickMode(int pvp) { return pvp>=0&&pvp<PVP_COUNT&&pvp!=PVP_HUNT&&pvp!=PVP_INFECTION&&pvp!=PVP_DEATH_RACE&&pvp!=PVP_HVT&&pvp!=PVP_SKYFALL; }   // those need people or specific maps
 
 // controller button bindings (SETTINGS > CONTROLS)
 static unsigned short* padSlot(int i) {
@@ -335,15 +337,15 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_MODE, "GAME MODE", gameMode==MODE_DEATHMATCH?PVP_MODE_NAMES[clampInt(pvpSel,0,PVP_COUNT-1)]:MODE_NAMES[(int)gameMode], KIND_BUTTON);
             if(gameMode==MODE_DEATHMATCH&&!pvpIndividualMode(pvpSel)&&pvpSel!=PVP_HUNT&&pvpSel!=PVP_INFECTION)add(RID_TEAM,pvpSel==PVP_WW2?"YOUR FACTION":"YOUR TEAM",pvpTeamName(net.preferredTeam()==1?1:0,pvpSel),KIND_CHOICE);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_HUNTCLASS,"SURVIVOR CLASS",huntClassName(hunt.localClass),KIND_CHOICE);
-            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_BUTTON,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpFixedArenaMode(pvpSel))));
+            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_BUTTON,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||(pvpFixedArenaMode(pvpSel)&&pvpSel!=PVP_DEATH_RACE))));
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_INFECTION)add(RID_INFECTION_CLASS,"CHOOSE YOUR INFECTED",infectionClassDef(infectionPreference).name,KIND_BUTTON);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_INFECTION)add(RID_INFECTION_RESPAWNS,"ZOMBIE RESPAWNS",std::to_string(matchApplied.infectionRespawns)+" PER ZOMBIE",KIND_CHOICE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_RECON,"RECON GADGET",matchApplied.evolutionDogs?"DOGS - 3 PER LIFE / REACH TO REVEAL":"DRONES - CLASSIC SCAN",KIND_CHOICE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_CHAOS,"ARENA CHAOS",matchApplied.evolutionChaos?"ON - GRAVITY / LAUNCH PADS / OVERCLOCK":"OFF - CLASSIC EVOLUTION",KIND_TOGGLE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CHRISTMAS)add(RID_CHRISTMAS_STAGES,"CHRISTMAS STAGES",christmasStageSelectionName(matchApplied.christmasStageSelection),KIND_CHOICE,0,!net.active()||net.isHost());
 
-            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_HUNT&&pvpSel!=PVP_DEATH_RACE&&!net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
-            if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel)&&pvpSel!=PVP_DEATH_RACE)add(RID_WEAPON,"LOADOUT",pvpSel==PVP_CHRISTMAS?"SANTA: ALL GUNS / COOKIES: SNOWBALLS":"RPG-7 ONLY / UNLIMITED RESERVE",KIND_CHOICE,0,false);else if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_WEAPON,"LOADOUT","FIXED BY HUNTER / SURVIVOR CLASS",KIND_CHOICE,0,false);
+            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_HUNT&&!net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
+            if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel)&&pvpSel!=PVP_DEATH_RACE)add(RID_WEAPON,"LOADOUT",pvpSel==PVP_CHRISTMAS?"SANTA: ALL GUNS / COOKIES: SNOWBALLS":pvpSel==PVP_SKYFALL?"FLINT-KNOCK ONLY / SHRINKING PLATFORM":"RPG-7 ONLY / UNLIMITED RESERVE",KIND_CHOICE,0,false);else if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_WEAPON,"LOADOUT","FIXED BY HUNTER / SURVIVOR CLASS",KIND_CHOICE,0,false);
             else if (const auto* loadout=armory::activeLoadout(prog::g_prof.inventory))
                 add(RID_ARSENAL,"LOADOUT",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"WWII USES FACTION ARSENAL":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION USES LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"KNIVES ONLY - NO FIREARMS":loadout->name,KIND_BUTTON);
             else add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"THROWING KNIVES ONLY":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2||pvpSel==PVP_KNIVES)));
@@ -358,10 +360,10 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_SKIN, "CHARACTER",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?(net.preferredTeam()==1?"AXIS FIELD UNIFORM":"ALLIED INFANTRY UNIFORM"):skinName(g_set.skin), KIND_BUTTON,0,!(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2));
             add(RID_MODE, "GAME MODE", gameMode==MODE_DEATHMATCH?PVP_MODE_NAMES[clampInt(pvpSel,0,PVP_COUNT-1)]:MODE_NAMES[(int)gameMode], KIND_BUTTON);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_HUNTCLASS,"SURVIVOR CLASS",huntClassName(hunt.localClass),KIND_CHOICE);
-            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_BUTTON,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpFixedArenaMode(pvpSel))));
+            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_BUTTON,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||(pvpFixedArenaMode(pvpSel)&&pvpSel!=PVP_DEATH_RACE))));
 
-            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_HUNT&&pvpSel!=PVP_DEATH_RACE&&!net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
-            if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel)&&pvpSel!=PVP_DEATH_RACE)add(RID_WEAPON,"LOADOUT",pvpSel==PVP_CHRISTMAS?"SANTA: ALL GUNS / COOKIES: SNOWBALLS":"RPG-7 ONLY / UNLIMITED RESERVE",KIND_CHOICE,0,false);else if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_WEAPON,"LOADOUT","FIXED BY HUNTER / SURVIVOR CLASS",KIND_CHOICE,0,false);
+            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_HUNT&&!net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
+            if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel)&&pvpSel!=PVP_DEATH_RACE)add(RID_WEAPON,"LOADOUT",pvpSel==PVP_CHRISTMAS?"SANTA: ALL GUNS / COOKIES: SNOWBALLS":pvpSel==PVP_SKYFALL?"FLINT-KNOCK ONLY / SHRINKING PLATFORM":"RPG-7 ONLY / UNLIMITED RESERVE",KIND_CHOICE,0,false);else if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_WEAPON,"LOADOUT","FIXED BY HUNTER / SURVIVOR CLASS",KIND_CHOICE,0,false);
             else if (const auto* loadout=armory::activeLoadout(prog::g_prof.inventory))
                 add(RID_ARSENAL,"LOADOUT",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"WWII USES FACTION ARSENAL":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION USES LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"KNIVES ONLY - NO FIREARMS":loadout->name,KIND_BUTTON);
             else add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"THROWING KNIVES ONLY":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2||pvpSel==PVP_KNIVES)));
@@ -424,7 +426,7 @@ void Game::menuSetRole(int role) {
         netMode = 1; pvpBotCount = 0;
         if (!infectionMapSupported(mapIndex)) mapIndex = MAP_NIGHT;
     }
-    if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel)){netMode=1;if(mapIndex!=(menuFixedArenaMap(pvpSel))){mapIndex=menuFixedArenaMap(pvpSel);buildLevel();}}
+    if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel)){netMode=1;if(mapIndex!=(menuFixedArenaMap(pvpSel,mapIndex))){mapIndex=menuFixedArenaMap(pvpSel,mapIndex);buildLevel();}}
     if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_JUGGERNAUT){netMode=1;const auto* rules=pvpRulesForMap(mapIndex);if(!rules||!rules->supports(pvpSel))mapIndex=(MapId)menuJuggernautMap();}
     if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT){netMode=1;if(!huntMapFor(mapIndex))mapIndex=(MapId)huntDefaultMap();}
     if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CASTEL){netMode=1;mapIndex=woodenPalaceMapId();}
@@ -476,7 +478,7 @@ void Game::menuAdjust(int id, int dir) {
     if (dir == 0) return;
     if(net.active()&&!net.isHost()&&(id==RID_MODE||id==RID_DIFF||id==RID_LANMODE||id==RID_BOTS))return;
     auto rehost = [&]() {
-        if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel)){netMode=1;mapIndex=menuFixedArenaMap(pvpSel);}
+        if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel)){netMode=1;mapIndex=menuFixedArenaMap(pvpSel,mapIndex);}
         if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_JUGGERNAUT)netMode=1;
         if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT){netMode=1;if(!huntMapFor(mapIndex))mapIndex=(MapId)huntDefaultMap();}
         if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CASTEL){netMode=1;mapIndex=woodenPalaceMapId();}
@@ -491,7 +493,7 @@ void Game::menuAdjust(int id, int dir) {
             if(gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2 && mapIndex!=woodenPalaceMapId())mapIndex=worldWarMapId();
             if(gameMode==MODE_DEATHMATCH && pvpSel==PVP_CASTEL)mapIndex=woodenPalaceMapId();
             if(gameMode==MODE_DEATHMATCH && pvpSel==PVP_TRAIN)mapIndex=trainMapId();
-            if(gameMode==MODE_DEATHMATCH && pvpFixedArenaMode(pvpSel))mapIndex=(MapId)menuFixedArenaMap(pvpSel);
+            if(gameMode==MODE_DEATHMATCH && pvpFixedArenaMode(pvpSel))mapIndex=(MapId)menuFixedArenaMap(pvpSel,mapIndex);
             if(gameMode!=MODE_EXTRACTION&&!menuMapAllowed(mapIndex,gameMode,pvpSel)) {
                 mapIndex=0;
                 for(int m=0;m<mapDefCount();m++)if(menuMapAllowed(m,gameMode,pvpSel)){mapIndex=(MapId)m;break;}
@@ -630,7 +632,7 @@ void Game::menuActivate(int id) {
         if (pvpSel == PVP_INFECTION) { mapIndex = MAP_NIGHT; pvpBotCount = 0; }
         else if(pvpSel==PVP_HUNT){mapIndex=(MapId)huntDefaultMap();pvpBotCount=0;}
         else if(pvpSel==PVP_JUGGERNAUT)mapIndex=(MapId)menuJuggernautMap();
-        else if(pvpFixedArenaMode(pvpSel)){mapIndex=(MapId)menuFixedArenaMap(pvpSel);if(newRiot&&pvpSel!=PVP_DEATH_RACE&&!net.active()&&netChoice==0)pvpBotCount=std::max(3,pvpBotCount);}
+        else if(pvpFixedArenaMode(pvpSel)){mapIndex=(MapId)menuFixedArenaMap(pvpSel,mapIndex);if(newRiot&&!net.active()&&netChoice==0)pvpBotCount=std::max(3,pvpBotCount);}
         else if(pvpSel==PVP_CASTEL)mapIndex=woodenPalaceMapId();
         else if(pvpSel==PVP_TRAIN)mapIndex=trainMapId();
         else if(pvpSel==PVP_WW2)mapIndex=worldWarMapId();
@@ -679,7 +681,7 @@ void Game::menuActivate(int id) {
             mu.modeReturn=mu.page; menuOpenPicker(PG_MODES); menuFocus(gameMode==MODE_DEATHMATCH?500+pvpSel:RID_MODE0+(int)gameMode);
             snd(SND_UI_CLICK,.5f); break;
         case RID_MAP:
-            if(gameMode==MODE_EXTRACTION || (gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||pvpFixedArenaMode(pvpSel))))break;
+            if(gameMode==MODE_EXTRACTION || (gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN||(pvpFixedArenaMode(pvpSel)&&pvpSel!=PVP_DEATH_RACE))))break;
             mu.mapReturn=mu.page; menuOpenPicker(PG_MAPS); menuFocus(RID_MAP0+mapIndex);
             snd(SND_UI_CLICK,.5f); break;
         case RID_INFECTION_CLASS:

@@ -199,6 +199,9 @@ void Game::sceneUploadFrame() {
 }
 
 void Game::render() {
+    // Sunscorch's living sandstorm thickens the air around the camera for this frame only.
+    struct StormFog{Vec3& color;float& density;const Vec3 c;const float d;~StormFog(){color=c;density=d;}} stormFog{fogColor,fogDensity,fogColor,fogDensity};
+    if(deathRaceOn()&&raceRt.storm>0){fogColor=lerp(fogColor,Vec3(.62f,.40f,.19f),raceRt.storm);fogDensity=lerpf(fogDensity,.05f,raceRt.storm);}
     graphicsCaptureCamera(freecamPos,freecamYaw,freecamPitch,freecam,shotPath,shotFrame,frameNo);
     static const bool profileStalls=getenv("MW4_PERF")!=nullptr;
     LARGE_INTEGER stageStart{};
@@ -239,7 +242,8 @@ void Game::render() {
         fwd = aerial?gunshipCameraForward():cameraForward();
         if(deathRaceOn()&&state==ST_PLAY&&!aerial&&!freecam){
             if(const auto* car=deathRaceVehicle(pvpLocalId(),true)){
-                const auto cam=deathRaceViewCamera(*car,race.roleOf(pvpLocalId()),player.yaw,player.pitch,camPos,fwd);
+                const auto cam=deathRaceViewCamera(*car,race.roleOf(pvpLocalId()),player.yaw,player.pitch,camPos,fwd,
+                    [this](const Vec3& o,const Vec3& d,float m,float& t){Vec3 n;return rayBallistic(o,d,m,t,n);});   // world geometry only: smoke must not shove the camera
                 camPos=cam.pos;fwd=cam.forward;
             }
         }
@@ -783,6 +787,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     }
 
     dshkDraw();             // dshk.cpp: the emplaced DShK 38 while the player is on it
+    skyfallDrawWorld();
     modesDrawWorld();       // modes_glue.cpp: dog tags, crates, sentries, bomb, hardpoint pillars (no-op without a PvP match)
     waveSupportDrawWorld();
     coopTacticsDrawWorld();
@@ -1037,7 +1042,7 @@ void Game::drawHUD(const Mat4& vp) {
     { extern void tutorialDraw(Game&); tutorialDraw(*this); }   // tutorial prompt in the HUD prompt zone (tutorial_game.cpp)
     if(antiAirHandsBusy()&&state==ST_PLAY) {
         drawMinimap();hudDrawScoreBar();antiAirDrawHud(vp);drawHudFx(vp);airDrawHud(vp);
-        if(pvpOn()&&!christmasOn()){pvpDrawHud();pvpDrawDroneHud(vp);}
+        if(pvpOn()&&!christmasOn()){pvpDrawHud();skyfallDrawHud();pvpDrawDroneHud(vp);}
         if(gameMode==MODE_EXTRACTION)extractionDrawHud(vp);
         thermalHint();
         if(keys[VK_TAB])drawScoreboard();return;
@@ -1279,7 +1284,7 @@ void Game::drawHUD(const Mat4& vp) {
                 std::string t = "WASD MOVE   " + keyName(g_set.key[ACT_SPRINT]) + " SPRINT   " + keyName(g_set.key[ACT_CROUCH]) + " CROUCH   RMB AIM   " +
                                 keyName(g_set.key[ACT_RELOAD]) + " RELOAD   " + keyName(g_set.key[ACT_GRENADE]) + " GRENADE   " + keyName(g_set.key[ACT_GRENADE_TYPE]) +
                                 " GRENADE TYPE   " + keyName(g_set.key[ACT_KNIFE]) + " MELEE   " + keyName(g_set.key[ACT_THROWKNIFE]) + " THROW KNIFE   " + keyName(g_set.key[ACT_WEAPON_MENU]) + " WEAPONS   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
-                if(deathRaceOn())t="WASD DRIVE   "+keyName(g_set.key[ACT_SPRINT])+" NITRO   "+keyName(g_set.key[ACT_JUMP])+" DRIFT   F SWAP   "+keyName(g_set.key[ACT_GRENADE])+" PULSE   "+keyName(g_set.key[ACT_GRENADE_TYPE])+" GUARD   H HOOK   O OIL   RMB AIM   BACKSPACE RECOVER   TAB SCORES";
+                if(deathRaceOn())t="WASD DRIVE   "+keyName(g_set.key[ACT_SPRINT])+" NITRO   "+keyName(g_set.key[ACT_JUMP])+" DRIFT   "+keyName(g_set.key[ACT_VEHICLE_SWAP])+" SWAP   "+keyName(g_set.key[ACT_GRENADE])+" PULSE   "+keyName(g_set.key[ACT_GRENADE_TYPE])+" GUARD   "+keyName(g_set.key[ACT_GRIP])+" HOOK   "+keyName(g_set.key[ACT_VEHICLE_OIL])+" OIL   "+keyName(g_set.key[ACT_KNIFE])+" CAMERA   HOLD "+keyName(g_set.key[ACT_PING])+" LOOK BACK   RMB AIM   "+keyName(g_set.key[ACT_VEHICLE_RESET])+" RECOVER   TAB SCORES";
                 if(knifeModeOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   HOLD "+keyName(g_set.key[ACT_THROWKNIFE])+" AIM / RELEASE TO THROW   WALK OVER BLADES TO RECOVER THEM   TAB SCORES   F1 HIDE";
                 if(rocketArenaOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   AIM DOWN / FIRE TO BLAST JUMP   "+std::string(knockoutOn()?"GOAL +5 / KILL +1":"MOST KILLS WINS")+"   TAB SCORES   F1 HIDE";
                 if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" GADGET   "+keyName(g_set.key[ACT_GRENADE_TYPE])+(evoDogsOn()?" DOG / DECOY   ":" DRONE / DECOY   ")+keyName(g_set.key[ACT_KNIFE])+" FINAL KATANA   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
@@ -1318,7 +1323,7 @@ void Game::drawHUD(const Mat4& vp) {
     airDrawHud(vp);
     hudDrawKilledBy();hudDrawKillcam();
     palaceDrawHud();castelDrawHud(vp);trainDrawHud(vp);deathRaceHud();huntHud();juggernautHud();rocketRiotHud();knockoutHud();christmasHud();
-    if (pvpOn()&&!christmasOn()) { pvpDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
+    if (pvpOn()&&!christmasOn()) { pvpDrawHud();skyfallDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
     thermalHint();
     if (keys[VK_TAB] || (hfx.dbg & 2)) drawScoreboard();       // hold Tab: live scoreboard in every mode
     if(net.status()==NET_LOST||net.status()==NET_FAILED) {

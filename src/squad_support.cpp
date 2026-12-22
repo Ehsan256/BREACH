@@ -61,7 +61,8 @@ int threatSound(int kind) {
 }
 
 bool Game::squadEnabled() const {
-    return state!=ST_MENU&&!huntOn()&&!(pvpOn()&&(!pvpm.teamMode()||pvpm.over))&&!(net.active()&&!net.coop()&&net.ffa());
+    // Death Race: the ping binding is hold-look-back while seated.
+    return state!=ST_MENU&&!huntOn()&&!deathRaceOn()&&!(pvpOn()&&(!pvpm.teamMode()||pvpm.over))&&!(net.active()&&!net.coop()&&net.ffa());
 }
 bool Game::squadFriendly(int id) const {
     if(id==(net.active()?net.myId():1))return true;

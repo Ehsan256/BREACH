@@ -24,7 +24,7 @@ int lobbyModeForPvp(int mode) {
         case PVP_CASTEL:return LM_CASTEL;
         case PVP_WW2:return LM_WW2;
         case PVP_EVOLUTION:return LM_EVOLUTION;
-        case PVP_FFA:case PVP_KNIVES:return LM_FFA;
+        case PVP_FFA:case PVP_KNIVES:case PVP_SKYFALL:return LM_FFA;
         case PVP_DOM:return LM_DOM;
         case PVP_SND:return LM_SND;
         case PVP_KC:return LM_KC;

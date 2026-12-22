@@ -1358,7 +1358,7 @@ void Game::updateWeapons(float dt) {
     updateGrenadeInput(dt);                              // G hold = cook / aim, release = throw; Y = gadget type
     if(!rocketArenaOn()&&!infectionOn()&&!deathRaceOn())updateKnifeInput(dt);              // Rocket Riot has only the launcher.
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy())return; // Linking takes the hands before same-frame weapon actions.
-    if (actPressed(ACT_KNIFE) && !(deathRaceOn() && pressed['V'])) {
+    if (actPressed(ACT_KNIFE) && !deathRaceOn()) {   // seated: the melee key toggles the vehicle camera
         if (armoryMelee == 1 && curWeapon != W_KATANA && !infectionOn() && !worldWarOn() && !pvpEvolutionOn() && gameMode != MODE_EXTRACTION) switchWeapon(W_KATANA);
         else melee();
     }
@@ -1366,7 +1366,7 @@ void Game::updateWeapons(float dt) {
         w.switchTimer <= 0.0f && throwTimer <= 0.0f && meleeTimer <= 0.0f) vm.inspectT = 0.001f;     // I: inspect (idle rotate, no gameplay effect)
     if (actPressed(ACT_OPTIC)) cycleOptic();
     if (actPressed(ACT_SUPPRESSOR)) toggleSuppressor();
-    if (actPressed(ACT_GRIP)) toggleGrip();
+    if (actPressed(ACT_GRIP) && !deathRaceOn()) toggleGrip();   // seated: the grip key fires the grapple hook
     }
     updateRevive(dt);                                              // C15: hold F near a downed teammate (eats the F press)
     waveSupportInput();
@@ -1515,7 +1515,8 @@ void Game::tryFire() {
         if (w.reserve > 0 && g_set.autoReload) startReload();
         return;
     }
-    if(deathRaceOn()&&def.kind==2&&!race.consumeLauncher(pvpLocalId()))return; // 2 rockets per lap in Death Race
+    if(deathRaceOn()&&def.kind==2&&!race.consumeLauncher(pvpLocalId())){   // two rockets per lap in Death Race
+        deathRaceNotice("NO ROCKETS / REFILL NEXT LAP");audio.play(SND_EMPTY,.5f);w.cooldown=.25f;return;}
 
     if(huntOn())huntShotIntent();
     float hspeed = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
@@ -1621,6 +1622,10 @@ void Game::tryFire() {
         }
         auto falloff = [&](float d) { return weaponFalloff(def, d); };
         float carT=0;int car=deathRaceRayCar(ro,dir,std::min(maxT,std::min(eh?et:1.e9f,pt)),carT,race.teamOf(pvpLocalId()),true);
+        {   // red trap triggers sit beside the road: a shot at one must reach the host too
+            float trapT=0;const float reach=std::min(maxT,std::min(eh?et:1.e9f,pt));
+            if(deathRaceRayTrap(ro,dir,car>=0?carT:reach,trapT)>=0){deathRaceShoot(shotWeapon,emplacementRequest,pellet,ro,dir);addImpact(ro+dir*trapT,-dir,false);return ro+dir*trapT;}
+        }
         if(car>=0){deathRaceShoot(shotWeapon,emplacementRequest,pellet,ro,dir);addImpact(ro+dir*carT,-dir,false);return ro+dir*carT;}
         float buildT=0;int built=coopBuildRay(ro,dir,std::min(maxT+.002f,std::min(eh?et:1.e9f,pt)),buildT);
         if(built>=0){evoDecoyShot(ro,dir,buildT,shotWeapon,emplacementRequest,pellet);coopBuildShoot(built,dir);const Vec3 impact=ro+dir*buildT;addImpact(impact,-dir,false);return impact;}
@@ -3143,7 +3148,8 @@ void Game::updateGrenadesStep(float dt) {
             }
             if(deathRaceOn()&&len>.001f){
                 float limit=boom?std::min(len,length(at-prev)):len,hit;
-                if(deathRaceRayCar(prev,d/len,limit,hit,race.teamOf(g.throwOwner))>=0){boom=true;at=prev+d/len*std::max(0.f,hit-.04f);}
+                if(deathRaceRayCar(prev,d/len,limit,hit,race.teamOf(g.throwOwner))>=0){boom=true;at=prev+d/len*std::max(0.f,hit-.04f);limit=hit;}
+                if(deathRaceRayTrap(prev,d/len,limit,hit)>=0){boom=true;at=prev+d/len*std::max(0.f,hit-.04f);}
             }
             if(evoDogsOn()&&len>.001f){
                 float limit=boom?std::min(len,length(at-prev)):len;

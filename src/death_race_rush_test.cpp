@@ -102,10 +102,13 @@ void testRush(const Check& check){
     reset();s.potato.carrier=1;s.potato.fuse=8.75f;s.potato.lock=.88f;s.finalAt=0;
     a.rush.route=roof;a.rush.hook=1.45f;a.rush.hookCooldown=23;a.rush.revenge=6.75f;
     b.rush.skid=-1.29f;b.rush.slicks[1]={{-123.54f,4.23f,456.78f},12.65f};b.rush.oils=0;
+    a.launchers=0;b.launchers=1;a.rush.resetCd=7.5f;b.rush.resetCd=.25f;
     const auto packet=deathRaceEncode(s);
     check("rush snapshot covers all new timers, routes and slick positions",deathRaceDecode(packet,copy)&&
         copy.potato.carrier==1&&copy.potato.fuse==8.75f&&copy.cars[0].rush.route==roof&&copy.cars[0].rush.hook>1.4f&&
         copy.cars[1].rush.finalLap&&copy.cars[1].rush.skid< -1.28f&&copy.cars[1].rush.oils==0&&
+        copy.cars[0].launchers==0&&copy.cars[1].launchers==1&&
+        std::fabs(copy.cars[0].rush.resetCd-7.5f)<.01f&&std::fabs(copy.cars[1].rush.resetCd-.25f)<.01f&&
         length(copy.cars[1].rush.slicks[1].pos-b.rush.slicks[1].pos)<.01f);
     check("truncated and corrupt rush snapshots rejected",!deathRaceDecode(packet.substr(0,packet.size()-1),copy)&&
         !deathRaceDecode(packet.substr(0,packet.size()-1)+"!",copy));
@@ -126,8 +129,7 @@ void testRush(const Check& check){
     check("guidance retargets the following gate once well past a missed plane",
         guide.missed&&guide.gate==6&&guide.distance>0&&guide.distance<leg);
     // Fair reset: rolling restart on the road, never a progress gain, with a
-    // ten-second cooldown. Times run forward so the host-local cooldown mark
-    // from one fixture cannot leak into the next.
+    // ten-second cooldown carried in rush.resetCd (replicated to clients).
     reset();s.time=100;place(a,540,0,6.5f);
     const float stuckAt=deathRaceProgress(a);const int stuckGate=a.passed;
     check("fair reset restarts a stuck car rolling on its own lane",fairReset(s,0)&&a.speed==resetRollingSpeed&&
@@ -137,8 +139,16 @@ void testRush(const Check& check){
     a.speed=0;
     check("fair reset cooldown blocks an immediate second reset",!fairReset(s,0)&&resetCooldownLeft(s,0)>9&&
         guidance(s,0).cooldown>9&&!guidance(s,0).canReset);
-    s.time+=resetCooldown+.1f;
-    check("fair reset is ready again after the cooldown",fairReset(s,0)&&resetCooldownLeft(s,0)>9);
+    step(int((resetCooldown+.2f)/.02f));
+    a.speed=0;
+    check("fair reset is ready again after the cooldown ticks down",a.rush.resetCd==0&&fairReset(s,0)&&resetCooldownLeft(s,0)>9);
+    // Guidance reads the replicated field, so a client that only received a
+    // snapshot shows the same cooldown the host enforces.
+    reset();place(a,540,0);a.rush.resetCd=4.25f;
+    check("guidance cooldown comes from the replicated resetCd field",
+        std::fabs(guidance(s,0).cooldown-4.25f)<.001f&&!guidance(s,0).canReset&&!fairReset(s,0));
+    a.rush.resetCd=0;
+    check("clearing resetCd re-enables the fair reset",guidance(s,0).canReset&&fairReset(s,0));
     reset();s.time=200;place(a,5*leg-5,0);
     check("fair reset before a gate cannot skip or gain on that gate",fairReset(s,0)&&a.passed==4&&
         deathRaceProgress(a)<=5*leg-14&&deathRaceProgress(a)>=4*leg);
@@ -178,7 +188,8 @@ void testBranches(const Check& check,const DeathRaceObstacle& obstacle){
         auto& car=s.cars[0];place(car,lane.begin-approach,30);
         const int next=int(lane.end*DEATH_RACE_GATES/deathRaceTrackLength());
         bool entered=false,air=false,ice=false,under=false;float height=0,maxStep=0;
-        if(i==timber||i==tunnel){
+        const bool crosses=i==timber||(i==tunnel&&def().crossings>1);
+        if(crosses){
             const int index=i==timber?0:1;
             s.time=(index?18.f:9.f)-(train(index,0).rail.distance-lane.begin)/44-approach/30;
         }
@@ -199,7 +210,7 @@ void testBranches(const Check& check,const DeathRaceObstacle& obstacle){
             if(impacts!=car.impactEvent)logLine("[death-race-route] contact %s at %.2f severity %.2f turn %.3f speed %.2f part %d",
                 lane.name,d,car.pendingImpact,turn,car.speed,car.pendingPart);
             entered|=car.rush.route==i;air|=!car.grounded;ice|=car.surface==1;
-            if(i==timber||i==tunnel){
+            if(crosses){
                 const auto tr=train(i==timber?0:1,s.time);
                 under|=tr.blocked&&std::fabs(d-tr.rail.distance)<2&&car.pos.y<1;
             }
@@ -216,7 +227,7 @@ void testBranches(const Check& check,const DeathRaceObstacle& obstacle){
         if(i==timber)check("all three wooden barricades break for both crews",car.rush.planks==7&&s.cars[1].rush.planks==7);
         if(i==pass)check("ridge climbs above the road",height>5);
         if(i==roof)check("rooftop jump takes off and lands",height>6&&air&&car.grounded);
-        if(i==timber||i==tunnel)check("alternate route clears a moving train underneath",under);
+        if(crosses)check("alternate route clears a moving train underneath",under);
     }
 }
 }

@@ -27,7 +27,7 @@ bool hookTarget(const DeathRaceState& s,int team){
     if(!raceArcade::running(c)||!raceArcade::running(other)||other.shield>0||other.protect>0||
        c.rush.route!=other.rush.route||gap<6||gap>hookRange+5||length2(delta)>hookRange*hookRange||
        dot(delta,Vec3(-std::sin(c.yaw),0,-std::cos(c.yaw)))<5)return false;
-    if(c.rush.route<0)for(int i=0;i<2;++i){
+    if(c.rush.route<0)for(int i=0;i<def().crossings;++i){
         const auto tr=train(i,s.time);
         if(tr.blocked&&dot(c.pos-tr.rail.pos,tr.rail.tangent)<0&&dot(other.pos-tr.rail.pos,tr.rail.tangent)>0)return false;
     }
@@ -60,24 +60,10 @@ float wrapDelta(float delta,float length){
     return delta;
 }
 Vec3 flat(Vec3 v){v.y=0;return v;}
-// Fair-reset cooldown is host-local (the reset itself travels as the car's
-// new pose/protection), so it is keyed by car identity + race epoch here
-// instead of widening the wire snapshot.
-struct ResetMark { const DeathRaceCar* car=nullptr;int epoch=-1;float at=-1e9f; };
-ResetMark& resetMark(const DeathRaceCar& c,int epoch){
-    static std::array<ResetMark,8> marks;
-    ResetMark* slot=nullptr;
-    for(auto& m:marks)if(m.car==&c){slot=&m;break;}
-    if(!slot)for(auto& m:marks)if(!m.car){slot=&m;break;}
-    if(!slot)slot=&marks[0];
-    if(slot->car!=&c||slot->epoch!=epoch)*slot={&c,epoch,-1e9f};
-    return *slot;
 }
-}
-
 float resetCooldownLeft(const DeathRaceState& s,int team){
     if(team<0||team>1)return 0;
-    return std::max(0.f,resetCooldown-(s.time-resetMark(s.cars[team],s.epoch).at));
+    return std::max(0.f,s.cars[team].rush.resetCd);
 }
 
 Guidance guidance(const DeathRaceState& s,int team){
@@ -110,9 +96,8 @@ bool fairReset(DeathRaceState& s,int team){
     auto& c=s.cars[team];
     if(s.phase!=DR_RACING||!c.driverAlive||c.respawn>0||c.finishAt>=0)return false;
     if(std::fabs(c.speed)>=8&&c.rollover<=0)return false;
-    auto& mark=resetMark(c,s.epoch);
-    if(s.time-mark.at<resetCooldown){c.recover=0;return false;}
-    mark.at=s.time;
+    if(c.rush.resetCd>0){c.recover=0;return false;}
+    c.rush.resetCd=resetCooldown;
     const float length=deathRaceTrackLength(),leg=length/DEATH_RACE_GATES;
     // Placed at min(progress, next gate - 15 m): a reset can recover the road
     // but can never gain progress or skip the gate it was stuck before.
@@ -133,13 +118,16 @@ bool fairReset(DeathRaceState& s,int team){
 }
 
 const std::array<BoostPad,4>& boostPads(){
-    static const auto pads=[](){
-        const float n=deathRaceTrackLength();
+    static std::array<BoostPad,4> sets[circuitCount];
+    static bool ready[circuitCount]={};
+    const int id=active();auto& pads=sets[id];
+    if(!ready[id]){
         // Main-road pads opposite the branch side at each stretch, clear of
         // gates, forks, ramps, rail crossings and pickups.
-        return std::array<BoostPad,4>{{{.142f*n,2.4f},{.242f*n,-2.4f},
-                                       {.646f*n,2.4f},{.775f*n,2.4f}}};
-    }();
+        pads=def().pads;
+        for(auto& pad:pads)pad.distance*=deathRaceTrackLength();
+        ready[id]=true;
+    }
     return pads;
 }
 
@@ -175,7 +163,7 @@ void hazards(DeathRaceState& s,int team,Vec3 previous){
             car.speed*=.965f;++s.event;
         }
     }
-    if(r.route<0)for(int i=0;i<2;++i){
+    if(r.route<0)for(int i=0;i<def().crossings;++i){
         const auto tr=train(i,s.time);
         if(!tr.blocked||length2(car.pos-tr.rail.pos)>25*25)continue;
         const auto dir=tr.rail.tangent;
@@ -231,6 +219,7 @@ void DeathRaceState::rushTick(float dt){
         r.hookCooldown=std::max(0.f,r.hookCooldown-recharge);
         r.oilCooldown=std::max(0.f,r.oilCooldown-recharge);
         r.revenge=std::max(0.f,r.revenge-dt);
+        r.resetCd=std::max(0.f,r.resetCd-dt);
         for(auto& slot:r.slicks)slot.life=std::max(0.f,slot.life-dt);
         if(r.hook>0){
             const bool dodged=std::fabs(rival.steer)>.77f&&rival.speed>12;
@@ -246,7 +235,7 @@ void DeathRaceState::rushTick(float dt){
         }
         if(r.trainStop){
             bool closed=false;
-            for(int i=0;i<2;++i){
+            for(int i=0;i<circuit::def().crossings;++i){
                 const auto tr=circuit::train(i,time);
                 closed|=tr.blocked&&length2(c.pos-tr.rail.pos)<12*12;
             }
@@ -282,7 +271,7 @@ void DeathRaceState::rushContact(float dt,bool contact){
         const int team=p.carrier;
         auto& c=cars[team];
         c.nitro=0;c.boosting=false;c.arcade.burst=0;
-        damage(team,config.health*.36f,0);
+        damage(team,config.health*.18f,0,DR_BODY,DR_DMG_POTATO);
         p.lastBlast=team;++p.blasts;p.carrier=-1;p.lock=0;p.next=circuit::nextPotato(*this);++event;
     }
 }

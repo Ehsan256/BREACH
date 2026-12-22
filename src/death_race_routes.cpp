@@ -4,16 +4,15 @@
 
 namespace circuit {
 const std::array<Route,routeCount>& routes(){
-    static const auto lanes=[](){
+    static std::array<Route,routeCount> sets[circuitCount];
+    static bool ready[circuitCount]={};
+    const int id=active();auto& lanes=sets[id];
+    if(!ready[id]){
         const float n=deathRaceTrackLength();
-        return std::array<Route,routeCount>{{
-            {"FROZEN LAKE",.067f*n,.168f*n,-1,14.5f,4.8f},
-            {"TIMBER RUN",.276f*n,.393f*n,-1,15,4.2f},
-            {"RIDGE PASS",.411f*n,.544f*n,1,17,3.8f},
-            {"ROOFTOPS",.562f*n,.697f*n,-1,15,4.4f},
-            {"UNDERWORKS",.752f*n,.902f*n,-1,15,4.4f}
-        }};
-    }();
+        lanes=def().lanes;
+        for(auto& lane:lanes){lane.begin*=n;lane.end*=n;}
+        ready[id]=true;
+    }
     return lanes;
 }
 float spread(int id,float d){
@@ -49,24 +48,6 @@ bool opening(float d,int side){
     return false;
 }
 namespace {
-// Branch auto-clear needs a per-car timer, but it is host/prediction-local
-// state (the route itself is what travels on the wire), so it lives here
-// keyed by car identity instead of widening the snapshot. A distance jump
-// (reset, teleport, lap wrap, address reuse in tests) restarts the timer;
-// the worst case is a branch clearing up to a second early.
-struct MainRoadTimer { const DeathRaceCar* car=nullptr;int route=-1;float time=0,distance=0; };
-float& mainRoadTime(DeathRaceCar& c,int route,float d){
-    static std::array<MainRoadTimer,8> timers;
-    MainRoadTimer* slot=nullptr;
-    for(auto& t:timers)if(t.car==&c){slot=&t;break;}
-    if(!slot)for(auto& t:timers)if(!t.car){slot=&t;break;}
-    if(!slot)slot=&timers[0];
-    if(slot->car!=&c||slot->route!=route||std::fabs(d-slot->distance)>10){
-        *slot={&c,route,0,d};
-    }
-    slot->distance=d;
-    return slot->time;
-}
 // Snow shoulder drag, scaled by depth past the paved edge. Setting surface 2
 // also engages the deep-snow drag/notice already in the drive and effects.
 void shoulderDrag(DeathRaceCar& c,float depth,float dt){
@@ -105,7 +86,7 @@ void routeDrive(DeathRaceCar& c,const DeathRaceTrackPoint& road,float before,flo
             const bool corridor=d>lane.begin&&d<lane.end&&
                                 std::fabs(side)>pavedEdge&&
                                 std::fabs(side-center)<lane.halfWidth-.5f;
-            if(mouth||corridor){id=i;break;}
+            if(mouth||corridor){id=i;c.rush.mainRoad=0;break;}
         }
     }
     // Main-road limit: paved edge, then a 2.5 m soft shoulder, then clamp.
@@ -162,7 +143,7 @@ void routeDrive(DeathRaceCar& c,const DeathRaceTrackPoint& road,float before,flo
     // Back on the main road (inside the entry commit line) for over a second
     // ends the branch: main-road driving earns gate credit again instead of
     // stranding progress on a checkpoint the car will never cross.
-    float& onMain=mainRoadTime(c,id,d);
+    float& onMain=c.rush.mainRoad;
     onMain=std::fabs(mainSide)<branchEntrySide?onMain+dt:0.f;
     if(onMain>1){
         id=-1;onMain=0;side=mainSide;edge=mainLimit();
@@ -171,9 +152,10 @@ void routeDrive(DeathRaceCar& c,const DeathRaceTrackPoint& road,float before,flo
 
 // Two level crossings at the crests of shallow embankments. The alternate
 // roads stay at valley level and pass underneath the trains.
-static float fraction(int crossing){return crossing?.817f:.328f;}
+static float fraction(int crossing){return def().rails[crossing];}
 float railHeight(float d,float n){
-    const float nearest=std::min(std::fabs(d-n*fraction(0)),std::fabs(d-n*fraction(1)));
+    float nearest=std::fabs(d-n*fraction(0));
+    if(def().crossings>1)nearest=std::min(nearest,std::fabs(d-n*fraction(1)));
     return 5.4f*(1-smoothstepf(12,79,nearest));
 }
 Train train(int crossing,float time){

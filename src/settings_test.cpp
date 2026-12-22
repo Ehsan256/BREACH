@@ -35,7 +35,7 @@ int Game::runSettingsTests() {
     g_set.quality = 1; g_set.autoScale = false; g_set.showFps = true; g_set.chStyle = 3; g_set.chColor = 4; g_set.chSize = 1.5f;
     g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'U'; settingsBindKey(ACT_RELOAD,'L',true); g_set.key[ACT_FIRE] = VK_MBUTTON;
     g_set.key[ACT_PING] = VK_OEM_3; // Mouse 3 belongs to FIRE in this fixture; P belongs to companion orders.
-    g_set.key[ACT_WEAPON_MENU] = VK_OEM_2; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = W_MP7; g_set.skin = 3; g_set.infectedClass = 2;
+    g_set.key[ACT_WEAPON_MENU] = VK_OEM_2; g_set.key[ACT_OPTIC] = 'O'; g_set.key[ACT_VEHICLE_OIL] = VK_OEM_6; g_set.primary = W_MP7; g_set.skin = 3; g_set.infectedClass = 2;
     g_set.vmPreset = 2; g_set.vmOffX = 0.05f; g_set.vmOffY = -0.04f; g_set.vmOffZ = 0.12f; g_set.vmFov = 71.0f;
     bool wrote = settingsSaveTo(tmp);
     Settings want = g_set;
@@ -338,7 +338,7 @@ int Game::runSettingsTests() {
         report("new bindings default to X (weapon menu), I (inspect), B (optic), N (suppressor), H (grip); primary defaults to -1",
                d.key[ACT_WEAPON_MENU] == 'X' && d.key[ACT_INSPECT] == 'I' && d.key[ACT_OPTIC] == 'B' && d.key[ACT_SUPPRESSOR] == 'N' && d.key[ACT_GRIP] == 'H' && d.primary == -1);
         g_set = Settings();
-        g_set.key[ACT_WEAPON_MENU] = VK_OEM_2; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = W_MP7;
+        g_set.key[ACT_WEAPON_MENU] = VK_OEM_2; g_set.key[ACT_OPTIC] = 'O'; g_set.key[ACT_VEHICLE_OIL] = VK_OEM_6; g_set.primary = W_MP7;
         settingsSaveTo(tmp); g_set = Settings(); settingsLoadFrom(tmp);
         bool rt = g_set.key[ACT_WEAPON_MENU] == VK_OEM_2 && g_set.key[ACT_OPTIC] == 'O' && g_set.primary == W_MP7 && g_set.key[ACT_INSPECT] == 'I';
         FILE* f = fopen(tmp.c_str(), "wb"); fputs("primary_weapon=99\nkey_weapon_menu=27\n", f); fclose(f);
@@ -782,6 +782,19 @@ int Game::runSettingsTests() {
         report("HUD and Quick Play settings survive a save and reload", wrote && !hudMinimapOn() && !hudCompassOn() && !hudKillFeedOn() && !hudNameplatesOn() && !hudHitmarkersOn() &&
                !hudStreakListOn() && hudMinimapRound() && !hudMinimapRotates() && hudTextSize() == 1.25f && g_set.colorblind == 2 && g_set.quickModes == 0x15 && g_set.quickMaps == ((1ull << 40) | 5));
         remove(tmp.c_str());
+    }
+
+    {
+        Settings d;
+        report("vehicle actions default to F swap, O oil, Backspace reset",
+               d.key[ACT_VEHICLE_SWAP]=='F'&&d.key[ACT_VEHICLE_OIL]=='O'&&d.key[ACT_VEHICLE_RESET]==VK_BACK);
+        FILE* f=fopen(tmp.c_str(),"wb");fputs("key_knife=70\nkey_forward=69\n",f);fclose(f);
+        g_set=Settings();settingsLoadFrom(tmp);
+        bool uniq=true;for(int a=0;a<ACT_COUNT;a++)for(int b=0;b<a;b++)uniq&=g_set.key[a]!=g_set.key[b];
+        report("a saved layout that owns F keeps it; vehicle swap takes a free key",
+               g_set.key[ACT_KNIFE]=='F'&&g_set.key[ACT_FORWARD]=='E'&&g_set.key[ACT_VEHICLE_SWAP]!='F'&&
+               g_set.key[ACT_VEHICLE_OIL]=='O'&&g_set.key[ACT_VEHICLE_RESET]==VK_BACK&&uniq);
+        DeleteFileA(tmp.c_str());
     }
 
     g_set = saved;

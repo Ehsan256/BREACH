@@ -64,6 +64,7 @@
 #include "christmas_structure.h"
 #include "level_christmas.h"
 #include "level_knockout.h"
+#include "level_skyfall.h"
 #include "rocket_riot_events.h"
 #include "rocket_riot_movement.h"
 #include "combat_reactions.h"
@@ -934,6 +935,15 @@ private:
     float rocketRiotQuakeRoll() const;
     bool rocketRiotOn() const;
     bool rocketArenaOn() const;
+    // SKYFALL (skyfall_game.cpp)
+    bool skyfallOn() const { return pvpOn() && pvpm.mode == PVP_SKYFALL; }
+    void skyfallLoadout();
+    void skyfallShove(int attacker, int victim);          // host: melee shove
+    void skyfallUpdate(float dt);                         // ring-outs and the shrinking deck
+    void skyfallDrawWorld();
+    void skyfallDrawHud();
+    int skyfallEpoch = -1, skyfallStage = 0;
+    std::map<int, float> skyfallOutside;                  // player id -> match time they left the ring
     void rocketRiotLoadout();
     void rocketRiotReset();
     void rocketRiotUpdate(float dt);
@@ -967,6 +977,7 @@ private:
     void deathRaceAnchor();
     bool deathRaceRayPlayer(int,const Vec3&,const Vec3&,float,float&,bool&) const;
     int deathRaceRayCar(const Vec3&,const Vec3&,float,float&,int skipTeam=-1,bool visual=false,int* part=nullptr) const;
+    int deathRaceRayTrap(const Vec3&,const Vec3&,float,float&) const;
     bool deathRaceShoot(int,int,int,const Vec3&,const Vec3&);
     bool deathRaceShot(int,int,int,int,int,int,const Vec3&,const Vec3&);
     void deathRaceBlast(const Vec3&,float,float,int);
@@ -976,14 +987,17 @@ private:
     void deathRaceHud();
     void deathRaceRushHud();
     void deathRaceRushDraw();
+    void deathRaceHazardDraw();
     void deathRaceRushEffects(float);
     void deathRaceEffects(float);
     void deathRaceNotice(const std::string&);
     void deathRaceGlass();
     friend void buildDeathRaceLevel(Game&);
+    friend void buildSkyfallLevel(Game&);
     friend void deathRaceNativeProbe(Game&,float);
     friend int runDeathRaceGameTests(Game&);
     friend int runDeathRaceNetTests(Game&);
+    friend int runSkyfallTests(Game&);
     TrainMatch train;
     TrainRuntime trainRt;
     bool trainOn() const;

@@ -9,7 +9,7 @@ float Game::pvpMaxHealth(int id) const {
 }
 float Game::pvpMaxArmor(int id) const {
     if (infectionOn()) return 0;
-    if(christmasOn())return 0;
+    if(christmasOn()||skyfallOn())return 0;
     return juggernautOn() && id==pvpm.juggernautId ? PVP_JUGGERNAUT_ARMOR : huntMaxArmor(id);
 }
 void Game::juggernautUpdate(float dt) {

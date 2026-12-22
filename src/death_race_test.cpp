@@ -3,6 +3,10 @@
 #include "models.h"
 #include "death_race_cockpit.h"
 #include "death_race_rush.h"
+#include "death_race_hazards.h"
+#include "menu_internal.h"
+
+void testDeathRaceAdditions(const circuit::Check&);
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -174,8 +178,6 @@ static void overhaulTests(const std::function<void(const char*,bool)>& check){
     check("hot potato blast is capped at 18% of hull",s.damage(0,9999,0,DR_BODY,DR_DMG_POTATO)&&
         std::fabs(blue.health-s.config.health*.82f)<.01f);
     blue.health=s.config.health;
-    check("the legacy 36% potato figure is also dealt as 18%",s.damage(0,s.config.health*.36f,0)&&
-        std::fabs(blue.health-s.config.health*.82f)<.01f);
     // Launcher budget: two per lap shared by both seats, refilled on the lap.
     live();
     check("launcher budget is two rockets shared by both seats",s.consumeLauncher(1)&&s.consumeLauncher(2)&&
@@ -200,15 +202,15 @@ static void overhaulTests(const std::function<void(const char*,bool)>& check){
     check("gunner can swap into the driver seat after one second",s.swap(2)&&blue.driver==2&&blue.gunner==1&&blue.driverAlive);
     // Seated eye heights and the local camera modes.
     check("driver and gunner eye heights are the seated constants",
-        DEATH_RACE_DRIVER_EYE_Y==1.78f&&DEATH_RACE_GUNNER_EYE_Y==2.65f&&
-        deathRaceEyeLocal(DR_DRIVER).y==1.78f&&deathRaceEyeLocal(DR_GUNNER).y==2.65f&&
-        std::fabs(deathRaceEyeOffset(DR_DRIVER)-1.23f)<.001f&&std::fabs(deathRaceEyeOffset(DR_GUNNER)-1.35f)<.001f);
-    check("driver eye clears the dash and looks through the rear glass",
-        DEATH_RACE_DRIVER_EYE_Y>1.67f&&DEATH_RACE_DRIVER_EYE_Y<2.18f);
+        DEATH_RACE_DRIVER_EYE_Y==2.00f&&DEATH_RACE_GUNNER_EYE_Y==2.65f&&
+        deathRaceEyeLocal(DR_DRIVER).y==2.00f&&deathRaceEyeLocal(DR_GUNNER).y==2.65f&&
+        std::fabs(deathRaceEyeOffset(DR_DRIVER)-1.45f)<.001f&&std::fabs(deathRaceEyeOffset(DR_GUNNER)-1.35f)<.001f);
+    check("driver eye clears the dash and stays under the roof",
+        DEATH_RACE_DRIVER_EYE_Y>1.67f&&DEATH_RACE_DRIVER_EYE_Y<2.225f);
     check("gunner eye sees over the roof inside the head hitbox",
         DEATH_RACE_GUNNER_EYE_Y>2.36f&&DEATH_RACE_GUNNER_EYE_Y>2.40f&&DEATH_RACE_GUNNER_EYE_Y<2.85f);
     DeathRaceCar parked;parked.pos={10,0,20};
-    check("world eye follows the seat anchor",length(deathRaceEye(parked,DR_DRIVER)-Vec3(9.55f,1.78f,19.65f))<.001f&&
+    check("world eye follows the seat anchor",length(deathRaceEye(parked,DR_DRIVER)-Vec3(9.55f,2.00f,19.65f))<.001f&&
         length(deathRaceEye(parked,DR_GUNNER)-Vec3(10,2.65f,21.45f))<.001f);
     deathRaceViewReset();
     const Vec3 fpEye=deathRaceEye(parked,DR_DRIVER);
@@ -221,6 +223,28 @@ static void overhaulTests(const std::function<void(const char*,bool)>& check){
     const auto chase=deathRaceViewCamera(parked,DR_DRIVER,0,0,fpEye,{0,0,-1});
     check("V toggles a chase camera behind and above the car",deathRaceViewState().chase&&!deathRaceViewInCabin()&&
         chase.pos.z>fpEye.z+5&&chase.pos.y>fpEye.y+1&&chase.forward.z<0);
+    // Chase collision: a wall 3 m behind the eye pulls the camera in front
+    // of it (fast), and clearing the wall eases it back out (slow).
+    auto wall=[](const Vec3&,const Vec3&,float,float& hit){hit=3;return true;};
+    DeathRaceCamera pulled=chase;
+    for(int i=0;i<30;i++)pulled=deathRaceViewCamera(parked,DR_DRIVER,0,0,fpEye,{0,0,-1},wall);
+    check("chase camera pulls in front of a wall behind the car",
+        length(pulled.pos-fpEye)>2.4f&&length(pulled.pos-fpEye)<2.85f&&pulled.forward.z<0);
+    auto clear=[](const Vec3&,const Vec3&,float,float&){return false;};
+    const auto easing=deathRaceViewCamera(parked,DR_DRIVER,0,0,fpEye,{0,0,-1},clear);
+    check("chase camera eases back out slowly instead of popping",
+        length(easing.pos-fpEye)>length(pulled.pos-fpEye)&&length(easing.pos-fpEye)<4.5f);
+    for(int i=0;i<200;i++)deathRaceViewCamera(parked,DR_DRIVER,0,0,fpEye,{0,0,-1},clear);
+    check("chase camera returns to full distance with a clear view",
+        std::fabs(deathRaceViewState().chaseDist-7.59f)<.05f);
+    // Look-back chase collides on the flipped side too, and a point-blank
+    // wall still leaves the minimum 1.2 m.
+    deathRaceViewUpdate(false,true,0);
+    auto pointBlank=[](const Vec3&,const Vec3& dir,float,float& hit){hit=dir.z<0?.5f:99;return dir.z<0;};
+    DeathRaceCamera backChase=chase;
+    for(int i=0;i<30;i++)backChase=deathRaceViewCamera(parked,DR_DRIVER,0,0,fpEye,{0,0,-1},pointBlank);
+    check("look-back chase camera respects walls with a 1.2 m floor",
+        backChase.pos.z<fpEye.z&&length(backChase.pos-fpEye)>=1.19f&&length(backChase.pos-fpEye)<1.35f);
     deathRaceViewReset();
 }
 
@@ -229,6 +253,7 @@ int runDeathRaceTests(){
     arcadeTests(check);
     overhaulTests(check);
     circuit::testRush(check);
+    testDeathRaceAdditions(check);
     std::vector<DeathRaceActor> actors={{1,0,1,true,true},{2,0,1,true,true},{3,1,1,true,true},{4,1,1,true,true}};
     DeathRaceState s;s.reset(10);s.roster(actors);std::array<DeathRaceInput,2> inputs;
     check("four players receive unique front/rear seats",s.cars[0].driver==1&&s.cars[0].gunner==2&&s.cars[1].driver==3&&s.cars[1].gunner==4);
@@ -373,7 +398,10 @@ int runDeathRaceGameTests(Game&){
     int pass=0,fail=0;auto check=[&](const char* label,bool ok){(ok?pass:fail)++;logLine("[death-race-game] %s %s",ok?"PASS":"FAIL",label);};
     const auto settings=g_set;const bool readOnly=prog::g_profReadOnly;prog::g_profReadOnly=true;
     auto fixture=std::make_unique<Game>();auto& g=*fixture;g.mapIndex=deathRaceMapId();g.gameMode=MODE_PRACTICE;g.buildLevel();g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;g.pvpBotCount=0;g.clearGameplayInput();
-    check("appended map and mode preserve old identifiers",PVP_DEATH_RACE==17&&PVP_INFECTION==16&&deathRaceMapId()==mapDefCount()-1&&std::string(mapDef(deathRaceMapId()).key)=="death_race");
+    check("appended maps and mode preserve old identifiers",PVP_DEATH_RACE==17&&PVP_INFECTION==16&&deathRaceCanyonMapId()==mapDefCount()-1&&std::string(mapDef(deathRaceMapId()).key)=="death_race");
+    check("death race offers both circuits and keeps the chosen one",menuMapAllowed(deathRaceMapId(),MODE_DEATHMATCH,PVP_DEATH_RACE)&&
+        menuMapAllowed(deathRaceCanyonMapId(),MODE_DEATHMATCH,PVP_DEATH_RACE)&&!menuMapAllowed(deathRaceCanyonMapId(),MODE_DEATHMATCH,PVP_TDM)&&
+        menuFixedArenaMap(PVP_DEATH_RACE,deathRaceCanyonMapId())==deathRaceCanyonMapId()&&menuFixedArenaMap(PVP_DEATH_RACE,0)==deathRaceMapId());
     check("race circuit supports only its authored vehicle mode",pvpRulesForMap(g.mapIndex)&&pvpRulesForMap(g.mapIndex)->supports(PVP_DEATH_RACE)&&!pvpRulesForMap(g.mapIndex)->supports(PVP_TDM));
     const bool started=g.pvpStart(PVP_DEATH_RACE);check("normal PvP lifecycle starts Death Race",started);
     if(!started){g_set=settings;prog::g_profReadOnly=readOnly;return fail;}
@@ -476,6 +504,45 @@ int runDeathRaceGameTests(Game&){
     auto advance=[&](float dt){auto spawns=g.pvpm.tick(dt,{});g.deathRaceUpdate(std::min(.1f,dt));};advance(1.9f);check("driver remains dead before two seconds",!g.pvpm.find(20)->alive);advance(.11f);check("driver automatically respawns in the same role",g.pvpm.find(20)->alive&&g.race.cars[1].driver==20&&g.race.cars[1].driverAlive);
     g.deathRaceDamageCar(1,2000,me);check("vehicle destruction kills crew once and starts recovery",g.race.cars[1].destructions==1&&!g.pvpm.find(20)->alive&&!g.pvpm.find(21)->alive&&g.race.cars[1].respawn>0);
     g.race.cars[1].passed=2;check("host end-match action uses race progress rather than kill scores",g.msEndMatch()&&g.pvpm.over&&g.pvpm.winnerTeam==1);
-    g.pvpStop();check("mode exit removes host seat ownership",!g.deathRaceOn()&&!g.net.vehiclePose);g_set=settings;prog::g_profReadOnly=readOnly;
+    g.pvpStop();check("mode exit removes host seat ownership",!g.deathRaceOn()&&!g.net.vehiclePose);
+    // Second circuit against its real collision, then a trap sprung by a real shot.
+    g.mapIndex=deathRaceCanyonMapId();g.buildLevel();g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;g.pvpBotCount=0;g.clearGameplayInput();
+    check("canyon circuit starts Death Race",g.pvpStart(PVP_DEATH_RACE)&&circuit::active()==circuit::CANYON);
+    int walls=0;for(float d=0;d<deathRaceTrackLength();d+=3){const auto point=deathRaceTrackAt(d);for(float lane:{-2.6f,0.f,2.6f}){const Vec3 at=point.pos+Vec3(-point.tangent.z,0,point.tangent.x)*lane;
+        if(g.circleBlocked(at.x,at.z,at.y+.65f,1.18f,1.1f,0)){if(walls<12)logLine("[death-race-canyon] blocked at %.2f %.2f %.2f distance %.2f lane %.1f",at.x,at.y,at.z,d,lane);walls++;}}}
+    check("entire canyon circuit has a clear driving corridor",walls==0);
+    DeathRaceState lap;DeathRaceConfig single;single.laps=1;lap.reset(77,single);lap.phase=DR_RACING;lap.roster(drivers);
+    float jump=0;
+    for(int i=0;i<15000&&lap.phase==DR_RACING;++i){const Vec3 before=lap.cars[0].pos;lap.tick(step,drivers,{steerCar(lap.cars[0],-2.6f),DeathRaceInput()},obstacle);const auto& car=lap.cars[0];jump=std::max(jump,length(car.pos-before));
+        static int logged=0;if((length(car.pos-before)>1.5f||car.impactEvent>logged)&&logged<40){logged=std::max(logged+1,car.impactEvent);
+            logLine("[death-race-canyon] event t=%.2f step=%.2f at %.1f %.1f %.1f d=%.1f hp=%.0f impacts=%d passed=%d",lap.time,length(car.pos-before),car.pos.x,car.pos.y,car.pos.z,deathRaceProject(car.pos).distance,car.health,car.impactEvent,car.passed);}}
+    logLine("[death-race-canyon] gates=%d time=%.2f maximumStep=%.3f",lap.cars[0].passed,lap.time,jump);
+    check("continuous driving completes the canyon against real collision",lap.phase==DR_FINISHED&&lap.cars[0].passed==DEATH_RACE_GATES&&jump<1.5f);
+    circuit::testBranches(check,obstacle);
+    g.deathRaceUpdate(.02f);const int driver=g.pvpLocalId();g.race.phase=DR_RACING;g.race.time=DEATH_RACE_WEAPONS_GRACE+1;
+    g.race.cars[0].passed=g.race.cars[1].passed=DEATH_RACE_WEAPONS_GATE;g.race.cars[0].protect=g.race.cars[1].protect=0;
+    {const auto zone=hazard::zone(0);auto& own=g.race.cars[g.race.teamOf(driver)];own.pos=zone.pos;own.speed=0;own.vel={};
+     g.raceRt.visual=g.race.cars;g.deathRaceAnchor();g.curWeapon=W_M4;
+     const Vec3 from=g.player.pos+Vec3(0,deathRaceEyeOffset(g.race.roleOf(driver)),0),aim=normalize(hazard::trigger(0)-from);
+     g.player.yaw=std::atan2(-aim.x,-aim.z);g.player.pitch=std::asin(aim.y);
+     float distance=0;Vec3 normal;
+     check("the trap target is not hidden behind scenery",g.deathRaceRayTrap(from,aim,150,distance)==0&&!(g.rayBallistic(from,aim,distance,distance,normal)));
+     check("a rifle shot springs the trap",g.deathRaceShot(driver,g.race.epoch,g.airLife(driver),900,W_M4,0,from,aim)&&g.race.trapAt[0]>=0);
+     // A client's seat lags the host by a snapshot: tolerance grows with speed.
+     const Vec3 lagged=from+Vec3(0,6,0),again=normalize(hazard::trigger(0)-lagged);
+     g.player.yaw=std::atan2(-again.x,-again.z);g.player.pitch=std::asin(again.y);
+     g.race.trapAt[0]=-1;g.race.trapSpent[0]=false;g.gameTime+=1;own.speed=0;
+     const bool parkedRejects=!g.deathRaceShot(driver,g.race.epoch,g.airLife(driver),901,W_M4,0,lagged,again)&&g.race.trapAt[0]<0;
+     own.speed=30;g.gameTime+=1;
+     check("a lagged shot origin is accepted at speed but not when parked",parkedRejects&&
+         g.deathRaceShot(driver,g.race.epoch,g.airLife(driver),902,W_M4,0,lagged,again)&&g.race.trapAt[0]>=0);own.speed=0;}
+    {auto& own=g.race.cars[g.race.teamOf(driver)];own.launchers=0;g.curWeapon=W_RPG;auto& w=g.weapons[W_RPG];reloadCancel(w);w.mag=1;w.cooldown=w.switchTimer=0;
+     g.raceRt.noticeTime=0;g.tryFire();
+     check("an empty rocket budget says so and keeps the round",w.mag==1&&g.raceRt.notice.find("NO ROCKETS")==0);}
+    deathRaceViewUpdate(false,true,0);
+    g.curWeapon=W_M4;{auto& w=g.weapons[W_M4];reloadCancel(w);w.mag=10;w.cooldown=w.switchTimer=0;g.tryFire();
+    check("looking back locks the local trigger before ammo is spent",w.mag==10&&!g.deathRaceCanFire()&&g.deathRaceCanFire(driver));}
+    deathRaceViewReset();g.pvpStop();
+    g_set=settings;prog::g_profReadOnly=readOnly;
     logLine("[death-race-game] %d passed %d failed",pass,fail);return fail;
 }

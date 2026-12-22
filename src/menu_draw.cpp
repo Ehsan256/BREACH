@@ -27,12 +27,13 @@ int menuArtworkMap(int row,int current) {
     if(row==500+PVP_KNOCKOUT)return knockoutMapId();
     if(row==500+PVP_ROCKET_RIOT)return rocketRiotMapId();
     if(row==500+PVP_HVT)return trainMapId();
+    if(row==500+PVP_SKYFALL)return skyfallMapId();
     if(row==RID_CAMPAIGN||row==RID_MODE0+MODE_EXTRACTION){extern int extractionMapId();return extractionMapId();}
     if(row==RID_MODE0+MODE_SURVIVAL||row==RID_SURVIVAL)return 0;
     if(row==RID_MODE0+MODE_PRACTICE||row==RID_TRAINING)return 2;
     if(row==RID_MODE0+MODE_ZOMBIE||row==RID_ZOMBIE)return 3;
     if(row>=500&&row<500+PVP_COUNT) {
-        static const char* keys[PVP_COUNT]={"shoothouse","rust","foundry","sirocco","shipment","raid","nuketown","","","","","highrise","shipment","rocket_riot","","","","",""};
+        static const char* keys[PVP_COUNT]={"shoothouse","rust","foundry","sirocco","shipment","raid","nuketown","","","","","highrise","shipment","rocket_riot","","","","","","skyfall"};
         if(const auto* map=mapDefByKey(keys[row-500]))return map->id;
     }
     return current;
@@ -114,10 +115,11 @@ const char* modeHelp(int mode) {
 std::string Game::menuHelp(int id) const {
     if(id==500+PVP_JUGGERNAUT)return "Five-minute relay. Survive as the armored Juggernaut for +1 point each second. Defeat the Juggernaut for +25 and take the armor. Challengers cooperate until the role changes. Highest personal score wins. Any weapon and every gadget are allowed; respawn after two seconds.";
     if(id==500+PVP_HVT)return "Attackers push the payload to the destination; defenders stop it. Overwatch-style operator combat. 2-8 players.";
-    if(id==500+PVP_DEATH_RACE)return "2-4 players. Take gold turnouts to outrun trains. Bump rivals to pass Hot Potato. Gunner or solo driver hooks with H. Both seats can drop oil (O), pulse (G), guard (Y) and swap (F). Wrecks grant free Nitro. Final lap doubles recharge speed.";
+    if(id==500+PVP_DEATH_RACE)return "2-4 players, with bots filling empty seats. Two circuits: Christmas and Sunscorch Canyon. Take gold turnouts to outrun trains. Bump rivals to pass Hot Potato. Gunner or solo driver hooks with H. Both seats can drop oil (O), pulse (G), guard (Y) and swap (F). Wrecks grant free Nitro. Final lap doubles recharge speed.";
     if(id==500+PVP_CHRISTMAS)return "A 900-metre frozen valley. Every player takes one turn as a flying nightmare Santa. Cookies run between shelters, throw snowballs to frost Santa\'s vision and reach the warm Christmas house. Escapes +100, shelters +10, Santa eliminations +10. Death sends cookies to the start.";
     if(id==500+PVP_KNOCKOUT)return "Red versus blue in a floodlit stadium. Blast the ball into the enemy goal for five points; enemy kills add one. Five minutes, two-second respawns, bigger rocket jumps, unlimited RPG reserve and ten shared chaos events. Ties enter sudden-death overtime.";
     if(id==500+PVP_ROCKET_RIOT)return "RPG-7 rockets, fast reloads and unlimited reserve. Most kills after five minutes wins; tied leaders enter sudden death. Shared arena events bring blackout, rocket rain and changing movement rules. Reduced self-damage enables rocket jumps, and blasts destroy wooden cover.";
+    if(id==500+PVP_SKYFALL)return "Free-for-all ring-out on a railless platform over the fog. Flint-Knock only: the ball barely scratches, the shove is the weapon, and melee shoves too. First to six ring-outs inside four minutes; falling on your own costs a point. The platform shrinks in four warned stages.";
     if(id>=500&&id<500+PVP_COUNT)return PVP_MODE_DESC[id-500];
     if(id>=RID_MODE0 && id<RID_MODE0+MODE_COUNT)return modeHelp(id-RID_MODE0);
     if(id>=RID_MAP0 && id<RID_MAP0+mapDefCount()) {

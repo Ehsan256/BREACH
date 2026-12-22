@@ -33,7 +33,7 @@ int runDeathRaceNetTests(Game&){
     check("held accelerator animation replicates to the rear gunner",h.race.cars[1].acceleratorPedal>.95f&&b.raceRt.visual[1].acceleratorPedal>.90f);
     check("speed camera responds without changing gunner aim",a.raceRt.viewFov>1&&std::fabs(b.player.pitch)<.1f);
     a.keys['W']=a.keys[g_set.key[ACT_SPRINT]]=false;advance(.3f);
-    const int oldDriver=h.race.cars[1].driver;b.pressed['F']=true;step(.02f);b.pressed['F']=false;advance(.6f);
+    const int oldDriver=h.race.cars[1].driver;b.pressed[g_set.key[ACT_VEHICLE_SWAP]]=true;step(.02f);b.pressed[g_set.key[ACT_VEHICLE_SWAP]]=false;advance(.6f);
     check("remote F swaps roles exactly once and replicates them",h.race.cars[1].driver==bid&&h.race.cars[1].gunner==oldDriver&&a.race.cars[1].driver==bid&&b.race.cars[1].driver==bid);
     // Owner P messages cannot drag a visible seat or its hitbox across the map.
     b.player.pos={130,30,400};b.netPushLocal();drain(220);
@@ -69,9 +69,16 @@ int runDeathRaceNetTests(Game&){
     aim(b,W_M320,h.race.cars[0].pos+Vec3(0,.9f,0));targetHealth=h.race.cars[0].health;b.tryFire();advance(1.2f);
     check("remote driver launcher flight damages the enemy car within the blast cap",h.race.cars[0].health<targetHealth&&
         targetHealth-h.race.cars[0].health<=DEATH_RACE_BLAST_HULL_CAP+.1f&&std::fabs(c.race.cars[0].health-h.race.cars[0].health)<.1f);
+    check("race stats and a sprung trap replicate to every client",
+        h.race.cars[0].stats.hits+h.race.cars[1].stats.hits>0&&a.race.cars[0].stats.hits==h.race.cars[0].stats.hits&&c.race.cars[1].stats.hits==h.race.cars[1].stats.hits&&
+        std::fabs(b.race.cars[0].stats.damage-h.race.cars[0].stats.damage)<=1);
+    h.race.trapAt[1]=h.race.time;h.race.trapSpent[2]=true;advance(.14f);
+    check("trap trigger and spent state reach every client",a.race.trapAt[1]>0&&b.race.trapSpent[2]&&c.race.trapAt[0]<0);
+    h.race.trapAt[1]=-1;h.race.trapSpent[2]=false;
     advance(2.3f); // Allow crew killed by the launcher to respawn before the next fixture.
     for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}
-    h.race.cars=parked;advance(.1f);drain(200);
+    h.race.cars=parked;h.race.cars[1].launchers=DEATH_RACE_LAUNCHERS_PER_LAP-1;   // the restore must not refund the rocket already fired
+    advance(.1f);drain(200);
     aim(a,W_M4,h.race.cars[0].pos+Vec3(0,.7f,0));const float carHealth=h.race.cars[0].health;
     a.tryFire();drain(230);
     check("remote rifle trigger damages vehicle and converges on all peers",h.race.cars[0].health<carHealth&&std::fabs(a.race.cars[0].health-h.race.cars[0].health)<.1f&&std::fabs(c.race.cars[0].health-h.race.cars[0].health)<.1f);
@@ -116,9 +123,9 @@ int runDeathRaceNetTests(Game&){
     // extended snapshot and keep all occupants attached during the roll.
     h.race.cars[0].protect=0;h.race.cars[0].speed=30;h.race.cars[0].vel=deathRaceTrackAt(2).tangent*30;
     std::vector<DeathRaceActor> roster;for(const auto& p:h.pvpm.pl)roster.push_back({p.id,p.team,p.life,p.alive,p.present&&p.connected});
-    h.race.tick(.02f,roster,{},[](const Vec3&,float){return true;});advance(.7f);
+    h.race.tick(.02f,roster,std::array<DeathRaceInput,DeathRaceState::MAX_CARS>{},[](const Vec3&,float){return true;});advance(.7f);
     check("rollover and damage replicate without detaching the gunner",h.race.cars[0].rollover>0&&a.race.cars[0].rollover>0&&std::fabs(b.race.cars[0].health-h.race.cars[0].health)<.1f&&length(c.player.pos-c.deathRaceBody(c.net.myId(),true))<.02f);
-    h.keys[VK_BACK]=true;advance(1.1f);h.keys[VK_BACK]=false;
+    h.keys[g_set.key[ACT_VEHICLE_RESET]]=true;advance(1.1f);h.keys[g_set.key[ACT_VEHICLE_RESET]]=false;
     check("driver recovery input rights the car on all four peers",h.race.cars[0].rollover==0&&a.race.cars[0].rollover==0&&b.race.cars[0].rollover==0&&c.race.cars[0].rollover==0);
     bool repaired=false;for(int index=0;index<3;++index){auto& car=h.race.cars[0];car.pos=deathRacePickups()[index].pos;car.speed=0;car.vel={};car.nitro=0;car.tires[0]=0;car.health=700;car.protect=0;advance(.12f);
         if(index==1)repaired=car.tires[0]==h.race.config.tireHealth&&a.race.cars[0].tires[0]==car.tires[0]&&std::fabs(c.race.cars[0].health-car.health)<.1f&&car.health>=700+h.race.config.repairHealth;}
@@ -178,7 +185,7 @@ int runDeathRaceNetTests(Game&){
     stage(blueCar,510);stage(redCar,545);advance(.12f);
     press(h,'H');
     check("paired driver cannot steal the rear gunner's hook",blueCar.rush.hook==0&&blueCar.rush.hookCooldown==0);
-    press(c,'H');
+    press(c,g_set.key[ACT_GRIP]);
     check("remote gunner pulls the authoritative car and all peers see the cable",
         blueCar.speed>0&&blueCar.rush.hook>3&&a.race.cars[0].rush.hook>3&&b.race.cars[0].rush.hook>3&&c.race.cars[0].rush.hookCooldown>24);
     press(b,g_set.key[ACT_GRENADE_TYPE]);
@@ -187,8 +194,8 @@ int runDeathRaceNetTests(Game&){
     b.keys['W']=h.keys['W']=true;advance(.14f);
     // Issue both requests on the same update, before either seat has seen
     // the host acknowledge the other seat's request.
-    a.pressed['O']=b.pressed['O']=true;step(.02f);
-    a.pressed['O']=b.pressed['O']=false;advance(.30f);
+    a.pressed[g_set.key[ACT_VEHICLE_OIL]]=b.pressed[g_set.key[ACT_VEHICLE_OIL]]=true;step(.02f);
+    a.pressed[g_set.key[ACT_VEHICLE_OIL]]=b.pressed[g_set.key[ACT_VEHICLE_OIL]]=false;advance(.30f);
     check("simultaneous seat requests spend one oil charge and publish one slick",
         redCar.rush.oils==1&&a.race.cars[1].rush.oils==1&&b.race.cars[1].rush.slicks[0].life>0&&c.race.cars[1].rush.slicks[1].life==0);
     advance(.74f);h.keys['W']=b.keys['W']=false;
@@ -213,9 +220,15 @@ int runDeathRaceNetTests(Game&){
     b.keys['W']=true;advance(.22f);b.keys['W']=false;
     check("driving onto a side road replicates the accepted branch",redCar.rush.route==circuit::timber&&
         c.race.cars[1].rush.route==circuit::timber&&b.race.cars[1].rush.route==circuit::timber);
+    stage(blueCar,510);blueCar.launchers=0;blueCar.rush.resetCd=6;advance(.22f);
+    check("clients see spent launcher ammo and the fair-reset cooldown, not a guessed refill",
+        a.race.cars[0].launchers==0&&b.race.cars[0].launchers==0&&a.race.cars[0].rush.resetCd>5&&
+        circuit::guidance(a.race,0).cooldown>5&&!circuit::guidance(a.race,0).canReset);
+    blueCar.rush.resetCd=0;
     stage(blueCar,deathRaceTrackLength()-1,20);blueCar.rush.oils=0;blueCar.launchers=0;redCar.launchers=1;advance(.22f);
     check("lap transition gives one oil and launcher refill and synchronizes madness for everyone",blueCar.rush.oils==2&&redCar.rush.oils==1&&
         blueCar.launchers==DEATH_RACE_LAUNCHERS_PER_LAP&&redCar.launchers==1&&
+        a.race.cars[0].launchers==DEATH_RACE_LAUNCHERS_PER_LAP&&b.race.cars[1].launchers==1&&
         a.race.cars[0].rush.finalLap&&b.race.cars[1].rush.finalLap&&c.race.finalAt==a.race.finalAt);
     blueCar.passed=redCar.passed=0;
     h.race.recover(0,false);h.race.recover(1,false);advance(.1f);

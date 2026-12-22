@@ -1,6 +1,7 @@
 // RPG launcher: game integration (rocket flight, blast, knockback, launched bodies, LAN impulses, rendering).
 // Pure maths and the tuning table live in rpg.h / rpg.cpp. See docs/rpg.md for the authority model.
 #include "game.h"
+#include "skyfall.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -170,6 +171,7 @@ bool Game::rpgStepRocket(Grenade& g, float dt, bool authority) {
     }
     if(deathRaceOn()&&len>.001f){float hit;const float limit=boom?std::min(len,length(at-prev)):len;
         if(deathRaceRayCar(prev,d/len,limit,hit,race.teamOf(g.throwOwner))>=0){boom=true;at=prev+d/len*std::max(0.f,hit-.08f);}
+        float trapT;if(deathRaceRayTrap(prev,d/len,boom?std::min(len,length(at-prev)):len,trapT)>=0){boom=true;at=prev+d/len*std::max(0.f,trapT-.08f);}
     }
     if(evoDogsOn()&&len>.001f){
         float limit=boom?std::min(len,length(at-prev)):len;
@@ -393,10 +395,11 @@ void Game::rpgBlast(Grenade& g, const Vec3& at) {
 }
 
 // ---------------------------------------------------------------------------------------------- launched bodies
-void Game::rpgLaunchLocal(const Vec3& impulse, const Vec3& blast) {
+void Game::rpgLaunchLocal(const Vec3& requested, const Vec3& blast) {
     if(deathRaceOn())return; // Vehicle motion owns both seats, even during a swap.
     if ((state != ST_PLAY && !(state == ST_PAUSE && net.active())) || player.health <= 0) return;
-    if (!std::isfinite(impulse.x + impulse.y + impulse.z)) return;
+    if (!std::isfinite(requested.x + requested.y + requested.z)) return;
+    const Vec3 impulse = skyfallOn() ? sky::capLaunch(requested) : requested;
     const rpg::Config& c = rpg::config();
     rpg::Impulse imp; imp.v = impulse; imp.scale = 1;
     player.vel = rpg::applyImpulse(player.vel, imp, c);
@@ -410,8 +413,11 @@ void Game::rpgLaunchLocal(const Vec3& impulse, const Vec3& blast) {
     audio.play(SND_JUMP, 0.5f, 0.0f, 0.8f);
 }
 
-void Game::rpgLaunchEnemy(Enemy& e, const rpg::Impulse& imp, const Vec3& blast) {
-    if (!e.alive || imp.scale <= 0 || e.creature >= 0 || e.type == ET_BOSS || e.passive) return;
+void Game::rpgLaunchEnemy(Enemy& e, const rpg::Impulse& requested, const Vec3& blast) {
+    // PvP bots are passive-flagged participants, not scenery: a shove may move them.
+    if (!e.alive || requested.scale <= 0 || e.creature >= 0 || e.type == ET_BOSS || (e.passive && !e.pvpBotId)) return;
+    rpg::Impulse imp = requested;
+    if (skyfallOn()) imp.v = sky::capLaunch(imp.v);
     const rpg::Config& c = rpg::config();
     e.flyVel = rpg::applyImpulse(e.launch.active ? e.flyVel : Vec3(), imp, c);
     if (e.flyVel.y < 2.0f && length2(Vec3(e.flyVel.x, 0, e.flyVel.z)) < 25.0f) { e.flyVel = Vec3(); return; }
@@ -446,8 +452,9 @@ void Game::rpgUpdateEnemyFlight(Enemy& e, float dt) {
         if (e.flyVel.y <= 0 && newY <= gA) {
             float impact = -e.flyVel.y;
             e.pos.y = gA;
-            if (impact > 9.0f && e.launch.bounces < 1) {      // one heavy bounce, then the body stays down
-                e.launch.bounces++; e.flyVel.y = impact * c.restitution * 0.55f; e.flyVel.x *= 0.7f; e.flyVel.z *= 0.7f;
+            const bool skid = skyfallOn() && impact > 7.0f && e.launch.bounces < 2;   // shoved bodies skid on across the deck
+            if (skid || (impact > 9.0f && e.launch.bounces < 1)) {      // one heavy bounce, then the body stays down
+                e.launch.bounces++; e.flyVel.y = skid ? std::min(4.6f, impact * .34f) : impact * c.restitution * 0.55f; e.flyVel.x *= 0.7f; e.flyVel.z *= 0.7f;
                 audio.playAt(SND_LAND, e.pos, cameraPos(), cameraRight(), 0.5f, 0.8f);
             } else {
                 rpg::launchLand(e.launch, impact, c);
@@ -503,9 +510,9 @@ bool Game::rpgMoveLaunched(float dt, float hull, float radius) {
         if (player.vel.y <= 0 && newY <= gA) {
             float impact = -player.vel.y;
             player.pos.y = gA;
-            if (impact > 11.0f && L.bounces < 2 && L.t > 0.15f) {   // a hard touchdown bounces once
+            if (impact > (skyfallOn() ? 8.5f : 11.0f) && L.bounces < 2 && L.t > 0.15f) {   // a hard touchdown bounces once
                 L.bounces++;
-                player.vel.y = impact * c.restitution * 0.5f;
+                player.vel.y = skyfallOn() ? std::min(5.f, impact * .38f) : impact * c.restitution * 0.5f;
                 player.vel.x *= 0.75f; player.vel.z *= 0.75f;
                 player.landDipV += std::min(0.22f, impact * 0.013f) * 22.0f;
                 audio.play(SND_LAND, 0.8f, 0.0f, 0.85f);

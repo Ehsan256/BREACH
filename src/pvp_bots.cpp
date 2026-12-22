@@ -1,4 +1,5 @@
 #include "game.h"
+#include "skyfall.h"
 #include "models.h"
 #include "wooden_palace.h"
 #include <algorithm>
@@ -61,13 +62,13 @@ void Game::spawnPvpBot(const matchset::BotSlot& slot) {
     if(rs.spawn.index<0){bot->present=false;return;}
     const float reactionScale[matchset::SKILL_COUNT]={1.6f,1.f,.75f,.5f};
     Enemy e;e.pvpBotId=id;e.pvpBotLife=bot->life;e.pos=rs.spawn.spawn.pos;e.yaw=rs.spawn.spawn.yaw;
-    e.operatorId=i%SKIN_COUNT;e.operatorWeapon=rocketArenaOn()?RIOT_WEAPON:pvpEvolutionOn()?pvpm.evolutionWeapon(0):weapons[i%(int)(sizeof(weapons)/sizeof(weapons[0]))];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
+    e.operatorId=i%SKIN_COUNT;e.operatorWeapon=rocketArenaOn()?RIOT_WEAPON:pvpEvolutionOn()?pvpm.evolutionWeapon(0):skyfallOn()?W_FLINTKNOCK:weapons[i%(int)(sizeof(weapons)/sizeof(weapons[0]))];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
     if(worldWarOn()){e.worldWarFaction=bot->team;e.operatorId=2;e.operatorWeapon=worldWarWeapon(e.worldWarFaction,i%WW2_SLOTS);}
     e.seed=(i+1)*.37f;e.speed=3.4f;e.maxHealth=e.health=100;e.netId=99010+i+bot->life*100;e.reaction=.4f*reactionScale[matchset::clampSkill(slot.skill)];
     enemies.push_back(e);auto& w=pvpBotWeapons[id];w=WeaponState();w.mag=rocketArenaOn()?1:WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
 }
 void Game::startPvpBots() {
-    if (infectionOn() || deathRaceOn()) return;
+    if (infectionOn()) return;
     if(huntOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
     const auto* local=pvpm.find(pvpLocalId());
     const int localTeam=local?local->team:0;
@@ -80,14 +81,15 @@ void Game::startPvpBots() {
             slot.skill=clampInt(difficulty,0,matchset::SKILL_COUNT-1);botRoster.push_back(slot);
         }
     }
-    const int cap=matchset::botCap(matchApplied.maxPlayers,msHumanCount());
+    int cap=matchset::botCap(matchApplied.maxPlayers,msHumanCount());
+    if(deathRaceOn())cap=std::min(cap,std::max(0,4-msHumanCount()));   // two cars, two seats each
     if((int)botRoster.size()>cap)botRoster.resize(cap);
     pvpBotCount=(int)botRoster.size();
     for(const auto& slot:botRoster)pvpm.addPlayer(slot.id,slot.team,"BOT "+std::to_string(slot.id-matchset::BOT_ID_BASE+1));
-    for(const auto& slot:botRoster)spawnPvpBot(slot);
+    if(!deathRaceOn())for(const auto& slot:botRoster)spawnPvpBot(slot);   // race bots are seated crew, no Enemy body
 }
 void Game::updatePvpBots(float dt) {
-    if(huntOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
+    if(huntOn()||deathRaceOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
     auto& ms=pvpm.ms;
     for(auto& e:enemies)if(e.pvpBotId) {
         auto* bot=pvpm.find(e.pvpBotId);if(!bot||!bot->present)continue;
@@ -100,10 +102,18 @@ void Game::updatePvpBots(float dt) {
         }
         const int wi=e.operatorWeapon;const auto& def=WEAPONS[wi];
         if(e.pvpBotLife!=bot->life) {
-            e.pvpBotLife=bot->life;e.netId=99010+(bot->id-matchset::BOT_ID_BASE)+bot->life*100;e.pos=bot->pos;e.deathTime=0;e.deathLift=0;e.path.clear();e.pathIdx=0;e.vel={};
+            e.pvpBotLife=bot->life;e.launch=rpg::Launch();e.flyVel={};e.netId=99010+(bot->id-matchset::BOT_ID_BASE)+bot->life*100;e.pos=bot->pos;e.deathTime=0;e.deathLift=0;e.path.clear();e.pathIdx=0;e.vel={};
             e.yaw=0;w=WeaponState();w.mag=rocketArenaOn()?1:def.magSize;w.reserve=1000;e.reaction=.4f;e.attackT=0;e.wanderT=0;
         }
         if(!e.alive||pvpm.over){e.vel={};weaponBurstCancel(w);continue;}
+        // Shoved or blasted bot: fly the body first; no thinking, moving or firing until touchdown.
+        if(e.launch.active) {
+            rpgUpdateEnemyFlight(e,dt);
+            bot->pos=e.pos;e.vel={};weaponBurstCancel(w);
+            e.presentation.flags=WP_LAUNCHED;e.presentation.actionU=0;
+            if(e.launch.active)continue;
+        } else if(rpg::launchBusy(e.launch)||e.launch.roll!=0||e.launch.pitch!=0)
+            rpgUpdateEnemyFlight(e,dt);   // after touchdown: ease the tumble back upright
         if(pvpm.mode==PVP_SND&&(!ms.roundLive||pvpm.isProtected(bot->id)))continue;
         // A decoy can distract a grounded bot; a body already in flight must
         // finish its collision/landing update before it can stop to investigate.
@@ -116,6 +126,7 @@ void Game::updatePvpBots(float dt) {
         }
         Vec3 goal=target?target->pos:e.pathGoal;
         bool objective=false,ballObjective=false,ballShotReady=false;
+        if(skyfallOn()){goal=sky::botGoal(e.pos,target?target->pos:Vec3(),target!=nullptr,pvpm.skyfallRadius(),bot->id);objective=true;}
         PvpPlayer ballTarget;
         Vec3 ballAim;
         if(knockoutOn()) {
@@ -315,6 +326,18 @@ void Game::updatePvpBots(float dt) {
             e.presentation.actionU=(int)(1000*clampf(1-e.attackT/.4f,0,1));
             continue;
         }
+        if(skyfallOn()) {
+            e.attackT=std::max(0.f,e.attackT-dt);
+            if(target&&nearest<2.4f&&e.reaction<=0&&e.attackT<=0&&!pvpm.isProtected(target->id)) {
+                pvpm.noteFire(bot->id,false,false);e.attackT=.55f;w.cooldown=std::max(w.cooldown,.5f);
+                audio.playAt(SND_BASH_HIT,e.pos,cameraPos(),cameraRight(),.5f);
+                pvpDamage(bot->id,target->id,1,false,e.pos,-2);   // skyfallShove follows an accepted hit
+            }
+            if(e.attackT>0) {
+                e.presentation.flags=WP_MELEE;e.presentation.actionU=(int)(1000*(1-e.attackT/.55f));
+                continue;
+            }
+        }
         if(def.kind==1){
             if(e.attackT>0){
                 float before=e.attackT;e.attackT=std::max(0.f,e.attackT-dt);
@@ -379,7 +402,7 @@ void Game::updatePvpBots(float dt) {
                 if(def.kind!=2&&hit&&lineOfSight(from,to)) {if(target->id==pvpLocalId()){hfx.lastAttacker=bot->name;hfx.lastAttackerWeapon=def.name;}
                     if(pvpDamage(bot->id,target->id,def.damage*versusDamageMul(wi)*std::min(4,def.pellets)*weaponFalloff(def,nearest),false,e.pos,wi))bot->hits++;
                     // Flint-Knock shove on the victim (host owns both bodies here).
-                    if(wi==W_FLINTKNOCK) {
+                    if(wi==W_FLINTKNOCK&&!pvpm.isProtected(target->id)) {
                         const Vec3 toT = target->pos - e.pos;
                         const Vec3 imp = flint::enemyKnockback(toT, flint::enemyScale(length(toT)));
                         if(target->id==pvpLocalId()) rpgLaunchLocal(imp, e.pos);
@@ -390,6 +413,7 @@ void Game::updatePvpBots(float dt) {
                 if(wi==W_FLINTKNOCK) {
                     const Vec3 aim = normalize(to - from);
                     e.vel = flint::selfKnockVelocity(e.vel, aim, grounded, flint::BOT_SCALE);
+                    if(!pvpEvolutionOn()&&!rocketArenaOn())e.vel.y=0;   // only those modes simulate bot jumps
                 }
             }
         }

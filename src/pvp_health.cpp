@@ -1,4 +1,5 @@
 #include "game.h"
+#include "skyfall.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -53,6 +54,10 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if(christmas.santaFreeze>0&&attacker>=0&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0)return false;
     }
     if(rocketArenaOn()&&attacker>=0&&weapon!=RIOT_WEAPON)return false;
+    if(skyfallOn()&&attacker>=0&&attacker!=victim){
+        if(weapon!=W_FLINTKNOCK&&weapon!=-2)return false;
+        damage=weapon==W_FLINTKNOCK?sky::GUN_DAMAGE:sky::CHIP_DAMAGE;head=false;   // the shove is the weapon
+    }
     if (infectionOn() && pvpm.infection.phase != INFECTION_ACTIVE) return false;
     PvpPlayer* target=pvpm.find(victim);
     if(!target||!target->alive||target->health<=0||pvpm.isProtected(victim))return false;
@@ -135,6 +140,10 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if(christmasOn()&&christmas.isSanta(victim))christmas.santaHealth=target->health;
     target->lastDamage=0;
     const auto* scorer=pvpm.find(attacker);const bool enemyHit=scorer&&attacker!=victim&&!pvpm.sameSide(*scorer,*target);
+    if(enemyHit&&skyfallOn()){   // only an accepted hit earns ring-out credit
+        pvpm.skyfallKnock(attacker,victim,weapon);
+        if(weapon==-2&&target->health>0)skyfallShove(attacker,victim);
+    }
     if(enemyHit){pvpm.noteDamage(attacker,healthLost+soaked);pvpRecordContribution(pvpm,attacker,victim,healthLost+soaked);}
     // Credit follows the armored result, never a raw-damage prediction.
     const bool downed=target->health<=0&&huntOn()&&huntOnFatal(victim);

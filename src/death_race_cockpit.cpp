@@ -43,8 +43,9 @@ void deathRaceViewUpdate(bool togglePressed,bool lookBackHeld,float dt){
 }
 bool deathRaceViewInCabin(){return deathRaceViewState().blend<.85f;}
 DeathRaceCamera deathRaceViewCamera(const DeathRaceCar& car,int role,float yaw,float pitch,
-                                    const Vec3& fpPos,const Vec3& fpForward){
-    const auto& view=deathRaceViewState();
+                                    const Vec3& fpPos,const Vec3& fpForward,
+                                    const DeathRaceCameraObstacle& obstacle){
+    auto& view=deathRaceViewState();
     if(view.blend<=0&&!view.lookBack)return {fpPos,fpForward};
     const float viewYaw=yaw+(view.lookBack?PI:0);
     const float viewPitch=view.lookBack?-pitch*.5f:pitch;
@@ -57,7 +58,20 @@ DeathRaceCamera deathRaceViewCamera(const DeathRaceCar& car,int role,float yaw,f
     // camera in the road or lifting it into a top-down shot.
     const Vec3 eye=deathRaceEye(car,role);
     const Vec3 back(std::sin(viewYaw),0,std::cos(viewYaw));
-    const Vec3 chasePos=eye+back*7.2f+Vec3(0,2.4f,0);
+    // Desired chase offset, then pull it in front of any wall behind the car
+    // (chase and look-back alike: viewYaw already flipped). Fast in so the
+    // camera never sits inside geometry, slow out so it does not pop.
+    const Vec3 offset=back*7.2f+Vec3(0,2.4f,0);
+    const float full=length(offset);
+    float allowed=full;
+    if(obstacle){
+        float hit=0;
+        if(obstacle(eye,offset*(1.f/full),full,hit))
+            allowed=clampf(hit-.3f,1.2f,full);
+    }
+    view.chaseDist+= (allowed-view.chaseDist)*(allowed<view.chaseDist?.55f:.07f);
+    if(std::fabs(view.chaseDist-allowed)<.01f)view.chaseDist=allowed;
+    const Vec3 chasePos=eye+offset*(view.chaseDist/full);
     const float u=smoothstepf(0,1,view.blend);
     const Vec3 pos=lerp(fpPos,chasePos,u);
     // Aim well past the car so it sits low in frame and the crosshair stays

@@ -21,7 +21,7 @@ bool Game::dshkCheckpointRestore(const std::string& data) {
     gun.deployed=deployed;gun.overheated=hot;gun.on=gun.pending=false;dshk=gun;dshkSync=0;return true;
 }
 
-bool Game::dshkAvailable() const {return !christmasOn()&&!rocketArenaOn()&&!huntOn()&&!pvpEvolutionOn()&&!worldWarOn()&&!knifeModeOn()&&!(pvpOn()&&pvpm.over)&&!(gameMode==MODE_EXTRACTION&&ex.result);}
+bool Game::dshkAvailable() const {return !skyfallOn()&&!christmasOn()&&!rocketArenaOn()&&!huntOn()&&!pvpEvolutionOn()&&!worldWarOn()&&!knifeModeOn()&&!(pvpOn()&&pvpm.over)&&!(gameMode==MODE_EXTRACTION&&ex.result);}
 void Game::dshkReset() {
     dshk=DshkState();dshk.charges=dshk::CHARGES;dshk.health=dshk::HEALTH;dshk.ammo=dshk::BELT;dshkRequest=0;
     if(!net.active()||state!=ST_DEAD){dshkRemotes.clear();dshkEpoch=dshkSequence=0;dshkMatchEpoch=-1;}
