@@ -170,6 +170,7 @@ bool Game::rpgStepRocket(Grenade& g, float dt, bool authority) {
     }
     if(deathRaceOn()&&len>.001f){float hit;const float limit=boom?std::min(len,length(at-prev)):len;
         if(deathRaceRayCar(prev,d/len,limit,hit,race.teamOf(g.throwOwner))>=0){boom=true;at=prev+d/len*std::max(0.f,hit-.08f);}
+        float trapT;if(deathRaceRayTrap(prev,d/len,boom?std::min(len,length(at-prev)):len,trapT)>=0){boom=true;at=prev+d/len*std::max(0.f,trapT-.08f);}
     }
     if(evoDogsOn()&&len>.001f){
         float limit=boom?std::min(len,length(at-prev)):len;

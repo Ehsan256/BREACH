@@ -21,6 +21,9 @@ struct DeathRaceRuntime {
     bool ready=false;
     std::string pending;
     float fxClock=0,viewFov=0,viewRoll=0,noticeTime=0;
+    float warnAt=-9,stuckSince=-1; // road-recovery notices
+    float storm=0;                 // camera inside the sandstorm, 0..1
+    bool trapWasActive[DeathRaceState::TRAPS]={};
     Vec3 viewOffset;
     std::string notice;
     float engineClock[2]={0,0},rpm[2]={0,0};
@@ -31,6 +34,10 @@ struct DeathRaceRuntime {
     float beep=0,finalBanner=0,revengeBanner=0,trainSound[2]={},cableSound[2]={};
 };
 void deathRaceDefine(MapDef&);
+void deathRaceCanyonDefine(MapDef&);
+int deathRaceCanyonMapId();
+bool isDeathRaceMap(int map);
+inline int deathRaceCircuitForMap(int map){return map>=0&&map==deathRaceCanyonMapId()?circuit::CANYON:circuit::CHRISTMAS;}
 void buildDeathRaceLevel(Game&);
 void buildDeathRaceLayout(LevelKit&);
 void deathRaceNativeProbe(Game&,float);

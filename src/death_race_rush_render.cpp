@@ -1,5 +1,6 @@
 #include "game.h"
 #include "death_race_rush.h"
+#include "death_race_hazards.h"
 #include <algorithm>
 #include <cmath>
 
@@ -131,7 +132,7 @@ void Game::deathRaceRushDraw(){
         const auto point=branch(timber,routes()[timber].begin+68+j*58);
         if(length2(point.pos-eye)<120*120)draw(m.boards,trackFrame(point));
     }
-    for(int j=0;j<2;++j){
+    for(int j=0;j<circuit::def().crossings;++j){
         const auto tr=circuit::train(j,now);const auto f=trackFrame(tr.rail);
         if(length2(tr.rail.pos-eye)>215*215)continue;
         const bool warning=tr.approach||tr.blocked;
@@ -193,6 +194,45 @@ void Game::deathRaceRushDraw(){
                 last=next;
             }
             draw(m.clasp,target*Mat4::translation({-.92f,1.12f,2.36f}));
+        }
+    }
+    sceneShader.set1f("uEmissive",0);sceneShader.set3f("uBaseColor",1,1,1);
+}
+
+// Red triggers on their posts, then whatever each trap drops on the road.
+void Game::deathRaceHazardDraw(){
+    if(!hazard::enabled(race))return;
+    static Mesh post,target,boulder,pool;static bool ready=false;
+    if(!ready){
+        MeshBuilder a,b,c,d;
+        a.addCylinder({0,-3.2f,0},.14f,3.2f,10,{.22f,.17f,.12f});post=a.build();
+        b.addCylinder({0,-.75f,0},.85f,1.5f,16,{.85f,.07f,.04f});
+        for(float y:{-.55f,.55f})b.addCylinder({0,y,0},.9f,.16f,16,{.95f,.85f,.55f});target=b.build();
+        c.addSphere({0,0,0},{1.1f,.85f,1},{.46f,.27f,.17f},8,5);boulder=c.build();
+        d.addCylinder({0,0,0},1,.04f,18,{.20f,.42f,.62f});pool=d.build();ready=true;
+    }
+    const Vec3 eye=sceneFrame.camPos;
+    auto draw=[&](Mesh& mesh,const Mat4& at,float glow,Vec3 tint=Vec3(1)){
+        sceneShader.setMat4("uModel",at);sceneShader.set1f("uEmissive",glow);sceneShader.set3f("uBaseColor",tint);mesh.draw();};
+    for(int i=0;i<DeathRaceState::TRAPS;++i){
+        const Vec3 at=hazard::trigger(i);
+        if(length2(at-eye)<170*170){
+            const bool armed=hazard::armed(race,i);
+            draw(post,Mat4::translation(at),0);
+            draw(target,Mat4::translation(at),armed?.8f+.6f*std::sin(race.time*6):0,armed?Vec3(1):Vec3(.3f));
+        }
+        const auto zone=hazard::zone(i);
+        if(race.trapAt[i]<0||length2(zone.pos-eye)>170*170)continue;
+        const float age=race.time-race.trapAt[i];const Vec3 right(-zone.tangent.z,0,zone.tangent.x);
+        const auto kind=hazard::trap(i).kind;
+        for(int j=0;j<14;++j){
+            const float along=(j-6.5f)*2,side=std::sin(j*2.3f)*(zone.halfWidth-1);
+            const Vec3 ground=zone.pos+zone.tangent*along+right*side;
+            const float fall=std::max(0.f,1-age/hazard::warnSeconds);
+            if(kind==hazard::ROCKSLIDE)
+                draw(boulder,Mat4::translation(ground+Vec3(0,.45f+fall*(9+j%4),0))*Mat4::rotationY(j*1.3f)*Mat4::scaling({.5f+.1f*(j%3),.5f,.5f+.1f*(j%3)}),0);
+            else if(kind==hazard::WATER_TOWER&&fall==0&&j%2==0)
+                draw(pool,Mat4::translation(ground+Vec3(0,.13f,0))*Mat4::scaling({2.6f,1,2.6f}),.25f);
         }
     }
     sceneShader.set1f("uEmissive",0);sceneShader.set3f("uBaseColor",1,1,1);

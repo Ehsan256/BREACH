@@ -1,10 +1,8 @@
-#include "level_kit.h"
+#include "death_race_level.h"
 #include "death_race_game.h"
 #include "death_race_rush.h"
 #include <cmath>
 #include <utility>
-
-void buildCircuitBranches(LevelKit&);
 
 // CHRISTMAS CIRCUIT surface treatment.
 //
@@ -184,10 +182,27 @@ void grandstand(LevelKit& k,float d,int side){
 }
 }
 
+const RaceTheme& raceTheme(){
+    static const RaceTheme snow{{.74f,.77f,.82f},{.82f,.87f,.95f},{.88f,.98f,1.08f},
+        MAT_GROUND,MAT_WHITE,MAT_WHITE,{1.02f,.94f,.82f},{.80f,.87f,.97f},{.79f,.87f,.94f}};
+    static const RaceTheme sand{{.86f,.78f,.66f},{1.05f,.86f,.62f},{1.30f,1.24f,1.12f},
+        MAT_DESERT_SAND,MAT_DESERT_SAND,MAT_DESERT_SAND,{.95f,.78f,.58f},{1.08f,.92f,.68f},{1.05f,.86f,.60f}};
+    return circuit::active()==circuit::CANYON?sand:snow;
+}
 int deathRaceMapId(){const auto* map=mapDefByKey("death_race");return map?map->id:-1;}
+int deathRaceCanyonMapId(){const auto* map=mapDefByKey("death_race_canyon");return map?map->id:-1;}
+bool isDeathRaceMap(int map){return map>=0&&(map==deathRaceMapId()||map==deathRaceCanyonMapId());}
 void buildDeathRaceLayout(LevelKit& k){
+    circuit::activate(circuit::CHRISTMAS);
     buildChristmasSnowLayout(k,true,true);
+    buildDeathRaceRoad(k);
+}
+void buildDeathRaceRoad(LevelKit& k){
+    const auto& theme=raceTheme();
     const float length=deathRaceTrackLength();
+    // Trackside furniture was placed by distance on the winter lap; keep the
+    // same lap fractions on any other circuit.
+    float lapScale=1;{circuit::Scope winter(circuit::CHRISTMAS);const float base=deathRaceTrackLength();lapScale=length/base;}
     // Asphalt circuit cut through the snow valley. Segment length and deck
     // heights are unchanged from the snow-road version, so suspension,
     // shoulder drag and gate logic see exactly the same geometry.
@@ -217,10 +232,10 @@ void buildDeathRaceLayout(LevelKit& k){
             const float c=std::fabs((s0+s1)*.5f);
             float f=c<1.15f?1.0f:c<2.05f?.96f:c<3.15f?.87f:c<4.05f?.96f:c<5.6f?.93f:.90f;
             f*=wear*patch*(.96f+.07f*lvNoise3(d*.02f,float(i)*1.37f,0,97));
-            Vec3 tint=Vec3(.74f,.77f,.82f)*f; // dock asphalt tint .78/.80/.84
-            if(c>4.05f)tint=lerp(tint,Vec3(.82f,.87f,.95f)*f,.30f); // snow dusting
+            Vec3 tint=theme.road*f; // dock asphalt tint .78/.80/.84
+            if(c>4.05f)tint=lerp(tint,theme.dusting*f,.30f); // snow or sand dusting
             // Frozen asphalt: same aggregate/crack texture, lifted blue.
-            tint=lerp(tint,Vec3(.88f,.98f,1.08f)*f,ice);
+            tint=lerp(tint,theme.slick*f,ice);
             // Band edges follow each end's own half width.
             const float e0a=s0<=-hw+.01f?-hw:s0,e1a=s1>=hw-.01f?hw:s1;
             const float e0b=s0<=-hw+.01f?-hwB:s0,e1b=s1>=hw-.01f?hwB:s1;
@@ -262,12 +277,12 @@ void buildDeathRaceLayout(LevelKit& k){
             // patches churned through the snow on a coarse hash.
             const float g0=open?hw:hw+.90f;
             const float gVar=.90f+.18f*lvNoise3(d*.017f,float(side)*2.9f,0,53);
-            ribbon(k,MAT_GROUND,a,b,side*g0,side*(hw+1.78f),.040f,.038f,2.6f,
-                   Vec3(1.02f,.94f,.82f)*gVar,d/2.6f,(d+seg)/2.6f);
+            ribbon(k,theme.runoffMat,a,b,side*g0,side*(hw+1.78f),.040f,.038f,2.6f,
+                   theme.runoff*gVar,d/2.6f,(d+seg)/2.6f);
             const bool churned=hashf(unsigned(int(d/12.5f)*2+(side>0))*668265263u)<.22f;
             const Vec3 snowTint=churned?Vec3(.62f,.60f,.58f)
-                :Vec3(.80f,.87f,.97f)*(.92f+.13f*lvNoise3(d*.013f,float(side)*4.1f,0,61));
-            ribbon(k,churned?MAT_GROUND:MAT_WHITE,a,b,side*(hw+1.78f),side*(hw+2.6f),
+                :theme.outer*(.92f+.13f*lvNoise3(d*.013f,float(side)*4.1f,0,61));
+            ribbon(k,churned?theme.runoffMat:theme.outerMat,a,b,side*(hw+1.78f),side*(hw+2.6f),
                    .038f,.034f,2.7f,snowTint,d/2.7f,(d+seg)/2.7f);
             // Cat's-eye reflectors on the edge line, alternating sides.
             if(!open&&si%8==(side>0?0:4)){
@@ -302,7 +317,7 @@ void buildDeathRaceLayout(LevelKit& k){
             paintStroke(k,a.pos+ar*(side*2.f)+Vec3(0,.075f,0),
                         b.pos+ar*(side*3.f)+Vec3(0,.075f,0),.07f,paintWhite*1.05f);
         if(si%2==0)for(int side:{-1,1}){const Vec3 bank=a.pos+ar*(side*(hw-.8f));if(deathRaceSurface(bank)==2)
-            k.ellipsoid(MAT_WHITE,Mat4::translation(bank+Vec3(0,.06f,0))*Mat4::rotationY(yawOf(a)),{1.9f,.32f,2.7f},{.79f,.87f,.94f},12,6,.07f,si,3);}
+            k.ellipsoid(theme.bankMat,Mat4::translation(bank+Vec3(0,.06f,0))*Mat4::rotationY(yawOf(a)),{1.9f,.32f,2.7f},theme.bank,12,6,.07f,si,3);}
         // Barrier wall: weathered concrete blocks, snow cap, alternating
         // red/white traffic stripe, rubber scuff band at car height.
         if(si%2==0)for(int side:{-1,1}){
@@ -326,13 +341,20 @@ void buildDeathRaceLayout(LevelKit& k){
     // opposite or clear of the branch merge on that stretch), painted
     // chevrons before both bends and the narrow section, and the main-road
     // boost pads. Placements avoid gates/forks/ramps/rail crossings.
-    chicane(k,300,1,true);chicane(k,660,1,true);chicane(k,850,-1,false,1);
-    chicane(k,980,-1,true);chicane(k,1450,1,true);chicane(k,1580,-1,false,1);
-    chicane(k,2050,1,true);
-    for(float d:{length-230,length-180,length-130,935.f,985.f,1035.f})paintChevron(k,d,3.6f,false);
-    for(float d:{398.f,428.f,458.f})paintChevron(k,d,0,true);
+    const float z=lapScale;
+    if(circuit::active()==circuit::CANYON){
+        // The canyon S-bends: barriers only on its straight stretches, on the
+        // side away from any side road, so the racing line never meets one.
+        for(float d:{275.f,445.f,780.f,1205.f,1340.f,1690.f,1910.f})chicane(k,d,1,int(d)%2==0);
+    }else{
+        chicane(k,300,1,true);chicane(k,660,1,true);chicane(k,850,-1,false,1);
+        chicane(k,980,-1,true);chicane(k,1450,1,true);chicane(k,1580,-1,false,1);
+        chicane(k,2050,1,true);
+    }
+    for(float d:{length-230,length-180,length-130,935.f*z,985.f*z,1035.f*z})paintChevron(k,d,3.6f,false);
+    for(float d:{398.f,428.f,458.f})paintChevron(k,d*z,0,true);
     chevronBoard(k,length-165,-1,1);chevronBoard(k,length-115,-1,1);
-    chevronBoard(k,975,-1,1);chevronBoard(k,1025,-1,1);
+    chevronBoard(k,975*z,-1,1);chevronBoard(k,1025*z,-1,1);
     for(const auto& pad:circuit::boostPads()){
         const auto road=deathRaceTrackAt(pad.distance);
         const Mat4 m=Mat4::translation(road.pos)*Mat4::rotationY(yawOf(road));
@@ -403,14 +425,32 @@ void buildDeathRaceLayout(LevelKit& k){
         }
     }
 }
-void buildDeathRaceLevel(Game& g){LevelKit k(g.colliders,g.lamps,g.ramps);buildDeathRaceLayout(k);k.finish(g.levelMeshes);k.finishGlow(g.glowMesh);}
-void deathRaceDefine(MapDef& d){
-    d.key="death_race";d.name="CHRISTMAS CIRCUIT";d.build=buildDeathRaceLevel;d.bounds={-148,-580,148,575};d.modes=MM_TDM|MM_PRACTICE;
-    d.light={{.16f,.22f,.32f},.0012f,normalize(Vec3(-.35f,.79f,-.42f)),{.72f,.81f,.98f},{.34f,.40f,.49f},.7f,false,6,1.f,19,1.2f};
-    d.meta={"amb_highrise_wind_height","thumb_christmas","Two combat cars race the snowbound Frostlight valley. Forest bends, village overlooks, ramps and a lit finish line.","race|snow|team|vehicle"};
+void buildDeathRaceLevel(Game& g){   // both circuits; the map picks which
+    LevelKit k(g.colliders,g.lamps,g.ramps);
+    if(g.mapIndex==deathRaceCanyonMapId()){circuit::activate(circuit::CANYON);buildCanyonScenery(k);buildDeathRaceRoad(k);}
+    else buildDeathRaceLayout(k);
+    k.finish(g.levelMeshes);k.finishGlow(g.glowMesh);
+}
+namespace {
+void defineRaceRules(MapDef& d){
     DeathRaceState race;race.reset(1);PvpRules r;r.deathRaceAuthored=true;r.modeMask=1u<<PVP_DEATH_RACE;r.respawnDelay=2;r.protectTime=1.5f;r.timeLimit[PVP_DEATH_RACE]=r.scoreLimit[PVP_DEATH_RACE]=0;
     for(int t=0;t<2;t++)for(int role=0;role<2;role++){
         const Vec3 pos=deathRaceSeat(race.cars[t],role)-Vec3(0,.55f,0);r.team[t].push_back({pos,race.cars[t].yaw});r.ffa.push_back(r.team[t].back());(t?d.teamB:d.teamA).push_back(pos);d.ffaSpawns.push_back(pos);
     }
     r.fallback=r.ffa;d.playerSpawn=r.ffa.front().pos;for(int i=0;i<9;i++)d.lanSpawns[i]=r.ffa[i%4].pos;pvpRegisterRules(d.id,r);
+}
+}
+void deathRaceDefine(MapDef& d){
+    circuit::Scope scope(circuit::CHRISTMAS);
+    d.key="death_race";d.name="CHRISTMAS CIRCUIT";d.build=buildDeathRaceLevel;d.bounds={-148,-580,148,575};d.modes=MM_TDM|MM_PRACTICE;
+    d.light={{.16f,.22f,.32f},.0012f,normalize(Vec3(-.35f,.79f,-.42f)),{.72f,.81f,.98f},{.34f,.40f,.49f},.7f,false,6,1.f,19,1.2f};
+    d.meta={"amb_highrise_wind_height","thumb_christmas","Two combat cars race the snowbound Frostlight valley. Forest bends, village overlooks, ramps and a lit finish line.","race|snow|team|vehicle"};
+    defineRaceRules(d);
+}
+void deathRaceCanyonDefine(MapDef& d){
+    circuit::Scope scope(circuit::CANYON);
+    d.key="death_race_canyon";d.name="SUNSCORCH CANYON";d.build=buildDeathRaceLevel;d.bounds={-170,-520,170,545};d.modes=MM_TDM|MM_PRACTICE;
+    d.light={{.72f,.56f,.40f},.0022f,normalize(Vec3(-.48f,.66f,.34f)),{1.34f,1.16f,.90f},{.34f,.30f,.27f},0.f,false,0,1.f,9,1.f};
+    d.meta={"amb_desert_wind_sand","thumb_desert","Mesa switchbacks, a gorge jump and mine shortcuts. A living sandstorm roams the lap and shootable traps wait beside the road.","race|desert|team|vehicle"};
+    defineRaceRules(d);
 }

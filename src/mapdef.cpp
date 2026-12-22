@@ -215,6 +215,7 @@ std::vector<MapDef>& registry() {
     { MapDef d;d.id=(int)R.size();deathRaceDefine(d);R.push_back(d); }
     { MapDef d;d.id=(int)R.size();skyfallDefine(d);R.push_back(d); }   // Phase 3 SKYFALL arena (appended id)
     { MapDef d;d.id=(int)R.size();convoyDefine(d);R.push_back(d); }    // CONVOY AMBUSH dedicated map (appended id)
+    { MapDef d;d.id=(int)R.size();deathRaceCanyonDefine(d);R.push_back(d); }   // Death Race canyon (appended id)
     return R;
 }
 }

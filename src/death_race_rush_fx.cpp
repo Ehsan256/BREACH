@@ -1,5 +1,6 @@
 #include "game.h"
 #include "death_race_rush.h"
+#include "death_race_hazards.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -19,6 +20,19 @@ void Game::deathRaceRushHud(){
         hud.rect(center-w*.5f*s,(y+25)*s,w*s*clampf(fill,0,1),3*s,color);
         hud.centered(fontSmall,center,(y+6)*s,scale,color,text);
     };
+    if(hazard::enabled(race)&&race.phase==DR_RACING){
+        const float here=deathRaceProject(c.pos).distance,len=deathRaceTrackLength();
+        if(hazard::inStorm(race.time,here))badge(width*.5f,300,270,"SANDSTORM / NITRO CHARGING",amber);
+        else{const float behind=std::fmod(here-hazard::stormHead(race.time)+len*2,len);
+            if(behind<200)badge(width*.5f,300,270,"STORM FRONT "+std::to_string(int(behind))+" M BEHIND",amber,1-behind/200);}
+        for(int i=0;i<DeathRaceState::TRAPS;++i){
+            const float ahead=std::fmod(hazard::zone(i).distance-here+len,len);
+            if(ahead>190)continue;
+            const std::string name=hazard::trap(i).name;
+            if(race.trapAt[i]>=0)badge(width*.5f,332,270,name+" AHEAD / "+std::to_string(int(ahead))+" M",red);
+            else if(hazard::armed(race,i)&&ahead<110)badge(width*.5f,332,270,name+" / SHOOT THE RED TARGET",cyan);
+        }
+    }
     if(r.finalLap){
         const float u=clampf(raceRt.finalBanner/3,0,1);
         badge(width*.5f,48,218+64*u,u>0?"FINAL LAP MADNESS  /  HALF COOLDOWNS":"FINAL LAP MADNESS",amber);
@@ -65,7 +79,7 @@ void Game::deathRaceRushHud(){
     }
     if(race.phase==DR_RACING&&!race.weaponsLive(own)){
         const float liveIn=race.weaponsLiveIn(own);
-        badge(width*.5f,88,260,liveIn>0?"WEAPONS LIVE IN "+std::to_string(int(std::ceil(liveIn))):"WEAPONS LIVE AT GATE 2",amber);
+        badge(width*.5f,268,260,liveIn>0?"WEAPONS LIVE IN "+std::to_string(int(std::ceil(liveIn))):"WEAPONS LIVE AT GATE 2",amber);
     }
     {
         const auto guide=circuit::guidance(race,own);
@@ -78,7 +92,7 @@ void Game::deathRaceRushHud(){
         badge(left,214,213,"ROCKETS "+std::to_string(c.launchers)+"/"+std::to_string(DEATH_RACE_LAUNCHERS_PER_LAP),
               c.launchers>0?cyan:red,float(c.launchers)/DEATH_RACE_LAUNCHERS_PER_LAP);
     }
-    for(int j=0;j<2;++j){
+    for(int j=0;j<circuit::def().crossings;++j){
         const auto tr=circuit::train(j,race.time);
         const float gap=tr.rail.distance-d;
         if(gap< -5||gap>175)continue;
@@ -92,7 +106,7 @@ void Game::deathRaceRushHud(){
 
 void Game::deathRaceRushEffects(float dt){
     using namespace circuit;
-    if(race.phase!=DR_RACING||!raceRt.ready)return;
+    if(race.phase!=DR_RACING||!raceRt.ready){raceRt.storm=0;return;}
     const int own=race.teamOf(pvpLocalId());
     if(own<0)return;
     dt=clampf(dt,0,.1f);
@@ -122,7 +136,7 @@ void Game::deathRaceRushEffects(float dt){
             deathRaceNotice(p.lastBlast==own?"HOT POTATO / NITRO LOST":"RIVAL LOST NITRO");
         }
     }
-    for(int i=0;i<2;++i){
+    for(int i=0;i<(race.derby?0:circuit::def().crossings);++i){
         const auto tr=circuit::train(i,race.time);
         const int phase=tr.approach?1:tr.blocked?2:0;
         const bool audible=length2(tr.rail.pos-eye)<170*170;
@@ -141,6 +155,29 @@ void Game::deathRaceRushEffects(float dt){
         fxp.size0=size;fxp.size1=size*2.2f;fxp.texKind=flame?5:3;fxp.alpha=flame?.82f:.56f;
         fxp.additive=flame;fxp.drag=1.4f;fxp.gravity=flame?0:.45f;fx.ps.push_back(fxp);
     };
+    if(hazard::enabled(race)){
+        const bool inside=hazard::inStorm(race.time,deathRaceProject(eye).distance);
+        raceRt.storm=clampf(raceRt.storm+(inside?dt:-dt)*1.4f,0,1);
+        if(raceRt.storm>.1f&&raceRt.fxClock<=dt)for(int j=0;j<4;++j){
+            const float a=gameTime*9+j*1.7f;
+            particle(eye+Vec3(std::sin(a)*9,std::sin(a*.6f)*2.5f,std::cos(a*1.3f)*9),{14,.3f,6},{.74f,.52f,.28f},.6f,.45f,false);
+        }
+        for(int i=0;i<DeathRaceState::TRAPS;++i){
+            const bool on=hazard::active(race,i);const auto zone=hazard::zone(i);
+            if(on&&!raceRt.trapWasActive[i]){
+                audio.playAt(SND_EXPLOSION,zone.pos,eye,cameraRight(),.9f);
+                deathRaceNotice(std::string(hazard::trap(i).name)+" SPRUNG");
+            }
+            raceRt.trapWasActive[i]=on;
+            if(on&&raceRt.fxClock<=dt){
+                const Vec3 right(-zone.tangent.z,0,zone.tangent.x);
+                const bool water=hazard::trap(i).kind==hazard::WATER_TOWER;
+                for(int j=0;j<4;++j){const float a=gameTime*13+j*2.4f;
+                    particle(zone.pos+zone.tangent*(std::sin(a)*13)+right*(std::cos(a*1.6f)*zone.halfWidth)+Vec3(0,water?3.f:.6f,0),
+                        {0,water?-4.f:2.5f,0},water?Vec3(.45f,.65f,.85f):Vec3(.62f,.45f,.28f),.8f,.7f,false);}
+            }
+        }
+    }else raceRt.storm=0;
     for(int t=0;t<2;++t){
         const auto& c=raceRt.visual[t];const auto& r=c.rush;const auto& before=raceRt.effects[t].rush;
         if(!first){

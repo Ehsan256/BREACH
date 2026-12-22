@@ -1,4 +1,4 @@
-#include "level_kit.h"
+#include "death_race_level.h"
 #include "death_race_rush.h"
 #include <algorithm>
 #include <cmath>
@@ -141,13 +141,24 @@ void buildCircuitBranches(LevelKit& k){
     // snow-dusted asphalt (texture shows through the lifted tint), timber
     // is a plank deck, rooftops dark asphalt, underworks bare concrete.
     struct Deck{int mat;Vec3 tint;float tile;};
-    const Deck decks[routeCount]={
+    const auto& theme=raceTheme();
+    const bool canyon=circuit::active()==circuit::CANYON;
+    const Deck snowDecks[routeCount]={
         {MAT_ASPHALT,{1.70f,2.30f,2.90f},3.4f},   // lake
         {MAT_WOOD,   {.98f,.84f,.68f},2.2f},      // timber
         {MAT_ASPHALT,{1.22f,1.33f,1.52f},3.4f},   // pass
         {MAT_ASPHALT,{.84f,.88f,.96f},3.4f},      // roof
         {MAT_CONCRETE,{.60f,.64f,.69f},2.4f},     // tunnel
     };
+    const Deck sandDecks[routeCount]={
+        {MAT_DESERT_SAND,{1.45f,1.38f,1.24f},3.0f},   // salt flat
+        {MAT_WOOD,       {.90f,.66f,.44f},2.2f},      // old trestle
+        {MAT_ASPHALT,    {1.20f,.84f,.58f},3.4f},     // mesa ledge
+        {MAT_ASPHALT,    {.96f,.74f,.56f},3.4f},      // gorge jump
+        {MAT_DESERT_SAND,{.62f,.46f,.34f},2.6f},      // mine shaft
+    };
+    const Deck* decks=canyon?sandDecks:snowDecks;
+    const Vec3 shoulder=canyon?Vec3(1.20f,1.05f,.80f):Vec3(1.25f,1.75f,2.30f);
     for(int id=0;id<routeCount;++id){
         const auto& r=routes()[id];
         shortcutSignage(k,r);
@@ -183,9 +194,9 @@ void buildCircuitBranches(LevelKit& k){
             auto block=[&](int mat,Vec3 p,Vec3 size,Vec3 color,float uv=2.4f){
                 k.boxM(mat,f*Mat4::translation(p),size,color,uv);};
             if(id==lake){
-                strip(k,MAT_ASPHALT,A-ar*1.8f,B-br*1.8f,B,A,Vec3(1.25f,1.75f,2.30f)*vary,
+                strip(k,MAT_ASPHALT,A-ar*1.8f,B-br*1.8f,B,A,shoulder*vary,
                       -(w+1.8f)/3.4f,-w/3.4f,d/3.4f,(d+3)/3.4f);
-                strip(k,MAT_ASPHALT,D,C,C+br*1.8f,D+ar*1.8f,Vec3(1.25f,1.75f,2.30f)*vary,
+                strip(k,MAT_ASPHALT,D,C,C+br*1.8f,D+ar*1.8f,shoulder*vary,
                       w/3.4f,(w+1.8f)/3.4f,d/3.4f,(d+3)/3.4f);
                 if(segment%4==0)
                     paintStroke(k,A+Vec3(0,.025f,0),b.pos+Vec3(0,.12f,0),.09f,paintWhite*1.05f);
@@ -210,7 +221,7 @@ void buildCircuitBranches(LevelKit& k){
                           segment%4?paintGold:paintBlack,8);
                     k.tube(MAT_METAL,from+Vec3(0,3.65f,0),to+Vec3(0,3.65f,0),.22f,{.58f,.28f,.15f},false,8);
                 }else if(id==pass&&segment%3==0){
-                    k.ellipsoid(MAT_WHITE,Mat4::translation(from+ar*sign*1.9f-Vec3(0,2,0)),{2,3.2f,3.5f},snow,9,5,.12f,segment+91,3);
+                    k.ellipsoid(theme.bankMat,Mat4::translation(from+ar*sign*1.9f-Vec3(0,2,0)),{2,3.2f,3.5f},canyon?Vec3(.80f,.48f,.32f):snow,9,5,.12f,segment+91,3);
                 }
             }
             if(inset>42&&(id==tunnel||id==timber)){
@@ -234,5 +245,5 @@ void buildCircuitBranches(LevelKit& k){
             }
         }
     }
-    for(int i=0;i<2;++i)crossing(k,i);
+    for(int i=0;i<circuit::def().crossings;++i)crossing(k,i);
 }

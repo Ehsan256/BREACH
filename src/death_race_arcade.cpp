@@ -43,7 +43,7 @@ DeathRaceTrackPoint deathRaceHoop(int ramp){
 bool DeathRaceState::use(int id,int action){
     if(action==DR_EXCHANGE)return swap(id);
     const int t=teamOf(id);
-    if(t<0 || phase!=DR_RACING)return false;
+    if(t<0 || derby || phase!=DR_RACING)return false;   // cars[1-t] is circuit-only
     auto& c=cars[t];
     auto& a=c.arcade;
     auto& other=cars[1-t];

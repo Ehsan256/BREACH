@@ -3,6 +3,7 @@
 #include "pad.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 void Game::pvpDrawSummary() {
     if(!pvpOn()||!pvpm.over)return;
@@ -74,6 +75,20 @@ void Game::pvpDrawSummary() {
             round.outcome == INFECTION_OUTCOME_DISCONNECTED ? "HORDE DISCONNECTED" :
             round.outcome == INFECTION_OUTCOME_CONVERTED ? "ALL SURVIVORS CONVERTED" : "HELD UNTIL TIME EXPIRED";
         right(l.x+l.w-20*u,l.y+43*u,.45f,gold,result);
+    }
+    if(deathRaceOn()&&!race.derby&&race.phase==DR_FINISHED){   // counted by the race host
+        const float top=l.tableY+4*l.row+12*u;const float at[]={305,420,520,605,720};
+        const char* heads[]={"TOP SPEED","BEST LAP","CAR DAMAGE","HITS","OVERTAKES"};
+        text(left+8*u,top,.32f,gold,"RACE STATS");
+        for(int j=0;j<5;++j)right(l.x+at[j]*u,top,.31f,dim,heads[j]);
+        for(int t=0;t<2;++t){
+            const auto& st=race.cars[t].stats;const float y=top+(t+1)*17*u;char lap[24]="--";
+            if(st.bestLap>0)std::snprintf(lap,sizeof lap,"%d:%04.1f",int(st.bestLap)/60,std::fmod(st.bestLap,60.f));
+            const std::string values[]={std::to_string(int(std::lround(st.topSpeed*3.6f)))+" KM/H",lap,
+                std::to_string(int(std::lround(st.damage))),std::to_string(st.hits),std::to_string(st.overtakes)};
+            text(left+8*u,y,.38f,pvpTeamColor(t),t?"RED CAR":"BLUE CAR");
+            for(int j=0;j<5;++j)right(l.x+at[j]*u,y,.38f,white,values[j]);
+        }
     }
     if(pages>1)right(l.x+l.w-20*u,l.y+121*u,.28f,dim,"LEFT / RIGHT   PAGE "+std::to_string(page+1)+" / "+std::to_string(pages));
     // Phase 4 (#8/#15): Play of the Match superlative cards + recap line.

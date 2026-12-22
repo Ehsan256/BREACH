@@ -1,0 +1,85 @@
+#include "death_race_hazards.h"
+#include "death_race_arcade.h"
+#include <algorithm>
+#include <cmath>
+
+namespace hazard {
+namespace {
+float wrap(float d,float len){d=std::fmod(d,len);return d<0?d+len:d;}
+}
+const Trap& trap(int index){
+    // Main-road stretches clear of ramps, crossings, forks and boost pads.
+    static const Trap traps[DeathRaceState::TRAPS]={
+        {.225f,1,ROCKSLIDE,"ROCKSLIDE"},{.50f,-1,WATER_TOWER,"WATER TOWER"},{.935f,1,DYNAMITE,"DYNAMITE"}};
+    return traps[std::max(0,std::min(DeathRaceState::TRAPS-1,index))];
+}
+bool enabled(const DeathRaceState& s){return !s.derby&&circuit::def().hazards;}
+DeathRaceTrackPoint zone(int index){return deathRaceTrackAt(deathRaceTrackLength()*trap(index).fraction);}
+Vec3 trigger(int index){
+    const auto road=zone(index);
+    return road.pos+Vec3(-road.tangent.z,0,road.tangent.x)*(trap(index).side*(road.halfWidth+3.6f))+Vec3(0,3.2f,0);
+}
+bool armed(const DeathRaceState& s,int i){return enabled(s)&&i>=0&&i<DeathRaceState::TRAPS&&s.trapAt[i]<0&&!s.trapSpent[i];}
+bool active(const DeathRaceState& s,int i){
+    if(!enabled(s)||s.trapAt[i]<0)return false;
+    const float age=s.time-s.trapAt[i];return age>=warnSeconds&&age<warnSeconds+activeSeconds;
+}
+int ray(const DeathRaceState& s,const Vec3& origin,const Vec3& dir,float maxT,float& hit){
+    int best=-1;float near=maxT;
+    for(int i=0;i<DeathRaceState::TRAPS;++i){
+        if(!armed(s,i))continue;
+        const Vec3 to=trigger(i)-origin;const float along=dot(to,dir);
+        const float miss=length2(to)-along*along;
+        if(along<=0||miss>triggerRadius*triggerRadius)continue;
+        const float t=std::max(0.f,along-std::sqrt(std::max(0.f,triggerRadius*triggerRadius-miss)));
+        if(t<near){near=t;best=i;}
+    }
+    if(best>=0)hit=near;
+    return best;
+}
+float stormHead(float time){const float n=deathRaceTrackLength();return wrap(n*.5f+time*stormSpeed,n);}
+bool inStorm(float time,float lapDistance){
+    return wrap(stormHead(time)-lapDistance,deathRaceTrackLength())<stormLength;
+}
+}
+
+bool DeathRaceState::triggerTrap(int index,int actor){
+    const int team=teamOf(actor);
+    if(phase!=DR_RACING||!weaponsLive(team)||!hazard::armed(*this,index))return false;
+    trapAt[index]=time;trapHits[index]=0;
+    trapLap[index]=std::max(cars[0].passed,cars[1].passed)/DEATH_RACE_GATES;
+    ++event;return true;
+}
+
+void DeathRaceState::hazardTick(float dt){
+    if(!hazard::enabled(*this))return;
+    const int leaderLap=std::max(cars[0].passed,cars[1].passed)/DEATH_RACE_GATES;
+    for(int t=0;t<2;++t){auto& c=cars[t];
+        if(raceArcade::running(c)&&hazard::inStorm(time,deathRaceProject(c.pos).distance))
+            c.nitro=std::min(config.nitroCapacity,c.nitro+hazard::stormCharge*dt);
+    }
+    for(int i=0;i<TRAPS;++i){
+        if(trapAt[i]<0){
+            if(trapSpent[i]&&leaderLap>trapLap[i]){trapSpent[i]=false;++event;}   // re-armed for the new lap
+            continue;
+        }
+        const float age=time-trapAt[i];
+        if(age>=hazard::warnSeconds+hazard::activeSeconds){trapAt[i]=-1;trapSpent[i]=true;++event;continue;}
+        if(age<hazard::warnSeconds)continue;
+        const auto zone=hazard::zone(i);
+        for(int t=0;t<2;++t){
+            auto& c=cars[t];
+            if((trapHits[i]&(1<<t))||!raceArcade::running(c)||c.protect>0||c.rush.route>=0)continue;
+            const Vec3 offset=c.pos-zone.pos;
+            const float along=dot(offset,zone.tangent),side=dot(offset,Vec3(-zone.tangent.z,0,zone.tangent.x));
+            if(std::fabs(along)>hazard::zoneHalf||std::fabs(side)>zone.halfWidth+2)continue;
+            trapHits[i]|=1<<t;++event;
+            const auto kind=hazard::trap(i).kind;
+            float keep=.45f;
+            if(kind==hazard::ROCKSLIDE)damage(t,config.health*.14f,0);
+            else if(kind==hazard::WATER_TOWER){c.rush.skid=side<0?-1.45f:1.45f;keep=.9f;}
+            else{damage(t,config.health*.10f,0);c.arcade.burst=0;c.arcade.jam=std::max(c.arcade.jam,2.f);keep=.7f;}
+            c.speed*=keep;c.vel.x*=keep;c.vel.z*=keep;
+        }
+    }
+}

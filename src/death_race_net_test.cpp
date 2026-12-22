@@ -69,9 +69,16 @@ int runDeathRaceNetTests(Game&){
     aim(b,W_M320,h.race.cars[0].pos+Vec3(0,.9f,0));targetHealth=h.race.cars[0].health;b.tryFire();advance(1.2f);
     check("remote driver launcher flight damages the enemy car within the blast cap",h.race.cars[0].health<targetHealth&&
         targetHealth-h.race.cars[0].health<=DEATH_RACE_BLAST_HULL_CAP+.1f&&std::fabs(c.race.cars[0].health-h.race.cars[0].health)<.1f);
+    check("race stats and a sprung trap replicate to every client",
+        h.race.cars[0].stats.hits+h.race.cars[1].stats.hits>0&&a.race.cars[0].stats.hits==h.race.cars[0].stats.hits&&c.race.cars[1].stats.hits==h.race.cars[1].stats.hits&&
+        std::fabs(b.race.cars[0].stats.damage-h.race.cars[0].stats.damage)<=1);
+    h.race.trapAt[1]=h.race.time;h.race.trapSpent[2]=true;advance(.14f);
+    check("trap trigger and spent state reach every client",a.race.trapAt[1]>0&&b.race.trapSpent[2]&&c.race.trapAt[0]<0);
+    h.race.trapAt[1]=-1;h.race.trapSpent[2]=false;
     advance(2.3f); // Allow crew killed by the launcher to respawn before the next fixture.
     for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}
-    h.race.cars=parked;advance(.1f);drain(200);
+    h.race.cars=parked;h.race.cars[1].launchers=DEATH_RACE_LAUNCHERS_PER_LAP-1;   // the restore must not refund the rocket already fired
+    advance(.1f);drain(200);
     aim(a,W_M4,h.race.cars[0].pos+Vec3(0,.7f,0));const float carHealth=h.race.cars[0].health;
     a.tryFire();drain(230);
     check("remote rifle trigger damages vehicle and converges on all peers",h.race.cars[0].health<carHealth&&std::fabs(a.race.cars[0].health-h.race.cars[0].health)<.1f&&std::fabs(c.race.cars[0].health-h.race.cars[0].health)<.1f);
