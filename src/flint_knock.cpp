@@ -43,6 +43,7 @@ void Game::flintSelfKnock(const Vec3& aimDir) {
 // from one reliable RK impulse; the id comes from the shared throwable
 // counter so the client's one-push-per-id guard never eats a second shove.
 void Game::flintLaunchVictim(int victim, const Vec3& impulse, const Vec3& from) {
+    if (pvpOn() && pvpm.isProtected(victim)) return;   // spawn-protected: cannot be shoved off
     if (victim == pvpLocalId()) {   // host/offline is the victim
         rpgLaunchLocal(impulse, from);
         return;
@@ -61,6 +62,7 @@ void Game::flintLaunchVictim(int victim, const Vec3& impulse, const Vec3& from) 
 // bodies, and ignores a shove too weak to leave the ground.
 void Game::flintKnockEnemy(Enemy& e, const Vec3& shotDir, float distance) {
     if (!e.alive) return;
+    if (pvpOn() && e.pvpBotId && pvpm.isProtected(e.pvpBotId)) return;
     const bool big = e.zKind == ZK_BRUTE || e.zKind == ZK_TANK || e.zKind == ZK_HOST;
     rpg::Impulse imp;
     imp.v = flint::enemyKnockback(shotDir, flint::enemyScale(distance) * (big ? flint::BIG_SCALE : 1.0f));

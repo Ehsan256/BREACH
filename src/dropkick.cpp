@@ -33,7 +33,7 @@ bool Game::dropkickReady() const {
     f.stamina = player.stamina;
     f.cooldownT = dropkickCdT;
     f.recoveryT = dropkickRecoveryT;
-    f.setting = (skyfallOn() || evolveOn()) ? dropkick::SETTING_NORMAL : matchApplied.dropkick;   // forced in Skyfall/Evolve!
+    f.setting = dropkickEffective();
     return dropkick::canTrigger(f);
 }
 
@@ -173,6 +173,7 @@ void Game::dropkickTick(float dt) {
 // one-push-per-id guard never eats a second kick. Fall credit is remembered here and
 // resolved in pvpDamage when the landing damage arrives.
 void Game::dropkickLaunchVictim(int kicker, int victim, const Vec3& impulse, const Vec3& from) {
+    if (pvpOn() && pvpm.isProtected(victim)) return;   // spawn-protected: no damage, so no throw either
     dropkickCredit[victim] = kicker; dropkickCreditAt[victim] = gameTime;
     // Arm the knockdown (rejected while down/armed/immune). The victim must
     // still be alive: callers check, and tick() cancels on death, so a
@@ -223,11 +224,11 @@ void Game::dropkickStrike() {
         }
         if (peer >= 0) {
             netPushLocal();   // current aim/body before HP, like the melee strike
-            net.hitPlayer(peer, dropkick::pvpDamage(matchApplied.dropkick), false, false, dropkick::WEAPON);
+            net.hitPlayer(peer, dropkick::pvpDamage(dropkickEffective()), false, false, dropkick::WEAPON);
             // The host launches the victim after validating (dropkickHostGate
             // + hitGate); offline/host kicks launch here directly.
             if (net.isHost()) {
-                const int eff = (skyfallOn() || evolveOn()) ? dropkick::SETTING_NORMAL : matchApplied.dropkick;
+                const int eff = dropkickEffective();
                 dropkickLaunchVictim(pvpLocalId(), peer, dropkick::knockback(flatFwd, dropkick::knockScale(eff)), player.pos);
             }
             connected = true;
@@ -258,15 +259,15 @@ void Game::dropkickStrike() {
             const bool big = e.zKind == ZK_BRUTE || e.zKind == ZK_TANK || e.zKind == ZK_HOST ||
                              (e.type == ET_BOSS && !e.zombie);
             hfx.srcTag = "DROPKICK";
-            damageEnemy(e, (bot ? dropkick::pvpDamage(matchApplied.dropkick) : dropkick::AI_DAMAGE) * powerupDamageMul(),
+            damageEnemy(e, (bot ? dropkick::pvpDamage(dropkickEffective()) : dropkick::AI_DAMAGE) * powerupDamageMul(),
                         false, e.pos + Vec3(0, 1.2f, 0), true, dropkick::WEAPON);
             hfx.srcTag = nullptr;
-            if (e.alive) {
+            if (e.alive && !(bot && pvpm.isProtected(e.pvpBotId))) {
                 // Launched and knocked down: the RPG flight + recovery stagger
                 // is the knockdown. Big bodies barely move. A LAN client does
                 // not launch host-owned bodies; the host does it in hitGate
                 // (HB) validation -- see dropkickHostGate callers in net.cpp.
-                const int eff = (skyfallOn() || evolveOn()) ? dropkick::SETTING_NORMAL : matchApplied.dropkick;
+                const int eff = dropkickEffective();
                 const float scale = (big ? dropkick::BIG_KNOCK_SCALE
                                    : bot ? 1.0f : dropkick::AI_KNOCK_SCALE) * dropkick::knockScale(eff);
                 if (!net.active() || net.isHost()) {
@@ -300,7 +301,7 @@ void Game::dropkickStrike() {
 // existing melee contact + ceiling path in net.cpp before this is called
 // for players; for bots this gate runs from the HB handler.
 bool Game::dropkickHostGate(int shooter) {
-    if (!skyfallOn() && !evolveOn() && !dropkick::settingEnabled(matchApplied.dropkick)) return false;   // host setting OFF: no kick reports (forced in Skyfall/Evolve!)
+    if (!dropkick::settingEnabled(dropkickEffective())) return false;   // host setting OFF: no kick reports
     if (dropkickHostKnocked(shooter)) return false;                       // downed players cannot kick
     if (shooter == pvpLocalId()) return true;   // the host's own kick already paid locally
     const NetPlayer* sp = net.findById(shooter);

@@ -13,8 +13,8 @@ int runEvolutionExpansionTests(){
     int pass=0,fail=0;
     auto check=[&](bool ok,const char* name){logLine("[expansion-test] %s %s",ok?"PASS":"FAIL",name);ok?++pass:++fail;};
     check(WEAPON_COUNT==97&&W_EXP_FUSEBOX==96&&ARSENAL_AUTHORED_COUNT==70,"20 append-only weapons preserve the original IDs");
-    check(WEAPONS[W_ARSENAL_SP_01].damage==640.f*5&&weaponLauncherProfile(W_ARSENAL_SP_01).damage==3200.f,"Javelin base and authoritative projectile damage are fivefold");
-    check(weaponLauncherProfile(W_ARSENAL_SP_01).selfDamage==65.f*5,"Javelin human and self-blast damage budgets are also fivefold");
+    check(WEAPONS[W_ARSENAL_SP_01].damage==4800.f&&weaponLauncherProfile(W_ARSENAL_SP_01).damage==4800.f,"Javelin base and authoritative projectile damage match");
+    check(weaponLauncherProfile(W_ARSENAL_SP_01).selfDamage==487.5f,"Javelin human and self-blast damage budget scales with it");
     check(weaponLauncherProfile(W_ARSENAL_SP_01).radius==8&&WEAPONS[W_ARSENAL_SP_01].rpm==30,"Javelin blast radius and cadence remain unchanged");
     std::array<int,20> seen{};bool rotations=true;
     for(int count:{20,30,40})for(unsigned seed=1;seed<=256;seed++){

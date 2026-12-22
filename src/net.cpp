@@ -1857,7 +1857,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             if(!sender||sender->id!=shooter||!sender->alive||!victim||ep!=pvpEpoch||sl!=sender->pvpLife||tl!=victim->pvpLife||
                weapon==-1||!acceptArmory(shooter,config))return;
             // HP is a human firearm/knife report. Explosives and air support use host simulation.
-            float ceiling=weapon==-2?(head?0.f:mutators::meleeCeiling(sessionRules,sessionPvp)):weapon==dropkick::WEAPON?(head?0.f:dropkick::pvpDamage(sessionRules.dropkick)):weapon==KNIFE_WEAPON?KNIFE_DAMAGE:netArmoryDamageCeiling(config,head!=0,cleave!=0);   // KNIFE_WEAPON = thrown knife (throwing_knife.h)
+            float ceiling=weapon==-2?(head?0.f:mutators::meleeCeiling(sessionRules,sessionPvp)):weapon==dropkick::WEAPON?(head?0.f:dropkick::pvpDamage(sessionRules.dropkick==dropkick::SETTING_HEAVY?dropkick::SETTING_HEAVY:dropkick::SETTING_NORMAL)):weapon==KNIFE_WEAPON?KNIFE_DAMAGE:netArmoryDamageCeiling(config,head!=0,cleave!=0);   // KNIFE_WEAPON = thrown knife (throwing_knife.h)
             if(dmg>ceiling+.11f)return; // one-decimal wire rounding
             if(weapon==KNIFE_WEAPON){const float dx=sender->rx-victim->rx,dz=sender->rz-victim->rz,reach=KNIFE_RANGE+8.f;if(dx*dx+dz*dz>reach*reach)return;}   // a blade cannot cross the map
         }

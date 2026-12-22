@@ -59,7 +59,6 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if(weapon!=W_FLINTKNOCK&&weapon!=-2&&weapon!=dropkick::WEAPON)return false;
         if(weapon==W_FLINTKNOCK)damage=newmodes::SKY_GUN_DAMAGE;   // the shove is the weapon
         else damage=newmodes::SKY_CHIP_DAMAGE;   // melee/dropkick chip (health pool is 100)
-        pvpm.nmNoteKnock(attacker,victim,weapon);
     }
     if(evolveOn()&&attacker>=0&&attacker!=victim){
         if(weapon!=newmodes::EVOLVE_SLAM_WEAPON&&weapon!=-2&&weapon!=dropkick::WEAPON)return false;
@@ -113,6 +112,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if (infectionOn() && pvpm.infection.phase != INFECTION_ACTIVE) return false;
     PvpPlayer* target=pvpm.find(victim);
     if(!target||!target->alive||target->health<=0||pvpm.isProtected(victim))return false;
+    if(skyfallOn()&&attacker>=0&&attacker!=victim)pvpm.nmNoteKnock(attacker,victim,weapon);   // only an accepted hit earns ring-out credit
     // Phase 4 handicap damage multiplier (host choke point; special-health
     // modes capped). World/self damage and fixed-kit modes are untouched.
     if (matchApplied.partyLobby && attacker>=0 && attacker!=victim && !infectionOn() &&
@@ -140,7 +140,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if (infectionOn()) {
         if (!target->connected) return false;
         if (attacker >= 0) {
-            if(infectionMindControlled(attacker)||infectionShapePacified(attacker))return false;
+            if(infectionMindControlled(attacker)||infectionShapePacified(attacker)||pvpm.infectionStunned(attacker))return false;
             if (infectionField.bracer==attacker && infectionField.braceUntil>pvpm.t) return false;
             auto* shooter = pvpm.find(attacker);
             if (!shooter || !shooter->connected || !shooter->alive || pvpm.sameSide(*shooter, *target) || !infectionTeleportPoseAllowed(attacker)) return false;
@@ -159,6 +159,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
                 if (shooter->team == INFECTION_INFECTED) {
                     ambushStrike=shooter->infection.kind==INFECTION_KNIGHTMARE&&shooter->infection.ambushUntil>pvpm.t&&shooter->infection.grapple.life==shooter->life;
                     damage=ambushStrike?INFECTION_AMBUSH_DAMAGE:infectionClassDef(shooter->infection.kind).damage;
+                    if(attacker==pvpm.infection.powers.alpha)damage*=INFECTION_ALPHA_DAMAGE;
                 }
             } else if (weapon < 0 || weapon >= WEAPON_COUNT || WEAPONS[weapon].kind != 0 || weapon == W_M134 || isArsenalLmg(weapon)) return false;
             // Passive durability applies to every accepted human attack, including

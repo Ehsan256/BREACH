@@ -263,6 +263,7 @@ void PvpMatch::nmOnKill(int killer, int victim, int weapon, bool credited) {
     if (!newmodes::isNewMode(mode)) return;
     PvpPlayer* k = credited ? find(killer) : nullptr;
     PvpPlayer* v = find(victim);
+    if (mode == PVP_SKYFALL && v) nm.ensure(victim).lastKnockBy = -1;   // credit is spent with this life
     if (mode == PVP_LOOT && v) {
         NmPlayer& q = nm.ensure(victim);
         if (q.carry > 0) {

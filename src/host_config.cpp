@@ -78,6 +78,20 @@ const ToggleDef TOGGLES[] = {
       0, 2, ON_OFF_VALUES, nullptr, &matchset::Config::mapEditor, false },
     { "enemy_batching", "ENEMY DRAW-CALL MERGE", "Instanced enemy part batching + far LOD (docs/PHASE7.md).",
       1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::enemyBatching, false },
+    { "inf_antidote", "INFECTION: ANTIDOTE GUN", "Two humans left: one cure per round turns an infected human again, +1 minute.",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::infAntidote, false },
+    { "inf_last_stand", "INFECTION: LAST STAND", "Every 3 kills by the last survivor: shockwave stun, full health and ammo.",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::infLastStand, false },
+    { "inf_siren", "INFECTION: EMERGENCY SIREN", "Hold E to repair 3 breakers (the horde can drain them); all three stun the horde 5s.",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::infSiren, false },
+    { "inf_uv", "INFECTION: UV LAMP", "A plantable lamp that slows the horde; 10 seconds per player per round.",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::infUv, false },
+    { "inf_alpha", "INFECTION: ALPHA EVOLUTION", "No conversion for 60s: Patient Zero can become a giant for 20s (H).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::infAlpha, false },
+    { "inf_blackout", "INFECTION: HORDE BLACKOUT", "The horde spends 3 respawns to cut the lights for 10s (B).",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::infBlackout, false },
+    { "inf_nest", "INFECTION: CORPSE NEST", "The horde plants a hidden respawn point (N); humans burn it with a flare.",
+      1, 2, ON_OFF_VALUES, nullptr, &matchset::Config::infNest, false },
 };
 
 int clampValue(const ToggleDef& def, int value) {

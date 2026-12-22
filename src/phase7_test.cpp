@@ -34,7 +34,7 @@ int runPhase7Tests(Game& g) {
         check("phase7 toggles persist via prefs",
               !restored.photoMode && restored.emotes);
         check("proto at least 106", NET_PROTO >= 106);
-        check("HC1 token fits the 512 cap", hostcfg::encode(cfg).size() <= 512);
+        check("HC1 token fits the wire cap", hostcfg::encode(cfg).size() < (size_t)hostcfg::WIRE_TOKEN_MAX);
     }
     // #13 photo gate / freeze / camera clamp.
     check("photo gate", p7::photoGate(true, true, false).ok &&

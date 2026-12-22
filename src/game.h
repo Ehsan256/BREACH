@@ -174,8 +174,8 @@ static const WeaponDef WEAPONS[] = {
     // .50 AE hand cannon: semi-auto, strong kick, quick to raise
     { "DEAGLE .50", 7, 21, 42, 75.0f, 180.0f, false, deg2rad(2.10f), deg2rad(0.12f), 1.95f, 2.15f, 170.0f, 64.0f, 0, 1, 0, 18.0f, 75.0f, 0.60f, 2.0f, 0.75f },
     // Operator signature weapons: exceptional output, with distinct ammunition and handling costs.
-    { "SPECTRE .300", 30, 60, 120, 40.0f, 650.0f, true, deg2rad(1.30f), deg2rad(0.10f), 2.55f, 0.90f, 280.0f, 58.0f, 0, 1, 1, 90.0f, 220.0f, 0.80f, 2.1f, 0.85f },
-    { "BASTION 7.62", 80, 160, 240, 32.0f, 750.0f, true, deg2rad(3.00f), deg2rad(0.32f), 5.20f, 1.60f, 320.0f, 58.0f, 0, 1, 1, 140.0f, 280.0f, 0.85f, 1.8f, 0.90f },
+    { "SPECTRE .300", 35, 72, 144, 40.0f, 650.0f, true, deg2rad(1.30f), deg2rad(0.10f), 2.55f, 0.90f, 280.0f, 58.0f, 0, 1, 1, 90.0f, 220.0f, 0.80f, 2.1f, 0.85f },
+    { "BASTION 7.62", 90, 192, 288, 32.0f, 750.0f, true, deg2rad(3.00f), deg2rad(0.32f), 5.20f, 1.60f, 320.0f, 58.0f, 0, 1, 1, 140.0f, 280.0f, 0.85f, 1.8f, 0.90f },
     { "THUNDER-12", 12, 24, 48, 15.0f, 180.0f, true, deg2rad(5.20f), deg2rad(3.20f), 3.65f, 2.30f,  45.0f, 60.0f, 0, 10, 1, 12.0f, 32.0f, 0.18f, 1.4f, 0.90f },
     { "SANDSTORM .50", 5, 5, 10, 180.0f, 45.0f, false, deg2rad(4.20f), deg2rad(0.015f), 4.10f, 3.20f, 600.0f, 18.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 2.5f, 1.00f },
     // WWII-only faction arsenals. IDs are appended to preserve existing saves / wire IDs.
@@ -233,7 +233,7 @@ static const WeaponDef WEAPONS[] = {
     { "RV-01 OUTLAW", 6, 36, 72, 68, 180, false, deg2rad(3.30f), deg2rad(.23f), 2.95f, 1.35f, 160, 62, 0, 1, 1, 20, 85, .65f, 2.0f, .72f },
     { "RV-03 KINGSNAKE", 6, 24, 48, 96, 135, false, deg2rad(4.20f), deg2rad(.20f), 3.65f, 2.30f, 230, 58, 0, 1, 1, 25, 110, .70f, 2.0f, .72f },
     { "RV-04 PILGRIM", 6, 36, 72, 64, 195, false, deg2rad(3.20f), deg2rad(.25f), 2.85f, 1.25f, 145, 64, 0, 1, 1, 18, 75, .63f, 2.0f, .72f },
-    { "SP-01 JAVELIN", 1, 5, 10, 3200, 30, false, deg2rad(5.0f), deg2rad(.70f), 3.80f, 3.10f, 650, 58, 2, 1, 0, 50, 250, .70f, 1.0f, 1.0f },
+    { "SP-01 JAVELIN", 1, 5, 10, 4800, 30, false, deg2rad(5.0f), deg2rad(.70f), 3.80f, 3.10f, 650, 58, 2, 1, 0, 50, 250, .70f, 1.0f, 1.0f },
     { "SP-02 CYCLONE", 160, 320, 640, 24, 1100, true, deg2rad(3.90f), deg2rad(.65f), 6.40f, .85f, 250, 56, 0, 1, 1, 30, 120, .60f, 2.0f, .72f },
     { "SP-03 QUAKE", 6, 18, 36, 360, 100, false, deg2rad(5.10f), deg2rad(.85f), 4.50f, 2.40f, 250, 58, 2, 1, 0, 35, 140, .70f, 1.0f, 1.0f },
     { "SP-04 ASTERION", 30, 90, 180, 54, 300, true, deg2rad(2.40f), deg2rad(.16f), 3.20f, .85f, 500, 54, 0, 1, 1, 65, 240, .82f, 2.2f, .72f },
@@ -255,8 +255,8 @@ static const WeaponDef WEAPONS[] = {
     { "LM-07 CITADEL", 75, 150, 300, 31.0f, 670.0f, true, deg2rad(3.2f), deg2rad(0.36f), 4.4f, 1.1f, 300.0f, 58.0f, 0, 1, 1, 35.0f, 150.0f, 0.65f, 2.0f, 0.72f },
     { "LM-08 CHAINSAW", 100, 200, 400, 25.0f, 900.0f, true, deg2rad(3.8f), deg2rad(0.48f), 5.4f, 0.9f, 260.0f, 60.0f, 0, 1, 1, 28.0f, 130.0f, 0.58f, 2.0f, 0.72f },
     { "LM-09 LONGHORN", 40, 120, 240, 42.0f, 460.0f, true, deg2rad(3.1f), deg2rad(0.25f), 3.6f, 1.5f, 360.0f, 56.0f, 0, 1, 1, 45.0f, 180.0f, 0.7f, 2.0f, 0.75f },
-    { "SP-05 MANTICORE", 1, 5, 10, 450.0f, 28.0f, false, deg2rad(4.8f), deg2rad(0.65f), 3.7f, 3.0f, 600.0f, 58.0f, 2, 1, 1, 50.0f, 240.0f, 0.7f, 1.0f, 1.0f },
-    { "SP-06 FUSEBOX", 1, 8, 16, 260.0f, 45.0f, false, deg2rad(4.8f), deg2rad(0.85f), 2.5f, 2.3f, 240.0f, 60.0f, 2, 1, 1, 25.0f, 100.0f, 0.7f, 1.0f, 1.0f },
+    { "SP-05 MANTICORE", 1, 5, 10, 675.0f, 28.0f, false, deg2rad(4.8f), deg2rad(0.65f), 3.7f, 3.0f, 600.0f, 58.0f, 2, 1, 1, 50.0f, 240.0f, 0.7f, 1.0f, 1.0f },
+    { "SP-06 FUSEBOX", 1, 8, 16, 390.0f, 45.0f, false, deg2rad(4.8f), deg2rad(0.85f), 2.5f, 2.3f, 240.0f, 60.0f, 2, 1, 1, 25.0f, 100.0f, 0.7f, 1.0f, 1.0f },
     // Flint-Knock (flint_knock.h / docs/FLINT_KNOCK.md): one black-powder ball, then a full reload.
     // Damage sits with the other hand cannons up close (DEAGLE 75 / MARSHAL 68 / Kingsnake 96) but
     // falls off far harder (68 -> ~26) and the 36 rpm cycle is the reload, so the self-knockback
@@ -1487,6 +1487,27 @@ private:
     void infectionDrawLighting();
     void infectionPlaceSupplies();
     float infectionFlashlightIntensity() const;
+    // Comeback powers (infection_powers.cpp)
+    void infectionPowersUpdate(float dt);
+    bool infectionPowerAction(int id, char action, int a);
+    bool infectionPowerFireCure(int id, const Vec3& from, const Vec3& direction);
+    bool infectionPowerCure(int shooter, int victim);
+    bool infectionPowerAlpha(int id);
+    bool infectionPowerBlackout(int id);
+    bool infectionPowerNest(int id);
+    bool infectionPowerUv(int id);
+    void infectionPowersBots();
+    void infectionPowersInput();
+    void infectionPowersPresent();
+    void infectionPowersDraw();
+    void infectionPowersHud();
+    bool infectionCureAvailable() const;
+    bool infectionGearAvailable(int slot) const;
+    bool infectionCureEquipped() const;
+    void infectionFireCureInput();
+    float infectionCurePredict=0, infectionWorkAt=0, infectionBotPowersAt=0;
+    int infectionStandSynced=0; bool infectionCureDrawn=false, infectionCureHinted=false;
+    struct { int epoch=-1, cure=0, shot=0, stand=0, siren=0, alpha=0, blackout=0, nest=0, burns=0; float standAt=-10; Vec3 standPos; } infectionPowersSeen;
     void infectionFieldInput();
     void infectionFieldUpdate();
     void infectionFieldAudio();
@@ -1725,6 +1746,8 @@ private:
     bool pvpEvolutionOn() const;
     // Phase 3 new modes (new_modes.h / new_modes_game.cpp)
     bool skyfallOn() const { return pvpOn() && pvpm.mode == PVP_SKYFALL; }
+    // Host dropkick setting, forced to NORMAL in the modes built around the kick.
+    int dropkickEffective() const { return (skyfallOn() || evolveOn()) ? dropkick::SETTING_NORMAL : matchApplied.dropkick; }
     bool propPanicOn() const { return pvpOn() && pvpm.mode == PVP_PROP; }
     bool derbyOn() const { return pvpOn() && pvpm.mode == PVP_DERBY; }
     bool lootRunOn() const { return pvpOn() && pvpm.mode == PVP_LOOT; }

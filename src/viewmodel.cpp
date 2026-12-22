@@ -2548,6 +2548,14 @@ void Game::drawViewmodel(const Mat4& proj) {
     }
     vmShader.set3f("uBaseColor", gunTint);
     vmShader.set1f("uMetal", isWorldWarWeapon(wi)?slotMetal[VMM_BLACK]:0.0f);
+    if (infectionCureEquipped()) { // antidote rig: a glowing vial and dart tube on the sidearm
+        vmShader.set1i("uUseTex",0);vmShader.set1i("uUseNormal",0);vmShader.set1f("uEmissive",.9f);
+        vmShader.set3f("uBaseColor",Vec3(.18f,1.f,.45f));
+        drawPart(cubeMesh,model*Mat4::translation({0,.085f,-.10f})*Mat4::scaling({.045f,.045f,.13f}),texWhite.id,.3f);
+        drawPart(cubeMesh,model*Mat4::translation({0,.04f,-.30f})*Mat4::scaling({.022f,.022f,.20f}),texWhite.id,.3f);
+        vmShader.set1f("uEmissive",0);vmShader.set1i("uUseTex",1);
+        vmShader.set3f("uBaseColor",Vec3(1,1,1));
+    }
     if (vm.drawMag) drawPart(vmMag[wi], magM, pistolMagTex, pistolMagRough, pistolMagN);
     if(vm.handling.loaderOn)drawArmoryWeaponPart(*this,vmShader,DV*vm.handling.loader,appearance,5);
     if(isArsenalRevolver(wi))drawArmoryWeaponPart(*this,vmShader,DV*vm.handling.crane,appearance,6);

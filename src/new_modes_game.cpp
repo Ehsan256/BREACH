@@ -47,6 +47,9 @@ void Game::nmUpdate(float dt) {
         // Ring-out: host checks every living body against the kill height.
         for (auto& p : pvpm.pl) {
             if (!p.present || !p.alive) continue;
+            // A granted respawn is applied later in the frame; until then the
+            // local body is still down in the fog from the previous life.
+            if (p.id == pvpLocalId() && p.life != pvpAppliedLife) continue;
             const float y = p.id == pvpLocalId() ? player.pos.y : p.pos.y;
             if (!newmodes::skyRingOut(Vec3(0, y, 0))) continue;
             const int credit = pvpm.nmRingOutCredit(p.id);

@@ -32,6 +32,9 @@ struct Config {
     int infectionPreset = 0;
     int infectionRespawns = 20;   // host choice: respawns each zombie gets per round (0..20)
     bool infectionRescue = false;
+    // Infection comeback powers (hostcfg "inf_*", default ON).
+    bool infAntidote = true, infLastStand = true, infSiren = true, infUv = true;
+    bool infAlpha = true, infBlackout = true, infNest = true;
     int christmasStageSelection = -1; // All three stages or a single Christmas stage.
     bool infiniteWarmup = false;  // the match never ends (no clock, no score limit) so players can practise
     bool autoBalance = false;     // keeps both teams within one player of each other by steering / moving bots

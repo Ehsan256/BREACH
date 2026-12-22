@@ -136,6 +136,7 @@ void Game::respawnPlayer() {
         for(auto& w:weapons){w.switchTimer=0;w.cooldown=0;w.rl=ReloadState();w.emptyT=0;}
     }
     player.health = 100;
+    player.launch=rpg::Launch();knockLocal.clear();flintFallProtectT=0;   // no tumble carries into a new life
     air.charges=pvpEvolutionOn()?0:1;
     katanaDashT=katanaDashCooldown=0;katanaDashDir={};katanaDashHits.clear();
     spawnShield = 5.0f;
@@ -309,13 +310,13 @@ void Game::netHandleEvents() {
             if(enemies[idx].pvpBotId&&pvpOn()) {
                 const auto def=armory::resolveWeapon(hb.armoryConfig);
                 const float cap=hb.cleave?220.f:hb.weapon<0?170.f:def.damage*std::max(1,def.pellets)*std::max(1.f,def.headMul);
-                const float dmgCap = kicked ? dropkick::pvpDamage(matchApplied.dropkick) : cap;   // host setting: NORMAL 35 / HEAVY 55
+                const float dmgCap = kicked ? dropkick::pvpDamage(dropkickEffective()) : cap;   // host setting: NORMAL 35 / HEAVY 55
                 if(christmasOn())christmasRemoteHit(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,dmgCap),hb.head,hb.weapon);
                 else pvpDamage(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,dmgCap),hb.head,{source->x,source->y,source->z},hb.weapon);
                 if(const auto* bot=pvpm.find(enemies[idx].pvpBotId)){enemies[idx].health=bot->health;enemies[idx].alive=bot->alive;}
-                if (kicked && enemies[idx].alive) {
+                if (kicked && enemies[idx].alive && !pvpm.isProtected(enemies[idx].pvpBotId)) {
                     const Vec3 fwd(-std::sin(source->yaw), 0, -std::cos(source->yaw));
-                    const int eff = (skyfallOn() || evolveOn()) ? dropkick::SETTING_NORMAL : matchApplied.dropkick;
+                    const int eff = dropkickEffective();
                     rpg::Impulse imp; imp.v = dropkick::knockback(fwd, dropkick::knockScale(eff)); imp.scale = 1;
                     enemies[idx].hurtT = std::max(enemies[idx].hurtT, 0.6f);
                     rpgLaunchEnemy(enemies[idx], imp, {source->x, source->y, source->z});
@@ -362,7 +363,7 @@ void Game::netHandleEvents() {
                 const bool big = enemies[idx].zKind == ZK_BRUTE || enemies[idx].zKind == ZK_TANK ||
                                  enemies[idx].zKind == ZK_HOST || (enemies[idx].type == ET_BOSS && !enemies[idx].zombie);
                 const Vec3 fwd(-std::sin(source->yaw), 0, -std::cos(source->yaw));
-                const int eff = (skyfallOn() || evolveOn()) ? dropkick::SETTING_NORMAL : matchApplied.dropkick;
+                const int eff = dropkickEffective();
                 rpg::Impulse imp; imp.v = dropkick::knockback(fwd, (big ? dropkick::BIG_KNOCK_SCALE : dropkick::AI_KNOCK_SCALE) * dropkick::knockScale(eff)); imp.scale = 1;
                 enemies[idx].hurtT = std::max(enemies[idx].hurtT, 0.6f);
                 rpgLaunchEnemy(enemies[idx], imp, {source->x, source->y, source->z});
@@ -784,7 +785,7 @@ void Game::drawNetPlayers() {
         const bool infected = infectedFormOn(p.id)&&!disguised;
         tmp.shifterForm=infectionOn()&&infected&&infectionActor->infection.kind==INFECTION_SHAPE_SHIFTER;
         tmp.shifterAge=tmp.shifterForm&&infectionActor->infection.shape.serial?pvpm.t-infectionActor->infection.shape.at:-10;
-        tmp.zombie = infected;tmp.creature=-1;tmp.scale=1;
+        tmp.zombie = infected;tmp.creature=-1;tmp.scale=infectionOn()&&infected&&pvpm.infection.powers.alpha==p.id?INFECTION_ALPHA_SCALE:1;
         if(infected){tmp.creature=infectionClassDef(infectionActor->infection.kind).creature;tmp.netId=100000+p.id;}
         if (infected) {
             tmp.zKind = p.id == pvpm.infection.first ? ZK_SHAMBLER : ZK_RUNNER;

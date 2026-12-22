@@ -157,6 +157,7 @@ struct InfectionRoute {
     int pickupType;
 };
 const InfectionRoute* infectionRoutes(int map, int& count);
+Vec3 infectionSirenPos(int map, int site);
 int infectionNearestRoute(int map, const Vec3& pos);
 struct InfectionArenaCue {
     const char* name;
@@ -238,7 +239,39 @@ inline float infectionPoisonFade(float age) { return 1-smoothstepf(INFECTION_POI
 constexpr float INFECTION_SCREAM_SECONDS = 3.f;
 constexpr int INFECTION_SCREAM_CHARGES = 3;
 
+// Comeback powers. Each one is a host toggle (host_config.cpp "inf_*").
+enum InfectionPower { IPW_ANTIDOTE, IPW_LAST_STAND, IPW_SIREN, IPW_UV, IPW_ALPHA, IPW_BLACKOUT, IPW_NEST, IPW_COUNT };
+constexpr float INFECTION_CURE_BONUS=60.f, INFECTION_CURE_RELOAD=4.f, INFECTION_CURE_RANGE=45.f;
+constexpr int INFECTION_STAND_KILLS=3;
+constexpr float INFECTION_STAND_RADIUS=12.f, INFECTION_STAND_STUN=3.f;
+constexpr int INFECTION_SIREN_SITES=3;
+constexpr float INFECTION_SIREN_REPAIR=3.f, INFECTION_SIREN_DRAIN=2.f, INFECTION_SIREN_STUN=5.f, INFECTION_SIREN_REACH=2.4f;
+constexpr float INFECTION_UV_SECONDS=10.f, INFECTION_UV_RADIUS=6.f, INFECTION_UV_SLOW=.45f;
+constexpr float INFECTION_ALPHA_DROUGHT=60.f, INFECTION_ALPHA_SECONDS=20.f, INFECTION_ALPHA_HEALTH=3.f,
+    INFECTION_ALPHA_DAMAGE=1.5f, INFECTION_ALPHA_SPEED=1.15f, INFECTION_ALPHA_SCALE=1.45f;
+constexpr int INFECTION_BLACKOUT_COST=3;
+constexpr float INFECTION_BLACKOUT_SECONDS=10.f, INFECTION_BLACKOUT_REUSE=45.f;
+constexpr int INFECTION_NEST_SPAWNS=4;
+constexpr float INFECTION_NEST_REUSE=30.f, INFECTION_NEST_CLEARANCE=10.f, INFECTION_NEST_SPAWN_CLEARANCE=5.f, INFECTION_NEST_BURN=3.f;
+// Which gear slot Y has selected: flare, Last Light, UV lamp, antidote gun.
+enum InfectionGearSlot { IGEAR_FLARE, IGEAR_VISION, IGEAR_UV, IGEAR_CURE, IGEAR_COUNT };
+struct InfectionPowers {
+    int enabled=0; // bit per InfectionPower, published by the host
+    bool cureUsed=false; int cureSerial=0, curedId=-1;
+    int shotSerial=0; float shotAt=-10; Vec3 shotFrom, shotTo;
+    int standKills=0, standSerial=0;
+    std::array<float,INFECTION_SIREN_SITES> siren{}; // repair progress 0..1
+    int sirenSerial=0; // nonzero: the siren has been spent this round
+    int alpha=-1, alphaSerial=0; float alphaUntil=0, lastConversion=0;
+    float blackoutUntil=0, blackoutReady=0; int blackoutSerial=0;
+    int nestUses=0, nestSerial=0, nestBurns=0; float nestReady=0; Vec3 nest;
+    bool on(int power) const { return (enabled>>power)&1; }
+};
+
 struct InfectionPlayer {
+    float stunUntil=0, uvLeft=INFECTION_UV_SECONDS;
+    bool uvOn=false; Vec3 uvPos;
+    float workAt=-10, cureReady=0; // host only
     int flaresUsed = 0, visionUsed = 0, gearRequest = 0;
     float visionUntil = 0, gearReady = 0;
     std::array<InfectionFlare,INFECTION_FLARES> flares{};
@@ -286,6 +319,7 @@ struct InfectionRound {
     float breakerUntil = 0, breakerReady = 0;
     float firstConversion = -1, lastSurvivorAt = -1;
     Vec3 reveal, firstClawPos;
+    InfectionPowers powers;
 };
 
 struct InfectionMark {

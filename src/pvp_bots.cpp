@@ -160,7 +160,7 @@ void Game::updatePvpBots(float dt) {
         }
         const int wi=std::max(0,e.operatorWeapon);const auto& def=WEAPONS[wi]; // infected bots carry no gun (operatorWeapon -1)
         if(e.pvpBotLife!=bot->life) {
-            e.pvpBotLife=bot->life;e.netId=99010+(bot->id-matchset::BOT_ID_BASE)+bot->life*100;e.pos=bot->pos;e.deathTime=0;e.deathLift=0;e.path.clear();e.pathIdx=0;e.vel={};
+            e.pvpBotLife=bot->life;e.launch=rpg::Launch();e.flyVel={};e.netId=99010+(bot->id-matchset::BOT_ID_BASE)+bot->life*100;e.pos=bot->pos;e.deathTime=0;e.deathLift=0;e.path.clear();e.pathIdx=0;e.vel={};
             e.yaw=0;w=WeaponState();w.mag=rocketArenaOn()?1:def.magSize;w.reserve=1000;e.reaction=.4f;e.attackT=0;e.wanderT=0;
             if(mutatorOn(mutators::RANDOM_LOADOUTS)&&!rocketArenaOn()&&!pvpEvolutionOn()){static const int pool[]={W_M4,W_MP7,W_AK,W_SPAS,W_M24,W_DEAGLE};e.operatorWeapon=pool[(bot->id+bot->life)%6];w.mag=WEAPONS[e.operatorWeapon].magSize;}
         }
@@ -172,6 +172,8 @@ void Game::updatePvpBots(float dt) {
             bot->pos=e.pos;e.vel={};weaponBurstCancel(w);
             e.presentation.flags=WP_LAUNCHED;e.presentation.actionU=0;
             if(e.launch.active)continue;
+        } else if(rpg::launchBusy(e.launch)||e.launch.roll!=0||e.launch.pitch!=0) {
+            rpgUpdateEnemyFlight(e,dt);   // after touchdown: ease the tumble back upright
         }
         // Knocked down: on the ground, no move/fire/melee until the get-up
         // ends. The fallen pose replicates through the bot snapshot pose.
@@ -531,7 +533,7 @@ void Game::updatePvpBots(float dt) {
         if(rocketArenaOn()&&w.mag<=0&&!w.reloading)reloadStart(w,wi);
         if(rocketArenaOn())w.mag=std::min(w.mag,1);
         e.reaction=std::max(0.f,e.reaction-dt);
-        if(infBot && infectionOn() && matchApplied.botAbilities && target) {
+        if(infBot && infectionOn() && matchApplied.botAbilities && target && !pvpm.infectionStunned(bot->id)) {
             // Phase 4 (#5): class abilities through the same host entry
             // points humans use; replication already exists, no wire change.
             static std::map<int,float> abilityNext;
@@ -755,7 +757,7 @@ void Game::updatePvpBots(float dt) {
                 if(!hit)to.x+=.8f;
                 if(def.kind==2){
                     Grenade round;round.sourceWeapon=wi;round.pos=from;round.origin=from;round.impact=true;round.armDist=LAUNCHER_ARM_DIST;
-                    round.radius=7.2f;round.dmg=pvpEvolutionOn()?504.f:252.f;round.selfDmg=150*(58.f/165.f);round.fuse=4;
+                    round.radius=7.2f;round.dmg=pvpEvolutionOn()?756.f:378.f;round.selfDmg=225*(58.f/165.f);round.fuse=4;
                     round.throwOwner=bot->id;round.throwTeam=bot->team;
                     if(rocketArenaOn()){
                         to=ballObjective?ballAim:target->pos+Vec3(hit?0:1.3f,.25f,hit?0:-.8f);
@@ -791,7 +793,7 @@ void Game::updatePvpBots(float dt) {
                 if(def.kind!=2&&hit&&lineOfSight(from,to)) {if(target->id==pvpLocalId()){hfx.lastAttacker=bot->name;hfx.lastAttackerWeapon=def.name;}
                     if(pvpDamage(bot->id,target->id,def.damage*versusDamageMul(wi)*std::min(4,def.pellets)*weaponFalloff(def,nearest),false,e.pos,wi))bot->hits++;
                     // Flint-Knock shove on the victim (host owns both bodies here).
-                    if(wi==W_FLINTKNOCK) {
+                    if(wi==W_FLINTKNOCK&&!pvpm.isProtected(target->id)) {
                         const Vec3 toT = target->pos - e.pos;
                         const Vec3 imp = flint::enemyKnockback(toT, flint::enemyScale(length(toT)));
                         if(target->id==pvpLocalId()) rpgLaunchLocal(imp, e.pos);

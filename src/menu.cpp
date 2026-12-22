@@ -34,6 +34,7 @@ int menuFixedArenaMap(int pvp) {
 bool menuMapAllowed(int map,int mode,int pvp) {
     if(map<0||map>=mapDefCount())return false;
     const bool dm=mode==MODE_DEATHMATCH;
+    if(dm&&pvp==PVP_INFECTION)return infectionMapSupported(map); // Infection plays on every visible map
     if(map==deathRaceMapId()&&mode!=MODE_PRACTICE&&!(dm&&pvp==PVP_DEATH_RACE))return false;
     if(map==cookieLandMapId()&&mode!=MODE_PRACTICE&&!(dm&&(pvp==PVP_EVOLUTION||pvp==PVP_INFECTION)))return false;
     if(!(dm&&pvp==PVP_INFECTION)&&mode!=MODE_PRACTICE) {
@@ -388,7 +389,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_RECON,"RECON GADGET",matchApplied.evolutionDogs?"DOGS - 3 PER LIFE / REACH TO REVEAL":"DRONES - CLASSIC SCAN",KIND_CHOICE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_CHAOS,"ARENA CHAOS",matchApplied.evolutionChaos?"ON - GRAVITY / LAUNCH PADS / OVERCLOCK":"OFF - CLASSIC EVOLUTION",KIND_TOGGLE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CHRISTMAS)add(RID_CHRISTMAS_STAGES,"CHRISTMAS STAGES",christmasStageSelectionName(matchApplied.christmasStageSelection),KIND_CHOICE,0,!net.active()||net.isHost());
-            if(gameMode==MODE_DEATHMATCH)for(int i=0;i<hostcfg::toggleCount();i++){const auto& def=hostcfg::toggles()[i];if(def.teamModesOnly&&pvpIndividualMode(pvpSel))continue;add(RID_HOSTCFG0+i,def.label,hostcfg::valueName(def,hostcfg::get(def,matchApplied)),KIND_CHOICE,0,!net.active()||net.isHost());}   // host-config registry rows (host_config.h)
+            if(gameMode==MODE_DEATHMATCH)for(int i=0;i<hostcfg::toggleCount();i++){const auto& def=hostcfg::toggles()[i];if(def.teamModesOnly&&pvpIndividualMode(pvpSel))continue;if(!strncmp(def.key,"inf_",4)&&pvpSel!=PVP_INFECTION)continue;add(RID_HOSTCFG0+i,def.label,hostcfg::valueName(def,hostcfg::get(def,matchApplied)),KIND_CHOICE,0,!net.active()||net.isHost());}   // host-config registry rows (host_config.h)
             if(gameMode==MODE_DEATHMATCH)for(int b=0;b<mutators::COUNT;b++){const bool on=(matchApplied.mutatorMask&(1<<b))!=0;const char* why=mutators::blockedReason(pvpSel,b,matchApplied.mutatorMask);add(RID_MUT0+b,mutators::label(b),!matchApplied.mutatorsEnabled?"MUTATORS OFF":why[0]?why:on?"ON":"OFF",KIND_TOGGLE,0,(!net.active()||net.isHost())&&matchApplied.mutatorsEnabled&&!why[0]);}   // mutator rows, host-selected (docs/MUTATORS.md)
             if(gameMode==MODE_DEATHMATCH)add(RID_CHAOSROLL,"ROLL CHAOS MUTATORS",mutators::maskLabel(mutators::activeMask(matchApplied,pvpSel)).empty()?"NONE":mutators::maskLabel(mutators::activeMask(matchApplied,pvpSel)),KIND_BUTTON,0,(!net.active()||net.isHost())&&matchApplied.mutatorsEnabled);
 
@@ -428,7 +429,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_RECON,"RECON GADGET",matchApplied.evolutionDogs?"DOGS - 3 PER LIFE / REACH TO REVEAL":"DRONES - CLASSIC SCAN",KIND_CHOICE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION)add(RID_EVO_CHAOS,"ARENA CHAOS",matchApplied.evolutionChaos?"ON - GRAVITY / LAUNCH PADS / OVERCLOCK":"OFF - CLASSIC EVOLUTION",KIND_TOGGLE,0,!net.active()||net.isHost());
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CHRISTMAS)add(RID_CHRISTMAS_STAGES,"CHRISTMAS STAGES",christmasStageSelectionName(matchApplied.christmasStageSelection),KIND_CHOICE,0,!net.active()||net.isHost());
-            if(gameMode==MODE_DEATHMATCH)for(int i=0;i<hostcfg::toggleCount();i++){const auto& def=hostcfg::toggles()[i];if(def.teamModesOnly&&pvpIndividualMode(pvpSel))continue;add(RID_HOSTCFG0+i,def.label,hostcfg::valueName(def,hostcfg::get(def,matchApplied)),KIND_CHOICE,0,!net.active()||net.isHost());}   // host-config registry rows (host_config.h)
+            if(gameMode==MODE_DEATHMATCH)for(int i=0;i<hostcfg::toggleCount();i++){const auto& def=hostcfg::toggles()[i];if(def.teamModesOnly&&pvpIndividualMode(pvpSel))continue;if(!strncmp(def.key,"inf_",4)&&pvpSel!=PVP_INFECTION)continue;add(RID_HOSTCFG0+i,def.label,hostcfg::valueName(def,hostcfg::get(def,matchApplied)),KIND_CHOICE,0,!net.active()||net.isHost());}   // host-config registry rows (host_config.h)
             if(gameMode==MODE_DEATHMATCH)for(int b=0;b<mutators::COUNT;b++){const bool on=(matchApplied.mutatorMask&(1<<b))!=0;const char* why=mutators::blockedReason(pvpSel,b,matchApplied.mutatorMask);add(RID_MUT0+b,mutators::label(b),!matchApplied.mutatorsEnabled?"MUTATORS OFF":why[0]?why:on?"ON":"OFF",KIND_TOGGLE,0,(!net.active()||net.isHost())&&matchApplied.mutatorsEnabled&&!why[0]);}   // mutator rows, host-selected (docs/MUTATORS.md)
             if(gameMode==MODE_DEATHMATCH)add(RID_CHAOSROLL,"ROLL CHAOS MUTATORS",mutators::maskLabel(mutators::activeMask(matchApplied,pvpSel)).empty()?"NONE":mutators::maskLabel(mutators::activeMask(matchApplied,pvpSel)),KIND_BUTTON,0,(!net.active()||net.isHost())&&matchApplied.mutatorsEnabled);
             add(RID_MATCHSET,"MATCH RULES",net.isHost()?"HOST CONTROLS":"VIEW HOST SETTINGS",KIND_BUTTON);
@@ -1580,7 +1581,7 @@ int weaponStats(int i, WStat* out) {
         add("ARMOR", 0.90f, "IGNORED");
         return n;
     }
-    float dmg = d.kind == 2 ? 252.0f : d.damage;
+    float dmg = d.kind == 2 ? 378.0f : d.damage;
     if (d.kind == 2) add("DAMAGE", std::sqrt(dmg / 650.0f), "%.0f BLAST", dmg);
     else if (d.pellets > 1) add("DAMAGE", std::sqrt(dmg * d.pellets / 650.0f), "%.0f X%.0f", dmg, (float)d.pellets);
     else add("DAMAGE", std::sqrt(dmg / 650.0f), "%.0f", dmg);

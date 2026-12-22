@@ -307,6 +307,7 @@ struct PvpMatch {
     bool infectionScreamerLocked() const;
     float infectionHealth(int id) const;
     float infectionSpeed(int id) const;
+    bool infectionStunned(int id) const;
     void infectionAward(PvpPlayer& player, int points) const;
     std::vector<PvpRespawn> tick(float dt, const PvpLosFn& los);   // time limit, domination, respawn queue
     void tickDomination(float dt);
@@ -359,6 +360,8 @@ struct PvpMatch {
 
 void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot);
 bool infectionDecode(std::istream& in, PvpSnapshot& snapshot);
+void infectionPowersEncode(std::ostream& out, const PvpSnapshot& snapshot);
+bool infectionPowersDecode(std::istream& in, PvpSnapshot& snapshot);
 std::string pvpEncodeState(const PvpSnapshot& s);                               // "PV ..."
 bool pvpDecodeState(const char* line, PvpSnapshot& out);
 std::string pvpEncodeSpawn(int playerId, const PvpSpawn& sp, float protect, int epoch=0, int life=0);

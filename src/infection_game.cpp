@@ -58,8 +58,11 @@ InfectionLighting Game::infectionLightingForLocal() const {
     if(infectionMindVision())return {.4f,infectionMindSight(),.001f,.18f};
     if(infectionNightVisionActive())return {.78f,20.f,.11f,.18f};
     // Room lighting is local, never a global exposure boost for campers.
-    if(nightCityOn())return {1.f,infectionInfected(pvpLocalId())?38.f:25.f,.038f,.6f};
-    return infectionLighting(infectionInfected(pvpLocalId()), pvpm.infection.event == INFECTION_BLACKOUT);
+    const bool infected=infectionInfected(pvpLocalId()),cut=pvpm.infection.powers.blackoutUntil>pvpm.t;
+    if(nightCityOn())return {1.f,infected?38.f:cut?11.f:25.f,.038f,cut?.15f:.6f};
+    auto light=infectionLighting(infected, pvpm.infection.event == INFECTION_BLACKOUT||cut);
+    if(cut&&!infected)light.sight*=.6f;
+    return light;
 }
 
 float Game::infectionSight() const {
@@ -76,6 +79,7 @@ float Game::infectionFlashlightTarget(float dt) {
     const auto* local = pvpm.find(me);
     if (!local || !local->alive || local->team == INFECTION_INFECTED || pvpm.over) return 0;
     if (pvpm.infection.phase != INFECTION_ACTIVE) return flashOn ? 1.f : 0.f;
+    if (pvpm.infection.powers.blackoutUntil > pvpm.t) return 0; // the horde cut the power
 
     const auto& round = pvpm.infection;
     if (round.breakerSite >= 0 && round.breakerUntil > pvpm.t) {
@@ -200,13 +204,14 @@ void Game::infectionDrawLighting() {
         glDisable(GL_BLEND);
     }
     infectionWorldDraw();
+    infectionPowersDraw();
     sceneShader.set1f("uEmissive", 0);
     sceneShader.setMat4("uModel", Mat4());
 }
 
 bool Game::infectionCanFight() const {
     const auto* local = pvpm.find(pvpLocalId());
-    return pvpm.infection.phase == INFECTION_ACTIVE && !pvpm.over && local && local->alive && local->life == pvpAppliedLife && !infectionMindControlled(local->id);
+    return pvpm.infection.phase == INFECTION_ACTIVE && !pvpm.over && local && local->alive && local->life == pvpAppliedLife && !infectionMindControlled(local->id) && !pvpm.infectionStunned(local->id);
 }
 
 bool Game::infectionWeaponAllowed(int weapon) const {
@@ -389,6 +394,7 @@ void Game::infectionPresentation() {
             infectionRespawnsSeen = left;
         }
     }
+    infectionPowersPresent();
     infectionFieldAudio();
 }
 
@@ -402,6 +408,7 @@ void Game::infectionHud() {
     infectionGrappleHud();
     infectionStalkerHud();
     infectionGearHud();
+    infectionPowersHud();
     const auto& round = pvpm.infection;
     const auto* local = pvpm.find(pvpLocalId());
     const bool infected = infectionInfected(pvpLocalId());

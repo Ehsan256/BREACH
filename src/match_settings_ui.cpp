@@ -184,6 +184,7 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
         header("HOST FEATURES (DEFAULT ON)");
         for (int i = 0; i < hostcfg::toggleCount(); i++) {
             const auto& def = hostcfg::toggles()[i];
+            if (!std::strncmp(def.key, "inf_", 4) && (g.pvpOn() ? g.pvpm.mode : g.pvpSel) != PVP_INFECTION) continue;
             const bool teamOk = !def.teamModesOnly || (pvp && (g.pvpOn() ? g.pvpm.teamMode() : !pvpIndividualMode(g.pvpSel)));
             row(M_HOSTCFG0 + i, K_CHOICE, def.label, hostcfg::valueName(def, hostcfg::get(def, d)),
                 editable && teamOk, editable ? "TEAM MODES ONLY" : lockWhy,
