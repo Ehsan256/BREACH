@@ -586,3 +586,19 @@ from 125 to 60. The local review executable is `build_melee_review/Breach.exe`;
 matching runtime files are in the same folder. Portable results, source commit,
 engine fingerprint and commands are in `infected-surface-tests.json`. Captures
 and detailed logs remain in the local review build.
+
+## Comeback powers (protocol 108)
+
+Each has its own host toggle ("INFECTION: ..."), all ON by default. Code: `src/infection_powers.cpp`.
+
+| Power | Side | How it works |
+| --- | --- | --- |
+| Antidote gun | Humans | Offered when 2 or fewer humans remain (3+ players at start, 2+ infected). Y selects it, fire or G shoots. A hit turns that infected back into a human, respawns them and adds 60s. One cure per round; misses only cost the 4s reload. |
+| Last stand | Humans | Every 3 kills by the last survivor: 12m shockwave that stuns for 3s, full health, full ammo. |
+| Emergency siren | Humans | Hold E at 3 breakers (3s each). The horde can hold E to drain them. All three full stuns every infected for 5s, once per round. |
+| UV lamp | Humans | Y selects, G plants or picks up. Within 6m infected are slowed and lose ropes and grips. 10s per player per round, no recharge. |
+| Alpha evolution | Infected | After 60s without a conversion, H: Patient Zero (or any infected if gone) is bigger, tougher, faster for 20s. |
+| Horde blackout | Infected | B: spends 3 respawns to cut lights and flashlights for 10s. 45s reuse. |
+| Corpse nest | Infected | N, on the ground, 10m from any human: a respawn point for 4 spawns. A flare landing within 3m burns it. |
+
+Infection now runs on every visible map. Maps without authored supply routes derive them from their spawn points.
