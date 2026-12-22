@@ -354,8 +354,6 @@ void Game::update(float dt) {
     if(demo)deathRaceNativeProbe(*this,dt);
     trainPresentationUpdate(dt);
     if(demo)palaceStructureNativeProbe(*this,dt);
-    if(demo)huntNativeProbe(*this,dt);
-    if(demo)juggernautNativeProbe(*this,dt);
     if(demo)rocketRiotNativeProbe(*this,dt);
     if(demo)knockoutNativeProbe(*this,dt);
     if(demo)christmasNativeProbe(*this,dt);

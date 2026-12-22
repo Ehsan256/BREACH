@@ -36,4 +36,3 @@ struct HuntNetRuntime {
     std::vector<std::pair<int,int>> pendingShots;
 };
 class Game;
-void huntNativeProbe(Game&,float);
