@@ -276,8 +276,10 @@ void buildConvoyLevel(Game& g) {
         k.bollard(at - side * 5.6f, .85f, concreteDark);
         k.bollard(at + side * 5.6f, .85f, concreteDark);
     }
-    gantry(k, route.front() + Vec3(7, 0, 0), Vec3(1, 0, 0), paintYellow);
-    gantry(k, route.back() - Vec3(2, 0, 7), Vec3(-.35f, 0, 1), paintWhite);
+    // End gates use the route's own tangent so both posts stay clear of the
+    // truck corridor (a hand-picked tangent swung a post inside 2 m).
+    gantry(k, route.front(), tangentAt(route, 0), paintYellow);
+    gantry(k, route.back(), tangentAt(route, route.size() - 1), paintWhite);
 
     // ---------------------------------------------------------------- buildings
     // Placed from the centreline every ~44 m (front row, offset 21 m)

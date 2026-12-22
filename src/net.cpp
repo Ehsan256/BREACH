@@ -1505,8 +1505,13 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     }
     if(strncmp(line,"LCFG ",5)==0) {
         if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
-        unsigned rev=0;int map,coop,zombie,mode,pvp,diff,bots,started,maxp,round,freeze,flags,stamina;char hcToken[256]={};
-        const int lcfgFields=sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d %d %255s",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags,&stamina,hcToken);
+        unsigned rev=0;int map,coop,zombie,mode,pvp,diff,bots,started,maxp,round,freeze,flags,stamina;char hcToken[hostcfg::WIRE_TOKEN_MAX]={};char hcExtra=0;
+        // The HC1 token grows with the toggle registry (~500 chars today): never use a 255-byte
+        // field here or decode() rejects the truncated token and the client never gets LCFG.
+        // Derive the sscanf width from the shared buffer size so the two cannot drift apart.
+        char lcfgFmt[160];
+        snprintf(lcfgFmt,sizeof lcfgFmt,"LCFG %%u %%d %%d %%d %%d %%d %%d %%d %%d %%d %%d %%d %%d %%d %%%ds %%c",hostcfg::WIRE_TOKEN_MAX-1);
+        const int lcfgFields=sscanf(line,lcfgFmt,&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags,&stamina,hcToken,&hcExtra);
         if((lcfgFields!=14&&lcfgFields!=15)||stamina<matchset::STAMINA_NONE||stamina>matchset::STAMINA_INFINITE||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>3||mode<0||mode>5||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>0x1fffff||((flags>>14)&31)>20||((flags>>11)&3)==3||((flags>>19)&3)==3)return; // gun-index 3 is the 10-gun short race
         if(!requireMap(map))return;
         // Validate the host-config token before mutating any session state: host and client

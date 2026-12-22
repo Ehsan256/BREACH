@@ -97,6 +97,7 @@ int runNewModesTests(Game& g) {
         b->pos = a->pos + Vec3(1, 0, 0);
         check("melee snatch transfers 1", m.nmSnatch(2, 1) && m.nmCarry(2) == 1 && m.nmCarry(1) == 0);
         check("snatch has a cooldown", !m.nmSnatch(1, 2));
+        a->pos = Vec3(100, 0, -100);   // leave the zone: a living bystander contests extraction
         b->pos = r.points[m.nm.extractPoint].pos;
         for (int i = 0; i < 45; i++) m.nmTick(0.1f);
         check("extract hold banks to score", b->score == 1 && m.nmCarry(2) == 0);
@@ -130,7 +131,10 @@ int runNewModesTests(Game& g) {
         m.nmTick(0.1f);
         check("carrier reveal fires on schedule", m.nmRevealed(1));
         // Extraction: progress, contest pause, decay (not reset) on leaving.
+        // Loot spawn shares points[] with the extraction zone, so clear progress
+        // accrued while picking up before measuring the hold.
         a->pos = r.points[m.nm.extractPoint].pos; b->pos = Vec3(100, 0, 100);
+        m.nm.ensure(1).extractProg = 0;
         for (int i = 0; i < 20; i++) m.nmTick(0.1f);
         const float prog = m.nm.find(1)->extractProg;
         check("extraction progress accrues", prog > 1.8f && prog < 2.2f);

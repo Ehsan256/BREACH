@@ -60,6 +60,7 @@ bool menuQuickMode(int pvp) { const auto it=g_set.hostTogglePrefs.find("hunt_rac
 
 static bool shelfResolves(const RecentMatch& m,int& map) {
     if(m.kind==0&&m.mode>=MODE_COUNT)return false;
+    if(m.kind==0&&m.mode==MODE_PRACTICE)return false;
     if(m.kind==1&&m.mode>=PVP_COUNT)return false;
     const MapDef* d=mapDefByKey(m.mapKey.c_str());
     if(!d||d->hidden)return false;
@@ -881,10 +882,11 @@ void Game::menuActivate(int id) {
             gameMode = MODE_DEATHMATCH; pvpSel = mode; netMode = 1; mapIndex = (MapId)map;
             // Chaos Playlist (default OFF): roll 1-2 curated mutators for
             // the rolled mode. Removed modes are never picked (menuQuickMode).
+            const bool staleChaos=chaosMatch;
             chaosMatch=matchApplied.chaosPlaylist&&matchApplied.mutatorsEnabled;
             if(chaosMatch){matchApplied.mutatorMask=mutators::rollChaosMask((unsigned)GetTickCount()^0xBEEFu,mode,true);
                 menuNotice=matchApplied.mutatorMask?("CHAOS: "+mutators::maskLabel(matchApplied.mutatorMask)):"CHAOS: NO MUTATORS FOR THIS MODE";menuNoticeT=4;}
-            else if(chaosMatch){matchApplied.mutatorMask=0;chaosMatch=false;mutators::applyDerived(matchApplied,mode);}   // no chaos: a stale rolled mask never leaks into a manual match (host-picked mask stands)
+            else { if(staleChaos)matchApplied.mutatorMask=0; chaosMatch=false; mutators::applyDerived(matchApplied,mode); }   // no chaos: a stale rolled mask never leaks into a manual match (host-picked mask stands)
             pvpBotCount = clampInt(pvpBotCount ? pvpBotCount : 5, 1, 7);
             menuSaveSettings();
             deploy();
