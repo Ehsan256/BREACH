@@ -2,6 +2,7 @@
 // alpha evolution, horde blackout and corpse nest. The host owns all of them;
 // clients only send requests and read the replicated InfectionPowers state.
 #include "game.h"
+#include "hud_layout.h"
 #include "mapdef.h"
 
 #include <algorithm>
