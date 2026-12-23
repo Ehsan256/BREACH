@@ -107,6 +107,10 @@ InfectionArenaCue infectionArenaCue(int map, float elapsed) {
 
 bool infectionMapSupported(int map) {
     if (map < 0 || map >= mapDefCount()) return false;
+    // Vehicle courses, arenas and very large battlefields do not play as an outbreak.
+    static const char* const excluded[] = {"sirocco","wooden_palace","the_train","cookie_land","christmas_valley",
+        "death_race","death_race_canyon","skyfall","knockout_stadium","rocket_riot"};
+    for (const char* key : excluded) if (std::string_view(mapDef(map).key) == key) return false;
     int count;
     return !mapDef(map).hidden && infectionRoutes(map,count) != nullptr;
 }

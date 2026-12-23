@@ -10,7 +10,7 @@ Mat4 trackFrame(const DeathRaceTrackPoint& road){
     return Mat4::translation(road.pos)*Mat4::rotationY(std::atan2(-road.tangent.x,-road.tangent.z));
 }
 struct CircuitModels {
-    Mesh loco,freight,lamps,signal,bar,oil,boards,cable,clasp,beacon,halo,turn,pillar;
+    Mesh loco,freight,lamps,signal,bar,oil,boards,cable,clasp,beacon,halo,turn;
     CircuitModels(){
         for(bool engine:{false,true}){
             MeshBuilder b;
@@ -50,7 +50,7 @@ struct CircuitModels {
             }
             (engine?loco:freight)=b.build();
         }
-        MeshBuilder light,red,gate,pool,slats,line,hook,timer,rim,arrow,beam;
+        MeshBuilder light,red,gate,pool,slats,line,hook,timer,rim,arrow;
         for(int side:{-1,1}){
             light.addBox({3.84f,2.75f,side*.95f},{.11f,.4f,.47f},{1,.89f,.58f});
             timer.addBox({side*.46f,0,0},{.11f,.5f,.56f},iron);
@@ -76,8 +76,7 @@ struct CircuitModels {
         rim.addRoundedBox({0,.23f,0},{.65f,.13f,.37f},.05f,{1,.06f,.01f});
         for(int side:{-1,1})rim.addBox({0,0,side*.27f},{.66f,.12f,.05f},{1,.14f,.015f});
         lamps=light.build();signal=red.build();bar=gate.build();oil=pool.build();boards=slats.build();
-        beam.addCylinder({0,0,0},.75f,42,16,{.25f,.85f,1});
-        cable=line.build();clasp=hook.build();beacon=timer.build();halo=rim.build();turn=arrow.build();pillar=beam.build();
+        cable=line.build();clasp=hook.build();beacon=timer.build();halo=rim.build();turn=arrow.build();
     }
 };
 }
@@ -111,22 +110,6 @@ void Game::deathRaceRushDraw(){
                  Vec3(1),.55f+.30f*std::sin(now*5+back*.05f));
         }
     }
-    if(own>=0&&race.phase==DR_RACING&&car.finishAt<0){
-        // Next-gate light pillar (branch checkpoint while on a branch) plus a
-        // direction arrow over the own car: recovery is always visible, even
-        // after a spin or a missed gate.
-        const auto guide=guidance(race,own);
-        const float pulse=.85f+.20f*std::sin(now*4);
-        draw(m.pillar,Mat4::translation(guide.gatePos)*Mat4::scaling({pulse,1,pulse}),
-             guide.missed||guide.wrongWay?Vec3(1,.35f,.15f):Vec3(1),1.5f);
-        const Vec3 at=raceRt.visual[own].pos+Vec3(0,3.6f+.25f*std::sin(now*3),0);
-        Vec3 to=guide.gatePos-raceRt.visual[own].pos;to.y=0;
-        if(length2(to)>4){
-            to=normalize(to);
-            draw(m.turn,Mat4::translation(at)*Mat4::rotationY(std::atan2(-to.z,to.x))*Mat4::scaling({1.5f,1.5f,1.5f}),
-                 guide.missed||guide.wrongWay?Vec3(1,.35f,.15f):Vec3(1),1.1f);
-        }
-    }
     for(int j=0;j<3;++j)if(!(car.rush.planks&(1<<j))){
         const auto point=branch(timber,routes()[timber].begin+68+j*58);
         if(length2(point.pos-eye)<120*120)draw(m.boards,trackFrame(point));
@@ -153,7 +136,7 @@ void Game::deathRaceRushDraw(){
             if(!carIndex)draw(m.lamps,xf,Vec3(1),2);
         }
     }
-    for(int t=0;t<2;++t){
+    for(int t=0;t<race.carCount;++t){
         const auto& c=raceRt.visual[t];const auto& r=c.rush;
         for(const auto& slick:r.slicks)if(slick.life>0&&length2(eye-slick.pos)<105*105){
             float side=0;
@@ -179,7 +162,8 @@ void Game::deathRaceRushDraw(){
             draw(m.halo,mount,Vec3(1),1.7f+1.25f*std::sin(6*now+race.potato.fuse*race.potato.fuse));
         }
         if(r.hook>0){
-            const auto target=deathRaceTransform(raceRt.visual[1-t]);
+            const int hooked=circuit::hookRival(race,t);
+            const auto target=deathRaceTransform(raceRt.visual[hooked>=0?hooked:race.rivalOf(t)]);
             const Vec3 start=root.transformPoint({-.93f,1.45f,-2.34f}),end=target.transformPoint({-.92f,1.12f,2.36f});
             const float sag=clampf(length(end-start)*.011f,0,.62f);
             Vec3 last=start;

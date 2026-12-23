@@ -255,6 +255,7 @@ struct MenuScreen : uikit::Screen {
             }
             case PG_MODES:
                 cardGrid(f, body, m, top(), W * 0.68f - m, true);
+                preferred = g.gameMode == MODE_DEATHMATCH ? 500 + g.pvpSel : RID_MODE0 + (int)g.gameMode;
                 break;
             case PG_MAPS: {
                 Control& find = f.add(uikit::TEXT_FIELD, SC_SEARCH, {m, top(), 420 * s, 44 * s}, "SEARCH MAPS");

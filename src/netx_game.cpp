@@ -27,11 +27,12 @@ void netxGamePump(Game& g) {
 
     // ---- map change announced by the host (dedicated server rotation): the host rebuilds its socket ~2 s after the "NM", so wait 3 s, then rejoin it
     //      (the menu loop finishes the join and deploys the new map). Rejoining at once would just reconnect to the dying session.
-    static float s_rj = -1; static std::string s_rjIp;
+    static float s_rj = -1; static std::string s_rjIp; static unsigned s_rjGen = 0;
+    if (s_rj >= 0 && s_rjGen != net.generation) s_rj = -1;   // that session was left: do not pull the player back out of the next one
     if (net.evNextMap >= 0 && net.role() == NET_CLIENT) {
         s_rjIp = net.hostAddrText(); s_rejoinPort = net.hostPort();
         logLine("net: host switches to map %d, rejoining %s:%d in 3 s", net.evNextMap, s_rjIp.c_str(), s_rejoinPort);
-        net.evNextMap = -1; s_rj = 3.0f;
+        net.evNextMap = -1; s_rj = 3.0f; s_rjGen = net.generation;
     }
     if (s_rj >= 0) {
         s_rj -= g.frameTime;

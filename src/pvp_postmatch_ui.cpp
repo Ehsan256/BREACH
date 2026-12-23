@@ -97,12 +97,19 @@ void Game::pvpDrawSummary() {
         const char* heads[]={"TOP SPEED","BEST LAP","CAR DAMAGE","HITS","OVERTAKES"};
         text(left+8*u,top,.32f,gold,"RACE STATS");
         for(int j=0;j<5;++j)right(l.x+at[j]*u,top,.31f,dim,heads[j]);
-        for(int t=0;t<2;++t){
+        auto ahead=[&](int a,int b){                      // the winner, then whoever finished first, then who was further round
+            if((race.winner==a)!=(race.winner==b))return race.winner==a;
+            const auto& x=race.cars[a];const auto& y=race.cars[b];
+            if((x.finishAt>=0)!=(y.finishAt>=0))return x.finishAt>=0;
+            return x.finishAt>=0?x.finishAt<y.finishAt:deathRaceProgress(x)>deathRaceProgress(y);
+        };
+        for(int t=0;t<race.carCount;++t){
+            int place=0;for(int o=0;o<race.carCount;++o)place+=o!=t&&ahead(o,t);
             const auto& st=race.cars[t].stats;const float y=top+(t+1)*17*u;char lap[24]="--";
             if(st.bestLap>0)std::snprintf(lap,sizeof lap,"%d:%04.1f",int(st.bestLap)/60,std::fmod(st.bestLap,60.f));
             const std::string values[]={std::to_string(int(std::lround(st.topSpeed*3.6f)))+" KM/H",lap,
                 std::to_string(int(std::lround(st.damage))),std::to_string(st.hits),std::to_string(st.overtakes)};
-            text(left+8*u,y,.38f,pvpTeamColor(t),std::string(t?"RED CAR":"BLUE CAR")+(race.winner==t?"  1ST":race.winner>=0?"  2ND":""));
+            text(left+8*u,y,.38f,deathRaceCarColor(t),std::string(deathRaceCarName(t))+" CAR"+(race.winner>=0?"  "+placeText(place+1):""));
             for(int j=0;j<5;++j)right(l.x+at[j]*u,y,.38f,white,values[j]);
         }
     }
@@ -140,10 +147,10 @@ void Game::pvpDrawSummary() {
     }
     const int total=(int)pvpPost.lobby.p.size(),ready=pvpPost.lobby.readyCount();
     right(l.x+l.w-20*u,huntStage?l.readyY-18*u:l.teamY+24*u,.38f,dim,std::to_string(ready)+" / "+std::to_string(total)+" READY");
-    const bool disconnected=net.active()&&net.status()!=NET_READY;
+    const bool disconnected=net.status()==NET_LOST||net.status()==NET_FAILED;
     std::string button=me&&me->ready?"[ENTER] READY / CLICK TO CANCEL":infectionOn()?"[ENTER] PLAY AGAIN / READY":"[ENTER] READY FOR REMATCH";
     if(pvpPost.lobby.countdown>=0)button="NEXT ROUND IN "+std::to_string((int)std::ceil(pvpPost.lobby.countdown))+" / [ENTER] CANCEL READY";
-    if(disconnected)button="HOST DISCONNECTED / [ENTER] RETURN TO MENU";
+    if(disconnected){const int left=sessionEndLeft();button=left<0?"HOST NOT ANSWERING / [ENTER] RETURN TO MENU":(net.kickedText.empty()?net.statusText():net.kickedText)+" / [ENTER] RETURN TO MENU ("+std::to_string(left)+")";}
     hud.rect(left,l.readyY,l.w-40*u,43*u,disconnected?Vec4(.25f,.07f,.06f,1):Vec4(.08f,.26f,.23f,1));
     text(l.x+(l.w-fontSmall.measure(button,.47f*u))*.5f,l.readyY+9*u,.47f,disconnected?white:green,button);
     text(left,l.y+624*u,.30f,dim,huntStage?"ROUND SUMMARY AND MAP VOTE FOLLOW / REMATCH CONTROLS ARE AVAILABLE NOW":"EVERYONE READY STARTS A 5-SECOND COUNTDOWN. CHANGING A CHOICE CANCELS YOUR READY STATUS.");

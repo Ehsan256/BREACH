@@ -154,8 +154,8 @@ void Game::applyDifficulty() {
 void Game::deploy() {
     if (gameMode == MODE_DEATHMATCH && pvpSel == PVP_INFECTION && (!net.active() || net.isHost())) {
         netMode = 1;
-        pvpBotCount = 0;
         if (!infectionMapSupported(mapIndex)) mapIndex = MAP_NIGHT;
+        if (!net.active() && netChoice == 0 && pvpBotCount > 0) { menuSetRole(1); if (!net.isHost()) return; }   // solo vs bots hosts itself
         if (net.isHost() && (net.coop() || net.netMap() != mapIndex)) { menuSetRole(1); if (!net.isHost()) return; }
     }
     if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_TRAIN&&(!net.active()||net.isHost())){
@@ -329,10 +329,12 @@ void Game::update(float dt) {
     if(net.status()==NET_LOST||net.status()==NET_FAILED) {
         if(demo)christmasLifecycleProbe(*this,dt);
         if(net.status()==NET_LOST){net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;}netHandleEvents();}
+        if(sessionLostTick(dt))return;       // host gone: results screen input and the way back to the menu
         if(pauseMenuOpen())updatePause(dt);else if(state==ST_MENU)updateMenu(dt);
         clearGameplayInput();
         return;
     }
+    sessionEndT=0;
     if(state==ST_DEAD||(state==ST_PAUSE&&net.active()))dshkTick(dt);
     gameTime += dt;
     deployFade = std::max(0.0f, deployFade - dt);
@@ -420,6 +422,8 @@ void Game::update(float dt) {
     }
 
     if (state == ST_MENU) {
+        // Read a client's socket before the menu does: a lobby whose host left ends the session, it is not a failed join.
+        if(net.role()==NET_CLIENT){net.update(gameTime);if(net.sessionEnded()&&sessionLostTick(dt))return;}
         updateMenu(dt);
         updateFX(dt);
         return;
@@ -509,7 +513,29 @@ void Game::update(float dt) {
         player.yaw = 0.04f + std::sin(gameTime * 0.3f) * 0.012f;
         player.pitch = 0.005f;
     }
+    const bool triggerEdge = mousePressed[0];
+    const int triggerWeapon = curWeapon, triggerShots = presentationShots, triggerMag = weapons[curWeapon].mag;
     updateWeapons(dt);
+    {   // Playtest log: why a trigger pull gave no shot (mw4.log, at most one line per second)
+        static double nextLog = 0; static float heldT = 0;
+        const WeaponState& w = weapons[curWeapon];
+        const bool gun = WEAPONS[curWeapon].kind != 1 && !christmasOn() && !dshk.on && !antiAirHandsBusy() && !gunshipOperator(gunshipLocalId()) &&
+                         !(infectionOn() && infectionInfected(pvpLocalId())) && !wpnMenuOpen && !upg.open && !waveSupport.open;
+        const bool fired = presentationShots != triggerShots || curWeapon != triggerWeapon || w.mag < triggerMag;
+        const bool held = mouseDown[0] && WEAPONS[curWeapon].automatic;
+        heldT = gun && held && !fired ? heldT + dt : 0.0f;
+        if (gun && !demo && !fired && fireBufT <= 0.0f && (triggerEdge || heldT > 0.5f) && Net::steadyNow() >= nextLog) {
+            nextLog = Net::steadyNow() + 1.0;
+            const char* why = state != ST_PLAY ? "not playing" : w.reloading ? "reloading" : w.mag <= 0 ? (w.reserve > 0 ? "empty magazine" : "OUT OF AMMO") :
+                w.switchTimer > 0 ? "raising weapon" : meleeTimer > 0 ? "melee" : throwTimer > 0 ? "throwing" : sprintOutT > 0 ? "sprint-out" :
+                w.cooldown > 0 ? "cooldown" : cooking ? "gadget in hand" : knifeBusy() ? "knife in hand" : gunship.blockFire ? "C130 trigger lock" :
+                antiAir.blockFire || antiAir.equipBlend > .02f ? "anti-air trigger lock" : !pvpEvolutionAllowedWeapon(curWeapon) ? "weapon not allowed" : "mode rule / unknown";
+            logLine("[trigger] no shot: %s | %s ammo %d/%d %s %s mode %d t %.1f life %d stage %d | cd %.3f raise %.3f reload %.2f phase %d sprint %d/%.3f melee %.2f throw %.2f cook %d ads %d dt %.1fms",
+                    why, WEAPONS[curWeapon].name, w.mag, w.reserve, triggerEdge ? "click" : "hold", !net.active() ? "offline" : net.isHost() ? "host" : "client",
+                    pvpOn() ? (int)pvpm.mode : -1, gameTime, pvpAppliedLife, evolutionStageApplied, w.cooldown, w.switchTimer, w.reloadTimer, (int)w.rl.phase,
+                    player.sprinting ? 1 : 0, sprintOutT, meleeTimer, throwTimer, cooking ? 1 : 0, aiming ? 1 : 0, dt * 1000.0f);
+        }
+    }
     if (net.active()) {
         netPushLocal();
         net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;}
@@ -1245,6 +1271,8 @@ void Game::updateWeapons(float dt) {
     if(infectionOn() && !infectionInfected(pvpLocalId()))w.reserve=weaponMaxReserve(w,curWeapon);
     else if(rocketArenaOn())w.reserve=32;
     else if(pvpEvolutionOn()&&def.kind==2)w.reserve=weaponMaxReserve(w,curWeapon);
+    // Evolution has no pickups and no second gun: a firearm that is completely dry gets one magazine to reload.
+    else if(pvpEvolutionOn()&&def.kind==0&&w.mag<=0&&w.reserve<=0)w.reserve=weaponMagSize(w,curWeapon);
 
     if (!vm.dbgInit) {      // debug hooks: MW4_RELOADT=0..1 freezes the reload at that fraction, MW4_VMDBG=nofire,sprint
         vm.dbgInit = true;
@@ -1367,7 +1395,8 @@ void Game::updateWeapons(float dt) {
     if(state!=ST_PLAY||cw.reloading||cw.switchTimer>0||meleeTimer>0||throwTimer>0||
        cooking||knifeBusy()||wpnMenuOpen||upg.open||waveSupport.open||pvpDroneLaunchT>0||evoDecoy.launchT>0)
         weaponBurstCancel(cw);
-    bool wantFire = (cdef.automatic ? mouseDown[0] : mousePressed[0]) || (curWeapon==W_TRIDENT&&cw.burstLeft>0);
+    // The press edge counts for automatics too: a tap that begins and ends inside one frame has no held state left.
+    bool wantFire = mousePressed[0] || (cdef.automatic && mouseDown[0]) || (curWeapon==W_TRIDENT&&cw.burstLeft>0);
     if(wpnMenuOpen||upg.open||waveSupport.open)wantFire=false; // menus own combat input
     // sprint-to-fire delay: the gun has to come out of the sprint pose first (SMG 0.08 s, rifle 0.12 s, sniper 0.3 s).
     // The delay is armed while sprinting; it only runs down once the trigger is held or the sprint has ended.
@@ -1375,9 +1404,15 @@ void Game::updateWeapons(float dt) {
         const float sd = sprintOutDelay(cw, curWeapon, player.motion.tacActive);
         if (player.sprinting && (modern || !mouseDown[0])) sprintOutT = sd;
         else sprintOutT = std::max(0.0f, sprintOutT - dt);
-        if (!cdef.automatic && mousePressed[0] && sprintOutT > 0.0f) fireBufT = sprintOutT + 0.1f;      // semi-auto click during the delay is remembered
+        // A click the gun cannot answer yet is remembered instead of lost: during the sprint-out delay, and for firearms
+        // during the last FIRE_BUFFER seconds of the shot cooldown / weapon raise. It still waits for all of them to run out.
+        constexpr float FIRE_BUFFER = 0.25f;
+        const bool menus = wpnMenuOpen || upg.open || waveSupport.open;
+        float busy = cdef.kind == 0 && cw.mag > 0 && !cw.reloading ? std::max(cw.cooldown, cw.switchTimer) : 0.0f;
+        if (busy > FIRE_BUFFER) busy = 0.0f;                     // too early (bolt actions): not a queued shot
+        if (mousePressed[0] && !menus && (sprintOutT > 0.0f || busy > 0.0f)) fireBufT = std::max(sprintOutT, busy) + 0.1f;
         else fireBufT = std::max(0.0f, fireBufT - dt);
-        if (!cdef.automatic && fireBufT > 0.0f && sprintOutT <= 0.0f && !wpnMenuOpen) { wantFire = true; fireBufT = 0.0f; }
+        if (fireBufT > 0.0f && sprintOutT <= 0.0f && cw.cooldown <= 0.0f && cw.switchTimer <= 0.0f && !menus) { wantFire = true; fireBufT = 0.0f; }
         if (sprintOutT > 0.0f) wantFire = false;
     } else sprintOutT = 0.0f;
     // shell-by-shell guns: pulling the trigger stops the loading (shells already in the tube stay)
@@ -1397,6 +1432,7 @@ void Game::updateWeapons(float dt) {
             melee();
             cw.cooldown = 60.0f / (cdef.rpm * upgRpmMul(curWeapon));
         } else {
+            fireBufT = 0.0f;                   // this shot answers the remembered click
             tryFire();
         }
     }
@@ -1562,7 +1598,7 @@ void Game::tryFire() {
         bool phead = false;
         if (net.active() && !net.coop()) {
             for (auto& np : net.players()) {
-                if (np.local || !np.alive || (!net.ffa() && np.team == net.myTeam())) continue;
+                if (np.local || !np.alive || (!net.ffa() && np.team == net.myTeam() && !(deathRaceOn() && race.carCount==3))) continue;
                 if(christmasOn()){const auto* cp=christmas.find(np.id);if(!cp||!cp->connected||cp->status!=CHRISTMAS_ALIVE)continue;}
                 Vec3 base(np.rx, np.ry, np.rz);
                 if(!gunshipOperator(np.id)) {
@@ -3578,7 +3614,7 @@ void Game::updatePointLights() {
     };
     nightCityLights(budget,true);
     if(deathRaceOn()&&raceRt.ready){const int own=race.teamOf(pvpLocalId());const int first=own>=0?own:0;
-        for(int t:{first,1-first}){const auto& car=raceRt.visual[t];if(car.respawn>0||!car.driver||length2(car.pos-cameraPos())>70*70)continue;
+        for(int k=0;k<race.carCount;++k){const int t=(first+k)%race.carCount;const auto& car=raceRt.visual[t];if(car.respawn>0||!car.driver||length2(car.pos-cameraPos())>70*70)continue;
             const Vec3 pool=deathRaceTransform(car).transformPoint({0,1.4f,-5.5f});
             add(pool,t==0?Vec3(2.1f,1.8f,1.25f):Vec3(1.55f,1.9f,2.3f),8.f);
         }}

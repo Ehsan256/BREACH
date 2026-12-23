@@ -303,23 +303,25 @@ bool Game::evoDecoyBot(Enemy& e,WeaponState& w,float dt) {
         auto own=evoDecoy.owners.find(bot->id);
         if(own!=evoDecoy.owners.end()&&own->second.charges)evoDecoyActivate(bot->id,bot->life,own->second.request+1);
     }
+    const auto& skill=botSkillDef(pvpBotSkill(bot->id));
     EvoDecoyOwner* target=nullptr;
     for(auto& pair:evoDecoy.owners) {
         auto& d=pair.second;const float distance=length(d.pos-e.pos);
         if(d.owner==bot->id||!d.active||pvpm.t<d.started+.25f||pvpm.t>=d.until||distance>=nearest)continue;
         if(juggernautOn())if(const auto* owner=pvpm.find(d.owner))if(pvpm.sameSide(*bot,*owner))continue;
+        if(std::fabs(botWrap(botYawTo(e.pos,d.pos)-e.yaw))>deg2rad(skill.viewHalf))continue;
         if(lineOfSight(eye,d.pos+Vec3(0,1.35f,0))){target=&d;nearest=distance;}
     }
-    if(!target)return false;
-    const Vec3 aim=target->pos+Vec3(0,1.35f,0),delta=aim-eye;
-    const float wanted=std::atan2(-delta.x,-delta.z);
-    e.yaw+=std::atan2(std::sin(wanted-e.yaw),std::cos(wanted-e.yaw))*std::min(1.f,dt*8);
-    e.operatorPitch=std::atan2(delta.y,std::max(.1f,std::sqrt(delta.x*delta.x+delta.z*delta.z)));
+    e.mind.decoyNotice=target?e.mind.decoyNotice+dt:0;
+    if(!target||e.mind.decoyNotice<skill.reaction)return false;   // same first-sight delay as a real enemy
+    const Vec3 aim=target->pos+Vec3(0,1.35f,0);
+    const bool aimed=std::fabs(botTurn(e.yaw,e.mind.turnVel,botYawTo(eye,aim),skill,dt))<botAimTolerance(nearest);
+    e.operatorPitch=botPitchTo(eye,aim);
     aiAccelerate(e,{},dt);bot->pos=e.pos;e.reaction=std::max(0.f,e.reaction-dt);
     w.cooldown=std::max(0.f,w.cooldown-dt);if(w.reloading)reloadAdvance(w,e.operatorWeapon,dt*std::min(1.5f,evolutionChaosReloadMul()/pvpm.evolutionReloadScale(bot->id)));
     if(w.mag<=0&&!w.reloading)reloadStart(w,e.operatorWeapon);
-    if(e.reaction<=0&&w.cooldown<=0&&!w.reloading&&w.mag>0&&nearest<def.range) {
-        --w.mag;w.cooldown=weaponShotCooldown(w,e.operatorWeapon,def.rpm);e.reaction=.20f;
+    if(aimed&&e.reaction<=0&&w.cooldown<=0&&!w.reloading&&w.mag>0&&nearest<def.range) {
+        --w.mag;w.cooldown=weaponShotCooldown(w,e.operatorWeapon,def.rpm);e.reaction=skill.pauseMin;
         e.muzzleFlash=.075f;++e.presentation.shot;pvpm.noteFire(bot->id,false,false);
         addTracer(enemyMuzzleWorld(e,gameTime),aim,0,e.operatorWeapon);
         audio.playAt(def.pellets>1?SND_SHOTGUN:SND_RIFLE,eye,cameraPos(),cameraRight(),.4f);

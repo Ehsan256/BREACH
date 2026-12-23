@@ -21,7 +21,7 @@ int deathRaceSurface(const Vec3& pos){
     return 0;
 }
 bool DeathRaceState::collect(int team,int index){
-    if(phase!=DR_RACING||team<0||team>=DeathRaceState::MAX_CARS||index<0||index>=DEATH_RACE_PICKUPS||cars[team].pickupTimers[index]>0)return false;
+    if(phase!=DR_RACING||team<0||team>=carCount||index<0||index>=DEATH_RACE_PICKUPS||cars[team].pickupTimers[index]>0)return false;
     auto& c=cars[team];
     const auto& item=deathRacePickups()[index];
     if(!c.driverAlive||c.health<=0||c.respawn>0||c.rollover>0||std::fabs(c.pos.y-item.pos.y)>1.8f)return false;

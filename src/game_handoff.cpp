@@ -112,6 +112,74 @@ bool Game::hostHandoffTick() {
  net.handoffReady=[this](){return hostHandoffReady();};net.handoffValidate=[this](const std::string&p){return hostHandoffValidate(p);};
  const bool busy=net.handoffBusy();if(busy){net.update(0);}
  if(net.handoffChanged){net.handoffChanged=false;if(net.handoffPromoted){net.handoffPromoted=false;hostHandoffAdopt(net.handoffPayload);}else {netChoice=2;waveSupport.received=false;waveSupport.seen=0;coopTactics.received=false;coopTactics.seen=0;pveBalance.seen=0;runProgress.recapSeen=0;dshkHostChanged();}menuNotice=net.handoffStatus+" / PORT "+std::to_string(net.hostPort());menuNoticeT=8;}
- if(net.handoffRetired){const std::string result=net.handoffStatus;net.handoffRetired=false;pvpStop();msScopeReset();resetGame();state=ST_MENU;netChoice=0;netAutoDeploy=false;mu.page=PG_MAIN;mu.pausePage=0;mu.row=0;mu.pageT=0;mu.selY=-1;captureMouse(false);menuNotice=result;menuNoticeT=8;return true;}
+ if(net.handoffRetired){const std::string result=net.handoffStatus;net.handoffRetired=false;sessionEndToMenu(result);return true;}
  if(busy){clearGameplayInput();menuNotice=net.handoffStatus;menuNoticeT=2;return true;}return false;
+}
+
+// ------------------------------------------------------------------ the host is gone
+// By value: the notice is usually net.statusText(), which net.leave() clears.
+void Game::sessionEndToMenu(std::string notice) {
+    if (armoryVisible()) armoryClose();
+    classEditorDrop();
+    pvpStop();
+    msScopeReset();                                  // a client adopted the host's match rules
+    net.leave();
+    pvpm.over = false; pvpm.epoch = 0;               // the next host numbers its matches from its own counter
+    ex.result = 0;
+    resetGame();
+    lobby.close();
+    state = ST_MENU;
+    netChoice = 0; netAutoDeploy = false;
+    sessionEndT = 0;
+    mu.operatorChoosing = mu.infectedChoosing = false;
+    mu.confirm = 0; mu.pausePage = 0; mu.row = 0; mu.pageT = 0; mu.selY = -1;
+    menuGo(PG_MAIN);
+    captureMouse(false);
+    clearGameplayInput();
+    audio.setAmbientVolume(.09f);
+    menuNoticeT = notice.empty() ? 0.f : 8.f;
+    menuNotice = std::move(notice);
+}
+
+int Game::sessionEndLeft() const {
+    if (net.status() != NET_FAILED && net.kickedText.empty()) return -1;
+    const bool results = (pvpOn() && pvpm.over) || (gameMode == MODE_EXTRACTION && ex.result);
+    return std::max(0, (int)std::ceil((results ? 10.f : 4.f) - sessionEndT));   // time to read the final scoreboard
+}
+
+// Runs every frame while the link is lost or failed. Nothing else reads input then: update() returns right after it,
+// so the results screen must be able to leave from here.
+bool Game::sessionLostTick(float dt) {
+    if (net.status() == NET_READY) return false;     // recovered in this very frame
+    const std::string reason = net.kickedText.empty() ? net.statusText() : net.kickedText;
+    if (state == ST_MENU) {
+        if (!net.sessionEnded()) return false;       // a failed join stays on its page (updateMenu)
+        sessionEndToMenu(reason);
+        return true;
+    }
+    const bool ended = sessionEndLeft() >= 0;
+    sessionEndT = ended ? sessionEndT + dt : 0;
+    const bool over = pvpOn() && pvpm.over;
+    bool leaveNow = false;
+    if (over) {
+        // No more host packets: end the staged result scenes so the scoreboard and its button are on screen.
+        evoReplay.ended = true; evolutionVictoryT = 0; trainRt.resultAge = std::max(trainRt.resultAge, 3.2f);
+        captureMouse(false);
+        if (pvpPost.loadouts) arsenalFrame(dt);
+        else {
+            const auto l = pvpPostLayout(width, height);
+            POINT pt{};
+            GetCursorPos(&pt);
+            if (hwnd) ScreenToClient(hwnd, &pt);
+            const bool button = clicked && pt.x >= l.x + 20 * l.ui && pt.x < l.x + l.w - 20 * l.ui && pt.y >= l.readyY && pt.y < l.readyY + 43 * l.ui;
+            leaveNow = pressed[VK_ESCAPE] || pressed[VK_RETURN] || button;
+        }
+    } else leaveNow = ended && pressed[VK_RETURN] && !pauseMenuOpen() && !armoryVisible();
+    if (leaveNow || (sessionEndLeft() == 0 && !demo)) {   // demo: automated peers finish their own script
+        logLine("net: session over (%s), back to the main menu", reason.c_str());
+        sessionEndToMenu(reason);
+        return true;
+    }
+    if (over) clearGameplayInput();                  // a pause menu hidden behind the results must not take this input
+    return over;
 }

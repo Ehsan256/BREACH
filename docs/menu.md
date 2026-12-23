@@ -35,10 +35,23 @@ The row model and actions stay in `src/menu.cpp`.
   Campaign, Survival and Zombie.
 - **Multiplayer:** Host or browse. The browser has map thumbnails, filters and
   Direct IP. The host roster shows team, ready state, ping, level and operator.
-- **Mode and map:** Opened as pickers; Back returns to setup. A map is applied
-  once, when picked.
-- **Settings:** Controls (including controller), Audio, Video, Gameplay, Weapon
-  View, HUD and Accessibility, with search. Changes save automatically.
+- **Setup:** solo and hosted matches use one page in one order: mode, map, you,
+  opponents, rules, start. A choice the mode does not use is absent, not greyed out.
+- **Mode and map:** Opened as pickers; Back returns to setup. Maps are limited to
+  those the mode supports. The current map is kept when it is valid; otherwise the
+  screen says which map replaced it and why.
+- **Match Settings:** Rules, Players and Host actions, for the current mode only.
+  Changes before a match apply at once; during a match they wait for Apply. F8 opens it.
+- **Loadouts:** Gun 1 to Gun 4, any type in any slot, picked from a picture grid with
+  filters, sorting and search. Explosives are not offered in Infection.
+- **Settings:** Controls, Mouse & Controller, Audio, Video, Gameplay, HUD,
+  Accessibility and Weapon View, with search. Changes save automatically. In a match
+  the current mode's controls come first and other modes' options stay out of the page.
+
+One source decides what a mode uses: `modeUse()` in `src/mode_catalog.cpp`. The map rule
+is `menuMapAllowed()` in `src/menu.cpp`. Menus, Match Settings, Quick Play and the
+rematch vote all ask them, so add a new mode or map there. Result columns and the winner
+rule are shared by the results screen and the Tab scoreboard (`src/match_stats.cpp`).
 
 Arrows / D-pad navigate, Enter / A activates, left/right adjusts, Escape / B goes
 back. Leaving a hosted or joined lobby, quitting, resetting bindings and kicking a

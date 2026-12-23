@@ -299,6 +299,47 @@ bool extractionGrappleHand(const Enemy& e,float time,Vec3& hand){
     return true;
 }
 bool extractionSampleImported(const Enemy& e,float time,std::vector<Vertex>& vertices,std::vector<uint32_t>* indices){Asset* a=load(e.creature,e.screamForm,e.knightmareForm,e.flightForm,e.teleportForm,e.stalkerForm,e.mindForm,e.shifterForm);if(!a)return false;if(indices)*indices=a->indices;thread_local std::vector<Vertex> secondary;return evaluate(e,time,*a,vertices,secondary);}
+bool zombieImportedView(const Enemy& e,Enemy& view){
+    if(!e.zombie||e.creature>=0||e.operatorId>=0||e.pvpBotId||e.zVariant||(e.zKind!=ZK_SHAMBLER&&e.zKind!=ZK_RUNNER))return false;
+    view=e;view.creature=XC_HUNTER; // the Infection Runner: the plainest walking corpse
+    view.animReach=e.alive?smoothstepf(.08f,2.5f,std::max(0.f,e.animSpd)):0;
+    view.walkPhase=e.animPhase; // distance-driven stride, so feet do not skate
+    view.animHitS=e.alive?clampf(e.hitFlash/.18f,0,1):0;
+    // A melee strike only exists as swingT (0.3 s): play it as the swipe's follow-through.
+    view.tele=view.atkT=view.chargeT=0;view.atkKind=0;view.exRecover=view.exRecoverMax=0;
+    if(e.alive&&e.swingT>0){view.atkKind=1;view.exRecover=std::min(e.swingT,.3f);view.exRecoverMax=.3f;}
+    return true;
+}
+bool zombieImportedZones(const Enemy& e,float time,Vec3 (&anchors)[ZA_COUNT]){
+    Enemy view;if(!zombieImportedView(e,view))return false;
+    // Vertices belonging to each joint, chosen once from the first idle frame.
+    static std::vector<int> groups[ZA_COUNT];
+    thread_local std::vector<Vertex> pose;
+    if(groups[ZA_HEAD].empty()){
+        Enemy rest;rest.creature=XC_HUNTER;
+        if(!extractionSampleImported(rest,-rest.seed,pose))return false;
+        for(int i=0;i<int(pose.size());i++){
+            const Vec3 p=pose[i].pos;const float x=std::fabs(p.x);const int side=p.x>0?0:ZA_SHOULDER_L-ZA_SHOULDER_R;
+            auto add=[&](int g){groups[g].push_back(i);};
+            if(p.y>1.72f&&x<.3f)add(ZA_HEAD);
+            if(p.y>1.15f&&p.y<1.45f&&x<.2f)add(ZA_CHEST);
+            if(p.y>.85f&&p.y<1.1f&&x<.2f)add(ZA_BELLY);
+            if(x>.22f&&x<.34f&&p.y>1.3f&&p.y<1.6f)add(ZA_SHOULDER_R+side);
+            if(x>.32f&&p.y>1.05f&&p.y<1.2f)add(ZA_ELBOW_R+side);
+            if(x>.32f&&p.y>.6f&&p.y<.9f)add(ZA_HAND_R+side);
+            if(x<.3f&&p.y>.75f&&p.y<.9f)add(ZA_HIP_R+side);
+            if(x<.32f&&p.y>.45f&&p.y<.6f)add(ZA_KNEE_R+side);
+            if(p.y<.15f)add(ZA_FOOT_R+side);
+        }
+    }
+    if(!extractionSampleImported(view,time,pose))return false;
+    for(int g=0;g<ZA_COUNT;g++){
+        if(groups[g].empty())return false;
+        Vec3 sum(0,0,0);for(int i:groups[g])sum+=pose[i].pos;
+        anchors[g]=sum/float(groups[g].size());
+    }
+    return true;
+}
 Vec3 extractionAttackMouth(const Enemy& e){
     auto pose=deformSocket(e,socketFrame(assetIndex(e.creature),"spit",.60f));
     return (Mat4::translation(e.pos)*Mat4::rotationY(e.yaw)*Mat4::scaling(Vec3(e.scale))).transformPoint(pose.mouth);

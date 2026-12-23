@@ -31,10 +31,13 @@ bool Game::msBotsAvailable(std::string* why) const {
     if(gameMode==MODE_ZOMBIE)return true;
     if (!pvpOn()) { if (why) *why = "THIS MODE HAS NO TEAM BOTS - ITS ENEMIES COME FROM THE WAVE DIRECTOR"; return false; }
     if (deathRaceOn()) { if (why) *why = "DEATH RACE REQUIRES HUMAN CREWS"; return false; }
-    if (infectionOn()) { if (why) *why = "INFECTION REQUIRES HUMAN PLAYERS"; return false; }
     if (huntOn()) { if (why) *why = "HUNT IS A HUMAN-ONLY MODE"; return false; }
     if (!pvpm.rules) return false;
     return true;
+}
+// Infection snapshots carry at most eight participants.
+static int participantBotCap(bool infection,int maxPlayers,int humans) {
+    return matchset::botCap(infection?std::min(maxPlayers,8):maxPlayers,humans);
 }
 int Game::msHumanCount() const { return net.active()?std::max(1,net.peerCount()):1; }
 int Game::msBotCount() const {
@@ -76,7 +79,7 @@ int Game::msAddBot(int teamPick, int skill, std::string* why) {
         zombieCompanionSpawn(slot);addFeed("ALLY "+std::to_string(id-19)+" JOINED THE SQUAD",{.45f,1,.65f});return id;
     }
     if (pvpm.over) return refuse("THE MATCH IS OVER");
-    if (msBotCount() >= botCap(matchApplied.maxPlayers, msHumanCount())) return refuse("PLAYER LIMIT REACHED - RAISE MAXIMUM PLAYERS UNDER RULES");
+    if (msBotCount() >= participantBotCap(infectionOn(), matchApplied.maxPlayers, msHumanCount())) return refuse("PLAYER LIMIT REACHED - RAISE MAXIMUM PLAYERS UNDER RULES");
     // Only live roster slots count as used ids, so a removed bot's id and netId are free again.
     std::vector<BotSlot> live;
     for (const auto& b : botRoster) if (pvpm.find(b.id)) live.push_back(b);
@@ -150,7 +153,7 @@ int Game::msRemoveAllBots() {
 
 int Game::msReserveHumanSlots() {
     if(!net.isHost()||!msBotsAvailable())return 0;
-    const int cap=botCap(matchApplied.maxPlayers,msHumanCount());
+    const int cap=participantBotCap(infectionOn(),matchApplied.maxPlayers,msHumanCount());
     const bool balance=matchApplied.autoBalance;matchApplied.autoBalance=false;
     int removed=0;
     while(msBotCount()>cap) {
@@ -164,7 +167,7 @@ int Game::msReserveHumanSlots() {
 }
 
 bool Game::msSetBotTeam(int id, int team) {
-    if (!msBotsAvailable() || !pvpm.teamMode()) return false;
+    if (!msBotsAvailable() || !pvpm.teamMode() || infectionOn()) return false;   // infection roles are not teams to pick
     auto* bot = pvpm.find(id);
     auto it = std::find_if(botRoster.begin(), botRoster.end(), [&](const BotSlot& b) { return b.id == id; });
     if (!bot || it == botRoster.end()) return false;
@@ -188,7 +191,7 @@ bool Game::msSetBotTeam(int id, int team) {
 }
 
 int Game::msBalanceBots() {
-    if (!msBotsAvailable() || !pvpm.teamMode()) return 0;
+    if (!msBotsAvailable() || !pvpm.teamMode() || infectionOn()) return 0;
     int moved = 0;
     for (int guard = 0; guard < PLAYERS_MAX; guard++) {
         int n[2] = { 0, 0 };
@@ -286,7 +289,7 @@ void Game::msApplyDraft() {
             else if (!fixedMapMode(mode) && before > 0 && after > 0 && before != after) pvpm.timeLeft = std::max(1.f, pvpm.timeLeft + (after - before));
         }
         if (d.maxPlayers != old.maxPlayers) {
-            while (msBotCount() > botCap(d.maxPlayers, msHumanCount()) && !botRoster.empty()) {
+            while (msBotCount() > participantBotCap(infectionOn(), d.maxPlayers, msHumanCount()) && !botRoster.empty()) {
                 // drop the newest bot first
                 int newest = botRoster.front().id;
                 for (const auto& b : botRoster) newest = std::max(newest, b.id);
@@ -377,7 +380,9 @@ bool Game::msChangeMatch(int pvpMode, int pveMode, int map) {
     }
     if (net.active() && !canScheduleMatchChange(map, pvpMode)) return false;
     if (!menuMapAllowed(map, pvpMode >= 0 ? MODE_DEATHMATCH : pveMode, pvpMode)) return false;
-    if (pvpMode >= 0 && pvpOn()) {
+    const bool soloInfection = !net.active() && pvpMode == PVP_INFECTION;      // deploy() opens the local session it runs in
+    if (soloInfection) { netChoice = 0; if (pvpBotCount < 1) pvpBotCount = 3; }
+    if (pvpMode >= 0 && pvpOn() && !soloInfection) {
         const auto roster = over ? pvpPost.lobby.p : std::vector<NetLobbyPlayer>();
         if (!pvpLaunchRematch(map, pvpMode, roster)) return false;
         pvpSel = pvpMode;
@@ -390,5 +395,6 @@ bool Game::msChangeMatch(int pvpMode, int pveMode, int map) {
     mapIndex = (MapId)map;
     state = ST_PLAY;
     deploy();
+    if (soloInfection && !pvpOn()) { state = ST_MENU; return false; }
     return true;
 }

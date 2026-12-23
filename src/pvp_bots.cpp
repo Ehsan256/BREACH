@@ -2,6 +2,8 @@
 #include "skyfall.h"
 #include "models.h"
 #include "wooden_palace.h"
+#include "extraction_animation.h"
+#include "infection_animation.h"
 #include <algorithm>
 #include <cmath>
 
@@ -46,6 +48,29 @@ Vec3 castleRoute(const Vec3& from,const Vec3& destination,int id) {
     }
     return destination;
 }
+constexpr int INFECTION_PARTICIPANTS=8;   // infection snapshots carry at most eight players
+int soldierBotWeapon(int slot) {
+    static const int weapons[]={W_M4,W_MP7,W_AK,W_SPAS,W_M24,W_DEAGLE};
+    return weapons[slot%(int)(sizeof(weapons)/sizeof(weapons[0]))];
+}
+}
+// The body of an infected bot, shared by the host and LAN clients (game_net.cpp). progress is the claw swing 0..1, or -1.
+// spitAge is the time since a Spitter began its throw.
+void infectionBotPose(Enemy& e,int kind,bool alpha,float progress,float spitAge,float dt) {
+    const auto& form=infectionClassDef(kind);
+    e.zombie=true;e.creature=form.creature<0?XC_HUNTER:form.creature;e.operatorWeapon=-1;
+    e.scale=alpha?INFECTION_ALPHA_SCALE:.92f;
+    e.knightmareForm=kind==INFECTION_KNIGHTMARE;e.knightmareGlow=1;e.flightForm=kind==INFECTION_HARPY;
+    float contact=form.windup/form.duration;
+    bool striking=e.alive&&progress>=0&&progress<1;
+    const bool spit=e.alive&&!striking&&kind==INFECTION_SPITTER&&spitAge>=0&&spitAge<INFECTION_SPIT_WINDUP+.65f;
+    if(spit){   // the timing a human Spitter shows on other screens
+        contact=.6f;striking=true;
+        progress=spitAge<INFECTION_SPIT_WINDUP?.6f*spitAge/INFECTION_SPIT_WINDUP:.6f+(spitAge-INFECTION_SPIT_WINDUP)/.65f*.4f;
+    }
+    e.atkKind=spit?3:striking?1:0;e.tele=striking&&progress<contact?progress/contact:0;e.atkT=e.tele>0?.1f:0;
+    e.exRecover=striking&&progress>=contact?(1-progress)/std::max(.01f,1-contact)*.65f:0;e.exRecoverMax=.65f;
+    if(e.flightForm||e.knightmareForm)infectionAnimateRemoteBody(e,dt);else extractionAnimate(e,dt);
 }
 int Game::pvpBotSkill(int id) const {
     for(const auto& b:botRoster)if(b.id==id)return matchset::clampSkill(b.skill);
@@ -55,20 +80,23 @@ int Game::pvpBotSkill(int id) const {
 // match settings (add bot / change team), so every PvP mode shares one code path.
 void Game::spawnPvpBot(const matchset::BotSlot& slot) {
     if(christmasOn()){christmas.admit(slot.id,0,true);return;}
-    static const int weapons[]={W_M4,W_MP7,W_AK,W_SPAS,W_M24,W_DEAGLE};
     const int id=slot.id,i=id-matchset::BOT_ID_BASE;
     auto* bot=pvpm.find(id);if(!bot)return;
+    if(infectionOn()) {
+        // Bots claw and spit; forms that depend on other abilities are left to humans.
+        static const int forms[]={INFECTION_RUNNER,INFECTION_KNIGHTMARE,INFECTION_SPITTER,INFECTION_HARPY};
+        bot->infection.selected=forms[i%4];
+    }
     auto rs=pvpm.spawnNow(id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
-    if(rs.spawn.index<0){bot->present=false;return;}
-    const float reactionScale[matchset::SKILL_COUNT]={1.6f,1.f,.75f,.5f};
-    Enemy e;e.pvpBotId=id;e.pvpBotLife=bot->life;e.pos=rs.spawn.spawn.pos;e.yaw=rs.spawn.spawn.yaw;
-    e.operatorId=i%SKIN_COUNT;e.operatorWeapon=rocketArenaOn()?RIOT_WEAPON:pvpEvolutionOn()?pvpm.evolutionWeapon(0):skyfallOn()?W_FLINTKNOCK:weapons[i%(int)(sizeof(weapons)/sizeof(weapons[0]))];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
+    if(rs.spawn.index<0&&!infectionOn()){bot->present=false;return;}   // infection retries from its own tick
+    Enemy e;e.pvpBotId=id;e.pvpBotLife=bot->life;e.pos=rs.spawn.index<0?bot->pos:rs.spawn.spawn.pos;e.yaw=rs.spawn.spawn.yaw;
+    e.operatorId=i%SKIN_COUNT;e.operatorWeapon=rocketArenaOn()?RIOT_WEAPON:pvpEvolutionOn()?pvpm.evolutionWeapon(0):skyfallOn()?W_FLINTKNOCK:soldierBotWeapon(i);e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
     if(worldWarOn()){e.worldWarFaction=bot->team;e.operatorId=2;e.operatorWeapon=worldWarWeapon(e.worldWarFaction,i%WW2_SLOTS);}
-    e.seed=(i+1)*.37f;e.speed=3.4f;e.maxHealth=e.health=100;e.netId=99010+i+bot->life*100;e.reaction=.4f*reactionScale[matchset::clampSkill(slot.skill)];
+    e.seed=(i+1)*.37f;e.speed=3.4f;e.maxHealth=e.health=100;e.netId=99010+i+bot->life*100;e.reaction=botSkillDef(slot.skill).reaction;e.mind.rolls=bot->life*977u;
     enemies.push_back(e);auto& w=pvpBotWeapons[id];w=WeaponState();w.mag=rocketArenaOn()?1:WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
 }
 void Game::startPvpBots() {
-    if (infectionOn() || deathRaceOn()) return;
+    if (deathRaceOn()) return;
     if(huntOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
     const auto* local=pvpm.find(pvpLocalId());
     const int localTeam=local?local->team:0;
@@ -81,7 +109,8 @@ void Game::startPvpBots() {
             slot.skill=clampInt(difficulty,0,matchset::SKILL_COUNT-1);botRoster.push_back(slot);
         }
     }
-    const int cap=matchset::botCap(matchApplied.maxPlayers,msHumanCount());
+    int cap=matchset::botCap(matchApplied.maxPlayers,msHumanCount());
+    if(infectionOn())cap=std::min(cap,std::max(0,INFECTION_PARTICIPANTS-msHumanCount()));
     if((int)botRoster.size()>cap)botRoster.resize(cap);
     pvpBotCount=(int)botRoster.size();
     for(const auto& slot:botRoster)pvpm.addPlayer(slot.id,slot.team,"BOT "+std::to_string(slot.id-matchset::BOT_ID_BASE+1));
@@ -99,10 +128,25 @@ void Game::updatePvpBots(float dt) {
             e.operatorWeapon=pvpm.evolutionWeapon(bot->evolutionStage);w=WeaponState();
             w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;e.attackT=0;e.reaction=.45f;
         }
-        const int wi=e.operatorWeapon;const auto& def=WEAPONS[wi];
+        if(infectionOn()) {
+            // The body follows the role while alive; a corpse keeps the form it died in.
+            if(e.alive?bot->team==INFECTION_INFECTED:e.zombie) {
+                const float duration=std::max(.01f,infectionClassDef(bot->infection.kind).duration);
+                e.attackT=std::max(0.f,e.attackT-dt);
+                e.zKind=bot->id==pvpm.infection.first?ZK_SHAMBLER:ZK_RUNNER;
+                infectionBotPose(e,bot->infection.kind,bot->id==pvpm.infection.powers.alpha,e.attackT>0?1-e.attackT/duration:-1,pvpm.t-bot->infection.spitAt,dt);
+            } else if(e.zombie||e.operatorWeapon<0) {   // cured
+                e.zombie=false;e.creature=-1;e.scale=1;e.knightmareForm=e.flightForm=false;e.tele=e.atkT=e.exRecover=0;e.atkKind=0;
+                e.operatorWeapon=soldierBotWeapon(bot->id-matchset::BOT_ID_BASE);
+                w=WeaponState();w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
+            }
+            e.maxHealth=std::max(1.f,pvpm.infectionHealth(bot->id));
+        }
+        const int wi=std::max(0,e.operatorWeapon);const auto& def=WEAPONS[wi];   // infected bots carry no gun (-1)
         if(e.pvpBotLife!=bot->life) {
             e.pvpBotLife=bot->life;e.launch=rpg::Launch();e.flyVel={};e.netId=99010+(bot->id-matchset::BOT_ID_BASE)+bot->life*100;e.pos=bot->pos;e.deathTime=0;e.deathLift=0;e.path.clear();e.pathIdx=0;e.vel={};
             e.yaw=0;w=WeaponState();w.mag=rocketArenaOn()?1:def.magSize;w.reserve=1000;e.reaction=.4f;e.attackT=0;e.wanderT=0;
+            e.mind=BotMind();e.mind.rolls=bot->life*977u;e.mind.impact=bot->impactSeq;
         }
         if(!e.alive||pvpm.over){e.vel={};weaponBurstCancel(w);continue;}
         // Shoved or blasted bot: fly the body first; no thinking, moving or firing until touchdown.
@@ -114,18 +158,88 @@ void Game::updatePvpBots(float dt) {
         } else if(rpg::launchBusy(e.launch)||e.launch.roll!=0||e.launch.pitch!=0)
             rpgUpdateEnemyFlight(e,dt);   // after touchdown: ease the tumble back upright
         if(pvpm.mode==PVP_SND&&(!ms.roundLive||pvpm.isProtected(bot->id)))continue;
+        // Nobody hunts, shoots or wanders during preparation: Patient Zero is not chosen yet.
+        if(infectionOn()&&pvpm.infection.phase!=INFECTION_ACTIVE){e.vel={};weaponBurstCancel(w);bot->pos=e.pos;e.presentation.flags=0;continue;}
         // A decoy can distract a grounded bot; a body already in flight must
         // finish its collision/landing update before it can stop to investigate.
         if((pvpEvolutionOn()||juggernautOn())&&std::fabs(e.vel.y)<.001f&&e.pos.y<=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0)+.08f&&evoDecoyBot(e,w,dt))continue;
         const PvpPlayer* target=nullptr;float nearest=1e9f;
+        const bool infected=infectionOn()&&e.zombie;
+        const auto& skill=botSkillDef(pvpBotSkill(bot->id));auto& mind=e.mind;
+        const Vec3 eye=e.pos+Vec3(0,1.5f,0);
+        // Sight needs the view cone and follows the target's stance: chest or head showing. A touching body is always felt.
+        auto inSight=[&](const PvpPlayer& p) {
+            const float half=skill.viewHalf+(p.id==mind.target?20.f:0.f);   // someone already being fought is harder to lose
+            if(length(p.pos-e.pos)>1.5f&&std::fabs(botWrap(botYawTo(e.pos,p.pos)-e.yaw))>deg2rad(half))return false;
+            return lineOfSight(eye,actorPoint(p.id,p.pos,AP_CHEST))||lineOfSight(eye,actorPoint(p.id,p.pos,AP_HEAD));
+        };
+        auto suppressed=[&](int id) {
+            if(id==pvpLocalId()){const auto& gun=weapons[curWeapon];return curWeapon==W_SPECTRE||(gun.armoryConfigured?armory::resolve(gun.configuration).suppressed:gun.suppressor);}
+            const auto* peer=net.findById(id);
+            return peer&&(peer->weapon==W_SPECTRE||(peer->armoryConfigured?armory::resolve(peer->armoryConfig).suppressed:(peer->attach&4)!=0));
+        };
+        auto sneaking=[&](int id) {
+            if(id==pvpLocalId())return player.crouched;
+            const auto* peer=net.findById(id);return peer&&(peer->presentation.flags&WP_CROUCH)!=0;
+        };
+        // A sound only tells a bot where to look. It still has to turn, see and react.
+        auto hears=[&](const PvpPlayer& p,float d) {
+            const float age=pvpm.t-p.firedAt;
+            if(age>=0&&age<.25f&&d<skill.hearing) {
+                const bool quiet=pvpm.mode==PVP_KNIVES||(infectionOn()&&p.team==INFECTION_INFECTED)||suppressed(p.id);
+                if(d<skill.hearing*(quiet?.3f:1.f))return true;
+            }
+            return d<skill.footsteps&&!sneaking(p.id)&&lineOfSight(eye,p.pos+Vec3(0,1,0));
+        };
+        if(mind.lost)if(const auto* p=pvpm.find(mind.lost);!p||!p->alive){mind.lost=mind.target=0;mind.memory=std::min(mind.memory,.01f);}
+        const PvpPlayer* held=nullptr;const PvpPlayer* spotted=nullptr;float bestScore=1e9f;
         for(const auto& p:pvpm.pl)if(p.present&&p.alive&&p.id!=bot->id&&!pvpm.sameSide(*bot,p)) {
-            float d=length(p.pos-e.pos);
-            const Vec3 eye=e.pos+Vec3(0,1.5f,0);        // sight follows the target's stance: chest or head showing
-            if(d<nearest&&(lineOfSight(eye,actorPoint(p.id,p.pos,AP_CHEST))||lineOfSight(eye,actorPoint(p.id,p.pos,AP_HEAD)))){nearest=d;target=&p;}
+            if(infectionOn()&&(!p.connected||(!infected&&infectionShapeDeceives(bot->id,p.id))))continue;
+            const float d=length(p.pos-e.pos);
+            if(infected){if(d<nearest){nearest=d;target=&p;}continue;}   // the infected walk by scent, but strike by sight
+            if(!inSight(p)) {
+                if(mind.noiseT<0&&!mind.target&&hears(p,d)) {
+                    const float blur=d*.12f;   // direction is clear, the exact spot is not
+                    mind.noise=p.pos+Vec3(botRange(mind,bot->id,-blur,blur),0,botRange(mind,bot->id,-blur,blur));mind.noiseT=skill.reaction*.5f;
+                }
+                continue;
+            }
+            if(p.id==mind.target)held=&p;
+            const float score=d*(p.id==mind.target?.75f:1.f);
+            if(score<bestScore){bestScore=score;spotted=&p;}
         }
-        Vec3 goal=target?target->pos:e.pathGoal;
-        bool objective=false,ballObjective=false,ballShotReady=false;
-        if(skyfallOn()){goal=sky::botGoal(e.pos,target?target->pos:Vec3(),target!=nullptr,pvpm.skyfallRadius(),bot->id);objective=true;}
+        if(infected) {
+            if(!target||!inSight(*target)){botLoseSight(mind);mind.candidate=0;}
+            else botNotice(mind,target->id,bot->id,skill,dt);
+            mind.memory=mind.target?skill.memory:std::max(0.f,mind.memory-dt);
+        } else {
+            if(!held)botLoseSight(mind);
+            if(!spotted||spotted==held)mind.candidate=0;
+            target=spotted&&botNotice(mind,spotted->id,bot->id,skill,dt)?spotted:held;
+            if(target){nearest=length(target->pos-e.pos);mind.memory=skill.memory;mind.seen=target->pos;mind.noiseT=-1;}
+            else {
+                if(bot->impactSeq!=mind.impact&&flat(bot->impactSource,e.pos)>1){mind.noise=bot->impactSource;if(mind.noiseT<0)mind.noiseT=skill.reaction*.5f;}
+                if(mind.noiseT>=0&&(mind.noiseT-=dt)<=0){mind.seen=mind.noise;mind.memory=std::max(mind.memory,std::min(2.5f,skill.memory));mind.noiseT=-1;}
+                if(mind.memory>0) {
+                    if(flat(e.pos,mind.seen)<2&&std::fabs(e.pos.y-mind.seen.y)<1.5f)mind.memory=std::min(mind.memory,1.3f);   // time for a full turn
+                    if((mind.memory-=dt)<=0){mind.memory=0;e.path.clear();}   // nobody there: back to the ordinary route
+                }
+            }
+            mind.impact=bot->impactSeq;
+        }
+        // Survivor bots stay with the nearest human survivor instead of wandering off alone.
+        bool follow=false;
+        if(infectionOn()&&!infected&&!target) {
+            float best=1e9f;
+            for(const auto& p:pvpm.pl)if(p.present&&p.alive&&p.connected&&p.team==INFECTION_SURVIVOR&&p.id<matchset::BOT_ID_BASE) {
+                const float d=length(p.pos-e.pos);
+                if(d<best){best=d;e.pathGoal=p.pos;follow=true;}
+            }
+        }
+        const bool searching=!infected&&!target&&mind.memory>0;
+        Vec3 goal=target?target->pos:searching&&!follow?mind.seen:e.pathGoal;
+        bool objective=follow,ballObjective=false,ballShotReady=false;
+        if(skyfallOn()){goal=sky::botGoal(e.pos,target?target->pos:mind.seen,target||searching,pvpm.skyfallRadius(),bot->id);objective=true;}
         PvpPlayer ballTarget;
         Vec3 ballAim;
         if(knockoutOn()) {
@@ -231,7 +345,7 @@ void Game::updatePvpBots(float dt) {
             }
         }
         if(pvpm.mode==PVP_CASTEL&&mapIndex==woodenPalaceMapId())goal=castleRoute(e.pos,goal,bot->id);
-        if(!target&&!objective&&(e.path.empty()||flat(e.pos,e.pathGoal)<1.5f)) {
+        if(!target&&!objective&&!searching&&(e.path.empty()||flat(e.pos,e.pathGoal)<1.5f)) {
             // Sweep authored spawn routes rather than knowing an unseen player's position.
             const auto& spawns=pvpm.rules->ffa;
             if(!spawns.empty())goal=spawns[(bot->id+(int)(pvpm.t/12))%spawns.size()].pos;
@@ -239,16 +353,21 @@ void Game::updatePvpBots(float dt) {
         float speed=def.kind==1?6.2f:bot->health<30?2.6f:knockoutOn()?5.4f:3.4f;
         if(pvpEvolutionOn())speed*=pvpm.evolutionRushScale(bot->id);
         speed*=rocketRiotMoveScale();
-        if(target&&nearest<8&&!objective&&def.kind!=1) {
+        if(infectionOn())speed=(infected?4.2f:speed)*pvpm.infectionSpeed(bot->id);   // zero while stunned
+        if(target&&nearest<8&&!objective&&def.kind!=1&&!infected) {
             Vec3 away=e.pos-target->pos;away.y=0;
             if(length2(away)>.01f)goal=e.pos+normalize(away)*3;
         }
         bool shouldMove=!target||objective||nearest>14||nearest<7||def.kind==1;
+        if(infected)shouldMove=target!=nullptr;
+        if(follow)shouldMove=flat(e.pos,goal)>3.5f;
         // Pickup/interaction radii are smaller than a combat stopping distance.
         // In particular a dropped bomb needs <1.5 m, so stopping at 1.6 m stalls it.
         float stop=def.kind==1?1.4f:objective?1.1f:1.6f;
         if(pvpm.mode==PVP_KC&&objective)stop=std::min(stop,pvpm.rules->tagRadius*.65f);
         if((pvpm.mode==PVP_SND||pvpm.mode==PVP_CASTEL)&&objective)stop=.85f;
+        if(infected)stop=1.2f;
+        if(follow)stop=3.5f;
         const float floorBefore=(pvpEvolutionOn()||rocketArenaOn())?groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0):e.pos.y;
         const bool grounded=std::fabs(e.vel.y)<.001f&&e.pos.y<=floorBefore+.08f;
         float lift=evolutionChaosPadImpulse(bot->id,bot->life,e.pos,grounded);
@@ -292,13 +411,34 @@ void Game::updatePvpBots(float dt) {
             if(rocketArenaOn()&&e.pos.y>floor+STEP_HEIGHT)e.vel.y=-.01f;else e.pos.y=floor;
         }
         bot->pos=e.pos;
-        if(target) {
-            Vec3 d=target->pos-e.pos;float desired=std::atan2(-d.x,-d.z);
-            e.yaw+=std::atan2(std::sin(desired-e.yaw),std::cos(desired-e.yaw))*std::min(1.f,dt*8);
-            e.operatorPitch=std::atan2(d.y,std::max(.1f,flat(e.pos,target->pos)));
+        // Look at the enemy, else at the last place one was seen or heard, else where we walk, else around.
+        const float ownSpeed=std::sqrt(e.vel.x*e.vel.x+e.vel.z*e.vel.z);
+        const bool tracking=target&&target->id==mind.target;       // the ball is a target too, but never an enemy
+        float desiredYaw=e.yaw,desiredPitch=0;
+        if(target&&(!infected||tracking||nearest<4)){desiredYaw=botYawTo(e.pos,target->pos);desiredPitch=botPitchTo(e.pos,target->pos);mind.scanYaw=desiredYaw;}
+        else if(searching&&flat(e.pos,mind.seen)>1){desiredYaw=mind.scanYaw=botYawTo(e.pos,mind.seen);desiredPitch=botPitchTo(e.pos,mind.seen);}
+        else if(ownSpeed>.6f)desiredYaw=mind.scanYaw=std::atan2(-e.vel.x,-e.vel.z);
+        else {
+            if((mind.scanT-=dt)<=0){mind.scanT=botRange(mind,bot->id,1.2f,3.f);mind.scanYaw=e.yaw+botRange(mind,bot->id,-1.9f,1.9f);}
+            desiredYaw=mind.scanYaw;
         }
+        const float yawOff=std::fabs(botTurn(e.yaw,mind.turnVel,desiredYaw,skill,dt));
+        const float pitchStep=deg2rad(skill.turn)*.7f*dt;
+        e.operatorPitch+=clampf(desiredPitch-e.operatorPitch,-pitchStep,pitchStep);
+        const float tolerance=botAimTolerance(nearest);
+        const bool facing=target&&yawOff<.6f;                      // enough for a claw or a blade
+        const bool aimed=target&&yawOff<tolerance&&std::fabs(desiredPitch-e.operatorPitch)<tolerance+.15f;
+        if(tracking) {
+            if(mind.tracked!=target->id){mind.tracked=target->id;mind.trackedVel={};mind.trackedPos=target->pos;}
+            else if(dt>1e-4f) {
+                const Vec3 v=(target->pos-mind.trackedPos)/dt;mind.trackedPos=target->pos;
+                if(length2(v)<400)mind.trackedVel=lerp(mind.trackedVel,v,std::min(1.f,dt*6));   // faster is a teleport
+            }
+            if(aimed)mind.settle+=dt;
+        } else mind.tracked=0;
+        const float aimError=botAimError(skill,mind,length(mind.trackedVel),ownSpeed,target?nearest:0);
         w.cooldown=std::max(0.f,w.cooldown-dt);
-        if(!target)weaponBurstCancel(w);
+        if(!target){weaponBurstCancel(w);mind.burst=mind.kick=0;}
         if(rocketArenaOn())w.reserve=32;
         else if(pvpEvolutionOn()&&def.kind==2)w.reserve=weaponMaxReserve(w,wi);
         const bool instantRiot=rocketRiotEventActive(RIOT_EVENT_INSTANT_RELOAD);
@@ -310,16 +450,39 @@ void Game::updatePvpBots(float dt) {
         if(rocketArenaOn()&&w.mag<=0&&!w.reloading)reloadStart(w,wi);
         if(rocketArenaOn())w.mag=std::min(w.mag,1);
         e.reaction=std::max(0.f,e.reaction-dt);
+        if(infected) {
+            // Same host authority as a human infected: pvpDamage checks contact, cover,
+            // protection and cadence, and applies the form's claw damage.
+            const auto& form=infectionClassDef(bot->infection.kind);
+            mind.spitT=std::max(0.f,mind.spitT-dt);
+            if(bot->infection.kind==INFECTION_SPITTER&&tracking&&aimed&&nearest>4&&nearest<26&&e.reaction<=0&&e.attackT<=0&&
+                mind.spitT<=0&&pvpm.t>=bot->infection.nextSpit) {
+                // Thrown at the feet, where a near miss still leaves a pool.
+                const float flight=INFECTION_SPIT_WINDUP+nearest/INFECTION_SPIT_SPEED,spread=std::min(3.f,aimError*nearest);
+                Vec3 at=target->pos+Vec3(mind.trackedVel.x,0,mind.trackedVel.z)*(flight*skill.lead);
+                at+=Vec3(botGauss(mind,bot->id)*spread,.1f,botGauss(mind,bot->id)*spread);
+                const bool thrown=infectionLaunchSpit(bot->id,pvpm.epoch,bot->life,bot->infection.spitRequest+1,&at);
+                if(thrown)e.reaction=.5f;
+                mind.spitT=thrown?INFECTION_SPIT_RECHARGE+botRange(mind,bot->id,skill.pauseMin,skill.pauseMax)*2:.5f;
+            }
+            if(tracking&&facing&&nearest<2.6f&&std::fabs(target->pos.y-e.pos.y)<1.6f&&e.reaction<=0&&pvpm.t>=bot->infection.nextStrike) {
+                if(pvpDamage(bot->id,target->id,1,false,e.pos,-2)) {
+                    e.attackT=form.duration;e.reaction=form.cooldown;
+                    audio.playAt(SND_KNIFE,e.pos,cameraPos(),cameraRight(),.5f);
+                } else e.reaction=.25f;
+            }
+            e.presentation.flags=e.attackT>0?WP_MELEE:0;
+            e.presentation.actionU=(int)(1000*clampf(1-e.attackT/std::max(.01f,form.duration),0,1));
+            continue;
+        }
         if(pvpm.mode==PVP_KNIVES){                         // knife duel: bots carry the same three blades and regenerate them like players
             w.mag=std::min(w.mag,KNIFE_MAX_COUNT);
             if(w.mag<KNIFE_MAX_COUNT){w.reloadTimer+=dt;if(w.reloadTimer>=KNIFE_REGEN_SECONDS){w.reloadTimer=0;w.mag++;}}
             if(e.attackT>0)e.attackT=std::max(0.f,e.attackT-dt);
-            if(target&&nearest<34&&e.reaction<=0&&w.cooldown<=0&&w.mag>0&&e.attackT<=0){
-                const int skill=bot->id%4;                        // fixed per-bot aim quality, 0 rusty .. 3 sharp
-                const float err=(hashf((unsigned)(gameTime*97+bot->id*13))-.5f)*2*nearest*.035f*(1.5f-.3f*skill);
-                pvpm.noteFire(bot->id,false,false);w.mag--;w.cooldown=1.0f+.9f*hashf((unsigned)(gameTime*31+bot->id));
-                e.attackT=.4f;knifeBotThrow(bot->id,e.pos,target->id,err);
-                e.reaction=.25f*(skill==0?1.6f:skill==3?.5f:1.f);
+            if(aimed&&nearest<34&&e.reaction<=0&&w.cooldown<=0&&w.mag>0&&e.attackT<=0){
+                pvpm.noteFire(bot->id,false,false);w.mag--;w.cooldown=1.0f+.9f*botRoll(mind,bot->id);
+                e.attackT=.4f;knifeBotThrow(bot->id,e.pos,target->id,botGauss(mind,bot->id)*aimError*nearest);
+                e.reaction=botRange(mind,bot->id,skill.pauseMin,skill.pauseMax)*.5f;
             }
             e.presentation.flags=(target?WP_AIM:0)|(e.attackT>0?WP_THROW:0);
             e.presentation.actionU=(int)(1000*clampf(1-e.attackT/.4f,0,1));
@@ -327,10 +490,11 @@ void Game::updatePvpBots(float dt) {
         }
         if(skyfallOn()) {
             e.attackT=std::max(0.f,e.attackT-dt);
-            if(target&&nearest<2.4f&&e.reaction<=0&&e.attackT<=0&&!pvpm.isProtected(target->id)) {
+            if(facing&&nearest<2.4f&&e.reaction<=0&&e.attackT<=0&&!pvpm.isProtected(target->id)) {
                 pvpm.noteFire(bot->id,false,false);e.attackT=.55f;w.cooldown=std::max(w.cooldown,.5f);
                 audio.playAt(SND_BASH_HIT,e.pos,cameraPos(),cameraRight(),.5f);
-                pvpDamage(bot->id,target->id,1,false,e.pos,-2);   // skyfallShove follows an accepted hit
+                e.reaction=.55f+botRange(mind,bot->id,skill.pauseMin,skill.pauseMax)*.5f;
+                if(botRoll(mind,bot->id)<skill.meleeHit)pvpDamage(bot->id,target->id,1,false,e.pos,-2);   // skyfallShove follows an accepted hit
             }
             if(e.attackT>0) {
                 e.presentation.flags=WP_MELEE;e.presentation.actionU=(int)(1000*(1-e.attackT/.55f));
@@ -340,35 +504,53 @@ void Game::updatePvpBots(float dt) {
         if(def.kind==1){
             if(e.attackT>0){
                 float before=e.attackT;e.attackT=std::max(0.f,e.attackT-dt);
-                if(before>.25f&&e.attackT<=.25f&&target&&nearest<3.1f&&lineOfSight(e.pos+Vec3(0,1.2f,0),actorPoint(target->id,target->pos,AP_CENTRE)))
+                if(before>.25f&&e.attackT<=.25f&&facing&&nearest<3.1f&&botRoll(mind,bot->id)<skill.meleeHit&&lineOfSight(e.pos+Vec3(0,1.2f,0),actorPoint(target->id,target->pos,AP_CENTRE)))
                     pvpDamage(bot->id,target->id,85,false,e.pos,wi);
             }
-            if(target&&nearest<3.1f&&e.reaction<=0&&w.cooldown<=0){
+            if(facing&&nearest<3.1f&&e.reaction<=0&&w.cooldown<=0){
                 pvpm.noteFire(bot->id,false,false);e.attackT=.5f;w.cooldown=.7f;
+                e.reaction=.5f+botRange(mind,bot->id,skill.pauseMin,skill.pauseMax)*.5f;
                 audio.playAt(SND_KNIFE,e.pos,cameraPos(),cameraRight(),.5f);
             }
             e.presentation.flags=e.attackT>0?WP_MELEE:0;e.presentation.actionU=(int)(1000*(1-e.attackT/.5f));
             continue;
         }
-        if(target&&(!ballObjective||ballShotReady)&&nearest<def.range&&e.reaction<=0&&w.cooldown<=0&&!w.reloading) {
+        if(aimed&&(!ballObjective||ballShotReady)&&nearest<def.range&&e.reaction<=0&&w.cooldown<=0&&!w.reloading) {
             if(w.mag<=0){reloadStart(w,wi);audio.playAt(SND_MAG_OUT,e.pos,cameraPos(),cameraRight(),.25f);}
             else {
                 pvpm.noteFire(bot->id,false,false);w.mag--;w.cooldown=weaponShotCooldown(w,wi,def.rpm);
                 if(rocketArenaOn()){w.cooldown=rocketRiotFireInterval();if(instantRiot)w.mag=1;}
                 if(wi!=W_TRIDENT)w.cooldown=std::max(.12f,w.cooldown);
                 e.muzzleFlash=.075f;e.presentation.shot++;
-                e.reaction=w.burstLeft>0?0:hashf((unsigned)(e.presentation.shot*31+bot->id))>.72f?.28f*(pvpBotSkill(bot->id)==0?1.6f:pvpBotSkill(bot->id)==2?.75f:pvpBotSkill(bot->id)==3?.5f:1.f):0;
-                float chance=clampf((.65f+.06f*pvpBotSkill(bot->id))/(1+nearest*.035f),.15f,.85f);
-                bool hit=hashf((unsigned)(e.presentation.shot*127+bot->id*17))<chance;
+                const bool scoped=def.kind==0&&def.optic==2;
+                const float error=aimError*(scoped?.6f:1.f);
+                const bool hit=botRoll(mind,bot->id)<botHitChance(skill,error,nearest,def.pellets>1?.6f:.38f);
+                const float pause=botRange(mind,bot->id,skill.pauseMin,skill.pauseMax);
+                if(w.burstLeft>0)e.reaction=0;                     // the weapon's own burst is one trigger pull
+                else if(!def.automatic){e.reaction=pause*.4f;mind.kick=0;}
+                else {
+                    if(mind.burst<=0)mind.burst=skill.burstMin+(int)(botRoll(mind,bot->id)*(skill.burstMax-skill.burstMin+.99f));
+                    mind.kick++;
+                    if(--mind.burst<=0){e.reaction=pause;mind.kick=0;}
+                }
                 Vec3 from=enemyMuzzleWorld(e,gameTime),to=actorPoint(target->id,target->pos,AP_CHEST);
                 if(hit&&def.kind!=2&&!lineOfSight(from,to))to=actorPoint(target->id,target->pos,AP_HEAD);   // only the head is over the cover
-                if(!hit)to.x+=.8f;
+                const Vec3 across=normalize(Vec3(to.z-from.z,0,from.x-to.x)+Vec3(1e-4f,0,0));
+                // Explosives land where the aim was; the blast decides. A bullet either hits or passes beside the body.
+                const Vec3 off=across*(botGauss(mind,bot->id)*std::min(3.f,error*nearest));
+                if(def.kind==2)to+=off;
+                else if(!hit) {
+                    const float wide=clampf(error*nearest,.5f,2.f)*botRange(mind,bot->id,1.f,1.5f);
+                    to+=across*(botRoll(mind,bot->id)<.5f?-wide:wide)+Vec3(0,botRange(mind,bot->id,-.4f,.4f),0);
+                    const Vec3 past=normalize(to-from);float wall;Vec3 normal;const float reach=std::min(def.range,nearest+15);
+                    to=from+past*(rayWorld(from,past,reach,wall,normal)?wall:reach);
+                }
                 if(def.kind==2){
                     Grenade round;round.sourceWeapon=wi;round.pos=from;round.origin=from;round.impact=true;round.armDist=LAUNCHER_ARM_DIST;
                     round.radius=7.2f;round.dmg=pvpEvolutionOn()?756.f:378.f;round.selfDmg=225*(58.f/165.f);round.fuse=4;
                     round.throwOwner=bot->id;round.throwTeam=bot->team;
                     if(rocketArenaOn()){
-                        to=ballObjective?ballAim:target->pos+Vec3(hit?0:1.3f,.25f,hit?0:-.8f);
+                        to=ballObjective?ballAim+across*(botGauss(mind,bot->id)*skill.aimFloor*1.5f*nearest):target->pos+Vec3(0,.25f,0)+off;
                         const Vec3 eye=e.pos+Vec3(0,1.5f,0),offset=from-eye;const float span=length(offset);float wall;Vec3 normal;
                         if(span>.001f&&rayWorld(eye,offset/span,span+.06f,wall,normal))from=eye+offset/span*std::max(0.f,wall-.08f);
                         round.pos=round.origin=from;round.armDist=0;round.radius=rocketRiotBlastRadius();round.dmg=RIOT_ENEMY_DAMAGE;round.selfDmg=RIOT_SELF_DAMAGE;round.airLife=bot->life;

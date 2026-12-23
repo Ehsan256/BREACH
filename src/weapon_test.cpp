@@ -343,6 +343,50 @@ int Game::runReloadTests() {
                "neg %d over %d grow %d lostSilently %d", negative, over, grow, silent);
     }
 
+    // ------------------------------------------------------------------ 12b: a real click is answered, never swallowed
+    {
+        auto ready = [&](int wi, int mag, int reserve) { resetAll(); selectWeapon(wi); setAmmo(wi, mag, reserve); tick(40); };
+        // One tap `after` seconds after a shot, released again before the gun is ready; returns the rounds spent by all of it.
+        auto tapAfterShot = [&](int wi, float after) {
+            ready(wi, WEAPONS[wi].magSize, WEAPONS[wi].magSize);
+            inputKey(g_set.key[ACT_FIRE], true, false); tick(); inputKey(g_set.key[ACT_FIRE], false, false);
+            tick(std::max(0, (int)std::lround(after / DT) - 1));
+            inputKey(g_set.key[ACT_FIRE], true, false); tick(); inputKey(g_set.key[ACT_FIRE], false, false);
+            tick(90);
+            return WEAPONS[wi].magSize - W(wi).mag;
+        };
+        const int deagle = tapAfterShot(W_DEAGLE, .15f), revolver = tapAfterShot(W_ARSENAL_RV_03, .25f);
+        report("click during the last quarter second of a pistol's cooldown still fires, exactly once", deagle == 2 && revolver == 2, "deagle %d revolver %d rounds", deagle, revolver);
+        const int bolt = tapAfterShot(W_M24, .30f);
+        report("an early click on a bolt action is not saved up as a late shot", bolt == 1, "rounds %d", bolt);
+
+        ready(W_M4, 30, 30);
+        inputKey(g_set.key[ACT_FIRE], true, false); inputKey(g_set.key[ACT_FIRE], false, false);   // down + up before the next frame
+        tick(); const int within = 30 - W(W_M4).mag; tick(30);
+        report("automatic: a tap inside one slow frame fires one round", within == 1 && W(W_M4).mag == 29, "first %d total %d", within, 30 - W(W_M4).mag);
+
+        ready(W_M4, 30, 30); sprintOutT = .12f;
+        inputKey(g_set.key[ACT_FIRE], true, false); tick(3); inputKey(g_set.key[ACT_FIRE], false, false);
+        const int early = 30 - W(W_M4).mag; tick(40);
+        report("automatic: a tap released during the sprint-out fires once the gun is up", early == 0 && W(W_M4).mag == 29, "early %d total %d", early, 30 - W(W_M4).mag);
+
+        ready(W_DEAGLE, 7, 7); W(W_DEAGLE).switchTimer = .2f;
+        inputKey(g_set.key[ACT_FIRE], true, false); tick(); inputKey(g_set.key[ACT_FIRE], false, false); tick(40);
+        report("click while the weapon is coming up fires when it is ready", W(W_DEAGLE).mag == 6, "mag %d", W(W_DEAGLE).mag);
+
+        ready(W_SPAS, 3, 12); W(W_SPAS).cooldown = .2f;
+        inputKey(g_set.key[ACT_FIRE], true, false); tick(); inputKey(g_set.key[ACT_FIRE], false, false);
+        press('R'); tick(30);
+        report("a reload started after the click is not interrupted by it", W(W_SPAS).reloading && W(W_SPAS).mag >= 3, "mag %d", W(W_SPAS).mag);
+
+        // Held aim (right button) never blocks the fire button.
+        ready(W_M4, 30, 30);
+        inputKey(g_set.key[ACT_AIM], true, false); tick(40); const bool sights = aiming;
+        inputKey(g_set.key[ACT_FIRE], true, false); tick(); const int aimed = 30 - W(W_M4).mag;
+        inputKey(g_set.key[ACT_FIRE], false, false); inputKey(g_set.key[ACT_AIM], false, false);
+        report("fire works on the same frame while the aim button is held", sights && aimed == 1, "sights %d rounds %d", sights, aimed);
+    }
+
     // ------------------------------------------------------------------ 13: pure logic guards
     {
         WeaponState w; w.mag = 0; w.reserve = 30;
@@ -579,7 +623,7 @@ int Game::runReloadTests() {
     {
         auto approx = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
         report("precision weapons trade cadence and ammunition for single-shot damage", WEAPONS[W_M24].damage==115 && WEAPONS[W_M24].magSize==5 && WEAPONS[W_M24].rpm==60 && WEAPONS[W_SANDSTORM].damage==180 && WEAPONS[W_SANDSTORM].rpm==45);
-        report("rifle, sidearm and machine gun preserve distinct output budgets", WEAPONS[W_M4].damage==30 && WEAPONS[W_M134].damage==18 && WEAPONS[W_DEAGLE].damage==75 && WEAPONS[W_DEAGLE].rpm==180);
+        report("rifle, sidearm and machine gun preserve distinct output budgets", WEAPONS[W_M4].damage==30 && WEAPONS[W_M134].damage==18 && WEAPONS[W_DEAGLE].damage==98 && WEAPONS[W_DEAGLE].rpm==180);
         report("shotgun pellet budget and four-round launcher preserve current combat balance",WEAPONS[W_SPAS].damage*WEAPONS[W_SPAS].pellets==405 && WEAPONS[W_M320].magSize==4);
         bool handling=true;
         for(int w=W_ARSENAL_AR_01;w<=W_ARSENAL_SG_06;w++)handling=handling&&sprintFireDelay(w)>0&&weaponAdsSettleTime(w)>0;
@@ -604,7 +648,7 @@ int Game::runReloadTests() {
         {   // the boss takes damage exactly like a zombie
             float bb = shotDmg(W_M24, 1.2f, true, true), bh = shotDmg(W_M24, 1.75f, true, true);
             float db = shotDmg(W_DEAGLE, 1.2f, true, true), dh = shotDmg(W_DEAGLE, 1.75f, true, true);
-            report("boss: same damage as a zombie (per-weapon precision head multipliers)", approx(bb, body) && approx(bh, 276.0f) && approx(db, dBody) && approx(dh, dHead) && approx(dHead,150.f),
+            report("boss: same damage as a zombie (per-weapon precision head multipliers)", approx(bb, body) && approx(bh, 276.0f) && approx(db, dBody) && approx(dh, dHead) && approx(dHead,196.f),
                    "body %d head %d deagle %d/%d", (int)bb, (int)bh, (int)db, (int)dh);
         }
         float sr, sf, sr2, sf2;

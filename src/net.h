@@ -216,7 +216,9 @@ public:
     bool reconnectPending=false;
     NetPlayer reconnectState;
     void sendSquad(const std::string& line,int team,bool reliable=true);
-    void leave();
+    void leave();                                                      // a host tells its clients first ("HBYE"), a client tells the host ("BYE")
+    // client: a session we had joined is over for good (host left, link not recovered, kicked). A failed join attempt is not one.
+    bool sessionEnded() const { return m_role==NET_CLIENT && m_joined && (m_status==NET_FAILED || (m_status==NET_LOST && !kickedText.empty())); }
     void update(float now);
     bool beginHandoff(int candidate,const std::string& payload);
     bool handoffBusy() const { return m_handoff.phase!=0; }
@@ -464,6 +466,8 @@ private:
     std::vector<sockaddr_in> m_peers;
     sockaddr_in m_hostAddr{};
     bool m_haveHost = false;
+    bool m_joined = false;                   // client: this session answered WELCOME
+    bool m_mapSwitch = false;                // host: "NM" announced, the next leave() only rebuilds the socket
     sockaddr_in m_bcast{};
     std::vector<RelPeer> m_rel;              // host: one per peer; client: at most one (the host)
     int m_localAttach = 0;

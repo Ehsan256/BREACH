@@ -15,8 +15,7 @@ void buildSkyfallLevel(Game& g) {
     const float top = sky::PLATFORM_Y;
     const Vec3 steel(.32f, .38f, .46f), deck(.45f, .52f, .60f), trim(.95f, .62f, .18f);
     // Main deck: a DISC of radius SKY_RADIUS, top face at platform height,
-    // no rails. The old square 28x28 slab left solid corners outside the
-    // r=14 safe ring, so the shrink killed players standing on real floor.
+    // no rails, one fixed size for the whole match.
     // Visual disc + chord-strip colliders that hug the circle.
     k.cyl(MAT_PAINTED_METAL, {0, top - 1, 0}, sky::RADIUS, 1, deck, false, 48, 3);
     for (float z = -sky::RADIUS + .25f; z < sky::RADIUS; z += .5f) {
@@ -44,16 +43,6 @@ void buildSkyfallLevel(Game& g) {
     k.box(MAT_PAINTED_METAL, {0, top - 2.2f, 0}, {10, 1.4f, 10}, steel, false, 2);
     // Kill fog far below: a dark sea the platform floats over.
     k.plane(MAT_ASPHALT, {0, 0, 0}, 320, 320, Vec3(.10f, .13f, .20f), 6, 1.5f);
-    // Rim beacons (on the disc, r=13.2) so the edge is visible in
-    // peripheral vision from anywhere on the deck.
-    for (int i = 0; i < 4; i++) {
-        const float a = PI * .25f + i * PI * .5f;
-        const Vec3 at{std::sin(a) * 13.2f, top, std::cos(a) * 13.2f};
-        k.cyl(MAT_METAL, at, .12f, 2.2f, steel, false, 8);
-        k.box(MAT_WHITE, at + Vec3(0, 2.35f, 0), {.34f, .3f, .34f},
-              Vec3(2.2f, 1.1f, .35f), false, 1);
-        k.lamps.push_back({at + Vec3(0, 2.4f, 0), {1.0f, .72f, .42f}});
-    }
     k.finish(g.levelMeshes);
 }
 
@@ -63,12 +52,11 @@ void skyfallDefine(MapDef& d) {
     d.light = {{.42f, .52f, .68f}, .0022f, normalize(Vec3(-.4f, .8f, .35f)),
                {1.05f, .95f, .82f}, {.32f, .38f, .46f}, 0, false, 6, 1, 16, 1};
     d.meta = {"amb_highrise_wind_height", "thumb_skyfall",
-              "A railless platform over the fog. Shove rivals off with the Flint-Knock before the deck shrinks.",
+              "A railless platform over the fog. Shove rivals off with the Flint-Knock before they shove you.",
               "skyfall|ring-out|platform"};
     const float top = sky::PLATFORM_Y;
     for (int i = 0; i < 12; i++) {
-        // Spawn ring r=8 (6 m of deck behind you, not 3.5); PvpMatch::
-        // spawnNow pulls this ring further in as the safe ring shrinks.
+        // Spawn ring r=8 (6 m of deck behind you, not 3.5).
         const float a = 2 * PI * i / 12.f;
         Vec3 p{std::sin(a) * 8.f, top, std::cos(a) * 8.f};
         d.ffaSpawns.push_back(p);

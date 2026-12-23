@@ -155,6 +155,7 @@ struct PvpPlayer {
     InfectionPlayer infection;
     float damage = 0;
     float protectUntil = 0;     // match time
+    float firedAt = -100;       // match time of the last shot (host only): bots hear it
     bool respawnRequested = true; // Game human deaths wait for explicit input; pure match users retain automatic respawn.
     float respawnAt = -1;       // match time when dead
     int knockBy = -1, knockWeapon = -1; float knockAt = 0;   // SKYFALL: last shove this life, credits the ring-out
@@ -236,7 +237,8 @@ struct PvpMatch {
     const PvpPlayer* find(int id) const;
     PvpPlayer& addPlayer(int id, int team, const std::string& name);   // team < 0 = balance (ignored in FFA)
     void removePlayer(int id);
-    bool teamMode() const { return !pvpIndividualMode(mode); }
+    bool raceSolo = false;                     // Death Race with three solo cars: every player for themselves
+    bool teamMode() const { return !pvpIndividualMode(mode) && !(raceSolo && mode == PVP_DEATH_RACE); }
     bool sameSide(const PvpPlayer& a, const PvpPlayer& b) const {
         if (a.id == b.id) return true;
         if (mode == PVP_JUGGERNAUT) return a.id != juggernautId && b.id != juggernautId;

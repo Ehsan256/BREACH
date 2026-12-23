@@ -260,11 +260,11 @@ void Game::pvpPostInput() {
     if(!pvpPost.open||!pvpm.over||pvpPost.age<.4f||(trainOn()&&trainRt.resultAge<3.2f)||
         (pvpEvolutionOn()&&evolutionVictoryT>gameTime))return;
     if(net.active()&&net.status()!=NET_READY) {
-        if(pressed[VK_ESCAPE]||pressed[VK_RETURN]){pvpStop();net.leave();netChoice=0;state=ST_MENU;menuGo(0);captureMouse(false);}
-        return;
+        if(pressed[VK_ESCAPE]||pressed[VK_RETURN])sessionEndToMenu(net.statusText());
+        return;   // later frames never get here: Game::update hands a lost session to sessionLostTick
     }
     // The controller's B also arrives as Esc; backing out of Loadouts must not leave the session, so only START does.
-    if(pressed[VK_ESCAPE]&&!(padPressedButtons()&0x2000)){pvpStop();net.leave();netChoice=0;netAutoDeploy=false;state=ST_MENU;menuGo(0);captureMouse(false);return;}
+    if(pressed[VK_ESCAPE]&&!(padPressedButtons()&0x2000)){if(net.role()==NET_CLIENT){sessionEndToMenu("");return;}pvpStop();net.leave();netChoice=0;netAutoDeploy=false;state=ST_MENU;menuGo(0);captureMouse(false);return;}
     const auto l=pvpPostLayout(width,height);POINT pt{};GetCursorPos(&pt);if(hwnd)ScreenToClient(hwnd,&pt);
     const auto inside=[&](float x,float y,float w,float h){return clicked&&pt.x>=x&&pt.x<x+w&&pt.y>=y&&pt.y<y+h;};
     if((!net.active()||net.isHost())&&!huntResultActive()&&(pressed['M']||inside(l.x+400*l.ui,l.teamY+20*l.ui,290*l.ui,32*l.ui))) {

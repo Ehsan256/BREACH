@@ -243,19 +243,6 @@ int runPvpEvolutionNetTests(Game&) {
           std::fabs(h.player.health-75)<.1f&&std::fabs(c.pvpm.find(hid)->health-75)<.1f&&
           (!observerJoined||std::fabs(o.pvpm.find(hid)->health-75)<.1f));
     c.clearGameplayInput();
-    for(int weapon=W_EXP_HARRIER;weapon<=W_EXP_FUSEBOX;weapon++){
-        assignRemote(weapon);h.pvpm.find(hid)->armor=0;h.pvpSyncVitals(hid,false,{});drain(120);
-        for(int shot=0;shot<30&&h.state!=ST_DEAD;shot++){
-            c.player.yaw=0;c.player.pitch=.035f;c.player.recoilPitch=c.player.recoilYaw=0;
-            c.aiming=true;c.adsT=1;c.bloom=0;c.weapons[weapon].switchTimer=0;
-            c.netPushLocal();drain(70);c.tryFire();
-            advance(std::max(.25f,60.f/WEAPONS[weapon].rpm+.05f));
-            if(h.state!=ST_DEAD&&c.weapons[weapon].mag==0){c.startReload();advance(WEAPONS[weapon].reloadTime+1);}
-        }
-        check("expansion real UDP shot, death and promotion: "+std::string(WEAPONS[weapon].name),
-              h.state==ST_DEAD&&h.pvpm.find(cid)->evolutionStage==1&&c.pvpm.find(cid)->evolutionStage==1&&
-              h.pvpm.find(hid)->health==0&&c.pvpm.find(hid)->health==0&&(!observerJoined||o.pvpm.find(hid)->health==0));
-    }
     assignRemote(6);c.clearGameplayInput();
     // A real host-created launcher bot must own its replicated projectile and
     // receive the impact credit even while the host holds a different gun.
@@ -268,7 +255,7 @@ int runPvpEvolutionNetTests(Game&) {
         body.operatorWeapon=W_M320;body.pos=lane+Vec3(0,0,-5);body.reaction=0;racer->pos=body.pos;
         auto& ammo=h.pvpBotWeapons[botId];ammo=WeaponState();ammo.mag=4;ammo.reserve=32;
         h.pvpm.find(hid)->health=100;h.pvpm.find(hid)->armor=0;h.pvpm.find(hid)->protectUntil=0;
-        const size_t before=h.grenadesList.size();h.updatePvpBots(0);
+        const size_t before=h.grenadesList.size();botAimReady(body,h.pvpm.find(hid)->pos,hid);h.updatePvpBots(0);
         if(h.grenadesList.size()==before+1) {
             Grenade shot=h.grenadesList.back();h.grenadesList.pop_back();
             botOwner=shot.throwOwner==botId&&shot.throwId>0;

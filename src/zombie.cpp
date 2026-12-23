@@ -6,6 +6,8 @@
 #include <cstdlib>
 #include <cstring>
 
+bool zombieClipVocal(Audio&, bool runner, bool attack, const Vec3&, const Vec3&, const Vec3&, float);   // infection_voice.cpp
+
 // Zombie mode: shambling melee hostiles that only ever walk toward the nearest living player,
 // claw at them when in reach and soak damage. Round difficulty comes from wave.
 static const float SPITTER_MAX_DY = 8.0f;        // a spitter does not lob acid at a target more than ~8 m above / below it
@@ -313,6 +315,8 @@ void Game::zombieThink(Enemy& e, float dt) {
                 float dmg = (e.zKind == 2 ? 40.0f : (e.zKind == 1 ? 9.0f : 15.0f)) * zombieDmgMul();
                 zombieTargetDamage(e,localTarget,dmg);
                 audio.playAt(SND_KNIFE, e.pos + Vec3(0, 1.3f, 0), cameraPos(), cameraRight(), 0.55f);
+                if (e.zKind <= ZK_RUNNER && !e.zVariant)
+                    zombieClipVocal(audio, e.zKind == ZK_RUNNER, true, e.pos + Vec3(0, 1.45f, 0), cameraPos(), cameraRight(), gameTime);
             }
         }
     }
@@ -321,7 +325,9 @@ void Game::zombieThink(Enemy& e, float dt) {
     if (e.groanT <= 0.0f) {
         e.groanT = rndRange(3.5f, 8.5f);
         float sc = e.scale > 0.05f ? e.scale : 1.0f;
-        audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 1.5f * sc, 0), cameraPos(), cameraRight(), 0.34f, rndRange(0.88f, 1.12f) / std::sqrt(sc));
+        if (e.zKind > ZK_RUNNER || e.zVariant ||
+            !zombieClipVocal(audio, e.zKind == ZK_RUNNER, false, e.pos + Vec3(0, 1.45f * sc, 0), cameraPos(), cameraRight(), gameTime))
+            audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 1.5f * sc, 0), cameraPos(), cameraRight(), 0.34f, rndRange(0.88f, 1.12f) / std::sqrt(sc));
     }
 }
 

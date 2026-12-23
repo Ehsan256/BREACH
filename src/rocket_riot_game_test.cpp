@@ -122,7 +122,7 @@ int runRocketRiotGameTests(Game&) {
     check("bot receives same one-round launcher",!g.enemies.empty()&&g.enemies.back().operatorWeapon==RIOT_WEAPON&&g.pvpBotWeapons[70].mag==1);
     if(!g.enemies.empty()){
         auto& bot=g.enemies.back();bot.pos={0,0,-15};bot.reaction=0;g.pvpm.find(70)->pos=bot.pos;g.pvpm.find(70)->protectUntil=0;
-        g.updatePvpBots(.01f);
+        botAimReady(bot,g.pvpm.find(local)->pos,local);g.updatePvpBots(.01f);
     }
     check("bot trigger launches a real RPG rocket under the bot owner",g.grenadesList.size()==1&&g.grenadesList[0].rocket&&g.grenadesList[0].throwOwner==70&&std::fabs(g.grenadesList[0].radius-9.f)<.001f&&g.pvpBotWeapons[70].mag==0);
     auto activate=[&](int kind){rocketRiotEventsBegin(g.riotEvents,g.pvpm.epoch,123);auto& e=g.riotEvents;e.serial=1;e.kind=kind;e.waiting=false;e.warningAt=12;e.beginsAt=15;e.endsAt=33;e.nextAt=39;e.clock=16;g.pvpm.riotWaiting=false;};

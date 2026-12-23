@@ -27,12 +27,6 @@ void disk(HUD& hud,float x,float y,float r,float stroke,Vec4 color){for(int i=0;
 float wrap(float x,float limit){return x-std::floor(x/limit)*limit;}
 struct Frost {Shader shader;GLuint texture=0,vao=0;int w=0,h=0;bool attempted=false;};
 Frost frost;
-Mesh snow;
-struct SnowRoofCache {
-    const Game* owner=nullptr;unsigned generation=0,revision=0;
-    std::map<std::pair<int,int>,float> roofHeight;
-};
-SnowRoofCache snowRoofs;
 struct StageVisual {
     int epoch=-1,turn=-1,stage=-1;float stageAt=0,arrivalAt=0;
     ChristmasPresentationEvents events;
@@ -58,7 +52,7 @@ StageVisual& stageVisual(const Game* game,const ChristmasState& state,float now)
 void christmasReleasePresentation(Game* owner){
     stageVisuals.erase(owner);
     for(auto i=motions.begin();i!=motions.end();)if(i->first.first==owner)i=motions.erase(i);else ++i;
-    snowRoofs=SnowRoofCache();snow.destroy();
+    
     if(frost.texture)glDeleteTextures(1,&frost.texture);
     if(frost.vao)glDeleteVertexArrays(1,&frost.vao);
     frost.shader.destroy();
@@ -163,42 +157,6 @@ void Game::christmasDrawWorld(){
             christmasSnowballMesh().draw();
         }
         sceneShader.set1f("uEmissive",.09f);
-    }
-    // Camera-centered deterministic flurries remain dense without generating
-    // particles across the full valley. A single streamed batch per frame.
-    MeshBuilder flakes;const Vec3 eye=cameraPos(),right=cameraRight(),up=normalize(cross(right,cameraForward()));
-    if(snowRoofs.owner!=this||snowRoofs.generation!=christmasStructures.generation||snowRoofs.revision!=christmasStructures.visualRevision||snowRoofs.roofHeight.size()>4096){
-        snowRoofs.owner=this;snowRoofs.generation=christmasStructures.generation;snowRoofs.revision=christmasStructures.visualRevision;snowRoofs.roofHeight.clear();
-    }
-    const int count=gfxQuality<=0?180:gfxQuality==1?320:520;
-    flakes.vertices.reserve(count*4);flakes.indices.reserve(count*6);
-    for(int i=0;i<count;i++){
-        const float seed=i*17.173f,x=wrap(std::sin(seed)*517+gameTime*(.5f+(i%7)*.08f)-eye.x,72)-36+eye.x;
-        const float z=wrap(std::cos(seed*1.31f)*313+gameTime*.55f-eye.z,72)-36+eye.z;
-        const float y=wrap(i*7.773f-gameTime*(1.15f+(i%9)*.19f)-eye.y,28)-9+eye.y;
-        if(y<.15f)continue;
-        const bool golden=christmas.stage==CHRISTMAS_KINGDOM&&z>CHRISTMAS_HOUSE_BACK_Z;
-        // Query actual current cover instead of five permanent shelter boxes.
-        // A small spatial cache keeps snowfall cheap and invalidates on breaches.
-        if(y<25){
-            const std::pair<int,int> cell{(int)std::floor(x/.65f),(int)std::floor(z/.65f)};
-            auto found=snowRoofs.roofHeight.find(cell);
-            if(found==snowRoofs.roofHeight.end()){
-                float distance=48;Vec3 normal;
-                const Vec3 top{(cell.first+.5f)*.65f,48,(cell.second+.5f)*.65f};
-                const bool covered=rayWorld(top,{0,-1,0},48,distance,normal);
-                found=snowRoofs.roofHeight.emplace(cell,covered?48-distance:0).first;
-            }
-            if(y<found->second)continue;
-        }
-        Vec3 at(x+std::sin(gameTime*.8f+i)*.45f,y,z);const float r=.025f+(i%5)*.007f;
-        Vec3 a=right*r,b=up*r;const float light=.65f+.35f*(i%3)/2;
-        if(golden)at.y+=std::sin(gameTime*1.8f+i)*.7f;
-        flakes.addQuad(at-a-b,at+a-b,at+a+b,at-a+b,cameraForward()*-1,{0,0},{1,0},{1,1},{0,1},(golden?Vec3(1,.70f,.22f):Vec3(.73f,.84f,1.f))*light);
-    }
-    if(!flakes.indices.empty()){
-        if(!snow.vao)snow.upload(flakes.vertices,flakes.indices);else{glBindVertexArray(snow.vao);glBindBuffer(GL_ARRAY_BUFFER,snow.vbo);glBufferData(GL_ARRAY_BUFFER,flakes.vertices.size()*sizeof(Vertex),flakes.vertices.data(),GL_STREAM_DRAW);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,snow.ebo);glBufferData(GL_ELEMENT_ARRAY_BUFFER,flakes.indices.size()*sizeof(uint32_t),flakes.indices.data(),GL_STREAM_DRAW);snow.indexCount=(int)flakes.indices.size();glBindVertexArray(0);}
-        sceneShader.setMat4("uModel",Mat4());sceneShader.set1f("uEmissive",.20f);snow.draw();
     }
     sceneShader.set1f("uEmissive",0);sceneShader.set3f("uBaseColor",1,1,1);
 }

@@ -117,9 +117,14 @@ Vec3 deathRaceSeat(const DeathRaceCar&,int role);
 float deathRaceProgress(const DeathRaceCar&);
 struct DeathRaceState {
     int epoch=0,sequence=0,phase=DR_WAITING,winner=-1,event=0;
-    float time=0,left=480,countdown=5,missing[2]={};
+    float time=0,left=480,countdown=5;
     DeathRaceConfig config;
-    static constexpr int MAX_CARS=2;
+    // Two shared crews, or three solo cars when exactly three people are on the
+    // grid at the green light. The layout is locked for the rest of the race.
+    static constexpr int MAX_CARS=3;
+    float missing[MAX_CARS]={};   // seconds each car has had nobody present
+    int carCount=2;
+    int contactCar=-1;  // host only: who the potato carrier is touching (3 cars)
     std::array<DeathRaceCar,MAX_CARS> cars;
     DeathRacePotato potato;
     float finalAt=-1;
@@ -130,7 +135,8 @@ struct DeathRaceState {
     std::array<bool,TRAPS> trapSpent={};
     std::array<int,TRAPS> trapLap={},trapHits={};
     int leader=-1;      // host only, for the overtake count
-    static int rivalOf(int team){return 1-team;}   // two-car circuit rules only
+    int rivalOf(int team)const;   // nearest car ahead, else nearest behind
+    float laneOffset(int team)const{return carCount==3?(team-1)*3.5f:(team?2.6f:-2.6f);}
     bool triggerTrap(int trap,int actor);
     void hazardTick(float dt);
     void reset(int epoch,const DeathRaceConfig& config=DeathRaceConfig());
@@ -143,7 +149,7 @@ struct DeathRaceState {
     void rushTick(float dt);
     void rushContact(float dt,bool contact);
     void rushGate(int team);
-    void arcadeTick(float dt,const std::array<DeathRaceInput,2>&);
+    void arcadeTick(float dt,const std::array<DeathRaceInput,MAX_CARS>&);
     void arcadeCross(int team,Vec3 old,int gate);
     bool weaponsLive(int team)const;
     float weaponsLiveIn(int team)const;

@@ -213,12 +213,14 @@ struct InfectionFrameControl {
 constexpr float INFECTION_SPIT_RECHARGE = 4.f;
 constexpr float INFECTION_SPIT_WINDUP = .22f;
 constexpr float INFECTION_SPIT_BUFFER=.20f, INFECTION_SPIT_RADIUS=.14f, INFECTION_SPIT_SPEED=18.f, INFECTION_SPIT_GRAVITY=3.5f;
+constexpr float INFECTION_SPIT_RANGE=30.f; // eye to aimed point; a surface past this is refused
 constexpr float INFECTION_POISON_SECONDS=3.f, INFECTION_POISON_RADIUS=2.3f, INFECTION_POISON_DPS=10.f;
-enum InfectionSpitResult { IP_READY, IP_WINDUP, IP_RELEASED, IP_RECHARGING, IP_BLOCKED, IP_PROTECTED, IP_BUSY, IP_UNAVAILABLE, IP_QUEUED, IP_CONNECTION_DELAY };
+enum InfectionSpitResult { IP_READY, IP_WINDUP, IP_RELEASED, IP_RECHARGING, IP_BLOCKED, IP_PROTECTED, IP_BUSY, IP_OUT_OF_RANGE, IP_UNAVAILABLE, IP_QUEUED, IP_CONNECTION_DELAY };
 struct InfectionSpitControl {
     int epoch=-1,life=0,request=0,reply=0,result=IP_READY,feedback=IP_READY,hitSeen=0;
     bool waiting=false,wasReady=false;
     float queuedUntil=0,sentAt=-10,animationAt=-10,cancelAt=-10,feedbackUntil=0,readyAt=-10,hitAt=-10,readyUntil=0;
+    Vec3 aimFrom,aimDir; // camera ray captured when the key was pressed
 };
 struct InfectionSpitVisual {
     Vec3 pos; float seenAt=0; bool initialized=false,impactHeard=false;

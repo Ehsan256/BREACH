@@ -22,7 +22,7 @@ int runGunshipTests(Game& g) {
     PvpRules allModeRules=originalRules;allModeRules.modeMask=(1u<<PVP_COUNT)-1;pvpRegisterRules(g.mapIndex,allModeRules);
     for(int mode=0;mode<PVP_COUNT;mode++) {
         if(pvpModeRetired(mode)){g.pvpStop();ck("a withdrawn mode cannot start",!g.pvpStart(mode));continue;}
-        if(mode==PVP_INFECTION){ck("Infection is LAN-only and refuses an offline start",!g.pvpStart(mode));continue;}
+        if(mode==PVP_INFECTION){const int bots=g.pvpBotCount;g.pvpBotCount=0;ck("Infection without bots is LAN-only and refuses an offline start",!g.pvpStart(mode));g.pvpBotCount=bots;continue;}
         if(mode==PVP_CASTEL)continue; // Actual authored castle is covered by --palace-hazard-test.
         if(pvpFixedArenaMode(mode)){
             g.pvpStop();g.mapIndex=mode==PVP_DEATH_RACE?deathRaceMapId():mode==PVP_CHRISTMAS?christmasMapId():mode==PVP_KNOCKOUT?knockoutMapId():mode==PVP_SKYFALL?skyfallMapId():rocketRiotMapId();g.buildLevel();ready(mode);

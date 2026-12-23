@@ -204,9 +204,9 @@ struct MatchModalAccess : uikit::Screen {
 
     template <class Row> void buildPlayers(Row& row, std::vector<Control>& rows, float s, float w) {
         const Config& a = g.matchApplied;
-        const bool zombie = !g.pvpOn(), team = !zombie && g.pvpm.teamMode();
+        const bool zombie = !g.pvpOn(), team = !zombie && g.pvpm.teamMode() && !g.infectionOn();
         if (g.msBotsAvailable() && !results()) {
-            const int cap = botCap(a.maxPlayers, g.msHumanCount());
+            const int cap = botCap(g.infectionOn() ? std::min(a.maxPlayers, 8) : a.maxPlayers, g.msHumanCount());
             Control& c = row(uikit::DROPDOWN, B_COUNT, zombie ? "SQUADMATES" : "BOTS");
             for (int i = 0; i <= cap; i++) c.options.push_back(std::to_string(i));
             c.index = std::min(cap, g.msBotCount());

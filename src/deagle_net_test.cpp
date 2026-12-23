@@ -89,12 +89,12 @@ int runDeagleNetTests(Game&) {
     lineUp();equip(h);equip(c);h.netPushLocal();c.netPushLocal();drain(180);
     check("stock Eagle and zero armor are present on both authoritative peers",h.net.findById(cid)&&c.net.findById(hid)&&h.net.findById(cid)->weapon==W_DEAGLE&&c.net.findById(hid)->weapon==W_DEAGLE&&h.pvpm.find(hid)->armor==0&&h.pvpm.find(cid)->armor==0);
     rnd01Seed(831);aim(h,c,1.15f);h.tryFire();drain(180);
-    check("host torso hitscan consumes one round and removes exactly75HP over UDP",h.weapons[W_DEAGLE].mag==6&&closeEnough(c.player.health,25)&&closeEnough(h.pvpm.find(cid)->health,25)&&closeEnough(c.pvpm.find(cid)->health,25)&&c.state==ST_PLAY);
+    check("host torso hitscan consumes one round and removes exactly98HP over UDP",h.weapons[W_DEAGLE].mag==6&&closeEnough(c.player.health,2)&&closeEnough(h.pvpm.find(cid)->health,2)&&closeEnough(c.pvpm.find(cid)->health,2)&&c.state==ST_PLAY);
     // PvP confirms hits through HudFx; the legacy hitmarker timer is deliberately
     // bypassed by tryFire until the authoritative damage result is accepted.
     logLine("[deaglenet] feedback flash=%.3f damageTaken=%.3f directions=%d hmT=%.3f head=%d kill=%d hits=%d legacy=%.3f",
         c.player.damageFlash,c.hfx.stats.damageTaken,(int)c.dmgInds.size(),h.hfx.hmT,h.hfx.hmHead?1:0,h.hfx.hmKill?1:0,h.hfx.stats.shotsHit,h.hitmarker);
-    check("authoritative torso damage produces remote hurt feedback",c.player.damageFlash>0&&closeEnough(c.hfx.stats.damageTaken,75)&&!c.dmgInds.empty()&&h.hfx.hmT>0&&!h.hfx.hmHead&&!h.hfx.hmKill&&h.hfx.stats.shotsHit==1);
+    check("authoritative torso damage produces remote hurt feedback",c.player.damageFlash>0&&closeEnough(c.hfx.stats.damageTaken,98)&&!c.dmgInds.empty()&&h.hfx.hmT>0&&!h.hfx.hmHead&&!h.hfx.hmKill&&h.hfx.stats.shotsHit==1);
     // Repeated real input must wait for the normal weapon gate. tryFire assumes
     // that gate has already run and must not be used to bypass its cooldown.
     const float firstShot=h.gameTime;float secondShot=-1;bool early=false;

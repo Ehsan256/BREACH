@@ -15,7 +15,7 @@ static void place(DeathRaceCar& c,float distance,float speed=0,float lane=0){
 void testRush(const Check& check){
     DeathRaceState s,copy;
     auto& a=s.cars[0];auto& b=s.cars[1];
-    std::array<DeathRaceInput,2> in;
+    std::array<DeathRaceInput,DeathRaceState::MAX_CARS> in;
     // Fixtures start past the fair-start spawn protection (8s); the weapons
     // lock itself is covered in death_race_test.cpp. Damage fixtures below
     // also advance the clock past the lock before shooting a car.
@@ -202,7 +202,7 @@ void testBranches(const Check& check,const DeathRaceObstacle& obstacle){
                                  smoothstepf(lane.begin-42,lane.begin-6,look));
             const auto toward=goal-car.pos;
             const float turn=std::remainder(std::atan2(-toward.x,-toward.z)-car.yaw,2*PI);
-            std::array<DeathRaceInput,2> inputs;
+            std::array<DeathRaceInput,DeathRaceState::MAX_CARS> inputs;
             inputs[0].throttle=1;inputs[0].steer=clampf(-turn*3.4f,-1,1);
             const auto old=car.pos;
             const int impacts=car.impactEvent;

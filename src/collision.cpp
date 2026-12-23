@@ -4,6 +4,7 @@
 #include "classic_dust2.h"
 #include "terrain.h"
 #include "level_christmas.h"
+#include "extraction_assets.h"
 
 #include <cmath>
 #include <cstring>
@@ -756,6 +757,27 @@ bool Game::rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int
         Vec3 lo(c * d.x - s * d.z, d.y, s * d.x + c * d.z);
         Vec3 ld(c * rd.x - s * rd.z, rd.y, s * rd.x + c * rd.z);
         lo = lo * (1.0f / sc);          // local space is unscaled: a distance t found there is t * sc in the world
+
+        // Shamblers / runners drawn with the authored zombie mesh: the same sizes and
+        // multipliers as below, hung on the joints of the drawn pose.
+        Vec3 za[ZA_COUNT];
+        if (zombieImportedZones(e, gameTime, za)) {
+            float t;
+            auto hit = [&](float local, float mult) {
+                if (local * sc > 0.001f && local * sc < best) { best = local * sc; bestIdx = i; bestMult = mult; }
+            };
+            auto limb = [&](const Vec3& a, const Vec3& b, float r, float mult) { if (rayCapsule(lo, ld, a, b, r, t)) hit(t, mult); };
+            if (raySphere(lo, ld, za[ZA_HEAD], HB_HEAD_R, t)) hit(t, HB_HEAD_MULT);
+            limb(lerp(za[ZA_CHEST], za[ZA_HEAD], 0.45f), lerp(za[ZA_CHEST], za[ZA_HEAD], 0.65f), 0.095f, HB_NECK_MULT);
+            limb(za[ZA_BELLY], za[ZA_CHEST], 0.23f, HB_TORSO_MULT);
+            for (int side = 0; side <= ZA_SHOULDER_L - ZA_SHOULDER_R; side += ZA_SHOULDER_L - ZA_SHOULDER_R) {
+                limb(za[ZA_SHOULDER_R + side], za[ZA_ELBOW_R + side], 0.09f, HB_LIMB_MULT);
+                limb(za[ZA_ELBOW_R + side], za[ZA_HAND_R + side], 0.08f, HB_LIMB_MULT);
+                limb(za[ZA_HIP_R + side], za[ZA_KNEE_R + side], 0.125f, HB_LIMB_MULT);
+                limb(za[ZA_KNEE_R + side], za[ZA_FOOT_R + side], 0.105f, HB_LIMB_MULT);
+            }
+            continue;
+        }
 
         float t0, t1;
         if (!rayAABB(lo, ld, localBounds, t0, t1) || t0 * sc >= best) continue;

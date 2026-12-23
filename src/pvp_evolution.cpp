@@ -6,15 +6,35 @@
 #include <chrono>
 #include <cstdint>
 
+// Evolution-only roster trim; every gun stays available wherever it was before.
+bool pvpEvolutionGunEligible(int weapon) {
+    // The Flint-Knock stays a loadout gun: its launch and one-ball reload
+    // would change the ladder every other stage was balanced around.
+    if(weapon<0||weapon>=WEAPON_COUNT||weapon==W_KATANA||weapon==W_FLINTKNOCK)return false;
+    if(isExpansionWeapon(weapon)||isRemovedWeapon(weapon))return false;
+    switch(weapon) {
+        // Near-identical siblings; the rest of each family stays.
+        case W_ARSENAL_AR_01: case W_ARSENAL_AR_03: case W_ARSENAL_AR_05:
+        case W_ARSENAL_AR_07: case W_ARSENAL_AR_09: case W_ARSENAL_AR_10:
+        case W_ARSENAL_SMG_01: case W_ARSENAL_SMG_02: case W_ARSENAL_SMG_04:
+        case W_ARSENAL_SMG_07: case W_ARSENAL_SMG_08:
+        case W_ARSENAL_SG_01: case W_ARSENAL_SG_03: case W_ARSENAL_SG_05:
+        case W_ARSENAL_SR_01: case W_ARSENAL_SR_03: case W_ARSENAL_SR_06:
+        case W_ARSENAL_LMG_01: case W_ARSENAL_LMG_04:
+        case W_ARSENAL_SP_02:
+        // Javelin: its reflex sight draws no reticle (dots are firearm-only).
+        case W_ARSENAL_SP_01: return false;
+        default: return true;
+    }
+}
+
 namespace {
 std::array<int,PVP_EVOLUTION_MAX_STAGES> evolutionOrder(unsigned seed,int count=20) {
     count=pvpEvolutionGunCount(count);
     std::array<int,PVP_EVOLUTION_MAX_STAGES> order;order.fill(W_KATANA);
     for(int rotation=0;rotation<PVP_EVOLUTION_ROTATIONS;rotation++) {
-        // The Flint-Knock stays a loadout gun: its launch and one-ball reload
-        // would change the ladder every other stage was balanced around.
-        std::array<int,WEAPON_COUNT-2> pool{};int n=0;
-        for(int weapon=0;weapon<WEAPON_COUNT;weapon++)if(weapon!=W_KATANA&&weapon!=W_FLINTKNOCK)pool[n++]=weapon;
+        std::array<int,WEAPON_COUNT> pool{};int n=0;
+        for(int weapon=0;weapon<WEAPON_COUNT;weapon++)if(pvpEvolutionGunEligible(weapon))pool[n++]=weapon;
         // Independent deterministic streams; never consume combat/bot RNG.
         unsigned rng=(seed?seed:0x9e3779b9u)^(0x85ebca6bu*(rotation+1));
         // Mix all seed bits before choosing a swap. Taking the low bits of

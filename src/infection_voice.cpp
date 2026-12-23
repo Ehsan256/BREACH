@@ -35,6 +35,24 @@ int growlOf(int kind) {
 const Vec3 HEAD(0, 1.45f, 0);
 }
 
+// Survival's shamblers and runners use the same recordings and the same single
+// channel. False only when the recordings are unavailable (caller keeps the synth).
+bool zombieClipVocal(Audio& audio, bool runner, bool attack, const Vec3& source, const Vec3& listener,
+                     const Vec3& right, float now) {
+    if (!audio.ready()) return false;
+    if (!audio.clipsLoaded()) audio.loadClips({std::begin(CLIP_PATHS), std::end(CLIP_PATHS)});
+    if (!audio.clipsLoaded()) return false;
+    static float until = 0, attackAt = 0;
+    if (now + 30 < until) until = attackAt = 0;   // new session: the clock restarted
+    if (attack ? now < attackAt : now < until) return true;
+    const int clip = attack ? CLAW_BITE : runner ? (std::rand() % 2 ? RUNNER_GROWL : CHASE_GROWL)
+                                                 : std::rand() % 3 == 0 ? BREATH : std::rand() % 2 ? IDLE_GROWL : CHASE_GROWL;
+    const float seconds = audio.playClip(clip, source, listener, right, attack ? ATTACK_HEARING : GROWL_HEARING,
+                                         attack ? 1.f : .8f, between(.92f, 1.08f), 0.f);
+    if (seconds > 0) { until = now + seconds; if (attack) attackAt = now + ATTACK_REPEAT; }
+    return true;
+}
+
 bool Game::infectionVoiceReady() {
     if (!infectionOn() || pvpm.over || pvpm.infection.phase != INFECTION_ACTIVE || !audio.ready()) return false;
     if (!audio.clipsLoaded()) audio.loadClips({std::begin(CLIP_PATHS), std::end(CLIP_PATHS)});

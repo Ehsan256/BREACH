@@ -14,22 +14,22 @@ int runDeathRaceNetTests(Game&){
     const char* names[]={"BLUE DRIVER","RED DRIVER","RED GUNNER","BLUE GUNNER"};
     for(int i=0;i<4;i++){storage[i]->playerName=names[i];storage[i]->net.setPreferredTeam(i==0||i==3?0:1);}
     const int port=25992;check("real UDP host starts",h.net.host(port,false,deathRaceMapId(),h.playerName.c_str()));if(!h.net.active()){cleanup();return fail;}
-    h.net.setMaxPlayers(4);peers={&h,&a,&b};a.net.beginJoin(port,"127.0.0.1",a.playerName.c_str());b.net.beginJoin(port,"127.0.0.1",b.playerName.c_str());
-    DWORD until=GetTickCount()+2500;do{for(auto* g:peers)g->net.update(0);Sleep(2);}while((int)(until-GetTickCount())>0&&(a.net.status()!=NET_READY||b.net.status()!=NET_READY));
-    check("three players complete the actual handshake",a.net.status()==NET_READY&&b.net.status()==NET_READY);if(a.net.status()!=NET_READY||b.net.status()!=NET_READY){cleanup();return fail;}
+    h.net.setMaxPlayers(4);peers={&h,&a,&b,&c};for(auto* g:{&a,&b,&c})g->net.beginJoin(port,"127.0.0.1",g->playerName.c_str());
+    DWORD until=GetTickCount()+2500;do{for(auto* g:peers)g->net.update(0);Sleep(2);}while((int)(until-GetTickCount())>0&&(a.net.status()!=NET_READY||b.net.status()!=NET_READY||c.net.status()!=NET_READY));
+    check("four players complete the actual handshake",a.net.status()==NET_READY&&b.net.status()==NET_READY&&c.net.status()==NET_READY);if(a.net.status()!=NET_READY||b.net.status()!=NET_READY||c.net.status()!=NET_READY){cleanup();return fail;}
     const bool started=h.pvpStart(PVP_DEATH_RACE);check("host starts mode through normal PvP lifecycle",started);if(!started){cleanup();return fail;}
     auto step=[&](float dt){for(auto* g:peers){g->frameTime=dt;g->update(dt);}Sleep(2);};
     auto drain=[&](int ms){DWORD end=GetTickCount()+ms;do{step(0);}while((int)(end-GetTickCount())>0);};
     auto advance=[&](float seconds){for(int i=0;i<int(std::ceil(seconds/.02f));i++)step(.02f);drain(150);};
     drain(900);advance(5.3f);const int hid=h.net.myId(),aid=a.net.myId(),bid=b.net.myId();
-    check("three-player round has solo driver and paired rear gunner on every peer",h.race.solo(0)&&a.deathRaceOn()&&b.deathRaceOn()&&h.race.roleOf(bid)==DR_GUNNER&&a.race.phase==DR_RACING&&b.race.phase==DR_RACING);
+    check("four-player round pairs two crews on every peer",h.race.carCount==2&&h.race.roleOf(c.net.myId())==DR_GUNNER&&c.race.phase==DR_RACING&&a.deathRaceOn()&&b.deathRaceOn()&&h.race.roleOf(bid)==DR_GUNNER&&a.race.phase==DR_RACING&&b.race.phase==DR_RACING);
     check("fair start locks weapons and spawn protection replicates at green",!h.race.weaponsLive(0)&&!a.race.weaponsLive(1)&&
         h.race.cars[0].protect>0&&a.race.cars[0].protect>0&&!h.deathRaceCanFire(hid));
     h.keys['W']=a.keys['W']=true;advance(1.1f);h.keys['W']=a.keys['W']=false;
     check("local and remote driving inputs move authoritative cars",h.race.cars[0].speed>5&&h.race.cars[1].speed>5);
     check("remote occupants remain attached to authoritative seats",length(h.pvpm.find(bid)->pos-h.deathRaceBody(bid))<.01f&&length(b.player.pos-b.deathRaceBody(bid,true))<.02f);
     const float charge=h.race.cars[1].nitro;a.keys['W']=a.keys[g_set.key[ACT_SPRINT]]=true;advance(.7f);
-    check("remote nitro input accelerates and spends host-owned charge in a three-player race",h.race.cars[1].boosting&&h.race.cars[1].nitro<charge-10&&a.race.cars[1].boosting&&b.race.cars[1].boosting&&std::fabs(a.race.cars[1].nitro-h.race.cars[1].nitro)<2);
+    check("remote nitro input accelerates and spends host-owned charge in a shared-crew race",h.race.cars[1].boosting&&h.race.cars[1].nitro<charge-10&&a.race.cars[1].boosting&&b.race.cars[1].boosting&&std::fabs(a.race.cars[1].nitro-h.race.cars[1].nitro)<2);
     check("held accelerator animation replicates to the rear gunner",h.race.cars[1].acceleratorPedal>.95f&&b.raceRt.visual[1].acceleratorPedal>.90f);
     check("speed camera responds without changing gunner aim",a.raceRt.viewFov>1&&std::fabs(b.player.pitch)<.1f);
     a.keys['W']=a.keys[g_set.key[ACT_SPRINT]]=false;advance(.3f);
@@ -38,8 +38,8 @@ int runDeathRaceNetTests(Game&){
     // Owner P messages cannot drag a visible seat or its hitbox across the map.
     b.player.pos={130,30,400};b.netPushLocal();drain(220);
     check("host rejects detached owner body coordinates while preserving aim",length(h.pvpm.find(bid)->pos-h.deathRaceBody(bid))<.01f&&length(h.pvpm.find(bid)->pos-Vec3(130,30,400))>50);
-    c.net.beginJoin(port,"127.0.0.1",c.playerName.c_str());peers.push_back(&c);drain(1200);advance(.2f);
-    check("fourth player joins the empty rear seat without resetting race",c.net.status()==NET_READY&&h.race.cars[0].gunner==c.net.myId()&&c.deathRaceOn()&&c.race.cars[1].driver==bid&&h.race.time>1);
+    advance(.2f);
+    check("both rear seats stay replicated mid-race",h.race.cars[0].gunner==c.net.myId()&&c.deathRaceOn()&&c.race.cars[1].driver==bid&&h.race.time>1);
     // Fire real player weapons from the moving-seat path over UDP. No direct
     // vehicle damage calls are used for the driver and gunner weapon assertions.
     // Shooting fixtures run mid-race: past the 8s + gate-2 weapons lock on
@@ -257,8 +257,18 @@ int runDeathRaceNetTests(Game&){
     check("both crews see the remote launch and only its car gains speed",
         redCar.arcade.burst>0&&blueCar.arcade.burst==0&&redCar.speed>blueCar.speed&&
         a.race.cars[1].arcade.cue==DR_LAUNCH&&b.race.cars[1].arcade.burst>0&&c.race.cars[0].arcade.burst==0);
+    h.keys[g_set.key[ACT_FORWARD]]=false;
+    // Three people: three solo cars, sent to clients as a two-part snapshot.
+    c.net.leave();peers={&h,&a,&b};drain(600);h.pvpStop();drain(100);
+    check("three-player rematch starts",h.pvpStart(PVP_DEATH_RACE));drain(950);advance(5.6f);
+    check("three people get three solo cars on every peer",h.race.carCount==3&&a.race.carCount==3&&b.race.carCount==3&&
+        a.race.phase==DR_RACING&&h.race.solo(0)&&a.race.solo(1)&&b.race.solo(2)&&a.pvpm.raceSolo&&!b.pvpm.teamMode());
+    b.keys['W']=true;advance(1.1f);b.keys['W']=false;
+    check("the third driver's input moves the third car everywhere",h.race.cars[2].speed>3&&a.race.cars[2].speed>3);
+    h.race.time=h.race.config.seconds-.05f;h.race.cars[2].passed=3;h.race.recover(2,false);advance(.2f);
+    check("a solo winner is a person, not a team",a.pvpm.over&&a.pvpm.winnerTeam==-1&&a.pvpm.winnerPlayer==h.race.cars[2].driver&&b.race.winner==2);
     // Losing the rival crew must not leave a host racing alone or with bots.
-    h.keys[g_set.key[ACT_FORWARD]]=false;for(auto* g:{&a,&b,&c})g->net.leave();
+    for(auto* g:{&a,&b,&c})g->net.leave();
     peers={&h};drain(600);h.pvpStop();drain(100);h.pvpBotCount=3;h.botRosterCustom=false;
     const bool aloneStart=h.pvpStart(PVP_DEATH_RACE);h.startPvpBots();advance(8);
     check("a LAN host alone gets no bots and waits for a second player",aloneStart&&h.botRoster.empty()&&h.pvpm.pl.size()==1&&h.race.phase==DR_WAITING);

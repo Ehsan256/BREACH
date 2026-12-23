@@ -634,11 +634,6 @@ void Game::drawMinimap() {
         hud.rect(mark.x - 4 * ui, mark.y - 4 * ui, 8 * ui, 8 * ui, gold);
         for (int i = 0; i < 4; ++i) { const float a = PI * .5f * i, b = a + PI * .5f; hud.line(mark.x + std::cos(a) * radius, mark.y + std::sin(a) * radius, mark.x + std::cos(b) * radius, mark.y + std::sin(b) * radius, 1.6f * ui, gold); }
     }
-    if (skyfallOn()) for (int i = 0; i < 24; i++) {   // safe ring
-        const float a = i * PI / 12.f, r = pvpm.skyfallRadius();
-        const Vec2 q = M(std::cos(a) * r, std::sin(a) * r);
-        if (inside(q)) hud.rect(q.x - 1.5f * ui, q.y - 1.5f * ui, 3 * ui, 3 * ui, Vec4(1, .65f, .3f, .9f));
-    }
     if (!local) modesMinimap(mx, my, ms, mapSpan, padX, padZ, &view);
     // recent unsuppressed fire: a fading red dot where the shot was heard
     const Vec4 enemyColor = uitheme::palette(g_set.colorblind).enemy;

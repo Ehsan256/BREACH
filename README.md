@@ -72,7 +72,7 @@ connected player. See [companion tactics](docs/coop-tactics.md),
 Menu rebuild: choose a game mode directly, then choose a compatible map using
 battlefield thumbnails. LAN players wait in the lobby until the host selects
 Start Match. The host can edit match rules and manage PvP bots. Both peers need
-network protocol **109**. Ordinary PvP respawn requires **Space** after the cooldown; **Y** on
+network protocol **110**. Ordinary PvP respawn requires **Space** after the cooldown; **Y** on
 the death screen opens the illustrated three-gadget selector. Save gadgets with
 Enter, then press Space to return to the match. Round-based modes retain
 their own life rules. Rocket Riot automatically respawns players after two seconds.
@@ -137,7 +137,7 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 - [World War 2](docs/world-war-2.md): Allies versus Axis team PvP, six exclusive period weapons, faction uniforms and the Saint-Martin 1944 village map. Open **WORLD WAR 2** from the main menu, choose a faction and host or join a LAN match.
 - [Wooden Palace and Castel](docs/wooden-palace.md): two opposing four-floor castles, sniper windows, traps and powder kegs. Steal the enemy flag and return it to your own fourth floor; carrier death resets the flag. Air strikes work in the courtyard only. The map also supports the other PvP modes, Survival, Zombie and Practice.
 - [The Train](docs/THE_TRAIN.md): twelve moving carriages, roofs and catwalks. Red arms the dead-end route; Blue reaches the locomotive and holds F to brake before ten minutes expire. Supports offline bots and LAN teams.
-- [Skyfall](docs/SKYFALL.md): Flint-Knock ring-out on a shrinking platform, solo with bots or LAN. First to six.
+- [Skyfall](docs/SKYFALL.md): Flint-Knock ring-out on a railless platform, solo with bots or LAN. First to six.
 - [Death Race](docs/DEATH_RACE.md): two combat cars on the Christmas Circuit or Sunscorch Canyon. It needs 2-4 people and has no bots.
 - [Rocket Riot](docs/rocket-riot.md): launcher-only free-for-all on **BLAST FOUNDRY**, with replenishing ammunition, rocket jumps and destructible wooden cover. Most kills after five minutes wins, with overtime for ties. Ten shared arena events include blackout, low gravity and rocket rain; normal RPG blasts reach 9 metres with unchanged damage. Supports offline bots and LAN lobbies.
 - [Air support](docs/air-support.md): one purple-smoke marker per spawn, a four-second warning and a 10-metre bombardment zone. Available in supported PvP, WWII, Survival, Zombie, Practice and Extraction; excluded from Evolution and Rocket Riot.
@@ -221,7 +221,7 @@ See [combat balance and Blackwater supplies](docs/combat-balance.md) for weapon 
 
 ## Network protocol version
 
-Current `NET_PROTO` is 109 (`src/net.h`), combining the 77-weapon arsenal and authenticated launcher identity with main's new modes. Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Juggernaut Relay includes host-owned role transfers, individual survival/takedown points and same-life armor grants. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
+Current `NET_PROTO` is 110 (`src/net.h`), combining the 77-weapon arsenal and authenticated launcher identity with main's new modes. Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Juggernaut Relay includes host-owned role transfers, individual survival/takedown points and same-life armor grants. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
 The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 See [PvP combat polish](docs/pvp-combat-polish.md) for two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.
@@ -306,7 +306,7 @@ floors rather than falling through any floor above 3 m.
 New function-key shortcuts defer to custom gameplay bindings. Existing Settings
 provide HUD scale/opacity, camera-effects strength, crosshair options, remapping and
 hold/toggle controls. Grenade warnings and objective labels use shapes and words as
-well as color. LAN weapon presentation requires protocol **109** on every PC.
+well as color. LAN weapon presentation requires protocol **110** on every PC.
 
 Hitscan bullets and the weapon wall-clearance probe now intersect the visible
 level triangles rather than broad walking boxes. Clear railing gaps and absent
@@ -328,15 +328,15 @@ The separate Old Quarter 68.3 m sightline check is a reproduced pre-existing iss
 
 Open **ARMORY** from the main or pause menu. Browse eight categories, inspect
 the actual weapon model, configure seven attachment slots, and select independent
-skins and charms. Saving a primary or secondary also activates that named
+skins and charms. Every class carries four guns of any type. Editing a class activates that named
 loadout for the next deployment. Assign the selected gun to any number key in
 Armory; assignments swap and persist, and the selection wheel follows that order.
 RPG defaults to **0**. Three initial slots expand to twelve; existing XP and legacy
 classes migrate with a version-1 profile backup.
 
 Changes apply at deployment/respawn. WWII faction arsenals, Evolution's ladder,
-and Extraction's supply rules retain precedence. Multiplayer requires protocol
-**34** on every peer.
+and Extraction's supply rules retain precedence. Multiplayer requires the same
+protocol on every peer.
 
 Controls, source architecture, persistence, extension instructions, and feature
 limitations: [docs/armory.md](docs/armory.md).

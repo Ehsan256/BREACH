@@ -1,9 +1,8 @@
 #pragma once
 // SKYFALL (docs/SKYFALL.md): free-for-all ring-out on a railless platform high
 // above a kill fog. The Flint-Knock barely scratches; its shove is the weapon.
-// Pure rules only, unit tested headless in skyfall_test.cpp. The safe ring is a
-// function of the match clock, so host and clients derive the same ring from
-// the ordinary PV snapshot and nothing extra goes over the wire.
+// Pure rules only, unit tested headless in skyfall_test.cpp. The platform is one
+// fixed size for the whole match.
 #include "math.h"
 #include <cmath>
 
@@ -18,25 +17,8 @@ constexpr float RESPAWN_GRACE = 3.f;
 constexpr float SHOVE_FLAT = 12.f, SHOVE_UP = 8.f;   // every hit, at every range
 constexpr float GUN_SPREAD = .0009f;      // rad: the ball goes where the crosshair points
 
-// ---- shrinking safe ring
-constexpr float WARN_SECONDS = 5.f, SHRINK_SECONDS = 10.f;
-constexpr float OUTSIDE_GRACE = 3.f;      // seconds outside before the floor goes
-struct Stage { float startAt; float radius; };
-constexpr Stage STAGES[] = { {60.f, 10.5f}, {110.f, 8.f}, {160.f, 6.f}, {210.f, 5.f} };
-constexpr int STAGE_COUNT = 4;
-
-float radiusAt(float t);
-int stageAt(float t);
-float warnIn(float t, float* nextRadius = nullptr);   // seconds to the next shrink inside its warning, else -1
-inline bool outside(const Vec3& pos, float radius) { return pos.x * pos.x + pos.z * pos.z > radius * radius; }
 inline bool ringOut(const Vec3& pos) { return pos.y < KILL_Y; }
 
-// Respawn ring: always comfortably inside the shrink, never on the fight.
-inline float spawnRadius(float safeRadius) {
-    const float r = safeRadius - 2.f;
-    return r < 2.5f ? 2.5f : r > 8.f ? 8.f : r;
-}
-Vec3 clampSpawn(const Vec3& pos, float safeRadius);
 // The victim's new velocity. It replaces whatever they were doing, so running
 // toward or away from the shooter never changes how far a hit throws them.
 Vec3 shove(const Vec3& direction);

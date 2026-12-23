@@ -16,6 +16,7 @@
 #include "ui/hud_widgets.h"
 #include "hud_fx.h"
 #include "pvp.h"
+#include "pvp_bot_aim.h"
 #include "evolution_decoy.h"
 #include "evolution_dogs.h"
 #include "evolution_chaos.h"
@@ -166,7 +167,7 @@ static const WeaponDef WEAPONS[] = {
     // 7.62x39: heavy hitter, heavy climb, irons
     { "AK-47", 30, 90, 210, 37.0f, 600.0f, true,  deg2rad(2.30f), deg2rad(0.26f), 2.35f, 1.45f, 230.0f, 62.0f, 0, 1, 0, 0.0f, 100.0f, 0.70f, 2.0f, 0.72f },
     // .50 AE hand cannon: semi-auto, strong kick, quick to raise
-    { "DEAGLE .50", 7, 21, 42, 75.0f, 180.0f, false, deg2rad(2.10f), deg2rad(0.12f), 1.95f, 2.15f, 170.0f, 64.0f, 0, 1, 0, 18.0f, 75.0f, 0.60f, 2.0f, 0.75f },
+    { "DEAGLE .50", 7, 21, 42, 98.0f, 180.0f, false, deg2rad(2.10f), deg2rad(0.12f), 1.95f, 2.15f, 170.0f, 64.0f, 0, 1, 0, 18.0f, 75.0f, 0.60f, 2.0f, 0.75f },
     // Operator signature weapons: exceptional output, with distinct ammunition and handling costs.
     { "SPECTRE .300", 35, 72, 144, 40.0f, 650.0f, true, deg2rad(1.30f), deg2rad(0.10f), 2.55f, 0.90f, 280.0f, 58.0f, 0, 1, 1, 90.0f, 220.0f, 0.80f, 2.1f, 0.85f },
     { "BASTION 7.62", 90, 192, 288, 32.0f, 750.0f, true, deg2rad(3.00f), deg2rad(0.32f), 5.20f, 1.60f, 320.0f, 58.0f, 0, 1, 1, 140.0f, 280.0f, 0.85f, 1.8f, 0.90f },
@@ -187,7 +188,7 @@ static const WeaponDef WEAPONS[] = {
     { "ATLAS 7.62", 20, 60, 120, 46, 450, true, deg2rad(2.5f), deg2rad(.18f), 2.65f, 1.55f, 300, 56, 0, 1, 0, 65, 220, .78f, 2.0f, .80f },
     { "FRONTIER .45-70", 6, 24, 48, 88, 100, false, deg2rad(2.8f), deg2rad(.10f), 3.60f, 2.10f, 280, 55, 0, 1, 0, 75, 230, .78f, 2.2f, .85f },
     { "COACH 12", 2, 16, 32, 12, 150, false, deg2rad(7.5f), deg2rad(5.4f), 2.55f, 3.00f, 28, 62, 0, 10, 0, 6, 20, .10f, 1.4f, .80f },
-    { "MARSHAL .357", 6, 24, 48, 68, 200, false, deg2rad(2.1f), deg2rad(.17f), 2.85f, 1.80f, 190, 62, 0, 1, 0, 30, 110, .75f, 2.0f, .80f },
+    { "MARSHAL .357", 6, 24, 48, 88, 200, false, deg2rad(2.1f), deg2rad(.17f), 2.85f, 1.80f, 190, 62, 0, 1, 0, 30, 110, .75f, 2.0f, .80f },
     { "AR-01 VANGUARD", 30, 120, 240, 30, 720, true, deg2rad(1.85f), deg2rad(.16f), 2.18f, 1.02f, 240, 58, 0, 1, 1, 35, 125, .66f, 2.0f, .72f },
     { "AR-02 MORROW", 28, 112, 224, 28, 790, true, deg2rad(1.65f), deg2rad(.14f), 2.00f, .83f, 235, 60, 0, 1, 0, 30, 115, .64f, 2.0f, .72f },
     { "AR-03 BASTION", 25, 100, 200, 36, 600, true, deg2rad(2.15f), deg2rad(.19f), 2.68f, 1.33f, 270, 57, 0, 1, 1, 45, 155, .72f, 2.0f, .75f },
@@ -225,7 +226,7 @@ static const WeaponDef WEAPONS[] = {
     { "LMG-05 TEMPEST", 60, 180, 360, 30, 760, true, deg2rad(2.10f), deg2rad(.22f), 4.00f, 1.10f, 320, 60, 0, 1, 1, 45, 170, .67f, 2.0f, .72f },
     { "LMG-06 BULWARK", 150, 300, 600, 35, 600, true, deg2rad(3.00f), deg2rad(.30f), 6.80f, 1.65f, 300, 56, 0, 1, 1, 50, 180, .69f, 2.0f, .72f },
     { "RV-01 OUTLAW", 6, 36, 72, 68, 180, false, deg2rad(3.30f), deg2rad(.23f), 2.95f, 1.35f, 160, 62, 0, 1, 1, 20, 85, .65f, 2.0f, .72f },
-    { "RV-03 KINGSNAKE", 6, 24, 48, 96, 135, false, deg2rad(4.20f), deg2rad(.20f), 3.65f, 2.30f, 230, 58, 0, 1, 1, 25, 110, .70f, 2.0f, .72f },
+    { "RV-03 KINGSNAKE", 6, 24, 48, 125, 135, false, deg2rad(4.20f), deg2rad(.20f), 3.65f, 2.30f, 230, 58, 0, 1, 1, 25, 110, .70f, 2.0f, .72f },
     { "RV-04 PILGRIM", 6, 36, 72, 64, 195, false, deg2rad(3.20f), deg2rad(.25f), 2.85f, 1.25f, 145, 64, 0, 1, 1, 18, 75, .63f, 2.0f, .72f },
     { "SP-01 JAVELIN", 1, 5, 10, 4800, 30, false, deg2rad(5.0f), deg2rad(.70f), 3.80f, 3.10f, 650, 58, 2, 1, 0, 50, 250, .70f, 1.0f, 1.0f },
     { "SP-02 CYCLONE", 160, 320, 640, 24, 1100, true, deg2rad(3.90f), deg2rad(.65f), 6.40f, .85f, 250, 56, 0, 1, 1, 30, 120, .60f, 2.0f, .72f },
@@ -255,7 +256,7 @@ static const WeaponDef WEAPONS[] = {
     // Damage sits with the other hand cannons up close (DEAGLE 75 / MARSHAL 68 / Kingsnake 96) but
     // falls off far harder (68 -> ~26) and the 36 rpm cycle is the reload, so the self-knockback
     // launch, not the DPS, is what the gun is for.
-    { "FLINT-KNOCK", 1, 12, 24, 68.0f, 36.0f, false, deg2rad(2.60f), deg2rad(0.35f), 1.65f, 3.00f, 120.0f, 62.0f, 0, 1, 0, 12.0f, 45.0f, 0.38f, 2.0f, 0.75f }
+    { "FLINT-KNOCK", 1, 12, 24, 88.0f, 36.0f, false, deg2rad(2.60f), deg2rad(0.35f), 1.65f, 3.00f, 120.0f, 62.0f, 0, 1, 0, 12.0f, 45.0f, 0.38f, 2.0f, 0.75f }
 };
 static_assert(sizeof(WEAPONS)/sizeof(WEAPONS[0])==WEAPON_COUNT,"Every weapon needs gameplay stats");
 
@@ -393,6 +394,7 @@ struct Enemy {
     int faceId = 0;
     int operatorWeapon = -1;      // replicated held weapon; only operators use this
     int pvpBotId=0,pvpBotLife=0;
+    BotMind mind;                 // host-only senses and aim of a PvP bot (pvp_bot_aim.h)
     int coopBotId=0; // friendly Zombie companion; never a hostile or PvP participant
     WeaponPresentation presentation;
     float operatorPitch=0;
@@ -929,7 +931,7 @@ private:
     bool skyfallOn() const { return pvpOn() && pvpm.mode == PVP_SKYFALL; }
     void skyfallLoadout();
     void skyfallShove(int attacker, int victim);          // host: melee shove
-    void skyfallUpdate(float dt);                         // ring-outs and the shrinking deck
+    void skyfallUpdate(float dt);                         // ring-outs
     void skyfallDrawWorld();
     void skyfallDrawHud();
     int skyfallEpoch = -1, skyfallStage = 0;
@@ -1259,6 +1261,12 @@ private:
     std::string hostHandoffEncode() const;
     bool hostHandoffValidate(const std::string& payload);
     void hostHandoffAdopt(const std::string& payload);
+    // The host is gone (game_handoff.cpp): every way out of a dead session ends in the main menu, ready to host or join again.
+    void sessionEndToMenu(std::string notice);
+    bool sessionLostTick(float dt);          // true = the frame is finished
+    int sessionEndLeft() const;              // seconds before the automatic return, -1 while a reconnect is still possible
+    void drawSessionNotice();
+    float sessionEndT=0;
     void updateMenu(float dt);
     void updatePause(float dt);
     void drawPause();
@@ -1298,13 +1306,14 @@ private:
     void infectionClassInput();
     void infectionClassUpdate(float dt);
     bool infectionChooseClass(int id,int epoch,int life,int kind);
-    bool infectionLaunchSpit(int id,int epoch,int life,int request);
+    // Host only. target: where the glob should land (bots). from: set only for a camera ray, then from->target is just the look direction.
+    bool infectionLaunchSpit(int id,int epoch,int life,int request,const Vec3* target=nullptr,const Vec3* from=nullptr);
     void infectionSpitUpdate(float dt);
     void infectionSpitFlowUpdate();
     void infectionSpitRead(const std::string& line);
     void infectionSpitReply(int id,int life,int request,int result);
     bool infectionSpitWorld(const Vec3& origin,const Vec3& direction,float distance,float& hit,Vec3& normal) const;
-    bool infectionSpitOrigin(int id,Vec3& origin,Vec3& forward) const;
+    bool infectionSpitOrigin(int id,const Vec3& toward,Vec3& origin,Vec3& forward) const;
     bool infectionSpitDamage(int owner,int victim,float damage,const Vec3& source);
     void infectionPoisonUpdate(float from,float to);
     float infectionSpitRemaining() const;

@@ -38,7 +38,7 @@ bool menuMapAllowed(int map,int mode,int pvp) {
     if(map<0||map>=mapDefCount())return false;
     const bool dm=mode==MODE_DEATHMATCH;
     if(dm&&pvpModeRetired(pvp))return false;
-    if(dm&&pvp==PVP_INFECTION)return infectionMapSupported(map); // Infection plays on every visible map
+    if(dm&&pvp==PVP_INFECTION)return infectionMapSupported(map); // Infection skips the large and arena maps
     if((map==extractionMapId())!=(mode==MODE_EXTRACTION))return false;
     if(mode==MODE_EXTRACTION)return true;
     if(isDeathRaceMap(map)&&mode!=MODE_PRACTICE&&!(dm&&pvp==PVP_DEATH_RACE))return false;
@@ -764,8 +764,8 @@ void Game::menuActivate(int id) {
                 break;
             }
             if(net.active()&&!net.isHost()){menuNotice="WAITING FOR HOST TO START THE MATCH";menuNoticeT=4;break;}
-            if (gameMode == MODE_DEATHMATCH && (pvpSel == PVP_INFECTION||pvpSel==PVP_DEATH_RACE) && !net.active() && netChoice == 0) {
-                menuNotice = "THIS MODE REQUIRES A MULTIPLAYER LOBBY"; menuNoticeT = 4;
+            if (gameMode == MODE_DEATHMATCH && ((pvpSel == PVP_INFECTION&&pvpBotCount==0)||pvpSel==PVP_DEATH_RACE) && !net.active() && netChoice == 0) {
+                menuNotice = pvpSel == PVP_INFECTION ? "INFECTION NEEDS SOMEONE TO CHASE: ADD BOTS OR INVITE PLAYERS" : "THIS MODE REQUIRES A MULTIPLAYER LOBBY"; menuNoticeT = 5;
                 menuGo(PG_MULTI); menuSetRole(1); break;
             }
             if (mu.page == PG_PLAY) { netChoice = 0; if (net.active()) net.leave(); }

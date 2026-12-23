@@ -78,7 +78,7 @@ void Game::deathRaceDraw(bool shadow){
     if(!deathRaceOn()||!raceRt.ready)return;Shader& shader=shadow?shadowShader:sceneShader;shader.use();
     if(!shadow){shader.set1i("uUseTex",0);shader.set1i("uUseNormal",0);shader.set1i("uUseRough",0);shader.set1i("uOperatorSurface",0);shader.set1i("uFaceMask",0);shader.set1f("uDetail",0);shader.set1f("uHeat",0);shader.set1f("uEmissive",0);shader.set3f("uBaseColor",1,1,1);shader.set1f("uRoughness",.48f);shader.set1f("uSpecular",.45f);}
     const int ownTeam=race.teamOf(pvpLocalId()),ownRole=race.roleOf(pvpLocalId());
-    for(int t=0;t<DeathRaceState::MAX_CARS;t++){const auto& car=raceRt.visual[t];if(car.respawn>0)continue;auto& mesh=deathRaceModel(t);
+    for(int t=0;t<race.carCount;t++){const auto& car=raceRt.visual[t];if(car.respawn>0)continue;auto& mesh=deathRaceModel(t);
         const bool hideCabin=!shadow&&t==ownTeam&&deathRaceViewInCabin();
         Mat4 root=deathRaceTransform(car);
         shader.setMat4("uModel",root);

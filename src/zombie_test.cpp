@@ -3,6 +3,7 @@
 #include <unordered_map>
 #include "game.h"
 #include "zombie_balance.h"
+#include "extraction_assets.h"
 
 #include <cmath>
 #include <cstdio>
@@ -1629,8 +1630,8 @@ int Game::runZombieTests() {
     }
 
     // ------------------------------------------------------------------ T25: DEAGLE table
-    report("T25 DEAGLE does 75 body damage at 180 rpm",
-           std::fabs(WEAPONS[W_DEAGLE].damage - 75.0f) < 0.01f && std::fabs(WEAPONS[W_DEAGLE].rpm - 180.0f) < 0.01f,
+    report("T25 DEAGLE does 98 body damage at 180 rpm",
+           std::fabs(WEAPONS[W_DEAGLE].damage - 98.0f) < 0.01f && std::fabs(WEAPONS[W_DEAGLE].rpm - 180.0f) < 0.01f,
            "dmg %d rpm %d", (int)WEAPONS[W_DEAGLE].damage, (int)WEAPONS[W_DEAGLE].rpm);
 
     runAiTests(*this, g_pass, g_fail);
@@ -1819,6 +1820,30 @@ int Game::runZombieTests() {
     { extern int runShopChecks(Game&); g_fail += runShopChecks(*this); }   // shop.cpp: wall buys, mystery box, pack-a-punch
     { extern int runZombieVarietyChecks(Game&); g_fail += runZombieVarietyChecks(*this); }   // zombie_boss.cpp: screamer + boss wave
     { extern int runZombieCoopChecks(Game&); g_fail += runZombieCoopChecks(*this); }
+
+    // Authored zombie mesh: render-only view for shamblers / runners, hit zones on the drawn joints.
+    for (int kind : {ZK_SHAMBLER, ZK_RUNNER, ZK_BRUTE, ZK_CRAWLER}) {
+        resetAll();
+        Enemy z = makeZombie(kind, Vec3(0, 0, -5));
+        z.yaw = 0; z.zVariant = 0;
+        const bool plain = kind == ZK_SHAMBLER || kind == ZK_RUNNER;
+        Enemy view;
+        const bool viewed = zombieImportedView(z, view);
+        report("T60 plain zombies use the authored mesh without becoming Extraction creatures", viewed == plain && z.creature < 0 && (!plain || view.creature >= 0), "kind %d viewed %d", kind, viewed);
+        if (!plain) continue;
+        Vec3 za[ZA_COUNT];
+        const bool zones = zombieImportedZones(z, gameTime, za);
+        report("T61 the authored zombie mesh loads and yields its joints", zones, "kind %d", kind);
+        if (!zones) continue;
+        enemies.clear(); enemies.push_back(z);
+        auto shoot = [&](const Vec3& local) {
+            float t = 0, mult = 0; int idx = -1;
+            const Vec3 at = z.pos + local * z.scale;
+            return rayEnemy(at - Vec3(0, 0, 4), Vec3(0, 0, 1), 20.0f, t, idx, mult) ? (int)std::lround(mult * 10) : 0;
+        };
+        const int head = shoot(za[ZA_HEAD]), belly = shoot(za[ZA_BELLY]), shin = shoot((za[ZA_KNEE_R] + za[ZA_FOOT_R]) * 0.5f), air = shoot(Vec3(0, 2.4f, 0));
+        report("T62 rays at the drawn head / belly / shin score head / torso / limb damage, above it nothing", head == 26 && belly == 10 && shin == 7 && air == 0, "%d %d %d %d", head, belly, shin, air);
+    }
 
     resetAll();
     logLine("[zombietest] ---- %d passed, %d failed ----", g_pass, g_fail);

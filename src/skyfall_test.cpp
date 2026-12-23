@@ -24,14 +24,12 @@ int runSkyfallTests(Game&) {
     for (int m = 0; m < mapDefCount(); m++) if (m != skyfallMapId()) if (const auto* r = pvpRulesForMap(m)) elsewhere |= r->supports(PVP_SKYFALL);
     check("no other map offers SKYFALL", !elsewhere);
 
-    // ---- shrink schedule, spawns, bots
-    float next = 0;
-    check("full deck for the first minute", close(sky::radiusAt(0), 14) && close(sky::radiusAt(59), 14) && sky::stageAt(59) == 0);
-    check("the ring interpolates to each stage", sky::radiusAt(65) < 14 && sky::radiusAt(65) > 10.5f && close(sky::radiusAt(70), 10.5f) && close(sky::radiusAt(240), 5) && sky::stageAt(240) == 4);
-    check("five-second warning names the next radius", close(sky::warnIn(57, &next), 3) && close(next, 10.5f) && sky::warnIn(30) < 0);
-    check("respawns stay inside the ring", close(sky::clampSpawn({8, 14, 0}, 5).x, 3) && close(sky::clampSpawn({2, 14, 0}, 5).x, 2) && close(sky::spawnRadius(14), 8));
+    // ---- fixed platform, spawns, bots
+    bool spawnsFit = true;
+    for (const auto& s : arena->ffa) spawnsFit &= close(std::sqrt(s.pos.x * s.pos.x + s.pos.z * s.pos.z), 8);
+    check("spawns sit well inside the deck", spawnsFit);
     check("near, far and downward hits all shove the same", close(sky::shove({26, 9, 0}).x, sky::SHOVE_FLAT) && close(sky::shove({.5f, -9, 0}).x, sky::SHOVE_FLAT) && close(sky::shove({5, 4, 0}).y, sky::SHOVE_UP) && close(sky::shove({}).y, sky::SHOVE_UP));
-    check("bots recover from the rim and never aim outside", sky::botGoal({13, 14, 0}, {0, 14, 0}, true).x < 11 && sky::botGoal({6, 14, 0}, {12, 14, 0}, true, 14, 1).x <= 13.01f);
+    check("bots recover from the rim and never aim outside", sky::botGoal({13, 14, 0}, {0, 14, 0}, true).x < 11 && sky::botGoal({6, 14, 0}, {12, 14, 0}, true, sky::RADIUS, 1).x <= 13.01f);
 
     // ---- match rules
     {
@@ -110,14 +108,20 @@ int runSkyfallTests(Game&) {
         check("a centre hit always moves you at least a third of the deck", g.player.pos.x > 7.f && g.player.pos.x < sky::RADIUS && g.player.onGround);
         g.player.launch = rpg::Launch(); g.player.vel = {};
     }
-    // Standing outside the shrunken ring: grace first, then the floor goes.
-    g.pvpm.t = 80;
+    // The platform never changes size, and only falling off it ends a life.
+    bool fixed = true;
+    for (float t : {0.f, 57.f, 80.f, 165.f, 239.f}) { g.pvpm.t = t; fixed &= close(g.pvpm.skyfallRadius(), sky::RADIUS); }
+    check("the platform is full size from first second to last", fixed);
+    g.pvpm.t = 220;
     g.player.pos = {13, sky::PLATFORM_Y, 0};
     g.skyfallUpdate(.016f);
-    const bool grace = g.pvpm.find(me)->alive;
-    g.pvpm.t += sky::OUTSIDE_GRACE + .1f;
+    g.pvpm.t += 5;
     g.skyfallUpdate(.016f);
-    check("three seconds outside the ring ends the life", grace && !g.pvpm.find(me)->alive && g.state == ST_DEAD);
+    check("the rim stays safe to stand on late in the match", g.pvpm.find(me)->alive);
+    g.player.pos = {15, sky::KILL_Y - 1, 0};
+    g.skyfallUpdate(.016f);
+    check("falling off still rings you out", !g.pvpm.find(me)->alive && g.state == ST_DEAD);
+    check("no beacon lamps around the deck", g.lamps.empty());
     // Bots fight, fall and respawn on their own.
     bool sane = true;
     for (int i = 0; i < 60 * 40 && !g.pvpm.over; i++) {

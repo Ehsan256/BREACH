@@ -5,32 +5,6 @@
 #include <cmath>
 
 namespace sky {
-float radiusAt(float t) {
-    float from = RADIUS;
-    for (const Stage& stage : STAGES) {
-        if (t < stage.startAt) return from;
-        if (t < stage.startAt + SHRINK_SECONDS) return from + (stage.radius - from) * (t - stage.startAt) / SHRINK_SECONDS;
-        from = stage.radius;
-    }
-    return from;
-}
-int stageAt(float t) {
-    int stage = 0;
-    for (int i = 0; i < STAGE_COUNT; i++) if (t >= STAGES[i].startAt) stage = i + 1;
-    return stage;
-}
-float warnIn(float t, float* nextRadius) {
-    for (const Stage& stage : STAGES) if (t >= stage.startAt - WARN_SECONDS && t < stage.startAt) {
-        if (nextRadius) *nextRadius = stage.radius;
-        return stage.startAt - t;
-    }
-    return -1.f;
-}
-Vec3 clampSpawn(const Vec3& pos, float safeRadius) {
-    const float r = std::sqrt(pos.x * pos.x + pos.z * pos.z), want = spawnRadius(safeRadius);
-    if (r <= want || r < .01f) return pos;
-    return Vec3(pos.x * want / r, pos.y, pos.z * want / r);
-}
 Vec3 shove(const Vec3& direction) {
     const float flat = std::sqrt(direction.x * direction.x + direction.z * direction.z);
     if (!(flat > 1e-4f) || !std::isfinite(flat)) return Vec3(0, SHOVE_UP, 0);
@@ -73,7 +47,7 @@ Vec3 botGoal(const Vec3& pos, const Vec3& enemy, bool hasEnemy, float safeRadius
             goal.z += to.x / d * side;
         }
     }
-    // Never set a goal outside the safe ring.
+    // Never set a goal outside the deck margin.
     const float gr = std::sqrt(goal.x * goal.x + goal.z * goal.z);
     if (gr > safe - 1.f && gr > .01f) { goal.x *= (safe - 1.f) / gr; goal.z *= (safe - 1.f) / gr; }
     goal.y = PLATFORM_Y;
@@ -81,7 +55,7 @@ Vec3 botGoal(const Vec3& pos, const Vec3& enemy, bool hasEnemy, float safeRadius
 }
 } // namespace sky
 
-float PvpMatch::skyfallRadius() const { return mode == PVP_SKYFALL ? sky::radiusAt(t) : sky::RADIUS; }
+float PvpMatch::skyfallRadius() const { return sky::RADIUS; }
 void PvpMatch::skyfallKnock(int attacker, int victim, int weapon) {
     PvpPlayer* v = find(victim);
     if (mode != PVP_SKYFALL || attacker == victim || attacker < 0 || !v) return;

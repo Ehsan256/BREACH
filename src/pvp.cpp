@@ -57,7 +57,7 @@ const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "SURVIVE THE OUTBREAK, OR INFECT EVERY SURVIVOR",
     "ONE DRIVES, ONE SHOOTS. THE FIRST CAR ACROSS THE LINE WINS",
     "",
-    "SHOVE RIVALS OFF THE SHRINKING PLATFORM. FIRST TO 6 RING-OUTS WINS"
+    "SHOVE RIVALS OFF THE PLATFORM. FIRST TO 6 RING-OUTS WINS"
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -301,14 +301,14 @@ bool PvpMatch::canDamage(int attacker, int victim) const {
 }
 void PvpMatch::noteFire(int id, bool hit, bool head) {
     PvpPlayer* p = find(id); if (!p) return;
-    p->shots++;
+    p->shots++;p->firedAt=t;
     if (hit) p->hits++;
     if (head) p->headshots += 0;                             // headshots are counted per kill (see kill())
     p->protectUntil = std::min(p->protectUntil, t);          // firing ends spawn protection
 }
 void PvpMatch::setStats(int id, int shots, int hits, int headshots) {
     PvpPlayer* p = find(id); if (!p) return;
-    if (shots > p->shots) p->protectUntil = std::min(p->protectUntil, t);
+    if (shots > p->shots) {p->protectUntil = std::min(p->protectUntil, t);p->firedAt=t;}
     p->shots = shots; p->hits = hits;
     if (headshots > p->headshots) p->headshots = headshots;
 }
@@ -578,7 +578,7 @@ void PvpMatch::checkEnd() {
 // The standings as a winner, for every way a match can end. A full tie is a draw.
 void PvpMatch::decideWinner() {
     winnerTeam = -1;
-    if (!pvpIndividualMode(mode)) { winnerTeam = teamScore[0] == teamScore[1] ? -1 : teamScore[0] > teamScore[1] ? 0 : 1; return; }
+    if (teamMode()) { winnerTeam = teamScore[0] == teamScore[1] ? -1 : teamScore[0] > teamScore[1] ? 0 : 1; return; }
     auto key = [&](const PvpPlayer& q) {
         if (mode == PVP_ROCKET_RIOT) return std::make_tuple(q.kills, 0, 0);                  // only kills decide
         if (mode == PVP_JUGGERNAUT) return std::make_tuple(q.score, 0, 0);
@@ -668,7 +668,6 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     }
     if (out.spawn.index < 0) out.spawn = pvpPickSpawn(*rules, mode, p->team, enemies, friends, los, hist[h]);
     if ((mode==PVP_CASTEL||mode==PVP_TRAIN||mode==PVP_KNOCKOUT||mode==PVP_INFECTION) && out.spawn.index<0) { p->alive=false; p->respawnAt=t+1; return out; }
-    if (mode == PVP_SKYFALL && out.spawn.index >= 0) out.spawn.spawn.pos = sky::clampSpawn(out.spawn.spawn.pos, skyfallRadius());
     castleRelease(id);
     p->knockBy = -1;
     p->alive = true; p->respawnAt = -1;
@@ -730,16 +729,16 @@ PvpSummary PvpMatch::summary() const {
     PvpSummary s;
     s.mode = mode; s.winnerTeam = winnerTeam; s.winnerPlayer = winnerPlayer; s.duration = t;
     s.teamScore[0] = teamScore[0]; s.teamScore[1] = teamScore[1];
-    s.draw = over && (pvpIndividualMode(mode) ? winnerPlayer < 0 : winnerTeam < 0);
+    s.draw = over && (!teamMode() ? winnerPlayer < 0 : winnerTeam < 0);
     for (auto& p : pl) {
         if (!p.present) continue;
         PvpRow r;
         r.teamwork=p.teamwork;r.teamwork.incoming.clear();
-        r.id = p.id; r.team = pvpIndividualMode(mode) ? -1 : p.team; r.kills = p.kills; r.deaths = p.deaths; r.score = mode==PVP_ROCKET_RIOT?p.kills:p.score;
+        r.id = p.id; r.team = !teamMode() ? -1 : p.team; r.kills = p.kills; r.deaths = p.deaths; r.score = mode==PVP_ROCKET_RIOT?p.kills:p.score;
         r.name = p.name; r.infection = p.infection; r.objective = p.objective; r.damage = (int)std::lround(p.damage);
         r.accuracy = p.shots > 0 ? clampInt((int)std::lround(100.0f * p.hits / p.shots), 0, 100) : -1;
         r.headshotPct = p.kills > 0 ? clampInt((int)std::lround(100.0f * p.headshots / p.kills), 0, 100) : -1;
-        r.winnerSide = s.draw ? true : (pvpIndividualMode(mode) ? p.id == winnerPlayer : p.team == winnerTeam);
+        r.winnerSide = s.draw ? true : (!teamMode() ? p.id == winnerPlayer : p.team == winnerTeam);
         s.rows.push_back(r);
     }
     std::stable_sort(s.rows.begin(), s.rows.end(), [](const PvpRow& a, const PvpRow& b) {
@@ -771,7 +770,7 @@ PvpSummary PvpMatch::summary() const {
     if (!over) s.headline = "MATCH IN PROGRESS";
     else if (s.draw) s.headline = "DRAW";
     else if (mode == PVP_INFECTION) s.headline = winnerTeam == INFECTION_INFECTED ? "INFECTION COMPLETE" : "HUMANITY SURVIVES";
-    else if (pvpIndividualMode(mode)) { const PvpPlayer* w = find(winnerPlayer); s.headline = (w ? w->name : std::string("PLAYER")) + " WINS"; }
+    else if (!teamMode()) { const PvpPlayer* w = find(winnerPlayer); s.headline = (w ? w->name : std::string("PLAYER")) + " WINS"; }
     else s.headline = std::string(pvpTeamName(winnerTeam,mode)) + " WINS";
     return s;
 }
@@ -1011,10 +1010,10 @@ bool Game::pvpStart(int mode) {
     }
     if(mode==PVP_DEATH_RACE){if(net.active()&&net.peerCount()>4)return false;pvpBotCount=0;botRoster.clear();}
     if (mode == PVP_INFECTION) {
-        if (!net.active() || net.coop() || !infectionMapSupported(mapIndex)) return false;
-        pvpBotCount = 0;
+        // LAN, or offline with bots to play against (deploy() opens a local session for that).
+        const bool hasBots=botRosterCustom?!botRoster.empty():pvpBotCount>0;
+        if ((net.active()&&net.coop()) || (!net.active()&&!hasBots) || !infectionMapSupported(mapIndex)) return false;
         infectionSupplyEvent = 0;
-        botRoster.clear();
         infectionRules = r ? *r : PvpRules();
         infectionRules.modeMask |= 1u << PVP_INFECTION;
         if (!r) for (int i = 0; i < 9; ++i) {
@@ -1362,7 +1361,7 @@ void Game::pvpUpdate(float dt) {
     if (authority) {
         if(juggernautOn())juggernautUpdate(0);
         pvpWorldRequests();pvpTickVitals(dt);
-        if(!huntOn()&&!christmasOn()&&!infectionOn()&&!deathRaceOn())updatePvpBots(dt);
+        if(!huntOn()&&!christmasOn()&&!deathRaceOn())updatePvpBots(dt);
         if (!huntOn()&&!christmasOn()&&state == ST_DEAD && !pvpGrant) { const PvpPlayer* lp = pvpm.find(me); if (lp && lp->alive) pvpHandleKill(-1, me, false); }
         auto los = [this](const Vec3& a, const Vec3& b) { return lineOfSight(a, b); };
         std::vector<PvpRespawn> rs = pvpm.tick(dt, los);

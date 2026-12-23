@@ -10,7 +10,10 @@ void Game::deathRaceRushHud(){
     const int own=race.teamOf(pvpLocalId());
     if(own<0)return;
     const auto& c=race.cars[own];const auto& r=c.rush;
-    const auto& p=race.potato;const auto& enemy=race.cars[1-own];
+    const auto& p=race.potato;
+    int hooker=race.rivalOf(own);
+    for(int u=0;u<race.carCount;++u)if(u!=own&&race.cars[u].rush.hook>0&&circuit::hookRival(race,u)==own)hooker=u;
+    const auto& enemy=race.cars[hooker];
     const float s=std::min(width/1280.f,height/720.f);
     const Vec4 dark(.015f,.028f,.05f,.91f),amber(1,.74f,.16f,1),red(1,.27f,.10f,1),cyan(.28f,.89f,1,1),white(.95f,.98f,1,1);
     auto badge=[&](float center,float y,float w,const std::string& text,Vec4 color,float fill=1){
@@ -61,7 +64,7 @@ void Game::deathRaceRushHud(){
         const auto label=raceRt.revengeBanner>0?"REVENGE ACTIVATED":"REVENGE  /  FREE NITRO";
         badge(box,101,286,std::string(label)+"  "+std::to_string(int(std::ceil(r.revenge)))+" S",red,r.revenge/revengeTime);
     }
-    if(enemy.rush.hook>0)badge(box,134,286,"HOOKED  /  SHARP TURN OR GUARD",red,enemy.rush.hook/hookSeconds);
+    if(enemy.rush.hook>0&&(race.carCount==2||circuit::hookRival(race,hooker)==own))badge(box,134,286,"HOOKED  /  SHARP TURN OR GUARD",red,enemy.rush.hook/hookSeconds);
     else if(r.hook>0)badge(box,134,286,"CABLE ATTACHED",cyan,r.hook/hookSeconds);
     if(r.skid!=0)badge(box,166,286,r.skid>0?"OIL  /  STEER LEFT":"OIL  /  STEER RIGHT",amber,std::fabs(r.skid)/1.45f);
 
@@ -177,7 +180,7 @@ void Game::deathRaceRushEffects(float dt){
             }
         }
     }else raceRt.storm=0;
-    for(int t=0;t<2;++t){
+    for(int t=0;t<race.carCount;++t){
         const auto& c=raceRt.visual[t];const auto& r=c.rush;const auto& before=raceRt.effects[t].rush;
         if(!first){
             if(t==own&&r.finalLap&&!before.finalLap){raceRt.finalBanner=3;audio.play(SND_WAVE_START,.63f,0,1.18f);}
@@ -185,7 +188,8 @@ void Game::deathRaceRushEffects(float dt){
             if(r.hook>0){
                 raceRt.cableSound[t]-=dt;
                 if(before.hook<=0||raceRt.cableSound[t]<=0){
-                    const float tension=clampf(length(c.pos-raceRt.visual[1-t].pos)/hookRange,0,1);
+                    const int towed=circuit::hookRival(race,t);
+                    const float tension=clampf(length(c.pos-raceRt.visual[towed>=0?towed:race.rivalOf(t)].pos)/hookRange,0,1);
                     audio.play(SND_RACE_HOOK,before.hook<=0?.55f:.13f,0,.86f+tension*.36f);
                     raceRt.cableSound[t]=.84f-.3f*tension;
                 }

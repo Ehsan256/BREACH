@@ -793,7 +793,7 @@ void Net::lobbyVote(int idx) {
     if (m_role == NET_HOST) lobbyCtl.vote(m_id, idx);
     else if (m_role == NET_CLIENT && m_status == NET_READY) sendRel(m_hostAddr, "LVOT " + std::to_string(idx));
 }
-void Net::announceNextMap(int mapId) { if (m_role == NET_HOST&&requireMap(mapId)) sendRelAll("NM " + std::to_string(mapId)); }
+void Net::announceNextMap(int mapId) { if (m_role == NET_HOST&&requireMap(mapId)) { m_mapSwitch = true; sendRelAll("NM " + std::to_string(mapId)); } }
 
 void Net::relayVoice(const std::string& line, int srcId, int ch, const sockaddr_in* except) {
     NetPlayer* sp = find(srcId);
@@ -813,6 +813,9 @@ void Net::sendVoice(int ch, uint32_t seq, const std::vector<uint8_t>& frame) {
     else if (m_role == NET_HOST) relayVoice(voiceEncodeLine(ch, seq, frame, m_id), m_id, ch, nullptr);
 }
 void Net::leave() {
+    // After a committed transfer the members already follow the new host.
+    const bool closing=m_role==NET_HOST&&m_handoff.phase<2&&!m_mapSwitch;
+    m_joined=m_mapSwitch=false;
     m_handoff=NetHandoffState();handoffPromoted=handoffRetired=handoffChanged=false;handoffPayload.clear();handoffStatus.clear();
     m_resumeToken.clear();m_resumeKeys.clear();reconnectPending=false;m_reconnectStarted=m_reconnectNext=0;
     sessionStarted=sessionFresh=false;sessionRevision=0;m_sessionBody.clear();m_sessionJoined=-1;
@@ -836,6 +839,7 @@ void Net::leave() {
             snprintf(msg, sizeof(msg), "BYE %d", m_id);
             for (int i = 0; i < 3; i++) sendTo(m_hostAddr, msg);      // fire and forget: a few copies, a lost BYE would leave a ghost player until the 12 s timeout
         }
+        if (closing) for (int i = 0; i < 3; i++) for (auto& p : m_peers) sendTo(p, "HBYE");   // clients end the session now instead of waiting out the reconnect grace
         closesocket(m_sock);
     }
     m_sock = INVALID_SOCKET;
@@ -1132,6 +1136,14 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
 
 void Net::handle(const char* line, const sockaddr_in& from, float now) {
     if(handoffHandle(line,from,now))return;
+    // The host closed the session. Read before the transfer gate: a host may also quit while it prepares one.
+    if(strcmp(line,"HBYE")==0) {
+        if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
+        m_handoff=NetHandoffState();m_resumeToken.clear();reconnectPending=false;m_reconnectStarted=m_reconnectNext=0;m_joinPhase=0;
+        m_status=NET_FAILED;m_statusText="THE HOST LEFT THE SESSION";
+        logLine("net: the host closed the session");
+        return;
+    }
     // During transfer only authenticated control and reliable acknowledgements
     // may advance. Dropped gameplay intents must never spend after promotion.
     if(handoffBusy()&&strncmp(line,"R ",2)&&strncmp(line,"K ",2))return;
@@ -1227,6 +1239,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         me.rx = 0; me.ry = 0; me.rz = 25;
         m_players.push_back(me);
         m_status = NET_READY;
+        m_joined = true;
         m_statusText = "CONNECTED";
         m_joinPhase = 0;
         m_lastHost = realNow();
@@ -2195,7 +2208,7 @@ void Net::update(float) {
     joinTick();
     if(m_role==NET_CLIENT&&m_status==NET_LOST&&!m_resumeToken.empty()&&kickedText.empty()) {
         if(!m_reconnectStarted)m_reconnectStarted=now;
-        if(now-m_reconnectStarted>20.f){m_status=NET_FAILED;m_statusText="RECONNECT GRACE EXPIRED";m_resumeToken.clear();}
+        if(now-m_reconnectStarted>20.f){m_status=NET_FAILED;m_statusText="CONNECTION TO THE HOST WAS LOST";m_resumeToken.clear();}
         else if(now>=m_reconnectNext) {
             m_reconnectNext=now+.35f;
             std::string proof=m_authNonce.empty()?"-":netxPasswordProof(m_authNonce,m_joinPw);

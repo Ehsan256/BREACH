@@ -47,14 +47,16 @@ bool DeathRaceState::triggerTrap(int index,int actor){
     const int team=teamOf(actor);
     if(phase!=DR_RACING||!weaponsLive(team)||!hazard::armed(*this,index))return false;
     trapAt[index]=time;trapHits[index]=0;
-    trapLap[index]=std::max(cars[0].passed,cars[1].passed)/DEATH_RACE_GATES;
+    int lead=0;for(int t=0;t<carCount;++t)lead=std::max(lead,cars[t].passed);
+    trapLap[index]=lead/DEATH_RACE_GATES;
     ++event;return true;
 }
 
 void DeathRaceState::hazardTick(float dt){
     if(!hazard::enabled(*this))return;
-    const int leaderLap=std::max(cars[0].passed,cars[1].passed)/DEATH_RACE_GATES;
-    for(int t=0;t<2;++t){auto& c=cars[t];
+    int lead=0;for(int t=0;t<carCount;++t)lead=std::max(lead,cars[t].passed);
+    const int leaderLap=lead/DEATH_RACE_GATES;
+    for(int t=0;t<carCount;++t){auto& c=cars[t];
         if(raceArcade::running(c)&&hazard::inStorm(time,deathRaceProject(c.pos).distance))
             c.nitro=std::min(config.nitroCapacity,c.nitro+hazard::stormCharge*dt);
     }
@@ -67,7 +69,7 @@ void DeathRaceState::hazardTick(float dt){
         if(age>=hazard::warnSeconds+hazard::activeSeconds){trapAt[i]=-1;trapSpent[i]=true;++event;continue;}
         if(age<hazard::warnSeconds)continue;
         const auto zone=hazard::zone(i);
-        for(int t=0;t<2;++t){
+        for(int t=0;t<carCount;++t){
             auto& c=cars[t];
             if((trapHits[i]&(1<<t))||!raceArcade::running(c)||c.protect>0||c.rush.route>=0)continue;
             const Vec3 offset=c.pos-zone.pos;

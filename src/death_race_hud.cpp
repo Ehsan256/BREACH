@@ -8,18 +8,21 @@
 #include <cmath>
 #include <cstdio>
 
+const char* deathRaceCarName(int car){return car==0?"BLUE":car==1?"RED":"GREEN";}
+Vec4 deathRaceCarColor(int car){return car<2?pvpTeamColor(car):Vec4(.35f,.86f,.46f,1);}
+
 void Game::deathRaceHud(){
     if(!deathRaceOn()||state==ST_PAUSE)return;const auto* p=pvpm.find(pvpLocalId());if(!p)return;const auto* car=deathRaceVehicle(p->id,true);if(!car)return;
     const int own=race.teamOf(p->id);
     if(own<0)return;
     const bool driver=race.roleOf(p->id)==DR_DRIVER;
     const auto& crew=race.cars[own];
-    const auto& rival=race.cars[1-own];
+    const auto& rival=race.cars[race.rivalOf(own)];
     const auto& a=crew.arcade;
     const float s=std::min(width/1280.f,height/720.f),w=360*s;
     // The driver's physical instruments occupy the lower center of the view.
     const float x=driver?width-w-24*s:width*.5f-w*.5f,y=driver?245*s:height-154*s;
-    const Vec4 ink(.9f,.95f,1,1),gold(1,.77f,.25f,1),dim(.48f,.58f,.68f,1),team=pvpTeamColor(p->team);
+    const Vec4 ink(.9f,.95f,1,1),gold(1,.77f,.25f,1),dim(.48f,.58f,.68f,1),team=deathRaceCarColor(own);
     if(!wpnMenuOpen){
         const float left=18*s,top=18*s,mw=154*s,mh=166*s;
         hud.rect(left,top,mw,mh,{.025f,.045f,.06f,.90f});
@@ -33,10 +36,10 @@ void Game::deathRaceHud(){
                 hud.line(a.x,a.y,b.x,b.y,1.6f*s,crew.rush.route==route?gold:dim);
             }
         }
-        for(int t=0;t<2;++t){
+        for(int t=0;t<race.carCount;++t){
             const auto at=map(raceRt.visual[t].pos);
             if(race.potato.carrier==t)hud.rect(at.x-5*s,at.y-5*s,10*s,10*s,gold);
-            hud.rect(at.x-3*s,at.y-3*s,6*s,6*s,pvpTeamColor(t));
+            hud.rect(at.x-3*s,at.y-3*s,6*s,6*s,deathRaceCarColor(t));
         }
         for(int i=0;i<DEATH_RACE_PICKUPS;++i)if(crew.pickupTimers[i]<=0){const auto& item=deathRacePickups()[i];const auto at=map(item.pos);const Vec3 color=deathRacePickupColor(item.kind);hud.rect(at.x-1.5f*s,at.y-1.5f*s,3*s,3*s,{color.x,color.y,color.z,1});}
         const auto start=map(deathRaceGate(0));hud.rect(start.x-5*s,start.y-1*s,10*s,2*s,gold);
@@ -47,6 +50,7 @@ void Game::deathRaceHud(){
         }
         hud.text(fontSmall,left+8*s,top+mh-18*s,.34f*s,pvpTeamColor(0),"BLUE");
         hud.text(fontSmall,left+mw-40*s,top+mh-18*s,.34f*s,pvpTeamColor(1),"RED");
+        if(race.carCount==3)hud.text(fontSmall,left+mw*.5f-18*s,top+mh-18*s,.34f*s,deathRaceCarColor(2),"GREEN");
     }
     auto text=[&](float ox,float oy,const std::string& str,float size,Vec4 color){const float scale=std::min(size*s/24,(w-ox*s)/std::max(1.f,fontSmall.measure(str,1)));hud.text(fontSmall,x+ox*s,y+oy*s,scale,color,str);};
     const float charge=clampf(car->nitro/race.config.nitroCapacity,0,1);
@@ -67,8 +71,8 @@ void Game::deathRaceHud(){
     if(raceRt.noticeTime>0&&race.phase==DR_RACING&&!wpnMenuOpen&&a.warning<=0)
         hud.centered(fontSmall,mid,245*s,noticeScale,ink,raceRt.notice);
     hud.rect(x-12*s,y-10*s,w+24*s,124*s,{.025f,.045f,.06f,.90f});hud.rect(x-12*s,y-10*s,4*s,124*s,team);
-    char line[180];const char* role=race.solo(p->team)?"SOLO / DRIVER + GUNNER":race.roleOf(p->id)==DR_DRIVER?"DRIVER":"REAR GUNNER";
-    snprintf(line,sizeof line,"%s  /  %s",p->team==0?"WARDEN":"RAVAGER",role);text(0,0,line,12,team);
+    char line[180];const char* role=race.solo(own)?"SOLO / DRIVER + GUNNER":race.roleOf(p->id)==DR_DRIVER?"DRIVER":"REAR GUNNER";
+    snprintf(line,sizeof line,"%s  /  %s",race.carCount==3?deathRaceCarName(own):p->team==0?"WARDEN":"RAVAGER",role);text(0,0,line,12,team);
     snprintf(line,sizeof line,"%03.0f KM/H     LAP %d / %d     GATE %02d / %d",std::fabs(car->speed)*3.6f,std::min(race.config.laps,car->passed/DEATH_RACE_GATES+1),race.config.laps,car->passed%DEATH_RACE_GATES,DEATH_RACE_GATES);text(0,21,line,12,ink);
     hud.rect(x,y+43*s,w,7*s,{.13f,.16f,.19f,1});hud.rect(x,y+43*s,w*clampf(car->health/race.config.health,0,1),7*s,car->health<race.config.health*.3f?Vec4(1,.22f,.13f,1):team);
     snprintf(line,sizeof line,"ARMOR %04.0f / %.0f",car->health,race.config.health);text(0,54,line,11,ink);
@@ -101,8 +105,8 @@ void Game::deathRaceHud(){
     }
     // Full-course strip: progress comes from validated checkpoints, never just
     // the nearest road segment. Two independent rows remain readable on ties.
-    for(int t=0;t<2;t++){const float yy=125*s+t*22*s,bar=280*s,xx=width*.5f-bar*.5f;hud.rect(xx,yy,bar,7*s,{.08f,.12f,.16f,.9f});float u=clampf(deathRaceProgress(race.cars[t])/(deathRaceTrackLength()*race.config.laps),0,1);hud.rect(xx,yy,std::max(4*s,bar*u),7*s,pvpTeamColor(t));
-        snprintf(line,sizeof line,"%s  %02d/%02d",t?"RED":"BLUE",race.cars[t].passed,race.config.laps*DEATH_RACE_GATES);hud.text(fontSmall,xx-100*s,yy-3*s,.40f*s,pvpTeamColor(t),line);}
+    for(int t=0;t<race.carCount;t++){const float yy=125*s+t*(race.carCount==3?16:22)*s,bar=280*s,xx=width*.5f-bar*.5f;hud.rect(xx,yy,bar,7*s,{.08f,.12f,.16f,.9f});float u=clampf(deathRaceProgress(race.cars[t])/(deathRaceTrackLength()*race.config.laps),0,1);hud.rect(xx,yy,std::max(4*s,bar*u),7*s,deathRaceCarColor(t));
+        snprintf(line,sizeof line,"%s  %02d/%02d",deathRaceCarName(t),race.cars[t].passed,race.config.laps*DEATH_RACE_GATES);hud.text(fontSmall,xx-100*s,yy-3*s,.40f*s,deathRaceCarColor(t),line);}
     const float progress=deathRaceProgress(crew),difference=progress-deathRaceProgress(rival);
     const int seconds=int(std::ceil(race.left));
     snprintf(line,sizeof line,"%02d:%02d  /  %s  %.0f M",seconds/60,seconds%60,std::fabs(difference)<1?"LEVEL":difference>0?"AHEAD":"BEHIND",std::fabs(difference));
@@ -111,7 +115,7 @@ void Game::deathRaceHud(){
     deathRaceRushHud();
 
     // Shared car actions sit under the map so the sights stay clear for both seats.
-    const bool target=raceArcade::pulseTarget(crew,rival);
+    bool target=false;for(int u=0;u<race.carCount;++u)target|=u!=own&&raceArcade::pulseTarget(crew,race.cars[u]);
     auto meter=[&](int row,const std::string& label,const std::string& value,float amount,Vec4 color){
         const float xx=(row<3?18:209)*s,yy=(252+(row%3)*30)*s;
         hud.rect(xx,yy,186*s,28*s,panel);

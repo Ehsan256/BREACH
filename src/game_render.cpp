@@ -582,6 +582,7 @@ void Game::drawShadowCasters() {
         if(!cascadedShadowCasterVisible(g_vegetationFrame.cascades,g_vegetationFrame.shadowCascade,g_vegetationFrame.camera,sunDir,
                                        casterCenter-Vec3(casterRadius),casterCenter+Vec3(casterRadius),-2.f))continue;
         if(extractionDrawImported(e,gameTime,shadowShader,true))continue;
+        { Enemy view; if(zombieImportedView(e,view)&&extractionDrawImported(view,gameTime,shadowShader,true))continue; }
         const float dx = e.pos.x - cp.x, dz = e.pos.z - cp.z;
         const bool farCaster = dx * dx + dz * dz > 40.0f * 40.0f;           // small bits do not show in a distant shadow
         drawEnemyParts(e, [&](const Mat4& m, int mat) {
@@ -839,6 +840,11 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
             sceneShader.set1f("uHeat",e.alive?1.f:0.f);
             if(extractionDrawImported(e,gameTime,sceneShader,false))continue;
         }
+        if(Enemy view; zombieImportedView(e,view)) {
+            actorShader(actorVariant==3?1:0);
+            sceneShader.set1f("uHeat",e.alive?1.f:0.f);
+            if(extractionDrawImported(view,gameTime,sceneShader,false))continue;
+        }
         actorShader(actorVariant);
         sceneShader.set1f("uHeat",e.alive?1.f:0.f);
         sceneShader.set1i("uUseRough",0);
@@ -883,7 +889,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
             if (e.zombie && (slot == SL_GUN || slot == SL_METAL || slot == SL_HELM)) return;   // no weapons or helmets on the dead
             if (farE && (slot == SL_GLOVE || slot == SL_METAL || slot == SL_GEAR)) return;      // sub-pixel bits of a far enemy
             sceneShader.setMat4("uModel", m);
-            GLuint headTex = operatorHeadTextureForMesh(id);
+            GLuint headTex = e.zombie ? 0 : operatorHeadTextureForMesh(id);   // no photo heads on the dead
             bool cloth = !e.zombie && (slot==SL_UNI || slot==SL_UNI2 || slot==SL_VEST || slot==SL_HELM);
             GLuint surfaceTex = headTex ? headTex : (cloth && e.worldWarFaction<0 ? texCamo.id : 0);
             if (slot != lastSlot || surfaceTex != lastSurfaceTex) {
@@ -961,7 +967,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         sceneShader.set1i("uFaceMask", 1);
         for (auto& e : enemies) {
         if(christmasOn()&&e.pvpBotId)continue;
-            if (e.operatorId >= 0 || e.creature>=0) continue;
+            if (e.zombie || e.operatorId >= 0 || e.creature>=0) continue;   // no portrait sheet on the dead
             if (!enemyInFrustum(g_camFrustum, e)) continue;
             int fid = clampInt(enemyFaceFor(e), 0, FACE_COUNT - 1);
             if (!faceMeshes[fid].indexCount) continue;
@@ -988,7 +994,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
 }
 
 void Game::drawEnemyParts(Enemy& e, const std::function<void(const Mat4&, int)>& part) {
-    enemyEmitParts(e, gameTime, !faceSheetOk, part);
+    enemyEmitParts(e, gameTime, !faceSheetOk || e.zombie, part);   // zombies: modelled features instead of the face sheet
 }
 
 // drawViewmodel lives in viewmodel.cpp
@@ -1002,7 +1008,7 @@ void Game::drawHUD(const Mat4& vp) {
         drawMenu();
         return;
     }
-    if(pvpOn()&&pvpm.over){if(christmasOn())christmasHud();else if(evoReplayActive())evoReplayDrawHud();else if(trainOn()&&trainRt.resultAge<3.2f)trainDrawHud(vp);else if(pvpEvolutionOn()&&evolutionVictoryT>gameTime)pvpEvolutionHud();else pvpDrawSummary();return;}
+    if(pvpOn()&&pvpm.over){if(christmasOn()){christmasHud();drawSessionNotice();}else if(evoReplayActive())evoReplayDrawHud();else if(trainOn()&&trainRt.resultAge<3.2f)trainDrawHud(vp);else if(pvpEvolutionOn()&&evolutionVictoryT>gameTime)pvpEvolutionHud();else pvpDrawSummary();return;}
     if (pauseMenuOpen() && !(gameMode==MODE_EXTRACTION && ex.result)) {
         drawPause();
         if (keys[VK_TAB]) drawScoreboard();
@@ -1326,16 +1332,23 @@ void Game::drawHUD(const Mat4& vp) {
     if (pvpOn()&&!christmasOn()) { pvpDrawHud();skyfallDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
     thermalHint();
     if (keys[VK_TAB] || (hfx.dbg & 2)) drawScoreboard();       // hold Tab: live scoreboard in every mode
-    if(net.status()==NET_LOST||net.status()==NET_FAILED) {
-        const auto& region=HL[HE_OBJECTIVE];
-        hud.rect(region.x,region.y,region.w,region.h,{.08f,.025f,.015f,.96f});
-        const std::string text=net.status()==NET_LOST?"RECONNECTING / BODY STILL IN MATCH / ESC MENU":"CONNECTION ENDED / ESC TO LEAVE";
-        const float scale=hudFit(.4f*ui,fontSmall.measure(text,.4f*ui),region.w-14*ui);
-        hud.centered(fontSmall,cx,region.y+5*ui,scale,{1,.8f,.4f,1},text);
-        if(net.status()==NET_FAILED&&!net.statusText().empty()) {
-            const std::string reason=net.statusText();
-            const float detailScale=hudFit(.32f*ui,fontSmall.measure(reason,.32f*ui),region.w-14*ui);
-            hud.centered(fontSmall,cx,region.y+23*ui,detailScale,{.95f,.9f,.84f,1},reason);
-        }
+    drawSessionNotice();
+}
+
+void Game::drawSessionNotice() {
+    if(net.status()!=NET_LOST&&net.status()!=NET_FAILED)return;
+    const HudLayout layout=hudLayout((float)width,(float)height);
+    const auto& region=layout[HE_OBJECTIVE];
+    const float ui=layout.ui,cx=width*.5f;
+    const int left=sessionEndLeft();
+    hud.rect(region.x,region.y,region.w,region.h,{.08f,.025f,.015f,.96f});
+    const std::string text=left<0?(pvpOn()&&pvpm.over?"HOST NOT ANSWERING / ENTER OR ESC: MENU":"RECONNECTING / BODY STILL IN MATCH / ESC MENU"):
+        "RETURNING TO MENU IN "+std::to_string(left)+" / ENTER: NOW";
+    const float scale=hudFit(.4f*ui,fontSmall.measure(text,.4f*ui),region.w-14*ui);
+    hud.centered(fontSmall,cx,region.y+5*ui,scale,{1,.8f,.4f,1},text);
+    const std::string reason=left<0?std::string():net.kickedText.empty()?net.statusText():net.kickedText;
+    if(!reason.empty()) {
+        const float detailScale=hudFit(.32f*ui,fontSmall.measure(reason,.32f*ui),region.w-14*ui);
+        hud.centered(fontSmall,cx,region.y+23*ui,detailScale,{.95f,.9f,.84f,1},reason);
     }
 }

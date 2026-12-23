@@ -9,10 +9,20 @@
 namespace {
 float turn(float a){while(a>PI)a-=2*PI;while(a< -PI)a+=2*PI;return a;}
 bool finite(Vec3 p){return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z);}
+constexpr size_t PACKET=1400,PART=1350;
+// "DRS +index epoch sequence data"; spaces travel as '~' so none are trimmed.
+void sendSnapshot(Net& net,const DeathRaceState& s,bool reliable){
+    const std::string wire=deathRaceEncode(s);
+    if(wire.size()<=PACKET){net.sendThrowable(wire,reliable);return;}
+    for(int i=0;i<2;++i){
+        std::string data=wire.substr(i*PART,PART);std::replace(data.begin(),data.end(),' ','~');
+        net.sendThrowable("DRS +"+std::to_string(i)+" "+std::to_string(s.epoch)+" "+std::to_string(s.sequence)+" "+data,reliable);
+    }
+}
 Vec3 local(const DeathRaceCar& c,Vec3 p,bool direction=false){if(!direction)p-=deathRaceTransform(c).transformPoint({});return (Mat4::rotationZ(-c.roll)*Mat4::rotationX(-c.pitch)*Mat4::rotationY(-c.yaw)).transformDir(p);}
 }
 bool Game::deathRaceOn()const{return pvpm.active&&pvpm.mode==PVP_DEATH_RACE;}
-void Game::deathRaceReset(){race=DeathRaceState();raceRt=DeathRaceRuntime();net.vehiclePose=nullptr;deathRaceViewReset();}
+void Game::deathRaceReset(){pvpm.raceSolo=false;race=DeathRaceState();raceRt=DeathRaceRuntime();net.vehiclePose=nullptr;deathRaceViewReset();}
 const DeathRaceCar* Game::deathRaceVehicle(int id,bool visual)const{
     if(!deathRaceOn())return nullptr;const int team=race.teamOf(id);if(team<0)return nullptr;
     return &(visual&&raceRt.ready?raceRt.visual:race.cars)[team];
@@ -60,6 +70,7 @@ void Game::deathRaceUpdate(float dt){
         if(net.isHost())net.setMaxPlayers(4);
         for(const auto& p:pvpm.pl)actors.push_back({p.id,p.team,p.life,p.alive,p.present&&p.connected});
         race.roster(actors);
+        pvpm.raceSolo=race.carCount==3;
         net.vehiclePose=[this](int id,Vec3& pos){if(!deathRaceOn())return true;const auto* c=deathRaceVehicle(id);if(!c)return false;pos=deathRaceBody(id);return true;};
     }
     const auto* playerState=pvpm.find(me);const auto* vehicle=deathRaceVehicle(me);
@@ -84,18 +95,18 @@ void Game::deathRaceUpdate(float dt){
     if(authority){
         if(playerState&&vehicle){auto& lease=raceRt.leases[me];lease.input=input;lease.until=raceRt.age+race.config.inputLease;lease.life=playerState->life;lease.revision=vehicle->revision;}
         std::array<DeathRaceInput,DeathRaceState::MAX_CARS> inputs;
-        for(int t=0;t<DeathRaceState::MAX_CARS;t++){const auto& c=race.cars[t];const auto it=raceRt.leases.find(c.driver);const auto* p=pvpm.find(c.driver);
+        for(int t=0;t<race.carCount;t++){const auto& c=race.cars[t];const auto it=raceRt.leases.find(c.driver);const auto* p=pvpm.find(c.driver);
             if(it!=raceRt.leases.end()&&p&&it->second.life==p->life&&it->second.revision==c.revision&&it->second.until>=raceRt.age)inputs[t]=it->second.input;
         }
         const int before=race.event;
-        int wrecks[DeathRaceState::MAX_CARS];for(int t=0;t<DeathRaceState::MAX_CARS;++t)wrecks[t]=race.cars[t].destructions;
+        int wrecks[DeathRaceState::MAX_CARS];for(int t=0;t<race.carCount;++t)wrecks[t]=race.cars[t].destructions;
         race.tick(dt,actors,inputs,[this](const Vec3& p,float r){return circleBlocked(p.x,p.z,p.y,r,1.1f,0);});
-        for(int t=0;t<DeathRaceState::MAX_CARS;++t)if(wrecks[t]!=race.cars[t].destructions)deathRaceKillCrew(t);
+        for(int t=0;t<race.carCount;++t)if(wrecks[t]!=race.cars[t].destructions)deathRaceKillCrew(t);
         raceRt.visual=race.cars;raceRt.ready=true;
         raceRt.sync-=dt;
-        if(net.isHost()&&(raceRt.sync<=0||before!=race.event)){raceRt.sync=1.f/20;++race.sequence;net.sendThrowable(deathRaceEncode(race),before!=race.event);}
+        if(net.isHost()&&(raceRt.sync<=0||before!=race.event)){raceRt.sync=1.f/20;++race.sequence;sendSnapshot(net,race,before!=race.event);}
     }else if(raceRt.ready){
-        for(int t=0;t<DeathRaceState::MAX_CARS;t++){auto& visual=raceRt.visual[t];const auto& target=race.cars[t];
+        for(int t=0;t<race.carCount;t++){auto& visual=raceRt.visual[t];const auto& target=race.cars[t];
             const bool localDriver=target.driver==me;
             if(localDriver&&controls&&race.phase==DR_RACING&&target.driverAlive&&target.respawn<=0)deathRaceDrive(visual,input,dt,race.config);
             else if(raceRt.age<.15f&&target.driverAlive&&target.respawn<=0)visual.pos+=target.vel*dt;
@@ -112,17 +123,32 @@ void Game::deathRaceUpdate(float dt){
     if(raceRt.announced!=race.phase){raceRt.announced=race.phase;if(race.phase==DR_RACING){addFeed("DEATH RACE - DRIVE / "+keyName(g_set.key[ACT_VEHICLE_SWAP])+" SWAP SEATS / WIN THE CIRCUIT",{1,.78f,.3f});audio.play(SND_WAVE_START,.6f);}}
     deathRaceRushEffects(dt);
     deathRaceEffects(dt);
-    for(int t=0;t<DeathRaceState::MAX_CARS;t++)if(raceRt.wrecks[t]!=race.cars[t].destructions){raceRt.wrecks[t]=race.cars[t].destructions;
+    for(int t=0;t<race.carCount;t++)if(raceRt.wrecks[t]!=race.cars[t].destructions){raceRt.wrecks[t]=race.cars[t].destructions;
         audio.playAt(SND_EXPLOSION,race.cars[t].pos,cameraPos(),cameraRight(),.85f);
         rpgBlastFx(race.cars[t].pos+Vec3(0,1,0),4,{0,1,0},false);
     }
-    if(race.phase==DR_FINISHED){pvpm.over=true;pvpm.winnerTeam=race.winner;pvpm.winnerPlayer=-1;
-        pvpm.teamScore[0]=race.winner==0?1:0;pvpm.teamScore[1]=race.winner==1?1:0;}
+    pvpm.raceSolo=race.carCount==3;
+    if(race.phase==DR_FINISHED){pvpm.over=true;
+        // Solo cars have no teams: the winner is the person in the winning car.
+        const bool solo=race.carCount==3;
+        pvpm.winnerTeam=solo?-1:race.winner;
+        pvpm.winnerPlayer=solo&&race.winner>=0&&race.cars[race.winner].driver?race.cars[race.winner].driver:-1;
+        pvpm.teamScore[0]=!solo&&race.winner==0?1:0;pvpm.teamScore[1]=!solo&&race.winner==1?1:0;}
     pvpm.timeLeft=race.left;deathRaceAnchor();
 }
 
 bool Game::deathRaceRead(int sender,const std::string& line){
-    if(line.size()>1400)return false;
+    if(line.size()>2*PACKET)return false;
+    if(line.rfind("DRS +",0)==0){
+        if(!net.active()||net.isHost()||sender!=0||line.size()>PACKET)return false;
+        std::istringstream in(line.substr(5));int index,epoch,sequence;std::string data,extra;
+        if(!(in>>index>>epoch>>sequence>>data)||(in>>extra)||index<0||index>1)return false;
+        if(epoch<raceRt.partEpoch||(epoch==raceRt.partEpoch&&sequence<raceRt.partSequence))return false;
+        if(epoch!=raceRt.partEpoch||sequence!=raceRt.partSequence){raceRt.partEpoch=epoch;raceRt.partSequence=sequence;raceRt.part[0].clear();raceRt.part[1].clear();}
+        std::replace(data.begin(),data.end(),'~',' ');raceRt.part[index]=data;
+        if(raceRt.part[0].empty()||raceRt.part[1].empty())return true;
+        return deathRaceRead(sender,raceRt.part[0]+raceRt.part[1]);
+    }
     if(line.rfind("DRS ",0)==0){
         if(!net.active()||net.isHost()||sender!=0)return false;DeathRaceState next;if(!deathRaceDecode(line,next))return false;
         if(next.epoch>pvpm.epoch){DeathRaceState old;if(!deathRaceDecode(raceRt.pending,old)||next.epoch>old.epoch||(next.epoch==old.epoch&&next.sequence>old.sequence))raceRt.pending=line;return false;}
@@ -130,8 +156,8 @@ bool Game::deathRaceRead(int sender,const std::string& line){
         if(race.epoch==next.epoch&&race.phase==DR_FINISHED&&next.phase!=DR_FINISHED)return false;
         if(!raceRt.ready){raceRt.visual=next.cars;raceRt.ready=true;}
         // Confirm once on receipt, not again when the visual car catches up.
-        for(int t=0;t<DeathRaceState::MAX_CARS;t++)if(next.cars[t].lastDamager==pvpLocalId()&&next.cars[t].hitEvent!=race.cars[t].hitEvent){hitmarker=.18f;hitmarkerHead=false;hudFxHitConfirm(false,false,true);}
-        race=next;raceRt.seen=next.sequence;raceRt.age=0;return true;
+        for(int t=0;t<next.carCount;t++)if(next.cars[t].lastDamager==pvpLocalId()&&next.cars[t].hitEvent!=race.cars[t].hitEvent){hitmarker=.18f;hitmarkerHead=false;hudFxHitConfirm(false,false,true);}
+        race=next;pvpm.raceSolo=race.carCount==3;raceRt.seen=next.sequence;raceRt.age=0;return true;
     }
     if(!net.isHost()||!deathRaceOn()||pvpm.over)return false;
     std::istringstream in(line);std::string tag,extra;int epoch,request,life;
@@ -149,7 +175,7 @@ bool Game::deathRaceRead(int sender,const std::string& line){
         if(!(in>>revision>>action)||in>>extra||revision!=c->revision||request<=lease.action||action<DR_EXCHANGE||action>DR_OIL)return false;
         lease.action=request;
         if(!race.use(sender,action))return false;
-        raceRt.sync=0;++race.sequence;net.sendThrowable(deathRaceEncode(race),true);return true;
+        raceRt.sync=0;++race.sequence;sendSnapshot(net,race,true);return true;
     }
     if(tag=="DRH"){
         int weapon,pellet;Vec3 origin,dir;if(!(in>>weapon>>pellet>>origin.x>>origin.y>>origin.z>>dir.x>>dir.y>>dir.z)||in>>extra)return false;
@@ -174,7 +200,7 @@ bool Game::deathRaceRayPlayer(int id,const Vec3& ro,const Vec3& rd,float maximum
 }
 int Game::deathRaceRayCar(const Vec3& ro,const Vec3& rd,float maximum,float& hit,int skip,bool visual,int* part)const{
     if(!deathRaceOn())return -1;float best=maximum;int result=-1;
-    for(int t=0;t<DeathRaceState::MAX_CARS;t++){if(t==skip)continue;const auto& c=(visual&&raceRt.ready?raceRt.visual:race.cars)[t];if(c.respawn>0||c.health<=0)continue;
+    for(int t=0;t<race.carCount;t++){if(t==skip)continue;const auto& c=(visual&&raceRt.ready?raceRt.visual:race.cars)[t];if(c.respawn>0||c.health<=0)continue;
         const Vec3 origin=local(c,ro),dir=local(c,rd,true);
         // Open side windows and exposed rear seat deliberately have no armor
         // box. The actual hood, deck and low doors intercept lower bullets.
@@ -238,7 +264,7 @@ void Game::deathRaceBlast(const Vec3& pos,float radius,float damage,int owner){
     if(!deathRaceOn()||(net.active()&&!net.isHost())||radius<=0||damage<=0)return;
     const auto* p=pvpm.find(owner);if(!p)return;
     for(int i=0;i<DeathRaceState::TRAPS;++i)if(hazard::armed(race,i)&&length(hazard::trigger(i)-pos)<radius+hazard::triggerRadius&&race.triggerTrap(i,owner))raceRt.sync=0;
-    for(int t=0;t<DeathRaceState::MAX_CARS;t++)if(t!=race.teamOf(owner)){const Vec3 centre=race.cars[t].pos+Vec3(0,1,0);float d=std::max(0.f,length(centre-pos)-2.1f);
+    for(int t=0;t<race.carCount;t++)if(t!=race.teamOf(owner)){const Vec3 centre=race.cars[t].pos+Vec3(0,1,0);float d=std::max(0.f,length(centre-pos)-2.1f);
         if(d<radius&&lineOfSight(pos+Vec3(0,.12f,0),centre)){
             const auto localBlast=local(race.cars[t],pos);const int part=std::fabs(localBlast.z)>std::fabs(localBlast.x)?(localBlast.z<0?DR_FRONT:DR_REAR):(localBlast.x<0?DR_LEFT:DR_RIGHT);
             deathRaceDamageCar(t,damage*(1-d/radius),owner,part,DR_DMG_BLAST);

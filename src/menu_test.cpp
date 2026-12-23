@@ -51,7 +51,7 @@ int Game::runMenuTests() {
         const auto* rule=pvpRulesForMap(cookieLandMapId());std::string error;
         check("Cookie Land has valid Evolution rules and 24 FFA spawn pockets",rule&&rule->modeMask==((1u<<PVP_EVOLUTION)|(1u<<PVP_INFECTION))&&rule->ffa.size()==24&&pvpValidateRules(*rule,error));
         t.pvpSel=PVP_INFECTION;
-        check("Infection offers Cookie Land, Wooden Palace and The Train",select(RID_MAP0+cookieLandMapId())&&select(RID_MAP0+25)&&select(RID_MAP0+26));
+        check("Infection withholds Cookie Land, Wooden Palace and The Train",!select(RID_MAP0+cookieLandMapId())&&!select(RID_MAP0+25)&&!select(RID_MAP0+26));
         t.pvpSel=PVP_CHRISTMAS;
         check("Christmas still offers its campaign map, not the arena",select(RID_MAP0+christmasMapId())&&!select(RID_MAP0+cookieLandMapId()));
         reset(PG_MAPS);
@@ -373,13 +373,18 @@ int Game::runMenuTests() {
         t.net.leave();t.netChoice=0;t.state=ST_MENU;t.msUi.open=false;t.pvpBotCount=2;
         std::string wrong;
         for(int mode=0;mode<PVP_COUNT;mode++) {
-            if(pvpModeRetired(mode)||modeUse(MODE_DEATHMATCH,mode).needsPlayers)continue;
+            if(pvpModeRetired(mode)||mode==PVP_INFECTION||modeUse(MODE_DEATHMATCH,mode).needsPlayers)continue;
             const int map=modeMapFor((int)t.mapIndex,MODE_DEATHMATCH,mode);
             const bool started=t.msChangeMatch(mode,0,map);
             if(!started||!t.pvpOn()||t.pvpm.mode!=mode||(int)t.mapIndex!=map||t.pvpSel!=mode)wrong+=std::string(wrong.empty()?"":", ")+PVP_MODE_NAMES[mode];
         }
         if(!wrong.empty())logLine("[menutest] did not start as chosen: %s",wrong.c_str());
         check("Every mode chosen in Match Settings is the mode that runs, on the chosen map",wrong.empty());
+        // Infection against bots hosts its own local session.
+        const int outbreak=modeMapFor((int)t.mapIndex,MODE_DEATHMATCH,PVP_INFECTION);
+        const bool infected=t.msChangeMatch(PVP_INFECTION,0,outbreak);
+        check("Infection chosen offline starts Infection with bots",infected&&t.infectionOn()&&(int)t.mapIndex==outbreak&&t.msBotCount()>0);
+        t.pvpStop();t.net.leave();t.netChoice=0;t.state=ST_PLAY;
         const int home=modeMapFor((int)t.mapIndex,MODE_SURVIVAL,0);
         check("Match Settings can go from a versus mode to Survival",t.msChangeMatch(-1,MODE_SURVIVAL,home)&&!t.pvpOn()&&t.gameMode==MODE_SURVIVAL&&(int)t.mapIndex==home);
         t.state=ST_MENU;

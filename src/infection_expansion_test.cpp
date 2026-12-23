@@ -9,7 +9,7 @@
 
 int runInfectionExpansionTests(Game& game){
     int passed=0,failed=0;auto check=[&](const char* label,bool ok){(ok?passed:failed)++;logLine("[infection-expansion] %s %s",ok?"PASS":"FAIL",label);};
-    for(const char* key:{"night","foundry","cookie_land","wooden_palace","the_train","frostlight_infected"}){
+    for(const char* key:{"night","foundry","frostlight_infected"}){
         const auto* map=mapDefByKey(key);bool started=false;
         if(map){game.pvpStop();game.net.leave();game.mapIndex=map->id;game.gameMode=MODE_PRACTICE;game.buildLevel();game.resetGame();game.state=ST_PLAY;
             started=game.net.host(0,false,map->id,"MAP_CHECK")&&game.pvpStart(PVP_INFECTION);}
@@ -166,7 +166,7 @@ int runInfectionExpansionNetTests(Game&){
         for(auto& g:peers){g->net.evPvp.clear();g->net.setTestImpairment(0,0);}
         h.pvpStop();h.pvpStart(PVP_INFECTION);drain(600);bool reset=true;for(auto& g:peers)reset&=g->pvpm.epoch==h.pvpm.epoch&&g->pvpm.infection.spit.empty()&&g->pvpm.infection.phase!=INFECTION_ACTIVE;
         check("rematch starts a fresh epoch without lingering poison",reset);
-        for(const char* key:{"cookie_land","wooden_palace","the_train","frostlight_infected"}){
+        for(const char* key:{"night","frostlight_infected"}){
             const auto* arena=mapDefByKey(key);const int before=h.pvpm.epoch;const bool launch=arena&&h.pvpLaunchRematch(arena->id,PVP_INFECTION,{});
             drain(700);advance(13);bool consistent=launch&&h.net.peerCount()==4;
             for(auto& g:peers)consistent&=g->mapIndex==arena->id&&g->pvpm.epoch==h.pvpm.epoch&&g->pvpm.epoch>before&&g->pvpm.infection.phase==INFECTION_ACTIVE&&g->pvpm.infection.first==h.pvpm.infection.first&&g->state==ST_PLAY;

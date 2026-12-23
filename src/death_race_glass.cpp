@@ -20,8 +20,8 @@ void Game::deathRaceGlass(){
     glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDisable(GL_CULL_FACE);glDepthMask(GL_FALSE);
     vmShader.use();vmShader.setMat4("uVP",sceneFrame.vp);vmShader.set1i("uGlass",1);vmShader.set3f("uGlassCam",sceneFrame.camPos);vmShader.set1i("uTonemap",!(postEnabled&&gfxQuality>0));
     struct Pane{Mesh* mesh;int team;float dist2;};
-    Pane panes[4];int count=0;
-    for(int i=0;i<DeathRaceState::MAX_CARS;++i)if(raceRt.visual[i].respawn<=0){
+    Pane panes[2*DeathRaceState::MAX_CARS];int count=0;
+    for(int i=0;i<race.carCount;++i)if(raceRt.visual[i].respawn<=0){
         const Mat4 root=deathRaceTransform(raceRt.visual[i]);
         panes[count++]={&pane,i,length2(root.transformPoint({0,1.81f,.75f})-sceneFrame.camPos)};
         panes[count++]={&shield[i&1],i,length2(root.transformPoint((i&1)?Vec3(0,1.73f,-.70f):Vec3(0,1.81f,-.885f))-sceneFrame.camPos)};

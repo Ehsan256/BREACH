@@ -4,6 +4,8 @@
 #include <memory>
 #include <cmath>
 
+bool pvpEvolutionGunEligible(int weapon);
+
 int runEvolutionDogTests(Game&){
     int passed=0,failed=0;auto check=[&](const char* label,bool ok){(ok?passed:failed)++;logLine("[evodogs] %s %s",ok?"PASS":"FAIL",label);};
     const auto settings=g_set;const auto profile=prog::g_prof;const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
@@ -57,13 +59,13 @@ int runEvolutionDogTests(Game&){
     g.colliders.clear();g.buildCollisionGrid();assign(W_M24);const int kills=g.pvpm.find(local)->kills;check("a sniper kills the dog without player kill or promotion",g.evoDogsHit(local,g.pvpAppliedLife,W_M24,13,0,ro,rd,20)&&target.phase==DOG_DOWN&&target.health==0&&g.pvpm.find(local)->kills==kills&&g.pvpm.find(local)->evolutionStage==0);
     check("dead dogs no longer absorb bullets",!evoDogRay(target,ro,rd,20,distance));
     bool arsenalDamage=true;int checked=0;
-    for(int weapon=0;weapon<WEAPON_COUNT;weapon++)if(WEAPONS[weapon].kind==0){
+    for(int weapon=0;weapon<WEAPON_COUNT;weapon++)if(WEAPONS[weapon].kind==0&&pvpEvolutionGunEligible(weapon)){
         assign(weapon);target.health=100;target.phase=DOG_CHASING;target.ended=0;
         float hit=0;const bool ray=evoDogRay(target,ro,rd,20,hit);
         const float expected=std::max(0.f,100-WEAPONS[weapon].damage*weaponFalloff(WEAPONS[weapon],hit)*pvpEvolutionDamageMultiplier(weapon,hit));
         arsenalDamage&=ray&&g.evoDogsHit(local,g.pvpAppliedLife,weapon,100+weapon,0,ro,rd,20)&&std::fabs(target.health-expected)<.01f;checked++;
     }
-    check("every registered hitscan gun uses its own damage, falloff and Evolution multipliers",arsenalDamage&&checked>80);
+    check("every registered hitscan gun uses its own damage, falloff and Evolution multipliers",arsenalDamage&&checked>=38);
     assign(W_DEAGLE);target.health=100;target.phase=DOG_CHASING;target.ended=0;
     auto* promoted=g.pvpm.find(local);promoted->evolutionStage=1;promoted->evolution.event=1;promoted->evolution.eventAt=g.pvpm.t;
     check("an in-flight hit still damages a dog after the same shot promotes its owner",g.evoDogsHit(local,g.pvpAppliedLife,W_DEAGLE,400,0,ro,rd,20)&&target.health<100);

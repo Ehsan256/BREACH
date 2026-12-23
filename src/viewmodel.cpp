@@ -977,6 +977,7 @@ void Game::startReload() {
     int ev = reloadStart(w, curWeapon);
     if (!ev) return;                    // refused: already reloading, full mag, no reserve, melee/launcher
     aiming = false;
+    fireBufT = 0.0f;                    // an older remembered click must not interrupt this reload
     if(huntOn())huntWeaponIntent(1,curWeapon);
     handleReloadEvents(ev);
 }

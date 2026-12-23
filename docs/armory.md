@@ -29,7 +29,7 @@ weapons, and receiving appearance updates must not grant ammunition. WWII
 faction arsenals, Evolution stages, and Extraction's finite ammunition rules
 take precedence over ordinary loadouts.
 
-Saving a primary or secondary activates that named loadout for the next spawn.
+Editing a class activates that named loadout for the next spawn.
 The Armory collection number-key buttons assign the selected weapon to 1–9 or 0; an
 existing assignment swaps places. The default 0 assignment is RPG. These
 bindings apply immediately, persist in the optional profile-v3 `wk` record,
@@ -40,15 +40,19 @@ including moving magazines and action parts.
 Extraction deploys the selected primary with saved optics and cosmetics, strips
 other attachment effects, and lets its existing supply ledger issue ammunition.
 Loadouts configure weapons within the existing accessible arsenal; they do not
-introduce an exclusive two-weapon inventory. **LEGACY START** uses the weapon
-selected in match setup instead of a saved loadout.
+introduce weapons a mode does not allow.
 
 ## Controls
 
-- Open **Loadouts** to see the current kit. Click Primary or Secondary to
-  change a weapon; **Customize Weapon** edits the existing weapon in that slot.
-- In the weapon list, categories, search and paging help browse the 78-weapon
-  catalog. **Equip Primary/Secondary** saves the chosen weapon to that slot.
+- Open **Loadouts** to see your classes and the four guns of the selected one.
+  Each slot takes any gun type and needs no perk. Click a gun to replace it;
+  picking a gun that is already in another slot swaps the two.
+- Keys 1-4 draw the guns and 5 is melee. The wheel, weapon menu and controller cover all four.
+- The picker is a picture grid. Filter by type, usable now, favourites or unlocks left;
+  sort by name, type, damage, fire rate, range, mobility, level or recently used; search
+  works together with both. Signature guns are listed under their operator.
+- Infection survivors bring their four guns, but launchers and grenades are not offered,
+  issued or accepted by the host.
 - Customize uses **Attachments** and **Appearance** tabs. Click an item to
   select it, then **Save Changes** to persist. Hover and directional keyboard
   focus do not select or apply anything. Locked previews cannot be saved.
@@ -56,14 +60,8 @@ selected in match setup instead of a saved loadout.
   +/- zoom and R resets. Q/E changes category or customization tab.
 - Arrows / controller D-pad move focus; Enter / controller A confirms.
   Tab cycles controls; Page Up/Down pages weapon and attachment lists.
-- Back returns to the kit overview. Unsaved weapon edits require keeping the
-  editor open or explicitly discarding them before leaving.
-- **Manage Saved Loadouts** contains create, rename, duplicate, delete, reset,
-  legacy start and advanced number-key assignments. **Use This Loadout** on
-  the kit overview explicitly chooses the kit for the next spawn.
-- The death-screen editor remains optional: close it, then Space requests
-  deployment where the mode allows it. Saved builds never update a live gun
-  or refill ammunition.
+- Back returns to the class. Unsaved weapon edits are asked about before leaving.
+- Changes apply on the next spawn. They never update a live gun or refill ammunition.
 
 Current interaction details and validation limits:
 [November menu redesign](MENU_REDESIGN_2026_11.md).

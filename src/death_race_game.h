@@ -3,6 +3,7 @@
 #include <map>
 class Game;
 struct MapDef;
+struct Vec4;
 struct Shader;
 struct Vec3;
 struct LevelKit;
@@ -11,6 +12,8 @@ struct DeathRaceRuntime {
     std::map<int,DeathRaceLease> leases;
     std::array<DeathRaceCar,DeathRaceState::MAX_CARS> visual;
     DeathRaceInput input;
+    // A three-car snapshot exceeds one datagram and arrives in two halves.
+    std::string part[2];int partEpoch=0,partSequence=-1;
     int request=0,action=0,seen=-1,announced=-1,events[2]={-1,-1},wrecks[DeathRaceState::MAX_CARS]={};
     float send=0,sync=0,age=0,sound=0;
     bool ready=false;
@@ -21,13 +24,15 @@ struct DeathRaceRuntime {
     bool trapWasActive[DeathRaceState::TRAPS]={};
     Vec3 viewOffset;
     std::string notice;
-    float engineClock[2]={0,0},rpm[2]={0,0};
+    float engineClock[DeathRaceState::MAX_CARS]={},rpm[DeathRaceState::MAX_CARS]={};
     DeathRaceCar effects[DeathRaceState::MAX_CARS];bool effectsReady=false;
     int lastTrackEvent=DR_NORMAL,leader=-1;
     float passBanner=0;
     int lastCarrier=-1,lastBlasts=0,trainPhase[2]={-1,-1};
-    float beep=0,finalBanner=0,revengeBanner=0,trainSound[2]={},cableSound[2]={};
+    float beep=0,finalBanner=0,revengeBanner=0,trainSound[2]={},cableSound[DeathRaceState::MAX_CARS]={};
 };
+const char* deathRaceCarName(int car);
+Vec4 deathRaceCarColor(int car);
 void deathRaceDefine(MapDef&);
 void deathRaceCanyonDefine(MapDef&);
 int deathRaceCanyonMapId();

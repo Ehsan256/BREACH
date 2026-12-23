@@ -79,7 +79,7 @@ int runFlintKnockTests(Game&) {
           d.reloadTime > 1.5f && d.reloadTime < 1.8f && nearEq(60.0f / d.rpm, d.reloadTime, 0.05f));
     check("close damage sits with the hand cannons, far damage falls off hard",
           d.damage >= WEAPONS[W_MARSHAL].damage && d.damage < WEAPONS[W_DEAGLE].damage &&
-          nearEq(d.damage * weaponFalloff(d, 60.0f), 25.8f, 0.5f) &&
+          nearEq(d.damage * weaponFalloff(d, 60.0f), 33.4f, 0.5f) &&
           d.damage * d.headMul > 100.0f && d.damage < 100.0f);
     check("strongest pistol recoil, iron sights only, no case to eject",
           d.recoil > WEAPONS[W_ARSENAL_RV_03].recoil && weaponStockOptic(W_FLINTKNOCK) == OPT_IRON &&

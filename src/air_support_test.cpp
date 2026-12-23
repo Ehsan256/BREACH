@@ -18,7 +18,7 @@ int runAirSupportTests(Game& g) {
             ck("authored fixed arena rejects air support and every gadget slot",started&&(g.rocketArenaOn()||g.christmasOn()||g.deathRaceOn()||g.skyfallOn())&&g.pvpm.mode==mode&&g.gadgetSlots()==0&&g.grenadeCount(GT_AIR)==0&&!g.airAvailable()&&!g.airReserve(g.pvpLocalId(),g.airLife(g.pvpLocalId())));
             g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();g.colliders.clear();g.buildCollisionGrid();continue;
         }
-        if(mode==PVP_INFECTION){ck("Infection is LAN-only and refuses an offline start",!g.pvpStart(mode));continue;}
+        if(mode==PVP_INFECTION){const int bots=g.pvpBotCount;g.pvpBotCount=0;ck("Infection without bots is LAN-only and refuses an offline start",!g.pvpStart(mode));g.pvpBotCount=bots;continue;}
         if(mode==PVP_TRAIN){g.pvpStop();g.mapIndex=trainMapId();g.buildLevel();g.colliders.clear();g.buildCollisionGrid();}
         ck("support fixture starts its requested authored mode",g.pvpStart(mode));const bool eligible=mode!=PVP_EVOLUTION&&mode!=PVP_KNIVES;
         ck(PVP_MODE_NAMES[mode],g.grenadeCount(GT_AIR)==(eligible?1:0));

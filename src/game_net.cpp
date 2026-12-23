@@ -503,6 +503,8 @@ void Game::netMatchClient() {
     }
 }
 
+void infectionBotPose(Enemy& e,int kind,bool alpha,float progress,float spitAge,float dt);   // pvp_bots.cpp
+
 void Game::netSendBots() {
     if (!net.active() || !net.isHost()) { s_deadAnnounced.clear(); return; }
     netPickupHost();
@@ -524,7 +526,7 @@ void Game::netSendBots() {
         b.id = e.netId;
         b.coopId=e.coopBotId;
         if(e.coopBotId){b.pvpWeapon=e.operatorWeapon;b.pvpSkin=e.operatorId;}
-        if(e.pvpBotId)if(const auto* bot=pvpm.find(e.pvpBotId)){b.pvpId=bot->id;b.pvpTeam=bot->team;b.pvpWeapon=e.operatorWeapon;b.pvpSkin=e.operatorId;b.pvpLife=bot->life;}
+        if(e.pvpBotId)if(const auto* bot=pvpm.find(e.pvpBotId)){b.pvpId=bot->id;b.pvpTeam=bot->team;b.pvpWeapon=std::max(0,e.operatorWeapon);b.pvpSkin=e.operatorId;b.pvpLife=bot->life;}
         b.face = e.faceId;
         b.x = e.pos.x;
         b.y = e.pos.y;
@@ -584,6 +586,14 @@ void Game::syncNetBots() {
             e.pvpBotId=b.pvpId;e.pvpBotLife=b.pvpLife;e.operatorId=b.pvpSkin;e.operatorWeapon=b.pvpWeapon;e.worldWarFaction=b.pvpTeam;
             if(auto* bot=pvpm.find(b.pvpId)){bot->pos={b.x,b.y,b.z};bot->name="BOT "+std::to_string(b.pvpId-matchset::BOT_ID_BASE+1);}
         }
+        // Infected bots: the wire carries zkind; the form comes from the replicated match state.
+        const auto* infectionRole=infectionOn()&&b.pvpId>0?pvpm.find(b.pvpId):nullptr;
+        const bool infectedBot=infectionRole&&b.zkind>=0;
+        if(infectionRole) {
+            e.zombie=infectedBot;
+            if(infectedBot){const int creature=infectionClassDef(infectionRole->infection.kind).creature;e.creature=creature<0?XC_HUNTER:creature;e.operatorWeapon=-1;}
+            else {e.scale=1;e.knightmareForm=e.flightForm=false;}
+        }
         if(b.hasLoco) {
             const uint32_t stamp=(uint32_t)(b.seen*1000.f);
             if(!e.body.driven||e.body.seq!=stamp) {
@@ -620,6 +630,12 @@ void Game::syncNetBots() {
         e.yaw += dy * std::min(1.0f, follow * 1.4f);
         e.health = b.hp;
         e.maxHealth = std::max(e.maxHealth, b.hp);           // (boss bar on clients: highest health seen)
+        if(infectedBot) {
+            const auto& form=infectionClassDef(infectionRole->infection.kind);
+            e.maxHealth=std::max(1.f,pvpm.infectionHealth(b.pvpId));
+            infectionBotPose(e,infectionRole->infection.kind,b.pvpId==pvpm.infection.powers.alpha,
+                b.tele>0?b.tele*form.windup/form.duration:-1,pvpm.t-infectionRole->infection.spitAt,std::min(frameTime,.1f));
+        }
         if(e.creature<0) {
             if (!e.zombie && e.type == ET_BOSS && b.tele >= 2.0f) { e.atkKind = b.tele >= 4.0f ? 4 : 3; e.tele = b.tele - (b.tele >= 4.0f ? 4.0f : 2.0f); }
             else { e.tele = b.tele; if (!e.zombie && e.type == ET_BOSS) e.atkKind = 0; }
@@ -851,7 +867,7 @@ void Game::drawNetPlayers() {
             const float cover = lineOfSight(cameraPos(),source) ? 0.f : .52f;
             audio.playAt(wet ? SND_EX_TOXIC_SPLASH : SND_BODY_SLIDE,source,cameraPos(),cameraRight(),wet ? .84f : .53f,.91f,cover);
         }
-        const bool friendly=net.coop()||(!net.ffa()&&p.team==net.myTeam());
+        const bool friendly=net.coop()||(!net.ffa()&&p.team==net.myTeam()&&!(deathRaceOn()&&race.carCount==3));
         const float sideGain=(friendly?.5f:1.f)*stepPerk;
         if(tmp.raceSeat<0&&!p.local&&!infected)operatorMoveSounds(tmp,sideGain,!huntingListener);   // the infection hunter has its own slide cue above
         if(tmp.raceSeat>=0)tmp.animStepsHeard=tmp.animSteps; // moving seats do not make running footsteps

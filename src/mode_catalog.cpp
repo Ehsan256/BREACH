@@ -20,7 +20,7 @@ ModeUse modeUse(int game, int pvp) {
     u.infectedForm = pvp == PVP_INFECTION;
     u.character = pvp != PVP_INFECTION && pvp != PVP_WW2;          // WW2 dresses everyone in a faction uniform
     u.teams = pvp != PVP_INFECTION && !pvpIndividualMode(pvp);
-    u.needsPlayers = pvp == PVP_INFECTION || pvp == PVP_DEATH_RACE;
+    u.needsPlayers = pvp == PVP_DEATH_RACE;
     u.bots = !u.needsPlayers && pvp != PVP_CHRISTMAS;
     return u;
 }
@@ -74,8 +74,8 @@ std::string modeText(int game, int pvp) {
         case PVP_KNOCKOUT: return "Red against blue in a stadium. Everyone has an RPG: blast the ball into the enemy goal for five points, and kills add one. Five minutes, two-second respawns, shared chaos events and overtime for ties.";
         case PVP_CHRISTMAS: return "Cross a 900-metre frozen valley while one player hunts from the air as a nightmare Santa. Everyone takes one turn. Run between shelters, throw snowballs to blind Santa and reach the warm house. Escapes score 100, shelters 10 and Santa's kills 10.";
         case PVP_INFECTION: return "One player starts infected and everyone they catch joins them. Survive until time runs out, or infect every survivor.";
-        case PVP_DEATH_RACE: return "Two combat cars with a driver and a gunner each, on a snow or desert circuit. The first across the line wins. " + key(ACT_VEHICLE_SWAP) + " swaps seats, " + key(ACT_GRIP) + " hooks a rival, " + key(ACT_VEHICLE_OIL) + " drops oil, " + key(ACT_GRENADE) + " fires a pulse and " + key(ACT_GRENADE_TYPE) + " raises a guard. Take gold turnouts to outrun trains.";
-        case PVP_SKYFALL: return "Knock rivals off a shrinking platform with the Flint-Knock. The ball barely scratches: the shove is the weapon. The first to six ring-outs wins, and falling on your own costs a point.";
+        case PVP_DEATH_RACE: return "Two combat cars with a driver and a gunner each, or a car per person when three play, on a snow or desert circuit. The first across the line wins. " + key(ACT_VEHICLE_SWAP) + " swaps seats, " + key(ACT_GRIP) + " hooks a rival, " + key(ACT_VEHICLE_OIL) + " drops oil, " + key(ACT_GRENADE) + " fires a pulse and " + key(ACT_GRENADE_TYPE) + " raises a guard. Take gold turnouts to outrun trains.";
+        case PVP_SKYFALL: return "Knock rivals off a platform with no rails, using the Flint-Knock. The ball barely scratches: the shove is the weapon. The first to six ring-outs wins, and falling on your own costs a point.";
         case PVP_JUGGERNAUT: return "One player wears the armour and scores every second. Defeat them to take it. The highest score after five minutes wins.";
         default: return PVP_MODE_DESC[std::max(0, std::min(pvp, PVP_COUNT - 1))];
     }
