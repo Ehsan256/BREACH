@@ -49,9 +49,6 @@ struct Settings {
     int minimapShape = 0;           // 0 SQUARE, 1 ROUND
     bool minimapRotate = true;      // true = player-up, false = north-up
     float hudTextSize = 1.0f;       // HUD text multiplier (0.8..1.4), on top of hudScale
-    // Quick Play ticks: bit per PvpMode, bit per map id (no map bit = any map)
-    unsigned quickModes = 0x3;
-    unsigned long long quickMaps = 0;
     // video
     float fov = 80.0f;              // hip field of view in degrees (60..110)
     float vmFov = 62.0f;            // viewmodel (gun + hands) vertical field of view in degrees (50..90), independent of the world FOV

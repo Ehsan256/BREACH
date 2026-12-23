@@ -16,8 +16,6 @@
 // are representative authored battlefields, not a change to the match map.
 int menuArtworkMap(int row,int current) {
     if(row>=RID_MAP0&&row<RID_MAP0+mapDefCount())return row-RID_MAP0;
-    if(row>=RID_QMAP0&&row<RID_QMAP0+mapDefCount())return row-RID_QMAP0;
-    if(row>=RID_QMODE0&&row<RID_QMODE0+PVP_COUNT)row=500+(row-RID_QMODE0);
     if(row==500+PVP_CASTEL)return woodenPalaceMapId();
     if(row==500+PVP_DEATH_RACE)return deathRaceMapId();
     if(row==500+PVP_TRAIN)return trainMapId();
@@ -124,16 +122,11 @@ std::string Game::menuHelp(int id) const {
     if(id>=RID_KEY0 && id<RID_KEY0+ACT_COUNT)return mu.capturing?
         "Press a key or mouse button. Escape cancels. If that key is already assigned, press it again to confirm a swap.":
         "Select to rebind this action, then press a key or mouse button. Existing assignments are checked before a swap.";
-    if(id>=RID_QMAP0&&id<RID_QMAP0+mapDefCount())return "Ticked maps can be picked by Quick Play. With no map ticked, any suitable map is used.";
     if(id>=RID_OPERATOR0&&id<RID_OPERATOR0+SKIN_COUNT)return "Appearance and signature weapon. Other players see your operator. Click to preview, click again or press Enter to equip.";
     if(id>=RID_PADBTN0&&id<RID_PADBTN0+MENU_PAD_SLOTS)return "Choose the controller button for this action. A button already in use is swapped.";
     switch(id) {
-        case RID_QUICK:return "One press to a match against bots, using the modes and maps you tick.";
         case RID_PLAY:return "Pick any mode, then fine-tune map, rules and bots before deploying.";
         case RID_TRAINING:return "Learn the controls step by step on the training grounds, with prompts for your keyboard or controller.";
-        case RID_QSTART:return "Pick one ticked mode and a suitable map, add bots and deploy.";
-        case RID_QMAPANY:return "Quick Play picks from every map that suits the ticked modes.";
-        case RID_QBOTS:return "How many bots join a Quick Play match.";
         case RID_DIRECTIP:return "Type the host's address, as shown on their lobby screen, and connect.";
         case RID_PADSENS:return "Right stick turning speed.";
         case RID_PADDEAD:return "Stick movement ignored around the centre. Raise it if the view drifts.";

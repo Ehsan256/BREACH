@@ -1,4 +1,4 @@
-// Front end and settings as uikit screens (ui/ui_core.h). Home, Play, Quick Play, mode / map pickers, Multiplayer
+// Front end and settings as uikit screens (ui/ui_core.h). Home, Play, mode / map pickers, Multiplayer
 // (lobby roster and server browser), Operators, Profile and Settings. The row model and what a row does stay in
 // menu.cpp (menuBuildRows / menuActivate / menuAdjust); this file places the rows, adds the screen-only controls and
 // paints the panels. mu.page names the page on top of the stack. The in-match pause list and Loadouts are elsewhere.
@@ -288,24 +288,6 @@ struct MenuScreen : uikit::Screen {
                 settingsList(f, body, m + side + 24 * s, top(), std::min(W * 0.70f - m - side - 24 * s, 900 * s), bottom() - top());
                 break;
             }
-            case PG_QUICK: {
-                std::vector<MenuRow> modes, maps, rest;
-                for (const MenuRow& r : body) (r.id >= RID_QMODE0 && r.id < RID_QMODE0 + PVP_COUNT ? modes : r.id >= RID_QMAP0 && r.id < RID_QMAP0 + 64 ? maps : rest).push_back(r);
-                const float w = (W * 0.70f - m - 24 * s) * 0.5f;
-                rowList(f, modes, 0, m, top() + 28 * s, w, bottom() - top() - 28 * s);
-                rowList(f, maps, 1, m + w + 24 * s, top() + 28 * s, w, bottom() - top() - 28 * s);
-                float x = m;
-                for (const MenuRow& r : rest) {
-                    const bool start = r.id == RID_QSTART;
-                    Control& c = button(f, r.id, {x, ay, (start ? 360 : 260) * s, ah}, start ? r.label : r.label + ": " + r.value);
-                    c.selected = start;
-                    x += c.rect.w + 12 * s;
-                    if (!start) { preferred = RID_QSTART; }
-                }
-                actionX = x;
-                preferred = RID_QSTART;
-                break;
-            }
             case PG_OPERATORS: {
                 const float gap = 16 * s, w = (W - 2 * m - gap * (SKIN_COUNT - 1)) / SKIN_COUNT;
                 for (int i = 0; i < (int)body.size(); i++) {
@@ -584,7 +566,6 @@ struct MenuScreen : uikit::Screen {
     std::string title() const {
         switch (page) {
             case PG_MAIN: return "PLAY";
-            case PG_QUICK: return "QUICK PLAY";
             case PG_PLAY: return "MATCH SETUP";
             case PG_MULTI: return g.net.active() && !g.net.isHost() ? "LOBBY" : "HOST MATCH";
             case PG_NETWORK: return "MULTIPLAYER";
@@ -598,7 +579,6 @@ struct MenuScreen : uikit::Screen {
     }
     std::string subtitle() const {
         switch (page) {
-            case PG_QUICK: return "Tick the modes and maps you want. No map ticked means any map.";
             case PG_MODES: return "Point at a mode to read about it, click to choose it.";
             case PG_MAPS: return std::string("Every map that supports ") + modeName(g.gameMode, g.pvpSel) + ".";
             case PG_OPERATORS: return "Click to preview, click again or press Enter to choose.";
@@ -615,19 +595,19 @@ struct MenuScreen : uikit::Screen {
             int game = 0, pvp = 0;
             const bool setup = page == PG_PLAY || page == PG_MULTI;
             const matchset::Config& rules = g.matchApplied;
-            if (rowMode(id, game, pvp)) { guidePanel(p, r, id, g.mapIndex, modeGuideText(game, pvp, modeMapFor(g.mapIndex, game, pvp), page == PG_QUICK ? nullptr : &rules)); return; }
+            if (rowMode(id, game, pvp)) { guidePanel(p, r, id, g.mapIndex, modeGuideText(game, pvp, modeMapFor(g.mapIndex, game, pvp), &rules)); return; }
             if (setup && id == RID_MODE) {
                 const int row = g.gameMode == MODE_DEATHMATCH ? 500 + g.pvpSel : RID_MODE0 + g.gameMode;
                 guidePanel(p, r, row, g.mapIndex, modeGuideText(g.gameMode, g.pvpSel, g.mapIndex, &rules));
                 return;
             }
-            const bool mapRow = (id >= RID_MAP0 && id < RID_MAP0 + mapDefCount()) || (id >= RID_QMAP0 && id < RID_QMAP0 + mapDefCount());
+            const bool mapRow = id >= RID_MAP0 && id < RID_MAP0 + mapDefCount();
             const int map = menuArtworkMap(id, g.mapIndex);
             if (mapRow || (setup && id == RID_MAP)) { guidePanel(p, r, id, map, mapGuideText(map)); return; }
             const float h = std::min(r.h * 0.42f, (r.w - 28 * s) * 9 / 16);
             rowArt(p.hud, id, g.mapIndex, r.x + 14 * s, y, r.w - 28 * s, h);
             y += h + 14 * s;
-            if (page != PG_MAIN && page != PG_NETWORK && page != PG_QUICK) {
+            if (page != PG_MAIN && page != PG_NETWORK) {
                 p.text(r.x + 14 * s, y, T::TYPE_HEADING, T::INK, mapDisplayName(map), r.w - 28 * s); y += 36 * s;
                 p.text(r.x + 14 * s, y, T::TYPE_LABEL, T::AMBER, std::string("MODE: ") + modeName(g.gameMode, g.pvpSel), r.w - 28 * s); y += 26 * s;
                 const std::string limits = g.gameMode == MODE_DEATHMATCH ? matchLimits(g.pvpSel, g.mapIndex, rules) : std::string();
@@ -663,11 +643,6 @@ struct MenuScreen : uikit::Screen {
             case PG_PLAY: helpPanel(p, side(W * 0.54f), id, true); break;
             case PG_MULTI: paintRoster(p, id); break;
             case PG_SETTINGS: helpPanel(p, side(std::min(W * 0.70f, m + 334 * s + 900 * s) + 28 * s), id, false); break;
-            case PG_QUICK:
-                p.text(m + p.dx, top(), T::TYPE_LABEL, T::AMBER, "MODES");
-                p.text(m + (W * 0.70f - m - 24 * s) * 0.5f + 24 * s + p.dx, top(), T::TYPE_LABEL, T::AMBER, "MAPS");
-                helpPanel(p, side(W * 0.70f + 24 * s), id, true);
-                break;
             case PG_OPERATORS: p.text(m + p.dx, bottom() - 40 * s, T::TYPE_BODY, T::DIM, id >= RID_OPERATOR0 ? g.menuHelp(id) : std::string(), W - 2 * m); break;
             case PG_PROFILE: paintProfile(p); break;
             case PG_LOBBY: paintBrowser(p); break;

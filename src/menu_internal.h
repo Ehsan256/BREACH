@@ -6,7 +6,6 @@ constexpr int MENU_PAD_SLOTS = 7;                     // rebindable controller b
 
 int  menuFixedArenaMap(int pvp,int current=-1);                      // Christmas / Knockout / Rocket Riot arena
 bool menuMapAllowed(int map, int mode, int pvp);      // may this mode use this battlefield?
-bool menuQuickMode(int pvp);                          // can Quick Play fill this mode with bots?
 void menuSliderSet(int id, float t);                  // t = 0..1 of the row's range
 float menuSliderStep(int id);                         // one step as a fraction of the range
 const char* settingsGroup(int id);                    // heading a settings row stands under, nullptr without one

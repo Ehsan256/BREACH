@@ -86,14 +86,15 @@ int Game::runMenuTests() {
     const bool quitAsked=asking(); key(VK_ESCAPE);
     check("Escape on home asks before quitting and cancels safely",quitAsked&&!asking()&&t.running);
     {
-        g_set.quickModes=1u<<PVP_TDM; g_set.quickMaps=0; int mode=-1,map=-1;
-        const bool any=t.menuQuickPick(12345,mode,map);
-        check("Quick Play picks a ticked mode on a suitable map",any&&mode==PVP_TDM&&menuMapAllowed(map,MODE_DEATHMATCH,mode));
-        g_set.quickMaps=1ull<<map; int mode2=-1,map2=-1;
-        check("Quick Play respects the ticked maps",t.menuQuickPick(7,mode2,map2)&&map2==map);
-        g_set.quickMaps=0; g_set.quickModes=(1u<<PVP_INFECTION)|PVP_RETIRED_MASK;
-        check("Quick Play never fills a human-only or withdrawn mode",!t.menuQuickPick(1,mode,map));
-        g_set.quickModes=saved.quickModes; g_set.quickMaps=saved.quickMaps; g_setDirty=false;
+        reset(PG_MAIN); key(0);
+        check("Home starts on Custom Match",focused()==RID_PLAY);
+        bool gone=true;
+        for(int page=0;page<MENU_PAGE_COUNT;page++)for(int tab=0;tab<(page==PG_SETTINGS?MENU_TAB_COUNT:1);tab++) {
+            reset(page); t.mu.tab=tab;
+            for(const auto& row:rows())gone=gone&&std::string(row.label).find("QUICK PLAY")==std::string::npos;
+        }
+        check("No page offers a row labelled QUICK PLAY",gone);
+        check("The unused page number opens home",menuPageFrom(10)==PG_MAIN&&menuPageFrom(PG_OPERATORS)==PG_OPERATORS&&menuPageFrom(-1)==PG_MAIN&&menuPageFrom(99)==PG_OPERATORS);
     }
     {
         reset(PG_MAIN); const bool offered=select(RID_TRAINING); key(VK_RETURN);
@@ -186,10 +187,7 @@ int Game::runMenuTests() {
         check(("picking a mode always sets up that mode on a map it supports "+wrong).c_str(),exact&&fits);
         check("picking a mode keeps the current map whenever it can",kept);
         check("setup shows each choice once and only what the mode uses",clean);
-        g_set.quickModes=1u<<PVP_CASTEL;g_set.quickMaps=0;reset(PG_QUICK);
-        int listed=0;for(const auto& row:rows())if(row.id>=RID_QMAP0&&row.id<RID_QMAP0+64)++listed;
-        check("Quick Play lists only maps the ticked modes can use",listed==(int)modeMaps(MODE_DEATHMATCH,PVP_CASTEL).size());
-        g_set.quickModes=saved.quickModes;g_set.quickMaps=saved.quickMaps;g_setDirty=false;
+        reset(PG_MAIN);
         t.netMode=0;t.pvpBotCount=0;t.mapIndex=0;t.buildLevel();
     }
     pickMode(PVP_ROCKET_RIOT);
@@ -314,7 +312,7 @@ int Game::runMenuTests() {
 
     bool bounds=true,reachable=true;
     const int sizes[][2]={{1280,720},{1920,1080},{1024,768},{800,600},{2560,1080}};
-    for(auto& size:sizes)for(int page:{PG_MAIN,PG_QUICK,PG_MODES,PG_NETWORK,PG_PLAY,PG_MULTI,PG_MAPS,PG_LOBBY,PG_OPERATORS,PG_PROFILE,PG_SETTINGS}) {
+    for(auto& size:sizes)for(int page:{PG_MAIN,PG_MODES,PG_NETWORK,PG_PLAY,PG_MULTI,PG_MAPS,PG_LOBBY,PG_OPERATORS,PG_PROFILE,PG_SETTINGS}) {
         reset(page); t.netChoice=page==PG_MULTI?1:0; t.width=size[0]; t.height=size[1];
         for(int tab=0;tab<(page==PG_SETTINGS?MENU_TAB_COUNT:1);tab++) {
             t.mu.tab=tab; t.menuSync(false);

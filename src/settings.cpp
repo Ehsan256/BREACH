@@ -167,8 +167,6 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "minimap_shape")) g_set.minimapShape = clampI(iv, 0, 1);
         else if (!strcmp(k, "minimap_rotate")) g_set.minimapRotate = iv != 0;
         else if (!strcmp(k, "hud_text_size")) g_set.hudTextSize = clampF(fv, 0.8f, 1.4f);
-        else if (!strcmp(k, "quick_modes")) g_set.quickModes = (unsigned)strtoul(v, nullptr, 10);
-        else if (!strcmp(k, "quick_maps")) g_set.quickMaps = strtoull(v, nullptr, 10);
         else if (!strcmp(k, "render_scale")) g_set.renderScale = parseRenderScale(v);
         else if (!strcmp(k, "volume_master")) g_set.master = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "volume_sfx")) g_set.sfx = clampF(fv, 0.0f, 1.0f);
@@ -288,7 +286,7 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "reduce_motion=%d\r\n", g_set.reduceMotion ? 1 : 0);
     fprintf(f, "hud_minimap=%d\r\nhud_compass=%d\r\nhud_kill_feed=%d\r\nhud_nameplates=%d\r\n", (int)g_set.hudMinimap, (int)g_set.hudCompass, (int)g_set.hudKillFeed, (int)g_set.hudNameplates);
     fprintf(f, "hud_hitmarkers=%d\r\nhud_streak_list=%d\r\nminimap_shape=%d\r\nminimap_rotate=%d\r\n", (int)g_set.hudHitmarkers, (int)g_set.hudStreakList, g_set.minimapShape, (int)g_set.minimapRotate);
-    fprintf(f, "hud_text_size=%.2f\r\nquick_modes=%u\r\nquick_maps=%llu\r\n", g_set.hudTextSize, g_set.quickModes, g_set.quickMaps);
+    fprintf(f, "hud_text_size=%.2f\r\n", g_set.hudTextSize);
     fprintf(f, "render_scale=%.2f\r\n", validRenderScale(g_set.renderScale));
     fprintf(f, "volume_master=%.3f\r\n", g_set.master);
     fprintf(f, "volume_sfx=%.3f\r\n", g_set.sfx);

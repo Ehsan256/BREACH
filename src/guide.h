@@ -11,7 +11,7 @@ const MapGuide& mapGuide(int map);
 std::string mapFacts(int map);                   // "SMALL, 52 X 42 M / CLOSE FIGHTS / DAY"
 std::string matchLimits(int pvp, int map, const matchset::Config& rules);   // "FIRST TO 50 KILLS / 7 MINUTES", from the rules that will run
 
-// Which mode a menu row stands for (mode cards, Quick Play ticks, the solo buttons). False for every other row.
+// Which mode a menu row stands for (mode cards, the solo buttons). False for every other row.
 bool rowMode(int row, int& game, int& pvp);
 const char* modeArtKey(int game, int pvp);       // assets/ui/modes/<key>.jpg, "" for modes without their own picture
 

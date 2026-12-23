@@ -29,7 +29,7 @@ int menuFixedArenaMap(int pvp,int current) {
     // Death Race has two circuits, so an already chosen one stays chosen.
     return pvp==PVP_DEATH_RACE?(isDeathRaceMap(current)?current:deathRaceMapId()):pvp==PVP_CHRISTMAS?christmasMapId():pvp==PVP_KNOCKOUT?knockoutMapId():pvp==PVP_SKYFALL?skyfallMapId():rocketRiotMapId();
 }
-// The one rule for which battlefields a mode may use (browser, setup, Quick Play).
+// The one rule for which battlefields a mode may use (browser, setup).
 bool menuMapAllowed(int map,int mode,int pvp) {
     if(map<0||map>=mapDefCount())return false;
     const bool dm=mode==MODE_DEATHMATCH;
@@ -56,15 +56,6 @@ bool menuMapAllowed(int map,int mode,int pvp) {
         return true;
     }
     return map!=trainMapId()||mode==MODE_PRACTICE;
-}
-bool menuQuickMode(int pvp) { return pvp>=0&&pvp<PVP_COUNT&&!pvpModeRetired(pvp)&&pvp!=PVP_INFECTION&&pvp!=PVP_DEATH_RACE&&pvp!=PVP_SKYFALL; }   // those need people or specific maps
-// Quick Play lists only maps that a ticked mode can use, and forgets ticks on the others.
-static bool quickMapUseful(int map) {
-    for(int m=0;m<PVP_COUNT;m++)if(menuQuickMode(m)&&(g_set.quickModes>>m&1)&&menuMapAllowed(map,MODE_DEATHMATCH,m))return true;
-    return false;
-}
-static void quickMapsTidy() {
-    for(int map=0;map<64;map++)if((g_set.quickMaps>>map&1)&&!quickMapUseful(map))g_set.quickMaps&=~(1ull<<map);
 }
 
 // controller button bindings (SETTINGS > CONTROLS)
@@ -409,20 +400,10 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_BACK, "BACK", "", KIND_BUTTON);
             break;
         }
-        case PG_QUICK:
-            for(int m=0;m<PVP_COUNT;m++)if(menuQuickMode(m))add(RID_QMODE0+m,PVP_MODE_NAMES[m],onoff((g_set.quickModes>>m&1)!=0),KIND_TOGGLE);
-            add(RID_QMAPANY,"ANY MAP",onoff(g_set.quickMaps==0),KIND_TOGGLE);
-            for(int map=0;map<mapDefCount()&&map<64;map++)if(quickMapUseful(map))add(RID_QMAP0+map,mapDisplayName(map),onoff((g_set.quickMaps>>map&1)!=0),KIND_TOGGLE);
-            add(RID_DIFF,"DIFFICULTY",DIFF_NAMES[(int)difficulty],KIND_CHOICE);
-            add(RID_QBOTS,"BOTS",std::to_string(clampInt(pvpBotCount?pvpBotCount:5,1,7)),KIND_CHOICE);
-            add(RID_QSTART,"START MATCH","",KIND_BUTTON);
-            add(RID_BACK,"BACK","",KIND_BUTTON);
-            break;
         case PG_OPERATORS:
             for(int i=0;i<SKIN_COUNT;i++)add(RID_OPERATOR0+i,skinName(i),g_set.skin==i?"EQUIPPED":"",KIND_BUTTON);
             break;
         case PG_MAIN:
-            add(RID_QUICK,"QUICK PLAY","Tick modes and maps, then start with bots",KIND_BUTTON);
             add(RID_PLAY,"CUSTOM MATCH","Every mode, map and rule",KIND_BUTTON);
             add(RID_CAMPAIGN,"CAMPAIGN / EXTRACTION","Blackwater Quarantine, solo or co-op",KIND_BUTTON);
             add(RID_SURVIVAL,"SURVIVAL","Enemy waves and field contracts",KIND_BUTTON);
@@ -484,7 +465,7 @@ void Game::menuSetRole(int role) {
         if (hosted) {
             lobbyHostSync(true);
             const auto address=net.lanAddress();
-            menuNotice=address.empty()?"LAN LOBBY OPEN":"LAN LOBBY OPEN / JOIN AT "+address;
+            menuNotice=address.empty()?"LAN LOBBY OPEN":"LAN LOBBY OPEN / JOIN AT "+address+" / NOT VISIBLE TO FRIENDS? RUN ALLOW-LAN-FIREWALL";
         } else menuNotice=net.statusText();
         menuNoticeT = 6.0f;
     } else if (role == 2) {
@@ -587,7 +568,6 @@ void Game::menuAdjust(int id, int dir) {
         case RID_COLORBLIND: g_set.colorblind = (g_set.colorblind + dir + uitheme::CB_COUNT) % uitheme::CB_COUNT; g_setDirty = true; break;
         case RID_PADVIBE: g_pad.vibration = !g_pad.vibration; g_setDirty = s_padDirty = true; break;
         case RID_PADINVERT: g_pad.invertY = !g_pad.invertY; g_setDirty = s_padDirty = true; break;
-        case RID_QBOTS: pvpBotCount = (clampInt(pvpBotCount?pvpBotCount:5,1,7) - 1 + dir + 7) % 7 + 1; botRosterCustom = false; break;
         case RID_AUTORELOAD: g_set.autoReload = !g_set.autoReload; g_setDirty = true; break;
         case RID_AUTOUPGRADE: g_set.autoUpgrade = !g_set.autoUpgrade; g_setDirty = true; break;
         case RID_SKIN:
@@ -599,9 +579,6 @@ void Game::menuAdjust(int id, int dir) {
             menuNoticeT = 4.0f;
             break;
         default: {
-            if (id >= RID_QMODE0 && id < RID_QMODE0 + PVP_COUNT) { g_set.quickModes ^= 1u << (id - RID_QMODE0); quickMapsTidy(); g_setDirty = true; break; }
-            if (id == RID_QMAPANY) { g_set.quickMaps = 0; g_setDirty = true; break; }
-            if (id >= RID_QMAP0 && id < RID_QMAP0 + 64) { g_set.quickMaps ^= 1ull << (id - RID_QMAP0); g_setDirty = true; break; }
             if (id >= RID_PADBTN0 && id < RID_PADBTN0 + MENU_PAD_SLOTS) {
                 unsigned short* slot = padSlot(id - RID_PADBTN0);
                 const unsigned short next = PAD_MASKS[(padMaskIndex(*slot) + dir + PAD_MASK_COUNT) % PAD_MASK_COUNT];
@@ -685,21 +662,6 @@ void Game::menuActivate(int id) {
             mu.operatorChoosing = true; mu.operatorChoice = g_set.skin;
             snd(SND_UI_CLICK, .5f);
             return;
-        case RID_QUICK:
-            netChoice = 0; net.leave(); netAutoDeploy = false;
-            quickMapsTidy();
-            menuGo(PG_QUICK); menuFocus(RID_QSTART); snd(SND_UI_CLICK, 0.6f); break;
-        case RID_QSTART: {
-            int mode = 0, map = 0;
-            if (!menuQuickPick((unsigned)GetTickCount(), mode, map)) { menuNotice = "TICK A MODE THAT CAN PLAY ON ONE OF THE TICKED MAPS"; menuNoticeT = 4; snd(SND_UI, .4f); break; }
-            net.leave(); netChoice = 0; netAutoDeploy = false;
-            msScopeReset();                                      // Quick Play always uses the normal rules
-            gameMode = MODE_DEATHMATCH; pvpSel = mode; netMode = 1; mapIndex = (MapId)map;
-            pvpBotCount = clampInt(pvpBotCount ? pvpBotCount : 5, 1, 7);
-            menuSaveSettings();
-            deploy();
-            break;
-        }
         case RID_CAMPAIGN: case RID_SURVIVAL: case RID_ZOMBIE: {
             netChoice = 0; net.leave(); netAutoDeploy = false;
             const int mode = id == RID_CAMPAIGN ? MODE_EXTRACTION : id == RID_SURVIVAL ? MODE_SURVIVAL : MODE_ZOMBIE;
@@ -826,19 +788,6 @@ void Game::menuActivate(int id) {
     }
 }
 
-bool Game::menuQuickPick(unsigned roll, int& mode, int& map) const {
-    std::vector<std::pair<int,int>> found;
-    for(int m=0;m<PVP_COUNT;m++)if(menuQuickMode(m)&&(g_set.quickModes>>m&1))
-        for(int i=0;i<mapDefCount()&&i<64;i++)if((!g_set.quickMaps||(g_set.quickMaps>>i&1))&&menuMapAllowed(i,MODE_DEATHMATCH,m))found.push_back({m,i});
-    if(found.empty())return false;
-    // pick the mode first so a mode with many maps is not favoured
-    std::vector<int> modes; for(auto& f:found)if(modes.empty()||modes.back()!=f.first)modes.push_back(f.first);
-    mode=modes[roll%modes.size()];
-    std::vector<int> maps; for(auto& f:found)if(f.first==mode)maps.push_back(f.second);
-    map=maps[(roll/(unsigned)modes.size())%maps.size()];
-    return true;
-}
-
 // ------------------------------------------------------------------ update
 void Game::updateMenu(float dt) {
     static bool envDone = false;
@@ -847,13 +796,14 @@ void Game::updateMenu(float dt) {
         const char* a = getenv("MW4_MENUANG");
         if (a && *a) menuAngle = (float)atof(a);
         const char* p = getenv("MW4_MENUPAGE");
-        if (p && *p) { int pg = 0, tb = 0, rw = 0; sscanf(p, "%d,%d,%d", &pg, &tb, &rw); mu.page = clampInt(pg, 0, MENU_PAGE_COUNT-1); mu.tab = clampInt(tb, 0, MENU_TAB_COUNT-1); mu.row = rw; prt.uiTab = std::min(mu.tab,2); prt.uiRow = rw; if (const char* cm = getenv("MW4_CAMO")) prt.browse[0] = clampInt(atoi(cm), 0, prog::CAMO_COUNT - 1); }
+        if (p && *p) { int pg = 0, tb = 0, rw = 0; sscanf(p, "%d,%d,%d", &pg, &tb, &rw); mu.page = menuPageFrom(pg); mu.tab = clampInt(tb, 0, MENU_TAB_COUNT-1); mu.row = rw; prt.uiTab = std::min(mu.tab,2); prt.uiRow = rw; if (const char* cm = getenv("MW4_CAMO")) prt.browse[0] = clampInt(atoi(cm), 0, prog::CAMO_COUNT - 1); }
     }
     menuAngle += dt * 0.055f;
 
     // keep the LAN socket alive in the menu: hosting stays discoverable and a join finishes without freezing
     if (net.active()) net.update(gameTime);
     if(net.handoffBusy()){clearGameplayInput();return;}
+    net.reconnectPending=false;   // a link restored in the lobby has no body to restore; left set, it would move the player once the match starts
     lobbyHostSync();   // lobby.cpp: keep the advertised lobby info current
     if(net.active()&&!net.isHost()&&net.status()==NET_READY) {
         if(net.sessionFresh){

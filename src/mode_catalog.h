@@ -2,7 +2,7 @@
 #include <string>
 #include <vector>
 
-// What every mode is and which choices it really uses. The mode and map browsers, the setup pages, Quick Play,
+// What every mode is and which choices it really uses. The mode and map browsers, the setup pages,
 // Match Settings and the rematch vote ask here, so they cannot disagree. `pvp` only matters for MODE_DEATHMATCH.
 enum ModeGroup { MG_COOP, MG_TEAM, MG_FREE_FOR_ALL, MG_OBJECTIVE, MG_SPECIAL, MG_COUNT };
 extern const char* const MODE_GROUP_NAMES[MG_COUNT];

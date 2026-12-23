@@ -212,6 +212,7 @@ std::string mapFacts(int map) {
 }
 
 std::string matchLimits(int pvp, int map, const matchset::Config& rules) {
+    if (pvp == PVP_INFECTION) return "3 TO 5 MINUTES A ROUND";   // brings its own rules, so it also runs on maps without a PvP manifest (Blackout Street, Night Depot)
     const PvpRules* base = map >= 0 && map < mapDefCount() ? pvpRulesForMap(map) : nullptr;
     if (!base || pvp < 0 || pvp >= PVP_COUNT) return "";
     PvpRules r = *base;
@@ -230,7 +231,6 @@ std::string matchLimits(int pvp, int map, const matchset::Config& rules) {
         case PVP_ROCKET_RIOT: return "MOST KILLS IN " + time;
         case PVP_KNOCKOUT: return time + " / GOAL 5, KILL 1";
         case PVP_CHRISTMAS: return "EVERYONE IS SANTA ONCE";
-        case PVP_INFECTION: return "3 TO 5 MINUTES A ROUND";
         case PVP_DEATH_RACE: return "2 LAPS";
         case PVP_SKYFALL: return first("RING-OUTS");
         default: return "";
@@ -240,7 +240,6 @@ std::string matchLimits(int pvp, int map, const matchset::Config& rules) {
 bool rowMode(int row, int& game, int& pvp) {
     game = MODE_DEATHMATCH; pvp = 0;
     if (row >= 500 && row < 500 + PVP_COUNT) { pvp = row - 500; return true; }
-    if (row >= RID_QMODE0 && row < RID_QMODE0 + PVP_COUNT) { pvp = row - RID_QMODE0; return true; }
     game = row == RID_CAMPAIGN ? MODE_EXTRACTION : row == RID_SURVIVAL ? MODE_SURVIVAL : row == RID_ZOMBIE ? MODE_ZOMBIE
          : row >= RID_MODE0 && row < RID_MODE0 + MODE_COUNT ? row - RID_MODE0 : -1;
     return game >= 0;

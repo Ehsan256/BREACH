@@ -776,11 +776,14 @@ int Game::runSettingsTests() {
         g_set = Settings();
         g_set.hudMinimap = false; g_set.hudCompass = false; g_set.hudKillFeed = false; g_set.hudNameplates = false; g_set.hudHitmarkers = false;
         g_set.hudStreakList = false; g_set.minimapShape = 1; g_set.minimapRotate = false; g_set.hudTextSize = 1.25f; g_set.colorblind = 2;
-        g_set.quickModes = 0x15; g_set.quickMaps = (1ull << 40) | 5;
         const bool wrote = settingsSaveTo(tmp);
         settingsLoadFrom(tmp);
-        report("HUD and Quick Play settings survive a save and reload", wrote && !hudMinimapOn() && !hudCompassOn() && !hudKillFeedOn() && !hudNameplatesOn() && !hudHitmarkersOn() &&
-               !hudStreakListOn() && hudMinimapRound() && !hudMinimapRotates() && hudTextSize() == 1.25f && g_set.colorblind == 2 && g_set.quickModes == 0x15 && g_set.quickMaps == ((1ull << 40) | 5));
+        report("HUD settings survive a save and reload", wrote && !hudMinimapOn() && !hudCompassOn() && !hudKillFeedOn() && !hudNameplatesOn() && !hudHitmarkersOn() &&
+               !hudStreakListOn() && hudMinimapRound() && !hudMinimapRotates() && hudTextSize() == 1.25f && g_set.colorblind == 2);
+        FILE* f = fopen(tmp.c_str(), "wb"); fputs("hud_text_size=1.25\r\nquick_modes=3\r\nquick_maps=1099511627781\r\nquality=1\r\n", f); fclose(f);
+        settingsLoadFrom(tmp);
+        bool keys = true; for (int a = 0; a < ACT_COUNT; a++) keys &= g_set.key[a] == settingsDefaultKey(a);
+        report("an older file with withdrawn quick_* lines still loads", keys && hudTextSize() == 1.25f && g_set.quality == 1);
         remove(tmp.c_str());
     }
 

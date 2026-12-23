@@ -252,7 +252,7 @@ static const WeaponDef WEAPONS[] = {
     { "LM-09 LONGHORN", 40, 120, 240, 42.0f, 460.0f, true, deg2rad(3.1f), deg2rad(0.25f), 3.6f, 1.5f, 360.0f, 56.0f, 0, 1, 1, 45.0f, 180.0f, 0.7f, 2.0f, 0.75f },
     { "SP-05 MANTICORE", 1, 5, 10, 675.0f, 28.0f, false, deg2rad(4.8f), deg2rad(0.65f), 3.7f, 3.0f, 600.0f, 58.0f, 2, 1, 1, 50.0f, 240.0f, 0.7f, 1.0f, 1.0f },
     { "SP-06 FUSEBOX", 1, 8, 16, 390.0f, 45.0f, false, deg2rad(4.8f), deg2rad(0.85f), 2.5f, 2.3f, 240.0f, 60.0f, 2, 1, 1, 25.0f, 100.0f, 0.7f, 1.0f, 1.0f },
-    // Flint-Knock (flint_knock.h / docs/FLINT_KNOCK.md): one black-powder ball, then a full reload.
+    // Flint-Knock (flint_knock.h): one black-powder ball, then a full reload.
     // Damage sits with the other hand cannons up close (DEAGLE 75 / MARSHAL 68 / Kingsnake 96) but
     // falls off far harder (68 -> ~26) and the 36 rpm cycle is the reload, so the self-knockback
     // launch, not the DPS, is what the gun is for.
@@ -2186,7 +2186,6 @@ private:
     void menuBack();
     void menuSection(int section);                    // top navigation
     bool menuFocus(int rowId);                        // focus a control on the current screen
-    bool menuQuickPick(unsigned roll, int& mode, int& map) const;
     bool menuNavigationInput();
     void menuNavigationDraw();
     std::string menuHelp(int id) const;
