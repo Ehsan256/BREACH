@@ -1,7 +1,7 @@
 #pragma once
 // RPG launcher: pure gameplay maths + tuning table (rpg.cpp), no GL, no Game dependency, so every number can be unit tested.
 //
-// Authority model (see docs/rpg.md):
+// Authority model:
 //   * The rocket is a normal host-owned throwable (Grenade::rocket). Solo / offline PvP / the LAN host simulate it and run the blast once.
 //   * Damage and knockback of one blast are computed from the SAME distance / cover test on that authority. Remote players receive their
 //     knockback as one reliable "RK" impulse, the owner of a body (every client moves its own player) integrates it with ordinary physics.

@@ -26,8 +26,7 @@ Their peaks are limited before encoding; they use the existing positional sound 
 Gameplay verification uses the native `--infection-stalker-test` suite, including independent
 UDP host, owner and observer instances. Render probes are explicitly separate from gameplay
 tests: `tools/capture-infection.ps1` supports `stalker`, `stalker-side`, `stalker-back`,
-`stalker-ceiling`, `stalker-entry` and `stalker-pounce`. Verification results are recorded
-in `docs/ceiling-stalker-validation.md` after running the final build.
+`stalker-ceiling`, `stalker-entry` and `stalker-pounce`.
 
 `-View stalker-gameplay -Maps 12 -Frames 240` runs a rendered G-entry and clicked
 pounce through actual Elm Court geometry. It logs the health delta and does not

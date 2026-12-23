@@ -2,4 +2,3 @@
 /repair-main.bat text eol=crlf
 /repair-main.ps1 text eol=lf
 /tools/test-main-recovery.ps1 text eol=lf
-/docs/git-recovery.md text eol=lf

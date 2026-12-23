@@ -1,5 +1,5 @@
 // RPG launcher: game integration (rocket flight, blast, knockback, launched bodies, LAN impulses, rendering).
-// Pure maths and the tuning table live in rpg.h / rpg.cpp. See docs/rpg.md for the authority model.
+// Pure maths and the tuning table live in rpg.h / rpg.cpp.
 #include "game.h"
 #include "skyfall.h"
 #include <algorithm>

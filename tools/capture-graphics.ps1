@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)][string]$Build,
-    [string]$OutDir,                       # default: repo docs/images/graphics/<phase>
+    [string]$OutDir,                       # default: repo captures/graphics
     [ValidateSet('VeryLow','Low','Medium','High','Ultra')][string[]]$Tiers=@('Medium'),
     [string[]]$Only=@(),                   # subset of pose names (comma separated allowed)
     [ValidateRange(0,28)][int[]]$Maps=@(),  # includes Pool Day and main's Blast Foundry
@@ -28,14 +28,14 @@ if(!(Test-Path -LiteralPath $executable) -or !(Test-Path -LiteralPath $engine)){
 if(!$OutDir){
     $repoRoot=Split-Path -Parent $buildRoot
     if(!(Test-Path -LiteralPath (Join-Path $repoRoot 'docs'))){$repoRoot=(Split-Path -Parent $repoRoot)}
-    $OutDir=Join-Path $repoRoot 'docs\images\graphics\capture'
+    $OutDir=Join-Path $repoRoot 'captures\graphics\capture'
 }
 if(!(Test-Path -LiteralPath $OutDir)){New-Item -ItemType Directory -Path $OutDir -Force | Out-Null}
 
 . (Join-Path $PSScriptRoot 'graphics-common.ps1')
 Add-Type -AssemblyName System.Drawing
 
-# quality tier -> --quality / --scale (matches the presets in breach.cfg and docs/PERF.md)
+# quality tier -> --quality / --scale (matches the presets in breach.cfg)
 $tierArgs=@{VeryLow=@(0,'0.65');Low=@(0,'0.75');Medium=@(1,'0.85');High=@(2,'1.0');Ultra=@(3,'1.0')}
 # Resolution defaults to compact baseline PNGs; use 1920x1080 for material acceptance.
 

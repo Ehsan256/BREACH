@@ -1,8 +1,7 @@
 # Shared arsenal finishes
 
 Ten original, seamless 256-square surface finishes, authored by the BREACH
-contributors and released under CC0. These are prepared assets; runtime binding
-and acceptance are tracked in `docs/GRAPHICS_OVERHAUL_PLAN.md`.
+contributors and released under CC0. These are prepared assets.
 
 Run `python tools/bake-arsenal-materials.py` from the repository root. Each set
 contains sRGB color detail, a linear OpenGL +Y normal, and linear ORM

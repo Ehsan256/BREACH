@@ -6,7 +6,7 @@ param(
 # Run --alltests first to refresh GeometryCsv. This describes the default loader, not MW4_NOPBR overrides.
 $ErrorActionPreference='Stop'
 if(!$GeometryCsv){$GeometryCsv=Join-Path $PSScriptRoot '..\build\map-material-audit.csv'}
-if(!$OutFile){$OutFile=Join-Path $PSScriptRoot '..\docs\maps\native-material-audit.csv'}
+if(!$OutFile){$OutFile=Join-Path $PSScriptRoot 'data\native-material-audit.csv'}
 Add-Type -AssemblyName System.Drawing
 $repoRoot=Split-Path -Parent $PSScriptRoot
 $sourceByMaterial=@{}

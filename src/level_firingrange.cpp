@@ -355,7 +355,7 @@ void buildLevelFiringRange(Game& g) {
     k.rngState = 0x7E5A1Cu;
     g.trav.clear();
     GeoBuildResult br = buildManifest(k, V);
-    {   // manifest summary (documented in docs/maps/firingrange.md)
+    {   // manifest summary
         int cat[GC_COUNT] = {0}, doors = 0, wins = 0;
         for (auto& it : V) { cat[it.cat]++; for (auto& o : it.ops) { if (o.y0 <= 0.01f) doors++; else wins++; } }
         logLine("[firingrange] manifest items=%d walls=%d floors=%d cover=%d props=%d stairs=%d volumes=%d openings: doors=%d windows=%d", (int)V.size(), cat[GC_WALL], cat[GC_FLOOR], cat[GC_COVER], cat[GC_PROP], br.stairs, br.volumes, doors, wins);

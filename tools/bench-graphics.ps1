@@ -10,7 +10,7 @@ param(
 )
 # Serial, isolated 1080p runs. Never run alongside captures or compilation when collecting results.
 $ErrorActionPreference='Stop'
-if(!$OutDir){$OutDir=Join-Path $PSScriptRoot '..\docs\images\graphics\baseline'}
+if(!$OutDir){$OutDir=Join-Path $PSScriptRoot '..\captures\graphics\baseline'}
 . (Join-Path $PSScriptRoot 'graphics-common.ps1')
 $resolved=(Resolve-Path -LiteralPath $Build).Path
 $buildRoot=if(Test-Path -LiteralPath $resolved -PathType Container){$resolved}else{Split-Path -Parent $resolved}

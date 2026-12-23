@@ -7,8 +7,8 @@ from pathlib import Path
 import re
 
 ROOT=Path(__file__).resolve().parents[1]
-SOURCE=ROOT/'docs/WEAPON_ARSENAL_SPEC.md'
-OUTPUT=ROOT/'docs/weapons/arsenal-catalog.json'
+SOURCE=ROOT/'tools/data/WEAPON_ARSENAL_SPEC.md'
+OUTPUT=ROOT/'tools/data/arsenal-catalog.json'
 LEGACY_COUNT=27
 HEAD=re.compile(r'^### (\d{2}) --- ([A-Z]+-\d{2}) "([^"]+)"\s*$',re.M)
 LABEL=re.compile(r'\*\*(Role / silhouette|3D shape brief|Surface details|Materials|Customization zones):\*\*')
@@ -65,7 +65,7 @@ def catalog():
                 entry['authored_models'].append(dict(path=path.relative_to(ROOT).as_posix(),sha256=lod['sha256'],triangles=lod['triangles']))
             entry['authored_socket_transforms']={k:dict(position=v,axes='authoring') for k,v in metadata['anchors'].items() if k.startswith('Socket_')}
     if len({e['code'] for e in entries})!=50 or len({e['asset_slug'] for e in entries})!=50:raise ValueError('Duplicate stable asset identity')
-    return dict(schema_version=1,source=dict(path='docs/WEAPON_ARSENAL_SPEC.md',sha256=hashlib.sha256(raw).hexdigest()),
+    return dict(schema_version=1,source=dict(path='tools/data/WEAPON_ARSENAL_SPEC.md',sha256=hashlib.sha256(raw).hexdigest()),
         scope='Production catalog only: no gameplay weapon/model is registered by this file.',
         legacy_weapon_count=LEGACY_COUNT,target_weapon_count=77,registered_weapon_count=registered,
         legacy_ids=[dict(id=i,name=name) for i,name in enumerate(legacy)],

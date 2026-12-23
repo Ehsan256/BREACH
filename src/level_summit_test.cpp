@@ -63,7 +63,7 @@ int runSummitTests(Game& g) {
         snprintf(buf, sizeof buf, "night depot: %d colliders, %ld tris, %d draws; summit/night = colliders %.2f, tris %.2f", (int)nd.cols, nd.idx / 3, nd.meshes,
                  (double)pf.cols / nd.cols, (double)pf.idx / nd.idx);
         logLine("[summit] perf baseline: %s", buf);
-        snprintf(buf, sizeof buf, "summit %d colliders (night %d), %d triangles incl. glow (night depot 93.3k per docs/maps/foundry.md), %d draw meshes", (int)pf.cols, (int)nd.cols, g_summitTris, g_summitDraws);
+        snprintf(buf, sizeof buf, "summit %d colliders (night %d), %d triangles incl. glow (night depot 93.3k), %d draw meshes", (int)pf.cols, (int)nd.cols, g_summitTris, g_summitDraws);
         rep("frame-time proxy within 1.5x of night depot (colliders and triangles)", (double)pf.cols <= nd.cols * 1.5 && g_summitTris <= 93300 * 1.5, buf);
         G.mapIndex = D->id; G.buildLevel();
     }

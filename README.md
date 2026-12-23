@@ -2,30 +2,26 @@
 
 Native C++17 / OpenGL 3.3 tactical shooter for Windows (Win32 + WGL, no engine dependency).
 Solo survival / deathmatch / zombie modes, plus LAN co-op over UDP (port 25900).
-Architecture and how-to guides: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Asset licences: [CREDITS.md](CREDITS.md).
-Menu navigation and shortcuts: [docs/menu.md](docs/menu.md).
+Asset licences: [CREDITS.md](CREDITS.md).
 
 If `git pull origin main` produces many conflicts after the history cleanup,
-use the [one-time main recovery guide](docs/git-recovery.md). It preserves local
-work and restores normal fast-forward pulls. New contributors can run
-`repair-main.bat` on main to install the same local pull and push safeguards.
+run `repair-main.bat` on main. It installs the local pull and push safeguards.
 
-The [redesigned menus](docs/MENU_REDESIGN_2026_11.md) keep modes inside Play and
+The redesigned menus keep modes inside Play and
 Multiplayer. Loadouts opens your kit first; Customize Weapon separates
 attachments from appearance. Hover highlights only: click to select a change,
 then **Save Changes** to keep it.
 
 This working folder's delivered build is `build/Breach.exe`: 88 weapons. Settings → Video includes **Display Mode** and
 **Very Low**; **F11** or **Alt+Enter** switches fullscreen/windowed.
-[Delivery cutoff and remaining graphics work](docs/GRAPHICS_REMAINING.md).
 
-[Shotgun Knockout](docs/SHOTGUN_KNOCKOUT.md) adds a red-versus-blue RPG ball match in
+Shotgun Knockout adds a red-versus-blue RPG ball match in
 **Thunderdome Stadium**. Select **Play → Game Mode → Shotgun Knockout**, choose your
 team, then deploy with bots or host a LAN match. Goals score five points and
 kills score one; bigger rocket jumps and all ten Rocket Riot events keep the
 five-minute round moving. LAN players need matching rebuilt versions.
 
-[Christmas Nightmare](docs/CHRISTMAS_NIGHTMARE.md) adds an enormous snowy escape
+Christmas Nightmare adds an enormous snowy escape
 route: one Santa hunts from an autonomous reindeer sleigh while gingerbread
 players sprint between shelters, throw snowballs to blur his view, and reach a
 warm Christmas house. Everyone takes a Santa turn; individual points decide the
@@ -35,12 +31,12 @@ Evolution hosts can choose **20, 30 or 40 guns per rotation** in
 **Match Settings → Match** before deploying. Two random rotations draw from the
 full gun roster, followed by the final Katana stage (41/61/81 stages total).
 
-First-person [operator hands](docs/operator-hands.md) include distinct articulated
+First-person operator hands include distinct articulated
 gloves and sleeves for Ghost, Price, Soap and Farah. WWII soldiers use
 neutral service gloves. Meshes and materials ship with normal
 builds; no Counter-Strike installation is needed for the hands.
 
-[Movement and deployment loadouts](docs/SLIDE_AND_DEPLOY_LOADOUTS.md): **C** slides
+Movement and deployment loadouts: **C** slides
 from a grounded sprint, firing returns the gun to ready while running, and the
 Armory has a denser collection and **/** name search. In modes with editable
 loadouts, **L** opens the Armory while dead; **Esc** returns to spectating and
@@ -57,17 +53,13 @@ Zombie and Survival use smooth per-wave damage calibration and bounded adaptive
 wave budgets; purchased level-five damage is now double base damage. Zombie adds
 seeded plated, fog and blackout encounters plus warned elites. Its green support
 station offers a paid team sentry, repairs and team ammunition through **E**.
-Details: [balance](docs/combat-balance.md), [Zombie support](docs/zombie-support.md),
-[network validation](docs/multiplayer-validation.md).
 
 Hold **P** for companion orders. The support station's Fieldwork page offers
 barricades, arc traps, repair and clearance. Boss plates, interruptible windups
 and destructible summon sources provide aimed counterplay. Cleared-wave
 checkpoints preserve the local operator's depleted equipment and run progress;
 the host can explicitly transfer a safe co-op lobby/intermission to another
-connected player. See [companion tactics](docs/coop-tactics.md),
-[checkpoints and recaps](docs/run-checkpoints.md),
-[host transfer](docs/host-transfer.md), and [DShK controls](docs/dshk-overhaul.md).
+connected player.
 
 Menu rebuild: choose a game mode directly, then choose a compatible map using
 battlefield thumbnails. LAN players wait in the lobby until the host selects
@@ -118,8 +110,7 @@ Both build commands install Pool Day locally when missing and copy runtime
 assets into the output folder. First-time map setup requires internet access;
 existing valid map files are reused. It uses the original map's embedded data
 with the bundled Dust II sky as a background fallback, so no Counter-Strike
-installation is needed. See [Pool Day setup](docs/pool-day-map.md) for original
-sky import and asset details.
+installation is needed.
 
 If an already built game says Pool Day must be installed, run
 `install-pool-map.bat` on **each player's PC**, then restart the game. This
@@ -133,19 +124,19 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 ## Game modes and maps
 
 - Modes: Survival, Deathmatch, Zombie (rounds with shambler / runner / brute and special zombies, boss waves), and **Extraction Mode**.
-- [Blackwater Quarantine](docs/extraction-mode.md): a seven-sector solo/LAN co-op horror campaign with nine creatures, three bosses, optional team caches and helicopter extraction. Launch with `--extraction` or the main menu entry. Hold E to operate mission terminals.
-- [World War 2](docs/world-war-2.md): Allies versus Axis team PvP, six exclusive period weapons, faction uniforms and the Saint-Martin 1944 village map. Open **WORLD WAR 2** from the main menu, choose a faction and host or join a LAN match.
-- [Wooden Palace and Castel](docs/wooden-palace.md): two opposing four-floor castles, sniper windows, traps and powder kegs. Steal the enemy flag and return it to your own fourth floor; carrier death resets the flag. Air strikes work in the courtyard only. The map also supports the other PvP modes, Survival, Zombie and Practice.
-- [The Train](docs/THE_TRAIN.md): twelve moving carriages, roofs and catwalks. Red arms the dead-end route; Blue reaches the locomotive and holds F to brake before ten minutes expire. Supports offline bots and LAN teams.
-- [Skyfall](docs/SKYFALL.md): Flint-Knock ring-out on a railless platform, solo with bots or LAN. First to six.
-- [Death Race](docs/DEATH_RACE.md): two combat cars on the Christmas Circuit or Sunscorch Canyon. It needs 2-4 people and has no bots.
-- [Rocket Riot](docs/rocket-riot.md): launcher-only free-for-all on **BLAST FOUNDRY**, with replenishing ammunition, rocket jumps and destructible wooden cover. Most kills after five minutes wins, with overtime for ties. Ten shared arena events include blackout, low gravity and rocket rain; normal RPG blasts reach 9 metres with unchanged damage. Supports offline bots and LAN lobbies.
-- [Air support](docs/air-support.md): one purple-smoke marker per spawn, a four-second warning and a 10-metre bombardment zone. Available in supported PvP, WWII, Survival, Zombie, Practice and Extraction; excluded from Evolution and Rocket Riot.
+- Blackwater Quarantine: a seven-sector solo/LAN co-op horror campaign with nine creatures, three bosses, optional team caches and helicopter extraction. Launch with `--extraction` or the main menu entry. Hold E to operate mission terminals.
+- World War 2: Allies versus Axis team PvP, six exclusive period weapons, faction uniforms and the Saint-Martin 1944 village map. Open **WORLD WAR 2** from the main menu, choose a faction and host or join a LAN match.
+- Wooden Palace and Castel: two opposing four-floor castles, sniper windows, traps and powder kegs. Steal the enemy flag and return it to your own fourth floor; carrier death resets the flag. Air strikes work in the courtyard only. The map also supports the other PvP modes, Survival, Zombie and Practice.
+- The Train: twelve moving carriages, roofs and catwalks. Red arms the dead-end route; Blue reaches the locomotive and holds F to brake before ten minutes expire. Supports offline bots and LAN teams.
+- Skyfall: Flint-Knock ring-out on a railless platform, solo with bots or LAN. First to six.
+- Death Race: two combat cars on the Christmas Circuit or Sunscorch Canyon. It needs 2-4 people and has no bots.
+- Rocket Riot: launcher-only free-for-all on **BLAST FOUNDRY**, with replenishing ammunition, rocket jumps and destructible wooden cover. Most kills after five minutes wins, with overtime for ties. Ten shared arena events include blackout, low gravity and rocket rain; normal RPG blasts reach 9 metres with unchanged damage. Supports offline bots and LAN lobbies.
+- Air support: one purple-smoke marker per spawn, a four-second warning and a 10-metre bombardment zone. Available in supported PvP, WWII, Survival, Zombie, Practice and Extraction; excluded from Evolution and Rocket Riot.
 - Maps: Blackout Street, Dockyard, Desert Outpost, Night Depot, Breach Tower.
-- [Pool Day - Classic](docs/pool-day-map.md): local import of Squall's original `fy_pool_day.bsp`, with original textures, pools and collision. Supports casual PvP, Evolution and practice. The build installs it on each PC; converted third-party map assets remain excluded from Git.
+- Pool Day - Classic: local import of Squall's original `fy_pool_day.bsp`, with original textures, pools and collision. Supports casual PvP, Evolution and practice. The build installs it on each PC; converted third-party map assets remain excluded from Git.
 - Difficulty: Recruit, Regular, Veteran, Elite. Ten weapons (M4A1, G22, M134, M24, katana, SPAS, M320, MP7, AK47, Deagle).
-- LAN co-op: host or join from the Multiplayer menu; both builds must have the same network protocol version (see docs).
-- [LAN synchronization](docs/lan-synchronization.md): buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need matching builds; the current protocol is **109**.
+- LAN co-op: host or join from the Multiplayer menu; both builds must have the same network protocol version.
+- LAN synchronization: buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need matching builds; the current protocol is **111**.
   Allow UDP 25900 through the firewall (`allow-lan-firewall.ps1`, run once as admin).
 
 ## Controls (defaults, rebindable in Settings > Controls)
@@ -217,16 +208,13 @@ The package includes tracked Dust II assets and the standalone Pool Day
 repair installer. Its locally converted files are excluded; each player runs
 `install-pool-map.bat` from the extracted game folder before joining that map.
 
-See [combat balance and Blackwater supplies](docs/combat-balance.md) for weapon roles, wave milestones, finite ammunition and the articulated first-person arms.
-
 ## Network protocol version
 
-Current `NET_PROTO` is 110 (`src/net.h`), combining the 77-weapon arsenal and authenticated launcher identity with main's new modes. Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
-The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Current `NET_PROTO` is 111 (`src/net.h`), combining the 77-weapon arsenal and authenticated launcher identity with main's new modes. Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
 
-See [PvP combat polish](docs/pvp-combat-polish.md) for two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.
+PvP has two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.
 
-C130 gunship support is available in supported gadget modes; Evolution, Knives and Rocket Riot exclude it. Select **C130** with **Y**, press **G** to link, aim with the mouse and use **LMB** for each of two strikes. **RMB** or the wheel changes optical zoom; **Y** leaves the aircraft camera. Two sorties are issued per respawn. Red smoke warns everyone before the bombardment: its damage is five times the original C130 damage (475 against players), and it can kill teammates and the caller with one exposed hit. The seated operator remains vulnerable on the ground. See [WWII and support details](docs/world-war-2.md).
+C130 gunship support is available in supported gadget modes; Evolution, Knives and Rocket Riot exclude it. Select **C130** with **Y**, press **G** to link, aim with the mouse and use **LMB** for each of two strikes. **RMB** or the wheel changes optical zoom; **Y** leaves the aircraft camera. Two sorties are issued per respawn. Red smoke warns everyone before the bombardment: its damage is five times the original C130 damage (475 against players), and it can kill teammates and the caller with one exposed hit. The seated operator remains vulnerable on the ground. See WWII and support details.
 
 To counter aircraft, select **ANTI-AIR** with **Y**, equip with **G**, hold **RMB** on an aircraft to lock, and fire with **LMB**. Each life has three missiles; two hits destroy a C130. Each owner has a distinct aircraft color. The operator receives lock and incoming-missile warnings plus an airframe-health display. A destroyed aircraft leaves its owner's C130 gadget **BROKEN** for the rest of the match, including respawns. Starting a new match restores it. Friendly aircraft can also be shot down.
 
@@ -239,8 +227,6 @@ To counter aircraft, select **ANTI-AIR** with **Y**, equip with **G**, hold **RM
 - `assets/brand/` - Breach logo and icon (original artwork).
 - `assets/faces.png`, `assets/operators/operators.png` - provenance still to be confirmed, see [CREDITS.md](CREDITS.md).
 
-Blackwater rescue rules, controls and configurable medical supplies: [rescue and healing](docs/blackwater-rescue.md).
-
 
 ## OpenGL quality audit
 
@@ -251,8 +237,7 @@ triangles, matching face winding, and noncollapsed UVs. Spawn reachability and
 clearance remain separate `--maptest` and `--stairtest` checks. These are structural
 checks, not a substitute for inspecting every room and combat route in game.
 
-The checked-in [material audit](docs/maps/native-material-audit.csv) records this
-pass: 23 maps, 161 material groups, and zero invalid, degenerate, reversed or
+Material audit of this pass: 23 maps, 161 material groups, and zero invalid, degenerate, reversed or
 unmapped triangles. Validation passed all 17 regression suites (including 67 native
 polish checks) and all 274 map checks. The native polish suite also checks every
 navigation layer against the physical walker hull; these checks do not replace
@@ -266,7 +251,6 @@ and include shallow modeled sills.
 Selecting Survival or Zombie on a map with PvP rules now retains the chosen
 mode. Competitive submodes are offered under Deathmatch. Survival wave
 rewards resupply all ammo-based weapon families within their normal caps.
-See [combat balance](docs/combat-balance.md) for further mode-specific priorities.
 
 ## Player experience controls
 
@@ -338,8 +322,6 @@ Changes apply at deployment/respawn. WWII faction arsenals, Evolution's ladder,
 and Extraction's supply rules retain precedence. Multiplayer requires the same
 protocol on every peer.
 
-Controls, source architecture, persistence, extension instructions, and feature
-limitations: [docs/armory.md](docs/armory.md).
 
 Armory validation: **21/21 regression suites**, **477 focused Armory checks**,
 and **27 visually reviewed GPU captures** at 1280x720, 1920x1080, and 1024x768.

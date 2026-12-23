@@ -60,7 +60,7 @@ def main():
     if not 200<=a.pixels_per_metre<=1200:raise ValueError('Use a shared review scale between 200 and 1200 pixels per metre')
     if a.first<1 or a.count<1 or a.first+a.count>51:raise ValueError('Select an authored production batch')
     a.out.mkdir(parents=True,exist_ok=True);stats=[];near_side_masks={}
-    catalog=json.loads((Path(__file__).resolve().parents[1]/'docs/weapons/arsenal-catalog.json').read_text(encoding='utf-8'))
+    catalog=json.loads((Path(__file__).resolve().parents[1]/'tools/data/arsenal-catalog.json').read_text(encoding='utf-8'))
     briefs={entry['spec_number']:entry for entry in catalog['weapons']}
     batch=(a.first-1)//5+1
     views=['side','top','front','rear','threequarter'];geometry={};extents=[]

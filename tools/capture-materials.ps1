@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)][string]$Build,
-    [string]$OutDir='docs/images/graphics/materials',
+    [string]$OutDir='captures/graphics/materials',
     [int[]]$Materials=@(7..28),
     [ValidateSet('Medium','Ultra')][string[]]$Tiers=@('Medium'),
     [ValidatePattern('^\d+x\d+$')][string]$Resolution='1920x1080',

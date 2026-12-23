@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-// Flint-Knock (docs/FLINT_KNOCK.md): a single-shot flintlock pistol whose
+// Flint-Knock: a single-shot flintlock pistol whose
 // black-powder kick is the point. Every shot throws the SHOOTER opposite
 // their aim, Fortnite-style, so the gun doubles as a movement tool: aim at
 // your feet to launch, aim level for a backward hop, aim up mid-air to slam

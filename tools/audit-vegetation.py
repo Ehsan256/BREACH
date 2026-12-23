@@ -35,7 +35,7 @@ def main():
                 uv='signed world triplanar; coherent normal/ORM' if rigid else 'ribbed stem/arm UV; spines sample an areole; V downward; top-first rows and matching normal-Y conversion' if kind=='VEG_CACTUS' else 'authored 0.9 m repeat' if kind=='VEG_TREE' and bark else 'original curved needle cards; isolated source alpha island; top-first rows' if kind=='VEG_TREE' else 'authored 1.3 m repeat' if bark else 'source mesh atlas UV; top-first texture rows',
                 lod_triangles='/'.join(map(str,model['lod_triangles'])),
                 collision='independent visual scatter; review stage only' if kind=='VEG_TREE' else 'independent visual scatter' if kind in ('VEG_GRASS','VEG_TALL_GRASS') else 'retained original collider policy and native ballistic triangles'))
-    path=ROOT/'docs/maps/instance-material-audit.csv'
+    path=ROOT/'tools/data/instance-material-audit.csv'
     with path.open('w',newline='',encoding='utf-8') as output:
         writer=csv.DictWriter(output,fieldnames=rows[0].keys());writer.writeheader();writer.writerows(rows)
     print(f'Audited {len(definitions)} declared instance variants / {len(rows)} material bindings. Selection remains deterministic and map dependent.')
@@ -54,7 +54,7 @@ def main():
             uv='signed world triplanar; flat-patch specialization; LOW dominant-axis',
             blend='normalized slope/path/oasis weights; AO-height proxy; MEDIUM/HIGH strongest two; ULTRA additional contributors',
             collision='shared triangulated heightfield; flat 72 m compound; navigation samples floor heights'))
-    with (ROOT/'docs/maps/terrain-material-audit.csv').open('w',newline='',encoding='utf-8') as output:
+    with (ROOT/'tools/data/terrain-material-audit.csv').open('w',newline='',encoding='utf-8') as output:
         writer=csv.DictWriter(output,fieldnames=terrain[0].keys());writer.writeheader();writer.writerows(terrain)
     print(f'Audited {len(terrain)} terrain material-array layers.')
     water_source=(ROOT/'src/water_surface.cpp').read_text(encoding='utf-8')
@@ -67,7 +67,7 @@ def main():
         composition='opaque bed/Beer absorption/Fresnel composition; no scene-colour copy or full-screen pass',
         depth='analytic visual basin up to 1.1 m; does not change simulation depth',
         collision='original cylinder collider, surface height and native ballistic proxy retained')]
-    with (ROOT/'docs/maps/water-material-audit.csv').open('w',newline='',encoding='utf-8') as output:
+    with (ROOT/'tools/data/water-material-audit.csv').open('w',newline='',encoding='utf-8') as output:
         writer=csv.DictWriter(output,fieldnames=water[0].keys());writer.writeheader();writer.writerows(water)
     print(f'Audited {len(water)} water bed/reflection binding.')
 

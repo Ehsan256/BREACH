@@ -18,7 +18,7 @@ def main():
     renderer_path=Path(__file__).with_name('review-arsenal-models.py')
     spec=importlib.util.spec_from_file_location('arsenal_review',renderer_path)
     renderer=importlib.util.module_from_spec(spec);spec.loader.exec_module(renderer)
-    catalog=json.loads((Path(__file__).resolve().parents[1]/'docs/weapons/arsenal-catalog.json').read_text(encoding='utf-8'))
+    catalog=json.loads((Path(__file__).resolve().parents[1]/'tools/data/arsenal-catalog.json').read_text(encoding='utf-8'))
     models=[];masks={};sources=[]
     for entry in catalog['weapons']:
         path=args.native/(entry['code'].lower().replace('-','_')+'_lod0.obj')

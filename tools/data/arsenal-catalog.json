@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "source": {
-    "path": "docs/WEAPON_ARSENAL_SPEC.md",
+    "path": "tools/data/WEAPON_ARSENAL_SPEC.md",
     "sha256": "551c981925e26ee8cd64839ac8f8f9a7fc86e557bcdbeeca751ac360881e8533"
   },
   "scope": "Production catalog only: no gameplay weapon/model is registered by this file.",
@@ -5776,7 +5776,7 @@
     }
   ],
   "additional_sources": [
-    "docs/weapons/evolution-expansion.json",
+    "tools/data/evolution-expansion.json",
     "src/models_arsenal_expansion.cpp"
   ]
 }

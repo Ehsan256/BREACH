@@ -39,8 +39,7 @@ and that is never redistributed with BREACH or committed to Git:
 
 - **Pool Day - Classic** (`assets/maps/pool_day/`) is converted from Squall's
   original `fy_pool_day.bsp` by `tools/import_pool.py`. The original map's
-  licence and attribution remain with the source archive; see
-  [docs/pool-day-map.md](docs/pool-day-map.md).
+  licence and attribution remain with the source archive.
 
 The folder is git-ignored. A build without it simply hides the map.
 

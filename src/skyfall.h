@@ -1,5 +1,5 @@
 #pragma once
-// SKYFALL (docs/SKYFALL.md): free-for-all ring-out on a railless platform high
+// SKYFALL: free-for-all ring-out on a railless platform high
 // above a kill fog. The Flint-Knock barely scratches; its shove is the weapon.
 // Pure rules only, unit tested headless in skyfall_test.cpp. The platform is one
 // fixed size for the whole match.

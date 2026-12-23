@@ -27,4 +27,4 @@ __pycache__/
 /assets/ui/bake.receipt
 
 # Local graphics captures and benchmark logs; too large for git.
-/docs/images/graphics/
+/captures/

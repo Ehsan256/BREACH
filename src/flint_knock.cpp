@@ -1,5 +1,4 @@
-// Flint-Knock glue (rules and numbers in flint_knock.h, design in
-// docs/FLINT_KNOCK.md).
+// Flint-Knock glue (rules and numbers in flint_knock.h).
 //
 // Authority model, following the RPG pattern:
 //   * The shooter moves their own body (every client simulates its own
