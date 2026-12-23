@@ -415,7 +415,7 @@ bool Game::infectionGearAvailable(int slot) const {
 
 bool Game::infectionCureEquipped() const {
     return infectionOn() && infectionGear == IGEAR_CURE && !infectionInfected(pvpLocalId()) &&
-        curWeapon == infectionSecondary && infectionCureAvailable();
+        curWeapon == infectionSidearm() && infectionCureAvailable();
 }
 
 void Game::infectionFireCureInput() {
@@ -459,9 +459,9 @@ void Game::infectionPowersInput() {
     }
     if (infectionGear != IGEAR_CURE) { infectionCureDrawn = false; return; }
     if (!infectionCureDrawn) { // the dart gun is carried on the sidearm
-        if (curWeapon == infectionSecondary) infectionCureDrawn = true;
-        else switchWeapon(infectionSecondary);
-    } else if (curWeapon != infectionSecondary) { // the player switched away
+        if (curWeapon == infectionSidearm()) infectionCureDrawn = true;
+        else switchWeapon(infectionSidearm());
+    } else if (curWeapon != infectionSidearm()) { // the player switched away
         infectionGear = IGEAR_FLARE;
         infectionCureDrawn = false;
     } else if (actPressed(ACT_GRENADE)) infectionFireCureInput();
@@ -503,7 +503,7 @@ void Game::infectionPowersPresent() {
         addFeed("LAST STAND / SHOCKWAVE", {1.f, .83f, .35f});
         audio.play(SND_AIR_IMPACT, .8f, 0, .8f);
         if (round.last == me && !infectionInfected(me)) { // full magazines and reserves
-            for (const int weapon : {infectionPrimary, infectionSecondary}) {
+            for (const int weapon : infectionGuns) {
                 auto& gun = weapons[weapon];
                 reloadCancel(gun);
                 gun.mag = weaponMagSize(gun, weapon);

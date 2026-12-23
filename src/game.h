@@ -1552,7 +1552,9 @@ private:
     int infectionSeenEpoch = -1, infectionSeenPhase = -1, infectionSeenConversion = 0;
     int infectionSeenEvent = 0, infectionSeenLast = -1, infectionSeenSurvivors = -1, infectionSupplyEvent = 0;
     float infectionAttackAt = 0, infectionOutbreakAudioAt = 0;
-    int infectionPrimary = W_M4, infectionSecondary = W_DEAGLE;
+    std::array<int, armory::GUN_SLOTS> infectionGuns{{W_M4, W_DEAGLE, W_SPAS, W_M24}};   // the survivor's class for this life
+    int infectionSidearm() const;       // the first pistol carried, else gun 2 (the antidote gun is drawn with it)
+    int infectionSpareAmmo() const;     // bit 0: a long gun has a full spare magazine, bit 1: a pistol does
     int infectionNextMode = -1, infectionNextMap = -1;
     void infectionCycleResultMode();
     bool juggernautOn() const;
@@ -1821,7 +1823,9 @@ private:
     void modesDrawWorld();
     void modesMinimap(float mx, float my, float msz, float span, float padX, float padZ, const struct PvpMapTransform* view = nullptr);
     void modesScavenge();
-    float modesReloadMul() const; float modesSprintMul() const; float modesRegenMul() const; float modesStepMul() const;
+    float modesReloadMul() const;
+    float modesSwitchMul() const;
+    float modesSprintMul() const; float modesRegenMul() const; float modesStepMul() const;
     void syncNetBots();
     void netMatchHost();     // game_net.cpp: host-authoritative wave / score / clock state
     void netMatchClient();
@@ -2407,6 +2411,8 @@ public:
     bool loadoutCarries(int weapon) const;
     std::vector<int> loadoutWeapons() const;
     int  loadoutKeyWeapon(int key) const;
+    int  loadoutKeyOf(int weapon) const;          // the number key (0 = "1") holding a carried weapon, or -1
+   
     void loadoutGrant(int weapon);
     void loadoutIssue(const armory::Loadout* selected, bool graceSwap);
     bool loadoutApply(const armory::Loadout& selected, bool graceSwap);

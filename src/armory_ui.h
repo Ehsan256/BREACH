@@ -13,6 +13,7 @@
 
 namespace prog { struct Profile; }
 class Game;
+struct HUD;
 
 namespace armory {
 
@@ -22,6 +23,7 @@ struct UiState {
     int returnPage = 0, wheel = 0;
     float yaw = 1.15f, pitch = -.12f, zoom = 1, dragX = 0, dragY = 0, noticeT = 0;
     std::string notice;
+    std::string gunSearch;           // kept while the editor is open
     void cancelTransient() { dragging = false; wheel = 0; }
     void note(const std::string& text) { notice = text; noticeT = 6; }
 };
@@ -32,10 +34,12 @@ inline void uiOrbit(UiState& ui, float dx, float dy, float dz = 0) {
 }
 
 enum ClassAction { CA_BACK = 1, CA_CLASS, CA_NEW, CA_NAME, CA_DUPLICATE, CA_DELETE, CA_COPY_PRESET, CA_UNDO, CA_RETRY,
-    CA_SLOT, CA_GUNSMITH, CA_CATEGORY, CA_PICK, CA_TAB, CA_ATTACH_SLOT, CA_OPTION, CA_QUICKKEY, CA_SEARCH, CA_FILTER };
-enum PickFilter { PICK_ALL, PICK_OWNED, PICK_LOCKED };      // weapon picker
+    CA_SLOT, CA_GUNSMITH, CA_CATEGORY, CA_PICK, CA_TAB, CA_ATTACH_SLOT, CA_OPTION, CA_QUICKKEY, CA_SEARCH, CA_FILTER, CA_SORT, CA_FAVOURITE, CA_CLEAR, CA_GUN };
+// Gun picker. Saved in the profile (gunFilter, gunSort): never reorder.
+enum PickFilter { PICK_ALL, PICK_USABLE, PICK_FAVOURITE, PICK_UNLOCKS, PICK_COUNT };
+enum GunSort { SORT_TYPE, SORT_NAME, SORT_DAMAGE, SORT_FIRE_RATE, SORT_RANGE, SORT_HANDLING, SORT_XP, SORT_RECENT, SORT_COUNT };
 // CA_SLOT values: the cards of one class.
-enum ClassSlot { CS_PRIMARY, CS_SECONDARY, CS_MELEE, CS_LETHAL, CS_TACTICAL, CS_FIELD, CS_PERK1, CS_PERK2, CS_PERK3,
+enum ClassSlot { CS_GUN1, CS_GUN2, CS_GUN3, CS_GUN4, CS_MELEE, CS_LETHAL, CS_TACTICAL, CS_FIELD, CS_PERK1, CS_PERK2, CS_PERK3,
     CS_STREAK1, CS_STREAK2, CS_STREAK3, CS_COUNT };
 loadout::Slot classPolicySlot(int classSlot);
 const char* streakName(int id);
@@ -64,6 +68,7 @@ private:
 };
 
 std::unique_ptr<uikit::Screen> makeClassScreen(ClassContext&);
+void drawGun(Game&, HUD&, const WeaponConfig&, uikit::Rect, float alpha = 1);   // cached picture of a build
 
 } // namespace armory
 

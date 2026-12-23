@@ -10,10 +10,14 @@
 #include <iomanip>
 
 const char* const PERK_NAMES[PERK_COUNT] = { "NONE", "QUICK RELOAD", "FAST SPRINT", "EXTRA REGEN", "SILENT STEPS", "SCAVENGER", "OVERKILL", "GHOST", "TRACKER", "BATTLE HARDENED" };
+const char* const PERK_ABOUT[PERK_COUNT] = { "No perk in this slot.", "Reload 30% faster.", "Sprint 12% faster.", "Lost health returns twice as fast.",
+    "Your footsteps are much quieter.", "Every kill gives back half a magazine of reserve ammo.", "Switch between your guns 50% faster.",
+    "You stay off the enemy radar.", "See where nearby enemies have just walked.", "Flashes blind you for less than half the time." };
 const char* const STREAK_NAMES[STK_COUNT] = { "-", "UAV", "CARE PACKAGE", "SENTRY GUN", "AIR SUPPORT", "C130 GUNSHIP", "COUNTER-UAV" };
 const char* const CRATE_NAMES[CR_COUNT] = { "HEALTH", "AMMO", "UAV", "SENTRY" };
 
 float perkReloadScale(int p) { return p == PERK_QUICK_RELOAD ? 0.7f : 1.0f; }
+float perkSwitchScale(int p) { return p == PERK_OVERKILL ? 1.5f : 1.0f; }
 float perkSprintScale(int p) { return p == PERK_FAST_SPRINT ? 1.12f : 1.0f; }
 float perkRegenScale(int p) { return p == PERK_REGEN ? 2.0f : 1.0f; }
 float perkStepScale(int p) { return p == PERK_SILENT ? 0.2f : 1.0f; }

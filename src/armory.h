@@ -2,6 +2,7 @@
 // Account inventory and saved builds. No Game, renderer or network dependencies.
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <set>
 #include <string>
 #include <utility>
@@ -19,6 +20,7 @@ void normalizeWeaponKeys(std::array<int,10>& keys);
 constexpr int WEAPON_CAP = WEAPON_STORAGE_CAP, INITIAL_LOADOUTS = 3, MAX_LOADOUTS = 10, STICKER_COUNT = 8;
 // Inventory::active: 0..size-1 custom slot, PRESET_BASE + n preset class, -1 no class (tests and capture runs only:
 // the start weapon with the whole arsenal; Game::progInit never leaves a real run there).
+constexpr int GUN_SLOTS = 4;                       // guns carried by every class, any type in any slot
 constexpr int PRESET_COUNT = 5, PRESET_BASE = 100, PERK_TIERS = 3, STREAK_SLOTS = 3, LEGACY_CLASS_COUNT = 5;
 // Persisted scorestreak ids: never reorder. 1..3 equal modes.h Streak.
 enum StreakId { SS_NONE = 0, SS_UAV, SS_CARE_PACKAGE, SS_SENTRY, SS_AIR_SUPPORT, SS_GUNSHIP, SS_COUNTER_UAV, SS_COUNT };
@@ -47,7 +49,7 @@ struct WeaponConfig {
 };
 struct Loadout {
     std::string name = "LOADOUT";
-    WeaponConfig build[2];
+    WeaponConfig build[GUN_SLOTS];                     // never two of the same gun
     int melee = 0;                                     // 0 combat knife, 1 katana
     int lethal = 0, tactical = 1, fieldUpgrade = 3;    // GrenadeType ids (frag, flash, recon drone)
     std::array<int, PERK_TIERS> perks{};               // modes.h Perk id per tier, 0 = none
@@ -55,7 +57,7 @@ struct Loadout {
     // The 3-gadget kit the runtime still carries (stable GrenadeType ids; [0] is held first) until lethal /
     // tactical / field upgrade replace it. Keep it in step with setEquipment() / equipmentFromKit().
     std::array<int, 3> gadgets{{0, 1, 2}};
-    Loadout() { build[1].weapon = W_DEAGLE; }   // G22 retired: the DEAGLE .50 is the default sidearm
+    Loadout() { build[1].weapon = W_DEAGLE; build[2].weapon = W_SPAS; build[3].weapon = W_M24; }
 };
 // One pre-Armory class record; only read from old profiles and converted once.
 struct LegacyClass {
@@ -118,7 +120,13 @@ void migrateLegacy(prog::Profile&, const std::array<LegacyClass, LEGACY_CLASS_CO
 void equipmentFromKit(Loadout&, int held);
 // Equips one lethal / tactical / field upgrade and makes it the first gadget of the kit; false = not a gear id.
 bool setEquipment(Loadout&, int grenadeType);
-bool isSidearm(int weapon);                        // allowed as the secondary without the Overkill perk
+bool isSidearm(int weapon);                        // carried on the hip: pistols, launchers, melee
+bool loadoutGun(int weapon);                       // some operator can carry it in a class
+bool explosive(int weapon);                        // launchers: banned where a mode forbids explosives
+int gunSlot(const Loadout&, int weapon);           // 0..GUN_SLOTS-1, or -1
+// A gun for `slot` that no other slot holds and `allowed` accepts.
+int spareGun(const Loadout&, int slot, const std::function<bool(int)>& allowed = nullptr);
+void equipGun(Loadout&, int slot, const WeaponConfig&);   // a gun already in another slot trades places
 bool isLethal(int grenadeType);
 bool isTactical(int grenadeType);
 bool isFieldUpgrade(int grenadeType);

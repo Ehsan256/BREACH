@@ -5,17 +5,27 @@
 #include "menu_navigation.h"
 #include "pad.h"
 #include "ui/ui_widgets.h"
+#include <algorithm>
 #include <cstdio>
 
 // Weapon art lives in Game's private icon sheet and preview renderer.
 struct ClassUiAccess {
-    static void icon(Game& g, HUD& hud, int weapon, uikit::Rect r) {
+    static void icon(Game& g, HUD& hud, int weapon, uikit::Rect r, float alpha = 1) {
         g.bakeWeaponIcons();
         if (!g.texWeaponIcon || weapon < 0 || weapon >= WEAPON_COUNT) return;
         const float h = std::min(r.h, r.w * .5f), w = h * 2;
         hud.setTextureRGBA(g.texWeaponIcon);
         hud.rectTex(r.x + (r.w - w) * .5f, r.y + (r.h - h) * .5f, w, h, g.weaponIconUV[weapon][0], g.weaponIconUV[weapon][1],
-                    g.weaponIconUV[weapon][2], g.weaponIconUV[weapon][3], Vec4(1, 1, 1, 1));
+                    g.weaponIconUV[weapon][2], g.weaponIconUV[weapon][3], Vec4(1, 1, 1, alpha));
+        hud.setTexture(hud.whiteTex);
+    }
+    // The gun as built, camo and attachments included; the stock picture stands in until its own is drawn.
+    static void gun(Game& g, HUD& hud, const armory::WeaponConfig& config, uikit::Rect r, float alpha = 1) {
+        const GLuint tex = armoryThumbnail(g, hud, config);
+        if (!tex) { icon(g, hud, config.weapon, r, alpha); return; }
+        const float h = std::min(r.h, r.w * .5f), w = h * 2;
+        hud.setTextureRGBA(tex);
+        hud.rectTex(r.x + (r.w - w) * .5f, r.y + (r.h - h) * .5f, w, h, 0, 0, 1, 1, Vec4(1, 1, 1, alpha));
         hud.setTexture(hud.whiteTex);
     }
     static bool preview(Game& g, HUD& hud, const armory::WeaponConfig& config, const armory::UiState& u, uikit::Rect r) {
@@ -38,12 +48,35 @@ using uikit::Rect;
 using namespace uitheme;
 
 loadout::Slot classPolicySlot(int s) {
-    if (s <= CS_FIELD) return loadout::Slot(s);              // the first six line up with loadout::Slot
+    if (s <= CS_GUN4) return loadout::SLOT_GUNS;
+    if (s <= CS_FIELD) return loadout::Slot(loadout::SLOT_MELEE + s - CS_MELEE);
     return s < CS_STREAK1 ? loadout::SLOT_PERKS : loadout::SLOT_STREAKS;
 }
 const char* streakName(int id) {
     static const char* names[SS_COUNT] = {"NONE", "UAV", "CARE PACKAGE", "SENTRY GUN", "AIR SUPPORT", "C130 GUNSHIP", "COUNTER-UAV"};
     return id >= 0 && id < SS_COUNT ? names[id] : names[0];
+}
+const char* streakAbout(int id) {
+    static const char* text[SS_COUNT] = {"", "Your team sees every enemy on the radar for a while.", "Calls in a crate with ammo, health or another streak.",
+        "A turret that watches the spot you place it on.", "Jets strike the area you mark.", "You take the guns of a C130 circling the map.", "Blinds the enemy team's radar."};
+    return id >= 0 && id < SS_COUNT ? text[id] : "";
+}
+const char* equipmentAbout(int id) {
+    switch (id) {
+        case GT_FRAG: return "Explosive grenade. Hold to cook it before the throw.";
+        case GT_FLASH: return "Blinds everyone looking at it.";
+        case GT_SMOKE: return "A thick cloud that hides movement.";
+        case GT_SHOCK: return "Damages and stuns whoever is close to it.";
+        case GT_EMP: return "A wide electric pulse with light damage.";
+        case GT_DRONE: return "Fly a small camera over the map.";
+        case GT_SENTRY: return "Place an automatic turret.";
+        case GT_DSHK: return "Set up a heavy machine gun and man it.";
+        case GT_ANTIAIR: return "A launcher for enemy aircraft.";
+        case GT_DECOY: return "A hologram of you that draws fire.";
+        case GT_STIM: return "Heals you and speeds you up for 8 seconds.";
+        case GT_AMMO_CRATE: return "Drops a crate that refills ammunition.";
+        default: return "";
+    }
 }
 std::vector<int> classIds(const Inventory& inv) {
     std::vector<int> out;
@@ -85,6 +118,7 @@ bool ClassContext::edit(const std::function<void()>& change) {
     const std::string was = prog::serialize(*profile);
     change();
     if (prog::serialize(*profile) == was) return false;
+    if (!classById(profile->inventory, profile->inventory.active)) profile->inventory.active = 0;   // the class being edited is the one played
     history.push_back(before);
     if (history.size() > 32) history.erase(history.begin());
     save();
@@ -105,6 +139,13 @@ bool ClassContext::undo() {
 
 namespace {
 
+const Vec4 GUN_PLATE(1, 1, 1, .13f);     // lifts black guns off the dark cards
+const char* typeName(int category) {
+    static const char* names[CATEGORY_COUNT] = {"ASSAULT RIFLE", "SMG", "LMG", "SNIPER", "SHOTGUN", "PISTOL", "LAUNCHER", "MELEE"};
+    return category >= 0 && category < CATEGORY_COUNT ? names[category] : "";
+}
+int gunType(int w) { const auto* m = weaponMeta(w); return m ? int(m->category) : -1; }
+// Why the operator cannot carry the gun; empty when they can.
 std::string restriction(int w, int op) {
     const auto* m = weaponMeta(w);
     if (!m) return "UNKNOWN WEAPON";
@@ -112,6 +153,11 @@ std::string restriction(int w, int op) {
     if (m->collection == EVOLUTION_COLLECTION) return "EVOLUTION RACE ONLY";
     if (m->collection == SIGNATURE && m->operatorId != op) return std::string("REQUIRES ") + skinName(m->operatorId);
     return "";
+}
+// Why a gun of the class cannot be used right now (operator or mode); empty when it can.
+std::string gunProblem(const ClassContext& c, int w) {
+    if (const char* mode = c.policy.gunBlocked(w)) return mode;
+    return restriction(w, c.op);
 }
 std::string upper(std::string s) {
     for (char& c : s) c = (char)toupper((unsigned char)c);
@@ -121,10 +167,19 @@ std::string partName(int id) {
     const auto* d = attachmentDef(id);
     return d ? d->name : "STOCK";
 }
+std::string partList(const WeaponConfig& c) {
+    std::string out;
+    int more = 0;
+    for (int slot = 0; slot < SLOT_COUNT; ++slot) if (c.attachments[slot]) {
+        if (out.size() > 26) ++more;
+        else out += (out.empty() ? "" : " + ") + partName(c.attachments[slot]);
+    }
+    return out.empty() ? "STOCK BUILD" : more ? out + " + " + std::to_string(more) + " MORE" : out;
+}
+bool gunCard(int slot) { return slot <= CS_GUN4; }
 std::string slotValue(const Loadout& l, int slot) {
+    if (gunCard(slot)) return weaponName(l.build[slot].weapon);
     switch (slot) {
-        case CS_PRIMARY: return weaponName(l.build[0].weapon);
-        case CS_SECONDARY: return weaponName(l.build[1].weapon);
         case CS_MELEE: return l.melee ? "KATANA" : "COMBAT KNIFE";
         case CS_LETHAL: return grenadeName(l.lethal);
         case CS_TACTICAL: return grenadeName(l.tactical);
@@ -134,15 +189,24 @@ std::string slotValue(const Loadout& l, int slot) {
     }
 }
 const char* slotTitle(int slot) {
-    static const char* names[CS_COUNT] = {"PRIMARY", "SECONDARY", "MELEE", "LETHAL", "TACTICAL", "FIELD UPGRADE",
+    static const char* names[CS_COUNT] = {"GUN 1", "GUN 2", "GUN 3", "GUN 4", "MELEE", "LETHAL", "TACTICAL", "FIELD UPGRADE",
         "PERK 1", "PERK 2", "PERK 3", "SCORESTREAK 1", "SCORESTREAK 2", "SCORESTREAK 3"};
     return names[slot];
 }
 
-bool hasOverkill(const Loadout& l) { return std::find(l.perks.begin(), l.perks.end(), (int)PERK_OVERKILL) != l.perks.end(); }
-// A primary in the secondary slot only spawns with the Overkill perk (loadout.cpp falls back to a sidearm).
-bool needsOverkill(const Loadout& l, int weapon) { return !isSidearm(weapon) && !hasOverkill(l); }
-const char* const OVERKILL_NOTE = "NEEDS THE OVERKILL PERK";
+// What one shot deals: every pellet of a shotgun, the blast of a launcher.
+float shotDamage(const WeaponConfig& c) {
+    const auto& w = WEAPONS[c.weapon];
+    if (w.kind == 2) return weaponLauncherProfile(c.weapon).damage;
+    return resolve(c).damage * std::max(1, w.pellets);
+}
+// Attachments and camos this gun can still earn.
+int unlocksLeft(const Inventory& inv, int w) {
+    int left = 0;
+    for (const auto& a : attachmentDefs()) if (compatible(w, a.slot, a.id) && !ownsAttachment(inv, w, a.id)) ++left;
+    for (int s = 1; s < 10; ++s) if (!ownsSkin(inv, w, s)) ++left;
+    return left;
+}
 
 void statLines(Painter& p, const Rect& r, const WeaponConfig& current, const WeaponConfig& candidate) {
     const auto base = resolve(current), next = resolve(candidate);
@@ -160,14 +224,14 @@ void statLines(Painter& p, const Rect& r, const WeaponConfig& current, const Wea
         }
         y += 28 * s;
     };
-    line("DAMAGE", next.damage, base.damage, "", 1, true);
+    line("DAMAGE PER SHOT", shotDamage(candidate), shotDamage(current), "", 1, true);
     line("FIRE RATE", next.rpm, base.rpm, " RPM", 0, true);
     line("RANGE", next.range, base.range, " M", 0, true);
     line("MAGAZINE", float(next.magazine), float(base.magazine), "", 0, true);
     line("RELOAD", next.reload, base.reload, " S", 2, false);
     line("TIME TO AIM", next.ads * 1000, base.ads * 1000, " MS", 0, false);
     line("RECOIL", next.recoil, base.recoil, " X", 2, false);
-    line("MOBILITY", next.move, base.move, " X", 2, true);
+    line("MOVE SPEED", next.move, base.move, " X", 2, true);
 }
 
 struct ClassScreen : uikit::Screen {
@@ -204,33 +268,259 @@ struct ClassScreen : uikit::Screen {
     void rewind() { if (!state.regions.empty()) state.regions[0].offset = 0; }
 };
 
-// ------------------------------------------------------------------------------------------------- slot picker
+// ------------------------------------------------------------------------------------------------- gun picker
+// A picture grid of every gun this operator can carry. Type, filter and sort are remembered in the profile, the search
+// for the visit. One click (or Enter) puts the gun in the slot; hovering only previews it.
+struct GunScreen : ClassScreen {
+    int slot, shown;                 // shown: the gun described on the right
+    std::string listed;              // the query the grid was last built for
+    static constexpr float CARD_H = 176, STAR = 40;
+    GunScreen(ClassContext& context, int s) : ClassScreen(context), slot(s) {
+        const auto list = options();             // the remembered type or filter may leave the current gun out
+        shown = list.empty() || std::find(list.begin(), list.end(), current()) != list.end() ? current() : list.front();
+        state.focus(list.empty() ? CA_CLEAR : CA_PICK, list.empty() ? 0 : shown);
+    }
+    int current() const { return c.viewed().build[slot].weapon; }
+    bool favourite(int w) const { const auto& f = c.profile->favouriteGuns; return std::find(f.begin(), f.end(), w) != f.end(); }
+    // the grid follows the draft while the search is being typed; cancelling restores the committed text
+    std::string query() const { return state.editing && state.focusAction == CA_SEARCH ? state.editText : c.ui->gunSearch; }
+
+    std::vector<int> arsenal() const {   // guns of other operators, factions and modes are never listed
+        std::vector<int> out;
+        for (const auto& w : weaponDefs()) if (loadoutGun(w.weapon) && eligible(w.weapon, c.op)) out.push_back(w.weapon);
+        return out;
+    }
+    bool passes(int w, int filter) const {
+        if (filter == PICK_USABLE) return ownsWeapon(c.profile->inventory, w) && gunProblem(c, w).empty();
+        if (filter == PICK_FAVOURITE) return favourite(w);
+        return filter != PICK_UNLOCKS || unlocksLeft(c.profile->inventory, w) > 0;
+    }
+    bool filterUseful(int filter) const {   // a filter that would hide nothing, or everything, is not offered
+        if (filter == PICK_ALL || filter == c.profile->gunFilter) return true;
+        int in = 0, all = 0;
+        for (int w : arsenal()) { ++all; in += passes(w, filter); }
+        return in > 0 && in < all;
+    }
+    std::vector<int> matching(int type) const {
+        std::vector<int> out;
+        const std::string q = upper(query());
+        for (int w : arsenal())
+            if ((type < 0 || gunType(w) == type) && passes(w, c.profile->gunFilter) &&
+                (upper(weaponName(w)).find(q) != std::string::npos || upper(typeName(gunType(w))).find(q) != std::string::npos)) out.push_back(w);
+        return out;
+    }
+    std::vector<int> options() const {
+        auto out = matching(c.profile->gunType);
+        const prog::Profile& p = *c.profile;
+        auto score = [&](int w) -> float {   // larger comes first
+            WeaponConfig stock; stock.weapon = w;
+            switch (p.gunSort) {
+                case SORT_DAMAGE: return shotDamage(stock);
+                case SORT_FIRE_RATE: return WEAPONS[w].rpm;
+                case SORT_RANGE: return WEAPONS[w].range;
+                case SORT_HANDLING: { const auto r = resolve(stock); return -(r.ads + r.sprintDelay); }
+                case SORT_XP: return float(p.wxp[w]);
+                case SORT_RECENT: {
+                    const auto at = std::find(p.recentGuns.begin(), p.recentGuns.end(), w);
+                    return at == p.recentGuns.end() ? -1000.f : -float(at - p.recentGuns.begin());
+                }
+                case SORT_TYPE: { static const int order[CATEGORY_COUNT] = {0, 1, 4, 3, 2, 5, 6, 7}; return -float(order[gunType(w)]); }
+                default: return 0;
+            }
+        };
+        std::stable_sort(out.begin(), out.end(), [&](int a, int b) {
+            const float x = score(a), y = score(b);
+            return x != y ? x > y : std::string(weaponName(a)) < weaponName(b);
+        });
+        return out;
+    }
+    void remember(int& field, int value) {
+        field = value;
+        rewind();
+        prog::g_profDirty = true;
+        prog::profileSave();
+    }
+    Rect previewRect(float W, float H) const override {
+        const float s = uiScale(W, H), w = 560 * s;
+        return {W - w - MARGIN * 2 * s, 236 * s, w, 280 * s};
+    }
+    void build(Frame& f, float W, float H) override {
+        width = W; height = H;
+        const float s = uiScale(W, H), m = MARGIN * 2 * s;
+        common(f, W, s);
+        const float side = previewRect(W, H).x - 28 * s, listW = side - m;
+        // types, each with how many guns the search and filter leave in it
+        static const int types[] = {-1, ASSAULT_RIFLE, SMG, SHOTGUN, SNIPER, LMG, PISTOL, LAUNCHER};
+        static const char* names[] = {"ALL", "ASSAULT", "SMG", "SHOTGUN", "SNIPER", "LMG", "PISTOL", "LAUNCHER"};
+        const float tab = listW / 8;
+        for (int i = 0; i < 8; ++i)
+            f.add(uikit::TAB, CA_CATEGORY, {m + i * tab, 184 * s, tab - 6 * s, 44 * s},
+                  std::string(names[i]) + " " + std::to_string(matching(types[i]).size()), types[i]).selected = c.profile->gunType == types[i];
+        const float top = 240 * s;
+        Control& find = f.add(uikit::TEXT_FIELD, CA_SEARCH, {m, top, 270 * s, 44 * s}, "SEARCH");
+        find.text = c.ui->gunSearch; find.maxLength = 18;
+        Control& sort = f.add(uikit::DROPDOWN, CA_SORT, {m + 280 * s, top, 330 * s, 44 * s}, "SORT BY");
+        sort.options = {"TYPE", "NAME", "DAMAGE", "FIRE RATE", "RANGE", "HANDLING", "WEAPON XP", "RECENTLY USED"};
+        sort.index = c.profile->gunSort;
+        static const char* filters[] = {"ALL", "USABLE NOW", "FAVOURITES", "UNLOCKS LEFT"};
+        float x = m + 620 * s;
+        bool choice = false;
+        for (int i = PICK_USABLE; i < PICK_COUNT; ++i) choice |= filterUseful(i);
+        for (int i = 0; choice && i < PICK_COUNT; ++i) if (filterUseful(i)) {
+            const float w = (i == PICK_ALL ? 66 : 168) * s;
+            if (x + w > side) break;
+            f.add(uikit::BUTTON, CA_FILTER, {x, top, w, 44 * s}, filters[i], i).selected = c.profile->gunFilter == i;
+            x += w + 8 * s;
+        }
+        uikit::Shortcut key;
+        key.id = CA_SEARCH; key.vk = VK_OEM_2; key.pad = 0x8000; key.label = "SEARCH";
+        f.shortcuts.push_back(key);
+        key.id = CA_FAVOURITE; key.vk = 'F'; key.pad = 0x0020; key.label = "FAVOURITE";
+        f.shortcuts.push_back(key);
+
+        const auto list = options();
+        const Rect view = {m, top + 56 * s, listW, H - top - 56 * s - 104 * s};
+        const int columns = std::max(2, int(listW / (270 * s)));
+        const float gap = 10 * s, cw = (view.w - 8 * s - gap * (columns - 1)) / columns, ch = CARD_H * s;
+        uikit::ScrollRegion& region = state.region(0, view, ((int)list.size() + columns - 1) / columns * (ch + gap));
+        if (listed != query()) { listed = query(); region.offset = 0; }
+        for (int i = 0; i < (int)list.size(); ++i) {
+            const int id = list[i], held = gunSlot(c.viewed(), id);
+            std::string why = gunProblem(c, id);
+            if (why.empty() && !ownsWeapon(c.profile->inventory, id)) why = "LOCKED";
+            Control& k = f.add(uikit::CARD, CA_PICK, region.place(i % columns * (cw + gap), i / columns * (ch + gap), cw, ch), weaponName(id), id);
+            k.region = 0;
+            k.selected = true;                       // one click equips
+            k.enabled = why.empty();
+            k.detail = !why.empty() ? why : held == slot ? "EQUIPPED" : held >= 0 ? std::string("IN ") + slotTitle(held) + " / SWAPS" : "";
+        }
+        if (list.empty()) f.add(uikit::BUTTON, CA_CLEAR, {m, top + 116 * s, 330 * s, 48 * s}, "SHOW ALL GUNS");
+        last = f;
+        const int d = described();
+        if (d >= 0 && last.controls[d].action == CA_PICK) shown = last.controls[d].value;
+    }
+    void paint(Painter& p) override {
+        background(p, slotTitle(slot), "");
+        const float s = p.s;
+        p.text(MARGIN * 2 * s + 200 * s, 118 * s, TYPE_BODY, DIM, c.viewed().name + std::string(" / ANY TYPE OF GUN"), 700 * s);
+        if (options().empty()) p.text(MARGIN * 2 * s, 316 * s, TYPE_BODY, DIM, "NO GUN MATCHES THIS SEARCH AND FILTER", 640 * s);
+        const Rect r = previewRect(p.W, p.H);
+        const WeaponConfig now = c.viewed().build[slot];
+        const int held = gunSlot(c.viewed(), shown);
+        const WeaponConfig candidate = held >= 0 ? c.viewed().build[held] : freshBuild(c, shown);
+        p.text(r.x, 186 * s, TYPE_HEADING, INK, weaponName(shown), r.w);
+        p.hud.rect(r.x, r.y, r.w, r.h, PANEL);
+        p.hud.rect(r.x, r.y, r.w, r.h, GUN_PLATE);
+        if (c.game) ClassUiAccess::gun(*c.game, p.hud, candidate, {r.x + 10 * s, r.y + 6 * s, r.w - 20 * s, r.h - 12 * s});
+        const Inventory& inv = c.profile->inventory;
+        const int left = unlocksLeft(inv, shown);
+        std::string line = typeName(gunType(shown));
+        if (weaponMeta(shown)->collection == SIGNATURE) line += std::string(" / ") + skinName(weaponMeta(shown)->operatorId) + " SIGNATURE";
+        p.text(r.x, r.bottom() + 12 * s, TYPE_LABEL, AMBER, line, r.w);
+        p.text(r.x, r.bottom() + 38 * s, TYPE_LABEL, DIM, std::to_string(c.profile->wxp[shown]) + " WEAPON XP / " +
+               (left ? std::to_string(left) + " UNLOCKS LEFT" : std::string("EVERYTHING UNLOCKED")), r.w);
+        p.text(r.x, r.bottom() + 76 * s, TYPE_CAPTION, DIM, shown == now.weapon ? std::string("EQUIPPED NOW") : std::string("COMPARED WITH ") + weaponName(now.weapon), r.w);
+        statLines(p, {r.x, r.bottom() + 102 * s, r.w, p.H - r.bottom() - 102 * s - 90 * s}, now, candidate);
+    }
+    static Rect star(const Rect& r, float s) { return {r.right() - STAR * s, r.y, STAR * s, STAR * s}; }
+    bool paintControl(Painter& p, const Control& k, bool) override {
+        if (k.action != CA_PICK) return false;
+        const float s = p.s, pad = 12 * s;
+        const Rect r = {k.rect.x + p.dx, k.rect.y, k.rect.w, k.rect.h};
+        const int held = gunSlot(c.viewed(), k.value);
+        p.hud.rect(r.x, r.y, r.w, 96 * s, GUN_PLATE);
+        if (c.game) ClassUiAccess::gun(*c.game, p.hud, held >= 0 ? c.viewed().build[held] : freshBuild(c, k.value),
+                                       {r.x + pad, r.y + 6 * s, r.w - 2 * pad, 92 * s}, k.enabled ? 1.f : .35f);
+        p.text(r.x + pad, r.y + 100 * s, TYPE_BODY, k.enabled ? INK : DIM, k.label, r.w - 2 * pad);
+        const auto& w = WEAPONS[k.value];
+        WeaponConfig stock; stock.weapon = k.value;
+        char stats[96];
+        snprintf(stats, sizeof stats, "%s   DMG %.0f   RPM %.0f", typeName(gunType(k.value)), shotDamage(stock), w.rpm);
+        p.text(r.x + pad, r.y + 126 * s, TYPE_CAPTION, DIM, stats, r.w - 2 * pad);
+        if (!k.detail.empty()) p.text(r.x + pad, r.y + 149 * s, TYPE_CAPTION, !k.enabled ? RED : held == slot ? GREEN : AMBER, k.detail, r.w - 2 * pad);
+        if (held == slot) p.hud.outline(r.x, r.y, r.w, r.h, std::max(1.f, 2 * s), GREEN);
+        const Rect mark = star(r, s);
+        const bool on = favourite(k.value);
+        if (on || shown == k.value) {
+            p.hud.outline(mark.x + 11 * s, mark.y + 11 * s, 18 * s, 18 * s, std::max(1.f, 2 * s), on ? AMBER : DIM);
+            if (on) p.hud.rect(mark.x + 15 * s, mark.y + 15 * s, 10 * s, 10 * s, AMBER);
+        }
+        return true;
+    }
+    void toggleFavourite(int w) {
+        auto& f = c.profile->favouriteGuns;
+        const auto at = std::find(f.begin(), f.end(), w);
+        const bool on = at == f.end();
+        if (on) f.push_back(w); else f.erase(at);
+        prog::g_profDirty = true;
+        prog::profileSave();
+        c.ui->note(std::string(weaponName(w)) + (on ? " ADDED TO FAVOURITES" : " REMOVED FROM FAVOURITES"));
+    }
+    void event(uikit::Stack& stack, const Event& e) override {
+        if (commonEvent(stack, e)) return;
+        if (e.type == Event::SHORTCUT && e.action == CA_FAVOURITE) { toggleFavourite(shown); return; }
+        if (e.type == Event::SHORTCUT && e.action == CA_SEARCH) {
+            state.focus(CA_SEARCH);
+            state.editing = true; state.editText = c.ui->gunSearch; state.osk = state.pad; state.keyAt = 10;
+            return;
+        }
+        if (e.type == Event::CHANGE && e.action == CA_SEARCH) {
+            c.ui->gunSearch = e.text;
+            rewind();
+            const auto list = options();
+            if (!list.empty()) state.focus(CA_PICK, list.front());
+            return;
+        }
+        if (e.type == Event::CHANGE && e.action == CA_SORT) { remember(c.profile->gunSort, e.index); return; }
+        if (e.action == CA_PICK && (e.type == Event::ACTIVATE || e.type == Event::DENIED) && state.mouseActive) {
+            const int at = uikit::findControl(last.controls, CA_PICK, e.value);
+            if (at >= 0 && star(last.controls[at].rect, uiScale(width, height)).contains(state.pmx, state.pmy)) { toggleFavourite(e.value); return; }
+        }
+        if (e.type == Event::DENIED && e.action == CA_PICK) {
+            const std::string why = gunProblem(c, e.value);
+            c.ui->note(std::string(weaponName(e.value)) + ": " + (why.empty() ? std::string("LOCKED") : why));
+            return;
+        }
+        if (e.type != Event::ACTIVATE) return;
+        if (e.action == CA_CATEGORY) { remember(c.profile->gunType, e.value); return; }
+        if (e.action == CA_FILTER) { remember(c.profile->gunFilter, e.value); return; }
+        if (e.action == CA_CLEAR) {
+            c.ui->gunSearch.clear();
+            c.profile->gunType = -1;
+            remember(c.profile->gunFilter, PICK_ALL);
+            state.focus(CA_PICK, current());
+            return;
+        }
+        if (e.action != CA_PICK || !c.custom()) return;
+        c.edit([&] { equipGun(c.profile->inventory.loadouts[c.view()], slot, freshBuild(c, e.value)); });
+        stack.pop();
+    }
+    float width = 1920, height = 1080;
+    static WeaponConfig freshBuild(const ClassContext& c, int w) {
+        WeaponConfig config;
+        config.weapon = w;
+        config.skin = c.profile->camo[w];
+        config.charm = c.profile->charm;
+        normalize(config, &c.profile->inventory, OWNED);
+        return config;
+    }
+};
+
+// ------------------------------------------------------------------------------------------------- melee, equipment, perks, streaks
 struct PickScreen : ClassScreen {
-    int slot, category = -1, filter = PICK_ALL;
-    std::string search, listed;      // listed: the query the list was last built for
+    int slot;
     PickScreen(ClassContext& context, int s) : ClassScreen(context), slot(s) { state.focus(CA_PICK, current()); }
-    bool weapons() const { return slot <= CS_SECONDARY; }
     int current() const {
         const Loadout& l = c.viewed();
-        if (weapons()) return l.build[slot].weapon;
         if (slot == CS_MELEE) return l.melee;
         if (slot == CS_LETHAL) return l.lethal;
         if (slot == CS_TACTICAL) return l.tactical;
         if (slot == CS_FIELD) return l.fieldUpgrade;
         return slot < CS_STREAK1 ? l.perks[slot - CS_PERK1] : l.streaks[slot - CS_STREAK1];
     }
-    // the list follows the draft while the search is being typed; cancelling restores the committed text
-    std::string query() const { return state.editing && state.focusAction == CA_SEARCH ? state.editText : search; }
     std::vector<int> options() const {
         std::vector<int> out;
-        if (weapons()) {
-            const std::string q = upper(query());
-            for (const auto& w : weaponDefs()) {
-                if (isRemovedWeapon(w.weapon) || w.category == MELEE || (category >= 0 && w.category != category)) continue;
-                if (filter != PICK_ALL && ownsWeapon(c.profile->inventory, w.weapon) != (filter == PICK_OWNED)) continue;
-                if (upper(weaponName(w.weapon)).find(q) != std::string::npos) out.push_back(w.weapon);
-            }
-        } else if (slot == CS_MELEE) out = {0, 1};
+        if (slot == CS_MELEE) out = {0, 1};
         else if (slot <= CS_FIELD) {
             for (int t = 0; t < GT_COUNT; ++t)
                 if (slot == CS_LETHAL ? isLethal(t) : slot == CS_TACTICAL ? isTactical(t) : isFieldUpgrade(t)) out.push_back(t);
@@ -241,105 +531,58 @@ struct PickScreen : ClassScreen {
         return out;
     }
     std::string name(int id) const {
-        if (weapons()) return weaponName(id);
         if (slot == CS_MELEE) return id ? "KATANA" : "COMBAT KNIFE";
         if (slot <= CS_FIELD) return grenadeName(id);
         return slot < CS_STREAK1 ? PERK_NAMES[id] : streakName(id);
     }
+    const char* about(int id) const {
+        if (slot == CS_MELEE) return id ? "A drawn blade with a power dash. It has its own key and stays in your hands." : "A quick strike that keeps your gun in hand.";
+        if (slot <= CS_FIELD) return equipmentAbout(id);
+        return slot < CS_STREAK1 ? PERK_ABOUT[id] : streakAbout(id);
+    }
     // why the item cannot be chosen; empty when it can
     std::string requirement(int id) const {
-        const int w = weapons() ? id : slot == CS_MELEE && id ? (int)W_KATANA : -1;
-        if (w < 0) return "";
-        if (!ownsWeapon(c.profile->inventory, w)) return "LOCKED - NOT OWNED";
-        return restriction(w, c.op);
+        return slot == CS_MELEE && id && !ownsWeapon(c.profile->inventory, W_KATANA) ? "LOCKED - NOT OWNED" : "";
     }
     void build(Frame& f, float W, float H) override {
-        const float s = uiScale(W, H), m = MARGIN * 2 * s;
+        const float s = uiScale(W, H), m = MARGIN * 2 * s, top = 196 * s;
         common(f, W, s);
-        float top = 190 * s;
-        if (weapons()) {
-            static const int categories[] = {-1, ASSAULT_RIFLE, SMG, SHOTGUN, SNIPER, LMG, PISTOL, LAUNCHER};
-            static const char* names[] = {"ALL", "ASSAULT", "SMG", "SHOTGUN", "SNIPER", "LMG", "PISTOL", "LAUNCHER"};
-            for (int i = 0; i < 8; ++i)
-                f.add(uikit::TAB, CA_CATEGORY, {m + i * 148 * s, top, 140 * s, 44 * s}, names[i], categories[i]).selected = category == categories[i];
-            top += 56 * s;
-            Control& find = f.add(uikit::TEXT_FIELD, CA_SEARCH, {m, top, 360 * s, 44 * s}, "SEARCH");
-            find.text = search; find.maxLength = 18;
-            static const char* filters[] = {"ALL", "OWNED", "LOCKED"};
-            for (int i = 0; i < 3; ++i)
-                f.add(uikit::BUTTON, CA_FILTER, {m + (372 + i * 108) * s, top, 100 * s, 44 * s}, filters[i], i).selected = filter == i;
-            uikit::Shortcut key;
-            key.id = CA_SEARCH; key.vk = VK_OEM_2; key.pad = 0x8000; key.label = "SEARCH";
-            f.shortcuts.push_back(key);
-            top += 56 * s;
-        }
         const auto list = options();
-        const Rect view = {m, top, 640 * s, H - top - 110 * s};
-        uikit::ScrollRegion& region = state.region(0, view, list.size() * 56 * s);
-        if (listed != query()) { listed = query(); region.offset = 0; }
+        const Rect view = {m, top, std::min(1100 * s, W - 2 * m), H - top - 110 * s};
+        uikit::ScrollRegion& region = state.region(0, view, list.size() * 84 * s);
         for (int i = 0; i < (int)list.size(); ++i) {
             const int id = list[i];
-            const std::string why = requirement(id);
-            Control& k = f.add(uikit::LIST_ITEM, CA_PICK, region.place(0, i * 56 * s, view.w, 50 * s), name(id), id);
+            Control& k = f.add(uikit::CARD, CA_PICK, region.place(0, i * 84 * s, view.w, 76 * s), name(id), id);
             k.region = 0;
-            k.selected = id == current();
+            k.selected = true;
+            const std::string why = requirement(id);
             k.enabled = why.empty();
-            k.detail = !why.empty() ? why : slot == CS_SECONDARY && needsOverkill(c.viewed(), id) ? OVERKILL_NOTE
-                     : k.selected ? "EQUIPPED" : weapons() && id == c.viewed().build[1 - slot].weapon ? "SWAPS SLOTS" : "";
-            k.tooltip = !why.empty() ? why : k.detail == OVERKILL_NOTE
-                      ? std::string("A primary in the secondary slot needs Overkill. Without it you spawn with a sidearm.") : std::string();
+            k.detail = !why.empty() ? why : id == current() ? "EQUIPPED" : "";
+            if (slot >= CS_STREAK1) for (int i2 = 0; i2 < STREAK_SLOTS; ++i2)
+                if (i2 != slot - CS_STREAK1 && c.viewed().streaks[i2] == id) k.detail = "IN STREAK " + std::to_string(i2 + 1) + " / SWAPS";
         }
         last = f;
     }
-    void paint(Painter& p) override {
-        background(p, slotTitle(slot), c.viewed().name);
-        if (!weapons()) return;
-        if (options().empty()) p.text(MARGIN * 2 * p.s, 316 * p.s, TYPE_LABEL, DIM, "NO MATCHING WEAPONS - CHANGE THE SEARCH OR FILTER", 640 * p.s);
-        const float s = p.s, x = MARGIN * 2 * s + 700 * s, w = p.W - x - MARGIN * 2 * s;
-        const int d = described();
-        const int weapon = d >= 0 && last.controls[d].action == CA_PICK ? last.controls[d].value : current();
-        const WeaponConfig now = c.viewed().build[slot];
-        WeaponConfig candidate = now;
-        if (weapon != now.weapon) { candidate = WeaponConfig(); candidate.weapon = weapon; }
-        p.text(x, 260 * s, TYPE_HEADING, INK, weaponName(weapon), w);
-        if (c.game) ClassUiAccess::icon(*c.game, p.hud, weapon, {x, 300 * s, w, 220 * s});
-        p.text(x, 536 * s, TYPE_CAPTION, DIM, std::string("COMPARED WITH ") + weaponName(now.weapon), w);
-        statLines(p, {x, 566 * s, std::min(w, 620 * s), p.H - 566 * s - 90 * s}, now, candidate);
+    void paint(Painter& p) override { background(p, slotTitle(slot), c.viewed().name); }
+    bool paintControl(Painter& p, const Control& k, bool) override {
+        if (k.action != CA_PICK) return false;
+        const float s = p.s, pad = 18 * s;
+        const Rect r = {k.rect.x + p.dx, k.rect.y, k.rect.w, k.rect.h};
+        const bool on = k.value == current();
+        p.text(r.x + pad, r.y + 14 * s, TYPE_BODY, k.enabled ? INK : DIM, k.label, r.w * .6f);
+        p.text(r.x + pad, r.y + 44 * s, TYPE_LABEL, DIM, about(k.value), r.w - 2 * pad);
+        if (!k.detail.empty()) p.text(r.right() - 260 * s, r.y + 16 * s, TYPE_LABEL, on ? GREEN : AMBER, k.detail, 244 * s);
+        if (on) p.hud.rect(r.x, r.y, 4 * s, r.h, GREEN);
+        return true;
     }
     void event(uikit::Stack& stack, const Event& e) override {
         if (commonEvent(stack, e)) return;
         if (e.type == Event::DENIED) { if (e.action == CA_PICK) c.ui->note(requirement(e.value)); return; }
-        if (e.type == Event::SHORTCUT && e.action == CA_SEARCH) {
-            state.focus(CA_SEARCH);
-            state.editing = true; state.editText = search; state.osk = state.pad; state.keyAt = 10;
-            return;
-        }
-        if (e.type == Event::CHANGE && e.action == CA_SEARCH) {
-            search = e.text;
-            rewind();
-            const auto list = options();
-            if (!list.empty()) state.focus(CA_PICK, list.front());
-            return;
-        }
-        if (e.type != Event::ACTIVATE) return;
-        if (e.action == CA_CATEGORY) { category = e.value; rewind(); return; }
-        if (e.action == CA_FILTER) { filter = e.value; rewind(); return; }
-        if (e.action != CA_PICK || !c.custom() || !requirement(e.value).empty()) return;
+        if (e.type != Event::ACTIVATE || e.action != CA_PICK || !c.custom() || !requirement(e.value).empty()) return;
         const int id = e.value;
         c.edit([&] {
-            Inventory& inv = c.profile->inventory;
-            Loadout& l = inv.loadouts[c.view()];
-            if (weapons()) {
-                if (l.build[1 - slot].weapon == id) std::swap(l.build[0], l.build[1]);
-                else if (l.build[slot].weapon != id) {
-                    WeaponConfig config;
-                    config.weapon = id;
-                    config.skin = c.profile->camo[id];
-                    config.charm = c.profile->charm;
-                    normalize(config, &inv, OWNED);
-                    l.build[slot] = config;
-                }
-            } else if (slot == CS_MELEE) l.melee = id;
+            Loadout& l = c.profile->inventory.loadouts[c.view()];
+            if (slot == CS_MELEE) l.melee = id;
             else if (slot <= CS_FIELD) setEquipment(l, id);
             else if (slot < CS_STREAK1) l.perks[slot - CS_PERK1] = id;
             else {   // streaks stay distinct: picking one that is in another slot swaps them
@@ -348,7 +591,6 @@ struct PickScreen : ClassScreen {
                 l.streaks[at] = id;
             }
         });
-        if (slot == CS_SECONDARY && needsOverkill(c.viewed(), id)) c.ui->note(std::string(weaponName(id)) + ": " + OVERKILL_NOTE);
         if (slot >= CS_STREAK1 && c.streaksLocked) c.ui->note("SCORESTREAK CHANGES APPLY NEXT LIFE - THIS LIFE ALREADY HAS SCORE");
         stack.pop();
     }
@@ -402,6 +644,9 @@ struct GunsmithScreen : ClassScreen {
         common(f, W, s);
         static const char* tabs[] = {"ATTACHMENTS", "CAMO", "CHARMS"};
         for (int i = 0; i < 3; ++i) f.add(uikit::TAB, CA_TAB, {m + i * 208 * s, 190 * s, 200 * s, 44 * s}, tabs[i], i).selected = tab == i;
+        const float gx = m + 660 * s, gw = (W - m - gx) / GUN_SLOTS;
+        for (int i = 0; i < GUN_SLOTS; ++i)
+            f.add(uikit::BUTTON, CA_GUN, {gx + i * gw, 190 * s, gw - 8 * s, 44 * s}, std::to_string(i + 1) + "  " + weaponName(c.viewed().build[i].weapon), i).selected = gun == i;
         if (tab == 0) for (int i = 0; i < SLOT_COUNT; ++i) {
             Control& k = f.add(uikit::LIST_ITEM, CA_ATTACH_SLOT, {m, top + i * 56 * s, 360 * s, 50 * s}, slotName(i), i);
             k.selected = slot == i;
@@ -431,7 +676,7 @@ struct GunsmithScreen : ClassScreen {
         last = f;
     }
     void paint(Painter& p) override {
-        background(p, "GUNSMITH", std::string(weaponName(saved().weapon)) + " / " + c.viewed().name + (gun ? " / SECONDARY" : " / PRIMARY"));
+        background(p, "GUNSMITH", std::string(weaponName(saved().weapon)) + " / " + c.viewed().name + " / " + slotTitle(gun));
         const float s = p.s;
         const Rect view = previewRect(p.W, p.H);
         const int d = described();
@@ -451,7 +696,8 @@ struct GunsmithScreen : ClassScreen {
             return;
         }
         if (e.type != Event::ACTIVATE) return;
-        if (e.action == CA_TAB) { tab = e.value; rewind(); }
+        if (e.action == CA_GUN) { gun = e.value; if (!slotSupported(saved().weapon, slot)) slot = OPTIC; rewind(); }
+        else if (e.action == CA_TAB) { tab = e.value; rewind(); }
         else if (e.action == CA_ATTACH_SLOT) { slot = e.value; rewind(); }
         else if (e.action == CA_OPTION && c.custom() && requirement(e.value).empty()) {
             const WeaponConfig next = with(e.value);
@@ -465,80 +711,113 @@ struct GunsmithScreen : ClassScreen {
 };
 
 // ------------------------------------------------------------------------------------------------- loadouts
+// Classes on the left; on the right only what the mode lets the player choose.
 struct LoadoutsScreen : ClassScreen {
-    explicit LoadoutsScreen(ClassContext& context) : ClassScreen(context) { state.focus(CA_SLOT, CS_PRIMARY); }
-
-    // why a card cannot be edited; empty when it can
-    std::string locked(int slot) const {
-        const loadout::SlotRule rule = c.policy.slot[classPolicySlot(slot)];
-        if (rule == loadout::HIDDEN) return "NOT IN THIS MODE";
-        if (rule == loadout::FIXED) return "MODE ASSIGNED";
-        return c.custom() ? "" : "PRESET - COPY TO EDIT";
+    explicit LoadoutsScreen(ClassContext& context) : ClassScreen(context) {
+        if (shown(CS_GUN1)) state.focus(CA_SLOT, CS_GUN1);
+        else state.focus(CA_CLASS, c.view());        // never BACK: Enter would close the page
     }
-    Rect cardRect(int slot, float W, float s) const {
-        const float x = MARGIN * 2 * s + 372 * s, w = W - x - MARGIN * 2 * s, g = GUTTER * s, top = 196 * s;
-        if (slot <= CS_SECONDARY) return {x + slot * (w + g) / 2, top, (w - g) / 2, 190 * s};
-        if (slot <= CS_FIELD) return {x + (slot - CS_MELEE) * (w + g) / 4, top + 256 * s, (w + g) / 4 - g, 100 * s};
-        const int row = slot >= CS_STREAK1 ? 1 : 0, col = (slot - CS_PERK1) % 3;
-        return {x + col * (w + g) / 3, top + 368 * s + row * 108 * s, (w + g) / 3 - g, 96 * s};
+
+    bool shown(int slot) const { return c.policy.editable(classPolicySlot(slot)); }
+    bool gunsAssigned() const { return c.policy.slot[loadout::SLOT_GUNS] == loadout::FIXED; }
+    // why a card cannot be edited; empty when it can
+    std::string locked() const { return c.custom() ? "" : "PRESET - COPY IT TO EDIT"; }
+
+    struct Layout { Rect card[CS_COUNT], assigned; };
+    Layout layout(float W, float H) const {
+        Layout out;
+        const float s = uiScale(W, H), x = MARGIN * 2 * s + 372 * s, w = W - x - MARGIN * 2 * s, g = GUTTER * s;
+        std::vector<int> gear, boosts;
+        for (int slot = CS_MELEE; slot <= CS_FIELD; ++slot) if (shown(slot)) gear.push_back(slot);
+        for (int slot = CS_PERK1; slot < CS_COUNT; ++slot) if (shown(slot)) boosts.push_back(slot);
+        const float row = 92 * s, bottom = H - 104 * s;
+        float y = 196 * s;
+        if (gunsAssigned()) { out.assigned = {x, y, w, 132 * s}; y += 132 * s + g; }
+        if (shown(CS_GUN1)) {
+            const float below = (gear.empty() ? 0 : row + g) + (boosts.empty() ? 0 : row + g);
+            const float h = clampf((bottom - y - below) * .5f - 52 * s - g, 150 * s, 250 * s);
+            for (int gun = 0; gun < GUN_SLOTS; ++gun)
+                out.card[gun] = {x + gun % 2 * (w + g) * .5f, y + gun / 2 * (h + 52 * s + g), (w - g) * .5f, h};
+            y += 2 * (h + 52 * s + g);
+        }
+        auto line = [&](const std::vector<int>& slots) {
+            if (slots.empty()) return;
+            const float cell = (w + g) / slots.size();
+            for (int i = 0; i < (int)slots.size(); ++i) out.card[slots[i]] = {x + i * cell, y, cell - g, row};
+            y += row + g;
+        };
+        line(gear); line(boosts);
+        return out;
     }
     void build(Frame& f, float W, float H) override {
         const float s = uiScale(W, H), m = MARGIN * 2 * s;
         const Inventory& inv = c.profile->inventory;
         const Loadout& l = c.viewed();
         common(f, W, s);
+        const bool room = (int)inv.loadouts.size() < MAX_LOADOUTS;
         const auto ids = classIds(inv);
-        const Rect view = {m, 196 * s, 340 * s, H - 196 * s - 180 * s};
+        const Rect view = {m, 196 * s, 340 * s, H - 196 * s - 172 * s};
         uikit::ScrollRegion& region = state.region(0, view, ids.size() * 56 * s);
         for (int i = 0; i < (int)ids.size(); ++i) {
             const Loadout& kit = *classById(inv, ids[i]);
             Control& k = f.add(uikit::LIST_ITEM, CA_CLASS, region.place(0, i * 56 * s, view.w, 50 * s), kit.name, ids[i]);
             k.region = 0;
             k.selected = ids[i] == c.view();
-            k.detail = k.selected ? "ACTIVE" : ids[i] >= PRESET_BASE ? "PRESET" : "";
+            k.detail = ids[i] == inv.active ? "ACTIVE" : k.selected ? "NOT USED" : ids[i] >= PRESET_BASE ? "PRESET" : "";
         }
-        f.add(uikit::BUTTON, CA_NEW, {m, view.bottom() + 12 * s, view.w, 48 * s}, "NEW CLASS").enabled = (int)inv.loadouts.size() < MAX_LOADOUTS;
+        f.add(uikit::BUTTON, CA_NEW, {m, view.bottom() + 12 * s, view.w, 48 * s}, "NEW CLASS").enabled = room;
         const float x = m + 372 * s;
         if (c.custom()) {
-            Control& name = f.add(uikit::TEXT_FIELD, CA_NAME, {x, 104 * s, 520 * s, 44 * s}, "CLASS NAME");
+            Control& name = f.add(uikit::TEXT_FIELD, CA_NAME, {x, 104 * s, 430 * s, 44 * s}, "CLASS NAME");
             name.text = l.name;
             name.maxLength = prog::NAME_MAX;
-        }
-        for (int slot = 0; slot < CS_COUNT; ++slot) {
-            const std::string why = locked(slot);
-            Control& k = f.add(uikit::CARD, CA_SLOT, cardRect(slot, W, s), slotTitle(slot), slot);
+            f.add(uikit::BUTTON, CA_DUPLICATE, {x + 442 * s, 104 * s, 160 * s, 44 * s}, "DUPLICATE").enabled = room;
+            f.add(uikit::BUTTON, CA_DELETE, {x + 614 * s, 104 * s, 130 * s, 44 * s}, "DELETE");
+        } else f.add(uikit::BUTTON, CA_COPY_PRESET, {x, 104 * s, 430 * s, 44 * s}, "COPY TO A CUSTOM CLASS").enabled = room;
+        const Layout at = layout(W, H);
+        const std::string why = locked();
+        for (int slot = 0; slot < CS_COUNT; ++slot) if (shown(slot)) {
+            Control& k = f.add(uikit::CARD, CA_SLOT, at.card[slot], slotTitle(slot), slot);
             k.selected = true;                       // one click opens the picker
             k.detail = slotValue(l, slot);
             k.enabled = why.empty();
-            if (!k.enabled) k.tooltip = why == "MODE ASSIGNED" || why == "NOT IN THIS MODE" ? std::string(c.policy.reason) : why;
+            k.tooltip = why;
+            if (!gunCard(slot)) continue;
+            const Rect& card = at.card[slot];
+            f.add(uikit::BUTTON, CA_GUNSMITH, {card.x, card.bottom() + 6 * s, card.w, 40 * s}, "ATTACHMENTS AND CAMO", slot).enabled = why.empty();
         }
-        for (int gun = 0; gun < 2; ++gun) {
-            const Rect card = cardRect(gun, W, s);
-            f.add(uikit::BUTTON, CA_GUNSMITH, {card.x, card.bottom() + 8 * s, card.w, 44 * s}, "GUNSMITH", gun).enabled = locked(gun).empty();
-        }
-        const float by = 196 * s + 596 * s;
-        if (c.custom()) {
-            f.add(uikit::BUTTON, CA_DUPLICATE, {x, by, 220 * s, 48 * s}, "DUPLICATE").enabled = (int)inv.loadouts.size() < MAX_LOADOUTS;
-            f.add(uikit::BUTTON, CA_DELETE, {x + 232 * s, by, 220 * s, 48 * s}, "DELETE");
-        } else f.add(uikit::BUTTON, CA_COPY_PRESET, {x, by, 452 * s, 48 * s}, "COPY TO A CUSTOM CLASS").enabled = (int)inv.loadouts.size() < MAX_LOADOUTS;
         last = f;
     }
     void paint(Painter& p) override {
-        background(p, "LOADOUTS", c.policy.reason[0] ? std::string("MODE ASSIGNED: ") + c.policy.reason : std::string());
+        background(p, "LOADOUTS", c.policy.anyEditable() && c.policy.editable(loadout::SLOT_GUNS) ? std::string(c.policy.reason) : std::string());
+        const Rect r = layout(p.W, p.H).assigned;
+        if (r.w <= 0) return;
+        const float s = p.s;
+        p.hud.rect(r.x, r.y, r.w, r.h, PANEL);
+        p.hud.rect(r.x, r.y, 4 * s, r.h, AMBER);
+        p.text(r.x + 24 * s, r.y + 20 * s, TYPE_HEADING, INK, "THIS MODE GIVES YOU YOUR WEAPONS", r.w - 48 * s);
+        p.text(r.x + 24 * s, r.y + 60 * s, TYPE_BODY, AMBER, c.policy.reason, r.w - 48 * s);
+        p.text(r.x + 24 * s, r.y + 92 * s, TYPE_LABEL, DIM, c.policy.anyEditable() ? "THE CHOICES BELOW STILL COME FROM YOUR CLASS" : "YOUR CLASSES ARE KEPT FOR THE OTHER MODES", r.w - 48 * s);
     }
     bool paintControl(Painter& p, const Control& k, bool) override {
         if (k.action != CA_SLOT) return false;
         const float s = p.s, pad = 14 * s;
         const Rect r = {k.rect.x + p.dx, k.rect.y, k.rect.w, k.rect.h};
-        const std::string why = locked(k.value);
-        p.text(r.x + pad, r.y + 10 * s, TYPE_CAPTION, DIM, k.label, r.w - 2 * pad);
-        p.text(r.x + pad, r.y + 34 * s, k.value <= CS_SECONDARY ? TYPE_HEADING : TYPE_BODY, k.enabled ? INK : DIM, k.detail, r.w - 2 * pad);
-        const std::string tag = !why.empty() ? why
-            : k.value == CS_SECONDARY && needsOverkill(c.viewed(), c.viewed().build[1].weapon) ? std::string(OVERKILL_NOTE)
-            : k.value >= CS_STREAK1 && c.streaksLocked ? std::string("APPLIES NEXT LIFE") : std::string();
-        if (!tag.empty()) p.text(r.x + pad, r.bottom() - 26 * s, TYPE_CAPTION, AMBER, tag, r.w - 2 * pad);
-        if (k.value <= CS_SECONDARY && c.game)
-            ClassUiAccess::icon(*c.game, p.hud, c.viewed().build[k.value].weapon, {r.x + r.w * .35f, r.y + 66 * s, r.w * .62f, r.h - 72 * s});
+        if (!gunCard(k.value)) {
+            p.text(r.x + pad, r.y + 12 * s, TYPE_CAPTION, DIM, k.label, r.w - 2 * pad);
+            p.text(r.x + pad, r.y + 36 * s, TYPE_BODY, k.enabled ? INK : DIM, k.detail, r.w - 2 * pad);
+            if (k.value >= CS_STREAK1 && c.streaksLocked) p.text(r.x + pad, r.y + 66 * s, TYPE_CAPTION, AMBER, "APPLIES NEXT LIFE", r.w - 2 * pad);
+            return true;
+        }
+        const WeaponConfig& gun = c.viewed().build[k.value];
+        const std::string problem = gunProblem(c, gun.weapon);
+        p.hud.rect(r.x, r.y, r.w, r.h, GUN_PLATE);
+        if (c.game) ClassUiAccess::gun(*c.game, p.hud, gun, {r.x + r.w * .30f, r.y + 8 * s, r.w * .68f, r.h - 16 * s}, problem.empty() ? 1.f : .4f);
+        p.text(r.x + pad, r.y + 12 * s, TYPE_LABEL, AMBER, k.label, r.w * .5f);
+        p.text(r.x + pad, r.y + 38 * s, TYPE_HEADING, k.enabled ? INK : DIM, k.detail, r.w * .55f);
+        p.text(r.x + pad, r.y + 72 * s, TYPE_LABEL, DIM, typeName(gunType(gun.weapon)), r.w * .4f);
+        p.text(r.x + pad, r.bottom() - 28 * s, TYPE_CAPTION, problem.empty() ? DIM : RED,
+               problem.empty() ? partList(gun) : problem + " - CLICK TO CHOOSE ANOTHER GUN", r.w - 2 * pad);
         return true;
     }
     void event(uikit::Stack& stack, const Event& e) override {
@@ -553,10 +832,8 @@ struct LoadoutsScreen : ClassScreen {
         }
         if (commonEvent(stack, e)) return;
         if (e.type == Event::DENIED) {
-            if (e.action == CA_SLOT || e.action == CA_GUNSMITH) {
-                const std::string why = locked(e.value);
-                c.ui->note(why == "MODE ASSIGNED" ? why + ": " + c.policy.reason : why);
-            }
+            if (e.action == CA_SLOT || e.action == CA_GUNSMITH) c.ui->note(locked());
+            else if (e.action == CA_NEW || e.action == CA_DUPLICATE || e.action == CA_COPY_PRESET) c.ui->note("ALL " + std::to_string(MAX_LOADOUTS) + " CLASSES ARE IN USE - DELETE ONE FIRST");
             return;
         }
         if (e.type == Event::CHANGE && e.action == CA_NAME && c.custom()) {
@@ -567,8 +844,8 @@ struct LoadoutsScreen : ClassScreen {
         switch (e.action) {
             case CA_CLASS:
                 c.edit([&] { inv.active = e.value; });
-                for (const auto& b : c.viewed().build) if (!eligible(b.weapon, c.op))
-                    c.ui->note(std::string(weaponName(b.weapon)) + ": " + restriction(b.weapon, c.op));
+                if (c.policy.weaponsEditable()) for (const auto& b : c.viewed().build) if (!gunProblem(c, b.weapon).empty())
+                    c.ui->note(std::string(weaponName(b.weapon)) + ": " + gunProblem(c, b.weapon) + " - CHOOSE ANOTHER GUN");
                 break;
             case CA_NEW: c.edit([&] { const int id = createLoadout(inv); if (id >= 0) inv.active = id; }); break;
             case CA_DUPLICATE: c.edit([&] { const int id = duplicateLoadout(inv, c.view()); if (id >= 0) inv.active = id; }); break;
@@ -580,14 +857,19 @@ struct LoadoutsScreen : ClassScreen {
             case CA_DELETE:
                 state.dialog = uikit::confirmDialog(1, "DELETE CLASS?", "Remove " + c.viewed().name + "? The last class resets to a default kit instead.", "DELETE", true);
                 break;
-            case CA_SLOT: if (locked(e.value).empty()) stack.push(std::unique_ptr<uikit::Screen>(new PickScreen(c, e.value))); break;
-            case CA_GUNSMITH: if (locked(e.value).empty()) stack.push(std::unique_ptr<uikit::Screen>(new GunsmithScreen(c, e.value))); break;
+            case CA_SLOT:
+                if (!shown(e.value) || !locked().empty()) break;
+                if (gunCard(e.value)) stack.push(std::unique_ptr<uikit::Screen>(new GunScreen(c, e.value)));
+                else stack.push(std::unique_ptr<uikit::Screen>(new PickScreen(c, e.value)));
+                break;
+            case CA_GUNSMITH: if (shown(e.value) && locked().empty()) stack.push(std::unique_ptr<uikit::Screen>(new GunsmithScreen(c, e.value))); break;
         }
     }
 };
 
 } // namespace
 
+void drawGun(Game& g, HUD& hud, const WeaponConfig& config, uikit::Rect r, float alpha) { ClassUiAccess::gun(g, hud, config, r, alpha); }
 std::unique_ptr<uikit::Screen> makeClassScreen(ClassContext& c) { return std::unique_ptr<uikit::Screen>(new LoadoutsScreen(c)); }
 uikit::Rect classPreviewRect(uikit::Screen* top, float W, float H) {
     auto* screen = dynamic_cast<ClassScreen*>(top);
@@ -633,6 +915,13 @@ void Game::armoryOpen(int returnPage) {
     classCtx.changed = [this] { classChanged(); };
     classStack.clear();
     classStack.push(armory::makeClassScreen(classCtx));
+    if (const char* view = getenv("MW4_LOADOUTVIEW")) {   // screenshot hook: "action,slot[,pvp mode]" opens a picker or the Gunsmith
+        int action = 0, slot = 0, pvp = -1, type = -1;     // type narrows the gun list
+        sscanf(view, "%d,%d,%d,%d", &action, &slot, &pvp, &type);
+        if (prog::g_profReadOnly) prog::g_prof.gunType = type;
+        if (pvp >= 0) { gameMode = MODE_DEATHMATCH; pvpSel = pvp; armoryUi.returnPage = PG_PLAY; classCtx.policy = classEditorPolicy(PG_PLAY); }
+        if (action) classStack.top()->event(classStack, uikit::Event{uikit::Event::ACTIVATE, action, slot});
+    }
     // Over the results screen the match state stays as it is, so ready / vote / countdown carry on underneath.
     pvpPost.loadouts = pvpOn() && pvpm.over && state != ST_MENU;
     deathLoadoutOpen = state == ST_DEAD && !pvpPost.loadouts;

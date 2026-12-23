@@ -2,6 +2,7 @@
 #include "armory.h"
 #include "render.h"
 #include <map>
+#include <vector>
 
 class Game;
 struct WeaponState;
@@ -38,6 +39,10 @@ struct ArmoryPreview {
     armory::WeaponConfig configuration;
     bool valid = false;
     unsigned renders = 0;
+    struct Picture { armory::WeaponConfig configuration; GLuint texture = 0; unsigned used = 0; };
+    std::vector<Picture> pictures;       // armoryThumbnail cache, least recently used first out
+    unsigned pictureClock = 0;
+    double pictureAt = 0;
     ArmoryGeometry geometry[armory::WEAPON_CAP];
     std::map<std::pair<int,int>,ArmoryGeometry> arsenalLods;
     Mesh barrelSleeve, compensator, cheekRest, charms[8];
@@ -47,6 +52,10 @@ struct ArmoryPreview {
 
 // Explicit configuration and pose: no player camera, progression or live ammunition mutation.
 GLuint armoryPreviewTexture(Game&, const armory::WeaponConfig&, float yaw, float pitch, float zoom, int width, int height);
+// The same render as a side view on a transparent background: RGBA rows from the top, framed on the gun and smoothed. False without a renderer.
+bool armoryPicture(Game&, const armory::WeaponConfig&, int width, int height, std::vector<unsigned char>& rgba);
+// Cached 2:1 picture of a build for lists and cards. 0 until it is drawn: new ones are spread over frames.
+GLuint armoryThumbnail(Game&, HUD&, const armory::WeaponConfig&);
 void drawArmoryWeaponPart(Game&, Shader&, const Mat4& model, const armory::WeaponConfig&, int slot, bool scene = false);
 void drawArmoryWeaponShadow(Game&,Shader&,const Mat4&,const armory::WeaponConfig&,int slot);
 void prepareArsenalWorldLods(Game&);

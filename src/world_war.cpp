@@ -11,7 +11,7 @@ int Game::worldWarTeam() const {
 }
 int Game::weaponSlot(int row) const {
     if (loadoutCarryActive()) { const auto held = loadoutWeapons(); return row >= 0 && row < (int)held.size() ? held[row] : -1; }
-    if (infectionOn()) return row == 0 ? infectionPrimary : row == 1 ? infectionSecondary : -1;
+    if (infectionOn()) return row >= 0 && row < armory::GUN_SLOTS ? infectionGuns[row] : -1;
     if(rocketArenaOn())return row==0?RIOT_WEAPON:-1;
     if(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)return row==0?(christmas.stage==CHRISTMAS_SIEGE?W_M4:W_DEAGLE):-1;
     if(juggernautOn()||christmasOn()||deathRaceOn())return row>=0&&row<WEAPON_COUNT?row:-1;
@@ -31,7 +31,7 @@ int Game::weaponSlot(int row) const {
 }
 int Game::weaponRows() const {
     if (loadoutCarryActive()) return (int)loadoutWeapons().size();
-    if (infectionOn()) return 2;
+    if (infectionOn()) return armory::GUN_SLOTS;
     if (rocketArenaOn()||(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)) return 1;
     if (juggernautOn()||christmasOn()||deathRaceOn()) return WEAPON_COUNT;
     if (huntOn()) return 2;

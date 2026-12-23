@@ -9,10 +9,23 @@
 #include <cmath>
 #include <cstdio>
 
+// Any gun of the class except explosives.
 static bool survivorGun(int weapon) {
-    return weapon >= 0 && weapon < WEAPON_COUNT && WEAPONS[weapon].kind == 0 &&
-        weapon != W_M134 && !isArsenalLmg(weapon) && !isWorldWarWeapon(weapon) &&
-        !isEvolutionWeapon(weapon) && !isExpansionWeapon(weapon);
+    return armory::loadoutGun(weapon) && !armory::explosive(weapon);
+}
+static bool pistol(int weapon) {
+    const auto* meta = armory::weaponMeta(weapon);
+    return meta && meta->category == armory::PISTOL;
+}
+int Game::infectionSidearm() const {
+    for (int weapon : infectionGuns) if (pistol(weapon)) return weapon;
+    return infectionGuns[1];
+}
+int Game::infectionSpareAmmo() const {
+    int mask = 0;
+    for (int weapon : infectionGuns)
+        if (weapons[weapon].reserve >= weaponMagSize(weapons[weapon], weapon)) mask |= pistol(weapon) ? 2 : 1;
+    return mask;
 }
 
 void Game::infectionBuildMaterials() {
@@ -217,7 +230,7 @@ bool Game::infectionCanFight() const {
 bool Game::infectionWeaponAllowed(int weapon) const {
     if(infectionShapeHuman(pvpLocalId()))return weapon==pvpm.find(pvpLocalId())->infection.shape.weapon.weapon;
     if (infectionInfected(pvpLocalId())) return weapon == W_M4;
-    return weapon == infectionPrimary || weapon == infectionSecondary;
+    return std::find(infectionGuns.begin(), infectionGuns.end(), weapon) != infectionGuns.end();
 }
 
 void Game::infectionSpawnLoadout() {
@@ -225,13 +238,19 @@ void Game::infectionSpawnLoadout() {
     const bool infected = infectionInfected(pvpLocalId());
     // Turning infected clears the held weapons: a cured player gets their own guns back.
     if (infectionKitEpoch != pvpm.epoch || (!infected && (!infectionKitInfected || prt.spawnApplied))) {
-    infectionPrimary = survivorGun(curWeapon) && curWeapon != W_DEAGLE && !isArsenalHandgun(curWeapon) ? curWeapon : W_M4;
-    infectionSecondary = survivorGun(lastWeapon) && (lastWeapon == W_DEAGLE || isArsenalHandgun(lastWeapon)) ? lastWeapon : W_DEAGLE;
+        armory::Loadout kit;                    // without a class: the held guns, then the default ones
+        if (prt.spawnApplied) kit = liveLoadout;
+        else { armory::equipGun(kit, 0, weapons[curWeapon].configuration); armory::equipGun(kit, 1, weapons[lastWeapon].configuration); }
+        for (int g = 0; g < armory::GUN_SLOTS; ++g) {
+            int gun = kit.build[g].weapon;
+            if (!survivorGun(gun) || armory::gunSlot(kit, gun) < g) gun = armory::spareGun(kit, g, survivorGun);
+            kit.build[g].weapon = infectionGuns[g] = gun;
+        }
     }
     infectionKitEpoch = pvpm.epoch;
     infectionKitInfected = infected;
-    curWeapon = infected ? W_M4 : infectionPrimary;
-    lastWeapon = infected ? W_M4 : infectionSecondary;
+    curWeapon = infected ? W_M4 : infectionGuns[0];
+    lastWeapon = infected ? W_M4 : infectionGuns[1];
     for (int i = 0; i < WEAPON_COUNT; ++i) {
         auto& w = weapons[i];
         const bool issued = !infected && infectionWeaponAllowed(i);
@@ -257,10 +276,10 @@ void Game::infectionSpawnLoadout() {
 
 void Game::infectionGiveAmmo(int primaryMags, int secondaryMags) {
     if (infectionInfected(pvpLocalId())) return;
-    for (const int weapon : {infectionPrimary,infectionSecondary}) {
+    for (const int weapon : infectionGuns) {
         auto& state = weapons[weapon];
         const int mag = weaponMagSize(state,weapon);
-        const int mags = weapon == infectionPrimary ? primaryMags : secondaryMags;
+        const int mags = pistol(weapon) ? secondaryMags : primaryMags;
         const int capacity = std::max(weaponMaxReserve(state,weapon),mag*7);
         state.reserve = std::min(capacity,state.reserve + mags*mag);
     }

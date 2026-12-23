@@ -14,7 +14,9 @@ struct PvpRules; struct PvpMatch; struct PvpPlayer;
 enum Perk { PERK_NONE = 0, PERK_QUICK_RELOAD, PERK_FAST_SPRINT, PERK_REGEN, PERK_SILENT, PERK_SCAVENGER,
     PERK_OVERKILL, PERK_GHOST, PERK_TRACKER, PERK_HARDENED, PERK_COUNT };
 extern const char* const PERK_NAMES[PERK_COUNT];
+extern const char* const PERK_ABOUT[PERK_COUNT];
 float perkReloadScale(int perk);     // reload time multiplier (< 1 faster)
+float perkSwitchScale(int perk);          // Overkill: weapon switch speed
 float perkSprintScale(int perk);     // sprint speed multiplier
 float perkRegenScale(int perk);      // health regen rate multiplier
 float perkStepScale(int perk);       // footstep volume multiplier

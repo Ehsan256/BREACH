@@ -428,7 +428,7 @@ int runPvpNetTests(Game&) {
               c.infectionOn() && a.infectionOn() && d.infectionOn() &&
               h.pvpm.infection.phase == INFECTION_PREPARING && d.pvpm.infection.phase == INFECTION_PREPARING &&
               d.pvpm.infectionCount(INFECTION_SURVIVOR) == 4 && d.grenadeCount(GT_FRAG) == 0 &&
-              d.weapons[d.curWeapon].reserve == infectionConfig().primaryReserves * weaponMagSize(d.weapons[d.curWeapon], d.curWeapon));
+              d.weapons[d.curWeapon].reserve == (armory::weaponMeta(d.curWeapon)->category == armory::PISTOL ? infectionConfig().secondaryReserves : infectionConfig().primaryReserves) * weaponMagSize(d.weapons[d.curWeapon], d.curWeapon));
         d.pressed['F'] = true;
         infectionStep(.02f,1);
         d.pressed['F'] = false;
@@ -463,8 +463,8 @@ int runPvpNetTests(Game&) {
                 teammate=game;
                 break;
             }
-            if (teammate && victim->infectionPrimary==teammate->infectionPrimary) {
-                const int weapon=victim->infectionPrimary;
+            if (teammate && victim->infectionGuns[0]==teammate->infectionGuns[0]) {
+                const int weapon=victim->infectionGuns[0];
                 victim->curWeapon=teammate->curWeapon=weapon;
                 victim->player.pos={-2,0,25};
                 teammate->player.pos={-2,0,23.4f};

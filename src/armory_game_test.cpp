@@ -120,13 +120,12 @@ int runArmoryGameTests(Game&) {
     loadout.build[0].attachments[armory::BARREL] = armory::COMPACT_BARREL;
     loadout.build[0].attachments[armory::AMMUNITION] = armory::SOFT_POINT_AMMO;
     loadout.build[1].weapon = W_MP7;
-    loadout.perks[0] = PERK_OVERKILL; // a second primary needs it
     armory::setEquipment(loadout, GT_SMOKE);
     fresh(g); g.progSpawnApply();
     check("spawn equips both selected builds and tactical and carries only the class",
-        g.curWeapon == W_M4 && g.lastWeapon == W_MP7 && g.grenadeType == GT_SMOKE &&
+        g.curWeapon == W_M4 && g.lastWeapon == W_MP7 && g.grenadeType == GT_FRAG && g.gadgetSlot(1) == GT_SMOKE &&
         g.weapons[W_M4].armoryConfigured && g.weapons[W_MP7].armoryConfigured &&
-        g.weapons[W_M4].mag == weaponMagSize(g.weapons[W_M4], W_M4) && g.loadoutCarries(W_M4) && g.loadoutCarries(W_MP7) && !g.loadoutCarries(W_M24) && !g.loadoutCarries(W_KATANA));
+        g.weapons[W_M4].mag == weaponMagSize(g.weapons[W_M4], W_M4) && g.loadoutCarries(W_M4) && g.loadoutCarries(W_MP7) && !g.loadoutCarries(W_AK) && !g.loadoutCarries(W_KATANA));
     const auto deployed = g.weapons[W_M4].configuration;
     {
         WeaponState displayed=g.weapons[W_M4];displayed.configuration.skin=2;displayed.configuration.charm=3;
@@ -178,11 +177,11 @@ int runArmoryGameTests(Game&) {
     check("knife melee selection preserves the quick stab without unequipping the gun", g.curWeapon == W_M4 && g.meleeTimer > 0 && g.meleeStage == 3);
     g.meleeTimer = 0;
 
-    prog::g_prof.camo[W_M24] = 2; prog::g_prof.charm = 0;
+    prog::g_prof.camo[W_AK] = 2; prog::g_prof.charm = 0;   // the AK is not in this class
     fresh(g); g.progSpawnApply();
-    prog::g_prof.camo[W_M24] = 3;
+    prog::g_prof.camo[W_AK] = 3;
     check("unconfigured weapons retain their deployment cosmetic snapshot",
-        armoryAppearance(g.weapons[W_M24], W_M24).skin == 2 && armoryAppearance(g.weapons[W_M24], W_M24).charm == 0);
+        armoryAppearance(g.weapons[W_AK], W_AK).skin == 2 && armoryAppearance(g.weapons[W_AK], W_AK).charm == 0);
     g.curWeapon = W_DEAGLE;
     const int firedXp = prog::g_prof.wxp[W_M4], heldXp = prog::g_prof.wxp[W_DEAGLE];
     Enemy delayed; delayed.health = 1; delayed.alive = true;
@@ -393,7 +392,6 @@ int runArmoryGameTests(Game&) {
         c.melee = slot % 2; c.grenade = slot % 3;
     }
     armory::migrateLegacy(prog::g_prof, classes, 4);
-    for (auto& l : inventory.loadouts) l.perks[0] = PERK_OVERKILL; // a second primary needs it
     check("deployment fixture migrates all five used legacy classes", inventory.loadouts.size() == 5 && inventory.active == 4);
     g.gameMode = MODE_SURVIVAL; g.mapIndex = MAP_STREET; g.startWeapon = g_set.primary = W_M4;
     for (int slot = 0; slot < armory::LEGACY_CLASS_COUNT; slot++) {
@@ -404,7 +402,7 @@ int runArmoryGameTests(Game&) {
             selected && inventory.loadouts[slot].name == c.name &&
             g.curWeapon == W_M4 && g.lastWeapon == W_MP7 && g.weapons[W_M4].armoryConfigured && g.weapons[W_MP7].armoryConfigured &&
             g.weapons[W_M4].optic == OPT_IRON && g.weapons[W_M4].suppressor && g.weapons[W_M4].grip &&
-            g.weapons[W_M4].configuration.skin == 2 && g.weapons[W_M4].configuration.charm == 3 && g.armoryMelee == c.melee && g.grenadeType == c.grenade);
+            g.weapons[W_M4].configuration.skin == 2 && g.weapons[W_M4].configuration.charm == 3 && g.armoryMelee == c.melee && g.gadgetSlot(c.grenade == GT_FRAG ? 0 : 1) == c.grenade);
     }
     const bool legacyStart = armory::activateLoadout(inventory, -1);
     g.startWeapon = g_set.primary = W_M24; g.deploy();

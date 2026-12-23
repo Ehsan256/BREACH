@@ -39,11 +39,17 @@ std::string classRecords(const Classes& classes) {
     }
     return out;
 }
+// Records that older files never had: gun list preferences and the third and fourth gun.
+void dropFourGuns(std::string& s) {
+    for (const char* prefix : {"gv ", "gf ", "gr "}) dropLines(s, prefix);
+    for (int n = 0; n < armory::MAX_LOADOUTS; n++) for (int gun = 2; gun < armory::GUN_SLOTS; gun++) dropLines(s, "lc " + std::to_string(n) + " " + std::to_string(gun) + " ");
+}
 std::string legacy(const prog::Profile& p, const Classes& classes = Classes(), int activeClass = -1) {
     std::string s = prog::serialize(p);
     s = s.substr(0, s.find("armory "));
     // Version 1 predates both Armory and the independent Arsenal gadget kit.
     dropLines(s, "wk "); dropLines(s, "roster ");
+    dropFourGuns(s);
     size_t cosm = s.find("\ncosm "); s.insert(s.find('\n', cosm + 1), " " + std::to_string(activeClass));
     s.replace(0, s.find('\n'), "BREACHPROF 1");
     return checksum(s + classRecords(classes));
@@ -51,7 +57,7 @@ std::string legacy(const prog::Profile& p, const Classes& classes = Classes(), i
 void write(const std::string& p, const std::string& s) { std::ofstream f(p, std::ios::binary); f.write(s.data(), s.size()); }
 std::string read(const std::string& p) { std::ifstream f(p, std::ios::binary); return std::string(std::istreambuf_iterator<char>(f), {}); }
 void removeFiles(const std::string& p) {
-    for (const char* suffix : {"", ".bak", ".v1.bak", ".corrupt", ".tmp"}) DeleteFileA((p + suffix).c_str());
+    for (const char* suffix : {"", ".bak", ".v1.bak", ".pre-loadout.bak", ".pre-fourguns.bak", ".corrupt", ".tmp"}) DeleteFileA((p + suffix).c_str());
 }
 }
 
@@ -193,7 +199,8 @@ int runArmoryTests() {
         Classes cls;
         for (int n = 0; n < LEGACY_CLASS_COUNT; n++) {
             cls[n].used = true; cls[n].name = "LEGACY " + std::to_string(n + 1);
-            cls[n].primary = W_M4; cls[n].secondary = 9; // version 1 numbering: 9 was the DEAGLE cls[n].optic[0] = OPT_IRON; cls[n].supp[0] = true; cls[n].grip[0] = true;
+            cls[n].primary = W_M4; cls[n].secondary = 9; // version 1 numbering: 9 was the DEAGLE
+            cls[n].optic[0] = OPT_IRON; cls[n].supp[0] = true; cls[n].grip[0] = true;
             cls[n].melee = n % 2; cls[n].grenade = n % 3;
         }
         Profile q;
@@ -221,6 +228,7 @@ int runArmoryTests() {
             "invalid and duplicate saved gadgets repair to distinct valid equipment");
         std::string oldBody=bodyOf(text);oldBody.replace(0,oldBody.find('\n'),"BREACHPROF 2");
         for(const char* prefix:{"lg ","lp ","ls ","wk ","roster ","owned_extra "})dropLines(oldBody,prefix);
+        dropFourGuns(oldBody);
         size_t cosmAt=oldBody.find("\ncosm ");oldBody.insert(oldBody.find('\n',cosmAt+1)," -1");
         for(size_t n=0;n<q.inventory.loadouts.size();n++){
             size_t at=oldBody.find("\nll "+std::to_string(n)+" ")+1;

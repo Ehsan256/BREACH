@@ -310,6 +310,7 @@ void ArmoryPreview::destroy() {
     arsenalWorldShader.destroy();arsenalWorldContext=nullptr;arsenalWorldFrame=-1;arsenalWorldAttempted=false;
     if(fbo)glDeleteFramebuffers(1,&fbo);if(color)glDeleteTextures(1,&color);if(depth)glDeleteTextures(1,&depth);
     fbo=color=depth=0;width=height=0;valid=false;
+    for(auto& item:pictures)glDeleteTextures(1,&item.texture);pictures.clear();
     auto release=[](ArmoryGeometry& g){for(int i=0;i<3;i++){g.body[i].destroy();g.stock[i].destroy();g.barrel[i].destroy();g.optic[i].destroy();}g.actionBody.destroy();g.actionBarrel.destroy();g.actionOptic.destroy();g.magazineFull.destroy();g.actionFull.destroy();g.loader.destroy();g.crane.destroy();g.indicators.destroy();g.glass.destroy();g.magazineGlass.destroy();g=ArmoryGeometry();};
     for(auto& g:geometry)release(g);
     for(auto& item:arsenalLods)release(item.second);arsenalLods.clear();
@@ -452,7 +453,9 @@ struct ArmoryPreviewAccess {
         if(c.charm>=0&&c.charm<8)draw(preview.charms[c.charm],model*Mat4::translation(sockets.charm)*Mat4::rotationY(-PI*.5f));
     }
 
-    static GLuint render(Game& game,const armory::WeaponConfig& input,float yaw,float pitch,float zoom,int width,int height) {
+    static ArmoryPreview& state(Game& game){return game.armoryPreview;}
+    static GLuint target(Game& game){return game.armoryPreview.fbo;}
+    static GLuint render(Game& game,const armory::WeaponConfig& input,float yaw,float pitch,float zoom,int width,int height,bool cutout=false) {
         if(!game.vmShader.prog)return 0;
         armory::WeaponConfig c=input;armory::normalize(c);
         yaw=std::isfinite(yaw)?std::remainder(yaw,PI*2):1.15f;
@@ -460,7 +463,7 @@ struct ArmoryPreviewAccess {
         zoom=std::isfinite(zoom)?clampf(zoom,.65f,1.8f):1.f;
         width=clampInt(width,64,1536);height=clampInt(height,64,1536);
         auto& p=game.armoryPreview;
-        if(p.valid&&p.width==width&&p.height==height&&p.yaw==yaw&&p.pitch==pitch&&p.zoom==zoom&&sameConfig(p.configuration,c))return p.color;
+        if(!cutout&&p.valid&&p.width==width&&p.height==height&&p.yaw==yaw&&p.pitch==pitch&&p.zoom==zoom&&sameConfig(p.configuration,c))return p.color;
         PreviewGLState saved;
         glActiveTexture(GL_TEXTURE0);
         if(!p.fbo)glGenFramebuffers(1,&p.fbo);
@@ -482,7 +485,7 @@ struct ArmoryPreviewAccess {
         glPolygonMode(GL_FRONT_AND_BACK,GL_FILL);
         glDisable(FRAMEBUFFER_SRGB);glDisable(GL_STENCIL_TEST);glDisable(GL_POLYGON_OFFSET_FILL);
         glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);glDepthRange(0,1);glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
-        glClearColor(.055f,.071f,.068f,1);glClearDepth(1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        glClearColor(.055f,.071f,.068f,cutout?0.f:1.f);glClearDepth(1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
         if(!game.vmGun[c.weapon][0].indexCount&&!game.vmGun[c.weapon][2].indexCount)game.buildWeaponMesh(c.weapon);
         auto& geometry=p.geometry[c.weapon];buildGeometry(geometry,c.weapon);
         const auto sockets=armoryWeaponSockets(c.weapon);
@@ -518,15 +521,70 @@ struct ArmoryPreviewAccess {
         if(pose.drawLoader)draw(game,shader,view*pose.loader,c,5,false);
         if(isArsenalRevolver(c.weapon))draw(game,shader,view*pose.crane,c,6,false);
         if(c.weapon==W_ARSENAL_SP_04)draw(game,shader,view*pose.gun,c,6,false);
+        if(cutout)glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_FALSE); // glass keeps the coverage of what is behind it
         glass(game,shader,view*pose.gun,c,false);
         if(pose.drawMagazine)glass(game,shader,view*pose.magazine,c,true);
-        p.configuration=c;p.yaw=yaw;p.pitch=pitch;p.zoom=zoom;p.valid=true;++p.renders;
+        p.configuration=c;p.yaw=yaw;p.pitch=pitch;p.zoom=zoom;p.valid=!cutout;++p.renders;
         return p.color;
     }
 };
 
 GLuint armoryPreviewTexture(Game& game,const armory::WeaponConfig& c,float yaw,float pitch,float zoom,int width,int height) {
     return ArmoryPreviewAccess::render(game,c,yaw,pitch,zoom,width,height);
+}
+bool armoryPicture(Game& game,const armory::WeaponConfig& c,int width,int height,std::vector<unsigned char>& rgba) {
+    PreviewGLState saved;
+    const int W=1152,H=W*height/width;
+    if(!ArmoryPreviewAccess::render(game,c,-PI*.5f,.10f,1.12f,W,H,true))return false;
+    std::vector<unsigned char> big(size_t(W)*H*4);
+    glBindFramebuffer(READ_FBO,ArmoryPreviewAccess::target(game));
+    glPixelStorei(GL_PACK_ALIGNMENT,1);
+    glReadPixels(0,0,W,H,GL_RGBA,GL_UNSIGNED_BYTE,big.data());
+    glPixelStorei(GL_PACK_ALIGNMENT,4);
+    // Frame the gun itself so it fills the picture; small guns stop growing at 45% of the view.
+    int x0=W,x1=-1,y0=H,y1=-1;
+    for(int y=0;y<H;y++)for(int x=0;x<W;x++)if(big[(size_t(y)*W+x)*4+3]>8){x0=std::min(x0,x);x1=std::max(x1,x);y0=std::min(y0,y);y1=std::max(y1,y);}
+    if(x1<0)return false;
+    const float aspect=float(width)/height;
+    const float cw=std::min(float(W),std::max(std::max((x1-x0+1)*1.06f,(y1-y0+1)*1.10f*aspect),W*.45f)),ch=cw/aspect;
+    const float left=(x0+x1+1)*.5f-cw*.5f,low=(y0+y1+1)*.5f-ch*.5f;
+    rgba.assign(size_t(width)*height*4,0);
+    for(int y=0;y<height;y++)for(int x=0;x<width;x++) {
+        const int ax=int(std::floor(left+x*cw/width)),bx=std::max(ax+1,int(std::floor(left+(x+1)*cw/width)));
+        const int ay=int(std::floor(low+(height-1-y)*ch/height)),by=std::max(ay+1,int(std::floor(low+(height-y)*ch/height)));
+        int sum[4]={};
+        for(int v=ay;v<by;v++)for(int u=ax;u<bx;u++)if(u>=0&&u<W&&v>=0&&v<H) {
+            const unsigned char* s=&big[(size_t(v)*W+u)*4];
+            for(int i=0;i<3;i++)sum[i]+=s[i]*s[3];
+            sum[3]+=s[3];
+        }
+        unsigned char* d=&rgba[(size_t(y)*width+x)*4];
+        if(sum[3])for(int i=0;i<3;i++)d[i]=(unsigned char)(sum[i]/sum[3]);
+        d[3]=(unsigned char)(sum[3]/((bx-ax)*(by-ay)));
+    }
+    return true;
+}
+GLuint armoryThumbnail(Game& game,HUD& hud,const armory::WeaponConfig& input) {
+    constexpr size_t KEEP=96;
+    constexpr double SPACING=.004;                      // at most one new picture per 4 ms of wall time, a handful per frame
+    auto& p=ArmoryPreviewAccess::state(game);
+    armory::WeaponConfig c=input;armory::normalize(c);c.stickers={};
+    for(auto& item:p.pictures)if(sameConfig(item.configuration,c)){item.used=++p.pictureClock;return item.texture;}
+    LARGE_INTEGER now,rate;QueryPerformanceCounter(&now);QueryPerformanceFrequency(&rate);
+    const double at=double(now.QuadPart)/double(rate.QuadPart);
+    if(at-p.pictureAt<SPACING)return 0;
+    hud.flush();
+    std::vector<unsigned char> rgba;
+    if(!armoryPicture(game,c,384,192,rgba))return 0;
+    if(p.pictures.size()>=KEEP) {
+        auto oldest=std::min_element(p.pictures.begin(),p.pictures.end(),[](const auto& a,const auto& b){return a.used<b.used;});
+        glDeleteTextures(1,&oldest->texture);p.pictures.erase(oldest);
+    }
+    ArmoryPreview::Picture item;item.configuration=c;item.used=++p.pictureClock;
+    {PreviewGLState keep;item.texture=createTextureRGBA(384,192,rgba.data(),false,true);}
+    p.pictures.push_back(item);
+    QueryPerformanceCounter(&now);p.pictureAt=double(now.QuadPart)/double(rate.QuadPart);
+    return item.texture;
 }
 void drawArmoryWeaponPart(Game& game,Shader& shader,const Mat4& model,const armory::WeaponConfig& c,int slot,bool scene) {
     ArmoryPreviewAccess::draw(game,shader,model,c,slot,scene);

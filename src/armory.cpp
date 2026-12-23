@@ -41,14 +41,9 @@ constexpr WeaponBits longGuns = rifles | snipers | shotguns | bit(W_MP7) | bit(W
 constexpr WeaponBits firearms = longGuns | pistols | bit(W_M134) | heavyFirearms;
 bool validWeapon(int w) { return weaponMeta(w) != nullptr; }
 bool indexOk(const Inventory& i, int n) { return n >= 0 && n < (int)i.loadouts.size(); }
-bool loadoutWeapon(int w) {
-    const auto* m = weaponMeta(w);
-    return m && !isRemovedWeapon(w) && m->category != MELEE && m->collection != WORLD_WAR_II && m->collection != EVOLUTION_COLLECTION;
-}
-int fallback(const Inventory* inv, int avoid = -1) {
-    for (const auto& m : weaponDefs())
-        if (loadoutWeapon(m.weapon) && m.weapon != avoid && (!inv || ownsWeapon(*inv, m.weapon))) return m.weapon;
-    return avoid == W_M4 ? W_DEAGLE : W_M4;
+int fallback(const Inventory* inv) {
+    for (const auto& m : weaponDefs()) if (loadoutGun(m.weapon) && (!inv || ownsWeapon(*inv, m.weapon))) return m.weapon;
+    return W_M4;
 }
 }
 
@@ -268,14 +263,15 @@ int normalize(Loadout& l, const prog::Profile& p, ValidationMode mode) {
     auto set = [&](int& v, int n) { if (v != n) { v = n; fixes++; } };
     std::string name = prog::classSanitizeName(l.name);
     if (name != l.name) { l.name = name; fixes++; }
-    for (int g = 0; g < 2; g++) {
+    auto owned = [&](int w) { return mode != OWNED || ownsWeapon(p.inventory, w); };
+    for (int g = 0; g < GUN_SLOTS; g++) {
         auto& c = l.build[g];
-        if (!loadoutWeapon(c.weapon) || (g == 1 && c.weapon == l.build[0].weapon)) {
-            c = WeaponConfig(); c.weapon = fallback(mode == OWNED ? &p.inventory : nullptr, g ? l.build[0].weapon : -1); fixes++;
+        if (!loadoutGun(c.weapon) || !owned(c.weapon) || gunSlot(l, c.weapon) < g) {   // the earlier slot keeps a repeated gun
+            const int gun = spareGun(l, g, owned);
+            c = WeaponConfig(); c.weapon = gun; fixes++;
         }
         fixes += normalize(c, &p.inventory, mode);
     }
-    if (l.build[1].weapon == l.build[0].weapon) { l.build[1] = WeaponConfig(); l.build[1].weapon = fallback(&p.inventory, l.build[0].weapon); fixes++; }
     if (l.melee < 0 || l.melee > 1) set(l.melee, 0);
     if (!isLethal(l.lethal)) set(l.lethal, GT_FRAG);
     if (!isTactical(l.tactical)) set(l.tactical, GT_FLASH);
@@ -379,6 +375,34 @@ bool isSidearm(int weapon) {
     const WeaponMeta* m = weaponMeta(weapon);
     return m && (m->category == PISTOL || m->category == LAUNCHER || m->category == MELEE);
 }
+bool loadoutGun(int w) {
+    const auto* m = weaponMeta(w);
+    return m && !isRemovedWeapon(w) && m->category != MELEE && m->collection != WORLD_WAR_II && m->collection != EVOLUTION_COLLECTION;
+}
+bool explosive(int w) {
+    const auto* m = weaponMeta(w);
+    return m && (m->category == LAUNCHER || WEAPONS[w].kind == 2);
+}
+int gunSlot(const Loadout& l, int w) {
+    for (int g = 0; g < GUN_SLOTS; g++) if (l.build[g].weapon == w) return g;
+    return -1;
+}
+int spareGun(const Loadout& l, int slot, const std::function<bool(int)>& allowed) {
+    auto free = [&](int w) {
+        for (int g = 0; g < GUN_SLOTS; g++) if (g != slot && l.build[g].weapon == w) return false;
+        return loadoutGun(w) && (!allowed || allowed(w));
+    };
+    for (const auto& c : Loadout().build) if (free(c.weapon)) return c.weapon;
+    for (const auto& m : weaponDefs()) if (m.collection == STANDARD && free(m.weapon)) return m.weapon;
+    for (const auto& c : Loadout().build) if (gunSlot(l, c.weapon) < 0 || gunSlot(l, c.weapon) == slot) return c.weapon;
+    return W_AK;
+}
+void equipGun(Loadout& l, int slot, const WeaponConfig& gun) {
+    if (slot < 0 || slot >= GUN_SLOTS || l.build[slot].weapon == gun.weapon) return;
+    const int other = gunSlot(l, gun.weapon);
+    if (other >= 0) std::swap(l.build[slot], l.build[other]);
+    else l.build[slot] = gun;
+}
 bool isLethal(int t) { return t == GT_FRAG; }
 bool isTactical(int t) { return t == GT_FLASH || t == GT_SMOKE || t == GT_SHOCK || t == GT_EMP; }
 bool isFieldUpgrade(int t) { return t == GT_DRONE || t == GT_SENTRY || t == GT_DSHK || t == GT_ANTIAIR || t == GT_DECOY || t == GT_STIM || t == GT_AMMO_CRATE; }
@@ -424,16 +448,17 @@ std::vector<int> perksInTier(int tier) {
 const Loadout& presetLoadout(int preset) {
     static const std::vector<Loadout> presets = [] {
         std::vector<Loadout> out;
-        auto add = [&](const char* name, int weapon, int tactical, int field, int p1, int p2) {
-            Loadout l; l.name = name; l.build[0].weapon = weapon;
+        auto add = [&](const char* name, std::array<int, GUN_SLOTS> guns, int tactical, int field, int p1, int p2) {
+            Loadout l; l.name = name;
+            for (int g = 0; g < GUN_SLOTS; g++) l.build[g].weapon = guns[g];
             l.gadgets = {{GT_FRAG, tactical, field}}; equipmentFromKit(l, GT_FRAG);
             l.perks = {{p1, p2, PERK_SILENT}}; out.push_back(l);
         };
-        add("ASSAULT", W_M4, GT_FLASH, GT_DRONE, PERK_SCAVENGER, PERK_QUICK_RELOAD);
-        add("SMG", W_MP7, GT_FLASH, GT_DECOY, PERK_FAST_SPRINT, PERK_QUICK_RELOAD);
-        add("SNIPER", W_M24, GT_SMOKE, GT_DRONE, PERK_FAST_SPRINT, PERK_REGEN);
-        add("SHOTGUN", W_SPAS, GT_FLASH, GT_SENTRY, PERK_FAST_SPRINT, PERK_REGEN);
-        add("LMG", W_ARSENAL_LMG_01, GT_SMOKE, GT_DSHK, PERK_SCAVENGER, PERK_QUICK_RELOAD);
+        add("ASSAULT", {{W_M4, W_DEAGLE, W_MP7, W_M24}}, GT_FLASH, GT_DRONE, PERK_SCAVENGER, PERK_QUICK_RELOAD);
+        add("SMG", {{W_MP7, W_DEAGLE, W_SPAS, W_M4}}, GT_FLASH, GT_DECOY, PERK_FAST_SPRINT, PERK_QUICK_RELOAD);
+        add("SNIPER", {{W_M24, W_DEAGLE, W_MP7, W_AK}}, GT_SMOKE, GT_DRONE, PERK_FAST_SPRINT, PERK_REGEN);
+        add("SHOTGUN", {{W_SPAS, W_DEAGLE, W_M4, W_M24}}, GT_FLASH, GT_SENTRY, PERK_FAST_SPRINT, PERK_REGEN);
+        add("LMG", {{W_ARSENAL_LMG_01, W_DEAGLE, W_SPAS, W_M24}}, GT_SMOKE, GT_DSHK, PERK_SCAVENGER, PERK_QUICK_RELOAD);
         return out;
     }();
     return presets[std::max(0, std::min(preset, PRESET_COUNT - 1))];

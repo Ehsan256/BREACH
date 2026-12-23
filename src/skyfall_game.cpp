@@ -12,7 +12,9 @@ void Game::skyfallLoadout() {
     weapons[W_FLINTKNOCK].reserve = 999;
     curWeapon = lastWeapon = W_FLINTKNOCK;
     grenades = flashGren = smokeGren = 0;
-    carry = {true, W_FLINTKNOCK, W_FLINTKNOCK, -1, {}};
+    carry = loadout::Carry();
+    carry.restricted = true;
+    carry.guns[0] = W_FLINTKNOCK;
     prt.spawnApplied = true;
 }
 

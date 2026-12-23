@@ -1700,7 +1700,8 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     if (strncmp(line, "LD ", 3) == 0) {                          // accepted loadout, host only: LD id epoch life req token
         if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
         int id=0,ep=0,life=0,consumed=0;unsigned req=0;char token[LOADOUT_NET_TOKEN_SIZE+1]={};armory::Loadout decoded;
-        if(sscanf(line,"LD %d %d %d %u %96s%n",&id,&ep,&life,&req,token,&consumed)!=5||line[consumed]||ep!=pvpEpoch||life<0||!req||!netLoadoutDecode(token,decoded))return;
+        static_assert(LOADOUT_NET_TOKEN_SIZE==132,"keep the token width below in step");
+        if(sscanf(line,"LD %d %d %d %u %132s%n",&id,&ep,&life,&req,token,&consumed)!=5||line[consumed]||ep!=pvpEpoch||life<0||!req||!netLoadoutDecode(token,decoded))return;
         NetPlayer* p=find(id);
         if(!p||req<p->loadoutReq)return;                          // reordered or stale
         p->loadout=token;p->loadoutReq=req;p->loadoutLife=life;p->loadoutEpoch=ep;

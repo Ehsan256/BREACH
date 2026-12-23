@@ -1,6 +1,7 @@
 // Menus: main menu (Play / Multiplayer / Settings / Quit), pause menu, settings pages, loading screen, crosshair + FPS overlay.
 // One row model (MenuRow) drives input and drawing for every page so keyboard, mouse and drawing can never disagree.
 #include "game.h"
+#include "armory_preview.h"
 #include "ui/ui_widgets.h"
 #include "hud_layout.h"
 #include "models.h"
@@ -1344,18 +1345,21 @@ void Game::bakeWeaponIcons() {
     static_assert(sizeof(WEAPON_DESC)/sizeof(WEAPON_DESC[0])==WEAPON_COUNT,"Every weapon needs an Arsenal description");
     if (texWeaponIcon || weaponIconsTried) return;
     weaponIconsTried = true;
-    const int CW = 192, CH = 96, COLS = 5, ROWS = (WEAPON_COUNT + COLS - 1) / COLS, AW = CW * COLS, AH = CH * ROWS;
+    const LONGLONG started = GetTickCount64();
+    const int CW = 256, CH = 128, COLS = 6, ROWS = (WEAPON_COUNT + COLS - 1) / COLS, AW = CW * COLS, AH = CH * ROWS;
     std::vector<unsigned char> atlas((size_t)AW * AH * 4, 0), cell((size_t)CW * CH * 4);
     int ok = 0;
     for (int i = 0; i < WEAPON_COUNT; i++) {
         int cx = (i % COLS) * CW, cy = (i / COLS) * CH;
-        if (renderWeaponIcon(i, CW, CH, cell.data()) > 0) ok++;
+        armory::WeaponConfig stock; stock.weapon = i;
+        if (hdc && glrc && armoryPicture(*this, stock, CW, CH, cell)) ok++;      // the gun exactly as the Gunsmith shows it
+        else if (renderWeaponIcon(i, CW, CH, cell.data()) > 0) ok++;
         for (int y = 0; y < CH; y++) memcpy(&atlas[((size_t)(cy + y) * AW + cx) * 4], &cell[(size_t)y * CW * 4], (size_t)CW * 4);
         weaponIconUV[i][0] = (float)cx / AW; weaponIconUV[i][1] = (float)cy / AH;
         weaponIconUV[i][2] = (float)(cx + CW) / AW; weaponIconUV[i][3] = (float)(cy + CH) / AH;
     }
-    if (hdc && glrc) texWeaponIcon = createTextureRGBA(AW, AH, atlas.data(), false, false);
-    logLine("weapon icon atlas: %d/%d icons, texture %u", ok, WEAPON_COUNT, texWeaponIcon);
+    if (hdc && glrc) texWeaponIcon = createTextureRGBA(AW, AH, atlas.data(), false, true);
+    logLine("weapon icon atlas: %d/%d icons, texture %u, %d ms", ok, WEAPON_COUNT, texWeaponIcon, int(GetTickCount64() - started));
 }
 
 namespace {

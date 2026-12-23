@@ -268,8 +268,7 @@ void Game::infectionCacheCollected(int site,int collector) {
 void Game::infectionWorldConverted(int id,const Vec3& pos) {
     int mask=0;
     if (id==pvpLocalId()) {
-        if (weapons[infectionPrimary].reserve>=weaponMagSize(weapons[infectionPrimary],infectionPrimary)) mask|=1;
-        if (weapons[infectionSecondary].reserve>=weaponMagSize(weapons[infectionSecondary],infectionSecondary)) mask|=2;
+        mask=infectionSpareAmmo();
     } else if (const auto* peer=net.findById(id)) {
         if (peer->presentation.flags&WP_SPARE_PRIMARY) mask|=1;
         if (peer->presentation.flags&WP_SPARE_SIDEARM) mask|=2;

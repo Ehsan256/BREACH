@@ -180,8 +180,10 @@ void Game::netPushLocal() {
     net.armoryGate=[this](int shooter,const armory::WeaponConfig& c) {
         const auto* peer=net.findById(shooter);if(!peer)return false;
         if(huntOn())return huntWeaponAllowed(shooter,c.weapon)&&netArmoryAllowed(c,ARMORY_NET_EVOLUTION,peer->skin,peer->team,c.weapon);
-        const auto policy=loadoutPolicyNow().net;
+        const auto rules=loadoutPolicyFor(shooter);
+        const auto policy=rules.net;
         const auto* p=pvpm.find(shooter);
+        if(rules.gunBlocked(c.weapon))return false;
         return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpm.evolutionWeapon(p->evolutionStage):-1);
     };
     if(net.isHost())net.playerPoseGate=[this](int id){return infectionTeleportPoseAllowed(id)&&!infectionMindControlled(id);};
@@ -203,10 +205,9 @@ void Game::netPushLocal() {
             if (player.slideT > 0) pose.flags |= WP_SLIDE;
             if (infectionFlying(pvpLocalId()) && !player.onGround) pose.flags |= WP_HARPY_AIR;
             if (!infectionInfected(pvpLocalId())) {
-                if (weapons[infectionPrimary].reserve>=weaponMagSize(weapons[infectionPrimary],infectionPrimary))
-                    pose.flags |= WP_SPARE_PRIMARY;
-                if (weapons[infectionSecondary].reserve>=weaponMagSize(weapons[infectionSecondary],infectionSecondary))
-                    pose.flags |= WP_SPARE_SIDEARM;
+                const int spare=infectionSpareAmmo();
+                if (spare&1) pose.flags |= WP_SPARE_PRIMARY;
+                if (spare&2) pose.flags |= WP_SPARE_SIDEARM;
             }
         }
         pose.phase=ws.reloading?ws.rl.phase:RP_NONE;

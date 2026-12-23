@@ -80,17 +80,17 @@ std::vector<uikit::Control> Game::classRowControls() const {
     for (int i = 0; i < (int)ids.size(); ++i) if (ids[i] == inv.active) active = i;
     const int first = std::max(0, std::min(active - count / 2, (int)ids.size() - count));
     float x = (W - count * (card + gap) - edit) * .5f;
-    const float y = H - 118 * s;
+    const float y = H - 134 * s;
     auto add = [&](int action, int value, float w, const std::string& label, const std::string& detail) {
         uikit::Control k;
-        k.rect = {x, y, w, 72 * s};
+        k.rect = {x, y, w, 88 * s};
         k.action = action; k.value = value; k.label = label; k.detail = detail; k.selected = action == ROW_CLASS && value == inv.active;
         out.push_back(k);
         x += w + gap;
     };
     for (int i = first; i < first + count && i < (int)ids.size(); ++i) {
         const auto& kit = *armory::classById(inv, ids[i]);
-        add(ROW_CLASS, ids[i], card, kit.name, std::string(armory::weaponName(kit.build[0].weapon)) + " / " + armory::weaponName(kit.build[1].weapon));
+        add(ROW_CLASS, ids[i], card, kit.name, armory::weaponName(kit.build[0].weapon));
     }
     add(ROW_EDIT, 0, edit, "EDIT CLASS", keyName(g_set.key[ACT_CHANGE_CLASS]));
     return out;
@@ -155,9 +155,11 @@ void Game::classRowDraw() {
         if (k.selected) hud.outline(r.x, r.y, r.w, r.h, std::max(1.f, 3 * s), AMBER);
         const std::string label = k.action == ROW_CLASS && i < 9 ? std::to_string(i + 1) + "  " + k.label : k.label;
         p.text(r.x + 10 * s, r.y + 12 * s, TYPE_LABEL, k.selected ? AMBER : INK, label, r.w - 20 * s);
-        const size_t pair = k.detail.find(" / ");
-        const bool cut = pair != std::string::npos && fontSmall.measure(k.detail, textScale(TYPE_CAPTION, (float)std::max(1, fontSmall.pixelHeight)) * s) > r.w - 20 * s;
-        p.text(r.x + 10 * s, r.y + 44 * s, TYPE_CAPTION, DIM, cut ? k.detail.substr(0, pair) : k.detail, r.w - 20 * s);
+        if (k.action == ROW_CLASS) {          // the four guns as they are built
+            const auto& guns = armory::classById(prog::g_prof.inventory, k.value)->build;
+            const float cell = (r.w - 12 * s) / armory::GUN_SLOTS;
+            for (int g = 0; g < armory::GUN_SLOTS; ++g) armory::drawGun(*this, hud, guns[g], {r.x + 6 * s + g * cell, r.y + 40 * s, cell - 4 * s, 40 * s});
+        } else p.text(r.x + 10 * s, r.y + 52 * s, TYPE_CAPTION, DIM, k.detail, r.w - 20 * s);
     }
     const auto* kit = armory::activeLoadout(prog::g_prof.inventory);
     if (!kit) return;

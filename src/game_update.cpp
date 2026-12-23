@@ -1237,7 +1237,7 @@ void Game::updateWeapons(float dt) {
         else if(pvpEvolutionOn()){pvpEvolutionSyncLoadout();}
         else {
         if(curWeapon>=0 && curWeapon<WEAPON_COUNT) reloadCancel(weapons[curWeapon]);
-        curWeapon = lastWeapon = loadoutCarryActive() ? carry.primary : W_M4; actQueue = ActionQueue();
+        curWeapon = lastWeapon = loadoutCarryActive() ? carry.guns[0] : W_M4; actQueue = ActionQueue();
         aiming = false; adsT = scopeFade = 0; vm.poseValid = false;
         }
     }
@@ -1276,7 +1276,7 @@ void Game::updateWeapons(float dt) {
     if (vm.dbgReload >= 0.0f && (def.kind == 0 || def.kind == 2)) reloadDebugFreeze(w, curWeapon, w.mag <= 0, vm.dbgReload);
 
     w.cooldown = std::max(0.0f, w.cooldown - dt);
-    w.switchTimer = std::max(0.0f, w.switchTimer - dt);
+    w.switchTimer = std::max(0.0f, w.switchTimer - dt * modesSwitchMul());
     if (throwTimer > 0) throwTimer = std::max(0.0f, throwTimer - dt);
     if (meleeTimer > 0) {
         meleeTimer = std::max(0.0f, meleeTimer - dt);
@@ -1320,7 +1320,8 @@ void Game::updateWeapons(float dt) {
     upgUpdate(dt);                           // weapon upgrade menu (upgrade.cpp): opens between waves, U toggles; eats its own keys
     updateWeaponMenu(dt);                    // X quick menu: owns the wheel / W S / click while open (plan 1.6)
     for (int i = 0; i < (huntOn()?2:worldWarOn()?3:10); i++) if (!wpnMenuOpen&&pressed[i < 9 ? '1' + i : '0']) {
-        if (!loadoutCarryActive()) switchWeapon(weaponSlot(i));
+        if (infectionOn() && i == armory::GUN_SLOTS) { if (!infectionInfected(pvpLocalId())) melee(); }
+        else if (!loadoutCarryActive()) switchWeapon(weaponSlot(i));
         else if (loadoutKeyWeapon(i) == loadout::KEY_KNIFE) melee();
         else switchWeapon(loadoutKeyWeapon(i));
     }

@@ -78,6 +78,16 @@ int runInfectionLoadoutTests(Game&) {
     check("invalid consumable counts are rejected",!pvpDecodeState(pvpEncodeState(snap).c_str(),decoded));
     g.pvpm.spawnNow(1,{});human=g.pvpm.find(1);g.pvpAppliedLife=human->life;g.infectionSpawnLoadout();
     check("spawn/loadout cannot replenish per-round equipment",human->infection.flaresUsed==INFECTION_FLARES && human->infection.visionUsed==1);
+    {
+        const int start=g.startWeapon,primary=g_set.primary;g.startWeapon=g_set.primary=W_M4;
+        armory::Loadout kit;const int picks[]={W_RPG,W_M134,W_AK,W_DEAGLE};
+        for(int n=0;n<armory::GUN_SLOTS;++n)kit.build[n].weapon=picks[n];
+        const bool applied=applyLoadout(g,kit,ApplyWhen::Spawn);
+        bool legal=applied&&g.infectionGuns[1]==W_M134&&g.infectionGuns[2]==W_AK&&g.infectionGuns[3]==W_DEAGLE&&!g.infectionWeaponAllowed(W_RPG);
+        for(int w:g.infectionGuns)legal&=!armory::explosive(w)&&g.infectionWeaponAllowed(w)&&g.weapons[w].mag>0;
+        check("survivors keep their own four guns and only the launcher is replaced",legal&&g.weaponRows()==armory::GUN_SLOTS&&g.grenades==0);
+        g.startWeapon=start;g_set.primary=primary;
+    }
     auto& gun=g.weapons[g.curWeapon];gun.mag=0;gun.reserve=0;g.updateWeapons(.02f);
     check("empty reserves replenish while the magazine still needs reloading",gun.reserve>0 && gun.mag==0);
     gun.reloading=false;gun.cooldown=0;g.startReload();

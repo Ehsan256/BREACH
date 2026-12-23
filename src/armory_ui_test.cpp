@@ -31,10 +31,12 @@ struct ArmoryUiAccess {
         g.armoryOpen();
         check(g.armoryVisible() && g.classStack.depth() == 1, "Loadouts opens from the front end");
         const std::string before = prog::serialize(prog::g_prof);
-        action(CA_SLOT, CS_PRIMARY);
+        action(CA_SLOT, CS_GUN1);
         check(g.classStack.depth() == 2 && before == prog::serialize(prog::g_prof) && g.weapons[W_M24].mag == 2, "opening a picker changes nothing");
         g.inputKey(VK_ESCAPE, true, false);
         check(g.classStack.depth() == 1 && g.armoryVisible(), "Escape returns from the picker to the class");
+
+        check(g.classStack.top()->state.focusAction == CA_SLOT, "the class keeps its place");
 
         // every control of every page is inside the screen, and fixed ones never overlap
         for (int page = 0; page < 3; ++page) {
@@ -60,7 +62,7 @@ struct ArmoryUiAccess {
         }
 
         {   // weapon search and the ALL / OWNED / LOCKED filter
-            action(CA_SLOT, CS_PRIMARY);
+            action(CA_SLOT, CS_GUN1);
             auto listed = [&]() {
                 uikit::Frame f; g.classStack.top()->build(f, 1920, 1080);
                 std::vector<int> out;
@@ -86,31 +88,62 @@ struct ArmoryUiAccess {
             action(CA_CATEGORY, -1);
             action(CA_SEARCH); frame(VK_DELETE); frame(VK_RETURN);
             check(listed() == all, "clearing the search restores every weapon");
-            action(CA_FILTER, PICK_OWNED);
-            const std::vector<int> owned = listed();
-            action(CA_FILTER, PICK_LOCKED);
-            const std::vector<int> lockedList = listed();
-            bool split = owned.size() + lockedList.size() == all.size();
-            for (int w : owned) split &= ownsWeapon(inv, w);
-            for (int w : lockedList) split &= !ownsWeapon(inv, w);
-            check(split, "OWNED and LOCKED split the arsenal");
+            auto& prof = prog::g_prof;
+            bool own = true;
+            for (int w : all) own &= loadoutGun(w) && eligible(w, 0);
+            check(own && (int)all.size() > 40 && std::find(all.begin(), all.end(), W_BASTION) == all.end(), "only guns this operator can carry are listed");
+            g.classStack.top()->state.focus(CA_PICK, W_AK); frame('F');
+            action(CA_FILTER, PICK_FAVOURITE);
+            check(listed() == std::vector<int>{W_AK} && prof.favouriteGuns == std::vector<int>{W_AK}, "F marks a favourite and the filter shows it");
+            action(CA_FILTER, PICK_UNLOCKS);
+            const std::vector<int> open = listed();
+            bool left = !open.empty();
+            for (int w : open) { bool any = false; for (const auto& a : attachmentDefs()) any |= compatible(w, a.slot, a.id) && !ownsAttachment(inv, w, a.id); for (int s = 1; s < 10; ++s) any |= !ownsSkin(inv, w, s); left &= any; }
+            check(left, "UNLOCKS LEFT lists guns that can still earn something");
+            action(CA_CLEAR);
+            prof.gunFilter = PICK_ALL;
+            for (int s = 0; s < SORT_COUNT; ++s) {   // each order against the real weapon data
+                prof.gunSort = s;
+                const auto order = listed();
+                bool ok = order.size() == all.size();
+                for (size_t n = 1; n < order.size(); ++n) {
+                    const int x = order[n - 1], y = order[n];
+                    const auto hit = [](int w) { return WEAPONS[w].kind == 2 ? weaponLauncherProfile(w).damage : WEAPONS[w].damage * std::max(1, WEAPONS[w].pellets); };
+                    if (s == SORT_NAME) ok &= std::string(weaponName(x)) <= weaponName(y);
+                    if (s == SORT_DAMAGE) ok &= hit(x) >= hit(y);
+                    if (s == SORT_FIRE_RATE) ok &= WEAPONS[x].rpm >= WEAPONS[y].rpm;
+                    if (s == SORT_RANGE) ok &= WEAPONS[x].range >= WEAPONS[y].range;
+                    if (s == SORT_HANDLING) ok &= weaponAdsSettleTime(x) + sprintFireDelay(x) <= weaponAdsSettleTime(y) + sprintFireDelay(y) + .0001f;
+                    if (s == SORT_XP) ok &= prof.wxp[x] >= prof.wxp[y];
+                }
+                check(ok, "every sort order matches the weapon data");
+            }
+            prof.gunSort = SORT_TYPE;
+            g.classCtx.policy.noExplosives = "NOT ALLOWED IN INFECTION";
+            {   uikit::Frame f; g.classStack.top()->build(f, 1920, 1080); bool blocked = true, offered = false;
+                for (const auto& k : f.controls) { if (k.action == CA_PICK) blocked &= k.enabled != explosive(k.value); offered |= k.action == CA_FILTER && k.value == PICK_USABLE; }
+                check(blocked && offered, "a mode without explosives greys out launchers and offers USABLE NOW"); }
             action(CA_FILTER, PICK_ALL);
             action(CA_SEARCH); for (int i = 0; i < 8; ++i) frame('Q'); frame(VK_RETURN);
             check(listed().empty(), "an unmatched search shows an empty list");
+            action(CA_CLEAR);
+            check(listed().size() == all.size(), "SHOW ALL GUNS clears the search and filters");
             g.inputKey(VK_ESCAPE, true, false);
             check(g.classStack.depth() == 1, "Escape still leaves the picker");
         }
 
         const int original = inv.loadouts[0].build[0].weapon;
-        action(CA_SLOT, CS_PRIMARY); action(CA_PICK, W_M134);
-        check(inv.loadouts[0].build[0].weapon == W_M134 && inv.active == 0 && g.classStack.depth() == 1, "primary swap is two steps and auto-saves");
+        action(CA_SLOT, CS_GUN1); action(CA_PICK, W_M134);
+        check(inv.loadouts[0].build[0].weapon == W_M134 && inv.active == 0 && g.classStack.depth() == 1, "changing a gun is two steps and auto-saves");
         check(g.armoryUi.saveFailed && prog::g_profDirty, "a read-only save reports the failure and stays dirty");
-        action(CA_UNDO);
+        action(CA_SLOT, CS_GUN4); action(CA_PICK, W_M134);
+        check(inv.loadouts[0].build[3].weapon == W_M134 && inv.loadouts[0].build[0].weapon == W_M24, "a gun already in the class trades places");
+        action(CA_UNDO); action(CA_UNDO);
         check(inv.loadouts[0].build[0].weapon == original, "undo restores the previous weapon");
         action(CA_CLASS, 1);
         check(inv.active == 1, "selecting a class makes it active");
         action(CA_CLASS, PRESET_BASE + 1);
-        action(CA_SLOT, CS_PRIMARY);
+        action(CA_SLOT, CS_GUN1);
         check(inv.active == PRESET_BASE + 1 && g.classStack.depth() == 1, "presets are read-only");
         action(CA_COPY_PRESET);
         check(inv.loadouts.size() == 4 && inv.active == 3 && inv.loadouts[3].build[0].weapon == presetLoadout(1).build[0].weapon, "a preset copies into a custom class");
@@ -120,7 +153,7 @@ struct ArmoryUiAccess {
         check(inv.loadouts.size() == 3, "confirmed delete removes the class");
 
         action(CA_CLASS, 0);
-        action(CA_SLOT, CS_PRIMARY); action(CA_PICK, W_M134);
+        action(CA_SLOT, CS_GUN1); action(CA_PICK, W_M134);
         action(CA_GUNSMITH, 0); action(CA_ATTACH_SLOT, BARREL); action(CA_OPTION, LONG_BARREL);
         check(inv.loadouts[0].build[0].attachments[BARREL] == 0, "a locked attachment cannot be equipped");
         grantAttachment(inv, W_M134, LONG_BARREL);
@@ -130,14 +163,13 @@ struct ArmoryUiAccess {
         check(!g.armoryVisible() && g.classStack.empty(), "Escape leaves the editor from the class page");
 
         g.gameMode = MODE_DEATHMATCH; g.pvpSel = PVP_EVOLUTION;
-        g.armoryOpen(PG_PLAY);
-        action(CA_SLOT, CS_PRIMARY);
-        check(g.classStack.depth() == 1 && g.armoryUi.notice.find("MODE ASSIGNED") == 0, "a mode-assigned slot explains why it is locked");
+        g.armoryOpen(PG_PLAY); frame(0); frame(VK_RETURN);
+        check(g.classStack.depth() == 1 && g.armoryVisible() && [&] { uikit::Frame f; g.classStack.top()->build(f, 1920, 1080); for (const auto& k : f.controls) if (k.action == CA_SLOT) return false; return true; }(), "a mode that assigns the kit offers no cards to click");
         g.armoryClose();
 
         g.gameMode = MODE_SURVIVAL; g.state = ST_PAUSE; g.player.health = 100;
         g.armoryOpen();
-        action(CA_SLOT, CS_SECONDARY); g.inputKey(VK_ESCAPE, true, false);
+        action(CA_SLOT, CS_GUN2); g.inputKey(VK_ESCAPE, true, false);
         g.keys['W'] = true; g.mouseDown[0] = true; g.inputKey(VK_ESCAPE, true, false);
         check(g.state == ST_PAUSE && g.mu.pausePage == 0 && !g.keys['W'] && !g.mouseDown[0], "closing returns to pause and clears gameplay input");
 

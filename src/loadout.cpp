@@ -9,14 +9,14 @@ LoadoutPolicy loadoutPolicy(ModeId mode, Role role) {
     LoadoutPolicy p;
     auto rule = [&](Slot first, Slot last, SlotRule r) { for (int s = first; s <= last; ++s) p.slot[s] = r; };
     auto assigned = [&](Kit kit, ArmoryNetPolicy net, const char* why) {
-        rule(SLOT_PRIMARY, SLOT_STREAKS, FIXED);
+        rule(SLOT_GUNS, SLOT_STREAKS, FIXED);
         p.kit = kit; p.net = net; p.reason = why; p.splitEquipment = false;
         p.stockBuilds = net != ARMORY_NET_MODERN;
     };
     switch (mode.pvp) {
         case -1:
             if (mode.game == MODE_EXTRACTION) {
-                rule(SLOT_PRIMARY, SLOT_MELEE, FIXED);
+                rule(SLOT_GUNS, SLOT_MELEE, FIXED);
                 p.kit = KIT_EXTRACTION; p.net = ARMORY_NET_EXTRACTION;
                 p.reason = "CAMPAIGN ISSUES WEAPONS AND AMMUNITION";
             } else p.allWeaponsOption = mode.game == MODE_PRACTICE;
@@ -30,20 +30,20 @@ LoadoutPolicy loadoutPolicy(ModeId mode, Role role) {
         case PVP_JUGGERNAUT:
             p.net = ARMORY_NET_JUGGERNAUT;
             if (role == ROLE_JUGGERNAUT) {
-                rule(SLOT_PRIMARY, SLOT_STREAKS, FIXED);
+                rule(SLOT_GUNS, SLOT_STREAKS, FIXED);
                 p.reason = "THE JUGGERNAUT KEEPS THE KIT HELD WHEN PROMOTED";
             }
             break;
         case PVP_WW2:
-            rule(SLOT_PRIMARY, SLOT_MELEE, FIXED);
+            rule(SLOT_GUNS, SLOT_MELEE, FIXED);
             p.kit = KIT_WORLD_WAR; p.net = ARMORY_NET_WW2; p.stockBuilds = true; p.reason = "FACTION WEAPONS";
             break;
         case PVP_INFECTION:
             if (role == ROLE_INFECTED) assigned(KIT_INFECTED, ARMORY_NET_MODERN, "INFECTED FIGHT WITH THEIR CLAWS");
             else {
-                rule(SLOT_PRIMARY, SLOT_MELEE, FIXED);
-                rule(SLOT_LETHAL, SLOT_FIELD_UPGRADE, HIDDEN);
-                p.kit = KIT_INFECTION_SURVIVOR; p.splitEquipment = false; p.reason = "SURVIVOR WEAPONS ARE ISSUED FOR THE ROUND";
+                rule(SLOT_MELEE, SLOT_FIELD_UPGRADE, HIDDEN);
+                p.kit = KIT_INFECTION_SURVIVOR; p.splitEquipment = false;
+                p.reason = "SURVIVORS BRING FOUR GUNS / NO EXPLOSIVES"; p.noExplosives = "NOT ALLOWED IN INFECTION";
             }
             break;
         case PVP_EVOLUTION: assigned(KIT_EVOLUTION, ARMORY_NET_EVOLUTION, "THE EVOLUTION LADDER ASSIGNS WEAPONS"); break;
@@ -52,7 +52,7 @@ LoadoutPolicy loadoutPolicy(ModeId mode, Role role) {
         case PVP_KNIVES: assigned(KIT_KNIVES, ARMORY_NET_MODERN, "THROWING KNIVES ONLY"); break;
         case PVP_CHRISTMAS: assigned(KIT_CHRISTMAS, ARMORY_NET_JUGGERNAUT, "YOUR CHRISTMAS ROLE ASSIGNS THE KIT"); break;
         case PVP_SKYFALL: // Fixed Flint-Knock: skyfallLoadout replaces whatever class is selected.
-            rule(SLOT_PRIMARY, SLOT_STREAKS, FIXED);
+            rule(SLOT_GUNS, SLOT_STREAKS, FIXED);
             p.splitEquipment = false; p.reason = "FLINT-KNOCK ONLY";
             break;
         case PVP_HUNT: assigned(KIT_HUNT, ARMORY_NET_EVOLUTION, "YOUR HUNT CLASS ASSIGNS THE KIT"); break;
@@ -79,7 +79,8 @@ bool Game::loadoutCarryActive() const {
 }
 std::vector<int> Game::loadoutWeapons() const {
     std::vector<int> out;
-    for (int w : {carry.primary, carry.secondary, carry.melee}) if (w >= 0) out.push_back(w);
+    for (int w : carry.guns) if (w >= 0) out.push_back(w);
+    if (carry.melee >= 0) out.push_back(carry.melee);
     out.insert(out.end(), carry.extra.begin(), carry.extra.end());
     return out;
 }
@@ -93,12 +94,17 @@ void Game::loadoutGrant(int weapon) {
     const auto held = loadoutWeapons();
     if (std::find(held.begin(), held.end(), weapon) == held.end()) carry.extra.push_back(weapon);
 }
-// Number keys: 1 primary, 2 secondary, 3 melee, then anything picked up since.
+// Number keys: 1 to 4 the guns of the class, 5 melee, then anything picked up since.
 int Game::loadoutKeyWeapon(int key) const {
-    if (key == 0) return carry.primary;
-    if (key == 1) return carry.secondary;
-    if (key == 2) return carry.melee >= 0 ? carry.melee : loadout::KEY_KNIFE;
-    return key >= 3 && key - 3 < (int)carry.extra.size() ? carry.extra[key - 3] : -1;
+    if (key < 0) return -1;
+    if (key < armory::GUN_SLOTS) return carry.guns[key];
+    if (key == armory::GUN_SLOTS) return carry.melee >= 0 ? carry.melee : loadout::KEY_KNIFE;
+    const int extra = key - armory::GUN_SLOTS - 1;
+    return extra < (int)carry.extra.size() ? carry.extra[extra] : -1;
+}
+int Game::loadoutKeyOf(int weapon) const {
+    for (int key = 0; key < armory::GUN_SLOTS + 1 + (int)carry.extra.size(); ++key) if (loadoutKeyWeapon(key) == weapon) return key;
+    return -1;
 }
 
 // ---------------------------------------------------------------------------------------------------- apply
@@ -181,16 +187,15 @@ void Game::loadoutIssue(const armory::Loadout* selected, bool graceSwap) {
     // --weapon N on the command line wins for this run.
     if (selected && startWeapon == g_set.primary) {
         armory::Loadout& l = liveLoadout;
-        for (int g = 0; g < 2; g++) {
+        for (int g = 0; g < armory::GUN_SLOTS; g++) {
             auto& config = l.build[g];
-            if (!operatorCanUseWeapon(config.weapon, g_set.skin)) {
+            const char* blocked = policy.gunBlocked(config.weapon);
+            if (blocked || !operatorCanUseWeapon(config.weapon, g_set.skin)) {
+                const int gun = armory::spareGun(l, g, [&](int w) { return operatorCanUseWeapon(w, g_set.skin) && !policy.gunBlocked(w); });
+                addFeed(std::string(armory::weaponName(config.weapon)) + (blocked ? std::string(" ") + blocked : std::string(" BELONGS TO ANOTHER OPERATOR")) +
+                    " / " + armory::weaponName(gun) + " ISSUED", Vec3(.95f, .62f, .24f));
                 config = armory::WeaponConfig();
-                config.weapon = l.build[1 - g].weapon == W_M4 ? W_DEAGLE : W_M4;
-            }
-            // A second primary needs Overkill; without it the class falls back to the sidearm.
-            if (g == 1 && kit == loadout::KIT_PLAYER && !openKit() && !armory::isSidearm(config.weapon) && !hasPerk(PERK_OVERKILL)) {
-                config = armory::WeaponConfig();
-                config.weapon = l.build[0].weapon == W_DEAGLE ? W_M4 : W_DEAGLE;
+                config.weapon = gun;
             }
             if (kit == loadout::KIT_EXTRACTION)
                 for (int slot = armory::MUZZLE; slot < armory::SLOT_COUNT; ++slot) config.attachments[slot] = 0;
@@ -215,8 +220,11 @@ void Game::loadoutIssue(const armory::Loadout* selected, bool graceSwap) {
             prt.spec = SpecState();
             prt.freeInit = false;
         }
-        if (kit == loadout::KIT_PLAYER)
-            carry = {true, l.build[0].weapon, l.build[1].weapon, l.melee == 1 ? W_KATANA : -1, {}};
+        if (kit == loadout::KIT_PLAYER) {
+            carry.restricted = true;
+            for (int g = 0; g < armory::GUN_SLOTS; g++) carry.guns[g] = l.build[g].weapon;
+            carry.melee = l.melee == 1 ? W_KATANA : -1;
+        }
     }
     if (infectionOn()) infectionSpawnLoadout();
     if (skyfallOn()) skyfallLoadout();

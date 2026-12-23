@@ -344,6 +344,10 @@ int runProgTests() {
             std::string classes;
             for(int n=0;n<armory::LEGACY_CLASS_COUNT;n++)classes+="cn "+std::to_string(n)+" CLASS\ncl "+std::to_string(n)+" 0 4 0 0 -1 0 0 -1 0 0 0 0\n";
             s.insert(s.find("\narmory ")+1,classes);
+            for(const char* key:{"gv ","gf ","gr "}){auto line=s.find("\n"+std::string(key))+1;s.erase(line,s.find('\n',line)-line+1);}
+            for(size_t n=0;n<original.inventory.loadouts.size();n++)for(int gun=2;gun<armory::GUN_SLOTS;gun++){
+                auto line=s.find("\nlc "+std::to_string(n)+" "+std::to_string(gun)+" ")+1;s.erase(line,s.find('\n',line)-line+1);
+            }
             for(size_t n=0;n<original.inventory.loadouts.size();n++){
                 auto at=s.find("\nll "+std::to_string(n)+" ")+1;s.replace(at,s.find('\n',at)-at,"ll "+std::to_string(n)+" 0 0 0");
                 for(const char* key:{"lp ","ls "}){auto line=s.find("\n"+std::string(key)+std::to_string(n)+" ")+1;s.erase(line,s.find('\n',line)-line+1);}
@@ -410,7 +414,7 @@ int runProgTests() {
         }
         const std::string old17=seal(body);
         const std::string path=tmpPath("breach_progtest_roster17.dat");
-        rmAll(path);DeleteFileA((path+".pre-loadout.bak").c_str());
+        rmAll(path);DeleteFileA((path+".pre-loadout.bak").c_str());DeleteFileA((path+".pre-fourguns.bak").c_str());
         writeFile(path,old17);
         Profile p;const int status=loadFrom(path,p);
         snprintf(d,sizeof d,"status %d",status);
@@ -427,6 +431,8 @@ int runProgTests() {
         chk(p.inventory.active==1&&kits.size()==3&&kits[0].build[0].weapon==W_M134&&kits[0].build[1].weapon==W_DEAGLE&&
             kits[1].build[0].weapon==W_ARSENAL_AR_01&&kits[1].build[0].attachments[armory::OPTIC]==armory::RED_DOT&&kits[1].build[1].weapon==W_ARSENAL_RV_03&&
             kits[2].build[0].weapon==W_SANDSTORM&&kits[2].build[1].weapon==W_DEAGLE,"loadouts keep their guns; a deleted pistol becomes the DEAGLE");
+        bool four=true;for(const auto& kit:kits)for(int gun=0;gun<armory::GUN_SLOTS;gun++){const int w=kit.build[gun].weapon;four&=armory::loadoutGun(w)&&armory::gunSlot(kit,w)==gun&&p.inventory.weapons[w];}
+        chk(four,"every old class gains two more owned guns, none of them twice");
         const std::array<int,10> keys{{W_M4,W_MP7,W_M134,W_M24,W_KATANA,W_SPAS,W_M320,W_DEAGLE,W_ARSENAL_RV_03,W_RPG}};
         chk(p.weaponKeys==keys,"number keys follow their guns and the deleted G22's key is refilled");
         Profile again;
@@ -434,7 +440,7 @@ int runProgTests() {
         FILE* f=fopen((path+".pre-loadout.bak").c_str(),"rb");std::string kept(old17.size()+1,0);
         if(f){kept.resize(fread(&kept[0],1,kept.size(),f));fclose(f);}
         chk(f&&kept==old17,"the original file is kept beside it");
-        rmAll(path);DeleteFileA((path+".pre-loadout.bak").c_str());
+        rmAll(path);DeleteFileA((path+".pre-loadout.bak").c_str());DeleteFileA((path+".pre-fourguns.bak").c_str());
 
         // The two shorter renumberings of format 16, and format 16 already on today's ids.
         const struct { int roster,deagle,rpg,rv3; } sixteen[]={{90,9,20,64},{88,9,18,62},{87,8,17,61}};

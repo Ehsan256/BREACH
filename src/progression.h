@@ -7,6 +7,7 @@
 //    over the old file (the previous good file is kept as .bak). A corrupt / truncated / missing file never crashes: .bak is tried, then defaults.
 //    Version 1 migrates to Armory; the first save retains .v1.bak. Future versions open read-only.
 //  * Version LOADOUT_VERSION stores Loadout v2 (armory.h). Older files migrate on load (the old file is kept as .pre-loadout.bak).
+//    Version GUNS_VERSION has four guns per class; the last two-gun file is kept as .pre-fourguns.bak.
 #include <functional>
 #include <map>
 #include <string>
@@ -17,8 +18,9 @@
 namespace prog {
 
 // Earlier production batches must reject future roster saves read-only.
-static const int VERSION = 5+(ARSENAL_WEAPON_COUNT+4)/5;
+static const int VERSION = 19;
 static const int LOADOUT_VERSION = 18;     // first format with Loadout v2 and without the legacy class records
+static const int GUNS_VERSION = 19;        // first format with four guns per class and the gun list preferences
 static const int MAX_LEVEL = 55;
 static const int WPN_MAX = WEAPON_STORAGE_CAP;
 static const int CAMO_COUNT = 12, CHARM_COUNT = 8, EMBLEM_COUNT = 8, TITLE_COUNT = 10;
@@ -57,6 +59,9 @@ struct Profile {
     std::array<int, 3> arsenalGadgets{{0, 1, 2}};             // Not saved: gadget kit while no class is selected, or a preset one.
     std::array<int, 10> weaponKeys{{W_M4,W_M134,W_M24,W_KATANA,W_SPAS,W_M320,W_MP7,W_AK,W_DEAGLE,W_RPG}}; // Slots 1..9,0; RPG has a normal number key.
     int camo[WPN_MAX] = {};                                 // selected camo per weapon (0 = none)
+    // Gun picker: marked guns, the guns last fought with (newest first) and how the list was left.
+    std::vector<int> favouriteGuns, recentGuns;
+    int gunSort = 0, gunFilter = 0, gunType = -1;
     int charm = -1, emblem = 0, title = 0;                  // -1 = no charm
     int dayStamp = -1, weekStamp = -1;
     int dprog[3] = {0, 0, 0}, wprog[3] = {0, 0, 0};

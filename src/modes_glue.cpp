@@ -22,6 +22,7 @@ float Game::modesReloadMul() const {
     if(pvpEvolutionOn())return std::min(1.5f,evolutionChaosReloadMul()/pvpm.evolutionReloadScale(pvpLocalId()));
     return hasPerk(PERK_QUICK_RELOAD) ? 1.0f / perkReloadScale(PERK_QUICK_RELOAD) : 1.0f;
 }
+float Game::modesSwitchMul() const { return hasPerk(PERK_OVERKILL) ? perkSwitchScale(PERK_OVERKILL) : 1.0f; }
 float Game::modesSprintMul() const { return hasPerk(PERK_FAST_SPRINT) ? perkSprintScale(PERK_FAST_SPRINT) : 1.0f; }
 float Game::modesRegenMul() const { return hasPerk(PERK_REGEN) ? perkRegenScale(PERK_REGEN) : 1.0f; }
 float Game::modesStepMul() const { return hasPerk(PERK_SILENT) ? perkStepScale(PERK_SILENT) : 1.0f; }

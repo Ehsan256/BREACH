@@ -227,7 +227,7 @@ int runInfectionStalkerTests(Game&){
     const auto action=h.pvpm.find(cid)->infection.stalker;
     c.net.sendModeInput("MI ISC "+std::to_string(h.pvpm.epoch)+" "+std::to_string(h.pvpm.find(cid)->life)+" "+std::to_string(action.request)+" G 0 0");drain(250);
     check("duplicated reliable G cannot relaunch the same entry",h.pvpm.find(cid)->infection.stalker.serial==action.serial);
-    h.curWeapon=h.infectionPrimary=W_M4;h.weapons[W_M4].mag=30;h.weapons[W_M4].cooldown=0;h.weapons[W_M4].reloading=false;
+    h.curWeapon=h.infectionGuns[0]=W_M4;h.weapons[W_M4].mag=30;h.weapons[W_M4].cooldown=0;h.weapons[W_M4].reloading=false;
     const Vec3 bullet=c.player.pos+Vec3(0,.6f,0)-h.cameraPos();h.player.yaw=std::atan2(-bullet.x,-bullet.z);h.player.pitch=std::atan2(bullet.y,std::sqrt(bullet.x*bullet.x+bullet.z*bullet.z));
     const float beforeBullet=h.pvpm.find(cid)->health;h.tryFire();drain(500);
     check("actual human rifle ray damages a ceiling-crawling remote player",h.pvpm.find(cid)->health<beforeBullet&&h.pvpm.find(cid)->health>0);

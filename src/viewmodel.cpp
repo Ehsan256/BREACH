@@ -1172,7 +1172,7 @@ void Game::updateViewmodel(float dtIn) {
         handling.wasReloading=handling.returning=false;handling.trackReturnAge=0;handling.fingersInit=false;
         handling.graph.reset();
     }
-    if(handling.holster){handling.holsterAge+=dt;if(handling.holsterAge>.45f)handling.holster=false;}
+    if(handling.holster){handling.holsterAge+=dt*modesSwitchMul();if(handling.holsterAge>.45f)handling.holster=false;}
     const WeaponDef def = armoryWeaponDef(weapons[wi],wi);
     const float carriedMass=clampf(weaponHandling(wi).mass,.60f,1.35f);
     WeaponState& w = weapons[wi];

@@ -1131,7 +1131,7 @@ void Game::drawHUD(const Mat4& vp) {
             bool cur = i == curWeapon;
             hud.rect(x + 1 * ui, SL.y, cw - 2 * ui, SL.h, cur ? Vec4(0.95f, 0.62f, 0.24f, 0.30f + 0.30f * fl) : C_PANEL);
             if (cur) hud.rect(x + 1 * ui, SL.b() - 2 * ui, cw - 2 * ui, 2 * ui, Vec4(0.98f, 0.74f, 0.30f, 1));
-            std::string d=loadoutCarryActive()?std::to_string(i==carry.primary?1:i==carry.secondary?2:i==carry.melee?3:4+int(std::find(carry.extra.begin(),carry.extra.end(),i)-carry.extra.begin())):worldWarOn()?std::to_string(row+1):row<10?std::string(1,row<9?char('1'+row):'0'):isSignatureWeapon(i)?keyName(g_set.key[ACT_SIGNATURE]):"X";
+            std::string d=loadoutCarryActive()?std::to_string(loadoutKeyOf(i)+1):worldWarOn()?std::to_string(row+1):row<10?std::string(1,row<9?char('1'+row):'0'):isSignatureWeapon(i)?keyName(g_set.key[ACT_SIGNATURE]):"X";
             TC_(fontSmall, x + cw * 0.5f, SL.y + 4 * ui, 0.50f, cur ? Vec4(1.0f, 0.95f, 0.70f, 1) : C_DIM, d);
         }
 

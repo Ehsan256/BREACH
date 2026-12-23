@@ -33,24 +33,25 @@ int runLoadoutTests(Game&) {
             for (int s = first; s <= last; ++s) if (p.slot[s] != rule) return false;
             return true;
         };
-        auto full = [&](const LoadoutPolicy& p) { return all(p, loadout::EDITABLE, SLOT_PRIMARY, SLOT_STREAKS) && p.kit == KIT_PLAYER && p.splitEquipment && !p.stockBuilds; };
+        auto full = [&](const LoadoutPolicy& p) { return all(p, loadout::EDITABLE, SLOT_GUNS, SLOT_STREAKS) && p.kit == KIT_PLAYER && p.splitEquipment && !p.stockBuilds; };
         bool open = full(policy(MODE_SURVIVAL, -1)) && full(policy(MODE_ZOMBIE, -1)) && full(policy(MODE_PRACTICE, -1)) && full(policy(MODE_DEATHMATCH, -1));
         for (int mode : {PVP_TDM, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_CASTEL, PVP_TRAIN}) open &= full(policy(MODE_PRACTICE, mode));
         check("solo and ordinary PvP modes allow a full create-a-class", open);
         check("only Practice offers the all-weapons option",
             policy(MODE_PRACTICE, -1).allWeaponsOption && !policy(MODE_SURVIVAL, -1).allWeaponsOption && !policy(MODE_PRACTICE, PVP_TDM).allWeaponsOption);
         const auto ex = policy(MODE_EXTRACTION, -1);
-        check("Extraction fixes the weapons and keeps perks and scorestreaks", all(ex, loadout::FIXED, SLOT_PRIMARY, SLOT_MELEE) &&
+        check("Extraction fixes the weapons and keeps perks and scorestreaks", all(ex, loadout::FIXED, SLOT_GUNS, SLOT_MELEE) &&
             all(ex, loadout::EDITABLE, SLOT_LETHAL, SLOT_STREAKS) && ex.kit == KIT_EXTRACTION && ex.net == ARMORY_NET_EXTRACTION && ex.splitEquipment);
         const auto ww2 = policy(MODE_PRACTICE, PVP_WW2);
-        check("World War fixes faction weapons and keeps the rest", all(ww2, loadout::FIXED, SLOT_PRIMARY, SLOT_MELEE) &&
+        check("World War fixes faction weapons and keeps the rest", all(ww2, loadout::FIXED, SLOT_GUNS, SLOT_MELEE) &&
             all(ww2, loadout::EDITABLE, SLOT_LETHAL, SLOT_STREAKS) && ww2.kit == KIT_WORLD_WAR && ww2.stockBuilds && ww2.net == ARMORY_NET_WW2);
         const auto challenger = policy(MODE_PRACTICE, PVP_JUGGERNAUT), boss = policy(MODE_PRACTICE, PVP_JUGGERNAUT, ROLE_JUGGERNAUT);
         check("Juggernaut challengers choose a class and the Juggernaut cannot", full(challenger) && !boss.anyEditable() &&
             challenger.net == ARMORY_NET_JUGGERNAUT);
         const auto survivor = policy(MODE_PRACTICE, PVP_INFECTION), infected = policy(MODE_PRACTICE, PVP_INFECTION, ROLE_INFECTED);
-        check("Infection survivors choose only perks and streaks and the infected nothing",
-            all(survivor, loadout::FIXED, SLOT_PRIMARY, SLOT_MELEE) && all(survivor, loadout::HIDDEN, SLOT_LETHAL, SLOT_FIELD_UPGRADE) &&
+        check("Infection survivors choose guns without explosives, perks and streaks; the infected nothing",
+            all(survivor, loadout::EDITABLE, SLOT_GUNS, SLOT_GUNS) && all(survivor, loadout::HIDDEN, SLOT_MELEE, SLOT_FIELD_UPGRADE) &&
+            survivor.gunBlocked(W_RPG) && survivor.gunBlocked(W_M320) && !survivor.gunBlocked(W_M134) && !policy(MODE_PRACTICE, PVP_TDM).gunBlocked(W_RPG) &&
             all(survivor, loadout::EDITABLE, SLOT_PERKS, SLOT_STREAKS) && !infected.anyEditable() && infected.kit == KIT_INFECTED);
         const int assigned[] = {PVP_EVOLUTION, PVP_ROCKET_RIOT, PVP_KNOCKOUT, PVP_KNIVES, PVP_CHRISTMAS, PVP_HUNT};
         const Kit kits[] = {KIT_EVOLUTION, KIT_ROCKET, KIT_ROCKET, KIT_KNIVES, KIT_CHRISTMAS, KIT_HUNT};
@@ -111,34 +112,36 @@ int runLoadoutTests(Game&) {
     deploy(MODE_SURVIVAL);
     check("deploy issues the class and its held equipment", g.curWeapon == W_MP7 && g.lastWeapon == W_DEAGLE && g.grenadeType == GT_FRAG &&
         g.armoryMelee == 1 && g.liveLoadout.tactical == GT_SMOKE && g.prt.spawnApplied);
-    check("only the class weapons are carried", g.loadoutCarryActive() && g.loadoutWeapons() == std::vector<int>({W_MP7, W_DEAGLE, W_KATANA}) &&
-        g.weaponRows() == 3 && !g.loadoutCarries(W_M24) && !g.loadoutCarries(W_M4));
+    check("only the class weapons are carried", g.loadoutCarryActive() && g.loadoutWeapons() == std::vector<int>({W_MP7, W_DEAGLE, W_SPAS, W_M24, W_KATANA}) &&
+        g.weaponRows() == 5 && !g.loadoutCarries(W_AK) && !g.loadoutCarries(W_M4));
     press('2'); const bool second = g.curWeapon == W_DEAGLE;
-    press('3'); const bool third = g.curWeapon == W_KATANA;
+    press('3'); const bool third = g.curWeapon == W_SPAS;
+    press('4'); const bool fourth = g.curWeapon == W_M24;
+    press('5'); const bool fifth = g.curWeapon == W_KATANA;
     press('1'); const bool first = g.curWeapon == W_MP7;
-    check("number keys are 1 primary, 2 secondary, 3 melee", first && second && third);
-    press('4');
-    g.weapons[g.curWeapon].switchTimer = 0; g.switchWeapon(W_M24);
+    check("number keys are 1 to 4 for the guns and 5 for melee", first && second && third && fourth && fifth);
+    press('6');
+    g.weapons[g.curWeapon].switchTimer = 0; g.switchWeapon(W_AK);
     check("weapons outside the class cannot be selected", g.curWeapon == W_MP7);
     check("the wheel cycles only the class", g.nextMatchWeapon(W_MP7, 1) == W_DEAGLE && g.nextMatchWeapon(W_KATANA, 1) == W_MP7);
 
-    g.loadoutGrant(W_M24); press('4');
-    check("a bought weapon joins the carried list on the next key", g.curWeapon == W_M24 && g.loadoutCarries(W_M24));
+    g.loadoutGrant(W_AK); press('6');
+    check("a bought weapon joins the carried list on the next key", g.curWeapon == W_AK && g.loadoutCarries(W_AK));
     g.weapons[W_MP7].mag = 1; g.weapons[W_MP7].reserve = 0;
     g.player.health = 0; g.state = ST_DEAD;
     check("a grace swap is refused while dead", !applyLoadout(g, inv.loadouts[1], ApplyWhen::GraceSwap));
     g.respawnPlayer();
-    check("respawn refills the class and drops pickups", g.curWeapon == W_MP7 && !g.loadoutCarries(W_M24) &&
+    check("respawn refills the class and drops pickups", g.curWeapon == W_MP7 && !g.loadoutCarries(W_AK) &&
         g.weapons[W_MP7].mag == weaponMagSize(g.weapons[W_MP7], W_MP7) && g.weapons[W_MP7].reserve == WEAPONS[W_MP7].startReserve);
 
     armory::Loadout sniper = armory::presetLoadout(2);
     const bool swapped = applyLoadout(g, sniper, ApplyWhen::GraceSwap);
     check("a grace swap replaces the live class", swapped && g.curWeapon == sniper.build[0].weapon && g.lastWeapon == sniper.build[1].weapon &&
-        g.loadoutCarries(sniper.build[0].weapon) && !g.loadoutCarries(W_MP7) && g.armoryMelee == sniper.melee);
-    check("with the combat knife, key 3 strikes instead of switching",
-        g.loadoutKeyWeapon(2) == (sniper.melee ? W_KATANA : KEY_KNIFE));
+        g.loadoutCarries(sniper.build[0].weapon) && !g.loadoutCarries(W_SPAS) && g.armoryMelee == sniper.melee);
+    check("with the combat knife, key 5 strikes instead of switching",
+        g.loadoutKeyWeapon(4) == (sniper.melee ? W_KATANA : KEY_KNIFE));
     if (!sniper.melee) {
-        const int held = g.curWeapon; press('3');
+        const int held = g.curWeapon; press('5');
         check("the knife key keeps the gun in hand", g.curWeapon == held);
     }
 
@@ -148,7 +151,7 @@ int runLoadoutTests(Game&) {
     deploy(MODE_PRACTICE);
     check("Practice keeps the whole arsenal by default", !g.loadoutCarryActive() && g.loadoutCarries(W_M24) && g.weaponRows() > 3);
     g_set.practiceAllWeapons = false;
-    check("Practice can be limited to the class", g.loadoutCarryActive() && !g.loadoutCarries(W_M24));
+    check("Practice can be limited to the class", g.loadoutCarryActive() && !g.loadoutCarries(W_AK));
     g_set.practiceAllWeapons = true;
 
     inv.active = -1; deploy(MODE_SURVIVAL);
@@ -166,7 +169,7 @@ int runLoadoutTests(Game&) {
             g.resetGame(); g.state = ST_PLAY; g.pvpStart((PvpMode)mode); g.respawnPlayer();
         };
         match(PVP_TDM);
-        check("an ordinary match issues the class and nothing else", g.loadoutCarryActive() && g.curWeapon == W_MP7 && !g.loadoutCarries(W_M24));
+        check("an ordinary match issues the class and nothing else", g.loadoutCarryActive() && g.curWeapon == W_MP7 && !g.loadoutCarries(W_AK));
         match(PVP_KNIVES);
         check("an assigned-kit mode ignores the class and refuses a grace swap",
             !g.loadoutCarryActive() && !g.prt.spawnApplied && !applyLoadout(g, sniper, ApplyWhen::GraceSwap));
@@ -192,9 +195,28 @@ int runLoadoutTests(Game&) {
         l.streaks = {{armory::SS_AIR_SUPPORT, armory::SS_GUNSHIP, armory::SS_UAV}};
         inv.loadouts[0] = l; inv.active = 0;
         deploy(MODE_SURVIVAL);
-        check("a second primary needs Overkill", g.lastWeapon == W_DEAGLE);
+        check("two long guns need no perk", g.curWeapon == W_M4 && g.lastWeapon == W_MP7 && g.modesSwitchMul() == 1.f);
         inv.loadouts[0].perks[0] = PERK_OVERKILL; deploy(MODE_SURVIVAL);
-        check("Overkill issues two primaries", g.curWeapon == W_M4 && g.lastWeapon == W_MP7);
+        g.weapons[W_M4].switchTimer = 0; g.switchWeapon(W_MP7);
+        const float raised = g.weapons[W_MP7].switchTimer; g.updateWeapons(.1f);
+        check("Overkill switches weapons 50% faster", std::fabs(raised - g.weapons[W_MP7].switchTimer - .15f) < .001f);
+        {   // every gun type in every slot spawns exactly as chosen
+            bool exact = true;
+            const armory::Loadout saved = inv.loadouts[0];
+            for (const auto& gun : armory::weaponDefs()) if (armory::loadoutGun(gun.weapon) && armory::eligible(gun.weapon, g_set.skin))
+                for (int slot = 0; slot < armory::GUN_SLOTS; ++slot) {
+                    armory::Loadout pick;
+                    armory::WeaponConfig build; build.weapon = gun.weapon;
+                    armory::equipGun(pick, slot, build);
+                    inv.loadouts[0] = pick; deploy(MODE_SURVIVAL);
+                    const std::vector<int> held = g.loadoutWeapons();
+                    bool same = held.size() == armory::GUN_SLOTS && pick.build[slot].weapon == gun.weapon;
+                    for (int n = 0; same && n < armory::GUN_SLOTS; ++n) same &= held[n] == pick.build[n].weapon && g.loadoutKeyWeapon(n) == held[n];
+                    exact &= same;
+                }
+            check("any gun in any slot spawns exactly as chosen", exact);
+            inv.loadouts[0] = saved; inv.loadouts[0].perks[0] = PERK_OVERKILL; deploy(MODE_SURVIVAL);
+        }
         check("the class carries lethal, tactical and field upgrade", g.gadgetSlots() == 3 && g.gadgetSlot(0) == GT_FRAG &&
             g.gadgetSlot(1) == GT_SMOKE && g.gadgetSlot(2) == GT_DSHK && g.grenadeType == GT_FRAG);
         check("the class perks drive the hooks", g.hasPerk(PERK_GHOST) && g.hasPerk(PERK_HARDENED) && !g.hasPerk(PERK_SILENT) && g.modesSprintMul() == 1.0f);
@@ -237,6 +259,10 @@ int runLoadoutTests(Game&) {
             p.inventory.loadouts.resize(armory::MAX_LOADOUTS);
             std::string s = prog::serialize(p);
             s.erase(s.rfind("crc "));
+            for (const char* key : {"gv ", "gf ", "gr "}) {   // the gun list preferences came later
+                const size_t at = s.find(std::string("\n") + key) + 1;
+                s.erase(at, s.find('\n', at) - at + 1);
+            }
             const size_t end = s.find("\nln 0 ") + 1;
             std::string head = s.substr(0, end);
             head.replace(0, head.find('\n'), "BREACHPROF 16");
@@ -267,6 +293,9 @@ int runLoadoutTests(Game&) {
             check("old kits become equipment, field upgrade and scorestreak picks", q.inventory.active == 1 && q.inventory.loadouts.size() == 3 &&
                 l.gadgets[0] == GT_SENTRY && l.lethal == GT_FRAG && l.tactical == GT_FLASH && l.fieldUpgrade == GT_SENTRY &&
                 std::find(l.streaks.begin(), l.streaks.end(), (int)armory::SS_AIR_SUPPORT) != l.streaks.end());
+            bool four = l.build[0].weapon == W_M4;
+            for (int n = 0; n < armory::GUN_SLOTS; ++n) four &= armory::loadoutGun(l.build[n].weapon) && armory::gunSlot(l, l.build[n].weapon) == n;
+            check("an old class becomes four different guns and keeps its first", four);
             const std::string saved = prog::serialize(q);
             prog::Profile r;
             check("the migrated profile round trips byte for byte", prog::parse(saved, r) && prog::serialize(r) == saved);
@@ -283,13 +312,14 @@ int runLoadoutTests(Game&) {
         char dir[MAX_PATH] = {};
         GetTempPathA(MAX_PATH, dir);
         const std::string path = std::string(dir) + "breach_loadouttest_" + std::to_string(GetCurrentProcessId()) + ".dat";
-        auto remove = [&]() { for (const char* x : {"", ".bak", ".pre-loadout.bak", ".tmp"}) DeleteFileA((path + x).c_str()); };
+        auto remove = [&]() { for (const char* x : {"", ".bak", ".pre-loadout.bak", ".pre-fourguns.bak", ".tmp"}) DeleteFileA((path + x).c_str()); };
         remove();
         FILE* f = fopen(path.c_str(), "wb");
         if (f) { fwrite(old.data(), 1, old.size(), f); fclose(f); }
         prog::Profile disk, again;
         check("saving over an old profile keeps a pre-loadout backup", prog::loadFrom(path, disk) == prog::PL_OK && prog::saveTo(disk, path) &&
-            GetFileAttributesA((path + ".pre-loadout.bak").c_str()) != INVALID_FILE_ATTRIBUTES && prog::loadFrom(path, again) == prog::PL_OK &&
+            GetFileAttributesA((path + ".pre-loadout.bak").c_str()) != INVALID_FILE_ATTRIBUTES &&
+            GetFileAttributesA((path + ".pre-fourguns.bak").c_str()) != INVALID_FILE_ATTRIBUTES && prog::loadFrom(path, again) == prog::PL_OK &&
             prog::serialize(again) == prog::serialize(disk));
         remove();
     }
@@ -358,19 +388,20 @@ int runLoadoutTests(Game&) {
         const auto open = loadoutPolicy({MODE_PRACTICE, PVP_TDM});
         auto fixes = [&](armory::Loadout l, const LoadoutPolicy& p, int op) { return netLoadoutValidate(l, p, op, 0); };
         check("a legal class passes validation unchanged", fixes(legal, open, 0) == 0);
-        armory::Loadout two = legal; two.build[1] = armory::WeaponConfig(); two.build[1].weapon = W_M4;
-        armory::Loadout overkill = two; overkill.perks[0] = PERK_OVERKILL;
+        armory::Loadout two = legal; two.build[1] = two.build[0];              // the same gun twice
+        armory::Loadout heavy = legal;
+        { const int guns[] = {W_M134, W_RPG, W_AK, W_M320}; for (int n = 0; n < armory::GUN_SLOTS; ++n) { heavy.build[n] = armory::WeaponConfig(); heavy.build[n].weapon = guns[n]; } }
         armory::Loadout signature = legal; signature.build[0] = armory::WeaponConfig(); signature.build[0].weapon = W_BASTION;
         armory::Loadout tiers = legal; tiers.perks = {{PERK_GHOST, PERK_GHOST, PERK_GHOST}};
         armory::Loadout repeated = legal; repeated.streaks = {{armory::SS_UAV, armory::SS_UAV, armory::SS_UAV}};
-        check("illegal choices are rejected", fixes(two, open, 0) > 0 && fixes(overkill, open, 0) == 0 && fixes(signature, open, 0) > 0 &&
+        check("illegal choices are rejected", fixes(two, open, 0) > 0 && fixes(heavy, open, 0) == 0 && fixes(signature, open, 0) > 0 &&
             fixes(signature, open, 1) == 0 && fixes(tiers, open, 0) > 0 && fixes(repeated, open, 0) > 0);
 
         Net client;
         client.m_role = NET_CLIENT; client.m_haveHost = true; client.m_id = 2; client.pvpEpoch = 7;
         NetPlayer other; other.id = 1; client.m_players.push_back(other);
         sockaddr_in host{}, stranger{}; stranger.sin_port = 9;
-        const std::string newer = netLoadoutEncode(overkill);
+        const std::string newer = netLoadoutEncode(heavy);
         auto receive = [&](int epoch, unsigned req, const std::string& t, const sockaddr_in& from) {
             client.handle(("LD 1 " + std::to_string(epoch) + " 1 " + std::to_string(req) + " " + t).c_str(), from, 0);
         };
@@ -390,7 +421,12 @@ int runLoadoutTests(Game&) {
         check("a stale request does not replace it", p->loadout == token && p->loadoutReq == 3);
         const bool refused = !g.loadoutNetAccept(2, epoch, 0, 4, false, 0, netLoadoutEncode(two));
         check("the host answers an illegal class with a legal one", refused && p->loadoutReq == 4 && netLoadoutDecode(p->loadout, back) &&
-            armory::isSidearm(back.build[1].weapon));
+            armory::gunSlot(back, back.build[1].weapon) == 1);
+        armory::Loadout infection = heavy;
+        const int removed = netLoadoutValidate(infection, loadoutPolicy({MODE_PRACTICE, PVP_INFECTION}), 0, 0);
+        bool clean = infection.build[0].weapon == W_M134 && infection.build[2].weapon == W_AK;
+        for (int n = 0; n < armory::GUN_SLOTS; ++n) clean &= !armory::explosive(infection.build[n].weapon) && armory::gunSlot(infection, infection.build[n].weapon) == n;
+        check("the host takes launchers out of an Infection class and nothing else", removed == 2 && clean);
         g.loadoutNetAccept(2, epoch, 0, 5, true, 0, token);
         const bool early = p->loadout == token;
         p->loadoutSpawnAt -= 100;

@@ -204,10 +204,8 @@ void Game::extractionAmmoReset() {
         weapons[w].reserve=a.total[w]-weapons[w].mag;
         weapons[w].grip=false; weapons[w].suppressor=false;
         if(weapons[w].armoryConfigured) {
-            auto& config=weapons[w].configuration;
-            const auto stickers=config.stickers;
-            config=armory::fromLegacy(w,weapons[w].optic,false,false,config.skin,config.charm);
-            config.stickers=stickers; // Extraction retains appearance and sights, with its own fixed ammunition budget.
+            // Extraction retains appearance and sights, with its own fixed ammunition budget.
+            for(int slot=armory::MUZZLE;slot<armory::SLOT_COUNT;slot++)weapons[w].configuration.attachments[slot]=0;
         }
     }
     exAmmo.accounts[net.active()?net.myId():1]=a;
