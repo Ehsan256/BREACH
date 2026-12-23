@@ -1,4 +1,5 @@
 #include "death_race_cockpit.h"
+#include "death_race_circuit.h"
 #include "render.h"
 #include <algorithm>
 #include <cmath>
@@ -61,7 +62,10 @@ DeathRaceCamera deathRaceViewCamera(const DeathRaceCar& car,int role,float yaw,f
     // Desired chase offset, then pull it in front of any wall behind the car
     // (chase and look-back alike: viewYaw already flipped). Fast in so the
     // camera never sits inside geometry, slow out so it does not pop.
-    const Vec3 offset=back*7.2f+Vec3(0,2.4f,0);
+    // Low enough to pass under the gate beams; lower still inside the covered
+    // side roads, whose roofs are drawn but not solid.
+    const bool covered=car.rush.route==circuit::timber||car.rush.route==circuit::tunnel;
+    const Vec3 offset=covered?back*5.5f+Vec3(0,.9f,0):back*7.2f+Vec3(0,1.8f,0);
     const float full=length(offset);
     float allowed=full;
     if(obstacle){

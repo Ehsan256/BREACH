@@ -9,7 +9,7 @@ constexpr float pulseRecharge=18,guardTime=2.4f,guardRecharge=14;
 constexpr float quietTime=16,eventTime=10;
 
 inline bool running(const DeathRaceCar& c){
-    return c.driverAlive&&c.health>0&&c.respawn<=0&&c.rollover<=0;
+    return c.driverAlive&&c.health>0&&c.respawn<=0;
 }
 inline bool pulseTarget(const DeathRaceCar& source,const DeathRaceCar& target){
     return running(target)&&target.protect<=0&&target.arcade.warning<=0&&

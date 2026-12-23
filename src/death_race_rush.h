@@ -6,7 +6,7 @@
 // gate planes and rejoin before the next ramp, even when they're above a road.
 namespace circuit {
 constexpr float hookRange=90,hookRecharge=25,hookSeconds=4,oilSeconds=14,oilWait=2.5f;
-constexpr float hotSeconds=12,revengeTime=8;
+constexpr float hotSeconds=30,revengeTime=8;
 // Road recovery: a soft snow shoulder past the paved edge, then the clamp.
 constexpr float shoulderWidth=2.5f,branchEntryMeters=30,branchEntrySide=4.5f;
 constexpr float resetHold=.8f,resetCooldown=10,resetRollingSpeed=12,resetProtect=2.5f;

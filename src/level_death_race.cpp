@@ -390,7 +390,14 @@ void buildDeathRaceRoad(LevelKit& k){
         const auto p=deathRaceTrackAt(length*gate/DEATH_RACE_GATES);const Vec3 right=roadRight(p);
         const float width=p.halfWidth+3.1f;
         for(int side:{-1,1}){
-            const Vec3 foot=p.pos+right*(side*width);
+            // A post never stands in a side road: push it beyond the far kerb.
+            const float at=length*gate/DEATH_RACE_GATES;float out=width;
+            for(int i=0;i<circuit::routeCount;++i){const auto& lane=circuit::routes()[i];
+                if(lane.side!=side||at<lane.begin||at>lane.end)continue;
+                const float centre=lerpf(6.4f,lane.offset,circuit::spread(i,at));
+                if(std::fabs(out-centre)<lane.halfWidth+.6f)out=centre+lane.halfWidth+.9f;}
+            const Vec3 foot=p.pos+right*(side*out);
+            if(out>width)k.tube(MAT_METAL,p.pos+right*(side*width)+Vec3(0,6,0),foot+Vec3(0,6,0),.13f,{.25f,.29f,.34f},false,10);
             k.tube(MAT_METAL,foot,foot+Vec3(0,6,0),.18f,{.20f,.24f,.27f},false,10);
             k.box(MAT_CONCRETE,foot+Vec3(0,.3f,0),{1,.6f,1},{.55f,.59f,.64f},false,2.2f);
             k.cyl(MAT_WHITE,foot+Vec3(0,5.7f,0),.24f,.36f,gate==0?Vec3(1.9f,.62f,.42f):Vec3(.50f,1.15f,1.55f),false,12);

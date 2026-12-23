@@ -122,7 +122,7 @@ void crossing(LevelKit& k,int index){
         k.boxM(MAT_METAL,f*Mat4::translation({side*49.f,-.39f,0}),{81,.68f,4.1f},dark,2);
         for(int i=0;i<6;++i)k.boxM(MAT_CONCRETE,f*Mat4::translation({side*(24.f+12*i),-2.9f,0}),{1.35f,5.3f,3.4f},{.55f,.59f,.64f},2.2f);
         k.boxM(MAT_METAL,f*Mat4::translation({0,.13f,side*1.02f}),{178,.13f,.14f},{.42f,.47f,.50f},1.5f);
-        const auto pole=f*Mat4::translation({side*6.5f,0,4.1f});
+        const auto pole=f*Mat4::translation({side*8.4f,0,4.1f});
         k.boxM(MAT_METAL,pole*Mat4::translation({0,2.1f,0}),{.19f,4.2f,.19f},dark);
         for(int d:{-1,1})k.boxM(MAT_CONCRETE,pole*Mat4::translation({0,3.75f,0})*Mat4::rotationZ(.68f*d),{2.15f,.28f,.16f},paintWhite,8);
         k.boxM(MAT_METAL,pole*Mat4::translation({0,2.48f,0}),{1.65f,.75f,.22f},dark);

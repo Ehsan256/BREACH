@@ -24,15 +24,15 @@ void Game::deathRaceRushHud(){
     };
     if(hazard::enabled(race)&&race.phase==DR_RACING){
         const float here=deathRaceProject(c.pos).distance,len=deathRaceTrackLength();
-        if(hazard::inStorm(race.time,here))badge(width*.5f,300,270,"SANDSTORM / NITRO CHARGING",amber);
+        if(hazard::inStorm(race.time,here))badge(width*.5f,150,270,"SANDSTORM / NITRO CHARGING",amber);
         else{const float behind=std::fmod(here-hazard::stormHead(race.time)+len*2,len);
-            if(behind<200)badge(width*.5f,300,270,"STORM FRONT "+std::to_string(int(behind))+" M BEHIND",amber,1-behind/200);}
+            if(behind<200)badge(width*.5f,150,270,"STORM FRONT "+std::to_string(int(behind))+" M BEHIND",amber,1-behind/200);}
         for(int i=0;i<DeathRaceState::TRAPS;++i){
             const float ahead=std::fmod(hazard::zone(i).distance-here+len,len);
             if(ahead>190)continue;
             const std::string name=hazard::trap(i).name;
-            if(race.trapAt[i]>=0)badge(width*.5f,332,270,name+" AHEAD / "+std::to_string(int(ahead))+" M",red);
-            else if(hazard::armed(race,i)&&ahead<110)badge(width*.5f,332,270,name+" / SHOOT THE RED TARGET",cyan);
+            if(race.trapAt[i]>=0)badge(width*.5f,182,270,name+" AHEAD / "+std::to_string(int(ahead))+" M",red);
+            else if(hazard::armed(race,i)&&ahead<110)badge(width*.5f,182,270,name+" / SHOOT THE RED TARGET",cyan);
         }
     }
     if(r.finalLap){
@@ -54,9 +54,11 @@ void Game::deathRaceRushHud(){
         hud.text(fontSmall,x+14*s,27*s,.56f*s,accent,"HOT POTATO");
         char digits[24];std::snprintf(digits,sizeof digits,"%04.1f",p.fuse);
         hud.centered(fontBig,x+232*s,22*s,.49f*s,p.fuse<3&&beat>0?red:white,digits);
-        const std::string action=p.lock>0?"TRANSFER LOCK  /  1 S":mine?"TOUCH RIVAL TO PASS":"KEEP CLEAR OF RIVAL";
+        const std::string action=p.lock>0?"TRANSFER LOCK  /  1 S":mine?"RAM A RIVAL OR SHOOT IT OFF":"KEEP CLEAR OF RIVAL";
         hud.text(fontSmall,x+14*s,60*s,.47f*s,white,action);
         hud.rect(x+14*s,85*s,260*s*p.fuse/hotSeconds,4*s,accent);
+        hud.rect(x+14*s,91*s,260*s*clampf(p.health/DEATH_RACE_POTATO_HEALTH,0,1),3*s,white);
+        hud.text(fontSmall,x+118*s,27*s,.47f*s,white,std::to_string(int(std::ceil(p.health)))+" HP");
         if(mine&&!g_set.reduceMotion)for(int side:{0,1})
             hud.rect(side?width-6*s:0,0,6*s,float(height),{1,.18f,.03f,.4f+.3f*beat});
     }
@@ -76,6 +78,7 @@ void Game::deathRaceRushHud(){
     }else for(const auto& path:routes()){
         const float gap=path.begin-d;
         if(gap<=0||gap>200)continue;
+        if(r.finalLap&&&path==&routes()[timber]){badge(left,58,213,"BRIDGE OUT / STAY ON ROAD",red);continue;}
         badge(left,58,213,std::string(path.side<0?"LEFT  /  ":"RIGHT  /  ")+path.name,amber);
         badge(left,88,213,"GOLD LANE  "+std::to_string(int(std::ceil(gap)))+" M",white,1-gap/200);
     }
@@ -117,6 +120,7 @@ void Game::deathRaceRushEffects(float dt){
     raceRt.finalBanner=std::max(0.f,raceRt.finalBanner-dt);
     raceRt.revengeBanner=std::max(0.f,raceRt.revengeBanner-dt);
     if(p.carrier!=raceRt.lastCarrier){
+        if(!first&&raceRt.lastCarrier>=0&&p.carrier<0&&p.health<=0){audio.play(SND_RACE_TIRE,.7f,0,1.3f);deathRaceNotice("HOT POTATO SHOT OFF");}
         raceRt.lastCarrier=p.carrier;raceRt.beep=0;
         if(p.carrier>=0)audio.play(SND_RACE_HOOK,.46f,0,.82f);
     }
@@ -126,6 +130,10 @@ void Game::deathRaceRushEffects(float dt){
             audio.play(SND_RACE_BEEP,p.carrier==own?.60f:.33f,0,1+.55f*(1-p.fuse/hotSeconds));
             raceRt.beep=p.fuse<3?.12f+.09f*p.fuse:.44f+.035f*p.fuse;
         }
+    }
+    if(hazard::collapsed(race)!=raceRt.collapsed){
+        raceRt.collapsed=hazard::collapsed(race);
+        if(raceRt.collapsed){audio.play(SND_EXPLOSION,.7f,0,.6f);deathRaceNotice("BRIDGE OUT / ROCKS ON THE ROAD");}
     }
     if(p.blasts!=raceRt.lastBlasts){
         raceRt.lastBlasts=p.blasts;

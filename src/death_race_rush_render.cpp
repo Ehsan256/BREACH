@@ -94,6 +94,7 @@ void Game::deathRaceRushDraw(){
     const auto& car=race.cars[own>=0?own:0];
     for(int i=0;i<routeCount;++i){
         const auto& r=routes()[i];const auto start=branch(i,r.begin);
+        if(i==timber&&car.rush.finalLap)continue;   // collapsed: no arrows into it
         if(length2(start.pos-eye)<135*135){
             for(int j=0;j<3;++j){
                 const auto marker=branch(i,r.begin-j*6);
@@ -121,12 +122,12 @@ void Game::deathRaceRushDraw(){
         for(int side:{-1,1}){
             for(int lamp:{-1,1}){
                 const bool lit=warning&&((int(now*4)%2==1)==(lamp>0));
-                draw(m.signal,f*Mat4::translation({side*6.5f+lamp*.4f,2.48f,4.26f}),
+                draw(m.signal,f*Mat4::translation({side*8.4f+lamp*.4f,2.48f,4.26f}),
                      lit?Vec3(1,.04f,.015f):!warning?Vec3(.1f,.68f,.32f):Vec3(.20f,.04f,.02f),lit?2.4f:.32f);
             }
             const float lift=tr.blocked?0:tr.approach?smoothstepf(0,1.8f,tr.until):
                 smoothstepf(0,1.1f,(j?27.f:23.f)-tr.until-(trainLength+24)/circuit::trainSpeed);
-            draw(m.bar,f*Mat4::translation({side*6.5f,.93f,4.25f})*Mat4::rotationY(side<0?0:PI)*Mat4::rotationZ(lift*1.49f));
+            draw(m.bar,f*Mat4::translation({side*8.4f,.93f,4.25f})*Mat4::rotationY(side<0?0:PI)*Mat4::rotationZ(lift*1.49f)*Mat4::scaling({1.3f,1,1}));
         }
         for(int carIndex=0;carIndex<9;++carIndex){
             const float x=tr.nose-4-8*carIndex;
@@ -157,7 +158,7 @@ void Game::deathRaceRushDraw(){
         if(c.respawn>0||length2(eye-c.pos)>155*155)continue;
         const Mat4 root=deathRaceTransform(c);
         if(race.potato.carrier==t){
-            const auto mount=root*Mat4::translation({0,2.56f,-.32f});
+            const auto mount=root*Mat4::translation(deathRacePotatoLocal());
             draw(m.beacon,mount);
             draw(m.halo,mount,Vec3(1),1.7f+1.25f*std::sin(6*now+race.potato.fuse*race.potato.fuse));
         }
@@ -184,20 +185,29 @@ void Game::deathRaceRushDraw(){
 
 // Red triggers on their posts, then whatever each trap drops on the road.
 void Game::deathRaceHazardDraw(){
-    if(!hazard::enabled(race))return;
-    static Mesh post,target,boulder,pool;static bool ready=false;
+    static Mesh post,target,boulder,pool,stick,flame;static bool ready=false;
     if(!ready){
         MeshBuilder a,b,c,d;
         a.addCylinder({0,-3.2f,0},.14f,3.2f,10,{.22f,.17f,.12f});post=a.build();
         b.addCylinder({0,-.75f,0},.85f,1.5f,16,{.85f,.07f,.04f});
         for(float y:{-.55f,.55f})b.addCylinder({0,y,0},.9f,.16f,16,{.95f,.85f,.55f});target=b.build();
         c.addSphere({0,0,0},{1.1f,.85f,1},{.46f,.27f,.17f},8,5);boulder=c.build();
-        d.addCylinder({0,0,0},1,.04f,18,{.20f,.42f,.62f});pool=d.build();ready=true;
+        d.addCylinder({0,0,0},1,.04f,18,{.20f,.42f,.62f});pool=d.build();
+        MeshBuilder e,g;
+        for(int k=-1;k<=1;++k){e.addCylinder({k*.22f,0,0},.1f,.75f,10,{.80f,.07f,.04f});e.addCylinder({k*.22f,.75f,0},.02f,.22f,6,{.12f,.1f,.08f});}
+        e.addBox({0,.38f,0},{.7f,.1f,.26f},{.16f,.13f,.1f});stick=e.build();
+        g.addSphere({0,0,0},{.5f,1,.5f},{1,.55f,.1f},8,6);flame=g.build();ready=true;
     }
     const Vec3 eye=sceneFrame.camPos;
     auto draw=[&](Mesh& mesh,const Mat4& at,float glow,Vec3 tint=Vec3(1)){
         sceneShader.setMat4("uModel",at);sceneShader.set1f("uEmissive",glow);sceneShader.set3f("uBaseColor",tint);mesh.draw();};
-    for(int i=0;i<DeathRaceState::TRAPS;++i){
+    // Last-lap collapse: rock across the road and over the trestle mouth.
+    if(hazard::collapsed(race)){
+        std::array<Vec3,hazard::DEBRIS_MAX> rocks;const int n=hazard::debris(race,rocks);
+        for(int j=std::max(0,n-9);j<n;++j)if(length2(rocks[j]-eye)<170*170)
+            draw(boulder,Mat4::translation(rocks[j])*Mat4::rotationY(j*1.7f)*Mat4::scaling({.7f,.75f,.7f}),0);
+    }
+    if(hazard::enabled(race))for(int i=0;i<DeathRaceState::TRAPS;++i){
         const Vec3 at=hazard::trigger(i);
         if(length2(at-eye)<170*170){
             const bool armed=hazard::armed(race,i);
@@ -208,14 +218,24 @@ void Game::deathRaceHazardDraw(){
         if(race.trapAt[i]<0||length2(zone.pos-eye)>170*170)continue;
         const float age=race.time-race.trapAt[i];const Vec3 right(-zone.tangent.z,0,zone.tangent.x);
         const auto kind=hazard::trap(i).kind;
-        for(int j=0;j<14;++j){
+        const float fall=std::max(0.f,1-age/hazard::warnSeconds);
+        if(kind==hazard::ROCKSLIDE)for(int k=0;k<hazard::BOULDERS;++k)
+            draw(boulder,Mat4::translation(hazard::boulder(i,k)+Vec3(0,fall*(9+k%4),0))*Mat4::rotationY(k*1.3f)*Mat4::scaling({.7f,.7f,.7f}),0);
+        else if(kind==hazard::DYNAMITE)for(int k=-1;k<=1;++k){
+            const Vec3 ground=zone.pos+zone.tangent*(k*6.f)+right*(k*zone.halfWidth*.45f);
+            if(fall>0){   // lit bundles lying in the road
+                draw(stick,Mat4::translation(ground+Vec3(0,.1f,0)),.15f);
+                draw(flame,Mat4::translation(ground+Vec3(0,1.15f,0))*Mat4::scaling({.16f,.14f+.06f*std::sin(race.time*40+k),.16f}),3);
+            }else{
+                draw(pool,Mat4::translation(ground+Vec3(0,.12f,0))*Mat4::scaling({2.2f,1,2.2f}),0,Vec3(.15f,.1f,.06f));
+                const float burn=std::max(0.f,1-(age-hazard::warnSeconds)/2);
+                if(burn>0)for(int n=0;n<5;++n)draw(flame,Mat4::translation(ground+Vec3(std::sin(n*2.4f)*.9f,.5f,std::cos(n*2.4f)*.9f))*
+                    Mat4::scaling({burn,burn*(1.2f+.5f*std::sin(race.time*25+n)),burn}),2);
+            }
+        }
+        else for(int j=0;j<14;j+=2){
             const float along=(j-6.5f)*2,side=std::sin(j*2.3f)*(zone.halfWidth-1);
-            const Vec3 ground=zone.pos+zone.tangent*along+right*side;
-            const float fall=std::max(0.f,1-age/hazard::warnSeconds);
-            if(kind==hazard::ROCKSLIDE)
-                draw(boulder,Mat4::translation(ground+Vec3(0,.45f+fall*(9+j%4),0))*Mat4::rotationY(j*1.3f)*Mat4::scaling({.5f+.1f*(j%3),.5f,.5f+.1f*(j%3)}),0);
-            else if(kind==hazard::WATER_TOWER&&fall==0&&j%2==0)
-                draw(pool,Mat4::translation(ground+Vec3(0,.13f,0))*Mat4::scaling({2.6f,1,2.6f}),.25f);
+            if(fall==0)draw(pool,Mat4::translation(zone.pos+zone.tangent*along+right*side+Vec3(0,.13f,0))*Mat4::scaling({2.6f,1,2.6f}),.25f);
         }
     }
     sceneShader.set1f("uEmissive",0);sceneShader.set3f("uBaseColor",1,1,1);

@@ -348,8 +348,7 @@ void Game::throwPump() {
             throwRequests[ev.sender]=g.requestId;
             if(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire(ev.sender)||!g.impact||g.type!=GT_FRAG)){reject();continue;}
             if(deathRaceOn()&&(!g.impact||g.type!=GT_FRAG||!deathRaceCanFire(ev.sender))){reject();continue;}
-            if(deathRaceOn()&&g.impact&&WEAPONS[p->weapon].kind==2&&!race.consumeLauncher(ev.sender)){reject();continue;}
-            if(rocketArenaOn()) {
+                        if(rocketArenaOn()) {
                 const auto* shooter=pvpm.find(p->id);
                 const Vec3 eye(p->x,p->y+1.6f,p->z);const float speed=length(g.vel);
                 const auto config=rocketRiotRocketConfig();
@@ -360,7 +359,11 @@ void Game::throwPump() {
                 const auto* assigned=pvpm.find(p->id);
                 if(!assigned||!assigned->alive||pvpm.over||!g.impact||g.type!=GT_FRAG||pvpm.evolutionWeapon(assigned->evolutionStage)!=p->weapon||WEAPONS[p->weapon].kind!=2){reject();continue;}
             }
-            if(length(g.pos-Vec3(p->x,p->y+1.6f,p->z))>4 || g.fuse<.001f || g.fuse>4.01f || (g.impact && (WEAPONS[p->weapon].kind!=2 || g.type!=GT_FRAG || g.rocket!=(p->weapon==W_RPG))) || (g.rocket && rpgs.shotRate[ev.sender]>0) || throwRate[ev.sender]>0 || grenadesList.size()>=64){reject();continue;}
+            // A moving seat trails on the client: widen with speed, as for bullets.
+            const auto* seat=deathRaceOn()?deathRaceVehicle(ev.sender):nullptr;
+            if(length(g.pos-Vec3(p->x,p->y+1.6f,p->z))>4+(seat?std::fabs(seat->speed)*.25f:0) || g.fuse<.001f || g.fuse>4.01f || (g.impact && (WEAPONS[p->weapon].kind!=2 || g.type!=GT_FRAG || g.rocket!=(p->weapon==W_RPG))) || (g.rocket && rpgs.shotRate[ev.sender]>0) || throwRate[ev.sender]>0 || grenadesList.size()>=64){reject();continue;}
+            // Spend a rocket only once every other check has passed.
+            if(deathRaceOn()&&g.impact&&WEAPONS[p->weapon].kind==2&&!race.consumeLauncher(ev.sender)){reject();continue;}
             if(g.type==GT_AIR&&(g.impact||length(g.vel)>25||!airReserve(ev.sender,g.airLife))){reject();continue;}
             if(huntOn()){
                 Vec3 eye(p->x,p->y+1.6f,p->z);

@@ -1653,6 +1653,12 @@ void Game::tryFire() {
             float trapT=0;const float reach=std::min(maxT,std::min(eh?et:1.e9f,pt));
             if(deathRaceRayTrap(ro,dir,car>=0?carT:reach,trapT)>=0){deathRaceShoot(shotWeapon,emplacementRequest,pellet,ro,dir);addImpact(ro+dir*trapT,-dir,false);return ro+dir*trapT;}
         }
+        if(deathRaceOn()){   // our own hot potato on the rear deck
+            const int own=race.teamOf(pvpLocalId());float potatoT=0;
+            if(own>=0&&raceRt.ready&&race.rayPotato(pvpLocalId(),raceRt.visual[own],ro,dir,car>=0?carT:std::min(maxT,std::min(eh?et:1.e9f,pt)),potatoT)){
+                deathRaceShoot(shotWeapon,emplacementRequest,pellet,ro,dir);hitmarker=.18f;hitmarkerHead=false;hudFxHitConfirm(false,false,true);
+                addImpact(ro+dir*potatoT,-dir,false);return ro+dir*potatoT;}
+        }
         if(car>=0){deathRaceShoot(shotWeapon,emplacementRequest,pellet,ro,dir);addImpact(ro+dir*carT,-dir,false);return ro+dir*carT;}
         float buildT=0;int built=coopBuildRay(ro,dir,std::min(maxT+.002f,std::min(eh?et:1.e9f,pt)),buildT);
         if(built>=0){evoDecoyShot(ro,dir,buildT,shotWeapon,emplacementRequest,pellet);coopBuildShoot(built,dir);const Vec3 impact=ro+dir*buildT;addImpact(impact,-dir,false);return impact;}

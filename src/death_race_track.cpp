@@ -24,7 +24,7 @@ bool DeathRaceState::collect(int team,int index){
     if(phase!=DR_RACING||team<0||team>=carCount||index<0||index>=DEATH_RACE_PICKUPS||cars[team].pickupTimers[index]>0)return false;
     auto& c=cars[team];
     const auto& item=deathRacePickups()[index];
-    if(!c.driverAlive||c.health<=0||c.respawn>0||c.rollover>0||std::fabs(c.pos.y-item.pos.y)>1.8f)return false;
+    if(!c.driverAlive||c.health<=0||c.respawn>0||std::fabs(c.pos.y-item.pos.y)>1.8f)return false;
     const float radius=c.arcade.trackEvent==DR_MAGNET?10.f:2.4f;
     const Vec3 offset=c.pos-item.pos;if(offset.x*offset.x+offset.z*offset.z>radius*radius)return false;
     // Only consume this crew's copy, and only when it can help.

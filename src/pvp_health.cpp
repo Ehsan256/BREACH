@@ -22,7 +22,7 @@ void Game::pvpApplyVitals(float health,float armor,bool feedback,const Vec3& sou
     }
     player.health=health;player.armor=armor;
     if(health<=0&&state!=ST_DEAD) {
-        if(pvpm.mode!=PVP_SND&&!huntOn()&&!juggernautOn()&&!rocketArenaOn())if(auto* local=pvpm.find(pvpLocalId()))local->respawnRequested=false;
+        if(pvpm.mode!=PVP_SND&&!huntOn()&&!juggernautOn()&&!rocketArenaOn()&&!deathRaceOn())if(auto* local=pvpm.find(pvpLocalId()))local->respawnRequested=false;
         const bool previous=pvpApplyingVitals;pvpApplyingVitals=true;
         killPlayer();pvpApplyingVitals=previous;
     }

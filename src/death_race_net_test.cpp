@@ -124,9 +124,7 @@ int runDeathRaceNetTests(Game&){
     h.race.cars[0].protect=0;h.race.cars[0].speed=30;h.race.cars[0].vel=deathRaceTrackAt(2).tangent*30;
     std::vector<DeathRaceActor> roster;for(const auto& p:h.pvpm.pl)roster.push_back({p.id,p.team,p.life,p.alive,p.present&&p.connected});
     h.race.tick(.02f,roster,std::array<DeathRaceInput,DeathRaceState::MAX_CARS>{},[](const Vec3&,float){return true;});advance(.7f);
-    check("rollover and damage replicate without detaching the gunner",h.race.cars[0].rollover>0&&a.race.cars[0].rollover>0&&std::fabs(b.race.cars[0].health-h.race.cars[0].health)<.1f&&length(c.player.pos-c.deathRaceBody(c.net.myId(),true))<.02f);
-    h.keys[g_set.key[ACT_VEHICLE_RESET]]=true;advance(1.1f);h.keys[g_set.key[ACT_VEHICLE_RESET]]=false;
-    check("driver recovery input rights the car on all four peers",h.race.cars[0].rollover==0&&a.race.cars[0].rollover==0&&b.race.cars[0].rollover==0&&c.race.cars[0].rollover==0);
+    check("crash damage replicates without detaching the gunner",h.race.cars[0].health<h.race.config.health&&std::fabs(b.race.cars[0].health-h.race.cars[0].health)<.1f&&length(c.player.pos-c.deathRaceBody(c.net.myId(),true))<.02f);
     bool repaired=false;for(int index=0;index<3;++index){auto& car=h.race.cars[0];car.pos=deathRacePickups()[index].pos;car.speed=0;car.vel={};car.nitro=0;car.tires[0]=0;car.health=700;car.protect=0;advance(.12f);
         if(index==1)repaired=car.tires[0]==h.race.config.tireHealth&&a.race.cars[0].tires[0]==car.tires[0]&&std::fabs(c.race.cars[0].health-car.health)<.1f&&car.health>=700+h.race.config.repairHealth;}
     check("repair health and restored tire converge on remote crews",repaired);
@@ -203,7 +201,7 @@ int runDeathRaceNetTests(Game&){
         blueCar.rush.skid!=0&&redCar.rush.skid==0&&b.race.cars[0].rush.skid!=0&&c.race.cars[1].rush.slicks[0].life==0&&a.race.cars[1].rush.slicks[0].life==0);
     stage(blueCar,510);stage(redCar,535);
     h.race.potato.next=h.race.time+.02f;advance(.14f);
-    check("hot potato leader and fuse replicate",h.race.potato.carrier==1&&a.race.potato.carrier==1&&c.race.potato.fuse>11);
+    check("hot potato leader and fuse replicate",h.race.potato.carrier==1&&a.race.potato.carrier==1&&c.race.potato.fuse>29);
     stage(redCar,514);advance(.14f);
     check("contact changes carrier once on every peer",h.race.potato.carrier==0&&a.race.potato.carrier==0&&b.race.potato.carrier==0&&c.race.potato.lock>0);
     stage(redCar,535);h.race.potato.fuse=.1f;blueCar.health=h.race.config.health;blueCar.nitro=60;
