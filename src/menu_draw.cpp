@@ -5,6 +5,7 @@
 #include "pad.h"
 #include "menu_internal.h"
 #include "mode_catalog.h"
+#include "guide.h"
 #include "menu_navigation.h"
 #include "hud_layout.h"
 #include <algorithm>
@@ -42,18 +43,24 @@ int menuArtworkMap(int row,int current) {
 namespace {
 // Small, immutable battlefield captures are loaded once. Browsing never builds
 // a level or changes the selected match. The plain panel remains the fallback.
+Texture artFile(const std::string& name) {
+    const std::string path="assets/ui/"+name+".jpg";
+    Texture tex=loadTextureFile(path.c_str(),false,true);
+    return tex.id?tex:loadTextureFile(("../"+path).c_str(),false,true);
+}
 const Texture& menuMapArt(int map) {
     static std::map<int,Texture> cache;
     auto found=cache.find(map);
     if(found!=cache.end())return found->second;
-    std::string path="assets/ui/maps/"+std::to_string(map)+".png";
-    Texture tex=loadTextureFile(path.c_str(),false,true);
-    if(!tex.id)tex=loadTextureFile(("../"+path).c_str(),false,true);
-    return cache.emplace(map,tex).first->second;
+    return cache.emplace(map,artFile("maps/"+std::to_string(map))).first->second;
 }
+const Texture& menuModeArt(const std::string& key) {
+    static std::map<std::string,Texture> cache;
+    auto found=cache.find(key);
+    if(found!=cache.end())return found->second;
+    return cache.emplace(key,artFile("modes/"+key)).first->second;
 }
-void menuArt(HUD& hud,int map,float x,float y,float w,float h,float alpha) {
-    const auto& tex=menuMapArt(map);
+void artRect(HUD& hud,const Texture& tex,float x,float y,float w,float h,float alpha) {
     hud.rect(x,y,w,h,Vec4(.09f,.12f,.11f,alpha));
     if(!tex.id)return;
     float ar=(float)tex.w/std::max(1,tex.h), box=w/std::max(1.f,h);
@@ -61,6 +68,17 @@ void menuArt(HUD& hud,int map,float x,float y,float w,float h,float alpha) {
     hud.setTextureRGBA(tex.id);
     hud.rectTex(x,y,w,h,u,v,1-u,1-v,Vec4(1,1,1,alpha));
     hud.setTexture(hud.whiteTex);
+}
+}
+void menuArt(HUD& hud,int map,float x,float y,float w,float h,float alpha) { artRect(hud,menuMapArt(map),x,y,w,h,alpha); }
+void rowArt(HUD& hud,int row,int map,float x,float y,float w,float h) {
+    int game=0,pvp=0;
+    if(row==RID_TRAINING){game=MODE_PRACTICE;pvp=0;}
+    if(row==RID_TRAINING||rowMode(row,game,pvp)) {
+        const char* key=modeArtKey(game,pvp);
+        if(*key){const Texture& tex=menuModeArt(key);if(tex.id){artRect(hud,tex,x,y,w,h,1);return;}}
+    }
+    menuArt(hud,menuArtworkMap(row,map),x,y,w,h,1);
 }
 // Map art for the loading card and the post-match vote.
 void drawMapArt(HUD& hud,int map,float x,float y,float w,float h,float alpha) { menuArt(hud,map,x,y,w,h,alpha); }
@@ -104,25 +122,21 @@ namespace {
 }
 
 std::string Game::menuHelp(int id) const {
-    if(id>=500&&id<500+PVP_COUNT)return modeText(MODE_DEATHMATCH,id-500);
-    if(id>=RID_MODE0 && id<RID_MODE0+MODE_COUNT)return modeText(id-RID_MODE0,0);
+    int game=0,pvp=0;
+    if(rowMode(id,game,pvp))return modeText(game,pvp);
     if(id>=RID_MAP0 && id<RID_MAP0+mapDefCount()) {
-        const auto& d=mapDef(id-RID_MAP0);
-        return d.meta.blurb && *d.meta.blurb?d.meta.blurb:"Select this battlefield for your match.";
+        const MapGuide& m=mapGuide(id-RID_MAP0);
+        return std::string(m.look)+" "+m.places;
     }
     if(id>=RID_KEY0 && id<RID_KEY0+ACT_COUNT)return mu.capturing?
         "Press a key or mouse button. Escape cancels. If that key is already assigned, press it again to confirm a swap.":
         "Select to rebind this action, then press a key or mouse button. Existing assignments are checked before a swap.";
-    if(id>=RID_QMODE0&&id<RID_QMODE0+PVP_COUNT)return modeText(MODE_DEATHMATCH,id-RID_QMODE0);
     if(id>=RID_QMAP0&&id<RID_QMAP0+mapDefCount())return "Ticked maps can be picked by Quick Play. With no map ticked, any suitable map is used.";
     if(id>=RID_OPERATOR0&&id<RID_OPERATOR0+SKIN_COUNT)return "Appearance and signature weapon. Other players see your operator. Click to preview, click again or press Enter to equip.";
     if(id>=RID_PADBTN0&&id<RID_PADBTN0+MENU_PAD_SLOTS)return "Choose the controller button for this action. A button already in use is swapped.";
     switch(id) {
         case RID_QUICK:return "One press to a match against bots, using the modes and maps you tick.";
         case RID_PLAY:return "Pick any mode, then fine-tune map, rules and bots before deploying.";
-        case RID_CAMPAIGN:return modeText(MODE_EXTRACTION,0);
-        case RID_SURVIVAL:return modeText(MODE_SURVIVAL,0);
-        case RID_ZOMBIE:return modeText(MODE_ZOMBIE,0);
         case RID_TRAINING:return "Learn the controls step by step on the training grounds, with prompts for your keyboard or controller.";
         case RID_QSTART:return "Pick one ticked mode and a suitable map, add bots and deploy.";
         case RID_QMAPANY:return "Quick Play picks from every map that suits the ticked modes.";

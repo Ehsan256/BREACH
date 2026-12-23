@@ -5,6 +5,7 @@
 #include "menu_internal.h"
 #include "menu_layout.h"
 #include "mode_catalog.h"
+#include "guide.h"
 #include "mapdef.h"
 #include "ui/ui_widgets.h"
 #include <algorithm>
@@ -367,12 +368,9 @@ struct MatchModalAccess : uikit::Screen {
         const int at = state.described(shown), id = at >= 0 ? shown[at].action : 0;
         std::string head, body, extra;
         if (id == H_MODE || id == H_MAP || id == H_START) {
-            const float h = (w - 28 * s) * 0.5f;
-            menuArt(p.hud, map, x + 14 * s, top() + 14 * s, w - 28 * s, h);
-            head = modeText(pvp, pve); body = g.menuHelp(pvp >= 0 ? 500 + pvp : RID_MODE0 + pve); extra = mapDisplayName(map);
-            p.text(x + 14 * s, top() + h + 24 * s, T::TYPE_LABEL, T::AMBER, extra, w - 28 * s);
-            p.text(x + 14 * s, top() + h + 52 * s, T::TYPE_HEADING, T::INK, head, w - 28 * s);
-            p.wrapped({x + 14 * s, top() + h + 94 * s, w - 28 * s, panel.bottom() - top() - h - 104 * s}, T::TYPE_BODY, T::DIM, body);
+            GuideText text = id == H_MAP ? mapGuideText(map) : modeGuideText(pvp >= 0 ? MODE_DEATHMATCH : pve, pvp, map, &g.matchApplied);
+            if (id != H_MAP) text.facts = std::string("ON ") + mapDisplayName(map);
+            guidePanel(p, panel, id == H_MAP ? RID_MAP0 + map : pvp >= 0 ? 500 + pvp : RID_MODE0 + pve, map, text);
             return;
         }
         for (const Rule& r : rulesFor(g, g.matchDraft)) if (r.id == id) {

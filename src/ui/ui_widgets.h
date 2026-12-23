@@ -25,6 +25,7 @@ struct Painter {
     float text(float x, float y, float size, const Vec4& color, const std::string& str, float maxWidth = 0, bool large = false);
     void centered(const Rect& r, float size, const Vec4& color, const std::string& str);
     float wrapped(const Rect& r, float size, const Vec4& color, const std::string& str);   // returns the height used
+    float wrappedHeight(float w, float size, const std::string& str) const;                // the height wrapped() needs
 };
 
 void paintControls(Painter& p, Screen& screen, const Frame& frame, bool active);

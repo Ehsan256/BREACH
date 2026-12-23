@@ -747,6 +747,7 @@ class Game {
     friend int runDeagleNetTests(Game&);
     friend int runClassicAkTests(Game&);
     friend int runOperatorHandsTests(Game&);
+    friend struct PhotoStudio;                 // photo_studio.cpp (development only)
     friend void operatorHandsNativeProbe(Game&,float);
     friend void classicAkNativeProbe(Game&,float);
     friend void deagleNativeProbe(Game&,float);

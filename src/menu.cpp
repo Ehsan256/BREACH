@@ -9,6 +9,7 @@
 #include "menu_navigation.h"
 #include "menu_internal.h"
 #include "mode_catalog.h"
+#include "guide.h"
 #include "pad.h"
 #include "ui/ui_theme.h"
 #include "mapdef.h"
@@ -1106,13 +1107,16 @@ void Game::showLoading(const char* what, float progress, int pvpMode) {
     const float top = H - 330 * s;
     hud.rect(0, top, W, H - top, uitheme::alpha(uitheme::BACKGROUND, .92f));
     hud.rect(0, top, W, 3 * s, uitheme::AMBER);
-    static const char* soloRules[] = {"HOLD OUT AGAINST ESCALATING ENEMY WAVES.", "REACH THE SCORE LIMIT FIRST.", "PRACTISE WITH TARGETS AND UNLIMITED RESERVE AMMO.",
-        "SURVIVE EACH ROUND AND SPEND POINTS ON UPGRADES.", "COMPLETE THE OBJECTIVES AND REACH THE HELICOPTER."};
     const int pvp = pvpMode >= 0 && pvpMode < PVP_COUNT ? pvpMode : -1;
-    std::string title = "LOADING", rules;
+    std::string title = "LOADING", rules, hint;
     if (match) {
-        title = pvp >= 0 ? PVP_MODE_NAMES[pvp] : MODE_NAMES[clampInt((int)gameMode, 0, MODE_COUNT - 1)];
-        rules = pvp >= 0 ? PVP_MODE_DESC[pvp] : soloRules[clampInt((int)gameMode, 0, MODE_COUNT - 1)];
+        const int mode = pvp >= 0 ? (int)MODE_DEATHMATCH : clampInt((int)gameMode, 0, MODE_COUNT - 1);
+        const ModeGuide guide = modeGuide(mode, pvp >= 0 ? pvp : pvpSel);
+        title = modeName(mode, pvp >= 0 ? pvp : pvpSel);
+        rules = guide.goal;
+        // the mode's tip, the map's tip, then a general one, four seconds each
+        const unsigned turn = (unsigned)(GetTickCount() / 4000u) % 3u;
+        hint = turn == 0 ? guide.tip : turn == 1 ? std::string(mapGuide((int)mapIndex).tip) : std::string();
     }
     p.text(m, top + 28 * s, uitheme::TYPE_DISPLAY, uitheme::INK, title, W - 2 * m, true);
     p.text(m, top + 104 * s, uitheme::TYPE_HEADING, uitheme::AMBER, what ? what : "", W - 2 * m);
@@ -1125,7 +1129,7 @@ void Game::showLoading(const char* what, float progress, int pvpMode) {
         "THE TEAL DIAMOND MARKS YOUR OBJECTIVE. SEARCH SIDE ROOMS FOR SUPPLIES.",
         "AFTER TOUCHDOWN, ALL SURVIVORS MUST HOLD INSIDE THE GREEN RING."
     };
-    p.text(m, top + 196 * s, uitheme::TYPE_LABEL, uitheme::DIM, std::string("TIP  ") + (match && gameMode==MODE_EXTRACTION ? extractionTips[tip % 5] : TIPS[tip]), W - 2 * m);
+    p.text(m, top + 196 * s, uitheme::TYPE_LABEL, uitheme::DIM, std::string("TIP  ") + (!hint.empty() ? hint : match && gameMode==MODE_EXTRACTION ? std::string(extractionTips[tip % 5]) : std::string(TIPS[tip])), W - 2 * m);
     const float done = clampf(progress, 0.f, 1.f), by = top + 250 * s;
     hud.rect(m, by, W - 2 * m, 8 * s, uitheme::alpha(uitheme::DIM, .25f));
     hud.rect(m, by, (W - 2 * m) * done, 8 * s, uitheme::AMBER);

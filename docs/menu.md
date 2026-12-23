@@ -101,3 +101,15 @@ isolated rerun passed with the original thresholds and simulation code.
 Controller mappings use the existing XInput-to-menu-key path. Physical gamepad
 testing and screen-reader accessibility are not covered by these checks; the
 native OpenGL renderer retains its existing ASCII-only text model.
+
+## Pictures and explanations
+
+Texts live in `src/guide.cpp`: goal, how it plays and a tip for every mode; the place, where to
+go and a tip for every map. Size and night come from the map itself, and `matchLimits()` reads
+score and time from the rules that will run, so never type those numbers into a text.
+
+Pictures are 1280x720 JPGs: `assets/ui/maps/<map id>.jpg` shows the place without people and
+`assets/ui/modes/<key>.jpg` (keys in `modeArtKey()`) shows the mode being played. A mode without
+its own picture falls back to its map. They are taken in the game with `src/photo_studio.cpp`,
+which runs only when `MW4_STUDIO` names a script. The commands are listed at the top of that file.
+`--menutest` fails when a visible mode or map lacks its picture or any part of its text.

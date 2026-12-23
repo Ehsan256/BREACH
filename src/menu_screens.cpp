@@ -8,6 +8,7 @@
 #include "menu_internal.h"
 #include <map>
 #include "mode_catalog.h"
+#include "guide.h"
 #include "mapdef.h"
 #include "ui/ui_widgets.h"
 #include <algorithm>
@@ -610,20 +611,29 @@ struct MenuScreen : uikit::Screen {
         p.hud.rect(r.x, r.y, r.w, r.h, T::alpha(T::PANEL, 0.92f));
         float y = r.y + 14 * s;
         if (art) {
-            const float h = std::min(r.h * 0.42f, r.w * 0.5f);
+            // the panel names what is pointed at, never the current match by mistake
+            int game = 0, pvp = 0;
+            const bool setup = page == PG_PLAY || page == PG_MULTI;
+            const matchset::Config& rules = g.matchApplied;
+            if (rowMode(id, game, pvp)) { guidePanel(p, r, id, g.mapIndex, modeGuideText(game, pvp, modeMapFor(g.mapIndex, game, pvp), page == PG_QUICK ? nullptr : &rules)); return; }
+            if (setup && id == RID_MODE) {
+                const int row = g.gameMode == MODE_DEATHMATCH ? 500 + g.pvpSel : RID_MODE0 + g.gameMode;
+                guidePanel(p, r, row, g.mapIndex, modeGuideText(g.gameMode, g.pvpSel, g.mapIndex, &rules));
+                return;
+            }
+            const bool mapRow = (id >= RID_MAP0 && id < RID_MAP0 + mapDefCount()) || (id >= RID_QMAP0 && id < RID_QMAP0 + mapDefCount());
             const int map = menuArtworkMap(id, g.mapIndex);
-            menuArt(p.hud, map, r.x + 14 * s, y, r.w - 28 * s, h);
-            modeObjective(p.hud, id, r.x + r.w - 70 * s, y + 10 * s, 46 * s);
+            if (mapRow || (setup && id == RID_MAP)) { guidePanel(p, r, id, map, mapGuideText(map)); return; }
+            const float h = std::min(r.h * 0.42f, (r.w - 28 * s) * 9 / 16);
+            rowArt(p.hud, id, g.mapIndex, r.x + 14 * s, y, r.w - 28 * s, h);
             y += h + 14 * s;
-            // the heading names what is pointed at, never the current match by mistake
-            const int pvp = id >= 500 && id < 500 + PVP_COUNT ? id - 500 : id >= RID_QMODE0 && id < RID_QMODE0 + PVP_COUNT ? id - RID_QMODE0 : -1;
-            const int pve = id >= RID_MODE0 && id < RID_MODE0 + MODE_COUNT ? id - RID_MODE0 : -1;
-            std::string title, facts;
-            if (pvp >= 0 || pve >= 0) { title = modeName(pvp >= 0 ? MODE_DEATHMATCH : pve, pvp); facts = modeFacts(pvp >= 0 ? MODE_DEATHMATCH : pve, pvp); }
-            else if (page != PG_MAIN && page != PG_NETWORK && page != PG_QUICK) { title = mapDisplayName(map); facts = std::string("MODE: ") + modeName(g.gameMode, g.pvpSel); }
-            else if (id >= RID_QMAP0 && id < RID_QMAP0 + mapDefCount()) title = mapDisplayName(map);
-            if (!title.empty()) { p.text(r.x + 14 * s, y, T::TYPE_HEADING, T::INK, title, r.w - 28 * s); y += 36 * s; }
-            if (!facts.empty()) { p.text(r.x + 14 * s, y, T::TYPE_LABEL, T::AMBER, facts, r.w - 28 * s); y += 34 * s; }
+            if (page != PG_MAIN && page != PG_NETWORK && page != PG_QUICK) {
+                p.text(r.x + 14 * s, y, T::TYPE_HEADING, T::INK, mapDisplayName(map), r.w - 28 * s); y += 36 * s;
+                p.text(r.x + 14 * s, y, T::TYPE_LABEL, T::AMBER, std::string("MODE: ") + modeName(g.gameMode, g.pvpSel), r.w - 28 * s); y += 26 * s;
+                const std::string limits = g.gameMode == MODE_DEATHMATCH ? matchLimits(g.pvpSel, g.mapIndex, rules) : std::string();
+                if (!limits.empty()) { p.text(r.x + 14 * s, y, T::TYPE_LABEL, T::AMBER, limits, r.w - 28 * s); y += 26 * s; }
+                y += 8 * s;
+            }
         }
         if (id && !(id >= RID_NAV0 && id < SC_ADDR)) {
             // the help may be for the pointed-at row, not the focused one: name it
@@ -822,7 +832,7 @@ struct MenuScreen : uikit::Screen {
         const Rect art = {r.x + in, r.y + in, r.w - 2 * in, r.h - 2 * in - labelH};
         if (c.action >= RID_OPERATOR0 && c.action < RID_OPERATOR0 + SKIN_COUNT) operatorPortrait(p.hud, c.action - RID_OPERATOR0, art);
         else {
-            menuArt(p.hud, menuArtworkMap(c.action, g.mapIndex), art.x, art.y, art.w, art.h);
+            rowArt(p.hud, c.action, g.mapIndex, art.x, art.y, art.w, art.h);
             modeObjective(p.hud, c.action, r.right() - 46 * s, r.y + 10 * s, 36 * s);
         }
         if (c.selected) {

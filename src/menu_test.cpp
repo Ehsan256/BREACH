@@ -1,4 +1,6 @@
 #include "game.h"
+#include "guide.h"
+#include "match_settings.h"
 #include <fstream>
 #include "match_stats.h"
 #include <array>
@@ -196,7 +198,7 @@ int Game::runMenuTests() {
     for(const auto& row:rows()){if(row.id==RID_MAP)fixedRiotMap=!row.enabled;if(row.id==RID_WEAPON)fixedRiotGun=!row.enabled&&row.value.find("RPG-7")!=std::string::npos;}
     const int riotMap=t.mapIndex;t.menuActivate(RID_MAP);t.menuAdjust(RID_WEAPON,1);
     check("Rocket Riot protects map and loadout from stale selector input",fixedRiotMap&&fixedRiotGun&&t.mapIndex==riotMap);
-    check("Rocket Riot help explains kill scoring and timed arena events",t.menuHelp(500+PVP_ROCKET_RIOT).find("Most kills")!=std::string::npos&&t.menuHelp(500+PVP_ROCKET_RIOT).find("arena events")!=std::string::npos&&t.menuHelp(500+PVP_ROCKET_RIOT).find("sudden death")!=std::string::npos);
+    check("Rocket Riot help explains kill scoring and timed arena events",t.menuHelp(500+PVP_ROCKET_RIOT).find("most kills")!=std::string::npos&&t.menuHelp(500+PVP_ROCKET_RIOT).find("events such as")!=std::string::npos&&t.menuHelp(500+PVP_ROCKET_RIOT).find("Wooden cover")!=std::string::npos);
     t.mu.page=PG_MULTI;t.netMode=0;t.menuAdjust(RID_LANMODE,1);
     const bool riotBound=isolatedHost(true);if(riotBound)t.menuSetRole(1);
     check("Rocket Riot keeps LAN competitive without a team selector",riotBound&&t.net.isHost()&&!t.net.coop()&&t.netMode==1&&!select(RID_TEAM)&&t.net.netMap()==riotMap);t.net.leave();
@@ -364,7 +366,27 @@ int Game::runMenuTests() {
             {knockoutMapId(),"knockout_stadium"},{rocketRiotMapId(),"rocket_riot"},{poolMapId(),"pool_day"}};
         bool ids=true,art=true;
         for(const auto& n:named)ids=ids&&n.first>=0&&n.first<mapDefCount()&&std::string(mapDef(n.first).key)==n.second;
-        for(int m=0;m<mapDefCount();m++)if(!mapDef(m).hidden){const std::string file="assets/ui/maps/"+std::to_string(m)+".png";art=art&&(std::ifstream(file,std::ios::binary)||std::ifstream("../"+file,std::ios::binary));}
+        auto onDisk=[](const std::string& name){const std::string file="assets/ui/"+name+".jpg";return bool(std::ifstream(file,std::ios::binary))||bool(std::ifstream("../"+file,std::ios::binary));};
+        bool mapWords=true,modeWords=true,modeArt=true;
+        for(int m=0;m<mapDefCount();m++)if(!mapDef(m).hidden){
+            art=art&&onDisk("maps/"+std::to_string(m));
+            const MapGuide& text=mapGuide(m);
+            mapWords=mapWords&&*text.look&&*text.places&&*text.tip&&*text.range&&!mapFacts(m).empty();
+        }
+        for(int row=0;row<MODE_COUNT+PVP_COUNT;row++){
+            const int game=row<MODE_COUNT?row:(int)MODE_DEATHMATCH,pvp=std::max(0,row-MODE_COUNT);
+            if(row==MODE_DEATHMATCH||(row>=MODE_COUNT&&pvpModeRetired(pvp)))continue;
+            const ModeGuide text=modeGuide(game,pvp);
+            modeWords=modeWords&&!text.goal.empty()&&!text.play.empty()&&!text.tip.empty();
+            modeArt=modeArt&&*modeArtKey(game,pvp)&&onDisk(std::string("modes/")+modeArtKey(game,pvp));
+            if(row>=MODE_COUNT)modeWords=modeWords&&!matchLimits(pvp,modeMapFor(0,game,pvp),matchset::Config()).empty();
+        }
+        check("Every selectable map explains itself: the place, where to go, a tip and its size",mapWords);
+        check("Every mode explains its goal, how it plays, a tip and its limits",modeWords);
+        check("Every mode has its own picture",modeArt);
+        matchset::Config longer;longer.roundSeconds=900;
+        check("Limits follow the round time the host set",matchLimits(PVP_TDM,modeMapFor(0,MODE_DEATHMATCH,PVP_TDM),longer).find("15 MINUTES")!=std::string::npos&&matchLimits(PVP_CASTEL,modeMapFor(0,MODE_DEATHMATCH,PVP_CASTEL),longer).find("15 MINUTES")==std::string::npos);
+        check("Christmas can be filled with bots",modeUse(MODE_DEATHMATCH,PVP_CHRISTMAS).bots);
         check("Every named arena resolves to itself",ids);
         check("Every selectable map has a picture",art);
     }

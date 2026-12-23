@@ -217,6 +217,19 @@ float Painter::wrapped(const Rect& r, float size, const Vec4& color, const std::
     return y - r.y;
 }
 
+float Painter::wrappedHeight(float w, float size, const std::string& str) const {
+    const float k = fontScale(body, size, s), lh = size * s * 1.35f;
+    int lines = 0;
+    std::string line, word;
+    for (size_t i = 0; i <= str.size(); i++) {
+        if (i < str.size() && str[i] != ' ') { word += str[i]; continue; }
+        const std::string joined = line.empty() ? word : line + " " + word;
+        if (!line.empty() && body.measure(joined, k) > w) { lines++; line = word; } else line = joined;
+        word.clear();
+    }
+    return (lines + (line.empty() ? 0 : 1)) * lh;
+}
+
 void paintControls(Painter& p, Screen& screen, const Frame& frame, bool active) {
     const State& st = screen.state;
     const auto& c = frame.controls;

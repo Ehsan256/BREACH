@@ -19,6 +19,7 @@ void applyRuleOverrides(PvpRules& r, const Config& s, int mode) {
     if (s.freezeSeconds >= 0 && mode == PVP_SND) r.sndFreeze = (float)s.freezeSeconds;
 }
 }
+void msApplyRuleOverrides(PvpRules& r, const Config& s, int mode) { applyRuleOverrides(r, s, mode); }
 
 void Game::msNotice(const std::string& text, bool good) { msUi.notice = text; msUi.noticeGood = good; msUi.noticeT = 4.0f; }
 

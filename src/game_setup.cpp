@@ -1208,6 +1208,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
 
         // Opt-in native capture remains dormant during normal play.
         if(demo)operatorHandsNativeProbe(*this,-1.f);
+        if(demo){extern void photoStudio(Game&);photoStudio(*this);}   // photo_studio.cpp: menu pictures
         std::string sequenceImage;bool sequenceFinished=false;
         const bool sequenceActive=graphicsCaptureFrame(frameNo,shotFrame,shotPath,sequenceImage,sequenceFinished);
         if(!sequenceImage.empty())saveScreenshot(sequenceImage.c_str());

@@ -12,5 +12,8 @@ float menuSliderStep(int id);                         // one step as a fraction 
 const char* settingsGroup(int id);                    // heading a settings row stands under, nullptr without one
 void menuSaveSettings();                              // breach.cfg and breach_pad.cfg when dirty
 int  menuArtworkMap(int row, int current);
+struct PvpRules;
+namespace matchset { struct Config; }
+void msApplyRuleOverrides(PvpRules& r, const matchset::Config& s, int mode);   // round and freeze time the host set
 void menuArt(HUD& hud, int map, float x, float y, float w, float h, float alpha = 1);
 void modeObjective(HUD& hud, int row, float x, float y, float size);
