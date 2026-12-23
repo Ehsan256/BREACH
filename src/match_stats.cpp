@@ -10,9 +10,7 @@ const char* objectiveLabel(int mode) {
         case PVP_CASTEL: return "FLAGS";
         case PVP_TRAIN: return "BRAKES";
         case PVP_KNOCKOUT: return "GOALS";
-        case PVP_KC: return "TAGS";
         case PVP_CHRISTMAS: return "ESCAPES";
-        case PVP_JUGGERNAUT: return "HOLD SEC";
         default: return nullptr;
     }
 }

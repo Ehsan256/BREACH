@@ -23,7 +23,6 @@ int menuArtworkMap(int row,int current) {
     if(row==500+PVP_TRAIN)return trainMapId();
     if(row==500+PVP_WW2)return worldWarMapId();
     if(row==500+PVP_HUNT)return huntDefaultMap();
-    if(row==500+PVP_JUGGERNAUT)return menuJuggernautMap();
     if(row==500+PVP_INFECTION)return MAP_NIGHT;
     if(row==500+PVP_CHRISTMAS)return christmasMapId();
     if(row==500+PVP_KNOCKOUT)return knockoutMapId();
@@ -97,7 +96,6 @@ void modeObjective(HUD& hud,int row,float x,float y,float size) {
     else if(mode==PVP_FFA) {diamond(24,24,15);rect(20,15,8,8);rect(18,26,12,9);}
     else if(mode==PVP_DOM) {diamond(12,24,7);diamond(24,24,7);diamond(36,24,7);}
     else if(mode==PVP_SND) {rect(15,18,20,19);line(22,18,22,12);line(22,12,30,9);line(30,9,35,12);hud.rect(x+23*u,y+24*u,4*u,7*u,amber);}
-    else if(mode==PVP_KC) {line(12,12,25,12);line(25,12,29,17);line(29,17,29,33);line(29,33,12,33);line(12,33,12,12);rect(15,16,3,3);line(23,27,29,33);line(29,33,38,21);}
     else if (mode == PVP_INFECTION) { line(7,36,15,12); line(19,40,27,8); line(31,36,40,11); }
     else if(mode==PVP_CHRISTMAS){diamond(24,17,11);line(24,3,24,44);line(6,18,42,30);line(6,30,42,18);rect(12,36,24,6);}
     else if(mode==PVP_KNOCKOUT) {diamond(24,24,13);rect(4,15,6,18);rect(38,15,6,18);line(16,24,32,24);line(24,16,24,32);}
@@ -108,11 +106,6 @@ void modeObjective(HUD& hud,int row,float x,float y,float size) {
     else if(mode==PVP_HUNT) {diamond(24,24,13);line(24,7,24,17);line(24,31,24,41);line(7,24,17,24);line(31,24,41,24);}
     else if(mode==PVP_TRAIN) {rect(13,10,22,25);hud.rect(x+17*u,y+14*u,14*u,9*u,shadow);line(18,35,11,41);line(30,35,37,41);rect(17,28,4,3);rect(27,28,4,3);}
     else if(mode==PVP_KNIVES) {line(12,10,34,34);line(36,10,14,34);line(9,29,20,39);line(28,39,39,29);}
-    else if(mode==PVP_JUGGERNAUT) {
-        line(11,13,24,8);line(24,8,37,13);line(37,13,35,30);line(35,30,24,40);line(24,40,13,30);line(13,30,11,13);
-        rect(17,16,14,6);hud.rect(x+19*u,y+18*u,10*u,2*u,amber);
-        line(18,27,24,31);line(24,31,30,27);
-    }
     else if(row==RID_MODE0+MODE_PRACTICE) {diamond(24,24,16);diamond(24,24,9);rect(22,22,4,4);}
     else if(row==RID_MODE0+MODE_ZOMBIE) {rect(12,12,24,19);rect(17,31,14,6);hud.rect(x+16*u,y+18*u,5*u,6*u,shadow);hud.rect(x+27*u,y+18*u,5*u,6*u,shadow);}
     else if(row==RID_MODE0+MODE_EXTRACTION) {line(12,10,12,38);line(12,38,29,38);line(27,17,37,24);line(37,24,27,31);line(17,24,37,24);}

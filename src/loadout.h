@@ -14,7 +14,7 @@ enum Slot { SLOT_GUNS, SLOT_MELEE, SLOT_LETHAL, SLOT_TACTICAL, SLOT_FIELD_UPGRAD
 enum SlotRule { EDITABLE, FIXED, HIDDEN };   // chosen by the player / assigned by the mode / does not exist in the mode
 // Who issues the weapons. Only KIT_PLAYER carries "your class and nothing else".
 enum Kit { KIT_PLAYER, KIT_WORLD_WAR, KIT_EXTRACTION, KIT_INFECTION_SURVIVOR, KIT_INFECTED, KIT_EVOLUTION, KIT_ROCKET, KIT_KNIVES, KIT_CHRISTMAS, KIT_HUNT };
-enum Role { ROLE_PLAYER, ROLE_JUGGERNAUT, ROLE_INFECTED };
+enum Role { ROLE_PLAYER, ROLE_INFECTED };
 struct ModeId { int game = 0; int pvp = -1; };   // GameMode, and PvpMode while a match is running
 
 struct LoadoutPolicy {

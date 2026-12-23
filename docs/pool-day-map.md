@@ -12,7 +12,7 @@ signs, pools and initial stall-door positions are retained. Both sets of
 sixteen original team starts are grounded on their original floors. Map bounds,
 bot routes and the minimap use Pool Day's dimensions rather than Dust II's.
 
-Play it in practice, Team Deathmatch, Free For All, Kill Confirmed, Hardpoint,
+Play it in practice, Team Deathmatch, Free For All, Hardpoint,
 Evolution or Knives. Modes that require incompatible objectives are not offered.
 The existing BREACH weapons and rules apply. Source Counter-Strike weapon
 pickups, economy, entity scripts, rotating-door interactions and the sound-button

@@ -1,4 +1,4 @@
-// Headless tests for Search & Destroy, Kill Confirmed, Hardpoint, streaks and perks.   Breach.exe --modetest --mute   (log tag [modetest])
+// Headless tests for Search & Destroy, Hardpoint, streaks and perks.   Breach.exe --modetest --mute   (log tag [modetest])
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -31,7 +31,7 @@ PvpRules makeRules() {
     PvpPoint a, b, c;
     a.pos = Vec3(-18, 0, 0); a.name = 'A'; b.pos = Vec3(0, 0, 0); b.name = 'B'; c.pos = Vec3(18, 0, 0); c.name = 'C';
     r.points = { a, b, c };
-    r.scoreLimit[PVP_SND] = 3; r.scoreLimit[PVP_KC] = 3; r.scoreLimit[PVP_HP] = 6;
+    r.scoreLimit[PVP_SND] = 3; r.scoreLimit[PVP_HP] = 6;
     r.hpRotate = 10; r.sndInter = 1; r.protectTime = 0.5f; r.sndFreeze = 0.5f;
     return r;
 }
@@ -263,7 +263,6 @@ int runModeTests(Game& g) {
         PvpMatch h; setup(h, R, PVP_SND); run(h, 1.0f);
         int c = h.ms.carrier; pos(h, c, Vec3(0, 0, 0)); h.ms.setUse(c, true); run(h, 4.5f);
         h.ms.wins[0] = 1; h.ms.swapped = true;
-        for (int i = 0; i < 6; i++) { ModeTag t; t.id = i + 1; t.victim = 3; t.team = 1; t.pos = Vec3(i * 1.5f, 0, 2); t.expire = h.t + 20; h.ms.tags.push_back(t); }
         for (int i = 0; i < 4; i++) { ModeCrate cr; cr.id = 20 + i; cr.owner = 1; cr.reward = i; cr.pos = Vec3(i, 0, -3); cr.landT = h.t + 1; cr.expire = h.t + 50; h.ms.crates.push_back(cr); }
         for (int i = 0; i < 4; i++) { ModeSentry s; s.id = 30 + i; s.owner = 2; s.team = 0; s.pos = Vec3(i * 2, 0, 5); s.expire = h.t + 30; h.ms.sentries.push_back(s); }
         for (int id = 1; id <= 10; id++) { auto& p = h.ms.st(id); p.kills = id; p.ready = { STK_UAV, STK_CRATE, STK_SENTRY }; }
@@ -274,13 +273,13 @@ int runModeTests(Game& g) {
         PvpMatch cl; cl.start(R, PVP_SND); cl.t = h.t;       // late joiner: fresh match, applies the first line it sees
         bool ok = modeDecode(line.c_str(), cl);
         report("late join: one PM line rebuilds round / bomb / entities / streaks", ok && cl.ms.planted && cl.ms.site == h.ms.site && cl.ms.wins[0] == 1 && cl.ms.swapped &&
-               cl.ms.tags.size() == 6 && cl.ms.crates.size() == 4 && cl.ms.sentries.size() == 4 && cl.ms.pls.size() == 10 && cl.ms.teamSeesEnemies(cl, 0) && !cl.ms.teamSeesEnemies(cl, 1) &&
+               cl.ms.crates.size() == 4 && cl.ms.sentries.size() == 4 && cl.ms.pls.size() == 10 && cl.ms.teamSeesEnemies(cl, 0) && !cl.ms.teamSeesEnemies(cl, 1) &&
                std::fabs(cl.ms.bombLeft - h.ms.bombLeft) < 0.11f && cl.teamScore[0] == 1);
         PvpMatch cl2 = cl;
         bool bad = !modeDecode("PM 1 2", cl2) && !modeDecode("PM x", cl2) && !modeDecode("PX 1", cl2) && !modeDecode(nullptr, cl2);
         std::string trunc = line.substr(0, line.size() / 2);
         bad = bad && !modeDecode(trunc.c_str(), cl2);
-        report("malformed / truncated PM lines are rejected and leave state untouched", bad && cl2.ms.tags.size() == 6 && cl2.ms.planted);
+        report("malformed / truncated PM lines are rejected and leave state untouched", bad && cl2.ms.crates.size() == 4 && cl2.ms.planted);
         ModeEvent e; e.type = ModeEvent::PLANT; e.a = 1; e.b = 2; ModeEvent d;
         report("PE event lines round-trip", modeDecodeEvent(modeEncodeEvent(e).c_str(), d) && d.type == ModeEvent::PLANT && d.a == 1 && d.b == 2 && !modeDecodeEvent("PE 99 1 1", d));
         // host sends reliable PE for events: the unreliable PM can be lost without losing the transition

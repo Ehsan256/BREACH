@@ -627,13 +627,6 @@ void Game::drawMinimap() {
         }
     }
     squadMinimap(view);
-    if (juggernautOn()) if (const auto* owner = pvpm.find(pvpm.juggernautId)) if (owner->alive && owner->id != pvpLocalId()) {
-        Vec3 at = owner->pos; if (const auto* peer = net.findById(owner->id)) if (peer->motion.accepted > 0) at = {peer->rx, peer->ry, peer->rz};
-        const Vec2 mark = edge(M(at.x, at.z), 8 * ui);
-        const float radius = (6 + std::sin(gameTime * 5)) * ui; const Vec4 gold(1, .66f, .18f, 1);
-        hud.rect(mark.x - 4 * ui, mark.y - 4 * ui, 8 * ui, 8 * ui, gold);
-        for (int i = 0; i < 4; ++i) { const float a = PI * .5f * i, b = a + PI * .5f; hud.line(mark.x + std::cos(a) * radius, mark.y + std::sin(a) * radius, mark.x + std::cos(b) * radius, mark.y + std::sin(b) * radius, 1.6f * ui, gold); }
-    }
     if (!local) modesMinimap(mx, my, ms, mapSpan, padX, padZ, &view);
     // recent unsuppressed fire: a fading red dot where the shot was heard
     const Vec4 enemyColor = uitheme::palette(g_set.colorblind).enemy;

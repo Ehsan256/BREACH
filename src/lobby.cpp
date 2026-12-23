@@ -18,7 +18,6 @@ int lobbyModeForPvp(int mode) {
         case PVP_INFECTION:return LM_INFECTION;
         case PVP_KNOCKOUT:return LM_KNOCKOUT;
         case PVP_ROCKET_RIOT:return LM_ROCKET_RIOT;
-        case PVP_JUGGERNAUT:return LM_JUGGERNAUT;
         case PVP_HUNT:return LM_HUNT;
         case PVP_CASTEL:return LM_CASTEL;
         case PVP_WW2:return LM_WW2;
@@ -26,7 +25,6 @@ int lobbyModeForPvp(int mode) {
         case PVP_FFA:case PVP_KNIVES:case PVP_SKYFALL:return LM_FFA;
         case PVP_DOM:return LM_DOM;
         case PVP_SND:return LM_SND;
-        case PVP_KC:return LM_KC;
         case PVP_HP:return LM_HP;
         default:return LM_TDM;
     }
@@ -326,7 +324,7 @@ void Game::lobbyHostSync(bool force) {
     if (state != ST_MENU) {
         if (pvpOn) {
             i.timeLeft = (int)std::max(0.0f, pvpm.timeLeft); i.scoreA = std::max(0, pvpm.teamScore[0]); i.scoreB = std::max(0, pvpm.teamScore[1]);
-            if(i.mode==LM_JUGGERNAUT||i.mode==LM_ROCKET_RIOT){i.scoreA=0;i.scoreB=0;for(const auto& p:pvpm.pl)if(p.present)i.scoreA=std::max(i.scoreA,p.score);}
+            if(i.mode==LM_ROCKET_RIOT){i.scoreA=0;i.scoreB=0;for(const auto& p:pvpm.pl)if(p.present)i.scoreA=std::max(i.scoreA,p.score);}
         }
         else { i.wave = wave; i.scoreA = std::max(0, score); i.scoreB = std::max(0, kills); }
     }

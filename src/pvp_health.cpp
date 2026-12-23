@@ -12,6 +12,17 @@ bool finiteSource(const Vec3& p) {
 }
 }
 
+// Vitals ceilings of every PvP mode. The authority, health messages and HUD all read these two.
+float Game::pvpMaxHealth(int id) const {
+    if (infectionOn()) return pvpm.infectionHealth(id);
+    if(christmasOn())return christmas.isSanta(id)?1000.f:100.f;
+    return huntMaxHealth(id);
+}
+float Game::pvpMaxArmor(int id) const {
+    if (infectionOn()||christmasOn()||skyfallOn()) return 0;
+    return huntMaxArmor(id);
+}
+
 void Game::pvpApplyVitals(float health,float armor,bool feedback,const Vec3& source) {
     const float lostHealth=std::max(0.f,player.health-health),lostArmor=std::max(0.f,player.armor-armor);
     if(feedback&&(lostHealth>0||lostArmor>0)) {
@@ -22,7 +33,7 @@ void Game::pvpApplyVitals(float health,float armor,bool feedback,const Vec3& sou
     }
     player.health=health;player.armor=armor;
     if(health<=0&&state!=ST_DEAD) {
-        if(pvpm.mode!=PVP_SND&&!huntOn()&&!juggernautOn()&&!rocketArenaOn()&&!deathRaceOn())if(auto* local=pvpm.find(pvpLocalId()))local->respawnRequested=false;
+        if(pvpm.mode!=PVP_SND&&!huntOn()&&!rocketArenaOn()&&!deathRaceOn())if(auto* local=pvpm.find(pvpLocalId()))local->respawnRequested=false;
         const bool previous=pvpApplyingVitals;pvpApplyingVitals=true;
         killPlayer();pvpApplyingVitals=previous;
     }
@@ -107,11 +118,11 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         // receives trusted, already-launched grenades and deployed sentries,
         // whose owner may have died before impact.
         if(!shooter||(attacker!=victim&&weapon!=GUNSHIP_WEAPON&&pvpm.sameSide(*shooter,*target)&&!pvpm.friendlyFire))return false;
-        if(!deathRaceOn()&&!christmasOn()&&!juggernautOn()&&!pvpEvolutionOn()&&weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
-        if((isEvolutionWeapon(weapon)||isExpansionWeapon(weapon))&&!pvpEvolutionOn()&&!juggernautOn()&&!christmasOn()&&!deathRaceOn())return false;
+        if(!deathRaceOn()&&!christmasOn()&&!pvpEvolutionOn()&&weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
+        if((isEvolutionWeapon(weapon)||isExpansionWeapon(weapon))&&!pvpEvolutionOn()&&!christmasOn()&&!deathRaceOn())return false;
         if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage))return false;
     }
-    if((pvpEvolutionOn()||juggernautOn()||deathRaceOn())&&weapon==W_TRIDENT&&attacker!=victim) {
+    if((pvpEvolutionOn()||deathRaceOn())&&weapon==W_TRIDENT&&attacker!=victim) {
         auto* shooter=pvpm.find(attacker);
         if(shooter&&!pvpEvolutionAcceptBurst(shooter->evolution,shooter->life,pvpm.t))return false;
     }
@@ -212,7 +223,7 @@ bool Game::pvpReadVitals(const char* line) {
         }
         if(impactSeq<0||impactSeq>seq||(impact>0&&impactSeq<=0)||(impact==0&&impactSeq!=0))return false;
     }
-    if(epoch!=pvpm.epoch||id<=0||life<1||life>10000000||seq<1||seq>10000000||!std::isfinite(health)||!std::isfinite(armor)||health<0||health>(juggernautOn()?PVP_JUGGERNAUT_MAX_HEALTH:pvpMaxHealth(id))||armor<0||armor>(juggernautOn()?PVP_JUGGERNAUT_ARMOR:pvpMaxArmor(id))||!finiteSource({x,0,z}))return false;
+    if(epoch!=pvpm.epoch||id<=0||life<1||life>10000000||seq<1||seq>10000000||!std::isfinite(health)||!std::isfinite(armor)||health<0||health>pvpMaxHealth(id)||armor<0||armor>pvpMaxArmor(id)||!finiteSource({x,0,z}))return false;
     PvpPlayer* p=pvpm.find(id);
     if(!p||life!=p->life||seq<=p->vitalSeq||(id==pvpLocalId()&&life!=pvpAppliedLife))return false;
     if(!p->alive&&health>0)return false; // a spawn grant, never same-life health, revives

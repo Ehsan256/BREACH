@@ -41,12 +41,12 @@ folder is not used for builds or changes.
   the same camera background is also available offline. The editor temporarily
   owns camera input and returns to the death screen when closed.
 
-Evolution, WWII, Hunt, Rocket Riot, Juggernaut, throwing-knife mode and Extraction
+Evolution, WWII, Hunt, Rocket Riot, throwing-knife mode and Extraction
 retain their assigned weapons or equipment rules; the deployment Armory is
 unavailable there. Evolution still ends on Katana after two host-configured
 20/30/40-gun rotations. Round-based waiting and special-mode respawn rules are
 preserved.
-Rocket Riot and Juggernaut keep their existing two-second automatic respawns;
+Rocket Riot keeps its existing two-second automatic respawn;
 ordinary editable-loadout PvP waits for the player's deployment request.
 
 ## Hand materials

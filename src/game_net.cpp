@@ -728,9 +728,6 @@ void Game::drawNetPlayers() {
             continue;
         }
         tmp.huntHunter=huntOn()&&hunt.hunter(p.id);
-        tmp.juggernautArmor=juggernautOn()&&p.alive&&p.id==pvpm.juggernautId;
-        const auto* relayPlayer=pvpm.find(p.id);
-        tmp.juggernautIntegrity=relayPlayer?clampf(relayPlayer->health/std::max(1.f,(float)pvpm.juggernautHealth),0,1):1;
         if(huntOn()){const auto* hp=hunt.find(p.id);if(hp&&hp->status==HUNT_DOWNED){tmp.presentation.flags=WP_CROUCH;tmp.animCrouch=1;}}
         tmp.raceSeat=deathRaceOn()?race.roleOf(p.id):-1;
         if(tmp.raceSeat>=0){const auto* c=deathRaceVehicle(p.id,true);if(c->respawn>0)continue;tmp.pos=deathRaceBody(p.id,true);tmp.racePitch=c->pitch;tmp.raceRoll=c->roll;tmp.raceYaw=c->yaw;}
@@ -966,7 +963,6 @@ void Game::drawNetPlayers() {
         }
         EnemyLook look = enemyLookFor(0, tmp.seed);
         if(worldWarOn())worldWarLook(look,p.team);else applySkinLook(look, shownSkin);        // Same operator materials for a copied survivor.
-        if(tmp.juggernautArmor)look=enemyLookForEnemy(tmp);
         // Keep operator identity; team labels and name markers identify friendlies.
         if(huntOn()){const auto* hp=hunt.find(p.id);if(hp&&hp->status==HUNT_DOWNED){tmp.presentation.flags=WP_CROUCH;tmp.animCrouch=1;}}
         sceneShader.set1f("uHeat",huntOn()&&thermalActive()?huntHeat(p.id,tmp.pos):tmp.alive?1.f:0.f);

@@ -211,15 +211,6 @@ void Game::experienceDraw(const Mat4& vp) {
             hudWaypoint(vp,w);
         }
     }
-    if(pvpOn()&&pvpm.mode==PVP_KC) {
-        const auto* me=pvpm.find(pvpLocalId());int shown=0;
-        std::vector<const ModeTag*> tags;for(const auto& tag:pvpm.ms.tags)tags.push_back(&tag);
-        std::sort(tags.begin(),tags.end(),[&](const ModeTag* a,const ModeTag* b){return length2(a->pos-player.pos)<length2(b->pos-player.pos);});
-        for(const auto* tag:tags)if(shown++<2) {
-            const bool deny=me&&tag->team==me->team;
-            hudw::Waypoint w;w.pos=tag->pos+Vec3(0,.7f,0);w.icon=ICON_DOGTAG;w.color=deny?cyan:gold;w.label=deny?"DENY TAG":"CONFIRM TAG";w.edge=false;hudWaypoint(vp,w);
-        }
-    }
     if(net.active()) {
         NetStats stats=net.stats();
         if(net.status()!=NET_LOST&&(stats.lossPct>=5||stats.ping>=150)) {

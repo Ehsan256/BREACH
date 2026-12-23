@@ -129,7 +129,7 @@ void Game::pvpDrawSummary() {
         text(x+123*u,y+38*u,.30f,selected?green:dim,"VOTES: "+std::to_string(votes)+(selected?" / YOUR PICK":"")+(map==mapIndex?" / REMATCH":"")+(i==winner?" / LEADING":""));
     }
     if(pvpPost.lobby.maps.empty())text(left,l.voteY+45*u,.40f,dim,"WAITING FOR HOST CHOICES...");
-    if(!pvpEvolutionOn())text(left,l.teamY,.32f,dim,infectionOn()?"PATIENT ZERO IS DRAWN AT OUTBREAK":huntSummary?"HUNTER ROLE ROTATES BETWEEN ROUNDS":rocketRiotOn()?"NEW RIOT / KILLS RESET / EVENTS RESHUFFLED / COVER RESTORED":juggernautOn()?"NEW RELAY / SCORES AND OWNERSHIP RESET / ANY WEAPON AND ALL GADGETS":pvpm.teamMode()?"YOUR TEAM NEXT ROUND":"FREE-FOR-ALL / EVERY PLAYER FOR THEMSELVES");
+    if(!pvpEvolutionOn())text(left,l.teamY,.32f,dim,infectionOn()?"PATIENT ZERO IS DRAWN AT OUTBREAK":huntSummary?"HUNTER ROLE ROTATES BETWEEN ROUNDS":rocketRiotOn()?"NEW RIOT / KILLS RESET / EVENTS RESHUFFLED / COVER RESTORED":pvpm.teamMode()?"YOUR TEAM NEXT ROUND":"FREE-FOR-ALL / EVERY PLAYER FOR THEMSELVES");
     if(pvpm.teamMode()&&!huntSummary&&!infectionOn())for(int team=0;team<2;team++) {
         float x=l.x+(20+team*180)*u,y=l.teamY+20*u;const bool selected=me&&me->team==team;
         hud.rect(x,y,170*u,32*u,selected?Vec4(.13f,.21f,.29f,1):Vec4(.05f,.08f,.105f,1));

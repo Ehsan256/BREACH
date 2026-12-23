@@ -48,10 +48,9 @@ void operatorHandsNativeProbe(Game& g,float dt) {
         g.hostilesEnabled=false;g.enemies.clear();g.clearGameplayInput();
         g_set.autoReload=false;g_set.adsToggle=false;g_set.skin=skin;
         prog::g_profReadOnly=true;prog::g_prof.camo[weapon]=0;
-        // Ordinary relay challenger rules allow the complete weapon registry;
-        // operator selection remains the same production path as normal play.
-        g.pvpm.active=true;g.pvpm.mode=PVP_JUGGERNAUT;g.pvpm.over=false;
-        g.pvpm.juggernautId=skin==4?g.pvpLocalId():0;
+        // Open the complete weapon registry; operator selection remains the
+        // same production path as normal play.
+        g.openArsenalFixture=true;
         auto& w=g.weapons[weapon];w=WeaponState();
         w.mag=WEAPONS[weapon].magSize;w.reserve=std::max(30,w.mag*3);
         w.armoryConfigured=true;w.configuration.weapon=weapon;

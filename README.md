@@ -36,8 +36,8 @@ Evolution hosts can choose **20, 30 or 40 guns per rotation** in
 full gun roster, followed by the final Katana stage (41/61/81 stages total).
 
 First-person [operator hands](docs/operator-hands.md) include distinct articulated
-gloves and sleeves for Ghost, Price, Soap and Farah. The armored Juggernaut and
-WWII soldiers use neutral service gloves. Meshes and materials ship with normal
+gloves and sleeves for Ghost, Price, Soap and Farah. WWII soldiers use
+neutral service gloves. Meshes and materials ship with normal
 builds; no Counter-Strike installation is needed for the hands.
 
 [Movement and deployment loadouts](docs/SLIDE_AND_DEPLOY_LOADOUTS.md): **C** slides
@@ -221,7 +221,7 @@ See [combat balance and Blackwater supplies](docs/combat-balance.md) for weapon 
 
 ## Network protocol version
 
-Current `NET_PROTO` is 110 (`src/net.h`), combining the 77-weapon arsenal and authenticated launcher identity with main's new modes. Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Juggernaut Relay includes host-owned role transfers, individual survival/takedown points and same-life armor grants. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
+Current `NET_PROTO` is 110 (`src/net.h`), combining the 77-weapon arsenal and authenticated launcher identity with main's new modes. Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
 The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 See [PvP combat polish](docs/pvp-combat-polish.md) for two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.

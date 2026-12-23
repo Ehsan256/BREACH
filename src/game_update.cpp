@@ -233,7 +233,7 @@ void Game::deploy() {
         }
         player.pos = playerSpawn;
     }
-    if (operatorCanUseWeapon(startWeapon, g_set.skin)||(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_JUGGERNAUT&&startWeapon>=0&&startWeapon<WEAPON_COUNT)) curWeapon = startWeapon;
+    if (operatorCanUseWeapon(startWeapon, g_set.skin)) curWeapon = startWeapon;
     std::fill(std::begin(prt.xpEvent), std::end(prt.xpEvent), 0); prt.xpBonus = 0;   // post-match XP breakdown
     progSpawnApply();        // active Armory loadout: primary / secondary, attachments, grenade (prog_game.cpp)
     state = ST_PLAY;

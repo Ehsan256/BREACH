@@ -1,4 +1,4 @@
-// Search & Destroy, Kill Confirmed, Hardpoint, killstreaks and perks (see modes.h). Pure logic.
+// Search & Destroy, Hardpoint, killstreaks and perks (see modes.h). Pure logic.
 #include "modes.h"
 #include "sentry_render.h"
 #include "pvp.h"
@@ -141,19 +141,13 @@ void ModeState::onKill(PvpMatch& m, int killer, int victim, bool scores) {
     if (!streakMode(m.mode)) return;
     PlStreak& vs = st(victim);
     vs.kills = vs.score = 0;
-    const PvpPlayer* v = m.find(victim);
     if (killer >= 0 && killer != victim) {
         st(killer).kills++;
         if (scores) addPoints(m, killer, STREAK_KILL_SCORE);
     }
-    if (m.mode == PVP_KC && v) {
-        ModeTag tg; tg.id = nextId++; tg.victim = victim; tg.killer = killer; tg.team = v->team; tg.pos = v->pos; tg.expire = m.t + (m.rules ? m.rules->tagLife : 30.0f);
-        if (tags.size() >= 24) tags.erase(tags.begin());
-        tags.push_back(tg);
-    }
     if (m.mode == PVP_SND && victim == carrier) {
         carrier = -1;
-        if (v) bombPos = v->pos;
+        if (const PvpPlayer* v = m.find(victim)) bombPos = v->pos;
         events.push_back({ ModeEvent::BOMB_DROP, victim, 0 });
     }
     if (m.mode == PVP_SND && victim == planter) plantProg = 0;
@@ -296,23 +290,6 @@ std::vector<int> ModeState::tickMode(PvpMatch& m, float dt, const std::function<
             }
         }
     }
-    // ---------------- Kill Confirmed
-    if (m.mode == PVP_KC) {
-        for (size_t i = 0; i < tags.size();) {
-            ModeTag& tg = tags[i];
-            bool gone = m.t >= tg.expire;
-            if (!gone) {
-                for (auto& p : m.pl) {
-                    if (!p.present || !p.alive || d2(p.pos, tg.pos) > R.tagRadius || std::fabs(p.pos.y - tg.pos.y) > 2.5f) continue;
-                    if (p.team == tg.team) { if(m.mode!=PVP_JUGGERNAUT&&!pvpRocketArenaMode(m.mode))p.score += 10; events.push_back({ ModeEvent::TAG_DENY, p.id, tg.victim }); addPoints(m, p.id, 50); }
-                    else { m.teamScore[p.team ? 1 : 0]++; p.score += 50; p.objective++; events.push_back({ ModeEvent::TAG_CONFIRM, p.id, tg.victim }); addPoints(m, p.id, 100); }
-                    gone = true;
-                    break;
-                }
-            }
-            if (gone) tags.erase(tags.begin() + i); else i++;
-        }
-    }
     // ---------------- Hardpoint
     if (m.mode == PVP_HP) {
         std::vector<int> ord = modeHillOrder(R);
@@ -344,7 +321,7 @@ std::vector<int> ModeState::tickMode(PvpMatch& m, float dt, const std::function<
                 if (!p.present || !p.alive || d2(p.pos, c.pos) > 1.8f) continue;
                 if (c.reward == CR_HEALTH || c.reward == CR_AMMO) rewards.push_back({ p.id, c.reward });
                 else addStreak(p.id, c.reward == CR_UAV ? STK_UAV : STK_SENTRY);
-                if(m.mode!=PVP_JUGGERNAUT&&!pvpRocketArenaMode(m.mode))p.score += 10;
+                if(!pvpRocketArenaMode(m.mode))p.score += 10;
                 events.push_back({ ModeEvent::CRATE_CLAIMED, c.reward, p.id });
                 gone = true;
                 break;
@@ -400,9 +377,8 @@ std::string modeEncode(const PvpMatch& m) {
       << ' ' << s.hpIndex << ' ' << ds(s.hpLeft) << ' ' << s.hpOwner << ' ' << (s.hpContested ? 1 : 0)
       << ' ' << ds(std::max(0.0f, s.uavUntil[0] - m.t)) << ' ' << ds(std::max(0.0f, s.uavUntil[1] - m.t))
       << ' ' << ds(std::max(0.0f, s.cuavUntil[0] - m.t)) << ' ' << ds(std::max(0.0f, s.cuavUntil[1] - m.t));
-    size_t n = std::min<size_t>(s.tags.size(), 10);
+    size_t n = 0;                       // reserved dog-tag count (Kill Confirmed was removed)
     o << ' ' << n;
-    for (size_t i = 0; i < n; i++) { const ModeTag& t = s.tags[i]; o << ' ' << t.id << ' ' << t.victim << ' ' << t.team << ' ' << t.pos.x << ' ' << t.pos.y << ' ' << t.pos.z << ' ' << ds(t.expire - m.t); }
     n = std::min<size_t>(s.crates.size(), 4);
     o << ' ' << n;
     for (size_t i = 0; i < n; i++) { const ModeCrate& c = s.crates[i]; o << ' ' << c.id << ' ' << c.owner << ' ' << c.team << ' ' << c.reward << ' ' << c.pos.x << ' ' << c.pos.y << ' ' << c.pos.z << ' ' << ds(c.landT - m.t) << ' ' << ds(c.expire - m.t); }
@@ -429,9 +405,8 @@ bool modeDecode(const char* line, PvpMatch& m) {
     s.uavUntil[0] = m.t + u0 / 10.0f; s.uavUntil[1] = m.t + u1 / 10.0f;
     s.cuavUntil[0] = m.t + c0 / 10.0f; s.cuavUntil[1] = m.t + c1 / 10.0f;
     if (s.attackers < 0 || s.attackers > 1) return false;
-    s.tags.clear(); s.crates.clear(); s.sentries.clear(); s.pls.clear();
-    if (!(in >> n) || n > 10) return false;
-    for (size_t i = 0; i < n; i++) { ModeTag t; int e; if (!(in >> t.id >> t.victim >> t.team >> t.pos.x >> t.pos.y >> t.pos.z >> e)) return false; t.expire = m.t + e / 10.0f; s.tags.push_back(t); }
+    s.crates.clear(); s.sentries.clear(); s.pls.clear();
+    if (!(in >> n) || n != 0) return false;          // reserved dog-tag count
     if (!(in >> n) || n > 4) return false;
     for (size_t i = 0; i < n; i++) { ModeCrate c; int l, e; if (!(in >> c.id >> c.owner >> c.team >> c.reward >> c.pos.x >> c.pos.y >> c.pos.z >> l >> e)) return false; c.landT = m.t + l / 10.0f; c.expire = m.t + e / 10.0f; s.crates.push_back(c); }
     if (!(in >> n) || n > 16) return false;
@@ -447,7 +422,6 @@ bool modeDecode(const char* line, PvpMatch& m) {
     }
     s.events = m.ms.events; s.hits = m.ms.hits; s.rewards = m.ms.rewards; s.use = m.ms.use;
     for(const auto& sentry:s.sentries)s.nextId=std::max(s.nextId,sentry.id+1);
-    for(const auto& tag:s.tags)s.nextId=std::max(s.nextId,tag.id+1);
     for(const auto& crate:s.crates)s.nextId=std::max(s.nextId,crate.id+1);
     m.ms = s;
     if (m.mode == PVP_SND) { m.teamScore[0] = s.wins[0]; m.teamScore[1] = s.wins[1]; }

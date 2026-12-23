@@ -465,8 +465,6 @@ struct Enemy {
     float animCrouch = 0, animCrouchV = 0;     // soldier crouch (hiding / taking cover), spring
     bool gunshipOperator = false;              // seated tablet/drone controller pose
     bool huntHunter = false;
-    bool juggernautArmor = false;
-    float juggernautIntegrity = 1.0f;           // presentation only: health / armor-role maximum
     float gunshipSit = 0, gunshipSitV = 0;      // smooth controller seating / standing transition
     int raceSeat=-1;
     float racePitch=0,raceRoll=0,raceYaw=0;
@@ -751,7 +749,6 @@ class Game {
     friend void operatorHandsNativeProbe(Game&,float);
     friend void classicAkNativeProbe(Game&,float);
     friend void deagleNativeProbe(Game&,float);
-    friend void juggernautNativeProbe(Game&,float);
     friend int runRocketRiotGameTests(Game&);
     friend int runRocketRiotEventTests(Game&);
     friend int runRocketRiotEventNetTests(Game&);
@@ -1564,14 +1561,8 @@ private:
     std::array<int, armory::GUN_SLOTS> infectionGuns{{W_M4, W_DEAGLE, W_SPAS, W_M24}};   // the survivor's class for this life
     int infectionSidearm() const;       // the first pistol carried, else gun 2 (the antidote gun is drawn with it)
     int infectionSpareAmmo() const;     // bit 0: a long gun has a full spare magazine, bit 1: a pistol does
-    bool juggernautOn() const;
-    void juggernautUpdate(float dt);
-    void juggernautHud();
-    void juggernautDrawWorld();
     float pvpMaxHealth(int id) const;
     float pvpMaxArmor(int id) const;
-    float juggernautAnnounce=0;
-    int juggernautSeenEvent=-1, juggernautAppliedEvent=-1, juggernautAppliedEpoch=-1;
     HuntState hunt;
     HuntRotation huntRotation;
     HuntNetRuntime huntNet;
@@ -1683,6 +1674,7 @@ private:
     int worldWarLife=0,worldWarEpoch=0,worldWarAppliedTeam=-1;
     bool pvpEvolutionOn() const;
     bool pvpEvolutionAllowedWeapon(int weapon) const;
+    bool openArsenalFixture=false;   // tests and capture probes only: every registered weapon may be held
     void pvpEvolutionSyncLoadout(bool force=false);
     void pvpEvolutionHud();
     EvoDogState evoDogs;

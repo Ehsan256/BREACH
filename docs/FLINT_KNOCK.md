@@ -67,8 +67,7 @@ easing to 45% at 40 m, 35% for brutes/tanks/hosts. No knockdown.
   load ("added since that save" in `progression.cpp`).
 - **Evolution:** not in the gun ladder; its launch and one-ball reload do not fit
   a one-kill-per-stage race.
-- **Other modes** follow existing rules: open-arsenal modes (Juggernaut,
-  Christmas, Death Race rows) include it; mode-assigned kits (WWII,
+- **Other modes** follow existing rules: open-arsenal modes (Christmas, Death Race rows) include it; mode-assigned kits (WWII,
   Infection, Hunt, Rocket Riot) do not. There is no weapon drop/pickup
   system in BREACH, so none was added.
 - **Bots** use it generically (open arsenals) with the

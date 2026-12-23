@@ -58,8 +58,6 @@ void Game::modesOnEvent(const ModeEvent& e) {
             if (state == ST_PLAY && pvpm.mode == PVP_SND) pvpApplyLocalSpawn();
             break;
         case ModeEvent::SWAP: addFeed("SIDES SWAPPED", gold); break;
-        case ModeEvent::TAG_CONFIRM: addFeed(e.a == me ? "KILL CONFIRMED" : nameOf(e.a) + " CONFIRMED A KILL", gold); break;
-        case ModeEvent::TAG_DENY: addFeed(e.a == me ? "KILL DENIED" : nameOf(e.a) + " DENIED A TAG", white); break;
         case ModeEvent::STREAK_EARNED: if (e.a == me) addFeed(std::string(STREAK_NAMES[clampInt(e.b, 0, STK_COUNT - 1)]) + " READY - PRESS " + keyName(g_set.key[ACT_STREAK]), gold); break;
         case ModeEvent::STREAK_USED: addFeed(nameOf(e.a) + " CALLED IN " + STREAK_NAMES[clampInt(e.b, 0, STK_COUNT - 1)], white); break;
         case ModeEvent::CRATE_CLAIMED:
@@ -160,8 +158,6 @@ void Game::modesDrawHud() {
             hud.rect(bx, by, bw * prog, 8.0f * ui, ms.planter >= 0 ? Vec4(1, 0.7f, 0.2f, 1) : Vec4(0.3f, 0.8f, 1, 1));
             C(by + 10.0f * ui, 0.4f, white, ms.planter >= 0 ? "PLANTING" : "DEFUSING");
         }
-    } else if (pvpm.mode == PVP_KC) {
-        C(oy, 0.45f, dim, "COLLECT ENEMY TAGS TO CONFIRM - GRAB YOURS TO DENY");
     } else if (pvpm.mode == PVP_HP) {
         std::vector<int> ord = modeHillOrder(*pvpm.rules);
         int zi = ord.empty() ? 0 : ord[ms.hpIndex % ord.size()];
@@ -202,7 +198,6 @@ void Game::modesMinimap(float mx, float my, float msz, float span, float padX, f
         hud.centered(fontSmall,q.x,q.y-5*ui,.33f*ui,color,std::string(1,letter));elevation(q,at.y,color);
     };
     if(pvpm.active) {
-        for(const auto& t:ms.tags){Vec2 q=M(t.pos);diamond(q,3,t.team==myTeam?ally:gold);}
         for(const auto& c:ms.crates){Vec2 q=M(c.pos);hud.rect(q.x-4*ui,q.y-1.5f*ui,8*ui,3*ui,{.4f,1,.4f,1});hud.rect(q.x-1.5f*ui,q.y-4*ui,3*ui,8*ui,{.4f,1,.4f,1});}
         for(const auto& s:ms.sentries){Vec2 q=M(s.pos);diamond(q,4,sideColor(s.team));hud.rect(q.x-1*ui,q.y-2*ui,2*ui,4*ui,sideColor(s.team));}
     }
@@ -333,7 +328,6 @@ void Game::modesDrawWorld() {
         cubeMesh.draw();
     };
     float bob = std::sin(pvpm.t * 3.0f) * 0.08f;
-    for (auto& t : ms.tags) box(t.pos + Vec3(0, 0.6f + bob, 0), Vec3(0.18f, 0.26f, 0.04f), t.team == myTeam ? Vec3(0.6f, 2.0f, 3.0f) : Vec3(3.0f, 1.8f, 0.5f));
     for (auto& c : ms.crates) {
         float fall = std::max(0.0f, c.landT - pvpm.t);
         box(c.pos + Vec3(0, 0.3f + fall * 12.0f, 0), Vec3(0.7f, 0.6f, 0.7f), Vec3(0.25f, 0.35f, 0.18f));

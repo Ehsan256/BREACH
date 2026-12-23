@@ -90,9 +90,8 @@ bool Game::airPrepareStrike(AirStrike& s,const GunshipFlight& flight){
     return valid>0;
 }
 
-int Game::gadgetPoolSize() const {return deathRaceOn()||skyfallOn()||infectionOn()||christmasOn()||rocketArenaOn()||knifeModeOn()?0:huntOn()?3:pvpEvolutionOn()?2:juggernautOn()?GT_COUNT:worldWarOn()?5:pvpOn()?9:7;}
+int Game::gadgetPoolSize() const {return deathRaceOn()||skyfallOn()||infectionOn()||christmasOn()||rocketArenaOn()||knifeModeOn()?0:huntOn()?3:pvpEvolutionOn()?2:worldWarOn()?5:pvpOn()?9:7;}
 int Game::gadgetPoolSlot(int slot) const {
-    if(juggernautOn())return clampInt(slot,0,GT_COUNT-1);
     if(huntOn())return clampInt(slot,GT_FRAG,GT_SMOKE);
     if(pvpEvolutionOn())return slot==1?GT_DECOY:GT_DRONE;
     if(worldWarOn()){const int v[]={GT_FRAG,GT_SMOKE,GT_AIR,GT_GUNSHIP,GT_ANTIAIR};return v[clampInt(slot,0,4)];}

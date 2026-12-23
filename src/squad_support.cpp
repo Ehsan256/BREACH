@@ -230,7 +230,7 @@ void Game::squadDraw(const Mat4& vp) {
         const float bar=down?progress:clampf(hp/100.f,0,1);
         hud.rect(box.x+7*u,y+36*u,panelWidth-14*u,3*u,{0,0,0,.6f});hud.rect(box.x+7*u,y+36*u,(panelWidth-14*u)*bar,3*u,c);row++;
     };
-    const bool modeCard=knockoutOn()||christmasOn()||juggernautOn();
+    const bool modeCard=knockoutOn()||christmasOn();
     if(!modeCard)for(const auto& peer:net.players())if(!peer.local&&squadFriendly(peer.id)) {
         bool alive=peer.alive,down=peer.id>0&&peer.id<REVIVE_SLOTS&&revive[peer.id].downed;float hp=peer.health,progress=down?revive[peer.id].progress:0;Vec3 pos(peer.x,peer.y,peer.z);
         if(pvpOn())if(const auto* p=pvpm.find(peer.id)){alive=p->alive;hp=p->health;pos=p->pos;}

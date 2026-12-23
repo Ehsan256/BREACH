@@ -57,7 +57,7 @@ void poolAddWater(Traversal& t) {
 
 PvpRules poolRules(const MapDef& d) {
     PvpRules r;
-    r.modeMask=(1u<<PVP_TDM)|(1u<<PVP_FFA)|(1u<<PVP_KC)|
+    r.modeMask=(1u<<PVP_TDM)|(1u<<PVP_FFA)|
         (1u<<PVP_HP)|(1u<<PVP_EVOLUTION)|(1u<<PVP_KNIVES);
     r.dangerRadius=7.f;r.losRange=65.f;
     for(int team=0;team<2;team++)for(const Vec3& p:team?d.teamB:d.teamA)

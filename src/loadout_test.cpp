@@ -35,7 +35,7 @@ int runLoadoutTests(Game&) {
         };
         auto full = [&](const LoadoutPolicy& p) { return all(p, loadout::EDITABLE, SLOT_GUNS, SLOT_STREAKS) && p.kit == KIT_PLAYER && p.splitEquipment && !p.stockBuilds; };
         bool open = full(policy(MODE_SURVIVAL, -1)) && full(policy(MODE_ZOMBIE, -1)) && full(policy(MODE_PRACTICE, -1)) && full(policy(MODE_DEATHMATCH, -1));
-        for (int mode : {PVP_TDM, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_CASTEL, PVP_TRAIN}) open &= full(policy(MODE_PRACTICE, mode));
+        for (int mode : {PVP_TDM, PVP_FFA, PVP_DOM, PVP_SND, PVP_HP, PVP_CASTEL, PVP_TRAIN}) open &= full(policy(MODE_PRACTICE, mode));
         check("solo and ordinary PvP modes allow a full create-a-class", open);
         check("only Practice offers the all-weapons option",
             policy(MODE_PRACTICE, -1).allWeaponsOption && !policy(MODE_SURVIVAL, -1).allWeaponsOption && !policy(MODE_PRACTICE, PVP_TDM).allWeaponsOption);
@@ -45,9 +45,8 @@ int runLoadoutTests(Game&) {
         const auto ww2 = policy(MODE_PRACTICE, PVP_WW2);
         check("World War fixes faction weapons and keeps the rest", all(ww2, loadout::FIXED, SLOT_GUNS, SLOT_MELEE) &&
             all(ww2, loadout::EDITABLE, SLOT_LETHAL, SLOT_STREAKS) && ww2.kit == KIT_WORLD_WAR && ww2.stockBuilds && ww2.net == ARMORY_NET_WW2);
-        const auto challenger = policy(MODE_PRACTICE, PVP_JUGGERNAUT), boss = policy(MODE_PRACTICE, PVP_JUGGERNAUT, ROLE_JUGGERNAUT);
-        check("Juggernaut challengers choose a class and the Juggernaut cannot", full(challenger) && !boss.anyEditable() &&
-            challenger.net == ARMORY_NET_JUGGERNAUT);
+        const auto santa = policy(MODE_PRACTICE, PVP_CHRISTMAS);
+        check("Christmas assigns its kit and accepts any registered weapon", santa.net == ARMORY_NET_JUGGERNAUT && !santa.anyEditable());
         const auto survivor = policy(MODE_PRACTICE, PVP_INFECTION), infected = policy(MODE_PRACTICE, PVP_INFECTION, ROLE_INFECTED);
         check("Infection survivors choose guns without explosives, perks and streaks; the infected nothing",
             all(survivor, loadout::EDITABLE, SLOT_GUNS, SLOT_GUNS) && all(survivor, loadout::HIDDEN, SLOT_MELEE, SLOT_FIELD_UPGRADE) &&

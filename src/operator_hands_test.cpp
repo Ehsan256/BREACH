@@ -120,9 +120,9 @@ int runOperatorHandsTests(Game&) {
     g_set.vmPreset=0;g_set.vmOffX=g_set.vmOffY=g_set.vmOffZ=0;g_set.vmFov=62;
     auto fixture=std::make_unique<Game>();Game& g=*fixture;
     g.mute=true;g.state=ST_PLAY;g.gameMode=MODE_PRACTICE;g.waveScaling=false;
-    // Juggernaut explicitly permits the complete roster, including WWII,
-    // signature and Evolution guns, while preserving finite ammunition.
-    g.pvpm.active=true;g.pvpm.mode=PVP_JUGGERNAUT;g.liveLoadout.perks={};
+    // The fixture permits the complete roster, including WWII, signature and
+    // Evolution guns, while preserving finite ammunition.
+    g.pvpm.active=true;g.pvpm.mode=PVP_TDM;g.openArsenalFixture=true;g.liveLoadout.perks={};
     g.width=1600;g.height=900;g.colliders.clear();g.ramps.clear();g.buildCollisionGrid();
     auto setup=[&](int weapon) {
         g.curWeapon=weapon;g.weapons[weapon]=WeaponState();auto& w=g.weapons[weapon];
@@ -528,12 +528,8 @@ int runOperatorHandsTests(Game&) {
         fov[i++]=g.currentFov();
     }
     check("steady ADS optical settling agrees at 15, 60 and 240 FPS",std::fabs(fov[0]-fov[1])<.0003f&&std::fabs(fov[1]-fov[2])<.0003f);
-    // Hands follow the same operator ownership as world models. In particular,
-    // becoming the Juggernaut must not recolor every other participant's arms.
-    g_set.skin=3;g.pvpm.mode=PVP_JUGGERNAUT;g.pvpm.juggernautId=g.pvpLocalId();
-    check("armored Juggernaut uses neutral tactical hands",g.viewHandSkin()==4);
-    g.pvpm.juggernautId=g.pvpLocalId()+1;
-    check("Juggernaut challenger retains the selected Farah hands",g.viewHandSkin()==3);
+    // Hands follow the same operator ownership as world models.
+    g_set.skin=3;g.pvpm.mode=PVP_TDM;check("an ordinary mode shows the selected Farah hands",g.viewHandSkin()==3);
     g.pvpm.mode=PVP_WW2;check("WWII uses neutral tactical hands",g.viewHandSkin()==4);
     g.pvpm.mode=PVP_TDM;g_set.skin=-1;check("invalid operator safely selects the neutral pair",g.viewHandSkin()==4);
     g_set.skin=1;check("returning to a normal mode restores the selected Price pair",g.viewHandSkin()==1);

@@ -74,9 +74,8 @@ with restrained olive joint and cuff bands. The default pair uses softer
 leather and narrow seam accents. These details are mapped onto the sculpted
 three-dimensional surface.
 
-`Game::viewHandSkin()` follows the player's selected operator. The local
-Juggernaut and WWII soldiers use the neutral pair; other Juggernaut challengers
-retain their own selection. Leaving those roles restores the chosen operator.
+`Game::viewHandSkin()` follows the player's selected operator. WWII
+soldiers use the neutral pair. Leaving that mode restores the chosen operator.
 Invalid selections also use the neutral pair. `viewHandSelect()` rebuilds the
 hand/sleeve meshes when that selection changes while retaining cached material
 textures; shutdown releases the texture cache.

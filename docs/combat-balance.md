@@ -272,8 +272,7 @@ wider route when one exists. Recovery/separation also respect body scale.
 Offline competitive setup offers 0–7 bots. They participate in the normal match
 roster, use finite magazines and reloads, receive managed respawns, and use the
 same armor, health, friendly-fire and protection rules as players. Domination bots
-spread priorities across points; Hardpoint bots capture/rotate; Kill Confirmed bots
-collect/deny tags; S&D bots retrieve, plant, defend and defuse. Human LAN rosters
+spread priorities across points; Hardpoint bots capture/rotate; S&D bots retrieve, plant, defend and defuse. Human LAN rosters
 remain separate. Spawn selection avoids stacking teammates when another candidate
 in the selected safety tier is available. Bot aim/balance needs human playtesting.
 

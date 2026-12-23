@@ -5,7 +5,7 @@
 #include <cmath>
 
 void Game::evoDecoyDrawWorld() {
-    if(!(pvpEvolutionOn()||juggernautOn())||pvpm.over)return;
+    if(!pvpEvolutionOn()||pvpm.over)return;
     float planes[6][4];
     for(int axis=0;axis<3;axis++)for(int side=0;side<2;side++) {
         float* p=planes[axis*2+side];for(int col=0;col<4;col++)p[col]=sceneFrame.vp.m[col*4+3]+(side?-1.f:1.f)*sceneFrame.vp.m[col*4+axis];
@@ -20,8 +20,6 @@ void Game::evoDecoyDrawWorld() {
         if(fade>=1)continue;
         if(!d.actor)d.actor=std::make_shared<Enemy>();
         Enemy& actor=*d.actor;actor.pos=d.visualPos;actor.yaw=d.yaw;actor.alive=true;
-        actor.juggernautArmor=juggernautOn()&&d.owner==pvpm.juggernautId;
-        actor.juggernautIntegrity=1;
         actor.operatorId=d.skin;actor.operatorWeapon=d.weapon;actor.passive=true;actor.faceId=0;
         actor.seed=.37f+(d.owner%10);actor.presentation.flags=0;actor.muzzleFlash=0;actor.operatorPitch=0;
         enemyAnimUpdate(actor,clampf(frameTime,0,.1f),gameTime);
@@ -30,7 +28,6 @@ void Game::evoDecoyDrawWorld() {
         const float rise=smoothstepf(0,.33f,age),scale=std::max(.025f,rise*(1-fade));
         const Mat4 effect=Mat4::translation(actor.pos)*Mat4::scaling({1.f-fade*.45f,scale,1.f-fade*.45f})*Mat4::translation(-actor.pos);
         EnemyLook look=enemyLookFor(0,actor.seed);applySkinLook(look,d.skin);
-        if(actor.juggernautArmor)look=enemyLookForEnemy(actor);
         // Opaque, textured operator geometry supplies the actual deception.
         // Only the launch and break expose the cyan projector material.
         const float hologram=std::max(1-rise,fade);
@@ -90,7 +87,7 @@ void Game::evoDecoyDrawWorld() {
 }
 
 void Game::evoDecoyDrawHud() {
-    if(!(pvpEvolutionOn()||juggernautOn())||pvpm.over||state!=ST_PLAY)return;
+    if(!pvpEvolutionOn()||pvpm.over||state!=ST_PLAY)return;
     const bool broke=evoDecoy.disruptedUntil>pvpm.t;
     const float left=(broke?evoDecoy.disruptedUntil:evoDecoy.bannerUntil)-pvpm.t;
     if(left<=0)return;

@@ -31,15 +31,11 @@ inline bool pvpModeRetired(int mode) { return mode == PVP_KC || mode == PVP_HUNT
 constexpr unsigned PVP_RETIRED_MASK = (1u << PVP_KC) | (1u << PVP_HUNT) | (1u << PVP_JUGGERNAUT) | (1u << PVP_RETIRED_18);
 inline bool pvpFixedArenaMode(int mode) { return mode == PVP_DEATH_RACE || mode == PVP_CHRISTMAS || mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT || mode == PVP_SKYFALL; }
 inline bool pvpRocketArenaMode(int mode) { return mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT; }
-inline bool pvpIndividualMode(int mode) { return mode == PVP_CHRISTMAS || mode == PVP_FFA || mode == PVP_EVOLUTION || mode == PVP_KNIVES || mode == PVP_JUGGERNAUT || mode == PVP_ROCKET_RIOT || mode == PVP_SKYFALL; }
+inline bool pvpIndividualMode(int mode) { return mode == PVP_CHRISTMAS || mode == PVP_FFA || mode == PVP_EVOLUTION || mode == PVP_KNIVES || mode == PVP_ROCKET_RIOT || mode == PVP_SKYFALL; }
 inline bool pvpDronesInMode(int mode) { return mode != PVP_DEATH_RACE && mode != PVP_CHRISTMAS && mode != PVP_HUNT && mode != PVP_WW2 && mode != PVP_INFECTION && mode != PVP_SKYFALL && !pvpRocketArenaMode(mode); }
 extern const char* const PVP_MODE_NAMES[PVP_COUNT];
 extern const char* const PVP_MODE_DESC[PVP_COUNT];
 static const int PVP_MAX_PLAYERS = 16;
-constexpr int PVP_JUGGERNAUT_KILL_POINTS = 25;
-constexpr int PVP_JUGGERNAUT_MAX_HEALTH = 2400;
-constexpr float PVP_JUGGERNAUT_ARMOR = 150.f;
-constexpr float PVP_JUGGERNAUT_PROTECTION = .75f;
 
 struct PvpSpawn { Vec3 pos; float yaw = 0; };
 struct PvpPoint { Vec3 pos; float radius = 4.5f; char name = 'A'; };
@@ -63,7 +59,7 @@ struct PvpRules {
     std::vector<PvpPoint> sites;                    // optional authored bomb sites (default: points A and B)
     std::vector<int> hpOrder;                       // optional hardpoint rotation (indices into points)
     float sndRound = 100, sndFreeze = 5, sndPlant = 4, sndDefuse = 7, sndBomb = 40, sndInter = 5;
-    float hpRotate = 60, tagLife = 30, tagRadius = 1.6f;
+    float hpRotate = 60;
     // Explicitly authored homes: Castel never borrows an opposing or courtyard spawn.
     bool castleAuthored = false;
     bool huntAuthored = false;
@@ -89,7 +85,6 @@ struct PvpRules {
         if (mode == PVP_KNOCKOUT && (!knockoutAuthored || team[0].empty() || team[1].empty())) return false;
         if (mode == PVP_HUNT && !huntAuthored) return false;
         if (mode == PVP_TRAIN && !trainAuthored) return false;
-        if (mode == PVP_JUGGERNAUT && (trainAuthored || ffa.empty())) return false;
         if (mode == PVP_ROCKET_RIOT) {
             if(!riotAuthored || ffa.empty() || points.size()<2 || points.size()>8 || !std::isfinite(riotRotate+riotVertical) || riotRotate<5 || riotRotate>300 || riotVertical<=0 || riotVertical>8) return false;
             for(const auto& p:points)if(!std::isfinite(p.pos.x+p.pos.y+p.pos.z+p.radius)||p.radius<1||p.radius>20)return false;
@@ -150,7 +145,6 @@ struct PvpPlayer {
     bool connected = true; // host transport state; a reclaimable body remains present
     int kills = 0, deaths = 0, score = 0, headshots = 0, shots = 0, hits = 0, objective = 0, teamKills = 0;
     int evolutionStage = 0;
-    int juggernautTurns = 0;       // host-only fair replacement ordering, reset each match
     PvpEvolutionRun evolution;
     InfectionPlayer infection;
     float damage = 0;
@@ -193,7 +187,6 @@ struct PvpSnapshot {                           // what the host broadcasts ("PV"
     int mode = 0; bool over = false; int winnerTeam = -1, winnerPlayer = -1;
     float t = 0, timeLeft = 0; int teamScore[2] = { 0, 0 };
     int castleCarrier[2] = { -1, -1 }; // indexed by flag team; -1 means on its fourth-floor stand
-    int juggernautId = -1, juggernautEvent = 0, juggernautHealth = 600;
     int riotZone = 0, riotEvent = 0, riotOccupant = -1;
     bool riotContested = false, riotOvertime = false, riotWaiting = true;
     float riotZoneLeft = 25.f, riotProgress = 0;
@@ -217,9 +210,6 @@ struct PvpMatch {
     float t = 0, timeLeft = 0;
     int teamScore[2] = { 0, 0 };
     int castleCarrier[2] = { -1, -1 };
-    int juggernautId = -1, juggernautEvent = 0, juggernautHealth = 600;
-    int juggernautLast = -1;
-    float juggernautSecond = 0;
     int riotZone = 0, riotEvent = 0, riotOccupant = -1;
     bool riotContested = false, riotOvertime = false, riotWaiting = true;
     float riotZoneLeft = 25.f, riotProgress = 0;
@@ -241,7 +231,6 @@ struct PvpMatch {
     bool teamMode() const { return !pvpIndividualMode(mode) && !(raceSolo && mode == PVP_DEATH_RACE); }
     bool sameSide(const PvpPlayer& a, const PvpPlayer& b) const {
         if (a.id == b.id) return true;
-        if (mode == PVP_JUGGERNAUT) return a.id != juggernautId && b.id != juggernautId;
         return teamMode() && a.team == b.team;
     }
     bool isProtected(int id) const;
@@ -277,12 +266,6 @@ struct PvpMatch {
     PvpSnapshot snapshot() const;
     void apply(const PvpSnapshot& s);                     // client side
     int leaderScore() const;
-    int juggernautParticipants() const;
-    int juggernautMaxHealth() const;
-    // Host only. Prefer a living killer; otherwise rotate among players with the
-    // fewest role acquisitions. A grant changes vitals, never life or equipment.
-    bool juggernautAssign(int preferred = -1);
-    void juggernautTick(float dt);
     int knockoutParticipants(int team) const;
     void knockoutTick(float dt);
     bool knockoutGoal(int team,int scorer);

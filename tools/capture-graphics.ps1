@@ -43,9 +43,6 @@ $tierArgs=@{VeryLow=@(0,'0.65');Low=@(0,'0.75');Medium=@(1,'0.85');High=@(2,'1.0
 $poses=[ordered]@{}
 $poses['settings-video']=@{Map=2;PlayerView=$true;Environment='MW4_PAUSE=2;MW4_MENUPAGE=3,2,0'}
 # Main's deterministic gameplay probes share the same isolated capture/evidence path.
-foreach($scene in @('challenger','armor_rear','owner')) {
-    $poses["juggernaut-$scene"]=@{Map=11;PlayerView=$true;ExtraArguments='--mode 2';Environment="MW4_VMDBG=nofire;MW4_JUGGERNAUT_PROBE=$scene"}
-}
 foreach($scene in @('arena','breach','reload')) {
     $poses["riot-$scene"]=@{Map=28;PlayerView=$true;ExtraArguments='--mode 2';Environment="MW4_VMDBG=nofire;MW4_RIOT_PROBE=$scene"}
 }

@@ -63,8 +63,8 @@ int runLobbyTests() {
         report("Evolution advertises as its own lobby mode",lobbyDecodeInfo(lobbyEncodeInfo(t,10).c_str(),t2,tok)&&t2.mode==LM_EVOLUTION&&!strcmp(LOBBY_MODE_NAMES[t2.mode],"EVOLUTION"));
         t.mode=LM_HUNT;t.mapId=22;t.mapName="BLACKWATER";
         report("Hunt advertises distinctly on its authored campaign map",lobbyDecodeInfo(lobbyEncodeInfo(t,11).c_str(),t2,tok)&&t2.mode==LM_HUNT&&t2.mapId==22&&!strcmp(LOBBY_MODE_NAMES[t2.mode],"HUNT"));
-        t.mode=lobbyModeForPvp(PVP_JUGGERNAUT);t.name="RELAY";
-        report("Juggernaut discovery retains its dedicated mode and readable name",lobbyDecodeInfo(lobbyEncodeInfo(t,12).c_str(),t2,tok)&&t2.mode==LM_JUGGERNAUT&&!strcmp(LOBBY_MODE_NAMES[t2.mode],"JUGGERNAUT RELAY"));
+        t.mode=LM_JUGGERNAUT;t.name="RELAY";
+        report("a listing of the removed Juggernaut mode still decodes under its reserved name",lobbyDecodeInfo(lobbyEncodeInfo(t,12).c_str(),t2,tok)&&t2.mode==LM_JUGGERNAUT&&!strcmp(LOBBY_MODE_NAMES[t2.mode],"JUGGERNAUT RELAY"));
         report("relay and role-assigned lobbies suppress manual team controls",!lobbyUsesTeams(LM_JUGGERNAUT)&&!lobbyUsesTeams(LM_FFA)&&!lobbyUsesTeams(LM_EVOLUTION)&&!lobbyUsesTeams(LM_HUNT)&&lobbyUsesTeams(LM_WW2)&&lobbyUsesTeams(LM_CASTEL)&&lobbyUsesTeams(LM_TDM));
         report("appending relay preserves established lobby wire identifiers",LM_HUNT==12&&LM_JUGGERNAUT==13&&lobbyModeForPvp(PVP_EVOLUTION)==LM_EVOLUTION&&lobbyModeForPvp(PVP_HUNT)==LM_HUNT&&lobbyModeForPvp(PVP_DOM)==LM_DOM);
         t.mode=lobbyModeForPvp(PVP_ROCKET_RIOT);t.name="RIOT";t.mapId=28;t.mapName="BLAST FOUNDRY";

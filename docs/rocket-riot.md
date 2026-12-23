@@ -153,7 +153,6 @@ be recorded separately for the tested executable.
 .\Breach.exe --rocket-riot-event-nettest --mute
 .\Breach.exe --rocket-riot-movement-test --mute
 .\Breach.exe --menu-test --mute
-.\Breach.exe --juggernaut-test --mute
 .\Breach.exe --alltests --mute
 ```
 

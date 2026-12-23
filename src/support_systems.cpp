@@ -26,8 +26,7 @@ int Game::equipmentType(int slot) const {
     if (slot == 1) return worldWarOn() ? GT_SMOKE : liveLoadout.tactical;
     int field = liveLoadout.fieldUpgrade;
     if (worldWarOn()) return GT_ANTIAIR;
-    if (juggernautOn()) return field;
-    if (field == GT_DECOY) field = GT_DRONE;                                   // the decoy only exists in Juggernaut / Evolution
+    if (field == GT_DECOY) field = GT_DRONE;                                   // the decoy only exists in Evolution
     if (!pvpOn() && (field == GT_DRONE || field == GT_SENTRY)) field = GT_DSHK;   // PvP-only devices
     return field;
 }

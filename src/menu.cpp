@@ -25,11 +25,6 @@
 #include <vector>
 
 int extractionMapId();
-int menuJuggernautMap() {
-    if(poolAssetsAvailable())return poolMapId();
-    if(const auto* map=mapDefByKey("shipment"))return map->id;
-    return 0;
-}
 int menuFixedArenaMap(int pvp,int current) {
     // Death Race has two circuits, so an already chosen one stays chosen.
     return pvp==PVP_DEATH_RACE?(isDeathRaceMap(current)?current:deathRaceMapId()):pvp==PVP_CHRISTMAS?christmasMapId():pvp==PVP_KNOCKOUT?knockoutMapId():pvp==PVP_SKYFALL?skyfallMapId():rocketRiotMapId();
@@ -533,7 +528,6 @@ void Game::menuAdjust(int id, int dir) {
             if(gameMode==MODE_DEATHMATCH&&pvpFixedArenaMode(pvpSel))break;
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)break;
             if (armory::activeLoadout(prog::g_prof.inventory)) { menuNotice="ACTIVE LOADOUT CONTROLS YOUR WEAPONS - OPEN LOADOUTS"; menuNoticeT=4; break; }
-            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_JUGGERNAUT){startWeapon=(startWeapon+1+dir+WEAPON_COUNT+1)%(WEAPON_COUNT+1)-1;break;}
             if (startWeapon >= 0 && !operatorCanUseWeapon(startWeapon,g_set.skin)) startWeapon=-1;
             if(dir>0) startWeapon=startWeapon<0 ? W_M4 : (startWeapon==signatureWeapon(g_set.skin)?-1:nextOperatorWeapon(startWeapon,1,g_set.skin));
             else startWeapon=startWeapon<0 ? signatureWeapon(g_set.skin) : (startWeapon==W_M4?-1:nextOperatorWeapon(startWeapon,-1,g_set.skin));
@@ -1412,16 +1406,13 @@ void Game::drawWeaponPanel(float x, float y, float w, float h, int sel, int equi
     bakeWeaponIcons();
     const float us = clampf((float)height / 900.0f, 0.7f, 1.5f);
     WpLay L = wpLayout(x, y, w, h, compact);
-    const bool allWeapons=gameMode==MODE_DEATHMATCH&&pvpSel==PVP_JUGGERNAUT;
-    const int rows=weaponRows(),visible=allWeapons?std::min(8,rows):rows;
-    int selectedRow=0;for(int row=0;row<rows;row++)if(weaponSlot(row)==sel)selectedRow=row;
-    const int first=allWeapons?clampInt(selectedRow-visible/2,0,rows-visible):0;
-    L.rowH=(h-L.hdr)/std::max(1,visible);
+    const int rows=weaponRows();
+    L.rowH=(h-L.hdr)/std::max(1,rows);
     auto A = [&](Vec4 c) { c.w *= alpha; return c; };
     hud.rect(x, y, w, h, A(Vec4(0.02f, 0.025f, 0.025f, 0.80f)));
     hud.rect(x, y, w, 2, A(Vec4(0.95f, 0.62f, 0.24f, 0.9f)));
     hud.rect(x, y, 3, h, A(Vec4(0.95f, 0.62f, 0.24f, 0.8f)));
-    if (compact) hud.text(fontSmall, x + 14, y + 6, 0.42f * us, A(Vec4(0.95f, 0.62f, 0.24f, 1)), allWeapons?"WEAPONS / "+std::to_string(selectedRow+1)+" OF "+std::to_string(rows):"WEAPONS");
+    if (compact) hud.text(fontSmall, x + 14, y + 6, 0.42f * us, A(Vec4(0.95f, 0.62f, 0.24f, 1)), "WEAPONS");
     auto icon = [&](int i, float ix, float iy, float iw, float ih, float a) {
         if (texWeaponIcon) {
             hud.setTextureRGBA(texWeaponIcon);
@@ -1431,27 +1422,22 @@ void Game::drawWeaponPanel(float x, float y, float w, float h, int sel, int equi
             hud.rect(ix + iw * 0.1f, iy + ih * 0.4f, iw * 0.8f, ih * 0.2f, Vec4(0.5f, 0.52f, 0.55f, a));
         }
     };
-    for (int row = first; row < first+visible; row++) {
+    for (int row = 0; row < rows; row++) {
         int i=weaponSlot(row);
-        float ry = L.y + L.hdr + (row-first) * L.rowH;
+        float ry = L.y + L.hdr + row * L.rowH;
         bool s = i == sel, e = i == equipped;
         if (s) {
             hud.rect(x + 6, ry + 1, L.listW, L.rowH - 2, A(Vec4(0.95f, 0.62f, 0.24f, 0.20f)));
             hud.rect(x + 6, ry + 1, 3, L.rowH - 2, A(Vec4(0.98f, 0.72f, 0.28f, 1.0f)));
         }
-        std::string chip = worldWarOn()?std::to_string(row+1):row<10?std::string(1,row<9?char('1'+row):'0'):allWeapons?"":isSignatureWeapon(i)?keyName(g_set.key[ACT_SIGNATURE]):"X";
+        std::string chip = worldWarOn()?std::to_string(row+1):row<10?std::string(1,row<9?char('1'+row):'0'):isSignatureWeapon(i)?keyName(g_set.key[ACT_SIGNATURE]):"X";
         hud.text(fontSmall, x + 16, ry + (L.rowH - 30.0f * 0.40f * us) * 0.5f - 1, 0.40f * us, A(Vec4(0.62f, 0.66f, 0.64f, 1)), chip);
         float th = std::min(L.rowH - 4.0f,56.f*us), tw = th * 2.0f;
         icon(i, x + 34, ry + 2, tw, th, alpha * (s ? 1.0f : 0.80f));
-        const float nameScale=allWeapons?hudFit(.46f*us,fontSmall.measure(WEAPONS[i].name,.46f*us),L.listW-tw-58):.46f*us;
+        const float nameScale=.46f*us;
         hud.text(fontSmall, x + 34 + tw + 8, ry + (L.rowH - 30.0f * nameScale) * 0.5f - 1, nameScale,
                  A(s ? Vec4(1.0f, 0.92f, 0.76f, 1) : Vec4(0.72f, 0.75f, 0.72f, 1)), WEAPONS[i].name);
         if (e) hud.rect(x + L.listW - 2, ry + L.rowH * 0.5f - 4, 6, 8, A(Vec4(0.45f, 0.95f, 0.5f, 1)));
-    }
-    if(allWeapons&&rows>visible) {
-        const float trackY=y+L.hdr,trackH=h-L.hdr;
-        hud.rect(x+L.listW+8,trackY,2*us,trackH,A(Vec4(.20f,.23f,.24f,1)));
-        hud.rect(x+L.listW+8,trackY+trackH*first/rows,2*us,trackH*visible/rows,A(Vec4(.95f,.62f,.24f,1)));
     }
     sel = clampInt(sel, 0, WEAPON_COUNT - 1);
     float py0 = y + 12;

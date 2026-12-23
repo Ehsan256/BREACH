@@ -162,7 +162,7 @@ void Game::updatePvpBots(float dt) {
         if(infectionOn()&&pvpm.infection.phase!=INFECTION_ACTIVE){e.vel={};weaponBurstCancel(w);bot->pos=e.pos;e.presentation.flags=0;continue;}
         // A decoy can distract a grounded bot; a body already in flight must
         // finish its collision/landing update before it can stop to investigate.
-        if((pvpEvolutionOn()||juggernautOn())&&std::fabs(e.vel.y)<.001f&&e.pos.y<=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0)+.08f&&evoDecoyBot(e,w,dt))continue;
+        if(pvpEvolutionOn()&&std::fabs(e.vel.y)<.001f&&e.pos.y<=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0)+.08f&&evoDecoyBot(e,w,dt))continue;
         const PvpPlayer* target=nullptr;float nearest=1e9f;
         const bool infected=infectionOn()&&e.zombie;
         const auto& skill=botSkillDef(pvpBotSkill(bot->id));auto& mind=e.mind;
@@ -302,7 +302,6 @@ void Game::updatePvpBots(float dt) {
                 }
             }
         }
-        if(!target&&juggernautOn()&&bot->id!=pvpm.juggernautId)if(const auto* owner=pvpm.find(pvpm.juggernautId)){goal=owner->pos;objective=true;}
         // Bots get the same brief radar information as humans. Between pulses
         // they resume their ordinary search rather than tracking through walls.
         if(!target&&pvpEvolutionOn()&&pvpm.evolutionPulseActive()) {
@@ -330,8 +329,6 @@ void Game::updatePvpBots(float dt) {
         } else if(pvpm.mode==PVP_HP) {
             auto order=modeHillOrder(*pvpm.rules);
             if(!order.empty()){int hill=ms.hpIndex+(ms.hpLeft<8&&bot->id%2==0?1:0);goal=pvpm.rules->points[order[hill%order.size()]].pos;objective=true;}
-        } else if(pvpm.mode==PVP_KC&&!ms.tags.empty()) {
-            float best=1e9f;for(const auto& tag:ms.tags){float d=flat(e.pos,tag.pos);if(d<best){best=d;goal=tag.pos;objective=true;}}
         } else if(pvpm.mode==PVP_SND) {
             auto sites=modeBombSites(*pvpm.rules);
             if(!sites.empty()) {
@@ -364,7 +361,6 @@ void Game::updatePvpBots(float dt) {
         // Pickup/interaction radii are smaller than a combat stopping distance.
         // In particular a dropped bomb needs <1.5 m, so stopping at 1.6 m stalls it.
         float stop=def.kind==1?1.4f:objective?1.1f:1.6f;
-        if(pvpm.mode==PVP_KC&&objective)stop=std::min(stop,pvpm.rules->tagRadius*.65f);
         if((pvpm.mode==PVP_SND||pvpm.mode==PVP_CASTEL)&&objective)stop=.85f;
         if(infected)stop=1.2f;
         if(follow)stop=3.5f;

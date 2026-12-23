@@ -27,13 +27,6 @@ LoadoutPolicy loadoutPolicy(ModeId mode, Role role) {
             rule(SLOT_LETHAL, SLOT_STREAKS, HIDDEN);
             p.reason = "ALL WEAPONS / VEHICLE CREW COMBAT";
             break;
-        case PVP_JUGGERNAUT:
-            p.net = ARMORY_NET_JUGGERNAUT;
-            if (role == ROLE_JUGGERNAUT) {
-                rule(SLOT_GUNS, SLOT_STREAKS, FIXED);
-                p.reason = "THE JUGGERNAUT KEEPS THE KIT HELD WHEN PROMOTED";
-            }
-            break;
         case PVP_WW2:
             rule(SLOT_GUNS, SLOT_MELEE, FIXED);
             p.kit = KIT_WORLD_WAR; p.net = ARMORY_NET_WW2; p.stockBuilds = true; p.reason = "FACTION WEAPONS";
@@ -56,7 +49,7 @@ LoadoutPolicy loadoutPolicy(ModeId mode, Role role) {
             p.splitEquipment = false; p.reason = "FLINT-KNOCK ONLY";
             break;
         case PVP_HUNT: assigned(KIT_HUNT, ARMORY_NET_EVOLUTION, "YOUR HUNT CLASS ASSIGNS THE KIT"); break;
-        default: break; // TDM, FFA, Domination, S&D, Kill Confirmed, Hardpoint, Castel, Train: full create-a-class
+        default: break; // TDM, FFA, Domination, S&D, Hardpoint, Castel, Train: full create-a-class
     }
     return p;
 }
@@ -67,7 +60,6 @@ loadout::LoadoutPolicy Game::loadoutPolicyNow() const { return loadoutPolicyFor(
 loadout::LoadoutPolicy Game::loadoutPolicyFor(int player) const {
     const int mode = pvpm.active ? pvpm.mode : -1;
     loadout::Role role = loadout::ROLE_PLAYER;
-    if (mode == PVP_JUGGERNAUT && pvpm.juggernautId == player) role = loadout::ROLE_JUGGERNAUT;
     if (mode == PVP_INFECTION && infectionInfected(player)) role = loadout::ROLE_INFECTED;
     return loadout::loadoutPolicy({gameMode, mode}, role);
 }
@@ -136,9 +128,8 @@ void Game::loadoutIssue(const armory::Loadout* selected, bool graceSwap) {
         grenades = 3;
         refillGadgetCharges();
         knifeRefill();
-        if (juggernautOn()) flashGren = smokeGren = GRENADE_START_COUNT;
     }
-    if (!huntOn() && !juggernautOn() && !pvpEvolutionOn() && !operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = W_M4;
+    if (!huntOn() && !pvpEvolutionOn() && !operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = W_M4;
 
     // A class carries lethal / tactical / field upgrade. Only a run with no class (tests, captures) still
     // uses the stored gadget ids, which are indices into the current mode's pool.

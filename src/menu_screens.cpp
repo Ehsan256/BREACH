@@ -71,7 +71,7 @@ std::string lobbyStatus(const LobbyHost& h) {
     if (i.state == LS_INTERMISSION) snprintf(b, sizeof(b), "WAVE %d CLEARED", i.wave);
     else if (pvp) {
         const int t = std::max(0, i.timeLeft);
-        if (i.mode == LM_FFA || i.mode == LM_EVOLUTION || i.mode == LM_JUGGERNAUT || i.mode == LM_ROCKET_RIOT) snprintf(b, sizeof(b), "%d:%02d LEFT", t / 60, t % 60);
+        if (i.mode == LM_FFA || i.mode == LM_EVOLUTION || i.mode == LM_ROCKET_RIOT) snprintf(b, sizeof(b), "%d:%02d LEFT", t / 60, t % 60);
         else snprintf(b, sizeof(b), "%d:%02d LEFT  %d - %d", t / 60, t % 60, i.scoreA, i.scoreB);
     } else snprintf(b, sizeof(b), "WAVE %d", i.wave);
     return b;

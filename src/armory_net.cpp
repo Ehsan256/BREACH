@@ -32,7 +32,7 @@ bool netArmoryDecode(const std::string& token,armory::WeaponConfig& out) {
 
 bool netArmoryAllowed(const armory::WeaponConfig& config,ArmoryNetPolicy policy,int op,int team,int evolutionWeapon) {
     auto c=config;if(armory::normalize(c)!=0)return false;
-    // Relay shares the complete existing arsenal across operators and factions.
+    // Death Race and Christmas share the complete arsenal across operators and factions.
     // Compatibility is still normalized above; clients cannot invent attachments
     // or supply arbitrary damage stats when using an unrestricted weapon.
     if(policy==ARMORY_NET_JUGGERNAUT)return armory::weaponMeta(c.weapon)!=nullptr;

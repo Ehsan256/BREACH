@@ -162,7 +162,6 @@ void Game::hudNameplates(const Mat4& vp) {
         bool mate = !pvpHud || pvpHudFriendly(ffaHud, hudTeam, match ? match->team : p.team);     // outside PvP everyone is a partner
         const bool falseSurvivor=infectionShapeDeceives(pvpLocalId(),p.id);
         if(falseSurvivor)mate=true;
-        if (juggernautOn() && match && local) mate = pvpm.sameSide(*local, *match);
         const bool alive = p.alive && (!match || match->alive);
         const Vec3 feet(p.rx, p.ry, p.rz), marker = feet + Vec3(0, 1.6f, 0);
         const bool infectionVisible = infectionOn() && match && alive && length2(marker - eye) < infectionSight() * infectionSight() && lineOfSight(eye, marker);

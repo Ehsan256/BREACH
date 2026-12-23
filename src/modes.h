@@ -1,5 +1,5 @@
 #pragma once
-// Extra PvP modes + streaks + perks (pure logic, no GL / sockets / Game): Search & Destroy, Kill Confirmed, Hardpoint,
+// Extra PvP modes + streaks + perks (pure logic, no GL / sockets / Game): Search & Destroy, Hardpoint,
 // killstreaks (UAV / care package / sentry) and perks. Everything is host-authoritative: the host ticks ModeState, encodes it as "PM"
 // lines (full state, <= ~900 bytes) and clients apply() them. PvpMatch owns one ModeState (pvpm.ms) and calls its hooks.
 #include "math.h"
@@ -35,10 +35,10 @@ constexpr int STREAK_KILL_SCORE = 100;
 enum CrateReward { CR_HEALTH = 0, CR_AMMO, CR_UAV, CR_SENTRY, CR_COUNT };
 extern const char* const CRATE_NAMES[CR_COUNT];
 
-struct ModeTag    { int id = 0, victim = 0, killer = 0, team = 0; Vec3 pos; float expire = 0; };   // Kill Confirmed dog tag (team = victim's team)
 struct ModeCrate  { int id = 0, owner = 0, team = 0, reward = 0; Vec3 pos; float landT = 0, expire = 0; };
 struct ModeSentry { int id = 0, owner = 0, team = 0; Vec3 pos; float hp = 150, fireCd = 0, expire = 0, yaw = 0, pitch = 0; int target = -1, ammo = 180, shots = 0; };
 struct ModeHit    { int attacker = 0, victim = 0; float dmg = 0; bool sentry = false; };
+// TAG_CONFIRM / TAG_DENY belonged to the removed Kill Confirmed mode; the numbers stay reserved on the wire.
 struct ModeEvent  { enum { PLANT, DEFUSE, EXPLODE, ROUND_END, ROUND_START, SWAP, TAG_CONFIRM, TAG_DENY, STREAK_EARNED, STREAK_USED, CRATE_CLAIMED, SENTRY_DOWN, HP_MOVE, BOMB_DROP, BOMB_PICKUP } type = PLANT; int a = 0, b = 0; };
 
 struct ModeState {
@@ -56,8 +56,7 @@ struct ModeState {
     int  defuser = -1; float defuseProg = 0;
     int  roundWinner = -1, roundReason = 0;   // reason: 1 explode 2 defuse 3 elim 4 time
     bool swapped = false;
-    // -------- Kill Confirmed
-    std::vector<ModeTag> tags; int nextId = 1;
+    int nextId = 1;                      // crates and sentries
     // -------- Hardpoint
     int  hpIndex = 0; float hpLeft = 0, hpAcc = 0; int hpOwner = -1; bool hpContested = false;
     // -------- streaks

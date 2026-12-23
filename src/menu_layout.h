@@ -30,7 +30,6 @@ enum RowId {
 };
 
 static_assert(RID_SINGLE_END <= RID_KEY0, "row ids run into the key bindings");
-int menuJuggernautMap();
 enum { PG_MAIN=0, PG_PLAY=1, PG_MULTI=2, PG_SETTINGS=3, PG_ARSENAL=4, PG_LOBBY=5,
        PG_MODES=6, PG_PROFILE=7, PG_NETWORK=8, PG_MAPS=9, PG_QUICK=10, PG_OPERATORS=11, MENU_PAGE_COUNT=12 };
 enum { KIND_BUTTON=0, KIND_CHOICE=1, KIND_SLIDER=2, KIND_TOGGLE=3, KIND_KEY=4, KIND_TEXT=5 };

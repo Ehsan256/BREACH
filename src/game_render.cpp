@@ -795,7 +795,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
 
     dshkDraw();             // dshk.cpp: the emplaced DShK 38 while the player is on it
     skyfallDrawWorld();
-    modesDrawWorld();       // modes_glue.cpp: dog tags, crates, sentries, bomb, hardpoint pillars (no-op without a PvP match)
+    modesDrawWorld();       // modes_glue.cpp: crates, sentries, bomb, hardpoint pillars (no-op without a PvP match)
     waveSupportDrawWorld();
     coopTacticsDrawWorld();
 
@@ -936,7 +936,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     sceneShader.set1f("uHeat",0.f);
     drawNetPlayers();
     infectionDrawLighting();nightCityDraw();infectionDrawSpit();infectionGrappleDraw();
-    juggernautDrawWorld();rocketRiotDrawWorld();knockoutDrawWorld();christmasDrawWorld();
+    rocketRiotDrawWorld();knockoutDrawWorld();christmasDrawWorld();
     sceneShader.set1f("uHeat",0.f);
     pvpDrawDroneWorld();evoDogsDraw(sceneShader);evoDecoyDrawWorld();evolutionChaosDrawWorld();
     airDrawWorld();
@@ -1135,9 +1135,9 @@ void Game::drawHUD(const Mat4& vp) {
                 hud.centered(fontSmall,x+cell*.5f,SL.y+5*ui,sc,selected?C_WHITE:C_DIM,label);
             }
         } else if(pvpEvolutionOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"EVOLUTION / ASSIGNED WEAPON");
-        if((juggernautOn()||deathRaceOn())&&!loadoutCarryActive())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"X / ALL "+num(WEAPON_COUNT)+" WEAPONS  -  SCROLL TO SELECT");
+        if(deathRaceOn()&&!loadoutCarryActive())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"X / ALL "+num(WEAPON_COUNT)+" WEAPONS  -  SCROLL TO SELECT");
         if(rocketArenaOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"RPG-7 ONLY / UNLIMITED RESERVE");
-        for (int row=0;!christmasOn()&&!huntOn()&&!pvpEvolutionOn()&&!deathRaceOn()&&(!juggernautOn()||loadoutCarryActive())&&!rocketArenaOn()&&row<weaponRows();row++) {
+        for (int row=0;!christmasOn()&&!huntOn()&&!pvpEvolutionOn()&&!deathRaceOn()&&!rocketArenaOn()&&row<weaponRows();row++) {
             int i=weaponSlot(row);
             float x = SL.x + row * cw;
             bool cur = i == curWeapon;
@@ -1334,7 +1334,7 @@ void Game::drawHUD(const Mat4& vp) {
     classRowDraw();   // death / deploy card class row (class_flow.cpp)
     airDrawHud(vp);
     hudDrawKilledBy();hudDrawKillcam();
-    palaceDrawHud();castelDrawHud(vp);trainDrawHud(vp);deathRaceHud();huntHud();juggernautHud();rocketRiotHud();knockoutHud();christmasHud();
+    palaceDrawHud();castelDrawHud(vp);trainDrawHud(vp);deathRaceHud();huntHud();rocketRiotHud();knockoutHud();christmasHud();
     if (pvpOn()&&!christmasOn()) { pvpDrawHud();skyfallDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
     thermalHint();
     if (keys[VK_TAB] || (hfx.dbg & 2)) drawScoreboard();       // hold Tab: live scoreboard in every mode

@@ -37,12 +37,6 @@ int runPvpVisibilityTests(Game&) {
     check("authoritative team changes override stale peer team tags",contacts.size()==1&&contacts[0].friendly);
     match.mode=PVP_FFA;contacts=pvpRadarContacts(match,peers,1,0,true,false);
     check("same-team human contacts remain hostile in FFA",contacts.size()==1&&!contacts[0].friendly);
-    match.mode=PVP_JUGGERNAUT;match.juggernautId=3;contacts=pvpRadarContacts(match,peers,1,0,true,true);
-    check("relay challengers remain friendly despite individual score semantics",contacts.size()==1&&contacts[0].friendly);
-    match.juggernautId=2;contacts=pvpRadarContacts(match,peers,1,0,true,true);
-    check("relay ownership immediately turns the new armored target hostile",contacts.size()==1&&!contacts[0].friendly);
-    match.juggernautId=1;contacts=pvpRadarContacts(match,peers,1,0,true,true);
-    check("the armored player's radar treats every challenger as hostile",contacts.size()==1&&!contacts[0].friendly);
     match.mode=PVP_FFA;
     match.active=false;peers[0].team=0;contacts=pvpRadarContacts(match,peers,1,0,true,true);
     check("raw non-cooperative FFA retains hostile human contacts",contacts.size()==2&&!contacts[0].friendly&&!contacts[1].friendly);
