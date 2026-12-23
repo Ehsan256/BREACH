@@ -70,7 +70,7 @@ int runPlayerExperienceTests(Game& g) {
         n.addPlayerLine(packet(1,W_M134,WP_RELOAD,100,0),1.1f,nullptr);
         check(p&&p->weapon==W_DEAGLE&&p->presentation.camo==11,"reordered movement cannot restore an old weapon or reload");
         n.addPlayerLine(packet(3,W_M4,WP_RELOAD,1001,0),1.2f,nullptr);
-        n.addPlayerLine(packet(4,W_M4,2048,300,0),1.3f,nullptr);
+        n.addPlayerLine(packet(4,W_M4,WP_SPARE_SIDEARM*2,300,0),1.3f,nullptr);
         check(p&&p->weapon==W_DEAGLE&&p->presentation.camo==11,"malformed cosmetic phases and flags are rejected before changing a player");
         n.m_role=NET_HOST;p->addr.sin_family=AF_INET;p->addr.sin_addr.s_addr=htonl(INADDR_LOOPBACK);p->addr.sin_port=htons(29001);
         sockaddr_in spoof=p->addr;spoof.sin_port=htons(29002);
