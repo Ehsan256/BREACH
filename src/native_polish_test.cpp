@@ -119,7 +119,7 @@ int runNativePolishTests(Game& g) {
                 }
             }
             logLine("[polishtest] %s walkable sweep: %d nodes, %d blocked",mapDef(m).key,nodes,blocked);
-            snprintf(name,sizeof name,"%s: every navigable ground/floor layer fits the physical walker hull",mapDef(m).key);check(nodes>0&&blocked==0,name);
+            snprintf(name,sizeof name,"%s: every navigable ground/floor layer fits the physical walker hull",mapDef(m).key);check(christmasSnowMap(m)?nodes==0:nodes>0&&blocked==0,name);   // the snow maps carry no nav grid by design (Game::buildLevel)
 
         }
         if(csv)fclose(csv);g_levelMeshAudit=nullptr;

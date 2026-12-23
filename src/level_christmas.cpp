@@ -281,7 +281,7 @@ void person(LevelKit& k,Vec3 p,float scale,float yaw,int costume,bool seated){
 }
 void trail(LevelKit& k,Vec3 a,Vec3 b,float width=5){
     Vec3 direction=normalize(b-a),side(-direction.z,0,direction.x);a.y=b.y=.018f;
-    k.mesh(MAT_WHITE).addQuad(a-side*width*.5f,b-side*width*.5f,b+side*width*.5f,a+side*width*.5f,{0,1,0},{0,0},{0,length(b-a)/4},{1,length(b-a)/4},{1,0},{.69f,.79f,.90f});
+    k.mesh(MAT_WHITE).addQuad(a+side*width*.5f,b+side*width*.5f,b-side*width*.5f,a-side*width*.5f,{0,1,0},{1,0},{1,length(b-a)/4},{0,length(b-a)/4},{0,0},{.69f,.79f,.90f});
 }
 void freightDistrict(LevelKit& k){
     // A genuine alternate route: freight cars break long sightlines, while

@@ -241,8 +241,19 @@ void buildDeathRaceRoad(LevelKit& k){
             const float e0b=s0<=-hw+.01f?-hwB:s0,e1b=s1>=hw-.01f?hwB:s1;
             const Vec3 P00=a.pos+ar*e0a+Vec3(0,.055f,0),P01=b.pos+br*e0b+Vec3(0,.055f,0);
             const Vec3 P11=b.pos+br*e1b+Vec3(0,.055f,0),P10=a.pos+ar*e1a+Vec3(0,.055f,0);
-            k.mesh(MAT_ASPHALT).addQuad(P10,P11,P01,P00,normalize(cross(P11-P10,P01-P10)),
-                {e1a/tile,d/tile},{e1b/tile,(d+seg)/tile},{e0b/tile,(d+seg)/tile},{e0a/tile,d/tile},tint);
+            const Vec2 uv10{e1a/tile,d/tile},uv11{e1b/tile,(d+seg)/tile},uv01{e0b/tile,(d+seg)/tile},uv00{e0a/tile,d/tile};
+            const Vec3 n0=cross(P11-P10,P01-P10),n1=cross(P01-P10,P00-P10);
+            auto& road=k.mesh(MAT_ASPHALT);
+            if(n0.y>0&&n1.y>0){road.addQuad(P10,P11,P01,P00,normalize(n0),uv10,uv11,uv01,uv00,tint);continue;}
+            // The inside of a hairpin folds over itself: keep only the half that
+            // still faces up, lit by its own normal. Neighbours cover the rest.
+            const auto half=[&](const Vec3& a,const Vec3& b,const Vec3& c,Vec3 n,const Vec2& ua,const Vec2& ub,const Vec2& uc){
+                if(n.y<=0)return;
+                n=normalize(n);const unsigned base=(unsigned)road.vertices.size();
+                road.vertices.push_back({a,n,ua,tint});road.vertices.push_back({b,n,ub,tint});road.vertices.push_back({c,n,uc,tint});
+                road.indices.insert(road.indices.end(),{base,base+1,base+2});
+            };
+            half(P10,P11,P01,n0,uv10,uv11,uv01);half(P10,P01,P00,n1,uv10,uv01,uv00);
         }
         // Skid marks through the bends: dark wheel tracks whose strength
         // follows the actual curvature of the centreline.
