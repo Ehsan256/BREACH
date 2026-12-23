@@ -91,8 +91,6 @@ struct DeathRaceCar {
     float respawn=0,protect=0,recover=0,swap=0,checkpointAt=0,finishAt=-1;
     float driverDeadFor=0;int launchers=DEATH_RACE_LAUNCHERS_PER_LAP;
     int driver=0,gunner=0,revision=1,passed=0,destructions=0,event=0,lastDamager=0;
-    int score=0;   // Phase 5 derby FFA: credited destructions by this car
-    std::array<float,8> ledger={};   // derby: hull damage taken from each car this life; wreck credit goes to the biggest contributor, not the last tap
     bool grounded=true,driverAlive=false,gunnerAlive=false;
     float nitro=60,boostCooldown=0,driftTime=0,slip=0,acceleration=0,nearMissCooldown=0;
     bool boosting=false,drifting=false,braking=false;
@@ -114,19 +112,21 @@ Vec3 deathRaceWheel(int index);
 Mat4 deathRaceTransform(const DeathRaceCar&);
 int deathRaceSurface(const Vec3&);
 using DeathRaceObstacle=std::function<bool(const Vec3&,float)>;
-void deathRaceDrive(DeathRaceCar&,const DeathRaceInput&,float dt,const DeathRaceConfig&,const DeathRaceObstacle& blocked={},bool arena=false);   // arena: DEMOLITION DERBY stadium (no track projection/edge clamp)
+void deathRaceDrive(DeathRaceCar&,const DeathRaceInput&,float dt,const DeathRaceConfig&,const DeathRaceObstacle& blocked={});
 Vec3 deathRaceSeat(const DeathRaceCar&,int role);
 float deathRaceProgress(const DeathRaceCar&);
 struct DeathRaceState {
     int epoch=0,sequence=0,phase=DR_WAITING,winner=-1,event=0;
-    float time=0,left=480,countdown=5,missing[8]={};
+    float time=0,left=480,countdown=5;
     DeathRaceConfig config;
-    static constexpr int MAX_CARS=8;
+    // Two shared crews, or three solo cars when exactly three people are on the
+    // grid at the green light. The layout is locked for the rest of the race.
+    static constexpr int MAX_CARS=3;
+    float missing[MAX_CARS]={};   // seconds each car has had nobody present
+    int carCount=2;
+    int contactCar=-1;  // host only: who the potato carrier is touching (3 cars)
     std::array<DeathRaceCar,MAX_CARS> cars;
-    int carCount=2;     // 2 = Death Race / legacy derby; 4..8 = derby FFA
     DeathRacePotato potato;
-    bool derby=false;   // DEMOLITION DERBY preset: stadium arena
-    bool derbyFfa=false;// Phase 5: N-car FFA (each driver own car, no gunner)
     float finalAt=-1;
     // Shootable traps (hazard circuits). trapAt<0 = idle; spent = already
     // fired this lap. trapHits/trapLap are host only.
@@ -135,10 +135,11 @@ struct DeathRaceState {
     std::array<bool,TRAPS> trapSpent={};
     std::array<int,TRAPS> trapLap={},trapHits={};
     int leader=-1;      // host only, for the overtake count
-    static int rivalOf(int team){return 1-team;}   // two-car circuit rules only
+    int rivalOf(int team)const;   // nearest car ahead, else nearest behind
+    float laneOffset(int team)const{return carCount==3?(team-1)*3.5f:(team?2.6f:-2.6f);}
     bool triggerTrap(int trap,int actor);
     void hazardTick(float dt);
-    void reset(int epoch,const DeathRaceConfig& config=DeathRaceConfig(),bool derbyMode=false,bool ffa=false,int ffaCars=4);
+    void reset(int epoch,const DeathRaceConfig& config=DeathRaceConfig());
     void roster(const std::vector<DeathRaceActor>&);
     int teamOf(int id)const;
     int roleOf(int id)const;
@@ -148,7 +149,7 @@ struct DeathRaceState {
     void rushTick(float dt);
     void rushContact(float dt,bool contact);
     void rushGate(int team);
-    void arcadeTick(float dt,const std::array<DeathRaceInput,2>&);
+    void arcadeTick(float dt,const std::array<DeathRaceInput,MAX_CARS>&);
     void arcadeCross(int team,Vec3 old,int gate);
     bool weaponsLive(int team)const;
     float weaponsLiveIn(int team)const;
@@ -158,11 +159,6 @@ struct DeathRaceState {
     bool collect(int team,int pickup);
     void recover(int team,bool wreck);
     void tick(float dt,const std::vector<DeathRaceActor>&,const std::array<DeathRaceInput,MAX_CARS>&,const DeathRaceObstacle& blocked={});
-    // Two-car convenience wrapper. Deliberately NOT named tick: an overload
-    // differing only in array<2> vs array<MAX_CARS> makes brace-init calls
-    // (tick(dt,list,{}), tick(dt,list,{a,b})) ambiguous.
-    void tickTwo(float dt,const std::vector<DeathRaceActor>& list,const std::array<DeathRaceInput,2>& two,const DeathRaceObstacle& blocked={}){
-        std::array<DeathRaceInput,MAX_CARS> all;all[0]=two[0];all[1]=two[1];tick(dt,list,all,blocked);}
 };
 std::string deathRaceEncode(const DeathRaceState&);
 bool deathRaceDecode(const std::string&,DeathRaceState&);

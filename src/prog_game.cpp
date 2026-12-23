@@ -1,7 +1,6 @@
 // Game glue for progression.h: class loadout at spawn, XP awards, dead-player spectating, killcam, HUD banners.
 // Rules (spectate / killcam) are pure and tested in prog_test.cpp; this file only feeds them live data.
 #include "game.h"
-#include "phase4.h"
 #include "armory_game.h"
 #include "hud_layout.h"
 #include "pad.h"
@@ -112,8 +111,7 @@ void Game::progTick(float dt) {
     if (!net.evKc.empty()) {
         for (auto& ln : net.evKc) {
             int k, v; std::vector<KcSample> s;
-            if (kcDecode(ln.c_str(), k, v, s) && v == -7) p5PotmReceive(k, s);   // Phase 5 POTM replay
-            else if (kcDecode(ln.c_str(), k, v, s) && v == pvpLocalId() && s.size() >= 2 && (!pvpOn() || (state==ST_DEAD&&player.deathTimer<.75f))) { prt.kcPending = s; prt.kcKiller = k; prt.kcRecvT = prt.clock; }
+            if (kcDecode(ln.c_str(), k, v, s) && v == pvpLocalId() && s.size() >= 2 && (!pvpOn() || (state==ST_DEAD&&player.deathTimer<.75f))) { prt.kcPending = s; prt.kcKiller = k; prt.kcRecvT = prt.clock; }
         }
         net.evKc.clear();
     }
@@ -125,11 +123,7 @@ void Game::progTick(float dt) {
     bool clr = waveClear && state == ST_PLAY && hostilesEnabled && gameMode != MODE_PRACTICE && !pvpOn();
     if (clr && !prt.lastClear) progWaveClear();
     prt.lastClear = clr || (waveClear && state != ST_PLAY && prt.lastClear);
-    // Phase 4: handicaps (like cheats) disable XP/challenge settlement.
-    const bool p4Progression = [&]{ std::vector<p4::Handicap> hs;
-        for (const auto& p : pvpm.pl) if (p.present) hs.push_back({p.handicapHp,p.handicapDmg,p.handicapRespawn});
-        return p4::progressionAllowed(matchApplied.cheats, hs); }();
-    if (pvpm.active && pvpm.over && !prt.matchAwarded && p4Progression && !(huntOn()&&hunt.outcome==HUNT_ABORTED)) {
+    if (pvpm.active && pvpm.over && !prt.matchAwarded && !(huntOn()&&hunt.outcome==HUNT_ABORTED)) {
         prt.matchAwarded = true;
         const PvpPlayer* me = pvpm.find(pvpLocalId());
         bool won = me && ((pvpm.teamMode() && pvpm.winnerTeam == me->team && pvpm.winnerTeam >= 0) || (!pvpm.teamMode() && pvpm.winnerPlayer == me->id));
@@ -140,44 +134,6 @@ void Game::progTick(float dt) {
             const AwardResult w = award(g_prof, XPE_MATCH_WIN, curWeapon, 0, todayDay());
             ProgGameAccess::count(*this, XPE_MATCH_WIN, w);
             ProgGameAccess::levelToast(*this, w);
-        }
-        // Fun-mode challenges settle once, at match end, from the local player's final line:
-        // conversions credited and seconds survived as a human, or Evolution promotions
-        // (stage 0 is the first gun, so the stage index is the promotion count) and the win.
-        if (me && pvpm.mode == PVP_INFECTION) {
-            const AwardResult c = noteChallenge(g_prof, CH_CONVERSIONS, 0, me->infection.infections, todayDay());
-            const AwardResult s = noteChallenge(g_prof, CH_SURVIVE, 0, (int)me->infection.survived, todayDay());
-            prt.xpBonus += c.bonusXp + s.bonusXp;
-            ProgGameAccess::levelToast(*this, c);
-            ProgGameAccess::levelToast(*this, s);
-        } else if (me && (newmodes::isNewMode(pvpm.mode) || p6::isPhase6Mode(pvpm.mode))) {
-            const int funParam = pvpm.mode == PVP_SKYFALL ? 2 : pvpm.mode == PVP_PROP ? 3 :
-                                 pvpm.mode == PVP_DERBY ? 4 : pvpm.mode == PVP_LOOT ? 5 :
-                                 pvpm.mode == PVP_BLACKBOX ? 7 : pvpm.mode == PVP_CONVOY ? 8 : 6;
-            AwardResult c;
-            if (pvpm.mode == PVP_SKYFALL) c = noteChallenge(g_prof, CH_RINGOUTS, 0, me->objective, todayDay());
-            else if (pvpm.mode == PVP_LOOT) c = noteChallenge(g_prof, CH_LOOT_BANKED, 0, me->objective, todayDay());
-            else if (pvpm.mode == PVP_EVOLVE) c = noteChallenge(g_prof, CH_EVOLVE_FORMS, 0, me->evolutionStage, todayDay());
-            else if (pvpm.mode == PVP_PROP) c = noteChallenge(g_prof, CH_PROP_SURVIVE, 0, me->team == 0 && me->alive ? 1 : 0, todayDay());
-            else if (pvpm.mode == PVP_DERBY) c = noteChallenge(g_prof, CH_DERBY_WRECKS, 0, pvpm.teamScore[me->team == 1 ? 1 : 0], todayDay());
-            else if (pvpm.mode == PVP_BLACKBOX) c = noteChallenge(g_prof, CH_BLACKBOX_HOLD, 0, me->objective, todayDay());
-            else if (pvpm.mode == PVP_CONVOY) c = noteChallenge(g_prof, CH_CONVOY_TRUCK, 0, me->objective, todayDay());
-            prt.xpBonus += c.bonusXp;
-            ProgGameAccess::levelToast(*this, c);
-            if (won) {
-                const AwardResult w = noteChallenge(g_prof, CH_FUN_WIN, funParam, 1, todayDay());
-                prt.xpBonus += w.bonusXp;
-                ProgGameAccess::levelToast(*this, w);
-            }
-        } else if (me && pvpm.mode == PVP_EVOLUTION) {
-            const AwardResult e = noteChallenge(g_prof, CH_EVOLUTION, 0, me->evolutionStage, todayDay());
-            prt.xpBonus += e.bonusXp;
-            ProgGameAccess::levelToast(*this, e);
-            if (won) {
-                const AwardResult w = noteChallenge(g_prof, CH_FUN_WIN, 1, 1, todayDay());
-                prt.xpBonus += w.bonusXp;
-                ProgGameAccess::levelToast(*this, w);
-            }
         }
         g_profDirty = true;
     }

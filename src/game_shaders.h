@@ -7,13 +7,8 @@ layout(location=2) in vec2 aUV;
 layout(location=3) in vec3 aColor;
 layout(location=4) in vec4 aTangent;
 layout(location=5) in float aBakedAO;
-layout(location=8) in vec4 aInst0;
-layout(location=9) in vec4 aInst1;
-layout(location=10) in vec4 aInst2;
-layout(location=11) in vec4 aInst3;
 uniform mat4 uVP;
 uniform mat4 uModel;
-uniform int uInstanced;   // Phase 7 enemy merge: instance matrix at 8..11
 uniform int uPhysicalMaterial;
 out vec3 vWorld;
 out vec3 vNormal;
@@ -23,11 +18,10 @@ out vec4 vTangent;
 out float vAmbientAO;
 invariant gl_Position;   // must match SHADOW_VS exactly: the depth pre-pass relies on identical depth values
 void main(){
-    mat4 model = uInstanced != 0 ? mat4(aInst0, aInst1, aInst2, aInst3) : uModel;
-    vec4 wp = model * vec4(aPos, 1.0);
+    vec4 wp = uModel * vec4(aPos, 1.0);
     vWorld = wp.xyz;
     // inverse-transpose for rotation * non-uniform scale (keeps squashed spheres lit correctly)
-    mat3 m3 = mat3(model);
+    mat3 m3 = mat3(uModel);
     vec3 s2 = max(vec3(dot(m3[0],m3[0]), dot(m3[1],m3[1]), dot(m3[2],m3[2])), vec3(1e-8));
     vNormal = m3 * (aNormal / s2);
     vUV = aUV;

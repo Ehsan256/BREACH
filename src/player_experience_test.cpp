@@ -151,19 +151,13 @@ int runPlayerExperienceTests(Game& g) {
     check(g.experience.rallyProgress==0,"nearby enemies contest the optional supply point");
     g.enemies.clear();g.experience=ExperienceState();
     for(int mode=0;mode<PVP_COUNT;mode++) {
-        if(mode==PVP_HUNT){
-            g.pvpStop();g.mapIndex=huntDefaultMap();g.buildLevel();g.gameMode=MODE_PRACTICE;g.state=ST_PLAY;g.pvpBotCount=7;
-            bool started=g.pvpStart(mode);g.startPvpBots();for(int i=0;i<20;i++)g.pvpUpdate(.1f);
-            int bots=0;for(const auto& e:g.enemies)if(e.pvpBotId)bots++;
-            check(started&&bots==0&&g.pvpm.pl.size()==1&&!g.hunt.started&&g.hunt.phase==HUNT_WAITING,"Hunt never creates bots or starts with only one human");
-            continue;
-        }
+        if(pvpModeRetired(mode)){g.pvpStop();check(!g.pvpStart(mode),"withdrawn mode "+std::to_string(mode)+" cannot start");continue;}
         int map=-1;for(int m=0;m<mapDefCount();m++){const auto* r=pvpRulesForMap(m);if(r&&(r->modeMask&(1u<<mode))){map=m;break;}}
         check(map>=0,"authored arena supports bot mode "+std::to_string(mode));if(map<0)continue;
         g.pvpStop();g.mapIndex=map;g.buildLevel();g.gameMode=MODE_PRACTICE;g.state=ST_PLAY;g.player.health=100;g.pvpBotCount=3;
         bool started=g.pvpStart(mode);if(started)g.startPvpBots();
         int bots=0;for(auto& e:g.enemies)if(e.pvpBotId){bots++;e.reaction=999;}
-        check(started&&bots==3&&g.pvpm.pl.size()==4,"mode "+std::to_string(mode)+": offline match creates managed allies and opponents");
+        check(started&&bots==(mode==PVP_DEATH_RACE?0:3)&&g.pvpm.pl.size()==size_t(mode==PVP_DEATH_RACE?1:4),"mode "+std::to_string(mode)+": offline match creates managed allies and opponents");
         for(int i=0;i<20;i++)g.pvpUpdate(.1f);
         bool valid=true;for(const auto& e:g.enemies)if(e.pvpBotId){const auto* q=g.pvpm.find(e.pvpBotId);valid&=q&&q->life>0&&std::isfinite(e.pos.x+e.pos.y+e.pos.z)&&length(e.pos-q->pos)<.01f;}
         check(valid,"mode "+std::to_string(mode)+": bot bodies stay attached to authoritative lives and positions");

@@ -66,55 +66,99 @@ int runModeTests(Game& g) {
         PvpRules unreach = R;
         report("unreachable site is rejected", !modeValidate(unreach, err, [](const Vec3&, const Vec3& b) { return b.x < -10 ? -1.0f : 5.0f; }), err.c_str());
         PvpRules two = R; two.points.resize(1);
-        report("removed S&D is never supported; hardpoint needs two zones; KC does not", !two.supports(PVP_SND) && !R.supports(PVP_SND) && !two.supports(PVP_HP) && two.supports(PVP_KC));
+        report("S&D / hardpoint need two sites / zones; withdrawn KC is never supported", !two.supports(PVP_SND) && !two.supports(PVP_HP) && !two.supports(PVP_KC));
         PvpRules ord = R; ord.hpOrder = { 2, 0, 1 };
         std::vector<int> o = modeHillOrder(ord), o2 = modeHillOrder(R);
         report("hardpoint rotation order comes from map data (default A,B,C)", o.size() == 3 && o[0] == 2 && o[1] == 0 && o2[0] == 0 && o2[2] == 2);
         PvpRules own = R; PvpPoint a; a.pos = Vec3(5, 0, 5); PvpPoint b; b.pos = Vec3(5, 0, -5); own.sites = { a, b };
         report("authored sites override the derived ones", modeBombSites(own)[0].z == 5);
-        report("tombstone mode names stay registered for old saves", std::strcmp(PVP_MODE_NAMES[PVP_SND], "SEARCH & DESTROY") == 0 && std::strcmp(PVP_MODE_NAMES[PVP_KC], "KILL CONFIRMED") == 0 &&
+        report("mode names registered", std::strcmp(PVP_MODE_NAMES[PVP_SND], "SEARCH & DESTROY") == 0 && std::strcmp(PVP_MODE_NAMES[PVP_KC], "KILL CONFIRMED") == 0 &&
                std::strcmp(PVP_MODE_NAMES[PVP_HP], "HARDPOINT") == 0 && std::strcmp(LOBBY_MODE_NAMES[LM_SND], "SEARCH & DESTROY") == 0 &&
                std::strcmp(LOBBY_MODE_NAMES[LM_KC], "KILL CONFIRMED") == 0 && std::strcmp(LOBBY_MODE_NAMES[LM_HP], "HARDPOINT") == 0);
         LobbyInfo li; li.mode = LM_HP; li.name = "X"; li.mapName = "M"; LobbyInfo o3; unsigned tok = 0;
         report("lobby info packet round-trips the new modes", lobbyDecodeInfo(lobbyEncodeInfo(li, 3).c_str(), o3, tok) && o3.mode == LM_HP);
     }
 
-    // ---------------------------------------------------------------- Search & Destroy tombstone (Phase 7)
+    // ---------------------------------------------------------------- Search & Destroy
     {
         PvpMatch m; setup(m, R, PVP_SND);
-        report("removed S&D cannot start a match", !m.active && pvpModeRemoved(PVP_SND));
-        m.ms.tickMode(m, 1.0f, LOS);
-        report("bomb simulation deleted: no round, carrier or plant ever",
-               !m.ms.roundLive && m.ms.carrier == -1 && !m.ms.planted &&
-               m.ms.sndStartRound(m).empty());
-        std::string wire = modeEncode(m);
-        PvpMatch back; back.mode = PVP_TDM;
-        report("PM wire shape with tombstone bomb fields still round-trips",
-               modeDecode(wire.c_str(), back));
+        run(m, 0.1f);
+        bool live = m.ms.roundLive;
+        int att = m.ms.attackers;
+        report("round starts on the first tick, team 0 attacks", live && att == 0 && m.ms.round == 0);
+        report("bomb carrier is an attacker", m.ms.carrier == 1 || m.ms.carrier == 2);
+        report("everyone is alive and protected at round start", m.find(3)->alive && m.isProtected(3));
+        run(m, 1.0f);
+        // one life per round
+        int victim = 3;
+        m.kill(1, victim, false);
+        run(m, 10.0f);
+        report("one life per round: a dead player does not respawn mid-round", !m.find(victim)->alive);
+        // plant: carrier walks to site A and holds the key
+        int carrier = m.ms.carrier;
+        pos(m, carrier, Vec3(-18, 0, 1));
+        m.ms.setUse(carrier, true);
+        run(m, 2.0f);
+        report("planting needs time (progress, no instant plant)", !m.ms.planted && m.ms.plantProg > 0.3f && m.ms.planter == carrier);
+        m.ms.setUse(carrier, false); run(m, 0.1f);
+        report("releasing the key resets plant progress", m.ms.plantProg == 0 && !m.ms.planted);
+        pos(m, carrier, Vec3(10, 0, 30));
+        m.ms.setUse(carrier, true); run(m, 6.0f);
+        report("cannot plant away from a site", !m.ms.planted);
+        pos(m, carrier, Vec3(0, 0, 2));
+        run(m, 4.5f);
+        report("plants at site B after the plant time", m.ms.planted && m.ms.site == 1 && m.ms.bombLeft > 30);
+        m.ms.setUse(carrier, false);
+        // defuse with progress by the surviving defender (id 4); a defender far away cannot
+        pos(m, 4, Vec3(20, 0, 20)); m.ms.setUse(4, true); run(m, 8.0f);
+        report("defuse needs the defuser next to the bomb", m.ms.planted && m.ms.defuseProg == 0 && m.ms.roundLive);
+        pos(m, 4, Vec3(0, 0, 1)); run(m, 3.0f);
+        report("defuse progresses with the defuser present", m.ms.planted && m.ms.defuseProg > 0.3f && m.ms.defuser == 4);
+        pos(m, 4, Vec3(30, 0, 30)); run(m, 0.1f);
+        report("leaving resets defuse progress", m.ms.defuseProg == 0);
+        pos(m, 4, Vec3(0, 0, 1)); run(m, 7.5f);
+        report("defusing ends the round for the defenders", !m.ms.roundLive && m.ms.roundWinner == 1 && m.ms.roundReason == 2 && m.ms.wins[1] == 1 && m.teamScore[1] == 1);
+        // next round starts after the intermission, everybody is back
+        run(m, 1.5f);
+        report("next round respawns everyone", m.ms.roundLive && m.ms.round == 1 && m.find(victim)->alive && m.find(1)->alive);
+        // explosion
+        carrier = m.ms.carrier;
+        pos(m, carrier, Vec3(-18, 0, 0)); m.ms.setUse(carrier, true); run(m, 4.5f);
+        report("round 2: bomb planted at A", m.ms.planted && m.ms.site == 0);
+        m.ms.setUse(carrier, false);
+        pos(m, carrier, Vec3(-30, 0, 0));
+        run(m, 40.2f);
+        report("an undefused bomb detonates and attackers win the round", m.ms.wins[0] == 1 && m.ms.roundReason == 1 && !m.ms.roundLive);
+        // elimination: kill both defenders before a plant
+        run(m, 1.5f);
+        m.kill(1, 3, false); m.kill(1, 4, false); run(m, 0.1f);
+        report("eliminating the defenders ends the round for the attackers", m.ms.wins[0] == 2 && m.ms.roundReason == 3);
+        // time expiry: nobody plants -> defenders win. Round 4 -> half is (2*3-1)/2 = 2 rounds, swap happened after round 2
+        report("sides swap at the half (after 2 of up to 5 rounds with a limit of 3)", m.ms.swapped && m.ms.attackers == 1);
+        run(m, 1.5f);
+        report("after the swap team 1 attacks, carrier belongs to team 1", m.ms.roundLive && (m.ms.carrier == 3 || m.ms.carrier == 4) && m.ms.attackers == 1);
+        run(m, 101.0f);
+        report("timeout without a plant: defenders win", m.ms.roundReason == 4 && m.ms.roundWinner == 0 && m.ms.wins[0] == 3);
+        report("reaching the round limit ends the match", m.over && m.winnerTeam == 0 && m.summary().headline == "BLUE WINS");
+        PvpSummary sm = m.summary();
+        report("scoreboard rows exist for all players with objective credit", sm.rows.size() == 4 && sm.teamScore[0] == 3);
     }
-
-    // ---------------------------------------------------------------- Kill Confirmed
-    {
-        PvpMatch m; setup(m, R, PVP_KC); run(m, 1.0f);
-        for (auto& p : m.pl) p.protectUntil = 0;
-        pos(m, 3, Vec3(5, 0, 5)); pos(m, 1, Vec3(-30, 0, 0)); pos(m, 2, Vec3(-30, 5, 0)); pos(m, 4, Vec3(30, 0, 30));
-        m.kill(1, 3, false);
-        report("a kill drops a tag at the victim, no score yet", m.ms.tags.size() == 1 && m.teamScore[0] == 0 && m.ms.tags[0].team == 1);
-        pos(m, 1, Vec3(5.5f, 0, 5)); run(m, 0.1f);
-        report("an enemy collecting the tag confirms the kill (team score, objective)", m.teamScore[0] == 1 && m.ms.tags.empty() && m.find(1)->objective == 1);
-        pos(m, 1, Vec3(-30, 0, 0));
-        pos(m, 4, Vec3(30, 0, 30)); m.kill(1, 4, false);
-        pos(m, 3, Vec3(30.2f, 0, 30)); m.find(3)->alive = true; m.find(3)->respawnAt = -1; run(m, 0.1f);
-        report("a teammate of the victim denies the tag (no team score)", m.teamScore[0] == 1 && m.ms.tags.empty());
-        pos(m, 1, Vec3(-30, 0, 0)); m.find(2)->pos = Vec3(-30, 0, 5);
-        pos(m, 3, Vec3(0, 0, -8)); m.kill(1, 3, false);
-        pos(m, 3, Vec3(50, 0, 50)); pos(m, 4, Vec3(50, 0, 51)); pos(m, 1, Vec3(-30, 0, 0)); pos(m, 2, Vec3(-30, 0, 4));
-        for (auto& p : m.pl) if (p.id == 3) p.respawnAt = 1e9f;
-        run(m, 31.0f);
-        report("uncollected tags expire", m.ms.tags.empty() && m.teamScore[0] == 1);
-        // limit
-        m.teamScore[0] = 2; m.find(3)->alive = true; pos(m, 3, Vec3(8, 0, 8)); m.kill(1, 3, false); pos(m, 1, Vec3(8, 0, 8)); run(m, 0.1f);
-        report("confirm limit ends the match", m.over && m.winnerTeam == 0);
+    {   // attackers dead but bomb planted: round continues; planted + defenders dead: attackers win
+        PvpMatch m; setup(m, R, PVP_SND); run(m, 1.0f);
+        int c = m.ms.carrier; pos(m, c, Vec3(0, 0, 0)); m.ms.setUse(c, true); run(m, 4.5f);
+        bool planted = m.ms.planted; m.ms.setUse(c, false);
+        m.kill(3, 1, false); m.kill(3, 2, false); run(m, 0.2f);
+        report("all attackers dead but bomb planted: round goes on", planted && m.ms.roundLive);
+        m.kill(1, 3, false); run(m, 0.1f); m.kill(1, 4, false) ; run(m, 0.1f);
+        report("planted bomb and defenders eliminated: attackers win", !m.ms.roundLive && m.ms.roundWinner == 0);
+        // dropped bomb pickup
+        PvpMatch d; setup(d, R, PVP_SND); run(d, 1.0f);
+        int cc = d.ms.carrier; int other = cc == 1 ? 2 : 1;
+        pos(d, cc, Vec3(-20, 0, 5)); pos(d, other, Vec3(-30, 0, 5)); run(d, 0.1f);
+        d.kill(3, cc, false);
+        bool dropped = d.ms.carrier == -1;
+        pos(d, other, d.ms.bombPos + Vec3(0.5f, 0, 0)); run(d, 0.2f);
+        report("bomb carrier death drops the bomb, a teammate picks it up", dropped && d.ms.carrier == other);
     }
 
     // ---------------------------------------------------------------- Hardpoint
@@ -252,13 +296,12 @@ int runModeTests(Game& g) {
         PvpRules r = makeRules();
         pvpRegisterRules(0, r);
         g.state = ST_PLAY;
-        report("pvpStart refuses removed Search & Destroy", !g.pvpStart(PVP_SND) && !g.pvpOn());
-        bool started = g.pvpStart(PVP_TDM);
-        report("pvpStart accepts Team Deathmatch on a map with rules", started && g.pvpm.mode == PVP_TDM);
+        bool started = g.pvpStart(PVP_SND);
+        report("pvpStart accepts Search & Destroy on a map with rules", started && g.pvpm.mode == PVP_SND);
         int me = g.pvpLocalId();
         g.pvpm.addPlayer(2, 1, "RIVAL"); g.pvpm.find(2)->team = 1; g.pvpm.find(2)->kills = 0; g.pvpm.find(me)->team = 0;
         for (int i = 0; i < 20; i++) g.pvpUpdate(0.05f);
-        report("match is live through the Game path", g.pvpOn() && !g.pvpm.over);
+        report("round is live through the Game path", g.pvpm.ms.roundLive);
         g.pvpm.ms.hits.clear();
         ModeHit h; h.attacker = 2; h.victim = me; h.dmg = 5; h.sentry = true;
         g.pvpm.find(me)->protectUntil = 0; g.pvpm.find(2)->protectUntil = 0;
@@ -308,20 +351,30 @@ int runModeTests(Game& g) {
                 for (int point : pr->hpOrder) valid = valid && point >= 0 && point < (int)pr->points.size();
                 if (!valid) { bad++; logLine("[modetest]   map %d advertises HP without valid hills / rotation", mi); }
             }
-            // Removed modes must not be advertised by any map (registration strips their bits).
-            if (pr->modeMask & pvpRemovedModeMask()) { bad++; logLine("[modetest]   map %d advertises a removed mode", mi); }
-            if (pr->supports(PVP_SND) || pr->supports(PVP_CASTEL) || pr->supports(PVP_TRAIN)) { bad++; logLine("[modetest]   map %d supports a removed mode", mi); }
+            if (!(pr->modeMask & (1u << PVP_SND))) continue;
+            if (!pr->supports(PVP_SND)) { bad++; logLine("[modetest]   map %d advertises S&D without valid sites", mi); continue; }
+            std::vector<Vec3> sites = modeBombSites(*pr);
+            std::string err;
+            auto pathTime = [&](const Vec3& a, const Vec3& b) {
+                std::vector<Vec3> path;
+                if (!(g.nav.findPath(a, b, path) && !g.nav.lastPathPartial())) return -1.0f;
+                float len = 0; for (size_t i = 1; i < path.size(); i++) len += length2(path[i] - path[i - 1]) > 0 ? std::sqrt(length2(path[i] - path[i - 1])) : 0.0f;
+                return len / 5.0f;
+            };
+            bool ok = modeValidate(*pr, err, pathTime);
+            for (auto& s : sites) if (g.circleBlocked(s.x, s.z, s.y, 0.34f, 1.8f, 0.5f)) { ok = false; err = "site blocked"; }
             checked++;
+            if (!ok) { bad++; logLine("[modetest]   map %d (%s): %s", mi, D.name, err.c_str()); }
         }
         g.mapIndex = oldMap; g.buildLevel();
-        snprintf(buf, sizeof buf, "%d maps / %d KC / %d HP checked, %d bad", checked, checkedKC, checkedHP, bad);
-        report("advertised objective modes: no removed mode anywhere; KC supported; HP hills and rotation valid",
-            checked >= 5 && checkedKC >= 5 && checkedHP >= 5 && bad == 0, buf);
+        snprintf(buf, sizeof buf, "%d S&D / %d KC / %d HP maps checked, %d bad", checked, checkedKC, checkedHP, bad);
+        report("advertised objective modes: S&D sites reachable and clear; KC withdrawn; HP hills and rotation valid",
+            checked >= 5 && checkedKC == 0 && checkedHP >= 5 && bad == 0, buf);
         const MapDef* trainMap = mapDefByKey("the_train");
         const PvpRules* trainRules = trainMap ? pvpRulesForMap(trainMap->id) : nullptr;
         const unsigned unsupported = (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP);
-        report("Train map stays playable (TDM / FFA) without the removed Train mode or S&D/KC/HP",
-            trainRules && trainRules->trainAuthored && !trainRules->supports(PVP_TRAIN) &&
+        report("Train explicitly offers Train / TDM / FFA without advertising S&D, KC or HP",
+            trainRules && trainRules->trainAuthored && trainRules->supports(PVP_TRAIN) &&
             trainRules->supports(PVP_TDM) && trainRules->supports(PVP_FFA) && !(trainRules->modeMask & unsupported) &&
             !trainRules->supports(PVP_SND) && !trainRules->supports(PVP_KC) && !trainRules->supports(PVP_HP));
     }

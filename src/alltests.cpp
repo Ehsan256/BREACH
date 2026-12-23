@@ -74,27 +74,20 @@ extern int runInfectionPoisonTests(Game&);
 extern int runInfectionGrappleFlowTests(Game&);
 extern int runInfectionFrameTests(Game&);
 extern int runMoveTests(Game&);
-extern int runDropkickTests(Game&);
 extern int runFlintKnockTests(Game&);
-extern int runHostConfigTests(Game&);
-extern int runMutatorsTests(Game&);
-extern int runNewModesTests(Game&);
-extern int runPhase4Tests(Game&);
-extern int runPhase5Tests(Game&);
-extern int runPhase6Tests(Game&);
-extern int runPhase7Tests(Game&);
+extern int runSkyfallTests(Game&);
 int runLoadoutTests(Game&);
 extern int runUiKitTests();
 extern int runBodyTests(Game&);
 extern int runHitPoseTests(Game&);
-static const int NSUITES = 96;
+static const int NSUITES = 85;
 int Game::runAllTests() {
     struct Suite { const char* name; int rc; int pass, fail; };
     Suite s[NSUITES] = { {"coltest", 0, 0, 0}, {"reloadtest", 0, 0, 0}, {"zombietest", 0, 0, 0}, {"settingstest", 0, 0, 0}, {"stairtest", 0, 0, 0}, {"traveltest", 0, 0, 0}, {"pvptest", 0, 0, 0}, {"hudtest", 0, 0, 0}, {"upgradetest", 0, 0, 0}, {"lobbytest", 0, 0, 0}, {"padtest", 0, 0, 0}, {"tutorialtest", 0, 0, 0}, {"bottest", 0, 0, 0}, {"modetest", 0, 0, 0}, {"progtest", 0, 0, 0}, {"extractiontest", 0, 0, 0}, {"polishtest", 0, 0, 0}, {"experiencetest", 0, 0, 0}, {"ww2", 0, 0, 0}, {"airsupport", 0, 0, 0}, {"gunship", 0, 0, 0}, {"armory", 0, 0, 0}, {"menutest", 0, 0, 0}, {"antiair", 0, 0, 0} };
     logLine("[alltests] ---- begin ----");
     s[24]={"palace-test",0,0,0};s[25]={"castel",0,0,0};
     s[26]={"palacehazards",0,0,0};s[27]={"combat",0,0,0};
-    s[28]={"hunt-test",0,0,0};s[29]={"hunt-world-test",0,0,0};s[30]={"hands-test",0,0,0};
+    s[28]={"flintknock",0,0,0};s[29]={"skyfall",0,0,0};s[30]={"hands-test",0,0,0};
     s[31]={"air-fx-test",0,0,0};
     s[32]={"structure-test",0,0,0};
     s[33]={"train-mode-test",0,0,0};s[34]={"train-map-test",0,0,0};s[35]={"matchsettings",0,0,0};
@@ -102,7 +95,7 @@ int Game::runAllTests() {
     s[40]={"sentrytest",0,0,0};s[41]={"dshktest",0,0,0};s[42]={"coop-tactics",0,0,0};s[43]={"run-progress-test",0,0,0};s[44]={"hosthandoff",0,0,0};
     s[45]={"pvpnettest",0,0,0};
     s[46]={"evolutionarcade",0,0,0};s[47]={"evodecoy",0,0,0};s[48]={"evolutionchaos",0,0,0};s[49]={"evolutionreplay",0,0,0};
-    s[50]={"juggernaut-test",0,0,0};s[51]={"juggernautgame",0,0,0};
+    s[50]={"death-race",0,0,0};s[51]={"death-race-net",0,0,0};
     s[52]={"riot-test",0,0,0};s[53]={"riotgame",0,0,0};s[54]={"riotarena",0,0,0};
     s[55]={"deagletest",0,0,0};
     s[56]={"classicaktest",0,0,0};
@@ -125,11 +118,6 @@ int Game::runAllTests() {
     s[82]={"uitest",0,0,0};
     s[83]={"bodytest",0,0,0};
     s[84]={"hitpose",0,0,0};
-    s[85]={"death-race",0,0,0};s[86]={"death-race-net",0,0,0};
-    s[87]={"dropkick",0,0,0};
-    s[88]={"flintknock",0,0,0};
-    s[89]={"hostconfig",0,0,0};s[90]={"mutators",0,0,0};s[91]={"newmodes",0,0,0};s[92]={"phase4",0,0,0};s[93]={"phase5",0,0,0};s[94]={"phase6",0,0,0};
-    s[95]={"phase7",0,0,0};
     // --list-suites logs every suite name; --suites a,b,c runs only those (run-tests.ps1 starts one process per
     // suite in parallel). Pass/fail rules are unchanged; an unknown name is an error, never a silent skip.
     const char* cl = GetCommandLineA();
@@ -204,8 +192,6 @@ int Game::runAllTests() {
             case 47: s[i].rc=runEvolutionDecoyTests(*this);break;
             case 48: s[i].rc=runEvolutionChaosTests(*this);break;
             case 49: s[i].rc=runEvolutionReplayTests(*this);break;
-            case 50: s[i].rc=runJuggernautTests();break;
-            case 51: s[i].rc=runJuggernautGameTests(*this);break;
             case 52: s[i].rc=runRocketRiotTests();break;
             case 53: s[i].rc=runRocketRiotGameTests(*this);break;
             case 54: s[i].rc=runRocketRiotArenaTests(*this);break;
@@ -237,17 +223,10 @@ int Game::runAllTests() {
             case 82: s[i].rc=runUiKitTests();break;
             case 83: s[i].rc=runBodyTests(*this);break;
             case 84: s[i].rc=runHitPoseTests(*this);break;
-            case 85: s[i].rc=runDeathRaceTests()+runDeathRaceGameTests(*this);break;
-            case 86: s[i].rc=runDeathRaceNetTests(*this);break;
-            case 87: s[i].rc=runDropkickTests(*this);break;
-            case 88: s[i].rc=runFlintKnockTests(*this);break;
-            case 89: s[i].rc=runHostConfigTests(*this);break;
-            case 90: s[i].rc=runMutatorsTests(*this);break;
-            case 91: s[i].rc=runNewModesTests(*this);break;
-            case 92: s[i].rc=runPhase4Tests(*this);break;
-            case 93: s[i].rc=runPhase5Tests(*this);break;
-            case 94: s[i].rc=runPhase6Tests(*this);break;
-            case 95: s[i].rc=runPhase7Tests(*this);break;
+            case 50: s[i].rc=runDeathRaceTests()+runDeathRaceGameTests(*this);break;
+            case 51: s[i].rc=runDeathRaceNetTests(*this);break;
+            case 28: s[i].rc=runFlintKnockTests(*this);break;
+            case 29: s[i].rc=runSkyfallTests(*this);break;
             case 73: s[i].rc=runInfectionTeleporterTests(*this);break;
             case 62: s[i].rc=runGraphicsTests();break;
             case 39: s[i].rc=runPlayerRecoveryTests(*this);break;
@@ -255,8 +234,6 @@ int Game::runAllTests() {
             case 25: s[i].rc=runCastelTests(*this);break;
             case 26: s[i].rc=runPalaceHazardTests(*this);break;
             case 27: s[i].rc=runCombatReactionTests(*this);break;
-            case 28: s[i].rc=runHuntTests(*this)+runHuntGameTests(*this);break;
-            case 29: s[i].rc=runHuntWorldTests(*this);break;
             case 30: s[i].rc=runHandsTests(*this);break;
             case 31: s[i].rc=runAirEffectsTests(*this);break;
         } } catch (const std::exception& error) {   // one broken suite must not hide the results of the rest
@@ -265,9 +242,8 @@ int Game::runAllTests() {
         }
         const char* tag=i==36?"squadtest":i==37?"wave-support":i==38?"pvebalance":i==39?"recoverytest":i==79?"frame":s[i].name;   // infection-frame logs as [frame]
         scan(from,tag,s[i].pass,s[i].fail);
-        if(i==85){int pass=0,fail=0;scan(from,"death-race-game",pass,fail);s[i].pass+=pass;s[i].fail+=fail;}
+        if(i==50){int pass=0,fail=0;scan(from,"death-race-game",pass,fail);s[i].pass+=pass;s[i].fail+=fail;}
         if(i==33){int pass=0,fail=0;scan(from,"train-game",pass,fail);s[i].pass+=pass;s[i].fail+=fail;}
-        if(i==28){int pass=0,fail=0;scan(from,"hunt-game",pass,fail);s[i].pass+=pass;s[i].fail+=fail;}
     }
     int bad = 0, ran = 0;
     for (int i = 0; i < NSUITES; i++) {

@@ -9,7 +9,7 @@ int pvpMedalPoints(int kind) { static const int points[]={50,25,50,75};return ki
 const char* pvpMedalName(int kind) { static const char* names[]={"ASSIST","RECON ASSIST","REVENGE","SAVIOR"};return kind>=0&&kind<PVP_MEDAL_COUNT?names[kind]:""; }
 
 void pvpRecordContribution(PvpMatch& m,int attacker,int victim,float damage) {
-    if(!m.active||m.over||attacker==victim||!std::isfinite(damage)||damage<=0)return;
+    if(m.mode==PVP_EVOLUTION||!m.active||m.over||attacker==victim||!std::isfinite(damage)||damage<=0)return;
     auto* a=m.find(attacker);auto* v=m.find(victim);
     if(!a||!v||m.sameSide(*a,*v))return;
     auto& entries=v->teamwork.incoming;
@@ -21,9 +21,7 @@ void pvpRecordContribution(PvpMatch& m,int attacker,int victim,float damage) {
 std::vector<PvpMedal> pvpAwardTeamwork(PvpMatch& m,int killer,int victim) {
     std::vector<PvpMedal> awards;
     auto* k=m.find(killer);auto* v=m.find(victim);
-    // Evolution racers earn assist/revenge recognition like FFA; the bonus
-    // never feeds stage progression, which stays assigned-weapon kills only.
-    if(!k||!v||m.sameSide(*k,*v))return awards;
+    if(m.mode==PVP_EVOLUTION||!k||!v||m.sameSide(*k,*v))return awards;
     auto award=[&](PvpPlayer& p,int kind){
         auto& s=p.teamwork;
         if(kind==PVP_ASSIST)++s.assists;

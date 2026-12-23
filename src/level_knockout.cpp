@@ -160,9 +160,9 @@ void knockoutDefine(MapDef& d) {
         (side<0?d.teamA:d.teamB).push_back(p);d.ffaSpawns.push_back(p);
     }
     d.playerSpawn=d.teamA[2];for(int i=0;i<9;i++)d.lanSpawns[i]=d.ffaSpawns[i];
-    PvpRules r;r.knockoutAuthored=true;r.derbyAuthored=true;r.modeMask=(1u<<PVP_KNOCKOUT)|(1u<<PVP_DERBY);   // stadium also hosts DEMOLITION DERBY
+    PvpRules r;r.knockoutAuthored=true;r.modeMask=1u<<PVP_KNOCKOUT;
     r.dangerRadius=8;r.losRange=60;r.protectTime=1.25f;r.respawnDelay=2;
-    r.timeLimit[PVP_KNOCKOUT]=300;r.scoreLimit[PVP_KNOCKOUT]=0;r.timeLimit[PVP_DERBY]=240;r.scoreLimit[PVP_DERBY]=newmodes::DERBY_TARGET;
+    r.timeLimit[PVP_KNOCKOUT]=300;r.scoreLimit[PVP_KNOCKOUT]=0;
     for(const auto& p:d.teamA)r.team[0].push_back({p,PI});
     for(const auto& p:d.teamB)r.team[1].push_back({p,0});
     for(const auto& p:d.ffaSpawns)r.ffa.push_back({p,p.z<0?PI:0});

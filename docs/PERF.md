@@ -528,17 +528,3 @@ in the main-integration checkpoint. Screenshot review caught and corrected an un
 when changing scale enabled the separate upscale pass. GPU benchmarks remain
 deferred at the user's request. No new FPS, GPU-time or low-end acceptance claim
 is made. [Evidence](images/graphics/display-very-low/README.md).
-
-### Phase 7 enemy draw-call merge (headless accounting, no FPS claim)
-
-Soldier parts are grouped by (mesh, slot, texture, surface, heat,
-quantized colour) into one instanced draw per group (`uInstanced` in
-`SCENE_VS`, attributes 8-11; fragment paths unchanged), plus a 28 m
-helm/boot/accent LOD cut. Pure-model counts (tests): 14 soldiers x 22
-parts + 14 fallback = 322 -> 36 draws in the colour pass. The F3 graph
-shows live `ENEMY before->after`. Shadow/face passes and net-player
-bodies are not instanced yet. Measure on the dev PC with `--bench` and
-the `enemy_batching` host toggle on/off; no frame-time claim is made
-from the Linux harness. Asset compression tooling:
-`tools/compress-assets.py` (audit / textures / audio, dry-run default,
-never in place). See docs/PHASE7.md.

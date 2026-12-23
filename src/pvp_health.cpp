@@ -1,5 +1,5 @@
 #include "game.h"
-#include "phase4.h"
+#include "skyfall.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -31,7 +31,7 @@ void Game::pvpApplyVitals(float health,float armor,bool feedback,const Vec3& sou
 bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& source,int weapon) {
     if(!pvpOn()||pvpm.over||(net.active()&&!net.isHost())||!std::isfinite(damage)||damage<=0||damage>50000||!finiteSource(source))return false;
     if(knockoutOn()&&knockoutWaiting())return false;
-    if(deathRaceOn()){const auto* car=deathRaceVehicle(victim);if(race.phase!=DR_RACING||!car||car->respawn>0||car->protect>0)return false;if(attacker>=0&&(!race.weaponsLive(race.teamOf(attacker))||!race.weaponsLive(race.teamOf(victim))))return false;if(weapon==W_RPG||weapon==W_M320||isArsenalLauncher(weapon)||weapon==-2)damage=deathRaceCrewBlastDamage(damage);}
+    if(deathRaceOn()){const auto* car=deathRaceVehicle(victim);if(race.phase!=DR_RACING||!car||car->respawn>0||car->protect>0)return false;if(attacker>=0&&attacker!=victim&&race.teamOf(attacker)==race.teamOf(victim))return false;if(attacker>=0&&(!race.weaponsLive(race.teamOf(attacker))||!race.weaponsLive(race.teamOf(victim))))return false;if(weapon==W_RPG||weapon==W_M320||isArsenalLauncher(weapon)||weapon==-2)damage=deathRaceCrewBlastDamage(damage);}
     if(christmasOn()){
         const auto* cookie=christmas.find(victim);
         if(!christmas.fighting()||!cookie||!cookie->connected||cookie->status!=CHRISTMAS_ALIVE)return false;
@@ -54,83 +54,13 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if(christmas.santaFreeze>0&&attacker>=0&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0)return false;
     }
     if(rocketArenaOn()&&attacker>=0&&weapon!=RIOT_WEAPON)return false;
-    // Phase 3 fixed kits, host-enforced.
     if(skyfallOn()&&attacker>=0&&attacker!=victim){
-        if(weapon!=W_FLINTKNOCK&&weapon!=-2&&weapon!=dropkick::WEAPON)return false;
-        if(weapon==W_FLINTKNOCK)damage=newmodes::SKY_GUN_DAMAGE;   // the shove is the weapon
-        else damage=newmodes::SKY_CHIP_DAMAGE;   // melee/dropkick chip (health pool is 100)
+        if(weapon!=W_FLINTKNOCK&&weapon!=-2)return false;
+        damage=weapon==W_FLINTKNOCK?sky::GUN_DAMAGE:sky::CHIP_DAMAGE;head=false;   // the shove is the weapon
     }
-    if(evolveOn()&&attacker>=0&&attacker!=victim){
-        if(weapon!=newmodes::EVOLVE_SLAM_WEAPON&&weapon!=-2&&weapon!=dropkick::WEAPON)return false;
-        if(weapon==newmodes::EVOLVE_SLAM_WEAPON)damage=std::min(damage,60.f);   // slam: no claw cadence
-        if(weapon==-2){
-            const auto* shooter=pvpm.find(attacker);
-            if(!shooter||!shooter->alive)return false;
-            if(pvpm.t+.075f<shooter->infection.nextStrike)return false;
-            const_cast<PvpPlayer*>(shooter)->infection.nextStrike=std::max(pvpm.t,shooter->infection.nextStrike)+newmodes::evolveClawCooldown(shooter->evolutionStage);
-            damage=newmodes::evolveClawDamage(shooter->evolutionStage);head=false;
-        }
-    }
-    // Phase 6 BLACK BOX: the carrier is pistol-only (case in the off
-    // hand), host-enforced like the other fixed kits. Launchers (kind 2)
-    // and streak weapons are sealed too, not just non-pistol firearms;
-    // melee (-2) and the dropkick stay legal. The local kit lock in
-    // phase6_game.cpp auto-equips the pistol so this never silently
-    // zeroes a rifle the carrier can still see in hand.
-    if(blackBoxOn()&&attacker>=0&&attacker!=victim&&pvpm.p6Carrier(attacker)){
-        if(weapon==AIR_WEAPON||weapon==GUNSHIP_WEAPON)return false;   // no streaks while carrying
-        if(weapon>=0&&weapon<WEAPON_COUNT){
-            const armory::WeaponMeta* meta=armory::weaponMeta(weapon);
-            if(WEAPONS[weapon].kind!=0||!meta||(int)meta->category!=5)return false;   // PISTOL == 5
-        }
-    }
-    // Phase 6 CONVOY: ambushers are infected classes -- claw only,
-    // class damage/cooldown host-owned (same authority as Evolve!).
-    if(convoyOn()&&attacker>=0&&attacker!=victim){
-        const auto* shooter=pvpm.find(attacker);
-        if(shooter&&shooter->team==1){
-            if(weapon!=newmodes::EVOLVE_SLAM_WEAPON&&weapon!=-2&&weapon!=dropkick::WEAPON)return false;
-            if(weapon==newmodes::EVOLVE_SLAM_WEAPON)damage=std::min(damage,40.f);   // Brute slam
-            if(weapon==-2){
-                if(!shooter->alive)return false;
-                if(pvpm.t+.075f<shooter->infection.nextStrike)return false;
-                const_cast<PvpPlayer*>(shooter)->infection.nextStrike=std::max(pvpm.t,shooter->infection.nextStrike)+infectionClassDef(shooter->infection.kind).cooldown;
-                damage=infectionClassDef(shooter->infection.kind).damage;head=false;
-            }
-        }
-    }
-    if(propPanicOn()&&attacker>=0&&attacker!=victim){
-        const auto* shooter=pvpm.find(attacker);
-        if(!shooter||shooter->team==0)return false;   // props are unarmed
-    }
-    if(lootRunOn()&&attacker>=0&&attacker!=victim&&weapon==-2)pvpm.nmSnatch(attacker,victim);   // melee snatch rides the bash
-    // Weapon mutators, host-enforced: a firearm outside the mutator pool never
-    // deals damage, whatever the client claims to carry. Melee (-2, katana)
-    // and the dropkick stay legal; world damage (weapon -1) is untouched.
-    if(attacker>=0&&attacker!=victim&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0&&
-       mutators::weaponMutatorOn(matchApplied,pvpm.mode)&&!mutatorWeaponAllowed(weapon))return false;
     if (infectionOn() && pvpm.infection.phase != INFECTION_ACTIVE) return false;
     PvpPlayer* target=pvpm.find(victim);
     if(!target||!target->alive||target->health<=0||pvpm.isProtected(victim))return false;
-    if(skyfallOn()&&attacker>=0&&attacker!=victim)pvpm.nmNoteKnock(attacker,victim,weapon);   // only an accepted hit earns ring-out credit
-    // Phase 4 handicap damage multiplier (host choke point; special-health
-    // modes capped). World/self damage and fixed-kit modes are untouched.
-    if (matchApplied.partyLobby && attacker>=0 && attacker!=victim && !infectionOn() &&
-        !skyfallOn() && !evolveOn() && !propPanicOn())
-        if (const auto* atk = pvpm.find(attacker)) {
-            const bool special = juggernautOn()||huntOn()||christmasOn()||deathRaceOn()||derbyOn();
-            damage *= p4::handicapForMode({1,atk->handicapDmg,1}, special).dmg;
-        }
-    // Dropkick host rules: OFF refuses kick damage outright, NORMAL/HEAVY cap
-    // it host-side (fall credit below re-labels world damage later and is
-    // not capped). A knocked-down attacker cannot deal direct damage;
-    // already-launched grenades/traps (other weapon ids) still resolve.
-    if(weapon==dropkick::WEAPON&&attacker>=0&&attacker!=victim){
-        if(!skyfallOn()&&!evolveOn()&&!dropkick::settingEnabled(matchApplied.dropkick))return false;   // forced in Skyfall/Evolve!
-        damage=std::min(damage,dropkick::pvpDamage(skyfallOn()||evolveOn()?dropkick::SETTING_NORMAL:matchApplied.dropkick))*(matchApplied.mutationDraft?p6::mutDropkickScale(p6Stacks(pvpLocalId())):1.f);
-    }
-    if(attacker>=0&&attacker!=victim&&dropkickHostKnocked(attacker)&&
-       (weapon==dropkick::WEAPON||weapon==-2||(weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0)))return false;
     if(victim==pvpLocalId()&&!net.active()&&matchApplied.godActive())return false;   // match settings cheat: god mode
     // Host-simulated traps and already-launched grenades survive their owner's
     // death. Direct shots/melee still require an active, living participant.
@@ -149,9 +79,9 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
                 damage=INFECTION_STALKER_POUNCE;head=false;
             } else if(weapon==INFECTION_POISON_WEAPON) {
                 if(!infectionApplyingPoison||shooter->team!=INFECTION_INFECTED)return false;
-            } else if (shooter->team == INFECTION_INFECTED || weapon == -2 || weapon == dropkick::WEAPON) {
+            } else if (shooter->team == INFECTION_INFECTED || weapon == -2) {
                 if(infectionStalkerActive(attacker))return false;
-                if ((weapon != -2 && weapon != dropkick::WEAPON) || head || (shooter->team == INFECTION_INFECTED && weapon == dropkick::WEAPON) || !meleePlayerContact(attacker,victim,0,0,false)) return false;
+                if (weapon != -2 || head || !meleePlayerContact(attacker,victim,0,0,false)) return false;
                 // Bound arrival jitter without allowing repeated early packets to speed up the cadence.
                 if (pvpm.t+.075f < shooter->infection.nextStrike) return false;
                 shooter->infection.nextStrike = std::max(pvpm.t,shooter->infection.nextStrike) + infectionClassDef(shooter->infection.kind).cooldown;
@@ -179,11 +109,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if(!shooter||(attacker!=victim&&weapon!=GUNSHIP_WEAPON&&pvpm.sameSide(*shooter,*target)&&!pvpm.friendlyFire))return false;
         if(!deathRaceOn()&&!christmasOn()&&!juggernautOn()&&!pvpEvolutionOn()&&weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
         if((isEvolutionWeapon(weapon)||isExpansionWeapon(weapon))&&!pvpEvolutionOn()&&!juggernautOn()&&!christmasOn()&&!deathRaceOn())return false;
-        // The assigned gun is the only firearm that counts. A gun-bash also
-        // counts (it demotes, never advances; see PvpMatch::kill), except for
-        // a finalist, who must win with the katana itself.
-        if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage) &&
-           !((weapon==PVP_EVOLUTION_MELEE_WEAPON||weapon==dropkick::WEAPON)&&pvpm.evolutionWeapon(shooter->evolutionStage)!=W_KATANA))return false;
+        if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage))return false;
     }
     if((pvpEvolutionOn()||juggernautOn()||deathRaceOn())&&weapon==W_TRIDENT&&attacker!=victim) {
         auto* shooter=pvpm.find(attacker);
@@ -195,24 +121,6 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         auto* shooter=pvpm.find(attacker);
         const float distance=shooter?length(target->pos-shooter->pos):length(target->pos-source);
         damage*=pvpEvolutionDamageMultiplier(weapon,distance);
-        if(weapon==PVP_EVOLUTION_MELEE_WEAPON)damage=std::min(damage,55.f);
-        if(weapon==dropkick::WEAPON)damage=std::min(damage,dropkick::pvpDamage(matchApplied.dropkick));
-        // Spawn protection is a shield for repositioning, not a free first
-        // shot: dealing direct damage ends it at once. Launcher blasts are
-        // exempt because the launch itself already ended protection and the
-        // projectile may land after a respawn.
-        if(shooter&&attacker!=victim&&weapon!=-1&&
-           !(weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==2))
-            shooter->protectUntil=std::min(shooter->protectUntil,pvpm.t);
-    }
-    // Dropkick fall credit: a victim launched within the last 6 s who now
-    // takes world/fall damage (attacker -1 or self, weapon -1) credits the
-    // kicker, so kicking someone off a roof is a dropkick kill.
-    if ((attacker < 0 || attacker == victim) && weapon == -1 && dropkickCredit.count(victim) &&
-        gameTime - dropkickCreditAt[victim] <= 6.0f && dropkickCredit[victim] != victim &&
-        pvpm.find(dropkickCredit[victim])) {
-        attacker = dropkickCredit[victim];
-        weapon = dropkick::WEAPON;
     }
     float icingAbsorbed=0;
     if(christmasOn()){
@@ -233,15 +141,16 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if(christmasOn()&&christmas.isSanta(victim))christmas.santaHealth=target->health;
     target->lastDamage=0;
     const auto* scorer=pvpm.find(attacker);const bool enemyHit=scorer&&attacker!=victim&&!pvpm.sameSide(*scorer,*target);
-    if(enemyHit){pvpm.noteDamage(attacker,healthLost+soaked);pvpRecordContribution(pvpm,attacker,victim,healthLost+soaked);
-        if(evolveOn()&&healthLost+soaked>0){auto& q=pvpm.nm.ensure(victim);
-            if(q.lastHurtBy!=attacker){q.prevHurtBy=q.lastHurtBy;q.prevHurtAt=q.lastHurtAt;}
-            q.lastHurtBy=attacker;q.lastHurtAt=pvpm.t;}}   // EVOLVE! assist ledger
+    if(enemyHit&&skyfallOn()){   // only an accepted hit earns ring-out credit
+        pvpm.skyfallKnock(attacker,victim,weapon);
+        if(weapon==-2&&target->health>0)skyfallShove(attacker,victim);
+    }
+    if(enemyHit){pvpm.noteDamage(attacker,healthLost+soaked);pvpRecordContribution(pvpm,attacker,victim,healthLost+soaked);}
     // Credit follows the armored result, never a raw-damage prediction.
     const bool downed=target->health<=0&&huntOn()&&huntOnFatal(victim);
     if(huntOn()){if(auto* h=hunt.find(victim))h->damageReceived+=healthLost+soaked;if(auto* h=hunt.find(attacker))h->damageDealt+=healthLost+soaked;hunt.dirty=true;}
     combatPeerImpact(victim,source,healthLost+soaked,head,target->health<=0&&!downed);
-    if(target->health<=0&&!downed){if(huntOn())if(auto* h=hunt.find(attacker))h->eliminations++;pvpHandleKill(attacker,victim,head,weapon);dropkickCredit.erase(victim);dropkickCreditAt.erase(victim);}
+    if(target->health<=0&&!downed){if(huntOn())if(auto* h=hunt.find(attacker))h->eliminations++;pvpHandleKill(attacker,victim,head,weapon);}
     pvpSyncVitals(victim,true,source,healthLost+soaked,head);
     if(target->health>0&&enemyHit&&weapon!=INFECTION_POISON_WEAPON) {
         const bool armored=soaked>0||icingAbsorbed>0||swingArmor;

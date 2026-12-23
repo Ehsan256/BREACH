@@ -110,7 +110,7 @@ void Game::deathRaceDraw(bool shadow){
     }
     if(!shadow){shader.set1f("uEmissive",.7f);shader.set1f("uRoughness",.35f);shader.set1f("uSpecular",.12f);
         const int crew=race.teamOf(pvpLocalId());
-        if(!race.derby){   // circuit pickups/forks/rings do not exist in the arena
+        {
         for(int i=0;i<DEATH_RACE_PICKUPS;++i){const auto& item=deathRacePickups()[i];if((crew>=0&&race.cars[crew].pickupTimers[i]>0)||length2(item.pos-sceneFrame.camPos)>150*150)continue;
             shader.setMat4("uModel",Mat4::translation(item.pos+Vec3(0,1.15f+.12f*std::sin(gameTime*3+i),0))*Mat4::rotationY(gameTime+i));pickupModel(item.kind).draw();}
         auto frame=[](const DeathRaceTrackPoint& road){

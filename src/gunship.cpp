@@ -324,6 +324,7 @@ bool Game::gunshipRead(int sender,const std::string& line) {
         if(newFlight&&f.life==old->second.life&&f.remaining>=old->second.remaining)return false;
         if(!newFlight){f.age=std::max(f.age,old->second.age);f.cooldown=old->second.shots!=f.shots?GUNSHIP_SHOT_DELAY:old->second.cooldown;}
     } else if(gunship.flights.size()>=NET_MAX_PLAYERS)return false;
+    const bool wasActive=old!=gunship.flights.end()&&old->second.active;
     f.active=active!=0;f.destroyed=destroyed!=0;gunship.flights[f.owner]=f;gunship.colors[f.owner]=f.colorSlot;
     if(f.destroyed)gunship.disabled.insert(f.owner);
     rememberUsage(gunship,f.owner,f.life,f.remaining);gunship.wasNetwork=true;
@@ -340,7 +341,9 @@ bool Game::gunshipRead(int sender,const std::string& line) {
             gunship.link=0;gunship.zoom=0;gunship.exitPending=false;cancelReload();actQueue=ActionQueue();aiming=adsLatch=cooking=false;cookT=0;katanaDashT=0;katanaDashHits.clear();updateRevive(0);vm.inspectT=0;wpnMenuOpen=wpnMenuSticky=false;
             audio.play(SND_UI,.5f,0,.75f);
         }
-        if(!f.active){gunship.exitPending=false;gunship.blockFire=true;gunship.link=0;mousePressed[0]=false;}
+        // Finished flights are resent for seconds (destroyed ones for the whole match): only the real end of the
+        // flight may swallow the trigger, or every resend would jam the owner's ground weapon again.
+        if(!f.active){gunship.exitPending=false;gunship.link=0;if(wasActive){gunship.blockFire=true;mousePressed[0]=false;}}
         if(f.request>=gunship.pending){gunship.pending=0;gunship.pendingT=0;}
     }
     return true;

@@ -1,6 +1,6 @@
 # Death Race
 
-Host a LAN lobby, choose **Death Race**, select Blue or Red, and start on **Christmas Circuit** or **Sunscorch Canyon** (the host picks the map). Use the same build on every computer. Each car has a driver and an exposed rear gunner, and both can shoot. Two solo drivers can race, and the lobby admits at most four people.
+Host a LAN lobby, choose **Death Race**, select Blue or Red, and start on **Christmas Circuit** or **Sunscorch Canyon** (the host picks the map). Use the same build on every computer. Each car has a driver and an exposed rear gunner, and both can shoot. Two solo drivers can race, and the lobby admits at most four people. There are no bots: the match needs at least two people, one in each car.
 
 | Default control | Action |
 | --- | --- |
@@ -135,7 +135,7 @@ Ten synthesized cues cover the engine, Nitro, wind, skids, tire impacts, fuse be
 - `src/death_race_routes.cpp` and `src/death_race_layout.cpp` share route geometry, rail timing and surface heights between the driving simulation and map; route driving also owns the soft shoulder and forgiving branch entry/exit.
 - `src/death_race_rush_render.cpp` and `src/death_race_rush_fx.cpp` draw the trains, gates, boards, hook, slicks and charge and handle the HUD, particles and sound.
 - `src/death_race_game.cpp`: input leases, authoritative weapon/component hits, crew lifecycle and local prediction.
-- `src/death_race_models.cpp` (car meshes, shared with Convoy), `death_race_render.cpp`, `death_race_hud.cpp`, `death_race_glass.cpp`, `death_race_effects.cpp`: drawing, HUD, particles, camera and sound.
+- `src/death_race_models.cpp` (car meshes), `death_race_render.cpp`, `death_race_hud.cpp`, `death_race_glass.cpp`, `death_race_effects.cpp`: drawing, HUD, particles, camera and sound.
 - `src/level_death_race.cpp` also builds the shared road; `src/level_death_race_canyon.cpp` adds the desert scenery.
 - `src/death_race_cockpit.cpp` / `.h`: physical wheel and pedal transforms, instrument values, cached dashboard geometry, animated gauges, the shared seated eye heights and the local first-person/chase/look-back camera state.
 - `src/level_death_race.cpp`: visible ice, warning signs, snowbanks, edge lines and soft shoulders, edge chicanes, painted chevrons and boost pads on the existing Christmas circuit.

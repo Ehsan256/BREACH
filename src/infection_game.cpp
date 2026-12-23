@@ -223,8 +223,13 @@ bool Game::infectionWeaponAllowed(int weapon) const {
 void Game::infectionSpawnLoadout() {
     infectionShapeRestoreWeapon();infectionShapeControl={};
     const bool infected = infectionInfected(pvpLocalId());
+    // Turning infected clears the held weapons: a cured player gets their own guns back.
+    if (infectionKitEpoch != pvpm.epoch || (!infected && (!infectionKitInfected || prt.spawnApplied))) {
     infectionPrimary = survivorGun(curWeapon) && curWeapon != W_DEAGLE && !isArsenalHandgun(curWeapon) ? curWeapon : W_M4;
     infectionSecondary = survivorGun(lastWeapon) && (lastWeapon == W_DEAGLE || isArsenalHandgun(lastWeapon)) ? lastWeapon : W_DEAGLE;
+    }
+    infectionKitEpoch = pvpm.epoch;
+    infectionKitInfected = infected;
     curWeapon = infected ? W_M4 : infectionPrimary;
     lastWeapon = infected ? W_M4 : infectionSecondary;
     for (int i = 0; i < WEAPON_COUNT; ++i) {
@@ -371,6 +376,7 @@ void Game::infectionPresentation() {
     const int survivors = pvpm.infectionCount(INFECTION_SURVIVOR);
     if (round.phase == INFECTION_ACTIVE && survivors == 2 && infectionSeenSurvivors > 2) addFeed("ONLY TWO SURVIVORS LEFT", alarm);
     infectionSeenSurvivors = survivors;
+    if (round.last < 0) infectionSeenLast = -1;
     if (round.last > 0 && infectionSeenLast != round.last) {
         infectionSeenLast = round.last;
         addFeed(round.last == me ? "YOU ARE THE LAST SURVIVOR" : "LAST SURVIVOR!", alarm);
@@ -500,7 +506,7 @@ void Game::infectionHud() {
             m.prompt={"E","HANG THE TEAM'S CAN ALARM",pale};
         if (!infected && local->alive && round.phase == INFECTION_ACTIVE) {
             const float revealIn = round.nextReveal - pvpm.t;
-            const bool warning = (round.last == local->id || pvpm.timeLeft <= infectionConfig().finalRevealWindow) && revealIn > 0 && revealIn <= infectionConfig().revealWarning;
+            const bool warning = round.last == local->id && revealIn > 0 && revealIn <= infectionConfig().revealWarning;
             const int breaker = infectionNearbyBreaker(player.pos);
             std::string prompt;
             int count;

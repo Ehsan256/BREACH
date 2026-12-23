@@ -62,7 +62,7 @@ int runPoolTests(Game& g) {
     check("native spawn rules validate",rules&&pvpValidateRules(*rules,error));
     if(!error.empty())logLine("[pool] rules: %s",error.c_str());
     check("hardpoint rotation has valid floor areas",rules&&rules->points.size()==3&&modeHillOrder(*rules)==std::vector<int>({0,2,1}));
-    check("casual PvP, Evolution and knives supported",rules&&rules->supports(PVP_TDM)&&rules->supports(PVP_FFA)&&rules->supports(PVP_KC)&&rules->supports(PVP_HP)&&rules->supports(PVP_EVOLUTION)&&rules->supports(PVP_KNIVES));
+    check("casual PvP, Evolution and knives supported",rules&&rules->supports(PVP_TDM)&&rules->supports(PVP_FFA)&&!rules->supports(PVP_KC)&&rules->supports(PVP_HP)&&rules->supports(PVP_EVOLUTION)&&rules->supports(PVP_KNIVES));
     check("modes requiring incompatible objectives stay unavailable",rules&&!rules->supports(PVP_SND)&&!rules->supports(PVP_DOM)&&!rules->supports(PVP_CASTEL)&&!rules->supports(PVP_TRAIN)&&!rules->supports(PVP_HUNT)&&!rules->supports(PVP_WW2));
     if(rules)for(int mode:{PVP_SND,PVP_DOM,PVP_CASTEL,PVP_TRAIN,PVP_HUNT,PVP_WW2})
         if(rules->supports(mode))logLine("[pool] unexpected mode %s enabled by registered mask %u",PVP_MODE_NAMES[mode],rules->modeMask);

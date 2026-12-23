@@ -1,7 +1,6 @@
 #include "pvp.h"
 #include "mapdef.h"
 #include "extraction.h"
-#include "match_settings.h"
 
 #include <algorithm>
 #include <cmath>
@@ -14,8 +13,8 @@ const InfectionClassDef& infectionClassDef(int kind) {
         {"RUNNER",100,1.82f,70,.8f,.36f,.58f,-1},
         {"BILEWEAVER",125,1.05f,45,1.f,.36f,.58f,XC_SPITTER},
         {"IRONHIDE",450,.72f,700,1.35f,.55f,.82f,XC_BRUTE},
-        {"SCREAMER",140,1.12f,70,.95f,.38f,.64f,XC_SIREN}, // claw = Runner: the reveal is the weapon, not a near-one-shot
-        {"HARPY",125,1.16f,40,.90f,.28f,.56f,XC_HUNTER}, // 3 claws vs 100 HP (was 4, weakest melee despite no ranged option)
+        {"SCREAMER",140,1.12f,85,.95f,.38f,.64f,XC_SIREN},
+        {"HARPY",125,1.16f,30,.90f,.28f,.56f,XC_HUNTER},
         {"TELEPORTER",135,1.08f,85,.95f,.36f,.60f,XC_CHOIR},
         {"KNIGHTMARE",160,1.04f,55,1.f,.38f,.64f,XC_HUNTER},
         {"CEILING STALKER",120,1.18f,40,.85f,.28f,.55f,XC_HUNTER},
@@ -108,6 +107,10 @@ InfectionArenaCue infectionArenaCue(int map, float elapsed) {
 
 bool infectionMapSupported(int map) {
     if (map < 0 || map >= mapDefCount()) return false;
+    // Vehicle courses, arenas and very large battlefields do not play as an outbreak.
+    static const char* const excluded[] = {"sirocco","wooden_palace","the_train","cookie_land","christmas_valley",
+        "death_race","death_race_canyon","skyfall","knockout_stadium","rocket_riot"};
+    for (const char* key : excluded) if (std::string_view(mapDef(map).key) == key) return false;
     int count;
     return !mapDef(map).hidden && infectionRoutes(map,count) != nullptr;
 }
@@ -295,9 +298,9 @@ void PvpMatch::infectionCheckEnd() {
         infection.last = p.id;
         infection.lastSurvivorAt = infection.elapsed;
         infection.nextReveal = t + (infection.playersAtStart == 2 ? infectionConfig().firstDuelReveal : infectionConfig().revealInterval);
-        p.infection.wasLast = true;
         p.health = infectionHealth(p.id);
-        infectionAward(p, 100);
+        if (!p.infection.wasLast) infectionAward(p, 100); // a cure can make the same player last twice
+        p.infection.wasLast = true;
         break;
     }
 }
@@ -322,7 +325,7 @@ PvpKillResult PvpMatch::infectionKill(int killer, PvpPlayer& victim, int weapon)
     float delay = config.infectedRespawn;
     bool deploy = victim.team == INFECTION_SURVIVOR;
     if (victim.id == infection.first) {
-        delay = config.lobbies[clampInt(infection.playersAtStart - 2,0,6)].openingRespawn;
+        delay = config.lobbies[infection.playersAtStart - 2].openingRespawn;
         if (attacker && victim.deaths == 1) infectionAward(*attacker, 150);
     }
     if (victim.team == INFECTION_SURVIVOR) {
@@ -399,15 +402,6 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
 
         infection.playersAtStart = (int)eligible.size();
 
-        // Bot fill (ids >= BOT_ID_BASE) pads small lobbies, but with at
-        // least two humans Patient Zero rotates among the humans only:
-        // friends take turns hunting instead of watching a bot do it.
-        // A solo human keeps the full pool, so they can also be a survivor.
-        const int humans = (int)std::count_if(eligible.begin(), eligible.end(),
-            [](int id) { return id < matchset::BOT_ID_BASE; });
-        if (humans >= 2)
-            eligible.erase(std::remove_if(eligible.begin(), eligible.end(),
-                [](int id) { return id >= matchset::BOT_ID_BASE; }), eligible.end());
         infectionStarters.erase(std::remove_if(infectionStarters.begin(), infectionStarters.end(), [&](int id) {
             return std::find(eligible.begin(), eligible.end(), id) == eligible.end();
         }), infectionStarters.end());
@@ -426,10 +420,8 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
         patient->respawnAt = t;
         infection.phase = INFECTION_ACTIVE;
         infection.nextEvent = config.firstEvent;
-        timeLeft = config.lobbies[clampInt(infection.playersAtStart-2,0,6)].seconds;
+        timeLeft = config.lobbies[infection.playersAtStart-2].seconds;
         respawns.push_back(spawnNow(patient->id, los));
-        for (auto& p : pl) if (p.present && p.connected)
-            p.protectUntil = std::max(p.protectUntil, t + config.openingGrace);
         infectionCheckEnd();
     }
     if (over) return respawns;
@@ -473,27 +465,6 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
         infection.nextEvent = infection.elapsed + (deferred?.2f:config.eventCooldown);
     }
     if (t >= infection.breakerUntil) infection.breakerSite = -1;
-    if (infection.last <= 0 && timeLeft <= config.finalRevealWindow && infection.nextReveal <= t &&
-        infectionCount(INFECTION_SURVIVOR) > 1) {
-        if (infection.nextReveal <= 0) {
-            // First pulse of the final minute still gets its warning.
-            infection.nextReveal = t + config.revealWarning;
-        } else {
-        // Final-minute anti-stall pulse: cycle the coarse area reveal
-        // through every living survivor. Reuses the last-survivor reveal
-        // fields, so clients need no new wire data.
-        std::vector<const PvpPlayer*> survivors;
-        for (const auto& p : pl) if (p.present && p.connected && p.alive && p.team == INFECTION_SURVIVOR)
-            survivors.push_back(&p);
-        if (!survivors.empty()) {
-            const auto* shown = survivors[(size_t)(infection.elapsed/config.finalRevealInterval) % survivors.size()];
-            constexpr float cell = 10;
-            infection.reveal = {std::round(shown->pos.x / cell)*cell, 0, std::round(shown->pos.z / cell)*cell};
-            infection.revealUntil = t + config.revealDuration;
-        }
-        infection.nextReveal = t + config.finalRevealInterval;
-        }
-    }
     if (infection.last > 0 && infection.nextReveal <= t) {
         const auto* survivor = find(infection.last);
         if (survivor && survivor->alive && survivor->connected) {
@@ -736,7 +707,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
         stats.reinforcement = (flags & 8) != 0;
         stats.entrance = (flags >> 4)&3;
         stats.redeploy = (flags&64)!=0;
-        if(stats.redeploy&&(player.alive||player.respawn<0))return false;
+        if(stats.redeploy&&(player.alive||player.respawn<0))return false; // a cured human redeploys too
         player.connected = (flags & 4) != 0;
     }
     int count=0;if(!(in>>state.spitSerial>>count)||state.spitSerial<0||state.spitSerial>10000000||count<0||count>8)return false;

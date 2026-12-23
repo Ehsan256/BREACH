@@ -15,12 +15,12 @@ static void place(DeathRaceCar& c,float distance,float speed=0,float lane=0){
 void testRush(const Check& check){
     DeathRaceState s,copy;
     auto& a=s.cars[0];auto& b=s.cars[1];
-    std::array<DeathRaceInput,2> in;
+    std::array<DeathRaceInput,DeathRaceState::MAX_CARS> in;
     // Fixtures start past the fair-start spawn protection (8s); the weapons
     // lock itself is covered in death_race_test.cpp. Damage fixtures below
     // also advance the clock past the lock before shooting a car.
     auto reset=[&](){s.reset(109);s.phase=DR_RACING;s.roster(teams);in={};place(a,500);place(b,535);a.protect=b.protect=0;};
-    auto step=[&](int n){for(int i=0;i<n;++i)s.tickTwo(.02f,teams,in);};
+    auto step=[&](int n){for(int i=0;i<n;++i)s.tick(.02f,teams,in);};
     reset();s.potato.next=.02f;step(1);
     check("hot potato starts on the leader with a twelve-second fuse",s.potato.carrier==1&&s.potato.fuse==12);
     place(b,504);step(1);
@@ -202,11 +202,11 @@ void testBranches(const Check& check,const DeathRaceObstacle& obstacle){
                                  smoothstepf(lane.begin-42,lane.begin-6,look));
             const auto toward=goal-car.pos;
             const float turn=std::remainder(std::atan2(-toward.x,-toward.z)-car.yaw,2*PI);
-            std::array<DeathRaceInput,2> inputs;
+            std::array<DeathRaceInput,DeathRaceState::MAX_CARS> inputs;
             inputs[0].throttle=1;inputs[0].steer=clampf(-turn*3.4f,-1,1);
             const auto old=car.pos;
             const int impacts=car.impactEvent;
-            s.tickTwo(.02f,teams,inputs,obstacle);
+            s.tick(.02f,teams,inputs,obstacle);
             if(impacts!=car.impactEvent)logLine("[death-race-route] contact %s at %.2f severity %.2f turn %.3f speed %.2f part %d",
                 lane.name,d,car.pendingImpact,turn,car.speed,car.pendingPart);
             entered|=car.rush.route==i;air|=!car.grounded;ice|=car.surface==1;

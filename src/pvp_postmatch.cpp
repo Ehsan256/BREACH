@@ -1,5 +1,4 @@
 #include "game.h"
-#include "phase4.h"
 #include "hud_layout.h"
 #include "pad.h"
 #include "mapdef.h"
@@ -11,7 +10,7 @@
 namespace {
 bool available(int map,int mode,int current) {
     if(map<0||map>=mapDefCount())return false;
-    if(mode==PVP_HUNT)return huntMapFor(map)!=nullptr;
+    if(pvpModeRetired(mode))return false;
     if (mode == PVP_INFECTION) return infectionMapSupported(map);
     const auto* rules=pvpRulesForMap(map);
     return (map==current||!mapDef(map).hidden)&&((rules&&rules->supports(mode))||(!rules&&map==current&&(mode==PVP_TDM||mode==PVP_FFA||mode==PVP_EVOLUTION||mode==PVP_KNIVES)));
@@ -25,18 +24,14 @@ const NetLobbyPlayer* localEntry(const PvpPostMatch& post,int id) {
 PvpPostLayout pvpPostLayout(int w,int h) {
     PvpPostLayout l;l.ui=std::min(w/1280.f,h/720.f);
     l.w=1140*l.ui;l.h=650*l.ui;l.x=(w-l.w)*.5f;l.y=(h-l.h)*.5f;
-    l.row=20*l.ui;l.tableY=l.y+152*l.ui;l.progY=l.y+316*l.ui;l.voteY=l.y+428*l.ui;   // Phase 4: superlative card strip between progress and vote
-    l.teamY=l.y+512*l.ui;l.readyY=l.y+567*l.ui;return l;
+    l.row=20*l.ui;l.tableY=l.y+152*l.ui;l.progY=l.y+316*l.ui;l.voteY=l.y+382*l.ui;
+    l.teamY=l.y+499*l.ui;l.readyY=l.y+567*l.ui;return l;
 }
 
 std::string pvpEncodePost(const PvpPostMatch& p) {
     std::ostringstream out;out<<"PL "<<p.epoch<<' '<<p.sequence<<' '<<(p.lobby.countdown<0?-1:(int)std::ceil(p.lobby.countdown*10))<<' '<<p.lobby.rotIndex<<' '<<p.lobby.maps.size();
     for(int map:p.lobby.maps)out<<' '<<map;
     out<<' '<<p.lobby.p.size();for(const auto& row:p.lobby.p)out<<' '<<row.id<<' '<<row.team<<' '<<(row.ready?1:0)<<' '<<row.vote;
-    out<<" P4 "<<p.queuedMode<<' '<<p.queueVotes.size();
-    for(const auto& q:p.queueVotes)out<<' '<<q.first<<' '<<q.second;
-    out<<' '<<p.handicaps.size();
-    for(const auto& h:p.handicaps)out<<' '<<h.id<<' '<<(int)std::lround(h.hp*100)<<' '<<(int)std::lround(h.dmg*100)<<' '<<(int)std::lround(h.respawn*100);
     return out.str();
 }
 bool pvpDecodePost(const char* line,PvpPostMatch& result) {
@@ -50,13 +45,6 @@ bool pvpDecodePost(const char* line,PvpPostMatch& result) {
         if(!(in>>row.id>>row.team>>ready>>row.vote)||row.id<=0||row.team<0||row.team>1||ready<0||ready>1||row.vote< -1||row.vote>=(int)p.lobby.maps.size()||localEntry(p,row.id))return false;
         row.ready=ready!=0;p.lobby.p.push_back(row);
     }
-    { std::string ext; int qn=0,hn=0;
-      if(!(in>>ext>>p.queuedMode>>qn)||ext!="P4"||p.queuedMode<-1||p.queuedMode>=PVP_COUNT||qn<0||qn>PVP_MAX_PLAYERS)return false;
-      for(int i=0;i<qn;i++){int id,mode;if(!(in>>id>>mode)||id<=0||mode<0||mode>=PVP_COUNT)return false;p.queueVotes.push_back({id,mode});}
-      if(!(in>>hn)||hn<0||hn>PVP_MAX_PLAYERS)return false;
-      for(int i=0;i<hn;i++){PvpPostMatch::PartyHandicap h;int hp,dmg,rs;
-        if(!(in>>h.id>>hp>>dmg>>rs)||h.id<=0||hp<50||hp>200||dmg<50||dmg>200||rs<50||rs>200)return false;
-        h.hp=hp/100.f;h.dmg=dmg/100.f;h.respawn=rs/100.f;p.handicaps.push_back(h);} }
     std::string extra;if(in>>extra)return false;
     p.open=true;p.lobby.countdown=countdown<0?-1:countdown*.1f;result=p;return true;
 }
@@ -66,39 +54,12 @@ bool Game::pvpPostRequest(int id,int epoch,int request,int action,int value) {
     auto& post=pvpPost;auto& lobby=post.lobby;
     auto row=std::find_if(lobby.p.begin(),lobby.p.end(),[&](const auto& p){return p.id==id;});
     if(row==lobby.p.end()||(net.active()&&!net.findById(id)))return false;
-    if(action<0||action>5||(action==0&&(value<0||value>1))||(action==1&&(value<0||value>=(int)lobby.maps.size()))||
-       (action==2&&(!pvpm.teamMode()||huntOn()||infectionOn()||value<0||value>1))||
-       (action>=3&&!matchApplied.partyLobby)||
-       (action==3&&(value<0||value>=PVP_COUNT||pvpModeRemoved(value)))||
-       (action==4&&net.active()&&id!=pvpLocalId())||   // shuffle is host-only
-       (action==5&&(value<0||value>2)))return false;
+    if(action<0||action>2||(action==0&&(value<0||value>1))||(action==1&&(value<0||value>=(int)lobby.maps.size()))||
+       (action==2&&(!pvpm.teamMode()||huntOn()||infectionOn()||value<0||value>1)))return false;
     auto old=std::find_if(post.requests.begin(),post.requests.end(),[&](const auto& pair){return pair.first==id;});
     if(old!=post.requests.end()){if(request<=old->second)return false;old->second=request;}
     else post.requests.push_back({id,request});
     if(action==0)lobby.setReady(id,value!=0);
-    else if(action==3){   // queue next mode
-        bool found=false;for(auto& q:post.queueVotes)if(q.first==id){q.second=value;found=true;}
-        if(!found)post.queueVotes.push_back({id,value});
-        std::vector<int> votes,allowed;
-        for(const auto& q:post.queueVotes)votes.push_back(q.second);
-        for(int m=0;m<PVP_COUNT;m++)if(!pvpModeRemoved(m))allowed.push_back(m);
-        post.queuedMode=p4::queueWinner(votes,allowed);
-        lobby.setReady(id,false);lobby.countdown=-1;
-    }
-    else if(action==4){   // host team shuffle
-        std::vector<int> ids;for(const auto& row:lobby.p)ids.push_back(row.id);
-        const auto teams=p4::shuffleTeams((int)ids.size(),(unsigned)(pvpm.epoch*2654435761u+request));
-        for(size_t i=0;i<lobby.p.size();i++)lobby.p[i].team=teams[i];
-        for(auto& row:lobby.p)lobby.setReady(row.id,false);
-        lobby.countdown=-1;
-    }
-    else if(action==5){   // handicap preset for the requester: 0 neutral, 1 weak, 2 strong
-        static const float presets[3][3]={{1,1,1},{0.75f,0.75f,1.5f},{1.5f,1.25f,0.75f}};
-        bool found=false;
-        for(auto& h:post.handicaps)if(h.id==id){h.hp=presets[value][0];h.dmg=presets[value][1];h.respawn=presets[value][2];found=true;}
-        if(!found)post.handicaps.push_back({id,presets[value][0],presets[value][1],presets[value][2]});
-        lobby.setReady(id,false);lobby.countdown=-1;
-    }
     else {
         if(action==1)lobby.vote(id,value);else row->team=value;
         // A changed choice must be confirmed again; a ready player can cancel.
@@ -116,16 +77,6 @@ void Game::pvpPostAction(int action,int value) {
 }
 
 bool Game::pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& roster) {
-    // Chaos Playlist rematch: the host re-rolls. Offline Quick Play also
-    // re-rolls mode+map from the ticked pool; on LAN the voted map/mode stand
-    // and only the mutators re-roll, synced to clients before the PN launch.
-    if(chaosMatch&&matchApplied.chaosPlaylist&&matchApplied.mutatorsEnabled&&(!net.active()||net.isHost())){
-        if(!net.active()){int m2=mode,map2=map;if(menuQuickPick((unsigned)GetTickCount()^0x5EEDu,m2,map2)){mode=m2;map=map2;}}
-        matchApplied.mutatorMask=mutators::rollChaosMask((unsigned)GetTickCount()^0xCA05u,mode,true);
-        mutators::applyDerived(matchApplied,mode);
-        matchDraft=matchApplied;
-        if(net.isHost())net.configureSession(map,net.coop(),0,MODE_DEATHMATCH,mode,difficulty,pvpBotCount,true,matchApplied);
-    }
     if(!available(map,mode,mapIndex))return false;
     if(!net.applyPvpRematch(map,roster))return false;
     pvpStop();
@@ -140,7 +91,6 @@ bool Game::pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& 
     progSpawnApply();
     if(!pvpStart(mode))return false;
     if((!net.active()||net.isHost())&&!demo&&!christmasOn())startPvpBots();
-    mutatorBanner();
     net.evModeIn.clear();clearGameplayInput();
     deployFade=.65f;captureMouse(!demo&&!serverEnabled());
     lobbyHostSync();
@@ -153,7 +103,7 @@ bool Game::pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& 
 }
 
 bool Game::canScheduleMatchChange(int map,int mode) const {
-    return mode>=0&&mode<PVP_COUNT&&(mode!=PVP_DEATH_RACE||net.peerCount()<=4)&&available(map,mode,mapIndex)&&!netMapError(map);
+    return mode>=0&&mode<PVP_COUNT&&(mode!=PVP_DEATH_RACE||(net.peerCount()>=2&&net.peerCount()<=4))&&available(map,mode,mapIndex)&&!netMapError(map);
 }
 
 bool Game::scheduleMatchChange(int map,int mode,int seconds) {
@@ -280,15 +230,7 @@ void Game::pvpPostUpdate(float dt) {
         }
         lobby.update(std::max(0.f,std::min(.1f,dt)));
         if(lobby.started) {
-            int next=lobby.nextMap(),mode=pvpm.mode;const auto roster=lobby.p;
-            // Phase 4 party queue: winning mode wins; pick a map that supports it.
-            if(matchApplied.partyLobby&&pvpPost.queuedMode>=0&&pvpPost.queuedMode!=mode){
-                for(int i=0;i<mapDefCount();i++){const int cand=(mapIndex+i)%mapDefCount();
-                    if(available(cand,pvpPost.queuedMode,mapIndex)){next=cand;mode=pvpPost.queuedMode;break;}}
-            }
-            p4NextHandicaps.clear();
-            if(matchApplied.partyLobby)for(const auto& h:pvpPost.handicaps)
-                p4NextHandicaps[h.id]={h.hp,h.dmg,h.respawn};
+            const int next=lobby.nextMap(),mode=pvpm.mode;const auto roster=lobby.p;
             if(pvpLaunchRematch(next,mode,roster)&&net.isHost()) {
                 std::ostringstream out;out<<"PN "<<pvpm.epoch<<' '<<next<<' '<<mode<<' '<<roster.size();for(const auto& p:roster)out<<' '<<p.id<<' '<<p.team;
                 net.sendPvp(out.str(),true);
@@ -302,7 +244,6 @@ void Game::pvpPostUpdate(float dt) {
         PvpPostMatch incoming;
         if(pvpDecodePost(line.c_str(),incoming)&&incoming.epoch==pvpm.epoch&&incoming.sequence>pvpPost.seen) {
             pvpPost.seen=incoming.sequence;pvpPost.lobby=incoming.lobby;
-            pvpPost.queueVotes=incoming.queueVotes;pvpPost.queuedMode=incoming.queuedMode;pvpPost.handicaps=incoming.handicaps;
         }
     }
 }
@@ -324,11 +265,11 @@ void Game::pvpPostInput() {
     if(!pvpPost.open||!pvpm.over||pvpPost.age<.4f||(trainOn()&&trainRt.resultAge<3.2f)||
         (pvpEvolutionOn()&&evolutionVictoryT>gameTime))return;
     if(net.active()&&net.status()!=NET_READY) {
-        if(pressed[VK_ESCAPE]||pressed[VK_RETURN]){pvpStop();net.leave();netChoice=0;state=ST_MENU;menuGo(0);captureMouse(false);}
-        return;
+        if(pressed[VK_ESCAPE]||pressed[VK_RETURN])sessionEndToMenu(net.statusText());
+        return;   // later frames never get here: Game::update hands a lost session to sessionLostTick
     }
     // The controller's B also arrives as Esc; backing out of Loadouts must not leave the session, so only START does.
-    if(pressed[VK_ESCAPE]&&!(padPressedButtons()&0x2000)){pvpStop();net.leave();netChoice=0;netAutoDeploy=false;state=ST_MENU;menuGo(0);captureMouse(false);return;}
+    if(pressed[VK_ESCAPE]&&!(padPressedButtons()&0x2000)){if(net.role()==NET_CLIENT){sessionEndToMenu("");return;}pvpStop();net.leave();netChoice=0;netAutoDeploy=false;state=ST_MENU;menuGo(0);captureMouse(false);return;}
     const auto l=pvpPostLayout(width,height);POINT pt{};GetCursorPos(&pt);if(hwnd)ScreenToClient(hwnd,&pt);
     const auto inside=[&](float x,float y,float w,float h){return clicked&&pt.x>=x&&pt.x<x+w&&pt.y>=y&&pt.y<y+h;};
     if (infectionOn() && net.isHost()) {
@@ -346,13 +287,6 @@ void Game::pvpPostInput() {
     if(huntResultActive())return; // Brief battlefield stage keeps ready/leave usable, but hides vote controls.
     for(int i=0;i<(int)pvpPost.lobby.maps.size();i++)if(pressed['1'+i]||pressed[VK_NUMPAD1+i]||inside(l.x+(20+i*370)*l.ui,l.voteY+24*l.ui,360*l.ui,69*l.ui))pvpPostAction(1,i);
     if(pvpm.teamMode()&&!infectionOn())for(int team=0;team<2;team++)if(pressed[team?'R':'B']||inside(l.x+(20+team*180)*l.ui,l.teamY+20*l.ui,170*l.ui,32*l.ui))pvpPostAction(2,team);
-    // Phase 4 party lobby keys: Q queue next mode, S host shuffle, H handicap preset.
-    if(matchApplied.partyLobby){
-        if(pressed['Q']){int next=pvpm.mode;for(int i=1;i<=PVP_COUNT;i++){const int cand=(pvpm.mode+i)%PVP_COUNT;
-            if(!pvpModeRemoved(cand)){next=cand;break;}}pvpPostAction(3,next);}
-        if(pressed['S']&&(!net.active()||net.isHost()))pvpPostAction(4,0);
-        if(pressed['H']){static int preset=0;preset=(preset+1)%3;pvpPostAction(5,preset);}
-    }
     const int pages=std::max(1,((int)pvpm.summary().rows.size()+l.rows-1)/l.rows);
     if(pressed[VK_NEXT]||pressed[VK_RIGHT])pvpPost.page=(pvpPost.page+1)%pages;
     if(pressed[VK_PRIOR]||pressed[VK_LEFT])pvpPost.page=(pvpPost.page+pages-1)%pages;

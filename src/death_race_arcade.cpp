@@ -43,37 +43,40 @@ DeathRaceTrackPoint deathRaceHoop(int ramp){
 bool DeathRaceState::use(int id,int action){
     if(action==DR_EXCHANGE)return swap(id);
     const int t=teamOf(id);
-    if(t<0 || derby || phase!=DR_RACING)return false;   // cars[1-t] is circuit-only
+    if(t<0 || phase!=DR_RACING)return false;
     auto& c=cars[t];
     auto& a=c.arcade;
-    auto& other=cars[1-t];
     if(!running(c) || c.swap>0 || (id==c.gunner && !c.gunnerAlive))return false;
     if(action==DR_GRAPPLE||action==DR_OIL)return circuit::deploy(*this,t,id,action);
     if(action==DR_PULSE){
-        if(a.pulseCooldown>0 || !raceArcade::pulseTarget(c,other))return false;
+        int target=-1;
+        for(int u=0;u<carCount;++u)if(u!=t&&(carCount==2||cars[u].driver)&&raceArcade::pulseTarget(c,cars[u])&&
+            (target<0||length2(cars[u].pos-c.pos)<length2(cars[target].pos-c.pos)))target=u;
+        if(a.pulseCooldown>0 || target<0)return false;
         a.pulseCooldown=raceArcade::pulseRecharge;
-        other.arcade.warning=raceArcade::warningTime;
+        cars[target].arcade.warning=raceArcade::warningTime;
         cue(c,DR_PULSE_SENT);
     }else if(action==DR_GUARD){
         if(a.guardCooldown>0 || c.shield>0)return false;
         a.guardCooldown=raceArcade::guardRecharge;
+        for(int u=0;u<carCount;++u)if(u!=t&&(carCount==2||(cars[u].rush.hook>0&&circuit::hookRival(*this,u)==t)))cars[u].rush.hook=0;
         c.shield=raceArcade::guardTime;
-        other.rush.hook=0;
         cue(c,DR_GUARDED);
     }else return false;
     ++event;
     return true;
 }
 
-void DeathRaceState::arcadeTick(float dt,const std::array<DeathRaceInput,2>& inputs){
+void DeathRaceState::arcadeTick(float dt,const std::array<DeathRaceInput,MAX_CARS>& inputs){
     // Sample both cars before moving either. Checkpoint progress accounts for
     // laps and prevents a shortcut or the start line from reversing the gap.
-    const float lead=deathRaceProgress(cars[1])-deathRaceProgress(cars[0]);
+    std::array<float,MAX_CARS> progress={};std::array<int,MAX_CARS> ahead={};
+    for(int t=0;t<carCount;++t){progress[t]=deathRaceProgress(cars[t]);ahead[t]=rivalOf(t);}
     const auto window=circuit::window(*this);
-    for(int t=0;t<2;++t){
+    for(int t=0;t<carCount;++t){
         auto& c=cars[t];
         auto& a=c.arcade;
-        const auto& other=cars[1-t];
+        const auto& other=cars[ahead[t]];
         const auto& in=inputs[t];
         a.trackEvent=window.active;
         const float recharge=dt*(c.rush.finalLap?2:1);
@@ -89,7 +92,9 @@ void DeathRaceState::arcadeTick(float dt,const std::array<DeathRaceInput,2>& inp
         if(a.warning>0){
             a.warning=std::max(0.f,a.warning-dt);
             if(a.warning==0){
-                if(!running(other) || length2(other.pos-c.pos)>raceArcade::escapeRange*raceArcade::escapeRange)cue(c,DR_ESCAPED);
+                bool close=false;
+                for(int u=0;u<carCount;++u)close|=u!=t&&running(cars[u])&&length2(cars[u].pos-c.pos)<=raceArcade::escapeRange*raceArcade::escapeRange;
+                if(!close)cue(c,DR_ESCAPED);
                 else if(c.shield>0 || c.protect>0)burst(c,DR_COUNTER,1.35f);
                 else{
                     a.jam=raceArcade::jamTime;
@@ -100,7 +105,7 @@ void DeathRaceState::arcadeTick(float dt,const std::array<DeathRaceInput,2>& inp
             }
         }
 
-        const float gap=t?-lead:lead;
+        const float gap=progress[ahead[t]]-progress[t];
         const auto road=deathRaceProject(c.pos);
         const bool chasing=other.driver && gap>0 && in.throttle>.1f && !in.brake &&
             dot(road.tangent,Vec3(-std::sin(c.yaw),0,-std::cos(c.yaw)))>.45f;

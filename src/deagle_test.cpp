@@ -37,9 +37,9 @@ int runDeagleTests(Game&) {
     };
     const float body=shotDamage(10,1.2f),head=shotDamage(10,1.75f),farBody=shotDamage(40,1.2f);
     logLine("[deagletest] measured hitscan body %.3f head %.3f 40m body %.3f",body,head,farBody);
-    check("actual close hitscan deals 75 body / 150 head damage",std::fabs(body-75)<.2f&&std::fabs(head-150)<.2f);
-    check("actual distant shot follows bounded hand-cannon falloff",std::fabs(farBody-75*weaponFalloff(WEAPONS[W_DEAGLE],40))<.5f&&farBody<body);
-    check("full damage inside18m, scarce long-range one-shots",weaponFalloff(WEAPONS[W_DEAGLE],18)==1&&std::fabs(weaponFalloff(WEAPONS[W_DEAGLE],75)-.6f)<.0001f&&75*2*weaponFalloff(WEAPONS[W_DEAGLE],75)<100);
+    check("actual close hitscan deals 98 body / 196 head damage",std::fabs(body-98)<.2f&&std::fabs(head-196)<.2f);
+    check("actual distant shot follows bounded hand-cannon falloff",std::fabs(farBody-98*weaponFalloff(WEAPONS[W_DEAGLE],40))<.5f&&farBody<body);
+    check("full damage inside18m, long-range body shots never one-shot",weaponFalloff(WEAPONS[W_DEAGLE],18)==1&&std::fabs(weaponFalloff(WEAPONS[W_DEAGLE],75)-.6f)<.0001f&&98*weaponFalloff(WEAPONS[W_DEAGLE],75)<100);
 
     setup();g.mousePressed[0]=g.mouseDown[0]=true;inputTick(1.f/240);
     for(int i=0;i<240;i++)inputTick(1.f/240);

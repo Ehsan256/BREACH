@@ -64,16 +64,6 @@ bool Game::loadoutNetAccept(int sender,int epoch,int life,unsigned req,bool grac
     const bool swap=!peer->loadout.empty()&&(pvpOn()?peer->loadoutLife==life&&peer->loadoutEpoch==epoch:grace);
     if(swap&&Net::steadyNow()-peer->loadoutSpawnAt>8.f){net.hostSetLoadout(sender,life,req,peer->loadout);return false;}
     const bool legal=netLoadoutValidate(wanted,loadoutPolicyFor(sender),op,peer->team)==0;
-    // Weapon mutators: host validates legality, not equality (random kits
-    // differ per peer). Illegal builds are replaced with the forced kit and
-    // the answer below carries it back to the owner.
-    if(mutators::weaponMutatorOn(matchApplied,mutatorMode())){
-        for(int g=0;g<2;g++)if(!mutatorWeaponAllowed(wanted.build[g].weapon)){
-            wanted.build[g]=armory::WeaponConfig();
-            wanted.build[g].weapon=mutatorOn(mutators::FLINT_KNOCK_ONLY)?W_FLINTKNOCK:W_DEAGLE;
-        }
-        wanted.streaks={armory::SS_NONE,armory::SS_NONE,armory::SS_NONE};
-    }
     if(!swap)peer->loadoutSpawnAt=Net::steadyNow();
     net.hostSetLoadout(sender,life,req,netLoadoutEncode(wanted));
     return legal;
@@ -136,7 +126,7 @@ void Game::respawnPlayer() {
         for(auto& w:weapons){w.switchTimer=0;w.cooldown=0;w.rl=ReloadState();w.emptyT=0;}
     }
     player.health = 100;
-    player.launch=rpg::Launch();knockLocal.clear();flintFallProtectT=0;   // no tumble carries into a new life
+    player.launch=rpg::Launch();flintFallProtectT=0;   // no tumble carries into a new life
     air.charges=pvpEvolutionOn()?0:1;
     katanaDashT=katanaDashCooldown=0;katanaDashDir={};katanaDashHits.clear();
     spawnShield = 5.0f;
@@ -176,7 +166,7 @@ void Game::netPushLocal() {
     for(auto& peer:net.players()){
         const auto* actor=infectionOn()?pvpm.find(peer.id):nullptr;
         const bool runner=actor&&actor->team==INFECTION_INFECTED&&actor->infection.kind==INFECTION_RUNNER;
-        peer.motion.maximumSpeed=(deathRaceOn()?50.f:infectionStalkerActive(peer.id)?38.f:infectionGrappleActive(peer.id)?infectionRopeSpeedLimit(actor->infection.grapple)+3.f:runner?21.f:fastMotion||infectionFlying(peer.id)?24.f:15.f)*mutators::speedScale(matchApplied,mutatorMode());   // SPEED mutator raises the peer cap
+        peer.motion.maximumSpeed=deathRaceOn()?50.f:infectionStalkerActive(peer.id)?38.f:infectionGrappleActive(peer.id)?infectionRopeSpeedLimit(actor->infection.grapple)+3.f:runner?21.f:fastMotion||infectionFlying(peer.id)?24.f:15.f;
     }
     net.localArmory=[this](int weapon) {
         int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);
@@ -190,16 +180,12 @@ void Game::netPushLocal() {
     net.armoryGate=[this](int shooter,const armory::WeaponConfig& c) {
         const auto* peer=net.findById(shooter);if(!peer)return false;
         if(huntOn())return huntWeaponAllowed(shooter,c.weapon)&&netArmoryAllowed(c,ARMORY_NET_EVOLUTION,peer->skin,peer->team,c.weapon);
-        if(mutators::weaponMutatorOn(matchApplied,mutatorMode())&&!mutatorWeaponAllowed(c.weapon))return false;
         const auto policy=loadoutPolicyNow().net;
         const auto* p=pvpm.find(shooter);
         return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpm.evolutionWeapon(p->evolutionStage):-1);
     };
     if(net.isHost())net.playerPoseGate=[this](int id){return infectionTeleportPoseAllowed(id)&&!infectionMindControlled(id);};
     if(net.isHost())net.meleeContact=[this](int s,int t,float yaw,float pitch){return meleePlayerContact(s,t,yaw,pitch);};
-    if(net.isHost())net.dropkickGate=[this](int s,int t,float yaw,float pitch){
-        return dropkickHostGate(s)&&(t<0||meleePlayerContact(s,t,yaw,pitch,true,dropkick::REACH,dropkick::CONE_DEG));
-    };
     if(net.isHost())net.meleeCover=[this](int shooter,int target){return katanaCover(shooter,target);};
     net.setLocalSkin(g_set.skin);       // keep the operator skin in sync (changed in Settings / the lobby)
     {   // B3: attachments of the current weapon ride on the P packet (optic / suppressor / grip, weapon_logic.h)
@@ -210,7 +196,7 @@ void Game::netPushLocal() {
         pose.configuration=config;pose.armoryConfigured=true;
         pose.flags=(aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0)|(player.sprinting?WP_SPRINT:0)|
             (ws.reloading?WP_RELOAD:0)|((ws.rl.empty||(curWeapon==W_DEAGLE&&!ws.reloading&&ws.mag==0))?WP_EMPTY:0)|(throwTimer>0?WP_THROW:0)|
-            (meleeTimer>0?WP_MELEE:0)|(dropkickActive()?WP_DROPKICK:0)|(dropkickKnocked()?WP_KNOCKDOWN:0)|(vm.inspectT>0?WP_INSPECT:0)|(ws.switchTimer>0?WP_EQUIP:0)|(ws.cooldown>0?WP_FIRE:0)|(player.launch.active&&!deathRaceOn()?WP_LAUNCHED:0);
+            (meleeTimer>0?WP_MELEE:0)|(vm.inspectT>0?WP_INSPECT:0)|(ws.switchTimer>0?WP_EQUIP:0)|(ws.cooldown>0?WP_FIRE:0)|(player.launch.active&&!deathRaceOn()?WP_LAUNCHED:0);
         if (infectionOn()) {
             if (infectionFlashlightIntensity() > .25f) pose.flags |= WP_FLASHLIGHT;
             if (infectionLunge && (pose.flags & WP_MELEE) && infectionInfected(pvpLocalId())) pose.flags |= WP_CLAW_LUNGE;
@@ -231,7 +217,6 @@ void Game::netPushLocal() {
         const float shotInterval=std::max(.001f,60.f/WEAPONS[curWeapon].rpm);
         const float shotSpan=curWeapon==W_TRIDENT&&ws.burstLeft==0?std::max(.24f,shotInterval):shotInterval;
         pose.actionU=(int)(1000*clampf(throwTimer>0?1-throwTimer/.62f:meleeTimer>0?1-meleeTimer/std::max(.001f,meleeDur):vm.inspectT>0?vm.inspectT/2.8f:ws.switchTimer>0?ws.switchTimer/.42f:(shotSpan-ws.cooldown)/shotInterval,0,1));
-        if(dropkickKnocked())pose.actionU=(int)(1000*dropkickPose());   // fallen weight: drop, sprawl, get-up (body_graph.cpp)
         if(gunshipActive()){pose.flags=WP_CROUCH;pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         if(antiAirHandsBusy()){const auto aa=antiAir.units.find(gunshipLocalId());pose.flags=(aa!=antiAir.units.end()&&aa->second.aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0);pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         if(infectionShapeHuman(pvpLocalId())){pose.flags&=WP_SPRINT|WP_CROUCH|WP_SLIDE;pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
@@ -298,35 +283,16 @@ void Game::netHandleEvents() {
             if (enemies[i].netId == hb.bot) { idx = (int)i; break; }
         }
         if (idx >= 0 && enemies[idx].alive) {
-            const bool kicked = hb.weapon == dropkick::WEAPON;
-            if (kicked) {
-                // Host-authoritative kick vs a bot/zombie: pose, airborne
-                // momentum and cooldown from the gate, plus a hard range cap
-                // from the shooter's replicated body.
-                const float dx = enemies[idx].pos.x - source->x, dz = enemies[idx].pos.z - source->z;
-                if (hb.head || !net.dropkickGate || !net.dropkickGate(hb.shooter, -1, source->yaw, source->pitch) ||
-                    dx * dx + dz * dz > (dropkick::REACH + 1.5f) * (dropkick::REACH + 1.5f)) continue;
-            }
             if(enemies[idx].pvpBotId&&pvpOn()) {
                 const auto def=armory::resolveWeapon(hb.armoryConfig);
                 const float cap=hb.cleave?220.f:hb.weapon<0?170.f:def.damage*std::max(1,def.pellets)*std::max(1.f,def.headMul);
-                const float dmgCap = kicked ? dropkick::pvpDamage(dropkickEffective()) : cap;   // host setting: NORMAL 35 / HEAVY 55
-                if(christmasOn())christmasRemoteHit(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,dmgCap),hb.head,hb.weapon);
-                else pvpDamage(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,dmgCap),hb.head,{source->x,source->y,source->z},hb.weapon);
+                if(christmasOn())christmasRemoteHit(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,cap),hb.head,hb.weapon);
+                else pvpDamage(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,cap),hb.head,{source->x,source->y,source->z},hb.weapon);
                 if(const auto* bot=pvpm.find(enemies[idx].pvpBotId)){enemies[idx].health=bot->health;enemies[idx].alive=bot->alive;}
-                if (kicked && enemies[idx].alive && !pvpm.isProtected(enemies[idx].pvpBotId)) {
-                    const Vec3 fwd(-std::sin(source->yaw), 0, -std::cos(source->yaw));
-                    const int eff = dropkickEffective();
-                    rpg::Impulse imp; imp.v = dropkick::knockback(fwd, dropkick::knockScale(eff)); imp.scale = 1;
-                    enemies[idx].hurtT = std::max(enemies[idx].hurtT, 0.6f);
-                    rpgLaunchEnemy(enemies[idx], imp, {source->x, source->y, source->z});
-                    dropkickCredit[enemies[idx].pvpBotId] = hb.shooter; dropkickCreditAt[enemies[idx].pvpBotId] = gameTime;
-                    dropkickArmBot(enemies[idx]);   // thrown to the ground on landing
-                }
                 if (hb.weapon == W_FLINTKNOCK && enemies[idx].alive) {
                     // Flint-Knock shove: host launches the bot body it owns.
                     const Vec3 to = enemies[idx].pos - Vec3(source->x, source->y, source->z);
-                    flintKnockEnemy(enemies[idx], to, length(to));
+                    flintKnockEnemy(enemies[idx], to, length(to), hb.shooter);
                 }
                 continue;
             }
@@ -353,20 +319,10 @@ void Game::netHandleEvents() {
                 if(w==W_KATANA)ceiling=hb.cleave?220:170;
                 damage=std::min(damage,ceiling);
             }
-            if (kicked) damage = std::min(damage, dropkick::AI_DAMAGE * 2.0f / std::max(0.05f, enemies[idx].armorMul));
-            damageEnemy(enemies[idx], damage, hb.head, hp, hb.cleave || kicked, hb.weapon);
+            damageEnemy(enemies[idx], damage, hb.head, hp, hb.cleave, hb.weapon);
             if (hb.weapon == W_FLINTKNOCK && enemies[idx].alive) {
                 const Vec3 to = enemies[idx].pos - Vec3(source->x, source->y, source->z);
                 flintKnockEnemy(enemies[idx], to, length(to));
-            }
-            if (kicked && enemies[idx].alive) {
-                const bool big = enemies[idx].zKind == ZK_BRUTE || enemies[idx].zKind == ZK_TANK ||
-                                 enemies[idx].zKind == ZK_HOST || (enemies[idx].type == ET_BOSS && !enemies[idx].zombie);
-                const Vec3 fwd(-std::sin(source->yaw), 0, -std::cos(source->yaw));
-                const int eff = dropkickEffective();
-                rpg::Impulse imp; imp.v = dropkick::knockback(fwd, (big ? dropkick::BIG_KNOCK_SCALE : dropkick::AI_KNOCK_SCALE) * dropkick::knockScale(eff)); imp.scale = 1;
-                enemies[idx].hurtT = std::max(enemies[idx].hurtT, 0.6f);
-                rpgLaunchEnemy(enemies[idx], imp, {source->x, source->y, source->z});
             }
             hfx.shooter.clear();
             hfx.shooterWeapon = -1;
@@ -546,6 +502,8 @@ void Game::netMatchClient() {
     }
 }
 
+void infectionBotPose(Enemy& e,int kind,bool alpha,float progress,float spitAge,float dt);   // pvp_bots.cpp
+
 void Game::netSendBots() {
     if (!net.active() || !net.isHost()) { s_deadAnnounced.clear(); return; }
     netPickupHost();
@@ -567,7 +525,7 @@ void Game::netSendBots() {
         b.id = e.netId;
         b.coopId=e.coopBotId;
         if(e.coopBotId){b.pvpWeapon=e.operatorWeapon;b.pvpSkin=e.operatorId;}
-        if(e.pvpBotId)if(const auto* bot=pvpm.find(e.pvpBotId)){b.pvpId=bot->id;b.pvpTeam=bot->team;b.pvpWeapon=e.operatorWeapon;b.pvpSkin=e.operatorId;b.pvpLife=bot->life;}
+        if(e.pvpBotId)if(const auto* bot=pvpm.find(e.pvpBotId)){b.pvpId=bot->id;b.pvpTeam=bot->team;b.pvpWeapon=std::max(0,e.operatorWeapon);b.pvpSkin=e.operatorId;b.pvpLife=bot->life;}
         b.face = e.faceId;
         b.x = e.pos.x;
         b.y = e.pos.y;
@@ -627,6 +585,14 @@ void Game::syncNetBots() {
             e.pvpBotId=b.pvpId;e.pvpBotLife=b.pvpLife;e.operatorId=b.pvpSkin;e.operatorWeapon=b.pvpWeapon;e.worldWarFaction=b.pvpTeam;
             if(auto* bot=pvpm.find(b.pvpId)){bot->pos={b.x,b.y,b.z};bot->name="BOT "+std::to_string(b.pvpId-matchset::BOT_ID_BASE+1);}
         }
+        // Infected bots: the wire carries zkind; the form comes from the replicated match state.
+        const auto* infectionRole=infectionOn()&&b.pvpId>0?pvpm.find(b.pvpId):nullptr;
+        const bool infectedBot=infectionRole&&b.zkind>=0;
+        if(infectionRole) {
+            e.zombie=infectedBot;
+            if(infectedBot){const int creature=infectionClassDef(infectionRole->infection.kind).creature;e.creature=creature<0?XC_HUNTER:creature;e.operatorWeapon=-1;}
+            else {e.scale=1;e.knightmareForm=e.flightForm=false;}
+        }
         if(b.hasLoco) {
             const uint32_t stamp=(uint32_t)(b.seen*1000.f);
             if(!e.body.driven||e.body.seq!=stamp) {
@@ -663,6 +629,12 @@ void Game::syncNetBots() {
         e.yaw += dy * std::min(1.0f, follow * 1.4f);
         e.health = b.hp;
         e.maxHealth = std::max(e.maxHealth, b.hp);           // (boss bar on clients: highest health seen)
+        if(infectedBot) {
+            const auto& form=infectionClassDef(infectionRole->infection.kind);
+            e.maxHealth=std::max(1.f,pvpm.infectionHealth(b.pvpId));
+            infectionBotPose(e,infectionRole->infection.kind,b.pvpId==pvpm.infection.powers.alpha,
+                b.tele>0?b.tele*form.windup/form.duration:-1,pvpm.t-infectionRole->infection.spitAt,std::min(frameTime,.1f));
+        }
         if(e.creature<0) {
             if (!e.zombie && e.type == ET_BOSS && b.tele >= 2.0f) { e.atkKind = b.tele >= 4.0f ? 4 : 3; e.tele = b.tele - (b.tele >= 4.0f ? 4.0f : 2.0f); }
             else { e.tele = b.tele; if (!e.zombie && e.type == ET_BOSS) e.atkKind = 0; }
@@ -706,19 +678,30 @@ void Game::projectToScreen(const Mat4& vp, const Vec3& p, float& x, float& y, bo
 
 void Game::drawNetPlayers() {
     if(christmasOn())return;
-    if (!net.active()&&!gunshipActive()&&!benchActive()) return;
+    if (!net.active()&&!gunshipActive()&&!benchActive()&&!deathRaceOn()) return;
     const RemoteActorView actorView(sceneFrame.vp);
     sceneShader.use();
     sceneShader.set1i("uUseTex", 0);
     sceneShader.set1i("uUseNormal", 0);
     sceneShader.set1i("uUseRough", 0);
     if(remoteGeneration!=net.generation){remoteAnimations.clear();remoteGeneration=net.generation;}
-    for(auto it=remoteAnimations.begin();it!=remoteAnimations.end();)if(!net.findById(it->first)&&!(gunshipActive()&&it->first==gunshipLocalId()))it=remoteAnimations.erase(it);else ++it;
+    for(auto it=remoteAnimations.begin();it!=remoteAnimations.end();)if(!net.findById(it->first)&&!(gunshipActive()&&it->first==gunshipLocalId())&&!(deathRaceOn()&&pvpm.find(it->first)))it=remoteAnimations.erase(it);else ++it;
     std::vector<NetPlayer> actors=net.players();
     if(!net.active()&&gunshipActive()) {
         NetPlayer local;local.id=gunshipLocalId();local.local=true;local.skin=g_set.skin;local.weapon=curWeapon;
         local.team=pvpOn()&&pvpm.find(local.id)?pvpm.find(local.id)->team:0;
         actors.push_back(local);
+    }
+    if(deathRaceOn()) {
+        // Offline there is no peer entry for the local driver.
+        if(!net.active()&&!gunshipActive())for(const auto& member:pvpm.pl) {
+            const int role=race.roleOf(member.id);const auto* car=deathRaceVehicle(member.id,true);
+            if(member.id!=pvpLocalId()||!member.present||role<0||!car)continue;
+            NetPlayer seat;seat.id=member.id;seat.local=true;seat.team=member.team;seat.alive=member.alive;
+            seat.skin=g_set.skin;seat.weapon=curWeapon;
+            const Vec3 at=deathRaceBody(member.id,true);seat.rx=at.x;seat.ry=at.y;seat.rz=at.z;seat.rYaw=car->yaw;
+            actors.push_back(seat);
+        }
     }
     for (auto& p : actors) {
         if(huntOn()&&!p.local&&(!p.huntVisible||(net.isHost()&&!huntCanObserve(pvpLocalId(),p.id))))continue;
@@ -759,7 +742,7 @@ void Game::drawNetPlayers() {
         tmp.flinch=std::max(0.f,tmp.flinch-frameTime*3.4f);
         tmp.hitFlash=std::max(0.f,tmp.hitFlash-frameTime);
         tmp.faceId = 0;
-        const auto* infectionActor = (infectionOn()||evolveOn()) ? pvpm.find(p.id) : nullptr;   // Evolve! forms reuse the creature body
+        const auto* infectionActor = infectionOn() ? pvpm.find(p.id) : nullptr;
         const bool disguised=infectionShapeHuman(p.id);
         const auto* disguise=disguised?&infectionActor->infection.shape:nullptr;
         const int shownSkin=disguised?disguise->skin:p.skin;
@@ -782,8 +765,8 @@ void Game::drawNetPlayers() {
             tmp.stowedMelee=shownWeapon==W_KATANA?-1:worn.melee;
         }
         if (infectionOn() && (!infectionActor || !infectionActor->connected)) continue;
-        const bool infected = infectedFormOn(p.id)&&!disguised;
-        tmp.shifterForm=infectionOn()&&infected&&infectionActor->infection.kind==INFECTION_SHAPE_SHIFTER;
+        const bool infected = infectionInfected(p.id)&&!disguised;
+        tmp.shifterForm=infected&&infectionActor->infection.kind==INFECTION_SHAPE_SHIFTER;
         tmp.shifterAge=tmp.shifterForm&&infectionActor->infection.shape.serial?pvpm.t-infectionActor->infection.shape.at:-10;
         tmp.zombie = infected;tmp.creature=-1;tmp.scale=infectionOn()&&infected&&pvpm.infection.powers.alpha==p.id?INFECTION_ALPHA_SCALE:1;
         if(infected){tmp.creature=infectionClassDef(infectionActor->infection.kind).creature;tmp.netId=100000+p.id;}
@@ -836,19 +819,16 @@ void Game::drawNetPlayers() {
         if (infected) {
             const bool striking = p.alive && (tmp.presentation.flags & WP_MELEE) != 0;
             const float progress = tmp.presentation.actionU / 1000.f;
-            if (infectionOn() && striking && !wasStriking && progress < .56f && !infectionInfected(pvpLocalId()))
+            if (striking && !wasStriking && progress < .56f && !infectionInfected(pvpLocalId()))
                 infectionVoiceAttack(p.id, tmp.pos, (tmp.presentation.flags & WP_CLAW_LUNGE) != 0);
-            tmp.presentation.flags &= WP_SPRINT | WP_CROUCH | WP_MELEE | WP_CLAW_LUNGE | WP_KNOCKDOWN;
-            // Knocked-down infected: no operator graph, so the fallen weight
-            // rides rescuePose (models.cpp dead-pose blend) instead.
-            tmp.rescuePose=(p.alive&&(p.presentation.flags&WP_KNOCKDOWN))?clampf(p.presentation.actionU/1000.f,0,1):0;
+            tmp.presentation.flags &= WP_SPRINT | WP_CROUCH | WP_MELEE | WP_CLAW_LUNGE;
             tmp.swingT = striking ? .5f * (1 - infectionClawPose(progress,.57f,infectionActor->infection.kind)) : 0;
             if (striking) tmp.animSwMax = .5f;
             tmp.muzzleFlash = 0;
         }
         if(!infected&&!disguised&&!p.local&&!freshActor&&p.alive&&!wasStriking&&(p.presentation.flags&WP_MELEE)&&length2(tmp.pos-player.pos)<30*30) {
             const Vec3 source=tmp.pos+Vec3(0,1.2f,0);
-            audio.playAt(p.weapon==W_KATANA?SND_KNIFE:SND_BASH_SWING,source,cameraPos(),cameraRight(),.65f,(p.presentation.flags&WP_DROPKICK)?.8f:1.f,
+            audio.playAt(p.weapon==W_KATANA?SND_KNIFE:SND_BASH_SWING,source,cameraPos(),cameraRight(),.65f,1.f,
                          lineOfSight(cameraPos(),source)?0.f:.55f);
         }
         if(tmp.raceSeat>=0){
@@ -886,7 +866,7 @@ void Game::drawNetPlayers() {
             const float cover = lineOfSight(cameraPos(),source) ? 0.f : .52f;
             audio.playAt(wet ? SND_EX_TOXIC_SPLASH : SND_BODY_SLIDE,source,cameraPos(),cameraRight(),wet ? .84f : .53f,.91f,cover);
         }
-        const bool friendly=net.coop()||(!net.ffa()&&p.team==net.myTeam());
+        const bool friendly=net.coop()||(!net.ffa()&&p.team==net.myTeam()&&!(deathRaceOn()&&race.carCount==3));
         const float sideGain=(friendly?.5f:1.f)*stepPerk;
         if(tmp.raceSeat<0&&!p.local&&!infected)operatorMoveSounds(tmp,sideGain,!huntingListener);   // the infection hunter has its own slide cue above
         if(tmp.raceSeat>=0)tmp.animStepsHeard=tmp.animSteps; // moving seats do not make running footsteps

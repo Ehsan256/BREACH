@@ -1,5 +1,4 @@
 #include "game.h"
-#include "phase4.h"
 #include "pad.h"
 #include <algorithm>
 #include <cmath>
@@ -26,8 +25,6 @@ void Game::pvpDrawSummary() {
     text(left,l.y+17*u,.34f,dim,"MATCH COMPLETE / STAY TOGETHER");
     text(left,l.y+39*u,.87f,accent,fit(summary.headline,700*u,.87f));
     text(left,l.y+81*u,.36f,dim,std::string(PVP_MODE_NAMES[pvpm.mode])+"  /  "+(trainOn()?trainOutcomeName(train.outcome):mapDisplayName(mapIndex)));
-    { const int mm=mutators::activeMask(matchApplied,pvpm.mode);
-      if(mm)text(left,l.y+96*u,.32f,gold,(chaosMatch?"CHAOS PLAYLIST - ":"MUTATORS - ")+mutators::maskLabel(mm)); }
     if(pvpm.teamMode()&&!infectionOn())right(l.x+l.w-20*u,l.y+43*u,.85f,white,std::to_string(summary.teamScore[0])+" : "+std::to_string(summary.teamScore[1]));
     for(const auto& row:summary.rows)if(row.mvp)
         text(left,l.y+108*u,.42f,gold,juggernautOn()?"RELAY CHAMPION  "+row.name+"  /  "+std::to_string(row.score)+" POINTS  /  "+std::to_string(row.objective)+" SECONDS ARMORED":"MVP  "+row.name+"  /  KILLS "+std::to_string(row.kills)+"  /  ASSISTS "+std::to_string(row.teamwork.assists+row.teamwork.recon));
@@ -76,47 +73,21 @@ void Game::pvpDrawSummary() {
             round.outcome == INFECTION_OUTCOME_CONVERTED ? "ALL SURVIVORS CONVERTED" : "HELD UNTIL TIME EXPIRED";
         right(l.x+l.w-20*u,l.y+43*u,.45f,gold,result);
     }
-    if(deathRaceOn()&&!race.derby&&race.phase==DR_FINISHED){   // counted by the race host
+    if(deathRaceOn()&&race.phase==DR_FINISHED){   // counted by the race host
         const float top=l.tableY+4*l.row+12*u;const float at[]={305,420,520,605,720};
         const char* heads[]={"TOP SPEED","BEST LAP","CAR DAMAGE","HITS","OVERTAKES"};
         text(left+8*u,top,.32f,gold,"RACE STATS");
         for(int j=0;j<5;++j)right(l.x+at[j]*u,top,.31f,dim,heads[j]);
-        for(int t=0;t<2;++t){
+        for(int t=0;t<race.carCount;++t){
             const auto& st=race.cars[t].stats;const float y=top+(t+1)*17*u;char lap[24]="--";
             if(st.bestLap>0)std::snprintf(lap,sizeof lap,"%d:%04.1f",int(st.bestLap)/60,std::fmod(st.bestLap,60.f));
             const std::string values[]={std::to_string(int(std::lround(st.topSpeed*3.6f)))+" KM/H",lap,
                 std::to_string(int(std::lround(st.damage))),std::to_string(st.hits),std::to_string(st.overtakes)};
-            text(left+8*u,y,.38f,pvpTeamColor(t),t?"RED CAR":"BLUE CAR");
+            text(left+8*u,y,.38f,deathRaceCarColor(t),std::string(deathRaceCarName(t))+" CAR");
             for(int j=0;j<5;++j)right(l.x+at[j]*u,y,.38f,white,values[j]);
         }
     }
     if(pages>1)right(l.x+l.w-20*u,l.y+121*u,.28f,dim,"LEFT / RIGHT   PAGE "+std::to_string(page+1)+" / "+std::to_string(pages));
-    // Phase 4 (#8/#15): Play of the Match superlative cards + recap line.
-    if(matchApplied.playOfMatch){
-        std::vector<p4::PlayerStats> stats;
-        for(const auto& p:pvpm.pl)if(p.present){
-            p4::PlayerStats st;st.id=p.id;st.name=p.name;st.kills=p.kills;st.deaths=p.deaths;
-            st.headshots=p.headshots;st.assists=p.teamwork.assists+p.teamwork.recon;st.objective=p.objective;
-            st.dropkickKills=p.dropkickKills;st.meleeKills=p.meleeKills;st.carDestructions=p.carDestructions;
-            st.longestLife=p.longestLife;st.firstBlood=p.firstBlood;stats.push_back(st);
-        }
-        const auto cards=p4::superlatives(stats,4);
-        const float cy=l.progY+68*u;
-        for(size_t i=0;i<cards.size();i++){
-            const float x=left+i*278*u;
-            hud.rect(x,cy,266*u,40*u,Vec4(.10f,.08f,.03f,1));
-            hud.rect(x,cy,266*u,2*u,gold);
-            std::string who;for(const auto& st:stats)if(st.id==cards[i].playerId)who=st.name;
-            text(x+10*u,cy+5*u,.30f,gold,std::string(cards[i].title));
-            text(x+10*u,cy+21*u,.34f,white,fit(who+"  /  "+cards[i].detail,246*u,.34f));
-        }
-        if(const auto* me2=pvpm.find(pvpLocalId()))
-            right(l.x+l.w-20*u,l.teamY,.28f,dim,"YOUR MATCH: "+std::to_string(me2->kills)+" KILLS / "+
-                 std::to_string(me2->teamwork.assists+me2->teamwork.recon)+" ASSISTS / "+
-                 std::to_string((int)me2->longestLife)+"S LONGEST LIFE"+
-                 (matchApplied.partyLobby&&pvpPost.queuedMode>=0?std::string("   /   QUEUED NEXT: ")+PVP_MODE_NAMES[pvpPost.queuedMode]:"")+
-                 (matchApplied.partyLobby?"   /   [Q] QUEUE MODE  [S] SHUFFLE (HOST)  [H] HANDICAP":""));
-    }
     }
     if(!huntStage){
     text(left,l.voteY,.35f,white,infectionOn()?"CHANGE MAP / VOTE FOR THE NEXT ROUND":"VOTE FOR THE NEXT MAP");
@@ -124,10 +95,10 @@ void Game::pvpDrawSummary() {
     for(int i=0;i<(int)pvpPost.lobby.maps.size();i++) {
         int map=pvpPost.lobby.maps[i],votes=0;for(const auto& p:pvpPost.lobby.p)if(p.vote==i)++votes;
         const bool selected=me&&me->vote==i;float x=l.x+(20+i*370)*u,y=l.voteY+24*u;
-        hud.rect(x,y,360*u,52*u,selected?Vec4(.12f,.23f,.27f,1):Vec4(.055f,.085f,.11f,1));
+        hud.rect(x,y,360*u,69*u,selected?Vec4(.12f,.23f,.27f,1):Vec4(.055f,.085f,.11f,1));
         hud.rect(x,y,3*u,69*u,selected?green:i==winner?gold:dim);
         extern void drawMapArt(HUD&,int,float,float,float,float,float);
-        drawMapArt(hud,map,x+7*u,y+4*u,92*u,44*u,1);
+        drawMapArt(hud,map,x+7*u,y+4*u,106*u,61*u,1);
         text(x+123*u,y+9*u,.43f,white,fit("["+std::to_string(i+1)+"] "+mapDisplayName(map),228*u,.43f));
         text(x+123*u,y+38*u,.30f,selected?green:dim,"VOTES: "+std::to_string(votes)+(selected?" / YOUR PICK":"")+(map==mapIndex?" / REMATCH":"")+(i==winner?" / LEADING":""));
     }
@@ -156,10 +127,10 @@ void Game::pvpDrawSummary() {
     }
     const int total=(int)pvpPost.lobby.p.size(),ready=pvpPost.lobby.readyCount();
     right(l.x+l.w-20*u,huntStage?l.readyY-18*u:l.teamY+24*u,.38f,dim,std::to_string(ready)+" / "+std::to_string(total)+" READY");
-    const bool disconnected=net.active()&&net.status()!=NET_READY;
+    const bool disconnected=net.status()==NET_LOST||net.status()==NET_FAILED;
     std::string button=me&&me->ready?"[ENTER] READY / CLICK TO CANCEL":infectionOn()?"[ENTER] PLAY AGAIN / READY":"[ENTER] READY FOR REMATCH";
     if(pvpPost.lobby.countdown>=0)button="NEXT ROUND IN "+std::to_string((int)std::ceil(pvpPost.lobby.countdown))+" / [ENTER] CANCEL READY";
-    if(disconnected)button="HOST DISCONNECTED / [ENTER] RETURN TO MENU";
+    if(disconnected){const int left=sessionEndLeft();button=left<0?"HOST NOT ANSWERING / [ENTER] RETURN TO MENU":(net.kickedText.empty()?net.statusText():net.kickedText)+" / [ENTER] RETURN TO MENU ("+std::to_string(left)+")";}
     hud.rect(left,l.readyY,l.w-40*u,43*u,disconnected?Vec4(.25f,.07f,.06f,1):Vec4(.08f,.26f,.23f,1));
     text(l.x+(l.w-fontSmall.measure(button,.47f*u))*.5f,l.readyY+9*u,.47f,disconnected?white:green,button);
     text(left,l.y+624*u,.30f,dim,huntStage?"ROUND SUMMARY AND MAP VOTE FOLLOW / REMATCH CONTROLS ARE AVAILABLE NOW":"EVERYONE READY STARTS A 5-SECOND COUNTDOWN. CHANGING A CHOICE CANCELS YOUR READY STATUS.");

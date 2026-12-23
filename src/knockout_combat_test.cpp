@@ -124,7 +124,7 @@ int runKnockoutCombatTests(Game&) {
     else {
         auto& bot=g.enemies.back();bot.pos={0,0,6};bot.reaction=0;bot.pvpBotLife=g.pvpm.find(70)->life;
         g.pvpm.find(70)->pos=bot.pos;g.pvpm.find(70)->protectUntil=0;g.pvpBotWeapons[70].cooldown=0;
-        g.updatePvpBots(.01f);
+        botAimReady(bot,g.knockout.pos);g.updatePvpBots(.01f);
         check("red bot fires an owned 4.5 metre RPG at the ball",g.grenadesList.size()==1&&g.grenadesList[0].rocket&&g.grenadesList[0].throwOwner==70&&g.grenadesList[0].radius==4.5f);
         for(int i=0;i<180&&!g.grenadesList.empty();++i)g.updateGrenadesStep(1.f/120);
         check("bot shot actually drives the ball toward blue goal",g.knockout.vel.z<-2&&g.knockout.lastTouch==70);

@@ -1,8 +1,12 @@
 // Real UDP fault-injection coverage. Lease timestamps are advanced explicitly
 // rather than making every regression wait 27 seconds for a disconnected body.
 #include "game.h"
+#include "mapdef.h"
+#include "menu_layout.h"
 #include <memory>
 #include <cmath>
+#include <cstring>
+#include <functional>
 
 int runReconnectTests(Game&) {
     int passed=0,failed=0;
@@ -84,6 +88,84 @@ int runReconnectTests(Game&) {
     const int guestId=guest.myId();const auto oldKey=guest.m_resumeToken;guest.leave();pump(150,3);
     check("explicit BYE removes its body immediately and cannot reclaim it",guestId>0&&!oldKey.empty()&&!host.find(guestId)&&forged(oldKey));
     closesocket(stranger);client.net.leave();host.leave();
+
+    // The host goes away for good. Every case must end in the main menu of the same
+    // process, with nothing left that stops the next host or join.
+    if(const MapDef* arena=mapDefByKey("foundry")) {
+        auto hostGame=std::make_unique<Game>(),secondGame=std::make_unique<Game>(),guestGame=std::make_unique<Game>();
+        Game& h=*hostGame;Game& n=*secondGame;Game& c=*guestGame;
+        for(Game* g:{&h,&n,&c}){g->mute=true;g->demo=false;g->hostilesEnabled=false;g->mapIndex=arena->id;g->buildLevel();g->resetGame();g->state=ST_MENU;}
+        auto run=[&](Game* server,float dt,int frames,const std::function<bool()>& done){
+            const DWORD start=GetTickCount(); // a condition gets real time: handshakes and level builds do not follow dt
+            for(int i=0;i<frames||(done&&GetTickCount()-start<10000);i++) {
+                for(Game* g:{server,&c})if(g){g->frameTime=dt;g->update(dt);std::memset(g->pressed,0,sizeof(g->pressed));g->clicked=false;}
+                Sleep(2);
+                if(done&&done())return true;
+            }
+            return !done;
+        };
+        auto serve=[&](Game& g,bool started){
+            g.pvpStop();g.net.leave();g.net.setTestImpairment(0,0);g.resetGame();
+            g.pvpSel=PVP_TDM;g.pvpBotCount=0;g.netMode=1;g.gameMode=started?MODE_PRACTICE:MODE_DEATHMATCH;g.state=started?ST_PLAY:ST_MENU;
+            if(!g.net.host(0,false,arena->id,"LEAVING_HOST"))return false;
+            g.net.configureSession(arena->id,false,0,MODE_DEATHMATCH,PVP_TDM,DIFF_REGULAR,0,started,g.matchApplied);
+            return !started||g.pvpStart(PVP_TDM);
+        };
+        // The same path the server browser uses: join, adopt the session, deploy, enter the match.
+        auto enter=[&](Game& g){
+            c.lobbyJoin("127.0.0.1",g.net.hostPort());
+            return run(&g,.02f,400,[&]{return c.net.status()==NET_READY&&c.state!=ST_MENU&&c.pvpOn()&&c.pvpm.epoch==g.pvpm.epoch;});
+        };
+        auto finish=[&](Game& g){g.pvpm.forceEnd();return run(&g,.02f,400,[&]{return c.pvpOn()&&c.pvpm.over&&c.pvpPost.open;});};
+        auto home=[&]{return c.state==ST_MENU&&c.mu.page==PG_MAIN&&!c.net.active()&&c.net.status()==NET_IDLE&&!c.pvpOn()&&!c.pvpm.over&&c.pvpm.epoch==0&&
+            !c.mouseCaptured&&!c.netAutoDeploy&&c.netChoice==0&&!c.armoryVisible();};
+
+        check("a client joins, plays and reaches the results screen",serve(h,true)&&enter(h)&&finish(h));
+        h.net.leave();run(nullptr,.02f,10,nullptr);
+        check("a host leaving after the match is announced at once and the results stay readable",
+            c.net.status()==NET_FAILED&&c.net.sessionEnded()&&c.state!=ST_MENU&&c.pvpm.over&&c.sessionEndLeft()>0);
+        c.inputKey(VK_ESCAPE,true,false);run(nullptr,.02f,1,nullptr);
+        check("Escape on the results screen returns to a clean main menu",home()&&!c.menuNotice.empty());
+
+        check("the same process joins a different host and enters its match",serve(n,true)&&enter(n));
+        check("the second match also reaches its results",finish(n));
+        n.net.setTestImpairment(1,0);n.net.leave();n.net.setTestImpairment(0,0); // crash or pulled cable: no goodbye
+        c.net.m_lastHost-=8.1f;run(nullptr,.02f,3,nullptr);
+        check("silence after the match is shown as a lost link, not as the end",c.net.status()==NET_LOST&&c.state!=ST_MENU&&c.sessionEndLeft()<0);
+        c.inputKey(VK_RETURN,true,false);run(nullptr,.02f,1,nullptr);
+        check("Enter leaves the results without waiting for the reconnect grace",home());
+
+        check("a third session starts after a timeout",serve(h,true)&&enter(h)&&finish(h));
+        c.armoryOpen();const bool editing=c.pvpPost.loadouts;
+        h.net.leave();run(nullptr,.1f,40,nullptr);const bool waited=c.state!=ST_MENU;run(nullptr,.1f,80,nullptr);
+        check("an idle player with Loadouts open is returned automatically",editing&&waited&&home());
+
+        check("a fourth session is live",serve(n,true)&&enter(n)&&!c.pvpm.over);
+        n.net.setTestImpairment(1,0);n.net.leave();n.net.setTestImpairment(0,0);
+        c.net.m_lastHost-=8.1f;run(nullptr,.02f,3,nullptr);const bool reconnecting=c.net.status()==NET_LOST;
+        run(nullptr,.1f,60,nullptr);const bool held=c.net.status()==NET_LOST&&c.state!=ST_MENU;
+        c.net.m_reconnectStarted-=20.1f;run(nullptr,.1f,60,nullptr);
+        check("a live match keeps the reconnect grace, then returns to the menu",reconnecting&&held&&home());
+
+        const bool lobbyOpen=serve(h,false);c.lobbyJoin("127.0.0.1",h.net.hostPort());
+        const bool waiting=run(&h,.02f,400,[&]{return c.net.status()==NET_READY&&c.mu.page==PG_MULTI;});
+        h.net.leave();run(nullptr,.02f,10,nullptr);
+        check("a host closing the lobby sends its guests to the main menu",lobbyOpen&&waiting&&home()&&!c.menuNotice.empty());
+
+        const bool opened=serve(c,false);n.net.beginJoin(c.net.hostPort(),"127.0.0.1","FORMER_HOST");
+        for(int i=0;i<300&&n.net.status()!=NET_READY;i++){c.net.update(0);n.net.update(0);Sleep(2);}
+        check("a player whose host left can host the next session",opened&&n.net.status()==NET_READY&&c.net.peerCount()==2);
+        for(Game* g:{&h,&n,&c}){g->pvpStop();g->net.leave();}
+
+        // A dedicated server only rebuilds its socket between maps; its clients rejoin by themselves.
+        Net server,guest;server.host(0,false,arena->id,"ROTATION");guest.beginJoin(server.hostPort(),"127.0.0.1","ROTATING");
+        auto both=[&](int turns){for(int i=0;i<turns;i++){server.update(0);guest.update(0);Sleep(2);}};
+        for(int i=0;i<20&&guest.status()!=NET_READY;i++)both(50);
+        const bool seated=guest.status()==NET_READY;
+        server.announceNextMap(arena->id);both(60);server.leave();both(20);
+        check("an announced map change is not mistaken for the host leaving",seated&&guest.status()==NET_READY&&guest.evNextMap==arena->id);
+        guest.leave();
+    } else check("host departure arena is available",false);
     logLine("[reconnect] %d passed, %d failed (loopback UDP; no physical two-PC claim)",passed,failed);
     return failed;
 }

@@ -703,7 +703,8 @@ int runExtractionNetTests(Game& g) {
     int previous=g.ex.epoch;g.extractionStart();g.player.pos={0,0,25};
     for(int i=0;i<25;i++)tick();
     check("host restart resets the client after failure",g.ex.epoch>previous&&c.ex.epoch==g.ex.epoch&&!c.ex.result&&c.state==ST_PLAY);
-    g.net.leave();c.net.update(0);c.net.m_lastHost-=8.1f;c.net.update(0);c.extractionUpdate(.05f);
+    g.net.setTestImpairment(1,0);g.net.leave();g.net.setTestImpairment(0,0); // a crash: no goodbye reaches the client
+    c.net.update(0);c.net.m_lastHost-=8.1f;c.net.update(0);c.extractionUpdate(.05f);
     check("temporary host loss preserves mission while reconnect grace remains",c.net.status()==NET_LOST&&!c.ex.result);
     c.net.m_reconnectStarted-=20.1f;c.net.update(0);c.extractionUpdate(.05f);
     check("host loss ends the client mission explicitly",c.ex.result==2&&c.ex.reason==3);

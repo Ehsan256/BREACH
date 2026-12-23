@@ -42,7 +42,7 @@ int Net::reliablePendingMax() const {
     int pending=0;for(const auto& peer:m_rel)pending=std::max(pending,peer.tx.pending());return pending;
 }
 void Net::sendThrowable(const std::string& line,bool reliable,int recipient) {
-    if(!active() || line.size()>(line.rfind("DR",0)==0?2600u:700u))return;
+    if(!active() || line.size()>(line.rfind("DR",0)==0?1400u:700u))return;
     if(!isHost()) {
         if(line.rfind("DRI ",0)==0||line.rfind("DRA ",0)==0||line.rfind("DRH ",0)==0){if(reliable)sendRel(m_hostAddr,line);else sendTo(m_hostAddr,line);return;}
         if(line.compare(0,3,"TR ")==0||line.compare(0,3,"GR ")==0||line.compare(0,3,"WR ")==0||line.compare(0,3,"DR ")==0||line.compare(0,3,"CR ")==0||line.compare(0,3,"CQ ")==0)sendRel(m_hostAddr,line);
@@ -110,7 +110,7 @@ void Game::throwSubmit(Grenade& g) {
         if(!throwEpoch)throwReset();
         // Only host-created Evolution bots may retain a non-human owner here.
         // Remote TR requests are authenticated and overwritten in throwPump.
-        const bool botRound=(pvpEvolutionOn()||rocketArenaOn()||infectionOn())&&!g.owner&&pvpBotWeapons.count(g.throwOwner)&&pvpm.find(g.throwOwner);   // Phase 4: survivor bot gadgets
+        const bool botRound=(pvpEvolutionOn()||rocketArenaOn())&&!g.owner&&pvpBotWeapons.count(g.throwOwner)&&pvpm.find(g.throwOwner);
         if(!botRound){g.throwOwner=g.owner?0:net.myId();g.throwTeam=net.myTeam();}
         g.throwId=throwNext++;g.throwSeq=1;
         net.sendThrowable("TY "+std::to_string(throwEpoch));
@@ -311,9 +311,7 @@ void Game::throwPump() {
         if(s.rfind("RI ",0)==0){if(!rocketRiotRead(ev.sender,s))deferRiot(ev);continue;}
         if(s.rfind("RCV ",0)==0){riotCoverRead(ev.sender,s);continue;}
         if(s.compare(0,3,"RK ")==0){rpgRead(ev.sender,s);continue;}
-        if(s.compare(0,3,"DK ")==0){dropkickRead(ev.sender,s);continue;}
         if(s.compare(0,3,"QR ")==0||s.compare(0,3,"QS ")==0){trainRead(ev.sender,s);continue;}
-        if(s.compare(0,3,"HV ")==0||s.compare(0,3,"HR ")==0){hvtRead(ev.sender,s);continue;}
         if(s.compare(0,3,"DR ")==0||s.compare(0,3,"DS ")==0){
             if(!structureRead(ev.sender,s)&&!net.isHost()&&ev.sender==0&&s.compare(0,3,"DS ")==0&&s.size()<=700&&
                sscanf(s.c_str()+3,"%d",&epoch)==1&&epoch>throwEpoch&&structureDeferred.size()<32)structureDeferred.push_back(ev);
@@ -467,10 +465,9 @@ void Game::updateGrenades(float dt) {
     airUpdate(dt);
     updateSmoke(dt);
     for(auto& e:enemies)e.blindT=std::max(0.0f,e.blindT-dt);
-    p4TrophyTick(dt);   // Phase 4 Trophy intercept (host/offline)
     if(!net.active()){updateGrenadesStep(dt);return;} // retain solo trajectories and its existing simulation/RNG cadence
     if(net.active() && !net.isHost()) {
-        for(auto& g:grenadesList)if(g.alive){g.netAge+=dt;float t=std::min(.1f,g.netAge);Vec3 target=g.netPos+g.netVel*t+Vec3(0,-.5f*(g.rocket?0.f:(g.impact?weaponLauncherProfile(grenadeWeaponId(g)).gravity:15.f))*t*t,0);g.pos=lerp(g.pos,target,1-std::exp(-30*dt));if(g.rocket){if(length2(g.netVel)>.01f)g.heading=normalize(g.netVel);rpgTrail(g,dt);}if(g.netAge>3&&g.type!=GT_BREACH_CHARGE&&g.type!=GT_TROPHY)g.alive=false;}
+        for(auto& g:grenadesList)if(g.alive){g.netAge+=dt;float t=std::min(.1f,g.netAge);Vec3 target=g.netPos+g.netVel*t+Vec3(0,-.5f*(g.rocket?0.f:(g.impact?weaponLauncherProfile(grenadeWeaponId(g)).gravity:15.f))*t*t,0);g.pos=lerp(g.pos,target,1-std::exp(-30*dt));if(g.rocket){if(length2(g.netVel)>.01f)g.heading=normalize(g.netVel);rpgTrail(g,dt);}if(g.netAge>3)g.alive=false;}
         grenadesList.erase(std::remove_if(grenadesList.begin(),grenadesList.end(),[](const Grenade& g){return !g.alive;}),grenadesList.end());
         return;
     }

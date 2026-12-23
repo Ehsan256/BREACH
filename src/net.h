@@ -17,10 +17,10 @@
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
     static const int UPG_LINE_MAX = 400;   // longest weapon-upgrade line: one level per weapon slot (128) is ~265 characters
-    static const int NET_PROTO = 108;    // 108: combined Infection comeback powers and Death Race traps, race stats, and second circuit. All players need the same build.
+    static const int NET_PROTO = 109;    // 109: stable rebuild (docs/ARCHITECTURE.md); above every number the withdrawn 100-108 builds used. All players need the same build.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
-// "lost" after 8 s. Vehicle payloads are bounded to 2600 bytes since Phase 5 N-car derby (4096-byte receive buffer; LAN IP fragmentation accepted for DRS). The reliable queue holds NET_REL_MAX unacked messages per peer.
+// "lost" after 8 s. Vehicle payloads are bounded to 1400 bytes (2048-byte receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
 // Bandwidth is NOT capped: the host sends one "B" line per replicated bot to every peer 10x/s (~85 bytes, ~11 lines per datagram), see netEstimateHostBytesPerSec.
 static const int NET_MAX_PLAYERS = 8;
 static const int NET_REL_MAX = 48;
@@ -216,7 +216,9 @@ public:
     bool reconnectPending=false;
     NetPlayer reconnectState;
     void sendSquad(const std::string& line,int team,bool reliable=true);
-    void leave();
+    void leave();                                                      // a host tells its clients first ("HBYE"), a client tells the host ("BYE")
+    // client: a session we had joined is over for good (host left, link not recovered, kicked). A failed join attempt is not one.
+    bool sessionEnded() const { return m_role==NET_CLIENT && m_joined && (m_status==NET_FAILED || (m_status==NET_LOST && !kickedText.empty())); }
     void update(float now);
     bool beginHandoff(int candidate,const std::string& payload);
     bool handoffBusy() const { return m_handoff.phase!=0; }
@@ -261,7 +263,6 @@ public:
     uint32_t localMoveSequence() const { return m_moveSeq; }
     void relocatePlayer(int id,const Vec3& pos,float yaw);
     std::function<bool(int shooter,int target,float yaw,float pitch)> meleeContact; // host capsule, arc, cover and bounded rewind for knife/claws
-    std::function<bool(int shooter,int target,float yaw,float pitch)> dropkickGate; // host dropkick validation: kick pose, airborne momentum, cooldown, cone/cover (target -1 = bot report)
     std::function<bool(int shooter,int target)> meleeCover; // host Game checks actual solid cover before katana damage
     std::function<bool(int,float,float,float)> damageAuthority; // optional mode-owned health resolution
     void damageClient(int targetId, float dmg, float sx, float sz);
@@ -465,6 +466,8 @@ private:
     std::vector<sockaddr_in> m_peers;
     sockaddr_in m_hostAddr{};
     bool m_haveHost = false;
+    bool m_joined = false;                   // client: this session answered WELCOME
+    bool m_mapSwitch = false;                // host: "NM" announced, the next leave() only rebuilds the socket
     sockaddr_in m_bcast{};
     std::vector<RelPeer> m_rel;              // host: one per peer; client: at most one (the host)
     int m_localAttach = 0;

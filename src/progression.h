@@ -36,11 +36,7 @@ int weaponXpValue(int ev);                // weapon XP granted to the weapon use
 // ---- unlock rules ----
 enum AttKind { ATT_OPTIC = 0, ATT_SUPP, ATT_GRIP };
 
-// CH_FUN_WIN param: 0 = Infection, 1 = Evolution, 2..8 = Skyfall/Prop Panic/Derby/Loot Run/Evolve!/Black Box/Convoy Ambush.
-enum ChKind { CH_KILLS = 0, CH_HEADSHOTS, CH_WAVES, CH_OBJECTIVES, CH_WEAPON_KILLS, CH_XP,
-              CH_CONVERSIONS, CH_SURVIVE, CH_EVOLUTION, CH_FUN_WIN, CH_DROPKICK_KILLS,
-              CH_RINGOUTS, CH_LOOT_BANKED, CH_EVOLVE_FORMS, CH_PROP_SURVIVE, CH_DERBY_WRECKS,
-              CH_BLACKBOX_HOLD, CH_CONVOY_TRUCK, CH_COUNT };   // Phase 3/6 kinds appended (slot 2 only)
+enum ChKind { CH_KILLS = 0, CH_HEADSHOTS, CH_WAVES, CH_OBJECTIVES, CH_WEAPON_KILLS, CH_XP, CH_COUNT };
 struct ChallengeDef { int kind = 0, param = 0, target = 1, reward = 0; };
 void dailyChallenges(int day, ChallengeDef out[3]);       // deterministic from the day number
 void weeklyChallenges(int week, ChallengeDef out[3]);
@@ -90,9 +86,6 @@ struct AwardResult { int xp = 0, levelBefore = 1, levelAfter = 1, challengesDone
 void rollover(Profile& p, int day);                          // resets challenge progress when the day / week changed
 // weapon < 0 = no weapon. Updates XP, weapon XP, stats and the challenge progress (rollover(day) first).
 AwardResult award(Profile& p, int ev, int weapon, int wave, int day);
-// Bulk challenge progress from one finished match (Infection conversions / seconds survived, Evolution
-// promotions / win), reusing the same rollover, caps and reward payout as award(). No base XP, no stats.
-AwardResult noteChallenge(Profile& p, int kind, int param, int amount, int day);
 void noteDeath(Profile& p);
 
 // ---- save / load ----

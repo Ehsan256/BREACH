@@ -31,10 +31,6 @@ int runMatchSettingsTests(Game&) {
         st.stamina = STAMINA_NONE; check(st.staminaNone(), "stamina can be disabled");
         st.stamina = 500; st.clamp(); check(st.stamina == STAMINA_INFINITE, "stamina clamps into range");
         st.stamina = -4; st.clamp(); check(st.stamina == STAMINA_NONE, "negative stamina clamps to none");
-        Config dk; check(dk.dropkick == DROPKICK_NORMAL, "dropkick defaults to NORMAL");
-        dk.dropkick = DROPKICK_HEAVY; check(Config() != dk && std::string(dropkickName(dk.dropkick)) == "HEAVY", "dropkick HEAVY is a real setting change");
-        dk.dropkick = 99; dk.clamp(); check(dk.dropkick == DROPKICK_HEAVY, "dropkick clamps high to HEAVY");
-        dk.dropkick = -2; dk.clamp(); check(dk.dropkick == DROPKICK_OFF && std::string(dropkickName(dk.dropkick)) == "OFF", "dropkick clamps low to OFF");
     }
     // ---- live match on a synthetic arena (same fixture style as the offline bot experience test)
     const auto profile = prog::g_prof; const bool dirty = prog::g_profDirty, readOnly = prog::g_profReadOnly;
@@ -94,9 +90,11 @@ int runMatchSettingsTests(Game&) {
     check(g.pvpm.rules == &g.matchRules && g.pvpm.rules->timeLimit[PVP_TDM] == 120 && std::fabs(g.pvpm.timeLeft - 119.95f) < .01f, "round duration override reaches the match clock after the fixture's 50ms tick");
     g.matchDraft = g.matchApplied; g.matchDraft.roundSeconds = 300; g.msApplyDraft();
     check(std::fabs(g.pvpm.timeLeft - 300) < 1.f && g.pvpm.rules->timeLimit[PVP_TDM] == 300, "applying a new duration shifts the running clock");
-    g.matchApplied = Config(); g.matchApplied.freezeSeconds = 7; g.matchApplied.roundSeconds = 75;
-    check(!begin(PVP_SND) && !g.msRoundBased(), "removed Search & Destroy cannot start; no round-based mode remains");
-    check(begin(PVP_TDM) && g.pvpm.rules->timeLimit[PVP_TDM] == 75, "duration override still reaches surviving modes");
+    g.matchApplied = Config(); g.matchApplied.freezeSeconds = 7; g.matchApplied.roundSeconds = 75; begin(PVP_SND);
+    check(g.pvpm.rules->sndFreeze == 7 && g.pvpm.rules->sndRound == 75, "S&D freeze and round overrides");
+    g.pvpm.ms.roundLeft = 10; check(g.msRestartRound() && !g.pvpm.ms.roundLive, "restart round");
+    for (int i = 0; i < 60; i++) g.pvpm.tick(.05f, noLos);
+    check(g.pvpm.ms.roundLive && g.pvpm.ms.roundLeft > 60, "round restarts with a full clock");
     g.matchApplied = Config(); g.matchApplied.infiniteWarmup = true; begin(PVP_TDM);
     float left = g.pvpm.timeLeft; for (int i = 0; i < 40; i++) g.pvpm.tick(.05f, noLos);
     g.pvpm.teamScore[0] = 99999; g.pvpm.checkEnd();

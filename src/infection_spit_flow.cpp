@@ -39,6 +39,7 @@ void Game::infectionClassInput() {
     if(f.waiting)return;
     const float left=std::max(infectionSpitRemaining(),meleeTimer);
     if(actPressed(ACT_GRENADE)){
+        f.aimFrom=cameraPos();f.aimDir=cameraForward(false); // aim is fixed at the press, not at release
         if(left>0){
             if(left<=INFECTION_SPIT_BUFFER+.0001f){f.queuedUntil=gameTime+INFECTION_SPIT_BUFFER;f.feedback=IP_QUEUED;}
             else {f.queuedUntil=0;f.feedback=infectionSpitRemaining()>0?IP_RECHARGING:IP_BUSY;}
@@ -49,8 +50,10 @@ void Game::infectionClassInput() {
     f.queuedUntil=0;f.request=std::max(f.request,p->infection.spitRequest)+1;f.waiting=true;
     f.sentAt=f.animationAt=gameTime;f.cancelAt=-10;f.feedbackUntil=0;f.result=IP_READY;
     infectionAttackCharge=0;infectionVoiceSpit(p->id,player.pos);player.shake=std::max(player.shake,.035f);
-    if(net.isHost())infectionLaunchSpit(p->id,pvpm.epoch,p->life,f.request);
-    else net.sendModeInput("MI IS "+std::to_string(pvpm.epoch)+" "+std::to_string(p->life)+" "+std::to_string(f.request));
+    if(net.isHost()){const Vec3 look=f.aimFrom+f.aimDir;infectionLaunchSpit(p->id,pvpm.epoch,p->life,f.request,&look,&f.aimFrom);}
+    else net.sendModeInput("MI IS "+std::to_string(pvpm.epoch)+" "+std::to_string(p->life)+" "+std::to_string(f.request)
+        +" "+std::to_string(std::atan2(-f.aimDir.x,-f.aimDir.z))+" "+std::to_string(std::asin(clampf(f.aimDir.y,-1,1)))
+        +" "+std::to_string(f.aimFrom.x)+" "+std::to_string(f.aimFrom.y)+" "+std::to_string(f.aimFrom.z));
 }
 
 void Game::infectionSpitRead(const std::string& line) {
@@ -130,7 +133,7 @@ void Game::infectionSpitHud() {
     const Vec4 green(.48f+.25f*pulse,1,.22f,.95f);const float r=(15+2*pulse)*u;
     for(int i=0;i<40;++i){const float a=-PI*.5f+i*2*PI/40,b=a+2*PI/40*.8f;
         hud.line(x-92*u+std::cos(a)*r,y+std::sin(a)*r,x-92*u+std::cos(b)*r,y+std::sin(b)*r,2*u,(i+.5f)/40<=progress?green:Vec4(.12f,.22f,.08f,.8f));}
-    const char* labels[]={"POISON READY","THROWING...","POISON READY","RECHARGING","THROW BLOCKED","SPAWN PROTECTED","HANDS / POISON BUSY","NOT READY","THROW QUEUED","CONNECTION DELAY"};
+    const char* labels[]={"POISON READY","THROWING...","POISON READY","RECHARGING","THROW BLOCKED","SPAWN PROTECTED","HANDS / POISON BUSY","OUT OF RANGE","NOT READY","THROW QUEUED","CONNECTION DELAY"};
     const int status=gameTime<f.feedbackUntil?f.feedback:f.waiting?IP_WINDUP:left>0?IP_RECHARGING:IP_READY;
     std::string label=labels[clampInt(status,0,IP_CONNECTION_DELAY)];
     if(status==IP_RECHARGING){char seconds[24];snprintf(seconds,sizeof(seconds)," / %.1fs",left);label+=seconds;}

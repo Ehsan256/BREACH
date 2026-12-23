@@ -240,7 +240,7 @@ void Game::updateEnemies(float dt) {
         e.muzzleFlash = std::max(0.0f, e.muzzleFlash - dt);
 
         if(e.coopBotId){zombieCompanionThink(e,dt);continue;}
-        if ((e.passive || (demo && !aiDebug)) && !e.zombie) {
+        if ((e.passive || (demo && !aiDebug)) && (!e.zombie || e.pvpBotId)) {   // infected bots are driven by updatePvpBots
             Vec3 to = player.pos - e.pos;
             if (length2(to) > 0.01f && e.targetId != -2) {          // (targetId -2 = MW4_LINEUP staging: keeps its own yaw)
                 float desired = std::atan2(-to.x, -to.z);

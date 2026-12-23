@@ -151,7 +151,6 @@ std::vector<HudEquip> Game::hudEquipment() const {
     for (int slot = 0; slot < (split ? 3 : gadgetSlots()); slot++) {
         const int type = split ? equipmentType(slot) : gadgetSlot(slot);
         if (huntOn() && (hunt.hunter(pvpLocalId()) || grenadeCount(type) <= 0)) continue;
-        if (lootRunOn() && type == GT_DRONE) continue;   // no drones in Loot Run
         HudEquip e;
         e.type = type;
         e.count = grenadeCount(type);
@@ -168,7 +167,7 @@ std::vector<HudEquip> Game::hudEquipment() const {
 std::vector<HudStreak> Game::hudStreaks() const {
     static const UiIcon icons[STK_COUNT] = {ICON_UAV, ICON_UAV, ICON_CARE_PACKAGE, ICON_SENTRY, ICON_AIRSTRIKE, ICON_GUNSHIP, ICON_COUNTER_UAV};
     std::vector<HudStreak> out;
-    if (huntOn() || rocketArenaOn() || christmasOn() || lootRunOn() || openKit()) return out;   // no streaks in Loot Run (zone camping)
+    if (huntOn() || rocketArenaOn() || christmasOn() || openKit()) return out;
     const std::vector<int> ready = streakReady();
     for (int id : streakChoices()) {
         HudStreak s;
@@ -199,7 +198,7 @@ void Game::hudDrawScoreBar() {
         int own = 0, other = 0;
         Vec4 ownC = uitheme::AMBER, otherC = uitheme::DIM;
         std::string ownName = "YOU", otherName = "BEST";
-        if (pvpm.teamMode() && !(derbyOn() && race.derbyFfa)) {   // derby FFA scores per driver, not per team
+        if (pvpm.teamMode()) {
             const int team = local ? clampInt(local->team, 0, 1) : 0;
             own = pvpm.teamScore[team]; other = pvpm.teamScore[1 - team];
             ownC = pvpTeamColor(team); otherC = pvpTeamColor(1 - team);
@@ -267,20 +266,16 @@ void Game::hudDrawVitals() {
     const bool tac = player.motion.tacActive || player.motion.tacCharge < 0.999f;
     const float charge = clampf(tac ? player.motion.tacCharge : player.stamina, 0.0f, 1.0f);
     if (tac || player.stamina < 0.999f) {
-        const Vec4 c = tac ? (player.motion.tacActive ? uitheme::AMBER : uitheme::DIM)
-                     : dropkickExhausted ? Vec4(0.92f, 0.38f, 0.30f, 0.95f)   // exhausted: next kick needs 60%
-                     : Vec4(0.55f, 0.72f, 0.88f, 0.9f);
+        const Vec4 c = tac ? (player.motion.tacActive ? uitheme::AMBER : uitheme::DIM) : Vec4(0.55f, 0.72f, 0.88f, 0.9f);
         uiIcon(hud, ICON_STAMINA, bx - 10 * u, V.y + 52 * u, 13 * u, c);
         hud.rect(bx, V.y + 50 * u, bw, 4 * u, Vec4(0, 0, 0, 0.5f));
         hud.rect(bx, V.y + 50 * u, bw * charge, 4 * u, c);
-        if (!tac)   // dropkick threshold tick: 50% normally, 60% while exhausted
-            hud.rect(bx + bw * dropkick::staminaRequired(dropkickExhausted), V.y + 49 * u, 1.5f * u, 6 * u, Vec4(1, 1, 1, 0.85f));
     }
 }
 
 // ---------------------------------------------------------------------------------------------------- equipment
 void Game::hudDrawEquipment() {
-    static const UiIcon icons[] = {ICON_FRAG, ICON_FLASH, ICON_SMOKE, ICON_DRONE, ICON_AIRSTRIKE, ICON_GUNSHIP, ICON_ANTIAIR, ICON_SENTRY, ICON_DSHK, ICON_DECOY, ICON_SHOCK, ICON_EMP, ICON_STIM, ICON_AMMO_CRATE, ICON_SHOCK, ICON_EMP};   // Phase 4 gadgets reuse shock/emp glyphs until dedicated art lands
+    static const UiIcon icons[] = {ICON_FRAG, ICON_FLASH, ICON_SMOKE, ICON_DRONE, ICON_AIRSTRIKE, ICON_GUNSHIP, ICON_ANTIAIR, ICON_SENTRY, ICON_DSHK, ICON_DECOY, ICON_SHOCK, ICON_EMP, ICON_STIM, ICON_AMMO_CRATE};
     static_assert(sizeof icons / sizeof icons[0] == GT_COUNT && ICON_MEDAL_MULTIKILL == 30, "one icon per gadget; HfxBanner default icon");
     const HudLayout HL = hudLayout((float)width, (float)height);
     const HudRect& G = HL[HE_GRENADE];
@@ -362,7 +357,7 @@ void Game::hudDrawMedals() {
         y += 38 * u;
     };
     int cards = 0;
-    if (pvpm.active && !pvpm.over && state != ST_PAUSE && !hfx.pvpMedals.cards.empty()) {
+    if (pvpm.active && !pvpm.over && pvpm.mode != PVP_EVOLUTION && state != ST_PAUSE && !hfx.pvpMedals.cards.empty()) {
         const auto& m = hfx.pvpMedals.cards.front();
         const float age = hfx.pvpMedals.age;
         const int icon = m.kind == PVP_REVENGE ? ICON_MEDAL_REVENGE : ICON_MEDAL_ASSIST;
@@ -488,16 +483,6 @@ void Game::drawCompass() {
         if (pvpm.mode == PVP_SND) {
             const std::vector<Vec3> sites = modeBombSites(*pvpm.rules);
             for (size_t i = 0; i < sites.size(); i++) objective(sites[i], char('A' + i), pal.objective);
-        }
-        if (pvpm.mode == PVP_LOOT && !points.empty()) {
-            // Loot Run compass: gold L per loot piece, green X extraction,
-            // red C for revealed carriers - same intel bots path with.
-            for (const auto& item : pvpm.nm.loot) objective(item.pos, 'L', Vec4(1, .8f, .3f, 1));
-            objective(points[pvpm.nm.extractPoint % (int)points.size()].pos, 'X', Vec4(.4f, 1, .55f, 1));
-            for (const auto& q : pvpm.pl)
-                if (q.present && q.alive && q.id != pvpLocalId() &&
-                    pvpm.nmCarry(q.id) > 0 && pvpm.nmRevealed(q.id))
-                    objective(q.pos, 'C', Vec4(1, .45f, .3f, 1));
         }
     }
     if (gameMode == MODE_EXTRACTION && exReceived && !ex.result) {
@@ -650,56 +635,6 @@ void Game::drawMinimap() {
         for (int i = 0; i < 4; ++i) { const float a = PI * .5f * i, b = a + PI * .5f; hud.line(mark.x + std::cos(a) * radius, mark.y + std::sin(a) * radius, mark.x + std::cos(b) * radius, mark.y + std::sin(b) * radius, 1.6f * ui, gold); }
     }
     if (!local) modesMinimap(mx, my, ms, mapSpan, padX, padZ, &view);
-    // New-mode objective markers (Loot / Black Box / Convoy / Evolve /
-    // Skyfall): bots path to exact objective positions, so the human gets
-    // the same information on the minimap. Edge-clamped like Juggernaut.
-    if (pvp && pvpm.active) {
-        auto diamondAt = [&](const Vec3& at, float r, const Vec4& c) {
-            const Vec2 q = edge(M(at.x, at.z), 8 * ui);
-            hud.line(q.x - r * ui, q.y, q.x, q.y - r * ui, 1.6f * ui, c);
-            hud.line(q.x, q.y - r * ui, q.x + r * ui, q.y, 1.6f * ui, c);
-            hud.line(q.x + r * ui, q.y, q.x, q.y + r * ui, 1.6f * ui, c);
-            hud.line(q.x, q.y + r * ui, q.x - r * ui, q.y, 1.6f * ui, c);
-            hud.rect(q.x - 1.5f * ui, q.y - 1.5f * ui, 3 * ui, 3 * ui, c);
-        };
-        const Vec4 goldM(1, .8f, .3f, 1), greenM(.4f, 1, .55f, 1);
-        if (lootRunOn()) {
-            for (const auto& item : pvpm.nm.loot) diamondAt(item.pos, 5, goldM);
-            if (pvpm.rules && !pvpm.rules->points.empty()) {
-                const Vec3 zone = pvpm.rules->points[
-                    pvpm.nm.extractPoint % (int)pvpm.rules->points.size()].pos;
-                diamondAt(zone, 8, greenM);
-            }
-            // Revealed carriers only (the reveal pulse is the intel rule).
-            for (const auto& q : pvpm.pl)
-                if (q.present && q.alive && q.id != pvpLocalId() &&
-                    pvpm.nmCarry(q.id) > 0 && pvpm.nmRevealed(q.id))
-                    diamondAt(q.pos, 6, Vec4(1, .45f, .3f, 1));
-        } else if (blackBoxOn()) {
-            diamondAt(pvpm.p6.casePos, 7, goldM);
-        } else if (convoyOn()) {
-            diamondAt(pvpm.p6.truckPos, 8, pvpm.p6.truckContested
-                          ? Vec4(1, .45f, .3f, 1) : greenM);
-            if (pvpm.rules && pvpm.p6.checkpoint < (int)pvpm.rules->points.size())
-                diamondAt(pvpm.rules->points[pvpm.p6.checkpoint].pos, 6, goldM);
-        } else if (evolveOn()) {
-            const PvpPlayer* leader = nullptr;
-            for (const auto& q : pvpm.pl)
-                if (q.present && q.alive && q.id != pvpLocalId() &&
-                    (!leader || q.evolutionStage > leader->evolutionStage))
-                    leader = &q;
-            if (leader) diamondAt(leader->pos, 7, goldM);
-        } else if (skyfallOn()) {
-            // Safe ring as a circle of ticks around the platform centre.
-            const float r = pvpm.p5.skyRadius;
-            for (int i = 0; i < 24; i++) {
-                const float a = i * PI / 12.f;
-                const Vec2 q = M(std::cos(a) * r, std::sin(a) * r);
-                if (inside(q)) hud.rect(q.x - 1.5f * ui, q.y - 1.5f * ui,
-                                        3 * ui, 3 * ui, Vec4(1, .65f, .3f, .9f));
-            }
-        }
-    }
     // recent unsuppressed fire: a fading red dot where the shot was heard
     const Vec4 enemyColor = uitheme::palette(g_set.colorblind).enemy;
     for (const auto& b : hfx.blips) {

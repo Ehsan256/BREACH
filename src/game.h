@@ -11,19 +11,18 @@
 #include "weapon_logic.h"
 #include "settings.h"
 #include "rpg.h"
-#include "dropkick.h"
 #include "flint_knock.h"
 #include "revive.h"
 #include "ui/hud_widgets.h"
 #include "hud_fx.h"
 #include "pvp.h"
+#include "pvp_bot_aim.h"
 #include "evolution_decoy.h"
 #include "evolution_dogs.h"
 #include "evolution_chaos.h"
 #include "evolution_replay.h"
 #include "evolution_rivalry.h"
 #include "match_settings.h"
-#include "mutators.h"
 #include "throwing_knife.h"
 #include "pvp_postmatch.h"
 #include "upgrade.h"
@@ -67,7 +66,6 @@
 #include "level_christmas.h"
 #include "level_knockout.h"
 #include "level_skyfall.h"
-#include "level_convoy.h"
 #include "rocket_riot_events.h"
 #include "rocket_riot_movement.h"
 #include "combat_reactions.h"
@@ -77,8 +75,6 @@
 #include "weapon_handling.h"
 #include "train_layout.h"
 #include "train_game.h"
-#include "hvt_game.h"
-#include "gauntlet_mode.h"
 #include "death_race_game.h"
 #include "squad_support.h"
 #include "sentry_render.h"
@@ -94,18 +90,17 @@ static const int DEFAULT_H = 900;
 
 enum GameState { ST_MENU, ST_PLAY, ST_PAUSE, ST_DEAD };
 enum VmMat { VMM_METAL = 0, VMM_TAN, VMM_BLACK, VMM_GLOVE, VMM_SLEEVE, VMM_COUNT };
-enum GameMode { MODE_SURVIVAL = 0, MODE_DEATHMATCH, MODE_PRACTICE, MODE_ZOMBIE, MODE_EXTRACTION, MODE_GAUNTLET, MODE_COUNT };
+enum GameMode { MODE_SURVIVAL = 0, MODE_DEATHMATCH, MODE_PRACTICE, MODE_ZOMBIE, MODE_EXTRACTION, MODE_COUNT };
 enum Difficulty { DIFF_RECRUIT = 0, DIFF_REGULAR, DIFF_VETERAN, DIFF_ELITE, DIFF_COUNT };
 enum MapId { MAP_STREET = 0, MAP_DOCK, MAP_DESERT, MAP_NIGHT, MAP_TOWER, MAP_COUNT };
 
-static const char* MODE_NAMES[MODE_COUNT] = { "SURVIVAL", "DEATHMATCH", "PRACTICE", "ZOMBIE", "EXTRACTION MODE", "GAUNTLET" };
+static const char* MODE_NAMES[MODE_COUNT] = { "SURVIVAL", "DEATHMATCH", "PRACTICE", "ZOMBIE", "EXTRACTION MODE" };
 static const char* MODE_DESC[MODE_COUNT] = {
     "HOLD THE COMPOUND AGAINST ESCALATING WAVES",
     "FRAG RACE - REACH THE KILL TARGET BEFORE YOU FALL",
     "FREE ROAM - NO WAVES, NO PRESSURE",
     "ZOMBIE ROUNDS - SHAMBLERS, RUNNERS AND BRUTES IN EVER HARDER WAVES",
-    "BLACKWATER QUARANTINE - A HORROR CAMPAIGN FOR SOLO OR LAN CO-OP",
-    "BOSS RUSH - DEFEAT ESCALATING BOSS WAVES BEFORE THE TIMER RUNS OUT"
+    "BLACKWATER QUARANTINE - A HORROR CAMPAIGN FOR SOLO OR LAN CO-OP"
 };
 static const char* DIFF_NAMES[DIFF_COUNT] = { "RECRUIT", "REGULAR", "VETERAN", "ELITE" };
 static const char* MAP_NAMES[MAP_COUNT] = { "BLACKOUT STREET", "DOCKYARD", "DESERT OUTPOST", "NIGHT DEPOT", "BREACH TOWER" };   // legacy; use mapDisplayName()
@@ -172,7 +167,7 @@ static const WeaponDef WEAPONS[] = {
     // 7.62x39: heavy hitter, heavy climb, irons
     { "AK-47", 30, 90, 210, 37.0f, 600.0f, true,  deg2rad(2.30f), deg2rad(0.26f), 2.35f, 1.45f, 230.0f, 62.0f, 0, 1, 0, 0.0f, 100.0f, 0.70f, 2.0f, 0.72f },
     // .50 AE hand cannon: semi-auto, strong kick, quick to raise
-    { "DEAGLE .50", 7, 21, 42, 75.0f, 180.0f, false, deg2rad(2.10f), deg2rad(0.12f), 1.95f, 2.15f, 170.0f, 64.0f, 0, 1, 0, 18.0f, 75.0f, 0.60f, 2.0f, 0.75f },
+    { "DEAGLE .50", 7, 21, 42, 98.0f, 180.0f, false, deg2rad(2.10f), deg2rad(0.12f), 1.95f, 2.15f, 170.0f, 64.0f, 0, 1, 0, 18.0f, 75.0f, 0.60f, 2.0f, 0.75f },
     // Operator signature weapons: exceptional output, with distinct ammunition and handling costs.
     { "SPECTRE .300", 35, 72, 144, 40.0f, 650.0f, true, deg2rad(1.30f), deg2rad(0.10f), 2.55f, 0.90f, 280.0f, 58.0f, 0, 1, 1, 90.0f, 220.0f, 0.80f, 2.1f, 0.85f },
     { "BASTION 7.62", 90, 192, 288, 32.0f, 750.0f, true, deg2rad(3.00f), deg2rad(0.32f), 5.20f, 1.60f, 320.0f, 58.0f, 0, 1, 1, 140.0f, 280.0f, 0.85f, 1.8f, 0.90f },
@@ -193,7 +188,7 @@ static const WeaponDef WEAPONS[] = {
     { "ATLAS 7.62", 20, 60, 120, 46, 450, true, deg2rad(2.5f), deg2rad(.18f), 2.65f, 1.55f, 300, 56, 0, 1, 0, 65, 220, .78f, 2.0f, .80f },
     { "FRONTIER .45-70", 6, 24, 48, 88, 100, false, deg2rad(2.8f), deg2rad(.10f), 3.60f, 2.10f, 280, 55, 0, 1, 0, 75, 230, .78f, 2.2f, .85f },
     { "COACH 12", 2, 16, 32, 12, 150, false, deg2rad(7.5f), deg2rad(5.4f), 2.55f, 3.00f, 28, 62, 0, 10, 0, 6, 20, .10f, 1.4f, .80f },
-    { "MARSHAL .357", 6, 24, 48, 68, 200, false, deg2rad(2.1f), deg2rad(.17f), 2.85f, 1.80f, 190, 62, 0, 1, 0, 30, 110, .75f, 2.0f, .80f },
+    { "MARSHAL .357", 6, 24, 48, 88, 200, false, deg2rad(2.1f), deg2rad(.17f), 2.85f, 1.80f, 190, 62, 0, 1, 0, 30, 110, .75f, 2.0f, .80f },
     { "AR-01 VANGUARD", 30, 120, 240, 30, 720, true, deg2rad(1.85f), deg2rad(.16f), 2.18f, 1.02f, 240, 58, 0, 1, 1, 35, 125, .66f, 2.0f, .72f },
     { "AR-02 MORROW", 28, 112, 224, 28, 790, true, deg2rad(1.65f), deg2rad(.14f), 2.00f, .83f, 235, 60, 0, 1, 0, 30, 115, .64f, 2.0f, .72f },
     { "AR-03 BASTION", 25, 100, 200, 36, 600, true, deg2rad(2.15f), deg2rad(.19f), 2.68f, 1.33f, 270, 57, 0, 1, 1, 45, 155, .72f, 2.0f, .75f },
@@ -231,7 +226,7 @@ static const WeaponDef WEAPONS[] = {
     { "LMG-05 TEMPEST", 60, 180, 360, 30, 760, true, deg2rad(2.10f), deg2rad(.22f), 4.00f, 1.10f, 320, 60, 0, 1, 1, 45, 170, .67f, 2.0f, .72f },
     { "LMG-06 BULWARK", 150, 300, 600, 35, 600, true, deg2rad(3.00f), deg2rad(.30f), 6.80f, 1.65f, 300, 56, 0, 1, 1, 50, 180, .69f, 2.0f, .72f },
     { "RV-01 OUTLAW", 6, 36, 72, 68, 180, false, deg2rad(3.30f), deg2rad(.23f), 2.95f, 1.35f, 160, 62, 0, 1, 1, 20, 85, .65f, 2.0f, .72f },
-    { "RV-03 KINGSNAKE", 6, 24, 48, 96, 135, false, deg2rad(4.20f), deg2rad(.20f), 3.65f, 2.30f, 230, 58, 0, 1, 1, 25, 110, .70f, 2.0f, .72f },
+    { "RV-03 KINGSNAKE", 6, 24, 48, 125, 135, false, deg2rad(4.20f), deg2rad(.20f), 3.65f, 2.30f, 230, 58, 0, 1, 1, 25, 110, .70f, 2.0f, .72f },
     { "RV-04 PILGRIM", 6, 36, 72, 64, 195, false, deg2rad(3.20f), deg2rad(.25f), 2.85f, 1.25f, 145, 64, 0, 1, 1, 18, 75, .63f, 2.0f, .72f },
     { "SP-01 JAVELIN", 1, 5, 10, 4800, 30, false, deg2rad(5.0f), deg2rad(.70f), 3.80f, 3.10f, 650, 58, 2, 1, 0, 50, 250, .70f, 1.0f, 1.0f },
     { "SP-02 CYCLONE", 160, 320, 640, 24, 1100, true, deg2rad(3.90f), deg2rad(.65f), 6.40f, .85f, 250, 56, 0, 1, 1, 30, 120, .60f, 2.0f, .72f },
@@ -261,7 +256,7 @@ static const WeaponDef WEAPONS[] = {
     // Damage sits with the other hand cannons up close (DEAGLE 75 / MARSHAL 68 / Kingsnake 96) but
     // falls off far harder (68 -> ~26) and the 36 rpm cycle is the reload, so the self-knockback
     // launch, not the DPS, is what the gun is for.
-    { "FLINT-KNOCK", 1, 12, 24, 68.0f, 36.0f, false, deg2rad(2.60f), deg2rad(0.35f), 1.65f, 3.00f, 120.0f, 62.0f, 0, 1, 0, 12.0f, 45.0f, 0.38f, 2.0f, 0.75f }
+    { "FLINT-KNOCK", 1, 12, 24, 88.0f, 36.0f, false, deg2rad(2.60f), deg2rad(0.35f), 1.65f, 3.00f, 120.0f, 62.0f, 0, 1, 0, 12.0f, 45.0f, 0.38f, 2.0f, 0.75f }
 };
 static_assert(sizeof(WEAPONS)/sizeof(WEAPONS[0])==WEAPON_COUNT,"Every weapon needs gameplay stats");
 
@@ -399,6 +394,7 @@ struct Enemy {
     int faceId = 0;
     int operatorWeapon = -1;      // replicated held weapon; only operators use this
     int pvpBotId=0,pvpBotLife=0;
+    BotMind mind;                 // host-only senses and aim of a PvP bot (pvp_bot_aim.h)
     int coopBotId=0; // friendly Zombie companion; never a hostile or PvP participant
     WeaponPresentation presentation;
     float operatorPitch=0;
@@ -504,7 +500,6 @@ struct Enemy {
     bool goalLevelMiss = false;  // the current path ends at the nearest reachable spot, not at the goal's own level (aiMoveTo)
     int hitPart = 0;             // last body part hit: 0 none, 1 head, 2 torso, 3 arm, 4 leg (enemyHitReact, D2)
     float staggerT = 0, barkCd = 0;   // torso/arm hit stagger (slows + blends the flinch), per-enemy bark cooldown (D2 / D8)
-    dropkick::KnockState knock;       // dropkick knockdown (PvP bots; zombies keep flight + stagger)
     rpg::Launch launch;               // RPG blast: tumble state of this body (AI soldiers, PvP bots, remote players); rpg_game.cpp
     Vec3 flyVel;                      // ballistic velocity while launch.active (the AI does not run meanwhile)
 };
@@ -710,11 +705,8 @@ void serverConsolePump(Game&);
 bool serverEnabled();
 bool netxVoiceTalking();
 int netxVoiceChannel();
-bool netxVoiceSpeaking(Game& g, int id);          // Phase 4 speaking indicator
-bool netxVoiceMuted(Game& g, const std::string& name);
 
 namespace uikit { class Stack; }
-namespace p7 { struct Layout; }   // phase7.h: arena layout (p7LayoutCommit takes it by ref)
 class Game {
     friend struct ArmoryGameAccess;
     friend struct ArmoryUiAccess;
@@ -759,16 +751,12 @@ class Game {
     friend void operatorHandsNativeProbe(Game&,float);
     friend void classicAkNativeProbe(Game&,float);
     friend void deagleNativeProbe(Game&,float);
-    friend int runHuntTests(Game&);
-    friend int runJuggernautGameTests(Game&);
-    friend int runJuggernautNetTests(Game&);
     friend void juggernautNativeProbe(Game&,float);
     friend int runRocketRiotGameTests(Game&);
     friend int runRocketRiotEventTests(Game&);
     friend int runRocketRiotEventNetTests(Game&);
     friend int runRocketRiotMovementTests(Game&);
     friend int runMoveTests(Game&);
-    friend int runDropkickTests(Game&);
     friend int runHitPoseTests(Game&);
     friend int runRocketRiotNetTests(Game&);
     friend int runRocketRiotArenaTests(Game&);
@@ -793,9 +781,6 @@ class Game {
     friend bool christmasLifecycleProbe(Game&,float);
     friend void rocketRiotNativeProbe(Game&,float);
     friend void buildRocketRiotLevel(Game&);
-    friend int runHuntGameTests(Game&);
-    friend int runHuntNetTests(Game&);
-    friend int runHuntWorldTests(Game&);
     friend void huntNativeProbe(Game&,float);
     friend void palaceNativeProbe(Game&,float);
     friend int runPalaceStructureTests(Game&);
@@ -841,11 +826,7 @@ class Game {
     friend int runPvpDroneNetTests(Game&);
     friend void pvpNativeProbe(Game&, float);
     friend void buildLevelRelay(Game&);   // level_relay.cpp builds straight into the private level state
-    friend void buildSkyfallLevel(Game&); // level_skyfall.cpp: same, SKYFALL arena
-    friend void buildConvoyLevel(Game&);  // level_convoy.cpp: same, CONVOY AMBUSH map
-    friend int runPhase6Tests(Game&);     // phase6_test.cpp: route-clearance check reads colliders
     friend void netxGamePump(Game&);      // netx_game.cpp: voice chat / map-change rejoin
-    friend bool netxVoiceSpeaking(Game&,int); // netx_game.cpp: speaking indicator reads gameTime
     friend void serverInit(Game&);        // server.cpp: dedicated server
     friend void serverTick(Game&, float);
     friend void serverConsolePump(Game&);
@@ -947,6 +928,15 @@ private:
     float rocketRiotQuakeRoll() const;
     bool rocketRiotOn() const;
     bool rocketArenaOn() const;
+    // SKYFALL (skyfall_game.cpp)
+    bool skyfallOn() const { return pvpOn() && pvpm.mode == PVP_SKYFALL; }
+    void skyfallLoadout();
+    void skyfallShove(int attacker, int victim);          // host: melee shove
+    void skyfallUpdate(float dt);                         // ring-outs and the shrinking deck
+    void skyfallDrawWorld();
+    void skyfallDrawHud();
+    int skyfallEpoch = -1, skyfallStage = 0;
+    std::map<int, float> skyfallOutside;                  // player id -> match time they left the ring
     void rocketRiotLoadout();
     void rocketRiotReset();
     void rocketRiotUpdate(float dt);
@@ -970,7 +960,6 @@ private:
     DeathRaceRuntime raceRt;
     bool deathRaceOn() const;
     void deathRaceReset();
-    bool gauntletOn() const { return !pvpOn() && gameMode == MODE_GAUNTLET && hostilesEnabled; }
     void deathRaceUpdate(float);
     bool deathRaceMoveLocal(float);
     bool deathRaceCanFire(int id=-1) const;
@@ -996,9 +985,11 @@ private:
     void deathRaceNotice(const std::string&);
     void deathRaceGlass();
     friend void buildDeathRaceLevel(Game&);
+    friend void buildSkyfallLevel(Game&);
     friend void deathRaceNativeProbe(Game&,float);
     friend int runDeathRaceGameTests(Game&);
     friend int runDeathRaceNetTests(Game&);
+    friend int runSkyfallTests(Game&);
     TrainMatch train;
     TrainRuntime trainRt;
     bool trainOn() const;
@@ -1010,13 +1001,6 @@ private:
     std::string trainSnapshot() const;
     void trainDrawWorld();
     void trainDrawHud(const Mat4& vp);
-    HvtRuntime hvtRt;
-    bool hvtOn() const;
-    void hvtReset();
-    void hvtUpdate(float dt);
-    bool hvtRead(int sender,const std::string& line);
-    std::string hvtSnapshot() const;
-    void hvtApplyLoadout();
     void trainDrawShadows();
     void trainPresentationUpdate(float dt);
     double trainEnvironmentClock() const;
@@ -1136,7 +1120,7 @@ private:
     void rpgBlast(Grenade& g, const Vec3& at);                                              // authority: damage + knockback + fx, exactly once
     void rpgBlastFx(const Vec3& at, float radius, const Vec3& heading, bool local);       // visuals, camera shake, audio on any machine
     void rpgLaunchLocal(const Vec3& impulse, const Vec3& blast);                           // push the local body (physics, not a teleport)
-    void rpgLaunchEnemy(Enemy& e, const rpg::Impulse& imp, const Vec3& blast);
+    void rpgLaunchEnemy(Enemy& e, const rpg::Impulse& imp, const Vec3& blast, bool shove = false);
     void rpgUpdateLocal(float dt, bool grounded);                                          // tumble / recovery bookkeeping of the local body
     bool rpgMoveLaunched(float dt, float hull, float radius);                              // launched player integration (collision, bounce, landing)
     void rpgUpdateEnemyFlight(Enemy& e, float dt);
@@ -1278,6 +1262,12 @@ private:
     std::string hostHandoffEncode() const;
     bool hostHandoffValidate(const std::string& payload);
     void hostHandoffAdopt(const std::string& payload);
+    // The host is gone (game_handoff.cpp): every way out of a dead session ends in the main menu, ready to host or join again.
+    void sessionEndToMenu(std::string notice);
+    bool sessionLostTick(float dt);          // true = the frame is finished
+    int sessionEndLeft() const;              // seconds before the automatic return, -1 while a reconnect is still possible
+    void drawSessionNotice();
+    float sessionEndT=0;
     void updateMenu(float dt);
     void updatePause(float dt);
     void drawPause();
@@ -1317,13 +1307,14 @@ private:
     void infectionClassInput();
     void infectionClassUpdate(float dt);
     bool infectionChooseClass(int id,int epoch,int life,int kind);
-    bool infectionLaunchSpit(int id,int epoch,int life,int request);
+    // Host only. target: where the glob should land (bots). from: set only for a camera ray, then from->target is just the look direction.
+    bool infectionLaunchSpit(int id,int epoch,int life,int request,const Vec3* target=nullptr,const Vec3* from=nullptr);
     void infectionSpitUpdate(float dt);
     void infectionSpitFlowUpdate();
     void infectionSpitRead(const std::string& line);
     void infectionSpitReply(int id,int life,int request,int result);
     bool infectionSpitWorld(const Vec3& origin,const Vec3& direction,float distance,float& hit,Vec3& normal) const;
-    bool infectionSpitOrigin(int id,Vec3& origin,Vec3& forward) const;
+    bool infectionSpitOrigin(int id,const Vec3& toward,Vec3& origin,Vec3& forward) const;
     bool infectionSpitDamage(int owner,int victim,float damage,const Vec3& source);
     void infectionPoisonUpdate(float from,float to);
     float infectionSpitRemaining() const;
@@ -1498,7 +1489,7 @@ private:
     bool infectionPowerBlackout(int id);
     bool infectionPowerNest(int id);
     bool infectionPowerUv(int id);
-    void infectionPowersBots();
+    bool infectionSirenInReach() const;
     void infectionPowersInput();
     void infectionPowersPresent();
     void infectionPowersDraw();
@@ -1507,7 +1498,8 @@ private:
     bool infectionGearAvailable(int slot) const;
     bool infectionCureEquipped() const;
     void infectionFireCureInput();
-    float infectionCurePredict=0, infectionWorkAt=0, infectionBotPowersAt=0;
+    float infectionCurePredict=0, infectionWorkAt=0;
+    int infectionKitEpoch=-1; bool infectionKitInfected=false;   // survivor weapons survive an infected spell
     int infectionStandSynced=0; bool infectionCureDrawn=false, infectionCureHinted=false;
     struct { int epoch=-1, cure=0, shot=0, stand=0, siren=0, alpha=0, blackout=0, nest=0, burns=0; float standAt=-10; Vec3 standPos; } infectionPowersSeen;
     void infectionFieldInput();
@@ -1638,62 +1630,6 @@ private:
     void huntRotateLocal(float deltaYaw,float dt);
     void huntSpectate(float dt);
     PvpPostMatch pvpPost;
-    // Phase 4 (phase4.h / phase4_game.cpp)
-    std::map<int,std::array<float,3>> p4NextHandicaps;   // carried into next match
-    void p4ApplyHandicaps();                             // stamp p4NextHandicaps onto pvpm.pl
-    void p4Caption(const std::string& text, float bearing=0, bool directional=false);
-    void p4CaptionsDraw();
-    void p4WallRunUpdate(float dt);
-    void p4TrophyTick(float dt);
-    bool p4DeployBreach();
-    bool p4DeployTrophy();
-    int breachCharges=1, trophyCharges=1;
-    float p4WallRoll=0;
-    // Phase 5 (phase5.h / phase5_game.cpp)
-    bool p5Authority() const;
-    void p5Update(float dt);          // skyfall shrink, grapple, evolve ability, decoy input, POTM
-    void p5DrawWorld();               // shrink ring, grapple ropes, big heads, decoys
-    void p5Hud();                     // shrink warning / grapple / ability line
-    float p5HeadScale() const;        // Big-Head mutator scale for hitboxes+render
-    bool p5GrappleRequest(int id,int epoch,int life,int yaw,int pitch);  // host-validated
-    bool p5EvolveAbility(int id,int epoch,int life,int yaw,int pitch);   // host-validated
-    bool p5PropDecoy(int id);         // host: drop a decoy of current disguise
-    void p5NoteKill(int killer,int victim,bool head,int weapon);  // POTM moment scoring (host)
-    void p5PotmReceive(int killer,const std::vector<prog::KcSample>& samples);  // client CAM sentinel
-    struct P5Local {
-        bool grappling=false; Vec3 anchor; float grappleUntil=0, grappleReadyAt=0;
-        float evolveReadyAt=0; int skyStageSeen=0; float skyOutsideSince=-1;
-        std::map<int,float> grappleReady;    // host: per-player cooldown (match time)
-        std::map<int,float> evolveReady;     // host: per-player cooldown
-        std::map<int,float> skyOutside;      // host: per-player outside-since
-        std::map<int,std::pair<int,int>> wrongShots;  // prop hunters: shots/hits seen
-        int potmScore=0, potmKiller=-1, potmVictim=-1, potmEpoch=-1;
-        std::vector<prog::KcSample> potmSamples; bool potmSent=false, potmPlaying=false;
-        prog::KcPlayer potmPlayer; std::string potmName;
-    } p5;
-    // Phase 7 (phase7.h / phase7_game.cpp): photo mode, emotes, editor lite.
-    void p7Update(float dt);          // photo/emote/editor input + MI EM host drain
-    void p7DrawWorld();               // emote poses, editor pieces + ghost
-    void p7Hud();                     // photo hint / emote wheel / editor line
-    bool p7EmoteRequest(int id,int epoch,int life,int emote);  // host-validated
-    bool p7LayoutReceive(const std::string& line);             // client LAY share
-    void p7LayoutApply();             // rebuild colliders from pvpm.p7.layout
-    bool p7PhotoFrozen() const;       // offline photo freeze owns update()
-    int p7Arena() const;              // p7::ARENA_* for the live mode, -1 = no editor arena
-    void p7LayoutShare();             // host: reliable LAY share of pvpm.p7.layout
-    void p7LayoutCommit(const p7::Layout& layout); // adopt + apply + share a layout
-    struct P7Local {
-        bool photo=false, frozen=false;
-        bool wheelOpen=false; float wheelDx=0, wheelDy=0; int wheelSel=-1;
-        float emoteReadyAt=0; int lastEmote=-1; float lastEmoteAt=-99;
-        std::map<int,float> emoteReady;              // host anti-spam
-        std::map<int,std::pair<int,float>> emoteLast; // host repeat guard
-        std::map<int,float> emoteSeenUntil;          // sound-once tracking
-        bool editor=false; int edKind=0, edYaw=0, edLevel=0;
-        int edGx=0, edGz=0; bool edGhostOk=false;
-        int baseColliders=-1, baseRamps=-1, appliedRev=-1, appliedArena=-1;
-        float layoutResendAt=0; int layoutPeers=-1;
-    } p7;
     struct MatchChange {
         int map = -1, mode = -1, sequence = 0;
         float remaining = 0, sync = 0;
@@ -1746,38 +1682,6 @@ private:
     void worldWarLoadout(bool force=false);
     int worldWarLife=0,worldWarEpoch=0,worldWarAppliedTeam=-1;
     bool pvpEvolutionOn() const;
-    // Phase 3 new modes (new_modes.h / new_modes_game.cpp)
-    bool skyfallOn() const { return pvpOn() && pvpm.mode == PVP_SKYFALL; }
-    // Host dropkick setting, forced to NORMAL in the modes built around the kick.
-    int dropkickEffective() const { return (skyfallOn() || evolveOn()) ? dropkick::SETTING_NORMAL : matchApplied.dropkick; }
-    bool propPanicOn() const { return pvpOn() && pvpm.mode == PVP_PROP; }
-    bool derbyOn() const { return pvpOn() && pvpm.mode == PVP_DERBY; }
-    bool lootRunOn() const { return pvpOn() && pvpm.mode == PVP_LOOT; }
-    bool blackBoxOn() const { return pvpOn() && pvpm.mode == PVP_BLACKBOX; }
-    bool convoyOn() const { return pvpOn() && pvpm.mode == PVP_CONVOY; }
-    bool convoyAmbusher(int id) const { const auto* p=pvpm.find(id); return convoyOn() && p && p->team==1; }
-    // Phase 6 (phase6.h / phase6_game.cpp)
-    void p6Update(float dt);           // draft, events feed, MI MD host consume
-    void p6DrawWorld();                // case / truck / escort cars / airdrop
-    void p6Hud();                      // objective + event + draft cards
-    void p6DraftOpen(int wave);        // Zombie/Gauntlet wave start
-    bool p6DraftPick(int playerId,int wave,int mut,bool fromNet);
-    const p6::MutationStacks& p6Stacks(int playerId) const;
-    float p6DraftDamageScale(bool melee) const;
-    struct P6Local {
-        std::map<int,p6::MutationStacks> stacks;
-        int draftWave=0; float draftUntil=0; bool draftPicked=true;
-        unsigned draftSeed=0; int evSerialSeen=0;
-    } p6local;
-    bool evolveOn() const { return pvpOn() && pvpm.mode == PVP_EVOLVE; }
-    bool newModeOn() const { return pvpOn() && newmodes::isNewMode(pvpm.mode); }
-    bool infectedFormOn(int id) const;   // Infection infected OR Evolve! form (body/claw only)
-    void nmUpdate(float dt);             // host ring-outs, events, wrong-shot, derby bots
-    void nmApplyKit();                   // forced kit per mode (loadoutIssue tail)
-    void nmDrawWorld();                  // loot / extraction markers
-    void nmHud();                        // objective line
-    int nmWrongShotShots = 0, nmWrongShotHits = 0;   // Prop Panic hunter tracking
-    float nmDerbyStuck[8] = {}, nmDerbyGunnerT = 0;
     bool pvpEvolutionAllowedWeapon(int weapon) const;
     void pvpEvolutionSyncLoadout(bool force=false);
     void pvpEvolutionHud();
@@ -1956,13 +1860,6 @@ private:
         float mx=0, my=0;
     };
     matchset::Config matchApplied, matchDraft;
-    bool chaosMatch=false;   // this match came from the Chaos Playlist: rematch re-rolls (docs/MUTATORS.md)
-    int mutatorMode() const { return pvpOn() ? pvpm.mode : pvpSel; }
-    bool mutatorOn(int bit) const { return mutators::on(matchApplied, mutatorMode(), bit); }
-    bool mutatorWeaponAllowed(int weapon) const;   // weapon-mutator predicate (mutators_game.cpp)
-    std::vector<int> mutatorLegalPool(bool pistolsOnly) const; // legal kit pool for mutatorApplyKit
-    void mutatorApplyKit();                        // forced pistol/flint kit or random kit, per life
-    void mutatorBanner();                          // feed line naming the active mutators
     PvpRules matchRules;                    // per-match copy of the map rules with the round / freeze overrides applied
     std::vector<matchset::BotSlot> botRoster; bool botRosterCustom=false; unsigned botRng=2463534242u;
     MatchUi msUi;
@@ -2116,31 +2013,10 @@ private:
     void hudFxPvpKill(int eventId,const std::string& victim,bool head,bool credited);
     void melee();
     bool gunBashWeapon() const;
-    // Dropkick (dropkick.cpp / dropkick.h): sprint-jump + melee binding.
-    bool dropkickReady() const;        // airborne, forward momentum, stamina, anti-spam gates
-    bool dropkickActive() const { return meleeTimer > 0 && meleeStage == 4; }
-    void dropkickStart();              // pays stamina, starts the kick animation
-    void dropkickStrike();             // contact frame: frontal cone, damage + launch
-    void dropkickTick(float dt);       // cooldown / recovery / exhaustion / landing bookkeeping
-    bool dropkickHostGate(int shooter); // LAN host: presentation + loco + per-player cooldown
-    void dropkickLaunchVictim(int kicker, int victim, const Vec3& impulse, const Vec3& from); // host/offline: RK + DK knockdown arm, or local launch
-    bool dropkickKnocked() const { return knockLocal.down(); }        // local victim is on the ground
-    float dropkickPose() const { return knockLocal.pose(); }          // fallen weight for camera / viewmodel
-    bool dropkickHostKnocked(int id) const;                           // host: this player/bot is down (damage reports refused)
-    bool dropkickRead(int sender, const std::string& line);           // client: host "DK" knockdown arm (net_throwable.cpp)
-    void dropkickArmBot(Enemy& e);                                    // host/offline: arm a PvP bot's knockdown
-    float dropkickCdT = 0, dropkickRecoveryT = 0;
-    bool dropkickUsedAir = false, dropkickExhausted = false, dropkickWasAir = false;
-    dropkick::KnockState knockLocal;                       // local player's knockdown (host-armed via DK)
-    std::map<int, dropkick::KnockState> knockHost;         // host only: knockdown per player/bot id (immunity + refusal)
-    std::map<int, int> knockSeen;                          // client: DK ids already applied (reliable resend dedupe)
-    std::map<int, float> dropkickHostCd; // host only: last accepted kick per player (gameTime)
-    std::map<int, int> dropkickCredit;   // host/offline: victim -> kicker, for fall-kill credit
-    std::map<int, float> dropkickCreditAt; // when the kick landed (credit expires after 6 s)
     // Flint-Knock (flint_knock.cpp / flint_knock.h): single-shot flintlock, self-knockback launch.
     void flintSelfKnock(const Vec3& aimDir);              // local shot: impulse opposite aim + fall protection
     void flintLaunchVictim(int victim, const Vec3& impulse, const Vec3& from); // host/offline: RK impulse or local launch (no knockdown)
-    void flintKnockEnemy(Enemy& e, const Vec3& shotDir, float distance);      // AI / bot body shove on hit
+    void flintKnockEnemy(Enemy& e, const Vec3& shotDir, float distance, int shooter = -1);      // AI / bot body shove on hit
     float flintFallProtectT = 0;                          // seconds of self-launch fall protection left
     void operatorMoveSounds(Enemy& e,float gain,bool slides=true);   // game_ai.cpp: slide / mantle / jump / land of another soldier
     void meleeStrike();
@@ -2222,7 +2098,7 @@ private:
     bool katanaPowerAttack();
     void updateKatanaDash(float dt);
     bool katanaCover(int shooter,int target);
-    bool meleePlayerContact(int shooter,int target,float yaw,float pitch,bool checkArc=true,float reachOverride=0,float coneDegOverride=0);
+    bool meleePlayerContact(int shooter,int target,float yaw,float pitch,bool checkArc=true);
     PlayerHit rayPlayer(const Vec3& ro, const Vec3& rd, float maxT) const;
     bool rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int& idxOut, float& multOut) const;
     // Operator hit volumes follow the third-person pose (body_graph.h). `shown`: the interpolated
@@ -2491,7 +2367,7 @@ private:
     float vmKick = 0, vmSwayX = 0, vmSwayY = 0, vmFlash = 0;
     float throwTimer = 0, meleeTimer = 0;
     float meleeDur = 0.5f;   // current swing length (katana chain swings are faster than a cold swing)
-    int   meleeStage = 0;    // 0 diagonal slash, 1 back-slash, 2 overhead finisher, 3 quick knife, 4 dropkick
+    int   meleeStage = 0;    // 0 diagonal slash, 1 back-slash, 2 overhead finisher, 3 quick knife
     int   katanaChain = 0;   // landed hits in the current chain (0 -> slash, 1 -> back-slash, 2 -> finisher)
     float katanaChainT = 0;  // combo window; the chain resets when it reaches 0
     int   wheelQueue = 0;    // mouse-wheel notches waiting to be applied (WndProc -> updateWeapons)
@@ -2635,9 +2511,6 @@ private:
     Vec3 zombieEventPos;
     WaveSupportState waveSupport;
     tactics::State coopTactics;
-    GauntletState gauntlet;
-    void gauntletInitialize();
-    void gauntletUpdate(float dt);
 
     int gameMode = MODE_SURVIVAL;
     int difficulty = DIFF_REGULAR;

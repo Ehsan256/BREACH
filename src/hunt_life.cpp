@@ -40,7 +40,6 @@ void Game::huntInput(int id,const std::string& line){
     }
     p->request=sequence;
     if(p->prop>=0&&action!=HUNT_DISGUISE&&action!=HUNT_CANCEL_HOLD)return;
-    if(hunt.propPanic&&action!=HUNT_DISGUISE&&action!=HUNT_CANCEL_HOLD&&action!=HUNT_SCAN&&action!=HUNT_ROTATE)return;   // no classes/abilities/revive/heal in Prop Panic
     if(action==HUNT_SELECT_CLASS){
         if(target<0||target>=HUNT_CLASS_COUNT||hunt.phase>HUNT_PREPARATION||hunt.hunter(id)||p->classLocked)return;
         if(p->klass==target)return;p->klass=target;
@@ -63,51 +62,24 @@ void Game::huntInput(int id,const std::string& line){
         }
         if(!hunt.scanContacts.empty())p->scanSuccesses++;
     }else if(action==HUNT_DISGUISE){
-        // target -1: random disguise (or back to human). target >= 0: aim-to-copy
-        // that fixture kind; the host still validates kind, proximity and fit.
-        if(target<-1||target>=HD_COUNT||now<p->propReady)return;
-        if(target>=0&&!huntPropValid(mapIndex,target))return;
+        if(target!=-1||now<p->propReady)return;
         if(id==pvpLocalId()&&(player.mantleT>0||trav.onLadder>=0))return;
         const float floor=groundHeightAt(p->pos.x,p->pos.z,.53f,p->pos.y,.05f);
         if(std::fabs(p->pos.y-floor)>.18f)return;
         float yaw=id==pvpLocalId()?player.yaw:net.findById(id)?net.findById(id)->yaw:0;
-        if(id!=pvpLocalId()&&!net.findById(id))for(const auto& e:enemies)if(e.pvpBotId==id){yaw=e.yaw;break;}   // bot props face their heading, not north
         if(!std::isfinite(yaw))return;
         yaw=std::remainder(yaw,2*PI);
-        if(p->prop>=0&&target<0){
+        if(p->prop>=0){
             // Never expand back into a human through a low roof or wall.
             if(circleBlocked(p->pos.x,p->pos.z,p->pos.y+.025f,.36f,1.8f,0))return;
             p->lastProp=p->prop;p->prop=-1;
         }else{
-            if(target>=0&&target==p->prop)return;   // already that object: never spend the change
-            if(hunt.propPanic&&!pvpm.nm.hidePhase&&pvpm.nm.ensure(id).charges<=0)return;   // change-once spent (direct swaps count too)
-            int chosen=-1;float chosenYaw=yaw;
-            if(target>=0){
-                // Copy only near a real example (client aims within 6m; 8m here
-                // absorbs pose lag) and inherit that fixture's heading.
-                float best=64.f;bool found=false;
-                for(const auto& f:huntFixtures(mapIndex))if(f.kind==target){
-                    const float dx=f.pos.x-p->pos.x,dz=f.pos.z-p->pos.z,d2=dx*dx+dz*dz;
-                    if(d2<best){best=d2;chosenYaw=f.yaw;found=true;}
-                }
-                if(!found)return;
-                chosen=target;
-                if(circleBlocked(p->pos.x,p->pos.z,p->pos.y+.025f,huntPropRadius(chosen),1.8f,0))return;
-            }else{
-                auto kinds=huntPropKinds(mapIndex);
-                kinds.erase(std::remove(kinds.begin(),kinds.end(),p->lastProp),kinds.end());
-                if(p->prop>=0)kinds.erase(std::remove(kinds.begin(),kinds.end(),p->prop),kinds.end());
-                // Prop-sized fit: a small object may transform in a gap the old
-                // fixed .53 hull refused; kinds that do not fit are not rolled.
-                kinds.erase(std::remove_if(kinds.begin(),kinds.end(),[&](int kind){
-                    return circleBlocked(p->pos.x,p->pos.z,p->pos.y+.025f,huntPropRadius(kind),1.8f,0);
-                }),kinds.end());
-                if(kinds.empty())return;
-                auto& seed=huntRotation.random;seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;
-                chosen=kinds[seed%kinds.size()];
-            }
-            p->prop=chosen;p->lastProp=p->prop;p->propYaw=std::remainder(chosenYaw,2*PI);
-            if(hunt.propPanic&&!pvpm.nm.hidePhase)pvpm.nm.ensure(id).charges--;   // hide changes are free
+            if(circleBlocked(p->pos.x,p->pos.z,p->pos.y+.025f,.53f,1.8f,0))return;
+            auto kinds=huntPropKinds(mapIndex);
+            kinds.erase(std::remove(kinds.begin(),kinds.end(),p->lastProp),kinds.end());
+            if(kinds.empty())return;
+            auto& seed=huntRotation.random;seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;
+            p->prop=kinds[seed%kinds.size()];p->lastProp=p->prop;p->propYaw=yaw;
         }
         p->propChangedAt=now;p->propReady=now+HUNT_PROP_COOLDOWN;p->propVisualValid=false;
         if(p->prop>=0)p->reconUntil=0; // A stowed drone must not audibly reveal a hidden prop.
@@ -181,8 +153,6 @@ std::string Game::huntSnapshot(int viewer)const{
         if(hunter){int slot=0;for(const auto& row:hunt.players)if(row.connected){if(row.id==c.id)break;++slot;}out<<' '<<slot<<' '<<(int)c.pos.x<<' '<<(int)c.pos.z;}
         else out<<' '<<c.id<<' '<<c.kind<<' '<<c.pos.x<<' '<<c.pos.y<<' '<<c.pos.z<<' '<<c.until<<' '<<c.radius;
     }
-    out<<" MH "<<hunt.hunterIds.size();   // Phase 5 multi-hunter roster
-    for(int hid:hunt.hunterIds)out<<' '<<hid;
     return out.str();
 }
 bool Game::huntReceive(const char* line){
@@ -223,15 +193,7 @@ bool Game::huntReceive(const char* line){
     if(p->scanAttempts<0||p->scanAttempts>HUNT_SCAN_CHARGES||p->scanSuccesses<0||p->scanSuccesses>p->scanAttempts)return false;
     if(!(in>>next.scanCharges>>next.scanUntil)||next.scanCharges<0||next.scanCharges>HUNT_SCAN_CHARGES||!std::isfinite(next.scanUntil)||next.scanUntil<0||next.scanUntil>next.clock+HUNT_SCAN_SECONDS+.1f)return false;
     if(!next.hunter(self)&&(next.scanCharges!=0||next.scanUntil!=0))return false;
-    // Hunt's pool is exactly HUNT_SCAN_CHARGES for its one hunter. Prop Panic's
-    // pool is smaller (2+props/2, fixed at round start) and shared between
-    // hunters, so charges+own attempts can be below it (a co-hunter scanned)
-    // and a roster-derived pool would shrink when a prop disconnects: cap at
-    // the Hunt maximum instead of demanding equality, which rejected every
-    // LAN hunter snapshot in Prop Panic.
-    if(next.hunter(self)&&((next.propPanic?next.scanCharges+p->scanAttempts>HUNT_SCAN_CHARGES
-                                            :next.scanCharges+p->scanAttempts!=HUNT_SCAN_CHARGES)
-                           ||(next.scanUntil>0&&p->scanAttempts==0)))return false;
+    if(next.hunter(self)&&(next.scanCharges+p->scanAttempts!=HUNT_SCAN_CHARGES||(next.scanUntil>0&&p->scanAttempts==0)))return false;
     next.thermalUntil=next.thermalReady=next.scannerReady=next.empReady=next.shockReady=next.overdriveReady=next.overdriveUntil=0;
     if(!(in>>count)||count<0||count>7)return false;next.contacts.clear();for(int n=0;n<count;n++){
         HuntContact c;
@@ -245,14 +207,7 @@ bool Game::huntReceive(const char* line){
             if(next.hunter(c.id)||c.kind!=HUNT_NOISE_SCAN+1||next.scanUntil<=next.clock||std::fabs(c.until-next.scanUntil)>.1f||c.radius!=HUNT_SCAN_CELL*.5f||c.pos.y!=0||!centered(c.pos.x)||!centered(c.pos.z))return false;
         }else if(!next.hunter(c.id)||(c.kind!=7&&c.kind!=8)||(c.kind==7&&c.radius!=5)||(c.kind==8&&c.radius!=12))return false;
         next.contacts.push_back(c);
-    }
-    { std::string mh; size_t nh=0;
-      if(!(in>>mh>>nh)||mh!="MH"||nh>3)return false;
-      next.hunterIds.clear();
-      for(size_t i=0;i<nh;i++){int hid;if(!(in>>hid)||hid<1||hid>1000000)return false;
-          if(!next.find(hid))return false;next.hunterIds.push_back(hid);}
-      if(nh&&next.hunterIds[0]!=next.hunterId)return false; }
-    if(in>>extra)return false;
+    }if(in>>extra)return false;
     next.scanContacts=next.hunter(self)?next.contacts:std::vector<HuntContact>();
     const auto* oldSelf=hunt.find(self);const bool formChanged=oldSelf&&(oldSelf->prop!=p->prop||oldSelf->propChangedAt!=p->propChangedAt);
     next.started=started!=0;next.released=released!=0;next.seen=next.sequence;hunt=std::move(next);

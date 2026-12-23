@@ -1632,10 +1632,6 @@ Mat4 enemyHeadMatrix(const Enemy& e, float time) {
     return m;
 }
 
-const Mesh* enemyMeshForId(int id) {
-    if (id < 0 || id >= P_COUNT * SL_COUNT) return nullptr;
-    return &g_parts[id / SL_COUNT][id % SL_COUNT];
-}
 void enemyDrawMesh(int id) {
     if(id>=EXTRACTION_MESH_ID && id<EXTRACTION_MESH_ID+XC_COUNT*8) {extractionDrawMesh(id);return;}
     if(id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3) { drawSignatureWorldMesh((id-SIGNATURE_WORLD_ID)/3,(id-SIGNATURE_WORLD_ID)%3); return; }

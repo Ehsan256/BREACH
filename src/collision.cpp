@@ -4,6 +4,7 @@
 #include "classic_dust2.h"
 #include "terrain.h"
 #include "level_christmas.h"
+#include "extraction_assets.h"
 
 #include <cmath>
 #include <cstring>
@@ -509,7 +510,7 @@ PlayerHit Game::rayPlayer(const Vec3& ro, const Vec3& rd, float maxT) const {
     }
     float th = 0;
     Vec3 head = player.pos + Vec3(0, player.eye - 0.03f, 0);
-    if (raySphere(ro, rd, head, 0.23f * p5HeadScale(), th) && th > 0.001f && th < maxT && (!h.hit || th < h.t)) {
+    if (raySphere(ro, rd, head, 0.23f, th) && th > 0.001f && th < maxT && (!h.hit || th < h.t)) {
         h.hit = true;
         h.t = th;
         h.mult = 2.0f;
@@ -589,12 +590,12 @@ namespace {
 Vec3 yawLocal(const Vec3& v, float s, float c) { return Vec3(c * v.x - s * v.z, v.y, s * v.x + c * v.z); }
 
 // Ray in the body's model space. Returns the part's multiplier through `mult`.
-bool rayPosed(const BodyHit& h, const Vec3& ro, const Vec3& rd, float maxT, float& best, float& mult, float headScale = 1.f) {
+bool rayPosed(const BodyHit& h, const Vec3& ro, const Vec3& rd, float maxT, float& best, float& mult) {
     best = maxT;
     bool hit = false;
     const auto take = [&](float t, float m) { if (t > 0.001f && t < best) { best = t; mult = m; hit = true; } };
     float t0, t1;
-    if (raySphere(ro, rd, h.head, BODY_HEAD_R * headScale, t0)) take(t0, HB_HEAD_MULT);   // Phase 5 Big-Head
+    if (raySphere(ro, rd, h.head, BODY_HEAD_R, t0)) take(t0, HB_HEAD_MULT);
     const auto box = [&](const BodyFrame& f, const Vec3& mn, const Vec3& mx) {
         const Vec3 d = ro - f.o;
         if (rayAABB(Vec3(dot(d, f.x), dot(d, f.y), dot(d, f.z)), Vec3(dot(rd, f.x), dot(rd, f.y), dot(rd, f.z)), AABB{mn, mx}, t0, t1))
@@ -618,10 +619,10 @@ bool nearBody(const Vec3& feet, float sc, const Vec3& ro, const Vec3& rd) {
     return cq <= 0.0f || (bq <= 0.0f && bq * bq - cq >= 0.0f);
 }
 // World ray against a posed body standing at `feet`; sc is the model scale.
-bool rayPosedAt(const BodyHit& h, const Vec3& feet, float yaw, float sc, const Vec3& ro, const Vec3& rd, float maxT, float& t, float& mult, float headScale = 1.f) {
+bool rayPosedAt(const BodyHit& h, const Vec3& feet, float yaw, float sc, const Vec3& ro, const Vec3& rd, float maxT, float& t, float& mult) {
     if (!nearBody(feet, sc, ro, rd)) return false;
     const float s = std::sin(yaw), c = std::cos(yaw);
-    if (!rayPosed(h, yawLocal(ro - feet, s, c) * (1.0f / sc), yawLocal(rd, s, c), maxT / sc, t, mult, headScale)) return false;
+    if (!rayPosed(h, yawLocal(ro - feet, s, c) * (1.0f / sc), yawLocal(rd, s, c), maxT / sc, t, mult)) return false;
     t *= sc;
     return true;
 }
@@ -679,7 +680,7 @@ bool Game::posedActor(int id, PosedActor& out, bool shown) const {
 
 bool Game::rayActor(const PosedActor& a, const Vec3& ro, const Vec3& rd, float maxT, float& t, bool& head) const {
     float mult = 1.0f;
-    if (!rayPosedAt(a.body, a.feet, a.yaw, 1.0f, ro, rd, maxT, t, mult, p5HeadScale())) return false;
+    if (!rayPosedAt(a.body, a.feet, a.yaw, 1.0f, ro, rd, maxT, t, mult)) return false;
     head = mult == HB_HEAD_MULT;
     return true;
 }
@@ -691,8 +692,7 @@ bool Game::rayPeer(const NetPlayer& p, const Vec3& base, float yaw, const Vec3& 
     if (posedActor(p.id, posed, true)) { posed.feet = base; posed.yaw = yaw; return rayActor(posed, ro, rd, maxT, t, head); }
     // The wider torso ends at the head's lower boundary, or it would intercept face-height rays.
     AABB body{base + Vec3(-0.38f, 0.0f, -0.38f), base + Vec3(0.38f, 1.55f, 0.38f)};
-    const float hw = 0.20f * p5HeadScale();   // Phase 5 Big-Head crown
-    AABB crown{base + Vec3(-hw, 1.55f, -hw), base + Vec3(hw, 1.55f + 0.39f * p5HeadScale(), hw)};
+    AABB crown{base + Vec3(-0.20f, 1.55f, -0.20f), base + Vec3(0.20f, 1.94f, 0.20f)};
     if (infectionFlying(p.id)) infectionHarpyBoxes(base, yaw, (p.presentation.flags & WP_HARPY_AIR) != 0, body, crown);
     if (infectionStalker(p.id)) infectionStalkerBoxes(base, yaw, pvpm.find(p.id)->infection.stalker.normal, body, crown);
     float best = maxT, t0 = 0, t1 = 0;
@@ -748,7 +748,7 @@ bool Game::rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int
 
         if (posedEnemy(e)) {                                      // PvP / co-op operators follow their drawn pose
             float t, m;
-            if (rayPosedAt(bodyHit(e.body, bodyInput(e)), e.pos, e.yaw, sc, ro, rd, best, t, m, p5HeadScale())) { best = t; bestIdx = i; bestMult = m; }
+            if (rayPosedAt(bodyHit(e.body, bodyInput(e)), e.pos, e.yaw, sc, ro, rd, best, t, m)) { best = t; bestIdx = i; bestMult = m; }
             continue;
         }
 
@@ -758,11 +758,32 @@ bool Game::rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int
         Vec3 ld(c * rd.x - s * rd.z, rd.y, s * rd.x + c * rd.z);
         lo = lo * (1.0f / sc);          // local space is unscaled: a distance t found there is t * sc in the world
 
+        // Shamblers / runners drawn with the authored zombie mesh: the same sizes and
+        // multipliers as below, hung on the joints of the drawn pose.
+        Vec3 za[ZA_COUNT];
+        if (zombieImportedZones(e, gameTime, za)) {
+            float t;
+            auto hit = [&](float local, float mult) {
+                if (local * sc > 0.001f && local * sc < best) { best = local * sc; bestIdx = i; bestMult = mult; }
+            };
+            auto limb = [&](const Vec3& a, const Vec3& b, float r, float mult) { if (rayCapsule(lo, ld, a, b, r, t)) hit(t, mult); };
+            if (raySphere(lo, ld, za[ZA_HEAD], HB_HEAD_R, t)) hit(t, HB_HEAD_MULT);
+            limb(lerp(za[ZA_CHEST], za[ZA_HEAD], 0.45f), lerp(za[ZA_CHEST], za[ZA_HEAD], 0.65f), 0.095f, HB_NECK_MULT);
+            limb(za[ZA_BELLY], za[ZA_CHEST], 0.23f, HB_TORSO_MULT);
+            for (int side = 0; side <= ZA_SHOULDER_L - ZA_SHOULDER_R; side += ZA_SHOULDER_L - ZA_SHOULDER_R) {
+                limb(za[ZA_SHOULDER_R + side], za[ZA_ELBOW_R + side], 0.09f, HB_LIMB_MULT);
+                limb(za[ZA_ELBOW_R + side], za[ZA_HAND_R + side], 0.08f, HB_LIMB_MULT);
+                limb(za[ZA_HIP_R + side], za[ZA_KNEE_R + side], 0.125f, HB_LIMB_MULT);
+                limb(za[ZA_KNEE_R + side], za[ZA_FOOT_R + side], 0.105f, HB_LIMB_MULT);
+            }
+            continue;
+        }
+
         float t0, t1;
         if (!rayAABB(lo, ld, localBounds, t0, t1) || t0 * sc >= best) continue;
 
         float th = 0;
-        if (raySphere(lo, ld, HB_HEAD_C, HB_HEAD_R * p5HeadScale(), th) && th * sc > 0.001f && th * sc < best) {
+        if (raySphere(lo, ld, HB_HEAD_C, HB_HEAD_R, th) && th * sc > 0.001f && th * sc < best) {
             best = th * sc; bestIdx = i; bestMult = HB_HEAD_MULT;
         }
         for (const HitBox& hb : HB_BOXES) {

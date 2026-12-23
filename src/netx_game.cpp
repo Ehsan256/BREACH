@@ -4,7 +4,6 @@
 //   T belongs to the thermal toggle; voice uses its own action binding.
 #include "game.h"
 #include "voice.h"
-#include "phase4.h"
 
 void logLine(const char* fmt, ...);
 
@@ -15,16 +14,10 @@ uint32_t s_seq = 0;
 int s_ch = VCH_ALL;
 float s_acc = 0;
 int s_lastSpeaker = 0;
-float s_speakerAt[64] = {};
-bool s_mutesLoaded = false;
 int s_rejoinPort = 0;
 }
 
 bool netxVoiceTalking() { return s_cap.active(); }
-bool netxVoiceSpeaking(Game& g, int id) { return id > 0 && id < 64 && g.gameTime - s_speakerAt[id] < 0.35f; }
-bool netxVoiceMuted(Game& g, const std::string& name) {
-    p4::VoiceMutes m; m.decode(g_set.voiceMutes); return m.muted(name);
-}
 int netxVoiceChannel() { return s_ch; }
 
 void netxGamePump(Game& g) {
@@ -34,11 +27,12 @@ void netxGamePump(Game& g) {
 
     // ---- map change announced by the host (dedicated server rotation): the host rebuilds its socket ~2 s after the "NM", so wait 3 s, then rejoin it
     //      (the menu loop finishes the join and deploys the new map). Rejoining at once would just reconnect to the dying session.
-    static float s_rj = -1; static std::string s_rjIp;
+    static float s_rj = -1; static std::string s_rjIp; static unsigned s_rjGen = 0;
+    if (s_rj >= 0 && s_rjGen != net.generation) s_rj = -1;   // that session was left: do not pull the player back out of the next one
     if (net.evNextMap >= 0 && net.role() == NET_CLIENT) {
         s_rjIp = net.hostAddrText(); s_rejoinPort = net.hostPort();
         logLine("net: host switches to map %d, rejoining %s:%d in 3 s", net.evNextMap, s_rjIp.c_str(), s_rejoinPort);
-        net.evNextMap = -1; s_rj = 3.0f;
+        net.evNextMap = -1; s_rj = 3.0f; s_rjGen = net.generation;
     }
     if (s_rj >= 0) {
         s_rj -= g.frameTime;
@@ -67,31 +61,16 @@ void netxGamePump(Game& g) {
     } else if (s_cap.active()) s_cap.stop();
 
     // ---- receive / mute / mix / play
-    if (!s_mutesLoaded) {   // Phase 4: persisted per-player mutes by name
-        s_mutesLoaded = true;
-        p4::VoiceMutes m; m.decode(g_set.voiceMutes);
-        for (auto& p : net.players()) if (m.muted(p.name)) s_mix.mute(p.id, true);
-    }
     for (auto& v : net.evVoice) {
         short pcm[VOICE_FRAME];
         if (!voiceDecodeFrame(v.frame.data(), v.frame.size(), pcm)) continue;
         s_lastSpeaker = v.src;
-        if (v.src > 0 && v.src < 64) s_speakerAt[v.src] = (float)g.gameTime;
-        NetPlayer* sp = net.findById(v.src);
-        if (sp && netxVoiceMuted(g, sp->name)) continue;   // persisted mute
         s_mix.onFrame(v.src, v.seq, pcm);
     }
     net.evVoice.clear();
     if (g.pressed[VK_F9] && s_lastSpeaker) {
         s_mix.mute(s_lastSpeaker, !s_mix.isMuted(s_lastSpeaker));
         NetPlayer* p = net.findById(s_lastSpeaker);
-        if (p) {   // Phase 4: persist by name across sessions
-            p4::VoiceMutes m; m.decode(g_set.voiceMutes);
-            if (m.muted(p->name) != s_mix.isMuted(s_lastSpeaker)) m.toggle(p->name);
-            g_set.voiceMutes = m.encode(); g_setDirty = true;
-            g.addFeed(std::string(s_mix.isMuted(s_lastSpeaker) ? "VOICE MUTED: " : "VOICE UNMUTED: ") + p->name,
-                      Vec3(0.8f, 0.85f, 0.9f));
-        }
         logLine("voice: %s %s", p ? p->name.c_str() : "player", s_mix.isMuted(s_lastSpeaker) ? "muted" : "unmuted");
     }
     s_acc += g.frameTime;

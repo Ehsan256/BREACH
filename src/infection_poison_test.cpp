@@ -45,6 +45,8 @@ int runInfectionPoisonTests(Game&) {
         c.infectionSpitControl={};c.infectionSpitFlowUpdate();
     };
     auto pressG=[&](Game& g){g.pressed[g_set.key[ACT_GRENADE]]=true;g.infectionClassInput();g.pressed[g_set.key[ACT_GRENADE]]=false;};
+    // A wall behind the victim gives a level throw something to aim at, so the arc stays at body height.
+    auto backstop=[&](){for(auto* g:{&h,&c,&o}){g->colliders.push_back({{-4,0,-10.2f},{4,4,-10}});g->buildCollisionGrid();}c.player.pitch=std::atan((1.f-c.player.eye)/10.f);};
     auto sameHealth=[&](float hp){for(auto* g:{&h,&c,&o})if(std::fabs(g->pvpm.find(hid)->health-hp)>.04f)return false;return true;};
     auto simulate=[&](float seconds,float frame=.02f){float left=seconds;while(left>.00001f){const float dt=std::min(left,frame);h.pvpm.t+=dt;h.infectionSpitUpdate(dt);left-=dt;}h.infectionBroadcastState();drain(180);};
     auto projectile=[&](Vec3 pos,Vec3 velocity){InfectionSpit shot;shot.id=++h.pvpm.infection.spitSerial;shot.owner=cid;shot.life=h.pvpm.find(cid)->life;shot.pos=pos;shot.velocity=velocity;shot.born=shot.simulated=h.pvpm.t;h.pvpm.infection.spit.push_back(shot);return shot.id;};
@@ -57,9 +59,9 @@ int runInfectionPoisonTests(Game&) {
     c.keys[g_set.key[ACT_FORWARD]]=true;c.player.vel={0,0,-5};for(int i=0;i<6;++i)tick(.02f,20);drain(130);
     check("running continues during the wind-up",c.player.pos.z<-.3f&&!h.pvpm.infection.spit[0].released);
     c.player.yaw=-PI*.5f;c.player.pitch=.2f;c.netPushLocal();drain(140);for(int i=0;i<5;++i)tick(.02f,20);drain(130);
-    const auto moving=h.pvpm.infection.spit.front();const Vec3 direction(std::cos(.2f),std::sin(.2f),0);
-    check("release uses the changed aim rather than the G-press direction",moving.released&&dot(normalize(moving.velocity),direction)>.995f);
-    check("release follows the moving owner's current body",length(moving.pos-(c.player.pos+Vec3(0,1.45f,0)+direction*.32f))<.3f&&moving.pos.z<-.3f);
+    const auto moving=h.pvpm.infection.spit.front();const Vec3 direction(0,0,-1);
+    check("release keeps the G-press aim after the owner turns",moving.released&&normalize(Vec3(moving.velocity.x,0,moving.velocity.z)).z<-.98f);
+    check("release follows the moving owner's current body",length(moving.pos-(c.player.pos+Vec3(0,1.45f,0)+direction*.32f))<.45f&&moving.pos.z<-.3f);
     check("throw preserves held movement and vertical aim",c.keys[g_set.key[ACT_FORWARD]]&&std::fabs(c.player.pitch-.2f)<.001f&&length(c.player.vel)>2);
     c.keys[g_set.key[ACT_FORWARD]]=false;
     check("each peer sees the same released projectile identity",c.pvpm.infection.spit.size()==1&&o.pvpm.infection.spit.size()==1&&c.pvpm.infection.spit[0].id==moving.id&&o.pvpm.infection.spit[0].released);
@@ -91,18 +93,18 @@ int runInfectionPoisonTests(Game&) {
     setup();pressG(c);drain(180);h.colliders.push_back({{-2,0,-.4f},{2,3,-.2f}});h.buildCollisionGrid();advance(.24f);
     check("cover appearing during wind-up cancels release and refunds cooldown",h.pvpm.infection.spit.empty()&&c.infectionSpitControl.feedback==IP_BLOCKED&&c.infectionSpitRemaining()==0);
 
-    setup({.48f,0,-6});pressG(c);drain(150);advance(.72f);
+    setup({.48f,0,-6});backstop();pressG(c);drain(150);advance(.72f);
     check("visible edge of the poison blob hits a grazing human for 30",sameHealth(70));
     check("only a confirmed hit reaches the owner's green hit marker",c.infectionSpitControl.hitSeen==1&&c.infectionSpitControl.hitAt>0&&o.infectionSpitControl.hitSeen==0);
     const float hitAt=c.infectionSpitControl.hitAt;
     const std::string hit="IX "+std::to_string(epoch)+" Q "+std::to_string(cid)+" "+std::to_string(life)+" 1";c.infectionSpitRead(hit);c.infectionSpitRead(hit);
     check("duplicate hit receipts cannot replay the hit effect",c.infectionSpitControl.hitSeen==1&&c.infectionSpitControl.hitAt==hitAt);
-    setup({20,0,-6});place(o,{0,0,-6});drain(160);pressG(c);drain(150);advance(.72f);
+    setup({20,0,-6});place(o,{0,0,-6});drain(160);backstop();pressG(c);drain(150);advance(.72f);
     bool remoteHit=true;for(auto* g:{&h,&c,&o})remoteHit&=std::fabs(g->pvpm.find(oid)->health-70)<.04f;
     check("a remote human receives the same direct damage and local health update",remoteHit&&std::fabs(o.player.health-70)<.04f);
     advance(.5f);bool remotePool=true;for(auto* g:{&h,&c,&o})remotePool&=std::fabs(g->pvpm.find(oid)->health-65)<.04f;
     check("a remote human receives host-confirmed pool ticks",remotePool&&std::fabs(o.player.health-65)<.04f);
-    setup({.55f,0,-6});pressG(c);drain(150);advance(.72f);
+    setup({.55f,0,-6});backstop();pressG(c);drain(150);advance(.72f);
     logLine("[infection-poison] miss health %.2f/%.2f/%.2f hit serial %d/%d",h.pvpm.find(hid)->health,c.pvpm.find(hid)->health,o.pvpm.find(hid)->health,h.pvpm.find(cid)->infection.spitHitSerial,c.infectionSpitControl.hitSeen);
     check("a near miss outside the visible radius does not confirm damage",sameHealth(100)&&c.infectionSpitControl.hitSeen==0);
     setup({0,0,-3});projectile({0,1.65f,0},{0,0,-18});simulate(.2f);check("standing upper body receives projectile contact",sameHealth(70));
@@ -115,6 +117,42 @@ int runInfectionPoisonTests(Game&) {
     setup();MeshBuilder mesh[MAT_COUNT];mesh[MAT_CONCRETE].addBox({0,1.4f,-3},{.1f,2,.12f},{1,1,1});h.buildBallisticWorld(mesh,MAT_COUNT);
     float wall;Vec3 normal;check("exact mesh sphere sweep catches a grazing wall missed by its center ray",h.infectionSpitWorld({.18f,1.4f,0},{0,0,-1},6,wall,normal)&&wall<3.1f&&!h.rayBallistic({.18f,1.4f,0},{0,0,-1},6,wall,normal));
     check("mesh sphere sweep detects an initially overlapping muzzle",h.infectionSpitWorld({.1f,1.4f,-3},{0,0,-1},.32f,wall,normal)&&wall==0);
+
+    // Precise aim: the glob must touch the point under the crosshair, for the host and a remote client.
+    // Returns the glob centre at the last step before impact (within 4 cm of the contact).
+    auto land=[&](Vec3& last){for(int i=0;i<2000&&!h.pvpm.infection.spit.empty()&&h.pvpm.infection.spit[0].impact<0;++i){
+            const auto& s=h.pvpm.infection.spit[0];if(s.released)last=s.pos;h.pvpm.t+=.002f;h.infectionSpitUpdate(.002f);}
+        return !h.pvpm.infection.spit.empty()&&h.pvpm.infection.spit[0].impact>=0;};
+    struct Shot { const char* name; Vec3 at,normal; bool crouch; };
+    const Shot shots[]={{"floor near",{0,0,-3},{0,1,0},false},{"floor mid",{2,0,-12},{0,1,0},false},{"floor far",{0,0,-27},{0,1,0},false},
+        {"wall level",{0,1.5f,-15},{0,0,1},false},{"wall high",{1,6,-12},{0,0,1},false},{"wall low",{0,.4f,-8},{0,0,1},false},
+        {"ledge top below the eye",{0,.8f,-9},{0,1,0},false},{"crouched floor",{0,0,-7},{0,1,0},true},{"crouched wall high",{0,4,-10},{0,0,1},true}};
+    for(Game* g:{&h,&c}){
+        const int shooter=g==&h?hid:cid;
+        if(g==&h){h.infectionPreference=INFECTION_SPITTER;h.pvpStart(PVP_INFECTION);drain(350);h.pvpm.infectionStarters={cid,oid};advance(10.5f);} // starters are the humans
+        else{h.infectionPreference=INFECTION_RUNNER;h.pvpStart(PVP_INFECTION);drain(350);h.pvpm.infectionStarters={hid,oid};advance(10.5f);}
+        for(const auto& t:shots){
+            arena();place(h,{22,0,22});place(c,{-22,0,22});place(o,{22,0,-22});place(*g,{});
+            // wall targets get a wall face there; the ledge is a block whose top is the target
+            if(t.normal.z>0)for(auto* v:{&h,&c,&o})v->colliders.push_back({{-5,0,t.at.z-.3f},{5,10,t.at.z}});
+            else if(t.at.y>0)for(auto* v:{&h,&c,&o})v->colliders.push_back({{-2,0,t.at.z-1},{2,t.at.y,t.at.z+1}});
+            for(auto* v:{&h,&c,&o})v->buildCollisionGrid();
+            h.pvpm.infection.spit.clear();auto& s=h.pvpm.find(shooter)->infection;s.nextSpit=0;s.spitRequest=0;s.spitResult=IP_READY;h.pvpm.find(shooter)->protectUntil=0;h.infectionBroadcastState();
+            g->keys[g_set.key[ACT_CROUCH]]=t.crouch;for(int i=0;i<30;++i)tick();drain(130);g->netPushLocal();
+            const Vec3 look=normalize(t.at-g->cameraPos());g->player.yaw=std::atan2(-look.x,-look.z);g->player.pitch=std::asin(look.y);
+            g->infectionSpitControl={};g->infectionSpitControl.epoch=g->pvpm.epoch;g->infectionSpitControl.life=g->pvpm.find(shooter)->life;g->meleeTimer=0;
+            pressG(*g);
+            for(int i=0;i<100&&h.pvpm.infection.spit.empty();++i){h.frameTime=0;h.update(0);Sleep(2);}
+            Vec3 last;const bool landed=land(last);const float miss=landed?length(last-t.normal*INFECTION_SPIT_RADIUS-t.at):999.f;
+            logLine("[infection-poison] aim %s %s miss %.3f",g==&h?"host":"client",t.name,miss);
+            g->keys[g_set.key[ACT_CROUCH]]=false;
+            check((std::string(g==&h?"host ":"remote client ")+"poison lands on the aimed point: "+t.name).c_str(),miss<.2f);
+        }
+    }
+    setup({20,0,-6});h.colliders.push_back({{-5,0,-40.3f},{5,10,-40}});h.buildCollisionGrid();pressG(c);drain(220);
+    check("a surface beyond range reports OUT OF RANGE without spending recharge",c.infectionSpitControl.feedback==IP_OUT_OF_RANGE&&h.pvpm.infection.spit.empty()&&h.pvpm.find(cid)->infection.nextSpit==0);
+    setup();c.player.pitch=1.2f;pressG(c);drain(180);advance(.3f);
+    check("aiming at open sky still throws",h.pvpm.infection.spit.size()==1&&h.pvpm.infection.spit[0].released&&h.pvpm.infection.spit[0].velocity.y>0);
 
     for(float frame:{.01f,.02f,.033f,.1f}){
         setup();pool({0,.06f,-6});simulate(1,frame);

@@ -113,7 +113,7 @@ bool Game::infectionStalkerAction(int id,int epoch,int life,int request,char act
     if(!net.isHost()||!infectionOn()||pvpm.over||pvpm.infection.phase!=INFECTION_ACTIVE||epoch!=pvpm.epoch||
        request<=0||request>1000000||std::abs(yaw)>3142||std::abs(pitch)>1521)return false;
     auto* p=pvpm.find(id);const auto* peer=net.findById(id);
-    if(!p||!peer||!live(*p)||p->life!=life||peer->ownerLife!=life)return false;
+    if(!p||!peer||!live(*p)||p->life!=life||peer->ownerLife!=life||pvpm.infectionStunned(id))return false;
     auto& s=p->infection.stalker;if(request<=s.request)return false;
     s.request=request;s.result=IS_UNAVAILABLE;
     const Vec3 feet=id==pvpLocalId()?player.pos:Vec3(peer->x,peer->y,peer->z);

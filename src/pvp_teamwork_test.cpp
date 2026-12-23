@@ -38,8 +38,7 @@ int runPvpTeamworkTests(Game&) {
     check("savior requires a threat within three seconds",m.find(1)->teamwork.savior==0);
     setup();m.find(2)->health=70;pvpRecordContribution(m,3,2,30);m.kill(1,3,false);check("healthy teammates do not produce false savior medals",m.find(1)->teamwork.savior==0);
     setup(PVP_FFA);pvpRecordContribution(m,2,3,30);m.kill(1,3,false);check("FFA damage assists work without team rewards changing victory",m.find(2)->teamwork.assists==1&&m.find(1)->score==1&&m.find(2)->score==0);
-    setup(PVP_EVOLUTION);pvpRecordContribution(m,2,3,40);m.kill(1,3,false,m.evolutionWeapon(0));
-    check("Evolution assists are recognized without feeding stage progression",m.find(2)->teamwork.assists==1&&m.find(2)->teamwork.bonus==50&&m.find(2)->evolutionStage==0&&m.find(1)->evolutionStage==1);
+    setup(PVP_EVOLUTION);pvpRecordContribution(m,2,3,40);m.kill(1,3,false,m.evolutionWeapon(0));check("Evolution progression is unaffected by teamwork rewards",m.find(2)->teamwork.bonus==0&&m.find(1)->evolutionStage==1);
     setup();m.find(2)->teamwork.bonus=50;m.find(2)->teamwork.assists=1;m.over=true;m.winnerTeam=0;
     check("MVP recognizes support contributions",m.summary().mvpId==2);
     m.start(rules,PVP_TDM);check("new rounds reset all medals and support points",m.find(2)->teamwork.bonus==0&&m.find(2)->teamwork.assists==0);

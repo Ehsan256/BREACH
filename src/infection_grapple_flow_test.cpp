@@ -132,6 +132,6 @@ int runInfectionGrappleFlowTests(Game&) {
     check("Runner jump preserves speed instead of the old air cap",!h.player.onGround&&length(Vec3(h.player.vel.x,0,h.player.vel.z))>runSpeed*.95f);
     h.player.vel.x=25;h.player.vel.z=0;h.updatePlayer(.02f);
     check("Runner airborne speed cannot recover the old boosted speed",length(Vec3(h.player.vel.x,0,h.player.vel.z))<=16.11f);
-    check("Harpy claw is a three-hit kill, in line with the other no-ability forms",infectionClassDef(INFECTION_HARPY).damage==40);
+    check("Harper retains its existing movement and melee balance",infectionClassDef(INFECTION_HARPY).damage==30);
     cleanup();logLine("[grapple-flow] summary %d passed %d failed",pass,fail);return fail;
 }

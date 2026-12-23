@@ -237,7 +237,7 @@ void Game::experienceDraw(const Mat4& vp) {
     }
     if(!x.help)return;
     const float k=g_hudTextScale;   // larger HUD text: the panel and its rows grow with it
-    float w=std::min(540*ui*k,float(width)-32*ui),h=208*ui*k,left=cx-w*.5f,top=height*.5f-h*.5f;
+    float w=std::min(540*ui*k,float(width)-32*ui),h=185*ui*k,left=cx-w*.5f,top=height*.5f-h*.5f;
     hud.rect(left,top,w,h,{.015f,.025f,.03f,.94f});
     auto line=[&](int row,const std::string& text,const Vec4& color){hud.text(fontSmall,left+18*ui,top+(16+row*23)*k*ui,hudFit(.43f*ui,fontSmall.measure(text,.43f*ui),w-36*ui),color,text);};
     line(0,"FIELD GUIDE  /  F2 CLOSE",gold);
@@ -246,15 +246,10 @@ void Game::experienceDraw(const Mat4& vp) {
     line(3,keyName(g_set.key[ACT_WEAPON_MENU])+" WEAPONS   "+keyName(g_set.key[ACT_INSPECT])+" INSPECT   E INTERACT",white);
     std::string goal=gameMode==MODE_EXTRACTION?"FOLLOW OBJECTIVES / HOLD E: INTERACT OR REVIVE":gameMode==MODE_ZOMBIE?"OPTIONAL TRIALS: RELAY / SUPPLIES / RUNNER SURGE":gameMode==MODE_SURVIVAL?"OPTIONAL CONTRACTS: HOLD SUPPLY / COLLECT 3 CACHES":"SCORE THE OBJECTIVE / TAB: MATCH DETAILS";
     if(practice)goal="AIM AT THE TARGET / F12 RESETS THE SHOOTING REPORT";
-    else if(pvpOn()&&pvpm.mode==PVP_INFECTION)goal="HUMANS: SURVIVE THE TIMER / INFECTED: CONVERT EVERY HUMAN";
-    else if(pvpOn()&&pvpm.mode==PVP_EVOLUTION)goal="KILL WITH THE ASSIGNED GUN TO ADVANCE / FINAL KATANA KILL WINS";
     else if(pvpOn())goal=PVP_MODE_DESC[pvpm.mode];
     line(4,goal,cyan);
-    line(5,keyName(g_set.key[ACT_SPRINT])+" SPRINT + "+keyName(g_set.key[ACT_JUMP])+" JUMP + "+keyName(g_set.key[ACT_KNIFE])+" DROPKICK: LAUNCHES + KNOCKS DOWN ENEMIES, COSTS HALF YOUR STAMINA (HOST CAN SET OFF/NORMAL/HEAVY)",white);
-    line(6,"SETTINGS: HUD SIZE / CAMERA EFFECTS / KEY BINDINGS",white);
-    line(7,practice?"FACE A CLEAR LANE / F12 TO PLACE YOUR TARGET":pvpOn()&&pvpm.mode==PVP_INFECTION?
-        "INFECTED: TAP FIRE CLAW, HOLD LUNGE / G ABILITY / RIGHT-CLICK LISTEN":pvpOn()&&pvpm.mode==PVP_EVOLUTION?
-        "HUD SHOWS CURRENT + NEXT GUN / DEATH KEEPS YOUR STAGE / TAB SCORES":gameMode==MODE_ZOMBIE?
+    line(5,"SETTINGS: HUD SIZE / CAMERA EFFECTS / KEY BINDINGS",white);
+    line(6,practice?"FACE A CLEAR LANE / F12 TO PLACE YOUR TARGET":gameMode==MODE_ZOMBIE?
         "TRIALS: TEAM AMMO + HEALTH / HOST: MATCH SETTINGS FOR ALLIES":x.rallyActive?
         (x.scavenger?"STAND WITHIN 1.5 M OF EACH CACHE / CLEAR NEARBY ENEMIES":"STAND WITHIN 3 M FOR 12 SEC / CLEAR NEARBY ENEMIES"):
         "F3 PERFORMANCE GRAPH   F4 LAN STATUS   TAB SCORES",white);

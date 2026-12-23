@@ -424,24 +424,6 @@ int runNetTests() {
             bool joined = c1.status() == NET_READY && c1.myId() >= 2;
             report("loopback: client joins through 25% loss / 25% dup", joined, c1.statusText().c_str());
             if (joined) {
-                // Session rules ride the HC1 token at the end of LCFG (~500 chars today): a truncated
-                // token used to make the client reject LCFG and sit on "WAITING FOR HOST" forever.
-                {
-                    matchset::Config rules;
-                    rules.dropkick = matchset::DROPKICK_OFF;
-                    rules.allowTeamSwitch = false;
-                    rules.wallRun = false;
-                    rules.mutatorMask = 5;
-                    c1.sessionFresh = false;
-                    host.configureSession(0, false, 0, 1 /* MODE_DEATHMATCH */, PVP_TDM, 1, 0, false, rules);
-                    pump(host, c1, nullptr, 0.6f);
-                    const bool synced = c1.sessionFresh && c1.sessionMode == 1 && c1.sessionRules.dropkick == matchset::DROPKICK_OFF &&
-                        !c1.sessionRules.allowTeamSwitch && !c1.sessionRules.wallRun && c1.sessionRules.mutatorMask == 5;
-                    snprintf(buf, sizeof(buf), "fresh %d mode %d dropkick %d teamSwitch %d wallRun %d mutators %d",
-                             c1.sessionFresh, c1.sessionMode, c1.sessionRules.dropkick, c1.sessionRules.allowTeamSwitch,
-                             c1.sessionRules.wallRun, c1.sessionRules.mutatorMask);
-                    report("loopback: full host-config LCFG syncs to the joining client", synced, buf);
-                }
                 // 40 bots at 10 Hz; then 1..10 die (reliable notice) and 11..20 vanish silently while a late joiner arrives
                 std::vector<NetBot> world;
                 for (int i = 1; i <= 40; i++) { NetBot b; b.id = i; b.x = (float)i; b.hp = 100; b.alive = true; b.zkind = 0; world.push_back(b); }

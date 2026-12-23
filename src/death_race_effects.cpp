@@ -14,10 +14,10 @@ void Game::deathRaceEffects(float dt){
     const bool emit=dt>0&&raceRt.fxClock<=0;if(emit)raceRt.fxClock=gfxQuality? .05f:.1f;
     const int own=race.teamOf(pvpLocalId());const Vec3 eye=cameraPos();
     raceRt.passBanner=std::max(0.f,raceRt.passBanner-dt);
-    if(own>=0&&own<2&&!race.derby&&race.phase==DR_RACING){   // gates, lead changes and events are circuit-only
-        const float lead=deathRaceProgress(race.cars[0])-deathRaceProgress(race.cars[1]);
-        if(std::fabs(lead)>2){
-            const int ahead=lead>0?0:1;
+    if(own>=0&&race.phase==DR_RACING){
+        int ahead=0;for(int t=1;t<race.carCount;++t)if(deathRaceProgress(race.cars[t])>deathRaceProgress(race.cars[ahead]))ahead=t;
+        float margin=1e9f;for(int t=0;t<race.carCount;++t)if(t!=ahead)margin=std::min(margin,deathRaceProgress(race.cars[ahead])-deathRaceProgress(race.cars[t]));
+        if(margin>2){
             if(raceRt.leader>=0&&raceRt.leader!=ahead){
                 raceRt.passBanner=1.5f;
                 if(ahead==own)audio.play(SND_POWERUP,.38f,0,1.22f);
@@ -25,8 +25,7 @@ void Game::deathRaceEffects(float dt){
             raceRt.leader=ahead;
         }
         // Road-recovery guidance on the existing notice line: wrong way,
-        // missed gate, and a reset prompt when genuinely stuck. The 3D
-        // beacon/arrow (death_race_rush_render.cpp) shows where to go.
+        // missed gate, and a reset prompt when genuinely stuck.
         {
             float& warnAt=raceRt.warnAt;float& stuckSince=raceRt.stuckSince;
             const auto& me=race.cars[own];
@@ -41,7 +40,7 @@ void Game::deathRaceEffects(float dt){
                     std::snprintf(line,sizeof line,"WRONG WAY / GATE %.0f M",std::fabs(guide.distance));
                     deathRaceNotice(line);warnAt=race.time;
                 }else if(guide.missed){
-                    std::snprintf(line,sizeof line,"MISSED GATE / FOLLOW THE ARROW %.0f M",std::fabs(guide.distance));
+                    std::snprintf(line,sizeof line,"MISSED GATE / %.0f M",std::fabs(guide.distance));
                     deathRaceNotice(line);warnAt=race.time;
                 }else if(stuckSince>=0&&race.time-stuckSince>2.5f){
                     if(guide.cooldown>0)

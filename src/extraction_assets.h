@@ -24,3 +24,14 @@ bool extractionAttackHitCenters(const Enemy& e, Vec3& body, Vec3& head);
 // Reads the already evaluated Knightmare mesh; no extra skinning or upload.
 bool extractionGrappleHand(const Enemy& e,float time,Vec3& hand);
 int runExtractionAssetTests();
+
+// Survival's plain shamblers and runners borrow Infection's authored zombie mesh.
+// Enemy::creature is never set on them (it switches on Extraction combat rules):
+// `view` is a render-only copy. Returns false for every other enemy.
+bool zombieImportedView(const Enemy& e, Enemy& view);
+// Joint centres of that drawn pose, in mesh space (before yaw and Enemy::scale),
+// for hit tests. False when the enemy does not use the mesh or it is missing.
+enum ZombieAnchor { ZA_HEAD, ZA_CHEST, ZA_BELLY,
+    ZA_SHOULDER_R, ZA_ELBOW_R, ZA_HAND_R, ZA_HIP_R, ZA_KNEE_R, ZA_FOOT_R,
+    ZA_SHOULDER_L, ZA_ELBOW_L, ZA_HAND_L, ZA_HIP_L, ZA_KNEE_L, ZA_FOOT_L, ZA_COUNT };
+bool zombieImportedZones(const Enemy& e, float time, Vec3 (&anchors)[ZA_COUNT]);

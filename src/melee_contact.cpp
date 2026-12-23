@@ -2,7 +2,7 @@
 #include "melee_contact.h"
 #include "infection_shape.h"
 
-bool Game::meleePlayerContact(int shooter,int victim,float yaw,float pitch,bool checkArc,float reachOverride,float coneDegOverride) {
+bool Game::meleePlayerContact(int shooter,int victim,float yaw,float pitch,bool checkArc) {
     const auto* sp=net.findById(shooter);const auto* tp=net.findById(victim);
     const auto* sm=pvpm.find(shooter);const auto* tm=pvpm.find(victim);
     if((!sp&&!sm)||(!tp&&!tm))return false;
@@ -11,9 +11,9 @@ bool Game::meleePlayerContact(int shooter,int victim,float yaw,float pitch,bool 
     const float eyeHeight=infectionStalker(shooter)?INFECTION_STALKER_EYE:infectionFlying(shooter)?infectionHarpyEye(sp&&(sp->presentation.flags&WP_HARPY_AIR)):sp&&((sp->presentation.flags&(WP_CROUCH|WP_SLIDE))||(sp->hasLoco&&sp->loco.state==Loco::Slide))?1.05f:1.65f;
     const float height=infectionStalker(victim)?INFECTION_STALKER_HEIGHT:infectionFlying(victim)?infectionHarpyHeight(tp&&(tp->presentation.flags&WP_HARPY_AIR)):gunshipOperator(victim)?1.1f:actorTop(victim);
     const Vec3 forward(-std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));
-    const float cone=checkArc?std::cos(deg2rad(coneDegOverride>0?coneDegOverride:infectionInfected(shooter)?44.f:55.f)):-1.f;
+    const float cone=checkArc?std::cos(deg2rad(infectionInfected(shooter)?44.f:55.f)):-1.f;
     const bool teleporter=infectionInfected(shooter)&&sm&&sm->infection.kind==INFECTION_TELEPORTER;
-    const float reach=reachOverride>0?reachOverride:teleporter?INFECTION_TELEPORT_REACH:2.85f;
+    const float reach=teleporter?INFECTION_TELEPORT_REACH:2.85f;
     auto clear=[&](const Vec3& from,const Vec3& to) {
         Vec3 contact;const Vec3 eye=from+Vec3(0,eyeHeight,0);
         if(!meleeCapsuleContact(eye,forward,to,height,reach,cone,contact))return false;

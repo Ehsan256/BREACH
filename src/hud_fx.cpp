@@ -2,6 +2,7 @@
 // low-health effects, health regen rule, armor, end-of-wave summary card, live scoreboard (Tab).
 // Everything here is Game member functions (declared in game.h, state in hud_fx.h).
 #include "game.h"
+#include "skyfall.h"
 #include "infection_shifter_view.h"
 #include "armory_game.h"
 #include "hud_layout.h"
@@ -922,15 +923,6 @@ void Game::drawScoreboard() {
                 if(const auto* peer=net.findById(p.id))r.name="L"+std::to_string(peer->level)+" "+illusion.name;
             }
             r.juggernaut=juggernautOn()&&p.id==pvpm.juggernautId;r.held=p.objective;
-            // Phase 4: handicaps are visible on the scoreboard; voice state too.
-            if(matchApplied.partyLobby&&(p.handicapHp!=1||p.handicapDmg!=1||p.handicapRespawn!=1)){
-                char hb[64];snprintf(hb,sizeof hb," [HC %.2gx/%.2gx/%.2gx]",p.handicapHp,p.handicapDmg,p.handicapRespawn);
-                r.name+=hb;
-            }
-            if(matchApplied.captionsVoice&&net.active()){
-                if(netxVoiceMuted(*this,p.name))r.name+=" [MUTED]";
-                else if(netxVoiceSpeaking(*this,p.id))r.name+=" [VOICE]";
-            }
             rows.push_back(r);
         }
         std::sort(rows.begin(),rows.end(),[](const Row& a,const Row& b){return a.score!=b.score?a.score>b.score:a.kills!=b.kills?a.kills>b.kills:a.deaths<b.deaths;});
@@ -1013,7 +1005,7 @@ void Game::drawScoreboard() {
     auto head = [&](float xr, float prev, const char* t) { R(xr, hy, hudFit(hs, fontSmall.measure(t, hs), xr - prev - 8.0f * ui), H_DIM, t); };   // a header stays in its column
     head(cK, (team ? cTeam + panelW * 0.07f : cName + panelW * 0.12f), siegeScores?"SIEGE KILLS":"KILLS");
     head(cD, cK, "DEATHS");
-    head(cHS, cD, juggernautOn()?"HOLD SEC":pvpOn()?"ASSISTS":"HS");
+    head(cHS, cD, juggernautOn()?"HOLD SEC":pvpOn()&&!pvpEvolutionOn()?"ASSISTS":"HS");
     head(cAcc, cHS, "ACC");
     head(cScore, cAcc, "SCORE");
     if (showPing) head(cPing, cScore, "PING");
@@ -1030,7 +1022,7 @@ void Game::drawScoreboard() {
         if (team) L(cTeam, y, s, c, siegeScores?(r.team==1?"SANTA":"COOKIE"):pvpTeamName(r.team,pvpm.mode));
         R(cK, y, s, c, numS(r.kills));
         R(cD, y, s, c, numS(r.deaths));
-        R(cHS, y, s, c, juggernautOn()?numS(r.held):pvpOn()?numS(r.assists):(r.hs >= 0 ? numS(r.hs) : "-"));
+        R(cHS, y, s, c, juggernautOn()?numS(r.held):pvpOn()&&!pvpEvolutionOn()?numS(r.assists):(r.hs >= 0 ? numS(r.hs) : "-"));
         R(cAcc, y, s, c, r.acc >= 0 ? numS(r.acc) + "%" : "-");
         R(cScore, y, s, c, r.score >= 0 ? numS(r.score) : "-");
         if (showPing) {
@@ -1044,7 +1036,7 @@ void Game::drawScoreboard() {
         snprintf(b, sizeof(b), "SHOTS %d   HITS %d   BEST STREAK %d   BEST COMBO %d   DAMAGE TAKEN %d   HOSTILES ALIVE %d",
                  h.stats.shotsFired, h.stats.shotsHit, h.stats.bestStreak, h.stats.bestCombo, (int)h.stats.damageTaken, aliveEnemies());
         if(knockoutOn())snprintf(b,sizeof(b),"GOAL +5 / ENEMY KILL +1 / FIVE MINUTES / TIED TEAMS ENTER SUDDEN DEATH");else if(rocketRiotOn())snprintf(b,sizeof(b),"MOST KILLS IN FIVE MINUTES WINS   /   SHARED ARENA EVENTS   /   TIES ENTER SUDDEN DEATH");else if(juggernautOn())snprintf(b,sizeof(b),"+1 POINT PER SECOND AS JUGGERNAUT / +25 FOR DEFEATING THE JUGGERNAUT / HIGHEST SCORE WINS");
-        else if(pvpOn()) {
+        else if(pvpOn()&&!pvpEvolutionOn()) {
             const auto* me=pvpm.find(pvpLocalId());
             if(me)snprintf(b,sizeof(b),"SUPPORT +%d   DAMAGE ASSISTS %d   RECON ASSISTS %d   REVENGE %d   SAVIOR %d",me->teamwork.bonus,me->teamwork.assists,me->teamwork.recon,me->teamwork.revenge,me->teamwork.savior);
         }
@@ -1090,7 +1082,7 @@ void Game::hudFxDrawCrosshair(float cx, float cy, float gap, float len, float li
     if (d.kind == 1) { drawCrosshair(cx, cy, gap, len, lineA, dotA); return; }
     // the real spread of THIS weapon (same formula as tryFire: hip -> ADS, movement, bob, plus the hip bloom)
     float hsp = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
-    float spread = weaponShotSpread(weapons[curWeapon], curWeapon, adsT, adsCurve(adsT), hsp, player.bobAmt, bloom);
+    float spread = skyfallOn() ? sky::GUN_SPREAD : weaponShotSpread(weapons[curWeapon], curWeapon, adsT, adsCurve(adsT), hsp, player.bobAmt, bloom);
     float g = 5.0f + rad2deg(spread) * 16.0f + hsp * 0.9f;
     if (weaponCrosshairFixed(curWeapon)) g = 4.0f;               // sniper: a fixed dot, the scope is the real aid
     g = std::min(g, 72.0f);

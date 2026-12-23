@@ -6,10 +6,8 @@
 #include "menu_internal.h"
 #include "menu_navigation.h"
 #include "hud_layout.h"
-#include "host_config.h"
 #include <algorithm>
 #include <sstream>
-#include <cstring>
 #include <map>
 
 // One resolver supplies both card artwork and the highlighted preview. These
@@ -28,18 +26,13 @@ int menuArtworkMap(int row,int current) {
     if(row==500+PVP_CHRISTMAS)return christmasMapId();
     if(row==500+PVP_KNOCKOUT)return knockoutMapId();
     if(row==500+PVP_ROCKET_RIOT)return rocketRiotMapId();
-    if(row==500+PVP_HVT)return trainMapId();
     if(row==500+PVP_SKYFALL)return skyfallMapId();
-    if(row==500+PVP_CONVOY)return convoyMapId();
-    if(row==500+PVP_DERBY)return knockoutMapId();
-    if(row==500+PVP_PROP)return huntDefaultMap();
     if(row==RID_CAMPAIGN||row==RID_MODE0+MODE_EXTRACTION){extern int extractionMapId();return extractionMapId();}
     if(row==RID_MODE0+MODE_SURVIVAL||row==RID_SURVIVAL)return 0;
     if(row==RID_MODE0+MODE_PRACTICE||row==RID_TRAINING)return 2;
     if(row==RID_MODE0+MODE_ZOMBIE||row==RID_ZOMBIE)return 3;
     if(row>=500&&row<500+PVP_COUNT) {
-        static const char* const keys[PVP_COUNT]={"shoothouse","rust","foundry","sirocco","shipment","raid","nuketown","","","","","highrise","shipment","rocket_riot","","","","","","skyfall","","knockout","shipment","nuketown","nuketown","foundry"};
-        static_assert(sizeof(keys)/sizeof(keys[0])==PVP_COUNT,"mode artwork table must cover every PvP mode");
+        static const char* keys[PVP_COUNT]={"shoothouse","rust","foundry","sirocco","shipment","raid","nuketown","","","","","highrise","shipment","rocket_riot","","","","","","skyfall"};
         if(const auto* map=mapDefByKey(keys[row-500]))return map->id;
     }
     return current;
@@ -113,36 +106,18 @@ const char* modeHelp(int mode) {
         case MODE_DEATHMATCH:return "Fight for the score limit. Competitive maps offer team and objective modes, with up to seven offline bots.";
         case MODE_PRACTICE:return "Learn the weapons at your own pace. Unlimited reserve ammo, configurable targets and accuracy feedback help you find your aim.";
         case MODE_ZOMBIE:return "Survive increasingly dangerous rounds, special infected and bosses. Earn supplies, buy upgrades and keep an escape route open.";
-        case MODE_GAUNTLET:return "Boss rush: seven waves, two minutes each, with support enemies flooding in and a second boss from wave four. Clear every wave to win; let a wave timer expire and the run fails. Solo or LAN co-op with your normal loadout - no bots, the bosses are the opposition.";
         default:return "Explore Blackwater Quarantine, complete objectives and reach helicopter extraction. A seven-sector horror campaign for solo or LAN co-op.";
     }
 }
 }
 
 std::string Game::menuHelp(int id) const {
-    if(id==500+PVP_JUGGERNAUT)return "Five-minute relay. Survive as the armored Juggernaut for +1 point each second. Defeat the Juggernaut for +25 and take the armor. Challengers cooperate until the role changes. Highest personal score wins. Any weapon and every gadget are allowed; respawn after two seconds. Bots can fill the relay offline and Quick Play can pick it.";
-    if(id==500+PVP_HVT)return "Escort the payload: attackers standing near it push it forward (about 25 seconds uncontested), defenders near it roll it back, and both teams present freezes it. Attackers win by delivering it; defenders win by running out the eight-minute clock. 2-8 players, best with people on LAN - Quick Play never picks it and bots do not play the objective. Normal loadouts.";
-    if(id==500+PVP_DEATH_RACE)return "2-4 players, no bots and not in Quick Play: two combat cars race the Christmas circuit and the first crew to finish wins. Take gold turnouts to outrun trains, bump rivals to pass Hot Potato, and spend your two rockets per lap wisely. Gunner or solo driver hooks with "+keyName(g_set.key[ACT_GRIP])+". Both seats can drop oil ("+keyName(g_set.key[ACT_VEHICLE_OIL])+"), pulse ("+keyName(g_set.key[ACT_GRENADE])+"), guard ("+keyName(g_set.key[ACT_GRENADE_TYPE])+") and swap ("+keyName(g_set.key[ACT_VEHICLE_SWAP])+"); "+keyName(g_set.key[ACT_KNIFE])+" toggles the chase camera, hold "+keyName(g_set.key[ACT_PING])+" to look back. Wrecks grant free Nitro; the final lap doubles recharge speed.";
-    if(id==500+PVP_CHRISTMAS)return "A 900-metre frozen valley. Every player takes one turn as a flying nightmare Santa. Cookies run between shelters, throw snowballs to frost Santa\'s vision and reach the warm Christmas house. Escapes +100, shelters +10, Santa eliminations +10; most points wins. Death sends cookies to the start. Bots can fill empty slots and Quick Play can pick it.";
-    if(id==500+PVP_KNOCKOUT)return "Red versus blue in a floodlit stadium. Blast the ball into the enemy goal for five points; enemy kills add one and the most points wins. Five minutes, two-second respawns, bigger rocket jumps, unlimited RPG reserve and ten shared chaos events. Ties enter sudden-death overtime. Bots can fill both teams offline and Quick Play can pick it.";
-    if(id==500+PVP_ROCKET_RIOT)return "RPG-7 rockets, fast reloads and unlimited reserve. Most kills after five minutes wins; tied leaders enter sudden death. Shared arena events bring blackout, rocket rain and changing movement rules. Reduced self-damage enables rocket jumps, and blasts destroy wooden cover. Bots fill the arena offline and Quick Play can pick it.";
-    if(id==500+PVP_INFECTION)return "2-8 players in a LAN lobby. After a ten-second preparation one Patient Zero turns: the infected win by converting every human, humans win by surviving the 3-5 minute timer or exhausting the horde's respawns (the host sets 0-20). Late joiners turn infected; the Last Survivor gets bonus health and speed. Infected: tap fire to claw, hold to lunge, G for your form ability, right-click to listen. Pick your infected form in setup before you turn. Bots fill the lobby by default and Quick Play can pick it.";
-    if(id==500+PVP_EVOLUTION)return "Free-for-all gun ladder, against bots or on LAN. Kill with the assigned gun to advance through two shuffled rotations (the host picks 20, 30 or 40 guns each), then the katana: the final katana kill wins, with no timer. Death keeps your stage and the HUD shows your current and next gun. The leader is marked by a bounty pulse and finalists carry a KATANA marker. Loadouts, perks and streaks are off; the assigned gun cannot be swapped.";
-    if(id==500+PVP_TDM)return "Two teams, one scoreboard: the first team to 75 kills wins, or the higher score when the ten-minute clock runs out. Respawn with Space after the cooldown and keep your editable loadout all match. Up to seven offline bots can fill both teams, LAN lobbies mix people and bots, and Quick Play can pick it. Callouts and the squad ping keep pushes together.";
-    if(id==500+PVP_FFA)return "Every player for themselves: the first to 30 kills wins, or the highest score after ten minutes. No teams, no friendly cover - spawn, hunt, and watch every doorway. Your editable loadout stays yours, respawns are quick, and up to seven offline bots make a full lobby solo. Quick Play can pick it; on LAN it is pure bragging rights.";
-    if(id==500+PVP_DOM)return "Hold points A, B and C: every point your team owns ticks your score upward, and the first team to 200 wins (ten-minute clock as backstop). Standing in a point captures it, so split up to take two and rotate to defend. Editable loadouts, up to seven offline bots, LAN teams, and Quick Play can pick it. Two points held beats one point farmed.";
-    if(id==500+PVP_KC)return "Kills drop dog tags: collect enemy tags to score, grab your own team's tags to deny the enemy, and the first team to 65 confirmed kills wins inside ten minutes. A kill nobody confirms scores nothing, so push with a teammate and bait tags in the open. Editable loadouts, up to seven offline bots, LAN teams, and Quick Play can pick it.";
-    if(id==500+PVP_HP)return "One rotating hardpoint: your team scores only while it alone stands inside the zone, and the first to 250 points wins inside ten minutes. When the zone moves, the whole fight moves with it - set up early or break their hold with grenades. Editable loadouts, up to seven offline bots, LAN teams, and Quick Play can pick it.";
-    if(id==500+PVP_WW2)return "Allies versus Axis on Saint-Martin 1944 or Wooden Palace, with period faction arsenals on keys 1, 2 and 3 instead of your modern loadout. First team to 75 kills wins inside ten minutes. Uniforms mark your side, so check targets before firing. Up to seven offline bots, LAN teams, and Quick Play can pick it.";
-    if(id==500+PVP_HUNT)return "2-8 humans, no bots and not in Quick Play: one Hunter with 2,000 health and six area scans (E) hunts Survivors who disguise as 24 kinds of scenery props (X to transform, hold RMB to rotate). Ten minutes: prepare, hide, escalation, extraction. Survivors win by killing the Hunter or extracting; the Hunter wins by eliminating everyone or stopping the extraction. Survivor classes use F1-F6 in preparation; the Hunter role rotates between rematches.";
-    if(id==500+PVP_KNIVES)return "Throwing knives only, one hit kills: the first player to 20 kills wins inside eight minutes. Blades stick in walls and floors - walk over them to recover your ammunition, and never throw your last knife from the open. No firearms, no loadout choices, just aim and movement. Up to seven offline bots, LAN free-for-all, and Quick Play can pick it.";
-    if(id==500+PVP_SKYFALL)return "Free-for-all ring-out on a railless platform over the fog. Flint-Knock and dropkick only - the gun barely scratches, the shove is the weapon. Knock rivals off the edge: first to 6 ring-outs wins inside four minutes, falling on your own costs a point. The platform shrinks in stages (amber ring, red warning) - outside the ring the deck is gone. Respawn protection gives you a breath back on the deck. Bots fill the platform. Not in Quick Play yet (experimental); the host can disable the mode in Host Config.";
-    if(id==500+PVP_PROP)return "Hide and seek with teeth: props get 30 seconds to disguise as scenery (X to transform, changes are free while hiding, then exactly one change in the hunt, plus one decoy copy on Y), then armed Hunters (two in 6+ player lobbies) have three minutes to find everyone. Props are unarmed and taunt every 20 seconds, giving themselves away for a moment; wrong shots cost each Hunter health. Survive the clock and the props win. Bots fill both sides. Not in Quick Play yet (experimental); the host can disable the mode in Host Config.";
-    if(id==500+PVP_DERBY)return "N-car free-for-all demolition derby in the Knockout stadium: 4-8 combat cars, no track, no laps, everyone for themselves. Ram, shoot and rocket rival cars - first driver to 3 credited destructions wins inside four minutes. Two launchers per car, refilled when you wreck; nitro pads sit in the corners and weapons unlock two seconds in. Bots fill the grid to four cars. Not in Quick Play yet (experimental); the host can disable the mode in Host Config.";
-    if(id==500+PVP_LOOT)return "Free-for-all loot heist: gold loot spawns at rotating points, carry up to three (each one slows you), then hold the green extraction zone for four seconds to bank it. Death drops everything, a melee bash snatches one piece from a carrier, and carriers are revealed every ten seconds. First to bank 6 wins inside six minutes. Normal loadouts and bots included. Not in Quick Play yet (experimental); the host can disable the mode in Host Config.";
-    if(id==500+PVP_EVOLVE)return "Claw your way up the form ladder: Runner, Harpy, Knightmare, Screamer, Ironhide. A claw kill evolves you, a dropkick kill demotes the victim, and dying on your own demotes you. Reach the final form and land one more kill to win; otherwise the highest form takes it at six minutes. No guns - claws, the dropkick, and one ability per form on G: Runner dash, Harpy leap, Knightmare lunge, Screamer scream, Ironhide slam. Bots climb the ladder too. Not in Quick Play yet (experimental); the host can disable the mode in Host Config.";
-    if(id==500+PVP_BLACKBOX)return "Free-for-all case hunt: one black box sits at mid-map and whoever carries it scores 1 point per second - first to 50 inside six minutes wins. The carrier is permanently marked with a beacon, slowed, and pistol-only (the case rides in the off hand, so no rifles while you hold it). Death drops the case where you fell; left alone for 20 seconds it returns to mid. Normal loadouts otherwise, bots hunt the marker. Not in Quick Play yet (experimental); the host can disable the mode in Host Config.";
-    if(id==500+PVP_CONVOY)return "Escort versus infected ambush: the escort team defends a moving truck with guns and two escort cars, keeping it rolling through three checkpoints to the finish. The ambushers are not generic zombies - they play real Infection classes (Runner, Harpy, Ceiling Stalker, Screamer, Teleporter, Shape Shifter, Knightmare, Bileweaver, Ironhide, Mind Controller) with claws and class speed/health, clawing the truck and cars or stopping it by contesting. Escort respawns in 8-second waves, infected in 12-second waves; deliver the truck to win, destroy it or run out the ten-minute clock to stop it. It plays on its dedicated map, Ambush Pass: a 1.1 km authored route (about half a Death Race lap) through seven ambush zones and two checkpoints, roughly six minutes rolling and seven to eight contested. Bots fill both sides. Not in Quick Play yet; the host can disable it in Host Config.";
+    if(id==500+PVP_JUGGERNAUT)return "Five-minute relay. Survive as the armored Juggernaut for +1 point each second. Defeat the Juggernaut for +25 and take the armor. Challengers cooperate until the role changes. Highest personal score wins. Any weapon and every gadget are allowed; respawn after two seconds.";
+    if(id==500+PVP_DEATH_RACE)return "2-4 players, one crew per car, no bots. Two circuits: Christmas and Sunscorch Canyon. Take gold turnouts to outrun trains. Bump rivals to pass Hot Potato. Gunner or solo driver hooks with H. Both seats can drop oil (O), pulse (G), guard (Y) and swap (F). Wrecks grant free Nitro. Final lap doubles recharge speed.";
+    if(id==500+PVP_CHRISTMAS)return "A 900-metre frozen valley. Every player takes one turn as a flying nightmare Santa. Cookies run between shelters, throw snowballs to frost Santa\'s vision and reach the warm Christmas house. Escapes +100, shelters +10, Santa eliminations +10. Death sends cookies to the start.";
+    if(id==500+PVP_KNOCKOUT)return "Red versus blue in a floodlit stadium. Blast the ball into the enemy goal for five points; enemy kills add one. Five minutes, two-second respawns, bigger rocket jumps, unlimited RPG reserve and ten shared chaos events. Ties enter sudden-death overtime.";
+    if(id==500+PVP_ROCKET_RIOT)return "RPG-7 rockets, fast reloads and unlimited reserve. Most kills after five minutes wins; tied leaders enter sudden death. Shared arena events bring blackout, rocket rain and changing movement rules. Reduced self-damage enables rocket jumps, and blasts destroy wooden cover.";
+    if(id==500+PVP_SKYFALL)return "Free-for-all ring-out on a railless platform over the fog. Flint-Knock only: the ball barely scratches, the shove is the weapon, and melee shoves too. First to six ring-outs inside four minutes; falling on your own costs a point.";
     if(id>=500&&id<500+PVP_COUNT)return PVP_MODE_DESC[id-500];
     if(id>=RID_MODE0 && id<RID_MODE0+MODE_COUNT)return modeHelp(id-RID_MODE0);
     if(id>=RID_MAP0 && id<RID_MAP0+mapDefCount()) {
@@ -152,34 +127,10 @@ std::string Game::menuHelp(int id) const {
     if(id>=RID_KEY0 && id<RID_KEY0+ACT_COUNT)return mu.capturing?
         "Press a key or mouse button. Escape cancels. If that key is already assigned, press it again to confirm a swap.":
         "Select to rebind this action, then press a key or mouse button. Existing assignments are checked before a swap.";
-    if(id>=RID_QMODE0&&id<RID_QMODE0+PVP_COUNT)return std::string("Ticked modes can be picked by Quick Play. ")+menuHelp(500+(id-RID_QMODE0));
-    if(id>=RID_HOSTCFG0&&id<RID_HOSTCFG0+hostcfg::toggleCount()){
-        const auto& def=hostcfg::toggles()[id-RID_HOSTCFG0];
-        std::string help=def.help;
-        // Overrides where the registry text predates the curated-chaos /
-        // grapple-key fixes (host_config.cpp is the registry, this is display).
-        if(!strcmp(def.key,"chaos_playlist"))help="Quick Play and chaos rematches roll 1-2 curated mutators (never No HUD / Big Head, no incompatible pairs). The roll is shown on the HUD all match. Default OFF.";
-        if(!strcmp(def.key,"grapple_all"))help="Stamina-gated grappling hook for everyone on the grip key ("+keyName(g_set.key[ACT_GRIP])+"). While enabled it replaces the foregrip toggle on that key. Sealed in Skyfall and while carrying an objective. Default OFF.";
-        if(!strcmp(def.key,"emotes"))help="Replicated emote poses + sounds, anti-spam cooldown (hold "+keyName(g_set.key[ACT_EMOTE])+"). Sealed in cars and disguise modes. Default OFF.";
-        if(!strcmp(def.key,"map_editor"))help="Custom Skyfall/Derby crate+ramp layouts, host-shared on LAN ("+keyName(g_set.key[ACT_EDITOR])+"). Saved layouts auto-load when the editor opens. Default OFF.";
-        if(!strcmp(def.key,"photo_mode"))help="Free camera + hidden HUD ("+keyName(g_set.key[ACT_PHOTO])+"); click for a shutter photo saved to photos/. Freeze is offline/host only; your body stays pinned where it stood.";
-        return help+" Host-only; clients see the host value.";
-    }
-    if(id>=RID_MUT0&&id<RID_MUT0+mutators::COUNT){
-        const int bit=id-RID_MUT0;
-        std::string help=mutators::defs()[bit].help;
-        const char* why=mutators::blockedReason(pvpSel,bit,matchApplied.mutatorMask);
-        if(why[0])help+=std::string(" Blocked here: ")+why+".";
-        else if(!matchApplied.mutatorsEnabled)help+=" Mutators master switch is OFF.";
-        return help;
-    }
-    if(id==RID_CHAOSROLL)return "Roll 1-2 curated mutators for this mode now (same pool as the Chaos Playlist: no No HUD / Big Head, no incompatible pairs). The roll shows here, in the feed, and on the HUD all match.";
-    if(id==RID_QCHAOS)return "Chaos Playlist: each Quick Play match rolls 1-2 curated mutators (never No HUD / Big Head, no incompatible pairs) and shows the roll on the HUD. Default OFF.";
+    if(id>=RID_QMODE0&&id<RID_QMODE0+PVP_COUNT)return std::string("Ticked modes can be picked by Quick Play. ")+PVP_MODE_DESC[id-RID_QMODE0];
     if(id>=RID_QMAP0&&id<RID_QMAP0+mapDefCount())return "Ticked maps can be picked by Quick Play. With no map ticked, any suitable map is used.";
     if(id>=RID_OPERATOR0&&id<RID_OPERATOR0+SKIN_COUNT)return "Appearance and signature weapon. Other players see your operator. Click to preview, click again or press Enter to equip.";
     if(id>=RID_PADBTN0&&id<RID_PADBTN0+MENU_PAD_SLOTS)return "Choose the controller button for this action. A button already in use is swapped.";
-    if(id>=RID_SHELF0&&id<RID_SHELF0+11)return "A favourite or recent match. Enter loads it into match setup with DEPLOY focused - nothing starts until you deploy. Left and right star or unstar it.";
-    if(id>=RID_REJOIN0&&id<RID_REJOIN0+3)return "Rejoin a LAN host you successfully joined before. Locked hosts ask for the password again - it is never stored. The address is also filled into Direct IP.";
     switch(id) {
         case RID_QUICK:return "One press to a match against bots, using the modes and maps you tick.";
         case RID_PLAY:return "Pick any mode, then fine-tune map, rules and bots before deploying.";

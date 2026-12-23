@@ -1,7 +1,6 @@
 #pragma once
 // Player settings (breach.cfg next to the exe) + menu UI state. Read the live values anywhere through the global `g_set`:
 //   g_set.showDamageNumbers, g_set.autoReload, g_set.sens, g_set.fov, g_set.key[ACT_*], volumes, crosshair, ...
-#include <map>
 #include <string>
 
 enum Action {
@@ -17,24 +16,13 @@ enum Action {
     ACT_FIELD_UPGRADE,               // deploy the field upgrade (M)
     ACT_STREAK,                      // call in the next ready scorestreak (Z)
     ACT_CHANGE_CLASS,                // open Change Class during a match (,)
-    // Death Race vehicle actions (appended; camera reuses ACT_KNIFE, grapple
-    // hook reuses ACT_GRIP, look-back reuses ACT_PING while seated).
-    ACT_VEHICLE_SWAP,                // swap driver/gunner seat (F)
+    // Death Race vehicle actions. The camera reuses ACT_KNIFE, the hook
+    // ACT_GRIP and look-back ACT_PING while seated.
+    ACT_VEHICLE_SWAP,                // swap driver / gunner seat (F)
     ACT_VEHICLE_OIL,                 // drop an oil slick (O)
-    ACT_VEHICLE_RESET,               // hold: fair reset / recover (Backspace)
-    ACT_PHOTO,                       // Phase 7 photo mode toggle ([)
-    ACT_EMOTE,                       // Phase 7 emote wheel, hold (U)
-    ACT_EDITOR,                      // Phase 7 map editor lite toggle (])
+    ACT_VEHICLE_RESET,               // hold: fair reset (Backspace)
     ACT_COUNT
 };
-
-// Recent / favourite matches for the main-menu shelf. kind 0 = GameMode,
-// kind 1 = PvpMode (Deathmatch); mapKey is the stable MapDef key, resolved
-// (and dropped when unresolvable) by the menu layer that owns the registry.
-struct RecentMatch { int kind = -1; int mode = 0; std::string mapKey; };
-// A LAN host the player successfully joined, for one-press rejoin. Never
-// carries a password: locked hosts prompt again on rejoin.
-struct RecentHost { std::string ip; int port = 25900; std::string name, mode, map; bool locked = false; };
 
 struct Settings {
     // controls
@@ -53,7 +41,7 @@ struct Settings {
     bool reduceMotion = false;      // accessibility: no page slides / animated focus (ui/ui_core.h)
     float renderScale = 1.0f;       // G14: base internal resolution factor (0.5..1); the dynamic-resolution governor only lowers it from here
     int key[ACT_COUNT] = {'W', 'S', 'A', 'D', ' ', 0x11 /*VK_CONTROL*/, 0x10 /*VK_SHIFT*/, 'R', 'G', 'V', 0x01 /*VK_LBUTTON*/, 0x02 /*VK_RBUTTON*/,
-                        'X', 'I', 'B', 'N', 'H', 'Y', 'J', 'T', 'K', 'L', 0xDC /*VK_OEM_5 backslash*/,0x04 /*VK_MBUTTON*/,'P','C','M','Z',0xBC /*VK_OEM_COMMA*/,'F','O',0x08 /*VK_BACK*/,0xDB /*VK_OEM_4 [*/,'U',0xDD /*VK_OEM_6 ]*/};
+                        'X', 'I', 'B', 'N', 'H', 'Y', 'J', 'T', 'K', 'L', 0xDC /*VK_OEM_5 backslash*/,0x04 /*VK_MBUTTON*/,'P','C','M','Z',0xBC /*VK_OEM_COMMA*/,'F','O',0x08 /*VK_BACK*/};
     // audio (0..1)
     float master = 1.0f, sfx = 1.0f, music = 1.0f, voice = 1.0f;
     // HUD elements (SETTINGS > HUD). Read them through the hud*() accessors below.
@@ -61,20 +49,9 @@ struct Settings {
     int minimapShape = 0;           // 0 SQUARE, 1 ROUND
     bool minimapRotate = true;      // true = player-up, false = north-up
     float hudTextSize = 1.0f;       // HUD text multiplier (0.8..1.4), on top of hudScale
-    // Quick Play ticks: bit per PvpMode, bit per map id (no map bit = any map).
-    // Stop-bleeding (2026-12-21 playtest): Quick Play defaults to the polished
-    // pre-Phase-3 modes only. New modes (19-25) stay manually selectable but
-    // are never ticked by default / listed in Quick Play until each passes
-    // the solo+LAN natural-win gate (docs audit fix plan step 1).
-    static constexpr unsigned QUICK_MODES_DEFAULT =
-        (1u<<0)|(1u<<1)|(1u<<2)|(1u<<4)|(1u<<5)|(1u<<6)|(1u<<9)|(1u<<11)|
-        (1u<<12)|(1u<<13)|(1u<<14)|(1u<<16)|(1u<<17);   // TDM FFA DOM KC HP Evolution Hunt Knives Juggernaut RocketRiot Knockout Infection DeathRace
-    unsigned quickModes = QUICK_MODES_DEFAULT;
+    // Quick Play ticks: bit per PvpMode, bit per map id (no map bit = any map)
+    unsigned quickModes = 0x3;
     unsigned long long quickMaps = 0;
-    // main-menu shelf + rejoin (breach.cfg: recent_matches / favorite_matches / last_hosts)
-    RecentMatch recentMatches[5];   int recentMatchCount = 0;
-    RecentMatch favoriteMatches[6]; int favoriteMatchCount = 0;
-    RecentHost lastHosts[3];        int lastHostCount = 0;
     // video
     float fov = 80.0f;              // hip field of view in degrees (60..110)
     float vmFov = 62.0f;            // viewmodel (gun + hands) vertical field of view in degrees (50..90), independent of the world FOV
@@ -90,8 +67,6 @@ struct Settings {
     int chColor = 0;                // 0 WHITE, 1 GREEN, 2 CYAN, 3 YELLOW, 4 RED, 5 MAGENTA
     float chSize = 1.0f;            // crosshair size multiplier (0.5..2)
     bool showDamageNumbers = true;  // read by the hit-feedback code
-    bool captions = true;           // Phase 4 directional captions (default ON)
-    std::string voiceMutes;         // Phase 4 per-player voice mute names, comma list
     bool autoUpgrade = false;       // wave modes: level the held weapon automatically whenever the points allow (upgrade.cpp)
     bool autoReload = true;         // start a reload automatically when the magazine runs dry
     int primary = -1;               // Legacy start weapon; used when no Armory loadout is active. -1 = default.
@@ -99,10 +74,6 @@ struct Settings {
     // character
     int infectedClass = 0;          // Preferred form, applied on the next infected spawn.
     int skin = 0;                   // Ghost, Captain Price, Soap, Farah
-    // Host-config toggle preferences (host_config.h registry): breach.cfg hostcfg_<key>=<value>.
-    // Only keys the player changed from the registry default need an entry; unknown keys and
-    // out-of-range values are dropped/clamped on load, so old/new configs never crash a build.
-    std::map<std::string, int> hostTogglePrefs;
 };
 
 // operator skins shared in LAN games (names for the menus, looks applied in models.cpp)
@@ -134,17 +105,6 @@ bool settingsSave();                // writes breach.cfg, clears g_setDirty
 void settingsLoadFrom(const std::string& path);   // same, explicit file (tests)
 bool settingsSaveTo(const std::string& path);
 void settingsDefaultKeys();         // reset the key bindings only
-// Shelf / rejoin persistence helpers (compact cfg strings; garbage entries
-// are dropped by the decoders, unresolvable maps by the menu layer).
-std::string settingsEncodeMatches(const RecentMatch* list, int count);
-int  settingsDecodeMatches(const std::string& text, RecentMatch* list, int cap);
-void settingsRecordRecentMatch(int kind, int mode, const std::string& mapKey);   // dedupe, newest first, cap 5
-bool settingsIsFavoriteMatch(int kind, int mode, const std::string& mapKey);
-bool settingsToggleFavoriteMatch(int kind, int mode, const std::string& mapKey); // returns now-favourite; cap 6, oldest evicted
-std::string settingsEncodeHosts(const RecentHost* list, int count);
-int  settingsDecodeHosts(const std::string& text, RecentHost* list, int cap);
-void settingsRecordRecentHost(const RecentHost& host);                            // dedupe by ip:port, newest first, cap 3
-std::string settingsCleanHostText(const std::string& s, size_t maxLen);           // printable, no cfg separators, upper case
 int  settingsDefaultKey(int act);
 int  settingsAltKey(int act);       // legacy second key that still works while the primary binding is the default (crouch: C)
 std::string keyName(int vk);        // "W", "SPACE", "MOUSE 1", ...

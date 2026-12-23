@@ -11,19 +11,14 @@ int runAirSupportTests(Game& g) {
     g.pvpStop();g.net.leave();g.mapIndex=worldWarMapId();g.gameMode=MODE_PRACTICE;g.buildLevel();g.resetGame();g.state=ST_PLAY;
     g.colliders.clear();g.buildCollisionGrid();g.hostilesEnabled=false;
     for(int mode=0;mode<PVP_COUNT;mode++) {
+        if(pvpModeRetired(mode)){g.pvpStop();ck("a withdrawn mode cannot start",!g.pvpStart(mode));continue;}
         if(mode==PVP_CASTEL)continue; // Requires the authored Wooden Palace flag rooms.
         if(pvpFixedArenaMode(mode)){
-            g.pvpStop();g.mapIndex=mode==PVP_DEATH_RACE?deathRaceMapId():mode==PVP_CHRISTMAS?christmasMapId():mode==PVP_KNOCKOUT||mode==PVP_DERBY?knockoutMapId():mode==PVP_SKYFALL?skyfallMapId():mode==PVP_CONVOY?convoyMapId():rocketRiotMapId();g.buildLevel();const bool started=g.pvpStart(mode);
-            ck("authored fixed arena rejects air support and every gadget slot",started&&(g.rocketArenaOn()||g.christmasOn()||g.deathRaceOn()||g.skyfallOn()||g.convoyOn())&&g.pvpm.mode==mode&&g.gadgetSlots()==0&&g.grenadeCount(GT_AIR)==0&&!g.airAvailable()&&!g.airReserve(g.pvpLocalId(),g.airLife(g.pvpLocalId())));
+            g.pvpStop();g.mapIndex=mode==PVP_DEATH_RACE?deathRaceMapId():mode==PVP_CHRISTMAS?christmasMapId():mode==PVP_KNOCKOUT?knockoutMapId():mode==PVP_SKYFALL?skyfallMapId():rocketRiotMapId();g.buildLevel();const bool started=g.pvpStart(mode);
+            ck("authored fixed arena rejects air support and every gadget slot",started&&(g.rocketArenaOn()||g.christmasOn()||g.deathRaceOn()||g.skyfallOn())&&g.pvpm.mode==mode&&g.gadgetSlots()==0&&g.grenadeCount(GT_AIR)==0&&!g.airAvailable()&&!g.airReserve(g.pvpLocalId(),g.airLife(g.pvpLocalId())));
             g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();g.colliders.clear();g.buildCollisionGrid();continue;
         }
-        if(mode==PVP_INFECTION){ck("Infection is LAN-only and refuses an offline start",!g.pvpStart(mode));continue;}
-        if(mode==PVP_HUNT){
-            g.pvpStop();g.mapIndex=huntDefaultMap();g.buildLevel();g.pvpStart(mode);
-            bool listed=false;for(int i=0;i<g.gadgetSlots();i++)listed|=g.gadgetSlot(i)==GT_AIR;
-            ck("Hunt disables air support and excludes its selector",g.huntOn()&&!listed&&g.grenadeCount(GT_AIR)==0&&!g.airAvailable()&&!g.airReserve(g.pvpLocalId(),1));
-            g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();g.colliders.clear();g.buildCollisionGrid();continue;
-        }
+        if(mode==PVP_INFECTION){const int bots=g.pvpBotCount;g.pvpBotCount=0;ck("Infection without bots is LAN-only and refuses an offline start",!g.pvpStart(mode));g.pvpBotCount=bots;continue;}
         if(mode==PVP_TRAIN){g.pvpStop();g.mapIndex=trainMapId();g.buildLevel();g.colliders.clear();g.buildCollisionGrid();}
         ck("support fixture starts its requested authored mode",g.pvpStart(mode));const bool eligible=mode!=PVP_EVOLUTION&&mode!=PVP_KNIVES;
         ck(PVP_MODE_NAMES[mode],g.grenadeCount(GT_AIR)==(eligible?1:0));

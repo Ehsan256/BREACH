@@ -218,7 +218,7 @@ int runInfectionPursuitTests(Game&) {
     check("rematch clears the local lock queue and reward",h.pvpm.epoch!=epoch&&h.pvpm.find(cid)->infection.ambushUntil==0&&c.infectionFrameControl.queuedUntil==0&&!c.infectionFrameControl.locked);
     for(auto* g:{&h,&c,&o}){g->pvpStop();g->net.leave();}
     // Measure the added per-frame validation on real dense map geometry.
-    for(const char* key:{"nuketown","wooden_palace"}){
+    for(const char* key:{"nuketown"}){
         const auto* real=mapDefByKey(key);if(!real){check("real lock benchmark map exists",false);continue;}
         h.mapIndex=real->id;h.buildLevel();h.infectionFrameControl={};
         const bool elm=std::string(key)=="nuketown";

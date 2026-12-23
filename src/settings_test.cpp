@@ -33,9 +33,9 @@ int Game::runSettingsTests() {
     g_set = Settings();
     g_set.sens = 1.75f; g_set.invertY = true; g_set.fov = 95; g_set.master = 0.5f; g_set.sfx = 0.25f; g_set.music = 0.75f; g_set.voice = 0.1f;
     g_set.quality = 1; g_set.autoScale = false; g_set.showFps = true; g_set.chStyle = 3; g_set.chColor = 4; g_set.chSize = 1.5f;
-    g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'E'; settingsBindKey(ACT_RELOAD,'L',true); g_set.key[ACT_FIRE] = VK_MBUTTON;
+    g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'U'; settingsBindKey(ACT_RELOAD,'L',true); g_set.key[ACT_FIRE] = VK_MBUTTON;
     g_set.key[ACT_PING] = VK_OEM_3; // Mouse 3 belongs to FIRE in this fixture; P belongs to companion orders.
-    g_set.key[ACT_WEAPON_MENU] = VK_OEM_2; g_set.key[ACT_OPTIC] = 'O'; g_set.key[ACT_VEHICLE_OIL] = VK_OEM_1; g_set.primary = W_MP7; g_set.skin = 3; g_set.infectedClass = 2;
+    g_set.key[ACT_WEAPON_MENU] = VK_OEM_2; g_set.key[ACT_OPTIC] = 'O'; g_set.key[ACT_VEHICLE_OIL] = VK_OEM_6; g_set.primary = W_MP7; g_set.skin = 3; g_set.infectedClass = 2;
     g_set.vmPreset = 2; g_set.vmOffX = 0.05f; g_set.vmOffY = -0.04f; g_set.vmOffZ = 0.12f; g_set.vmFov = 71.0f;
     bool wrote = settingsSaveTo(tmp);
     Settings want = g_set;
@@ -338,7 +338,7 @@ int Game::runSettingsTests() {
         report("new bindings default to X (weapon menu), I (inspect), B (optic), N (suppressor), H (grip); primary defaults to -1",
                d.key[ACT_WEAPON_MENU] == 'X' && d.key[ACT_INSPECT] == 'I' && d.key[ACT_OPTIC] == 'B' && d.key[ACT_SUPPRESSOR] == 'N' && d.key[ACT_GRIP] == 'H' && d.primary == -1);
         g_set = Settings();
-        g_set.key[ACT_WEAPON_MENU] = VK_OEM_2; g_set.key[ACT_OPTIC] = 'O'; g_set.key[ACT_VEHICLE_OIL] = VK_OEM_1; g_set.primary = W_MP7;
+        g_set.key[ACT_WEAPON_MENU] = VK_OEM_2; g_set.key[ACT_OPTIC] = 'O'; g_set.key[ACT_VEHICLE_OIL] = VK_OEM_6; g_set.primary = W_MP7;
         settingsSaveTo(tmp); g_set = Settings(); settingsLoadFrom(tmp);
         bool rt = g_set.key[ACT_WEAPON_MENU] == VK_OEM_2 && g_set.key[ACT_OPTIC] == 'O' && g_set.primary == W_MP7 && g_set.key[ACT_INSPECT] == 'I';
         FILE* f = fopen(tmp.c_str(), "wb"); fputs("primary_weapon=99\nkey_weapon_menu=27\n", f); fclose(f);
@@ -784,77 +784,20 @@ int Game::runSettingsTests() {
         remove(tmp.c_str());
     }
 
-// vehicle actions + shelf/rejoin persistence
     {
         Settings d;
-        report("vehicle actions default to F swap, O oil, Backspace reset; camera/grapple/look-back reuse V/H/Mouse3",
-               d.key[ACT_VEHICLE_SWAP]=='F'&&d.key[ACT_VEHICLE_OIL]=='O'&&d.key[ACT_VEHICLE_RESET]==VK_BACK&&
-               d.key[ACT_KNIFE]=='V'&&d.key[ACT_GRIP]=='H'&&d.key[ACT_PING]==VK_MBUTTON);
+        report("vehicle actions default to F swap, O oil, Backspace reset",
+               d.key[ACT_VEHICLE_SWAP]=='F'&&d.key[ACT_VEHICLE_OIL]=='O'&&d.key[ACT_VEHICLE_RESET]==VK_BACK);
         FILE* f=fopen(tmp.c_str(),"wb");fputs("key_knife=70\nkey_forward=69\n",f);fclose(f);
-        settingsLoadFrom(tmp);
+        g_set=Settings();settingsLoadFrom(tmp);
         bool uniq=true;for(int a=0;a<ACT_COUNT;a++)for(int b=0;b<a;b++)uniq&=g_set.key[a]!=g_set.key[b];
-        report("legacy layout with F bound keeps it; vehicle swap takes a free key, oil/reset take defaults",
+        report("a saved layout that owns F keeps it; vehicle swap takes a free key",
                g_set.key[ACT_KNIFE]=='F'&&g_set.key[ACT_FORWARD]=='E'&&g_set.key[ACT_VEHICLE_SWAP]!='F'&&
                g_set.key[ACT_VEHICLE_OIL]=='O'&&g_set.key[ACT_VEHICLE_RESET]==VK_BACK&&uniq);
-        // Stop-bleeding migration: a pre-version config with every new mode
-        // ticked and chaos/grapple/etc forced ON in host prefs, plus a custom
-        // binding and no photo/emote/editor keys. One load must reset the QP
-        // pool + those prefs, keep the custom binding, and give the Phase 7
-        // actions real keys instead of wiping the whole layout.
-        { FILE* f=fopen(tmp.c_str(),"wb");
-          fputs("key_forward=69\nquick_modes=67108863\nhostcfg_chaos_playlist=1\nhostcfg_grapple_all=1\n"
-                "hostcfg_emotes=1\nhostcfg_map_editor=1\nhostcfg_dynamic_events=1\nhostcfg_mode_convoy=1\n"
-                "hostcfg_mutator_mask=1023\nsensitivity=1.5\n",f); fclose(f); }
-        settingsLoadFrom(tmp);
-        bool uniq2=true;for(int a=0;a<ACT_COUNT;a++)for(int b=0;b<a;b++)uniq2&=g_set.key[a]!=g_set.key[b];
-        report("stop-bleeding migration resets QP pool + experiment prefs, keeps bindings/settings",
-               g_set.quickModes==Settings::QUICK_MODES_DEFAULT &&
-               g_set.hostTogglePrefs["chaos_playlist"]==0 && g_set.hostTogglePrefs["grapple_all"]==0 &&
-               g_set.hostTogglePrefs["emotes"]==0 && g_set.hostTogglePrefs["map_editor"]==0 &&
-               g_set.hostTogglePrefs["dynamic_events"]==0 && g_set.hostTogglePrefs["mode_convoy"]==0 &&
-               g_set.hostTogglePrefs["mutator_mask"]==0 &&
-               g_set.key[ACT_FORWARD]=='E' && g_set.sens==1.5f &&
-               g_set.key[ACT_PHOTO]!=0 && g_set.key[ACT_EMOTE]!=0 && g_set.key[ACT_EDITOR]!=0 && uniq2);
-        // Migration runs once: after a save (settings_version=1) the player's
-        // own re-ticks and re-enabled chaos survive the next load.
-        g_set.quickModes=(1u<<PVP_SKYFALL)|(1u<<PVP_TDM);
-        g_set.hostTogglePrefs["chaos_playlist"]=1;
-        settingsSaveTo(tmp); settingsLoadFrom(tmp);
-        report("stop-bleeding migration is one-time; later choices stick",
-               g_set.quickModes==((1u<<PVP_SKYFALL)|(1u<<PVP_TDM)) &&
-               g_set.hostTogglePrefs["chaos_playlist"]==1);
-        g_set=Settings();
-        const int keptModes[7]={PVP_TDM,PVP_FFA,PVP_DOM,PVP_KC,PVP_HP,PVP_EVOLUTION,PVP_WW2};
-        for(int i=0;i<7;i++)settingsRecordRecentMatch(1,keptModes[i],"map"+std::to_string(i));
-        settingsRecordRecentMatch(1,keptModes[3],"map3");
-        report("recent matches cap at five, newest first, deduped",
-               g_set.recentMatchCount==5&&g_set.recentMatches[0].mode==keptModes[3]&&g_set.recentMatches[1].mode==keptModes[6]);
-        bool on=settingsToggleFavoriteMatch(1,0,"rust");
-        bool off=!settingsToggleFavoriteMatch(1,0,"rust");
-        for(int i=0;i<7;i++)settingsToggleFavoriteMatch(1,keptModes[i],"m"+std::to_string(i));
-        report("favourites toggle and cap at six evicting the oldest",
-               on&&off&&g_set.favoriteMatchCount==6&&g_set.favoriteMatches[0].mode==keptModes[6]&&!settingsIsFavoriteMatch(1,0,"m0"));
-        RecentMatch decoded[6];
-        int n=settingsDecodeMatches("1:0:rust;9:0:rust;1:x:rust;0:2:Bad Key;1:0:rust;garbage;1:3:",decoded,6);
-        report("match decoder drops garbage, bad kinds and duplicates",n==1&&decoded[0].mapKey=="rust");
-        RecentHost evil{"10.0.0.9",25900,"A|B;C=D#E","MODE;X","MAP|Y",true};
-        settingsRecordRecentHost(evil);
-        for(int i=0;i<3;i++){RecentHost h{"10.0.0."+std::to_string(i),25900,"H"+std::to_string(i),"TDM","RUST",false};settingsRecordRecentHost(h);}
-        const std::string enc=settingsEncodeHosts(g_set.lastHosts,g_set.lastHostCount);
-        report("recent hosts cap at three, newest first, text sanitised, no password field",
-               g_set.lastHostCount==3&&g_set.lastHosts[0].name=="H2"&&enc.find('#')==std::string::npos&&enc.find("=D")==std::string::npos);
-        RecentHost hosts[3];
-        int hn=settingsDecodeHosts("192.168.1.5:25900|BOB|DEATH RACE|CIRCUIT|1;999.1.1.1:25900|X|Y|Z|0;10.0.0.2:bad|X|Y|Z|0",hosts,3);
-        report("host decoder drops bad addresses and ports",hn==1&&hosts[0].locked&&hosts[0].ip=="192.168.1.5");
-        settingsSaveTo(tmp);const Settings keep=g_set;g_set=Settings();settingsLoadFrom(tmp);
-        report("shelf and rejoin lists survive a cfg round trip",
-               g_set.recentMatchCount==keep.recentMatchCount&&g_set.favoriteMatchCount==keep.favoriteMatchCount&&
-               g_set.lastHostCount==3&&g_set.lastHosts[0].ip==keep.lastHosts[0].ip&&g_set.key[ACT_VEHICLE_SWAP]==keep.key[ACT_VEHICLE_SWAP]);
         DeleteFileA(tmp.c_str());
     }
 
     g_set = saved;
     logLine("[settingstest] %d passed, %d failed", s_pass, s_fail);
-
     return s_fail;
 }

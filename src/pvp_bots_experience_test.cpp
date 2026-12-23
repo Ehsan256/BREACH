@@ -12,6 +12,7 @@
 #define private public
 #include "game.h"
 #undef private
+#include "mapdef.h"
 
 int runPvpBotExperienceTests(Game&) {
     int failures=0;
@@ -46,13 +47,6 @@ int runPvpBotExperienceTests(Game&) {
     if(!order.empty())place(g.pvpm.rules->points[order[0]].pos+Vec3(0,0,5));tick(4);
     check(started&&g.pvpm.teamScore[1]>0&&g.pvpm.find(20)->objective>0,"enters the active Hardpoint and earns hold score");
 
-    started=begin(PVP_KC);place({10,0,0});ModeTag tag;tag.id=100;tag.team=0;tag.pos={10,0,-4};tag.expire=30;
-    g.pvpm.ms.tags.push_back(tag);tick(3);
-    check(started&&g.pvpm.ms.tags.empty()&&g.pvpm.teamScore[1]==1&&g.pvpm.find(20)->objective==1,"approaches and confirms an enemy dog tag");
-    place({10,0,0});tag.id=101;tag.team=1;tag.pos={10,0,-4};tag.expire=g.pvpm.t+30;
-    int score=g.pvpm.find(20)->score;g.pvpm.ms.tags.push_back(tag);tick(3);
-    check(g.pvpm.ms.tags.empty()&&g.pvpm.teamScore[1]==1&&g.pvpm.find(20)->score==score+10,"denies a friendly dog tag without awarding a confirm");
-
     started=begin(PVP_SND);
     auto* b=g.pvpm.find(20);auto* local=g.pvpm.find(g.pvpLocalId());
     if(b&&local){b->team=0;local->team=1;g.pvpm.ms.attackers=0;g.pvpm.ms.startCount[0]=g.pvpm.ms.startCount[1]=1;}
@@ -74,6 +68,59 @@ int runPvpBotExperienceTests(Game&) {
         g.pvpBotWeapons[20].mag==WEAPONS[bot()->operatorWeapon].magSize,
         "respawn restores one matching body/life and replenishes its magazine");
 
+    // ---- human-like senses and aim ----
+    {
+        bool limited=true,overshoots=true,ordered=true,fallible=true,improves=true;
+        for(int s=0;s<matchset::SKILL_COUNT;s++) {
+            const auto& d=botSkillDef(s);
+            float yaw=0,velocity=0,peak=0;
+            for(int i=0;i<240;i++){const float before=yaw;botTurn(yaw,velocity,PI*.5f,d,1/60.f);limited&=std::fabs(yaw-before)<=deg2rad(d.turn)/60+.0001f;peak=std::max(peak,yaw);}
+            overshoots&=peak>PI*.5f+deg2rad(.5f)&&peak<PI*.5f+deg2rad(8)&&std::fabs(yaw-PI*.5f)<.01f;
+            BotMind fresh,settled;settled.settle=30;
+            const float still=botHitChance(d,botAimError(d,settled,0,0,15),15);
+            improves&=botHitChance(d,botAimError(d,fresh,0,0,15),15)<still&&botHitChance(d,botAimError(d,settled,6,0,15),15)<still&&
+                botHitChance(d,botAimError(d,settled,0,3.4f,15),15)<still&&botHitChance(d,botAimError(d,settled,0,0,40),40)<still;
+            fallible&=botHitChance(d,botAimError(d,settled,0,0,1),1)<.8f&&d.meleeHit<1;
+            if(s){const auto& e=botSkillDef(s-1);ordered&=d.reaction<e.reaction&&d.turn>e.turn&&d.aimFloor<e.aimFloor&&d.settle<e.settle&&d.maxHit>e.maxHit&&d.viewHalf>e.viewHalf;}
+        }
+        check(limited&&overshoots,"turn rate is capped and settles after a slight overshoot");
+        check(improves,"aim settles over time and suffers from target speed, own movement and distance");
+        check(ordered&&fallible,"every skill level is better than the last and even the hardest misses");
+    }
+    // The bot is pinned in place, so only its senses, turning and trigger decide.
+    auto duel=[&](int skill,Vec3 at,Vec3 rival) {
+        const bool ok=begin(PVP_TDM);if(!g.botRoster.empty())g.botRoster[0].skill=skill;
+        if(auto* e=bot()){place(at);e->reaction=0;e->yaw=0;e->operatorPitch=0;e->mind=BotMind();}
+        g.player.pos=rival;return ok&&bot();
+    };
+    auto pinned=[&](float seconds,Vec3 at,Vec3 rival){for(int i=0,n=(int)std::ceil(seconds/.05f);i<n;i++) {
+        g.player.pos=rival;g.player.health=100;if(auto* q=g.pvpm.find(g.pvpLocalId())){q->health=100;q->protectUntil=0;}
+        if(auto* e=bot()){e->pos=at;e->vel={};}
+        tick(.05f);}};
+    auto shots=[&](){return g.pvpm.find(20)->shots;};
+    const Vec3 post(0,0,0),front(0,0,-10),behind(0,0,15);
+    started=duel(matchset::SKILL_NORMAL,post,behind);bot()->mind.scanT=99;pinned(1.5f,post,behind);
+    check(started&&bot()->mind.target==0&&shots()==0,"an enemy standing behind the bot is not seen");
+    g.pvpm.noteFire(g.pvpLocalId(),false,false);pinned(2.5f,post,behind);
+    check(bot()->mind.target==g.pvpLocalId()&&shots()>0,"a gunshot behind the bot makes it turn, see and fight");
+    started=duel(matchset::SKILL_EASY,post,front);const float easyDelay=botSkillDef(matchset::SKILL_EASY).reaction*.8f;
+    pinned(easyDelay-.1f,post,front);const bool waited=shots()==0;pinned(3,post,front);
+    check(started&&waited&&shots()>0,"the first shot waits for the reaction delay");
+    // Sight blocked: the last position is remembered for a while, then dropped.
+    g.colliders.push_back({{-6,0,-6},{6,4,-5.5f}});g.buildCollisionGrid();const int beforeWall=shots();
+    pinned(.5f,post,front);const bool recalled=bot()->mind.target==0&&bot()->mind.memory>0&&length(bot()->mind.seen-front)<.5f&&shots()<=beforeWall+1;
+    pinned(4,post,front);
+    check(recalled&&bot()->mind.memory==0,"a lost enemy is remembered briefly and never shot through the wall");
+    g.colliders.clear();g.buildCollisionGrid();
+    float accuracy[matchset::SKILL_COUNT]={};int landed[matchset::SKILL_COUNT]={};
+    for(int s=0;s<matchset::SKILL_COUNT;s++) {
+        duel(s,post,front);const int shotsBefore=shots(),hitsBefore=g.pvpm.find(20)->hits;pinned(25,post,front);
+        landed[s]=g.pvpm.find(20)->hits-hitsBefore;accuracy[s]=landed[s]/(float)std::max(1,shots()-shotsBefore);
+        logLine("[experiencetest] bot skill %d at 10 m: %d hits, accuracy %.2f",s,landed[s],accuracy[s]);
+    }
+    check(landed[0]>0&&landed[0]*2<landed[3]&&landed[0]<landed[1]&&landed[1]<landed[3]&&accuracy[0]<.5f&&accuracy[3]<.9f,
+        "easy bots land far fewer shots than experts and nobody is perfect");
+
     // Human respawns require an explicit request; bots retain automatic lifecycle.
     started=begin(PVP_TDM);g.player.deathTimer=0;
     if(auto* localState=g.pvpm.find(g.pvpLocalId()))localState->protectUntil=0;
@@ -83,47 +130,6 @@ int runPvpBotExperienceTests(Game&) {
     check(humanKilled&&human&&!human->alive&&!human->respawnRequested,"human stays dead after delay until Space is requested");
     g.player.deathTimer=3;g.pressed[VK_SPACE]=true;g.pvpUpdate(.05f);g.pressed[VK_SPACE]=false;
     check(human&&human->alive&&g.state!=ST_DEAD,"Space requests and consumes an authoritative human spawn");
-
-    // Infection bot fill: three bots pad a solo host into a real round.
-    rules.modeMask|=1u<<PVP_INFECTION;pvpRegisterRules(0,rules);
-    g.pvpBotCount=3;g.botRosterCustom=false;
-    started=begin(PVP_INFECTION);
-    check(started&&g.pvpm.find(20)&&g.pvpm.find(21)&&g.pvpm.find(22),
-        "infection bot fill seats three bots beside a solo host");
-    tick(11); // preparation (10s) plus the opening grace
-    check(g.pvpm.infection.phase==INFECTION_ACTIVE&&g.pvpm.infection.playersAtStart==4,
-        "filled infection round activates with four participants");
-    // Force bot 20 infected beside the human: body reads as a creature and
-    // the claw lands through host authority.
-    auto* infBot=g.pvpm.find(20);auto* prey=g.pvpm.find(g.pvpLocalId());
-    if(infBot&&prey) {
-        for(auto& p:g.pvpm.pl){p.team=p.id==20?INFECTION_INFECTED:INFECTION_SURVIVOR;p.alive=true;p.protectUntil=0;}
-        g.pvpm.infection.first=20;g.pvpm.infection.last=-1;
-        infBot->infection.kind=infBot->infection.selected=INFECTION_RUNNER;
-        infBot->health=g.pvpm.infectionHealth(20);infBot->infection.nextStrike=0;
-        prey->health=100;g.player.health=100;g.player.pos={0,0,0};prey->pos={0,0,0};
-        if(auto* other=g.pvpm.find(21))other->pos={28,0,28};
-        if(auto* other=g.pvpm.find(22))other->pos={-28,0,28};
-        place({1.2f,0,0});if(bot())bot()->reaction=0;
-        tick(.3f);
-        check(bot()&&bot()->zombie&&bot()->operatorWeapon<0,
-            "infected bot body replicates as a creature, not a rifleman");
-        check(prey->health<100||prey->team==INFECTION_INFECTED,
-            "infected bot claws the survivor through host damage authority");
-    }
-    // A survivor bot follows the human instead of wandering alone.
-    if(infBot&&prey) {
-        for(auto& p:g.pvpm.pl){p.team=p.id==21?INFECTION_INFECTED:INFECTION_SURVIVOR;p.alive=true;p.protectUntil=0;}
-        g.pvpm.infection.first=21;g.pvpm.infection.last=-1;
-        prey->health=100;g.player.health=100;g.player.pos={-20,0,20};prey->pos={-20,0,20};
-        if(auto* farPtr=g.pvpm.find(21))farPtr->pos={28,0,-28};
-        place({10,0,-10});if(bot())bot()->reaction=10000;
-        const float before=length(bot()->pos-g.player.pos);
-        tick(4);
-        check(bot()&&length(bot()->pos-g.player.pos)<before-5,
-            "survivor bot closes on the human survivor it follows");
-    }
-    g.pvpBotCount=1;
 
     // Real host session proves LAN bots survive participant cleanup and replicate identity.
     g.pvpStop();g.enemies.clear();g.state=ST_PLAY;g.player.health=100;g.pvpBotCount=1;g.botRosterCustom=false;
@@ -152,6 +158,41 @@ int runPvpBotExperienceTests(Game&) {
         remote.net.leave();
     }
     g.net.leave();
+
+    // An infected Spitter bot throws at a visible human from range and claws up close.
+    {
+        auto outbreak=std::make_unique<Game>();Game& h=*outbreak;const auto* map=mapDefByKey("foundry");
+        bool ready=map!=nullptr;
+        if(ready) {
+            h.mapIndex=map->id;h.gameMode=MODE_PRACTICE;h.buildLevel();h.resetGame();h.state=ST_PLAY;h.hostilesEnabled=false;h.demo=false;h.clearGameplayInput();
+            h.pvpBotCount=3;h.botRosterCustom=false;
+            ready=h.net.host(0,false,map->id,"SPIT_HOST")&&h.pvpStart(PVP_INFECTION);
+        }
+        const int me=h.pvpLocalId(),id=22;Enemy* body=nullptr;
+        if(ready) {
+            h.startPvpBots();h.pvpm.infectionStarters={me,20,21};
+            for(int i=0;i<400&&h.pvpm.infection.phase!=INFECTION_ACTIVE;i++){h.gameTime+=.05f;h.pvpUpdate(.05f);}
+            h.msRemoveBot(20);h.msRemoveBot(21);
+            h.colliders={{{-100,-2,-100},{100,0,100}}};h.ballisticWorld.clear();h.ramps.clear();h.trav.clear();h.bounds={-40,40,-40,40};h.buildCollisionGrid();h.buildNavGrid();
+            for(auto& e:h.enemies)if(e.pvpBotId==id)body=&e;
+        }
+        auto* role=h.pvpm.find(id);auto* human=h.pvpm.find(me);
+        const bool cast=body&&role&&human&&role->alive&&role->team==INFECTION_INFECTED&&role->infection.kind==INFECTION_SPITTER&&human->team==INFECTION_SURVIVOR;
+        check(cast,"one infected bot form is the Spitter");
+        if(cast) {
+            auto stand=[&](Vec3 at,float seconds,auto&& done){body->reaction=0;role->protectUntil=0;
+                for(int i=0;i<int(seconds*20)&&!done();i++){h.player.pos=at;h.player.health=human->health=100;human->protectUntil=0;h.gameTime+=.05f;h.pvpUpdate(.05f);}};
+            body->pos=role->pos={0,0,12};body->yaw=0;body->vel={};body->mind=BotMind();body->path.clear();role->infection.nextSpit=0;
+            stand({0,0,-6},6,[&](){return !h.pvpm.infection.spit.empty();});
+            const bool thrown=!h.pvpm.infection.spit.empty()&&h.pvpm.infection.spit[0].owner==id;
+            check(thrown&&length(h.pvpm.infection.spit[0].pos-h.player.pos)<9,"a Spitter bot winds up a throw near a human in view");
+            h.pvpUpdate(.05f);check(thrown&&body->atkKind==3,"the throw plays the spit animation");
+            h.pvpm.infection.spit.clear();const int struck=role->shots;body->pos=role->pos={0,0,0};body->yaw=0;role->infection.nextStrike=0;role->infection.nextSpit=h.pvpm.t+100;
+            bool clawed=false;stand({0,0,-1.6f},6,[&](){return clawed=human->health<100||body->attackT>0;});
+            check(clawed&&role->shots>struck,"a Spitter bot still claws up close");
+        }
+        h.pvpStop();h.net.leave();
+    }
 
     g.pvpStop();if(original)pvpRegisterRules(0,savedRules);else pvpClearRules(0);
     prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;g_set=settings;

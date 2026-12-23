@@ -1,5 +1,4 @@
 #include "game.h"
-#include "phase4.h"
 #include "death_race_cockpit.h"
 #include "screen_ao.h"
 #include "hunt_props.h"
@@ -20,8 +19,6 @@
 #include "models.h"
 #include "extraction_assets.h"
 #include "gfx_perf.h"
-#include "phase7.h"
-#include "instance_batch.h"
 #include "dshk.h"
 #include "level_kit.h"
 #include "pvp_visibility.h"
@@ -31,7 +28,6 @@
 #include <cstdio>
 #include <string>
 #include <algorithm>
-#include <map>
 
 static const Vec4 C_WHITE(0.92f, 0.94f, 0.93f, 1.0f);
 static const Vec4 C_DIM(0.62f, 0.68f, 0.66f, 0.9f);
@@ -246,9 +242,8 @@ void Game::render() {
         fwd = aerial?gunshipCameraForward():cameraForward();
         if(deathRaceOn()&&state==ST_PLAY&&!aerial&&!freecam){
             if(const auto* car=deathRaceVehicle(pvpLocalId(),true)){
-                // rayBallistic (world geometry), not lineOfSight: smoke must not shove the camera.
                 const auto cam=deathRaceViewCamera(*car,race.roleOf(pvpLocalId()),player.yaw,player.pitch,camPos,fwd,
-                    [this](const Vec3& o,const Vec3& d,float m,float& t){Vec3 n;return rayBallistic(o,d,m,t,n);});
+                    [this](const Vec3& o,const Vec3& d,float m,float& t){Vec3 n;return rayBallistic(o,d,m,t,n);});   // world geometry only: smoke must not shove the camera
                 camPos=cam.pos;fwd=cam.forward;
             }
         }
@@ -380,10 +375,7 @@ void Game::render() {
     sceneFrame.vp=vp;sceneFrame.camPos=camPos;
     beginArmoryGlassFrame(*this);
     gfxperf::passBegin(GP_DEPTH);
-    // Phase 4 (#16): depth prepass skipped on LOW/MEDIUM when perf scaling
-    // is on (host toggle). AO below already follows its quality policy.
-    const p4::PerfTier p4Tier = p4::perfTier(gfxQuality, matchApplied.perfScaling);
-    if(!(dbg&8) && p4Tier.depthPrepass) {
+    if(!(dbg&8)) {
         const bool aerialBsp=aerial&&dust2Active();
         if(aerialBsp)glDisable(GL_CULL_FACE);
         glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
@@ -398,7 +390,7 @@ void Game::render() {
     gfxperf::passEnd(GP_DEPTH);
     gfxperf::passBegin(GP_AO);
     screenAoRender(usePost?post.sceneFbo:0,usePost&&!(dbg&8)?post.sceneDepth:0,
-                   usePost?post.w:width,usePost?post.h:height,usePost?post.rw:width,usePost?post.rh:height,proj,p4Tier.ao?gfxQuality:0);
+                   usePost?post.w:width,usePost?post.h:height,usePost?post.rw:width,usePost?post.rh:height,proj,gfxQuality);
     gfxperf::passEnd(GP_AO);
     gfxperf::passBegin(GP_WORLD);
     if (!(dbg & 8)) drawScene(vp, view, camPos);
@@ -565,9 +557,6 @@ void Game::drawShadowCasters() {
                 if(!p->huntVisible||(!net.isHost()&&netSnapshotAge(p->huntSeen)>.6f)||!huntCanObserve(pvpLocalId(),h.id))continue;
                 huntDrawProp(shadowShader,h,{p->rx,p->ry,p->rz},hunt.clock,true);
             }
-            else if(!net.active()||net.isHost()){   // bot prop: authoritative body, host/solo only
-                if(const auto* q=pvpm.find(h.id))huntDrawProp(shadowShader,h,q->pos,hunt.clock,true);
-            }
         }
     }
     Mat4 id;
@@ -593,6 +582,7 @@ void Game::drawShadowCasters() {
         if(!cascadedShadowCasterVisible(g_vegetationFrame.cascades,g_vegetationFrame.shadowCascade,g_vegetationFrame.camera,sunDir,
                                        casterCenter-Vec3(casterRadius),casterCenter+Vec3(casterRadius),-2.f))continue;
         if(extractionDrawImported(e,gameTime,shadowShader,true))continue;
+        { Enemy view; if(zombieImportedView(e,view)&&extractionDrawImported(view,gameTime,shadowShader,true))continue; }
         const float dx = e.pos.x - cp.x, dz = e.pos.z - cp.z;
         const bool farCaster = dx * dx + dz * dz > 40.0f * 40.0f;           // small bits do not show in a distant shadow
         drawEnemyParts(e, [&](const Mat4& m, int mat) {
@@ -798,11 +788,8 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     }
 
     dshkDraw();             // dshk.cpp: the emplaced DShK 38 while the player is on it
-    modesDrawWorld();
-    nmDrawWorld();
-    p6DrawWorld();   // Phase 6 case/truck/cars/event markers
-    p5DrawWorld();   // Phase 5 ring/ropes/big heads/decoys
-    p7DrawWorld();   // Phase 7 emote poses + editor layout pieces/ghost
+    skyfallDrawWorld();
+    modesDrawWorld();       // modes_glue.cpp: dog tags, crates, sentries, bomb, hardpoint pillars (no-op without a PvP match)
     waveSupportDrawWorld();
     coopTacticsDrawWorld();
 
@@ -843,37 +830,28 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
 
     // (enemy animation state is advanced in updateEnemies - logic tick, so stride follows real distance travelled)
     const Vec3 ecam = gunshipActive()?gunshipCameraPos():cameraPos();
-    // Phase 7 #15 enemy draw-call merge: collect soldier parts, group by
-    // (mesh, slot, texture, surface, heat, quantized colour) and issue one
-    // instanced draw per group. Held weapons / muzzle flash / creature and
-    // signature meshes stay individual fallback draws. Toggle OFF restores
-    // the per-part path (with the old far LOD only).
-    struct P7Part { p7::DrawKey key; Mat4 model; Vec3 col; };
-    std::vector<P7Part> p7Parts;
-    int p7Fallback = 0;
-    const bool p7Batch = matchApplied.enemyBatching;
     for (auto& e : enemies) {
         if(christmasOn()&&e.pvpBotId)continue;
-        // Bot props have no net peer to carry their disguise mesh: draw the
-        // prop here and never the operator body underneath it.
-        if(huntOn()&&e.pvpBotId&&huntPlayerDisguised(hunt,e.pvpBotId)){
-            if(e.alive&&enemyInFrustum(g_camFrustum,e))huntDrawProp(sceneShader,*hunt.find(e.pvpBotId),e.pos,hunt.clock);
-            continue;
-        }
-        if (!enemyInFrustum(g_camFrustum, e)) continue;
+        if (!enemyInFrustum(g_camFrustum, e)) continue;          // outside the view frustum: skip all its part draws
         if(e.creature>=0) {
+            // Imported UV surfaces need the normal/roughness material variant.
+            // Existing soldiers retain their original lightweight actor shader.
             actorShader(actorVariant==3?1:0);
             sceneShader.set1f("uHeat",e.alive?1.f:0.f);
             if(extractionDrawImported(e,gameTime,sceneShader,false))continue;
+        }
+        if(Enemy view; zombieImportedView(e,view)) {
+            actorShader(actorVariant==3?1:0);
+            sceneShader.set1f("uHeat",e.alive?1.f:0.f);
+            if(extractionDrawImported(view,gameTime,sceneShader,false))continue;
         }
         actorShader(actorVariant);
         sceneShader.set1f("uHeat",e.alive?1.f:0.f);
         sceneShader.set1i("uUseRough",0);
         sceneShader.set1f("uDetail",0.f);
         const float edx = e.pos.x - ecam.x, edz = e.pos.z - ecam.z;
-        const float eDist = std::sqrt(edx * edx + edz * edz);
-        const bool farE = eDist > 45.0f;
-        EnemyLook look = enemyLookForEnemy(e);
+        const bool farE = edx * edx + edz * edz > 45.0f * 45.0f;
+        EnemyLook look = enemyLookForEnemy(e);       // soldier type colours / special zombie skins (models.cpp)
         if (e.zombie) {
             bool brute = e.zKind == 2;
             if (e.zKind <= ZK_BRUTE) {
@@ -888,105 +866,60 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
             if(e.zVariant==2){look.col[SL_UNI]={.32f,.36f,.38f};look.col[SL_VEST]={.42f,.46f,.48f};look.col[SL_SKIN]={.25f,.31f,.22f};}
             if(e.zVariant==3)look.col[SL_ACCENT]={1.2f,.35f,.08f};
         }
-        if (!e.alive) look.col[SL_ACCENT] = look.col[SL_ACCENT] * 0.12f;
-        else if (e.tele > 0.0f || e.swell > 0.0f) {
+        if (!e.alive) look.col[SL_ACCENT] = look.col[SL_ACCENT] * 0.12f;                 // lights go out
+        else if (e.tele > 0.0f || e.swell > 0.0f) {                                       // telegraphs: markings flare (boss wind-up, sniper laser, exploder swell)
             float pulse = 0.5f + 0.5f * std::sin(gameTime * (e.swell > 0.0f ? 26.0f : 34.0f));
             look.col[SL_ACCENT] = look.col[SL_ACCENT] * (1.0f + 1.6f * std::max(e.tele, e.swell) * (0.5f + pulse));
         }
         float flash = e.hitFlash > 0.0f ? clampf(e.hitFlash / 0.12f, 0.0f, 1.0f) * 0.75f : 0.0f;
         bool dead = !e.alive;
+        int lastSlot = -1;      // cache material and imported surface together
+        GLuint lastSurfaceTex = 0;
         drawEnemyParts(e, [&](const Mat4& m, int id) {
-            if(drawHeldWeaponPart(m,id,e.presentation)){p7Fallback++;return;}
+            if(drawHeldWeaponPart(m,id,e.presentation)){lastSlot=-1;return;}
             if (id == ENEMY_FLASH_ID) {
                 sceneShader.set1i("uUseTex",0);sceneShader.set1i("uUseNormal",0);sceneShader.set1i("uOperatorSurface",0);
                 sceneShader.setMat4("uModel", m);
                 sceneShader.set3f("uBaseColor", Vec3(4.0f, 2.8f, 1.2f));
                 sphereMesh.draw();
-                p7Fallback++;
+                lastSlot = -1;
                 return;
             }
             int slot = enemyMeshSlot(id);
-            if (e.zombie && (slot == SL_GUN || slot == SL_METAL || slot == SL_HELM)) return;
-            if (p7Batch ? p7::enemySlotLodSkip(slot, eDist)
-                        : (farE && (slot == SL_GLOVE || slot == SL_METAL || slot == SL_GEAR))) return;
-            GLuint headTex = operatorHeadTextureForMesh(id);
+            if (e.zombie && (slot == SL_GUN || slot == SL_METAL || slot == SL_HELM)) return;   // no weapons or helmets on the dead
+            if (farE && (slot == SL_GLOVE || slot == SL_METAL || slot == SL_GEAR)) return;      // sub-pixel bits of a far enemy
+            sceneShader.setMat4("uModel", m);
+            GLuint headTex = e.zombie ? 0 : operatorHeadTextureForMesh(id);   // no photo heads on the dead
             bool cloth = !e.zombie && (slot==SL_UNI || slot==SL_UNI2 || slot==SL_VEST || slot==SL_HELM);
             GLuint surfaceTex = headTex ? headTex : (cloth && e.worldWarFaction<0 ? texCamo.id : 0);
-            int surf = 0;
-            if (slot == SL_SKIN) surf = 1;
-            else if (slot == SL_UNI || slot == SL_UNI2 || slot == SL_VEST) surf = 2;
-            if (e.operatorId >= 0 && slot != SL_ACCENT && slot != SL_SKIN) surf = 2;
-            if(headTex && slot==SL_HELM) surf=3;
-            if(id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3) surf=0;
-            Vec3 col = (e.creature>=0 || headTex || (id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3)) ? Vec3(1,1,1) : look.col[slot];
-            if (dead) col = col * 0.72f;
-            if (flash > 0.0f && slot != SL_METAL && slot != SL_GUN) col = lerp(col, Vec3(0.95f, 0.22f, 0.16f), flash);
-            if (p7Batch && enemyMeshForId(id)) {
-                P7Part part;
-                part.key.mesh = id; part.key.slot = slot;
-                part.key.tex = surfaceTex; part.key.surface = surf;
-                part.key.heat = e.alive ? 1 : 0;
-                part.key.normalOn = (cloth && matMaps[MAT_SAND].normal.id) ? 1 : 0;
-                part.key.colQ[0] = p7::quantizeColor(col.x);
-                part.key.colQ[1] = p7::quantizeColor(col.y);
-                part.key.colQ[2] = p7::quantizeColor(col.z);
-                part.model = m; part.col = col;
-                p7Parts.push_back(part);
-                return;
+            if (slot != lastSlot || surfaceTex != lastSurfaceTex) {
+                lastSlot = slot; lastSurfaceTex = surfaceTex;
+                sceneShader.set1i("uUseTex",surfaceTex ? 1 : 0);
+                if(surfaceTex) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,surfaceTex); }
+                sceneShader.set1i("uUseNormal",cloth && matMaps[MAT_SAND].normal.id ? 1 : 0);
+                if(cloth) { glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D,matMaps[MAT_SAND].normal.id); }
+
+                // procedural skin grain / cloth weave: operators keep their existing slots, NPCs get the same subtle
+                // material break-up on skin and on the uniform / vest cloth (gear and metal stay flat-shaded)
+                int surf = 0;
+                if (slot == SL_SKIN) surf = 1;
+                else if (slot == SL_UNI || slot == SL_UNI2 || slot == SL_VEST) surf = 2;
+                if (e.operatorId >= 0 && slot != SL_ACCENT && slot != SL_SKIN) surf = 2;
+                if(headTex && slot==SL_HELM) surf=3;
+                if(id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3) surf=0;
+                sceneShader.set1i("uOperatorSurface", surf);
+
+                EnemySurface surface = enemySurfaceForSlot(slot);
+                sceneShader.set1f("uRoughness", surface.roughness);
+                sceneShader.set1f("uSpecular", surface.specular);
+
+                Vec3 col = (e.creature>=0 || headTex || (id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3)) ? Vec3(1,1,1) : look.col[slot];
+                if (dead) col = col * 0.72f;
+                if (flash > 0.0f && slot != SL_METAL && slot != SL_GUN) col = lerp(col, Vec3(0.95f, 0.22f, 0.16f), flash);
+                sceneShader.set3f("uBaseColor", col);
             }
-            sceneShader.setMat4("uModel", m);
-            sceneShader.set1i("uUseTex",surfaceTex ? 1 : 0);
-            if(surfaceTex) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,surfaceTex); }
-            sceneShader.set1i("uUseNormal",cloth && matMaps[MAT_SAND].normal.id ? 1 : 0);
-            if(cloth) { glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D,matMaps[MAT_SAND].normal.id); }
-            sceneShader.set1i("uOperatorSurface", surf);
-            EnemySurface surface = enemySurfaceForSlot(slot);
-            sceneShader.set1f("uRoughness", surface.roughness);
-            sceneShader.set1f("uSpecular", surface.specular);
-            sceneShader.set3f("uBaseColor", col);
             enemyDrawMesh(id);
-            p7Fallback++;
         });
-    }
-    {
-        std::vector<p7::DrawKey> keys;
-        keys.reserve(p7Parts.size());
-        for (const auto& part : p7Parts) keys.push_back(part.key);
-        const p7::MergeCount merged = p7::mergeCount(keys, p7Fallback);
-        gfxperf::enemyDrawsBefore = merged.before;
-        gfxperf::enemyDrawsAfter = merged.after;
-        std::sort(p7Parts.begin(), p7Parts.end(),
-                  [](const P7Part& a, const P7Part& b) { return a.key < b.key; });
-        static std::map<int, InstanceBatch> p7Batches;   // one buffer per mesh id
-        for (size_t i = 0; i < p7Parts.size();) {
-            size_t j = i;
-            std::vector<InstanceData> instances;
-            while (j < p7Parts.size() && p7Parts[j].key == p7Parts[i].key) {
-                InstanceData inst;
-                inst.model = p7Parts[j].model;
-                instances.push_back(inst);
-                j++;
-            }
-            const P7Part& first = p7Parts[i];
-            actorShader(actorVariant);
-            sceneShader.set1f("uHeat", first.key.heat ? 1.f : 0.f);
-            sceneShader.set1i("uUseRough", 0);
-            sceneShader.set1f("uDetail", 0.f);
-            sceneShader.set1i("uUseTex", first.key.tex ? 1 : 0);
-            if (first.key.tex) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, first.key.tex); }
-            sceneShader.set1i("uUseNormal", first.key.normalOn);
-            if (first.key.normalOn) { glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, matMaps[MAT_SAND].normal.id); }
-            sceneShader.set1i("uOperatorSurface", first.key.surface);
-            EnemySurface surface = enemySurfaceForSlot(first.key.slot);
-            sceneShader.set1f("uRoughness", surface.roughness);
-            sceneShader.set1f("uSpecular", surface.specular);
-            sceneShader.set3f("uBaseColor", first.col);
-            InstanceBatch& batch = p7Batches[first.key.mesh];
-            batch.upload(instances);
-            batch.draw(*enemyMeshForId(first.key.mesh), sceneShader);
-            i = j;
-        }
-        sceneShader.set1i("uInstanced", 0);
     }
 
     actorShader(actorVariant);
@@ -1034,8 +967,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         sceneShader.set1i("uFaceMask", 1);
         for (auto& e : enemies) {
         if(christmasOn()&&e.pvpBotId)continue;
-        if(huntOn()&&e.pvpBotId&&huntPlayerDisguised(hunt,e.pvpBotId))continue;
-            if (e.operatorId >= 0 || e.creature>=0) continue;
+            if (e.zombie || e.operatorId >= 0 || e.creature>=0) continue;   // no portrait sheet on the dead
             if (!enemyInFrustum(g_camFrustum, e)) continue;
             int fid = clampInt(enemyFaceFor(e), 0, FACE_COUNT - 1);
             if (!faceMeshes[fid].indexCount) continue;
@@ -1062,7 +994,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
 }
 
 void Game::drawEnemyParts(Enemy& e, const std::function<void(const Mat4&, int)>& part) {
-    enemyEmitParts(e, gameTime, !faceSheetOk, part);
+    enemyEmitParts(e, gameTime, !faceSheetOk || e.zombie, part);   // zombies: modelled features instead of the face sheet
 }
 
 // drawViewmodel lives in viewmodel.cpp
@@ -1076,31 +1008,13 @@ void Game::drawHUD(const Mat4& vp) {
         drawMenu();
         return;
     }
-    if (p7.photo) { p7Hud(); return; }   // Phase 7: HUD hidden in photo mode
-    if(pvpOn()&&pvpm.over){
-        if(p5.potmPlaying){   // Phase 5 ghost replay owns the screen, summary after
-            const float ui=hudUi((float)width,(float)height);
-            hud.rect(width*.5f-260*ui,54*ui,520*ui,58*ui,Vec4(.02f,.03f,.03f,.55f));
-            hud.centered(fontBig,width*.5f,60*ui,.45f*ui,Vec4(.96f,.94f,.88f,1),"PLAY OF THE MATCH");
-            hud.centered(fontSmall,width*.5f,92*ui,.42f*ui,Vec4(.95f,.62f,.24f,1),p5.potmName+"  -  SPACE TO SKIP");
-            return;
-        }
-        if(christmasOn())christmasHud();else if(evoReplayActive())evoReplayDrawHud();else if(trainOn()&&trainRt.resultAge<3.2f)trainDrawHud(vp);else if(pvpEvolutionOn()&&evolutionVictoryT>gameTime)pvpEvolutionHud();else pvpDrawSummary();return;}
+    if(pvpOn()&&pvpm.over){if(christmasOn()){christmasHud();drawSessionNotice();}else if(evoReplayActive())evoReplayDrawHud();else if(trainOn()&&trainRt.resultAge<3.2f)trainDrawHud(vp);else if(pvpEvolutionOn()&&evolutionVictoryT>gameTime)pvpEvolutionHud();else pvpDrawSummary();return;}
     if (pauseMenuOpen() && !(gameMode==MODE_EXTRACTION && ex.result)) {
         drawPause();
         if (keys[VK_TAB]) drawScoreboard();
         return;
     }
     if (gameMode == MODE_EXTRACTION && ex.result) { extractionDrawHud(vp); return; }
-    // NO HUD mutator: keep only damage feedback (flash, direction arcs via
-    // drawHudFx) and the scoreboard; pause/summary above already returned.
-    if (mutatorOn(mutators::NO_HUD) && state == ST_PLAY) {
-        if (player.damageFlash > 0.001f) hud.rect(0, 0, W, H, Vec4(0.55f, 0.04f, 0.02f, player.damageFlash * 0.30f));
-        drawLowHealthFx();
-        drawHudFx(vp);
-        if (keys[VK_TAB]) drawScoreboard();
-        return;
-    }
     if(gunshipActive()){gunshipDrawHud(vp);if(keys[VK_TAB])drawScoreboard();return;}
     auto thermalHint=[&]() {
         if(!thermalActive()||scopeFade>.5f||wpnMenuOpen)return;
@@ -1134,7 +1048,7 @@ void Game::drawHUD(const Mat4& vp) {
     { extern void tutorialDraw(Game&); tutorialDraw(*this); }   // tutorial prompt in the HUD prompt zone (tutorial_game.cpp)
     if(antiAirHandsBusy()&&state==ST_PLAY) {
         drawMinimap();hudDrawScoreBar();antiAirDrawHud(vp);drawHudFx(vp);airDrawHud(vp);
-        if(pvpOn()&&!christmasOn()){pvpDrawHud();nmHud();p5Hud();p6Hud();p7Hud();pvpDrawDroneHud(vp);}else{p6Hud();p7Hud();}
+        if(pvpOn()&&!christmasOn()){pvpDrawHud();skyfallDrawHud();pvpDrawDroneHud(vp);}
         if(gameMode==MODE_EXTRACTION)extractionDrawHud(vp);
         thermalHint();
         if(keys[VK_TAB])drawScoreboard();return;
@@ -1280,7 +1194,6 @@ void Game::drawHUD(const Mat4& vp) {
         }
 
         hudDrawEquipment();     // lethal / tactical / field upgrade cells
-        p4CaptionsDraw();       // Phase 4 captions
     }
     (void)def;
 
@@ -1323,7 +1236,6 @@ void Game::drawHUD(const Mat4& vp) {
         hud.centered(fontSmall, cx, cy + 40.0f * ui, 0.52f * ui, col, label);
     }
 
-    p7Hud();                // Phase 7 emote wheel / editor line
     drawHudFx(vp);          // hud_fx.cpp: damage numbers, hitmarker, direction arcs, kill feed, banners, wave summary card
     if (wpnMenuOpen && !lens) drawWeaponMenu();     // X quick menu (menu.cpp panel)
     if (!lens) upgDraw();                           // weapon upgrade menu / intermission prompt (upgrade.cpp)
@@ -1377,7 +1289,7 @@ void Game::drawHUD(const Mat4& vp) {
             if (s_helpOpen || intro) {
                 std::string t = "WASD MOVE   " + keyName(g_set.key[ACT_SPRINT]) + " SPRINT   " + keyName(g_set.key[ACT_CROUCH]) + " CROUCH   RMB AIM   " +
                                 keyName(g_set.key[ACT_RELOAD]) + " RELOAD   " + keyName(g_set.key[ACT_GRENADE]) + " GRENADE   " + keyName(g_set.key[ACT_GRENADE_TYPE]) +
-                                " GRENADE TYPE   " + keyName(g_set.key[ACT_KNIFE]) + " MELEE / SPRINT+JUMP+" + keyName(g_set.key[ACT_KNIFE]) + " DROPKICK (HALF STAMINA, KNOCKS DOWN)   " + keyName(g_set.key[ACT_THROWKNIFE]) + " THROW KNIFE   " + keyName(g_set.key[ACT_WEAPON_MENU]) + " WEAPONS   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
+                                " GRENADE TYPE   " + keyName(g_set.key[ACT_KNIFE]) + " MELEE   " + keyName(g_set.key[ACT_THROWKNIFE]) + " THROW KNIFE   " + keyName(g_set.key[ACT_WEAPON_MENU]) + " WEAPONS   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
                 if(deathRaceOn())t="WASD DRIVE   "+keyName(g_set.key[ACT_SPRINT])+" NITRO   "+keyName(g_set.key[ACT_JUMP])+" DRIFT   "+keyName(g_set.key[ACT_VEHICLE_SWAP])+" SWAP   "+keyName(g_set.key[ACT_GRENADE])+" PULSE   "+keyName(g_set.key[ACT_GRENADE_TYPE])+" GUARD   "+keyName(g_set.key[ACT_GRIP])+" HOOK   "+keyName(g_set.key[ACT_VEHICLE_OIL])+" OIL   "+keyName(g_set.key[ACT_KNIFE])+" CAMERA   HOLD "+keyName(g_set.key[ACT_PING])+" LOOK BACK   RMB AIM   "+keyName(g_set.key[ACT_VEHICLE_RESET])+" RECOVER   TAB SCORES";
                 if(knifeModeOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   HOLD "+keyName(g_set.key[ACT_THROWKNIFE])+" AIM / RELEASE TO THROW   WALK OVER BLADES TO RECOVER THEM   TAB SCORES   F1 HIDE";
                 if(rocketArenaOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   AIM DOWN / FIRE TO BLAST JUMP   "+std::string(knockoutOn()?"GOAL +5 / KILL +1":"MOST KILLS WINS")+"   TAB SCORES   F1 HIDE";
@@ -1417,19 +1329,26 @@ void Game::drawHUD(const Mat4& vp) {
     airDrawHud(vp);
     hudDrawKilledBy();hudDrawKillcam();
     palaceDrawHud();castelDrawHud(vp);trainDrawHud(vp);deathRaceHud();huntHud();juggernautHud();rocketRiotHud();knockoutHud();christmasHud();
-    if (pvpOn()&&!christmasOn()) { pvpDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
+    if (pvpOn()&&!christmasOn()) { pvpDrawHud();skyfallDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
     thermalHint();
     if (keys[VK_TAB] || (hfx.dbg & 2)) drawScoreboard();       // hold Tab: live scoreboard in every mode
-    if(net.status()==NET_LOST||net.status()==NET_FAILED) {
-        const auto& region=HL[HE_OBJECTIVE];
-        hud.rect(region.x,region.y,region.w,region.h,{.08f,.025f,.015f,.96f});
-        const std::string text=net.status()==NET_LOST?"RECONNECTING / BODY STILL IN MATCH / ESC MENU":"CONNECTION ENDED / ESC TO LEAVE";
-        const float scale=hudFit(.4f*ui,fontSmall.measure(text,.4f*ui),region.w-14*ui);
-        hud.centered(fontSmall,cx,region.y+5*ui,scale,{1,.8f,.4f,1},text);
-        if(net.status()==NET_FAILED&&!net.statusText().empty()) {
-            const std::string reason=net.statusText();
-            const float detailScale=hudFit(.32f*ui,fontSmall.measure(reason,.32f*ui),region.w-14*ui);
-            hud.centered(fontSmall,cx,region.y+23*ui,detailScale,{.95f,.9f,.84f,1},reason);
-        }
+    drawSessionNotice();
+}
+
+void Game::drawSessionNotice() {
+    if(net.status()!=NET_LOST&&net.status()!=NET_FAILED)return;
+    const HudLayout layout=hudLayout((float)width,(float)height);
+    const auto& region=layout[HE_OBJECTIVE];
+    const float ui=layout.ui,cx=width*.5f;
+    const int left=sessionEndLeft();
+    hud.rect(region.x,region.y,region.w,region.h,{.08f,.025f,.015f,.96f});
+    const std::string text=left<0?(pvpOn()&&pvpm.over?"HOST NOT ANSWERING / ENTER OR ESC: MENU":"RECONNECTING / BODY STILL IN MATCH / ESC MENU"):
+        "RETURNING TO MENU IN "+std::to_string(left)+" / ENTER: NOW";
+    const float scale=hudFit(.4f*ui,fontSmall.measure(text,.4f*ui),region.w-14*ui);
+    hud.centered(fontSmall,cx,region.y+5*ui,scale,{1,.8f,.4f,1},text);
+    const std::string reason=left<0?std::string():net.kickedText.empty()?net.statusText():net.kickedText;
+    if(!reason.empty()) {
+        const float detailScale=hudFit(.32f*ui,fontSmall.measure(reason,.32f*ui),region.w-14*ui);
+        hud.centered(fontSmall,cx,region.y+23*ui,detailScale,{.95f,.9f,.84f,1},reason);
     }
 }

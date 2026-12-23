@@ -329,12 +329,6 @@ const char* huntPropName(int kind){
 }
 const MeshBuilder& huntPropGeometry(int kind){auto& props=library();return allowedKind(kind)?props.geometry[kind]:props.emptyGeometry;}
 float huntPropHeight(int kind){return allowedKind(kind)?library().bounds[kind].mx.y:1.8f;}
-float huntPropRadius(int kind){
-    if(!allowedKind(kind))return .36f;
-    const auto& b=library().bounds[kind];
-    const float hx=std::max(std::fabs(b.mn.x),std::fabs(b.mx.x)),hz=std::max(std::fabs(b.mn.z),std::fabs(b.mx.z));
-    return clampf(std::sqrt(hx*hx+hz*hz),.18f,.53f);   // tiny props fit tiny gaps; biggest keep the old .53 hull
-}
 AABB huntPropBounds(int kind,const Vec3& pos,float yaw){
     if(!allowedKind(kind))return {pos,pos};
     const auto& bounds=library().bounds[kind];const Mat4 rotation=Mat4::rotationY(yaw);

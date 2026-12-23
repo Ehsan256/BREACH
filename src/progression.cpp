@@ -1,5 +1,4 @@
 #include "progression.h"
-#include "dropkick.h"
 #include "game.h"
 #include "weapon_logic.h"
 #include <windows.h>
@@ -142,9 +141,7 @@ static void makeChallenges(unsigned seed, bool weekly, ChallengeDef out[3]) {
     unsigned s = seed * 2654435761u + 977u;
     lcg(s); lcg(s);
     const float m = weekly ? 5.0f : 1.0f;
-    // slot 0: kills (any, or with one gun); slot 1: headshots or wave clears;
-    // slot 2: objectives, XP, or a fun-mode challenge (Infection / Evolution). Slot 2 is last, so its
-    // extra rolls never reshuffle slots 0-1 for a day already in progress.
+    // slot 0: kills (any, or with one gun); slot 1: headshots or wave clears; slot 2: objectives or XP
     {
         ChallengeDef c;
         if (lcg(s) % 2 == 0) { c.kind = CH_KILLS; c.target = (int)(pick(s, 30, 80, 10) * m); }
@@ -167,28 +164,8 @@ static void makeChallenges(unsigned seed, bool weekly, ChallengeDef out[3]) {
     }
     {
         ChallengeDef c;
-        const unsigned roll = lcg(s) % 3;
-        if (roll == 0) { c.kind = CH_OBJECTIVES; c.target = (int)(pick(s, 2, 5, 1) * m); }
-        else if (roll == 1) { c.kind = CH_XP; c.target = (int)(pick(s, 600, 1200, 200) * m); }
-        else switch (lcg(s) % 5) {   // weekly targets scale gentler than x5: these need whole matches, not kills
-            case 0: c.kind = CH_CONVERSIONS; c.target = pick(s, 2, 4, 1) * (weekly ? 3 : 1); break;
-            case 1: c.kind = CH_SURVIVE; c.target = pick(s, 90, 180, 30) * (weekly ? 4 : 1); break;
-            case 2: c.kind = CH_EVOLUTION; c.target = pick(s, 10, 20, 5) * (weekly ? 4 : 1); break;
-            case 3: c.kind = CH_FUN_WIN; c.param = 1; c.target = weekly ? 3 : 1; break;   // win Evolution
-            default: c.kind = CH_DROPKICK_KILLS; c.target = weekly ? 15 : 3; break;
-        }
-        // Phase 3 modes join slot 2 append-only: one roll in three swaps the
-        // fun challenge for a new-mode one; slots 0/1 never reshuffle.
-        if (roll == 2 && lcg(s) % 3 == 0) switch (lcg(s) % 8) {
-            case 0: c.kind = CH_RINGOUTS; c.target = pick(s, 5, 10, 1) * (weekly ? 4 : 1); break;
-            case 1: c.kind = CH_LOOT_BANKED; c.target = pick(s, 4, 8, 1) * (weekly ? 4 : 1); break;
-            case 2: c.kind = CH_EVOLVE_FORMS; c.target = pick(s, 2, 4, 1) * (weekly ? 3 : 1); break;
-            case 3: c.kind = CH_PROP_SURVIVE; c.target = weekly ? 3 : 1; break;
-            case 4: c.kind = CH_DERBY_WRECKS; c.target = pick(s, 2, 5, 1) * (weekly ? 3 : 1); break;
-            case 5: c.kind = CH_BLACKBOX_HOLD; c.target = pick(s, 30, 60, 10) * (weekly ? 3 : 1); break;
-            case 6: c.kind = CH_CONVOY_TRUCK; c.target = pick(s, 300, 900, 100) * (weekly ? 3 : 1); break;
-            default: c.kind = CH_FUN_WIN; c.param = 2 + (int)(lcg(s) % 7); c.target = weekly ? 3 : 1; break;
-        }
+        if (lcg(s) % 2 == 0) { c.kind = CH_OBJECTIVES; c.target = (int)(pick(s, 2, 5, 1) * m); }
+        else { c.kind = CH_XP; c.target = (int)(pick(s, 600, 1200, 200) * m); }
         c.reward = weekly ? 2200 : 450;
         out[2] = c;
     }
@@ -204,19 +181,6 @@ std::string challengeText(const ChallengeDef& c) {
         case CH_OBJECTIVES: snprintf(b, sizeof b, "COMPLETE %d OBJECTIVES", c.target); break;
         case CH_WEAPON_KILLS: snprintf(b, sizeof b, "GET %d KILLS WITH %s", c.target, wOk(c.param) ? WEAPONS[c.param].name : "A GUN"); break;
         case CH_XP: snprintf(b, sizeof b, "EARN %d XP", c.target); break;
-        case CH_CONVERSIONS: snprintf(b, sizeof b, "CONVERT %d SURVIVORS IN INFECTION", c.target); break;
-        case CH_SURVIVE: snprintf(b, sizeof b, "SURVIVE %d SECONDS IN INFECTION", c.target); break;
-        case CH_EVOLUTION: snprintf(b, sizeof b, "EARN %d EVOLUTION PROMOTIONS", c.target); break;
-        case CH_FUN_WIN: { static const char* names[] = {"INFECTION","EVOLUTION","SKYFALL","PROP PANIC","DEMOLITION DERBY","LOOT RUN","EVOLVE!","BLACK BOX","CONVOY AMBUSH"};
-            snprintf(b, sizeof b, "WIN %d %s MATCH%s", c.target, names[c.param >= 0 && c.param < 9 ? c.param : 0], c.target == 1 ? "" : "ES"); } break;
-        case CH_RINGOUTS: snprintf(b, sizeof b, "SCORE %d SKYFALL RING-OUTS", c.target); break;
-        case CH_LOOT_BANKED: snprintf(b, sizeof b, "BANK %d LOOT IN LOOT RUN", c.target); break;
-        case CH_EVOLVE_FORMS: snprintf(b, sizeof b, "REACH FORM %d IN EVOLVE!", c.target + 1); break;
-        case CH_PROP_SURVIVE: snprintf(b, sizeof b, "SURVIVE %d PROP PANIC HUNT%s AS A PROP", c.target, c.target == 1 ? "" : "S"); break;
-        case CH_DERBY_WRECKS: snprintf(b, sizeof b, "WRECK %d CARS IN DEMOLITION DERBY", c.target); break;
-        case CH_BLACKBOX_HOLD: snprintf(b, sizeof b, "HOLD THE BLACK BOX FOR %d SECONDS", c.target); break;
-        case CH_CONVOY_TRUCK: snprintf(b, sizeof b, "DEAL %d CLAW DAMAGE TO THE CONVOY TRUCK/CARS", c.target); break;
-        case CH_DROPKICK_KILLS: snprintf(b, sizeof b, "GET %d DROPKICK KILLS (SPRINT, JUMP, MELEE)", c.target); break;
         default: snprintf(b, sizeof b, "?"); break;
     }
     return b;
@@ -231,11 +195,11 @@ static int chNote(Profile& p, int kind, int weapon, int amount, int day) {
     dailyChallenges(day, d); weeklyChallenges(weekNumber(day), w);
     int bonus = 0;
     for (int i = 0; i < 3; i++) {
-        if (!p.ddone[i] && d[i].kind == kind && ((kind != CH_WEAPON_KILLS && kind != CH_FUN_WIN) || d[i].param == weapon)) {
+        if (!p.ddone[i] && d[i].kind == kind && (kind != CH_WEAPON_KILLS || d[i].param == weapon)) {
             p.dprog[i] += amount;
             if (p.dprog[i] >= d[i].target) { p.dprog[i] = d[i].target; p.ddone[i] = true; bonus += d[i].reward; }
         }
-        if (!p.wdone[i] && w[i].kind == kind && ((kind != CH_WEAPON_KILLS && kind != CH_FUN_WIN) || w[i].param == weapon)) {
+        if (!p.wdone[i] && w[i].kind == kind && (kind != CH_WEAPON_KILLS || w[i].param == weapon)) {
             p.wprog[i] += amount;
             if (p.wprog[i] >= w[i].target) { p.wprog[i] = w[i].target; p.wdone[i] = true; bonus += w[i].reward; }
         }
@@ -254,7 +218,6 @@ AwardResult award(Profile& p, int ev, int weapon, int wave, int day) {
     if (ev == XPE_KILL || ev == XPE_PVP_KILL) {
         p.kills++;
         bonus += cnt(chNote(p, CH_KILLS, weapon, 1, day));
-        if (weapon == dropkick::WEAPON) bonus += cnt(chNote(p, CH_DROPKICK_KILLS, weapon, 1, day));
         if (wOk(weapon)) bonus += cnt(chNote(p, CH_WEAPON_KILLS, weapon, 1, day));
     } else if (ev == XPE_HEADSHOT) { p.headshots++; bonus += cnt(chNote(p, CH_HEADSHOTS, weapon, 1, day)); }
     else if (ev == XPE_OBJECTIVE) { p.objectives++; bonus += cnt(chNote(p, CH_OBJECTIVES, weapon, 1, day)); }
@@ -268,16 +231,6 @@ AwardResult award(Profile& p, int ev, int weapon, int wave, int day) {
     r.bonusXp = bonus; r.challengesDone = done;
     r.levelAfter = p.level();
     armory::refreshUnlocks(p);
-    return r;
-}
-AwardResult noteChallenge(Profile& p, int kind, int param, int amount, int day) {
-    AwardResult r;
-    rollover(p, day);
-    r.levelBefore = p.level();
-    if (amount > 0) r.bonusXp = chNote(p, kind, param, amount, day);
-    if (r.bonusXp > 0) { r.challengesDone = 1; p.xp += r.bonusXp; }
-    r.levelAfter = p.level();
-    if (r.bonusXp > 0) armory::refreshUnlocks(p);
     return r;
 }
 void noteDeath(Profile& p) { p.deaths++; }

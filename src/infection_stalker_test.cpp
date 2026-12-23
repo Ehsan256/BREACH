@@ -299,7 +299,7 @@ int runInfectionStalkerTests(Game&){
     logLine("[stalker] actual Elm Court ceiling routes %d/%d",accepted,panes);
     check("outside attachment finds ceilings through every Elm Court glass opening",panes==20&&accepted==20);
     check("actual G movement reaches all twenty real Elm ceilings",arrivals==20);
-    for(const char* key:{"wooden_palace","frostlight_infected","the_train"}){
+    for(const char* key:{"frostlight_infected"}){
         const auto* level=mapDefByKey(key);h.mapIndex=level->id;h.buildLevel();int moved=0,scans=0;
         for(const auto& box:h.colliders){
             const Vec3 size=box.size();const int axis=size.x<size.z?0:2;const float depth=(&size.x)[axis],width=axis==0?size.z:size.x;

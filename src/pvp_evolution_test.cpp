@@ -7,12 +7,13 @@
 #include <string>
 
 int runPvpEvolutionGameTests(Game&);
+bool pvpEvolutionGunEligible(int weapon);
 
 int runPvpEvolutionTests(Game& testGame) {
     int passed=0,failed=0;
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[evolutiontest] %s %s",ok?"PASS":"FAIL",name);};
     bool completeRemixes=true;std::set<int> available;
-    for(unsigned seed=1;seed<=128;seed++)for(int count:{10,20,30,40}) {
+    for(unsigned seed=1;seed<=128;seed++)for(int count:{20,30,40}) {
         for(int round=0;round<PVP_EVOLUTION_ROTATIONS;round++){
             std::set<int> rotation;
             for(int i=0;i<count;i++){int w=pvpEvolutionWeapon(round*count+i,seed,count);
@@ -21,24 +22,14 @@ int runPvpEvolutionTests(Game& testGame) {
         completeRemixes&=pvpEvolutionWeapon(pvpEvolutionStageCount(count)-1,seed,count)==W_KATANA;
     }
     check("128 deterministic remixes preserve two unique gun rotations and final Katana",completeRemixes);
-    bool shaped=true;
-    for(unsigned seed=1;seed<=256;seed++)for(int count:{10,20,30,40}) {
-        for(int round=0;round<PVP_EVOLUTION_ROTATIONS;round++) {
-            int launchers=0,hard=0;
-            for(int i=0;i<count;i++) {
-                const int w=pvpEvolutionWeapon(round*count+i,seed,count);
-                launchers+=WEAPONS[w].kind==2;hard+=pvpEvolutionHardStage(w);
-                if(i<2||i==count-1)shaped&=!pvpEvolutionHardStage(w);
-                if(i+1<count)shaped&=!(pvpEvolutionHardStage(w)&&pvpEvolutionHardStage(pvpEvolutionWeapon(round*count+i+1,seed,count)));
-            }
-            shaped&=launchers<=count/10&&hard<=(count+2)/3;
-        }
-        shaped&=pvpEvolutionWeapon(count-1,seed,count)!=pvpEvolutionWeapon(count,seed,count);
-        shaped&=pvpEvolutionStageCount(count)==2*count+1;
-    }
-    check("shaped rotations never open, cluster or close on hard guns and cap launchers",shaped);
-    check("ten-gun short race is a valid host choice",pvpEvolutionGunCount(10)==10&&pvpEvolutionStageCount(10)==21&&pvpEvolutionGunCount(15)==20);
-    check("random baskets cover the full registered firearm roster",available.size()==WEAPON_COUNT-1);
+    bool trimmed=true;int eligible=0;
+    for(int w=0;w<WEAPON_COUNT;w++){eligible+=pvpEvolutionGunEligible(w);trimmed&=pvpEvolutionGunEligible(w)==(available.count(w)!=0);}
+    check("random baskets cover exactly the trimmed roster, enough for forty unique guns",trimmed&&eligible==42&&(int)available.size()==eligible);
+    for(int w=W_EXP_HARRIER;w<=W_EXP_FUSEBOX;w++)trimmed&=!available.count(w);
+    for(int w:{(int)W_FLINTKNOCK,(int)W_ARSENAL_RV_01,(int)W_ARSENAL_RV_04,(int)W_ARSENAL_SP_01,(int)W_ARSENAL_SP_02,(int)W_ARSENAL_SP_03,(int)W_ARSENAL_AR_01,(int)W_ARSENAL_SR_01})
+        trimmed&=!available.count(w);
+    for(int w:{(int)W_M4,(int)W_MP7,(int)W_SPAS,(int)W_M24,(int)W_M134,(int)W_DEAGLE,(int)W_M320,(int)W_RPG})trimmed&=available.count(w)!=0;
+    check("expansion, clone, retired and sightless guns stay out while every class remains",trimmed);
     bool shotgunCurve=true;
     for(int w:{(int)W_SPAS,(int)W_THUNDER,(int)W_COACH}) {
         shotgunCurve&=pvpEvolutionDamageMultiplier(w,0)==5&&pvpEvolutionDamageMultiplier(w,6)==5&&
@@ -92,7 +83,7 @@ int runPvpEvolutionTests(Game& testGame) {
     check("rematch preserves chosen identity but resets all previous kills and stages",m.find(1)->name=="RACER"&&m.find(1)->team==0&&m.find(1)->kills==0&&m.find(1)->deaths==0&&m.find(1)->score==0&&m.find(1)->evolutionStage==0);
     const int previousGun=m.evolutionWeapon(0);m.kill(1,2,false,previousGun);m.spawnNow(2,los);m.t+=3;
     m.kill(1,1,false,-1);const int retainedStage=m.find(1)->evolutionStage;
-    check("suicide demotes one stage instead of buying a free reposition",retainedStage==0&&m.find(1)->score==0&&m.find(1)->deaths==1);
+    check("suicide cannot promote or roll back the current stage",retainedStage==1&&m.find(1)->score==1&&m.find(1)->deaths==1);
     m.tick(1.99f,los);check("Evolution retains the two-second death delay",!m.find(1)->alive);
     m.tick(.02f,los);check("respawn keeps the earned weapon stage",m.find(1)->alive&&m.find(1)->evolutionStage==retainedStage);
     const int scoreBefore=m.find(1)->score;
@@ -252,76 +243,6 @@ int runPvpEvolutionTests(Game& testGame) {
           race.find(1)->health==40&&race.find(1)->evolution.event==0&&race.find(2)->evolution.deathsAtStage==0&&
           race.evolutionReloadScale(1)==1&&race.evolutionLeader()==-1&&!race.evolutionPulseActive());
 
-    // Melee demotion, suicide demotion, snowball and comeback-gap rules.
-    ready();race.find(1)->evolutionStage=5;race.find(1)->score=5;race.find(1)->health=40;
-    race.find(2)->evolutionStage=7;race.find(2)->score=7;race.find(2)->evolution.deathsAtStage=2;
-    auto bash=race.kill(1,2,false,PVP_EVOLUTION_MELEE_WEAPON);
-    check("gun-bash kill demotes the victim one stage and never advances or heals the attacker",
-          bash.valid&&bash.credited&&bash.killerScore==0&&race.find(2)->evolutionStage==6&&race.find(2)->score==6&&
-          race.find(2)->evolution.deathsAtStage==0&&race.find(1)->evolutionStage==5&&race.find(1)->health==40&&
-          race.find(1)->evolution.event==0&&race.find(1)->kills==1);
-    ready();race.find(2)->evolutionStage=PVP_EVOLUTION_STAGES-1;race.find(2)->score=PVP_EVOLUTION_STAGES-1;
-    race.kill(1,2,false,PVP_EVOLUTION_MELEE_WEAPON);
-    check("bashing the finalist strips the katana back to the last gun",
-          race.find(2)->evolutionStage==PVP_EVOLUTION_STAGES-2&&!race.over);
-    ready();race.find(1)->evolutionStage=PVP_EVOLUTION_STAGES-1;
-    check("a finalist cannot bash instead of winning with the katana",
-          !race.kill(1,2,false,PVP_EVOLUTION_MELEE_WEAPON).valid&&race.find(2)->alive);
-    ready();race.kill(1,2,false,PVP_EVOLUTION_MELEE_WEAPON);
-    check("melee demotion floors at the first gun",race.find(2)->evolutionStage==0&&race.find(2)->score==0);
-    ready();race.find(1)->evolutionStage=PVP_EVOLUTION_STAGES-1;race.find(1)->score=PVP_EVOLUTION_STAGES-1;
-    race.kill(-1,1,false,-1);
-    check("a finalist fall or suicide sheds the katana mark by demoting",
-          race.find(1)->evolutionStage==PVP_EVOLUTION_STAGES-2&&race.find(1)->evolution.deathsAtStage==0);
-    ready();race.find(1)->evolutionStage=8;race.find(2)->evolutionStage=4;race.find(3)->evolutionStage=5;
-    race.find(1)->health=40;frag(1,2);
-    check("a leader three or more stages clear heals only 10 per promotion",
-          race.find(1)->evolutionStage==9&&race.find(1)->health==50&&race.find(1)->evolution.heal==10);
-    ready();race.find(1)->evolutionStage=7;race.find(2)->evolutionStage=4;race.find(3)->evolutionStage=5;
-    race.find(1)->health=40;frag(1,2);
-    check("a leader inside three stages keeps the ordinary 25-health momentum",
-          race.find(1)->health==65&&race.find(1)->evolution.heal==25);
-    ready();race.find(2)->evolutionStage=6;race.find(1)->evolution.deathsAtStage=2;
-    const bool gapHelp=race.evolutionReloadScale(1)==.8f;
-    race.find(2)->evolutionStage=4;
-    check("a racer five stages behind earns comeback reload after two deaths, not three",
-          gapHelp&&race.evolutionReloadScale(1)==1.f);
-    // Demotion snapshots: adopted on the respawn life, rejected same-life.
-    ready();race.find(1)->evolutionStage=6;race.find(1)->score=6;race.find(1)->life=3;
-    auto demoted=race.snapshot();demoted.seq=900;demoted.pl[0].evolutionStage=5;demoted.pl[0].score=5;demoted.pl[0].life=4;
-    PvpMatch demotionMirror;demotionMirror.active=true;demotionMirror.rules=&r;
-    auto beforeDemotion=race.snapshot();beforeDemotion.seq=899;
-    demotionMirror.apply(beforeDemotion);demotionMirror.apply(demoted);
-    check("a demoted stage is adopted with the respawn life",
-          demotionMirror.find(1)->evolutionStage==5&&demotionMirror.find(1)->score==5&&demotionMirror.find(1)->life==4);
-    auto staleDemotion=demoted;staleDemotion.seq=901;staleDemotion.pl[0].evolutionStage=4;staleDemotion.pl[0].score=4;
-    demotionMirror.apply(staleDemotion);
-    check("a same-life stage rollback is still rejected as stale",
-          demotionMirror.find(1)->evolutionStage==5);
-    // Unsafe respawns get the extra protected second; safe ones do not.
-    ready();
-    for(auto& p:race.pl){p.pos={0,0,0};}
-    auto alwaysLos=[](const Vec3&,const Vec3&){return true;};
-    race.spawnNow(1,alwaysLos);
-    const float unsafeProtect=race.find(1)->protectUntil-race.t;
-    race.spawnNow(1,los);
-    const float safeProtect=race.find(1)->protectUntil-race.t;
-    check("an Evolution respawn with no safe candidate gets three protected seconds",
-          std::fabs(unsafeProtect-3.f)<.001f&&std::fabs(safeProtect-2.f)<.001f);
-    // The 10-gun short race survives snapshot encoding like the longer ones.
-    PvpMatch shortRace;shortRace.evolutionGunsPerRotation=10;
-    shortRace.addPlayer(1,0,"SHORT A");shortRace.addPlayer(2,0,"SHORT B");
-    shortRace.start(r,PVP_EVOLUTION);
-    PvpSnapshot shortDecoded;
-    matchset::Config shortConfig;shortConfig.evolutionGunsPerRotation=10;shortConfig.clamp();
-    matchset::Config invalidConfig;invalidConfig.evolutionGunsPerRotation=15;invalidConfig.clamp();
-    check("match settings keep the 10-gun choice and reject in-between sizes",
-          shortConfig.evolutionGunsPerRotation==10&&invalidConfig.evolutionGunsPerRotation==20);
-    check("ten-gun short race runs 21 stages and round-trips the wire",
-          shortRace.evolutionStageCount()==21&&shortRace.evolutionWeapon(20)==W_KATANA&&
-          pvpDecodeState(pvpEncodeState(shortRace.snapshot()).c_str(),shortDecoded)&&
-          shortDecoded.evolutionGunsPerRotation==10);
-
     struct Restore {prog::Profile p=prog::g_prof;bool dirty=prog::g_profDirty,ro=prog::g_profReadOnly;Settings s=g_set;decltype(g_upgLocal) upgrades=g_upgLocal;~Restore(){g_upgLocal=upgrades;prog::g_prof=p;prog::g_profDirty=dirty;prog::g_profReadOnly=ro;g_set=s;}} restore;
     prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     auto fixture=std::make_unique<Game>();Game& g=*fixture;
@@ -349,17 +270,6 @@ int runPvpEvolutionTests(Game& testGame) {
             const int assigned=g.pvpm.evolutionWeapon(0);
             const float expectedHealth=100-5*pvpEvolutionDamageMultiplier(assigned,length(victim.pos));
             check("assigned firearm damage reaches authoritative health",g.pvpDamage(shooter,99,5,false,{},assigned)&&std::fabs(victim.health-expectedHealth)<.001f);
-            // Gun-bash damage is host-clamped and dealing it ends the
-            // attacker's own spawn protection at once.
-            victim.health=100;victim.armor=0;victim.evolutionStage=3;victim.score=3;
-            g.pvpm.find(shooter)->protectUntil=g.pvpm.t+2;
-            const bool bashed=g.pvpDamage(shooter,99,500,false,{},PVP_EVOLUTION_MELEE_WEAPON);
-            check("host gun-bash clamps to 55 and ends attacker spawn protection",
-                  bashed&&std::fabs(victim.health-45)<.001f&&!g.pvpm.isProtected(shooter));
-            const bool bashKill=g.pvpDamage(shooter,99,55,false,{},PVP_EVOLUTION_MELEE_WEAPON);
-            check("host gun-bash kill demotes without advancing the attacker",
-                  bashKill&&!victim.alive&&victim.evolutionStage==2&&g.pvpm.find(shooter)->evolutionStage==0);
-            victim.health=expectedHealth;victim.alive=true;
             victim.regenPerk=PERK_REGEN;victim.perkLife=1;victim.lastDamage=6;
             g.pvpTickVitals(.1f);
             check("Evolution uses ordinary regeneration even if a peer reports a perk",std::fabs(victim.health-(expectedHealth+1.6f))<.001f);

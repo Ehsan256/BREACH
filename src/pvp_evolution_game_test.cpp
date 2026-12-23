@@ -19,7 +19,7 @@ int runPvpEvolutionGameTests(Game&) {
     check("unassigned weapons are empty and ordinary grenades unavailable",exclusive&&g.grenadeCount(GT_FRAG)==0&&g.grenadeCount(GT_FLASH)==0&&g.grenadeCount(GT_SMOKE)==0);
     g.switchWeapon((first+1)%WEAPON_COUNT);g.pressed['X']=true;g.updateWeaponMenu(.1f);g.pressed['X']=false;
     check("number-key and quick-menu switching cannot leave the ladder",g.curWeapon==first&&!g.wpnMenuOpen);
-    g.melee();check("gun-bash swings in Evolution but cannot substitute for the assigned gun",g.meleeTimer>0&&g.curWeapon==first);g.meleeTimer=0;
+    g.melee();check("quick knife cannot substitute for the assigned gun",g.meleeTimer==0);
     g.grenadeType=GT_FRAG;g.throwGrenade();check("frag input cannot create a hidden explosive",g.grenadesList.empty());
     g.cycleGrenadeType();g.throwGrenade();
     check("Evolution retains the existing drone ability",g.grenadeType==GT_DRONE&&g.pvpDroneCharges==2&&g.pvpDroneScanning());
@@ -37,18 +37,11 @@ int runPvpEvolutionGameTests(Game&) {
     check("final stage can perform the real katana swing",g.meleeTimer>0&&g.curWeapon==W_KATANA);
     // Random baskets need not contain any particular firearm. Give isolated
     // mechanic fixtures a deterministic seed that assigns the requested gun.
-    // Shaped rotations never open with a hard gun (launcher/shotgun/sniper),
-    // so fixtures locate the stage that assigns the requested weapon.
     auto seedFirst=[&](int wi){
-        unsigned seed=1;int stage=0;
-        if(!pvpEvolutionHardStage(wi)){while(pvpEvolutionWeapon(0,seed,g.pvpm.evolutionGunsPerRotation)!=wi)++seed;}
-        else for(;;++seed){for(stage=0;stage<pvpEvolutionStageCount(g.pvpm.evolutionGunsPerRotation)-1;stage++)
-            if(pvpEvolutionWeapon(stage,seed,g.pvpm.evolutionGunsPerRotation)==wi)break;
-            if(stage<pvpEvolutionStageCount(g.pvpm.evolutionGunsPerRotation)-1)break;}
-        g.pvpm.evolutionSeed=seed;g.pvpm.find(id)->evolutionStage=stage;g.pvpEvolutionSyncLoadout();
-        return stage;
+        unsigned seed=1;while(pvpEvolutionWeapon(0,seed,g.pvpm.evolutionGunsPerRotation)!=wi)++seed;
+        g.pvpm.evolutionSeed=seed;g.pvpm.find(id)->evolutionStage=0;g.pvpEvolutionSyncLoadout();
     };
-    const int rifleStage=seedFirst(W_AK);
+    seedFirst(W_AK);const int rifleStage=0;
     g.meleeTimer=0;g.pvpm.find(id)->evolutionStage=rifleStage;g.pvpEvolutionSyncLoadout();
     int gun=g.curWeapon;g.weapons[gun].mag--;g.weapons[gun].reserve--;int reserve=g.weapons[gun].reserve;
     g.pvpEvolutionSyncLoadout();g.updateWeapons(0);
@@ -144,7 +137,7 @@ int runPvpEvolutionGameTests(Game&) {
     // Fire and normally reload past the launcher's finite life budget.
     // Keep projectile damage outside this isolated ammunition fixture; the UDP
     // test below uses actual unarmed impacts against the map's floor.
-    const int launcherStage=seedFirst(W_M320);
+    seedFirst(W_M320);const int launcherStage=0;
     g.pvpm.find(id)->evolutionStage=launcherStage;g.pvpEvolutionSyncLoadout();g.clearGameplayInput();
     g_set.autoReload=true;g.player.sprinting=false;g.player.vel={};g.pvpDroneLaunchT=0;
     auto weaponTick=[&](int frames){for(int i=0;i<frames;i++){g.gameTime+=.02f;g.updateWeapons(.02f);}};
@@ -197,36 +190,6 @@ int runPvpEvolutionGameTests(Game&) {
     const bool burstDeath=g.pvpDamage(-1,id,1000,false,g.player.pos,-1)&&g.state==ST_DEAD&&g.weapons[W_TRIDENT].burstLeft==0;
     g.pvpm.t+=3;g.gameTime+=3;g.player.deathTimer=3;g.pvpSpawnLocal();shots=g.hfx.stats.shotsFired;weaponTick(20);
     check("actual death and respawn cannot retain pending burst shots from the previous life",burstDeath&&g.hfx.stats.shotsFired==shots&&g.weapons[W_TRIDENT].burstLeft==0);
-    for(int wi=W_EXP_HARRIER;wi<=W_EXP_FUSEBOX;wi++){
-        selectWeapon(wi);g.grenadesList.clear();
-        const int beforeShots=g.hfx.stats.shotsFired;
-        g.mouseDown[0]=g.mousePressed[0]=true;weaponTick(1);g.mouseDown[0]=g.mousePressed[0]=false;
-        const bool discharged=g.weapons[wi].mag==WEAPONS[wi].magSize-1&&g.weapons[wi].cooldown>0&&
-            (isArsenalLauncher(wi)?g.grenadesList.size()==1:g.hfx.stats.shotsFired==beforeShots+1);
-        g.mouseDown[0]=g.mousePressed[0]=true;weaponTick(1);g.mouseDown[0]=g.mousePressed[0]=false;
-        const bool cooldown=g.weapons[wi].mag==WEAPONS[wi].magSize-1;
-        g.grenadesList.clear();g.weapons[wi].mag=0;g.weapons[wi].cooldown=0;
-        const int beforeReload=g.weapons[wi].reserve;g.startReload();const bool began=g.weapons[wi].reloading;
-        weaponTick(600);
-        const bool supplied=g.weapons[wi].mag==WEAPONS[wi].magSize&&!g.weapons[wi].reloading&&
-            (isArsenalLauncher(wi)?g.weapons[wi].reserve>0:g.weapons[wi].reserve==beforeReload-WEAPONS[wi].magSize);
-        logLine("[evolutiongame] expansion weapon=%d discharge=%d cooldown=%d reload=%d supplied=%d",wi,discharged,cooldown,began,supplied);
-        check("expansion weapon fires via real input, honors cooldown and completes reload",discharged&&cooldown&&began&&supplied);
-    }
-    selectWeapon(W_ARSENAL_SP_01);
-    const auto savedColliders=g.colliders;g.colliders.clear();g.buildCollisionGrid();
-    g.player.pos={};g.pvpm.setPos(id,{});
-    auto& javelinTarget=g.pvpm.addPlayer(94,0,"JAVELIN TARGET");
-    javelinTarget.present=javelinTarget.alive=true;javelinTarget.life=1;
-    javelinTarget.health=100;javelinTarget.armor=0;javelinTarget.protectUntil=0;javelinTarget.pos={20,0,0};
-    const auto javelinProfile=weaponLauncherProfile(W_ARSENAL_SP_01);
-    Grenade javelin;javelin.type=GT_FRAG;javelin.impact=true;javelin.sourceWeapon=W_ARSENAL_SP_01;
-    javelin.throwOwner=id;javelin.pos={20,0,-6};javelin.radius=javelinProfile.radius;
-    javelin.dmg=javelinProfile.damage;javelin.selfDmg=javelinProfile.selfDamage;
-    g.throwDetonate(javelin,false);
-    check("actual PvP Javelin blast applies fivefold human damage with unchanged radius falloff",
-          std::fabs(g.pvpm.find(94)->health-(100-325.f/7.f))<.01f);
-    g.pvpm.removePlayer(94);g.colliders=savedColliders;g.buildCollisionGrid();
     bool reloadsNew=true,ammoNew=true;
     for(int wi=W_KESTREL;wi<=W_MARSHAL;wi++) {
         selectWeapon(wi);g.weapons[wi].mag=0;const int reserveBefore=g.weapons[wi].reserve;
@@ -235,6 +198,19 @@ int runPvpEvolutionGameTests(Game&) {
         ammoNew&=g.weapons[wi].mag==WEAPONS[wi].magSize&&g.weapons[wi].reserve==reserveBefore-WEAPONS[wi].magSize&&!g.weapons[wi].reloading;
     }
     check("all six new guns complete their own timed reload and conserve ammunition",reloadsNew&&ammoNew);
+    // No pickups and no second gun exist here: missing with every round must not leave a dead gun until the next death.
+    selectWeapon(W_M24);g.weapons[W_M24].mag=1;g.weapons[W_M24].reserve=0;
+    g.mouseDown[0]=g.mousePressed[0]=true;weaponTick(1);g.mouseDown[0]=g.mousePressed[0]=false;
+    const bool lastRound=g.weapons[W_M24].mag==0;weaponTick(300);
+    check("a completely dry Evolution firearm reloads one magazine through the normal timed reload",lastRound&&g.weapons[W_M24].mag==WEAPONS[W_M24].magSize&&g.weapons[W_M24].reserve==0);
+    // Promotion raise: the click made while the new pistol comes up must not vanish.
+    seedFirst(W_AK);g.clearGameplayInput();int pistolStage=1;
+    unsigned pistolSeed=1;while(pvpEvolutionWeapon(0,pistolSeed,g.pvpm.evolutionGunsPerRotation)!=W_AK||pvpEvolutionWeapon(1,pistolSeed,g.pvpm.evolutionGunsPerRotation)!=W_DEAGLE)++pistolSeed;
+    g.pvpm.evolutionSeed=pistolSeed;g.pvpm.find(id)->evolutionStage=0;g.pvpEvolutionSyncLoadout();
+    g.pvpm.find(id)->evolutionStage=pistolStage;g.pvpEvolutionSyncLoadout();
+    const bool raising=g.curWeapon==W_DEAGLE&&g.weapons[W_DEAGLE].switchTimer>.2f;weaponTick(2);
+    g.mouseDown[0]=g.mousePressed[0]=true;weaponTick(1);g.mouseDown[0]=g.mousePressed[0]=false;weaponTick(20);
+    check("a click during the promotion raise fires the new pistol once",raising&&g.weapons[W_DEAGLE].mag==WEAPONS[W_DEAGLE].magSize-1);
     selectWeapon(W_FRONTIER);g.weapons[W_FRONTIER].mag=0;g.startReload();weaponTick(44);
     const int loadedFrontier=g.weapons[W_FRONTIER].mag;reloadCancel(g.weapons[W_FRONTIER]);
     check("Frontier interruption retains only individually inserted rounds",loadedFrontier==1&&g.weapons[W_FRONTIER].mag==1&&!g.weapons[W_FRONTIER].reloading);
@@ -274,7 +250,7 @@ int runPvpEvolutionGameTests(Game&) {
         auto* matchBot=g.pvpm.find(bot.pvpBotId);matchBot->pos=bot.pos;matchBot->protectUntil=0;
         matchBot->evolutionStage=PVP_EVOLUTION_STAGES-1;
         botMarked=pvpEvolutionKatanaMarked(g.pvpm,*matchBot);
-        for(int i=0;i<40&&!g.pvpm.over;i++)g.updatePvpBots(.05f);
+        for(int i=0;i<300&&!g.pvpm.over;i++)g.updatePvpBots(.05f);   // it must notice, turn, and may whiff
         botWon=g.pvpm.over&&g.pvpm.winnerPlayer==bot.pvpBotId&&g.player.health==0;
     }
     check("a bot uses real katana swing timing to complete Evolution",botWon);

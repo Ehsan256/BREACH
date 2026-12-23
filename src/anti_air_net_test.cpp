@@ -91,6 +91,10 @@ int runAntiAirNetTests(Game&) {
     ck("second actual guided hit destroys the same aircraft everywhere",h.gunship.flights.at(pid).destroyed&&p.gunshipLocalFlight()->destroyed&&s.gunship.flights.at(pid).destroyed&&h.gunship.flights.at(pid).health==0);
     ck("destruction exits the pilot camera and unlocks the real network body",!p.gunshipActive()&&!h.gunshipOperator(pid)&&!s.gunshipOperator(pid)&&!h.net.findById(pid)->gunshipLocked&&p.player.health==100);
     ck("only the aircraft owner is permanently denied C130",h.gunshipBroken(pid)&&p.gunshipBroken(pid)&&s.gunshipBroken(pid)&&p.grenadeCount(GT_GUNSHIP)==0&&!h.gunshipBroken(sid)&&s.grenadeCount(GT_GUNSHIP)==2);
+    // The host repeats the destroyed flight for the rest of the match. A held trigger must survive those repeats.
+    p.clearGameplayInput();advance(.1f);const float pilotPitch=p.player.pitch;p.player.pitch=1.5f;p.mouseDown[0]=true;bool jammed=false;const int seenFlight=p.gunshipLocalFlight()->seq;
+    for(int i=0;i<60;i++){step(.02f);jammed|=p.gunship.blockFire;}p.mouseDown[0]=false;p.player.pitch=pilotPitch;drain(100);
+    ck("repeated snapshots of a finished aircraft cannot lock the former pilot's trigger again",p.gunshipLocalFlight()->seq>seenFlight&&!jammed);
     const Vec3 body=p.player.pos;p.keys[g_set.key[ACT_FORWARD]]=true;advance(.2f);p.clearGameplayInput();publish();
     ck("former pilot can move again and host receives the released body",length(p.player.pos-body)>.05f&&length(Vec3(h.net.findById(pid)->x,h.net.findById(pid)->y,h.net.findById(pid)->z)-body)>.05f);
     GunshipFlight stale=original;stale.seq+=100000;

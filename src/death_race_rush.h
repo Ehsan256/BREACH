@@ -43,6 +43,7 @@ float resetCooldownLeft(const DeathRaceState&,int team);
 // Main-road boost pads (opposite the branch side, so the main road pays too).
 const std::array<BoostPad,4>& boostPads();
 bool hookTarget(const DeathRaceState&,int team);
+int hookRival(const DeathRaceState&,int team);   // the car a cable would pull toward, -1 none
 bool deploy(DeathRaceState&,int team,int actor,int action);
 void hazards(DeathRaceState&,int team,Vec3 previous);
 DeathRaceWindow window(const DeathRaceState&);

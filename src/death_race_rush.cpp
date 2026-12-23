@@ -20,8 +20,9 @@ DeathRaceWindow window(const DeathRaceState& s){
     if(w.active==DR_NORMAL)w.seconds*=.5f;
     return w;
 }
-bool hookTarget(const DeathRaceState& s,int team){
-    const auto& c=s.cars[team];const auto& other=s.cars[1-team];
+namespace {
+bool hookable(const DeathRaceState& s,int team,int rival){
+    const auto& c=s.cars[team];const auto& other=s.cars[rival];
     const auto delta=other.pos-c.pos;
     const float gap=deathRaceProgress(other)-deathRaceProgress(c);
     if(!raceArcade::running(c)||!raceArcade::running(other)||other.shield>0||other.protect>0||
@@ -33,6 +34,14 @@ bool hookTarget(const DeathRaceState& s,int team){
     }
     return true;
 }
+}
+int hookRival(const DeathRaceState& s,int team){
+    int best=-1;
+    for(int u=0;u<s.carCount;++u)if(u!=team&&hookable(s,team,u)&&
+        (best<0||deathRaceProgress(s.cars[u])<deathRaceProgress(s.cars[best])))best=u;
+    return best;
+}
+bool hookTarget(const DeathRaceState& s,int team){return hookRival(s,team)>=0;}
 bool deploy(DeathRaceState& s,int team,int actor,int action){
     auto& c=s.cars[team];auto& r=c.rush;
     if(action==DR_GRAPPLE){
@@ -62,13 +71,13 @@ float wrapDelta(float delta,float length){
 Vec3 flat(Vec3 v){v.y=0;return v;}
 }
 float resetCooldownLeft(const DeathRaceState& s,int team){
-    if(team<0||team>1)return 0;
+    if(team<0||team>=s.carCount)return 0;
     return std::max(0.f,s.cars[team].rush.resetCd);
 }
 
 Guidance guidance(const DeathRaceState& s,int team){
     Guidance g;
-    if(team<0||team>1)return g;
+    if(team<0||team>=s.carCount)return g;
     const auto& c=s.cars[team];
     const float length=deathRaceTrackLength(),leg=length/DEATH_RACE_GATES;
     const auto road=deathRaceProject(c.pos);
@@ -103,7 +112,7 @@ bool fairReset(DeathRaceState& s,int team){
     // but can never gain progress or skip the gate it was stuck before.
     const float place=std::min(deathRaceProgress(c),(c.passed+1)*leg-15.f);
     const auto road=deathRaceTrackAt(std::max(c.passed*leg,place));
-    c.pos=road.pos+Vec3(-road.tangent.z,0,road.tangent.x)*(team?2.6f:-2.6f);
+    c.pos=road.pos+Vec3(-road.tangent.z,0,road.tangent.x)*s.laneOffset(team);
     c.yaw=std::atan2(-road.tangent.x,-road.tangent.z);
     c.speed=resetRollingSpeed;c.vel=road.tangent*resetRollingSpeed;
     c.steer=c.pitch=c.roll=0;c.grounded=true;
@@ -158,8 +167,7 @@ void hazards(DeathRaceState& s,int team,Vec3 previous){
             const int bit=1<<i;
             if((r.planks&bit)||d<routes()[timber].begin+68+i*58)continue;
             r.planks|=bit;
-            auto& other=s.cars[1-team];
-            if(other.passed/DEATH_RACE_GATES==car.passed/DEATH_RACE_GATES)other.rush.planks|=bit;
+            for(int u=0;u<s.carCount;++u)if(u!=team&&s.cars[u].passed/DEATH_RACE_GATES==car.passed/DEATH_RACE_GATES)s.cars[u].rush.planks|=bit;
             car.speed*=.965f;++s.event;
         }
     }
@@ -179,7 +187,7 @@ void hazards(DeathRaceState& s,int team,Vec3 previous){
     }
     if(!car.grounded||car.protect>0||car.shield>0||r.skid!=0)return;
     const auto step=car.pos-previous;
-    for(auto& slick:s.cars[1-team].rush.slicks)if(slick.life>0){
+    for(int u=0;u<s.carCount;++u)if(u!=team)for(auto& slick:s.cars[u].rush.slicks)if(slick.life>0){
         const float u=clampf(dot(slick.pos-previous,step)/std::max(.001f,length2(step)),0,1);
         const Vec3 delta=lerp(previous,car.pos,u)-slick.pos;
         if(std::fabs(delta.y)>1.1f||delta.x*delta.x+delta.z*delta.z>2.55f*2.55f)continue;
@@ -212,9 +220,8 @@ void DeathRaceState::rushGate(int team){
 
 void DeathRaceState::rushTick(float dt){
     if(config.laps==1&&finalAt<0)rushGate(0);
-    for(int t=0;t<2;++t){
+    for(int t=0;t<carCount;++t){
         auto& c=cars[t];auto& r=c.rush;
-        const auto& rival=cars[1-t];
         const float recharge=dt*(r.finalLap?2:1);
         r.hookCooldown=std::max(0.f,r.hookCooldown-recharge);
         r.oilCooldown=std::max(0.f,r.oilCooldown-recharge);
@@ -222,9 +229,11 @@ void DeathRaceState::rushTick(float dt){
         r.resetCd=std::max(0.f,r.resetCd-dt);
         for(auto& slot:r.slicks)slot.life=std::max(0.f,slot.life-dt);
         if(r.hook>0){
+            const int hooked=circuit::hookRival(*this,t);
+            const auto& rival=cars[hooked>=0?hooked:rivalOf(t)];
             const bool dodged=std::fabs(rival.steer)>.77f&&rival.speed>12;
             r.hook=std::max(0.f,r.hook-dt);
-            if(dodged||!circuit::hookTarget(*this,t))r.hook=0;
+            if(dodged||hooked<0)r.hook=0;
             if(r.hook>0){
                 const Vec3 right(std::cos(c.yaw),0,-std::sin(c.yaw));
                 // Pull laterally toward the moving target without rotating
@@ -250,11 +259,16 @@ void DeathRaceState::rushContact(float dt,bool contact){
     p.touching=contact;
     if(p.carrier<0){
         if(p.next==0)p.next=circuit::nextPotato(*this);
-        if(time<p.next||!raceArcade::running(cars[0])||!raceArcade::running(cars[1])||
-           cars[0].protect>0||cars[1].protect>0)return;
-        const float lead=deathRaceProgress(cars[0])-deathRaceProgress(cars[1]);
-        if(std::fabs(lead)<1)return;
-        p.carrier=lead>0?0:1;p.fuse=circuit::hotSeconds;p.lock=0;++event;
+        if(time<p.next)return;
+        int first=-1,second=-1;
+        for(int t=0;t<carCount;++t){
+            if(!raceArcade::running(cars[t])||cars[t].protect>0){if(carCount==2)return;continue;}
+            const float value=deathRaceProgress(cars[t]);
+            if(first<0||value>deathRaceProgress(cars[first])){second=first;first=t;}
+            else if(second<0||value>deathRaceProgress(cars[second]))second=t;
+        }
+        if(second<0||deathRaceProgress(cars[first])-deathRaceProgress(cars[second])<1)return;
+        p.carrier=first;p.fuse=circuit::hotSeconds;p.lock=0;++event;
         return;
     }
     if(cars[p.carrier].respawn>0||!cars[p.carrier].driver){
@@ -263,9 +277,9 @@ void DeathRaceState::rushContact(float dt,bool contact){
     }
     p.lock=std::max(0.f,p.lock-dt);
     p.fuse=std::max(0.f,p.fuse-dt);
-    const auto& recipient=cars[1-p.carrier];
-    if(p.fuse>0&&enter&&p.lock<=0&&recipient.protect<=0&&recipient.respawn<=0&&recipient.driver){
-        p.carrier=1-p.carrier;p.lock=1;++event;
+    const int next=carCount==2?1-p.carrier:contactCar;
+    if(next>=0&&p.fuse>0&&enter&&p.lock<=0&&cars[next].protect<=0&&cars[next].respawn<=0&&cars[next].driver){
+        p.carrier=next;p.lock=1;++event;
     }
     if(p.fuse<=0){
         const int team=p.carrier;

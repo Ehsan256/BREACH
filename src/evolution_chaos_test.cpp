@@ -75,10 +75,15 @@ int runEvolutionChaosTests(Game&){
         check("bot launch returns to a colliding floor without a navigation snap",top-floor.y>2.2f&&top-floor.y<2.5f&&std::fabs(body->vel.y)<.01f&&std::fabs(body->pos.y-g.groundHeightAt(body->pos.x,body->pos.z,.34f,body->pos.y,0))<.08f);
         g.msRemoveBot(botId);
     }else check("offline bot fixture spawns",false);
-    auto reload=[&](){place();g.curWeapon=W_M4;g.weapons[W_M4]=WeaponState();g.weapons[W_M4].mag=0;g.weapons[W_M4].reserve=WEAPONS[W_M4].magSize*2;g.pvpDroneLaunchT=0;g.startReload();float elapsed=0;
-        for(int i=0;i<1800&&g.weapons[W_M4].reloading;i++){g.updateWeapons(1.f/240);elapsed+=1.f/240;}return g.weapons[W_M4].mag==WEAPONS[W_M4].magSize?elapsed:0.f;};
+    // The ladder is shuffled: reload a magazine gun that this rotation really issues.
+    int gun=-1;for(int stage=0;stage<20&&gun<0;++stage){const int w=g.pvpm.evolutionWeapon(stage);
+        if(w>=0&&WEAPONS[w].kind==0&&WEAPONS[w].magSize>1&&!reloadProfile(w).shell){gun=w;g.pvpm.find(id)->evolutionStage=stage;}}
+    if(gun<0){check("the rotation issues a magazine gun",false);gun=W_M4;}
+    auto reload=[&](){place();g.pvpEvolutionSyncLoadout();g.curWeapon=gun;auto& w=g.weapons[gun];w=WeaponState();w.mag=0;w.reserve=weaponMagSize(w,gun)*2;g.pvpDroneLaunchT=0;g.startReload();float elapsed=0;
+        for(int i=0;i<2400&&w.reloading;i++){g.updateWeapons(1.f/240);elapsed+=1.f/240;}return w.mag==weaponMagSize(w,gun)?elapsed:0.f;};
     g.evoChaos.enabled=false;const float standardReload=reload();force(EVO_CHAOS_OVERCLOCK);const float clockedReload=reload();
-    check("Overclock accelerates the real reload animation without creating rounds",standardReload>0&&clockedReload>0&&std::fabs(clockedReload/standardReload-.8f)<.01f&&g.weapons[W_M4].reserve==WEAPONS[W_M4].magSize);
+    logLine("[evolutionchaos] gun %d reload %.4f overclocked %.4f reserve %d",gun,standardReload,clockedReload,g.weapons[gun].reserve);
+    check("Overclock accelerates the real reload animation without creating rounds",standardReload>0&&clockedReload>0&&std::fabs(clockedReload/standardReload-.8f)<.01f&&g.weapons[gun].reserve==weaponMagSize(g.weapons[gun],gun));
     g.pvpm.find(id)->evolution.deathsAtStage=3;
     check("comeback plus Overclock uses a bounded reload multiplier",g.modesReloadMul()<=1.501f&&g.modesReloadMul()>=1.49f);
     g.matchDraft=g.matchApplied;g.matchDraft.evolutionChaos=false;g.msApplyDraft();

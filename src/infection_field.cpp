@@ -96,8 +96,8 @@ void Game::infectionFieldInput() {
             else if(local->infection.kind==INFECTION_SCREAMER)action='S';
             else if(local->infection.kind!=INFECTION_SPITTER)action='H';
         }
-        else if (pressed['E'] && pvpm.infection.first==local->id && !infectionField.spoilUsed) action='X';
-    } else if (pressed['E'] && infectionNearbyBreaker(player.pos) >= 0 && pvpm.t >= pvpm.infection.breakerReady) action = 'B';
+        else if (pressed['E'] && !infectionSirenInReach() && pvpm.infection.first==local->id && !infectionField.spoilUsed) action='X';
+    } else if (pressed['E'] && !infectionSirenInReach() && infectionNearbyBreaker(player.pos) >= 0 && pvpm.t >= pvpm.infection.breakerReady) action = 'B';
     if (!action) return;
     if (net.isHost()) infectionFieldAction(local->id,pvpm.epoch,local->life,action);
     else net.sendModeInput("MI IF "+std::to_string(pvpm.epoch)+" "+std::to_string(local->life)+" "+action);
@@ -149,8 +149,6 @@ void Game::infectionFieldAudio() {
         audio.stopClip(); // Interrupt the ambient/attack vocal already in flight.
         audio.play(SND_INFECTION_SCREAM,.95f,0,1.f);
         player.shake=std::max(player.shake,.10f);
-        { const Vec3 to=p.pos-player.pos;   // Phase 4 directional caption
-          p4Caption("[screamer scream]", std::atan2(-to.x,-to.z), true); }
     }
     const Vec3 eye = cameraPos(), right = cameraRight();
     for(const auto& p:pvpm.pl)for(int i=0;i<p.infection.flaresUsed;++i) {

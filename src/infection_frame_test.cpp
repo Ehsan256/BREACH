@@ -136,7 +136,7 @@ int runInfectionFrameTests(Game&) {
     }
     check("all twenty real Elm Court glass windows support the frame breach",panes==20&&accepted==20);
     logLine("[frame] Elm Court %d/%d frames",accepted,panes);
-    for(const char* key:{"wooden_palace","frostlight_infected","the_train"}){
+    for(const char* key:{"frostlight_infected"}){
         const auto* map=mapDefByKey(key);if(!map){check("required real map exists",false);continue;}
         h.mapIndex=map->id;h.buildLevel();int routes=0,scans=0;const DWORD started=GetTickCount();
         if(std::string(key)=="wooden_palace")for(float sign:{-1.f,1.f})for(int floor=1;floor<=3;++floor)for(float z:{-36.f,-24.f,-12.f,0.f,12.f,24.f,36.f}){

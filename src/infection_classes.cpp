@@ -77,8 +77,14 @@ void Game::infectionClassUpdate(float dt){
         const bool form=it->line.rfind("MI IC ",0)==0,spit=it->line.rfind("MI IS ",0)==0;
         if(!form&&!spit){++it;continue;}
         std::istringstream in(it->line.substr(6));int epoch,life,value;std::string extra;
-        if(in>>epoch>>life>>value&&!(in>>extra)){
-            if(form)infectionChooseClass(it->player,epoch,life,value);else infectionLaunchSpit(it->player,epoch,life,value);
+        if(form){if(in>>epoch>>life>>value&&!(in>>extra))infectionChooseClass(it->player,epoch,life,value);}
+        else{
+            float yaw,pitch;Vec3 from;
+            if(in>>epoch>>life>>value>>yaw>>pitch>>from.x>>from.y>>from.z&&!(in>>extra)&&std::isfinite(yaw)&&std::isfinite(pitch)&&std::fabs(pitch)<=1.58f
+               &&std::isfinite(from.x)&&std::isfinite(from.y)&&std::isfinite(from.z)){
+                const Vec3 look=from+Vec3(-std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));
+                infectionLaunchSpit(it->player,epoch,life,value,&look,&from);
+            }
         }
         it=net.evModeIn.erase(it);
     }

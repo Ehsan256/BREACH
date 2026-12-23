@@ -301,50 +301,8 @@ BodyPose bodySample(const BodyAnim& b, const BodyInput& in, float bulk) {
         const float w = u < .25f ? smooth(u / .25f) : 1.f - smooth((u - .25f) / .75f);
         gun(Vec3(.24f, .05f, .05f), .35f, -1.25f, .35f, w);
     }
-    // ---- dropkick: both feet driven forward, pelvis dropped, torso thrown
-    // back, gun pulled in tight. actionU runs the whole kick: the feet peak
-    // at the contact frame (u = 0.5, ~0.18 s), HOLD through u = 0.62 so
-    // observers clearly read the kick, then tuck back for the landing.
-    if (in.flags & WP_DROPKICK) {
-        const float u = clampf(in.actionU / 1000.f, 0, 1);
-        const float thrust = u < .5f ? smooth(u / .5f)
-                           : u < .62f ? 1.f
-                           : 1.f - smooth((u - .62f) / .38f);
-        const float w = clampf(thrust * 1.4f, 0, 1);
-        for (int side = 0; side < 2; ++side) {
-            const float sg = side == 0 ? 1.f : -1.f;
-            mix(p.foot[side].pos, Vec3(sg * .16f, .72f, -.78f), w);
-            mix(p.foot[side].pitch, -.95f, w);  // soles toward the victim
-        }
-        mix(p.pelvisY, .50f, w);
-        mix(p.pelvisZ, .08f, w);                // hips back, feet through the target
-        mix(p.pelvisPitch, .50f, w);
-        mix(p.torsoPitch, .58f, w);             // lean back into the kick
-        mix(p.torsoYaw, 0.f, w);
-        p.headPitch += -.18f * w;               // chin tucked, eyes on the victim
-        gun(Vec3(.18f, .14f, -.14f), .65f, -.6f, .4f, w);
-    }
-    // ---- knockdown: thrown onto the back, sprawled. actionU is the fallen
-    // weight 0..1000 (dropkick::KnockState::pose): fast drop, held sprawl,
-    // then the get-up as the weight falls back to 0.
-    if (in.flags & WP_KNOCKDOWN) {
-        const float w = smooth(clampf(in.actionU / 1000.f, 0, 1));
-        mix(p.foot[0].pos, Vec3(.20f, .10f, -.58f), w);
-        mix(p.foot[1].pos, Vec3(-.24f, .12f, -.46f), w);   // staggered sprawl
-        mix(p.foot[0].pitch, .45f, w); mix(p.foot[1].pitch, .30f, w);
-        mix(p.pelvisY, .24f, w);
-        mix(p.pelvisZ, .10f, w);
-        mix(p.pelvisPitch, 1.15f, w);
-        mix(p.pelvisRoll, .16f, w);
-        mix(p.torsoPitch, 1.32f, w);            // flat on the back
-        mix(p.torsoRoll, .22f, w);
-        mix(p.torsoYaw, .10f, w);
-        p.headPitch += -.55f * w;               // head up, still looking around
-        p.spineAim *= 1.f - w; p.neckAim *= 1.f - .5f * w; p.gunAim *= 1.f - w;
-        gun(Vec3(.24f, .02f, -.08f), .8f, -.9f, .55f, w);   // gun loose across the body
-    }
     // ---- gun bash: pull back, drive the stock through
-    if ((in.flags & WP_MELEE) && !(in.flags & WP_DROPKICK) && !(in.flags & WP_KNOCKDOWN) && in.weapon != W_KATANA) {
+    if ((in.flags & WP_MELEE) && in.weapon != W_KATANA) {
         const float u = clampf(in.actionU / 1000.f, 0, 1);
         const float wind = u < .22f ? smooth(u / .22f) : 1.f - smooth((u - .22f) / .16f);
         const float hit = u < .22f ? 0.f : (u < .45f ? smooth((u - .22f) / .23f) : 1.f - smooth((u - .45f) / .55f));

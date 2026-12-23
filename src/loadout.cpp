@@ -51,6 +51,10 @@ LoadoutPolicy loadoutPolicy(ModeId mode, Role role) {
         case PVP_KNOCKOUT: assigned(KIT_ROCKET, ARMORY_NET_ROCKET_RIOT, "RPG-7 ONLY"); break;
         case PVP_KNIVES: assigned(KIT_KNIVES, ARMORY_NET_MODERN, "THROWING KNIVES ONLY"); break;
         case PVP_CHRISTMAS: assigned(KIT_CHRISTMAS, ARMORY_NET_JUGGERNAUT, "YOUR CHRISTMAS ROLE ASSIGNS THE KIT"); break;
+        case PVP_SKYFALL: // Fixed Flint-Knock: skyfallLoadout replaces whatever class is selected.
+            rule(SLOT_PRIMARY, SLOT_STREAKS, FIXED);
+            p.splitEquipment = false; p.reason = "FLINT-KNOCK ONLY";
+            break;
         case PVP_HUNT: assigned(KIT_HUNT, ARMORY_NET_EVOLUTION, "YOUR HUNT CLASS ASSIGNS THE KIT"); break;
         default: break; // TDM, FFA, Domination, S&D, Kill Confirmed, Hardpoint, Castel, Train: full create-a-class
     }
@@ -215,8 +219,7 @@ void Game::loadoutIssue(const armory::Loadout* selected, bool graceSwap) {
             carry = {true, l.build[0].weapon, l.build[1].weapon, l.melee == 1 ? W_KATANA : -1, {}};
     }
     if (infectionOn()) infectionSpawnLoadout();
-    mutatorApplyKit();   // weapon/random mutators replace or reroll the issued kit (mutators_game.cpp)
-    nmApplyKit();        // Skyfall/Evolve! fixed kits win over mutators
+    if (skyfallOn()) skyfallLoadout();
 }
 
 bool applyLoadout(Game& game, const armory::Loadout& selected, ApplyWhen when) {

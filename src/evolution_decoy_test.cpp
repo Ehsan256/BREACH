@@ -91,7 +91,7 @@ int runEvolutionDecoyTests(Game&) {
     g.evoDecoyUpdate(0);g.evoDecoyActivate(2,1,1);g.pvpm.find(2)->pos={25,0,-8};g.pvpm.find(local)->pos={30,0,30};g.pvpm.t=.5f;
     Enemy bot;bot.pvpBotId=20;bot.operatorWeapon=0;bot.pos={};bot.alive=true;bot.reaction=.1f;
     WeaponState botWeapon;botWeapon.mag=30;botWeapon.reserve=120;
-    const bool distracted=g.evoDecoyBot(bot,botWeapon,.2f);
+    bool distracted=false;for(int i=0;i<60&&botWeapon.mag==30;i++)distracted=g.evoDecoyBot(bot,botWeapon,.05f);
     check("grounded bots spend a real round on a nearer believable copy without a kill",distracted&&botWeapon.mag==29&&!g.evoDecoy.owners[2].active&&g.pvpm.find(20)->kills==0&&g.pvpm.find(20)->damage==0);
 
     ready();g.pvpStart(PVP_TDM);g.evoDecoyUpdate(0);

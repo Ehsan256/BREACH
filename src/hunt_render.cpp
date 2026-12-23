@@ -67,7 +67,7 @@ void Game::huntWorldDraw(){
         const Mat4 pose=Mat4::translation(at)*Mat4::rotationY(yaw+age*.18f)*Mat4::rotationZ(std::sin(gameTime*3+owner.id)*.025f*rise);
         pvpDrawDroneModel(sceneShader,pose,age*(45+95*rise),clampf(left/.4f,0,1)*(.78f+.22f*std::sin(gameTime*12)));
     }
-    if(!hunt.propPanic&&hunt.phase==HUNT_EXTRACTION&&!hunt.hunter(gunshipLocalId())){
+    if(hunt.phase==HUNT_EXTRACTION&&!hunt.hunter(gunshipLocalId())){
         const auto* me=hunt.find(gunshipLocalId());if(me&&me->admitted){sceneShader.set1f("uEmissive",.65f);for(int i=0;i<24;i++){const float a=i*2*PI/24;box(hunt.extractionPoint+Vec3(std::cos(a)*hunt.rules.extractionRadius,.035f,std::sin(a)*hunt.rules.extractionRadius),{.16f,.045f,.16f},{.12f,.72f,.46f});}sceneShader.set1f("uEmissive",0);}
     }
     sceneShader.set3f("uBaseColor",1,1,1);sceneShader.set1f("uRoughness",.88f);sceneShader.set1f("uSpecular",.02f);
@@ -75,8 +75,7 @@ void Game::huntWorldDraw(){
 void Game::huntHud(){
     if(!huntOn()||state==ST_MENU)return;
     const float u=hudLayout((float)width,(float)height).ui,cx=width*.5f;
-    const int id=gunshipLocalId();const auto* me=hunt.find(id);const bool hunter=hunt.hunter(id);const bool prop=hunt.propPanic;
-    const int scanPool=std::max(huntScanPool(hunt),hunt.scanCharges);   // Prop pool is 2+props/2, never the Hunt 6
+    const int id=gunshipLocalId();const auto* me=hunt.find(id);const bool hunter=hunt.hunter(id);
     const Vec4 orange(1,.42f,.18f,1),mint(.4f,.9f,.8f,1),white(.9f,.94f,.95f,1),muted(.55f,.64f,.67f,1);
     if(hunt.phase==HUNT_FINISHED){
         const auto l=pvpPostLayout(width,height);const float s=l.ui;const Vec4 accent=hunt.winner==1?orange:mint;
@@ -85,40 +84,37 @@ void Game::huntHud(){
         else{hud.rect(0,0,(float)width,(float)height,{.007f,.015f,.025f,.94f});hud.rect(l.x,l.y,l.w,l.h,{.026f,.044f,.061f,1});}
         hud.rect(l.x,l.y,l.w,3*s,accent);
         const bool participated=me&&me->admitted,won=participated&&hunt.winner==(hunter?1:0);
-        const char* title=hunt.winner<0?"MATCH INTERRUPTED":participated?(won?"VICTORY":"DEFEAT"):prop?(hunt.winner==1?"HUNTERS WIN":"PROPS WIN"):hunt.winner==1?"HUNTER WINS":"SURVIVORS WIN";
+        const char* title=hunt.winner<0?"MATCH INTERRUPTED":participated?(won?"VICTORY":"DEFEAT"):hunt.winner==1?"HUNTER WINS":"SURVIVORS WIN";
         const Vec4 resultColor=hunt.winner<0?muted:participated&&!won?orange:accent;
         int mobile=0,downed=0,lost=0;std::string extractedBy;
         for(const auto& p:hunt.players)if(p.admitted&&!hunt.hunter(p.id)){
             if(!p.connected||p.status>=HUNT_ELIMINATED)lost++;else if(p.status==HUNT_DOWNED)downed++;else mobile++;
             if(p.extractions>0){const auto* person=pvpm.find(p.id);if(!extractedBy.empty())extractedBy+=", ";extractedBy+=person?person->name:"SURVIVOR";}
         }
-        const std::string heading=std::string(prop?"PROP PANIC COMPLETE / ":"HUNT COMPLETE / ")+huntScenarioName(mapIndex);
+        const std::string heading=std::string("HUNT COMPLETE / ")+huntScenarioName(mapIndex);
         hud.text(fontSmall,l.x+20*s,l.y+17*s,.34f*s,muted,heading);
         hud.text(fontSmall,l.x+20*s,l.y+39*s,.84f*s,resultColor,title);
         std::string detail=huntOutcomeName(hunt.outcome);
         if(!extractedBy.empty())detail+=" / EXTRACTED BY "+extractedBy;
-        else if(prop)detail+=" / "+std::to_string(mobile)+" PROPS SURVIVING / "+std::to_string(lost)+" FOUND";
         else detail+=" / "+std::to_string(mobile)+" SURVIVING / "+std::to_string(downed)+" DOWNED / "+std::to_string(lost)+" LOST";
         hud.text(fontSmall,l.x+20*s,l.y+81*s,hudFit(.34f*s,fontSmall.measure(detail,.34f*s),l.w-40*s),muted,detail);
         char row[240];if(me){
             if(hunter)snprintf(row,sizeof row,"YOUR ROUND / HUNTER / %d ELIMINATIONS / DAMAGE %.0f DEALT / %.0f RECEIVED",me->eliminations,me->damageDealt,me->damageReceived);
-            else if(prop)snprintf(row,sizeof row,"YOUR ROUND / PROP / SURVIVED %.0fs / UNDETECTED %.0fs",me->survival,me->undetected);
             else snprintf(row,sizeof row,"YOUR ROUND / %s / SURVIVED %.0fs / UNDETECTED %.0fs / DAMAGE %.0f DEALT / %.0f RECEIVED",huntClassName(me->klass),me->survival,me->undetected,me->damageDealt,me->damageReceived);
             hud.text(fontSmall,l.x+20*s,stage?l.readyY-64*s:l.y+108*s,hudFit(.37f*s,fontSmall.measure(row,.37f*s),l.w-40*s),white,row);
         }
         if(!stage){
-        const float cols[]={20,385,650,870};const char* heads[]={"PLAYER","ROLE","ROUND STATUS",prop?"":"REVIVES USED"};for(int i=0;i<4;i++)hud.text(fontSmall,l.x+cols[i]*s,l.tableY-20*s,.31f*s,muted,heads[i]);
+        const float cols[]={20,385,650,870};const char* heads[]={"PLAYER","ROLE","ROUND STATUS","REVIVES USED"};for(int i=0;i<4;i++)hud.text(fontSmall,l.x+cols[i]*s,l.tableY-20*s,.31f*s,muted,heads[i]);
         int index=0;for(const auto& p:hunt.players)if(p.admitted&&index<8){const auto* name=pvpm.find(p.id);const float y=l.tableY+index++*l.row;const bool self=p.id==id;hud.rect(l.x+20*s,y-2*s,l.w-40*s,l.row-1*s,self?Vec4(.65f,.85f,1,.09f):Vec4(1,1,1,.025f));
             hud.text(fontSmall,l.x+28*s,y+2*s,.37f*s,self?white:muted,(name?name->name:"PLAYER")+(self?" (YOU)":""));
-            hud.text(fontSmall,l.x+385*s,y+2*s,.36f*s,hunt.hunter(p.id)?orange:mint,hunt.hunter(p.id)?"HUNTER":prop?"PROP":huntClassName(p.klass));
+            hud.text(fontSmall,l.x+385*s,y+2*s,.36f*s,hunt.hunter(p.id)?orange:mint,hunt.hunter(p.id)?"HUNTER":huntClassName(p.klass));
             hud.text(fontSmall,l.x+650*s,y+2*s,.36f*s,white,p.extractions>0?"EXTRACTED":!p.connected?"DISCONNECTED":p.status==HUNT_ALIVE?"SURVIVED":p.status==HUNT_DOWNED?"DOWNED":"ELIMINATED");
-            if(!prop)hud.text(fontSmall,l.x+870*s,y+2*s,.36f*s,white,hunt.hunter(p.id)?"--":std::to_string(p.revivesUsed)+" / 1");
+            hud.text(fontSmall,l.x+870*s,y+2*s,.36f*s,white,hunt.hunter(p.id)?"--":std::to_string(p.revivesUsed)+" / 1");
         }
         }
         if(me){
-            if(hunter&&me->scanAttempts>0)snprintf(row,sizeof row,"DETECTION ACCURACY / %.0f%% / %d OF %d SCANS FOUND %s / %d TARGET CONTACTS",100.f*me->scanSuccesses/me->scanAttempts,me->scanSuccesses,me->scanAttempts,prop?"PROPS":"SURVIVORS",me->recon);
+            if(hunter&&me->scanAttempts>0)snprintf(row,sizeof row,"DETECTION ACCURACY / %.0f%% / %d OF %d SCANS FOUND SURVIVORS / %d TARGET CONTACTS",100.f*me->scanSuccesses/me->scanAttempts,me->scanSuccesses,me->scanAttempts,me->recon);
             else if(hunter)snprintf(row,sizeof row,"DETECTION ACCURACY / NO SCANS USED / %d TARGET CONTACTS",me->recon);
-            else if(prop)snprintf(row,sizeof row,"YOUR CONTRIBUTION / SURVIVED %.0fs / UNDETECTED %.0fs",me->survival,me->undetected);
             else snprintf(row,sizeof row,"YOUR CONTRIBUTION / %d REVIVES / %d ELIMINATIONS / %d TRAPS / %d RECON / %d EXTRACTIONS",me->revives,me->eliminations,me->traps,me->recon,me->extractions);
             hud.text(fontSmall,l.x+20*s,stage?l.readyY-38*s:l.y+121*s,hudFit(.31f*s,fontSmall.measure(row,.31f*s),l.w-40*s),mint,row);
         }
@@ -128,22 +124,16 @@ void Game::huntHud(){
     ModeHud m;
     {
         int mobile=0,down=0;for(const auto& p:hunt.players)if(!hunt.hunter(p.id)&&p.admitted){if(p.status==HUNT_ALIVE)mobile++;if(p.status==HUNT_DOWNED)down++;}
-        m.score.show=true;m.score.clock=text;
-        m.score.caption=prop?(hunt.phase==HUNT_PREPARATION?"HIDE":hunt.phase==HUNT_FINISHED?"ROUND COMPLETE":"THE HUNT"):huntPhaseName(hunt.phase);
-        m.score.captionColor=hunter?orange:mint;
-        if(prop){int found=0;for(const auto& p:hunt.players)if(!hunt.hunter(p.id)&&p.admitted&&p.status>=HUNT_ELIMINATED)found++;
-            m.score.left={"PROPS LEFT",std::to_string(mobile),mint};m.score.right={"FOUND",std::to_string(found),orange};}
-        else{m.score.left={"SURVIVORS",std::to_string(mobile),mint};m.score.right={"DOWNED",std::to_string(down),orange};}
+        m.score.show=true;m.score.clock=text;m.score.caption=huntPhaseName(hunt.phase);m.score.captionColor=hunter?orange:mint;
+        m.score.left={"SURVIVORS",std::to_string(mobile),mint};m.score.right={"DOWNED",std::to_string(down),orange};
     }
     if(!me){drawModeHud(m,sceneFrame.vp);return;}
     hud.rect(24*u,24*u,238*u,50*u,uitheme::alpha(uitheme::PANEL,uitheme::HUD_PANEL_ALPHA));
-    hud.text(fontSmall,36*u,30*u,.50f*u,hunter?orange:mint,hunter?(prop?"HUNTER":"THE HUNTER"):me->admitted?(prop?"PROP":"SURVIVOR"):"SPECTATOR");
-    hud.text(fontSmall,36*u,53*u,.30f*u,white,prop?(hunter?"WRONG SHOTS COST HP":huntPlayerDisguised(hunt,id)?huntPropName(me->prop):"UNDISGUISED"):hunter?"HEAVY ARMOR / NO REINFORCEMENTS":huntClassName(me->klass));
+    hud.text(fontSmall,36*u,30*u,.50f*u,hunter?orange:mint,hunter?"THE HUNTER":me->admitted?"SURVIVOR":"SPECTATOR");
+    hud.text(fontSmall,36*u,53*u,.30f*u,white,hunter?"HEAVY ARMOR / NO REINFORCEMENTS":huntClassName(me->klass));
     if(hunt.phase==HUNT_PREPARATION&&hunt.started&&me->admitted&&hunt.clock<4.8f){
         const float alpha=clampf(hunt.clock/.35f,0,1)*clampf((4.8f-hunt.clock)/.7f,0,1);
-        m.banner=prop?hudw::Banner{hunter?"YOU ARE THE HUNTER":"YOU ARE A PROP",
-            hunter?"FIND EVERY PROP / WRONG SHOTS COST HP":"X DISGUISE / AIM AT AN OBJECT + X TO COPY IT / SURVIVE THE CLOCK","",hunter?orange:mint,alpha,height*.30f}
-        :hudw::Banner{hunter?"YOU ARE THE HUNTER":"YOU ARE BEING HUNTED",hunter?"SIX AREA SCANS / WATCH FOR MOVING OBJECTS":"X DISGUISE / KILL THE HUNTER OR EXTRACT","",hunter?orange:mint,alpha,height*.30f};
+        m.banner={hunter?"YOU ARE THE HUNTER":"YOU ARE BEING HUNTED",hunter?"SIX AREA SCANS / WATCH FOR MOVING OBJECTS":"X DISGUISE / KILL THE HUNTER OR EXTRACT","",hunter?orange:mint,alpha,height*.30f};
     }
     float y=91*u;
     if(!hunter){
@@ -151,7 +141,7 @@ void Game::huntHud(){
             snprintf(text,sizeof text,"%-13.13s %s",q?q->name.c_str():"SURVIVOR",status);hud.text(fontSmall,30*u,y,.31f*u,p.status==HUNT_DOWNED?orange:p.status==HUNT_ALIVE?white:muted,text);y+=19*u;}
     }else{
         int active=0,down=0;for(const auto& p:hunt.players)if(!hunt.hunter(p.id)&&p.admitted){if(p.status==HUNT_ALIVE)active++;if(p.status==HUNT_DOWNED)down++;}
-        if(prop)snprintf(text,sizeof text,"%d PROPS LEFT",active);else snprintf(text,sizeof text,"%d MOBILE  /  %d DOWNED",active,down);hud.text(fontSmall,30*u,y,.33f*u,white,text);y+=25*u;
+        snprintf(text,sizeof text,"%d MOBILE  /  %d DOWNED",active,down);hud.text(fontSmall,30*u,y,.33f*u,white,text);y+=25*u;
         // This north-up map consumes only authorized, quantized scan areas.
         // Its cells remain frozen after E; never project the live player roster.
         const float x=24*u,top=y,side=238*u,mx=x+12*u,my=top+31*u,ms=side-24*u;
@@ -195,7 +185,7 @@ void Game::huntHud(){
         hud.line(self.x+fx*6*u,self.y+fz*6*u,self.x-fx*4*u+rx*3*u,self.y-fz*4*u+rz*3*u,2*u,white);
         hud.line(self.x+fx*6*u,self.y+fz*6*u,self.x-fx*4*u-rx*3*u,self.y-fz*4*u-rz*3*u,2*u,white);
         if(hunt.scanUntil>hunt.clock)snprintf(text,sizeof text,"SNAPSHOT %.1fs / 24m AREAS",hunt.scanUntil-hunt.clock);
-        else snprintf(text,sizeof text,"E SCAN / %d OF %d REMAINING",hunt.scanCharges,scanPool);
+        else snprintf(text,sizeof text,"E SCAN / %d OF %d REMAINING",hunt.scanCharges,HUNT_SCAN_CHARGES);
         hud.text(fontSmall,x+12*u,my+ms+10*u,.29f*u,hunt.scanUntil>hunt.clock?orange:muted,text);
         hud.text(fontSmall,x+12*u,my+ms+28*u,.26f*u,muted,"SEARCH THE AREA / NOT LIVE TRACKING");
     }
@@ -203,12 +193,10 @@ void Game::huntHud(){
     // intentionally have no world marker, bearing, target name or distance readout.
     if(!hunter){int contactCount=0;for(const auto& c:hunt.contacts)if(c.until>hunt.clock&&contactCount++<4){Vec3 d=c.pos-player.pos;snprintf(text,sizeof text,"%s  ~%dm  /  +/- %dm  %.0fs",bearing(d),(int)(length(d)/5)*5,(int)c.radius,c.until-hunt.clock);hud.text(fontSmall,30*u,y,.31f*u,orange,text);y+=20*u;}}
     if(hunt.phase==HUNT_PREPARATION){
-        if(prop)m.objective={hunter?"PROPS ARE HIDING / YOU ARE RELEASED SOON":"HIDE / CHANGES ARE FREE WHILE HIDING",
-            hunter?"":huntPlayerDisguised(hunt,id)?"HOLD RMB + MOUSE TO ROTATE / AIM AT AN OBJECT + X TO COPY IT":"AIM AT AN OBJECT + X TO COPY IT / X ALONE ROLLS RANDOM",hunter?orange:mint};
-        else m.objective={hunter?"CONTAINMENT LOCKED / SIX AREA SCANS":"SCAVENGE / F1-F6 SELECT CLASS / ONE REVIVE",
+        m.objective={hunter?"CONTAINMENT LOCKED / SIX AREA SCANS":"SCAVENGE / F1-F6 SELECT CLASS / ONE REVIVE",
             hunter?"":huntPlayerDisguised(hunt,id)?"X RETURN TO HUMAN BEFORE CHANGING CLASS":me->classLocked?"CLASS LOCKED FOR THIS ROUND":"F1 SCOUT  F2 ENGINEER  F3 MEDIC  F4 TECHNICIAN  F5 ASSAULT  F6 RECON",hunter?orange:mint};
     }
-    if(!prop&&hunt.phase==HUNT_EXTRACTION){
+    if(hunt.phase==HUNT_EXTRACTION){
         Vec3 d=hunt.extractionPoint-player.pos;
         snprintf(text,sizeof text,hunter?"INTERCEPT / %s SECTOR / APPROXIMATE":"EXTRACTION / %s / %dm",bearing(d),(int)length(d));
         m.objective={text,!hunter&&me->extractProgress>0?"HOLD THE EXTRACTION ZONE":"",hunter?orange:mint,!hunter&&me->extractProgress>0?me->extractProgress:-1};
@@ -220,7 +208,7 @@ void Game::huntHud(){
         hud.rect(cx-162*u,abilityY,324*u,49*u,{.025f,.035f,.04f,.92f});
         hud.centered(fontSmall,cx,abilityY+7*u,.34f*u,hunt.scanCharges>0?orange:muted,"E  AREA SCAN");
         if(hunt.scanUntil>hunt.clock)snprintf(text,sizeof text,"SNAPSHOT %.1fs / %d CHARGES LEFT",hunt.scanUntil-hunt.clock,hunt.scanCharges);
-        else snprintf(text,sizeof text,"%d / %d CHARGES / 6 SECOND SNAPSHOT",hunt.scanCharges,scanPool);
+        else snprintf(text,sizeof text,"%d / %d CHARGES / 6 SECOND SNAPSHOT",hunt.scanCharges,HUNT_SCAN_CHARGES);
         hud.centered(fontSmall,cx,abilityY+28*u,.29f*u,muted,text);
     }else{
         if(me->admitted&&me->status==HUNT_ALIVE){
@@ -233,16 +221,7 @@ void Game::huntHud(){
             }else snprintf(text,sizeof text,"HUMAN FORM");
             hud.centered(fontSmall,cx,height-205*u,.35f*u,mint,text);
             if(cooldown>0)snprintf(text,sizeof text,"FORM SETTLING / %.1fs",cooldown);
-            else{
-                float wall=6.f;Vec3 normal;const Vec3 eye=cameraPos(),dir=cameraForward(false);
-                if(rayWorld(eye,dir,6.f,wall,normal))wall=std::max(0.f,wall-.02f);else wall=6.f;
-                const int aimed=huntAimedPropKind(mapIndex,eye,dir,wall);
-                if(aimed>=0&&aimed!=me->prop)snprintf(text,sizeof text,"X  COPY %s",huntPropName(aimed));
-                else if(prop&&!pvpm.nm.hidePhase){const auto* q=pvpm.nm.find(id);
-                    snprintf(text,sizeof text,"X  %s / %d CHANGE%s LEFT",disguised?"RETURN TO HUMAN":"DISGUISE (RANDOM)",
-                             q?q->charges:0,(q?q->charges:0)==1?"":"S");}
-                else snprintf(text,sizeof text,"X  %s",disguised?"RETURN TO HUMAN / AIM+X COPY":"DISGUISE (RANDOM) / AIM+X COPY OBJECT");
-            }
+            else snprintf(text,sizeof text,"X  %s",disguised?"RETURN TO HUMAN":"DISGUISE AS A MAP OBJECT");
             hud.centered(fontSmall,cx,height-184*u,.30f*u,muted,text);
             if(cooldown>0)hud.rect(cx-232*u,height-161*u,464*u*(1-clampf(cooldown/HUNT_PROP_COOLDOWN,0,1)),2*u,mint);
         }
@@ -250,8 +229,7 @@ void Game::huntHud(){
         std::string control;
         if(me->klass==HUNT_ASSAULT)control=ability[me->klass];
         else {const bool medic=me->klass==HUNT_MEDIC;control=std::string(medic?"H ":"Q ")+ability[me->klass]+" / "+std::to_string(medic?me->healCharges:me->abilityCharges);if(me->classReady>hunt.clock)control+=" / "+std::to_string((int)std::ceil(me->classReady-hunt.clock))+"s";}
-        if(prop)control=huntPlayerDisguised(hunt,id)?"HOLD RMB + MOUSE ROTATE / RELEASE TO LOCK":"AIM AT AN OBJECT + X TO COPY IT";
-        else if(huntPlayerDisguised(hunt,id))control="HOLD RMB + MOUSE ROTATE / RELEASE TO LOCK / EQUIPMENT STOWED";
+        if(huntPlayerDisguised(hunt,id))control="HOLD RMB + MOUSE ROTATE / RELEASE TO LOCK / EQUIPMENT STOWED";
         else control+="     F HOLD REVIVE     E INTERACT";
         hud.rect(cx-325*u,height-150*u,650*u,29*u,{.025f,.035f,.04f,.88f});
         const float scale=hudFit(.36f*u,fontSmall.measure(control,.36f*u),630*u);
@@ -271,7 +249,7 @@ void Game::huntHud(){
             for(int i=0;i<32;i++){float a=i*2*PI/32,b=(i+.65f)*2*PI/32;hud.line(cx+std::cos(a)*radius,height*.43f+std::sin(a)*radius,cx+std::cos(b)*radius,height*.43f+std::sin(b)*radius,1.5f*u,{.65f,.82f,1,.3f*alpha*(1-progress)});}}
         hud.centered(fontSmall,cx,height*.55f,.32f*u,{.72f,.89f,1,alpha},message);
     }
-    if(!prop&&!hunter&&me->status==HUNT_ALIVE&&!huntPlayerDisguised(hunt,id)){
+    if(!hunter&&me->status==HUNT_ALIVE&&!huntPlayerDisguised(hunt,id)){
         const auto& fs=huntFixtures(mapIndex);for(size_t i=0;i<fs.size()&&i<huntWorld.items.size();i++){const auto& f=fs[i];const auto& s=huntWorld.items[i];if(s.used||s.broken||length(f.pos-player.pos)>2.65f||f.kind==HD_LAMP||f.kind>=HD_CRATE)continue;Vec3 delta=f.pos+Vec3(0,f.size.y*.5f,0)-cameraPos();if(dot(normalize(delta),cameraForward(false))<.5f)continue;snprintf(text,sizeof text,"%s / %s",f.kind==HD_GLASS||f.kind==HD_POWDER?"SHOOT":"E",f.label);hud.centered(fontSmall,cx,height*.61f,.34f*u,white,text);break;}
     }
     drawModeHud(m,sceneFrame.vp);

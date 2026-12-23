@@ -36,7 +36,6 @@ bool Game::pvpEvolutionAllowedWeapon(int weapon) const {
     if(juggernautOn()||deathRaceOn())return weapon>=0&&weapon<WEAPON_COUNT;
     if(huntOn())return huntWeaponAllowed(pvpLocalId(),weapon);
     if(worldWarOn())return worldWarCanUseWeapon(weapon,worldWarTeam());
-    if(mutators::weaponMutatorOn(matchApplied,mutatorMode())&&!mutatorWeaponAllowed(weapon))return false;   // pistols/flint-knock mutator gate
     if(!pvpEvolutionOn())return operatorCanUseWeapon(weapon,g_set.skin);
     const auto* p=pvpm.find(pvpLocalId());
     return p && weapon==pvpm.evolutionWeapon(p->evolutionStage);
@@ -110,7 +109,6 @@ void Game::pvpEvolutionSyncLoadout(bool force) {
         return;
     }
     const bool promotion=sameRace&&evolutionStageApplied>=0&&stage>evolutionStageApplied&&!pvpm.over;
-    const bool demotion=sameRace&&evolutionStageApplied>=0&&stage<evolutionStageApplied&&!pvpm.over;
     evolutionEpochApplied=pvpm.epoch;evolutionSeedApplied=pvpm.evolutionSeed;evolutionStageApplied=stage;
     for(auto& w:weapons){w=WeaponState();w.mag=w.reserve=0;}
     curWeapon=lastWeapon=weapon;
@@ -128,12 +126,6 @@ void Game::pvpEvolutionSyncLoadout(bool force) {
         evolutionPromoteT=gameTime+2.3f;
         addFeed(stage==pvpm.evolutionStageCount()-1?"FINAL STAGE / KATANA KILL TO WIN":std::string("EVOLVED / ")+WEAPONS[weapon].name,{.44f,.92f,1});
         audio.play(SND_EQUIP,.65f);audio.play(SND_UI_CLICK,.5f);
-    }
-    if(demotion){
-        // Melee and suicide demotions land on respawn; name the lost stage so
-        // the weaker gun never reads as a loadout bug.
-        addFeed(std::string("DEMOTED / ")+WEAPONS[weapon].name,{1,.45f,.4f});
-        audio.play(SND_UI_CLICK,.5f,0,.7f);
     }
 }
 void Game::pvpEvolutionHud() {

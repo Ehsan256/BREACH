@@ -35,14 +35,14 @@ magazine make the DPS poor on purpose. The launch is what the gun is for.
 Tuned against shipped movement (gravity 20 m/s², jump 6.55 m/s ≈ 1.1 m
 apex, walk 5.3, sprint 6.3+, 11.5 m/s horizontal air cap):
 
-- **Impulse 11 m/s opposite the aim, added to velocity** — momentum is
-  preserved, a sprinting shot carries. Straight down ≈ 3.0 m apex, ~1.1 s
-  of air. 45° down splits 7.8 back / 7.8 up. Level is an 11 m/s backward
+- **Impulse 12 m/s opposite the aim, added to velocity** — momentum is
+  preserved, a sprinting shot carries. Straight down ≈ 3.6 m apex, ~1.2 s
+  of air. 45° down splits 8.5 back / 8.5 up. Level is a 12 m/s backward
   dash (the air cap then holds it).
-- **Grounded minimum pop 4.5 m/s up** when not aiming steeply up, so a
-  level shot hops (~0.5 m) instead of skidding through ground friction.
+- **Grounded minimum pop 5 m/s up** when not aiming steeply up, so a
+  level shot hops (~0.6 m) instead of skidding through ground friction.
   A steep-up grounded shot gets no pop, just the backward shove.
-- **Total-speed cap 16 m/s** after the impulse; the 1.65 s reload is the
+- **Total-speed cap 17 m/s** after the impulse; the 1.65 s reload is the
   anti-spam, the cap stops chained air shots accelerating forever.
 - **Fall protection:** for 3 s after firing, landings up to 18 m/s impact
   (≈8 m drop; the launch apex is ~3 m) deal no fall damage. The ceiling
@@ -53,10 +53,9 @@ apex, walk 5.3, sprint 6.3+, 11.5 m/s horizontal air cap):
 
 ## Enemy knockback
 
-A hit shoves the victim **8 m/s flat-forward + 4.5 up** (gentler than the
-dropkick's 11/6.5 — the bullet already did the damage), full inside 10 m
-easing to 40% at 40 m, 35% for brutes/tanks/hosts. No knockdown; that is
-the dropkick's signature.
+A hit shoves the victim **13 m/s flat-forward + 9 up** (the bullet
+already did the damage), full inside 12 m
+easing to 45% at 40 m, 35% for brutes/tanks/hosts. No knockdown.
 
 ## Where it is available
 
@@ -66,15 +65,13 @@ the dropkick's signature.
   magazine, optic, suppressor or muzzle device on a flintlock; attachments
   can never grow the one-ball magazine). Old profiles are granted it on
   load ("added since that save" in `progression.cpp`).
-- **Evolution:** in the rotation pool (87 non-Katana guns), classified
-  **hard/trick** by hand in `pvpEvolutionHardStage`, so shaped rotations
-  never open, cluster or close on it and the hard cap counts it
-  (28 hard guns in the pool; caps unchanged).
+- **Evolution:** not in the gun ladder; its launch and one-ball reload do not fit
+  a one-kill-per-stage race.
 - **Other modes** follow existing rules: open-arsenal modes (Juggernaut,
   Christmas, Death Race rows) include it; mode-assigned kits (WWII,
   Infection, Hunt, Rocket Riot) do not. There is no weapon drop/pickup
   system in BREACH, so none was added.
-- **Bots** use it generically (Evolution stage, open arsenals) with the
+- **Bots** use it generically (open arsenals) with the
   self-impulse capped to **40%** (`flint::BOT_SCALE`) so the kick reads
   without throwing their pathing off ledges. Bot hits shove victims the
   same as player hits.
@@ -109,7 +106,6 @@ support hand. No ejected case (there is none).
 
 - The cock/hammer does not animate as a moving action part; it is modelled
   at full cock and the reload hand pose implies the cocking.
-- Bot self-knock outside Evolution is mostly horizontal (their grounded
-  movement snaps to the floor); in Evolution they visibly hop.
-- Fall-kill credit for a shoved victim is not tracked (unlike the
-  dropkick); the shove is weak enough that this is rare.
+- Bot self-knock is mostly horizontal (their grounded movement snaps to
+  the floor).
+- Fall-kill credit for a shoved victim is only tracked in [Skyfall](SKYFALL.md).

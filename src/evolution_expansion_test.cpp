@@ -9,6 +9,8 @@
 #include <cmath>
 #include <sstream>
 
+bool pvpEvolutionGunEligible(int weapon);
+
 int runEvolutionExpansionTests(){
     int pass=0,fail=0;
     auto check=[&](bool ok,const char* name){logLine("[expansion-test] %s %s",ok?"PASS":"FAIL",name);ok?++pass:++fail;};
@@ -16,23 +18,23 @@ int runEvolutionExpansionTests(){
     check(WEAPONS[W_ARSENAL_SP_01].damage==4800.f&&weaponLauncherProfile(W_ARSENAL_SP_01).damage==4800.f,"Javelin base and authoritative projectile damage match");
     check(weaponLauncherProfile(W_ARSENAL_SP_01).selfDamage==487.5f,"Javelin human and self-blast damage budget scales with it");
     check(weaponLauncherProfile(W_ARSENAL_SP_01).radius==8&&WEAPONS[W_ARSENAL_SP_01].rpm==30,"Javelin blast radius and cadence remain unchanged");
-    std::array<int,20> seen{};bool rotations=true;
+    bool rotations=true,excluded=true;
     for(int count:{20,30,40})for(unsigned seed=1;seed<=256;seed++){
         for(int round=0;round<2;round++){
             std::set<int> unique;
             for(int i=0;i<count;i++){int w=pvpEvolutionWeapon(round*count+i,seed,count);rotations&=w>=0&&w<WEAPON_COUNT&&w!=W_KATANA&&unique.insert(w).second;
-                if(isExpansionWeapon(w))seen[w-W_EXP_HARRIER]++;
+                excluded&=!isExpansionWeapon(w);
             }
         }
         rotations&=pvpEvolutionWeapon(count*2,seed,count)==4;
     }
     check(rotations,"20/30/40-gun rotations contain valid unique guns and end with Katana");
-    bool coverage=true;for(int count:seen)coverage&=count>100;
-    check(coverage,"every new gun appears across deterministic random baskets");
+    check(excluded,"no expansion gun enters an Evolution basket");
     std::array<int,WEAPON_COUNT> basketFrequency{};
     for(unsigned seed=1;seed<=4096;seed++)for(int stage=0;stage<20;stage++)++basketFrequency[pvpEvolutionWeapon(stage,seed,20)];
-    const float expected=4096.f*20/(WEAPON_COUNT-1);bool balanced=true;
-    for(int w=0;w<WEAPON_COUNT;w++)if(w!=W_KATANA)balanced&=basketFrequency[w]>expected*.75f&&basketFrequency[w]<expected*1.25f;
+    int eligible=0;for(int w=0;w<WEAPON_COUNT;w++)eligible+=pvpEvolutionGunEligible(w);
+    const float expected=4096.f*20/eligible;bool balanced=true;
+    for(int w=0;w<WEAPON_COUNT;w++)if(pvpEvolutionGunEligible(w))balanced&=basketFrequency[w]>expected*.75f&&basketFrequency[w]<expected*1.25f;
     check(balanced,"4096 short baskets do not systematically favor older weapon IDs");
     std::set<std::string> codes;
     for(int w=W_EXP_HARRIER;w<=W_EXP_FUSEBOX;w++){

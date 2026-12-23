@@ -275,6 +275,23 @@ Track buildTrack(int wi, bool empty) {
         add(M(RP_CHARGE,.48f).h(openGrip));
         add(K(RP_CHARGE,.95f).gr(.04f,.12f,-.06f).h(G.gripL).b(0,0));
         add(K(RP_CHARGE,1));add(K(RP_RETURN,1));
+    } else if(wi==W_FLINTKNOCK) {
+        // Muzzle up: horn and ball from the pouch, seat them, ram twice, cock the hammer.
+        const Vec3 mouth=G.grabP,pouch(-.22f,-.34f,-.28f),above=mouth+Vec3(-.02f,.05f,-.12f);
+        auto M=[&](int phase,float u){return K(phase,u).g(-.03f,.02f,-.06f).gr(.42f,-.22f,.10f);};
+        add(K(RP_MAG_OUT,0));
+        add(M(RP_MAG_OUT,.45f).h(G.gripL));
+        add(M(RP_MAG_OUT,1).h(pouch));
+        add(M(RP_MAG_SWAP,.55f).h(pouch));
+        add(M(RP_MAG_SWAP,1).h(above));
+        add(M(RP_MAG_IN,.25f).h(mouth));
+        add(M(RP_MAG_IN,.45f).h(above));
+        add(M(RP_MAG_IN,.65f).h(mouth));
+        add(M(RP_MAG_IN,.82f).h(above));
+        add(M(RP_MAG_IN,1).h(mouth));
+        add(M(RP_CHARGE,.55f).h(G.chargeP));
+        add(M(RP_CHARGE,1).h(G.chargeP));
+        add(K(RP_RETURN,1));
     } else if(wi==W_MARSHAL) {
         const Vec3 cylinder(-.069f,-.028f,-.245f),release(-.032f,.015f,-.235f);
         auto M=[&](int phase,float u){return K(phase,u).g(-.04f,.035f,.035f).gr(.17f,-.23f,.42f).b(0,1);};
@@ -960,6 +977,7 @@ void Game::startReload() {
     int ev = reloadStart(w, curWeapon);
     if (!ev) return;                    // refused: already reloading, full mag, no reserve, melee/launcher
     aiming = false;
+    fireBufT = 0.0f;                    // an older remembered click must not interrupt this reload
     if(huntOn())huntWeaponIntent(1,curWeapon);
     handleReloadEvents(ev);
 }
@@ -1540,8 +1558,8 @@ void Game::updateViewmodel(float dtIn) {
         vm.katanaStrike = strike; vm.katanaRoll = roll;
     } else if (meleeTimer > 0.0f && !gunBash) {
         // commando knife: the equipped gun dips out of the way, the knife hand slashes / stabs
-        const bool claw = infectedFormOn(pvpLocalId());   // Infection + EVOLVE! + Convoy ambusher
-        float k = clampf(1.f - meleeTimer / (claw || meleeStage == 4 ? std::max(meleeDur,.01f) : MELEE_TIME), 0.f, 1.f);
+        const bool claw = infectionInfected(pvpLocalId());
+        float k = clampf(1.f - meleeTimer / (claw ? std::max(meleeDur,.01f) : MELEE_TIME), 0.f, 1.f);
         if (claw) k = infectionClawPose(k,.56f,pvpm.find(pvpLocalId())?pvpm.find(pvpLocalId())->infection.kind:0);
         // equipped gun lowered off screen while the knife is up
         float drop = sm01(k / 0.16f) * (1.0f - sm01((k - 0.72f) / 0.26f));
@@ -1565,25 +1583,10 @@ void Game::updateViewmodel(float dtIn) {
         else if (k < 0.56f) kp = lerpPose(cock, strike, sm01((k - 0.42f) / 0.14f));
         else if (k < 0.74f) kp = lerpPose(strike, follow, sm01((k - 0.56f) / 0.18f));
         else                kp = lerpPose(follow, hide, sm01((k - 0.74f) / 0.26f));
-        if (meleeStage != 4) {   // dropkick: gun drops the same way, boots replace the knife (drawViewmodel)
-            vm.knifeVis = 1.0f;
-            vm.knifeM = Mat4::translation(kp.p) * Mat4::rotationX(kp.rx) * Mat4::rotationY(kp.ry) *
-                        Mat4::rotationZ(kp.rz) * Mat4::scaling(Vec3(1.0f, 1.0f, 1.0f));
-        }
+        vm.knifeVis = 1.0f;
+        vm.knifeM = Mat4::translation(kp.p) * Mat4::rotationX(kp.rx) * Mat4::rotationY(kp.ry) *
+                    Mat4::rotationZ(kp.rz) * Mat4::scaling(Vec3(1.0f, 1.0f, 1.0f));
 
-    }
-
-    // ---- knocked down: weapon sprawled low, rising with the get-up
-    if (dropkickPose() > 0.0f && meleeTimer <= 0.0f) {
-        const float w = sm01(dropkickPose());
-        pos.x += w * 0.10f; pos.y -= w * 0.34f; pos.z += w * 0.10f;
-        rotZ += w * 0.55f; rotX += w * 0.65f;
-    }
-    // ---- dropkick landing recovery: weapon lowered while you get your feet back
-    if (dropkickRecoveryT > 0.0f && meleeTimer <= 0.0f) {
-        const float w = sm01(clampf(dropkickRecoveryT / 0.35f, 0.0f, 1.0f));
-        pos.x += w * 0.05f; pos.y -= w * 0.17f; pos.z += w * 0.04f;
-        rotZ += w * 0.18f; rotX += w * 0.30f;
     }
 
     // ---- throwing knife (ACT_THROWKNIFE): the gun drops away, the blade is raised and cocked while the key is held, whips forward on release.
@@ -2579,30 +2582,6 @@ void Game::drawViewmodel(const Mat4& proj) {
         }
     }
 
-    // ---- dropkick boots: no first-person legs exist, so both boots thrust
-    // into the lower frame on the kick clock (peak at the contact frame)
-    // while the gun is dropped away above. Procedural boxes, no new assets.
-    if (dropkickActive()) {
-        static Mesh boot;
-        if (!boot.indexCount) {
-            MeshBuilder bb;
-            const Vec3 leather(0.16f, 0.13f, 0.10f), sole(0.05f, 0.05f, 0.05f), cloth(0.23f, 0.26f, 0.20f);
-            bb.addBox(Vec3(0, 0, 0), Vec3(0.11f, 0.045f, 0.31f), sole);                    // sole
-            bb.addRoundedBox(Vec3(0, 0.045f, -0.03f), Vec3(0.105f, 0.085f, 0.27f), 0.03f, leather, 3); // upper + toe
-            bb.addBox(Vec3(0, 0.10f, 0.07f), Vec3(0.10f, 0.10f, 0.12f), leather);          // ankle
-            bb.addCapsule(Vec3(0, 0.12f, 0.10f), Vec3(0, 0.38f, 0.34f), 0.058f, 8, cloth); // shin back toward the body
-            boot = bb.build();
-        }
-        const float u = clampf(1.0f - meleeTimer / std::max(meleeDur, 0.01f), 0.0f, 1.0f);
-        const float thrust = std::sin(u * PI);
-        vmShader.set3f("uBaseColor", Vec3(1, 1, 1));
-        for (int side = -1; side <= 1; side += 2) {
-            const Mat4 m = DV * Mat4::translation(Vec3(side * 0.17f, -0.46f + 0.20f * thrust, -0.34f - 0.36f * thrust)) *
-                           Mat4::rotationX(-0.35f * thrust) * Mat4::rotationY(side * -0.06f);
-            drawPart(boot, m, texWhite.id, 0.85f);
-        }
-    }
-
     vmShader.set3f("uBaseColor", gunTint);
 
     // ---- moving weapon parts
@@ -2724,7 +2703,7 @@ void Game::updateAds(float dt) {
     if (adsT <= 0.001f && !aiming) vm.zoomStep = 0;
 
     // FOV: hip value keeps the sprint kick, zoom value is per weapon (8x step on the sniper)
-    float baseT = g_set.fov + (player.sprinting ? 4.0f * g_set.fxScale : 0.0f) + (dropkickActive() ? 5.0f * g_set.fxScale : 0.0f);   // dropkick FOV kick   // C13: FOV kick scales with the camera effects slider   // hip FOV from the settings
+    float baseT = g_set.fov + (player.sprinting ? 4.0f * g_set.fxScale : 0.0f);   // C13: FOV kick scales with the camera effects slider   // hip FOV from the settings
     float zt = def.adsFov;
     if (def.kind == 0 && optic == OPT_ACOG && curWeapon == W_M4) zt = rad2deg(2.0f * std::atan(std::tan(deg2rad(g_set.fov)*.5f) / 3.0f)); // true 3x angular magnification (mounted optic)
     else if (def.kind == 0 && optic == OPT_ACOG) zt = 34.0f;

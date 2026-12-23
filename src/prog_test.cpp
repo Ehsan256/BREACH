@@ -129,41 +129,6 @@ int runProgTests() {
         AwardResult up = award(lv, XPE_KILL, -1, 0, day);
         chk(up.levelBefore == 1 && up.levelAfter >= 2, "level up is reported");
     }
-    // ---- fun-mode challenges (Infection / Evolution, slot 2)
-    {
-        // Every fun kind rotates into slot 2, with text naming its mode.
-        bool seen[CH_COUNT] = {}, textOk = true;
-        for (int day = 19000; day < 19400; day++) {
-            ChallengeDef x[3]; dailyChallenges(day, x);
-            if (x[2].kind >= 0 && x[2].kind < CH_COUNT) seen[x[2].kind] = true;
-            if (x[2].kind == CH_CONVERSIONS || x[2].kind == CH_SURVIVE)
-                textOk &= challengeText(x[2]).find("INFECTION") != std::string::npos;
-        }
-        chk(seen[CH_CONVERSIONS] && seen[CH_SURVIVE] && seen[CH_EVOLUTION] && seen[CH_FUN_WIN] && textOk,
-            "fun-mode challenges rotate into slot 2 over 400 days");
-        // Bulk match-end progress completes, caps and pays exactly the daily reward.
-        for (int kind : {CH_CONVERSIONS, CH_SURVIVE, CH_EVOLUTION, CH_FUN_WIN}) {
-            int day = -1; ChallengeDef x[3];
-            for (int d0 = 19000; d0 < 19400 && day < 0; d0++) { dailyChallenges(d0, x); if (x[2].kind == kind) day = d0; }
-            Profile p; rollover(p, day);
-            AwardResult r = noteChallenge(p, kind, x[2].param, x[2].target, day);
-            snprintf(d, sizeof d, "kind %d target %d progress %d bonus %d", kind, x[2].target, p.dprog[2], r.bonusXp);
-            chk(day >= 0 && p.ddone[2] && p.dprog[2] == x[2].target && r.bonusXp >= x[2].reward && p.xp >= r.bonusXp,
-                "fun-mode challenge completes from bulk match-end progress", d);
-            noteChallenge(p, kind, x[2].param, x[2].target, day);
-            chk(p.dprog[2] == x[2].target, "completed fun-mode challenge stays capped");
-        }
-        // A win for the wrong mode never progresses the Evolution win challenge.
-        int day = -1; ChallengeDef x[3];
-        for (int d0 = 19000; d0 < 19400 && day < 0; d0++) { dailyChallenges(d0, x); if (x[2].kind == CH_FUN_WIN) day = d0; }
-        Profile p; rollover(p, day);
-        AwardResult wrong = noteChallenge(p, CH_FUN_WIN, 0, 5, day);
-        chk(day >= 0 && x[2].param == 1 && p.dprog[2] == 0 && !p.ddone[2] && wrong.bonusXp == 0,
-            "Infection win does not progress the Evolution win challenge");
-        chk(challengeText(x[2]).find("EVOLUTION") != std::string::npos, "fun-mode win text names Evolution");
-        AwardResult none = noteChallenge(p, CH_CONVERSIONS, 0, 0, day);
-        chk(none.bonusXp == 0 && none.challengesDone == 0, "zero match-end progress pays nothing");
-    }
     // ---- save / load
     {
         std::string path = tmpPath("breach_progtest_profile.dat");

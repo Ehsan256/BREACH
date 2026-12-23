@@ -48,7 +48,6 @@ void enemyEmitParts(const Enemy& e, float time, bool faceFallback,
 Mat4 enemyHeadMatrix(const Enemy& e, float time);   // transform for curved face meshes (head-local space)
 struct BodyInput bodyInput(const Enemy& e);               // what the operator body graph is fed (body_graph.h)
 void enemyDrawMesh(int id);
-const Mesh* enemyMeshForId(int id);   // Phase 7 instanced merge; nullptr = fallback draw
 int enemyMeshSlot(int id);
 bool loadOperatorHead(MeshBuilder& mesh, int operatorId); // CPU import; also usable by headless asset checks
 bool loadOperatorUniformLimb(MeshBuilder& mesh, int bodyPart);

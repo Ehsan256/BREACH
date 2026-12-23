@@ -7,7 +7,7 @@
 // black-powder kick is the point. Every shot throws the SHOOTER opposite
 // their aim, Fortnite-style, so the gun doubles as a movement tool: aim at
 // your feet to launch, aim level for a backward hop, aim up mid-air to slam
-// back down. Pure rules only, like dropkick.h / rpg.h, so every number is
+// back down. Pure rules only, like rpg.h, so every number is
 // unit tested headless (flint_knock_test.cpp); the Game glue lives in
 // flint_knock.cpp.
 //
@@ -47,20 +47,17 @@ inline bool fallProtected(float protectT, float impactSpeed) {
 }
 
 // ---- enemy knockback on hit ----
-// Less than the dropkick victim launch (15.5 forward / 10.5 up): the bullet
-// already did the damage, but the shove is the gun's identity, so it has to
-// read at a glance. Feel retune: the old 8 / 4.5 was 0.45 s of air, ~3.6 m
-// and no ground bounce (touchdown under the rpg_game.cpp bounce threshold).
-// Close range is now ~2.0 m of rise, ~0.9 s of air, ~12 m to first
-// touchdown plus a bounce; the 9 m/s touchdown stays under fall-damage
+// The bullet already did the damage, but the shove is the gun's identity, so
+// it has to read at a glance: ~2.0 m of rise, ~0.9 s of air, ~12 m to first
+// touchdown at close range. The 9 m/s touchdown stays under fall-damage
 // speed (13). Full strength inside ENEMY_FULL_RANGE, easing to
 // ENEMY_MIN_SCALE at ENEMY_FAR_RANGE (still a visible 5.9 / 4.1 shove).
 constexpr float ENEMY_FORWARD = 13.0f; // m/s along the shot's flat direction
-constexpr float ENEMY_UP = 9.0f;       // m/s up: ~2.0 m of rise, bounces, lands under fall-damage speed
+constexpr float ENEMY_UP = 9.0f;       // m/s up: ~2.0 m of rise, lands under fall-damage speed
 constexpr float ENEMY_FULL_RANGE = 12.0f;
 constexpr float ENEMY_FAR_RANGE = 40.0f;
 constexpr float ENEMY_MIN_SCALE = 0.45f;
-constexpr float BIG_SCALE = 0.35f;     // brutes/tanks/bosses shrug most of it off (as dropkick)
+constexpr float BIG_SCALE = 0.35f;     // brutes/tanks/bosses shrug most of it off
 
 inline float enemyScale(float distance) {
     if (!std::isfinite(distance)) return 0.0f;

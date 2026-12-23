@@ -18,6 +18,7 @@ int Game::runMenuTests() {
     {
         std::set<int> competitiveArt;bool stable=true;
         for(int mode=0;mode<PVP_COUNT;mode++) {
+            if(pvpModeRetired(mode))continue;
             const int art=menuArtworkMap(500+mode,0);
             competitiveArt.insert(art);
             stable&=art>=0&&art<mapDefCount()&&art==menuArtworkMap(500+mode,mapDefCount()-1);
@@ -47,11 +48,9 @@ int Game::runMenuTests() {
         const auto* rule=pvpRulesForMap(cookieLandMapId());std::string error;
         check("Cookie Land has valid Evolution rules and 24 FFA spawn pockets",rule&&rule->modeMask==((1u<<PVP_EVOLUTION)|(1u<<PVP_INFECTION))&&rule->ffa.size()==24&&pvpValidateRules(*rule,error));
         t.pvpSel=PVP_INFECTION;
-        check("Infection offers Cookie Land, Wooden Palace and The Train",select(RID_MAP0+cookieLandMapId())&&select(RID_MAP0+25)&&select(RID_MAP0+26));
+        check("Infection withholds Cookie Land, Wooden Palace and The Train",!select(RID_MAP0+cookieLandMapId())&&!select(RID_MAP0+25)&&!select(RID_MAP0+26));
         t.pvpSel=PVP_CHRISTMAS;
         check("Christmas still offers its campaign map, not the arena",select(RID_MAP0+christmasMapId())&&!select(RID_MAP0+cookieLandMapId()));
-        t.gameMode=MODE_PRACTICE;
-        check("Cookie Land is available for practice",select(RID_MAP0+cookieLandMapId()));
         reset(PG_MAPS);
     }
     auto key=[&](int vk) {
@@ -87,33 +86,8 @@ int Game::runMenuTests() {
         check("Quick Play picks a ticked mode on a suitable map",any&&mode==PVP_TDM&&menuMapAllowed(map,MODE_DEATHMATCH,mode));
         g_set.quickMaps=1ull<<map; int mode2=-1,map2=-1;
         check("Quick Play respects the ticked maps",t.menuQuickPick(7,mode2,map2)&&map2==map);
-        g_set.quickMaps=0; g_set.quickModes=1u<<PVP_HUNT;
-        check("Quick Play fills Hunt now that bots fill it (Phase 4)",menuQuickMode(PVP_HUNT)&&menuQuickMode(PVP_DEATH_RACE));
-        // Evolution is bot-filled, so Quick Play offers it and fresh configs tick it by default.
-        // Infection bot-fills now, so both fun modes are Quick Play eligible.
-        check("Quick Play includes Evolution and Infection (bot-filled)",menuQuickMode(PVP_EVOLUTION)&&menuQuickMode(PVP_INFECTION));
-        Settings fresh;
-        check("Fresh configs tick Evolution for Quick Play",(fresh.quickModes>>PVP_EVOLUTION&1)!=0);
-        check("Stop-bleeding: Quick Play pool is polished modes only, new modes excluded",
-              fresh.quickModes==Settings::QUICK_MODES_DEFAULT &&
-              (fresh.quickModes>>PVP_DOM&1)&&(fresh.quickModes>>PVP_INFECTION&1)&&(fresh.quickModes>>PVP_DEATH_RACE&1) &&
-              !(fresh.quickModes>>PVP_SKYFALL&1)&&!(fresh.quickModes>>PVP_PROP&1)&&!(fresh.quickModes>>PVP_DERBY&1) &&
-              !(fresh.quickModes>>PVP_LOOT&1)&&!(fresh.quickModes>>PVP_EVOLVE&1)&&!(fresh.quickModes>>PVP_BLACKBOX&1)&&
-              !(fresh.quickModes>>PVP_CONVOY&1) &&
-              !menuQuickMode(PVP_SKYFALL)&&!menuQuickMode(PVP_PROP)&&!menuQuickMode(PVP_DERBY)&&
-              !menuQuickMode(PVP_LOOT)&&!menuQuickMode(PVP_EVOLVE)&&!menuQuickMode(PVP_BLACKBOX)&&!menuQuickMode(PVP_CONVOY));
-        g_set.quickModes=1u<<PVP_EVOLUTION; mode=-1; map=-1;
-        check("Quick Play picks Evolution on a suitable map",t.menuQuickPick(99,mode,map)&&mode==PVP_EVOLUTION&&menuMapAllowed(map,MODE_DEATHMATCH,mode));
-        check("Infection card briefs objective, win condition and infected controls",
-            t.menuHelp(500+PVP_INFECTION).find("Patient Zero")!=std::string::npos&&
-            t.menuHelp(500+PVP_INFECTION).find("surviving the")!=std::string::npos&&
-            t.menuHelp(500+PVP_INFECTION).find("tap fire to claw")!=std::string::npos);
-        check("Evolution card briefs the ladder, katana win and stage keeping",
-            t.menuHelp(500+PVP_EVOLUTION).find("final katana kill wins")!=std::string::npos&&
-            t.menuHelp(500+PVP_EVOLUTION).find("Death keeps your stage")!=std::string::npos);
-        check("Quick Play tick help reuses the Evolution briefing",
-            t.menuHelp(RID_QMODE0+PVP_EVOLUTION).find("Ticked modes")!=std::string::npos&&
-            t.menuHelp(RID_QMODE0+PVP_EVOLUTION).find("katana")!=std::string::npos);
+        g_set.quickMaps=0; g_set.quickModes=(1u<<PVP_INFECTION)|PVP_RETIRED_MASK;
+        check("Quick Play never fills a human-only or withdrawn mode",!t.menuQuickPick(1,mode,map));
         g_set.quickModes=saved.quickModes; g_set.quickMaps=saved.quickMaps; g_setDirty=false;
     }
     {
@@ -126,8 +100,8 @@ int Game::runMenuTests() {
     reset(PG_MAIN); select(RID_PLAY); t.gameMode=MODE_SURVIVAL;
     select(RID_PLAY); key(VK_RETURN);
     check("Custom Match opens the mode browser without deploying",t.mu.page==PG_MODES && t.state==ST_MENU);
-    select(RID_MODE0+MODE_PRACTICE); key(VK_RETURN);
-    check("Mode selection opens its setup",t.mu.page==PG_PLAY && t.gameMode==MODE_PRACTICE && t.state==ST_MENU);
+    select(RID_MODE0+MODE_ZOMBIE); key(VK_RETURN);
+    check("Mode selection opens its setup",t.mu.page==PG_PLAY && t.gameMode==MODE_ZOMBIE && t.state==ST_MENU);
     select(RID_DIFF); auto diff=t.difficulty; key(VK_RETURN);
     check("Enter adjusts a selected setup choice without deploying",t.state==ST_MENU && t.difficulty!=diff);
     select(RID_MODE); key(VK_RETURN); key(VK_ESCAPE);
@@ -145,31 +119,40 @@ int Game::runMenuTests() {
     check("Leaving Join restores gateway without starting a host",browsing && t.mu.page==PG_NETWORK && focused()==RID_JOIN && !t.net.active() && t.netChoice==0);
 
     auto pickMode=[&](int pvp) { reset(PG_MODES);t.mu.modeReturn=PG_PLAY;t.menuActivate(500+pvp); };
-    // Removed modes (Phase 1): no cards, activation refused, Quick Play never offers them.
-    reset(PG_MODES);t.mu.modeReturn=PG_PLAY;
-    check("Removed S&D/Castel/Train cards are gone from the mode list",
-          !select(500+PVP_SND)&&!select(500+PVP_CASTEL)&&!select(500+PVP_TRAIN)&&select(500+PVP_TDM)&&select(500+PVP_INFECTION));
-    t.pvpSel=PVP_TDM;t.menuActivate(500+PVP_CASTEL);
-    check("Activating a removed mode card is refused",t.mu.page==PG_MODES&&t.pvpSel==PVP_TDM);
-    check("Quick Play never offers removed modes",
-          !menuQuickMode(PVP_SND)&&!menuQuickMode(PVP_CASTEL)&&!menuQuickMode(PVP_TRAIN)&&menuQuickMode(PVP_TDM));
-    reset(PG_QUICK);
-    check("Quick Play page has no removed-mode ticks",
-          !select(RID_QMODE0+PVP_SND)&&!select(RID_QMODE0+PVP_CASTEL)&&!select(RID_QMODE0+PVP_TRAIN)&&select(RID_QMODE0+PVP_TDM));
-    // The Wooden Palace and Train maps remain selectable for surviving modes.
-    reset(PG_MAPS);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;
-    check("Wooden Palace and Train maps stay available for Team Deathmatch",
-          select(RID_MAP0+woodenPalaceMapId())&&select(RID_MAP0+trainMapId()));
+    pickMode(PVP_CASTEL);
+    check("Castel card selects its authored map and exposes team selection",t.mu.page==PG_PLAY&&t.pvpSel==PVP_CASTEL&&t.mapIndex==woodenPalaceMapId()&&select(RID_TEAM));
+    reset(PG_MULTI);t.netChoice=1;t.mu.modeReturn=PG_MULTI;t.mu.page=PG_MODES;
+    select(500+PVP_CASTEL);key(VK_RETURN);
+    check("Castel mode selection preserves multiplayer setup",t.mu.page==PG_MULTI&&t.netChoice==1&&t.netMode==1&&t.pvpSel==PVP_CASTEL);
+    bool coopLocked=false;for(const auto& row:rows())if(row.id==RID_LANMODE)coopLocked=!row.enabled&&row.value=="PVP VS PLAYERS";
+    t.menuAdjust(RID_LANMODE,1);
+    check("Castel multiplayer disables the incompatible co-op selector",coopLocked&&t.netMode==1);
+    t.netMode=0;t.menuAdjust(RID_LANMODE,-1);
+    check("Castel rejects a stale co-op choice through direct menu input",t.netMode==1);
+    t.netMode=0;const bool castelBound=isolatedHost(true);if(castelBound)t.menuSetRole(1);
+    check("configuring an isolated Castel host repairs stale co-op configuration",castelBound&&t.net.isHost()&&!t.net.coop()&&t.netMode==1&&t.net.netMap()==woodenPalaceMapId());
+    t.net.leave();
 
-    pickMode(PVP_JUGGERNAUT);
-    check("Juggernaut card selects a compact compatible arena without a team selector",t.mu.page==PG_PLAY&&t.pvpSel==PVP_JUGGERNAUT&&t.mapIndex==menuJuggernautMap()&&pvpRulesForMap(t.mapIndex)&&pvpRulesForMap(t.mapIndex)->supports(PVP_JUGGERNAUT)&&!select(RID_TEAM)&&select(RID_BOTS));
-    check("Juggernaut card explains scoring and unrestricted equipment",t.menuHelp(500+PVP_JUGGERNAUT).find("+25")!=std::string::npos&&t.menuHelp(500+PVP_JUGGERNAUT).find("every gadget")!=std::string::npos);
-    t.mu.page=PG_MULTI;t.netMode=0;t.menuAdjust(RID_LANMODE,-1);
-    bool relayLocked=false;for(const auto& row:rows())if(row.id==RID_LANMODE)relayLocked=!row.enabled;
-    check("Juggernaut locks competitive LAN and hides team selection",relayLocked&&t.netMode==1&&!select(RID_TEAM));
-    t.netMode=0;const bool relayBound=isolatedHost(true);if(relayBound)t.menuSetRole(1);
-    check("Juggernaut host repairs stale co-op configuration",relayBound&&t.net.isHost()&&!t.net.coop()&&t.netMode==1);t.net.leave();
+    pickMode(PVP_TRAIN);
+    check("Train card selects team mode and its moving battlefield",t.mu.page==PG_PLAY&&t.pvpSel==PVP_TRAIN&&t.mapIndex==trainMapId()&&select(RID_TEAM));
+    bool mapLocked=false;for(const auto& row:rows())if(row.id==RID_MAP)mapLocked=!row.enabled;
+    check("Train map is fixed while ordinary practice can browse it",mapLocked);
+    t.netMode=0;const bool trainBound=isolatedHost(true);if(trainBound)t.menuSetRole(1);
+    check("configuring an isolated Train host repairs stale co-op settings",trainBound&&t.net.isHost()&&!t.net.coop()&&t.net.netMap()==trainMapId());t.net.leave();
 
+    {
+        reset(PG_MODES);t.mu.modeReturn=PG_PLAY;t.gameMode=MODE_SURVIVAL;t.pvpSel=PVP_TDM;
+        bool listed=select(RID_MODE0+MODE_PRACTICE);for(int mode=0;mode<PVP_COUNT;++mode)if(pvpModeRetired(mode)){listed|=select(500+mode);t.menuActivate(500+mode);}
+        t.menuActivate(RID_MODE0+MODE_PRACTICE);
+        check("Practice and every withdrawn mode are neither listed nor selectable",!listed&&t.gameMode==MODE_SURVIVAL&&t.pvpSel==PVP_TDM&&t.mu.page==PG_MODES);
+        bool offered=false;for(int map=0;map<mapDefCount();++map)for(int mode=0;mode<PVP_COUNT;++mode)if(pvpModeRetired(mode)){const auto* r=pvpRulesForMap(map);offered|=menuMapAllowed(map,MODE_DEATHMATCH,mode)||(r&&r->supports(mode));}
+        check("no map offers a withdrawn mode",!offered);
+        bool cycled=true;for(int dir:{1,-1})for(int i=0;i<MODE_COUNT*2;++i){t.menuAdjust(RID_MODE,dir);cycled&=t.gameMode!=MODE_PRACTICE;}
+        check("cycling modes skips the internal practice state",cycled);
+        t.gameMode=MODE_PRACTICE;t.pvpSel=PVP_TDM;t.state=ST_MENU;rows();
+        check("the menu never stays on practice after a match",t.gameMode==MODE_DEATHMATCH);
+        reset(PG_MODES);
+    }
     pickMode(PVP_ROCKET_RIOT);
     check("Rocket Riot card selects its authored arena and fixed RPG-7",t.mu.page==PG_PLAY&&t.pvpSel==PVP_ROCKET_RIOT&&pvpRulesForMap(t.mapIndex)&&pvpRulesForMap(t.mapIndex)->riotAuthored&&!select(RID_TEAM));
     bool fixedRiotMap=false,fixedRiotGun=false;
@@ -187,11 +170,8 @@ int Game::runMenuTests() {
     const int ordinaryMap=t.mapIndex;t.menuActivate(RID_MAP0+riotMap);
     check("stale map activation cannot place survival on the Riot arena",t.mapIndex==ordinaryMap);
     check("match settings cannot place survival on the Riot arena",!t.msChangeMap(riotMap)&&t.mapIndex==ordinaryMap);
-    t.gameMode=MODE_PRACTICE;t.mu.page=PG_MAPS;
-    const bool practiceRiot=select(RID_MAP0+riotMap);t.menuActivate(RID_MAP0+riotMap);
-    check("practice can explore the complete Riot arena",practiceRiot&&t.mapIndex==riotMap);
     t.menuAdjust(RID_MODE,MODE_DEATHMATCH-(int)t.gameMode);
-    check("returning from practice to Riot retains the selected authored arena",t.gameMode==MODE_DEATHMATCH&&t.pvpSel==PVP_ROCKET_RIOT&&t.mapIndex==riotMap&&t.riotCover.items.size()==16&&t.ramps.size()==4);
+    check("returning from survival to Riot retains the selected authored arena",t.gameMode==MODE_DEATHMATCH&&t.pvpSel==PVP_ROCKET_RIOT&&t.mapIndex==riotMap&&t.riotCover.items.size()==16&&t.ramps.size()==4);
     t.menuActivate(RID_MAP0+ordinaryMap);
     check("stale direct map selection cannot override a fixed Riot arena",t.mapIndex==riotMap);
     t.pvpm.active=true;t.pvpm.mode=PVP_ROCKET_RIOT;t.pvpm.rules=pvpRulesForMap(riotMap);t.pvpm.over=false;
@@ -200,20 +180,11 @@ int Game::runMenuTests() {
     t.msApplyDraft();
     check("irrelevant round-time override cannot revive the Riot clock during sudden death",t.pvpm.timeLeft==0&&t.pvpm.riotOvertime&&t.pvpm.rules->timeLimit[PVP_ROCKET_RIOT]==300);
     t.pvpm.active=false;t.matchApplied=t.matchDraft=matchset::Config();
-    reset(PG_MODES);t.mu.modeReturn=PG_PLAY;t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_HUNT;t.pvpBotCount=0;
+    reset(PG_MODES);t.mu.modeReturn=PG_PLAY;t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_INFECTION;t.pvpBotCount=0;
     t.menuActivate(500+PVP_ROCKET_RIOT);
-    check("offline gallery entry supplies opponents after a human-only Hunt selection",t.pvpSel==PVP_ROCKET_RIOT&&t.mapIndex==riotMap&&t.pvpBotCount>=3&&t.mu.page==PG_PLAY);
+    check("offline gallery entry supplies opponents after a human-only selection",t.pvpSel==PVP_ROCKET_RIOT&&t.mapIndex==riotMap&&t.pvpBotCount>=3&&t.mu.page==PG_PLAY);
     t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.mu.page=PG_MAPS;
     check("ordinary PvP map browser excludes the Riot-only arena",!select(RID_MAP0+riotMap));
-
-    reset(PG_MULTI);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.mapIndex=huntDefaultMap();t.buildLevel();t.netMode=0;
-    const bool huntBound=isolatedHost(true);if(huntBound)t.menuSetRole(1);
-    check("Hunt transition fixture binds an isolated previous co-op lobby",huntBound&&t.net.isHost()&&t.net.coop());
-    const unsigned huntGeneration=t.net.generation;
-    t.mu.modeReturn=PG_MULTI;t.menuActivate(500+PVP_HUNT);
-    check("selecting Hunt repairs co-op configuration without resetting the session",t.pvpSel==PVP_HUNT&&t.net.isHost()&&!t.net.coop()&&t.netMode==1&&t.net.netMap()==huntDefaultMap()&&t.net.generation==huntGeneration);
-    t.netMode=0;t.menuAdjust(RID_LANMODE,-1);
-    check("Hunt refuses stale co-op settings through direct menu input",t.netMode==1&&!t.net.coop());t.net.leave();
 
     reset(PG_MULTI);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.netMode=1;
     const bool setupBound=isolatedHost(false);if(setupBound)t.menuSetRole(1);
@@ -251,7 +222,7 @@ int Game::runMenuTests() {
     check("Confirming closes the lobby and goes back",!t.net.active()&&t.mu.page!=PG_MULTI);
     t.net.leave();
     reset(PG_MODES);t.mu.modeReturn=PG_PLAY;
-    check("Direct competitive modes are visible before choosing a map",select(500+PVP_DOM)&&select(500+PVP_KC)&&!select(500+PVP_SND));
+    check("Direct competitive modes are visible before choosing a map",select(500+PVP_DOM)&&select(500+PVP_SND));
     t.menuActivate(500+PVP_DOM);
     check("Direct mode selection selects compatible authored map",t.gameMode==MODE_DEATHMATCH&&t.pvpSel==PVP_DOM&&pvpRulesForMap(t.mapIndex)&&pvpRulesForMap(t.mapIndex)->supports(PVP_DOM)&&t.state==ST_MENU);
 
@@ -301,78 +272,6 @@ int Game::runMenuTests() {
     }
     g_set.quality=2; t.menuAdjust(RID_QUALITY,1);
     check("Graphics quality can select Ultra",g_set.quality==3); g_set=saved; g_setDirty=false;
-
-
-    {
-        // Mode help: every PvP card briefs objective/win and bots; Gauntlet
-        // no longer falls through to the Extraction text.
-        auto lower=[](std::string v){for(char& c:v)if(c>='A'&&c<='Z')c=char(c+32);return v;};
-        bool helpOk=true;
-        for(int mode=0;mode<PVP_COUNT;mode++){
-            if(!pvpModeSelectable(mode))continue;   // removed modes keep stable ids but have no cards
-            const std::string h=lower(t.menuHelp(500+mode));
-            helpOk&=h.size()>150&&h.find("win")!=std::string::npos&&h.find("bot")!=std::string::npos;
-        }
-        check("every PvP mode help is rich and mentions winning and bots",helpOk);
-        check("Gauntlet help is the boss rush, not Extraction",
-            t.menuHelp(RID_MODE0+MODE_GAUNTLET).find("seven waves")!=std::string::npos&&
-            t.menuHelp(RID_MODE0+MODE_GAUNTLET)!=t.menuHelp(RID_MODE0+MODE_EXTRACTION));
-        check("Hunt and HVT help say Quick Play never picks them",
-            t.menuHelp(500+PVP_HUNT).find("not in Quick Play")!=std::string::npos&&
-            t.menuHelp(500+PVP_HVT).find("Quick Play never picks it")!=std::string::npos);
-    }
-    {
-        // Shelf: favourites + recents on PG_MAIN, garbage pruned, activate
-        // loads setup (not instant deploy), left/right stars.
-        int tdmMap=-1;
-        for(int m=0;m<mapDefCount();m++)if(!mapDef(m).hidden&&menuMapAllowed(m,MODE_DEATHMATCH,PVP_TDM)){tdmMap=m;break;}
-        g_set.recentMatchCount=0;g_set.favoriteMatchCount=0;
-        settingsRecordRecentMatch(1,PVP_TDM,mapDef(tdmMap).key);
-        g_set.recentMatches[g_set.recentMatchCount++]={1,PVP_FFA,"no_such_map_key"};
-        g_set.recentMatches[g_set.recentMatchCount++]={0,MODE_PRACTICE,mapDef(tdmMap).key};   // legacy mis-recorded shelf row
-        settingsToggleFavoriteMatch(1,PVP_TDM,mapDef(tdmMap).key);
-        reset(PG_MAIN);
-        const auto shelfRows=rows();
-        bool shelfShown=false, practiceShown=false;
-        for(const auto& r:shelfRows) {
-            if(r.id==RID_SHELF0)shelfShown=r.label.rfind("FAV ",0)==0&&r.value==mapDisplayName(tdmMap);
-            if(r.label.find("PRACTICE")!=std::string::npos)practiceShown=true;
-        }
-        check("shelf shows the favourite with FAV label and map value, garbage and Practice pruned",
-            shelfShown&&!practiceShown&&g_set.recentMatchCount==1);
-        t.menuActivate(RID_SHELF0);
-        check("shelf row loads match setup focused on DEPLOY without deploying",
-            t.mu.page==PG_PLAY&&focused()==RID_DEPLOY&&t.state==ST_MENU&&
-            t.gameMode==MODE_DEATHMATCH&&t.pvpSel==PVP_TDM&&(int)t.mapIndex==tdmMap);
-        reset(PG_MAIN);
-        t.menuAdjust(RID_SHELF0,1);
-        check("left/right on a shelf row unstars it",!settingsIsFavoriteMatch(1,PVP_TDM,mapDef(tdmMap).key));
-        t.mapIndex=(MapId)tdmMap;
-        t.menuAdjust(500+PVP_TDM,1);
-        check("left/right on a mode card stars it on the current map",
-            settingsIsFavoriteMatch(1,PVP_TDM,mapDef(tdmMap).key));
-        g_set.recentMatchCount=0;g_set.favoriteMatchCount=0;g_setDirty=false;
-    }
-    {
-        // Rejoin rows + locked password prompt + Direct IP prefill.
-        g_set.lastHostCount=0;
-        settingsRecordRecentHost({"192.168.1.5",25900,"BOB","DEATH RACE","CIRCUIT",true});
-        reset(PG_NETWORK);
-        bool rowShown=false;
-        for(const auto& r:rows())if(r.id==RID_REJOIN0)rowShown=r.label=="REJOIN BOB"&&r.value.find("LOCKED")!=std::string::npos;
-        check("network page shows a REJOIN row for the last host",rowShown);
-        t.menuActivate(RID_REJOIN0);
-        check("locked rejoin opens the password prompt and prefills Direct IP",
-            t.lobbyPwOpen&&t.lobbyPwIp=="192.168.1.5"&&t.lobbyAddr=="192.168.1.5");
-        t.lobbyPwOpen=false;t.lobby.close();g_set.lastHostCount=0;g_setDirty=false;
-    }
-    {
-        reset(PG_SETTINGS);t.mu.tab=0;
-        bool vehicleRows=false;
-        for(const auto& r:rows())
-            if(r.id==RID_KEY0+ACT_VEHICLE_SWAP)vehicleRows=r.label.find("SWAP SEAT")!=std::string::npos;
-        check("controls list includes the vehicle actions",vehicleRows);
-    }
 
     bool bounds=true,reachable=true;
     const int sizes[][2]={{1280,720},{1920,1080},{1024,768},{800,600},{2560,1080}};

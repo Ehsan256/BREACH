@@ -1,24 +1,14 @@
 #include "game.h"
-#include "phase5.h"
 #include <algorithm>
 #include <cmath>
 #include <sstream>
 
-bool Game::huntOn()const{return pvpm.active&&(pvpm.mode==PVP_HUNT||pvpm.mode==PVP_PROP);}   // PROP PANIC is a Hunt preset (hunt.propPanic)
+bool Game::huntOn()const{return pvpm.active&&pvpm.mode==PVP_HUNT;}
 bool Game::huntCanAct(int id)const{return !huntOn()||(hunt.started&&hunt.live(id)&&hunt.phase!=HUNT_FINISHED&&(!hunt.hunter(id)||hunt.phase>HUNT_PREPARATION));}
 float Game::huntMoveScale(int id)const{if(!huntOn())return 1;auto* p=hunt.find(id);if(!p||!hunt.participant(id)||hunt.phase==HUNT_FINISHED)return 0;if(p->status==HUNT_DOWNED)return hunt.rules.crawlSpeed;if(hunt.hunter(id))return hunt.phase==HUNT_PREPARATION?0:hunt.rules.hunterSpeed;return hunt.rules.survivorSpeed*(p->prop>=0?.65f:1.f);}
 float Game::huntMaxHealth(int id)const{return huntOn()?(hunt.hunter(id)?hunt.rules.hunterHealth:hunt.rules.survivorHealth):100.f;}
 float Game::huntMaxArmor(int id)const{return huntOn()?(hunt.hunter(id)?hunt.rules.hunterArmor:100.f):ARMOR_MAX;}
-void Game::huntReset(){
-    HuntRules rules=huntLoadRules();
-    const bool prop=pvpm.mode==PVP_PROP;
-    if(prop){   // PROP PANIC preset: 30s hide, 3min hunt, no extraction phase
-        rules.preparation=newmodes::PROP_HIDE;rules.active=newmodes::PROP_HUNT-1;rules.escalation=.5f;rules.extraction=.5f;
-        rules.hunterHealth=150;rules.hunterArmor=1;rules.hunterSpeed=.92f;rules.extractionHold=.5f;
-        rules.engineerTraps=rules.medicCharges=rules.technicianCharges=rules.reconCharges=rules.scoutCharges=0;
-    }
-    hunt.reset(pvpm.epoch,rules);hunt.propPanic=prop;huntNetReset();huntWorldReset();
-}
+void Game::huntReset(){hunt.reset(pvpm.epoch,huntLoadRules());huntNetReset();huntWorldReset();}
 bool Game::huntStart(){
     std::string error;const auto* map=huntMapFor(mapIndex);if(!huntOn()||!map||!huntMapValid(*map,error))return false;
     pickups.clear(); // Hunt supplies are the finite authored containers and medical stations.
@@ -55,8 +45,7 @@ void Game::huntApplyLoadout(int id){
     auto* h=hunt.find(id);auto* q=pvpm.find(id);if(!h||!q||!h->admitted)return;
     if(!net.active()||net.isHost())huntWeaponReset(id);
     if(id!=pvpLocalId())return;
-    HuntKit kit=huntKit(hunt.hunter(id),h->klass);
-    if(hunt.propPanic&&!hunt.hunter(id)){kit.primary=W_DEAGLE;kit.primaryMag=kit.primaryReserve=kit.secondaryMag=kit.secondaryReserve=kit.frag=kit.flash=kit.smoke=0;}   // props are unarmed
+    const HuntKit kit=huntKit(hunt.hunter(id),h->klass);
     for(int w=0;w<WEAPON_COUNT;w++){reloadCancel(weapons[w]);weapons[w].mag=weapons[w].reserve=0;weapons[w].switchTimer=weapons[w].cooldown=0;weapons[w].armoryConfigured=false;weapons[w].optic=-1;weapons[w].suppressor=weapons[w].grip=false;weapons[w].configuration=armory::WeaponConfig();weapons[w].configuration.weapon=w;}
     weapons[kit.primary].mag=kit.primaryMag;weapons[kit.primary].reserve=kit.primaryReserve;weapons[kit.secondary].mag=kit.secondaryMag;weapons[kit.secondary].reserve=kit.secondaryReserve;
     curWeapon=kit.primary;lastWeapon=kit.secondary;grenades=kit.frag;flashGren=kit.flash;smokeGren=kit.smoke;
@@ -66,7 +55,7 @@ void Game::huntApplyLoadout(int id){
 }
 void Game::huntApplyLocal(){
     if(!huntOn())return;const int id=pvpLocalId();auto* h=hunt.find(id);auto* q=pvpm.find(id);if(!h||!q)return;
-    if(!hunt.propPanic&&net.active()&&!net.isHost()&&hunt.started&&hunt.phase==HUNT_PREPARATION&&!hunt.hunter(id)&&!hunt.classRequestSent&&!h->classLocked&&h->klass!=hunt.localClass){hunt.classRequestSent=true;huntSendInput(HUNT_SELECT_CLASS,hunt.localClass);}
+    if(net.active()&&!net.isHost()&&hunt.started&&hunt.phase==HUNT_PREPARATION&&!hunt.hunter(id)&&!hunt.classRequestSent&&!h->classLocked&&h->klass!=hunt.localClass){hunt.classRequestSent=true;huntSendInput(HUNT_SELECT_CLASS,hunt.localClass);}
     if(hunt.started&&h->admitted&&(hunt.appliedEpoch!=hunt.epoch||hunt.appliedClass!=h->klass)){huntApplyLoadout(id);hunt.appliedLife=q->life;}
     if(h->status<=HUNT_DOWNED&&h->admitted&&hunt.phase!=HUNT_FINISHED){
         if(state==ST_DEAD&&q->alive&&q->health>0){leaveDeadState(shotPath.empty()&&!demo);prt.camOn=false;prt.kc.skip();}
@@ -132,18 +121,6 @@ void Game::huntUpdate(float dt){
     if(!hunt.started){
         std::vector<int> roster;for(const auto& q:pvpm.pl)if(q.present)roster.push_back(q.id);
         if(hunt.start(roster,huntRotation,*map)){
-            if(hunt.propPanic){
-                // Phase 5 multi-hunter: 6+ players get a second hunter
-                // (9+ a third, capped by the 8-player Hunt roster in
-                // practice); the health pool splits between them.
-                const int hunters=p5::propHunterCount((int)roster.size(),matchApplied.propMultiHunter);
-                hunt.hunterIds={hunt.hunterId};
-                for(int id:roster){if((int)hunt.hunterIds.size()>=hunters)break;
-                    if(id!=hunt.hunterId)hunt.hunterIds.push_back(id);}
-                const int props=std::max(1,(int)roster.size()-(int)hunt.hunterIds.size());
-                hunt.rules.hunterHealth=p5::propHunterHealthEach(props,(int)hunt.hunterIds.size());
-                hunt.scanCharges=newmodes::propScanCharges(props);   // shared scan pool
-            }
             size_t index=0;for(auto& p:hunt.players)if(p.admitted){auto* q=pvpm.find(p.id);if(!q)continue;q->team=hunt.hunter(p.id)?1:0;net.setAssignedTeam(p.id,q->team);q->health=huntMaxHealth(p.id);q->armor=hunt.hunter(p.id)?hunt.rules.hunterArmor:0;q->alive=true;q->droneCharges=0;
                 HuntSpawn spawn=hunt.hunter(p.id)?map->prison:map->survivors[index++%map->survivors.size()];huntTeleport(p.id,spawn,true);huntApplyLoadout(p.id);pvpSyncVitals(p.id);
             }huntWorldReset();
@@ -151,7 +128,7 @@ void Game::huntUpdate(float dt){
     }
     std::vector<std::pair<int,int>> before;for(const auto& p:hunt.players)before.push_back({p.id,p.status});
     hunt.tick(dt,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
-    if(hunt.started&&!hunt.released&&hunt.phase>=HUNT_ACTIVE&&hunt.phase<HUNT_FINISHED){hunt.released=true;if(hunt.hunterIds.empty())huntTeleport(hunt.hunterId,map->release,false);else for(int hid:hunt.hunterIds)huntTeleport(hid,map->release,false);}
+    if(hunt.started&&!hunt.released&&hunt.phase>=HUNT_ACTIVE&&hunt.phase<HUNT_FINISHED){hunt.released=true;huntTeleport(hunt.hunterId,map->release,false);}
     for(const auto& old:before){auto* p=hunt.find(old.first);auto* q=pvpm.find(old.first);if(!p||!q)continue;
         if(old.second==HUNT_DOWNED&&p->status==HUNT_ALIVE){q->health=hunt.rules.reviveHealth;q->armor=0;HuntSpawn at{q->pos,0};if(auto* peer=net.findById(p->id))at.yaw=peer->yaw;huntTeleport(p->id,at,true);pvpSyncVitals(p->id);if(p->lastRescuer>0)huntAward(p->lastRescuer,1);}
         else if(old.second!=HUNT_ELIMINATED&&p->status==HUNT_ELIMINATED&&q->alive){pvpHandleKill(-1,p->id,false);pvpSyncVitals(p->id,true,p->pos);}

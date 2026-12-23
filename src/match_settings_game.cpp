@@ -3,14 +3,13 @@
 #include "game.h"
 #include "mapdef.h"
 #include "level_rocket_riot.h"
-#include "host_config.h"
 #include <algorithm>
 #include <cmath>
 
 using namespace matchset;
 
 namespace {
-bool fixedMapMode(int mode) { return mode == PVP_HUNT || mode == PVP_PROP || mode == PVP_JUGGERNAUT || pvpFixedArenaMode(mode); }
+bool fixedMapMode(int mode) { return mode == PVP_HUNT || mode == PVP_TRAIN || mode == PVP_CASTEL || mode == PVP_JUGGERNAUT || pvpFixedArenaMode(mode); }
 void applyRuleOverrides(PvpRules& r, const Config& s, int mode) {
     if (s.roundSeconds > 0) {
         if (mode == PVP_SND) r.sndRound = (float)s.roundSeconds;
@@ -30,11 +29,14 @@ bool Game::msBotsAvailable(std::string* why) const {
     if (net.active()&&!net.isHost()) { if (why) *why = "ONLY THE HOST CAN MANAGE BOTS"; return false; }
     if(gameMode==MODE_ZOMBIE)return true;
     if (!pvpOn()) { if (why) *why = "THIS MODE HAS NO TEAM BOTS - ITS ENEMIES COME FROM THE WAVE DIRECTOR"; return false; }
-    if (deathRaceOn() && !derbyOn()) { if (why) *why = "DEATH RACE REQUIRES HUMAN CREWS"; return false; }
-    if (infectionOn()) { if (why) *why = "INFECTION REQUIRES HUMAN PLAYERS"; return false; }
-    if (huntOn() && !propPanicOn()) { if (why) *why = "HUNT IS A HUMAN-ONLY MODE"; return false; }
+    if (deathRaceOn()) { if (why) *why = "DEATH RACE REQUIRES HUMAN CREWS"; return false; }
+    if (huntOn()) { if (why) *why = "HUNT IS A HUMAN-ONLY MODE"; return false; }
     if (!pvpm.rules) return false;
     return true;
+}
+// Infection snapshots carry at most eight participants.
+static int participantBotCap(bool infection,int maxPlayers,int humans) {
+    return matchset::botCap(infection?std::min(maxPlayers,8):maxPlayers,humans);
 }
 int Game::msHumanCount() const { return net.active()?std::max(1,net.peerCount()):1; }
 int Game::msBotCount() const {
@@ -42,12 +44,12 @@ int Game::msBotCount() const {
     for (const auto& b : botRoster) if (gameMode==MODE_ZOMBIE||pvpm.find(b.id)) ++n;
     return n;
 }
-bool Game::msRoundBased() const { return false; }   // the only round-based mode (Search & Destroy) was removed in Phase 1
+bool Game::msRoundBased() const { return pvpOn()?pvpm.mode==PVP_SND:gameMode==MODE_DEATHMATCH&&pvpSel==PVP_SND; }
 bool Game::msHasTimeLimit() const {
     const auto* r=pvpOn()?pvpm.rules:gameMode==MODE_DEATHMATCH?pvpRulesForMap(mapIndex):nullptr;
     if(!r)return false;
     const int m=pvpOn()?pvpm.mode:pvpSel;
-    return !fixedMapMode(m)&&m!=PVP_EVOLUTION&&r->timeLimit[m]>0;
+    return m==PVP_SND||(!fixedMapMode(m)&&m!=PVP_EVOLUTION&&r->timeLimit[m]>0);
 }
 
 const PvpRules* Game::msRulesFor(const PvpRules& base, int mode) {
@@ -59,13 +61,7 @@ const PvpRules* Game::msRulesFor(const PvpRules& base, int mode) {
 
 void Game::msScopeReset() {
     matchApplied = matchDraft = Config();
-    // Host-config toggles start from the host's persisted preference (registry defaults
-    // are ON); a LAN client's copy is overwritten by the host's LCFG sync on join.
-    hostcfg::applyPrefs(g_set.hostTogglePrefs, matchApplied);
-    matchDraft = matchApplied;
     botRoster.clear(); botRosterCustom = false;
-    p5 = P5Local();   // grapple/evolve cooldowns + POTM state never carry between matches
-    p7 = P7Local();   // photo/emote/editor state + cooldowns never carry between matches
     msUi = MatchUi();
     msPendingLocalRespawn = false;
 }
@@ -82,7 +78,7 @@ int Game::msAddBot(int teamPick, int skill, std::string* why) {
         zombieCompanionSpawn(slot);addFeed("ALLY "+std::to_string(id-19)+" JOINED THE SQUAD",{.45f,1,.65f});return id;
     }
     if (pvpm.over) return refuse("THE MATCH IS OVER");
-    if (msBotCount() >= botCap(matchApplied.maxPlayers, msHumanCount())) return refuse("PLAYER LIMIT REACHED - RAISE MAXIMUM PLAYERS IN THE MATCH TAB");
+    if (msBotCount() >= participantBotCap(infectionOn(),matchApplied.maxPlayers, msHumanCount())) return refuse("PLAYER LIMIT REACHED - RAISE MAXIMUM PLAYERS IN THE MATCH TAB");
     // Only live roster slots count as used ids, so a removed bot's id and netId are free again.
     std::vector<BotSlot> live;
     for (const auto& b : botRoster) if (pvpm.find(b.id)) live.push_back(b);
@@ -156,7 +152,7 @@ int Game::msRemoveAllBots() {
 
 int Game::msReserveHumanSlots() {
     if(!net.isHost()||!msBotsAvailable())return 0;
-    const int cap=botCap(matchApplied.maxPlayers,msHumanCount());
+    const int cap=participantBotCap(infectionOn(),matchApplied.maxPlayers,msHumanCount());
     const bool balance=matchApplied.autoBalance;matchApplied.autoBalance=false;
     int removed=0;
     while(msBotCount()>cap) {
@@ -170,7 +166,7 @@ int Game::msReserveHumanSlots() {
 }
 
 bool Game::msSetBotTeam(int id, int team) {
-    if (!msBotsAvailable() || !pvpm.teamMode()) return false;
+    if (!msBotsAvailable() || !pvpm.teamMode() || infectionOn()) return false;   // infection roles are not teams to pick
     auto* bot = pvpm.find(id);
     auto it = std::find_if(botRoster.begin(), botRoster.end(), [&](const BotSlot& b) { return b.id == id; });
     if (!bot || it == botRoster.end()) return false;
@@ -194,7 +190,7 @@ bool Game::msSetBotTeam(int id, int team) {
 }
 
 int Game::msBalanceBots() {
-    if (!msBotsAvailable() || !pvpm.teamMode()) return 0;
+    if (!msBotsAvailable() || !pvpm.teamMode() || infectionOn()) return 0;
     int moved = 0;
     for (int guard = 0; guard < PLAYERS_MAX; guard++) {
         int n[2] = { 0, 0 };
@@ -269,17 +265,14 @@ void Game::msApplyDraft() {
     Config d = matchDraft; d.clamp();
     // Chaos is a pre-match choice. Applying another rule (or resetting the
     // draft) must never turn a live shared event on/off under clients' feet.
-    if(state!=ST_MENU){d.evolutionDogs=matchApplied.evolutionDogs;d.evolutionChaos=matchApplied.evolutionChaos;d.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;d.mutatorsEnabled=matchApplied.mutatorsEnabled;d.mutatorMask=matchApplied.mutatorMask;}   // mutators lock after deploy
+    if(state!=ST_MENU){d.evolutionDogs=matchApplied.evolutionDogs;d.evolutionChaos=matchApplied.evolutionChaos;d.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
     if(net.active()){
         d.cheats=d.godMode=false;
         d.maxPlayers=std::max(d.maxPlayers,msHumanCount());
     }
-    mutators::applyDerived(d, pvpOn() ? pvpm.mode : pvpSel);
     const Config old = matchApplied;
     if (d == old) { msNotice("NO CHANGES TO APPLY", false); return; }
     matchApplied = d; matchDraft = d;
-    // Persist host-config choices as the host preference for the next match/session.
-    hostcfg::capturePrefs(matchApplied, g_set.hostTogglePrefs); g_setDirty = true; settingsSave();
     if(gameMode==MODE_ZOMBIE)while(msBotCount()>botCap(d.maxPlayers,msHumanCount())&&!botRoster.empty())msRemoveBot(botRoster.back().id);
     if (pvpOn()) {
         pvpm.friendlyFire = (knockoutOn()||christmasOn()||infectionOn())?false:d.friendlyFire; pvpm.infiniteWarmup = d.infiniteWarmup;
@@ -317,9 +310,8 @@ void Game::msApplyDraft() {
     if (d.evolutionChaos != old.evolutionChaos) note(d.evolutionChaos ? "ARENA CHAOS ON" : "ARENA CHAOS OFF");
     if(d.christmasStageSelection!=old.christmasStageSelection)note("CHRISTMAS STAGES ON RESTART");
     if(d.infectionRespawns!=old.infectionRespawns)note("ZOMBIE RESPAWNS NEXT ROUND");
-    if(d.mutatorMask!=old.mutatorMask||d.mutatorsEnabled!=old.mutatorsEnabled)note(d.mutatorsEnabled&&d.mutatorMask?("MUTATORS: "+mutators::maskLabel(mutators::activeMask(d,pvpOn()?pvpm.mode:pvpSel))).c_str():"MUTATORS OFF");
-    if(d.dropkick!=old.dropkick)note(d.dropkick<=DROPKICK_OFF?"DROPKICK OFF":d.dropkick>=DROPKICK_HEAVY?"DROPKICK HEAVY":"DROPKICK NORMAL");
     if(d.infectionRescue!=old.infectionRescue)note(d.infectionRescue?"RESCUE ENDING NEXT ROUND":"STANDARD ENDING NEXT ROUND");
+    if(d.infectionPowers!=old.infectionPowers)note("INFECTION POWERS");
     if (d.infiniteWarmup != old.infiniteWarmup) note(d.infiniteWarmup ? "INFINITE WARMUP ON" : "INFINITE WARMUP OFF");
     if (d.autoBalance != old.autoBalance) note(d.autoBalance ? "AUTO BALANCE ON" : "AUTO BALANCE OFF");
     if (d.allowTeamSwitch != old.allowTeamSwitch) note(d.allowTeamSwitch ? "TEAM SWITCH ALLOWED" : "TEAM SWITCH LOCKED");
@@ -335,7 +327,7 @@ void Game::msApplyDraft() {
 }
 void Game::msResetDraft() {
     matchDraft = Config();
-    if(state!=ST_MENU){matchDraft.evolutionDogs=matchApplied.evolutionDogs;matchDraft.evolutionChaos=matchApplied.evolutionChaos;matchDraft.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;matchDraft.mutatorsEnabled=matchApplied.mutatorsEnabled;matchDraft.mutatorMask=matchApplied.mutatorMask;}
+    if(state!=ST_MENU){matchDraft.evolutionDogs=matchApplied.evolutionDogs;matchDraft.evolutionChaos=matchApplied.evolutionChaos;matchDraft.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
     msNotice(matchDraft == matchApplied ? "ALREADY AT DEFAULTS" : "DEFAULTS LOADED - PRESS APPLY TO USE THEM", true);
 }
 
@@ -397,7 +389,7 @@ bool Game::msChangeMode(int pvpMode, int pveMode) {
             pvpSel = pvpMode;
             return true;
         }
-        if(pvpFixedArenaMode(pvpMode))mapIndex=pvpMode==PVP_DEATH_RACE?(isDeathRaceMap(mapIndex)?(int)mapIndex:deathRaceMapId()):pvpMode==PVP_CHRISTMAS?(MapId)christmasMapId():pvpMode==PVP_KNOCKOUT||pvpMode==PVP_DERBY?knockoutMapId():pvpMode==PVP_SKYFALL?skyfallMapId():rocketRiotMapId();
+        if(pvpFixedArenaMode(pvpMode))mapIndex=pvpMode==PVP_DEATH_RACE?(isDeathRaceMap(mapIndex)?(int)mapIndex:deathRaceMapId()):pvpMode==PVP_CHRISTMAS?(MapId)christmasMapId():pvpMode==PVP_KNOCKOUT?knockoutMapId():pvpMode==PVP_SKYFALL?skyfallMapId():rocketRiotMapId();
         else if(mapIndex==rocketRiotMapId()||mapIndex==knockoutMapId()||mapIndex==christmasMapId())return false;
         gameMode = MODE_DEATHMATCH; pvpSel = pvpMode;
         state = ST_PLAY; deploy();

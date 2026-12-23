@@ -1,7 +1,7 @@
 // Flint-Knock glue (rules and numbers in flint_knock.h, design in
 // docs/FLINT_KNOCK.md).
 //
-// Authority model, following the dropkick/RPG pattern:
+// Authority model, following the RPG pattern:
 //   * The shooter moves their own body (every client simulates its own
 //     player), so the self-knockback is applied locally in tryFire the
 //     instant the shot leaves. Other players see the flight through the
@@ -13,9 +13,9 @@
 //   * A hit victim is launched by the authority: the host/offline machine
 //     sends one reliable "RK" impulse (the RPG blast path, rpgRead) to a
 //     remote victim, launches its own body directly, and shoves AI/bot
-//     bodies through rpgLaunchEnemy. No knockdown: that is the dropkick's
-//     signature, this is just a shove.
+//     bodies through rpgLaunchEnemy. No knockdown, this is just a shove.
 #include "game.h"
+#include "skyfall.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -28,10 +28,7 @@
 void Game::flintSelfKnock(const Vec3& aimDir) {
     if (deathRaceOn()) return;
     if (state != ST_PLAY || player.health <= 0) return;
-    // SKYFALL: half self-knock (6.0 m/s) so a level shot from the spawn
-    // ring does not throw the shooter off the deck (new_modes.h).
-    player.vel = flint::selfKnockVelocity(player.vel, aimDir, player.onGround,
-                                          skyfallOn() ? newmodes::SKY_SELF_KNOCK_SCALE : 1.0f);
+    player.vel = flint::selfKnockVelocity(player.vel, aimDir, player.onGround, skyfallOn() ? sky::SELF_KNOCK_SCALE : 1.f);
     if (player.vel.y > 0.5f) { player.onGround = false; player.pos.y += 0.02f; }
     if (!player.onGround) { player.sprinting = false; sprintLatch = false; }
     flintFallProtectT = flint::FALL_PROTECT_TIME;
@@ -60,12 +57,16 @@ void Game::flintLaunchVictim(int victim, const Vec3& impulse, const Vec3& from) 
 // AI soldier / zombie / PvP bot body: same launch state as a blast, scaled
 // down for the big kinds. rpgLaunchEnemy itself refuses bosses and passive
 // bodies, and ignores a shove too weak to leave the ground.
-void Game::flintKnockEnemy(Enemy& e, const Vec3& shotDir, float distance) {
+void Game::flintKnockEnemy(Enemy& e, const Vec3& shotDir, float distance, int shooter) {
     if (!e.alive) return;
+    if (pvpOn() && e.pvpBotId && shooter > 0 && !pvpm.friendlyFire) {   // no shoving teammates about
+        const auto *from = pvpm.find(shooter), *to = pvpm.find(e.pvpBotId);
+        if (from && to && pvpm.sameSide(*from, *to)) return;
+    }
     if (pvpOn() && e.pvpBotId && pvpm.isProtected(e.pvpBotId)) return;
     const bool big = e.zKind == ZK_BRUTE || e.zKind == ZK_TANK || e.zKind == ZK_HOST;
     rpg::Impulse imp;
     imp.v = flint::enemyKnockback(shotDir, flint::enemyScale(distance) * (big ? flint::BIG_SCALE : 1.0f));
     imp.scale = 1.0f;
-    rpgLaunchEnemy(e, imp, e.pos - shotDir);
+    rpgLaunchEnemy(e, imp, e.pos - shotDir, true);
 }

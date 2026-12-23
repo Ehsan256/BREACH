@@ -5,9 +5,6 @@
 #include "settings.h"
 #include "voice.h"
 #include "throwing_knife.h"
-#include "dropkick.h"
-#include "host_config.h"
-#include "mutators.h"
 #include "pvp.h"
 
 #include <iphlpapi.h>
@@ -775,20 +772,15 @@ bool Net::kick(int id, bool ban, const std::string& reason) {
 
 void Net::configureSession(int map,bool coop,int zombie,int mode,int pvp,int difficulty,int bots,bool started,const matchset::Config& rules) {
     if(!isHost())return;
-    pvp=pvpSanitizeMode(pvp);   // removed modes (S&D/Castel/Train) can never be hosted again
     if((map!=m_map||(started&&!sessionStarted))&&!requireMap(map))return;
     const bool raceSession=!coop&&zombie==0&&pvp==PVP_DEATH_RACE;
     const int capacity=raceSession?4:rules.maxPlayers;
     if(raceSession)bots=0;
     setMaxPlayers(capacity);
-    const int evolutionGunIndex=pvpEvolutionGunCount(rules.evolutionGunsPerRotation)==10?3:(pvpEvolutionGunCount(rules.evolutionGunsPerRotation)-20)/10;
-    int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0)|(rules.evolutionChaos?32:0)|(rules.evolutionDogs?256:0)|(evolutionGunIndex<<6);
+    int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0)|(rules.evolutionChaos?32:0)|(rules.evolutionDogs?256:0)|((pvpEvolutionGunCount(rules.evolutionGunsPerRotation)-20)/10<<6);
     flags|=(std::clamp(rules.christmasStageSelection,-1,2)+1)<<9;
-    flags|=(std::clamp(rules.infectionPreset,0,2)<<11)|(rules.infectionRescue?0x2000:0)|(std::clamp(rules.infectionRespawns,0,20)<<14);
-    flags|=std::clamp(rules.dropkick,matchset::DROPKICK_OFF,matchset::DROPKICK_HEAVY)<<19;   // host dropkick rule: OFF/NORMAL/HEAVY
-    // Host-config toggles ride as one extensible HC1 token (host_config.h); the legacy flag
-    // bits above stay for log readability but the token is authoritative on clients.
-    std::string body=std::to_string(map)+" "+std::to_string(coop)+" "+std::to_string(zombie)+" "+std::to_string(mode)+" "+std::to_string(pvp)+" "+std::to_string(difficulty)+" "+std::to_string(bots)+" "+std::to_string(started)+" "+std::to_string(capacity)+" "+std::to_string(rules.roundSeconds)+" "+std::to_string(rules.freezeSeconds)+" "+std::to_string(flags)+" "+std::to_string(std::max(matchset::STAMINA_NONE,std::min(matchset::STAMINA_INFINITE,rules.stamina)))+" "+hostcfg::encode(rules);
+    flags|=(std::clamp(rules.infectionPreset,0,2)<<11)|(rules.infectionRescue?0x2000:0)|(std::clamp(rules.infectionRespawns,0,20)<<14)|((~rules.infectionPowers&127)<<19); // powers travel as an off-mask
+    std::string body=std::to_string(map)+" "+std::to_string(coop)+" "+std::to_string(zombie)+" "+std::to_string(mode)+" "+std::to_string(pvp)+" "+std::to_string(difficulty)+" "+std::to_string(bots)+" "+std::to_string(started)+" "+std::to_string(capacity)+" "+std::to_string(rules.roundSeconds)+" "+std::to_string(rules.freezeSeconds)+" "+std::to_string(flags)+" "+std::to_string(std::max(matchset::STAMINA_NONE,std::min(matchset::STAMINA_INFINITE,rules.stamina)));
     if(body!=m_sessionBody){m_sessionBody=body;++sessionRevision;m_map=map;m_coop=coop;m_zombie=zombie;sessionStarted=started;sessionRules=rules;sessionRules.maxPlayers=capacity;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=difficulty;sessionBots=bots;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
     if(m_sessionJoined!=m_joinedTotal){m_sessionJoined=m_joinedTotal;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
 }
@@ -801,7 +793,7 @@ void Net::lobbyVote(int idx) {
     if (m_role == NET_HOST) lobbyCtl.vote(m_id, idx);
     else if (m_role == NET_CLIENT && m_status == NET_READY) sendRel(m_hostAddr, "LVOT " + std::to_string(idx));
 }
-void Net::announceNextMap(int mapId) { if (m_role == NET_HOST&&requireMap(mapId)) sendRelAll("NM " + std::to_string(mapId)); }
+void Net::announceNextMap(int mapId) { if (m_role == NET_HOST&&requireMap(mapId)) { m_mapSwitch = true; sendRelAll("NM " + std::to_string(mapId)); } }
 
 void Net::relayVoice(const std::string& line, int srcId, int ch, const sockaddr_in* except) {
     NetPlayer* sp = find(srcId);
@@ -821,6 +813,9 @@ void Net::sendVoice(int ch, uint32_t seq, const std::vector<uint8_t>& frame) {
     else if (m_role == NET_HOST) relayVoice(voiceEncodeLine(ch, seq, frame, m_id), m_id, ch, nullptr);
 }
 void Net::leave() {
+    // After a committed transfer the members already follow the new host.
+    const bool closing=m_role==NET_HOST&&m_handoff.phase<2&&!m_mapSwitch;
+    m_joined=m_mapSwitch=false;
     m_handoff=NetHandoffState();handoffPromoted=handoffRetired=handoffChanged=false;handoffPayload.clear();handoffStatus.clear();
     m_resumeToken.clear();m_resumeKeys.clear();reconnectPending=false;m_reconnectStarted=m_reconnectNext=0;
     sessionStarted=sessionFresh=false;sessionRevision=0;m_sessionBody.clear();m_sessionJoined=-1;
@@ -829,7 +824,7 @@ void Net::leave() {
     huntActive=false;huntMoveGate=nullptr;huntVisibility=nullptr;huntVoiceGate=nullptr;huntFilter=nullptr;evHunt.clear();
     m_localPresentation=WeaponPresentation();
     m_localArmory=armory::WeaponConfig();localArmory=nullptr;armoryGate=nullptr;
-    m_cleave.clear();meleeCover=nullptr;meleeContact=nullptr;dropkickGate=nullptr;playerPoseGate=nullptr;vehiclePose=nullptr;
+    m_cleave.clear();meleeCover=nullptr;meleeContact=nullptr;playerPoseGate=nullptr;vehiclePose=nullptr;
     generation++; evThrowable.clear(); m_moveSeq=0; m_sendT=m_lastNow=0;
     m_ffa=false;
     pvpHealth=false;pvpEpoch=0;
@@ -844,6 +839,7 @@ void Net::leave() {
             snprintf(msg, sizeof(msg), "BYE %d", m_id);
             for (int i = 0; i < 3; i++) sendTo(m_hostAddr, msg);      // fire and forget: a few copies, a lost BYE would leave a ghost player until the 12 s timeout
         }
+        if (closing) for (int i = 0; i < 3; i++) for (auto& p : m_peers) sendTo(p, "HBYE");   // clients end the session now instead of waiting out the reconnect grace
         closesocket(m_sock);
     }
     m_sock = INVALID_SOCKET;
@@ -1140,6 +1136,14 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
 
 void Net::handle(const char* line, const sockaddr_in& from, float now) {
     if(handoffHandle(line,from,now))return;
+    // The host closed the session. Read before the transfer gate: a host may also quit while it prepares one.
+    if(strcmp(line,"HBYE")==0) {
+        if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
+        m_handoff=NetHandoffState();m_resumeToken.clear();reconnectPending=false;m_reconnectStarted=m_reconnectNext=0;m_joinPhase=0;
+        m_status=NET_FAILED;m_statusText="THE HOST LEFT THE SESSION";
+        logLine("net: the host closed the session");
+        return;
+    }
     // During transfer only authenticated control and reliable acknowledgements
     // may advance. Dropped gameplay intents must never spend after promotion.
     if(handoffBusy()&&strncmp(line,"R ",2)&&strncmp(line,"K ",2))return;
@@ -1235,6 +1239,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         me.rx = 0; me.ry = 0; me.rz = 25;
         m_players.push_back(me);
         m_status = NET_READY;
+        m_joined = true;
         m_statusText = "CONNECTED";
         m_joinPhase = 0;
         m_lastHost = realNow();
@@ -1399,7 +1404,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
         const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
         const bool snapshot=line[2]=='S';
-        if(strlen(line)<=2600&&evThrowable.size()<256&&((m_role==NET_HOST&&sender&&!snapshot)||(m_role==NET_CLIENT&&hostSource&&snapshot)))evThrowable.push_back({sender?sender->id:0,line});
+        if(strlen(line)<=1400&&evThrowable.size()<256&&((m_role==NET_HOST&&sender&&!snapshot)||(m_role==NET_CLIENT&&hostSource&&snapshot)))evThrowable.push_back({sender?sender->id:0,line});
         return;
     }
     if(line[0]=='C' && line[1] && line[2]==' ' && strchr("RDBQ",line[1])) {
@@ -1448,11 +1453,6 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     if(strncmp(line,"RCV ",4)==0) {
         const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
         if(m_role==NET_CLIENT&&hostSource&&strlen(line)<=700&&evThrowable.size()<256)evThrowable.push_back({0,line});
-        return;
-    }
-    if(strncmp(line,"DK ",3)==0) {   // Host dropkick knockdown arm for the victim (dropkick.cpp).
-        const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
-        if(m_role==NET_CLIENT&&hostSource&&strlen(line)<=200&&evThrowable.size()<256)evThrowable.push_back({0,line});
         return;
     }
     if(line[0]=='R' && (line[1]=='K'||line[1]=='I') && line[2]==' ') {   // Authoritative RPG / Rocket Riot impulses.
@@ -1505,29 +1505,16 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     }
     if(strncmp(line,"LCFG ",5)==0) {
         if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
-        unsigned rev=0;int map,coop,zombie,mode,pvp,diff,bots,started,maxp,round,freeze,flags,stamina;char hcToken[hostcfg::WIRE_TOKEN_MAX]={};char hcExtra=0;
-        // The HC1 token grows with the toggle registry (~500 chars today): never use a 255-byte
-        // field here or decode() rejects the truncated token and the client never gets LCFG.
-        // Derive the sscanf width from the shared buffer size so the two cannot drift apart.
-        char lcfgFmt[160];
-        snprintf(lcfgFmt,sizeof lcfgFmt,"LCFG %%u %%d %%d %%d %%d %%d %%d %%d %%d %%d %%d %%d %%d %%d %%%ds %%c",hostcfg::WIRE_TOKEN_MAX-1);
-        const int lcfgFields=sscanf(line,lcfgFmt,&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags,&stamina,hcToken,&hcExtra);
-        if((lcfgFields!=14&&lcfgFields!=15)||stamina<matchset::STAMINA_NONE||stamina>matchset::STAMINA_INFINITE||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>3||mode<0||mode>5||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>0x1fffff||((flags>>14)&31)>20||((flags>>11)&3)==3||((flags>>19)&3)==3)return; // gun-index 3 is the 10-gun short race
+        unsigned rev=0;int map,coop,zombie,mode,pvp,diff,bots,started,maxp,round,freeze,flags,stamina;
+        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags,&stamina)!=14||stamina<matchset::STAMINA_NONE||stamina>matchset::STAMINA_INFINITE||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>3||mode<0||mode>5||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>0x3ffffff||((flags>>14)&31)>20||(flags&192)==192||((flags>>11)&3)==3)return;
         if(!requireMap(map))return;
-        // Validate the host-config token before mutating any session state: host and client
-        // must agree on the rules, never half-apply them.
-        matchset::Config hcRules;
-        if(lcfgFields==15&&!hostcfg::decode(hcToken,hcRules))return;
         sessionRevision=rev;m_map=map;m_coop=coop;m_zombie=zombie;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=diff;sessionBots=bots;sessionStarted=started;
-        sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.evolutionChaos=flags&32;sessionRules.evolutionDogs=flags&256;sessionRules.evolutionGunsPerRotation=((flags>>6)&3)==3?10:20+10*((flags>>6)&3);
+        sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.evolutionChaos=flags&32;sessionRules.evolutionDogs=flags&256;sessionRules.evolutionGunsPerRotation=20+10*((flags>>6)&3);
         sessionRules.christmasStageSelection=((flags>>9)&3)-1;
         sessionRules.infectionPreset=(flags>>11)&3;
         sessionRules.infectionRescue=(flags&0x2000)!=0;
         sessionRules.infectionRespawns=(flags>>14)&31;
-        sessionRules.dropkick=(flags>>19)&3;
-        // Host-config token wins over the legacy bits (validated above into hcRules).
-        if(lcfgFields==15)hostcfg::decode(hcToken,sessionRules);
-        sessionPvp=pvpSanitizeMode(sessionPvp);   // a removed mode from any host migrates to TDM
+        sessionRules.infectionPowers=~(flags>>19)&127;
         sessionRules.stamina=stamina;sessionRules.cheats=sessionRules.godMode=false;sessionRules.clamp();sessionFresh=true;return;
     }
     if (strncmp(line, "LSTA ", 5) == 0 && m_role == NET_CLIENT) {
@@ -1601,7 +1588,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         }
         return;
     }
-    if ((strncmp(line,"PCG ",4)==0 || strncmp(line,"ER ",3)==0 || strncmp(line,"KD ",3)==0 || strncmp(line,"ED ",3)==0 || strncmp(line,"EC ",3)==0 || strncmp(line,"REVT ",5)==0 || strncmp(line,"CX ",3)==0 || strncmp(line,"NC ",3)==0 || strncmp(line,"IX ",3)==0 || strncmp(line,"KO ",3)==0 || strncmp(line,"EVR ",4)==0 || strncmp(line,"SQP ",4)==0 || strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line,"PR ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0 || strncmp(line, "PX ", 3) == 0 || strncmp(line, "LAY ", 4) == 0) && m_role == NET_CLIENT) {
+    if ((strncmp(line,"PCG ",4)==0 || strncmp(line,"ER ",3)==0 || strncmp(line,"KD ",3)==0 || strncmp(line,"ED ",3)==0 || strncmp(line,"EC ",3)==0 || strncmp(line,"REVT ",5)==0 || strncmp(line,"CX ",3)==0 || strncmp(line,"NC ",3)==0 || strncmp(line,"IX ",3)==0 || strncmp(line,"KO ",3)==0 || strncmp(line,"EVR ",4)==0 || strncmp(line,"SQP ",4)==0 || strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line,"PR ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0 || strncmp(line, "PX ", 3) == 0) && m_role == NET_CLIENT) {
         if(!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port||strlen(line)>1000)return;
         // Both the reliable rematch command and its repeated state snapshot
         // can cause a map build. Refuse missing assets before queuing either.
@@ -1816,9 +1803,8 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         if (fields==9&&bot>0&&head>=0&&head<=1&&cleave>=0&&cleave<=1&&(!cleave||(!head&&weapon==W_KATANA&&dmg<=220.1f))) {
             EvHitBot e;
             NetPlayer* sender=findByAddr(from);if(!sender||sender->id!=shooter||!sender->alive||sender->gunshipLocked||sender->antiAirEquipped||!std::isfinite(dmg)||dmg<=0||dmg>(m_zombie==2?50000.f:1.e10f)||evHitBots.size()>=256)return;
-            if(ep!=pvpEpoch||life!=sender->pvpLife||(weapon < -2&&weapon!=KNIFE_WEAPON&&weapon!=dropkick::WEAPON)||weapon==-1||weapon>=WEAPON_COUNT||!netArmoryDecode(token,config)||
+            if(ep!=pvpEpoch||life!=sender->pvpLife||(weapon < -2&&weapon!=KNIFE_WEAPON)||weapon==-1||weapon>=WEAPON_COUNT||!netArmoryDecode(token,config)||
                (weapon>=0&&config.weapon!=weapon)||!acceptArmory(shooter,config))return;
-            if(weapon==dropkick::WEAPON&&(head||cleave||dmg>500.f))return;   // host caps exactly in game_net.cpp
             e.bot = bot;
             e.shooter = shooter;
             e.dmg = dmg;
@@ -1835,7 +1821,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         float dmg = 0;
         armory::WeaponConfig config;
         int fields=sscanf(line, "HP %d %d %f %d %d %d %d %d %d %28s%n", &shooter, &target, &dmg, &head,&ep,&sl,&tl,&cleave,&weapon,token,&consumed);
-        if(fields!=10 || cleave<0 || cleave>1 || (weapon < -2 && weapon != KNIFE_WEAPON && weapon != dropkick::WEAPON) || weapon >= WEAPON_COUNT || head<0 || head>1 || (cleave&&weapon!=W_KATANA)||
+        if(fields!=10 || cleave<0 || cleave>1 || (weapon < -2 && weapon != KNIFE_WEAPON) || weapon >= WEAPON_COUNT || head<0 || head>1 || (cleave&&weapon!=W_KATANA)||
            !netArmoryDecode(token,config)||(weapon>=0&&config.weapon!=weapon))return;
         if(!std::isfinite(dmg)||dmg<=0||dmg>50000)return;
         // The reliable hit can precede the next 20 Hz movement report. Carry
@@ -1857,7 +1843,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             if(!sender||sender->id!=shooter||!sender->alive||!victim||ep!=pvpEpoch||sl!=sender->pvpLife||tl!=victim->pvpLife||
                weapon==-1||!acceptArmory(shooter,config))return;
             // HP is a human firearm/knife report. Explosives and air support use host simulation.
-            float ceiling=weapon==-2?(head?0.f:mutators::meleeCeiling(sessionRules,sessionPvp)):weapon==dropkick::WEAPON?(head?0.f:dropkick::pvpDamage(sessionRules.dropkick==dropkick::SETTING_HEAVY?dropkick::SETTING_HEAVY:dropkick::SETTING_NORMAL)):weapon==KNIFE_WEAPON?KNIFE_DAMAGE:netArmoryDamageCeiling(config,head!=0,cleave!=0);   // KNIFE_WEAPON = thrown knife (throwing_knife.h)
+            float ceiling=weapon==-2?(head?0.f:55.f):weapon==KNIFE_WEAPON?KNIFE_DAMAGE:netArmoryDamageCeiling(config,head!=0,cleave!=0);   // KNIFE_WEAPON = thrown knife (throwing_knife.h)
             if(dmg>ceiling+.11f)return; // one-decimal wire rounding
             if(weapon==KNIFE_WEAPON){const float dx=sender->rx-victim->rx,dz=sender->rz-victim->rz,reach=KNIFE_RANGE+8.f;if(dx*dx+dz*dz>reach*reach)return;}   // a blade cannot cross the map
         }
@@ -1868,20 +1854,12 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
                ep!=pvpEpoch || sl!=sp->pvpLife || tl!=tp->pvpLife || !meleeContact ||
                !meleeContact(shooter,target,hasShotAim?shotYaw:sp->yaw,hasShotAim?shotPitch:sp->pitch))return;
         }
-        if(weapon==dropkick::WEAPON) {
-            // Host-authoritative kick: pose + airborne momentum + cooldown +
-            // cone/cover, all in the Game gate. No gate, no kick.
-            const auto* sp=find(shooter);const auto* tp=find(target);
-            if(head || cleave || !sp || !tp || !sp->alive || !tp->alive ||
-               ep!=pvpEpoch || sl!=sp->pvpLife || tl!=tp->pvpLife || !dropkickGate ||
-               !dropkickGate(shooter,target,hasShotAim?shotYaw:sp->yaw,hasShotAim?shotPitch:sp->pitch))return;
-        }
         if(pvpHealth) {
             auto* sp=find(shooter);auto* tp=find(target);
             if(ep!=pvpEpoch||!sp||!tp||sl!=sp->pvpLife||tl!=tp->pvpLife||!sp->alive||!tp->alive)return;
             if(cleave || weapon==W_KATANA) {
                 if(!katanaAccept(sp,tp,dmg,head!=0,cleave!=0,now))return;
-            } else if(from.sin_family && weapon!=-2 && weapon!=dropkick::WEAPON && weapon!=KNIFE_WEAPON && !acceptsShotAim(sp,tp))return;
+            } else if(from.sin_family && weapon!=-2 && weapon!=KNIFE_WEAPON && !acceptsShotAim(sp,tp))return;
         } else if(cleave||weapon==W_KATANA) {
             if(!katanaAccept(find(shooter),find(target),dmg,head!=0,cleave!=0,now))return;
         }
@@ -1905,7 +1883,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         NetPlayer* tp = find(target);
         NetPlayer* sp = find(shooter);
         if (!tp || !tp->alive) return;
-        if (!cleave&&weapon!=-2&&weapon!=dropkick::WEAPON&&weapon!=W_KATANA&&weapon!=KNIFE_WEAPON&&!acceptsShotAim(sp,tp)) return;      // firearm aim plausibility; katana uses its area cone above
+        if (!cleave&&weapon!=-2&&weapon!=W_KATANA&&weapon!=KNIFE_WEAPON&&!acceptsShotAim(sp,tp)) return;      // firearm aim plausibility; katana uses its area cone above
         if (sp && sp->team == tp->team && !m_ffa) return;
         tp->health -= dmg;
         if (tp->health <= 0.0f) {
@@ -2177,7 +2155,7 @@ void Net::hitPlayer(int targetId, float dmg, bool head, bool cleave, int weapon)
     char msg[192];
     snprintf(msg, sizeof(msg), "HP %d %d %.1f %d %d %d %d %d %d %s %.6f %.6f", m_id, targetId, dmg, head ? 1 : 0,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,find(targetId)?find(targetId)->pvpLife:0,cleave?1:0,weapon,token.c_str(),shotYaw,m_local[4]);
     if (m_role == NET_CLIENT) {
-        if(weapon==-2||weapon==dropkick::WEAPON||weapon==W_KATANA) {
+        if(weapon==-2||weapon==W_KATANA) {
             // A lunge or descending claw can contact between the 20 Hz movement
             // ticks. Order its current body before HP on the same reliable
             // channel, so loss/reordering cannot validate against the old body.
@@ -2229,7 +2207,7 @@ void Net::update(float) {
     joinTick();
     if(m_role==NET_CLIENT&&m_status==NET_LOST&&!m_resumeToken.empty()&&kickedText.empty()) {
         if(!m_reconnectStarted)m_reconnectStarted=now;
-        if(now-m_reconnectStarted>20.f){m_status=NET_FAILED;m_statusText="RECONNECT GRACE EXPIRED";m_resumeToken.clear();}
+        if(now-m_reconnectStarted>20.f){m_status=NET_FAILED;m_statusText="CONNECTION TO THE HOST WAS LOST";m_resumeToken.clear();}
         else if(now>=m_reconnectNext) {
             m_reconnectNext=now+.35f;
             std::string proof=m_authNonce.empty()?"-":netxPasswordProof(m_authNonce,m_joinPw);
@@ -2238,7 +2216,7 @@ void Net::update(float) {
     }
 
     for (int guard = 0; guard < 1024; guard++) {
-        char buf[4096]; // Phase 5: N-car derby DRS snapshots run to ~2.6 KB (LAN fragmentation accepted).
+        char buf[2048]; // Vehicle packets remain bounded to 1400 bytes.
         sockaddr_in from{};
         int fl = sizeof(from);
         int n = recvfrom(m_sock, buf, sizeof(buf) - 1, 0, (sockaddr*)&from, &fl);

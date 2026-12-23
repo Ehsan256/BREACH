@@ -113,37 +113,3 @@ RaceModel& deathRaceModel(int team){
         m.panels[part]=panels[part].build();m.scars[part]=scars[part].build();}
     m.body=paint.build();m.roof=roof.build();m.headrest=headrest.build();m.trim=steel.build();m.rubber=dark.build();m.lights=light.build();m.tail=tail.build();m.wheel=wheel.build();m.rim=rim.build();m.seat=seat.build();m.ready=true;return m;
 }
-
-// Shared with CONVOY AMBUSH escort cars: the identical Ravager/Warden
-// meshes, palette and material settings as deathRaceDraw, posed and
-// scaled. No seat/cockpit (nobody rides the escort cars).
-void drawDeathRaceCarModel(Shader& shader, const Vec3& pos, float yaw, int team,
-                           float scale, float wheelSpin, float damage) {
-    auto& mesh = deathRaceModel(team);
-    const Mat4 root = Mat4::translation(pos) * Mat4::rotationY(yaw) *
-                      Mat4::scaling(Vec3(scale, scale, scale));
-    shader.setMat4("uModel", root);
-    shader.set1f("uRoughness", .56f); shader.set1f("uSpecular", .10f);
-    mesh.body.draw(); mesh.roof.draw();
-    for (int part = 0; part < 4; ++part) {
-        shader.set3f("uBaseColor", Vec3(1 - damage * .32f));
-        mesh.panels[part].draw();
-        if (damage > .08f) { shader.set3f("uBaseColor", Vec3(.5f + damage * .5f)); mesh.scars[part].draw(); }
-    }
-    shader.set3f("uBaseColor", 1, 1, 1);
-    shader.set1f("uRoughness", .43f); shader.set1f("uSpecular", .20f); mesh.trim.draw();
-    shader.set1f("uRoughness", .96f); shader.set1f("uSpecular", 0); mesh.rubber.draw();
-    mesh.headrest.draw();
-    shader.set1f("uEmissive", 1.1f); mesh.lights.draw();
-    shader.set1f("uEmissive", .25f); shader.set3f("uBaseColor", Vec3(.55f)); mesh.tail.draw();
-    shader.set3f("uBaseColor", 1, 1, 1); shader.set1f("uEmissive", 0);
-    for (int i = 0; i < 4; ++i) {
-        const Vec3 wheel = deathRaceWheel(i);
-        const Mat4 at = root * Mat4::translation(wheel) * Mat4::rotationZ(PI * .5f) *
-                        Mat4::rotationY(wheelSpin);
-        shader.setMat4("uModel", at);
-        shader.set1f("uRoughness", .98f); shader.set1f("uSpecular", 0); mesh.wheel.draw();
-        shader.set1f("uRoughness", .48f); shader.set1f("uSpecular", .16f); mesh.rim.draw();
-    }
-    shader.setMat4("uModel", root);
-}

@@ -61,7 +61,7 @@ int runRocketRiotMovementTests(Game&) {
     g.spawnPvpBot({70,0,1});
     if(g.enemies.empty())check("Riot bot body spawned",false);
     else {
-        auto botReady=[&](int kind){force(kind);place();auto* p=g.pvpm.find(70);p->alive=true;p->health=100;p->pos={0,0,-24};auto& e=g.enemies.back();e.alive=true;e.health=100;e.pos=p->pos;e.vel={};e.pvpBotLife=p->life;e.path.clear();e.pathIdx=0;e.reaction=100;auto& w=g.pvpBotWeapons[70];w.cooldown=100;w.mag=1;w.reloading=false;};
+        auto botReady=[&](int kind){force(kind);place();auto* p=g.pvpm.find(70);p->alive=true;p->health=100;p->pos={0,0,-24};auto& e=g.enemies.back();e.alive=true;e.health=100;e.pos=p->pos;e.vel={};e.pvpBotLife=p->life;e.path.clear();e.pathIdx=0;e.reaction=100;botAimReady(e,g.pvpm.find(local)->pos,local);auto& w=g.pvpBotWeapons[70];w.cooldown=100;w.mag=1;w.reloading=false;};
         auto botStep=[&](int n){for(int i=0;i<n;i++){g.updatePvpBots(.01f);g.riotEvents.clock+=.01f;g.pvpm.t+=.01f;}};
         botReady(RIOT_EVENT_NONE);botStep(80);const float regular=g.enemies.back().vel.z;
         botReady(RIOT_EVENT_SPEED_DEMON);botStep(80);const float boosted=g.enemies.back().vel.z;
@@ -75,7 +75,7 @@ int runRocketRiotMovementTests(Game&) {
         check("host bot slow fall matches the player cap",g.enemies.back().vel.y>=-8.501f&&g.enemies.back().pos.y>5);
         botReady(RIOT_EVENT_INSTANT_RELOAD);auto& w=g.pvpBotWeapons[70];w.mag=0;reloadStart(w,RIOT_WEAPON);botStep(1);
         check("instant reload refills a bot already midway through reload",w.mag==1&&!w.reloading&&w.cooldown<=RIOT_INSTANT_FIRE_INTERVAL);
-        g.enemies.back().reaction=0;w.cooldown=0;g.grenadesList.clear();botStep(1);
+        g.enemies.back().reaction=0;botAimReady(g.enemies.back(),g.pvpm.find(local)->pos,local);w.cooldown=0;g.grenadesList.clear();botStep(1);
         check("instant reload bot fires a real rocket and keeps one round",g.grenadesList.size()==1&&g.grenadesList[0].rocket&&w.mag==1&&w.cooldown>0&&w.cooldown<=RIOT_INSTANT_FIRE_INTERVAL);
     }
     NetMotion ordinary,boosted;

@@ -37,11 +37,12 @@ int runAntiAirTests(Game& g) {
     auto activeMissiles=[&](){return (int)std::count_if(g.antiAir.missiles.begin(),g.antiAir.missiles.end(),[](const AntiAirMissile& m){return m.active;});};
     const auto originalRules=*pvpRulesForMap(g.mapIndex);auto rules=originalRules;rules.modeMask=(1u<<PVP_COUNT)-1;pvpRegisterRules(g.mapIndex,rules);
     for(int mode=0;mode<PVP_COUNT;mode++){
-        if(mode==PVP_INFECTION){ck("Infection is LAN-only and refuses an offline start",!g.pvpStart(mode));continue;}
+        if(pvpModeRetired(mode)){g.pvpStop();ck("a withdrawn mode cannot start",!g.pvpStart(mode));continue;}
+        if(mode==PVP_INFECTION){const int bots=g.pvpBotCount;g.pvpBotCount=0;ck("Infection without bots is LAN-only and refuses an offline start",!g.pvpStart(mode));g.pvpBotCount=bots;continue;}
         if(mode==PVP_CASTEL)continue; // Actual authored castle is covered by --palace-hazard-test.
         if(pvpFixedArenaMode(mode)){
-            g.pvpStop();g.mapIndex=mode==PVP_DEATH_RACE?deathRaceMapId():mode==PVP_CHRISTMAS?christmasMapId():mode==PVP_KNOCKOUT||mode==PVP_DERBY?knockoutMapId():mode==PVP_SKYFALL?skyfallMapId():mode==PVP_CONVOY?convoyMapId():rocketRiotMapId();g.buildLevel();ready(mode);
-            ck("authored fixed arena rejects anti-air and every gadget slot",(g.rocketArenaOn()||g.christmasOn()||g.deathRaceOn()||g.skyfallOn()||g.convoyOn())&&g.pvpm.mode==mode&&g.gadgetSlots()==0&&g.antiAirCount()==0&&!g.antiAirAvailable()&&!g.antiAirRequest(g.pvpLocalId(),g.airLife(g.pvpLocalId()),1,0,false));
+            g.pvpStop();g.mapIndex=mode==PVP_DEATH_RACE?deathRaceMapId():mode==PVP_CHRISTMAS?christmasMapId():mode==PVP_KNOCKOUT?knockoutMapId():mode==PVP_SKYFALL?skyfallMapId():rocketRiotMapId();g.buildLevel();ready(mode);
+            ck("authored fixed arena rejects anti-air and every gadget slot",(g.rocketArenaOn()||g.christmasOn()||g.deathRaceOn()||g.skyfallOn())&&g.pvpm.mode==mode&&g.gadgetSlots()==0&&g.antiAirCount()==0&&!g.antiAirAvailable()&&!g.antiAirRequest(g.pvpLocalId(),g.airLife(g.pvpLocalId()),1,0,false));
             g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();continue;
         }
         if(mode==PVP_TRAIN){
@@ -64,12 +65,6 @@ int runAntiAirTests(Game& g) {
                 ck("moving tunnel roof blocks Train anti-air acquisition",unit!=g.antiAir.units.end()&&unit->second.target==0&&unit->second.lock==0);
             }
             g.pvpStop();g.gunshipReset();g.clearGameplayInput();g.mapIndex=worldWarMapId();g.buildLevel();continue;
-        }
-        if(mode==PVP_HUNT){
-            g.pvpStop();g.mapIndex=huntDefaultMap();g.buildLevel();ready(mode);bool listed=false;
-            for(int i=0;i<g.gadgetSlots();i++)listed|=g.gadgetSlot(i)==GT_ANTIAIR;
-            ck("Hunt disables anti-air and excludes its selector",g.huntOn()&&!listed&&g.antiAirCount()==0&&!g.antiAirAvailable()&&!g.antiAirRequest(g.pvpLocalId(),1,1,0,false));
-            g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();continue;
         }
         ready(mode);bool listed=false;for(int i=0;i<g.gadgetSlots();i++)listed|=g.gadgetSlot(i)==GT_ANTIAIR;
         const bool eligible=mode!=PVP_EVOLUTION&&mode!=PVP_KNIVES;

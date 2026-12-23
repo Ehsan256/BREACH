@@ -178,8 +178,8 @@ int runShipmentSourceTests(Game& g) {
     std::string error;
     sheet.check("native spawn rules validate", rules && pvpValidateRules(*rules, error));
     if (!error.empty()) logLine("[shipment-source] rules: %s", error.c_str());
-    sheet.check("team deathmatch, free-for-all, kill confirmed and knives available",
-                rules && rules->supports(PVP_TDM) && rules->supports(PVP_FFA) && rules->supports(PVP_KC)
+    sheet.check("team deathmatch, free-for-all and knives available",
+                rules && rules->supports(PVP_TDM) && rules->supports(PVP_FFA) && !rules->supports(PVP_KC)
                 && rules->supports(PVP_KNIVES));
     sheet.check("modes needing authored objectives stay unavailable",
                 rules && !rules->supports(PVP_DOM) && !rules->supports(PVP_SND) && !rules->supports(PVP_HP));

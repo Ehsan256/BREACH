@@ -1,15 +1,13 @@
 // Headless Flint-Knock checks: Breach.exe --alltests --suites flintknock --mute
-// Pure rules first (flint_knock.h), then the roster/Armory/Evolution wiring,
+// Pure rules first (flint_knock.h), then the roster/Armory wiring,
 // then the real Game flow offline: fire, self-launch, reload, enemy shove.
 #include <cmath>
 #include <memory>
-#include <set>
 #define private public
 #include "game.h"
 #undef private
 #include "flint_knock.h"
 #include "models.h"
-#include "pvp_evolution.h"
 
 int runFlintKnockTests(Game&) {
     int passed = 0, failed = 0;
@@ -71,14 +69,6 @@ int runFlintKnockTests(Game&) {
     check("enemy shove eases with distance to the floor scale",
           nearEq(flint::enemyScale(5.0f), 1.0f) && nearEq(flint::enemyScale(40.0f), flint::ENEMY_MIN_SCALE) &&
           flint::enemyScale(25.0f) < 1.0f && flint::enemyScale(25.0f) > flint::ENEMY_MIN_SCALE);
-    check("enemy shove is gentler than the dropkick launch",
-          flint::ENEMY_FORWARD < dropkick::KNOCK_FORWARD && flint::ENEMY_UP < dropkick::KNOCK_UP);
-    // Feel retune: close-range shove is a visible throw that bounces
-    // (touchdown over the 8.5 rpg_game.cpp threshold), far shove still moves.
-    check("enemy shove throws and bounces, far shove still shoves",
-          flint::ENEMY_FORWARD >= 12.0f && flint::ENEMY_UP > 8.5f && flint::ENEMY_UP < 13.0f &&
-          flint::ENEMY_FORWARD * flint::enemyScale(40.0f) > 5.0f &&
-          flint::enemyScale(flint::ENEMY_FULL_RANGE) == 1.0f);
 
     // ---- weapon definition vs the other hand cannons ----
     const WeaponDef& d = WEAPONS[W_FLINTKNOCK];
@@ -89,7 +79,7 @@ int runFlintKnockTests(Game&) {
           d.reloadTime > 1.5f && d.reloadTime < 1.8f && nearEq(60.0f / d.rpm, d.reloadTime, 0.05f));
     check("close damage sits with the hand cannons, far damage falls off hard",
           d.damage >= WEAPONS[W_MARSHAL].damage && d.damage < WEAPONS[W_DEAGLE].damage &&
-          nearEq(d.damage * weaponFalloff(d, 60.0f), 25.8f, 0.5f) &&
+          nearEq(d.damage * weaponFalloff(d, 60.0f), 33.4f, 0.5f) &&
           d.damage * d.headMul > 100.0f && d.damage < 100.0f);
     check("strongest pistol recoil, iron sights only, no case to eject",
           d.recoil > WEAPONS[W_ARSENAL_RV_03].recoil && weaponStockOptic(W_FLINTKNOCK) == OPT_IRON &&
@@ -130,37 +120,6 @@ int runFlintKnockTests(Game&) {
         std::array<int, 10> keys; keys.fill(-1);
         check("assignable to a number key like other standard guns",
               armory::assignWeaponKey(keys, 3, W_FLINTKNOCK) && keys[3] == W_FLINTKNOCK);
-    }
-
-    // ---- Evolution pool + shaping ----
-    check("classified as a hard/trick stage", pvpEvolutionHardStage(W_FLINTKNOCK));
-    {
-        bool shaped = true, seen = false;
-        for (int count : {10, 20, 30, 40}) {   // the host-selectable rotation sizes
-            for (unsigned seed = 1; seed <= 512; seed++) {
-                for (int round = 0; round < 2; round++) {
-                    std::set<int> unique;
-                    int launchers = 0, hard = 0;
-                    for (int i = 0; i < count; i++) {
-                        const int w = pvpEvolutionWeapon(round * count + i, seed, count);
-                        unique.insert(w);
-                        launchers += WEAPONS[w].kind == 2;
-                        hard += pvpEvolutionHardStage(w);
-                        if (w == W_FLINTKNOCK) {
-                            seen = true;
-                            shaped &= i >= 2 && i < count - 1;   // never opens or closes
-                        }
-                        if (i + 1 < count)
-                            shaped &= !(pvpEvolutionHardStage(w) &&
-                                        pvpEvolutionHardStage(pvpEvolutionWeapon(round * count + i + 1, seed, count)));
-                    }
-                    shaped &= (int)unique.size() == count && launchers <= count / 10 && hard <= (count + 2) / 3;
-                }
-                shaped &= pvpEvolutionWeapon(count * 2, seed, count) == W_KATANA;
-            }
-        }
-        check("shaped rotations hold with the Flint-Knock in the 87-gun pool", shaped);
-        check("the Flint-Knock actually appears in rotations", seen);
     }
 
     // ---- reload state machine: one ball, committed once ----
@@ -246,8 +205,7 @@ int runFlintKnockTests(Game&) {
     gm.adsT = 1; gm.aiming = true; gm.bloom = 0; rnd01Seed(831);
     gm.tryFire();
     check("hit enemy takes damage and is shoved away",
-          gm.enemies[0].health < 500 && gm.enemies[0].launch.active && gm.enemies[0].flyVel.z < -10.0f &&
-          gm.enemies[0].flyVel.y > 7.0f);
+          gm.enemies[0].health < 500 && gm.enemies[0].launch.active && gm.enemies[0].flyVel.z < -5.0f);
 
     g_set = settings; prog::g_prof = profile0;
     prog::g_profDirty = dirty; prog::g_profReadOnly = readOnly;

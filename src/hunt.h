@@ -30,8 +30,6 @@ HuntRules huntLoadRules();
 const char* huntClassName(int klass);
 const char* huntPhaseName(int phase);
 const char* huntOutcomeName(int outcome);
-struct HuntState;
-int huntScanPool(const HuntState&);   // Hunt: HUNT_SCAN_CHARGES; Prop Panic: shared 2+props/2 pool (newmodes::propScanCharges)
 struct HuntSpawn { Vec3 pos; float yaw=0; };
 struct HuntDevice { Vec3 pos; int kind=0; float radius=2; };
 struct HuntMap {
@@ -60,21 +58,15 @@ struct HuntContact { int id=0,kind=0; Vec3 pos; float until=0,radius=6; }; // re
 struct HuntTrap { int id=0,owner=0; Vec3 pos; bool armed=true; float disabledUntil=0; };
 struct HuntState {
     HuntRules rules; int epoch=0,sequence=0,seen=0,hunterId=-1,phase=HUNT_WAITING,winner=-1,outcome=HUNT_NO_RESULT;
-    std::vector<int> hunterIds;   // Phase 5 Prop Panic multi-hunter (includes hunterId when set)
     float clock=0,phaseLeft=0,thermalUntil=0,thermalReady=0,scannerReady=0,empReady=0,shockReady=0,overdriveReady=0,overdriveUntil=0;
     int scanCharges=HUNT_SCAN_CHARGES; float scanUntil=0;
     Vec3 extractionPoint; int extractionIndex=-1,event=0,lastEvent=0,nextEvidence=1,nextTrap=1;
     bool dirty=true,started=false,released=false,classRequestSent=false; float sync=0,input=0;
-    bool propPanic=false;   // PROP PANIC preset: unarmed props, no classes/revive/extraction, timeout = props win
     int localClass=HUNT_SCOUT,localRequest=0,appliedEpoch=-1,appliedLife=-1,appliedClass=-1,teleportSeen=0,rewardSeen=0,rewardSequence=0;
     std::vector<HuntPlayer> players; std::vector<HuntEvidence> evidence; std::vector<HuntContact> contacts; std::vector<HuntTrap> traps;
     std::vector<HuntContact> scanContacts; // Fixed coarse areas captured on the host when E is accepted.
     HuntPlayer* find(int id); const HuntPlayer* find(int id)const;
-    bool hunter(int id)const{
-        if(!hunterIds.empty()){for(int h:hunterIds)if(h==id)return true;return false;}
-        return id==hunterId&&hunterId>0;}
-    int hunterCount()const{return hunterIds.empty()?1:(int)hunterIds.size();}
-    bool anyHunterLive()const;   // a hunter is connected and not eliminated
+    bool hunter(int id)const{return id==hunterId&&hunterId>0;}
     bool live(int id)const; bool participant(int id)const; bool fighting()const{return started&&phase>=HUNT_ACTIVE&&phase<HUNT_FINISHED;}
     float remaining()const{return started?std::max(0.f,rules.total()-clock):rules.total();}
     void reset(int newEpoch,const HuntRules& config);
@@ -84,5 +76,3 @@ struct HuntState {
     void tick(float dt,const std::function<bool(const Vec3&,const Vec3&)>& los);
 };
 class Game;
-int runHuntTests(Game&);
-int runHuntGameTests(Game&);

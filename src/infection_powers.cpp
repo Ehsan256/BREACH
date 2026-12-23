@@ -322,11 +322,7 @@ void Game::infectionPowersUpdate(float dt) {
     if (!infectionOn() || !net.isHost()) return;
     auto& round = pvpm.infection;
     auto& powers = round.powers;
-    powers.enabled =
-        (matchApplied.infAntidote ? 1 << IPW_ANTIDOTE : 0) | (matchApplied.infLastStand ? 1 << IPW_LAST_STAND : 0) |
-        (matchApplied.infSiren ? 1 << IPW_SIREN : 0) | (matchApplied.infUv ? 1 << IPW_UV : 0) |
-        (matchApplied.infAlpha ? 1 << IPW_ALPHA : 0) | (matchApplied.infBlackout ? 1 << IPW_BLACKOUT : 0) |
-        (matchApplied.infNest ? 1 << IPW_NEST : 0);
+    powers.enabled = matchApplied.infectionPowers;
     if (round.phase != INFECTION_ACTIVE || pvpm.over) {
         for (auto& p : pvpm.pl) { p.infection.uvOn = false; p.infection.stunUntil = 0; }
         powers.alpha = -1;
@@ -387,47 +383,19 @@ void Game::infectionPowersUpdate(float dt) {
     for (const auto& p : pvpm.pl) if (p.present && p.connected && p.alive &&
         (p.id == pvpLocalId() ? player.pos.y : p.pos.y) < -30.f) fallen.push_back(p.id);
     for (int id : fallen) if (const auto* p = pvpm.find(id)) pvpDamage(-1, id, 2000, false, p->pos);
-    infectionPowersBots();
-}
-
-void Game::infectionPowersBots() {
-    if (!matchApplied.botAbilities || pvpm.t < infectionBotPowersAt) return;
-    infectionBotPowersAt = pvpm.t + .5f;
-    const auto& powers = pvpm.infection.powers;
-    std::vector<int> bots;
-    for (const auto& p : pvpm.pl) if (p.id >= matchset::BOT_ID_BASE && p.present && p.alive) bots.push_back(p.id);
-    for (int id : bots) {
-        auto* bot = pvpm.find(id);
-        if (!bot || !bot->alive) continue;
-        const bool infected = bot->team == INFECTION_INFECTED;
-        const PvpPlayer* nearest = nullptr;
-        float distance = 1e9f;
-        for (const auto& q : pvpm.pl) {
-            if (!living(q, infected ? INFECTION_SURVIVOR : INFECTION_INFECTED)) continue;
-            const float d = length(q.pos - bot->pos);
-            if (d < distance) { distance = d; nearest = &q; }
-        }
-        if (!nearest) continue;
-        if (infected) {
-            if (alphaCandidate(pvpm, *bot)) infectionPowerAlpha(id);
-            else if (pvpm.infectionCount(INFECTION_SURVIVOR) <= 2 && horderLives(pvpm) >= 2*INFECTION_BLACKOUT_COST &&
-                     blackoutReady(pvpm)) infectionPowerBlackout(id);
-            else if (powers.nestUses == 0 && distance > 12 && distance < 24) infectionPowerNest(id);
-            continue;
-        }
-        if (bot->infection.uvOn) {
-            if (distance > INFECTION_UV_RADIUS + 3) infectionPowerUv(id);
-        } else if (distance < 5) infectionPowerUv(id);
-        const Vec3 eye = bot->pos + Vec3(0, 1.55f, 0), chest = nearest->pos + Vec3(0, 1.f, 0);
-        if (infectionCureAvailable() && pvpm.t >= bot->infection.cureReady && distance < 20 && lineOfSight(eye, chest)) {
-            bot->infection.cureReady = pvpm.t + INFECTION_CURE_RELOAD*1.5f;
-            infectionPowerFireCure(id, eye, chest - eye);
-        }
-    }
-    for (auto& e : enemies) if (e.pvpBotId) e.scale = e.pvpBotId == powers.alpha ? INFECTION_ALPHA_SCALE : 1.f;
 }
 
 // ---------------------------------------------------------------- local player
+
+// A breaker in reach owns E: spoil, doors, radios and arena breakers wait.
+bool Game::infectionSirenInReach() const {
+    const auto& powers = pvpm.infection.powers;
+    if (!infectionOn() || pvpm.infection.phase != INFECTION_ACTIVE || !powers.on(IPW_SIREN) || powers.sirenSerial) return false;
+    const bool infected = infectionInfected(pvpLocalId());
+    for (int site = 0; site < INFECTION_SIREN_SITES; ++site)
+        if ((infected ? powers.siren[site] > 0 : powers.siren[site] < 1) && length2(player.pos + Vec3(0, .9f, 0) - infectionSirenPos(mapIndex, site)) <= INFECTION_SIREN_REACH*INFECTION_SIREN_REACH) return true;
+    return false;
+}
 
 bool Game::infectionCureAvailable() const {
     if (!infectionOn() || pvpm.over) return false;
@@ -508,7 +476,6 @@ void Game::infectionPowersPresent() {
         seen = {pvpm.epoch, powers.cureSerial, powers.shotSerial, powers.standSerial, powers.sirenSerial,
                 powers.alphaSerial, powers.blackoutSerial, powers.nestSerial, powers.nestBurns, -10, {}};
         infectionCurePredict = infectionWorkAt = 0;
-        infectionBotPowersAt = 0;
         infectionStandSynced = powers.standSerial;
         infectionCureDrawn = infectionCureHinted = false;
         return;

@@ -108,16 +108,9 @@ and behaviour in `zombie.cpp` / `zombie_ext.cpp`, and add cases to `zombie_test.
 | 34 | Squad support and transport recovery | Authenticated resume credentials, reserved damageable bodies, squad/team support extension messages and frozen adaptive wave snapshots. Named reliable controls are distinct from nested envelopes. All LAN peers must use the same protocol. |
 | 40 | Hunt disguise variety | Appended map-prop IDs, 32 authored fixture states per Hunt map and six match-owned Hunter scans. Older builds reject these expanded enums and limits, so every peer must update. |
 | 41 | Hunt object rotation (current) | Form-bound absolute rotation input with independent ordering; existing HU yaw carries accepted angles. Every peer must update. |
-| 96 | Death Race circuit | Death Race routes, hazards and crew equipment; vehicle snapshots append the fixed-width circuit suffix in `death_race_wire.cpp` (Hot Potato, hook/oil timers, slicks). |
-| 97 | Dropkick | Sprint+jump+melee dropkick: presentation flag, host-validated kick damage/launch, stamina rules. |
-| 98 | Dropkick knockdown + host setting; Death Race ammo/cooldown | `WP_KNOCKDOWN` pose, reliable `DK` knockdown arm, host DROPKICK OFF/NORMAL/HEAVY bits in `LCFG`. The Death Race circuit suffix also carries per-car launcher ammo and fair-reset cooldown (suffix 91 -> 97 chars), folded into 98 before it shipped rather than bumping again. |
+| 109 | Stable rebuild (current) | Flint-Knock (weapon id 87, `WEAPON_COUNT` 88), Skyfall (mode 19, map 36), Death Race `DB2` vehicle snapshots, Infection `IF 22` + `PW` comeback powers and their `LCFG` off-mask. Numbers 97-108 belonged to withdrawn builds and must not be reused. |
 
-| 100 | Mode cleanup + host config (current) | Search & Destroy / Castel / The Train removed (ids tombstoned, `pvpModeRemoved` gate); lobby `LCFG` appends the host-config `HC1:key=value,...` token (`src/host_config.h`, docs/host-config.md). |
-| 99 | Flint-Knock pistol | Weapon id 87 appended after the arsenal batches (`WEAPON_COUNT` 88); self-knockback impulse and enemy shove are host-validated, older builds reject the new weapon id at the handshake. |
-
-> Gap note: rows 85-95 were never recorded in this table and are not reconstructed here; `src/net.h` history is the source of truth for those bumps. Add a row for every future bump (CI checks the README protocol number against `net.h`).
-
-Older numbers predate the version check in git history and are not supported.
+Older numbers predate the version check in git history and are not supported. Add a row for every future bump.
 
 ## Crash and memory logs
 
@@ -127,7 +120,7 @@ lines (working set and peaks) to `mw4.log`; compare them after a long run to spo
 
 ## Dedicated server, internet play, voice, lobby control (netx.*, voice.*, server.cpp, tools/rendezvous.cpp)
 
-No `NET_PROTO` bump: every addition is a new message name that older peers ignore (`AUTH`, `KICK`, `LRDY`, `LVOT`, `LSTA`, `NM`, `VC`, `RV*`, `PUNCH`)
+No `NET_PROTO` bump: every addition is a new message name that older peers ignore (`AUTH`, `KICK`, `HBYE` host left, `LRDY`, `LVOT`, `LSTA`, `NM`, `VC`, `RV*`, `PUNCH`)
 or an optional third token on `HELLO`. Tests: `Breach.exe --netxtest --mute` (also run at the end of `--nettest`).
 
 **Dedicated server** `Breach.exe --server [--port N --map K --mode M --name X --maxplayers N --password P --rotation 0,3,5 --matchtime S --votetime S --rdv ip:port --pvp]`.

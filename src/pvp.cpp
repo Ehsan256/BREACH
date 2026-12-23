@@ -1,6 +1,5 @@
 // PvP match logic (see pvp.h). Pure functions first, Game glue at the bottom.
 #include "pvp.h"
-#include "phase4.h"
 #include "settings.h"
 #include "ui/ui_theme.h"
 #include "game.h"
@@ -18,13 +17,14 @@
 
 // PH/PF sequences belong to a life. A reliable health packet for the new
 // life can follow PV or PS before a mode-specific body snapshot (such as CX).
+#include "skyfall.h"
 // Reset at the first life adoption, never on a repeated same-life snapshot.
 static void resetPvpLifeVitals(PvpPlayer& p) {
     p.vitalSeq=p.hitFeedbackSeq=p.impactSeq=p.impactLife=0;
     p.impactDamage=0;p.impactHead=false;p.impactSource={};
 }
 
-const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "THE TRAIN", "THROWING KNIVES", "JUGGERNAUT RELAY", "ROCKET RIOT", "SHOTGUN KNOCKOUT", "CHRISTMAS NIGHTMARE", "INFECTION", "DEATH RACE", "HIGH VALUE TARGET", "SKYFALL", "PROP PANIC", "DEMOLITION DERBY", "LOOT RUN", "EVOLVE!", "BLACK BOX", "CONVOY AMBUSH" };
+const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "THE TRAIN", "THROWING KNIVES", "JUGGERNAUT RELAY", "ROCKET RIOT", "SHOTGUN KNOCKOUT", "CHRISTMAS NIGHTMARE", "INFECTION", "DEATH RACE", "UNAVAILABLE", "SKYFALL" };
 static const char* killMethodLabel(int weapon) {
     if(weapon==CHRISTMAS_COOKIE_WEAPON)return "COOKIE GUN";
     if(weapon==INFECTION_POISON_WEAPON)return "TOXIC SPIT";
@@ -34,7 +34,6 @@ static const char* killMethodLabel(int weapon) {
     if(weapon==AIR_WEAPON)return "AIRSTRIKE";
     if(weapon==PVP_FRAG_WEAPON)return "FRAG";
     if(weapon==PVP_DSHK_WEAPON)return "DSHK";
-    if(weapon==dropkick::WEAPON)return "DROPKICK";
     if(weapon==-2)return "MELEE";
     return "WORLD";
 }
@@ -45,7 +44,7 @@ const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "ATTACK OR DEFEND - PLANT THE BOMB AT A OR B, ONE LIFE PER ROUND",
     "COLLECT DOG TAGS FROM FALLEN ENEMIES TO SCORE - DENY YOUR OWN",
     "HOLD THE ROTATING ZONE - ONLY ONE TEAM INSIDE SCORES",
-    "TWO SHAPED GUN ROTATIONS - HOST PICKS 10/20/30/40 EACH - MELEE DEMOTES - FINAL KATANA KILL WINS",
+    "TWO RANDOM GUN ROTATIONS - HOST PICKS 20/30/40 EACH - FINAL KATANA KILL WINS",
     "ALLIES VS AXIS - PERIOD ARSENALS - FIRST TO 75 KILLS",
     "STEAL THE ENEMY FOURTH-FLOOR FLAG - RETURN IT TO YOUR OWN FLAG POINT",
     "24 MAP DISGUISES - SIX HUNTER AREA SCANS - SURVIVE AND EXTRACT",
@@ -57,14 +56,8 @@ const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "HUNT / HOUSE SIEGE / HONEY LAKE ESCAPE - DEFEND TOGETHER - EVERYONE ROTATES AS SANTA",
     "SURVIVE THE OUTBREAK OR INFECT EVERY SURVIVOR - 2 TO 8 PLAYERS",
     "TWO COMBAT CARS - DRIVE / GUN / F SWAP - FIRST TO FINISH THE CHRISTMAS CIRCUIT",
-    "HIGH VALUE TARGET - ESCORT THE PAYLOAD TO THE DESTINATION - OVERWATCH-STYLE OPERATOR COMBAT",
-    "RING-OUT PLATFORM - FLINT-KNOCK AND DROPKICK - PLATFORM SHRINKS - FIRST TO 10",
-    "DISGUISE AS A PROP - 30S TO HIDE, ONE CHANGE, A DECOY - SURVIVE THE HUNTERS",
-    "N-CAR FFA STADIUM DERBY - 4-8 CARS - FIRST DRIVER TO 3 DESTRUCTIONS",
-    "GRAB LOOT, CARRY UP TO 3, BANK IT AT THE EXTRACTION ZONE - FIRST TO 6",
-    "CLAW KILLS EVOLVE YOUR FORM - ABILITY PER FORM (G) - FINAL FORM KILL WINS",
-    "HOLD THE CASE - CARRIER SCORES 1 PT/S, MARKED, SLOWED, PISTOL ONLY - FIRST TO 120",
-    "ESCORT THE TRUCK WITH GUNS AND CARS - INFECTED CLASSES AMBUSH IT - DELIVER OR DESTROY"
+    "",
+    "FLINT-KNOCK ONLY - SHOVE RIVALS OFF THE PLATFORM - FIRST TO 6 RING-OUTS"
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -73,7 +66,6 @@ const char* const PVP_MODE_DESC[PVP_COUNT] = {
 static std::map<int, PvpRules>& rulesTable() { static std::map<int, PvpRules> t; return t; }
 void pvpRegisterRules(int mapIndex, const PvpRules& r) {
     PvpRules c = r;
-    c.modeMask &= ~pvpRemovedModeMask();   // removed modes stay tombstoned even on maps that authored them
     // Older maps may use an all-modes mask; appended modes still need their own authored objectives.
     if(!c.castleAuthored)c.modeMask &= ~(1u << PVP_CASTEL);
     c.huntAuthored=huntMapFor(mapIndex)!=nullptr;
@@ -83,43 +75,19 @@ void pvpRegisterRules(int mapIndex, const PvpRules& r) {
     if(!c.christmasAuthored)c.modeMask &= ~(1u << PVP_CHRISTMAS);
     if(!c.knockoutAuthored)c.modeMask &= ~(1u << PVP_KNOCKOUT);
     if(!c.riotAuthored)c.modeMask &= ~(1u << PVP_ROCKET_RIOT);
-    if(!c.hvtAuthored)c.modeMask &= ~(1u << PVP_HVT);
-    // Phase 3 modes are derived from authored data, never from an all-modes
-    // mask (Sirocco / Wooden Palace author (1<<PVP_COUNT)-1): strip any
-    // authored bits first, then add back only what the map really supports.
-    c.modeMask &= ~((1u << PVP_SKYFALL) | (1u << PVP_PROP) | (1u << PVP_DERBY) |
-                    (1u << PVP_LOOT) | (1u << PVP_EVOLVE) |
-                    (1u << PVP_BLACKBOX) | (1u << PVP_CONVOY));
-    if(c.skyfallAuthored)c.modeMask |= 1u << PVP_SKYFALL;
-    if(c.derbyAuthored)c.modeMask |= 1u << PVP_DERBY;
-    if(c.huntAuthored)c.modeMask |= 1u << PVP_PROP;
+    if(!c.skyfallAuthored)c.modeMask &= ~(1u << PVP_SKYFALL);
     // Legacy arenas derive objectives for these modes. Pool Day deliberately
     // supplies a limited mask; its compact original layout has no bomb sites.
-    if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&!c.convoyAuthored&&mapIndex!=poolMapId())c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP) | (1u << PVP_KNIVES);
-    if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&!c.convoyAuthored&&!c.ffa.empty())c.modeMask|=1u<<PVP_JUGGERNAUT;
+    if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&mapIndex!=poolMapId())c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP) | (1u << PVP_KNIVES);
+    if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&!c.ffa.empty())c.modeMask|=1u<<PVP_JUGGERNAUT;
     else c.modeMask&=~(1u<<PVP_JUGGERNAUT);
     // Cookie Land is the campaign realm offered for Evolution and Infection. Do
     // not synthesize bomb sites, team objectives or Christmas stage rules.
-    // LOOT RUN needs rotating points; EVOLVE! rides Evolution maps. Compact
-    // maps (Shipment, Pool Day) qualify through their authored points.
-    if(!c.christmasAuthored&&!c.trainAuthored&&!c.riotAuthored&&!c.knockoutAuthored&&
-       !c.deathRaceAuthored&&!c.skyfallAuthored&&!c.convoyAuthored&&c.points.size()>=3&&c.ffa.size()>=8)
-        c.modeMask |= 1u << PVP_LOOT;
-    if((c.modeMask & (1u << PVP_EVOLUTION)) && c.ffa.size()>=8 && !c.skyfallAuthored)
-        c.modeMask |= 1u << PVP_EVOLVE;
-    // Phase 6: BLACK BOX rides LOOT RUN maps (mid point + FFA spawns).
-    // CONVOY AMBUSH runs only on its dedicated authored-route map
-    // (AMBUSH PASS): borrowing other maps' points ghosted the truck
-    // through buildings, so the geometry whitelist is gone.
-    if((c.modeMask & (1u << PVP_LOOT)) && !c.skyfallAuthored)
-        c.modeMask |= 1u << PVP_BLACKBOX;
-    if(c.convoyAuthored && c.convoyRoute.size()>=8 &&
-       c.team[0].size()>=4 && c.team[1].size()>=4)
-        c.modeMask |= 1u << PVP_CONVOY;
     if(mapIndex==cookieLandMapId())c.modeMask&=(1u<<PVP_EVOLUTION)|(1u<<PVP_INFECTION);
     if(r.modeMask==(1u<<PVP_INFECTION))c.modeMask=r.modeMask;
     if(c.deathRaceAuthored)c.modeMask=1u<<PVP_DEATH_RACE;
-    if(c.convoyAuthored)c.modeMask=1u<<PVP_CONVOY;   // dedicated map: no borrowed modes
+    if(c.skyfallAuthored)c.modeMask=1u<<PVP_SKYFALL;
+    c.modeMask&=~PVP_RETIRED_MASK;
     rulesTable()[mapIndex] = c;
 }
 void pvpClearRules(int mapIndex) { rulesTable().erase(mapIndex); }
@@ -133,7 +101,7 @@ static float dist2d(const Vec3& a, const Vec3& b) { float dx = a.x - b.x, dz = a
 bool pvpValidateRules(const PvpRules& r, std::string& err, const std::function<float(const Vec3&, const Vec3&)>& pathTime) {
     auto T = [&](const Vec3& a, const Vec3& b) { return pathTime ? pathTime(a, b) : dist2d(a, b) / 5.0f; };
     char b[160];
-    if (!(r.modeMask & (3u | (1u << PVP_EVOLUTION) | (1u << PVP_INFECTION))) && !r.riotAuthored && !r.knockoutAuthored && !r.christmasAuthored) { err = "no supported combat mode"; return false; }
+    if (!(r.modeMask & (3u | (1u << PVP_EVOLUTION) | (1u << PVP_INFECTION))) && !r.riotAuthored && !r.knockoutAuthored && !r.christmasAuthored && !r.skyfallAuthored) { err = "no supported combat mode"; return false; }
     if (!r.riotAuthored && (r.team[0].size() < 4 || r.team[1].size() < 4)) { err = "fewer than 4 spawn candidates for a team"; return false; }
     if (r.ffa.size() < 8) { err = "fewer than 8 FFA spawn candidates"; return false; }
     if (r.fallback.empty()) { err = "no fallback spawn list"; return false; }
@@ -287,27 +255,6 @@ bool PvpMatch::start(const PvpRules& r, int m) {
     events.clear();
     domAcc = 0;
     ms.reset(r, m);
-    hvt = HvtMatch();
-    nm.reset(m);
-    p5.reset();
-    p6.reset(m);
-    if(m==PVP_BLACKBOX && !r.points.empty()) p6.casePos=r.points[r.points.size()/2].pos;
-    if(m==PVP_CONVOY){
-        int slot=0;
-        for(auto& p:pl){ if(p.team==1){ p.infection.kind=p6::convoyClass(p.infection.selected,slot++); } }
-        // Truck starts on the authored route (start depot), facing
-        // down it; escort cars flank fore/aft. Never a spawn centroid.
-        if(r.convoyRoute.size()>=2){
-            p6.truckPos=r.convoyRoute.front();
-            const Vec3 d=r.convoyRoute[1]-r.convoyRoute[0];
-            p6.truckYaw=std::atan2(-d.x,-d.z);
-        } else if(!r.team[0].empty()){ Vec3 sum; for(auto& s:r.team[0])sum=sum+s.pos; p6.truckPos=sum*(1.f/(float)r.team[0].size()); }
-        const Vec3 tf(-std::sin(p6.truckYaw),0,-std::cos(p6.truckYaw));
-        const Vec3 ts(std::cos(p6.truckYaw),0,-std::sin(p6.truckYaw));
-        for(int i=0;i<2;i++){ p6.cars[i].pos=p6.truckPos+tf*(i?-6.5f:6.5f)+ts*(i?-2.3f:2.3f); p6.cars[i].yaw=p6.truckYaw; }
-    }
-    p7.reset();
-    if(m==PVP_EVOLVE)for(auto& p:pl){p.team=INFECTION_INFECTED;p.infection.kind=newmodes::evolveKind(0);}
     return true;
 }
 PvpPlayer* PvpMatch::find(int id) { for (auto& p : pl) if (p.id == id && p.present) return &p; return nullptr; }
@@ -321,17 +268,13 @@ PvpPlayer& PvpMatch::addPlayer(int id, int team, const std::string& name) {
         for (auto& q : pl) if (q.present) n[q.team ? 1 : 0]++;
         team = n[1] < n[0] ? 1 : 0;
     }
-    p.team = mode == PVP_INFECTION ? (infection.phase == INFECTION_ACTIVE ? INFECTION_INFECTED : INFECTION_SURVIVOR) : mode==PVP_JUGGERNAUT ? 0 : mode==PVP_EVOLVE ? INFECTION_INFECTED : team ? 1 : 0;
-    if(mode==PVP_EVOLVE)p.infection.kind=newmodes::evolveKind(p.evolutionStage);
-    if(mode==PVP_CONVOY&&p.team==1)p.infection.kind=p6::convoyClass(p.infection.selected,id);
+    p.team = mode == PVP_INFECTION ? (infection.phase == INFECTION_ACTIVE ? INFECTION_INFECTED : INFECTION_SURVIVOR) : mode==PVP_JUGGERNAUT ? 0 : team ? 1 : 0;
     if (mode == PVP_INFECTION && infection.phase == INFECTION_ACTIVE) { p.alive = false; p.health = 0; }
     pl.push_back(p);
     return pl.back();
 }
 void PvpMatch::removePlayer(int id) {
     castleRelease(id);
-    if(mode==PVP_LOOT)nmOnKill(-1,id,-1,false);   // carried loot drops where they stood
-    if(mode==PVP_BLACKBOX)p6OnKill(-1,id);        // the case drops where they stood
     if (PvpPlayer* p = find(id)) p->present = false;
     if(mode==PVP_JUGGERNAUT&&(id==juggernautId||juggernautParticipants()<2)) {
         if(over&&id==juggernautId){juggernautId=-1;++juggernautEvent;for(auto& p:pl)p.team=0;}
@@ -358,14 +301,14 @@ bool PvpMatch::canDamage(int attacker, int victim) const {
 }
 void PvpMatch::noteFire(int id, bool hit, bool head) {
     PvpPlayer* p = find(id); if (!p) return;
-    p->shots++;
+    p->shots++;p->firedAt=t;
     if (hit) p->hits++;
     if (head) p->headshots += 0;                             // headshots are counted per kill (see kill())
     p->protectUntil = std::min(p->protectUntil, t);          // firing ends spawn protection
 }
 void PvpMatch::setStats(int id, int shots, int hits, int headshots) {
     PvpPlayer* p = find(id); if (!p) return;
-    if (shots > p->shots) p->protectUntil = std::min(p->protectUntil, t);
+    if (shots > p->shots) {p->protectUntil = std::min(p->protectUntil, t);p->firedAt=t;}
     p->shots = shots; p->hits = hits;
     if (headshots > p->headshots) p->headshots = headshots;
 }
@@ -457,14 +400,7 @@ bool PvpMatch::evolutionPulseActive() const {
 }
 float PvpMatch::evolutionReloadScale(int id) const {
     const auto* p=find(id);
-    if(!active||over||mode!=PVP_EVOLUTION||!p||!p->alive)return 1.f;
-    int best=p->evolutionStage;
-    for(const auto& q:pl)if(q.present)best=std::max(best,q.evolutionStage);
-    // A racer far behind the front needs one fewer same-stage death to earn
-    // the same bounded reload help; the boost itself never grows.
-    const int needed=best-p->evolutionStage>=PVP_EVOLUTION_COMEBACK_GAP
-        ?PVP_EVOLUTION_COMEBACK_DEATHS-1:PVP_EVOLUTION_COMEBACK_DEATHS;
-    return p->evolution.deathsAtStage>=needed?.8f:1.f;
+    return active&&!over&&mode==PVP_EVOLUTION&&p&&p->alive&&p->evolution.deathsAtStage>=PVP_EVOLUTION_COMEBACK_DEATHS?.8f:1.f;
 }
 float PvpMatch::evolutionRushScale(int id) const {
     const auto* p=find(id);
@@ -483,93 +419,37 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     if(pvpRocketArenaMode(mode)&&k&&(k->life<=0||weapon!=RIOT_WEAPON||isProtected(victim)))return kr;
     // Reject obsolete firearm/projectile kills after promotion. A single
     // launcher blast may promote its owner once, never skip several stages.
-    // A gun-bash is the one exception: it demotes the victim (below) and
-    // never advances the attacker, so it cannot substitute for the ladder.
-    const bool evolutionMelee=mode==PVP_EVOLUTION&&k&&(weapon==PVP_EVOLUTION_MELEE_WEAPON||weapon==dropkick::WEAPON);   // bash and dropkick both demote, never advance
-    if (mode == PVP_EVOLUTION && k && !evolutionMelee && weapon != evolutionWeapon(k->evolutionStage)) return kr;
-    if (evolutionMelee && (!k->alive || evolutionWeapon(k->evolutionStage)==W_KATANA)) return kr;
-    // Phase 3 weapon identities: Skyfall is Flint-Knock/melee/dropkick only,
-    // Evolve! is claw (-2) / dropkick only, Prop Panic props are unarmed
-    // (team 0) and the hunter uses ordinary firearms.
-    if(k && mode==PVP_SKYFALL && weapon>=0 && weapon!=W_FLINTKNOCK)return kr;
-    if(k && mode==PVP_EVOLVE && weapon!=-2 && weapon!=dropkick::WEAPON && weapon!=newmodes::EVOLVE_SLAM_WEAPON)return kr;
-    if(k && mode==PVP_PROP && k->team==0)return kr;
-    if(k && mode==PVP_CONVOY && k->team==1 && weapon!=-2 && weapon!=dropkick::WEAPON && weapon!=newmodes::EVOLVE_SLAM_WEAPON)return kr;   // ambushers claw, never shoot
-    if(k && weapon>=0 && mode!=PVP_DEATH_RACE && mode!=PVP_DERBY && mode!=PVP_JUGGERNAUT && mode!=PVP_EVOLUTION && mode!=PVP_CHRISTMAS && (mode==PVP_WW2?!worldWarCanUseWeapon(weapon,k->team):isWorldWarWeapon(weapon)))return kr;
+    if (mode == PVP_EVOLUTION && k && weapon != evolutionWeapon(k->evolutionStage)) return kr;
+    if(k && mode==PVP_SKYFALL && weapon!=-2 && weapon!=W_FLINTKNOCK)return kr;
+    if(k && weapon>=0 && mode!=PVP_DEATH_RACE && mode!=PVP_JUGGERNAUT && mode!=PVP_EVOLUTION && mode!=PVP_CHRISTMAS && (mode==PVP_WW2?!worldWarCanUseWeapon(weapon,k->team):isWorldWarWeapon(weapon)))return kr;
     const bool killedJuggernaut=mode==PVP_JUGGERNAUT&&victim==juggernautId;
     if(mode==PVP_JUGGERNAUT&&k&&isProtected(victim))return kr;
     const bool evolutionBounty=mode==PVP_EVOLUTION&&k&&k->alive&&evolutionLeader()==victim;
-    // A runaway leader still promotes, but momentum healing shrinks so one
-    // hot streak cannot keep refilling the health bar it is defending.
-    bool evolutionSnowball=false;
-    if(mode==PVP_EVOLUTION&&k&&!evolutionMelee) {
-        int runnerUp=-1;
-        for(const auto& q:pl)if(q.present&&q.id!=k->id)runnerUp=std::max(runnerUp,q.evolutionStage);
-        evolutionSnowball=runnerUp>=0&&k->evolutionStage-runnerUp>=PVP_EVOLUTION_SNOWBALL_LEAD;
-    }
     kr.valid = true;
     castleRelease(victim);
-    v->alive = false; v->health=0; v->deaths++;
-    if (v->lifeStart > 0 || t > 0) v->longestLife = std::max(v->longestLife, t - v->lifeStart);   // Phase 4 superlative
-    { const float baseDelay = (mode==PVP_JUGGERNAUT||pvpRocketArenaMode(mode)||mode==PVP_SKYFALL||mode==PVP_EVOLVE)?2.f:(rules ? rules->respawnDelay : 2.0f);
-      const float mul = partyOn ? p4::clampHandicap(v->handicapRespawn) : 1.f;   // Phase 4 handicap
-      v->respawnAt = mode==PVP_CONVOY ? p6::convoyWaveAt(t+2.f,v->team)   // respawn waves
-                   : (mode == PVP_SND||mode==PVP_HUNT||mode==PVP_PROP) ? -1.0f : t + baseDelay * mul; }
-    v->protectUntil = 0;
+    v->alive = false; v->health=0; v->deaths++; v->respawnAt = (mode == PVP_SND||mode==PVP_HUNT) ? -1.0f : t + ((mode==PVP_JUGGERNAUT||pvpRocketArenaMode(mode))?2.f:(rules ? rules->respawnDelay : 2.0f)); v->protectUntil = 0;
     if(pvpRocketArenaMode(mode)){v->respawnRequested=true;if(riotOccupant==victim){riotOccupant=-1;riotProgress=0;}}
     if(mode==PVP_EVOLUTION){v->evolution.combo=0;v->evolution.comboUntil=0;}
     PvpEvent ev; ev.type = PvpEvent::KILL; ev.a = k ? k->id : -1; ev.b = victim; ev.head = head;
     if (!k) {
         kr.suicide = true;
         if (mode == PVP_FFA || mode == PVP_KNIVES || mode == PVP_SKYFALL) { v->score = std::max(0, v->score - 1); kr.killerScore = -1; }
-        if (mode == PVP_EVOLUTION) {
-            // Suicide, falls and world deaths demote one stage (never below
-            // the first gun): dying on purpose cannot deny a bounty hunter
-            // their promotion, shed the katana mark, or buy a free reposition.
-            // It also never charges comeback help at the new stage.
-            v->evolutionStage=std::max(0,v->evolutionStage-1);
-            v->score=v->evolutionStage;
-            v->evolution.deathsAtStage=0;
-        }
     } else if (sameSide(*k,*v)) {
         kr.teamKill = true; k->teamKills++;
     } else {
         kr.credited = true;
         if(mode!=PVP_JUGGERNAUT&&!pvpRocketArenaMode(mode))kr.medals=pvpAwardTeamwork(*this,killer,victim);
         k->kills++;
-        // Phase 4 superlative counters + first blood.
-        if (firstBloodId < 0) { firstBloodId = killer; k->firstBlood = true; }
-        if (weapon == dropkick::WEAPON) k->dropkickKills++;
-        else if (weapon == -2 || weapon == PVP_EVOLUTION_MELEE_WEAPON || weapon == W_KATANA) k->meleeKills++;
-        if (mode == PVP_DERBY || mode == PVP_DEATH_RACE) k->carDestructions++;
-        // Phase 4 (#6): every 2nd Evolution assist promotes one stage (never
-        // into/past katana, no heal, demotion counter reset). Stage rides PV.
-        if (mode == PVP_EVOLUTION && evoAssistOn) for (const auto& medal : kr.medals) {
-            if (medal.kind != PVP_ASSIST) continue;
-            if (auto* a = find(medal.player); a && a->present &&
-                p4::assistPromotes(a->teamwork.assists, a->evolutionStage, evolutionStageCount())) {
-                ++a->evolutionStage; a->score = a->evolutionStage;
-                a->evolution.deathsAtStage = 0;
-            }
-        }
         // Recon drone resupply: a living killer with an empty drone stock earns exactly one new drone.
         if (mode!=PVP_JUGGERNAUT && pvpDronesInMode(mode) && k->alive && k->health > 0 && k->droneCharges <= 0) { k->droneCharges = 1; ++k->droneGrant; kr.droneGranted = true; }
         if (head) k->headshots++;
         if (mode == PVP_TDM || mode == PVP_WW2 || mode == PVP_KNOCKOUT) { teamScore[k->team]++; k->score++; kr.killerScore = 1; }
         else if (mode == PVP_FFA || mode == PVP_KNIVES) { k->score++; kr.killerScore = 1; }
+        else if (mode == PVP_SKYFALL) { k->score++; k->objective++; kr.killerScore = 1; }
         else if (mode == PVP_JUGGERNAUT) {
             if(killedJuggernaut&&juggernautParticipants()>=2){k->score+=PVP_JUGGERNAUT_KILL_POINTS;kr.killerScore=PVP_JUGGERNAUT_KILL_POINTS;}
         }
         else if(mode==PVP_ROCKET_RIOT) { k->score=k->kills;kr.killerScore=1; }
-        else if (mode == PVP_EVOLUTION && evolutionMelee) {
-            // Classic gun-game demotion: the victim drops one stage (the
-            // finalist loses the katana), the attacker earns no stage, heal,
-            // combo or rush for closing to bash range.
-            v->evolutionStage=std::max(0,v->evolutionStage-1);
-            v->score=v->evolutionStage;
-            v->evolution.deathsAtStage=0;
-            kr.killerScore=0;
-        }
         else if (mode == PVP_EVOLUTION) {
             k->score = k->evolutionStage + 1; kr.killerScore = 1;
             if (k->evolutionStage + 1 < evolutionStageCount()) ++k->evolutionStage;
@@ -580,22 +460,14 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
             ++run.event;run.eventAt=t;
             run.flags=(evolutionBounty?PVP_EVO_BOUNTY:0)|(k->evolutionStage==evolutionStageCount()-1?PVP_EVO_FINAL:0);
             const float before=k->health;
-            if(k->alive&&k->health>0)k->health=std::min(100.f,k->health+(evolutionBounty?50.f:evolutionSnowball?10.f:25.f));
+            if(k->alive&&k->health>0)k->health=std::min(100.f,k->health+(evolutionBounty?50.f:25.f));
             run.heal=std::max(0.f,k->health-before);
         }
-        else if (mode == PVP_SKYFALL) { k->score++; k->objective++; kr.killerScore = 1; }
-        else if (mode == PVP_LOOT || mode == PVP_DERBY || mode == PVP_BLACKBOX || mode == PVP_CONVOY) { kr.killerScore = 0; }  // objective scores, kills do not
-        else if (mode == PVP_PROP) { k->score += 10; k->objective++; kr.killerScore = 10; }
-        else if (mode == PVP_EVOLVE) { kr.killerScore = 1; }   // stage/score set in nmOnKill
         else { k->score += 10; kr.killerScore = 10; }          // domination / KC / HP / S&D: kills only feed the player's own score
     }
     v->teamwork.lastKiller=kr.credited?killer:0;
     v->teamwork.incoming.clear();
-    nmOnKill(kr.credited ? killer : -1, victim, weapon, kr.credited);
-    p6OnKill(kr.credited ? killer : -1, victim);
-    // Streaks run in LOOT RUN only among the Phase 3 modes; the others have
-    // fixed kits / vehicles / disguises.
-    if (!pvpRocketArenaMode(mode)&&mode!=PVP_SKYFALL&&mode!=PVP_PROP&&mode!=PVP_DERBY&&mode!=PVP_EVOLVE&&mode!=PVP_CONVOY&&(kr.suicide || kr.teamKill || kr.credited)) ms.onKill(*this, kr.credited ? killer : -1, victim, weapon != AIR_WEAPON && weapon != GUNSHIP_WEAPON);
+    if (!pvpRocketArenaMode(mode)&&mode!=PVP_SKYFALL&&(kr.suicide || kr.teamKill || kr.credited)) ms.onKill(*this, kr.credited ? killer : -1, victim, weapon != AIR_WEAPON && weapon != GUNSHIP_WEAPON);
     events.push_back(ev);
     if(killedJuggernaut)juggernautAssign(kr.credited?killer:-1);
     checkEnd();
@@ -662,7 +534,7 @@ bool PvpMatch::knockoutGoal(int team,int scorer) {
 }
 void PvpMatch::checkEnd() {
     if (!active || over || !rules || infiniteWarmup) return;
-    if(mode==PVP_HUNT||mode==PVP_PROP||mode==PVP_TRAIN||mode==PVP_CHRISTMAS||mode==PVP_DEATH_RACE||mode==PVP_HVT||mode==PVP_CONVOY)return;   // Convoy finish is p6Tick (deliver/destroy/clock)   // Hunt/Prop and Death Race own their finish; Derby uses the generic team limit below
+    if(mode==PVP_HUNT||mode==PVP_TRAIN||mode==PVP_CHRISTMAS||mode==PVP_DEATH_RACE)return;
     if(mode==PVP_KNOCKOUT) {
         if(!knockoutParticipants(0)||!knockoutParticipants(1)||timeLeft>0)return;
         if(teamScore[0]==teamScore[1]){riotOvertime=true;return;}
@@ -706,7 +578,7 @@ void PvpMatch::checkEnd() {
                 else if(p.score==best->score)tie=true;
             }
             winnerPlayer=best&&!tie?best->id:-1;
-        } else if (pvpIndividualMode(mode)) {   // FFA / Knives / Skyfall / Loot / Evolve timeout: score, kills, fewer deaths
+        } else if (mode == PVP_FFA || mode == PVP_KNIVES || mode == PVP_SKYFALL) {
             const PvpPlayer* best = nullptr; bool tie = false;
             for (auto& p : pl) {
                 if (!p.present) continue;
@@ -810,32 +682,9 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
         out.spawn.safe = true;
     }
     if (out.spawn.index < 0) out.spawn = pvpPickSpawn(*rules, mode, p->team, enemies, friends, los, hist[h]);
-    // SKYFALL: pull the respawn ring inside the current shrink ring so a
-    // late respawn is never a guaranteed ring-out (host grant + bot body
-    // both read this spawn).
-    if (mode == PVP_SKYFALL && out.spawn.index >= 0)
-        out.spawn.spawn.pos = newmodes::skyClampSpawn(out.spawn.spawn.pos, p5.skyRadius);
-    // CONVOY: forward respawns near the truck. The route is ~1.1 km;
-    // respawning at the start depot would strand escorts minutes
-    // behind it. Escorts rejoin behind the truck (road shoulder,
-    // clear of props), ambushers re-enter ahead of it outside the
-    // 7 m contest ring once it is rolling (authored ambush spawns
-    // cover the opening).
-    if (mode == PVP_CONVOY && out.spawn.index >= 0) {
-        const Vec3 fwd(-std::sin(p6.truckYaw), 0, -std::cos(p6.truckYaw));
-        const Vec3 side(std::cos(p6.truckYaw), 0, -std::sin(p6.truckYaw));
-        const float lat = (id % 2) ? 1.f : -1.f;
-        if (p->team == 0) {
-            out.spawn.spawn.pos = p6.truckPos - fwd * 9.f + side * (lat * 5.f);
-            out.spawn.spawn.yaw = p6.truckYaw;
-        } else if (p6.truckProg > .02f) {
-            out.spawn.spawn.pos = p6.truckPos + fwd * 24.f + side * (lat * 8.5f);
-            out.spawn.spawn.yaw = p6.truckYaw + PI;
-        }
-        out.spawn.spawn.pos.y = p6.truckPos.y;
-    }
     if ((mode==PVP_CASTEL||mode==PVP_TRAIN||mode==PVP_KNOCKOUT||mode==PVP_INFECTION) && out.spawn.index<0) { p->alive=false; p->respawnAt=t+1; return out; }
     castleRelease(id);
+    p->knockBy = -1;
     p->alive = true; p->respawnAt = -1;
     p->teamwork.incoming.clear();
     ++p->life; ++p->vitalSeq; p->health=100; p->armor=0; p->lastDamage=99;
@@ -860,20 +709,8 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
         p->infection.entrance = 0;
     }
     if(mode==PVP_EVOLUTION){p->evolution.combo=0;p->evolution.comboUntil=0;}
-    p->lifeStart = t;
-    if (partyOn && mode != PVP_INFECTION) {
-        const bool special = mode==PVP_JUGGERNAUT||mode==PVP_SKYFALL||mode==PVP_EVOLVE||mode==PVP_HUNT||mode==PVP_PROP||mode==PVP_DEATH_RACE||mode==PVP_DERBY||mode==PVP_CHRISTMAS;
-        p->health *= p4::handicapForMode({p->handicapHp,1,1}, special).hp;
-    }
-    if(mode==PVP_SKYFALL)p->health=newmodes::SKY_HEALTH * (partyOn ? p4::handicapForMode({p->handicapHp,1,1}, true).hp : 1.f);
-    if(mode==PVP_EVOLVE){p->infection.kind=newmodes::evolveKind(p->evolutionStage);p->health=newmodes::evolveHealth(p->evolutionStage);p->score=p->evolutionStage;}
-    if(mode==PVP_CONVOY&&p->team==1){p->infection.kind=p6::convoyClass(p->infection.selected,p->id);p->health=infectionClassDef(p->infection.kind).health;}
     p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=p->droneGrant=0;p->droneLife=0;p->droneUntil=0;p->droneTargets.clear();
-    // Evolution respawns that could not find a safe candidate (every spawn in
-    // enemy sight or inside the danger radius) get one extra protected second
-    // to break contact; dealing damage still ends protection immediately.
-    p->protectUntil = t + ((mode==PVP_EVOLUTION&&!out.spawn.safe)
-        ?std::max(rules->protectTime,3.f):rules->protectTime);
+    p->protectUntil = t + rules->protectTime;
     if (out.spawn.index >= 0) p->pos = out.spawn.spawn.pos;
     PvpEvent e; e.type = PvpEvent::RESPAWN; e.a = id; events.push_back(e);
     return out;
@@ -881,7 +718,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
 std::vector<PvpRespawn> PvpMatch::tick(float dt, const PvpLosFn& los) {
     std::vector<PvpRespawn> out;
     if (!active || over || !rules) return out;
-    if(mode==PVP_HUNT||mode==PVP_PROP||mode==PVP_CHRISTMAS||mode==PVP_HVT)return out; // HVT/Christmas/Hunt/Prop own their phase clock and never schedule respawns through the generic tick.
+    if(mode==PVP_HUNT||mode==PVP_CHRISTMAS)return out; // Christmas/Hunt own their phase clock and never schedule respawns through the generic tick.
     if(!std::isfinite(dt)||dt<0)return out;
     if (mode == PVP_INFECTION) return infectionTick(dt, los);
     const bool relayClock=mode==PVP_JUGGERNAUT&&juggernautParticipants()>=2;
@@ -893,8 +730,6 @@ std::vector<PvpRespawn> PvpMatch::tick(float dt, const PvpLosFn& los) {
     if (mode!=PVP_TRAIN && !pvpRocketArenaMode(mode) && !infiniteWarmup && rules->timeLimit[mode] > 0 && (mode!=PVP_JUGGERNAUT||relayClock)) timeLeft = std::max(0.0f, timeLeft - dt);
     tickDomination(dt);
     tickCastel(los);
-    nmTick(dt);
-    p6Tick(dt);
     std::vector<int> mr = ms.tickMode(*this, dt, los);
     for (int id : mr) { out.push_back(spawnNow(id, los)); if (PvpPlayer* q = find(id)) q->protectUntil = t + rules->sndFreeze; }
     checkEnd();
@@ -909,19 +744,16 @@ PvpSummary PvpMatch::summary() const {
     PvpSummary s;
     s.mode = mode; s.winnerTeam = winnerTeam; s.winnerPlayer = winnerPlayer; s.duration = t;
     s.teamScore[0] = teamScore[0]; s.teamScore[1] = teamScore[1];
-    // Derby FFA crowns a driver (winnerPlayer, winnerTeam -1); legacy 2v2
-    // crowns a team. Without this the FFA summary always read DRAW.
-    const bool individual = pvpIndividualMode(mode) || (mode == PVP_DERBY && winnerPlayer >= 0);
-    s.draw = over && (individual ? winnerPlayer < 0 : winnerTeam < 0);
+    s.draw = over && (!teamMode() ? winnerPlayer < 0 : winnerTeam < 0);
     for (auto& p : pl) {
         if (!p.present) continue;
         PvpRow r;
         r.teamwork=p.teamwork;r.teamwork.incoming.clear();
-        r.id = p.id; r.team = individual ? -1 : p.team; r.kills = p.kills; r.deaths = p.deaths; r.score = mode==PVP_ROCKET_RIOT?p.kills:p.score;
+        r.id = p.id; r.team = !teamMode() ? -1 : p.team; r.kills = p.kills; r.deaths = p.deaths; r.score = mode==PVP_ROCKET_RIOT?p.kills:p.score;
         r.name = p.name; r.infection = p.infection; r.objective = p.objective; r.damage = (int)std::lround(p.damage);
         r.accuracy = p.shots > 0 ? clampInt((int)std::lround(100.0f * p.hits / p.shots), 0, 100) : -1;
         r.headshotPct = p.kills > 0 ? clampInt((int)std::lround(100.0f * p.headshots / p.kills), 0, 100) : -1;
-        r.winnerSide = s.draw ? true : (individual ? p.id == winnerPlayer : p.team == winnerTeam);
+        r.winnerSide = s.draw ? true : (!teamMode() ? p.id == winnerPlayer : p.team == winnerTeam);
         s.rows.push_back(r);
     }
     std::stable_sort(s.rows.begin(), s.rows.end(), [](const PvpRow& a, const PvpRow& b) {
@@ -946,7 +778,7 @@ PvpSummary PvpMatch::summary() const {
     if (!over) s.headline = "MATCH IN PROGRESS";
     else if (s.draw) s.headline = "DRAW";
     else if (mode == PVP_INFECTION) s.headline = winnerTeam == INFECTION_INFECTED ? "INFECTION COMPLETE" : "HUMANITY SURVIVES";
-    else if (individual) { const PvpPlayer* w = find(winnerPlayer); s.headline = (w ? w->name : std::string("PLAYER")) + " WINS"; }
+    else if (!teamMode()) { const PvpPlayer* w = find(winnerPlayer); s.headline = (w ? w->name : std::string("PLAYER")) + " WINS"; }
     else s.headline = std::string(pvpTeamName(winnerTeam,mode)) + " WINS";
     return s;
 }
@@ -962,13 +794,6 @@ PvpSnapshot PvpMatch::snapshot() const {
     s.castleCarrier[0]=castleCarrier[0]; s.castleCarrier[1]=castleCarrier[1];
     s.juggernautId=juggernautId;s.juggernautEvent=juggernautEvent;s.juggernautHealth=juggernautHealth;
     s.riotZone=riotZone;s.riotEvent=riotEvent;s.riotOccupant=riotOccupant;s.riotContested=riotContested;s.riotOvertime=riotOvertime;s.riotWaiting=riotWaiting;s.riotZoneLeft=riotZoneLeft;s.riotProgress=riotProgress;
-    s.nm = nm;
-    s.p5 = p5;
-    s.p6 = p6; s.p6.events.clear();
-    s.p7 = p7;
-    s.hvtProgress = (float)hvt.progress;
-    s.hvtOutcome = hvt.outcome;
-    s.hvtWinner = hvt.winner;
     for (auto& p : pts) { PvpSnapshot::Pt q; q.owner = p.owner; q.progress = p.progress; s.pts.push_back(q); }
     for (auto& p : pl) {
         if (!p.present) continue;
@@ -980,9 +805,6 @@ PvpSnapshot PvpMatch::snapshot() const {
         q.infection = p.infection;
         q.connected = p.connected;
         q.damage = (int)std::lround(p.damage);
-        q.handicapHp=p.handicapHp; q.handicapDmg=p.handicapDmg; q.handicapRespawn=p.handicapRespawn;
-        q.dropkickKills=p.dropkickKills; q.meleeKills=p.meleeKills; q.carDestructions=p.carDestructions;
-        q.longestLife=std::max(p.longestLife, p.alive ? t - p.lifeStart : 0.f); q.firstBlood=p.firstBlood;
         s.pl.push_back(q);
     }
     return s;
@@ -1006,46 +828,18 @@ void PvpMatch::apply(const PvpSnapshot& s) {
     castleCarrier[0]=s.castleCarrier[0]; castleCarrier[1]=s.castleCarrier[1];
     juggernautId=s.juggernautId;juggernautEvent=s.juggernautEvent;juggernautHealth=s.juggernautHealth;
     riotZone=s.riotZone;riotEvent=s.riotEvent;riotOccupant=s.riotOccupant;riotContested=s.riotContested;riotOvertime=s.riotOvertime;riotWaiting=s.riotWaiting;riotZoneLeft=s.riotZoneLeft;riotProgress=s.riotProgress;
-    if (newmodes::isNewMode(s.mode)) nm = s.nm;
-    p5 = s.p5;
-    { std::vector<P6Event> keep=p6.events; p6 = s.p6; p6.events=keep; }
-    if (s.mode == PVP_CONVOY) for (auto& q : s.pl) if (q.team == 1) if (auto* p = find(q.id)) p->infection.kind = p6::convoyClass(p->infection.selected, q.id);
-    {   // Phase 7: snapshot carries emotes + layout rev/hash; the layout
-        // body arrives on the reliable LAY line, so keep the applied body
-        // while the revision matches and drop it when the host moves on.
-        p7::Layout keep = p7.layout; bool keepApplied = p7.layoutApplied;
-        int keepRev = p7.layoutRev; unsigned keepHash = p7.layoutHash;
-        p7 = s.p7;
-        if (keepApplied && keepRev == p7.layoutRev && keepHash == p7.layoutHash) {
-            p7.layout = keep; p7.layoutApplied = true;
-        }
-    }
-    if (s.mode == PVP_HVT) {
-        hvt.progress = s.hvtProgress;
-        hvt.outcome = s.hvtOutcome;
-        hvt.winner = s.hvtWinner;
-        hvt.clock = s.t;
-        hvt.epoch = s.epoch;
-        if (hvt.finished()) { over = true; winnerTeam = hvt.winner; timeLeft = hvt.remaining(); }
-    }
     pts.resize(s.pts.size());
     for (size_t i = 0; i < s.pts.size(); i++) { pts[i].owner = s.pts[i].owner; pts[i].progress = s.pts[i].progress; }
     for (auto& q : s.pl) {
         PvpPlayer* p = find(q.id);
         if (!p) { addPlayer(q.id, q.team, "PLAYER"); p = find(q.id); }
         // Spawn/health grants can overtake PV. Never restore a previous life's
-        // combo or remove earned comeback assistance. A stage rollback in the
-        // same life is stale state; a lower stage on a newer life is a real
-        // melee/suicide demotion the host applied before that respawn.
-        if(sameEvolution&&(q.life<p->life||q.evolution.event<p->evolution.event||
-           (q.evolutionStage<p->evolutionStage&&q.life==p->life)))continue;
+        // combo or remove earned comeback assistance, and Evolution has no
+        // legitimate stage/reward rollback inside an epoch.
+        if(sameEvolution&&(q.life<p->life||q.evolutionStage<p->evolutionStage||q.evolution.event<p->evolution.event))continue;
         p->team = q.team; p->kills = q.kills; p->deaths = q.deaths; p->score = q.score; p->evolutionStage=q.evolutionStage;
-        p->handicapHp=q.handicapHp; p->handicapDmg=q.handicapDmg; p->handicapRespawn=q.handicapRespawn;
-        p->dropkickKills=q.dropkickKills; p->meleeKills=q.meleeKills; p->carDestructions=q.carDestructions;
-        p->longestLife=q.longestLife; p->firstBlood=q.firstBlood;
         p->evolution=q.evolution;
         if (mode == PVP_INFECTION) { p->infection = q.infection; p->connected = q.connected; p->damage = (float)q.damage; }
-        if (mode == PVP_EVOLVE) p->infection.kind = newmodes::evolveKind(p->evolutionStage);
         if(mode==PVP_CASTEL)p->objective=over&&winnerPlayer==p->id?1:0;
         if(mode==PVP_ROCKET_RIOT){p->score=q.kills;p->objective=0;}
         if(mode==PVP_KNOCKOUT)p->objective=std::max(0,(q.score-q.kills)/5);
@@ -1083,42 +877,6 @@ std::string pvpEncodeState(const PvpSnapshot& s) {
     if(s.mode==PVP_JUGGERNAUT)o << " JG 1 " << s.juggernautId << ' ' << s.juggernautEvent << ' ' << s.juggernautHealth;
     if(pvpRocketArenaMode(s.mode))o << " RR 1 " << s.riotZone << ' ' << s.riotEvent << ' ' << s.riotOccupant << ' ' << (s.riotContested?1:0) << ' ' << (s.riotOvertime?1:0) << ' ' << (s.riotWaiting?1:0) << ' ' << (int)std::lround(s.riotZoneLeft*1000.f) << ' ' << std::min(999,(int)std::floor(s.riotProgress*1000.f));
     if (s.mode == PVP_INFECTION) infectionEncode(o, s);
-    if(newmodes::isNewMode(s.mode))nmEncode(o, s.nm);
-    if(s.mode==PVP_HVT)o << " HV 1 " << std::min(99999,(int)std::floor(s.hvtProgress*100000.f)) << ' ' << s.hvtOutcome << ' ' << s.hvtWinner;
-    o << " P4 1";   // Phase 4: handicaps (x100) + superlative counters per player
-    for (const auto& p : s.pl) o << ' ' << (int)std::lround(p.handicapHp*100) << ' ' << (int)std::lround(p.handicapDmg*100)
-        << ' ' << (int)std::lround(p.handicapRespawn*100) << ' ' << p.dropkickKills << ' ' << p.meleeKills
-        << ' ' << p.carDestructions << ' ' << (int)std::lround(p.longestLife*10) << ' ' << (p.firstBlood?1:0);
-    // Phase 5: skyfall safe-ring radius, prop decoys, live grapple anchors.
-    o << " P5 1 " << (int)std::lround(s.p5.skyRadius*10.f) << ' ' << s.p5.decoys.size();
-    for (const auto& d : s.p5.decoys)
-        o << ' ' << d.kind << ' ' << d.owner << ' ' << (int)std::lround(d.pos.x*10.f)
-          << ' ' << (int)std::lround(d.pos.y*10.f) << ' ' << (int)std::lround(d.pos.z*10.f)
-          << ' ' << (int)std::lround(d.yaw*100.f);
-    o << ' ' << s.p5.grapples.size();
-    for (const auto& g : s.p5.grapples)
-        o << ' ' << g.id << ' ' << (int)std::lround(g.anchor.x*10.f)
-          << ' ' << (int)std::lround(g.anchor.y*10.f) << ' ' << (int)std::lround(g.anchor.z*10.f)
-          << ' ' << (int)std::lround(g.until*10.f);
-    // Phase 6: case/carrier, truck + escort cars, dynamic event.
-    o << " P6 1 " << s.p6.carrier
-      << ' ' << (int)std::lround(s.p6.casePos.x*10.f) << ' ' << (int)std::lround(s.p6.casePos.y*10.f) << ' ' << (int)std::lround(s.p6.casePos.z*10.f)
-      << ' ' << (int)std::lround(s.p6.truckPos.x*10.f) << ' ' << (int)std::lround(s.p6.truckPos.y*10.f) << ' ' << (int)std::lround(s.p6.truckPos.z*10.f)
-      << ' ' << (int)std::lround(s.p6.truckYaw*100.f) << ' ' << (int)std::lround(s.p6.truckHp)
-      << ' ' << (int)std::lround(s.p6.truckProg*1000.f) << ' ' << s.p6.checkpoint
-      << ' ' << (s.p6.truckMoving?1:0) << ' ' << (s.p6.truckContested?1:0);
-    for (int i = 0; i < 2; i++)
-        o << ' ' << (int)std::lround(s.p6.cars[i].pos.x*10.f) << ' ' << (int)std::lround(s.p6.cars[i].pos.y*10.f)
-          << ' ' << (int)std::lround(s.p6.cars[i].pos.z*10.f) << ' ' << (int)std::lround(s.p6.cars[i].yaw*100.f)
-          << ' ' << (int)std::lround(s.p6.cars[i].health);
-    o << ' ' << s.p6.evKind << ' ' << s.p6.evIndex << ' ' << s.p6.evSerial
-      << ' ' << (int)std::lround(s.p6.evUntil*10.f)
-      << ' ' << (int)std::lround(s.p6.evPos.x*10.f) << ' ' << (int)std::lround(s.p6.evPos.y*10.f) << ' ' << (int)std::lround(s.p6.evPos.z*10.f)
-      << ' ' << (s.p6.evTaken?1:0);
-    // Phase 7: live emotes + shared arena layout revision/hash (body on LAY).
-    o << " P7 1 " << s.p7.layoutRev << ' ' << s.p7.layoutHash << ' ' << s.p7.emotes.size();
-    for (const auto& e : s.p7.emotes)
-        o << ' ' << e.id << ' ' << e.emote << ' ' << (int)std::lround(e.until*10.f);
     return o.str();
 }
 bool pvpDecodeState(const char* line, PvpSnapshot& out) {
@@ -1152,7 +910,7 @@ bool pvpDecodeState(const char* line, PvpSnapshot& out) {
     if(s.mode==PVP_EVOLUTION) {
         std::string extension;unsigned long long seed=0;
         if(!(in>>extension>>seed>>s.evolutionGunsPerRotation)||extension!="EV"||seed==0||seed>0x7fffffffu)return false;
-        if(s.evolutionGunsPerRotation!=10&&s.evolutionGunsPerRotation!=20&&s.evolutionGunsPerRotation!=30&&s.evolutionGunsPerRotation!=40)return false;
+        if(s.evolutionGunsPerRotation!=20&&s.evolutionGunsPerRotation!=30&&s.evolutionGunsPerRotation!=40)return false;
         for(const auto& p:s.pl)if(p.evolutionStage>=pvpEvolutionStageCount(s.evolutionGunsPerRotation)||p.score>pvpEvolutionStageCount(s.evolutionGunsPerRotation))return false;
         s.evolutionSeed=(unsigned)seed;
         for(auto& p:s.pl) {
@@ -1207,74 +965,6 @@ bool pvpDecodeState(const char* line, PvpSnapshot& out) {
         s.riotContested=contested!=0;s.riotOvertime=overtime!=0;s.riotWaiting=waiting!=0;s.riotZoneLeft=left/1000.f;s.riotProgress=progress/1000.f;
     }
     if (s.mode == PVP_INFECTION && !infectionDecode(in, s)) return false;
-    if (newmodes::isNewMode(s.mode)) {
-        if (std::strlen(line) >= 1400) return false;
-        std::vector<int> ids;
-        for (const auto& p : s.pl) ids.push_back(p.id);
-        if (!nmDecode(in, s.mode, s.nm, ids)) return false;
-        if (s.mode == PVP_EVOLVE) for (const auto& p : s.pl)
-            if (p.evolutionStage >= newmodes::EVOLVE_STAGES || p.score > newmodes::EVOLVE_STAGES) return false;
-        if (s.mode == PVP_LOOT) for (const auto& p : s.pl) if (p.score > 1000) return false;
-        if (s.mode == PVP_SKYFALL) for (const auto& p : s.pl) if (p.score > 1000) return false;
-    }
-    if(s.mode==PVP_HVT) {
-        std::string extension;int version=0,pr=0;
-        if(!(in>>extension>>version>>pr>>s.hvtOutcome>>s.hvtWinner)||extension!="HV"||version!=1)return false;
-        if(pr<0||pr>100000||s.hvtOutcome<0||s.hvtOutcome>HVT_ABORTED||s.hvtWinner<-1||s.hvtWinner>1)return false;
-        if(s.hvtOutcome==HVT_NO_RESULT&&s.hvtWinner!=-1)return false;
-        if(s.hvtOutcome!=HVT_NO_RESULT&&s.hvtWinner<0)return false;
-        s.hvtProgress=pr/100000.f;
-    }
-    { std::string ext; int ver=0;
-      if(!(in>>ext>>ver)||ext!="P4"||ver!=1)return false;
-      for (auto& p : s.pl) { int hp,dmg,rs,ll,fb;
-        if(!(in>>hp>>dmg>>rs>>p.dropkickKills>>p.meleeKills>>p.carDestructions>>ll>>fb))return false;
-        if(hp<50||hp>200||dmg<50||dmg>200||rs<50||rs>200||p.dropkickKills<0||p.dropkickKills>100000||
-           p.meleeKills<0||p.meleeKills>100000||p.carDestructions<0||p.carDestructions>100000||ll<0||ll>1000000||fb<0||fb>1)return false;
-        p.handicapHp=hp/100.f; p.handicapDmg=dmg/100.f; p.handicapRespawn=rs/100.f;
-        p.longestLife=ll/10.f; p.firstBlood=fb!=0; } }
-    { std::string ext; int ver=0, sky10=0; size_t nd=0, ng=0;
-      if(!(in>>ext>>ver>>sky10>>nd)||ext!="P5"||ver!=1)return false;
-      if(sky10<0||sky10>200||nd>16)return false;
-      s.p5.skyRadius=sky10/10.f;
-      for(size_t i=0;i<nd;i++){ P5Decoy d; int x,y,z,yaw100;
-        if(!(in>>d.kind>>d.owner>>x>>y>>z>>yaw100))return false;
-        if(d.kind<-1||d.kind>64||d.owner<0||d.owner>1000000||std::abs(x)>2000||std::abs(y)>1000||std::abs(z)>2000||std::abs(yaw100)>400)return false;
-        d.pos=Vec3(x/10.f,y/10.f,z/10.f); d.yaw=yaw100/100.f; s.p5.decoys.push_back(d); }
-      if(!(in>>ng)||ng>16)return false;
-      for(size_t i=0;i<ng;i++){ P5Grapple g; int x,y,z,until10;
-        if(!(in>>g.id>>x>>y>>z>>until10))return false;
-        if(g.id<=0||g.id>1000000||std::abs(x)>2000||std::abs(y)>1000||std::abs(z)>2000||until10<0||until10>36000)return false;
-        g.anchor=Vec3(x/10.f,y/10.f,z/10.f); g.until=until10/10.f; s.p5.grapples.push_back(g); } }
-    { std::string ext; int ver=0;
-      if(!(in>>ext>>ver)||ext!="P6"||ver!=1)return false;
-      int cx,cy,cz,tx,ty,tz,tyaw,thp,tprog,moving,contested;
-      if(!(in>>s.p6.carrier>>cx>>cy>>cz>>tx>>ty>>tz>>tyaw>>thp>>tprog>>s.p6.checkpoint>>moving>>contested))return false;
-      if(s.p6.carrier<-1||s.p6.carrier>1000000||std::abs(cx)>3000||std::abs(cy)>1500||std::abs(cz)>3000||
-         std::abs(tx)>3000||std::abs(ty)>1500||std::abs(tz)>3000||std::abs(tyaw)>400||thp<0||thp>10000||
-         tprog<0||tprog>1000||s.p6.checkpoint<0||s.p6.checkpoint>3||moving<0||moving>1||contested<0||contested>1)return false;
-      if(s.p6.carrier>=0&&s.mode!=PVP_BLACKBOX)return false;
-      s.p6.casePos=Vec3(cx/10.f,cy/10.f,cz/10.f);
-      s.p6.truckPos=Vec3(tx/10.f,ty/10.f,tz/10.f); s.p6.truckYaw=tyaw/100.f;
-      s.p6.truckHp=(float)thp; s.p6.truckProg=tprog/1000.f;
-      s.p6.truckMoving=moving!=0; s.p6.truckContested=contested!=0;
-      for(int i=0;i<2;i++){ int x,y,z,yaw,hp;
-        if(!(in>>x>>y>>z>>yaw>>hp))return false;
-        if(std::abs(x)>3000||std::abs(y)>1500||std::abs(z)>3000||std::abs(yaw)>400||hp<0||hp>10000)return false;
-        s.p6.cars[i].pos=Vec3(x/10.f,y/10.f,z/10.f); s.p6.cars[i].yaw=yaw/100.f; s.p6.cars[i].health=(float)hp; }
-      int evUntil10,ex,ey,ez,taken;
-      if(!(in>>s.p6.evKind>>s.p6.evIndex>>s.p6.evSerial>>evUntil10>>ex>>ey>>ez>>taken))return false;
-      if(s.p6.evKind<0||s.p6.evKind>=p6::EV_COUNT||s.p6.evIndex<0||s.p6.evIndex>1000||s.p6.evSerial<0||s.p6.evSerial>100000||
-         evUntil10<0||evUntil10>36000||std::abs(ex)>3000||std::abs(ey)>1500||std::abs(ez)>3000||taken<0||taken>1)return false;
-      s.p6.evUntil=evUntil10/10.f; s.p6.evPos=Vec3(ex/10.f,ey/10.f,ez/10.f); s.p6.evTaken=taken!=0; }
-    { std::string ext; int ver=0; size_t ne=0;
-      if(!(in>>ext>>ver>>s.p7.layoutRev>>s.p7.layoutHash>>ne)||ext!="P7"||ver!=1)return false;
-      if(s.p7.layoutRev<0||s.p7.layoutRev>1000000||ne>16)return false;
-      for(size_t i=0;i<ne;i++){ P7Emote e; int until10;
-        if(!(in>>e.id>>e.emote>>until10))return false;
-        if(e.id<=0||e.id>1000000||!p7::emoteValid(e.emote)||until10<0||until10>36000)return false;
-        for(const auto& q:s.p7.emotes)if(q.id==e.id)return false;
-        e.until=until10/10.f; s.p7.emotes.push_back(e); } }
     std::string extra; if(in>>extra)return false;
     out = s;
     return true;
@@ -1316,24 +1006,22 @@ bool pvpDecodeKill(const char* line, int& killer, int& victim, bool& head,int* e
 int Game::pvpLocalId() const { return net.active() ? net.myId() : 1; }
 
 bool Game::pvpStart(int mode) {
-    if (pvpModeRemoved(mode)) { logLine("pvp: refusing removed mode %d", mode); return false; }
-    if (!newmodes::enabled(matchApplied, mode)) { logLine("pvp: host disabled mode %d", mode); return false; }   // host toggle OFF removes the mode entirely
+    if(pvpModeRetired(mode))return false;
     const PvpRules* r = pvpRulesForMap(mapIndex);
-    if((mode==PVP_HUNT||mode==PVP_PROP)&&!r){
+    if(mode==PVP_HUNT&&!r){
         const auto* map=huntMapFor(mapIndex);std::string error;if(!map||!huntMapValid(*map,error))return false;
         // Hunt-only manifests do not turn legacy campaign/tower maps into
         // ordinary competitive maps or change their established LAN fallback.
-        static std::map<int,PvpRules> authored;PvpRules rules;rules.modeMask=(1u<<PVP_HUNT)|(1u<<PVP_PROP);rules.huntAuthored=true;
+        static std::map<int,PvpRules> authored;PvpRules rules;rules.modeMask=1u<<PVP_HUNT;rules.huntAuthored=true;
         for(const auto& s:map->survivors)rules.team[0].push_back({s.pos,s.yaw});rules.team[1].push_back({map->prison.pos,map->prison.yaw});
         rules.ffa=rules.team[0];rules.fallback=rules.team[0];authored[mapIndex]=rules;r=&authored[mapIndex];
     }
-    if(mode==PVP_DEATH_RACE){if(net.active()&&net.peerCount()>4)return false;if(!matchApplied.huntRaceBots){pvpBotCount=0;botRoster.clear();}}   // Phase 4 bot fill
-    if(mode==PVP_DERBY&&net.active()&&net.peerCount()>(matchApplied.derbyFfa?8:4))return false;   // N-car FFA grid; bots fill empty cars
+    if(mode==PVP_DEATH_RACE){if(net.active()&&net.peerCount()>4)return false;pvpBotCount=0;botRoster.clear();}
     if (mode == PVP_INFECTION) {
-        if (!net.active() || net.coop() || !infectionMapSupported(mapIndex)) return false;
-        pvpBotCount = 0;
+        // LAN, or offline with bots to play against (deploy() opens a local session for that).
+        const bool hasBots=botRosterCustom?!botRoster.empty():pvpBotCount>0;
+        if ((net.active()&&net.coop()) || (!net.active()&&!hasBots) || !infectionMapSupported(mapIndex)) return false;
         infectionSupplyEvent = 0;
-        botRoster.clear();
         infectionRules = r ? *r : PvpRules();
         infectionRules.modeMask |= 1u << PVP_INFECTION;
         if (!r) for (int i = 0; i < 9; ++i) {
@@ -1352,7 +1040,7 @@ bool Game::pvpStart(int mode) {
     // Legacy maps have LAN spawn positions but no objective-mode manifest.
     // Give human matches the same lifecycle without registering PvP rules for
     // later solo/co-op sessions on those maps.
-    if(!r&&mode!=PVP_HUNT&&mode!=PVP_PROP&&!pvpRocketArenaMode(mode)&&net.active()&&!net.coop()&&gameMode!=MODE_EXTRACTION) {
+    if(!r&&mode!=PVP_HUNT&&!pvpRocketArenaMode(mode)&&net.active()&&!net.coop()&&gameMode!=MODE_EXTRACTION) {
         static std::map<int,PvpRules> legacy;
         PvpRules fallback;fallback.modeMask=(1u<<PVP_TDM)|(1u<<PVP_FFA)|(1u<<PVP_EVOLUTION)|(1u<<PVP_KNIVES)|(1u<<PVP_JUGGERNAUT);
         for(int i=0;i<9;i++) {
@@ -1370,10 +1058,11 @@ bool Game::pvpStart(int mode) {
     if(!pvpm.start(*msRulesFor(*r,mode),mode))return false;
     if (infectionOn()) { pvpm.infection.preset = matchApplied.infectionPreset; pvpm.infection.respawnLimit = matchApplied.infectionRespawns; }
     matchChange=MatchChange();
-    pvpm.friendlyFire=(mode==PVP_DEATH_RACE||mode==PVP_DERBY||mode==PVP_PROP||mode==PVP_KNOCKOUT||mode==PVP_CHRISTMAS||mode==PVP_INFECTION)?false:matchApplied.friendlyFire;pvpm.infiniteWarmup=matchApplied.infiniteWarmup;pvpm.evoAssistOn=matchApplied.evoAssist;pvpm.partyOn=matchApplied.partyLobby;pvpm.firstBloodId=-1;
+    pvpm.friendlyFire=(mode==PVP_DEATH_RACE||mode==PVP_KNOCKOUT||mode==PVP_CHRISTMAS||mode==PVP_INFECTION)?false:matchApplied.friendlyFire;pvpm.infiniteWarmup=matchApplied.infiniteWarmup;
     thermalEnabled=false;
     juggernautAppliedEvent=juggernautAppliedEpoch=juggernautSeenEvent=-1;juggernautAnnounce=0;
     rocketRiotReset();knockoutReset();christmasReset();
+    skyfallEpoch=-1;skyfallStage=0;skyfallOutside.clear();
     // A joining client adopts the host's shuffle in its first PV snapshot.
     // Seed zero is only this uninitialized local state, never a hosted round.
     if(net.active()&&!net.isHost())pvpm.evolutionSeed=0;
@@ -1381,7 +1070,6 @@ bool Game::pvpStart(int mode) {
     // Preserve that validated dependency while adopting the new match.
     const std::string pendingTrain=net.active()&&!net.isHost()?trainRt.pending:std::string();
     trainReset();trainRt.pending=pendingTrain;
-    hvtReset();
     const auto pendingRace=net.active()&&!net.isHost()?raceRt.pending:std::string();deathRaceReset();raceRt.pending=pendingRace;
     worldWarLife=worldWarEpoch=0;worldWarAppliedTeam=-1;
     pvpGrant = false;
@@ -1416,7 +1104,7 @@ bool Game::pvpStart(int mode) {
             if(rocketArenaOn())return false; // Only host-simulated launcher blasts may issue Riot damage.
             if(worldWarOn()) {
                 // Grenade damage enters pvpDamage from the host simulation, never HP.
-                if(weapon<0&&weapon!=-2&&weapon!=dropkick::WEAPON&&weapon!=KNIFE_WEAPON)return false;
+                if(weapon<0&&weapon!=-2&&weapon!=KNIFE_WEAPON)return false;
                 const auto* peer=net.findById(s);
                 if(weapon>=0&&(!peer||!worldWarCanUseWeapon(weapon,peer->team)))return false;
                 // Net validates the at-fire build/damage; the current held gun may already have changed.
@@ -1434,31 +1122,16 @@ bool Game::pvpStart(int mode) {
                     flintLaunchVictim(t, flint::enemyKnockback(to, flint::enemyScale(length(to))), shooter->pos);
                 }
             }
-            if (weapon == dropkick::WEAPON && s != pvpLocalId()) {
-                // Validated client kick (net.cpp gate): launch the victim.
-                // The host's own kick launches in dropkickStrike instead.
-                const auto* victim = pvpm.find(t);
-                const auto* peer = net.findById(s);
-                if (victim && victim->alive && peer) {
-                    const Vec3 fwd(-std::sin(peer->yaw), 0, -std::cos(peer->yaw));
-                    const int eff = dropkickEffective();
-                    dropkickLaunchVictim(s, t, dropkick::knockback(fwd, dropkick::knockScale(eff)), shooter ? shooter->pos : Vec3());
-                }
-            }
             return false; // PvP resolves armor, health and kill credit exactly once.
         };
         net.playerPoseGate=[this](int id){return infectionTeleportPoseAllowed(id)&&!infectionMindControlled(id);};
         net.meleeContact=[this](int s,int t,float yaw,float pitch){return meleePlayerContact(s,t,yaw,pitch);};
-        net.dropkickGate=[this](int s,int t,float yaw,float pitch){
-            return dropkickHostGate(s)&&(t<0||meleePlayerContact(s,t,yaw,pitch,true,dropkick::REACH,dropkick::CONE_DEG));
-        };
         net.meleeCover=[this](int shooter,int target) {
             return katanaCover(shooter,target);
         };
         net.killHook=nullptr;
         net.damageAuthority=[this](int id,float d,float x,float z){pvpDamage(-1,id,d,false,Vec3(x,0,z));return true;};
     }
-    p4ApplyHandicaps();   // Phase 4 party handicaps carried from postmatch
     if (infectionOn() && net.isHost()) {
         for (const auto& p : pvpm.pl) net.applyPvpTeam(p.id, p.team);
     }
@@ -1468,7 +1141,7 @@ bool Game::pvpStart(int mode) {
     }
     pvpSyncT = 0;
     logLine("pvp: %s on %s (limit %d, time %.0fs)", PVP_MODE_NAMES[mode], mapDisplayName((int)mapIndex), mode==PVP_EVOLUTION?pvpm.evolutionStageCount():r->scoreLimit[mode], r->timeLimit[mode]);
-    if(mode==PVP_HUNT||mode==PVP_PROP){huntReset();if(!huntStart()){pvpm.active=false;return false;}}
+    if(mode==PVP_HUNT){huntReset();if(!huntStart()){pvpm.active=false;return false;}}
     else if(mode==PVP_CHRISTMAS)christmasUpdate(0);
     else if(!net.active()||net.isHost())pvpSpawnLocal();
     if(rocketArenaOn())rocketRiotLoadout();
@@ -1480,10 +1153,9 @@ void Game::pvpStop() {
     infectionWorldStop();
     rocketRiotReset();knockoutReset();christmasReset();
     trainReset();deathRaceReset();
-    hvtReset();
     huntWorldStop();
     huntNetReset();
-    net.meleeCover=nullptr;net.meleeContact=nullptr;net.dropkickGate=nullptr;net.playerPoseGate=nullptr;
+    net.meleeCover=nullptr;net.meleeContact=nullptr;net.playerPoseGate=nullptr;
     enemies.erase(std::remove_if(enemies.begin(),enemies.end(),[](const Enemy& e){return e.pvpBotId!=0;}),enemies.end());
     pvpBotWeapons.clear();
     pvpm.active = false;
@@ -1509,7 +1181,7 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if (!kr.valid) return;
     const bool botVictim=std::any_of(botRoster.begin(),botRoster.end(),[&](const auto& bot){return bot.id==victim;});
     if (converted && !pvpm.over) infectionWorldConverted(victim,before->pos);
-    if(!botVictim&&pvpm.mode!=PVP_SND&&!huntOn()&&!hvtOn()&&!juggernautOn()&&!rocketArenaOn()&&!infectionOn()&&!deathRaceOn())if(auto* victimState=pvpm.find(victim))victimState->respawnRequested=false;
+    if(!botVictim&&pvpm.mode!=PVP_SND&&!huntOn()&&!juggernautOn()&&!rocketArenaOn()&&!infectionOn()&&!deathRaceOn())if(auto* victimState=pvpm.find(victim))victimState->respawnRequested=false;
     if(juggernautOn())juggernautUpdate(0);
     pvpTeamworkMedals(kr.medals);
     if(kr.droneGranted)pvpDroneResupplied(killer);
@@ -1518,14 +1190,6 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     // Match rules grant Evolution momentum once, before this authoritative
     // health message. Replayed kill packets never enter the reward path.
     if(pvpEvolutionOn()&&kr.credited&&k&&k->alive&&k->health>0)pvpSyncVitals(killer,false);
-    // VAMPIRE mutator: +35 on a credited kill, capped (Juggernaut role never
-    // heals past 100; sealed modes never allow the mutator at all).
-    if(kr.credited&&k&&k->alive&&k->health>0&&mutatorOn(mutators::VAMPIRE)){
-        if(auto* kh=pvpm.find(killer)){
-            const float heal=mutators::healOnKill(matchApplied,pvpm.mode,kh->health,pvpMaxHealth(killer));
-            if(heal>0){kh->health+=heal;pvpSyncVitals(killer,false);}
-        }
-    }
     int me = pvpLocalId();
     const int event=++pvpKillSeq;
     if(kr.credited){evoRivalryOnKill(killer,victim,event);evoReplayOnKill(killer,victim,weapon,event);}
@@ -1533,13 +1197,12 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if(!hfx.killFeed.empty())hfx.killFeed.front().weapon=killMethodLabel(weapon);
     hudFxPvpKill(event,v?v->name:"PLAYER",head,killer==me&&kr.credited);
     // PvP's -1 means non-weapon damage; progKill's -1 means the held weapon.
-    if (killer == me && kr.credited) progKill(head, true, weapon==dropkick::WEAPON?weapon:(weapon<0?-2:weapon));
+    if (killer == me && kr.credited) progKill(head, true, weapon<0?-2:weapon);
     if(victim==me)pvpGrant=false;
     if(auto* np=net.findById(victim)){np->health=0;np->alive=false;np->deaths=v?v->deaths:np->deaths;}
     if(auto* np=net.findById(killer))if(k)np->kills=k->kills;
     pvpSyncT=0;
     if (net.isHost()) { net.sendPvp(pvpEncodeKill(killer, victim, head,pvpm.epoch,event,kr.credited,weapon), true); if(!huntOn()&&!infectionOn()&&!evoReplayActive())progKillcamOnKill(killer, victim); }
-    if (kr.credited) p5NoteKill(killer, victim, head, weapon);   // Phase 5 POTM moment
 }
 void Game::pvpFeedKill(const std::string& killer, const std::string& victim, int kTeam, int vTeam, bool head, bool byYou, bool victimYou) {
     if (byYou && !pvpEvolutionOn()&&!huntOn()&&!juggernautOn()&&!rocketArenaOn()) modesScavenge();
@@ -1547,7 +1210,7 @@ void Game::pvpFeedKill(const std::string& killer, const std::string& victim, int
     if (!hfx.killFeed.empty() && pvpm.teamMode()) { hfx.killFeed.front().kTeam = kTeam; hfx.killFeed.front().vTeam = vTeam; }
 }
 void Game::pvpSpawnLocal() {
-    if(huntOn()||christmasOn()||hvtOn())return;
+    if(huntOn()||christmasOn())return;
     const PvpPlayer* p = pvpm.find(pvpLocalId());
     if (!p || !pvpm.rules) return;
     PvpRespawn rs = pvpm.spawnNow(pvpLocalId(), [this](const Vec3& a, const Vec3& b) { return lineOfSight(a, b); });
@@ -1573,7 +1236,7 @@ void Game::pvpApplyLocalSpawn() {
 bool Game::pvpLocalMayRespawn() const {
     if(!pvpm.active)return true;
     return !pvpm.over&&pvpGrant&&pvpGrantLife>pvpAppliedLife&&
-        (state!=ST_DEAD||pvpAppliedLife==0||pvpm.mode==PVP_SND||huntOn()||hvtOn()||christmasOn()||infectionOn()||player.deathTimer+.0001f>=((juggernautOn()||rocketArenaOn()||deathRaceOn())?2.f:pvpm.rules->respawnDelay));
+        (state!=ST_DEAD||pvpAppliedLife==0||pvpm.mode==PVP_SND||huntOn()||christmasOn()||infectionOn()||player.deathTimer+.0001f>=((juggernautOn()||rocketArenaOn()||deathRaceOn())?2.f:pvpm.rules->respawnDelay));
 }
 void Game::pvpQueueSpawnResend(int id,int life,const std::string& line) {
     if(!net.active()||!net.isHost()||id==pvpLocalId()||life<=0||line.empty())return;
@@ -1702,10 +1365,11 @@ void Game::pvpUpdate(float dt) {
     }
     if(huntOn())huntUpdate(dt);
     if(christmasOn())christmasUpdate(dt);
+    if(skyfallOn())skyfallUpdate(dt);
     if (authority) {
         if(juggernautOn())juggernautUpdate(0);
         pvpWorldRequests();pvpTickVitals(dt);
-        if((!huntOn()||propPanicOn())&&!christmasOn()&&!deathRaceOn())updatePvpBots(dt); // Infection bots hunt/claw in updatePvpBots; Prop Panic bots hide/search there too (plain Hunt stays human-only)
+        if(!huntOn()&&!christmasOn()&&!deathRaceOn())updatePvpBots(dt);
         if (!huntOn()&&!christmasOn()&&state == ST_DEAD && !pvpGrant) { const PvpPlayer* lp = pvpm.find(me); if (lp && lp->alive) pvpHandleKill(-1, me, false); }
         auto los = [this](const Vec3& a, const Vec3& b) { return lineOfSight(a, b); };
         std::vector<PvpRespawn> rs = pvpm.tick(dt, los);
@@ -1751,7 +1415,6 @@ void Game::pvpUpdate(float dt) {
             }
         }
         if(trainOn())trainUpdate(dt);
-        if(hvtOn())hvtUpdate(dt);
         if(deathRaceOn())deathRaceUpdate(dt);
         const bool flagChanged=pvpm.mode==PVP_CASTEL&&std::any_of(pvpm.events.begin(),pvpm.events.end(),[](const PvpEvent& e){
             return e.type==PvpEvent::FLAG_TAKEN||e.type==PvpEvent::FLAG_RETURNED||e.type==PvpEvent::CAPTURE;
@@ -1766,18 +1429,16 @@ void Game::pvpUpdate(float dt) {
             if (e.type == PvpEvent::FLAG_TAKEN) addFeed(std::string(pvpTeamName(e.a))+" FLAG STOLEN - INTERCEPT THE CARRIER",Vec3(pvpTeamColor(e.a).x,pvpTeamColor(e.a).y,pvpTeamColor(e.a).z));
             else if (e.type == PvpEvent::FLAG_RETURNED) addFeed(std::string(pvpTeamName(e.a))+" FLAG RESET TO ITS CASTLE",Vec3(.75f,.85f,.95f));
             if (e.type == PvpEvent::CAPTURE && pvpm.mode==PVP_CASTEL) addFeed(std::string(pvpTeamName(e.b))+" RETURNED THE ENEMY FLAG",Vec3(.9f,.85f,.4f));
-            else if (e.type == PvpEvent::CAPTURE) { addFeed(std::string("POINT ") + (char)('A' + e.a) + " CAPTURED BY " + pvpTeamName(e.b), Vec3(0.9f, 0.9f, 0.4f));
-                p4Caption(std::string("[point ") + (char)('A' + e.a) + " captured]"); }   // Phase 4 caption
+            else if (e.type == PvpEvent::CAPTURE) addFeed(std::string("POINT ") + (char)('A' + e.a) + " CAPTURED BY " + pvpTeamName(e.b), Vec3(0.9f, 0.9f, 0.4f));
             else if (e.type == PvpEvent::NEUTRAL) addFeed(std::string("POINT ") + (char)('A' + e.a) + " NEUTRALISED", Vec3(0.8f, 0.8f, 0.8f));
         }
         pvpm.events.clear();
     } else {
         pvpTickVitals(dt);
         if(trainOn())trainUpdate(dt);
-        if(hvtOn())hvtUpdate(dt);
         if(deathRaceOn())deathRaceUpdate(dt);
         pvpm.t += dt;                                          // client clock runs between snapshots
-        if (!deathRaceOn() && !christmasOn() && !trainOn() && !hvtOn() && (!juggernautOn()||pvpm.juggernautId>0) && (!rocketArenaOn()||!pvpm.riotWaiting) && pvpm.timeLeft > 0 && !pvpm.over) pvpm.timeLeft = std::max(0.0f, pvpm.timeLeft - dt);
+        if (!deathRaceOn() && !christmasOn() && !trainOn() && (!juggernautOn()||pvpm.juggernautId>0) && (!rocketArenaOn()||!pvpm.riotWaiting) && pvpm.timeLeft > 0 && !pvpm.over) pvpm.timeLeft = std::max(0.0f, pvpm.timeLeft - dt);
         // Rocket Riot has no capture-zone timer; its event clock is synchronized separately.
     }
     // Future-match grants can beat an unreliable initial snapshot. Keep them
@@ -1826,7 +1487,6 @@ void Game::pvpUpdate(float dt) {
                 }
             }
         }
-        else if (!authority && ln.rfind("LAY ",0)==0) p7LayoutReceive(ln);   // Phase 7 host-shared arena layout
         else if (!authority && modeDecode(ln.c_str(), pvpm)) {}
         else if (!authority && modeDecodeEvent(ln.c_str(), mev)) modesOnEvent(mev);
         else if (!authority && pvpDecodeKill(ln.c_str(), k, v, h,&ep,&event,&credited,&weapon)) {
@@ -1838,7 +1498,7 @@ void Game::pvpUpdate(float dt) {
             pvpFeedKill(kp ? kp->name : std::string("WORLD"), vp ? vp->name : std::string("PLAYER"), kp ? kp->team : -1, vp ? vp->team : -1, h, k == me&&credited, v == me);
             if(!hfx.killFeed.empty())hfx.killFeed.front().weapon=killMethodLabel(weapon);
             hudFxPvpKill(event,vp?vp->name:"PLAYER",h,k==me&&credited);
-            if(k==me&&credited)progKill(h,true,weapon==dropkick::WEAPON?weapon:(weapon<0?-2:weapon));
+            if(k==me&&credited)progKill(h,true,weapon<0?-2:weapon);
         }
     }
     // Spawn assignments are applied before health messages, even when UDP reordered them.
@@ -1895,8 +1555,7 @@ void Game::pvpUpdate(float dt) {
     pvpEvolutionSyncLoadout();
     worldWarLoadout();
     pvpDroneUpdate(dt);
-    modesUpdate(dt, authority);
-    nmUpdate(dt);   // Phase 3 ring-outs / taunts / wrong-shot / events                                // streaks / S&D / KC / HP glue (modes_glue.cpp)
+    modesUpdate(dt, authority);                                // streaks / S&D / KC / HP glue (modes_glue.cpp)
     if (pvpm.over) pvpLastEnd = true;
     // let a dead local player back in once the match granted a spawn
     if (state == ST_DEAD && pvpGrant && !pvpm.over) respawnPlayer();

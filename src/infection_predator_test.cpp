@@ -142,6 +142,6 @@ int runInfectionPredatorTests(Game&) {
     check("host-local held G catches the same real wall",h.pvpm.find(hid)->infection.grapple.clinging&&c.pvpm.find(hid)->infection.grapple.clinging);
     h.pressed[g_set.key[ACT_JUMP]]=true;h.updatePlayer(.02f);h.clearGameplayInput();drain(180);
     check("host-local Space drops wall cling immediately",!h.infectionGrappleActive(hid)&&!c.infectionGrappleActive(hid));
-    check("Harpy uses 40 damage while Knightmare base damage is 55",infectionClassDef(INFECTION_HARPY).damage==40&&infectionClassDef(INFECTION_KNIGHTMARE).damage==55);
+    check("Harpy uses 30 damage while Knightmare base damage is 55",infectionClassDef(INFECTION_HARPY).damage==30&&infectionClassDef(INFECTION_KNIGHTMARE).damage==55);
     cleanup();logLine("[infection-predator] summary %d passed %d failed",pass,fail);return fail;
 }
