@@ -1,6 +1,7 @@
 // Opt-in native capture fixtures. Ordinary cases use a real local UDP opponent;
 // evo-* cases build scripted race scenarios through authoritative match damage.
 #include "game.h"
+#include "mode_catalog.h"
 #include "classic_dust2.h"
 #include "models.h"
 #include <cmath>
@@ -72,6 +73,27 @@ void pvpNativeProbe(Game& game,float dt) {
     }
     static Game* owner=nullptr;
     if(owner&&owner!=&game)return;
+    // MW4_UISHOT="results|score|rules,mode[,tab]": a filled match of that mode with its results, Tab scoreboard or Match Settings open
+    if(const char* shot=std::getenv("MW4_UISHOT")) {
+        static int stage=0;
+        const std::string view=std::string(shot).substr(0,std::string(shot).find(','));
+        int mode=0,tab=0;if(const char* comma=std::strchr(shot,','))std::sscanf(comma+1,"%d,%d",&mode,&tab);
+        owner=&game;
+        if(stage==0&&game.frameNo>=2) {
+            stage=1;game.demoStatic=true;game.pvpBotCount=5;game.msScopeReset();
+            if(!game.msChangeMatch(mode,0,modeMapFor((int)game.mapIndex,MODE_DEATHMATCH,mode)))logLine("[uishot] mode %d did not start",mode);
+        } else if(stage==1&&game.pvpOn()&&game.frameNo>=20) {
+            stage=2;int i=0;
+            for(auto& p:game.pvpm.pl)if(p.present) {
+                ++i;p.kills=21-i*2;p.deaths=6+i;p.score=pvpIndividualMode(mode)?p.kills:p.kills*100;p.shots=200;p.hits=70-i*5;p.headshots=8-i;p.damage=2400.f-i*180;p.objective=5-i%5;p.teamwork.assists=i;
+            }
+            if(!pvpIndividualMode(mode)){game.pvpm.teamScore[0]=58;game.pvpm.teamScore[1]=49;}
+            if(view=="results")game.pvpm.forceEnd();
+            else if(view=="rules"){game.msUi.tab=tab;game.matchModalOpen(true);}
+        }
+        if(view=="score")game.keys[VK_TAB]=true;
+        return;
+    }
     const char* request=std::getenv("MW4_PVP_PROBE");
     if(!request||!*request)return;
     if(std::string(request).rfind("dshk-",0)==0) {

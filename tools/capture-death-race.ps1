@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory=$true)][string]$Build,
     [ValidateSet('Before','After')][string]$Phase='After',
     [string[]]$Only=@(),
-    [int]$Map=35
+    [int]$Map=34
 )
 # Run against an isolated build copy. Native screenshots use a fixed simulation
 # step, so their capture duration and log FPS are not performance benchmarks.

@@ -179,7 +179,7 @@ struct MatchModalAccess : uikit::Screen {
         if (g.msUi.tab == TAB_RULES) {
             for (const Rule& r : rulesFor(g, g.matchDraft)) {
                 Control& c = row(r.id == R_STAMINA ? uikit::SLIDER : r.options.empty() ? uikit::TOGGLE : uikit::DROPDOWN, r.id, r.label + (r.pending && live() ? "  *" : ""));
-                c.enabled = r.enabled; c.tooltip = r.why; c.selected = r.changed; c.options = r.options; c.index = r.index; c.amount = r.index ? 1.f : 0.f;
+                c.enabled = r.enabled; c.selected = r.changed; c.options = r.options; c.index = r.index; c.amount = r.index ? 1.f : 0.f;
                 if (r.id == R_STAMINA) {
                     c.amount = r.index / (float)STAMINA_INFINITE; c.step = 1.f / STAMINA_INFINITE;
                     c.detail = r.index <= STAMINA_NONE ? "OFF" : r.index >= STAMINA_INFINITE ? "INFINITE" : std::to_string(r.index) + "%";

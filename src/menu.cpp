@@ -84,6 +84,30 @@ static int padMaskIndex(unsigned short mask) { for(int i=0;i<PAD_MASK_COUNT;i++)
 static bool s_padDirty=false;
 // TRAINING deploys the hidden tutorial map: the previous mode and battlefield come back on leaving.
 static int s_beforeTrainingMode=-1,s_beforeTrainingMap=0;
+// Every binding, under the heading a player would look for it. Hold / toggle choices stand next to their key.
+struct SettingsGroup { const char* name; std::vector<int> rows; };
+static const std::vector<SettingsGroup>& controlGroups() {
+    static const std::vector<SettingsGroup> groups = {
+        {"MOVEMENT", {RID_KEY0 + ACT_FORWARD, RID_KEY0 + ACT_BACK, RID_KEY0 + ACT_LEFT, RID_KEY0 + ACT_RIGHT, RID_KEY0 + ACT_JUMP, RID_KEY0 + ACT_SPRINT, RID_SPRINTTOG, RID_AUTOTAC,
+                      RID_KEY0 + ACT_CROUCH, RID_CROUCHTOG, RID_KEY0 + ACT_SLIDE}},
+        {"COMBAT", {RID_KEY0 + ACT_FIRE, RID_KEY0 + ACT_AIM, RID_ADSTOG, RID_KEY0 + ACT_RELOAD, RID_KEY0 + ACT_KNIFE, RID_KEY0 + ACT_WEAPON_MENU, RID_KEY0 + ACT_SIGNATURE, RID_KEY0 + ACT_RPG,
+                    RID_KEY0 + ACT_OPTIC, RID_KEY0 + ACT_SUPPRESSOR, RID_KEY0 + ACT_GRIP, RID_KEY0 + ACT_INSPECT}},
+        {"EQUIPMENT", {RID_KEY0 + ACT_GRENADE, RID_KEY0 + ACT_GRENADE_TYPE, RID_KEY0 + ACT_THROWKNIFE, RID_KEY0 + ACT_FIELD_UPGRADE, RID_KEY0 + ACT_STREAK, RID_KEY0 + ACT_THERMAL}},
+        {"TEAM AND CLASS", {RID_KEY0 + ACT_PING, RID_KEY0 + ACT_VOICE, RID_KEY0 + ACT_COOP_COMMAND, RID_KEY0 + ACT_CHANGE_CLASS}},
+        {"VEHICLES (DEATH RACE)", {RID_KEY0 + ACT_VEHICLE_SWAP, RID_KEY0 + ACT_VEHICLE_OIL, RID_KEY0 + ACT_VEHICLE_RESET}}};
+    return groups;
+}
+const char* settingsGroup(int id) {
+    for (const auto& group : controlGroups()) for (int row : group.rows) if (row == id) return group.name;
+    if (id == RID_RESETKEYS) return "DEFAULTS";
+    if (id == RID_SENS || id == RID_SCOPESENS || id == RID_RAWINPUT || id == RID_INVERT) return "MOUSE";
+    if (id >= RID_PADSENS && id <= RID_PADINVERT) return "CONTROLLER";
+    if (id >= RID_PADBTN0 && id < RID_PADBTN0 + MENU_PAD_SLOTS) return "CONTROLLER BUTTONS";
+    if (id >= RID_CHSTYLE && id <= RID_CHSIZE) return "CROSSHAIR";
+    if (id == RID_HUDSCALE || id == RID_HUDOPAC || id == RID_TEXTSIZE) return "SIZE AND OPACITY";
+    if ((id >= RID_HUDPRESET && id <= RID_HUDSTREAKS) || id == RID_DMGNUM) return "WHAT IS SHOWN";
+    return nullptr;
+}
 void menuSaveSettings() {
     if(g_setDirty)settingsSave();
     if(s_padDirty){padConfigSave();s_padDirty=false;}
@@ -233,21 +257,25 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
     if (settingsView) {
         char b[32];
         switch (mu.tab) {
-            case 0:
+            case TAB_CONTROLS:
+                for (const auto& group : controlGroups()) for (int id : group.rows) {
+                    const int a = id - RID_KEY0;
+                    if (id == RID_ADSTOG) add(id, "AIM MODE", g_set.adsToggle ? "TOGGLE" : "HOLD", KIND_CHOICE);
+                    else if (id == RID_CROUCHTOG) add(id, "CROUCH MODE", g_set.crouchToggle ? "TOGGLE" : "HOLD", KIND_CHOICE);
+                    else if (id == RID_SPRINTTOG) add(id, "SPRINT MODE", g_set.sprintToggle ? "TOGGLE" : "HOLD", KIND_CHOICE);
+                    else if (id == RID_AUTOTAC) add(id, "AUTO TACTICAL SPRINT", onoff(g_set.autoTacSprint), KIND_TOGGLE);
+                    else add(id, actionName(a), (mu.capturing && mu.capRow == id) ? "PRESS A KEY..." : keyName(g_set.key[a]), KIND_KEY);
+                }
+                add(RID_RESETKEYS, "RESET KEY BINDINGS", "", KIND_BUTTON);
+                break;
+            case TAB_MOUSE:
                 sprintf(b, "%.2f", g_set.sens);
                 add(RID_SENS, "MOUSE SENSITIVITY", b, KIND_SLIDER, frac(RID_SENS));
                 sprintf(b, "%.2fX", g_set.scopeSens);
                 add(RID_SCOPESENS, "AIMED SENSITIVITY", b, KIND_SLIDER, frac(RID_SCOPESENS));
                 add(RID_RAWINPUT, "RAW MOUSE INPUT", onoff(g_set.rawInput), KIND_TOGGLE);
                 add(RID_INVERT, "INVERT Y AXIS", onoff(g_set.invertY), KIND_TOGGLE);
-                add(RID_ADSTOG, "AIM DOWN SIGHTS", g_set.adsToggle ? "TOGGLE" : "HOLD", KIND_CHOICE);
-                add(RID_CROUCHTOG, "CROUCH", g_set.crouchToggle ? "TOGGLE" : "HOLD", KIND_CHOICE);
-                add(RID_SPRINTTOG, "SPRINT", g_set.sprintToggle ? "TOGGLE" : "HOLD", KIND_CHOICE);
-                add(RID_AUTOTAC, "AUTO TACTICAL SPRINT", g_set.autoTacSprint ? "ON" : "OFF", KIND_CHOICE);
-                for (int a = 0; a < ACT_COUNT; a++)
-                    add(RID_KEY0 + a, actionName(a), (mu.capturing && mu.capRow == RID_KEY0 + a) ? "PRESS A KEY..." : keyName(g_set.key[a]), KIND_KEY);
-                add(RID_RESETKEYS, "RESET KEY BINDINGS", "", KIND_BUTTON);
-                sprintf(b, "%.2f", g_pad.lookSens); add(RID_PADSENS, "CONTROLLER LOOK SPEED", b, KIND_SLIDER, frac(RID_PADSENS));
+                sprintf(b, "%.2f", g_pad.lookSens); add(RID_PADSENS, "STICK LOOK SPEED", b, KIND_SLIDER, frac(RID_PADSENS));
                 add(RID_PADDEAD, "STICK DEAD ZONE", pct(g_pad.stickDead), KIND_SLIDER, frac(RID_PADDEAD));
                 add(RID_PADTRIG, "TRIGGER DEAD ZONE", pct(g_pad.triggerDead), KIND_SLIDER, frac(RID_PADTRIG));
                 sprintf(b, "%.1f", g_pad.curve); add(RID_PADCURVE, "AIM RESPONSE CURVE", b, KIND_SLIDER, frac(RID_PADCURVE));
@@ -255,13 +283,13 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_PADINVERT, "CONTROLLER INVERT Y", onoff(g_pad.invertY), KIND_TOGGLE);
                 for (int i = 0; i < MENU_PAD_SLOTS; i++) add(RID_PADBTN0 + i, PAD_SLOT_NAMES[i], PAD_MASK_NAMES[padMaskIndex(*padSlot(i))], KIND_CHOICE);
                 break;
-            case 1:
+            case TAB_AUDIO:
                 add(RID_MASTER, "MASTER VOLUME", pct(g_set.master), KIND_SLIDER, frac(RID_MASTER));
                 add(RID_SFX, "EFFECTS VOLUME", pct(g_set.sfx), KIND_SLIDER, frac(RID_SFX));
                 add(RID_MUSIC, "MUSIC / AMBIENT VOLUME", pct(g_set.music), KIND_SLIDER, frac(RID_MUSIC));
                 add(RID_VOICE, "VOICE VOLUME", pct(g_set.voice), KIND_SLIDER, frac(RID_VOICE));
                 break;
-            case 2:
+            case TAB_VIDEO:
                 add(RID_DISPLAYMODE, "DISPLAY MODE", (hwnd?fullscreen:g_set.fullscreen) ? "FULLSCREEN" : "WINDOWED", KIND_CHOICE);
                 add(RID_PRESET, "QUALITY PRESET", presetName(settingsPresetIndex()), KIND_CHOICE);
                 add(RID_QUALITY, "GRAPHICS QUALITY", g_set.veryLow ? "VERY LOW" : g_set.quality >= 3 ? "ULTRA" : (g_set.quality == 2 ? "HIGH" : (g_set.quality == 1 ? "MEDIUM" : "LOW")), KIND_CHOICE);
@@ -272,7 +300,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_FOV, "FIELD OF VIEW", b, KIND_SLIDER, frac(RID_FOV));
                 add(RID_FPS, "SHOW FPS COUNTER", onoff(g_set.showFps), KIND_TOGGLE);
                 break;
-            case 4:
+            case TAB_WEAPONVIEW:
                 sprintf(b, "%d", (int)std::floor(g_set.vmFov + 0.5f));
                 add(RID_VMFOV, "VIEWMODEL FOV", b, KIND_SLIDER, frac(RID_VMFOV));
                 add(RID_VMPRESET, "VIEWMODEL PRESET", vmPresetDef(g_set.vmPreset).name, KIND_CHOICE);
@@ -280,7 +308,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 sprintf(b, "%+.2f", g_set.vmOffY); add(RID_VMOFFY, "VIEWMODEL OFFSET Y", b, KIND_SLIDER, frac(RID_VMOFFY));
                 sprintf(b, "%+.2f", g_set.vmOffZ); add(RID_VMOFFZ, "VIEWMODEL OFFSET Z", b, KIND_SLIDER, frac(RID_VMOFFZ));
                 break;
-            case 5:
+            case TAB_HUD:
                 add(RID_CHSTYLE, "CROSSHAIR STYLE", CH_STYLES[g_set.chStyle], KIND_CHOICE);
                 add(RID_CHCOLOR, "CROSSHAIR COLOR", CH_COLORS[g_set.chColor], KIND_CHOICE);
                 sprintf(b, "%.1fX", g_set.chSize);
@@ -298,9 +326,9 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_HUDSCALE, "HUD SCALE", pct(g_set.hudScale), KIND_SLIDER, frac(RID_HUDSCALE));
                 add(RID_HUDOPAC, "HUD OPACITY", pct(g_set.hudOpacity), KIND_SLIDER, frac(RID_HUDOPAC));
                 add(RID_TEXTSIZE, "HUD TEXT SIZE", pct(g_set.hudTextSize), KIND_SLIDER, frac(RID_TEXTSIZE));
-                add(RID_COLORBLIND, "COLORBLIND PRESET", uitheme::colorblindName(g_set.colorblind), KIND_CHOICE);
                 break;
-            case 6:
+            case TAB_ACCESS:
+                add(RID_COLORBLIND, "COLORBLIND PRESET", uitheme::colorblindName(g_set.colorblind), KIND_CHOICE);
                 add(RID_REDUCEMOTION, "REDUCE MOTION", onoff(g_set.reduceMotion), KIND_TOGGLE);
                 add(RID_FX, "CAMERA EFFECTS", pct(g_set.fxScale), KIND_SLIDER, frac(RID_FX));
                 break;
@@ -376,7 +404,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             if (multi && gameMode == MODE_SURVIVAL) add(RID_LANMODE, "LAN MODE", netMode != 0 ? "PVP VS PLAYERS" : "CO-OP VS BOTS", KIND_CHOICE);
             {   // every rule of the mode lives on one page
                 const int changed = msRulesChanged();
-                add(RID_MATCHSET, "MATCH RULES", !host ? "VIEW THE HOST'S RULES" : !changed ? "DEFAULT" : std::to_string(changed) + (changed == 1 ? " CHANGED" : " CHANGED"), KIND_BUTTON);
+                add(RID_MATCHSET, "MATCH RULES", !host ? "VIEW THE HOST'S RULES" : !changed ? "DEFAULT" : std::to_string(changed) + " CHANGED", KIND_BUTTON);
             }
             if (multi) add(RID_LOBBYNAME, "LOBBY NAME", lobbyName.empty() ? lobbyDefaultName(playerName) : lobbyName, KIND_TEXT, 0, netChoice == 1);
             if (net.isHost() && net.coop()) add(RID_TRANSFER_HOST, "TRANSFER HOST AND LEAVE", "NEXT CONNECTED PLAYER KEEPS THE LOBBY", KIND_BUTTON, 0, hostHandoffSafe());
@@ -1085,8 +1113,6 @@ void Game::showLoading(const char* what, float progress, int pvpMode) {
     if (match) {
         title = pvp >= 0 ? PVP_MODE_NAMES[pvp] : MODE_NAMES[clampInt((int)gameMode, 0, MODE_COUNT - 1)];
         rules = pvp >= 0 ? PVP_MODE_DESC[pvp] : soloRules[clampInt((int)gameMode, 0, MODE_COUNT - 1)];
-        const size_t stop = rules.find(". ");
-        if (stop != std::string::npos) rules.resize(stop + 1);
     }
     p.text(m, top + 28 * s, uitheme::TYPE_DISPLAY, uitheme::INK, title, W - 2 * m, true);
     p.text(m, top + 104 * s, uitheme::TYPE_HEADING, uitheme::AMBER, what ? what : "", W - 2 * m);

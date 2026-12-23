@@ -5,7 +5,6 @@
 #include "level_shipment.h"
 #include "level_sirocco.h"
 #include "level_pool.h"
-#include "level_shipment_source.h"
 #include "level_rocket_riot.h"
 #include "level_knockout.h"
 #include "level_skyfall.h"
@@ -208,7 +207,6 @@ std::vector<MapDef>& registry() {
     { MapDef d;d.id=(int)R.size();knockoutDefine(d);R.push_back(d); }
     { MapDef d;d.id=(int)R.size();christmasDefine(d);R.push_back(d); }
     { MapDef d;d.id=(int)R.size();cookieLandDefine(d);R.push_back(d); }
-    { MapDef d;d.id=(int)R.size();d.build=shipmentSourceBuild;shipmentSourceFillDef(d);R.push_back(d);pvpRegisterRules(d.id,shipmentSourceRules(d)); }
     { MapDef d;d.id=(int)R.size();snowInfectionDefine(d);R.push_back(d); }
     { MapDef d;d.id=(int)R.size();nightCityDefine(d);R.push_back(d); }
     { MapDef d;d.id=(int)R.size();deathRaceDefine(d);R.push_back(d); }
@@ -220,7 +218,7 @@ std::vector<MapDef>& registry() {
 
 const MapDef& mapDef(int id) { auto& R = registry(); return R[id < 0 ? 0 : id >= (int)R.size() ? (int)R.size() - 1 : id]; }
 int mapDefCount() { return (int)registry().size(); }
-const MapDef* mapDefByKey(const char* key) { if(!key)return nullptr;if(!strcmp(key,"dust2"))key="sirocco";if(!strcmp(key,"pool")||!strcmp(key,"fy_pool_day"))key="pool_day";if(!strcmp(key,"shipment_source")||!strcmp(key,"mp-shipment")||!strcmp(key,"mp_shipment_source"))key="mp_shipment";for (auto& d : registry()) if (!strcmp(d.key, key)) return &d; return nullptr; }
+const MapDef* mapDefByKey(const char* key) { if(!key)return nullptr;if(!strcmp(key,"dust2"))key="sirocco";if(!strcmp(key,"pool")||!strcmp(key,"fy_pool_day"))key="pool_day";for (auto& d : registry()) if (!strcmp(d.key, key)) return &d; return nullptr; }
 const char* mapDisplayName(int id) { return mapDef(id).name; }
 int mapMenuStep(int cur, int dir) {
     int n = mapDefCount();

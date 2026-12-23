@@ -269,12 +269,12 @@ int Game::runSettingsTests() {
         bool fullscreenBefore=t.fullscreen;t.handle(WM_KEYDOWN,VK_F11,LPARAM(0x40000000));
         report("polish: held Escape does not toggle repeatedly and F11 repeats are ignored",pausedOnce&&stayedPaused&&resumed&&t.fullscreen==fullscreenBefore);
 
-        t.clearGameplayInput();t.gameMode=MODE_EXTRACTION;t.state=ST_PAUSE;t.mu=MenuUi();t.mu.pausePage=1;t.mu.tab=3;g_set.skin=1;
+        t.clearGameplayInput();t.gameMode=MODE_EXTRACTION;t.state=ST_PAUSE;t.mu=MenuUi();t.mu.pausePage=1;t.mu.tab=4;g_set.skin=1;
         t.menuBuildRows(rows);int operatorId=-1;bool disabled=false;
         for(const auto& r:rows)if(r.label=="CHARACTER"){operatorId=r.id;disabled=!r.enabled&&r.value=="LOCKED FOR THIS OPERATION";}
         if(operatorId>=0){t.menuActivate(operatorId);t.menuAdjust(operatorId,1);}
         report("polish: a deployed Blackwater operator cannot invalidate the issued loadout",operatorId>=0&&disabled&&!t.mu.operatorChoosing&&g_set.skin==1);
-        t.state=ST_MENU;t.mu.page=3;t.mu.tab=3;t.menuBuildRows(rows);bool selectable=false;
+        t.state=ST_MENU;t.mu.page=3;t.mu.tab=4;t.menuBuildRows(rows);bool selectable=false;
         for(const auto& r:rows)if(r.id==operatorId)selectable=r.enabled;
         if(operatorId>=0){t.menuActivate(operatorId);t.menuAdjust(operatorId,1);}
         report("polish: operator choice remains available before deployment",selectable&&t.mu.operatorChoosing&&g_set.skin==2);
@@ -350,7 +350,7 @@ int Game::runSettingsTests() {
 
     {
         bool savedMute=mute; mute=true;
-        g_set.skin=2; state=ST_MENU; mu.page=3; mu.tab=3;
+        g_set.skin=2; state=ST_MENU; mu.page=3; mu.tab=4;
         std::vector<MenuRow> rows; menuBuildRows(rows);
         auto row=std::find_if(rows.begin(),rows.end(),[](const MenuRow& r){return r.label=="CHARACTER";});
         bool opened=row!=rows.end();

@@ -246,7 +246,7 @@ void Game::deploy() {
         wave = 0;
         toSpawn = 0;
         bannerTimer = 4.0f;
-        if (!christmasOn()&&!deathRaceOn()) addFeed(hostilesEnabled ? "FREE ROAM - PRACTICE" : "HOSTILES DISABLED", Vec3(0.45f, 0.9f, 1.0f));
+        if (!pvpOn()) addFeed(hostilesEnabled ? "FREE ROAM - PRACTICE" : "HOSTILES DISABLED", Vec3(0.45f, 0.9f, 1.0f));
     } else if (gameMode == MODE_DEATHMATCH) {
         wave = 1;
         toSpawn = 0;

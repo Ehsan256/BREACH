@@ -231,17 +231,13 @@ void render(const VegetationFrame& frame,Shader& fallback,bool shadow) {
 }
 }
 
-void vegetationBeginMap(bool desert,bool port) {
+void vegetationBeginMap(bool desert) {
     for(auto& batch:batches)batch.second.destroy();batches.clear();
     placements.clear();cells.clear();physicsProxy=MeshBuilder();fallbackMesh.destroy();dirty=true;failed=false;preparedQuality=-1;
-    active=(desert||port)&&!getenv("MW4_NOVEG")&&!getenv("MW4_OLDPBR")&&!getenv("MW4_OLDMATERIALS")&&!getenv("MW4_NOPBR")&&
+    active=desert&&!getenv("MW4_NOVEG")&&!getenv("MW4_OLDPBR")&&!getenv("MW4_OLDMATERIALS")&&!getenv("MW4_NOPBR")&&
         !graphicsAssetPath("models/plants/shrub_03_a.bmesh").empty()&&!graphicsAssetPath("shaders/foliage.vert.glsl").empty();
     if(!active){vegetationRelease();return;}
     if(getenv("MW4_TREECHECK"))return; // Isolated tree review stage; no Desert scatter.
-    // Imported maps (SHIPMENT - SOURCE) enable the instanced grass renderer but
-    // scatter their own yard tufts from the map builder, where the imported
-    // colliders and spawns are known.
-    if(port)return;
     // Decorative, deterministic scatter. It never enters collision/nav/ballistics.
     for(unsigned i=0;i<480;i++) {
         unsigned seed=hashU(0xDE5E2700u+i);

@@ -761,7 +761,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     if (getenv("MW4_PAUSE") && !menuShot) {                // screenshot hook: MW4_PAUSE=1 pause menu, =2 pause > settings, MW4_MENUPAGE sets the tab,row
         state = ST_PAUSE; captureMouse(false);
         mu.pausePage = clampInt(atoi(getenv("MW4_PAUSE"))-1,0,2);
-        if (const char* mp = getenv("MW4_MENUPAGE")) { int pg = 0, tb = 0, rw = 0; sscanf(mp, "%d,%d,%d", &pg, &tb, &rw); mu.tab = clampInt(tb, 0, 6); mu.row = rw; }
+        if (const char* mp = getenv("MW4_MENUPAGE")) { int pg = 0, tb = 0, rw = 0; sscanf(mp, "%d,%d,%d", &pg, &tb, &rw); mu.tab = clampInt(tb, 0, 7); mu.row = rw; }
     }
     if (getenv("MW4_OPERATOR_MENU")) {
         mu.operatorChoosing = true;
@@ -974,7 +974,6 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--evolution-test"))return runPvpEvolutionTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--sirocco-test")){extern int runSiroccoTests(Game&);return runSiroccoTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--pool-test")){extern int runPoolTests(Game&);return runPoolTests(*this)?1:0;}
-    if(cmdline && strstr(cmdline,"--shipment-source-test")){extern int runShipmentSourceTests(Game&);return runShipmentSourceTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--knife-test")){extern int runKnifeTests(Game&);return runKnifeTests(*this)?1:0;}   // throwing knives (knife_test.cpp)
     if(cmdline&&strstr(cmdline,"--hands-test"))return runHandsTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--christmas-test"))return runChristmasTests(*this)?1:0;

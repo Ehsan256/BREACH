@@ -9,6 +9,7 @@ bool menuMapAllowed(int map, int mode, int pvp);      // may this mode use this 
 bool menuQuickMode(int pvp);                          // can Quick Play fill this mode with bots?
 void menuSliderSet(int id, float t);                  // t = 0..1 of the row's range
 float menuSliderStep(int id);                         // one step as a fraction of the range
+const char* settingsGroup(int id);                    // heading a settings row stands under, nullptr without one
 void menuSaveSettings();                              // breach.cfg and breach_pad.cfg when dirty
 int  menuArtworkMap(int row, int current);
 void menuArt(HUD& hud, int map, float x, float y, float w, float h, float alpha = 1);

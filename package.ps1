@@ -68,12 +68,12 @@ if (!(Test-Path -LiteralPath $dustSource -PathType Container)) { throw 'Tracked 
 $mapsOut = Join-Path $assetsOut 'maps'
 New-Item -ItemType Directory -Force -Path $mapsOut | Out-Null
 Copy-Item -LiteralPath $dustSource -Destination (Join-Path $mapsOut 'dust2') -Recurse
-foreach ($file in @('install-pool-map.ps1', 'install-pool-map.bat', 'install-shipment-map.ps1', 'install-shipment-map.bat')) {
+foreach ($file in @('install-pool-map.ps1', 'install-pool-map.bat')) {
     Copy-Item -LiteralPath (Join-Path $root $file) -Destination $pkg
 }
 $repairTools = Join-Path $pkg 'tools'
 New-Item -ItemType Directory -Force -Path $repairTools | Out-Null
-foreach ($file in @('import_pool.py', 'import_dust2.py', 'import_shipment.js')) {
+foreach ($file in @('import_pool.py', 'import_dust2.py')) {
     Copy-Item -LiteralPath (Join-Path $root ('tools/' + $file)) -Destination $repairTools
 }
 $faces = Join-Path $root "assets\faces.png"
@@ -139,14 +139,6 @@ POOL DAY MAP
   Pool Day retains its original geometry and textures; the bundled Dust II sky is a background fallback.
   The third-party Pool Day map is installed locally rather than redistributed in this archive.
   Select Evolution (or another compatible PvP mode), then Map > Pool Day - Classic.
-
-SHIPMENT - SOURCE MAP
-  Optional: this map needs the Call of Duty mp_shipment Radiant map source archive.
-  Put mp_shipment_map_source.rar in Downloads (or pass -Archive <file.rar>) and double-click
-  install-shipment-map.bat in this folder, then restart Breach. It needs Node.js (nodejs.org)
-  and uses the Windows tar tool to unpack the archive. Converted files stay local.
-  The original CLAMP YARD map is separate and keeps the "shipment" map key.
-  Select Team Deathmatch or Free For All, then Map > SHIPMENT - SOURCE.
 
 COMMAND LINE (optional)
   --map 0-22  --mode 0-4  --extraction  --diff 0-3  --weapon 0-13  --quality 0-3  --net host|join  --ip <addr>

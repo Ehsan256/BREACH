@@ -1013,6 +1013,7 @@ void Game::drawScoreboard() {
     L(cName, hy, hs, H_DIM, "PLAYER");
     if (team) L(cTeam, hy, hs, H_DIM, siegeScores?"ROLE":"TEAM");
     auto head = [&](float xr, float prev, const char* t) { R(xr, hy, hudFit(hs, fontSmall.measure(t, hs), xr - prev - 8.0f * ui), H_DIM, t); };   // a header stays in its column
+    for (const auto& column : columns) hs = std::min(hs, hudFit(hs, fontSmall.measure(column.label, hs), colStep - 8.0f * ui));   // one size for every header
     for (size_t j = 0; j < columns.size(); j++) head(firstX + colStep * j, firstX + colStep * ((float)j - 1), siegeScores && columns[j].stat == STAT_KILLS ? "SIEGE KILLS" : columns[j].label);
     if (showPing) head(cPing, lastX, "PING");
 

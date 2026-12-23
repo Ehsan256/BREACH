@@ -13,7 +13,6 @@
 #include "level_kit.h"
 #include "level_audit.h"
 #include "level_pool.h"
-#include "level_shipment_source.h"
 
 int runBallisticCoverTests(Game& g) {
     int failures=0;
@@ -167,10 +166,6 @@ int runBallisticCoverTests(Game& g) {
     for(int map=0;map<mapDefCount();map++) {
         if(map==poolMapId()&&!poolAssetsAvailable()) {
             logLine("[ballistic-cover-test] SKIP Pool Day: optional original assets not installed");
-            continue;
-        }
-        if(std::string(mapDef(map).key)=="mp_shipment"&&!shipmentSourceAssetsAvailable()) {
-            logLine("[ballistic-cover-test] SKIP Shipment Source: optional original assets not installed");
             continue;
         }
         cars.clear();windows.clear();g.mapIndex=map;g.buildLevel();

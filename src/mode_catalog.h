@@ -20,3 +20,4 @@ const char* modeName(int game, int pvp);
 std::string modeFacts(int game, int pvp);               // "TEAMS / BOTS / 9 MAPS"
 std::vector<int> modeMaps(int game, int pvp);           // every battlefield the mode may use
 int modeMapFor(int current, int game, int pvp);         // the current map when the mode supports it, else a good one that does
+std::string modeText(int game, int pvp);              // what the mode is, in plain sentences

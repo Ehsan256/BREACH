@@ -101,26 +101,11 @@ void modeObjective(HUD& hud,int row,float x,float y,float size) {
     else {for(int i=0;i<3;i++){line(10,16+i*8,19,12+i*8);line(19,12+i*8,29,19+i*8);line(29,19+i*8,38,14+i*8);}}
 }
 namespace {
-const char* modeHelp(int mode) {
-    switch(mode) {
-        case MODE_SURVIVAL:return "Hold out against escalating enemy waves. Recover supplies and complete optional field contracts between firefights.";
-        case MODE_DEATHMATCH:return "Fight for the score limit. Competitive maps offer team and objective modes, with up to seven offline bots.";
-        case MODE_PRACTICE:return "Learn the weapons at your own pace. Unlimited reserve ammo, configurable targets and accuracy feedback help you find your aim.";
-        case MODE_ZOMBIE:return "Survive increasingly dangerous rounds, special infected and bosses. Earn supplies, buy upgrades and keep an escape route open.";
-        default:return "Explore Blackwater Quarantine, complete objectives and reach helicopter extraction. A seven-sector horror campaign for solo or LAN co-op.";
-    }
-}
 }
 
 std::string Game::menuHelp(int id) const {
-    if(id==500+PVP_JUGGERNAUT)return "Five-minute relay. Survive as the armored Juggernaut for +1 point each second. Defeat the Juggernaut for +25 and take the armor. Challengers cooperate until the role changes. Highest personal score wins. Any weapon and every gadget are allowed; respawn after two seconds.";
-    if(id==500+PVP_DEATH_RACE)return "2-4 players, one crew per car, no bots. Two circuits: Christmas and Sunscorch Canyon. Take gold turnouts to outrun trains. Bump rivals to pass Hot Potato. Gunner or solo driver hooks with H. Both seats can drop oil (O), pulse (G), guard (Y) and swap (F). Wrecks grant free Nitro. Final lap doubles recharge speed.";
-    if(id==500+PVP_CHRISTMAS)return "A 900-metre frozen valley. Every player takes one turn as a flying nightmare Santa. Cookies run between shelters, throw snowballs to frost Santa\'s vision and reach the warm Christmas house. Escapes +100, shelters +10, Santa eliminations +10. Death sends cookies to the start.";
-    if(id==500+PVP_KNOCKOUT)return "Red versus blue in a floodlit stadium. Blast the ball into the enemy goal for five points; enemy kills add one. Five minutes, two-second respawns, bigger rocket jumps, unlimited RPG reserve and ten shared chaos events. Ties enter sudden-death overtime.";
-    if(id==500+PVP_ROCKET_RIOT)return "RPG-7 rockets, fast reloads and unlimited reserve. Most kills after five minutes wins; tied leaders enter sudden death. Shared arena events bring blackout, rocket rain and changing movement rules. Reduced self-damage enables rocket jumps, and blasts destroy wooden cover.";
-    if(id==500+PVP_SKYFALL)return "Free-for-all ring-out on a railless platform over the fog. Flint-Knock only: the ball barely scratches, the shove is the weapon, and melee shoves too. First to six ring-outs inside four minutes; falling on your own costs a point. The platform shrinks in four warned stages.";
-    if(id>=500&&id<500+PVP_COUNT)return PVP_MODE_DESC[id-500];
-    if(id>=RID_MODE0 && id<RID_MODE0+MODE_COUNT)return modeHelp(id-RID_MODE0);
+    if(id>=500&&id<500+PVP_COUNT)return modeText(MODE_DEATHMATCH,id-500);
+    if(id>=RID_MODE0 && id<RID_MODE0+MODE_COUNT)return modeText(id-RID_MODE0,0);
     if(id>=RID_MAP0 && id<RID_MAP0+mapDefCount()) {
         const auto& d=mapDef(id-RID_MAP0);
         return d.meta.blurb && *d.meta.blurb?d.meta.blurb:"Select this battlefield for your match.";
@@ -128,16 +113,16 @@ std::string Game::menuHelp(int id) const {
     if(id>=RID_KEY0 && id<RID_KEY0+ACT_COUNT)return mu.capturing?
         "Press a key or mouse button. Escape cancels. If that key is already assigned, press it again to confirm a swap.":
         "Select to rebind this action, then press a key or mouse button. Existing assignments are checked before a swap.";
-    if(id>=RID_QMODE0&&id<RID_QMODE0+PVP_COUNT)return std::string("Ticked modes can be picked by Quick Play. ")+PVP_MODE_DESC[id-RID_QMODE0];
+    if(id>=RID_QMODE0&&id<RID_QMODE0+PVP_COUNT)return modeText(MODE_DEATHMATCH,id-RID_QMODE0);
     if(id>=RID_QMAP0&&id<RID_QMAP0+mapDefCount())return "Ticked maps can be picked by Quick Play. With no map ticked, any suitable map is used.";
     if(id>=RID_OPERATOR0&&id<RID_OPERATOR0+SKIN_COUNT)return "Appearance and signature weapon. Other players see your operator. Click to preview, click again or press Enter to equip.";
     if(id>=RID_PADBTN0&&id<RID_PADBTN0+MENU_PAD_SLOTS)return "Choose the controller button for this action. A button already in use is swapped.";
     switch(id) {
         case RID_QUICK:return "One press to a match against bots, using the modes and maps you tick.";
         case RID_PLAY:return "Pick any mode, then fine-tune map, rules and bots before deploying.";
-        case RID_CAMPAIGN:return modeHelp(MODE_EXTRACTION);
-        case RID_SURVIVAL:return modeHelp(MODE_SURVIVAL);
-        case RID_ZOMBIE:return modeHelp(MODE_ZOMBIE);
+        case RID_CAMPAIGN:return modeText(MODE_EXTRACTION,0);
+        case RID_SURVIVAL:return modeText(MODE_SURVIVAL,0);
+        case RID_ZOMBIE:return modeText(MODE_ZOMBIE,0);
         case RID_TRAINING:return "Learn the controls step by step on the training grounds, with prompts for your keyboard or controller.";
         case RID_QSTART:return "Pick one ticked mode and a suitable map, add bots and deploy.";
         case RID_QMAPANY:return "Quick Play picks from every map that suits the ticked modes.";
@@ -167,20 +152,19 @@ std::string Game::menuHelp(int id) const {
         case RID_QUIT:case RID_QUITDESK:return "Close BREACH and return to the desktop.";
         case RID_HOST:return "Create a discoverable LAN lobby. Choose the mode, battlefield and rules, then start when your friends are ready.";
         case RID_JOIN:return "Find your friend's lobby on the local network. You can also enter a host IP address and port to connect directly.";
-        case RID_MODE:return "Enter or click to browse every mode and its rules. Left and right cycle modes without leaving setup.";
+        case RID_MODE:return "Open the list of modes. Only the options this mode uses are shown below.";
         case RID_MAP:return gameMode==MODE_EXTRACTION?"Blackwater Quarantine is the campaign's fixed battlefield.":
-            gameMode==MODE_DEATHMATCH && pvpSel==PVP_HUNT?"Choose a Hunt scenario with local prop disguises, safe hiding positions, finite supplies and extraction routes.":
             gameMode==MODE_DEATHMATCH && pvpSel==PVP_CASTEL?"Breach wooden cover and castle walls. Destroy roofs to expose the fourth floor to air support.":
             gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2?"Choose Saint-Martin 1944 or Wooden Palace for World War 2.":
-            "Enter or click to browse the map list. Left and right cycle maps. Your current selection is marked in the browser.";
+            "Open the list of maps this mode can be played on.";
         case RID_WEAPON:return "Choose your starting weapon. To customize attachments and save a loadout, open Loadouts from the top bar.";
         case RID_ALLWEAPONS:return "On: practise with every weapon on the number keys and X menu. Off: carry only your loadout, as in a match.";
         case RID_DIFF:return gameMode==MODE_DEATHMATCH?"How well the bots aim and react.":"Recruit is the gentlest starting point. Regular, Veteran and Elite increase hostile toughness, speed and damage.";
         case RID_HOSTILES:return gameMode==MODE_EXTRACTION?"Campaign threats are part of the operation and cannot be disabled.":"Turn hostile forces off for an empty battlefield. Practice still provides training targets.";
         case RID_LANMODE:return gameMode==MODE_EXTRACTION?"Extraction is a cooperative campaign.":"Co-op puts everyone against enemy waves. PvP puts players on opposing sides, using the selected competitive rules.";
-        case RID_BOTS:return "Choose AI opponents for the match. The host controls the bot roster, teams and skill. Hunt requires human players.";
+        case RID_BOTS:return "Choose AI opponents for the match. The host controls the bot roster, teams and skill.";
         case RID_MATCHSET:return net.active()&&!net.isHost()?"See the rules the host chose. Only the host can change them.":"Time, players, friendly fire, stamina and every special rule of this mode, on one page.";
-        case RID_TEAM:return "Choose your side before deployment. Friends can choose the same team. Individual modes do not use teams.";
+        case RID_TEAM:return "The side you start on. Friends can choose the same one.";
         case RID_LOBBYNAME:return "The name friends see in the lobby browser. Type to edit; use Backspace to delete. Enter finishes editing without starting the match.";
         case RID_DEPLOY:return mu.page==PG_PLAY&&modeUse(gameMode,pvpSel).needsPlayers?"This mode is played with other people. It opens a lobby that friends on your network can join.":netChoice==2?"Connect to the selected host. Escape cancels while connecting.":"Start with the mode, battlefield and loadout shown here. F5 also starts the match from this screen.";
         case RID_SENS:return "Mouse-look speed. Aimed sensitivity below multiplies this value while aiming down sights.";

@@ -10,7 +10,6 @@
 #include "models.h"
 #include "mapdef.h"
 #include "level_kit.h"
-#include "level_shipment_source.h"
 #include "classic_dust2.h"
 
 #include <cmath>
@@ -63,8 +62,7 @@ void Game::buildLevel() {
     g_buildBallisticHook=[this,&pendingBallistics](const MeshBuilder* meshes,int count){
         buildBallisticWorld(meshes,count);pendingBallistics=std::move(ballisticWorld);
     };
-    vegetationBeginMap(mapIndex==MAP_DESERT&&!getenv("MW4_MATERIALCHECK"),
-                       mapIndex==shipmentSourceMapId()&&!getenv("MW4_MATERIALCHECK"));
+    vegetationBeginMap(mapIndex==MAP_DESERT&&!getenv("MW4_MATERIALCHECK"));
     terrainBeginMap(mapIndex,gfxQuality);
     waterSurfaceBeginMap(mapIndex,gfxQuality);
     {

@@ -450,7 +450,7 @@ void Game::render() {
     gfxperf::passBegin(GP_VM);
     vmShader.use();vmShader.set1f("uBlackout",blackout);
     if (!evoReplayActive() && !aerial && (state == ST_PLAY || state == ST_PAUSE) && !(dbg & 32) && !(huntOn()&&huntPlayerDisguised(hunt,pvpLocalId()))) {
-        if(antiAirHandsBusy()||antiAir.equipBlend>.02f)antiAirDrawViewmodel();else if(!dshk.on)drawViewmodel(proj);
+        if(antiAirHandsBusy()||antiAir.equipBlend>.02f)antiAirDrawViewmodel();else if(!dshk.on&&!getenv("MW4_SCENEONLY"))drawViewmodel(proj);
     }
     gfxperf::passEnd(GP_VM);
     stage("viewmodel");
@@ -487,7 +487,7 @@ void Game::render() {
         g_hudScale = fixedUi?1.f:g_set.hudScale; // Sensor markers and menu hit targets share client coordinates.
         const bool modalPanel=upg.open||gadgetPickOpen||msUi.open||waveSupport.open||coopTactics.wheel;   // fixed columns, like menus
         g_hudTextScale = fixedUi||modalPanel?1.f:g_set.hudTextSize;
-        if((state==ST_DEAD&&deathLoadoutOpen)||(pvpPost.loadouts&&armoryVisible()))arsenalDraw();else drawHUD(vp);
+        if((state==ST_DEAD&&deathLoadoutOpen)||(pvpPost.loadouts&&armoryVisible()))arsenalDraw();else if(!getenv("MW4_SCENEONLY"))drawHUD(vp);
         if (!aerial && state != ST_MENU && !pauseMenuOpen() && !deathLoadoutOpen && !(gameMode == MODE_EXTRACTION && ex.result)) drawBossBar();
         drawMatchChange();
         drawFps();               // menu.cpp: FPS / ping line (stats zone), drawn with the rest of the HUD so it scales with it

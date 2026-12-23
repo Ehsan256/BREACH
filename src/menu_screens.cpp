@@ -6,6 +6,7 @@
 #include "menu_layout.h"
 #include "menu_navigation.h"
 #include "menu_internal.h"
+#include <map>
 #include "mode_catalog.h"
 #include "mapdef.h"
 #include "ui/ui_widgets.h"
@@ -133,6 +134,38 @@ struct MenuScreen : uikit::Screen {
         uikit::ScrollRegion& area = state.region(region, {x, y, w, h}, rows.size() * rh);
         for (int i = 0; i < (int)rows.size(); i++) addRow(f, rows[i], area.place(0, i * rh, w, rh - 5 * s), region);
     }
+    // where a setting stands: its group, or while searching the section it was found in
+    std::map<int, std::string> foundIn;
+    std::string settingHeading(int id) const {
+        const char* group = settingsGroup(id);
+        const auto found = foundIn.find(id);
+        if (search.empty() || found == foundIn.end()) return group ? group : "";
+        return found->second + (group ? std::string("  /  ") + group : std::string());
+    }
+    void settingsList(uikit::Frame& f, const std::vector<MenuRow>& rows, float x, float y0, float w, float h) {
+        const float s = scale(), rh = 50 * s, head = 40 * s;
+        std::vector<float> at;
+        std::vector<std::pair<float, std::string>> heads;
+        std::string current;
+        float y = 0;
+        for (const MenuRow& r : rows) {
+            const std::string group = settingHeading(r.id);
+            if (!group.empty() && group != current) { heads.push_back({y, group}); y += head; }
+            current = group;
+            at.push_back(y); y += rh;
+        }
+        uikit::ScrollRegion& area = state.region(0, {x, y0, w, h}, y);
+        for (const auto& h2 : heads) f.add(uikit::LABEL, 0, area.place(0, h2.first, w, head), h2.second).region = 0;
+        for (int i = 0; i < (int)rows.size(); i++) addRow(f, rows[i], area.place(0, at[i], w, rh - 5 * s), 0);
+    }
+    // In a match the controls of the mode being played lead, and options only other modes use step aside. Search still finds them.
+    void fitToMatch(std::vector<MenuRow>& rows) const {
+        if (!pause) return;
+        const bool race = g.deathRaceOn();
+        auto vehicle = [](const MenuRow& r) { return r.id >= RID_KEY0 + ACT_VEHICLE_SWAP && r.id <= RID_KEY0 + ACT_VEHICLE_RESET; };
+        if (race) std::stable_partition(rows.begin(), rows.end(), vehicle);
+        rows.erase(std::remove_if(rows.begin(), rows.end(), [&](const MenuRow& r) { return (!race && vehicle(r)) || (g.pvpOn() && r.id == RID_AUTOUPGRADE); }), rows.end());
+    }
     static int cardGroup(int id) { return id >= 500 && id < 500 + PVP_COUNT ? modeUse(MODE_DEATHMATCH, id - 500).group : MG_COOP; }
     bool cardCurrent(int id) const {
         return id == RID_MAP0 + (int)g.mapIndex || id == (g.gameMode == MODE_DEATHMATCH ? 500 + g.pvpSel : RID_MODE0 + (int)g.gameMode);
@@ -172,13 +205,18 @@ struct MenuScreen : uikit::Screen {
                 rows.erase(std::remove_if(rows.begin(), rows.end(), [&](const MenuRow& r) { return r.id != RID_BACK && !containsText(r.label, search); }), rows.end());
             return rows;
         }
-        if (search.empty()) { g.menuBuildRows(rows); return rows; }
+        if (search.empty()) { g.menuBuildRows(rows); fitToMatch(rows); return rows; }
+        foundIn.clear();
         const int tab = g.mu.tab;
         for (int t = 0; t < MENU_TAB_COUNT; t++) {
             std::vector<MenuRow> section;
             g.mu.tab = t;
             g.menuBuildRows(section);
-            for (const MenuRow& r : section) if (r.id != RID_BACK && (containsText(r.label, search) || containsText(MENU_TABS[t], search))) rows.push_back(r);
+            for (const MenuRow& r : section) {
+                const char* group = settingsGroup(r.id);
+                if (r.id == RID_BACK || !(containsText(r.label, search) || containsText(MENU_TABS[t], search) || (group && containsText(group, search)))) continue;
+                rows.push_back(r); foundIn[r.id] = MENU_TABS[t];
+            }
         }
         g.mu.tab = tab;
         MenuRow back; back.id = RID_BACK; back.label = "BACK";
@@ -238,14 +276,14 @@ struct MenuScreen : uikit::Screen {
                 if (page == PG_MULTI) buildRoster(f, W);
                 break;
             case PG_SETTINGS: {
-                const float side = 270 * s, rh = 50 * s;
+                const float side = 310 * s, rh = 50 * s;
                 Control& find = f.add(uikit::TEXT_FIELD, SC_SEARCH, {m, top(), side, rh - 6 * s}, "SEARCH");
                 find.text = search; find.maxLength = 18;
                 for (int t = 0; t < MENU_TAB_COUNT; t++) {
                     Control& c = f.add(pause ? uikit::TAB : uikit::LIST_ITEM, RID_SECTION0 + t, {m, top() + (t + 1) * rh + 6 * s, side, rh - 6 * s}, MENU_TABS[t]);
                     c.selected = search.empty() && g.mu.tab == t;
                 }
-                rowList(f, body, 0, m + side + 24 * s, top(), std::min(W * 0.70f - m - side - 24 * s, 900 * s), bottom() - top());
+                settingsList(f, body, m + side + 24 * s, top(), std::min(W * 0.70f - m - side - 24 * s, 900 * s), bottom() - top());
                 break;
             }
             case PG_QUICK: {
@@ -586,8 +624,11 @@ struct MenuScreen : uikit::Screen {
             if (!title.empty()) { p.text(r.x + 14 * s, y, T::TYPE_HEADING, T::INK, title, r.w - 28 * s); y += 36 * s; }
             if (!facts.empty()) { p.text(r.x + 14 * s, y, T::TYPE_LABEL, T::AMBER, facts, r.w - 28 * s); y += 34 * s; }
         }
-        if (id && !(id >= RID_NAV0 && id < SC_ADDR))
+        if (id && !(id >= RID_NAV0 && id < SC_ADDR)) {
+            // the help may be for the pointed-at row, not the focused one: name it
+            if (page == PG_SETTINGS) for (const Control& c : shown) if (c.action == id) { p.text(r.x + 14 * s, y, T::TYPE_HEADING, T::INK, c.label, r.w - 28 * s); y += 36 * s; break; }
             y += p.wrapped({r.x + 14 * s, y, r.w - 28 * s, r.bottom() - y - 10 * s}, T::TYPE_BODY, T::DIM, g.menuHelp(id));
+        }
         if (page == PG_SETTINGS && g.mu.tab == 5 && y + 150 * s < r.bottom()) {
             p.hud.rect(r.x + 14 * s, y + 20 * s, r.w - 28 * s, 120 * s, Vec4(0.07f, 0.10f, 0.085f, 1));
             g.drawCrosshair(r.x + r.w * 0.5f, y + 80 * s, 9 * s, 13 * s, 1, 0.9f);
@@ -610,7 +651,7 @@ struct MenuScreen : uikit::Screen {
             case PG_MODES: case PG_MAPS: helpPanel(p, side(W * 0.68f + 24 * s), id ? id : preview, true); break;
             case PG_PLAY: helpPanel(p, side(W * 0.54f), id, true); break;
             case PG_MULTI: paintRoster(p, id); break;
-            case PG_SETTINGS: helpPanel(p, side(std::min(W * 0.70f, m + 294 * s + 900 * s) + 28 * s), id, false); break;
+            case PG_SETTINGS: helpPanel(p, side(std::min(W * 0.70f, m + 334 * s + 900 * s) + 28 * s), id, false); break;
             case PG_QUICK:
                 p.text(m + p.dx, top(), T::TYPE_LABEL, T::AMBER, "MODES");
                 p.text(m + (W * 0.70f - m - 24 * s) * 0.5f + 24 * s + p.dx, top(), T::TYPE_LABEL, T::AMBER, "MAPS");

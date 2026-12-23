@@ -18,7 +18,7 @@ struct VegetationFrame {
     Vec3 spotPosition,spotDirection;
     float spotIntensity=0,spotRange=0;
 };
-void vegetationBeginMap(bool desert,bool port=false);
+void vegetationBeginMap(bool desert);
 bool vegetationUseInstances();
 void vegetationAdd(VegetationKind kind,const Vec3& base,float size,unsigned seed);
 void vegetationAddPalm(const Vec3& base,float height,float lean,float yaw,unsigned seed);

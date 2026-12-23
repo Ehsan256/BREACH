@@ -7,7 +7,7 @@
 #include "skyfall.h"
 #include <cmath>
 
-int skyfallMapId() { return 36; }   // appended at the end of the map registry
+int skyfallMapId() { static const int id = mapDefByKey("skyfall")->id; return id; }
 
 void buildSkyfallLevel(Game& g) {
     LevelKit k(g.colliders, g.lamps, g.ramps);

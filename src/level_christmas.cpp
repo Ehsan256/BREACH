@@ -25,7 +25,7 @@ const std::vector<Vec3>& authoredSnowPiles(){
 }}
 int christmasMapId(){return 30;}
 int cookieLandMapId(){return 31;}
-int snowInfectionMapId(){return 33;}
+int snowInfectionMapId(){static const int id=mapDefByKey("frostlight_infected")->id;return id;}
 bool christmasSnowMap(int map){return map==christmasMapId()||map==snowInfectionMapId();}
 const std::vector<int>& christmasPortalColliders(){return portalColliders;}
 const std::vector<Vec3>& christmasKingdomRoute(){

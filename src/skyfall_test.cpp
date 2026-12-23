@@ -15,7 +15,7 @@ int runSkyfallTests(Game&) {
     // ---- registration
     check("mode id is appended after the shipped modes", PVP_SKYFALL == 19 && PVP_COUNT == 20);
     check("free-for-all fixed arena without drones", pvpIndividualMode(PVP_SKYFALL) && pvpFixedArenaMode(PVP_SKYFALL) && !pvpDronesInMode(PVP_SKYFALL));
-    check("map keeps its shipped id", std::string(mapDef(skyfallMapId()).key) == "skyfall" && skyfallMapId() == 36);
+    check("map is found by its key", std::string(mapDef(skyfallMapId()).key) == "skyfall");
     const PvpRules* arena = pvpRulesForMap(skyfallMapId());
     bool only = arena && arena->supports(PVP_SKYFALL);
     for (int m = 0; m < PVP_COUNT; m++) if (m != PVP_SKYFALL) only &= !arena->supports(m);

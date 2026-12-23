@@ -116,7 +116,7 @@ int runInfectionWindowTests(Game&) {
     logLine("[infection-window] vault mesh height %.3f",top);
     check("authored vault animation folds the entire model below the window header",mesh&&vertices.size()>10000&&top<1.25f);
     for(auto* g:{&h,&c,&o}){g->pvpStop();g->net.leave();}
-    const auto* snow=mapDefByKey("frostlight_infected");check("snow is a distinct infection map without changing old ids",snow&&snow->id==33&&std::string(mapDef(30).key)=="christmas_valley"&&std::string(mapDef(31).key)=="cookie_land"&&std::string(mapDef(32).key)=="mp_shipment");
+    const auto* snow=mapDefByKey("frostlight_infected");check("snow is a distinct infection map without changing old ids",snow&&snow->id==32&&std::string(mapDef(30).key)=="christmas_valley"&&std::string(mapDef(31).key)=="cookie_land");
     if(snow) {
         h.mapIndex=snow->id;h.buildLevel();h.resetGame();h.state=ST_PLAY;
         check("standalone snow has real static buildings and no campaign gate",h.colliders.size()>300&&christmasPortalColliders().empty());

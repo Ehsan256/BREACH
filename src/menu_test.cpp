@@ -1,4 +1,7 @@
 #include "game.h"
+#include <fstream>
+#include "match_stats.h"
+#include <array>
 #include "menu_layout.h"
 #include "menu_navigation.h"
 #include "mapdef.h"
@@ -271,20 +274,20 @@ int Game::runMenuTests() {
         for(auto& r:rows())if(r.id!=RID_BACK)tabs=tabs && ids.insert(r.id).second && !t.menuHelp(r.id).empty();
     }
     for(int a=0;a<ACT_COUNT;a++)tabs=tabs && ids.count(RID_KEY0+a);
-    check("Seven settings sections expose each option once and retain all bindings",tabs&&ids.count(RID_PADSENS)&&ids.count(RID_HUDPRESET));
-    t.mu.tab=0; select(RID_SENS); key(VK_NEXT);
-    check("Page Down moves down the bindings without switching sections",t.mu.tab==0 && t.mu.page==PG_SETTINGS && focused()!=RID_SENS);
-    select(RID_SENS);
+    check("Eight settings sections expose each option once and retain all bindings",tabs&&ids.count(RID_PADSENS)&&ids.count(RID_HUDPRESET));
+    t.mu.tab=TAB_CONTROLS; select(RID_KEY0); key(VK_NEXT);
+    check("Page Down moves down the bindings without switching sections",t.mu.tab==0 && t.mu.page==PG_SETTINGS && focused()!=RID_KEY0);
+    select(RID_KEY0);
     {
         const auto& area=t.screens->top()->state.regions[0];
         const float before=area.offset; t.mu.mx=area.view.x+10; t.mu.my=area.view.y+10; t.mu.wheel=-3; key(0);
         check("Mouse wheel scrolls the binding list",t.screens->top()->state.regions[0].offset>before && t.mu.wheel==0);
         t.mu.mx=t.mu.my=0;
     }
-    t.menuFocus(RID_SECTION0+1); key(VK_RETURN);
-    check("Choosing a section shows its settings",t.mu.tab==1 && t.menuFocus(RID_MASTER));
+    t.menuFocus(RID_SECTION0+TAB_AUDIO); key(VK_RETURN);
+    check("Choosing a section shows its settings",t.mu.tab==TAB_AUDIO && t.menuFocus(RID_MASTER));
     t.menuFocus(RID_SCREEN0+9); key(VK_RETURN); for(char c:std::string("COMPASS"))key(c); key(VK_RETURN);
-    check("Search finds a setting from another section",t.menuFocus(RID_HUDCOMPASS) && t.mu.tab==1);
+    check("Search finds a setting from another section",t.menuFocus(RID_HUDCOMPASS) && t.mu.tab==TAB_AUDIO);
     key(VK_ESCAPE);
     check("Back clears the search before leaving",t.mu.page==PG_SETTINGS && !t.menuFocus(RID_HUDCOMPASS));
     {
@@ -333,6 +336,54 @@ int Game::runMenuTests() {
     select(RID_TOMENU); const int leaveRow=t.mu.row; key(VK_RETURN);
     const bool cancelDefault=t.mu.confirm==RID_TOMENU && rows()[t.mu.row].id==RID_CONFIRM_NO; key(VK_ESCAPE);
     check("Leaving a match defaults to cancellation and restores focus",cancelDefault && t.state==ST_PAUSE && !t.mu.confirm && t.mu.row==leaveRow && rows()[t.mu.row].id==RID_TOMENU);
+    // ---- the winner: the same standings give the same answer however the match ends
+    {
+        static PvpRules open=[]{PvpRules r;for(int i=0;i<PVP_COUNT;i++){r.scoreLimit[i]=1000;r.timeLimit[i]=60;}return r;}();
+        auto match=[&](int mode,std::vector<std::array<int,4>> rows,int blue,int red) {   // score, kills, deaths, team
+            PvpMatch m;m.mode=mode;m.active=true;m.rules=&open;m.teamScore[0]=blue;m.teamScore[1]=red;m.timeLeft=30;
+            int id=0;for(const auto& r:rows){PvpPlayer p;p.id=id++;p.name="P"+std::to_string(id);p.score=r[0];p.kills=r[1];p.deaths=r[2];p.team=r[3];m.pl.push_back(p);}
+            return m;
+        };
+        PvpMatch ffa=match(PVP_FFA,{{10,10,5,0},{10,10,3,1},{4,4,9,0}},0,0);ffa.forceEnd();
+        check("Ending a free-for-all early breaks a tie like the clock does",ffa.over&&ffa.winnerPlayer==1);
+        PvpMatch riot=match(PVP_ROCKET_RIOT,{{10,10,5,0},{10,10,3,1}},0,0);riot.forceEnd();
+        check("Rocket Riot leaders level on kills are a draw",riot.over&&riot.winnerPlayer==-1);
+        PvpMatch even=match(PVP_TDM,{{5,5,5,0},{5,5,5,1}},7,7);even.forceEnd();
+        PvpMatch lead=match(PVP_DOM,{{5,5,5,0},{5,5,5,1}},7,9);lead.forceEnd();
+        check("Team matches go to the higher score and level scores are a draw",even.winnerTeam==-1&&lead.winnerTeam==1);
+        check("Results name why the match ended",lead.summary().reason=="ENDED BY THE HOST");
+        bool columns=true;
+        for(int m=0;m<PVP_COUNT;m++){const auto list=matchColumns(m);std::set<int> once;for(const auto& c:list)columns=columns&&once.insert(c.stat).second&&c.label&&*c.label;columns=columns&&!list.empty();}
+        PvpRow blank;
+        check("Every mode has its own result columns and unmeasured accuracy is a dash",columns&&matchStat(blank,STAT_ACCURACY)=="-");
+        check("Placings read naturally",placeText(1)=="1ST"&&placeText(2)=="2ND"&&placeText(3)=="3RD"&&placeText(11)=="11TH"&&placeText(12)=="12TH");
+    }
+    {
+        extern int skyfallMapId(),snowInfectionMapId(),cookieLandMapId(),christmasMapId(),knockoutMapId(),rocketRiotMapId(),poolMapId();
+        const std::pair<int,const char*> named[]={{skyfallMapId(),"skyfall"},{snowInfectionMapId(),"frostlight_infected"},{cookieLandMapId(),"cookie_land"},{christmasMapId(),"christmas_valley"},
+            {knockoutMapId(),"knockout_stadium"},{rocketRiotMapId(),"rocket_riot"},{poolMapId(),"pool_day"}};
+        bool ids=true,art=true;
+        for(const auto& n:named)ids=ids&&n.first>=0&&n.first<mapDefCount()&&std::string(mapDef(n.first).key)==n.second;
+        for(int m=0;m<mapDefCount();m++)if(!mapDef(m).hidden){const std::string file="assets/ui/maps/"+std::to_string(m)+".png";art=art&&(std::ifstream(file,std::ios::binary)||std::ifstream("../"+file,std::ios::binary));}
+        check("Every named arena resolves to itself",ids);
+        check("Every selectable map has a picture",art);
+    }
+    // ---- choosing a mode starts that mode on a map it supports, from any other mode
+    {
+        t.net.leave();t.netChoice=0;t.state=ST_MENU;t.msUi.open=false;t.pvpBotCount=2;
+        std::string wrong;
+        for(int mode=0;mode<PVP_COUNT;mode++) {
+            if(pvpModeRetired(mode)||modeUse(MODE_DEATHMATCH,mode).needsPlayers)continue;
+            const int map=modeMapFor((int)t.mapIndex,MODE_DEATHMATCH,mode);
+            const bool started=t.msChangeMatch(mode,0,map);
+            if(!started||!t.pvpOn()||t.pvpm.mode!=mode||(int)t.mapIndex!=map||t.pvpSel!=mode)wrong+=std::string(wrong.empty()?"":", ")+PVP_MODE_NAMES[mode];
+        }
+        if(!wrong.empty())logLine("[menutest] did not start as chosen: %s",wrong.c_str());
+        check("Every mode chosen in Match Settings is the mode that runs, on the chosen map",wrong.empty());
+        const int home=modeMapFor((int)t.mapIndex,MODE_SURVIVAL,0);
+        check("Match Settings can go from a versus mode to Survival",t.msChangeMatch(-1,MODE_SURVIVAL,home)&&!t.pvpOn()&&t.gameMode==MODE_SURVIVAL&&(int)t.mapIndex==home);
+        t.state=ST_MENU;
+    }
     t.lobby.close(); t.net.leave(); g_set=saved; g_setDirty=dirty;
     logLine("[menutest] %d passed, %d failed",pass,fail); return fail;
 }
