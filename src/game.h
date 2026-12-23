@@ -2191,6 +2191,8 @@ private:
     void menuAdjust(int rowId, int dir);
     void menuActivate(int rowId);
     void menuSetRole(int role);
+    void menuSelectMode(int game, int pvp);   // the only way menus change the mode
+    void menuFitSelection();                  // map, sides and bots that follow from it
     void menuFrame(float dt, bool pauseCtx);
     void menuDraw(bool pauseCtx);
     void menuGo(int page);

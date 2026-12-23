@@ -271,7 +271,7 @@ int Game::runSettingsTests() {
 
         t.clearGameplayInput();t.gameMode=MODE_EXTRACTION;t.state=ST_PAUSE;t.mu=MenuUi();t.mu.pausePage=1;t.mu.tab=3;g_set.skin=1;
         t.menuBuildRows(rows);int operatorId=-1;bool disabled=false;
-        for(const auto& r:rows)if(r.label=="MULTIPLAYER CHARACTER"){operatorId=r.id;disabled=!r.enabled&&r.value=="LOCKED FOR THIS OPERATION";}
+        for(const auto& r:rows)if(r.label=="CHARACTER"){operatorId=r.id;disabled=!r.enabled&&r.value=="LOCKED FOR THIS OPERATION";}
         if(operatorId>=0){t.menuActivate(operatorId);t.menuAdjust(operatorId,1);}
         report("polish: a deployed Blackwater operator cannot invalidate the issued loadout",operatorId>=0&&disabled&&!t.mu.operatorChoosing&&g_set.skin==1);
         t.state=ST_MENU;t.mu.page=3;t.mu.tab=3;t.menuBuildRows(rows);bool selectable=false;
@@ -352,7 +352,7 @@ int Game::runSettingsTests() {
         bool savedMute=mute; mute=true;
         g_set.skin=2; state=ST_MENU; mu.page=3; mu.tab=3;
         std::vector<MenuRow> rows; menuBuildRows(rows);
-        auto row=std::find_if(rows.begin(),rows.end(),[](const MenuRow& r){return r.label=="MULTIPLAYER CHARACTER";});
+        auto row=std::find_if(rows.begin(),rows.end(),[](const MenuRow& r){return r.label=="CHARACTER";});
         bool opened=row!=rows.end();
         if(opened) menuActivate(row->id);
         opened=opened && mu.operatorChoosing && mu.operatorChoice==2;

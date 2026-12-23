@@ -6,12 +6,14 @@
 #include <cmath>
 #include <cstring>
 #include <sstream>
+#include "menu_internal.h"
 
 namespace {
 bool available(int map,int mode,int current) {
     if(map<0||map>=mapDefCount())return false;
     if(pvpModeRetired(mode))return false;
     if (mode == PVP_INFECTION) return infectionMapSupported(map);
+    if(map!=current&&!menuMapAllowed(map,MODE_DEATHMATCH,mode))return false;
     const auto* rules=pvpRulesForMap(map);
     return (map==current||!mapDef(map).hidden)&&((rules&&rules->supports(mode))||(!rules&&map==current&&(mode==PVP_TDM||mode==PVP_FFA||mode==PVP_EVOLUTION||mode==PVP_KNIVES)));
 }

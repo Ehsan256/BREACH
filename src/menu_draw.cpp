@@ -4,6 +4,7 @@
 #include "level_rocket_riot.h"
 #include "pad.h"
 #include "menu_internal.h"
+#include "mode_catalog.h"
 #include "menu_navigation.h"
 #include "hud_layout.h"
 #include <algorithm>
@@ -139,6 +140,7 @@ std::string Game::menuHelp(int id) const {
         case RID_ZOMBIE:return modeHelp(MODE_ZOMBIE);
         case RID_TRAINING:return "Learn the controls step by step on the training grounds, with prompts for your keyboard or controller.";
         case RID_QSTART:return "Pick one ticked mode and a suitable map, add bots and deploy.";
+        case RID_QMAPANY:return "Quick Play picks from every map that suits the ticked modes.";
         case RID_QBOTS:return "How many bots join a Quick Play match.";
         case RID_DIRECTIP:return "Type the host's address, as shown on their lobby screen, and connect.";
         case RID_PADSENS:return "Right stick turning speed.";
@@ -173,7 +175,7 @@ std::string Game::menuHelp(int id) const {
             "Enter or click to browse the map list. Left and right cycle maps. Your current selection is marked in the browser.";
         case RID_WEAPON:return "Choose your starting weapon. To customize attachments and save a loadout, open Loadouts from the top bar.";
         case RID_ALLWEAPONS:return "On: practise with every weapon on the number keys and X menu. Off: carry only your loadout, as in a match.";
-        case RID_DIFF:return "Recruit is the gentlest starting point. Regular, Veteran and Elite increase hostile toughness, speed and damage.";
+        case RID_DIFF:return gameMode==MODE_DEATHMATCH?"How well the bots aim and react.":"Recruit is the gentlest starting point. Regular, Veteran and Elite increase hostile toughness, speed and damage.";
         case RID_HOSTILES:return gameMode==MODE_EXTRACTION?"Campaign threats are part of the operation and cannot be disabled.":"Turn hostile forces off for an empty battlefield. Practice still provides training targets.";
         case RID_LANMODE:return gameMode==MODE_EXTRACTION?"Extraction is a cooperative campaign.":"Co-op puts everyone against enemy waves. PvP puts players on opposing sides, using the selected competitive rules.";
         case RID_BOTS:return "Choose AI opponents for the match. The host controls the bot roster, teams and skill. Hunt requires human players.";
@@ -181,7 +183,7 @@ std::string Game::menuHelp(int id) const {
         case RID_MATCHSET:return net.active()&&!net.isHost()?"View the host's shared match rules and player roster. Only the host can apply changes.":"Configure match rules, player capacity and bot teams or skill. Apply changes when ready.";
         case RID_TEAM:return "Choose your side before deployment. Friends can choose the same team. Individual modes do not use teams.";
         case RID_LOBBYNAME:return "The name friends see in the lobby browser. Type to edit; use Backspace to delete. Enter finishes editing without starting the match.";
-        case RID_DEPLOY:return netChoice==2?"Connect to the selected host. Escape cancels while connecting.":"Start with the mode, battlefield and loadout shown here. F5 also starts the match from this screen.";
+        case RID_DEPLOY:return mu.page==PG_PLAY&&modeUse(gameMode,pvpSel).needsPlayers?"This mode is played with other people. It opens a lobby that friends on your network can join.":netChoice==2?"Connect to the selected host. Escape cancels while connecting.":"Start with the mode, battlefield and loadout shown here. F5 also starts the match from this screen.";
         case RID_SENS:return "Mouse-look speed. Aimed sensitivity below multiplies this value while aiming down sights.";
         case RID_SCOPESENS:return "Sensitivity multiplier while aiming. Lower values make precise adjustments easier without slowing ordinary mouse look.";
         case RID_RAWINPUT:return "Read mouse movement directly, bypassing Windows pointer acceleration.";

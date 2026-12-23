@@ -2,6 +2,7 @@
 // for the current frame; matchModalFrame() routes mouse / keyboard to it and matchModalDraw() paints the very same list, so what you
 // see is always what you can click. Every control calls a Game::ms* function from match_settings_game.cpp.
 #include "game.h"
+#include "menu_internal.h"
 #include "mapdef.h"
 #include <algorithm>
 #include <cmath>
@@ -56,10 +57,7 @@ static std::vector<int> msMapCandidates(const Game& g) {
             }
             continue;
         }
-        if (mapDef(m).hidden && !current) continue;
-        const PvpRules* r = pvpRulesForMap(m);
-        if (pvp) { if (!r || !r->supports(g.pvpm.mode)) continue; }
-        else if (r && (r->trainAuthored || r->castleAuthored) && !current) continue;
+        if (!current && !menuMapAllowed(m, pvp ? MODE_DEATHMATCH : g.gameMode, g.pvpm.mode)) continue;
         out.push_back(m);
     }
     return out;

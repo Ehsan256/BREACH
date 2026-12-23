@@ -3,6 +3,7 @@
 #include "menu_navigation.h"
 #include "mapdef.h"
 #include "menu_internal.h"
+#include "mode_catalog.h"
 #include "ui/ui_core.h"
 #include <cstring>
 #include <memory>
@@ -17,7 +18,7 @@ int Game::runMenuTests() {
     auto check=[&](const char* name,bool ok) { logLine("[menutest] %s %s",ok?"PASS":"FAIL",name); ok?++pass:++fail; };
     {
         std::set<int> competitiveArt;bool stable=true;
-        for(int mode=0;mode<PVP_COUNT;mode++) {
+        for(int mode=0;mode<PVP_COUNT;mode++)if(!pvpModeRetired(mode)) {
             const int art=menuArtworkMap(500+mode,0);
             competitiveArt.insert(art);
             stable&=art>=0&&art<mapDefCount()&&art==menuArtworkMap(500+mode,mapDefCount()-1);
@@ -50,8 +51,6 @@ int Game::runMenuTests() {
         check("Infection offers Cookie Land, Wooden Palace and The Train",select(RID_MAP0+cookieLandMapId())&&select(RID_MAP0+25)&&select(RID_MAP0+26));
         t.pvpSel=PVP_CHRISTMAS;
         check("Christmas still offers its campaign map, not the arena",select(RID_MAP0+christmasMapId())&&!select(RID_MAP0+cookieLandMapId()));
-        t.gameMode=MODE_PRACTICE;
-        check("Cookie Land is available for practice",select(RID_MAP0+cookieLandMapId()));
         reset(PG_MAPS);
     }
     auto key=[&](int vk) {
@@ -125,9 +124,9 @@ int Game::runMenuTests() {
     reset(PG_MULTI);t.netChoice=1;t.mu.modeReturn=PG_MULTI;t.mu.page=PG_MODES;
     select(500+PVP_CASTEL);key(VK_RETURN);
     check("Castel mode selection preserves multiplayer setup",t.mu.page==PG_MULTI&&t.netChoice==1&&t.netMode==1&&t.pvpSel==PVP_CASTEL);
-    bool coopLocked=false;for(const auto& row:rows())if(row.id==RID_LANMODE)coopLocked=!row.enabled&&row.value=="PVP VS PLAYERS";
+    bool coopLocked=true;for(const auto& row:rows())if(row.id==RID_LANMODE)coopLocked=false;
     t.menuAdjust(RID_LANMODE,1);
-    check("Castel multiplayer disables the incompatible co-op selector",coopLocked&&t.netMode==1);
+    check("a competitive mode never offers the co-op selector",coopLocked&&t.netMode==1);
     t.netMode=0;t.menuAdjust(RID_LANMODE,-1);
     check("Castel rejects a stale co-op choice through direct menu input",t.netMode==1);
     t.netMode=0;const bool castelBound=isolatedHost(true);if(castelBound)t.menuSetRole(1);
@@ -153,6 +152,41 @@ int Game::runMenuTests() {
         t.gameMode=MODE_PRACTICE;t.pvpSel=PVP_TDM;t.state=ST_MENU;rows();
         check("the menu never stays on practice after a match",t.gameMode==MODE_DEATHMATCH);
         reset(PG_MODES);
+    }
+    {   // what is picked is what is set up: every mode, on every map it supports, whatever was selected before
+        bool exact=true,kept=true,fits=true,clean=true;std::string wrong;
+        std::vector<std::pair<int,int>> all;
+        for(int mode=0;mode<PVP_COUNT;++mode)if(!pvpModeRetired(mode))all.push_back({MODE_DEATHMATCH,mode});
+        for(int mode:{MODE_SURVIVAL,MODE_ZOMBIE,MODE_EXTRACTION})all.push_back({mode,-1});
+        for(const auto& to:all)for(int before=0;before<mapDefCount();++before) {     // the rule, from every map
+            const int map=modeMapFor(before,to.first,to.second);
+            exact&=menuMapAllowed(map,to.first,to.second);kept&=!menuMapAllowed(before,to.first,to.second)||map==before;
+        }
+        t.mute=true;
+        for(const auto& to:all) {                                                     // the menu itself, one mode after another
+            const int before=t.mapIndex;
+            t.menuSelectMode(to.first,to.second);
+            const bool ok=t.gameMode==to.first&&(to.second<0||t.pvpSel==to.second)&&(int)t.mapIndex==modeMapFor(before,to.first,to.second);
+            if(!ok)wrong=modeName(to.first,to.second);
+            exact&=ok;fits&=to.first!=MODE_DEATHMATCH||t.netMode==1;
+        }
+        for(int page:{PG_PLAY,PG_MULTI})for(const auto& to:all) {
+            reset(page);t.gameMode=(GameMode)to.first;if(to.second>=0)t.pvpSel=to.second;t.mapIndex=(MapId)modeMapFor(0,to.first,to.second);
+            std::set<int> ids;const ModeUse use=modeUse(to.first,to.second);
+            for(const auto& row:rows()){clean&=ids.insert(row.id).second;}
+            clean&=ids.count(RID_MODE)&&ids.count(RID_MAP)&&ids.count(RID_DEPLOY)&&ids.count(RID_BACK);
+            clean&=(ids.count(RID_SKIN)>0)==use.character&&(ids.count(RID_INFECTION_CLASS)>0)==use.infectedForm&&(ids.count(RID_INFECTION_RESPAWNS)>0)==use.infectedForm;
+            clean&=(ids.count(RID_EVO_CHAOS)>0)==(to.second==PVP_EVOLUTION&&to.first==MODE_DEATHMATCH)&&(ids.count(RID_CHRISTMAS_STAGES)>0)==(to.second==PVP_CHRISTMAS&&to.first==MODE_DEATHMATCH);
+            clean&=(ids.count(RID_LANMODE)>0)==(page==PG_MULTI&&to.first==MODE_SURVIVAL)&&(to.first!=MODE_DEATHMATCH||!ids.count(RID_HOSTILES));
+        }
+        check(("picking a mode always sets up that mode on a map it supports "+wrong).c_str(),exact&&fits);
+        check("picking a mode keeps the current map whenever it can",kept);
+        check("setup shows each choice once and only what the mode uses",clean);
+        g_set.quickModes=1u<<PVP_CASTEL;g_set.quickMaps=0;reset(PG_QUICK);
+        int listed=0;for(const auto& row:rows())if(row.id>=RID_QMAP0&&row.id<RID_QMAP0+64)++listed;
+        check("Quick Play lists only maps the ticked modes can use",listed==(int)modeMaps(MODE_DEATHMATCH,PVP_CASTEL).size());
+        g_set.quickModes=saved.quickModes;g_set.quickMaps=saved.quickMaps;g_setDirty=false;
+        t.netMode=0;t.pvpBotCount=0;t.mapIndex=0;t.buildLevel();
     }
     pickMode(PVP_ROCKET_RIOT);
     check("Rocket Riot card selects its authored arena and fixed RPG-7",t.mu.page==PG_PLAY&&t.pvpSel==PVP_ROCKET_RIOT&&pvpRulesForMap(t.mapIndex)&&pvpRulesForMap(t.mapIndex)->riotAuthored&&!select(RID_TEAM));

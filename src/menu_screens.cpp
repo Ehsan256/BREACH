@@ -6,6 +6,7 @@
 #include "menu_layout.h"
 #include "menu_navigation.h"
 #include "menu_internal.h"
+#include "mode_catalog.h"
 #include "mapdef.h"
 #include "ui/ui_widgets.h"
 #include <algorithm>
@@ -132,21 +133,45 @@ struct MenuScreen : uikit::Screen {
         uikit::ScrollRegion& area = state.region(region, {x, y, w, h}, rows.size() * rh);
         for (int i = 0; i < (int)rows.size(); i++) addRow(f, rows[i], area.place(0, i * rh, w, rh - 5 * s), region);
     }
-    void cardGrid(uikit::Frame& f, const std::vector<MenuRow>& rows, float x, float w) {
-        const float s = scale(), gap = 14 * s, ch = 190 * s;
-        const int columns = std::max(2, (int)(w / (340 * s)));
+    static int cardGroup(int id) { return id >= 500 && id < 500 + PVP_COUNT ? modeUse(MODE_DEATHMATCH, id - 500).group : MG_COOP; }
+    bool cardCurrent(int id) const {
+        return id == RID_MAP0 + (int)g.mapIndex || id == (g.gameMode == MODE_DEATHMATCH ? 500 + g.pvpSel : RID_MODE0 + (int)g.gameMode);
+    }
+    void cardGrid(uikit::Frame& f, const std::vector<MenuRow>& rows, float x, float y0, float w, bool grouped) {
+        const float s = scale(), gap = 14 * s, ch = 168 * s, head = 40 * s;
+        const int columns = std::max(2, (int)(w / (300 * s)));
         const float cw = (w - gap * (columns - 1)) / columns;
-        uikit::ScrollRegion& area = state.region(0, {x, top(), w, bottom() - top()}, ((int)rows.size() + columns - 1) / columns * (ch + gap));
-        for (int i = 0; i < (int)rows.size(); i++) {
-            Control& c = f.add(uikit::CARD, rows[i].id, area.place((i % columns) * (cw + gap), (i / columns) * (ch + gap), cw, ch), rows[i].label);
+        std::vector<Rect> at;
+        std::vector<std::pair<int, float>> heads;
+        float y = 0;
+        int column = 0, group = -1;
+        for (const MenuRow& r : rows) {
+            if (grouped && cardGroup(r.id) != group) {
+                if (column) y += ch + gap;
+                column = 0; group = cardGroup(r.id);
+                heads.push_back({group, y}); y += head;
+            } else if (column == columns) { column = 0; y += ch + gap; }
+            at.push_back({column++ * (cw + gap), y, cw, ch});
+        }
+        uikit::ScrollRegion& area = state.region(0, {x, y0, w, bottom() - y0}, rows.empty() ? 0 : y + ch + gap);
+        for (const auto& h : heads) {
+            Control& c = f.add(uikit::LABEL, 0, area.place(0, h.second, w, head), MODE_GROUP_NAMES[h.first]);
             c.region = 0;
-            c.selected = preview == rows[i].id;
-            c.detail = rows[i].id >= RID_MAP0 && rows[i].id < RID_MAP0 + mapDefCount() ? rows[i].value : std::string();
+        }
+        for (int i = 0; i < (int)rows.size(); i++) {
+            Control& c = f.add(uikit::CARD, rows[i].id, area.place(at[i].x, at[i].y, at[i].w, at[i].h), rows[i].label);
+            c.region = 0;
+            c.selected = cardCurrent(rows[i].id);
         }
     }
     std::vector<MenuRow> pageRows() {
         std::vector<MenuRow> rows;
-        if (page != PG_SETTINGS) { g.menuBuildRows(rows); return rows; }
+        if (page != PG_SETTINGS) {
+            g.menuBuildRows(rows);
+            if (page == PG_MAPS && !search.empty())
+                rows.erase(std::remove_if(rows.begin(), rows.end(), [&](const MenuRow& r) { return r.id != RID_BACK && !containsText(r.label, search); }), rows.end());
+            return rows;
+        }
         if (search.empty()) { g.menuBuildRows(rows); return rows; }
         const int tab = g.mu.tab;
         for (int t = 0; t < MENU_TAB_COUNT; t++) {
@@ -190,14 +215,20 @@ struct MenuScreen : uikit::Screen {
                 }
                 break;
             }
-            case PG_MODES: case PG_MAPS:
-                cardGrid(f, body, m, W * 0.68f - m);
-                preferred = page == PG_MAPS ? RID_MAP0 + (int)g.mapIndex : preferred;
+            case PG_MODES:
+                cardGrid(f, body, m, top(), W * 0.68f - m, true);
                 break;
+            case PG_MAPS: {
+                Control& find = f.add(uikit::TEXT_FIELD, SC_SEARCH, {m, top(), 420 * s, 44 * s}, "SEARCH MAPS");
+                find.text = search; find.maxLength = 18;
+                cardGrid(f, body, m, top() + 56 * s, W * 0.68f - m, false);
+                preferred = search.empty() ? RID_MAP0 + (int)g.mapIndex : preferred;
+                break;
+            }
             case PG_PLAY: case PG_MULTI:
                 rowList(f, body, 0, m, top(), W * 0.52f - m, bottom() - top());
                 if (deploy.id) {
-                    const std::string label = g.netChoice == 2 ? (g.net.status() == NET_READY ? "WAITING FOR HOST" : "CONNECT") : "START MATCH";
+                    const std::string label = g.netChoice == 2 ? (g.net.status() == NET_READY ? "WAITING FOR HOST" : "CONNECT") : page == PG_PLAY && modeUse(g.gameMode, g.pvpSel).needsPlayers ? "OPEN A LOBBY FOR THIS MODE" : "START MATCH";
                     Control& c = button(f, RID_DEPLOY, {m, ay, W * 0.34f, ah}, label);
                     c.detail = deploy.value; c.enabled = deploy.enabled; c.selected = true;
                     actionX = m + W * 0.34f + 12 * s;
@@ -365,7 +396,7 @@ struct MenuScreen : uikit::Screen {
     void goBack() {
         if (pause) { g.menuActivate(RID_BACK); return; }
         if (page == PG_MAIN) { state.dialog = uikit::confirmDialog(ASK_QUIT, "QUIT BREACH?", "Return to the desktop.", "QUIT", true); return; }
-        if (page == PG_SETTINGS && !search.empty()) { search.clear(); return; }
+        if ((page == PG_SETTINGS || page == PG_MAPS) && !search.empty()) { search.clear(); return; }
         if (page == PG_LOBBY) {
             if (g.lobbyPwOpen) { g.lobbyPwOpen = false; g.lobbyPwText.clear(); return; }
             if (connecting()) { g.net.leave(); g.netAutoDeploy = false; notice("JOIN CANCELLED", 3); return; }
@@ -437,6 +468,7 @@ struct MenuScreen : uikit::Screen {
         }
         if (e.type == Event::SELECT) {
             if (a == SC_SERVER) { const auto list = servers(); if (e.value < (int)list.size()) g.lobbySel = list[e.value].key(); }
+            else if (page == PG_MODES || page == PG_MAPS) g.menuActivate(a);      // one click chooses; pointing previews
             else preview = a;
             return;
         }
@@ -527,7 +559,9 @@ struct MenuScreen : uikit::Screen {
     std::string subtitle() const {
         switch (page) {
             case PG_QUICK: return "Tick the modes and maps you want. No map ticked means any map.";
-            case PG_MODES: case PG_MAPS: case PG_OPERATORS: return "Click to preview, click again or press Enter to choose.";
+            case PG_MODES: return "Point at a mode to read about it, click to choose it.";
+            case PG_MAPS: return std::string("Every map that supports ") + modeName(g.gameMode, g.pvpSel) + ".";
+            case PG_OPERATORS: return "Click to preview, click again or press Enter to choose.";
             case PG_SETTINGS: return search.empty() ? "Changes save automatically." : "Results for \"" + search + "\". Back clears the search.";
             default: return std::string();
         }
@@ -542,11 +576,15 @@ struct MenuScreen : uikit::Screen {
             menuArt(p.hud, map, r.x + 14 * s, y, r.w - 28 * s, h);
             modeObjective(p.hud, id, r.x + r.w - 70 * s, y + 10 * s, 46 * s);
             y += h + 14 * s;
-            p.text(r.x + 14 * s, y, T::TYPE_HEADING, T::INK, mapDisplayName(map), r.w - 28 * s);
-            y += 36 * s;
-            const std::string mode = g.gameMode == MODE_DEATHMATCH ? PVP_MODE_NAMES[clampInt(g.pvpSel, 0, PVP_COUNT - 1)] : MODE_NAMES[(int)g.gameMode];
-            p.text(r.x + 14 * s, y, T::TYPE_LABEL, T::AMBER, "CURRENT MODE: " + mode, r.w - 28 * s);
-            y += 34 * s;
+            // the heading names what is pointed at, never the current match by mistake
+            const int pvp = id >= 500 && id < 500 + PVP_COUNT ? id - 500 : id >= RID_QMODE0 && id < RID_QMODE0 + PVP_COUNT ? id - RID_QMODE0 : -1;
+            const int pve = id >= RID_MODE0 && id < RID_MODE0 + MODE_COUNT ? id - RID_MODE0 : -1;
+            std::string title, facts;
+            if (pvp >= 0 || pve >= 0) { title = modeName(pvp >= 0 ? MODE_DEATHMATCH : pve, pvp); facts = modeFacts(pvp >= 0 ? MODE_DEATHMATCH : pve, pvp); }
+            else if (page != PG_MAIN && page != PG_NETWORK && page != PG_QUICK) { title = mapDisplayName(map); facts = std::string("MODE: ") + modeName(g.gameMode, g.pvpSel); }
+            else if (id >= RID_QMAP0 && id < RID_QMAP0 + mapDefCount()) title = mapDisplayName(map);
+            if (!title.empty()) { p.text(r.x + 14 * s, y, T::TYPE_HEADING, T::INK, title, r.w - 28 * s); y += 36 * s; }
+            if (!facts.empty()) { p.text(r.x + 14 * s, y, T::TYPE_LABEL, T::AMBER, facts, r.w - 28 * s); y += 34 * s; }
         }
         if (id && !(id >= RID_NAV0 && id < SC_ADDR))
             y += p.wrapped({r.x + 14 * s, y, r.w - 28 * s, r.bottom() - y - 10 * s}, T::TYPE_BODY, T::DIM, g.menuHelp(id));
@@ -745,7 +783,11 @@ struct MenuScreen : uikit::Screen {
             menuArt(p.hud, menuArtworkMap(c.action, g.mapIndex), art.x, art.y, art.w, art.h);
             modeObjective(p.hud, c.action, r.right() - 46 * s, r.y + 10 * s, 36 * s);
         }
-        if (c.selected) p.hud.rect(art.x, art.bottom() - 4 * s, art.w, 4 * s, T::GREEN);
+        if (c.selected) {
+            p.hud.rect(art.x, art.bottom() - 4 * s, art.w, 4 * s, T::GREEN);
+            p.hud.rect(art.x, art.y, 100 * s, 26 * s, T::GREEN);
+            p.text(art.x + 8 * s, art.y + 4 * s, T::TYPE_LABEL, T::ON_AMBER, "SELECTED");
+        }
         p.text(r.x + 12 * s, r.bottom() - labelH + 6 * s, T::TYPE_BODY, T::INK, c.detail.empty() ? c.label : c.label + "  /  " + c.detail, r.w - 24 * s);
         return true;
     }
