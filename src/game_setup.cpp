@@ -1013,6 +1013,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--menu-test")) return runMenuTests() ? 1 : 0;
     if (cmdline && strstr(cmdline, "--bodytest")) { extern int runBodyTests(Game&); return runBodyTests(*this) ? 1 : 0; }   // third-person body + locomotion packets (body_graph_test.cpp)
     if (cmdline && strstr(cmdline, "--movetest")) { extern int runMoveTests(Game&); return runMoveTests(*this) ? 1 : 0; }   // movement controller (locomotion_test.cpp)
+    if (cmdline && strstr(cmdline, "--botbalancetest")) { extern int runBotBalanceTests(Game&); return runBotBalanceTests(*this) ? 1 : 0; }   // PvP bot fairness, measured (bot_balance_test.cpp)
     if (cmdline && strstr(cmdline, "--bottest")) { extern int runBotTests(Game&); return runBotTests(*this) ? 1 : 0; }   // scripted bot matches (bot_test.cpp)
     if (cmdline && strstr(cmdline, "--padtest")) { extern int runPadTests(); return runPadTests() ? 1 : 0; }   // controller math (pad_test.cpp)
     if (cmdline && strstr(cmdline, "--tutorialtest")) { extern int runTutorialTests(); return runTutorialTests() ? 1 : 0; }   // tutorial step engine (tutorial.cpp)
