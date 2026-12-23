@@ -27,7 +27,7 @@ $engine=Join-Path $buildRoot 'mw4_engine.dll'
 if(!(Test-Path -LiteralPath $executable) -or !(Test-Path -LiteralPath $engine)){throw 'Build must contain Breach.exe and mw4_engine.dll.'}
 if(!$OutDir){
     $repoRoot=Split-Path -Parent $buildRoot
-    if(!(Test-Path -LiteralPath (Join-Path $repoRoot 'docs'))){$repoRoot=(Split-Path -Parent $repoRoot)}
+    if(!(Test-Path -LiteralPath (Join-Path $repoRoot 'src'))){$repoRoot=(Split-Path -Parent $repoRoot)}
     $OutDir=Join-Path $repoRoot 'captures\graphics\capture'
 }
 if(!(Test-Path -LiteralPath $OutDir)){New-Item -ItemType Directory -Path $OutDir -Force | Out-Null}
