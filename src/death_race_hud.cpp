@@ -45,7 +45,6 @@ void Game::deathRaceHud(){
         const auto start=map(deathRaceGate(0));hud.rect(start.x-5*s,start.y-1*s,10*s,2*s,gold);
         hud.text(fontSmall,left+8*s,top+7*s,.36f*s,ink,circuit::def().name);
         if(hazard::enabled(race)){
-            for(float d=0;d<hazard::stormLength;d+=18){const auto at=map(deathRaceTrackAt(hazard::stormHead(race.time)-d).pos);hud.rect(at.x-3*s,at.y-3*s,6*s,6*s,{.93f,.66f,.30f,.75f});}
             for(int i=0;i<DeathRaceState::TRAPS;++i){const auto at=map(hazard::zone(i).pos);hud.ring(at.x,at.y,4*s,1.6f*s,hazard::armed(race,i)?Vec4(1,.2f,.12f,1):dim);}
         }
         hud.text(fontSmall,left+8*s,top+mh-18*s,.34f*s,pvpTeamColor(0),"BLUE");

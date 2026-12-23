@@ -37,10 +37,6 @@ int ray(const DeathRaceState& s,const Vec3& origin,const Vec3& dir,float maxT,fl
     if(best>=0)hit=near;
     return best;
 }
-float stormHead(float time){const float n=deathRaceTrackLength();return wrap(n*.5f+time*stormSpeed,n);}
-bool inStorm(float time,float lapDistance){
-    return wrap(stormHead(time)-lapDistance,deathRaceTrackLength())<stormLength;
-}
 }
 
 bool DeathRaceState::triggerTrap(int index,int actor){
@@ -52,14 +48,10 @@ bool DeathRaceState::triggerTrap(int index,int actor){
     ++event;return true;
 }
 
-void DeathRaceState::hazardTick(float dt){
+void DeathRaceState::hazardTick(float){
     if(!hazard::enabled(*this))return;
     int lead=0;for(int t=0;t<carCount;++t)lead=std::max(lead,cars[t].passed);
     const int leaderLap=lead/DEATH_RACE_GATES;
-    for(int t=0;t<carCount;++t){auto& c=cars[t];
-        if(raceArcade::running(c)&&hazard::inStorm(time,deathRaceProject(c.pos).distance))
-            c.nitro=std::min(config.nitroCapacity,c.nitro+hazard::stormCharge*dt);
-    }
     for(int i=0;i<TRAPS;++i){
         if(trapAt[i]<0){
             if(trapSpent[i]&&leaderLap>trapLap[i]){trapSpent[i]=false;++event;}   // re-armed for the new lap

@@ -1,5 +1,5 @@
 // Regression checks for the second circuit, the
-// sandstorm, the shootable traps and the race stats.
+// shootable traps and the race stats.
 #include "game.h"
 #include "death_race_rush.h"
 #include "death_race_hazards.h"
@@ -44,11 +44,6 @@ void testDeathRaceAdditions(const circuit::Check& check){
     check("a spent trap stays spent for the lap",s.trapAt[0]<0&&s.trapSpent[0]&&!s.triggerTrap(0,1)&&
         deathRaceDecode(deathRaceEncode(s),copy)&&copy.trapSpent[0]);
     s.cars[0].passed=DEATH_RACE_GATES;s.hazardTick(.02f);check("the next lap re-arms it",!s.trapSpent[0]&&s.triggerTrap(0,1));
-
-    start();s.time=40;const float head=hazard::stormHead(40);
-    place(0,head-50,25);place(1,head+120,25);s.cars[0].nitro=s.cars[1].nitro=10;
-    s.hazardTick(1);
-    check("only a car inside the sandstorm charges extra nitro",s.cars[0].nitro>16&&s.cars[1].nitro==10);
 
     start();s.cars[0].passed=s.cars[1].passed=3;place(0,3*leg,20);place(1,3*leg+14,20);
     s.damage(1,100,1,DR_BODY,DR_DMG_BULLET);

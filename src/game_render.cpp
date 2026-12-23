@@ -199,9 +199,6 @@ void Game::sceneUploadFrame() {
 }
 
 void Game::render() {
-    // Sunscorch's living sandstorm thickens the air around the camera for this frame only.
-    struct StormFog{Vec3& color;float& density;const Vec3 c;const float d;~StormFog(){color=c;density=d;}} stormFog{fogColor,fogDensity,fogColor,fogDensity};
-    if(deathRaceOn()&&raceRt.storm>0){fogColor=lerp(fogColor,Vec3(.62f,.40f,.19f),raceRt.storm);fogDensity=lerpf(fogDensity,.05f,raceRt.storm);}
     graphicsCaptureCamera(freecamPos,freecamYaw,freecamPitch,freecam,shotPath,shotFrame,frameNo);
     static const bool profileStalls=getenv("MW4_PERF")!=nullptr;
     LARGE_INTEGER stageStart{};

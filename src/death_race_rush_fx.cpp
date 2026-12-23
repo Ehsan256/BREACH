@@ -24,9 +24,6 @@ void Game::deathRaceRushHud(){
     };
     if(hazard::enabled(race)&&race.phase==DR_RACING){
         const float here=deathRaceProject(c.pos).distance,len=deathRaceTrackLength();
-        if(hazard::inStorm(race.time,here))badge(width*.5f,300,270,"SANDSTORM / NITRO CHARGING",amber);
-        else{const float behind=std::fmod(here-hazard::stormHead(race.time)+len*2,len);
-            if(behind<200)badge(width*.5f,300,270,"STORM FRONT "+std::to_string(int(behind))+" M BEHIND",amber,1-behind/200);}
         for(int i=0;i<DeathRaceState::TRAPS;++i){
             const float ahead=std::fmod(hazard::zone(i).distance-here+len,len);
             if(ahead>190)continue;
@@ -108,7 +105,7 @@ void Game::deathRaceRushHud(){
 
 void Game::deathRaceRushEffects(float dt){
     using namespace circuit;
-    if(race.phase!=DR_RACING||!raceRt.ready){raceRt.storm=0;return;}
+    if(race.phase!=DR_RACING||!raceRt.ready){return;}
     const int own=race.teamOf(pvpLocalId());
     if(own<0)return;
     dt=clampf(dt,0,.1f);
@@ -158,12 +155,6 @@ void Game::deathRaceRushEffects(float dt){
         fxp.additive=flame;fxp.drag=1.4f;fxp.gravity=flame?0:.45f;fx.ps.push_back(fxp);
     };
     if(hazard::enabled(race)){
-        const bool inside=hazard::inStorm(race.time,deathRaceProject(eye).distance);
-        raceRt.storm=clampf(raceRt.storm+(inside?dt:-dt)*1.4f,0,1);
-        if(raceRt.storm>.1f&&raceRt.fxClock<=dt)for(int j=0;j<4;++j){
-            const float a=gameTime*9+j*1.7f;
-            particle(eye+Vec3(std::sin(a)*9,std::sin(a*.6f)*2.5f,std::cos(a*1.3f)*9),{14,.3f,6},{.74f,.52f,.28f},.6f,.45f,false);
-        }
         for(int i=0;i<DeathRaceState::TRAPS;++i){
             const bool on=hazard::active(race,i);const auto zone=hazard::zone(i);
             if(on&&!raceRt.trapWasActive[i]){
@@ -179,7 +170,7 @@ void Game::deathRaceRushEffects(float dt){
                         {0,water?-4.f:2.5f,0},water?Vec3(.45f,.65f,.85f):Vec3(.62f,.45f,.28f),.8f,.7f,false);}
             }
         }
-    }else raceRt.storm=0;
+    }
     for(int t=0;t<race.carCount;++t){
         const auto& c=raceRt.visual[t];const auto& r=c.rush;const auto& before=raceRt.effects[t].rush;
         if(!first){
