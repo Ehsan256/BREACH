@@ -89,13 +89,14 @@ void deathRaceNativeProbe(Game& g,float){
         if(mode=="revenge"){c.rush.revenge=7;g.raceRt.revengeBanner=1.3f;}
     }
     if(cockpit){c.speed=mode=="cockpit-brake"?8:24;c.acceleratorPedal=mode=="cockpit-brake"?0:1;c.brakePedal=mode=="cockpit-brake"?1:0;c.steer=mode=="cockpit-brake"?-.65f:.65f;c.nitro=65;c.braking=mode=="cockpit-brake";}
-    // Sunscorch scenes: behind the wheel on the road, under a trap, finish card.
-    const bool canyon=mode=="canyon"||mode=="trap"||mode=="stats";
+    // Sunscorch scenes: behind the wheel on the road, in the storm, under a trap, finish card.
+    const bool canyon=mode=="canyon"||mode=="storm"||mode=="trap"||mode=="stats";
     if(canyon){
-        const float d=mode=="trap"?hazard::zone(0).distance-30:130.f;
+        const float d=mode=="trap"?hazard::zone(0).distance-30:mode=="storm"?520.f:130.f;
         for(int j=0;j<2;++j){auto& subject=g.race.cars[j];const auto road=deathRaceTrackAt(d+j*13);
             subject.pos=road.pos+Vec3(-road.tangent.z,0,road.tangent.x)*(j?2.6f:-2.6f);subject.yaw=std::atan2(-road.tangent.x,-road.tangent.z);subject.speed=0;subject.vel={};subject.passed=int(d*DEATH_RACE_GATES/deathRaceTrackLength());}
         g.race.time=30;
+        if(mode=="storm"){const float len=deathRaceTrackLength();g.race.time=std::fmod(d+90-len*.5f+len,len)/hazard::stormSpeed;g.raceRt.storm=1;}
         if(mode=="trap"){g.race.trapAt[0]=g.race.time-1.4f;}
         if(mode=="stats"){g.race.phase=DR_FINISHED;g.race.winner=0;g.race.cars[0].stats={39.5f,1284,96.4f,0,57,3};g.race.cars[1].stats={37.1f,902,101.2f,0,41,2};}
     }

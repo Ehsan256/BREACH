@@ -20,6 +20,7 @@ struct DeathRaceRuntime {
     std::string pending;
     float fxClock=0,viewFov=0,viewRoll=0,noticeTime=0;
     float warnAt=-9,stuckSince=-1; // road-recovery notices
+    float storm=0;                 // camera inside the sandstorm, 0..1
     bool trapWasActive[DeathRaceState::TRAPS]={};
     Vec3 viewOffset;
     std::string notice;

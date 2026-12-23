@@ -451,6 +451,6 @@ void deathRaceCanyonDefine(MapDef& d){
     circuit::Scope scope(circuit::CANYON);
     d.key="death_race_canyon";d.name="SUNSCORCH CANYON";d.build=buildDeathRaceLevel;d.bounds={-170,-520,170,545};d.modes=MM_TDM|MM_PRACTICE;
     d.light={{.72f,.56f,.40f},.0022f,normalize(Vec3(-.48f,.66f,.34f)),{1.34f,1.16f,.90f},{.34f,.30f,.27f},0.f,false,0,1.f,9,1.f};
-    d.meta={"amb_desert_wind_sand","thumb_desert","Mesa switchbacks, a gorge jump and mine shortcuts. Shootable traps wait beside the road.","race|desert|team|vehicle"};
+    d.meta={"amb_desert_wind_sand","thumb_desert","Mesa switchbacks, a gorge jump and mine shortcuts. A living sandstorm roams the lap and shootable traps wait beside the road.","race|desert|team|vehicle"};
     defineRaceRules(d);
 }

@@ -41,6 +41,8 @@ Hold **Backspace for 0.8 seconds** while travelling under 8 m/s (or while rolled
 
 The second circuit is an S-bending desert loop with the same lap rules, gates, pickups, boost pads and crew abilities. Its five side roads are Salt Flat (left, low grip), Old Trestle (left, wooden barriers), Mesa Ledge (right, elevated), Gorge Jump (left) and Mine Shaft (left). One ore train crosses the main road.
 
+**Living sandstorm.** A 320 metre wall of sand travels the lap at 14 m/s. Inside it the air turns thick and Nitro charges 7 points per second faster. Its position comes from the race clock, so every PC sees the same storm; the minimap and a "STORM FRONT" badge show it coming.
+
 **Shootable traps.** Three red targets stand beside the main road: a rockslide, a water tower and a dynamite charge. After weapons are live, either seat can set one off with bullets or a rocket. One second of warning, then six seconds of hazard: rocks (14% hull, heavy slowdown), flooded road (a skid), or a blast (10% hull, two seconds of Nitro jam). A trap hits each car once per activation, including the crew that fired it, and re-arms when the leader starts a new lap. Cars on a side road are safe.
 
 ## Race stats
@@ -126,7 +128,7 @@ Ten synthesized cues cover the engine, Nitro, wind, skids, tire impacts, fuse be
 
 - `src/death_race.cpp` / `.h`: driving, Nitro, components, collisions, recovery, gates and stats.
 - `src/death_race_circuit.cpp` / `.h`: everything that differs between the two maps. The active circuit is chosen from the map id.
-- `src/death_race_hazards.cpp` / `.h`: shootable traps.
+- `src/death_race_hazards.cpp` / `.h`: sandstorm and traps.
 - `src/death_race_track.cpp` defines the pickup layout, per-crew collection and winter surface rules.
 - `src/death_race_arcade.cpp` calculates pursuit, slipstream, drift rewards, crew abilities, event timing, split gates and ring crossings.
 - `src/death_race_rush.cpp` manages Hot Potato, towing, oil, revenge, the final lap, next-gate guidance, the fair reset and main-road boost pads.

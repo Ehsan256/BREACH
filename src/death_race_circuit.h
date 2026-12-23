@@ -27,7 +27,7 @@ struct Def {
     std::array<float,9> pickups;
     std::array<Span,2> slippery,drifted;       // low grip / deep edge drift
     std::array<BoostPad,4> pads;               // distance as fraction
-    bool hazards;                              // shootable traps
+    bool hazards;                              // living sandstorm + shootable traps
     const char* slipperyNotice,*driftNotice;
 };
 const Def& def(int id);
