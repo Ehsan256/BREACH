@@ -360,18 +360,19 @@ int runGunshipNetTests(Game&) {
     ck("host refuses a third sortie and a fifth strike",!c.gunshipActive()&&h.gunship.flights[cid].id==secondFlight&&h.gunship.flights[cid].shots==0&&c.grenadeCount(GT_GUNSHIP)==0);
     float selfImpact=0;for(const auto& s:h.air.strikes)if(s.owner==cid&&length(s.pos-body)<.1f)selfImpact=std::max(0.f,s.bombs[0].impactAt-s.age);advance(selfImpact+.15f);
     ck("already-fired ordnance kills the full-health caller after camera exit",c.player.health==0&&c.state==ST_DEAD&&!h.pvpm.find(cid)->alive);
-    advance(2.2f);ck("real two-second respawn grants exactly two new client sorties",c.airLife(cid)>life&&c.grenadeCount(GT_GUNSHIP)==2&&c.state==ST_PLAY);
+    advance(.3f);h.pressed[VK_SPACE]=h.state==ST_DEAD;c.pressed[VK_SPACE]=true;step(.02f);h.pressed[VK_SPACE]=c.pressed[VK_SPACE]=false;advance(2.2f);ck("real two-second respawn grants exactly two new client sorties",c.airLife(cid)>life&&c.grenadeCount(GT_GUNSHIP)==2&&c.state==ST_PLAY);
     c.gunshipLaunch();drain(200);advance(GUNSHIP_LINK_TIME+.1f);ck("new-life client can link again",c.gunshipActive());
     h.pvpm.find(cid)->protectUntil=0;h.pvpm.find(cid)->armor=0;h.pvpSyncVitals(cid);drain(100);
     const Vec3 seatedBody=c.player.pos;const float seatedYaw=c.gunshipLocalFlight()?c.gunshipLocalFlight()->bodyYaw:0;const Mat4 seatedRoot=Mat4::translation(seatedBody)*Mat4::rotationY(seatedYaw);
     h.player.pos=seatedRoot.transformPoint({8,0,-.7f});h.player.vel={};h.player.crouched=false;h.player.eye=1.7f;h.curWeapon=W_GARAND;h.aiming=true;h.adsT=1;h.bloom=0;h.weapons[W_GARAND].mag=8;h.weapons[W_GARAND].reloading=false;h.weapons[W_GARAND].switchTimer=0;publish();
     auto shoot=[&](Vec3 target){Vec3 direction=normalize(target-h.cameraPos());h.player.yaw=std::atan2(-direction.x,-direction.z);h.player.pitch=std::asin(clampf(direction.y,-1,1));h.player.recoilYaw=h.player.recoilPitch=0;h.weapons[W_GARAND].cooldown=0;h.bloom=0;h.tryFire();drain(150);};
+    ck("host is alive to take the seated shots",h.state==ST_PLAY&&h.pvpm.find(hid)->alive);
     shoot(seatedBody+Vec3(0,1.85f,0));ck("real hitscan above a seated head misses the old standing hitbox",c.player.health==100);
     shoot(seatedRoot.transformPoint({0,.25f,-.7f}));logLine("[gunshipnet] seated leg shot yaw=%.3f health=%.2f",seatedYaw,c.player.health);ck("real hitscan can hit the seated operator's extended legs",c.player.health>0&&c.player.health<100);
     Enemy pose;pose.pos=seatedBody;pose.yaw=c.gunshipLocalFlight()?c.gunshipLocalFlight()->bodyYaw:0;pose.operatorId=2;pose.operatorWeapon=c.curWeapon;pose.worldWarFaction=c.net.myTeam();pose.gunshipOperator=true;pose.gunshipSit=pose.animCrouch=1;pose.passive=true;
     shoot(enemyHeadMatrix(pose,h.gameTime).transformPoint({0,.20f,0}));advance(.1f);
     ck("real headshot kills the linked body and every peer exits its operator state",c.state==ST_DEAD&&!c.gunshipActive()&&!h.gunshipOperator(cid)&&!a.gunshipOperator(cid));
-    advance(2.2f);c.gunshipLaunch();drain(200);ck("client sortie starts before disconnect test",c.gunshipActive());c.net.leave();drain(600);advance(.1f);
+    advance(.3f);c.pressed[VK_SPACE]=true;step(.02f);c.pressed[VK_SPACE]=false;advance(2.2f);c.gunshipLaunch();drain(200);ck("client sortie starts before disconnect test",c.gunshipActive());c.net.leave();drain(600);advance(.1f);
     ck("disconnect ends the abandoned aircraft control state",!h.gunshipOperator(cid)&&!a.gunshipOperator(cid)&&!c.gunshipActive());
     h.pvpStart(PVP_EVOLUTION);drain(700);ck("Gun Game match transition removes flights and disables C130",h.gunship.flights.empty()&&a.gunship.flights.empty()&&h.grenadeCount(GT_GUNSHIP)==0&&a.grenadeCount(GT_GUNSHIP)==0);
     // A fresh match isolates remote kill attribution from the earlier self/team

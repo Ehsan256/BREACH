@@ -55,7 +55,7 @@ int runCastelNetTests(Game&) {
     check("carrier death resets the flag on host client and late observer",!h.pvpm.find(cid)->alive&&c.state==ST_DEAD&&h.pvpm.castleCarrier[0]<0&&c.pvpm.castleCarrier[0]<0&&o.pvpm.castleCarrier[0]<0);
     const int oldLife=c.pvpAppliedLife;advance(1.7f);
     check("remote carrier death does not bypass respawn delay",c.state==ST_DEAD&&c.pvpAppliedLife==oldLife);
-    advance(.5f);
+    c.pressed[VK_SPACE]=true;step(.02f);c.pressed[VK_SPACE]=false;advance(.7f);   // respawns are requested, never automatic
     if(const auto* peer=h.net.findById(cid))logLine("[castelnet] respawn state=%d life=%d previous=%d local=(%.2f,%.2f,%.2f) host=(%.2f,%.2f,%.2f) ownerLife=%d flag=%d",(int)c.state,c.pvpAppliedLife,oldLife,c.player.pos.x,c.player.pos.y,c.player.pos.z,h.pvpm.find(cid)->pos.x,h.pvpm.find(cid)->pos.y,h.pvpm.find(cid)->pos.z,peer->ownerLife,h.pvpm.castleCarrier[0]);
     check("remote respawn remains in own castle with flag reset",c.state==ST_PLAY&&c.pvpAppliedLife>oldLife&&h.pvpm.rules->castleHome(1,c.player.pos)&&h.pvpm.castleCarrier[0]<0);
     place(c,blue);check("new life must physically collect the flag again",h.pvpm.castleCarrier[0]==cid&&c.pvpm.castleCarrier[0]==cid);

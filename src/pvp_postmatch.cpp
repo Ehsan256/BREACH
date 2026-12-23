@@ -2,6 +2,7 @@
 #include "hud_layout.h"
 #include "pad.h"
 #include "mapdef.h"
+#include "level_pool.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -209,7 +210,7 @@ void Game::pvpPostUpdate(float dt) {
             auto& lobby=pvpPost.lobby;
             lobby.maps.push_back(mapIndex);                       // always a rematch, plus two others that vary from match to match
             std::vector<int> others;
-            for(int i=0;i<mapDefCount();i++)if(i!=(int)mapIndex&&available(i,pvpm.mode,mapIndex))others.push_back(i);
+            for(int i=0;i<mapDefCount();i++)if(i!=(int)mapIndex&&available(i,pvpm.mode,mapIndex)&&!(net.active()&&i==poolMapId()))others.push_back(i);   // Pool Day is a local install friends may lack
             unsigned roll=(unsigned)pvpm.epoch*2654435761u^(unsigned)mapIndex*40503u;
             while(!others.empty()&&lobby.maps.size()<3) {
                 const size_t at=(roll>>8)%others.size();
@@ -223,8 +224,8 @@ void Game::pvpPostUpdate(float dt) {
         auto& lobby=pvpPost.lobby;
         const auto rosterSize=lobby.p.size();
         if(net.active()) {
-            for(const auto& p:net.players())lobby.add(p.id,p.team);
-            lobby.p.erase(std::remove_if(lobby.p.begin(),lobby.p.end(),[&](const auto& p){return !net.findById(p.id);}),lobby.p.end());
+            for(const auto& p:net.players())if(!p.disconnected)lobby.add(p.id,p.team);   // a lost link must not hold up the rematch; it is added again on return
+            lobby.p.erase(std::remove_if(lobby.p.begin(),lobby.p.end(),[&](const auto& p){const auto* peer=net.findById(p.id);return !peer||peer->disconnected;}),lobby.p.end());
         } else if(const auto* p=pvpm.find(pvpLocalId()))lobby.add(p->id,p->team);
         if(rosterSize!=lobby.p.size())pvpPost.sync=0;
         if(serverEnabled())lobby.setReady(pvpLocalId(),true);

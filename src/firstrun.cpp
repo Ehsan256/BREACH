@@ -56,7 +56,7 @@ FirstRunNotice firstRunPrepare(bool firstRun, bool crashed, int width, int heigh
              width, height, gpu ? gpu : "an unknown GPU", q[quality < 0 ? 0 : (quality > 3 ? 3 : quality)]);
     n.body += msg;
     n.askFirewall = st == 1 && fileExists(n.script);
-    if (n.askFirewall) n.body += "LAN play needs a Windows Firewall rule (UDP 25900, private networks only), which requires administrator rights. Windows will ask for your permission. You can also run allow-lan-firewall.ps1 yourself later.";
+    if (n.askFirewall) n.body += "LAN play needs a Windows Firewall rule (UDP 25900, only for PCs on your own network), which requires administrator rights. Windows will ask for your permission. You can also run allow-lan-firewall.ps1 yourself later.";
     return n;
 }
 

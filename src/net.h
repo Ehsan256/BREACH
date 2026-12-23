@@ -17,7 +17,7 @@
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
     static const int UPG_LINE_MAX = 400;   // longest weapon-upgrade line: one level per weapon slot (128) is ~265 characters
-    static const int NET_PROTO = 111;    // 111: four-gun loadouts together with the 110 Death Race formats. 109: stable rebuild (docs/ARCHITECTURE.md); above every number the withdrawn 100-108 builds used. All players need the same build.
+    static const int NET_PROTO = 111;    // 111: four-gun loadouts together with the 110 Death Race formats. 109: stable rebuild; above every number the withdrawn 100-108 builds used. All players need the same build.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
 // "lost" after 8 s. Vehicle payloads are bounded to 1400 bytes (2048-byte receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -27,6 +27,10 @@ static const int NET_REL_MAX = 48;
 static const float NET_MOVE_INTERVAL = 1.f / 30;   // "P" snapshots
 static const float NET_BOT_TIMEOUT = 3.0f;   // client: a bot absent from the snapshots this long is a ghost and is removed
 static const float NET_PLAYER_TIMEOUT = 6.0f; // client: a remote player the host stopped reporting
+// A PC that builds a large map answers nothing for up to ~10 s (longer when slow), so silence alone must not end a session quickly.
+static const float NET_HOST_SILENCE = 15.0f;     // client: the host said nothing for this long = reconnecting
+static const float NET_PEER_SILENCE = 12.0f;     // host: this player is marked disconnected (body stays, slot reserved)
+static const float NET_SLOT_GRACE = 45.0f;       // host: the reserved slot is released
 
 // Team power-ups (Q / D / G) and replicated enemy projectiles (E). Plain structs + pure encode/decode helpers so they can be unit tested.
 struct NetPU   { int type = 0, t = 0, max = 0; };                       // t / max in deciseconds

@@ -527,6 +527,8 @@ int runExtractionNetTests(Game& g) {
         int rounds=std::min(3,EX_AMMO[w].cap);g.extractionAmmoGrant(hidAmmo,w,rounds);g.extractionAmmoGrant(cidAmmo,w,rounds);
     }
     for(int i=0;i<35;i++)tick();
+    int usable=0;for(int w=0;w<STANDARD_WEAPON_COUNT;w++)usable+=WEAPONS[w].kind!=1&&!isRemovedWeapon(w);
+    if(g.exAmmo.accounts[cidAmmo].special>=STANDARD_WEAPON_COUNT)usable++;
     bool networkInventory=true,networkReload=true,networkFire=true;int networkWeapons=0;
     for(int w=0;w<MODERN_WEAPON_COUNT;w++) {
         bool compatible=exAmmoCompatible(g.exAmmo.accounts[cidAmmo],w);
@@ -545,7 +547,7 @@ int runExtractionNetTests(Game& g) {
         g.tryFire();c.tryFire();networkFire&=g.weapons[w].mag+g.weapons[w].reserve==hostRounds-1&&c.weapons[w].mag+c.weapons[w].reserve==clientRounds-1;
         g.grenadesList.clear();c.grenadesList.clear();networkWeapons++;
     }
-    check("all ten usable LAN ammunition types reach the host and client HUD inventories",networkWeapons==10&&networkInventory);
+    check("every usable LAN ammunition type reaches the host and client HUD inventories",networkWeapons==usable&&usable>=9&&networkInventory);
     check("host and remote reloads preserve every granted weapon's total rounds",networkReload);
     check("host and remote actual firearms each consume one round after a granted reload",networkFire);
     for(int i=0;i<35;i++)tick();
@@ -704,7 +706,7 @@ int runExtractionNetTests(Game& g) {
     for(int i=0;i<25;i++)tick();
     check("host restart resets the client after failure",g.ex.epoch>previous&&c.ex.epoch==g.ex.epoch&&!c.ex.result&&c.state==ST_PLAY);
     g.net.setTestImpairment(1,0);g.net.leave();g.net.setTestImpairment(0,0); // a crash: no goodbye reaches the client
-    c.net.update(0);c.net.m_lastHost-=8.1f;c.net.update(0);c.extractionUpdate(.05f);
+    c.net.update(0);c.net.m_lastHost-=NET_HOST_SILENCE+.1f;c.net.update(0);c.extractionUpdate(.05f);
     check("temporary host loss preserves mission while reconnect grace remains",c.net.status()==NET_LOST&&!c.ex.result);
     c.net.m_reconnectStarted-=20.1f;c.net.update(0);c.extractionUpdate(.05f);
     check("host loss ends the client mission explicitly",c.ex.result==2&&c.ex.reason==3);

@@ -457,13 +457,14 @@ void netBroadcastTargets(int port, std::vector<sockaddr_in>& out, std::vector<in
     }
     if (rc != NO_ERROR) return;
 
-    const auto addLocal = [&](in_addr addr, bool preferred) {
+    std::vector<unsigned> ranks;   // the address shown to friends comes first: a real adapter with a gateway, then the lowest route metric
+    const auto addLocal = [&](in_addr addr, unsigned rank) {
         const bool duplicate=std::any_of(localAddresses.begin(),localAddresses.end(),[&](in_addr existing){
             return addr.s_addr==existing.s_addr;
         });
         if (duplicate) return;
-        if (preferred) localAddresses.insert(localAddresses.begin(),addr);
-        else localAddresses.push_back(addr);
+        const size_t at=std::upper_bound(ranks.begin(),ranks.end(),rank)-ranks.begin();
+        ranks.insert(ranks.begin()+at,rank);localAddresses.insert(localAddresses.begin()+at,addr);
     };
     for (IP_ADAPTER_ADDRESSES* a = (IP_ADAPTER_ADDRESSES*)buf.data(); a; a = a->Next) {
         if (a->OperStatus != IfOperStatusUp) continue;
@@ -476,7 +477,8 @@ void netBroadcastTargets(int port, std::vector<sockaddr_in>& out, std::vector<in
             unsigned int mask = 0xFFFFFFFFu << (32 - prefix);
             unsigned int bcast = (ip & mask) | ~mask;
             if ((ip >> 24) == 127 || !ip) continue;
-            addLocal(local,a->FirstGatewayAddress && (ip>>16)!=0xA9FE);
+            const bool real=a->IfType==IF_TYPE_ETHERNET_CSMACD||a->IfType==IF_TYPE_IEEE80211;   // not a VPN tunnel
+            addLocal(local,(a->FirstGatewayAddress&&(ip>>16)!=0xA9FE?0u:1u<<30)+(real?0u:1u<<29)+std::min<unsigned>(a->Ipv4Metric,1u<<28));
             char txt[32];
             snprintf(txt, sizeof(txt), "%u.%u.%u.%u", (bcast >> 24) & 255, (bcast >> 16) & 255, (bcast >> 8) & 255, bcast & 255);
             sockaddr_in addr = mkAddr(txt, port);
@@ -495,7 +497,7 @@ void netBroadcastTargets(int port, std::vector<sockaddr_in>& out, std::vector<in
                     if (b[0] == 127 || (b[0] == 169 && b[1] == 254)) continue;
                     in_addr local{};
                     std::memcpy(&local,*p,sizeof(local));
-                    addLocal(local,false);
+                    addLocal(local,0);
                     char ip[32];
                     snprintf(ip, sizeof(ip), "%d.%d.%d.255", b[0], b[1], b[2]);
                     out.push_back(mkAddr(ip, port));
@@ -1188,8 +1190,8 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         m_authNonce = line + 5; m_joinNext = 0;                      // HELLO again at once, now with the proof
         return;
     }
-    if (strncmp(line, "OFFER", 5) == 0 && m_role == NET_CLIENT) {
-        if(m_status==NET_READY || (m_joinDirect && (from.sin_addr.s_addr!=m_joinTarget.sin_addr.s_addr || from.sin_port!=m_joinTarget.sin_port)))return;
+    if (strncmp(line, "OFFER", 5) == 0 && m_role == NET_CLIENT) {   // a host on both cable and Wi-Fi may answer from its other address
+        if(m_status==NET_READY || (m_joinDirect && from.sin_port!=m_joinTarget.sin_port))return;
         if (!m_haveHost) logLine("net: host found, handshaking");
         m_hostAddr = from;
         m_haveHost = true;
@@ -1252,6 +1254,8 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         m_status = NET_FAILED;
         m_statusText = strstr(line,"resume") ? "RECONNECT GRACE EXPIRED" : (strstr(line, "version") ? "VERSION MISMATCH - UPDATE BREACH ON BOTH PCS" : (strstr(line, "password") ? "WRONG PASSWORD" : (strstr(line, "banned") ? "YOU ARE BANNED FROM THIS SERVER" : "HOST REFUSED - SERVER FULL")));
         if(strstr(line,"roster"))m_statusText="ARSENAL MISMATCH - USE THE SAME BUILD";
+        if(strstr(line,"transfer"))m_statusText="THE HOST IS CHANGING - TRY AGAIN IN A MOMENT";
+        if(strstr(line,"password")){m_joinPw.clear();g_netNeedPassword=true;}   // a password typed for another host must not block this one: ask again
         m_joinPhase = 0;
         return;
     }
@@ -1272,11 +1276,14 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         NetPlayer* reclaim=nullptr;
         if(helloFields>=5&&strcmp(resume,"-")) {
             for(const auto& key:m_resumeKeys)if(key.second==resume){reclaim=find(key.first);break;}
-            if(!reclaim||now-reclaim->lastHeard>27.f){sendTo(from,"DENY resume");return;}
+            if(!reclaim||now-reclaim->lastHeard>NET_SLOT_GRACE){sendTo(from,"DENY resume");return;}
             // A bearer credential may reclaim a stale body, never replace a healthy live connection.
             if(!known&&!reclaim->disconnected&&now-reclaim->lastHeard<2.f){sendTo(from,"DENY resume");return;}
         }
-        if (!known && !reclaim && (int)m_peers.size() >= m_maxPlayers - 1) {sendTo(from,"DENY full");return;}
+        // A game that crashed and was restarted has no resume key: its silent old body must not keep the seat or force the name "NAME2".
+        const auto leftBehind=[&]{size_t i=0;while(i<m_players.size()&&(m_players[i].local||!m_players[i].disconnected||m_players[i].addr.sin_addr.s_addr!=from.sin_addr.s_addr||_stricmp(m_players[i].name.c_str(),helloName)))i++;return i;};
+        const bool restarted=!known&&!reclaim&&leftBehind()<m_players.size();
+        if (!known && !reclaim && !restarted && (int)m_peers.size() >= m_maxPlayers - 1) {sendTo(from,"DENY full");return;}
         if (!known && !reclaim && !m_password.empty()) {     // A resume credential was issued only after the original password check.
             std::pair<float, int>& pf = m_pwFail[from.sin_addr.s_addr];
             if (now - pf.first > 60.0f) { pf.first = now; pf.second = 0; }
@@ -1297,6 +1304,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             if(changed)m_joinedTotal++;
             known=true;
         }
+        if (restarted) removePlayerByIndex(leftBehind(), "restarted and joined again");   // only after the password check
         if (!known) { m_peers.push_back(from); m_joinedTotal++; }
         int id = 0, team = 0;
         char nm[24] = {0};
@@ -2339,19 +2347,19 @@ void Net::update(float) {
         // drop clients that stopped talking (crashed / unplugged) so they don't linger and soak up bandwidth
         for (size_t i = 0; i < m_players.size();) {
             NetPlayer& p = m_players[i];
-            if (!p.local && now - p.lastHeard > 27.0f) removePlayerByIndex(i, "reconnect grace expired");
-            else if(!p.local&&now-p.lastHeard>12.f){if(!p.disconnected){p.disconnected=true;sendRel(p.addr,"RCS");}i++;}
+            if (!p.local && now - p.lastHeard > NET_SLOT_GRACE) removePlayerByIndex(i, "reconnect grace expired");
+            else if(!p.local&&now-p.lastHeard>NET_PEER_SILENCE){if(!p.disconnected){p.disconnected=true;sendRel(p.addr,"RCS");}i++;}
             else i++;
         }
     } else {
-        if (now - m_lastHost > 8.0f) {
+        if (now - m_lastHost > NET_HOST_SILENCE) {
             m_status = NET_LOST;
             m_statusText = "RECONNECTING - YOUR BODY REMAINS VULNERABLE";
             if(!m_reconnectStarted)m_reconnectStarted=now;
         }
         m_bots.prune(now, NET_BOT_TIMEOUT);                         // ghost bots: killed / despawned on the host, the packets that said so were lost
         for (size_t i = 0; i < m_players.size();) {                 // ghost players: the host stopped listing them
-            if (!m_players[i].local && now - m_players[i].lastHeard > NET_PLAYER_TIMEOUT) { logLine("net: player %d dropped (not reported by the host)", m_players[i].id); m_players.erase(m_players.begin() + i); }
+            if (!m_players[i].local && now - m_lastHost < 2.0f && now - m_players[i].lastHeard > NET_PLAYER_TIMEOUT) { logLine("net: player %d dropped (not reported by the host)", m_players[i].id); m_players.erase(m_players.begin() + i); }
             else i++;
         }
     }

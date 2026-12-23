@@ -147,13 +147,13 @@ int runWorldWarNetTests(Game&){
     for(int w=W_GARAND;w<=W_MP40;w++){
         Game& shooter=w<W_KAR98?h:c;Game& victim=w<W_KAR98?c:h;
         requestRespawns();advance(4.2f);shooter.player.pos=lane;victim.player.pos=lane+Vec3(0,0,-6);
-        shooter.player.yaw=0;shooter.player.pitch=.035f;victim.player.yaw=PI;victim.player.pitch=0;
+        shooter.player.yaw=0;shooter.player.pitch=-.05f;victim.player.yaw=PI;victim.player.pitch=0;
         for(auto* g:{&h,&c}){g->clearGameplayInput();g->player.vel={};g->netPushLocal();}drain(180);
         shooter.switchWeapon(w);advance(.45f);shooter.netPushLocal();drain(140);
         int sid=shooter.net.myId(),vid=victim.net.myId(),before=h.pvpm.find(sid)->kills;
         int attacks=0;
         for(;attacks<9&&h.pvpm.find(vid)->alive;attacks++){
-            shooter.player.yaw=0;shooter.player.pitch=.035f;shooter.player.recoilPitch=shooter.player.recoilYaw=0;
+            shooter.player.yaw=0;shooter.player.pitch=-.05f;shooter.player.recoilPitch=shooter.player.recoilYaw=0;
             shooter.aiming=true;shooter.adsT=1;shooter.bloom=0;shooter.netPushLocal();drain(60);
             shooter.tryFire();advance(.12f);
             if(h.pvpm.find(vid)->alive)advance(60.f/WEAPONS[w].rpm+.03f);

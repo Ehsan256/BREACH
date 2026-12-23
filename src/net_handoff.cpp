@@ -144,5 +144,7 @@ void Net::handoffTick(float now) {
         }
         s.validated=true;
     }
+    // The others contact the next host on a port it never opened: greeting them first lets their packets through its Windows Firewall.
+    if(m_id==s.target&&now>=s.nextSend)for(const auto&entry:s.members)if(entry.first!=m_id)sendTo(entry.second.player.addr,"PUNCH");
     if(now>=s.nextSend){s.nextSend=now+.10f;if(s.reachable){s.ready=true;sendTo(s.oldAddress,"NHA "+s.transaction+" "+std::to_string(m_id)+" "+s.token);}else sendTo(s.candidate,"NHP "+s.transaction+" "+std::to_string(m_id)+" "+s.token);}
 }

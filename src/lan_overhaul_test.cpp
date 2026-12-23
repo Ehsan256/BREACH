@@ -77,7 +77,7 @@ int runLanOverhaulTests(Game& host) {
     for(int i=0;i<60;i++){a.player.pos.x=i*.06f;pump(12);auto p=b.net.findById(a.net.myId());if(p){if(std::fabs(p->rx-prior)>.001f)seen++;if(std::fabs(p->rx-p->x)>.005f)between++;prior=p->rx;}}
     check("actual client-to-host-to-client motion advances between incoming poses",seen>35 && between>30);
     pump(350);auto p=b.net.findById(a.net.myId());check("remote stop converges without modifying local position",p && std::fabs(p->rx-a.player.pos.x)<.025f && std::fabs(a.player.pos.x-3.54f)<.01f);
-    for(int weapon:{W_ARSENAL_SP_01,W_ARSENAL_SP_03}) {
+    for(int weapon:{W_ARSENAL_SP_01}) {   // SP-03 is withdrawn, the host refuses it
         recover();a.curWeapon=weapon;pump(180);host.throwRate[a.net.myId()]=0;host.launcherFireRate[{a.net.myId(),weapon}]=0;
         Grenade request;request.impact=true;request.sourceWeapon=weapon;request.pos={0,1.4f,-.6f};request.origin=request.pos;
         request.vel={0,0,-110};request.fuse=3.8f;request.radius=9.9f;request.dmg=9999;request.selfDmg=999;

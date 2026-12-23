@@ -93,7 +93,7 @@ int runNightCityTests(Game&){
     roles(false);place(h,{0,0,25});place(c,{-18,4,6});place(o,{5,0,25});
     h.nightCity.roomStarted.fill(-1);h.nightCity.sync=0;drain(150);
     check("infected entry does not start the room timer",h.nightCity.roomStarted[0]<0);
-    h.pvpm.find(hid)->alive=false;place(h,{-18,4,6});drain(100);
+    h.pvpm.find(hid)->alive=false;h.pvpm.find(hid)->respawnAt=-1;place(h,{-18,4,6});drain(100);
     check("dead human does not start the room timer",h.nightCity.roomStarted[0]<0);
     h.pvpm.find(hid)->alive=true;h.infectionBroadcastState();drain(100);
     const float start=h.nightCity.roomStarted[0];

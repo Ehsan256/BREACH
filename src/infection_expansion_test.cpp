@@ -29,9 +29,10 @@ int runInfectionExpansionTests(Game& game){
     }
     game.pvpStop();game.net.leave();
     game.state=ST_MENU;game.mu.page=PG_MAPS;game.gameMode=MODE_DEATHMATCH;game.pvpSel=PVP_INFECTION;
-    std::vector<MenuRow> rows;game.menuBuildRows(rows);bool offered=true;
-    for(int map:{25,26,31,33})offered&=std::any_of(rows.begin(),rows.end(),[&](const auto& row){return row.id==RID_MAP0+map;});
-    check("map browser offers Cookie Land, Palace, Train and separate Snow arena",offered);
+    std::vector<MenuRow> rows;game.menuBuildRows(rows);
+    const auto listed=[&](const char* key){const auto* map=mapDefByKey(key);return map&&std::any_of(rows.begin(),rows.end(),[&](const auto& row){return row.id==RID_MAP0+map->id;});};
+    check("map browser offers the Infection maps and the separate Snow arena",listed("street")&&listed("night")&&listed("frostlight_infected"));
+    check("map browser leaves out the arenas Infection does not use",!listed("cookie_land")&&!listed("wooden_palace")&&!listed("the_train")&&!listed("skyfall"));
     game.mu.page=PG_MULTI;rows.clear();game.menuBuildRows(rows);
     check("multiplayer setup exposes personal infected form selection",std::any_of(rows.begin(),rows.end(),[](const auto& row){return row.id==RID_INFECTION_CLASS&&row.enabled;}));
     const auto* map=mapDefByKey("foundry");if(!map)return 1;
@@ -119,11 +120,13 @@ int runInfectionExpansionNetTests(Game&){
         h.player.pos={0,0,-6};c.player.pos={};c.player.yaw=c.player.pitch=0;peers[2]->player.pos={20,0,-20};peers[3]->player.pos={-20,0,-20};
         for(auto& g:peers){g->colliders.clear();g->ballisticWorld.clear();g->buildCollisionGrid();g->player.vel={};g->netPushLocal();}drain(350);
         for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}h.pvpm.find(h.net.myId())->health=100;h.pvpSyncVitals(h.net.myId());
-        const int life=h.pvpm.find(cid)->life;c.net.sendModeInput("MI IS "+std::to_string(h.pvpm.epoch)+" "+std::to_string(life)+" 1");drain(250);check("remote G request creates exactly one projectile on host",h.pvpm.infection.spit.size()==1);
+        // request id, yaw, pitch, then the mouth position the aim was taken from
+        auto spit=[&](int life){c.net.sendModeInput("MI IS "+std::to_string(h.pvpm.epoch)+" "+std::to_string(life)+" 1 0 0 0 1.45 0");};
+        const int life=h.pvpm.find(cid)->life;spit(life);drain(250);check("remote G request creates exactly one projectile on host",h.pvpm.infection.spit.size()==1);
         advance(.65f);drain(300);const float hp=h.pvpm.find(h.net.myId())->health;bool healthSame=hp==70;
         for(auto& g:peers){auto* p=g->pvpm.find(h.net.myId());healthSame&=p&&std::fabs(p->health-hp)<.01f;}
         check("host-traced remote poison hit delivers identical health to all peers",healthSame);
-        c.net.sendModeInput("MI IS "+std::to_string(h.pvpm.epoch)+" "+std::to_string(life)+" 1");drain(150);check("duplicate LAN request cannot emit another spit",h.pvpm.infection.spit.size()==1);
+        spit(life);drain(150);check("duplicate LAN request cannot emit another spit",h.pvpm.infection.spit.size()==1);
         c.player.pos={0,0,0};h.player.pos={0,0,-2};c.netPushLocal();h.netPushLocal();drain(250);h.pvpm.find(h.net.myId())->health=20;
         check("class claw can lethally convert the host",h.pvpDamage(cid,h.net.myId(),1,false,{},-2));advance(2.5f);bool lifeSame=true;
         for(auto& g:peers){auto* p=g->pvpm.find(h.net.myId());lifeSame&=p&&p->alive&&p->team==INFECTION_INFECTED&&p->life==h.pvpm.find(h.net.myId())->life;}

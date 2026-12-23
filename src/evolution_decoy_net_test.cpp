@@ -87,7 +87,7 @@ int runEvolutionDecoyNetTests(Game&) {
     place(o,{0,0,-15});advance(.4f);h.pvpm.find(oid)->protectUntil=0;
     const Vec3 through=c.evoDecoy.owners[oid].pos+Vec3(0,1.3f,0)-c.cameraPos();
     c.player.yaw=std::atan2(-through.x,-through.z);c.player.pitch=std::atan2(through.y,std::sqrt(through.x*through.x+through.z*through.z));c.netPushLocal();drain(150);
-    c.weapons[c.curWeapon].cooldown=0;c.weapons[c.curWeapon].switchTimer=0;c.bloom=0;c.tryFire();
+    c.weapons[c.curWeapon].cooldown=0;c.weapons[c.curWeapon].switchTimer=0;c.bloom=0;c.aiming=true;c.adsT=1;c.tryFire();c.aiming=false;c.adsT=0;   // sighted: the first weapon of the ladder may be a wide-spreading one
     const bool passedThrough=until([&]{return h.pvpm.find(oid)->health<100&&!h.evoDecoy.owners[oid].active;});
     check("hologram does not shield a real player behind the same bullet ray",passedThrough&&h.pvpm.find(oid)->health>0&&h.pvpm.find(cid)->kills==kills&&h.pvpm.find(cid)->evolutionStage==stage);
     h.net.sendPvp(oldSnapshot,true);drain(150);
@@ -100,7 +100,7 @@ int runEvolutionDecoyNetTests(Game&) {
     check("actual transport reconnect preserves the spent charge and player life",reconnectStarted&&reconnected&&c.pvpAppliedLife==clientLife&&c.evoDecoyCharges()==0&&h.evoDecoy.owners[cid].charges==0);
     h.pvpm.find(cid)->evolutionStage++;h.pvpSyncT=0;drain(200);
     check("network promotion preserves spent decoy charge",c.evoDecoyCharges()==0);
-    h.pvpm.find(cid)->protectUntil=0;h.pvpDamage(hid,cid,1000,false,h.player.pos,0);drain(100);
+    h.pvpm.find(cid)->protectUntil=0;h.pvpDamage(hid,cid,1000,false,h.player.pos,h.pvpm.evolutionWeapon(h.pvpm.find(hid)->evolutionStage));drain(100);
     c.pressed[VK_SPACE]=true;step(.02f);c.pressed[VK_SPACE]=false;advance(2.2f);
     const bool respawned=until([&]{return c.pvpAppliedLife>clientLife&&c.evoDecoyCharges()==1;});
     check("production death and respawn grant exactly one replacement",respawned&&h.evoDecoy.owners[cid].life==c.pvpAppliedLife&&h.evoDecoy.owners[cid].charges==1);

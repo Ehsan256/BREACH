@@ -234,6 +234,7 @@ void Game::netPushLocal() {
 void Game::netReconnectApply() {
     if(!net.reconnectPending)return;
     net.reconnectPending=false;
+    if(state==ST_MENU)return;   // link restored in the lobby: there is no body yet, the lobby page carries on
     const auto& body=net.reconnectState;
     clearGameplayInput();player.vel={};player.pos={body.x,body.y,body.z};player.yaw=body.yaw;
     prt.camOn=false;prt.kc.skip();prt.kcPending.clear();

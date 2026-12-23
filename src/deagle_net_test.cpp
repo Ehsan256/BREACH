@@ -122,7 +122,7 @@ int runDeagleNetTests(Game&) {
     if(!clientRespawn){cleanup();return failed;}
     lineUp();equip(c);c.netPushLocal();drain(160);
     aim(c,h,1.15f);c.tryFire();drain(180);
-    check("client torso hitscan is host-resolved to25HP on both peers",closeEnough(h.player.health,25)&&closeEnough(h.pvpm.find(hid)->health,25)&&closeEnough(c.pvpm.find(hid)->health,25)&&c.weapons[W_DEAGLE].mag==6);
+    check("client torso hitscan is host-resolved to 2 HP on both peers",closeEnough(h.player.health,2)&&closeEnough(h.pvpm.find(hid)->health,2)&&closeEnough(c.pvpm.find(hid)->health,2)&&c.weapons[W_DEAGLE].mag==6);
     advance(.36f);aim(c,h,1.75f);c.tryFire();drain(180);
     check("client head hitscan kills host with one authoritative headshot credit",h.state==ST_DEAD&&closeEnough(h.player.health,0)&&h.pvpm.find(cid)->kills==1&&c.hfx.pvpKill.head&&c.hfx.pvpKill.newest>0&&c.weapons[W_DEAGLE].mag==5);
     const bool hostRespawn=respawn(h,hid);

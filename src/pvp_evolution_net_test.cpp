@@ -128,7 +128,7 @@ int runPvpEvolutionNetTests(Game&) {
         }
         int attacks=0;
         for(;attacks<18&&!h.pvpm.over&&h.pvpm.find(cid)->score==stage;attacks++) {
-            c.player.yaw=0;c.player.pitch=.035f;c.player.vel={};c.aiming=true;c.adsT=1;c.bloom=0;
+            c.player.yaw=0;c.player.pitch=-.05f;c.player.vel={};c.aiming=true;c.adsT=1;c.bloom=0;
             c.netPushLocal();drain(70);
             if(wi==W_KATANA){c.meleeTimer=0;c.melee();}
             else {c.weapons[wi].switchTimer=0;c.weapons[wi].cooldown=0;c.tryFire();}
@@ -250,7 +250,11 @@ int runPvpEvolutionNetTests(Game&) {
     bool botOwner=false,botImpact=false,botOnce=false;
     if(!h.enemies.empty()) {
         auto& body=h.enemies.back();const int botId=body.pvpBotId;
-        auto* racer=h.pvpm.find(botId);const int launcherStage=0;
+        // The ladder is shuffled per match: find the launcher's rung, or take the next remix that contains one.
+        const auto launcherRung=[&]{for(int stage=0;stage<PVP_EVOLUTION_STAGES-2;stage++)if(h.pvpm.evolutionWeapon(stage)==W_M320)return stage;return -1;};
+        while(launcherRung()<0)h.pvpm.evolutionSeed++;
+        h.pvpSyncT=0;drain(250);
+        auto* racer=h.pvpm.find(botId);const int launcherStage=launcherRung();
         racer->evolutionStage=launcherStage;racer->protectUntil=0;
         body.operatorWeapon=W_M320;body.pos=lane+Vec3(0,0,-5);body.reaction=0;racer->pos=body.pos;
         auto& ammo=h.pvpBotWeapons[botId];ammo=WeaponState();ammo.mag=4;ammo.reserve=32;

@@ -87,6 +87,18 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_SYSCOMMAND:
             if ((wp & 0xfff0) == SC_KEYMENU) return 0;
             break;
+        // Holding or dragging the title bar runs Windows' own loop and stops ours. A timer keeps the LAN session served, or everyone would lose the host.
+        case WM_NCLBUTTONDOWN: {
+            SetTimer(hwnd, 1, 15, nullptr);
+            const LRESULT handled = DefWindowProcA(hwnd, msg, wp, lp);
+            KillTimer(hwnd, 1);
+            return handled;
+        }
+        case WM_ENTERSIZEMOVE: case WM_ENTERMENULOOP: SetTimer(hwnd, 1, 15, nullptr); break;
+        case WM_EXITSIZEMOVE: case WM_EXITMENULOOP: KillTimer(hwnd, 1); break;
+        case WM_TIMER:
+            if (net.active()) net.update(gameTime);
+            return 0;
         case WM_SYSKEYDOWN:
             if(wp==VK_RETURN && (lp & LPARAM(0x20000000))) {
                 if(!(lp & LPARAM(0x40000000)))toggleFullscreen();

@@ -165,6 +165,7 @@ bool lobbyJoinable(const LobbyHost& h, std::string* why) {
     auto no = [&](const std::string& s) { if (why) *why = s; return false; };
     if (!h.haveInfo) return no("OLDER BREACH BUILD (NO LOBBY INFO) - UPDATE BREACH ON BOTH PCS");
     if (h.info.proto != NET_PROTO) return no("PROTOCOL " + std::to_string(h.info.proto) + " VS YOURS " + std::to_string(NET_PROTO) + " - UPDATE BREACH ON BOTH PCS");
+    if (h.info.mapId >= 0) if (const char* missing = netMapError(h.info.mapId)) return no(missing);
     if (h.info.players >= h.info.maxPlayers) return no("LOBBY FULL");
     return true;
 }

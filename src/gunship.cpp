@@ -231,7 +231,7 @@ void Game::gunshipUpdate(float dt) {
         f.damageFlash=std::max(0.f,f.damageFlash-dt*2);
         if(f.active) {
             f.age=std::min(GUNSHIP_DURATION,f.age+dt);f.cooldown=std::max(0.f,f.cooldown-dt);
-            if((authority&&(!gunshipOperator(f.owner)||f.age>=GUNSHIP_DURATION||state==ST_MENU||(gunship.wasNetwork&&!net.active())))||(!authority&&f.age>=GUNSHIP_DURATION))gunshipEnd(f.owner);
+            if((authority&&(!gunshipOperator(f.owner)||f.age>=GUNSHIP_DURATION||state==ST_MENU||(gunship.wasNetwork&&!net.active())))||(!authority&&(f.age>=GUNSHIP_DURATION||!net.findById(f.owner))))gunshipEnd(f.owner);   // the host's end notice is refused once the pilot has left the roster
             if(authority&&f.active) {
                 if(auto* p=net.findById(f.owner)){p->gunshipLocked=true;p->x=f.body.x;p->y=f.body.y;p->z=f.body.z;p->yaw=f.bodyYaw;p->pitch=-.55f;p->presentation.flags=WP_CROUCH;}
                 if(pvpOn())if(auto* p=pvpm.find(f.owner))p->pos=f.body;

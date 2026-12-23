@@ -66,8 +66,9 @@ int runPvpSocialNetTests(Game&) {
     check("old-round choices and medals cannot leak into the rematch",s.net.myTeam()==1&&s.hfx.pvpMedals.cards.empty()&&!h.pvpPost.open);
     // A real disconnect removes the player from the next results ready quorum.
     h.pvpm.timeLeft=0;h.pvpm.checkEnd();h.pvpSyncT=0;drain(700);
+    const auto resultRows=h.pvpm.summary().rows.size();   // humans and the bots that filled the round
     s.net.leave();drain(800);
-    check("disconnect updates ready roster without discarding results",h.pvpPost.lobby.p.size()==2&&h.pvpm.summary().rows.size()==3);
+    check("disconnect updates ready roster without discarding results",h.pvpPost.lobby.p.size()==2&&resultRows>=3&&h.pvpm.summary().rows.size()==resultRows&&h.pvpm.find(sid));
     h.pvpPostAction(0,1);e.pvpPostAction(0,1);drain(500);advance(5.4f);drain(800);
     check("remaining group can rematch on the same map",!h.pvpm.over&&!e.pvpm.over&&h.mapIndex==nextMap&&e.mapIndex==nextMap&&h.net.peerCount()==2);
     cleanup();logLine("[socialnettest] ---- %d pass, %d fail ----",passed,failed);return failed;

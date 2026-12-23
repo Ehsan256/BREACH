@@ -1,5 +1,5 @@
 // Real UDP fault-injection coverage. Lease timestamps are advanced explicitly
-// rather than making every regression wait 27 seconds for a disconnected body.
+// rather than making every regression wait 45 seconds for a disconnected body.
 #include "game.h"
 #include "mapdef.h"
 #include "menu_layout.h"
@@ -41,7 +41,7 @@ int runReconnectTests(Game&) {
     host.setTestImpairment(1,0);client.net.setTestImpairment(1,0);
     host.update(0);client.net.update(0); // Drain any already-buffered packets before advancing silence leases.
     auto* body=host.find(id);body->health=43;body->alive=true;body->lastHeard-=12.1f;
-    client.net.m_lastHost-=8.1f;host.update(0);client.net.update(0);
+    client.net.m_lastHost-=NET_HOST_SILENCE+.1f;host.update(0);client.net.update(0);
     check("packet outage reserves the existing vulnerable body and client enters reconnect",body->disconnected&&host.find(id)&&client.net.status()==NET_LOST);
     host.damageClient(id,13,0,0);
     check("disconnected co-op body takes host damage without free healing",body->health==30&&body->alive);
@@ -79,8 +79,26 @@ int runReconnectTests(Game&) {
     pump(1100,33);
     logLine("[reconnect] dead recovery status=%d state=%d health=%.1f id=%d ammo=%d/%d",client.net.status(),client.state,client.player.health,client.net.myId(),client.weapons[W_M4].mag,client.weapons[W_M4].reserve);
     check("reclaiming a dead body cannot grant movement a new life or ammunition",client.net.status()==NET_READY&&client.state==ST_DEAD&&client.player.health==0&&client.net.myId()==id&&client.weapons[W_M4].mag==7&&client.weapons[W_M4].reserve==11);
-    body=host.find(id);body->lastHeard-=28.f;body->disconnected=true;host.update(0);
+    body=host.find(id);body->lastHeard-=NET_SLOT_GRACE+1;body->disconnected=true;host.update(0);
     check("expired grace releases the reserved slot and invalidates its credential",!host.find(id)&&host.m_resumeKeys.find(id)==host.m_resumeKeys.end()&&forged(credential));
+
+    // A crashed game comes back with no resume key: same PC and name take over the silent seat, a talking player is never replaced.
+    {
+        auto wait=[&](Net& g,int ms){const DWORD stop=GetTickCount()+ms;do{host.update(0);g.update(0);Sleep(3);}while(static_cast<int>(stop-GetTickCount())>0);};
+        const int capacity=host.m_maxPlayers;host.m_maxPlayers=2;
+        Net crashed,restarted,third;crashed.beginJoin(ntohs(address.sin_port),"127.0.0.1","CRASHED");wait(crashed,500);
+        const int oldId=crashed.myId();third.beginJoin(ntohs(address.sin_port),"127.0.0.1","CRASHED");wait(third,500);
+        check("a full match still refuses a namesake while the player is connected",crashed.status()==NET_READY&&third.status()==NET_FAILED&&host.find(oldId)&&host.peerCount()==2);
+        crashed.setTestImpairment(1,0);host.find(oldId)->lastHeard-=NET_PEER_SILENCE+.1f;host.update(0);
+        restarted.beginJoin(ntohs(address.sin_port),"127.0.0.1","CRASHED");wait(restarted,500);
+        const auto* again=host.find(restarted.myId());
+        check("a restarted game gets its seat and name back in a full match",restarted.status()==NET_READY&&restarted.myId()!=oldId&&!host.find(oldId)&&host.peerCount()==2&&again&&again->name=="CRASHED");
+        restarted.leave();wait(crashed,60);crashed.leave();third.leave();host.m_maxPlayers=capacity;
+        host.setPassword("RIGHT");Net guest;guest.setJoinPassword("OLD");g_netNeedPassword=false;
+        guest.beginJoin(ntohs(address.sin_port),"127.0.0.1","LOCKED_OUT");wait(guest,600);
+        check("a password left over from another host is dropped and asked for again",guest.status()==NET_FAILED&&guest.m_joinPw.empty()&&g_netNeedPassword&&host.peerCount()==1);
+        g_netNeedPassword=false;guest.leave();host.setPassword("");
+    }
 
     // Explicit leave is distinct from a recoverable link interruption.
     Net guest;guest.beginJoin(ntohs(address.sin_port),"127.0.0.1","EXPLICIT_LEAVE");
@@ -130,7 +148,7 @@ int runReconnectTests(Game&) {
         check("the same process joins a different host and enters its match",serve(n,true)&&enter(n));
         check("the second match also reaches its results",finish(n));
         n.net.setTestImpairment(1,0);n.net.leave();n.net.setTestImpairment(0,0); // crash or pulled cable: no goodbye
-        c.net.m_lastHost-=8.1f;run(nullptr,.02f,3,nullptr);
+        c.net.m_lastHost-=NET_HOST_SILENCE+.1f;run(nullptr,.02f,3,nullptr);
         check("silence after the match is shown as a lost link, not as the end",c.net.status()==NET_LOST&&c.state!=ST_MENU&&c.sessionEndLeft()<0);
         c.inputKey(VK_RETURN,true,false);run(nullptr,.02f,1,nullptr);
         check("Enter leaves the results without waiting for the reconnect grace",home());
@@ -142,10 +160,28 @@ int runReconnectTests(Game&) {
 
         check("a fourth session is live",serve(n,true)&&enter(n)&&!c.pvpm.over);
         n.net.setTestImpairment(1,0);n.net.leave();n.net.setTestImpairment(0,0);
-        c.net.m_lastHost-=8.1f;run(nullptr,.02f,3,nullptr);const bool reconnecting=c.net.status()==NET_LOST;
+        c.net.m_lastHost-=NET_HOST_SILENCE+.1f;run(nullptr,.02f,3,nullptr);const bool reconnecting=c.net.status()==NET_LOST;
         run(nullptr,.1f,60,nullptr);const bool held=c.net.status()==NET_LOST&&c.state!=ST_MENU;
         c.net.m_reconnectStarted-=20.1f;run(nullptr,.1f,60,nullptr);
         check("a live match keeps the reconnect grace, then returns to the menu",reconnecting&&held&&home());
+
+        const bool lobbyUp=serve(h,false);c.lobbyJoin("127.0.0.1",h.net.hostPort());
+        const bool seatedInLobby=run(&h,.02f,400,[&]{return c.net.status()==NET_READY&&c.mu.page==PG_MULTI;});
+        c.net.m_lastHost-=NET_HOST_SILENCE+.1f;c.net.m_status=NET_LOST;
+        if(auto* seat=h.net.find(c.net.myId())){seat->lastHeard-=NET_PEER_SILENCE+.1f;}
+        const bool relinked=run(&h,.02f,400,[&]{return c.net.status()==NET_READY&&!c.net.reconnectPending&&h.net.peerCount()==2&&!h.net.find(c.net.myId())->disconnected;});
+        check("a short dropout in the lobby leaves the player in the lobby",lobbyUp&&seatedInLobby&&relinked&&c.state==ST_MENU&&c.mu.page==PG_MULTI);
+        c.net.leave();run(&h,.02f,20,nullptr);
+
+        const bool ended=serve(h,true);h.pvpm.forceEnd();
+        const bool shown=ended&&run(&h,.02f,60,[&]{return h.pvpPost.open;});
+        c.lobbyJoin("127.0.0.1",h.net.hostPort());
+        const bool late=run(&h,.02f,400,[&]{return c.net.status()==NET_READY&&c.state!=ST_MENU&&c.pvpOn()&&c.pvpm.over&&c.pvpPost.open&&c.pvpPost.lobby.p.size()==2;});
+        check("a player who joins during the results reaches the results screen",shown&&late&&h.pvpPost.lobby.p.size()==2);
+        const int before=h.pvpm.epoch;h.pvpPostAction(0,1);c.pvpPostAction(0,1);
+        const bool rematch=late&&run(&h,.05f,400,[&]{return !h.pvpm.over&&h.pvpm.epoch!=before&&c.pvpm.epoch==h.pvpm.epoch&&!c.pvpm.over&&c.pvpAppliedLife>0;});
+        check("and can ready up for the rematch",rematch);
+        c.pvpStop();c.net.leave();c.resetGame();c.state=ST_MENU;c.netChoice=0;run(&h,.02f,20,nullptr);
 
         const bool lobbyOpen=serve(h,false);c.lobbyJoin("127.0.0.1",h.net.hostPort());
         const bool waiting=run(&h,.02f,400,[&]{return c.net.status()==NET_READY&&c.mu.page==PG_MULTI;});

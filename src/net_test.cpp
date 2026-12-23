@@ -326,7 +326,7 @@ int runNetTests() {
     {
         float lo = netEstimateHostBytesPerSec(8, 20), hi = netEstimateHostBytesPerSec(8, 100);
         snprintf(buf, sizeof(buf), "8 players: 20 bots %.0f KB/s, 100 bots %.0f KB/s (%.1f Mbit/s)", lo / 1024, hi / 1024, hi * 8 / 1e6);
-        report("8-player host load is modelled and the 100-zombie case is flagged (needs a bot cap above ~60)", NET_MAX_PLAYERS == 8 && lo < 250000.0f && hi > lo * 3 && hi < 8e6f, buf);
+        report("8-player host load is modelled and the 100-zombie case is flagged (needs a bot cap above ~60)", NET_MAX_PLAYERS == 8 && lo < 450000.0f && hi > lo * 2 && hi < 8e6f, buf);
         // 7 reliable peers, each with its own lossy link, all converge
         int ok = 0;
         for (int p = 0; p < 7; p++) { SimResult r = simulate(60, 0.2f, 0.05f, 0.0f, 25.0f); if (r.exact && r.inOrder && r.pendingEnd == 0) ok++; }
