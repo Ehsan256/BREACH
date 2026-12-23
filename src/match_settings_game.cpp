@@ -2,6 +2,7 @@
 // Everything here runs on the single-player / offline PvP simulation; LAN matches keep the host-owned rules (see msSettingsEditable).
 #include "game.h"
 #include "mapdef.h"
+#include "menu_internal.h"
 #include "level_rocket_riot.h"
 #include <algorithm>
 #include <cmath>
@@ -19,7 +20,7 @@ void applyRuleOverrides(PvpRules& r, const Config& s, int mode) {
 }
 }
 
-void Game::msNotice(const std::string& text, bool good) { msUi.notice = text; msUi.noticeGood = good; msUi.noticeT = 4.0f; msUi.flash = .35f; }
+void Game::msNotice(const std::string& text, bool good) { msUi.notice = text; msUi.noticeGood = good; msUi.noticeT = 4.0f; }
 
 bool Game::msSettingsEditable(std::string* why) const {
     if (net.active()&&!net.isHost()) { if (why) *why = "ONLY THE HOST CAN CHANGE MATCH RULES"; return false; }
@@ -75,7 +76,7 @@ int Game::msAddBot(int teamPick, int skill, std::string* why) {
         zombieCompanionSpawn(slot);addFeed("ALLY "+std::to_string(id-19)+" JOINED THE SQUAD",{.45f,1,.65f});return id;
     }
     if (pvpm.over) return refuse("THE MATCH IS OVER");
-    if (msBotCount() >= botCap(matchApplied.maxPlayers, msHumanCount())) return refuse("PLAYER LIMIT REACHED - RAISE MAXIMUM PLAYERS IN THE MATCH TAB");
+    if (msBotCount() >= botCap(matchApplied.maxPlayers, msHumanCount())) return refuse("PLAYER LIMIT REACHED - RAISE MAXIMUM PLAYERS UNDER RULES");
     // Only live roster slots count as used ids, so a removed bot's id and netId are free again.
     std::vector<BotSlot> live;
     for (const auto& b : botRoster) if (pvpm.find(b.id)) live.push_back(b);
@@ -314,13 +315,14 @@ void Game::msApplyDraft() {
     if (d.allowTeamSwitch != old.allowTeamSwitch) note(d.allowTeamSwitch ? "TEAM SWITCH ALLOWED" : "TEAM SWITCH LOCKED");
     if (d.cheats != old.cheats) note(d.cheats ? "CHEATS ON" : "CHEATS OFF");
     if (d.godActive() != old.godActive()) note(d.godActive() ? "GOD MODE ON" : "GOD MODE OFF");
+    if(!pvpOn())pvpBotCount=std::min(pvpBotCount,botCap(d.maxPlayers,msHumanCount()));
     if(net.isHost()) {
         if(!pvpOn())pvpBotCount=std::min(pvpBotCount,botCap(d.maxPlayers,msHumanCount()));
         net.setMaxPlayers(std::min(d.maxPlayers,NET_MAX_PLAYERS));
         net.configureSession(mapIndex,net.coop(),gameMode==MODE_EXTRACTION?2:gameMode==MODE_ZOMBIE?1:0,gameMode,pvpSel,difficulty,pvpBotCount,state!=ST_MENU,matchApplied);
     }
     msNotice("APPLIED: " + changes, true);
-    addFeed("MATCH SETTINGS UPDATED", Vec3(.95f, .62f, .24f));
+    if(state!=ST_MENU)addFeed("MATCH SETTINGS UPDATED", Vec3(.95f, .62f, .24f));
 }
 void Game::msResetDraft() {
     matchDraft = Config();
@@ -361,40 +363,32 @@ bool Game::msEndMatch() {
     return true;
 }
 
-bool Game::msChangeMap(int map) {
-    if ((net.active()&&(!net.isHost()||!pvpOn())) || map < 0 || map >= mapDefCount()) return false;
-    if(net.active())return scheduleMatchChange(map,pvpm.mode,msUi.changeDelay);
-    if(!pvpOn()&&(map==rocketRiotMapId()||map==knockoutMapId()||map==christmasMapId())&&gameMode!=MODE_PRACTICE)return false;
-    msUi.open = false;
-    if (pvpOn()) {
-        if (!pvpLaunchRematch(map, pvpm.mode, {})) { state = ST_PLAY; captureMouse(true); return false; }
+bool Game::msChangeMap(int map) { return msChangeMatch(pvpOn() ? pvpm.mode : gameMode == MODE_DEATHMATCH ? pvpSel : -1, gameMode, map); }
+
+// One way into another match, from a running one, from its results and offline. Online a running match counts down first.
+bool Game::msChangeMatch(int pvpMode, int pveMode, int map) {
+    if (map < 0 || map >= mapDefCount() || (net.active() && (!net.isHost() || !pvpOn() || pvpMode < 0))) return false;
+    const bool over = pvpOn() && pvpm.over;
+    if (net.active() && !over) {
+        if (!scheduleMatchChange(map, pvpMode, msUi.changeDelay)) return false;
+        msUi.open = false;
+        if (pauseMenuOpen()) resumeFromPause();
         return true;
     }
+    if (net.active() && !canScheduleMatchChange(map, pvpMode)) return false;
+    if (!menuMapAllowed(map, pvpMode >= 0 ? MODE_DEATHMATCH : pveMode, pvpMode)) return false;
+    if (pvpMode >= 0 && pvpOn()) {
+        const auto roster = over ? pvpPost.lobby.p : std::vector<NetLobbyPlayer>();
+        if (!pvpLaunchRematch(map, pvpMode, roster)) return false;
+        pvpSel = pvpMode;
+        return true;
+    }
+    if (pvpOn()) pvpStop();
+    msUi.open = false;
+    gameMode = (GameMode)(pvpMode >= 0 ? MODE_DEATHMATCH : pveMode);
+    if (pvpMode >= 0) { pvpSel = pvpMode; netMode = 1; } else { hostilesEnabled = true; netMode = 0; }
     mapIndex = (MapId)map;
     state = ST_PLAY;
     deploy();
-    return true;
-}
-
-bool Game::msChangeMode(int pvpMode, int pveMode) {
-    if (net.active()&&(!net.isHost()||!pvpOn()||pvpMode<0)) return false;
-    if(net.active())return scheduleMatchChange(mapIndex,pvpMode,msUi.changeDelay);
-    msUi.open = false;
-    if (pvpMode >= 0) {
-        if (pvpOn()) {
-            if (!pvpLaunchRematch((int)mapIndex, pvpMode, {})) { state = ST_PLAY; captureMouse(true); return false; }
-            pvpSel = pvpMode;
-            return true;
-        }
-        if(pvpFixedArenaMode(pvpMode))mapIndex=pvpMode==PVP_DEATH_RACE?(isDeathRaceMap(mapIndex)?(int)mapIndex:deathRaceMapId()):pvpMode==PVP_CHRISTMAS?(MapId)christmasMapId():pvpMode==PVP_KNOCKOUT?knockoutMapId():pvpMode==PVP_SKYFALL?skyfallMapId():rocketRiotMapId();
-        else if(mapIndex==rocketRiotMapId()||mapIndex==knockoutMapId()||mapIndex==christmasMapId())return false;
-        gameMode = MODE_DEATHMATCH; pvpSel = pvpMode;
-        state = ST_PLAY; deploy();
-        return true;
-    }
-    if (pvpOn()) { pvpStop(); }
-    gameMode = (GameMode)pveMode; hostilesEnabled = true;
-    if((mapIndex==rocketRiotMapId()||mapIndex==knockoutMapId()||mapIndex==christmasMapId())&&gameMode!=MODE_PRACTICE)mapIndex=0;
-    state = ST_PLAY; deploy();
     return true;
 }

@@ -179,8 +179,7 @@ std::string Game::menuHelp(int id) const {
         case RID_HOSTILES:return gameMode==MODE_EXTRACTION?"Campaign threats are part of the operation and cannot be disabled.":"Turn hostile forces off for an empty battlefield. Practice still provides training targets.";
         case RID_LANMODE:return gameMode==MODE_EXTRACTION?"Extraction is a cooperative campaign.":"Co-op puts everyone against enemy waves. PvP puts players on opposing sides, using the selected competitive rules.";
         case RID_BOTS:return "Choose AI opponents for the match. The host controls the bot roster, teams and skill. Hunt requires human players.";
-        case RID_INFECTION_RESPAWNS:return "How many times each zombie can respawn in a round, from 0 to 20. Only the host can change it.";
-        case RID_MATCHSET:return net.active()&&!net.isHost()?"View the host's shared match rules and player roster. Only the host can apply changes.":"Configure match rules, player capacity and bot teams or skill. Apply changes when ready.";
+        case RID_MATCHSET:return net.active()&&!net.isHost()?"See the rules the host chose. Only the host can change them.":"Time, players, friendly fire, stamina and every special rule of this mode, on one page.";
         case RID_TEAM:return "Choose your side before deployment. Friends can choose the same team. Individual modes do not use teams.";
         case RID_LOBBYNAME:return "The name friends see in the lobby browser. Type to edit; use Backspace to delete. Enter finishes editing without starting the match.";
         case RID_DEPLOY:return mu.page==PG_PLAY&&modeUse(gameMode,pvpSel).needsPlayers?"This mode is played with other people. It opens a lobby that friends on your network can join.":netChoice==2?"Connect to the selected host. Escape cancels while connecting.":"Start with the mode, battlefield and loadout shown here. F5 also starts the match from this screen.";

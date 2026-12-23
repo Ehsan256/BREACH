@@ -561,56 +561,41 @@ void PvpMatch::checkEnd() {
     }
     int limit = mode == PVP_JUGGERNAUT ? 0 : mode == PVP_EVOLUTION ? evolutionStageCount() : mode == PVP_CASTEL ? 1 : rules->scoreLimit[mode];
     bool end = false;
+    int first = -1;
     if (pvpIndividualMode(mode)) {
-        int best = -1, bs = -1000000;
-        for (auto& p : pl) if (p.present && p.score > bs) { bs = p.score; best = p.id; }
-        if (limit > 0 && bs >= limit) { end = true; winnerPlayer = best; }
-    } else if (limit > 0 && (teamScore[0] >= limit || teamScore[1] >= limit)) {
-        end = true;
-        winnerTeam = teamScore[0] == teamScore[1] ? -1 : (teamScore[0] > teamScore[1] ? 0 : 1);
-    }
-    if (!end && mode != PVP_EVOLUTION && mode != PVP_CASTEL && rules->timeLimit[mode] > 0 && timeLeft <= 0) {
-        end = true;
-        if (mode == PVP_JUGGERNAUT) {
-            const PvpPlayer* best=nullptr;bool tie=false;
-            for(const auto& p:pl)if(p.present) {
-                if(!best||p.score>best->score){best=&p;tie=false;}
-                else if(p.score==best->score)tie=true;
-            }
-            winnerPlayer=best&&!tie?best->id:-1;
-        } else if (mode == PVP_FFA || mode == PVP_KNIVES || mode == PVP_SKYFALL) {
-            const PvpPlayer* best = nullptr; bool tie = false;
-            for (auto& p : pl) {
-                if (!p.present) continue;
-                if (!best) { best = &p; continue; }
-                auto key = [](const PvpPlayer& q) { return std::make_pair(q.score, std::make_pair(q.kills, -q.deaths)); };
-                if (key(p) > key(*best)) { best = &p; tie = false; }
-                else if (key(p) == key(*best)) tie = true;
-            }
-            winnerPlayer = (best && !tie) ? best->id : -1;
-        } else {
-            winnerTeam = teamScore[0] == teamScore[1] ? -1 : (teamScore[0] > teamScore[1] ? 0 : 1);
-        }
-    }
+        int bs = -1000000;
+        for (auto& p : pl) if (p.present && p.score > bs) { bs = p.score; first = p.id; }
+        end = limit > 0 && bs >= limit;
+    } else end = limit > 0 && (teamScore[0] >= limit || teamScore[1] >= limit);
+    const bool reached = end;
+    if (!end && mode != PVP_EVOLUTION && mode != PVP_CASTEL && rules->timeLimit[mode] > 0 && timeLeft <= 0) end = true;
+    if (end) { decideWinner(); if (reached && winnerPlayer < 0 && pvpIndividualMode(mode)) winnerPlayer = first; }
     if (end) {
         over = true;
         PvpEvent e; e.type = PvpEvent::END; e.a = winnerTeam; e.b = winnerPlayer; events.push_back(e);
     }
 }
+// The standings as a winner, for every way a match can end. A full tie is a draw.
+void PvpMatch::decideWinner() {
+    winnerTeam = winnerPlayer = -1;
+    if (!pvpIndividualMode(mode)) { winnerTeam = teamScore[0] == teamScore[1] ? -1 : teamScore[0] > teamScore[1] ? 0 : 1; return; }
+    auto key = [&](const PvpPlayer& q) {
+        if (mode == PVP_ROCKET_RIOT) return std::make_tuple(q.kills, 0, 0);                  // only kills decide
+        if (mode == PVP_JUGGERNAUT) return std::make_tuple(q.score, 0, 0);
+        return std::make_tuple(q.score, q.kills, -q.deaths);
+    };
+    const PvpPlayer* best = nullptr; bool tie = false;
+    for (const auto& p : pl) {
+        if (!p.present) continue;
+        if (!best || key(p) > key(*best)) { best = &p; tie = false; }
+        else if (key(p) == key(*best)) tie = true;
+    }
+    winnerPlayer = best && !tie ? best->id : -1;
+}
 void PvpMatch::forceEnd() {
     if (!active || over) return;
     if (mode == PVP_INFECTION) { infectionFinish(infectionCount(INFECTION_SURVIVOR) ? INFECTION_SURVIVOR : INFECTION_INFECTED); return; }
-    if (pvpIndividualMode(mode)) {
-        const PvpPlayer* best = nullptr; bool tie = false;
-        for (auto& p : pl) {
-            if (!p.present) continue;
-            if (!best || p.score > best->score) { best = &p; tie = false; }
-            else if (p.score == best->score) tie = true;
-        }
-        winnerPlayer = (best && !tie) ? best->id : -1;
-    } else {
-        winnerTeam = teamScore[0] == teamScore[1] ? -1 : (teamScore[0] > teamScore[1] ? 0 : 1);
-    }
+    decideWinner();
     over = true;
     PvpEvent e; e.type = PvpEvent::END; e.a = winnerTeam; e.b = winnerPlayer; events.push_back(e);
 }
@@ -776,6 +761,13 @@ PvpSummary PvpMatch::summary() const {
         s.mvpId = s.rows.front().id;
     }
     for (auto& r : s.rows) r.mvp = r.id == s.mvpId;
+    if (over && rules && mode != PVP_INFECTION && mode != PVP_TRAIN && mode != PVP_DEATH_RACE && mode != PVP_CHRISTMAS && mode != PVP_HUNT) {
+        const int limit = mode == PVP_JUGGERNAUT || mode == PVP_ROCKET_RIOT || mode == PVP_KNOCKOUT ? 0 : mode == PVP_EVOLUTION ? evolutionStageCount() : mode == PVP_CASTEL ? 1 : rules->scoreLimit[mode];
+        int top = std::max(teamScore[0], teamScore[1]);
+        if (pvpIndividualMode(mode)) { top = 0; for (const auto& r : s.rows) top = std::max(top, r.score); }
+        s.reason = limit > 0 && top >= limit ? (mode == PVP_EVOLUTION ? "GUN LADDER FINISHED" : mode == PVP_CASTEL ? "FLAG CAPTURED" : mode == PVP_SND ? "ROUND LIMIT REACHED" : "SCORE LIMIT REACHED")
+                 : rules->timeLimit[mode] > 0 && timeLeft <= 0 ? "TIME IS UP" : "ENDED BY THE HOST";
+    }
     if (!over) s.headline = "MATCH IN PROGRESS";
     else if (s.draw) s.headline = "DRAW";
     else if (mode == PVP_INFECTION) s.headline = winnerTeam == INFECTION_INFECTED ? "INFECTION COMPLETE" : "HUMANITY SURVIVES";

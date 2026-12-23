@@ -1,584 +1,462 @@
-// The in-match MATCH SETTINGS modal (tabs: BOTS / MATCH / TEAMS / GAMEPLAY). Immediate mode: matchModalControls() builds the control list
-// for the current frame; matchModalFrame() routes mouse / keyboard to it and matchModalDraw() paints the very same list, so what you
-// see is always what you can click. Every control calls a Game::ms* function from match_settings_game.cpp.
+// MATCH SETTINGS as a uikit screen: RULES, PLAYERS AND BOTS, HOST ACTIONS. Only what the current mode uses is listed.
+// Before a match a change counts at once; during one it waits for APPLY, because it affects everybody. What a control
+// does lives in match_settings_game.cpp. Opened from setup, the lobby, the pause menu, the results screen and with F8.
 #include "game.h"
 #include "menu_internal.h"
+#include "menu_layout.h"
+#include "mode_catalog.h"
 #include "mapdef.h"
+#include "ui/ui_widgets.h"
 #include <algorithm>
 #include <cmath>
 
 using namespace matchset;
+using uikit::Control;
+using uikit::Event;
+using uikit::Rect;
+namespace T = uitheme;
 
 namespace {
-enum Kind { K_BUTTON, K_CHOICE, K_TOGGLE, K_HEADER, K_INFO, K_TAB, K_TEAMROW };
 enum Id {
-    C_NONE = 0,
-    C_TAB0 = 10,                                             // 10..13
-    B_TEAM = 100, B_SKILL, B_ADD, B_ADD_A, B_ADD_B, B_REMOVE, B_COUNT, B_CLEAR, B_BALANCE,
-    M_MAXP = 200, M_ROUND, M_FREEZE, M_FF, M_AMMO, M_WARM, M_BAL, M_SWITCH, M_CHEATS, M_GOD, M_EVO_CHAOS, M_EVO_GUNS, M_EVO_RECON, M_STAMINA, M_INFECTION_PRESET, M_CHRISTMAS_STAGES, M_INFECTION_RESCUE, M_INFECTION_POWER0 /* .. +IPW_COUNT */,
-    G_RESTART_MATCH = 300, G_RESTART_ROUND, G_END, G_MAP, G_MAP_GO, G_MODE, G_MODE_GO, G_DELAY, G_SCHEDULE,
-    T_SWITCH = 400,                                          // + row index
-    T_KICK = 500,                                            // + row index
-    F_APPLY = 900, F_RESET, F_CLOSE, F_YES, F_NO
+    R_PLAYERS = 1, R_TIME, R_FREEZE, R_FRIENDLY, R_AMMO, R_STAMINA, R_WARMUP, R_BALANCE, R_SWITCH, R_RESPAWNS, R_STAGES, R_EVO_GUNS, R_EVO_RECON,
+    R_EVO_CHAOS, R_CHEATS, R_GOD, R_POWER0 /* .. +IPW_COUNT */,
+    B_COUNT = 50, B_SKILL, B_TEAM, B_CLEAR, P_ROW, P_TEAM, P_REMOVE,
+    H_RESTART = 70, H_ROUND, H_END, H_MODE, H_MAP, H_DELAY, H_START,
+    F_APPLY = 90, F_RESET, F_BACK, F_TAB0 = 100
 };
-enum Confirm { CF_NONE = 0, CF_RESTART_MATCH, CF_RESTART_ROUND, CF_END, CF_MAP, CF_MODE, CF_CLEAR, CF_SCHEDULE };
+enum { ASK_RESTART = 1, ASK_ROUND, ASK_END, ASK_START, ASK_CLEAR, ASK_KICK = 100 };
+const char* const TABS[3] = {"RULES", "PLAYERS AND BOTS", "HOST ACTIONS"};
+enum { TAB_RULES, TAB_PLAYERS, TAB_HOST };
 
-struct Ctl {
-    int id = C_NONE, kind = K_INFO;
-    float x = 0, y = 0, w = 0, h = 0;
-    std::string label, value, reason;
-    bool enabled = true, changed = false, danger = false, on = false;
-    Vec4 tint = Vec4(1, 1, 1, 1);
-    bool hit(float px, float py) const { return px >= x && px < x + w && py >= y && py < y + h; }
-    bool focusable() const { return kind != K_HEADER && kind != K_INFO; }
+struct Rule {
+    int id = 0;
+    std::string label, help;
+    std::vector<std::string> options;   // empty: a switch
+    int index = 0;                      // chosen option, or 0 / 1
+    bool changed = false, pending = false, enabled = true;   // differs from the default / from what is applied
+    std::string why;
 };
-struct Layout { float ui, x, y, w, h, oy, alpha; float bodyX, bodyY, bodyW, bodyH, footY; };
+std::string clockText(int s) { return std::to_string(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + std::to_string(s % 60); }
 
-const Vec4 INK(.95f, .94f, .89f, 1), DIM(.62f, .69f, .65f, 1), ACCENT(.95f, .62f, .24f, 1), GOOD(.55f, .9f, .6f, 1), BAD(1.f, .42f, .36f, 1);
-const Vec4 PANEL(.030f, .040f, .045f, .975f), PANEL2(.050f, .066f, .070f, 1), LINE(.20f, .26f, .28f, 1);
-
-float ease(float t) { t = std::max(0.f, std::min(1.f, t)); return 1 - (1 - t) * (1 - t) * (1 - t); }
-
-struct MapPick { int map; };
-struct ModePick { int pvp, pve; std::string name; };
-}
-
-struct MatchModalAccess {
-// candidate lists shared by the Gameplay tab and the actions
-static std::vector<int> msMapCandidates(const Game& g) {
-    std::vector<int> out;
-    const bool pvp = g.pvpOn();
-    for (int m = 0; m < mapDefCount(); m++) {
-        const bool current = m == (int)g.mapIndex;
-        if(g.net.active()&&pvp) {
-            for(int mode=0;mode<PVP_COUNT;++mode)if(g.canScheduleMatchChange(m,mode)) {
-                out.push_back(m);
-                break;
-            }
-            continue;
-        }
-        if (!current && !menuMapAllowed(m, pvp ? MODE_DEATHMATCH : g.gameMode, g.pvpm.mode)) continue;
-        out.push_back(m);
+void setRule(Config& d, int id, int v) {
+    switch (id) {
+        case R_PLAYERS: d.maxPlayers = PLAYERS_MIN + v; break;
+        case R_TIME: d.roundSeconds = roundPresetValue(v); break;
+        case R_FREEZE: d.freezeSeconds = freezePresetValue(v); break;
+        case R_FRIENDLY: d.friendlyFire = v != 0; break;
+        case R_AMMO: d.infiniteAmmo = v != 0; break;
+        case R_STAMINA: d.stamina = v; break;
+        case R_WARMUP: d.infiniteWarmup = v != 0; break;
+        case R_BALANCE: d.autoBalance = v != 0; break;
+        case R_SWITCH: d.allowTeamSwitch = v != 0; break;
+        case R_RESPAWNS: d.infectionRespawns = v; break;
+        case R_STAGES: d.christmasStageSelection = v - 1; break;
+        case R_EVO_GUNS: d.evolutionGunsPerRotation = 20 + 10 * v; break;
+        case R_EVO_RECON: d.evolutionDogs = v != 0; break;
+        case R_EVO_CHAOS: d.evolutionChaos = v != 0; break;
+        case R_CHEATS: d.cheats = v != 0; if (!v) d.godMode = false; break;
+        case R_GOD: d.godMode = v != 0; break;
+        default: if (id >= R_POWER0 && id < R_POWER0 + IPW_COUNT) d.infectionPowers = (d.infectionPowers & ~(1 << (id - R_POWER0))) | ((v ? 1 : 0) << (id - R_POWER0)); break;
     }
-    return out;
 }
-static std::vector<std::pair<std::pair<int, int>, std::string>> msModeCandidates(const Game& g) {
-    std::vector<std::pair<std::pair<int, int>, std::string>> out;   // ((pvp mode or -1, pve mode or -1), name)
-    if(g.net.active()&&g.pvpOn()) {
-        const auto maps=msMapCandidates(g);
-        if(g.msUi.mapSel<0||g.msUi.mapSel>=int(maps.size()))return out;
-        const int map=maps[g.msUi.mapSel];
-        for(int mode=0;mode<PVP_COUNT;++mode)
-            if(g.canScheduleMatchChange(map,mode))out.push_back({{mode,-1},PVP_MODE_NAMES[mode]});
+}
+
+struct MatchModalAccess : uikit::Screen {
+    static int matchMode(const Game& g) { return g.pvpOn() ? g.pvpm.mode : g.gameMode == MODE_DEATHMATCH ? g.pvpSel : -1; }
+
+    // The rules the mode really uses, in the order they are shown.
+    static std::vector<Rule> rulesFor(const Game& g, const Config& d) {
+        const Config& a = g.matchApplied; const Config def;
+        const int mode = matchMode(g);
+        const bool pvp = mode >= 0, zombie = !pvp && g.gameMode == MODE_ZOMBIE, infection = mode == PVP_INFECTION, playing = g.state != ST_MENU;
+        const ModeUse use = modeUse(pvp ? MODE_DEATHMATCH : g.gameMode, mode);
+        const bool sides = pvp && use.teams && mode != PVP_DEATH_RACE;
+        std::vector<Rule> out;
+        auto add = [&](int id, const char* label, const char* help, auto Config::* field) -> Rule& {
+            Rule r; r.id = id; r.label = label; r.help = help;
+            r.index = (int)(d.*field); r.changed = d.*field != def.*field; r.pending = d.*field != a.*field;
+            out.push_back(r); return out.back();
+        };
+        if (infection) {
+            Rule& r = add(R_RESPAWNS, "ZOMBIE RESPAWNS", "How many times each zombie may come back in one round. During a match this counts from the next round.", &Config::infectionRespawns);
+            for (int i = 0; i <= INFECTION_MAX_RESPAWNS; i++) r.options.push_back(std::to_string(i));
+            static const char* const names[IPW_COUNT] = {"ANTIDOTE GUN", "LAST STAND", "SIREN", "UV LAMP", "ALPHA", "BLACKOUT", "CORPSE NEST"};
+            for (int i = 0; i < IPW_COUNT; i++) {
+                Rule p; p.id = R_POWER0 + i; p.label = std::string("POWER: ") + names[i];
+                p.help = "Comeback powers appear when one side falls behind. Switch off the ones you do not want in your match.";
+                p.index = d.infectionPowers >> i & 1; p.changed = !p.index; p.pending = p.index != (a.infectionPowers >> i & 1);
+                out.push_back(p);
+            }
+        }
+        if (mode == PVP_EVOLUTION) {
+            Rule& guns = add(R_EVO_GUNS, "GUNS PER ROTATION", "The ladder is two rotations of this many random guns, then the final katana.", &Config::evolutionGunsPerRotation);
+            guns.options = {"20", "30", "40"}; guns.index = (d.evolutionGunsPerRotation - 20) / 10;
+            add(R_EVO_RECON, "RECON GADGET", "Drones scan from the air. Dogs have three charges per life, must reach a target to reveal it and can be shot.", &Config::evolutionDogs).options = {"DRONES", "TRACKER DOGS"};
+            add(R_EVO_CHAOS, "ARENA CHAOS", "Timed arena events: low gravity, launch pads and faster reloads.", &Config::evolutionChaos);
+            for (size_t i = out.size() - 3; i < out.size(); i++) { out[i].enabled = !playing; out[i].why = "CHOSEN BEFORE THE MATCH STARTS"; }
+        }
+        if (mode == PVP_CHRISTMAS) {
+            Rule& r = add(R_STAGES, "CHRISTMAS STAGES", "Play the whole campaign or a single stage. During a match this counts after a restart.", &Config::christmasStageSelection);
+            for (int i = -1; i < 3; i++) r.options.push_back(christmasStageSelectionName(i));
+            r.index++;
+        }
+        if (g.msHasTimeLimit()) {
+            Rule& r = add(R_TIME, mode == PVP_SND ? "ROUND TIME" : "MATCH TIME", "How long it lasts. The default is the time this map was made for.", &Config::roundSeconds);
+            for (int i = 0; i < roundPresetCount(); i++) r.options.push_back(i ? clockText(roundPresetValue(i)) : "MAP DEFAULT");
+            r.index = roundPresetIndex(d.roundSeconds);
+        }
+        if (mode == PVP_SND) {
+            Rule& r = add(R_FREEZE, "FREEZE TIME", "Seconds everyone stands still at the start of a round.", &Config::freezeSeconds);
+            for (int i = 0; i < freezePresetCount(); i++) r.options.push_back(i ? std::to_string(freezePresetValue(i)) + " S" : "MAP DEFAULT");
+            r.index = freezePresetIndex(d.freezeSeconds);
+        }
+        if (pvp || zombie) {
+            Rule& r = add(R_PLAYERS, "MAXIMUM PLAYERS", "People and bots together. Extra bots leave when people need their place.", &Config::maxPlayers);
+            for (int i = PLAYERS_MIN; i <= PLAYERS_MAX; i++) r.options.push_back(std::to_string(i));
+            r.index -= PLAYERS_MIN;
+        }
+        if (sides) {
+            if (mode != PVP_KNOCKOUT) add(R_FRIENDLY, "FRIENDLY FIRE", "Your shots and explosives hurt your own team.", &Config::friendlyFire);
+            add(R_BALANCE, "AUTO TEAM BALANCE", "Moves bots so both teams stay within one player of each other.", &Config::autoBalance);
+            add(R_SWITCH, "ALLOW TEAM SWITCHING", "Players may change sides during the match.", &Config::allowTeamSwitch);
+        }
+        if (!infection) add(R_AMMO, "INFINITE AMMO", "Magazines never run dry.", &Config::infiniteAmmo);
+        add(R_STAMINA, "STAMINA", "Sprint, slide and dash energy for everybody. 0 turns sprinting off, all the way right never tires.", &Config::stamina);
+        if (pvp && mode != PVP_TRAIN && mode != PVP_CHRISTMAS && mode != PVP_DEATH_RACE && !infection)
+            add(R_WARMUP, "INFINITE WARMUP", "No clock and no score limit: the match goes on until the host ends it.", &Config::infiniteWarmup);
+        if (!g.net.active()) {
+            add(R_CHEATS, "CHEATS", "For private matches without other people.", &Config::cheats);
+            if (d.cheats) add(R_GOD, "GOD MODE", "You take no damage.", &Config::godMode);
+        }
+        std::string why;
+        if (!g.msSettingsEditable(&why)) for (Rule& r : out) { r.enabled = false; r.why = why; }
         return out;
     }
-    const PvpRules* r = pvpRulesForMap((int)g.mapIndex);
-    if (r) for (int m = 0; m < PVP_COUNT; m++)
-        if (m != PVP_INFECTION && m != PVP_TRAIN && m != PVP_CASTEL && r->supports(m)) out.push_back({ { m, -1 }, PVP_MODE_NAMES[m] });
-    if(!g.net.active()) {
-        out.push_back({ { -1, MODE_SURVIVAL }, "SURVIVAL" });
-        out.push_back({ { -1, MODE_ZOMBIE }, "ZOMBIE" });
+
+    Game& g;
+    std::vector<Control> shown;
+    int pvp = -1, pve = MODE_SURVIVAL, map = 0;   // the match picked on HOST ACTIONS
+    explicit MatchModalAccess(Game& game) : g(game) {
+        pvp = matchMode(g); pve = pvp >= 0 ? MODE_DEATHMATCH : g.gameMode; map = g.mapIndex;
     }
-    return out;
-}
+    bool live() const { return g.state != ST_MENU; }
+    bool results() const { return g.pvpOn() && g.pvpm.over; }
+    bool host() const { return !g.net.active() || g.net.isHost(); }
+    float scale() const { return uiScale((float)g.width, (float)g.height); }
+    float top() const { return 134 * scale(); }
+    float bottom() const { return g.height - 132 * scale(); }
 
-static bool msModeSwitchable(const Game& g, std::string* why) {
-    if (g.net.active()&&(!g.net.isHost()||!g.pvpOn())) { *why = "HOST CONTROLS REQUIRE A RUNNING PVP MATCH"; return false; }
-    if (g.gameMode == MODE_EXTRACTION) { *why = "EXTRACTION IS A FIXED CAMPAIGN"; return false; }
-    if (g.pvpOn() && (g.pvpm.mode == PVP_HUNT || g.pvpm.mode == PVP_TRAIN || g.pvpm.mode == PVP_CASTEL)) { *why = "THIS MODE IS BOUND TO ITS OWN MAP"; return false; }
-    return true;
-}
+    bool dirty() const override { return live() && host() && g.matchDraft != g.matchApplied; }
+    bool save() override { g.msApplyDraft(); return true; }
+    void discard() override { g.matchDraft = g.matchApplied; }
 
-static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
-    cs.clear();
-    const float W = (float)g.width, H = (float)g.height;
-    L.ui = std::max(.4f, std::min(W / 1280.f, H / 720.f));
-    const float ui = L.ui, e = ease(g.msUi.openT / .18f);
-    L.w = std::min(W - 24 * ui, 960 * ui); L.h = std::min(H - 24 * ui, 640 * ui);
-    L.x = (W - L.w) * .5f; L.y = (H - L.h) * .5f; L.oy = (1 - e) * 16 * ui; L.alpha = e;
-    const float headH = 62 * ui, tabH = 36 * ui, footH = 58 * ui, pad = 22 * ui;
-    L.bodyX = L.x + pad; L.bodyW = L.w - 2 * pad;
-    L.bodyY = L.y + headH + tabH + 14 * ui + L.oy; L.footY = L.y + L.h - footH + L.oy;
-    L.bodyH = L.footY - L.bodyY - 8 * ui;
-    auto add = [&](Ctl c) { cs.push_back(c); return (int)cs.size() - 1; };
-    // tabs
-    static const char* TABS[4] = { "BOTS", "MATCH", "TEAMS", "GAMEPLAY" };
-    const float tw = (L.w - 2 * pad) / 4.f;
-    for (int i = 0; i < 4; i++) {
-        Ctl c; c.id = C_TAB0 + i; c.kind = K_TAB; c.label = TABS[i]; c.on = g.msUi.tab == i;
-        c.x = L.x + pad + i * tw; c.y = L.y + headH + L.oy; c.w = tw - 4 * ui; c.h = tabH; add(c);
+    std::vector<int> tabs() const {
+        std::vector<int> out;
+        if (!results()) { out.push_back(TAB_RULES); if (g.pvpOn() || (live() && g.gameMode == MODE_ZOMBIE)) out.push_back(TAB_PLAYERS); }
+        if (live() && host() && (!g.net.active() || g.pvpOn())) out.push_back(TAB_HOST);
+        return out;
     }
-    const bool editable = g.msSettingsEditable();
-    std::string botsWhy; const bool bots = g.msBotsAvailable(&botsWhy);
-    // Infection carries the most rules: tighter rows keep every one above the footer.
-    const bool infectionRules = g.msUi.tab == 1 && (g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_INFECTION;
-    const float rowH = (infectionRules ? 27 : 34) * ui, gap = 3 * ui;
-    float y = L.bodyY;
-    auto header = [&](const std::string& t) { Ctl c; c.kind = K_HEADER; c.label = t; c.x = L.bodyX; c.y = y; c.w = L.bodyW; c.h = 24 * ui; add(c); y += 26 * ui; };
-    auto info = [&](const std::string& t, Vec4 tint = DIM) { Ctl c; c.kind = K_INFO; c.label = t; c.tint = tint; c.x = L.bodyX; c.y = y; c.w = L.bodyW; c.h = 22 * ui; add(c); y += 24 * ui; };
-    auto row = [&](int id, int kind, const std::string& label, const std::string& value, bool en, const std::string& why, bool changed = false, bool danger = false, bool on = false) {
-        Ctl c; c.id = id; c.kind = kind; c.label = label; c.value = value; c.enabled = en; c.reason = why; c.changed = changed; c.danger = danger; c.on = on;
-        c.x = L.bodyX; c.y = y; c.w = L.bodyW; c.h = rowH; add(c); y += rowH + gap;
-    };
-    const Config& d = g.matchDraft; const Config& a = g.matchApplied;
-    auto onoff = [](bool b) { return std::string(b ? "ON" : "OFF"); };
-    const std::string lockWhy = "LAN MATCH - THE HOST OWNS THE MATCH RULES";
+    std::string modeText(int p, int e) const { return modeName(p >= 0 ? MODE_DEATHMATCH : e, p); }
 
-    if (g.msUi.tab == 0) {   // ------------------------------------------------------------ BOTS
-        if (!bots) { header("BOT MANAGEMENT"); info(botsWhy, ACCENT); info("Bots exist in every PvP mode (TDM, FFA, Domination, S&D, Kill Confirmed, Hardpoint, Evolution, WW2, Castel, Train).", DIM); }
-        else {
-            int n[2] = { 0, 0 }, bn = g.msBotCount();
-            for (const auto& p : g.pvpm.pl) if (p.present) n[p.team ? 1 : 0]++;
-            const bool team = g.gameMode!=MODE_ZOMBIE&&g.pvpm.teamMode();
-            header("ROSTER");
-            std::string s = std::to_string(bn) + " / " + std::to_string(botCap(a.maxPlayers, g.msHumanCount())) + " BOTS";
-            if (team) s += "     " + std::string(pvpTeamName(0, g.pvpm.mode)) + " " + std::to_string(n[0]) + "  -  " + pvpTeamName(1, g.pvpm.mode) + " " + std::to_string(n[1]);
-            info(s, INK);
-            header("NEW BOT");
-            if(g.gameMode==MODE_ZOMBIE)info("Friendly squadmates fight the horde and return next round if downed.", DIM);
-            const bool autoB = d.autoBalance;
-            std::string teamTxt = !team ? "FREE FOR ALL" : autoB ? "AUTO (SMALLER TEAM)" :
-                g.msUi.botTeamPick == PICK_A ? pvpTeamName(0, g.pvpm.mode) : g.msUi.botTeamPick == PICK_B ? pvpTeamName(1, g.pvpm.mode) : "RANDOM";
-            if(g.gameMode==MODE_ZOMBIE)teamTxt="YOUR SQUAD";
-            row(B_TEAM, K_CHOICE, "BOT TEAM", teamTxt, team && !autoB, !team ? "NO TEAMS IN THIS MODE" : "AUTO BALANCE PICKS THE TEAM");
-            row(B_SKILL, K_CHOICE, "BOT DIFFICULTY", skillName(g.msUi.botSkill), true, "");
-            row(B_ADD, K_BUTTON, "ADD BOT", "", true, "");
-            if (team) {
-                Ctl c1, c2; const float hw = (L.bodyW - 6 * ui) * .5f;
-                c1.id = B_ADD_A; c1.kind = K_BUTTON; c1.label = std::string("ADD TO ") + pvpTeamName(0, g.pvpm.mode); c1.tint = pvpTeamColor(0);
-                c2.id = B_ADD_B; c2.kind = K_BUTTON; c2.label = std::string("ADD TO ") + pvpTeamName(1, g.pvpm.mode); c2.tint = pvpTeamColor(1);
-                c1.x = L.bodyX; c2.x = L.bodyX + hw + 6 * ui; c1.w = c2.w = hw; c1.y = c2.y = y; c1.h = c2.h = rowH;
-                add(c1); add(c2); y += rowH + gap;
+    void build(uikit::Frame& f, float W, float) override {
+        const float s = scale(), m = 48 * s, side = 280 * s, rh = 50 * s, x = m + side + 24 * s, w = std::min(W * 0.70f - x, 900 * s);
+        const auto sections = tabs();
+        if (std::find(sections.begin(), sections.end(), g.msUi.tab) == sections.end()) g.msUi.tab = sections.front();
+        if (!host()) g.matchDraft = g.matchApplied;
+        for (int i = 0; i < (int)sections.size(); i++) {
+            Control& c = f.add(uikit::TAB, F_TAB0 + sections[i], {m, top() + i * rh, side, rh - 6 * s}, TABS[sections[i]]);
+            c.selected = g.msUi.tab == sections[i];
+        }
+        int first = 0;
+        float y = 0;
+        std::vector<Control> rows;
+        auto row = [&](uikit::Kind kind, int id, const std::string& label, int value = 0) -> Control& {
+            Control c; c.kind = kind; c.action = id; c.value = value; c.label = label; c.rect = {0, y, w, rh - 5 * s}; c.region = 0;
+            y += rh; rows.push_back(c);
+            if (!first && kind != uikit::LABEL) first = id;
+            return rows.back();
+        };
+        if (g.msUi.tab == TAB_RULES) {
+            for (const Rule& r : rulesFor(g, g.matchDraft)) {
+                Control& c = row(r.id == R_STAMINA ? uikit::SLIDER : r.options.empty() ? uikit::TOGGLE : uikit::DROPDOWN, r.id, r.label + (r.pending && live() ? "  *" : ""));
+                c.enabled = r.enabled; c.tooltip = r.why; c.selected = r.changed; c.options = r.options; c.index = r.index; c.amount = r.index ? 1.f : 0.f;
+                if (r.id == R_STAMINA) {
+                    c.amount = r.index / (float)STAMINA_INFINITE; c.step = 1.f / STAMINA_INFINITE;
+                    c.detail = r.index <= STAMINA_NONE ? "OFF" : r.index >= STAMINA_INFINITE ? "INFINITE" : std::to_string(r.index) + "%";
+                }
             }
-            header("MANAGE");
-            row(B_COUNT, K_CHOICE, "BOT COUNT", std::to_string(bn), true, "");
-            row(B_REMOVE, K_BUTTON, "REMOVE BOT (NEWEST)", "", bn > 0, "NO BOTS TO REMOVE");
-            row(B_CLEAR, K_BUTTON, "REMOVE ALL BOTS", "", bn > 0, "NO BOTS TO REMOVE", false, true);
-            row(B_BALANCE, K_TOGGLE, "AUTOMATIC BOT BALANCING", onoff(d.autoBalance), editable && team, !team ? "NO TEAMS IN THIS MODE" : lockWhy, d.autoBalance != a.autoBalance, false, d.autoBalance);
+        } else if (g.msUi.tab == TAB_PLAYERS) buildPlayers(row, rows, s, w);
+        else buildHost(row);
+        uikit::ScrollRegion& area = state.region(0, {x, top(), w, bottom() - top()}, y);
+        for (Control& c : rows) { const Rect r = c.rect; c.rect = area.place(r.x, r.y, r.w, r.h); f.controls.push_back(c); }
+
+        const float ay = g.height - 118 * s, ah = 52 * s;
+        float ax = m;
+        auto button = [&](int id, const char* label, float bw) -> Control& { Control& c = f.add(uikit::BUTTON, id, {ax, ay, bw * s, ah}, label); ax += (bw + 12) * s; return c; };
+        if (g.msUi.tab == TAB_RULES && host()) {
+            if (live()) { Control& c = button(F_APPLY, "APPLY CHANGES", 300); c.enabled = dirty(); c.selected = dirty(); c.tooltip = dirty() ? "" : "NOTHING CHANGED YET"; }
+            button(F_RESET, "RESET TO DEFAULTS", 300);
         }
-    } else if (g.msUi.tab == 1) {   // ------------------------------------------------------- MATCH
-        header("MATCH RULES" + std::string(editable ? "   (APPLY TO CONFIRM)" : ""));
-        const bool pvp = g.pvpOn()||g.gameMode==MODE_DEATHMATCH||g.gameMode==MODE_ZOMBIE;
-        const std::string n = "NOT USED BY THIS MODE";
-        row(M_MAXP, K_CHOICE, "MAXIMUM PLAYERS", std::to_string(d.maxPlayers), editable && pvp, editable ? "BOTS FILL PVP MATCHES ONLY" : lockWhy, d.maxPlayers != a.maxPlayers);
-        const bool timed = g.msHasTimeLimit();
-        const std::string rd = d.roundSeconds <= 0 ? "MAP DEFAULT" : std::to_string(d.roundSeconds / 60) + ":" + (d.roundSeconds % 60 < 10 ? "0" : "") + std::to_string(d.roundSeconds % 60);
-        row(M_ROUND, K_CHOICE, g.msRoundBased() ? "ROUND DURATION" : "MATCH DURATION", rd, editable && timed, editable ? "THIS MODE HAS NO TIME LIMIT" : lockWhy, d.roundSeconds != a.roundSeconds);
-        if((g.pvpOn()?g.pvpm.mode:g.pvpSel)!=PVP_EVOLUTION)row(M_FREEZE, K_CHOICE, "FREEZE TIME", d.freezeSeconds < 0 ? "MAP DEFAULT" : std::to_string(d.freezeSeconds) + " S", editable && g.msRoundBased(), editable ? "ONLY MODES WITH A ROUND FREEZE (SEARCH & DESTROY)" : lockWhy, d.freezeSeconds != a.freezeSeconds);
-        row(M_FF, K_TOGGLE, "FRIENDLY FIRE", onoff(d.friendlyFire), editable && pvp && (g.pvpOn()?g.pvpm.teamMode():!pvpIndividualMode(g.pvpSel)), editable ? "TEAM MODES ONLY" : lockWhy, d.friendlyFire != a.friendlyFire, false, d.friendlyFire);
-        const bool infection=(g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_INFECTION;
-        row(M_AMMO, K_TOGGLE, infection?"UNLIMITED RESERVES":"INFINITE AMMO", infection?"ALWAYS ON / RELOAD REQUIRED":onoff(d.infiniteAmmo), editable&&!infection, infection?"FIXED IN INFECTION":lockWhy, !infection&&d.infiniteAmmo != a.infiniteAmmo, false, infection||d.infiniteAmmo);
-        if (infection)
-            row(M_INFECTION_PRESET,K_CHOICE,"ZOMBIE RESPAWNS",std::to_string(d.infectionRespawns),editable,
-                "PER ZOMBIE / APPLIES NEXT ROUND",d.infectionRespawns != a.infectionRespawns);
-        if (infection) {   // seven comeback powers, four to a line
-            static const char* const names[IPW_COUNT] = { "ANTIDOTE GUN", "LAST STAND", "SIREN", "UV LAMP", "ALPHA", "BLACKOUT", "CORPSE NEST" };
-            const float cell = (L.bodyW - 18 * ui) / 4;
-            for (int i = 0; i < IPW_COUNT; i++) {
-                const bool on = d.infectionPowers >> i & 1;
-                Ctl c; c.id = M_INFECTION_POWER0+i; c.kind = K_TOGGLE; c.label = names[i]; c.value = onoff(on); c.enabled = editable; c.reason = lockWhy;
-                c.changed = on != bool(a.infectionPowers >> i & 1); c.on = on;
-                c.x = L.bodyX + (i%4) * (cell + 6 * ui); c.y = y; c.w = cell; c.h = rowH; add(c);
-                if (i%4 == 3 || i == IPW_COUNT-1) y += rowH + gap;
+        button(F_BACK, "BACK", 180);
+        if (!state.focusAction || uikit::findControl(f.controls, state.focusAction, state.focusValue) < 0) state.focus(first ? first : F_BACK);
+        shown = f.controls;
+    }
+
+    template <class Row> void buildPlayers(Row& row, std::vector<Control>& rows, float s, float w) {
+        const Config& a = g.matchApplied;
+        const bool zombie = !g.pvpOn(), team = !zombie && g.pvpm.teamMode();
+        if (g.msBotsAvailable() && !results()) {
+            const int cap = botCap(a.maxPlayers, g.msHumanCount());
+            Control& c = row(uikit::DROPDOWN, B_COUNT, zombie ? "SQUADMATES" : "BOTS");
+            for (int i = 0; i <= cap; i++) c.options.push_back(std::to_string(i));
+            c.index = std::min(cap, g.msBotCount());
+            Control& k = row(uikit::DROPDOWN, B_SKILL, "SKILL OF NEW BOTS");
+            for (const char* n : SKILL_NAMES) k.options.push_back(n);
+            k.index = g.msUi.botSkill;
+            if (team && !a.autoBalance) {
+                Control& t = row(uikit::DROPDOWN, B_TEAM, "TEAM OF NEW BOTS");
+                t.options = {pvpTeamName(0, g.pvpm.mode), pvpTeamName(1, g.pvpm.mode), "SMALLER TEAM"}; t.index = g.msUi.botTeamPick;
             }
+            if (g.msBotCount() > 0) row(uikit::BUTTON, B_CLEAR, zombie ? "REMOVE ALL SQUADMATES" : "REMOVE ALL BOTS");
         }
-        if ((g.pvpOn()?g.pvpm.mode:g.pvpSel) == PVP_CHRISTMAS)
-            row(M_CHRISTMAS_STAGES,K_CHOICE,"CHRISTMAS STAGES",christmasStageSelectionName(d.christmasStageSelection),editable,
-                "APPLIES ON RESTART",d.christmasStageSelection != a.christmasStageSelection);
-        {
-            const std::string st = d.stamina <= STAMINA_NONE ? "NONE (NO SPRINT)" : d.stamina >= STAMINA_INFINITE ? "INFINITE" : std::to_string(d.stamina) + "%";
-            row(M_STAMINA, K_CHOICE, "STAMINA", st, editable, lockWhy, d.stamina != a.stamina);
+        auto buttons = [&](int id, bool canSwitch, bool canRemove) {     // on the row just added
+            const Rect r = rows.back().rect;
+            float x = r.right();
+            auto small = [&](int action, const char* label, float bw) {
+                Control c; c.action = action; c.value = id; c.label = label; c.region = 0; x -= bw * s; c.rect = {x, r.y, (bw - 6) * s, r.h}; rows.push_back(c);
+            };
+            Control& line = rows.back();
+            line.rect.w = r.w - ((canRemove ? 120 : 0) + (canSwitch ? 170 : 0)) * s;
+            if (canRemove) small(P_REMOVE, "REMOVE", 120);
+            if (canSwitch) small(P_TEAM, "SWITCH TEAM", 170);
+        };
+        (void)w;
+        if (zombie) {
+            for (const auto& b : g.botRoster) {
+                row(uikit::LIST_ITEM, P_ROW, "ALLY " + std::to_string(b.id - BOT_ID_BASE + 1), b.id).detail = skillName(b.skill);
+                buttons(b.id, false, true);
+            }
+            return;
         }
-        if((g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_EVOLUTION)
-            row(M_EVO_GUNS,K_CHOICE,"GUNS PER ROTATION",std::to_string(d.evolutionGunsPerRotation)+" / 2 ROTATIONS + FINAL KATANA",editable&&g.state==ST_MENU,
-                editable?"CHOOSE BEFORE DEPLOYING / RANDOM FROM ALL GUNS":lockWhy,d.evolutionGunsPerRotation!=a.evolutionGunsPerRotation);
-        if((g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_EVOLUTION)
-            row(M_EVO_RECON,K_CHOICE,"EVOLUTION RECON",d.evolutionDogs?"DOGS / 3 PER LIFE":"DRONES / CLASSIC",editable&&g.state==ST_MENU,
-                editable?"DOGS MUST REACH A TARGET / SHOOT THEM TO STOP THE REVEAL":lockWhy,d.evolutionDogs!=a.evolutionDogs);
-        if((g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_EVOLUTION)
-            row(M_EVO_CHAOS,K_TOGGLE,"EVOLUTION ARENA CHAOS",onoff(d.evolutionChaos),editable&&g.state==ST_MENU,
-                editable?"CHOOSE IN THE LOBBY BEFORE DEPLOYING":lockWhy,d.evolutionChaos!=a.evolutionChaos,false,d.evolutionChaos);
-        row(M_WARM, K_TOGGLE, "INFINITE WARMUP (NO MATCH END)", onoff(d.infiniteWarmup), editable && pvp, editable ? "PVP MATCHES ONLY" : lockWhy, d.infiniteWarmup != a.infiniteWarmup, false, d.infiniteWarmup);
-        row(M_BAL, K_TOGGLE, "AUTO TEAM BALANCE", onoff(d.autoBalance), editable && pvp && (g.pvpOn()?g.pvpm.teamMode():!pvpIndividualMode(g.pvpSel)), editable ? "TEAM MODES ONLY" : lockWhy, d.autoBalance != a.autoBalance, false, d.autoBalance);
-        row(M_SWITCH, K_TOGGLE, "ALLOW TEAM SWITCHING", onoff(d.allowTeamSwitch), editable && pvp && (g.pvpOn()?g.pvpm.teamMode():!pvpIndividualMode(g.pvpSel)), editable ? "TEAM MODES ONLY" : lockWhy, d.allowTeamSwitch != a.allowTeamSwitch, false, d.allowTeamSwitch);
-        row(M_CHEATS, K_TOGGLE, "CHEATS (PRIVATE OFFLINE MATCH)", onoff(d.cheats), editable&&!g.net.active(), g.net.active()?"OFFLINE ONLY":lockWhy, d.cheats != a.cheats, true, d.cheats);
-        if (d.cheats) row(M_GOD, K_TOGGLE, "   GOD MODE", onoff(d.godMode), editable, lockWhy, d.godMode != a.godMode, true, d.godMode);
-    } else if (g.msUi.tab == 2) {   // ------------------------------------------------------- TEAMS
-        header("PLAYERS");
         std::vector<const PvpPlayer*> list;
         for (const auto& p : g.pvpm.pl) if (p.present) list.push_back(&p);
-        std::stable_sort(list.begin(), list.end(), [&](const PvpPlayer* x, const PvpPlayer* y2) { return x->team != y2->team ? x->team < y2->team : x->id < y2->id; });
-        if (!g.pvpOn()) info(g.net.active() ? "NO PVP MATCH RUNNING" : "THIS MODE HAS NO TEAMS - YOU ARE THE ONLY PLAYER", DIM);
-        const int perPage = std::max(3, (int)((L.bodyH - 54 * ui) / (30 * ui)));
-        g.msUi.scroll = std::max(0, std::min(g.msUi.scroll, std::max(0, (int)list.size() - perPage)));
-        const bool team = g.pvpm.teamMode();
-        const bool botsOk = g.msBotsAvailable();
-        for (int i = g.msUi.scroll; i < (int)list.size() && i < g.msUi.scroll + perPage; i++) {
-            const PvpPlayer& p = *list[i];
-            const bool me = p.id == g.pvpLocalId();
-            const bool bot = p.id >= BOT_ID_BASE && !g.net.findById(p.id) && !me;
-            Ctl c; c.id = T_SWITCH + i; c.kind = K_TEAMROW; c.x = L.bodyX; c.y = y; c.w = L.bodyW; c.h = 28 * ui;
-            c.label = p.name; c.tint = team ? pvpTeamColor(p.team) : INK;
-            c.value = std::string(me ? "YOU" : bot ? "BOT " : "HUMAN") + (bot ? std::string(" ") + skillName(g.pvpBotSkill(p.id)) : "") + "   " + std::to_string(p.kills) + " / " + std::to_string(p.deaths) + (p.alive ? "" : "   DEAD");
-            c.on = me; c.danger = bot; c.reason = std::to_string(p.id);
-            const bool switchable=g.matchApplied.allowTeamSwitch&&!g.huntOn()&&!(g.pvpm.mode==PVP_SND&&g.pvpm.ms.roundLive)&&!g.pvpm.over;
-            c.enabled = team && ((me && switchable) || (bot && botsOk));
-            if (team && !c.enabled) c.reason = me ? "TEAM SWITCHING IS LOCKED OR THE ROUND IS LIVE" : "";
-            add(c); y += 30 * ui;
+        std::stable_sort(list.begin(), list.end(), [&](const PvpPlayer* x, const PvpPlayer* y) { return team && x->team != y->team ? x->team < y->team : x->id < y->id; });
+        const bool sides = team && a.allowTeamSwitch && !g.infectionOn() && !g.deathRaceOn() && !(g.pvpm.mode == PVP_SND && g.pvpm.ms.roundLive);
+        for (const PvpPlayer* p : list) {
+            const bool me = p->id == g.pvpLocalId(), bot = !me && !g.net.findById(p->id) && p->id >= BOT_ID_BASE;
+            Control& c = row(uikit::LIST_ITEM, P_ROW, p->name + (me ? " (YOU)" : ""), p->id);
+            c.detail = (team ? std::string(pvpTeamName(p->team, g.pvpm.mode)) + "  " : "") + (bot ? skillName(g.pvpBotSkill(p->id)) : "") + "  " + std::to_string(p->kills) + " / " + std::to_string(p->deaths);
+            c.selected = me;
+            buttons(p->id, (me && sides) || (host() && team && (bot ? g.msBotsAvailable() : g.net.isHost() && sides)), host() && !me);
         }
-        if ((int)list.size() > perPage) info("SCROLL FOR MORE PLAYERS (" + std::to_string(list.size()) + " TOTAL)", DIM);
-        info(team ? "CLICK A ROW: MOVE THAT PLAYER TO THE OTHER TEAM.   RIGHT-CLICK A BOT: KICK IT." : "FREE FOR ALL - EVERYONE FIGHTS ALONE.", DIM);
-        info("SPECTATING IS NOT AVAILABLE IN OFFLINE MATCHES.", DIM);
-    } else {   // ------------------------------------------------------------------------------ GAMEPLAY
-        const bool lanPvp=g.net.active()&&g.pvpOn();
-        const bool online = g.net.active()&&(!g.net.isHost()||!g.pvpOn());
-        const bool pending=g.matchChange.active();
-        header("MATCH CONTROL");
-        row(G_RESTART_MATCH, K_BUTTON, "RESTART MATCH", "", !online&&!pending, pending?"MATCH CHANGE SCHEDULED":"LAN MATCH - THE HOST RESTARTS IT", false, true);
-        row(G_RESTART_ROUND, K_BUTTON, "RESTART ROUND", "", !online && g.msRoundBased() && !g.pvpm.over, online ? "LAN MATCH" : "ROUND-BASED MODES ONLY (SEARCH & DESTROY)", false, true);
-        row(G_END, K_BUTTON, "END MATCH (LEADER WINS)", "", !online && g.pvpOn() && !g.huntOn() && !g.pvpm.over, online ? "LAN MATCH" : "PVP MATCHES ONLY - USE RETURN TO MAIN MENU TO LEAVE", false, true);
-        header("MAP AND MODE");
+    }
+
+    template <class Row> void buildHost(Row& row) {
+        const bool pending = g.matchChange.active();
+        if (!results()) {
+            row(uikit::BUTTON, H_RESTART, "RESTART MATCH").enabled = !pending;
+            if (g.msRoundBased()) row(uikit::BUTTON, H_ROUND, "RESTART ROUND");
+            if (g.pvpOn() && !g.huntOn()) row(uikit::BUTTON, H_END, "END MATCH NOW");
+        }
+        const auto modes = g.msModeChoices();
+        if (modes.empty()) { row(uikit::LABEL, 0, g.gameMode == MODE_EXTRACTION ? "THE CAMPAIGN HAS ITS OWN MAP AND RULES" : "THE MODE CANNOT CHANGE IN THIS SESSION"); return; }
+        row(uikit::LABEL, 0, results() ? "NEXT MATCH" : "PLAY SOMETHING ELSE");
+        int at = -1;
+        for (int i = 0; i < (int)modes.size(); i++) if (modes[i].first == pvp && (pvp >= 0 || modes[i].second == pve)) at = i;
+        if (at < 0) { at = 0; pvp = modes[0].first; pve = modes[0].second; }
+        Control& c = row(uikit::DROPDOWN, H_MODE, "GAME MODE");
+        for (const auto& m : modes) c.options.push_back(modeText(m.first, m.second));
+        c.index = at; c.enabled = !pending;
+        const auto maps = g.msMapChoices(pvp, pve);
+        if (std::find(maps.begin(), maps.end(), map) == maps.end()) map = maps.empty() ? g.mapIndex : maps.front();
+        Control& d = row(uikit::DROPDOWN, H_MAP, "MAP");
+        for (int m : maps) { if (m == map) d.index = (int)d.options.size(); d.options.push_back(mapDisplayName(m)); }
+        d.enabled = !pending && maps.size() > 1; d.tooltip = pending ? "" : maps.size() < 2 ? "THE ONLY MAP FOR THIS MODE" : "";
+        if (g.net.active() && !results()) {
+            Control& t = row(uikit::DROPDOWN, H_DELAY, "COUNTDOWN FOR EVERYONE");
+            for (int i = 1; i <= 6; i++) t.options.push_back(std::to_string(i * 5) + " SECONDS");
+            t.index = g.msUi.changeDelay / 5 - 1; t.enabled = !pending;
+        }
+        Control& go = row(uikit::BUTTON, H_START, "START " + modeText(pvp, pve) + " ON " + mapDisplayName(map));
+        const bool same = pvp == matchMode(g) && (pvp >= 0 || pve == g.gameMode) && map == (int)g.mapIndex;
+        go.enabled = !pending && (!same || results()); go.selected = go.enabled;
+        go.tooltip = pending ? "A CHANGE IS ALREADY COUNTING DOWN" : same ? "THIS IS WHAT YOU ARE PLAYING - USE RESTART MATCH" : "";
+    }
+
+    // ---- events
+    void changed() { if (!live()) { g.msApplyDraft(); g.msUi.noticeT = 0; } }     // nobody is playing yet: it counts at once
+    void ask(int token, const std::string& title, const std::string& body, const std::string& yes) { state.dialog = uikit::confirmDialog(token, title, body, yes, true); }
+    void botCount(int want) {
         std::string why;
-        const bool sw = lanPvp ? !online&&!pending&&!g.pvpm.over : msModeSwitchable(g, &why);
-        if(lanPvp&&!sw)why=pending?"MATCH CHANGE SCHEDULED":"ONLY THE HOST CAN CHANGE THE MATCH";
-        const auto maps = msMapCandidates(g);
-        auto& u = g.msUi;
-        if (u.mapSel < 0 || u.mapSel >= (int)maps.size()) { u.mapSel = 0; for (int i = 0; i < (int)maps.size(); i++) if (maps[i] == (int)g.mapIndex) u.mapSel = i; }
-        const auto modes = msModeCandidates(g);
-        if (u.modeSel < 0 || u.modeSel >= (int)modes.size()) {
-            u.modeSel=0;
-            if(lanPvp)for(int i=0;i<int(modes.size());++i)if(modes[i].first.first==g.pvpm.mode)u.modeSel=i;
+        for (int guard = 0; guard < PLAYERS_MAX && g.msBotCount() < want; guard++) if (g.msAddBot(g.msUi.botTeamPick, g.msUi.botSkill, &why) < 0) { g.msNotice(why, false); return; }
+        while (g.msBotCount() > want) {
+            int newest = -1;
+            for (const auto& b : g.botRoster) if (!g.pvpOn() || g.pvpm.find(b.id)) newest = std::max(newest, b.id);
+            if (newest < 0 || !g.msRemoveBot(newest)) return;
         }
-        const bool sameMap=maps.empty()||maps[u.mapSel]==g.mapIndex;
-        row(G_MAP, K_CHOICE, "MAP", maps.empty() ? "-" : mapDisplayName(maps[u.mapSel]), sw && maps.size() > 1, sw ? "NO OTHER MAP AVAILABLE" : why);
-        if(!lanPvp)row(G_MAP_GO, K_BUTTON, "CHANGE MAP AND RESTART", "", sw && !sameMap, sw ? "PICK A DIFFERENT MAP FIRST" : why, false, true);
-        row(G_MODE, K_CHOICE, "GAME MODE", modes.empty() ? "-" : modes[u.modeSel].second, sw && modes.size()>1, sw ? "ONE MODE AVAILABLE ON THIS MAP" : why);
-        bool sameMode = false;
-        if (!modes.empty()) { const auto& m = modes[u.modeSel].first; sameMode = m.first >= 0 ? (g.pvpOn() && g.pvpm.mode == m.first) : (!g.pvpOn() && (int)g.gameMode == m.second); }
-        if(lanPvp) {
-            row(G_DELAY,K_CHOICE,"SWITCH COUNTDOWN",std::to_string(u.changeDelay)+"S",sw,why);
-            row(G_SCHEDULE,K_BUTTON,"SCHEDULE MATCH CHANGE","",sw&&!maps.empty()&&!modes.empty()&&(!sameMap||!sameMode),
-                sw?"PICK A DIFFERENT MAP OR MODE FIRST":why,false,true);
-        } else row(G_MODE_GO, K_BUTTON, "CHANGE MODE AND RESTART", "", sw && !modes.empty() && !sameMode, sw ? "PICK A DIFFERENT MODE FIRST" : why, false, true);
     }
-    // footer
-    {
-        const float fw = 150 * ui, fy = L.footY + 8 * ui, fh = 38 * ui;
-        const bool dirty = g.matchDraft != g.matchApplied;
-        Ctl ap; ap.id = F_APPLY; ap.kind = K_BUTTON; ap.label = "APPLY"; ap.x = L.x + L.w - pad - fw; ap.y = fy; ap.w = fw; ap.h = fh; ap.on = dirty; ap.enabled = editable; ap.reason = lockWhy; add(ap);
-        Ctl rs; rs.id = F_RESET; rs.kind = K_BUTTON; rs.label = "RESET"; rs.x = ap.x - fw - 8 * ui; rs.y = fy; rs.w = fw; rs.h = fh; rs.enabled = editable; rs.reason = lockWhy; add(rs);
-        Ctl cl; cl.id = F_CLOSE; cl.kind = K_BUTTON; cl.label = "CLOSE"; cl.x = L.x + pad; cl.y = fy; cl.w = 110 * ui; cl.h = fh; add(cl);
+    void switchTeam(int id) {
+        const PvpPlayer* p = g.pvpm.find(id);
+        if (!p) return;
+        const std::string name = p->name;
+        if (id == g.pvpLocalId()) { if (g.msSwitchLocalTeam()) g.msNotice(host() ? "TEAM CHANGED" : "TEAM CHANGE REQUESTED FROM HOST"); return; }
+        const bool ok = g.net.findById(id) ? g.msSwitchPlayerTeam(id, p->team ? 0 : 1) : g.msSetBotTeam(id, p->team ? 0 : 1);
+        if (ok) g.msNotice(name + " MOVED TO " + pvpTeamName(g.pvpm.find(id)->team, g.pvpm.mode));
     }
-}
+    void event(uikit::Stack& stack, const Event& e) override {
+        const int a = e.action;
+        if (e.type == Event::BACK) { stack.back(); return; }
+        if (e.type == Event::DIALOG) {
+            if (e.value != uikit::DLG_YES) return;
+            if (a == ASK_RESTART) { g.msRestartMatch(); return; }
+            if (a == ASK_ROUND) { if (g.msRestartRound()) g.matchModalClose(); return; }
+            if (a == ASK_END) { g.msEndMatch(); return; }
+            if (a == ASK_START) { if (!g.msChangeMatch(pvp, pve, map)) g.msNotice("THAT MATCH COULD NOT START", false); return; }
+            if (a == ASK_CLEAR) { g.msNotice(std::to_string(g.msRemoveAllBots()) + " REMOVED"); return; }
+            if (a >= ASK_KICK) g.net.kick(a - ASK_KICK, false, "REMOVED BY HOST");
+            return;
+        }
+        if (e.type == Event::CHANGE) {
+            if (a == B_COUNT) botCount(e.index);
+            else if (a == B_SKILL) g.msUi.botSkill = e.index;
+            else if (a == B_TEAM) g.msUi.botTeamPick = e.index;
+            else if (a == H_MODE) { const auto modes = g.msModeChoices(); if (e.index < (int)modes.size()) { pvp = modes[e.index].first; pve = modes[e.index].second; } }
+            else if (a == H_MAP) { const auto maps = g.msMapChoices(pvp, pve); if (e.index < (int)maps.size()) map = maps[e.index]; }
+            else if (a == H_DELAY) g.msUi.changeDelay = 5 * (e.index + 1);
+            else for (const Rule& r : rulesFor(g, g.matchDraft)) if (r.id == a && r.enabled) {
+                setRule(g.matchDraft, a, a == R_STAMINA ? (int)std::lround(e.amount * STAMINA_INFINITE) : r.options.empty() ? !r.index : e.index);
+                changed(); break;
+            }
+            return;
+        }
+        if (e.type != Event::ACTIVATE) return;
+        if (a >= F_TAB0 && a < F_TAB0 + 3) { g.msUi.tab = a - F_TAB0; for (auto& r : state.regions) r.offset = 0; return; }
+        switch (a) {
+            case F_BACK: stack.back(); break;
+            case F_APPLY: g.msApplyDraft(); break;
+            case F_RESET: g.msResetDraft(); changed(); break;
+            case P_TEAM: switchTeam(e.value); break;
+            case P_REMOVE:
+                if (g.net.findById(e.value)) { ask(ASK_KICK + e.value, "REMOVE PLAYER?", "They will be disconnected.", "REMOVE"); break; }
+                if (g.msRemoveBot(e.value)) g.msNotice("BOT REMOVED");
+                break;
+            case B_CLEAR: ask(ASK_CLEAR, "REMOVE ALL BOTS?", "They leave the match at once.", "REMOVE"); break;
+            case H_RESTART: ask(ASK_RESTART, "RESTART THE MATCH?", "Scores and progress are lost.", "RESTART"); break;
+            case H_ROUND: ask(ASK_ROUND, "RESTART THE ROUND?", "Everyone starts the round again.", "RESTART"); break;
+            case H_END: ask(ASK_END, "END THE MATCH?", "Whoever leads now wins.", "END MATCH"); break;
+            case H_START:
+                if (results()) { if (!g.msChangeMatch(pvp, pve, map)) g.msNotice("THAT MATCH COULD NOT START", false); }
+                else ask(ASK_START, "START " + modeText(pvp, pve) + "?", g.net.active() ? "The running match ends for everyone when the countdown is over." : "The running match ends.", "START");
+                break;
+        }
+    }
 
+    void paint(uikit::Painter& p) override {
+        const float s = p.s, m = 48 * s, side = 280 * s, x = std::min(p.W * 0.70f, m + side + 24 * s + 900 * s) + 28 * s, w = p.W - x - m;
+        p.hud.rect(0, 0, p.W, p.H, T::alpha(T::BACKGROUND, 0.97f));
+        p.text(m, 26 * s, T::TYPE_TITLE, T::INK, results() ? "NEXT MATCH" : live() ? "MATCH SETTINGS" : "MATCH RULES", 0, true);
+        std::string sub = modeText(matchMode(g), g.gameMode) + "  /  " + mapDisplayName(g.mapIndex);
+        if (!host()) sub += "  /  ONLY THE HOST CAN CHANGE THESE";
+        else if (dirty()) sub += "  /  CHANGES WAIT FOR APPLY";
+        else if (const int n = g.msRulesChanged()) sub += "  /  " + std::to_string(n) + (n == 1 ? " RULE CHANGED" : " RULES CHANGED");
+        else sub += "  /  DEFAULT RULES";
+        p.text(m, 82 * s, T::TYPE_LABEL, dirty() ? T::AMBER : T::DIM, sub, p.W * 0.6f);
+        if (g.msUi.noticeT > 0) p.text(p.W * 0.62f, 42 * s, T::TYPE_LABEL, g.msUi.noticeGood ? T::GREEN : T::RED, g.msUi.notice, p.W * 0.38f - m);
+        const Rect panel = {x, top(), w, bottom() - top()};
+        p.hud.rect(panel.x, panel.y, panel.w, panel.h, T::alpha(T::PANEL, 0.92f));
+        const int at = state.described(shown), id = at >= 0 ? shown[at].action : 0;
+        std::string head, body, extra;
+        if (id == H_MODE || id == H_MAP || id == H_START) {
+            const float h = (w - 28 * s) * 0.5f;
+            menuArt(p.hud, map, x + 14 * s, top() + 14 * s, w - 28 * s, h);
+            head = modeText(pvp, pve); body = g.menuHelp(pvp >= 0 ? 500 + pvp : RID_MODE0 + pve); extra = mapDisplayName(map);
+            p.text(x + 14 * s, top() + h + 24 * s, T::TYPE_LABEL, T::AMBER, extra, w - 28 * s);
+            p.text(x + 14 * s, top() + h + 52 * s, T::TYPE_HEADING, T::INK, head, w - 28 * s);
+            p.wrapped({x + 14 * s, top() + h + 94 * s, w - 28 * s, panel.bottom() - top() - h - 104 * s}, T::TYPE_BODY, T::DIM, body);
+            return;
+        }
+        for (const Rule& r : rulesFor(g, g.matchDraft)) if (r.id == id) {
+            head = r.label; body = r.help;
+            for (const Rule& q : rulesFor(g, Config())) if (q.id == id)
+                extra = "DEFAULT: " + (id == R_STAMINA ? std::string("100%") : q.options.empty() ? std::string(q.index ? "ON" : "OFF") : q.options[clampInt(q.index, 0, (int)q.options.size() - 1)]);
+            if (!r.enabled) body += " " + r.why + ".";
+        }
+        switch (id) {
+            case B_COUNT: head = "BOTS"; body = "How many fight in this match. They join or leave at once."; break;
+            case B_SKILL: head = "SKILL OF NEW BOTS"; body = "Bots already in the match keep their skill."; break;
+            case B_TEAM: head = "TEAM OF NEW BOTS"; body = "Where the next bot you add goes."; break;
+            case P_ROW: case P_TEAM: case P_REMOVE: head = "PLAYERS"; body = "Kills and deaths are shown next to each name."; break;
+            case H_RESTART: head = "RESTART MATCH"; body = "Same mode, same map, scores back to zero."; break;
+            case H_ROUND: head = "RESTART ROUND"; body = "The round starts again. The score stays."; break;
+            case H_END: head = "END MATCH NOW"; body = "Goes to the results. Whoever leads wins."; break;
+            case H_DELAY: head = "COUNTDOWN"; body = "Everyone sees this countdown before the new match starts."; break;
+            case F_RESET: head = "RESET TO DEFAULTS"; body = "Every rule goes back to normal."; break;
+        }
+        if (head.empty()) { head = "MATCH RULES"; body = "A green edge marks a rule that differs from the default."; }
+        p.text(x + 14 * s, top() + 14 * s, T::TYPE_HEADING, T::INK, head, w - 28 * s);
+        const float used = p.wrapped({x + 14 * s, top() + 58 * s, w - 28 * s, panel.h - 120 * s}, T::TYPE_BODY, T::DIM, body);
+        if (!extra.empty()) p.text(x + 14 * s, top() + 78 * s + used, T::TYPE_LABEL, T::AMBER, extra, w - 28 * s);
+    }
 };
-static std::vector<int> msMapCandidates(const Game& g) { return MatchModalAccess::msMapCandidates(g); }
-static std::vector<std::pair<std::pair<int, int>, std::string>> msModeCandidates(const Game& g) { return MatchModalAccess::msModeCandidates(g); }
-static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) { MatchModalAccess::msBuild(g, cs, L); }
 
-static const char* confirmText(int c) {
-    switch (c) {
-        case CF_RESTART_MATCH: return "RESTART THE MATCH? SCORES AND PROGRESS ARE LOST.";
-        case CF_RESTART_ROUND: return "RESTART THE ROUND? EVERYONE IS RE-DEALT.";
-        case CF_END: return "END THE MATCH NOW? THE CURRENT LEADER WINS.";
-        case CF_MAP: return "CHANGE MAP? THE MATCH RESTARTS ON THE NEW MAP.";
-        case CF_MODE: return "CHANGE GAME MODE? THE MATCH RESTARTS.";
-        case CF_SCHEDULE: return "START COUNTDOWN? A NEW MATCH BEGINS AT ZERO.";
-        case CF_CLEAR: return "REMOVE ALL BOTS FROM THE MATCH?";
-    }
-    return "";
+std::vector<std::pair<int, int>> Game::msModeChoices() const {   // (pvp mode or -1, game mode)
+    std::vector<std::pair<int, int>> out;
+    if (gameMode == MODE_EXTRACTION || (net.active() && (!net.isHost() || !pvpOn()))) return out;
+    for (int m = 0; m < PVP_COUNT; m++)
+        if (!pvpModeRetired(m) && !msMapChoices(m, MODE_DEATHMATCH).empty()) out.push_back({m, MODE_DEATHMATCH});
+    if (!net.active()) { out.push_back({-1, MODE_SURVIVAL}); out.push_back({-1, MODE_ZOMBIE}); }
+    return out;
+}
+std::vector<int> Game::msMapChoices(int pvpMode, int pveMode) const {
+    std::vector<int> out;
+    if (pvpMode < 0) return modeMaps(pveMode, -1);
+    if (!net.active() && modeUse(MODE_DEATHMATCH, pvpMode).needsPlayers) return out;
+    for (int m : modeMaps(MODE_DEATHMATCH, pvpMode)) if (!net.active() || canScheduleMatchChange(m, pvpMode)) out.push_back(m);
+    return out;
+}
+int Game::msRulesChanged() const {
+    int n = 0;
+    for (const Rule& r : MatchModalAccess::rulesFor(*this, matchApplied)) n += r.changed;
+    return n;
 }
 
 void Game::matchModalOpen(bool direct) {
     const int tab = msUi.tab;
     msUi = MatchUi(); msUi.tab = tab; msUi.open = true; msUi.direct = direct;
     msUi.botTeamPick = PICK_RANDOM; msUi.botSkill = clampInt(difficulty, 0, SKILL_COUNT - 1);
-    msUi.mapSel = -1; msUi.modeSel = -1; msUi.confirmFocus = 1;
     matchDraft = matchApplied;
+    msUi.stack = std::make_shared<uikit::Stack>();
+    msUi.stack->push(std::unique_ptr<uikit::Screen>(new MatchModalAccess(*this)));
     if (direct && state == ST_PLAY) { state = ST_PAUSE; mu.pausePage = 0; mu.confirm = 0; captureMouse(false); clearGameplayInput(); if (!mute) audio.play(SND_UI, .5f); }
 }
 void Game::matchModalClose() {
     const bool direct = msUi.direct;
     msUi.open = false;
-    if (direct) { resumeFromPause(); }
-    else { mu.pausePage = 0; mu.row = 1; mu.selY = -1; mu.pageT = 0; }
+    matchDraft = matchApplied;
+    if (direct) resumeFromPause();
+    else if (pauseMenuOpen()) { mu.pausePage = 0; mu.selY = -1; mu.pageT = 0; }
     if (!mute) audio.play(SND_UI, .5f);
 }
-
-void Game::matchModalFrame(float dt) {
-    auto& u = msUi;
-    u.openT += dt; u.flash = std::max(0.f, u.flash - dt);
-    if (u.noticeT > 0) u.noticeT -= dt;
-    POINT pt;
-    if (hwnd && GetCursorPos(&pt) && ScreenToClient(hwnd, &pt)) { u.mx = (float)pt.x; u.my = (float)pt.y; }
-    std::vector<Ctl> cs; Layout L;
-    msBuild(*this, cs, L);
-    auto click = [&](float vol = .4f) { if (!mute) audio.play(SND_UI_CLICK, vol); };
-    // ---- confirm dialog owns input
-    if (u.pendingConfirm) {
-        if (pressed[VK_ESCAPE] || pressed['N']) { u.pendingConfirm = 0; click(); return; }
-        if (pressed[VK_LEFT] || pressed[VK_RIGHT] || pressed[VK_TAB]) u.confirmFocus ^= 1;
-        const float ui = L.ui, bw = 150 * ui, bh = 38 * ui, cx = L.x + L.w * .5f, by = L.y + L.h * .5f + 14 * ui;
-        const bool overYes = u.mx >= cx - bw - 8 * ui && u.mx < cx - 8 * ui && u.my >= by && u.my < by + bh;
-        const bool overNo = u.mx >= cx + 8 * ui && u.mx < cx + 8 * ui + bw && u.my >= by && u.my < by + bh;
-        // Hover must not change the action Enter will confirm.
-        bool yes = false, no = false;
-        if (pressed[VK_RETURN]) { yes = u.confirmFocus == 0; no = !yes; }
-        if (pressed[VK_LBUTTON]) { yes = overYes; no = overNo; }
-        if (pressed['Y']) yes = true;
-        if (yes || no) {
-            const int c = u.pendingConfirm; u.pendingConfirm = 0; click();
-            if (yes) {
-                switch (c) {
-                    case CF_RESTART_MATCH: msRestartMatch(); return;
-                    case CF_RESTART_ROUND: msRestartRound(); msNotice("ROUND RESTARTING", true); matchModalClose(); return;
-                    case CF_END: msEndMatch(); return;
-                    case CF_MAP: { auto maps = msMapCandidates(*this); if (u.mapSel >= 0 && u.mapSel < (int)maps.size()) msChangeMap(maps[u.mapSel]); return; }
-                    case CF_MODE: { auto m = msModeCandidates(*this); if (u.modeSel >= 0 && u.modeSel < (int)m.size()) msChangeMode(m[u.modeSel].first.first, m[u.modeSel].first.second); return; }
-                    case CF_SCHEDULE: {
-                        const auto maps=msMapCandidates(*this);
-                        const auto modes=msModeCandidates(*this);
-                        if(u.mapSel>=0&&u.mapSel<int(maps.size())&&u.modeSel>=0&&u.modeSel<int(modes.size())&&
-                           scheduleMatchChange(maps[u.mapSel],modes[u.modeSel].first.first,u.changeDelay)) {
-                            u.open=false;
-                            resumeFromPause();
-                        } else msNotice("UNABLE TO SCHEDULE MATCH CHANGE",false);
-                        return;
-                    }
-                    case CF_CLEAR: { int n = msRemoveAllBots(); msNotice(std::to_string(n) + " BOT" + (n == 1 ? "" : "S") + " REMOVED", true); break; }
-                }
-            }
-        }
-        return;
-    }
-    if (pressed[VK_ESCAPE]) { matchModalClose(); return; }
-    // click outside the panel closes it
-    if (pressed[VK_LBUTTON] && (u.mx < L.x || u.mx > L.x + L.w || u.my < L.y + L.oy || u.my > L.y + L.h + L.oy)) { matchModalClose(); return; }
-    for (int i = 0; i < 4; i++) if (pressed['1' + i]) { u.tab = i; u.scroll = 0; u.hover = -1; click(); return; }
-    if (pressed['Q'] || pressed['E']) { u.tab = (u.tab + (pressed['E'] ? 1 : 3)) % 4; u.scroll = 0; u.hover = -1; click(); return; }
-    if (mu.wheel) { u.scroll -= mu.wheel; mu.wheel = 0; }
-    // hover / keyboard focus
-    const bool moved = std::fabs(u.mx - mu.pmx) > .5f || std::fabs(u.my - mu.pmy) > .5f;
-    mu.pmx = u.mx; mu.pmy = u.my;
-    // Keep keyboard focus independent from the pointer. Click sets it below.
-    auto step = [&](int dir) {
-        int n = (int)cs.size(), i = u.hover;
-        for (int k = 0; k < n; k++) { i = ((i < 0 ? (dir > 0 ? -1 : 0) : i) + dir + n) % n; if (cs[i].focusable() && cs[i].kind != K_TAB) { u.hover = i; return; } }
-    };
-    if (pressed[VK_DOWN]) step(1);
-    if (pressed[VK_UP]) step(-1);
-    int adjust = pressed[VK_RIGHT] ? 1 : pressed[VK_LEFT] ? -1 : 0;
-    int act = pressed[VK_RETURN] ? 1 : 0;
-    int target = -1; bool right = false;
-    if (pressed[VK_LBUTTON]) for (int i = 0; i < (int)cs.size(); i++) if (cs[i].focusable() && cs[i].hit(u.mx, u.my)) { target = i; adjust = 0; act = 1; right = u.mx > cs[i].x + cs[i].w * .5f; u.hover = i; }
-    if (pressed[VK_RBUTTON]) for (int i = 0; i < (int)cs.size(); i++) if (cs[i].focusable() && cs[i].hit(u.mx, u.my)) { target = i; adjust = -1; act = 0; u.hover = i; }
-    if (target < 0 && (adjust || act) && u.hover >= 0 && u.hover < (int)cs.size()) { target = u.hover; right = adjust > 0; }
-    if (target < 0 || (!adjust && !act)) return;
-    Ctl c = cs[target];
-    if (c.kind == K_TAB) { u.tab = c.id - C_TAB0; u.scroll = 0; u.hover = -1; click(); return; }
-    if (!c.enabled) { if (!c.reason.empty() && (act || adjust)) msNotice(c.reason, false); return; }
-    // mouse click on a choice: left half = previous, right half = next. Enter / right arrow = next.
-    int dir = adjust ? adjust : (c.kind == K_CHOICE ? (pressed[VK_LBUTTON] ? (right ? 1 : -1) : 1) : 1);
-    click();
-    Config& d = matchDraft;
-    auto cycle = [&](int v, int n) { return ((v + dir) % n + n) % n; };
-    switch (c.id) {
-        case B_TEAM: u.botTeamPick = cycle(u.botTeamPick, 3); break;
-        case B_SKILL: u.botSkill = cycle(u.botSkill, SKILL_COUNT); break;
-        case B_ADD: case B_ADD_A: case B_ADD_B: {
-            std::string why;
-            const int pick = c.id == B_ADD_A ? PICK_A : c.id == B_ADD_B ? PICK_B : u.botTeamPick;
-            const bool savedBalance = matchApplied.autoBalance;
-            if (c.id != B_ADD) matchApplied.autoBalance = false;       // an explicit team choice beats the balancer for this bot
-            const int id = msAddBot(pick, u.botSkill, &why);
-            matchApplied.autoBalance = savedBalance;
-            if (id < 0) msNotice(why, false);
-            else { const auto* p = pvpm.find(id); msNotice((gameMode==MODE_ZOMBIE?"ALLY "+std::to_string(id-19):p->name) + " ADDED" + (gameMode!=MODE_ZOMBIE&&pvpm.teamMode() ? std::string(" TO ") + pvpTeamName(p->team, pvpm.mode) : "") + " (" + skillName(u.botSkill) + ")", true); }
-            break;
-        }
-        case B_REMOVE: {
-            int newest = -1; for (const auto& b : botRoster) if (gameMode==MODE_ZOMBIE||pvpm.find(b.id)) newest = std::max(newest, b.id);
-            if (newest >= 0) { std::string n = gameMode==MODE_ZOMBIE?"ALLY "+std::to_string(newest-19):pvpm.find(newest)->name; msRemoveBot(newest); msNotice(n + " REMOVED", true); }
-            break;
-        }
-        case B_COUNT: {
-            std::string why;
-            if (dir > 0) { int id = msAddBot(u.botTeamPick, u.botSkill, &why); if (id < 0) msNotice(why, false); else msNotice("BOT COUNT " + std::to_string(msBotCount()), true); }
-            else { int newest = -1; for (const auto& b : botRoster) if (gameMode==MODE_ZOMBIE||pvpm.find(b.id)) newest = std::max(newest, b.id); if (newest >= 0 && msRemoveBot(newest)) msNotice("BOT COUNT " + std::to_string(msBotCount()), true); }
-            break;
-        }
-        case B_CLEAR: u.pendingConfirm = CF_CLEAR; u.confirmFocus = 1; break;
-        case B_BALANCE: case M_BAL: d.autoBalance = !d.autoBalance; msNotice(std::string("AUTO BALANCE ") + (d.autoBalance ? "ON" : "OFF") + " - APPLY TO USE", true); break;
-        case M_MAXP: d.maxPlayers = clampInt(d.maxPlayers + dir, PLAYERS_MIN, PLAYERS_MAX); break;
-        case M_ROUND: d.roundSeconds = roundPresetValue(cycle(roundPresetIndex(d.roundSeconds), roundPresetCount())); break;
-        case M_FREEZE: d.freezeSeconds = freezePresetValue(cycle(freezePresetIndex(d.freezeSeconds), freezePresetCount())); break;
-        case M_FF: d.friendlyFire = !d.friendlyFire; break;
-        case M_AMMO: d.infiniteAmmo = !d.infiniteAmmo; break;
-        case M_STAMINA: {
-            // arrow keys step by 1, mouse clicks by 5; NONE (0) .. 1..100 .. INFINITE (101) wraps around
-            const int step = adjust ? 1 : 5, v = d.stamina;
-            if (v >= STAMINA_INFINITE) d.stamina = dir > 0 ? STAMINA_NONE : STAMINA_DEFAULT;
-            else if (v <= STAMINA_NONE && dir < 0) d.stamina = STAMINA_INFINITE;
-            else d.stamina = clampInt(v + dir * step, STAMINA_NONE, STAMINA_INFINITE);
-            break;
-        }
-        case M_EVO_GUNS: if(state==ST_MENU)d.evolutionGunsPerRotation=20+10*((((d.evolutionGunsPerRotation-20)/10+dir)%3+3)%3); break;
-        case M_INFECTION_PRESET: d.infectionRespawns = cycle(d.infectionRespawns,INFECTION_MAX_RESPAWNS+1); break;
-        case M_INFECTION_POWER0+IPW_ANTIDOTE: case M_INFECTION_POWER0+IPW_LAST_STAND: case M_INFECTION_POWER0+IPW_SIREN: case M_INFECTION_POWER0+IPW_UV:
-        case M_INFECTION_POWER0+IPW_ALPHA: case M_INFECTION_POWER0+IPW_BLACKOUT: case M_INFECTION_POWER0+IPW_NEST: d.infectionPowers ^= 1 << (c.id-M_INFECTION_POWER0); break;
-        case M_INFECTION_RESCUE: d.infectionRescue = !d.infectionRescue; break;
-        case M_CHRISTMAS_STAGES: d.christmasStageSelection = cycle(d.christmasStageSelection+1,4)-1; break;
-        case M_EVO_RECON: if(state==ST_MENU)d.evolutionDogs=!d.evolutionDogs; break;
-        case M_EVO_CHAOS: if(state==ST_MENU)d.evolutionChaos=!d.evolutionChaos; break;
-        case M_WARM: d.infiniteWarmup = !d.infiniteWarmup; break;
-        case M_SWITCH: d.allowTeamSwitch = !d.allowTeamSwitch; break;
-        case M_CHEATS: d.cheats = !d.cheats; if (!d.cheats) d.godMode = false; break;
-        case M_GOD: d.godMode = !d.godMode; break;
-        case G_RESTART_MATCH: u.pendingConfirm = CF_RESTART_MATCH; u.confirmFocus = 1; break;
-        case G_RESTART_ROUND: u.pendingConfirm = CF_RESTART_ROUND; u.confirmFocus = 1; break;
-        case G_END: u.pendingConfirm = CF_END; u.confirmFocus = 1; break;
-        case G_MAP: {
-            int n = (int)msMapCandidates(*this).size();
-            if(n)u.mapSel=cycle(u.mapSel,n);
-            if(net.active())u.modeSel=-1;
-            break;
-        }
-        case G_MODE: { int n = (int)msModeCandidates(*this).size(); if (n) u.modeSel = cycle(u.modeSel, n); break; }
-        case G_MAP_GO: u.pendingConfirm = CF_MAP; u.confirmFocus = 1; break;
-        case G_MODE_GO: u.pendingConfirm = CF_MODE; u.confirmFocus = 1; break;
-        case G_DELAY: u.changeDelay=5*(1+cycle(u.changeDelay/5-1,6)); break;
-        case G_SCHEDULE: u.pendingConfirm=CF_SCHEDULE; u.confirmFocus=1; break;
-        case F_APPLY: msApplyDraft(); break;
-        case F_RESET: msResetDraft(); break;
-        case F_CLOSE: matchModalClose(); return;
-        default:
-            if (c.kind == K_TEAMROW) {
-                const int pid = atoi(c.reason.c_str());
-                const bool bot = c.danger;
-                if (adjust < 0 && bot && pressed[VK_RBUTTON]) { std::string n = c.label; msRemoveBot(pid); msNotice(n + " KICKED", true); }
-                else if (pid == pvpLocalId()) { if (msSwitchLocalTeam()) msNotice(net.active()&&!net.isHost()?"TEAM CHANGE REQUESTED FROM HOST":"TEAM CHANGED", true); }
-                else { const auto* p = pvpm.find(pid); if (p && msSetBotTeam(pid, p->team ? 0 : 1)) msNotice(c.label + " MOVED TO " + pvpTeamName(pvpm.find(pid)->team, pvpm.mode), true); }
-            }
-            break;
-    }
+void Game::matchModalBack() {                // F8: like Back, so unapplied changes are asked about
+    if (msUi.stack) msUi.stack->back();
+    if (!msUi.stack || msUi.stack->empty()) matchModalClose();
 }
-
+void Game::matchModalFrame(float dt) {
+    if (!msUi.stack || msUi.stack->empty()) { matchModalClose(); return; }
+    if (msUi.noticeT > 0) msUi.noticeT -= dt;
+    POINT pt;
+    if (hwnd && GetCursorPos(&pt) && ScreenToClient(hwnd, &pt)) { mu.mx = (float)pt.x; mu.my = (float)pt.y; }
+    uikit::Input in = uikit::gatherInput(keys, pressed, clicked, mu.mx, mu.my, mu.wheel, dt, (float)width, (float)height);
+    mu.wheel = 0;
+    const int wasd[4][2] = {{'W', VK_UP}, {'S', VK_DOWN}, {'A', VK_LEFT}, {'D', VK_RIGHT}};
+    for (auto& k : wasd) in.pressed[k[1]] = in.pressed[k[1]] || pressed[k[0]];
+    const auto stack = msUi.stack;           // starting a match resets msUi while the event is still being handled
+    const uikit::Event e = stack->update(in);
+    uikit::playCue(audio, e.cue, mute);
+    if (msUi.open && stack->empty()) matchModalClose();
+}
 void Game::matchModalDraw() {
-    auto& u = msUi;
-    std::vector<Ctl> cs; Layout L;
-    msBuild(*this, cs, L);
-    const float W = (float)width, H = (float)height, ui = L.ui, a = L.alpha;
-    auto mul = [&](Vec4 c, float k = 1) { c.w *= a * k; return c; };
-    // dimmed, vignetted backdrop (the frozen game shows through)
-    hud.rect(0, 0, W, H, Vec4(.004f, .008f, .008f, .62f * a));
-    hud.rect(0, 0, W, H * .12f, Vec4(0, 0, 0, .25f * a)); hud.rect(0, H * .88f, W, H * .12f, Vec4(0, 0, 0, .25f * a));
-    const float x = L.x, y = L.y + L.oy;
-    hud.rect(x - 3 * ui, y - 3 * ui, L.w + 6 * ui, L.h + 6 * ui, Vec4(0, 0, 0, .45f * a));
-    hud.rect(x - ui, y - ui, L.w + 2 * ui, L.h + 2 * ui, mul(LINE));
-    hud.rect(x, y, L.w, L.h, mul(PANEL));
-    // header
-    hud.rect(x, y, L.w, 62 * ui, mul(PANEL2));
-    hud.rect(x, y, 5 * ui, 62 * ui, mul(ACCENT));
-    hud.rect(x, y + 62 * ui - ui, L.w, ui, mul(LINE));
-    hud.text(fontBig, x + 24 * ui, y + 10 * ui, .46f * ui, mul(INK), net.active()&&!net.isHost()?"MATCH SETTINGS / VIEW ONLY":"HOST MATCH SETTINGS");
-    std::string sub = pvpOn() ? std::string(PVP_MODE_NAMES[pvpm.mode]) : std::string(MODE_NAMES[(int)gameMode]);
-    sub += "  /  " + std::string(mapDisplayName((int)mapIndex));
-    if (pvpOn() && !net.active()) sub += "  /  " + std::to_string(msBotCount() + 1) + " PLAYERS";
-    hud.text(fontSmall, x + 24 * ui, y + 40 * ui, .36f * ui, mul(DIM), sub);
-    const std::string hint = "F8 / ESC CLOSE";
-    hud.text(fontSmall, x + L.w - 20 * ui - fontSmall.measure(hint, .34f * ui), y + 22 * ui, .34f * ui, mul(DIM), hint);
-    auto textMid = [&](const Ctl& c, float scale, float tx, const Vec4& col, const std::string& s) {
-        float gh = fontSmall.glyphs['H' - 32].h * scale;
-        hud.text(fontSmall, tx, c.y + (c.h - gh) * .5f, scale, col, s);
-    };
-    for (int i = 0; i < (int)cs.size(); i++) {
-        const Ctl& c = cs[i];
-        const bool hov = c.focusable()&&(i==u.hover||c.hit(u.mx,u.my));
-        const float s = .40f * ui;
-        switch (c.kind) {
-            case K_TAB: {
-                Vec4 f = c.on ? Vec4(.11f, .095f, .06f, 1) : hov ? PANEL2 : Vec4(.04f, .052f, .047f, 1);
-                hud.rect(c.x, c.y, c.w, c.h, mul(f));
-                hud.rect(c.x, c.y + c.h - 3 * ui, c.w, 3 * ui, mul(c.on ? ACCENT : LINE));
-                float tw = fontSmall.measure(c.label, s);
-                textMid(c, s, c.x + (c.w - tw) * .5f, mul(c.on ? ACCENT : hov ? INK : DIM), c.label);
-                break;
-            }
-            case K_HEADER:
-                textMid(c, .34f * ui, c.x, mul(ACCENT, .9f), c.label);
-                hud.rect(c.x + fontSmall.measure(c.label, .34f * ui) + 10 * ui, c.y + c.h * .5f, c.w - fontSmall.measure(c.label, .34f * ui) - 10 * ui, ui, mul(LINE));
-                break;
-            case K_INFO: textMid(c, .36f * ui, c.x, mul(c.tint), c.label); break;
-            case K_TEAMROW: {
-                hud.rect(c.x, c.y, c.w, c.h, mul(hov ? Vec4(.085f, .10f, .09f, 1) : PANEL2, c.enabled ? 1.f : .7f));
-                hud.rect(c.x, c.y, 4 * ui, c.h, mul(c.tint));
-                textMid(c, s, c.x + 14 * ui, mul(c.on ? ACCENT : INK), c.label);
-                const std::string tag = c.value;
-                textMid(c, .36f * ui, c.x + c.w * .36f, mul(c.danger ? Vec4(.7f, .8f, .95f, 1) : c.on ? ACCENT : DIM), tag);
-                if (c.enabled) { const std::string act = c.danger ? "CLICK: SWAP TEAM   RMB: KICK" : "CLICK: SWITCH TEAM"; textMid(c, .32f * ui, c.x + c.w - fontSmall.measure(act, .32f * ui) - 10 * ui, mul(hov ? INK : DIM, .85f), act); }
-                break;
-            }
-            default: {   // button / choice / toggle rows
-                const bool isBtn = c.kind == K_BUTTON;
-                Vec4 fill = hov && c.enabled ? Vec4(.105f, .125f, .11f, 1) : PANEL2;
-                if (isBtn && c.on) fill = Vec4(.19f, .12f, .05f, 1);
-                hud.rect(c.x, c.y, c.w, c.h, mul(fill, c.enabled ? 1.f : .55f));
-                Vec4 edge = hov && c.enabled ? ACCENT : c.changed ? Vec4(.95f, .62f, .24f, .65f) : LINE;
-                hud.rect(c.x, c.y, c.w, ui, mul(edge)); hud.rect(c.x, c.y + c.h - ui, c.w, ui, mul(edge));
-                hud.rect(c.x, c.y, ui, c.h, mul(edge)); hud.rect(c.x + c.w - ui, c.y, ui, c.h, mul(edge));
-                if (c.changed) hud.rect(c.x, c.y, 4 * ui, c.h, mul(ACCENT));
-                Vec4 txt = !c.enabled ? mul(DIM, .55f) : c.danger && isBtn ? mul(BAD) : c.tint.x < .99f || c.tint.z < .99f ? mul(c.tint) : mul(INK);
-                if (isBtn && c.value.empty()) {
-                    float tw = fontSmall.measure(c.label, s);
-                    textMid(c, s, c.x + (c.w - tw) * .5f, txt, c.label);
-                } else {
-                    textMid(c, s, c.x + 14 * ui, txt, c.label);
-                    if (c.kind == K_TOGGLE) {
-                        const float bw = 64 * ui, bx = c.x + c.w - bw - 12 * ui, by = c.y + 7 * ui, bh = c.h - 14 * ui;
-                        hud.rect(bx, by, bw, bh, mul(c.on ? Vec4(.30f, .20f, .07f, 1) : Vec4(.06f, .075f, .07f, 1), c.enabled ? 1.f : .5f));
-                        hud.rect(bx + (c.on ? bw * .5f : 0), by, bw * .5f, bh, mul(c.on ? ACCENT : Vec4(.28f, .33f, .30f, 1), c.enabled ? 1.f : .5f));
-                        float tw = fontSmall.measure(c.value, .32f * ui);
-                        hud.text(fontSmall, bx + (c.on ? bw * .25f : bw * .75f) - tw * .5f, by + (bh - fontSmall.glyphs['H' - 32].h * .32f * ui) * .5f, .32f * ui, mul(Vec4(.04f, .05f, .05f, 1)), c.value);
-                    } else if (c.kind == K_CHOICE) {
-                        const float vw = fontSmall.measure(c.value, s), cx = c.x + c.w - 220 * ui;
-                        textMid(c, s, cx + (200 * ui - vw) * .5f, c.enabled ? mul(c.changed ? ACCENT : INK) : mul(DIM, .55f), c.value);
-                        if (c.enabled) { textMid(c, s, cx - 6 * ui, mul(hov ? ACCENT : DIM), "<"); textMid(c, s, cx + 200 * ui + 4 * ui, mul(hov ? ACCENT : DIM), ">"); }
-                    }
-                }
-                if (hov && !c.enabled && !c.reason.empty()) {
-                    float tw = fontSmall.measure(c.reason, .32f * ui);
-                    hud.rect(c.x + c.w - tw - 22 * ui, c.y + 2 * ui, tw + 16 * ui, c.h - 4 * ui, mul(Vec4(.12f, .04f, .03f, 1)));
-                    textMid(c, .32f * ui, c.x + c.w - tw - 14 * ui, mul(BAD), c.reason);
-                }
-                break;
-            }
-        }
-    }
-    // footer status
-    {
-        const float fy = L.footY;
-        hud.rect(x, fy, L.w, ui, mul(LINE));
-        const bool dirty = matchDraft != matchApplied;
-        std::string status = u.noticeT > 0 ? u.notice : dirty ? "UNSAVED CHANGES - PRESS APPLY" : (matchApplied == Config() ? "DEFAULT MATCH SETTINGS" : "CUSTOM SETTINGS ACTIVE");
-        Vec4 col = u.noticeT > 0 ? (u.noticeGood ? GOOD : BAD) : dirty ? ACCENT : DIM;
-        if (u.noticeT > 0 && u.flash > 0) col = INK;
-        hud.text(fontSmall, x + 150 * ui, fy + 20 * ui, .36f * ui, mul(col), status);
-    }
-    // confirmation dialog
-    if (u.pendingConfirm) {
-        hud.rect(0, 0, W, H, Vec4(0, 0, 0, .5f));
-        const float dw = 520 * ui, dh = 150 * ui, dx = (W - dw) * .5f, dy = L.y + L.h * .5f - 40 * ui;
-        hud.rect(dx - ui, dy - ui, dw + 2 * ui, dh + 2 * ui, ACCENT);
-        hud.rect(dx, dy, dw, dh, PANEL);
-        hud.centered(fontBig, W * .5f, dy + 12 * ui, .34f * ui, BAD, "CONFIRM");
-        hud.centered(fontSmall, W * .5f, dy + 52 * ui, .38f * ui, INK, confirmText(u.pendingConfirm));
-        const float bw = 150 * ui, bh = 38 * ui, by = L.y + L.h * .5f + 14 * ui, cx = W * .5f;
-        for (int k = 0; k < 2; k++) {
-            const float bx = k == 0 ? cx - bw - 8 * ui : cx + 8 * ui;
-            const bool foc = u.confirmFocus == k;
-            hud.rect(bx, by, bw, bh, foc ? (k == 0 ? Vec4(.30f, .10f, .08f, 1) : Vec4(.12f, .15f, .13f, 1)) : PANEL2);
-            hud.rect(bx, by, bw, ui, foc ? ACCENT : LINE); hud.rect(bx, by + bh - ui, bw, ui, foc ? ACCENT : LINE);
-            hud.centered(fontSmall, bx + bw * .5f, by + (bh - fontSmall.glyphs['H' - 32].h * .4f * ui) * .5f, .4f * ui, k == 0 ? BAD : INK, k == 0 ? "YES" : "NO");
-        }
-    }
+    if (!msUi.stack) return;
+    uikit::Painter painter(hud, fontSmall, fontBig, (float)width, (float)height);
+    uikit::paintStack(painter, *msUi.stack);
 }

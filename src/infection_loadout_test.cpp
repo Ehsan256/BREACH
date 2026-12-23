@@ -35,13 +35,11 @@ int runInfectionLoadoutTests(Game&) {
         auto setup=std::make_unique<Game>();auto& s=*setup;
         s.state=ST_MENU;s.gameMode=MODE_DEATHMATCH;s.pvpSel=PVP_INFECTION;s.mapIndex=map->id;s.netMode=1;s.mu.page=PG_MULTI;
         std::vector<MenuRow> rows;s.menuBuildRows(rows);
-        bool offered=false;for(const auto& row:rows)offered|=row.id==RID_INFECTION_RESPAWNS&&row.enabled;
-        check("the starter sees an enabled zombie respawn choice in match setup",offered);
+        bool offered=false;for(const auto& row:rows)offered|=row.id==RID_MATCHSET&&row.enabled;
+        check("the starter can open the match rules from setup",offered);
         check("zombie respawns default to twenty",s.matchApplied.infectionRespawns==20);
-        s.menuAdjust(RID_INFECTION_RESPAWNS,-1);
-        const bool lowered=s.matchApplied.infectionRespawns==19&&s.matchDraft.infectionRespawns==19;
-        s.menuAdjust(RID_INFECTION_RESPAWNS,1);s.menuAdjust(RID_INFECTION_RESPAWNS,1);
-        check("the starter can lower the choice and it wraps from twenty to zero",lowered&&s.matchApplied.infectionRespawns==0);
+        s.matchDraft=s.matchApplied;s.matchDraft.infectionRespawns=0;s.msApplyDraft();
+        check("the starter can lower the zombie respawns before the match",s.matchApplied.infectionRespawns==0&&s.msRulesChanged()==1);
     }
     const Settings saved=g_set;
     const std::string path="infection-loadout-settings-test.cfg";

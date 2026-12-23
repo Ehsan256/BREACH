@@ -94,8 +94,8 @@ int runEvolutionChaosTests(Game&){
     check("match completion removes all physics modifiers",g.evolutionChaosGravityScale()==1&&g.evolutionChaosReloadMul()==1&&!g.evoChaos.enabled);
     g.pvpStop();g.pvpStart(PVP_TDM);force(EVO_CHAOS_GRAVITY);
     check("stale chaos state cannot affect normal PvP modes",g.evolutionChaosGravityScale()==1&&g.evolutionChaosReloadMul()==1&&g.evolutionChaosPadImpulse(g.pvpLocalId(),1,floor,true)==0);
-    g.pvpStop();g.state=ST_MENU;g.gameMode=MODE_DEATHMATCH;g.pvpSel=PVP_EVOLUTION;g.mu.page=PG_PLAY;g.matchApplied.evolutionChaos=false;g.menuAdjust(RID_EVO_CHAOS,1);
-    std::vector<MenuRow> rows;g.menuBuildRows(rows);bool row=false;for(const auto& r:rows)if(r.id==RID_EVO_CHAOS)row=r.enabled&&r.value.find("ON")!=std::string::npos;
+    g.pvpStop();g.state=ST_MENU;g.gameMode=MODE_DEATHMATCH;g.pvpSel=PVP_EVOLUTION;g.mu.page=PG_PLAY;g.matchApplied.evolutionChaos=false;g.matchDraft=g.matchApplied;g.matchDraft.evolutionChaos=true;g.msApplyDraft();
+    std::vector<MenuRow> rows;g.menuBuildRows(rows);bool row=false;for(const auto& r:rows)if(r.id==RID_MATCHSET)row=r.enabled&&r.value=="1 CHANGED";
     check("offline setup exposes an enabled working optional chaos choice",row&&g.matchApplied.evolutionChaos);
     g.matchApplied.evolutionChaos=false;g.state=ST_PLAY;g.pvpStart(PVP_EVOLUTION);g.pvpm.t=1000;g.evolutionChaosUpdate(.1f);
     check("a full disabled match cannot accidentally schedule any event",!g.evoChaos.enabled&&g.evoChaos.serial==0&&g.evolutionChaosGravityScale()==1&&g.evolutionChaosReloadMul()==1);
@@ -125,7 +125,7 @@ int runEvolutionChaosNetTests(Game&){
     check("client receives host choice schedule and safe pad positions",c.pvpEvolutionOn()&&c.evoChaos.enabled&&c.evoChaos.epoch==h.pvpm.epoch&&c.evoChaos.pads.size()==h.evoChaos.pads.size());
     const auto serial=h.evoChaos.serial;c.net.sendModeInput("EC 1 1 1 999 3 10 6 10 24 80 0");drain(120);
     check("client cannot issue its own event schedule",h.evoChaos.serial==serial);
-    c.state=ST_MENU;c.matchApplied.evolutionChaos=false;c.menuAdjust(RID_EVO_CHAOS,1);check("client menu cannot toggle host rules",!c.matchApplied.evolutionChaos);c.state=ST_PLAY;
+    c.state=ST_MENU;c.matchApplied.evolutionChaos=false;c.matchDraft=c.matchApplied;c.matchDraft.evolutionChaos=true;c.msApplyDraft();check("client menu cannot toggle host rules",!c.matchApplied.evolutionChaos);c.state=ST_PLAY;
     auto force=[&](int kind,bool warning){h.pvpm.t+=30;h.evoChaos.enabled=true;h.evoChaos.serial++;h.evoChaos.kind=kind;h.evoChaos.clock=h.pvpm.t;
         h.evoChaos.warningAt=h.pvpm.t-(warning?0:4);h.evoChaos.beginsAt=h.evoChaos.warningAt+4;h.evoChaos.endsAt=h.evoChaos.beginsAt+14;h.evoChaos.nextAt=h.pvpm.t+72;h.evoChaos.sendAt=0;h.net.sendPvp(evolutionChaosEncode(h.evoChaos),true);drain(250);};
     bool all=true;

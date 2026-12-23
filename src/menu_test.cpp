@@ -175,8 +175,7 @@ int Game::runMenuTests() {
             std::set<int> ids;const ModeUse use=modeUse(to.first,to.second);
             for(const auto& row:rows()){clean&=ids.insert(row.id).second;}
             clean&=ids.count(RID_MODE)&&ids.count(RID_MAP)&&ids.count(RID_DEPLOY)&&ids.count(RID_BACK);
-            clean&=(ids.count(RID_SKIN)>0)==use.character&&(ids.count(RID_INFECTION_CLASS)>0)==use.infectedForm&&(ids.count(RID_INFECTION_RESPAWNS)>0)==use.infectedForm;
-            clean&=(ids.count(RID_EVO_CHAOS)>0)==(to.second==PVP_EVOLUTION&&to.first==MODE_DEATHMATCH)&&(ids.count(RID_CHRISTMAS_STAGES)>0)==(to.second==PVP_CHRISTMAS&&to.first==MODE_DEATHMATCH);
+            clean&=(ids.count(RID_SKIN)>0)==use.character&&(ids.count(RID_INFECTION_CLASS)>0)==use.infectedForm&&ids.count(RID_MATCHSET);
             clean&=(ids.count(RID_LANMODE)>0)==(page==PG_MULTI&&to.first==MODE_SURVIVAL)&&(to.first!=MODE_DEATHMATCH||!ids.count(RID_HOSTILES));
         }
         check(("picking a mode always sets up that mode on a map it supports "+wrong).c_str(),exact&&fits);

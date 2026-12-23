@@ -208,12 +208,9 @@ void Game::deploy() {
         hostilesEnabled = net.coop();
     }
     if(state==ST_MENU&&!net.active()){
-        const bool chaos=matchApplied.evolutionChaos,dogs=matchApplied.evolutionDogs;
-        const int christmasStages=matchApplied.christmasStageSelection;
-        const int zombieRespawns=matchApplied.infectionRespawns,infectionPowers=matchApplied.infectionPowers;
-        msScopeReset();matchApplied.evolutionChaos=chaos;matchApplied.evolutionDogs=dogs;
-        matchApplied.christmasStageSelection=christmasStages;
-        matchApplied.infectionRespawns=zombieRespawns;matchApplied.infectionPowers=infectionPowers;
+        // the rules picked in setup are the rules of this match; only the previous match's bots are forgotten
+        botRoster.clear();botRosterCustom=false;msPendingLocalRespawn=false;
+        matchDraft=matchApplied;msUi=MatchUi();
     }
     pvpStop();                 // Retire the previous match before resetting and applying this deployment's loadout.
     applyDifficulty();

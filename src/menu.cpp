@@ -323,7 +323,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
         add(RID_ARSENAL, "CHANGE CLASS", !loadoutPolicyNow().anyEditable() ? "MODE ASSIGNED" : state != ST_DEAD && classGraceOpen() ? "APPLIES NOW" : "APPLIES AT NEXT SPAWN", KIND_BUTTON);
         add(RID_SCOREBOARD, "SCOREBOARD", "", KIND_BUTTON);
         add(RID_SETTINGS, "SETTINGS", "", KIND_BUTTON);
-        if(!net.active()||net.isHost())add(RID_MATCHSET, "MATCH SETTINGS", net.active() ? "HOST RULES / BOTS / TEAMS / ACTIONS" : "BOTS / RULES / TEAMS / ACTIONS   [F8]", KIND_BUTTON);
+        add(RID_MATCHSET, "MATCH SETTINGS", net.active() && !net.isHost() ? "RULES AND PLAYERS   [F8]" : "RULES, BOTS AND HOST ACTIONS   [F8]", KIND_BUTTON);
         if(!net.active())add(RID_RESTART, "RESTART MATCH", "", KIND_BUTTON);
         if(gameMode==MODE_ZOMBIE||gameMode==MODE_SURVIVAL)add(RID_CHECKPOINT_SAVE,"SAVE RUN CHECKPOINT",runCheckpointSafe()?"PRESERVE THIS INTERMISSION":"AVAILABLE AFTER CLEARING THE WAVE",KIND_BUTTON,0,runCheckpointSafe());
         if(net.isHost()&&net.coop())add(RID_TRANSFER_HOST,"TRANSFER HOST AND LEAVE",hostHandoffSafe()?"PASS THIS RUN TO THE NEXT CONNECTED PLAYER":"AVAILABLE AT A SAFE INTERMISSION",KIND_BUTTON,0,hostHandoffSafe());
@@ -374,16 +374,11 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             else if (use.bots && pvpBotCount > 0) add(RID_DIFF, "BOT SKILL", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             if (!pvp && !multi && gameMode != MODE_EXTRACTION) add(RID_HOSTILES, "HOSTILES", onoff(hostilesEnabled), KIND_TOGGLE);
             if (multi && gameMode == MODE_SURVIVAL) add(RID_LANMODE, "LAN MODE", netMode != 0 ? "PVP VS PLAYERS" : "CO-OP VS BOTS", KIND_CHOICE);
-            if (use.infectedForm) add(RID_INFECTION_RESPAWNS, "ZOMBIE RESPAWNS", std::to_string(matchApplied.infectionRespawns) + " PER ZOMBIE", KIND_CHOICE, 0, host);
-            if (pvp && pvpSel == PVP_EVOLUTION) {
-                add(RID_EVO_RECON, "RECON GADGET", matchApplied.evolutionDogs ? "DOGS - 3 PER LIFE / REACH TO REVEAL" : "DRONES - CLASSIC SCAN", KIND_CHOICE, 0, host);
-                add(RID_EVO_CHAOS, "ARENA CHAOS", matchApplied.evolutionChaos ? "ON - GRAVITY / LAUNCH PADS / OVERCLOCK" : "OFF - CLASSIC EVOLUTION", KIND_TOGGLE, 0, host);
+            {   // every rule of the mode lives on one page
+                const int changed = msRulesChanged();
+                add(RID_MATCHSET, "MATCH RULES", !host ? "VIEW THE HOST'S RULES" : !changed ? "DEFAULT" : std::to_string(changed) + (changed == 1 ? " CHANGED" : " CHANGED"), KIND_BUTTON);
             }
-            if (pvp && pvpSel == PVP_CHRISTMAS) add(RID_CHRISTMAS_STAGES, "CHRISTMAS STAGES", christmasStageSelectionName(matchApplied.christmasStageSelection), KIND_CHOICE, 0, host);
-            if (multi) {
-                add(RID_MATCHSET, "MATCH RULES", host ? "OPEN" : "VIEW HOST SETTINGS", KIND_BUTTON);
-                add(RID_LOBBYNAME, "LOBBY NAME", lobbyName.empty() ? lobbyDefaultName(playerName) : lobbyName, KIND_TEXT, 0, netChoice == 1);
-            }
+            if (multi) add(RID_LOBBYNAME, "LOBBY NAME", lobbyName.empty() ? lobbyDefaultName(playerName) : lobbyName, KIND_TEXT, 0, netChoice == 1);
             if (net.isHost() && net.coop()) add(RID_TRANSFER_HOST, "TRANSFER HOST AND LEAVE", "NEXT CONNECTED PLAYER KEEPS THE LOBBY", KIND_BUTTON, 0, hostHandoffSafe());
             const auto address = multi ? net.lanAddress() : std::string();
             add(RID_DEPLOY, "DEPLOY", address.empty() ? std::string() : "LAN " + address, KIND_BUTTON);
@@ -524,28 +519,6 @@ void Game::menuAdjust(int id, int dir) {
             break;
         case RID_HUNTCLASS:hunt.localClass=(hunt.localClass+dir+HUNT_CLASS_COUNT)%HUNT_CLASS_COUNT;break;
         case RID_INFECTION_CLASS: break; // Selection is confirmed in the portrait picker.
-        case RID_EVO_RECON:
-            if(state==ST_MENU&&gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION&&(!net.active()||net.isHost())){
-                matchApplied.evolutionDogs=!matchApplied.evolutionDogs;matchDraft=matchApplied;rehost();
-            }break;
-        case RID_EVO_CHAOS:
-            if((!net.active()||net.isHost())&&state==ST_MENU){
-                matchApplied.evolutionChaos=!matchApplied.evolutionChaos;matchDraft=matchApplied;rehost();
-            }
-            break;
-        case RID_CHRISTMAS_STAGES:
-            if(state==ST_MENU&&gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CHRISTMAS&&(!net.active()||net.isHost())){
-                matchApplied.christmasStageSelection=(matchApplied.christmasStageSelection+1+dir+4)%4-1;
-                matchDraft=matchApplied;rehost();
-            }
-            break;
-        case RID_INFECTION_RESPAWNS:
-            if(state==ST_MENU&&gameMode==MODE_DEATHMATCH&&pvpSel==PVP_INFECTION&&(!net.active()||net.isHost())){
-                const int choices=INFECTION_MAX_RESPAWNS+1;
-                matchApplied.infectionRespawns=(matchApplied.infectionRespawns+dir+choices)%choices;
-                matchDraft=matchApplied;rehost();
-            }
-            break;
         case RID_ALLWEAPONS: g_set.practiceAllWeapons = !g_set.practiceAllWeapons; g_setDirty = true; break;
         case RID_BOTS:{const int cap=std::min(7,matchset::botCap(matchApplied.maxPlayers,msHumanCount()));pvpBotCount=(std::min(pvpBotCount,cap)+dir+cap+1)%(cap+1);botRosterCustom=false;break;}
         case RID_INVERT: g_set.invertY = !g_set.invertY; g_setDirty = true; break;
@@ -697,6 +670,7 @@ void Game::menuActivate(int id) {
             int mode = 0, map = 0;
             if (!menuQuickPick((unsigned)GetTickCount(), mode, map)) { menuNotice = "TICK A MODE THAT CAN PLAY ON ONE OF THE TICKED MAPS"; menuNoticeT = 4; snd(SND_UI, .4f); break; }
             net.leave(); netChoice = 0; netAutoDeploy = false;
+            msScopeReset();                                      // Quick Play always uses the normal rules
             gameMode = MODE_DEATHMATCH; pvpSel = mode; netMode = 1; mapIndex = (MapId)map;
             pvpBotCount = clampInt(pvpBotCount ? pvpBotCount : 5, 1, 7);
             menuSaveSettings();
@@ -706,7 +680,7 @@ void Game::menuActivate(int id) {
         case RID_CAMPAIGN: case RID_SURVIVAL: case RID_ZOMBIE: {
             netChoice = 0; net.leave(); netAutoDeploy = false;
             const int mode = id == RID_CAMPAIGN ? MODE_EXTRACTION : id == RID_SURVIVAL ? MODE_SURVIVAL : MODE_ZOMBIE;
-            if (mode != (int)gameMode) menuAdjust(RID_MODE, (mode - (int)gameMode + MODE_COUNT) % MODE_COUNT);
+            menuSelectMode(mode, pvpSel);
             menuGo(PG_PLAY); menuFocus(RID_DEPLOY); snd(SND_UI_CLICK, 0.6f);
             break;
         }
@@ -715,6 +689,7 @@ void Game::menuActivate(int id) {
             if (!course) break;
             netChoice = 0; net.leave(); netAutoDeploy = false;
             s_beforeTrainingMode = (int)gameMode; s_beforeTrainingMap = (int)mapIndex;
+            msScopeReset();
             gameMode = MODE_PRACTICE; mapIndex = (MapId)course->id;
             menuSaveSettings();
             snd(SND_UI_CLICK, 0.6f);
@@ -765,10 +740,10 @@ void Game::menuActivate(int id) {
                 menuNotice = "THIS MODE REQUIRES A MULTIPLAYER LOBBY"; menuNoticeT = 4;
                 menuGo(PG_MULTI); menuSetRole(1); break;
             }
-            if (mu.page == PG_PLAY && pvpSel != PVP_INFECTION && pvpSel != PVP_DEATH_RACE) { netChoice = 0; if (net.active()) net.leave(); }
+            if (mu.page == PG_PLAY) { netChoice = 0; if (net.active()) net.leave(); }
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_DEATH_RACE&&net.peerCount()<2){menuNotice="DEATH RACE NEEDS AT LEAST 2 PLAYERS";menuNoticeT=5;break;}
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_DEATH_RACE&&net.peerCount()==2&&net.players()[0].team==net.players()[1].team){menuNotice="DEATH RACE NEEDS ONE PLAYER ON EACH TEAM";menuNoticeT=5;break;}
-            if(pvpSel==PVP_DEATH_RACE&&net.peerCount()>4){menuNotice="DEATH RACE HAS FOUR SEATS / USE A 3-4 PLAYER LOBBY";menuNoticeT=5;break;}
+            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_DEATH_RACE&&net.peerCount()>4){menuNotice="DEATH RACE HAS FOUR SEATS / USE A 3-4 PLAYER LOBBY";menuNoticeT=5;break;}
             if(net.isHost())net.configureSession(mapIndex,net.coop(),gameMode==MODE_EXTRACTION?2:gameMode==MODE_ZOMBIE?1:0,gameMode,pvpSel,difficulty,pvpBotCount,true,matchApplied);
             deploy();
             break;
@@ -1211,9 +1186,9 @@ void Game::inputKey(int vk, bool down, bool repeat) {
     if (vk <= 0 || vk >= 256) return;
     // Keyboard and controller use one Escape state machine; Armory owns back/cancel before resume.
     if (matchModalVisible() && vk==VK_ESCAPE) { if (down && !repeat) { keys[vk]=true; pressed[vk]=true; } return; }
-    if (vk==VK_F8 && down && !repeat && !net.active()) {
+    if (vk==VK_F8 && down && !repeat) {
         if (state==ST_PLAY && !(pvpOn() && pvpm.over) && !(gameMode==MODE_EXTRACTION && ex.result)) { matchModalOpen(true); return; }
-        if (matchModalVisible()) { matchModalClose(); return; }
+        if (matchModalVisible()) { matchModalBack(); return; }
     }
     if (vk==VK_ESCAPE && down && !repeat) {
         if (armoryVisible()) { armoryBack(); return; }

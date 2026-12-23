@@ -2,6 +2,7 @@
 // low-health effects, health regen rule, armor, end-of-wave summary card, live scoreboard (Tab).
 // Everything here is Game member functions (declared in game.h, state in hud_fx.h).
 #include "game.h"
+#include "match_stats.h"
 #include "skyfall.h"
 #include "infection_shifter_view.h"
 #include "armory_game.h"
@@ -905,24 +906,25 @@ void Game::drawScoreboard() {
     float cx = W * 0.5f;
     float ui = hudUi(W, H);
 
-    struct Row { std::string name; int team = 0; bool local = false, alive = true, juggernaut=false; int kills = 0, deaths = 0, hs = -1, acc = -1, score = -1, ping = -1, assists=0, bonus=0, held=0; };
+    struct Row { std::string name; int team = 0; bool local = false, alive = true, juggernaut=false; int kills = 0, deaths = 0, hs = -1, acc = -1, score = -1, ping = -1; PvpRow stats; };
     std::vector<Row> rows;
     int myAcc = accuracyPct();
     const bool siegeScores=christmasOn()&&christmas.stage==CHRISTMAS_SIEGE;
     const auto illusion=infectionShapeIllusion(pvpm,pvpLocalId());
     if (pvpOn()) {
+        const auto summary=pvpm.summary();
         for(const auto& p:pvpm.pl)if(p.present){
             if(illusion.hides(p.id))continue;
             Row r;r.name=p.name;r.team=p.team;r.local=p.id==pvpLocalId();r.alive=p.alive;
-            r.kills=p.kills;r.deaths=p.deaths;r.score=p.score;r.hs=p.headshots;r.assists=p.teamwork.assists+p.teamwork.recon;r.bonus=p.teamwork.bonus;
-            if(siegeScores)if(const auto* cookie=christmas.find(p.id))r.kills=cookie->siegeKills;
-            r.acc=p.shots>0?clampInt((int)std::lround(100.f*p.hits/p.shots),0,100):-1;
+            r.kills=p.kills;r.deaths=p.deaths;r.score=p.score;
+            for(const auto& row:summary.rows)if(row.id==p.id)r.stats=row;
+            if(siegeScores)if(const auto* cookie=christmas.find(p.id))r.kills=r.stats.kills=cookie->siegeKills;
             if(const auto* peer=net.findById(p.id)){r.name="L"+std::to_string(peer->level)+" "+p.name;r.ping=peer->local&&net.isHost()?0:peer->ping;}
             if(illusion.replaces(p.id)){
                 r.team=INFECTION_SURVIVOR;r.alive=true;r.name=illusion.name;
                 if(const auto* peer=net.findById(p.id))r.name="L"+std::to_string(peer->level)+" "+illusion.name;
             }
-            r.juggernaut=juggernautOn()&&p.id==pvpm.juggernautId;r.held=p.objective;
+            r.juggernaut=juggernautOn()&&p.id==pvpm.juggernautId;
             rows.push_back(r);
         }
         std::sort(rows.begin(),rows.end(),[](const Row& a,const Row& b){return a.score!=b.score?a.score>b.score:a.kills!=b.kills?a.kills>b.kills:a.deaths<b.deaths;});
@@ -961,9 +963,17 @@ void Game::drawScoreboard() {
 
     // column anchors (right edges for numbers)
     float cName = px + 22.0f * ui;
-    float cTeam = px + panelW * 0.36f;
-    float cK = px + panelW * (showPing ? 0.52f : 0.58f), cD = cK + panelW * 0.075f, cHS = cD + panelW * 0.085f;
-    float cAcc = cHS + panelW * 0.095f, cScore = cAcc + panelW * 0.115f, cPing = px + panelW - 22.0f * ui;
+    const auto columns = pvpOn() ? matchColumns(pvpm.mode)
+        : std::vector<MatchColumn>{{STAT_KILLS, "KILLS"}, {STAT_DEATHS, "DEATHS"}, {STAT_HEADSHOTS, "HEADSHOTS"}, {STAT_ACCURACY, "ACCURACY"}, {STAT_SCORE, "SCORE"}};
+    auto cell = [&](const Row& r, int stat) {
+        if (pvpOn()) return matchStat(r.stats, stat);
+        const int v = stat == STAT_KILLS ? r.kills : stat == STAT_DEATHS ? r.deaths : stat == STAT_HEADSHOTS ? r.hs : stat == STAT_ACCURACY ? r.acc : r.score;
+        return v < 0 ? std::string("-") : numS(v) + (stat == STAT_ACCURACY ? "%" : "");
+    };
+    const float cPing = px + panelW - 22.0f * ui, lastX = showPing ? cPing - 82.0f * ui : cPing;
+    const float colStep = std::min(panelW * 0.11f, (lastX - (px + panelW * 0.52f)) / std::max(1, (int)columns.size() - 1));
+    const float firstX = lastX - colStep * ((int)columns.size() - 1);
+    float cTeam = firstX - colStep - (team ? 60.0f * ui : 0);
 
     // geometry
     hud.rect(0, 0, W, H, Vec4(0.0f, 0.0f, 0.0f, 0.28f));
@@ -980,10 +990,10 @@ void Game::drawScoreboard() {
     auto L = [&](float x, float y, float s, const Vec4& c, const std::string& t) { small.push_back({&fontSmall, x, y, s, c, t}); };
     auto R = [&](float xr, float y, float s, const Vec4& c, const std::string& t) { small.push_back({&fontSmall, xr - fontSmall.measure(t, s), y, s, c, t}); };
 
-    std::string mode = gameMode==MODE_EXTRACTION?"EXTRACTION CO-OP":net.active() ? (net.coop() ? (gameMode == MODE_ZOMBIE ? "ZOMBIE CO-OP" : "LAN CO-OP") : "LAN TEAM DEATHMATCH") : MODE_NAMES[(int)gameMode];
+    std::string mode = gameMode==MODE_EXTRACTION?"EXTRACTION CO-OP":net.active() ? (net.coop() ? (gameMode == MODE_ZOMBIE ? "ZOMBIE CO-OP" : "LAN CO-OP") : gameMode == MODE_DEATHMATCH ? "TEAM DEATHMATCH" : std::string(MODE_NAMES[(int)gameMode]) + " PVP") : MODE_NAMES[(int)gameMode];
     if(pvpOn())mode=PVP_MODE_NAMES[pvpm.mode];
     L(cName, py + 14.0f * ui, 0.74f * ui, H_WHITE, "SCOREBOARD");
-    std::string sub = mode + "   " + mapDisplayName((int)mapIndex) + "   " + DIFF_NAMES[(int)difficulty];
+    std::string sub = mode + "   " + mapDisplayName((int)mapIndex) + (pvpOn() ? std::string() : std::string("   ") + DIFF_NAMES[(int)difficulty]);   // difficulty means nothing between players
     if(infectionOn())sub=mode+"   "+mapDisplayName((int)mapIndex)+"   SURVIVORS "+
         numS(pvpm.infectionCount(INFECTION_SURVIVOR)+(illusion?1:0))+" / INFECTED "+
         numS(std::max(0,pvpm.infectionCount(INFECTION_INFECTED)-(illusion?1:0)));
@@ -1003,12 +1013,8 @@ void Game::drawScoreboard() {
     L(cName, hy, hs, H_DIM, "PLAYER");
     if (team) L(cTeam, hy, hs, H_DIM, siegeScores?"ROLE":"TEAM");
     auto head = [&](float xr, float prev, const char* t) { R(xr, hy, hudFit(hs, fontSmall.measure(t, hs), xr - prev - 8.0f * ui), H_DIM, t); };   // a header stays in its column
-    head(cK, (team ? cTeam + panelW * 0.07f : cName + panelW * 0.12f), siegeScores?"SIEGE KILLS":"KILLS");
-    head(cD, cK, "DEATHS");
-    head(cHS, cD, juggernautOn()?"HOLD SEC":pvpOn()&&!pvpEvolutionOn()?"ASSISTS":"HS");
-    head(cAcc, cHS, "ACC");
-    head(cScore, cAcc, "SCORE");
-    if (showPing) head(cPing, cScore, "PING");
+    for (size_t j = 0; j < columns.size(); j++) head(firstX + colStep * j, firstX + colStep * ((float)j - 1), siegeScores && columns[j].stat == STAT_KILLS ? "SIEGE KILLS" : columns[j].label);
+    if (showPing) head(cPing, lastX, "PING");
 
     for (size_t i = 0; i < rows.size(); i++) {
         const Row& r = rows[i];
@@ -1017,14 +1023,10 @@ void Game::drawScoreboard() {
         Vec4 c = r.juggernaut?Vec4(1,.68f,.23f,1):r.local ? Vec4(1.0f, 0.92f, 0.72f, 1) : (team ? pvpTeamColor(r.team) : H_WHITE);
         if (!r.alive) c = withA(c, 0.55f);
         std::string nm = r.name + (r.local ? " (YOU)" : "") + (r.juggernaut?" [JUGGERNAUT]":"") + (r.alive ? "" : "  X");
-        const float nameScale=hudFit(s,fontSmall.measure(nm,s),juggernautOn()||!team?cK-cName-54*ui:cTeam-cName-8*ui);
+        const float nameScale=hudFit(s,fontSmall.measure(nm,s),team?cTeam-cName-8*ui:firstX-colStep-cName);
         L(cName, y, nameScale, c, nm);
         if (team) L(cTeam, y, s, c, siegeScores?(r.team==1?"SANTA":"COOKIE"):pvpTeamName(r.team,pvpm.mode));
-        R(cK, y, s, c, numS(r.kills));
-        R(cD, y, s, c, numS(r.deaths));
-        R(cHS, y, s, c, juggernautOn()?numS(r.held):pvpOn()&&!pvpEvolutionOn()?numS(r.assists):(r.hs >= 0 ? numS(r.hs) : "-"));
-        R(cAcc, y, s, c, r.acc >= 0 ? numS(r.acc) + "%" : "-");
-        R(cScore, y, s, c, r.score >= 0 ? numS(r.score) : "-");
+        for (size_t j = 0; j < columns.size(); j++) R(firstX + colStep * j, y, s, c, cell(r, columns[j].stat));
         if (showPing) {
             Vec4 pc = r.ping < 0 ? withA(c, 0.5f) : (r.ping < 60 ? Vec4(0.5f, 0.9f, 0.55f, 1) : (r.ping < 130 ? Vec4(0.95f, 0.8f, 0.3f, 1) : Vec4(0.95f, 0.35f, 0.25f, 1)));
             R(cPing, y, s, pc, r.ping < 0 ? "-" : numS(r.ping) + " MS");

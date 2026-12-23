@@ -180,6 +180,7 @@ struct PvpSummary {
     float duration = 0;
     std::vector<PvpRow> rows;                  // sorted: winning side first, then score, kills, fewer deaths
     std::string headline;                      // "ALPHA WINS" / "DRAW" / "<name> WINS"
+    std::string reason;                        // "TIME IS UP"; empty when the mode explains its own ending
 };
 
 struct PvpSnapshot {                           // what the host broadcasts ("PV")
@@ -266,6 +267,7 @@ struct PvpMatch {
     void tickCastel(const PvpLosFn& los);
     void castleRelease(int playerId);
     void checkEnd();
+    void decideWinner();                                  // winnerTeam / winnerPlayer from the current standings
     void forceEnd();                                      // end the match now; the leader at this moment wins (draw when tied)
     PvpRespawn spawnNow(int id, const PvpLosFn& los);     // choose a spawn, grant protection, mark alive
     std::vector<PvpSpawn> infectionEntrances(int id, const PvpLosFn& los) const;

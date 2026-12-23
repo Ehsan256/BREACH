@@ -81,7 +81,7 @@ void Game::pvpPostAction(int action,int value) {
 bool Game::pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& roster) {
     if(!available(map,mode,mapIndex))return false;
     if(!net.applyPvpRematch(map,roster))return false;
-    pvpStop();
+    pvpStop();msUi.open=false;
     if(!net.active())for(const auto& row:roster)if(row.id==pvpLocalId())net.setPreferredTeam(row.team);
     pvpSel=mode;mapIndex=(MapId)map;gameMode=MODE_PRACTICE;hostilesEnabled=false;
     if(hwnd)showLoading(mapDisplayName(map),.1f,mode);
@@ -204,13 +204,17 @@ void Game::pvpPostUpdate(float dt) {
     const bool authority=!net.active()||net.isHost();
     if(!pvpPost.open) {
         pvpPost.open=true;pvpPost.epoch=pvpm.epoch;
-        infectionNextMode = infectionNextMap = -1;
         captureMouse(false);clearGameplayInput();aiming=false;adsLatch=false;adsT=scopeFade=0;wpnMenuOpen=false;upg.open=false;
         if(authority) {
             auto& lobby=pvpPost.lobby;
-            lobby.maps.push_back(mapIndex);
-            for(int i=1;i<mapDefCount()&&lobby.maps.size()<3;i++) {
-                int next=(mapIndex+i)%mapDefCount();if(available(next,pvpm.mode,mapIndex))lobby.maps.push_back(next);
+            lobby.maps.push_back(mapIndex);                       // always a rematch, plus two others that vary from match to match
+            std::vector<int> others;
+            for(int i=0;i<mapDefCount();i++)if(i!=(int)mapIndex&&available(i,pvpm.mode,mapIndex))others.push_back(i);
+            unsigned roll=(unsigned)pvpm.epoch*2654435761u^(unsigned)mapIndex*40503u;
+            while(!others.empty()&&lobby.maps.size()<3) {
+                const size_t at=(roll>>8)%others.size();
+                lobby.maps.push_back(others[at]);others.erase(others.begin()+at);
+                roll=roll*1664525u+1013904223u;
             }
         }
     }
@@ -250,19 +254,8 @@ void Game::pvpPostUpdate(float dt) {
     }
 }
 
-void Game::infectionCycleResultMode() {
-    for (int i = 0; i < PVP_COUNT; ++i) {
-        infectionNextMode = (infectionNextMode < 0 ? 0 : (infectionNextMode+1)%PVP_COUNT);
-        if (infectionNextMode == PVP_INFECTION) continue;
-        for (int n = 0; n < mapDefCount(); ++n) {
-            const int map = (mapIndex+n)%mapDefCount();
-            if (canScheduleMatchChange(map, infectionNextMode)) { infectionNextMap = map; return; }
-        }
-    }
-    infectionNextMode = infectionNextMap = -1;
-}
-
 void Game::pvpPostInput() {
+    if(msUi.open){matchModalFrame(frameTime);return;}
     if(evoReplaySkip())return;
     if(!pvpPost.open||!pvpm.over||pvpPost.age<.4f||(trainOn()&&trainRt.resultAge<3.2f)||
         (pvpEvolutionOn()&&evolutionVictoryT>gameTime))return;
@@ -274,13 +267,8 @@ void Game::pvpPostInput() {
     if(pressed[VK_ESCAPE]&&!(padPressedButtons()&0x2000)){pvpStop();net.leave();netChoice=0;netAutoDeploy=false;state=ST_MENU;menuGo(0);captureMouse(false);return;}
     const auto l=pvpPostLayout(width,height);POINT pt{};GetCursorPos(&pt);if(hwnd)ScreenToClient(hwnd,&pt);
     const auto inside=[&](float x,float y,float w,float h){return clicked&&pt.x>=x&&pt.x<x+w&&pt.y>=y&&pt.y<y+h;};
-    if (infectionOn() && net.isHost()) {
-        if (pressed['M'] || inside(l.x+20*l.ui,l.teamY+20*l.ui,395*l.ui,32*l.ui)) infectionCycleResultMode();
-        if (infectionNextMode >= 0 && (pressed['G'] || inside(l.x+425*l.ui,l.teamY+20*l.ui,145*l.ui,32*l.ui))) {
-            const auto roster = pvpPost.lobby.p;
-            pvpLaunchRematch(infectionNextMap, infectionNextMode, roster);
-            return;
-        }
+    if((!net.active()||net.isHost())&&!huntResultActive()&&(pressed['M']||inside(l.x+400*l.ui,l.teamY+20*l.ui,290*l.ui,32*l.ui))) {
+        msUi.tab=2;matchModalOpen(false);return;                    // any mode, any map: the host picks the next match
     }
     if(postLoadoutsAvailable()&&(pressed[g_set.key[ACT_CHANGE_CLASS]]||(padPressedButtons()&0x8000)||
         inside(l.x+700*l.ui,l.teamY+20*l.ui,230*l.ui,32*l.ui))){armoryOpen();return;}

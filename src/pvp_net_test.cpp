@@ -380,10 +380,10 @@ int runPvpNetTests(Game&) {
 
     h.inputKey(VK_ESCAPE,true,false);
     h.matchModalOpen(false);
-    h.msUi.tab=3;
+    h.msUi.tab=2;
     const bool hostKilled=h.pvpDamage(cid,hid,1000,false,c.player.pos,W_M4);
     check("host death preserves the selected Match Settings page",
-          hostKilled&&h.state==ST_DEAD&&h.matchModalVisible()&&h.msUi.tab==3);
+          hostKilled&&h.state==ST_DEAD&&h.matchModalVisible()&&h.msUi.tab==2);
     h.matchModalClose();
     h.inputKey(VK_ESCAPE,true,false);
     check("closing the pause menu returns the host to spectating",h.state==ST_DEAD&&!h.pauseMenuOpen());

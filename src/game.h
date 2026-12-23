@@ -1555,8 +1555,6 @@ private:
     std::array<int, armory::GUN_SLOTS> infectionGuns{{W_M4, W_DEAGLE, W_SPAS, W_M24}};   // the survivor's class for this life
     int infectionSidearm() const;       // the first pistol carried, else gun 2 (the antidote gun is drawn with it)
     int infectionSpareAmmo() const;     // bit 0: a long gun has a full spare magazine, bit 1: a pistol does
-    int infectionNextMode = -1, infectionNextMap = -1;
-    void infectionCycleResultMode();
     bool juggernautOn() const;
     void juggernautUpdate(float dt);
     void juggernautHud();
@@ -1847,12 +1845,12 @@ private:
     // ---- in-match settings modal (match_settings_game.cpp: rules and actions, match_settings_ui.cpp: the modal)
     struct MatchUi {
         bool open=false, direct=false;      // direct: opened with F8 from play
-        int tab=0, hover=-1, pendingConfirm=0, scroll=0, wheelAcc=0, mapSel=0, modeSel=0, confirmFocus=1;
-        int botTeamPick=matchset::PICK_RANDOM, botSkill=matchset::SKILL_NORMAL, botBatch=1;
+        int tab=0;                          // rules, players and bots, host actions
+        int botTeamPick=matchset::PICK_RANDOM, botSkill=matchset::SKILL_NORMAL;
         int changeDelay=10;
-        float openT=0, noticeT=0, flash=0;
+        float noticeT=0;
         std::string notice; bool noticeGood=true;
-        float mx=0, my=0;
+        std::shared_ptr<uikit::Stack> stack;   // match_settings_ui.cpp
     };
     matchset::Config matchApplied, matchDraft;
     PvpRules matchRules;                    // per-match copy of the map rules with the round / freeze overrides applied
@@ -1868,6 +1866,7 @@ private:
     void resumeFromPause();
     void matchModalOpen(bool direct);
     void matchModalClose();
+    void matchModalBack();                  // leave, asking first about unapplied changes
     void matchModalFrame(float dt);         // input + notices (called from menuFrame while the modal is open)
     void matchModalDraw();
     bool msBotsAvailable(std::string* why=nullptr) const;
@@ -1889,8 +1888,11 @@ private:
     bool msRestartMatch();
     bool msRestartRound();
     bool msEndMatch();
-    bool msChangeMap(int map);
-    bool msChangeMode(int pvpMode,int pveMode);
+    bool msChangeMap(int map);              // same mode, another map
+    bool msChangeMatch(int pvpMode,int pveMode,int map);   // pvpMode -1: the wave mode pveMode
+    std::vector<std::pair<int,int>> msModeChoices() const; // (pvp mode or -1, game mode) the host may switch to
+    std::vector<int> msMapChoices(int pvpMode,int pveMode) const;
+    int msRulesChanged() const;             // rules of this mode that differ from the default
     void msNotice(const std::string& text,bool good=true);
     bool msRoundBased() const;
     bool msHasTimeLimit() const;

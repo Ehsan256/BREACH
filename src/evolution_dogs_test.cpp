@@ -81,7 +81,7 @@ int runEvolutionDogTests(Game&){
     check("later snapshots cannot extend a contact reveal",!g.evoDogsRead(evoDogsEncode(g.pvpm.epoch,shifted).c_str()));
     overlapping.dogs[1].health=0;overlapping.dogs[1].phase=DOG_DOWN;overlapping.dogs[1].ended=2;g.pvpDroneUpdate(0);
     check("killing a later overlapping tracker removes its extra countdown",std::fabs(g.pvpDroneScanUntil-4)<.001f&&g.pvpDroneCanReveal(90));
-    g.gameMode=MODE_DEATHMATCH;g.pvpSel=PVP_EVOLUTION;g.state=ST_PLAY;g.menuAdjust(RID_EVO_RECON,1);
+    g.gameMode=MODE_DEATHMATCH;g.pvpSel=PVP_EVOLUTION;g.state=ST_PLAY;g.matchDraft=g.matchApplied;g.matchDraft.evolutionDogs=false;g.matchDraft.infiniteAmmo=!g.matchApplied.infiniteAmmo;g.msApplyDraft();g.matchDraft.infiniteAmmo=!g.matchDraft.infiniteAmmo;g.msApplyDraft();
     check("the recon choice cannot be changed during an active round",g.matchApplied.evolutionDogs);
     ready(false);check("drones option retains three stock and instant all-target reveal",g.pvpDroneActivate(local,g.pvpAppliedLife,1)&&g.pvpDroneCharges==2&&g.pvpDroneCanReveal(90)&&g.pvpDroneCanReveal(91)&&!g.evoDogsActivate(local,g.pvpAppliedLife,1));
     g.pvpStop();g_set=settings;prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;
