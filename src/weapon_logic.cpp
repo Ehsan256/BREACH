@@ -5,16 +5,64 @@
 #include <algorithm>
 #include <cmath>
 
-SoundId weaponFireSound(int w) {
-    if(w<0||w>=WEAPON_COUNT)return SND_RIFLE;
-    if(w==W_KATANA)return SND_KNIFE;
-    if(isArsenalLauncher(w))return SND_LAUNCHER;
-    if(w==W_ARSENAL_SP_04)return SND_ENERGY;
-    if(w==W_DEAGLE||w==W_MARSHAL||w==W_FLINTKNOCK||isArsenalRevolver(w))return SND_PISTOL;
-    if(WEAPONS[w].pellets>1)return SND_SHOTGUN;
-    if(w==W_MP7||w==W_THOMPSON||w==W_MP40||w==W_KESTREL||isArsenalSmg(w))return SND_SMG;
-    return SND_RIFLE;
+// Per-weapon audio identity (see audio.h). Class first, then authored trims
+// for the named guns; arsenal variants inherit their class row. Fixes the old
+// mapping where the M320/RPG fell through to the rifle bank locally, the
+// Flint-Knock and revolvers were pistols, SP-02/M134 were rifles, and every
+// sniper/LMG/DMR shared the AR report.
+WeaponAudioProfile weaponAudioProfile(int w) {
+    WeaponAudioProfile p{SND_RIFLE,SND_SUPP_RIFLE,1.0f,1.0f,SND_BOLT};
+    if(w<0||w>=WEAPON_COUNT)return p;
+    if(w==W_KATANA){p.fire=p.suppressed=SND_KNIFE;p.reloadMech=SND_EQUIP;return p;}
+    if(w==W_FLINTKNOCK){p.fire=p.suppressed=SND_FLINTLOCK;p.volume=1.05f;p.reloadMech=SND_RELOAD_BREECH;return p;}
+    if(w==W_ARSENAL_SP_04){p.fire=p.suppressed=SND_ENERGY;p.reloadMech=SND_RELOAD_CELL;return p;}
+    // launchers: rockets get backblast + motor, 40mm gets the thump alone
+    if(w==W_RPG||w==W_ARSENAL_SP_01||w==W_EXP_MANTICORE){
+        p.fire=p.suppressed=SND_RPG_LAUNCH;p.volume=1.05f;p.reloadMech=SND_RELOAD_BREECH;return p;}
+    if(w==W_M320||w==W_ARSENAL_SP_03||w==W_EXP_FUSEBOX){
+        p.fire=p.suppressed=SND_GRENADE_LAUNCHER;p.reloadMech=(w==W_ARSENAL_SP_03)?SND_BOLT:SND_RELOAD_BREECH;return p;}
+    if(w==W_M134||w==W_ARSENAL_SP_02){   // rotary cannon
+        p.fire=p.suppressed=SND_ROTARY;p.volume=0.82f;p.reloadMech=SND_RELOAD_BELT;
+        if(w==W_ARSENAL_SP_02)p.pitch=1.06f;return p;}
+    if(w==W_SANDSTORM||w==W_ARSENAL_SR_06){   // .50 anti-materiel
+        p.fire=SND_ANTI_MATERIEL;p.suppressed=SND_SUPP_SNIPER;p.volume=1.10f;return p;}
+    if(isBoltActionWeapon(w)){
+        p.fire=SND_BOLT_SNIPER;p.suppressed=SND_SUPP_SNIPER;p.volume=1.05f;
+        p.pitch=(w==W_KAR98)?0.95f:(w==W_EXP_WHITEOUT)?0.94f:(w==W_EXP_BLACKFIN)?0.97f:1.0f;return p;}
+    if(w==W_BASTION||isArsenalLmg(w)){
+        p.fire=SND_LMG;p.suppressed=SND_SUPP_RIFLE;p.volume=1.02f;p.reloadMech=SND_RELOAD_BELT;
+        if(w==W_BASTION)p.pitch=0.94f;return p;}
+    if(w==W_MARSHAL||isArsenalRevolver(w)){
+        p.fire=p.suppressed=SND_REVOLVER;p.volume=1.02f;p.reloadMech=SND_RELOAD_CYLINDER;
+        if(w==W_MARSHAL)p.pitch=0.94f;return p;}
+    if(WEAPONS[w].pellets>1){
+        p.suppressed=SND_SUPP_SHOTGUN;p.volume=1.05f;
+        if(w==W_COACH){p.fire=SND_PUMP_SG;p.pitch=0.84f;p.reloadMech=SND_RELOAD_BREECH;}
+        else if(isPumpWeapon(w))p.fire=SND_PUMP_SG;
+        else p.fire=SND_AUTO_SG;
+        if(w==W_THUNDER)p.pitch=0.94f;
+        return p;}
+    if(w==W_DEAGLE){p.fire=SND_PISTOL;p.suppressed=SND_SUPP_PISTOL;p.pitch=0.82f;p.volume=1.05f;p.reloadMech=SND_SLIDE;return p;}
+    if(w==W_MP7||w==W_THOMPSON||w==W_MP40||w==W_KESTREL||isArsenalSmg(w)){
+        p.fire=SND_SMG;p.suppressed=SND_SUPP_SMG;p.volume=0.92f;
+        p.pitch=(w==W_THOMPSON)?0.88f:(w==W_MP40)?0.95f:(w==W_KESTREL)?0.92f:(w==W_MP7)?0.98f:1.0f;
+        if(w==W_MP7)p.volume=0.88f;return p;}
+    // battle rifle / DMR: semi-auto or heavy-calibre precision guns
+    if(w==W_ATLAS||w==W_FRONTIER||w==W_GARAND||w==W_EXP_IRONWOLF||w==W_EXP_SENTINEL||
+       w==W_ARSENAL_SR_04||w==W_ARSENAL_SR_05||w==W_ARSENAL_AR_08||w==W_EXP_LANCER){
+        p.fire=SND_BR_DMR;p.suppressed=SND_SUPP_SNIPER;p.volume=1.02f;
+        p.pitch=(w==W_FRONTIER)?0.90f:(w==W_GARAND)?0.96f:(w==W_ATLAS)?0.97f:(w==W_ARSENAL_SR_05)?1.05f:1.0f;
+        return p;}
+    // assault rifles (and anything unclassified): the AR report, authored trims
+    if(w==W_AK)p.pitch=0.90f;
+    else if(w==W_TRIDENT)p.pitch=1.08f;
+    else if(w==W_SPECTRE){p.pitch=0.94f;p.volume=0.90f;}   // integral suppressor: supp bank when flagged
+    else if(isArsenalWeapon(w)||isExpansionWeapon(w))
+        p.pitch=clampf(1.0f+(720.0f-WEAPONS[w].rpm)/4000.0f,0.92f,1.08f);
+    if(!weaponCanSuppress(w)&&w!=W_SPECTRE)p.suppressed=p.fire;
+    return p;
 }
+SoundId weaponFireSound(int w) { return weaponAudioProfile(w).fire; }
 
 namespace {
 

@@ -302,8 +302,8 @@ void Game::evoReplayUpdate(float dt){
         const auto& was=previous[n];const auto& now=r.display[n];
         const bool slow=r.playhead>=std::max(0.f,r.clip.impact-.45f);const float pan=n?.25f:-.25f;
         if(now.weaponPose.shot>was.weaponPose.shot&&now.weapon!=W_KATANA){
-            const SoundId sound=weaponFireSound(now.weapon);
-            audio.play(sound,.35f,pan,slow?.74f:1.f);
+            const WeaponAudioProfile aprof=weaponAudioProfile(now.weapon);
+            audio.play(aprof.fire,.35f*aprof.volume,pan,aprof.pitch*(slow?.74f:1.f));
         }
         if((now.weaponPose.flags&WP_MELEE)&&!(was.weaponPose.flags&WP_MELEE))audio.play(SND_KNIFE,.38f,pan,slow?.7f:.9f);
         if(now.speed>.25f&&(int)std::floor(now.phase/PI)>(int)std::floor(was.phase/PI))audio.play(SND_ENEMY_STEP,.16f,pan,slow?.7f:.92f);

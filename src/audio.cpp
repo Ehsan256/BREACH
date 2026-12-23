@@ -63,8 +63,8 @@ static const SndParam PARAMS[] = {
     {"enemy_pain",     4, 4, 0.050f, 0.06f, 0.80f},
     {"enemy_death",    4, 4, 0.040f, 0.05f, 0.75f},
     {"enemy_alert",    4, 3, 0.040f, 0.05f, 0.70f},
-    {"hitmarker",      3, 3, 0.030f, 0.04f, 1.00f},
-    {"hitmarker_head", 3, 3, 0.030f, 0.04f, 1.00f},
+    {"hitmarker",      3, 3, 0.000f, 0.04f, 1.00f},  // fixed pitch: a confirm tone, not a world sound
+    {"hitmarker_head", 3, 3, 0.000f, 0.04f, 1.00f},
     {"kill",           3, 2, 0.020f, 0.03f, 1.00f},
     {"heartbeat",      2, 2, 0.010f, 0.02f, 1.00f},
     {"whiz",           5, 3, 0.080f, 0.10f, 1.00f},
@@ -122,6 +122,27 @@ static const SndParam PARAMS[] = {
     {"race_rail",      1, 3, 0, 0, .55f},
     {"race_hook",      1, 3, 0, 0, .60f},
     {"race_wood",      2, 4, .02f, .02f, .75f},
+    // audio overhaul per-class reports (order must match the appended SoundIds)
+    {"br_dmr",         4, 4, 0.025f, 0.05f, 0.45f},
+    {"bolt_sniper",    4, 3, 0.020f, 0.04f, 0.38f},
+    {"anti_materiel",  3, 2, 0.018f, 0.04f, 0.30f},
+    {"lmg",            5, 6, 0.030f, 0.05f, 0.45f},
+    {"rotary",         4, 6, 0.020f, 0.04f, 0.45f},
+    {"revolver",       4, 4, 0.025f, 0.05f, 0.52f},
+    {"pump_sg",        4, 3, 0.025f, 0.05f, 0.45f},
+    {"auto_sg",        4, 4, 0.025f, 0.05f, 0.45f},
+    {"grenade_launcher",3,3, 0.025f, 0.04f, 0.42f},
+    {"rpg_launch",     3, 3, 0.020f, 0.04f, 0.35f},
+    {"flintlock",      4, 2, 0.030f, 0.05f, 0.45f},
+    {"supp_rifle",     4, 6, 0.030f, 0.05f, 0.95f},   // suppressed: carries far less
+    {"supp_smg",       4, 6, 0.030f, 0.05f, 1.00f},
+    {"supp_pistol",    3, 4, 0.030f, 0.05f, 1.05f},
+    {"supp_sniper",    3, 3, 0.020f, 0.04f, 0.80f},
+    {"supp_shotgun",   3, 3, 0.025f, 0.05f, 0.85f},
+    {"reload_belt",    3, 2, 0.025f, 0.05f, 1.15f},
+    {"reload_cylinder",3, 2, 0.025f, 0.05f, 1.20f},
+    {"reload_cell",    3, 2, 0.015f, 0.04f, 1.20f},
+    {"reload_breech",  3, 2, 0.025f, 0.05f, 1.15f},
 };
 // volume category per sound: 0 = sfx, 1 = voices (enemy / zombie / boss vocalisations)
 static int catOf(int id) {
@@ -253,6 +274,30 @@ static void grains(Buf& b, int sr, Rng& R, float at, float dur, int count, float
         noiseBand(b, sr, R, t, 0.008f, amp * R.r(0.4f, 1.0f), R.r(fc0, fc1), 0.8f, 520.0f, 0.0004f);
     }
 }
+// Friedlander pressure wave: sharp rise, exponential decay through zero into a
+// negative undershoot. The undershoot is what noise-only blasts lack; it is the
+// chest punch of a muzzle blast / explosion. td = positive-phase duration.
+static void friedlander(Buf& b, int sr, float at, float amp, float td, float dur = 0.35f) {
+    int s = (int)(at * sr), n = (int)(dur * sr);
+    float y = 0, c = rcoef(9000.0f, sr);   // one-pole cap: pressure, not white noise
+    for (int i = 0; i < n && s + i < (int)b.size(); i++) {
+        float t = (float)i / sr, u = t / td;
+        float p = (1.0f - u) * std::exp(-1.6f * u) * std::min(1.0f, t / 0.00015f);
+        y += (p - y) * c;
+        b[s + i] += y * amp;
+    }
+}
+// ejected brass/hull ticking on the ground: 3 decaying modal pings, closing gaps
+static void shellPing(Buf& b, int sr, Rng& R, float at, float f0, float amp) {
+    float rr[4] = {1.0f, 2.32f, 3.9f, 5.7f}, dd[4] = {70, 95, 140, 200}, gg[4] = {1.0f, 0.55f, 0.35f, 0.2f};
+    float t = at, a = amp;
+    for (int k = 0; k < 3; k++) {
+        modes(b, sr, t, a, f0 * R.r(0.97f, 1.04f), rr, dd, gg, 4);
+        noiseHP(b, sr, R, t, 0.006f, a * 0.35f, 3500, 600);
+        t += R.r(0.07f, 0.11f) * std::pow(0.62f, (float)k);
+        a *= 0.5f;
+    }
+}
 static void lpFilter(Buf& b, int sr, float fc, int stages = 1) {
     float c = rcoef(fc, sr);
     for (int st = 0; st < stages; st++) {
@@ -332,54 +377,169 @@ static void voice(Buf& out, int sr, Rng& R, float at, float dur, float f0a, floa
 }
 
 // ---------------------------------------------------------------------------------------
-// weapons
+// weapons: one parametric report recipe, per-class parameter table.
+// Layers: striker click, Friedlander pressure wave, supersonic crack (HP noise,
+// LP-capped; absent when suppressed/subsonic/flintlock), bang body, muzzle-gas
+// jet (closing LP), chest thump + sub, diffuse tail, dark early reflections,
+// then clean mechanics (action cycle) and shell ping on top. tanh glue is on
+// the blast core only. Class identity is ONLY the table row.
 // ---------------------------------------------------------------------------------------
-static Buf synthRifle(int sr, int var) {
-    Rng R(1000 + var * 37);
-    Buf b = mk(sr, 1.1f);
-    float body = R.r(58, 84), bright = R.r(0.85f, 1.2f), tailLP = R.r(0.8f, 1.25f);
-    noiseHP(b, sr, R, 0, 0.03f, 1.15f * bright, R.r(1600, 2300), 330);                  // sharp crack transient
-    noiseBand(b, sr, R, 0, 0.08f, 0.95f, R.r(2500, 3400), 0.9f, 105);                     // mid "bang"
-    noiseLP(b, sr, R, 0, 0.75f, 0.95f, 5500 * bright, 450, 32, 12.5f);                    // body noise, lowpass closing
-    tone(b, sr, 0, 0.36f, 1.0f, body * 2.3f, body * 0.8f, 26, 16);                        // thump
-    tone(b, sr, 0, 0.18f, 0.35f, body * 4.6f, body * 1.9f, 26, 32);
-    noiseLP(b, sr, R, 0.012f, 1.05f, 0.22f, 1200 * tailLP, 260, 5, 5.0f, 0.012f);         // decaying tail
-    Buf slap = b; lpFilter(slap, sr, 1400, 2);
-    addDelayed(b, slap, (int)(R.r(0.055f, 0.095f) * sr), 0.15f);
-    saturate(b, 1.4f);
+enum GunMech { MECH_NONE, MECH_SLIDE, MECH_BOLT, MECH_BOLT_LOUD, MECH_BELT_CYCLE,
+               MECH_PUMP_RATTLE, MECH_MANUAL, MECH_REVOLVER, MECH_ROTARY, MECH_TUBE };
+struct GunParams {
+    float dur, td;                                   // buffer seconds, pressure positive phase
+    float crackAmp, crackFc, crackDecay;             // 0 amp = no crack
+    float bangFc, bangDecay;
+    float gasFc0, gasFc1, gasSweep, gasDecay;
+    float thumpF0, thumpF1, thumpDecay;
+    float subF, subAmp;                              // 0 amp = no sub
+    float tailAmp, tailFc, tailDecay;
+    float drive;
+    int mech; float mechGain;
+    float shellAt, shellF;                           // 0 = cases stay in the gun
+    float dark;                                      // final LP cap Hz, 0 = none
+};
+static const GunParams GUN_AR       = {1.15f,.0014f, 1.15f,2000,330, 2900,105, 5500,450,32,12.5f, 165,58,16, 0,0,       .20f,1200,5.0f, 1.40f, MECH_BOLT,1.0f,       .32f,4200, 0};
+static const GunParams GUN_PISTOL   = {0.75f,.0011f, 1.05f,2600,460, 3600,170, 6500,380,50,22,    200,85,28, 0,0,       .13f,1800,8.0f, 1.30f, MECH_SLIDE,1.0f,      .28f,5600, 0};
+static const GunParams GUN_SMG      = {0.60f,.0009f, 0.95f,3000,520, 3900,210, 7000,420,60,30,    215,95,36, 0,0,       .10f,2000,10.f, 1.25f, MECH_BOLT,0.9f,       .20f,5800, 0};
+static const GunParams GUN_ENEMY    = {0.95f,.0016f, 0.35f,1200,180, 1550,70,  2400,300,28,10,    120,42,12, 38,.25f,   .30f,900,4.5f,  1.20f, MECH_NONE,1.0f,       0,0,       2600};
+static const GunParams GUN_BR_DMR   = {1.35f,.0017f, 1.15f,1750,280, 2500,88,  5000,400,26,10.5f, 148,52,13.5f,40,.30f,.22f,1100,4.2f, 1.42f, MECH_BOLT,1.0f,       .34f,4000, 0};
+static const GunParams GUN_BOLT_SNP = {1.90f,.0024f, 1.25f,1500,220, 1900,60,  4200,300,20,7,     120,42,9,  38,.50f,   .26f,950,3.2f,  1.50f, MECH_MANUAL,0.55f,    .62f,3600, 0};
+static const GunParams GUN_ANTI_MAT = {2.30f,.0030f, 1.30f,1250,180, 1550,48,  3600,240,16,5.5f, 105,36,7.5f,34,.65f,  .30f,800,2.6f,  1.55f, MECH_MANUAL,0.6f,     .70f,3200, 0};
+static const GunParams GUN_LMG      = {1.25f,.0017f, 1.05f,1700,280, 2400,85,  4800,380,26,10,    140,50,13, 42,.35f,   .21f,1050,4.6f, 1.45f, MECH_BELT_CYCLE,1.15f,.30f,4000, 0};
+static const GunParams GUN_ROTARY   = {0.55f,.0012f, 1.00f,2100,380, 3000,130, 5200,500,40,17,    175,70,22, 0,0,       .12f,1300,7.0f, 1.35f, MECH_ROTARY,1.0f,     .16f,4600, 0};
+static const GunParams GUN_REVOLVER = {0.90f,.0013f, 1.10f,2300,400, 3200,145, 6000,360,44,18,    185,72,22, 44,.22f,   .15f,1500,6.5f, 1.38f, MECH_REVOLVER,1.0f,   0,0,       0};
+static const GunParams GUN_PUMP_SG  = {1.50f,.0020f, 0.55f,1200,200, 1500,70,  3400,280,18,8.5f,  125,45,10, 40,.55f,   .24f,900,3.8f,  1.45f, MECH_PUMP_RATTLE,1.0f,0,0,       0};
+static const GunParams GUN_AUTO_SG  = {1.30f,.0019f, 0.60f,1300,210, 1650,78,  3600,300,20,9.5f,  132,48,11, 41,.50f,   .22f,950,4.2f,  1.45f, MECH_BOLT,1.2f,       .38f,3000, 0};
+static const GunParams GUN_SHOTGUN  = {1.45f,.0020f, 0.55f,1200,200, 1500,70,  3400,280,18,8.5f,  125,45,10, 40,.55f,   .24f,900,3.8f,  1.45f, MECH_BOLT,1.1f,       .42f,3000, 0};
+static const GunParams GUN_GL       = {1.50f,.0026f, 0.18f,900,150,  1050,55,  2400,220,14,7,     100,40,9,  38,.45f,   .20f,750,3.6f,  1.30f, MECH_TUBE,1.0f,       0,0,       0};
+static const GunParams GUN_RPG      = {2.20f,.0030f, 0.25f,900,150,  1100,55,  2600,220,12,6,     105,38,8,  36,.60f,   .22f,700,3.2f,  1.35f, MECH_NONE,1.0f,       0,0,       0};
+static const GunParams GUN_FLINT    = {1.50f,.0018f, 0,0,0,          1700,65,  3000,320,16,9,     135,52,11, 44,.30f,   .22f,900,4.0f,  1.30f, MECH_NONE,1.0f,       0,0,       0};
+// suppressed: no crack, short pressure phase, gas capped dark, mechanics forward
+static const GunParams GUN_SUPP_RIFLE  = {0.80f,.0006f, 0,0,0, 950,130,  1500,300,45,20, 150,70,22, 0,0,      .05f,700,9.0f,  1.15f, MECH_BOLT_LOUD,1.0f, .30f,4200, 2600};
+static const GunParams GUN_SUPP_SMG    = {0.65f,.0005f, 0,0,0, 1050,160, 1600,320,55,26, 165,80,28, 0,0,      .04f,750,11.f,  1.12f, MECH_BOLT_LOUD,0.9f, .22f,5600, 2800};
+static const GunParams GUN_SUPP_PISTOL = {0.70f,.00055f,0,0,0, 1000,145, 1550,310,50,23, 160,75,25, 0,0,      .04f,720,10.f,  1.12f, MECH_SLIDE,1.9f,     .28f,5600, 2700};
+static const GunParams GUN_SUPP_SNP    = {1.10f,.0009f, 0,0,0, 780,85,   1200,240,30,12, 118,48,14, 40,.25f,  .08f,600,6.0f,  1.18f, MECH_BOLT_LOUD,1.0f, .50f,3600, 2200};
+static const GunParams GUN_SUPP_SG     = {1.00f,.0008f, 0,0,0, 820,95,   1300,260,34,14, 122,50,15, 41,.30f,  .07f,650,7.0f,  1.18f, MECH_BOLT_LOUD,1.1f, .42f,3000, 2300};
+
+static void gunMechLayer(Buf& b, int sr, Rng& R, int mech, float at, float gain) {
+    switch (mech) {
+    case MECH_SLIDE:
+        clack(b, sr, R, at + 0.045f, 0.30f * gain, R.r(2400, 3000), 1.2f);
+        clack(b, sr, R, at + 0.105f, 0.42f * gain, R.r(2000, 2600), 1.3f);
+        break;
+    case MECH_BOLT: case MECH_BOLT_LOUD: case MECH_BELT_CYCLE: {
+        float g = gain * (mech == MECH_BOLT_LOUD ? 1.9f : 1.0f);
+        noiseSweep(b, sr, R, at + 0.02f, 0.05f, 0.16f * g, 900, 2600, 1.2f);   // carrier rasp
+        clack(b, sr, R, at + 0.07f, 0.34f * g, R.r(1500, 2100), 1.6f);
+        clack(b, sr, R, at + 0.13f, 0.40f * g, R.r(1400, 1900), 1.8f);
+        if (mech == MECH_BELT_CYCLE) {                                          // belt links settling
+            clack(b, sr, R, at + 0.05f, 0.14f * g, R.r(3000, 3800), 1.1f);
+            clack(b, sr, R, at + 0.11f, 0.11f * g, R.r(2600, 3400), 1.2f);
+        }
+        break; }
+    case MECH_PUMP_RATTLE:   // fore-end stir only; the rack itself is viewmodel-timed
+        clack(b, sr, R, at + 0.03f, 0.20f * gain, R.r(1100, 1500), 1.5f);
+        noiseSweep(b, sr, R, at + 0.05f, 0.09f, 0.13f * gain, 700, 1500, 1.1f);
+        break;
+    case MECH_MANUAL:        // soft bolt-lift tick; full cycle stays viewmodel-timed
+        clack(b, sr, R, at + 0.50f, 0.30f * gain, R.r(1500, 1900), 1.6f);
+        noiseSweep(b, sr, R, at + 0.56f, 0.12f, 0.16f * gain, 800, 2000, 1.2f);
+        break;
+    case MECH_REVOLVER:      // cylinder-gap side blast + ratchet as the cylinder indexes
+        noiseHP(b, sr, R, at, 0.03f, 0.35f * gain, 3800, 260);
+        for (int k = 0; k < 3; k++) clack(b, sr, R, at + 0.02f + 0.016f * k, 0.10f * gain, R.r(2600, 3400), 1.0f);
+        break;
+    case MECH_ROTARY:        // drive motor + barrel cluster spin under the report
+        tone(b, sr, at, 0.30f, 0.10f * gain, 620, 940, 7, 6, 0.01f);
+        tone(b, sr, at, 0.30f, 0.05f * gain, 1240, 1880, 7, 7, 0.01f);
+        grains(b, sr, R, at + 0.01f, 0.22f, 10, 0.06f * gain, 2400, 4600);
+        break;
+    case MECH_TUBE: {        // launcher tube ring + breech tick
+        float rr[3] = {1.0f, 2.4f, 4.1f}, dd[3] = {30, 55, 90}, gg[3] = {1.0f, 0.5f, 0.25f};
+        modes(b, sr, at, 0.16f * gain, R.r(500, 620), rr, dd, gg, 3);
+        clack(b, sr, R, at + 0.18f, 0.18f * gain, R.r(1200, 1600), 1.5f);
+        break; }
+    default: break;
+    }
+}
+
+// The report itself. `at` lets the flintlock hang-fire offset its boom.
+static void synthGunReport(Buf& b, int sr, Rng& R, const GunParams& p, float at = 0.0f) {
+    Buf core = mk(sr, p.dur);
+    float bright = R.r(0.88f, 1.18f);
+    clack(core, sr, R, 0.0f, 0.22f, R.r(2600, 3400), 1.0f);                    // striker / hammer
+    friedlander(core, sr, 0.001f, 1.15f, p.td * R.r(0.9f, 1.12f));
+    if (p.crackAmp > 0) {                                                      // supersonic crack, HF-capped
+        Buf crack = mk(sr, 0.04f);
+        noiseHP(crack, sr, R, 0, 0.03f, p.crackAmp * 0.8f * bright, p.crackFc * R.r(0.9f, 1.12f), p.crackDecay);
+        lpFilter(crack, sr, 8500, 1);
+        for (size_t i = 0; i < crack.size() && i < core.size(); i++) core[i] += crack[i];
+    }
+    noiseBand(core, sr, R, 0, 0.08f, 0.82f, p.bangFc * R.r(0.9f, 1.1f), 0.9f, p.bangDecay);   // bang body
+    noiseLP(core, sr, R, 0, 0.75f, 1.10f, p.gasFc0 * bright, p.gasFc1, p.gasSweep, p.gasDecay); // gas jet
+    tone(core, sr, 0, 0.40f, 1.18f, p.thumpF0, p.thumpF1, 26, p.thumpDecay);   // chest thump
+    tone(core, sr, 0, 0.18f, 0.32f, p.thumpF0 * 2.6f, p.thumpF1 * 2.2f, 26, p.thumpDecay * 2);
+    if (p.subAmp > 0) tone(core, sr, 0, 0.70f, p.subAmp, p.subF * 1.6f, p.subF, 6, 5.5f);
+    if (p.tailAmp > 0) noiseLP(core, sr, R, 0.012f, p.dur - 0.02f, p.tailAmp, p.tailFc * R.r(0.85f, 1.2f), 250, 4.5f, p.tailDecay, 0.014f);
+    if (p.dark > 0) lpFilter(core, sr, p.dark, 2);                             // can / distance darkness
+    saturate(core, p.drive);
+    // dark early reflections (courtyard slap), quieter for suppressed/distant
+    float refl = p.crackAmp > 0 ? 1.0f : 0.4f;
+    const float delays[3] = {0.043f, 0.091f, 0.147f}, gains[3] = {0.085f, 0.048f, 0.023f};
+    for (int tap = 0; tap < 3; tap++) {
+        Buf slap = core; lpFilter(slap, sr, 1900.0f / (1.0f + tap * 0.45f), 2);
+        int d = (int)(delays[tap] * R.r(0.92f, 1.08f) * sr);
+        for (size_t i = 0; i + d < core.size(); i++)
+            core[i + d] += slap[i] * gains[tap] * refl * std::exp(-(float)i / sr * 6.0f);
+    }
+    int s = (int)(at * sr);
+    for (size_t i = 0; i < core.size() && s + (int)i < (int)b.size(); i++) b[s + i] += core[i];
+    gunMechLayer(b, sr, R, p.mech, at, p.mechGain);                            // clean, unsaturate
+    if (p.shellAt > 0) shellPing(b, sr, R, at + p.shellAt * R.r(0.85f, 1.2f), p.shellF, 0.085f);
+}
+static Buf synthGunClass(int sr, int var, const GunParams& p, uint32_t seed) {
+    Rng R(seed + var * 37);
+    Buf b = mk(sr, p.dur);
+    synthGunReport(b, sr, R, p);
     return b;
 }
-static Buf synthPistol(int sr, int var) {
-    Rng R(2000 + var * 41);
-    Buf b = mk(sr, 0.65f);
-    float body = R.r(80, 105), bright = R.r(0.9f, 1.2f);
-    noiseHP(b, sr, R, 0, 0.025f, 1.1f * bright, R.r(2200, 3000), 460);
-    noiseBand(b, sr, R, 0, 0.06f, 0.85f, R.r(3200, 4200), 0.9f, 170);
-    noiseLP(b, sr, R, 0, 0.4f, 0.8f, 6500 * bright, 380, 50, 22);
-    tone(b, sr, 0, 0.22f, 0.7f, body * 2.2f, body * 0.85f, 35, 28);
-    noiseLP(b, sr, R, 0.008f, 0.6f, 0.14f, 1800, 400, 6, 8.0f, 0.01f);
-    Buf slap = b; lpFilter(slap, sr, 2200, 2);
-    addDelayed(b, slap, (int)(R.r(0.04f, 0.065f) * sr), 0.1f);
-    saturate(b, 1.3f);
-    return b;
-}
+static Buf synthRifle(int sr, int var)  { return synthGunClass(sr, var, GUN_AR, 1000); }
+static Buf synthPistol(int sr, int var) { return synthGunClass(sr, var, GUN_PISTOL, 2000); }
 static Buf synthEnemyShot(int sr, int var) {
     Rng R(3000 + var * 43);
-    Buf b = mk(sr, 0.95f);
-    float body = R.r(48, 66);
-    noiseHP(b, sr, R, 0, 0.03f, 0.35f, R.r(1000, 1400), 180);
-    noiseBand(b, sr, R, 0, 0.09f, 0.6f, R.r(1300, 1800), 0.8f, 70);
-    noiseLP(b, sr, R, 0, 0.7f, 0.9f, 2400, 300, 28, 10.0f);
-    tone(b, sr, 0, 0.4f, 0.95f, body * 2.2f, body * 0.8f, 20, 12);
-    noiseLP(b, sr, R, 0.02f, 0.9f, 0.3f, 900, 220, 4, 4.5f, 0.015f);
-    Buf echo = b;
-    lpFilter(echo, sr, 1100, 2);
-    addDelayed(b, echo, (int)(R.r(0.075f, 0.1f) * sr), 0.3f);
+    Buf b = mk(sr, GUN_ENEMY.dur);
+    synthGunReport(b, sr, R, GUN_ENEMY);
+    Buf echo = b; lpFilter(echo, sr, 1100, 2);                                 // distant double echo
+    addDelayed(b, echo, (int)(R.r(0.075f, 0.1f) * sr), 0.30f);
     addDelayed(b, echo, (int)(R.r(0.17f, 0.23f) * sr), 0.17f);
-    lpFilter(b, sr, 2600, 2);   // darker, "distant"
-    saturate(b, 1.2f);
     return b;
 }
+// Flint-Knock: cock falls, flint strikes steel, pan powder fizzes through a
+// 90-140 ms hang-fire, then the black-powder boom (no crack, wide gas).
+static Buf synthFlintlock(int sr, int var) {
+    Rng R(14000 + var * 37);
+    Buf b = mk(sr, 1.75f);
+    clack(b, sr, R, 0.0f, 0.50f, R.r(1900, 2300), 1.3f);
+    noiseHP(b, sr, R, 0.0f, 0.05f, 0.30f, 5200, 90);                           // sparks
+    noiseSweep(b, sr, R, 0.01f, 0.13f, 0.34f, 2600, 5200, 1.0f);              // pan fizz
+    grains(b, sr, R, 0.01f, 0.12f, 18, 0.12f, 3000, 7000);
+    synthGunReport(b, sr, R, GUN_FLINT, R.r(0.09f, 0.14f));                    // hang-fire, then boom
+    return b;
+}
+// RPG: backblast report + sustained rocket motor (gas jet closing as it leaves,
+// crackle, low motor tone). The 40mm grenade launcher is GUN_GL alone: a thump.
+static Buf synthRpgLaunch(int sr, int var) {
+    Rng R(14100 + var * 37);
+    Buf b = mk(sr, GUN_RPG.dur);
+    synthGunReport(b, sr, R, GUN_RPG);
+    noiseLP(b, sr, R, 0.02f, 1.5f, 0.50f, 2400, 500, 1.8f, 1.6f, 0.03f);       // motor jet
+    noiseHP(b, sr, R, 0.02f, 0.8f, 0.12f, 4000, 3.5f);
+    grains(b, sr, R, 0.05f, 0.7f, 26, 0.10f, 900, 3400, 1.4f);                 // motor crackle
+    tone(b, sr, 0.02f, 1.2f, 0.18f, 90, 55, 1.5f, 1.8f, 0.04f);
+    return b;
+}
+
 static Buf synthRifleTail(int sr, int var) {
     Rng R(4000 + var * 53);
     Buf b = mk(sr, 2.0f);
@@ -396,19 +556,22 @@ static Buf synthRifleTail(int sr, int var) {
 }
 static Buf synthExplosion(int sr, int var) {
     Rng R(5000 + var * 61);
-    Buf b = mk(sr, 2.4f);
-    noiseHP(b, sr, R, 0, 0.05f, 1.0f, 700, 90);
-    noiseLP(b, sr, R, 0, 1.6f, 1.2f, 3200, 180, 2.5f, 2.9f);
-    tone(b, sr, 0, 1.8f, 1.1f, R.r(78, 95), R.r(24, 30), 3.0f, 1.6f);
+    Buf b = mk(sr, 3.1f);
+    friedlander(b, sr, 0.0f, 1.5f, 0.018f, 0.8f);                             // blast pressure wave
+    noiseHP(b, sr, R, 0, 0.05f, 0.9f, 700, 90);
+    noiseLP(b, sr, R, 0, 1.8f, 1.25f, 3200, 160, 2.5f, 2.7f);                 // gas / fireball roar
+    tone(b, sr, 0, 2.0f, 1.1f, R.r(82, 94), R.r(24, 29), 3.0f, 1.5f);         // sub sweep
     tone(b, sr, 0, 0.5f, 0.5f, 180, 60, 14, 8);
-    for (int k = 0; k < 18; k++) {                                                   // debris
-        float t = 0.1f + 1.4f * std::pow(R.u(), 1.4f);
+    for (int k = 0; k < 22; k++) {                                             // debris
+        float t = 0.1f + 1.7f * std::pow(R.u(), 1.4f);
         noiseBand(b, sr, R, t, 0.05f, 0.18f * std::exp(-t * 1.4f), R.r(700, 3200), 1.0f, 70);
     }
-    Buf echo = b; lpFilter(echo, sr, 900, 2);
-    addDelayed(b, echo, (int)(R.r(0.18f, 0.26f) * sr), 0.25f);
-    addDelayed(b, echo, (int)(R.r(0.4f, 0.5f) * sr), 0.12f);
-    saturate(b, 1.2f);
+    grains(b, sr, R, 0.15f, 1.6f, 30, 0.07f, 1200, 5200, 1.5f);
+    noiseLP(b, sr, R, 0.03f, 2.9f, 0.16f, 1100, 220, 2.2f, 2.8f, 0.03f);      // diffuse tail
+    saturate(b, 1.25f);
+    Buf echo = b; lpFilter(echo, sr, 800, 2);
+    addDelayed(b, echo, (int)(R.r(0.19f, 0.25f) * sr), 0.25f);
+    addDelayed(b, echo, (int)(R.r(0.42f, 0.52f) * sr), 0.12f);
     return b;
 }
 
@@ -423,6 +586,9 @@ static void layerMagOut(Buf& b, int sr, Rng& R, float at) {
     tone(b, sr, d, 0.1f, 0.3f, 170, 90, 40, 42);                            // mag drops free
     noiseLP(b, sr, R, d, 0.06f, 0.3f, 1500, 400, 60, 55);
     clack(b, sr, R, d, 0.22f, R.r(1500, 2000), 1.5f);
+    grains(b, sr, R, at + 0.03f, 0.12f, 5, 0.05f, 2200, 4600);              // loose rounds rattle
+    { float rr[3] = {1.0f, 2.7f, 4.9f}, dd[3] = {26, 44, 70}, gg[3] = {1.0f, 0.5f, 0.25f};
+      modes(b, sr, d, 0.07f, R.r(800, 980), rr, dd, gg, 3); }               // mag spring settling
 }
 static void layerMagIn(Buf& b, int sr, Rng& R, float at) {
     noiseSweep(b, sr, R, at, R.r(0.07f, 0.1f), 0.25f, 800, 1800, 1.2f);     // sliding in
@@ -431,6 +597,9 @@ static void layerMagIn(Buf& b, int sr, Rng& R, float at) {
     noiseLP(b, sr, R, s, 0.08f, 0.5f, 1800, 350, 60, 40);
     clack(b, sr, R, s, 0.5f, R.r(1800, 2400), 1.3f);                         // seat
     clack(b, sr, R, s + R.r(0.09f, 0.13f), 0.4f, R.r(3000, 3800), 0.9f);    // latch click
+    { float rr[3] = {1.0f, 2.7f, 4.9f}, dd[3] = {26, 44, 70}, gg[3] = {1.0f, 0.5f, 0.25f};
+      modes(b, sr, s + 0.02f, 0.10f, R.r(820, 960), rr, dd, gg, 3); }       // follower spring "sproing"
+    clack(b, sr, R, s + 0.035f, 0.16f, R.r(2600, 3400), 1.0f);               // top round nudged
 }
 static void layerBolt(Buf& b, int sr, Rng& R, float at, bool big) {
     float f = R.r(1500, 2100);
@@ -440,6 +609,9 @@ static void layerBolt(Buf& b, int sr, Rng& R, float at, bool big) {
     tone(b, sr, g, 0.1f, 0.4f, 220, 120, 45, 40);
     clack(b, sr, R, g, 0.95f, f * R.r(0.85f, 1.05f), 2.0f);                  // clack 2: forward
     if (big) clack(b, sr, R, g + 0.02f, 0.4f, f * 1.7f, 2.5f);
+    { float rr[3] = {1.0f, 2.7f, 4.9f}, dd[3] = {30, 50, 80}, gg[3] = {1.0f, 0.5f, 0.25f};
+      modes(b, sr, at + 0.05f, 0.08f, R.r(700, 860), rr, dd, gg, 3); }       // recoil spring
+    grains(b, sr, R, at + 0.02f, 0.16f, 4, 0.04f, 2000, 4200);               // action rattle
 }
 static void layerSlide(Buf& b, int sr, Rng& R, float at) {
     noiseSweep(b, sr, R, at, 0.06f, 0.35f, 1400, 3200, 1.0f);
@@ -447,11 +619,74 @@ static void layerSlide(Buf& b, int sr, Rng& R, float at) {
     float g = at + R.r(0.11f, 0.14f);
     tone(b, sr, g, 0.08f, 0.3f, 260, 140, 50, 50);
     clack(b, sr, R, g, 0.8f, R.r(2000, 2600), 1.3f);
+    { float rr[3] = {1.0f, 2.7f, 4.9f}, dd[3] = {34, 56, 88}, gg[3] = {1.0f, 0.5f, 0.25f};
+      modes(b, sr, at + 0.06f, 0.06f, R.r(950, 1150), rr, dd, gg, 3); }     // recoil spring
 }
 static Buf synthMagOut(int sr, int var) { Rng R(6000 + var * 17); Buf b = mk(sr, 0.5f); layerMagOut(b, sr, R, 0.0f); return b; }
 static Buf synthMagIn(int sr, int var)  { Rng R(6100 + var * 17); Buf b = mk(sr, 0.45f); layerMagIn(b, sr, R, 0.0f); return b; }
 static Buf synthBolt(int sr, int var)   { Rng R(6200 + var * 17); Buf b = mk(sr, 0.5f); layerBolt(b, sr, R, 0.0f, true); return b; }
 static Buf synthSlide(int sr, int var)  { Rng R(6300 + var * 17); Buf b = mk(sr, 0.33f); layerSlide(b, sr, R, 0.0f); return b; }
+// Belt/box feed (LMG, rotary): cover latch, belt slap + link rattle, feed tray,
+// charging handle. Played at the reload commit/charge moment.
+static Buf synthReloadBelt(int sr, int var) {
+    Rng R(14200 + var * 17);
+    Buf b = mk(sr, 0.85f);
+    clack(b, sr, R, 0.0f, 0.55f, R.r(1500, 1900), 1.6f);                      // feed cover latch
+    noiseSweep(b, sr, R, 0.03f, 0.16f, 0.28f, 700, 1800, 1.1f);               // belt dragged across tray
+    for (int k = 0; k < 7; k++)                                               // links settling
+        clack(b, sr, R, 0.05f + 0.028f * k + R.r(0.0f, 0.012f), R.r(0.10f, 0.22f), R.r(2800, 4200), 1.0f);
+    tone(b, sr, 0.20f, 0.10f, 0.45f, 150, 85, 40, 38);                        // box seated
+    clack(b, sr, R, 0.20f, 0.50f, R.r(1300, 1700), 1.7f);
+    layerBolt(b, sr, R, 0.34f, true);                                         // charging handle
+    return b;
+}
+// Revolver: cylinder swings out on its crane, ejector star punches cases free,
+// speedloader seats, cylinder closes and locks.
+static Buf synthReloadCylinder(int sr, int var) {
+    Rng R(14300 + var * 17);
+    Buf b = mk(sr, 0.80f);
+    clack(b, sr, R, 0.0f, 0.45f, R.r(2200, 2800), 1.2f);                      // cylinder release
+    noiseSweep(b, sr, R, 0.02f, 0.10f, 0.20f, 900, 2100, 1.2f);               // crane swing
+    clack(b, sr, R, 0.13f, 0.55f, R.r(1700, 2200), 1.4f);                     // ejector star
+    for (int k = 0; k < 4; k++) shellPing(b, sr, R, 0.16f + 0.05f * k, R.r(3800, 4800), 0.10f);  // cases fall
+    noiseSweep(b, sr, R, 0.34f, 0.08f, 0.18f, 800, 1700, 1.1f);               // speedloader in
+    tone(b, sr, 0.43f, 0.09f, 0.40f, 170, 95, 42, 42);
+    clack(b, sr, R, 0.43f, 0.45f, R.r(1900, 2500), 1.3f);
+    clack(b, sr, R, 0.56f, 0.65f, R.r(1500, 2000), 1.6f);                     // cylinder closes, locks
+    clack(b, sr, R, 0.60f, 0.25f, R.r(3000, 3800), 0.9f);
+    return b;
+}
+// Energy cell (SP-04): release, spent cell out, fresh cell seats, charge whine
+// rising to a ready chirp.
+static Buf synthReloadCell(int sr, int var) {
+    Rng R(14400 + var * 17);
+    Buf b = mk(sr, 0.85f);
+    clack(b, sr, R, 0.0f, 0.40f, R.r(2400, 3000), 1.1f);                      // cell release
+    noiseSweep(b, sr, R, 0.03f, 0.12f, 0.22f, 1400, 2600, 1.2f);              // cell slides out
+    tone(b, sr, 0.16f, 0.08f, 0.25f, 320, 180, 45, 55);                       // spent cell set down
+    noiseSweep(b, sr, R, 0.28f, 0.10f, 0.22f, 1100, 2200, 1.2f);              // fresh cell in
+    clack(b, sr, R, 0.39f, 0.50f, R.r(2000, 2600), 1.3f);                     // seat + latch
+    tone(b, sr, 0.42f, 0.34f, 0.16f, 620, 1860, 5.5f, 2.2f, 0.01f);           // charge whine
+    tone(b, sr, 0.42f, 0.34f, 0.07f, 1240, 3720, 5.5f, 3.0f, 0.01f);
+    tone(b, sr, 0.72f, 0.10f, 0.22f, 2340, 2340, 1, 26, 0.002f);              // ready
+    return b;
+}
+// Break-open / single-load launcher: breech breaks, spent casing ejects, round
+// slides home, breech closes with a heavy lock.
+static Buf synthReloadBreech(int sr, int var) {
+    Rng R(14500 + var * 17);
+    Buf b = mk(sr, 0.85f);
+    clack(b, sr, R, 0.0f, 0.60f, R.r(1200, 1600), 1.7f);                      // breech breaks open
+    noiseSweep(b, sr, R, 0.02f, 0.12f, 0.24f, 600, 1400, 1.1f);
+    shellPing(b, sr, R, 0.15f, R.r(2400, 3000), 0.14f);                       // casing out
+    noiseSweep(b, sr, R, 0.30f, 0.14f, 0.26f, 500, 1100, 1.0f);               // round slides home
+    tone(b, sr, 0.45f, 0.10f, 0.50f, 140, 80, 40, 40);
+    clack(b, sr, R, 0.45f, 0.45f, R.r(1400, 1800), 1.6f);                     // round seated
+    tone(b, sr, 0.58f, 0.12f, 0.65f, 120, 65, 38, 34);
+    clack(b, sr, R, 0.58f, 0.85f, R.r(1050, 1400), 2.0f);                     // breech closes + locks
+    clack(b, sr, R, 0.63f, 0.30f, R.r(2400, 3200), 1.0f);
+    return b;
+}
 // body sliding on the ground: cloth and kit scraping, fading over the length of the slide
 static Buf synthBodySlide(int sr, int var) {
     Rng R(12000 + var * 17);
@@ -641,8 +876,10 @@ static Buf synthStep(int sr, int surf, int var) {
     Rng R(8000 + surf * 211 + var * 13);
     Buf b = mk(sr, surf == S_METAL ? 0.55f : 0.32f);
     float toeAt = R.r(0.05f, 0.085f);
-    stepHit(b, sr, R, surf, 0.0f, R.r(0.85f, 1.0f), true);
-    stepHit(b, sr, R, surf, toeAt, R.r(0.45f, 0.6f), false);
+    stepHit(b, sr, R, surf, 0.0f, R.r(0.85f, 1.0f), true);                  // heel
+    stepHit(b, sr, R, surf, toeAt, R.r(0.45f, 0.6f), false);                // toe
+    noiseSweep(b, sr, R, 0.0f, 0.18f, 0.05f, 450, 1100, 0.7f);              // cloth / kit, ~-18 dB
+    clack(b, sr, R, R.r(0.03f, 0.09f), 0.05f, R.r(1300, 2100), 1.2f);       // gear tick
     return b;
 }
 static Buf synthEnemyStep(int sr, int var) {
@@ -824,7 +1061,7 @@ static void hornNote(Buf& b, int sr, float at, float dur, float f, float amp, fl
 static Buf synthHitmarker(int sr, int var) {
     Rng R(11000 + var * 31);
     Buf b = mk(sr, 0.09f);
-    float f = R.r(2700, 3300);
+    float f = 3000.0f;
     noiseHP(b, sr, R, 0, 0.012f, 0.5f, 3500, 420);
     tone(b, sr, 0, 0.05f, 0.65f, f * 1.12f, f, 60, 75, 0.0003f);
     tone(b, sr, 0, 0.03f, 0.25f, 1300, 950, 50, 100, 0.0003f);
@@ -833,7 +1070,7 @@ static Buf synthHitmarker(int sr, int var) {
 static Buf synthHitmarkerHead(int sr, int var) {
     Rng R(11100 + var * 31);
     Buf b = mk(sr, 0.4f);
-    float f = R.r(3500, 4000);
+    float f = 3700.0f;
     float rr[3] = {1.0f, 2.01f, 3.02f}, dd[3] = {14, 26, 45}, gg[3] = {1.0f, 0.35f, 0.15f};
     modes(b, sr, 0, 0.6f, f, rr, dd, gg, 3);
     tone(b, sr, 0, 0.04f, 0.35f, f * 1.3f, f, 60, 90, 0.0003f);
@@ -884,7 +1121,7 @@ static Buf synthWhiz(int sr, int var) {
 static Buf synthUIClick(int sr, int var) {
     Rng R(11500 + var * 31);
     Buf b = mk(sr, 0.07f);
-    float f = R.r(1250, 1500) * std::pow(2.0f, (var - 1) / 12.0f);
+    float f = 1350.0f * std::pow(2.0f, (var - 1) / 12.0f);                    // fixed pitch, no jitter
     tone(b, sr, 0, 0.05f, 0.6f, f * 1.3f, f, 80, 70, 0.0003f);
     noiseHP(b, sr, R, 0, 0.008f, 0.4f, 3000, 600);
     tone(b, sr, 0, 0.03f, 0.2f, f * 0.5f, f * 0.5f, 1, 90);
@@ -893,7 +1130,7 @@ static Buf synthUIClick(int sr, int var) {
 static Buf synthUIHover(int sr, int var) {
     Rng R(11600 + var * 31);
     Buf b = mk(sr, 0.05f);
-    float f = R.r(1900, 2150);
+    float f = 2000.0f;
     tone(b, sr, 0, 0.04f, 0.5f, f, f, 1, 85, 0.002f);
     tone(b, sr, 0, 0.02f, 0.1f, f * 2, f * 2, 1, 120, 0.002f);
     return b;
@@ -986,6 +1223,36 @@ static Buf synthShellShotgun(int sr, int var) {
     }
     return b;
 }
+// Infected scream (synth fallback; assets/sfx/infection_scream_0.wav wins when
+// present): formant voice sweeping 500 -> 1150 -> 380 Hz, subharmonic a octave
+// down, breath noise, 27 Hz gargle AM. Two voice segments make the contour.
+static Buf synthInfectionScream(int sr, int var) {
+    Rng R(14600 + var * 31);
+    Buf b = mk(sr, 1.6f);
+    voice(b, sr, R, 0.0f, 0.85f, 480, 1150, V_A, V_I, 0.95f, 0.42f, 0.03f, 0.30f, 0.012f, 6.0f);
+    voice(b, sr, R, 0.62f, 0.85f, 1080, 380, V_I, V_A, 0.85f, 0.42f, 0.10f, 0.22f, 0.014f, 6.5f);
+    tone(b, sr, 0.0f, 1.45f, 0.22f, 250, 190, 1.2f, 1.1f, 0.05f);             // subharmonic body
+    noiseBand(b, sr, R, 0.0f, 1.4f, 0.16f, 2600, 0.8f, 1.6f, 0.04f);          // breath / spit
+    float gargle = R.r(24, 30);
+    for (size_t i = 0; i < b.size(); i++)
+        b[i] *= 0.72f + 0.28f * std::sin(TAU * gargle * (float)i / sr);
+    saturate(b, 1.9f);
+    lpFilter(b, sr, 6200, 1);
+    return b;
+}
+// Claw rake (synth fallback for stalker_scratch): four staggered sweeps.
+static Buf synthClawScratch(int sr, int var) {
+    Rng R(14700 + var * 31);
+    Buf b = mk(sr, 0.85f);
+    for (int k = 0; k < 4; k++) {
+        float at = k * 0.055f;
+        noiseSweep(b, sr, R, at, 0.42f, 0.55f, 3300 - k * 350, 650, 2.4f, 1.3f);
+        float rr[3] = {1.0f, 2.9f, 5.1f}, dd[3] = {40, 80, 130}, gg[3] = {1.0f, 0.5f, 0.25f};
+        modes(b, sr, at + 0.02f, 0.10f, 2600 - k * 300, rr, dd, gg, 3);
+    }
+    grains(b, sr, R, 0.05f, 0.5f, 14, 0.07f, 1800, 6000);
+    return b;
+}
 static Buf synthSpitter(int sr, int var) {
     Rng R(12400 + var * 31);
     Buf b = mk(sr, 0.8f);
@@ -1009,8 +1276,10 @@ static Buf synthZombieGrowl(int sr, int var) {
     voice(b, sr, R, 0.0f, dur, base * 1.15f, base * 0.8f, (var & 1) ? V_UH : V_A, V_O, 1.0f, 0.55f, 0.18f, 0.25f, 0.035f, R.r(6, 9));
     voice(b, sr, R, 0.05f, dur * 0.9f, base * 1.62f, base * 1.1f, V_O, V_UH, 0.4f, 0.5f, 0.2f, 0.25f, 0.05f, 7.5f);
     noiseBand(b, sr, R, 0.0f, dur, 0.18f, 420, 0.8f, 2.0f, 0.2f);              // throat rasp
+    tone(b, sr, 0.0f, dur, 0.20f, base * 0.58f, base * 0.42f, 1.0f, 0.8f, 0.15f);  // subharmonic
+    float gargle = R.r(13, 17);                                                  // fixed rate per variation
     int n = (int)(b.size());
-    for (int i = 0; i < n; i++) b[i] *= 0.75f + 0.25f * std::sin(TAU * R.r(13, 17) * (float)i / sr);   // rattle
+    for (int i = 0; i < n; i++) b[i] *= 0.72f + 0.28f * std::sin(TAU * gargle * (float)i / sr);   // gargle AM
     saturate(b, 2.0f);
     lpFilter(b, sr, 5200, 1);
     return b;
@@ -1028,31 +1297,8 @@ static Buf synthBossRoar(int sr, int var) {
     lpFilter(b, sr, 4200, 1);
     return b;
 }
-// pitch / speed change by linear resampling (ratio > 1 = higher and shorter)
-static Buf resampleBuf(const Buf& in, float ratio) {
-    size_t n = (size_t)(in.size() / ratio);
-    Buf out(n, 0.0f);
-    for (size_t i = 0; i < n; i++) {
-        float pos = i * ratio; size_t i0 = (size_t)pos; float fr = pos - i0;
-        float a = in[std::min(i0, in.size() - 1)], b = in[std::min(i0 + 1, in.size() - 1)];
-        out[i] = a + (b - a) * fr;
-    }
-    return out;
-}
-// synthesized fallbacks for the dedicated gun sounds (used when no assets/sfx/shotgun_N.wav / smg_N.wav exist)
-static Buf synthShotgun(int sr, int var) {
-    Rng R(13000 + var * 31);
-    Buf b = resampleBuf(synthRifle(sr, 20 + var), 0.72f);                       // deeper, longer boom
-    noiseLP(b, sr, R, 0, 0.5f, 0.5f, 1800, 250, 10, 7.0f);                        // wide gas blast
-    tone(b, sr, 0, 0.3f, 0.6f, 120, 45, 18, 10);
-    saturate(b, 1.3f);
-    return b;
-}
-static Buf synthSmg(int sr, int var) {
-    Buf b = resampleBuf(synthPistol(sr, 20 + var), 1.2f);                         // lighter, snappier
-    b.resize((size_t)(0.35f * sr));
-    return b;
-}
+static Buf synthShotgun(int sr, int var) { return synthGunClass(sr, var, GUN_SHOTGUN, 13000); }
+static Buf synthSmg(int sr, int var)     { return synthGunClass(sr, var, GUN_SMG, 13100); }
 
 static Buf synthWaveStart(int sr, int var) {
     Rng R(12700 + var * 31);
@@ -1591,6 +1837,26 @@ static void soundTuning(int id, float& peak, float& fade) {
     case SND_AIR_DEBRIS: peak=.43f; fade=250; break;
     case SND_LAUNCHER:peak=.88f;fade=70;break;
     case SND_ENERGY:peak=.76f;fade=60;break;
+    case SND_BR_DMR:peak=.94f;fade=60;break;
+    case SND_BOLT_SNIPER:peak=.97f;fade=90;break;
+    case SND_ANTI_MATERIEL:peak=.98f;fade=110;break;
+    case SND_LMG:peak=.94f;fade=60;break;
+    case SND_ROTARY:peak=.90f;fade=40;break;
+    case SND_REVOLVER:peak=.90f;fade=50;break;
+    case SND_PUMP_SG:peak=.95f;fade=80;break;
+    case SND_AUTO_SG:peak=.95f;fade=70;break;
+    case SND_GRENADE_LAUNCHER:peak=.88f;fade=70;break;
+    case SND_RPG_LAUNCH:peak=.92f;fade=90;break;
+    case SND_FLINTLOCK:peak=.90f;fade=80;break;
+    case SND_SUPP_RIFLE:peak=.55f;fade=40;break;
+    case SND_SUPP_SMG:peak=.52f;fade=35;break;
+    case SND_SUPP_PISTOL:peak=.52f;fade=35;break;
+    case SND_SUPP_SNIPER:peak=.60f;fade=60;break;
+    case SND_SUPP_SHOTGUN:peak=.62f;fade=60;break;
+    case SND_RELOAD_BELT:peak=.62f;fade=40;break;
+    case SND_RELOAD_CYLINDER:peak=.58f;fade=40;break;
+    case SND_RELOAD_CELL:peak=.55f;fade=40;break;
+    case SND_RELOAD_BREECH:peak=.62f;fade=40;break;
     default: break;
     }
 }
@@ -1699,29 +1965,68 @@ static Buf synthAir(int sr,int var,int kind) {
     return b;
 }
 
-// Original bounded reports: a pneumatic bass thump and a short electrical chirp.
+// SP-03/SP-06/M320-class launcher report is the GUN_GL thump (synthSound routes
+// SND_LAUNCHER there; weaponAudioProfile sends rockets to SND_RPG_LAUNCH).
+// Energy report: capacitor chirp + cell whine over a soft pressure pulse.
 static Buf synthArsenalReport(int sr,int var,bool energy) {
-    Buf b=mk(sr,energy?.30f:.48f);Rng rng(730913+var*191+(energy?503:0));float low=0,mid=0,phase=0;
+    if (!energy) return synthGunClass(sr, var, GUN_GL, 14800);
+    Buf b=mk(sr,.42f);Rng rng(730913+var*191+503);
+    friedlander(b, sr, 0.0f, 0.35f, 0.0012f, 0.12f);
+    float low=0,mid=0,phase=0;
     for(size_t i=0;i<b.size();i++) {
         const float t=float(i)/sr,n=rng.f(),attack=std::min(1.f,t/.0025f);
-        low+=(n-low)*rcoef(energy?160.f:280.f,sr);mid+=(n-mid)*rcoef(2400.f,sr);
-        phase+=TAU*(energy?(390.f+var*17+850*std::exp(-t*32)):(65.f+var*3+90*std::exp(-t*45)))/sr;
-        const float tone=std::sin(phase)+(energy?.25f*std::sin(phase*2.13f):0.f);
-        b[i]=attack*((energy?.50f:.72f)*tone*std::exp(-t*(energy?17.f:12.f))+
-            (energy?.12f:.75f)*low*std::exp(-t*13.f)+mid*(energy?.16f:.38f)*std::exp(-t*65.f));
-    }return b;
+        low+=(n-low)*rcoef(160.f,sr);mid+=(n-mid)*rcoef(2400.f,sr);
+        phase+=TAU*(390.f+var*17+850*std::exp(-t*32))/sr;
+        const float tonev=std::sin(phase)+.25f*std::sin(phase*2.13f);
+        b[i]+=attack*(.50f*tonev*std::exp(-t*17.f)+.12f*low*std::exp(-t*13.f)+mid*.16f*std::exp(-t*65.f));
+    }
+    tone(b, sr, 0.0f, 0.30f, 0.08f, 1560, 2340, 6, 4, 0.01f);                  // cell whine
+    noiseHP(b, sr, rng, 0.0f, 0.10f, 0.10f, 5200, 42);                         // discharge crackle
+    return b;
 }
 
-// Original engine grains overlap at half their duration. Soft edges avoid
-// clicks while speed, load and gear shifts modulate pitch at the source.
+// Race cues are short grains overlapped at half duration; playback pitch is
+// the rpm (death_race_effects). Engine grain: exhaust pulse train at the
+// firing frequency (harmonic stack + pulse shape through a sweeping LP) with
+// intake noise AM'd at the firing rate and a gear whine, replacing the old
+// 3 fixed sines. Skid: band noise with 23 Hz stick-slip AM.
 static Buf synthRace(int sr,int var,int kind){
-    const float seconds=kind==1?.6f:kind==4?.42f:.36f;Buf b=mk(sr,seconds);Rng rng(89321+var*17+kind*103);float low=0,mid=0;
+    const float seconds=kind==1?.6f:kind==4?.42f:.36f;Buf b=mk(sr,seconds);Rng rng(89321+var*17+kind*103);
+    if (kind==0) {   // engine: ~1230 rpm idle grain, pitch-scaled to redline in game
+        float fire0=82.0f, fire1=96.0f;                                        // firing Hz across the grain
+        float ph=0, lp1=0, lp2=0, intake=0;
+        for(size_t i=0;i<b.size();++i){
+            const float t=float(i)/sr,u=t/seconds;
+            const float fire=fire0+(fire1-fire0)*u;
+            ph+=TAU*fire/sr;
+            float harm=0; for(int k=1;k<=12;k++) harm+=std::sin(ph*k+0.3f*k)/std::pow((float)k,1.35f);
+            float cyc=ph/TAU; cyc-=std::floor(cyc);
+            float pulse=std::exp(-2.2f*cyc)-0.35f;                             // exhaust pulse shape
+            float src=harm*0.55f+pulse*0.8f;
+            float c=rcoef(350.0f+900.0f*u,sr);                                 // exhaust LP opens with rpm
+            lp1+=(src-lp1)*c; lp2+=(lp1-lp2)*c;
+            intake+=(rng.f()-intake)*rcoef(1800,sr);
+            float whine=0.03f*std::sin(ph*3.7f);                               // gear whine
+            float env=std::pow(std::sin(PI*u),1.0f);
+            b[i]=env*(std::tanh(lp2*2.6f)*0.62f+intake*0.22f*(0.6f+0.4f*std::sin(ph))+whine);
+        }
+        return b;
+    }
+    if (kind==3) {   // skid: stick-slip tyre squeal
+        noiseBand(b,sr,rng,0,seconds,0.85f,920+var*60,2.0f,1.2f,0.05f);
+        noiseBand(b,sr,rng,0,seconds,0.32f,2100,1.4f,1.4f,0.06f);
+        noiseLP(b,sr,rng,0,seconds,0.18f,900,300,4,2.0f,0.04f);                // road roar under it
+        for(size_t i=0;i<b.size();++i){
+            const float t=float(i)/sr,u=t/seconds;
+            b[i]*=std::pow(std::sin(PI*u),0.8f)*(0.75f+0.25f*std::sin(TAU*23*t));
+        }
+        return b;
+    }
+    float low=0,mid=0;
     for(size_t i=0;i<b.size();++i){const float t=float(i)/sr,u=t/seconds,n=rng.f();low+=(n-low)*rcoef(350,sr);mid+=(n-mid)*rcoef(2800,sr);
         const float envelope=std::pow(std::sin(PI*u),kind==4?.5f:1.f);
-        if(kind==0)b[i]=envelope*(.43f*std::sin(TAU*82*t)+.22f*std::sin(TAU*164*t)+.11f*std::sin(TAU*246*t)+.30f*low);
-        else if(kind==1)b[i]=envelope*(.4f*mid+.20f*std::sin(TAU*(130*t+400*t*t))+.22f*low);
+        if(kind==1)b[i]=envelope*(.4f*mid+.20f*std::sin(TAU*(130*t+400*t*t))+.22f*low);
         else if(kind==2)b[i]=envelope*(.48f*mid+.18f*low);
-        else if(kind==3)b[i]=envelope*(.32f*mid+.17f*std::sin(TAU*(650+var*50)*t)+.16f*low);
         else b[i]=envelope*(.7f*mid*std::exp(-t*10)+.4f*low+.15f*std::sin(TAU*(140*t-55*t*t)));
     }return b;
 }
@@ -1816,9 +2121,10 @@ static std::vector<short> synthSound(int id, int var, int sr) {
     case SND_NIGHT_LIFT_DOOR: b=synthExtractionCombat(sr,var,0);break;
     case SND_NIGHT_LIFT_CHIME: b=synthArsenalReport(sr,var,true);break;
     case SND_STALKER_INHALE: b=synthExtractionCombat(sr,var,4);break;
-    case SND_STALKER_SCRATCH: b=synthExtractionCombat(sr,var,0);break;
+    case SND_STALKER_SCRATCH: b=synthClawScratch(sr,var);break;
     case SND_STALKER_HEART: b=synthExtraction(sr,var,0);break;
-    case SND_INFECTION_SCREAM: case SND_EX_CHOIR: b=synthExtraction(sr,var,1);break;
+    case SND_INFECTION_SCREAM: b=synthInfectionScream(sr,var);break;
+    case SND_EX_CHOIR: b=synthExtraction(sr,var,1);break;
     case SND_EX_ROTORS: b=synthExtraction(sr,var,2);break;
     case SND_EX_AMBIENCE: b=synthExtraction(sr,var,3);break;
     case SND_EX_TOXIC_LAUNCH: b=synthExtractionCombat(sr,var,0);break;
@@ -1845,6 +2151,26 @@ static std::vector<short> synthSound(int id, int var, int sr) {
     case SND_RACE_TIRE: b=synthRace(sr,var,4);break;
     case SND_RACE_BEEP:case SND_RACE_HORN:case SND_RACE_RAIL:case SND_RACE_HOOK:case SND_RACE_WOOD:
         b=synthCircuit(sr,var,id);break;
+    case SND_BR_DMR:        b=synthGunClass(sr,var,GUN_BR_DMR,14900);break;
+    case SND_BOLT_SNIPER:   b=synthGunClass(sr,var,GUN_BOLT_SNP,15000);break;
+    case SND_ANTI_MATERIEL: b=synthGunClass(sr,var,GUN_ANTI_MAT,15100);break;
+    case SND_LMG:           b=synthGunClass(sr,var,GUN_LMG,15200);break;
+    case SND_ROTARY:        b=synthGunClass(sr,var,GUN_ROTARY,15300);break;
+    case SND_REVOLVER:      b=synthGunClass(sr,var,GUN_REVOLVER,15400);break;
+    case SND_PUMP_SG:       b=synthGunClass(sr,var,GUN_PUMP_SG,15500);break;
+    case SND_AUTO_SG:       b=synthGunClass(sr,var,GUN_AUTO_SG,15600);break;
+    case SND_GRENADE_LAUNCHER: b=synthGunClass(sr,var,GUN_GL,14800);break;
+    case SND_RPG_LAUNCH:    b=synthRpgLaunch(sr,var);break;
+    case SND_FLINTLOCK:     b=synthFlintlock(sr,var);break;
+    case SND_SUPP_RIFLE:    b=synthGunClass(sr,var,GUN_SUPP_RIFLE,15700);break;
+    case SND_SUPP_SMG:      b=synthGunClass(sr,var,GUN_SUPP_SMG,15800);break;
+    case SND_SUPP_PISTOL:   b=synthGunClass(sr,var,GUN_SUPP_PISTOL,15900);break;
+    case SND_SUPP_SNIPER:   b=synthGunClass(sr,var,GUN_SUPP_SNP,16000);break;
+    case SND_SUPP_SHOTGUN:  b=synthGunClass(sr,var,GUN_SUPP_SG,16100);break;
+    case SND_RELOAD_BELT:   b=synthReloadBelt(sr,var);break;
+    case SND_RELOAD_CYLINDER: b=synthReloadCylinder(sr,var);break;
+    case SND_RELOAD_CELL:   b=synthReloadCell(sr,var);break;
+    case SND_RELOAD_BREECH: b=synthReloadBreech(sr,var);break;
     default: b = mk(sr, 0.01f); break;
     }
     return finish(b, sr, peak, fade);
@@ -1931,30 +2257,32 @@ static bool loadWavFile(const std::string& path, Buf& out, int targetSr) {
     }
     return !out.empty();
 }
-// loudness of the synthesized bank per sound (mean rms over the first 250 ms, measured with audio_test: AUDIO_TEST_LOUDNESS=1 MW4_NOSAMPLES=1).
+// loudness of the synthesized bank per sound (mean rms over the first 250 ms; re-measured for the
+// audio overhaul with the offline synth bank, MW4_NOSAMPLES=1. Extraction/air rows keep their
+// conservative authored targets; 0 = retain recorded dynamics, no loudness match).
 // Recorded gunshots are very impulsive (high crest factor) and would sit 8-12 dB below the synthesized ones at the same peak,
 // so a sampled variation is brought to the same short-term loudness by a soft-clipped gain (peak stays at the sound's peak target).
 static const float kSynthLoud[] = {
-    0.2614f, 0.1460f, 0.2512f, 0.5057f, 0.0566f, 0.0807f,
-    0.0353f, 0.0590f, 0.0288f, 0.1914f, 0.0674f, 0.0351f,
-    0.1147f, 0.0904f, 0.0589f, 0.0678f, 0.0407f, 0.0342f,
-    0.0694f, 0.0999f, 0.0534f, 0.0739f, 0.0588f, 0.0648f,
-    0.0834f, 0.0634f, 0.0950f, 0.0374f, 0.0769f, 0.0654f,
-    0.0522f, 0.0860f, 0.0820f, 0.1209f, 0.2407f, 0.2277f,
-    0.2758f, 0.0374f, 0.0673f, 0.1525f, 0.1567f, 0.1114f,
-    0.0351f, 0.0277f, 0.1447f, 0.0690f, 0.1490f, 0.1715f,
-    0.0320f, 0.0407f, 0.0257f, 0.1964f, 0.1441f, 0.2967f,
-    0.0483f, 0.1404f, 0.3446f, 0.1287f,
-    0.12f, 0.20f, 0.16f, 0.10f, // extraction fallback targets (no imported samples)
-    .18f,.17f,.23f,.27f,.16f, // attack cues, conservative recorded-replacement targets
-    .16f,.10f,.15f,.30f,.22f,.10f, // original aircraft / ordnance cues
-    .1851f,.1438f, // original launcher / energy reports: measured 250 ms RMS, 2026-11-17 offline synthetic bank
-    0.f, // Recorded scream retains its dynamics; the dedicated peak limiter still applies.
-    0.f,0.f,0.f, // Original quiet Stalker Foley retains its authored dynamics.
-    0.f,0.f,0.f, // Original lift mechanics/chime retain their authored dynamics.
-    0.f,0.f,0.f,0.f, // body slide, mantle, gun bash swing / impact: synthesized only
-    0.f,0.f,0.f,0.f,0.f, // original vehicle cues retain their authored dynamics
-    0.f,0.f,0.f,0.f,0.f, // circuit warning, rail, grapple and timber cues
+    0.2681f, 0.1765f, 0.2309f, 0.4641f, 0.0566f, 0.0807f, // rifle..
+    0.0336f, 0.0593f, 0.0288f, 0.1914f, 0.0674f, 0.0351f, // reload..
+    0.1147f, 0.0904f, 0.0598f, 0.0686f, 0.0413f, 0.0346f, // pickup..
+    0.0694f, 0.0973f, 0.0538f, 0.0741f, 0.0601f, 0.0650f, // equip..
+    0.0837f, 0.0638f, 0.0950f, 0.0374f, 0.0769f, 0.0654f, // step_ground..
+    0.0522f, 0.0860f, 0.0820f, 0.1209f, 0.2407f, 0.2277f, // impact_wood..
+    0.2758f, 0.0365f, 0.0674f, 0.1525f, 0.1567f, 0.1114f, // enemy_alert..
+    0.0340f, 0.0277f, 0.1447f, 0.0690f, 0.1490f, 0.1715f, // ui_click..
+    0.0320f, 0.0407f, 0.0257f, 0.1964f, 0.1479f, 0.2967f, // shell_rifle..
+    0.0483f, 0.1404f, 0.2832f, 0.1551f, 0.1200f, 0.2000f, // wave_start..
+    0.1600f, 0.1000f, 0.1800f, 0.1700f, 0.2300f, 0.2700f, // ex_rotors..
+    0.1600f, 0.1600f, 0.1000f, 0.1500f, 0.3000f, 0.2200f, // ex_attack_voice..
+    0.1000f, 0.2616f, 0.1469f, 0.0000f, 0.0000f, 0.0000f, // air_debris..
+    0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, // stalker_heart..
+    0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, // bash_swing..
+    0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, 0.0000f, // race_tire..
+    0.3029f, 0.3249f, 0.4000f, 0.3235f, 0.2214f, 0.2105f, // br_dmr..
+    0.2730f, 0.3209f, 0.2616f, 0.3290f, 0.2600f, 0.1321f, // pump_sg..
+    0.1082f, 0.1110f, 0.1538f, 0.1539f, 0.0482f, 0.0366f, // supp_smg..
+    0.0496f, 0.0312f, // reload_cell..
 };
 static_assert(sizeof(kSynthLoud) / sizeof(kSynthLoud[0]) == SND_COUNT, "kSynthLoud must match SoundId (re-measure with audio_test)");
 static void matchLoudness(std::vector<short>& d, int sr, float peak, float target) {
@@ -2020,17 +2348,24 @@ static void layerRecordedAttack(std::vector<std::vector<std::vector<short>>>& ba
     }
 }
 
-// Preserve each recording's timbre and loudness ceiling while giving the first
-// pressure transient space ahead of its body. Applied to recorded AND fallback
-// banks, so bundled assets cannot silently bypass the combat audio refinement.
+// Sampled banks (assets/sfx/<name>_N.wav) replace the synth bank wholesale, so
+// the overhaul would be inaudible for exactly the guns players hear most
+// (rifle/pistol/shotgun/smg/enemy_shot) if it only changed synthesis. This
+// polish therefore layers what recordings tend to lack at game distance onto
+// sampled gun banks: a Friedlander pressure pulse + chest thump under the
+// report, the action cycle, and a quiet shell ping, plus the transient bite
+// and dark early reflections. Peak ceiling is preserved (gain only ever
+// attenuates). Synth banks already contain all of this by construction and
+// are NOT polished (see generateSounds); calling this on them is still safe.
 static void polishGunReport(std::vector<short>& pcm,int sr,int id) {
     if(pcm.empty()||sr<8000)return;
     float peak=0;for(short s:pcm)peak=std::max(peak,std::fabs(s/32768.f));
     if(peak<.0001f)return;
     size_t onset=0;while(onset<pcm.size()&&std::fabs(pcm[onset]/32768.f)<peak*.025f)onset++;
     if(onset==pcm.size())return;
-    const bool light=id==SND_PISTOL||id==SND_SMG;
+    const bool light=id==SND_PISTOL||id==SND_SMG||id==SND_REVOLVER||id==SND_SUPP_PISTOL||id==SND_SUPP_SMG;
     const bool distant=id==SND_ENEMY_SHOT;
+    const bool suppressed=id>=SND_SUPP_RIFLE&&id<=SND_SUPP_SHOTGUN;
     const float bite=distant?.07f:(light?.16f:.12f);
     Buf dry(pcm.size()),out(pcm.size());float low=0,coefficient=rcoef(light?2600.f:2000.f,sr);
     for(size_t i=0;i<pcm.size();i++) {
@@ -2039,6 +2374,26 @@ static void polishGunReport(std::vector<short>& pcm,int sr,int id) {
         const float transient=std::exp(-t*(light?125.f:95.f));
         dry[i]=input*(.88f+.12f*transient)+(input-low)*bite*transient;
         out[i]=dry[i];
+    }
+    // pressure layer under the recording (skipped for distant/suppressed takes,
+    // whose whole point is that the blast does not arrive)
+    if(!distant&&!suppressed) {
+        const float td=light?.0011f:(id==SND_SHOTGUN||id==SND_PUMP_SG||id==SND_AUTO_SG)?.0020f:.0014f;
+        Buf layer(pcm.size(),0.0f);
+        friedlander(layer,sr,float(onset)/sr,peak*.30f,td);
+        tone(layer,sr,float(onset)/sr,.35f,peak*.20f,light?200.f:150.f,light?85.f:55.f,26,light?28.f:15.f);
+        for(size_t i=0;i<out.size();i++)out[i]+=layer[i];
+        // action cycle + shell ping the recording may not carry
+        Rng R(16200+id*37+(int)pcm.size()%97);
+        Buf mech(pcm.size(),0.0f);
+        const float at=float(onset)/sr;
+        if(id==SND_PISTOL)gunMechLayer(mech,sr,R,MECH_SLIDE,at,peak*.55f);
+        else if(id==SND_SHOTGUN||id==SND_PUMP_SG)gunMechLayer(mech,sr,R,MECH_PUMP_RATTLE,at,peak*.55f);
+        else if(id!=SND_LAUNCHER&&id!=SND_GRENADE_LAUNCHER&&id!=SND_RPG_LAUNCH&&id!=SND_FLINTLOCK)
+            gunMechLayer(mech,sr,R,MECH_BOLT,at,peak*.5f);
+        if(id==SND_RIFLE||id==SND_SMG||id==SND_PISTOL)
+            shellPing(mech,sr,R,at+(id==SND_SMG?.20f:.30f),id==SND_PISTOL?5600.f:4200.f,peak*.07f);
+        for(size_t i=0;i<out.size();i++)out[i]+=mech[i];
     }
     // Quiet, spectrally dark early reflections make single shots readable at
     // courtyard distances without extending the foreground muzzle blast.
@@ -2050,7 +2405,7 @@ static void polishGunReport(std::vector<short>& pcm,int sr,int id) {
         for(size_t i=delay;i<out.size();i++) {
             const float t=float(i-delay)/sr;
             state+=(dry[i-delay]-state)*coefficient;
-            out[i]+=state*gains[tap]*std::exp(-t*6.f)*(light?.65f:1.f);
+            out[i]+=state*gains[tap]*std::exp(-t*6.f)*(light?.65f:1.f)*(suppressed?.4f:1.f);
         }
     }
     float newPeak=.0001f;for(float s:out)newPeak=std::max(newPeak,std::fabs(s));
@@ -2059,7 +2414,11 @@ static void polishGunReport(std::vector<short>& pcm,int sr,int id) {
 }
 
 bool combatAudioRegression() {
-    for(int sr:{22050,44100})for(int id:{SND_RIFLE,SND_PISTOL,SND_ENEMY_SHOT,SND_SHOTGUN,SND_SMG,SND_LAUNCHER,SND_ENERGY}) {
+    for(int sr:{22050,44100})for(int id:{SND_RIFLE,SND_PISTOL,SND_ENEMY_SHOT,SND_SHOTGUN,SND_SMG,SND_LAUNCHER,SND_ENERGY,
+        SND_BR_DMR,SND_BOLT_SNIPER,SND_ANTI_MATERIEL,SND_LMG,SND_ROTARY,SND_REVOLVER,SND_PUMP_SG,SND_AUTO_SG,
+        SND_GRENADE_LAUNCHER,SND_RPG_LAUNCH,SND_FLINTLOCK,SND_SUPP_RIFLE,SND_SUPP_SMG,SND_SUPP_PISTOL,
+        SND_SUPP_SNIPER,SND_SUPP_SHOTGUN,SND_RELOAD_BELT,SND_RELOAD_CYLINDER,SND_RELOAD_CELL,SND_RELOAD_BREECH,
+        SND_EXPLOSION,SND_INFECTION_SCREAM,SND_STALKER_SCRATCH,SND_ZOMBIE_GROWL,SND_RACE_ENGINE,SND_RACE_SKID}) {
         auto pcm=synthSound(id,0,sr);if(pcm.empty())return false;
         float beforePeak=0;for(short s:pcm)beforePeak=std::max(beforePeak,std::fabs(s/32768.f));
         polishGunReport(pcm,sr,id);
@@ -2108,8 +2467,13 @@ void Audio::generateSounds() {
     genWorker(&g);   // this thread works too
     if (started) WaitForMultipleObjects(started, th, TRUE, INFINITE);
     for (int i = 0; i < started; i++) CloseHandle(th[i]);
-    for(int id:{SND_RIFLE,SND_PISTOL,SND_ENEMY_SHOT,SND_SHOTGUN,SND_SMG,SND_LAUNCHER,SND_ENERGY})
-        for(auto& variation:bank[id])polishGunReport(variation,sampleRate,id);
+    // Sampled gun banks get the pressure/mechanics polish; synth banks already
+    // contain those layers (synthGunReport) and must not be double-layered.
+    for(int id:{SND_RIFLE,SND_PISTOL,SND_ENEMY_SHOT,SND_SHOTGUN,SND_SMG,SND_LAUNCHER,SND_ENERGY,
+                SND_BR_DMR,SND_BOLT_SNIPER,SND_ANTI_MATERIEL,SND_LMG,SND_ROTARY,SND_REVOLVER,
+                SND_PUMP_SG,SND_AUTO_SG,SND_GRENADE_LAUNCHER,SND_RPG_LAUNCH,SND_FLINTLOCK,
+                SND_SUPP_RIFLE,SND_SUPP_SMG,SND_SUPP_PISTOL,SND_SUPP_SNIPER,SND_SUPP_SHOTGUN})
+        if(sampledFlag[id])for(auto& variation:bank[id])polishGunReport(variation,sampleRate,id);
     // Reuse the already licensed concrete/explosion recordings as texture under
     // the new attack thuds. Custom ex_* recordings, if supplied, keep precedence.
     if(!sampledFlag[SND_EX_HEAVY_IMPACT]) {

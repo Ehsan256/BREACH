@@ -322,7 +322,8 @@ bool Game::evoDecoyBot(Enemy& e,WeaponState& w,float dt) {
         --w.mag;w.cooldown=weaponShotCooldown(w,e.operatorWeapon,def.rpm);e.reaction=skill.pauseMin;
         e.muzzleFlash=.075f;++e.presentation.shot;pvpm.noteFire(bot->id,false,false);
         addTracer(enemyMuzzleWorld(e,gameTime),aim,0,e.operatorWeapon);
-        audio.playAt(def.pellets>1?SND_SHOTGUN:SND_RIFLE,eye,cameraPos(),cameraRight(),.4f);
+        { const WeaponAudioProfile aprof=weaponAudioProfile(e.operatorWeapon);
+          audio.playAt(aprof.fire,eye,cameraPos(),cameraRight(),.4f*aprof.volume,aprof.pitch); }
         EvolutionDecoyAccess::end(*this,*target,bot->id);
     }
     e.presentation.flags=WP_AIM|(w.reloading?WP_RELOAD:0)|(w.cooldown>0?WP_FIRE:0);

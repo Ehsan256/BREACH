@@ -775,7 +775,7 @@ void Game::drawNetPlayers() {
         const bool suppressed=p.weapon==W_SPECTRE||(p.armoryConfigured?armory::resolve(p.armoryConfig).suppressed:(p.attach&4)!=0);
         const bool shot=!disguised&&!mountedDshk&&!tmp.gunshipOperator&&!launcher&&!freshActor&&p.presentation.shot>tmp.presentation.shot&&p.alive;
         if(!disguised&&!mountedDshk&&!tmp.gunshipOperator&&!launcher&&!freshActor&&p.alive&&p.presentation.phase!=tmp.presentation.phase&&p.presentation.phase>RP_NONE&&length2(tmp.pos-player.pos)<18*18) {
-            SoundId sound=p.presentation.phase==RP_MAG_IN?SND_MAG_IN:p.presentation.phase==RP_CHARGE?SND_BOLT:SND_MAG_OUT;
+            SoundId sound=p.presentation.phase==RP_MAG_IN?SND_MAG_IN:p.presentation.phase==RP_CHARGE?weaponAudioProfile(p.weapon).reloadMech:SND_MAG_OUT;
             if(p.presentation.phase!=RP_RETURN) {
                 const bool listening=infectionListening()&&!infected;
                 const Vec3 source=tmp.pos+Vec3(0,1.2f,0);
@@ -785,19 +785,12 @@ void Game::drawNetPlayers() {
             }
         }
         if(shot) {
-            SoundId sound=weaponFireSound(p.weapon);
-            const float pitch=p.weapon==W_ATLAS?.78f:p.weapon==W_FRONTIER?.68f:p.weapon==W_COACH?.80f:p.weapon==W_MARSHAL?.72f:p.weapon==W_KESTREL?.90f:p.weapon==W_TRIDENT?1.06f:1.f;
+            const WeaponAudioProfile aprof=weaponAudioProfile(p.weapon);
             const Vec3 from=tmp.pos+Vec3(0,1.3f,0);
             const float cover=lineOfSight(cameraPos(),from)?0.f:.55f;
-            if(p.weapon==W_RPG) {
-                audio.playAt(SND_EXPLOSION,from,cameraPos(),cameraRight(),.42f,1.65f,cover);
-                audio.playAt(SND_AIR_RELEASE,from,cameraPos(),cameraRight(),.55f,1.25f,cover);
-            } else if(p.weapon==W_DEAGLE) {
-                const float volume=suppressed?.4f:1.f,rate=suppressed?1.22f:1.f;
-                audio.playAt(SND_PISTOL,from,cameraPos(),cameraRight(),.4f*volume,.76f*rate,cover);
-                audio.playAt(SND_RIFLE,from,cameraPos(),cameraRight(),.12f*volume,.57f*rate,cover);
-                audio.playAt(SND_SLIDE,from,cameraPos(),cameraRight(),.068f,.83f,cover);
-            } else audio.playAt(sound,from,cameraPos(),cameraRight(),suppressed?.16f:.4f,suppressed?1.22f:pitch,cover);
+            // suppressed selects the suppressed bank; no pitch-up hack
+            audio.playAt(suppressed?aprof.suppressed:aprof.fire,from,cameraPos(),cameraRight(),
+                         .4f*aprof.volume*(suppressed?.8f:1.f),aprof.pitch,cover);
         }
         if(shot&&!suppressed)hudNoteShot(p.id,true,tmp.pos);
         if(suppressed)tmp.muzzleFlash=0;

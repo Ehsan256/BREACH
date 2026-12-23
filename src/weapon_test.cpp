@@ -1872,13 +1872,13 @@ int Game::runReloadTests() {
         resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
         int rounds=W(wi).mag;casings.clear();tryFire();const size_t atFire=casings.size();tick(30);
         report("arsenal pump: spends one shell and ejects once during the rack",W(wi).mag==rounds-1&&atFire==0&&casings.size()==1&&casings[0].kind==CAS_SHOTGUN,"weapon %d casings %d",wi,int(casings.size()));
-        report("arsenal pump: shell reload, report and moving fore-end share the authored class",reloadProfile(wi).shell&&weaponFireSound(wi)==SND_SHOTGUN&&
+        report("arsenal pump: shell reload, report and moving fore-end share the authored class",reloadProfile(wi).shell&&weaponFireSound(wi)==SND_PUMP_SG&&
             std::fabs(handlingActionTransform(wi,0,0,0,1).transformPoint({}).z-.14f)<1e-5f);
     }
     for(int wi:{W_ARSENAL_SG_03,W_ARSENAL_SG_04}) {
         resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
         casings.clear();tryFire();const size_t atFire=casings.size();tick(30);
-        report("arsenal semi shotgun: ejects one shell on the shot without a pump cycle",atFire==1&&casings.size()==1&&casings[0].kind==CAS_SHOTGUN&&vm.pumpBack==0&&weaponFireSound(wi)==SND_SHOTGUN,
+        report("arsenal semi shotgun: ejects one shell on the shot without a pump cycle",atFire==1&&casings.size()==1&&casings[0].kind==CAS_SHOTGUN&&vm.pumpBack==0&&weaponFireSound(wi)==SND_AUTO_SG,
                "weapon %d casings %d",wi,int(casings.size()));
         report("arsenal semi shotgun: tube and detachable box use separate reloads",reloadProfile(wi).shell==(wi==W_ARSENAL_SG_03));
     }
@@ -1910,7 +1910,7 @@ int Game::runReloadTests() {
     for(int wi:{W_ARSENAL_RV_03}) {   // RV-01 and RV-04 are retired
         resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
         casings.clear();tryFire();tick(10);
-        report("arsenal revolver: retains spent cases during firing and cycles its hammer",casings.empty()&&weaponEjectProfile(wi).when==EJ_ON_OPEN&&weaponFireSound(wi)==SND_PISTOL&&vm.slideBack==0,"weapon %d",wi);
+        report("arsenal revolver: retains spent cases during firing and cycles its hammer",casings.empty()&&weaponEjectProfile(wi).when==EJ_ON_OPEN&&weaponFireSound(wi)==SND_REVOLVER&&weaponAudioProfile(wi).reloadMech==SND_RELOAD_CYLINDER&&vm.slideBack==0,"weapon %d",wi);
         tick(60);setAmmo(wi,WEAPONS[wi].magSize-2,20);casings.clear();droppedMags.clear();
         const int before=total(wi);press('R');tick();bool cylinder=true,sawLoader=false,loaderContact=true;
         for(int frame=0;frame<1000&&W(wi).reloading;frame++) {

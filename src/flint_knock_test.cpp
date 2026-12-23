@@ -85,7 +85,7 @@ int runFlintKnockTests(Game&) {
           d.recoil > WEAPONS[W_ARSENAL_RV_03].recoil && weaponStockOptic(W_FLINTKNOCK) == OPT_IRON &&
           weaponOpticMask(W_FLINTKNOCK) == 0 && !weaponCanSuppress(W_FLINTKNOCK) &&
           weaponEjectProfile(W_FLINTKNOCK).when == EJ_NONE &&
-          weaponFireSound(W_FLINTKNOCK) == SND_PISTOL);
+          weaponFireSound(W_FLINTKNOCK) == SND_FLINTLOCK);
 
     // ---- Armory / loadout inventory ----
     const armory::WeaponMeta* meta = armory::weaponMeta(W_FLINTKNOCK);
