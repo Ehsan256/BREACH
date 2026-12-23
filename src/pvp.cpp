@@ -1223,6 +1223,7 @@ void Game::pvpApplyLocalSpawn() {
     if(auto* p=net.findById(pvpLocalId())){p->pvpLife=pvpAppliedLife;p->ownerLife=pvpAppliedLife;p->alive=true;p->health=100;}
     player.pos = pvpSpawn.pos;
     player.yaw = pvpSpawn.yaw;
+    if(const auto* car=deathRaceVehicle(pvpLocalId()))player.yaw=car->yaw;   // face the way the car does
     player.pitch = 0;
 }
 bool Game::pvpLocalMayRespawn() const {

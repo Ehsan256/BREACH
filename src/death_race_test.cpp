@@ -284,7 +284,7 @@ static void overhaulTests(const std::function<void(const char*,bool)>& check){
         length(easing.pos-fpEye)>length(pulled.pos-fpEye)&&length(easing.pos-fpEye)<4.5f);
     for(int i=0;i<200;i++)deathRaceViewCamera(parked,DR_DRIVER,0,0,fpEye,{0,0,-1},clear);
     check("chase camera returns to full distance with a clear view",
-        std::fabs(deathRaceViewState().chaseDist-7.59f)<.05f);
+        std::fabs(deathRaceViewState().chaseDist-7.42f)<.05f);
     // Look-back chase collides on the flipped side too, and a point-blank
     // wall still leaves the minimum 1.2 m.
     deathRaceViewUpdate(false,true,0);
@@ -363,7 +363,7 @@ int runDeathRaceTests(){
     s.cars[0]=carAt(300);s.cars[0].driver=1;s.cars[0].gunner=2;s.cars[0].speed=32;s.cars[0].vel=deathRaceTrackAt(300).tangent*32;s.cars[0].passed=2;inputs={};
     s.tick(.02f,actors,inputs,[](const Vec3&,float){return true;});
     const float crashed=s.cars[0].health;const int impacts=s.cars[0].impactEvent;
-    check("hard obstacle collision damages a zone and starts a recoverable rollover",crashed<cfg.health&&s.cars[0].zones[DR_FRONT]<cfg.zoneHealth&&s.cars[0].rollover>0&&impacts==1);
+    check("hard obstacle collision damages a zone and leaves the car drivable",crashed<cfg.health&&s.cars[0].zones[DR_FRONT]<cfg.zoneHealth&&s.cars[0].roll<.15f&&impacts==1);
     bool upright=true;
     for(int i=0;i<60;++i){
         s.tick(.02f,actors,inputs,[](const Vec3&,float){return true;});
@@ -375,9 +375,9 @@ int runDeathRaceTests(){
     }
     check("free aim keeps both seats on the chassis up axis through a hard crash",upright);
     wire=deathRaceEncode(s);check("upright crash state and component health fit one UDP snapshot",wire.size()<1400&&deathRaceDecode(wire,decoded)&&std::fabs(decoded.cars[0].roll)<.5f&&decoded.cars[0].zones[DR_FRONT]<cfg.zoneHealth);
-    advance(2);check("automatic recovery keeps health and gates without duplicate crash damage",s.cars[0].rollover==0&&std::fabs(s.cars[0].roll)<.01f&&s.cars[0].health==crashed&&s.cars[0].passed==2&&s.cars[0].impactEvent==impacts);
+    advance(2);check("crash keeps health and gates without duplicate crash damage",s.cars[0].health==crashed&&s.cars[0].passed==2&&s.cars[0].impactEvent==impacts);
     s.cars[0]=carAt(300);s.cars[0].driver=1;s.cars[0].gunner=2;s.cars[0].speed=3;s.cars[0].vel=deathRaceTrackAt(300).tangent*3;s.tick(.02f,actors,inputs,[](const Vec3&,float){return true;});
-    check("parking-speed obstacle contact is not a damaging crash",s.cars[0].health==cfg.health&&s.cars[0].rollover==0);
+    check("parking-speed obstacle contact is not a damaging crash",s.cars[0].health==cfg.health);
     s.cars[0].tires.fill(0);s.cars[0].zones.fill(0);s.recover(0,true);
     check("wreck recovery repairs all tires and armor zones",s.cars[0].tires[3]==cfg.tireHealth&&s.cars[0].zones[0]==cfg.zoneHealth);
     s.reset(31);s.phase=DR_RACING;s.roster(actors);s.cars[0].protect=s.cars[1].protect=0;
@@ -522,7 +522,7 @@ int runDeathRaceGameTests(Game&){
     check("each of four actual wheel hitboxes is separately targetable",wheelsHit);
     const auto upright=car;bool seatedHits=true,driverWeapon=false;const auto peerCount=g.net.players().size();
     for(int id:{20,21}){NetPlayer peer;peer.id=id;peer.rYaw=peer.yaw=car.yaw+.8f;g.net.players().push_back(peer);}
-    for(float roll:{0.f,.36f,-.36f})for(int id:{20,21}){car.pitch=.2f;car.roll=roll;car.rollover=roll!=0?1.2f:0;g.raceRt.visual=g.race.cars;
+    for(float roll:{0.f,.36f,-.36f})for(int id:{20,21}){car.pitch=.2f;car.roll=roll;g.raceRt.visual=g.race.cars;
         Enemy actor;actor.alive=true;actor.scale=1;actor.operatorId=0;actor.operatorWeapon=W_M4;actor.raceSeat=g.race.roleOf(id);actor.racePitch=car.pitch;actor.raceRoll=car.roll;actor.raceYaw=car.yaw;actor.launch.roll=PI;actor.launch.active=true;actor.pos=g.deathRaceBody(id,true);actor.yaw=car.yaw+.8f;
         if(id==20&&roll==0){int parts=0;enemyEmitParts(actor,0,false,[&](const Mat4&,int mesh){if(enemyMeshSlot(mesh)==SL_GUN)++parts;});driverWeapon=parts>=3;}
         // Head matrices attach at the neck; the face itself is .20 above it.

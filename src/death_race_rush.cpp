@@ -96,7 +96,7 @@ Guidance guidance(const DeathRaceState& s,int team){
                dot(flat(c.vel),road.tangent)<-3.5f;
     g.cooldown=resetCooldownLeft(s,team);
     g.canReset=s.phase==DR_RACING&&c.driverAlive&&c.respawn<=0&&c.finishAt<0&&
-               g.cooldown<=0&&(std::fabs(c.speed)<8||c.rollover>0);
+               g.cooldown<=0&&std::fabs(c.speed)<8;
     return g;
 }
 
@@ -104,7 +104,7 @@ Guidance guidance(const DeathRaceState& s,int team){
 bool fairReset(DeathRaceState& s,int team){
     auto& c=s.cars[team];
     if(s.phase!=DR_RACING||!c.driverAlive||c.respawn>0||c.finishAt>=0)return false;
-    if(std::fabs(c.speed)>=8&&c.rollover<=0)return false;
+    if(std::fabs(c.speed)>=8)return false;
     if(c.rush.resetCd>0){c.recover=0;return false;}
     c.rush.resetCd=resetCooldown;
     const float length=deathRaceTrackLength(),leg=length/DEATH_RACE_GATES;
@@ -116,7 +116,7 @@ bool fairReset(DeathRaceState& s,int team){
     c.yaw=std::atan2(-road.tangent.x,-road.tangent.z);
     c.speed=resetRollingSpeed;c.vel=road.tangent*resetRollingSpeed;
     c.steer=c.pitch=c.roll=0;c.grounded=true;
-    c.recover=c.rollover=0;c.boosting=c.drifting=c.braking=false;
+    c.recover=0;c.boosting=c.drifting=c.braking=false;
     c.airTime=c.airDistance=c.landing=0;
     c.acceleratorPedal=c.brakePedal=0;
     c.arcade.draft=c.arcade.burst=c.arcade.pursuit=c.driftTime=0;
@@ -268,7 +268,7 @@ void DeathRaceState::rushContact(float dt,bool contact){
             else if(second<0||value>deathRaceProgress(cars[second]))second=t;
         }
         if(second<0||deathRaceProgress(cars[first])-deathRaceProgress(cars[second])<1)return;
-        p.carrier=first;p.fuse=circuit::hotSeconds;p.lock=0;++event;
+        p.carrier=first;p.fuse=circuit::hotSeconds;p.health=DEATH_RACE_POTATO_HEALTH;p.lock=0;++event;
         return;
     }
     if(cars[p.carrier].respawn>0||!cars[p.carrier].driver){
@@ -288,4 +288,22 @@ void DeathRaceState::rushContact(float dt,bool contact){
         damage(team,config.health*.18f,0,DR_BODY,DR_DMG_POTATO);
         p.lastBlast=team;++p.blasts;p.carrier=-1;p.lock=0;p.next=circuit::nextPotato(*this);++event;
     }
+}
+
+bool DeathRaceState::rayPotato(int actor,const DeathRaceCar& car,const Vec3& origin,const Vec3& dir,float maximum,float& hit)const{
+    const int team=teamOf(actor);
+    if(phase!=DR_RACING||team<0||potato.carrier!=team||car.respawn>0)return false;
+    const Vec3 to=deathRaceTransform(car).transformPoint(deathRacePotatoLocal())-origin;
+    const float along=dot(to,dir),miss=length2(to)-along*along,radius=DEATH_RACE_POTATO_RADIUS*DEATH_RACE_POTATO_RADIUS;
+    if(along<=0||miss>radius)return false;
+    const float at=std::max(0.f,along-std::sqrt(std::max(0.f,radius-miss)));
+    if(at>=maximum)return false;
+    hit=at;return true;
+}
+bool DeathRaceState::shootPotato(int actor,float amount){
+    const int team=teamOf(actor);
+    if(phase!=DR_RACING||!weaponsLive(team)||potato.carrier!=team||cars[team].respawn>0||!std::isfinite(amount)||amount<=0)return false;
+    potato.health=std::max(0.f,potato.health-amount);
+    if(potato.health==0){potato.carrier=-1;potato.fuse=potato.lock=0;potato.next=circuit::nextPotato(*this);++event;}
+    return true;
 }

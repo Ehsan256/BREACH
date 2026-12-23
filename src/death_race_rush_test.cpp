@@ -1,3 +1,4 @@
+#include "death_race_hazards.h"
 #include "death_race_rush.h"
 #include <algorithm>
 #include <cmath>
@@ -22,20 +23,74 @@ void testRush(const Check& check){
     auto reset=[&](){s.reset(109);s.phase=DR_RACING;s.roster(teams);in={};place(a,500);place(b,535);a.protect=b.protect=0;};
     auto step=[&](int n){for(int i=0;i<n;++i)s.tick(.02f,teams,in);};
     reset();s.potato.next=.02f;step(1);
-    check("hot potato starts on the leader with a twelve-second fuse",s.potato.carrier==1&&s.potato.fuse==12);
+    check("hot potato starts on the leader with a thirty-second fuse and 6000 HP",s.potato.carrier==1&&s.potato.fuse==30&&s.potato.health==6000);
     place(b,504);step(1);
-    check("real car contact transfers once and retains the countdown",s.potato.carrier==0&&s.potato.lock==1&&s.potato.fuse<12);
+    check("real car contact transfers once and retains the countdown",s.potato.carrier==0&&s.potato.lock==1&&s.potato.fuse<30);
     place(b,515);step(5);place(b,504);step(1);
     check("transfer lock rejects a second impact in the first second",s.potato.carrier==0);
     place(b,535);step(50);place(b,504);step(1);
     check("new contact after the lock transfers it back",s.potato.carrier==1);
-    place(b,535);step(544);
+    place(b,535);step(1444);
     check("expiry drains the holder and deals exactly 18% hull damage",b.nitro==0&&std::fabs(b.health-s.config.health*.82f)<.01f&&
           a.health==s.config.health&&s.potato.carrier==-1&&s.potato.blasts==1&&s.potato.lastBlast==1);
     const float hp=b.health;step(40);
     check("no duplicate detonation and a future randomized event",b.health==hp&&s.potato.next>s.time);
     reset();s.potato.carrier=1;s.potato.fuse=3;s.time=DEATH_RACE_WEAPONS_GRACE;s.damage(1,9999,1);step(1);
     check("a wreck cancels a carried potato",s.potato.carrier==-1&&s.potato.blasts==0);
+    {
+        reset();s.time=DEATH_RACE_WEAPONS_GRACE;s.potato.carrier=1;s.potato.fuse=20;s.potato.health=DEATH_RACE_POTATO_HEALTH;
+        const Vec3 at=deathRaceTransform(b).transformPoint(deathRacePotatoLocal()),from=at+Vec3(0,6,0);float hit=0;
+        check("only the carrying crew can aim at the rear-deck potato",
+              s.rayPotato(3,b,from,{0,-1,0},20,hit)&&hit>5&&hit<6&&!s.rayPotato(1,b,from,{0,-1,0},20,hit));
+        check("rivals cannot damage the potato",!s.shootPotato(1,500)&&s.potato.health==6000);
+        check("its crew wears the potato down",s.shootPotato(3,5999)&&s.potato.carrier==1&&s.potato.health==1);
+        check("6000 damage shoots the potato off without a blast",s.shootPotato(4,40)&&s.potato.carrier==-1&&s.potato.blasts==0&&s.potato.next>s.time&&b.health==s.config.health);
+    }
+    {
+        // A post clipped at full speed must not stop the car.
+        DeathRaceCar car;const auto road=deathRaceTrackAt(300);
+        car.pos=road.pos;car.yaw=std::atan2(-road.tangent.x,-road.tangent.z);car.speed=30;car.vel=road.tangent*30;car.driverAlive=true;
+        const Vec3 post=deathRaceTrackAt(312).pos+Vec3(-road.tangent.z,0,road.tangent.x)*1.6f;
+        DeathRaceInput gas;gas.throttle=1;
+        for(int i=0;i<50;++i)deathRaceDrive(car,gas,.02f,DeathRaceConfig(),[&](const Vec3& p,float r){
+            Vec3 d=p-post;d.y=0;return length(d)<r+.4f;});
+        check("a clipped obstacle deflects the car instead of stopping it",dot(car.pos-road.pos,road.tangent)>20&&car.speed>15);
+    }
+    {
+        // Clip each shortcut mouth, then steer back: never thrown upward.
+        float worst=0;
+        for(int i=0;i<circuit::routeCount;++i)for(float late:{2.f,14.f,26.f}){
+            const auto& lane=circuit::routes()[i];
+            DeathRaceCar car;const auto road=deathRaceTrackAt(lane.begin+late);
+            car.pos=road.pos+Vec3(-road.tangent.z,0,road.tangent.x)*(lane.side*5.f);
+            car.yaw=std::atan2(-road.tangent.x,-road.tangent.z);car.speed=30;car.vel=road.tangent*30;car.driverAlive=true;
+            DeathRaceInput drive;drive.throttle=1;
+            for(int n=0;n<300;++n){
+                float side=0;const auto at=deathRaceProject(car.pos,&side);
+                const float want=std::atan2(-at.tangent.x,-at.tangent.z)+(n>10&&side*lane.side>1?-lane.side*.3f:0);
+                drive.steer=clampf(std::remainder(car.yaw-want,2*PI)*4,-1,1);
+                deathRaceDrive(car,drive,.02f,DeathRaceConfig());
+                worst=std::max(worst,car.vel.y);
+            }
+        }
+        check("leaving or joining a shortcut never launches the car",worst<10);
+    }
+    {
+        reset();a.tires[0]=0;a.health=700;in[0].repair=true;step(50);
+        check("the pit crew mends a tyre and the hull",a.repairing&&a.tires[0]>20&&a.health>720&&b.health==s.config.health);
+        in={};step(1);check("repairs stop when the key is released",!a.repairing);
+        reset();s.time=DEATH_RACE_WEAPONS_GRACE;s.leader=1;a.nitro=10;s.damage(1,100,1);
+        const float paid=a.nitro;a.nitro=10;s.leader=0;s.damage(1,100,1);
+        check("hitting the leader pays extra nitro",paid>a.nitro+5);
+        reset();check("horn and taunt count once and cool down",s.use(1,DR_HORN)&&!s.use(2,DR_HORN)&&a.horns==1);
+        a.shout=0;check("a taunt records who sent it",s.use(2,DR_TAUNT)&&a.taunts==1&&a.tauntBy==2);
+        std::array<Vec3,hazard::DEBRIS_MAX> rocks;
+        reset();check("the road is clear before the last lap",hazard::debris(s,rocks)==0);
+        s.finalAt=0;s.time=hazard::collapseDelay+.1f;const int n=hazard::debris(s,rocks);
+        check("the last lap drops rock on the road",n==9&&hazard::debrisHit(s,rocks[0],1.18f));
+        bool open=true;for(int i=0;i<6;++i)open&=!hazard::debrisHit(s,deathRaceTrackAt(deathRaceProject(rocks[i]).distance).pos+Vec3(0,.65f,0),1.18f);
+        check("the middle of the road stays passable past every rock",open);
+    }
     reset();in[0].throttle=in[1].throttle=1;
     check("only the paired rear gunner can fire the hook",!s.use(1,DR_GRAPPLE)&&s.use(2,DR_GRAPPLE)&&!s.use(2,DR_GRAPPLE));
     step(48);

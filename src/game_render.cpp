@@ -247,6 +247,12 @@ void Game::render() {
                 camPos=cam.pos;fwd=cam.forward;
             }
         }
+        if(deathRaceOn()&&raceRt.photo>0&&!freecam){   // trackside at the line
+            const auto road=deathRaceTrackAt(0);
+            const Vec3 right(-road.tangent.z,0,road.tangent.x);
+            camPos=road.pos+right*(road.halfWidth+1.6f)+Vec3(0,2.6f,0);
+            fwd=normalize(road.pos-road.tangent*3+Vec3(0,.9f,0)-camPos);
+        }
         proj = Mat4::perspective(deg2rad(evoReplayActive()&&evoReplay.ready&&evoReplay.started?58.f:aerial?gunshipFov():fovNow), (float)width / height, aerial?.3f:.045f, christmasOn()?1450.f:aerial?800.f:infectionOn()?std::max(54.f,infectionDrawDistance()):400.f);
     }
     Vec3 camUp(0, 1, 0);

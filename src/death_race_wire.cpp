@@ -12,7 +12,7 @@
 // width printable suffix, including all four oil patches even at full load.
 // Positions use centimetres. Timers are milliseconds except oil life (10 ms).
 namespace circuit {
-static size_t dataSize(int cars){return 13+cars*(42+13)+DeathRaceState::TRAPS*4;}
+static size_t dataSize(int cars){return 16+cars*(49+13)+DeathRaceState::TRAPS*4;}
 static constexpr char digits[]="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
 void encode(const DeathRaceState& s,std::ostream& out){
     out<<' ';
@@ -23,7 +23,7 @@ void encode(const DeathRaceState& s,std::ostream& out){
     auto ms=[&](float v,int width){put(int(std::lround(v*1000)),width);};
     const auto& p=s.potato;
     put(s.finalAt<0?0:int(std::lround(s.finalAt*1000))+1,4);
-    put(p.carrier+1,1);put(p.lastBlast+1,1);put(p.blasts,2);ms(p.fuse,3);ms(p.lock,2);
+    put(p.carrier+1,1);put(p.lastBlast+1,1);put(p.blasts,2);ms(p.fuse,3);ms(p.lock,2);put(int(std::ceil(p.health)),3);
     for(int ci=0;ci<s.carCount;++ci){const auto& c=s.cars[ci];
         const auto& r=c.rush;
         ms(r.hook,3);ms(r.hookCooldown,3);ms(r.oilCooldown,2);
@@ -36,6 +36,7 @@ void encode(const DeathRaceState& s,std::ostream& out){
         // Launcher ammo + fair-reset cooldown (protocol 98): clients used to
         // guess both, so the HUD lied and the host silently rejected rockets.
         put(c.launchers,1);put(int(std::lround(r.resetCd*100)),2);
+        put(c.repairing,1);put(c.horns,1);put(c.taunts,1);put(c.tauntBy,4);
     }
     // Traps: 0 armed, 1 spent, else trigger time in milliseconds + 2.
     for(int i=0;i<DeathRaceState::TRAPS;++i)
@@ -67,7 +68,7 @@ bool decode(DeathRaceState& s,std::istream& in){
     const int stamp=get(4,int(std::lround(s.time*1000))+2);
     s.finalAt=stamp?std::min(s.time,(stamp-1)/1000.f):-1.f;
     p.carrier=get(1,s.carCount)-1;p.lastBlast=get(1,s.carCount)-1;p.blasts=get(2,4095);
-    p.fuse=ms(3,hotSeconds);p.lock=ms(2,1);
+    p.fuse=ms(3,hotSeconds);p.lock=ms(2,1);p.health=float(get(3,int(DEATH_RACE_POTATO_HEALTH)));
     if(p.carrier<0&&(p.fuse>0||p.lock>0))return false;
     for(int ci=0;ci<s.carCount;++ci){auto& c=s.cars[ci];
         auto& r=c.rush;
@@ -85,6 +86,7 @@ bool decode(DeathRaceState& s,std::istream& in){
         }
         c.launchers=get(1,DEATH_RACE_LAUNCHERS_PER_LAP);
         r.resetCd=get(2,int(resetCooldown*100))*.01f;
+        c.repairing=get(1,1)!=0;c.horns=get(1,63);c.taunts=get(1,63);c.tauntBy=get(4,1000000);
     }
     for(int i=0;i<DeathRaceState::TRAPS;++i){
         const int v=get(4,int(std::lround(s.time*1000))+4);
@@ -105,7 +107,7 @@ std::string deathRaceEncode(const DeathRaceState& s){
     for(const auto& setting:deathRaceTuning())o<<' '<<s.config.*setting.value;
     for(int ci=0;ci<s.carCount;++ci){const auto& c=s.cars[ci];o<<' '<<c.nitro<<' '<<c.boostCooldown<<' '<<c.driftTime<<' '<<c.slip<<' '<<c.acceleration<<' '<<int(c.boosting)<<' '<<int(c.drifting)<<' '<<int(c.braking);}
     for(int ci=0;ci<s.carCount;++ci){const auto& c=s.cars[ci];{for(float health:c.tires)o<<' '<<health;for(float health:c.zones)o<<' '<<health;}
-        o<<' '<<c.shield<<' '<<c.collisionCooldown<<' '<<c.impact<<' '<<c.rollover<<' '<<c.rollDirection<<' '<<c.hitEvent<<' '<<c.lastHitPart<<' '<<c.impactEvent;}
+        o<<' '<<c.shield<<' '<<c.collisionCooldown<<' '<<c.impact<<' '<<c.hitEvent<<' '<<c.lastHitPart<<' '<<c.impactEvent;}
     for(int ci=0;ci<s.carCount;++ci){const auto& c=s.cars[ci];for(float timer:c.pickupTimers)o<<' '<<timer;}
     for(int ci=0;ci<s.carCount;++ci){const auto& c=s.cars[ci];o<<' '<<c.pickupEvent<<' '<<c.lastPickup<<' '<<c.landingEvent<<' '<<c.landing<<' '<<c.surface;}
     for(int ci=0;ci<s.carCount;++ci){const auto& c=s.cars[ci];o<<' '<<c.acceleratorPedal<<' '<<c.brakePedal;}
@@ -142,7 +144,7 @@ bool deathRaceDecode(const std::string& wire,DeathRaceState& out){
     }
     for(int ci=0;ci<s.carCount;++ci){auto& c=s.cars[ci];for(float& health:c.tires)if(!(in>>health)||!finite(health,0,s.config.tireHealth))return false;
         for(float& health:c.zones)if(!(in>>health)||!finite(health,0,s.config.zoneHealth))return false;
-        if(!(in>>c.shield>>c.collisionCooldown>>c.impact>>c.rollover>>c.rollDirection>>c.hitEvent>>c.lastHitPart>>c.impactEvent)||!finite(c.shield,0,8)||!finite(c.collisionCooldown,0,1)||!finite(c.impact,0,1)||!finite(c.rollover,0,5)||!finite(c.rollDirection,-1,1)||c.hitEvent<0||c.lastHitPart< -1||c.lastHitPart>DR_BODY||c.impactEvent<0)return false;
+        if(!(in>>c.shield>>c.collisionCooldown>>c.impact>>c.hitEvent>>c.lastHitPart>>c.impactEvent)||!finite(c.shield,0,8)||!finite(c.collisionCooldown,0,1)||!finite(c.impact,0,1)||c.hitEvent<0||c.lastHitPart< -1||c.lastHitPart>DR_BODY||c.impactEvent<0)return false;
     }
     for(int ci=0;ci<s.carCount;++ci)for(float& timer:s.cars[ci].pickupTimers)if(!(in>>timer)||!finite(timer,0,std::max(20.f,s.config.pickupSeconds)))return false;
     for(int ci=0;ci<s.carCount;++ci){auto& c=s.cars[ci];if(!(in>>c.pickupEvent>>c.lastPickup>>c.landingEvent>>c.landing>>c.surface)||c.pickupEvent<0||c.lastPickup< -1||c.lastPickup>DR_SHIELD||c.landingEvent<0||!finite(c.landing,0,1)||c.surface<0||c.surface>2)return false;}

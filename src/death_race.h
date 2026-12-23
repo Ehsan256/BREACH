@@ -15,7 +15,7 @@ struct DeathRaceConfig {
     float inputLease=.35f,swapSeconds=.4f,recoveryHold=2;
     float nitroCapacity=100,nitroDrain=26,driveCharge=1.4f,driftCharge=8,nitroCooldown=1.2f,nitroSpeed=1.35f,nitroAcceleration=1.9f;
     float driftGrip=2.8f,driftMinimumSpeed=12,jumpReward=6,nearMissReward=3,ramReward=8,tireReward=6,wreckReward=22;
-    float tireHealth=120,tireDamageMultiplier=.5f,zoneHealth=380,collisionDamage=1.2f,collisionThreshold=8,rollThreshold=24,rollRecovery=2.5f;
+    float tireHealth=120,tireDamageMultiplier=.5f,zoneHealth=380,collisionDamage=1.2f,collisionThreshold=8;
     float pickupSeconds=22,pickupNitro=45,repairHealth=280,shieldSeconds=5,shieldReduction=.65f,airControl=.5f,landingDamage=2;
     float pursuitSpeed=.22f,pursuitCharge=5,draftSeconds=.9f;
 };
@@ -32,6 +32,10 @@ constexpr int DEATH_RACE_WEAPONS_GATE=2;
 constexpr float DEATH_RACE_BLAST_HULL_CAP=320,DEATH_RACE_BLAST_TIRE_CAP=45;
 constexpr float DEATH_RACE_BULLET_HULL=0.55f,DEATH_RACE_CREW_BLAST=0.5f;
 constexpr int DEATH_RACE_LAUNCHERS_PER_LAP=2;
+// Hitting whoever is in front pays nitro per point of damage.
+constexpr float DEATH_RACE_BOUNTY=.12f;
+// Pit crew, per second: hull points, and the share of one tyre or armour plate.
+constexpr float DEATH_RACE_REPAIR_HULL=25,DEATH_RACE_REPAIR_TIRE=.25f,DEATH_RACE_REPAIR_ZONE=.15f;
 // Callers tag weapon damage so balance scaling never touches crashes or
 // other generic hull damage. Generic is the legacy default.
 enum DeathRaceDamageKind { DR_DMG_GENERIC,DR_DMG_BULLET,DR_DMG_BLAST,DR_DMG_POTATO };
@@ -49,15 +53,16 @@ float deathRaceRoadHeight(float distance);
 Vec3 deathRaceGate(int gate);
 int deathRaceMapId();
 
-struct DeathRaceInput { float throttle=0,steer=0;bool brake=false,recover=false,nitro=false;int sequence=0; };
+struct DeathRaceInput { float throttle=0,steer=0;bool brake=false,recover=false,nitro=false,repair=false;int sequence=0; };
 struct DeathRaceActor { int id=0,team=-1,life=0;bool alive=false,connected=false; };
 constexpr int DEATH_RACE_PICKUPS=9;
-enum DeathRaceAction { DR_EXCHANGE,DR_PULSE,DR_GUARD,DR_GRAPPLE,DR_OIL };
+enum DeathRaceAction { DR_EXCHANGE,DR_PULSE,DR_GUARD,DR_GRAPPLE,DR_OIL,DR_HORN,DR_TAUNT };
 enum DeathRaceEvent { DR_NORMAL,DR_FRENZY,DR_MAGNET,DR_MOON };
 enum DeathRaceCue { DR_QUIET,DR_LAUNCH,DR_SLINGSHOT,DR_DRIFT_EXIT,DR_FAST_LANE,DR_SERVICE,DR_RING,DR_COUNTER,DR_ESCAPED,DR_JAMMED,DR_PULSE_SENT,DR_GUARDED };
 struct DeathRaceArcade {
     float pursuit=0,draft=0,draftLock=0,burst=0;
     float pulseCooldown=0,guardCooldown=0,warning=0,jam=0;
+    int pulseFrom=-1;   // host only: the car whose pulse is on its way
     int cue=DR_QUIET,serial=0,ringMask=0,trackEvent=DR_NORMAL;
     bool launchArmed=false,throttleHeld=false;
 };
@@ -70,9 +75,13 @@ struct DeathRaceRush {
     float mainRoad=0;  // host only: seconds back on the main road while branched
     std::array<DeathRaceSlick,2> slicks;
 };
+// The potato rides on the rear deck, behind the gunner's chair, so it never
+// covers the road ahead. Its own crew can shoot it off before the fuse ends.
+constexpr float DEATH_RACE_POTATO_HEALTH=6000,DEATH_RACE_POTATO_RADIUS=.6f;
+inline Vec3 deathRacePotatoLocal(){return {0,1.30f,2.30f};}
 struct DeathRacePotato {
     int carrier=-1,lastBlast=-1,blasts=0;
-    float fuse=0,lock=0,next=0;
+    float fuse=0,lock=0,next=0,health=0;
     bool touching=false;
 };
 struct DeathRaceWindow { int active=DR_NORMAL,next=DR_NORMAL;float seconds=0; };
@@ -96,12 +105,15 @@ struct DeathRaceCar {
     bool boosting=false,drifting=false,braking=false;
     float acceleratorPedal=0,brakePedal=0;
     std::array<float,4> tires={{120,120,120,120}},zones={{380,380,380,380}};
-    float shield=0,collisionCooldown=0,impact=0,rollover=0,rollDirection=1,airTime=0,airDistance=0,landing=0;
+    float shield=0,collisionCooldown=0,impact=0,airTime=0,airDistance=0,landing=0;
     int hitEvent=0,lastHitPart=-1,impactEvent=0,pickupEvent=0,lastPickup=-1,landingEvent=0;
     float pendingImpact=0;int pendingPart=0,jumpRewardGate=-1,surface=0;
     std::array<float,DEATH_RACE_PICKUPS> pickupTimers={};
     DeathRaceArcade arcade;
     DeathRaceRush rush;
+    bool repairing=false;                 // pit crew at work: no shooting
+    int horns=0,taunts=0,tauntBy=0;       // counters, so every PC hears each one once
+    float shout=0;                        // host only: horn/taunt cooldown
     DeathRaceStats stats;
 };
 enum DeathRacePart { DR_FRONT,DR_REAR,DR_LEFT,DR_RIGHT,DR_TIRE_FL,DR_TIRE_FR,DR_TIRE_RL,DR_TIRE_RR,DR_BODY };
@@ -136,7 +148,7 @@ struct DeathRaceState {
     std::array<int,TRAPS> trapLap={},trapHits={};
     int leader=-1;      // host only, for the overtake count
     int rivalOf(int team)const;   // nearest car ahead, else nearest behind
-    float laneOffset(int team)const{return carCount==3?(team-1)*3.5f:(team?2.6f:-2.6f);}
+    float laneOffset(int team)const{return carCount==3?(team-1)*3.f:(team?2.6f:-2.6f);}
     bool triggerTrap(int trap,int actor);
     void hazardTick(float dt);
     void reset(int epoch,const DeathRaceConfig& config=DeathRaceConfig());
@@ -154,6 +166,9 @@ struct DeathRaceState {
     bool weaponsLive(int team)const;
     float weaponsLiveIn(int team)const;
     bool consumeLauncher(int actor);
+    bool shootPotato(int actor,float amount);
+    // Distance to the potato on the shooter's own car, or false.
+    bool rayPotato(int actor,const DeathRaceCar& car,const Vec3& origin,const Vec3& dir,float maximum,float& hit)const;
     int launcherAmmo(int team)const;
     bool damage(int team,float amount,int attacker,int part=DR_BODY,int kind=DR_DMG_GENERIC);
     bool collect(int team,int pickup);

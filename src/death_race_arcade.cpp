@@ -43,6 +43,12 @@ DeathRaceTrackPoint deathRaceHoop(int ramp){
 bool DeathRaceState::use(int id,int action){
     if(action==DR_EXCHANGE)return swap(id);
     const int t=teamOf(id);
+    if(action==DR_HORN||action==DR_TAUNT){
+        if(t<0||phase==DR_WAITING||cars[t].shout>0)return false;
+        auto& car=cars[t];car.shout=action==DR_HORN?.6f:2.5f;
+        if(action==DR_HORN)car.horns=(car.horns+1)&63;else{car.taunts=(car.taunts+1)&63;car.tauntBy=id;}
+        ++event;return true;
+    }
     if(t<0 || phase!=DR_RACING)return false;
     auto& c=cars[t];
     auto& a=c.arcade;
@@ -54,7 +60,7 @@ bool DeathRaceState::use(int id,int action){
             (target<0||length2(cars[u].pos-c.pos)<length2(cars[target].pos-c.pos)))target=u;
         if(a.pulseCooldown>0 || target<0)return false;
         a.pulseCooldown=raceArcade::pulseRecharge;
-        cars[target].arcade.warning=raceArcade::warningTime;
+        cars[target].arcade.warning=raceArcade::warningTime;cars[target].arcade.pulseFrom=int(&c-&cars[0]);
         cue(c,DR_PULSE_SENT);
     }else if(action==DR_GUARD){
         if(a.guardCooldown>0 || c.shield>0)return false;
@@ -93,7 +99,7 @@ void DeathRaceState::arcadeTick(float dt,const std::array<DeathRaceInput,MAX_CAR
             a.warning=std::max(0.f,a.warning-dt);
             if(a.warning==0){
                 bool close=false;
-                for(int u=0;u<carCount;++u)close|=u!=t&&running(cars[u])&&length2(cars[u].pos-c.pos)<=raceArcade::escapeRange*raceArcade::escapeRange;
+                for(int u=0;u<carCount;++u)close|=u!=t&&(a.pulseFrom<0||u==a.pulseFrom)&&running(cars[u])&&length2(cars[u].pos-c.pos)<=raceArcade::escapeRange*raceArcade::escapeRange;
                 if(!close)cue(c,DR_ESCAPED);
                 else if(c.shield>0 || c.protect>0)burst(c,DR_COUNTER,1.35f);
                 else{

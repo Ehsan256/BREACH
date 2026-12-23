@@ -15,13 +15,21 @@ void Game::deathRaceHud(){
     if(!deathRaceOn()||state==ST_PAUSE)return;const auto* p=pvpm.find(pvpLocalId());if(!p)return;const auto* car=deathRaceVehicle(p->id,true);if(!car)return;
     const int own=race.teamOf(p->id);
     if(own<0)return;
+    if(raceRt.photo>0){
+        const float k=std::min(width/1280.f,height/720.f);
+        char margin[64];std::snprintf(margin,sizeof margin,"%s WINS BY %.2f S",race.winner>=0?deathRaceCarName(race.winner):"",raceRt.margin);
+        hud.rect(0,0,float(width),64*k,{0,0,0,.92f});hud.rect(0,height-64*k,float(width),64*k,{0,0,0,.92f});
+        hud.centered(fontBig,width*.5f,12*k,.5f*k,{1,.82f,.3f,1},"PHOTO FINISH");
+        hud.centered(fontSmall,width*.5f,height-44*k,.6f*k,{1,1,1,1},margin);
+        return;
+    }
     const bool driver=race.roleOf(p->id)==DR_DRIVER;
     const auto& crew=race.cars[own];
     const auto& rival=race.cars[race.rivalOf(own)];
     const auto& a=crew.arcade;
     const float s=std::min(width/1280.f,height/720.f),w=360*s;
     // The driver's physical instruments occupy the lower center of the view.
-    const float x=driver?width-w-24*s:width*.5f-w*.5f,y=driver?245*s:height-154*s;
+    const float x=driver?width-w-24*s:width*.5f-w*.5f,y=driver?height-330*s:height-168*s;
     const Vec4 ink(.9f,.95f,1,1),gold(1,.77f,.25f,1),dim(.48f,.58f,.68f,1),team=deathRaceCarColor(own);
     if(!wpnMenuOpen){
         const float left=18*s,top=18*s,mw=154*s,mh=166*s;
@@ -70,7 +78,7 @@ void Game::deathRaceHud(){
     const float noticeScale=std::min(.50f*s,258*s/std::max(1.f,fontSmall.measure(raceRt.notice,1)));
     if(raceRt.noticeTime>0&&race.phase==DR_RACING&&!wpnMenuOpen&&a.warning<=0)
         hud.centered(fontSmall,mid,245*s,noticeScale,ink,raceRt.notice);
-    hud.rect(x-12*s,y-10*s,w+24*s,124*s,{.025f,.045f,.06f,.90f});hud.rect(x-12*s,y-10*s,4*s,124*s,team);
+    hud.rect(x-12*s,y-10*s,w+24*s,138*s,{.025f,.045f,.06f,.90f});hud.rect(x-12*s,y-10*s,4*s,138*s,team);
     char line[180];const char* role=race.solo(own)?"SOLO / DRIVER + GUNNER":race.roleOf(p->id)==DR_DRIVER?"DRIVER":"REAR GUNNER";
     snprintf(line,sizeof line,"%s  /  %s",race.carCount==3?deathRaceCarName(own):p->team==0?"WARDEN":"RAVAGER",role);text(0,0,line,12,team);
     snprintf(line,sizeof line,"%03.0f KM/H     LAP %d / %d     GATE %02d / %d",std::fabs(car->speed)*3.6f,std::min(race.config.laps,car->passed/DEATH_RACE_GATES+1),race.config.laps,car->passed%DEATH_RACE_GATES,DEATH_RACE_GATES);text(0,21,line,12,ink);
@@ -79,6 +87,8 @@ void Game::deathRaceHud(){
     auto name=[&](int id){const auto* q=pvpm.find(id);return q?q->name:std::string("SOLO");};
     text(0,73,"DRIVE: "+name(car->driver)+"   GUN: "+name(car->gunner),10,dim);
     text(0,94,sprint+" NITRO  "+keyName(g_set.key[ACT_JUMP])+" DRIFT  "+keyName(g_set.key[ACT_VEHICLE_SWAP])+" SWAP  "+keyName(g_set.key[ACT_KNIFE])+" CAMERA ("+(deathRaceViewState().chase?"CHASE":"COCKPIT")+")  HOLD "+keyName(g_set.key[ACT_PING])+" LOOK BACK  "+keyName(g_set.key[ACT_VEHICLE_RESET])+" RECOVER",9,dim);
+    text(0,108,keyName(g_set.key[ACT_SLIDE])+" HORN   "+keyName(g_set.key[ACT_STREAK])+" TAUNT"+
+         (!driver||race.solo(own)?"   HOLD "+keyName(g_set.key[ACT_CROUCH])+" REPAIR (NO SHOOTING)":std::string()),9,gold);
     if(!wpnMenuOpen){const float dx=x-100*s,dy=y+10*s;hud.rect(dx-13*s,dy-20*s,84*s,120*s,{.025f,.045f,.06f,.9f});
         auto condition=[](float hp,float maximum){const float u=clampf(hp/maximum,0,1);return u>.65f?Vec4(.3f,.85f,.66f,1):u>.2f?Vec4(1,.7f,.25f,1):Vec4(1,.23f,.16f,1);};
         hud.text(fontSmall,dx-5*s,dy-14*s,.32f*s,ink,"CONDITION");hud.rect(dx+8*s,dy+8*s,28*s,57*s,{.15f,.22f,.26f,1});
@@ -88,7 +98,7 @@ void Game::deathRaceHud(){
         const std::string label=car->shield>0?"SHIELD "+std::to_string(int(std::ceil(car->shield)))+"s":car->health<race.config.health*.3f?"CRITICAL":"TIRES / HULL";
         hud.text(fontSmall,dx-7*s,dy+78*s,.30f*s,car->shield>0?nitro:ink,label);
     }
-    const char* status=race.phase==DR_WAITING?"WAITING FOR BOTH TEAMS":car->respawn>0?"VEHICLE DESTROYED / RECOVERING":car->rollover>0?"CRASH / RECOVERING":!car->driverAlive?"DRIVER DOWN / VEHICLE DISABLED":car->swap>0?"SWAPPING SEATS":car->recover>0?"RECOVERING TO CHECKPOINT":race.phase==DR_COUNTDOWN?"START YOUR ENGINES":"";
+    const char* status=race.phase==DR_WAITING?"WAITING FOR BOTH TEAMS":car->respawn>0?"VEHICLE DESTROYED / RECOVERING":!car->driverAlive?"DRIVER DOWN / VEHICLE DISABLED":car->swap>0?"SWAPPING SEATS":car->repairing?"PIT CREW / REPAIRING":car->recover>0?"RECOVERING TO CHECKPOINT":race.phase==DR_COUNTDOWN?"START YOUR ENGINES":"";
     if(*status){snprintf(line,sizeof line,"%s%s",status,car->protect>0?" / SHIELDED":"");std::string message=line;if(car->respawn>0)message+=" / "+std::to_string(int(std::ceil(car->respawn)))+" S";hud.text(fontSmall,width*.5f-fontSmall.measure(message,16*s/24)*.5f,height*.28f,16*s/24,gold,message);}
     if(race.phase==DR_COUNTDOWN){
         const bool now=race.countdown<=raceArcade::launchWindow;
@@ -111,6 +121,11 @@ void Game::deathRaceHud(){
     const int seconds=int(std::ceil(race.left));
     snprintf(line,sizeof line,"%02d:%02d  /  %s  %.0f M",seconds/60,seconds%60,std::fabs(difference)<1?"LEVEL":difference>0?"AHEAD":"BEHIND",std::fabs(difference));
     hud.centered(fontSmall,width*.5f,172*s,.5f*s,ink,line);
+    if(race.phase==DR_RACING){
+        int front=0;for(int t=1;t<race.carCount;++t)if(deathRaceProgress(race.cars[t])>deathRaceProgress(race.cars[front]))front=t;
+        bool clear=true;for(int t=0;t<race.carCount;++t)clear&=t==front||deathRaceProgress(race.cars[front])-deathRaceProgress(race.cars[t])>2;
+        if(clear)hud.centered(fontSmall,width*.5f,188*s,.40f*s,gold,front==own?std::string("BOUNTY ON YOU"):std::string("BOUNTY ON ")+deathRaceCarName(front)+" / HITS GIVE NITRO");
+    }
     if(race.phase!=DR_RACING||wpnMenuOpen)return;
     deathRaceRushHud();
 

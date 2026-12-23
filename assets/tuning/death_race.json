@@ -31,8 +31,6 @@
   "zoneHealth": 380,
   "collisionDamage": 1.2,
   "collisionThreshold": 8,
-  "rollThreshold": 24,
-  "rollRecovery": 2.5,
   "pickupSeconds": 22,
   "pickupNitro": 45,
   "repairHealth": 280,

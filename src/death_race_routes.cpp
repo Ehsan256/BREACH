@@ -44,7 +44,7 @@ DeathRaceTrackPoint branch(int id,float d){
     return p;
 }
 bool opening(float d,int side){
-    for(const auto& r:routes())if(side==r.side&&d>=r.begin-43&&d<=r.end+43&&std::min(d-r.begin,r.end-d)<39)return true;
+    for(const auto& r:routes())if(side==r.side&&d>=r.begin-43&&d<=r.end+43&&std::min(d-r.begin,r.end-d)<60)return true;
     return false;
 }
 namespace {
@@ -79,6 +79,7 @@ void routeDrive(DeathRaceCar& c,const DeathRaceTrackPoint& road,float before,flo
         // rejoins the branch road is never fought by the main-road clamp.
         // No exact gate-index test: a missed gate must not lock the branch.
         for(int i=0;i<routeCount;++i){
+            if(i==timber&&c.rush.finalLap)continue;   // the trestle has collapsed
             const auto& lane=routes()[i];
             const float center=lane.side*lerpf(6.4f,lane.offset,spread(i,d));
             const bool mouth=d>=lane.begin&&d<=lane.begin+branchEntryMeters&&
@@ -86,7 +87,8 @@ void routeDrive(DeathRaceCar& c,const DeathRaceTrackPoint& road,float before,flo
             const bool corridor=d>lane.begin&&d<lane.end&&
                                 std::fabs(side)>pavedEdge&&
                                 std::fabs(side-center)<lane.halfWidth-.5f;
-            if(mouth||corridor){id=i;c.rush.mainRoad=0;break;}
+            // Never board a deck that is already above the car.
+            if((mouth||corridor)&&routeHeight(i,d)-c.pos.y<1.2f){id=i;c.rush.mainRoad=0;break;}
         }
     }
     // Main-road limit: paved edge, then a 2.5 m soft shoulder, then clamp.
@@ -120,7 +122,13 @@ void routeDrive(DeathRaceCar& c,const DeathRaceTrackPoint& road,float before,flo
     // at road height, so they keep a small shoulder for the merge.
     const float shoulder=routeHeight(id,d)>.4f?0.f:(id==roof||id==pass?.6f:1.f);
     edge=branchEdge+shoulder;
-    if(relative*lane.side<0){
+    const float inset=std::min(d-lane.begin,lane.end-d);
+    if((id==timber||id==tunnel)&&inset>42){
+        // Covered sections have walls on both sides.
+    }else if(!opening(d,lane.side)&&std::fabs(mainSide)>road.halfWidth+1){
+        // The main road's barrier stands between the two roads here.
+        if(relative*lane.side<0)edge=std::max(edge,std::fabs(center)-(road.halfWidth+3.65f));
+    }else if(relative*lane.side<0){
         if(routeHeight(id,d)<=.4f){
             // At road height there is no inner clamp: merging early crosses
             // the snow gap under drag and auto-clear ends the branch, rather
@@ -145,7 +153,9 @@ void routeDrive(DeathRaceCar& c,const DeathRaceTrackPoint& road,float before,flo
     // stranding progress on a checkpoint the car will never cross.
     float& onMain=c.rush.mainRoad;
     onMain=std::fabs(mainSide)<branchEntrySide?onMain+dt:0.f;
-    if(onMain>1){
+    // Fully back on the paved main road once the two have split also ends it,
+    // or the car would ride at the side road's height beside it.
+    if(onMain>1||(std::fabs(mainSide)<pavedEdge-.3f&&u>.5f)){
         id=-1;onMain=0;side=mainSide;edge=mainLimit();
     }
 }

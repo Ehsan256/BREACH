@@ -17,7 +17,7 @@
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
     static const int UPG_LINE_MAX = 400;   // longest weapon-upgrade line: one level per weapon slot (128) is ~265 characters
-    static const int NET_PROTO = 110;    // 109: stable rebuild (docs/ARCHITECTURE.md); above every number the withdrawn 100-108 builds used. All players need the same build.
+    static const int NET_PROTO = 111;    // 111: four-gun loadouts together with the 110 Death Race formats. 109: stable rebuild (docs/ARCHITECTURE.md); above every number the withdrawn 100-108 builds used. All players need the same build.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
 // "lost" after 8 s. Vehicle payloads are bounded to 1400 bytes (2048-byte receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
