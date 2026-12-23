@@ -236,6 +236,7 @@ bool PvpMatch::start(const PvpRules& r, int m) {
     if (!r.supports(m)) return false;
     evolutionGunsPerRotation=pvpEvolutionGunCount(evolutionGunsPerRotation);
     evolutionSeed=m==PVP_EVOLUTION?pvpEvolutionNextSeed(evolutionSeed):0;
+    evolutionShuffle=0;evolutionShuffleFrom=evolutionShuffleUntil=0;evolutionSlaps.clear();
     std::vector<PvpPlayer> keep;     // players survive a restart, stats do not
     for (auto& p : pl) if (p.present) { PvpPlayer q; q.id = p.id; q.team = p.team; q.name = p.name; q.infection.selected=p.infection.selected;keep.push_back(q); }
     rules = &r; mode = m; active = true; over = false; winnerTeam = winnerPlayer = -1;
@@ -325,6 +326,16 @@ void PvpMatch::riotTick(float dt,const PvpLosFn& los) {
     checkEnd();
 }
 int PvpMatch::evolutionWeapon(int stage) const { return pvpEvolutionWeapon(stage,evolutionSeed,evolutionGunsPerRotation); }
+int PvpMatch::evolutionGun(const PvpPlayer& p) const {
+    if(evolutionShuffle>0&&t>=evolutionShuffleFrom&&t<evolutionShuffleUntil&&p.evolutionStage<evolutionStageCount()-1)
+        return pvpEvolutionShuffleGun(evolutionSeed,evolutionShuffle,p.id);
+    return evolutionWeapon(p.evolutionStage);
+}
+bool PvpMatch::evolutionSetStage(PvpPlayer& p,int stage) {
+    stage=std::max(0,std::min(stage,evolutionStageCount()-1));
+    if(stage==p.evolutionStage)return false;
+    p.evolutionStage=stage;p.score=stage;++p.evolution.rev;return true;
+}
 int PvpMatch::evolutionLeader() const {
     if(!active||over||mode!=PVP_EVOLUTION)return -1;
     int highest=-1,id=-1,ties=0;
@@ -361,7 +372,9 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     if(pvpRocketArenaMode(mode)&&k&&(k->life<=0||weapon!=RIOT_WEAPON||isProtected(victim)))return kr;
     // Reject obsolete firearm/projectile kills after promotion. A single
     // launcher blast may promote its owner once, never skip several stages.
-    if (mode == PVP_EVOLUTION && k && weapon != evolutionWeapon(k->evolutionStage)) return kr;
+    const int lastStage=evolutionStageCount()-1;
+    const bool slap=mode==PVP_EVOLUTION&&k&&weapon==-2&&(evolutionFun&EVO_RULE_SLAP)&&k->evolutionStage<lastStage;
+    if (mode == PVP_EVOLUTION && k && !slap && weapon != evolutionGun(*k)) return kr;
     if(k && mode==PVP_SKYFALL && weapon!=-2 && weapon!=W_FLINTKNOCK)return kr;
     if(k && weapon>=0 && mode!=PVP_DEATH_RACE && mode!=PVP_EVOLUTION && mode!=PVP_CHRISTMAS && (mode==PVP_WW2?!worldWarCanUseWeapon(weapon,k->team):isWorldWarWeapon(weapon)))return kr;
     const bool evolutionBounty=mode==PVP_EVOLUTION&&k&&k->alive&&evolutionLeader()==victim;
@@ -388,10 +401,22 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
         else if (mode == PVP_SKYFALL) { k->score++; k->objective++; kr.killerScore = 1; }
         else if(mode==PVP_ROCKET_RIOT) { k->score=k->kills;kr.killerScore=1; }
         else if (mode == PVP_EVOLUTION) {
-            k->score = k->evolutionStage + 1; kr.killerScore = 1;
-            if (k->evolutionStage + 1 < evolutionStageCount()) ++k->evolutionStage;
+            kr.bounty=evolutionBounty;kr.holder=v->evolutionStage==lastStage;kr.slap=slap;kr.killerScore=1;
             v->evolution.deathsAtStage=std::min(PVP_EVOLUTION_COMEBACK_DEATHS,v->evolution.deathsAtStage+1);
             auto& run=k->evolution;run.deathsAtStage=0;
+            if(slap) {
+                // The kill counts, the ladder does not move: health and a full magazine are the reward.
+                if(k->alive&&k->health>0)k->health=std::min(100.f,k->health+PVP_EVO_SLAP_HEAL);
+                auto& pair=evolutionSlaps[{killer,victim}];
+                const bool fresh=pair>0&&t-pair<PVP_EVO_SLAP_PAIR_GRACE;
+                if(!kr.holder&&v->evolutionStage>0&&!fresh&&t-v->evolution.spawnAt>=PVP_EVO_SLAP_SPAWN_GRACE&&t-v->evolution.slapGuard>=PVP_EVO_SLAP_VICTIM_GRACE) {
+                    kr.gunLost=evolutionSetStage(*v,v->evolutionStage-1);v->evolution.slapGuard=t;pair=std::max(.001f,t);
+                }
+            } else {
+            k->score = k->evolutionStage + 1;
+            if (k->evolutionStage < lastStage) { ++k->evolutionStage; ++run.rev; }
+            if(run.skipReady&&k->evolutionStage<lastStage-1){++k->evolutionStage;++run.rev;++k->score;kr.skipped=true;}
+            run.skipReady=false;
             run.combo=k->alive?(t<run.comboUntil?std::min(evolutionStageCount(),run.combo+1):1):0;
             run.comboUntil=run.combo?t+PVP_EVOLUTION_COMBO_SECONDS:0;
             ++run.event;run.eventAt=t;
@@ -399,6 +424,7 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
             const float before=k->health;
             if(k->alive&&k->health>0)k->health=std::min(100.f,k->health+(evolutionBounty?50.f:25.f));
             run.heal=std::max(0.f,k->health-before);
+            }
         }
         else { k->score += 10; kr.killerScore = 10; }          // domination / KC / HP / S&D: kills only feed the player's own score
     }
@@ -628,7 +654,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
         p->infection.reinforcement = false;
         p->infection.entrance = 0;
     }
-    if(mode==PVP_EVOLUTION){p->evolution.combo=0;p->evolution.comboUntil=0;}
+    if(mode==PVP_EVOLUTION){p->evolution.combo=0;p->evolution.comboUntil=0;p->evolution.spawnAt=t;}
     p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=p->droneGrant=0;p->droneLife=0;p->droneUntil=0;p->droneTargets.clear();
     p->protectUntil = t + rules->protectTime;
     if (out.spawn.index >= 0) p->pos = out.spawn.spawn.pos;
@@ -753,9 +779,9 @@ void PvpMatch::apply(const PvpSnapshot& s) {
         PvpPlayer* p = find(q.id);
         if (!p) { addPlayer(q.id, q.team, "PLAYER"); p = find(q.id); }
         // Spawn/health grants can overtake PV. Never restore a previous life's
-        // combo or remove earned comeback assistance, and Evolution has no
-        // legitimate stage/reward rollback inside an epoch.
-        if(sameEvolution&&(q.life<p->life||q.evolutionStage<p->evolutionStage||q.evolution.event<p->evolution.event))continue;
+        // combo or remove earned comeback assistance. A lost gun raises the
+        // ladder revision; a lower stage without one is only an old packet.
+        if(sameEvolution&&(q.life<p->life||q.evolution.rev<p->evolution.rev||(q.evolution.rev==p->evolution.rev&&q.evolutionStage<p->evolutionStage)||q.evolution.event<p->evolution.event))continue;
         p->team = q.team; p->kills = q.kills; p->deaths = q.deaths; p->score = q.score; p->evolutionStage=q.evolutionStage;
         p->evolution=q.evolution;
         if (mode == PVP_INFECTION) { p->infection = q.infection; p->connected = q.connected; p->damage = (float)q.damage; }
@@ -790,7 +816,7 @@ std::string pvpEncodeState(const PvpSnapshot& s) {
             const auto& e=p.evolution;
             o << ' ' << e.deathsAtStage << ' ' << e.combo << ' ' << e.event << ' ' << e.flags
               << ' ' << (int)std::lround(e.comboUntil*10.f) << ' ' << (int)std::lround(e.eventAt*10.f)
-              << ' ' << (int)std::lround(e.heal*10.f);
+              << ' ' << (int)std::lround(e.heal*10.f) << ' ' << e.rev;
         }
     }
     if(pvpRocketArenaMode(s.mode))o << " RR 1 " << s.riotZone << ' ' << s.riotEvent << ' ' << s.riotOccupant << ' ' << (s.riotContested?1:0) << ' ' << (s.riotOvertime?1:0) << ' ' << (s.riotWaiting?1:0) << ' ' << (int)std::lround(s.riotZoneLeft*1000.f) << ' ' << std::min(999,(int)std::floor(s.riotProgress*1000.f));
@@ -833,9 +859,9 @@ bool pvpDecodeState(const char* line, PvpSnapshot& out) {
         s.evolutionSeed=(unsigned)seed;
         for(auto& p:s.pl) {
             auto& e=p.evolution;int until10,at10,heal10;
-            if(!(in>>e.deathsAtStage>>e.combo>>e.event>>e.flags>>until10>>at10>>heal10))return false;
+            if(!(in>>e.deathsAtStage>>e.combo>>e.event>>e.flags>>until10>>at10>>heal10>>e.rev)||e.rev<0||e.rev>1000000)return false;
             if(e.deathsAtStage<0||e.deathsAtStage>PVP_EVOLUTION_COMEBACK_DEATHS||e.combo<0||e.combo>pvpEvolutionStageCount(s.evolutionGunsPerRotation)||
-               e.event<0||e.event>pvpEvolutionStageCount(s.evolutionGunsPerRotation)||e.combo>e.event||e.flags<0||e.flags>(PVP_EVO_BOUNTY|PVP_EVO_FINAL)||
+               e.event<0||e.event>100000||e.combo>e.event||e.flags<0||e.flags>(PVP_EVO_BOUNTY|PVP_EVO_FINAL)||
                until10<0||at10<0||(long long)at10>(long long)t10+1||heal10<0||heal10>500)return false;
             if((e.combo==0&&until10!=0)||(e.combo>0&&((long long)until10<(long long)t10-1||(long long)until10>(long long)t10+101)))return false;
             if(!e.event&&(e.flags||at10||heal10))return false;
@@ -959,6 +985,7 @@ bool Game::pvpStart(int mode) {
     pvpm.pl.clear();
     pvpm.evolutionGunsPerRotation=pvpEvolutionGunCount(matchApplied.evolutionGunsPerRotation);
     if(!pvpm.start(*msRulesFor(*r,mode),mode))return false;
+    pvpm.evolutionFun=mode==PVP_EVOLUTION?matchApplied.evolutionFun():0;
     if (infectionOn()) { pvpm.infection.preset = matchApplied.infectionPreset; pvpm.infection.respawnLimit = matchApplied.infectionRespawns; }
     matchChange=MatchChange();
     pvpm.friendlyFire=(mode==PVP_DEATH_RACE||mode==PVP_KNOCKOUT||mode==PVP_CHRISTMAS||mode==PVP_INFECTION)?false:matchApplied.friendlyFire;pvpm.infiniteWarmup=matchApplied.infiniteWarmup;

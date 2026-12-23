@@ -39,11 +39,11 @@ bool Game::pvpEvolutionAllowedWeapon(int weapon) const {
     if(worldWarOn())return worldWarCanUseWeapon(weapon,worldWarTeam());
     if(!pvpEvolutionOn())return operatorCanUseWeapon(weapon,g_set.skin);
     const auto* p=pvpm.find(pvpLocalId());
-    return p && weapon==pvpm.evolutionWeapon(p->evolutionStage);
+    return p && weapon==pvpm.evolutionGun(*p);
 }
 void Game::pvpEvolutionSyncLoadout(bool force) {
     if(!pvpEvolutionOn()){
-        evolutionStageApplied=-1;evolutionEpochApplied=0;evolutionSeedApplied=0;evolutionPromoteT=0;
+        evolutionStageApplied=evolutionGunApplied=-1;evolutionEpochApplied=0;evolutionSeedApplied=0;evolutionPromoteT=0;
         evolutionPresentationEpoch=evolutionRewardSeen=0;evolutionPulseCycle=evolutionKatanaAlarmCycle=-1;evolutionVictorySeen=false;
         evolutionStagesSeen.clear();evolutionFinalistT=evolutionVictoryT=0;evolutionFinalistName.clear();return;
     }
@@ -102,15 +102,16 @@ void Game::pvpEvolutionSyncLoadout(bool force) {
         evolutionVictorySeen=true;evolutionVictoryT=gameTime+2.4f;
         audio.play(SND_KNIFE,.62f,0,.72f);audio.play(SND_WAVE_CLEAR,.58f,0,1.08f);
     }
-    const int stage=p->evolutionStage,weapon=pvpm.evolutionWeapon(stage);
+    const int stage=p->evolutionStage,weapon=pvpm.evolutionGun(*p);
     const bool sameRace=evolutionEpochApplied==pvpm.epoch&&evolutionSeedApplied==pvpm.evolutionSeed;
-    if(!force&&sameRace&&evolutionStageApplied==stage){
+    if(!force&&sameRace&&evolutionStageApplied==stage&&(evolutionGunApplied==weapon||evolutionGunApplied<0)){
+        evolutionGunApplied=weapon;
         // Correct a stale selection without turning menu/settings changes into ammo refills.
         if(curWeapon!=weapon){curWeapon=lastWeapon=weapon;aiming=adsLatch=false;adsT=scopeFade=0;actQueue=ActionQueue();vm.poseValid=false;}
         return;
     }
     const bool promotion=sameRace&&evolutionStageApplied>=0&&stage>evolutionStageApplied&&!pvpm.over;
-    evolutionEpochApplied=pvpm.epoch;evolutionSeedApplied=pvpm.evolutionSeed;evolutionStageApplied=stage;
+    evolutionEpochApplied=pvpm.epoch;evolutionSeedApplied=pvpm.evolutionSeed;evolutionStageApplied=stage;evolutionGunApplied=weapon;
     for(auto& w:weapons){w=WeaponState();w.mag=w.reserve=0;}
     curWeapon=lastWeapon=weapon;
     auto& w=weapons[weapon];w.mag=WEAPONS[weapon].magSize;

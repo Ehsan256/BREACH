@@ -2327,7 +2327,7 @@ void Game::melee() {
     if (infectionOn() && (!infectionCanFight() || (infectionInfected(pvpLocalId()) && gameTime < infectionAttackAt))) return;
     if(rocketArenaOn()||(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire())))return;
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy()||antiAir.equipBlend>.02f)return;
-    if(pvpEvolutionOn()&&curWeapon!=W_KATANA)return;
+    if(pvpEvolutionOn()&&curWeapon!=W_KATANA&&!(pvpm.evolutionFun&EVO_RULE_SLAP))return;   // the slap of shame
     if(knifeModeOn()||knifeBusy())return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !extractionActive(extractionLocalId())))return;
     if (state != ST_PLAY || player.health <= 0) return;

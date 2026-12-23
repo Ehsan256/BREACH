@@ -1730,7 +1730,7 @@ private:
     void evoRivalryPresent(const EvoRivalryEvent&);
     void evoRivalryDrawHud();
     void evoRivalryDrawAwards();
-    int evolutionStageApplied=-1, evolutionEpochApplied=0;
+    int evolutionStageApplied=-1, evolutionEpochApplied=0, evolutionGunApplied=-1;
     uint32_t evolutionSeedApplied=0;
     float evolutionPromoteT=0;
     int evolutionPresentationEpoch=0, evolutionRewardSeen=0, evolutionPulseCycle=-1;

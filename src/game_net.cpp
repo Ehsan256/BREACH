@@ -184,7 +184,7 @@ void Game::netPushLocal() {
         const auto policy=rules.net;
         const auto* p=pvpm.find(shooter);
         if(rules.gunBlocked(c.weapon))return false;
-        return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpm.evolutionWeapon(p->evolutionStage):-1);
+        return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpm.evolutionGun(*p):-1);
     };
     if(net.isHost())net.playerPoseGate=[this](int id){return infectionTeleportPoseAllowed(id)&&!infectionMindControlled(id);};
     if(net.isHost())net.meleeContact=[this](int s,int t,float yaw,float pitch){return meleePlayerContact(s,t,yaw,pitch);};

@@ -124,8 +124,8 @@ void Game::updatePvpBots(float dt) {
         e.alive=bot->alive;e.health=bot->health;ms.setUse(bot->id,false);
         auto& w=pvpBotWeapons[bot->id];
         if(rocketArenaOn()&&e.operatorWeapon!=RIOT_WEAPON){e.operatorWeapon=RIOT_WEAPON;w=WeaponState();w.mag=1;w.reserve=32;}
-        if(pvpEvolutionOn()&&e.operatorWeapon!=pvpm.evolutionWeapon(bot->evolutionStage)){
-            e.operatorWeapon=pvpm.evolutionWeapon(bot->evolutionStage);w=WeaponState();
+        if(pvpEvolutionOn()&&e.operatorWeapon!=pvpm.evolutionGun(*bot)){
+            e.operatorWeapon=pvpm.evolutionGun(*bot);w=WeaponState();
             w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;e.attackT=0;e.reaction=.45f;
         }
         if(infectionOn()) {
