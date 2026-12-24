@@ -1,16 +1,21 @@
 #include "arsenal_art.h"
 #include <stdexcept>
 using namespace arsenal_art;
+ArsenalModel buildArsenalRotary(const ArsenalGeometry& g,int lod);   // models_arsenal_power.cpp
+ArsenalModel buildArsenalEnergy(const ArsenalGeometry& g,int lod);
 namespace {
 const Vec3 metal(.145f,.165f,.185f),edge(.30f,.33f,.35f),poly(.08f,.09f,.10f),rubber(.027f,.032f,.038f),dark(.014f,.018f,.023f),olive(.14f,.18f,.115f);
 const ArsenalGeometry definitions[]={
  {"SP-01",{0,-.15f,-.49f},{0,-.135f,-.96f},{0,.054f,-1.32f},{0,.054f,-1.47f},{0,.155f,-.48f},{.105f,.060f,-.47f},{.09f,.04f,-.55f},.183f,-.40f,2.35f,-.34f,-1.12f,false,false},
- {"SP-02",{0,-.15f,-.54f},{0,-.15f,-.91f},{.135f,-.018f,-.63f},{0,.035f,-1.28f},{0,.175f,-.49f},{-.13f,.065f,-.53f},{.12f,.035f,-.62f},.203f,-.41f,2.70f,-.37f,-1.04f,false,false},
+ {"SP-02",{0,-.15f,-.54f},{0,-.15f,-.91f},{.133f,-.018f,-.63f},{0,.035f,-1.28f},{0,.118f,-.50f},{-.092f,.050f,-.53f},{.075f,.050f,-.46f},.140f,-.40f,2.70f,-.37f,-1.02f,false,false},
  {"SP-03",{0,-.14f,-.43f},{0,-.13f,-.82f},{0,-.14f,-.56f},{0,.035f,-1.06f},{0,.130f,-.40f},{-.09f,.050f,-.43f},{.08f,.028f,-.49f},.158f,-.33f,2.05f,-.27f,-.94f,false,false},
- {"SP-04",{0,-.135f,-.51f},{0,-.065f,-.96f},{-.12f,-.035f,-.63f},{0,.036f,-1.30f},{0,.140f,-.46f},{.09f,.045f,-.50f},{.085f,.030f,-.56f},.168f,-.39f,2.15f,-.34f,-1.10f,false,false}
+ {"SP-04",{0,-.135f,-.51f},{0,-.065f,-.96f},{-.092f,-.020f,-.66f},{0,.036f,-1.30f},{0,.112f,-.47f},{.070f,.045f,-.50f},{.050f,.030f,-.56f},.134f,-.37f,2.15f,-.34f,-1.10f,false,false}
 };
 ArsenalModel buildHeavy(int n,int lod){
- const auto& g=definitions[n-1];ArsenalModel out;DetailScope detail(lod);
+ const auto& g=definitions[n-1];
+ if(n==2)return buildArsenalRotary(g,lod);
+ if(n==4)return buildArsenalEnergy(g,lod);
+ ArsenalModel out;DetailScope detail(lod);
  const bool launcher=n==1,rotary=n==2,drum=n==3,energy=n==4;
  const float rear=g.stockJoint,front=launcher?-.77f:rotary?-.80f:drum?-.70f:-.86f,width=rotary?.12f:launcher?.098f:drum?.085f:.08f;
  {

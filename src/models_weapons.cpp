@@ -5,6 +5,7 @@
 #include "models_evolution.h"
 #include "models_arsenal.h"
 #include "models_prims.h"
+#include "arsenal_hard.h"
 #include "classic_ak.h"
 
 #include <cmath>
@@ -301,26 +302,23 @@ void m134SightHood(MeshBuilder& b) {
 void buildM134(MeshBuilder* b) {
     auto& MT = b[VMM_METAL]; auto& TN = b[VMM_TAN]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
     Vec3 metal = METAL, black = BLACK, steel = STEEL;
-    // main housing (rounded) and rear cap
-    cylz(MT, 0, 0.0f, -0.30f, -0.68f, 0.082f, metal, 28, 0.012f);
-    cylz(BK, 0, 0.0f, -0.24f, -0.31f, 0.072f, black, 24, 0.010f);
-    for (int i = 0; i < 4; i++) cylz(BK, 0, 0.0f, -0.36f - i * 0.065f, -0.375f - i * 0.065f, 0.0865f, black, 28, 0.002f);   // cooling rings
-    cylz(MT, 0, 0.0f, -0.68f, -0.72f, 0.092f, metal * 0.9f, 28, 0.008f);                        // front bulkhead
+    // Gear housing: a slim drum with a stepped rear cover, so the gun reads as a
+    // machine from behind instead of one fat cylinder.
+    cylz(MT, 0, 0.0f, -0.315f, -0.68f, 0.066f, metal, 32, 0.006f);
+    cylz(BK, 0, 0.0f, -0.290f, -0.32f, 0.057f, black * 1.35f, 32, 0.005f);
+    cylz(MT, 0, 0.0f, -0.268f, -0.295f, 0.034f, metal * 1.1f, 24, 0.005f);                       // rear bearing cap
+    for (int i = 0; i < 6; i++) { float a = i * PI / 3 + PI / 6; cylz(MT, std::cos(a) * .0465f, std::sin(a) * .0465f, -.285f, -.294f, .0055f, steel * .8f, 12, .001f); }
+    for (int i = 0; i < 4; i++) cylz(BK, 0, 0.0f, -0.36f - i * 0.065f, -0.372f - i * 0.065f, 0.0700f, black, 32, 0.002f);   // cooling rings
+    cylz(MT, 0, 0.0f, -0.68f, -0.715f, 0.075f, metal * 0.9f, 32, 0.006f);                       // front bulkhead
     // electric motor housing under the receiver
-    pil(BK, Vec3(0, -0.092f, -0.47f), Vec3(0.120f, 0.075f, 0.24f), black, 0.022f, 3.2f);
-    // carry handle arch
-    tube(BK, {Vec3(0, 0.070f, -0.31f), Vec3(0, 0.130f, -0.335f), Vec3(0, 0.158f, -0.40f), Vec3(0, 0.130f, -0.465f), Vec3(0, 0.070f, -0.49f)},
-         {0.0155f, 0.0145f, 0.0145f, 0.0145f, 0.0155f}, black, 10);
-    pil(MT, Vec3(0, 0.082f, -0.40f), Vec3(0.050f, 0.020f, 0.20f), metal, 0.008f, 3.2f);
-    // Receiver-mounted bridge keeps the optic above the carry handle. The old
-    // low, offset front post was behind that arch in ADS and had no rear sight.
-    for(int side:{-1,1})for(float z:{-.345f,-.425f}) {
-        pil(MT,{side*.054f,.130f,z},{.014f,.108f,.023f},metal*.72f,.003f);
-        cylX(MT,.085f,z,side*.043f,side*.066f,.005f,steel*.55f,12);
-    }
-    pil(BK,{0,.184f,-.385f},{.124f,.012f,.150f},black,.003f);
-    for(float z:{-.366f,-.398f,-.430f})pil(MT,{0,.191f,z},{.070f,.004f,.009f},metal*.65f,.001f);
-    pil(BK,{0,.190f,-.397f},{.052f,.008f,.074f},black,.003f);
+    pil(BK, Vec3(0, -0.080f, -0.47f), Vec3(0.096f, 0.068f, 0.24f), black, 0.014f, 3.6f);
+    // One machined pedestal carries the reflex sight. It replaces the carry handle and
+    // its four-legged bridge, which stood in the view like a table.
+    arsenal_hard::slab(MT,{{-.330f,.046f},{-.338f,.168f},{-.350f,.184f},{-.418f,.184f},{-.436f,.150f},{-.480f,.080f},{-.500f,.046f}},-.013f,.013f,metal*.80f,.004f);
+    arsenal_hard::slab(BK,{{-.352f,.074f},{-.356f,.150f},{-.402f,.150f},{-.436f,.074f}},-.0142f,.0142f,black,.001f);
+    arsenal_hard::plate(MT,{0,.062f,-.410f},{.044f,.018f,.190f},metal,.004f);
+    arsenal_hard::plate(BK,{0,.186f,-.380f},{.052f,.012f,.086f},black,.003f);
+    for(int side:{-1,1})cylX(MT,.186f,-.380f,side*.024f,side*.032f,.007f,steel*.55f,14);
     m134SightHood(BK);
     // Battery, windage screw and brightness buttons sit outside the window.
     cylX(BK,.221f,-.340f,.040f,.064f,.010f,black,16,.002f);
@@ -328,13 +326,14 @@ void buildM134(MeshBuilder* b) {
     for(float y:{.212f,.230f})pil(MT,{-.046f,y,-.340f},{.008f,.007f,.010f},metal*.75f,.001f);
     // ammo box + feed chute
     // (the box itself is the separate magazine mesh, see buildViewMagazine)
-    tube(TN, {Vec3(0.050f, -0.130f, -0.46f), Vec3(0.105f, -0.075f, -0.455f), Vec3(0.115f, 0.0f, -0.435f),
-              Vec3(0.090f, 0.062f, -0.41f), Vec3(0.050f, 0.088f, -0.40f)},
-         {0.020f, 0.020f, 0.020f, 0.020f, 0.018f}, TANC * 1.1f, 12);
+    tube(TN, {Vec3(0.048f, -0.130f, -0.46f), Vec3(0.088f, -0.080f, -0.455f), Vec3(0.098f, -0.015f, -0.445f),
+              Vec3(0.082f, 0.040f, -0.435f), Vec3(0.044f, 0.058f, -0.43f)},
+         {0.018f, 0.018f, 0.018f, 0.018f, 0.017f}, TANC * 1.1f, 12);
     for (int i = 0; i < 9; i++) {
         float f = i / 8.0f;
-        Vec3 c = lerp(Vec3(0.105f, -0.075f, -0.455f), Vec3(0.09f, 0.062f, -0.41f), f);
-        pil(MT, c + Vec3(0.012f, 0, 0), Vec3(0.008f, 0.012f, 0.044f), BRASS * 0.8f, 0.002f, 3.0f);
+        Vec3 c = lerp(Vec3(0.090f, -0.075f, -0.455f), Vec3(0.082f, 0.040f, -0.435f), f);
+        c.x += .010f * std::sin(f * PI);
+        pil(MT, c + Vec3(0.014f, 0, 0), Vec3(0.008f, 0.010f, 0.044f), BRASS * 0.8f, 0.002f, 3.0f);
     }
     // rear pistol grip (right hand) and trigger guard
     pil(BK, Vec3(0.012f, -0.185f, -0.50f), Vec3(0.050f, 0.125f, 0.072f), black, 0.016f, 3.2f, RX(-0.25f));
@@ -354,17 +353,17 @@ void buildM134(MeshBuilder* b) {
 // spinning barrel cluster; origin at the muzzle face of the housing, barrels extend toward -Z
 void buildM134Barrels(MeshBuilder& m) {
     Vec3 steel(0.62f, 0.64f, 0.68f), dark(0.20f, 0.21f, 0.23f), blue(0.28f, 0.30f, 0.34f);
-    const float R = 0.050f;
-    cylz(m, 0, 0, 0.0f, -0.62f, 0.030f, dark, 16);
+    const float R = 0.043f;
+    cylz(m, 0, 0, 0.0f, -0.60f, 0.022f, dark, 16);
     for (int i = 0; i < 6; i++) {
         float a = (float)i / 6.0f * 2.0f * PI;
         float bx = std::cos(a) * R, by = std::sin(a) * R;
-        cylz(m, bx, by, -0.01f, -0.62f, 0.0158f, steel, 14);
-        cylz(m, bx, by, -0.60f, -0.635f, 0.0205f, dark, 14, 0.004f);
-        cylz(m, bx, by, -0.62f, -0.625f, 0.0090f, Vec3(0.03f, 0.03f, 0.03f), 10);
+        cylz(m, bx, by, -0.01f, -0.62f, 0.0130f, steel, 16);
+        cylz(m, bx, by, -0.60f, -0.635f, 0.0160f, dark, 16, 0.003f);
+        cylz(m, bx, by, -0.634f, -0.6355f, 0.0085f, Vec3(0.03f, 0.03f, 0.03f), 10);
     }
     float zs[3] = {-0.02f, -0.30f, -0.58f};
-    for (int i = 0; i < 3; i++) cylz(m, 0, 0, zs[i], zs[i] - (i == 0 ? 0.045f : 0.030f), 0.073f, i == 2 ? blue : dark, 24, 0.006f);
+    for (int i = 0; i < 3; i++) cylz(m, 0, 0, zs[i], zs[i] - (i == 0 ? 0.040f : 0.022f), 0.0605f, i == 2 ? blue : dark, 28, 0.004f);
 }
 
 // ---------------------------------------------------------------- M24 sniper

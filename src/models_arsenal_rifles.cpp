@@ -382,10 +382,17 @@ const ArsenalModel& arsenalRifleModel(int number,int lod) {
     if(!ready[number-1][lod]){cache[number-1][lod]=build(number,lod);ready[number-1][lod]=true;}
     return cache[number-1][lod];
 }
+// The authored colours are multiplied by dark finish textures, which left these guns
+// near-black. Lift only the dark tones; wood, brass and bright edges stay as authored.
+static Vec3 liftedArsenalColor(Vec3 c) {
+    const float light=c.x*.30f+c.y*.59f+c.z*.11f,t=clampf((light-.18f)/.27f,0.f,1.f);
+    return c*(1.f+1.3f*(1.f-t*t*(3.f-2.f*t)));
+}
 void appendArsenalPart(MeshBuilder& output,const ArsenalPart& part,bool applyLocal) {
     const unsigned base=unsigned(output.vertices.size());
     for(auto vertex:part.mesh.vertices) {
         if(applyLocal){vertex.pos=part.local.transformPoint(vertex.pos);vertex.normal=normalize(part.local.transformDir(vertex.normal));}
+        if(part.material!=ARS_GLASS)vertex.color=liftedArsenalColor(vertex.color);
         output.vertices.push_back(vertex);
     }
     for(auto index:part.mesh.indices)output.indices.push_back(base+index);
