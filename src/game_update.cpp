@@ -1143,6 +1143,9 @@ void Game::updateLocomotion(float dt) {
 }
 
 void Game::updateWeapons(float dt) {
+    // A frame that never reaches the trigger (gunship, anti-air, healing, mounted gun ..) drops a held charge.
+    bool chargeLive = false;
+    struct ChargeDrop { decltype(weapons)& all; const bool& live; ~ChargeDrop() { if (!live) for (auto& w : all) w.charge = 0.0f; } } chargeDrop{weapons, chargeLive};
     if (infectionOn()) {
         if (pressed['F'] && state == ST_PLAY && !infectionInfected(pvpLocalId())) toggleFlashlight();
         infectionClassInput();
@@ -1416,6 +1419,7 @@ void Game::updateWeapons(float dt) {
         if (sprintOutT > 0.0f) wantFire = false;
         // Charge guns: the trigger builds the shot and letting go fires it. Whatever makes the gun not ready drops the charge.
         if (isChargeWeapon(curWeapon)) {
+            chargeLive = true;
             const bool ready = !menus && !player.sprinting && sprintOutT <= 0.0f && cw.cooldown <= 0.0f && cw.switchTimer <= 0.0f &&
                                !cw.reloading && meleeTimer <= 0.0f && throwTimer <= 0.0f && !cooking && !knifeBusy() && state == ST_PLAY;
             const bool pulled = mouseDown[0] || mousePressed[0] || wantFire;
@@ -3140,6 +3144,7 @@ void Game::enterDeadState() {
     player.deathTimer=0;
     state=ST_DEAD;
     captureMouse(false);
+    for(auto& w:weapons)weaponBurstCancel(w);          // a held charge or a half burst dies with the player
     if(deadPause)clearGameplayInput();
     // Killed while Change Class was open over a live match: the same editor carries on as the death editor.
     if(deadPause&&mu.pausePage==2){deathLoadoutOpen=true;armoryUi.resumeOnClose=false;}
