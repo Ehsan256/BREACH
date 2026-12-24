@@ -60,7 +60,8 @@ int runEvolutionFunNetTests(Game&){
     auto pump=[&](){link.pump();link2.pump();};
     // Match time runs with the wall clock: the reliable layer uses the wall clock, the match uses its own.
     DWORD last=GetTickCount();
-    auto step=[&](){pump();const DWORD now=GetTickCount();const float dt=std::min(.05f,(now-last)*.001f);last=now;for(auto* g:{&h,&c}){g->frameTime=dt;g->update(dt);}if(third){l.frameTime=dt;l.update(dt);}pump();Sleep(4);};
+    int steps=0;
+    auto step=[&](){steps++;pump();const DWORD now=GetTickCount();const float dt=std::min(.05f,(now-last)*.001f);last=now;for(auto* g:{&h,&c}){g->frameTime=dt;g->update(dt);}if(third){l.frameTime=dt;l.update(dt);}pump();Sleep(4);};
     auto drain=[&](int ms){const DWORD end=GetTickCount()+ms;last=GetTickCount();do step();while((int)(end-GetTickCount())>0);};
     auto until=[&](int ms,const std::function<bool()>& f){const DWORD end=GetTickCount()+ms;last=GetTickCount();while((int)(end-GetTickCount())>0){if(f())return true;step();}return f();};
     c.net.beginJoin(relay,"127.0.0.1","REMOTE");
@@ -95,6 +96,7 @@ int runEvolutionFunNetTests(Game&){
         line(2.f);c.weapons[W_KATANA].switchTimer=c.weapons[W_KATANA].cooldown=0;c.meleeTimer=c.throwTimer=0;c.pvpDroneLaunchT=0;h.pvpm.find(hid)->evolution.katanaAt=0;
         if(attack<3){c.katanaChain=attack;c.katanaChainT=.7f;c.melee();}else{c.katanaDashT=c.katanaDashCooldown=0;c.player.stamina=1;c.katanaPowerAttack();}
         until(2500,[&]{return hp()<100;});drain(900);                         // long enough for every repeat of the packet
+        {const auto* s=h.net.findById(cid);const auto* v=c.net.findById(hid);logLine("[evolutionfunnet] %s: health %.1f stage %d chain %d melee %.2f clientstate %d weapon %d/%d hostsees %.2f,%.2f yaw %.2f clientsees %.2f,%.2f alive %d life %d/%d steps %d",names[attack],hp(),c.meleeStage,c.katanaChain,c.meleeTimer,(int)c.state,c.curWeapon,s?s->weapon:-1,s?s->x:0,s?s->z:0,s?s->yaw:0,v?v->rx:0,v?v->rz:0,v?v->alive:0,v?v->pvpLife:0,h.pvpm.find(hid)->life,steps);}
         check(std::string("a healthy host survives one ")+names[attack]+" at 40",h.pvpm.find(hid)->alive&&hp()==40&&!h.pvpm.over);
         check("and the attacker sees the same health",until(1500,[&]{return c.pvpm.find(hid)->health==40;}));
     }
