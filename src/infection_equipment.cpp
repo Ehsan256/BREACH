@@ -11,12 +11,37 @@ bool Game::infectionNightVisionActive() const {
         p->life==pvpAppliedLife && p->infection.visionUsed && p->infection.visionUntil>pvpm.t;
 }
 
+// The landing arc of anything a player throws in this mode: flares and the Music Box.
+InfectionFlare Game::infectionThrowPath(const Vec3& feet,const Vec3& velocity) const {
+    InfectionFlare f;f.born=pvpm.t;f.start=feet+Vec3(0,1.25f,0);
+    // Trace the entire short ballistic path once on the host. Clients replay
+    // the accepted arc without per-frame projectile packets or local hits.
+    Vec3 previous=f.start;
+    for(int n=1;n<=150;++n) {
+        const float t=n*.02f;
+        Vec3 next=f.start+velocity*t-Vec3(0,4.9f*t*t,0);
+        const Vec3 delta=next-previous;const float span=length(delta);
+        float hit=0;Vec3 normal;
+        const bool wall=span>.0001f && rayBallistic(previous,delta/span,span+.07f,hit,normal);
+        const float floor=groundHeightAt(next.x,next.z,.07f,previous.y,.45f)+.09f;
+        const bool ground=next.y<=floor;
+        if(wall || ground || n==150) {
+            f.end=wall?previous+delta/span*std::max(0.f,hit-.08f):next;
+            if(!wall && ground)f.end.y=floor;
+            f.flight=t;f.arc=4.9f*t*t*.25f;
+            break;
+        }
+        previous=next;
+    }
+    return f;
+}
+
 bool Game::infectionUseGear(int id,int life,char action,int request) {
     if(!net.isHost() || !infectionOn() || pvpm.over || pvpm.infection.phase!=INFECTION_ACTIVE ||
         request<1 || request>1000000 || (action!='F' && action!='N'))return false;
     auto* p=pvpm.find(id);const auto* peer=net.findById(id);
     if(!p || !peer || !p->connected || !p->alive || p->team!=INFECTION_SURVIVOR || p->life!=life)return false;
-    if(infectionMindControlled(id))return false;
+    if(infectionMindControlled(id)||infectionCarrying(id))return false;
     auto& gear=p->infection;
     if(request<=gear.gearRequest)return false;
     gear.gearRequest=request; // Consume the sequence even when a cooldown rejects the request.
@@ -31,27 +56,8 @@ bool Game::infectionUseGear(int id,int life,char action,int request) {
         const float pitch=id==pvpLocalId()?player.pitch:peer->pitch;
         const Vec3 feet=id==pvpLocalId()?player.pos:p->pos;
         const Vec3 forward(-std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));
-        InfectionFlare f;f.born=pvpm.t;f.start=feet+Vec3(0,1.25f,0);
-        const Vec3 velocity=forward*10.f+Vec3(0,3.f,0);
-        Vec3 previous=f.start;
-        // Trace the entire short ballistic path once on the host. Clients replay
-        // the accepted arc without per-frame projectile packets or local hits.
-        for(int n=1;n<=150;++n) {
-            const float t=n*.02f;
-            Vec3 next=f.start+velocity*t-Vec3(0,4.9f*t*t,0);
-            const Vec3 delta=next-previous;const float span=length(delta);
-            float hit=0;Vec3 normal;
-            const bool wall=span>.0001f && rayBallistic(previous,delta/span,span+.07f,hit,normal);
-            const float floor=groundHeightAt(next.x,next.z,.07f,previous.y,.45f)+.09f;
-            const bool ground=next.y<=floor;
-            if(wall || ground || n==150) {
-                f.end=wall?previous+delta/span*std::max(0.f,hit-.08f):next;
-                if(!wall && ground)f.end.y=floor;
-                f.flight=t;f.arc=4.9f*t*t*.25f;
-                break;
-            }
-            previous=next;
-        }
+        InfectionFlare f=infectionThrowPath(feet,forward*10.f+Vec3(0,3.f,0));
+        f.burn=infectionConfig().flareDuration*(infectionCampLights(id)?INFECTION_CAMP_FLARE:1.f);
         gear.flares[gear.flaresUsed++]=f;
     }
     gear.gearReady=pvpm.t+.65f;

@@ -53,7 +53,7 @@ int runInfectionHarpyTests(Game&) {
     for(int a=0;a<INFECTION_CLASS_COUNT;++a)for(int b=0;b<INFECTION_CLASS_COUNT;++b){snap.pl[0].infection.kind=a;snap.pl[0].infection.selected=b;forms&=pvpDecodeState(pvpEncodeState(snap).c_str(),decoded)&&decoded.pl[0].infection.kind==a&&decoded.pl[0].infection.selected==b;}
     check("all current and preferred class pairs round-trip",forms);
     snap.pl[0].infection.kind=INFECTION_CLASS_COUNT;check("unknown class in a snapshot is rejected",!pvpDecodeState(pvpEncodeState(snap).c_str(),decoded));
-    auto wire=pvpEncodeState(h.pvpm.snapshot());const auto version=wire.find(" IF 22 ");if(version!=std::string::npos)wire.replace(version,7," IF 9 ");
+    auto wire=pvpEncodeState(h.pvpm.snapshot());const auto version=wire.find(" IF 23 ");if(version!=std::string::npos)wire.replace(version,7," IF 9 ");
     check("older infected snapshots cannot silently corrupt the match",!pvpDecodeState(wire.c_str(),decoded));
     Enemy e;e.creature=XC_HUNTER;e.flightForm=true;e.alive=true;e.seed=123;
     std::vector<Vertex> ground,air,attack;std::vector<uint32_t> indices;
@@ -101,7 +101,7 @@ int runInfectionHarpyTests(Game&) {
     check("landing nearby is not an area damage attack",agree(100));
     setup({0,0,0});place(c,{0,1.9f,0},-1.52f);drain(200);c.melee();
     for(int i=0;i<35;i++){c.gameTime+=.02f;h.pvpm.t+=.02f;c.updateWeapons(.02f);c.netPushLocal();drain(3);}drain(200);
-    check("downward aimed claws deal exactly 30 damage on every peer",agree(70));
+    check("downward aimed claws deal exactly 42 damage on every peer",agree(58));
     setup({0,0,0});place(c,{0,8,0},-1.52f);drain(180);c.melee();
     for(int i=0;i<35;i++){c.gameTime+=.02f;h.pvpm.t+=.02f;c.updateWeapons(.02f);c.netPushLocal();drain(3);}drain(200);
     check("airborne claws cannot hit a human far below",agree(100));
@@ -121,9 +121,10 @@ int runInfectionHarpyTests(Game&) {
     check("even a weakened human survives a landing without a claw input",h.pvpm.find(hid)->team==INFECTION_SURVIVOR&&agree(70));
     h.pvpm.find(hid)->health=100;h.pvpSyncVitals(hid);
     place(c,{0,0,1.5f});drain(200);
-    for(int hit=1;hit<=3;++hit){c.melee();advance(1.1f);check("each deliberate Harpy claw removes 30 HP without an early conversion",agree(100-30.f*hit)&&h.pvpm.find(hid)->team==INFECTION_SURVIVOR);}
+    for(int hit=1;hit<=2;++hit){c.melee();advance(1.1f);check("each deliberate Harpy claw removes 42 HP without an early conversion",agree(100-42.f*hit)&&h.pvpm.find(hid)->team==INFECTION_SURVIVOR);}
     c.melee();advance(3);
-    check("the fourth Harpy claw converts a full-health human on every peer",h.pvpm.find(hid)->team==INFECTION_INFECTED&&c.pvpm.find(hid)->team==INFECTION_INFECTED&&o.pvpm.find(hid)->alive);
+    check("three Harpy claws down a 100 HP human and two never do; the 150 HP last survivor takes four",infectionClassDef(INFECTION_HARPY).damage*3>=100&&infectionClassDef(INFECTION_HARPY).damage*2<100&&infectionClassDef(INFECTION_HARPY).damage*3<infectionConfig().lastHealth&&infectionClassDef(INFECTION_HARPY).damage*4>=infectionConfig().lastHealth);
+    check("the third Harpy claw converts a full-health human on every peer",h.pvpm.find(hid)->team==INFECTION_INFECTED&&c.pvpm.find(hid)->team==INFECTION_INFECTED&&o.pvpm.find(hid)->alive);
     h.infectionPreference=INFECTION_HARPY;
     h.pvpStart(PVP_INFECTION);drain(450);h.pvpm.infectionStarters={cid,oid};advance(10.5f);emptyLane();
     place(h,{});place(c,{});place(o,{18,0,-18});drain(200);

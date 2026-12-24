@@ -372,7 +372,7 @@ void Game::infectionPowersUpdate(float dt) {
     if (powers.nestUses > 0) for (const auto& p : pvpm.pl) for (int i = 0; i < p.infection.flaresUsed; ++i) {
         const auto& flare = p.infection.flares[i];
         const float landed = flare.born + flare.flight;
-        if (powers.nestUses <= 0 || pvpm.t < landed || pvpm.t > landed + infectionConfig().flareDuration ||
+        if (powers.nestUses <= 0 || pvpm.t < landed || pvpm.t > flare.ends() ||
             length2(flare.end - powers.nest) > INFECTION_NEST_BURN*INFECTION_NEST_BURN) continue;
         powers.nestUses = 0;
         ++powers.nestBurns;

@@ -82,12 +82,16 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if (!target->connected) return false;
         if (attacker >= 0) {
             if(infectionMindControlled(attacker)||infectionShapePacified(attacker)||pvpm.infectionStunned(attacker))return false;
+            if(infectionCarrying(attacker))return false; // both hands hold the Music Box
             if (infectionField.bracer==attacker && infectionField.braceUntil>pvpm.t) return false;
             auto* shooter = pvpm.find(attacker);
-            if (!shooter || !shooter->connected || !shooter->alive || pvpm.sameSide(*shooter, *target) || !infectionTeleportPoseAllowed(attacker)) return false;
+            if (!shooter || !shooter->connected || !shooter->alive || pvpm.sameSide(*shooter, *target) || !infectionTeleportPoseAllowed(attacker) || !infectionWarpPoseAllowed(attacker)) return false;
             if(weapon==INFECTION_POUNCE_WEAPON) {
                 if(!infectionApplyingPounce||!infectionStalker(attacker)||shooter->infection.stalker.phase!=IS_POUNCE||shooter->infection.stalker.hit)return false;
                 damage=INFECTION_STALKER_POUNCE;head=false;
+            } else if(weapon==INFECTION_CHAIN_WEAPON) {
+                if(!infectionApplyingChain||shooter->team!=INFECTION_INFECTED)return false;
+                damage=std::min(damage,INFECTION_LEASH_BURN);head=false;
             } else if(weapon==INFECTION_POISON_WEAPON) {
                 if(!infectionApplyingPoison||shooter->team!=INFECTION_INFECTED)return false;
             } else if (shooter->team == INFECTION_INFECTED || weapon == -2) {
@@ -141,6 +145,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     const float soaked=(weapon==AIR_WEAPON||weapon==GUNSHIP_WEAPON)?0.f:std::min(target->armor,damage*(huntOn()&&hunt.hunter(victim)?.75f:ARMOR_ABSORB));
     const float healthLost=std::min(target->health,damage-soaked);
     target->armor=std::max(0.f,target->armor-soaked);target->health=std::max(0.f,target->health-healthLost);
+    if(infectionOn()&&attacker>=0&&attacker!=victim&&target->team==INFECTION_INFECTED)infectionLeashDamage(victim,healthLost+soaked);
     if(ambushStrike&&healthLost+soaked>0){
         auto& field=pvpm.find(attacker)->infection;
         // Only the host-confirmed first connected claw spends this reward.

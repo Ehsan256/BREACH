@@ -16,12 +16,12 @@ const InfectionClassDef& Game::infectionLocalClass() const {
 }
 bool Game::infectionEndlessStamina() const {
     const auto* p=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
-    return p&&p->team==INFECTION_INFECTED&&(p->infection.kind==INFECTION_RUNNER||p->infection.kind==INFECTION_HARPY);
+    return p&&((p->team==INFECTION_INFECTED&&(p->infection.kind==INFECTION_RUNNER||p->infection.kind==INFECTION_HARPY))||pvpm.infectionBoosted(p->id));
 }
 bool Game::infectionChooseClass(int id,int epoch,int life,int kind){
     if(!net.isHost()||!infectionOn()||pvpm.over||epoch!=pvpm.epoch||kind<0||kind>=INFECTION_CLASS_COUNT)return false;
     auto* p=pvpm.find(id);if(!p||!p->connected||p->life!=life)return false;
-    if(kind==INFECTION_SCREAMER&&pvpm.infectionScreamerLocked())return false;
+    if(pvpm.infectionFormLocked(kind))return false;
     if(p->infection.selected==kind&&(!p->alive||p->team!=INFECTION_INFECTED||p->infection.kind==kind))return true;
     p->infection.selected=kind;pvpSyncT=0;
     // The host retires this life; spawnNow applies the new form and grants a
@@ -57,6 +57,19 @@ void Game::infectionClassUpdate(float dt){
         }
         if(changed)infectionBroadcastState();
     }
+    const bool mindLocked=pvpm.infectionMindLocked();
+    if(mindLocked!=infectionMindWasLocked){
+        infectionMindWasLocked=mindLocked;
+        if(mindLocked)addFeed("MIND CONTROLLER LOCKED / ONE HUMAN LEFT",{.85f,.58f,.7f});
+    }
+    if(net.isHost()&&mindLocked){
+        bool changed=false;
+        for(auto& p:pvpm.pl)if(p.present&&p.team==INFECTION_INFECTED&&p.infection.kind==INFECTION_MIND_CONTROLLER){
+            p.infection.kind=INFECTION_RUNNER;p.infection.mind.until=0;p.health=std::min(p.health,pvpm.infectionHealth(p.id));
+            if(p.alive)pvpSyncVitals(p.id);changed=true;
+        }
+        if(changed)infectionBroadcastState();
+    }
     if(infectionClassEpoch!=pvpm.epoch){infectionClassEpoch=pvpm.epoch;infectionClassRetry=0;}
     const auto* local=pvpm.find(pvpLocalId());
     if(local&&local->life>0&&gameTime>=infectionClassRetry){
@@ -68,6 +81,7 @@ void Game::infectionClassUpdate(float dt){
     }
     infectionShapeUpdate();
     infectionMindUpdate();
+    infectionExtrasUpdate(dt);
     infectionTeleportUpdate();
     infectionGrappleUpdate();
     infectionSpitFlowUpdate();

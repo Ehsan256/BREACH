@@ -1079,7 +1079,9 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     if(seated>0.01f)rifleM=torsoM*T(.27f,.15f,.20f)*RX(.80f)*RZ(-.20f);
     if (muzzleOut) *muzzleOut = rifleM.transformPoint(playerWeapon?wp.muzzle:Vec3(0, gd.flashY, gd.flashZ));
     if (!cb) return;
-    if(!c.zombie&&playerWeapon&&!mountedDshk) {
+    if(e.carriesBox) {
+        // Both hands hold the Music Box, drawn by infectionBoxDraw.
+    } else if(!c.zombie&&playerWeapon&&!mountedDshk) {
         for(int slot=0;slot<3;slot++)(*cb)(rifleM*wp.gun,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+slot);
         if(wp.drawMagazine)(*cb)(rifleM*wp.magazine,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+3);
         Mat4 action=held==W_M134?wp.gun*T(0,0,-.70f)*RZ(c.spin):wp.action;

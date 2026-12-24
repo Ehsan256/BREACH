@@ -25,11 +25,11 @@ constexpr float ROAR_HEARING = 34, HOWL_HEARING = 40, GROWL_HEARING = 24, BREATH
 constexpr float SILENCE_GAP = 1.5f, ATTACK_REPEAT = 1.5f, ATTACK_HOLD = .9f;
 float between(float low, float high) { return low + (high-low) * (std::rand() / (float)RAND_MAX); }
 int roarOf(int kind) {
-    return kind == INFECTION_SPITTER ? SPITTER_ROAR : kind == INFECTION_BRUTE ? IRONHIDE_ROAR :
+    return kind == INFECTION_SPITTER ? SPITTER_ROAR : kind == INFECTION_BRUTE || kind == INFECTION_LEASH ? IRONHIDE_ROAR :
            kind == INFECTION_SCREAMER ? SCREAMER_ROAR : RUNNER_ROAR;
 }
 int growlOf(int kind) {
-    return kind == INFECTION_SPITTER ? SPITTER_GROWL : kind == INFECTION_BRUTE ? IRONHIDE_GROWL :
+    return kind == INFECTION_SPITTER ? SPITTER_GROWL : kind == INFECTION_BRUTE || kind == INFECTION_LEASH ? IRONHIDE_GROWL :
            kind == INFECTION_SCREAMER ? SCREAMER_GROWL : RUNNER_GROWL;
 }
 const Vec3 HEAD(0, 1.45f, 0);

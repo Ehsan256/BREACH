@@ -114,7 +114,7 @@ void infectionNativeProbe(Game& g,float){
                 g.infectionShapeInput();g.infectionShapeUpdate();began=g.pvpm.t;stage=2;
             }
             if(stage==2&&g.pvpm.t>began+.5f){g.player.pos=actor.pos+Vec3(0,0,1.5f);g.player.pitch=0;g.melee();stage=3;began=g.pvpm.t;}
-            if(stage==3){g.player.pos=actor.pos+Vec3(0,0,1.5f);g.player.pitch=0;if(g.pvpm.t>began+.7f){const bool hit=std::fabs(health-actor.health-45)<.01f;logLine("[shifter-gameplay] %s revealed animated claw health %.0f -> %.0f",hit?"PASS":"FAIL",health,actor.health);stage=hit?4:-1;}}
+            if(stage==3){g.player.pos=actor.pos+Vec3(0,0,1.5f);g.player.pitch=0;if(g.pvpm.t>began+.7f){const bool hit=health>0&&(!actor.alive||actor.team==INFECTION_INFECTED);logLine("[shifter-gameplay] %s one revealed animated claw kills, health was %.0f",hit?"PASS":"FAIL",health);stage=hit?4:-1;}}
             if(g.frameNo==g.shotFrame-1)logLine("[shifter-gameplay] %s stage=%d",stage==4?"PASS":"FAIL",stage);
         }
         if(g.frameNo==g.shotFrame-1)logLine("[infection-render] Shape Shifter view=%s disguise=%d",value,human||g.infectionShapeHuman(local.id));
@@ -169,6 +169,75 @@ void infectionNativeProbe(Game& g,float){
             g.freecam=true;g.freecamPos=origin+Vec3(0,1.5f,.35f);g.freecamYaw=0;g.freecamPitch=-.10f;
         }
         if(g.frameNo==g.shotFrame-1)logLine("[infection-render] Mind Controller view=%s red=%d",value,g.infectionMindVision());
+        return;
+    }
+    if(view.substr(0,7)=="swapper"||view.substr(0,5)=="leash"||view.substr(0,8)=="musicbox"||view=="paranoia"){
+        // Posed ability views. State is refilled every frame so a host update cannot end it before the shot.
+        auto& local=*g.pvpm.find(g.pvpLocalId());auto& actor=*g.pvpm.find(2);auto& human=*g.pvpm.find(3);
+        auto place=[&](PvpPlayer& p,Vec3 at,float yaw){
+            p.pos=at;auto* n=g.net.findById(p.id);n->x=n->rx=at.x;n->y=n->ry=at.y;n->z=n->rz=at.z;
+            n->yaw=n->rYaw=yaw;n->pitch=0;n->ownerLife=n->pvpLife=p.life;n->alive=p.alive=true;
+        };
+        const bool swapper=view.substr(0,7)=="swapper",box=view.substr(0,8)=="musicbox";
+        local.team=human.team=INFECTION_SURVIVOR;actor.team=INFECTION_INFECTED;local.protectUntil=human.protectUntil=actor.protectUntil=0;
+        g.net.applyPvpTeam(local.id,local.team);g.net.applyPvpTeam(human.id,human.team);g.net.applyPvpTeam(actor.id,actor.team);g.pvpAppliedLife=local.life;
+        actor.infection.kind=actor.infection.selected=box?INFECTION_RUNNER:swapper?INFECTION_SWAPPER:INFECTION_LEASH;
+        actor.health=g.pvpm.infectionHealth(actor.id);human.health=local.health=g.player.health=100;
+        for(auto& p:g.pvpm.pl)if(p.id>3)place(p,origin+Vec3(float(p.id),0,25),PI);
+        const Vec3 aside=origin+Vec3(1.6f,0,-2.8f);
+        // A fourth player as a second teammate, for the views that need a crowd.
+        auto& mate=*g.pvpm.find(4);
+        const bool pair=view=="leash-pair",first=view=="leash-fp"||view=="swapper-fp";
+        if(pair||first||view=="paranoia"){mate.team=INFECTION_SURVIVOR;g.net.applyPvpTeam(4,mate.team);g.pvpm.infection.last=-1;}
+        if(first){
+            local.team=INFECTION_INFECTED;g.net.applyPvpTeam(local.id,local.team);
+            local.infection.kind=local.infection.selected=g.infectionPreference=swapper?INFECTION_SWAPPER:INFECTION_LEASH;
+            local.health=g.player.health=g.pvpm.infectionHealth(local.id);
+            place(actor,origin+Vec3(0,0,25),PI);place(human,origin+Vec3(0,0,swapper?-6.5f:-4.5f),PI);place(mate,origin+Vec3(1.7f,0,swapper?-8.f:-6.f),PI*.8f);
+        }else if(pair){
+            place(actor,origin+Vec3(.2f,0,-7.5f),0);place(human,origin+Vec3(-1.3f,0,-3.4f),PI*.9f);place(mate,origin+Vec3(1.4f,0,-3.8f),PI*1.1f);
+            static float began=0;if(began==0||began>g.pvpm.t)began=g.pvpm.t;
+            auto& l=actor.infection.leash;l.life=actor.life;l.serial=l.request=1;l.result=ILR_CAUGHT;l.phase=ILP_HELD;
+            l.first=human.id;l.firstLife=human.life;l.second=mate.id;l.secondLife=mate.life;l.at=began-1.2f;
+            l.until=g.pvpm.t+INFECTION_LEASH_HOLD;l.ready=l.at+INFECTION_LEASH_REUSE;l.health=INFECTION_LEASH_HEALTH;l.reach=4;
+        }else if(view=="leash-flight"){
+            place(actor,origin+Vec3(-.9f,0,-6),PI);place(human,origin+Vec3(3,0,8),PI);
+            auto& l=actor.infection.leash;l.life=actor.life;l.serial=l.request=1;l.result=ILR_THROWN;l.phase=ILP_FLIGHT;
+            l.from=actor.pos+Vec3(0,1.35f,0);l.aim=normalize(origin+Vec3(.5f,1.25f,0)-l.from);
+            l.at=g.pvpm.t-INFECTION_LEASH_WINDUP-.17f;l.until=g.pvpm.t+1;l.ready=l.at+INFECTION_LEASH_REUSE;l.tip=INFECTION_LEASH_RANGE;l.reach=0;
+        }else if(view=="paranoia"){
+            local.infection.campSince=std::max(0.f,g.pvpm.t-62);g.pvpm.infection.extras=INFECTION_EXTRAS_DEFAULT;
+            if(local.infection.campSince<=0){g.pvpm.t+=70;local.infection.campSince=g.pvpm.t-62;}
+            place(actor,origin+Vec3(0,0,25),PI);place(human,origin+Vec3(-.7f,0,-3.2f),PI);place(mate,origin+Vec3(1.2f,0,-4.2f),PI*.9f);
+        }else if(box){
+            // A second survivor stands in the lane: a lone survivor breaks every box.
+            const bool carried=view=="musicbox-carry";
+            g.pvpm.infection.extras|=IXR_MUSIC_BOX;g.pvpm.infection.last=-1;
+            place(actor,origin+Vec3(0,0,25),PI);place(human,carried?origin+Vec3(0,0,-2.6f):origin+Vec3(1.8f,0,-4),PI);
+            auto& b=actor.infection.box;b.used=b.live=true;b.carrier=carried?human.id:view=="musicbox-fp"?local.id:0;b.flashes=0;b.yaw=.5f;
+            b.rest=origin+Vec3(0,0,-1.8f);b.path.start=b.path.end=b.rest;b.path.born=g.pvpm.t-1;b.path.flight=.5f;b.path.arc=0;
+            if(view=="musicbox-flash"&&g.frameNo>g.shotFrame-10){b.flashes=1;b.path.born=g.pvpm.t-8.6f;}
+            b.path.burn=INFECTION_BOX_BEAT*INFECTION_BOX_FLASHES;
+        }else{
+            const bool chain=view=="leash-chain",held=chain||view=="leash-channel";
+            const Vec3 at=origin+Vec3(chain?-.8f:0,0,-3.6f);
+            place(actor,at,view=="leash-channel"?PI*.8f:chain?PI*1.25f:PI);
+            place(human,chain?aside:origin+Vec3(3,0,8),chain?PI*.25f:PI);
+            if(view=="swapper-cast"){
+                auto& s=actor.infection.swap;s.life=actor.life;s.serial=s.request=1;s.result=ISW_WINDUP;s.target=local.id;s.targetLife=local.life;
+                s.at=g.pvpm.t-.6f;s.until=s.at+INFECTION_SWAP_WINDUP;s.from=actor.pos;s.to=local.pos;
+            }
+            if(held){
+                static float began=0;if(began==0||began>g.pvpm.t)began=g.pvpm.t;
+                auto& l=actor.infection.leash;l.life=actor.life;l.serial=l.request=1;l.result=ILR_CAUGHT;l.phase=ILP_HELD;
+                auto& first=chain?human:local;l.first=first.id;l.firstLife=first.life;l.second=l.secondLife=0;
+                l.at=began-1.2f;l.until=g.pvpm.t+INFECTION_LEASH_HOLD;l.anchor=first.pos+Vec3(chain?1.9f:-1.4f,1.f,chain?-.4f:-2.4f);l.ready=l.at+INFECTION_LEASH_REUSE;l.health=INFECTION_LEASH_HEALTH;l.reach=INFECTION_LEASH_SOLO_LENGTH;
+                l.from=actor.pos+Vec3(0,1.2f,0);l.aim=normalize(first.pos-actor.pos);
+            }
+        }
+        g.player.pos=origin;g.player.vel={};g.player.yaw=0;g.player.pitch=-.12f;g.flashOn=true;
+        g.freecam=true;g.freecamPos=origin+Vec3(0,1.5f,.35f);g.freecamYaw=0;g.freecamPitch=view=="musicbox-ground"?-.45f:-.10f;
+        if(g.frameNo==g.shotFrame-1)logLine("[infection-render] ability view=%s",value);
         return;
     }
     if(view.substr(0,5)=="city-"){

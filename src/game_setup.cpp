@@ -1076,6 +1076,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--night-city-test")) {extern int runNightCityTests(Game&);return runNightCityTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-shifter-test")) {extern int runInfectionShifterTests(Game&);return runInfectionShifterTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-mind-test")) {extern int runInfectionMindTests(Game&);return runInfectionMindTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--infection-extras-test")) {extern int runInfectionExtrasTests(Game&);return runInfectionExtrasTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-stalker-test")) {extern int runInfectionStalkerTests(Game&);return runInfectionStalkerTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-grapple-flow-test")) {extern int runInfectionGrappleFlowTests(Game&);return runInfectionGrappleFlowTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--infection-harpy-test")) {extern int runInfectionHarpyTests(Game&);return runInfectionHarpyTests(*this)?1:0;}

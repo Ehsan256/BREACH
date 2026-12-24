@@ -249,6 +249,13 @@ struct PvpMatch {
     void infectionFinish(int team);
     int infectionCount(int team) const;
     bool infectionScreamerLocked() const;
+    bool infectionMindLocked() const;              // no Mind Controller while two or more infected face the last survivor
+    bool infectionFormLocked(int kind) const;
+    bool infectionBoosted(int id) const;           // the last survivor's protected light, endless stamina and flares
+    const PvpPlayer* infectionCarriedBox(int id) const;   // owner of the Music Box this human carries
+    const PvpPlayer* infectionChainOn(int id) const;      // the Leash whose chain holds this human
+    float infectionCampTime(int id) const;         // seconds spent inside one 10 m circle
+    bool infectionParanoid(int id) const;
     float infectionHealth(int id) const;
     float infectionSpeed(int id) const;
     bool infectionStunned(int id) const;
@@ -283,6 +290,8 @@ void infectionEncode(std::ostream& out, const PvpSnapshot& snapshot);
 bool infectionDecode(std::istream& in, PvpSnapshot& snapshot);
 void infectionPowersEncode(std::ostream& out, const PvpSnapshot& snapshot);
 bool infectionPowersDecode(std::istream& in, PvpSnapshot& snapshot);
+void infectionExtrasEncode(std::ostream& out, const PvpSnapshot& snapshot);
+bool infectionExtrasDecode(std::istream& in, PvpSnapshot& snapshot);
 std::string pvpEncodeState(const PvpSnapshot& s);                               // "PV ..."
 bool pvpDecodeState(const char* line, PvpSnapshot& out);
 std::string pvpEncodeSpawn(int playerId, const PvpSpawn& sp, float protect, int epoch=0, int life=0);

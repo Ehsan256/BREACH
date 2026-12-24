@@ -55,12 +55,21 @@ int soldierBotWeapon(int slot) {
 }
 }
 // The body of an infected bot, shared by the host and LAN clients (game_net.cpp). progress is the claw swing 0..1, or -1.
-// spitAge is the time since a Spitter began its throw.
-void infectionBotPose(Enemy& e,int kind,bool alpha,float progress,float spitAge,float dt) {
+// now is the match time, for the ability clips.
+void infectionBotPose(Enemy& e,const PvpPlayer& role,bool alpha,float progress,float now,float dt) {
+    const int kind=role.infection.kind;const float spitAge=now-role.infection.spitAt;
     const auto& form=infectionClassDef(kind);
     e.zombie=true;e.creature=form.creature<0?XC_HUNTER:form.creature;e.operatorWeapon=-1;
     e.scale=alpha?INFECTION_ALPHA_SCALE:.92f;
     e.knightmareForm=kind==INFECTION_KNIGHTMARE;e.knightmareGlow=1;e.flightForm=kind==INFECTION_HARPY;
+    e.swapperForm=kind==INFECTION_SWAPPER;e.leashForm=kind==INFECTION_LEASH;e.castAge=-10;e.castHold=false;
+    if(e.swapperForm){e.scale=1;const auto& s=role.infection.swap;if(e.alive&&role.alive&&s.until>now)e.castAge=now-s.at;}
+    if(e.leashForm&&e.alive&&role.alive){
+        const auto& l=role.infection.leash;
+        if(l.life==role.life&&l.phase!=ILP_NONE){
+            e.castAge=now-l.at; // l.at stays at the start of the wind-up through flight and hold
+        }
+    }
     float contact=form.windup/form.duration;
     bool striking=e.alive&&progress>=0&&progress<1;
     const bool spit=e.alive&&!striking&&kind==INFECTION_SPITTER&&spitAge>=0&&spitAge<INFECTION_SPIT_WINDUP+.65f;
@@ -70,7 +79,7 @@ void infectionBotPose(Enemy& e,int kind,bool alpha,float progress,float spitAge,
     }
     e.atkKind=spit?3:striking?1:0;e.tele=striking&&progress<contact?progress/contact:0;e.atkT=e.tele>0?.1f:0;
     e.exRecover=striking&&progress>=contact?(1-progress)/std::max(.01f,1-contact)*.65f:0;e.exRecoverMax=.65f;
-    if(e.flightForm||e.knightmareForm)infectionAnimateRemoteBody(e,dt);else extractionAnimate(e,dt);
+    if(e.flightForm||e.knightmareForm||e.swapperForm||e.leashForm)infectionAnimateRemoteBody(e,dt);else extractionAnimate(e,dt);
 }
 int Game::pvpBotSkill(int id) const {
     for(const auto& b:botRoster)if(b.id==id)return matchset::clampSkill(b.skill);
@@ -134,9 +143,9 @@ void Game::updatePvpBots(float dt) {
                 const float duration=std::max(.01f,infectionClassDef(bot->infection.kind).duration);
                 e.attackT=std::max(0.f,e.attackT-dt);
                 e.zKind=bot->id==pvpm.infection.first?ZK_SHAMBLER:ZK_RUNNER;
-                infectionBotPose(e,bot->infection.kind,bot->id==pvpm.infection.powers.alpha,e.attackT>0?1-e.attackT/duration:-1,pvpm.t-bot->infection.spitAt,dt);
+                infectionBotPose(e,*bot,bot->id==pvpm.infection.powers.alpha,e.attackT>0?1-e.attackT/duration:-1,pvpm.t,dt);
             } else if(e.zombie||e.operatorWeapon<0) {   // cured
-                e.zombie=false;e.creature=-1;e.scale=1;e.knightmareForm=e.flightForm=false;e.tele=e.atkT=e.exRecover=0;e.atkKind=0;
+                e.zombie=false;e.creature=-1;e.scale=1;e.knightmareForm=e.flightForm=e.swapperForm=e.leashForm=e.castHold=false;e.castAge=-10;e.tele=e.atkT=e.exRecover=0;e.atkKind=0;
                 e.operatorWeapon=soldierBotWeapon(bot->id-matchset::BOT_ID_BASE);
                 w=WeaponState();w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
             }
@@ -406,6 +415,7 @@ void Game::updatePvpBots(float dt) {
             // down several metres; airborne movement retains capsule sweeps.
             if(rocketArenaOn()&&e.pos.y>floor+STEP_HEIGHT)e.vel.y=-.01f;else e.pos.y=floor;
         }
+        if(infectionOn()&&!infected)infectionLeashPull(bot->id,e.pos,e.vel,dt); // a chained bot is hauled like a player
         bot->pos=e.pos;
         // Look at the enemy, else at the last place one was seen or heard, else where we walk, else around.
         const float ownSpeed=std::sqrt(e.vel.x*e.vel.x+e.vel.z*e.vel.z);

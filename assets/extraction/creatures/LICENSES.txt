@@ -105,3 +105,21 @@ Authoring script, exact reference prompt and provenance:
 tools/infected_stalker/README.md and reference-prompt.txt.
 Original synthesized warning, scratching and heartbeat Foley:
 assets/sfx/stalker_{inhale,scratch,heart}_0.wav, authored by the same script.
+
+Infection Swapper: swapper.bwm and textures/swapper_body.png.
+Derived from "Male City Zombie" by Rikindle3D, CC0 1.0 Universal.
+Source: https://opengameart.org/content/male-city-zombie-ready-for-use-in-game-engines
+(https://opengameart.org/comment/96815). Full terms: licenses/CC0-1.0.txt
+Only the mesh, skin weights and textures are used. The animations included in
+that download are not used; all seven clips are authored in
+tools/infected_swap_leash. Modifications: decimation, two colour maps joined
+with baked occlusion and regraded, baked animation format.
+
+Infection Leash: leash.bwm and textures/leash_body.png.
+Derived from "Darsh - Undead Creature" by Eldritch Grim, CC0 1.0 Universal.
+Source: https://opengameart.org/content/darsh-undead-creature
+Full terms: licenses/CC0-1.0.txt. The creator asks for optional credit to
+Eldritch Grim. Only the mesh, skin weights and colour map are used; all seven
+clips are authored in tools/infected_swap_leash. Modifications: new leg weights,
+added chain and hook geometry with a generated rust strip, regraded colour map,
+baked animation format.

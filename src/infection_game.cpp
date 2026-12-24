@@ -92,6 +92,7 @@ float Game::infectionFlashlightTarget(float dt) {
     const auto* local = pvpm.find(me);
     if (!local || !local->alive || local->team == INFECTION_INFECTED || pvpm.over) return 0;
     if (pvpm.infection.phase != INFECTION_ACTIVE) return flashOn ? 1.f : 0.f;
+    if (pvpm.infectionBoosted(me)) { infectionFlashlight.outage = 0; return flashOn ? 1.f : 0.f; } // nothing puts out the last survivor's light
     if (pvpm.infection.powers.blackoutUntil > pvpm.t) return 0; // the horde cut the power
 
     const auto& round = pvpm.infection;
@@ -106,7 +107,7 @@ float Game::infectionFlashlightTarget(float dt) {
 
     const auto cycle = infectionFlashlight.cycle;
     const unsigned seed = unsigned(pvpm.epoch)*31u + unsigned(me)*101u;
-    const float target = infectionFlashlight.advance(flashOn, dt, seed);
+    const float target = infectionFlashlight.advance(flashOn, dt, seed, infectionCampLights(me) ? INFECTION_CAMP_DRAIN : 1.f);
     if (infectionFlashlight.cycle != cycle) audio.play(SND_ENERGY, .16f, .14f, .7f);
     return target;
 }
@@ -146,7 +147,7 @@ void Game::infectionDrawLighting() {
     sceneShader.set1f("uEmissive", 1);
     const auto& round = pvpm.infection;
     for (const auto& p : pvpm.pl) for(int i=0;i<p.infection.flaresUsed;++i) {
-        const auto& flare=p.infection.flares[i];const float remaining=flare.born+flare.flight+infectionConfig().flareDuration-pvpm.t;
+        const auto& flare=p.infection.flares[i];const float remaining=flare.ends()-pvpm.t;
         const Vec3 position=flare.position(pvpm.t);
         if(remaining<=0 || length2(position-eye)>sight*sight)continue;
         sceneShader.set3f("uBaseColor",Vec3(3.4f,.96f,.24f)*INFECTION_FLARE_LIGHT_SCALE*clampf(remaining,0,1));
@@ -218,6 +219,7 @@ void Game::infectionDrawLighting() {
     }
     infectionWorldDraw();
     infectionPowersDraw();
+    infectionExtrasDraw();
     sceneShader.set1f("uEmissive", 0);
     sceneShader.setMat4("uModel", Mat4());
 }
@@ -434,6 +436,7 @@ void Game::infectionHud() {
     infectionStalkerHud();
     infectionGearHud();
     infectionPowersHud();
+    infectionExtrasHud();
     const auto& round = pvpm.infection;
     const auto* local = pvpm.find(pvpLocalId());
     const bool infected = infectionInfected(pvpLocalId());
@@ -493,10 +496,11 @@ void Game::infectionHud() {
             std::string ability;
             if(device.kind==INFECTION_MIND_CONTROLLER)ability=pvpm.t<device.mind.ready?"MIND CONTROL RECHARGING / "+std::to_string(int(std::ceil(device.mind.ready-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / AIM AND LOCK HUMAN / "+std::to_string(int(INFECTION_MIND_SECONDS))+"s";
             else if(device.kind==INFECTION_SHAPE_SHIFTER)ability=keyName(g_set.key[ACT_GRENADE])+(infectionShapeHuman(pvpLocalId())?" / REVEAL MONSTER / DECOY CANNOT ATTACK":" / COPY LIVING HUMAN / UNLIMITED");
+            else if(device.kind==INFECTION_SWAPPER||device.kind==INFECTION_LEASH)ability=infectionCastLabel(*local);
             else if(device.kind==INFECTION_SCREAMER)ability=device.screamUsed>=INFECTION_SCREAM_CHARGES?"SCREAMS SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / SCREAM / "+std::to_string(INFECTION_SCREAM_CHARGES-device.screamUsed)+" LEFT / REVEAL 3s";
             else if(device.kind==INFECTION_KNIGHTMARE)ability=device.grapple.clinging?"WALL CLING / RELEASE "+keyName(g_set.key[ACT_GRENADE])+" TO GRAPPLE":infectionGrappleActive(local->id)?(device.grapple.frame?"FRAME BREACH / AUTOMATIC / 4X SPEED":"SWING / HOLD "+keyName(g_set.key[ACT_GRENADE])+" AT WALL TO CLING"):pvpm.t<device.grapple.ready?"GRAPPLE RECHARGING / "+std::to_string(int(std::ceil(device.grapple.ready-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / GRAPPLE / DOUBLE TAP: FRAME BREACH 80m";
             else if(device.kind==INFECTION_TELEPORTER)ability=device.teleportUsed>=INFECTION_TELEPORT_CHARGES?"TELEPORTS SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / TELEPORT 8.125m / "+std::to_string(INFECTION_TELEPORT_CHARGES-device.teleportUsed)+" LEFT";
-            else if(device.kind==INFECTION_HARPY)ability=keyName(g_set.key[ACT_JUMP])+" / SKY LEAP / NO FALL DAMAGE / LMB CLAW 30";
+            else if(device.kind==INFECTION_HARPY)ability=keyName(g_set.key[ACT_JUMP])+" / SKY LEAP / NO FALL DAMAGE / LMB CLAW 42";
             else if(device.kind==INFECTION_STALKER)ability=keyName(g_set.key[ACT_GRENADE])+" / CEILING ENTRY / LMB POUNCE 65 / CLAW 40";
             else if(device.kind==INFECTION_SPITTER)ability=pvpm.t<device.nextSpit?"POISON READY IN "+std::to_string(int(std::ceil(device.nextSpit-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / THROW POISON";
             else ability=cooldown>0?"HOWL READY IN "+std::to_string(cooldown)+"s":keyName(g_set.key[ACT_GRENADE])+" / RALLY HOWL";

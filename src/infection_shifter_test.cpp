@@ -44,7 +44,7 @@ int runInfectionShifterTests(Game&) {
     auto join=[&](Game& g,const char* name){g.net.beginJoin(h.net.hostPort(),"127.0.0.1",name);DWORD end=GetTickCount()+5000;do{drain(50);}while(g.net.status()!=NET_READY&&int(end-GetTickCount())>0);drain(100);};
     join(c,"HUMAN_CLIENT");join(o,"OBSERVER");
     const bool joined=c.net.status()==NET_READY&&o.net.status()==NET_READY&&h.net.peerCount()==3;
-    check("three peers handshake with current protocol",joined&&NET_PROTO==111);if(!joined){cleanup();return failed;}
+    check("three peers handshake with current protocol",joined&&NET_PROTO==113);if(!joined){cleanup();return failed;}
     const int hid=h.net.myId(),cid=c.net.myId(),oid=o.net.myId();
     auto advance=[&](float seconds){for(int i=0;i<int(std::ceil(seconds/.02f));++i){for(auto* g:{&h,&c,&o}){g->frameTime=.02f;g->update(.02f);}Sleep(2);}drain(100);};
     auto emptyLane=[&](){for(auto* g:{&h,&c,&o}){g->colliders.clear();g->ballisticWorld.clear();g->ramps.clear();g->trav.clear();g->enemies.clear();g->pickups.clear();g->colliders.push_back({{-600,-2,-600},{600,0,600}});g->buildCollisionGrid();}};
@@ -63,7 +63,7 @@ int runInfectionShifterTests(Game&) {
     h.pvpStart(PVP_INFECTION);drain(300);h.pvpm.infectionStarters={cid,oid};advance(10.5f);emptyLane();
     place(h,{});place(c,{0,0,-1.5f});place(o,{12,0,-12});drain(200);
     for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}h.infectionBroadcastState();drain(150);
-    check("tenth class selected and synchronized",INFECTION_CLASS_COUNT==10&&h.pvpm.find(hid)->infection.kind==INFECTION_SHAPE_SHIFTER&&c.pvpm.find(hid)->infection.kind==INFECTION_SHAPE_SHIFTER);
+    check("tenth class selected and synchronized",INFECTION_CLASS_COUNT==12&&h.pvpm.find(hid)->infection.kind==INFECTION_SHAPE_SHIFTER&&c.pvpm.find(hid)->infection.kind==INFECTION_SHAPE_SHIFTER);
     g_set.infectedClass=INFECTION_SHAPE_SHIFTER;settingsSaveTo("shifter-settings-test.cfg");g_set.infectedClass=0;settingsLoadFrom("shifter-settings-test.cfg");std::remove("shifter-settings-test.cfg");
     check("tenth class settings persist",g_set.infectedClass==INFECTION_SHAPE_SHIFTER);
     const int epoch=h.pvpm.epoch,life=h.pvpm.find(hid)->life;
@@ -161,11 +161,10 @@ int runInfectionShifterTests(Game&) {
     h.pvpm.find(cid)->connected=h.pvpm.find(oid)->connected=false;
     check("no living human gives feedback without acquiring disguise",!h.infectionShapeAction(hid,epoch,life,h.pvpm.find(hid)->infection.shape.request+1)&&h.pvpm.find(hid)->infection.shape.result==ISH_NO_HUMAN&&!h.infectionShapeHuman(hid));
     h.pvpm.find(cid)->connected=h.pvpm.find(oid)->connected=true;h.infectionBroadcastState();
-    place(h,{});place(c,{0,0,-1.5f});drain(150);const float beforeClaw=h.pvpm.find(cid)->health;
+    place(h,{});place(c,{0,0,-1.5f});drain(150);
+    check("human is at full health before the revealed claw",h.pvpm.find(cid)->team==INFECTION_SURVIVOR&&h.pvpm.find(cid)->health>=100);
     h.melee();advance(1);
-    check("revealed animated melee connects for 45 damage",std::fabs(h.pvpm.find(cid)->health-beforeClaw+45)<.01f);
-    h.melee();advance(1);h.melee();advance(1);
-    check("revealed repeated melee can infect a human",h.pvpm.find(cid)->team==INFECTION_INFECTED&&!h.pvpm.find(cid)->alive);
+    check("one revealed claw infects a full-health human",h.pvpm.find(cid)->team==INFECTION_INFECTED&&!h.pvpm.find(cid)->alive);
     // Host-owned disguise: the sole survivor is on a remote client. Copy a
     // converted player's original operator, not that survivor's own identity.
     advance(3);place(h,{});place(c,{0,0,-4});place(o,{0,0,-1.5f});drain(180);

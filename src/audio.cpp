@@ -122,6 +122,7 @@ static const SndParam PARAMS[] = {
     {"race_rail",      1, 3, 0, 0, .55f},
     {"race_hook",      1, 3, 0, 0, .60f},
     {"race_wood",      2, 4, .02f, .02f, .75f},
+    {"music_box",      1, 8, 0, 0, .55f},
 };
 // volume category per sound: 0 = sfx, 1 = voices (enemy / zombie / boss vocalisations)
 static int catOf(int id) {
@@ -1591,6 +1592,7 @@ static void soundTuning(int id, float& peak, float& fade) {
     case SND_AIR_DEBRIS: peak=.43f; fade=250; break;
     case SND_LAUNCHER:peak=.88f;fade=70;break;
     case SND_ENERGY:peak=.76f;fade=60;break;
+    case SND_MUSIC_BOX:peak=.55f;fade=90;break;
     default: break;
     }
 }
@@ -1748,6 +1750,15 @@ static Buf synthCircuit(int sr,int var,int id){
     }
     return b;
 }
+// A single music-box tine at A5: bright partials, a second tine a few cents off
+// for the sour shimmer, and the tick of the pin letting go.
+static Buf synthMusicBox(int sr,int var){
+    Rng R(51700+var*31);Buf b=mk(sr,1.15f);
+    const float ratio[5]={1.0f,1.006f,2.01f,5.93f,9.8f},decay[5]={3.6f,4.4f,7.0f,18.0f,34.0f},gain[5]={1.0f,.55f,.22f,.26f,.1f};
+    modes(b,sr,0,.6f,880.f,ratio,decay,gain,5);
+    noiseHP(b,sr,R,0,.006f,.16f,4200,700);
+    return b;
+}
 static std::vector<short> synthSound(int id, int var, int sr) {
     Buf b;
     float peak, fade;
@@ -1845,6 +1856,7 @@ static std::vector<short> synthSound(int id, int var, int sr) {
     case SND_RACE_TIRE: b=synthRace(sr,var,4);break;
     case SND_RACE_BEEP:case SND_RACE_HORN:case SND_RACE_RAIL:case SND_RACE_HOOK:case SND_RACE_WOOD:
         b=synthCircuit(sr,var,id);break;
+    case SND_MUSIC_BOX: b=synthMusicBox(sr,var);break;
     default: b = mk(sr, 0.01f); break;
     }
     return finish(b, sr, peak, fade);
@@ -1955,6 +1967,7 @@ static const float kSynthLoud[] = {
     0.f,0.f,0.f,0.f, // body slide, mantle, gun bash swing / impact: synthesized only
     0.f,0.f,0.f,0.f,0.f, // original vehicle cues retain their authored dynamics
     0.f,0.f,0.f,0.f,0.f, // circuit warning, rail, grapple and timber cues
+    0.f, // music box tine: synthesized only
 };
 static_assert(sizeof(kSynthLoud) / sizeof(kSynthLoud[0]) == SND_COUNT, "kSynthLoud must match SoundId (re-measure with audio_test)");
 static void matchLoudness(std::vector<short>& d, int sr, float peak, float target) {

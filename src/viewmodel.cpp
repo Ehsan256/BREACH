@@ -2271,6 +2271,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     if(deathRaceOn()&&(!deathRaceCanFire()||deathRaceViewState().blend>.05f||raceRt.photo>0))return;
     if(demo&&std::getenv("MW4_INFECTED_POSE"))return;
     if(christmasDrawViewmodel())return;
+    if(infectionCarrying(pvpLocalId()))return; // the Music Box is drawn in the world pass
     viewHandSelect(viewHandSkin());
     if (!vm.extrasBuilt) buildViewmodelExtras();
     if (!vm.poseValid) updateViewmodel(0.0f);

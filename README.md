@@ -64,7 +64,7 @@ connected player.
 Menu rebuild: choose a game mode directly, then choose a compatible map using
 battlefield thumbnails. LAN players wait in the lobby until the host selects
 Start Match. The host can edit match rules and manage PvP bots. Both peers need
-network protocol **110**. Ordinary PvP respawn requires **Space** after the cooldown; **Y** on
+network protocol **113**. Ordinary PvP respawn requires **Space** after the cooldown; **Y** on
 the death screen opens the illustrated three-gadget selector. Save gadgets with
 Enter, then press Space to return to the match. Round-based modes retain
 their own life rules. Rocket Riot automatically respawns players after two seconds.
@@ -130,13 +130,21 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 - The Train: twelve moving carriages, roofs and catwalks. Red arms the dead-end route; Blue reaches the locomotive and holds F to brake before ten minutes expire. Supports offline bots and LAN teams.
 - Skyfall: Flint-Knock ring-out on a railless platform, solo with bots or LAN. First to six.
 - Death Race: two combat cars on the Christmas Circuit or Sunscorch Canyon. It needs 2-4 people and has no bots.
+- Infection: survivors outlast the clock while every human the infected catch joins them. The infected pick one of twelve forms. Offline with bots or LAN.
+  - **Swapper** (150 HP): **G** on a visible human within 100 m; after a one-second wind-up you trade places. Breaking line of sight cancels it. Two swaps per life.
+  - **Leash** (150 HP): **G** throws a 12 m chain, ready again 20 seconds later. A human with a neighbour within 5 m is chained to them, and both burn if they stand still; a lone human is chained to the nearest wall or object, so the Leash stays free. A chain holds for 20 seconds, has 1000 health and breaks early if the Leash dies.
+  - **Music Box**: each infected may throw one per match with **M**. It flashes 8, 16 and 24 seconds after landing, then breaks. A human lifts it and puts it down with **E**, and cannot fight while carrying it. It cannot be used against a single survivor.
+  - **Camping**: after 30 seconds inside a 10 m circle your flashlight fails more often and new flares burn half as long. Each full minute there also brings 10 seconds of paranoia, when teammates look infected.
+  - **Last survivor**: 150 HP, endless stamina, a flashlight nobody can put out and recharging flares. No Mind Controller while two or more infected hunt them.
+  - A revealed **Shape Shifter** kills with one claw; a **Harpy** needs three (four on the last survivor).
+  - The host can change the Music Box, paranoia timing (off, 30 seconds, 1 or 2 minutes), camping lights and the last survivor boost in **Match Rules**.
 - Rocket Riot: launcher-only free-for-all on **BLAST FOUNDRY**, with replenishing ammunition, rocket jumps and destructible wooden cover. Most kills after five minutes wins, with overtime for ties. Ten shared arena events include blackout, low gravity and rocket rain; normal RPG blasts reach 9 metres with unchanged damage. Supports offline bots and LAN lobbies.
 - Air support: one purple-smoke marker per spawn, a four-second warning and a 10-metre bombardment zone. Available in supported PvP, WWII, Survival, Zombie, Practice and Extraction; excluded from Evolution and Rocket Riot.
 - Maps: Blackout Street, Dockyard, Desert Outpost, Night Depot, Breach Tower.
 - Pool Day - Classic: local import of Squall's original `fy_pool_day.bsp`, with original textures, pools and collision. Supports casual PvP, Evolution and practice. The build installs it on each PC; converted third-party map assets remain excluded from Git.
 - Difficulty: Recruit, Regular, Veteran, Elite. Ten weapons (M4A1, G22, M134, M24, katana, SPAS, M320, MP7, AK47, Deagle).
 - LAN co-op: host or join from the Multiplayer menu; both builds must have the same network protocol version.
-- LAN synchronization: buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need matching builds; the current protocol is **111**.
+- LAN synchronization: buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need matching builds; the current protocol is **113**.
   Allow UDP 25900 through the firewall (`allow-lan-firewall.ps1`, run once as admin).
 
 ## Controls (defaults, rebindable in Settings > Controls)
@@ -210,7 +218,7 @@ repair installer. Its locally converted files are excluded; each player runs
 
 ## Network protocol version
 
-Current `NET_PROTO` is 111 (`src/net.h`), combining the 77-weapon arsenal and authenticated launcher identity with main's new modes. Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
+Current `NET_PROTO` is 113 (`src/net.h`): the Swapper, Leash, Music Box and camping rules, on top of the 77-weapon arsenal and authenticated launcher identity with main's new modes. Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
 
 PvP has two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.
 
@@ -290,7 +298,7 @@ floors rather than falling through any floor above 3 m.
 New function-key shortcuts defer to custom gameplay bindings. Existing Settings
 provide HUD scale/opacity, camera-effects strength, crosshair options, remapping and
 hold/toggle controls. Grenade warnings and objective labels use shapes and words as
-well as color. LAN weapon presentation requires protocol **110** on every PC.
+well as color. LAN weapon presentation requires protocol **113** on every PC.
 
 Hitscan bullets and the weapon wall-clearance probe now intersect the visible
 level triangles rather than broad walking boxes. Clear railing gaps and absent

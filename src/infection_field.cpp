@@ -30,6 +30,12 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
     if (!p || !peer || !p->connected || p->life != life) return false;
     if(infectionMindControlled(id))return false;
     if(p->alive&&pvpm.infectionStunned(id))return false;
+    if(infectionCarrying(id)&&(action=='F'||action=='N'||action=='G'||action=='L'||action=='M'))return false; // no free hand
+    if(action=='Y')return infectionSwapAction(id,epoch,life,a,b,c);
+    if(action=='c')return infectionLeashAction(id,epoch,life,a,b,c);
+    if(action=='m')return infectionBoxThrow(id,life,a,b);
+    if(action=='k')return infectionBoxCarry(id,life,a);
+    if(action=='d')return infectionChainHit(id,life,a,b,c);
     // Comeback powers (infection_powers.cpp).
     if(action=='G'||action=='L'||action=='W'||action=='E'||action=='O'||action=='I')return infectionPowerAction(id,action,a);
     // Q is reserved for psychic control; M remains human ammunition sharing.
@@ -59,7 +65,7 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
             (ally.id == id || (length2(ally.pos-feet) < 25 && lineOfSight(feet+Vec3(0,1,0),ally.pos+Vec3(0,1,0))))) ++ally.infection.ammoGrants;
         pvpm.infectionAward(*p,30);
     } else if (action == 'H') {
-        if(p->infection.kind==INFECTION_SPITTER || p->infection.kind==INFECTION_SCREAMER || p->infection.kind==INFECTION_TELEPORTER || p->infection.kind==INFECTION_KNIGHTMARE || p->infection.kind==INFECTION_STALKER || p->infection.kind==INFECTION_MIND_CONTROLLER || p->infection.kind==INFECTION_SHAPE_SHIFTER)return false;
+        if(p->infection.kind==INFECTION_SPITTER || p->infection.kind==INFECTION_SCREAMER || p->infection.kind==INFECTION_TELEPORTER || p->infection.kind==INFECTION_KNIGHTMARE || p->infection.kind==INFECTION_STALKER || p->infection.kind==INFECTION_MIND_CONTROLLER || p->infection.kind==INFECTION_SHAPE_SHIFTER || p->infection.kind==INFECTION_SWAPPER || p->infection.kind==INFECTION_LEASH)return false;
         auto& field = p->infection;
         if (field.device == INFECTION_DEVICE_FLARE && pvpm.t < field.deviceUntil) return false;
         if (field.device == INFECTION_DEVICE_HOWL && pvpm.t < field.deviceUntil + config.howlCooldown-config.howlDuration) return false;
@@ -73,6 +79,7 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
 
 void Game::infectionFieldInput() {
     if(infectionMindControlled(pvpLocalId()))return;
+    if(infectionBoxInput())return;
     nightCityInput();
     infectionWorldInput();
     infectionGearInput();
@@ -86,6 +93,7 @@ void Game::infectionFieldInput() {
     if (infected) {
         if(actPressed(ACT_GRENADE)&&local->infection.kind==INFECTION_SHAPE_SHIFTER){infectionShapeInput();return;}
         if(actPressed(ACT_GRENADE)&&local->infection.kind==INFECTION_MIND_CONTROLLER){infectionMindInput();return;}
+        if(actPressed(ACT_GRENADE)&&(local->infection.kind==INFECTION_SWAPPER||local->infection.kind==INFECTION_LEASH)){infectionCastInput();return;}
         if(actPressed(ACT_GRENADE)&&local->infection.kind==INFECTION_STALKER){infectionStalkerInput();return;}
         // Knightmare owns a single short input buffer, including claw recovery.
         if (actPressed(ACT_GRENADE) && !msUi.open && local->infection.kind==INFECTION_KNIGHTMARE) {
@@ -145,6 +153,7 @@ void Game::infectionFieldAudio() {
     if (!active) return;
     infectionWorldAudio();
     infectionTeleportEffects();
+    infectionExtrasPresent();
     for(const auto& p:pvpm.pl)if(infectionTakeScreamCue(p)) {
         audio.stopClip(); // Interrupt the ambient/attack vocal already in flight.
         audio.play(SND_INFECTION_SCREAM,.95f,0,1.f);

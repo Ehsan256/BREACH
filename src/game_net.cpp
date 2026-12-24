@@ -220,6 +220,7 @@ void Game::netPushLocal() {
         pose.actionU=(int)(1000*clampf(throwTimer>0?1-throwTimer/.62f:meleeTimer>0?1-meleeTimer/std::max(.001f,meleeDur):vm.inspectT>0?vm.inspectT/2.8f:ws.switchTimer>0?ws.switchTimer/.42f:(shotSpan-ws.cooldown)/shotInterval,0,1));
         if(gunshipActive()){pose.flags=WP_CROUCH;pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         if(antiAirHandsBusy()){const auto aa=antiAir.units.find(gunshipLocalId());pose.flags=(aa!=antiAir.units.end()&&aa->second.aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0);pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
+        if(infectionCarrying(pvpLocalId())){pose.flags&=WP_CROUCH;pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         if(infectionShapeHuman(pvpLocalId())){pose.flags&=WP_SPRINT|WP_CROUCH|WP_SLIDE;pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         net.setLocalPresentation(pose);
         LocoState loco=player.loco;     // movement truth observers animate from (locomotion.h)
@@ -504,7 +505,7 @@ void Game::netMatchClient() {
     }
 }
 
-void infectionBotPose(Enemy& e,int kind,bool alpha,float progress,float spitAge,float dt);   // pvp_bots.cpp
+void infectionBotPose(Enemy& e,const PvpPlayer& role,bool alpha,float progress,float now,float dt);   // pvp_bots.cpp
 
 void Game::netSendBots() {
     if (!net.active() || !net.isHost()) { s_deadAnnounced.clear(); return; }
@@ -634,8 +635,8 @@ void Game::syncNetBots() {
         if(infectedBot) {
             const auto& form=infectionClassDef(infectionRole->infection.kind);
             e.maxHealth=std::max(1.f,pvpm.infectionHealth(b.pvpId));
-            infectionBotPose(e,infectionRole->infection.kind,b.pvpId==pvpm.infection.powers.alpha,
-                b.tele>0?b.tele*form.windup/form.duration:-1,pvpm.t-infectionRole->infection.spitAt,std::min(frameTime,.1f));
+            infectionBotPose(e,*infectionRole,b.pvpId==pvpm.infection.powers.alpha,
+                b.tele>0?b.tele*form.windup/form.duration:-1,pvpm.t,std::min(frameTime,.1f));
         }
         if(e.creature<0) {
             if (!e.zombie && e.type == ET_BOSS && b.tele >= 2.0f) { e.atkKind = b.tele >= 4.0f ? 4 : 3; e.tele = b.tele - (b.tele >= 4.0f ? 4.0f : 2.0f); }
@@ -742,7 +743,10 @@ void Game::drawNetPlayers() {
         tmp.hitFlash=std::max(0.f,tmp.hitFlash-frameTime);
         tmp.faceId = 0;
         const auto* infectionActor = infectionOn() ? pvpm.find(p.id) : nullptr;
-        const bool disguised=infectionShapeHuman(p.id);
+        // Paranoia: the camper sees every teammate, and every disguised one, as a monster.
+        const bool phantom=infectionActor&&!p.local&&pvpm.infectionParanoid(pvpLocalId())&&
+            (infectionActor->team==INFECTION_SURVIVOR||infectionShapeHuman(p.id));
+        const bool disguised=infectionShapeHuman(p.id)&&!phantom;
         const auto* disguise=disguised?&infectionActor->infection.shape:nullptr;
         const int shownSkin=disguised?disguise->skin:p.skin;
         const int shownWeapon=disguised?disguise->weapon.weapon:p.weapon;
@@ -764,7 +768,9 @@ void Game::drawNetPlayers() {
             tmp.stowedMelee=shownWeapon==W_KATANA?-1:worn.melee;
         }
         if (infectionOn() && (!infectionActor || !infectionActor->connected)) continue;
-        const bool infected = infectionInfected(p.id)&&!disguised;
+        const bool infected = (infectionInfected(p.id)&&!disguised)||phantom;
+        tmp.carriesBox=infectionCarrying(p.id)&&!infected;
+        if(tmp.carriesBox)tmp.operatorWeapon=W_M4; // both arms forward; the gun itself is not drawn
         tmp.shifterForm=infected&&infectionActor->infection.kind==INFECTION_SHAPE_SHIFTER;
         tmp.shifterAge=tmp.shifterForm&&infectionActor->infection.shape.serial?pvpm.t-infectionActor->infection.shape.at:-10;
         tmp.zombie = infected;tmp.creature=-1;tmp.scale=infectionOn()&&infected&&pvpm.infection.powers.alpha==p.id?INFECTION_ALPHA_SCALE:1;
@@ -930,6 +936,17 @@ void Game::drawNetPlayers() {
             tmp.screamForm=infectionActor->infection.kind==INFECTION_SCREAMER;
             tmp.mindForm=infectionActor->infection.kind==INFECTION_MIND_CONTROLLER;
             tmp.mindAge=pvpm.t-infectionActor->infection.mind.at;tmp.mindRemaining=infectionActor->infection.mind.until-pvpm.t;
+            tmp.swapperForm=infectionActor->infection.kind==INFECTION_SWAPPER;
+            tmp.leashForm=infectionActor->infection.kind==INFECTION_LEASH;
+            tmp.castAge=-10;tmp.castHold=false;
+            if(tmp.swapperForm){tmp.scale=1;const auto& s=infectionActor->infection.swap;if(s.until>pvpm.t)tmp.castAge=pvpm.t-s.at;}
+            if(tmp.leashForm){
+                const auto& l=infectionActor->infection.leash;
+                if(l.life==infectionActor->life&&l.phase!=ILP_NONE){
+                    // The chain is bolted to the world or to two humans: the Leash's own hands are free.
+                    tmp.castAge=pvpm.t-l.at; // l.at stays at the start of the wind-up through flight and hold
+                }
+            }
             tmp.stalkerForm=infectionActor->infection.kind==INFECTION_STALKER;
             if(tmp.stalkerForm){
                 const auto& s=infectionActor->infection.stalker;tmp.scale=1;tmp.stalkerNormal=s.normal;tmp.stalkerPhase=s.phase;
@@ -956,7 +973,7 @@ void Game::drawNetPlayers() {
             if (striking && (tmp.presentation.flags & WP_CLAW_LUNGE))
                 tmp.animReach=std::max(tmp.animReach,smoothstepf(.3f,.62f,progress));
             sceneShader.set1f("uHeat",p.alive?1.f:0.f);
-            if(tmp.flightForm||tmp.knightmareForm||tmp.teleportForm||tmp.stalkerForm||tmp.mindForm||tmp.shifterForm){
+            if(tmp.flightForm||tmp.knightmareForm||tmp.teleportForm||tmp.stalkerForm||tmp.mindForm||tmp.shifterForm||tmp.swapperForm||tmp.leashForm){
                 infectionAnimateRemoteBody(tmp,frameTime);
             }else extractionAnimate(tmp,frameTime);
             if(demo){extern void infectionPreviewPose(Enemy&);infectionPreviewPose(tmp);}

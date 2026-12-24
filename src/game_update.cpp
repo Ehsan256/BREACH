@@ -585,6 +585,7 @@ void Game::update(float dt) {
 
 void Game::updatePlayer(float dt) {
     updatePlayerMotion(dt);
+    infectionChainPull(dt);
     flintFallProtectT = std::max(0.0f, flintFallProtectT - dt);   // Flint-Knock self-launch fall protection
     updateLocoState(dt);
 }
@@ -672,7 +673,8 @@ void Game::updatePlayerMotion(float dt) {
     motion.jumpBuffer=jumpEdge?tune.jumpBuffer+dt:std::max(0.f,motion.jumpBuffer-dt);
     // Holding jump requests the next grounded takeoff; a short tap still uses
     // the modern landing buffer. The grounded gate below prevents air jumps.
-    const bool jump=jumpHeld||(modern&&motion.jumpBuffer>0);
+    const bool heavy=infectionCarrying(pvpLocalId()); // the Music Box: no sprint, slide, jump or climb
+    const bool jump=!heavy&&(jumpHeld||(modern&&motion.jumpBuffer>0));
     const bool sprintDown=actDown(ACT_SPRINT);
     const bool sprintEdge=actPressed(ACT_SPRINT)||(sprintDown&&!motion.sprintWas);
     motion.sprintWas=sprintDown;
@@ -714,7 +716,7 @@ void Game::updatePlayerMotion(float dt) {
     player.slideT=std::max(0.f,player.slideT-dt);
     player.slideBuffer=std::max(0.f,player.slideBuffer-dt);
     const float flatSpeed=length(Vec3(player.vel.x,0,player.vel.z));
-    const bool slideAllowed=state==ST_PLAY&&player.health>0&&player.onGround&&!huntOn()&&!disguised&&
+    const bool slideAllowed=!heavy&&state==ST_PLAY&&player.health>0&&player.onGround&&!huntOn()&&!disguised&&
         !(huntPlayer&&huntPlayer->status==HUNT_DOWNED)&&!player.launch.active&&
         player.rootT<=0&&player.mantleT<=0&&trav.onLadder<0&&!trav.waterAt(player.pos)&&!antiAirHandsBusy()&&!wpnMenuOpen&&(modern||!jump);
     // host stamina rule (match settings): none = always empty, infinite = always full, else a tank of that percent
@@ -805,7 +807,7 @@ void Game::updatePlayerMotion(float dt) {
 
     if (g_set.sprintToggle && (iz <= 0.1f && player.onGround && length2(Vec3(player.vel.x, 0, player.vel.z)) < 0.25f && sprintAge > 0.25f)) sprintLatch = false;   // stopped: the latch ends (a press while standing waits for forward)
     sprintAge = sprintLatch ? (iz > 0.1f ? sprintAge + dt : sprintAge) : 0.0f;
-    bool wantSprint = sprintIn && !antiAirHandsBusy() && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f && player.rootT <= 0.0f &&
+    bool wantSprint = sprintIn && !heavy && !antiAirHandsBusy() && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f && player.rootT <= 0.0f &&
         (!modern || motion.sprintBlockT <= 0.0f);
     if (g_set.sprintToggle && (aiming || (wantCrouch&&player.slideT<=0) || player.stamina <= 0.04f)) sprintLatch = false;
     const bool wasSprinting = player.sprinting;
@@ -867,7 +869,7 @@ void Game::updatePlayerMotion(float dt) {
 
     // ---- C2 / M5: mantle (up to 2.0 m, high ledges in two stages) and sprint vault of low cover (findMantle in collision.cpp)
     player.mantleCd = std::max(0.0f, player.mantleCd - dt);
-    if (!harpy && !disguised && player.mantleT <= 0.0f && player.mantleCd <= 0.0f && !player.launch.active && iz > 0.1f && !wantCrouch && player.rootT <= 0.0f && state == ST_PLAY &&
+    if (!harpy && !disguised && !heavy && player.mantleT <= 0.0f && player.mantleCd <= 0.0f && !player.launch.active && iz > 0.1f && !wantCrouch && player.rootT <= 0.0f && state == ST_PLAY &&
         ((player.onGround && actPressed(ACT_JUMP)) || (!player.onGround && actDown(ACT_JUMP) && player.vel.y > -4.0f))) {
         Vec3 mTo; float mTop = 0.0f;
         int kind = -1;
@@ -1135,7 +1137,7 @@ void Game::updateLocomotion(float dt) {
         Vec3 rgt(std::cos(player.yaw), 0, -std::sin(player.yaw));
         float lat = player.vel.x * rgt.x + player.vel.z * rgt.z;
         float rt = clampf(lat / 5.3f, -1.2f, 1.2f) * 0.017f * (1.0f - 0.75f * adsT) * (player.onGround ? 1.0f : 0.5f);
-        rt += std::cos(player.bobPhase) * .0025f * player.camBob * (1.0f - adsCurve(adsT));
+        rt += std::cos(player.bobPhase) * (infectionCarrying(pvpLocalId()) ? .021f : .0025f) * player.camBob * (1.0f - adsCurve(adsT)); // a heavy load sways
         rt += rocketRiotQuakeRoll();
         rt *= g_set.fxScale;                                                         // C13
         player.camRoll += (rt - player.camRoll) * (1.0f - std::exp(-dt * 9.0f));
@@ -1147,7 +1149,8 @@ void Game::updateWeapons(float dt) {
         if (pressed['F'] && state == ST_PLAY && !infectionInfected(pvpLocalId())) toggleFlashlight();
         infectionClassInput();
         infectionFieldInput();
-        if (infectionBraced()) {
+        if (infectionBraced() || infectionCarrying(pvpLocalId())) {
+            meleeTimer=0;
             reloadCancel(weapons[curWeapon]);
             aiming=adsLatch=false;
             adsT=scopeFade=0;
@@ -1511,7 +1514,7 @@ void Game::updateWeaponMenu(float dt) {
 
 void Game::tryFire() {
     if(!deathRaceCanFire())return;
-    if (infectionOn() && (!infectionCanFight() || infectionInfected(pvpLocalId()) || !infectionWeaponAllowed(curWeapon))) return;
+    if (infectionOn() && (!infectionCanFight() || infectionInfected(pvpLocalId()) || infectionCarrying(pvpLocalId()) || !infectionWeaponAllowed(curWeapon))) return;
     if (infectionCureEquipped()) { infectionFireCureInput(); return; } // fires antidote darts, never bullets
     if(christmasOn()&&!christmasCanFire())return;
     if(knockoutOn()&&knockoutWaiting())return;
@@ -1670,6 +1673,7 @@ void Game::tryFire() {
         const float obstacle=std::min(maxT,std::min(eh?et:1.e9f,std::min(pt,std::min(prop>=0?propT:1.e9f,std::min(structure>=0?structureT:1.e9f,emplacement?emplacementT:1.e9f)))));
         float dogHit;if(evoDogsShot(ro,dir,obstacle,shotWeapon,emplacementRequest,pellet,dogHit))return ro+dir*dogHit;
         evoDecoyShot(ro,dir,obstacle,shotWeapon,emplacementRequest,pellet);
+        if(infectionOn())infectionChainShot(ro,dir,obstacle);
         if(emplacement) {
             sentrySubmit(emplacement,shotWeapon,0,pellet,emplacementRequest,ro,dir);
             const Vec3 impact=ro+dir*emplacementT;addImpact(impact,-dir,false);return impact;
@@ -2322,7 +2326,7 @@ bool Game::gunBashWeapon() const {
 }
 
 void Game::melee() {
-    if(!deathRaceCanFire())return;
+    if(!deathRaceCanFire()||infectionCarrying(pvpLocalId()))return;
     if(infectionShapePacified(pvpLocalId()))return;
     if (infectionOn() && (!infectionCanFight() || (infectionInfected(pvpLocalId()) && gameTime < infectionAttackAt))) return;
     if(rocketArenaOn()||(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire())))return;
@@ -2378,7 +2382,7 @@ void Game::melee() {
 }
 
 void Game::meleeStrike() {
-    if(!deathRaceCanFire())return;
+    if(!deathRaceCanFire()||infectionCarrying(pvpLocalId()))return;
     if(infectionShapePacified(pvpLocalId()))return;
     if (infectionOn() && !infectionCanFight()) return;
     if(rocketArenaOn()||(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire())))return;
@@ -3647,15 +3651,22 @@ void Game::updatePointLights() {
         for(const auto& p:pvpm.pl)for(int i=0;i<p.infection.flaresUsed;++i) {
             const auto& f=p.infection.flares[i];const Vec3 at=f.position(pvpm.t)+Vec3(0,.35f,0);
             const float d=length2(at-eye);
-            if(f.born+f.flight+infectionConfig().flareDuration>pvpm.t && d<18.f*18.f)flares.push_back({d,&f});
+            if(f.ends()>pvpm.t && d<18.f*18.f)flares.push_back({d,&f});
         }
         std::sort(flares.begin(),flares.end(),[](const auto& a,const auto& b){return a.first<b.first;});
         int flareLights=0;
         for(const auto& entry:flares) {
             const auto& f=*entry.second;const Vec3 at=f.position(pvpm.t)+Vec3(0,.35f,0);
             if(!lineOfSight(eye,at))continue;
-            add(at,Vec3(2.9f,.96f,.37f)*INFECTION_FLARE_LIGHT_SCALE*clampf(f.born+f.flight+infectionConfig().flareDuration-pvpm.t,0,1),6.5f);
+            add(at,Vec3(2.9f,.96f,.37f)*INFECTION_FLARE_LIGHT_SCALE*clampf(f.ends()-pvpm.t,0,1),6.5f);
             if(++flareLights==3)break;
+        }
+        int boxLights=0;
+        for(const auto& p:pvpm.pl)if(p.infection.box.live) {
+            const Vec3 at=infectionBoxPos(p)+Vec3(0,.75f,0); // well above it: the room glows, the wood keeps its colour
+            if(length2(at-eye)>16.f*16.f||!lineOfSight(eye,at))continue;
+            add(at,Vec3(1.f,.55f,.22f)*(.2f+1.5f*infectionBoxGlow(p)),4.5f);
+            if(++boxLights==2)break;
         }
         int knightLights=0;
         for(const auto& p:pvpm.pl)if(p.alive&&p.connected&&p.team==INFECTION_INFECTED&&p.infection.kind==INFECTION_KNIGHTMARE&&p.id!=pvpLocalId()) {

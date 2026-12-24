@@ -588,7 +588,7 @@ void Game::drawShadowCasters() {
         if(!cascadedShadowCasterVisible(g_vegetationFrame.cascades,g_vegetationFrame.shadowCascade,g_vegetationFrame.camera,sunDir,
                                        casterCenter-Vec3(casterRadius),casterCenter+Vec3(casterRadius),-2.f))continue;
         if(extractionDrawImported(e,gameTime,shadowShader,true))continue;
-        { Enemy view; if(zombieImportedView(e,view)&&extractionDrawImported(view,gameTime,shadowShader,true))continue; }
+        { Enemy view; if((zombieImportedView(e,view)||infectionPhantomBot(e,view))&&extractionDrawImported(view,gameTime,shadowShader,true))continue; }
         const float dx = e.pos.x - cp.x, dz = e.pos.z - cp.z;
         const bool farCaster = dx * dx + dz * dz > 40.0f * 40.0f;           // small bits do not show in a distant shadow
         drawEnemyParts(e, [&](const Mat4& m, int mat) {
@@ -846,7 +846,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
             sceneShader.set1f("uHeat",e.alive?1.f:0.f);
             if(extractionDrawImported(e,gameTime,sceneShader,false))continue;
         }
-        if(Enemy view; zombieImportedView(e,view)) {
+        if(Enemy view; zombieImportedView(e,view)||infectionPhantomBot(e,view)) {
             actorShader(actorVariant==3?1:0);
             sceneShader.set1f("uHeat",e.alive?1.f:0.f);
             if(extractionDrawImported(view,gameTime,sceneShader,false))continue;

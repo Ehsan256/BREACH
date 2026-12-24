@@ -610,7 +610,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     ++p->life; ++p->vitalSeq; p->health=100; p->armor=0; p->lastDamage=99;
     if (mode == PVP_INFECTION) {
         p->infection.kind = p->infection.selected;
-        if(p->infection.kind==INFECTION_SCREAMER&&infectionScreamerLocked())p->infection.kind=INFECTION_RUNNER;
+        if(infectionFormLocked(p->infection.kind))p->infection.kind=INFECTION_RUNNER;
         p->infection.nextSpit = 0;
         p->infection.spitAt = -10;
         p->infection.spitRequest=0;p->infection.spitResult=IP_READY;p->infection.spitHitSerial=0;
@@ -623,7 +623,8 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
         p->infection.screamUsed = 0; // Historical cue remains for reliable audio/reveal across respawns.
         p->health = infectionHealth(id);
         p->infection.nextStrike = 0;
-        p->infection.stalker={};p->infection.shape={};p->infection.camping=false;
+        p->infection.stalker={};p->infection.shape={};p->infection.camping=false;p->infection.campSince=-1;
+        p->infection.swap.until=0;p->infection.leash.phase=ILP_NONE; // the Leash's recharge survives respawns
         p->infection.stunUntil=0;p->infection.uvOn=false;
         p->infection.reinforcement = false;
         p->infection.entrance = 0;
@@ -959,7 +960,7 @@ bool Game::pvpStart(int mode) {
     pvpm.pl.clear();
     pvpm.evolutionGunsPerRotation=pvpEvolutionGunCount(matchApplied.evolutionGunsPerRotation);
     if(!pvpm.start(*msRulesFor(*r,mode),mode))return false;
-    if (infectionOn()) { pvpm.infection.preset = matchApplied.infectionPreset; pvpm.infection.respawnLimit = matchApplied.infectionRespawns; }
+    if (infectionOn()) { pvpm.infection.preset = matchApplied.infectionPreset; pvpm.infection.respawnLimit = matchApplied.infectionRespawns; pvpm.infection.extras = matchApplied.infectionExtras; }
     matchChange=MatchChange();
     pvpm.friendlyFire=(mode==PVP_DEATH_RACE||mode==PVP_KNOCKOUT||mode==PVP_CHRISTMAS||mode==PVP_INFECTION)?false:matchApplied.friendlyFire;pvpm.infiniteWarmup=matchApplied.infiniteWarmup;
     thermalEnabled=false;
@@ -1026,7 +1027,7 @@ bool Game::pvpStart(int mode) {
             }
             return false; // PvP resolves armor, health and kill credit exactly once.
         };
-        net.playerPoseGate=[this](int id){return infectionTeleportPoseAllowed(id)&&!infectionMindControlled(id);};
+        net.playerPoseGate=[this](int id){return infectionTeleportPoseAllowed(id)&&infectionWarpPoseAllowed(id)&&!infectionMindControlled(id);};
         net.meleeContact=[this](int s,int t,float yaw,float pitch){return meleePlayerContact(s,t,yaw,pitch);};
         net.meleeCover=[this](int shooter,int target) {
             return katanaCover(shooter,target);

@@ -1,0 +1,104 @@
+{
+  "vertices": 13131,
+  "triangles": 25794,
+  "clips": [
+    "idle",
+    "walk",
+    "run",
+    "attack",
+    "cast",
+    "channel",
+    "death"
+  ],
+  "bytes": 26099196,
+  "sha256": "8babd5b3b3aff4feb90b5b98bafb6cdbad1be4baed1ff8e0511b5715c6693eac",
+  "bounds": {
+    "idle": [
+      [
+        -0.508,
+        0.011,
+        -0.405
+      ],
+      [
+        0.583,
+        1.942,
+        0.213
+      ]
+    ],
+    "walk": [
+      [
+        -0.576,
+        0.011,
+        -0.524
+      ],
+      [
+        0.763,
+        1.899,
+        0.337
+      ]
+    ],
+    "run": [
+      [
+        -0.578,
+        0.011,
+        -0.57
+      ],
+      [
+        0.756,
+        1.803,
+        0.456
+      ]
+    ],
+    "attack": [
+      [
+        -0.603,
+        0.011,
+        -1.433
+      ],
+      [
+        0.688,
+        2.706,
+        0.311
+      ]
+    ],
+    "cast": [
+      [
+        -0.526,
+        0.011,
+        -1.558
+      ],
+      [
+        1.117,
+        2.752,
+        0.877
+      ]
+    ],
+    "channel": [
+      [
+        -0.482,
+        0.011,
+        -1.247
+      ],
+      [
+        0.503,
+        1.88,
+        0.365
+      ]
+    ],
+    "death": [
+      [
+        -0.938,
+        0.011,
+        -1.58
+      ],
+      [
+        1.093,
+        1.947,
+        0.421
+      ]
+    ]
+  },
+  "texture": "textures/leash_body.png",
+  "authoring": "tools/infected_swap_leash/bake.py",
+  "source": "CC0 \"Darsh - Undead Creature\" (OpenGameArt): mesh, skin weights and colour map. Leg weights, chains and animations authored in tools/infected_swap_leash."
+}

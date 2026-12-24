@@ -21,6 +21,7 @@ namespace {
 enum Id {
     R_PLAYERS = 1, R_TIME, R_FREEZE, R_FRIENDLY, R_AMMO, R_STAMINA, R_WARMUP, R_BALANCE, R_SWITCH, R_RESPAWNS, R_STAGES, R_EVO_GUNS, R_EVO_RECON,
     R_EVO_CHAOS, R_CHEATS, R_GOD, R_POWER0 /* .. +IPW_COUNT */,
+    R_MUSIC_BOX = 40, R_PARANOIA, R_CAMP_LIGHTS, R_LAST_BOOST,
     B_COUNT = 50, B_SKILL, B_TEAM, B_CLEAR, P_ROW, P_TEAM, P_REMOVE,
     H_RESTART = 70, H_ROUND, H_END, H_MODE, H_MAP, H_DELAY, H_START,
     F_APPLY = 90, F_RESET, F_BACK, F_TAB0 = 100
@@ -57,6 +58,10 @@ void setRule(Config& d, int id, int v) {
         case R_EVO_CHAOS: d.evolutionChaos = v != 0; break;
         case R_CHEATS: d.cheats = v != 0; if (!v) d.godMode = false; break;
         case R_GOD: d.godMode = v != 0; break;
+        case R_MUSIC_BOX: d.infectionExtras = (d.infectionExtras & ~IXR_MUSIC_BOX) | (v ? IXR_MUSIC_BOX : 0); break;
+        case R_CAMP_LIGHTS: d.infectionExtras = (d.infectionExtras & ~IXR_CAMP_LIGHTS) | (v ? IXR_CAMP_LIGHTS : 0); break;
+        case R_LAST_BOOST: d.infectionExtras = (d.infectionExtras & ~IXR_LAST_BOOST) | (v ? IXR_LAST_BOOST : 0); break;
+        case R_PARANOIA: d.infectionExtras = (d.infectionExtras & ~(3 * IXR_PARANOIA)) | std::clamp(v, 0, 3) * IXR_PARANOIA; break;
         default: if (id >= R_POWER0 && id < R_POWER0 + IPW_COUNT) d.infectionPowers = (d.infectionPowers & ~(1 << (id - R_POWER0))) | ((v ? 1 : 0) << (id - R_POWER0)); break;
     }
 }
@@ -81,6 +86,16 @@ struct MatchModalAccess : uikit::Screen {
         if (infection) {
             Rule& r = add(R_RESPAWNS, "ZOMBIE RESPAWNS", "How many times each zombie may come back in one round. During a match this counts from the next round.", &Config::infectionRespawns);
             for (int i = 0; i <= INFECTION_MAX_RESPAWNS; i++) r.options.push_back(std::to_string(i));
+            const auto extra = [&](int id, const char* label, const char* help, int now, int applied, int standard) -> Rule& {
+                Rule p; p.id = id; p.label = label; p.help = help; p.index = now; p.changed = now != standard; p.pending = now != applied;
+                out.push_back(p); return out.back();
+            };
+            const auto bit = [](const Config& c, int b) { return c.infectionExtras & b ? 1 : 0; };
+            const auto wait = [](const Config& c) { return c.infectionExtras / IXR_PARANOIA & 3; };
+            extra(R_MUSIC_BOX, "MUSIC BOX", "Each infected may throw one Music Box per match. It blinds nearby humans every 8 seconds for 24 seconds until somebody carries it away. Never against the last survivor.", bit(d, IXR_MUSIC_BOX), bit(a, IXR_MUSIC_BOX), 1);
+            extra(R_PARANOIA, "PARANOIA", "Humans who stay inside one 10 metre area this long see their teammates as infected for 10 seconds, and again after every further period.", wait(d), wait(a), 2).options = {"OFF", "AFTER 30 SECONDS", "AFTER 1 MINUTE", "AFTER 2 MINUTES"};
+            extra(R_CAMP_LIGHTS, "CAMPING WEAKENS LIGHTS", "After 30 seconds inside one 10 metre area, flashlights fail more often and new flares burn half as long.", bit(d, IXR_CAMP_LIGHTS), bit(a, IXR_CAMP_LIGHTS), 1);
+            extra(R_LAST_BOOST, "LAST SURVIVOR BOOST", "The last survivor gets endless stamina, flares that recharge, and a flashlight nobody can put out. No Mind Controller while two or more infected hunt them.", bit(d, IXR_LAST_BOOST), bit(a, IXR_LAST_BOOST), 1);
             static const char* const names[IPW_COUNT] = {"ANTIDOTE GUN", "LAST STAND", "SIREN", "UV LAMP", "ALPHA", "BLACKOUT", "CORPSE NEST"};
             for (int i = 0; i < IPW_COUNT; i++) {
                 Rule p; p.id = R_POWER0 + i; p.label = std::string("POWER: ") + names[i];

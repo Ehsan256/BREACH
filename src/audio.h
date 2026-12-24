@@ -44,6 +44,7 @@ enum SoundId {
     SND_BODY_SLIDE, SND_MANTLE, SND_BASH_SWING, SND_BASH_HIT,     // movement and gun bash (synthesized)
     SND_RACE_ENGINE, SND_RACE_NITRO, SND_RACE_WIND, SND_RACE_SKID, SND_RACE_TIRE,
     SND_RACE_BEEP, SND_RACE_HORN, SND_RACE_RAIL, SND_RACE_HOOK, SND_RACE_WOOD,
+    SND_MUSIC_BOX,      // one plucked tine; the Music Box pitches it into a tune
     SND_COUNT
 };
 SoundId weaponFireSound(int weapon);
