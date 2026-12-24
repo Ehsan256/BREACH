@@ -2199,6 +2199,7 @@ void Game::updateViewmodel(float dtIn) {
             const Vec3 wrist=left.glove.transformPoint({});const Mat4 fit=Mat4::translation(wrist)*rotation*Mat4::translation(-wrist);
             left.glove=fit*left.glove;vm.handM=fit*vm.handM;
             if(left.contact==WHC_MAGAZINE)vm.magM=fit*vm.magM;
+            else if(handling.loaderOn)handling.loader=fit*handling.loader;   // a revolver carries its speedloader, not magM
         }
     }
     // Free hands still obey the same arm span as a held weapon. Fit the entire
