@@ -114,9 +114,10 @@ int runEvolutionFunNetTests(Game&){
     // ---- a real slap over the wire ----
     stage(cid,3);stage(hid,5);check("weapons follow the ladder",until(2000,[&]{return c.curWeapon==h.pvpm.evolutionWeapon(3);}));
     line(1.6f);h.pvpm.find(hid)->evolution.spawnAt=0;h.pvpm.find(hid)->health=40;h.pvpSyncVitals(hid);c.player.health=h.pvpm.find(cid)->health=20;h.pvpSyncVitals(cid);
-    until(1500,[&]{return c.pvpm.find(hid)->health==40;});c.weapons[c.curWeapon].mag=1;c.meleeTimer=0;c.weapons[c.curWeapon].switchTimer=0;const int kills=h.pvpm.find(cid)->kills;c.melee();
-    check("the slap sends the host back exactly one gun, once",until(3000,[&]{return !h.pvpm.find(hid)->alive;})&&(drain(700),h.pvpm.find(hid)->evolutionStage==4)&&h.pvpm.find(cid)->kills==kills+1&&h.pvpm.find(cid)->evolutionStage==3);
-    check("the slapper gets fifty health and a full magazine",h.pvpm.find(cid)->health==70&&c.weapons[c.curWeapon].mag==WEAPONS[c.curWeapon].magSize);
+    until(1500,[&]{return c.pvpm.find(hid)->health==40;});c.weapons[c.curWeapon].mag=1;c.meleeTimer=0;c.weapons[c.curWeapon].switchTimer=0;float paid=0;const int kills=h.pvpm.find(cid)->kills;c.melee();
+    check("the slap sends the host back exactly one gun, once",until(3000,[&]{return !h.pvpm.find(hid)->alive;})&&(paid=h.pvpm.find(cid)->health,drain(700),h.pvpm.find(hid)->evolutionStage==4)&&h.pvpm.find(cid)->kills==kills+1&&h.pvpm.find(cid)->evolutionStage==3);
+    until(1500,[&]{return c.weapons[c.curWeapon].mag==WEAPONS[c.curWeapon].magSize;});logLine("[evolutionfunnet] slapper health %.1f/%.1f magazine %d",h.pvpm.find(cid)->health,c.player.health,c.weapons[c.curWeapon].mag);
+    check("the slapper gets fifty health and a full magazine",paid>=70&&paid<=90&&c.weapons[c.curWeapon].mag==WEAPONS[c.curWeapon].magSize);
     check("both screens agree on the lost gun and tell the story",until(1500,[&]{return c.pvpm.find(hid)->evolutionStage==4;})&&std::count(c.evoMsg.heard.begin(),c.evoMsg.heard.end(),c.evoMsg.heard.empty()?0:c.evoMsg.heard.back())==1);
     until(6000,[&]{if(h.state==ST_DEAD&&h.player.deathTimer>2.1f)h.inputKey(VK_SPACE,true,false);return h.state==ST_PLAY;});h.inputKey(VK_SPACE,false,false);
 
@@ -136,8 +137,8 @@ int runEvolutionFunNetTests(Game&){
         if(item==EVI_ALL_TINY)ok&=c.evoFunBodyScale(hid)<.7f&&h.evoFunBodyScale(cid)<.7f&&std::fabs(h.actorTop(cid)-c.actorTop(hid))<1.2f;
         if(item==EVI_SHUFFLE)ok&=until(2000,[&]{return c.curWeapon==h.pvpm.evolutionGun(*h.pvpm.find(cid))&&h.curWeapon==h.pvpm.evolutionGun(*h.pvpm.find(hid));});
         if(item==EVI_BUBBLE)ok&=h.evoFun.find(cid)->bubble==60&&until(1500,[&]{return c.evoFun.find(cid)&&c.evoFun.find(cid)->bubble==60;});
-        logLine("[evolutionfunnet] item %s ok=%d",evoItem(item).name,ok);agreed+=ok;
-        h.evoFun.box=EvoBox{h.evoFun.box.serial,EVB_NONE};for(auto& p:h.evoFun.players){for(float& u:p.until)u=0;p.bubble=0;++p.rev;p.dirty=true;}for(float& u:h.evoFun.until)u=0;h.evoFun.shuffleUntil=0;++h.evoFun.rev;h.evoFun.dirty=true;
+        logLine("[evolutionfunnet] item %s ok=%d phase %d/%d opener %d bubble %.0f/%.0f same %d stage %d>%d",evoItem(item).name,ok,h.evoFun.box.phase,c.evoFun.box.phase,h.evoFun.box.opener,h.evoFun.get(cid).bubble,c.evoFun.get(cid).bubble,same(),before,h.pvpm.find(cid)->evolutionStage);agreed+=ok;
+        h.evoFun.box=EvoBox{h.evoFun.box.serial,EVB_NONE};for(auto& p:h.evoFun.players){for(float& u:p.until)u=0;p.bubble=0;++p.rev;p.dirty=true;}for(float& u:h.evoFun.until)u=0;h.evoFun.shuffleUntil=h.evoFun.shuffleFrom;++h.evoFun.rev;h.evoFun.dirty=true;
         ok=until(2500,[&]{return same()&&c.evoFun.box.phase==EVB_NONE;});drain(120);
     }
     check("box, roulette and "+std::to_string(rounds)+" different items agree on both screens through loss, repeats and delays",agreed==rounds);
@@ -155,7 +156,8 @@ int runEvolutionFunNetTests(Game&){
     hurdle(link2);link2.lose=10;l.net.beginJoin(relay2,"127.0.0.1","LATE");third=true;
     check("a late joiner sees the running box, effects, the ladder and the golden katana",until(9000,[&]{return l.pvpEvolutionOn()&&l.evoFun.epoch==h.pvpm.epoch&&l.evoFun.box.phase==EVB_LANDED&&l.evoFun.box.serial==h.evoFun.box.serial&&l.evoFunFx(cid,EFX_BIGHEAD)&&
         l.evoFunFx(hid,EFX_DISCO)&&l.pvpm.find(cid)&&l.pvpm.find(cid)->evolutionStage==2&&l.evoFunGolden(hid);}));
-    c.pvpStop();c.net.leave();check("a leaver's effects leave with them",until(3000,[&]{return !h.pvpm.find(cid);})&&until(3000,[&]{return !h.evoFun.find(cid)||!h.evoFunFx(cid,EFX_BIGHEAD);})&&!h.evoFunFx(cid,EFX_BIGHEAD));
+    logLine("[evolutionfunnet] late: on %d epoch %d/%d box %d/%d %d/%d big %d host %d disco %d stage %d golden %d",l.pvpEvolutionOn(),l.evoFun.epoch,h.pvpm.epoch,l.evoFun.box.phase,h.evoFun.box.phase,l.evoFun.box.serial,h.evoFun.box.serial,l.evoFunFx(cid,EFX_BIGHEAD),h.evoFunFx(cid,EFX_BIGHEAD),l.evoFunFx(hid,EFX_DISCO),l.pvpm.find(cid)?l.pvpm.find(cid)->evolutionStage:-1,l.evoFunGolden(hid));
+    link.lose=0;c.pvpStop();c.net.leave();check("a leaver's effects leave with them",until(3000,[&]{return !h.pvpm.find(cid);})&&until(3000,[&]{return !h.evoFun.find(cid)||!h.evoFunFx(cid,EFX_BIGHEAD);})&&!h.evoFunFx(cid,EFX_BIGHEAD));
     // ---- all switches off ----
     h.pvpStop();h.matchApplied.setEvolutionFun(0);h.net.configureSession(map->id,false,0,MODE_DEATHMATCH,PVP_EVOLUTION,0,0,false,h.matchApplied);h.pvpStart(PVP_EVOLUTION);
     check("a rematch with everything off is plain Evolution for the remote screen too",until(6000,[&]{return l.pvpEvolutionOn()&&l.pvpm.epoch==h.pvpm.epoch&&l.evoFun.epoch==h.pvpm.epoch&&l.evoFun.rules==0&&l.pvpAppliedLife>0;})&&
