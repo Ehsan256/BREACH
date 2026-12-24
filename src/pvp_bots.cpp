@@ -495,6 +495,7 @@ void Game::updatePvpBots(float dt) {
             Vec3 toward=target->pos-e.pos;toward.y=0;toward=length2(toward)>.01f?normalize(toward):Vec3(0,0,1);
             sidestep=(Vec3(-toward.z,0,toward.x)*mind.strafeDir+toward*(nearest>ideal?.35f:0.f))*(2.4f+1.6f*skill.strafe);
             if(pvpEvolutionOn())sidestep=sidestep*evoFunSpeed(bot->id);
+            sidestep=sidestep*rocketRiotMoveScale();
             // Never sidestep off a ledge or into a wall.
             const Vec3 ahead=e.pos+(length2(sidestep)>.01f?normalize(sidestep)*.7f:Vec3());
             if(std::fabs(groundHeightAt(ahead.x,ahead.z,.34f,e.pos.y,STEP_HEIGHT)-e.pos.y)>.7f||circleBlocked(ahead.x,ahead.z,e.pos.y,.36f,1.82f,STEP_HEIGHT)) {
