@@ -298,13 +298,19 @@ int runOperatorHandsTests(Game&) {
 
         // Every receiver has different lowering/equip geometry. Check the
         // shared gestures from each weapon, including the two-handed katana.
-        setup(weapon);for(int frame=0;frame<30;frame++)tick();g.melee();
-        bool meleeSeen=false,meleeValid=true;
+        setup(weapon);for(int frame=0;frame<30;frame++)tick();
+        // Guns strike with the weapon itself: no knife hand, and the receiver has
+        // to travel and come home. The katana and the rest keep their own swing.
+        const bool bash=g.gunBashWeapon();const Vec3 rest=g.vm.model.transformPoint({});float travel=0;g.melee();
+        bool meleeSeen=false,meleeValid=true,knife=false;
         for(int frame=0;frame<100;frame++) {
-            tick();const bool visible=weapon==W_KATANA?g.meleeTimer>0:g.vm.handling.knifeHand.on;
-            if(visible){meleeSeen=true;meleeValid&=valid(handlingSample(g.vm.handling),frame%20==0);}
+            tick();knife|=g.vm.handling.knifeHand.on;
+            const bool visible=bash||weapon==W_KATANA?g.meleeTimer>0:g.vm.handling.knifeHand.on;
+            if(visible){meleeSeen=true;meleeValid&=valid(handlingSample(g.vm.handling),frame%20==0);travel=std::max(travel,length(g.vm.model.transformPoint({})-rest));}
         }
-        named("melee raises the correct blade grip and returns without stretching the arms",meleeSeen&&meleeValid&&g.meleeTimer==0&&g.weapons[weapon].mag==def.magSize);
+        if(bash)meleeValid&=!knife&&travel>.03f&&length(g.vm.model.transformPoint({})-rest)<.01f;
+        if(!meleeSeen||!meleeValid)logLine("[operatorhandstest] melee skin%d weapon%d bash%d seen%d knife%d travel%.4f home%.4f",skin,weapon,int(bash),int(meleeSeen),int(knife),travel,length(g.vm.model.transformPoint({})-rest));
+        named("melee strikes with the correct grip and returns without stretching the arms",meleeSeen&&meleeValid&&g.meleeTimer==0&&g.weapons[weapon].mag==def.magSize);
         setup(weapon);for(int frame=0;frame<30;frame++)tick();g.grenadeType=GT_FRAG;g.grenades=2;g.throwGrenade();
         bool throwSeen=false,throwValid=true;
         for(int frame=0;frame<100;frame++) {
@@ -461,9 +467,9 @@ int runOperatorHandsTests(Game&) {
     special("switch keeps outgoing hand contact then draws the new gun without changing ammunition",captured&&!g.vm.handling.holster&&g.curWeapon==W_DEAGLE&&g.weapons[W_M4].mag==oldMag&&g.weapons[W_DEAGLE].mag==7&&valid(handlingSample(g.vm.handling),true));
 
     setup(W_M4);for(int frame=0;frame<30;frame++)tick();g.melee();
-    bool knifeSeen=false,knifeValid=true;
-    for(int frame=0;frame<100;frame++) {tick();if(g.vm.handling.knifeHand.on){knifeSeen=true;knifeValid&=valid(handlingSample(g.vm.handling),frame%15==0);}}
-    special("actual melee uses the selected knife hand with fixed-length arms and returns to the gun",knifeSeen&&knifeValid&&!g.vm.handling.knifeHand.on&&g.weapons[W_M4].mag==WEAPONS[W_M4].magSize);
+    bool bashSeen=false,bashValid=g.gunBashWeapon();
+    for(int frame=0;frame<100;frame++) {tick();if(g.meleeTimer>0){bashSeen=true;bashValid&=!g.vm.handling.knifeHand.on&&valid(handlingSample(g.vm.handling),frame%15==0);}}
+    special("actual melee keeps both hands on the gun with fixed-length arms and returns to ready",bashSeen&&bashValid&&g.meleeTimer==0&&!g.vm.handling.knifeHand.on&&g.weapons[W_M4].mag==WEAPONS[W_M4].magSize);
 
     for(int type:{GT_FRAG,GT_FLASH,GT_SMOKE}) {
         setup(0);g.grenadeType=type;g.grenades=g.flashGren=g.smokeGren=2;
