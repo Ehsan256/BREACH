@@ -25,6 +25,10 @@ struct Config {
     bool infiniteAmmo = false;
     bool evolutionDogs = false; // host choice before deploy: tracker dogs replace recon drones
     bool evolutionChaos = false;  // opt-in Evolution events; locked after deploy, retained by rematch
+    bool evolutionSlap = true;    // Evolution fun rules: also chosen before deploy and kept for the rematch
+    bool evolutionGold = true;
+    bool evolutionBox = true;
+    bool evolutionBoost = true;
     int evolutionGunsPerRotation = 20; // host lobby choice: 20, 30 or 40; two rotations, then katana
     int infectionPreset = 0;
     int infectionRespawns = 20;   // host choice: respawns each zombie gets per round (0..20)
@@ -41,6 +45,8 @@ struct Config {
     float staminaScale() const { return stamina >= STAMINA_INFINITE ? 0.f : stamina <= 0 ? 1.f : 100.f / (float)stamina; }
     bool staminaNone() const { return stamina <= STAMINA_NONE; }
     bool staminaInfinite() const { return stamina >= STAMINA_INFINITE; }
+    int evolutionFun() const { return (evolutionSlap ? 1 : 0) | (evolutionGold ? 2 : 0) | (evolutionBox ? 4 : 0) | (evolutionBoost ? 8 : 0); }   // EvoFunRule bits (pvp_evolution.h)
+    void setEvolutionFun(int bits) { evolutionSlap = bits & 1; evolutionGold = (bits & 2) != 0; evolutionBox = (bits & 4) != 0; evolutionBoost = (bits & 8) != 0; }
     void clamp();
     bool godActive() const { return cheats && godMode; }
     bool operator==(const Config& o) const;

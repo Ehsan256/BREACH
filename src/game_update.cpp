@@ -350,7 +350,7 @@ void Game::update(float dt) {
     if(demo)operatorHandsNativeProbe(*this,dt);
     if(demo)palaceNativeProbe(*this,dt);
     if(demo)trainNativeProbe(*this,dt);
-    if(demo)deathRaceNativeProbe(*this,dt);
+    if(demo||!shotPath.empty())deathRaceNativeProbe(*this,dt);
     trainPresentationUpdate(dt);
     if(demo)palaceStructureNativeProbe(*this,dt);
     if(demo)rocketRiotNativeProbe(*this,dt);
@@ -364,6 +364,7 @@ void Game::update(float dt) {
     if(demo)evolutionChaosNativeProbe(*this,dt);
     if(demo)evolutionDogProbe(*this,dt);
     if(demo)evoReplayNativeProbe(*this,dt);
+    if(demo)evolutionFunNativeProbe(*this,dt);
     gunshipUpdate(dt);
     antiAirUpdate(dt);
     fieldUpgradeTick(dt);
@@ -386,6 +387,10 @@ void Game::update(float dt) {
             m=finale?MUSIC_BOSS:MUSIC_COMBAT;
             ti=finale?1.f:race.potato.carrier>=0?.80f:.35f;
             if(state==ST_PAUSE)ti*=.3f;
+        }
+        else if (evoFunOn() && state != ST_DEAD && evoFunFx(pvpLocalId(), EFX_DISCO)) m = MUSIC_OFF;      // the disco brings its own band
+        else if (evoFunOn() && std::any_of(pvpm.pl.begin(), pvpm.pl.end(), [&](const PvpPlayer& p) { return evoFunGolden(p.id); })) {
+            m = MUSIC_BOSS; ti = state == ST_PAUSE ? .25f : .85f;                                         // the golden katana chase
         }
         else if (gameMode == MODE_EXTRACTION) {
             float danger = 0;
@@ -708,7 +713,7 @@ void Game::updatePlayerMotion(float dt) {
     if(infectionOn())moveScale*=pvpm.infectionSpeed(pvpLocalId());
     if(stimT>0)moveScale*=1.14f;
     if(christmasOn())moveScale*=christmas.moveScale(pvpLocalId());
-    moveScale*=pvpm.evolutionRushScale(pvpLocalId())*riotSpeed*trav.speedMul;     // trav: shallow water slowdown (1.0 elsewhere)
+    moveScale*=evoFunSpeed(pvpLocalId())*riotSpeed*trav.speedMul;     // trav: shallow water slowdown (1.0 elsewhere)
     const float sprintTop=gait.sprint*modesSprintMul()*moveScale;
     player.slideCooldown=std::max(0.f,player.slideCooldown-dt);
     player.slideT=std::max(0.f,player.slideT-dt);
@@ -778,6 +783,7 @@ void Game::updatePlayerMotion(float dt) {
     if(infectionFlying(pvpLocalId()))player.eyeTarget=infectionHarpyEye(!player.onGround);
     if(stalker)player.eyeTarget=INFECTION_STALKER_EYE;
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(p&&p->status==HUNT_DOWNED)player.eyeTarget=.56f;}
+    if(evoFunBodyScale(pvpLocalId())<1)player.eyeTarget=std::max(.82f,player.eyeTarget*.62f);   // pocket size: a lower view, the walking body stays the same
     // M5: standing, crouching and sliding take a fixed time. Other eye targets (downed, flying) keep the spring.
     if(modern&&!disguised&&!(huntOn()&&hunt.find(pvpLocalId())&&hunt.find(pvpLocalId())->status==HUNT_DOWNED)) {
         if(player.eyeTarget!=motion.eyeGoal){motion.eyeGoal=player.eyeTarget;motion.eyeFrom=player.eye;motion.eyeAge=0;}
@@ -921,11 +927,12 @@ void Game::updatePlayerMotion(float dt) {
         return;
     }
 
-    const float GRAVITY = 20.0f*evolutionChaosGravityScale()*rocketRiotGravityScale()*(harpy?INFECTION_HARPY_GRAVITY:1.f), JUMP_SPEED = harpy?INFECTION_HARPY_JUMP:modern?tune.jumpSpeed:rocketRiotJumpSpeed();
-    const float GROUND_ACCEL = modern?tune.accel:refined?10.0f:6.0f, AIR_ACCEL = harpy?3.8f:12.0f, AIR_WISH_CAP = harpy?maxSpeed:0.76f;
+    const float GRAVITY = 20.0f*evoFunGravity(pvpLocalId())*rocketRiotGravityScale()*(harpy?INFECTION_HARPY_GRAVITY:1.f), JUMP_SPEED = harpy?INFECTION_HARPY_JUMP:modern?tune.jumpSpeed:rocketRiotJumpSpeed();
+    const float grip = evoFunGrip(pvpLocalId());          // ice shoes, slippery floor
+    const float GROUND_ACCEL = (modern?tune.accel:refined?10.0f:6.0f)*(grip<1?.28f:1.f), AIR_ACCEL = harpy?3.8f:12.0f, AIR_WISH_CAP = harpy?maxSpeed:0.76f;
     const auto* movementActor=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
     const bool runner=movementActor&&movementActor->team==INFECTION_INFECTED&&movementActor->infection.kind==INFECTION_RUNNER;
-    const float FRICTION = modern?tune.friction:refined?8.5f:6.0f, STOP_SPEED = modern?tune.stopSpeed:1.9f*riotSpeed, MAX_AIR_SPEED = (runner?16.1f:knockoutOn()?16.f:11.5f)*riotSpeed;
+    const float FRICTION = (modern?tune.friction:refined?8.5f:6.0f)*grip, STOP_SPEED = modern?tune.stopSpeed:1.9f*riotSpeed, MAX_AIR_SPEED = (runner?16.1f:knockoutOn()?16.f:11.5f)*riotSpeed;
     // fall damage: fallDamage() in collision.h (C6)
 
     float wishLen = std::min(1.0f, length(wish));
@@ -940,6 +947,7 @@ void Game::updatePlayerMotion(float dt) {
         player.vel.y=bounce;player.onGround=false;player.mantleCd=std::max(player.mantleCd,.22f);
         audio.play(SND_JUMP,.30f,0,1.1f);
     }
+    evoFunMove(dt,jumpEdge,jumpHeld,JUMP_SPEED);
     // jump (before friction so chained hops keep their speed, like Source)
     if (jump && player.onGround && player.rootT <= 0.0f) {
         float hs = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
@@ -993,7 +1001,7 @@ void Game::updatePlayerMotion(float dt) {
             // The selected speed already includes weapon, mode and water
             // modifiers. Driving sprint from the walk speed made friction
             // prevent it from reaching its intended top speed.
-            const float drive=refined?wishSpeed:5.3f*weaponMove*pvpm.evolutionRushScale(pvpLocalId())*riotSpeed;
+            const float drive=refined?wishSpeed:5.3f*weaponMove*evoFunSpeed(pvpLocalId())*riotSpeed;
             float a = std::min(add, GROUND_ACCEL * drive * dt);
             player.vel.x += wishDir.x * a;
             player.vel.z += wishDir.z * a;
@@ -1064,7 +1072,7 @@ void Game::updatePlayerMotion(float dt) {
                 audio.play(SND_LAND, lv, 0.0f, rndRange(0.94f, 1.06f));
                 audio.play((SoundId)stepSoundAt(player.pos), lv * 0.55f, 0.0f, rndRange(0.85f, 0.95f));
             }
-            if (impact > FALL_SAFE_SPEED && !rocketArenaOn() && !infectionNoFallDamage() && !flint::fallProtected(flintFallProtectT, impact))
+            if (impact > FALL_SAFE_SPEED && !rocketArenaOn() && !infectionNoFallDamage() && !evoFunSoftLanding(pvpLocalId()) && !flint::fallProtected(flintFallProtectT, impact))
                 damagePlayer(fallDamage(impact), player.pos + Vec3(0, 0.1f, 0));
             if (modern) {
                 const float penalty = locoLandPenalty(impact, tune);
@@ -1836,6 +1844,7 @@ void Game::tryFire() {
     if (isPumpWeapon(curWeapon)) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
 
     if(mounted)dshkShot();
+    else if (evoFunFx(pvpLocalId(), EFX_AMMO)) {}
     else if (rocketArenaOn() || infectionOn() || !matchApplied.infiniteAmmo) w.mag--;
     w.cooldown = weaponShotCooldown(w,curWeapon,def.rpm * (mounted ? 1.0f : upgRpmMul(curWeapon)));
     if(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)w.cooldown=christmas.stage==CHRISTMAS_SIEGE?.25f:.42f;
@@ -2361,7 +2370,7 @@ void Game::melee() {
     if (infectionOn() && (!infectionCanFight() || (infectionInfected(pvpLocalId()) && gameTime < infectionAttackAt))) return;
     if(rocketArenaOn()||(christmasOn()&&(christmas.stage!=CHRISTMAS_HUNT||!christmasCanFire())))return;
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy()||antiAir.equipBlend>.02f)return;
-    if(pvpEvolutionOn()&&curWeapon!=W_KATANA)return;
+    if(pvpEvolutionOn()&&curWeapon!=W_KATANA&&!(pvpm.evolutionFun&EVO_RULE_SLAP))return;   // the slap of shame
     if(knifeModeOn()||knifeBusy())return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !extractionActive(extractionLocalId())))return;
     if (state != ST_PLAY || player.health <= 0) return;

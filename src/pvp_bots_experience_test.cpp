@@ -77,14 +77,15 @@ int runPvpBotExperienceTests(Game&) {
             for(int i=0;i<240;i++){const float before=yaw;botTurn(yaw,velocity,PI*.5f,d,1/60.f);limited&=std::fabs(yaw-before)<=deg2rad(d.turn)/60+.0001f;peak=std::max(peak,yaw);}
             overshoots&=peak>PI*.5f+deg2rad(.5f)&&peak<PI*.5f+deg2rad(8)&&std::fabs(yaw-PI*.5f)<.01f;
             BotMind fresh,settled;settled.settle=30;
-            const float still=botHitChance(d,botAimError(d,settled,0,0,15),15);
-            improves&=botHitChance(d,botAimError(d,fresh,0,0,15),15)<still&&botHitChance(d,botAimError(d,settled,6,0,15),15)<still&&
-                botHitChance(d,botAimError(d,settled,0,3.4f,15),15)<still&&botHitChance(d,botAimError(d,settled,0,0,40),40)<still;
+            BotMind shaken=settled,recoil=settled;shaken.flinch=.3f;recoil.kick=4;
+            const float still=botAimError(d,settled,0,0,15);                     // radians
+            improves&=botAimError(d,fresh,0,0,15)>still*1.5f&&botAimError(d,settled,6,0,15)>still*1.2f&&botAimError(d,settled,0,3.4f,15)>still*1.1f&&
+                botAimError(d,settled,0,0,40)>still&&botAimError(d,shaken,0,0,15)>still*1.4f&&botAimError(d,recoil,0,0,15)>still*1.2f;
             fallible&=botHitChance(d,botAimError(d,settled,0,0,1),1)<.8f&&d.meleeHit<1;
             if(s){const auto& e=botSkillDef(s-1);ordered&=d.reaction<e.reaction&&d.turn>e.turn&&d.aimFloor<e.aimFloor&&d.settle<e.settle&&d.maxHit>e.maxHit&&d.viewHalf>e.viewHalf;}
         }
         check(limited&&overshoots,"turn rate is capped and settles after a slight overshoot");
-        check(improves,"aim settles over time and suffers from target speed, own movement and distance");
+        check(improves,"aim settles over time and suffers from target speed, own movement, distance, recoil and being hit");
         check(ordered&&fallible,"every skill level is better than the last and even the hardest misses");
     }
     // The bot is pinned in place, so only its senses, turning and trigger decide.
@@ -118,7 +119,7 @@ int runPvpBotExperienceTests(Game&) {
         landed[s]=g.pvpm.find(20)->hits-hitsBefore;accuracy[s]=landed[s]/(float)std::max(1,shots()-shotsBefore);
         logLine("[experiencetest] bot skill %d at 10 m: %d hits, accuracy %.2f",s,landed[s],accuracy[s]);
     }
-    check(landed[0]>0&&landed[0]*2<landed[3]&&landed[0]<landed[1]&&landed[1]<landed[3]&&accuracy[0]<.5f&&accuracy[3]<.9f,
+    check(landed[0]>0&&landed[0]*2<landed[3]&&landed[0]<landed[1]&&landed[1]<landed[3]&&accuracy[0]<.5f&&accuracy[1]<.75f&&accuracy[3]<.93f,
         "easy bots land far fewer shots than experts and nobody is perfect");
 
     // Human respawns require an explicit request; bots retain automatic lifecycle.

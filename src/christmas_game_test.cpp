@@ -53,8 +53,8 @@ int runChristmasGameTests(Game&){
     g.christmasRt.botShot=0;
     for(int volley=0;volley<40&&!g.lineOfSight(botMuzzle,sheltered+Vec3(0,1,0));++volley){g.gameTime+=.56f;g.christmasBots(.56f);coverProtected&=g.player.health==100;}
     check("bot Santa opens real shelter layers without hitting a cookie through cover",startedSheltered&&coverProtected&&brokenCells()>beforeBroken&&!g.circleBlocked(sheltered.x,sheltered.z,0,.36f,1.8f,0)&&g.lineOfSight(botMuzzle,sheltered+Vec3(0,1,0)));
-    g.gameTime+=.56f;g.christmasBots(.56f);
-    check("a subsequent bot attack damages the cookie through the actual breach",g.player.health==82);
+    int volleys=0;for(;volleys<60&&g.player.health==100;++volleys){g.gameTime+=.56f;g.christmasBots(.56f);}
+    check("later bot attacks damage the cookie through the actual breach, one volley at a time",volleys<60&&g.player.health==82);
     g.christmasRt.botShot=10000;g.player.health=g.pvpm.find(local)->health=100;
     const int departed=71;g.christmas.admit(departed);g.christmasReconcile();
     g.christmas.disconnect(departed);g.christmasReconcile();

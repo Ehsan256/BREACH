@@ -393,7 +393,7 @@ int Game::runMenuTests() {
         t.net.leave();t.netChoice=0;t.state=ST_MENU;t.msUi.open=false;t.pvpBotCount=2;
         std::string wrong;
         for(int mode=0;mode<PVP_COUNT;mode++) {
-            if(pvpModeRetired(mode)||mode==PVP_INFECTION||modeUse(MODE_DEATHMATCH,mode).needsPlayers)continue;
+            if(pvpModeRetired(mode)||mode==PVP_INFECTION)continue;
             const int map=modeMapFor((int)t.mapIndex,MODE_DEATHMATCH,mode);
             const bool started=t.msChangeMatch(mode,0,map);
             if(!started||!t.pvpOn()||t.pvpm.mode!=mode||(int)t.mapIndex!=map||t.pvpSel!=mode)wrong+=std::string(wrong.empty()?"":", ")+PVP_MODE_NAMES[mode];

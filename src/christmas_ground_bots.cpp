@@ -25,7 +25,12 @@ void Game::christmasGroundBots(float dt){
                 if(cp.cookieMag[cp.cookieGun-1]==0&&cp.gunReload<=0)request(1,0,{0,0,-1});
                 const auto* santa=christmas.find(christmas.santaId);if(!santa)continue;
                 const Vec3 aim=santa->pos+Vec3(0,1.2f,0)-(cp.pos+Vec3(0,1.4f,0));
-                if(cp.gunCooldown<=0&&cp.gunReload<=0&&lineOfSight(cp.pos+Vec3(0,1.4f,0),santa->pos+Vec3(0,1.2f,0)))request(0,0,normalize(aim));
+                auto& pause=christmasRt.botWait[cp.id];pause=std::max(0.f,pause-dt);
+                if(pause<=0&&cp.gunCooldown<=0&&cp.gunReload<=0&&lineOfSight(cp.pos+Vec3(0,1.4f,0),santa->pos+Vec3(0,1.2f,0))) {
+                    const auto& s=botSkillDef(pvpBotSkill(cp.id));const float wide=length(aim)*s.aimFloor*3;auto dice=[&]{return hashf(++christmasRt.botDice*7919u+cp.id)*2-1;};
+                    request(0,0,normalize(aim+Vec3(dice()*wide,dice()*wide*.5f,dice()*wide)));
+                    if(dice()>.6f)pause=s.pauseMin+(s.pauseMax-s.pauseMin)*std::fabs(dice());   // about five rounds a burst
+                }
                 if(length(aim)<9)walk(cp,christmasHouseSpawn(cp.id)+Vec3(cp.id%2?3.f:-3.f,0,7),5);
                 if(cp.guardCooldown<=0&&length(aim)<16)christmas.useAbility(cp.id,cp.lastRequest+1,3);
             }
@@ -55,13 +60,17 @@ void Game::christmasGroundBots(float dt){
     if(christmas.stage==CHRISTMAS_KINGDOM&&santa->pos.z<CHRISTMAS_HOUSE_BACK_Z+4)destination={0,0,CHRISTMAS_HOUSE_BACK_Z+5};
     walk(*santa,destination,christmas.moveScale(santa->id)*(christmas.santaFreeze>0?2.5f:7.4f));
     christmasRt.botShot-=dt;if(christmasRt.botShot>0||christmas.santaFreeze>0)return;
-    christmasRt.botShot=christmas.stage==CHRISTMAS_SIEGE?.55f:.65f;
+    const float interval=christmas.stage==CHRISTMAS_SIEGE?.55f:.65f;christmasRt.botShot=interval;
     const Vec3 eye=santa->pos+Vec3(0,1.4f,0),aim=(entering?destination+Vec3(0,1.4f,0):target->pos+Vec3(0,1.05f,0))-eye;const float range=length(aim);if(range>80||range<.01f)return;
     const Vec3 direction=aim/range;float wall=range,structureDistance=range;Vec3 normal;rayBallistic(eye,direction,range,wall,normal);
     const int piece=structureRay(eye,direction,std::min(range,wall+.003f),structureDistance);
     if(piece>=0){structureDamage(piece,35,eye);structureSync(true);addTracer(eye,eye+direction*structureDistance);}
     else if(entering)return;
-    else if(lineOfSight(eye,target->pos+Vec3(0,1.05f,0))){pvpDamage(santa->id,target->id,christmas.stage==CHRISTMAS_SIEGE?CHRISTMAS_SIEGE_RIFLE_DAMAGE:12.f,false,eye,christmas.stage==CHRISTMAS_SIEGE?W_M4:W_DEAGLE);addTracer(eye,target->pos+Vec3(0,1.05f,0));}
+    else if(lineOfSight(eye,target->pos+Vec3(0,1.05f,0))){
+        const bool lands=christmasRt.botShotLands(target->id,pvpBotSkill(santa->id),range,interval);
+        if(lands)pvpDamage(santa->id,target->id,christmas.stage==CHRISTMAS_SIEGE?CHRISTMAS_SIEGE_RIFLE_DAMAGE:12.f,false,eye,christmas.stage==CHRISTMAS_SIEGE?W_M4:W_DEAGLE);
+        addTracer(eye,target->pos+Vec3(0,1.05f,0)+(lands?Vec3():Vec3(-direction.z,0,direction.x)*(christmasRt.botDice&1?1.1f:-1.1f)));
+    }
     audio.playAt(christmas.stage==CHRISTMAS_SIEGE?SND_RIFLE:SND_PISTOL,eye,cameraPos(),cameraRight(),.6f);
     for(auto& e:enemies)if(e.pvpBotId==santa->id){e.yaw=std::atan2(-direction.x,-direction.z);e.operatorPitch=std::asin(clampf(direction.y,-1,1));e.operatorWeapon=christmas.stage==CHRISTMAS_SIEGE?W_M4:W_DEAGLE;break;}
 }

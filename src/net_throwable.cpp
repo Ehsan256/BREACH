@@ -357,7 +357,7 @@ void Game::throwPump() {
             if(worldWarOn()&&(g.impact||(g.type!=GT_FRAG&&g.type!=GT_SMOKE&&g.type!=GT_AIR))){reject();continue;}
             if(pvpEvolutionOn()) {
                 const auto* assigned=pvpm.find(p->id);
-                if(!assigned||!assigned->alive||pvpm.over||!g.impact||g.type!=GT_FRAG||pvpm.evolutionWeapon(assigned->evolutionStage)!=p->weapon||WEAPONS[p->weapon].kind!=2){reject();continue;}
+                if(!assigned||!assigned->alive||pvpm.over||!g.impact||g.type!=GT_FRAG||pvpm.evolutionGun(*assigned)!=p->weapon||WEAPONS[p->weapon].kind!=2){reject();continue;}
             }
             // A moving seat trails on the client: widen with speed, as for bullets.
             const auto* seat=deathRaceOn()?deathRaceVehicle(ev.sender):nullptr;

@@ -993,7 +993,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     }
     if(seated>0) {hp=lerpf(hp,-.42f,seated);hy*=1-seated;hr*=1-seated;}
     // Scale the head, helmet, type gear and face together about the neck attachment.
-    Mat4 headM = torsoM * T(0, 0.51f, 0) * RX(hp) * RY(hy) * RZ(hr) * scaleM(0.78f, 0.78f, 0.78f);
+    Mat4 headM = torsoM * T(0, 0.51f, 0) * RX(hp) * RY(hy) * RZ(hr) * scaleM(0.78f * e.headScale, 0.78f * e.headScale, 0.78f * e.headScale);
     if(e.worldWarFaction>=0)emit(headM,P_WW_ALLIES+(e.worldWarFaction==1?1:0));
     else if (op >= 0 && op < SKIN_COUNT) emit(headM, P_OP_GHOST + op);
     else {

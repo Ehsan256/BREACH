@@ -14,7 +14,9 @@ const char* const UI_ICON_NAMES[ICON_COUNT] = {
     "ping_enemy", "ping_move", "ping_item", "ping_danger",
     "skull", "health", "armor", "armor_break", "ammo", "stamina", "lock", "check", "arrow",
     "pad_start", "pad_back", "pad_dpad_up", "pad_dpad_down", "pad_dpad_left", "pad_dpad_right",
-    "shock", "emp", "stim", "ammo_crate"
+    "shock", "emp", "stim", "ammo_crate",
+    "evo_hand", "evo_crown", "evo_gift", "evo_chicken", "evo_jetpack", "evo_disco", "evo_cup", "evo_moon", "evo_snow", "evo_bubble",
+    "evo_party", "evo_trophy", "evo_bighead", "evo_tiny", "evo_eye", "evo_swap", "evo_dice", "evo_clock", "evo_hic", "evo_spring"
 };
 
 namespace {

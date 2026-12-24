@@ -29,7 +29,7 @@ int runEvolutionReplayTests(Game&) {
     check("bounded recorder retains only the last three seconds",g.evoReplay.history.size()>35&&g.evoReplay.history.size()<=EVO_REPLAY_FRAMES&&g.evoReplay.history.back().time-g.evoReplay.history.front().time<=3.001f);
     const auto recorded=g.evoReplay.history.back();
     check("recorder uses actual local and offline bot transforms and animation",recorded.actors.size()==2&&length(recorded.actors[0].pos-g.player.pos)<.001f&&recorded.actors[1].phase==g.enemies[0].animPhase&&recorded.actors[0].weaponPose.flags&WP_MELEE);
-    g.gameTime+=.025f;g.pvpm.t+=.025f;g.meleeTimer=.125f;
+    g.gameTime+=.025f;g.pvpm.t+=.025f;g.meleeTimer=.125f;g.pvpm.find(botId)->health=55;   // already hurt: a katana needs two hits from full health
     const bool lethal=g.pvpDamage(id,botId,1000,false,g.player.pos,W_KATANA);
     check("real validated winning Katana damage freezes the replay through the kill hook",lethal&&g.pvpm.over&&g.pvpm.winnerPlayer==id&&g.evoReplay.ready&&evoReplayValid(g.evoReplay.clip));
     if(!g.evoReplay.ready)return finish();

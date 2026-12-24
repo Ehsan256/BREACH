@@ -66,6 +66,7 @@ void Game::deathRaceUpdate(float dt){
     if(!raceRt.pending.empty()){auto pending=std::move(raceRt.pending);raceRt.pending.clear();deathRaceRead(0,pending);}
     std::vector<DeathRaceActor> actors;
     if(authority){
+        deathRaceBots(dt);
         // Preserve chosen teams whenever possible. A third member is moved to
         // the other car before roles are assigned; no one receives a ghost seat.
         int counts[2]={0,0};int present=0;for(const auto& p:pvpm.pl)present+=p.present&&p.connected;
@@ -233,7 +234,7 @@ bool Game::deathRaceRead(int sender,const std::string& line){
 bool Game::deathRaceRayPlayer(int id,const Vec3& ro,const Vec3& rd,float maximum,float& hit,bool& head)const{
     const auto* c=deathRaceVehicle(id,true);const auto* p=pvpm.find(id);if(!c||!p||!p->alive||c->respawn>0)return false;
     const Vec3 root=deathRaceBody(id,true);float best=maximum,a,b;bool found=false;
-    float yaw=c->yaw;if(id==pvpLocalId())yaw=player.yaw;else if(const auto* peer=net.findById(id))yaw=peer->rYaw;
+    float yaw=c->yaw;if(id==pvpLocalId())yaw=player.yaw;else if(const auto* bot=id>=matchset::BOT_ID_BASE?botBody(id):nullptr)yaw=bot->yaw;else if(const auto* peer=net.findById(id))yaw=peer->rYaw;
     const Mat4 inverse=Mat4::rotationY(c->yaw-yaw)*Mat4::rotationZ(-c->roll)*Mat4::rotationX(-c->pitch)*Mat4::rotationY(-c->yaw);
     const Vec3 origin=inverse.transformDir(ro-root),direction=inverse.transformDir(rd);
     // The seated pelvis is .55 above the model root; the head remains directly
@@ -274,6 +275,7 @@ bool Game::deathRaceShot(int owner,int epoch,int life,int request,int weapon,int
     Vec3 eye=deathRaceBody(owner)+Vec3(0,deathRaceEyeOffset(race.roleOf(owner)),0);armory::WeaponConfig config;config.weapon=weapon;
     float yaw=player.yaw,pitch=player.pitch;
     if(owner==pvpLocalId()){if(curWeapon!=weapon)return false;config=armoryAppearance(weapons[weapon],weapon);}
+    else if(const auto* bot=owner>=matchset::BOT_ID_BASE?botBody(owner):nullptr){if(bot->operatorWeapon!=weapon)return false;yaw=bot->yaw;pitch=bot->operatorPitch;}
     else{const auto* peer=net.findById(owner);if(!peer||peer->weapon!=weapon)return false;if(peer->armoryConfigured)config=peer->armoryConfig;yaw=peer->yaw;pitch=peer->pitch;}
     const Vec3 forward(-std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));
     // A moving seat is a snapshot behind on the client: widen with speed.

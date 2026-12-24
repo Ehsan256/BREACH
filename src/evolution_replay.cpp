@@ -100,7 +100,7 @@ EvoReplayFrame Game::evoReplayCapture(){
     EvoReplayFrame f;f.time=g.gameTime;
     for(const auto& q:g.pvpm.pl){
         if(!q.present||q.life<=0||f.actors.size()>=PVP_MAX_PLAYERS)continue;
-        EvoReplayPose p;p.id=q.id;p.life=q.life;p.pos=q.pos;p.alive=q.alive;p.weapon=g.pvpm.evolutionWeapon(q.evolutionStage);
+        EvoReplayPose p;p.id=q.id;p.life=q.life;p.pos=q.pos;p.alive=q.alive;p.weapon=g.pvpm.evolutionGun(q);
         const Enemy* animated=nullptr;
         if(q.id==g.pvpLocalId()){
             p.pos=g.player.pos;p.yaw=g.player.yaw;p.pitch=g.player.pitch;p.skin=g_set.skin;p.weapon=g.curWeapon;

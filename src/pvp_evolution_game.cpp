@@ -39,11 +39,11 @@ bool Game::pvpEvolutionAllowedWeapon(int weapon) const {
     if(worldWarOn())return worldWarCanUseWeapon(weapon,worldWarTeam());
     if(!pvpEvolutionOn())return operatorCanUseWeapon(weapon,g_set.skin);
     const auto* p=pvpm.find(pvpLocalId());
-    return p && weapon==pvpm.evolutionWeapon(p->evolutionStage);
+    return p && weapon==pvpm.evolutionGun(*p);
 }
 void Game::pvpEvolutionSyncLoadout(bool force) {
     if(!pvpEvolutionOn()){
-        evolutionStageApplied=-1;evolutionEpochApplied=0;evolutionSeedApplied=0;evolutionPromoteT=0;
+        evolutionStageApplied=evolutionGunApplied=-1;evolutionEpochApplied=0;evolutionSeedApplied=0;evolutionPromoteT=0;
         evolutionPresentationEpoch=evolutionRewardSeen=0;evolutionPulseCycle=evolutionKatanaAlarmCycle=-1;evolutionVictorySeen=false;
         evolutionStagesSeen.clear();evolutionFinalistT=evolutionVictoryT=0;evolutionFinalistName.clear();return;
     }
@@ -61,7 +61,6 @@ void Game::pvpEvolutionSyncLoadout(bool force) {
         if(seen!=evolutionStagesSeen.end()&&seen->second<pvpm.evolutionStageCount()-1&&racer.evolutionStage==pvpm.evolutionStageCount()-1&&!pvpm.over) {
             evolutionFinalistName=racer.id==pvpLocalId()?"YOU":raceName(racer.name);
             evolutionFinalistT=gameTime+3.2f;
-            audio.play(SND_KNIFE,.45f,0,.82f);audio.play(SND_POWERUP,.48f,0,.78f);
         }
         evolutionStagesSeen[racer.id]=racer.evolutionStage;
     }
@@ -102,15 +101,16 @@ void Game::pvpEvolutionSyncLoadout(bool force) {
         evolutionVictorySeen=true;evolutionVictoryT=gameTime+2.4f;
         audio.play(SND_KNIFE,.62f,0,.72f);audio.play(SND_WAVE_CLEAR,.58f,0,1.08f);
     }
-    const int stage=p->evolutionStage,weapon=pvpm.evolutionWeapon(stage);
+    const int stage=p->evolutionStage,weapon=pvpm.evolutionGun(*p);
     const bool sameRace=evolutionEpochApplied==pvpm.epoch&&evolutionSeedApplied==pvpm.evolutionSeed;
-    if(!force&&sameRace&&evolutionStageApplied==stage){
+    if(!force&&sameRace&&evolutionStageApplied==stage&&(evolutionGunApplied==weapon||evolutionGunApplied<0)){
+        evolutionGunApplied=weapon;
         // Correct a stale selection without turning menu/settings changes into ammo refills.
         if(curWeapon!=weapon){curWeapon=lastWeapon=weapon;aiming=adsLatch=false;adsT=scopeFade=0;actQueue=ActionQueue();vm.poseValid=false;}
         return;
     }
     const bool promotion=sameRace&&evolutionStageApplied>=0&&stage>evolutionStageApplied&&!pvpm.over;
-    evolutionEpochApplied=pvpm.epoch;evolutionSeedApplied=pvpm.evolutionSeed;evolutionStageApplied=stage;
+    evolutionEpochApplied=pvpm.epoch;evolutionSeedApplied=pvpm.evolutionSeed;evolutionStageApplied=stage;evolutionGunApplied=weapon;
     for(auto& w:weapons){w=WeaponState();w.mag=w.reserve=0;}
     curWeapon=lastWeapon=weapon;
     auto& w=weapons[weapon];w.mag=WEAPONS[weapon].magSize;
@@ -125,7 +125,6 @@ void Game::pvpEvolutionSyncLoadout(bool force) {
     vm.poseValid=false;bloom=vmKick=vmFlash=0;recoilShot=0;sprintOutT=fireBufT=0;
     if(promotion){
         evolutionPromoteT=gameTime+2.3f;
-        addFeed(stage==pvpm.evolutionStageCount()-1?"FINAL STAGE / KATANA KILL TO WIN":std::string("EVOLVED / ")+WEAPONS[weapon].name,{.44f,.92f,1});
         audio.play(SND_EQUIP,.65f);audio.play(SND_UI_CLICK,.5f);
     }
 }
@@ -146,13 +145,14 @@ void Game::pvpEvolutionHud() {
             hud.line(cx-side*dx,cy+side*85*ui,cx+side*dx,cy-side*85*ui,5*ui,{red.x,red.y,red.z,.58f*alpha});
             hud.line(cx-side*dx,cy+side*85*ui+6*ui,cx+side*dx,cy-side*85*ui+6*ui,ui,{1,.75f,.7f,.65f*alpha});
         }
-        const std::string title=won?"YOU WIN":(winner?raceName(winner->name):"PLAYER")+" WINS";
-        const std::string detail="THE KATANA SETTLES THE RACE";
+        const bool told=!evoLocal.verdict.head.empty();
+        const std::string title=told?evoLocal.verdict.head:won?"YOU WIN":(winner?raceName(winner->name):"PLAYER")+" WINS";
+        const std::string detail=told?evoLocal.verdict.line:"GOOD MATCH";
         const float titleScale=hudFit(.84f*ui,fontBig.measure(title,.84f*ui),460*ui),titleY=cy-3*ui;
         const float detailY=titleY+raceTextHeight(fontBig,title,titleScale)+5*ui;
         const float panelBottom=detailY+raceTextHeight(fontSmall,detail,.31f*ui)+8*ui;
         hud.rect(cx-245*ui,cy-42*ui,490*ui,panelBottom-(cy-42*ui),{.035f,.012f,.022f,.94f*alpha});
-        hud.centered(fontSmall,cx,cy-29*ui,.34f*ui,{1,.65f,.55f,alpha},"FINAL CUT / EVOLUTION COMPLETE");
+        hud.centered(fontSmall,cx,cy-29*ui,.34f*ui,{1,.65f,.55f,alpha},"ONE LAST SWING / EVOLUTION COMPLETE");
         hud.centered(fontBig,cx,titleY,titleScale,{1,.91f,.86f,alpha},title);
         hud.centered(fontSmall,cx,detailY,.31f*ui,{1,.44f,.43f,alpha},detail);
         return;
@@ -174,8 +174,8 @@ void Game::pvpEvolutionHud() {
     if(leader)race=leaderId==p->id?"YOU LEAD / WATCH YOUR BACK":"LEADER: "+raceName(leader->name)+" / +"+std::to_string(best-p->evolutionStage);
     if(pulse&&leader)race=leaderId==p->id?"BOUNTY PULSE / YOUR POSITION IS EXPOSED":"BOUNTY PULSE / LEADER MARKED ON RADAR";
     int finalists=0;for(const auto& racer:pvpm.pl)if(pvpEvolutionKatanaMarked(pvpm,racer))++finalists;
-    if(pvpEvolutionKatanaMarked(pvpm,*p))race="WARNING DRONE / YOUR LOCATION IS EXPOSED";
-    else if(finalists)race=finalists==1?"KATANA THREAT / FOLLOW THE RED RADAR MARK":"KATANA THREATS / FOLLOW THE RED RADAR MARKS";
+    if(pvpEvolutionKatanaMarked(pvpm,*p))race="EVERYBODY SEES YOU / TWO CLEAN HITS TO WIN";
+    else if(finalists)race=finalists==1?"STOP THE KATANA / FOLLOW THE MARK":std::to_string(finalists)+" KATANAS OUT THERE / FOLLOW THE MARKS";
     float tile=(w-24*ui)/pvpm.evolutionStageCount();
     for(int i=0;i<pvpm.evolutionStageCount();i++)hud.rect(x+12*ui+i*tile,y+69*ui,std::max(.5f*ui,tile-1.5f*ui),4*ui,i<=p->evolutionStage?accent:Vec4(.22f,.28f,.31f,.9f));
     // Evolution has no team list. Use that free side column for momentum so
@@ -206,30 +206,5 @@ void Game::pvpEvolutionHud() {
         else std::snprintf(detail,sizeof detail,"RELOAD TIME -20%%");
         hud.centered(fontSmall,extraX+extraW*.5f,extraY+7*ui,.34f*ui,combo?accent:gold,line);
         hud.centered(fontSmall,extraX+extraW*.5f,extraY+27*ui,.27f*ui,{.79f,.87f,.9f,1},detail);
-    }
-    float left=evolutionPromoteT-gameTime;
-    if(left>0&&state==ST_PLAY){
-        float a=clampf(left/.35f,0,1),age=2.3f-left;
-        float sy=height*.34f-8*ui*std::exp(-age*7),sw=350*ui;
-        const bool bounty=p->evolution.flags&PVP_EVO_BOUNTY;
-        const Vec4 flash=bounty?gold:accent;
-        const int healed=(int)std::lround(p->evolution.heal);
-        const std::string recovery=healed>0?"+"+std::to_string(healed)+" HEALTH / STAY IN THE FIGHT":"NEW WEAPON / KEEP MOVING";
-        const std::string promotion=final?"FINAL EVOLUTION":bounty?"BOUNTY CLAIMED":"WEAPON EVOLVED";
-        const float titleY=sy+7*ui,titleScale=.47f*ui;
-        const float recoveryY=titleY+raceTextHeight(fontBig,promotion,titleScale)+2*ui;
-        const float panelHeight=recoveryY-sy+raceTextHeight(fontSmall,recovery,.29f*ui)+6*ui;
-        hud.rect(cx-sw*.5f,sy,sw,panelHeight,{.015f,.045f,.055f,.88f*a});
-        hud.line(cx-sw*.5f,sy,cx+sw*.5f,sy,2*ui,{flash.x,flash.y,flash.z,a});
-        hud.centered(fontBig,cx,titleY,titleScale,{flash.x,flash.y,flash.z,a},promotion);
-        hud.centered(fontSmall,cx,recoveryY,.29f*ui,{.82f,.94f,.94f,a},recovery);
-    }
-    if(evolutionFinalistT>gameTime) {
-        const float a=clampf((evolutionFinalistT-gameTime)/.35f,0,1),fy=height*.60f,fw=430*ui;
-        hud.rect(cx-fw*.5f,fy,fw,53*ui,{.08f,.012f,.023f,.88f*a});
-        hud.rect(cx-fw*.5f,fy,3*ui,53*ui,{1,.22f,.25f,a});
-        const std::string warning=evolutionFinalistName=="YOU"?"YOUR KATANA / ONE KILL TO WIN":evolutionFinalistName+" HAS THE KATANA";
-        hud.centered(fontSmall,cx,fy+8*ui,hudFit(.4f*ui,fontSmall.measure(warning,.4f*ui),fw-24*ui),{1,.58f,.51f,a},warning);
-        hud.centered(fontSmall,cx,fy+31*ui,.29f*ui,{1,.88f,.84f,a},evolutionFinalistName=="YOU"?"WARNING DRONE / EVERYONE CAN TRACK YOU":"RED DRONE + RADAR MARK / KEEP YOUR DISTANCE");
     }
 }

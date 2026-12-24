@@ -22,6 +22,8 @@ struct ChristmasRuntime {
     float triggerWait=0;
     unsigned lastCritical=0;
     float send=0,throwAnim=0,refillHold=0,botShot=0,announcement=0;
+    int botTarget=0,botBurst=0;unsigned botDice=0;float botSettle=0;   // a bot Santa finding its aim
+    bool botShotLands(int target,int skill,float distance,float interval);              // also sets the pause to the next shot
     std::map<int,int> botWaypoint;
     std::map<int,float> botWait;
     std::map<int,float> remoteShotReady;

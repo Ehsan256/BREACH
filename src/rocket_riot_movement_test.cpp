@@ -61,7 +61,7 @@ int runRocketRiotMovementTests(Game&) {
     g.spawnPvpBot({70,0,1});
     if(g.enemies.empty())check("Riot bot body spawned",false);
     else {
-        auto botReady=[&](int kind){force(kind);place();auto* p=g.pvpm.find(70);p->alive=true;p->health=100;p->pos={0,0,-24};auto& e=g.enemies.back();e.alive=true;e.health=100;e.pos=p->pos;e.vel={};e.pvpBotLife=p->life;e.path.clear();e.pathIdx=0;e.reaction=100;botAimReady(e,g.pvpm.find(local)->pos,local);auto& w=g.pvpBotWeapons[70];w.cooldown=100;w.mag=1;w.reloading=false;};
+        auto botReady=[&](int kind){force(kind);place();auto* p=g.pvpm.find(70);p->alive=true;p->health=100;p->pos={0,0,-24};auto& e=g.enemies.back();e.alive=true;e.health=100;e.pos=p->pos;e.vel={};e.pvpBotLife=p->life;e.path.clear();e.pathIdx=0;e.reaction=100;botAimReady(e,g.pvpm.find(local)->pos,local);e.mind.strafeT=1e6f;e.mind.strafeDir=0;auto& w=g.pvpBotWeapons[70];w.cooldown=100;w.mag=1;w.reloading=false;};
         auto botStep=[&](int n){for(int i=0;i<n;i++){g.updatePvpBots(.01f);g.riotEvents.clock+=.01f;g.pvpm.t+=.01f;}};
         botReady(RIOT_EVENT_NONE);botStep(80);const float regular=g.enemies.back().vel.z;
         botReady(RIOT_EVENT_SPEED_DEMON);botStep(80);const float boosted=g.enemies.back().vel.z;

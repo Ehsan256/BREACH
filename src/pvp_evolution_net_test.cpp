@@ -33,6 +33,7 @@ int runPvpEvolutionNetTests(Game&) {
     check("actual LAN handshake joins the requested same-color team",c.net.status()==NET_READY&&h.net.peerCount()==2&&h.net.myTeam()==c.net.myTeam());
     if(c.net.status()!=NET_READY){cleanup();return failed;}
     const int hid=h.net.myId(),cid=c.net.myId();
+    h.matchApplied.setEvolutionFun(0);                                 // the plain ladder; the fun rules have their own test (evolution_fun_net_test.cpp)
     check("host begins Evolution",h.pvpStart(PVP_EVOLUTION));
     auto step=[&](float dt){for(auto* g:{&h,&c}){g->frameTime=dt;g->update(dt);}if(observerJoined){o.frameTime=dt;o.update(dt);}Sleep(2);};
     auto drain=[&](int milliseconds){DWORD end=GetTickCount()+milliseconds;do{step(0);}while((int)(end-GetTickCount())>0);};

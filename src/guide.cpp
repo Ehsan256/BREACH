@@ -49,8 +49,8 @@ ModeGuide modeGuide(int game, int pvp) {
             "Your team scores every second it is alone in the zone. After a while the zone moves to another place.",
             "Leave early for the next zone. Whoever arrives first gets to defend."};
         case PVP_EVOLUTION: return {"Work through every gun, then finish with a katana kill.",
-            "Each kill gives you the next gun. Everyone climbs the same random ladder, and dying never costs you a gun.",
-            "Three deaths without a kill make your reloads faster. You are never out of it."};
+            "Each kill gives you the next gun of a shared random ladder. Dying costs nothing, unless it is a melee slap: that sends you back one gun. The host can switch slaps, mystery boxes and boosts off.",
+            "The katana needs two clean hits, and nobody can take it away from you. Three deaths on one gun make your reloads faster."};
         case PVP_WW2: return {"Allies against Axis. First team to the kill limit wins.",
             "You carry three period weapons of your side: a rifle, a submachine gun and a pistol, plus grenades and smoke.",
             "Rifles win across the square. Switch to the submachine gun before you enter a house."};
@@ -76,7 +76,7 @@ ModeGuide modeGuide(int game, int pvp) {
             "One player starts infected, and everyone they catch joins them. The infected have a limited number of lives. No explosives.",
             "Do not hide alone in a dead end. Several infected climb, jump or teleport."};
         case PVP_DEATH_RACE: return {"Finish two laps first, or wreck the others.",
-            "Two to four people. Each car has a driver and a gunner, or everyone gets a car when three play. "
+            "Four seats in two cars, a driver and a gunner in each. Bots take the seats people leave empty. With three racers everyone gets a car. "
                 + key(ACT_VEHICLE_SWAP) + " swaps seats, " + key(ACT_VEHICLE_OIL) + " drops oil and " + key(ACT_GRIP) + " hooks the car ahead. The gunner holds " + key(ACT_CROUCH) + " to repair.",
             "Gold turnouts slip past a crossing train. Bump a rival to pass on the Hot Potato, or shoot it off your rear deck."};
         case PVP_SKYFALL: return {"Knock six rivals off the platform.",

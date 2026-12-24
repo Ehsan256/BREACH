@@ -1149,7 +1149,7 @@ void Game::hudFxPvpKill(int eventId,const std::string& victim,bool head,bool cre
     hudFxHitConfirm(head,true,false);
     const int combo=hfx.pvpKill.combo;
     prt.match.kill(combo);
-    if(combo>=2) {
+    if(combo>=2&&!pvpEvolutionOn()) {       // Evolution has its own cards (evolution_messages.cpp)
         HfxBanner b;
         b.text=combo==2?"DOUBLE KILL":combo==3?"TRIPLE KILL":"MULTI KILL  X"+numS(combo);
         b.col=Vec4(1.0f,0.56f,0.22f,1);b.t=b.maxT=2.4f;
@@ -1166,7 +1166,7 @@ void Game::pvpDrawHud() {
     if (infectionOn()) { infectionHud(); return; }
     if (!pvpm.active || huntOn() || deathRaceOn()) return;
     pvpEvolutionHud();
-    evoRivalryDrawHud();evolutionChaosDrawHud();evoDecoyDrawHud();evoDogsHud();
+    evoRivalryDrawHud();evolutionChaosDrawHud();evoDecoyDrawHud();evoDogsHud();evoFunDrawHud();
     float W = (float)width, H = (float)height, cx = W * 0.5f;
     float ui = hudUi(W, H);
     std::vector<HfxText> small;

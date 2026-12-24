@@ -128,7 +128,7 @@ bool Game::evoDogsHit(int id,int life,int weapon,int request,int pellet,Vec3 ro,
     // another pellet promoted its owner. Match the existing decoy grace window.
     const bool justPromoted=shooter->evolutionStage>0&&shooter->evolution.event>0&&pvpm.t>=shooter->evolution.eventAt&&
         pvpm.t-shooter->evolution.eventAt<.45f&&weapon==pvpm.evolutionWeapon(shooter->evolutionStage-1);
-    if(def.kind==2||(weapon!=pvpm.evolutionWeapon(shooter->evolutionStage)&&!justPromoted)||pellet<0||pellet>=std::max(1,std::min(32,def.pellets))||length2(ro-(shooter->pos+Vec3(0,1.5f,0)))>2.8f*2.8f||!lineOfSight(shooter->pos+Vec3(0,1.5f,0),ro))return false;
+    if(def.kind==2||(weapon!=pvpm.evolutionGun(*shooter)&&!justPromoted)||pellet<0||pellet>=std::max(1,std::min(32,def.pellets))||length2(ro-(shooter->pos+Vec3(0,1.5f,0)))>2.8f*2.8f||!lineOfSight(shooter->pos+Vec3(0,1.5f,0),ro))return false;
     if(id!=pvpLocalId())if(const auto* peer=net.findById(id)){Vec3 aim(-std::sin(peer->yaw)*std::cos(peer->pitch),std::sin(peer->pitch),-std::cos(peer->yaw)*std::cos(peer->pitch));if(dot(aim,rd)<.62f)return false;}
     auto& gate=it->second;if(request<gate.shotRequest)return false;
     if(request>gate.shotRequest){const float delay=weapon==W_KATANA?.25f:isBurstWeapon(weapon)?.035f:std::max(.018f,60.f/std::max(1.f,def.rpm)*.65f);if(pvpm.t-gate.shotAt<delay)return false;gate.shotRequest=request;gate.shotAt=pvpm.t;gate.shotWeapon=weapon;gate.pellets=0;}

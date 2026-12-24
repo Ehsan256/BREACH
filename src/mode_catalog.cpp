@@ -21,8 +21,7 @@ ModeUse modeUse(int game, int pvp) {
     u.infectedForm = pvp == PVP_INFECTION;
     u.character = pvp != PVP_INFECTION && pvp != PVP_WW2;          // WW2 dresses everyone in a faction uniform
     u.teams = pvp != PVP_INFECTION && !pvpIndividualMode(pvp);
-    u.needsPlayers = pvp == PVP_DEATH_RACE;
-    u.bots = !u.needsPlayers;
+    u.bots = true;
     return u;
 }
 const char* modeName(int game, int pvp) {
@@ -45,8 +44,7 @@ std::string modeFacts(int game, int pvp) {
     const int maps = (int)modeMaps(game, pvp).size();
     std::string out = game != MODE_DEATHMATCH ? "SOLO OR CO-OP" : u.teams ? "TEAMS" : u.group == MG_FREE_FOR_ALL ? "NO TEAMS" : "";
     auto part = [&](const std::string& s) { out += (out.empty() ? "" : " / ") + s; };
-    if (u.needsPlayers) part("NEEDS OTHER PLAYERS");
-    else if (u.bots) part("BOTS OR PLAYERS");
+    if (u.bots) part("BOTS OR PLAYERS");
     part(maps == 1 ? "OWN MAP" : std::to_string(maps) + " MAPS");
     return out;
 }

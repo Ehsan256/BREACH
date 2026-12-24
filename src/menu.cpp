@@ -384,9 +384,9 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_ARSENAL, "LOADOUT", !guns ? std::string(policy.reason) + " / EQUIPMENT AND PERKS FROM YOUR CLASS" : kit ? kit->name : std::string("CHOOSE A CLASS"), KIND_BUTTON);
                 if (guns && !kit) add(RID_WEAPON, "START WEAPON", startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM"), KIND_CHOICE);
             }
-            if (use.bots) add(RID_BOTS, "BOTS", std::to_string(pvpBotCount), KIND_CHOICE, 0, host);
+            if (use.bots) add(RID_BOTS, "BOTS", std::to_string(std::min(pvpBotCount, menuBotCap())), KIND_CHOICE, 0, host);
             if (!pvp) add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
-            else if (use.bots && pvpBotCount > 0) add(RID_DIFF, "BOT SKILL", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
+            else if (use.bots && pvpBotCount > 0) add(RID_DIFF, "BOT SKILL", matchset::skillName((int)difficulty), KIND_CHOICE);
             if (!pvp && !multi && gameMode != MODE_EXTRACTION) add(RID_HOSTILES, "HOSTILES", onoff(hostilesEnabled), KIND_TOGGLE);
             if (multi && gameMode == MODE_SURVIVAL) add(RID_LANMODE, "LAN MODE", netMode != 0 ? "PVP VS PLAYERS" : "CO-OP VS BOTS", KIND_CHOICE);
             {   // every rule of the mode lives on one page
@@ -430,13 +430,17 @@ void Game::menuFitSelection() {
     if (pvp) netMode = 1;
     else if (gameMode == MODE_ZOMBIE || gameMode == MODE_EXTRACTION) netMode = 0;
     if (gameMode == MODE_EXTRACTION) hostilesEnabled = true;
-    if (pvp && modeUse(gameMode, pvpSel).needsPlayers) pvpBotCount = 0;
+    if (pvp && pvpSel == PVP_DEATH_RACE && !net.active() && netChoice == 0) pvpBotCount = std::max(1, pvpBotCount);   // somebody to race
     const int map = modeMapFor(mapIndex, gameMode, pvpSel);
     if (map == (int)mapIndex) return;
     menuNotice = std::string("MAP CHANGED TO ") + mapDisplayName(map) + ": " + mapDisplayName(mapIndex) + " DOES NOT SUPPORT " + modeName(gameMode, pvpSel);
     menuNoticeT = 6;
     mapIndex = (MapId)map;
     buildLevel();
+}
+int Game::menuBotCap() const {
+    if (gameMode == MODE_DEATHMATCH && pvpSel == PVP_DEATH_RACE) return std::max(0, 4 - msHumanCount());   // four seats
+    return std::min(7, matchset::botCap(matchApplied.maxPlayers, msHumanCount()));
 }
 void Game::menuSelectMode(int game, int pvp) {
     const bool changed = game != (int)gameMode || (game == MODE_DEATHMATCH && pvp != pvpSel);
@@ -524,7 +528,9 @@ void Game::menuAdjust(int id, int dir) {
         case RID_HUNTCLASS:hunt.localClass=(hunt.localClass+dir+HUNT_CLASS_COUNT)%HUNT_CLASS_COUNT;break;
         case RID_INFECTION_CLASS: break; // Selection is confirmed in the portrait picker.
         case RID_ALLWEAPONS: g_set.practiceAllWeapons = !g_set.practiceAllWeapons; g_setDirty = true; break;
-        case RID_BOTS:{const int cap=std::min(7,matchset::botCap(matchApplied.maxPlayers,msHumanCount()));pvpBotCount=(std::min(pvpBotCount,cap)+dir+cap+1)%(cap+1);botRosterCustom=false;break;}
+        case RID_BOTS:{
+            const int cap=menuBotCap(),low=pvpSel==PVP_DEATH_RACE&&msHumanCount()<2?1:0,span=std::max(1,cap-low+1);
+            pvpBotCount=low+(clampInt(pvpBotCount,low,std::max(low,cap))-low+dir+span)%span;botRosterCustom=false;break;}
         case RID_INVERT: g_set.invertY = !g_set.invertY; g_setDirty = true; break;
         case RID_DISPLAYMODE:
             if(hwnd)toggleFullscreen();else g_set.fullscreen=!g_set.fullscreen;
@@ -721,14 +727,13 @@ void Game::menuActivate(int id) {
                 break;
             }
             if(net.active()&&!net.isHost()){menuNotice="WAITING FOR HOST TO START THE MATCH";menuNoticeT=4;break;}
-            if (gameMode == MODE_DEATHMATCH && ((pvpSel == PVP_INFECTION&&pvpBotCount==0)||pvpSel==PVP_DEATH_RACE) && !net.active() && netChoice == 0) {
-                menuNotice = pvpSel == PVP_INFECTION ? "INFECTION NEEDS SOMEONE TO CHASE: ADD BOTS OR INVITE PLAYERS" : "THIS MODE REQUIRES A MULTIPLAYER LOBBY"; menuNoticeT = 5;
+            if (gameMode == MODE_DEATHMATCH && pvpSel == PVP_INFECTION && pvpBotCount==0 && !net.active() && netChoice == 0) {
+                menuNotice = "INFECTION NEEDS SOMEONE TO CHASE: ADD BOTS OR INVITE PLAYERS"; menuNoticeT = 5;
                 menuGo(PG_MULTI); menuSetRole(1); break;
             }
             if (mu.page == PG_PLAY) { netChoice = 0; if (net.active()) net.leave(); }
-            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_DEATH_RACE&&net.peerCount()<2){menuNotice="DEATH RACE NEEDS AT LEAST 2 PLAYERS";menuNoticeT=5;break;}
-            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_DEATH_RACE&&net.peerCount()==2&&net.players()[0].team==net.players()[1].team){menuNotice="DEATH RACE NEEDS ONE PLAYER ON EACH TEAM";menuNoticeT=5;break;}
-            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_DEATH_RACE&&net.peerCount()>4){menuNotice="DEATH RACE HAS FOUR SEATS / USE A 3-4 PLAYER LOBBY";menuNoticeT=5;break;}
+            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_DEATH_RACE&&net.peerCount()==2&&pvpBotCount==0&&net.players()[0].team==net.players()[1].team){menuNotice="DEATH RACE NEEDS ONE PLAYER ON EACH TEAM";menuNoticeT=5;break;}
+            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_DEATH_RACE&&net.peerCount()>4){menuNotice="DEATH RACE HAS FOUR SEATS / FOUR PLAYERS AT MOST";menuNoticeT=5;break;}
             if(net.isHost())net.configureSession(mapIndex,net.coop(),gameMode==MODE_EXTRACTION?2:gameMode==MODE_ZOMBIE?1:0,gameMode,pvpSel,difficulty,pvpBotCount,true,matchApplied);
             deploy();
             break;

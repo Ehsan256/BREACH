@@ -70,6 +70,22 @@ float pvpEvolutionDamageMultiplier(int weapon,float distance) {
     // Smooth falloff avoids an abrupt lethality cliff at the close-range edge.
     return 5.f-4.f*smoothstepf(6.f,12.f,std::max(0.f,distance));
 }
+float pvpEvolutionKatanaDamage(PvpEvolutionRun& run,int attacker,int life,float now,float damage) {
+    if(!std::isfinite(damage)||damage<=0)return 0;
+    if(run.katanaBy==attacker&&run.katanaLife==life&&now>=run.katanaAt&&now-run.katanaAt<PVP_EVO_KATANA_REPEAT)return 0;
+    run.katanaBy=attacker;run.katanaLife=life;run.katanaAt=now;
+    return std::min(damage,PVP_EVO_KATANA_HIT);
+}
+int pvpEvolutionShuffleGun(unsigned seed,int serial,int player) {
+    unsigned x=seed^(unsigned(serial)*0x9e3779b9u)^(unsigned(player)*0x85ebca6bu);
+    int pick=W_M4;
+    for(int tries=0;tries<64;tries++) {
+        x+=0x9e3779b9u;unsigned z=x;z=(z^(z>>16))*0x21f0aaadu;z=(z^(z>>15))*0x735a2d97u;z^=z>>15;
+        const int w=int(z%unsigned(WEAPON_COUNT));
+        if(pvpEvolutionGunEligible(w)&&WEAPONS[w].kind==0){pick=w;break;}   // guns only: nobody is handed a launcher by surprise
+    }
+    return pick;
+}
 bool pvpEvolutionAcceptBurst(PvpEvolutionRun& run,int life,float now,int weapon) {
     if(run.burstLife!=life||run.burstAt<0){run.burstLife=life;run.burstTokens=3;run.burstAt=now;}
     const float cadence=weaponBurstCadence(weapon);

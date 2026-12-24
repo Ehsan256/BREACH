@@ -19,7 +19,7 @@ float Game::modesReloadMul() const {
         return reload.total>0?reload.total/RIOT_RELOAD_TIME:3.f;
     }
     if(huntOn())return 1.f;
-    if(pvpEvolutionOn())return std::min(1.5f,evolutionChaosReloadMul()/pvpm.evolutionReloadScale(pvpLocalId()));
+    if(pvpEvolutionOn())return std::min(1.5f,evolutionChaosReloadMul()*evoFunReloadMul(pvpLocalId())/pvpm.evolutionReloadScale(pvpLocalId()));
     return hasPerk(PERK_QUICK_RELOAD) ? 1.0f / perkReloadScale(PERK_QUICK_RELOAD) : 1.0f;
 }
 float Game::modesSwitchMul() const { return hasPerk(PERK_OVERKILL) ? perkSwitchScale(PERK_OVERKILL) : 1.0f; }
@@ -239,7 +239,7 @@ void Game::modesMinimap(float mx, float my, float msz, float span, float padX, f
     if(pvpm.active&&pvpm.teamMode()&&ms.teamSeesEnemies(pvpm,myTeam))for(const auto& contact:contacts)if(!contact.friendly)revealed.push_back(contact.id);   // UAV
     const int bounty=pvpEvolutionOn()&&pvpm.evolutionPulseActive()?pvpm.evolutionLeader():-1;
     if(bounty>0&&bounty!=me)revealed.push_back(bounty);
-    for(const auto& p:pvpm.pl)if(p.id!=me&&pvpEvolutionKatanaMarked(pvpm,p))revealed.push_back(p.id);
+    for(const auto& p:pvpm.pl)if(p.id!=me&&(pvpEvolutionKatanaMarked(pvpm,p)||(pvpEvolutionOn()&&evoFunMark(p.id)>0)))revealed.push_back(p.id);
     const auto intel=pvpRadarIntel(contacts,player.pos,revealed);
     const float pulse=.5f+.5f*std::sin((pvpm.active?pvpm.t:gameTime)*4.f);
     for(const auto& region:intel.regions) {

@@ -268,7 +268,7 @@ struct MenuScreen : uikit::Screen {
             case PG_PLAY: case PG_MULTI:
                 rowList(f, body, 0, m, top(), W * 0.52f - m, bottom() - top());
                 if (deploy.id) {
-                    const std::string label = g.netChoice == 2 ? (g.net.status() == NET_READY ? "WAITING FOR HOST" : "CONNECT") : page == PG_PLAY && modeUse(g.gameMode, g.pvpSel).needsPlayers ? "OPEN A LOBBY FOR THIS MODE" : "START MATCH";
+                    const std::string label = g.netChoice == 2 ? (g.net.status() == NET_READY ? "WAITING FOR HOST" : "CONNECT") : "START MATCH";
                     Control& c = button(f, RID_DEPLOY, {m, ay, W * 0.34f, ah}, label);
                     c.detail = deploy.value; c.enabled = deploy.enabled; c.selected = true;
                     actionX = m + W * 0.34f + 12 * s;

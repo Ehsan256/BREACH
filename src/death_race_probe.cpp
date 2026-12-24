@@ -3,11 +3,17 @@
 #include "death_race_rush.h"
 #include "death_race_hazards.h"
 #include <cstdlib>
+#include <cstring>
 #include <cmath>
 
 void deathRaceNativeProbe(Game& g,float){
     const char* requested=std::getenv("MW4_DEATH_RACE_PROBE");
     const bool benchmark=benchActive();
+    if(requested&&!std::strcmp(requested,"ride")&&!g.demo&&!g.shotPath.empty()&&g.deathRaceOn()&&g.race.phase==DR_RACING) {   // a real match with bots, seen from the rear seat
+        const int me=g.pvpLocalId();if(g.race.roleOf(me)==DR_DRIVER)g.race.use(me,DR_EXCHANGE);
+        const Vec3 d=g.race.cars[1-g.race.teamOf(me)].pos+Vec3(0,1,0)-g.cameraPos();g.player.yaw=std::atan2(-d.x,-d.z);g.player.pitch=std::atan2(d.y,std::sqrt(d.x*d.x+d.z*d.z));
+        return;
+    }
     if(!requested||!g.demo||(!benchmark&&g.shotPath.empty())||!isDeathRaceMap(g.mapIndex)||g.frameNo<2)return;
     static bool initialized=false;static std::string mode;
     if(!initialized){
