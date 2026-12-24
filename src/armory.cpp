@@ -136,11 +136,13 @@ const std::vector<AttachmentDef>& attachmentDefs() {
         auto add = [&](int id, Slot slot, const char* name, const char* desc, WeaponBits mask, long xp, Effects e, int optic = -1, bool suppressed = false) {
             d.push_back({id, slot, name, desc, mask, xp, e, optic, suppressed});
         };
+        // Sights come from the aiming code's own rule, so a sight offered here is always the sight the player gets.
+        auto fits = [](int optic) { WeaponBits m = 0; for (int w = 0; w < WEAPON_COUNT; w++) if (weaponOpticMask(w) & (1 << optic)) m |= bit(w); return m; };
         const WeaponBits optics = bit(W_M4) | bit(W_SPAS) | bit(W_MP7) | bit(W_AK) | bit(W_DEAGLE) | arsenalRifles | arsenalSmgs | arsenalShotguns | arsenalPrecision | arsenalLmgs | arsenalRevolvers | arsenalHeavy;
         Effects e;
-        add(IRON_SIGHT, OPTIC, "IRON SIGHTS", "OPEN SIGHT PICTURE", optics, 0, e, OPT_IRON);
-        add(RED_DOT, OPTIC, "RED DOT", "UNMAGNIFIED PRECISION SIGHT", optics, 400, e, OPT_REDDOT);
-        add(ACOG, OPTIC, "ACOG", "MAGNIFIED COMBAT SIGHT", bit(W_M4) | bit(W_MP7) | bit(W_AK) | arsenalRifles | arsenalSmgs | arsenalPrecision | arsenalLmgs | arsenalHeavy, 1000, e, OPT_ACOG);
+        add(IRON_SIGHT, OPTIC, "IRON SIGHTS", "OPEN SIGHT PICTURE", fits(OPT_IRON), 0, e, OPT_IRON);
+        add(RED_DOT, OPTIC, "RED DOT", "UNMAGNIFIED PRECISION SIGHT", fits(OPT_REDDOT), 400, e, OPT_REDDOT);
+        add(ACOG, OPTIC, "ACOG", "MAGNIFIED COMBAT SIGHT", fits(OPT_ACOG), 1000, e, OPT_ACOG);
         add(SCOPE, OPTIC, "SCOPE", "LONG-RANGE MAGNIFICATION", snipers, 1800, e, OPT_SCOPE);
         e.damage = SUPPRESSOR_DMG_MUL; e.noise = .5f;
         add(SUPPRESSOR, MUZZLE, "SUPPRESSOR", "QUIETER SHOTS / LESS DAMAGE", (optics&~arsenalRevolvers&~arsenalHeavy) | bit(W_M24), 600, e, -1, true);

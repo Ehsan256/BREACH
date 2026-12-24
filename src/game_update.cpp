@@ -1806,7 +1806,8 @@ void Game::tryFire() {
         if(structureHit>=0)structureShoot(structureHit,shotWeapon,ro,structureDirection);
         if (!scoped && !supp) addWeaponFlash(muzzle, mdir, curWeapon);
     }
-    if (def.optic == 2 && adsT > 0.5f) vm.rechamberT = 0.72f;      // bolt cycle: scope view drops, then re-enters
+    // Working a bolt takes the eye off the scope; a self-loading rifle keeps its sight picture.
+    if (!mounted && isBoltActionWeapon(curWeapon) && opticNow() == OPT_SCOPE && adsT > 0.5f) vm.rechamberT = 0.72f;
     if (isPumpWeapon(curWeapon)) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
 
     if(mounted)dshkShot();

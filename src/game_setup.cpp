@@ -150,7 +150,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             else if (state==ST_MENU || pauseMenuOpen()) mu.wheel += (short)HIWORD(wp) / WHEEL_DELTA;
             else if (state == ST_PLAY) {
                 int dir = ((short)HIWORD(wp) > 0) ? +1 : -1;          // wheel up = next weapon, down = previous
-                if (curWeapon == W_M24 && vm.scoped) vm.zoomStep = dir > 0 ? 1 : 0;   // sniper scope: wheel = 4x / 8x
+                if (vm.scoped) vm.zoomStep = dir > 0 ? 1 : 0;   // sniper scope: wheel = 4x / 8x
                 else wheelQueue += dir;                               // applied in updateWeapons (one notch per frame)
             }
             return 0;

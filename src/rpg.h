@@ -35,7 +35,7 @@ struct Config {
     float recoveryTime    = 0.60f;   // seconds of reduced control after landing (ramps back to full)
     float recoveryControl = 0.35f;   // control share right after landing
     // ---- weapon
-    float reloadTime      = 3.4f;    // seconds
+    float reloadTime      = 2.6f;    // seconds
     int   maxAmmo         = 5;       // total rockets carried (loaded + reserve)
     // ---- feedback
     float particleDuration = 1.0f;   // multiplier on the smoke / fire / dust lifetimes of the blast

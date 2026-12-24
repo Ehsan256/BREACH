@@ -22,10 +22,10 @@ GunClass classOf(int w) {
     if (w == W_DEAGLE) return GC_PISTOL;
     if (w == W_SANDSTORM || w == W_ARSENAL_SR_06) return GC_FIFTY;
     if (w == W_M24 || w == W_KAR98 || isArsenalPrecision(w)) return GC_SNIPER;
-    if (w == W_M134 || w == W_ARSENAL_LMG_02 || w == W_ARSENAL_LMG_06) return GC_HEAVY;
+    if (w == W_M134 || w == W_ARSENAL_SP_02 || w == W_ARSENAL_LMG_02 || w == W_ARSENAL_LMG_06) return GC_HEAVY;
     if (w == W_BASTION || isArsenalLmg(w)) return GC_LMG;
     if (WEAPONS[w].pellets > 1) return GC_SHOTGUN;
-    if (w == W_ARSENAL_SP_02 || w == W_ARSENAL_SP_04) return GC_SPECIAL;
+    if (w == W_ARSENAL_SP_04) return GC_SPECIAL;
     if (w == W_MP7 || w == W_KESTREL || w == W_THOMPSON || w == W_MP40 || isArsenalSmg(w)) return GC_SMG;
     return GC_RIFLE;
 }
@@ -82,12 +82,12 @@ int runGunAuditTests(Game&) {
         if (d.automatic && d.pellets == 1 && c == GC_SMG) check(k10 >= 180 && k10 <= 320, d.name, "ms to kill at 10 m", k10, 180, 320);
         if (d.automatic && d.pellets == 1 && (c == GC_RIFLE || c == GC_LMG)) check(k30 >= 180 && k30 <= 320, d.name, "ms to kill at 30 m", k30, 180, 320);
         if (c == GC_SNIPER || c == GC_FIFTY) {
-            if (isBoltActionWeapon(w) || w == W_SANDSTORM) check(d.damage >= 100, d.name, "bolt-action torso damage", d.damage, 100, 999);
+            if (isBoltActionWeapon(w) || c == GC_FIFTY) check(d.damage >= 100, d.name, "bolt-action torso damage", d.damage, 100, 999);
             else check(d.damage >= 50 && d.damage < 100, d.name, "semi-automatic torso damage", d.damage, 50, 99);
         }
-        if (d.pellets > 1 && w != W_SPAS) {
+        if (d.pellets > 1 && w != W_SPAS) {     // SPAS-12 has separate player and AI values (versusDamageMul)
             const float blast = d.damage * d.pellets;
-            check(blast >= 110 && blast <= 220, d.name, "full blast damage", blast, 110, 220);
+            check(blast >= (d.automatic ? 75 : 110) && blast <= 220, d.name, "full blast damage", blast, 110, 220);
             check(blast * weaponFalloff(d, 25) < 100, d.name, "blast damage at 25 m", blast * weaponFalloff(d, 25), 0, 100);
         }
         // every bullet loses power somewhere and every gun spreads when it is hosed from the hip

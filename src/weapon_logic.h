@@ -90,6 +90,7 @@ enum Optic { OPT_IRON = 0, OPT_REDDOT = 1, OPT_ACOG = 2, OPT_SCOPE = 3, OPT_COUN
 int  weaponStockOptic(int weaponIdx);            // what the gun ships with (M4 ACOG, MP7 red dot, M24 scope, the rest irons)
 int  weaponOpticMask(int weaponIdx);             // bit i set = Optic i can be mounted (0 = none; the sniper keeps its scope and only changes zoom)
 int  weaponOpticOf(int weaponIdx, int stored);   // effective optic; -1 / out-of-range / not allowed values fall back to the stock sight
+float weaponSightFov(int weaponIdx, int optic, float hipFov);   // degrees while fully aimed
 int  weaponNextOptic(int weaponIdx, int current);// B: iron -> red dot -> ACOG (only the allowed ones), wrapping
 bool weaponCanSuppress(int weaponIdx);
 bool weaponCanGrip(int weaponIdx);

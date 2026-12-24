@@ -1185,6 +1185,8 @@ void Game::updateViewmodel(float dtIn) {
     if(optic&&optic->optic!=weaponStockOptic(wi)) {
         ArmorySockets sockets=armoryWeaponSockets(wi);
         tune.ads.y=-(optic->optic==OPT_IRON?sockets.optic.y:sockets.optic.y+.044f)*tune.scale;
+        // The attached sight sits elsewhere on the rail than the stock one: keep its lens at a normal distance from the eye.
+        tune.ads.z=-.30f-sockets.optic.z*tune.scale;
         if(isArsenalWeapon(wi)&&optic->optic==OPT_IRON) {
             const auto& d=arsenalGeometry(arsenalWeaponSpec(wi));tune.ads.y=-d.ironHeight*tune.scale;tune.ads.z=-.25f-d.ironRearZ*tune.scale;
         }
@@ -2713,7 +2715,7 @@ void Game::updateAds(float dt) {
 
     // progress runs on a fixed time (0.18-0.28 s); pose, FOV and crosshair all read the same eased value
     float target = aiming ? 1.0f : 0.0f;
-    if (aiming && def.optic == 2 && vm.rechamberT > 0.0f) target = 0.45f;     // bolt cycle: scope view drops, then re-enters
+    if (aiming && vm.rechamberT > 0.0f) target = 0.45f;     // bolt cycle: scope view drops, then re-enters
     float step = dt / adsDuration(curWeapon);
     if (adsT < target) adsT = std::min(target, adsT + step);
     else adsT = std::max(target, adsT - step * 1.25f);
@@ -2736,10 +2738,8 @@ void Game::updateAds(float dt) {
 
     // FOV: hip value keeps the sprint kick, zoom value is per weapon (8x step on the sniper)
     float baseT = g_set.fov + (player.sprinting ? 4.0f * g_set.fxScale : 0.0f);   // C13: FOV kick scales with the camera effects slider   // hip FOV from the settings
-    float zt = def.adsFov;
-    if (def.kind == 0 && optic == OPT_ACOG && curWeapon == W_M4) zt = rad2deg(2.0f * std::atan(std::tan(deg2rad(g_set.fov)*.5f) / 3.0f)); // true 3x angular magnification (mounted optic)
-    else if (def.kind == 0 && optic == OPT_ACOG) zt = 34.0f;
-    if (def.optic == 2 && vm.zoomStep) zt *= 0.5f;
+    float zt = def.kind == 1 ? def.adsFov : weaponSightFov(curWeapon, optic, g_set.fov);
+    if (optic == OPT_SCOPE && vm.zoomStep) zt *= 0.5f;
     if (dbg) { vm.fovBase = 80.0f; vm.zoomFov = zt; }
     else {
         vm.fovBase += (baseT - vm.fovBase) * (refinedMotionEnabled()?1-std::exp(-dt*9.f):std::min(1.0f, dt * 9.0f));
@@ -2797,7 +2797,7 @@ void Game::drawAdsOverlay() {
         });
     }
     // Fixed and attached reflex optics share the true aim centre, including M134.
-    if (WEAPONS[curWeapon].kind == 0 && opticNow() == OPT_REDDOT && adsE > 0.5f && scopeFade < 0.01f) {
+    if (WEAPONS[curWeapon].kind != 1 && opticNow() == OPT_REDDOT && adsE > 0.5f && scopeFade < 0.01f) {
         float a = adsCurve((adsE - 0.5f) / 0.4f);
         hud.setTexture(vm.dotTex);
         hud.rectTex(cx - 9, cy - 9, 18, 18, 0, 0, 1, 1, Vec4(1.0f, 0.18f, 0.12f, 0.95f * a));
@@ -2876,17 +2876,18 @@ int Game::opticNow() const {
 }
 
 void Game::cycleOptic() {
-    if (pvpEvolutionOn()) return;
     WeaponState& w = weapons[curWeapon];
     const WeaponDef& def = WEAPONS[curWeapon];
-    if (state != ST_PLAY || def.kind != 0 || w.reloading || w.switchTimer > 0.0f) return;
-    if (curWeapon == W_M24 || curWeapon == W_SANDSTORM) {          // the sniper keeps its scope: B steps the magnification (4x / 8x), like the wheel
+    if (state != ST_PLAY || def.kind == 1 || w.reloading || w.switchTimer > 0.0f) return;
+    // Looking through a scope, B steps its magnification like the wheel. Guns whose only sight is a scope do so at any time.
+    if (opticNow() == OPT_SCOPE && (vm.scoped || !weaponOpticMask(curWeapon))) {
         vm.zoomStep ^= 1;
         float z=def.adsFov*(vm.zoomStep?.5f:1.0f);
         int zoom=(int)(std::tan(deg2rad(g_set.fov)*.5f)/std::tan(deg2rad(z)*.5f)+.5f);
         addFeed("SCOPE: "+std::to_string(zoom)+"X", Vec3(0.75f, 0.9f, 1.0f));
         return;
     }
+    if (pvpEvolutionOn()) return;
     if (!weaponOpticMask(curWeapon)) { addFeed("NO OPTIC RAIL ON THIS WEAPON", Vec3(0.9f, 0.7f, 0.4f)); return; }
     if(w.armoryConfigured){addFeed("EDIT BUILD IN LOADOUTS / APPLIES NEXT SPAWN",{.9f,.75f,.45f});return;}
     int nx = weaponNextOptic(curWeapon, opticNow());

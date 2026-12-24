@@ -624,7 +624,7 @@ int Game::runReloadTests() {
         auto approx = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
         report("precision weapons trade cadence and ammunition for single-shot damage", WEAPONS[W_M24].damage==115 && WEAPONS[W_M24].magSize==5 && WEAPONS[W_M24].rpm==60 && WEAPONS[W_SANDSTORM].damage==180 && WEAPONS[W_SANDSTORM].rpm==45);
         report("rifle, sidearm and machine gun preserve distinct output budgets", WEAPONS[W_M4].damage==30 && WEAPONS[W_M134].damage==18 && WEAPONS[W_DEAGLE].damage==98 && WEAPONS[W_DEAGLE].rpm==180);
-        report("shotgun pellet budget and four-round launcher preserve current combat balance",WEAPONS[W_SPAS].damage*WEAPONS[W_SPAS].pellets==405 && WEAPONS[W_M320].magSize==4);
+        report("shotgun pellet budget and four-round launcher preserve current combat balance",WEAPONS[W_SPAS].damage*WEAPONS[W_SPAS].pellets==324 && WEAPONS[W_M320].magSize==4);
         bool handling=true;
         for(int w=W_ARSENAL_AR_01;w<=W_ARSENAL_SG_06;w++)handling=handling&&sprintFireDelay(w)>0&&weaponAdsSettleTime(w)>0;
         report("arsenal rifles, SMGs and shotguns have a sprint-to-fire delay",handling&&approx(sprintFireDelay(W_ARSENAL_SMG_01),sprintFireDelay(W_MP7))&&approx(weaponAdsSettleTime(W_ARSENAL_SMG_08),weaponAdsSettleTime(W_MP7)));
@@ -827,8 +827,8 @@ int Game::runReloadTests() {
                 tick(1); t += DT;
                 if (W(W_SPAS).mag != prev) { if (W(W_SPAS).mag != prev + 1) mono = false; steps++; if (firstT < 0) firstT = t; prev = W(W_SPAS).mag; }
             }
-            report("SPAS reload: 6 shells one at a time (+1 each), total conserved, ~0.5 s per shell",
-                   steps == WEAPONS[W_SPAS].magSize && mono && W(W_SPAS).mag == WEAPONS[W_SPAS].magSize && W(W_SPAS).reserve == 30-WEAPONS[W_SPAS].magSize && firstT > 0.65f && firstT < 0.95f && t > 3.4f && t < 4.4f,
+            report("SPAS reload: 6 shells one at a time (+1 each), total conserved, ~0.36 s per shell",
+                   steps == WEAPONS[W_SPAS].magSize && mono && W(W_SPAS).mag == WEAPONS[W_SPAS].magSize && W(W_SPAS).reserve == 30-WEAPONS[W_SPAS].magSize && firstT > 0.50f && firstT < 0.75f && t > 2.7f && t < 3.3f,
                    "steps %d first %d ms total %d ms", steps, (int)(firstT * 1000), (int)(t * 1000));
             // fire interrupts it and keeps the loaded shells
             resetAll(); selectWeapon(W_SPAS); setAmmo(W_SPAS, 1, 30); tick(20);

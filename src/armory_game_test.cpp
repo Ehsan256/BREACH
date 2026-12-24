@@ -85,7 +85,7 @@ int runArmoryGameTests(Game&) {
     const float scale = weaponReloadScale(shells, W_SPAS);
     const float firstShell = shells.rl.dur[RP_MAG_OUT] + shells.rl.shellTime;
     check("shell opening, insert, charge and return share configured timing",
-        close(shells.rl.dur[RP_MAG_OUT], .30f*scale) && close(shells.rl.shellTime, .50f*scale) &&
+        close(shells.rl.dur[RP_MAG_OUT], .28f*scale) && close(shells.rl.shellTime, .36f*scale) &&
         close(shells.rl.dur[RP_CHARGE], .35f*scale) && close(shells.rl.dur[RP_RETURN], .25f*scale));
     reloadAdvance(shells, W_SPAS, firstShell - .001f);
     bool beforeShell = shells.mag == 0;

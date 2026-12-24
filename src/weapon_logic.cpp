@@ -47,14 +47,14 @@ const ReloadProfile PROF_MARSHAL = {0.22f,0.30f,0.28f,0.10f,0.10f,true,0,0.54f,0
 const ReloadProfile PROF_REVOLVER = {0.22f,0.30f,0.28f,0.10f,0.10f,true,0,0.54f,0.60f,false,1};
 // flintlock: prime the pan, pour powder and ball down the muzzle, ram, cock the hammer (always: it is the reload)
 const ReloadProfile PROF_FLINT = {0.26f,0.34f,0.24f,0.06f,0.10f,true,0,0.55f,0.60f,true,1};
-const float SHELL_TIME = 0.5f, SHELL_OPEN = 0.30f, SHELL_RET = 0.25f;
+const float SHELL_TIME = 0.36f, SHELL_OPEN = 0.28f, SHELL_RET = 0.22f;
 
 void computeDurations(ReloadState& r, int wi, int capacity, float scale, float chargeScale,
                       int mag = 0, int reserve = 1 << 20) {
     const ReloadProfile& p = reloadProfile(wi);
     const float T = WEAPONS[wi].reloadTime * scale;
     r.capacity = capacity;
-    r.shellTime = (wi==W_EXP_SAWBUCK?.42f:wi==W_EXP_DOORBREAKER?.46f:wi==W_FRONTIER?.55f:SHELL_TIME) * scale;
+    r.shellTime = (wi==W_EXP_SAWBUCK?.34f:SHELL_TIME) * scale;
     for (int i = 0; i < RP_COUNT; i++) r.dur[i] = 0;
     if (p.shell) {
         r.shellN = std::max(1, std::min(r.capacity - mag, reserve));
@@ -165,6 +165,7 @@ const ReloadProfile& reloadProfile(int wi) {
             const float outs[]={.20f,.27f,.25f,.17f,.23f,.16f,.20f,.26f,.28f,0,.25f,0,.24f,.22f,.24f,.29f,.31f,.24f,.32f,.26f};
             for(int i=0;i<20;i++)if(!p[i].shell){float delta=outs[i]-p[i].out;p[i].out=outs[i];p[i].swap-=delta;
                 p[i].grabAt=.53f+.015f*(i%5);p[i].chargeSndAt=.42f+.035f*(i%6);}
+            p[W_EXP_WHIRLWIND-W_EXP_HARRIER].charge=.26f;   // an SMG bolt, not a belt-fed cover
             return p;
         }();return profiles[wi-W_EXP_HARRIER];
     }
@@ -260,7 +261,7 @@ float weaponShotCooldown(WeaponState& w,int wi,float rpm) {
     if(w.burstLeft<=0)w.burstLeft=3;
     --w.burstLeft;
     if(w.mag<=0)w.burstLeft=0;
-    return w.burstLeft>0?interval:std::max(interval,.24f);
+    return w.burstLeft>0?interval:std::max(interval,.18f);
 }
 
 void reloadDebugFreeze(WeaponState& w, int wi, bool empty, float f) {
@@ -332,7 +333,7 @@ int weaponStockOptic(int w) {
 int weaponOpticMask(int w) {
     if(isArsenalHeavy(w))return (1<<OPT_IRON)|(1<<OPT_REDDOT)|(1<<OPT_ACOG);
     if(isArsenalRevolver(w))return (1<<OPT_IRON)|(1<<OPT_REDDOT);
-    if(isArsenalPrecision(w))return (1<<OPT_IRON)|(1<<OPT_ACOG)|(1<<OPT_SCOPE);
+    if(isArsenalPrecision(w))return (1<<OPT_IRON)|(1<<OPT_REDDOT)|(1<<OPT_ACOG)|(1<<OPT_SCOPE);
     if(isArsenalWeapon(w))return (1<<OPT_IRON)|(1<<OPT_REDDOT)|(isArsenalShotgun(w)?0:1<<OPT_ACOG);
     if (w == W_RPG) w = W_M320;   // RPG-7 handles like the M320
     switch (w) {
@@ -340,6 +341,13 @@ int weaponOpticMask(int w) {
         case W_SPAS: case W_DEAGLE: return (1 << OPT_IRON) | (1 << OPT_REDDOT);
         default: return 0;
     }
+}
+
+// The field of view follows the sight that is fitted, not the sight the gun shipped with.
+float weaponSightFov(int w, int optic, float hipFov) {
+    if (optic == OPT_SCOPE) return WEAPONS[w].adsFov;
+    if (optic == OPT_ACOG) return w == W_M4 ? rad2deg(2.0f * std::atan(std::tan(deg2rad(hipFov) * .5f) / 3.0f)) : 34.0f;   // M4: true 3x
+    return weaponStockOptic(w) == OPT_SCOPE ? 58.0f : WEAPONS[w].adsFov;
 }
 
 int weaponOpticOf(int w, int stored) {
@@ -413,8 +421,23 @@ BloomRow bloomRow(int w) {
         case W_MARSHAL: return {.65f,1.7f,2.2f};
         case W_DEAGLE: return {0.85f, 1.90f, 2.8f};      // .50 AE: recover between deliberate shots
         case W_FLINTKNOCK: return {0.90f, 1.90f, 2.4f};  // one ball: the bloom is gone before the reload ends
-        default: return {0, 0, 1.0f};
+        case W_GARAND: return {.45f, 1.40f, 1.6f};
+        case W_THOMPSON: return {.22f, 1.40f, 1.6f};
+        case W_KAR98: return {1.20f, 2.40f, 1.5f};
+        case W_MP40: return {.20f, 1.20f, 1.6f};
+        case W_KATANA: return {0, 0, 1.0f};
+        case W_ARSENAL_SP_02: return {.10f, 1.60f, 1.0f};
+        case W_ARSENAL_SP_04: return {.35f, 1.40f, 1.4f};
+        default: break;
     }
+    // The arsenal follows its class: light guns recover quickly, heavy guns stay wide when hosed.
+    if (isArsenalLauncher(w)) return {.30f, .60f, .5f};
+    if (isArsenalRevolver(w)) return {.80f, 1.90f, 2.4f};
+    if (isArsenalPrecision(w)) return isBoltActionWeapon(w) ? BloomRow{1.20f, 2.40f, 1.5f} : BloomRow{.70f, 2.00f, 1.8f};
+    if (isArsenalShotgun(w)) return {.60f, 1.30f, 1.2f};
+    if (isArsenalLmg(w)) return {.22f, 1.70f, 1.0f};
+    if (isArsenalSmg(w)) return {.20f, 1.30f, 1.7f};
+    return {.20f, 1.10f, 1.4f};
 }
 const float D2R = 3.14159265f / 180.0f;
 }
