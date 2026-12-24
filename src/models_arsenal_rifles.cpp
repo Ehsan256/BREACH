@@ -376,10 +376,13 @@ ArsenalModel build(int number,int lod) {
 const ArsenalGeometry& arsenalRifleGeometry(int number) {
     if(number<1||number>10)throw std::out_of_range("Unbuilt arsenal rifle");return definitions[number-1];
 }
+// New shapes of the carried rifles (models_light_guns.cpp).
+ArsenalModel buildLightRifle(int number,int lod);
 const ArsenalModel& arsenalRifleModel(int number,int lod) {
     if(number<1||number>10||lod<0||lod>2)throw std::out_of_range("Unbuilt arsenal rifle/LOD");
     static std::array<std::array<ArsenalModel,3>,10> cache;static bool ready[10][3]={};
-    if(!ready[number-1][lod]){cache[number-1][lod]=build(number,lod);ready[number-1][lod]=true;}
+    if(!ready[number-1][lod]){const bool reshaped=(number>=2&&number<=4)||number==6||number==8||number==9;
+        cache[number-1][lod]=reshaped?buildLightRifle(number,lod):build(number,lod);ready[number-1][lod]=true;}
     return cache[number-1][lod];
 }
 // The authored colours are multiplied by dark finish textures, which left these guns

@@ -125,8 +125,10 @@ void kestrel(MeshBuilder* b) {
     shape(P,{Sec(-.61f,.033f,.034f,0,-.009f,6),Sec(-.65f,.035f,.036f,0,-.009f,6),
         Sec(-.80f,.031f,.029f,0,-.009f,6),Sec(-.82f,.025f,.024f,0,-.009f,6)},polymer);
     vents(B,.035f,.002f,-.79f,5,.035f);
-    for(int s:{-1,1})strut(M,{s*.025f,.009f,-.32f},{s*.025f,-.006f,.006f},.007f,steel);
-    block(P,{0,.006f,-.12f},{.060f,.041f,.205f},polymer,.006f);
+    for(int s:{-1,1})strut(M,{s*.024f,.009f,-.32f},{s*.024f,-.004f,.006f},.010f,steel);
+    shape(P,{Sec(-.245f,.020f,.020f,0,.002f,4),Sec(-.17f,.028f,.030f,0,-.004f,4),Sec(-.04f,.030f,.040f,0,-.018f,4),Sec(.014f,.030f,.052f,0,-.030f,4)},polymer,18);
+    shape(M,{Sec(-.77f,.029f,.031f,0,.008f,4),Sec(-.80f,.030f,.032f,0,.008f,4),Sec(-.875f,.025f,.027f,0,.008f,4)},blue,18);
+    vents(B,.0292f,.012f,-.86f,3,.030f);
     pad(B,.023f,-.040f,.066f,.153f);
     bore(M,0,.012f,-.94f,-.77f,.0138f,.0063f,steel);
     ring(M,{0,.012f,-.905f},.019f,.014f,.041f,blue);
@@ -223,9 +225,12 @@ void frontier(MeshBuilder* b) {
 
 void coach(MeshBuilder* b) {
     auto& M=b[VMM_METAL];auto& P=b[VMM_TAN];auto& B=b[VMM_BLACK];
-    stockWood(P,-.35f,.065f,walnut,.002f);pad(B,.074f,-.068f);
-    shape(M,{Sec(-.34f,.025f,.032f,0,-.001f,5),Sec(-.40f,.042f,.037f,0,-.001f,5),
-        Sec(-.55f,.046f,.038f,0,-.001f,5),Sec(-.565f,.044f,.035f,0,-.001f,5)},blue,20);
+    // A slim field stock that drops away from the eye and ends well short of the camera.
+    shape(P,{Sec(-.35f,.019f,.027f,0,-.031f,3),Sec(-.295f,.021f,.026f,0,-.047f,3),Sec(-.23f,.023f,.033f,0,-.056f,3),
+        Sec(-.12f,.026f,.046f,0,-.070f,3.4f),Sec(-.055f,.027f,.055f,0,-.078f,3.6f),Sec(-.045f,.025f,.052f,0,-.078f,3.6f)},walnut,20);
+    pad(B,-.038f,-.078f,.052f,.108f);
+    shape(M,{Sec(-.34f,.021f,.030f,0,-.001f,5),Sec(-.40f,.034f,.035f,0,-.001f,5),
+        Sec(-.55f,.037f,.036f,0,-.001f,5),Sec(-.565f,.035f,.033f,0,-.001f,5)},blue,20);
     guard(M,-.033f,-.423f,.014f);
     tube(M,{{.005f,-.033f,-.444f},{.005f,-.052f,-.448f},{.005f,-.069f,-.44f}},
         {.0025f,.0025f,.002f},edge,10);
@@ -233,10 +238,10 @@ void coach(MeshBuilder* b) {
     // Tang safety, hinge pins and engraved sideplates give the breech definition.
     block(B,{0,.039f,-.353f},{.012f,.005f,.022f},black,.001f);
     for(int s:{-1,1}) {
-        pin(M,{s*.046f,-.022f,-.56f},.008f);
-        block(M,{s*.045f,.004f,-.46f},{.002f,.036f,.108f},steel,.006f);
-        for(int i=0;i<4;i++)block(M,{s*.0465f,.005f,-.49f+i*.020f},{.0007f,.022f,.0013f},edge*.66f,.0002f,RX(.4f));
-        pin(M,{s*.0465f,.004f,-.425f},.003f);
+        pin(M,{s*.037f,-.022f,-.56f},.008f);
+        block(M,{s*.0362f,.004f,-.46f},{.002f,.036f,.108f},steel,.006f);
+        for(int i=0;i<4;i++)block(M,{s*.0377f,.005f,-.49f+i*.020f},{.0007f,.022f,.0013f},edge*.66f,.0002f,RX(.4f));
+        pin(M,{s*.0377f,.004f,-.425f},.003f);
     }
     // A wide shallow rear notch lines up with the action assembly's bead.
     for(int s:{-1,1})block(M,{s*.013f,.055f,-.43f},{.012f,.008f,.014f},steel,.0006f);
