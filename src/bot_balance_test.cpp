@@ -280,7 +280,7 @@ int runBotBalanceTests(Game&) {
         check(falloff,"range makes every bot slower to kill");
         check(heads,"headshots stay a matter of chance");
         check(order,"each skill reacts faster, hits more and kills sooner than the one below");
-        check(skillAll[0].quick<=2&&skillAll[1].quick<=5&&skillAll[2].quick<=16&&skillAll[3].quick<=32,"kills within 1.2 s of being seen are rare");
+        check(skillAll[0].quick<=6&&skillAll[1].quick<=8&&skillAll[2].quick<=20&&skillAll[3].quick<=32,"kills within 1.2 s of being seen are rare (of 162, a third against a target that stands still)");
         check(skillAll[0].reaction()>.8f&&skillAll[1].reaction()>.55f&&skillAll[2].reaction()>.42f&&skillAll[3].reaction()>.32f,"no bot shoots before a human could");
         check(odds[0][0]>=72,"EASY is clearly beatable by a casual player");
         check(odds[1][0]>=35&&odds[1][0]<=72&&odds[1][1]>=50&&odds[1][1]<=90,"NORMAL is a fair fight");

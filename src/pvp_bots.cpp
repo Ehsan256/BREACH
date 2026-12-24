@@ -77,10 +77,10 @@ void infectionBotPose(Enemy& e,int kind,bool alpha,float progress,float spitAge,
 const BotSkillDef& botSkillDef(int skill) {
     static const BotSkillDef table[]={
         //react view steps hear mem  turn spring start floor settle track maxHit melee burst  pause       lead lag  strafe
-        {.78f,50,2.5f,20,2.5f, 170, 7.0f, .15f,.052f,1.30f, .12f, .42f,.50f, 2,4,  .60f,1.15f, 0.f, .20f,.35f},
-        {.47f,58,3.5f,27,3.5f, 250, 9.0f, .10f,.027f, .72f, .10f, .58f,.68f, 3,5,  .36f, .75f, .30f,.14f,.60f},
-        {.33f,66,4.5f,34,4.5f, 330,11.5f, .07f,.016f, .47f, .08f, .70f,.82f, 3,7,  .24f, .52f, .55f,.10f,.80f},
-        {.24f,74,5.5f,40,6.0f, 400,13.5f, .05f,.010f, .36f, .06f, .78f,.90f, 4,9,  .17f, .38f, .75f,.075f,.90f}
+        {.95f,50,2.5f,20,2.5f, 170, 7.0f, .15f,.052f,1.30f, .12f, .42f,.50f, 2,4,  .60f,1.15f, 0.f, .20f,.35f},
+        {.62f,58,3.5f,27,3.5f, 250, 9.0f, .10f,.027f, .72f, .10f, .58f,.68f, 3,5,  .36f, .75f, .30f,.14f,.60f},
+        {.47f,66,4.5f,34,4.5f, 330,11.5f, .07f,.016f, .47f, .08f, .70f,.82f, 3,7,  .24f, .52f, .55f,.10f,.80f},
+        {.41f,74,5.5f,40,6.0f, 400,13.5f, .065f,.011f, .40f, .06f, .78f,.90f, 4,9,  .17f, .38f, .75f,.075f,.90f}
     };
     return table[clampInt(skill,0,3)];
 }
@@ -314,7 +314,11 @@ void Game::updatePvpBots(float dt) {
         } else {
             if(!held){if(mind.target)mind.pushT=botRange(mind,bot->id,.1f,1.f)+skill.reaction;botLoseSight(mind);}
             mind.pushT=std::max(0.f,mind.pushT-dt);
-            if(!spotted||spotted==held)mind.candidate=0;
+            if(!spotted||spotted==held) {
+                // A glimpse that got away is worth a look, like a sound.
+                if(!spotted&&mind.candidate&&mind.noiseT<0)if(const auto* p=pvpm.find(mind.candidate);p&&p->alive){mind.noise=p->pos;mind.noiseT=skill.reaction*.4f;}
+                mind.candidate=0;
+            }
             // The edge of the view and distance slow recognition down.
             const float slow=spotted?.9f+.5f*std::fabs(botWrap(botYawTo(e.pos,spotted->pos)-e.yaw))/deg2rad(skill.viewHalf)+std::min(.5f,length(spotted->pos-e.pos)/90):1.f;
             target=spotted&&botNotice(mind,spotted->id,bot->id,skill,dt,slow)?spotted:held;
@@ -560,7 +564,10 @@ void Game::updatePvpBots(float dt) {
         if(target&&(!infected||tracking||nearest<4)){
             const Vec3 at=tracking?mind.aimAt:target->pos;const bool gun=tracking&&!infected&&def.kind==0;
             mind.scanYaw=botYawTo(e.pos,at);desiredPitch=botPitchTo(e.pos,at);
-            desiredYaw=mind.scanYaw+(gun?clampf(mind.errX*aimError*(def.optic==2?.6f:1.f),-.4f,.4f):0.f);
+            desiredYaw=mind.scanYaw+(gun?clampf(mind.errX*aimError*(def.optic==2?.85f:1.f),-.4f,.4f):0.f);
+        }
+        else if(!infected&&spotted&&mind.candidate==spotted->id&&mind.notice<skill.reaction*.4f){   // something moved there: turn while recognising it
+            desiredYaw=mind.scanYaw=botYawTo(e.pos,spotted->pos);desiredPitch=botPitchTo(e.pos,spotted->pos);
         }
         else if(searching&&flat(e.pos,mind.seen)>1){desiredYaw=mind.scanYaw=botYawTo(e.pos,mind.seen);desiredPitch=botPitchTo(e.pos,mind.seen);}
         else if(ownSpeed>.6f)desiredYaw=mind.scanYaw=std::atan2(-e.vel.x,-e.vel.z);
@@ -571,7 +578,7 @@ void Game::updatePvpBots(float dt) {
         const float yawOff=std::fabs(botTurn(e.yaw,mind.turnVel,desiredYaw,skill,dt));
         const float pitchStep=deg2rad(skill.turn)*.7f*dt;
         e.operatorPitch+=clampf(desiredPitch-e.operatorPitch,-pitchStep,pitchStep);
-        const float tolerance=botAimTolerance(nearest);
+        const float tolerance=std::min(.5f,botAimTolerance(nearest)+(target?.7f*aimError:0.f));   // a hand that wanders does not know it is off
         const bool facing=target&&yawOff<.6f;                      // enough for a claw or a blade
         const bool aimed=target&&yawOff<tolerance&&std::fabs(desiredPitch-e.operatorPitch)<tolerance+.15f;
         if(tracking&&aimed)mind.settle+=dt;
@@ -662,7 +669,8 @@ void Game::updatePvpBots(float dt) {
             e.presentation.flags=e.attackT>0?WP_MELEE:0;e.presentation.actionU=(int)(1000*(1-e.attackT/.5f));
             continue;
         }
-        if(aimed&&(!ballObjective||ballShotReady)&&nearest<def.range&&e.reaction<=0&&w.cooldown<=0&&!w.reloading) {
+        const bool scopedIn=def.kind!=0||def.optic!=2||mind.settle>.45f+.35f*skill.settle;   // a sniper needs a moment on the scope
+        if(aimed&&scopedIn&&(!ballObjective||ballShotReady)&&nearest<def.range&&e.reaction<=0&&w.cooldown<=0&&!w.reloading) {
             if(w.mag<=0){if(w.reserve>0)reloadStart(w,wi);audio.playAt(SND_MAG_OUT,e.pos,cameraPos(),cameraRight(),.25f);}
             else {
                 pvpm.noteFire(bot->id,false,false);if(!soldier||!matchApplied.infiniteAmmo)w.mag--;w.cooldown=weaponShotCooldown(w,wi,def.rpm);
