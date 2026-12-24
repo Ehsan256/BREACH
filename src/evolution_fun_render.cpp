@@ -150,11 +150,10 @@ void Game::evoFunDrawCard(const EvoMsg& m,float age,float y){
     const float ui=hudUi((float)width,(float)height),cx=width*.5f,left=m.seconds-age;if(left<=0)return;
     const bool calm=g_set.reduceMotion;
     const float in=clampf(age/.24f,0,1),k=1-std::pow(1-in,3.f),fade=clampf(left/.28f,0,1),a=std::min(1.f,in*1.6f)*fade;
-    const float over=calm?0:std::sin(in*PI)*.10f;                      // a small overshoot when it lands
     std::string tag=m.tag;
     if(m.kind<EVM_CARDS&&!tag.empty()&&tag.rfind("+",0)==0)if(const auto* p=pvpm.find(pvpLocalId()))if(p->evolutionStage<pvpm.evolutionStageCount()-1)
         tag+=std::string(m.kind==EVM_SLAP||m.kind==EVM_SLAP_SOFT||m.kind==EVM_SLAP_BACK?"":std::string("  /  NOW ")+WEAPONS[pvpm.evolutionGun(*p)].name);
-    const float H=72*ui,slant=15*ui,tile=70*ui,most=std::min(500*ui,width-32*ui);
+    const float H=86*ui,slant=18*ui,tile=82*ui,most=std::min(500*ui,width-32*ui);
     float hs=.50f*ui;const float room=most-tile-46*ui;
     hs=hudFit(hs,fontBig.measure(m.head,hs),room);
     const float ls=hudFit(.40f*ui,fontSmall.measure(m.line,.40f*ui),room),ks=.29f*ui;
@@ -166,7 +165,9 @@ void Game::evoFunDrawCard(const EvoMsg& m,float age,float y){
     };
     skew(x+5*ui,x+w+5*ui,top+5*ui,top+H,Vec4(0,0,0,.30f*a),Vec4(0,0,0,.10f*a));                                   // shadow
     skew(x+tile-1*ui,x+w,top,top+H,Vec4(.030f+c.x*.075f,.034f+c.y*.075f,.050f+c.z*.075f,.95f*a),Vec4(.020f,.024f,.036f,.86f*a));
+    for(int i=0;i<4;i++){const float sx=x+w-(34+i*30)*ui;skew(sx,sx+(15-i*3)*ui,top,top+H-3*ui,a4(c,(.17f-i*.035f)*a),a4(c,(.11f-i*.025f)*a));}   // speed stripes
     skew(x,x+tile,top,top+H,a4(c*1.05f,a),a4(c*.72f,a));                                                            // tile
+    skew(x+tile-13*ui,x+tile-8*ui,top,top+H,Vec4(1,1,1,.20f*a),Vec4(1,1,1,.20f*a));
     skew(x+tile,x+tile+3*ui,top,top+H,Vec4(1,1,1,.85f*a),Vec4(1,1,1,.85f*a));
     skew(x+tile+3*ui,x+tile+3*ui+(w-tile-3*ui)*clampf(left/m.seconds,0,1),top+H-3*ui,top+H,a4(c,.95f*a),a4(c,.35f*a)); // time left
     if(!calm){
@@ -179,13 +180,18 @@ void Game::evoFunDrawCard(const EvoMsg& m,float age,float y){
     }
     const float pop=calm?1:1+.55f*std::exp(-age*9)*std::cos(age*22),swing=calm?0:.30f*std::exp(-age*6)*std::sin(age*20);
     const Vec4 dark(.05f,.035f,.07f,a);
-    uiIcon(hud,(UiIcon)m.icon,x+tile*.5f+slant*.5f,top+H*.5f,42*ui*pop,dark,0,swing);
-    const float tx=x+tile+slant+9*ui,grow=1+over;
+    uiIcon(hud,(UiIcon)m.icon,x+tile*.5f+slant*.5f-4*ui,top+H*.5f,52*ui*pop,dark,0,swing);
+    const float tx=x+tile+slant+9*ui;
     hud.text(fontSmall,tx,top+7*ui,ks,a4(c*.55f+Vec3(.45f),a),m.label);
     if(!tag.empty())hud.text(fontSmall,x+w-12*ui+slant*.9f-fontSmall.measure(tag,ks),top+7*ui,ks,Vec4(.72f,1.f,.76f,a),tag);
-    // Fit already leaves room for the overshoot, so the headline never leaves the card.
-    hud.text(fontBig,tx,top+20*ui-over*8*ui,hs*std::min(grow,room/std::max(1.f,fontBig.measure(m.head,hs))+.0f>1?grow:1.f),Vec4(1,1,1,a),m.head);
-    hud.text(fontSmall,tx-4*ui,top+50*ui,ls,Vec4(.80f,.84f,.92f,a),m.line);
+    // The headline lands letter by letter, then stands still.
+    if(calm||age>.62f)hud.text(fontBig,tx,top+17*ui,hs,Vec4(1,1,1,a),m.head);
+    else for(size_t i=0;i<m.head.size();i++){
+        const float u=clampf((age-.05f-.30f*i/(float)std::max<size_t>(8,m.head.size()))/.17f,0,1),e=1-(1-u)*(1-u)*(1-u);if(u<=0)continue;
+        const Vec3 tint=lerp(c*.6f+Vec3(.5f),Vec3(1),u);
+        hud.text(fontBig,tx+fontBig.measure(m.head.substr(0,i),hs),top+17*ui-(1-e)*20*ui+std::sin(u*PI)*3*ui,hs,a4(tint,a*u),m.head.substr(i,1));
+    }
+    hud.text(fontSmall,tx-8*ui,top+57*ui,ls,Vec4(.84f,.88f,.95f,a*(calm?1:clampf((age-.22f)/.2f,0,1))),m.line);
 }
 void Game::evoFunDrawFeed(){
     const auto L=hudLayout((float)width,(float)height);const float ui=L.ui,x1=width-22*ui;
@@ -217,18 +223,18 @@ void Game::evoFunDrawRoulette(float y){
 }
 void Game::evoFunDrawChips(){
     const auto L=hudLayout((float)width,(float)height);const float ui=L.ui;const auto& Z=L[HE_POWERUPS];
-    const int me=pvpLocalId();float y=Z.b()-28*ui;int shown=0;
+    const int me=pvpLocalId();float y=Z.b()-32*ui;int shown=0;
     const auto chip=[&](const char* name,const char* hint,int icon,const Vec3& c,float left,float fraction){
         if(shown++>=5)return;
-        hud.gradientH(Z.x,y,196*ui,26*ui,Vec4(.025f,.03f,.045f,.90f),Vec4(.025f,.03f,.045f,.35f));hud.rect(Z.x,y,26*ui,26*ui,a4(c,left<3&&!g_set.reduceMotion?.70f+.3f*std::sin(gameTime*9):1));
-        uiIcon(hud,(UiIcon)icon,Z.x+13*ui,y+13*ui,18*ui,Vec4(.05f,.035f,.07f,1));
-        hud.text(fontSmall,Z.x+33*ui,y+3*ui,.34f*ui,Vec4(1,1,1,1),name);hud.text(fontSmall,Z.x+33*ui,y+15*ui,hudFit(.23f*ui,fontSmall.measure(hint,.23f*ui),130*ui),Vec4(.74f,.78f,.86f,1),hint);
-        if(left>0){char n[12];std::snprintf(n,sizeof n,"%d",(int)std::ceil(left));hud.text(fontSmall,Z.x+190*ui-fontSmall.measure(n,.40f*ui),y+6*ui,.40f*ui,a4(c,1),n);}
-        hud.rect(Z.x+26*ui,y+24*ui,170*ui*clampf(fraction,0,1),2*ui,a4(c,.9f));y-=30*ui;
+        hud.gradientH(Z.x,y,226*ui,31*ui,Vec4(.025f,.03f,.045f,.90f),Vec4(.025f,.03f,.045f,.35f));hud.rect(Z.x,y,31*ui,31*ui,a4(c,left<3&&!g_set.reduceMotion?.70f+.3f*std::sin(gameTime*9):1));
+        uiIcon(hud,(UiIcon)icon,Z.x+15.5f*ui,y+15.5f*ui,24*ui,Vec4(.05f,.035f,.07f,1));
+        hud.text(fontSmall,Z.x+38*ui,y+3*ui,.36f*ui,Vec4(1,1,1,1),name);hud.text(fontSmall,Z.x+38*ui,y+17*ui,hudFit(.28f*ui,fontSmall.measure(hint,.28f*ui),156*ui),Vec4(.80f,.84f,.91f,1),hint);
+        if(left>0){char n[12];std::snprintf(n,sizeof n,"%d",(int)std::ceil(left));hud.text(fontSmall,Z.x+219*ui-fontSmall.measure(n,.44f*ui),y+8*ui,.44f*ui,a4(c,1),n);}
+        hud.rect(Z.x+31*ui,y+29*ui,195*ui*clampf(fraction,0,1),2*ui,a4(c,.9f));y-=35*ui;
     };
     if(evoFunGolden(me))chip("GOLDEN KATANA","10% FASTER / EVERYBODY SEES YOU",ICON_KNIFE,GOLD,0,1);
     if(const auto* p=pvpm.find(me);p&&evoFun.shuffleUntil>pvpm.t&&evoFun.shuffle>0&&p->evolutionStage<pvpm.evolutionStageCount()-1)
-        chip("GUN SHUFFLE","BORROWED GUN, KILLS STILL COUNT",ICON_DOGTAG,Vec3(1,.47f,.76f),evoFun.shuffleUntil-pvpm.t,(evoFun.shuffleUntil-pvpm.t)/10);
+        chip("GUN SHUFFLE","BORROWED GUN, KILLS STILL COUNT",ICON_EVO_DICE,Vec3(1,.47f,.76f),evoFun.shuffleUntil-pvpm.t,(evoFun.shuffleUntil-pvpm.t)/10);
     for(int fx=0;fx<EFX_COUNT;fx++){
         const float left=evoFxLeft(evoFun,pvpm,me,fx);if(left<=0)continue;const auto& d=evoFxDef(fx);
         chip(d.name,d.hint,d.icon,d.color,left,left/(fx==EFX_SKIP?45.f:15.f));
@@ -243,11 +249,13 @@ void Game::evoFunDrawHud(){
         const int mark=kv.first>0?evoFunMark(kv.first):-1;if(mark<0)continue;
         static const Vec3 tint[]={GOLD,{1,.45f,.62f},{1,.66f,.24f},{.40f,.84f,1}};static const UiIcon icons[]={ICON_KNIFE,ICON_PING_ENEMY,ICON_PERK_TRACKER,ICON_PING_ENEMY};
         const float age=gameTime-kv.second.at;hudw::Waypoint w;w.pos=kv.second.pos+Vec3(0,2.25f,0);w.icon=icons[mark];w.color=a4(tint[mark],(mark==3?.75f:1)*(1-.45f*clampf(age/1.5f,0,1)));
-        w.label=mark==3?"":evoFunName(kv.first);w.edge=mark!=3;w.pulse=mark==0?clampf(1-age*2.5f,0,1):0;w.distance=mark!=3;hudWaypoint(vp,w);
+        w.label=mark==3?"":evoFunName(kv.first);w.edge=mark!=3;w.pulse=mark==0?clampf(1-age*2.5f,0,1):0;w.distance=mark!=3;
+        if(mark!=3&&length2(kv.second.pos-cameraPos())<13*13){w.label="";w.distance=false;}   // that close the name plate says it
+        hudWaypoint(vp,w);
     }
     const auto& box=evoFun.box;const float age=pvpm.t-box.at;
     if(box.phase==EVB_FALLING||box.phase==EVB_LANDED){
-        hudw::Waypoint w;w.pos=box.place(pvpm.t)+Vec3(0,1.25f,0);w.icon=ICON_CARE_PACKAGE;w.color=a4(Vec3(.80f,.64f,1),1);w.pulse=.35f+.35f*std::sin(gameTime*4);
+        hudw::Waypoint w;w.pos=box.place(pvpm.t)+Vec3(0,1.25f,0);w.icon=ICON_EVO_GIFT;w.color=a4(Vec3(.80f,.64f,1),1);w.pulse=.35f+.35f*std::sin(gameTime*4);
         char n[40];if(box.phase==EVB_FALLING){std::snprintf(n,sizeof n,"LANDS IN %d",std::max(1,(int)std::ceil(EVB_FALL-age)));w.pos=box.pos+Vec3(0,1.25f,0);}
         else std::snprintf(n,sizeof n,"MYSTERY BOX");
         w.label=n;w.ring=box.phase==EVB_LANDED?1-age/EVB_LIFE:-1;hudWaypoint(vp,w);
@@ -268,7 +276,7 @@ void Game::evoFunDrawHud(){
     }
     evoFunDrawFeed();
     // One slot for large things, between the ladder and the crosshair.
-    const float y=std::min(std::max(L[HE_STATUS].y+156*ui,H*.225f),L[HE_RETICLE].y-78*ui);
+    const float y=std::min(std::max(L[HE_STATUS].y+156*ui,H*.225f),L[HE_RETICLE].y-92*ui);
     if(box.phase==EVB_ROLL&&box.opener==me&&player.health>0)evoFunDrawRoulette(y);
     else if(evoMsg.showing(gameTime))evoFunDrawCard(evoMsg.card,gameTime-evoMsg.cardAt,y);
 }

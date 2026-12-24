@@ -163,6 +163,6 @@ int runEvolutionFunNetTests(Game&){
     check("a rematch with everything off is plain Evolution for the remote screen too",until(6000,[&]{return l.pvpEvolutionOn()&&l.pvpm.epoch==h.pvpm.epoch&&l.evoFun.epoch==h.pvpm.epoch&&l.evoFun.rules==0&&l.pvpAppliedLife>0;})&&
         l.evoFun.box.phase==EVB_NONE&&!l.evoFunFx(hid,EFX_DISCO)&&h.evoFun.spots.empty());
     logLine("[evolutionfunnet] link one lost %d repeated %d delayed %d, link two lost %d repeated %d delayed %d",link.lost,link.repeated,link.delayed,link2.lost,link2.repeated,link2.delayed);
-    check("the lines really were bad",link.lost>50&&link.repeated>50&&link.delayed>50&&link2.lost>10);
+    check("the lines really were bad",link.lost>50&&link.repeated>50&&link.delayed>50&&link2.lost>2&&link2.repeated>2);
     cleanup();logLine("[evolutionfunnet] %d passed, %d failed",passed,failed);return failed;
 }

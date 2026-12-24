@@ -47,18 +47,18 @@ void evolutionFunNativeProbe(Game& g,float) {
         g.deployFade=0;g.evolutionPromoteT=0;start=g.gameTime;ready=true;
         if(kind=="golden"||kind=="swarm")g.pvpm.find(80)->evolutionStage=g.pvpm.evolutionStageCount()-1;
         if(kind=="gold-me")g.pvpm.find(g.pvpLocalId())->evolutionStage=g.pvpm.evolutionStageCount()-1;
-        const bool actors=kind!="box"&&kind!="falling"&&kind!="roulette";
-        if(!actors||kind=="chicken")g.enemies.clear();
+        const bool actors=kind!="box"&&kind!="falling"&&kind!="roulette"&&kind!="result";
+        if(!actors||kind=="chicken"){g.enemies.clear();for(int n:{80,81,82})g.pvpm.find(n)->pos=front+Vec3(300,0,300);}
         logLine("[evolution-fun-probe] initialized scene=%s spot=%.1f,%.1f,%.1f",scene.c_str(),front.x,front.y,front.z);
     }
     const int me=g.pvpLocalId();const float now=g.gameTime-start;g.clearGameplayInput();if(g.state!=ST_PLAY&&!g.pvpm.over)g.state=ST_PLAY;
     if(!g.pvpm.over){g.player.health=100;g.pvpm.find(me)->health=100;g.pvpm.find(me)->alive=true;}g.player.pos=camera;g.player.vel={};g.player.onGround=true;g.spawnShield=0;g.pvpm.setPos(me,camera);
-    const Vec3 aim=front+Vec3(0,kind=="falling"?3.2f:kind=="box"||kind=="chicken"||kind=="roulette"?.7f:1.15f,0)-(camera+Vec3(0,1.66f,0));g.player.yaw=std::atan2(-aim.x,-aim.z);g.player.pitch=std::atan2(aim.y,std::sqrt(aim.x*aim.x+aim.z*aim.z));
+    const Vec3 aim=front+Vec3(0,kind=="falling"?4.2f:kind=="box"||kind=="chicken"||kind=="roulette"?.7f:1.15f,0)-(camera+Vec3(0,1.66f,0));g.player.yaw=std::atan2(-aim.x,-aim.z);g.player.pitch=std::atan2(aim.y,std::sqrt(aim.x*aim.x+aim.z*aim.z));
     for(auto& e:g.enemies){e.vel={};e.reaction=60;e.attackT=0;}
     auto& s=g.evoFun;const float t=g.pvpm.t;auto forever=[&](int id,int fx){auto& p=s.get(id);p.life=g.pvpm.find(id)->life;p.until[fx]=t+9;if(fx==EFX_BUBBLE)p.bubble=60;};
     // Every scene is held at a good moment, so the picture does not depend on the number of frames.
     if(kind=="box")s.box=EvoBox{1,EVB_LANDED,0,0,-1,0,false,t-6,-10,front,front};
-    if(kind=="falling")s.box=EvoBox{1,EVB_FALLING,0,0,-1,0,false,t-EVB_FALL*.62f,-10,front,front};
+    if(kind=="falling")s.box=EvoBox{1,EVB_FALLING,0,0,-1,0,false,t-EVB_FALL*.88f,-10,front,front};
     if(kind=="roulette"){s.box=EvoBox{1,EVB_ROLL,me,1,EVI_JETPACK,0,false,t-EVB_ROLL_TIME*.72f,-10,front,front};}
     if(kind=="result"){const int item=std::max(0,std::min(number,(int)EVI_COUNT-1));s.box=EvoBox{1,EVB_RESULT,me,1,item,0,false,t-.5f,-10,front,front};}
     if(kind=="bighead"||kind=="swarm")for(int id:{81,82})forever(id,EFX_BIGHEAD);
@@ -80,7 +80,8 @@ void evolutionFunNativeProbe(Game& g,float) {
     }
     if((kind=="victory"||kind=="defeat")&&!g.pvpm.over&&now>.2f){
         const int winner=kind=="victory"?me:80,loser=kind=="victory"?80:me;g.pvpm.find(winner)->evolutionStage=g.pvpm.evolutionStageCount()-1;g.pvpEvolutionSyncLoadout();
-        g.pvpm.find(loser)->health=30;g.pvpm.find(loser)->alive=true;g.pvpDamage(winner,loser,170,false,camera,W_KATANA);g.shotFrame=g.frameNo+45;
+        g.pvpm.find(loser)->health=30;g.pvpm.find(loser)->alive=true;g.pvpDamage(winner,loser,170,false,camera,W_KATANA);g.shotFrame=g.frameNo+60;
     }
+    if((kind=="victory"||kind=="defeat")&&g.pvpm.over)g.evoReplay.ended=true;        // the result, not the replay
     if(!told&&g.frameNo>=g.shotFrame-1){told=true;logLine("[evolution-fun-probe] scene=%s capture=%d phase=%d card=%d feed=%d",scene.c_str(),g.pvpEvolutionOn()?1:0,s.box.phase,g.evoMsg.card.kind,(int)g.evoMsg.feed.size());}
 }

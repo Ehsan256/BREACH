@@ -16,53 +16,53 @@ bool living(const PvpPlayer& p){return p.present&&p.connected&&p.alive&&p.health
 
 const EvoFxDef& evoFxDef(int fx) {
     static const EvoFxDef def[EFX_COUNT]={
-        {"ESPRESSO","25% FASTER",ICON_PERK_SPRINT,GREEN},{"TRIPLE JUMP","JUMP AGAIN IN THE AIR, TWICE",ICON_PAD_DPAD_UP,BLUE},
-        {"ENDLESS AMMO","HOLD THE TRIGGER",ICON_AMMO,GOLD},{"BIG HEAD","HARD TO MISS",ICON_MEDAL_HEADSHOT,RED},
-        {"POCKET SIZE","SMALL TARGET",ICON_PERK_SILENT,GREEN},{"ICE SHOES","NO BRAKES",ICON_STAMINA,RED},
-        {"MOON BOOTS","FLOATY JUMPS",ICON_PAD_DPAD_UP,VIOLET},{"JETPACK","HOLD JUMP TO FLY",ICON_STIM,GOLD},
-        {"HICCUPS","HIC!",ICON_SHOCK,RED},{"BUBBLE","TAKES THE NEXT HITS",ICON_ARMOR,BLUE},
+        {"ESPRESSO","25% FASTER",ICON_EVO_CUP,GREEN},{"TRIPLE JUMP","JUMP AGAIN IN THE AIR, TWICE",ICON_EVO_SPRING,BLUE},
+        {"ENDLESS AMMO","HOLD THE TRIGGER",ICON_AMMO,GOLD},{"BIG HEAD","HARD TO MISS",ICON_EVO_BIGHEAD,RED},
+        {"POCKET SIZE","SMALL TARGET",ICON_EVO_TINY,GREEN},{"ICE SHOES","NO BRAKES",ICON_EVO_SNOW,RED},
+        {"MOON BOOTS","FLOATY JUMPS",ICON_EVO_MOON,VIOLET},{"JETPACK","HOLD JUMP TO FLY",ICON_EVO_JETPACK,GOLD},
+        {"HICCUPS","HIC!",ICON_EVO_HIC,RED},{"BUBBLE","TAKES THE NEXT HITS",ICON_EVO_BUBBLE,BLUE},
         {"SPY SATELLITE","EVERYBODY IS ON YOUR RADAR",ICON_UAV,BLUE},{"LEADER TRACKER","THE LEADER IS MARKED FOR YOU",ICON_PERK_TRACKER,GOLD},
-        {"FAMOUS","EVERYBODY SEES YOU",ICON_PING_ENEMY,RED},{"TURBO","RUN AND RELOAD FASTER",ICON_PERK_RELOAD,GREEN},
-        {"TWO FOR ONE","NEXT KILL IS WORTH TWO GUNS",ICON_MEDAL_MULTIKILL,GOLD},{"DISCO","DANCE LIKE EVERYBODY IS WATCHING",ICON_MEDAL_STREAK,PINK}};
+        {"FAMOUS","EVERYBODY SEES YOU",ICON_EVO_EYE,RED},{"TURBO","RUN AND RELOAD FASTER",ICON_PERK_SPRINT,GREEN},
+        {"TWO FOR ONE","NEXT KILL IS WORTH TWO GUNS",ICON_MEDAL_MULTIKILL,GOLD},{"DISCO","DANCE LIKE EVERYBODY IS WATCHING",ICON_EVO_DISCO,PINK}};
     return def[fx<0||fx>=EFX_COUNT?0:fx];
 }
 const EvoItem& evoItem(int id) {
     static const EvoItem items[EVI_COUNT]={
         {"EXPRESS ELEVATOR","One gun up. No stairs.",ICON_ARROW,EVK_GIFT,6,-1,0},
         {"KNIGHT SCHOOL","60 armor, slightly rusty.",ICON_ARMOR,EVK_GIFT,8,-1,0},
-        {"TRIPLE ESPRESSO","Your feet are awake now.",ICON_PERK_SPRINT,EVK_GIFT,9,EFX_SPEED,10},
-        {"SPRING SOCKS","Three jumps for the price of one.",ICON_PAD_DPAD_UP,EVK_GIFT,8,EFX_JUMPS,15},
+        {"TRIPLE ESPRESSO","Your feet are awake now.",ICON_EVO_CUP,EVK_GIFT,9,EFX_SPEED,10},
+        {"SPRING SOCKS","Three jumps for the price of one.",ICON_EVO_SPRING,EVK_GIFT,8,EFX_JUMPS,15},
         {"BOTTOMLESS POCKETS","Endless ammo. Aiming is optional.",ICON_AMMO,EVK_GIFT,8,EFX_AMMO,10},
-        {"BUBBLE WRAP","Full health and a bubble.",ICON_HEALTH,EVK_GIFT,8,EFX_BUBBLE,12},
+        {"BUBBLE WRAP","Full health and a bubble.",ICON_EVO_BUBBLE,EVK_GIFT,8,EFX_BUBBLE,12},
         {"SPY SATELLITE","You see everybody. Wave.",ICON_UAV,EVK_GIFT,7,EFX_SPY,10},
-        {"PLACE SWAP","Somebody else is standing there now.",ICON_PERK_GHOST,EVK_JOKE,6,-1,0},
-        {"BIG HEAD","Great for thinking. Bad for hiding.",ICON_MEDAL_HEADSHOT,EVK_TRAP,6,EFX_BIGHEAD,15},
-        {"POCKET SIZE","Washed too hot.",ICON_PERK_SILENT,EVK_GIFT,7,EFX_TINY,15},
-        {"ICE SHOES","Brakes sold separately.",ICON_STAMINA,EVK_TRAP,6,EFX_ICE,10},
-        {"MOON BOOTS","Gravity takes a coffee break.",ICON_PAD_DPAD_UP,EVK_JOKE,7,EFX_MOON,12},
-        {"JETPACK","Hold jump. Mind the ceiling.",ICON_STIM,EVK_GIFT,7,EFX_JETPACK,8},
-        {"HICCUPS","Try a glass of water.",ICON_SHOCK,EVK_TRAP,6,EFX_HICCUP,10},
-        {"RUBBER CHICKEN","It hunts the leader. It is angry.",ICON_PING_DANGER,EVK_GIFT,8,-1,12},
-        {"CONFETTI BOMB","Party of one.",ICON_FRAG,EVK_JOKE,5,-1,0},
-        {"AN EMPTY BOX","It is the thought that counts.",ICON_CARE_PACKAGE,EVK_JOKE,4,-1,0},
-        {"BIG HEAD DAY","Everybody gets a big head.",ICON_MEDAL_HEADSHOT,EVK_PARTY,6,EFX_BIGHEAD,10},
-        {"GUN SHUFFLE","Everybody borrows a random gun.",ICON_DOGTAG,EVK_PARTY,5,-1,10},
-        {"DISCO TIME","Dance floor is open.",ICON_MEDAL_STREAK,EVK_PARTY,5,EFX_DISCO,10},
-        {"MOON PARTY","Low gravity for all.",ICON_PAD_DPAD_UP,EVK_PARTY,5,EFX_MOON,8},
-        {"SLIPPERY FLOOR","Somebody polished the map.",ICON_STAMINA,EVK_PARTY,5,EFX_ICE,8},
-        {"POCKET EDITION","Everybody shrinks.",ICON_PERK_SILENT,EVK_PARTY,5,EFX_TINY,10},
-        {"FAMOUS","Everybody can see you. Smile.",ICON_PING_ENEMY,EVK_TRAP,5,EFX_FAMOUS,12},
+        {"PLACE SWAP","Somebody else is standing there now.",ICON_EVO_SWAP,EVK_JOKE,6,-1,0},
+        {"BIG HEAD","Great for thinking. Bad for hiding.",ICON_EVO_BIGHEAD,EVK_TRAP,6,EFX_BIGHEAD,15},
+        {"POCKET SIZE","Washed too hot.",ICON_EVO_TINY,EVK_GIFT,7,EFX_TINY,15},
+        {"ICE SHOES","Brakes sold separately.",ICON_EVO_SNOW,EVK_TRAP,6,EFX_ICE,10},
+        {"MOON BOOTS","Gravity takes a coffee break.",ICON_EVO_MOON,EVK_JOKE,7,EFX_MOON,12},
+        {"JETPACK","Hold jump. Mind the ceiling.",ICON_EVO_JETPACK,EVK_GIFT,7,EFX_JETPACK,8},
+        {"HICCUPS","Try a glass of water.",ICON_EVO_HIC,EVK_TRAP,6,EFX_HICCUP,10},
+        {"RUBBER CHICKEN","It hunts the leader. It is angry.",ICON_EVO_CHICKEN,EVK_GIFT,8,-1,12},
+        {"CONFETTI BOMB","Party of one.",ICON_EVO_PARTY,EVK_JOKE,5,-1,0},
+        {"AN EMPTY BOX","It is the thought that counts.",ICON_EVO_GIFT,EVK_JOKE,4,-1,0},
+        {"BIG HEAD DAY","Everybody gets a big head.",ICON_EVO_BIGHEAD,EVK_PARTY,6,EFX_BIGHEAD,10},
+        {"GUN SHUFFLE","Everybody borrows a random gun.",ICON_EVO_DICE,EVK_PARTY,5,-1,10},
+        {"DISCO TIME","Dance floor is open.",ICON_EVO_DISCO,EVK_PARTY,5,EFX_DISCO,10},
+        {"MOON PARTY","Low gravity for all.",ICON_EVO_MOON,EVK_PARTY,5,EFX_MOON,8},
+        {"SLIPPERY FLOOR","Somebody polished the map.",ICON_EVO_SNOW,EVK_PARTY,5,EFX_ICE,8},
+        {"POCKET EDITION","Everybody shrinks.",ICON_EVO_TINY,EVK_PARTY,5,EFX_TINY,10},
+        {"FAMOUS","Everybody can see you. Smile.",ICON_EVO_EYE,EVK_TRAP,5,EFX_FAMOUS,12},
         {"TAX REFUND","It went to everybody else.",ICON_HEALTH,EVK_TRAP,4,-1,0}};
     return items[id<0||id>=EVI_COUNT?EVI_EMPTY:id];
 }
 Vec3 evoItemColor(int kind) { return kind==EVK_GIFT?GREEN:kind==EVK_TRAP?RED:kind==EVK_PARTY?PINK:GOLD; }
 const EvoBoost& evoBoost(int id) {
     static const EvoBoost boosts[EVU_COUNT]={
-        {"JETPACK","Hold jump. Go get them from above.",ICON_STIM,EFX_JETPACK,8},
-        {"RUBBER CHICKEN","It will talk to the leader for you.",ICON_PING_DANGER,-1,12},
+        {"JETPACK","Hold jump. Go get them from above.",ICON_EVO_JETPACK,EFX_JETPACK,8},
+        {"RUBBER CHICKEN","It will talk to the leader for you.",ICON_EVO_CHICKEN,-1,12},
         {"TWO FOR ONE","Your next kill is worth two guns.",ICON_MEDAL_MULTIKILL,EFX_SKIP,45},
-        {"TURBO","Faster feet, faster hands.",ICON_PERK_RELOAD,EFX_TURBO,12},
-        {"BUBBLE","It takes the next few hits.",ICON_ARMOR,EFX_BUBBLE,14},
+        {"TURBO","Faster feet, faster hands.",ICON_PERK_SPRINT,EFX_TURBO,12},
+        {"BUBBLE","It takes the next few hits.",ICON_EVO_BUBBLE,EFX_BUBBLE,14},
         {"LEADER TRACKER","You know where the leader hides.",ICON_PERK_TRACKER,EFX_TRACK,12}};
     return boosts[id<0||id>=EVU_COUNT?0:id];
 }
