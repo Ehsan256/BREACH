@@ -101,10 +101,10 @@ static const SndParam PARAMS[] = {
     {"air_debris",     3, 2, .025f, .035f,.62f},
     {"arsenal_launcher",3, 3, .025f,.04f,.45f},
     {"arsenal_energy",  3, 5, .018f,.03f,.65f},
-    {"infection_scream",1, 2, 0.f,0.f,.15f},
-    {"stalker_inhale",1, 3, 0.f,0.f,.3f},
-    {"stalker_scratch",1, 3, 0.f,0.f,.5f},
-    {"stalker_heart",1, 2, 0.f,0.f,.1f},
+    {"infection_scream",4, 2, 0.030f,0.04f,.15f},
+    {"stalker_inhale",3, 3, 0.040f,0.05f,.3f},
+    {"stalker_scratch",4, 3, 0.050f,0.05f,.5f},
+    {"stalker_heart",2, 2, 0.010f,0.03f,.1f},
     {"night_lift_motor",1, 2, 0.f,0.f,.7f},
     {"night_lift_door",1, 3, 0.f,0.f,.3f},
     {"night_lift_chime",1, 3, 0.f,0.f,.3f},
@@ -1223,78 +1223,289 @@ static Buf synthShellShotgun(int sr, int var) {
     }
     return b;
 }
-// Infected scream (synth fallback; assets/sfx/infection_scream_0.wav wins when
-// present): formant voice sweeping 500 -> 1150 -> 380 Hz, subharmonic a octave
-// down, breath noise, 27 Hz gargle AM. Two voice segments make the contour.
+// ---------------------------------------------------------------------------------------
+// infected horror-game audio (interactive, not cinematic): the sounds are
+// proximity tells a player learns. Distant = dark moan/swell with no detail;
+// mid = growl identity per class; close = breath, wet mouth, claws; attack =
+// sudden silence gap, then shriek/claw. Spatial pan + air-LP + occlusion in
+// the mixer supply direction/distance; these banks supply the identity.
+// Techniques: formant voice doubled at a dissonant interval (minor 2nd /
+// tritone), inharmonic partials, pitch that breaks downward, irregular wet
+// gargle AM (random-walk rate, never a steady tremolo), breath/wheeze noise,
+// subharmonic chest tone, reverse-ish swell into a silence gap, dark echoes.
+// ---------------------------------------------------------------------------------------
+static void wetClicks(Buf& b, int sr, Rng& R, float at, float dur, int count, float amp) {
+    for (int k = 0; k < count; k++) {                       // saliva / throat clicks
+        float t = at + dur * R.u();
+        float f0 = R.r(700, 1800);
+        tone(b, sr, t, 0.03f, amp * R.r(0.5f, 1.0f), f0, f0 * R.r(0.35f, 0.55f), 90, 70, 0.0005f);
+        noiseBand(b, sr, R, t, 0.02f, amp * 0.5f, R.r(1800, 3400), 1.4f, 160, 0.0004f);
+    }
+}
+static void breathLayer(Buf& b, int sr, Rng& R, float at, float dur, float amp, bool wheeze) {
+    noiseSweep(b, sr, R, at, dur, amp, 500, 1500, 0.8f, 1.2f);          // inhale rasp
+    noiseSweep(b, sr, R, at + dur * 0.55f, dur * 0.45f, amp * 0.7f, 1300, 420, 0.8f, 1.2f);
+    if (wheeze) {                                                        // constricted airway whistle
+        float f = R.r(1500, 2100);
+        tone(b, sr, at + dur * 0.15f, dur * 0.6f, amp * 0.35f, f, f * R.r(0.72f, 0.85f), 1.5f, 2.2f, dur * 0.25f);
+        tone(b, sr, at + dur * 0.15f, dur * 0.6f, amp * 0.16f, f * 1.51f, f * 1.2f, 1.5f, 2.6f, dur * 0.25f);
+    }
+    wetClicks(b, sr, R, at, dur, 5, amp * 0.35f);
+}
+// Inharmonic partial stack following an f0 contour: the "wrong voice" layer.
+static void inharmonicVoice(Buf& b, int sr, float at, float dur, float f0a, float f0b, float amp, float attack, float release) {
+    static const float ratio[6] = {1.0f, 2.02f, 2.94f, 4.16f, 5.43f, 7.1f};
+    static const float gain[6]  = {1.0f, 0.55f, 0.42f, 0.28f, 0.18f, 0.10f};
+    int s = (int)(at * sr), n = (int)(dur * sr);
+    float ph[6] = {};
+    for (int i = 0; i < n && s + i < (int)b.size(); i++) {
+        float x = (float)i / n, t = (float)i / sr;
+        float f0 = f0a + (f0b - f0a) * x;
+        float env = std::min(1.0f, t / attack);
+        float rem = dur - t;
+        if (rem < release) { float q = rem / release; env *= 0.5f * (1.0f - std::cos(PI * q)); }
+        float v = 0;
+        for (int k = 0; k < 6; k++) {
+            ph[k] += TAU * f0 * ratio[k] / sr;
+            v += std::sin(ph[k]) * gain[k];
+        }
+        b[s + i] += v * env * env * amp;
+    }
+}
+// Irregular wet gargle: AM rate/depth random-walk, so it never reads as tremolo.
+static void gargleAM(Buf& b, int sr, Rng& R, float rate, float depth) {
+    float ph = 0, r = rate;
+    for (size_t i = 0; i < b.size(); i++) {
+        if ((i & 255) == 0) r = clampf(r + R.r(-2.5f, 2.5f), rate * 0.55f, rate * 1.6f);
+        ph += TAU * r / sr;
+        b[i] *= (1.0f - depth) + depth * (0.5f + 0.5f * std::sin(ph));
+    }
+}
+// Reverse-ish swell that cuts to silence: the pre-attack tell. The gap after
+// it is authored by the caller (buffer stays quiet), then the attack lands.
+static void reverseSwell(Buf& b, int sr, Rng& R, float at, float dur, float amp, float f0) {
+    int s = (int)(at * sr), n = (int)(dur * sr);
+    float ph = 0, lp = 0;
+    for (int i = 0; i < n && s + i < (int)b.size(); i++) {
+        float x = (float)i / n;
+        float f = f0 * (0.6f + 0.9f * x * x);                            // rising, accelerating
+        ph += TAU * f / sr;
+        lp += (R.f() - lp) * rcoef(600 + 2400 * x, sr);
+        float env = std::pow(x, 2.6f);                                   // swell, then hard cut
+        b[s + i] += (std::sin(ph) * 0.6f + std::sin(ph * 1.414f) * 0.3f + lp * 0.9f) * env * amp;
+    }
+}
+static void darkEchoes(Buf& b, int sr, float gain) {                    // space without washing the tell
+    Buf dry = b;
+    const float delays[3] = {0.11f, 0.23f, 0.41f};
+    for (int tap = 0; tap < 3; tap++) {
+        int delay = (int)(delays[tap] * sr);
+        float state = 0, c = rcoef(1500.0f / (1 + tap * 0.6f), sr);
+        for (size_t i = delay; i < b.size(); i++) {
+            state += (dry[i - delay] - state) * c;
+            b[i] += state * gain * std::pow(0.45f, (float)tap);
+        }
+    }
+}
+
+// Screamer scream: breath catch -> silence gap -> dissonant double-voice
+// shriek that breaks downward, wet gargle, subharmonic, dark echoes.
+// 4 variations = 4 contours; players learn "that sound = Screamer".
 static Buf synthInfectionScream(int sr, int var) {
-    Rng R(14600 + var * 31);
-    Buf b = mk(sr, 1.6f);
-    voice(b, sr, R, 0.0f, 0.85f, 480, 1150, V_A, V_I, 0.95f, 0.42f, 0.03f, 0.30f, 0.012f, 6.0f);
-    voice(b, sr, R, 0.62f, 0.85f, 1080, 380, V_I, V_A, 0.85f, 0.42f, 0.10f, 0.22f, 0.014f, 6.5f);
-    tone(b, sr, 0.0f, 1.45f, 0.22f, 250, 190, 1.2f, 1.1f, 0.05f);             // subharmonic body
-    noiseBand(b, sr, R, 0.0f, 1.4f, 0.16f, 2600, 0.8f, 1.6f, 0.04f);          // breath / spit
-    float gargle = R.r(24, 30);
-    for (size_t i = 0; i < b.size(); i++)
-        b[i] *= 0.72f + 0.28f * std::sin(TAU * gargle * (float)i / sr);
+    Rng R(14600 + var * 131);
+    Buf b = mk(sr, 2.3f);
+    breathLayer(b, sr, R, 0.0f, 0.28f, 0.30f, true);                    // inhale tell
+    // 0.28-0.40 s: authored silence gap (sudden quiet before the scream)
+    float at = 0.40f;
+    float top = 980 + var * 90 + R.r(-40, 40);
+    voice(b, sr, R, at, 0.95f, top * 0.55f, top, V_A, V_I, 0.95f, 0.5f, 0.035f, 0.35f, 0.02f, 7.0f);
+    voice(b, sr, R, at + 0.02f, 0.92f, top * 0.58f, top * 1.06f, V_AE, V_I, 0.55f, 0.5f, 0.04f, 0.35f, 0.03f, 8.3f); // minor-2nd double
+    voice(b, sr, R, at + 0.78f, 0.95f, top * 0.92f, top * 0.34f, V_I, V_O, 0.85f, 0.55f, 0.09f, 0.30f, 0.025f, 6.2f); // pitch break down
+    inharmonicVoice(b, sr, at, 1.55f, top * 0.5f, top * 0.30f, 0.30f, 0.06f, 0.45f);
+    tone(b, sr, at, 1.7f, 0.26f, top * 0.27f, top * 0.17f, 1.1f, 1.0f, 0.05f);   // subharmonic chest
+    noiseBand(b, sr, R, at, 1.5f, 0.20f, 2800, 0.7f, 1.8f, 0.03f);       // spit / breath blast
+    wetClicks(b, sr, R, at + 1.15f, 0.7f, 9, 0.16f);                     // throat wreckage after
+    breathLayer(b, sr, R, at + 1.62f, 0.5f, 0.22f, true);                // ragged recovery breath
+    gargleAM(b, sr, R, 26, 0.30f);
     saturate(b, 1.9f);
+    darkEchoes(b, sr, 0.16f);
+    lpFilter(b, sr, 6400, 1);
+    return b;
+}
+// Claw rake: wet flesh tear, not dry scratch. Staggered sweeps + tearing
+// grains + a short pained grunt underneath; close-range attack tell.
+static Buf synthClawScratch(int sr, int var) {
+    Rng R(14700 + var * 131);
+    Buf b = mk(sr, 0.95f);
+    reverseSwell(b, sr, R, 0.0f, 0.16f, 0.35f, 300);                     // wind-up swell
+    // 0.16-0.22 s silence gap, then claws land
+    for (int k = 0; k < 4; k++) {
+        float at = 0.22f + k * 0.055f;
+        noiseSweep(b, sr, R, at, 0.40f, 0.60f, 3400 - k * 380, 520, 2.2f, 1.25f);
+        noiseSweep(b, sr, R, at, 0.30f, 0.34f, 900 - k * 90, 240, 1.0f, 1.0f);   // wet body of the tear
+        float rr[3] = {1.0f, 2.9f, 5.1f}, dd[3] = {40, 80, 130}, gg[3] = {1.0f, 0.5f, 0.25f};
+        modes(b, sr, at + 0.02f, 0.09f, 2500 - k * 320, rr, dd, gg, 3);
+    }
+    grains(b, sr, R, 0.24f, 0.45f, 22, 0.09f, 500, 2600);                // tearing fibres
+    wetClicks(b, sr, R, 0.30f, 0.5f, 8, 0.14f);
+    voice(b, sr, R, 0.22f, 0.42f, 150, 95, V_AE, V_O, 0.40f, 0.6f, 0.02f, 0.16f, 0.05f, 11.0f);  // effort grunt
+    gargleAM(b, sr, R, 19, 0.18f);
+    saturate(b, 1.5f);
+    lpFilter(b, sr, 7000, 1);
+    return b;
+}
+// Spitter: acid sac pressurising (rising bubble gargle) -> wet spit burst.
+static Buf synthSpitter(int sr, int var) {
+    Rng R(12400 + var * 131);
+    Buf b = mk(sr, 1.05f);
+    float base = R.r(88, 112);
+    voice(b, sr, R, 0.0f, 0.55f, base * 1.25f, base * 0.85f, V_AE, V_UH, 0.60f, 0.65f, 0.03f, 0.18f, 0.18f, R.r(22, 30), 1.6f);
+    for (int k = 0; k < 11; k++) {                                       // bubbles rising in pitch
+        float t = 0.03f + 0.42f * k / 11.0f + R.r(0, 0.03f), f0 = R.r(220, 380) * (1.0f + k * 0.09f);
+        tone(b, sr, t, 0.045f, 0.20f, f0, f0 * 2.6f, 95, 55, 0.001f);
+    }
+    wetClicks(b, sr, R, 0.0f, 0.5f, 7, 0.15f);
+    // 0.55-0.62 s gap, then the spit
+    noiseHP(b, sr, R, 0.62f, 0.30f, 0.34f, 3200, 9);                     // hiss
+    noiseSweep(b, sr, R, 0.62f, 0.38f, 0.55f, 800, 3400, 1.0f, 1.0f);    // wet spray
+    noiseSweep(b, sr, R, 0.66f, 0.30f, 0.30f, 500, 1500, 0.9f, 1.1f);
+    gargleAM(b, sr, R, 23, 0.22f);
+    saturate(b, 1.6f);
     lpFilter(b, sr, 6200, 1);
     return b;
 }
-// Claw rake (synth fallback for stalker_scratch): four staggered sweeps.
-static Buf synthClawScratch(int sr, int var) {
-    Rng R(14700 + var * 31);
-    Buf b = mk(sr, 0.85f);
-    for (int k = 0; k < 4; k++) {
-        float at = k * 0.055f;
-        noiseSweep(b, sr, R, at, 0.42f, 0.55f, 3300 - k * 350, 650, 2.4f, 1.3f);
-        float rr[3] = {1.0f, 2.9f, 5.1f}, dd[3] = {40, 80, 130}, gg[3] = {1.0f, 0.5f, 0.25f};
-        modes(b, sr, at + 0.02f, 0.10f, 2600 - k * 300, rr, dd, gg, 3);
-    }
-    grains(b, sr, R, 0.05f, 0.5f, 14, 0.07f, 1800, 6000);
-    return b;
-}
-static Buf synthSpitter(int sr, int var) {
-    Rng R(12400 + var * 31);
-    Buf b = mk(sr, 0.8f);
-    noiseHP(b, sr, R, 0, 0.35f, 0.3f, 3500, 8);                                 // hiss
-    noiseSweep(b, sr, R, 0.05f, 0.4f, 0.5f, 900, 3200, 1.0f, 1.0f);              // wet spray
-    float base = R.r(95, 125);
-    voice(b, sr, R, 0.0f, 0.5f, base * 1.2f, base * 0.8f, V_AE, V_UH, 0.55f, 0.5f, 0.02f, 0.18f, 0.16f, R.r(24, 32), 2.0f);   // gargle
-    for (int k = 0; k < 7; k++) {                                               // bubbles
-        float t = R.r(0.04f, 0.5f), f0 = R.r(250, 500);
-        tone(b, sr, t, 0.04f, 0.18f, f0, f0 * 2.4f, 90, 55, 0.001f);
-    }
-    saturate(b, 1.5f);
-    lpFilter(b, sr, 6000, 1);
-    return b;
-}
+// Growl bank = per-class identity (variation index is the tell players learn):
+// 0 Runner (fast, breathy, eager), 1 Spitter (wet, bubbling), 2 Brute/Ironhide
+// (huge chest, slow), 3 Screamer (thin, pre-scream strain), 4 Harpy (high,
+// fluttering, airborne). Call sites already pitch per class; identity is in
+// the contour/formants, not just playback rate.
 static Buf synthZombieGrowl(int sr, int var) {
-    Rng R(12500 + var * 31);
-    float dur = R.r(0.85f, 1.35f);
-    Buf b = mk(sr, dur + 0.25f);
-    float base = R.r(70, 92);
-    voice(b, sr, R, 0.0f, dur, base * 1.15f, base * 0.8f, (var & 1) ? V_UH : V_A, V_O, 1.0f, 0.55f, 0.18f, 0.25f, 0.035f, R.r(6, 9));
-    voice(b, sr, R, 0.05f, dur * 0.9f, base * 1.62f, base * 1.1f, V_O, V_UH, 0.4f, 0.5f, 0.2f, 0.25f, 0.05f, 7.5f);
-    noiseBand(b, sr, R, 0.0f, dur, 0.18f, 420, 0.8f, 2.0f, 0.2f);              // throat rasp
-    tone(b, sr, 0.0f, dur, 0.20f, base * 0.58f, base * 0.42f, 1.0f, 0.8f, 0.15f);  // subharmonic
-    float gargle = R.r(13, 17);                                                  // fixed rate per variation
-    int n = (int)(b.size());
-    for (int i = 0; i < n; i++) b[i] *= 0.72f + 0.28f * std::sin(TAU * gargle * (float)i / sr);   // gargle AM
-    saturate(b, 2.0f);
+    Rng R(12500 + var * 131);
+    float dur = var == 2 ? R.r(1.5f, 1.8f) : var == 0 ? R.r(0.8f, 1.0f) : R.r(1.05f, 1.4f);
+    Buf b = mk(sr, dur + 0.45f);
+    float base = var == 2 ? R.r(46, 56) : var == 4 ? R.r(190, 230) : var == 3 ? R.r(150, 180)
+               : var == 1 ? R.r(80, 96) : R.r(95, 118);
+    Formants va = var == 3 ? V_E : var == 4 ? V_I : (var & 1) ? V_UH : V_A;
+    voice(b, sr, R, 0.06f, dur, base * 1.18f, base * 0.74f, va, V_O, 1.0f, 0.6f, 0.16f, 0.28f,
+          var == 4 ? 0.09f : 0.04f, var == 4 ? 13.0f : 7.0f);
+    voice(b, sr, R, 0.10f, dur * 0.92f, base * 1.71f, base * 1.12f, V_O, V_UH, 0.42f, 0.55f, 0.2f, 0.28f, 0.06f, 8.1f); // dissonant double
+    inharmonicVoice(b, sr, 0.06f, dur, base, base * 0.7f, var == 2 ? 0.42f : 0.26f, 0.18f, 0.3f);
+    breathLayer(b, sr, R, 0.0f, dur * 0.8f, var == 0 ? 0.30f : 0.20f, var == 3 || var == 4);
+    noiseBand(b, sr, R, 0.05f, dur, 0.20f, 400, 0.8f, 1.8f, 0.18f);      // throat rasp
+    tone(b, sr, 0.05f, dur, var == 2 ? 0.5f : 0.24f, base * 0.58f, base * 0.40f, 1.0f, 0.8f, 0.14f);  // subharmonic
+    if (var == 1) for (int k = 0; k < 8; k++) {                          // spitter bubbles inside growl
+        float t = R.r(0.1f, dur * 0.85f), f0 = R.r(240, 460);
+        tone(b, sr, t, 0.04f, 0.16f, f0, f0 * 2.4f, 90, 55, 0.001f);
+    }
+    if (var == 4) noiseSweep(b, sr, R, 0.1f, dur * 0.8f, 0.16f, 1800, 3200, 1.6f, 1.4f);  // wing flutter air
+    gargleAM(b, sr, R, var == 2 ? 9 : 15, 0.34f);
+    saturate(b, 2.1f);
+    darkEchoes(b, sr, 0.10f);
+    lpFilter(b, sr, var == 4 ? 6800 : 5200, 1);
+    return b;
+}
+// Boss/Brute roar: reverse swell + gap, then chest-cavity roar with a
+// dissonant upper voice; first-sight stinger players feel in the sub.
+static Buf synthBossRoar(int sr, int var) {
+    Rng R(12600 + var * 131);
+    Buf b = mk(sr, 3.0f);
+    reverseSwell(b, sr, R, 0.0f, 0.38f, 0.4f, 90);
+    float at = 0.48f;                                                    // silence gap 0.38-0.48
+    float base = R.r(42, 54), dur = 2.0f;
+    voice(b, sr, R, at, dur, base * 1.45f, base * 0.76f, V_A, V_O, 1.0f, 0.5f, 0.22f, 0.55f, 0.035f, 5.5f);
+    voice(b, sr, R, at + 0.04f, dur * 0.95f, base * 2.14f, base * 1.24f, V_AE, V_UH, 0.55f, 0.55f, 0.28f, 0.55f, 0.05f, 6.4f);
+    inharmonicVoice(b, sr, at, dur, base * 1.1f, base * 0.72f, 0.45f, 0.2f, 0.5f);
+    breathLayer(b, sr, R, at, 1.2f, 0.26f, false);
+    noiseLP(b, sr, R, at, 2.3f, 0.5f, 850, 140, 1.2f, 1.1f, 0.18f);
+    tone(b, sr, at, 2.0f, 0.62f, base * 1.02f, base * 0.66f, 1.0f, 1.25f, 0.14f);
+    tone(b, sr, at, 1.6f, 0.34f, 34, 26, 1.0f, 1.5f, 0.1f);               // sub stinger
+    wetClicks(b, sr, R, at + 1.5f, 0.9f, 10, 0.15f);
+    gargleAM(b, sr, R, 8, 0.36f);
+    saturate(b, 2.5f);
+    darkEchoes(b, sr, 0.14f);
+    lpFilter(b, sr, 4300, 1);
+    return b;
+}
+// Stalker close tell: slow wheezing inhale + whisper formants, almost no
+// voice fundamental. Heard only close (mixer air-LP kills it at range).
+static Buf synthStalkerInhale(int sr, int var) {
+    Rng R(16400 + var * 131);
+    Buf b = mk(sr, 1.5f);
+    breathLayer(b, sr, R, 0.0f, 0.85f, 0.85f, true);
+    voice(b, sr, R, 0.12f, 0.8f, 210, 165, V_I, V_E, 0.30f, 1.4f, 0.3f, 0.35f, 0.03f, 4.5f);  // whisper: breath >> tone
+    voice(b, sr, R, 0.95f, 0.45f, 175, 140, V_E, V_UH, 0.22f, 1.5f, 0.18f, 0.2f, 0.03f, 4.2f);
+    wetClicks(b, sr, R, 0.1f, 1.2f, 12, 0.20f);
+    gargleAM(b, sr, R, 11, 0.20f);
+    saturate(b, 1.4f);
+    lpFilter(b, sr, 5600, 1);
+    return b;
+}
+// Stalker heartbeat + low drone: proximity dread layer, faster/harder var 1.
+static Buf synthStalkerHeart(int sr, int var) {
+    Rng R(16500 + var * 131);
+    Buf b = mk(sr, 1.9f);
+    float gap = var ? 0.62f : 0.85f;
+    for (int k = 0; k < 3; k++) {
+        float at = k * gap, a = 0.75f + 0.18f * k;
+        tone(b, sr, at, 0.24f, a, 96, 44, 26, 15, 0.006f);               // lub
+        tone(b, sr, at + 0.19f, 0.20f, a * 0.62f, 82, 40, 26, 17, 0.006f); // dub
+        noiseLP(b, sr, R, at, 0.16f, 0.3f * a, 240, 90, 20, 20, 0.006f);
+    }
+    tone(b, sr, 0.0f, 1.85f, 0.30f, 41, 38, 0.4f, 0.55f, 0.3f);          // drone
+    tone(b, sr, 0.0f, 1.85f, 0.16f, 43.5f, 40, 0.4f, 0.55f, 0.3f);       // beating dissonance
+    breathLayer(b, sr, R, 0.55f, 0.7f, 0.16f, true);
+    lpFilter(b, sr, 900, 1);
+    return b;
+}
+// Distant moan (far layer): dark, detail-free, pitch wandering wrong.
+// Occlusion/air-LP in the mixer place it; identity survives at range.
+static Buf synthDistantMoan(int sr, int var) {
+    Rng R(16600 + var * 131);
+    Buf b = mk(sr, 2.8f);
+    float base = R.r(85, 125);
+    voice(b, sr, R, 0.15f, 2.1f, base * 1.12f, base * 0.72f, V_O, V_UH, 0.9f, 0.4f, 0.55f, 0.7f, 0.05f, 3.4f);
+    voice(b, sr, R, 0.3f, 1.9f, base * 1.59f, base * 1.05f, V_UH, V_O, 0.38f, 0.45f, 0.65f, 0.7f, 0.06f, 3.9f);
+    inharmonicVoice(b, sr, 0.15f, 2.1f, base, base * 0.7f, 0.22f, 0.55f, 0.7f);
+    tone(b, sr, 0.15f, 2.2f, 0.20f, base * 0.55f, base * 0.42f, 0.8f, 0.7f, 0.4f);
+    gargleAM(b, sr, R, 7, 0.26f);
+    saturate(b, 1.7f);
+    darkEchoes(b, sr, 0.22f);
+    lpFilter(b, sr, 2400, 2);                                            // far = no top detail
+    return b;
+}
+// Choir/siren stinger: stacked dissonant voices swelling, then cut.
+// First-sight / conversion cue; the cut leaves the silence gap.
+static Buf synthChoirHorror(int sr, int var) {
+    Rng R(16700 + var * 131);
+    Buf b = mk(sr, 2.6f);
+    float root = R.r(220, 262);
+    const float ratio[5] = {1.0f, 1.059f, 1.414f, 2.0f, 2.12f};         // minor 2nd + tritone stack
+    for (int k = 0; k < 5; k++) {
+        float f = root * ratio[k];
+        voice(b, sr, R, k * 0.07f, 1.85f, f * 0.94f, f * 1.03f, V_O, V_AE, 0.55f - k * 0.06f, 0.35f, 0.7f, 0.25f, 0.012f, 4.6f + k * 0.7f);
+    }
+    inharmonicVoice(b, sr, 0.0f, 1.95f, root * 0.5f, root * 0.53f, 0.24f, 0.7f, 0.25f);
+    tone(b, sr, 0.0f, 2.0f, 0.22f, root * 0.25f, root * 0.24f, 0.5f, 0.8f, 0.5f);
+    breathLayer(b, sr, R, 1.95f, 0.55f, 0.20f, true);                    // after the cut: one breath
+    saturate(b, 1.6f);
+    darkEchoes(b, sr, 0.18f);
     lpFilter(b, sr, 5200, 1);
     return b;
 }
-static Buf synthBossRoar(int sr, int var) {
-    Rng R(12600 + var * 31);
-    Buf b = mk(sr, 2.4f);
-    float base = R.r(44, 56);
-    float dur = 1.9f;
-    voice(b, sr, R, 0.0f, dur, base * 1.4f, base * 0.8f, V_A, V_O, 1.0f, 0.45f, 0.25f, 0.5f, 0.03f, 5.5f);
-    voice(b, sr, R, 0.03f, dur * 0.95f, base * 2.03f, base * 1.2f, V_AE, V_UH, 0.5f, 0.5f, 0.3f, 0.5f, 0.04f, 6.2f);
-    noiseLP(b, sr, R, 0.0f, 2.2f, 0.45f, 900, 150, 1.2f, 1.1f, 0.2f);
-    tone(b, sr, 0, 1.8f, 0.5f, base * 1.0f, base * 0.7f, 1.0f, 1.3f, 0.15f);
-    saturate(b, 2.4f);
-    lpFilter(b, sr, 4200, 1);
+// Attack shriek (short): silence-gap discipline is in the caller timing;
+// this is the instant, close, directional lunge tell.
+static Buf synthAttackShriek(int sr, int var) {
+    Rng R(16800 + var * 131);
+    Buf b = mk(sr, 0.85f);
+    float top = R.r(760, 940);
+    voice(b, sr, R, 0.0f, 0.55f, top * 0.7f, top * 0.52f, V_AE, V_O, 1.0f, 0.6f, 0.012f, 0.2f, 0.04f, 9.0f);
+    voice(b, sr, R, 0.01f, 0.52f, top * 0.74f, top * 0.55f, V_A, V_UH, 0.55f, 0.6f, 0.014f, 0.2f, 0.05f, 10.2f);
+    inharmonicVoice(b, sr, 0.0f, 0.6f, top * 0.45f, top * 0.3f, 0.30f, 0.02f, 0.25f);
+    noiseSweep(b, sr, R, 0.0f, 0.35f, 0.45f, 3000, 700, 2.0f, 1.2f);     // claw air with the shriek
+    wetClicks(b, sr, R, 0.3f, 0.45f, 7, 0.16f);
+    gargleAM(b, sr, R, 29, 0.28f);
+    saturate(b, 2.0f);
+    lpFilter(b, sr, 6600, 1);
     return b;
 }
 static Buf synthShotgun(int sr, int var) { return synthGunClass(sr, var, GUN_SHOTGUN, 13000); }
@@ -1824,6 +2035,11 @@ static void soundTuning(int id, float& peak, float& fade) {
     case SND_SHOTGUN: peak = 0.95f; fade = 80; break;
     case SND_SMG: peak = 0.80f; fade = 40; break;
     case SND_INFECTION_SCREAM: peak=.90f; fade=160; break;
+    case SND_STALKER_INHALE: peak=.55f; fade=120; break;
+    case SND_STALKER_SCRATCH: peak=.72f; fade=60; break;
+    case SND_STALKER_HEART: peak=.68f; fade=160; break;
+    case SND_EX_STALKER: peak=.62f; fade=200; break;
+    case SND_EX_CHOIR: peak=.78f; fade=200; break;
     case SND_EX_TOXIC_LAUNCH: peak=.64f; fade=45; break;
     case SND_EX_TOXIC_SPLASH: peak=.66f; fade=120; break;
     case SND_EX_HEAVY_IMPACT: peak=.78f; fade=100; break;
@@ -2116,22 +2332,22 @@ static std::vector<short> synthSound(int id, int var, int sr) {
     case SND_WAVE_CLEAR:     b = synthWaveClear(sr, var); break;
     case SND_SHOTGUN:        b = synthShotgun(sr, var); break;
     case SND_SMG:            b = synthSmg(sr, var); break;
-    case SND_EX_STALKER: b=synthExtraction(sr,var,0);break;
+    case SND_EX_STALKER: b=synthDistantMoan(sr,var);break;
     case SND_NIGHT_LIFT_MOTOR: b=synthAir(sr,var,0);break;
     case SND_NIGHT_LIFT_DOOR: b=synthExtractionCombat(sr,var,0);break;
     case SND_NIGHT_LIFT_CHIME: b=synthArsenalReport(sr,var,true);break;
-    case SND_STALKER_INHALE: b=synthExtractionCombat(sr,var,4);break;
+    case SND_STALKER_INHALE: b=synthStalkerInhale(sr,var);break;
     case SND_STALKER_SCRATCH: b=synthClawScratch(sr,var);break;
-    case SND_STALKER_HEART: b=synthExtraction(sr,var,0);break;
+    case SND_STALKER_HEART: b=synthStalkerHeart(sr,var);break;
     case SND_INFECTION_SCREAM: b=synthInfectionScream(sr,var);break;
-    case SND_EX_CHOIR: b=synthExtraction(sr,var,1);break;
+    case SND_EX_CHOIR: b=synthChoirHorror(sr,var);break;
     case SND_EX_ROTORS: b=synthExtraction(sr,var,2);break;
     case SND_EX_AMBIENCE: b=synthExtraction(sr,var,3);break;
     case SND_EX_TOXIC_LAUNCH: b=synthExtractionCombat(sr,var,0);break;
     case SND_EX_TOXIC_SPLASH: b=synthExtractionCombat(sr,var,1);break;
     case SND_EX_HEAVY_IMPACT: b=synthExtractionCombat(sr,var,2);break;
     case SND_EX_SLAM: b=synthExtractionCombat(sr,var,3);break;
-    case SND_EX_ATTACK_VOICE: b=synthExtractionCombat(sr,var,4);break;
+    case SND_EX_ATTACK_VOICE: b=synthAttackShriek(sr,var);break;
     case SND_AIR_ENGINE: b=synthAir(sr,var,0);break;
     case SND_AIR_RELEASE: b=synthAir(sr,var,1);break;
     case SND_AIR_INCOMING: b=synthAir(sr,var,2);break;
