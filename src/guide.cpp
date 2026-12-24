@@ -76,7 +76,7 @@ ModeGuide modeGuide(int game, int pvp) {
             "One player starts infected, and everyone they catch joins them. The infected have a limited number of lives. No explosives.",
             "Do not hide alone in a dead end. Several infected climb, jump or teleport."};
         case PVP_DEATH_RACE: return {"Finish two laps first, or wreck the others.",
-            "Two to four people. Each car has a driver and a gunner, or everyone gets a car when three play. "
+            "Four seats in two cars, a driver and a gunner in each. Bots take the seats people leave empty. With three racers everyone gets a car. "
                 + key(ACT_VEHICLE_SWAP) + " swaps seats, " + key(ACT_VEHICLE_OIL) + " drops oil and " + key(ACT_GRIP) + " hooks the car ahead. The gunner holds " + key(ACT_CROUCH) + " to repair.",
             "Gold turnouts slip past a crossing train. Bump a rival to pass on the Hot Potato, or shoot it off your rear deck."};
         case PVP_SKYFALL: return {"Knock six rivals off the platform.",

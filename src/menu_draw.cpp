@@ -162,11 +162,11 @@ std::string Game::menuHelp(int id) const {
         case RID_DIFF:return gameMode==MODE_DEATHMATCH?"How well the bots aim and react.":"Recruit is the gentlest starting point. Regular, Veteran and Elite increase hostile toughness, speed and damage.";
         case RID_HOSTILES:return gameMode==MODE_EXTRACTION?"Campaign threats are part of the operation and cannot be disabled.":"Turn hostile forces off for an empty battlefield. Practice still provides training targets.";
         case RID_LANMODE:return gameMode==MODE_EXTRACTION?"Extraction is a cooperative campaign.":"Co-op puts everyone against enemy waves. PvP puts players on opposing sides, using the selected competitive rules.";
-        case RID_BOTS:return "Choose AI opponents for the match. The host controls the bot roster, teams and skill.";
+        case RID_BOTS:return gameMode==MODE_DEATHMATCH&&pvpSel==PVP_DEATH_RACE?"Bots take the seats people leave empty. 3: two cars with a driver and a gunner each. 2: three cars, everyone alone. 1: a duel.":"Choose AI opponents for the match. The host controls the bot roster, teams and skill.";
         case RID_MATCHSET:return net.active()&&!net.isHost()?"See the rules the host chose. Only the host can change them.":"Time, players, friendly fire, stamina and every special rule of this mode, on one page.";
         case RID_TEAM:return "The side you start on. Friends can choose the same one.";
         case RID_LOBBYNAME:return "The name friends see in the lobby browser. Type to edit; use Backspace to delete. Enter finishes editing without starting the match.";
-        case RID_DEPLOY:return mu.page==PG_PLAY&&modeUse(gameMode,pvpSel).needsPlayers?"This mode is played with other people. It opens a lobby that friends on your network can join.":netChoice==2?"Connect to the selected host. Escape cancels while connecting.":"Start with the mode, battlefield and loadout shown here. F5 also starts the match from this screen.";
+        case RID_DEPLOY:return netChoice==2?"Connect to the selected host. Escape cancels while connecting.":"Start with the mode, battlefield and loadout shown here. F5 also starts the match from this screen.";
         case RID_SENS:return "Mouse-look speed. Aimed sensitivity below multiplies this value while aiming down sights.";
         case RID_SCOPESENS:return "Sensitivity multiplier while aiming. Lower values make precise adjustments easier without slowing ordinary mouse look.";
         case RID_RAWINPUT:return "Read mouse movement directly, bypassing Windows pointer acceleration.";

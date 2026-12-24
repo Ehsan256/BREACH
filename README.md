@@ -129,7 +129,7 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 - Wooden Palace and Castel: two opposing four-floor castles, sniper windows, traps and powder kegs. Steal the enemy flag and return it to your own fourth floor; carrier death resets the flag. Air strikes work in the courtyard only. The map also supports the other PvP modes, Survival, Zombie and Practice.
 - The Train: twelve moving carriages, roofs and catwalks. Red arms the dead-end route; Blue reaches the locomotive and holds F to brake before ten minutes expire. Supports offline bots and LAN teams.
 - Skyfall: Flint-Knock ring-out on a railless platform, solo with bots or LAN. First to six.
-- Death Race: two combat cars on the Christmas Circuit or Sunscorch Canyon. It needs 2-4 people and has no bots.
+- Death Race: two combat cars on the Christmas Circuit or Sunscorch Canyon. Up to 4 people; bots take the empty seats, so it can be played alone.
 - Rocket Riot: launcher-only free-for-all on **BLAST FOUNDRY**, with replenishing ammunition, rocket jumps and destructible wooden cover. Most kills after five minutes wins, with overtime for ties. Ten shared arena events include blackout, low gravity and rocket rain; normal RPG blasts reach 9 metres with unchanged damage. Supports offline bots and LAN lobbies.
 - Air support: one purple-smoke marker per spawn, a four-second warning and a 10-metre bombardment zone. Available in supported PvP, WWII, Survival, Zombie, Practice and Extraction; excluded from Evolution and Rocket Riot.
 - Maps: Blackout Street, Dockyard, Desert Outpost, Night Depot, Breach Tower.

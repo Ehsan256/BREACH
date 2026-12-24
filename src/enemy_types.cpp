@@ -851,7 +851,7 @@ float Game::gunDamageMul() const {
     const float scoreMul = waveMode ? zbal::tierDamageMul(gunUpgradeTier) : 1.0f;                // +5 % of base per score tier, capped
     const int scaleWave = gameMode == MODE_SURVIVAL ? std::max(wave - 10, 0) + 1 : wave;          // survival soldiers only start scaling after wave 10 (game_ai.cpp)
     const float waveMul = waveMode && waveScaling ? zbal::gunWaveScale(scaleWave) : 1.0f;          // S(w) / D(w): tracks the enemy health curve
-    return scoreMul * waveMul * difficultyGun * powerupDamageMul() * upgDamageMul(curWeapon) * pveDamageMul();
+    return scoreMul * waveMul * (pvpOn() ? 1.0f : difficultyGun) * powerupDamageMul() * upgDamageMul(curWeapon) * pveDamageMul();
 }
 
 bool Game::puHostPickup(int dropId, const Vec3& pickerPos, int pickerId) {

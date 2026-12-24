@@ -13,7 +13,6 @@ struct ModeUse {
     bool character = true;       // the chosen operator is what others see
     bool infectedForm = false;   // the infected form matters instead
     bool bots = false;           // can be filled with bots offline
-    bool needsPlayers = false;   // starts only from a lobby with other people
 };
 ModeUse modeUse(int game, int pvp);
 const char* modeName(int game, int pvp);

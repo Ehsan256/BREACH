@@ -408,7 +408,6 @@ std::vector<std::pair<int, int>> Game::msModeChoices() const {   // (pvp mode or
 std::vector<int> Game::msMapChoices(int pvpMode, int pveMode) const {
     std::vector<int> out;
     if (pvpMode < 0) return modeMaps(pveMode, -1);
-    if (!net.active() && modeUse(MODE_DEATHMATCH, pvpMode).needsPlayers) return out;
     for (int m : modeMaps(MODE_DEATHMATCH, pvpMode)) if (!net.active() || canScheduleMatchChange(m, pvpMode)) out.push_back(m);
     return out;
 }

@@ -704,6 +704,7 @@ void Game::drawNetPlayers() {
             const Vec3 at=deathRaceBody(member.id,true);seat.rx=at.x;seat.ry=at.y;seat.rz=at.z;seat.rYaw=car->yaw;
             actors.push_back(seat);
         }
+        deathRaceBotSeats(actors);
     }
     for (auto& p : actors) {
         if(huntOn()&&!p.local&&(!p.huntVisible||(net.isHost()&&!huntCanObserve(pvpLocalId(),p.id))))continue;

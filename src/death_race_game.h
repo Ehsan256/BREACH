@@ -2,6 +2,7 @@
 #include "death_race.h"
 #include <deque>
 #include <map>
+#include <memory>
 class Game;
 struct MapDef;
 struct Vec4;
@@ -10,7 +11,9 @@ struct Vec3;
 struct LevelKit;
 constexpr float DEATH_RACE_PHOTO_MARGIN=.5f,DEATH_RACE_PHOTO_TAPE=1.8f,DEATH_RACE_PHOTO_SPEED=.35f;
 struct DeathRaceLease { DeathRaceInput input;int life=0,revision=0,action=0,shot=0,shotLife=0;unsigned pellets=0;float until=0,shotAt=-100,shotBudget=0; };
+struct DeathRaceBotCrew;
 struct DeathRaceRuntime {
+    std::shared_ptr<DeathRaceBotCrew> bots;   // host only (death_race_bots.cpp)
     std::map<int,DeathRaceLease> leases;
     std::array<DeathRaceCar,DeathRaceState::MAX_CARS> visual;
     DeathRaceInput input;
