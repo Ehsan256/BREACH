@@ -45,6 +45,7 @@ enum SoundId {
     SND_RACE_ENGINE, SND_RACE_NITRO, SND_RACE_WIND, SND_RACE_SKID, SND_RACE_TIRE,
     SND_RACE_BEEP, SND_RACE_HORN, SND_RACE_RAIL, SND_RACE_HOOK, SND_RACE_WOOD,
     SND_MUSIC_BOX,      // one plucked tine; the Music Box pitches it into a tune
+    SND_CHURCH_BELL,    // the infection map's bell: a low bronze strike with a long hum
     SND_COUNT
 };
 SoundId weaponFireSound(int weapon);

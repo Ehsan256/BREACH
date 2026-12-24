@@ -61,8 +61,8 @@ int runDeathRaceNetTests(Game&){
     aim(b,W_M4,h.race.cars[0].pos+Vec3(0,.7f,0));const float aimYaw=b.player.yaw;const float roadYaw=h.race.cars[1].yaw;
     b.keys['W']=b.keys['D']=true;advance(.28f);targetHealth=h.race.cars[0].health;b.tryFire();drain(240);
     check("remote paired driver can drive steer and shoot without steering the weapon aim",h.race.cars[1].speed>1&&std::fabs(h.race.cars[1].yaw-roadYaw)>.01f&&std::fabs(b.player.yaw-aimYaw)<.001f&&h.race.cars[0].health<targetHealth&&std::fabs(c.race.cars[0].health-h.race.cars[0].health)<.1f);
-    b.keys['D']=false;b.weapons[W_M4].mag=0;b.startReload();const bool reloadStarted=b.weapons[W_M4].reloading;const Vec3 reloadStart=h.race.cars[1].pos;advance(4);
-    check("driver reload completes while accelerating with a rear passenger",reloadStarted&&!b.weapons[W_M4].reloading&&b.weapons[W_M4].mag>0&&length(h.race.cars[1].pos-reloadStart)>10&&h.race.cars[1].acceleratorPedal>.9f);
+    b.keys['D']=false;b.weapons[W_M4].mag=0;const Vec3 reloadStart=h.race.cars[1].pos;advance(4);
+    check("an empty gun fills itself without a reload while accelerating",!b.weapons[W_M4].reloading&&b.weapons[W_M4].mag>0&&length(h.race.cars[1].pos-reloadStart)>10&&h.race.cars[1].acceleratorPedal>.9f);
     b.keys['W']=false;b.keys[VK_SPACE]=true;advance(.3f);
     check("brake pedal input reaches every cockpit",h.race.cars[1].brakePedal>.95f&&a.raceRt.visual[1].brakePedal>.9f&&c.race.cars[1].brakePedal>.9f);
     b.keys[VK_SPACE]=false;h.race.cars=parked;advance(.1f);drain(200);
@@ -72,9 +72,9 @@ int runDeathRaceNetTests(Game&){
     check("race stats and a sprung trap replicate to every client",
         h.race.cars[0].stats.hits+h.race.cars[1].stats.hits>0&&a.race.cars[0].stats.hits==h.race.cars[0].stats.hits&&c.race.cars[1].stats.hits==h.race.cars[1].stats.hits&&
         std::fabs(b.race.cars[0].stats.damage-h.race.cars[0].stats.damage)<=1);
-    h.race.trapAt[1]=h.race.time;h.race.trapSpent[2]=true;advance(.14f);
-    check("trap trigger and spent state reach every client",a.race.trapAt[1]>0&&b.race.trapSpent[2]&&c.race.trapAt[0]<0);
-    h.race.trapAt[1]=-1;h.race.trapSpent[2]=false;
+    h.race.trapAt[0]=h.race.time;h.race.trapSpent[1]=true;advance(.14f);
+    check("trap trigger and spent state reach every client",a.race.trapAt[0]>0&&b.race.trapSpent[1]&&c.race.trapAt[1]<0);
+    h.race.trapAt[0]=-1;h.race.trapSpent[1]=false;
     advance(2.3f); // Allow crew killed by the launcher to respawn before the next fixture.
     for(auto& p:h.pvpm.pl){p.protectUntil=0;p.armor=0;}
     h.race.cars=parked;h.race.cars[1].launchers=DEATH_RACE_LAUNCHERS_PER_LAP-1;   // the restore must not refund the rocket already fired

@@ -319,7 +319,7 @@ void Game::msApplyDraft() {
     if(d.infectionRespawns!=old.infectionRespawns)note("ZOMBIE RESPAWNS NEXT ROUND");
     if(d.infectionRescue!=old.infectionRescue)note(d.infectionRescue?"RESCUE ENDING NEXT ROUND":"STANDARD ENDING NEXT ROUND");
     if(d.infectionPowers!=old.infectionPowers)note("INFECTION POWERS");
-    if(d.infectionExtras!=old.infectionExtras)note("INFECTION CAMPING RULES");
+    if(d.infectionExtras!=old.infectionExtras)note("INFECTION EXTRA RULES");
     if (d.infiniteWarmup != old.infiniteWarmup) note(d.infiniteWarmup ? "INFINITE WARMUP ON" : "INFINITE WARMUP OFF");
     if (d.autoBalance != old.autoBalance) note(d.autoBalance ? "AUTO BALANCE ON" : "AUTO BALANCE OFF");
     if (d.allowTeamSwitch != old.allowTeamSwitch) note(d.allowTeamSwitch ? "TEAM SWITCH ALLOWED" : "TEAM SWITCH LOCKED");

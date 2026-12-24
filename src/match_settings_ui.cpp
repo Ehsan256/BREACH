@@ -21,7 +21,7 @@ namespace {
 enum Id {
     R_PLAYERS = 1, R_TIME, R_FREEZE, R_FRIENDLY, R_AMMO, R_STAMINA, R_WARMUP, R_BALANCE, R_SWITCH, R_RESPAWNS, R_STAGES, R_EVO_GUNS, R_EVO_RECON,
     R_EVO_CHAOS, R_EVO_SLAP, R_EVO_GOLD, R_EVO_BOX, R_EVO_BOOST, R_CHEATS, R_GOD, R_POWER0 /* .. +IPW_COUNT */,
-    R_MUSIC_BOX = 40, R_PARANOIA, R_CAMP_LIGHTS, R_LAST_BOOST,
+    R_MUSIC_BOX = 40, R_PARANOIA, R_CAMP_LIGHTS, R_LAST_BOOST, R_HEART, R_BELL, R_HOUR,
     B_COUNT = 50, B_SKILL, B_TEAM, B_CLEAR, P_ROW, P_TEAM, P_REMOVE,
     H_RESTART = 70, H_ROUND, H_END, H_MODE, H_MAP, H_DELAY, H_START,
     F_APPLY = 90, F_RESET, F_BACK, F_TAB0 = 100
@@ -65,6 +65,9 @@ void setRule(Config& d, int id, int v) {
         case R_MUSIC_BOX: d.infectionExtras = (d.infectionExtras & ~IXR_MUSIC_BOX) | (v ? IXR_MUSIC_BOX : 0); break;
         case R_CAMP_LIGHTS: d.infectionExtras = (d.infectionExtras & ~IXR_CAMP_LIGHTS) | (v ? IXR_CAMP_LIGHTS : 0); break;
         case R_LAST_BOOST: d.infectionExtras = (d.infectionExtras & ~IXR_LAST_BOOST) | (v ? IXR_LAST_BOOST : 0); break;
+        case R_HEART: d.infectionExtras = (d.infectionExtras & ~IXR_HEART) | (v ? IXR_HEART : 0); break;
+        case R_BELL: d.infectionExtras = (d.infectionExtras & ~IXR_BELL) | (v ? IXR_BELL : 0); break;
+        case R_HOUR: d.infectionExtras = (d.infectionExtras & ~IXR_HOUR) | (v ? IXR_HOUR : 0); break;
         case R_PARANOIA: d.infectionExtras = (d.infectionExtras & ~(3 * IXR_PARANOIA)) | std::clamp(v, 0, 3) * IXR_PARANOIA; break;
         default: if (id >= R_POWER0 && id < R_POWER0 + IPW_COUNT) d.infectionPowers = (d.infectionPowers & ~(1 << (id - R_POWER0))) | ((v ? 1 : 0) << (id - R_POWER0)); break;
     }
@@ -96,6 +99,9 @@ struct MatchModalAccess : uikit::Screen {
             };
             const auto bit = [](const Config& c, int b) { return c.infectionExtras & b ? 1 : 0; };
             const auto wait = [](const Config& c) { return c.infectionExtras / IXR_PARANOIA & 3; };
+            extra(R_HEART, "DECOY HEARTBEAT", "Each human can throw two beating hearts per match. For 10 seconds the infected see a human there. Whoever attacks it is stunned and lit up for everyone.", bit(d, IXR_HEART), bit(a, IXR_HEART), 1);
+            extra(R_BELL, "THE BELL", "One church bell stands on the map. A human who holds E on it for 4 seconds takes every infected power away for 12 seconds. Everyone hears it. Twice per match.", bit(d, IXR_BELL), bit(a, IXR_BELL), 1);
+            extra(R_HOUR, "HUNTER'S HOUR", "If no human is lost for 90 seconds, the infected glow, slow down and lose two lives per death for 15 seconds.", bit(d, IXR_HOUR), bit(a, IXR_HOUR), 1);
             extra(R_MUSIC_BOX, "MUSIC BOX", "Each infected may throw one Music Box per match. It blinds nearby humans every 8 seconds for 24 seconds until somebody carries it away. Never against the last survivor.", bit(d, IXR_MUSIC_BOX), bit(a, IXR_MUSIC_BOX), 1);
             extra(R_PARANOIA, "PARANOIA", "Humans who stay inside one 10 metre area this long see their teammates as infected for 10 seconds, and again after every further period.", wait(d), wait(a), 2).options = {"OFF", "AFTER 30 SECONDS", "AFTER 1 MINUTE", "AFTER 2 MINUTES"};
             extra(R_CAMP_LIGHTS, "CAMPING WEAKENS LIGHTS", "After 30 seconds inside one 10 metre area, flashlights fail more often and new flares burn half as long.", bit(d, IXR_CAMP_LIGHTS), bit(a, IXR_CAMP_LIGHTS), 1);

@@ -16,7 +16,7 @@ bool Game::infectionScream(int id,int epoch,int life) {
     if(!net.isHost() || !infectionOn() || pvpm.over || epoch!=pvpm.epoch ||
         pvpm.infection.phase!=INFECTION_ACTIVE)return false;
     auto* p=pvpm.find(id);
-    if(!p || !net.findById(id) || !p->present || !p->connected || !p->alive || p->life!=life ||
+    if(!p || (!net.findById(id) && !infectionBotActor(id)) || !p->present || !p->connected || !p->alive || p->life!=life ||
         p->team!=INFECTION_INFECTED || p->infection.kind!=INFECTION_SCREAMER ||
         p->infection.screamUsed>=INFECTION_SCREAM_CHARGES ||
         (p->infection.screamUsed>0 && pvpm.t<p->infection.screamAt+INFECTION_SCREAM_SECONDS) || pvpm.isProtected(id))return false;
@@ -28,7 +28,7 @@ bool Game::infectionScream(int id,int epoch,int life) {
 }
 
 float Game::infectionScreamRemaining() const {
-    if(pvpm.infectionScreamerLocked())return 0;
+    if(pvpm.infectionScreamerLocked()||pvpm.infectionBellOn())return 0;
     if(!infectionOn() || pvpm.over || pvpm.infection.phase!=INFECTION_ACTIVE)return 0;
     float until=0;
     for(const auto& p:pvpm.pl)if(p.infection.screamSerial>0)
@@ -72,11 +72,17 @@ void Game::infectionScreamHud() {
     hud.line(cx-r,cy,cx+r,cy,u,{.4f,.12f,.18f,.4f*fade});hud.line(cx,cy-r,cx,cy+r,u,{.4f,.12f,.18f,.4f*fade});
     float range=25;
     for(const auto& p:pvpm.pl)if(infectionScreamReveals(p.id))range=std::max(range,length(p.pos-player.pos)*1.12f);
+    std::vector<Vec3> bodies; // the scream cannot tell a decoy from a human
+    for(const auto& p:pvpm.pl){
+        if(infectionScreamReveals(p.id)){
+            Vec3 at=p.pos;if(const auto* peer=net.findById(p.id))at={peer->rx,peer->ry,peer->rz};
+            bodies.push_back(at);
+        }
+        if(infectionHeartActor(INFECTION_HEART_ID+p.id)){bodies.push_back(infectionSeenBody(INFECTION_HEART_ID+p.id));range=std::max(range,length(bodies.back()-player.pos)*1.12f);}
+    }
     hud.rect(cx-3*u,cy-3*u,6*u,6*u,{.7f,1,.8f,fade});
     hud.line(cx,cy,cx-std::sin(player.yaw)*12*u,cy-std::cos(player.yaw)*12*u,2*u,{.7f,1,.8f,fade});
-    for(const auto& p:pvpm.pl) {
-        if(!infectionScreamReveals(p.id))continue;
-        Vec3 at=p.pos;if(const auto* peer=net.findById(p.id))at={peer->rx,peer->ry,peer->rz};
+    for(const Vec3& at:bodies) {
         const Vec3 delta=at-player.pos;
         hud.rect(cx+delta.x/range*r-3*u,cy+delta.z/range*r-3*u,6*u,6*u,red);
         float x,y;bool visible;projectToScreen(sceneFrame.vp,at+Vec3(0,1.1f,0),x,y,visible);

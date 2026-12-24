@@ -41,15 +41,19 @@ int runGunModesTests(Game&) {
             release(g);
             for (int n = 0; n < 45; n++) g.updateWeapons(DT);
         }
-        const int before = w.mag;
+        const bool bottomless = g.deathRaceOn() && (WEAPONS[gun].kind == 0 || WEAPONS[gun].kind == 2);      // Death Race guns never use up a magazine
+        const int before = w.mag, shots = g.presentationShots;
+        auto fired = [&] { return bottomless ? g.presentationShots > shots : w.mag < before; };
         g.mousePressed[0] = g.mouseDown[0] = true; g.updateWeapons(DT); g.mousePressed[0] = false;
-        for (int n = 0; n < 90 && w.mag == before; n++) g.updateWeapons(DT);      // spin-up and charge guns need the trigger held
+        for (int n = 0; n < 90 && !fired(); n++) g.updateWeapons(DT);      // spin-up and charge guns need the trigger held
         g.mouseDown[0] = false;
         for (int n = 0; n < 6; n++) g.updateWeapons(DT);
-        check(w.mag < before, mode, gun, "does not fire");
+        check(fired(), mode, gun, "does not fire");
+        if (bottomless) check(w.mag == before && !w.reloading, mode, gun, "uses up its magazine in Death Race");
         ready(g, gun);
         w.mag = 0; w.reserve = endless ? 0 : weaponMaxReserve(w, gun);
         g.updateWeapons(DT);
+        if (bottomless) check(!w.reloading && w.mag == weaponMagSize(w, gun), mode, gun, "still needs a reload in Death Race");
         if (!w.reloading) g.startReload();
         float seconds = 0;
         for (; seconds < 9 && w.mag < weaponMagSize(w, gun); seconds += DT) { g.updateWeapons(DT); if (!w.reloading && w.mag < weaponMagSize(w, gun)) g.startReload(); }

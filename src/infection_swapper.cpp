@@ -27,6 +27,9 @@ bool Game::infectionSwapAction(int id,int epoch,int life,int yaw,int pitch,int r
     if(pvpm.t<s.ready)return finish(ISW_WAIT);
     if(pvpm.isProtected(id))return finish(ISW_PROTECTED);
     const int targetId=infectionAimedHuman(id,yaw*.001f,pitch*.001f,INFECTION_SWAP_RANGE);
+    if(infectionHeartActor(targetId)){ // nobody to trade places with: the swap is spent and the trap springs
+        ++s.used;s.ready=pvpm.t+INFECTION_SWAP_REUSE;infectionHeartStruck(targetId-INFECTION_HEART_ID,id,false);return finish(ISW_NO_TARGET);
+    }
     const auto* target=pvpm.find(targetId);
     if(!living(target))return finish(ISW_NO_TARGET);
     if(pvpm.isProtected(targetId))return finish(ISW_PROTECTED);
@@ -46,7 +49,7 @@ void Game::infectionSwapUpdate(){
         // A cancelled wind-up keeps its charge and only costs the short reuse delay.
         auto cancel=[&](int result){s.until=0;s.ready=pvpm.t+INFECTION_SWAP_REUSE;s.result=result;s.doneAt=pvpm.t;infectionBroadcastState();};
         if(!active||!living(&actor)||actor.life!=s.life||actor.team!=INFECTION_INFECTED||actor.infection.kind!=INFECTION_SWAPPER||
-           pvpm.infectionStunned(actor.id)){cancel(ISW_UNAVAILABLE);continue;}
+           pvpm.infectionStunned(actor.id)||pvpm.infectionSilenced(actor.id)){cancel(ISW_UNAVAILABLE);continue;}
         auto* target=pvpm.find(s.target);
         if(!living(target)||target->life!=s.targetLife||target->team!=INFECTION_SURVIVOR){cancel(ISW_LOST_SIGHT);continue;}
         if(pvpm.isProtected(target->id)){cancel(ISW_PROTECTED);continue;}

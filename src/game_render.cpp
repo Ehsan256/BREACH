@@ -1172,7 +1172,8 @@ void Game::drawHUD(const Mat4& vp) {
         } else {
             const auto* raceCar=def.kind==2?deathRaceVehicle(pvpLocalId()):nullptr;   // launchers count down per lap
             const bool infiniteReserve=(infectionOn()&&!infectionInfected(pvpLocalId())) || deathRaceOn() || ((pvpEvolutionOn()||rocketArenaOn())&&def.kind==2);
-            std::string mags = num(w.mag), rest = " / " + (raceCar?num(raceCar->launchers)+" THIS LAP":infiniteReserve?std::string("INF"):num(w.reserve));
+            const bool endless=deathRaceOn()&&def.kind==0;                                   // no magazine to count
+            std::string mags = endless?std::string("INF"):num(w.mag), rest = endless?std::string():" / " + (raceCar?num(raceCar->launchers)+" THIS LAP":infiniteReserve?std::string("INF"):num(w.reserve));
             float ms = 0.78f * ui, rs = 0.72f * ui;
             float mw = fontBig.measure(mags, ms), rw = fontSmall.measure(rest, rs);
             float axx = ar - mw - rw;

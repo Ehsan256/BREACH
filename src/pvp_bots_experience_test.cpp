@@ -1,6 +1,7 @@
 // Integrated offline bot objectives use the actual Game update, movement,
 // authoritative PvP health and mode rules, in an unobstructed synthetic arena.
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <deque>
@@ -11,12 +12,13 @@
 #include <vector>
 #define private public
 #include "game.h"
+bool menuMapAllowed(int map, int mode, int pvp);
 #undef private
 #include "mapdef.h"
 
 int runPvpBotExperienceTests(Game&) {
     int failures=0;
-    auto check=[&](bool ok,const char* name){logLine("[experiencetest] %s offline bots: %s",ok?"PASS":"FAIL",name);if(!ok)failures++;};
+    auto check=[&](bool ok,const std::string& name){logLine("[experiencetest] %s offline bots: %s",ok?"PASS":"FAIL",name.c_str());if(!ok)failures++;};
     const auto profile=prog::g_prof;const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
     const Settings settings=g_set;prog::g_profReadOnly=true;prog::g_prof.inventory.active=-1;
     const PvpRules* original=pvpRulesForMap(0);PvpRules savedRules;if(original)savedRules=*original;
@@ -191,9 +193,97 @@ int runPvpBotExperienceTests(Game&) {
             h.pvpm.infection.spit.clear();const int struck=role->shots;body->pos=role->pos={0,0,0};body->yaw=0;role->infection.nextStrike=0;role->infection.nextSpit=h.pvpm.t+100;
             bool clawed=false;stand({0,0,-1.6f},6,[&](){return clawed=human->health<100||body->attackT>0;});
             check(clawed&&role->shots>struck,"a Spitter bot still claws up close");
+            // Every other form with a power: the bot has to use it on a person in an open field.
+            const auto form=[&](int kind,float distance,float height=0){
+                role->infection.kind=kind;role->health=h.pvpm.infectionHealth(id);body->mind=BotMind();body->path.clear();body->vel={};body->attackT=0;body->yaw=0;
+                body->pos=role->pos={0,0,distance};h.player.pos={0,height,0};human->pos=h.player.pos;
+                role->infection.nextStrike=h.pvpm.t+100;
+            };
+            const Vec3 spot{0,0,0};auto& f=role->infection;
+            const auto apart=[&]{return length(body->pos-h.player.pos);};
+            form(INFECTION_KNIGHTMARE,22);stand(spot,12,[&]{return f.grapple.serial>0;});
+            const bool hooked=f.grapple.serial>0&&f.grapple.target==me;const float ropeFrom=apart();
+            stand(spot,1.6f,[&]{return !h.infectionGrappleActive(id);});
+            logLine("[pvp-bots-experience] hook from %.1f m to %.1f m",ropeFrom,apart());
+            check(hooked&&ropeFrom>5&&apart()<2.6f,"a Knightmare bot hooks a person and lands beside them");
+            form(INFECTION_TELEPORTER,7.5f);
+            stand(spot,8,[&]{return f.teleportUsed>0;});
+            check(f.teleportUsed==1&&apart()<2.6f&&h.infectionWarpPoseAllowed(id)&&h.infectionTeleportPoseAllowed(id),"a Teleporter bot blinks to a person");
+            form(INFECTION_HARPY,16);float top=0;stand(spot,6,[&]{top=std::max(top,body->pos.y);return top>2&&!body->mind.air;});
+            logLine("[pvp-bots-experience] leap %.1f m high, lands %.1f m away",top,apart());
+            check(top>2&&!body->mind.air&&body->pos.y<.1f&&apart()<6,"a Harpy bot leaps at a person and lands near them");
+            form(INFECTION_LEASH,8);stand(spot,10,[&]{return f.leash.serial>0;});
+            check(f.leash.serial>0,"a Leash bot throws its chain");
+            stand(spot,2,[&]{return f.leash.phase==ILP_NONE;});h.infectionLeashRelease(*role,ILR_BROKEN);
+            form(INFECTION_MIND_CONTROLLER,20);stand(spot,12,[&]{return h.infectionMindControlled(me);});
+            check(h.infectionMindControlled(me),"a Mind Controller bot freezes a person");
+            stand(spot,2.5f,[&]{return !h.infectionMindControlled(me);});
+            form(INFECTION_SCREAMER,25);stand(spot,15,[&]{return f.screamSerial>0;});
+            check(f.screamSerial>0&&h.infectionScreamRemaining()>0,"a Screamer bot screams near people");
+            form(INFECTION_SWAPPER,30);stand(spot,10,[&]{return f.swap.serial>0;});
+            check(f.swap.serial>0,"a Swapper bot starts a swap");
+            check(f.selected!=f.kind||f.selected!=INFECTION_SPITTER,"the next life is another form");
+            // The other way round: a person's hook holds in a survivor bot.
+            {
+                auto keep=*role;auto mine=*human;
+                role->team=INFECTION_SURVIVOR;f.swap.until=0;body->pos=role->pos={0,0,-20};body->vel={};role->protectUntil=0;
+                human->team=INFECTION_INFECTED;human->infection.kind=INFECTION_KNIGHTMARE;human->infection.grapple={};human->protectUntil=0;h.net.applyPvpTeam(me,INFECTION_INFECTED);
+                h.player.pos=human->pos={0,0,0};h.player.vel={};h.player.yaw=0;h.player.pitch=-.03f;h.player.crouched=false;h.infectionGrapplePredict=0;h.infectionGrappleReleased=h.infectionGrappleApplied=0;
+                h.infectionGrappleInput();
+                const bool held=human->infection.grapple.target==id;
+                for(int n=0;n<120&&h.infectionGrappleActive(me);++n){h.pvpm.t+=1/60.f;h.gameTime+=1/60.f;h.infectionGrappleMove(1/60.f,{});}
+                check(held&&length(h.player.pos-body->pos)<1.6f,"a person's hook holds in a survivor bot and pulls up to it");
+                *role=keep;*human=mine;h.net.applyPvpTeam(me,INFECTION_SURVIVOR);
+            }
+            // Camping on a platform no longer stops a Harpy.
+            f.swap.until=0;h.colliders.push_back({{-3,0,-3},{3,5,3}});h.buildCollisionGrid();h.buildNavGrid();
+            form(INFECTION_HARPY,9,5);stand({0,5,0},12,[&]{return body->pos.y>4.9f&&!body->mind.air;});
+            check(body->pos.y>4.9f&&!body->mind.air&&apart()<3.5f,"a Harpy bot leaps onto a camper's platform");
         }
         h.pvpStop();h.net.leave();
     }
+
+    int usedEverywhere=0,mapsPlayed=0;
+    // Real maps: infected bots hunt one person for a minute, use their powers and never leave the map.
+    for(int m=0;m<mapDefCount();++m)if(menuMapAllowed(m,MODE_DEATHMATCH,PVP_INFECTION)) {
+        auto owned=std::make_unique<Game>();Game& h=*owned;const char* key=mapDef(m).key;
+        h.mapIndex=m;h.gameMode=MODE_PRACTICE;h.buildLevel();h.resetGame();h.state=ST_PLAY;h.hostilesEnabled=false;h.demo=false;h.clearGameplayInput();
+        h.pvpBotCount=7;h.botRosterCustom=false;h.difficulty=(Difficulty)2;
+        if(!h.net.host(0,false,m,"HUNTED")||!h.pvpStart(PVP_INFECTION)){check(false,std::string("infection starts on ")+key);continue;}
+        h.startPvpBots();h.pvpm.infectionStarters={h.pvpLocalId()};const int me=h.pvpLocalId();
+        for(int i=0;i<400&&h.pvpm.infection.phase!=INFECTION_ACTIVE;i++){h.gameTime+=.05f;h.pvpUpdate(.05f);}
+        // A round in progress: six infected of different forms against the person and one bot.
+        for(int i=0;i<6;i++)if(auto* p=h.pvpm.find(matchset::BOT_ID_BASE+i)){p->team=INFECTION_INFECTED;p->infection.kind=p->infection.selected=h.infectionBotFirstForm(i);p->health=h.pvpm.infectionHealth(p->id);}
+        int hooks=0,blinks=0,leaps=0,chains=0,swaps=0,minds=0,screams=0,spits=0,falls=0;float longest=0,lasted=0,nearest=999;
+        std::map<int,float> aloft;std::map<int,bool> flying;std::map<int,std::array<int,7>> seen;std::map<int,int> life;
+        std::vector<Vec3> spots{h.player.pos};for(const auto& e:h.enemies)if(e.pvpBotId)spots.push_back(e.pos);
+        Vec3 spot=spots[0];const float dt=1/30.f;
+        for(float t=0;t<60&&!h.pvpm.over;t+=dt) {
+            // The person cannot die, which keeps the round open, and moves on every eight seconds.
+            spot=spots[size_t(t/8)%spots.size()];
+            if(auto* p=h.pvpm.find(me)){p->team=INFECTION_SURVIVOR;p->alive=true;p->health=100000;}
+            h.player.pos=spot;h.player.health=100000;h.gameTime+=dt;h.frameTime=dt;h.pvpUpdate(dt);lasted=t;
+            for(const auto& e:h.enemies)if(e.pvpBotId&&e.alive) {
+                const auto* p=h.pvpm.find(e.pvpBotId);if(!p||p->team!=INFECTION_INFECTED)continue;
+                nearest=std::min(nearest,length(e.pos-spot));
+                const auto& f=p->infection;auto& n=seen[p->id];
+                if(life[p->id]!=p->life){life[p->id]=p->life;n[1]=0;}
+                const std::array<int,7> now{f.grapple.serial,f.teleportUsed,f.leash.serial,f.swap.serial,f.mind.serial,f.screamSerial,f.spitRequest};
+                hooks+=now[0]>n[0];blinks+=now[1]>n[1];chains+=now[2]>n[2];swaps+=now[3]>n[3];minds+=now[4]>n[4];screams+=now[5]>n[5];spits+=now[6]>n[6];n=now;
+                if(e.mind.air&&!flying[p->id]&&f.kind==INFECTION_HARPY)++leaps;
+                flying[p->id]=e.mind.air;aloft[p->id]=e.mind.air?aloft[p->id]+dt:0;longest=std::max(longest,aloft[p->id]);
+                falls+=e.pos.y<spot.y-60||!std::isfinite(e.pos.y);
+            }
+        }
+        const int used=hooks+blinks+leaps+chains+swaps+minds+screams+spits;
+        logLine("[pvp-bots-experience] infection on %s: %d hooks %d blinks %d leaps %d chains %d swaps %d minds %d screams %d spits, longest flight %.1f s; round %.0f s, nearest %.1f m, survivors %d",key,hooks,blinks,leaps,chains,swaps,minds,screams,spits,longest,lasted,nearest,int(std::count_if(h.pvpm.pl.begin(),h.pvpm.pl.end(),[](const PvpPlayer& p){return p.present&&p.team==INFECTION_SURVIVOR;})));
+        // Which chances a bot gets is luck, so one map only has to show some; the whole tour has to show plenty.
+        usedEverywhere+=used;++mapsPlayed;check(used>=1,std::string("infected bots use their powers on ")+key);
+        check(falls==0&&longest<8,std::string("no infected bot flies off or hangs in the air on ")+key);
+        h.pvpStop();h.net.leave();
+    }
+    logLine("[pvp-bots-experience] %d powers on %d maps",usedEverywhere,mapsPlayed);
+    check(mapsPlayed>10&&usedEverywhere>=5*mapsPlayed,"infected bots use their powers often");
 
     g.pvpStop();if(original)pvpRegisterRules(0,savedRules);else pvpClearRules(0);
     prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;g_set=settings;

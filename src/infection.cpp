@@ -290,7 +290,8 @@ float PvpMatch::infectionSpeed(int id) const {
     if(infectionStunned(id))return 0;
     float power = 1;
     if(p&&p->team==INFECTION_INFECTED) {
-        if(id==infection.powers.alpha)power=INFECTION_ALPHA_SPEED;
+        if(infectionHourOn())power=INFECTION_HOUR_SPEED;
+        if(id==infection.powers.alpha)power*=INFECTION_ALPHA_SPEED;
         for(const auto& lamp:pl)if(lamp.infection.uvOn&&length2(lamp.infection.uvPos-p->pos)<INFECTION_UV_RADIUS*INFECTION_UV_RADIUS) {
             power*=INFECTION_UV_SLOW;break;
         }
@@ -362,6 +363,7 @@ PvpKillResult PvpMatch::infectionKill(int killer, PvpPlayer& victim, int weapon)
     result.suicide = !attacker;
     victim.alive = false;
     victim.infection.shape={};
+    victim.infection.litUntil=0;
     victim.health = 0;
     victim.protectUntil = 0;
     ++victim.deaths;
@@ -388,6 +390,7 @@ PvpKillResult PvpMatch::infectionKill(int killer, PvpPlayer& victim, int weapon)
         }
         victim.team = INFECTION_INFECTED;
         infection.powers.lastConversion = infection.elapsed;
+        infection.hour.calm = std::max(infection.hour.calm, infection.elapsed);
         ++infection.conversion;
         infection.convertedId = victim.id;
     } else {
@@ -408,6 +411,10 @@ PvpKillResult PvpMatch::infectionKill(int killer, PvpPlayer& victim, int weapon)
         if (victim.infection.respawnsUsed < infection.respawnLimit) {
             ++victim.infection.respawnsUsed;
             ++infection.ticketsUsed;
+            if (infectionHourOn() && victim.infection.respawnsUsed < infection.respawnLimit) { // this death costs two lives
+                ++victim.infection.respawnsUsed;
+                ++infection.ticketsUsed;
+            }
             victim.infection.reinforcement = true;
             victim.infection.entrance = 0;
             deploy = true;

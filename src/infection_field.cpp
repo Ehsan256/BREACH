@@ -30,23 +30,29 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
     if (!p || !peer || !p->connected || p->life != life) return false;
     if(infectionMindControlled(id))return false;
     if(p->alive&&pvpm.infectionStunned(id))return false;
-    if(infectionCarrying(id)&&(action=='F'||action=='N'||action=='G'||action=='L'||action=='M'))return false; // no free hand
+    if(p->alive&&pvpm.infectionSilenced(id)&&std::string("YcmQSCVKZDEOIH").find(action)!=std::string::npos)return false; // the Bell took every power
+    if(infectionCarrying(id)&&(action=='F'||action=='h'||action=='b'||action=='N'||action=='G'||action=='L'||action=='M'))return false; // no free hand
     if(action=='Y')return infectionSwapAction(id,epoch,life,a,b,c);
     if(action=='c')return infectionLeashAction(id,epoch,life,a,b,c);
     if(action=='m')return infectionBoxThrow(id,life,a,b);
     if(action=='k')return infectionBoxCarry(id,life,a);
+    if(action=='x')return !infectionShapePacified(id)&&infectionHeartStruck(a,id);
+    if(action=='b') { // hold-E on the Bell; infectionSurvivalUpdate judges place and progress
+        if(!p->alive||p->team!=INFECTION_SURVIVOR)return false;
+        p->infection.bellAt=pvpm.t;return true;
+    }
     if(action=='d')return infectionChainHit(id,life,a,b,c);
     // Comeback powers (infection_powers.cpp).
     if(action=='G'||action=='L'||action=='W'||action=='E'||action=='O'||action=='I')return infectionPowerAction(id,action,a);
     // Q is reserved for psychic control; M remains human ammunition sharing.
     if(action=='Q')return infectionMindAction(id,epoch,life,a,b,c);
-    if (action=='S') return infectionScream(id,epoch,life);
+    if (action=='S' && p->alive) return infectionScream(id,epoch,life);
     if (action=='T') return infectionTeleportRequest(id,epoch,life,a);
     if (action=='C') return infectionGrappleHold(id,epoch,life,a,b,c);
     if (action=='V') return infectionGrappleRetarget(id,epoch,life,a,b,c);
     if ((action=='K'||action=='U'||action=='Z')&&c!=p->infection.grapple.serial) return false;
     if (action=='K'||action=='U'||action=='Z') return infectionGrappleAction(id,epoch,life,a,b,action=='U',action=='Z');
-    if (action=='F' || action=='N') return infectionUseGear(id,life,action,a);
+    if (action=='F' || action=='N' || action=='h') return infectionUseGear(id,life,action,a);
     if (action=='D') return infectionShapeAction(id,epoch,life,a);
     if (action!='B' && action!='D' && action!='F' && action!='H')
         return infectionWorldAction(id,life,action,a,b,c);
@@ -79,11 +85,13 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
 
 void Game::infectionFieldInput() {
     if(infectionMindControlled(pvpLocalId()))return;
+    if(infectionPowerKeyMuted())return;
     if(infectionBoxInput())return;
     nightCityInput();
     infectionWorldInput();
     infectionGearInput();
     infectionPowersInput();
+    infectionBellInput();
     if (!infectionOn() || !infectionCanFight() || state != ST_PLAY ||
         wpnMenuOpen || showScores) return;
     const auto* local = pvpm.find(pvpLocalId());

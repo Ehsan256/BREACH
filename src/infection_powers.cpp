@@ -25,6 +25,7 @@ int horderLives(const PvpMatch& match) {
 // Patient Zero evolves; if they left or were cured, any living infected may.
 bool alphaCandidate(const PvpMatch& match, const PvpPlayer& p) {
     const auto& round = match.infection;
+    if (match.infectionBellOn()) return false;
     if (!round.powers.on(IPW_ALPHA) || round.phase != INFECTION_ACTIVE || match.over || round.powers.alpha >= 0 ||
         !living(p, INFECTION_INFECTED) || round.elapsed - round.powers.lastConversion < INFECTION_ALPHA_DROUGHT) return false;
     if (p.infection.wasFirst) return true;
@@ -35,7 +36,7 @@ bool alphaCandidate(const PvpMatch& match, const PvpPlayer& p) {
 
 bool blackoutReady(const PvpMatch& match) {
     const auto& powers = match.infection.powers;
-    return powers.on(IPW_BLACKOUT) && match.infection.phase == INFECTION_ACTIVE && !match.over &&
+    return !match.infectionBellOn() && powers.on(IPW_BLACKOUT) && match.infection.phase == INFECTION_ACTIVE && !match.over &&
         match.t >= powers.blackoutReady && horderLives(match) >= INFECTION_BLACKOUT_COST;
 }
 
@@ -302,7 +303,7 @@ bool Game::infectionPowerBlackout(int id) {
 bool Game::infectionPowerNest(int id) {
     auto* p = pvpm.find(id);
     auto& powers = pvpm.infection.powers;
-    if (!p || !powers.on(IPW_NEST) || !living(*p, INFECTION_INFECTED) || pvpm.t < powers.nestReady) return false;
+    if (!p || !powers.on(IPW_NEST) || pvpm.infectionBellOn() || !living(*p, INFECTION_INFECTED) || pvpm.t < powers.nestReady) return false;
     const Vec3 feet = id == pvpLocalId() ? player.pos : p->pos;
     const float floor = groundHeightAt(feet.x, feet.z, .1f, feet.y, .5f);
     if (std::fabs(feet.y - floor) > .5f) return false;
@@ -390,6 +391,7 @@ void Game::infectionPowersUpdate(float dt) {
 // A breaker in reach owns E: spoil, doors, radios and arena breakers wait.
 bool Game::infectionSirenInReach() const {
     const auto& powers = pvpm.infection.powers;
+    if (!infectionInfected(pvpLocalId()) && infectionBellReach(player.pos)) return true; // so does the Bell
     if (!infectionOn() || pvpm.infection.phase != INFECTION_ACTIVE || !powers.on(IPW_SIREN) || powers.sirenSerial) return false;
     const bool infected = infectionInfected(pvpLocalId());
     for (int site = 0; site < INFECTION_SIREN_SITES; ++site)
@@ -409,6 +411,7 @@ bool Game::infectionGearAvailable(int slot) const {
     if (slot == IGEAR_FLARE || slot == IGEAR_VISION) return true;
     const auto* p = infectionOn() ? pvpm.find(pvpLocalId()) : nullptr;
     if (!p) return false;
+    if (slot == IGEAR_HEART) return (pvpm.infection.extras & IXR_HEART) && p->infection.heart.used < INFECTION_HEARTS;
     if (slot == IGEAR_UV) return pvpm.infection.powers.on(IPW_UV) && (p->infection.uvLeft > 0 || p->infection.uvOn);
     return slot == IGEAR_CURE && infectionCureAvailable();
 }
@@ -632,7 +635,7 @@ void Game::infectionPowersHud() {
         std::string keys;
         if (alphaCandidate(pvpm, *local)) keys += "H / EVOLVE ALPHA    ";
         if (blackoutReady(pvpm)) keys += "B / BLACKOUT (" + std::to_string(INFECTION_BLACKOUT_COST) + " LIVES)    ";
-        if (powers.on(IPW_NEST) && pvpm.t >= powers.nestReady) keys += "N / PLANT CORPSE NEST";
+        if (powers.on(IPW_NEST) && pvpm.t >= powers.nestReady && !pvpm.infectionBellOn()) keys += "N / PLANT CORPSE NEST";
         if (!keys.empty()) line(keys, pale);
         return;
     }

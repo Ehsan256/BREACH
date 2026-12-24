@@ -78,7 +78,6 @@ void Game::deathRaceRushHud(){
     }else for(const auto& path:routes()){
         const float gap=path.begin-d;
         if(gap<=0||gap>200)continue;
-        if(r.finalLap&&&path==&routes()[timber]){badge(left,58,213,"BRIDGE OUT / STAY ON ROAD",red);continue;}
         badge(left,58,213,std::string(path.side<0?"LEFT  /  ":"RIGHT  /  ")+path.name,amber);
         badge(left,88,213,"GOLD LANE  "+std::to_string(int(std::ceil(gap)))+" M",white,1-gap/200);
     }
@@ -130,10 +129,6 @@ void Game::deathRaceRushEffects(float dt){
             audio.play(SND_RACE_BEEP,p.carrier==own?.60f:.33f,0,1+.55f*(1-p.fuse/hotSeconds));
             raceRt.beep=p.fuse<3?.12f+.09f*p.fuse:.44f+.035f*p.fuse;
         }
-    }
-    if(hazard::collapsed(race)!=raceRt.collapsed){
-        raceRt.collapsed=hazard::collapsed(race);
-        if(raceRt.collapsed){audio.play(SND_EXPLOSION,.7f,0,.6f);deathRaceNotice("BRIDGE OUT / ROCKS ON THE ROAD");}
     }
     if(p.blasts!=raceRt.lastBlasts){
         raceRt.lastBlasts=p.blasts;

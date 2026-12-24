@@ -10,7 +10,7 @@ bool living(const PvpPlayer* p) { return p&&p->present&&p->connected&&p->alive&&
 }
 
 const PvpPlayer* Game::infectionMindSource(int human) const {
-    if(!infectionOn()||pvpm.over||pvpm.infection.phase!=INFECTION_ACTIVE)return nullptr;
+    if(!infectionOn()||pvpm.over||pvpm.infection.phase!=INFECTION_ACTIVE||pvpm.infectionBellOn())return nullptr;
     const auto* target=pvpm.find(human);
     if(!living(target)||target->team!=INFECTION_SURVIVOR)return nullptr;
     for(const auto& p:pvpm.pl) {
@@ -34,13 +34,14 @@ float Game::infectionMindSight() const {
 
 int Game::infectionMindTarget(int id,float yaw,float pitch) const {
     const auto* actor=pvpm.find(id);const auto* peer=net.findById(id);
-    if(!living(actor)||!peer||actor->team!=INFECTION_INFECTED||actor->infection.kind!=INFECTION_MIND_CONTROLLER)return 0;
+    if(!living(actor)||(!peer&&!infectionBotActor(id))||actor->team!=INFECTION_INFECTED||actor->infection.kind!=INFECTION_MIND_CONTROLLER)return 0;
     const Vec3 eye=(id==pvpLocalId()?player.pos:actor->pos)+Vec3(0,1.5f,0);
     const Vec3 aim(-std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));
     int best=0;float score=1e10f;
     // No range cap. Trace a narrow angular cone against accepted human bodies;
     // walls still block acquisition, and a nearer body wins overlapping sights.
     for(const auto& p:pvpm.pl)if(living(&p)&&p.team==INFECTION_SURVIVOR) {
+        if(!peer&&p.id>=matchset::BOT_ID_BASE)continue;   // a bot spends its power on people
         const Vec3 feet=p.id==pvpLocalId()?player.pos:p.pos;
         const auto* owner=net.findById(p.id);
         const float top=owner&&(owner->presentation.flags&WP_CROUCH)?1.15f:1.65f;
@@ -56,6 +57,7 @@ int Game::infectionMindTarget(int id,float yaw,float pitch) const {
             if(candidate<score){score=candidate;best=p.id;}
         }
     }
+    if(const int decoy=peer?infectionAimedDecoy(eye,aim,infectionMindSight(),score):0)best=decoy;
     return best;
 }
 
@@ -63,7 +65,7 @@ bool Game::infectionMindAction(int id,int epoch,int life,int yaw,int pitch,int r
     if(!net.isHost()||!infectionOn()||pvpm.over||pvpm.infection.phase!=INFECTION_ACTIVE||
        epoch!=pvpm.epoch||request<1||request>1000000||yaw< -3142||yaw>3142||pitch< -1520||pitch>1520)return false;
     auto* actor=pvpm.find(id);const auto* owner=net.findById(id);
-    if(!living(actor)||!owner||actor->life!=life||actor->team!=INFECTION_INFECTED||actor->infection.kind!=INFECTION_MIND_CONTROLLER)return false;
+    if(!living(actor)||(!owner&&!infectionBotActor(id))||actor->life!=life||actor->team!=INFECTION_INFECTED||actor->infection.kind!=INFECTION_MIND_CONTROLLER)return false;
     auto& m=actor->infection.mind;
     if(request<=m.request)return false;
     m.request=request;
@@ -73,6 +75,9 @@ bool Game::infectionMindAction(int id,int epoch,int life,int yaw,int pitch,int r
     // Aim travels with the ability request, so an earlier UDP pose cannot make
     // a deliberate flick miss. The host chooses the target and performs LOS.
     const int targetId=infectionMindTarget(id,yaw*.001f,pitch*.001f);
+    if(infectionHeartActor(targetId)){ // there is no mind in there: the trap springs
+        m.ready=pvpm.t+INFECTION_MIND_RECHARGE;infectionHeartStruck(targetId-INFECTION_HEART_ID,id,false);return finish(IM_NO_TARGET);
+    }
     auto* target=pvpm.find(targetId);
     if(!living(target))return finish(IM_NO_TARGET);
     if(pvpm.isProtected(targetId))return finish(IM_PROTECTED);
@@ -201,8 +206,8 @@ void Game::infectionMindHud() {
     hud.centered(fontSmall,x,y,.36f*u,{1,.32f,.38f,1},label);
     hud.rect(x-90*u,y-9*u,180*u,3*u,{.22f,.04f,.07f,.9f});hud.rect(x-90*u,y-9*u,180*u*progress,3*u,{1,.08f,.18f,1});
     if(f.preview&&!locked&&remaining<=0) {
-        const auto* target=pvpm.find(f.preview);float sx,sy;bool visible;
-        if(target){projectToScreen(sceneFrame.vp,target->pos+Vec3(0,1.1f,0),sx,sy,visible);
+        const bool fake=infectionHeartActor(f.preview);const auto* target=pvpm.find(f.preview);float sx,sy;bool visible;
+        if(target||fake){projectToScreen(sceneFrame.vp,(fake?infectionSeenBody(f.preview):target->pos)+Vec3(0,1.1f,0),sx,sy,visible);
             if(visible)for(int sign:{-1,1}){const float xx=sx+sign*14*u;
                 hud.line(xx,sy-12*u,xx,sy+12*u,2*u,{1,.12f,.24f,.9f});
                 hud.line(xx,sy-12*u,xx-sign*6*u,sy-12*u,2*u,{1,.12f,.24f,.9f});

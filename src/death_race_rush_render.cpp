@@ -94,7 +94,6 @@ void Game::deathRaceRushDraw(){
     const auto& car=race.cars[own>=0?own:0];
     for(int i=0;i<routeCount;++i){
         const auto& r=routes()[i];const auto start=branch(i,r.begin);
-        if(i==timber&&car.rush.finalLap)continue;   // collapsed: no arrows into it
         if(length2(start.pos-eye)<135*135){
             for(int j=0;j<3;++j){
                 const auto marker=branch(i,r.begin-j*6);
@@ -185,13 +184,12 @@ void Game::deathRaceRushDraw(){
 
 // Red triggers on their posts, then whatever each trap drops on the road.
 void Game::deathRaceHazardDraw(){
-    static Mesh post,target,boulder,pool,stick,flame;static bool ready=false;
+    static Mesh post,target,pool,stick,flame;static bool ready=false;
     if(!ready){
-        MeshBuilder a,b,c,d;
+        MeshBuilder a,b,d;
         a.addCylinder({0,-3.2f,0},.14f,3.2f,10,{.22f,.17f,.12f});post=a.build();
         b.addCylinder({0,-.75f,0},.85f,1.5f,16,{.85f,.07f,.04f});
         for(float y:{-.55f,.55f})b.addCylinder({0,y,0},.9f,.16f,16,{.95f,.85f,.55f});target=b.build();
-        c.addSphere({0,0,0},{1.1f,.85f,1},{.46f,.27f,.17f},8,5);boulder=c.build();
         d.addCylinder({0,0,0},1,.04f,18,{.20f,.42f,.62f});pool=d.build();
         MeshBuilder e,g;
         for(int k=-1;k<=1;++k){e.addCylinder({k*.22f,0,0},.1f,.75f,10,{.80f,.07f,.04f});e.addCylinder({k*.22f,.75f,0},.02f,.22f,6,{.12f,.1f,.08f});}
@@ -201,12 +199,6 @@ void Game::deathRaceHazardDraw(){
     const Vec3 eye=sceneFrame.camPos;
     auto draw=[&](Mesh& mesh,const Mat4& at,float glow,Vec3 tint=Vec3(1)){
         sceneShader.setMat4("uModel",at);sceneShader.set1f("uEmissive",glow);sceneShader.set3f("uBaseColor",tint);mesh.draw();};
-    // Last-lap collapse: rock across the road and over the trestle mouth.
-    if(hazard::collapsed(race)){
-        std::array<Vec3,hazard::DEBRIS_MAX> rocks;const int n=hazard::debris(race,rocks);
-        for(int j=std::max(0,n-9);j<n;++j)if(length2(rocks[j]-eye)<170*170)
-            draw(boulder,Mat4::translation(rocks[j])*Mat4::rotationY(j*1.7f)*Mat4::scaling({.7f,.75f,.7f}),0);
-    }
     if(hazard::enabled(race))for(int i=0;i<DeathRaceState::TRAPS;++i){
         const Vec3 at=hazard::trigger(i);
         if(length2(at-eye)<170*170){
@@ -219,9 +211,7 @@ void Game::deathRaceHazardDraw(){
         const float age=race.time-race.trapAt[i];const Vec3 right(-zone.tangent.z,0,zone.tangent.x);
         const auto kind=hazard::trap(i).kind;
         const float fall=std::max(0.f,1-age/hazard::warnSeconds);
-        if(kind==hazard::ROCKSLIDE)for(int k=0;k<hazard::BOULDERS;++k)
-            draw(boulder,Mat4::translation(hazard::boulder(i,k)+Vec3(0,fall*(9+k%4),0))*Mat4::rotationY(k*1.3f)*Mat4::scaling({.7f,.7f,.7f}),0);
-        else if(kind==hazard::DYNAMITE)for(int k=-1;k<=1;++k){
+        if(kind==hazard::DYNAMITE)for(int k=-1;k<=1;++k){
             const Vec3 ground=zone.pos+zone.tangent*(k*6.f)+right*(k*zone.halfWidth*.45f);
             if(fall>0){   // lit bundles lying in the road
                 draw(stick,Mat4::translation(ground+Vec3(0,.1f,0)),.15f);

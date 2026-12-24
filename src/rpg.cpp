@@ -220,6 +220,8 @@ void launchBegin(Launch& l, const Vec3& vel, const Vec3& blastDir, unsigned seed
     (void)blastDir;
 }
 
+void launchUpright(Launch& l) { l.roll = l.pitch = l.rollV = l.pitchV = l.yawV = 0; }
+
 void launchStep(Launch& l, float dt, bool grounded) {
     l.wallCooldown = std::max(0.0f, l.wallCooldown - dt);
     l.landFx = std::max(0.0f, l.landFx - dt * 2.4f);

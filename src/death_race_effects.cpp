@@ -10,6 +10,7 @@ void Game::deathRaceNotice(const std::string& message){
 }
 void Game::deathRaceEffects(float dt){
     if(!deathRaceOn()||!raceRt.ready)return;
+    const Vec3 spray=circuit::active()==circuit::CANYON?Vec3(.72f,.55f,.36f):Vec3(.70f,.80f,.88f);   // sand or snow off the wheels
     dt=clampf(dt,0,.1f);raceRt.noticeTime=std::max(0.f,raceRt.noticeTime-dt);raceRt.fxClock-=dt;
     const bool emit=dt>0&&raceRt.fxClock<=0;if(emit)raceRt.fxClock=gfxQuality? .05f:.1f;
     const int own=race.teamOf(pvpLocalId());const Vec3 eye=cameraPos();
@@ -89,7 +90,7 @@ void Game::deathRaceEffects(float dt){
             if(c.pickupEvent!=before.pickupEvent&&t==own){audio.play(c.lastPickup==DR_REPAIR?SND_PICKUP_HEALTH:c.lastPickup==DR_SHIELD?SND_PICKUP_ARMOR:SND_POWERUP,.5f);
                 deathRaceNotice(c.lastPickup==DR_NITRO?"NITRO PICKUP / CHARGE RESTORED":c.lastPickup==DR_REPAIR?"REPAIR / TIRE AND HULL RESTORED":"SHIELD ACTIVE");}
             if(c.landingEvent!=before.landingEvent){audio.playAt(SND_LAND,c.pos,eye,cameraRight(),.25f+c.landing*.5f,.7f);
-                for(int i=0;i<10;++i)particle(c.pos+Vec3(std::sin(i*2.f)*1.2f,.3f,std::cos(i*2.f)*1.7f),{std::sin(i*2.f)*3,1.4f,std::cos(i*2.f)*3},{.7f,.79f,.87f},.55f,.18f,3,false,true);}
+                for(int i=0;i<10;++i)particle(c.pos+Vec3(std::sin(i*2.f)*1.2f,.3f,std::cos(i*2.f)*1.7f),{std::sin(i*2.f)*3,1.4f,std::cos(i*2.f)*3},spray,.55f,.18f,3,false,true);}
             if(t==own&&c.surface!=before.surface&&c.surface>0)deathRaceNotice(c.surface==1?circuit::def().slipperyNotice:circuit::def().driftNotice);
         }
         if(live&&c.health<race.config.health*.3f)particle(model.transformPoint({0,1.3f,-1.6f}),{0,1.6f,0},{.16f,.18f,.20f},1.3f,.22f,3);
@@ -107,7 +108,7 @@ void Game::deathRaceEffects(float dt){
         if(raceRt.effectsReady&&live&&c.boosting&&!before.boosting){audio.playAt(SND_RACE_NITRO,c.pos,eye,cameraRight(),.6f);if(t==own)deathRaceNotice("NITRO ENGAGED");}
         if(raceRt.effectsReady&&t==own&&before.boosting&&!c.boosting&&c.nitro<15){audio.play(SND_EMPTY,.35f,.0f,.7f);deathRaceNotice("NITRO RECHARGING");}
         if(raceRt.effectsReady&&t==own&&before.nitro<race.config.nitroCapacity-.01f&&c.nitro>=race.config.nitroCapacity-.01f){audio.play(SND_POWERUP,.25f);deathRaceNotice("NITRO FULL");}
-        if(live&&speed>5&&c.grounded)for(int side:{-1,1})particle(model.transformPoint({side*1.1f,.35f,1.7f}),back*(2+rate*2)+Vec3(0,.8f,0),{.70f,.80f,.88f},.40f,c.drifting?.25f:.12f,3);
+        if(live&&speed>5&&c.grounded)for(int side:{-1,1})particle(model.transformPoint({side*1.1f,.35f,1.7f}),back*(2+rate*2)+Vec3(0,.8f,0),spray,.40f,c.drifting?.25f:.12f,3);
         if(live&&emit&&(c.arcade.warning>0||c.arcade.jam>0)){
             for(int i=0;i<4;++i){
                 const float theta=gameTime*5+i*PI*.5f;

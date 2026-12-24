@@ -21,7 +21,7 @@ void Config::clamp() {
     infectionPreset = std::clamp(infectionPreset,0,2);
     infectionRespawns = std::clamp(infectionRespawns,0,20);
     infectionPowers &= 127;
-    infectionExtras &= 31;
+    infectionExtras &= 255;
     christmasStageSelection = std::clamp(christmasStageSelection,-1,2);
     maxPlayers = std::max(PLAYERS_MIN, std::min(PLAYERS_MAX, maxPlayers));
     roundSeconds = roundSeconds <= 0 ? 0 : ROUND_PRESETS[roundPresetIndex(roundSeconds)];

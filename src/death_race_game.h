@@ -22,7 +22,6 @@ struct DeathRaceRuntime {
     int request=0,action=0,seen=-1,announced=-1,events[2]={-1,-1},wrecks[DeathRaceState::MAX_CARS]={};
     float send=0,sync=0,age=0,sound=0;
     int horns[DeathRaceState::MAX_CARS]={},taunts[DeathRaceState::MAX_CARS]={};
-    bool collapsed=false;
     // Photo finish: the last moments are recorded and played back slowly.
     struct Frame { float at;std::array<DeathRaceCar,DeathRaceState::MAX_CARS> cars; };
     std::deque<Frame> tape;

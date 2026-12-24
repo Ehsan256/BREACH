@@ -79,7 +79,6 @@ void routeDrive(DeathRaceCar& c,const DeathRaceTrackPoint& road,float before,flo
         // rejoins the branch road is never fought by the main-road clamp.
         // No exact gate-index test: a missed gate must not lock the branch.
         for(int i=0;i<routeCount;++i){
-            if(i==timber&&c.rush.finalLap)continue;   // the trestle has collapsed
             const auto& lane=routes()[i];
             const float center=lane.side*lerpf(6.4f,lane.offset,spread(i,d));
             const bool mouth=d>=lane.begin&&d<=lane.begin+branchEntryMeters&&

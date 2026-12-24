@@ -41,6 +41,7 @@ struct BotMind {
     float strafeT=0,strafeDir=0;       // sidestep under way: seconds left, -1 left, 0 standing, 1 right
     float coverT=0,coverWait=0; Vec3 cover;   // retreat to cover: seconds left, seconds until the next one, where
     float pushT=0;                     // hesitation before following an enemy that left the view
+    float airWait=0,airStall=0; bool air=false;   // infected bots: off the ground on a hook or a leap, seconds until the next leap
     float strikeAt=0;                  // match time an infected claw already swinging lands, 0 = none
     int stowed=-1;                     // the gun that ran dry; it returns with the next life
     unsigned rolls=0;                  // private dice, so bots neither share nor disturb other random streams

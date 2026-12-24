@@ -409,6 +409,7 @@ void Game::rpgLaunchLocal(const Vec3& requested, const Vec3& blast) {
     player.mantleT = 0; player.sprinting = false; sprintLatch = false;
     Vec3 away = player.pos - blast;
     rpg::launchBegin(player.launch, player.vel, length2(away) > 1e-6f ? normalize(away) : Vec3(0, 1, 0), (unsigned)(rpgNextSeed() * 4294967040.0f), c);
+    if (skyfallOn()) rpg::launchUpright(player.launch);
     rpgs.launches++;
     audio.play(SND_JUMP, 0.5f, 0.0f, 0.8f);
 }
@@ -424,6 +425,7 @@ void Game::rpgLaunchEnemy(Enemy& e, const rpg::Impulse& requested, const Vec3& b
     e.pos.y += 0.02f;
     Vec3 away = e.pos - blast;
     rpg::launchBegin(e.launch, e.flyVel, length2(away) > 1e-6f ? normalize(away) : Vec3(0, 1, 0), (unsigned)(rpgNextSeed() * 4294967040.0f), c);
+    if (skyfallOn()) rpg::launchUpright(e.launch);
     rpgs.launches++;
 }
 

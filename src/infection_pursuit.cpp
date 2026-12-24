@@ -13,7 +13,7 @@ Vec3 framePoint(const InfectionGrapple& route,const Vec3& eye,const Vec3& aim) {
 
 bool Game::infectionFrameSelect(bool force) {
     auto& f=infectionFrameControl;
-    f.eye=player.pos+Vec3(0,1.5f,0);
+    f.eye=infectionGrappleEye(pvpLocalId(),player.pos);
     f.aim={-std::sin(player.yaw)*std::cos(player.pitch),std::sin(player.pitch),-std::cos(player.yaw)*std::cos(player.pitch)};
     if(f.locked) {
         // Recheck cover and the landing every frame, even inside the grace
@@ -108,7 +108,8 @@ void Game::infectionFrameUpdate() {
 
 void Game::infectionGrappleArrive(const Vec3& wish) {
     Vec3 direction(wish.x,0,wish.z);const float input=std::min(1.f,length(direction));
-    if(input<=.001f){player.vel*=std::min(1.f,2.5f/std::max(.001f,length(player.vel)));return;}
+    // Without a movement key the body stays on the spot the marker showed.
+    if(input<=.001f){player.vel={0,clampf(player.vel.y,-2.5f,0.f),0};return;}
     direction=normalize(direction);
     // Exit at ordinary running speed in the player's current input direction,
     // never at the 49-196 m/s cable speed. Normal collision owns the next step.

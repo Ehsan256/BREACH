@@ -123,6 +123,7 @@ static const SndParam PARAMS[] = {
     {"race_hook",      1, 3, 0, 0, .60f},
     {"race_wood",      2, 4, .02f, .02f, .75f},
     {"music_box",      1, 8, 0, 0, .55f},
+    {"church_bell",    1, 4, 0, 0, .9f},
 };
 // volume category per sound: 0 = sfx, 1 = voices (enemy / zombie / boss vocalisations)
 static int catOf(int id) {
@@ -1593,6 +1594,7 @@ static void soundTuning(int id, float& peak, float& fade) {
     case SND_LAUNCHER:peak=.88f;fade=70;break;
     case SND_ENERGY:peak=.76f;fade=60;break;
     case SND_MUSIC_BOX:peak=.55f;fade=90;break;
+    case SND_CHURCH_BELL:peak=.86f;fade=600;break;
     default: break;
     }
 }
@@ -1759,6 +1761,16 @@ static Buf synthMusicBox(int sr,int var){
     noiseHP(b,sr,R,0,.006f,.16f,4200,700);
     return b;
 }
+// A bronze bell struck by its clapper: hum, prime, minor third, fifth, nominal and
+// the upper partials of a real church bell, the hum outlasting everything else.
+static Buf synthChurchBell(int sr,int var){
+    Rng R(61900+var*37);Buf b=mk(sr,4.6f);
+    const float ratio[9]={.5f,.503f,1.f,1.19f,1.5f,2.f,2.52f,3.01f,4.17f},decay[9]={.75f,.8f,1.25f,1.5f,2.2f,2.4f,4.2f,6.f,9.f},
+        gain[9]={.8f,.35f,.7f,.62f,.24f,.75f,.3f,.22f,.16f};
+    modes(b,sr,0,.62f,262.f,ratio,decay,gain,9);
+    noiseHP(b,sr,R,0,.012f,.22f,2600,500);
+    return b;
+}
 static std::vector<short> synthSound(int id, int var, int sr) {
     Buf b;
     float peak, fade;
@@ -1857,6 +1869,7 @@ static std::vector<short> synthSound(int id, int var, int sr) {
     case SND_RACE_BEEP:case SND_RACE_HORN:case SND_RACE_RAIL:case SND_RACE_HOOK:case SND_RACE_WOOD:
         b=synthCircuit(sr,var,id);break;
     case SND_MUSIC_BOX: b=synthMusicBox(sr,var);break;
+    case SND_CHURCH_BELL: b=synthChurchBell(sr,var);break;
     default: b = mk(sr, 0.01f); break;
     }
     return finish(b, sr, peak, fade);
@@ -1968,6 +1981,7 @@ static const float kSynthLoud[] = {
     0.f,0.f,0.f,0.f,0.f, // original vehicle cues retain their authored dynamics
     0.f,0.f,0.f,0.f,0.f, // circuit warning, rail, grapple and timber cues
     0.f, // music box tine: synthesized only
+    0.f, // church bell: synthesized only
 };
 static_assert(sizeof(kSynthLoud) / sizeof(kSynthLoud[0]) == SND_COUNT, "kSynthLoud must match SoundId (re-measure with audio_test)");
 static void matchLoudness(std::vector<short>& d, int sr, float peak, float target) {

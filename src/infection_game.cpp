@@ -188,10 +188,15 @@ void Game::infectionDrawLighting() {
         glEnable(GL_BLEND);
         glBlendFunc(GL_ONE, GL_ONE);
         glDepthMask(GL_FALSE);
-        for (const auto& peer : net.players()) {
-            if (peer.local || !peer.alive || !(peer.presentation.flags & WP_FLASHLIGHT)) continue;
-            const auto* role = pvpm.find(peer.id);
-            if (!role || !role->connected || !role->alive || role->team != INFECTION_SURVIVOR) continue;
+        std::vector<NetPlayer> beams;
+        infectionHeartActors(beams); // a decoy carries its thrower's light
+        const size_t fakes = beams.size();
+        for (const auto& peer : net.players()) if (!peer.local && peer.alive && (peer.presentation.flags & WP_FLASHLIGHT)) beams.push_back(peer);
+        for (size_t i = 0; i < beams.size(); ++i) {
+            const auto& peer = beams[i];
+            if (!(peer.presentation.flags & WP_FLASHLIGHT)) continue;
+            const auto* role = pvpm.find(i < fakes ? peer.id - INFECTION_HEART_ID : peer.id);
+            if (i >= fakes) if (!role || !role->connected || !role->alive || role->team != INFECTION_SURVIVOR) continue;
             const Mat4 aim = Mat4::rotationY(peer.rYaw) *
                 Mat4::rotationX(peer.motion.pitch-std::atan(config.flashlightDownTilt));
             const Vec3 forward = aim.transformPoint({0,0,-1});
@@ -504,7 +509,8 @@ void Game::infectionHud() {
             else if(device.kind==INFECTION_STALKER)ability=keyName(g_set.key[ACT_GRENADE])+" / CEILING ENTRY / LMB POUNCE 65 / CLAW 40";
             else if(device.kind==INFECTION_SPITTER)ability=pvpm.t<device.nextSpit?"POISON READY IN "+std::to_string(int(std::ceil(device.nextSpit-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / THROW POISON";
             else ability=cooldown>0?"HOWL READY IN "+std::to_string(cooldown)+"s":keyName(g_set.key[ACT_GRENADE])+" / RALLY HOWL";
-            hud.centered(fontSmall,x,y+130*u,.33f*u,pale,ability);
+            if(pvpm.infectionSilenced(local->id))ability="NO POWERS / THE BELL / "+std::to_string(int(std::ceil(round.bell.until-pvpm.t)))+"s";
+            hud.centered(fontSmall,x,y+130*u,.33f*u,pvpm.infectionSilenced(local->id)?red:pale,ability);
         }
         if (!infected && local->alive && flashOn && infectionFlashlight.outage > 0)
             action = " / FLASHLIGHT FAULT";

@@ -84,12 +84,11 @@ void testRush(const Check& check){
         check("hitting the leader pays extra nitro",paid>a.nitro+5);
         reset();check("horn and taunt count once and cool down",s.use(1,DR_HORN)&&!s.use(2,DR_HORN)&&a.horns==1);
         a.shout=0;check("a taunt records who sent it",s.use(2,DR_TAUNT)&&a.taunts==1&&a.tauntBy==2);
-        std::array<Vec3,hazard::DEBRIS_MAX> rocks;
-        reset();check("the road is clear before the last lap",hazard::debris(s,rocks)==0);
-        s.finalAt=0;s.time=hazard::collapseDelay+.1f;const int n=hazard::debris(s,rocks);
-        check("the last lap drops rock on the road",n==9&&hazard::debrisHit(s,rocks[0],1.18f));
-        bool open=true;for(int i=0;i<6;++i)open&=!hazard::debrisHit(s,deathRaceTrackAt(deathRaceProject(rocks[i]).distance).pos+Vec3(0,.65f,0),1.18f);
-        check("the middle of the road stays passable past every rock",open);
+        reset();s.finalAt=0;s.time=60;a.rush.finalLap=true;
+        const auto& lane=routes()[timber];const auto mouth=deathRaceTrackAt(lane.begin+4);
+        a.pos=mouth.pos+Vec3(-mouth.tangent.z,0,mouth.tangent.x)*(lane.side*6.4f);a.speed=20;a.vel=mouth.tangent*20;
+        float side=0,edge=0;const auto road=deathRaceProject(a.pos,&side);routeDrive(a,road,road.distance,side,edge,.02f);
+        check("every side road stays open on the last lap",a.rush.route==timber);
     }
     reset();in[0].throttle=in[1].throttle=1;
     check("only the paired rear gunner can fire the hook",!s.use(1,DR_GRAPPLE)&&s.use(2,DR_GRAPPLE)&&!s.use(2,DR_GRAPPLE));

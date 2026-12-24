@@ -44,7 +44,7 @@ int runInfectionShifterTests(Game&) {
     auto join=[&](Game& g,const char* name){g.net.beginJoin(h.net.hostPort(),"127.0.0.1",name);DWORD end=GetTickCount()+5000;do{drain(50);}while(g.net.status()!=NET_READY&&int(end-GetTickCount())>0);drain(100);};
     join(c,"HUMAN_CLIENT");join(o,"OBSERVER");
     const bool joined=c.net.status()==NET_READY&&o.net.status()==NET_READY&&h.net.peerCount()==3;
-    check("three peers handshake with current protocol",joined&&NET_PROTO==115);if(!joined){cleanup();return failed;}
+    check("three peers handshake with current protocol",joined&&NET_PROTO==116);if(!joined){cleanup();return failed;}
     const int hid=h.net.myId(),cid=c.net.myId(),oid=o.net.myId();
     auto advance=[&](float seconds){for(int i=0;i<int(std::ceil(seconds/.02f));++i){for(auto* g:{&h,&c,&o}){g->frameTime=.02f;g->update(.02f);}Sleep(2);}drain(100);};
     auto emptyLane=[&](){for(auto* g:{&h,&c,&o}){g->colliders.clear();g->ballisticWorld.clear();g->ramps.clear();g->trav.clear();g->enemies.clear();g->pickups.clear();g->colliders.push_back({{-600,-2,-600},{600,0,600}});g->buildCollisionGrid();}};
@@ -143,8 +143,11 @@ int runInfectionShifterTests(Game&) {
     check("disguise keeps actual infected allegiance",h.pvpm.find(hid)->team==INFECTION_INFECTED&&h.net.findById(hid)->team==INFECTION_INFECTED&&!h.pvpm.sameSide(*h.pvpm.find(hid),*h.pvpm.find(cid)));
     // Offline mixing uses the actual positional voice channel, without playing
     // audio on the user's speakers or depending on a sound device.
+    // The listener has stood here for over a minute: without this, camping paranoia would give the disguise its roar back.
+    c.infectionPhantomUntil=0;
     c.infectionVoiceEpoch=-1;c.infectionVoiceUpdate();
     std::vector<short> pcm(8192);c.audio.renderOffline(pcm.data(),4096);long long energy=0;for(short v:pcm)energy+=std::abs(int(v));
+    logLine("[infection-shifter] breath: speaker %d of %d, clip %d, %.2f s left, energy %lld, paranoid %d after %.0f s in one place, distance %.2f",c.infectionVoiceSpeaker,hid,c.infectionVoiceLast,c.infectionVoiceUntil-c.gameTime,energy,int(c.pvpm.infectionParanoid(cid)),c.pvpm.infectionCampTime(cid),length(c.pvpm.find(hid)->pos-c.player.pos));
     check("nearby survivor hears actual monster breathing clip",c.infectionVoiceSpeaker==hid&&c.infectionVoiceLast==2&&c.infectionVoiceUntil>c.gameTime&&energy>100);
     place(c,{0,0,-30});drain(150);c.audio.stopClip();c.infectionVoiceUntil=0;c.infectionVoiceScan=0;c.infectionVoices[hid].shapeBreathAt=-1;c.infectionVoiceUpdate();
     check("breathing cannot broadcast disguise across map",c.infectionVoiceUntil<=c.gameTime);c.audio.shutdown();place(c,{0,0,-1.5f});drain(150);

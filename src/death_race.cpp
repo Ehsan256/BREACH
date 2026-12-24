@@ -435,8 +435,6 @@ void DeathRaceState::tick(float dt,const std::vector<DeathRaceActor>& list,const
         return;
     }
     time+=dt;left=std::max(0.f,config.seconds-time);
-    // Fallen rock is as solid as the level.
-    const DeathRaceObstacle solid=[&](const Vec3& p,float r){return (blocked&&blocked(p,r))||hazard::debrisHit(*this,p,r);};
     rushTick(dt);arcadeTick(dt,controls);hazardTick(dt);
     for(int t=0;t<carCount;++t)for(float& timer:cars[t].pickupTimers)timer=std::max(0.f,timer-dt);
     auto crash=[&](int team,float severity,int part,int owner){auto& c=cars[team];
@@ -503,9 +501,9 @@ void DeathRaceState::tick(float dt,const std::vector<DeathRaceActor>& list,const
             // Coast on zero input: off-throttle drag, road clamp and gravity
             // still apply, so the car rolls to a stop instead of freezing.
             // No gate credit while driverless; the following gate forgives it.
-            const Vec3 was=c.pos;deathRaceDrive(c,DeathRaceInput(),dt,config,solid);gates(t,was,true);continue;}
+            const Vec3 was=c.pos;deathRaceDrive(c,DeathRaceInput(),dt,config,blocked);gates(t,was,true);continue;}
         if(controls[t].recover&&std::fabs(c.speed)<8){c.recover+=dt;if(c.recover>=circuit::resetHold){if(circuit::fairReset(*this,t))continue;}}else c.recover=0;
-        const Vec3 old=c.pos;deathRaceDrive(c,controls[t],dt,config,solid);
+        const Vec3 old=c.pos;deathRaceDrive(c,controls[t],dt,config,blocked);
         c.stats.topSpeed=std::max(c.stats.topSpeed,std::min(48.f,std::fabs(c.speed)));
         circuit::hazards(*this,t,old);
         crash(t,c.pendingImpact,c.pendingPart,0);
@@ -525,7 +523,7 @@ void DeathRaceState::tick(float dt,const std::vector<DeathRaceActor>& list,const
                 else if(potato.carrier==i||potato.carrier==j){contact=true;contactCar=potato.carrier==i?j:i;}
                 Vec3 normal=d>.01f?delta/d:Vec3(1,0,0);float push=(2.55f-d)*.5f;ca.pos+=normal*push;cb.pos-=normal*push;
                 const float closing=dot(ca.vel-cb.vel,normal);if(closing<0){const Vec3 kick=normal*(closing*.6f);ca.vel-=kick;cb.vel+=kick;
-                    ca.speed-=dot(kick,forward(ca.yaw));cb.speed+=dot(kick,forward(cb.yaw));
+                    ca.speed-=dot(kick,forward(ca.yaw));cb.speed+=dot(kick,forward(cb.yaw));ca.speed=clampf(ca.speed,-config.reverseSpeed,48.f);cb.speed=clampf(cb.speed,-config.reverseSpeed,48.f);
                     auto part=[](const DeathRaceCar& car,const Vec3& away){const float along=dot(away,forward(car.yaw));return std::fabs(along)>.65f?(along<0?DR_FRONT:DR_REAR):dot(away,Vec3(std::cos(car.yaw),0,-std::sin(car.yaw)))>0?DR_LEFT:DR_RIGHT;};
                     const int partI=part(ca,normal),partJ=part(cb,-normal);
                     crash(i,-closing,partI,cb.driver);crash(j,-closing,partJ,ca.driver);}}

@@ -81,11 +81,12 @@ extern int runUiKitTests();
 extern int runBodyTests(Game&);
 extern int runHitPoseTests(Game&);
 extern int runInfectionExtrasTests(Game&);
+extern int runInfectionSurvivalTests(Game&);
 extern int runBotBalanceTests(Game&);
 extern int runGunAuditTests(Game&);
 extern int runGunModesTests(Game&);
 extern int runNewGunsTests(Game&);
-static const int NSUITES = 92;
+static const int NSUITES = 93;
 int Game::runAllTests() {
     struct Suite { const char* name; int rc; int pass, fail; };
     Suite s[NSUITES] = { {"coltest", 0, 0, 0}, {"reloadtest", 0, 0, 0}, {"zombietest", 0, 0, 0}, {"settingstest", 0, 0, 0}, {"stairtest", 0, 0, 0}, {"traveltest", 0, 0, 0}, {"pvptest", 0, 0, 0}, {"hudtest", 0, 0, 0}, {"upgradetest", 0, 0, 0}, {"lobbytest", 0, 0, 0}, {"padtest", 0, 0, 0}, {"tutorialtest", 0, 0, 0}, {"bottest", 0, 0, 0}, {"modetest", 0, 0, 0}, {"progtest", 0, 0, 0}, {"extractiontest", 0, 0, 0}, {"polishtest", 0, 0, 0}, {"experiencetest", 0, 0, 0}, {"ww2", 0, 0, 0}, {"airsupport", 0, 0, 0}, {"gunship", 0, 0, 0}, {"armory", 0, 0, 0}, {"menutest", 0, 0, 0}, {"antiair", 0, 0, 0} };
@@ -130,6 +131,7 @@ int Game::runAllTests() {
     s[89]={"newguns",0,0,0};
     s[90]={"gunmodes",0,0,0};
     s[91]={"infection-extras",0,0,0};
+    s[92]={"infection-survival",0,0,0};
     // --list-suites logs every suite name; --suites a,b,c runs only those (run-tests.ps1 starts one process per
     // suite in parallel). Pass/fail rules are unchanged; an unknown name is an error, never a silent skip.
     const char* cl = GetCommandLineA();
@@ -242,6 +244,7 @@ int Game::runAllTests() {
             case 89: s[i].rc=runNewGunsTests(*this);break;
             case 90: s[i].rc=runGunModesTests(*this);break;
             case 91: s[i].rc=runInfectionExtrasTests(*this);break;
+            case 92: s[i].rc=runInfectionSurvivalTests(*this);break;
             case 50: s[i].rc=runDeathRaceTests()+runDeathRaceGameTests(*this);break;
             case 51: s[i].rc=runDeathRaceNetTests(*this);break;
             case 28: s[i].rc=runFlintKnockTests(*this);break;

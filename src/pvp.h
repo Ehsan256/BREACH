@@ -266,6 +266,11 @@ struct PvpMatch {
     float infectionHealth(int id) const;
     float infectionSpeed(int id) const;
     bool infectionStunned(int id) const;
+    bool infectionBellOn() const;                  // the Bell has tolled: no infected has a power
+    bool infectionSilenced(int id) const;          // ... and this player is one of them
+    bool infectionHourOn() const;                  // Hunter's Hour: the infected glow, slow down and lose two lives a death
+    float infectionHourIn() const;                 // seconds until it starts if no human is lost; -1 = not coming
+    bool infectionLit(int id) const;               // an infected everybody sees through walls
     void infectionAward(PvpPlayer& player, int points) const;
     std::vector<PvpRespawn> tick(float dt, const PvpLosFn& los);   // time limit, domination, respawn queue
     void tickDomination(float dt);

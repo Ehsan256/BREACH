@@ -91,6 +91,7 @@ struct Launch {
 };
 void launchBegin(Launch& l, const Vec3& vel, const Vec3& blastDir, unsigned seed, const Config& c);
 void launchStep(Launch& l, float dt, bool grounded);
+void launchUpright(Launch& l);      // a plain shove: thrown just as far, but the body stays standing
 // A touchdown. Returns the landing strength 0..1 used by camera dip, sound and the squash animation.
 float launchLand(Launch& l, float impactSpeed, const Config& c);
 // 0..1 multiplier on movement input: airControl while airborne, then ramps from recoveryControl to 1 over recoveryTime.

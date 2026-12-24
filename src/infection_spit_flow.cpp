@@ -36,6 +36,7 @@ void Game::infectionClassInput() {
     const auto* p=infectionOn()?pvpm.find(pvpLocalId()):nullptr;auto& f=infectionSpitControl;
     if(!p||!p->alive||p->infection.kind!=INFECTION_SPITTER||p->team!=INFECTION_INFECTED||!infectionCanFight()||state!=ST_PLAY||wpnMenuOpen||showScores||msUi.open)return;
     if(f.queuedUntil>0&&gameTime>f.queuedUntil+.0001f)f.queuedUntil=0;
+    if(pvpm.infectionSilenced(p->id)){f.queuedUntil=0;return;} // infectionPowerKeyMuted answers the key
     if(f.waiting)return;
     const float left=std::max(infectionSpitRemaining(),meleeTimer);
     if(actPressed(ACT_GRENADE)){

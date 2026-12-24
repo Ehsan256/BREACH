@@ -15,8 +15,8 @@ bool Game::infectionTeleport(int id,int epoch,int life,int* result) {
     if(result)*result=IT_UNAVAILABLE;
     if(!net.isHost()||!infectionOn()||pvpm.over||pvpm.infection.phase!=INFECTION_ACTIVE||epoch!=pvpm.epoch)return false;
     infectionTeleportUpdate(false); // Establish this epoch before adding a pending relocation.
-    auto* actor=pvpm.find(id);auto* owner=net.findById(id);
-    if(!actor||!owner||actor->life!=life||owner->ownerLife!=life)return false;
+    auto* actor=pvpm.find(id);auto* owner=net.findById(id);const bool bot=infectionBotActor(id);
+    if(!actor||(!owner&&!bot)||actor->life!=life||(owner&&owner->ownerLife!=life)||pvpm.infectionSilenced(id))return false;
     const auto plan=infectionTeleportPlan(id);
     if(plan.result!=IT_READY){if(result)*result=plan.result;return false;}
     auto& t=actor->infection;++t.teleportUsed;++t.teleportSerial;t.teleportLife=life;t.teleportTarget=plan.target;
@@ -24,8 +24,11 @@ bool Game::infectionTeleport(int id,int epoch,int life,int* result) {
     if(t.teleportRequest>0)t.teleportResult=IT_SUCCESS;
     if(result)*result=IT_SUCCESS;
     t.nextStrike=pvpm.t;
-    actor->pos=plan.destination;net.relocatePlayer(id,plan.destination,t.teleportYaw);
-    if(id!=pvpLocalId())infectionTeleportPending[id]=t.teleportSerial;
+    if(bot) {
+        infectionRelocateBody(id,plan.destination);
+        for(auto& e:enemies)if(e.pvpBotId==id&&e.alive){e.yaw=t.teleportYaw;e.mind.air=false;}
+    } else {actor->pos=plan.destination;net.relocatePlayer(id,plan.destination,t.teleportYaw);}
+    if(id!=pvpLocalId()&&!bot)infectionTeleportPending[id]=t.teleportSerial;
     pvpm.noteFire(id,false,false);
     infectionTeleportUpdate(false);infectionBroadcastState();return true;
 }

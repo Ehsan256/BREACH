@@ -83,6 +83,18 @@ int runSkyfallTests(Game&) {
           close(before - g.pvpm.find(foe)->health, sky::GUN_DAMAGE) && g.pvpm.skyfallCredit(foe) == me);
     g.pvpDamage(me, foe, 85, false, g.player.pos, -2);
     check("melee chips and shoves the bot", close(before - g.pvpm.find(foe)->health, sky::GUN_DAMAGE + sky::CHIP_DAMAGE) && g.enemies.front().launch.active);
+    {
+        auto& body = g.enemies.front();
+        float tilt = 0; bool flew = false;
+        for (int i = 0; i < 90; ++i) { g.rpgUpdateEnemyFlight(body, 1 / 60.f); flew |= body.launch.active; tilt = std::max({tilt, std::fabs(body.launch.roll), std::fabs(body.launch.pitch)}); }
+        check("a body hit here flies upright", flew && tilt == 0);
+        g.player.launch = rpg::Launch(); const Vec3 stood = g.player.pos;
+        g.rpgLaunchLocal({9, 7, 0}, g.player.pos - Vec3(1, 0, 0));
+        flew = g.player.launch.active; tilt = 0;
+        for (int i = 0; i < 60; ++i) { g.rpgUpdateLocal(1 / 60.f, false); tilt = std::max({tilt, std::fabs(g.player.launch.roll), std::fabs(g.player.launch.pitch)}); }
+        check("the person hit stays upright too", flew && tilt == 0);
+        g.player.launch = rpg::Launch(); g.player.vel = {}; g.player.pos = stood;
+    }
     g.pvpm.find(foe)->pos = {0, 2, 20}; g.enemies.front().pos = {0, 2, 20};
     g.skyfallUpdate(.016f);
     check("the fog rings the bot out for the shover", !g.pvpm.find(foe)->alive && g.pvpm.find(me)->score == 1);

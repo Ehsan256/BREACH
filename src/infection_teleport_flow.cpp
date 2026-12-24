@@ -8,22 +8,31 @@
 InfectionTeleportPlan Game::infectionTeleportPlan(int id,bool landing) const {
     InfectionTeleportPlan plan;
     const auto* actor=pvpm.find(id);const auto* owner=net.findById(id);
-    if(!infectionOn()||pvpm.over||pvpm.infection.phase!=INFECTION_ACTIVE||!actor||!owner||!actor->connected||!actor->alive||
-       owner->ownerLife!=actor->life||actor->team!=INFECTION_INFECTED||actor->infection.kind!=INFECTION_TELEPORTER)return plan;
+    const bool bot=infectionBotActor(id);   // it has no peer, and may also land behind a survivor bot
+    if(!infectionOn()||pvpm.over||pvpm.infection.phase!=INFECTION_ACTIVE||!actor||(!owner&&!bot)||!actor->connected||!actor->alive||
+       (owner&&owner->ownerLife!=actor->life)||actor->team!=INFECTION_INFECTED||actor->infection.kind!=INFECTION_TELEPORTER)return plan;
     if(actor->infection.teleportUsed>=INFECTION_TELEPORT_CHARGES){plan.result=IT_NO_CHARGES;return plan;}
     if(pvpm.isProtected(id)){plan.result=IT_PROTECTED;return plan;}
     if(actor->infection.teleportLife==actor->life&&pvpm.t<actor->infection.teleportAt+INFECTION_TELEPORT_REUSE){plan.result=IT_COOLDOWN;return plan;}
     auto body=[&](const PvpPlayer& p){const auto* n=net.findById(p.id);return p.id==pvpLocalId()?player.pos:n?Vec3(n->x,n->y,n->z):p.pos;};
     const Vec3 origin=body(*actor);const PvpPlayer* nearest=nullptr;float best=INFECTION_TELEPORT_RANGE*INFECTION_TELEPORT_RANGE+.0001f;
     for(const auto& p:pvpm.pl)if(p.present&&p.connected&&p.alive&&p.team==INFECTION_SURVIVOR){
-        const auto* n=net.findById(p.id);if(!n||n->ownerLife!=p.life)continue;
+        const auto* n=net.findById(p.id);if(n?n->ownerLife!=p.life:!(bot&&infectionBotActor(p.id)))continue;
         const float d=length2(body(p)-origin);
         if(d<best-.00001f||(nearest&&std::fabs(d-best)<.00001f&&p.id<nearest->id)){best=d;nearest=&p;}
+    }
+    PvpPlayer fake;float fakeYaw=0; // a decoy pulls the blink like a person
+    for(const auto& p:pvpm.pl)if(p.infection.heart.human(pvpm.t)){
+        float heading;const Vec3 at=infectionHeartFeet(p.infection.heart,heading);const float d=length2(at-origin);
+        if(d<best){best=d;fake.id=INFECTION_HEART_ID+p.id;fake.pos=at;fakeYaw=heading;nearest=&fake;}
     }
     if(!nearest){plan.result=IT_OUT_OF_RANGE;return plan;}
     plan.target=nearest->id;plan.human=body(*nearest);plan.result=IT_READY;
     if(!landing)return plan; // HUD selection never runs the landing search every frame.
-    const float yaw=nearest->id==pvpLocalId()?player.yaw:net.findById(nearest->id)->yaw;
+    float yaw=player.yaw;
+    if(nearest==&fake)yaw=fakeYaw;
+    else if(const auto* n=net.findById(nearest->id);n&&nearest->id!=pvpLocalId())yaw=n->yaw;
+    else if(!n)for(const auto& e:enemies)if(e.pvpBotId==nearest->id&&e.alive)yaw=e.yaw;
     const float humanFloor=groundHeightAt(plan.human.x,plan.human.z,.36f,plan.human.y,.1f);
     auto unsafe=[&](const Vec3& at){
         Vec3 bounded=at;clampToWorld(bounded);
@@ -142,8 +151,8 @@ bool Game::infectionTeleportAttackInput(){
 int Game::infectionTeleportVisibleTarget() const {
     const auto plan=infectionTeleportPlan(pvpLocalId(),false);
     if(plan.result!=IT_READY||!plan.target)return 0;
-    const auto* peer=net.findById(plan.target);if(!peer)return 0;
-    const Vec3 at(peer->rx,peer->ry+1.05f,peer->rz);
+    if(!net.findById(plan.target)&&!infectionHeartActor(plan.target))return 0;
+    const Vec3 at=infectionSeenBody(plan.target)+Vec3(0,1.05f,0);
     const Vec3 delta=at-cameraPos();const float distance=length(delta);float hit;Vec3 normal;
     if(distance<.01f||dot(normalize(delta),cameraForward(false))<.45f||
        rayBallistic(cameraPos(),delta/distance,std::max(0.f,distance-.1f),hit,normal))return 0;
@@ -176,8 +185,8 @@ void Game::infectionTeleportFlowHud(){
     const float ready=p->infection.teleportUsed<INFECTION_TELEPORT_CHARGES?1-clampf(left/INFECTION_TELEPORT_REUSE,0,1):0;
     hud.rect(x-70*u,y-8*u,140*u,3*u,{.16f,.08f,.22f,.8f});hud.rect(x-70*u,y-8*u,140*u*ready,3*u,{.65f,.3f,1,.9f});
     if(f.waiting)return;
-    if(const auto* peer=net.findById(infectionTeleportVisibleTarget())){
-        float sx,sy;bool visible;projectToScreen(sceneFrame.vp,{peer->rx,peer->ry+1.05f,peer->rz},sx,sy,visible);
+    if(const int target=infectionTeleportVisibleTarget()){
+        float sx,sy;bool visible;projectToScreen(sceneFrame.vp,infectionSeenBody(target)+Vec3(0,1.05f,0),sx,sy,visible);
         if(visible&&sx>14*u&&sy>14*u&&sx<width-14*u&&sy<height-30*u){
             const Vec4 purple(.8f,.45f,1,.75f);
             for(int sign:{-1,1}){

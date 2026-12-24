@@ -619,7 +619,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     // Corpse nest: a zombie that has not picked an entrance climbs out of it,
     // unless a survivor is standing on top of it.
     if (mode == PVP_INFECTION && p->team == INFECTION_INFECTED && p->infection.reinforcement &&
-        p->infection.entrance == 0 && infection.powers.nestUses > 0 && infection.powers.on(IPW_NEST) &&
+        p->infection.entrance == 0 && infection.powers.nestUses > 0 && infection.powers.on(IPW_NEST) && !infectionBellOn() &&
         std::none_of(enemies.begin(), enemies.end(), [this](const Vec3& e) {
             return length2(e - infection.powers.nest) < INFECTION_NEST_SPAWN_CLEARANCE*INFECTION_NEST_SPAWN_CLEARANCE; })) {
         --infection.powers.nestUses;

@@ -119,7 +119,7 @@ void Game::deathRaceUpdate(float dt){
         for(int t=0;t<race.carCount;t++){auto& visual=raceRt.visual[t];const auto& target=race.cars[t];
             const bool localDriver=target.driver==me;
             if(localDriver&&controls&&race.phase==DR_RACING&&target.driverAlive&&target.respawn<=0)
-                deathRaceDrive(visual,input,dt,race.config,[this](const Vec3& p,float r){return circleBlocked(p.x,p.z,p.y,r,1.1f,0)||hazard::debrisHit(race,p,r);});
+                deathRaceDrive(visual,input,dt,race.config,[this](const Vec3& p,float r){return circleBlocked(p.x,p.z,p.y,r,1.1f,0);});
             else if(raceRt.age<.15f&&target.driverAlive&&target.respawn<=0)visual.pos+=target.vel*dt;
             const Vec3 expected=target.pos+target.vel*std::min(.10f,raceRt.age);
             const float blend=length2(expected-visual.pos)>12*12||visual.revision!=target.revision?1.f:1-std::exp(-dt*(localDriver?5.f:15.f));
@@ -199,7 +199,8 @@ bool Game::deathRaceRead(int sender,const std::string& line){
         if(next.epoch>pvpm.epoch){DeathRaceState old;if(!deathRaceDecode(raceRt.pending,old)||next.epoch>old.epoch||(next.epoch==old.epoch&&next.sequence>old.sequence))raceRt.pending=line;return false;}
         if(!deathRaceOn()||next.epoch!=pvpm.epoch||next.sequence<=raceRt.seen)return false;
         if(race.epoch==next.epoch&&race.phase==DR_FINISHED&&next.phase!=DR_FINISHED)return false;
-        if(!raceRt.ready){raceRt.visual=next.cars;raceRt.ready=true;}
+        if(!raceRt.ready){raceRt.visual=next.cars;raceRt.ready=true;   // joined late: what already happened stays silent
+            for(int t=0;t<next.carCount;++t){raceRt.horns[t]=next.cars[t].horns;raceRt.taunts[t]=next.cars[t].taunts;raceRt.wrecks[t]=next.cars[t].destructions;}}
         // Confirm once on receipt, not again when the visual car catches up.
         for(int t=0;t<next.carCount;t++)if(next.cars[t].lastDamager==pvpLocalId()&&next.cars[t].hitEvent!=race.cars[t].hitEvent){hitmarker=.18f;hitmarkerHead=false;hudFxHitConfirm(false,false,true);}
         race=next;pvpm.raceSolo=race.carCount==3;raceRt.seen=next.sequence;raceRt.age=0;return true;

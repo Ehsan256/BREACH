@@ -20,7 +20,7 @@ void Game::infectionExtrasUpdate(float dt){
         infectionExtrasEpoch=infectionOn()?pvpm.epoch:-1;
         infectionCast={};infectionChainOwner=infectionChainPellets=0;infectionBoxSentAt=-10;
         infectionWarpApplied.clear();infectionWarpPending.clear();infectionCampAnchor.clear();
-        infectionChainTrail.clear();infectionExtrasSeen.clear();
+        infectionChainTrail.clear();infectionExtrasSeen.clear();infectionHeartSeen.clear();infectionBellSendAt=0;infectionMutedAt=-10;
         infectionCampNotice=0;infectionWasParanoid=false;infectionPhantomUntil=0;paranoiaBeatAt=0;
     }
     if(!infectionOn())return;
@@ -39,6 +39,7 @@ void Game::infectionExtrasUpdate(float dt){
         infectionSwapUpdate();
         infectionLeashUpdate(dt);
         infectionBoxUpdate();
+        infectionSurvivalUpdate(dt);
         if(active){
             infectionBotAbilities();
             // The last survivor's flares recharge: a burnt-out one gives its charge back.
@@ -155,6 +156,7 @@ bool Game::infectionPhantomBot(const Enemy& e,Enemy& view) const {
 
 Vec3 Game::infectionSeenBody(int id) const {
     if(id==pvpLocalId())return player.pos;
+    if(infectionHeartActor(id)){float heading;return infectionHeartFeet(pvpm.find(id-INFECTION_HEART_ID)->infection.heart,heading);}
     if(const auto* n=net.findById(id))return {n->rx,n->ry,n->rz};
     const Enemy* body=nullptr;
     for(const auto& e:enemies)if(e.pvpBotId==id&&(!body||e.alive))body=&e;
@@ -192,6 +194,7 @@ int Game::infectionAimedHuman(int id,float yaw,float pitch,float range) const {
             if(candidate<score){score=candidate;best=p.id;}
         }
     }
+    if(const int decoy=infectionAimedDecoy(eye,aim,range,score))best=decoy;
     return best;
 }
 
@@ -325,6 +328,7 @@ void Game::infectionExtrasPresent(){
     infectionSwapPresent();
     infectionLeashPresent();
     infectionBoxPresent();
+    infectionSurvivalPresent();
     const int me=pvpLocalId();
     const bool tooLong=pvpm.infectionCampTime(me)>=INFECTION_CAMP_START&&(pvpm.infection.extras&IXR_CAMP_LIGHTS);
     if(!tooLong)infectionCampNotice=0;
@@ -351,19 +355,21 @@ void Game::infectionExtrasDraw(){
     if(!infectionOn())return;
     infectionLeashDraw();
     infectionBoxDraw();
+    infectionSurvivalDraw();
 }
 
 void Game::infectionExtrasHud(){
+    infectionSurvivalHud(); // the banners stay up while dead
     const auto* local=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
     if(!local||!local->alive||pvpm.over)return;
     const float u=hud720(float(width),float(height)),x=width*.5f;
     if(infectionParanoia()){
         const float pulse=.5f+.5f*std::sin(gameTime*2.6f);
         hud.rect(0,0,float(width),float(height),{.25f,.08f,.35f,(.07f+.03f*pulse)*g_set.fxScale});
-        hud.centered(fontSmall,x,height*.275f,.46f*u,{.8f,.62f,1,1},"PARANOIA / TRUST NOBODY");
+        hud.centered(fontSmall,x,std::max(height*.275f,infectionBannerY+height*.03f),.46f*u,{.8f,.62f,1,1},"PARANOIA / TRUST NOBODY");
     }
     if(infectionCampLights(local->id))
-        hud.centered(fontSmall,x,height*.24f,.38f*u,{1,.74f,.34f,1},"YOU HAVE BEEN HERE TOO LONG / LIGHTS ARE FAILING");
+        hud.centered(fontSmall,x,std::max(height*.24f,infectionBannerY),.38f*u,{1,.74f,.34f,1},"YOU HAVE BEEN HERE TOO LONG / LIGHTS ARE FAILING");
     infectionSwapHud();
     infectionLeashHud();
     infectionBoxHud();

@@ -598,7 +598,7 @@ void Game::syncNetBots() {
         if(infectionRole) {
             e.zombie=infectedBot;
             if(infectedBot){const int creature=infectionClassDef(infectionRole->infection.kind).creature;e.creature=creature<0?XC_HUNTER:creature;e.operatorWeapon=-1;}
-            else {e.scale=1;e.knightmareForm=e.flightForm=false;}
+            else {e.scale=1;e.flightPose=0;e.knightmareForm=e.flightForm=e.swapperForm=e.leashForm=e.teleportForm=e.screamForm=e.mindForm=false;}
         }
         if(b.hasLoco) {
             const uint32_t stamp=(uint32_t)(b.seen*1000.f);
@@ -639,6 +639,9 @@ void Game::syncNetBots() {
         if(infectedBot) {
             const auto& form=infectionClassDef(infectionRole->infection.kind);
             e.maxHealth=std::max(1.f,pvpm.infectionHealth(b.pvpId));
+            if(infectionRole->infection.kind==INFECTION_HARPY) {   // in a leap: the wings show it
+                if(e.pos.y>groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,.1f)+.3f)e.presentation.flags|=WP_HARPY_AIR;else e.presentation.flags&=~WP_HARPY_AIR;
+            }
             infectionBotPose(e,*infectionRole,b.pvpId==pvpm.infection.powers.alpha,
                 b.tele>0?b.tele*form.windup/form.duration:-1,pvpm.t,std::min(frameTime,.1f));
         }
@@ -692,7 +695,7 @@ void Game::drawNetPlayers() {
     sceneShader.set1i("uUseNormal", 0);
     sceneShader.set1i("uUseRough", 0);
     if(remoteGeneration!=net.generation){remoteAnimations.clear();remoteGeneration=net.generation;}
-    for(auto it=remoteAnimations.begin();it!=remoteAnimations.end();)if(!net.findById(it->first)&&!(gunshipActive()&&it->first==gunshipLocalId())&&!(deathRaceOn()&&pvpm.find(it->first)))it=remoteAnimations.erase(it);else ++it;
+    for(auto it=remoteAnimations.begin();it!=remoteAnimations.end();)if(!net.findById(it->first)&&!infectionHeartActor(it->first)&&!(gunshipActive()&&it->first==gunshipLocalId())&&!(deathRaceOn()&&pvpm.find(it->first)))it=remoteAnimations.erase(it);else ++it;
     std::vector<NetPlayer> actors=net.players();
     if(!net.active()&&gunshipActive()) {
         NetPlayer local;local.id=gunshipLocalId();local.local=true;local.skin=g_set.skin;local.weapon=curWeapon;
@@ -711,6 +714,7 @@ void Game::drawNetPlayers() {
         }
         deathRaceBotSeats(actors);
     }
+    infectionHeartActors(actors);
     for (auto& p : actors) {
         if(huntOn()&&!p.local&&(!p.huntVisible||(net.isHost()&&!huntCanObserve(pvpLocalId(),p.id))))continue;
         if (p.local&&!gunshipActive()&&!(deathRaceOn()&&deathRaceViewState().blend>.5f)) continue;
@@ -771,7 +775,7 @@ void Game::drawNetPlayers() {
             tmp.stowedWeapon=tmp.stowedBuild.weapon;
             tmp.stowedMelee=shownWeapon==W_KATANA?-1:worn.melee;
         }
-        if (infectionOn() && (!infectionActor || !infectionActor->connected)) continue;
+        if (infectionOn() && !infectionHeartActor(p.id) && (!infectionActor || !infectionActor->connected)) continue;
         const bool infected = (infectionInfected(p.id)&&!disguised)||phantom;
         InfectionPlayer borrowed;if(phantom)borrowed.kind=infectionPhantomKind(p.id,false); // the form only: no ability of its own
         const InfectionPlayer* role=phantom?&borrowed:infectionActor?&infectionActor->infection:nullptr;
@@ -849,6 +853,7 @@ void Game::drawNetPlayers() {
         }else{   // The owner publishes WP_LAUNCHED, observers play the same on-foot tumble.
             const bool fly=(p.presentation.flags&WP_LAUNCHED)!=0&&p.alive;
             if(fly&&!tmp.launch.active)rpg::launchBegin(tmp.launch,Vec3(0,10,0),Vec3(0,1,0),(unsigned)p.id*7919u+(unsigned)tmp.launch.seq,rpg::config());
+            if(skyfallOn())rpg::launchUpright(tmp.launch);
             else if(!fly&&tmp.launch.active)rpg::launchLand(tmp.launch,8,rpg::config());
             rpg::launchStep(tmp.launch,frameTime,!tmp.launch.active);
         }

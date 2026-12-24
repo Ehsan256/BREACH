@@ -929,7 +929,7 @@ void Game::updatePlayerMotion(float dt) {
         return;
     }
 
-    const float GRAVITY = 20.0f*evoFunGravity(pvpLocalId())*rocketRiotGravityScale()*(harpy?INFECTION_HARPY_GRAVITY:1.f), JUMP_SPEED = harpy?INFECTION_HARPY_JUMP:modern?tune.jumpSpeed:rocketRiotJumpSpeed();
+    const float GRAVITY = 20.0f*evoFunGravity(pvpLocalId())*rocketRiotGravityScale()*(harpy?INFECTION_HARPY_GRAVITY:1.f), JUMP_SPEED = harpy?INFECTION_HARPY_JUMP*(pvpm.infectionSilenced(pvpLocalId())?.42f:1.f):modern?tune.jumpSpeed:rocketRiotJumpSpeed();
     const float grip = evoFunGrip(pvpLocalId());          // ice shoes, slippery floor
     const float GROUND_ACCEL = (modern?tune.accel:refined?10.0f:6.0f)*(grip<1?.28f:1.f), AIR_ACCEL = harpy?3.8f:12.0f, AIR_WISH_CAP = harpy?maxSpeed:0.76f;
     const auto* movementActor=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
@@ -1284,7 +1284,8 @@ void Game::updateWeapons(float dt) {
     const WeaponDef& def = WEAPONS[curWeapon];
     // The Evolution launcher stage must remain playable after missed shots.
     // Replenish reserve only: the chamber, reload animation and fire rate stay real.
-    // Death Race: bullets never run out either; launchers stay limited by their two shots per lap.
+    // Death Race: nothing ever reloads; launchers are only limited by their two shots per lap.
+    if(deathRaceOn()&&(def.kind==0||def.kind==2)){if(w.reloading)reloadCancel(w);w.mag=weaponMagSize(w,curWeapon);}
     if((infectionOn() && !infectionInfected(pvpLocalId()))||deathRaceOn())w.reserve=weaponMaxReserve(w,curWeapon);
     else if(rocketArenaOn())w.reserve=32;
     else if(pvpEvolutionOn()&&def.kind==2)w.reserve=weaponMaxReserve(w,curWeapon);
@@ -1849,7 +1850,7 @@ void Game::tryFire() {
     if (isPumpWeapon(curWeapon)) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
 
     if(mounted)dshkShot();
-    else if (evoFunFx(pvpLocalId(), EFX_AMMO)) {}
+    else if (evoFunFx(pvpLocalId(), EFX_AMMO) || (deathRaceOn() && def.kind == 0)) {}
     else if (rocketArenaOn() || infectionOn() || !matchApplied.infiniteAmmo) w.mag--;
     w.cooldown = weaponShotCooldown(w,curWeapon,def.rpm * (mounted ? 1.0f : upgRpmMul(curWeapon)));
     if(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)w.cooldown=christmas.stage==CHRISTMAS_SIEGE?.25f:.42f;
@@ -2474,6 +2475,16 @@ void Game::meleeStrike() {
             const Vec3 delta=contact-ro;const float d=length(delta);float wall;Vec3 normal;
             if (d >= pd || (d>.01f && rayBallistic(ro,delta/d,std::max(0.f,d-.04f),wall,normal))) continue;
             pd = d; peer = np.id;
+        }
+        // A claw into a decoy: the host stuns and lights up whoever fell for it.
+        float decoyAt = pd;   // a bot in front takes the claw, a fellow infected does not
+        for (int k = 0; k < std::min(nHits, 4); ++k)
+            if (const auto* own = pvpm.find(enemies[hits[k].idx].pvpBotId); !own || own->team != INFECTION_INFECTED) decoyAt = std::min(decoyAt, hits[k].dist);
+        if (const int decoy = infectionInfected(pvpLocalId()) ? infectionHeartContact(ro, f, decoyAt, halfCos, decoyAt) : 0) {
+            netPushLocal();
+            infectionWorldSend('x', decoy);
+            audio.play(SND_KNIFE, 0.65f, 0.0f, 1.0f);
+            return;
         }
         if (peer < 0 && nHits == 0 && infectionParanoia()) {   // a blow on a phantom connects like any other, without damage
             Vec3 contact, normal; float wall = reach;
@@ -3732,6 +3743,13 @@ void Game::updatePointLights() {
             if(length2(at-eye)>16.f*16.f||!lineOfSight(eye,at))continue;
             add(at,Vec3(1.f,.55f,.22f)*(.2f+1.5f*infectionBoxGlow(p)),4.5f);
             if(++boxLights==2)break;
+        }
+        int litLights=0; // infected who are lit up shine on the walls around them
+        for(const auto& p:pvpm.pl)if(p.id!=pvpLocalId()&&pvpm.infectionLit(p.id)) {
+            const Vec3 at=infectionSeenBody(p.id)+Vec3(0,1.3f,0);
+            if(length2(at-eye)>24.f*24.f||!lineOfSight(eye,at))continue;
+            add(at,Vec3(2.6f,.75f,.12f),5.f);
+            if(++litLights==2)break;
         }
         int knightLights=0;
         for(const auto& p:pvpm.pl)if(p.alive&&p.connected&&p.team==INFECTION_INFECTED&&p.infection.kind==INFECTION_KNIGHTMARE&&p.id!=pvpLocalId()) {

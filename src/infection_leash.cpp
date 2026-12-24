@@ -107,7 +107,7 @@ void Game::infectionLeashUpdate(float dt) {
         auto& l = owner.infection.leash;
         if (l.phase == ILP_NONE) continue;
         if (pvpm.over || pvpm.infection.phase != INFECTION_ACTIVE || !living(&owner) || owner.team != INFECTION_INFECTED ||
-            owner.infection.kind != INFECTION_LEASH || owner.life != l.life || pvpm.infectionStunned(owner.id)) {
+            owner.infection.kind != INFECTION_LEASH || owner.life != l.life || pvpm.infectionStunned(owner.id) || pvpm.infectionSilenced(owner.id)) {
             infectionLeashRelease(owner, ILR_RELEASED);
             continue;
         }
@@ -140,6 +140,18 @@ void Game::infectionLeashUpdate(float dt) {
                     best = along;
                     caught = &p;
                 }
+            }
+            int decoy = 0;
+            for (const auto& p : pvpm.pl) if (p.infection.heart.human(pvpm.t)) {
+                float along = 0, heading;
+                const Vec3 feet = infectionHeartFeet(p.infection.heart, heading);
+                if (segmentDistance(a, b, feet + Vec3(0, .35f, 0), feet + Vec3(0, 1.5f, 0), along) <= HOOK_HIT && along < best) { best = along; decoy = p.id; }
+            }
+            if (decoy) {   // the chain closes on nothing and the trap springs
+                l.reach = l.tip + step*clampf(best, 0, 1);
+                infectionLeashRelease(owner, ILR_MISSED);
+                infectionHeartStruck(decoy, owner.id, false);
+                continue;
             }
             l.tip = travelled;
             if (!caught) {

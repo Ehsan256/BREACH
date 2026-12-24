@@ -1,7 +1,7 @@
 // The infected's Music Box: thrown once per match, it plays a little waltz where
 // it lands and flashbangs the survivors every eight seconds. A human can lift it
 // and carry it away. The host owns it; every screen plays and draws it from the
-// replicated InfectionMusicBox. Also: when host bots use the infected abilities.
+// replicated InfectionMusicBox. Bots throw theirs from infection_bots.cpp.
 #include "game.h"
 #include "hud_layout.h"
 
@@ -534,7 +534,7 @@ void Game::infectionBoxHud() {
     const Vec4 warm(1, .8f, .46f, 1), red(1, .45f, .34f, 1);
     if (local->team == INFECTION_INFECTED) {
         if (!local->infection.box.used && infectionBoxAllowed())
-            hud.centered(fontSmall, x, height*.765f, .29f*u, warm, "M  MUSIC BOX");
+            if (!pvpm.infectionSilenced(pvpLocalId())) hud.centered(fontSmall, x, height*.765f, .29f*u, warm, "M  MUSIC BOX");
         return;
     }
     const auto* carried = pvpm.infectionCarriedBox(local->id);
@@ -546,44 +546,4 @@ void Game::infectionBoxHud() {
     hud.rect(x - 150*u, y - 12*u, 300*u, 52*u, {.05f, .03f, .01f, .72f});
     hud.centered(fontSmall, x, y, .42f*u, warm, carried ? "CARRYING / E PUT DOWN" : "E  LIFT THE MUSIC BOX");
     hud.centered(fontSmall, x, y + 22*u, .34f*u, seconds <= 2 ? red : warm, "FLASH IN " + std::to_string(seconds) + "s");
-}
-
-// ---------------------------------------------------------------- host bots
-
-void Game::infectionBotAbilities() {
-    if (!infectionOn() || !net.isHost() || pvpm.over || pvpm.infection.phase != INFECTION_ACTIVE) return;
-    static std::unordered_map<int, float> thinkAt; // match time of each bot's next decision
-    for (const auto& e : enemies) {
-        if (!e.alive || e.pvpBotId <= 0) continue;
-        auto* bot = pvpm.find(e.pvpBotId);
-        if (!living(bot) || bot->team != INFECTION_INFECTED || pvpm.infectionStunned(bot->id)) continue;
-        float& next = thinkAt[bot->id];
-        if (pvpm.t < next && next - pvpm.t < 1.f) continue; // a new match restarts the clock
-        next = pvpm.t + .25f;
-        const Vec3 feet = infectionHostBody(bot->id), from = feet + Vec3(0, 1.5f, 0);
-        const int kind = bot->infection.kind;
-        for (const auto& human : pvpm.pl) {
-            if (!living(&human) || human.team != INFECTION_SURVIVOR || pvpm.isProtected(human.id)) continue;
-            const Vec3 chest = infectionHostBody(human.id) + Vec3(0, 1.1f, 0), d = chest - from;
-            const float distance = length(d);
-            const bool swap = kind == INFECTION_SWAPPER && distance > 15 && distance < 80 && !bot->infection.swap.until;
-            const bool leash = kind == INFECTION_LEASH && distance > 4 && distance < 10 && pvpm.t >= bot->infection.leash.ready;
-            const bool box = !bot->infection.box.used && distance < 14 && distance > 3 &&
-                pvpm.infectionCampTime(human.id) > 40 && infectionBoxAllowed();
-            if (!(swap || leash || box) || !lineOfSight(from, chest)) continue;
-            const float roll = rndRange(0, 1);
-            const int yaw = int(std::lround(std::atan2(-d.x, -d.z)*1000));
-            const float pitch = std::atan2(d.y, std::sqrt(d.x*d.x + d.z*d.z));
-            const int aim = int(std::lround(clampf(pitch, -1.52f, 1.52f)*1000));
-            if (box && roll < .2f) {
-                // Lob it a little high so it lands near their feet rather than short.
-                infectionBoxThrow(bot->id, bot->life, yaw, int(std::lround(clampf(pitch + .2f, -1.52f, 1.52f)*1000)));
-            } else if (swap && roll < .03f) {
-                infectionSwapAction(bot->id, pvpm.epoch, bot->life, yaw, aim, bot->infection.swap.request + 1);
-            } else if (leash && roll < .35f) {
-                infectionLeashAction(bot->id, pvpm.epoch, bot->life, yaw, aim, bot->infection.leash.request + 1);
-            }
-            break;
-        }
-    }
 }

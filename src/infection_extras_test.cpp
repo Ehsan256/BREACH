@@ -63,7 +63,7 @@ int runInfectionExtrasTests(Game&) {
 
     round(INFECTION_SWAPPER);
     check("fixture reaches an active hosted round",g.infectionOn()&&g.pvpm.infection.phase==INFECTION_ACTIVE&&!g.pvpm.over);
-    check("match starts with the default host options",g.pvpm.infection.extras==INFECTION_EXTRAS_DEFAULT&&INFECTION_EXTRAS_DEFAULT==23);
+    check("match starts with the default host options",g.pvpm.infection.extras==INFECTION_EXTRAS_DEFAULT&&INFECTION_EXTRAS_DEFAULT==247);
 
     // ---- Swapper ----
     const auto& swapper=infectionClassDef(INFECTION_SWAPPER);
@@ -318,7 +318,7 @@ int runInfectionExtrasTests(Game&) {
     auto rejected=[&](auto corrupt){auto bad=base;corrupt(bad);PvpSnapshot out;return !pvpDecodeState(pvpEncodeState(bad).c_str(),out);};
     // The encoder masks the options, so the bad value has to be forged on the wire itself.
     auto forged=wire;const auto section=forged.find(" XT ");
-    if(section!=std::string::npos)forged.replace(section,4+std::to_string(base.infection.extras).size()," XT 99");
+    if(section!=std::string::npos)forged.replace(section,4+std::to_string(base.infection.extras).size()," XT 999");
     PvpSnapshot junk;
     check("unknown host option bits are rejected",section!=std::string::npos&&!pvpDecodeState(forged.c_str(),junk));
     check("impossible swap charges are rejected",rejected([](PvpSnapshot& s){s.pl[2].infection.swap.used=99;}));

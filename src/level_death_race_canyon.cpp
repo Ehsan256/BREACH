@@ -57,20 +57,18 @@ void buildCanyonScenery(LevelKit& k){
     }
     // Water tower behind its trap: legs, tank and roof, clear of the road.
     {
-        const auto zone=hazard::zone(1);const Vec3 right(-zone.tangent.z,0,zone.tangent.x);
-        const Vec3 base=zone.pos+right*(hazard::trap(1).side*(zone.halfWidth+9));
+        const auto zone=hazard::zone(0);const Vec3 right(-zone.tangent.z,0,zone.tangent.x);
+        const Vec3 base=zone.pos+right*(hazard::trap(0).side*(zone.halfWidth+9));
         for(int x:{-1,1})for(int z:{-1,1})k.tube(MAT_WOOD,base+Vec3(x*2.4f,0,z*2.4f),base+Vec3(x*1.6f,8,z*1.6f),.22f,timber,true,8);
         k.cyl(MAT_WOOD,base+Vec3(0,8,0),2.8f,3.6f,timber*1.2f,false,18,2);
         k.cyl(MAT_METAL,base+Vec3(0,11.6f,0),3.05f,.45f,iron,false,18,2);
     }
-    // Rock shelf loaded with boulders above the rockslide, and the powder shed.
-    for(int i:{0,2}){
-        const auto zone=hazard::zone(i);const Vec3 right(-zone.tangent.z,0,zone.tangent.x);
-        const Vec3 base=zone.pos+right*(hazard::trap(i).side*(zone.halfWidth+11));
-        if(i==0){mesa(k,base+right*(hazard::trap(i).side*4.f),7,15,91);
-            for(int j=0;j<5;++j)k.rock(base+zone.tangent*(j*2.4f-4.8f),{1.3f,1.1f,1.3f},rockPale,true);}
-        else{k.box(MAT_WOOD,base+Vec3(0,1.6f,0),{4,3.2f,4},timber,true,2);
-            for(int j=0;j<4;++j)k.barrel(base+zone.tangent*(3.4f+j*1.1f),1,true);}
+    // The powder shed behind the dynamite trap.
+    {
+        const auto zone=hazard::zone(1);const Vec3 right(-zone.tangent.z,0,zone.tangent.x);
+        const Vec3 base=zone.pos+right*(hazard::trap(1).side*(zone.halfWidth+11));
+        k.box(MAT_WOOD,base+Vec3(0,1.6f,0),{4,3.2f,4},timber,true,2);
+        for(int j=0;j<4;++j)k.barrel(base+zone.tangent*(3.4f+j*1.1f),1,true);
     }
     // Ore carts and lamps at both mine mouths.
     const auto& mine=circuit::routes()[circuit::tunnel];

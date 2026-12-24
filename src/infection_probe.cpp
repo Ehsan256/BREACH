@@ -18,10 +18,79 @@ void infectionPreviewPose(Enemy& e) {
     if(pose=="death"){e.alive=false;e.deathTime=u*1.5f;}
 }
 
+// Real host bots, one of each form they play, standing in front of the person; "bots-air" shows the hook and the leap.
+void infectionBotView(Game& g,bool air){
+    static Vec3 origin;static bool ready=false;
+    if(!ready){
+        ready=true;g.pvpStop();g.net.leave();if(!g.net.host(0,false,g.mapIndex,"OBSERVER"))return;
+        g.pvpBotCount=7;g.botRosterCustom=false;if(!g.pvpStart(PVP_INFECTION))return;
+        g.startPvpBots();g.pvpm.infectionStarters={g.pvpLocalId()};g.pvpUpdate(10);origin=g.playerSpawn;
+        for(const Vec3& p:mapDef(g.mapIndex).ffaSpawns)
+            if(g.lineOfSight(p+Vec3(-3,1.4f,0),p+Vec3(-3,1.4f,-7))&&g.lineOfSight(p+Vec3(3,1.4f,0),p+Vec3(3,1.4f,-7))&&g.lineOfSight(p+Vec3(0,1.4f,0),p+Vec3(0,1.4f,-7))){origin=p;break;}
+        g.deployFade=0;g.flashOn=true;g.hostilesEnabled=false;
+    }
+    if(!g.infectionOn())return;
+    static const int forms[]={INFECTION_BRUTE,INFECTION_SCREAMER,INFECTION_TELEPORTER,INFECTION_KNIGHTMARE,INFECTION_HARPY,INFECTION_MIND_CONTROLLER,INFECTION_LEASH};
+    g.player.pos=origin;g.player.vel={};g.player.yaw=0;g.player.pitch=air?.05f:-.06f;
+    for(auto& e:g.enemies)if(auto* p=g.pvpm.find(e.pvpBotId)){
+        const int slot=p->id-matchset::BOT_ID_BASE,kind=slot<7?forms[slot]:int(INFECTION_RUNNER);
+        p->team=INFECTION_INFECTED;p->alive=e.alive=true;p->infection.kind=kind;p->protectUntil=0;p->health=g.pvpm.infectionHealth(p->id);
+        const bool flies=air&&(kind==INFECTION_KNIGHTMARE||kind==INFECTION_HARPY);
+        e.pos=p->pos=origin+(flies?Vec3(kind==INFECTION_HARPY?1.3f:-1.3f,1.6f,-5):Vec3((slot-3)*1.15f,0,air?-9.f:-5.f));
+        e.yaw=PI;e.vel={};e.mind.air=flies;e.presentation.flags=flies&&kind==INFECTION_HARPY?WP_HARPY_AIR:0;
+        if(flies&&kind==INFECTION_KNIGHTMARE){auto& r=p->infection.grapple;r.serial=1;r.life=p->life;r.at=g.pvpm.t-.4f;r.until=g.pvpm.t+1;r.ready=g.pvpm.t+10;r.target=g.pvpLocalId();r.targetLife=g.pvpm.find(r.target)->life;r.targetHeight=1.2f;}
+    }
+}
+
+// The decoy heart, the Bell and Hunter's Hour, seen by a human and (views ending in "-zombie") by an infected.
+void infectionSurvivalView(Game& g,const std::string_view view,Vec3 origin){
+    const bool infected=view.find("-zombie")!=std::string_view::npos,bell=view.substr(0,4)=="bell",hour=view.substr(0,4)=="hour",heart=view.substr(0,5)=="heart";
+    auto& round=g.pvpm.infection;auto& local=*g.pvpm.find(g.pvpLocalId());
+    round.elapsed=40;g.pvpm.timeLeft=200;round.hour.calm=view=="hour-soon"?-32:40;
+    round.powers.alpha=0;g.infectionPreference=INFECTION_KNIGHTMARE;g.gameTime=std::max(g.gameTime,20.f);
+    static float base=0;static std::string shown;if(shown!=view){shown=view;base=g.pvpm.t;}
+    if(bell&&round.bell.placed){
+        origin=round.bell.pos+Vec3(0,0,3.4f);float best=0;
+        for(int i=0;i<16;++i){const Vec3 way(std::sin(i*PI/8),0,std::cos(i*PI/8));float d=0;
+            while(d<4.2f&&!g.circleBlocked(round.bell.pos.x+way.x*(d+.3f),round.bell.pos.z+way.z*(d+.3f),round.bell.pos.y,.4f,1.8f,.4f))d+=.3f;
+            if(d>best+.4f){best=d;origin=round.bell.pos+way*(view=="bell-ring"||view=="bell-prompt"?std::min(d,2.1f):d);}}
+    }
+    if(!bell){origin.y=g.groundHeightAt(origin.x,origin.z,.3f,origin.y+3,.5f);}
+    const Vec3 to=bell?round.bell.pos-origin:Vec3(0,0,-1);
+    g.player.pos=origin;g.player.vel={};g.player.yaw=std::atan2(-to.x,-to.z);g.player.pitch=bell?.0f:-.04f;g.flashOn=true;
+    if(local.team!=(infected?INFECTION_INFECTED:INFECTION_SURVIVOR)){local.team=infected?INFECTION_INFECTED:INFECTION_SURVIVOR;local.infection.kind=local.infection.selected=INFECTION_KNIGHTMARE;g.net.applyPvpTeam(local.id,local.team);}
+    local.health=g.player.health=100;local.protectUntil=0;
+    const auto put=[&](int id,bool zombie,int kind,const Vec3& at,float yaw){auto& p=*g.pvpm.find(id);auto& n=*g.net.findById(id);
+        p.team=zombie?INFECTION_INFECTED:INFECTION_SURVIVOR;g.net.applyPvpTeam(id,p.team);p.infection.kind=p.infection.selected=kind;p.pos=at;p.protectUntil=0;
+        n.x=n.rx=at.x;n.y=n.ry=at.y;n.z=n.rz=at.z;n.yaw=n.rYaw=yaw;n.ownerLife=n.pvpLife=p.life;n.skin=1;n.weapon=W_M4;};
+    for(int id=2;id<=8;++id)put(id,id!=4&&id!=5,INFECTION_RUNNER,origin+Vec3(float(id),0,25),PI);
+    if(heart){
+        auto& h=(infected?*g.pvpm.find(4):local).infection.heart;
+        h.used=1;h.legs=2;h.route[0]=origin+Vec3(-1.2f,0,-4.2f);h.route[1]=origin+Vec3(1.6f,0,-4.6f);h.path.start=origin;h.path.end=h.route[0]+Vec3(0,.09f,0);h.path.flight=.5f;h.path.arc=1;h.yaw=2;
+        h.path.born=g.pvpm.t-(view=="heart-ground"?.75f:view=="heart-run"?1.9f:.9f+2.1f);h.ends=h.rises()+INFECTION_HEART_SECONDS;h.hitAt=0;
+        g.infectionGear=IGEAR_HEART;
+        if(view=="heart-ground"){h.route[0]=origin+Vec3(-.5f,0,-2.1f);h.path.end=h.route[0]+Vec3(0,.09f,0);g.player.pitch=-.55f;}
+        if(view=="heart-lit"){h.ends=h.hitAt=base;h.hitBy=2;put(2,true,INFECTION_KNIGHTMARE,origin+Vec3(.6f,0,-4.2f),PI*.8f);g.pvpm.find(2)->infection.stunUntil=g.pvpm.t+2;g.pvpm.find(2)->infection.litUntil=g.pvpm.t+5;}
+        if(view=="heart-lit-zombie"){h.ends=h.hitAt=base;h.hitBy=local.id;local.infection.stunUntil=g.pvpm.t+2;local.infection.litUntil=g.pvpm.t+5;}
+    }
+    if(hour){
+        put(2,true,INFECTION_RUNNER,origin+Vec3(-1.3f,0,-4.2f),PI);put(3,true,INFECTION_HARPY,origin+Vec3(1.2f,0,-4.6f),PI);put(6,true,INFECTION_RUNNER,origin+Vec3(5,0,-26),PI);
+        if(view!="hour-soon"){round.hour.serial=1;round.hour.until=g.pvpm.t+11;}
+    }
+    if(bell){
+        if(view=="bell-ring"||view=="bell-ring-zombie"||view=="bell-ring-team"){
+            const int who=view=="bell-ring"?local.id:4;if(who==4)put(4,false,0,round.bell.pos+Vec3(to.z,0,-to.x)*(1.3f/std::max(.1f,length(to))),g.player.yaw+PI*.5f);
+            round.bell.ringer=who;round.bell.progress=.6f;(who==local.id?local:*g.pvpm.find(4)).infection.bellAt=g.pvpm.t;
+        }
+        if(view=="bell-silenced"||view=="bell-silenced-zombie"){round.bell.serial=1;round.bell.uses=1;round.bell.until=g.pvpm.t+11.5f;}
+    }
+}
+
 void infectionNativeProbe(Game& g,float){
     const char* value=std::getenv("MW4_INFECTION_FORMS");if(!value||!g.demo)return;
     static int map=-1;static Vec3 origin;const bool benchmark=benchActive();
     const std::string_view view(value);
+    if(view.substr(0,4)=="bots"){infectionBotView(g,view=="bots-air");return;}
     const bool survivor=view!="infected" && view!="attack" && view!="scream";
     if(map!=g.mapIndex||!g.infectionOn()){
         map=g.mapIndex;g.pvpStop();g.net.leave();if(!g.net.host(0,false,map,"OBSERVER"))return;
@@ -54,6 +123,7 @@ void infectionNativeProbe(Game& g,float){
     // These stand-ins have no sockets. Keep their fixture heartbeat alive
     // while first-use mesh/texture uploads stall a captured frame.
     for(auto& p:g.net.players())if(!p.local){p.lastHeard=netSnapshotAge(0);p.disconnected=false;}
+    if(view.substr(0,5)=="heart"||view.substr(0,4)=="bell"||view.substr(0,4)=="hour"){infectionSurvivalView(g,view,origin);return;}
     if(view.substr(0,7)=="shifter"){
         auto& local=*g.pvpm.find(g.pvpLocalId());auto& actor=*g.pvpm.find(2);auto& peer=*g.net.findById(2);
         const bool lastSurvivor=view.substr(0,12)=="shifter-last";
@@ -416,6 +486,30 @@ void infectionNativeProbe(Game& g,float){
             g.player.yaw=std::atan2(-look.x,-look.z);g.player.pitch=std::atan2(look.y,std::sqrt(look.x*look.x+look.z*look.z));g.flashOn=true;
             if(g.frameNo==g.shotFrame-1)logLine("[infection-render] window pane=%d tucked=%d at=%.2f %.2f %.2f",g.infectionGrappleWindowPane(route),g.infectionGrappleTucked(8),actor.pos.x,actor.pos.y,actor.pos.z);
         }
+    }
+    if(view=="hook-room"||view=="hook-roof") {
+        // The landing marker from a real spawn: through an opening into a hidden room, or up on a roof.
+        g.infectionPreference=INFECTION_KNIGHTMARE;auto* local=g.pvpm.find(g.pvpLocalId());
+        local->team=INFECTION_INFECTED;local->infection.kind=local->infection.selected=INFECTION_KNIGHTMARE;local->protectUntil=0;g.net.applyPvpTeam(local->id,local->team);
+        auto* survivor=g.pvpm.find(2);survivor->team=INFECTION_SURVIVOR;g.net.applyPvpTeam(2,survivor->team);
+        static bool aimed=false;static Vec3 at;static float yaw,pitch;
+        const bool roof=view=="hook-roof";
+        for(const Vec3& spawn:mapDef(g.mapIndex).ffaSpawns)for(int i=0;i<72&&!aimed;++i)for(float up:{-.05f,.05f,.2f,.35f}) {
+            if(aimed)break;
+            const float turn=i*PI/36;const Vec3 dir(-std::sin(turn)*std::cos(up),std::sin(up),-std::cos(turn)*std::cos(up));
+            g.player.pos=spawn;g.player.vel={};g.player.crouched=false;InfectionGrapple route;
+            if(!g.infectionGrapplePlan(local->id,spawn,dir,!roof,route)||(roof&&!route.ledge))continue;
+            const auto mark=g.infectionHookMark(route);const float away=length(mark.land-spawn);
+            const bool hidden=!g.lineOfSight(spawn+Vec3(0,1.7f,0),mark.land+Vec3(0,1.f,0));
+            if(mark.valid&&!mark.cut&&away>7&&away<22&&(roof||hidden)){aimed=true;at=spawn;yaw=turn;pitch=up;}
+        }
+        g.player.pos=at;g.player.vel={};g.player.yaw=yaw;g.player.pitch=pitch;
+        for(auto& actor:g.pvpm.pl)if(actor.id>1){actor.pos={0,0,15};auto* peer=g.net.findById(actor.id);if(peer){peer->x=peer->rx=0;peer->y=peer->ry=0;peer->z=peer->rz=15;}}
+        const Vec3 look(-std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));InfectionGrapple hook,dash;auto& marks=g.infectionHookPreview;
+        marks.hook=g.infectionGrapplePlan(local->id,at,look,false,hook)?g.infectionHookMark(hook):InfectionHookMark();
+        marks.frame=!roof&&g.infectionGrapplePlan(local->id,at,look,true,dash)?g.infectionHookMark(dash):InfectionHookMark();
+        marks.scanAt=g.gameTime+.049f;
+        if(g.frameNo==g.shotFrame-1)logLine("[infection-render] hook view found=%d hook=%d dash=%d",aimed,g.infectionHookPreview.hook.valid,g.infectionHookPreview.frame.valid);
     }
     if(view=="frame-ready"||view=="frame-armed"||view=="frame-queued"||view=="frame-ambush") {
         g.infectionPreference=INFECTION_KNIGHTMARE;auto* local=g.pvpm.find(g.pvpLocalId());

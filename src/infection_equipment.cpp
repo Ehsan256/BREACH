@@ -38,7 +38,7 @@ InfectionFlare Game::infectionThrowPath(const Vec3& feet,const Vec3& velocity) c
 
 bool Game::infectionUseGear(int id,int life,char action,int request) {
     if(!net.isHost() || !infectionOn() || pvpm.over || pvpm.infection.phase!=INFECTION_ACTIVE ||
-        request<1 || request>1000000 || (action!='F' && action!='N'))return false;
+        request<1 || request>1000000 || (action!='F' && action!='N' && action!='h'))return false;
     auto* p=pvpm.find(id);const auto* peer=net.findById(id);
     if(!p || !peer || !p->connected || !p->alive || p->team!=INFECTION_SURVIVOR || p->life!=life)return false;
     if(infectionMindControlled(id)||infectionCarrying(id))return false;
@@ -51,14 +51,18 @@ bool Game::infectionUseGear(int id,int life,char action,int request) {
         if(infectionVisionCooldown(gear,pvpm.t)>0)return false;
         gear.visionUsed=1;gear.visionUntil=pvpm.t+INFECTION_VISION_SECONDS;
     } else {
-        if(gear.flaresUsed>=INFECTION_FLARES)return false;
+        if(action=='F'&&gear.flaresUsed>=INFECTION_FLARES)return false;
         const float yaw=id==pvpLocalId()?player.yaw:peer->yaw;
         const float pitch=id==pvpLocalId()?player.pitch:peer->pitch;
         const Vec3 feet=id==pvpLocalId()?player.pos:p->pos;
         const Vec3 forward(-std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));
-        InfectionFlare f=infectionThrowPath(feet,forward*10.f+Vec3(0,3.f,0));
-        f.burn=infectionConfig().flareDuration*(infectionCampLights(id)?INFECTION_CAMP_FLARE:1.f);
-        gear.flares[gear.flaresUsed++]=f;
+        if(action=='h') {
+            if(!infectionHeartThrow(*p,feet,forward))return false;
+        } else {
+            InfectionFlare f=infectionThrowPath(feet,forward*10.f+Vec3(0,3.f,0));
+            f.burn=infectionConfig().flareDuration*(infectionCampLights(id)?INFECTION_CAMP_FLARE:1.f);
+            gear.flares[gear.flaresUsed++]=f;
+        }
     }
     gear.gearReady=pvpm.t+.65f;
     // Consumable activation is an infrequent critical event. A dropped first
@@ -91,15 +95,16 @@ void Game::infectionGearInput() {
     const bool quickFlare=actPressed(ACT_THROWKNIFE);
     if(!quickFlare && infectionGear>=IGEAR_UV)return; // infectionPowersInput owns those slots
     if((!quickFlare && !actPressed(ACT_GRENADE)) || gameTime<infectionGearPredict)return;
-    const bool vision=!quickFlare && infectionGear==IGEAR_VISION;
+    const bool vision=!quickFlare && infectionGear==IGEAR_VISION,heart=!quickFlare && infectionGear==IGEAR_HEART;
     const auto& gear=local->infection;
-    if(vision ? infectionVisionCooldown(gear,pvpm.t)>0 : gear.flaresUsed>=INFECTION_FLARES) {
+    if(heart ? !infectionGearAvailable(IGEAR_HEART)||gear.heart.live(pvpm.t) : vision ? infectionVisionCooldown(gear,pvpm.t)>0 : gear.flaresUsed>=INFECTION_FLARES) {
         audio.play(SND_UI_CLICK,.23f,0,.55f);return;
     }
     infectionGearRequest=std::max(infectionGearRequest,gear.gearRequest)+1;
-    infectionWorldSend(vision?'N':'F',infectionGearRequest);
+    infectionWorldSend(heart?'h':vision?'N':'F',infectionGearRequest);
     infectionGearPredict=gameTime+.65f;
     audio.play(SND_UI_CLICK,.35f,0,vision?.7f:1.2f);
+    if(heart)audio.play(SND_HEARTBEAT,.6f,0,1.2f);
 }
 
 void Game::infectionGearHud() {

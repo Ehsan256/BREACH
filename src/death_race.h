@@ -142,8 +142,8 @@ struct DeathRaceState {
     float finalAt=-1;
     // Shootable traps (hazard circuits). trapAt<0 = idle; spent = already
     // fired this lap. trapHits/trapLap are host only.
-    static constexpr int TRAPS=3;
-    std::array<float,TRAPS> trapAt={{-1,-1,-1}};
+    static constexpr int TRAPS=2;
+    std::array<float,TRAPS> trapAt={{-1,-1}};
     std::array<bool,TRAPS> trapSpent={};
     std::array<int,TRAPS> trapLap={},trapHits={};
     int leader=-1;      // host only, for the overtake count

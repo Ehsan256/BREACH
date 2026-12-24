@@ -27,23 +27,23 @@ void testDeathRaceAdditions(const circuit::Check& check){
     auto place=[&](int t,float distance,float speed){const auto road=deathRaceTrackAt(distance);auto& c=s.cars[t];
         c.pos=road.pos;c.yaw=std::atan2(-road.tangent.x,-road.tangent.z);c.speed=speed;c.vel=road.tangent*speed;};
     start();s.time=2;
-    check("traps cannot be sprung before weapons are live",!s.triggerTrap(0,1));
+    check("traps cannot be sprung before weapons are live",!s.triggerTrap(1,1));
     start();
-    const auto zone=hazard::zone(0);
-    float hit=0;const Vec3 eye=zone.pos+Vec3(0,2,0),aim=normalize(hazard::trigger(0)-eye);
-    check("the red target is hittable by a ray and only there",hazard::ray(s,eye,aim,200,hit)==0&&hit>0&&hazard::ray(s,eye,-aim,200,hit)<0);
-    check("a live crew springs an armed trap once",s.triggerTrap(0,1)&&!s.triggerTrap(0,3)&&hazard::ray(s,eye,aim,200,hit)<0);
+    const auto zone=hazard::zone(1);
+    float hit=0;const Vec3 eye=zone.pos+Vec3(0,2,0),aim=normalize(hazard::trigger(1)-eye);
+    check("the red target is hittable by a ray and only there",hazard::ray(s,eye,aim,200,hit)==1&&hit>0&&hazard::ray(s,eye,-aim,200,hit)<0);
+    check("a live crew springs an armed trap once",s.triggerTrap(1,1)&&!s.triggerTrap(1,3)&&hazard::ray(s,eye,aim,200,hit)<0);
     DeathRaceState copy;
-    check("trap state reaches clients",deathRaceDecode(deathRaceEncode(s),copy)&&std::fabs(copy.trapAt[0]-30)<.002f&&copy.trapAt[1]<0);
+    check("trap state reaches clients",deathRaceDecode(deathRaceEncode(s),copy)&&std::fabs(copy.trapAt[1]-30)<.002f&&copy.trapAt[0]<0);
     place(1,zone.distance,20);const float hull=s.cars[1].health;
     s.hazardTick(.02f);check("the warning second does no damage",s.cars[1].health==hull);
     s.time=30+hazard::warnSeconds+.1f;s.hazardTick(.02f);
-    check("the rockslide damages and slows a car under it",s.cars[1].health<hull&&s.cars[1].speed<10);
+    check("the dynamite damages and slows a car beside it",s.cars[1].health<hull&&s.cars[1].speed<15);
     const float after=s.cars[1].health;s.hazardTick(.02f);check("one activation hits a car only once",s.cars[1].health==after);
     s.time=30+hazard::warnSeconds+hazard::activeSeconds+.1f;s.hazardTick(.02f);
-    check("a spent trap stays spent for the lap",s.trapAt[0]<0&&s.trapSpent[0]&&!s.triggerTrap(0,1)&&
-        deathRaceDecode(deathRaceEncode(s),copy)&&copy.trapSpent[0]);
-    s.cars[0].passed=DEATH_RACE_GATES;s.hazardTick(.02f);check("the next lap re-arms it",!s.trapSpent[0]&&s.triggerTrap(0,1));
+    check("a spent trap stays spent for the lap",s.trapAt[1]<0&&s.trapSpent[1]&&!s.triggerTrap(1,1)&&
+        deathRaceDecode(deathRaceEncode(s),copy)&&copy.trapSpent[1]);
+    s.cars[0].passed=DEATH_RACE_GATES;s.hazardTick(.02f);check("the next lap re-arms it",!s.trapSpent[1]&&s.triggerTrap(1,1));
 
     start();s.time=40;const float head=hazard::stormHead(40);
     place(0,head-50,25);place(1,head+120,25);s.cars[0].nitro=s.cars[1].nitro=10;

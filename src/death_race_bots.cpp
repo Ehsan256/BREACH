@@ -21,9 +21,9 @@ struct DriverSkill {
     float recoverAfter;  // seconds stuck before doing something about it
 };
 const DriverSkill DRIVERS[]={
-    {.80f,.70f,.16f, 7,14,1.1f,11,.15f,14,24,1.6f},
-    {.89f,.80f,.09f,10,20, .9f, 7,.30f, 9,16,1.2f},
-    {.95f,.88f,.05f,14,28, .7f, 4,.45f, 6,11, .9f},
+    {.80f,.70f,.16f, 7,14,1.1f, 7,.15f,14,24,1.6f},
+    {.89f,.80f,.09f,10,20, .9f, 5,.30f, 9,16,1.2f},
+    {.95f,.88f,.05f,14,28, .7f, 3,.45f, 6,11, .9f},
     {1.0f,.94f,.03f,20,40, .5f, 2,.55f, 4, 8, .7f}
 };
 constexpr int GUNS[]={W_M4,W_AK,W_MP7,W_M4};
@@ -36,7 +36,7 @@ struct DeathRaceBotMind {
     float lane=0,habit=0,wobble=0,mistakeIn=0,mistake=0,mistakeBias=0,nitroIn=0,nitro=0,actionIn=0,stuck=0,backwards=0,reverse=0,recoverHold=0,launchAt=.4f,guardIn=-1,progress=0,noProgress=0;
     int branch=-1,fork=-1,passed=-1;bool chosen=false;
     // shooting
-    BotMind aim;int mag=30,request=0,car=-1,heat=0;float reload=0,rest=0,cooldown=0,notice=0,repair=0,repairIn=3,swapIn=0;
+    BotMind aim;int request=0,car=-1,heat=0;float rest=0,cooldown=0,notice=0,repair=0,repairIn=3,swapIn=0;
     Vec3 mark;
 };
 struct DeathRaceBotCrew { std::map<int,DeathRaceBotMind> minds;int seats=0; };
@@ -53,7 +53,7 @@ struct DeathRaceBots {
             in.throttle=race.countdown<m.launchAt?1.f:0.f;return in;
         }
         if(race.phase!=DR_RACING||!c.driverAlive||c.respawn>0)return in;
-        if(m.habit==0){m.habit=between(m,id,-1,1);m.mistakeIn=between(m,id,s.mistakeMin,s.mistakeMax);m.nitroIn=between(m,id,1,s.nitroRest*2);m.actionIn=between(m,id,s.actionMin,s.actionMax);}
+        if(m.habit==0){m.habit=between(m,id,-1,1);m.mistakeIn=between(m,id,s.mistakeMin,s.mistakeMax);m.nitroIn=between(m,id,1,s.nitroRest);m.actionIn=between(m,id,s.actionMin,s.actionMax);}
         float side=0;const auto here=deathRaceProject(c.pos,&side);const float d=here.distance,length=deathRaceTrackLength(),speed=std::fabs(c.speed);
         // ---- which road
         const int route=c.rush.route;
@@ -62,8 +62,8 @@ struct DeathRaceBots {
             for(int i=0;i<circuit::routeCount;++i){const float to=wrapLap(circuit::routes()[i].begin-d);if(to>-circuit::branchEntryMeters&&to<75)fork=i;}
             if(fork<0)m.fork=m.branch=-1;
             else if(fork!=m.fork) {
-                m.fork=fork;const bool closed=fork==circuit::timber&&(c.rush.finalLap||hazard::collapsed(race));
-                m.branch=!closed&&roll(m,id)<s.branch?fork:-1;
+                m.fork=fork;
+                m.branch=roll(m,id)<s.branch?fork:-1;
             }
         } else m.branch=route;
         auto road=[&](float at) {
@@ -91,7 +91,7 @@ struct DeathRaceBots {
                 if(useful)wish=itemSide;
             }
         }
-        // Obstacles: rock, rival oil and slower cars. Each pushes the wished lane to the nearer free side.
+        // Obstacles: rival oil and slower cars. Each pushes the wished lane to the nearer free side.
         const auto avoid=[&](const Vec3& at,float radius,float reach) {
             float offset=0;const float to=wrapLap(deathRaceProject(at,&offset).distance-d);
             if(to<1||to>reach||std::fabs(at.y-c.pos.y)>2)return;
@@ -99,8 +99,6 @@ struct DeathRaceBots {
             const float left=centre-radius,right=centre+radius;const bool leftFits=left>-room,rightFits=right<room;
             wish=leftFits&&(!rightFits||std::fabs(left-m.lane)<std::fabs(right-m.lane))?left:rightFits?right:wish;
         };
-        std::array<Vec3,hazard::DEBRIS_MAX> rocks;const int rockCount=hazard::debris(race,rocks);
-        for(int i=0;i<rockCount;++i)avoid(rocks[i],2.6f,45);
         for(int u=0;u<race.carCount;++u)if(u!=team) {
             const auto& other=race.cars[u];
             if(level>0)for(const auto& slick:other.rush.slicks)if(slick.life>0)avoid(slick.pos,3.1f,10+12*level);
@@ -115,34 +113,46 @@ struct DeathRaceBots {
         const float keep=std::exp(-dt/.7f);m.wobble=m.wobble*keep+between(m,id,-1,1)*1.7f*std::sqrt(1-keep*keep);
         // ---- wheel
         const Vec3 target=ahead.pos+rightOf(ahead)*m.lane;
+        const float yawOff=std::fabs(botWrap(std::atan2(-here.tangent.x,-here.tangent.z)-c.yaw));const bool facingRoad=yawOff<.7f;
         const float error=botWrap(botYawTo(c.pos,target)-c.yaw);
         in.steer=clampf(-error*2.6f+m.wobble*s.wobble+(m.mistake>0?m.mistakeBias:0),-1,1);
         // ---- pedals: the speed at which the corners ahead still fit the steering lock
-        float allowed=race.config.topSpeed*s.pace*1.05f;
+        // `limit` is what the road allows, `allowed` the pace this driver likes to cruise at.
+        float limit=1e3f,allowed=race.config.topSpeed*s.pace*1.05f;
         for(float at=6;at<20+speed*1.5f;at+=9) {
             const float curve=std::fabs(bend(at,at+12))/12;const float corner=1.05f*s.corner/std::max(.004f,curve);
-            allowed=std::min(allowed,std::sqrt(corner*corner+2*11.f*std::max(0.f,at-6)));   // room left to brake
+            limit=std::min(limit,std::sqrt(corner*corner+2*11.f*std::max(0.f,at-6)));   // room left to brake
         }
-        if(m.mistake>0)allowed*=1.12f;                                          // carries too much speed into it
+        if(m.mistake>0){limit*=1.12f;allowed*=1.12f;}                                          // carries too much speed into it
         if(route<0)for(int i=0;i<circuit::def().crossings;++i) {
             const auto train=circuit::train(i,race.time);const Vec3 rail=train.rail.pos-c.pos;const float to=dot(rail,here.tangent);
-            if((train.blocked||(train.approach&&to>speed*1.1f))&&to>0&&length2(rail)<60*60&&m.branch<0)allowed=std::min(allowed,std::max(0.f,(to-9)*.7f));
+            if((train.blocked||(train.approach&&to>speed*1.1f))&&to>0&&length2(rail)<60*60&&m.branch<0)limit=std::min(limit,std::max(0.f,(to-9)*.7f));
         }
         // A light pull towards a close race: a bot well ahead of the humans eases off a little, one far behind pushes. Never beyond the car.
         int rival=-1;for(int u=0;u<race.carCount;++u)if(u!=team&&(race.cars[u].driver&&(race.cars[u].driver<matchset::BOT_ID_BASE||(race.cars[u].gunner&&race.cars[u].gunner<matchset::BOT_ID_BASE))))rival=u;
         const bool ownHuman=c.gunner&&c.gunner<matchset::BOT_ID_BASE;
         const float gap=rival>=0?deathRaceProgress(race.cars[rival])-deathRaceProgress(c):0;   // + = the human's car leads
         if(!ownHuman)allowed*=1+clampf(gap/900,-.09f,.06f);
+        allowed=std::min(allowed,limit);
         const bool straight=std::fabs(bend(6,30+speed))<.30f;
-        if(c.speed>allowed+4&&speed>9)in.throttle=-1;else if(c.speed>allowed)in.throttle=0;else in.throttle=1;
-        // ---- nitro in short bursts on the straights
-        if(m.nitro>0){m.nitro-=dt;in.nitro=straight&&in.throttle>0;allowed+=8;if(straight&&c.speed<allowed)in.throttle=1;}
-        else if(straight&&c.nitro>30&&(m.nitroIn-=dt)<=0){m.nitro=between(m,id,.8f,1.6f+.5f*level);m.nitroIn=s.nitroRest*between(m,id,.5f,1.5f)*(gap>40&&!ownHuman?.6f:1.f);}
+        if(c.speed>limit+4&&speed>9)in.throttle=-1;else if(c.speed>allowed)in.throttle=0;else in.throttle=1;
+        // ---- nitro: a burst is held with the throttle down until it is spent or the road closes up.
+        // Lifting for one frame would end it and start the car's boost cooldown.
+        m.nitroIn-=dt;
+        const bool freeNitro=c.arcade.trackEvent==DR_FRENZY||c.rush.revenge>0;
+        if(m.nitro>0) {
+            m.nitro-=dt;
+            if(c.speed>limit+1||!facingRoad||(!freeNitro&&c.nitro<1))m.nitro=0;else{in.nitro=true;in.throttle=1;}
+        } else if(straight&&facingRoad&&speed>6&&limit>speed+6&&(freeNitro||(m.nitroIn<=0&&c.nitro>30&&c.boostCooldown<=0))) {
+            m.nitro=between(m,id,1.2f,1.9f+.4f*level);m.nitroIn=m.nitro+s.nitroRest*between(m,id,.5f,1.5f)*(gap>40&&!ownHuman?.6f:1.f);
+            in.nitro=true;in.throttle=1;
+        }
         // ---- stuck, spun round or beaten back: reverse out first, then call the recovery everyone has
         const float progress=deathRaceProgress(c);
         if(progress>m.progress+3||progress<m.progress-60){m.progress=progress;m.noProgress=0;}else m.noProgress+=dt;
-        const bool facing=std::fabs(botWrap(std::atan2(-here.tangent.x,-here.tangent.z)-c.yaw))<1.9f;
+        const bool facing=yawOff<1.9f;
         const bool waiting=c.rush.trainStop||allowed<3;
+        if(waiting)m.noProgress=0;   // standing at a barrier is not being stuck
         m.stuck=speed<1.5f&&!waiting?m.stuck+dt:std::max(0.f,m.stuck-dt*2);
         m.backwards=facing?0:m.backwards+dt;
         if(m.reverse>0) {
@@ -174,7 +184,6 @@ struct DeathRaceBots {
         m.cooldown=std::max(0.f,m.cooldown-dt);m.rest=std::max(0.f,m.rest-dt);body.muzzleFlash=std::max(0.f,body.muzzleFlash-dt);
         aim.flinch=std::max(0.f,aim.flinch-dt);
         const auto* me=g.pvpm.find(id);if(me->impactSeq!=aim.impact){aim.impact=me->impactSeq;aim.flinch=.35f;}
-        if(m.reload>0&&(m.reload-=dt)<=0)m.mag=def.magSize;
         const Vec3 eye=g.deathRaceBody(id)+Vec3(0,deathRaceEyeOffset(race.roleOf(id)),0);
         const bool potato=race.potato.carrier==team&&race.potato.fuse<24&&!driving;    // first notices the thing on the deck
         int target=-1;float best=95;
@@ -205,11 +214,11 @@ struct DeathRaceBots {
         const bool on=have&&off<botAimTolerance(distance)+.05f&&std::fabs(wantedPitch-body.operatorPitch)<.2f;if(on)aim.settle+=dt;
         aim.kick=m.heat;
         const float error=botAimError(skill,aim,std::min(12.f,relative),std::min(6.f,std::fabs(c.speed)*.2f),distance)*(driving?1.7f:1.f)*(potato?.8f:1.f);
-        body.presentation.flags=(have?WP_AIM:0)|(m.reload>0?WP_RELOAD:0)|(m.cooldown>0?WP_FIRE:0);
-        if(on&&m.notice<=0&&m.rest<=0&&m.reload<=0&&m.cooldown<=0&&g.deathRaceCanFire(id)) {
+        body.presentation.flags=(have?WP_AIM:0)|(m.cooldown>0?WP_FIRE:0);
+        if(on&&m.notice<=0&&m.rest<=0&&m.cooldown<=0&&g.deathRaceCanFire(id)) {
             const float yaw=body.yaw+aim.errX*error,pitch=body.operatorPitch+aim.errY*error*.45f;
             const Vec3 dir(-std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));
-            g.pvpm.noteFire(id,false,false);--m.mag;m.cooldown=60/def.rpm;body.muzzleFlash=.075f;++body.presentation.shot;++m.heat;
+            g.pvpm.noteFire(id,false,false);m.cooldown=60/def.rpm;body.muzzleFlash=.075f;++body.presentation.shot;++m.heat;
             float reach=def.range,world,hit;Vec3 normal;int part=0;if(g.rayBallistic(eye,dir,reach,world,normal))reach=world;
             const int car=g.deathRaceRayCar(eye,dir,reach,hit,team,false,&part);if(car>=0)reach=hit;
             int crew=0;bool head=false;
@@ -218,8 +227,7 @@ struct DeathRaceBots {
             if(crew){if(g.pvpDamage(id,crew,def.damage*weaponFalloff(def,reach),false,eye,body.operatorWeapon))if(auto* q=g.pvpm.find(id))++q->hits;}
             else g.deathRaceShot(id,race.epoch,me->life,++m.request,body.operatorWeapon,0,eye,dir);
             g.addTracer(eye+dir*.9f-Vec3(0,.12f,0),eye+dir*reach,0,body.operatorWeapon);
-            if(m.mag<=0){m.reload=def.reloadTime*1.1f;m.heat=0;aim.burst=0;}
-            else {
+            {   // like the people's guns theirs never empty: only the rhythm of bursts paces them
                 if(aim.burst<=0)aim.burst=skill.burstMin+1+int(botRoll(aim,id)*(skill.burstMax-skill.burstMin+.99f));
                 if(--aim.burst<=0){m.rest=botRange(aim,id,skill.pauseMin,skill.pauseMax)*(potato?.4f:1.2f);m.heat=0;aim.height=botRoll(aim,id);}
             }
@@ -261,7 +269,7 @@ void Game::deathRaceBots(float dt) {
         if(m.life!=bot->life) {
             m=DeathRaceBotMind();m.life=bot->life;m.rolls=bot->life*977+race.epoch*131;m.aim.rolls=(unsigned)m.rolls;m.aim.impact=bot->impactSeq;
             e.pvpBotLife=bot->life;e.netId=99010+(bot->id-matchset::BOT_ID_BASE)+bot->life*100;e.deathTime=0;e.launch=rpg::Launch();e.presentation=WeaponPresentation();
-            e.operatorWeapon=GUNS[(bot->id+race.epoch)%4];m.mag=WEAPONS[e.operatorWeapon].magSize;
+            e.operatorWeapon=GUNS[(bot->id+race.epoch)%4];
         }
         e.alive=bot->alive;e.health=bot->health;e.vel={};e.launch.active=false;
         if(team<0)continue;

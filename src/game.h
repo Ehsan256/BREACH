@@ -82,6 +82,7 @@
 
 #include <windows.h>
 #include <string>
+#include <string_view>
 #include <memory>
 #include <vector>
 #include <functional>
@@ -1280,6 +1281,15 @@ private:
     bool infectionGrappleAnchor(const InfectionGrapple& grapple,Vec3& anchor,bool rendered=false) const;
     bool infectionGrappleAction(int id,int epoch,int life,int yaw,int pitch,bool release=false,bool frame=false);
     void infectionGrappleInput(bool release=false);
+    Vec3 infectionGrappleEye(int id,const Vec3& feet) const;   // the owner's camera height: the hook goes where the crosshair is
+    bool infectionGrapplePlan(int id,const Vec3& feet,const Vec3& dir,bool frame,InfectionGrapple& next) const;
+    Vec3 infectionGrappleGoal(const InfectionGrapple& g,const Vec3& anchor,const InfectionRopeBody& body) const;
+    int infectionGrappleStep(const InfectionGrapple& g,const Vec3& anchor,int pane,const Vec3& wish,float dt,InfectionRopeBody& body) const;
+    bool infectionGrappleCut(const InfectionGrapple& g,const Vec3& at) const;
+    InfectionHookMark infectionHookMark(const InfectionGrapple& route) const;
+    void infectionHookPreviewUpdate();         // infection_hook_marker.cpp
+    void infectionHookPreviewHud();
+    InfectionHookPreview infectionHookPreview;
     float infectionGrappleRemaining() const;
     void infectionGrappleRequest(bool frame=false);
     void infectionGrappleArrive(const Vec3& wish);
@@ -1372,7 +1382,36 @@ private:
     void infectionBoxPresent();
     void infectionBoxDraw();
     void infectionBoxHud();
-    void infectionBotAbilities();              // host: when bots swap, throw the chain or their Music Box
+    // What humans fight back with (infection_survival.cpp, infection_survival_view.cpp)
+    void infectionSurvivalUpdate(float dt);    // host
+    void infectionHeartRoute(InfectionHeart& heart) const;
+    bool infectionHeartThrow(PvpPlayer& p,const Vec3& feet,const Vec3& aim);
+    bool infectionHeartStruck(int owner,int zombie,bool byHand=true); // byHand: has to stand beside it
+    int infectionAimedDecoy(const Vec3& eye,const Vec3& aim,float range,float score) const; // body id of a fake human under the crosshair
+    Vec3 infectionHeartFloor(Vec3 at) const;
+    Vec3 infectionHeartFeet(const InfectionHeart& heart,float& heading) const;
+    int infectionHeartContact(const Vec3& eye,const Vec3& forward,float reach,float halfCos,float& distance) const;
+    void infectionHeartBots();
+    void infectionHeartActors(std::vector<NetPlayer>& actors) const;
+    bool infectionHeartActor(int id) const;
+    bool infectionBellPlace(Vec3& at) const;
+    bool infectionBellReach(const Vec3& feet) const;
+    bool infectionBellBot(const PvpPlayer& bot,const Vec3& feet,Vec3& goal) const;
+    void infectionBellInput();
+    void infectionBellToll();
+    bool infectionPowerKeyMuted();             // local infected under the Bell: G, M, H, B and N only click
+    void infectionSurvivalPresent();
+    void infectionSurvivalDraw();
+    void infectionSurvivalHud();
+    float infectionBellSendAt=0,infectionMutedAt=-10,infectionBannerY=0; // BannerY: where the text under the banners may start, 0 = no banner
+    struct InfectionHeartSeen { int used=0,scream=-1,beat=-1; bool human=false,live=false; float hitAt=0; };
+    std::unordered_map<int,InfectionHeartSeen> infectionHeartSeen;
+    struct { int epoch=-1,serial=0,toll=0,knock=-1,ringer=0,hour=0,tick=0; bool silent=false,hunting=false,shown=false; } infectionSurvivalSeen;
+    void infectionBotAbilities();              // host: when bots use the power of their form or their Music Box (infection_bots.cpp)
+    bool infectionBotActor(int id) const;      // host: a bot of ours, which has no network peer
+    int infectionBotFirstForm(int slot) const;
+    int infectionBotNextForm(const PvpPlayer& bot) const;
+    bool infectionBotAir(Enemy& e,PvpPlayer& bot,const PvpPlayer* target,float dt);   // hook, leap and fall
     void infectionRelocateBody(int id,const Vec3& pos); // host: player record, network body and bot Enemy together
     bool infectionApplyingChain=false;
     InfectionCastControl infectionCast;
@@ -1415,6 +1454,8 @@ private:
     friend int runInfectionExpansionTests(Game&);
     friend int runInfectionExpansionNetTests(Game&);
     friend void infectionNativeProbe(Game&,float);
+    friend void infectionSurvivalView(Game& g,std::string_view view,Vec3 origin);
+    friend void infectionBotView(Game& g,bool air);
     bool infectionOn() const { return pvpOn() && pvpm.mode == PVP_INFECTION; }
     PvpRules infectionRules;
     bool infectionInfected(int id) const;

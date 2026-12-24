@@ -113,7 +113,7 @@ bool Game::infectionStalkerAction(int id,int epoch,int life,int request,char act
     if(!net.isHost()||!infectionOn()||pvpm.over||pvpm.infection.phase!=INFECTION_ACTIVE||epoch!=pvpm.epoch||
        request<=0||request>1000000||std::abs(yaw)>3142||std::abs(pitch)>1521)return false;
     auto* p=pvpm.find(id);const auto* peer=net.findById(id);
-    if(!p||!peer||!live(*p)||p->life!=life||peer->ownerLife!=life||pvpm.infectionStunned(id))return false;
+    if(!p||!peer||!live(*p)||p->life!=life||peer->ownerLife!=life||pvpm.infectionStunned(id)||pvpm.infectionSilenced(id))return false;
     auto& s=p->infection.stalker;if(request<=s.request)return false;
     s.request=request;s.result=IS_UNAVAILABLE;
     const Vec3 feet=id==pvpLocalId()?player.pos:Vec3(peer->x,peer->y,peer->z);
@@ -187,7 +187,14 @@ void Game::infectionStalkerContact(PvpPlayer& p,const Vec3& at){
             best=enter;victim=human.id;
         }
     }
+    int decoy=0;
+    for(const auto& owner:pvpm.pl)if(owner.infection.heart.human(pvpm.t)){
+        float heading,enter,leave;const Vec3 feet=infectionHeartFeet(owner.infection.heart,heading);
+        const AABB box{feet+Vec3(-.63f,-H+.12f,-.63f),feet+Vec3(.63f,1.72f,.63f)};
+        if(rayAABB(s.previous,delta/distance,box,enter,leave)&&enter<=distance&&enter<best){best=enter;decoy=owner.id;}
+    }
     s.previous=at;s.previousAt=pvpm.t;
+    if(decoy){s.hit=true;infectionHeartStruck(decoy,p.id,false);return;}
     if(victim){infectionApplyingPounce=true;const bool hit=pvpDamage(p.id,victim,INFECTION_STALKER_POUNCE,false,at,INFECTION_POUNCE_WEAPON);infectionApplyingPounce=false;
         if(hit){s.hit=true;infectionStalkerEnd(p,true);infectionBroadcastState();}}
 }
