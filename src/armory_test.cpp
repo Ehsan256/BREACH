@@ -105,11 +105,11 @@ int runArmoryTests() {
         check(access, "all registered weapon IDs retain access and use existing names");
         check(weaponMeta(W_KATANA)->category == MELEE && weaponMeta(W_M320)->category == LAUNCHER && weaponMeta(W_THOMPSON)->category == SMG && weaponMeta(W_DEAGLE)->category == PISTOL && !weaponMeta(-1) && weaponMeta(W_RPG)->category == LAUNCHER && !weaponMeta(WEAPON_COUNT), "explicit metadata covers melee, launcher and WWII");
         bool evolutionOnly=true;
-        for(int w=W_KESTREL;w<W_KESTREL+EVOLUTION_EXTRA_COUNT;++w){
+        for(int w=W_KESTREL;w<W_MARSHAL;++w){
             evolutionOnly &= weaponMeta(w)->collection==EVOLUTION_COLLECTION && !eligible(w,0) && !eligible(w,0,true,0) && !operatorCanUseWeapon(w,0);
             auto keys=p.weaponKeys;evolutionOnly &= !assignWeaponKey(keys,0,w);
         }
-        check(evolutionOnly,"six Evolution weapons remain outside ordinary loadouts and bindings");
+        check(evolutionOnly,"the five Evolution-only weapons remain outside ordinary loadouts and bindings");
         check(eligible(W_M4, 3) && eligible(W_SPECTRE, 0) && !eligible(W_SPECTRE, 1) && !eligible(14, 0) && eligible(14, 0, true, 0) && !eligible(14, 0, true, 1), "mode and signature eligibility are separate from ownership");
         bool unsupported = true;
         for (int w : {(int)W_KATANA, (int)W_M320, 14, 15, 16, 17, 18, 19}) for (int slot = 0; slot < SLOT_COUNT; slot++)

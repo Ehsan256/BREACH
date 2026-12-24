@@ -37,7 +37,7 @@ void flutedCylinder(MeshBuilder& m,float radius,float half,float depth,int lod){
 }
 ArsenalModel buildRevolver(int n,int lod){
  const auto& g=definitions[revolverIndex(n)];ArsenalModel out;DetailScope detail(lod);
- const bool heavy=n==3,heritage=n==4;const float rear=g.stockJoint,cy=g.magazineSeat.y,cz=g.magazineSeat.z,radius=heavy?.053f:heritage?.035f:.034f,half=heavy?.073f:.060f,width=heavy?.043f:.030f;
+ const bool heavy=n==3,heritage=n==4;const float rear=g.stockJoint,cy=g.magazineSeat.y,cz=g.magazineSeat.z,radius=heavy?.041f:heritage?.035f:.034f,half=heavy?.064f:.060f,width=heavy?.030f:.030f;
  {
   auto& m=arPart(out,"Body_Main",ARS_METAL).mesh;
   // The exterior frame surrounds the cosmetic cylinder; no internal action is modelled.
@@ -46,7 +46,7 @@ ArsenalModel buildRevolver(int n,int lod){
   for(float z:{cz-half-.014f,cz+half+.014f})arBlock(m,{0,cy,z},{width*2,radius*2+.035f,.034f},metal,heavy?.006f:.004f);
   extrude(m,Mat4(),{Sec(rear+.030f,width*.95f,.0275f,0,-.017f,3.5f),Sec(cz+half+.020f,width*.95f,.020f,0,-.023f,3.5f),Sec(cz+half-.020f,width*.80f,.010f,0,cy-radius-.022f,3.5f)},16,metal,.24f);
   arBlock(m,{0,.030f,rear-.018f},{width*1.6f,.055f,.045f},metal,.004f);
-  if(heavy)for(int side:{-1,1})arBlock(m,{side*(width+.002f),cy,cz+half+.015f},{.010f,.11f,.050f},poly,.004f);
+  if(heavy)for(int side:{-1,1})arBlock(m,{side*(width+.001f),cy,cz+half+.015f},{.006f,.076f,.034f},edge*.7f,.002f);
   // Fixed exterior hinge bracket meets the articulated crane, without an internal mechanism.
   arStrut(m,{-width,cy-.045f,cz+half+.010f},{-.055f,cy-.045f,cz+half+.010f},.008f,metal);
   cyl(m,T(-.055f,cy-.045f,cz+half+.010f),-.013f,.013f,.009f,edge*.7f,16,.001f);
@@ -54,26 +54,31 @@ ArsenalModel buildRevolver(int n,int lod){
   if(lod==0)for(int side:{-1,1})for(float z:{rear-.015f,cz-half-.014f})cyl(m,basisZ({side*(width+.001f),.019f,z},{float(side),0,0}),0,.002f,.0035f,edge,12,.0005f);
   auto& rail=arPart(out,"Top_Rail",ARS_METAL).mesh;
   if(heritage)cyl(rail,T(0,g.opticRail.y-.006f,0),cz-half-.02f,cz+half+.02f,.011f,metal,32,.001f,.23f);
-  else arBlock(rail,{0,g.opticRail.y-.005f,cz},{width*1.7f,.015f,half*2+.04f},metal,.002f);
+  else arBlock(rail,{0,g.opticRail.y-.005f,cz},{width*(heavy?.9f:1.7f),.012f,half*2+.04f},metal,.002f);
  }
  {
   auto& m=arPart(out,"Barrel_Outer",ARS_METAL).mesh;
   const float barrelRear=cz-half-.012f;
-  arRing(m,g.muzzle+Vec3(0,0,.045f),heavy?.038f:.018f,heavy?.012f:.008f,.090f,metal,heavy?8:32);
-  if(barrelRear>g.muzzle.z+.075f)cyl(m,T(0,g.muzzle.y,0),g.muzzle.z+.075f,barrelRear+.02f,heavy?.033f:.018f,metal,heavy?16:32,.001f,.23f);
-  if(heavy)arBlock(m,{0,.021f,(g.muzzle.z+.09f+barrelRear)*.5f},{.068f,.065f,barrelRear-g.muzzle.z-.07f},metal,.005f);
+  arRing(m,g.muzzle+Vec3(0,0,.045f),heavy?.026f:.018f,heavy?.011f:.008f,.090f,metal,heavy?8:32);
+  if(barrelRear>g.muzzle.z+.075f)cyl(m,T(0,g.muzzle.y,0),g.muzzle.z+.075f,barrelRear+.02f,heavy?.022f:.018f,metal,heavy?16:32,.001f,.23f);
+  if(heavy){
+   const float mid=(g.muzzle.z+.09f+barrelRear)*.5f,len=barrelRear-g.muzzle.z-.07f;
+   arBlock(m,{0,.029f,mid},{.036f,.046f,len},metal,.005f);                                  // under-lug
+   arBlock(m,{0,g.muzzle.y+.028f,mid-.03f},{.014f,.010f,len+.08f},edge*.8f,.001f);          // vented rib
+   for(int side:{-1,1})for(int i=0;i<4;i++)arBlock(m,{side*.0182f,.030f,mid-len*.36f+i*len*.24f},{.0015f,.012f,len*.14f},dark,.0004f);
+  }
   else arStrut(m,{0,g.muzzle.y-.018f,g.muzzle.z+.07f},{0,g.muzzle.y-.018f,barrelRear+.01f},.006f,metal);
   auto& crown=arPart(out,"Muzzle_Device",ARS_METAL).mesh;
-  arRing(crown,g.muzzle+Vec3(0,0,.002f),heavy?.040f:.020f,heavy?.012f:.008f,.004f,edge*.8f,heavy?8:32);
+  arRing(crown,g.muzzle+Vec3(0,0,.002f),heavy?.028f:.020f,heavy?.011f:.008f,.004f,edge*.8f,heavy?8:32);
   auto& sights=arPart(out,"Sights",ARS_METAL).mesh;
   const float stem=g.muzzle.y+(heavy?.035f:.017f);
-  arBlock(sights,{0,(stem+g.ironHeight)*.5f,g.muzzle.z+.032f},{heavy?.012f:.007f,g.ironHeight-stem+.004f,heavy?.022f:.016f},metal,.001f);
+  arBlock(sights,{0,(stem+g.ironHeight)*.5f-(heavy?.004f:0),g.muzzle.z+.032f},{heavy?.007f:.007f,g.ironHeight-stem+(heavy?-.001f:.004f),heavy?.022f:.016f},metal,.001f);
   if(heritage&&lod==0){
    MeshBuilder bead;bead.addSphere({0,g.ironHeight,g.muzzle.z+.032f},Vec3(.0035f),edge,12,8);
    unsigned base=unsigned(sights.vertices.size());sights.vertices.insert(sights.vertices.end(),bead.vertices.begin(),bead.vertices.end());
    for(size_t i=0;i+2<bead.indices.size();i+=3){unsigned a=bead.indices[i],b=bead.indices[i+1],c=bead.indices[i+2];if(length2(cross(bead.vertices[b].pos-bead.vertices[a].pos,bead.vertices[c].pos-bead.vertices[a].pos))>1e-20f)for(unsigned index:{a,b,c})sights.indices.push_back(base+index);}
   }
-  for(int side:{-1,1})arBlock(sights,{side*.012f,(g.ironHeight+g.opticRail.y)*.5f,g.ironRearZ},{.006f,g.ironHeight-g.opticRail.y+.006f,.016f},metal,.001f);
+  for(int side:{-1,1})arBlock(sights,{side*(heavy?.0145f:.012f),(g.ironHeight+g.opticRail.y)*.5f,g.ironRearZ},{.006f,g.ironHeight-g.opticRail.y+.006f,.016f},metal,.001f);
  }
  {
   auto& p=arPart(out,"Magazine",ARS_METAL);p.local=T(g.magazineSeat);

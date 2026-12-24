@@ -172,6 +172,20 @@ ArsenalModel build(int n,int lod){
         arStrut(trigger,{0,y+.025f,z-.055f},{0,y-.019f,z-.065f},.004f,edge);
     }
     magazine(out,d,g,lod);
+    // SM-12 and SG-08: two-tone furniture, ribs and a vented top so neither reads as one black slab.
+    if(n==9||n==11){
+        auto& m=arPart(out,"Body_Panels",ARS_METAL).mesh;
+        const Vec3 tone=n==11?Vec3(.27f,.215f,.13f):Vec3(.17f,.20f,.23f),light(.25f,.27f,.30f);
+        for(int side:{-1,1}){
+            arBlock(m,{side*(w+.002f),.044f,(rear+front)*.5f},{.004f,.030f,(rear-front)*.86f},tone,.002f);
+            arBlock(m,{side*(w+.001f),.010f,(rear+front)*.5f},{.004f,.008f,(rear-front)*.92f},light,.001f);
+            if(lod<2)for(int i=0;i<6;i++)arBlock(m,{side*(w+.0045f),.044f,lerpf(front+.035f,rear-.035f,i/5.f)},{.002f,.020f,.012f},recess,.001f);
+            arBlock(m,{side*(w*.62f),.076f,(rear+front)*.5f},{.006f,.006f,(rear-front)*.80f},light,.001f);
+            if(n==11&&lod<2)for(int i=0;i<4;i++)arBlock(m,{side*(w+.001f),-.012f-i*.017f,-.17f},{.005f,.008f,.11f},tone*.8f,.001f);
+        }
+        arBlock(m,{0,.079f,front+.055f},{w*.9f,.008f,.055f},tone,.002f);
+        arRing(m,{0,.030f,nose},w*.92f,w*.45f,.022f,light,16);
+    }
     {
         auto& m=arPart(out,"Action",pump?ARS_POLYMER:ARS_METAL).mesh;
         if(pump){
@@ -218,6 +232,8 @@ ArsenalModel build(int n,int lod){
         arBlock(fore,{0,-.045f,g.supportGrip.z},{.065f,.12f,.082f},d.finish,.005f);
         pillow(fore,T(g.supportGrip),{.046f,.14f,.058f},rubber,.005f,3.5f,20);
     }
+    // The finish lift turns these two pale; tone them down to gunmetal.
+    if(n==9||n==11)for(auto& part:out.parts)if(part.material!=ARS_GLASS)for(auto& v:part.mesh.vertices)v.color=v.color*.62f;
     return out;
 }
 }

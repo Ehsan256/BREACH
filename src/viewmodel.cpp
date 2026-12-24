@@ -891,7 +891,7 @@ void Game::buildViewmodelExtras() {
     for(int w=W_SPECTRE;w<MODERN_WEAPON_COUNT;w++) { MeshBuilder b; buildSignatureGlass(b,w); vmSignatureGlass[w-W_SPECTRE]=b.build(); }
     { MeshBuilder lid; lid.addRoundedBox(Vec3(0,.012f,-.09f),Vec3(.105f,.022f,.19f),.006f,Vec3(.20f,.22f,.23f),3); vmBastionCover=lid.build(); }
     MeshBuilder glass;
-    glass.addDisc(Vec3(0,.150f,-.362f),Vec3(0,0,1),Vec3(1,0,0),Vec3(0,1,0),.0369f,48,Vec3(1,1,1),.05f);
+    glass.addDisc(Vec3(0,.150f,-.362f),Vec3(0,0,1),Vec3(1,0,0),Vec3(0,1,0),.0259f,48,Vec3(1,1,1),.05f);
     vmM4Glass = glass.build();
     MeshBuilder g, s;
     buildViewHandPistol(g, s);

@@ -56,6 +56,7 @@ enum { W_RPG = MODERN_WEAPON_COUNT + WW2_WEAPON_COUNT };
 enum EvolutionWeapon { W_KESTREL = W_RPG + 1, W_TRIDENT, W_ATLAS, W_FRONTIER, W_COACH, W_MARSHAL };
 inline bool isBurstWeapon(int w) { return w == W_TRIDENT || w == W_TRIAD; }   // three shots per trigger pull
 inline bool isEvolutionWeapon(int w) { return w >= W_KESTREL && w < W_KESTREL + EVOLUTION_EXTRA_COUNT; }
+inline bool isEvolutionOnlyWeapon(int w) { return isEvolutionWeapon(w) && w != W_MARSHAL; }   // the MARSHAL is a normal loadout gun too
 inline bool isWorldWarWeapon(int w) { return w >= W_GARAND && w < W_GARAND + WW2_WEAPON_COUNT; }
 inline int worldWarWeapon(int team, int slot) { return W_GARAND + (team == 1 ? WW2_SLOTS : 0) + (slot >= 0 && slot < WW2_SLOTS ? slot : 0); }
 inline bool worldWarCanUseWeapon(int w, int team) { return w >= worldWarWeapon(team,0) && w <= worldWarWeapon(team,WW2_SLOTS-1); }

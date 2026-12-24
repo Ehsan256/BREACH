@@ -429,12 +429,12 @@ int runProgTests() {
             !p.inventory.attachments.count({W_M134,armory::RED_DOT})&&p.inventory.skins.count({W_SANDSTORM,1}),"owned attachments and camos follow each gun");
         const auto& kits=p.inventory.loadouts;
         chk(p.inventory.active==1&&kits.size()==3&&kits[0].build[0].weapon==W_M134&&kits[0].build[1].weapon==W_DEAGLE&&
-            !isHiddenWeapon(kits[1].build[0].weapon)&&armory::loadoutGun(kits[1].build[0].weapon)&&kits[1].build[1].weapon==W_ARSENAL_RV_03&&
-            kits[2].build[0].weapon==W_SANDSTORM&&kits[2].build[1].weapon==W_DEAGLE,"loadouts keep their guns; a deleted pistol becomes the DEAGLE and a hidden rifle is replaced");
+            !isHiddenWeapon(kits[1].build[0].weapon)&&armory::loadoutGun(kits[1].build[0].weapon)&&!isHiddenWeapon(kits[1].build[1].weapon)&&
+            kits[2].build[0].weapon==W_SANDSTORM&&kits[2].build[1].weapon==W_DEAGLE,"loadouts keep their guns; a deleted pistol becomes the DEAGLE and hidden guns are replaced");
         bool four=true;for(const auto& kit:kits)for(int gun=0;gun<armory::GUN_SLOTS;gun++){const int w=kit.build[gun].weapon;four&=armory::loadoutGun(w)&&armory::gunSlot(kit,w)==gun&&p.inventory.weapons[w];}
         chk(four,"every old class gains two more owned guns, none of them twice");
-        const std::array<int,10> keys{{W_M4,W_MP7,W_M134,W_M24,W_KATANA,W_SPAS,W_M320,W_DEAGLE,W_ARSENAL_RV_03,W_RPG}};
-        chk(p.weaponKeys==keys,"number keys follow their guns and the deleted G22's key is refilled");
+        const std::array<int,10> keys{{W_M4,W_MP7,W_M134,W_M24,W_KATANA,W_SPAS,W_M320,W_DEAGLE,W_AK,W_RPG}};
+        chk(p.weaponKeys==keys,"number keys follow their guns and the keys of the deleted G22 and the retired revolver are refilled");
         Profile again;
         chk(saveTo(p,path)&&loadFrom(path,again)==PL_OK&&serialize(again)==serialize(p)&&again.deletedWeaponIds.empty(),"the migrated profile is saved in current ids and never converted twice");
         FILE* f=fopen((path+".pre-loadout.bak").c_str(),"rb");std::string kept(old17.size()+1,0);

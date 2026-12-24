@@ -153,6 +153,7 @@ bool replaceOptic(const armory::WeaponConfig& c) {
 bool bakedOptic(int w,const Vec3& p) {
     if(w==W_M4)return p.y>.0918f&&p.z>-.61f&&p.z<-.34f;
     if(w==W_MP7)return p.y>.060f&&p.z>-.39f&&p.z<-.19f;
+    if(w==W_SPAS)return p.y>.068f&&p.z>-.31f&&p.z<-.25f;   // rear ghost ring would sit in front of an attached sight
     return false; // Signature/sniper scopes are fixed by the compatibility table.
 }
 Vertex interpolate(const Vertex& a,const Vertex& b,float t) {

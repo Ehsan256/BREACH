@@ -120,7 +120,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if(!shooter||(attacker!=victim&&weapon!=GUNSHIP_WEAPON&&pvpm.sameSide(*shooter,*target)&&!pvpm.friendlyFire))return false;
         if(!deathRaceOn()&&!christmasOn()&&!pvpEvolutionOn()&&weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
         if(isHiddenWeapon(weapon))return false;   // out of play in every mode
-        if(isEvolutionWeapon(weapon)&&!pvpEvolutionOn()&&!christmasOn()&&!deathRaceOn())return false;
+        if(isEvolutionOnlyWeapon(weapon)&&!pvpEvolutionOn()&&!christmasOn()&&!deathRaceOn())return false;
         if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage))return false;
     }
     if(isBurstWeapon(weapon)&&attacker!=victim) {      // three shots, then the rest between bursts, whatever a client reports

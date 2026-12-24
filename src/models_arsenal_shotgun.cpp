@@ -100,4 +100,5 @@ ArsenalModel buildShotgun(int n,int lod){
 }
 }
 const ArsenalGeometry& arsenalShotgunGeometry(int n){if(n<1||n>6)throw std::out_of_range("Unbuilt arsenal shotgun");return definitions[n-1];}
-const ArsenalModel& arsenalShotgunModel(int n,int lod){if(n<1||n>6||lod<0||lod>2)throw std::out_of_range("Unbuilt arsenal shotgun/LOD");static std::array<std::array<ArsenalModel,3>,6> cache;static bool ready[6][3]={};if(!ready[n-1][lod]){cache[n-1][lod]=buildShotgun(n,lod);ready[n-1][lod]=true;}return cache[n-1][lod];}
+ArsenalModel buildLightShotgun(int number,int lod);
+const ArsenalModel& arsenalShotgunModel(int n,int lod){if(n<1||n>6||lod<0||lod>2)throw std::out_of_range("Unbuilt arsenal shotgun/LOD");static std::array<std::array<ArsenalModel,3>,6> cache;static bool ready[6][3]={};if(!ready[n-1][lod]){cache[n-1][lod]=n==1?buildShotgun(n,lod):buildLightShotgun(n,lod);ready[n-1][lod]=true;}return cache[n-1][lod];}

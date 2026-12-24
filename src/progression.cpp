@@ -64,7 +64,7 @@ long attXpNeeded(int k, int v) {
     if (k == ATT_OPTIC) { if (v == OPT_REDDOT) return 400; if (v == OPT_ACOG) return 1000; if (v == OPT_SCOPE) return 1800; }
     return 0;
 }
-static bool wOk(int w) { return w >= 0 && w < WPN_MAX && w < WEAPON_COUNT && (w < MODERN_WEAPON_COUNT||isArsenalWeapon(w)||w==W_FLINTKNOCK); }
+static bool wOk(int w) { return w >= 0 && w < WPN_MAX && w < WEAPON_COUNT && (w < MODERN_WEAPON_COUNT||isArsenalWeapon(w)||w==W_FLINTKNOCK||w==W_MARSHAL); }
 bool attUnlocked(const Profile& p, int w, int k, int v) {
     if (!wOk(w)) return false;
     if (k == ATT_OPTIC && (v < 0 || v == weaponStockOptic(w) || v == OPT_IRON)) return true;

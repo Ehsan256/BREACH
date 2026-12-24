@@ -1,7 +1,7 @@
 #include "weapon_roster.h"
 
-// One revolver is enough: RV-03 Kingsnake works in loadouts and Evolution, the MARSHAL .357 only ever was in Evolution.
-static const int RETIRED_REVOLVER = W_MARSHAL;
+// One revolver is enough: the MARSHAL .357 stays, in loadouts as well as in Evolution.
+static const int RETIRED_REVOLVER = W_ARSENAL_RV_03;
 
 // The one rule for guns that are out of play: no loadout, wheel, Evolution ladder, bot, shop or reward
 // offers them and the host refuses them. Their IDs stay reserved so saves and network IDs keep their meaning.
@@ -33,7 +33,7 @@ int playableWeapon(int row) { return row >= 0 && row < playable().count ? playab
 
 bool operatorCanUseWeapon(int w, int skin) {
     if (isHiddenWeapon(w)) return false;
-    return isArsenalWeapon(w) || w == W_FLINTKNOCK || w == W_RPG || (w >= 0 && w < MODERN_WEAPON_COUNT && (w < STANDARD_WEAPON_COUNT || w == signatureWeapon(skin)));
+    return isArsenalWeapon(w) || w == W_FLINTKNOCK || w == W_MARSHAL || w == W_RPG || (w >= 0 && w < MODERN_WEAPON_COUNT && (w < STANDARD_WEAPON_COUNT || w == signatureWeapon(skin)));
 }
 
 int nextOperatorWeapon(int w, int dir, int skin) {

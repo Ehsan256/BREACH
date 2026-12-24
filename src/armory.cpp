@@ -8,14 +8,14 @@ namespace armory {
 void normalizeWeaponKeys(std::array<int,10>& keys) {
     bool used[WEAPON_CAP]={};
     for(int& w:keys) {
-        if(w<0||w>=WEAPON_CAP||!weaponMeta(w)||isWorldWarWeapon(w)||isSignatureWeapon(w)||isEvolutionWeapon(w)||isHiddenWeapon(w)||used[w])w=-1;
+        if(w<0||w>=WEAPON_CAP||!weaponMeta(w)||isWorldWarWeapon(w)||isSignatureWeapon(w)||isEvolutionOnlyWeapon(w)||isHiddenWeapon(w)||used[w])w=-1;
         else used[w]=true;
     }
     for(int& w:keys)if(w<0)for(int candidate=0;candidate<WEAPON_COUNT;candidate++)
-        if(weaponMeta(candidate)&&!isWorldWarWeapon(candidate)&&!isSignatureWeapon(candidate)&&!isEvolutionWeapon(candidate)&&!isHiddenWeapon(candidate)&&!used[candidate]){w=candidate;used[w]=true;break;}
+        if(weaponMeta(candidate)&&!isWorldWarWeapon(candidate)&&!isSignatureWeapon(candidate)&&!isEvolutionOnlyWeapon(candidate)&&!isHiddenWeapon(candidate)&&!used[candidate]){w=candidate;used[w]=true;break;}
 }
 bool assignWeaponKey(std::array<int,10>& keys,int slot,int weapon) {
-    if(slot<0||slot>=10||!weaponMeta(weapon)||isWorldWarWeapon(weapon)||isSignatureWeapon(weapon)||isEvolutionWeapon(weapon)||isHiddenWeapon(weapon))return false;
+    if(slot<0||slot>=10||!weaponMeta(weapon)||isWorldWarWeapon(weapon)||isSignatureWeapon(weapon)||isEvolutionOnlyWeapon(weapon)||isHiddenWeapon(weapon))return false;
     normalizeWeaponKeys(keys);
     const int old=keys[slot];
     for(int i=0;i<10;i++)if(i!=slot&&keys[i]==weapon){keys[i]=old;break;}
@@ -29,7 +29,7 @@ constexpr WeaponBits arsenalSmgs=weaponBitsBelow(PRE_ARSENAL_WEAPON_COUNT+18)&~w
 constexpr WeaponBits arsenalShotguns=weaponBitsBelow(W_ARSENAL_SG_06+1)&~weaponBitsBelow(W_ARSENAL_SG_01)|bit(W_EXP_JACKHAMMER);
 constexpr WeaponBits arsenalPrecision=weaponBitsBelow(W_ARSENAL_SR_06+1)&~weaponBitsBelow(W_ARSENAL_SR_01)|bit(W_EXP_BLACKFIN);
 constexpr WeaponBits arsenalLmgs=weaponBitsBelow(W_ARSENAL_LMG_06+1)&~weaponBitsBelow(W_ARSENAL_LMG_01);
-constexpr WeaponBits arsenalRevolvers=weaponBitsBelow(W_ARSENAL_RV_04+1)&~weaponBitsBelow(W_ARSENAL_RV_01);
+constexpr WeaponBits arsenalRevolvers=weaponBitsBelow(W_ARSENAL_RV_04+1)&~weaponBitsBelow(W_ARSENAL_RV_01)|bit(W_MARSHAL);
 constexpr WeaponBits arsenalHeavy=weaponBitsBelow(W_ARSENAL_SP_04+1)&~weaponBitsBelow(W_ARSENAL_SP_01)|bit(W_EXP_FUSEBOX)|bit(W_HELION)|bit(W_SKIPJACK);
 constexpr WeaponBits heavyFirearms=bit(W_ARSENAL_SP_02)|bit(W_ARSENAL_SP_04)|bit(W_HELION);
 constexpr WeaponBits woodenRifle=bit(PRE_ARSENAL_WEAPON_COUNT+5),fixedMagazine=bit(W_FLINTKNOCK)|bit(PRE_ARSENAL_WEAPON_COUNT+6)|(arsenalShotguns&~bit(W_ARSENAL_SG_04))|bit(W_ARSENAL_SR_03)|bit(W_ARSENAL_LMG_01)|bit(W_ARSENAL_LMG_02)|bit(W_ARSENAL_LMG_03)|arsenalRevolvers|arsenalHeavy;
@@ -63,7 +63,7 @@ const std::vector<WeaponMeta>& weaponDefs() {
         {W_ATLAS, ASSAULT_RIFLE, EVOLUTION_COLLECTION, -1},
         {W_FRONTIER, SNIPER, EVOLUTION_COLLECTION, -1},
         {W_COACH, SHOTGUN, EVOLUTION_COLLECTION, -1},
-        {W_MARSHAL, PISTOL, EVOLUTION_COLLECTION, -1},
+        {W_MARSHAL, PISTOL, STANDARD, -1},
         {W_ARSENAL_AR_01,ASSAULT_RIFLE,STANDARD,-1},{W_ARSENAL_AR_02,ASSAULT_RIFLE,STANDARD,-1},
         {W_ARSENAL_AR_03,ASSAULT_RIFLE,STANDARD,-1},{W_ARSENAL_AR_04,ASSAULT_RIFLE,STANDARD,-1},
         {W_ARSENAL_AR_05,ASSAULT_RIFLE,STANDARD,-1},

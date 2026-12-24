@@ -355,7 +355,7 @@ int Game::runReloadTests() {
             tick(90);
             return WEAPONS[wi].magSize - W(wi).mag;
         };
-        const int deagle = tapAfterShot(W_DEAGLE, .15f), revolver = tapAfterShot(W_ARSENAL_RV_03, .25f);
+        const int deagle = tapAfterShot(W_DEAGLE, .15f), revolver = tapAfterShot(W_MARSHAL, .25f);
         report("click during the last quarter second of a pistol's cooldown still fires, exactly once", deagle == 2 && revolver == 2, "deagle %d revolver %d rounds", deagle, revolver);
         const int bolt = tapAfterShot(W_M24, .30f);
         report("an early click on a bolt action is not saved up as a late shot", bolt == 1, "rounds %d", bolt);
@@ -1907,7 +1907,7 @@ int Game::runReloadTests() {
         report("arsenal LMG: actual grasp contact reaches the modeled container surface",gap<.004f&&length(profile.geometry.grabP-profile.geometry.seat-contact)<1e-5f,
                "weapon %d gap tenths mm %d",wi,int(std::min(gap,9.f)*10000));
     }
-    for(int wi:{W_ARSENAL_RV_03}) {   // RV-01 and RV-04 are retired
+    for(int wi:{W_ARSENAL_RV_03})if(!isHiddenWeapon(wi)) {   // every swing-out arsenal revolver still in play
         resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
         casings.clear();tryFire();tick(10);
         report("arsenal revolver: retains spent cases during firing and cycles its hammer",casings.empty()&&weaponEjectProfile(wi).when==EJ_ON_OPEN&&weaponFireSound(wi)==SND_PISTOL&&vm.slideBack==0,"weapon %d",wi);
@@ -1933,7 +1933,7 @@ int Game::runReloadTests() {
         report("arsenal revolver: cylinder rotates independently of the crane arm",length(cycling.magazine.transformDir({1,0,0})-cycling.crane.transformDir({1,0,0}))>.5f,"weapon %d",wi);
 
     }
-    {
+    if(!isHiddenWeapon(W_ARSENAL_RV_03)) {
         resetAll();selectWeapon(W_ARSENAL_RV_03);W(W_ARSENAL_RV_03).armoryConfigured=false;setAmmo(W_ARSENAL_RV_03,0,18);tick(30);press('R');tick(55);
         const Mat4 crane=vm.handling.crane;switchWeapon(W_M4);
         bool retained=vm.handling.holster&&vm.handling.holsterWeapon==W_ARSENAL_RV_03;
