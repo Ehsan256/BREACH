@@ -1,12 +1,12 @@
 #include "weapon_roster.h"
 
-// MARSHAL .357 and RV-03 Kingsnake are both in play for now. To retire one, name it here.
-static const int RETIRED_REVOLVER = -1;
+// One revolver is enough: RV-03 Kingsnake works in loadouts and Evolution, the MARSHAL .357 only ever was in Evolution.
+static const int RETIRED_REVOLVER = W_MARSHAL;
 
 // The one rule for guns that are out of play: no loadout, wheel, Evolution ladder, bot, shop or reward
 // offers them and the host refuses them. Their IDs stay reserved so saves and network IDs keep their meaning.
 bool isHiddenWeapon(int w) {
-    if (w == RETIRED_REVOLVER && w >= 0) return true;
+    if (w == RETIRED_REVOLVER) return true;
     switch (w) {
         // Expansion guns in play.
         case W_EXP_WHIRLWIND: case W_EXP_JACKHAMMER: case W_EXP_BLACKFIN: case W_EXP_FUSEBOX: return false;
