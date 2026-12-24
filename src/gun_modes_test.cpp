@@ -105,6 +105,7 @@ int runGunModesTests(Game&) {
         self->alive = rival->alive = true; rival->connected = true;
         if (row.mode != PVP_FFA && row.mode != PVP_EVOLUTION && row.mode != PVP_INFECTION && self->team == rival->team) rival->team = 1 - self->team;
         g.state = ST_PLAY;
+        if (row.mode == PVP_KNOCKOUT) { g.pvpm.riotWaiting = g.knockout.waiting = false; g.knockout.kickoff = 0; g.knockout.epoch = g.pvpm.epoch; }   // play has begun: nobody may fire while waiting for players or during the kick-off
         const bool race = row.mode == PVP_DEATH_RACE, arena = pvpRocketArenaMode(row.mode) || row.mode == PVP_SKYFALL;
         if (row.mode == PVP_INFECTION) {
             g.pvpm.infection.phase = INFECTION_ACTIVE; self->team = INFECTION_SURVIVOR; rival->team = INFECTION_INFECTED;

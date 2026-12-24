@@ -265,6 +265,8 @@ int runLoadoutTests(Game&) {
             const size_t end = s.find("\nln 0 ") + 1;
             std::string head = s.substr(0, end);
             head.replace(0, head.find('\n'), "BREACHPROF 16");
+            const size_t roster = head.find("\nroster ") + 1;   // version 16 knew 87 guns; the loader refuses more
+            head.replace(roster, head.find('\n', roster) - roster, "roster 87");
             const size_t cosm = head.find("\ncosm ");
             head.insert(head.find('\n', cosm + 1), " -1");
             head.insert(head.find("\nwk") + 1, std::string("gk ") + arsenal + "\n");

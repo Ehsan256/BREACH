@@ -90,6 +90,7 @@ int runEvolutionFunNetTests(Game&){
     until(4000,[&]{return !h.pvpm.isProtected(hid)&&!h.pvpm.isProtected(cid);});
 
     // ---- two-hit katana, every attack, over a bad link ----
+    stage(hid,final-2);                                                      // five guns behind would earn the last-place bubble
     stage(cid,final);check("the remote finalist holds the katana",until(1500,[&]{return c.curWeapon==W_KATANA;}));
     const char* names[]={"first slash","second slash","finisher","dash"};
     for(int attack=0;attack<4;attack++){
@@ -116,8 +117,11 @@ int runEvolutionFunNetTests(Game&){
     // ---- a real slap over the wire ----
     stage(cid,3);stage(hid,5);check("weapons follow the ladder",until(2000,[&]{return c.curWeapon==h.pvpm.evolutionWeapon(3);}));
     line(1.6f);h.pvpm.find(hid)->evolution.spawnAt=0;h.pvpm.find(hid)->health=40;h.pvpSyncVitals(hid);c.player.health=h.pvpm.find(cid)->health=20;h.pvpSyncVitals(cid);
+    for(auto* g:{&h,&c}){g->player.lastDamage=0;for(auto& p:g->pvpm.pl)p.lastDamage=0;}      // nobody heals before the blow lands
     until(1500,[&]{return c.pvpm.find(hid)->health==40;});c.weapons[c.curWeapon].mag=1;c.meleeTimer=0;c.weapons[c.curWeapon].switchTimer=0;float paid=0;const int kills=h.pvpm.find(cid)->kills;c.melee();
+    logLine("[evolutionfunnet] slap: gun %s melee timer %.2f struck %d host health %.1f gap %.2f",WEAPONS[c.curWeapon].name,c.meleeTimer,int(c.meleeStruck),hp(),length(c.player.pos-h.player.pos));
     check("the slap sends the host back exactly one gun, once",until(3000,[&]{return !h.pvpm.find(hid)->alive;})&&(paid=h.pvpm.find(cid)->health,drain(700),h.pvpm.find(hid)->evolutionStage==4)&&h.pvpm.find(cid)->kills==kills+1&&h.pvpm.find(cid)->evolutionStage==3);
+    logLine("[evolutionfunnet] after the slap: host health %.1f alive %d stage %d, client sees %.1f, melee timer %.2f struck %d weapon %d/%d",hp(),int(h.pvpm.find(hid)->alive),h.pvpm.find(hid)->evolutionStage,c.pvpm.find(hid)->health,c.meleeTimer,int(c.meleeStruck),c.curWeapon,h.net.findById(cid)?h.net.findById(cid)->weapon:-1);
     until(1500,[&]{return c.weapons[c.curWeapon].mag==WEAPONS[c.curWeapon].magSize;});logLine("[evolutionfunnet] slapper health %.1f/%.1f magazine %d",h.pvpm.find(cid)->health,c.player.health,c.weapons[c.curWeapon].mag);
     check("the slapper gets fifty health and a full magazine",paid>=70&&paid<=90&&c.weapons[c.curWeapon].mag==WEAPONS[c.curWeapon].magSize);
     check("both screens agree on the lost gun and tell the story",until(1500,[&]{return c.pvpm.find(hid)->evolutionStage==4;})&&std::count(c.evoMsg.heard.begin(),c.evoMsg.heard.end(),c.evoMsg.heard.empty()?0:c.evoMsg.heard.back())==1);

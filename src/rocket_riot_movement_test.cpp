@@ -61,14 +61,15 @@ int runRocketRiotMovementTests(Game&) {
     g.spawnPvpBot({70,0,1});
     if(g.enemies.empty())check("Riot bot body spawned",false);
     else {
-        auto botReady=[&](int kind){force(kind);place();auto* p=g.pvpm.find(70);p->alive=true;p->health=100;p->pos={0,0,-24};auto& e=g.enemies.back();e.alive=true;e.health=100;e.pos=p->pos;e.vel={};e.pvpBotLife=p->life;e.path.clear();e.pathIdx=0;e.reaction=100;botAimReady(e,g.pvpm.find(local)->pos,local);e.mind.strafeT=1e6f;e.mind.strafeDir=0;auto& w=g.pvpBotWeapons[70];w.cooldown=100;w.mag=1;w.reloading=false;};
+        auto botReady=[&](int kind){force(kind);place();auto* p=g.pvpm.find(70);p->alive=true;p->health=100;p->pos={0,0,-36};auto& e=g.enemies.back();e.alive=true;e.health=100;e.pos=p->pos;e.vel={};e.pvpBotLife=p->life;e.path.clear();e.pathIdx=0;e.reaction=100;botAimReady(e,g.pvpm.find(local)->pos,local);e.mind.strafeT=1e6f;e.mind.strafeDir=0;auto& w=g.pvpBotWeapons[70];w.cooldown=100;w.mag=1;w.reloading=false;};
         auto botStep=[&](int n){for(int i=0;i<n;i++){g.updatePvpBots(.01f);g.riotEvents.clock+=.01f;g.pvpm.t+=.01f;}};
+        // 36 m: the bot runs at its target for the whole measurement; nearer than 25 m it would sidestep instead.
         botReady(RIOT_EVENT_NONE);botStep(80);const float regular=g.enemies.back().vel.z;
         botReady(RIOT_EVENT_SPEED_DEMON);botStep(80);const float boosted=g.enemies.back().vel.z;
         botReady(RIOT_EVENT_SLOW_MOTION);botStep(80);const float slowed=g.enemies.back().vel.z;
-        check("host bots receive the same movement multipliers",regular>3&&boosted>regular*1.9f&&slowed<regular*.55f&&slowed>regular*.45f);
+        logLine("[riotmovement] bot speed regular %.2f, boosted %.2f, slowed %.2f",regular,boosted,slowed);check("host bots receive the same movement multipliers",regular>3&&boosted>regular*1.9f&&slowed<regular*.55f&&slowed>regular*.45f);
         botReady(RIOT_EVENT_REVERSE_CONTROLS);botStep(20);
-        check("host bot direction also reverses",g.enemies.back().vel.z<-.5f&&g.enemies.back().pos.z<-24);
+        check("host bot direction also reverses",g.enemies.back().vel.z<-.5f&&g.enemies.back().pos.z<-36);
         botReady(RIOT_EVENT_BOUNCY_WORLD);botStep(1);
         check("host bot launches using the shared bounce lease",g.enemies.back().vel.y>8&&g.enemies.back().pos.y>0);
         botReady(RIOT_EVENT_LOW_GRAVITY);g.enemies.back().pos.y=20;g.enemies.back().vel.y=-1;botStep(160);

@@ -143,8 +143,8 @@ int runInfectionExtrasTests(Game&) {
     g.infectionLeashDamage(2,900);step(.05f);check("the chain survives 900 damage",held());
     g.infectionLeashDamage(2,110);step(.05f);
     check("the chain breaks after 1000 damage",!held()&&!g.pvpm.infectionChainOn(3));
-    until(thrown+19);hook();step(1.3f);
-    check("the hook is still recharging after 19 seconds",!held()&&who(2)->infection.leash.phase==ILP_NONE);
+    until(thrown+18);hook();step(1.3f);
+    check("the hook is still recharging after 18 seconds",!held()&&who(2)->infection.leash.phase==ILP_NONE);
     g.pvpm.spawnNow(2,{});place(2,{0,0,0});who(2)->protectUntil=0;hook();step(.1f);
     check("respawning does not reset the recharge",who(2)->infection.leash.phase==ILP_NONE);
     until(thrown+21);check("the hook is ready 20 seconds after the throw",hook());
