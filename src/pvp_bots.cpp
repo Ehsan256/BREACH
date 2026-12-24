@@ -563,19 +563,17 @@ void Game::updatePvpBots(float dt) {
                     if((pvpEvolutionOn()&&net.active())||rocketArenaOn())throwSubmit(round);
                     grenadesList.push_back(round);
                 }else addTracer(from,to,0,wi);
-                SoundId sound=weaponFireSound(wi);
-                if(wi==W_DEAGLE) {
-                    const Vec3 report=e.pos+Vec3(0,1.3f,0);
-                    const bool suppressed=w.armoryConfigured?armory::resolve(w.configuration).suppressed:w.suppressor;
-                    const float volume=suppressed?.4f:1.f,rate=suppressed?1.22f:1.f;
-                    const float cover=lineOfSight(cameraPos(),report)?0.f:.55f;
-                    audio.playAt(SND_PISTOL,report,cameraPos(),cameraRight(),.4f*volume,.76f*rate,cover);
-                    audio.playAt(SND_RIFLE,report,cameraPos(),cameraRight(),.12f*volume,.57f*rate,cover);
-                    audio.playAt(SND_SLIDE,report,cameraPos(),cameraRight(),.068f,.83f,cover);
-                } else if(rocketArenaOn()) {
+                const WeaponAudioProfile aprof=weaponAudioProfile(wi);
+                if(rocketArenaOn()) {
                     audio.playAt(SND_EXPLOSION,from,cameraPos(),cameraRight(),.42f,1.65f);
                     audio.playAt(SND_AIR_RELEASE,from,cameraPos(),cameraRight(),.55f,1.25f);
-                } else audio.playAt(sound,e.pos+Vec3(0,1.3f,0),cameraPos(),cameraRight(),.4f);
+                } else {
+                    const bool suppressed=wi==W_SPECTRE||(w.armoryConfigured?armory::resolve(w.configuration).suppressed:w.suppressor);
+                    const Vec3 report=e.pos+Vec3(0,1.3f,0);
+                    const float cover=lineOfSight(cameraPos(),report)?0.f:.55f;
+                    audio.playAt(suppressed?aprof.suppressed:aprof.fire,report,cameraPos(),cameraRight(),
+                                 .4f*aprof.volume*(suppressed?.8f:1.f),aprof.pitch,cover);
+                }
                 if(def.kind!=2&&hit&&lineOfSight(from,to)) {if(target->id==pvpLocalId()){hfx.lastAttacker=bot->name;hfx.lastAttackerWeapon=def.name;}
                     if(pvpDamage(bot->id,target->id,def.damage*versusDamageMul(wi)*std::min(4,def.pellets)*weaponFalloff(def,nearest),false,e.pos,wi))bot->hits++;
                     // Flint-Knock shove on the victim (host owns both bodies here).

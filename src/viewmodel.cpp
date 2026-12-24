@@ -950,13 +950,21 @@ void Game::handleReloadEvents(int ev) {
     }
     if (ev & RE_DROP_MAG) spawnDroppedMag();
     if (ev & RE_SHELL) audio.play(SND_MAG_IN, 0.45f, 0.0f, 1.35f);
+    // Belt / cylinder / cell / breech guns play their full mechanism sequence
+    // at commit (it already contains the charge/close), so the generic
+    // mag-in and charge sounds are skipped for them.
+    const SoundId mech = weaponAudioProfile(wi).reloadMech;
+    const bool mechSeq = mech == SND_RELOAD_BELT || mech == SND_RELOAD_CYLINDER ||
+                         mech == SND_RELOAD_CELL || mech == SND_RELOAD_BREECH;
     if (ev & RE_COMMIT) {
         if (shell) {}
-        else if (reloadProfile(wi).magKind == 1) audio.play(SND_MAG_IN, 0.5f, 0.0f, (wi == W_M320 || wi == W_RPG) ? 0.8f : 1.25f);
-        else audio.play(SND_MAG_IN, wi == W_M134 ? 0.70f : 0.60f, 0.0f, wi == W_M134 ? 0.8f : wi == W_DEAGLE ? .84f : (wi == W_MP7 ? 1.15f : 1.0f));
+        else if (mechSeq) audio.play(mech, 0.65f, 0.0f, wi == W_M134 ? 0.92f : 1.0f);
+        else if (reloadProfile(wi).magKind == 1) audio.play(SND_MAG_IN, 0.5f, 0.0f, 1.25f);
+        else audio.play(SND_MAG_IN, 0.60f, 0.0f, wi == W_DEAGLE ? .84f : (wi == W_MP7 ? 1.15f : 1.0f));
     }
     if (ev & RE_CHARGE) {
-        if (wi == W_DEAGLE || (wi == W_M320 || wi == W_RPG)) audio.play(SND_SLIDE, 0.55f, 0.0f, wi == W_DEAGLE ? 0.8f : ((wi == W_M320 || wi == W_RPG) ? 0.7f : 1.0f));
+        if (mechSeq) {}
+        else if (wi == W_DEAGLE) audio.play(SND_SLIDE, 0.55f, 0.0f, 0.8f);
         else audio.play(SND_BOLT, 0.55f, 0.0f, wi == W_M24 ? 1.0f : (shell ? 0.75f : 1.05f));
         if (shell&&wi!=W_FRONTIER) { pumpChunkSnd(audio, true); ejectCasing(); }
     }

@@ -44,9 +44,45 @@ enum SoundId {
     SND_BODY_SLIDE, SND_MANTLE, SND_BASH_SWING, SND_BASH_HIT,     // movement and gun bash (synthesized)
     SND_RACE_ENGINE, SND_RACE_NITRO, SND_RACE_WIND, SND_RACE_SKID, SND_RACE_TIRE,
     SND_RACE_BEEP, SND_RACE_HORN, SND_RACE_RAIL, SND_RACE_HOOK, SND_RACE_WOOD,
+    // ---- audio overhaul: per-class gun reports (appended; existing ids unchanged).
+    // ARs keep SND_RIFLE, sidearms SND_PISTOL, SMGs SND_SMG, generic shotguns SND_SHOTGUN.
+    SND_BR_DMR,          // battle rifle / DMR (7.62 semi, Garand, Frontier lever)
+    SND_BOLT_SNIPER,     // bolt-action sniper (M24, Kar98, SR-01..03, Whiteout, Blackfin)
+    SND_ANTI_MATERIEL,   // .50 class (Sandstorm, SR-06 Colossus)
+    SND_LMG,             // belt/box light machine guns
+    SND_ROTARY,          // rotary cannon (M134, SP-02 Cyclone)
+    SND_REVOLVER,        // revolvers + Marshal (hammer, cylinder gap blast)
+    SND_PUMP_SG,         // pump shotgun (fore-end rattle; rack itself stays viewmodel-driven)
+    SND_AUTO_SG,         // semi/auto shotgun (bolt cycle in the report)
+    SND_GRENADE_LAUNCHER,// 40mm thump (M320, SP-03, SP-06): low pressure, no rocket motor
+    SND_RPG_LAUNCH,      // rocket launch: backblast + motor whoosh (RPG-7, SP-01, SP-05)
+    SND_FLINTLOCK,       // Flint-Knock: cock, pan flash, hang-fire, black-powder boom
+    // suppressed reports: no supersonic crack, dark gas hiss, action/mechanics forward.
+    // A suppressor selects one of these banks; it no longer pitch-shifts the loud bank.
+    SND_SUPP_RIFLE, SND_SUPP_SMG, SND_SUPP_PISTOL, SND_SUPP_SNIPER, SND_SUPP_SHOTGUN,
+    // ---- reload mechanisms that are not a box magazine
+    SND_RELOAD_BELT,     // belt/box feed: cover, belt slap, links, charging handle
+    SND_RELOAD_CYLINDER, // revolver: crane swing, ejector star, speedloader, close
+    SND_RELOAD_CELL,     // energy cell: release, cell swap, charge whine, ready chirp
+    SND_RELOAD_BREECH,   // break-open / single-load launcher: breech, casing, round, close
     SND_COUNT
 };
 SoundId weaponFireSound(int weapon);
+
+// One authored audio identity per weapon (weapon_logic.cpp): which report bank
+// fires, which bank a suppressor selects, the per-weapon pitch/volume trim on
+// top of that bank, and the reload-mechanism sound for its charge/commit moment.
+// Local, network, bot, replay and decoy fire all read this so a gun sounds like
+// itself from every seat. volume is a trim around 1 (call sites keep their own
+// distance/local level); pitch likewise.
+struct WeaponAudioProfile {
+    SoundId fire;        // unsuppressed report
+    SoundId suppressed;  // report with a suppressor fitted (== fire when it cannot take one)
+    float pitch;         // playback-rate trim
+    float volume;        // level trim
+    SoundId reloadMech;  // mechanism sound at the reload charge/commit moment
+};
+WeaponAudioProfile weaponAudioProfile(int weapon);
 
 // Existing mode values stay stable; the Blackwater score uses its own recordings.
 enum AudioMusicMode {

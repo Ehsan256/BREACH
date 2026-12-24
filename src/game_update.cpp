@@ -1861,44 +1861,18 @@ void Game::tryFire() {
         if (!mounted) bloom = bloomAfterShot(curWeapon, bloom);                   // B7
     }
 
-    // a suppressed shot is much quieter and a little duller / higher (a different "report": no crack, just the action and a hiss)
-    auto shot = [&](SoundId id, float vol, float pan, float pitch = 1.0f) {
-        if (supp) audio.play(id, vol * 0.40f, pan, pitch * 1.22f);
-        else audio.play(id, vol, pan, pitch);
-    };
-    if (mounted) {                                               // .50 class report: deep crack plus a heavy thump
-        audio.play(SND_RIFLE, 1.0f, 0.0f, 0.50f);
-        audio.play(SND_SHOTGUN, 0.60f, 0.0f, 0.55f);
-        audio.play(SND_BOUNCE, 0.35f, 0.0f, 0.55f);
-    } else switch (curWeapon) {
-        case W_GARAND: shot(SND_RIFLE,.9f,.04f,.83f);if(w.mag==0)audio.play(SND_IMPACT_METAL,.6f,0,1.7f);break;
-        case W_KAR98: shot(SND_RIFLE,1.f,.04f,.70f);break;
-        case W_THOMPSON: shot(SND_SMG,.82f,.04f,.8f);break;
-        case W_MP40: shot(SND_SMG,.76f,.04f,.95f);break;
-        case W_SPECTRE: shot(SND_RIFLE,.64f,.04f,.94f); break;
-        case W_BASTION: shot(SND_RIFLE,.92f,.04f,.72f); break;
-        case W_THUNDER: shot(SND_SHOTGUN,.95f,.04f,.86f); break;
-        case W_SANDSTORM: shot(SND_RIFLE,1.0f,.04f,.54f); audio.play(SND_BOUNCE,.24f,0,.65f); break;
-        case W_KESTREL: shot(SND_SMG,.72f,.04f,.81f);break;
-        case W_TRIDENT: shot(SND_RIFLE,.76f,.04f,1.08f);break;
-        case W_ATLAS: shot(SND_RIFLE,.91f,.04f,.76f);audio.play(SND_BOUNCE,.10f,0,.80f);break;
-        case W_FRONTIER: shot(SND_RIFLE,.94f,.04f,.66f);break;
-        case W_COACH: shot(SND_SHOTGUN,1.f,.04f,.76f);audio.play(SND_BOUNCE,.15f,0,.60f);break;
-        case W_MARSHAL: shot(SND_PISTOL,.96f,.04f,.78f);audio.play(SND_IMPACT_METAL,.08f,0,1.35f);break;
-        case W_FLINTKNOCK: // black-powder boom: shotgun body pitched deep, pistol crack, low thump, pan click
-            shot(SND_SHOTGUN, 1.0f, .04f, .62f); shot(SND_PISTOL, .50f, 0, .55f);
-            audio.play(SND_BOUNCE, .18f, 0, .50f); audio.play(SND_IMPACT_METAL, .10f, .05f, 1.6f); break;
-        case W_M134: shot(SND_RIFLE, 0.58f, 0.04f); break;
-        case W_SPAS: shot(SND_SHOTGUN, 0.90f, 0.04f); break;                       // 12 gauge boom (real shotgun recordings, synth fallback)
-        case W_M320: audio.play(SND_RIFLE, 0.70f, 0.04f, 0.45f); audio.play(SND_BOUNCE, 0.35f, 0.0f, 0.7f); break;   // launcher thump
-        case W_MP7: shot(SND_SMG, 0.66f, 0.04f); break;                          // SMG (PPSh recordings, synth fallback)
-        case W_AK: shot(SND_RIFLE, 0.80f, 0.04f, 0.86f); break;                  // AK: deeper crack
-        case W_DEAGLE:
-            shot(SND_PISTOL, .94f, .04f, .76f); // defined crack above a low pressure report
-            shot(SND_RIFLE, .28f, 0, .57f);
-            audio.play(SND_SLIDE, .16f, .06f, .83f);
-            break;
-        default: shot(weaponFireSound(curWeapon), isPumpWeapon(curWeapon)?.90f:.72f, 0.04f); break;
+    // One authored report per weapon (weaponAudioProfile): class bank, pitch
+    // and volume trim, and a dedicated suppressed bank (no crack, mechanics
+    // forward) instead of pitch-shifting the loud report up.
+    const WeaponAudioProfile aprof = weaponAudioProfile(curWeapon);
+    if (mounted) {                                               // DShK .50: anti-materiel report + body knock
+        audio.play(SND_ANTI_MATERIEL, 0.95f, 0.0f, 0.82f);
+        audio.play(SND_BOUNCE, 0.30f, 0.0f, 0.55f);
+    } else {
+        const float base = def.pellets > 1 ? 0.90f : 0.80f;
+        if (supp) audio.play(aprof.suppressed, base * aprof.volume * 0.80f, 0.04f, aprof.pitch);
+        else audio.play(aprof.fire, base * aprof.volume, 0.04f, aprof.pitch);
+        if (curWeapon == W_GARAND && w.mag == 0) audio.play(SND_IMPACT_METAL, .6f, 0, 1.7f);   // en-bloc clip ping
     }
 }
 
