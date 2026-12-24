@@ -33,7 +33,7 @@ const float KATANA_LEFT_Z=.062f, KATANA_RIGHT_Z=-.112f;
 float lmgMagazineContactX(int w) {
     if(isExpansionWeapon(w))return w==W_EXP_LONGHORN?-.027f:w==W_EXP_CITADEL?-.067f:-.075f;
     // Outer rib/hub faces at the grasp height, including the future sixth box.
-    const float contact[]={-.072f,-.063f,-.069f,-.072f,-.051f,-.094f};
+    const float contact[]={-.070f,-.085f,-.069f,-.070f,-.041f,-.094f};
     return contact[clampInt(w-W_ARSENAL_LMG_01,0,5)];
 }
 const RightSock& rightSock(int w) {
@@ -145,6 +145,32 @@ Tune tuneFor(int w) {
         const auto& g=arsenalGeometry(arsenalWeaponSpec(w));float scale=isArsenalHandgun(w)?1.f:.9f;
         bool iron=weaponStockOptic(w)==OPT_IRON;float height=iron?g.ironHeight:g.opticRail.y+g.opticAxisHeight,rear=iron?g.ironRearZ:g.opticRail.z+(arsenalWeaponSpec(w)==8?.070f:g.opticRearOffset);
         t={isArsenalHandgun(w)?Vec3(.27f,-.285f,-.47f):Vec3(.34f,-.32f,-.63f),Vec3(0,-height*scale,-.25f-rear*scale),scale,isArsenalHandgun(w)?.20f:.28f,isArsenalHandgun(w)?-.02f:-.035f,0};
+    }
+    // heavy guns
+    // One physical size for the machine guns, precision rifles and rotary guns, close to the real ones. Shrinking
+    // happens around the firing grip, so the gun keeps its place in the hand; hip is the extra offset of that grip.
+    {
+        struct HeavyTune {int weapon;float scale;Vec3 hip;float eye,sightZ,sightY;};
+        // eye: distance from the eye to the rear of the sight; sightZ/sightY only for guns without arsenal geometry.
+        static const HeavyTune heavy[]={
+            {W_M134,.72f,{0,0,0},.30f,-.330f,.225f},{W_M24,.80f,{0,0,0},.16f,-.325f,.125f},
+            {W_BASTION,.78f,{0,0,0},.26f,-.415f,.145f},{W_SANDSTORM,.66f,{0,0,-.06f},.16f,-.345f,.170f},
+            {W_KAR98,.80f,{0,0,0},0,0,0},
+            {W_ARSENAL_SR_01,.78f,{0,0,0},.25f},{W_ARSENAL_SR_02,.76f,{0,0,0},.25f},{W_ARSENAL_SR_04,.78f,{0,0,0},.25f},
+            {W_ARSENAL_SR_05,.78f,{0,0,0},.25f},{W_ARSENAL_SR_06,.72f,{0,0,0},.25f},{W_EXP_BLACKFIN,.80f,{0,0,0},.25f},
+            {W_ARSENAL_LMG_01,.75f,{0,0,0},.27f},{W_ARSENAL_LMG_02,.72f,{0,0,0},.27f},{W_ARSENAL_LMG_03,.80f,{0,0,0},.27f},
+            {W_ARSENAL_LMG_05,.75f,{0,0,0},.27f},{W_ARSENAL_LMG_06,.73f,{0,0,0},.27f},
+            {W_ARSENAL_SP_02,.72f,{0,0,0},.27f},{W_ARSENAL_SP_04,.76f,{0,0,0},.27f}};
+        for(const auto& row:heavy)if(row.weapon==w) {
+            t.hip+=rightSock(w).H*(t.scale-row.scale)+row.hip;
+            if(isArsenalWeapon(w)) {
+                const auto& g=arsenalGeometry(arsenalWeaponSpec(w));
+                t.ads={0,-(g.opticRail.y+g.opticAxisHeight)*row.scale,-row.eye-(g.opticRail.z+g.opticRearOffset)*row.scale};
+            } else if(isWorldWarWeapon(w)) {
+                const auto sight=worldWarSight(w);t.ads={0,-sight.height*row.scale,-sight.eyeRelief-sight.rearZ*row.scale};
+            } else t.ads={0,-row.sightY*row.scale,-row.eye-row.sightZ*row.scale};
+            t.scale=row.scale;
+        }
     }
     // big, close framing (CoD / Battlefield style): gun pulled toward the camera and into the lower right; the ADS pose is untouched
     if (w == W_KATANA) t.hip.z += 0.05f;
