@@ -264,7 +264,28 @@ int runBotBalanceTests(Game&) {
             odds[s][h]=100.f*(d.wins+.5f*d.draws)/std::max(1,d.wins+d.losses+d.draws);
             logLine("[botbalance] DUEL %-6s against a %-7s player: player wins %3.0f%%  (%d/%d/%d, %.1f s each, player accuracy %.0f%%)",SKILLS[s],SHOOTERS[h].name,odds[s][h],d.wins,d.losses,d.draws,d.time/72,100.f*d.hits/std::max(1,d.shots));
         }
-        (void)odds;(void)cell;
+        // Bounds, wide enough for tuning and tight enough to stop a drift back to aimbots (or to targets that never hit).
+        bool misses=true,moving=true,covered=true,falloff=true,heads=true,order=true;
+        for(int s=0;s<4;s++) {
+            const auto& c=cell[s];misses&=c[STANDING][0].accuracy()<85&&skillAll[s].accuracy()<40;
+            moving&=c[STRAFING][0].accuracy()<c[STANDING][0].accuracy()*.85f&&c[STRAFING][0].seconds()>c[STANDING][0].seconds();
+            covered&=c[IN_COVER][0].seconds()>c[STANDING][0].seconds()&&c[IN_COVER][1].accuracy()<c[STANDING][1].accuracy();
+            falloff&=c[STANDING][0].seconds()<c[STANDING][1].seconds()&&c[STANDING][1].seconds()<c[STANDING][2].seconds();
+            heads&=skillAll[s].headShare()<17;
+            if(s)order&=skillAll[s].seconds()<skillAll[s-1].seconds()&&skillAll[s].reaction()<skillAll[s-1].reaction()&&skillAll[s].accuracy()>skillAll[s-1].accuracy();
+        }
+        check(misses,"every skill misses, even a standing player at 8 m");
+        check(moving,"sidestepping makes every bot miss more");
+        check(covered,"standing behind a low wall makes every bot miss more");
+        check(falloff,"range makes every bot slower to kill");
+        check(heads,"headshots stay a matter of chance");
+        check(order,"each skill reacts faster, hits more and kills sooner than the one below");
+        check(skillAll[0].quick<=2&&skillAll[1].quick<=5&&skillAll[2].quick<=16&&skillAll[3].quick<=32,"kills within 1.2 s of being seen are rare");
+        check(skillAll[0].reaction()>.8f&&skillAll[1].reaction()>.55f&&skillAll[2].reaction()>.42f&&skillAll[3].reaction()>.32f,"no bot shoots before a human could");
+        check(odds[0][0]>=72,"EASY is clearly beatable by a casual player");
+        check(odds[1][0]>=35&&odds[1][0]<=72&&odds[1][1]>=50&&odds[1][1]<=90,"NORMAL is a fair fight");
+        check(odds[2][0]<=50&&odds[2][1]>=30&&odds[2][1]<=75,"HARD is tough but winnable");
+        check(odds[3][1]>=12&&odds[3][1]<=60&&odds[3][2]>=40,"EXPERT is strong and still loses to good players");
     }
     // 4. modes
     const int modes[]={PVP_TDM,PVP_FFA,PVP_DOM,PVP_SND,PVP_HP,PVP_EVOLUTION,PVP_WW2,PVP_CASTEL,PVP_TRAIN,PVP_KNIVES,PVP_ROCKET_RIOT,PVP_KNOCKOUT,PVP_CHRISTMAS,PVP_INFECTION,PVP_SKYFALL};

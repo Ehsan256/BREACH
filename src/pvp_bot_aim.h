@@ -69,7 +69,7 @@ inline float botTurn(float& yaw,float& velocity,float desired,const BotSkillDef&
     return botWrap(desired-yaw);
 }
 // How far off the mark the aim may be before a bot stops shooting: generous up close, tight at range.
-inline float botAimTolerance(float distance){return clampf(std::atan2(.8f,distance)+.08f,.09f,.45f);}
+inline float botAimTolerance(float distance){return clampf(std::atan2(.8f,distance)+.11f,.11f,.45f);}
 // Counts down the reaction delay for an enemy in view. True once the bot has registered it as its target.
 inline bool botNotice(BotMind& m,int enemy,int id,const BotSkillDef& s,float dt,float slow=1){
     if(enemy==m.target)return true;

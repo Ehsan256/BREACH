@@ -78,9 +78,9 @@ const BotSkillDef& botSkillDef(int skill) {
     static const BotSkillDef table[]={
         //react view steps hear mem  turn spring start floor settle track maxHit melee burst  pause       lead lag  strafe
         {.78f,50,2.5f,20,2.5f, 170, 7.0f, .15f,.052f,1.30f, .12f, .42f,.50f, 2,4,  .60f,1.15f, 0.f, .20f,.35f},
-        {.50f,58,3.5f,27,3.5f, 240, 9.0f, .11f,.030f, .80f, .10f, .58f,.68f, 3,5,  .36f, .75f, .30f,.14f,.60f},
-        {.35f,66,4.5f,34,4.5f, 320,11.5f, .08f,.018f, .55f, .08f, .70f,.82f, 3,7,  .24f, .52f, .55f,.10f,.80f},
-        {.25f,74,5.5f,40,6.0f, 400,13.5f, .06f,.012f, .42f, .06f, .78f,.90f, 4,9,  .17f, .38f, .75f,.075f,.90f}
+        {.47f,58,3.5f,27,3.5f, 250, 9.0f, .10f,.027f, .72f, .10f, .58f,.68f, 3,5,  .36f, .75f, .30f,.14f,.60f},
+        {.33f,66,4.5f,34,4.5f, 330,11.5f, .07f,.016f, .47f, .08f, .70f,.82f, 3,7,  .24f, .52f, .55f,.10f,.80f},
+        {.24f,74,5.5f,40,6.0f, 400,13.5f, .05f,.010f, .36f, .06f, .78f,.90f, 4,9,  .17f, .38f, .75f,.075f,.90f}
     };
     return table[clampInt(skill,0,3)];
 }
