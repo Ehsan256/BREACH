@@ -278,7 +278,7 @@ int runEvolutionFunTests(Game&) {
     g.pvpm.t=20;g.pvpDamage(me,77,170,false,g.player.pos,W_KATANA);check("in other modes the katana finisher still kills at once and no fun rule runs",!g.pvpm.find(77)->alive&&!g.evoFunOn()&&g.evoFunSpeed(me)==1&&g.evoFunGravity(me)==1);
     g.pvpStop();
     if(std::getenv("MW4_EVO_FUN_ALLMAPS"))for(int i=0;i<mapDefCount();i++){const auto* d=&mapDef(i);const auto* rules=pvpRulesForMap(i);if(!rules||!rules->supports(PVP_EVOLUTION))continue;
-        g.mapIndex=i;g.buildLevel();g.resetGame();g.state=ST_PLAY;g.pvpBotCount=0;g.pvpStart(PVP_EVOLUTION);check("box places on "+std::string(d->key)+": "+std::to_string(g.evoFun.spots.size()),g.evoFun.spots.size()>=2);g.pvpStop();}
+        g.mapIndex=i;g.buildLevel();g.resetGame();g.state=ST_PLAY;g.pvpBotCount=0;g.pvpStart(PVP_EVOLUTION);check("box places on "+std::string(d->key)+": "+std::to_string(g.evoFun.spots.size()),g.evoFun.spots.size()>=3);g.pvpStop();}
     g_set=settings;prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=ro;
     logLine("[evolutionfun] %d passed, %d failed",passed,failed);return failed;
 }

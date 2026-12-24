@@ -276,7 +276,7 @@ void Game::evoFunDrawHud(){
     }
     evoFunDrawFeed();
     // One slot for large things, between the ladder and the crosshair.
-    const float y=std::min(std::max(L[HE_STATUS].y+156*ui,H*.225f),L[HE_RETICLE].y-92*ui);
+    const float y=std::min(std::max(L[HE_STATUS].y+156*ui,H*.225f),H*.5f-146*ui);
     if(box.phase==EVB_ROLL&&box.opener==me&&player.health>0)evoFunDrawRoulette(y);
     else if(evoMsg.showing(gameTime))evoFunDrawCard(evoMsg.card,gameTime-evoMsg.cardAt,y);
 }

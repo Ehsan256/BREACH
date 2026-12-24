@@ -1758,7 +1758,7 @@ private:
     void evoFunOnKill(const PvpKillResult& kr,int event,int killer,int victim,int weapon,bool head);
     float evoFunAbsorb(int victim,float damage);
     bool evoFunWalk(const Vec3& from,const Vec3& to,Vec3& at) const;
-    bool evoFunOpenFloor(const Vec3& p) const;
+    bool evoFunOpenFloor(const Vec3& p,float room=1.1f) const;
     void evoFunBuildSpots();
     void evoFunPlace(int id,const Vec3& pos,float yaw);
     void evoFunSwap(int id);

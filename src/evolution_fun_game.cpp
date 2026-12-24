@@ -67,12 +67,12 @@ bool Game::evoFunWalk(const Vec3& from,const Vec3& to,Vec3& at)const{
     }
     return true;
 }
-bool Game::evoFunOpenFloor(const Vec3& p)const{
+bool Game::evoFunOpenFloor(const Vec3& p,float room)const{
     for(int i=0;i<10;i++){
-        const float a=i*PI/5;const Vec3 q=p+Vec3(std::sin(a)*1.1f,0,std::cos(a)*1.1f);
+        const float a=i*PI/5;const Vec3 q=p+Vec3(std::sin(a)*room,0,std::cos(a)*room);
         if(std::fabs(groundHeightAt(q.x,q.z,.3f,p.y,.2f)-p.y)>.25f||circleBlocked(q.x,q.z,p.y,.3f,1.9f,0)||trav.waterAt(q))return false;
     }
-    return !circleBlocked(p.x,p.z,p.y,1.f,1.9f,0)&&ceilingHeightAt(p.x,p.z,.5f,p.y+.05f)>p.y+2.4f;
+    return !circleBlocked(p.x,p.z,p.y,room-.1f,1.9f,0)&&ceilingHeightAt(p.x,p.z,.5f,p.y+.05f)>p.y+2.4f;
 }
 void Game::evoFunBuildSpots(){
     if(!pvpm.rules)return;
@@ -80,18 +80,21 @@ void Game::evoFunBuildSpots(){
     if(spawn.empty())for(int team=0;team<2;team++)for(const auto& p:pvpm.rules->team[team])spawn.push_back(p.pos);
     if(spawn.empty())return;
     std::vector<Vec3> covered;
+    // Roomy places first; container yards and mazes get closer ones, so every arena has its box.
+    for(int tight=0;tight<3&&evoFun.spots.size()+covered.size()<4;tight++)
     for(int attempt=0;attempt<220&&evoFun.spots.size()<14;attempt++){
+        const float fromSpawn=tight==0?3.5f:tight==1?2.f:1.2f,between=tight==0?8.f:4.5f;
         Vec3 at=spawn[evoFun.roll((unsigned)spawn.size())];
         const int legs=1+(int)evoFun.roll(3);float heading=evoFun.roll(6283)*.001f;bool ok=false;
         for(int leg=0;leg<legs;leg++){
-            const float step=5.f+evoFun.roll(600)*.01f;Vec3 next;
+            const float step=(tight?1.5f:5.f)+evoFun.roll(tight?500:600)*.01f;Vec3 next;
             if(evoFunWalk(at,at+Vec3(std::sin(heading)*step,0,std::cos(heading)*step),next)){at=next;ok=true;}
             heading+=.6f+evoFun.roll(200)*.01f;
         }
-        if(!ok||!evoFunOpenFloor(at))continue;
+        if(!ok||!evoFunOpenFloor(at,tight==2?.75f:1.1f))continue;
         bool apart=true;
-        for(const auto& s:spawn)if(length2(at-s)<3.5f*3.5f)apart=false;
-        for(const auto& s:evoFun.spots)if(length2(at-s)<8.f*8.f)apart=false;
+        for(const auto& s:spawn)if(length2(at-s)<fromSpawn*fromSpawn)apart=false;
+        for(const auto* list:{&evoFun.spots,&covered})for(const auto& s:*list)if(length2(at-s)<between*between)apart=false;
         if(!apart)continue;
         // Open sky looks best for a falling box; roofed places are the fallback.
         if(ceilingHeightAt(at.x,at.z,.6f,at.y+.05f)>at.y+15)evoFun.spots.push_back(at);else covered.push_back(at);
