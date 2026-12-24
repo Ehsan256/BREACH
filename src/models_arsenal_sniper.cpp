@@ -99,7 +99,7 @@ ArsenalModel buildSniper(int n,int lod){
  {
   auto& m=arPart(out,"Stock",classic?ARS_POLYMER:ARS_METAL).mesh;
   if(classic){
-   extrude(m,Mat4(),{Sec(-.044f,n==1?.036f:.035f,.074f,0,-.019f,3),Sec(-.14f,.033f,.064f,0,-.006f,3),Sec(rear+.045f,.023f,.030f,0,-.032f,3),Sec(rear-.04f,.033f,.030f,0,-.024f,3)},24,wood,.30f);
+   extrude(m,Mat4(),{Sec(-.034f,n==1?.036f:.035f,.074f,0,-.019f,3),Sec(-.14f,.033f,.064f,0,-.006f,3),Sec(rear+.045f,.023f,.030f,0,-.032f,3),Sec(rear-.04f,.033f,.030f,0,-.024f,3)},24,wood,.30f);
    arBlock(m,{0,.043f,-.16f},{.050f,.026f,n==1?.17f:.15f},wood*.9f,.008f);
    if(n==1&&lod==0)for(int side:{-1,1})cyl(m,basisZ({side*.034f,-.025f,-.10f},{float(side),0,0}),0,.004f,.009f,metal,16,.001f);
   }else if(chassis||compact||marksman){

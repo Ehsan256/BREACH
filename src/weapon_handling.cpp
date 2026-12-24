@@ -33,7 +33,7 @@ const float KATANA_LEFT_Z=.062f, KATANA_RIGHT_Z=-.112f;
 float lmgMagazineContactX(int w) {
     if(isExpansionWeapon(w))return w==W_EXP_LONGHORN?-.027f:w==W_EXP_CITADEL?-.067f:-.075f;
     // Outer rib/hub faces at the grasp height, including the future sixth box.
-    const float contact[]={-.070f,-.085f,-.069f,-.070f,-.041f,-.094f};
+    const float contact[]={-.064f,-.080f,-.069f,-.064f,-.041f,-.088f};
     return contact[clampInt(w-W_ARSENAL_LMG_01,0,5)];
 }
 const RightSock& rightSock(int w) {
@@ -320,7 +320,7 @@ const Geo& geoFor(int w) {
             g[w].grabP=d.magazineSeat+Vec3(0,-.018f,0);g[w].chargeP=d.charge;g[w].reach=isArsenalHandgun(w)?.70f:1.05f;
             if(isArsenalRevolver(w)){g[w].seatTilt=0;g[w].grabP=d.magazineSeat+Vec3(-.105f,0,.08f);g[w].grabR={};g[w].slideTravel=0;}
             if(isSingleLoadLauncher(w)){g[w].roundsMag=true;g[w].grabP=d.magazineSeat;g[w].grabR={};g[w].reach=1.10f;}
-            if(w==W_ARSENAL_SP_02)g[w].grabP=d.magazineSeat+Vec3(.067f,0,0);
+            if(w==W_ARSENAL_SP_02)g[w].grabP=d.magazineSeat+Vec3(.062f,0,0);
             if(w==W_ARSENAL_SP_03)g[w].grabP=d.magazineSeat+Vec3(-.076f,0,0);
             if(w==W_ARSENAL_SP_04){g[w].grabP=d.magazineSeat+Vec3(-.050f,0,0);g[w].slideTravel=.006f;}
             if(isTubeFedShotgun(w)){g[w].roundsMag=true;g[w].grabP=d.magazineSeat;g[w].grabR={};}
@@ -479,7 +479,7 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             p.magazineContact={0,-.018f,0};
             if(isArsenalRevolver(w)){p.magazineContact={0,0,.045f};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=.020f;p.magazinePose=handPreset(HP_CUP);}
             if(isSingleLoadLauncher(w)){p.magazineContact={};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=.035f;}
-            if(w==W_ARSENAL_SP_02){p.magazineContact={.067f,0,0};p.magazineSocket.n0={-1,0,0};p.magazineSocket.radius=.035f;}
+            if(w==W_ARSENAL_SP_02){p.magazineContact={.062f,0,0};p.magazineSocket.n0={-1,0,0};p.magazineSocket.radius=.035f;}
             if(w==W_ARSENAL_SP_03){p.magazineContact={-.076f,0,0};p.magazineSocket.radius=.032f;p.magazinePose=handPreset(HP_CUP);}
             if(w==W_ARSENAL_SP_04){p.magazineContact={-.050f,0,0};p.magazineSocket.radius=.027f;}
             if(isArsenalLmg(w)) {
@@ -689,8 +689,9 @@ HandlingActionGrip handlingChargeGrip(int weapon,float slide) {
         grip.approach=.28f;grip.grasp=.58f;grip.release=.74f;grip.away=.95f;
     } else {
         // Side handles are part of the same translated action mesh used by
-        // first- and third-person rendering. The MP7 rear catch is stationary.
-        if(weapon!=W_MP7)grip.point.z+=slide;
+        // first- and third-person rendering. The MP7 rear catch is stationary,
+        // and so is the Cyclone handle: its action part is the barrel cluster.
+        if(weapon!=W_MP7&&weapon!=W_ARSENAL_SP_02)grip.point.z+=slide;
         // These are grip orientations about the measured handle contact, not
         // offsets to the handle or its animation. Tilt lets the forearm enter
         // diagonally from the support side; yaw raises the fingers for high

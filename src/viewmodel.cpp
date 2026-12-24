@@ -315,17 +315,19 @@ Track buildTrack(int wi, bool empty) {
         // Clip held above the open receiver, rounds pressed down, bolt returned.
         Vec3 feed=G.grabP,bolt=wi==W_GARAND?G.chargeP:Vec3(.075f,-.016f,-.49f);
         const Vec3 openHand=wi==W_KAR98?G.gripL:bolt;
+        // The Kar98k sits lower while loading so both hands stay under the crosshair.
+        const float drop=wi==W_KAR98?-.075f:0;
         add(K(RP_MAG_OUT,0));
-        add(K(RP_MAG_OUT,.45f).gr(.05f,-.08f,.12f).h(openHand).b(0,1));
-        add(K(RP_MAG_OUT,1).gr(.06f,-.10f,.16f).h(wi==W_KAR98?G.gripL:bolt+Vec3(0,0,.10f)).b(1,1));
-        add(K(RP_MAG_SWAP,.55f).gr(.06f,-.10f,.16f).h(-.25f,-.42f,-.25f).b(1,1));
+        add(K(RP_MAG_OUT,.45f).g(0,drop,0).gr(.05f,-.08f,.12f).h(openHand).b(0,1));
+        add(K(RP_MAG_OUT,1).g(0,drop,0).gr(.06f,-.10f,.16f).h(wi==W_KAR98?G.gripL:bolt+Vec3(0,0,.10f)).b(1,1));
+        add(K(RP_MAG_SWAP,.55f).g(0,drop,0).gr(.06f,-.10f,.16f).h(-.25f,-.42f,-.25f).b(1,1));
         // The feed socket is already9cm above the receiver. Keep the clip
         // approach close to it so the forearm does not sweep across the eye.
-        add(K(RP_MAG_SWAP,1).gr(.06f,-.10f,.16f).h(feed+Vec3(0,.07f,0)).b(1,1));
-        add(K(RP_MAG_IN,.5f).gr(.06f,-.10f,.16f).h(feed+Vec3(0,.025f,0)).b(1,1));
-        add(K(RP_MAG_IN,1).gr(.06f,-.10f,.16f).h(feed).b(1,1));
-        add(K(RP_CHARGE,.35f).h(wi==W_KAR98?G.gripL:bolt+Vec3(0,0,.08f)).b(1,1));
-        add(K(RP_CHARGE,.8f).h(openHand).b(0,0));
+        add(K(RP_MAG_SWAP,1).g(0,drop,0).gr(.06f,-.10f,.16f).h(feed+Vec3(0,.07f,0)).b(1,1));
+        add(K(RP_MAG_IN,.5f).g(0,drop,0).gr(.06f,-.10f,.16f).h(feed+Vec3(0,.025f,0)).b(1,1));
+        add(K(RP_MAG_IN,1).g(0,drop,0).gr(.06f,-.10f,.16f).h(feed).b(1,1));
+        add(K(RP_CHARGE,.35f).g(0,drop,0).h(wi==W_KAR98?G.gripL:bolt+Vec3(0,0,.08f)).b(1,1));
+        add(K(RP_CHARGE,.8f).g(0,drop*.5f,0).h(openHand).b(0,0));
         add(K(RP_RETURN,1));
     } else if (wi == W_M4) {
         // M4: cant the magwell into view, strip the STANAG, seat it firmly, then tap the bolt catch only when empty.
