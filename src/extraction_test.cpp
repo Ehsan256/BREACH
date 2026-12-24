@@ -527,7 +527,7 @@ int runExtractionNetTests(Game& g) {
         int rounds=std::min(3,EX_AMMO[w].cap);g.extractionAmmoGrant(hidAmmo,w,rounds);g.extractionAmmoGrant(cidAmmo,w,rounds);
     }
     for(int i=0;i<35;i++)tick();
-    int usable=0;for(int w=0;w<STANDARD_WEAPON_COUNT;w++)usable+=WEAPONS[w].kind!=1&&!isRemovedWeapon(w);
+    int usable=0;for(int w=0;w<STANDARD_WEAPON_COUNT;w++)usable+=WEAPONS[w].kind!=1&&!isHiddenWeapon(w);
     if(g.exAmmo.accounts[cidAmmo].special>=STANDARD_WEAPON_COUNT)usable++;
     bool networkInventory=true,networkReload=true,networkFire=true;int networkWeapons=0;
     for(int w=0;w<MODERN_WEAPON_COUNT;w++) {

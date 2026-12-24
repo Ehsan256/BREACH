@@ -8,14 +8,14 @@ namespace armory {
 void normalizeWeaponKeys(std::array<int,10>& keys) {
     bool used[WEAPON_CAP]={};
     for(int& w:keys) {
-        if(w<0||w>=WEAPON_CAP||!weaponMeta(w)||isWorldWarWeapon(w)||isSignatureWeapon(w)||(isEvolutionWeapon(w)||isExpansionWeapon(w))||used[w])w=-1;
+        if(w<0||w>=WEAPON_CAP||!weaponMeta(w)||isWorldWarWeapon(w)||isSignatureWeapon(w)||isEvolutionWeapon(w)||isHiddenWeapon(w)||used[w])w=-1;
         else used[w]=true;
     }
     for(int& w:keys)if(w<0)for(int candidate=0;candidate<WEAPON_COUNT;candidate++)
-        if(weaponMeta(candidate)&&!isWorldWarWeapon(candidate)&&!isSignatureWeapon(candidate)&&!isEvolutionWeapon(candidate)&&!isExpansionWeapon(candidate)&&!used[candidate]){w=candidate;used[w]=true;break;}
+        if(weaponMeta(candidate)&&!isWorldWarWeapon(candidate)&&!isSignatureWeapon(candidate)&&!isEvolutionWeapon(candidate)&&!isHiddenWeapon(candidate)&&!used[candidate]){w=candidate;used[w]=true;break;}
 }
 bool assignWeaponKey(std::array<int,10>& keys,int slot,int weapon) {
-    if(slot<0||slot>=10||!weaponMeta(weapon)||isWorldWarWeapon(weapon)||isSignatureWeapon(weapon)||isEvolutionWeapon(weapon)||isExpansionWeapon(weapon))return false;
+    if(slot<0||slot>=10||!weaponMeta(weapon)||isWorldWarWeapon(weapon)||isSignatureWeapon(weapon)||isEvolutionWeapon(weapon)||isHiddenWeapon(weapon))return false;
     normalizeWeaponKeys(keys);
     const int old=keys[slot];
     for(int i=0;i<10;i++)if(i!=slot&&keys[i]==weapon){keys[i]=old;break;}
@@ -91,18 +91,18 @@ const std::vector<WeaponMeta>& weaponDefs() {
         {W_EXP_FIREFLY,SMG,EVOLUTION_COLLECTION,-1},
         {W_EXP_RICOCHET,SMG,EVOLUTION_COLLECTION,-1},
         {W_EXP_HORNET,SMG,EVOLUTION_COLLECTION,-1},
-        {W_EXP_WHIRLWIND,SMG,EVOLUTION_COLLECTION,-1},
+        {W_EXP_WHIRLWIND,SMG,STANDARD,-1},
         {W_EXP_DOORBREAKER,SHOTGUN,EVOLUTION_COLLECTION,-1},
-        {W_EXP_JACKHAMMER,SHOTGUN,EVOLUTION_COLLECTION,-1},
+        {W_EXP_JACKHAMMER,SHOTGUN,STANDARD,-1},
         {W_EXP_SAWBUCK,SHOTGUN,EVOLUTION_COLLECTION,-1},
         {W_EXP_SENTINEL,SNIPER,EVOLUTION_COLLECTION,-1},
         {W_EXP_WHITEOUT,SNIPER,EVOLUTION_COLLECTION,-1},
-        {W_EXP_BLACKFIN,SNIPER,EVOLUTION_COLLECTION,-1},
+        {W_EXP_BLACKFIN,SNIPER,STANDARD,-1},
         {W_EXP_CITADEL,LMG,EVOLUTION_COLLECTION,-1},
         {W_EXP_CHAINSAW,LMG,EVOLUTION_COLLECTION,-1},
         {W_EXP_LONGHORN,LMG,EVOLUTION_COLLECTION,-1},
         {W_EXP_MANTICORE,LAUNCHER,EVOLUTION_COLLECTION,-1},
-        {W_EXP_FUSEBOX,LAUNCHER,EVOLUTION_COLLECTION,-1},
+        {W_EXP_FUSEBOX,LAUNCHER,STANDARD,-1},
         {W_FLINTKNOCK,PISTOL,STANDARD,-1}
     };
     return defs;
@@ -187,7 +187,7 @@ bool eligible(int w, int op, bool ww, int team) {
     const auto* m = weaponMeta(w);
     if (!m) return false;
     if (ww) return m->collection == WORLD_WAR_II && (team == 0 || team == 1) && worldWarCanUseWeapon(w, team);
-    if (isRemovedWeapon(w)) return false;
+    if (isHiddenWeapon(w)) return false;
     return m->collection == STANDARD || (m->collection == SIGNATURE && op == m->operatorId);
 }
 Inventory::Inventory() {
@@ -377,7 +377,7 @@ bool isSidearm(int weapon) {
 }
 bool loadoutGun(int w) {
     const auto* m = weaponMeta(w);
-    return m && !isRemovedWeapon(w) && m->category != MELEE && m->collection != WORLD_WAR_II && m->collection != EVOLUTION_COLLECTION;
+    return m && !isHiddenWeapon(w) && m->category != MELEE && m->collection != WORLD_WAR_II && m->collection != EVOLUTION_COLLECTION;
 }
 bool explosive(int w) {
     const auto* m = weaponMeta(w);

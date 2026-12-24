@@ -6,32 +6,19 @@
 #include <chrono>
 #include <cstdint>
 
-// Evolution-only roster trim; every gun stays available wherever it was before.
+// Every gun in play takes part except the finale's katana and the Flint-Knock.
 bool pvpEvolutionGunEligible(int weapon) {
     // The Flint-Knock stays a loadout gun: its launch and one-ball reload
     // would change the ladder every other stage was balanced around.
     if(weapon<0||weapon>=WEAPON_COUNT||weapon==W_KATANA||weapon==W_FLINTKNOCK)return false;
-    if(isExpansionWeapon(weapon)||isRemovedWeapon(weapon))return false;
-    switch(weapon) {
-        // Near-identical siblings; the rest of each family stays.
-        case W_ARSENAL_AR_01: case W_ARSENAL_AR_03: case W_ARSENAL_AR_05:
-        case W_ARSENAL_AR_07: case W_ARSENAL_AR_09: case W_ARSENAL_AR_10:
-        case W_ARSENAL_SMG_01: case W_ARSENAL_SMG_02: case W_ARSENAL_SMG_04:
-        case W_ARSENAL_SMG_07: case W_ARSENAL_SMG_08:
-        case W_ARSENAL_SG_01: case W_ARSENAL_SG_03: case W_ARSENAL_SG_05:
-        case W_ARSENAL_SR_01: case W_ARSENAL_SR_03: case W_ARSENAL_SR_06:
-        case W_ARSENAL_LMG_01: case W_ARSENAL_LMG_04:
-        case W_ARSENAL_SP_02:
-        // Javelin: its reflex sight draws no reticle (dots are firearm-only).
-        case W_ARSENAL_SP_01: return false;
-        default: return true;
-    }
+    return !isHiddenWeapon(weapon);
 }
 
 namespace {
 std::array<int,PVP_EVOLUTION_MAX_STAGES> evolutionOrder(unsigned seed,int count=20) {
     count=pvpEvolutionGunCount(count);
     std::array<int,PVP_EVOLUTION_MAX_STAGES> order;order.fill(W_KATANA);
+    std::array<bool,WEAPON_COUNT> used{};
     for(int rotation=0;rotation<PVP_EVOLUTION_ROTATIONS;rotation++) {
         std::array<int,WEAPON_COUNT> pool{};int n=0;
         for(int weapon=0;weapon<WEAPON_COUNT;weapon++)if(pvpEvolutionGunEligible(weapon))pool[n++]=weapon;
@@ -42,8 +29,13 @@ std::array<int,PVP_EVOLUTION_MAX_STAGES> evolutionOrder(unsigned seed,int count=
         auto draw=[&](){rng+=0x9e3779b9u;unsigned z=rng;
             z=(z^(z>>16))*0x21f0aaadu;z=(z^(z>>15))*0x735a2d97u;return z^(z>>15);};
         for(int i=n-1;i>0;i--)std::swap(pool[i],pool[draw()%unsigned(i+1)]);
+        // Guns the match has not seen yet come first, so two rotations of 20 are 40 different guns.
+        // A longer rotation runs out of them and fills up with repeats, mixed in among the new guns.
+        std::stable_partition(pool.begin(),pool.begin()+n,[&](int weapon){return !used[weapon];});
+        const int fresh=(int)std::count_if(pool.begin(),pool.begin()+n,[&](int weapon){return !used[weapon];});
+        if(fresh<count)for(int i=count-1;i>0;i--)std::swap(pool[i],pool[draw()%unsigned(i+1)]);
         if(rotation&&pool[0]==order[rotation*count-1])std::swap(pool[0],pool[1]);
-        for(int i=0;i<count;i++)order[rotation*count+i]=pool[i];
+        for(int i=0;i<count;i++){order[rotation*count+i]=pool[i];used[pool[i]]=true;}
     }
     return order;
 }

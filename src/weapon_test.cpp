@@ -1745,7 +1745,7 @@ int Game::runReloadTests() {
         int savedSkin=g_set.skin, savedEnemyNetId=nextEnemyNetId;
         bool owners=true,cycle=true;
         for(int skin=0;skin<SKIN_COUNT;skin++) {
-            auto allowedFor=[&](int i){return (i<STANDARD_WEAPON_COUNT || i==signatureWeapon(skin) || isArsenalWeapon(i) || i==W_FLINTKNOCK) && !isRemovedWeapon(i) && !isExpansionWeapon(i);};
+            auto allowedFor=[&](int i){return (i<STANDARD_WEAPON_COUNT || i==signatureWeapon(skin) || isArsenalWeapon(i) || i==W_FLINTKNOCK) && !isHiddenWeapon(i);};
             int seen[WEAPON_COUNT]={}, w=W_M4, wheelCount=0, last=0;
             for(int i=0;i<WEAPON_COUNT;i++)if(allowedFor(i)){wheelCount++;last=i;}
             for(int n=0;n<wheelCount;n++) { seen[w]++; w=nextOperatorWeapon(w,1,skin); }
@@ -1823,7 +1823,7 @@ int Game::runReloadTests() {
     {
         const UpgLevels savedLevels=g_upgLocal;
         for(int wi=PRE_ARSENAL_WEAPON_COUNT;wi<WEAPON_COUNT;wi++) {
-            if(isRemovedWeapon(wi))continue;   // retired guns cannot be equipped
+            if(isHiddenWeapon(wi))continue;   // hidden guns cannot be equipped
             g_upgLocal.lvl[wi]=0;
             bool finite=true;
             for(int mode=0;mode<5;mode++) {

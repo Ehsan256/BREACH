@@ -1136,7 +1136,7 @@ void Game::drawHUD(const Mat4& vp) {
                 hud.centered(fontSmall,x+cell*.5f,SL.y+5*ui,sc,selected?C_WHITE:C_DIM,label);
             }
         } else if(pvpEvolutionOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"EVOLUTION / ASSIGNED WEAPON");
-        if(deathRaceOn()&&!loadoutCarryActive())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"X / ALL "+num(WEAPON_COUNT)+" WEAPONS  -  SCROLL TO SELECT");
+        if(deathRaceOn()&&!loadoutCarryActive())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"X / ALL "+num(weaponRows())+" WEAPONS  -  SCROLL TO SELECT");
         if(rocketArenaOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"RPG-7 ONLY / UNLIMITED RESERVE");
         for (int row=0;!christmasOn()&&!huntOn()&&!pvpEvolutionOn()&&!deathRaceOn()&&!rocketArenaOn()&&row<weaponRows();row++) {
             int i=weaponSlot(row);

@@ -56,7 +56,9 @@ inline int signatureWeapon(int skin) { return STANDARD_WEAPON_COUNT + (skin >= 0
 inline bool isSignatureWeapon(int w) { return w >= STANDARD_WEAPON_COUNT && w < MODERN_WEAPON_COUNT; }
 // Roster rules live in weapon_roster.cpp: this header is pulled in by game.h (~310 sources),
 // so retiring or unlocking a weapon there recompiles one file instead of the whole engine.
-bool isRemovedWeapon(int w);
+bool isHiddenWeapon(int w);      // out of play everywhere; the ID stays reserved for saves and the network
+int playableWeaponCount();       // every gun that is not hidden, in ID order (Death Race and Christmas offer all of them)
+int playableWeapon(int row);     // -1 past the end
 bool operatorCanUseWeapon(int w, int skin);
 int nextOperatorWeapon(int w, int dir, int skin);
 // rows 0..9 are the standard guns, row 10 the operator's signature, row 11 the RPG
