@@ -21,11 +21,11 @@ void Game::infectionExtrasUpdate(float dt){
         infectionCast={};infectionChainOwner=infectionChainPellets=0;infectionBoxSentAt=-10;
         infectionWarpApplied.clear();infectionWarpPending.clear();infectionCampAnchor.clear();
         infectionChainTrail.clear();infectionExtrasSeen.clear();
-        infectionCampNotice=0;infectionWasParanoid=false;infectionPhantomAt=0;paranoiaBeatAt=0;
+        infectionCampNotice=0;infectionWasParanoid=false;infectionPhantomUntil=0;paranoiaBeatAt=0;
     }
     if(!infectionOn())return;
     const bool active=pvpm.infection.phase==INFECTION_ACTIVE&&!pvpm.over;
-    if(!active){infectionCampNotice=0;infectionWasParanoid=false;}
+    if(!active){infectionCampNotice=0;infectionWasParanoid=false;infectionPhantomUntil=0;}
     if(net.isHost()){
         // Acknowledgements first, so a relocated owner is released this tick.
         for(auto i=net.evModeIn.begin();i!=net.evModeIn.end();){
@@ -93,12 +93,59 @@ bool Game::infectionCampLights(int id) const {
     return infectionOn()&&(pvpm.infection.extras&IXR_CAMP_LIGHTS)&&pvpm.infectionCampTime(id)>=INFECTION_CAMP_START;
 }
 
+// Paranoia exists only on the screen of the one who has it. Nothing below reaches the match rules.
+bool Game::infectionParanoia() const {
+    const auto* me=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
+    return living(me)&&me->team==INFECTION_SURVIVOR&&!pvpm.over&&pvpm.infection.phase==INFECTION_ACTIVE&&pvpm.t<infectionPhantomUntil;
+}
+
+bool Game::infectionPhantom(int id) const {
+    if(id==pvpLocalId()||!infectionParanoia())return false;
+    const auto* p=pvpm.find(id);
+    return p&&p->present&&(p->team==INFECTION_SURVIVOR||infectionShapeHuman(id));
+}
+
+// A teammate borrows the form of an infected who is really in this match, so an
+// unfamiliar monster never gives it away. plain: forms without a pose of their own.
+int Game::infectionPhantomKind(int id,bool plain) const {
+    int kinds[INFECTION_CLASS_COUNT],count=0;
+    for(const auto& p:pvpm.pl)if(p.present&&p.connected&&p.team==INFECTION_INFECTED&&!infectionShapeHuman(p.id)){
+        const int kind=p.infection.kind;
+        const bool simple=kind==INFECTION_RUNNER||kind==INFECTION_SPITTER||kind==INFECTION_BRUTE;
+        if((simple||(!plain&&(kind==INFECTION_SCREAMER||kind==INFECTION_TELEPORTER||kind==INFECTION_SWAPPER||kind==INFECTION_LEASH)))&&
+           std::find(kinds,kinds+count,kind)==kinds+count)kinds[count++]=kind;
+    }
+    if(!count)return INFECTION_RUNNER;
+    std::sort(kinds,kinds+count); // the same body for the whole ten seconds
+    return kinds[unsigned(id*7+pvpm.epoch)%unsigned(count)];
+}
+
+// Shooting a phantom looks and sounds like shooting an infected. No damage is ever sent.
+bool Game::infectionPhantomShot(const Vec3& ro,const Vec3& dir,float reach,Vec3& end) {
+    if(!infectionParanoia())return false;
+    float best=reach;bool head=false,hit=false;
+    for(const auto& p:net.players())if(!p.local&&p.alive&&infectionPhantom(p.id)){
+        float t=0;bool h=false;
+        if(rayPeer(p,{p.rx,p.ry,p.rz},p.rYaw,ro,dir,best,t,h)&&t>.05f){best=t;head=h;hit=true;}
+    }
+    for(const auto& e:enemies)if(e.pvpBotId&&e.alive&&infectionPhantom(e.pvpBotId)){
+        const AABB body{e.pos+Vec3(-.38f,0,-.38f),e.pos+Vec3(.38f,1.55f,.38f)},crown{e.pos+Vec3(-.2f,1.55f,-.2f),e.pos+Vec3(.2f,1.94f,.2f)};
+        float a=0,b=0;
+        if(rayAABB(ro,dir,body,a,b)&&a>.05f&&a<best){best=a;head=false;hit=true;}
+        if(rayAABB(ro,dir,crown,a,b)&&a>.05f&&a<best){best=a;head=true;hit=true;}
+    }
+    if(!hit)return false;
+    end=ro+dir*best;
+    addImpact(end,-dir,true);
+    hudFxHitmarker(head,false);
+    if(gameTime-hfx.lastHitSnd>.045f){hfx.lastHitSnd=gameTime;hudFxHitConfirm(head,false,false);}
+    return true;
+}
+
 bool Game::infectionPhantomBot(const Enemy& e,Enemy& view) const {
-    if(!e.pvpBotId||!e.alive||e.zombie||!infectionOn()||pvpm.over||!pvpm.infectionParanoid(pvpLocalId()))return false;
-    const auto* bot=pvpm.find(e.pvpBotId);
-    if(!bot||!bot->alive||bot->team!=INFECTION_SURVIVOR)return false;
+    if(!e.pvpBotId||e.zombie||!infectionPhantom(e.pvpBotId))return false;
     // Drawing only, and no state of its own: the stride and speed come from the real bot.
-    view=e;view.zombie=true;view.creature=XC_HUNTER;view.operatorWeapon=view.operatorId=-1;view.faceId=0;view.scale=.92f;
+    view=e;view.zombie=true;view.creature=infectionClassDef(infectionPhantomKind(e.pvpBotId,true)).creature;if(view.creature<0)view.creature=XC_HUNTER;view.operatorWeapon=view.operatorId=-1;view.faceId=0;view.scale=.92f;
     view.knightmareForm=view.flightForm=false;
     view.animReach=smoothstepf(.08f,2.5f,std::max(0.f,e.animSpd));view.walkPhase=e.animPhase;
     view.animHitS=clampf(e.hitFlash/.18f,0,1);view.animAim=view.animLean=view.animLeanF=0;view.animCrouch=.08f;
@@ -286,7 +333,11 @@ void Game::infectionExtrasPresent(){
         addFeed("YOU HAVE BEEN HERE TOO LONG / LIGHTS ARE FAILING",{1,.72f,.3f});
         audio.play(SND_ENERGY,.4f,0,.5f);audio.play(SND_HEARTBEAT,.5f,0,.85f);
     }
-    const bool paranoid=pvpm.infectionParanoid(me);
+    // Once it starts it runs its full ten seconds, even for a camper who walks away.
+    if(pvpm.infectionParanoid(me)&&pvpm.t>=infectionPhantomUntil)
+        infectionPhantomUntil=pvpm.t+INFECTION_PARANOIA_SECONDS-std::fmod(pvpm.infectionCampTime(me),infectionParanoiaPeriod(pvpm.infection.extras));
+    if(const auto* self=pvpm.find(me);!living(self)||self->team!=INFECTION_SURVIVOR||pvpm.infectionBoosted(me))infectionPhantomUntil=0;
+    const bool paranoid=infectionParanoia();
     if(paranoid&&!infectionWasParanoid){
         addFeed("PARANOIA / TRUST NOBODY",{.78f,.6f,1});
         audio.play(SND_ENERGY,.3f,-.6f,.35f);audio.play(SND_ENERGY,.22f,.6f,.42f); // whisper from both sides
@@ -306,7 +357,7 @@ void Game::infectionExtrasHud(){
     const auto* local=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
     if(!local||!local->alive||pvpm.over)return;
     const float u=hud720(float(width),float(height)),x=width*.5f;
-    if(pvpm.infectionParanoid(local->id)){
+    if(infectionParanoia()){
         const float pulse=.5f+.5f*std::sin(gameTime*2.6f);
         hud.rect(0,0,float(width),float(height),{.25f,.08f,.35f,(.07f+.03f*pulse)*g_set.fxScale});
         hud.centered(fontSmall,x,height*.275f,.46f*u,{.8f,.62f,1,1},"PARANOIA / TRUST NOBODY");

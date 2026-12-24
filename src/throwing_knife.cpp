@@ -299,7 +299,7 @@ void Game::updateKnives(float dt) {
                         k.alive = false; break;
                     }
                 }
-                if (wh) { knifeLand(k, stop, nw, false); break; }
+                if (wh) { knifeLand(k, stop, nw, nw.y > .7f); break; }   // the ground answers the ray too: lie on it, stick in walls
                 k.pos = b; k.vel = v; k.travelled += len;
                 const float floorY = groundHeightAt(b.x, b.z, 0.1f, b.y + 0.3f, 0.6f);
                 if (b.y <= floorY + 0.02f && v.y < 0) {

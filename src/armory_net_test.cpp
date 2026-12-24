@@ -32,8 +32,8 @@ int runArmoryNetTests(Game&) {
     check("Extraction allows a compatible optic, skin, charm and stickers with stock combat stats",netArmoryAllowed(extraction,ARMORY_NET_EXTRACTION,0,0)&&armory::resolve(extraction).damage==WEAPONS[W_M4].damage&&armory::resolve(extraction).magazine==WEAPONS[W_M4].magSize);
     {
         bool campaign=true,modern=true;
-        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++){armory::WeaponConfig gun;gun.weapon=w;campaign&=!netArmoryAllowed(gun,ARMORY_NET_EXTRACTION,0,0);modern&=netArmoryAllowed(gun,ARMORY_NET_MODERN,0,0)==(!isRemovedWeapon(w)&&!isExpansionWeapon(w));}
-        check("modern policy admits ordinary arsenal weapons, excludes Evolution-only and retired guns, and preserves campaign supply",campaign&&modern);
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++){armory::WeaponConfig gun;gun.weapon=w;campaign&=!netArmoryAllowed(gun,ARMORY_NET_EXTRACTION,0,0);modern&=netArmoryAllowed(gun,ARMORY_NET_MODERN,0,0)==(operatorCanUseWeapon(w,0)&&w!=W_RPG&&!isHiddenWeapon(w));}
+        check("modern policy admits every arsenal gun in play, excludes hidden guns, and preserves campaign supply",campaign&&modern);
     }
     bool noCombatMods=true;
     for(const auto& attachment:armory::attachmentDefs())if(attachment.slot!=armory::OPTIC&&armory::compatible(W_M4,attachment.slot,attachment.id)) {
@@ -44,13 +44,13 @@ int runArmoryNetTests(Game&) {
     check("non-head neck ceiling allows the actual 1.5 damage multiplier",std::fabs(netArmoryDamageCeiling(build,false)-armory::resolve(build).damage*1.5f)<.001f);
     check("Evolution accepts exactly the current stock stage",netArmoryAllowed(stock,ARMORY_NET_EVOLUTION,0,0,W_M4)&&!netArmoryAllowed(stock,ARMORY_NET_EVOLUTION,0,0,W_DEAGLE));
     bool newRoster=true;
-    for(int w=W_KESTREL;w<W_KESTREL+EVOLUTION_EXTRA_COUNT;++w){
+    for(int w=W_KESTREL;w<W_MARSHAL;++w){
         armory::WeaponConfig gun;gun.weapon=w;armory::WeaponConfig back;
         newRoster &= netArmoryDecode(netArmoryEncode(gun),back)&&back.weapon==w;
         newRoster &= netArmoryAllowed(gun,ARMORY_NET_EVOLUTION,0,0,w)&&!netArmoryAllowed(gun,ARMORY_NET_EVOLUTION,0,0,W_M4);
         newRoster &= !netArmoryAllowed(gun,ARMORY_NET_MODERN,0,0)&&!netArmoryAllowed(gun,ARMORY_NET_EXTRACTION,0,0)&&!netArmoryAllowed(gun,ARMORY_NET_WW2,0,0);
     }
-    check("all six new IDs round-trip and are allowed only at their assigned Evolution stage",newRoster);
+    check("the five Evolution-only IDs round-trip and are allowed only at their assigned Evolution stage",newRoster);
     armory::WeaponConfig period;period.weapon=W_GARAND;
     check("WWII validates faction and rejects modern guns",netArmoryAllowed(period,ARMORY_NET_WW2,0,0)&&!netArmoryAllowed(period,ARMORY_NET_WW2,0,1)&&!netArmoryAllowed(stock,ARMORY_NET_WW2,0,0)&&!netArmoryAllowed(period,ARMORY_NET_MODERN,0,0));
     armory::WeaponConfig signature;signature.weapon=W_BASTION;

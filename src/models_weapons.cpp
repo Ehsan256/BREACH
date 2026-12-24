@@ -5,6 +5,7 @@
 #include "models_evolution.h"
 #include "models_arsenal.h"
 #include "models_prims.h"
+#include "arsenal_hard.h"
 #include "classic_ak.h"
 
 #include <cmath>
@@ -242,32 +243,29 @@ void buildM4(MeshBuilder* b) {
         pil(BK, Vec3(0.0, 0.012f, -1.155f - i * 0.022f), Vec3(0.048f, 0.007f, 0.009f), rubber, 0.002f, 3.0f);
     cylz(BK, 0, .012f, -1.216f, -1.219f, .0145f, rubber * .20f, 16);
     // Rail-mounted 3x prism optic: a continuous hollow bore, annular rims and
-    // a large ocular. Glass is rendered separately so the world stays visible.
-    pil(BK, Vec3(0, .100f, -.510f), Vec3(.054f, .020f, .160f), black, .004f);
-    for (float z : {-.450f, -.570f}) {
-        pil(MT, Vec3(0, .112f, z), Vec3(.062f, .014f, .030f), parker, .003f);
-        cylX(MT, .101f, z, -.036f, .036f, .006f, metal, 12);
+    // a compact ocular around the sight line at y .150. Glass is rendered separately.
+    pil(BK, Vec3(0, .100f, -.492f), Vec3(.040f, .022f, .110f), black, .004f);
+    for (float z : {-.455f, -.530f}) {
+        pil(MT, Vec3(0, .113f, z), Vec3(.044f, .014f, .022f), parker, .003f);
+        cylX(MT, .104f, z, -.027f, .027f, .0045f, metal, 12);
     }
     MeshBuilder housing;
     housing.addLathe({Vec2(.046f,-.360f), Vec2(.049f,-.378f), Vec2(.049f,-.417f),
         Vec2(.047f,-.447f), Vec2(.052f,-.495f), Vec2(.059f,-.525f), Vec2(.059f,-.550f),
         Vec2(.050f,-.550f), Vec2(.044f,-.495f), Vec2(.038f,-.447f),
         Vec2(.037f,-.417f), Vec2(.037f,-.360f), Vec2(.046f,-.360f)}, 48, black, Vec3(), false, .08f);
+    const float slim = .70f;   // radius; the length behind the ocular is shortened too
     uint32_t base = (uint32_t)BK.vertices.size();
     for (Vertex v : housing.vertices) {
-        v.pos = Vec3(v.pos.x, .150f-v.pos.z, v.pos.y);
+        v.pos = Vec3(v.pos.x*slim, .150f-v.pos.z*slim, -.360f+(v.pos.y+.360f)*.82f);
         v.normal = Vec3(v.normal.x, -v.normal.z, v.normal.y);
         BK.vertices.push_back(v);
     }
     for (uint32_t index : housing.indices) BK.indices.push_back(base+index);
-    // Windage/elevation turrets and grip ribs stay outside the sight picture.
-    cylY(BK, 0, -.520f, .207f, .235f, .015f, black, 20, .002f);
-    cylX(BK, .150f, -.520f, .057f, .083f, .014f, black, 20, .002f);
-    for(int i=0;i<12;i++) {
-        float a=i*PI/6;
-        pil(MT,Vec3(std::cos(a)*.014f,.231f,-.520f+std::sin(a)*.014f),Vec3(.003f,.006f,.003f),parker,.001f);
-    }
-    tube(TN,{Vec3(0,.198f,-.445f),Vec3(0,.204f,-.485f)}, {.002f,.002f},Vec3(.45f,.12f,.08f),10);
+    // Windage/elevation turrets stay outside the sight picture.
+    cylY(BK, 0, -.470f, .181f, .199f, .010f, black, 20, .002f);
+    cylX(BK, .150f, -.470f, .031f, .049f, .010f, black, 20, .002f);
+    tube(TN,{Vec3(0,.183f,-.420f),Vec3(0,.185f,-.455f)}, {.0018f,.0018f},Vec3(.45f,.12f,.08f),10);
     // right hand on the pistol grip + camo forearm
     Vec3 hole(0.002f, -0.115f, -0.505f);
     Vec3 armD = normalize(Vec3(0.40f, -0.36f, 0.84f));
@@ -301,26 +299,23 @@ void m134SightHood(MeshBuilder& b) {
 void buildM134(MeshBuilder* b) {
     auto& MT = b[VMM_METAL]; auto& TN = b[VMM_TAN]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
     Vec3 metal = METAL, black = BLACK, steel = STEEL;
-    // main housing (rounded) and rear cap
-    cylz(MT, 0, 0.0f, -0.30f, -0.68f, 0.082f, metal, 28, 0.012f);
-    cylz(BK, 0, 0.0f, -0.24f, -0.31f, 0.072f, black, 24, 0.010f);
-    for (int i = 0; i < 4; i++) cylz(BK, 0, 0.0f, -0.36f - i * 0.065f, -0.375f - i * 0.065f, 0.0865f, black, 28, 0.002f);   // cooling rings
-    cylz(MT, 0, 0.0f, -0.68f, -0.72f, 0.092f, metal * 0.9f, 28, 0.008f);                        // front bulkhead
+    // Gear housing: a slim drum with a stepped rear cover, so the gun reads as a
+    // machine from behind instead of one fat cylinder.
+    cylz(MT, 0, 0.0f, -0.315f, -0.68f, 0.066f, metal, 32, 0.006f);
+    cylz(BK, 0, 0.0f, -0.290f, -0.32f, 0.057f, black * 1.35f, 32, 0.005f);
+    cylz(MT, 0, 0.0f, -0.268f, -0.295f, 0.034f, metal * 1.1f, 24, 0.005f);                       // rear bearing cap
+    for (int i = 0; i < 6; i++) { float a = i * PI / 3 + PI / 6; cylz(MT, std::cos(a) * .0465f, std::sin(a) * .0465f, -.285f, -.294f, .0055f, steel * .8f, 12, .001f); }
+    for (int i = 0; i < 4; i++) cylz(BK, 0, 0.0f, -0.36f - i * 0.065f, -0.372f - i * 0.065f, 0.0700f, black, 32, 0.002f);   // cooling rings
+    cylz(MT, 0, 0.0f, -0.68f, -0.715f, 0.075f, metal * 0.9f, 32, 0.006f);                       // front bulkhead
     // electric motor housing under the receiver
-    pil(BK, Vec3(0, -0.092f, -0.47f), Vec3(0.120f, 0.075f, 0.24f), black, 0.022f, 3.2f);
-    // carry handle arch
-    tube(BK, {Vec3(0, 0.070f, -0.31f), Vec3(0, 0.130f, -0.335f), Vec3(0, 0.158f, -0.40f), Vec3(0, 0.130f, -0.465f), Vec3(0, 0.070f, -0.49f)},
-         {0.0155f, 0.0145f, 0.0145f, 0.0145f, 0.0155f}, black, 10);
-    pil(MT, Vec3(0, 0.082f, -0.40f), Vec3(0.050f, 0.020f, 0.20f), metal, 0.008f, 3.2f);
-    // Receiver-mounted bridge keeps the optic above the carry handle. The old
-    // low, offset front post was behind that arch in ADS and had no rear sight.
-    for(int side:{-1,1})for(float z:{-.345f,-.425f}) {
-        pil(MT,{side*.054f,.130f,z},{.014f,.108f,.023f},metal*.72f,.003f);
-        cylX(MT,.085f,z,side*.043f,side*.066f,.005f,steel*.55f,12);
-    }
-    pil(BK,{0,.184f,-.385f},{.124f,.012f,.150f},black,.003f);
-    for(float z:{-.366f,-.398f,-.430f})pil(MT,{0,.191f,z},{.070f,.004f,.009f},metal*.65f,.001f);
-    pil(BK,{0,.190f,-.397f},{.052f,.008f,.074f},black,.003f);
+    pil(BK, Vec3(0, -0.080f, -0.47f), Vec3(0.096f, 0.068f, 0.24f), black, 0.014f, 3.6f);
+    // One machined pedestal carries the reflex sight. It replaces the carry handle and
+    // its four-legged bridge, which stood in the view like a table.
+    arsenal_hard::slab(MT,{{-.330f,.046f},{-.338f,.168f},{-.350f,.184f},{-.418f,.184f},{-.436f,.150f},{-.480f,.080f},{-.500f,.046f}},-.013f,.013f,metal*.80f,.004f);
+    arsenal_hard::slab(BK,{{-.352f,.074f},{-.356f,.150f},{-.402f,.150f},{-.436f,.074f}},-.0142f,.0142f,black,.001f);
+    arsenal_hard::plate(MT,{0,.062f,-.410f},{.044f,.018f,.190f},metal,.004f);
+    arsenal_hard::plate(BK,{0,.186f,-.380f},{.052f,.012f,.086f},black,.003f);
+    for(int side:{-1,1})cylX(MT,.186f,-.380f,side*.024f,side*.032f,.007f,steel*.55f,14);
     m134SightHood(BK);
     // Battery, windage screw and brightness buttons sit outside the window.
     cylX(BK,.221f,-.340f,.040f,.064f,.010f,black,16,.002f);
@@ -328,13 +323,14 @@ void buildM134(MeshBuilder* b) {
     for(float y:{.212f,.230f})pil(MT,{-.046f,y,-.340f},{.008f,.007f,.010f},metal*.75f,.001f);
     // ammo box + feed chute
     // (the box itself is the separate magazine mesh, see buildViewMagazine)
-    tube(TN, {Vec3(0.050f, -0.130f, -0.46f), Vec3(0.105f, -0.075f, -0.455f), Vec3(0.115f, 0.0f, -0.435f),
-              Vec3(0.090f, 0.062f, -0.41f), Vec3(0.050f, 0.088f, -0.40f)},
-         {0.020f, 0.020f, 0.020f, 0.020f, 0.018f}, TANC * 1.1f, 12);
+    tube(TN, {Vec3(0.048f, -0.130f, -0.46f), Vec3(0.088f, -0.080f, -0.455f), Vec3(0.098f, -0.015f, -0.445f),
+              Vec3(0.082f, 0.040f, -0.435f), Vec3(0.044f, 0.058f, -0.43f)},
+         {0.018f, 0.018f, 0.018f, 0.018f, 0.017f}, TANC * 1.1f, 12);
     for (int i = 0; i < 9; i++) {
         float f = i / 8.0f;
-        Vec3 c = lerp(Vec3(0.105f, -0.075f, -0.455f), Vec3(0.09f, 0.062f, -0.41f), f);
-        pil(MT, c + Vec3(0.012f, 0, 0), Vec3(0.008f, 0.012f, 0.044f), BRASS * 0.8f, 0.002f, 3.0f);
+        Vec3 c = lerp(Vec3(0.090f, -0.075f, -0.455f), Vec3(0.082f, 0.040f, -0.435f), f);
+        c.x += .010f * std::sin(f * PI);
+        pil(MT, c + Vec3(0.014f, 0, 0), Vec3(0.008f, 0.010f, 0.044f), BRASS * 0.8f, 0.002f, 3.0f);
     }
     // rear pistol grip (right hand) and trigger guard
     pil(BK, Vec3(0.012f, -0.185f, -0.50f), Vec3(0.050f, 0.125f, 0.072f), black, 0.016f, 3.2f, RX(-0.25f));
@@ -354,17 +350,17 @@ void buildM134(MeshBuilder* b) {
 // spinning barrel cluster; origin at the muzzle face of the housing, barrels extend toward -Z
 void buildM134Barrels(MeshBuilder& m) {
     Vec3 steel(0.62f, 0.64f, 0.68f), dark(0.20f, 0.21f, 0.23f), blue(0.28f, 0.30f, 0.34f);
-    const float R = 0.050f;
-    cylz(m, 0, 0, 0.0f, -0.62f, 0.030f, dark, 16);
+    const float R = 0.043f;
+    cylz(m, 0, 0, 0.0f, -0.60f, 0.022f, dark, 16);
     for (int i = 0; i < 6; i++) {
         float a = (float)i / 6.0f * 2.0f * PI;
         float bx = std::cos(a) * R, by = std::sin(a) * R;
-        cylz(m, bx, by, -0.01f, -0.62f, 0.0158f, steel, 14);
-        cylz(m, bx, by, -0.60f, -0.635f, 0.0205f, dark, 14, 0.004f);
-        cylz(m, bx, by, -0.62f, -0.625f, 0.0090f, Vec3(0.03f, 0.03f, 0.03f), 10);
+        cylz(m, bx, by, -0.01f, -0.62f, 0.0130f, steel, 16);
+        cylz(m, bx, by, -0.60f, -0.635f, 0.0160f, dark, 16, 0.003f);
+        cylz(m, bx, by, -0.634f, -0.6355f, 0.0085f, Vec3(0.03f, 0.03f, 0.03f), 10);
     }
     float zs[3] = {-0.02f, -0.30f, -0.58f};
-    for (int i = 0; i < 3; i++) cylz(m, 0, 0, zs[i], zs[i] - (i == 0 ? 0.045f : 0.030f), 0.073f, i == 2 ? blue : dark, 24, 0.006f);
+    for (int i = 0; i < 3; i++) cylz(m, 0, 0, zs[i], zs[i] - (i == 0 ? 0.040f : 0.022f), 0.0605f, i == 2 ? blue : dark, 28, 0.004f);
 }
 
 // ---------------------------------------------------------------- M24 sniper
@@ -498,7 +494,7 @@ void buildSPAS(MeshBuilder* b) {
     tube(BK, {Vec3(0, -0.030f, -0.04f), Vec3(0, -0.050f, -0.13f), Vec3(0, -0.040f, -0.22f)}, {0.011f, 0.010f, 0.010f}, black, 10);
     // receiver, heat shield, barrel, tube magazine
     exz(BK, {Sec(0.20f, .034f, .046f, 0, 0.010f, 3.2f), Sec(0.23f, .038f, .050f, 0, 0.010f, 3.2f), Sec(0.56f, .038f, .050f, 0, 0.010f, 3.2f),
-             Sec(0.60f, .034f, .044f, 0, 0.010f, 3.2f)}, black, 22);
+             Sec(0.60f, .030f, .042f, 0, 0.008f, 3.2f)}, black, 22);
     pil(MT, Vec3(0.0385f, 0.028f, -0.42f), Vec3(0.008f, 0.030f, 0.090f), metal, 0.003f, 3.4f);       // ejection port
     pil(BK, Vec3(0, -0.044f, -0.42f), Vec3(0.032f, 0.012f, 0.090f), DARK, 0.004f, 3.2f);               // loading port
     cylz(MT, 0, 0.034f, -0.58f, -1.05f, 0.0160f, steel, 16);
@@ -511,9 +507,25 @@ void buildSPAS(MeshBuilder* b) {
         pil(BK, Vec3(0, 0.0545f, -1.055f - i * 0.011f), Vec3(0.012f, 0.004f, 0.005f), Vec3(0.02f, 0.02f, 0.02f), 0.0004f, 3.0f);
     for (int i = 0; i < 6; i++) for (int sd : {-1, 1})
         pil(MT, Vec3(sd * 0.0208f, 0.034f, -0.64f - i * 0.04f), Vec3(0.003f, 0.012f, 0.020f), metal * 0.4f, 0.0006f, 3.0f);
-    // iron sights: ghost ring rear, post front (top y 0.082)
-    pil(BK, Vec3(0, 0.074f, -0.28f), Vec3(0.030f, 0.020f, 0.030f), black, 0.004f, 3.2f);
-    pil(BK, Vec3(0, 0.067f, -1.03f), Vec3(0.010f, 0.030f, 0.014f), black, 0.003f, 3.0f);
+    // iron sights: ghost ring rear, post between two ears in front (sight line y .100)
+    pil(BK, Vec3(0, .062f, -.28f), Vec3(.030f, .012f, .034f), black, .003f, 3.2f);
+    pil(BK, Vec3(0, .074f, -.28f), Vec3(.010f, .022f, .012f), black, .002f, 3.0f);
+    for (int i = 0; i < 20; i++) {
+        const float t = i * PI / 10, u = (i + 1) * PI / 10;
+        tube(BK, {Vec3(std::cos(t) * .0150f, .100f + std::sin(t) * .0150f, -.28f), Vec3(std::cos(u) * .0150f, .100f + std::sin(u) * .0150f, -.28f)},
+             {.0030f, .0030f}, black, 8);
+    }
+    pil(BK, Vec3(0, .058f, -1.03f), Vec3(.022f, .012f, .030f), black, .003f, 3.0f);
+    pil(MT, Vec3(0, .078f, -1.03f), Vec3(.0042f, .040f, .006f), metal, .001f, 3.0f);      // front post (top y .098)
+    for (int sd : {-1, 1}) pil(BK, Vec3(sd * .0115f, .082f, -1.03f), Vec3(.0035f, .044f, .016f), black, .001f, 3.0f, RZ(sd * -.14f));
+    // receiver detail: top ridges, side rails, pins and the charging handle
+    for (int i = 0; i < 9; i++) pil(MT, Vec3(0, .0615f, -.33f - i * .024f), Vec3(.026f, .004f, .011f), metal * .8f, .001f, 3.0f);
+    for (int sd : {-1, 1}) {
+        pil(MT, Vec3(sd * .0372f, .030f, -.33f), Vec3(.004f, .006f, .16f), metal * .9f, .001f, 3.4f);
+        pil(MT, Vec3(sd * .0372f, -.012f, -.40f), Vec3(.004f, .005f, .30f), metal * .55f, .001f, 3.4f);
+        for (float z : {-.25f, -.36f, -.54f}) cylX(MT, -.022f, z, sd * .035f, sd * .0395f, .0050f, steel * 1.3f, 10);
+    }
+    cylX(MT, .030f, -.47f, .036f, .060f, .0070f, steel * 1.4f, 10, .002f);
     // pistol grip + trigger guard
     pil(BK, Vec3(0, -0.100f, -0.405f), Vec3(0.040f, 0.140f, 0.062f), black, 0.014f, 3.2f, RX(-0.28f));
     pil(BK, Vec3(0, -0.060f, -0.45f), Vec3(0.036f, 0.030f, 0.12f), black, 0.008f, 3.2f);
@@ -570,9 +582,10 @@ void buildM320(MeshBuilder* b) {
     auto& MT = b[VMM_METAL]; auto& TN = b[VMM_TAN]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
     Vec3 black = BLACK, metal = METAL;
     // stock + receiver
-    exz(TN, {Sec(0.02f, .030f, .070f, 0, -0.012f, 3.0f), Sec(0.10f, .030f, .060f, 0, -0.008f, 3.0f), Sec(0.22f, .028f, .048f, 0, -0.002f, 3.0f),
+    // The stock stays low: it lies right under the eye when aiming.
+    exz(TN, {Sec(0.02f, .024f, .052f, 0, -0.034f, 3.0f), Sec(0.10f, .024f, .046f, 0, -0.026f, 3.0f), Sec(0.22f, .026f, .042f, 0, -0.008f, 3.0f),
              Sec(0.32f, .028f, .044f, 0, 0.0f, 3.0f)}, TANC * 0.85f, 20);
-    pil(BK, Vec3(0, -0.010f, -0.012f), Vec3(0.064f, 0.130f, 0.020f), black, 0.008f, 3.4f);
+    pil(BK, Vec3(0, -0.034f, -0.012f), Vec3(0.050f, 0.108f, 0.020f), black, 0.008f, 3.4f);
     exz(BK, {Sec(0.30f, .036f, .050f, 0, 0.004f, 3.2f), Sec(0.33f, .040f, .054f, 0, 0.004f, 3.2f), Sec(0.50f, .040f, .054f, 0, 0.004f, 3.2f),
              Sec(0.535f, .036f, .050f, 0, 0.004f, 3.2f)}, black, 22);
     pil(MT, Vec3(0.041f, 0.010f, -0.43f), Vec3(0.008f, 0.040f, 0.060f), metal, 0.003f, 3.2f);          // latch
@@ -583,10 +596,10 @@ void buildM320(MeshBuilder* b) {
     pil(BK, Vec3(0, -0.062f, -0.43f), Vec3(0.038f, 0.034f, 0.12f), black, 0.008f, 3.2f);
     tube(BK, {Vec3(0, -0.064f, -0.50f), Vec3(0, -0.100f, -0.488f), Vec3(0, -0.108f, -0.440f), Vec3(0, -0.074f, -0.412f)},
          {0.0045f, 0.0045f, 0.0045f, 0.0045f}, black, 8);
-    // flip-up leaf sight on the receiver (rear of the sight line, top y 0.082)
+    // flip-up leaf sight on the receiver (rear of the sight line, top y 0.126)
     pil(BK, Vec3(0, 0.060f, -0.36f), Vec3(0.030f, 0.012f, 0.050f), black, 0.003f, 3.2f);
-    pil(BK, Vec3(0.011f, 0.073f, -0.36f), Vec3(0.007f, 0.030f, 0.012f), black, 0.002f, 3.0f);
-    pil(BK, Vec3(-0.011f, 0.073f, -0.36f), Vec3(0.007f, 0.030f, 0.012f), black, 0.002f, 3.0f);
+    pil(BK, Vec3(0.011f, 0.092f, -0.36f), Vec3(0.006f, 0.068f, 0.010f), black, 0.002f, 3.0f);
+    pil(BK, Vec3(-0.011f, 0.092f, -0.36f), Vec3(0.006f, 0.068f, 0.010f), black, 0.002f, 3.0f);
     // right hand on the pistol grip
     Vec3 hole(0.002f, -0.112f, -0.380f);
     Vec3 armD = normalize(Vec3(0.40f, -0.36f, 0.84f));
@@ -601,7 +614,7 @@ void buildM320Barrel(MeshBuilder& m) {
     cylz(m, 0, 0.006f, -0.01f, -0.06f, 0.0345f, metal, 24, 0.004f);                           // breech block
     cylz(m, 0, 0.006f, -0.395f, -0.42f, 0.0320f, black, 24, 0.004f);                           // muzzle collar
     pil(m, Vec3(0, 0.036f, -0.20f), Vec3(0.016f, 0.010f, 0.30f), black, 0.003f, 3.4f);        // top rail
-    pil(m, Vec3(0, 0.058f, -0.385f), Vec3(0.010f, 0.044f, 0.014f), black, 0.003f, 3.0f);      // front post (top y ~0.082)
+    pil(m, Vec3(0, 0.079f, -0.385f), Vec3(0.007f, 0.086f, 0.012f), black, 0.002f, 3.0f);      // front post (top y ~0.126)
     // vertical foregrip under the barrel (the left hand holds it)
     pil(m, Vec3(0, -0.062f, -0.20f), Vec3(0.034f, 0.090f, 0.040f), black, 0.010f, 3.2f);
     pil(m, Vec3(0, -0.020f, -0.20f), Vec3(0.030f, 0.020f, 0.07f), metal, 0.005f, 3.2f);
@@ -660,16 +673,19 @@ void buildAK(MeshBuilder* b) {
              Sec(0.30f, .027f, .040f, 0, 0.0f, 3.0f)}, WOOD, 22);
     pil(BK, Vec3(0, -0.016f, -0.012f), Vec3(0.058f, 0.128f, 0.018f), black, 0.008f, 3.4f);
     // stamped receiver with dust cover ribs
-    exz(BK, {Sec(0.29f, .034f, .040f, 0, 0.022f, 3.3f), Sec(0.32f, .0375f, .043f, 0, 0.022f, 3.3f), Sec(0.67f, .0375f, .043f, 0, 0.022f, 3.3f),
-             Sec(0.70f, .034f, .040f, 0, 0.022f, 3.3f)}, black, 22);
-    for (int i = 0; i < 3; i++) pil(MT, Vec3(0, 0.0655f, -0.40f - i * 0.10f), Vec3(0.050f, 0.004f, 0.012f), metal, 0.001f, 3.0f);
-    pil(BK, Vec3(0, -0.030f, -0.47f), Vec3(0.070f, 0.054f, 0.34f), black, 0.010f, 3.6f);          // lower receiver
-    pil(BK, Vec3(0, -0.078f, -0.575f), Vec3(0.062f, 0.062f, 0.100f), black, 0.010f, 3.6f);        // magwell
+    exz(BK, {Sec(0.29f, .026f, .028f, 0, 0.008f, 4.0f), Sec(0.32f, .028f, .030f, 0, 0.008f, 4.0f), Sec(0.69f, .028f, .030f, 0, 0.008f, 4.0f),
+             Sec(0.70f, .026f, .028f, 0, 0.008f, 4.0f)}, black, 22);
+    exz(MT, {Sec(0.34f, .018f, .016f, 0, 0.042f, 2.2f), Sec(0.37f, .0225f, .021f, 0, 0.040f, 2.2f), Sec(0.63f, .0225f, .021f, 0, 0.040f, 2.2f),
+             Sec(0.66f, .019f, .017f, 0, 0.040f, 2.2f)}, metal * .85f, 22);                                   // dust cover
+    for (int i = 0; i < 4; i++) pil(MT, Vec3(0, 0.0610f, -0.39f - i * 0.065f), Vec3(0.030f, 0.0035f, 0.010f), metal * 1.25f, 0.001f, 3.0f);
+    for (int sd : {-1, 1}) for (float z : {-.34f, -.45f, -.60f, -.66f}) cylX(MT, -.004f, z, sd * .026f, sd * .0295f, .0040f, steel * 1.3f, 8);
+    pil(BK, Vec3(0, -0.030f, -0.47f), Vec3(0.052f, 0.054f, 0.34f), black, 0.010f, 3.6f);          // lower receiver
+    pil(BK, Vec3(0, -0.078f, -0.575f), Vec3(0.048f, 0.062f, 0.100f), black, 0.010f, 3.6f);        // magwell
     pil(TN, Vec3(0, -0.118f, -0.455f), Vec3(0.040f, 0.135f, 0.058f), WOOD, 0.014f, 3.2f, RX(-0.30f));   // grip
     tube(BK, {Vec3(0, -0.060f, -0.535f), Vec3(0, -0.098f, -0.52f), Vec3(0, -0.104f, -0.49f), Vec3(0, -0.076f, -0.465f)},
          {0.0045f, 0.0045f, 0.0045f, 0.0045f}, black, 8);
-    pil(MT, Vec3(0.0405f, 0.020f, -0.46f), Vec3(0.008f, 0.040f, 0.100f), metal, 0.003f, 3.4f);    // ejection port / charging slot
-    cylX(MT, 0.030f, -0.50f, 0.040f, 0.058f, 0.0085f, metal, 10, 0.002f);                          // charging handle
+    pil(MT, Vec3(0.0285f, 0.020f, -0.46f), Vec3(0.006f, 0.030f, 0.100f), metal, 0.003f, 3.4f);    // ejection port / charging slot
+    cylX(MT, 0.030f, -0.50f, 0.028f, 0.052f, 0.0085f, metal, 10, 0.002f);                          // charging handle
     // handguards (wood), gas tube, barrel
     exz(TN, {Sec(0.70f, .034f, .029f, 0, -0.004f, 3.2f), Sec(0.99f, .031f, .026f, 0, -0.004f, 3.2f)}, WOOD, 20);
     pil(TN, Vec3(0, 0.040f, -0.855f), Vec3(0.054f, 0.020f, 0.29f), WOOD, 0.008f, 3.2f);
@@ -781,8 +797,8 @@ void buildDeagle(MeshBuilder* b) {
     }
     cylz(BK,0,.0425f,-.5715f,-.5718f,.0094f,dark*.3f,24);
     // Front sight remains on the fixed barrel. Top/axis preserve the existing ADS socket.
-    pil(BK,{0,.0875f,-.50f},{.009f,.012f,.014f},dark,.001f,4.f);
-    pil(BK,{0,.0882f,-.4927f},{.0025f,.0034f,.0007f},{.90f,.88f,.76f},.0002f,3.f);
+    pil(BK,{0,.0805f,-.50f},{.0072f,.012f,.014f},dark,.001f,4.f);
+    pil(BK,{0,.0812f,-.4927f},{.0025f,.0034f,.0007f},{.90f,.88f,.76f},.0002f,3.f);
     // Raised controls and machined pins catch light independently of the frame.
     pil(MT,{-.027f,-.002f,-.268f},{.007f,.009f,.043f},polished,.0017f,4.f);
     for(int i=0;i<4;i++)pil(BK,{-.031f,-.001f,-.255f-i*.006f},{.0008f,.006f,.0015f},dark,.0002f,3.f);
@@ -822,8 +838,8 @@ void buildDeagleSlide(MeshBuilder& m) {
     // Dovetail base and two separate ears leave a clear, correctly centred rear notch.
     deaglePrism(m,{0,.0755f,-.165f},{.033f,.007f,.020f},.002f,dark,.0008f);
     for(int side : {-1,1}) {
-        pil(m,{side*.0107f,.0865f,-.165f},{.010f,.014f,.013f},dark,.001f,4.f);
-        pil(m,{side*.0107f,.088f,-.1582f},{.0027f,.0032f,.0007f},{.88f,.87f,.80f},.0002f,3.f);
+        pil(m,{side*.0130f,.0865f,-.165f},{.009f,.014f,.013f},dark,.001f,4.f);
+        pil(m,{side*.0130f,.088f,-.1582f},{.0027f,.0032f,.0007f},{.88f,.87f,.80f},.0002f,3.f);
     }
     pil(m,{0,.047f,-.1407f},{.024f,.030f,.0035f},steel*.63f,.002f,4.f);
     cylz(m,0,.0425f,-.139f,-.1387f,.0030f,dark,12);
@@ -870,8 +886,8 @@ void buildFlintKnock(MeshBuilder* b) {
     ellipsoid(MT, {0,-.190f,-.120f}, {.024f,.020f,.030f}, brass, 14, 9);
     for (int side : {-1, 1}) cylX(MT, -.105f, -.160f, side * .021f, side * .0235f, .007f, brass, 14);
     // Sights: front post and rear notch ears, both tops at y=.072 (the ADS axis).
-    pil(BK, {0,.062f,-.565f}, {.006f,.020f,.008f}, dark, .001f, 3.4f);
-    for (int side : {-1, 1}) pil(BK, {side * .011f,.064f,-.160f}, {.008f,.016f,.010f}, dark, .001f, 3.4f);
+    pil(BK, {0,.0565f,-.565f}, {.0055f,.017f,.008f}, dark, .001f, 3.4f);
+    for (int side : {-1, 1}) pil(BK, {side * .0135f,.064f,-.160f}, {.007f,.016f,.010f}, dark, .001f, 3.4f);
     Vec3 hole(0.0f, -0.105f, -0.172f);
     Vec3 armD = normalize(Vec3(0.38f, -0.30f, 0.87f));
     float s = 1.08f;

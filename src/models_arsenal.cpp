@@ -14,6 +14,7 @@ const ArsenalGeometry& arsenalGeometry(int number) {
     if(number>=43&&number<=46)return arsenalRevolverGeometry(number-42);
     if(number>=47&&number<=50)return arsenalHeavyGeometry(number-46);
     if(number>=51&&number<=70)return arsenalExpansionGeometry(number-50);
+    if(number>=71&&number<=74)return arsenalNewGeometry(number-70);
     throw std::out_of_range("Unbuilt arsenal geometry");
 }
 const ArsenalModel& arsenalModel(int number,int lod) {
@@ -25,6 +26,7 @@ const ArsenalModel& arsenalModel(int number,int lod) {
     if(number>=43&&number<=46)return arsenalRevolverModel(number-42,lod);
     if(number>=47&&number<=50)return arsenalHeavyModel(number-46,lod);
     if(number>=51&&number<=70)return arsenalExpansionModel(number-50,lod);
+    if(number>=71&&number<=74)return arsenalNewModel(number-70,lod);
     throw std::out_of_range("Unbuilt arsenal model");
 }
 namespace {
@@ -37,10 +39,11 @@ Vec3 arsenalSideSocket(int number) {
     const auto& g=arsenalGeometry(number);Vec3 socket(-.05f,.01f,g.primaryGrip.z-.025f);
     if(number>=37&&number<=42){const float width[]={.026f,.022f,.034f,.027f,.026f,.030f};socket.x=-width[number-37]-.001f;socket.y=-.02f;}
     if(number>=43&&number<=46){const float width[]={.030f,.036f,.043f,.030f};socket.x=-width[number-43]-.001f;socket.y=.015f;}
+    if(number==71)socket={-.017f,-.010f,-.330f};
     return socket;
 }
 bool arsenalPartIsAction(int number,const std::string& name) {
-    return name=="Action"||(number>=37&&number<=42&&(name=="Sights"||name=="Top_Rail"||name=="Optic"));
+    return name=="Action"||(number>=37&&number<=42&&(name=="Sights"||name=="Top_Rail"||name=="Optic"))||(number==71&&(name=="Sights"||name=="Top_Rail"));   // the VIPER 9 sights ride its slide
 }
 void buildArsenalWeapon(int weapon,MeshBuilder* slots,int lod) {
     for(const auto& part:model(weapon,lod).parts)if(part.material!=ARS_GLASS&&part.name!="Magazine"&&part.name!="Cylinder_Crane"&&!arsenalPartIsAction(arsenalWeaponSpec(weapon),part.name))appendArsenalPart(slots[part.material],part);

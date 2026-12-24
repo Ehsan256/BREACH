@@ -65,7 +65,7 @@ int runDeagleTests(Game&) {
             commits+=(ev&RE_COMMIT)!=0;drops+=(ev&RE_DROP_MAG)!=0;charges+=(ev&RE_CHARGE)!=0;
         }
         reloads&=w.mag==7&&w.mag+w.reserve==total&&commits==1&&drops==1&&charges==(empty?1:0)&&!w.reloading;
-        timing&=std::fabs(nominal-(empty?2.29f:1.95f))<.001f&&elapsed>=nominal-.001f&&elapsed<nominal+dt+.001f;
+        timing&=std::fabs(nominal-(empty?1.94f:1.60f))<.001f&&elapsed>=nominal-.001f&&elapsed<nominal+dt+.001f;
         for(bool afterCommit:{false,true}) {
             WeaponState canceled;canceled.mag=empty?0:3;canceled.reserve=21;const int original=canceled.mag;
             reloadStart(canceled,W_DEAGLE);
@@ -75,7 +75,7 @@ int runDeagleTests(Game&) {
         }
     }
     check("empty and tactical reloads commit/drop once across low and high frame rates",reloads);
-    check("weighted reload takes1.95s or2.29s with empty slide release",timing);
+    check("weighted reload takes 1.60s or 1.94s with empty slide release",timing);
     check("cancellation on either side of commit cannot duplicate or lose ammunition",cancels);
 
     const auto& profile=weaponHandling(W_DEAGLE);bool anatomy=true,contacts=true,continuous=true;

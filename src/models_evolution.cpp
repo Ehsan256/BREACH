@@ -125,8 +125,10 @@ void kestrel(MeshBuilder* b) {
     shape(P,{Sec(-.61f,.033f,.034f,0,-.009f,6),Sec(-.65f,.035f,.036f,0,-.009f,6),
         Sec(-.80f,.031f,.029f,0,-.009f,6),Sec(-.82f,.025f,.024f,0,-.009f,6)},polymer);
     vents(B,.035f,.002f,-.79f,5,.035f);
-    for(int s:{-1,1})strut(M,{s*.025f,.009f,-.32f},{s*.025f,-.006f,.006f},.007f,steel);
-    block(P,{0,.006f,-.12f},{.060f,.041f,.205f},polymer,.006f);
+    for(int s:{-1,1})strut(M,{s*.024f,.009f,-.32f},{s*.024f,-.004f,.006f},.010f,steel);
+    shape(P,{Sec(-.245f,.020f,.020f,0,.002f,4),Sec(-.17f,.028f,.030f,0,-.004f,4),Sec(-.04f,.030f,.040f,0,-.018f,4),Sec(.014f,.030f,.052f,0,-.030f,4)},polymer,18);
+    shape(M,{Sec(-.77f,.029f,.031f,0,.008f,4),Sec(-.80f,.030f,.032f,0,.008f,4),Sec(-.875f,.025f,.027f,0,.008f,4)},blue,18);
+    vents(B,.0292f,.012f,-.86f,3,.030f);
     pad(B,.023f,-.040f,.066f,.153f);
     bore(M,0,.012f,-.94f,-.77f,.0138f,.0063f,steel);
     ring(M,{0,.012f,-.905f},.019f,.014f,.041f,blue);
@@ -140,10 +142,10 @@ void kestrel(MeshBuilder* b) {
 void trident(MeshBuilder* b) {
     auto& M=b[VMM_METAL];auto& P=b[VMM_TAN];auto& B=b[VMM_BLACK];
     const Vec3 olive(.215f,.25f,.205f);
-    shape(P,{Sec(.015f,.039f,.081f,0,-.027f,5),Sec(-.09f,.041f,.076f,0,-.021f,5),
+    shape(P,{Sec(.010f,.031f,.060f,0,-.012f,5),Sec(-.09f,.035f,.064f,0,-.012f,5),
         Sec(-.34f,.038f,.060f,0,-.006f,5),Sec(-.59f,.034f,.040f,0,.003f,5),
         Sec(-.83f,.030f,.033f,0,.003f,5)},olive,20);
-    pad(B,.024f,-.027f,.080f,.165f);
+    pad(B,.018f,-.012f,.063f,.124f);
     block(M,{0,.037f,-.42f},{.061f,.041f,.66f},steel,.002f);
     // Elevated carry handle has open daylight under the rail and open sights.
     for(float z:{-.25f,-.71f})block(M,{0,.079f,z},{.035f,.047f,.039f},steel,.002f,RX(z<-.5f?-.15f:.15f));
@@ -180,9 +182,9 @@ void atlas(MeshBuilder* b) {
     rail(M,-.31f,-1.055f,.065f);
     rod(M,{0,.008f,-.32f},-.065f,.020f,steel);
     shape(P,{Sec(-.18f,.036f,.035f,0,.002f,5),Sec(-.09f,.042f,.048f,0,-.008f,5),
-        Sec(.045f,.041f,.092f,0,-.046f,5),Sec(.065f,.038f,.090f,0,-.046f,5)},fde,18);
+        Sec(.010f,.032f,.064f,0,-.028f,5),Sec(.025f,.030f,.062f,0,-.028f,5)},fde,18);
     block(B,{0,.036f,-.04f},{.074f,.015f,.17f},polymer,.004f);
-    pad(B,.072f,-.046f,.082f,.184f);
+    pad(B,.032f,-.028f,.064f,.128f);
     bore(M,0,.012f,-1.22f,-1.04f,.016f,.0065f,steel);
     ring(M,{0,.012f,-1.195f},.024f,.016f,.045f,steel);
     for(int s:{-1,1})for(int i=0;i<3;i++)block(B,{s*.024f,.012f,-1.21f+i*.012f},{.0015f,.013f,.006f},recess,.0003f);
@@ -196,7 +198,10 @@ void frontier(MeshBuilder* b) {
     auto& M=b[VMM_METAL];auto& P=b[VMM_TAN];auto& B=b[VMM_BLACK];
     shape(M,{Sec(-.35f,.026f,.035f,0,.003f,5),Sec(-.40f,.031f,.041f,0,.003f,5),
         Sec(-.59f,.031f,.041f,0,.003f,5),Sec(-.64f,.021f,.026f,0,.012f,5)},blue,18);
-    stockWood(P,-.36f,.075f,walnut);pad(B,.082f,-.054f);
+    // Slim straight-wrist stock: it swings past the eye during the reload, so it stays shallow and short.
+    shape(P,{Sec(-.36f,.020f,.029f,0,-.033f,3),Sec(-.305f,.022f,.027f,0,-.048f,3),Sec(-.22f,.025f,.035f,0,-.052f,3),
+        Sec(-.09f,.027f,.048f,0,-.060f,3.4f),Sec(-.015f,.028f,.056f,0,-.066f,3.6f),Sec(-.005f,.026f,.053f,0,-.066f,3.6f)},walnut,20);
+    pad(B,.002f,-.066f,.054f,.110f);
     shape(P,{Sec(-.65f,.022f,.022f,0,-.007f,3),Sec(-.70f,.029f,.027f,0,-.010f,3),
         Sec(-.91f,.028f,.026f,0,-.009f,3),Sec(-.97f,.023f,.021f,0,-.006f,3)},walnut,20);
     bore(M,0,.012f,-1.23f,-.61f,.0137f,.0065f,blue);
@@ -223,9 +228,12 @@ void frontier(MeshBuilder* b) {
 
 void coach(MeshBuilder* b) {
     auto& M=b[VMM_METAL];auto& P=b[VMM_TAN];auto& B=b[VMM_BLACK];
-    stockWood(P,-.35f,.065f,walnut,.002f);pad(B,.074f,-.068f);
-    shape(M,{Sec(-.34f,.025f,.032f,0,-.001f,5),Sec(-.40f,.042f,.037f,0,-.001f,5),
-        Sec(-.55f,.046f,.038f,0,-.001f,5),Sec(-.565f,.044f,.035f,0,-.001f,5)},blue,20);
+    // A slim field stock that drops away from the eye and ends well short of the camera.
+    shape(P,{Sec(-.35f,.019f,.027f,0,-.031f,3),Sec(-.295f,.021f,.026f,0,-.047f,3),Sec(-.23f,.023f,.033f,0,-.056f,3),
+        Sec(-.12f,.026f,.046f,0,-.070f,3.4f),Sec(-.055f,.027f,.055f,0,-.078f,3.6f),Sec(-.045f,.025f,.052f,0,-.078f,3.6f)},walnut,20);
+    pad(B,-.038f,-.078f,.052f,.108f);
+    shape(M,{Sec(-.34f,.021f,.030f,0,-.001f,5),Sec(-.40f,.034f,.035f,0,-.001f,5),
+        Sec(-.55f,.037f,.036f,0,-.001f,5),Sec(-.565f,.035f,.033f,0,-.001f,5)},blue,20);
     guard(M,-.033f,-.423f,.014f);
     tube(M,{{.005f,-.033f,-.444f},{.005f,-.052f,-.448f},{.005f,-.069f,-.44f}},
         {.0025f,.0025f,.002f},edge,10);
@@ -233,10 +241,10 @@ void coach(MeshBuilder* b) {
     // Tang safety, hinge pins and engraved sideplates give the breech definition.
     block(B,{0,.039f,-.353f},{.012f,.005f,.022f},black,.001f);
     for(int s:{-1,1}) {
-        pin(M,{s*.046f,-.022f,-.56f},.008f);
-        block(M,{s*.045f,.004f,-.46f},{.002f,.036f,.108f},steel,.006f);
-        for(int i=0;i<4;i++)block(M,{s*.0465f,.005f,-.49f+i*.020f},{.0007f,.022f,.0013f},edge*.66f,.0002f,RX(.4f));
-        pin(M,{s*.0465f,.004f,-.425f},.003f);
+        pin(M,{s*.037f,-.022f,-.56f},.008f);
+        block(M,{s*.0362f,.004f,-.46f},{.002f,.036f,.108f},steel,.006f);
+        for(int i=0;i<4;i++)block(M,{s*.0377f,.005f,-.49f+i*.020f},{.0007f,.022f,.0013f},edge*.66f,.0002f,RX(.4f));
+        pin(M,{s*.0377f,.004f,-.425f},.003f);
     }
     // A wide shallow rear notch lines up with the action assembly's bead.
     for(int s:{-1,1})block(M,{s*.013f,.055f,-.43f},{.012f,.008f,.014f},steel,.0006f);

@@ -153,6 +153,7 @@ bool replaceOptic(const armory::WeaponConfig& c) {
 bool bakedOptic(int w,const Vec3& p) {
     if(w==W_M4)return p.y>.0918f&&p.z>-.61f&&p.z<-.34f;
     if(w==W_MP7)return p.y>.060f&&p.z>-.39f&&p.z<-.19f;
+    if(w==W_SPAS)return p.y>.068f&&p.z>-.31f&&p.z<-.25f;   // rear ghost ring would sit in front of an attached sight
     return false; // Signature/sniper scopes are fixed by the compatibility table.
 }
 Vertex interpolate(const Vertex& a,const Vertex& b,float t) {
@@ -224,7 +225,7 @@ void buildGeometry(ArmoryGeometry& g,int w,int lod=0) {
     if(isArsenalWeapon(w)){buildArsenalMagazine(mag,w,lod);buildArsenalAction(action,w,lod);buildArsenalCrane(crane,w,lod);}
     else {buildViewMagazine(mag,w);buildViewMag(action,w);}
     if(isArsenalRevolver(w)){MeshBuilder loader;buildArsenalLoader(loader,w);g.loader=loader.build();g.crane=crane.build();}
-    if(w==W_ARSENAL_SP_04){for(const auto& part:arsenalModel(arsenalWeaponSpec(w),lod).parts)if(part.name=="Indicators")appendArsenalPart(indicators,part);g.indicators=indicators.build();addBounds(g.bounds,indicators);}
+    if(isEnergyWeapon(w)){for(const auto& part:arsenalModel(arsenalWeaponSpec(w),lod).parts)if(part.name=="Indicators")appendArsenalPart(indicators,part);g.indicators=indicators.build();addBounds(g.bounds,indicators);}
     if(lod>0)g.magazineFull=mag.build();
     if(lod>0)g.actionFull=action.build();
     addBounds(g.magazine,mag);
@@ -351,7 +352,7 @@ struct ArmoryPreviewAccess {
     static void prepareArsenal(Game& game) {
         if(!glGenVertexArrays)return;
         prepareWorldWeaponShader();
-        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<ARSENAL_END;w++) {
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)if(isArsenalWeapon(w)) {
             buildGlass(game.armoryPreview.geometry[w],w);
             for(int lod=1;lod<3;lod++)buildGeometry(game.armoryPreview.arsenalLods[{w,lod}],w,lod);
         }
@@ -393,7 +394,7 @@ struct ArmoryPreviewAccess {
                 worldGlass.push_back({glass,transform,length2(Vec3(transform.m[12],transform.m[13],transform.m[14])-game.sceneFrame.camPos)});
             }
         }
-        bool reshaped=lod>0||isArsenalHandgun(w)||w==W_ARSENAL_SP_04||replaceOptic(c)||barrelScale(c)!=1||stockScale(c)!=1||c.attachments[armory::MAGAZINE]!=0;
+        bool reshaped=lod>0||isArsenalHandgun(w)||isEnergyWeapon(w)||replaceOptic(c)||barrelScale(c)!=1||stockScale(c)!=1||c.attachments[armory::MAGAZINE]!=0;
         if(reshaped)buildGeometry(geo,w,lod);
         if(barrelScale(c)!=1||c.charm>=0||c.attachments[armory::MUZZLE]==armory::COMPENSATOR||c.attachments[armory::STOCK]==armory::STABLE_STOCK)buildAccessories(preview);
         const auto sockets=armoryWeaponSockets(w);
@@ -421,9 +422,9 @@ struct ArmoryPreviewAccess {
         } else if(w==W_BASTION)draw(game.vmBastionCover,model);
         else if(slot==5&&isArsenalRevolver(w))draw(geo.loader,model);
         else if(slot==6&&isArsenalRevolver(w))draw(geo.crane,model);
-        else if(slot==6&&w==W_ARSENAL_SP_04&&!depth) {
+        else if(slot==6&&isEnergyWeapon(w)&&!depth) {
             static const bool noEmission=getenv("MW4_NOARSENALEMISSION")!=nullptr;
-            shader.set1f("uEmissive",noEmission?0.f:3.f);draw(geo.indicators,model);shader.set1f("uEmissive",0);
+            shader.set1f("uEmissive",noEmission?0.f:isChargeWeapon(w)&&!scene?1.f+7.f*clampf(game.weapons[w].charge/CHARGE_FULL_TIME,0,1):3.f);draw(geo.indicators,model);shader.set1f("uEmissive",0);
         }
         if(slot==4&&w==W_M134) {
             // Gatling accessories belong to the rotating barrel cluster, not its central axle.
@@ -520,7 +521,7 @@ struct ArmoryPreviewAccess {
         if(c.weapon==W_BASTION)draw(game,shader,view*pose.cover,c,5,false);
         if(pose.drawLoader)draw(game,shader,view*pose.loader,c,5,false);
         if(isArsenalRevolver(c.weapon))draw(game,shader,view*pose.crane,c,6,false);
-        if(c.weapon==W_ARSENAL_SP_04)draw(game,shader,view*pose.gun,c,6,false);
+        if(isEnergyWeapon(c.weapon))draw(game,shader,view*pose.gun,c,6,false);
         if(cutout)glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_FALSE); // glass keeps the coverage of what is behind it
         glass(game,shader,view*pose.gun,c,false);
         if(pose.drawMagazine)glass(game,shader,view*pose.magazine,c,true);

@@ -283,7 +283,7 @@ int runHandsTests(Game& g) {
     bool burstBolt=true;
     for(int remaining:{2,1,0}) {
         setup(W_TRIDENT);auto& w=g.weapons[W_TRIDENT];w.burstLeft=remaining;
-        const float cooldown=remaining?60.f/WEAPONS[W_TRIDENT].rpm:.24f;
+        const float cooldown=remaining?60.f/WEAPONS[W_TRIDENT].rpm:.18f;
         w.cooldown=cooldown-.020f;tick();burstBolt&=g.vm.slideBack>.045f;
         if(!remaining){w.cooldown=cooldown-.090f;tick();burstBolt&=std::fabs(g.vm.slideBack)<.001f;}
     }

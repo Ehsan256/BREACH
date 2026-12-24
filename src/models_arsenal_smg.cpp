@@ -128,8 +128,9 @@ ArsenalModel build(int number,int lod){
 }
 }
 const ArsenalGeometry& arsenalSmgGeometry(int number){if(number<1||number>8)throw std::out_of_range("Unbuilt arsenal SMG");return definitions[number-1];}
+ArsenalModel buildLightSmg(int number,int lod);
 const ArsenalModel& arsenalSmgModel(int number,int lod){
     if(number<1||number>8||lod<0||lod>2)throw std::out_of_range("Unbuilt arsenal SMG/LOD");
     static std::array<std::array<ArsenalModel,3>,8> cache;static bool ready[8][3]={};
-    if(!ready[number-1][lod]){cache[number-1][lod]=build(number,lod);ready[number-1][lod]=true;}return cache[number-1][lod];
+    if(!ready[number-1][lod]){cache[number-1][lod]=number==3||number==5||number==6?buildLightSmg(number,lod):build(number,lod);ready[number-1][lod]=true;}return cache[number-1][lod];
 }

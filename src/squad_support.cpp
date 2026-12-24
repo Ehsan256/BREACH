@@ -73,6 +73,7 @@ bool Game::squadFriendly(int id) const {
 }
 int Game::squadPingKind(const squad::Ping& ping) const {
     if(ping.kind!=squad::ENEMY||!infectionOn())return ping.kind;
+    if(infectionParanoia())return squad::OBJECTIVE;   // a red pin would say which body is a real monster
     // Pins mark a fixed world location, not a tracked player. If a body at
     // that marker changes disguise after publication, do not leave a red pin
     // above its human nameplate. Retain the location as an ordinary blue ping.
@@ -231,7 +232,8 @@ void Game::squadDraw(const Mat4& vp) {
         hud.rect(box.x+7*u,y+36*u,panelWidth-14*u,3*u,{0,0,0,.6f});hud.rect(box.x+7*u,y+36*u,(panelWidth-14*u)*bar,3*u,c);row++;
     };
     const bool modeCard=knockoutOn()||christmasOn();
-    if(!modeCard)for(const auto& peer:net.players())if(!peer.local&&squadFriendly(peer.id)) {
+    const bool paranoid=infectionParanoia();   // names, distances and calls would tell friend from monster
+    if(!modeCard&&!paranoid)for(const auto& peer:net.players())if(!peer.local&&squadFriendly(peer.id)) {
         bool alive=peer.alive,down=peer.id>0&&peer.id<REVIVE_SLOTS&&revive[peer.id].downed;float hp=peer.health,progress=down?revive[peer.id].progress:0;Vec3 pos(peer.x,peer.y,peer.z);
         if(pvpOn())if(const auto* p=pvpm.find(peer.id)){alive=p->alive;hp=p->health;pos=p->pos;}
         if(gameMode==MODE_EXTRACTION&&peer.id>0&&peer.id<32){const auto& p=exLife.slots[peer.id];if(!p.present)continue;alive=p.status==XL_ACTIVE;down=p.status==XL_DOWN;hp=p.health;pos=p.pos;progress=p.progress;}
@@ -247,7 +249,7 @@ void Game::squadDraw(const Mat4& vp) {
     if(!modeCard)for(const auto& entry:companions){const auto& e=*entry.second;drawMate(e.coopBotId,"BOT "+std::to_string(e.coopBotId),e.pos,e.health,e.alive,false,0);}
     if(row)hud.text(fontSmall,box.x,box.y,.43f*u,{.78f,.85f,.83f,1},"SQUAD");
     if(!modeCard){const std::string help=keyName(g_set.key[ACT_PING])+" PING / HOLD: AMMO";hud.text(fontSmall,box.x,box.y+21*u+row*rowHeight+3*u,hudFit(.38f*u,fontSmall.measure(help,.38f*u),panelWidth),{.72f,.82f,.8f,1},help);}
-    for(const auto& ping:squadState.pings)if(squadFriendly(ping.owner)) {
+    for(const auto& ping:squadState.pings)if(squadFriendly(ping.owner)&&(!paranoid||ping.owner==(net.active()?net.myId():1))) {
         const int kind=squadPingKind(ping);
         hudw::Waypoint w;w.pos=ping.pos;w.label=squad::name(kind);w.color=pingColor(kind);
         w.icon=kind==squad::ENEMY?ICON_PING_ENEMY:kind==squad::HELP?ICON_HEALTH:kind==squad::AMMO?ICON_AMMO:kind==squad::SUPPLY?ICON_PING_ITEM:ICON_PING_MOVE;

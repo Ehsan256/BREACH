@@ -280,7 +280,7 @@ float PvpMatch::infectionCampTime(int id) const {
 }
 
 bool PvpMatch::infectionParanoid(int id) const {
-    // Ten seconds for every full period spent in one place. Leaving ends it.
+    // Ten seconds for every full period spent in one place. Game::infectionParanoia lets a started one finish.
     const float period=infectionParanoiaPeriod(infection.extras),camp=infectionCampTime(id);
     return period>0&&camp>=period&&std::fmod(camp,period)<INFECTION_PARANOIA_SECONDS;
 }

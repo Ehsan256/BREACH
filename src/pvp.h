@@ -21,6 +21,7 @@ constexpr int PVP_DSHK_WEAPON = -7; // Only host-simulated emplacement fire may 
 #include "pvp_teamwork.h"
 #include <functional>
 #include <iosfwd>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -159,7 +160,9 @@ struct PvpPointState { int owner = -1; float progress = 0; int present[2] = { 0,
 struct PvpEvent { enum { KILL, CAPTURE, NEUTRAL, RESPAWN, END, FLAG_TAKEN, FLAG_RETURNED } type = KILL; int a = 0, b = 0; bool head = false; };
 struct PvpRespawn { int id = 0; PvpSpawnResult spawn; };
 
-struct PvpKillResult { bool valid = false, credited = false, suicide = false, teamKill = false, droneGranted = false; int killerScore = 0; std::vector<PvpMedal> medals; };
+struct PvpKillResult { bool valid = false, credited = false, suicide = false, teamKill = false, droneGranted = false; int killerScore = 0;
+    bool slap = false, gunLost = false, bounty = false, skipped = false, holder = false;   // Evolution: melee kill, victim lost a gun, leader killed, two guns earned, victim held the katana
+    std::vector<PvpMedal> medals; };
 
 struct PvpRow {
     PvpTeamwork teamwork;
@@ -203,6 +206,10 @@ struct PvpMatch {
     int epoch = 0;
     unsigned evolutionSeed=0;
     int evolutionGunsPerRotation=20;
+    int evolutionFun=0;                                    // EvoFunRule bits
+    int evolutionShuffle=0;                                // serial of the running gun shuffle, 0 = none
+    float evolutionShuffleFrom=0,evolutionShuffleUntil=0;
+    std::map<std::pair<int,int>,float> evolutionSlaps;     // host: when a killer last took a gun from a victim
     const PvpRules* rules = nullptr;
     int mode = PVP_TDM;
     bool active = false, over = false;
@@ -280,6 +287,8 @@ struct PvpMatch {
     void riotTick(float dt, const PvpLosFn& los);
     int evolutionStageCount() const { return pvpEvolutionStageCount(evolutionGunsPerRotation); }
     int evolutionWeapon(int stage) const;
+    int evolutionGun(const PvpPlayer& p) const;           // what this player must hold now (shuffles included)
+    bool evolutionSetStage(PvpPlayer& p,int stage);       // the only way to move somebody on the ladder outside a kill
     int evolutionLeader() const;
     bool evolutionPulseActive() const;
     float evolutionReloadScale(int playerId) const;

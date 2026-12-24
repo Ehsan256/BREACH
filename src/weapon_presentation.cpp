@@ -19,6 +19,7 @@ bool validWeaponPresentation(const WeaponPresentation& p) {
 int arsenalMaterialFinish(int number,int slot) {
     if(number<1||number>ARSENAL_SPEC_COUNT||slot<0||slot>2)return -1;
     if(slot==2)return 5; // rubber
+    if(number>=71)return slot==1?3:number==73?2:0;
     if(number>=51){if(slot==1)return number==52||number==62||number==68?6:3;return number==52||number==62||number==68?1:number==64?2:0;}
     if(slot==1)return number==6||number==19||number==25||number==27||number==41||number==43||number==46?6:3;
     return number==2||number==5||number==6||number==8||number==19||number==25||number==27||number==39||number==41||number==43||number==46?1:0;

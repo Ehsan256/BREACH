@@ -1094,6 +1094,16 @@ void Game::hudFxDrawCrosshair(float cx, float cy, float gap, float len, float li
     g_set.chStyle = saved;
 }
 
+// HELION: a ring round the aim point fills while the trigger is held and turns white when the shot is full.
+void Game::hudDrawCharge(float cx, float cy) {
+    const float charge = weapons[curWeapon].charge;
+    if (!isChargeWeapon(curWeapon) || charge <= 0.0f || state != ST_PLAY) return;
+    const float part = clampf(charge / CHARGE_FULL_TIME, 0.0f, 1.0f), r = 26.0f * hudUi((float)width, (float)height);
+    const Vec4 color = part >= 1.0f ? Vec4(0.92f, 1.0f, 1.0f, 1.0f) : Vec4(0.30f, 0.82f, 1.0f, 0.90f);
+    hud.arc(cx, cy, r, 4.0f, 0.0f, 2.0f * PI, Vec4(0.02f, 0.05f, 0.07f, 0.45f));
+    hud.arc(cx, cy, r, part >= 1.0f ? 4.0f : 3.0f, -0.5f * PI, 2.0f * PI * part, color);
+}
+
 void Game::hudFxDrawFlash() {
     rpgDrawHud();      // RPG close-blast white-out
     float a = flashWhiteAlpha(flashBlind, flashBlindTotal);
@@ -1139,7 +1149,7 @@ void Game::hudFxPvpKill(int eventId,const std::string& victim,bool head,bool cre
     hudFxHitConfirm(head,true,false);
     const int combo=hfx.pvpKill.combo;
     prt.match.kill(combo);
-    if(combo>=2) {
+    if(combo>=2&&!pvpEvolutionOn()) {       // Evolution has its own cards (evolution_messages.cpp)
         HfxBanner b;
         b.text=combo==2?"DOUBLE KILL":combo==3?"TRIPLE KILL":"MULTI KILL  X"+numS(combo);
         b.col=Vec4(1.0f,0.56f,0.22f,1);b.t=b.maxT=2.4f;
@@ -1156,7 +1166,7 @@ void Game::pvpDrawHud() {
     if (infectionOn()) { infectionHud(); return; }
     if (!pvpm.active || huntOn() || deathRaceOn()) return;
     pvpEvolutionHud();
-    evoRivalryDrawHud();evolutionChaosDrawHud();evoDecoyDrawHud();evoDogsHud();
+    evoRivalryDrawHud();evolutionChaosDrawHud();evoDecoyDrawHud();evoDogsHud();evoFunDrawHud();
     float W = (float)width, H = (float)height, cx = W * 0.5f;
     float ui = hudUi(W, H);
     std::vector<HfxText> small;

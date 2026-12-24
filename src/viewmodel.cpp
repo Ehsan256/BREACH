@@ -315,17 +315,19 @@ Track buildTrack(int wi, bool empty) {
         // Clip held above the open receiver, rounds pressed down, bolt returned.
         Vec3 feed=G.grabP,bolt=wi==W_GARAND?G.chargeP:Vec3(.075f,-.016f,-.49f);
         const Vec3 openHand=wi==W_KAR98?G.gripL:bolt;
+        // The Kar98k sits lower while loading so both hands stay under the crosshair.
+        const float drop=wi==W_KAR98?-.075f:0;
         add(K(RP_MAG_OUT,0));
-        add(K(RP_MAG_OUT,.45f).gr(.05f,-.08f,.12f).h(openHand).b(0,1));
-        add(K(RP_MAG_OUT,1).gr(.06f,-.10f,.16f).h(wi==W_KAR98?G.gripL:bolt+Vec3(0,0,.10f)).b(1,1));
-        add(K(RP_MAG_SWAP,.55f).gr(.06f,-.10f,.16f).h(-.25f,-.42f,-.25f).b(1,1));
+        add(K(RP_MAG_OUT,.45f).g(0,drop,0).gr(.05f,-.08f,.12f).h(openHand).b(0,1));
+        add(K(RP_MAG_OUT,1).g(0,drop,0).gr(.06f,-.10f,.16f).h(wi==W_KAR98?G.gripL:bolt+Vec3(0,0,.10f)).b(1,1));
+        add(K(RP_MAG_SWAP,.55f).g(0,drop,0).gr(.06f,-.10f,.16f).h(-.25f,-.42f,-.25f).b(1,1));
         // The feed socket is already9cm above the receiver. Keep the clip
         // approach close to it so the forearm does not sweep across the eye.
-        add(K(RP_MAG_SWAP,1).gr(.06f,-.10f,.16f).h(feed+Vec3(0,.07f,0)).b(1,1));
-        add(K(RP_MAG_IN,.5f).gr(.06f,-.10f,.16f).h(feed+Vec3(0,.025f,0)).b(1,1));
-        add(K(RP_MAG_IN,1).gr(.06f,-.10f,.16f).h(feed).b(1,1));
-        add(K(RP_CHARGE,.35f).h(wi==W_KAR98?G.gripL:bolt+Vec3(0,0,.08f)).b(1,1));
-        add(K(RP_CHARGE,.8f).h(openHand).b(0,0));
+        add(K(RP_MAG_SWAP,1).g(0,drop,0).gr(.06f,-.10f,.16f).h(feed+Vec3(0,.07f,0)).b(1,1));
+        add(K(RP_MAG_IN,.5f).g(0,drop,0).gr(.06f,-.10f,.16f).h(feed+Vec3(0,.025f,0)).b(1,1));
+        add(K(RP_MAG_IN,1).g(0,drop,0).gr(.06f,-.10f,.16f).h(feed).b(1,1));
+        add(K(RP_CHARGE,.35f).g(0,drop,0).h(wi==W_KAR98?G.gripL:bolt+Vec3(0,0,.08f)).b(1,1));
+        add(K(RP_CHARGE,.8f).g(0,drop*.5f,0).h(openHand).b(0,0));
         add(K(RP_RETURN,1));
     } else if (wi == W_M4) {
         // M4: cant the magwell into view, strip the STANAG, seat it firmly, then tap the bolt catch only when empty.
@@ -431,7 +433,7 @@ Track buildTrack(int wi, bool empty) {
         }
         add(K(RP_RETURN, 0.5f).g(-0.01f, -0.02f, 0.01f).gr(0.02f, -0.03f, -0.04f).h(G.gripL + Vec3(0.0f, 0.02f, 0.14f)).hr(-0.12f, 0, 0));
         add(K(RP_RETURN, 1.0f));
-    } else if (wi == W_DEAGLE) {
+    } else if (wi == W_DEAGLE || wi == W_VIPER9) {
         // The barrel stays fixed while the heavy rear action locks open.
         // Strip the seven-round magazine, seat it firmly, then thumb the slide
         // stop on an empty reload instead of recycling the service-pistol rack.
@@ -889,7 +891,7 @@ void Game::buildViewmodelExtras() {
     for(int w=W_SPECTRE;w<MODERN_WEAPON_COUNT;w++) { MeshBuilder b; buildSignatureGlass(b,w); vmSignatureGlass[w-W_SPECTRE]=b.build(); }
     { MeshBuilder lid; lid.addRoundedBox(Vec3(0,.012f,-.09f),Vec3(.105f,.022f,.19f),.006f,Vec3(.20f,.22f,.23f),3); vmBastionCover=lid.build(); }
     MeshBuilder glass;
-    glass.addDisc(Vec3(0,.150f,-.362f),Vec3(0,0,1),Vec3(1,0,0),Vec3(0,1,0),.0369f,48,Vec3(1,1,1),.05f);
+    glass.addDisc(Vec3(0,.150f,-.362f),Vec3(0,0,1),Vec3(1,0,0),Vec3(0,1,0),.0259f,48,Vec3(1,1,1),.05f);
     vmM4Glass = glass.build();
     MeshBuilder g, s;
     buildViewHandPistol(g, s);
@@ -1051,6 +1053,15 @@ void Game::vmFire(float strength) {
         if(!isArsenalSmg(curWeapon))vm.tailT=.09f+.01f*(i%4);
         return;
     }
+    if(isNewWeapon(curWeapon)) {
+        // Snappy slide, a tight burst, an electric shove that follows the charge, and a heavy push.
+        const float back[]={1.05f,1.25f,2.60f,2.90f},rise[]={1.25f,.78f,1.80f,2.30f},side[]={.22f,.12f,.10f,.20f};
+        const int i=curWeapon-W_VIPER9;const float power=isChargeWeapon(curWeapon)?lerpf(.35f,1.f,chargeFired/CHARGE_FULL_TIME):1.f;
+        vm.kickZv+=back[i]*k*adsK*power;vm.kickRXv+=rise[i]*k*adsK*power;
+        vm.kickRYv+=rndRange(-1.f,1.f)*side[i]*k;vm.kickRZv+=rndRange(-1.f,1.f)*side[i]*k;
+        if(curWeapon==W_SKIPJACK)vm.tailT=.12f;
+        return;
+    }
     if(isEvolutionWeapon(curWeapon)) {
         // Compact fast return, controlled bullpup, a heavy rifle shove, then
         // three deliberate hand-operated weapons with stronger muzzle lift.
@@ -1185,6 +1196,8 @@ void Game::updateViewmodel(float dtIn) {
     if(optic&&optic->optic!=weaponStockOptic(wi)) {
         ArmorySockets sockets=armoryWeaponSockets(wi);
         tune.ads.y=-(optic->optic==OPT_IRON?sockets.optic.y:sockets.optic.y+.044f)*tune.scale;
+        // The attached sight sits elsewhere on the rail than the stock one: keep its lens at a normal distance from the eye.
+        tune.ads.z=-.30f-sockets.optic.z*tune.scale;
         if(isArsenalWeapon(wi)&&optic->optic==OPT_IRON) {
             const auto& d=arsenalGeometry(arsenalWeaponSpec(wi));tune.ads.y=-d.ironHeight*tune.scale;tune.ads.z=-.25f-d.ironRearZ*tune.scale;
         }
@@ -1221,10 +1234,10 @@ void Game::updateViewmodel(float dtIn) {
             tune.ads.y=-.225f*tune.scale;
             tune.ads.z=-.30f+.330f*tune.scale;
         } else if(wi==W_RPG) {
-            // Align the real front post while keeping the rear exhaust fully
-            // in front of the near plane at every framing preset.
+            // Align the real front post. The flared exhaust starts at model z .17:
+            // keep all of it behind the near plane, or it fills the screen as a ring.
             tune.ads.y=-.1315f*tune.scale;
-            tune.ads.z=-.055f-.324f*tune.scale;
+            tune.ads.z=-.011f-.17f*tune.scale;
         }
         // the projection keeps a fixed vertical FOV, so the same view-space x lands at a different screen fraction per aspect ratio:
         // scale the hip x with the aspect (16:9 = 1) and keep the gun at the same place across 4:3, 16:10 and 21:9
@@ -1747,7 +1760,7 @@ void Game::updateViewmodel(float dtIn) {
         else if(w.mag==0&&!infectionShapeHuman(pvpLocalId()))vm.slideBack=travel;
         else if(w.cooldown>0) {
             const float interval=60.f/std::max(1.f,def.rpm);
-            const float shotCooldown=wi==W_TRIDENT&&w.burstLeft==0?std::max(.24f,interval):interval;
+            const float shotCooldown=weaponShotSpan(wi,w.burstLeft,interval);
             vm.slideBack=travel*std::sin(PI*clampf((shotCooldown-w.cooldown)/.055f,0,1));
         }
     } else if (isSignatureWeapon(wi) || wi==W_GARAND || wi==W_THOMPSON || wi==W_MP40) {
@@ -2020,6 +2033,18 @@ void Game::updateViewmodel(float dtIn) {
             left.glove=handlingRigidBlend(held,port,sm01(u));
             left.pose=handLerp(foregrip?handPreset(HP_VGRIP):weaponHandling(wi).supportPose,handPreset(HP_OPEN),sm01(u));
             left.contact=WHC_FREE;
+        } else if(isSingleLoadLauncher(wi)&&(w.rl.phase==RP_MAG_OUT||w.rl.phase==RP_CHARGE||w.rl.phase==RP_RETURN)) {
+            // Travel straight between the front grip and the round. The free
+            // track frame pointed the palm away from the arm, which folded the
+            // wrist and threw the elbow across the body on the way to the pouch.
+            const bool out=w.rl.phase==RP_MAG_OUT;
+            // The way back lasts until the launcher is level again.
+            const float from=reloadPhaseStart(w.rl,out?RP_MAG_OUT:RP_CHARGE),span=out?w.rl.dur[RP_MAG_OUT]:w.rl.total-from;
+            const float u=clampf((w.rl.t-from)/std::max(.001f,span),0,1),hold=out?1-sm01(u):sm01(u);
+            const Mat4 held=vm.model*handFrame(1,handlingSupportSocket(wi,foregrip),handlingSupportPoint(wi,foregrip),tune.scale);
+            left.glove=handlingRigidBlend(handlingMagazineHand(wi,carried,tune.scale),held,hold);
+            left.pose=handLerp(handPreset(HP_OPEN),foregrip?handPreset(HP_VGRIP):weaponHandling(wi).supportPose,hold);
+            left.contact=hold>.999f?WHC_WEAPON:WHC_FREE;
         } else if(wi==W_KAR98&&w.rl.phase==RP_MAG_OUT) {
             // Roll the supporting palm around its fixed stock contact while
             // the right hand opens the bolt. A transverse palm here forced
@@ -2199,6 +2224,26 @@ void Game::updateViewmodel(float dtIn) {
             const Vec3 wrist=left.glove.transformPoint({});const Mat4 fit=Mat4::translation(wrist)*rotation*Mat4::translation(-wrist);
             left.glove=fit*left.glove;vm.handM=fit*vm.handM;
             if(left.contact==WHC_MAGAZINE)vm.magM=fit*vm.magM;
+            else if(handling.loaderOn)handling.loader=fit*handling.loader;   // a revolver carries its speedloader, not magM
+        }
+    }
+    // A hand travelling between two holds touches nothing, so it may turn at
+    // the wrist. Without this the blend between two distant grips could fold
+    // the palm back over the forearm (launchers and side-fed drums).
+    if(w.reloading&&handling.hands[1].on&&handling.hands[1].contact==WHC_FREE) {
+        auto& left=handling.hands[1];const float limit=1.08f;
+        const auto arm=advanceViewArm(1,left.glove,handling.armsInit?&handling.arms[1]:nullptr,dt);
+        const Vec3 from=normalize(left.glove.transformDir({0,1,0})),to=normalize(arm.wrist-arm.elbow);
+        const float angle=std::acos(clampf(dot(from,to),-1,1));Vec3 axis=cross(from,to);
+        if(angle>limit&&length2(axis)>.000001f) {
+            axis=normalize(axis);const float turn=angle-limit;
+            Mat4 rotation;for(int col=0;col<3;++col) {
+                const Vec3 p=col==0?Vec3(1,0,0):col==1?Vec3(0,1,0):Vec3(0,0,1);
+                const Vec3 q=p*std::cos(turn)+cross(axis,p)*std::sin(turn)+axis*dot(axis,p)*(1-std::cos(turn));
+                rotation.m[col*4]=q.x;rotation.m[col*4+1]=q.y;rotation.m[col*4+2]=q.z;
+            }
+            const Vec3 wrist=left.glove.transformPoint({});const Mat4 fit=Mat4::translation(wrist)*rotation*Mat4::translation(-wrist);
+            left.glove=fit*left.glove;vm.handM=fit*vm.handM;
         }
     }
     // Free hands still obey the same arm span as a held weapon. Fit the entire
@@ -2365,7 +2410,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     vmShader.set1i("uGlass", 0);
     vmShader.set3f("uGlassCam",{0,0,0});
     vmShader.set3f("uFlashPos", vm.muzzleV);
-    vmShader.set3f("uFlashColor", wi==W_ARSENAL_SP_04?Vec3(.16f,.66f,1.f):Vec3(1.0f, 0.62f, 0.24f));
+    vmShader.set3f("uFlashColor", isEnergyWeapon(wi)?Vec3(.16f,.66f,1.f):Vec3(1.0f, 0.62f, 0.24f));
     vmShader.set1f("uFlashIntensity", vmFlash > 0.0f ? clampf(vmFlash / 0.055f, 0.0f, 1.0f) * 0.22f : 0.0f);
     float blastLight=0;
     if(blackout>0)for(int i=0;i<sceneFrame.pc;i++) {
@@ -2390,7 +2435,7 @@ void Game::drawViewmodel(const Mat4& proj) {
         if(h.holsterMag)drawArmoryWeaponPart(*this,vmShader,lower*h.holsterMagazine,config,3);
         drawArmoryWeaponPart(*this,vmShader,lower*h.holsterAction,config,4);
         if(isArsenalRevolver(previous))drawArmoryWeaponPart(*this,vmShader,lower*h.holsterCrane,config,6);
-        if(previous==W_ARSENAL_SP_04)drawArmoryWeaponPart(*this,vmShader,lower*h.holsterGun,config,6);
+        if(isEnergyWeapon(previous))drawArmoryWeaponPart(*this,vmShader,lower*h.holsterGun,config,6);
         if(previous==W_BASTION)drawArmoryWeaponPart(*this,vmShader,lower*h.holsterGun*Mat4::translation({0,.062f,-.47f}),config,5);
         g_viewHands.build();vmShader.set1f("uMetal",0);vmShader.set1i("uPhysicalMaterial",0);vmShader.set1i("uNormalRG",0);
         const GLuint handRough=viewHandRoughTex();
@@ -2563,7 +2608,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     if (vm.drawMag) drawPart(vmMag[wi], magM, pistolMagTex, pistolMagRough, pistolMagN);
     if(vm.handling.loaderOn)drawArmoryWeaponPart(*this,vmShader,DV*vm.handling.loader,appearance,5);
     if(isArsenalRevolver(wi))drawArmoryWeaponPart(*this,vmShader,DV*vm.handling.crane,appearance,6);
-    if(wi==W_ARSENAL_SP_04)drawArmoryWeaponPart(*this,vmShader,model,appearance,6);
+    if(isEnergyWeapon(wi))drawArmoryWeaponPart(*this,vmShader,model,appearance,6);
     vmShader.set1f("uMetal",0.0f);
 
     // ---- commando knife (V melee): drawn with the same slot materials while the gun is lowered away
@@ -2682,7 +2727,7 @@ void Game::updateAds(float dt) {
 
     // progress runs on a fixed time (0.18-0.28 s); pose, FOV and crosshair all read the same eased value
     float target = aiming ? 1.0f : 0.0f;
-    if (aiming && def.optic == 2 && vm.rechamberT > 0.0f) target = 0.45f;     // bolt cycle: scope view drops, then re-enters
+    if (aiming && vm.rechamberT > 0.0f && isBoltActionWeapon(curWeapon)) target = 0.45f;     // bolt cycle: scope view drops, then re-enters
     float step = dt / adsDuration(curWeapon);
     if (adsT < target) adsT = std::min(target, adsT + step);
     else adsT = std::max(target, adsT - step * 1.25f);
@@ -2695,7 +2740,7 @@ void Game::updateAds(float dt) {
     const int optic = opticNow();
     int style = def.kind == 0 && optic == OPT_SCOPE ? 2 : 0;   // only the M24 scope is a full-screen overlay; the M4 ACOG is a mounted 3x optic
     vm.scoped = style > 0 && aiming && !w.reloading && w.switchTimer <= 0.0f &&
-                vm.rechamberT <= 0.0f && adsE >= (was ? 0.60f : 0.78f);
+                (vm.rechamberT <= 0.0f || !isBoltActionWeapon(curWeapon)) && adsE >= (was ? 0.60f : 0.78f);
     if (vm.scoped) vm.scopeStyle = style;
     float tgt = vm.scoped ? 1.0f : 0.0f;
     if (dbg) scopeFade = tgt;
@@ -2705,10 +2750,8 @@ void Game::updateAds(float dt) {
 
     // FOV: hip value keeps the sprint kick, zoom value is per weapon (8x step on the sniper)
     float baseT = g_set.fov + (player.sprinting ? 4.0f * g_set.fxScale : 0.0f);   // C13: FOV kick scales with the camera effects slider   // hip FOV from the settings
-    float zt = def.adsFov;
-    if (def.kind == 0 && optic == OPT_ACOG && curWeapon == W_M4) zt = rad2deg(2.0f * std::atan(std::tan(deg2rad(g_set.fov)*.5f) / 3.0f)); // true 3x angular magnification (mounted optic)
-    else if (def.kind == 0 && optic == OPT_ACOG) zt = 34.0f;
-    if (def.optic == 2 && vm.zoomStep) zt *= 0.5f;
+    float zt = def.kind == 1 ? def.adsFov : weaponSightFov(curWeapon, optic, g_set.fov);
+    if (optic == OPT_SCOPE && vm.zoomStep) zt *= 0.5f;
     if (dbg) { vm.fovBase = 80.0f; vm.zoomFov = zt; }
     else {
         vm.fovBase += (baseT - vm.fovBase) * (refinedMotionEnabled()?1-std::exp(-dt*9.f):std::min(1.0f, dt * 9.0f));
@@ -2766,7 +2809,7 @@ void Game::drawAdsOverlay() {
         });
     }
     // Fixed and attached reflex optics share the true aim centre, including M134.
-    if (WEAPONS[curWeapon].kind == 0 && opticNow() == OPT_REDDOT && adsE > 0.5f && scopeFade < 0.01f) {
+    if (WEAPONS[curWeapon].kind != 1 && opticNow() == OPT_REDDOT && adsE > 0.5f && scopeFade < 0.01f) {
         float a = adsCurve((adsE - 0.5f) / 0.4f);
         hud.setTexture(vm.dotTex);
         hud.rectTex(cx - 9, cy - 9, 18, 18, 0, 0, 1, 1, Vec4(1.0f, 0.18f, 0.12f, 0.95f * a));
@@ -2845,17 +2888,18 @@ int Game::opticNow() const {
 }
 
 void Game::cycleOptic() {
-    if (pvpEvolutionOn()) return;
     WeaponState& w = weapons[curWeapon];
     const WeaponDef& def = WEAPONS[curWeapon];
-    if (state != ST_PLAY || def.kind != 0 || w.reloading || w.switchTimer > 0.0f) return;
-    if (curWeapon == W_M24 || curWeapon == W_SANDSTORM) {          // the sniper keeps its scope: B steps the magnification (4x / 8x), like the wheel
+    if (state != ST_PLAY || def.kind == 1 || w.reloading || w.switchTimer > 0.0f) return;
+    // Looking through a scope, B steps its magnification like the wheel. Guns whose only sight is a scope do so at any time.
+    if (opticNow() == OPT_SCOPE && (vm.scoped || !weaponOpticMask(curWeapon))) {
         vm.zoomStep ^= 1;
         float z=def.adsFov*(vm.zoomStep?.5f:1.0f);
         int zoom=(int)(std::tan(deg2rad(g_set.fov)*.5f)/std::tan(deg2rad(z)*.5f)+.5f);
         addFeed("SCOPE: "+std::to_string(zoom)+"X", Vec3(0.75f, 0.9f, 1.0f));
         return;
     }
+    if (pvpEvolutionOn()) return;
     if (!weaponOpticMask(curWeapon)) { addFeed("NO OPTIC RAIL ON THIS WEAPON", Vec3(0.9f, 0.7f, 0.4f)); return; }
     if(w.armoryConfigured){addFeed("EDIT BUILD IN LOADOUTS / APPLIES NEXT SPAWN",{.9f,.75f,.45f});return;}
     int nx = weaponNextOptic(curWeapon, opticNow());

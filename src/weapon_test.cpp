@@ -355,7 +355,7 @@ int Game::runReloadTests() {
             tick(90);
             return WEAPONS[wi].magSize - W(wi).mag;
         };
-        const int deagle = tapAfterShot(W_DEAGLE, .15f), revolver = tapAfterShot(W_ARSENAL_RV_03, .25f);
+        const int deagle = tapAfterShot(W_DEAGLE, .15f), revolver = tapAfterShot(W_MARSHAL, .25f);
         report("click during the last quarter second of a pistol's cooldown still fires, exactly once", deagle == 2 && revolver == 2, "deagle %d revolver %d rounds", deagle, revolver);
         const int bolt = tapAfterShot(W_M24, .30f);
         report("an early click on a bolt action is not saved up as a late shot", bolt == 1, "rounds %d", bolt);
@@ -624,7 +624,7 @@ int Game::runReloadTests() {
         auto approx = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
         report("precision weapons trade cadence and ammunition for single-shot damage", WEAPONS[W_M24].damage==115 && WEAPONS[W_M24].magSize==5 && WEAPONS[W_M24].rpm==60 && WEAPONS[W_SANDSTORM].damage==180 && WEAPONS[W_SANDSTORM].rpm==45);
         report("rifle, sidearm and machine gun preserve distinct output budgets", WEAPONS[W_M4].damage==30 && WEAPONS[W_M134].damage==18 && WEAPONS[W_DEAGLE].damage==98 && WEAPONS[W_DEAGLE].rpm==180);
-        report("shotgun pellet budget and four-round launcher preserve current combat balance",WEAPONS[W_SPAS].damage*WEAPONS[W_SPAS].pellets==405 && WEAPONS[W_M320].magSize==4);
+        report("shotgun pellet budget and four-round launcher preserve current combat balance",WEAPONS[W_SPAS].damage*WEAPONS[W_SPAS].pellets==324 && WEAPONS[W_M320].magSize==4);
         bool handling=true;
         for(int w=W_ARSENAL_AR_01;w<=W_ARSENAL_SG_06;w++)handling=handling&&sprintFireDelay(w)>0&&weaponAdsSettleTime(w)>0;
         report("arsenal rifles, SMGs and shotguns have a sprint-to-fire delay",handling&&approx(sprintFireDelay(W_ARSENAL_SMG_01),sprintFireDelay(W_MP7))&&approx(weaponAdsSettleTime(W_ARSENAL_SMG_08),weaponAdsSettleTime(W_MP7)));
@@ -659,9 +659,9 @@ int Game::runReloadTests() {
         float r0, f0; shotgunSplash(5, 18.5f, r0, f0);
         report("shotgun splash: grows with crowd, shrinks with distance, none past 18 m", crowdUp && rn > rf && fn > ff && r0 == 0.0f && f0 == 0.0f && sf <= 0.30f + 1e-4f, "r %d %d", (int)(sr * 100), (int)(sr2 * 100));
         report("optics have no hidden damage multiplier", approx(scopedRifleMul(true), 1.f) && approx(scopedRifleMul(false), 1.f));
-        // reload-time ratio against the old table values (sniper 2.90 -> 3.48, launcher 2.35 -> 1.9975)
-        report("rebalance reload ratios: sniper x1.20, launcher x0.85",
-               approx(WEAPONS[W_M24].reloadTime / 2.90f, 1.20f) && approx(WEAPONS[W_M320].reloadTime / 2.35f, 0.85f));
+        // reloads stay inside their class limits (gunaudit checks every gun)
+        report("reload times: M24 2.70 s, M320 2.00 s",
+               approx(WEAPONS[W_M24].reloadTime, 2.70f) && approx(WEAPONS[W_M320].reloadTime / 2.35f, 0.85f));
         // M24: one round, bolt cycle, auto reload commits exactly one and takes it from the reserve
         {
             resetAll(); selectWeapon(W_M24); setAmmo(W_M24, 1, 12); tick(30);
@@ -679,8 +679,8 @@ int Game::runReloadTests() {
         {
             resetAll(); selectWeapon(W_M134); setAmmo(W_M134, 0, 500); tick(30);
             Run rr = fullReload(W_M134, DT);
-            report("M134 150-round magazine reloads from empty in ~5.5 s",
-                   W(W_M134).mag == 150 && W(W_M134).reserve == 350 && rr.time > 5.2f && rr.time < 5.8f,
+            report("M134 150-round magazine reloads from empty in under 4 s",
+                   W(W_M134).mag == 150 && W(W_M134).reserve == 350 && rr.time > 3.4f && rr.time < 4.0f,
                    "mag %d reserve %d time %d ms", W(W_M134).mag, W(W_M134).reserve, (int)(rr.time * 1000));
         }
         // cadence through the real fire path: cooldown = 60 / rpm; semi-auto needs a fresh click for every shot
@@ -737,7 +737,7 @@ int Game::runReloadTests() {
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: legacy IDs and seventy arsenal additions present", MODERN_WEAPON_COUNT == 13 && PRE_ARSENAL_WEAPON_COUNT==24 && WEAPON_COUNT == 88 && WEAPONS[W_MP7].magSize == 40 && WEAPONS[W_AK].magSize == 30 && WEAPONS[W_DEAGLE].magSize == 7 &&
+        report("weapon table: legacy IDs and seventy arsenal additions present", MODERN_WEAPON_COUNT == 13 && PRE_ARSENAL_WEAPON_COUNT==24 && WEAPON_COUNT == 92 && WEAPONS[W_MP7].magSize == 40 && WEAPONS[W_AK].magSize == 30 && WEAPONS[W_DEAGLE].magSize == 7 &&
                WEAPONS[W_MP7].automatic && !WEAPONS[W_DEAGLE].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint
@@ -827,8 +827,8 @@ int Game::runReloadTests() {
                 tick(1); t += DT;
                 if (W(W_SPAS).mag != prev) { if (W(W_SPAS).mag != prev + 1) mono = false; steps++; if (firstT < 0) firstT = t; prev = W(W_SPAS).mag; }
             }
-            report("SPAS reload: 6 shells one at a time (+1 each), total conserved, ~0.5 s per shell",
-                   steps == WEAPONS[W_SPAS].magSize && mono && W(W_SPAS).mag == WEAPONS[W_SPAS].magSize && W(W_SPAS).reserve == 30-WEAPONS[W_SPAS].magSize && firstT > 0.65f && firstT < 0.95f && t > 3.4f && t < 4.4f,
+            report("SPAS reload: 6 shells one at a time (+1 each), total conserved, ~0.36 s per shell",
+                   steps == WEAPONS[W_SPAS].magSize && mono && W(W_SPAS).mag == WEAPONS[W_SPAS].magSize && W(W_SPAS).reserve == 30-WEAPONS[W_SPAS].magSize && firstT > 0.50f && firstT < 0.75f && t > 2.7f && t < 3.3f,
                    "steps %d first %d ms total %d ms", steps, (int)(firstT * 1000), (int)(t * 1000));
             // fire interrupts it and keeps the loaded shells
             resetAll(); selectWeapon(W_SPAS); setAmmo(W_SPAS, 1, 30); tick(20);
@@ -1189,9 +1189,9 @@ int Game::runReloadTests() {
         report("falloff: M4 1.00 at 0 m, 0.825 at 60 m, 0.65 from 120 m on",
                std::fabs(weaponFalloff(m4, 0) - 1.0f) < 1e-4f && std::fabs(weaponFalloff(m4, 60) - 0.825f) < 1e-3f &&
                std::fabs(weaponFalloff(m4, 120) - 0.65f) < 1e-4f && std::fabs(weaponFalloff(m4, 300) - 0.65f) < 1e-4f);
-        report("falloff: SPAS 0.10 from 18 m, deagle 0.60 at 75 m, M24 / launcher none",
+        report("falloff: SPAS 0.10 from 18 m, deagle 0.60 at 75 m, M24 full to 120 m and 0.80 from 450 m, launcher none",
                std::fabs(weaponFalloff(WEAPONS[W_SPAS], 18) - 0.10f) < 1e-4f && std::fabs(weaponFalloff(WEAPONS[W_DEAGLE], 75) - 0.60f) < 1e-4f &&
-               weaponFalloff(WEAPONS[W_M24], 300) == 1.0f && weaponFalloff(WEAPONS[W_M320], 100) == 1.0f);
+               weaponFalloff(WEAPONS[W_M24], 120) == 1.0f && std::fabs(weaponFalloff(WEAPONS[W_M24], 450) - 0.80f) < 1e-4f && weaponFalloff(WEAPONS[W_M320], 100) == 1.0f);
         report("head / limb multipliers per weapon (deagle 2.0 / 0.75, SPAS 1.4 / 0.8, MP7 1.8 / 0.75), neck and torso unchanged",
                weaponPartMul(WEAPONS[W_DEAGLE], 2.6f) == 2.0f && weaponPartMul(WEAPONS[W_DEAGLE], 0.7f) == 0.75f && weaponPartMul(WEAPONS[W_SPAS], 2.6f) == 1.4f &&
                weaponPartMul(WEAPONS[W_SPAS], 0.7f) == 0.8f && weaponPartMul(WEAPONS[W_MP7], 2.6f) == 1.8f && weaponPartMul(WEAPONS[W_M4], 1.5f) == 1.5f &&
@@ -1745,7 +1745,7 @@ int Game::runReloadTests() {
         int savedSkin=g_set.skin, savedEnemyNetId=nextEnemyNetId;
         bool owners=true,cycle=true;
         for(int skin=0;skin<SKIN_COUNT;skin++) {
-            auto allowedFor=[&](int i){return (i<STANDARD_WEAPON_COUNT || i==signatureWeapon(skin) || isArsenalWeapon(i) || i==W_FLINTKNOCK) && !isRemovedWeapon(i) && !isExpansionWeapon(i);};
+            auto allowedFor=[&](int i){return (i<STANDARD_WEAPON_COUNT || i==signatureWeapon(skin) || isArsenalWeapon(i) || i==W_FLINTKNOCK) && !isHiddenWeapon(i);};
             int seen[WEAPON_COUNT]={}, w=W_M4, wheelCount=0, last=0;
             for(int i=0;i<WEAPON_COUNT;i++)if(allowedFor(i)){wheelCount++;last=i;}
             for(int n=0;n<wheelCount;n++) { seen[w]++; w=nextOperatorWeapon(w,1,skin); }
@@ -1823,7 +1823,7 @@ int Game::runReloadTests() {
     {
         const UpgLevels savedLevels=g_upgLocal;
         for(int wi=PRE_ARSENAL_WEAPON_COUNT;wi<WEAPON_COUNT;wi++) {
-            if(isRemovedWeapon(wi))continue;   // retired guns cannot be equipped
+            if(isHiddenWeapon(wi))continue;   // hidden guns cannot be equipped
             g_upgLocal.lvl[wi]=0;
             bool finite=true;
             for(int mode=0;mode<5;mode++) {
@@ -1907,7 +1907,7 @@ int Game::runReloadTests() {
         report("arsenal LMG: actual grasp contact reaches the modeled container surface",gap<.004f&&length(profile.geometry.grabP-profile.geometry.seat-contact)<1e-5f,
                "weapon %d gap tenths mm %d",wi,int(std::min(gap,9.f)*10000));
     }
-    for(int wi:{W_ARSENAL_RV_03}) {   // RV-01 and RV-04 are retired
+    for(int wi:{W_ARSENAL_RV_03})if(!isHiddenWeapon(wi)) {   // every swing-out arsenal revolver still in play
         resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
         casings.clear();tryFire();tick(10);
         report("arsenal revolver: retains spent cases during firing and cycles its hammer",casings.empty()&&weaponEjectProfile(wi).when==EJ_ON_OPEN&&weaponFireSound(wi)==SND_PISTOL&&vm.slideBack==0,"weapon %d",wi);
@@ -1933,7 +1933,7 @@ int Game::runReloadTests() {
         report("arsenal revolver: cylinder rotates independently of the crane arm",length(cycling.magazine.transformDir({1,0,0})-cycling.crane.transformDir({1,0,0}))>.5f,"weapon %d",wi);
 
     }
-    {
+    if(!isHiddenWeapon(W_ARSENAL_RV_03)) {
         resetAll();selectWeapon(W_ARSENAL_RV_03);W(W_ARSENAL_RV_03).armoryConfigured=false;setAmmo(W_ARSENAL_RV_03,0,18);tick(30);press('R');tick(55);
         const Mat4 crane=vm.handling.crane;switchWeapon(W_M4);
         bool retained=vm.handling.holster&&vm.handling.holsterWeapon==W_ARSENAL_RV_03;

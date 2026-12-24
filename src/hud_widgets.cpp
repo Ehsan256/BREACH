@@ -165,7 +165,7 @@ void Game::hudNameplates(const Mat4& vp) {
         const bool alive = p.alive && (!match || match->alive);
         const Vec3 feet(p.rx, p.ry, p.rz), marker = feet + Vec3(0, 1.6f, 0);
         const bool infectionVisible = infectionOn() && match && alive && length2(marker - eye) < infectionSight() * infectionSight() && lineOfSight(eye, marker);
-        if (infectionOn() && (!infectionVisible || !mate || pvpm.infectionParanoid(pvpLocalId()))) continue;
+        if (infectionOn() && (!infectionVisible || !mate || infectionParanoia())) continue;
         const bool shown = infectionVisible || pvpWorldMarkerVisible(pvpHud, mate, alive, !pvpOn() || (match && match->present));
         if (!shown && (mate || !alive || huntOn() || !aimed(feet))) continue;
         std::string label = falseSurvivor?infectionShapeName(p.id):p.name;

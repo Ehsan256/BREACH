@@ -161,6 +161,7 @@ void pvpNativeProbe(Game& game,float dt) {
                 if(!racer->alive)game.pvpm.spawnNow(victim,[&](const Vec3& a,const Vec3& b){return game.lineOfSight(a,b);});
                 place(victim,victim==local?camera:opponent);
                 const auto* attacker=game.pvpm.find(killer);
+                if(attacker->evolutionStage==PVP_EVOLUTION_STAGES-1)racer->health=50;   // the katana needs two hits from full health
                 return game.pvpDamage(killer,victim,300,false,attacker->pos,game.pvpm.evolutionWeapon(attacker->evolutionStage));
             };
             bool valid=true;

@@ -781,7 +781,7 @@ void Net::configureSession(int map,bool coop,int zombie,int mode,int pvp,int dif
     setMaxPlayers(capacity);
     int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0)|(rules.evolutionChaos?32:0)|(rules.evolutionDogs?256:0)|((pvpEvolutionGunCount(rules.evolutionGunsPerRotation)-20)/10<<6);
     flags|=(std::clamp(rules.christmasStageSelection,-1,2)+1)<<9;
-    flags|=(std::clamp(rules.infectionPreset,0,2)<<11)|(rules.infectionRescue?0x2000:0)|(std::clamp(rules.infectionRespawns,0,20)<<14)|((~rules.infectionPowers&127)<<19); // powers travel as an off-mask
+    flags|=(std::clamp(rules.infectionPreset,0,2)<<11)|(rules.infectionRescue?0x2000:0)|(std::clamp(rules.infectionRespawns,0,20)<<14)|((~rules.infectionPowers&127)<<19)|((~rules.evolutionFun()&15)<<26); // powers and Evolution fun rules travel as off-masks
     std::string body=std::to_string(map)+" "+std::to_string(coop)+" "+std::to_string(zombie)+" "+std::to_string(mode)+" "+std::to_string(pvp)+" "+std::to_string(difficulty)+" "+std::to_string(bots)+" "+std::to_string(started)+" "+std::to_string(capacity)+" "+std::to_string(rules.roundSeconds)+" "+std::to_string(rules.freezeSeconds)+" "+std::to_string(flags)+" "+std::to_string(std::max(matchset::STAMINA_NONE,std::min(matchset::STAMINA_INFINITE,rules.stamina)))+" "+std::to_string(rules.infectionExtras&31);
     if(body!=m_sessionBody){m_sessionBody=body;++sessionRevision;m_map=map;m_coop=coop;m_zombie=zombie;sessionStarted=started;sessionRules=rules;sessionRules.maxPlayers=capacity;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=difficulty;sessionBots=bots;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
     if(m_sessionJoined!=m_joinedTotal){m_sessionJoined=m_joinedTotal;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
@@ -1514,7 +1514,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     if(strncmp(line,"LCFG ",5)==0) {
         if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
         unsigned rev=0;int map,coop,zombie,mode,pvp,diff,bots,started,maxp,round,freeze,flags,stamina,extras;
-        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags,&stamina,&extras)!=15||extras<0||extras>31||stamina<matchset::STAMINA_NONE||stamina>matchset::STAMINA_INFINITE||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>3||mode<0||mode>5||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>0x3ffffff||((flags>>14)&31)>20||(flags&192)==192||((flags>>11)&3)==3)return;
+        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags,&stamina,&extras)!=15||extras<0||extras>31||stamina<matchset::STAMINA_NONE||stamina>matchset::STAMINA_INFINITE||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>3||mode<0||mode>5||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>0x3fffffff||((flags>>14)&31)>20||(flags&192)==192||((flags>>11)&3)==3)return;
         if(!requireMap(map))return;
         sessionRevision=rev;m_map=map;m_coop=coop;m_zombie=zombie;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=diff;sessionBots=bots;sessionStarted=started;
         sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.evolutionChaos=flags&32;sessionRules.evolutionDogs=flags&256;sessionRules.evolutionGunsPerRotation=20+10*((flags>>6)&3);
@@ -1524,6 +1524,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         sessionRules.infectionRespawns=(flags>>14)&31;
         sessionRules.infectionPowers=~(flags>>19)&127;
         sessionRules.infectionExtras=extras;
+        sessionRules.setEvolutionFun(~(flags>>26)&15);
         sessionRules.stamina=stamina;sessionRules.cheats=sessionRules.godMode=false;sessionRules.clamp();sessionFresh=true;return;
     }
     if (strncmp(line, "LSTA ", 5) == 0 && m_role == NET_CLIENT) {
@@ -1597,7 +1598,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         }
         return;
     }
-    if ((strncmp(line,"PCG ",4)==0 || strncmp(line,"ER ",3)==0 || strncmp(line,"KD ",3)==0 || strncmp(line,"ED ",3)==0 || strncmp(line,"EC ",3)==0 || strncmp(line,"REVT ",5)==0 || strncmp(line,"CX ",3)==0 || strncmp(line,"NC ",3)==0 || strncmp(line,"IX ",3)==0 || strncmp(line,"KO ",3)==0 || strncmp(line,"EVR ",4)==0 || strncmp(line,"SQP ",4)==0 || strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line,"PR ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0 || strncmp(line, "PX ", 3) == 0) && m_role == NET_CLIENT) {
+    if ((strncmp(line,"PCG ",4)==0 || strncmp(line,"ER ",3)==0 || strncmp(line,"KD ",3)==0 || strncmp(line,"ED ",3)==0 || strncmp(line,"EC ",3)==0 || strncmp(line,"EF ",3)==0 || strncmp(line,"REVT ",5)==0 || strncmp(line,"CX ",3)==0 || strncmp(line,"NC ",3)==0 || strncmp(line,"IX ",3)==0 || strncmp(line,"KO ",3)==0 || strncmp(line,"EVR ",4)==0 || strncmp(line,"SQP ",4)==0 || strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line,"PR ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0 || strncmp(line, "PX ", 3) == 0) && m_role == NET_CLIENT) {
         if(!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port||strlen(line)>1000)return;
         // Both the reliable rematch command and its repeated state snapshot
         // can cause a map build. Refuse missing assets before queuing either.

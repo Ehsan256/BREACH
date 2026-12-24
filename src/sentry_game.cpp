@@ -54,7 +54,7 @@ bool Game::sentryShot(int owner,int epoch,int life,int request,int target,int we
     }
     if(!continuation){shot={};shot.epoch=epoch;shot.life=life;shot.sequence=request;shot.weapon=weapon;shot.kind=kind;shot.firedAt=gameTime;}
     shot.pellets|=1u<<pellet;
-    const float damage=kind==1?(weapon==W_KATANA?85.f:55.f):std::min(160.f,def.damage)*weaponFalloff(def,distance);
+    const float damage=kind==1?(weapon==W_KATANA?85.f:55.f):std::min(160.f,def.damage)*chargeShotMul(owner,weapon)*weaponFalloff(def,distance);
     const bool changed=sentryApply(target,damage,owner);
     if(changed){const Vec3 point=origin+direction*distance;addImpact(point,-direction,false);audio.playAt(SND_IMPACT_METAL,point,cameraPos(),cameraRight(),.45f);}
     return changed;

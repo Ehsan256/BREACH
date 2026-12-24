@@ -22,6 +22,7 @@
 #include "evolution_chaos.h"
 #include "evolution_replay.h"
 #include "evolution_rivalry.h"
+#include "evolution_messages.h"
 #include "match_settings.h"
 #include "throwing_knife.h"
 #include "pvp_postmatch.h"
@@ -110,9 +111,9 @@ const char* mapDisplayName(int id);
 int mapDefCount();                         // all registered maps incl. hidden
 int mapMenuStep(int cur, int dir);         // next menu-visible map in direction dir (+1 / -1)
 #include "weapon_roster.h"
+#include "charge_weapon.h"
 #include "world_war.h"
-static const char* WEAPON_SHORT[] = { "M4A1", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "KAR98K", "MP40", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK", "SMG-06 LUMEN", "SMG-07 BADGER", "SMG-08 WISP", "SG-01 MASTIFF", "SG-02 BREACH", "SG-03 RIPTIDE", "SG-04 IRONCLAD", "SG-05 UNDERTOW", "SG-06 THUNDERHEAD", "SR-01 LONGVIEW", "SR-02 GLACIER", "SR-03 MONARCH", "SR-04 NIGHTJAR", "SR-05 PEREGRINE", "SR-06 COLOSSUS", "LMG-01 ATLAS", "LMG-02 GOLIATH", "LMG-03 DRUMLINE", "LMG-04 FORGE", "LMG-05 TEMPEST", "LMG-06 BULWARK", "RV-01 OUTLAW", "RV-03 KINGSNAKE", "RV-04 PILGRIM", "SP-01 JAVELIN", "SP-02 CYCLONE", "SP-03 QUAKE", "SP-04 ASTERION", "AR-11 HARRIER", "BR-12 IRONWOLF", "BP-13 NIGHTFALL", "CAR-14 SIDEWINDER", "AR-15 LANCER", "SM-09 FIREFLY", "SM-10 RICOCHET", "PDW-11 HORNET", "SM-12 WHIRLWIND", "SG-07 DOORBREAKER", "SG-08 JACKHAMMER", "SG-09 SAWBUCK", "DMR-07 SENTINEL", "SR-08 WHITEOUT", "SR-09 BLACKFIN", "LM-07 CITADEL", "LM-08 CHAINSAW", "LM-09 LONGHORN", "SP-05 MANTICORE", "SP-06 FUSEBOX", "FLINT-KNOCK" };
-static_assert(sizeof(WEAPON_SHORT)/sizeof(WEAPON_SHORT[0])==WEAPON_COUNT,"Every weapon needs a short name");
+extern const char* const WEAPON_SHORT[WEAPON_COUNT];   // weapon_table.cpp
 
 static const int FACE_COUNT = 20;
 static const char* FACE_NAMES[FACE_COUNT] = {
@@ -153,112 +154,8 @@ struct WeaponDef {
     float headMul, limbMul;                 // per-weapon head / limb multipliers (torso 1.0, neck 1.5 stay global)
 };
 
-static const WeaponDef WEAPONS[] = {
-    { "M4A1 CARBINE", 30, 120, 240, 30.0f, 720.0f, true,  deg2rad(1.85f), deg2rad(0.16f), 2.10f, 1.00f, 240.0f, 58.0f, 0, 1, 1, 0.0f, 120.0f, 0.65f, 2.0f, 0.70f },
-    { "M134 MINIGUN", 150, 300, 600, 18.0f, 1200.0f, true, deg2rad(3.60f), deg2rad(1.10f), 5.50f, 0.50f, 180.0f, 52.0f, 0, 1, 0, 0.0f, 1.0f, 1.00f, 1.6f, 0.70f },
-    { "M24 SNIPER", 5, 10, 20, 115.0f, 60.0f, false, deg2rad(3.20f), deg2rad(0.02f), 3.48f, 2.40f, 400.0f, 22.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 2.4f, 0.90f },
-    { "KATANA",        0,   0,   0,   0.0f, 90.0f, false, 0.0f, 0.0f, 0.01f, 0.0f, 2.90f, 70.0f, 1, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
-    // Nine pellets: 405 for a full close-range pattern in PvE; versus players see versusDamageMul().
-    { "SPAS-12", 6, 18, 36, 45.0f, 70.0f, false, deg2rad(6.80f), deg2rad(4.30f), 3.30f, 2.60f, 30.0f, 60.0f, 0, 9, 0, 8.0f, 18.0f, 0.10f, 1.4f, 0.80f },
-    // 40mm launcher: no direct damage, the projectile itself detonates
-    { "M320 LAUNCHER", 4, 16, 32, 0.0f, 40.0f, false, deg2rad(1.20f), deg2rad(0.55f), 1.9975f, 2.30f, 320.0f, 52.0f, 2, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
-    // 4.6mm PDW: light bullets, very fast, tight hip spread, small recoil, red dot
-    { "MP7 SMG", 40, 120, 240, 21.0f, 900.0f, true,  deg2rad(1.30f), deg2rad(0.28f), 1.70f, 0.38f, 150.0f, 64.0f, 0, 1, 1, 0.0f, 30.0f, 0.55f, 1.8f, 0.75f },
-    // 7.62x39: heavy hitter, heavy climb, irons
-    { "AK-47", 30, 90, 210, 37.0f, 600.0f, true,  deg2rad(2.30f), deg2rad(0.26f), 2.35f, 1.45f, 230.0f, 62.0f, 0, 1, 0, 0.0f, 100.0f, 0.70f, 2.0f, 0.72f },
-    // .50 AE hand cannon: semi-auto, strong kick, quick to raise
-    { "DEAGLE .50", 7, 21, 42, 98.0f, 180.0f, false, deg2rad(2.10f), deg2rad(0.12f), 1.95f, 2.15f, 170.0f, 64.0f, 0, 1, 0, 18.0f, 75.0f, 0.60f, 2.0f, 0.75f },
-    // Operator signature weapons: exceptional output, with distinct ammunition and handling costs.
-    { "SPECTRE .300", 35, 72, 144, 40.0f, 650.0f, true, deg2rad(1.30f), deg2rad(0.10f), 2.55f, 0.90f, 280.0f, 58.0f, 0, 1, 1, 90.0f, 220.0f, 0.80f, 2.1f, 0.85f },
-    { "BASTION 7.62", 90, 192, 288, 32.0f, 750.0f, true, deg2rad(3.00f), deg2rad(0.32f), 5.20f, 1.60f, 320.0f, 58.0f, 0, 1, 1, 140.0f, 280.0f, 0.85f, 1.8f, 0.90f },
-    { "THUNDER-12", 12, 24, 48, 15.0f, 180.0f, true, deg2rad(5.20f), deg2rad(3.20f), 3.65f, 2.30f,  45.0f, 60.0f, 0, 10, 1, 12.0f, 32.0f, 0.18f, 1.4f, 0.90f },
-    { "SANDSTORM .50", 5, 5, 10, 180.0f, 45.0f, false, deg2rad(4.20f), deg2rad(0.015f), 4.10f, 3.20f, 600.0f, 18.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 2.5f, 1.00f },
-    // WWII-only faction arsenals. IDs are appended to preserve existing saves / wire IDs.
-    { "M1 GARAND", 8, 48, 80, 48, 320, false, deg2rad(2.3f), deg2rad(.13f), 2.6f, 1.6f, 280, 58, 0, 1, 0, 60, 180, .75f, 2.2f, .78f },
-    { "M1A1 THOMPSON", 30, 120, 180, 28, 650, true, deg2rad(2.0f), deg2rad(.32f), 2.35f, .75f, 150, 62, 0, 1, 0, 18, 65, .55f, 1.8f, .75f },
-    { "KAR98K", 5, 30, 50, 86, 55, false, deg2rad(3.1f), deg2rad(.06f), 3.2f, 2.2f, 320, 54, 0, 1, 0, 100, 260, .85f, 2, .75f },
-    { "MP40", 32, 128, 192, 32, 500, true, deg2rad(1.9f), deg2rad(.28f), 2.6f, .65f, 160, 62, 0, 1, 0, 20, 70, .55f, 1.8f, .75f },
-    // RPG-7 (rpg.h / rpg.cpp, tuned in rpg.cfg): one rocket in the tube, no direct bullet damage, the rocket itself detonates.
-    // reloadTime / max ammo shown here are the shipped defaults; armory::resolve() and upgMaxReserve() read the live rpg.cfg values.
-    { "RPG-7", 1, 4, 4, 0.0f, 40.0f, false, deg2rad(0.90f), deg2rad(0.30f), 3.4f, 3.20f, 320.0f, 50.0f, 2, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
-    // Evolution's expanded arsenal: distinct actions and silhouettes, shared
-    // definitions for local, bot and host-authoritative multiplayer combat.
-    { "KESTREL .45", 30, 90, 180, 22, 1100, true, deg2rad(1.55f), deg2rad(.28f), 2.15f, .42f, 150, 62, 0, 1, 0, 18, 65, .52f, 1.8f, .75f },
-    { "TRIDENT 5.56", 30, 90, 180, 36, 900, true, deg2rad(2.0f), deg2rad(.13f), 2.75f, .78f, 260, 58, 0, 1, 0, 45, 150, .72f, 2.0f, .78f },
-    { "ATLAS 7.62", 20, 60, 120, 46, 450, true, deg2rad(2.5f), deg2rad(.18f), 2.65f, 1.55f, 300, 56, 0, 1, 0, 65, 220, .78f, 2.0f, .80f },
-    { "FRONTIER .45-70", 6, 24, 48, 88, 100, false, deg2rad(2.8f), deg2rad(.10f), 3.60f, 2.10f, 280, 55, 0, 1, 0, 75, 230, .78f, 2.2f, .85f },
-    { "COACH 12", 2, 16, 32, 12, 150, false, deg2rad(7.5f), deg2rad(5.4f), 2.55f, 3.00f, 28, 62, 0, 10, 0, 6, 20, .10f, 1.4f, .80f },
-    { "MARSHAL .357", 6, 24, 48, 88, 200, false, deg2rad(2.1f), deg2rad(.17f), 2.85f, 1.80f, 190, 62, 0, 1, 0, 30, 110, .75f, 2.0f, .80f },
-    { "AR-01 VANGUARD", 30, 120, 240, 30, 720, true, deg2rad(1.85f), deg2rad(.16f), 2.18f, 1.02f, 240, 58, 0, 1, 1, 35, 125, .66f, 2.0f, .72f },
-    { "AR-02 MORROW", 28, 112, 224, 28, 790, true, deg2rad(1.65f), deg2rad(.14f), 2.00f, .83f, 235, 60, 0, 1, 0, 30, 115, .64f, 2.0f, .72f },
-    { "AR-03 BASTION", 25, 100, 200, 36, 600, true, deg2rad(2.15f), deg2rad(.19f), 2.68f, 1.33f, 270, 57, 0, 1, 1, 45, 155, .72f, 2.0f, .75f },
-    { "AR-04 KESTREL", 30, 120, 240, 30, 760, true, deg2rad(1.90f), deg2rad(.17f), 2.58f, 1.08f, 235, 59, 0, 1, 1, 30, 120, .65f, 2.0f, .72f },
-    { "AR-05 SABLE", 32, 128, 256, 28, 810, true, deg2rad(1.80f), deg2rad(.15f), 2.22f, .92f, 240, 59, 0, 1, 1, 35, 125, .64f, 2.0f, .72f },
-    { "AR-06 REDWOOD", 30, 120, 240, 35, 620, true, deg2rad(2.30f), deg2rad(.13f), 2.60f, 1.19f, 265, 60, 0, 1, 1, 40, 140, .68f, 2.0f, .74f },
-    { "AR-07 NOMAD", 30, 120, 240, 32, 730, true, deg2rad(1.90f), deg2rad(.15f), 2.20f, 1.04f, 250, 59, 0, 1, 1, 35, 130, .66f, 2.0f, .72f },
-    { "AR-08 HALCYON", 20, 80, 160, 38, 590, false, deg2rad(2.20f), deg2rad(.08f), 2.65f, 1.23f, 300, 56, 0, 1, 1, 50, 175, .73f, 2.0f, .76f },
-    { "AR-09 CINDER", 25, 100, 200, 29, 830, true, deg2rad(2.20f), deg2rad(.18f), 2.10f, 1.05f, 205, 62, 0, 1, 1, 25, 100, .61f, 2.0f, .70f },
-    { "AR-10 AEGIS", 30, 120, 240, 31, 740, true, deg2rad(1.75f), deg2rad(.12f), 2.32f, .99f, 255, 59, 0, 1, 1, 35, 135, .67f, 2.0f, .72f },
-    { "SMG-01 PIPER", 32, 128, 256, 22, 850, true, deg2rad(1.55f), deg2rad(.29f), 1.78f, .45f, 145, 65, 0, 1, 1, 15, 52, .49f, 1.8f, .73f },
-    { "SMG-02 MANTIS", 30, 120, 240, 24, 790, true, deg2rad(1.70f), deg2rad(.24f), 1.98f, .55f, 165, 63, 0, 1, 1, 18, 60, .53f, 1.8f, .74f },
-    { "SMG-03 SWITCHBACK", 42, 126, 252, 20, 940, true, deg2rad(1.65f), deg2rad(.31f), 2.30f, .41f, 140, 64, 0, 1, 1, 13, 47, .47f, 1.8f, .72f },
-    { "SMG-04 VESPER", 28, 112, 224, 23, 820, true, deg2rad(1.40f), deg2rad(.21f), 1.85f, .48f, 155, 64, 0, 1, 1, 17, 57, .52f, 1.8f, .74f },
-    { "SMG-05 ROOK", 30, 120, 240, 29, 620, true, deg2rad(1.95f), deg2rad(.25f), 2.28f, .76f, 180, 61, 0, 1, 1, 20, 70, .56f, 1.9f, .76f },
-    { "SMG-06 LUMEN", 24, 120, 240, 26, 700, true, deg2rad(1.45f), deg2rad(.23f), 1.70f, .44f, 155, 65, 0, 1, 0, 17, 58, .51f, 1.8f, .73f },
-    { "SMG-07 BADGER", 36, 108, 216, 24, 790, true, deg2rad(1.85f), deg2rad(.27f), 2.30f, .66f, 165, 62, 0, 1, 1, 18, 62, .54f, 1.8f, .75f },
-    { "SMG-08 WISP", 20, 120, 240, 21, 960, true, deg2rad(1.50f), deg2rad(.30f), 1.55f, .39f, 130, 66, 0, 1, 1, 12, 43, .46f, 1.8f, .72f },
-    { "SG-01 MASTIFF", 6, 24, 48, 18, 80, false, deg2rad(6.2f), deg2rad(4.0f), 3.30f, 2.60f, 38, 60, 0, 9, 0, 8, 25, .14f, 1.4f, .80f },
-    { "SG-02 BREACH", 5, 25, 50, 16, 100, false, deg2rad(7.0f), deg2rad(4.8f), 2.90f, 2.40f, 32, 62, 0, 9, 0, 6, 21, .12f, 1.4f, .80f },
-    { "SG-03 RIPTIDE", 8, 32, 64, 15, 210, false, deg2rad(7.1f), deg2rad(4.6f), 4.20f, 1.95f, 31, 63, 0, 8, 0, 6, 20, .12f, 1.4f, .80f },
-    { "SG-04 IRONCLAD", 8, 32, 64, 15, 180, false, deg2rad(6.4f), deg2rad(4.2f), 2.95f, 2.20f, 36, 60, 0, 9, 0, 7, 24, .14f, 1.4f, .80f },
-    { "SG-05 UNDERTOW", 7, 28, 56, 16, 95, false, deg2rad(5.8f), deg2rad(3.7f), 3.80f, 2.25f, 42, 60, 0, 9, 0, 9, 28, .15f, 1.4f, .80f },
-    { "SG-06 THUNDERHEAD", 5, 25, 50, 19, 70, false, deg2rad(6.3f), deg2rad(4.1f), 2.90f, 3.10f, 40, 59, 0, 10, 0, 8, 27, .14f, 1.4f, .80f },
-    { "SR-01 LONGVIEW", 5, 25, 50, 108, 48, false, deg2rad(3.6f), deg2rad(.045f), 3.15f, 3.0f, 620, 27, 0, 1, 1, 100, 450, .78f, 2.6f, .74f },
-    { "SR-02 GLACIER", 8, 24, 48, 103, 55, false, deg2rad(3.8f), deg2rad(.040f), 3.35f, 2.9f, 680, 25, 0, 1, 1, 120, 480, .79f, 2.6f, .74f },
-    { "SR-03 MONARCH", 5, 25, 50, 112, 45, false, deg2rad(3.5f), deg2rad(.042f), 3.20f, 3.1f, 650, 28, 0, 1, 1, 110, 460, .79f, 2.6f, .74f },
-    { "SR-04 NIGHTJAR", 10, 30, 60, 76, 150, false, deg2rad(3.0f), deg2rad(.075f), 2.70f, 2.2f, 420, 34, 0, 1, 1, 80, 300, .71f, 2.3f, .74f },
-    { "SR-05 PEREGRINE", 20, 60, 120, 61, 240, false, deg2rad(2.6f), deg2rad(.085f), 2.55f, 1.7f, 480, 36, 0, 1, 1, 70, 330, .70f, 2.3f, .74f },
-    { "SR-06 COLOSSUS", 5, 10, 25, 155, 42, false, deg2rad(5.2f), deg2rad(.050f), 4.20f, 4.6f, 850, 22, 0, 1, 1, 160, 600, .84f, 2.5f, .72f },
-    { "LMG-01 ATLAS", 90, 180, 360, 33, 680, true, deg2rad(2.55f), deg2rad(.24f), 5.40f, 1.35f, 300, 58, 0, 1, 1, 45, 170, .68f, 2.0f, .72f },
-    { "LMG-02 GOLIATH", 120, 240, 480, 36, 560, true, deg2rad(3.20f), deg2rad(.32f), 6.50f, 1.70f, 330, 56, 0, 1, 1, 50, 190, .70f, 2.0f, .72f },
-    { "LMG-03 DRUMLINE", 75, 225, 450, 29, 820, true, deg2rad(2.90f), deg2rad(.33f), 4.80f, 1.20f, 240, 61, 0, 1, 1, 35, 135, .65f, 2.0f, .72f },
-    { "LMG-04 FORGE", 100, 200, 400, 35, 650, true, deg2rad(2.85f), deg2rad(.28f), 5.80f, 1.55f, 310, 57, 0, 1, 1, 50, 180, .69f, 2.0f, .72f },
-    { "LMG-05 TEMPEST", 60, 180, 360, 30, 760, true, deg2rad(2.10f), deg2rad(.22f), 4.00f, 1.10f, 320, 60, 0, 1, 1, 45, 170, .67f, 2.0f, .72f },
-    { "LMG-06 BULWARK", 150, 300, 600, 35, 600, true, deg2rad(3.00f), deg2rad(.30f), 6.80f, 1.65f, 300, 56, 0, 1, 1, 50, 180, .69f, 2.0f, .72f },
-    { "RV-01 OUTLAW", 6, 36, 72, 68, 180, false, deg2rad(3.30f), deg2rad(.23f), 2.95f, 1.35f, 160, 62, 0, 1, 1, 20, 85, .65f, 2.0f, .72f },
-    { "RV-03 KINGSNAKE", 6, 24, 48, 125, 135, false, deg2rad(4.20f), deg2rad(.20f), 3.65f, 2.30f, 230, 58, 0, 1, 1, 25, 110, .70f, 2.0f, .72f },
-    { "RV-04 PILGRIM", 6, 36, 72, 64, 195, false, deg2rad(3.20f), deg2rad(.25f), 2.85f, 1.25f, 145, 64, 0, 1, 1, 18, 75, .63f, 2.0f, .72f },
-    { "SP-01 JAVELIN", 1, 5, 10, 4800, 30, false, deg2rad(5.0f), deg2rad(.70f), 3.80f, 3.10f, 650, 58, 2, 1, 0, 50, 250, .70f, 1.0f, 1.0f },
-    { "SP-02 CYCLONE", 160, 320, 640, 24, 1100, true, deg2rad(3.90f), deg2rad(.65f), 6.40f, .85f, 250, 56, 0, 1, 1, 30, 120, .60f, 2.0f, .72f },
-    { "SP-03 QUAKE", 6, 18, 36, 360, 100, false, deg2rad(5.10f), deg2rad(.85f), 4.50f, 2.40f, 250, 58, 2, 1, 0, 35, 140, .70f, 1.0f, 1.0f },
-    { "SP-04 ASTERION", 30, 90, 180, 54, 300, true, deg2rad(2.40f), deg2rad(.16f), 3.20f, .85f, 500, 54, 0, 1, 1, 65, 240, .82f, 2.2f, .72f },
-    { "AR-11 HARRIER", 30, 120, 240, 30.0f, 780.0f, true, deg2rad(2.0f), deg2rad(0.18f), 2.2f, 0.95f, 260.0f, 58.0f, 0, 1, 1, 25.0f, 115.0f, 0.65f, 2.0f, 0.72f },
-    { "BR-12 IRONWOLF", 20, 80, 160, 58.0f, 300.0f, false, deg2rad(2.7f), deg2rad(0.13f), 2.65f, 1.65f, 400.0f, 56.0f, 0, 1, 1, 45.0f, 180.0f, 0.72f, 2.0f, 0.78f },
-    { "BP-13 NIGHTFALL", 36, 108, 216, 32.0f, 700.0f, true, deg2rad(2.1f), deg2rad(0.17f), 2.9f, 1.1f, 280.0f, 58.0f, 0, 1, 1, 30.0f, 140.0f, 0.68f, 2.0f, 0.72f },
-    { "CAR-14 SIDEWINDER", 25, 100, 200, 35.0f, 650.0f, true, deg2rad(2.4f), deg2rad(0.22f), 2.1f, 1.15f, 220.0f, 60.0f, 0, 1, 1, 20.0f, 100.0f, 0.62f, 2.0f, 0.72f },
-    { "AR-15 LANCER", 24, 96, 192, 42.0f, 480.0f, true, deg2rad(2.3f), deg2rad(0.12f), 2.5f, 1.3f, 340.0f, 56.0f, 0, 1, 1, 40.0f, 160.0f, 0.7f, 2.0f, 0.75f },
-    { "SM-09 FIREFLY", 40, 160, 320, 20.0f, 1100.0f, true, deg2rad(2.0f), deg2rad(0.38f), 1.8f, 0.55f, 130.0f, 62.0f, 0, 1, 1, 12.0f, 55.0f, 0.5f, 1.8f, 0.7f },
-    { "SM-10 RICOCHET", 28, 112, 224, 30.0f, 750.0f, true, deg2rad(1.9f), deg2rad(0.3f), 2.15f, 0.7f, 170.0f, 62.0f, 0, 1, 1, 18.0f, 75.0f, 0.55f, 1.9f, 0.7f },
-    { "PDW-11 HORNET", 50, 150, 300, 21.0f, 900.0f, true, deg2rad(1.8f), deg2rad(0.26f), 2.6f, 0.58f, 180.0f, 60.0f, 0, 1, 1, 20.0f, 90.0f, 0.58f, 2.0f, 0.7f },
-    { "SM-12 WHIRLWIND", 64, 128, 256, 23.0f, 820.0f, true, deg2rad(2.5f), deg2rad(0.34f), 3.2f, 0.68f, 160.0f, 60.0f, 0, 1, 1, 16.0f, 70.0f, 0.52f, 1.9f, 0.7f },
-    { "SG-07 DOORBREAKER", 6, 24, 48, 12.0f, 75.0f, false, deg2rad(6.5f), deg2rad(3.8f), 3.4f, 2.5f, 35.0f, 64.0f, 0, 8, 0, 6.0f, 24.0f, 0.12f, 1.3f, 0.8f },
-    { "SG-08 JACKHAMMER", 10, 30, 60, 9.0f, 230.0f, true, deg2rad(7.2f), deg2rad(4.4f), 3.3f, 1.8f, 30.0f, 64.0f, 0, 8, 1, 5.0f, 22.0f, 0.12f, 1.3f, 0.8f },
-    { "SG-09 SAWBUCK", 4, 20, 40, 17.0f, 65.0f, false, deg2rad(8.2f), deg2rad(5.0f), 2.8f, 3.0f, 26.0f, 65.0f, 0, 6, 0, 4.0f, 18.0f, 0.1f, 1.3f, 0.8f },
-    { "DMR-07 SENTINEL", 16, 64, 128, 65.0f, 240.0f, false, deg2rad(3.2f), deg2rad(0.07f), 2.9f, 1.8f, 480.0f, 36.0f, 0, 1, 2, 60.0f, 230.0f, 0.78f, 2.0f, 0.82f },
-    { "SR-08 WHITEOUT", 5, 25, 50, 145.0f, 48.0f, false, deg2rad(4.1f), deg2rad(0.025f), 3.3f, 2.9f, 650.0f, 24.0f, 0, 1, 2, 90.0f, 320.0f, 0.84f, 2.4f, 0.85f },
-    { "SR-09 BLACKFIN", 7, 28, 56, 120.0f, 60.0f, false, deg2rad(3.8f), deg2rad(0.04f), 3.1f, 2.5f, 550.0f, 28.0f, 0, 1, 2, 75.0f, 280.0f, 0.82f, 2.4f, 0.85f },
-    { "LM-07 CITADEL", 75, 150, 300, 31.0f, 670.0f, true, deg2rad(3.2f), deg2rad(0.36f), 4.4f, 1.1f, 300.0f, 58.0f, 0, 1, 1, 35.0f, 150.0f, 0.65f, 2.0f, 0.72f },
-    { "LM-08 CHAINSAW", 100, 200, 400, 25.0f, 900.0f, true, deg2rad(3.8f), deg2rad(0.48f), 5.4f, 0.9f, 260.0f, 60.0f, 0, 1, 1, 28.0f, 130.0f, 0.58f, 2.0f, 0.72f },
-    { "LM-09 LONGHORN", 40, 120, 240, 42.0f, 460.0f, true, deg2rad(3.1f), deg2rad(0.25f), 3.6f, 1.5f, 360.0f, 56.0f, 0, 1, 1, 45.0f, 180.0f, 0.7f, 2.0f, 0.75f },
-    { "SP-05 MANTICORE", 1, 5, 10, 675.0f, 28.0f, false, deg2rad(4.8f), deg2rad(0.65f), 3.7f, 3.0f, 600.0f, 58.0f, 2, 1, 1, 50.0f, 240.0f, 0.7f, 1.0f, 1.0f },
-    { "SP-06 FUSEBOX", 1, 8, 16, 390.0f, 45.0f, false, deg2rad(4.8f), deg2rad(0.85f), 2.5f, 2.3f, 240.0f, 60.0f, 2, 1, 1, 25.0f, 100.0f, 0.7f, 1.0f, 1.0f },
-    // Flint-Knock (flint_knock.h): one black-powder ball, then a full reload.
-    // Damage sits with the other hand cannons up close (DEAGLE 75 / MARSHAL 68 / Kingsnake 96) but
-    // falls off far harder (68 -> ~26) and the 36 rpm cycle is the reload, so the self-knockback
-    // launch, not the DPS, is what the gun is for.
-    { "FLINT-KNOCK", 1, 12, 24, 88.0f, 36.0f, false, deg2rad(2.60f), deg2rad(0.35f), 1.65f, 3.00f, 120.0f, 62.0f, 0, 1, 0, 12.0f, 45.0f, 0.38f, 2.0f, 0.75f }
-};
-static_assert(sizeof(WEAPONS)/sizeof(WEAPONS[0])==WEAPON_COUNT,"Every weapon needs gameplay stats");
+// Every gun's stats live in weapon_table.cpp: tuning one recompiles a single file instead of every user of this header.
+extern const WeaponDef WEAPONS[WEAPON_COUNT];
 
 // ---- damage model helpers (plan 1.1): pure functions so the headless test can check the numbers ----
 static inline float weaponFalloff(const WeaponDef& d, float dist) {
@@ -323,6 +220,7 @@ struct PlayerState {
 
 struct WeaponState {
     int burstLeft = 0; // Remaining shots in a committed burst, canceled on switch/reload.
+    float charge = 0;  // Charge weapons: seconds the trigger has been held for the next shot.
     int mag = 0, reserve = 0;
     float cooldown = 0, reloadTimer = 0;
     bool reloading = false;
@@ -473,6 +371,7 @@ struct Enemy {
     float animReloadT = 0;                     // soldier reload gesture time left (set by the AI when a burst ends), 0 = none
     // --- enemy types / specials (enemy_types.cpp) ---
     int type = 0;                // EnemyType (soldiers); zombies stay ET_RIFLEMAN and use zKind
+    float headScale = 1.0f, funScale = 1.0f;   // Evolution big head / pocket size (funScale is the share already inside scale)
     float scale = 1.0f;          // model + hit volume scale (heavy 1.1, boss 1.6, tank 1.4 ...), set by applyEnemyType / zombie spawn
     float blindT = 0;            // flashbang: seconds the AI cannot see the player (game_ai.cpp reads it, updateGrenades counts it down)
     float stunT = 0;             // shock charge: seconds the AI stands stunned (no movement, no fire)
@@ -514,6 +413,7 @@ struct Casing {
 };
 enum CasingKind { CAS_RIFLE = 0, CAS_PISTOL, CAS_SHOTGUN, CAS_40MM, CAS_HEAVY, CAS_COUNT };
 inline int casingKindFor(int weapon) {
+    if(weapon==W_VIPER9)return CAS_PISTOL;
     if(isArsenalRevolver(weapon))return CAS_HEAVY;
     if(isArsenalLauncher(weapon))return CAS_40MM;
     if(isArsenalSmg(weapon))return CAS_PISTOL;
@@ -709,6 +609,7 @@ int netxVoiceChannel();
 namespace uikit { class Stack; }
 class Game {
     friend struct ArmoryGameAccess;
+    friend struct DeathRaceBots;
     friend struct ArmoryUiAccess;
     friend struct ArmoryPreviewAccess;
     friend struct ArmoryNetAccess;
@@ -750,6 +651,8 @@ class Game {
     friend struct PhotoStudio;                 // photo_studio.cpp (development only)
     friend void operatorHandsNativeProbe(Game&,float);
     friend void classicAkNativeProbe(Game&,float);
+    friend void gunSweepBegin(Game&);friend void gunSweepMeasure(Game&);friend bool gunSweepEnd(Game&);
+    friend int runGunAuditTests(Game&);friend int runGunModesTests(Game&);friend int runNewGunsTests(Game&);
     friend void deagleNativeProbe(Game&,float);
     friend int runRocketRiotGameTests(Game&);
     friend int runRocketRiotEventTests(Game&);
@@ -1425,6 +1328,10 @@ private:
     void infectionExtrasHud();
     void infectionCampUpdate();
     bool infectionCampLights(int id) const;
+    bool infectionParanoia() const;            // this screen's ten seconds of paranoia
+    bool infectionPhantom(int id) const;       // a teammate this screen shows as infected
+    int infectionPhantomKind(int id,bool plain) const;
+    bool infectionPhantomShot(const Vec3& ro,const Vec3& dir,float reach,Vec3& end);
     bool infectionPhantomBot(const Enemy& e,Enemy& view) const;
     Vec3 infectionSeenBody(int id) const;      // where this screen shows a player or bot
     Vec3 infectionHostBody(int id) const;      // the position the host has accepted
@@ -1476,7 +1383,7 @@ private:
     std::unordered_map<int,std::vector<Vec3>> infectionChainTrail;
     struct InfectionExtrasSeen { int life=0,swap=0,leash=0,phase=0,flashes=0,note=-1; bool box=false,carried=false; };
     std::unordered_map<int,InfectionExtrasSeen> infectionExtrasSeen;
-    int infectionCampNotice=0; bool infectionWasParanoid=false; float infectionPhantomAt=0;
+    int infectionCampNotice=0; bool infectionWasParanoid=false; float infectionPhantomUntil=0; // match time
     NightCityState nightCity;
     bool nightCityOn() const;
     bool nightCityVaultMove(float dt,const Vec3& wish);
@@ -1794,7 +1701,57 @@ private:
     void evoRivalryPresent(const EvoRivalryEvent&);
     void evoRivalryDrawHud();
     void evoRivalryDrawAwards();
-    int evolutionStageApplied=-1, evolutionEpochApplied=0;
+    // Evolution fun rules (evolution_fun*.cpp): slap, golden katana, mystery box, underdog boosts, message cards.
+    EvoFunState evoFun;
+    EvoMsgBoard evoMsg;
+    EvoFunLocal evoLocal;
+    bool evoFunOn() const;
+    bool evoFunFx(int id,int fx) const;
+    bool evoFunGolden(int id) const;
+    float evoFunSpeed(int id) const;             // promotion rush, gold, espresso and turbo together, at most 1.5
+    float evoFunGravity(int id) const;
+    float evoFunReloadMul(int id) const;
+    float evoFunBodyScale(int id) const;
+    float evoFunHeadScale(int id) const;
+    float evoFunGrip(int id) const;
+    bool evoFunSoftLanding(int id) const;
+    void evoFunShape(int id,BodyHit& body,float& scale) const;   // hit volume = drawn body
+    void evoFunLook(int id,struct EnemyLook& look) const;
+    int evoFunMark(int id) const;
+    void evoFunReset();
+    void evoFunUpdate(float dt);
+    void evoFunHost(float dt);
+    void evoFunPresent(float dt);
+    void evoFunSendAll();
+    bool evoFunRead(const std::string& line);
+    void evoFunOnKill(const PvpKillResult& kr,int event,int killer,int victim,int weapon,bool head);
+    float evoFunAbsorb(int victim,float damage);
+    bool evoFunWalk(const Vec3& from,const Vec3& to,Vec3& at) const;
+    bool evoFunOpenFloor(const Vec3& p,float room=1.1f) const;
+    void evoFunBuildSpots();
+    void evoFunPlace(int id,const Vec3& pos,float yaw);
+    void evoFunSwap(int id);
+    void evoFunChickenTick(float dt);
+    std::string evoFunName(int id) const;
+    void evoFunTell(const EvoKillFact& f);
+    void evoFunCard(int kind,const EvoMsgVars& vars,const std::string& tag);
+    void evoFunFeedLine(int kind,const EvoMsgVars& vars);
+    void evoFunSound(int sound,float volume,const Vec3* at);
+    void evoFunMove(float dt,bool jumpEdge,bool jumpHeld,float jumpSpeed);
+    bool evoFunBotGoal(const PvpPlayer& bot,bool fighting,float nearest,Vec3& goal);
+    float evoFunBotLift(const PvpPlayer& bot,bool grounded,bool moving,float dt);
+    bool evoFunBotSlap(Enemy& e,const PvpPlayer& bot,const PvpPlayer* target,float nearest,bool facing,float hitChance,float dt);
+    void evoFunBurst(const Vec3& at,int count,bool party);
+    void evoFunSparkle(float dt);
+    void evoFunDrawWorld();
+    void evoFunDrawHud();
+    void evoFunDrawCard(const EvoMsg& m,float age,float y);
+    void evoFunDrawFeed();
+    void evoFunDrawRoulette(float y);
+    void evoFunDrawChips();
+    float evoFunRollOffset(float u) const;
+    int evoFunRollItem(int slot) const;
+    int evolutionStageApplied=-1, evolutionEpochApplied=0, evolutionGunApplied=-1;
     uint32_t evolutionSeedApplied=0;
     float evolutionPromoteT=0;
     int evolutionPresentationEpoch=0, evolutionRewardSeen=0, evolutionPulseCycle=-1;
@@ -1864,6 +1821,16 @@ private:
     unsigned perkMask() const;
     bool hasPerk(int perk) const;
     float versusDamageMul(int weapon) const;                       // per-weapon scale for hits on players / PvP bots only
+    // Charge guns (charge_weapon.cpp)
+    float chargeFired = 0;                                         // charge of the local player's last charged shot, 0..CHARGE_FULL_TIME
+    int chargeCue = 0;                                             // rising tones already played for this charge
+    std::map<int, ChargeGate> chargeGates;                         // host: per client, see chargeHitAccept
+    std::map<int, ChargeGate> burstGates;                          // host: the same for burst guns against wave enemies
+    std::map<int, float> chargeClock;                              // host: per client, last shot at a wall, car, turret ..
+    bool chargeHitAccept(int shooter, int life, int weapon, float damageShare);   // host: false = the client fired too early
+    float chargeShotMul(int shooter, int weapon);                  // damage share of a shot that the host resolves itself
+    void hudDrawCharge(float cx, float cy);                        // charge ring round the aim point
+    void chargeWeaponCues();                                       // tone and muzzle glow while the trigger is held
     std::vector<int> streakChoices() const;          // the streaks this mode can award from the class, in slot order
     std::vector<int> streakReady() const;            // what the streak key calls in next, first first
     int streakAvailable(int owner, int streak) const;
@@ -2163,9 +2130,18 @@ private:
     bool meleePlayerContact(int shooter,int target,float yaw,float pitch,bool checkArc=true);
     PlayerHit rayPlayer(const Vec3& ro, const Vec3& rd, float maxT) const;
     bool rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int& idxOut, float& multOut) const;
+    // First enemy of participant `shooter` on the ray, whoever it is; mult as in rayEnemy.
+    bool botRay(int shooter, const Vec3& ro, const Vec3& rd, float maxT, int& victim, float& t, float& mult) const;
+    bool botShoot(Enemy& e, PvpPlayer& bot, const PvpPlayer& target, const Vec3& muzzle, float speed);   // one trigger pull
+    bool botFindCover(const Enemy& e, const Vec3& threat, Vec3& out) const;
+    void deathRaceBotSeats(std::vector<NetPlayer>& out) const;              // bot crews as actors for the seat drawing
+    void deathRaceBots(float dt);                                           // host/offline: bot drivers and gunners (death_race_bots.cpp)
+    const Enemy* botBody(int id) const;
+    int menuBotCap() const;
+    bool botSoldierMode() const;                                            // ordinary guns and ammunition
     // Operator hit volumes follow the third-person pose (body_graph.h). `shown`: the interpolated
     // position on this screen rather than the newest report.
-    struct PosedActor { Vec3 feet; float yaw = 0; BodyHit body; Vec3 world(const Vec3& local) const; };
+    struct PosedActor { Vec3 feet; float yaw = 0, scale = 1; BodyHit body; Vec3 world(const Vec3& local) const; };
     enum ActorPoint { AP_HEAD, AP_CHEST, AP_CENTRE, AP_LEGS };
     bool posedActor(int id, PosedActor& out, bool shown = false) const;     // false: not an operator body
     bool rayActor(const PosedActor& a, const Vec3& ro, const Vec3& rd, float maxT, float& t, bool& head) const;

@@ -265,10 +265,21 @@ int runDeathRaceNetTests(Game&){
     check("the third driver's input moves the third car everywhere",h.race.cars[2].speed>3&&a.race.cars[2].speed>3);
     h.race.time=h.race.config.seconds-.05f;h.race.cars[2].passed=3;h.race.recover(2,false);advance(.2f);
     check("a solo winner is a person, not a team",a.pvpm.over&&a.pvpm.winnerTeam==-1&&a.pvpm.winnerPlayer==h.race.cars[2].driver&&b.race.winner==2);
-    // Losing the rival crew must not leave a host racing alone or with bots.
+    // A LAN host alone races bots; a person who joins gets one of their seats and leaves it to a bot again.
     for(auto* g:{&a,&b,&c})g->net.leave();
     peers={&h};drain(600);h.pvpStop();drain(100);h.pvpBotCount=3;h.botRosterCustom=false;
-    const bool aloneStart=h.pvpStart(PVP_DEATH_RACE);h.startPvpBots();advance(8);
-    check("a LAN host alone gets no bots and waits for a second player",aloneStart&&h.botRoster.empty()&&h.pvpm.pl.size()==1&&h.race.phase==DR_WAITING);
+    const bool aloneStart=h.pvpStart(PVP_DEATH_RACE);h.startPvpBots();advance(6);
+    check("a LAN host alone starts with bots in the three empty seats",aloneStart&&h.botRoster.size()==3&&h.pvpm.pl.size()==4&&h.race.phase==DR_RACING&&h.race.carCount==2&&h.race.cars[0].gunner&&h.race.cars[1].gunner);
+    advance(4);const auto& rivalCar=h.race.cars[1-h.race.teamOf(hid)];
+    check("the bot crew drives off on its own",rivalCar.driver>=matchset::BOT_ID_BASE&&deathRaceProgress(rivalCar)>25);
+    peers={&h,&a};a.net.beginJoin(port,"127.0.0.1","LATE DRIVER");drain(1200);advance(1.5f);
+    const bool joined=a.net.status()==NET_READY&&a.deathRaceOn();const int seat=h.race.teamOf(a.net.myId());
+    int bots=0;for(const auto& p:h.pvpm.pl)bots+=p.present&&p.id>=matchset::BOT_ID_BASE;
+    check("a person who joins takes one bot's seat, in the car without a person",joined&&seat>=0&&seat!=h.race.teamOf(hid)&&bots==2&&h.race.cars[0].driver&&h.race.cars[0].gunner&&h.race.cars[1].driver&&h.race.cars[1].gunner);
+    int seen=0;std::vector<NetPlayer> crew;for(int i=0;i<40;++i){h.netSendBots();advance(.05f);a.syncNetBots();}a.deathRaceBotSeats(crew);for(const auto& p:crew)seen+=a.race.roleOf(p.id)>=0&&p.weapon==h.botBody(p.id)->operatorWeapon;
+    check("the joined person sees both bots in their seats with their weapons",crew.size()==2&&seen==2);
+    a.net.leave();peers={&h};drain(600);advance(1.5f);
+    bots=0;for(const auto& p:h.pvpm.pl)bots+=p.present&&p.connected&&p.id>=matchset::BOT_ID_BASE;
+    check("a bot takes over the seat of a person who left",bots==3&&h.race.cars[0].driver&&h.race.cars[0].gunner&&h.race.cars[1].driver&&h.race.cars[1].gunner&&h.race.phase==DR_RACING);
     cleanup();logLine("[death-race-net] %d passed %d failed (localhost UDP, not a physical LAN)",pass,fail);return fail;
 }

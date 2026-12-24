@@ -150,7 +150,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             else if (state==ST_MENU || pauseMenuOpen()) mu.wheel += (short)HIWORD(wp) / WHEEL_DELTA;
             else if (state == ST_PLAY) {
                 int dir = ((short)HIWORD(wp) > 0) ? +1 : -1;          // wheel up = next weapon, down = previous
-                if (curWeapon == W_M24 && vm.scoped) vm.zoomStep = dir > 0 ? 1 : 0;   // sniper scope: wheel = 4x / 8x
+                if (vm.scoped) vm.zoomStep = dir > 0 ? 1 : 0;   // sniper scope: wheel = 4x / 8x
                 else wheelQueue += dir;                               // applied in updateWeapons (one notch per frame)
             }
             return 0;
@@ -1013,6 +1013,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--menu-test")) return runMenuTests() ? 1 : 0;
     if (cmdline && strstr(cmdline, "--bodytest")) { extern int runBodyTests(Game&); return runBodyTests(*this) ? 1 : 0; }   // third-person body + locomotion packets (body_graph_test.cpp)
     if (cmdline && strstr(cmdline, "--movetest")) { extern int runMoveTests(Game&); return runMoveTests(*this) ? 1 : 0; }   // movement controller (locomotion_test.cpp)
+    if (cmdline && strstr(cmdline, "--botbalancetest")) { extern int runBotBalanceTests(Game&); return runBotBalanceTests(*this) ? 1 : 0; }   // PvP bot fairness, measured (bot_balance_test.cpp)
     if (cmdline && strstr(cmdline, "--bottest")) { extern int runBotTests(Game&); return runBotTests(*this) ? 1 : 0; }   // scripted bot matches (bot_test.cpp)
     if (cmdline && strstr(cmdline, "--padtest")) { extern int runPadTests(); return runPadTests() ? 1 : 0; }   // controller math (pad_test.cpp)
     if (cmdline && strstr(cmdline, "--tutorialtest")) { extern int runTutorialTests(); return runTutorialTests() ? 1 : 0; }   // tutorial step engine (tutorial.cpp)
@@ -1041,6 +1042,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--upgradetest")) return runUpgradeTests(*this) ? 1 : 0;   // headless weapon upgrade test (upgrade_test.cpp)
     if (cmdline && strstr(cmdline, "--modetest")) return runModeTests(*this) ? 1 : 0;   // headless S&D / KC / HP / streak / perk test (modes_test.cpp)
     if (cmdline && strstr(cmdline, "--matchsettingstest")) { extern int runMatchSettingsTests(Game&); return runMatchSettingsTests(*this) ? 1 : 0; }
+    if(cmdline&&strstr(cmdline,"--evolutionfuntest"))return runEvolutionFunTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--evolutionfunnettest"))return runEvolutionFunNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutionarcadetest"))return runEvolutionArcadeTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutionarcadenettest"))return runEvolutionArcadeNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--evolutiondognettest"))return runEvolutionDogNetTests(*this)?1:0;
@@ -1159,6 +1162,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         if(timeCpu)QueryPerformanceCounter(&profileStart);
         { extern void padFrame(Game&, float); padFrame(*this, dt); }   // XInput controller -> inputKey / mouse deltas (pad.cpp)
         if(timeCpu)QueryPerformanceCounter(&profileAfterPad);
+        if (demo) { extern void gunSweepBegin(Game&); gunSweepBegin(*this); }   // gun_sweep.cpp: every gun in one capture run
         update(dt);
         { extern void tutorialFrame(Game&, float); tutorialFrame(*this, dt); }   // guided tutorial steps + target dummies (tutorial_game.cpp), only on the TRAINING GROUNDS map
         if(timeCpu)QueryPerformanceCounter(&profileAfterUpdate);
@@ -1222,6 +1226,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         // Opt-in native capture remains dormant during normal play.
         if(demo)operatorHandsNativeProbe(*this,-1.f);
         if(demo){extern void photoStudio(Game&);photoStudio(*this);}   // photo_studio.cpp: menu pictures
+        if(demo){extern bool gunSweepEnd(Game&);if(!gunSweepEnd(*this))running=false;}
         std::string sequenceImage;bool sequenceFinished=false;
         const bool sequenceActive=graphicsCaptureFrame(frameNo,shotFrame,shotPath,sequenceImage,sequenceFinished);
         if(!sequenceImage.empty())saveScreenshot(sequenceImage.c_str());

@@ -105,11 +105,11 @@ int runArmoryTests() {
         check(access, "all registered weapon IDs retain access and use existing names");
         check(weaponMeta(W_KATANA)->category == MELEE && weaponMeta(W_M320)->category == LAUNCHER && weaponMeta(W_THOMPSON)->category == SMG && weaponMeta(W_DEAGLE)->category == PISTOL && !weaponMeta(-1) && weaponMeta(W_RPG)->category == LAUNCHER && !weaponMeta(WEAPON_COUNT), "explicit metadata covers melee, launcher and WWII");
         bool evolutionOnly=true;
-        for(int w=W_KESTREL;w<W_KESTREL+EVOLUTION_EXTRA_COUNT;++w){
+        for(int w=W_KESTREL;w<W_MARSHAL;++w){
             evolutionOnly &= weaponMeta(w)->collection==EVOLUTION_COLLECTION && !eligible(w,0) && !eligible(w,0,true,0) && !operatorCanUseWeapon(w,0);
             auto keys=p.weaponKeys;evolutionOnly &= !assignWeaponKey(keys,0,w);
         }
-        check(evolutionOnly,"six Evolution weapons remain outside ordinary loadouts and bindings");
+        check(evolutionOnly,"the five Evolution-only weapons remain outside ordinary loadouts and bindings");
         check(eligible(W_M4, 3) && eligible(W_SPECTRE, 0) && !eligible(W_SPECTRE, 1) && !eligible(14, 0) && eligible(14, 0, true, 0) && !eligible(14, 0, true, 1), "mode and signature eligibility are separate from ownership");
         bool unsupported = true;
         for (int w : {(int)W_KATANA, (int)W_M320, 14, 15, 16, 17, 18, 19}) for (int slot = 0; slot < SLOT_COUNT; slot++)
@@ -311,6 +311,12 @@ int runArmoryTests() {
         bool heavy=true;
         for(int w=W_ARSENAL_SP_01;w<=W_ARSENAL_SP_04;w++)heavy&=weaponStockOptic(w)==OPT_REDDOT&&compatible(w,OPTIC,ACOG)&&
             !compatible(w,MUZZLE,SUPPRESSOR)&&!compatible(w,MAGAZINE,EXTENDED_MAG)&&!compatible(w,MAGAZINE,QUICK_MAG)&&!compatible(w,BARREL,LONG_BARREL)&&!weaponCanGrip(w);
+        bool added=weaponMeta(W_VIPER9)->category==PISTOL&&weaponMeta(W_TRIAD)->category==ASSAULT_RIFLE&&weaponMeta(W_HELION)->category==ASSAULT_RIFLE&&weaponMeta(W_SKIPJACK)->category==LAUNCHER;
+        for(int w:{(int)W_VIPER9,(int)W_TRIAD,(int)W_HELION,(int)W_SKIPJACK,(int)W_EXP_WHIRLWIND,(int)W_EXP_JACKHAMMER,(int)W_EXP_BLACKFIN,(int)W_EXP_FUSEBOX}){
+            added&=weaponMeta(w)->collection==STANDARD&&loadoutGun(w)&&compatible(w,MUZZLE,SUPPRESSOR)==weaponCanSuppress(w)&&compatible(w,UNDERBARREL,FOREGRIP)==weaponCanGrip(w);
+            for(int item:{(int)RED_DOT,(int)ACOG})added&=!compatible(w,OPTIC,item)||weaponOpticOf(w,item-IRON_SIGHT)==item-IRON_SIGHT;
+        }
+        check(added,"the four new and four returning guns are loadout guns whose parts all fit");
         check(heavy&&weaponMeta(W_ARSENAL_SP_01)->category==LAUNCHER&&weaponMeta(W_ARSENAL_SP_03)->category==LAUNCHER&&weaponMeta(W_ARSENAL_SP_02)->category==LMG&&weaponMeta(W_ARSENAL_SP_04)->category==ASSAULT_RIFLE,
               "specialty weapons retain their class, fixed feed modules and authored optic bridges");
     }

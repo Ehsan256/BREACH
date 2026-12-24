@@ -13,7 +13,7 @@ const ExAmmoProfile EX_AMMO[MODERN_WEAPON_COUNT]={
 static_assert(MODERN_WEAPON_COUNT==13,"Update Extraction ammunition tables when the weapon registry changes");
 static float ammoRoll(unsigned& s) { s=s*1664525u+1013904223u; return float(s>>8)/16777216.f; }
 bool exAmmoCompatible(const ExAmmoAccount& a,int weapon) {
-    return weapon>=0&&weapon<MODERN_WEAPON_COUNT&&WEAPONS[weapon].kind!=1&&!isRemovedWeapon(weapon)&&
+    return weapon>=0&&weapon<MODERN_WEAPON_COUNT&&WEAPONS[weapon].kind!=1&&!isHiddenWeapon(weapon)&&
            (weapon<STANDARD_WEAPON_COUNT||weapon==a.special);
 }
 ExLootRules exAmmoDefaultLootRules() {
@@ -164,7 +164,7 @@ std::vector<ExAmmoDrop> exAmmoRollLoot(ExAmmoAccount& a,const ExLootRules& rules
 }
 void exAmmoIssue(ExAmmoAccount& a,int primary,int special) {
     a=ExAmmoAccount(); a.ready=true;
-    a.primary=primary>=0&&primary<STANDARD_WEAPON_COUNT&&primary!=W_KATANA&&!isRemovedWeapon(primary)?primary:W_M4;
+    a.primary=primary>=0&&primary<STANDARD_WEAPON_COUNT&&primary!=W_KATANA&&!isHiddenWeapon(primary)?primary:W_M4;
     a.special=special>=W_SPECTRE&&special<MODERN_WEAPON_COUNT?special:W_SPECTRE;
     // The G22 is retired: the DEAGLE .50 is the issued sidearm.
     for(int w:{a.primary,(int)W_DEAGLE,a.special})a.total[w]=EX_AMMO[w].loaded+EX_AMMO[w].reserve;

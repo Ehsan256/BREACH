@@ -106,7 +106,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
                     damage=ambushStrike?INFECTION_AMBUSH_DAMAGE:infectionClassDef(shooter->infection.kind).damage;
                     if(attacker==pvpm.infection.powers.alpha)damage*=INFECTION_ALPHA_DAMAGE;
                 }
-            } else if (weapon < 0 || weapon >= WEAPON_COUNT || WEAPONS[weapon].kind != 0 || weapon == W_M134 || isArsenalLmg(weapon)) return false;
+            } else if (weapon < 0 || weapon >= WEAPON_COUNT || WEAPONS[weapon].kind != 0) return false;
             // Passive durability applies to every accepted human attack, including
             // melee. Moving-rope bullet armor remains an additional multiplier.
             if(shooter->team==INFECTION_SURVIVOR&&target->team==INFECTION_INFECTED&&target->infection.kind==INFECTION_KNIGHTMARE)
@@ -123,12 +123,17 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         // whose owner may have died before impact.
         if(!shooter||(attacker!=victim&&weapon!=GUNSHIP_WEAPON&&pvpm.sameSide(*shooter,*target)&&!pvpm.friendlyFire))return false;
         if(!deathRaceOn()&&!christmasOn()&&!pvpEvolutionOn()&&weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
-        if((isEvolutionWeapon(weapon)||isExpansionWeapon(weapon))&&!pvpEvolutionOn()&&!christmasOn()&&!deathRaceOn())return false;
-        if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage))return false;
+        if(isHiddenWeapon(weapon))return false;   // out of play in every mode
+        if(isEvolutionOnlyWeapon(weapon)&&!pvpEvolutionOn()&&!christmasOn()&&!deathRaceOn())return false;
+        if(pvpEvolutionOn() && attacker!=victim) {
+            const bool slap=weapon==-2&&(pvpm.evolutionFun&EVO_RULE_SLAP)&&shooter->evolutionStage<pvpm.evolutionStageCount()-1;
+            if(!slap&&weapon!=pvpm.evolutionGun(*shooter))return false;
+            if(slap){damage=std::min(damage,55.f);head=false;}
+        }
     }
-    if((pvpEvolutionOn()||deathRaceOn())&&weapon==W_TRIDENT&&attacker!=victim) {
+    if(isBurstWeapon(weapon)&&attacker!=victim) {      // three shots, then the rest between bursts, whatever a client reports
         auto* shooter=pvpm.find(attacker);
-        if(shooter&&!pvpEvolutionAcceptBurst(shooter->evolution,shooter->life,pvpm.t))return false;
+        if(shooter&&!pvpEvolutionAcceptBurst(shooter->evolution,shooter->life,pvpm.t,weapon))return false;
     }
     if(pvpEvolutionOn()) {
         // Raw client damage keeps the normal weapon ceiling. This authority is
@@ -136,8 +141,14 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         auto* shooter=pvpm.find(attacker);
         const float distance=shooter?length(target->pos-shooter->pos):length(target->pos-source);
         damage*=pvpEvolutionDamageMultiplier(weapon,distance);
+        // After every bonus: one katana hit never kills from full health, for people and bots alike.
+        if(weapon==W_KATANA&&attacker!=victim) {
+            damage=pvpEvolutionKatanaDamage(target->evolution,attacker,target->life,pvpm.t,damage);
+            if(damage<=0)return false;
+        }
     }
     float icingAbsorbed=0;
+    if(pvpEvolutionOn()){const float left=evoFunAbsorb(victim,damage);icingAbsorbed=damage-left;damage=left;}   // mystery box bubble
     if(christmasOn()){
         const float remaining=christmas.absorbGuard(victim,damage);icingAbsorbed=damage-remaining;damage=remaining;
         if(icingAbsorbed>0&&victim==pvpLocalId()){hfx.armorFlash=std::max(hfx.armorFlash,.5f);audio.play(SND_HURT,.25f);}

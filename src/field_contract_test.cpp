@@ -98,7 +98,7 @@ int runFieldContractTests(Game& g) {
             g.pickups.clear();
         }
         if(!placed)logLine("[contracts] no supply candidates from %s spawn %.2f %.2f %.2f",mapDef(m).key,g.player.pos.x,g.player.pos.y,g.player.pos.z);
-        check(safe&&placed>0,std::string(mapDef(m).key)+": supplies are near the player on reachable, walkable floors");
+        check(safe&&(christmasSnowMap(m)?placed==0:placed>0),std::string(mapDef(m).key)+": supplies are near the player on reachable, walkable floors");
     }
     g.experience=ExperienceState();g.enemies.clear();g.pickups.clear();g.mapIndex=MAP_STREET;g.buildLevel();
     g.player.pos=g.playerSpawn;g.player.health=100;g.gameMode=MODE_SURVIVAL;

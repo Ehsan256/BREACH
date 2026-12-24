@@ -456,6 +456,7 @@ void Game::infectionBoxDraw() {
         const bool flying = pvpm.t < box.landed(), mine = !flying && box.carrier == me;
         const Vec3 pos = infectionBoxPos(p);
         if (!mine && length2(pos - eye) > sight*sight) continue;
+        if (!flying && box.carrier && infectionPhantom(box.carrier)) continue; // no monster carries a music box
         Mat4 root;
         if (mine) { // low in front of the camera, with a slow heavy bob
             const Vec3 forward = cameraForward(), side = cameraRight(), up = cameraUp();
@@ -541,7 +542,7 @@ void Game::infectionBoxHud() {
     const auto* owner = carried ? carried : reach ? pvpm.find(reach) : nullptr;
     if (!owner) return;
     const int seconds = int(std::ceil(std::max(0.f, owner->infection.box.nextFlash() - pvpm.t)));
-    const float y = height*.595f;
+    const float y = height*(carried ? .405f : .665f); // above the lid in your arms, below the box on the ground
     hud.rect(x - 150*u, y - 12*u, 300*u, 52*u, {.05f, .03f, .01f, .72f});
     hud.centered(fontSmall, x, y, .42f*u, warm, carried ? "CARRYING / E PUT DOWN" : "E  LIFT THE MUSIC BOX");
     hud.centered(fontSmall, x, y + 22*u, .34f*u, seconds <= 2 ? red : warm, "FLASH IN " + std::to_string(seconds) + "s");

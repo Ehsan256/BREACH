@@ -209,6 +209,15 @@ void Game::christmasReconcile(){
     }
 }
 
+// A bot Santa shoots like the other bots: bursts, pauses, and an aim that has to settle and never becomes certain.
+bool ChristmasRuntime::botShotLands(int target,int skill,float distance,float interval){
+    const auto& s=botSkillDef(skill);
+    if(target!=botTarget){botTarget=target;botSettle=0;}else botSettle+=interval;
+    if(botBurst<=0)botBurst=s.burstMin+int(hashf(++botDice*6151u)*(s.burstMax-s.burstMin+.99f));
+    botShot=interval+(--botBurst<=0?lerpf(s.pauseMin,s.pauseMax,hashf(++botDice*3571u))*1.6f:0.f);
+    const float settled=1-.8f*std::exp(-botSettle/s.settle);
+    return hashf(++botDice*7919u)<.62f*s.maxHit*settled*clampf(1.25f-distance/150,.35f,1);
+}
 void Game::christmasBots(float dt){
     if(christmas.phase!=CHRISTMAS_ACTIVE||christmas.paused||dt<=0)return;
     if(christmas.stage!=CHRISTMAS_HUNT){christmasGroundBots(dt);return;}
@@ -232,7 +241,7 @@ void Game::christmasBots(float dt){
     if(isBot(botRoster,christmas.santaId)&&christmas.santaFreeze<=0){
         christmasRt.botShot-=dt;
         if(christmasRt.botShot<=0){
-            christmasRt.botShot=.55f;const ChristmasPlayer* target=nullptr;float closest=160,impactDistance=0;int blockingStructure=-1;
+            christmasRt.botShot=.25f;const ChristmasPlayer* target=nullptr;float closest=160,impactDistance=0;int blockingStructure=-1;
             const Vec3 muzzle=christmas.sleighPos+Vec3(0,1.4f,0);
             for(const auto& cp:christmas.players)if(cp.connected&&!christmas.isSanta(cp.id)&&cp.status==CHRISTMAS_ALIVE&&!christmasHouseContains(cp.pos)){
                 const Vec3 aimPoint=cp.pos+Vec3(0,1,0);const float distance=length(aimPoint-muzzle);
@@ -244,7 +253,9 @@ void Game::christmasBots(float dt){
                 closest=distance;target=&cp;blockingStructure=structure;impactDistance=structure>=0?structureDistance:distance;
             }
             if(target){
-                const Vec3 aim=normalize(target->pos+Vec3(0,1,0)-muzzle);
+                Vec3 aim=normalize(target->pos+Vec3(0,1,0)-muzzle);
+                const bool lands=christmasRt.botShotLands(target->id,pvpBotSkill(christmas.santaId),closest,.55f);
+                if(!lands&&blockingStructure<0){aim=normalize(aim+Vec3(-aim.z,0,aim.x)*((christmasRt.botDice&1?1.4f:-1.4f)/std::max(4.f,closest)));impactDistance=closest+4;}
                 addTracer(muzzle,muzzle+aim*impactDistance);
                 for(auto& e:enemies)if(e.pvpBotId==christmas.santaId){e.yaw=std::atan2(-aim.x,-aim.z);e.operatorPitch=std::asin(clampf(aim.y,-1,1));break;}
                 audio.playAt(SND_RIFLE,muzzle,cameraPos(),cameraRight(),.65f);
@@ -252,7 +263,7 @@ void Game::christmasBots(float dt){
                     // The pre-shot first blocker owns this hit. A shot opening
                     // one layer never also hurts the cookie behind that layer.
                     if(blockingStructure>=0){if(structureDamage(blockingStructure,18,muzzle))structureSync(true);}
-                    else pvpDamage(christmas.santaId,target->id,18,false,muzzle,0);
+                    else if(lands)pvpDamage(christmas.santaId,target->id,18,false,muzzle,0);
                 }
             }
         }

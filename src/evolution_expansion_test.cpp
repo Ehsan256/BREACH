@@ -14,7 +14,7 @@ bool pvpEvolutionGunEligible(int weapon);
 int runEvolutionExpansionTests(){
     int pass=0,fail=0;
     auto check=[&](bool ok,const char* name){logLine("[expansion-test] %s %s",ok?"PASS":"FAIL",name);ok?++pass:++fail;};
-    check(WEAPON_COUNT==97&&W_EXP_FUSEBOX==96&&ARSENAL_AUTHORED_COUNT==70,"20 append-only weapons preserve the original IDs");
+    check(W_EXP_HARRIER==W_ARSENAL_SP_04+1&&W_EXP_FUSEBOX-W_EXP_HARRIER+1==20&&WEAPON_COUNT>W_EXP_FUSEBOX&&std::string(WEAPONS[W_EXP_HARRIER].name).find("HARRIER")!=std::string::npos&&std::string(WEAPONS[W_EXP_FUSEBOX].name).find("FUSEBOX")!=std::string::npos,"20 expansion weapons keep one unbroken block of IDs");
     check(WEAPONS[W_ARSENAL_SP_01].damage==4800.f&&weaponLauncherProfile(W_ARSENAL_SP_01).damage==4800.f,"Javelin base and authoritative projectile damage match");
     check(weaponLauncherProfile(W_ARSENAL_SP_01).selfDamage==487.5f,"Javelin human and self-blast damage budget scales with it");
     check(weaponLauncherProfile(W_ARSENAL_SP_01).radius==8&&WEAPONS[W_ARSENAL_SP_01].rpm==30,"Javelin blast radius and cadence remain unchanged");
@@ -23,13 +23,13 @@ int runEvolutionExpansionTests(){
         for(int round=0;round<2;round++){
             std::set<int> unique;
             for(int i=0;i<count;i++){int w=pvpEvolutionWeapon(round*count+i,seed,count);rotations&=w>=0&&w<WEAPON_COUNT&&w!=W_KATANA&&unique.insert(w).second;
-                excluded&=!isExpansionWeapon(w);
+                excluded&=!isHiddenWeapon(w);
             }
         }
-        rotations&=pvpEvolutionWeapon(count*2,seed,count)==4;
+        rotations&=pvpEvolutionWeapon(count*2,seed,count)==W_KATANA;
     }
     check(rotations,"20/30/40-gun rotations contain valid unique guns and end with Katana");
-    check(excluded,"no expansion gun enters an Evolution basket");
+    check(excluded,"no hidden gun enters an Evolution basket");
     std::array<int,WEAPON_COUNT> basketFrequency{};
     for(unsigned seed=1;seed<=4096;seed++)for(int stage=0;stage<20;stage++)++basketFrequency[pvpEvolutionWeapon(stage,seed,20)];
     int eligible=0;for(int w=0;w<WEAPON_COUNT;w++)eligible+=pvpEvolutionGunEligible(w);
@@ -39,7 +39,7 @@ int runEvolutionExpansionTests(){
     std::set<std::string> codes;
     for(int w=W_EXP_HARRIER;w<=W_EXP_FUSEBOX;w++){
         const auto& d=WEAPONS[w];const auto* meta=armory::weaponMeta(w);const auto& geometry=arsenalGeometry(arsenalWeaponSpec(w));
-        bool ok=meta&&meta->collection==armory::EVOLUTION_COLLECTION&&d.magSize>0&&d.rpm>=28&&d.rpm<=1100&&d.reloadTime>=1.8f&&d.reloadTime<=5.5f&&codes.insert(geometry.code).second;
+        bool ok=meta&&meta->collection==(isHiddenWeapon(w)?armory::EVOLUTION_COLLECTION:armory::STANDARD)&&d.magSize>0&&d.rpm>=28&&d.rpm<=1100&&d.reloadTime>=1.5f&&d.reloadTime<=5.5f&&codes.insert(geometry.code).second;
         logLine("[expansion-test] weapon=%d name=%s",w,d.name);
         check(ok,"authored identity, category and bounded combat stats");
         for(bool empty:{false,true}){

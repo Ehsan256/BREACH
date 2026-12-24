@@ -505,7 +505,7 @@ int runDeathRaceGameTests(Game&){
     check("two moving crews race through madness to the second finish line",duel.phase==DR_FINISHED&&duel.winner>=0&&
         duel.cars[duel.winner].passed==2*DEATH_RACE_GATES&&duel.finalAt>0&&duel.time>duel.finalAt&&duel.potato.blasts>0);
     check("race snapshots stay valid across both laps",cleanSnapshots);
-    check("all existing weapons remain selectable and utility gadgets stay disabled",g.weaponRows()==WEAPON_COUNT&&g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpEvolutionAllowedWeapon(W_SPECTRE)&&g.grenadeCount(GT_FRAG)==0&&g.gadgetSlots()==0);
+    check("all existing weapons remain selectable and utility gadgets stay disabled",g.weaponRows()==playableWeaponCount()&&g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpEvolutionAllowedWeapon(W_SPECTRE)&&g.grenadeCount(GT_FRAG)==0&&g.gadgetSlots()==0);
     auto& car=g.race.cars[1];g.raceRt.visual=g.race.cars;g.raceRt.ready=true;g.deathRaceAnchor();
     g.rpgLaunchLocal({0,14,3},g.player.pos-Vec3(2,0,0));
     check("blast impulse cannot start an on-foot tumble in the driver seat",!g.player.launch.active);
@@ -589,16 +589,38 @@ int runDeathRaceGameTests(Game&){
     {auto& own=g.race.cars[g.race.teamOf(driver)];own.launchers=0;g.curWeapon=W_RPG;auto& w=g.weapons[W_RPG];reloadCancel(w);w.mag=1;w.cooldown=w.switchTimer=0;
      g.raceRt.noticeTime=0;g.tryFire();
      check("an empty rocket budget says so and keeps the round",w.mag==1&&g.raceRt.notice.find("NO ROCKETS")==0);}
+    {auto& own=g.race.cars[g.race.teamOf(driver)];bool endless=true;own.launchers=2;
+     for(int gun:{int(W_M4),int(W_SPAS),int(W_M134),int(W_RPG)}){g.curWeapon=gun;auto& w=g.weapons[gun];reloadCancel(w);w.mag=0;w.reserve=0;g.updateWeapons(.02f);
+        endless&=g.curWeapon==gun&&w.reserve>0;g.startReload();for(int n=0;n<600&&w.reloading;++n)g.updateWeapons(.02f);
+        endless&=w.mag==weaponMagSize(w,gun)&&w.reserve>0;}
+     check("every reserve is endless but guns still reload",endless);
+     g.curWeapon=W_RPG;auto& tube=g.weapons[W_RPG];int fired=0;
+     for(int n=0;n<3;++n){reloadCancel(tube);tube.mag=1;tube.cooldown=tube.switchTimer=0;g.tryFire();if(tube.mag==0)++fired;}
+     check("rockets still stop after two per lap",fired==DEATH_RACE_LAUNCHERS_PER_LAP&&own.launchers==0);}
     deathRaceViewUpdate(false,true,0);
     g.curWeapon=W_M4;{auto& w=g.weapons[W_M4];reloadCancel(w);w.mag=10;w.cooldown=w.switchTimer=0;g.tryFire();
     check("looking back locks the local trigger before ammo is spent",w.mag==10&&!g.deathRaceCanFire()&&g.deathRaceCanFire(driver));}
     deathRaceViewReset();g.pvpStop();
-    // People only: asking for bots seats nobody and the race waits for a rival.
-    for(int map:{deathRaceMapId(),deathRaceCanyonMapId()}){
-        g.mapIndex=map;g.buildLevel();g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;g.pvpBotCount=7;g.botRosterCustom=false;g.clearGameplayInput();
-        const bool started=g.pvpStart(PVP_DEATH_RACE);g.startPvpBots();for(int i=0;i<60*8;++i)g.deathRaceUpdate(1/60.f);
-        int seats=0;for(const auto& car:g.race.cars)seats+=(car.driver>0)+(car.gunner>0);
-        check("Death Race has no bots and one person alone never starts it",started&&g.pvpm.pl.size()==1&&seats==1&&g.enemies.empty()&&g.botRoster.empty()&&g.race.phase==DR_WAITING);
+    // One person and three bots: the race starts by itself, and bot drivers finish both circuits on every skill.
+    for(int map:{deathRaceMapId(),deathRaceCanyonMapId()})for(int skill=0;skill<4;++skill){
+        g.mapIndex=map;if(!skill)g.buildLevel();g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;g.pvpBotCount=7;g.botRosterCustom=false;g.clearGameplayInput();
+        g.difficulty=(Difficulty)skill;const float dt=1/60.f;const auto step=[&]{g.gameTime+=dt;g.frameTime=dt;g.pvpUpdate(dt);};
+        const bool started=g.pvpStart(PVP_DEATH_RACE);g.startPvpBots();step();step();const int me=g.pvpLocalId();
+        const bool seated=g.race.carCount==2&&g.race.roleOf(me)==DR_DRIVER&&g.race.cars[0].driver&&g.race.cars[0].gunner&&g.race.cars[1].driver&&g.race.cars[1].gunner&&g.botRoster.size()==3;
+        const int mate=g.race.cars[g.race.teamOf(me)].gunner;
+        for(int i=0;i<30;++i)step();
+        const bool swapped=g.race.use(me,DR_EXCHANGE);                           // lets the bot drive, rides as the gunner
+        int frames=0,deaths=0,life=g.pvpm.find(me)->life;float peak=0,passed[2]={};
+        for(;frames<60*400&&g.race.phase!=DR_FINISHED;++frames){
+            step();const auto* p=g.pvpm.find(me);if(p->life!=life){life=p->life;++deaths;}if(!p->alive)g.pressed[VK_SPACE]=true;else g.pressed[VK_SPACE]=false;
+            for(int t=0;t<2;++t){peak=std::max(peak,g.race.cars[t].speed);passed[t]=deathRaceProgress(g.race.cars[t]);}}
+        g.pressed[VK_SPACE]=false;int shots=0,hits=0;for(const auto& p:g.pvpm.pl)if(p.id!=me){shots+=p.shots;hits+=p.hits;}
+        const float lap=deathRaceTrackLength();const auto& r=g.race;
+        logLine("[death-race-game] bots map %d skill %d: %.0f s, laps %.2f / %.2f, best lap %.1f / %.1f, wrecks %d / %d, damage dealt %.0f / %.0f, rider deaths %d, peak %.1f m/s, crew hits %d of %d shots",map,skill,r.time,passed[0]/lap,passed[1]/lap,r.cars[0].stats.bestLap,r.cars[1].stats.bestLap,r.cars[0].destructions,r.cars[1].destructions,r.cars[0].stats.damage,r.cars[1].stats.damage,deaths,peak,hits,shots);
+        const std::string at=" ("+std::string(map==deathRaceMapId()?"winter":"canyon")+", "+matchset::skillName(skill)+")";
+        check(("solo Death Race seats three bots and starts"+at).c_str(),started&&seated&&swapped&&mate>=matchset::BOT_ID_BASE);
+        check(("a bot driver finishes two laps in a reasonable time"+at).c_str(),r.phase==DR_FINISHED&&r.winner>=0&&r.cars[r.winner].finishAt>0&&r.time>70&&r.time<280);
+        check(("bot cars stay within the car's own limits"+at).c_str(),peak<=48.01f);
         g.pvpStop();
     }
     g.pvpBotCount=0;g.botRoster.clear();

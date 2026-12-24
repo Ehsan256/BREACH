@@ -70,7 +70,7 @@ int runPlayerExperienceTests(Game& g) {
         n.addPlayerLine(packet(1,W_M134,WP_RELOAD,100,0),1.1f,nullptr);
         check(p&&p->weapon==W_DEAGLE&&p->presentation.camo==11,"reordered movement cannot restore an old weapon or reload");
         n.addPlayerLine(packet(3,W_M4,WP_RELOAD,1001,0),1.2f,nullptr);
-        n.addPlayerLine(packet(4,W_M4,2048,300,0),1.3f,nullptr);
+        n.addPlayerLine(packet(4,W_M4,WP_SPARE_SIDEARM*2,300,0),1.3f,nullptr);
         check(p&&p->weapon==W_DEAGLE&&p->presentation.camo==11,"malformed cosmetic phases and flags are rejected before changing a player");
         n.m_role=NET_HOST;p->addr.sin_family=AF_INET;p->addr.sin_addr.s_addr=htonl(INADDR_LOOPBACK);p->addr.sin_port=htons(29001);
         sockaddr_in spoof=p->addr;spoof.sin_port=htons(29002);
@@ -157,7 +157,7 @@ int runPlayerExperienceTests(Game& g) {
         g.pvpStop();g.mapIndex=map;g.buildLevel();g.gameMode=MODE_PRACTICE;g.state=ST_PLAY;g.player.health=100;g.pvpBotCount=3;
         bool started=g.pvpStart(mode);if(started)g.startPvpBots();
         int bots=0;for(auto& e:g.enemies)if(e.pvpBotId){bots++;e.reaction=999;}
-        check(started&&bots==(mode==PVP_DEATH_RACE?0:3)&&g.pvpm.pl.size()==size_t(mode==PVP_DEATH_RACE?1:4),"mode "+std::to_string(mode)+": offline match creates managed allies and opponents");
+        check(started&&bots==3&&g.pvpm.pl.size()==4,"mode "+std::to_string(mode)+": offline match creates managed allies and opponents");
         for(int i=0;i<20;i++)g.pvpUpdate(.1f);
         bool valid=true;for(const auto& e:g.enemies)if(e.pvpBotId){const auto* q=g.pvpm.find(e.pvpBotId);valid&=q&&q->life>0&&std::isfinite(e.pos.x+e.pos.y+e.pos.z)&&length(e.pos-q->pos)<.01f;}
         check(valid,"mode "+std::to_string(mode)+": bot bodies stay attached to authoritative lives and positions");

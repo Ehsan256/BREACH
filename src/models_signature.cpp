@@ -64,6 +64,14 @@ void reflex(MeshBuilder& m) {
     box(m,Vec3(0,.108f,-.445f),Vec3(.078f,.010f,.055f),steel);
     for(int s:{-1,1}) screw(m,s*.044f,.122f,-.445f,.005f);
 }
+// Pocket reflex for the rifles and shotguns: same sight line (y .145), about two thirds of the box.
+void compactReflex(MeshBuilder& m) {
+    box(m,Vec3(0,.094f,-.445f),Vec3(.040f,.040f,.070f),dark,.006f);
+    for(int s:{-1,1}) box(m,Vec3(s*.0262f,.146f,-.445f),Vec3(.0062f,.058f,.034f),steel);
+    box(m,Vec3(0,.1755f,-.445f),Vec3(.0586f,.0068f,.034f),steel);
+    box(m,Vec3(0,.1175f,-.445f),Vec3(.0570f,.0075f,.042f),steel);
+    for(int s:{-1,1}) screw(m,s*.030f,.104f,-.445f,.0042f);
+}
 void stock(MeshBuilder* b,int w) {
     Vec3 f=furniture(w);
     barrel(b[0],.008f,-.39f,-.16f,.019f,dark);
@@ -205,7 +213,7 @@ void buildSignatureAction(MeshBuilder& m,int w) {
     box(m,Vec3(x+.034f,.019f,-.54f),Vec3(.014f,.016f,.026f),steel);
 }
 void buildSignatureGlass(MeshBuilder& m,int w) {
-    m.addDisc(Vec3(0,w==W_SANDSTORM?.170f:.145f,w==W_SANDSTORM?-.345f:-.415f),Vec3(0,0,1),Vec3(1,0,0),Vec3(0,1,0),w==W_SANDSTORM?.0345f:.033f,48,Vec3(1,1,1),.08f);
+    m.addDisc(Vec3(0,w==W_SANDSTORM?.170f:.145f,w==W_SANDSTORM?-.345f:-.415f),Vec3(0,0,1),Vec3(1,0,0),Vec3(0,1,0),w==W_SANDSTORM?.0275f:w==W_BASTION?.033f:.0232f,48,Vec3(1,1,1),.08f);
 }
 void buildSignatureWeapon(int w,MeshBuilder* b) {
     if(!isSignatureWeapon(w)) return;
@@ -227,16 +235,17 @@ void buildSignatureWeapon(int w,MeshBuilder* b) {
         barrel(b[0],.010f,-1.01f,-1.375f,.035f,dark);
         for(int i=0;i<12;i++) tubeZ(b[0],.010f,-1.30f-i*.005f,-1.302f-i*.005f,.036f,.003f,steel*.65f);
         tubeZ(b[0],.010f,-1.37f,-1.39f,.035f,.022f,steel);
-        reflex(b[0]);
+        compactReflex(b[0]);
     } else if(heavy) {
         barrel(b[0],.010f,-.72f,-1.36f,.020f,dark);
         for(int i=0;i<15;i++) barrel(b[0],.010f,-1.06f-i*.015f,-1.066f-i*.015f,.026f,steel);
         brake(b[0],.010f,-1.45f,false); reflex(b[0]);
-        bar(b[0],Vec3(-.03f,.09f,-.72f),Vec3(-.03f,.16f,-.79f),.009f,dark);
-        bar(b[1],Vec3(-.03f,.16f,-.79f),Vec3(-.03f,.16f,-.98f),.014f,f);
+        // Carry handle folded onto the left of the hand guard, below the sight line.
+        for(float z:{-.77f,-.95f})bar(b[0],Vec3(-.046f,.052f,z),Vec3(-.070f,.040f,z),.006f,dark);
+        bar(b[1],Vec3(-.070f,.040f,-.765f),Vec3(-.070f,.040f,-.955f),.010f,f);
         box(b[0],Vec3(0,.061f,-.58f),Vec3(.105f,.015f,.22f),dark);
     } else if(w==W_THUNDER) {
-        barrel(b[0],.010f,-.71f,-1.10f,.025f,dark); brake(b[0],.010f,-1.20f,true);reflex(b[0]);
+        barrel(b[0],.010f,-.71f,-1.10f,.025f,dark); brake(b[0],.010f,-1.20f,true);compactReflex(b[0]);
         bar(b[1],Vec3(0,-.052f,-.79f),Vec3(0,-.115f,-.90f),.018f,f);
         bar(b[1],Vec3(0,-.115f,-.90f),Vec3(0,-.058f,-.98f),.014f,f);
     } else {
@@ -244,10 +253,13 @@ void buildSignatureWeapon(int w,MeshBuilder* b) {
         for(int s:{-1,1}) for(int i=0;i<5;i++) box(b[0],Vec3(s*.019f,.01f,-1.30f-i*.075f),Vec3(.002f,.009f,.050f),steel*.55f,.001f);
         for(float z:{-.48f,-.72f}) { box(b[0],Vec3(0,.103f,z),Vec3(.052f,.070f,.035f),dark); tubeZ(b[0],.170f,z-.020f,z+.020f,.031f,.006f,steel); }
         tubeZ(b[0],.170f,-.35f,-.78f,.027f,.004f,dark);
-        tubeZ(b[0],.170f,-.345f,-.40f,.041f,.006f,dark);
-        tubeZ(b[0],.170f,-.78f,-.98f,.048f,.006f,dark);
-        cyl(b[0],basisZ(Vec3(0,0,-.61f),Vec3(0,1,0)),.195f,.235f,.018f,steel,24,.002f);
-        screw(b[0],.055f,.17f,-.61f,.018f);
+        // Eyepiece and objective step out of the tube instead of flaring into a funnel.
+        tubeZ(b[0],.170f,-.340f,-.395f,.0325f,.004f,dark);tubeZ(b[0],.170f,-.337f,-.342f,.0335f,.005f,steel);
+        tubeZ(b[0],.170f,-.395f,-.425f,.0300f,.005f,steel*.8f);
+        tubeZ(b[0],.170f,-.755f,-.785f,.0315f,.007f,dark);
+        tubeZ(b[0],.170f,-.78f,-.885f,.0375f,.005f,dark);tubeZ(b[0],.170f,-.882f,-.888f,.0385f,.006f,steel);
+        cyl(b[0],basisZ(Vec3(0,0,-.60f),Vec3(0,1,0)),.193f,.217f,.0155f,steel,24,.002f);
+        cyl(b[0],basisZ(Vec3(0,.170f,-.60f),Vec3(1,0,0)),.024f,.047f,.0145f,steel,24,.002f);
     }
     if(heavy||sniper) for(int s:{-1,1}) {
         bar(b[0],Vec3(s*.034f,-.045f,end+.04f),Vec3(s*.045f,-.074f,end-.20f),.009f,steel);

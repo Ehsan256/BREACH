@@ -166,7 +166,7 @@ void Game::operatorMoveSounds(Enemy& e, float gain, bool slides) {
 // Foot-plant sounds: enemyAnimUpdate counts plants (animSteps); play one sound per new plant, near listeners only.
 void Game::enemyFootsteps(Enemy& e) {
     // A soldier body (PvP bot) sounds like another player: surface steps, quieter when friendly, plus movement cues.
-    const bool soldier = !e.zombie && e.operatorId >= 0 && e.operatorWeapon >= 0;
+    const bool soldier = !e.zombie && e.operatorId >= 0 && e.operatorWeapon >= 0 && !(e.pvpBotId && infectionPhantom(e.pvpBotId));
     float side = 1.0f;
     if (soldier && pvpOn() && pvpm.teamMode()) {
         const auto* bot = pvpm.find(e.pvpBotId); const auto* me = pvpm.find(pvpLocalId());

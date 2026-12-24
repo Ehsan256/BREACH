@@ -74,8 +74,8 @@ int runEvolutionDogTests(Game&){
 
 
     ready();g.pvpm.find(90)->pos={12,0,-12};g.evoDogsActivate(90,1,1);auto& blastDog=g.evoDogs.owners[90].dogs[0];blastDog.pos={0,0,-6};
-    g.colliders.push_back({{-2,0,-4.1f},{2,3,-3.9f}});g.buildCollisionGrid();g.evoDogsBlast({0,0,-3},6,325,W_ARSENAL_SP_01,local);check("blast cover protects dogs",blastDog.health==100);
-    g.colliders.clear();g.buildCollisionGrid();g.evoDogsBlast({0,0,-5},6,325,W_ARSENAL_SP_01,local);check("Javelin blast uses its human damage budget and kills a nearby dog",blastDog.phase==DOG_DOWN);
+    g.colliders.push_back({{-2,0,-4.1f},{2,3,-3.9f}});g.buildCollisionGrid();g.evoDogsBlast({0,0,-3},6,325,W_EXP_FUSEBOX,local);check("blast cover protects dogs",blastDog.health==100);
+    g.colliders.clear();g.buildCollisionGrid();g.evoDogsBlast({0,0,-5},6,325,W_EXP_FUSEBOX,local);check("Fusebox blast uses its human damage budget and kills a nearby dog",blastDog.phase==DOG_DOWN);
     ready();g.evoDogsActivate(local,g.pvpAppliedLife,1);g.evoDogsActivate(local,g.pvpAppliedLife,2);
     auto& overlapping=g.evoDogs.owners[local];g.pvpm.t=2;
     for(int i=0;i<2;i++){overlapping.dogs[i].phase=DOG_REVEALING;overlapping.dogs[i].reached=1+i*.5f;}

@@ -53,8 +53,8 @@ int runChristmasGameTests(Game&){
     g.christmasRt.botShot=0;
     for(int volley=0;volley<40&&!g.lineOfSight(botMuzzle,sheltered+Vec3(0,1,0));++volley){g.gameTime+=.56f;g.christmasBots(.56f);coverProtected&=g.player.health==100;}
     check("bot Santa opens real shelter layers without hitting a cookie through cover",startedSheltered&&coverProtected&&brokenCells()>beforeBroken&&!g.circleBlocked(sheltered.x,sheltered.z,0,.36f,1.8f,0)&&g.lineOfSight(botMuzzle,sheltered+Vec3(0,1,0)));
-    g.gameTime+=.56f;g.christmasBots(.56f);
-    check("a subsequent bot attack damages the cookie through the actual breach",g.player.health==82);
+    int volleys=0;for(;volleys<60&&g.player.health==100;++volleys){g.gameTime+=.56f;g.christmasBots(.56f);}
+    check("later bot attacks damage the cookie through the actual breach, one volley at a time",volleys<60&&g.player.health==82);
     g.christmasRt.botShot=10000;g.player.health=g.pvpm.find(local)->health=100;
     const int departed=71;g.christmas.admit(departed);g.christmasReconcile();
     g.christmas.disconnect(departed);g.christmasReconcile();
@@ -106,7 +106,7 @@ int runChristmasGameTests(Game&){
     check("next Santa receives the flying role and every cookie a fresh life",g.christmas.turn==2&&g.christmas.santaId!=firstSanta&&g.christmasSanta()&&g.player.pos.y>=24&&g.pvpm.find(local)->team==1&&g.pvpm.find(other)->team==0);
     check("the next Santa turn repairs shelter cells and their protection",brokenCells()==0&&!g.lineOfSight(botMuzzle,sheltered+Vec3(0,1,0)));
     advance(8.1f);g.spawnShield=0;for(auto& p:g.pvpm.pl)p.protectUntil=0;
-    check("Santa can select every available weapon family",g.weaponRows()==WEAPON_COUNT&&g.pvpEvolutionAllowedWeapon(W_M4)&&g.pvpEvolutionAllowedWeapon(W_RPG)&&g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpEvolutionAllowedWeapon(W_SPECTRE));
+    check("Santa can select every available weapon family",g.weaponRows()==playableWeaponCount()&&g.pvpEvolutionAllowedWeapon(W_M4)&&g.pvpEvolutionAllowedWeapon(W_RPG)&&g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpEvolutionAllowedWeapon(W_SPECTRE));
     g.curWeapon=W_M4;auto& w=g.weapons[W_M4];w.mag=30;w.cooldown=w.switchTimer=0;w.reloading=false;reloadCancel(w);g.player.pitch=0;g.player.yaw=0;g.tryFire();
     check("flying Santa can actually discharge a weapon",w.mag==29&&g.vmFlash>0);
     g.christmas.santaFreeze=.8f;w.cooldown=0;g.tryFire();check("a snowball freeze stops real Santa weapon discharge",w.mag==29&&!g.christmasCanFire());

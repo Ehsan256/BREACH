@@ -169,6 +169,7 @@ int defaultClass(int weapon) {
     switch (weapon) {   // battle rifles and marksman rifles sit between assault rifles and LMGs
         case W_ATLAS: case W_GARAND: case W_FRONTIER: case W_ARSENAL_AR_08: case W_ARSENAL_SR_04:
         case W_ARSENAL_SR_05: case W_ARSENAL_SP_04: case W_EXP_IRONWOLF: case W_EXP_LANCER: case W_EXP_SENTINEL:
+        case W_HELION:
             return LC_BR;
         default: break;
     }

@@ -119,11 +119,13 @@ void Game::infectionVoiceUpdate() {
     const int me = pvpLocalId();
     const Vec3 ear = cameraPos(), right = cameraRight();
     auto isZombie = [](const PvpPlayer* p) { return p && p->present && p->connected && p->alive && p->team == INFECTION_INFECTED; };
+    // Paranoia gives teammates the voice of the monster they look like, and a disguise its own voice back.
+    const auto sounds = [&](const PvpPlayer* p) { return isZombie(p) || (p && p->connected && p->alive && infectionPhantom(p->id)); };
 
     // Every frame: the sound in the air follows its zombie and the listener.
     if (gameTime < infectionVoiceUntil) {
         const auto* speaker = pvpm.find(infectionVoiceSpeaker);
-        if (infectionVoiceSpeaker >= 0 && (!isZombie(speaker)||(infectionShapeHuman(infectionVoiceSpeaker)&&infectionVoiceLast!=BREATH))) {
+        if (infectionVoiceSpeaker >= 0 && (!sounds(speaker)||(infectionShapeHuman(infectionVoiceSpeaker)&&!infectionPhantom(infectionVoiceSpeaker)&&infectionVoiceLast!=BREATH))) {
             audio.stopClip();   // a dead zombie makes no more noise
             infectionVoiceUntil = gameTime;
         } else {
@@ -146,7 +148,7 @@ void Game::infectionVoiceUpdate() {
 
     // Nearest zombies get the channel first.
     std::vector<const PvpPlayer*> zombies;
-    for (const auto& p : pvpm.pl) if (p.id != me && p.id >= 0 && p.id < 32 && isZombie(&p)) zombies.push_back(&p);
+    for (const auto& p : pvpm.pl) if (p.id != me && p.id >= 0 && p.id < 32 && sounds(&p)) zombies.push_back(&p);
     std::sort(zombies.begin(), zombies.end(), [&](const PvpPlayer* a, const PvpPlayer* b) {
         return length2(a->pos-ear) < length2(b->pos-ear);
     });
@@ -160,7 +162,7 @@ void Game::infectionVoiceUpdate() {
             voice.life = zombie->life;
             voice.spitSeen = spitSeen;
         }
-        if(infectionShapeHuman(zombie->id)){
+        if(infectionShapeHuman(zombie->id)&&!infectionPhantom(zombie->id)){
             // This close, positional breath is the disguise's audio tell. It
             // replaces ordinary monster roars and is never broadcast map-wide.
             if(voice.shapeSerial!=zombie->infection.shape.serial){voice.shapeSerial=zombie->infection.shape.serial;voice.shapeBreathAt=-1;}
@@ -171,7 +173,7 @@ void Game::infectionVoiceUpdate() {
         }
         bool sees = false;
         for (const auto& prey : pvpm.pl) {
-            if (!prey.present || !prey.connected || !prey.alive || prey.team != INFECTION_SURVIVOR) continue;
+            if (prey.id == zombie->id || !prey.present || !prey.connected || !prey.alive || prey.team != INFECTION_SURVIVOR) continue;
             const Vec3 at = prey.id == me ? player.pos : prey.pos;
             if (length2(at-zombie->pos) < DETECT_RANGE*DETECT_RANGE && lineOfSight(zombie->pos+HEAD, at+HEAD)) { sees = true; break; }
         }
@@ -186,7 +188,7 @@ void Game::infectionVoiceUpdate() {
             voice.idleAt = gameTime + between(15, 25);
             voice.chaseAt = gameTime + between(12, 20);
         }
-        const int kind = zombie->infection.kind;
+        const int kind = infectionPhantom(zombie->id) ? infectionPhantomKind(zombie->id, net.findById(zombie->id) == nullptr) : zombie->infection.kind;
         if (voice.pending) {
             if (gameTime - voice.seenAt > 2) voice.pending = false;   // too late to be a first sighting
             else if (infectionVoiceSpeak(zombie->id, zombie->pos + HEAD, roarOf(kind), ROAR_HEARING, 1.f, ROAR)) {

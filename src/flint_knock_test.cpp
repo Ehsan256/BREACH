@@ -73,7 +73,7 @@ int runFlintKnockTests(Game&) {
     // ---- weapon definition vs the other hand cannons ----
     const WeaponDef& d = WEAPONS[W_FLINTKNOCK];
     check("appended id preserves every existing weapon id",
-          W_FLINTKNOCK == 87 && WEAPON_COUNT == 88 && !isArsenalWeapon(W_FLINTKNOCK) && isFlintKnock(W_FLINTKNOCK));
+          W_FLINTKNOCK == 87 && WEAPON_COUNT == 92 && !isArsenalWeapon(W_FLINTKNOCK) && isFlintKnock(W_FLINTKNOCK));
     check("single shot, full reload after every ball",
           d.magSize == 1 && !d.automatic && d.pellets == 1 && d.kind == 0 &&
           d.reloadTime > 1.5f && d.reloadTime < 1.8f && nearEq(60.0f / d.rpm, d.reloadTime, 0.05f));

@@ -457,6 +457,7 @@ void Game::render() {
     vmShader.use();vmShader.set1f("uBlackout",blackout);
     if (!evoReplayActive() && !aerial && (state == ST_PLAY || state == ST_PAUSE) && !(dbg & 32) && !(huntOn()&&huntPlayerDisguised(hunt,pvpLocalId()))) {
         if(antiAirHandsBusy()||antiAir.equipBlend>.02f)antiAirDrawViewmodel();else if(!dshk.on&&!getenv("MW4_SCENEONLY"))drawViewmodel(proj);
+        if(demo){extern void gunSweepMeasure(Game&);gunSweepMeasure(*this);}
     }
     gfxperf::passEnd(GP_VM);
     stage("viewmodel");
@@ -837,7 +838,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     // (enemy animation state is advanced in updateEnemies - logic tick, so stride follows real distance travelled)
     const Vec3 ecam = gunshipActive()?gunshipCameraPos():cameraPos();
     for (auto& e : enemies) {
-        if(christmasOn()&&e.pvpBotId)continue;
+        if((christmasOn()||deathRaceOn())&&e.pvpBotId)continue;   // drawn with their mode's own actors
         if (!enemyInFrustum(g_camFrustum, e)) continue;          // outside the view frustum: skip all its part draws
         if(e.creature>=0) {
             // Imported UV surfaces need the normal/roughness material variant.
@@ -857,7 +858,8 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         sceneShader.set1f("uDetail",0.f);
         const float edx = e.pos.x - ecam.x, edz = e.pos.z - ecam.z;
         const bool farE = edx * edx + edz * edz > 45.0f * 45.0f;
-        EnemyLook look = enemyLookForEnemy(e);       // soldier type colours / special zombie skins (models.cpp)
+        EnemyLook look = enemyLookForEnemy(e);
+        if(e.pvpBotId&&pvpEvolutionOn())evoFunLook(e.pvpBotId,look);       // soldier type colours / special zombie skins (models.cpp)
         if (e.zombie) {
             bool brute = e.zKind == 2;
             if (e.zKind <= ZK_BRUTE) {
@@ -938,7 +940,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     infectionDrawLighting();nightCityDraw();infectionDrawSpit();infectionGrappleDraw();
     rocketRiotDrawWorld();knockoutDrawWorld();christmasDrawWorld();
     sceneShader.set1f("uHeat",0.f);
-    pvpDrawDroneWorld();evoDogsDraw(sceneShader);evoDecoyDrawWorld();evolutionChaosDrawWorld();
+    pvpDrawDroneWorld();evoDogsDraw(sceneShader);evoDecoyDrawWorld();evolutionChaosDrawWorld();evoFunDrawWorld();
     airDrawWorld();
     gunshipDrawWorld();
     antiAirDrawWorld();
@@ -972,7 +974,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         sceneShader.set1f("uSpecular", 0.025f);
         sceneShader.set1i("uFaceMask", 1);
         for (auto& e : enemies) {
-        if(christmasOn()&&e.pvpBotId)continue;
+        if((christmasOn()||deathRaceOn())&&e.pvpBotId)continue;   // drawn with their mode's own actors
             if (e.zombie || e.operatorId >= 0 || e.creature>=0) continue;   // no portrait sheet on the dead
             if (!enemyInFrustum(g_camFrustum, e)) continue;
             int fid = clampInt(enemyFaceFor(e), 0, FACE_COUNT - 1);
@@ -1135,7 +1137,7 @@ void Game::drawHUD(const Mat4& vp) {
                 hud.centered(fontSmall,x+cell*.5f,SL.y+5*ui,sc,selected?C_WHITE:C_DIM,label);
             }
         } else if(pvpEvolutionOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"EVOLUTION / ASSIGNED WEAPON");
-        if(deathRaceOn()&&!loadoutCarryActive())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"X / ALL "+num(WEAPON_COUNT)+" WEAPONS  -  SCROLL TO SELECT");
+        if(deathRaceOn()&&!loadoutCarryActive())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"X / ALL "+num(weaponRows())+" WEAPONS  -  SCROLL TO SELECT");
         if(rocketArenaOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"RPG-7 ONLY / UNLIMITED RESERVE");
         for (int row=0;!christmasOn()&&!huntOn()&&!pvpEvolutionOn()&&!deathRaceOn()&&!rocketArenaOn()&&row<weaponRows();row++) {
             int i=weaponSlot(row);
@@ -1158,7 +1160,7 @@ void Game::drawHUD(const Mat4& vp) {
         if (def.kind == 0 && weaponOpticMask(curWeapon)) at += std::string(ON[opticNow()]);
         if (w.suppressor && weaponCanSuppress(curWeapon)) at += at.empty() ? "SUPP" : "  SUPP";
         if (w.grip && weaponCanGrip(curWeapon)) at += at.empty() ? "GRIP" : "  GRIP";
-        if (def.kind == 0) at += std::string(at.empty() ? "" : "  ") + (def.automatic ? "AUTO" : "SEMI");
+        if (def.kind == 0) at += std::string(at.empty() ? "" : "  ") + (isBurstWeapon(curWeapon) ? "BURST" : isChargeWeapon(curWeapon) ? "CHARGE" : def.automatic ? "AUTO" : "SEMI");
         float nameS = hudFit(0.55f * ui, fontSmall.measure(upgWeaponName(curWeapon), 0.55f * ui), A.w * 0.55f);
         hud.text(fontSmall, ar - fontSmall.measure(upgWeaponName(curWeapon), nameS), A.y + 22 * ui, nameS, (gunsUpgraded || upgIsMax(curWeapon)) ? gold : C_WHITE, upgWeaponName(curWeapon));
         if (!at.empty()) hud.text(fontSmall, A.x + 10 * ui, A.y + 25 * ui, hudFit(0.38f * ui, fontSmall.measure(at, 0.38f * ui), A.w - 28 * ui - fontSmall.measure(upgWeaponName(curWeapon), nameS)),
@@ -1168,8 +1170,9 @@ void Game::drawHUD(const Mat4& vp) {
             std::string power=katanaDashCooldown>0?"POWER IN "+num((int)std::ceil(katanaDashCooldown))+"S":player.stamina<.2f?"POWER NEEDS 20% STAMINA":keyName(g_set.key[ACT_AIM])+" POWER DASH / 20% STAMINA";
             TR_(fontSmall, ar, A.y + 88 * ui, 0.32f, C_DIM, power);
         } else {
-            const bool infiniteReserve=(infectionOn()&&!infectionInfected(pvpLocalId())) || ((pvpEvolutionOn()||rocketArenaOn())&&def.kind==2);
-            std::string mags = num(w.mag), rest = " / " + (infiniteReserve?std::string("INF"):num(w.reserve));
+            const auto* raceCar=def.kind==2?deathRaceVehicle(pvpLocalId()):nullptr;   // launchers count down per lap
+            const bool infiniteReserve=(infectionOn()&&!infectionInfected(pvpLocalId())) || deathRaceOn() || ((pvpEvolutionOn()||rocketArenaOn())&&def.kind==2);
+            std::string mags = num(w.mag), rest = " / " + (raceCar?num(raceCar->launchers)+" THIS LAP":infiniteReserve?std::string("INF"):num(w.reserve));
             float ms = 0.78f * ui, rs = 0.72f * ui;
             float mw = fontBig.measure(mags, ms), rw = fontSmall.measure(rest, rs);
             float axx = ar - mw - rw;
@@ -1232,6 +1235,7 @@ void Game::drawHUD(const Mat4& vp) {
         float chDotA = (scopeFade < 0.01f && adsE < 0.5f) ? (0.25f + chA * 0.7f) * (1.0f - adsE * 2.0f) : 0.0f;
         if (curWeapon == W_M134) chDotA = std::max(chDotA, 0.75f);
         hudFxDrawCrosshair(cx, cy, gap, len, chA > 0.03f ? chA : 0.0f, chDotA);     // B19 per-weapon style (hud_fx.cpp)
+        hudDrawCharge(cx, cy);                                                      // also while aiming down the sight
     }
 
     // katana chain: the next swing is a slash, a back-slash or the finisher. Fades with the combo window.
@@ -1299,7 +1303,7 @@ void Game::drawHUD(const Mat4& vp) {
                 if(deathRaceOn())t="WASD DRIVE   "+keyName(g_set.key[ACT_SPRINT])+" NITRO   "+keyName(g_set.key[ACT_JUMP])+" DRIFT   "+keyName(g_set.key[ACT_VEHICLE_SWAP])+" SWAP   "+keyName(g_set.key[ACT_GRENADE])+" PULSE   "+keyName(g_set.key[ACT_GRENADE_TYPE])+" GUARD   "+keyName(g_set.key[ACT_GRIP])+" HOOK   "+keyName(g_set.key[ACT_VEHICLE_OIL])+" OIL   "+keyName(g_set.key[ACT_KNIFE])+" CAMERA   HOLD "+keyName(g_set.key[ACT_PING])+" LOOK BACK   RMB AIM   "+keyName(g_set.key[ACT_VEHICLE_RESET])+" RECOVER   TAB SCORES";
                 if(knifeModeOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   HOLD "+keyName(g_set.key[ACT_THROWKNIFE])+" AIM / RELEASE TO THROW   WALK OVER BLADES TO RECOVER THEM   TAB SCORES   F1 HIDE";
                 if(rocketArenaOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   AIM DOWN / FIRE TO BLAST JUMP   "+std::string(knockoutOn()?"GOAL +5 / KILL +1":"MOST KILLS WINS")+"   TAB SCORES   F1 HIDE";
-                if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" GADGET   "+keyName(g_set.key[ACT_GRENADE_TYPE])+(evoDogsOn()?" DOG / DECOY   ":" DRONE / DECOY   ")+keyName(g_set.key[ACT_KNIFE])+" FINAL KATANA   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
+                if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" GADGET   "+keyName(g_set.key[ACT_GRENADE_TYPE])+(evoDogsOn()?" DOG / DECOY   ":" DRONE / DECOY   ")+keyName(g_set.key[ACT_KNIFE])+(pvpm.evolutionFun&EVO_RULE_SLAP?" SLAP / KATANA   ":" FINAL KATANA   ")+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
                 if(infectionOn())t=infectionInfected(pvpLocalId())?
                     "WASD MOVE   LMB CLAW / HOLD TO LUNGE   ESC SETTINGS / INFECTED FORM   TAB SCORES   F1 HIDE":
                     "WASD MOVE   RMB AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   F FLASHLIGHT   Y EQUIPMENT   G USE   E INTERACT   TAB SCORES   F1 HIDE";

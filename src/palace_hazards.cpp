@@ -48,7 +48,7 @@ bool Game::palaceShot(int owner,int life,int request,int hazard,int weapon,const
     }
     if(held!=weapon||length(origin-eye)>2.5f||length(direction)<.95f||length(direction)>1.05f||dot(normalize(direction),forward)<.92f)return false;
     if(pvpOn()){const auto* p=pvpm.find(owner);if(!p||!p->present||!p->alive||p->health<=0||
-        (pvpEvolutionOn()&&pvpm.evolutionWeapon(p->evolutionStage)!=weapon)||
+        (pvpEvolutionOn()&&pvpm.evolutionGun(*p)!=weapon)||
         (worldWarOn()&&!worldWarCanUseWeapon(weapon,p->team)))return false;}
     const auto& def=WEAPONS[weapon];
     const auto previous=palaceHazards.shotTime.find(owner);
@@ -65,7 +65,7 @@ bool Game::palaceShot(int owner,int life,int request,int hazard,int weapon,const
     palaceHazards.requests[owner]=request;palaceHazards.shotTime[owner]=gameTime;
     if(pvpOn())pvpm.noteFire(owner,false,false);
     auto& h=palaceHazards.items[hazard];
-    h.health=std::max(0.f,h.health-def.damage*weaponFalloff(def,propDistance));
+    h.health=std::max(0.f,h.health-def.damage*chargeShotMul(owner,weapon)*weaponFalloff(def,propDistance));
     if(h.health<=0&&h.fuse<0){h.fuse=h.kind?.65f:.85f;h.seq++;}
     if(net.active())palaceSync(true);
     return true;

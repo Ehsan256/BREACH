@@ -77,7 +77,7 @@ struct EvolutionDecoyAccess {
         // cosmetic input is dequeued; retain that just-fired ladder weapon.
         const bool justPromoted=p->evolutionStage>0&&p->evolution.event>0&&g.pvpm.t>=p->evolution.eventAt&&
             g.pvpm.t-p->evolution.eventAt<.45f&&weapon==g.pvpm.evolutionWeapon(p->evolutionStage-1);
-        if(def.kind||(g.pvpEvolutionOn()&&weapon!=g.pvpm.evolutionWeapon(p->evolutionStage)&&!justPromoted)||pellet<0||pellet>=std::max(1,std::min(32,def.pellets)))return false;
+        if(def.kind||(g.pvpEvolutionOn()&&weapon!=g.pvpm.evolutionGun(*p)&&!justPromoted)||pellet<0||pellet>=std::max(1,std::min(32,def.pellets)))return false;
         if(length2(ro-(p->pos+Vec3(0,1.5f,0)))>2.8f*2.8f||std::fabs(length2(rd)-1.f)>.03f||
            !g.lineOfSight(p->pos+Vec3(0,1.5f,0),ro))return false;
         if(id!=g.pvpLocalId())if(const auto* peer=g.net.findById(id)) {
@@ -139,7 +139,7 @@ bool Game::evoDecoyActivate(int id,int life,int request) {
     d.charges=0;d.serial=++evoDecoy.sequence;d.active=true;d.brokenBy=0;d.ended=0;
     d.started=pvpm.t;d.until=pvpm.t+EVO_DECOY_SECONDS;d.nextStep=pvpm.t+.45f;
     d.origin=d.pos=d.previous=d.visualPos=at;d.yaw=yaw;d.visualInit=true;
-    d.skin=clampInt(id==pvpLocalId()?g_set.skin:skin,0,3);d.weapon=pvpm.evolutionWeapon(p->evolutionStage);
+    d.skin=clampInt(id==pvpLocalId()?g_set.skin:skin,0,3);d.weapon=pvpm.evolutionGun(*p);
     d.actor.reset();EvolutionDecoyAccess::publish(*this,d,true);return true;
 }
 void Game::evoDecoyRelease() {
@@ -319,7 +319,7 @@ bool Game::evoDecoyBot(Enemy& e,WeaponState& w,float dt) {
     w.cooldown=std::max(0.f,w.cooldown-dt);if(w.reloading)reloadAdvance(w,e.operatorWeapon,dt*std::min(1.5f,evolutionChaosReloadMul()/pvpm.evolutionReloadScale(bot->id)));
     if(w.mag<=0&&!w.reloading)reloadStart(w,e.operatorWeapon);
     if(aimed&&e.reaction<=0&&w.cooldown<=0&&!w.reloading&&w.mag>0&&nearest<def.range) {
-        --w.mag;w.cooldown=weaponShotCooldown(w,e.operatorWeapon,def.rpm);e.reaction=skill.pauseMin;
+        --w.mag;w.cooldown=weaponShotCooldown(w,e.operatorWeapon,def.rpm)+(isChargeWeapon(e.operatorWeapon)?CHARGE_FULL_TIME:0.f);e.reaction=skill.pauseMin;
         e.muzzleFlash=.075f;++e.presentation.shot;pvpm.noteFire(bot->id,false,false);
         addTracer(enemyMuzzleWorld(e,gameTime),aim,0,e.operatorWeapon);
         audio.playAt(def.pellets>1?SND_SHOTGUN:SND_RIFLE,eye,cameraPos(),cameraRight(),.4f);

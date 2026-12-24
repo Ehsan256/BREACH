@@ -117,6 +117,9 @@ int runArsenalModelTests() {
             if(number==39||number==41)expected.insert("Hammer");
             if(number>=43&&number<=46)expected.insert("Cylinder_Crane");
             if(number>=47&&number<=50)expected.insert("Foregrip");
+            if(number==71){for(const char* name:{"Stock","Stock_Pad","Handguard","Optic","Optic_Lens"})expected.erase(name);}
+            if(number==73)expected.insert("Indicators");
+            if(number==74)expected.insert("Foregrip");
             if(number>=51){
                 if(number==60||number==62){expected.erase("Optic");expected.erase("Optic_Lens");}
                 if(number==64||(number>=66&&number<=68))expected.insert("Support_Legs");
@@ -127,14 +130,14 @@ int runArsenalModelTests() {
             parts&=names==expected;lods&=triangles<previous&&triangles>500;previous=triangles;
             const bool precision=number>=25&&number<=30;
             const bool support=number>=31&&number<=36;
-            const bool pistol=number>=37&&number<=46;
-            const bool heavy=number>=47;
+            const bool pistol=(number>=37&&number<=46)||number==71;
+            const bool heavy=number>=47&&!pistol;
             valid&=low.z>(precision?-2.f:support||heavy?-1.8f:pistol?-.65f:-1.45f)&&low.z<(pistol?-.22f:-.35f)&&high.z<.1f&&high.z>-.15f&&high.x-low.x<(heavy?.45f:precision||support?.30f:pistol?.15f:.20f)&&high.y-low.y<(heavy?.85f:support?.75f:pistol?.40f:.65f);
             anchors&=std::fabs(low.z-geometry.muzzle.z)<.012f;
             logLine("[arsenal-art] %s LOD%d: %zu triangles, %zu named parts",geometry.code,lod,triangles,model.parts.size());
         }
         anchors&=!rayHits(arsenalModel(number,0),geometry.muzzle-Vec3(0,0,.015f),{0,0,1},.025f);
-        if((number>=25&&number<=30)||(number>=51&&number!=60&&number!=62))openScopes&=!rayHits(arsenalModel(number,0),geometry.opticRail+Vec3(0,geometry.opticAxisHeight,geometry.opticRearOffset+.02f),{0,0,-1},number>=51?2.f:geometry.opticRearOffset+.35f,false);
+        if((number>=25&&number<=30)||(number>=51&&number!=60&&number!=62&&number!=71))openScopes&=!rayHits(arsenalModel(number,0),geometry.opticRail+Vec3(0,geometry.opticAxisHeight,geometry.opticRearOffset+.02f),{0,0,-1},number>=51?2.f:geometry.opticRearOffset+.35f,false);
     }
     check(removedRejected,"removed pistol and revolver catalog numbers stay unbuilt");
     check(valid,"all authored LODs have finite normalized geometry, valid winding/indices and handheld bounds");
