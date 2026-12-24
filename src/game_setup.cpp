@@ -1158,6 +1158,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         if(timeCpu)QueryPerformanceCounter(&profileStart);
         { extern void padFrame(Game&, float); padFrame(*this, dt); }   // XInput controller -> inputKey / mouse deltas (pad.cpp)
         if(timeCpu)QueryPerformanceCounter(&profileAfterPad);
+        if (demo) { extern void gunSweepBegin(Game&); gunSweepBegin(*this); }   // gun_sweep.cpp: every gun in one capture run
         update(dt);
         { extern void tutorialFrame(Game&, float); tutorialFrame(*this, dt); }   // guided tutorial steps + target dummies (tutorial_game.cpp), only on the TRAINING GROUNDS map
         if(timeCpu)QueryPerformanceCounter(&profileAfterUpdate);
@@ -1221,6 +1222,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         // Opt-in native capture remains dormant during normal play.
         if(demo)operatorHandsNativeProbe(*this,-1.f);
         if(demo){extern void photoStudio(Game&);photoStudio(*this);}   // photo_studio.cpp: menu pictures
+        if(demo){extern bool gunSweepEnd(Game&);if(!gunSweepEnd(*this))running=false;}
         std::string sequenceImage;bool sequenceFinished=false;
         const bool sequenceActive=graphicsCaptureFrame(frameNo,shotFrame,shotPath,sequenceImage,sequenceFinished);
         if(!sequenceImage.empty())saveScreenshot(sequenceImage.c_str());

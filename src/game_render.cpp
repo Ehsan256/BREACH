@@ -457,6 +457,7 @@ void Game::render() {
     vmShader.use();vmShader.set1f("uBlackout",blackout);
     if (!evoReplayActive() && !aerial && (state == ST_PLAY || state == ST_PAUSE) && !(dbg & 32) && !(huntOn()&&huntPlayerDisguised(hunt,pvpLocalId()))) {
         if(antiAirHandsBusy()||antiAir.equipBlend>.02f)antiAirDrawViewmodel();else if(!dshk.on&&!getenv("MW4_SCENEONLY"))drawViewmodel(proj);
+        if(demo){extern void gunSweepMeasure(Game&);gunSweepMeasure(*this);}
     }
     gfxperf::passEnd(GP_VM);
     stage("viewmodel");

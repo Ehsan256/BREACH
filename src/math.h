@@ -3,7 +3,7 @@
 #include <algorithm>
 
 constexpr float PI = 3.14159265358979323846f;
-inline float deg2rad(float d) { return d * (PI / 180.0f); }
+constexpr float deg2rad(float d) { return d * (PI / 180.0f); }
 inline float rad2deg(float r) { return r * (180.0f / PI); }
 inline float clampf(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
 inline int clampInt(int v, int a, int b) { return v < a ? a : (v > b ? b : v); }
