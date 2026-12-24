@@ -31,13 +31,13 @@ bool Game::msBotsAvailable(std::string* why) const {
     if (net.active()&&!net.isHost()) { if (why) *why = "ONLY THE HOST CAN MANAGE BOTS"; return false; }
     if(gameMode==MODE_ZOMBIE)return true;
     if (!pvpOn()) { if (why) *why = "THIS MODE HAS NO TEAM BOTS - ITS ENEMIES COME FROM THE WAVE DIRECTOR"; return false; }
-    if (deathRaceOn()) { if (why) *why = "DEATH RACE REQUIRES HUMAN CREWS"; return false; }
     if (huntOn()) { if (why) *why = "HUNT IS A HUMAN-ONLY MODE"; return false; }
     if (!pvpm.rules) return false;
     return true;
 }
-// Infection snapshots carry at most eight participants.
-static int participantBotCap(bool infection,int maxPlayers,int humans) {
+// Infection snapshots carry at most eight participants, Death Race has four seats.
+static int participantBotCap(bool infection,int maxPlayers,int humans,bool race=false) {
+    if(race)return std::max(0,4-humans);                                          // four seats, whatever the lobby allows
     return matchset::botCap(infection?std::min(maxPlayers,8):maxPlayers,humans);
 }
 int Game::msHumanCount() const { return net.active()?std::max(1,net.peerCount()):1; }
@@ -80,7 +80,7 @@ int Game::msAddBot(int teamPick, int skill, std::string* why) {
         zombieCompanionSpawn(slot);addFeed("ALLY "+std::to_string(id-19)+" JOINED THE SQUAD",{.45f,1,.65f});return id;
     }
     if (pvpm.over) return refuse("THE MATCH IS OVER");
-    if (msBotCount() >= participantBotCap(infectionOn(), matchApplied.maxPlayers, msHumanCount())) return refuse("PLAYER LIMIT REACHED - RAISE MAXIMUM PLAYERS UNDER RULES");
+    if (msBotCount() >= participantBotCap(infectionOn(), matchApplied.maxPlayers, msHumanCount(), deathRaceOn())) return refuse("PLAYER LIMIT REACHED - RAISE MAXIMUM PLAYERS UNDER RULES");
     // Only live roster slots count as used ids, so a removed bot's id and netId are free again.
     std::vector<BotSlot> live;
     for (const auto& b : botRoster) if (pvpm.find(b.id)) live.push_back(b);
@@ -103,7 +103,7 @@ int Game::msAddBot(int teamPick, int skill, std::string* why) {
     spawnPvpBot(slot);
     if (!pvpm.find(id)) return refuse("NO SAFE SPAWN POINT AVAILABLE");
     botRoster.push_back(slot);
-    botRosterCustom = true; pvpBotCount = (int)botRoster.size();
+    botRosterCustom = true; if (!deathRaceOn()) pvpBotCount = (int)botRoster.size();
     addFeed(pvpm.find(id)->name + " JOINED " + (pvpm.teamMode() ? pvpTeamName(slot.team, pvpm.mode) : "THE MATCH"), Vec3(.55f, .9f, .6f));
     if (pvpm.teamMode() && matchApplied.autoBalance) msBalanceBots();
     return id;
@@ -134,7 +134,7 @@ bool Game::msRemoveBot(int id) {
     enemies.erase(std::remove_if(enemies.begin(), enemies.end(), [&](const Enemy& e) { return e.pvpBotId == id; }), enemies.end());
     pvpBotWeapons.erase(id);
     botRoster.erase(it);
-    botRosterCustom = true; pvpBotCount = (int)botRoster.size();
+    botRosterCustom = true; if (!deathRaceOn()) pvpBotCount = (int)botRoster.size();
     addFeed(name + " REMOVED", Vec3(.95f, .62f, .24f));
     if (pvpm.teamMode() && matchApplied.autoBalance) msBalanceBots();
     return true;
@@ -154,9 +154,10 @@ int Game::msRemoveAllBots() {
 
 int Game::msReserveHumanSlots() {
     if(!net.isHost()||!msBotsAvailable())return 0;
-    const int cap=participantBotCap(infectionOn(),matchApplied.maxPlayers,msHumanCount());
+    const int cap=participantBotCap(infectionOn(),matchApplied.maxPlayers,msHumanCount(),deathRaceOn());
     const bool balance=matchApplied.autoBalance;matchApplied.autoBalance=false;
     int removed=0;
+    if(deathRaceOn())return 0;                                                    // the race picks the seat itself (death_race_bots.cpp)
     while(msBotCount()>cap) {
         int newest=-1;for(const auto& slot:botRoster)if(gameMode==MODE_ZOMBIE||pvpm.find(slot.id))newest=std::max(newest,slot.id);
         if(newest<0||!msRemoveBot(newest))break;

@@ -719,6 +719,28 @@ float Game::actorTop(int id) const {
     return posedActor(id, posed) ? posed.body.head.y + BODY_HEAD_R : 1.8f;
 }
 
+bool Game::botRay(int shooter, const Vec3& ro, const Vec3& rd, float maxT, int& victim, float& tOut, float& mult) const {
+    const auto* me = pvpm.find(shooter);
+    if (!me) return false;
+    victim = 0; tOut = maxT;
+    for (const auto& p : pvpm.pl) {
+        if (!p.present || !p.alive || p.id == shooter || pvpm.sameSide(*me, p)) continue;
+        float t = 0, m = 1;
+        bool hit = false, crown = false;
+        if (p.id == pvpLocalId()) { const PlayerHit h = rayPlayer(ro, rd, tOut); hit = h.hit; t = h.t; crown = h.mult > 1.5f; }
+        else if (p.id < matchset::BOT_ID_BASE) { if (const auto* peer = net.findById(p.id)) hit = rayPeer(*peer, Vec3(peer->x, peer->y, peer->z), peer->yaw, ro, rd, tOut, t, crown); }
+        else for (const auto& e : enemies) if (e.pvpBotId == p.id && e.alive) {
+            PosedActor posed;
+            if (e.creature >= 0) hit = extractionRay(e, ro, rd, tOut, t, m);
+            else if (posedActor(p.id, posed)) hit = rayPosedAt(posed.body, posed.feet, posed.yaw, 1.f, ro, rd, tOut, t, m);
+            else { float leave; hit = rayAABB(ro, rd, AABB{e.pos + Vec3(-.35f, .05f, -.35f), e.pos + Vec3(.35f, 1.8f, .35f)}, t, leave) && t > 0 && t < tOut; }
+            break;
+        }
+        if (hit && t < tOut) { victim = p.id; tOut = t; mult = crown ? HB_HEAD_MULT : m; }
+    }
+    return victim != 0;
+}
+
 bool Game::rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int& idxOut, float& multOut) const {
     float best = maxT;
     int bestIdx = -1;
@@ -735,6 +757,10 @@ bool Game::rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int
             if(christmasOn()){const auto* cp=christmas.find(e.pvpBotId);if(!cp||!cp->connected||cp->status!=CHRISTMAS_ALIVE)continue;}
         }
 
+        if(deathRaceOn()&&e.pvpBotId) {   // belted into a seat
+            float t;bool head=false;if(deathRaceRayPlayer(e.pvpBotId,ro,rd,best,t,head)){best=t;bestIdx=i;bestMult=head?HB_HEAD_MULT:1.f;}
+            continue;
+        }
         if(e.creature>=0) { float t,m; if(extractionRay(e,ro,rd,best,t,m)) {best=t;bestIdx=i;bestMult=m;} continue; }
         const float sc = e.scale > 0.05f ? e.scale : 1.0f;      // big enemies (heavy / boss / tank) have scaled hit volumes
         // cheap world-space reject: bounding sphere

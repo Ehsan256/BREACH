@@ -707,6 +707,7 @@ int netxVoiceChannel();
 namespace uikit { class Stack; }
 class Game {
     friend struct ArmoryGameAccess;
+    friend struct DeathRaceBots;
     friend struct ArmoryUiAccess;
     friend struct ArmoryPreviewAccess;
     friend struct ArmoryNetAccess;
@@ -2099,6 +2100,15 @@ private:
     bool meleePlayerContact(int shooter,int target,float yaw,float pitch,bool checkArc=true);
     PlayerHit rayPlayer(const Vec3& ro, const Vec3& rd, float maxT) const;
     bool rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int& idxOut, float& multOut) const;
+    // First enemy of participant `shooter` on the ray, whoever it is; mult as in rayEnemy.
+    bool botRay(int shooter, const Vec3& ro, const Vec3& rd, float maxT, int& victim, float& t, float& mult) const;
+    bool botShoot(Enemy& e, PvpPlayer& bot, const PvpPlayer& target, const Vec3& muzzle, float speed);   // one trigger pull
+    bool botFindCover(const Enemy& e, const Vec3& threat, Vec3& out) const;
+    void deathRaceBotSeats(std::vector<NetPlayer>& out) const;              // bot crews as actors for the seat drawing
+    void deathRaceBots(float dt);                                           // host/offline: bot drivers and gunners (death_race_bots.cpp)
+    const Enemy* botBody(int id) const;
+    int menuBotCap() const;
+    bool botSoldierMode() const;                                            // ordinary guns and ammunition
     // Operator hit volumes follow the third-person pose (body_graph.h). `shown`: the interpolated
     // position on this screen rather than the newest report.
     struct PosedActor { Vec3 feet; float yaw = 0; BodyHit body; Vec3 world(const Vec3& local) const; };

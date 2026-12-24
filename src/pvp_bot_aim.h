@@ -12,22 +12,14 @@ struct BotSkillDef {
     float aimStart, aimFloor;   // aim error in radians on a new target / once fully settled
     float settle;               // seconds for the extra error to shrink to 37%
     float trackPenalty;         // extra error per m/s of target speed
-    float maxHit, meleeHit;     // ceiling of the hit chance per shot / chance a swing in reach connects
+    float maxHit, meleeHit;     // ceiling of the hit chance of a scripted shot (Christmas) / chance a swing in reach connects
     int burstMin, burstMax;     // automatic fire: rounds per burst
     float pauseMin, pauseMax;   // seconds between bursts
-    float lead;                 // share of the target's movement a thrown spit accounts for
+    float lead;                 // share of the target's movement a thrown spit or a rocket accounts for
+    float lag;                  // seconds the eye needs to follow a target that changes its movement
+    float strafe;               // share of a gunfight spent sidestepping rather than standing
 };
-// Indexed by matchset::Skill: EASY, NORMAL, HARD, EXPERT.
-inline const BotSkillDef& botSkillDef(int skill) {
-    static const BotSkillDef table[]={
-        //react view steps hear mem  turn spring start floor settle track maxHit melee burst  pause       lead
-        {.75f,50,2.5f,20,2.5f, 160, 6.5f, .16f,.040f,1.30f, .12f, .42f,.55f, 2,4,  .55f,1.10f, 0.f},
-        {.48f,58,3.5f,27,3.5f, 230, 8.5f, .12f,.024f, .85f, .10f, .58f,.72f, 3,6,  .35f, .75f, .35f},
-        {.33f,66,4.5f,34,4.5f, 310,11.0f, .09f,.016f, .60f, .08f, .70f,.84f, 3,8,  .22f, .50f, .65f},
-        {.23f,74,5.5f,40,6.0f, 400,13.0f, .07f,.012f, .45f, .06f, .78f,.92f, 4,10, .15f, .35f, .85f}
-    };
-    return table[clampInt(skill,0,3)];
-}
+const BotSkillDef& botSkillDef(int skill);   // matchset::Skill: EASY, NORMAL, HARD, EXPERT; the table is in pvp_bots.cpp
 
 // Host-only state of one bot life. Never replicated.
 struct BotMind {
@@ -43,6 +35,14 @@ struct BotMind {
     int burst=0,kick=0;                // rounds left in / fired during this burst
     int tracked=0; Vec3 trackedPos,trackedVel;   // measured target movement
     float spitT=0;
+    Vec3 aimAt;                        // where the eye believes the target is: a moment behind a sidestep
+    float errX=0,errY=0,height=.5f;    // drifting hand (in deviations of botAimError) and this burst's height on the body
+    float flinch=0,dazzle=0;           // seconds left of the aim being thrown off by a hit / by a flash
+    float strafeT=0,strafeDir=0;       // sidestep under way: seconds left, -1 left, 0 standing, 1 right
+    float coverT=0,coverWait=0; Vec3 cover;   // retreat to cover: seconds left, seconds until the next one, where
+    float pushT=0;                     // hesitation before following an enemy that left the view
+    float strikeAt=0;                  // match time an infected claw already swinging lands, 0 = none
+    int stowed=-1;                     // the gun that ran dry; it returns with the next life
     unsigned rolls=0;                  // private dice, so bots neither share nor disturb other random streams
 };
 
@@ -69,14 +69,14 @@ inline float botTurn(float& yaw,float& velocity,float desired,const BotSkillDef&
     return botWrap(desired-yaw);
 }
 // How far off the mark the aim may be before a bot stops shooting: generous up close, tight at range.
-inline float botAimTolerance(float distance){return clampf(std::atan2(.7f,distance)+.05f,.06f,.45f);}
+inline float botAimTolerance(float distance){return clampf(std::atan2(.8f,distance)+.08f,.09f,.45f);}
 // Counts down the reaction delay for an enemy in view. True once the bot has registered it as its target.
-inline bool botNotice(BotMind& m,int enemy,int id,const BotSkillDef& s,float dt){
+inline bool botNotice(BotMind& m,int enemy,int id,const BotSkillDef& s,float dt,float slow=1){
     if(enemy==m.target)return true;
     const bool known=enemy==m.lost&&m.memory>0;
     if(enemy!=m.candidate){
         m.candidate=enemy;
-        m.notice=s.reaction*(known?.4f:m.memory>0?.75f:1.f)*botRange(m,id,.8f,1.2f);   // expected faces and warned bots are quicker
+        m.notice=s.reaction*slow*(known?.4f:m.memory>0?.75f:1.f)*botRange(m,id,.8f,1.2f);   // expected faces and warned bots are quicker
     }
     m.notice-=dt;if(m.notice>0)return false;
     m.settle=known?m.settle*.5f:0;m.target=m.lost=enemy;m.candidate=0;return true;
@@ -85,7 +85,13 @@ inline void botLoseSight(BotMind& m){if(m.target){m.lost=m.target;m.target=0;}}
 // Standard deviation of the aim in radians.
 inline float botAimError(const BotSkillDef& s,const BotMind& m,float targetSpeed,float ownSpeed,float distance){
     return (s.aimFloor+(s.aimStart-s.aimFloor)*std::exp(-m.settle/s.settle))*
-        (1+s.trackPenalty*targetSpeed)*(1+.05f*ownSpeed)*(1+.04f*m.kick)*(1+distance/200);
+        (1+s.trackPenalty*targetSpeed)*(1+.05f*ownSpeed)*(1+.05f*m.kick)*(1+distance/200)*
+        (m.flinch>0?1.6f:1.f)*(1+1.5f*std::min(1.f,m.dazzle));
+}
+// The hand never sits still: a slow drift that keeps its strength whatever the frame rate.
+inline void botDrift(BotMind& m,int id,float dt){
+    const float keep=std::exp(-dt/.32f),fresh=std::sqrt(1-keep*keep);
+    m.errX=m.errX*keep+botGauss(m,id)*fresh;m.errY=m.errY*keep+botGauss(m,id)*fresh;
 }
 // Chance that a shot with that error lands on a body `radius` metres wide of its centre.
 inline float botHitChance(const BotSkillDef& s,float error,float distance,float radius=.38f){

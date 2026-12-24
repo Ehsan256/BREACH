@@ -837,7 +837,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     // (enemy animation state is advanced in updateEnemies - logic tick, so stride follows real distance travelled)
     const Vec3 ecam = gunshipActive()?gunshipCameraPos():cameraPos();
     for (auto& e : enemies) {
-        if(christmasOn()&&e.pvpBotId)continue;
+        if((christmasOn()||deathRaceOn())&&e.pvpBotId)continue;   // drawn with their mode's own actors
         if (!enemyInFrustum(g_camFrustum, e)) continue;          // outside the view frustum: skip all its part draws
         if(e.creature>=0) {
             // Imported UV surfaces need the normal/roughness material variant.
@@ -972,7 +972,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         sceneShader.set1f("uSpecular", 0.025f);
         sceneShader.set1i("uFaceMask", 1);
         for (auto& e : enemies) {
-        if(christmasOn()&&e.pvpBotId)continue;
+        if((christmasOn()||deathRaceOn())&&e.pvpBotId)continue;   // drawn with their mode's own actors
             if (e.zombie || e.operatorId >= 0 || e.creature>=0) continue;   // no portrait sheet on the dead
             if (!enemyInFrustum(g_camFrustum, e)) continue;
             int fid = clampInt(enemyFaceFor(e), 0, FACE_COUNT - 1);
