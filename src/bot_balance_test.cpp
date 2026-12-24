@@ -289,13 +289,17 @@ int runBotBalanceTests(Game&) {
     }
     // 4. modes
     const int modes[]={PVP_TDM,PVP_FFA,PVP_DOM,PVP_SND,PVP_HP,PVP_EVOLUTION,PVP_WW2,PVP_CASTEL,PVP_TRAIN,PVP_KNIVES,PVP_ROCKET_RIOT,PVP_KNOCKOUT,PVP_CHRISTMAS,PVP_INFECTION,PVP_SKYFALL};
+    // The suite of --alltests checks one skill and leaves the long walks to --botbalancetest.
+    const bool brief=strstr(GetCommandLineA(),"--alltests")!=nullptr;std::string immortal;
     for(int mode:modes) {
         std::string line;
-        for(int s=0;s<4;s++){const auto h=holdFire(mode,s);
+        for(int s=0;s<4;s++){if(brief&&s!=1)continue;const auto h=holdFire(mode,s);
+            if(h.ran&&!h.died&&h.shots>0&&mode!=PVP_KNIVES&&mode!=PVP_CHRISTMAS&&mode!=PVP_SKYFALL)immortal+=std::string(" ")+PVP_MODE_NAMES[mode];   // those three have their own weapons
             if(!h.ran||!h.died)snprintf(text,sizeof text,"  %s NOT KILLED (%s, %d shots)",SKILLS[s],h.why.c_str(),h.shots);else snprintf(text,sizeof text,"  %s %.1f s / %d shots",SKILLS[s],h.seconds,h.shots);line+=text;}
         logLine("[botbalance] TRIGGER %-16s%s",PVP_MODE_NAMES[mode],line.c_str());
     }
-    if(!getenv("MW4_BOT_NOMODES"))for(int mode:modes) {
+    check(immortal.empty(),"four rifle hits kill a bot in every mode that uses guns, on the player's own trigger",immortal.c_str());
+    if(!brief&&!getenv("MW4_BOT_NOMODES"))for(int mode:modes) {
         std::string line;
         for(int s=0;s<4;s++){const auto m=walkMatch(mode,s,45);
             if(!m.ran){line+="  not started";continue;}

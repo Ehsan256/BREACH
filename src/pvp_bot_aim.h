@@ -85,7 +85,7 @@ inline void botLoseSight(BotMind& m){if(m.target){m.lost=m.target;m.target=0;}}
 // Standard deviation of the aim in radians.
 inline float botAimError(const BotSkillDef& s,const BotMind& m,float targetSpeed,float ownSpeed,float distance){
     return (s.aimFloor+(s.aimStart-s.aimFloor)*std::exp(-m.settle/s.settle))*
-        (1+s.trackPenalty*targetSpeed)*(1+.05f*ownSpeed)*(1+.05f*m.kick)*(1+distance/200)*
+        (1+s.trackPenalty*targetSpeed)*(1+.05f*ownSpeed)*(1+.09f*m.kick)*(1+distance/200)*
         (m.flinch>0?1.6f:1.f)*(1+1.5f*std::min(1.f,m.dazzle));
 }
 // The hand never sits still: a slow drift that keeps its strength whatever the frame rate.

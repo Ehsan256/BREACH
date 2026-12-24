@@ -350,7 +350,7 @@ void Game::update(float dt) {
     if(demo)operatorHandsNativeProbe(*this,dt);
     if(demo)palaceNativeProbe(*this,dt);
     if(demo)trainNativeProbe(*this,dt);
-    if(demo)deathRaceNativeProbe(*this,dt);
+    if(demo||!shotPath.empty())deathRaceNativeProbe(*this,dt);
     trainPresentationUpdate(dt);
     if(demo)palaceStructureNativeProbe(*this,dt);
     if(demo)rocketRiotNativeProbe(*this,dt);
