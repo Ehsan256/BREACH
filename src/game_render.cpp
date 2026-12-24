@@ -857,7 +857,8 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         sceneShader.set1f("uDetail",0.f);
         const float edx = e.pos.x - ecam.x, edz = e.pos.z - ecam.z;
         const bool farE = edx * edx + edz * edz > 45.0f * 45.0f;
-        EnemyLook look = enemyLookForEnemy(e);       // soldier type colours / special zombie skins (models.cpp)
+        EnemyLook look = enemyLookForEnemy(e);
+        if(e.pvpBotId&&pvpEvolutionOn())evoFunLook(e.pvpBotId,look);       // soldier type colours / special zombie skins (models.cpp)
         if (e.zombie) {
             bool brute = e.zKind == 2;
             if (e.zKind <= ZK_BRUTE) {
@@ -938,7 +939,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     infectionDrawLighting();nightCityDraw();infectionDrawSpit();infectionGrappleDraw();
     rocketRiotDrawWorld();knockoutDrawWorld();christmasDrawWorld();
     sceneShader.set1f("uHeat",0.f);
-    pvpDrawDroneWorld();evoDogsDraw(sceneShader);evoDecoyDrawWorld();evolutionChaosDrawWorld();
+    pvpDrawDroneWorld();evoDogsDraw(sceneShader);evoDecoyDrawWorld();evolutionChaosDrawWorld();evoFunDrawWorld();
     airDrawWorld();
     gunshipDrawWorld();
     antiAirDrawWorld();
@@ -1299,7 +1300,7 @@ void Game::drawHUD(const Mat4& vp) {
                 if(deathRaceOn())t="WASD DRIVE   "+keyName(g_set.key[ACT_SPRINT])+" NITRO   "+keyName(g_set.key[ACT_JUMP])+" DRIFT   "+keyName(g_set.key[ACT_VEHICLE_SWAP])+" SWAP   "+keyName(g_set.key[ACT_GRENADE])+" PULSE   "+keyName(g_set.key[ACT_GRENADE_TYPE])+" GUARD   "+keyName(g_set.key[ACT_GRIP])+" HOOK   "+keyName(g_set.key[ACT_VEHICLE_OIL])+" OIL   "+keyName(g_set.key[ACT_KNIFE])+" CAMERA   HOLD "+keyName(g_set.key[ACT_PING])+" LOOK BACK   RMB AIM   "+keyName(g_set.key[ACT_VEHICLE_RESET])+" RECOVER   TAB SCORES";
                 if(knifeModeOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   HOLD "+keyName(g_set.key[ACT_THROWKNIFE])+" AIM / RELEASE TO THROW   WALK OVER BLADES TO RECOVER THEM   TAB SCORES   F1 HIDE";
                 if(rocketArenaOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   AIM DOWN / FIRE TO BLAST JUMP   "+std::string(knockoutOn()?"GOAL +5 / KILL +1":"MOST KILLS WINS")+"   TAB SCORES   F1 HIDE";
-                if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" GADGET   "+keyName(g_set.key[ACT_GRENADE_TYPE])+(evoDogsOn()?" DOG / DECOY   ":" DRONE / DECOY   ")+keyName(g_set.key[ACT_KNIFE])+" FINAL KATANA   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
+                if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" GADGET   "+keyName(g_set.key[ACT_GRENADE_TYPE])+(evoDogsOn()?" DOG / DECOY   ":" DRONE / DECOY   ")+keyName(g_set.key[ACT_KNIFE])+(pvpm.evolutionFun&EVO_RULE_SLAP?" SLAP / KATANA   ":" FINAL KATANA   ")+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
                 if(infectionOn())t=infectionInfected(pvpLocalId())?
                     "WASD MOVE   LMB CLAW / HOLD TO LUNGE   ESC SETTINGS / INFECTED FORM   TAB SCORES   F1 HIDE":
                     "WASD MOVE   RMB AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   F FLASHLIGHT   Y EQUIPMENT   G USE   E INTERACT   TAB SCORES   F1 HIDE";

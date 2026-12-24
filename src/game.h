@@ -22,6 +22,7 @@
 #include "evolution_chaos.h"
 #include "evolution_replay.h"
 #include "evolution_rivalry.h"
+#include "evolution_messages.h"
 #include "match_settings.h"
 #include "throwing_knife.h"
 #include "pvp_postmatch.h"
@@ -471,6 +472,7 @@ struct Enemy {
     float animReloadT = 0;                     // soldier reload gesture time left (set by the AI when a burst ends), 0 = none
     // --- enemy types / specials (enemy_types.cpp) ---
     int type = 0;                // EnemyType (soldiers); zombies stay ET_RIFLEMAN and use zKind
+    float headScale = 1.0f, funScale = 1.0f;   // Evolution big head / pocket size (funScale is the share already inside scale)
     float scale = 1.0f;          // model + hit volume scale (heavy 1.1, boss 1.6, tank 1.4 ...), set by applyEnemyType / zombie spawn
     float blindT = 0;            // flashbang: seconds the AI cannot see the player (game_ai.cpp reads it, updateGrenades counts it down)
     float stunT = 0;             // shock charge: seconds the AI stands stunned (no movement, no fire)
@@ -1730,6 +1732,56 @@ private:
     void evoRivalryPresent(const EvoRivalryEvent&);
     void evoRivalryDrawHud();
     void evoRivalryDrawAwards();
+    // Evolution fun rules (evolution_fun*.cpp): slap, golden katana, mystery box, underdog boosts, message cards.
+    EvoFunState evoFun;
+    EvoMsgBoard evoMsg;
+    EvoFunLocal evoLocal;
+    bool evoFunOn() const;
+    bool evoFunFx(int id,int fx) const;
+    bool evoFunGolden(int id) const;
+    float evoFunSpeed(int id) const;             // promotion rush, gold, espresso and turbo together, at most 1.5
+    float evoFunGravity(int id) const;
+    float evoFunReloadMul(int id) const;
+    float evoFunBodyScale(int id) const;
+    float evoFunHeadScale(int id) const;
+    float evoFunGrip(int id) const;
+    bool evoFunSoftLanding(int id) const;
+    void evoFunShape(int id,BodyHit& body,float& scale) const;   // hit volume = drawn body
+    void evoFunLook(int id,struct EnemyLook& look) const;
+    int evoFunMark(int id) const;
+    void evoFunReset();
+    void evoFunUpdate(float dt);
+    void evoFunHost(float dt);
+    void evoFunPresent(float dt);
+    void evoFunSendAll();
+    bool evoFunRead(const std::string& line);
+    void evoFunOnKill(const PvpKillResult& kr,int event,int killer,int victim,int weapon,bool head);
+    float evoFunAbsorb(int victim,float damage);
+    bool evoFunWalk(const Vec3& from,const Vec3& to,Vec3& at) const;
+    bool evoFunOpenFloor(const Vec3& p) const;
+    void evoFunBuildSpots();
+    void evoFunPlace(int id,const Vec3& pos,float yaw);
+    void evoFunSwap(int id);
+    void evoFunChickenTick(float dt);
+    std::string evoFunName(int id) const;
+    void evoFunTell(const EvoKillFact& f);
+    void evoFunCard(int kind,const EvoMsgVars& vars,const std::string& tag);
+    void evoFunFeedLine(int kind,const EvoMsgVars& vars);
+    void evoFunSound(int sound,float volume,const Vec3* at);
+    void evoFunMove(float dt,bool jumpEdge,bool jumpHeld,float jumpSpeed);
+    bool evoFunBotGoal(const PvpPlayer& bot,bool fighting,float nearest,Vec3& goal);
+    float evoFunBotLift(const PvpPlayer& bot,bool grounded,bool moving,float dt);
+    bool evoFunBotSlap(Enemy& e,const PvpPlayer& bot,const PvpPlayer* target,float nearest,bool facing,float hitChance,float dt);
+    void evoFunBurst(const Vec3& at,int count,bool party);
+    void evoFunSparkle(float dt);
+    void evoFunDrawWorld();
+    void evoFunDrawHud();
+    void evoFunDrawCard(const EvoMsg& m,float age,float y);
+    void evoFunDrawFeed();
+    void evoFunDrawRoulette(float y);
+    void evoFunDrawChips();
+    float evoFunRollOffset(float u) const;
+    int evoFunRollItem(int slot) const;
     int evolutionStageApplied=-1, evolutionEpochApplied=0, evolutionGunApplied=-1;
     uint32_t evolutionSeedApplied=0;
     float evolutionPromoteT=0;
@@ -2101,7 +2153,7 @@ private:
     bool rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int& idxOut, float& multOut) const;
     // Operator hit volumes follow the third-person pose (body_graph.h). `shown`: the interpolated
     // position on this screen rather than the newest report.
-    struct PosedActor { Vec3 feet; float yaw = 0; BodyHit body; Vec3 world(const Vec3& local) const; };
+    struct PosedActor { Vec3 feet; float yaw = 0, scale = 1; BodyHit body; Vec3 world(const Vec3& local) const; };
     enum ActorPoint { AP_HEAD, AP_CHEST, AP_CENTRE, AP_LEGS };
     bool posedActor(int id, PosedActor& out, bool shown = false) const;     // false: not an operator body
     bool rayActor(const PosedActor& a, const Vec3& ro, const Vec3& rd, float maxT, float& t, bool& head) const;

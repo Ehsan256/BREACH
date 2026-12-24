@@ -1012,7 +1012,7 @@ bool Game::pvpStart(int mode) {
     pvpAppliedLife=pvpGrantLife=pvpKillSeq=pvpSnapshotSeq=pvpDamageRequest=0;
     pvpSeenSnapshot=-1; pvpSeenKills.clear(); hfx.pvpKill.reset();
     pvpDroneReset();
-    evoDogsReset();evoDecoyReset();evolutionChaosReset();evoReplayReset();evoRivalryReset();
+    evoDogsReset();evoDecoyReset();evolutionChaosReset();evoReplayReset();evoRivalryReset();evoFunReset();
     throwReset();grenadesList.clear();
     // A new host epoch is also a new scoreboard. Clients can adopt it without
     // resetGame(), so clear all match-local counters here, including Net caches.
@@ -1099,7 +1099,7 @@ void Game::pvpStop() {
     pvpGrant=false;pvpAppliedLife=pvpGrantLife=0;hfx.pvpKill.reset();
     pvpSpawnResend.clear();pvpSpawnResendT=0;
     pvpDroneReset();
-    evoDogsReset();evoDecoyReset();evolutionChaosReset();evoReplayReset();evoRivalryReset();
+    evoDogsReset();evoDecoyReset();evolutionChaosReset();evoReplayReset();evoRivalryReset();evoFunReset();
 }
 void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if (!pvpm.active) return;
@@ -1121,6 +1121,7 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     int me = pvpLocalId();
     const int event=++pvpKillSeq;
     if(kr.credited){evoRivalryOnKill(killer,victim,event);evoReplayOnKill(killer,victim,weapon,event);}
+    evoFunOnKill(kr,event,killer,victim,weapon,head);
     pvpFeedKill(k ? k->name : std::string("WORLD"), v ? v->name : std::string("PLAYER"), k ? k->team : -1, v ? v->team : -1, head, killer == me && kr.credited, victim == me);
     if(!hfx.killFeed.empty())hfx.killFeed.front().weapon=killMethodLabel(weapon);
     hudFxPvpKill(event,v?v->name:"PLAYER",head,killer==me&&kr.credited);
@@ -1283,7 +1284,7 @@ void Game::pvpUpdate(float dt) {
                         net.sendPvp(line,true);pvpQueueSpawnResend(p.id,q->life,line);
                     }
                     pvpSyncVitals(p.id);pvpSyncT=0;
-                    if(pvpEvolutionOn())net.sendPvp(evolutionChaosEncode(evoChaos),true);
+                    if(pvpEvolutionOn()){net.sendPvp(evolutionChaosEncode(evoChaos),true);evoFunSendAll();}
                     if(rocketArenaOn())net.sendPvp(rocketRiotEventsEncode(riotEvents),true);
                     if(knockoutOn())net.sendPvp(knockoutSnapshot(),true);
                 }
@@ -1441,7 +1442,7 @@ void Game::pvpUpdate(float dt) {
             continue;
         }
         if(ln.rfind("CX ",0)==0){int ep=0;sscanf(ln.c_str(),"CX %d",&ep);if(ep>pvpm.epoch){if(pendingEpoch.size()<96)pendingEpoch.push_back(ln);}else christmasRead(ln);continue;}
-        if(ln.rfind("KD ",0)==0||ln.rfind("ER ",0)==0||ln.rfind("ED ",0)==0||ln.rfind("EC ",0)==0||ln.rfind("REVT ",0)==0||ln.rfind("KO ",0)==0||ln.rfind("EVR ",0)==0) {
+        if(ln.rfind("KD ",0)==0||ln.rfind("ER ",0)==0||ln.rfind("ED ",0)==0||ln.rfind("EC ",0)==0||ln.rfind("EF ",0)==0||ln.rfind("REVT ",0)==0||ln.rfind("KO ",0)==0||ln.rfind("EVR ",0)==0) {
             int epoch=0;char kind=0;
             if(ln.rfind("EC ",0)==0)sscanf(ln.c_str(),"EC %d",&epoch);
             else if(ln.rfind("REVT ",0)==0)sscanf(ln.c_str(),"REVT %d",&epoch);
@@ -1449,7 +1450,7 @@ void Game::pvpUpdate(float dt) {
             else if(ln.rfind("EVR ",0)==0)sscanf(ln.c_str(),"EVR %c %d",&kind,&epoch);
             else sscanf(ln.c_str()+3,"%c %d",&kind,&epoch);
             if(epoch>pvpm.epoch){if(pendingEpoch.size()<96)pendingEpoch.push_back(ln);continue;}
-            evoDogsRead(ln.c_str());evoDecoyRead(ln.c_str());evolutionChaosRead(ln);rocketRiotEventsRead(ln);knockoutRead(0,ln);evoReplayRead(ln.c_str());evoRivalryRead(ln.c_str());
+            evoDogsRead(ln.c_str());evoDecoyRead(ln.c_str());evolutionChaosRead(ln);rocketRiotEventsRead(ln);knockoutRead(0,ln);evoReplayRead(ln.c_str());evoRivalryRead(ln.c_str());evoFunRead(ln);
             continue;
         }
         int rewardEpoch=0;
@@ -1473,7 +1474,7 @@ void Game::pvpUpdate(float dt) {
         }
     }
     if(christmasOn())christmasReconcile();
-    evoDogsUpdate(dt);evoDecoyUpdate(dt);evolutionChaosUpdate(dt);rocketRiotEventsUpdate(dt);knockoutUpdate(dt);evoReplayUpdate(dt);evoRivalryUpdate(dt);
+    evoDogsUpdate(dt);evoDecoyUpdate(dt);evolutionChaosUpdate(dt);rocketRiotEventsUpdate(dt);knockoutUpdate(dt);evoReplayUpdate(dt);evoRivalryUpdate(dt);evoFunUpdate(dt);
     pvpTeamworkUpdate(dt);
     pvpPostUpdate(dt);
     nightCityUpdate(dt);

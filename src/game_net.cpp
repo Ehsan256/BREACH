@@ -768,6 +768,7 @@ void Game::drawNetPlayers() {
         tmp.shifterForm=infected&&infectionActor->infection.kind==INFECTION_SHAPE_SHIFTER;
         tmp.shifterAge=tmp.shifterForm&&infectionActor->infection.shape.serial?pvpm.t-infectionActor->infection.shape.at:-10;
         tmp.zombie = infected;tmp.creature=-1;tmp.scale=infectionOn()&&infected&&pvpm.infection.powers.alpha==p.id?INFECTION_ALPHA_SCALE:1;
+        if(pvpEvolutionOn()){tmp.scale=evoFunBodyScale(p.id);tmp.headScale=evoFunHeadScale(p.id);}else tmp.headScale=1;
         if(infected){tmp.creature=infectionClassDef(infectionActor->infection.kind).creature;tmp.netId=100000+p.id;}
         if (infected) {
             tmp.zKind = p.id == pvpm.infection.first ? ZK_SHAMBLER : ZK_RUNNER;
@@ -886,7 +887,8 @@ void Game::drawNetPlayers() {
                     (crouched ? .13f : tmp.body.driven&&tmp.body.loco.state==Loco::TacSprint ? .90f : sprint ? .75f : .45f)*sideGain;
                 const float cover=lineOfSight(cameraPos(),tmp.pos+Vec3(0,1.2f,0))?0.f:.7f;
                 audio.playAt(rails ? SND_STEP_METAL : footSound,foot,cameraPos(),cameraRight(),gain*quiet*surfaceGain*mask*listening,
-                    .94f+.10f*hashf((unsigned)(tmp.animSteps*17+p.id)),cover);
+                    (.94f+.10f*hashf((unsigned)(tmp.animSteps*17+p.id)))*(tmp.scale<.8f?1.45f:1.f),cover);
+                if(tmp.scale<.8f&&pvpEvolutionOn())evoFunSound(EVS_SQUEAK,.35f,&tmp.pos);
             }
         }
         if(gameMode==MODE_EXTRACTION&&p.id>0&&p.id<32) {
@@ -963,7 +965,8 @@ void Game::drawNetPlayers() {
             if(extractionDrawImported(tmp,gameTime,sceneShader,false))continue;
         }
         EnemyLook look = enemyLookFor(0, tmp.seed);
-        if(worldWarOn())worldWarLook(look,p.team);else applySkinLook(look, shownSkin);        // Same operator materials for a copied survivor.
+        if(worldWarOn())worldWarLook(look,p.team);else applySkinLook(look, shownSkin);
+        if(pvpEvolutionOn())evoFunLook(p.id,look);        // Same operator materials for a copied survivor.
         // Keep operator identity; team labels and name markers identify friendlies.
         if(huntOn()){const auto* hp=hunt.find(p.id);if(hp&&hp->status==HUNT_DOWNED){tmp.presentation.flags=WP_CROUCH;tmp.animCrouch=1;}}
         sceneShader.set1f("uHeat",huntOn()&&thermalActive()?huntHeat(p.id,tmp.pos):tmp.alive?1.f:0.f);

@@ -143,6 +143,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         }
     }
     float icingAbsorbed=0;
+    if(pvpEvolutionOn()){const float left=evoFunAbsorb(victim,damage);icingAbsorbed=damage-left;damage=left;}   // mystery box bubble
     if(christmasOn()){
         const float remaining=christmas.absorbGuard(victim,damage);icingAbsorbed=damage-remaining;damage=remaining;
         if(icingAbsorbed>0&&victim==pvpLocalId()){hfx.armorFlash=std::max(hfx.armorFlash,.5f);audio.play(SND_HURT,.25f);}

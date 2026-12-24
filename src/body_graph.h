@@ -71,6 +71,7 @@ struct BodyFrame {
 struct BodyHit {
     BodyFrame pelvis, torso;
     Vec3 head;                           // centre of the head sphere
+    float headR = .19f;                  // BODY_HEAD_R unless a match rule swells the head
     Vec3 hip[2], knee[2], ankle[2];      // 0 right, 1 left
     // aim / line-of-sight points
     Vec3 chest() const { return torso.at({0, .40f, 0}); }

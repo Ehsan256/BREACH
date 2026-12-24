@@ -307,6 +307,7 @@ void Game::updatePvpBots(float dt) {
         if(!target&&pvpEvolutionOn()&&pvpm.evolutionPulseActive()) {
             if(const auto* leader=pvpm.find(pvpm.evolutionLeader()))if(leader->id!=bot->id){goal=leader->pos;objective=true;}
         }
+        if(pvpEvolutionOn()&&evoFunBotGoal(*bot,target!=nullptr,nearest,goal))objective=true;   // mystery box, golden katana
         if(trainOn()){goal=trainBotGoal(bot->id,e.pos);objective=true;}
         else if(pvpm.mode==PVP_CASTEL) {
             const int enemy=1-bot->team;
@@ -348,7 +349,7 @@ void Game::updatePvpBots(float dt) {
             if(!spawns.empty())goal=spawns[(bot->id+(int)(pvpm.t/12))%spawns.size()].pos;
         }
         float speed=def.kind==1?6.2f:bot->health<30?2.6f:knockoutOn()?5.4f:3.4f;
-        if(pvpEvolutionOn())speed*=pvpm.evolutionRushScale(bot->id);
+        if(pvpEvolutionOn())speed*=evoFunSpeed(bot->id)*(evoFunGrip(bot->id)<1?.8f:1.f);
         speed*=rocketRiotMoveScale();
         if(infectionOn())speed=(infected?4.2f:speed)*pvpm.infectionSpeed(bot->id);   // zero while stunned
         if(target&&nearest<8&&!objective&&def.kind!=1&&!infected) {
@@ -376,6 +377,7 @@ void Game::updatePvpBots(float dt) {
         if(rocketRiotEventActive(RIOT_EVENT_LOW_GRAVITY)&&grounded&&lift==0&&shouldMove&&
             (int)((pvpm.t+bot->id)*.25f)!=(int)((pvpm.t-dt+bot->id)*.25f)&&
             ceilingHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y+.05f)>e.pos.y+3.9f)lift=rocketRiotJumpSpeed();
+        if(lift==0&&pvpEvolutionOn())lift=evoFunBotLift(*bot,grounded,shouldMove,dt);
         if(lift>0)e.vel.y=lift;
         const bool flying=(pvpEvolutionOn()||rocketArenaOn())&&(std::fabs(e.vel.y)>.001f||((evoChaos.enabled||rocketArenaOn())&&e.pos.y>floorBefore+.1f));
         if(flying){
@@ -385,12 +387,12 @@ void Game::updatePvpBots(float dt) {
             if(rocketRiotEventActive(RIOT_EVENT_REVERSE_CONTROLS))wish=wish*-1.f;
             const float blend=std::min(1.f,dt*2.f);e.vel.x=lerpf(e.vel.x,shouldMove?wish.x:0,blend);e.vel.z=lerpf(e.vel.z,shouldMove?wish.z:0,blend);
             moveCircle(e.pos,.34f,Vec3(e.vel.x*dt,0,e.vel.z*dt),1.82f,AIR_STEP_HEIGHT);clampToWorld(e.pos);
-            e.vel.y=std::max(rocketRiotEventActive(RIOT_EVENT_LOW_GRAVITY)?-8.5f:-40.f,e.vel.y-20.f*evolutionChaosGravityScale()*rocketRiotGravityScale()*dt);
+            e.vel.y=std::max(rocketRiotEventActive(RIOT_EVENT_LOW_GRAVITY)?-8.5f:-40.f,e.vel.y-20.f*evoFunGravity(bot->id)*rocketRiotGravityScale()*dt);
             float y=e.pos.y+e.vel.y*dt;
             const float ceiling=ceilingHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y+.05f);
             if(e.vel.y>0&&y+1.82f>ceiling){y=std::max(e.pos.y,ceiling-1.82f);e.vel.y=0;}
             const float floor=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,AIR_STEP_HEIGHT);
-            if(e.vel.y<=0&&y<=floor){const float impact=-e.vel.y;y=floor;e.vel.y=0;if(impact>FALL_SAFE_SPEED&&!rocketArenaOn())pvpDamage(bot->id,bot->id,fallDamage(impact),false,e.pos,-1);}
+            if(e.vel.y<=0&&y<=floor){const float impact=-e.vel.y;y=floor;e.vel.y=0;if(impact>FALL_SAFE_SPEED&&!rocketArenaOn()&&!evoFunSoftLanding(bot->id))pvpDamage(bot->id,bot->id,fallDamage(impact),false,e.pos,-1);}
             e.pos.y=y;
         }else{
             if(shouldMove&&(flat(e.pos,goal)>stop||std::fabs(e.pos.y-goal.y)>1.3f)) {
@@ -442,7 +444,7 @@ void Game::updatePvpBots(float dt) {
             if(w.reloading)reloadAdvance(w,wi,w.rl.total+1.f);
             w.mag=1;w.cooldown=std::min(w.cooldown,rocketRiotFireInterval());
         }
-        if(w.reloading)reloadAdvance(w,wi,dt*(rocketArenaOn()?w.rl.total/std::max(.001f,rocketRiotReloadTime()):std::min(1.5f,evolutionChaosReloadMul()/(pvpEvolutionOn()?pvpm.evolutionReloadScale(bot->id):1.f))));
+        if(w.reloading)reloadAdvance(w,wi,dt*(rocketArenaOn()?w.rl.total/std::max(.001f,rocketRiotReloadTime()):std::min(1.5f,evolutionChaosReloadMul()*evoFunReloadMul(bot->id)/(pvpEvolutionOn()?pvpm.evolutionReloadScale(bot->id):1.f))));
         if(rocketArenaOn()&&w.mag<=0&&!w.reloading)reloadStart(w,wi);
         if(rocketArenaOn())w.mag=std::min(w.mag,1);
         e.reaction=std::max(0.f,e.reaction-dt);
@@ -497,6 +499,11 @@ void Game::updatePvpBots(float dt) {
                 continue;
             }
         }
+        if(pvpEvolutionOn()) {
+            const float size=bot->alive?evoFunBodyScale(bot->id):1.f;e.scale*=size/e.funScale;e.funScale=size;e.headScale=bot->alive?evoFunHeadScale(bot->id):1.f;
+            if(evoFunFx(bot->id,EFX_AMMO)&&!w.reloading)w.mag=std::max(w.mag,2);
+            if(evoFunBotSlap(e,*bot,tracking?target:nullptr,nearest,facing,skill.meleeHit,dt))continue;
+        }
         if(def.kind==1){
             if(e.attackT>0){
                 float before=e.attackT;e.attackT=std::max(0.f,e.attackT-dt);
@@ -520,7 +527,7 @@ void Game::updatePvpBots(float dt) {
                 e.muzzleFlash=.075f;e.presentation.shot++;
                 const bool scoped=def.kind==0&&def.optic==2;
                 const float error=aimError*(scoped?.6f:1.f);
-                const bool hit=botRoll(mind,bot->id)<botHitChance(skill,error,nearest,def.pellets>1?.6f:.38f);
+                const bool hit=botRoll(mind,bot->id)<botHitChance(skill,error,nearest,def.pellets>1?.6f:.38f)*(evoFunFx(target->id,EFX_TINY)?.65f:1.f);
                 const float pause=botRange(mind,bot->id,skill.pauseMin,skill.pauseMax);
                 if(w.burstLeft>0)e.reaction=0;                     // the weapon's own burst is one trigger pull
                 else if(!def.automatic){e.reaction=pause*.4f;mind.kick=0;}
