@@ -1000,7 +1000,12 @@ bool Game::pvpStart(int mode) {
         net.setFfa(pvpIndividualMode(mode));
         net.pvpHealth=true; net.pvpEpoch=pvpm.epoch;
         for(auto& p:net.players()){p.pvpLife=p.ownerLife=0;}
+        chargeGates.clear();burstGates.clear();chargeClock.clear();
         net.hitGate = [this](int s, int t, float d, bool head, int weapon) {
+            if(isChargeWeapon(weapon)) {
+                const auto* from=pvpm.find(s);
+                if(!from||!chargeHitAccept(s,from->life,weapon,d/(WEAPONS[weapon].damage*(head?WEAPONS[weapon].headMul:1.f))))return false;
+            }
             if(christmasOn()){christmasRemoteHit(s,t,d,head,weapon);return false;}
             if(deathRaceOn()&&!deathRaceCanFire(s))return false;
             if(rocketArenaOn())return false; // Only host-simulated launcher blasts may issue Riot damage.

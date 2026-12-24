@@ -311,6 +311,12 @@ int runArmoryTests() {
         bool heavy=true;
         for(int w=W_ARSENAL_SP_01;w<=W_ARSENAL_SP_04;w++)heavy&=weaponStockOptic(w)==OPT_REDDOT&&compatible(w,OPTIC,ACOG)&&
             !compatible(w,MUZZLE,SUPPRESSOR)&&!compatible(w,MAGAZINE,EXTENDED_MAG)&&!compatible(w,MAGAZINE,QUICK_MAG)&&!compatible(w,BARREL,LONG_BARREL)&&!weaponCanGrip(w);
+        bool added=weaponMeta(W_VIPER9)->category==PISTOL&&weaponMeta(W_TRIAD)->category==ASSAULT_RIFLE&&weaponMeta(W_HELION)->category==ASSAULT_RIFLE&&weaponMeta(W_SKIPJACK)->category==LAUNCHER;
+        for(int w:{(int)W_VIPER9,(int)W_TRIAD,(int)W_HELION,(int)W_SKIPJACK,(int)W_EXP_WHIRLWIND,(int)W_EXP_JACKHAMMER,(int)W_EXP_BLACKFIN,(int)W_EXP_FUSEBOX}){
+            added&=weaponMeta(w)->collection==STANDARD&&loadoutGun(w)&&compatible(w,MUZZLE,SUPPRESSOR)==weaponCanSuppress(w)&&compatible(w,UNDERBARREL,FOREGRIP)==weaponCanGrip(w);
+            for(int item:{(int)RED_DOT,(int)ACOG})added&=!compatible(w,OPTIC,item)||weaponOpticOf(w,item-IRON_SIGHT)==item-IRON_SIGHT;
+        }
+        check(added,"the four new and four returning guns are loadout guns whose parts all fit");
         check(heavy&&weaponMeta(W_ARSENAL_SP_01)->category==LAUNCHER&&weaponMeta(W_ARSENAL_SP_03)->category==LAUNCHER&&weaponMeta(W_ARSENAL_SP_02)->category==LMG&&weaponMeta(W_ARSENAL_SP_04)->category==ASSAULT_RIFLE,
               "specialty weapons retain their class, fixed feed modules and authored optic bridges");
     }

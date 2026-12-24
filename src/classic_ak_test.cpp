@@ -69,7 +69,7 @@ int runClassicAkTests(Game&) {
             commits+=(events&RE_COMMIT)!=0;drops+=(events&RE_DROP_MAG)!=0;charges+=(events&RE_CHARGE)!=0;
         }
         reloads&=w.mag==30&&w.mag+w.reserve==total&&commits==1&&drops==1&&charges==(empty?1:0)&&!w.reloading;
-        timing&=std::fabs(nominal-(empty?2.75f:2.35f))<.001f&&elapsed>=nominal-.001f&&elapsed<nominal+dt+.001f;
+        timing&=std::fabs(nominal-(empty?2.35f:1.95f))<.001f&&elapsed>=nominal-.001f&&elapsed<nominal+dt+.001f;
         for(bool committed:{false,true}) {
             WeaponState cancel;cancel.mag=empty?0:11;cancel.reserve=90;const int start=cancel.mag;
             reloadStart(cancel,W_AK);
@@ -79,22 +79,22 @@ int runClassicAkTests(Game&) {
         }
     }
     check("empty and tactical reloads commit and drop once across variable frame rates",reloads);
-    check("reload pacing stays 2.35 seconds tactical / 2.75 seconds empty",timing);
+    check("reload pacing stays 1.95 seconds tactical / 2.35 seconds empty",timing);
     check("interrupting reload before or after commit conserves ammunition",cancels);
     bool fixedCommit=true;
     for(bool empty:{false,true}) {
         WeaponState w;w.mag=empty?0:11;w.reserve=90;const int before=w.mag;
         reloadStart(w,W_AK);
         const float commitAt=reloadPhaseStart(w.rl,RP_MAG_IN)+w.rl.dur[RP_MAG_IN];
-        fixedCommit&=std::fabs(commitAt-1.880f)<.0001f;
-        const int early=reloadAdvance(w,W_AK,1.879f);
+        fixedCommit&=std::fabs(commitAt-1.560f)<.0001f;
+        const int early=reloadAdvance(w,W_AK,1.559f);
         fixedCommit&=w.mag==before&&!(early&RE_COMMIT);
         const int seated=reloadAdvance(w,W_AK,.002f);
         fixedCommit&=w.mag==30&&(seated&RE_COMMIT)&&w.rl.commitCount==1;
         reloadCancel(w);
         fixedCommit&=w.mag==30&&w.mag+w.reserve==before+90;
     }
-    check("AK ammunition commits at the original 1.880-second boundary regardless of local model installation",fixedCommit);
+    check("AK ammunition commits at the same 1.560-second boundary regardless of local model installation",fixedCommit);
     setup();g.weapons[W_AK].mag=11;g.mouseDown[1]=true;for(int i=0;i<90;i++)inputTick();
     g.startReload();for(int i=0;i<30;i++)inputTick();
     check("reload blocks aiming even while right mouse remains held",g.weapons[W_AK].reloading&&!g.aiming&&g.adsT<.01f);

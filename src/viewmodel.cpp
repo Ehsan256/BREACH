@@ -431,7 +431,7 @@ Track buildTrack(int wi, bool empty) {
         }
         add(K(RP_RETURN, 0.5f).g(-0.01f, -0.02f, 0.01f).gr(0.02f, -0.03f, -0.04f).h(G.gripL + Vec3(0.0f, 0.02f, 0.14f)).hr(-0.12f, 0, 0));
         add(K(RP_RETURN, 1.0f));
-    } else if (wi == W_DEAGLE) {
+    } else if (wi == W_DEAGLE || wi == W_VIPER9) {
         // The barrel stays fixed while the heavy rear action locks open.
         // Strip the seven-round magazine, seat it firmly, then thumb the slide
         // stop on an empty reload instead of recycling the service-pistol rack.
@@ -1049,6 +1049,15 @@ void Game::vmFire(float strength) {
         vm.kickZv+=back[i]*k*adsK;vm.kickRXv+=rise[i]*k*adsK;
         vm.kickRYv+=rndRange(-1.f,1.f)*side*k;vm.kickRZv+=(i%2?-1:1)*side*k;
         if(!isArsenalSmg(curWeapon))vm.tailT=.09f+.01f*(i%4);
+        return;
+    }
+    if(isNewWeapon(curWeapon)) {
+        // Snappy slide, a tight burst, an electric shove that follows the charge, and a heavy push.
+        const float back[]={1.05f,1.25f,2.60f,2.90f},rise[]={1.25f,.78f,1.80f,2.30f},side[]={.22f,.12f,.10f,.20f};
+        const int i=curWeapon-W_VIPER9;const float power=isChargeWeapon(curWeapon)?lerpf(.35f,1.f,chargeFired/CHARGE_FULL_TIME):1.f;
+        vm.kickZv+=back[i]*k*adsK*power;vm.kickRXv+=rise[i]*k*adsK*power;
+        vm.kickRYv+=rndRange(-1.f,1.f)*side[i]*k;vm.kickRZv+=rndRange(-1.f,1.f)*side[i]*k;
+        if(curWeapon==W_SKIPJACK)vm.tailT=.12f;
         return;
     }
     if(isEvolutionWeapon(curWeapon)) {
@@ -1749,7 +1758,7 @@ void Game::updateViewmodel(float dtIn) {
         else if(w.mag==0&&!infectionShapeHuman(pvpLocalId()))vm.slideBack=travel;
         else if(w.cooldown>0) {
             const float interval=60.f/std::max(1.f,def.rpm);
-            const float shotCooldown=wi==W_TRIDENT&&w.burstLeft==0?std::max(.24f,interval):interval;
+            const float shotCooldown=weaponShotSpan(wi,w.burstLeft,interval);
             vm.slideBack=travel*std::sin(PI*clampf((shotCooldown-w.cooldown)/.055f,0,1));
         }
     } else if (isSignatureWeapon(wi) || wi==W_GARAND || wi==W_THOMPSON || wi==W_MP40) {
@@ -2398,7 +2407,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     vmShader.set1i("uGlass", 0);
     vmShader.set3f("uGlassCam",{0,0,0});
     vmShader.set3f("uFlashPos", vm.muzzleV);
-    vmShader.set3f("uFlashColor", wi==W_ARSENAL_SP_04?Vec3(.16f,.66f,1.f):Vec3(1.0f, 0.62f, 0.24f));
+    vmShader.set3f("uFlashColor", isEnergyWeapon(wi)?Vec3(.16f,.66f,1.f):Vec3(1.0f, 0.62f, 0.24f));
     vmShader.set1f("uFlashIntensity", vmFlash > 0.0f ? clampf(vmFlash / 0.055f, 0.0f, 1.0f) * 0.22f : 0.0f);
     float blastLight=0;
     if(blackout>0)for(int i=0;i<sceneFrame.pc;i++) {
@@ -2423,7 +2432,7 @@ void Game::drawViewmodel(const Mat4& proj) {
         if(h.holsterMag)drawArmoryWeaponPart(*this,vmShader,lower*h.holsterMagazine,config,3);
         drawArmoryWeaponPart(*this,vmShader,lower*h.holsterAction,config,4);
         if(isArsenalRevolver(previous))drawArmoryWeaponPart(*this,vmShader,lower*h.holsterCrane,config,6);
-        if(previous==W_ARSENAL_SP_04)drawArmoryWeaponPart(*this,vmShader,lower*h.holsterGun,config,6);
+        if(isEnergyWeapon(previous))drawArmoryWeaponPart(*this,vmShader,lower*h.holsterGun,config,6);
         if(previous==W_BASTION)drawArmoryWeaponPart(*this,vmShader,lower*h.holsterGun*Mat4::translation({0,.062f,-.47f}),config,5);
         g_viewHands.build();vmShader.set1f("uMetal",0);vmShader.set1i("uPhysicalMaterial",0);vmShader.set1i("uNormalRG",0);
         const GLuint handRough=viewHandRoughTex();
@@ -2596,7 +2605,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     if (vm.drawMag) drawPart(vmMag[wi], magM, pistolMagTex, pistolMagRough, pistolMagN);
     if(vm.handling.loaderOn)drawArmoryWeaponPart(*this,vmShader,DV*vm.handling.loader,appearance,5);
     if(isArsenalRevolver(wi))drawArmoryWeaponPart(*this,vmShader,DV*vm.handling.crane,appearance,6);
-    if(wi==W_ARSENAL_SP_04)drawArmoryWeaponPart(*this,vmShader,model,appearance,6);
+    if(isEnergyWeapon(wi))drawArmoryWeaponPart(*this,vmShader,model,appearance,6);
     vmShader.set1f("uMetal",0.0f);
 
     // ---- commando knife (V melee): drawn with the same slot materials while the gun is lowered away

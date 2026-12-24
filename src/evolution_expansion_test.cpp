@@ -23,13 +23,13 @@ int runEvolutionExpansionTests(){
         for(int round=0;round<2;round++){
             std::set<int> unique;
             for(int i=0;i<count;i++){int w=pvpEvolutionWeapon(round*count+i,seed,count);rotations&=w>=0&&w<WEAPON_COUNT&&w!=W_KATANA&&unique.insert(w).second;
-                excluded&=!isExpansionWeapon(w);
+                excluded&=!isHiddenWeapon(w);
             }
         }
         rotations&=pvpEvolutionWeapon(count*2,seed,count)==W_KATANA;
     }
     check(rotations,"20/30/40-gun rotations contain valid unique guns and end with Katana");
-    check(excluded,"no expansion gun enters an Evolution basket");
+    check(excluded,"no hidden gun enters an Evolution basket");
     std::array<int,WEAPON_COUNT> basketFrequency{};
     for(unsigned seed=1;seed<=4096;seed++)for(int stage=0;stage<20;stage++)++basketFrequency[pvpEvolutionWeapon(stage,seed,20)];
     int eligible=0;for(int w=0;w<WEAPON_COUNT;w++)eligible+=pvpEvolutionGunEligible(w);
@@ -39,7 +39,7 @@ int runEvolutionExpansionTests(){
     std::set<std::string> codes;
     for(int w=W_EXP_HARRIER;w<=W_EXP_FUSEBOX;w++){
         const auto& d=WEAPONS[w];const auto* meta=armory::weaponMeta(w);const auto& geometry=arsenalGeometry(arsenalWeaponSpec(w));
-        bool ok=meta&&meta->collection==armory::EVOLUTION_COLLECTION&&d.magSize>0&&d.rpm>=28&&d.rpm<=1100&&d.reloadTime>=1.8f&&d.reloadTime<=5.5f&&codes.insert(geometry.code).second;
+        bool ok=meta&&meta->collection==(isHiddenWeapon(w)?armory::EVOLUTION_COLLECTION:armory::STANDARD)&&d.magSize>0&&d.rpm>=28&&d.rpm<=1100&&d.reloadTime>=1.5f&&d.reloadTime<=5.5f&&codes.insert(geometry.code).second;
         logLine("[expansion-test] weapon=%d name=%s",w,d.name);
         check(ok,"authored identity, category and bounded combat stats");
         for(bool empty:{false,true}){

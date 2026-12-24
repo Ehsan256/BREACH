@@ -43,7 +43,8 @@ bool runDecode(const std::string& text,SavedRun& out,std::string& why) {
     std::istringstream in(payload);SavedRun s;
     if(!(in>>s.mode>>s.map>>s.difficulty>>s.wave>>s.score>>s.kills>>s.heads>>s.tier>>s.weapon>>s.skin>>s.elapsed>>s.health>>s.armor>>s.yaw>>s.pitch>>s.position.x>>s.position.y>>s.position.z)){why="TRUNCATED CHECKPOINT";return false;}
     if((s.mode!=MODE_ZOMBIE&&s.mode!=MODE_SURVIVAL)||s.map<0||s.map>=mapDefCount()||s.difficulty<0||s.difficulty>=DIFF_COUNT||s.wave<1||s.wave>100000||s.score<0||s.score>1000000000||s.kills<0||s.heads<0||s.heads>s.kills||s.tier<0||s.tier>zbal::GUN_TIER_CAP||s.weapon<0||s.weapon>=WEAPON_COUNT||s.skin<0||s.skin>=SKIN_COUNT||!finite(s.elapsed,10000000)||s.elapsed<0||!finite(s.health)||s.health<=0||s.health>100||!finite(s.armor)||s.armor<0||s.armor>ARMOR_MAX||!finite(s.yaw)||!finite(s.pitch)||!finite(s.position.x)||!finite(s.position.y)||!finite(s.position.z)){why="CHECKPOINT VALUES OUT OF RANGE";return false;}
-    if(isEvolutionWeapon(s.weapon)||isExpansionWeapon(s.weapon)){why="EVOLUTION WEAPON IN PVE CHECKPOINT";return false;}
+    if(isEvolutionWeapon(s.weapon)){why="EVOLUTION WEAPON IN PVE CHECKPOINT";return false;}
+    if(isHiddenWeapon(s.weapon))s.weapon=W_M4;   // the gun was retired after this run was saved
     for(int i=0;i<WEAPON_COUNT;i++)s.weapons[i].build.weapon=i;
     for(int i=0;i<CHECKPOINT_WEAPONS;i++){auto& w=s.weapons[i];std::string token;if(!(in>>w.mag>>w.reserve>>w.level>>token)||w.mag<0||w.mag>10000||w.reserve<0||w.reserve>100000||w.level<0||w.level>UPG_MAX_LEVEL||!netArmoryDecode(token,w.build)||w.build.weapon!=i){why="INVALID SAVED WEAPON";return false;}}
     bool kit[GT_COUNT]{};for(int& g:s.gadgets){if(!(in>>g)||g<0||g>=GT_COUNT||kit[g]||g==GT_DECOY||g==GT_DRONE||g==GT_SENTRY){why="INVALID GADGET KIT";return false;}kit[g]=true;}

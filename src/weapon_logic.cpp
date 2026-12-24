@@ -9,8 +9,8 @@ SoundId weaponFireSound(int w) {
     if(w<0||w>=WEAPON_COUNT)return SND_RIFLE;
     if(w==W_KATANA)return SND_KNIFE;
     if(isArsenalLauncher(w))return SND_LAUNCHER;
-    if(w==W_ARSENAL_SP_04)return SND_ENERGY;
-    if(w==W_DEAGLE||w==W_MARSHAL||w==W_FLINTKNOCK||isArsenalRevolver(w))return SND_PISTOL;
+    if(isEnergyWeapon(w))return SND_ENERGY;
+    if(w==W_VIPER9||w==W_DEAGLE||w==W_MARSHAL||w==W_FLINTKNOCK||isArsenalRevolver(w))return SND_PISTOL;
     if(WEAPONS[w].pellets>1)return SND_SHOTGUN;
     if(w==W_MP7||w==W_THOMPSON||w==W_MP40||w==W_KESTREL||isArsenalSmg(w))return SND_SMG;
     return SND_RIFLE;
@@ -19,10 +19,10 @@ SoundId weaponFireSound(int w) {
 namespace {
 
 // out, swap, in, ret (fractions of reloadTime), charge, chargeAlways, dropAt, grabAt, chargeSndAt, boltOpenSnd, magKind
-const ReloadProfile PROF_M4     = {0.22f, 0.32f, 0.26f, 0.20f, 0.38f, false, 0.18f, 0.56f, 0.68f, false, 0};
+const ReloadProfile PROF_M4     = {0.24f, 0.30f, 0.26f, 0.20f, 0.38f, false, 0.18f, 0.56f, 0.68f, false, 0};
 const ReloadProfile PROF_M134   = {0.26f, 0.36f, 0.26f, 0.12f, 0.00f, false, 0.20f, 0.64f, 0.50f, false, 0};
 // bolt action: open bolt, grab rounds, load them, close bolt (0.14 of the time is always spent on the bolt)
-const ReloadProfile PROF_M24    = {0.20f, 0.24f, 0.34f, 0.08f, 0.14f, true,  0.20f, 0.60f, 0.45f, true,  1};
+const ReloadProfile PROF_M24    = {0.20f, 0.24f, 0.30f, 0.12f, 0.14f, true,  0.20f, 0.60f, 0.45f, true,  1};
 // pump shotgun: open the loading port, one shell per SHELL_TIME (see computeDurations), pump when it was empty
 const ReloadProfile PROF_PUMP   = {0.0f, 0.0f, 0.0f, 0.0f, 0.35f, false, 0.0f, 0.0f, 0.30f, false, 1, true};
 const ReloadProfile PROF_TUBE_AUTO = {0,0,0,0,.30f,false,0,0,.55f,false,1,true};
@@ -34,6 +34,8 @@ const ReloadProfile PROF_M320   = {0.30f, 0.25f, 0.25f, 0.08f, 0.12f, true,  0.0
 const ReloadProfile PROF_MP7    = {0.22f, 0.30f, 0.26f, 0.20f, 0.26f, false, 0.22f, 0.62f, 0.42f, false, 0};
 const ReloadProfile PROF_AK     = {0.24f, 0.30f, 0.26f, 0.20f, 0.40f, false, 0.22f, 0.62f, 0.42f, false, 0};
 const ReloadProfile PROF_DEAGLE = {0.22f, 0.31f, 0.27f, 0.20f, 0.34f, false, 0.24f, 0.64f, 0.69f, false, 0};
+// machine pistol: a short magazine in the grip, slide release on an empty reload
+const ReloadProfile PROF_VIPER = {0.20f, 0.30f, 0.28f, 0.22f, 0.26f, false, 0.22f, 0.60f, 0.69f, false, 0};
 const ReloadProfile PROF_SPECTRE = {0.18f, 0.30f, 0.30f, 0.22f, 0.32f, false, 0.18f, 0.56f, 0.62f, false, 0};
 const ReloadProfile PROF_BASTION = {0.26f, 0.28f, 0.26f, 0.10f, 0.10f, true, 0.20f, 0.62f, 0.65f, false, 0};
 const ReloadProfile PROF_THUNDER = {0.26f, 0.30f, 0.28f, 0.16f, 0.42f, false, 0.22f, 0.62f, 0.50f, false, 0};
@@ -169,6 +171,9 @@ const ReloadProfile& reloadProfile(int wi) {
             return p;
         }();return profiles[wi-W_EXP_HARRIER];
     }
+    if(wi==W_VIPER9)return PROF_VIPER;
+    if(wi==W_TRIAD)return PROF_M4;
+    if(wi==W_HELION||wi==W_SKIPJACK)return PROF_TRIDENT;
     if(wi==W_ARSENAL_SP_01)return PROF_M320;
     if(wi==W_ARSENAL_SP_02)return PROF_LMG_BOX;
     if(isArsenalRevolver(wi))return PROF_REVOLVER;
@@ -254,14 +259,14 @@ bool reloadCancel(WeaponState& w) {
     return was;
 }
 
-void weaponBurstCancel(WeaponState& w) { w.burstLeft=0; }
+void weaponBurstCancel(WeaponState& w) { w.burstLeft=0;w.charge=0; }
 float weaponShotCooldown(WeaponState& w,int wi,float rpm) {
     const float interval=60.f/std::max(1.f,rpm);
-    if(wi!=W_TRIDENT){w.burstLeft=0;return interval;}
+    if(!isBurstWeapon(wi)){w.burstLeft=0;return interval;}
     if(w.burstLeft<=0)w.burstLeft=3;
     --w.burstLeft;
     if(w.mag<=0)w.burstLeft=0;
-    return w.burstLeft>0?interval:std::max(interval,.18f);
+    return weaponShotSpan(wi,w.burstLeft,interval);
 }
 
 void reloadDebugFreeze(WeaponState& w, int wi, bool empty, float f) {
@@ -294,6 +299,7 @@ void recoilPatternStep(int weaponIdx, int shot, float& pitchMul, float& yawMul) 
 }
 
 float sprintFireDelay(int weaponIdx) {
+    if(isNewWeapon(weaponIdx)){const float t[]={.06f,.11f,.15f,.16f};return t[weaponIdx-W_VIPER9];}
     if(isExpansionWeapon(weaponIdx)){const float t[]={.11f,.17f,.13f,.10f,.15f,.07f,.09f,.10f,.13f,.15f,.17f,.12f,.20f,.27f,.24f,.21f,.24f,.19f,.29f,.20f};return t[weaponIdx-W_EXP_HARRIER];}
     if(isArsenalHeavy(weaponIdx)){const float delay[]={.30f,.28f,.23f,.19f};return delay[weaponIdx-W_ARSENAL_SP_01];}
     if(isArsenalRevolver(weaponIdx))return weaponIdx==W_ARSENAL_RV_03?.15f:.10f;
@@ -322,6 +328,7 @@ float sprintFireDelay(int weaponIdx) {
 }
 
 int weaponStockOptic(int w) {
+    if(isNewWeapon(w))return w==W_VIPER9?OPT_IRON:OPT_REDDOT;
     if(isArsenalHeavy(w))return OPT_REDDOT;
     if(isArsenalRevolver(w))return OPT_IRON;
     if(isArsenalPrecision(w))return OPT_SCOPE;
@@ -332,7 +339,7 @@ int weaponStockOptic(int w) {
 
 int weaponOpticMask(int w) {
     if(isArsenalHeavy(w))return (1<<OPT_IRON)|(1<<OPT_REDDOT)|(1<<OPT_ACOG);
-    if(isArsenalRevolver(w))return (1<<OPT_IRON)|(1<<OPT_REDDOT);
+    if(isArsenalHandgun(w))return (1<<OPT_IRON)|(1<<OPT_REDDOT);
     if(isArsenalPrecision(w))return (1<<OPT_IRON)|(1<<OPT_REDDOT)|(1<<OPT_ACOG)|(1<<OPT_SCOPE);
     if(isArsenalWeapon(w))return (1<<OPT_IRON)|(1<<OPT_REDDOT)|(isArsenalShotgun(w)?0:1<<OPT_ACOG);
     if (w == W_RPG) w = W_M320;   // RPG-7 handles like the M320
@@ -367,8 +374,8 @@ int weaponNextOptic(int w, int cur) {
     return weaponStockOptic(w);
 }
 
-bool weaponCanSuppress(int w) { if(isArsenalHeavy(w))return false; if(isArsenalRevolver(w))return false;return isArsenalWeapon(w) || w == W_M4 || w == W_M24 || w == W_SPAS || w == W_MP7 || w == W_AK || w == W_DEAGLE; }
-bool weaponCanGrip(int w) { return (isArsenalWeapon(w)&&((w<=W_ARSENAL_AR_10&&w!=W_ARSENAL_AR_06)||w==W_ARSENAL_SMG_05||w==W_ARSENAL_SMG_07||w==W_ARSENAL_SG_04||w==W_ARSENAL_SR_05||w==W_ARSENAL_LMG_01||w==W_ARSENAL_LMG_04||w==W_ARSENAL_LMG_05)) || w == W_M4 || w == W_MP7 || w == W_AK || w == W_SPAS; }
+bool weaponCanSuppress(int w) { if(isArsenalHeavy(w)||w==W_HELION||w==W_SKIPJACK)return false; if(isArsenalRevolver(w))return false;return isArsenalWeapon(w) || w == W_M4 || w == W_M24 || w == W_SPAS || w == W_MP7 || w == W_AK || w == W_DEAGLE; }
+bool weaponCanGrip(int w) { return w==W_TRIAD||(isArsenalWeapon(w)&&((w<=W_ARSENAL_AR_10&&w!=W_ARSENAL_AR_06)||w==W_ARSENAL_SMG_05||w==W_ARSENAL_SMG_07||w==W_ARSENAL_SG_04||w==W_ARSENAL_SR_05||w==W_ARSENAL_LMG_01||w==W_ARSENAL_LMG_04||w==W_ARSENAL_LMG_05)) || w == W_M4 || w == W_MP7 || w == W_AK || w == W_SPAS; }
 
 int packAttach(int optic, bool suppressor, bool grip) {
     int o = (optic >= OPT_IRON && optic <= OPT_ACOG) ? optic + 1 : 0;
@@ -420,6 +427,14 @@ BloomRow bloomRow(int w) {
         case W_COACH: return {.80f,1.6f,1.8f};
         case W_MARSHAL: return {.65f,1.7f,2.2f};
         case W_DEAGLE: return {0.85f, 1.90f, 2.8f};      // .50 AE: recover between deliberate shots
+        case W_VIPER9: return {.26f,1.70f,1.9f};         // wild from the hip after half a magazine
+        case W_TRIAD: return {.14f,.90f,1.9f};           // one burst stays tight
+        case W_HELION: return {.55f,1.20f,1.6f};
+        case W_SKIPJACK: return {.35f,.90f,1.0f};
+        case W_EXP_WHIRLWIND: return {.17f,1.60f,1.2f};
+        case W_EXP_JACKHAMMER: return {.45f,1.50f,1.2f};
+        case W_EXP_BLACKFIN: return {1.10f,2.20f,1.5f};
+        case W_EXP_FUSEBOX: return {.30f,.60f,.7f};
         case W_FLINTKNOCK: return {0.90f, 1.90f, 2.4f};  // one ball: the bloom is gone before the reload ends
         case W_GARAND: return {.45f, 1.40f, 1.6f};
         case W_THOMPSON: return {.22f, 1.40f, 1.6f};
@@ -448,6 +463,7 @@ float weaponBloomDecay(int w)   { return bloomRow(w).decay * D2R; }
 float bloomAfterShot(int w, float b) { return std::min(weaponBloomMax(w), std::max(0.0f, b) + weaponBloomPerShot(w)); }
 float bloomRelax(int w, float b, float dt) { return std::max(0.0f, b - weaponBloomDecay(w) * std::max(0.0f, dt)); }
 float weaponAdsSettleTime(int w) {
+    if(isNewWeapon(w)){const float t[]={.14f,.21f,.25f,.26f};return t[w-W_VIPER9];}
     if(isExpansionWeapon(w)){const float t[]={.21f,.27f,.23f,.19f,.25f,.15f,.18f,.20f,.25f,.25f,.29f,.22f,.29f,.34f,.31f,.33f,.38f,.30f,.38f,.27f};return t[w-W_EXP_HARRIER];}
     if(isArsenalHeavy(w)){const float delay[]={.38f,.42f,.34f,.29f};return delay[w-W_ARSENAL_SP_01];}
     if(isArsenalRevolver(w))return w==W_ARSENAL_RV_03?.29f:.24f;
@@ -518,6 +534,8 @@ bool smokeBlocksSegment(const SmokeVol& s, const Vec3& a, const Vec3& b) {
 
 int weaponCrosshairStyle(int w) {
     if(isArsenalPrecision(w))return 1;
+    if(w==W_VIPER9)return 2;                 // machine pistol: spread ring like the SMGs
+    if(isArsenalLauncher(w))return 3;
     if(isArsenalSmg(w)||isPumpWeapon(w)||isArsenalShotgun(w)||isArsenalLmg(w))return 2;
     if (w == W_RPG) w = W_M320;   // RPG-7 handles like the M320
     switch (w) {
@@ -584,9 +602,10 @@ float meleeLungeDist(float dist, float gap, float maxLunge) {
 }
 
 EjectProfile weaponEjectProfile(int w) {
-    if(w==W_ARSENAL_SP_04)return {EJ_NONE,0,0,0,0};
+    if(isEnergyWeapon(w))return {EJ_NONE,0,0,0,0};
+    if(w==W_VIPER9)return {EJ_ON_FIRE,2.2f,2.f,.3f,14.f};
     if(isSingleLoadLauncher(w))return {EJ_ON_OPEN,-.7f,-.3f,-.5f,5.f};
-    if(w==W_ARSENAL_SP_03)return {EJ_ON_FIRE,2.f,1.f,.1f,5.f};
+    if(w==W_ARSENAL_SP_03||w==W_SKIPJACK)return {EJ_ON_FIRE,2.f,1.f,.1f,5.f};
     if(isArsenalRevolver(w))return {EJ_ON_OPEN,-.7f,-.3f,-.5f,5.f};
     if(isArsenalBoltAction(w))return {EJ_ON_CYCLE,2.3f,2.4f,-.2f,10.f};
     if(isPumpWeapon(w))return {EJ_ON_PUMP,2.6f,2.f,-.2f,7.f};
@@ -624,6 +643,7 @@ int shellInHandPhase(float c) {
 }
 
 LauncherProfile weaponLauncherProfile(int w) {
+    if(w==W_SKIPJACK)return {36.f,14.f,4.8f,WEAPONS[w].damage,150.f,0.f,1.30f};
     if(w==W_EXP_MANTICORE)return {78.f,5.f,6.f,WEAPONS[w].damage,255.f,3.5f};
     if(w==W_EXP_FUSEBOX)return {52.f,11.f,4.5f,WEAPONS[w].damage,210.f,3.f};
     if(w==W_ARSENAL_SP_01)return {72.f,6.f,8.f,WEAPONS[w].damage,WEAPONS[w].damage*(65.f/640.f),4.f};

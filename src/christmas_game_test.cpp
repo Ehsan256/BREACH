@@ -106,7 +106,7 @@ int runChristmasGameTests(Game&){
     check("next Santa receives the flying role and every cookie a fresh life",g.christmas.turn==2&&g.christmas.santaId!=firstSanta&&g.christmasSanta()&&g.player.pos.y>=24&&g.pvpm.find(local)->team==1&&g.pvpm.find(other)->team==0);
     check("the next Santa turn repairs shelter cells and their protection",brokenCells()==0&&!g.lineOfSight(botMuzzle,sheltered+Vec3(0,1,0)));
     advance(8.1f);g.spawnShield=0;for(auto& p:g.pvpm.pl)p.protectUntil=0;
-    check("Santa can select every available weapon family",g.weaponRows()==WEAPON_COUNT&&g.pvpEvolutionAllowedWeapon(W_M4)&&g.pvpEvolutionAllowedWeapon(W_RPG)&&g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpEvolutionAllowedWeapon(W_SPECTRE));
+    check("Santa can select every available weapon family",g.weaponRows()==playableWeaponCount()&&g.pvpEvolutionAllowedWeapon(W_M4)&&g.pvpEvolutionAllowedWeapon(W_RPG)&&g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpEvolutionAllowedWeapon(W_SPECTRE));
     g.curWeapon=W_M4;auto& w=g.weapons[W_M4];w.mag=30;w.cooldown=w.switchTimer=0;w.reloading=false;reloadCancel(w);g.player.pitch=0;g.player.yaw=0;g.tryFire();
     check("flying Santa can actually discharge a weapon",w.mag==29&&g.vmFlash>0);
     g.christmas.santaFreeze=.8f;w.cooldown=0;g.tryFire();check("a snowball freeze stops real Santa weapon discharge",w.mag==29&&!g.christmasCanFire());

@@ -124,7 +124,7 @@ bool Game::structureShot(int owner,int life,int request,int index,int weapon,con
     }
     shot.life=life;shot.request=request;shot.firedAt=gameTime;
     const auto& part=palaceStructureLayout()[index];const bool shotgun=def.pellets>1;
-    float damage=std::min(100.f,def.damage)*weaponFalloff(def,distance);
+    float damage=std::min(100.f,def.damage)*chargeShotMul(owner,weapon)*weaponFalloff(def,distance);
     if(shotgun)damage*=std::min(12,def.pellets)*(distance<12.f?1.5f:.55f);
     else if(part.kind==PS_WALL)damage*=.55f;else if(part.kind==PS_ROOF)damage*=.35f;
     if(pvpOn())pvpm.noteFire(owner,false,false);

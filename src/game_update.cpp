@@ -1268,7 +1268,8 @@ void Game::updateWeapons(float dt) {
     const WeaponDef& def = WEAPONS[curWeapon];
     // The Evolution launcher stage must remain playable after missed shots.
     // Replenish reserve only: the chamber, reload animation and fire rate stay real.
-    if(infectionOn() && !infectionInfected(pvpLocalId()))w.reserve=weaponMaxReserve(w,curWeapon);
+    // Death Race: bullets never run out either; launchers stay limited by their two shots per lap.
+    if((infectionOn() && !infectionInfected(pvpLocalId()))||deathRaceOn())w.reserve=weaponMaxReserve(w,curWeapon);
     else if(rocketArenaOn())w.reserve=32;
     else if(pvpEvolutionOn()&&def.kind==2)w.reserve=weaponMaxReserve(w,curWeapon);
     // Evolution has no pickups and no second gun: a firearm that is completely dry gets one magazine to reload.
@@ -1396,7 +1397,7 @@ void Game::updateWeapons(float dt) {
        cooking||knifeBusy()||wpnMenuOpen||upg.open||waveSupport.open||pvpDroneLaunchT>0||evoDecoy.launchT>0)
         weaponBurstCancel(cw);
     // The press edge counts for automatics too: a tap that begins and ends inside one frame has no held state left.
-    bool wantFire = mousePressed[0] || (cdef.automatic && mouseDown[0]) || (curWeapon==W_TRIDENT&&cw.burstLeft>0);
+    bool wantFire = mousePressed[0] || (cdef.automatic && mouseDown[0]) || (isBurstWeapon(curWeapon)&&cw.burstLeft>0);
     if(wpnMenuOpen||upg.open||waveSupport.open)wantFire=false; // menus own combat input
     // sprint-to-fire delay: the gun has to come out of the sprint pose first (SMG 0.08 s, rifle 0.12 s, sniper 0.3 s).
     // The delay is armed while sprinting; it only runs down once the trigger is held or the sprint has ended.
@@ -1414,6 +1415,16 @@ void Game::updateWeapons(float dt) {
         else fireBufT = std::max(0.0f, fireBufT - dt);
         if (fireBufT > 0.0f && sprintOutT <= 0.0f && cw.cooldown <= 0.0f && cw.switchTimer <= 0.0f && !menus) { wantFire = true; fireBufT = 0.0f; }
         if (sprintOutT > 0.0f) wantFire = false;
+        // Charge guns: the trigger builds the shot and letting go fires it. Whatever makes the gun not ready drops the charge.
+        if (isChargeWeapon(curWeapon)) {
+            const bool ready = !menus && !player.sprinting && sprintOutT <= 0.0f && cw.cooldown <= 0.0f && cw.switchTimer <= 0.0f &&
+                               !cw.reloading && meleeTimer <= 0.0f && throwTimer <= 0.0f && !cooking && !knifeBusy() && state == ST_PLAY;
+            const bool pulled = mouseDown[0] || mousePressed[0] || wantFire;
+            const bool empty = cw.mag <= 0;                          // a dry gun still clicks and starts its reload
+            const bool release = weaponChargeStep(cw, pulled, ready, dt);
+            wantFire = empty ? wantFire : release;
+            chargeWeaponCues();
+        }
     } else sprintOutT = 0.0f;
     // shell-by-shell guns: pulling the trigger stops the loading (shells already in the tube stay)
     if (wantFire && cw.reloading && reloadProfile(curWeapon).shell && cw.mag > 0 && !cw.rl.dbgFrozen && cw.switchTimer <= 0.0f) reloadCancel(cw);
@@ -1434,6 +1445,7 @@ void Game::updateWeapons(float dt) {
         } else {
             fireBufT = 0.0f;                   // this shot answers the remembered click
             tryFire();
+            weapons[curWeapon].charge = 0.0f;  // also when a rule refused the shot: it must not go off later
         }
     }
 
@@ -1524,7 +1536,7 @@ void Game::tryFire() {
     if (knifeModeOn() || knifeBusy()) return;              // throwing-knife duel has no firearms; the raised blade owns the hands
     const int shotWeapon=dshk.on?PVP_DSHK_WEAPON:curWeapon;
     WeaponState& w = weapons[curWeapon];
-    if(curWeapon==W_TRIDENT&&w.cooldown>0)return;
+    if(isBurstWeapon(curWeapon)&&w.cooldown>0)return;
     if(rocketArenaOn()&&(w.cooldown>0||w.reloading))return;
     const bool mounted = dshk.on;                          // DShK 38 emplacement: own table, no magazine
     if(mounted&&(dshk.ammo<=0||dshk.overheated||dshk.fireCd>.0001f||(net.active()&&!net.isHost())))return;
@@ -1542,6 +1554,12 @@ void Game::tryFire() {
     }
     if(deathRaceOn()&&def.kind==2&&!race.consumeLauncher(pvpLocalId())){   // two rockets per lap in Death Race
         deathRaceNotice("NO ROCKETS / REFILL NEXT LAP");audio.play(SND_EMPTY,.5f);w.cooldown=.25f;return;}
+    if (!mounted && isChargeWeapon(curWeapon)) {
+        chargeFired = w.charge;
+        def.damage *= chargeDamageMul(chargeFired);
+        def.recoil *= lerpf(0.45f, 1.0f, chargeFired / CHARGE_FULL_TIME);
+        w.charge = 0.0f;
+    }
 
     if(huntOn())huntShotIntent();
     float hspeed = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
@@ -1760,7 +1778,7 @@ void Game::tryFire() {
         Grenade g;
         g.pos = muzzle;
         g.vel = dirv * speed + Vec3(0.0f, 0.5f * grav * (dist / speed), 0.0f) + player.vel * 0.3f;   // lob so the arc lands on the crosshair
-        g.fuse = 4.0f;
+        g.fuse = launch.fuse;
         g.impact = true;g.sourceWeapon=curWeapon;
         g.radius = isArsenalLauncher(curWeapon)?launch.radius:LAUNCHER_RADIUS;
         g.dmg = (isArsenalLauncher(curWeapon)?launch.damage:LAUNCHER_DMG) * gunDamageMul();      // one blast budget, with wave progression only in wave modes
@@ -1798,7 +1816,8 @@ void Game::tryFire() {
         hfx.stats.shotsFired++;         // one per trigger pull (accuracy counts a shotgun blast once)
         for (int i = 0; i < n; i++) {
             Vec3 end = shootRay(randomDir());
-            if (!scoped) addTracer(muzzle, end, def.pellets > 1 ? 0.034f : 0.02f,curWeapon);     // buckshot: the nine pellet lines stay for two frames
+            const int beams = isChargeWeapon(curWeapon) ? 1 + (int)(3.0f * chargeFired / CHARGE_FULL_TIME) : 1;   // a full charge draws a solid beam
+            if (!scoped) for (int k = 0; k < beams; k++) addTracer(muzzle, end, def.pellets > 1 ? 0.034f : 0.02f,curWeapon);     // buckshot: the nine pellet lines stay for two frames
         }
         // All pellets see the same pre-shot cover on host and client. Breaching
         // a door with the first pellet must not let the host's remaining pellets
@@ -1882,6 +1901,14 @@ void Game::tryFire() {
         case W_SANDSTORM: shot(SND_RIFLE,1.0f,.04f,.54f); audio.play(SND_BOUNCE,.24f,0,.65f); break;
         case W_KESTREL: shot(SND_SMG,.72f,.04f,.81f);break;
         case W_TRIDENT: shot(SND_RIFLE,.76f,.04f,1.08f);break;
+        case W_VIPER9: shot(SND_PISTOL,.52f,.04f,1.22f);shot(SND_SMG,.34f,0,1.18f);break;                      // light 9 mm: sharp and dry
+        case W_TRIAD: shot(SND_RIFLE,.74f,.04f,1.16f);audio.play(SND_SLIDE,.07f,.05f,1.25f);break;             // tight 5.56 burst
+        case W_HELION: {                                                                                       // deeper and louder with the charge
+            const float full=chargeFired/CHARGE_FULL_TIME;
+            audio.play(SND_ENERGY,.46f+.40f*full,.04f,1.45f-.60f*full);
+            if(full>.6f)audio.play(SND_BOUNCE,.26f*full,0,.55f);
+            break; }
+        case W_SKIPJACK: audio.play(SND_LAUNCHER,.62f,.04f,1.18f);audio.play(SND_BOUNCE,.22f,0,1.05f);break;   // lighter thump than the M320
         case W_ATLAS: shot(SND_RIFLE,.91f,.04f,.76f);audio.play(SND_BOUNCE,.10f,0,.80f);break;
         case W_FRONTIER: shot(SND_RIFLE,.94f,.04f,.66f);break;
         case W_COACH: shot(SND_SHOTGUN,1.f,.04f,.76f);audio.play(SND_BOUNCE,.15f,0,.60f);break;
@@ -2505,9 +2532,10 @@ bool Game::fxRoom(int margin) const {
 
 void Game::addWeaponFlash(const Vec3& pos, const Vec3& dir, int weapon) {
     muzzleLightColor={1.f,.62f,.22f};
-    if(weapon==W_ARSENAL_SP_04) {
+    if(isEnergyWeapon(weapon)) {
+        const float size=isChargeWeapon(weapon)?.7f+.9f*chargeFired/CHARGE_FULL_TIME:1.f;
         for(int i=0;i<(gfxQuality>0?2:1);i++){
-            Particle pulse=fxP(pos+dir*(.04f+i*.035f),dir*.6f,{.16f,.66f,1.f},.055f,.09f+i*.045f,.16f+i*.05f,.8f,1,i?6:0);
+            Particle pulse=fxP(pos+dir*(.04f+i*.035f),dir*.6f,{.16f,.66f,1.f},.055f,(.09f+i*.045f)*size,(.16f+i*.05f)*size,.8f,1,i?6:0);
             pulse.rot=fxRnd01()*6.28f;fx.ps.push_back(pulse);
         }
         muzzleLightT=.055f;muzzleLightGain=.80f;muzzleLightRadius=5.f;muzzleLightPos=pos+dir*.10f;muzzleLightColor={.16f,.66f,1.f};return;
@@ -2522,6 +2550,8 @@ void Game::addWeaponFlash(const Vec3& pos, const Vec3& dir, int weapon) {
         case W_DEAGLE: big = 1.5f; break;                  // hand cannon
         case W_FLINTKNOCK: big = 1.9f; break;              // black powder: the biggest flash of any pistol
         case W_M320: big = 1.5f; break;                  // launcher
+        case W_SKIPJACK: big = 1.1f; break;
+        case W_VIPER9: big = 0.75f; break;               // short barrel, small round
         case W_AK: big = 1.15f; break;
         case W_M134: big = 0.85f; break;                 // minigun strobes fast, keep each flash smaller
         case W_MP7: big = 0.4f; break;
@@ -2616,7 +2646,7 @@ void Game::addTracer(const Vec3& a, const Vec3& b, float spread,int weapon) {
         Particle p;
         p.pos = lerp(a, b, t) + Vec3(rndRange(-spread, spread), rndRange(-spread, spread), rndRange(-spread, spread));
         p.vel = n * rndRange(10.0f, 24.0f);
-        p.color = weapon==W_ARSENAL_SP_04?Vec3(.16f,.66f,1.f):Vec3(1.0f, rndRange(0.72f, 0.9f), 0.48f);
+        p.color = isEnergyWeapon(weapon)?Vec3(.16f,.66f,1.f):Vec3(1.0f, rndRange(0.72f, 0.9f), 0.48f);
         p.life = p.maxLife = rndRange(0.035f, 0.075f);
         p.size0 = 0.035f;
         p.size1 = 0.02f;
@@ -3169,7 +3199,24 @@ void Game::updateGrenadesStep(float dt) {
         g.vel.y -= (g.impact ? weaponLauncherProfile(grenadeWeaponId(g)).gravity : 15.0f) * dt;
         g.pos += g.vel * dt;
 
-        if (g.impact) {      // 40mm launcher round: explodes on the first thing it touches (world, enemy, or its fuse)
+        auto touchesBody=[&]() {      // swept: the round covers up to ~1 m per frame at 58 m/s
+            for (auto& e : enemies) {
+                if (!e.alive) continue;
+                if(e.pvpBotId&&e.pvpBotId==g.throwOwner)continue;
+                float sc = e.scale > 0.0f ? e.scale : 1.0f;
+                float rr = 0.55f * sc;
+                if (segSegDist2(prev, g.pos, e.pos, e.pos + Vec3(0, 1.9f * sc, 0)) < rr * rr) return true;
+            }
+            if(pvpOn()&&!net.active()&&g.throwOwner!=pvpLocalId()&&player.health>0)
+                if(segSegDist2(prev,g.pos,player.pos,player.pos+Vec3(0,actorTop(pvpLocalId()),0))<.3f)return true;
+            if(net.active())for(auto& p:net.players())if(p.alive && p.id!=g.throwOwner && net.blastEligible(g.throwOwner,p.id,g.throwTeam)) {
+                Vec3 base(p.x,p.y,p.z);if(segSegDist2(prev,g.pos,base,base+Vec3(0,actorTop(p.id),0))<.3f)return true;
+            }
+            return false;
+        };
+        const bool bounces = g.impact && isBouncingLauncher(grenadeWeaponId(g));      // SKIPJACK rounds bounce off the world like a hand grenade
+        if (bounces && touchesBody()) g.fuse = 0;                                      // .. but a direct hit goes off at once
+        if (g.impact && !bounces) {      // 40mm launcher round: explodes on the first thing it touches (world, enemy, or its fuse)
             Vec3 d = g.pos - prev;
             float len = length(d);
             bool boom = false;
@@ -3187,20 +3234,7 @@ void Game::updateGrenadesStep(float dt) {
                 float limit=boom?std::min(len,length(at-prev)):len;
                 for(const auto& pair:evoDogs.owners)if(pair.first!=g.throwOwner)for(const auto& dog:pair.second.dogs){float hit;if(evoDogRay(dog,prev,d/len,limit,hit)){limit=hit;boom=true;at=prev+d/len*std::max(0.f,hit-.04f);}}
             }
-            if (!boom) {
-                for (auto& e : enemies) {
-                    if (!e.alive) continue;
-                    if(e.pvpBotId&&e.pvpBotId==g.throwOwner)continue;
-                    float sc = e.scale > 0.0f ? e.scale : 1.0f;                  // swept: the round covers up to ~1 m per frame at 58 m/s
-                    float rr = 0.55f * sc;
-                    if (segSegDist2(prev, g.pos, e.pos, e.pos + Vec3(0, 1.9f * sc, 0)) < rr * rr) { boom = true; at = g.pos; break; }
-                }
-            }
-            if(!boom&&pvpOn()&&!net.active()&&g.throwOwner!=pvpLocalId()&&player.health>0)
-                if(segSegDist2(prev,g.pos,player.pos,player.pos+Vec3(0,actorTop(pvpLocalId()),0))<.3f){boom=true;at=g.pos;}
-            if(!boom && net.active())for(auto& p:net.players())if(p.alive && p.id!=g.throwOwner && net.blastEligible(g.throwOwner,p.id,g.throwTeam)) {
-                Vec3 base(p.x,p.y,p.z);if(segSegDist2(prev,g.pos,base,base+Vec3(0,actorTop(p.id),0))<.3f){boom=true;at=g.pos;break;}
-            }
+            if (!boom && touchesBody()) { boom = true; at = g.pos; }
             if (boom && g.armDist > 0.0f && length(at - g.origin) < g.armDist) {
                 if(net.active()||pvpOn()){g.pos=at;throwDetonate(g,true);continue;}
                 // not armed yet (M320: 3 m): the round thumps off and does nothing
@@ -3273,6 +3307,14 @@ void Game::updateGrenadesStep(float dt) {
             }
         }
 
+        if (bounces && g.fuse <= 0) {
+            if (net.active() || pvpOn()) { throwDetonate(g); continue; }
+            g.alive = false;
+            explodeIsLauncher = true; explodeWeapon = grenadeWeaponId(g);
+            explode(g.pos, g.radius, g.dmg, g.selfDmg);
+            explodeIsLauncher = false; explodeWeapon = -1;
+            continue;
+        }
         if (g.fuse <= 0 && (g.type!=GT_AIR || g.pos.y<=floorY+.20f || g.fuse< -5.f)) {
             g.alive = false;
             detonateGrenade(g);                      // frag explodes, flash blinds, smoke deploys (B10)

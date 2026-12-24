@@ -429,8 +429,8 @@ int runProgTests() {
             !p.inventory.attachments.count({W_M134,armory::RED_DOT})&&p.inventory.skins.count({W_SANDSTORM,1}),"owned attachments and camos follow each gun");
         const auto& kits=p.inventory.loadouts;
         chk(p.inventory.active==1&&kits.size()==3&&kits[0].build[0].weapon==W_M134&&kits[0].build[1].weapon==W_DEAGLE&&
-            kits[1].build[0].weapon==W_ARSENAL_AR_01&&kits[1].build[0].attachments[armory::OPTIC]==armory::RED_DOT&&kits[1].build[1].weapon==W_ARSENAL_RV_03&&
-            kits[2].build[0].weapon==W_SANDSTORM&&kits[2].build[1].weapon==W_DEAGLE,"loadouts keep their guns; a deleted pistol becomes the DEAGLE");
+            !isHiddenWeapon(kits[1].build[0].weapon)&&armory::loadoutGun(kits[1].build[0].weapon)&&kits[1].build[1].weapon==W_ARSENAL_RV_03&&
+            kits[2].build[0].weapon==W_SANDSTORM&&kits[2].build[1].weapon==W_DEAGLE,"loadouts keep their guns; a deleted pistol becomes the DEAGLE and a hidden rifle is replaced");
         bool four=true;for(const auto& kit:kits)for(int gun=0;gun<armory::GUN_SLOTS;gun++){const int w=kit.build[gun].weapon;four&=armory::loadoutGun(w)&&armory::gunSlot(kit,w)==gun&&p.inventory.weapons[w];}
         chk(four,"every old class gains two more owned guns, none of them twice");
         const std::array<int,10> keys{{W_M4,W_MP7,W_M134,W_M24,W_KATANA,W_SPAS,W_M320,W_DEAGLE,W_ARSENAL_RV_03,W_RPG}};
@@ -442,6 +442,21 @@ int runProgTests() {
         chk(f&&kept==old17,"the original file is kept beside it");
         rmAll(path);DeleteFileA((path+".pre-loadout.bak").c_str());DeleteFileA((path+".pre-fourguns.bak").c_str());
 
+        // Format 19, 88 weapons: the last one before VIPER 9, TRIAD, HELION and SKIPJACK. Hidden AR-01 (24) and SMG-01 (34) are carried.
+        {
+            Profile was;was.xp=4321;was.wxp[W_ARSENAL_AR_01]=777;was.wxp[W_FLINTKNOCK]=555;was.inventory.weapons[W_SPAS]=false;
+            for(int w=W_VIPER9;w<WEAPON_COUNT;w++)was.inventory.weapons[w]=false;
+            was.inventory.loadouts[0].build[0].weapon=W_ARSENAL_AR_01;was.inventory.loadouts[0].build[1].weapon=W_ARSENAL_SMG_01;
+            std::string s=serialize(was);s.resize(s.rfind("crc "));
+            s.replace(0,s.find('\n')+1,"BREACHPROF 19\n");const auto at=s.find("roster ");s.replace(at,s.find('\n',at)-at,"roster 88");
+            Profile now;const bool loaded=parse(seal(s),now);
+            chk(loaded&&now.xp==4321&&now.wxp[W_ARSENAL_AR_01]==777&&now.wxp[W_FLINTKNOCK]==555,"a format 19 profile loads and every gun keeps its XP, hidden ones too");
+            bool owned=loaded&&!now.inventory.weapons[W_SPAS];for(int w=W_VIPER9;w<WEAPON_COUNT;w++)owned&=now.inventory.weapons[w];
+            chk(owned,"a format 19 profile keeps its ownership and receives the four new guns");
+            bool clean=loaded;std::set<int> guns;for(const auto& kit:now.inventory.loadouts){guns.clear();for(const auto& build:kit.build)clean&=armory::loadoutGun(build.weapon)&&!isHiddenWeapon(build.weapon)&&guns.insert(build.weapon).second;}
+            chk(clean,"hidden guns in a saved class are replaced by playable ones, none of them twice");
+            Profile again;chk(parse(serialize(now),again)&&serialize(again)==serialize(now),"the converted format 19 profile is stable");
+        }
         // The two shorter renumberings of format 16, and format 16 already on today's ids.
         const struct { int roster,deagle,rpg,rv3; } sixteen[]={{90,9,20,64},{88,9,18,62},{87,8,17,61}};
         for(const auto& v:sixteen){

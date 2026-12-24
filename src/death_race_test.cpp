@@ -505,7 +505,7 @@ int runDeathRaceGameTests(Game&){
     check("two moving crews race through madness to the second finish line",duel.phase==DR_FINISHED&&duel.winner>=0&&
         duel.cars[duel.winner].passed==2*DEATH_RACE_GATES&&duel.finalAt>0&&duel.time>duel.finalAt&&duel.potato.blasts>0);
     check("race snapshots stay valid across both laps",cleanSnapshots);
-    check("all existing weapons remain selectable and utility gadgets stay disabled",g.weaponRows()==WEAPON_COUNT&&g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpEvolutionAllowedWeapon(W_SPECTRE)&&g.grenadeCount(GT_FRAG)==0&&g.gadgetSlots()==0);
+    check("all existing weapons remain selectable and utility gadgets stay disabled",g.weaponRows()==playableWeaponCount()&&g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpEvolutionAllowedWeapon(W_SPECTRE)&&g.grenadeCount(GT_FRAG)==0&&g.gadgetSlots()==0);
     auto& car=g.race.cars[1];g.raceRt.visual=g.race.cars;g.raceRt.ready=true;g.deathRaceAnchor();
     g.rpgLaunchLocal({0,14,3},g.player.pos-Vec3(2,0,0));
     check("blast impulse cannot start an on-foot tumble in the driver seat",!g.player.launch.active);
@@ -589,6 +589,14 @@ int runDeathRaceGameTests(Game&){
     {auto& own=g.race.cars[g.race.teamOf(driver)];own.launchers=0;g.curWeapon=W_RPG;auto& w=g.weapons[W_RPG];reloadCancel(w);w.mag=1;w.cooldown=w.switchTimer=0;
      g.raceRt.noticeTime=0;g.tryFire();
      check("an empty rocket budget says so and keeps the round",w.mag==1&&g.raceRt.notice.find("NO ROCKETS")==0);}
+    {auto& own=g.race.cars[g.race.teamOf(driver)];bool endless=true;own.launchers=2;
+     for(int gun:{int(W_M4),int(W_SPAS),int(W_M134),int(W_RPG)}){g.curWeapon=gun;auto& w=g.weapons[gun];reloadCancel(w);w.mag=0;w.reserve=0;g.updateWeapons(.02f);
+        endless&=g.curWeapon==gun&&w.reserve>0;g.startReload();for(int n=0;n<600&&w.reloading;++n)g.updateWeapons(.02f);
+        endless&=w.mag==weaponMagSize(w,gun)&&w.reserve>0;}
+     check("every reserve is endless but guns still reload",endless);
+     g.curWeapon=W_RPG;auto& tube=g.weapons[W_RPG];int fired=0;
+     for(int n=0;n<3;++n){reloadCancel(tube);tube.mag=1;tube.cooldown=tube.switchTimer=0;g.tryFire();if(tube.mag==0)++fired;}
+     check("rockets still stop after two per lap",fired==DEATH_RACE_LAUNCHERS_PER_LAP&&own.launchers==0);}
     deathRaceViewUpdate(false,true,0);
     g.curWeapon=W_M4;{auto& w=g.weapons[W_M4];reloadCancel(w);w.mag=10;w.cooldown=w.switchTimer=0;g.tryFire();
     check("looking back locks the local trigger before ammo is spent",w.mag==10&&!g.deathRaceCanFire()&&g.deathRaceCanFire(driver));}

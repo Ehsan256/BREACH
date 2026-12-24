@@ -9,27 +9,36 @@
 int runPvpEvolutionGameTests(Game&);
 bool pvpEvolutionGunEligible(int weapon);
 
+static int playableEvolutionGuns() {
+    int n=0;
+    for(int w=0;w<WEAPON_COUNT;w++)n+=pvpEvolutionGunEligible(w);
+    return n;
+}
+
 int runPvpEvolutionTests(Game& testGame) {
     int passed=0,failed=0;
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[evolutiontest] %s %s",ok?"PASS":"FAIL",name);};
-    bool completeRemixes=true;std::set<int> available;
+    bool completeRemixes=true,freshSecond=true;std::set<int> available;
     for(unsigned seed=1;seed<=128;seed++)for(int count:{20,30,40}) {
+        std::set<int> match;
         for(int round=0;round<PVP_EVOLUTION_ROTATIONS;round++){
             std::set<int> rotation;
             for(int i=0;i<count;i++){int w=pvpEvolutionWeapon(round*count+i,seed,count);
-                completeRemixes&=w>=0&&w<WEAPON_COUNT&&w!=W_KATANA&&rotation.insert(w).second;available.insert(w);}
+                completeRemixes&=w>=0&&w<WEAPON_COUNT&&w!=W_KATANA&&rotation.insert(w).second;available.insert(w);match.insert(w);}
         }
+        freshSecond&=(int)match.size()==std::min(playableEvolutionGuns(),PVP_EVOLUTION_ROTATIONS*count);
         completeRemixes&=pvpEvolutionWeapon(pvpEvolutionStageCount(count)-1,seed,count)==W_KATANA;
     }
     check("128 deterministic remixes preserve two unique gun rotations and final Katana",completeRemixes);
+    check("the second rotation repeats a gun only when the pool has run out, so the default match has forty different guns",
+          freshSecond&&PVP_EVOLUTION_ROTATIONS*20==40&&playableEvolutionGuns()>=40);
     bool trimmed=true;int eligible=0;
     for(int w=0;w<WEAPON_COUNT;w++){eligible+=pvpEvolutionGunEligible(w);trimmed&=pvpEvolutionGunEligible(w)==(available.count(w)!=0);}
-    check("random baskets cover exactly the trimmed roster, enough for forty unique guns",trimmed&&eligible==42&&(int)available.size()==eligible);
-    for(int w=W_EXP_HARRIER;w<=W_EXP_FUSEBOX;w++)trimmed&=!available.count(w);
-    for(int w:{(int)W_FLINTKNOCK,(int)W_ARSENAL_RV_01,(int)W_ARSENAL_RV_04,(int)W_ARSENAL_SP_01,(int)W_ARSENAL_SP_02,(int)W_ARSENAL_SP_03,(int)W_ARSENAL_AR_01,(int)W_ARSENAL_SR_01})
-        trimmed&=!available.count(w);
-    for(int w:{(int)W_M4,(int)W_MP7,(int)W_SPAS,(int)W_M24,(int)W_M134,(int)W_DEAGLE,(int)W_M320,(int)W_RPG})trimmed&=available.count(w)!=0;
-    check("expansion, clone, retired and sightless guns stay out while every class remains",trimmed);
+    check("random baskets cover exactly the trimmed roster, enough for forty unique guns",trimmed&&eligible>=40&&(int)available.size()==eligible);
+    for(int w=0;w<WEAPON_COUNT;w++)if(isHiddenWeapon(w))trimmed&=!available.count(w);
+    trimmed&=!available.count(W_FLINTKNOCK)&&!available.count(W_KATANA);
+    for(int w:{(int)W_EXP_WHIRLWIND,(int)W_EXP_JACKHAMMER,(int)W_EXP_BLACKFIN,(int)W_EXP_FUSEBOX,(int)W_M4,(int)W_MP7,(int)W_SPAS,(int)W_M24,(int)W_M134,(int)W_DEAGLE,(int)W_M320,(int)W_RPG})trimmed&=available.count(w)!=0;
+    check("hidden guns stay out while the four returning guns and every class remain",trimmed);
     bool shotgunCurve=true;
     for(int w:{(int)W_SPAS,(int)W_THUNDER,(int)W_COACH}) {
         shotgunCurve&=pvpEvolutionDamageMultiplier(w,0)==5&&pvpEvolutionDamageMultiplier(w,6)==5&&

@@ -19,7 +19,7 @@ GunClass classOf(int w) {
     if (WEAPONS[w].kind == 2) return GC_LAUNCHER;
     if (w == W_FLINTKNOCK) return GC_SPECIAL;      // Skyfall is balanced around its slow reload
     if (w == W_MARSHAL || isArsenalRevolver(w)) return GC_REVOLVER;
-    if (w == W_DEAGLE) return GC_PISTOL;
+    if (w == W_DEAGLE || w == W_VIPER9) return GC_PISTOL;
     if (w == W_SANDSTORM || w == W_ARSENAL_SR_06) return GC_FIFTY;
     if (w == W_M24 || w == W_KAR98 || isArsenalPrecision(w)) return GC_SNIPER;
     if (w == W_M134 || w == W_ARSENAL_SP_02 || w == W_ARSENAL_LMG_02 || w == W_ARSENAL_LMG_06) return GC_HEAVY;
@@ -43,9 +43,9 @@ float killMs(int w, float dist) {
     WeaponState s; s.mag = 999;
     float health = 100, t = 0;
     for (int shot = 0; shot < 200; shot++) {
-        health -= each;
+        health -= each * (shot > 0 && isChargeWeapon(w) ? chargeDamageMul(CHARGE_MIN_TIME) : 1.f);
         if (health <= .001f) return t * 1000;
-        t += weaponShotCooldown(s, w, d.rpm);
+        t += weaponShotCooldown(s, w, d.rpm) + (isChargeWeapon(w) ? CHARGE_MIN_TIME : 0);   // a charged first shot, then quick taps
     }
     return -1;
 }
@@ -79,6 +79,8 @@ int runGunAuditTests(Game&) {
         } else check(empty <= RELOAD_LIMIT[c] + .005f, d.name, "reload with an empty magazine", empty, 0, RELOAD_LIMIT[c]);
         if (d.kind == 2) continue;
         // time to kill
+        if (w == W_VIPER9) check(k10 >= 180 && k10 <= 320, d.name, "ms to kill at 10 m", k10, 180, 320);
+        if (w == W_HELION) check(k30 >= 180 && k30 <= 320, d.name, "ms to kill at 30 m", k30, 180, 320);
         if (d.automatic && d.pellets == 1 && c == GC_SMG) check(k10 >= 180 && k10 <= 320, d.name, "ms to kill at 10 m", k10, 180, 320);
         if (d.automatic && d.pellets == 1 && (c == GC_RIFLE || c == GC_LMG)) check(k30 >= 180 && k30 <= 320, d.name, "ms to kill at 30 m", k30, 180, 320);
         if (c == GC_SNIPER || c == GC_FIFTY) {

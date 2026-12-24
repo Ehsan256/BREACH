@@ -102,7 +102,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
                     damage=ambushStrike?INFECTION_AMBUSH_DAMAGE:infectionClassDef(shooter->infection.kind).damage;
                     if(attacker==pvpm.infection.powers.alpha)damage*=INFECTION_ALPHA_DAMAGE;
                 }
-            } else if (weapon < 0 || weapon >= WEAPON_COUNT || WEAPONS[weapon].kind != 0 || weapon == W_M134 || isArsenalLmg(weapon)) return false;
+            } else if (weapon < 0 || weapon >= WEAPON_COUNT || WEAPONS[weapon].kind != 0) return false;
             // Passive durability applies to every accepted human attack, including
             // melee. Moving-rope bullet armor remains an additional multiplier.
             if(shooter->team==INFECTION_SURVIVOR&&target->team==INFECTION_INFECTED&&target->infection.kind==INFECTION_KNIGHTMARE)
@@ -119,12 +119,13 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         // whose owner may have died before impact.
         if(!shooter||(attacker!=victim&&weapon!=GUNSHIP_WEAPON&&pvpm.sameSide(*shooter,*target)&&!pvpm.friendlyFire))return false;
         if(!deathRaceOn()&&!christmasOn()&&!pvpEvolutionOn()&&weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
-        if((isEvolutionWeapon(weapon)||isExpansionWeapon(weapon))&&!pvpEvolutionOn()&&!christmasOn()&&!deathRaceOn())return false;
+        if(isHiddenWeapon(weapon))return false;   // out of play in every mode
+        if(isEvolutionWeapon(weapon)&&!pvpEvolutionOn()&&!christmasOn()&&!deathRaceOn())return false;
         if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage))return false;
     }
-    if((pvpEvolutionOn()||deathRaceOn())&&weapon==W_TRIDENT&&attacker!=victim) {
+    if(isBurstWeapon(weapon)&&attacker!=victim) {      // three shots, then the rest between bursts, whatever a client reports
         auto* shooter=pvpm.find(attacker);
-        if(shooter&&!pvpEvolutionAcceptBurst(shooter->evolution,shooter->life,pvpm.t))return false;
+        if(shooter&&!pvpEvolutionAcceptBurst(shooter->evolution,shooter->life,pvpm.t,weapon))return false;
     }
     if(pvpEvolutionOn()) {
         // Raw client damage keeps the normal weapon ceiling. This authority is

@@ -1136,7 +1136,7 @@ void Game::drawHUD(const Mat4& vp) {
                 hud.centered(fontSmall,x+cell*.5f,SL.y+5*ui,sc,selected?C_WHITE:C_DIM,label);
             }
         } else if(pvpEvolutionOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"EVOLUTION / ASSIGNED WEAPON");
-        if(deathRaceOn()&&!loadoutCarryActive())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"X / ALL "+num(WEAPON_COUNT)+" WEAPONS  -  SCROLL TO SELECT");
+        if(deathRaceOn()&&!loadoutCarryActive())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"X / ALL "+num(weaponRows())+" WEAPONS  -  SCROLL TO SELECT");
         if(rocketArenaOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"RPG-7 ONLY / UNLIMITED RESERVE");
         for (int row=0;!christmasOn()&&!huntOn()&&!pvpEvolutionOn()&&!deathRaceOn()&&!rocketArenaOn()&&row<weaponRows();row++) {
             int i=weaponSlot(row);
@@ -1159,7 +1159,7 @@ void Game::drawHUD(const Mat4& vp) {
         if (def.kind == 0 && weaponOpticMask(curWeapon)) at += std::string(ON[opticNow()]);
         if (w.suppressor && weaponCanSuppress(curWeapon)) at += at.empty() ? "SUPP" : "  SUPP";
         if (w.grip && weaponCanGrip(curWeapon)) at += at.empty() ? "GRIP" : "  GRIP";
-        if (def.kind == 0) at += std::string(at.empty() ? "" : "  ") + (def.automatic ? "AUTO" : "SEMI");
+        if (def.kind == 0) at += std::string(at.empty() ? "" : "  ") + (isBurstWeapon(curWeapon) ? "BURST" : isChargeWeapon(curWeapon) ? "CHARGE" : def.automatic ? "AUTO" : "SEMI");
         float nameS = hudFit(0.55f * ui, fontSmall.measure(upgWeaponName(curWeapon), 0.55f * ui), A.w * 0.55f);
         hud.text(fontSmall, ar - fontSmall.measure(upgWeaponName(curWeapon), nameS), A.y + 22 * ui, nameS, (gunsUpgraded || upgIsMax(curWeapon)) ? gold : C_WHITE, upgWeaponName(curWeapon));
         if (!at.empty()) hud.text(fontSmall, A.x + 10 * ui, A.y + 25 * ui, hudFit(0.38f * ui, fontSmall.measure(at, 0.38f * ui), A.w - 28 * ui - fontSmall.measure(upgWeaponName(curWeapon), nameS)),
@@ -1169,8 +1169,9 @@ void Game::drawHUD(const Mat4& vp) {
             std::string power=katanaDashCooldown>0?"POWER IN "+num((int)std::ceil(katanaDashCooldown))+"S":player.stamina<.2f?"POWER NEEDS 20% STAMINA":keyName(g_set.key[ACT_AIM])+" POWER DASH / 20% STAMINA";
             TR_(fontSmall, ar, A.y + 88 * ui, 0.32f, C_DIM, power);
         } else {
-            const bool infiniteReserve=(infectionOn()&&!infectionInfected(pvpLocalId())) || ((pvpEvolutionOn()||rocketArenaOn())&&def.kind==2);
-            std::string mags = num(w.mag), rest = " / " + (infiniteReserve?std::string("INF"):num(w.reserve));
+            const auto* raceCar=def.kind==2?deathRaceVehicle(pvpLocalId()):nullptr;   // launchers count down per lap
+            const bool infiniteReserve=(infectionOn()&&!infectionInfected(pvpLocalId())) || deathRaceOn() || ((pvpEvolutionOn()||rocketArenaOn())&&def.kind==2);
+            std::string mags = num(w.mag), rest = " / " + (raceCar?num(raceCar->launchers)+" THIS LAP":infiniteReserve?std::string("INF"):num(w.reserve));
             float ms = 0.78f * ui, rs = 0.72f * ui;
             float mw = fontBig.measure(mags, ms), rw = fontSmall.measure(rest, rs);
             float axx = ar - mw - rw;
@@ -1233,6 +1234,7 @@ void Game::drawHUD(const Mat4& vp) {
         float chDotA = (scopeFade < 0.01f && adsE < 0.5f) ? (0.25f + chA * 0.7f) * (1.0f - adsE * 2.0f) : 0.0f;
         if (curWeapon == W_M134) chDotA = std::max(chDotA, 0.75f);
         hudFxDrawCrosshair(cx, cy, gap, len, chA > 0.03f ? chA : 0.0f, chDotA);     // B19 per-weapon style (hud_fx.cpp)
+        hudDrawCharge(cx, cy);                                                      // also while aiming down the sight
     }
 
     // katana chain: the next swing is a slash, a back-slash or the finisher. Fades with the combo window.
