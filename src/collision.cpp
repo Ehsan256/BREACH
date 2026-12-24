@@ -595,7 +595,7 @@ bool rayPosed(const BodyHit& h, const Vec3& ro, const Vec3& rd, float maxT, floa
     bool hit = false;
     const auto take = [&](float t, float m) { if (t > 0.001f && t < best) { best = t; mult = m; hit = true; } };
     float t0, t1;
-    if (raySphere(ro, rd, h.head, BODY_HEAD_R, t0)) take(t0, HB_HEAD_MULT);
+    if (raySphere(ro, rd, h.head, h.headR, t0)) take(t0, HB_HEAD_MULT);
     const auto box = [&](const BodyFrame& f, const Vec3& mn, const Vec3& mx) {
         const Vec3 d = ro - f.o;
         if (rayAABB(Vec3(dot(d, f.x), dot(d, f.y), dot(d, f.z)), Vec3(dot(rd, f.x), dot(rd, f.y), dot(rd, f.z)), AABB{mn, mx}, t0, t1))
@@ -633,7 +633,7 @@ bool posedEnemy(const Enemy& e) {
 
 Vec3 Game::PosedActor::world(const Vec3& p) const {
     const float s = std::sin(yaw), c = std::cos(yaw);
-    return feet + Vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
+    return feet + Vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z) * scale;
 }
 
 bool Game::posedActor(int id, PosedActor& out, bool shown) const {
@@ -649,13 +649,13 @@ bool Game::posedActor(int id, PosedActor& out, bool shown) const {
         const std::array<float, 12> key = {gameTime, in.yaw, in.aimPitch, in.verticalSpeed, (float)in.flags, (float)in.weapon,
                                            (float)l.state, l.stateT, l.moveDir, l.vel.x, l.vel.z, in.pos.y};
         if (key != localPoseKey) { localPoseKey = key; localPose = bodyHit(bodySettled(in, &l), in); }
-        out.body = localPose;
+        out.body = localPose; evoFunShape(id, out.body, out.scale);
         return true;
     }
     for (const auto& e : enemies) if (e.pvpBotId == id) {
         if (!pvpOn() || !posedEnemy(e)) return false;
         out.feet = e.pos; out.yaw = e.yaw;
-        out.body = bodyHit(e.body, bodyInput(e));
+        out.body = bodyHit(e.body, bodyInput(e)); evoFunShape(id, out.body, out.scale);
         return true;
     }
     const NetPlayer* p = net.findById(id);
@@ -669,18 +669,20 @@ bool Game::posedActor(int id, PosedActor& out, bool shown) const {
     if (!mounted && drawn != remoteAnimations.end() && drawn->second.body.init && drawn->second.alive &&
         drawn->second.poseStamp >= 0 && std::fabs(gameTime - drawn->second.poseStamp) < 0.2f) {
         out.body = bodyHit(drawn->second.body, bodyInput(drawn->second));      // exactly the body on screen
+        evoFunShape(id, out.body, out.scale);
         return true;
     }
     BodyInput in;
     in.pos = out.feet; in.yaw = out.yaw; in.aimPitch = clampf(p->motion.pitch, -1.4f, 1.4f); in.weapon = p->weapon;
     in.flags = mounted ? WP_CROUCH : p->presentation.flags;
     out.body = bodyHit(bodySettled(in, p->hasLoco && !mounted ? &p->loco : nullptr), in);
+    evoFunShape(id, out.body, out.scale);
     return true;
 }
 
 bool Game::rayActor(const PosedActor& a, const Vec3& ro, const Vec3& rd, float maxT, float& t, bool& head) const {
     float mult = 1.0f;
-    if (!rayPosedAt(a.body, a.feet, a.yaw, 1.0f, ro, rd, maxT, t, mult)) return false;
+    if (!rayPosedAt(a.body, a.feet, a.yaw, a.scale, ro, rd, maxT, t, mult)) return false;
     head = mult == HB_HEAD_MULT;
     return true;
 }
@@ -716,7 +718,7 @@ Vec3 Game::actorPoint(int id, const Vec3& feet, ActorPoint point) const {
 
 float Game::actorTop(int id) const {
     PosedActor posed;
-    return posedActor(id, posed) ? posed.body.head.y + BODY_HEAD_R : 1.8f;
+    return posedActor(id, posed) ? (posed.body.head.y + posed.body.headR) * posed.scale : 1.8f;
 }
 
 bool Game::botRay(int shooter, const Vec3& ro, const Vec3& rd, float maxT, int& victim, float& tOut, float& mult) const {
@@ -732,7 +734,7 @@ bool Game::botRay(int shooter, const Vec3& ro, const Vec3& rd, float maxT, int& 
         else for (const auto& e : enemies) if (e.pvpBotId == p.id && e.alive) {
             PosedActor posed;
             if (e.creature >= 0) hit = extractionRay(e, ro, rd, tOut, t, m);
-            else if (posedActor(p.id, posed)) hit = rayPosedAt(posed.body, posed.feet, posed.yaw, 1.f, ro, rd, tOut, t, m);
+            else if (posedActor(p.id, posed)) hit = rayPosedAt(posed.body, posed.feet, posed.yaw, posed.scale, ro, rd, tOut, t, m);
             else { float leave; hit = rayAABB(ro, rd, AABB{e.pos + Vec3(-.35f, .05f, -.35f), e.pos + Vec3(.35f, 1.8f, .35f)}, t, leave) && t > 0 && t < tOut; }
             break;
         }
@@ -774,7 +776,9 @@ bool Game::rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int
 
         if (posedEnemy(e)) {                                      // PvP / co-op operators follow their drawn pose
             float t, m;
-            if (rayPosedAt(bodyHit(e.body, bodyInput(e)), e.pos, e.yaw, sc, ro, rd, best, t, m)) { best = t; bestIdx = i; bestMult = m; }
+            BodyHit body = bodyHit(e.body, bodyInput(e)); float own = 1;
+            if (e.pvpBotId) evoFunShape(e.pvpBotId, body, own);
+            if (rayPosedAt(body, e.pos, e.yaw, sc, ro, rd, best, t, m)) { best = t; bestIdx = i; bestMult = m; }
             continue;
         }
 

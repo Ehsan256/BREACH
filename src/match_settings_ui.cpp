@@ -20,7 +20,7 @@ namespace T = uitheme;
 namespace {
 enum Id {
     R_PLAYERS = 1, R_TIME, R_FREEZE, R_FRIENDLY, R_AMMO, R_STAMINA, R_WARMUP, R_BALANCE, R_SWITCH, R_RESPAWNS, R_STAGES, R_EVO_GUNS, R_EVO_RECON,
-    R_EVO_CHAOS, R_CHEATS, R_GOD, R_POWER0 /* .. +IPW_COUNT */,
+    R_EVO_CHAOS, R_EVO_SLAP, R_EVO_GOLD, R_EVO_BOX, R_EVO_BOOST, R_CHEATS, R_GOD, R_POWER0 /* .. +IPW_COUNT */,
     B_COUNT = 50, B_SKILL, B_TEAM, B_CLEAR, P_ROW, P_TEAM, P_REMOVE,
     H_RESTART = 70, H_ROUND, H_END, H_MODE, H_MAP, H_DELAY, H_START,
     F_APPLY = 90, F_RESET, F_BACK, F_TAB0 = 100
@@ -55,6 +55,10 @@ void setRule(Config& d, int id, int v) {
         case R_EVO_GUNS: d.evolutionGunsPerRotation = 20 + 10 * v; break;
         case R_EVO_RECON: d.evolutionDogs = v != 0; break;
         case R_EVO_CHAOS: d.evolutionChaos = v != 0; break;
+        case R_EVO_SLAP: d.evolutionSlap = v != 0; break;
+        case R_EVO_GOLD: d.evolutionGold = v != 0; break;
+        case R_EVO_BOX: d.evolutionBox = v != 0; break;
+        case R_EVO_BOOST: d.evolutionBoost = v != 0; break;
         case R_CHEATS: d.cheats = v != 0; if (!v) d.godMode = false; break;
         case R_GOD: d.godMode = v != 0; break;
         default: if (id >= R_POWER0 && id < R_POWER0 + IPW_COUNT) d.infectionPowers = (d.infectionPowers & ~(1 << (id - R_POWER0))) | ((v ? 1 : 0) << (id - R_POWER0)); break;
@@ -94,7 +98,11 @@ struct MatchModalAccess : uikit::Screen {
             guns.options = {"20", "30", "40"}; guns.index = (d.evolutionGunsPerRotation - 20) / 10;
             add(R_EVO_RECON, "RECON GADGET", "Drones scan from the air. Dogs have three charges per life, must reach a target to reveal it and can be shot.", &Config::evolutionDogs).options = {"DRONES", "TRACKER DOGS"};
             add(R_EVO_CHAOS, "ARENA CHAOS", "Timed arena events: low gravity, launch pads and faster reloads.", &Config::evolutionChaos);
-            for (size_t i = out.size() - 3; i < out.size(); i++) { out[i].enabled = !playing; out[i].why = "CHOSEN BEFORE THE MATCH STARTS"; }
+            add(R_EVO_SLAP, "SLAP OF SHAME", "A melee kill sends the victim back one gun. The slapper gets health and a full magazine, not a new gun.", &Config::evolutionSlap);
+            add(R_EVO_GOLD, "GOLDEN KATANA", "Whoever reaches the katana turns gold, runs faster and is marked through walls for everybody.", &Config::evolutionGold);
+            add(R_EVO_BOX, "MYSTERY BOX", "A box drops from the sky. The first player to touch it opens it: a gift, a joke or a trap.", &Config::evolutionBox);
+            add(R_EVO_BOOST, "UNDERDOG BOOSTS", "Players far behind the leader get a random power now and then.", &Config::evolutionBoost);
+            for (size_t i = out.size() - 7; i < out.size(); i++) { out[i].enabled = !playing; out[i].why = "CHOSEN BEFORE THE MATCH STARTS"; }
         }
         if (mode == PVP_CHRISTMAS) {
             Rule& r = add(R_STAGES, "CHRISTMAS STAGES", "Play the whole campaign or a single stage. During a match this counts after a restart.", &Config::christmasStageSelection);

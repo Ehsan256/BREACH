@@ -120,7 +120,11 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if(!shooter||(attacker!=victim&&weapon!=GUNSHIP_WEAPON&&pvpm.sameSide(*shooter,*target)&&!pvpm.friendlyFire))return false;
         if(!deathRaceOn()&&!christmasOn()&&!pvpEvolutionOn()&&weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
         if((isEvolutionWeapon(weapon)||isExpansionWeapon(weapon))&&!pvpEvolutionOn()&&!christmasOn()&&!deathRaceOn())return false;
-        if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage))return false;
+        if(pvpEvolutionOn() && attacker!=victim) {
+            const bool slap=weapon==-2&&(pvpm.evolutionFun&EVO_RULE_SLAP)&&shooter->evolutionStage<pvpm.evolutionStageCount()-1;
+            if(!slap&&weapon!=pvpm.evolutionGun(*shooter))return false;
+            if(slap){damage=std::min(damage,55.f);head=false;}
+        }
     }
     if((pvpEvolutionOn()||deathRaceOn())&&weapon==W_TRIDENT&&attacker!=victim) {
         auto* shooter=pvpm.find(attacker);
@@ -132,8 +136,14 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         auto* shooter=pvpm.find(attacker);
         const float distance=shooter?length(target->pos-shooter->pos):length(target->pos-source);
         damage*=pvpEvolutionDamageMultiplier(weapon,distance);
+        // After every bonus: one katana hit never kills from full health, for people and bots alike.
+        if(weapon==W_KATANA&&attacker!=victim) {
+            damage=pvpEvolutionKatanaDamage(target->evolution,attacker,target->life,pvpm.t,damage);
+            if(damage<=0)return false;
+        }
     }
     float icingAbsorbed=0;
+    if(pvpEvolutionOn()){const float left=evoFunAbsorb(victim,damage);icingAbsorbed=damage-left;damage=left;}   // mystery box bubble
     if(christmasOn()){
         const float remaining=christmas.absorbGuard(victim,damage);icingAbsorbed=damage-remaining;damage=remaining;
         if(icingAbsorbed>0&&victim==pvpLocalId()){hfx.armorFlash=std::max(hfx.armorFlash,.5f);audio.play(SND_HURT,.25f);}

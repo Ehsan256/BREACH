@@ -268,7 +268,7 @@ void Game::msApplyDraft() {
     Config d = matchDraft; d.clamp();
     // Chaos is a pre-match choice. Applying another rule (or resetting the
     // draft) must never turn a live shared event on/off under clients' feet.
-    if(state!=ST_MENU){d.evolutionDogs=matchApplied.evolutionDogs;d.evolutionChaos=matchApplied.evolutionChaos;d.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
+    if(state!=ST_MENU){d.setEvolutionFun(matchApplied.evolutionFun());d.evolutionDogs=matchApplied.evolutionDogs;d.evolutionChaos=matchApplied.evolutionChaos;d.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
     if(net.active()){
         d.cheats=d.godMode=false;
         d.maxPlayers=std::max(d.maxPlayers,msHumanCount());
@@ -311,6 +311,10 @@ void Game::msApplyDraft() {
     if(d.evolutionGunsPerRotation!=old.evolutionGunsPerRotation)note("EVOLUTION ROTATION SIZE");
     if(d.evolutionDogs!=old.evolutionDogs)note(d.evolutionDogs?"EVOLUTION TRACKER DOGS":"EVOLUTION RECON DRONES");
     if (d.evolutionChaos != old.evolutionChaos) note(d.evolutionChaos ? "ARENA CHAOS ON" : "ARENA CHAOS OFF");
+    if (d.evolutionSlap != old.evolutionSlap) note(d.evolutionSlap ? "SLAP OF SHAME ON" : "SLAP OF SHAME OFF");
+    if (d.evolutionGold != old.evolutionGold) note(d.evolutionGold ? "GOLDEN KATANA ON" : "GOLDEN KATANA OFF");
+    if (d.evolutionBox != old.evolutionBox) note(d.evolutionBox ? "MYSTERY BOX ON" : "MYSTERY BOX OFF");
+    if (d.evolutionBoost != old.evolutionBoost) note(d.evolutionBoost ? "UNDERDOG BOOSTS ON" : "UNDERDOG BOOSTS OFF");
     if(d.christmasStageSelection!=old.christmasStageSelection)note("CHRISTMAS STAGES ON RESTART");
     if(d.infectionRespawns!=old.infectionRespawns)note("ZOMBIE RESPAWNS NEXT ROUND");
     if(d.infectionRescue!=old.infectionRescue)note(d.infectionRescue?"RESCUE ENDING NEXT ROUND":"STANDARD ENDING NEXT ROUND");
@@ -331,7 +335,7 @@ void Game::msApplyDraft() {
 }
 void Game::msResetDraft() {
     matchDraft = Config();
-    if(state!=ST_MENU){matchDraft.evolutionDogs=matchApplied.evolutionDogs;matchDraft.evolutionChaos=matchApplied.evolutionChaos;matchDraft.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
+    if(state!=ST_MENU){matchDraft.setEvolutionFun(matchApplied.evolutionFun());matchDraft.evolutionDogs=matchApplied.evolutionDogs;matchDraft.evolutionChaos=matchApplied.evolutionChaos;matchDraft.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
     msNotice(matchDraft == matchApplied ? "ALREADY AT DEFAULTS" : "DEFAULTS LOADED - PRESS APPLY TO USE THEM", true);
 }
 

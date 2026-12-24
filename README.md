@@ -30,6 +30,12 @@ winner. Select **Play → Game Mode → Christmas Nightmare**, or host it over L
 Evolution hosts can choose **20, 30 or 40 guns per rotation** in
 **Match Settings → Match** before deploying. Two random rotations draw from the
 full gun roster, followed by the final Katana stage (41/61/81 stages total).
+The katana always needs two hits on a healthy player, and dying never takes it away.
+Four extras can be switched off one by one in the same place, all on by default:
+**Slap of Shame** (a melee kill sends the victim back one gun), **Golden Katana**
+(the finalist glows, runs a little faster and is marked for everyone), **Mystery Box**
+(a crate drops in, the first player to reach it opens one of 25 random items) and
+**Underdog Boosts** (a short funny power for players far behind).
 
 First-person operator hands include distinct articulated
 gloves and sleeves for Ghost, Price, Soap and Farah. WWII soldiers use
@@ -136,7 +142,7 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 - Pool Day - Classic: local import of Squall's original `fy_pool_day.bsp`, with original textures, pools and collision. Supports casual PvP, Evolution and practice. The build installs it on each PC; converted third-party map assets remain excluded from Git.
 - Difficulty: Recruit, Regular, Veteran, Elite. Ten weapons (M4A1, G22, M134, M24, katana, SPAS, M320, MP7, AK47, Deagle).
 - LAN co-op: host or join from the Multiplayer menu; both builds must have the same network protocol version.
-- LAN synchronization: buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need matching builds; the current protocol is **111**.
+- LAN synchronization: buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need matching builds; the current protocol is **112**.
   Allow UDP 25900 through the firewall (`allow-lan-firewall.ps1`, run once as admin).
 
 ## Controls (defaults, rebindable in Settings > Controls)
@@ -210,7 +216,7 @@ repair installer. Its locally converted files are excluded; each player runs
 
 ## Network protocol version
 
-Current `NET_PROTO` is 111 (`src/net.h`), combining the 77-weapon arsenal and authenticated launcher identity with main's new modes. Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
+Current `NET_PROTO` is 112 (`src/net.h`), adding the Evolution extras to the 77-weapon arsenal and authenticated launcher identity with main's new modes. Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
 
 PvP has two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.
 

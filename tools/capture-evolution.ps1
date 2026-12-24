@@ -98,7 +98,8 @@ public static class BreachEvolutionCapture {
 }
 
 # Scenarios use the native Evolution fixture and authoritative combat rules.
-$cases=@('dogs','dogs-deploy','combo','comeback','bounty','bounty-kill','finalist','victory','katana-beacon','katana-thermal','katana-roof','rush','domination','revenge','awards','decoy-held','decoy-launch','decoy-run','decoy-shatter','chaos-warning','chaos-gravity','chaos-pads','chaos-overclock','replay')
+$cases=@('dogs','dogs-deploy','combo','comeback','bounty','bounty-kill','finalist','victory','katana-beacon','katana-thermal','katana-roof','rush','domination','revenge','awards','decoy-held','decoy-launch','decoy-run','decoy-shatter','chaos-warning','chaos-gravity','chaos-pads','chaos-overclock','replay',
+    'fun-box','fun-falling','fun-roulette','fun-result_12','fun-golden','fun-gold-me','fun-bighead','fun-tiny','fun-chicken','fun-disco','fun-chips','fun-swarm','fun-victory','fun-card_9','fun-card_13','fun-card_24')
 $requested=@($Only | ForEach-Object {$_ -split ','} | Where-Object {$_})
 if(!$requested.Count){$requested=$cases}
 foreach($name in $requested){if($name -notin $cases){throw "Unknown capture: $name. Available: $($cases -join ', ')"}}
@@ -118,6 +119,7 @@ try {
         elseif($name -like 'decoy-*'){$arcade=$true;$scene=$name.Substring(6);$settings="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_EVO_DECOY_PROBE=$scene";$marker='[evolution-decoy-probe]'}
         elseif($name -like 'chaos-*'){$arcade=$true;$scene=$name.Substring(6);$settings="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_EVO_CHAOS_PROBE=$scene";$marker='[evolution-chaos-probe]'}
         elseif($name -in @('dogs','dogs-deploy')){$arcade=$true;$frameCount=75;$dogScene=if($name -eq 'dogs-deploy'){'deploy'}else{'1'};$settings="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_DOG_PROBE=$dogScene";$marker='[evolution-dog-probe]'}
+        elseif($name -like 'fun-*'){$arcade=$true;$scene=$name.Substring(4).Replace('_',':');$settings="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_EVO_FUN_PROBE=$scene";$marker='[evolution-fun-probe]'}
         elseif($name -eq 'replay'){$arcade=$true;$frameCount=800;$settings='MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_EVO_REPLAY_PROBE=1';$marker='[evo-replay-probe]'}
         $scaleText=$Scale.ToString('0.00',[Globalization.CultureInfo]::InvariantCulture)
         $arguments="--demo --static --noai --mode 2 --map $Map --weapon 0 --quality $Quality --scale $scaleText --frames $frameCount --shot $shot --mute"

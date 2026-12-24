@@ -19,7 +19,7 @@ int runPvpEvolutionGameTests(Game&) {
     check("unassigned weapons are empty and ordinary grenades unavailable",exclusive&&g.grenadeCount(GT_FRAG)==0&&g.grenadeCount(GT_FLASH)==0&&g.grenadeCount(GT_SMOKE)==0);
     g.switchWeapon((first+1)%WEAPON_COUNT);g.pressed['X']=true;g.updateWeaponMenu(.1f);g.pressed['X']=false;
     check("number-key and quick-menu switching cannot leave the ladder",g.curWeapon==first&&!g.wpnMenuOpen);
-    g.melee();check("quick knife cannot substitute for the assigned gun",g.meleeTimer==0);
+    g.pvpm.evolutionFun=0;g.melee();check("quick knife cannot substitute for the assigned gun when the slap rule is off",g.meleeTimer==0);g.pvpm.evolutionFun=EVO_RULE_ALL;
     g.grenadeType=GT_FRAG;g.throwGrenade();check("frag input cannot create a hidden explosive",g.grenadesList.empty());
     g.cycleGrenadeType();g.throwGrenade();
     check("Evolution retains the existing drone ability",g.grenadeType==GT_DRONE&&g.pvpDroneCharges==2&&g.pvpDroneScanning());
@@ -250,10 +250,10 @@ int runPvpEvolutionGameTests(Game&) {
         auto* matchBot=g.pvpm.find(bot.pvpBotId);matchBot->pos=bot.pos;matchBot->protectUntil=0;
         matchBot->evolutionStage=PVP_EVOLUTION_STAGES-1;
         botMarked=pvpEvolutionKatanaMarked(g.pvpm,*matchBot);
-        for(int i=0;i<300&&!g.pvpm.over;i++)g.updatePvpBots(.05f);   // it must notice, turn, and may whiff
+        for(int i=0;i<300&&!g.pvpm.over;i++){g.pvpm.t+=.05f;g.updatePvpBots(.05f);}   // it must notice, turn, and may whiff
         botWon=g.pvpm.over&&g.pvpm.winnerPlayer==bot.pvpBotId&&g.player.health==0;
     }
-    check("a bot uses real katana swing timing to complete Evolution",botWon);
+    check("a bot needs two real katana swings to complete Evolution",botWon);
     bool markedAfterVictory=false;for(const auto& racer:g.pvpm.pl)markedAfterVictory|=pvpEvolutionKatanaMarked(g.pvpm,racer);
     check("bot finalist warning exists before its winning swing and ends with the round",botMarked&&botWon&&!markedAfterVictory);
     g.pvpEvolutionSyncLoadout();const float victoryEnds=g.evolutionVictoryT;g.gameTime+=.2f;g.pvpEvolutionSyncLoadout();

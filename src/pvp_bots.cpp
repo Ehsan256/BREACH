@@ -201,8 +201,8 @@ void Game::updatePvpBots(float dt) {
         e.alive=bot->alive;e.health=bot->health;ms.setUse(bot->id,false);
         auto& w=pvpBotWeapons[bot->id];
         if(rocketArenaOn()&&e.operatorWeapon!=RIOT_WEAPON){e.operatorWeapon=RIOT_WEAPON;w=WeaponState();w.mag=1;w.reserve=32;}
-        if(pvpEvolutionOn()&&e.operatorWeapon!=pvpm.evolutionWeapon(bot->evolutionStage)){
-            e.operatorWeapon=pvpm.evolutionWeapon(bot->evolutionStage);w=WeaponState();
+        if(pvpEvolutionOn()&&e.operatorWeapon!=pvpm.evolutionGun(*bot)){
+            e.operatorWeapon=pvpm.evolutionGun(*bot);w=WeaponState();
             w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;e.attackT=0;e.reaction=.45f;
         }
         if(infectionOn()) {
@@ -413,6 +413,7 @@ void Game::updatePvpBots(float dt) {
         if(!target&&pvpEvolutionOn()&&pvpm.evolutionPulseActive()) {
             if(const auto* leader=pvpm.find(pvpm.evolutionLeader()))if(leader->id!=bot->id){goal=leader->pos;objective=true;}
         }
+        if(pvpEvolutionOn()&&evoFunBotGoal(*bot,target!=nullptr,nearest,goal))objective=true;   // mystery box, golden katana
         if(trainOn()){goal=trainBotGoal(bot->id,e.pos);objective=true;}
         else if(pvpm.mode==PVP_CASTEL) {
             const int enemy=1-bot->team;
@@ -466,7 +467,7 @@ void Game::updatePvpBots(float dt) {
         if(hiding){goal=mind.cover;objective=true;}
         if(mind.pushT>0&&searching&&!objective)goal=e.pos;                    // listens for a moment before going after somebody
         float speed=def.kind==1?6.2f:knockoutOn()?5.4f:hiding?5.f:target?3.4f:4.5f;
-        if(pvpEvolutionOn())speed*=pvpm.evolutionRushScale(bot->id);
+        if(pvpEvolutionOn())speed*=evoFunSpeed(bot->id)*(evoFunGrip(bot->id)<1?.8f:1.f);
         speed*=rocketRiotMoveScale();
         if(infectionOn())speed=(infected?(infectionClassDef(bot->infection.kind).speed>1.5f?4.2f:4.9f):speed)*pvpm.infectionSpeed(bot->id);   // zero while stunned
         // Each gun has its distance: a shotgun walks in, a sniper stays back.
@@ -493,7 +494,7 @@ void Game::updatePvpBots(float dt) {
             }
             Vec3 toward=target->pos-e.pos;toward.y=0;toward=length2(toward)>.01f?normalize(toward):Vec3(0,0,1);
             sidestep=(Vec3(-toward.z,0,toward.x)*mind.strafeDir+toward*(nearest>ideal?.35f:0.f))*(2.4f+1.6f*skill.strafe);
-            if(pvpEvolutionOn())sidestep=sidestep*pvpm.evolutionRushScale(bot->id);
+            if(pvpEvolutionOn())sidestep=sidestep*evoFunSpeed(bot->id);
             // Never sidestep off a ledge or into a wall.
             const Vec3 ahead=e.pos+(length2(sidestep)>.01f?normalize(sidestep)*.7f:Vec3());
             if(std::fabs(groundHeightAt(ahead.x,ahead.z,.34f,e.pos.y,STEP_HEIGHT)-e.pos.y)>.7f||circleBlocked(ahead.x,ahead.z,e.pos.y,.36f,1.82f,STEP_HEIGHT)) {
@@ -514,6 +515,7 @@ void Game::updatePvpBots(float dt) {
         if(rocketRiotEventActive(RIOT_EVENT_LOW_GRAVITY)&&grounded&&lift==0&&shouldMove&&
             (int)((pvpm.t+bot->id)*.25f)!=(int)((pvpm.t-dt+bot->id)*.25f)&&
             ceilingHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y+.05f)>e.pos.y+3.9f)lift=rocketRiotJumpSpeed();
+        if(lift==0&&pvpEvolutionOn())lift=evoFunBotLift(*bot,grounded,shouldMove,dt);
         if(lift>0)e.vel.y=lift;
         const bool flying=(pvpEvolutionOn()||rocketArenaOn())&&(std::fabs(e.vel.y)>.001f||((evoChaos.enabled||rocketArenaOn())&&e.pos.y>floorBefore+.1f));
         if(flying){
@@ -523,12 +525,12 @@ void Game::updatePvpBots(float dt) {
             if(rocketRiotEventActive(RIOT_EVENT_REVERSE_CONTROLS))wish=wish*-1.f;
             const float blend=std::min(1.f,dt*2.f);e.vel.x=lerpf(e.vel.x,shouldMove?wish.x:0,blend);e.vel.z=lerpf(e.vel.z,shouldMove?wish.z:0,blend);
             moveCircle(e.pos,.34f,Vec3(e.vel.x*dt,0,e.vel.z*dt),1.82f,AIR_STEP_HEIGHT);clampToWorld(e.pos);
-            e.vel.y=std::max(rocketRiotEventActive(RIOT_EVENT_LOW_GRAVITY)?-8.5f:-40.f,e.vel.y-20.f*evolutionChaosGravityScale()*rocketRiotGravityScale()*dt);
+            e.vel.y=std::max(rocketRiotEventActive(RIOT_EVENT_LOW_GRAVITY)?-8.5f:-40.f,e.vel.y-20.f*evoFunGravity(bot->id)*rocketRiotGravityScale()*dt);
             float y=e.pos.y+e.vel.y*dt;
             const float ceiling=ceilingHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y+.05f);
             if(e.vel.y>0&&y+1.82f>ceiling){y=std::max(e.pos.y,ceiling-1.82f);e.vel.y=0;}
             const float floor=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,AIR_STEP_HEIGHT);
-            if(e.vel.y<=0&&y<=floor){const float impact=-e.vel.y;y=floor;e.vel.y=0;if(impact>FALL_SAFE_SPEED&&!rocketArenaOn())pvpDamage(bot->id,bot->id,fallDamage(impact),false,e.pos,-1);}
+            if(e.vel.y<=0&&y<=floor){const float impact=-e.vel.y;y=floor;e.vel.y=0;if(impact>FALL_SAFE_SPEED&&!rocketArenaOn()&&!evoFunSoftLanding(bot->id))pvpDamage(bot->id,bot->id,fallDamage(impact),false,e.pos,-1);}
             e.pos.y=y;
         }else{
             if(shouldMove&&(flat(e.pos,goal)>stop||std::fabs(e.pos.y-goal.y)>1.3f)) {
@@ -591,7 +593,7 @@ void Game::updatePvpBots(float dt) {
             if(w.reloading)reloadAdvance(w,wi,w.rl.total+1.f);
             w.mag=1;w.cooldown=std::min(w.cooldown,rocketRiotFireInterval());
         }
-        if(w.reloading)reloadAdvance(w,wi,dt*(rocketArenaOn()?w.rl.total/std::max(.001f,rocketRiotReloadTime()):std::min(1.5f,evolutionChaosReloadMul()/(pvpEvolutionOn()?pvpm.evolutionReloadScale(bot->id):1.f))));
+        if(w.reloading)reloadAdvance(w,wi,dt*(rocketArenaOn()?w.rl.total/std::max(.001f,rocketRiotReloadTime()):std::min(1.5f,evolutionChaosReloadMul()*evoFunReloadMul(bot->id)/(pvpEvolutionOn()?pvpm.evolutionReloadScale(bot->id):1.f))));
         if(rocketArenaOn()&&w.mag<=0&&!w.reloading)reloadStart(w,wi);
         // Tops the magazine up in a quiet moment, like any player.
         if(!target&&def.kind!=1&&!infected&&!w.reloading&&w.reserve>0&&w.mag<def.magSize*(mind.memory>0?.35f:.75f)&&pvpm.mode!=PVP_KNIVES&&!rocketArenaOn()) {
@@ -654,6 +656,11 @@ void Game::updatePvpBots(float dt) {
                 e.presentation.flags=WP_MELEE;e.presentation.actionU=(int)(1000*(1-e.attackT/.55f));
                 continue;
             }
+        }
+        if(pvpEvolutionOn()) {
+            const float size=bot->alive?evoFunBodyScale(bot->id):1.f;e.scale*=size/e.funScale;e.funScale=size;e.headScale=bot->alive?evoFunHeadScale(bot->id):1.f;
+            if(evoFunFx(bot->id,EFX_AMMO)&&!w.reloading)w.mag=std::max(w.mag,2);
+            if(evoFunBotSlap(e,*bot,tracking?target:nullptr,nearest,facing,skill.meleeHit,dt))continue;
         }
         if(def.kind==1){
             if(e.attackT>0){

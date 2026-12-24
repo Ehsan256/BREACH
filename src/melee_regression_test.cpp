@@ -67,7 +67,7 @@ int runMeleeRegressionTests(Game&) {
     check("remote finalist actually equips the current named katana",c.curWeapon==W_KATANA&&W_KATANA!=W_SPAS);
     c.weapons[W_KATANA].switchTimer=0;c.pvpDroneLaunchT=0;
     swing(c);
-    check("ordinary remote katana applies its 85 damage on all three peers",agree(hid,15));
+    check("one remote Evolution katana hit leaves a healthy player at 40 on all three peers",agree(hid,40));
     swing(c);
     check("real final katana kill finishes Evolution on host shooter and observer",
         h.pvpm.over&&c.pvpm.over&&o.pvpm.over&&h.pvpm.winnerPlayer==cid&&c.pvpm.winnerPlayer==cid&&o.pvpm.winnerPlayer==cid);

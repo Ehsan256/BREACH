@@ -49,8 +49,8 @@ ModeGuide modeGuide(int game, int pvp) {
             "Your team scores every second it is alone in the zone. After a while the zone moves to another place.",
             "Leave early for the next zone. Whoever arrives first gets to defend."};
         case PVP_EVOLUTION: return {"Work through every gun, then finish with a katana kill.",
-            "Each kill gives you the next gun. Everyone climbs the same random ladder, and dying never costs you a gun.",
-            "Three deaths without a kill make your reloads faster. You are never out of it."};
+            "Each kill gives you the next gun of a shared random ladder. Dying costs nothing, unless it is a melee slap: that sends you back one gun. The host can switch slaps, mystery boxes and boosts off.",
+            "The katana needs two clean hits, and nobody can take it away from you. Three deaths on one gun make your reloads faster."};
         case PVP_WW2: return {"Allies against Axis. First team to the kill limit wins.",
             "You carry three period weapons of your side: a rifle, a submachine gun and a pistol, plus grenades and smoke.",
             "Rifles win across the square. Switch to the submachine gun before you enter a house."};

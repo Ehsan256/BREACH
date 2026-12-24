@@ -88,9 +88,7 @@ void Game::evoRivalryPresent(const EvoRivalryEvent& e){
     if(pvpm.t-e.at>3||e.at-pvpm.t>1)return;
     evoRivalry.rival=e.killer==pvpLocalId()?e.victim:e.killer;
     if(!e.kind)return;
-    evoRivalry.card=e;evoRivalry.cardUntil=gameTime+2.6f;
-    audio.play(e.kind==2?SND_POWERUP:SND_UI,.48f,0,e.kind==2?.85f:1.15f);
-    audio.play(SND_EQUIP,.3f,0,.75f);
+    evoRivalry.card=e;evoRivalry.cardUntil=gameTime+2.6f;          // what is said about it: evolution_messages.cpp
 }
 void Game::evoRivalryOnKill(int killer,int victim,int event){
     if(!pvpEvolutionOn()||(net.active()&&!net.isHost()))return;
@@ -121,34 +119,17 @@ void Game::evoRivalryUpdate(float dt){
 }
 void Game::evoRivalryDrawHud(){
     if(!pvpEvolutionOn()||pvpm.over)return;
-    const float u=hudUi((float)width,(float)height),cx=width*.5f;
+    const float u=hudUi((float)width,(float)height);
     const auto pair=evoRivalry.duels.find(key(pvpLocalId(),evoRivalry.rival));
     if(pair!=evoRivalry.duels.end()){
         const auto& d=pair->second;const auto layout=hudLayout((float)width,(float)height);
         const float x=layout[HE_TEAMMATES].x,y=layout[HE_TEAMMATES].y+112*u,w=layout[HE_TEAMMATES].w;
         const int us=d.a==pvpLocalId()?d.ak:d.bk,them=d.a==pvpLocalId()?d.bk:d.ak;
         hud.rect(x,y,w,47*u,{.025f,.035f,.06f,.84f});hud.rect(x,y,3*u,47*u,{1,.32f,.44f,.8f});
-        const std::string label="RIVAL / "+cleanName(pvpm,evoRivalry.rival);
+        const std::string label="LAST DUEL / "+cleanName(pvpm,evoRivalry.rival);
         hud.text(fontSmall,x+10*u,y+6*u,hudFit(.31f*u,fontSmall.measure(label,.31f*u),w-18*u),{.94f,.65f,.7f,1},label);
-        hud.text(fontSmall,x+10*u,y+23*u,.43f*u,{.95f,.96f,1,1},std::to_string(us)+"  :  "+std::to_string(them)+"   HEAD TO HEAD");
+        hud.text(fontSmall,x+10*u,y+23*u,.43f*u,{.95f,.96f,1,1},std::to_string(us)+"  :  "+std::to_string(them)+"   YOU AND THEM");
     }
-    const float left=evoRivalry.cardUntil-gameTime;if(left<=0)return;
-    const auto& e=evoRivalry.card;const bool won=e.killer==pvpLocalId();
-    const float age=2.6f-left,alpha=clampf(left/.4f,0,1),entrance=1-std::exp(-age*14);
-    const Vec4 tint=e.kind==2?Vec4(1,.19f,.35f,alpha):Vec4(1,.67f,.16f,alpha);
-    const float y=height*.25f-22*u*(1-entrance),w=360*u*entrance;
-    hud.rect(cx-w*.5f,y,w,72*u,{.025f,.009f,.025f,.88f*alpha});
-    hud.line(cx-w*.5f,y,cx+w*.5f,y,3*u,tint);hud.line(cx-w*.5f,y+72*u,cx+w*.5f,y+72*u,1*u,tint);
-    for(int i=0;i<12;i++){
-        const float side=i&1?1.f:-1.f,x=cx+side*(184+age*(27+i*7))*u,yy=y+8*u+(i/2)*10*u;
-        hud.line(x,yy,x+side*12*u,yy-6*u,2*u,{tint.x,tint.y,tint.z,alpha*clampf(1-age,0,1)});
-    }
-    const std::string title=e.kind==2?(won?"REVENGE":"RIVAL STRIKES BACK"):(won?"DOMINATION":"NEMESIS ALERT");
-    const float scale=hudFit(.60f*u,fontBig.measure(title,.60f*u),332*u);
-    hud.text(fontBig,cx-fontBig.measure(title,scale)*.5f,y+8*u,scale,tint,title);
-    const std::string label=cleanName(pvpm,evoRivalry.rival)+"  /  "+(e.kind==2?"STREAK BROKEN":"3 UNANSWERED KILLS");
-    const float small=hudFit(.34f*u,fontSmall.measure(label,.34f*u),330*u);
-    hud.text(fontSmall,cx-fontSmall.measure(label,small)*.5f,y+55*u,small,{1,.92f,.88f,alpha},label);
 }
 void Game::evoRivalryDrawAwards(){
     if(!pvpEvolutionOn()||!pvpm.over)return;
