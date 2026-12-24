@@ -160,9 +160,9 @@ Tune tuneFor(int w) {
             {W_KAR98,.80f,{0,0,0},0,0,0},
             {W_ARSENAL_SR_01,.78f,{0,0,0},.25f},{W_ARSENAL_SR_02,.76f,{0,0,0},.25f},{W_ARSENAL_SR_04,.78f,{0,0,0},.25f},
             {W_ARSENAL_SR_05,.78f,{0,0,0},.25f},{W_ARSENAL_SR_06,.72f,{0,0,0},.25f},{W_EXP_BLACKFIN,.80f,{0,0,0},.25f},
-            {W_ARSENAL_LMG_01,.75f,{0,0,0},.27f},{W_ARSENAL_LMG_02,.72f,{0,0,0},.27f},{W_ARSENAL_LMG_03,.80f,{0,0,0},.27f},
-            {W_ARSENAL_LMG_05,.75f,{0,0,0},.27f},{W_ARSENAL_LMG_06,.73f,{0,0,0},.27f},
-            {W_ARSENAL_SP_02,.72f,{0,0,0},.27f},{W_ARSENAL_SP_04,.76f,{0,0,0},.27f}};
+            {W_ARSENAL_LMG_01,.75f,{0,0,0},.27f},{W_ARSENAL_LMG_02,.72f,{0,0,0},.27f},{W_ARSENAL_LMG_03,.80f,{0,.038f,-.030f},.27f},
+            {W_ARSENAL_LMG_05,.75f,{0,.026f,0},.27f},{W_ARSENAL_LMG_06,.73f,{0,0,0},.27f},
+            {W_ARSENAL_SP_02,.72f,{0,0,0},.27f},{W_ARSENAL_SP_04,.76f,{0,.044f,-.030f},.27f}};
         for(const auto& row:heavy)if(row.weapon==w) {
             t.hip+=rightSock(w).H*(t.scale-row.scale)+row.hip;
             if(isArsenalWeapon(w)) {
@@ -188,7 +188,7 @@ Tune tuneFor(int w) {
             {W_TRIDENT,.74f,{-.005f,.012f,.010f},.14f,-.250f,.132f},{W_ATLAS,.76f,{0,0,0},.14f,-.340f,.108f},
             {W_FRONTIER,.82f,{0,0,0},.34f,-.550f,.068f},{W_COACH,.76f,{.01f,-.012f,-.045f},.32f,-.430f,.059f},
             {W_ARSENAL_AR_02,.80f,{-.008f,.018f,.018f},.25f},{W_ARSENAL_AR_03,.80f,{-.005f,.012f,.010f},.26f},{W_ARSENAL_AR_04,.80f,{-.008f,.018f,.018f},.25f},
-            {W_ARSENAL_AR_06,.80f,{-.008f,.018f,.018f},.25f},{W_ARSENAL_AR_08,.78f,{-.008f,.018f,.018f},.25f},{W_ARSENAL_AR_09,.80f,{0,0,0},.25f},
+            {W_ARSENAL_AR_06,.80f,{-.008f,.032f,.018f},.25f},{W_ARSENAL_AR_08,.78f,{-.008f,.018f,.018f},.25f},{W_ARSENAL_AR_09,.80f,{0,0,0},.25f},
             {W_ARSENAL_SMG_03,.82f,{-.012f,.034f,.025f},.25f},{W_ARSENAL_SMG_05,.74f,{-.012f,.034f,.025f},.25f},{W_ARSENAL_SMG_06,.78f,{-.012f,.034f,.025f},.25f},
             {W_ARSENAL_SG_02,.80f,{-.005f,.012f,.010f},.26f},{W_ARSENAL_SG_03,.76f,{0,0,0},.26f},{W_ARSENAL_SG_04,.74f,{-.005f,.012f,.010f},.26f},
             {W_ARSENAL_SG_05,.78f,{-.008f,.018f,.018f},.28f},{W_ARSENAL_SG_06,.74f,{-.008f,.018f,.018f},.26f},
@@ -212,6 +212,7 @@ Tune tuneFor(int w) {
         t.ads.y *= k; t.ads.z = (t.ads.z + .25f) * k - .25f; t.scale = .58f;
         t.hip += Vec3(.045f, -.03f, -.05f);
     }
+    if (w == W_HELION) t.hip.y += .012f;   // keeps the firing hand in view
     // big, close framing (CoD / Battlefield style): gun pulled toward the camera and into the lower right; the ADS pose is untouched
     if (w == W_KATANA) t.hip.z += 0.05f;
     else t.hip += Vec3(-0.05f, (w == W_DEAGLE || w==W_MARSHAL||w==W_FLINTKNOCK||isArsenalHandgun(w)) ? 0.085f : 0.03f, 0.17f);
@@ -381,9 +382,10 @@ const Geo& geoFor(int w) {
         g[W_ARSENAL_SR_03].gripL.z+=.10f;
         g[W_ARSENAL_SR_05].gripL.z+=.10f;
         g[W_ARSENAL_SR_06].gripL.z+=.18f;
+        g[W_ARSENAL_SP_04].gripL.z+=.05f;   // still on its fore-end block; lets the gun sit further from the eye
         for(int w=W_ARSENAL_LMG_01;w<=W_ARSENAL_LMG_06;w++) {
             const bool drum=w==W_ARSENAL_LMG_03;
-            if(!drum)g[w].gripL.z+=.15f;
+            g[w].gripL.z+=drum?.05f:.15f;
             g[w].grabP=g[w].seat+Vec3(lmgMagazineContactX(w),0,0);
         }
         g[W_KESTREL].gripL={0,-.015f,-.66f};g[W_KESTREL].muzzle={0,.012f,-.94f};

@@ -305,6 +305,7 @@ ArsenalModel rifle(int number,int lod) {
         auto& m=arPart(out,"Body_Main",ARS_METAL).mesh;
         slab(m,{{rear,.030f},{front,.030f},{front,-.018f},{mz-.046f,-.030f},{mz+.046f,-.030f},{gz+.040f,-.034f},{rear+.004f,-.012f}},half,blued,.003f);
         extrude(m,Mat4(),{Sec(rear+.002f,.0175f,.014f,0,.036f,2.4f),Sec(rear-.018f,.0212f,.024f,0,.036f,2.4f),Sec(front+.09f,.0212f,.024f,0,.036f,2.4f),Sec(front+.075f,.0195f,.020f,0,.036f,2.4f)},24,blued*1.12f,.24f);
+        slab(m,{{mz-.045f,-.012f},{mz+.045f,-.012f},{mz+.042f,-.066f},{mz-.043f,-.066f}},.0212f,blued,.004f);   // magazine well: the magazine sits in it
         box(m,{0,.041f,front+.034f},{.036f,.040f,.078f},blued,.004f);   // rear sight block
         ejectionPort(m,g,half,blued);
         if(lod<2)for(int side:{-1,1}) {

@@ -76,6 +76,11 @@ void stock(MeshBuilder* b,int w) {
     Vec3 f=furniture(w);
     barrel(b[0],.008f,-.39f,-.16f,.019f,dark);
     for(int s:{-1,1}) {
+        if(w==W_SANDSTORM) {   // closed triangle from the buffer tube to the foot of the butt pad
+            bar(b[1],Vec3(s*.024f,.006f,-.30f),Vec3(s*.024f,-.108f,-.046f),.013f,f);
+            bar(b[1],Vec3(s*.024f,-.108f,-.046f),Vec3(s*.024f,.006f,-.050f),.011f,f);
+            continue;
+        }
         bar(b[1],Vec3(s*.024f,.008f,-.30f),Vec3(s*.024f,-.075f,-.07f),.014f,f);
         bar(b[1],Vec3(s*.024f,-.075f,-.07f),Vec3(s*.024f,-.115f,-.31f),.012f,f);
     }
@@ -102,6 +107,10 @@ void handguard(MeshBuilder* b,int w,float end) {
     for(float z=start;z>end;z-=.065f) for(int s:{-1,1}) {
         box(b[1],Vec3(s*.045f,0,z),Vec3(.009f,.068f,.020f),f);
         screw(b[0],s*.051f,0,z,.0032f);
+    }
+    if(w==W_SANDSTORM) {       // cover plate and riser carry the top rail
+        box(b[1],Vec3(0,.041f,(start+end)*.5f),Vec3(.088f,.012f,start-end),f);
+        box(b[0],Vec3(0,.055f,(start+end)*.5f),Vec3(.032f,.024f,start-end),dark);
     }
     rail(b[0],.069f,-.71f,end);
     box(b[2],Vec3(0,-.045f,(start+end)*.5f),Vec3(.046f,.014f,start-end),rubber);
@@ -258,8 +267,8 @@ void buildSignatureWeapon(int w,MeshBuilder* b) {
         tubeZ(b[0],.170f,-.395f,-.425f,.0300f,.005f,steel*.8f);
         tubeZ(b[0],.170f,-.755f,-.785f,.0315f,.007f,dark);
         tubeZ(b[0],.170f,-.78f,-.885f,.0375f,.005f,dark);tubeZ(b[0],.170f,-.882f,-.888f,.0385f,.006f,steel);
-        cyl(b[0],basisZ(Vec3(0,0,-.60f),Vec3(0,1,0)),.193f,.217f,.0155f,steel,24,.002f);
-        cyl(b[0],basisZ(Vec3(0,.170f,-.60f),Vec3(1,0,0)),.024f,.047f,.0145f,steel,24,.002f);
+        cyl(b[0],basisZ(Vec3(0,0,-.60f),Vec3(0,1,0)),.196f,.217f,.0155f,steel,24,.002f);
+        cyl(b[0],basisZ(Vec3(0,.170f,-.60f),Vec3(1,0,0)),.026f,.047f,.0145f,steel,24,.002f);
     }
     if(heavy||sniper) for(int s:{-1,1}) {
         bar(b[0],Vec3(s*.034f,-.045f,end+.04f),Vec3(s*.045f,-.074f,end-.20f),.009f,steel);

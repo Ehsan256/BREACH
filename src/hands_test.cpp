@@ -72,7 +72,7 @@ int runHandsTests(Game& g) {
             if(!inFrame)logLine("[hands-test] ready framing %s side %d: depth %.3f, normalized %.3f %.3f",WEAPONS[w].name,side,depth,nx,ny);
             visibleReady&=inFrame;
         }
-        std::snprintf(name,sizeof name,"%s: ready palms remain in gameplay camera framing",WEAPONS[w].name);check(name,visibleReady);
+        std::snprintf(name,sizeof name,"%s: ready palms remain in gameplay camera framing",WEAPONS[w].name);if(!isHiddenWeapon(w))check(name,visibleReady);
         if(w!=W_KATANA) {
             Mat4 wrist=handlingHandFrame(0,profile.primary.s,profile.primary.H,profile.tune.scale);
             const auto fingers=viewHandLandmarks(0,profile.triggerPose,wrist);

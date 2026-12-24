@@ -55,7 +55,7 @@ void buildArsenalAction(MeshBuilder& mesh,int weapon,int lod) {
     for(const auto& part:model(weapon,lod).parts)if(part.material!=ARS_GLASS&&arsenalPartIsAction(arsenalWeaponSpec(weapon),part.name))appendArsenalPart(mesh,part);
 }
 void buildArsenalComplete(int weapon,MeshBuilder* slots,int lod) {
-    for(const auto& part:model(weapon,lod).parts)if(part.material!=ARS_GLASS)appendArsenalPart(slots[part.material],part);
+    for(const auto& part:model(weapon,lod).parts)if(part.material!=ARS_GLASS&&!(part.name=="Magazine"&&isTubeFedShotgun(weapon)))appendArsenalPart(slots[part.material],part);   // a tube gun's shell is only in the hand while loading
 }
 
 void buildArsenalLoader(MeshBuilder& mesh,int weapon) {

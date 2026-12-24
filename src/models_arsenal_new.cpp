@@ -76,6 +76,7 @@ void buildViper(ArsenalModel& out,const ArsenalGeometry& g,int lod){
         auto& m=arPart(out,"Body_Main",ARS_POLYMER).mesh;
         extrude(m,Mat4(),{Sec(-.140f,.0135f,.0130f,0,-.0080f,4),Sec(-.155f,.0150f,.0170f,0,-.0110f,4),Sec(-.300f,.0155f,.0190f,0,-.0130f,4),Sec(-.318f,.0150f,.0150f,0,-.0090f,4),Sec(-.425f,.0145f,.0140f,0,-.0080f,4),Sec(-.440f,.0125f,.0115f,0,-.0070f,4)},20,polymer,.24f);
         for(int i=0;i<3;i++)arBlock(m,{0,-.0235f,-.350f-i*.026f},{.024f,.0060f,.013f},polymer*.8f,.0010f);      // accessory rail
+        arBlock(m,{0,.006f,-.290f},{.021f,.014f,.270f},steel,.0015f);                                           // frame rails the slide runs on
         arBlock(m,{0,-.006f,-.139f},{.026f,.010f,.022f},polymer,.004f);                                         // beavertail
         arBlock(m,{g.charge.x+.018f,g.charge.y,g.charge.z},{.006f,.0085f,.034f},edge,.0015f);                   // slide stop
         arBlock(m,{g.charge.x+.0135f,g.charge.y+.0012f,g.charge.z+.012f},{.007f,.0055f,.010f},edge,.0012f);
@@ -173,7 +174,7 @@ void buildTriad(ArsenalModel& out,const ArsenalGeometry& g,int lod){
     rail(arPart(out,"Top_Rail",ARS_METAL).mesh,.052f,g.opticRail.y,rear-.010f,nose+.030f,lod);
     {
         auto& m=arPart(out,"Stock",ARS_POLYMER).mesh;
-        cyl(m,T(0,.024f,0),-.070f,rear+.012f,.0155f,steel,20,.001f,.24f);
+        cyl(m,T(0,.024f,0),rear-.012f,-.070f,.0155f,steel,20,.001f,.24f);
         extrude(m,Mat4(),{Sec(-.012f,.0220f,.0190f,0,.030f,4),Sec(-.090f,.0230f,.0200f,0,.031f,4),Sec(-.178f,.0210f,.0190f,0,.029f,4),Sec(-.190f,.0190f,.0170f,0,.028f,4)},18,sand,.26f);
         extrude(m,Mat4(),{Sec(-.012f,.0165f,.0580f,0,-.028f,4),Sec(-.034f,.0165f,.0560f,0,-.026f,4),Sec(-.050f,.0150f,.0500f,0,-.022f,4)},16,sand,.26f);
         arStrut(m,{0,-.066f,-.040f},{0,.012f,-.168f},.0090f,sand);

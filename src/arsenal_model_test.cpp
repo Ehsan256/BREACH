@@ -76,7 +76,7 @@ int runArsenalModelTests() {
         const auto& geometry=arsenalGeometry(number);size_t previous=size_t(-1);
         for(int lod=0;lod<3;lod++) {
             const auto& model=arsenalModel(number,lod);std::set<std::string> names;size_t triangles=0;
-            std::vector<AABB> bounds;
+            std::vector<AABB> bounds;std::vector<std::string> boundNames;
             Vec3 low(1e9f),high(-1e9f);
             for(const auto& part:model.parts) {
                 const bool before=valid;
@@ -96,7 +96,7 @@ int runArsenalModelTests() {
                 }
                 if(part.name=="Magazine"||part.name=="Cylinder_Crane"){const bool seat=length2(part.local.transformPoint({})-geometry.magazineSeat)<1e-10f;if(!seat)logLine("[arsenal-art] magazine off its seat: %s LOD%d",geometry.code,lod);anchors&=seat;}
                 triangles+=part.mesh.indices.size()/3;
-                bounds.push_back(bound);
+                if(!(part.name=="Magazine"&&number>=19&&number<=24&&number!=22))bounds.push_back(bound),boundNames.push_back(part.name);   // the loose shell of a tube gun is only drawn in the loading hand
                 if(before&&!valid)logLine("[arsenal-art] invalid geometry: %s LOD%d %s",geometry.code,lod,part.name.c_str());
             }
             std::vector<bool> reached(bounds.size(),false);reached[0]=true;
@@ -111,7 +111,7 @@ int runArsenalModelTests() {
                     const auto &a=bounds[i],&b=bounds[j];
                     gap=std::min(gap,length(Vec3(axis(a.mn.x,a.mx.x,b.mn.x,b.mx.x),axis(a.mn.y,a.mx.y,b.mn.y,b.mx.y),axis(a.mn.z,a.mx.z,b.mn.z,b.mx.z))));
                 }
-                connected=false;logLine("[arsenal-art] disconnected bounds: %s LOD%d %s, %.1f mm from the rest",geometry.code,lod,model.parts[i].name.c_str(),gap*1000);
+                connected=false;logLine("[arsenal-art] disconnected bounds: %s LOD%d %s, %.1f mm from the rest",geometry.code,lod,boundNames[i].c_str(),gap*1000);
             }
             auto expected=required;if((number!=2&&number!=6&&number!=11&&number!=13&&number!=16&&number!=19&&number!=20&&number!=23&&number<37)||number==42||number>=47){expected.insert("Optic");if(lod==0)expected.insert("Optic_Lens");}
             if(number==6){expected.erase("Top_Rail");expected.insert("Retaining_Bands");}

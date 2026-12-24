@@ -188,7 +188,7 @@ try {
         if($ExtraEnvironment){$settings+=';'+$ExtraEnvironment}
         if($case.Preview){$settings+=";MW4_ARMORY_PREVIEW=$($case.Weapon);MW4_ARMORY_PREVIEW_VARIANT=$($case.Variant)"}
         if($case.World){$settings+=";MW4_FACEWEAPON=$($case.Weapon);MW4_FACEDIST=$($WorldDistance.ToString([Globalization.CultureInfo]::InvariantCulture));MW4_FACEYAW=1.2;MW4_FACEPOSE=$($case.WorldPose);MW4_VMHIDE=gun,left,right,sleeve"}
-        $weapon=[int]$case.Weapon;$operator=if($weapon -ge 10 -and $weapon -le 13){$weapon-10}else{0}
+        $weapon=[int]$case.Weapon;$operator=if($weapon -ge 9 -and $weapon -le 12){$weapon-9}else{0}
         $modeArgs=if($case.Probe){'--mode 1 --map 20'}elseif($weapon -ge 14 -and $weapon -le 19){if($weapon -ge 17){'--mode 1 --pvp-mode 7 --map 24 --team red'}else{'--mode 1 --pvp-mode 7 --map 24 --team blue'}}else{"--mode 2 --map $Map"}
         if($case.World){$modeArgs="--mode 0 --map $Map"}
         $staticFlag=if($case.Fire){''}else{'--static'}
