@@ -3148,6 +3148,7 @@ void Game::enterDeadState() {
     player.deathTimer=0;
     state=ST_DEAD;
     captureMouse(false);
+    for(auto& w:weapons)weaponBurstCancel(w);          // a held charge or a half burst dies with the player
     if(deadPause)clearGameplayInput();
     // Killed while Change Class was open over a live match: the same editor carries on as the death editor.
     if(deadPause&&mu.pausePage==2){deathLoadoutOpen=true;armoryUi.resumeOnClose=false;}

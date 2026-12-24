@@ -1234,10 +1234,10 @@ void Game::updateViewmodel(float dtIn) {
             tune.ads.y=-.225f*tune.scale;
             tune.ads.z=-.30f+.330f*tune.scale;
         } else if(wi==W_RPG) {
-            // Align the real front post while keeping the rear exhaust fully
-            // in front of the near plane at every framing preset.
+            // Align the real front post. The flared exhaust starts at model z .17:
+            // keep all of it behind the near plane, or it fills the screen as a ring.
             tune.ads.y=-.1315f*tune.scale;
-            tune.ads.z=-.055f-.324f*tune.scale;
+            tune.ads.z=-.011f-.17f*tune.scale;
         }
         // the projection keeps a fixed vertical FOV, so the same view-space x lands at a different screen fraction per aspect ratio:
         // scale the hip x with the aspect (16:9 = 1) and keep the gun at the same place across 4:3, 16:10 and 21:9

@@ -116,7 +116,7 @@ Tune tuneFor(int w) {
     // The model origin sits between the hands; pos is chosen so the pommel hand is low right and the tip clears the crosshair.
     else if (w == W_KATANA) t = {Vec3(0.25f, -0.36f, -0.46f), Vec3(0.25f, -0.36f, -0.46f), 1.0f, 0.20f, 0.12f, 0.70f};   // (Tune order: scale, rotY, rotZ, rotX)
     else if (w == W_SPAS) t = {Vec3(0.35f, -0.33f, -0.62f), Vec3(0.0f, -0.0730f, -0.054f), 0.88f, 0.30f, -0.04f, 0.0f};     // SPAS-12: post top y 0.082
-    else if (w == W_M320) t = {Vec3(0.35f, -0.33f, -0.64f), Vec3(0.0f, -0.0790f, 0.024f), 0.90f, 0.30f, -0.04f, 0.0f};      // M320: leaf sight top y 0.088
+    else if (w == W_M320) t = {Vec3(0.35f, -0.33f, -0.64f), Vec3(0.0f, -0.1134f, -0.040f), 0.90f, 0.30f, -0.04f, 0.0f};     // M320: leaf sight top y 0.126
     else if (w == W_MP7) t = {Vec3(0.30f, -0.295f, -0.50f), Vec3(0.0f, -0.0870f, -0.070f), 1.0f, 0.24f, -0.03f, 0.0f};      // MP7: enlarged red dot axis y 0.087
     else if (w == W_AK) t = {Vec3(0.345f, -0.33f, -0.63f), Vec3(0.0f, -0.0810f, 0.263f), 0.88f, 0.30f, -0.045f, 0.0f};    // AK-47: post top y 0.092
     else if (w == W_DEAGLE) t = {Vec3(.255f, -.278f, -.50f), Vec3(0, -.0935f, -.135f), 1.0f, .16f, -.045f, .015f}; // steel hand cannon; sight axis unchanged
@@ -173,6 +173,12 @@ Tune tuneFor(int w) {
             } else t.ads={0,-row.sightY*row.scale,-row.eye-row.sightZ*row.scale};
             t.scale=row.scale;
         }
+    }
+    // new guns and launchers
+    if (w == W_EXP_FUSEBOX) {   // a small single-shot: drawn smaller and lower right, sight line kept on the view axis
+        const float k = .58f / t.scale;
+        t.ads.y *= k; t.ads.z = (t.ads.z + .25f) * k - .25f; t.scale = .58f;
+        t.hip += Vec3(.045f, -.03f, -.05f);
     }
     // big, close framing (CoD / Battlefield style): gun pulled toward the camera and into the lower right; the ADS pose is untouched
     if (w == W_KATANA) t.hip.z += 0.05f;
@@ -601,7 +607,7 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
                 p.geometry.muzzle={0,.04f,-1.045f};p.foregrip={0,-.09f,-.64f};
                 // The front grip and rear exhaust must both fit between the
                 // fixed shoulder reach and camera near plane in full ADS.
-                p.tune.scale=.55f;p.tune.ads={0,-.1315f*.55f,-.055f-.324f*.55f};
+                p.tune.scale=.55f;p.tune.ads={0,-.1315f*.55f,-.011f-.17f*.55f};
             }
             // Fit the trigger finger to this weapon's actual trigger rather
             // than pulling the same generic fist on every firearm.

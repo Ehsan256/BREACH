@@ -569,9 +569,10 @@ void buildM320(MeshBuilder* b) {
     auto& MT = b[VMM_METAL]; auto& TN = b[VMM_TAN]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
     Vec3 black = BLACK, metal = METAL;
     // stock + receiver
-    exz(TN, {Sec(0.02f, .030f, .070f, 0, -0.012f, 3.0f), Sec(0.10f, .030f, .060f, 0, -0.008f, 3.0f), Sec(0.22f, .028f, .048f, 0, -0.002f, 3.0f),
+    // The stock stays low: it lies right under the eye when aiming.
+    exz(TN, {Sec(0.02f, .024f, .052f, 0, -0.034f, 3.0f), Sec(0.10f, .024f, .046f, 0, -0.026f, 3.0f), Sec(0.22f, .026f, .042f, 0, -0.008f, 3.0f),
              Sec(0.32f, .028f, .044f, 0, 0.0f, 3.0f)}, TANC * 0.85f, 20);
-    pil(BK, Vec3(0, -0.010f, -0.012f), Vec3(0.064f, 0.130f, 0.020f), black, 0.008f, 3.4f);
+    pil(BK, Vec3(0, -0.034f, -0.012f), Vec3(0.050f, 0.108f, 0.020f), black, 0.008f, 3.4f);
     exz(BK, {Sec(0.30f, .036f, .050f, 0, 0.004f, 3.2f), Sec(0.33f, .040f, .054f, 0, 0.004f, 3.2f), Sec(0.50f, .040f, .054f, 0, 0.004f, 3.2f),
              Sec(0.535f, .036f, .050f, 0, 0.004f, 3.2f)}, black, 22);
     pil(MT, Vec3(0.041f, 0.010f, -0.43f), Vec3(0.008f, 0.040f, 0.060f), metal, 0.003f, 3.2f);          // latch
@@ -582,10 +583,10 @@ void buildM320(MeshBuilder* b) {
     pil(BK, Vec3(0, -0.062f, -0.43f), Vec3(0.038f, 0.034f, 0.12f), black, 0.008f, 3.2f);
     tube(BK, {Vec3(0, -0.064f, -0.50f), Vec3(0, -0.100f, -0.488f), Vec3(0, -0.108f, -0.440f), Vec3(0, -0.074f, -0.412f)},
          {0.0045f, 0.0045f, 0.0045f, 0.0045f}, black, 8);
-    // flip-up leaf sight on the receiver (rear of the sight line, top y 0.082)
+    // flip-up leaf sight on the receiver (rear of the sight line, top y 0.126)
     pil(BK, Vec3(0, 0.060f, -0.36f), Vec3(0.030f, 0.012f, 0.050f), black, 0.003f, 3.2f);
-    pil(BK, Vec3(0.011f, 0.073f, -0.36f), Vec3(0.007f, 0.030f, 0.012f), black, 0.002f, 3.0f);
-    pil(BK, Vec3(-0.011f, 0.073f, -0.36f), Vec3(0.007f, 0.030f, 0.012f), black, 0.002f, 3.0f);
+    pil(BK, Vec3(0.011f, 0.092f, -0.36f), Vec3(0.006f, 0.068f, 0.010f), black, 0.002f, 3.0f);
+    pil(BK, Vec3(-0.011f, 0.092f, -0.36f), Vec3(0.006f, 0.068f, 0.010f), black, 0.002f, 3.0f);
     // right hand on the pistol grip
     Vec3 hole(0.002f, -0.112f, -0.380f);
     Vec3 armD = normalize(Vec3(0.40f, -0.36f, 0.84f));
@@ -600,7 +601,7 @@ void buildM320Barrel(MeshBuilder& m) {
     cylz(m, 0, 0.006f, -0.01f, -0.06f, 0.0345f, metal, 24, 0.004f);                           // breech block
     cylz(m, 0, 0.006f, -0.395f, -0.42f, 0.0320f, black, 24, 0.004f);                           // muzzle collar
     pil(m, Vec3(0, 0.036f, -0.20f), Vec3(0.016f, 0.010f, 0.30f), black, 0.003f, 3.4f);        // top rail
-    pil(m, Vec3(0, 0.058f, -0.385f), Vec3(0.010f, 0.044f, 0.014f), black, 0.003f, 3.0f);      // front post (top y ~0.082)
+    pil(m, Vec3(0, 0.079f, -0.385f), Vec3(0.007f, 0.086f, 0.012f), black, 0.002f, 3.0f);      // front post (top y ~0.126)
     // vertical foregrip under the barrel (the left hand holds it)
     pil(m, Vec3(0, -0.062f, -0.20f), Vec3(0.034f, 0.090f, 0.040f), black, 0.010f, 3.2f);
     pil(m, Vec3(0, -0.020f, -0.20f), Vec3(0.030f, 0.020f, 0.07f), metal, 0.005f, 3.2f);

@@ -513,11 +513,11 @@ void Game::updatePvpBots(float dt) {
         }
         if(aimed&&(!ballObjective||ballShotReady)&&nearest<def.range&&e.reaction<=0&&w.cooldown<=0&&!w.reloading) {
             if(w.mag<=0){reloadStart(w,wi);audio.playAt(SND_MAG_OUT,e.pos,cameraPos(),cameraRight(),.25f);}
-            else {
+            else if(!isChargeWeapon(wi)||(w.charge+=dt)>=CHARGE_FULL_TIME) {
+                w.charge=0;
                 pvpm.noteFire(bot->id,false,false);w.mag--;w.cooldown=weaponShotCooldown(w,wi,def.rpm);
                 if(rocketArenaOn()){w.cooldown=rocketRiotFireInterval();if(instantRiot)w.mag=1;}
                 if(!isBurstWeapon(wi))w.cooldown=std::max(.12f,w.cooldown);
-                if(isChargeWeapon(wi))w.cooldown+=CHARGE_FULL_TIME;        // bots always wait for a full charge
                 e.muzzleFlash=.075f;e.presentation.shot++;
                 const bool scoped=def.kind==0&&def.optic==2;
                 const float error=aimError*(scoped?.6f:1.f);
@@ -597,7 +597,7 @@ void Game::updatePvpBots(float dt) {
         }
         e.presentation.flags=(target?WP_AIM:0)|(w.reloading?WP_RELOAD:0)|(w.rl.empty?WP_EMPTY:0)|(w.cooldown>0?WP_FIRE:0);
         const float shotInterval=std::max(.001f,60.f/def.rpm);
-        const float cooldownSpan=weaponShotSpan(wi,w.burstLeft,shotInterval)+(isChargeWeapon(wi)?CHARGE_FULL_TIME:0.f);
+        const float cooldownSpan=weaponShotSpan(wi,w.burstLeft,shotInterval);
         e.presentation.actionU=(int)(1000*clampf((cooldownSpan-w.cooldown)/shotInterval,0,1));
         e.presentation.phase=w.reloading?w.rl.phase:RP_NONE;
         if(e.presentation.phase>0)e.presentation.phaseU=(int)(1000*clampf((w.rl.t-reloadPhaseStart(w.rl,w.rl.phase))/std::max(.001f,w.rl.dur[w.rl.phase]),0,1));
