@@ -70,9 +70,9 @@ float pvpEvolutionDamageMultiplier(int weapon,float distance) {
     // Smooth falloff avoids an abrupt lethality cliff at the close-range edge.
     return 5.f-4.f*smoothstepf(6.f,12.f,std::max(0.f,distance));
 }
-bool pvpEvolutionAcceptBurst(PvpEvolutionRun& run,int life,float now) {
+bool pvpEvolutionAcceptBurst(PvpEvolutionRun& run,int life,float now,int weapon) {
     if(run.burstLife!=life||run.burstAt<0){run.burstLife=life;run.burstTokens=3;run.burstAt=now;}
-    const float cadence=3.f/(2.f*60.f/WEAPONS[W_TRIDENT].rpm+.24f);
+    const float cadence=weaponBurstCadence(weapon);
     run.burstTokens=std::min(3.f,run.burstTokens+std::max(0.f,now-run.burstAt)*cadence);
     run.burstAt=std::max(run.burstAt,now);
     if(run.burstTokens<1.f-.001f)return false;

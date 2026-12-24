@@ -64,8 +64,9 @@ const RightSock& rightSock(int w) {
         t[W_FRONTIER].H={0,-.075f,-.36f};
         t[W_COACH].H={0,-.080f,-.34f};
         t[W_MARSHAL]=pistol;t[W_MARSHAL].H={0,-.105f,-.19f};
-        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<ARSENAL_END;w++){t[w]=t[W_M4];t[w].H=arsenalGeometry(arsenalWeaponSpec(w)).primaryGrip;}
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)if(isArsenalWeapon(w)){t[w]=t[W_M4];t[w].H=arsenalGeometry(arsenalWeaponSpec(w)).primaryGrip;}
         t[W_FLINTKNOCK]=pistol;t[W_FLINTKNOCK].H={0,-.105f,-.19f};
+        t[W_VIPER9]=pistol;
         for(int w=PRE_ARSENAL_WEAPON_COUNT;w<ARSENAL_END;w++)if(isArsenalRevolver(w)) {
             t[w]=pistol;t[w].H=arsenalGeometry(arsenalWeaponSpec(w)).primaryGrip;t[w].s.a={0,1,0};t[w].s.radius=w==W_ARSENAL_RV_03?.035f:w==W_ARSENAL_RV_04?.024f:.027f;
         }
@@ -86,9 +87,10 @@ const HandSock& leftSock(int w) {
         t[W_DEAGLE] = pistol; t[W_DEAGLE].scale = 1.1f;
         t[W_MARSHAL]=pistol;
         t[W_FLINTKNOCK]=pistol;
-        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<ARSENAL_END;w++)if(isArsenalHandgun(w)){t[w]=pistol;t[w].a=rightSock(w).s.a;}
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)if(isArsenalHandgun(w)){t[w]=pistol;t[w].a=rightSock(w).s.a;}
         for(int w=W_ARSENAL_SP_01;w<=W_ARSENAL_SP_03;w++){t[w]={{0,std::cos(-.10f),std::sin(-.10f)},{1,0,0},0,0,1,HP_VGRIP};t[w].radius=.033f;}
         for(int w:{W_EXP_CHAINSAW,W_EXP_MANTICORE,W_EXP_FUSEBOX}){t[w]={{0,1,0},{1,0,0},0,0,1,HP_VGRIP};t[w].radius=.026f;}
+        t[W_SKIPJACK]={{0,1,0},{1,0,0},0,0,1,HP_VGRIP};t[W_SKIPJACK].radius=.024f;
         t[W_EXP_DOORBREAKER].preset=t[W_EXP_SAWBUCK].preset=HP_PUMP;
         t[W_ARSENAL_SP_04]={{0,0,-1},{0,1,0},0,0,1,HP_WRAP};t[W_ARSENAL_SP_04].radius=.045f;
         t[W_SPAS].preset = HP_PUMP;
@@ -288,7 +290,7 @@ const Geo& geoFor(int w) {
             g[w].slideTravel=0;g[w].roundsMag=w>=W_FRONTIER;
             g[w].restR={};g[w].seatTilt=0;
         }
-        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<ARSENAL_END;w++) {
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)if(isArsenalWeapon(w)) {
             const auto& d=arsenalGeometry(arsenalWeaponSpec(w));g[w]=isArsenalHandgun(w)?pistol:g[W_M4];
             g[w].gripL=d.supportGrip;g[w].muzzle=d.muzzle;g[w].eject=d.eject;g[w].seat=d.magazineSeat;
             g[w].grabP=d.magazineSeat+Vec3(0,-.018f,0);g[w].chargeP=d.charge;g[w].reach=isArsenalHandgun(w)?.70f:1.05f;
@@ -298,6 +300,8 @@ const Geo& geoFor(int w) {
             if(w==W_ARSENAL_SP_03)g[w].grabP=d.magazineSeat+Vec3(-.076f,0,0);
             if(w==W_ARSENAL_SP_04){g[w].grabP=d.magazineSeat+Vec3(-.050f,0,0);g[w].slideTravel=.006f;}
             if(isTubeFedShotgun(w)){g[w].roundsMag=true;g[w].grabP=d.magazineSeat;g[w].grabR={};}
+            if(w==W_VIPER9){g[w].seatTilt=0;g[w].grabP=d.magazineSeat+Vec3(0,-.943f,.333f)*.060f;g[w].grabR={};g[w].slideTravel=.040f;}   // the mesh carries the rake
+            if(w==W_SKIPJACK)g[w].grabP=d.magazineSeat+Vec3(-.034f,-.055f,0);
             if(isExpansionWeapon(w)){
                 g[w].slideTravel=isPumpWeapon(w)||isBoltActionWeapon(w)?0:w==W_EXP_FIREFLY?.038f:.060f;
                 if(isTopFedWeapon(w)){g[w].grabP=d.magazineSeat+Vec3(-.04f,.025f,0);g[w].grabR={0,0,0};}
@@ -456,6 +460,8 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             if(w==W_ARSENAL_SP_02){p.magazineContact={.067f,0,0};p.magazineSocket.n0={-1,0,0};p.magazineSocket.radius=.035f;}
             if(w==W_ARSENAL_SP_03){p.magazineContact={-.076f,0,0};p.magazineSocket.radius=.032f;p.magazinePose=handPreset(HP_CUP);}
             if(w==W_ARSENAL_SP_04){p.magazineContact={-.050f,0,0};p.magazineSocket.radius=.027f;}
+            if(w==W_VIPER9){p.magazineContact=Vec3(0,-.943f,.333f)*.060f;p.magazineSocket.a={0,.943f,-.333f};p.magazineSocket.radius=.018f;}
+            if(w==W_SKIPJACK){p.magazineContact={-.034f,-.055f,0};p.magazineSocket.radius=.030f;}
             if(isArsenalLmg(w)) {
                 p.magazineContact={lmgMagazineContactX(w),0,0};
                 p.magazineSocket.radius=w==W_ARSENAL_LMG_03?.032f:.028f;
@@ -652,7 +658,7 @@ HandlingActionGrip handlingChargeGrip(int weapon,float slide) {
     // forcing the wrist back through the forearm while racking the action.
     grip.on=true;grip.socket={{1,0,0},{0,-1,0},0,0,1,HP_BOLT};grip.socket.radius=.012f;
     grip.point=p.geometry.chargeP;
-    if(weapon==W_M4||weapon==W_DEAGLE) {
+    if(weapon==W_M4||weapon==W_DEAGLE||weapon==W_VIPER9) {
         // These controls are fixed receiver catches, not moving bolt handles.
         // Fingers rise to the left-side catch from below the receiver. The
         // opposite longitudinal axis put the wrist above the gun and made

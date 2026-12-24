@@ -737,7 +737,7 @@ int Game::runReloadTests() {
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: legacy IDs and seventy arsenal additions present", MODERN_WEAPON_COUNT == 13 && PRE_ARSENAL_WEAPON_COUNT==24 && WEAPON_COUNT == 88 && WEAPONS[W_MP7].magSize == 40 && WEAPONS[W_AK].magSize == 30 && WEAPONS[W_DEAGLE].magSize == 7 &&
+        report("weapon table: legacy IDs and seventy arsenal additions present", MODERN_WEAPON_COUNT == 13 && PRE_ARSENAL_WEAPON_COUNT==24 && WEAPON_COUNT == 92 && WEAPONS[W_MP7].magSize == 40 && WEAPONS[W_AK].magSize == 30 && WEAPONS[W_DEAGLE].magSize == 7 &&
                WEAPONS[W_MP7].automatic && !WEAPONS[W_DEAGLE].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint

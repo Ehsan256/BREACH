@@ -110,6 +110,7 @@ const char* mapDisplayName(int id);
 int mapDefCount();                         // all registered maps incl. hidden
 int mapMenuStep(int cur, int dir);         // next menu-visible map in direction dir (+1 / -1)
 #include "weapon_roster.h"
+#include "charge_weapon.h"
 #include "world_war.h"
 extern const char* const WEAPON_SHORT[WEAPON_COUNT];   // weapon_table.cpp
 
@@ -408,6 +409,7 @@ struct Casing {
 };
 enum CasingKind { CAS_RIFLE = 0, CAS_PISTOL, CAS_SHOTGUN, CAS_40MM, CAS_HEAVY, CAS_COUNT };
 inline int casingKindFor(int weapon) {
+    if(weapon==W_VIPER9)return CAS_PISTOL;
     if(isArsenalRevolver(weapon))return CAS_HEAVY;
     if(isArsenalLauncher(weapon))return CAS_40MM;
     if(isArsenalSmg(weapon))return CAS_PISTOL;
@@ -645,7 +647,7 @@ class Game {
     friend void operatorHandsNativeProbe(Game&,float);
     friend void classicAkNativeProbe(Game&,float);
     friend void gunSweepBegin(Game&);friend void gunSweepMeasure(Game&);friend bool gunSweepEnd(Game&);
-    friend int runGunAuditTests(Game&);friend int runGunModesTests(Game&);
+    friend int runGunAuditTests(Game&);friend int runGunModesTests(Game&);friend int runNewGunsTests(Game&);
     friend void deagleNativeProbe(Game&,float);
     friend int runRocketRiotGameTests(Game&);
     friend int runRocketRiotEventTests(Game&);
@@ -1698,6 +1700,16 @@ private:
     unsigned perkMask() const;
     bool hasPerk(int perk) const;
     float versusDamageMul(int weapon) const;                       // per-weapon scale for hits on players / PvP bots only
+    // Charge guns (charge_weapon.cpp)
+    float chargeFired = 0;                                         // charge of the local player's last charged shot, 0..CHARGE_FULL_TIME
+    int chargeCue = 0;                                             // rising tones already played for this charge
+    std::map<int, ChargeGate> chargeGates;                         // host: per client, see chargeHitAccept
+    std::map<int, ChargeGate> burstGates;                          // host: the same for burst guns against wave enemies
+    std::map<int, float> chargeClock;                              // host: per client, last shot at a wall, car, turret ..
+    bool chargeHitAccept(int shooter, int life, int weapon, float damageShare);   // host: false = the client fired too early
+    float chargeShotMul(int shooter, int weapon);                  // damage share of a shot that the host resolves itself
+    void hudDrawCharge(float cx, float cy);                        // charge ring round the aim point
+    void chargeWeaponCues();                                       // tone and muzzle glow while the trigger is held
     std::vector<int> streakChoices() const;          // the streaks this mode can award from the class, in slot order
     std::vector<int> streakReady() const;            // what the streak key calls in next, first first
     int streakAvailable(int owner, int streak) const;

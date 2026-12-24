@@ -2,7 +2,7 @@
 // constexpr: the table is ready before any other global is initialised.
 #include "game.h"
 
-extern constexpr const char* WEAPON_SHORT[] = { "M4A1", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "KAR98K", "MP40", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK", "SMG-06 LUMEN", "SMG-07 BADGER", "SMG-08 WISP", "SG-01 MASTIFF", "SG-02 BREACH", "SG-03 RIPTIDE", "SG-04 IRONCLAD", "SG-05 UNDERTOW", "SG-06 THUNDERHEAD", "SR-01 LONGVIEW", "SR-02 GLACIER", "SR-03 MONARCH", "SR-04 NIGHTJAR", "SR-05 PEREGRINE", "SR-06 COLOSSUS", "LMG-01 ATLAS", "LMG-02 GOLIATH", "LMG-03 DRUMLINE", "LMG-04 FORGE", "LMG-05 TEMPEST", "LMG-06 BULWARK", "RV-01 OUTLAW", "RV-03 KINGSNAKE", "RV-04 PILGRIM", "SP-01 JAVELIN", "SP-02 CYCLONE", "SP-03 QUAKE", "SP-04 ASTERION", "AR-11 HARRIER", "BR-12 IRONWOLF", "BP-13 NIGHTFALL", "CAR-14 SIDEWINDER", "AR-15 LANCER", "SM-09 FIREFLY", "SM-10 RICOCHET", "PDW-11 HORNET", "SM-12 WHIRLWIND", "SG-07 DOORBREAKER", "SG-08 JACKHAMMER", "SG-09 SAWBUCK", "DMR-07 SENTINEL", "SR-08 WHITEOUT", "SR-09 BLACKFIN", "LM-07 CITADEL", "LM-08 CHAINSAW", "LM-09 LONGHORN", "SP-05 MANTICORE", "SP-06 FUSEBOX", "FLINT-KNOCK" };
+extern constexpr const char* WEAPON_SHORT[] = { "M4A1", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "KAR98K", "MP40", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK", "SMG-06 LUMEN", "SMG-07 BADGER", "SMG-08 WISP", "SG-01 MASTIFF", "SG-02 BREACH", "SG-03 RIPTIDE", "SG-04 IRONCLAD", "SG-05 UNDERTOW", "SG-06 THUNDERHEAD", "SR-01 LONGVIEW", "SR-02 GLACIER", "SR-03 MONARCH", "SR-04 NIGHTJAR", "SR-05 PEREGRINE", "SR-06 COLOSSUS", "LMG-01 ATLAS", "LMG-02 GOLIATH", "LMG-03 DRUMLINE", "LMG-04 FORGE", "LMG-05 TEMPEST", "LMG-06 BULWARK", "RV-01 OUTLAW", "RV-03 KINGSNAKE", "RV-04 PILGRIM", "SP-01 JAVELIN", "SP-02 CYCLONE", "SP-03 QUAKE", "SP-04 ASTERION", "AR-11 HARRIER", "BR-12 IRONWOLF", "BP-13 NIGHTFALL", "CAR-14 SIDEWINDER", "AR-15 LANCER", "SM-09 FIREFLY", "SM-10 RICOCHET", "PDW-11 HORNET", "SM-12 WHIRLWIND", "SG-07 DOORBREAKER", "SG-08 JACKHAMMER", "SG-09 SAWBUCK", "DMR-07 SENTINEL", "SR-08 WHITEOUT", "SR-09 BLACKFIN", "LM-07 CITADEL", "LM-08 CHAINSAW", "LM-09 LONGHORN", "SP-05 MANTICORE", "SP-06 FUSEBOX", "FLINT-KNOCK", "VIPER 9", "TRIAD", "HELION", "SKIPJACK" };
 
 extern constexpr WeaponDef WEAPONS[] = {
     { "M4A1 CARBINE", 30, 120, 240, 30.0f, 720.0f, true,  deg2rad(1.85f), deg2rad(0.16f), 2.10f, 1.00f, 240.0f, 58.0f, 0, 1, 1, 0.0f, 120.0f, 0.65f, 2.0f, 0.70f },
@@ -107,7 +107,15 @@ extern constexpr WeaponDef WEAPONS[] = {
     // Damage sits with the other hand cannons up close (DEAGLE 75 / MARSHAL 68 / Kingsnake 96) but
     // falls off far harder (68 -> ~26) and the 36 rpm cycle is the reload, so the self-knockback
     // launch, not the DPS, is what the gun is for.
-    { "FLINT-KNOCK", 1, 12, 24, 88.0f, 36.0f, false, deg2rad(2.60f), deg2rad(0.35f), 1.65f, 3.00f, 120.0f, 62.0f, 0, 1, 0, 12.0f, 45.0f, 0.38f, 2.0f, 0.75f }
+    { "FLINT-KNOCK", 1, 12, 24, 88.0f, 36.0f, false, deg2rad(2.60f), deg2rad(0.35f), 1.65f, 3.00f, 120.0f, 62.0f, 0, 1, 0, 12.0f, 45.0f, 0.38f, 2.0f, 0.75f },
+    // Machine pistol: five body hits in 240 ms up close, half damage past 28 m.
+    { "VIPER 9", 20, 100, 200, 21.0f, 1000.0f, true, deg2rad(2.4f), deg2rad(0.45f), 1.42f, 0.62f, 110.0f, 66.0f, 0, 1, 0, 9.0f, 28.0f, 0.46f, 1.6f, 0.72f },
+    // Three-round burst rifle: the first round of the second burst kills (~290 ms), two bursts always do.
+    { "TRIAD 5.56", 30, 120, 240, 28.0f, 950.0f, true, deg2rad(2.0f), deg2rad(0.14f), 1.98f, 0.92f, 280.0f, 58.0f, 0, 1, 1, 38.0f, 140.0f, 0.68f, 2.0f, 0.72f },
+    // Charge rifle: this is the damage of a full 0.75 s charge, a tap does a third (charge_weapon.h).
+    { "HELION", 18, 72, 144, 78.0f, 333.0f, false, deg2rad(2.6f), deg2rad(0.10f), 1.98f, 1.55f, 420.0f, 54.0f, 0, 1, 1, 45.0f, 180.0f, 0.70f, 2.0f, 0.80f },
+    // Bouncing 40 mm rounds on a short fuse (weaponLauncherProfile).
+    { "SKIPJACK 40", 3, 15, 30, 330.0f, 85.0f, false, deg2rad(3.4f), deg2rad(0.70f), 2.12f, 2.10f, 180.0f, 60.0f, 2, 1, 1, 25.0f, 100.0f, 0.70f, 1.0f, 1.0f }
 };
 
 // The open bounds above must match the WEAPON_COUNT bounds declared in game.h, so a missing row does not compile.

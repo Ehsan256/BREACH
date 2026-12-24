@@ -50,7 +50,7 @@ Vec3 castleRoute(const Vec3& from,const Vec3& destination,int id) {
 }
 constexpr int INFECTION_PARTICIPANTS=8;   // infection snapshots carry at most eight players
 int soldierBotWeapon(int slot) {
-    static const int weapons[]={W_M4,W_MP7,W_AK,W_SPAS,W_M24,W_DEAGLE};
+    static const int weapons[]={W_M4,W_MP7,W_AK,W_SPAS,W_M24,W_DEAGLE,W_TRIAD,W_EXP_WHIRLWIND,W_HELION,W_EXP_JACKHAMMER,W_EXP_BLACKFIN,W_VIPER9};
     return weapons[slot%(int)(sizeof(weapons)/sizeof(weapons[0]))];
 }
 }
@@ -516,7 +516,8 @@ void Game::updatePvpBots(float dt) {
             else {
                 pvpm.noteFire(bot->id,false,false);w.mag--;w.cooldown=weaponShotCooldown(w,wi,def.rpm);
                 if(rocketArenaOn()){w.cooldown=rocketRiotFireInterval();if(instantRiot)w.mag=1;}
-                if(wi!=W_TRIDENT)w.cooldown=std::max(.12f,w.cooldown);
+                if(!isBurstWeapon(wi))w.cooldown=std::max(.12f,w.cooldown);
+                if(isChargeWeapon(wi))w.cooldown+=CHARGE_FULL_TIME;        // bots always wait for a full charge
                 e.muzzleFlash=.075f;e.presentation.shot++;
                 const bool scoped=def.kind==0&&def.optic==2;
                 const float error=aimError*(scoped?.6f:1.f);
@@ -559,7 +560,7 @@ void Game::updatePvpBots(float dt) {
                         round.rocket=true;round.vel=flight.vel;
                     } else round.vel=normalize(to-from)*58+Vec3(0,.5f*11.f*length(to-from)/58.f,0);
                     if(!rocketArenaOn()&&wi==W_RPG){const auto& rc=rpg::config();round.rocket=true;round.heading=normalize(to-from);round.vel=round.heading*rc.launchSpeed;round.radius=rc.radius;round.dmg=rc.enemyDamage;round.selfDmg=rc.damage;round.armDist=rc.armDistance;round.fuse=std::min(4.f,rc.lifetime);}
-                    if(!rocketArenaOn()&&isArsenalLauncher(wi)){const auto profile=weaponLauncherProfile(wi);round.radius=profile.radius;round.dmg=profile.damage;round.selfDmg=profile.selfDamage;round.armDist=profile.armDistance;round.vel=normalize(to-from)*profile.speed+Vec3(0,.5f*profile.gravity*length(to-from)/profile.speed,0);}
+                    if(!rocketArenaOn()&&isArsenalLauncher(wi)){const auto profile=weaponLauncherProfile(wi);round.radius=profile.radius;round.dmg=profile.damage;round.selfDmg=profile.selfDamage;round.armDist=profile.armDistance;round.fuse=profile.fuse;round.vel=normalize(to-from)*profile.speed+Vec3(0,.5f*profile.gravity*length(to-from)/profile.speed,0);}
                     if((pvpEvolutionOn()&&net.active())||rocketArenaOn())throwSubmit(round);
                     grenadesList.push_back(round);
                 }else addTracer(from,to,0,wi);
@@ -596,7 +597,7 @@ void Game::updatePvpBots(float dt) {
         }
         e.presentation.flags=(target?WP_AIM:0)|(w.reloading?WP_RELOAD:0)|(w.rl.empty?WP_EMPTY:0)|(w.cooldown>0?WP_FIRE:0);
         const float shotInterval=std::max(.001f,60.f/def.rpm);
-        const float cooldownSpan=wi==W_TRIDENT&&w.burstLeft==0?std::max(.24f,shotInterval):shotInterval;
+        const float cooldownSpan=weaponShotSpan(wi,w.burstLeft,shotInterval)+(isChargeWeapon(wi)?CHARGE_FULL_TIME:0.f);
         e.presentation.actionU=(int)(1000*clampf((cooldownSpan-w.cooldown)/shotInterval,0,1));
         e.presentation.phase=w.reloading?w.rl.phase:RP_NONE;
         if(e.presentation.phase>0)e.presentation.phaseU=(int)(1000*clampf((w.rl.t-reloadPhaseStart(w.rl,w.rl.phase))/std::max(.001f,w.rl.dur[w.rl.phase]),0,1));

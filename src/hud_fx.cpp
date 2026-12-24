@@ -1094,6 +1094,16 @@ void Game::hudFxDrawCrosshair(float cx, float cy, float gap, float len, float li
     g_set.chStyle = saved;
 }
 
+// HELION: a ring round the aim point fills while the trigger is held and turns white when the shot is full.
+void Game::hudDrawCharge(float cx, float cy) {
+    const float charge = weapons[curWeapon].charge;
+    if (!isChargeWeapon(curWeapon) || charge <= 0.0f || state != ST_PLAY) return;
+    const float part = clampf(charge / CHARGE_FULL_TIME, 0.0f, 1.0f), r = 26.0f * hudUi((float)width, (float)height);
+    const Vec4 color = part >= 1.0f ? Vec4(0.92f, 1.0f, 1.0f, 1.0f) : Vec4(0.30f, 0.82f, 1.0f, 0.90f);
+    hud.arc(cx, cy, r, 4.0f, 0.0f, 2.0f * PI, Vec4(0.02f, 0.05f, 0.07f, 0.45f));
+    hud.arc(cx, cy, r, part >= 1.0f ? 4.0f : 3.0f, -0.5f * PI, 2.0f * PI * part, color);
+}
+
 void Game::hudFxDrawFlash() {
     rpgDrawHud();      // RPG close-blast white-out
     float a = flashWhiteAlpha(flashBlind, flashBlindTotal);

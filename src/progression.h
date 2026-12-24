@@ -18,7 +18,7 @@
 namespace prog {
 
 // Earlier production batches must reject future roster saves read-only.
-static const int VERSION = 19;
+static const int VERSION = 20;
 static const int LOADOUT_VERSION = 18;     // first format with Loadout v2 and without the legacy class records
 static const int GUNS_VERSION = 19;        // first format with four guns per class and the gun list preferences
 static const int MAX_LEVEL = 55;

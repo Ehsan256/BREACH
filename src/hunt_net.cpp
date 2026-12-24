@@ -234,6 +234,7 @@ void Game::huntCombatInput(int id,const std::string& line){
     const auto& def=WEAPONS[w];if(def.kind!=0)return;
     p->classLocked=true;p->holdTarget=-1;p->holdLease=0;ammo.mag--;s.fireAt=hunt.clock+60.f/def.rpm;
     pvpm.noteFire(id,false,false);huntEvidence(id,HUNT_NOISE_SHOT,p->pos);
+    const float charge=chargeShotMul(id,w);
     const auto* peer=net.findById(id);bool crouch=peer&&((peer->presentation.flags&(WP_CROUCH|WP_SLIDE))||(peer->hasLoco&&peer->loco.state==Loco::Slide));
     Vec3 eye=p->pos+Vec3(0,crouch?1.05f:1.62f,0);Vec3 f=direction(yaw,pitch),right(std::cos(yaw),0,-std::sin(yaw)),up=normalize(cross(right,f));
     const bool aimingAllowed=id==pvpLocalId()?aiming:peer&&(peer->presentation.flags&WP_AIM);
@@ -256,8 +257,8 @@ void Game::huntCombatInput(int id,const std::string& line){
             AABB body=b.prop>=0?huntPropBounds(b.prop,b.pos,b.propYaw):AABB{b.pos+Vec3(-.36f,0,-.36f),b.pos+Vec3(.36f,top,.36f)};
             float t,exit;if(rayAABB(eye,ray,body,t,exit)&&t>=0&&t<best){best=t;victim=b.id;head=b.prop<0&&(eye+ray*t).y>b.pos.y+top-.28f;object=-1;}
         }
-        if(victim>0)pvpDamage(id,victim,def.damage*weaponFalloff(def,best)*(head?def.headMul:1.f),head,eye,w);
-        else if(object>=0)huntWorldHit(id,object,def.damage);
+        if(victim>0)pvpDamage(id,victim,charge*def.damage*weaponFalloff(def,best)*(head?def.headMul:1.f),head,eye,w);
+        else if(object>=0)huntWorldHit(id,object,charge*def.damage);
     }
 }
 

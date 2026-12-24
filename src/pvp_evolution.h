@@ -29,7 +29,7 @@ bool pvpEvolutionValidStage(int stage);
 // Applied by the host after ordinary hit validation/falloff and before armor.
 // Every pellet must still connect; the launcher still needs an armed blast.
 float pvpEvolutionDamageMultiplier(int weapon,float distance);
-bool pvpEvolutionAcceptBurst(PvpEvolutionRun& run,int life,float now);
+bool pvpEvolutionAcceptBurst(PvpEvolutionRun& run,int life,float now,int weapon=W_TRIDENT);   // every PvP mode, any burst gun
 struct PvpMatch;
 struct PvpPlayer;
 // Finalists stay exposed through spawn protection; ties do not hide them.

@@ -216,7 +216,7 @@ void Game::netPushLocal() {
         pose.camo=config.skin;
         pose.shot=std::max(0,std::max(presentationShots,hfx.stats.shotsFired));
         const float shotInterval=std::max(.001f,60.f/WEAPONS[curWeapon].rpm);
-        const float shotSpan=curWeapon==W_TRIDENT&&ws.burstLeft==0?std::max(.24f,shotInterval):shotInterval;
+        const float shotSpan=weaponShotSpan(curWeapon,ws.burstLeft,shotInterval);
         pose.actionU=(int)(1000*clampf(throwTimer>0?1-throwTimer/.62f:meleeTimer>0?1-meleeTimer/std::max(.001f,meleeDur):vm.inspectT>0?vm.inspectT/2.8f:ws.switchTimer>0?ws.switchTimer/.42f:(shotSpan-ws.cooldown)/shotInterval,0,1));
         if(gunshipActive()){pose.flags=WP_CROUCH;pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         if(antiAirHandsBusy()){const auto aa=antiAir.units.find(gunshipLocalId());pose.flags=(aa!=antiAir.units.end()&&aa->second.aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0);pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
@@ -285,7 +285,11 @@ void Game::netHandleEvents() {
             if (enemies[i].netId == hb.bot) { idx = (int)i; break; }
         }
         if (idx >= 0 && enemies[idx].alive) {
-            if(enemies[idx].pvpBotId&&pvpOn()) {
+            // Bots of a PvP match take the plain damage. Wave damage is scaled by upgrades, so there only the shortest charge is checked.
+            const bool duel=enemies[idx].pvpBotId&&pvpOn();
+            if(!chargeHitAccept(hb.shooter,hb.life,hb.weapon,duel?hb.dmg/(WEAPONS[std::max(0,hb.weapon)].damage*(hb.head?WEAPONS[std::max(0,hb.weapon)].headMul:1.f)):0.f))continue;
+            if(!duel&&isBurstWeapon(hb.weapon)&&!burstGateAccept(burstGates[hb.shooter],hb.life,hb.weapon,gameTime))continue;
+            if(duel) {
                 const auto def=armory::resolveWeapon(hb.armoryConfig);
                 const float cap=hb.cleave?220.f:hb.weapon<0?170.f:def.damage*std::max(1,def.pellets)*std::max(1.f,def.headMul);
                 if(christmasOn())christmasRemoteHit(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,cap),hb.head,hb.weapon);
@@ -787,7 +791,7 @@ void Game::drawNetPlayers() {
         }
         if(shot) {
             SoundId sound=weaponFireSound(p.weapon);
-            const float pitch=p.weapon==W_ATLAS?.78f:p.weapon==W_FRONTIER?.68f:p.weapon==W_COACH?.80f:p.weapon==W_MARSHAL?.72f:p.weapon==W_KESTREL?.90f:p.weapon==W_TRIDENT?1.06f:1.f;
+            const float pitch=p.weapon==W_ATLAS?.78f:p.weapon==W_FRONTIER?.68f:p.weapon==W_COACH?.80f:p.weapon==W_MARSHAL?.72f:p.weapon==W_KESTREL?.90f:p.weapon==W_TRIDENT?1.06f:p.weapon==W_VIPER9?1.22f:p.weapon==W_TRIAD?1.16f:p.weapon==W_SKIPJACK?1.18f:1.f;
             const Vec3 from=tmp.pos+Vec3(0,1.3f,0);
             const float cover=lineOfSight(cameraPos(),from)?0.f:.55f;
             if(p.weapon==W_RPG) {

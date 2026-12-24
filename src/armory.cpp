@@ -21,20 +21,20 @@ bool assignWeaponKey(std::array<int,10>& keys,int slot,int weapon) {
     for(int i=0;i<10;i++)if(i!=slot&&keys[i]==weapon){keys[i]=old;break;}
     keys[slot]=weapon;return true;
 }
-static_assert(WEAPON_COUNT == 88 && WEAPON_COUNT <= WEAPON_CAP, "Update the explicit Armory roster when adding weapons");
+static_assert(WEAPON_COUNT == 92 && WEAPON_COUNT <= WEAPON_CAP, "Update the explicit Armory roster when adding weapons");
 namespace {
 constexpr WeaponBits bit(int w) { return weaponBit(w); }
-constexpr WeaponBits arsenalRifles=weaponBitsBelow(std::min(WEAPON_COUNT,PRE_ARSENAL_WEAPON_COUNT+10))&~weaponBitsBelow(PRE_ARSENAL_WEAPON_COUNT);
-constexpr WeaponBits arsenalSmgs=weaponBitsBelow(PRE_ARSENAL_WEAPON_COUNT+18)&~weaponBitsBelow(PRE_ARSENAL_WEAPON_COUNT+10);
-constexpr WeaponBits arsenalShotguns=weaponBitsBelow(W_ARSENAL_SG_06+1)&~weaponBitsBelow(W_ARSENAL_SG_01);
-constexpr WeaponBits arsenalPrecision=weaponBitsBelow(W_ARSENAL_SR_06+1)&~weaponBitsBelow(W_ARSENAL_SR_01);
+constexpr WeaponBits arsenalRifles=weaponBitsBelow(std::min(WEAPON_COUNT,PRE_ARSENAL_WEAPON_COUNT+10))&~weaponBitsBelow(PRE_ARSENAL_WEAPON_COUNT)|bit(W_TRIAD);
+constexpr WeaponBits arsenalSmgs=weaponBitsBelow(PRE_ARSENAL_WEAPON_COUNT+18)&~weaponBitsBelow(PRE_ARSENAL_WEAPON_COUNT+10)|bit(W_EXP_WHIRLWIND);
+constexpr WeaponBits arsenalShotguns=weaponBitsBelow(W_ARSENAL_SG_06+1)&~weaponBitsBelow(W_ARSENAL_SG_01)|bit(W_EXP_JACKHAMMER);
+constexpr WeaponBits arsenalPrecision=weaponBitsBelow(W_ARSENAL_SR_06+1)&~weaponBitsBelow(W_ARSENAL_SR_01)|bit(W_EXP_BLACKFIN);
 constexpr WeaponBits arsenalLmgs=weaponBitsBelow(W_ARSENAL_LMG_06+1)&~weaponBitsBelow(W_ARSENAL_LMG_01);
 constexpr WeaponBits arsenalRevolvers=weaponBitsBelow(W_ARSENAL_RV_04+1)&~weaponBitsBelow(W_ARSENAL_RV_01);
-constexpr WeaponBits arsenalHeavy=weaponBitsBelow(W_ARSENAL_SP_04+1)&~weaponBitsBelow(W_ARSENAL_SP_01);
-constexpr WeaponBits heavyFirearms=bit(W_ARSENAL_SP_02)|bit(W_ARSENAL_SP_04);
+constexpr WeaponBits arsenalHeavy=weaponBitsBelow(W_ARSENAL_SP_04+1)&~weaponBitsBelow(W_ARSENAL_SP_01)|bit(W_EXP_FUSEBOX)|bit(W_HELION)|bit(W_SKIPJACK);
+constexpr WeaponBits heavyFirearms=bit(W_ARSENAL_SP_02)|bit(W_ARSENAL_SP_04)|bit(W_HELION);
 constexpr WeaponBits woodenRifle=bit(PRE_ARSENAL_WEAPON_COUNT+5),fixedMagazine=bit(W_FLINTKNOCK)|bit(PRE_ARSENAL_WEAPON_COUNT+6)|(arsenalShotguns&~bit(W_ARSENAL_SG_04))|bit(W_ARSENAL_SR_03)|bit(W_ARSENAL_LMG_01)|bit(W_ARSENAL_LMG_02)|bit(W_ARSENAL_LMG_03)|arsenalRevolvers|arsenalHeavy;
 constexpr WeaponBits rifles = bit(W_M4) | bit(W_AK) | bit(W_SPECTRE) | arsenalRifles;
-constexpr WeaponBits pistols = bit(W_DEAGLE) | bit(W_FLINTKNOCK) | arsenalRevolvers;
+constexpr WeaponBits pistols = bit(W_DEAGLE) | bit(W_FLINTKNOCK) | bit(W_VIPER9) | arsenalRevolvers;
 constexpr WeaponBits snipers = bit(W_M24) | bit(W_SANDSTORM) | arsenalPrecision;
 constexpr WeaponBits shotguns = bit(W_SPAS) | bit(W_THUNDER) | arsenalShotguns;
 constexpr WeaponBits longGuns = rifles | snipers | shotguns | bit(W_MP7) | bit(W_BASTION) | arsenalSmgs | arsenalLmgs;
@@ -103,7 +103,9 @@ const std::vector<WeaponMeta>& weaponDefs() {
         {W_EXP_LONGHORN,LMG,EVOLUTION_COLLECTION,-1},
         {W_EXP_MANTICORE,LAUNCHER,EVOLUTION_COLLECTION,-1},
         {W_EXP_FUSEBOX,LAUNCHER,STANDARD,-1},
-        {W_FLINTKNOCK,PISTOL,STANDARD,-1}
+        {W_FLINTKNOCK,PISTOL,STANDARD,-1},
+        {W_VIPER9,PISTOL,STANDARD,-1},{W_TRIAD,ASSAULT_RIFLE,STANDARD,-1},
+        {W_HELION,ASSAULT_RIFLE,STANDARD,-1},{W_SKIPJACK,LAUNCHER,STANDARD,-1}
     };
     return defs;
 }
@@ -136,7 +138,7 @@ const std::vector<AttachmentDef>& attachmentDefs() {
         auto add = [&](int id, Slot slot, const char* name, const char* desc, WeaponBits mask, long xp, Effects e, int optic = -1, bool suppressed = false) {
             d.push_back({id, slot, name, desc, mask, xp, e, optic, suppressed});
         };
-        const WeaponBits optics = bit(W_M4) | bit(W_SPAS) | bit(W_MP7) | bit(W_AK) | bit(W_DEAGLE) | arsenalRifles | arsenalSmgs | arsenalShotguns | arsenalPrecision | arsenalLmgs | arsenalRevolvers | arsenalHeavy;
+        const WeaponBits optics = bit(W_M4) | bit(W_SPAS) | bit(W_MP7) | bit(W_AK) | bit(W_DEAGLE) | arsenalRifles | arsenalSmgs | arsenalShotguns | arsenalPrecision | arsenalLmgs | arsenalRevolvers | arsenalHeavy | bit(W_VIPER9);
         Effects e;
         add(IRON_SIGHT, OPTIC, "IRON SIGHTS", "OPEN SIGHT PICTURE", optics, 0, e, OPT_IRON);
         add(RED_DOT, OPTIC, "RED DOT", "UNMAGNIFIED PRECISION SIGHT", optics, 400, e, OPT_REDDOT);

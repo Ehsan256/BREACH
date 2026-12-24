@@ -388,7 +388,7 @@ void Game::throwPump() {
                 const int level=upg.table[ev.sender].lvl[g.sourceWeapon];
                 g.radius=profile.radius;g.selfDmg=profile.selfDamage;
                 g.dmg=profile.damage*scale*(gameMode==MODE_EXTRACTION?1.f:upgEffect(level,2).damage);
-                g.armDist=profile.armDistance;g.origin=g.pos;
+                g.armDist=profile.armDistance;g.origin=g.pos;g.fuse=profile.fuse;
                 const float speed=length(g.vel);if(speed>profile.speed+12)g.vel=g.vel*((profile.speed+12)/speed);
             }
             if(g.type==GT_SHOCK){g.radius=6.2f;g.dmg=55.f;g.selfDmg=12.f;}

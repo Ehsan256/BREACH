@@ -146,7 +146,7 @@ bool Game::christmasStructureShot(int owner,int life,int request,int index,int w
         if(christmasOn()){const auto* cp=christmas.find(p.id);if(!cp||!cp->connected||cp->status!=CHRISTMAS_ALIVE)continue;}
         float a,b;if(rayAABB(origin,dir,{p.pos+Vec3(-.38f,0,-.38f),p.pos+Vec3(.38f,1.9f,.38f)},a,b)&&a>.001f&&a<at)return false;
     }
-    shot={life,request,gameTime};float damage=std::min(110.f,w.damage)*weaponFalloff(w,at);
+    shot={life,request,gameTime};float damage=std::min(110.f,w.damage)*chargeShotMul(owner,weapon)*weaponFalloff(w,at);
     if(w.pellets>1)damage*=std::min(10,w.pellets)*(at<12?1.4f:.65f);
     if(pvpOn())pvpm.noteFire(owner,false,false);
     // Structural chipping consumes the one intersected tile. Weapon health

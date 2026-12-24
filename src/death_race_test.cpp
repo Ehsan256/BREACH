@@ -505,7 +505,7 @@ int runDeathRaceGameTests(Game&){
     check("two moving crews race through madness to the second finish line",duel.phase==DR_FINISHED&&duel.winner>=0&&
         duel.cars[duel.winner].passed==2*DEATH_RACE_GATES&&duel.finalAt>0&&duel.time>duel.finalAt&&duel.potato.blasts>0);
     check("race snapshots stay valid across both laps",cleanSnapshots);
-    check("all existing weapons remain selectable and utility gadgets stay disabled",g.weaponRows()==WEAPON_COUNT&&g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpEvolutionAllowedWeapon(W_SPECTRE)&&g.grenadeCount(GT_FRAG)==0&&g.gadgetSlots()==0);
+    check("all existing weapons remain selectable and utility gadgets stay disabled",g.weaponRows()==playableWeaponCount()&&g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpEvolutionAllowedWeapon(W_SPECTRE)&&g.grenadeCount(GT_FRAG)==0&&g.gadgetSlots()==0);
     auto& car=g.race.cars[1];g.raceRt.visual=g.race.cars;g.raceRt.ready=true;g.deathRaceAnchor();
     g.rpgLaunchLocal({0,14,3},g.player.pos-Vec3(2,0,0));
     check("blast impulse cannot start an on-foot tumble in the driver seat",!g.player.launch.active);

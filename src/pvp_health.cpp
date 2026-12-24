@@ -123,9 +123,9 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if(isEvolutionWeapon(weapon)&&!pvpEvolutionOn()&&!christmasOn()&&!deathRaceOn())return false;
         if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage))return false;
     }
-    if((pvpEvolutionOn()||deathRaceOn())&&weapon==W_TRIDENT&&attacker!=victim) {
+    if(isBurstWeapon(weapon)&&attacker!=victim) {      // three shots, then the rest between bursts, whatever a client reports
         auto* shooter=pvpm.find(attacker);
-        if(shooter&&!pvpEvolutionAcceptBurst(shooter->evolution,shooter->life,pvpm.t))return false;
+        if(shooter&&!pvpEvolutionAcceptBurst(shooter->evolution,shooter->life,pvpm.t,weapon))return false;
     }
     if(pvpEvolutionOn()) {
         // Raw client damage keeps the normal weapon ceiling. This authority is
