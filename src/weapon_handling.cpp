@@ -164,7 +164,7 @@ Tune tuneFor(int w) {
             {W_ARSENAL_SMG_03,.82f,{-.012f,.034f,.025f},.25f},{W_ARSENAL_SMG_05,.74f,{-.012f,.034f,.025f},.25f},{W_ARSENAL_SMG_06,.78f,{-.012f,.034f,.025f},.25f},
             {W_ARSENAL_SG_02,.80f,{-.005f,.012f,.010f},.26f},{W_ARSENAL_SG_03,.76f,{0,0,0},.26f},{W_ARSENAL_SG_04,.74f,{-.005f,.012f,.010f},.26f},
             {W_ARSENAL_SG_05,.78f,{-.008f,.018f,.018f},.28f},{W_ARSENAL_SG_06,.74f,{-.008f,.018f,.018f},.26f},
-            {W_ARSENAL_RV_03,.96f,{-.02f,.055f,.02f},.34f},{W_EXP_WHIRLWIND,.78f,{-.012f,.034f,.025f},.26f},{W_EXP_JACKHAMMER,.76f,{0,0,0},.26f}};
+            {W_ARSENAL_RV_03,.94f,{-.012f,.032f,.012f},.34f},{W_EXP_WHIRLWIND,.72f,{-.012f,.034f,.025f},.26f},{W_EXP_JACKHAMMER,.76f,{0,0,0},.26f}};
         for(const auto& row:light)if(row.weapon==w) {
             t.hip+=rightSock(w).H*(t.scale-row.scale)+row.hip;
             if(isArsenalWeapon(w)) {

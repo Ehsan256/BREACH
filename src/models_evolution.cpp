@@ -142,10 +142,10 @@ void kestrel(MeshBuilder* b) {
 void trident(MeshBuilder* b) {
     auto& M=b[VMM_METAL];auto& P=b[VMM_TAN];auto& B=b[VMM_BLACK];
     const Vec3 olive(.215f,.25f,.205f);
-    shape(P,{Sec(.015f,.039f,.081f,0,-.027f,5),Sec(-.09f,.041f,.076f,0,-.021f,5),
+    shape(P,{Sec(.010f,.031f,.060f,0,-.012f,5),Sec(-.09f,.035f,.064f,0,-.012f,5),
         Sec(-.34f,.038f,.060f,0,-.006f,5),Sec(-.59f,.034f,.040f,0,.003f,5),
         Sec(-.83f,.030f,.033f,0,.003f,5)},olive,20);
-    pad(B,.024f,-.027f,.080f,.165f);
+    pad(B,.018f,-.012f,.063f,.124f);
     block(M,{0,.037f,-.42f},{.061f,.041f,.66f},steel,.002f);
     // Elevated carry handle has open daylight under the rail and open sights.
     for(float z:{-.25f,-.71f})block(M,{0,.079f,z},{.035f,.047f,.039f},steel,.002f,RX(z<-.5f?-.15f:.15f));
@@ -182,9 +182,9 @@ void atlas(MeshBuilder* b) {
     rail(M,-.31f,-1.055f,.065f);
     rod(M,{0,.008f,-.32f},-.065f,.020f,steel);
     shape(P,{Sec(-.18f,.036f,.035f,0,.002f,5),Sec(-.09f,.042f,.048f,0,-.008f,5),
-        Sec(.045f,.041f,.092f,0,-.046f,5),Sec(.065f,.038f,.090f,0,-.046f,5)},fde,18);
+        Sec(.010f,.032f,.064f,0,-.028f,5),Sec(.025f,.030f,.062f,0,-.028f,5)},fde,18);
     block(B,{0,.036f,-.04f},{.074f,.015f,.17f},polymer,.004f);
-    pad(B,.072f,-.046f,.082f,.184f);
+    pad(B,.032f,-.028f,.064f,.128f);
     bore(M,0,.012f,-1.22f,-1.04f,.016f,.0065f,steel);
     ring(M,{0,.012f,-1.195f},.024f,.016f,.045f,steel);
     for(int s:{-1,1})for(int i=0;i<3;i++)block(B,{s*.024f,.012f,-1.21f+i*.012f},{.0015f,.013f,.006f},recess,.0003f);
@@ -198,7 +198,10 @@ void frontier(MeshBuilder* b) {
     auto& M=b[VMM_METAL];auto& P=b[VMM_TAN];auto& B=b[VMM_BLACK];
     shape(M,{Sec(-.35f,.026f,.035f,0,.003f,5),Sec(-.40f,.031f,.041f,0,.003f,5),
         Sec(-.59f,.031f,.041f,0,.003f,5),Sec(-.64f,.021f,.026f,0,.012f,5)},blue,18);
-    stockWood(P,-.36f,.075f,walnut);pad(B,.082f,-.054f);
+    // Slim straight-wrist stock: it swings past the eye during the reload, so it stays shallow and short.
+    shape(P,{Sec(-.36f,.020f,.029f,0,-.033f,3),Sec(-.305f,.022f,.027f,0,-.048f,3),Sec(-.22f,.025f,.035f,0,-.052f,3),
+        Sec(-.09f,.027f,.048f,0,-.060f,3.4f),Sec(-.015f,.028f,.056f,0,-.066f,3.6f),Sec(-.005f,.026f,.053f,0,-.066f,3.6f)},walnut,20);
+    pad(B,.002f,-.066f,.054f,.110f);
     shape(P,{Sec(-.65f,.022f,.022f,0,-.007f,3),Sec(-.70f,.029f,.027f,0,-.010f,3),
         Sec(-.91f,.028f,.026f,0,-.009f,3),Sec(-.97f,.023f,.021f,0,-.006f,3)},walnut,20);
     bore(M,0,.012f,-1.23f,-.61f,.0137f,.0065f,blue);

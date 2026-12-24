@@ -232,6 +232,8 @@ ArsenalModel build(int n,int lod){
         arBlock(fore,{0,-.045f,g.supportGrip.z},{.065f,.12f,.082f},d.finish,.005f);
         pillow(fore,T(g.supportGrip),{.046f,.14f,.058f},rubber,.005f,3.5f,20);
     }
+    // The finish lift turns these two pale; tone them down to gunmetal.
+    if(n==9||n==11)for(auto& part:out.parts)if(part.material!=ARS_GLASS)for(auto& v:part.mesh.vertices)v.color=v.color*.62f;
     return out;
 }
 }
