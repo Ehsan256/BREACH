@@ -427,9 +427,9 @@ ArsenalModel submachineGun(int number,int lod) {
         rail(arPart(out,"Top_Rail",ARS_METAL).mesh,top,.042f,rear-.012f,front+.02f,lod,charcoal,.026f);
         auto& s=arPart(out,"Stock",ARS_POLYMER).mesh;   // under-folding steel stock: two straight arms and a hinged butt
         box(s,{0,-.002f,rear+.010f},{.046f,.026f,.028f},charcoal,.004f);
-        for(int side:{-1,1}){arStrut(s,{side*.0195f,-.002f,rear+.006f},{side*.0195f,-.024f,-.052f},.0046f,slate);pin(s,side,.0235f,-.002f,rear+.012f,.0068f,bright);}
-        box(s,{0,-.024f,-.048f},{.045f,.012f,.012f},slate,.003f);
-        buttPad(out,-.030f,-.072f,.012f,.044f,lod,.015f);
+        for(int side:{-1,1}){arStrut(s,{side*.0195f,-.002f,rear+.006f},{side*.0195f,-.024f,-.112f},.0046f,slate);pin(s,side,.0235f,-.002f,rear+.012f,.0068f,bright);}
+        box(s,{0,-.024f,-.108f},{.045f,.012f,.012f},slate,.003f);
+        buttPad(out,-.090f,-.066f,.008f,.040f,lod,.015f);
         pistolGrip(arPart(out,"Grip",ARS_POLYMER).mesh,g.primaryGrip,-.20f,.039f,.054f,black,lod,.138f);
         triggerGroup(out,g);boxMagazine(out,g,.0155f,.029f,.235f,.034f,slate,lod,6,black);
         actionHandle(arPart(out,"Action",ARS_METAL).mesh,g,half);
