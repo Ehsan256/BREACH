@@ -2724,7 +2724,7 @@ void Game::updateAds(float dt) {
 
     // progress runs on a fixed time (0.18-0.28 s); pose, FOV and crosshair all read the same eased value
     float target = aiming ? 1.0f : 0.0f;
-    if (aiming && vm.rechamberT > 0.0f) target = 0.45f;     // bolt cycle: scope view drops, then re-enters
+    if (aiming && vm.rechamberT > 0.0f && isBoltActionWeapon(curWeapon)) target = 0.45f;     // bolt cycle: scope view drops, then re-enters
     float step = dt / adsDuration(curWeapon);
     if (adsT < target) adsT = std::min(target, adsT + step);
     else adsT = std::max(target, adsT - step * 1.25f);
@@ -2737,7 +2737,7 @@ void Game::updateAds(float dt) {
     const int optic = opticNow();
     int style = def.kind == 0 && optic == OPT_SCOPE ? 2 : 0;   // only the M24 scope is a full-screen overlay; the M4 ACOG is a mounted 3x optic
     vm.scoped = style > 0 && aiming && !w.reloading && w.switchTimer <= 0.0f &&
-                vm.rechamberT <= 0.0f && adsE >= (was ? 0.60f : 0.78f);
+                (vm.rechamberT <= 0.0f || !isBoltActionWeapon(curWeapon)) && adsE >= (was ? 0.60f : 0.78f);
     if (vm.scoped) vm.scopeStyle = style;
     float tgt = vm.scoped ? 1.0f : 0.0f;
     if (dbg) scopeFade = tgt;

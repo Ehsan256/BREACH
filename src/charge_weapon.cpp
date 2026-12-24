@@ -58,7 +58,8 @@ bool Game::chargeHitAccept(int shooter, int life, int weapon, float damageShare)
 // Shots at cars, turrets, walls and decoys carry no damage, so the host works the charge out from the time since the last one.
 float Game::chargeShotMul(int shooter, int weapon) {
     if (!isChargeWeapon(weapon)) return 1.0f;
-    if (!net.active() || shooter == net.myId()) return chargeDamageMul(chargeFired);
+    if (shooter == pvpLocalId() || (net.active() && shooter == net.myId())) return chargeDamageMul(chargeFired);
+    if (!net.active()) return 1.0f;                       // bots always wait for a full charge
     const auto last = chargeClock.find(shooter);
     const float waited = last == chargeClock.end() || gameTime < last->second ? CHARGE_FULL_TIME
                                                                               : gameTime - last->second - 60.0f / WEAPONS[weapon].rpm;

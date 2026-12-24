@@ -1143,6 +1143,11 @@ void Game::updateLocomotion(float dt) {
 }
 
 void Game::updateWeapons(float dt) {
+    // A charge lives from one frame to the next only while the trigger is read below. A frame that returns early
+    // (command wheel, vehicle seat, healing ..) drops it, so it cannot go off by itself afterwards.
+    const int chargedWeapon = curWeapon;
+    const float heldCharge = weapons[curWeapon].charge;
+    weapons[curWeapon].charge = 0.0f;
     if (infectionOn()) {
         if (pressed['F'] && state == ST_PLAY && !infectionInfected(pvpLocalId())) toggleFlashlight();
         infectionClassInput();
@@ -1391,6 +1396,7 @@ void Game::updateWeapons(float dt) {
     if (!deathRaceOn() && !infectionOn() && pressed['F'] && state == ST_PLAY && !trainCanUseControl(pvpLocalId())) toggleFlashlight();      // flashlight (F, not rebindable; works on every map)
 
     WeaponState& cw = weapons[curWeapon];     // may have changed through switchWeapon
+    if (curWeapon == chargedWeapon) cw.charge = heldCharge;
     const WeaponDef& cdef = WEAPONS[curWeapon];
     if(curWeapon==W_KATANA&&actPressed(ACT_AIM)&&!waveSupport.open)katanaPowerAttack();
     if(state!=ST_PLAY||cw.reloading||cw.switchTimer>0||meleeTimer>0||throwTimer>0||
