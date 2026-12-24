@@ -195,7 +195,7 @@ int runEvolutionFunTests(Game&) {
         g.state=ST_PLAY;g.player.health=100;g.player.armor=armor;g.spawnShield=0;g.player.pos=open;g.player.vel={};g.player.onGround=true;g.player.yaw=0;g.player.pitch=0;g.pvpm.setPos(me,open);
         auto& e=body();e.alive=true;e.health=100;e.pos=open+Vec3(0,0,-1.5f);e.vel={};g.pvpm.setPos(bid,e.pos);
     };
-    auto stage=[&](int id,int st){g.pvpm.find(id)->evolutionStage=st;if(id==me)g.pvpEvolutionSyncLoadout(true);};
+    auto stage=[&](int id,int st){g.pvpm.find(id)->evolutionStage=g.pvpm.find(id)->score=st;if(id==me)g.pvpEvolutionSyncLoadout(true);};
     g.pvpm.t=20;stage(me,last);
     bool survives=true,second=true,armoured=true;
     for(int rules:{(int)EVO_RULE_ALL,0})for(float dmg:{85.f,113.334f,170.f,220.f})for(bool head:{false,true}){
@@ -224,8 +224,10 @@ int runEvolutionFunTests(Game&) {
     check("two real gun butts slap a bot back one gun, for fifty health and a full magazine",swung&&!g.pvpm.find(bid)->alive&&g.pvpm.find(bid)->evolutionStage==2&&g.pvpm.find(me)->evolutionStage==2&&g.pvpm.find(me)->health==90&&g.weapons[g.curWeapon].mag==WEAPONS[g.curWeapon].magSize);
     ready();g.pvpm.t+=30;g.pvpm.evolutionFun=0;g.meleeTimer=0;g.melee();check("with the switch off the gun butt stays down",g.meleeTimer==0&&!g.pvpDamage(me,bid,55,false,open,-2));g.pvpm.evolutionFun=EVO_RULE_ALL;
     // bot slap
+    auto dbg=[&](){logLine("[evolutionfun] DBG%d on=%d over=%d epoch=%d/%d mode=%d active=%d me(alive%d hp%.0f life%d pres%d conn%d stage%d) bot(alive%d hp%.0f life%d stage%d) enemies=%d t=%.1f state=%d",__LINE__,g.evoFunOn(),g.pvpm.over,g.evoFun.epoch,g.pvpm.epoch,g.pvpm.mode,g.pvpm.active,g.pvpm.find(me)->alive,g.pvpm.find(me)->health,g.pvpm.find(me)->life,g.pvpm.find(me)->present,g.pvpm.find(me)->connected,g.pvpm.find(me)->evolutionStage,g.pvpm.find(bid)->alive,g.pvpm.find(bid)->health,g.pvpm.find(bid)->life,g.pvpm.find(bid)->evolutionStage,(int)g.enemies.size(),g.pvpm.t,(int)g.state);};dbg();
     stage(me,3);bool botSlap=false;for(int i=0;i<400&&!botSlap;i++){ready();g.pvpm.t+=.05f;g.gameTime+=.05f;const float hp=g.pvpm.find(me)->health;auto& e=body();e.yaw=PI;g.evoFunBotSlap(e,*g.pvpm.find(bid),g.pvpm.find(me),1.5f,true,.8f,.05f);e.reaction=std::max(0.f,e.reaction-.05f);botSlap=g.pvpm.find(me)->health<hp;}
     check("bots slap people who stand too close",botSlap);
+    dbg();
     // shapes
     ready();auto shoot=[&](float y,float& mult){float t;int idx;const Vec3 from=open+Vec3(0,y,2.5f);mult=0;return g.rayEnemy(from,Vec3(0,0,-1),20,t,idx,mult)&&idx>=0;};
     auto& e=body();e.yaw=PI;e.operatorWeapon=W_M4;enemyAnimUpdate(e,.016f,g.gameTime);
@@ -235,6 +237,7 @@ int runEvolutionFunTests(Game&) {
     g.evoFun.find(bid)->until[EFX_BIGHEAD]=0;evoFxGive(g.evoFun,g.pvpm,bid,EFX_TINY,30);e.scale=1;e.funScale=1;g.updatePvpBots(.0001f);
     const float tinyTop=g.actorTop(bid);check("a pocket sized body is a pocket sized target",std::fabs(tinyTop-top*.6f)<.12f&&!shoot(top-.12f,mult)&&shoot(tinyTop-.08f,mult)&&std::fabs(body().scale-.6f)<.01f);
     g.evoFun.find(bid)->until[EFX_TINY]=0;g.updatePvpBots(.0001f);check("and grows back exactly",std::fabs(body().scale-1)<.001f&&std::fabs(g.actorTop(bid)-top)<.06f);
+    dbg();logLine("[evolutionfun] DBG tops %.2f big %.2f tiny %.2f scale %.2f heads %d/%d/%d",top,bigTop,tinyTop,body().scale,normalHead,above,big);
     // movement
     auto still=[&](){for(auto& p:g.evoFun.players)for(float& u:p.until)u=0;for(float& u:g.evoFun.until)u=0;ready();g.pvpm.setPos(bid,open+Vec3(30,0,30));g.clearGameplayInput();g.player.stamina=1;};
     auto peak=[&](bool hold,int taps){float best=0;g.keys[g_set.key[ACT_JUMP]]=true;g.pressed[g_set.key[ACT_JUMP]]=true;
@@ -250,6 +253,7 @@ int runEvolutionFunTests(Game&) {
     still();check("everything is normal again afterwards",std::fabs(peak(false,3)-plainJump)<.05f&&g.evoFunSpeed(me)==g.pvpm.evolutionRushScale(me));
     still();evoFxGive(g.evoFun,g.pvpm,me,EFX_TINY,30);for(int i=0;i<60;i++)g.updatePlayer(.01f);const float lowEye=g.player.eye;still();for(int i=0;i<60;i++)g.updatePlayer(.01f);
     check("a pocket sized player looks from lower down and stands up where they were",lowEye<1.2f&&lowEye>.8f&&g.player.eye>1.6f&&!g.circleBlocked(g.player.pos.x,g.player.pos.z,g.player.pos.y,.36f,1.8f,.1f));
+    dbg();
     // endless ammo, bubble, shuffle, swap, chicken
     still();stage(me,1);g.pvpm.find(bid)->health=100;evoFxGive(g.evoFun,g.pvpm,me,EFX_BUBBLE,10);g.pvpm.t+=1;g.pvpDamage(bid,me,40,false,open,g.pvpm.evolutionGun(*g.pvpm.find(bid)));check("the bubble saves real health",g.pvpm.find(me)->health==100&&g.evoFun.find(me)->bubble==20);
     still();stage(me,1);g.pvpm.find(bid)->evolutionStage=last;g.pvpm.evolutionShuffle=3;g.pvpm.evolutionShuffleFrom=g.pvpm.t;g.pvpm.evolutionShuffleUntil=g.pvpm.t+10;g.pvpEvolutionSyncLoadout();
