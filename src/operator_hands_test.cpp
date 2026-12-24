@@ -417,7 +417,10 @@ int runOperatorHandsTests(Game&) {
                     contacts&=length(touch-g.vm.magM.transformPoint(profile.magazineContact))<.001f;
                 }
                 sawAction|=pose.contacts[0]==WHC_ACTION||pose.contacts[1]==WHC_ACTION;
-                if(pose.contacts[1]==WHC_ACTION) {
+                if(g.vm.handling.loaderOn) {   // a revolver's action contact is the speedloader in the hand
+                    const Vec3 touch=pose.wrist[1].transformPoint({0,HAND_BAR_Y,-profile.magazineSocket.radius});
+                    contacts&=length(touch-g.vm.handling.loader.transformPoint(profile.magazineContact))<.001f;
+                } else if(pose.contacts[1]==WHC_ACTION) {
                     const auto action=handlingChargeGrip(weapon,g.vm.slideBack);
                     if(action.on) {
                         const Vec3 touch=pose.wrist[1].transformPoint({0,HAND_BAR_Y,-action.socket.radius});

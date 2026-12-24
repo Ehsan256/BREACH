@@ -2020,6 +2020,18 @@ void Game::updateViewmodel(float dtIn) {
             left.glove=handlingRigidBlend(held,port,sm01(u));
             left.pose=handLerp(foregrip?handPreset(HP_VGRIP):weaponHandling(wi).supportPose,handPreset(HP_OPEN),sm01(u));
             left.contact=WHC_FREE;
+        } else if(isSingleLoadLauncher(wi)&&(w.rl.phase==RP_MAG_OUT||w.rl.phase==RP_CHARGE||w.rl.phase==RP_RETURN)) {
+            // Travel straight between the front grip and the round. The free
+            // track frame pointed the palm away from the arm, which folded the
+            // wrist and threw the elbow across the body on the way to the pouch.
+            const bool out=w.rl.phase==RP_MAG_OUT;
+            // The way back lasts until the launcher is level again.
+            const float from=reloadPhaseStart(w.rl,out?RP_MAG_OUT:RP_CHARGE),span=out?w.rl.dur[RP_MAG_OUT]:w.rl.total-from;
+            const float u=clampf((w.rl.t-from)/std::max(.001f,span),0,1),hold=out?1-sm01(u):sm01(u);
+            const Mat4 held=vm.model*handFrame(1,handlingSupportSocket(wi,foregrip),handlingSupportPoint(wi,foregrip),tune.scale);
+            left.glove=handlingRigidBlend(handlingMagazineHand(wi,carried,tune.scale),held,hold);
+            left.pose=handLerp(handPreset(HP_OPEN),foregrip?handPreset(HP_VGRIP):weaponHandling(wi).supportPose,hold);
+            left.contact=hold>.999f?WHC_WEAPON:WHC_FREE;
         } else if(wi==W_KAR98&&w.rl.phase==RP_MAG_OUT) {
             // Roll the supporting palm around its fixed stock contact while
             // the right hand opens the bolt. A transverse palm here forced
@@ -2200,6 +2212,25 @@ void Game::updateViewmodel(float dtIn) {
             left.glove=fit*left.glove;vm.handM=fit*vm.handM;
             if(left.contact==WHC_MAGAZINE)vm.magM=fit*vm.magM;
             else if(handling.loaderOn)handling.loader=fit*handling.loader;   // a revolver carries its speedloader, not magM
+        }
+    }
+    // A hand travelling between two holds touches nothing, so it may turn at
+    // the wrist. Without this the blend between two distant grips could fold
+    // the palm back over the forearm (launchers and side-fed drums).
+    if(w.reloading&&handling.hands[1].on&&handling.hands[1].contact==WHC_FREE) {
+        auto& left=handling.hands[1];const float limit=1.08f;
+        const auto arm=advanceViewArm(1,left.glove,handling.armsInit?&handling.arms[1]:nullptr,dt);
+        const Vec3 from=normalize(left.glove.transformDir({0,1,0})),to=normalize(arm.wrist-arm.elbow);
+        const float angle=std::acos(clampf(dot(from,to),-1,1));Vec3 axis=cross(from,to);
+        if(angle>limit&&length2(axis)>.000001f) {
+            axis=normalize(axis);const float turn=angle-limit;
+            Mat4 rotation;for(int col=0;col<3;++col) {
+                const Vec3 p=col==0?Vec3(1,0,0):col==1?Vec3(0,1,0):Vec3(0,0,1);
+                const Vec3 q=p*std::cos(turn)+cross(axis,p)*std::sin(turn)+axis*dot(axis,p)*(1-std::cos(turn));
+                rotation.m[col*4]=q.x;rotation.m[col*4+1]=q.y;rotation.m[col*4+2]=q.z;
+            }
+            const Vec3 wrist=left.glove.transformPoint({});const Mat4 fit=Mat4::translation(wrist)*rotation*Mat4::translation(-wrist);
+            left.glove=fit*left.glove;vm.handM=fit*vm.handM;
         }
     }
     // Free hands still obey the same arm span as a held weapon. Fit the entire

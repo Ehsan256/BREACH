@@ -606,6 +606,14 @@ Mat4 handlingMagazineHand(int weapon,const Mat4& magazine,float rootScale) {
     else if(weapon==W_TRIDENT){socket.yaw-=1.40f;}
     else if(weapon==W_ATLAS){socket.yaw-=.50f;socket.tilt+=.35f;}
     else if(weapon==W_MARSHAL){socket.yaw+=.50f;socket.tilt+=.50f;}
+    // Shell tubes, top magazines and the side drum: turn the palm around its
+    // contact until the fingers follow the support forearm.
+    else if(weapon==W_ARSENAL_SG_01)socket.yaw-=.13f;
+    else if(weapon==W_ARSENAL_SG_03){socket.yaw-=1.f;socket.tilt+=.50f;}
+    else if(weapon==W_EXP_HORNET)socket.tilt+=.80f;
+    else if(weapon==W_EXP_LONGHORN){socket.yaw+=.38f;socket.tilt+=.88f;}
+    else if(weapon==W_ARSENAL_SP_02)socket.yaw+=2.24f;
+    else if(isArsenalRevolver(weapon))socket.tilt+=.38f;
     return magazine*handlingHandFrame(1,socket,p.magazineContact,rootScale);
 }
 Mat4 handlingActionTransform(int w,float slide,float bolt,float turn,float pump) {
