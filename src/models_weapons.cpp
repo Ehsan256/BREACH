@@ -797,8 +797,8 @@ void buildDeagle(MeshBuilder* b) {
     }
     cylz(BK,0,.0425f,-.5715f,-.5718f,.0094f,dark*.3f,24);
     // Front sight remains on the fixed barrel. Top/axis preserve the existing ADS socket.
-    pil(BK,{0,.0832f,-.50f},{.0072f,.012f,.014f},dark,.001f,4.f);
-    pil(BK,{0,.0839f,-.4927f},{.0025f,.0034f,.0007f},{.90f,.88f,.76f},.0002f,3.f);
+    pil(BK,{0,.0805f,-.50f},{.0072f,.012f,.014f},dark,.001f,4.f);
+    pil(BK,{0,.0812f,-.4927f},{.0025f,.0034f,.0007f},{.90f,.88f,.76f},.0002f,3.f);
     // Raised controls and machined pins catch light independently of the frame.
     pil(MT,{-.027f,-.002f,-.268f},{.007f,.009f,.043f},polished,.0017f,4.f);
     for(int i=0;i<4;i++)pil(BK,{-.031f,-.001f,-.255f-i*.006f},{.0008f,.006f,.0015f},dark,.0002f,3.f);
