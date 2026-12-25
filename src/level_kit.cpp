@@ -124,6 +124,23 @@ void LevelKit::plane(int mat, Vec3 c, float sx, float sz, Vec3 color, float uv, 
     size_t first=mesh(mat).vertices.size();mesh(mat).addPlaneXZ(c, sx, sz, color, uv, y);
     for(size_t i=first;i<mesh(mat).vertices.size();i++){auto& v=mesh(mat).vertices[i];v.uv=Vec2(v.pos.x/uv,-v.pos.z/uv);}
     if (mat != MAT_WHITE) surfZoneAdd(c.x, c.z, sx, sz, materialDesc(mat).physicalParent, y);   // ground surface zone (footstep sounds)
+    // graphics detail: deterministic splat patches (dirt, stains, worn areas) on
+    // large ground planes so lands stop reading as one flat texture. Visual only.
+    if (sx > 14.0f && sz > 14.0f && mat != MAT_WHITE) {
+        unsigned seed = (unsigned)(std::fabs(c.x) * 131.0f + std::fabs(c.z) * 197.0f + sx * 17.0f) + 12345u;
+        auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.0f; };
+        int patches = (int)std::min(90.0f, sx * sz / 220.0f);
+        for (int i = 0; i < patches; i++) {
+            float px = c.x + (rnd() - 0.5f) * sx * 0.92f;
+            float pz = c.z + (rnd() - 0.5f) * sz * 0.92f;
+            float pr = 1.2f + rnd() * 3.6f;
+            float tone = 0.62f + rnd() * 0.5f;
+            Vec3 pc = color * tone;
+            if (rnd() < 0.3f) pc = Vec3(pc.x * 1.05f, pc.y * 0.92f, pc.z * 0.78f);  // dirt-brown shift
+            MeshBuilder& B = mesh(mat);
+            B.addPlaneXZ(Vec3(px, 0, pz), pr * 2.0f, pr * (1.2f + rnd()), pc, uv, y + 0.012f + rnd() * 0.01f);
+        }
+    }
 }
 
 void LevelKit::cylM(int mat, const Mat4& m, float r, float h, Vec3 color, int seg, float uv, bool caps) {

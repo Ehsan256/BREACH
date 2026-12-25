@@ -8,6 +8,7 @@
 #include "dshk.h"
 #include "hud_layout.h"
 #include "handling_graph.h"
+#include "interactive_world.h"
 int fieldWeaponHit(int,int,const std::vector<int>&,int,float,float);
 
 #include <cmath>
@@ -520,6 +521,7 @@ void Game::update(float dt) {
     }
     const bool triggerEdge = mousePressed[0];
     const int triggerWeapon = curWeapon, triggerShots = presentationShots, triggerMag = weapons[curWeapon].mag;
+    iwUpdate(dt);   // doors animate; E opens/closes nearest door
     updateWeapons(dt);
     {   // Playtest log: why a trigger pull gave no shot (mw4.log, at most one line per second)
         static double nextLog = 0; static float heldT = 0;
@@ -1628,6 +1630,8 @@ void Game::tryFire() {
         int ei = -1;
         float mult = 1;
         bool eh = rayEnemy(ro, dir, maxT, et, ei, mult);
+        { float paneT; Vec3 paneHit; int pane = iwRayPane(ro, dir, eh ? et : maxT, paneT, paneHit);
+          if (pane >= 0) iwHitPane(pane, def.damage, paneHit, dir); }
 
         int pi = -1;
         float pt = 1.0e9f;
@@ -2443,6 +2447,10 @@ void Game::meleeStrike() {
     const float baseDmg = katana ? 85.0f : 55.0f;
     const float halfCos = std::cos(deg2rad(infectionInfected(pvpLocalId()) ? 44.f : stage == 2 ? 65.f : 55.f));
 
+    { float paneT; Vec3 paneHit; int pane = iwRayPane(ro, f, reach, paneT, paneHit);
+      if (pane >= 0) iwHitPane(pane, baseDmg, paneHit, f);
+      float doorT; int door = iwRayDoor(ro, f, reach, doorT);
+      if (door >= 0 && !iwDoors()[door].open) iwToggleDoorLocal(door); }
     float dogHit;if(katana&&evoDogsShot(ro,f,reach,W_KATANA,++sentryRuntime.request,0,dogHit)){katanaChain=0;return;}
     struct Hit { int idx; float dist; };
     Hit hits[4];
@@ -3005,6 +3013,7 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
     }
     audio.playAt(SND_EXPLOSION, pos, cameraPos(), cameraRight(), 1.0f);
     alertEnemies(pos, 60.0f);
+    iwBlast(pos, radius);   // shatter nearby glass, blow doors open
 
     explodeFx(pos, radius);       // fireball, smoke column, debris, shock ring, scorch decals (see above)
 

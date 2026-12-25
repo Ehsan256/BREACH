@@ -5,6 +5,7 @@
 #include "terrain.h"
 #include "level_christmas.h"
 #include "extraction_assets.h"
+#include "interactive_world.h"
 
 #include <cmath>
 #include <cstring>
@@ -77,6 +78,8 @@ void Game::buildCollisionGrid() {
     g.nBoxes = nb;
     if(nightCity.map==mapIndex&&nightCity.firstCollider>=0)
         for(int i=0;i<NC_LIFTS*NC_PARTS&&nightCity.firstCollider+i<nb;++i)g.dynamic.push_back(nightCity.firstCollider+i);
+    { std::vector<int> iw; iwColliderIndices(iw);   // glass panes + door leaves move/break at runtime
+      for(int id:iw) if(id>=0&&id<nb) g.dynamic.push_back(id); }
     if (total == 0) return;
 
     float minX = 1e30f, minZ = 1e30f, maxX = -1e30f, maxZ = -1e30f;

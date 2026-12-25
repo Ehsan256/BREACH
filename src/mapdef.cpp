@@ -12,6 +12,7 @@
 #include "classic_dust2.h"
 #include "wooden_palace.h"
 #include "train_layout.h"
+#include "interactive_world.h"
 #include <stdexcept>
 #include <cmath>
 #include <cstring>
@@ -271,6 +272,12 @@ GeoBuildResult buildManifest(LevelKit& k, const std::vector<GeoItem>& items) {
             std::vector<Opening> ops;
             for (auto& o : it.ops) { float p1 = s1 + dd * o.a, p2 = s1 + dd * o.b; ops.push_back({ std::min(p1, p2), std::max(p1, p2), it.pos.y + o.y0, it.pos.y + o.y1 }); }
             k.wall(it.mat, alongX, alongX ? it.pos.z : it.pos.x, std::min(s1, e1), std::max(s1, e1), it.dim.z, it.pos.y, it.pos.y + it.dim.y, it.color, ops, 2.4f, false);
+            // graphics detail: dark grime skirting at the base + lighter cap trim on top
+            if (it.dim.y > 1.2f && it.ops.empty()) {
+                Vec3 trim = it.color * 1.18f, grime = it.color * 0.55f;
+                k.boxM(it.mat, matTY(it.pos + Vec3(0, 0.22f, 0), e), Vec3(len, 0.44f, it.dim.z + 0.04f), grime, 2.4f);
+                k.boxM(it.mat, matTY(it.pos + Vec3(0, it.dim.y - 0.09f, 0), e), Vec3(len, 0.18f, it.dim.z + 0.10f), trim, 2.4f);
+            }
             break;
         }
         case GK_SLAB:
@@ -282,15 +289,41 @@ GeoBuildResult buildManifest(LevelKit& k, const std::vector<GeoItem>& items) {
             Vec3 jambS = alongX ? Vec3(0.2f, h, t) : Vec3(t, h, 0.2f);
             for (int s = -1; s <= 1; s += 2) k.box(MAT_METAL, it.pos + d * (s * (w * 0.5f + 0.1f)) + Vec3(0, h * 0.5f, 0), jambS, it.color, true, 1.0f);
             k.box(MAT_METAL, it.pos + Vec3(0, h + 0.15f, 0), alongX ? Vec3(w + 0.4f, 0.3f, t) : Vec3(t, 0.3f, w + 0.4f), it.color, true, 1.0f);
+            // hinged leaf: dynamic collider + registry (E opens/closes, see interactive_world.cpp).
+            // Wide doorways get double leaves via two registry doors is overkill; one leaf spans it.
+            int colIdx = -1;
+            if ((it.flags & GF_COLLIDE) && !(it.flags & GF_VISUAL_ONLY)) {
+                IwDoor probe; probe.base = it.pos; probe.dir = d; probe.nrm = Vec3(-d.z, 0, d.x);
+                probe.w = std::clamp(w, 0.7f, 3.2f); probe.h = std::clamp(h, 1.6f, 3.4f);
+                AABB box = iwDoorBox(probe);
+                k.col.push_back(box); k.col.back().mat = it.mat; k.col.back().flags = CF_NO_NAV;
+                colIdx = (int)k.col.size() - 1;
+            }
+            iwAddDoor(it.pos, it.yawDeg, w, h, it.color, it.mat, colIdx);
             break;
         }
         case GK_WINDOW: {
             float w = it.dim.x, h = it.dim.y, t = it.dim.z;
             Vec3 c = it.pos + Vec3(0, h * 0.5f, 0);
-            // Unflagged windows are open frames; the opaque world shader cannot draw clear glass.
-            if(it.flags & GF_BLOCK_BULLETS) {
-                k.boxM(MAT_WHITE,matTY(c,e),Vec3(w,h,.05f),it.color,1.f);
-                if(it.flags & GF_COLLIDE){k.colYaw(c,Vec3(w,h,.05f),e);k.col.back().mat=MAT_WHITE;}
+            // Transparent breakable glass (interactive_world.cpp draws it in the
+            // transparent pass; no opaque pane in the level mesh any more).
+            {
+                int colIdx = -1;
+                if ((it.flags & GF_COLLIDE) && !(it.flags & GF_VISUAL_ONLY)) {
+                    IwPane probe; probe.base = it.pos; probe.dir = d; probe.nrm = Vec3(-d.z, 0, d.x);
+                    probe.w = std::max(0.3f, w); probe.h = std::max(0.3f, h);
+                    AABB box = iwPaneBox(probe);
+                    k.col.push_back(box); k.col.back().mat = MAT_WHITE;
+                    k.col.back().flags = (unsigned char)(CF_NO_VISION | CF_NO_NAV);
+                    colIdx = (int)k.col.size() - 1;
+                }
+                iwAddWindow(it.pos, it.yawDeg, w, h, it.color, colIdx);
+            }
+            // exterior sill ledge with drip edge (visual detail)
+            {
+                Vec3 nrm(-d.z, 0, d.x);
+                k.boxM(MAT_CONCRETE, matTY(it.pos + nrm * (t * 0.5f + 0.05f) + Vec3(0, -0.03f, 0), e),
+                       Vec3(w + 0.24f, 0.07f, 0.22f), Vec3(0.55f, 0.55f, 0.53f), 1.f);
             }
             Vec3 fc(0.35f, 0.36f, 0.38f);
             k.boxM(MAT_METAL,matTY(it.pos+Vec3(0,.04f,0),e),Vec3(w+.1f,.08f,t),fc,1.f);

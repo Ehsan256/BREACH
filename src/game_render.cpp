@@ -18,6 +18,7 @@
 #include "pad.h"
 #include "models.h"
 #include "extraction_assets.h"
+#include "interactive_world.h"
 #include "gfx_perf.h"
 #include "dshk.h"
 #include "level_kit.h"
@@ -126,7 +127,7 @@ void Game::sceneUploadFrame() {
     const bool sharedFrame=frameConstantsBound(S.prog);
     const Vec3 L = normalize(sunDir);
     const int tier = clampInt(gfxQuality, 0, 3);
-    static const float nrmD[4] = {24.0f, 32.0f, 38.0f, 50.0f}, detD[4] = {16.0f, 24.0f, 30.0f, 40.0f};
+    static const float nrmD[4] = {26.0f, 38.0f, 46.0f, 58.0f}, detD[4] = {18.0f, 30.0f, 38.0f, 48.0f};
     static const float lodA[4] = {22.0f, 22.0f, 28.0f, 34.0f}, lodB[4] = {45.0f, 45.0f, 55.0f, 70.0f};
     S.setMat4("uVP", sceneFrame.vp);
     S.setMat4("uModel", Mat4());
@@ -411,6 +412,7 @@ void Game::render() {
     gfxperf::passEnd(GP_SKY);
     stage("sky");
 
+    if (!(dbg & 8)) iwDraw(vp, camPos);   // transparent glass panes + door leaves
     if (!(dbg & 8)) dust2DrawTranslucent(vp,camPos,infectionOn()?g_vegetationFrame.fogColor:fogColor,infectionOn()?g_vegetationFrame.fogDensity:fogDensity,
                                        sceneThermalActive(),!(postEnabled&&(gfxQuality>0||infectionVisionActive())));
 
@@ -657,7 +659,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
         int tileMode=gfxQuality==1&&homogeneous&&!getenv("MW4_FULLTILING")?2:1;
         sceneShader.set1i("uAntiTile",gfxQuality>0&&materialDesc(i).worldUV&&!getenv("MW4_NOTILING")?tileMode:0);
         sceneShader.set1f("uRepeatMeters",materialDesc(i).repeatMeters);
-        sceneShader.set1f("uDetail", hasMaps ? 0.6f : 0.0f);
+        sceneShader.set1f("uDetail", hasMaps ? (g_set.gfxDetail==0?0.0f:g_set.gfxDetail==1?0.6f:0.95f) : 0.0f);
         sceneShader.set3f("uBaseColor", Vec3(1, 1, 1));
         sceneShader.set1f("uSpecular", specs[i] + wet * (i == MAT_ASPHALT ? 0.30f : i == MAT_GROUND || i == MAT_CONCRETE || i == MAT_SAND ? 0.16f : 0.08f));
         sceneShader.set1f("uRoughness", materialDesc(i).roughness * (1.0f - 0.45f * wet));
@@ -1208,6 +1210,8 @@ void Game::drawHUD(const Mat4& vp) {
     (void)def;
 
     if (knifeModeOn() || dshk.on || experience.help) {   // the field guide covers this spot
+    } else if (const char* iwP = iwPrompt()) {
+        hud.centered(fontSmall, cx, cy + 66.0f * ui, 0.55f * ui, Vec4(0.85f, 0.95f, 1.0f, 0.95f), iwP);
     } else if (w.reloading && scopeFade < 0.5f) {
         hud.centered(fontSmall, cx, cy + 66.0f * ui, 0.55f * ui, Vec4(0.98f, 0.72f, 0.24f, 0.9f), "RELOADING");
     } else if (!w.reloading && def.kind != 1 && def.magSize > 1 && w.mag < def.magSize * 0.25f && scopeFade < 0.5f && state == ST_PLAY) {

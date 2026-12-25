@@ -78,7 +78,7 @@ float drawDistance(int id,int quality,bool shadows) {
     if(grass(id)) {
         if(noGrass||!glDrawElementsInstanced||quality==0)return 0;
         if(shadows&&quality<2)return 0;
-        static const float ranges[]={0,25,44,70};return shadows?ranges[quality]*.65f:ranges[quality];
+        static const float ranges[]={0,30,52,80};return shadows?ranges[quality]*.65f:ranges[quality];
     }
     static const float ranges[]={50,85,125,170};return shadows?std::min(ranges[quality],quality>=2?65.f:40.f):ranges[quality];
 }
@@ -164,7 +164,7 @@ void render(const VegetationFrame& frame,Shader& fallback,bool shadow) {
                 Vec3 stretch(p.size.x/std::max(span.x,.01f),p.size.y/std::max(span.y,.01f),p.size.z/std::max(span.z,.01f));
                 instance.model=Mat4::translation(p.base)*Mat4::rotationY(p.yaw)*Mat4::scaling(stretch)*Mat4::translation(pivot*-1);
             }
-            instance.tintSeed=Vec4(p.tint,hashf(p.seed));instance.params={1,0,(rock(p.model)||cactus)?0.f:grass(p.model)?1.3f:.8f,p.lean};
+            instance.tintSeed=Vec4(p.tint,hashf(p.seed));instance.params={1,0,(rock(p.model)||cactus)?0.f:grass(p.model)?1.55f:1.0f,p.lean};
             if(shadow&&frame.shadowCascade>=0) {
                 Vec3 localHalf=span*.5f,localCenter=model->second.low+localHalf;
                 if(palm)localHalf.x+=std::fabs(p.lean)*8.f;

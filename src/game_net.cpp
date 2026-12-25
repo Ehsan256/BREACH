@@ -343,6 +343,7 @@ void Game::netHandleEvents() {
             }
         }
     }
+    iwNetPump();   // glass/door requests (host) + state events (client), before the drain below
     for (auto& ev : net.evReliable) {          // J4: reliable events (clients). Consumers can read net.evReliable before this; here we only log + drain
         if (ev.type == NETEV_WAVE) logLine("net: reliable event wave %d", ev.a);
         else if (ev.type == NETEV_DEATH) logLine("net: reliable event player %d died", ev.a);

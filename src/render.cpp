@@ -1936,8 +1936,8 @@ void PostPipeline::end(const Vec4& grade, const Vec3& vignetteColor, float vigne
     compositeShader.set1f("uTime", time);
     compositeShader.set1f("uVignette", vignetteAmt);
     compositeShader.set1f("uGrain", grain);
-    compositeShader.set1f("uSat", 1.14f * grade.w);   // grade.w = saturation weight (1 = normal; the low-health effect lowers it)
-    compositeShader.set1f("uContrast", 0.30f);
+    compositeShader.set1f("uSat", 1.18f * grade.w);   // grade.w = saturation weight (1 = normal; the low-health effect lowers it)
+    compositeShader.set1f("uContrast", 0.33f);
     compositeShader.set1f("uFxaa", (quality >= 1 && !(dbg & 1)) ? 1.0f : 0.0f);
     compositeShader.set3f("uGradeTint", Vec3(grade.x, grade.y, grade.z));
     compositeShader.set2f("uTexel", 1.0f / (float)rw, 1.0f / (float)rh);          // one scene texel in render-rect uv units

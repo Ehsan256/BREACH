@@ -1158,6 +1158,19 @@ private:
     float waveEncounterLight() const;
     void waveEncounterSpawn(Enemy& enemy);
     void update(float dt);
+    // interactive glass + doors (interactive_world.cpp)
+    void iwUpdate(float dt);
+    void iwDraw(const Mat4& vp, const Vec3& camPos);
+    void iwHitPane(int i, float dmg, const Vec3& hit, const Vec3& dir);
+    void iwToggleDoorLocal(int i);
+    void iwApplyPaneBroken(int i, const Vec3& hit, const Vec3& dir, bool fxOn);
+    void iwApplyDoor(int i, bool open, const Vec3& openerPos, bool sound);
+    void iwBreakPaneFx(int i, const Vec3& hit, const Vec3& dir);
+    void iwSyncColliderPane(int i);
+    void iwSyncColliderDoor(int i);
+    void iwNetPump();
+    void iwBlast(const Vec3& pos, float radius);
+    const char* iwPrompt() const;
     bool hostHandoffSafe() const;
     bool hostHandoffReady();
     bool hostHandoffBegin(int candidate=0);

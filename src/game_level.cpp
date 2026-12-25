@@ -11,6 +11,7 @@
 #include "mapdef.h"
 #include "level_kit.h"
 #include "classic_dust2.h"
+#include "interactive_world.h"
 
 #include <cmath>
 #include <algorithm>
@@ -46,7 +47,7 @@ void Game::buildLevel() {
     levelChunksClear();
     huntWorld=HuntWorld(); // A rebuilt map invalidates every owned fixture index.
     nightCity=NightCityState();
-    colliders.clear();
+    colliders.clear(); iwReset();   // interactive glass/doors rebuilt by the manifest
     ramps.clear();
     trav.clear();                     // ladders / kill volumes / water of the previous map (traversal.h); builders that use them refill it
     lamps.clear();

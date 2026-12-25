@@ -173,6 +173,7 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "volume_music")) g_set.music = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "volume_voice")) g_set.voice = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "quality")) g_set.quality = clampI(iv, 0, 3);
+        else if (!strcmp(k, "gfx_detail")) g_set.gfxDetail = clampI(iv, 0, 2);
         else if (!strcmp(k, "very_low")) g_set.veryLow = iv != 0;
         else if (!strcmp(k, "fullscreen")) g_set.fullscreen = iv != 0;
         else if (!strcmp(k, "auto_scale")) g_set.autoScale = iv != 0;
@@ -293,6 +294,7 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "volume_music=%.3f\r\n", g_set.music);
     fprintf(f, "volume_voice=%.3f\r\n", g_set.voice);
     fprintf(f, "quality=%d\r\n", g_set.quality);
+    fprintf(f, "gfx_detail=%d\r\n", g_set.gfxDetail);
     fprintf(f, "very_low=%d\r\n", g_set.veryLow ? 1 : 0);
     fprintf(f, "fullscreen=%d\r\n", g_set.fullscreen ? 1 : 0);
     fprintf(f, "auto_scale=%d\r\n", g_set.autoScale ? 1 : 0);

@@ -227,6 +227,14 @@ void main(){
             vec2 duv = uv * 27.0;
             float d = texture(uTex, duv).g + texture(uTex, duv * 2.13 + 0.37).r;
             albedo *= (1.0 - uDetail * 0.20) + d * uDetail * 0.20;
+            // fine grain octave (close range) + sparse crackle/stain speckle
+            float fine = texture(uTex, uv * 91.0 + 0.61).b;
+            albedo *= 0.94 + 0.12 * fine * uDetail;
+            float speck = texture(uTex, uv * 7.3 + 0.19).r;
+            albedo *= 1.0 - uDetail * 0.16 * smoothstep(0.78, 0.95, speck);
+            // horizontal grime banding on walls (weather streaks under ledges)
+            float streak = texture(uTex, vec2(uv.x * 3.1, uv.y * 0.35) + 0.43).g;
+            albedo *= 1.0 - uDetail * 0.10 * smoothstep(0.65, 0.9, streak) * (1.0 - abs(Ng.y));
             // very low-frequency tint wobble kills visible tiling
             float lf = texture(uTex, uv * 0.071 + 0.13).g;
             albedo *= 0.88 + 0.24 * lf;

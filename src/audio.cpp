@@ -124,6 +124,10 @@ static const SndParam PARAMS[] = {
     {"race_wood",      2, 4, .02f, .02f, .75f},
     {"music_box",      1, 8, 0, 0, .55f},
     {"church_bell",    1, 4, 0, 0, .9f},
+    {"glass_break",    3, 6, .06f, .1f, .8f},
+    {"glass_crack",    3, 6, .08f, .1f, .6f},
+    {"door_open",      2, 4, .05f, .08f, .55f},
+    {"door_close",     2, 4, .05f, .08f, .55f},
 };
 // volume category per sound: 0 = sfx, 1 = voices (enemy / zombie / boss vocalisations)
 static int catOf(int id) {
@@ -1595,6 +1599,9 @@ static void soundTuning(int id, float& peak, float& fade) {
     case SND_ENERGY:peak=.76f;fade=60;break;
     case SND_MUSIC_BOX:peak=.55f;fade=90;break;
     case SND_CHURCH_BELL:peak=.86f;fade=600;break;
+    case SND_GLASS_BREAK:peak=.8f;fade=80;break;
+    case SND_GLASS_CRACK:peak=.55f;fade=40;break;
+    case SND_DOOR_OPEN:case SND_DOOR_CLOSE:peak=.6f;fade=60;break;
     default: break;
     }
 }
@@ -1771,6 +1778,41 @@ static Buf synthChurchBell(int sr,int var){
     noiseHP(b,sr,R,0,.012f,.22f,2600,500);
     return b;
 }
+// Shattering pane: bright inharmonic partial burst + falling shard grains.
+static Buf synthGlassBreak(int sr,int var){
+    Rng R(73100+var*41);Buf b=mk(sr,1.1f);
+    const float ratio[6]={1.f,1.47f,2.09f,2.94f,4.16f,5.71f},decay[6]={22.f,30.f,42.f,58.f,80.f,110.f},
+        gain[6]={.8f,.65f,.55f,.42f,.3f,.2f};
+    modes(b,sr,0,.5f,2900.f+var*260.f,ratio,decay,gain,6);
+    noiseHP(b,sr,R,0,.05f,.7f,5200,90);
+    grains(b,sr,R,.02f,.75f,90,.5f,3800,9500,1.6f);   // shards hitting the floor
+    grains(b,sr,R,0,.18f,40,.35f,5000,11000,1.2f);
+    return b;
+}
+static Buf synthGlassCrack(int sr,int var){
+    Rng R(73300+var*43);Buf b=mk(sr,.4f);
+    const float ratio[4]={1.f,1.83f,3.12f,4.7f},decay[4]={70.f,110.f,170.f,240.f},gain[4]={.7f,.5f,.35f,.2f};
+    modes(b,sr,0,.42f,3400.f+var*300.f,ratio,decay,gain,4);
+    noiseHP(b,sr,R,0,.02f,.5f,6000,260);
+    grains(b,sr,R,.01f,.22f,16,.25f,4500,10000,1.4f);
+    return b;
+}
+// Door: latch clack, hinge creak sweep, leaf whoosh; close adds the frame thud.
+static Buf synthDoor(int sr,int var,bool close){
+    Rng R(73500+var*47+(close?7:0));Buf b=mk(sr,close?.85f:.95f);
+    clack(b,sr,R,0,.5f,1900);                                   // latch
+    noiseSweep(b,sr,R,.05f,.55f,.16f,420,980,7.f,1.4f);         // hinge creak
+    noiseSweep(b,sr,R,.08f,.5f,.10f,300,150,1.1f,1.2f);         // leaf whoosh
+    tone(b,sr,.06f,.5f,.05f,310,520,3.f,5.f);                   // creak partial
+    if(close){
+        noiseLP(b,sr,R,.62f,.18f,.75f,900,140,18.f,22.f);       // frame thud
+        clack(b,sr,R,.63f,.55f,1500);
+        tone(b,sr,.62f,.25f,.22f,95,70,8.f,16.f);
+    } else {
+        clack(b,sr,R,.66f,.28f,1200);                           // leaf settles open
+    }
+    return b;
+}
 static std::vector<short> synthSound(int id, int var, int sr) {
     Buf b;
     float peak, fade;
@@ -1870,6 +1912,10 @@ static std::vector<short> synthSound(int id, int var, int sr) {
         b=synthCircuit(sr,var,id);break;
     case SND_MUSIC_BOX: b=synthMusicBox(sr,var);break;
     case SND_CHURCH_BELL: b=synthChurchBell(sr,var);break;
+    case SND_GLASS_BREAK: b=synthGlassBreak(sr,var);break;
+    case SND_GLASS_CRACK: b=synthGlassCrack(sr,var);break;
+    case SND_DOOR_OPEN: b=synthDoor(sr,var,false);break;
+    case SND_DOOR_CLOSE: b=synthDoor(sr,var,true);break;
     default: b = mk(sr, 0.01f); break;
     }
     return finish(b, sr, peak, fade);
@@ -1982,6 +2028,7 @@ static const float kSynthLoud[] = {
     0.f,0.f,0.f,0.f,0.f, // circuit warning, rail, grapple and timber cues
     0.f, // music box tine: synthesized only
     0.f, // church bell: synthesized only
+    0.f,0.f,0.f,0.f, // glass break/crack, door open/close: synthesized only
 };
 static_assert(sizeof(kSynthLoud) / sizeof(kSynthLoud[0]) == SND_COUNT, "kSynthLoud must match SoundId (re-measure with audio_test)");
 static void matchLoudness(std::vector<short>& d, int sr, float peak, float target) {

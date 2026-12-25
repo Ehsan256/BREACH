@@ -389,7 +389,7 @@ bool netDecodeU(const char* line, NetPickup& o) {
 std::string netEncodeEV(const NetEvent& e) { return "EV " + std::to_string(e.type) + " " + std::to_string(e.a) + " " + std::to_string(e.b); }
 bool netDecodeEV(const char* line, NetEvent& o) {
     NetEvent e;
-    if (sscanf(line, "EV %d %d %d", &e.type, &e.a, &e.b) != 3 || e.type < NETEV_NUKE || e.type > NETEV_WAVE) return false;
+    if (sscanf(line, "EV %d %d %d", &e.type, &e.a, &e.b) != 3 || e.type < NETEV_NUKE || e.type > NETEV_DOOR) return false;
     o = e;
     return true;
 }
