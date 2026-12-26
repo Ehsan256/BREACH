@@ -76,12 +76,11 @@ struct DeathRaceRush {
     std::array<DeathRaceSlick,2> slicks;
 };
 // The potato rides on the rear deck, behind the gunner's chair, so it never
-// covers the road ahead. Its own crew can shoot it off before the fuse ends.
-constexpr float DEATH_RACE_POTATO_HEALTH=6000,DEATH_RACE_POTATO_RADIUS=.6f;
+// covers the road ahead.
 inline Vec3 deathRacePotatoLocal(){return {0,1.30f,2.30f};}
 struct DeathRacePotato {
     int carrier=-1,lastBlast=-1,blasts=0;
-    float fuse=0,lock=0,next=0,health=0;
+    float fuse=0,lock=0,next=0;
     bool touching=false;
 };
 struct DeathRaceWindow { int active=DR_NORMAL,next=DR_NORMAL;float seconds=0; };
@@ -166,9 +165,6 @@ struct DeathRaceState {
     bool weaponsLive(int team)const;
     float weaponsLiveIn(int team)const;
     bool consumeLauncher(int actor);
-    bool shootPotato(int actor,float amount);
-    // Distance to the potato on the shooter's own car, or false.
-    bool rayPotato(int actor,const DeathRaceCar& car,const Vec3& origin,const Vec3& dir,float maximum,float& hit)const;
     int launcherAmmo(int team)const;
     bool damage(int team,float amount,int attacker,int part=DR_BODY,int kind=DR_DMG_GENERIC);
     bool collect(int team,int pickup);

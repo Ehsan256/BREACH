@@ -27,13 +27,10 @@ bool Game::infectionSwapAction(int id,int epoch,int life,int yaw,int pitch,int r
     if(pvpm.t<s.ready)return finish(ISW_WAIT);
     if(pvpm.isProtected(id))return finish(ISW_PROTECTED);
     const int targetId=infectionAimedHuman(id,yaw*.001f,pitch*.001f,INFECTION_SWAP_RANGE);
-    if(infectionHeartActor(targetId)){ // nobody to trade places with: the swap is spent and the trap springs
-        ++s.used;s.ready=pvpm.t+INFECTION_SWAP_REUSE;infectionHeartStruck(targetId-INFECTION_HEART_ID,id,false);return finish(ISW_NO_TARGET);
-    }
     const auto* target=pvpm.find(targetId);
     if(!living(target))return finish(ISW_NO_TARGET);
     if(pvpm.isProtected(targetId))return finish(ISW_PROTECTED);
-    if(infectionMindControlled(targetId)||pvpm.infectionChainOn(targetId)||!infectionWarpPoseAllowed(targetId))return finish(ISW_UNAVAILABLE);
+    if(infectionMindControlled(targetId)||!infectionWarpPoseAllowed(targetId))return finish(ISW_UNAVAILABLE);
     ++s.serial;s.target=targetId;s.targetLife=target->life;s.result=ISW_WINDUP;
     s.at=pvpm.t;s.until=pvpm.t+INFECTION_SWAP_WINDUP;s.doneAt=0;
     s.from=infectionHostBody(id);s.to=infectionHostBody(targetId);
@@ -53,7 +50,7 @@ void Game::infectionSwapUpdate(){
         auto* target=pvpm.find(s.target);
         if(!living(target)||target->life!=s.targetLife||target->team!=INFECTION_SURVIVOR){cancel(ISW_LOST_SIGHT);continue;}
         if(pvpm.isProtected(target->id)){cancel(ISW_PROTECTED);continue;}
-        if(infectionMindControlled(target->id)||pvpm.infectionChainOn(target->id)||!infectionWarpPoseAllowed(target->id)){cancel(ISW_UNAVAILABLE);continue;}
+        if(infectionMindControlled(target->id)||!infectionWarpPoseAllowed(target->id)){cancel(ISW_UNAVAILABLE);continue;}
         const Vec3 a=infectionHostBody(actor.id),b=infectionHostBody(target->id);
         const Vec3 eye=a+Vec3(0,1.5f,0);
         bool seen=false;

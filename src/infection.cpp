@@ -14,14 +14,13 @@ const InfectionClassDef& infectionClassDef(int kind) {
         {"BILEWEAVER",125,1.05f,45,1.f,.36f,.58f,XC_SPITTER},
         {"IRONHIDE",450,.72f,700,1.35f,.55f,.82f,XC_BRUTE},
         {"SCREAMER",140,1.12f,85,.95f,.38f,.64f,XC_SIREN},
-        {"HARPY",125,1.16f,42,.90f,.28f,.56f,XC_HUNTER},
+        {"HARPY",125,1.16f,30,.90f,.28f,.56f,XC_HUNTER},
         {"TELEPORTER",135,1.08f,85,.95f,.36f,.60f,XC_CHOIR},
         {"KNIGHTMARE",160,1.04f,55,1.f,.38f,.64f,XC_HUNTER},
         {"CEILING STALKER",120,1.18f,40,.85f,.28f,.55f,XC_HUNTER},
         {"MIND CONTROLLER",140,.96f,40,1.f,.38f,.64f,XC_CHOIR},
         {"SHAPE SHIFTER",125,1.08f,700,.9f,.32f,.58f,XC_CHOIR},
-        {"SWAPPER",150,1.25f,45,.95f,.34f,.60f,XC_CHOIR},
-        {"LEASH",150,1.02f,45,1.f,.40f,.64f,XC_CHOIR}
+        {"SWAPPER",150,1.25f,45,.95f,.34f,.60f,XC_CHOIR}
     };
     return forms[clampInt(kind,0,INFECTION_CLASS_COUNT-1)];
 }
@@ -109,12 +108,11 @@ InfectionArenaCue infectionArenaCue(int map, float elapsed) {
 
 bool infectionMapSupported(int map) {
     if (map < 0 || map >= mapDefCount()) return false;
-    // Vehicle courses, arenas and very large battlefields do not play as an outbreak.
-    static const char* const excluded[] = {"sirocco","wooden_palace","the_train","cookie_land","christmas_valley",
-        "death_race","death_race_canyon","skyfall","knockout_stadium","rocket_riot"};
-    for (const char* key : excluded) if (std::string_view(mapDef(map).key) == key) return false;
-    int count;
-    return !mapDef(map).hidden && infectionRoutes(map,count) != nullptr;
+    // Only the small maps with hand-placed supply routes play as an outbreak.
+    static const char* const allowed[] = {"night","foundry","street","maze","nuketown","shoothouse","night_city"};
+    if (mapDef(map).hidden) return false;
+    for (const char* key : allowed) if (std::string_view(mapDef(map).key) == key) return true;
+    return false;
 }
 
 const InfectionRoute* infectionRoutes(int map, int& count) {
@@ -220,7 +218,7 @@ static std::mt19937& infectionRandom() {
 
 int PvpMatch::infectionCount(int team) const {
     return (int)std::count_if(pl.begin(), pl.end(), [team](const PvpPlayer& p) {
-        return p.present && p.connected && p.team == team && (p.alive || p.respawnAt >= 0); // includes a cured human awaiting a body
+        return p.present && p.connected && p.team == team && (p.alive || p.respawnAt >= 0);
     });
 }
 
@@ -228,10 +226,9 @@ float PvpMatch::infectionHealth(int id) const {
     const auto* p = find(id);
     const auto& config = infectionConfig();
     if (p && p->team == INFECTION_INFECTED) {
-        const float alpha = id == infection.powers.alpha ? INFECTION_ALPHA_HEALTH : 1.f;
         if (id == infection.first && infection.playersAtStart >= 2)
-            return alpha * config.lobbies[clampInt(infection.playersAtStart - 2,0,6)].openingHealth * infectionClassDef(p->infection.kind).health / config.infectedHealth;
-        return alpha * infectionClassDef(p->infection.kind).health;
+            return config.lobbies[clampInt(infection.playersAtStart - 2,0,6)].openingHealth * infectionClassDef(p->infection.kind).health / config.infectedHealth;
+        return infectionClassDef(p->infection.kind).health;
     }
     return id == infection.last ? config.lastHealth : 100;
 }
@@ -264,14 +261,6 @@ const PvpPlayer* PvpMatch::infectionCarriedBox(int id) const {
     return nullptr;
 }
 
-const PvpPlayer* PvpMatch::infectionChainOn(int id) const {
-    if(mode==PVP_INFECTION&&id>0)for(const auto& p:pl) {
-        const auto& l=p.infection.leash;
-        if(l.phase==ILP_HELD&&l.life==p.life&&(l.first==id||l.second==id))return &p;
-    }
-    return nullptr;
-}
-
 float PvpMatch::infectionCampTime(int id) const {
     const auto* p=find(id);
     if(mode!=PVP_INFECTION||over||infection.phase!=INFECTION_ACTIVE||!p||!p->alive||p->team!=INFECTION_SURVIVOR||
@@ -291,10 +280,6 @@ float PvpMatch::infectionSpeed(int id) const {
     float power = 1;
     if(p&&p->team==INFECTION_INFECTED) {
         if(infectionHourOn())power=INFECTION_HOUR_SPEED;
-        if(id==infection.powers.alpha)power*=INFECTION_ALPHA_SPEED;
-        for(const auto& lamp:pl)if(lamp.infection.uvOn&&length2(lamp.infection.uvPos-p->pos)<INFECTION_UV_RADIUS*INFECTION_UV_RADIUS) {
-            power*=INFECTION_UV_SLOW;break;
-        }
     }
     if(p&&p->alive&&p->team==INFECTION_INFECTED&&p->infection.kind==INFECTION_SHAPE_SHIFTER&&
         p->infection.shape.human&&p->infection.shape.life==p->life&&p->infection.shape.serial>0)return INFECTION_SHAPE_SPEED*power;
@@ -345,7 +330,7 @@ void PvpMatch::infectionCheckEnd() {
         infection.lastSurvivorAt = infection.elapsed;
         infection.nextReveal = t + (infection.playersAtStart == 2 ? infectionConfig().firstDuelReveal : infectionConfig().revealInterval);
         p.health = infectionHealth(p.id);
-        if (!p.infection.wasLast) infectionAward(p, 100); // a cure can make the same player last twice
+        if (!p.infection.wasLast) infectionAward(p, 100);
         p.infection.wasLast = true;
         break;
     }
@@ -356,14 +341,13 @@ PvpKillResult PvpMatch::infectionKill(int killer, PvpPlayer& victim, int weapon)
     if (infection.phase != INFECTION_ACTIVE || timeLeft <= 0 || !victim.connected) return result;
     auto* attacker = killer == victim.id ? nullptr : find(killer);
     if (attacker && (!attacker->alive || !attacker->connected || sameSide(*attacker, victim) ||
-                     isProtected(victim.id) || (attacker->team == INFECTION_INFECTED && weapon != -2 && weapon != INFECTION_POISON_WEAPON && weapon != INFECTION_POUNCE_WEAPON && weapon != INFECTION_CHAIN_WEAPON))) return result;
+                     isProtected(victim.id) || (attacker->team == INFECTION_INFECTED && weapon != -2 && weapon != INFECTION_POISON_WEAPON && weapon != INFECTION_POUNCE_WEAPON))) return result;
 
     result.valid = true;
     result.credited = attacker != nullptr;
     result.suicide = !attacker;
     victim.alive = false;
     victim.infection.shape={};
-    victim.infection.litUntil=0;
     victim.health = 0;
     victim.protectUntil = 0;
     ++victim.deaths;
@@ -389,7 +373,6 @@ PvpKillResult PvpMatch::infectionKill(int killer, PvpPlayer& victim, int weapon)
             }
         }
         victim.team = INFECTION_INFECTED;
-        infection.powers.lastConversion = infection.elapsed;
         infection.hour.calm = std::max(infection.hour.calm, infection.elapsed);
         ++infection.conversion;
         infection.convertedId = victim.id;
@@ -527,7 +510,7 @@ std::vector<PvpRespawn> PvpMatch::infectionTick(float dt, const PvpLosFn& los) {
         }
         infection.nextReveal = t + config.revealInterval;
     }
-    for (auto& p : pl) if (p.present && p.connected && !p.alive && p.respawnAt >= 0 && t >= p.respawnAt) // infected, or cured back to human
+    for (auto& p : pl) if (p.present && p.connected && !p.alive && p.respawnAt >= 0 && t >= p.respawnAt)
         respawns.push_back(spawnNow(p.id, los));
     return respawns;
 }
@@ -761,7 +744,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
         stats.reinforcement = (flags & 8) != 0;
         stats.entrance = (flags >> 4)&3;
         stats.redeploy = (flags&64)!=0;
-        if(stats.redeploy&&(player.alive||player.respawn<0))return false; // a cured human redeploys too
+        if(stats.redeploy&&(player.alive||player.respawn<0))return false;
         player.connected = (flags & 4) != 0;
     }
     int count=0;if(!(in>>state.spitSerial>>count)||state.spitSerial<0||state.spitSerial>10000000||count<0||count>8)return false;

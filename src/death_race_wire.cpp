@@ -12,7 +12,7 @@
 // width printable suffix, including all four oil patches even at full load.
 // Positions use centimetres. Timers are milliseconds except oil life (10 ms).
 namespace circuit {
-static size_t dataSize(int cars){return 16+cars*(49+13)+DeathRaceState::TRAPS*4;}
+static size_t dataSize(int cars){return 13+cars*(49+13)+DeathRaceState::TRAPS*4;}
 static constexpr char digits[]="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
 void encode(const DeathRaceState& s,std::ostream& out){
     out<<' ';
@@ -23,7 +23,7 @@ void encode(const DeathRaceState& s,std::ostream& out){
     auto ms=[&](float v,int width){put(int(std::lround(v*1000)),width);};
     const auto& p=s.potato;
     put(s.finalAt<0?0:int(std::lround(s.finalAt*1000))+1,4);
-    put(p.carrier+1,1);put(p.lastBlast+1,1);put(p.blasts,2);ms(p.fuse,3);ms(p.lock,2);put(int(std::ceil(p.health)),3);
+    put(p.carrier+1,1);put(p.lastBlast+1,1);put(p.blasts,2);ms(p.fuse,3);ms(p.lock,2);
     for(int ci=0;ci<s.carCount;++ci){const auto& c=s.cars[ci];
         const auto& r=c.rush;
         ms(r.hook,3);ms(r.hookCooldown,3);ms(r.oilCooldown,2);
@@ -68,7 +68,7 @@ bool decode(DeathRaceState& s,std::istream& in){
     const int stamp=get(4,int(std::lround(s.time*1000))+2);
     s.finalAt=stamp?std::min(s.time,(stamp-1)/1000.f):-1.f;
     p.carrier=get(1,s.carCount)-1;p.lastBlast=get(1,s.carCount)-1;p.blasts=get(2,4095);
-    p.fuse=ms(3,hotSeconds);p.lock=ms(2,1);p.health=float(get(3,int(DEATH_RACE_POTATO_HEALTH)));
+    p.fuse=ms(3,hotSeconds);p.lock=ms(2,1);
     if(p.carrier<0&&(p.fuse>0||p.lock>0))return false;
     for(int ci=0;ci<s.carCount;++ci){auto& c=s.cars[ci];
         auto& r=c.rush;

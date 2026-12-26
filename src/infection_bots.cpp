@@ -26,14 +26,14 @@ bool Game::infectionBotActor(int id) const {
 
 int Game::infectionBotFirstForm(int slot) const {
     static const int forms[] = {INFECTION_KNIGHTMARE, INFECTION_TELEPORTER, INFECTION_SPITTER, INFECTION_HARPY,
-        INFECTION_LEASH, INFECTION_SWAPPER, INFECTION_MIND_CONTROLLER};
-    return forms[std::max(0, slot) % 7];
+        INFECTION_SWAPPER, INFECTION_MIND_CONTROLLER};
+    return forms[std::max(0, slot) % 6];
 }
 
 // The form of the next life: another one than now, preferably one no other bot has.
 // The Ceiling Stalker and the Shape Shifter are left to people: their powers live in the player's own movement and view.
 int Game::infectionBotNextForm(const PvpPlayer& bot) const {
-    static const int forms[] = {INFECTION_KNIGHTMARE, INFECTION_TELEPORTER, INFECTION_SPITTER, INFECTION_HARPY, INFECTION_LEASH,
+    static const int forms[] = {INFECTION_KNIGHTMARE, INFECTION_TELEPORTER, INFECTION_SPITTER, INFECTION_HARPY,
         INFECTION_SWAPPER, INFECTION_MIND_CONTROLLER, INFECTION_SCREAMER, INFECTION_BRUTE, INFECTION_RUNNER};
     std::vector<int> open, fresh;
     for (int form : forms) {
@@ -83,12 +83,11 @@ void Game::infectionBotAbilities() {
                 continue;
             }
             const bool swap = kind == INFECTION_SWAPPER && distance > 12 && distance < 80 && !role.swap.until;
-            const bool leash = kind == INFECTION_LEASH && distance > 3 && distance < 10.5f && pvpm.t >= role.leash.ready;
             const bool hook = kind == INFECTION_KNIGHTMARE && firm && distance > HOOK_NEAR && distance < HOOK_FAR && pvpm.t >= role.grapple.ready;
             const bool mind = kind == INFECTION_MIND_CONTROLLER && distance < 40 && human.id < matchset::BOT_ID_BASE && pvpm.t >= role.mind.ready;
             const bool box = !role.box.used && distance < 14 && distance > 3 &&
                 pvpm.infectionCampTime(human.id) > 40 && infectionBoxAllowed();
-            if (!(swap || leash || hook || mind || box) || !lineOfSight(from, chest)) continue;
+            if (!(swap || hook || mind || box) || !lineOfSight(from, chest)) continue;
             const int yaw = int(std::lround(std::atan2(-d.x, -d.z)*1000));
             const float pitch = std::atan2(d.y, std::sqrt(d.x*d.x + d.z*d.z));
             const int aim = int(std::lround(clampf(pitch, -1.52f, 1.52f)*1000));
@@ -97,8 +96,6 @@ void Game::infectionBotAbilities() {
                 infectionBoxThrow(bot->id, bot->life, yaw, int(std::lround(clampf(pitch + .2f, -1.52f, 1.52f)*1000)));
             } else if (swap && roll < .16f*eager) {
                 infectionSwapAction(bot->id, pvpm.epoch, bot->life, yaw, aim, role.swap.request + 1);
-            } else if (leash && roll < .4f*eager) {
-                infectionLeashAction(bot->id, pvpm.epoch, bot->life, yaw, aim, role.leash.request + 1);
             } else if (hook && roll < .12f*eager) {
                 if (infectionGrappleAction(bot->id, pvpm.epoch, bot->life, yaw, aim)) e.reaction = std::max(e.reaction, .35f);
             } else if (mind && roll < .25f*eager) {

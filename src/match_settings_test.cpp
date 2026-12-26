@@ -31,7 +31,7 @@ int runMatchSettingsTests(Game&) {
         st.stamina = STAMINA_NONE; check(st.staminaNone(), "stamina can be disabled");
         st.stamina = 500; st.clamp(); check(st.stamina == STAMINA_INFINITE, "stamina clamps into range");
         st.stamina = -4; st.clamp(); check(st.stamina == STAMINA_NONE, "negative stamina clamps to none");
-        Config ex; check(ex.infectionExtras == 247, "Decoy hearts, the Bell, Hunter's Hour, Music Box, camping lights, last survivor boost and 1 minute paranoia are on by default");
+        Config ex; check(ex.infectionExtras == 215, "The Bell, Hunter's Hour, Music Box, camping lights, last survivor boost and 1 minute paranoia are on by default");
         ex.infectionExtras = 0; check(Config() != ex, "infection extras participate in settings equality");
         ex.infectionExtras = 247 + 256; ex.clamp(); check(ex.infectionExtras == 247, "unknown infection extra bits are dropped");
     }

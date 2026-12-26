@@ -23,7 +23,7 @@ void testRush(const Check& check){
     auto reset=[&](){s.reset(109);s.phase=DR_RACING;s.roster(teams);in={};place(a,500);place(b,535);a.protect=b.protect=0;};
     auto step=[&](int n){for(int i=0;i<n;++i)s.tick(.02f,teams,in);};
     reset();s.potato.next=.02f;step(1);
-    check("hot potato starts on the leader with a thirty-second fuse and 6000 HP",s.potato.carrier==1&&s.potato.fuse==30&&s.potato.health==6000);
+    check("hot potato starts on the leader with a thirty-second fuse",s.potato.carrier==1&&s.potato.fuse==30);
     place(b,504);step(1);
     check("real car contact transfers once and retains the countdown",s.potato.carrier==0&&s.potato.lock==1&&s.potato.fuse<30);
     place(b,515);step(5);place(b,504);step(1);
@@ -37,15 +37,6 @@ void testRush(const Check& check){
     check("no duplicate detonation and a future randomized event",b.health==hp&&s.potato.next>s.time);
     reset();s.potato.carrier=1;s.potato.fuse=3;s.time=DEATH_RACE_WEAPONS_GRACE;s.damage(1,9999,1);step(1);
     check("a wreck cancels a carried potato",s.potato.carrier==-1&&s.potato.blasts==0);
-    {
-        reset();s.time=DEATH_RACE_WEAPONS_GRACE;s.potato.carrier=1;s.potato.fuse=20;s.potato.health=DEATH_RACE_POTATO_HEALTH;
-        const Vec3 at=deathRaceTransform(b).transformPoint(deathRacePotatoLocal()),from=at+Vec3(0,6,0);float hit=0;
-        check("only the carrying crew can aim at the rear-deck potato",
-              s.rayPotato(3,b,from,{0,-1,0},20,hit)&&hit>5&&hit<6&&!s.rayPotato(1,b,from,{0,-1,0},20,hit));
-        check("rivals cannot damage the potato",!s.shootPotato(1,500)&&s.potato.health==6000);
-        check("its crew wears the potato down",s.shootPotato(3,5999)&&s.potato.carrier==1&&s.potato.health==1);
-        check("6000 damage shoots the potato off without a blast",s.shootPotato(4,40)&&s.potato.carrier==-1&&s.potato.blasts==0&&s.potato.next>s.time&&b.health==s.config.health);
-    }
     {
         // A post clipped at full speed must not stop the car.
         DeathRaceCar car;const auto road=deathRaceTrackAt(300);

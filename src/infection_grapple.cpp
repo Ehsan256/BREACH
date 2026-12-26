@@ -39,14 +39,12 @@ bool Game::infectionGrappleActive(int id) const {
         p->infection.grapple.life==p->life&&pvpm.t<p->infection.grapple.until;
 }
 
-Vec3 Game::infectionGrappleEye(int id,const Vec3& feet) const {
-    if(id>=matchset::BOT_ID_BASE)return feet+Vec3(0,1.5f,0);
-    const auto* peer=net.findById(id);
-    const bool crouched=id==pvpLocalId()?player.crouched:peer&&(peer->presentation.flags&WP_CROUCH);
-    return feet+Vec3(0,crouched?1.12f:1.7f,0);
+// The rope aims from a fixed height, standing or crouched.
+Vec3 Game::infectionGrappleEye(int,const Vec3& feet) const {
+    return feet+Vec3(0,1.5f,0);
 }
 
-// Everything a hook fired from here would attach to. The host decides with it and the owner's marker shows it.
+// Everything a hook fired from here would attach to.
 bool Game::infectionGrapplePlan(int id,const Vec3& feet,const Vec3& dir,bool frame,InfectionGrapple& next) const {
     const bool bot=id>=matchset::BOT_ID_BASE;const Vec3 eye=infectionGrappleEye(id,feet);
     float hit=INFECTION_GRAPPLE_RANGE+1;Vec3 normal;
@@ -62,27 +60,20 @@ bool Game::infectionGrapplePlan(int id,const Vec3& feet,const Vec3& dir,bool fra
             targetHeight=clampf(eye.y+dir.y*hit-at.y,.36f,height-.36f);
         }
     }
-    int decoy=0;
-    for(const auto& owner:pvpm.pl)if(owner.infection.heart.human(pvpm.t)) {
-        float heading,contact;const Vec3 at=infectionHeartFeet(owner.infection.heart,heading);
-        if(hookCapsule(eye,dir,at,1.8f,contact)&&contact<hit-.02f) {
-            hit=contact;target=targetLife=0;decoy=owner.id;human=at;targetHeight=clampf(eye.y+dir.y*hit-at.y,.36f,1.44f);
-        }
-    }
-    if(bot&&!target&&!decoy)return false;       // bots hook people, never walls or windows
+    if(bot&&!target)return false;       // bots hook people, never walls or windows
     InfectionGrapple windowRoute;
     const bool window=bot?false:frame?infectionFrameRoute(eye,dir,windowRoute):infectionGrappleWindow(eye,dir,std::min(hit+.1f,INFECTION_GRAPPLE_RANGE),windowRoute);
     if(frame&&!window)return false;
     if(!window&&(hit<1.f||hit>INFECTION_GRAPPLE_RANGE))return false;
     const Vec3 contact=eye+dir*hit;
     next={};next.anchor=contact+normal*.10f;next.normal=normal;
-    if(target||decoy) {
-        next.target=target;next.targetLife=targetLife;next.targetHeight=target?targetHeight:0;next.decoy=decoy;
+    if(target) {
+        next.target=target;next.targetLife=targetLife;next.targetHeight=targetHeight;
         next.anchor=human+Vec3(0,targetHeight,0);next.normal=dir*-1.f;
     }
     // A nearby clear roof edge can finish the winch climb. It is approached
     // from outside the wall, then crossed only after the full hull is above it.
-    if(!window&&!target&&!decoy&&std::fabs(normal.y)<.35f) {
+    if(!window&&!target&&std::fabs(normal.y)<.35f) {
         Vec3 roof=contact-normal*.85f;
         roof.y=groundHeightAt(roof.x,roof.z,.37f,contact.y+8.f,.10f);
         Vec3 bounded=roof;clampToWorld(bounded);
@@ -115,10 +106,6 @@ bool Game::infectionGrappleAction(int id,int epoch,int life,int yaw,int pitch,bo
     const Vec3 dir(-std::sin(y)*std::cos(a),std::sin(a),-std::cos(y)*std::cos(a));
     InfectionGrapple next;
     if(!infectionGrapplePlan(id,feet,dir,frame,next))return false;
-    if(next.decoy) { // it bites into a fake human: the hook is spent and the trap springs
-        g.ready=pvpm.t+INFECTION_GRAPPLE_RECHARGE;p->infection.ambushUntil=0;pvpm.noteFire(id,false,false);
-        infectionHeartStruck(next.decoy,id,false);infectionBroadcastState();return true;
-    }
     next.serial=g.serial+1;next.life=life;next.at=pvpm.t;
     next.until=pvpm.t+INFECTION_GRAPPLE_DURATION;next.ready=pvpm.t+INFECTION_GRAPPLE_RECHARGE;
     next.previousPos=feet;next.previousAt=pvpm.t;
@@ -150,7 +137,6 @@ void Game::infectionGrappleUpdate() {
         infectionGrappleHoldSerial=infectionGrappleHoldRequest=infectionGrappleClingPreview=0;infectionGrappleHeld=false;infectionGrappleHoldSend=0;
     }
     infectionFrameUpdate();
-    infectionHookPreviewUpdate();
     infectionGrappleControls();
     for(auto& p:pvpm.pl) {
         auto& g=p.infection.grapple;
@@ -354,7 +340,6 @@ void Game::infectionGrappleDraw() {
 }
 
 void Game::infectionGrappleHud() {
-    infectionHookPreviewHud();
     infectionFrameHud();
     const auto* p=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
     if(!p||!p->alive||pvpm.over)return;

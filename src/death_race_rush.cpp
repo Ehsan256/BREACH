@@ -268,7 +268,7 @@ void DeathRaceState::rushContact(float dt,bool contact){
             else if(second<0||value>deathRaceProgress(cars[second]))second=t;
         }
         if(second<0||deathRaceProgress(cars[first])-deathRaceProgress(cars[second])<1)return;
-        p.carrier=first;p.fuse=circuit::hotSeconds;p.health=DEATH_RACE_POTATO_HEALTH;p.lock=0;++event;
+        p.carrier=first;p.fuse=circuit::hotSeconds;p.lock=0;++event;
         return;
     }
     if(cars[p.carrier].respawn>0||!cars[p.carrier].driver){
@@ -288,22 +288,4 @@ void DeathRaceState::rushContact(float dt,bool contact){
         damage(team,config.health*.18f,0,DR_BODY,DR_DMG_POTATO);
         p.lastBlast=team;++p.blasts;p.carrier=-1;p.lock=0;p.next=circuit::nextPotato(*this);++event;
     }
-}
-
-bool DeathRaceState::rayPotato(int actor,const DeathRaceCar& car,const Vec3& origin,const Vec3& dir,float maximum,float& hit)const{
-    const int team=teamOf(actor);
-    if(phase!=DR_RACING||team<0||potato.carrier!=team||car.respawn>0)return false;
-    const Vec3 to=deathRaceTransform(car).transformPoint(deathRacePotatoLocal())-origin;
-    const float along=dot(to,dir),miss=length2(to)-along*along,radius=DEATH_RACE_POTATO_RADIUS*DEATH_RACE_POTATO_RADIUS;
-    if(along<=0||miss>radius)return false;
-    const float at=std::max(0.f,along-std::sqrt(std::max(0.f,radius-miss)));
-    if(at>=maximum)return false;
-    hit=at;return true;
-}
-bool DeathRaceState::shootPotato(int actor,float amount){
-    const int team=teamOf(actor);
-    if(phase!=DR_RACING||!weaponsLive(team)||potato.carrier!=team||cars[team].respawn>0||!std::isfinite(amount)||amount<=0)return false;
-    potato.health=std::max(0.f,potato.health-amount);
-    if(potato.health==0){potato.carrier=-1;potato.fuse=potato.lock=0;potato.next=circuit::nextPotato(*this);++event;}
-    return true;
 }

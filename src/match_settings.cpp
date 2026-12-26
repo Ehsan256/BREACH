@@ -20,7 +20,7 @@ void Config::clamp() {
     if(evolutionGunsPerRotation!=30&&evolutionGunsPerRotation!=40)evolutionGunsPerRotation=20;
     infectionPreset = std::clamp(infectionPreset,0,2);
     infectionRespawns = std::clamp(infectionRespawns,0,20);
-    infectionPowers &= 127;
+    infectionPowers &= 3;
     infectionExtras &= 255;
     christmasStageSelection = std::clamp(christmasStageSelection,-1,2);
     maxPlayers = std::max(PLAYERS_MIN, std::min(PLAYERS_MAX, maxPlayers));

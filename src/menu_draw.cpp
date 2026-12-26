@@ -1,5 +1,6 @@
 #include "game.h"
 #include "menu_layout.h"
+#include "infection_guide.h"
 #include "mapdef.h"
 #include "level_rocket_riot.h"
 #include "pad.h"
@@ -115,6 +116,7 @@ namespace {
 std::string Game::menuHelp(int id) const {
     int game=0,pvp=0;
     if(rowMode(id,game,pvp))return modeText(game,pvp);
+    if(id>=RID_GUIDE0 && id<RID_GUIDE0+INFECTION_GUIDE_COUNT)return INFECTION_GUIDE[id-RID_GUIDE0].text;
     if(id>=RID_MAP0 && id<RID_MAP0+mapDefCount()) {
         const MapGuide& m=mapGuide(id-RID_MAP0);
         return std::string(m.look)+" "+m.places;

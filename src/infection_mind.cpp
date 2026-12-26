@@ -57,7 +57,6 @@ int Game::infectionMindTarget(int id,float yaw,float pitch) const {
             if(candidate<score){score=candidate;best=p.id;}
         }
     }
-    if(const int decoy=peer?infectionAimedDecoy(eye,aim,infectionMindSight(),score):0)best=decoy;
     return best;
 }
 
@@ -75,9 +74,6 @@ bool Game::infectionMindAction(int id,int epoch,int life,int yaw,int pitch,int r
     // Aim travels with the ability request, so an earlier UDP pose cannot make
     // a deliberate flick miss. The host chooses the target and performs LOS.
     const int targetId=infectionMindTarget(id,yaw*.001f,pitch*.001f);
-    if(infectionHeartActor(targetId)){ // there is no mind in there: the trap springs
-        m.ready=pvpm.t+INFECTION_MIND_RECHARGE;infectionHeartStruck(targetId-INFECTION_HEART_ID,id,false);return finish(IM_NO_TARGET);
-    }
     auto* target=pvpm.find(targetId);
     if(!living(target))return finish(IM_NO_TARGET);
     if(pvpm.isProtected(targetId))return finish(IM_PROTECTED);
@@ -206,8 +202,8 @@ void Game::infectionMindHud() {
     hud.centered(fontSmall,x,y,.36f*u,{1,.32f,.38f,1},label);
     hud.rect(x-90*u,y-9*u,180*u,3*u,{.22f,.04f,.07f,.9f});hud.rect(x-90*u,y-9*u,180*u*progress,3*u,{1,.08f,.18f,1});
     if(f.preview&&!locked&&remaining<=0) {
-        const bool fake=infectionHeartActor(f.preview);const auto* target=pvpm.find(f.preview);float sx,sy;bool visible;
-        if(target||fake){projectToScreen(sceneFrame.vp,(fake?infectionSeenBody(f.preview):target->pos)+Vec3(0,1.1f,0),sx,sy,visible);
+        const auto* target=pvpm.find(f.preview);float sx,sy;bool visible;
+        if(target){projectToScreen(sceneFrame.vp,target->pos+Vec3(0,1.1f,0),sx,sy,visible);
             if(visible)for(int sign:{-1,1}){const float xx=sx+sign*14*u;
                 hud.line(xx,sy-12*u,xx,sy+12*u,2*u,{1,.12f,.24f,.9f});
                 hud.line(xx,sy-12*u,xx-sign*6*u,sy-12*u,2*u,{1,.12f,.24f,.9f});

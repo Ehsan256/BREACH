@@ -33,8 +33,8 @@ struct Config {
     int infectionPreset = 0;
     int infectionRespawns = 20;   // host choice: respawns each zombie gets per round (0..20)
     bool infectionRescue = false;
-    int infectionExtras = 247;    // InfectionExtra bits: music box, camping lights, last survivor boost, paranoia (0..3 << 3), decoy heart, Bell, Hunter's Hour
-    int infectionPowers = 127;    // comeback powers, one bit per InfectionPower (all on)
+    int infectionExtras = 215;    // InfectionExtra bits: music box, camping lights, last survivor boost, paranoia (0..3 << 3), Bell, Hunter's Hour
+    int infectionPowers = 3;      // comeback powers, one bit per InfectionPower (all on)
     int christmasStageSelection = -1; // All three stages or a single Christmas stage.
     bool infiniteWarmup = false;  // the match never ends (no clock, no score limit) so players can practise
     bool autoBalance = false;     // keeps both teams within one player of each other by steering / moving bots

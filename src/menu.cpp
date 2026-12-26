@@ -6,6 +6,7 @@
 #include "hud_layout.h"
 #include "models.h"
 #include "menu_layout.h"
+#include "infection_guide.h"
 #include "menu_navigation.h"
 #include "menu_internal.h"
 #include "mode_catalog.h"
@@ -85,6 +86,7 @@ static const std::vector<SettingsGroup>& controlGroups() {
     return groups;
 }
 const char* settingsGroup(int id) {
+    if (id >= RID_GUIDE0 && id < RID_GUIDE0 + INFECTION_GUIDE_COUNT) return INFECTION_GUIDE[id - RID_GUIDE0].group;
     for (const auto& group : controlGroups()) for (int row : group.rows) if (row == id) return group.name;
     if (id == RID_RESETKEYS) return "DEFAULTS";
     if (id == RID_SENS || id == RID_SCOPESENS || id == RID_RAWINPUT || id == RID_INVERT) return "MOUSE";
@@ -319,6 +321,9 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_COLORBLIND, "COLORBLIND PRESET", uitheme::colorblindName(g_set.colorblind), KIND_CHOICE);
                 add(RID_REDUCEMOTION, "REDUCE MOTION", onoff(g_set.reduceMotion), KIND_TOGGLE);
                 add(RID_FX, "CAMERA EFFECTS", pct(g_set.fxScale), KIND_SLIDER, frac(RID_FX));
+                break;
+            case TAB_INFECTION:
+                for (int i = 0; i < INFECTION_GUIDE_COUNT; i++) add(RID_GUIDE0 + i, INFECTION_GUIDE[i].name, "", KIND_BUTTON);
                 break;
             default:
                 add(RID_AUTORELOAD, "AUTO RELOAD", onoff(g_set.autoReload), KIND_TOGGLE);
@@ -1013,8 +1018,8 @@ void Game::menuDraw(bool pauseCtx) {
             }
             float scale=std::min(.62f, cards.w/(fontSmall.measure(name,1)+20));
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.69f:.81f),scale,Vec4(.94f,.96f,1,1),name);
-            const char* stats[]={"100 HP / FAST RUN SPEED / CLAWS 70","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 3 PER LIFE","125 HP / SKY LEAP / CLAWS 42","135 HP / TELEPORT 8.125m / 2 PER LIFE","160 HP / FAST ROPE 96m / CLAWS 55","120 HP / ALL-SURFACE RUN / POUNCE 65","140 HP / 2s MIND LOCK / 40s RECHARGE","125 HP / HUMAN DISGUISE / ONE-HIT CLAWS","150 HP / TRADES PLACES / 2 PER LIFE","150 HP / 12m CHAIN HOOK / EVERY 20s"};
-            const char* tactics[]={"Sprint, flank and lunge into close combat.","G spits glowing poison. Deny escape routes.","Absorb fire and land devastating melee hits.","G screams. Reveal all humans for 3 seconds.","Three claws to kill. Leap high. No fall damage.","G flanks a human. One short step to strike.","Double G breaches frames / 80m / 4x speed.","G enters ceilings. LMB pounces. Sense campers.","G locks a visible human at any range. Disable and hunt.","G copies a survivor. Reveal to attack. Breathing betrays you.","G swaps places with a human seen within 100m.","G hooks humans. Chained pairs burn if they stop."};
+            const char* stats[]={"100 HP / FAST RUN SPEED / CLAWS 70","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 3 PER LIFE","125 HP / SKY LEAP / CLAWS 42","135 HP / TELEPORT 8.125m / 2 PER LIFE","160 HP / FAST ROPE 96m / CLAWS 55","120 HP / ALL-SURFACE RUN / POUNCE 65","140 HP / 2s MIND LOCK / 40s RECHARGE","125 HP / HUMAN DISGUISE / ONE-HIT CLAWS","150 HP / TRADES PLACES / 2 PER LIFE"};
+            const char* tactics[]={"Sprint, flank and lunge into close combat.","G spits glowing poison. Deny escape routes.","Absorb fire and land devastating melee hits.","G screams. Reveal all humans for 3 seconds.","Four claws to kill. Leap high. No fall damage.","G flanks a human. One short step to strike.","Double G breaches frames / 80m / 4x speed.","G enters ceilings. LMB pounces. Sense campers.","G locks a visible human at any range. Disable and hunt.","G copies a survivor. Reveal to attack. Breathing betrays you.","G swaps places with a human seen within 100m."};
             const char* detail=inf?stats[i]:details[i];
             float ds=std::min(.34f,cards.w/(fontSmall.measure(detail,1)+16));
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.81f:.91f),ds,Vec4(.58f,.71f,.78f,1),detail);

@@ -268,7 +268,7 @@ void Game::msApplyDraft() {
     Config d = matchDraft; d.clamp();
     // Chaos is a pre-match choice. Applying another rule (or resetting the
     // draft) must never turn a live shared event on/off under clients' feet.
-    if(state!=ST_MENU){d.setEvolutionFun(matchApplied.evolutionFun());d.evolutionDogs=matchApplied.evolutionDogs;d.evolutionChaos=matchApplied.evolutionChaos;d.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
+    if(state!=ST_MENU){const bool box=d.evolutionBox;d.setEvolutionFun(matchApplied.evolutionFun());d.evolutionBox=box;d.evolutionDogs=matchApplied.evolutionDogs;d.evolutionChaos=matchApplied.evolutionChaos;d.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
     if(net.active()){
         d.cheats=d.godMode=false;
         d.maxPlayers=std::max(d.maxPlayers,msHumanCount());
@@ -299,6 +299,12 @@ void Game::msApplyDraft() {
             }
         }
         if (d.autoBalance && !old.autoBalance && pvpm.teamMode()) msBalanceBots();
+        if (pvpEvolutionOn() && d.evolutionBox != old.evolutionBox) {   // switched in mid-match
+            pvpm.evolutionFun = evoFun.rules = d.evolutionFun();
+            if (d.evolutionBox) { if (evoFun.spots.empty()) evoFunBuildSpots(); evoFun.nextBox = pvpm.t + 10.f; }
+            else { const int serial = evoFun.box.serial; evoFun.box = EvoBox(); evoFun.box.serial = serial; }   // a box already out leaves
+            ++evoFun.rev; evoFun.dirty = true;
+        }
     }
     std::string changes;
     auto note = [&](const char* name) { if (!changes.empty()) changes += ", "; changes += name; };
@@ -336,7 +342,7 @@ void Game::msApplyDraft() {
 }
 void Game::msResetDraft() {
     matchDraft = Config();
-    if(state!=ST_MENU){matchDraft.setEvolutionFun(matchApplied.evolutionFun());matchDraft.evolutionDogs=matchApplied.evolutionDogs;matchDraft.evolutionChaos=matchApplied.evolutionChaos;matchDraft.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
+    if(state!=ST_MENU){const bool box=matchDraft.evolutionBox;matchDraft.setEvolutionFun(matchApplied.evolutionFun());matchDraft.evolutionBox=box;matchDraft.evolutionDogs=matchApplied.evolutionDogs;matchDraft.evolutionChaos=matchApplied.evolutionChaos;matchDraft.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
     msNotice(matchDraft == matchApplied ? "ALREADY AT DEFAULTS" : "DEFAULTS LOADED - PRESS APPLY TO USE THEM", true);
 }
 

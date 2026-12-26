@@ -123,7 +123,7 @@ int runInfectionHarpyTests(Game&) {
     place(c,{0,0,1.5f});drain(200);
     for(int hit=1;hit<=2;++hit){c.melee();advance(1.1f);check("each deliberate Harpy claw removes 42 HP without an early conversion",agree(100-42.f*hit)&&h.pvpm.find(hid)->team==INFECTION_SURVIVOR);}
     c.melee();advance(3);
-    check("three Harpy claws down a 100 HP human and two never do; the 150 HP last survivor takes four",infectionClassDef(INFECTION_HARPY).damage*3>=100&&infectionClassDef(INFECTION_HARPY).damage*2<100&&infectionClassDef(INFECTION_HARPY).damage*3<infectionConfig().lastHealth&&infectionClassDef(INFECTION_HARPY).damage*4>=infectionConfig().lastHealth);
+    check("four Harpy claws down a 100 HP human and three never do; the 150 HP last survivor takes five",infectionClassDef(INFECTION_HARPY).damage*4>=100&&infectionClassDef(INFECTION_HARPY).damage*3<100&&infectionClassDef(INFECTION_HARPY).damage*4<infectionConfig().lastHealth&&infectionClassDef(INFECTION_HARPY).damage*5>=infectionConfig().lastHealth);
     check("the third Harpy claw converts a full-health human on every peer",h.pvpm.find(hid)->team==INFECTION_INFECTED&&c.pvpm.find(hid)->team==INFECTION_INFECTED&&o.pvpm.find(hid)->alive);
     h.infectionPreference=INFECTION_HARPY;
     h.pvpStart(PVP_INFECTION);drain(450);h.pvpm.infectionStarters={cid,oid};advance(10.5f);emptyLane();

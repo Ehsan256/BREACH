@@ -1,11 +1,10 @@
-"""Bake the Swapper and the Leash from two CC0 character downloads.
+"""Bake the Swapper from a CC0 character download.
 
 Only the meshes, skin weights and colour maps of the downloads are used. Every
 animation is authored here (procedural poses with two-bone IK); the clips inside
 the source files are never read. Needs Python with numpy and Pillow, no Blender.
 
   python -I bake.py swapper <city zombie folder> [preview folder]
-  python -I bake.py leash <Darsh.glb> [preview folder]
 
 Game space: metres, Y up, the creature faces -Z, feet at y = 0.
 """
@@ -91,58 +90,6 @@ def load_city(folder):
     index = index.reshape(-1)
     return rig, p[corners[first]], atlas[first], W[corners[first]], index.reshape(-1, 3), corners[first], material[first]
 
-def load_darsh(path):
-    data = path.read_bytes(); size = struct.unpack_from('<I', data, 12)[0]
-    doc = json.loads(data[20:20 + size]); base = 28 + size
-    def accessor(k):
-        a = doc['accessors'][k]; view = doc['bufferViews'][a['bufferView']]
-        kind = {5126: '<f4', 5123: '<u2', 5125: '<u4', 5121: 'u1'}[a['componentType']]
-        width = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}[a['type']]
-        return np.frombuffer(data, kind, a['count'] * width, base + view.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, width)
-    mesh = doc['meshes'][0]['primitives'][0]; at = mesh['attributes']
-    scale = 2.02 / 6.177
-    turn = np.array([.86, 1, .80]) * scale                   # slimmer: the body has to fit its hit volume
-    lift = np.array([0, 2.3392 * scale, 0])
-    p = accessor(at['POSITION']).astype(float) * turn + lift
-    joints = accessor(at['JOINTS_0']); raw = accessor(at['WEIGHTS_0']).astype(float)
-    names = [doc['nodes'][j]['name'] for j in doc['skins'][0]['joints']]
-    source = np.zeros((len(p), len(names)))
-    for k in range(4): np.add.at(source, (np.arange(len(p)), joints[:, k]), raw[:, k])
-    source /= source.sum(1, keepdims=True)
-    share = lambda *n: sum(source[:, names.index('Bone' + (f'.{i:03d}' if i else ''))] for i in n)
-    at_ = lambda x, y, z=0: np.array([x, y, z], float) * turn + lift
-    bones = {'hips': (None, at_(0, .1)), 'spine': ('hips', at_(0, .85)), 'chest': ('spine', at_(0, 1.75)),
-             'neck': ('chest', at_(0, 2.75)), 'head': ('neck', at_(-.05, 3.1))}
-    # The creature already faces -Z in the file, so its right side sits on +X.
-    side = {'L': -1, 'R': 1}
-    for s, k in side.items():
-        bones.update({'clav' + s: ('chest', at_(.25 * k, 2.45)), 'arm' + s: ('clav' + s, at_(.86 * k, 2.55)),
-                      'fore' + s: ('arm' + s, at_(1.56 * k, 1.88)), 'hand' + s: ('fore' + s, at_(2.12 * k, 1.32)),
-                      'thigh' + s: ('hips', at_(.62 * k, .15)), 'shin' + s: ('thigh' + s, at_(1.2 * k, -.80)),
-                      'foot' + s: ('shin' + s, at_(1.32 * k, -2.02))})
-    rig = Rig(bones)
-    W = np.zeros((len(p), len(rig.names)))
-    def put(name, w): W[:, rig.index[name]] += w
-    y = accessor(at['POSITION'])[:, 1]
-    put('hips', share(0)); put('spine', share(1)); put('chest', share(2)); put('head', share(3))
-    ramp = lambda a, b: np.clip((y - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((y - a) / (b - a), 0, 1))
-    x = accessor(at['POSITION'])[:, 0]
-    for s, ids in (('R', (8, 9, 10, 11, 12, 13, 14)), ('L', (4, 5, 6, 7, 15, 16, 17))):
-        put('clav' + s, share(ids[0])); put('arm' + s, share(ids[1])); put('fore' + s, share(ids[2])); put('hand' + s, share(ids[3]))
-        # The download's automatic leg weights bend mid-thigh. Split them again at the painted knee and ankle.
-        leg = share(*ids[4:]); shin = 1 - ramp(-1.12, -.50); foot = 1 - ramp(-2.10, -1.86)
-        put('thigh' + s, leg * (1 - shin)); put('shin' + s, leg * shin * (1 - foot)); put('foot' + s, leg * shin * foot)
-    # Neck eases the head into the chest.
-    neck = ramp(2.55, 2.85) * (1 - ramp(3.02, 3.3)) * (np.abs(x) < .75) * (W[:, rig.index['chest']] + W[:, rig.index['head']])
-    for n in ('chest', 'head'): W[:, rig.index[n]] *= 1 - ramp(2.55, 2.85) * (1 - ramp(3.02, 3.3)) * (np.abs(x) < .75)
-    put('neck', neck); W /= W.sum(1, keepdims=True)
-    uv = accessor(at['TEXCOORD_0']).astype(float)
-    faces = accessor(mesh['indices']).reshape(-1, 3).astype(int)
-    view = doc['bufferViews'][doc['images'][0]['bufferView']]
-    image = Image.open(io.BytesIO(data[base + view.get('byteOffset', 0):][:view['byteLength']])).convert('RGB')
-    _, first, weld = np.unique(np.rint(p * 1e5).astype(int), axis=0, return_index=True, return_inverse=True)
-    return rig, p, uv, W, faces, weld.reshape(-1), image
-
 # ------------------------------------------------------------------ mesh work
 def decimate(p, faces, weld, target):
     """Quadric half-edge collapse. Vertices on texture seams or open edges never move."""
@@ -194,64 +141,6 @@ def normals(p, faces, weld):
     for k in range(3): np.add.at(total, weld[faces[:, k]], f)
     n = total[weld]; size = np.linalg.norm(n, axis=1, keepdims=True)
     return np.where(size > 1e-12, n / np.maximum(size, 1e-12), v(0, 1, 0))
-
-def chain_link(centre, along, flat, length=.040, width=.022, wire=.0085, around=10, sides=5):
-    """One oval link: a closed tube around a stadium-shaped path."""
-    along = unit(along); flat = unit(flat - along * (flat @ along)); up = np.cross(along, flat)
-    pts, faces = [], []
-    for i in range(around):
-        a = TAU * i / around; c, s = math.cos(a), math.sin(a)
-        core = along * c * length + flat * s * width; out_ = unit(along * c * width + flat * s * length)
-        for j in range(sides):
-            b = TAU * j / sides; pts.append(centre + core + (out_ * math.cos(b) + up * math.sin(b)) * wire)
-    for i in range(around):
-        for j in range(sides):
-            a, b = i * sides + j, i * sides + (j + 1) % sides
-            c, d = (i + 1) % around * sides + j, (i + 1) % around * sides + (j + 1) % sides
-            faces += [(a, b, d), (a, d, c)]
-    pts = np.array(pts); faces = np.array(faces)
-    k = np.cross(pts[faces[:, 1]] - pts[faces[:, 0]], pts[faces[:, 2]] - pts[faces[:, 0]])
-    if (k * (pts[faces].mean(1) - centre - along * ((pts[faces].mean(1) - centre) @ along)[:, None])).sum() < 0: faces = faces[:, ::-1]
-    return pts, faces
-
-def leash_chains(rig, p, W):
-    """Chain wound round both forearms and the neck, plus a loose length with a hook in the right hand."""
-    parts = []
-    def wind(bone, start, end, turns, spacing=.070, clearance=.012):
-        axis = unit(end - start); size = np.linalg.norm(end - start)
-        e1 = unit(np.cross(axis, v(0, 0, 1))); e2 = np.cross(axis, e1)
-        own = p[W[:, rig.index[bone]] > .35]; local = own - start
-        t = local @ axis; r = np.stack([local @ e1, local @ e2], 1); ang = np.arctan2(r[:, 1], r[:, 0]); rad = np.linalg.norm(r, axis=1)
-        def point(u):
-            a = TAU * turns * u; along = u * size
-            near = (np.abs(t - along) < .035) & (np.abs(np.remainder(ang - a + math.pi, TAU) - math.pi) < .45)
-            radius = (np.percentile(rad[near], 90) if near.any() else np.median(rad)) + clearance
-            return start + axis * along + (e1 * math.cos(a) + e2 * math.sin(a)) * radius, e1 * math.cos(a) + e2 * math.sin(a)
-        path = [point(u) for u in np.linspace(0, 1, 260)]
-        dist = np.concatenate([[0], np.cumsum([np.linalg.norm(path[i + 1][0] - path[i][0]) for i in range(259)])])
-        for k, d in enumerate(np.arange(0, dist[-1], spacing)):
-            i = min(258, int(np.searchsorted(dist, d))); here, out_ = path[i]; ahead = path[i + 1][0] - here
-            flat = np.cross(ahead, out_) if k % 2 == 0 else out_ + .55 * np.cross(unit(ahead), out_)
-            parts.append((bone, *chain_link(here, ahead, flat)))
-    for s in 'LR':
-        a, b = rig.bind['fore' + s], rig.bind['hand' + s]
-        wind('fore' + s, a + (b - a) * .22, a + (b - a) * 1.02, 2.6)
-    neck = rig.bind['neck']; wind('chest', neck + v(0, -.02, 0), neck + v(0, -.055, 0), 1.0, clearance=.004)
-    grip = rig.bind['handR'] + unit(rig.bind['handR'] - rig.bind['foreR']) * .20
-    down = unit(unit(rig.bind['handR'] - rig.bind['foreR']) + v(0, -.25, 0)); flat = v(0, 0, 1)
-    for k in range(8): parts.append(('handR', *chain_link(grip + down * .070 * k, down, flat if k % 2 else np.cross(down, flat))))
-    tip = grip + down * .070 * 8                                     # barbed hook: a tapering tube on a half circle
-    pts, faces = [], []; side = np.cross(down, flat); steps, sides = 14, 6
-    for i in range(steps):
-        a = math.pi * 1.35 * i / (steps - 1) - math.pi / 2; r = .017 * (1 - (i / (steps - 1)) ** 2) + .001
-        radial = side * math.cos(a) + down * math.sin(a); core = tip + down * .075 + radial * .068
-        for j in range(sides): b = TAU * j / sides; pts.append(core + (radial * math.cos(b) + flat * math.sin(b)) * r)
-    for i in range(steps - 1):
-        for j in range(sides):
-            a, b, c, d = i * sides + j, i * sides + (j + 1) % sides, (i + 1) * sides + j, (i + 1) * sides + (j + 1) % sides
-            faces += [(a, b, d), (a, d, c)]
-    parts.append(('handR', np.array(pts), np.array(faces)))
-    return parts
 
 # ------------------------------------------------------------------ posing
 class Pose:
@@ -355,40 +244,6 @@ def swapper(clip, u):
     q.hand = {'L': (*left, arm), 'R': (*right, arm)}
     return q
 
-def leash(clip, u):
-    """A hulking jailer: low head, heavy planted steps, the chain arm always half ready."""
-    q = Pose(); w = TAU * u; q.splay = .55; t = q.turn; breath = math.sin(w); arm = (.9, .05, -.45)
-    lean, twist, roll = .24, 0, 0; q.root = v(.012 * breath, -.07 + .010 * math.sin(w * 2), 0)
-    q.foot = {'L': (.30, 0, .05, 0), 'R': (.32, 0, -.06, 0)}
-    left, right = [.16, -.50, .12], [.20, -.44, .20]; head = [-.10, .05 * breath, 0]
-    if clip in ('walk', 'run'):
-        run = clip == 'run'; q.foot = {}; q.root = v(.045 * math.sin(w), -.09 if not run else -.13, 0); roll = .10 * math.sin(w)
-        gait(q, u, .40 if run else .28, .17 if run else .11, .27, .045 if run else .03, .6 if run else .4)
-        lean = .50 if run else .30; twist = (.24 if run else .17) * math.cos(w); swing = .24 if run else .15
-        left[2] += swing * math.cos(w); right[2] -= swing * math.cos(w); head = [-.34 if run else -.16, 0, 0]
-    if clip == 'attack':          # overhand hammer with both fists
-        wind = smooth(0, .36, u) * (1 - smooth(.38, .60, u)); hit = smooth(.36, .60, u) * (1 - smooth(.72, 1, u))
-        left = [.16 - .10 * hit, -.50 + .86 * wind + .28 * hit, .12 + .12 * wind + .34 * hit]; right = [.20 - .12 * hit, -.44 + .84 * wind + .24 * hit, .20 + .06 * wind + .30 * hit]
-        lean = .24 - .34 * wind + .38 * hit; q.root = q.root + v(0, .03 * wind - .09 * hit, -.10 * hit); head[0] += .25 * wind - .20 * hit
-    if clip == 'cast':            # whips the chain overhand; the release is at 45%
-        wind = smooth(0, .36, u) * (1 - smooth(.36, .50, u)); throw = smooth(.36, .50, u) * (1 - smooth(.74, 1, u))
-        right = [.20 + .16 * wind - .12 * throw, -.44 + .92 * wind + .46 * throw, .20 - .40 * wind + .40 * throw]
-        left = [.16 + .04 * wind, -.50 + .34 * wind - .02 * throw, .12 + .30 * wind - .20 * throw]
-        twist = -.50 * wind + .52 * throw; lean = .24 - .20 * wind + .26 * throw; q.root = q.root + v(0, 0, .05 * wind - .12 * throw)
-    if clip == 'channel':         # leaning away from the weight, hauling hand over hand
-        pull = .5 + .5 * math.sin(w); lean = -.10 + .10 * pull; q.root = v(0, -.15 - .02 * pull, .05)
-        right = [.02, -.20 - .10 * pull, .50 - .22 * pull]; left = [.02, -.30 + .10 * pull, .28 + .22 * pull]; twist = .22 * (pull - .5)
-        q.foot = {'L': (.30, 0, .24, 0), 'R': (.33, 0, -.20, 0)}; head = [-.02, 0, 0]
-    if clip == 'death':
-        drop, fall = smooth(0, .46, u), smooth(.38, .86, u); q.fall = smooth(.42, .80, u)
-        q.root = v(0, -.07 - .30 * drop * (1 - q.fall) - .56 * q.fall, -.06 * drop - .30 * fall); t['hips'] = euler(1.42 * fall, 0, .06 * fall)
-        lean = .24 + .30 * drop * (1 - fall) - .10 * fall; head = [-.10 + .3 * drop - .5 * fall, .45 * fall, 0]
-        left = [.16 + .30 * fall, -.50 + .52 * fall, .12 - .02 * fall]; right = [.20 + .22 * fall, -.44 + .30 * fall, .20 - .10 * fall]
-    t.setdefault('hips', euler(lean * .3, -twist * .4, roll)); t['spine'] = euler(lean * .4, twist * .7, -roll * .8); t['chest'] = euler(lean * .5, twist * .6, -roll * .5)
-    t['neck'] = euler(.12 + head[0] * .4, head[1] * .5 - twist * .4, 0); t['head'] = euler(head[0] * .6 - lean * .55, head[1] * .5 - twist * .4, 0)
-    q.hand = {'L': (*left, arm), 'R': (*right, arm)}
-    return q
-
 CLIPS = [('idle', 3., True, 31), ('walk', 1.1, True, 25), ('run', .72, True, 21), ('attack', .64, False, 17),
          ('cast', 1., False, 21), ('channel', 1.6, True, 21), ('death', 1.6, False, 27)]
 
@@ -450,25 +305,9 @@ def build_swapper(folder, preview):
     write('swapper', rig, swapper, p, uv, W, faces, weld, Image.fromarray((image * 255).astype('u1')),
           'CC0 "Male City Zombie" by Rikindle3D (OpenGameArt): mesh, skin weights and colour maps. Animations authored in tools/infected_swap_leash.', preview)
 
-def build_leash(path, preview):
-    rig, p, uv, W, faces, weld, image = load_darsh(path)
-    parts = leash_chains(rig, p, W); uv = uv * np.array([.9, 1])
-    for bone, pts, tri in parts:
-        faces = np.concatenate([faces, tri + len(p)]); weld = np.concatenate([weld, np.arange(len(pts)) + weld.max() + 1])
-        w = np.zeros((len(pts), W.shape[1])); w[:, rig.index[bone]] = 1
-        t = np.linspace(0, 1, len(pts)); uv = np.concatenate([uv, np.stack([.92 + .06 * np.abs(np.sin(t * 19)), .05 + .9 * np.remainder(t * 3.7 + len(p) * .013, 1)], 1)])
-        p = np.concatenate([p, pts]); W = np.concatenate([W, w])
-    sheet = np.asarray(image.resize((1152, 1024), Image.LANCZOS), float) / 255
-    grey = sheet.mean(2, keepdims=True); sheet = np.clip((sheet * .30 + grey * np.array([.64, .68, .55])) * .92 * (.55 + .75 * grey), 0, 1)  # grave dirt instead of violet
-    rng = np.random.default_rng(7); noise = np.asarray(Image.fromarray((rng.random((64, 8)) * 255).astype('u1')).resize((128, 1024), Image.BICUBIC), float)[:, :, None] / 255
-    fine = rng.random((1024, 128, 1)); rust = v(.27, .12, .055) * noise + v(.20, .195, .19) * (1 - noise); rust = np.clip(rust * (.75 + .5 * fine), 0, 1)
-    texture = Image.fromarray((np.concatenate([sheet, rust], 1) * 255).astype('u1'))
-    write('leash', rig, leash, p, uv, W, faces, weld, texture,
-          'CC0 "Darsh - Undead Creature" (OpenGameArt): mesh, skin weights and colour map. Leg weights, chains and animations authored in tools/infected_swap_leash.', preview)
-
 if __name__ == '__main__':
     preview = Path(sys.argv[3]) if len(sys.argv) > 3 else None
-    {'swapper': build_swapper, 'leash': build_leash}[sys.argv[1]](Path(sys.argv[2]), preview)
+    {'swapper': build_swapper}[sys.argv[1]](Path(sys.argv[2]), preview)
     if preview:
         for name in sys.argv[1:2]:
             mesh = PREVIEW[name + '/mesh']; rows = {}

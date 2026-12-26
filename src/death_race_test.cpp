@@ -589,15 +589,16 @@ int runDeathRaceGameTests(Game&){
     {auto& own=g.race.cars[g.race.teamOf(driver)];own.launchers=0;g.curWeapon=W_RPG;auto& w=g.weapons[W_RPG];reloadCancel(w);w.mag=1;w.cooldown=w.switchTimer=0;
      g.raceRt.noticeTime=0;g.tryFire();
      check("an empty rocket budget says so and keeps the round",w.mag==1&&g.raceRt.notice.find("NO ROCKETS")==0);}
-    {auto& own=g.race.cars[g.race.teamOf(driver)];bool endless=true;own.launchers=2;
+    {auto& own=g.race.cars[g.race.teamOf(driver)];bool finite=true;own.launchers=2;
      for(int gun:{int(W_M4),int(W_SPAS),int(W_M134),int(W_RPG)}){g.curWeapon=gun;auto& w=g.weapons[gun];reloadCancel(w);w.mag=0;w.reserve=0;g.updateWeapons(.02f);
-        endless&=g.curWeapon==gun&&w.reserve>0;
-        if(WEAPONS[gun].kind==0){                                               // full at once, shots cost nothing, R does nothing
-            for(int n=0;n<3;++n){w.cooldown=w.switchTimer=0;const int shots=g.presentationShots;g.tryFire();endless&=g.presentationShots>shots&&w.mag==weaponMagSize(w,gun);}
-            g.startReload();endless&=!w.reloading;}
-        else{g.startReload();endless&=!w.reloading;}
-        endless&=w.mag==weaponMagSize(w,gun);}
-     check("guns fire without end, and neither guns nor launchers ever reload",endless);
+        finite&=g.curWeapon==gun;
+        if(WEAPONS[gun].kind==0){                                               // dry stays dry; a loaded gun spends its rounds
+            w.cooldown=w.switchTimer=0;int shots=g.presentationShots;g.tryFire();finite&=g.presentationShots==shots&&w.mag==0&&w.reserve==0;
+            w.mag=weaponMagSize(w,gun);w.reserve=weaponMaxReserve(w,gun);w.cooldown=w.switchTimer=0;shots=g.presentationShots;g.tryFire();
+            finite&=g.presentationShots>shots&&w.mag==weaponMagSize(w,gun)-1;
+            g.startReload();finite&=w.reloading;reloadCancel(w);}
+        else{g.startReload();finite&=!w.reloading&&w.reserve>0&&w.mag==weaponMagSize(w,gun);}}
+     check("guns spend magazines and reload from a finite reserve, launchers never reload",finite);
      g.curWeapon=W_RPG;auto& tube=g.weapons[W_RPG];int fired=0;
      for(int n=0;n<3;++n){reloadCancel(tube);tube.mag=1;tube.cooldown=tube.switchTimer=0;g.tryFire();if(tube.mag==0)++fired;}
      check("rockets still stop after two per lap",fired==DEATH_RACE_LAUNCHERS_PER_LAP&&own.launchers==0);

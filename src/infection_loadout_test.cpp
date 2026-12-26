@@ -87,10 +87,10 @@ int runInfectionLoadoutTests(Game&) {
         g.startWeapon=start;g_set.primary=primary;
     }
     auto& gun=g.weapons[g.curWeapon];gun.mag=0;gun.reserve=0;g.updateWeapons(.02f);
-    check("empty reserves replenish while the magazine still needs reloading",gun.reserve>0 && gun.mag==0);
-    gun.reloading=false;gun.cooldown=0;g.startReload();
+    check("empty reserves stay empty",gun.reserve==0 && gun.mag==0);
+    gun.reloading=false;gun.cooldown=0;gun.reserve=weaponMagSize(gun,g.curWeapon);g.startReload();
     for(int n=0;n<400;++n)g.updateWeapons(.02f);
-    check("normal reload completes using unlimited reserves",gun.mag==weaponMagSize(gun,g.curWeapon));
+    check("normal reload completes from the reserve",gun.mag==weaponMagSize(gun,g.curWeapon));
     human->infection.visionUntil=g.pvpm.t+3;human->team=INFECTION_INFECTED;
     check("conversion immediately disables human vision",!g.infectionNightVisionActive());
     g.pvpm.start(*g.pvpm.rules,PVP_INFECTION);

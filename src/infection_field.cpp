@@ -30,20 +30,17 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
     if (!p || !peer || !p->connected || p->life != life) return false;
     if(infectionMindControlled(id))return false;
     if(p->alive&&pvpm.infectionStunned(id))return false;
-    if(p->alive&&pvpm.infectionSilenced(id)&&std::string("YcmQSCVKZDEOIH").find(action)!=std::string::npos)return false; // the Bell took every power
+    if(p->alive&&pvpm.infectionSilenced(id)&&std::string("YmQSCVKZDEOIH").find(action)!=std::string::npos)return false; // the Bell took every power
     if(infectionCarrying(id)&&(action=='F'||action=='h'||action=='b'||action=='N'||action=='G'||action=='L'||action=='M'))return false; // no free hand
     if(action=='Y')return infectionSwapAction(id,epoch,life,a,b,c);
-    if(action=='c')return infectionLeashAction(id,epoch,life,a,b,c);
     if(action=='m')return infectionBoxThrow(id,life,a,b);
     if(action=='k')return infectionBoxCarry(id,life,a);
-    if(action=='x')return !infectionShapePacified(id)&&infectionHeartStruck(a,id);
     if(action=='b') { // hold-E on the Bell; infectionSurvivalUpdate judges place and progress
         if(!p->alive||p->team!=INFECTION_SURVIVOR)return false;
         p->infection.bellAt=pvpm.t;return true;
     }
-    if(action=='d')return infectionChainHit(id,life,a,b,c);
     // Comeback powers (infection_powers.cpp).
-    if(action=='G'||action=='L'||action=='W'||action=='E'||action=='O'||action=='I')return infectionPowerAction(id,action,a);
+    if(action=='O')return infectionPowerAction(id,action,a);
     // Q is reserved for psychic control; M remains human ammunition sharing.
     if(action=='Q')return infectionMindAction(id,epoch,life,a,b,c);
     if (action=='S' && p->alive) return infectionScream(id,epoch,life);
@@ -71,7 +68,7 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
             (ally.id == id || (length2(ally.pos-feet) < 25 && lineOfSight(feet+Vec3(0,1,0),ally.pos+Vec3(0,1,0))))) ++ally.infection.ammoGrants;
         pvpm.infectionAward(*p,30);
     } else if (action == 'H') {
-        if(p->infection.kind==INFECTION_SPITTER || p->infection.kind==INFECTION_SCREAMER || p->infection.kind==INFECTION_TELEPORTER || p->infection.kind==INFECTION_KNIGHTMARE || p->infection.kind==INFECTION_STALKER || p->infection.kind==INFECTION_MIND_CONTROLLER || p->infection.kind==INFECTION_SHAPE_SHIFTER || p->infection.kind==INFECTION_SWAPPER || p->infection.kind==INFECTION_LEASH)return false;
+        if(p->infection.kind==INFECTION_SPITTER || p->infection.kind==INFECTION_SCREAMER || p->infection.kind==INFECTION_TELEPORTER || p->infection.kind==INFECTION_KNIGHTMARE || p->infection.kind==INFECTION_STALKER || p->infection.kind==INFECTION_MIND_CONTROLLER || p->infection.kind==INFECTION_SHAPE_SHIFTER || p->infection.kind==INFECTION_SWAPPER)return false;
         auto& field = p->infection;
         if (field.device == INFECTION_DEVICE_FLARE && pvpm.t < field.deviceUntil) return false;
         if (field.device == INFECTION_DEVICE_HOWL && pvpm.t < field.deviceUntil + config.howlCooldown-config.howlDuration) return false;
@@ -101,7 +98,7 @@ void Game::infectionFieldInput() {
     if (infected) {
         if(actPressed(ACT_GRENADE)&&local->infection.kind==INFECTION_SHAPE_SHIFTER){infectionShapeInput();return;}
         if(actPressed(ACT_GRENADE)&&local->infection.kind==INFECTION_MIND_CONTROLLER){infectionMindInput();return;}
-        if(actPressed(ACT_GRENADE)&&(local->infection.kind==INFECTION_SWAPPER||local->infection.kind==INFECTION_LEASH)){infectionCastInput();return;}
+        if(actPressed(ACT_GRENADE)&&local->infection.kind==INFECTION_SWAPPER){infectionCastInput();return;}
         if(actPressed(ACT_GRENADE)&&local->infection.kind==INFECTION_STALKER){infectionStalkerInput();return;}
         // Knightmare owns a single short input buffer, including claw recovery.
         if (actPressed(ACT_GRENADE) && !msUi.open && local->infection.kind==INFECTION_KNIGHTMARE) {
@@ -112,8 +109,8 @@ void Game::infectionFieldInput() {
             else if(local->infection.kind==INFECTION_SCREAMER)action='S';
             else if(local->infection.kind!=INFECTION_SPITTER)action='H';
         }
-        else if (pressed['E'] && !infectionSirenInReach() && pvpm.infection.first==local->id && !infectionField.spoilUsed) action='X';
-    } else if (pressed['E'] && !infectionSirenInReach() && infectionNearbyBreaker(player.pos) >= 0 && pvpm.t >= pvpm.infection.breakerReady) action = 'B';
+        else if (pressed['E'] && !infectionBellOwnsE() && pvpm.infection.first==local->id && !infectionField.spoilUsed) action='X';
+    } else if (pressed['E'] && !infectionBellOwnsE() && infectionNearbyBreaker(player.pos) >= 0 && pvpm.t >= pvpm.infection.breakerReady) action = 'B';
     if (!action) return;
     if (net.isHost()) infectionFieldAction(local->id,pvpm.epoch,local->life,action);
     else net.sendModeInput("MI IF "+std::to_string(pvpm.epoch)+" "+std::to_string(local->life)+" "+action);

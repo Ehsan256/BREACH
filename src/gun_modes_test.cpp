@@ -41,7 +41,7 @@ int runGunModesTests(Game&) {
             release(g);
             for (int n = 0; n < 45; n++) g.updateWeapons(DT);
         }
-        const bool bottomless = g.deathRaceOn() && (WEAPONS[gun].kind == 0 || WEAPONS[gun].kind == 2);      // Death Race guns never use up a magazine
+        const bool bottomless = g.deathRaceOn() && WEAPONS[gun].kind == 2;      // Death Race launchers never use up a magazine
         const int before = w.mag, shots = g.presentationShots;
         auto fired = [&] { return bottomless ? g.presentationShots > shots : w.mag < before; };
         g.mousePressed[0] = g.mouseDown[0] = true; g.updateWeapons(DT); g.mousePressed[0] = false;
@@ -123,7 +123,7 @@ int runGunModesTests(Game&) {
         auto perGun = [&](int gun) {
             if (race) for (auto& car : g.race.cars) car.launchers = DEATH_RACE_LAUNCHERS_PER_LAP;
             guns++;
-            exercise(g, row.name, gun, !race && !arena, row.mode == PVP_INFECTION || race, !race && !arena);
+            exercise(g, row.name, gun, !race && !arena, row.mode == PVP_INFECTION || (race && WEAPONS[gun].kind == 2), !race && !arena);
         };
         if (row.mode == PVP_EVOLUTION) {
             for (int stage = 0; stage < g.pvpm.evolutionStageCount(); stage++) {

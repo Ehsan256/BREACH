@@ -21,7 +21,7 @@ namespace {
 enum Id {
     R_PLAYERS = 1, R_TIME, R_FREEZE, R_FRIENDLY, R_AMMO, R_STAMINA, R_WARMUP, R_BALANCE, R_SWITCH, R_RESPAWNS, R_STAGES, R_EVO_GUNS, R_EVO_RECON,
     R_EVO_CHAOS, R_EVO_SLAP, R_EVO_GOLD, R_EVO_BOX, R_EVO_BOOST, R_CHEATS, R_GOD, R_POWER0 /* .. +IPW_COUNT */,
-    R_MUSIC_BOX = 40, R_PARANOIA, R_CAMP_LIGHTS, R_LAST_BOOST, R_HEART, R_BELL, R_HOUR,
+    R_MUSIC_BOX = 40, R_PARANOIA, R_CAMP_LIGHTS, R_LAST_BOOST, R_BELL, R_HOUR,
     B_COUNT = 50, B_SKILL, B_TEAM, B_CLEAR, P_ROW, P_TEAM, P_REMOVE,
     H_RESTART = 70, H_ROUND, H_END, H_MODE, H_MAP, H_DELAY, H_START,
     F_APPLY = 90, F_RESET, F_BACK, F_TAB0 = 100
@@ -65,7 +65,6 @@ void setRule(Config& d, int id, int v) {
         case R_MUSIC_BOX: d.infectionExtras = (d.infectionExtras & ~IXR_MUSIC_BOX) | (v ? IXR_MUSIC_BOX : 0); break;
         case R_CAMP_LIGHTS: d.infectionExtras = (d.infectionExtras & ~IXR_CAMP_LIGHTS) | (v ? IXR_CAMP_LIGHTS : 0); break;
         case R_LAST_BOOST: d.infectionExtras = (d.infectionExtras & ~IXR_LAST_BOOST) | (v ? IXR_LAST_BOOST : 0); break;
-        case R_HEART: d.infectionExtras = (d.infectionExtras & ~IXR_HEART) | (v ? IXR_HEART : 0); break;
         case R_BELL: d.infectionExtras = (d.infectionExtras & ~IXR_BELL) | (v ? IXR_BELL : 0); break;
         case R_HOUR: d.infectionExtras = (d.infectionExtras & ~IXR_HOUR) | (v ? IXR_HOUR : 0); break;
         case R_PARANOIA: d.infectionExtras = (d.infectionExtras & ~(3 * IXR_PARANOIA)) | std::clamp(v, 0, 3) * IXR_PARANOIA; break;
@@ -99,14 +98,13 @@ struct MatchModalAccess : uikit::Screen {
             };
             const auto bit = [](const Config& c, int b) { return c.infectionExtras & b ? 1 : 0; };
             const auto wait = [](const Config& c) { return c.infectionExtras / IXR_PARANOIA & 3; };
-            extra(R_HEART, "DECOY HEARTBEAT", "Each human can throw two beating hearts per match. For 10 seconds the infected see a human there. Whoever attacks it is stunned and lit up for everyone.", bit(d, IXR_HEART), bit(a, IXR_HEART), 1);
             extra(R_BELL, "THE BELL", "One church bell stands on the map. A human who holds E on it for 4 seconds takes every infected power away for 12 seconds. Everyone hears it. Twice per match.", bit(d, IXR_BELL), bit(a, IXR_BELL), 1);
             extra(R_HOUR, "HUNTER'S HOUR", "If no human is lost for 90 seconds, the infected glow, slow down and lose two lives per death for 15 seconds.", bit(d, IXR_HOUR), bit(a, IXR_HOUR), 1);
             extra(R_MUSIC_BOX, "MUSIC BOX", "Each infected may throw one Music Box per match. It blinds nearby humans every 8 seconds for 24 seconds until somebody carries it away. Never against the last survivor.", bit(d, IXR_MUSIC_BOX), bit(a, IXR_MUSIC_BOX), 1);
             extra(R_PARANOIA, "PARANOIA", "Humans who stay inside one 10 metre area this long see their teammates as infected for 10 seconds, and again after every further period.", wait(d), wait(a), 2).options = {"OFF", "AFTER 30 SECONDS", "AFTER 1 MINUTE", "AFTER 2 MINUTES"};
             extra(R_CAMP_LIGHTS, "CAMPING WEAKENS LIGHTS", "After 30 seconds inside one 10 metre area, flashlights fail more often and new flares burn half as long.", bit(d, IXR_CAMP_LIGHTS), bit(a, IXR_CAMP_LIGHTS), 1);
             extra(R_LAST_BOOST, "LAST SURVIVOR BOOST", "The last survivor gets endless stamina, flares that recharge, and a flashlight nobody can put out. No Mind Controller while two or more infected hunt them.", bit(d, IXR_LAST_BOOST), bit(a, IXR_LAST_BOOST), 1);
-            static const char* const names[IPW_COUNT] = {"ANTIDOTE GUN", "LAST STAND", "SIREN", "UV LAMP", "ALPHA", "BLACKOUT", "CORPSE NEST"};
+            static const char* const names[IPW_COUNT] = {"LAST STAND", "BLACKOUT"};
             for (int i = 0; i < IPW_COUNT; i++) {
                 Rule p; p.id = R_POWER0 + i; p.label = std::string("POWER: ") + names[i];
                 p.help = "Comeback powers appear when one side falls behind. Switch off the ones you do not want in your match.";
@@ -123,7 +121,7 @@ struct MatchModalAccess : uikit::Screen {
             add(R_EVO_GOLD, "GOLDEN KATANA", "Whoever reaches the katana turns gold, runs faster and is marked through walls for everybody.", &Config::evolutionGold);
             add(R_EVO_BOX, "MYSTERY BOX", "A box drops from the sky. The first player to touch it opens it: a gift, a joke or a trap.", &Config::evolutionBox);
             add(R_EVO_BOOST, "UNDERDOG BOOSTS", "Players far behind the leader get a random power now and then.", &Config::evolutionBoost);
-            for (size_t i = out.size() - 7; i < out.size(); i++) { out[i].enabled = !playing; out[i].why = "CHOSEN BEFORE THE MATCH STARTS"; }
+            for (size_t i = out.size() - 7; i < out.size(); i++) if (out[i].id != R_EVO_BOX) { out[i].enabled = !playing; out[i].why = "CHOSEN BEFORE THE MATCH STARTS"; }   // the host may switch the box any time
         }
         if (mode == PVP_CHRISTMAS) {
             Rule& r = add(R_STAGES, "CHRISTMAS STAGES", "Play the whole campaign or a single stage. During a match this counts after a restart.", &Config::christmasStageSelection);

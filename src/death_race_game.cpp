@@ -293,18 +293,10 @@ bool Game::deathRaceShot(int owner,int epoch,int life,int request,int weapon,int
     float hit=maximum;int part=DR_BODY,team=deathRaceRayCar(origin,dir,maximum,hit,race.teamOf(owner),false,&part);
     float trapHit;const int target=deathRaceRayTrap(origin,dir,team>=0?hit:maximum,trapHit);
     if(target>=0){if(!race.triggerTrap(target,owner))return false;raceRt.sync=0;return true;}
-    float potatoHit;const auto& mine=race.cars[std::max(0,race.teamOf(owner))];
-    // A remote shooter's origin trails the moving car, and the potato is small:
-    // also trace from the seat where the host has it now.
-    const bool onPotato=race.rayPotato(owner,mine,origin,dir,hit,potatoHit)||race.rayPotato(owner,mine,eye,dir,hit,potatoHit);
-    if(team<0&&!onPotato)return false;
-    if(!onPotato)for(const auto& actor:pvpm.pl)if(actor.id!=owner&&actor.alive&&race.teamOf(actor.id)!=race.teamOf(owner)){float distance;bool head;if(deathRaceRayPlayer(actor.id,origin,dir,hit,distance,head))return false;}
+    if(team<0)return false;
+    for(const auto& actor:pvpm.pl)if(actor.id!=owner&&actor.alive&&race.teamOf(actor.id)!=race.teamOf(owner)){float distance;bool head;if(deathRaceRayPlayer(actor.id,origin,dir,hit,distance,head))return false;}
     if(!continued){lease.shot=request;lease.shotLife=life;lease.pellets=0;lease.shotBudget=budget-1;lease.shotAt=gameTime;}lease.pellets|=1u<<pellet;
     const float charge=chargeShotMul(owner,weapon);
-    if(onPotato){
-        if(!race.shootPotato(owner,charge*def.damage*weaponFalloff(def,potatoHit)))return false;
-        raceRt.sync=0;return true;
-    }
     deathRaceDamageCar(team,charge*def.damage*weaponFalloff(def,hit),owner,part,DR_DMG_BULLET);return true;
 }
 int Game::deathRaceRayTrap(const Vec3& origin,const Vec3& dir,float maximum,float& hit)const{

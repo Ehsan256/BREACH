@@ -136,7 +136,7 @@ void Game::infectionStalkerHud(){
             hud.centered(fontSmall,x,y+22*u,.29f*u,pale,key+(c.preview.frame?" / ENTER & SURFACE RUN":" / SURFACE GRIP"));}
     }
     const float recharge=std::max(0.f,s.ready-pvpm.t);
-    std::string label=s.phase==IS_SURFACE?"WASD / SURFACE RUN     LMB / POUNCE     SPACE / DROP":s.phase==IS_APPROACH?"TRAVELLING / SURFACE ROUTE":s.phase==IS_WINDUP?"POUNCE / INHALE":s.phase==IS_POUNCE?"POUNCE":s.phase==IS_RECOVERY?"RECOVERING":key+" / ANY SOLID SURFACE OR OPEN FRAME";
+    std::string label=s.phase==IS_SURFACE?"WASD / SURFACE RUN     LMB / POUNCE     "+keyName(g_set.key[ACT_KNIFE])+" / CLAW     SPACE / DROP":s.phase==IS_APPROACH?"TRAVELLING / SURFACE ROUTE":s.phase==IS_WINDUP?"POUNCE / INHALE":s.phase==IS_POUNCE?"POUNCE":s.phase==IS_RECOVERY?"RECOVERING":key+" / ANY SOLID SURFACE OR OPEN FRAME";
     if(recharge>0){char text[48];std::snprintf(text,sizeof(text),"   POUNCE %.1fs",recharge);label+=text;}
     hud.centered(fontSmall,cx,height*.71f,.31f*u,pale,label);
     if(gameTime<c.feedbackUntil)hud.centered(fontSmall,cx,height*.66f,.32f*u,{1,.55f,.4f,1},

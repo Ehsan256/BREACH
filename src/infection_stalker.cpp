@@ -164,7 +164,12 @@ void Game::infectionStalkerInput(char action){
 bool Game::infectionStalkerAttackInput(){
     if(!infectionStalkerActive(pvpLocalId()))return false;
     const auto& s=pvpm.find(pvpLocalId())->infection.stalker;
-    if(s.phase==IS_SURFACE&&mousePressed[0])infectionStalkerInput('P');
+    // Clinging to a wall or ceiling: left click pounces, and claws while the
+    // pounce recharges. The knife key always claws.
+    if(s.phase==IS_SURFACE){
+        if(actPressed(ACT_KNIFE)||(mousePressed[0]&&pvpm.t<s.ready)){infectionLunge=false;melee();}
+        else if(mousePressed[0])infectionStalkerInput('P');
+    }
     return true;
 }
 void Game::infectionStalkerContact(PvpPlayer& p,const Vec3& at){
@@ -187,14 +192,7 @@ void Game::infectionStalkerContact(PvpPlayer& p,const Vec3& at){
             best=enter;victim=human.id;
         }
     }
-    int decoy=0;
-    for(const auto& owner:pvpm.pl)if(owner.infection.heart.human(pvpm.t)){
-        float heading,enter,leave;const Vec3 feet=infectionHeartFeet(owner.infection.heart,heading);
-        const AABB box{feet+Vec3(-.63f,-H+.12f,-.63f),feet+Vec3(.63f,1.72f,.63f)};
-        if(rayAABB(s.previous,delta/distance,box,enter,leave)&&enter<=distance&&enter<best){best=enter;decoy=owner.id;}
-    }
     s.previous=at;s.previousAt=pvpm.t;
-    if(decoy){s.hit=true;infectionHeartStruck(decoy,p.id,false);return;}
     if(victim){infectionApplyingPounce=true;const bool hit=pvpDamage(p.id,victim,INFECTION_STALKER_POUNCE,false,at,INFECTION_POUNCE_WEAPON);infectionApplyingPounce=false;
         if(hit){s.hit=true;infectionStalkerEnd(p,true);infectionBroadcastState();}}
 }

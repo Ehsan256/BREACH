@@ -74,17 +74,16 @@ ModeGuide modeGuide(int game, int pvp) {
             "Snowballs blind Santa. Throw one before you leave cover."};
         case PVP_INFECTION: return {"Survivors: outlast the clock. Infected: catch everyone.",
             "One player starts infected, and everyone they catch joins them. Infected lives are limited. No explosives. "
-                "A Swapper trades places with you and a Leash chains you. Each infected has one Music Box (M) that flashes until a human carries it off with E. "
-                "Staying within 10 m weakens your lights, then your nerves. A Shape Shifter kills with one claw, a Harpy with three. "
+                "A Swapper trades places with you. Each infected has one Music Box (M) that flashes until a human carries it off with E. "
+                "Staying within 10 m weakens your lights, then your nerves. A Shape Shifter kills with one claw, a Harpy with four. "
                 "The last survivor gets 150 HP, endless stamina and a light nobody can put out. "
-                "Humans strike back: throw a decoy heart (Y selects it, " + key(ACT_GRENADE) + " throws) and whoever attacks the fake human is stunned and lit up. "
-                "Hold E on the Bell for 4 seconds and no infected has a power for 12, twice per match. "
+                "Humans strike back: hold E on the Bell for 4 seconds and no infected has a power for 12, twice per match. "
                 "Lose nobody for 90 seconds and Hunter's Hour makes the infected glow, slow down and lose two lives per death.",
             "Keep moving and stay together. Break line of sight on a Swapper. The host sets these rules in Match Rules."};
         case PVP_DEATH_RACE: return {"Finish two laps first, or wreck the others.",
             "Four seats in two cars, a driver and a gunner in each. Bots take the seats people leave empty. With three racers everyone gets a car. "
                 + key(ACT_VEHICLE_SWAP) + " swaps seats, " + key(ACT_VEHICLE_OIL) + " drops oil and " + key(ACT_GRIP) + " hooks the car ahead. The gunner holds " + key(ACT_CROUCH) + " to repair.",
-            "Gold turnouts slip past a crossing train. Bump a rival to pass on the Hot Potato, or shoot it off your rear deck."};
+            "Gold turnouts slip past a crossing train. Bump a rival to pass on the Hot Potato."};
         case PVP_SKYFALL: return {"Knock six rivals off the platform.",
             "The Flint-Knock hardly hurts, but every hit throws people. Falling on your own costs you a point. Four minutes.",
             "Stay near the middle. At the edge one shove is enough."};

@@ -11,7 +11,6 @@ Audit of everything shipped under `assets/` plus bundled source. Per-file proven
 | `assets/extraction/creatures/horror.bwm`, `textures/horror_*.png` | Blackwater ghoul mesh, animation and skin materials | HorrorGameMaker.com / City Building Game Art; [3D Horror Game Monster](https://opengameart.org/content/3d-horror-game-monster) | CC0 1.0 | no (credited anyway) |
 | `assets/extraction/creatures/{thin,crawler}.bwm`, `textures/thin_albedo.png` | Blackwater thin zombie and adapted crawling variant | Rosswet Mobile; [Thin Zombie / Awake Zombie Asset](https://opengameart.org/node/14826) | CC BY 3.0 | yes: Rosswet Mobile |
 | `assets/extraction/creatures/swapper.bwm`, `textures/swapper_body.png` | Infection Swapper mesh and skin | Rikindle3D; [Male City Zombie](https://opengameart.org/content/male-city-zombie-ready-for-use-in-game-engines) | CC0 1.0 | no (credited anyway) |
-| `assets/extraction/creatures/leash.bwm`, `textures/leash_body.png` | Infection Leash mesh and skin | Eldritch Grim; [Darsh - Undead Creature](https://opengameart.org/content/darsh-undead-creature) | CC0 1.0 | no (credited anyway) |
 | `src/stb_image.h` | image loader | Sean Barrett (nothings/stb) | public domain / MIT | no |
 | `assets/brand/*` | Breach logo and icon | project original | project | n/a |
 | `assets/operators/models/*.obj` | operator head and uniform anatomy | MakeHuman graphical assets, adapted for the game; see `assets/operators/ASSET_SOURCES.md` | CC0 1.0 | no |
@@ -26,7 +25,7 @@ Audit of everything shipped under `assets/` plus bundled source. Per-file proven
 
 **Rosswet Mobile** — [Thin Zombie [ Awake Zombie Asset ]](https://opengameart.org/node/14826), released under [Creative Commons Attribution 3.0 Unported](https://creativecommons.org/licenses/by/3.0/). The original mesh and animation clips were converted to the runtime format; the crawling variant adapts the source rig's postures. The original diffuse atlas is preserved. No endorsement by the artist is implied. Keep this attribution and license reference with distributed builds.
 
-**Rikindle3D** — [Male City Zombie](https://opengameart.org/content/male-city-zombie-ready-for-use-in-game-engines) (Infection Swapper) and **Eldritch Grim** — [Darsh - Undead Creature](https://opengameart.org/content/darsh-undead-creature) (Infection Leash), both released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Only their meshes, skin weights and textures are used; the animations are authored for this game.
+**Rikindle3D** — [Male City Zombie](https://opengameart.org/content/male-city-zombie-ready-for-use-in-game-engines) (Infection Swapper), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Only the meshes, skin weights and textures are used; the animations are authored for this game.
 
 Original archive checksums, converted-file checksums, source URLs, complete license texts and detailed modification notices are included under `assets/extraction/creatures/`.
 

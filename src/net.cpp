@@ -781,7 +781,7 @@ void Net::configureSession(int map,bool coop,int zombie,int mode,int pvp,int dif
     setMaxPlayers(capacity);
     int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0)|(rules.evolutionChaos?32:0)|(rules.evolutionDogs?256:0)|((pvpEvolutionGunCount(rules.evolutionGunsPerRotation)-20)/10<<6);
     flags|=(std::clamp(rules.christmasStageSelection,-1,2)+1)<<9;
-    flags|=(std::clamp(rules.infectionPreset,0,2)<<11)|(rules.infectionRescue?0x2000:0)|(std::clamp(rules.infectionRespawns,0,20)<<14)|((~rules.infectionPowers&127)<<19)|((~rules.evolutionFun()&15)<<26); // powers and Evolution fun rules travel as off-masks
+    flags|=(std::clamp(rules.infectionPreset,0,2)<<11)|(rules.infectionRescue?0x2000:0)|(std::clamp(rules.infectionRespawns,0,20)<<14)|((~rules.infectionPowers&3)<<19)|((~rules.evolutionFun()&15)<<26); // powers and Evolution fun rules travel as off-masks
     std::string body=std::to_string(map)+" "+std::to_string(coop)+" "+std::to_string(zombie)+" "+std::to_string(mode)+" "+std::to_string(pvp)+" "+std::to_string(difficulty)+" "+std::to_string(bots)+" "+std::to_string(started)+" "+std::to_string(capacity)+" "+std::to_string(rules.roundSeconds)+" "+std::to_string(rules.freezeSeconds)+" "+std::to_string(flags)+" "+std::to_string(std::max(matchset::STAMINA_NONE,std::min(matchset::STAMINA_INFINITE,rules.stamina)))+" "+std::to_string(rules.infectionExtras&31);
     if(body!=m_sessionBody){m_sessionBody=body;++sessionRevision;m_map=map;m_coop=coop;m_zombie=zombie;sessionStarted=started;sessionRules=rules;sessionRules.maxPlayers=capacity;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=difficulty;sessionBots=bots;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
     if(m_sessionJoined!=m_joinedTotal){m_sessionJoined=m_joinedTotal;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
@@ -1522,7 +1522,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         sessionRules.infectionPreset=(flags>>11)&3;
         sessionRules.infectionRescue=(flags&0x2000)!=0;
         sessionRules.infectionRespawns=(flags>>14)&31;
-        sessionRules.infectionPowers=~(flags>>19)&127;
+        sessionRules.infectionPowers=~(flags>>19)&3;
         sessionRules.infectionExtras=extras;
         sessionRules.setEvolutionFun(~(flags>>26)&15);
         sessionRules.stamina=stamina;sessionRules.cheats=sessionRules.godMode=false;sessionRules.clamp();sessionFresh=true;return;

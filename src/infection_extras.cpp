@@ -5,12 +5,12 @@
 #include <cmath>
 #include <sstream>
 
-// Shared parts of the Swapper, Leash, Music Box, camping and last-survivor rules:
+// Shared parts of the Swapper, Music Box, camping and last-survivor rules:
 // the per-tick driver, aiming, standing room, host relocation and the G input.
 namespace {
 bool living(const PvpPlayer* p){return p&&p->present&&p->connected&&p->alive&&p->health>0;}
 bool casts(const PvpPlayer* p){
-    return living(p)&&p->team==INFECTION_INFECTED&&(p->infection.kind==INFECTION_SWAPPER||p->infection.kind==INFECTION_LEASH);
+    return living(p)&&p->team==INFECTION_INFECTED&&p->infection.kind==INFECTION_SWAPPER;
 }
 float paranoiaBeatAt=0; // local heartbeat pacing only
 }
@@ -18,9 +18,9 @@ float paranoiaBeatAt=0; // local heartbeat pacing only
 void Game::infectionExtrasUpdate(float dt){
     if(!infectionOn()||infectionExtrasEpoch!=pvpm.epoch){
         infectionExtrasEpoch=infectionOn()?pvpm.epoch:-1;
-        infectionCast={};infectionChainOwner=infectionChainPellets=0;infectionBoxSentAt=-10;
+        infectionCast={};infectionBoxSentAt=-10;
         infectionWarpApplied.clear();infectionWarpPending.clear();infectionCampAnchor.clear();
-        infectionChainTrail.clear();infectionExtrasSeen.clear();infectionHeartSeen.clear();infectionBellSendAt=0;infectionMutedAt=-10;
+        infectionExtrasSeen.clear();infectionBellSendAt=0;infectionMutedAt=-10;
         infectionCampNotice=0;infectionWasParanoid=false;infectionPhantomUntil=0;paranoiaBeatAt=0;
     }
     if(!infectionOn())return;
@@ -34,10 +34,9 @@ void Game::infectionExtrasUpdate(float dt){
             if(in>>epoch>>life>>serial>>sequence&&!(in>>extra))infectionWarpAck(i->player,epoch,life,serial,sequence);
             i=net.evModeIn.erase(i);
         }
-        // These check the phase themselves: a finished round must still release its chains and wind-ups.
+        // These check the phase themselves: a finished round must still release its wind-ups.
         infectionCampUpdate();
         infectionSwapUpdate();
-        infectionLeashUpdate(dt);
         infectionBoxUpdate();
         infectionSurvivalUpdate(dt);
         if(active){
@@ -59,11 +58,10 @@ void Game::infectionExtrasUpdate(float dt){
     const int life=local?local->life:0;
     if(f.epoch!=pvpm.epoch||f.life!=life){f={};f.epoch=pvpm.epoch;f.life=life;}
     if(!active||!casts(local)){f.waiting=false;f.preview=0;return;}
-    const bool swapper=local->infection.kind==INFECTION_SWAPPER;
-    if(f.waiting&&((swapper?local->infection.swap.request:local->infection.leash.request)>=f.request||gameTime-f.sentAt>1.5f))f.waiting=false;
+    if(f.waiting&&(local->infection.swap.request>=f.request||gameTime-f.sentAt>1.5f))f.waiting=false;
     if(gameTime>=f.scanAt){
         f.scanAt=gameTime+.08f;
-        f.preview=infectionAimedHuman(local->id,player.yaw,player.pitch,swapper?INFECTION_SWAP_RANGE:INFECTION_LEASH_RANGE);
+        f.preview=infectionAimedHuman(local->id,player.yaw,player.pitch,INFECTION_SWAP_RANGE);
     }
 }
 
@@ -113,7 +111,7 @@ int Game::infectionPhantomKind(int id,bool plain) const {
     for(const auto& p:pvpm.pl)if(p.present&&p.connected&&p.team==INFECTION_INFECTED&&!infectionShapeHuman(p.id)){
         const int kind=p.infection.kind;
         const bool simple=kind==INFECTION_RUNNER||kind==INFECTION_SPITTER||kind==INFECTION_BRUTE;
-        if((simple||(!plain&&(kind==INFECTION_SCREAMER||kind==INFECTION_TELEPORTER||kind==INFECTION_SWAPPER||kind==INFECTION_LEASH)))&&
+        if((simple||(!plain&&(kind==INFECTION_SCREAMER||kind==INFECTION_TELEPORTER||kind==INFECTION_SWAPPER)))&&
            std::find(kinds,kinds+count,kind)==kinds+count)kinds[count++]=kind;
     }
     if(!count)return INFECTION_RUNNER;
@@ -156,7 +154,6 @@ bool Game::infectionPhantomBot(const Enemy& e,Enemy& view) const {
 
 Vec3 Game::infectionSeenBody(int id) const {
     if(id==pvpLocalId())return player.pos;
-    if(infectionHeartActor(id)){float heading;return infectionHeartFeet(pvpm.find(id-INFECTION_HEART_ID)->infection.heart,heading);}
     if(const auto* n=net.findById(id))return {n->rx,n->ry,n->rz};
     const Enemy* body=nullptr;
     for(const auto& e:enemies)if(e.pvpBotId==id&&(!body||e.alive))body=&e;
@@ -194,7 +191,6 @@ int Game::infectionAimedHuman(int id,float yaw,float pitch,float range) const {
             if(candidate<score){score=candidate;best=p.id;}
         }
     }
-    if(const int decoy=infectionAimedDecoy(eye,aim,range,score))best=decoy;
     return best;
 }
 
@@ -294,39 +290,29 @@ void Game::infectionCastInput(){
     auto& f=infectionCast;
     if(f.epoch!=pvpm.epoch||f.life!=p->life){f={};f.epoch=pvpm.epoch;f.life=p->life;}
     if((f.waiting&&gameTime-f.sentAt<1.2f)||gameTime-f.sentAt<.2f)return;
-    const bool swapper=p->infection.kind==INFECTION_SWAPPER;
-    f.request=std::max(f.request,swapper?p->infection.swap.request:p->infection.leash.request)+1;
+    f.request=std::max(f.request,p->infection.swap.request)+1;
     f.waiting=true;f.sentAt=gameTime;f.feedbackUntil=gameTime+1.8f;
     const int yaw=int(std::lround(std::remainder(player.yaw,2*PI)*1000)),pitch=int(std::lround(clampf(player.pitch,-1.52f,1.52f)*1000));
     if(net.isHost()){
-        if(swapper)infectionSwapAction(p->id,pvpm.epoch,p->life,yaw,pitch,f.request);
-        else infectionLeashAction(p->id,pvpm.epoch,p->life,yaw,pitch,f.request);
+        infectionSwapAction(p->id,pvpm.epoch,p->life,yaw,pitch,f.request);
         f.waiting=false;
-    }else net.sendModeInput("MI IF "+std::to_string(pvpm.epoch)+" "+std::to_string(p->life)+(swapper?" Y ":" c ")+
+    }else net.sendModeInput("MI IF "+std::to_string(pvpm.epoch)+" "+std::to_string(p->life)+" Y "+
         std::to_string(yaw)+" "+std::to_string(pitch)+" "+std::to_string(f.request));
 }
 
 std::string Game::infectionCastLabel(const PvpPlayer& p) const {
     const std::string key=keyName(g_set.key[ACT_GRENADE]);
-    if(p.infection.kind==INFECTION_SWAPPER){
-        const auto& s=p.infection.swap;const bool current=s.life==p.life;
-        const int left=INFECTION_SWAP_CHARGES-(current?s.used:0);
-        if(current&&s.until>pvpm.t)return "SWAPPING...";
-        if(left<=0)return "SWAPS SPENT / REFILLS NEXT LIFE";
-        if(s.ready>pvpm.t)return "SWAP READY IN "+std::to_string(int(std::ceil(s.ready-pvpm.t)))+"s";
-        return key+" SWAP / "+std::to_string(left)+" LEFT";
-    }
-    const auto& l=p.infection.leash;
-    if(l.life==p.life&&l.phase==ILP_HELD)return "CHAIN HOLDING";
-    if(l.life==p.life&&l.phase!=ILP_NONE)return "THROWING CHAIN...";
-    if(l.ready>pvpm.t)return key+" CHAIN / "+std::to_string(int(std::ceil(l.ready-pvpm.t)))+"s";
-    return key+" CHAIN / READY";
+    const auto& s=p.infection.swap;const bool current=s.life==p.life;
+    const int left=INFECTION_SWAP_CHARGES-(current?s.used:0);
+    if(current&&s.until>pvpm.t)return "SWAPPING...";
+    if(left<=0)return "SWAPS SPENT / REFILLS NEXT LIFE";
+    if(s.ready>pvpm.t)return "SWAP READY IN "+std::to_string(int(std::ceil(s.ready-pvpm.t)))+"s";
+    return key+" SWAP / "+std::to_string(left)+" LEFT";
 }
 
 void Game::infectionExtrasPresent(){
     if(!infectionOn()||pvpm.over)return;
     infectionSwapPresent();
-    infectionLeashPresent();
     infectionBoxPresent();
     infectionSurvivalPresent();
     const int me=pvpLocalId();
@@ -353,7 +339,6 @@ void Game::infectionExtrasPresent(){
 
 void Game::infectionExtrasDraw(){
     if(!infectionOn())return;
-    infectionLeashDraw();
     infectionBoxDraw();
     infectionSurvivalDraw();
 }
@@ -371,6 +356,5 @@ void Game::infectionExtrasHud(){
     if(infectionCampLights(local->id))
         hud.centered(fontSmall,x,std::max(height*.24f,infectionBannerY),.38f*u,{1,.74f,.34f,1},"YOU HAVE BEEN HERE TOO LONG / LIGHTS ARE FAILING");
     infectionSwapHud();
-    infectionLeashHud();
     infectionBoxHud();
 }

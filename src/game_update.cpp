@@ -590,7 +590,6 @@ void Game::update(float dt) {
 
 void Game::updatePlayer(float dt) {
     updatePlayerMotion(dt);
-    infectionChainPull(dt);
     flintFallProtectT = std::max(0.0f, flintFallProtectT - dt);   // Flint-Knock self-launch fall protection
     updateLocoState(dt);
 }
@@ -1284,9 +1283,10 @@ void Game::updateWeapons(float dt) {
     const WeaponDef& def = WEAPONS[curWeapon];
     // The Evolution launcher stage must remain playable after missed shots.
     // Replenish reserve only: the chamber, reload animation and fire rate stay real.
-    // Death Race: nothing ever reloads; launchers are only limited by their two shots per lap.
-    if(deathRaceOn()&&(def.kind==0||def.kind==2)){if(w.reloading)reloadCancel(w);w.mag=weaponMagSize(w,curWeapon);}
-    if((infectionOn() && !infectionInfected(pvpLocalId()))||deathRaceOn())w.reserve=weaponMaxReserve(w,curWeapon);
+    // Death Race launchers never reload and are only limited by their two shots per lap. Guns use real magazines and reserve.
+    const bool raceLauncher=deathRaceOn()&&def.kind==2;
+    if(raceLauncher){if(w.reloading)reloadCancel(w);w.mag=weaponMagSize(w,curWeapon);}
+    if(raceLauncher)w.reserve=weaponMaxReserve(w,curWeapon);
     else if(rocketArenaOn())w.reserve=32;
     else if(pvpEvolutionOn()&&def.kind==2)w.reserve=weaponMaxReserve(w,curWeapon);
     // Evolution has no pickups and no second gun: a firearm that is completely dry gets one magazine to reload.
@@ -1542,7 +1542,6 @@ void Game::updateWeaponMenu(float dt) {
 void Game::tryFire() {
     if(!deathRaceCanFire())return;
     if (infectionOn() && (!infectionCanFight() || infectionInfected(pvpLocalId()) || infectionCarrying(pvpLocalId()) || !infectionWeaponAllowed(curWeapon))) return;
-    if (infectionCureEquipped()) { infectionFireCureInput(); return; } // fires antidote darts, never bullets
     if(christmasOn()&&!christmasCanFire())return;
     if(knockoutOn()&&knockoutWaiting())return;
     if(rocketArenaOn()&&(curWeapon!=RIOT_WEAPON||pvpm.over))return;
@@ -1687,12 +1686,6 @@ void Game::tryFire() {
             float trapT=0;const float reach=std::min(maxT,std::min(eh?et:1.e9f,pt));
             if(deathRaceRayTrap(ro,dir,car>=0?carT:reach,trapT)>=0){deathRaceShoot(shotWeapon,emplacementRequest,pellet,ro,dir);addImpact(ro+dir*trapT,-dir,false);return ro+dir*trapT;}
         }
-        if(deathRaceOn()){   // our own hot potato on the rear deck
-            const int own=race.teamOf(pvpLocalId());float potatoT=0;
-            if(own>=0&&raceRt.ready&&race.rayPotato(pvpLocalId(),raceRt.visual[own],ro,dir,car>=0?carT:std::min(maxT,std::min(eh?et:1.e9f,pt)),potatoT)){
-                deathRaceShoot(shotWeapon,emplacementRequest,pellet,ro,dir);hitmarker=.18f;hitmarkerHead=false;hudFxHitConfirm(false,false,true);
-                addImpact(ro+dir*potatoT,-dir,false);return ro+dir*potatoT;}
-        }
         if(car>=0){deathRaceShoot(shotWeapon,emplacementRequest,pellet,ro,dir);addImpact(ro+dir*carT,-dir,false);return ro+dir*carT;}
         float buildT=0;int built=coopBuildRay(ro,dir,std::min(maxT+.002f,std::min(eh?et:1.e9f,pt)),buildT);
         if(built>=0){evoDecoyShot(ro,dir,buildT,shotWeapon,emplacementRequest,pellet);coopBuildShoot(built,dir);const Vec3 impact=ro+dir*buildT;addImpact(impact,-dir,false);return impact;}
@@ -1706,7 +1699,6 @@ void Game::tryFire() {
         const float obstacle=std::min(maxT,std::min(eh?et:1.e9f,std::min(pt,std::min(prop>=0?propT:1.e9f,std::min(structure>=0?structureT:1.e9f,emplacement?emplacementT:1.e9f)))));
         float dogHit;if(evoDogsShot(ro,dir,obstacle,shotWeapon,emplacementRequest,pellet,dogHit))return ro+dir*dogHit;
         evoDecoyShot(ro,dir,obstacle,shotWeapon,emplacementRequest,pellet);
-        if(infectionOn())infectionChainShot(ro,dir,obstacle);
         if(emplacement) {
             sentrySubmit(emplacement,shotWeapon,0,pellet,emplacementRequest,ro,dir);
             const Vec3 impact=ro+dir*emplacementT;addImpact(impact,-dir,false);return impact;
@@ -1850,7 +1842,7 @@ void Game::tryFire() {
     if (isPumpWeapon(curWeapon)) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
 
     if(mounted)dshkShot();
-    else if (evoFunFx(pvpLocalId(), EFX_AMMO) || (deathRaceOn() && def.kind == 0)) {}
+    else if (evoFunFx(pvpLocalId(), EFX_AMMO)) {}
     else if (rocketArenaOn() || infectionOn() || !matchApplied.infiniteAmmo) w.mag--;
     w.cooldown = weaponShotCooldown(w,curWeapon,def.rpm * (mounted ? 1.0f : upgRpmMul(curWeapon)));
     if(christmasOn()&&christmas.stage!=CHRISTMAS_HUNT)w.cooldown=christmas.stage==CHRISTMAS_SIEGE?.25f:.42f;
@@ -2475,16 +2467,6 @@ void Game::meleeStrike() {
             const Vec3 delta=contact-ro;const float d=length(delta);float wall;Vec3 normal;
             if (d >= pd || (d>.01f && rayBallistic(ro,delta/d,std::max(0.f,d-.04f),wall,normal))) continue;
             pd = d; peer = np.id;
-        }
-        // A claw into a decoy: the host stuns and lights up whoever fell for it.
-        float decoyAt = pd;   // a bot in front takes the claw, a fellow infected does not
-        for (int k = 0; k < std::min(nHits, 4); ++k)
-            if (const auto* own = pvpm.find(enemies[hits[k].idx].pvpBotId); !own || own->team != INFECTION_INFECTED) decoyAt = std::min(decoyAt, hits[k].dist);
-        if (const int decoy = infectionInfected(pvpLocalId()) ? infectionHeartContact(ro, f, decoyAt, halfCos, decoyAt) : 0) {
-            netPushLocal();
-            infectionWorldSend('x', decoy);
-            audio.play(SND_KNIFE, 0.65f, 0.0f, 1.0f);
-            return;
         }
         if (peer < 0 && nHits == 0 && infectionParanoia()) {   // a blow on a phantom connects like any other, without damage
             Vec3 contact, normal; float wall = reach;

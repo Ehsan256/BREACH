@@ -9,7 +9,7 @@
 
 constexpr int INFECTION_SURVIVOR = 0;
 constexpr int INFECTION_INFECTED = 1;
-enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_HARPY, INFECTION_TELEPORTER, INFECTION_KNIGHTMARE, INFECTION_STALKER, INFECTION_MIND_CONTROLLER, INFECTION_SHAPE_SHIFTER, INFECTION_SWAPPER, INFECTION_LEASH, INFECTION_CLASS_COUNT };
+enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_HARPY, INFECTION_TELEPORTER, INFECTION_KNIGHTMARE, INFECTION_STALKER, INFECTION_MIND_CONTROLLER, INFECTION_SHAPE_SHIFTER, INFECTION_SWAPPER, INFECTION_CLASS_COUNT };
 constexpr float INFECTION_MIND_SECONDS=2.f, INFECTION_MIND_RECHARGE=40.f;
 constexpr float INFECTION_SHAPE_TRANSITION=.35f, INFECTION_SHAPE_SPEED=1.2f, INFECTION_SHAPE_BREATH_RANGE=7.f;
 enum InfectionShapeResult { ISH_READY, ISH_CHANGED, ISH_NO_HUMAN, ISH_BUSY };
@@ -48,7 +48,7 @@ bool infectionMindDecode(std::istream&,InfectionMind&,int life,float now);
 constexpr int INFECTION_POUNCE_WEAPON=-25;
 constexpr float INFECTION_STALKER_HEIGHT=1.15f, INFECTION_STALKER_EYE=.78f, INFECTION_STALKER_RADIUS=.36f;
 constexpr float INFECTION_STALKER_RANGE=32.f, INFECTION_STALKER_TRAVEL=24.f, INFECTION_STALKER_CRAWL=7.8f;
-constexpr float INFECTION_STALKER_POUNCE=65.f, INFECTION_STALKER_RECHARGE=7.f, INFECTION_STALKER_WARN=.24f;
+constexpr float INFECTION_STALKER_POUNCE=40.f, INFECTION_STALKER_RECHARGE=7.f, INFECTION_STALKER_WARN=.24f;
 enum InfectionStalkerPhase { IS_GROUND, IS_APPROACH, IS_SURFACE, IS_WINDUP, IS_POUNCE, IS_RECOVERY };
 enum InfectionStalkerResult { IS_OK, IS_NO_SURFACE, IS_BLOCKED, IS_RECHARGING, IS_UNAVAILABLE };
 struct InfectionStalker {
@@ -148,7 +148,6 @@ struct InfectionRoute {
     int pickupType;
 };
 const InfectionRoute* infectionRoutes(int map, int& count);
-Vec3 infectionSirenPos(int map, int site);
 int infectionNearestRoute(int map, const Vec3& pos);
 struct InfectionArenaCue {
     const char* name;
@@ -198,22 +197,15 @@ struct InfectionGrapple {
     int serial=0,life=0; float at=-10,until=0,ready=0; bool ledge=false,window=false,frame=false;
     Vec3 anchor,normal,landing,entry,exit;
     int target=0,targetLife=0; float targetHeight=0; // Living human anchor, owned by the host.
-    int decoy=0; // a planned hook would hit this owner's fake human; never part of a live rope
     bool clinging=false,armored=false;
     float clingAt=0; Vec3 clingPos;
     // Input leases and travel are host-only. A fresh rope cannot inherit them.
     int holdRequest=0; float holdUntil=0,travel=0,previousAt=0; Vec3 previousPos;
 };
 inline float infectionRopeSpeedLimit(const InfectionGrapple& g){return INFECTION_GRAPPLE_MAX_SPEED*(g.frame?INFECTION_FRAME_SPEED:1.f);}
-// One body on a rope, advanced by Game::infectionGrappleStep for the real flight and for its preview.
+// One body on a rope, advanced by Game::infectionGrappleStep for the real flight.
 struct InfectionRopeBody { Vec3 pos,vel; bool ground=false,crouched=false; int phase=0; float stall=0; };
 enum InfectionRopeStep { IRS_FLYING, IRS_ARRIVED, IRS_CRESTED, IRS_STALLED };
-// Where a hook fired right now would take its owner. Local to that owner's screen.
-struct InfectionHookMark {
-    bool valid=false,deadly=false,cut=false,person=false; // cut: something in the way ends the flight early
-    Vec3 contact,arrival,land; float fall=0;
-};
-struct InfectionHookPreview { float scanAt=-10; InfectionHookMark hook,frame; };
 struct InfectionFrameControl {
     int epoch=-1,life=0;
     float scanAt=-10,tapUntil=0,feedbackUntil=0,lockUntil=0,queuedUntil=0;
@@ -244,38 +236,24 @@ constexpr float INFECTION_SCREAM_SECONDS = 3.f;
 constexpr int INFECTION_SCREAM_CHARGES = 3;
 
 // Comeback powers. Each one has a host row in MATCH RULES (matchset::Config::infectionPowers).
-enum InfectionPower { IPW_ANTIDOTE, IPW_LAST_STAND, IPW_SIREN, IPW_UV, IPW_ALPHA, IPW_BLACKOUT, IPW_NEST, IPW_COUNT };
-constexpr float INFECTION_CURE_BONUS=60.f, INFECTION_CURE_RELOAD=4.f, INFECTION_CURE_RANGE=45.f;
+enum InfectionPower { IPW_LAST_STAND, IPW_BLACKOUT, IPW_COUNT };
 constexpr int INFECTION_STAND_KILLS=3;
 constexpr float INFECTION_STAND_RADIUS=12.f, INFECTION_STAND_STUN=3.f;
-constexpr int INFECTION_SIREN_SITES=3;
-constexpr float INFECTION_SIREN_REPAIR=3.f, INFECTION_SIREN_DRAIN=2.f, INFECTION_SIREN_STUN=5.f, INFECTION_SIREN_REACH=2.4f;
-constexpr float INFECTION_UV_SECONDS=10.f, INFECTION_UV_RADIUS=6.f, INFECTION_UV_SLOW=.45f;
-constexpr float INFECTION_ALPHA_DROUGHT=60.f, INFECTION_ALPHA_SECONDS=20.f, INFECTION_ALPHA_HEALTH=3.f,
-    INFECTION_ALPHA_DAMAGE=1.5f, INFECTION_ALPHA_SPEED=1.15f, INFECTION_ALPHA_SCALE=1.45f;
 constexpr int INFECTION_BLACKOUT_COST=3;
 constexpr float INFECTION_BLACKOUT_SECONDS=10.f, INFECTION_BLACKOUT_REUSE=45.f;
-constexpr int INFECTION_NEST_SPAWNS=4;
-constexpr float INFECTION_NEST_REUSE=30.f, INFECTION_NEST_CLEARANCE=10.f, INFECTION_NEST_SPAWN_CLEARANCE=5.f, INFECTION_NEST_BURN=3.f;
-// Which gear slot Y has selected: flare, Last Light, decoy heart, UV lamp, antidote gun.
-enum InfectionGearSlot { IGEAR_FLARE, IGEAR_VISION, IGEAR_HEART, IGEAR_UV, IGEAR_CURE, IGEAR_COUNT };
+// Which gear slot Y has selected: flare or Last Light.
+enum InfectionGearSlot { IGEAR_FLARE, IGEAR_VISION, IGEAR_COUNT };
 struct InfectionPowers {
     int enabled=0; // bit per InfectionPower, published by the host
-    bool cureUsed=false; int cureSerial=0, curedId=-1;
-    int shotSerial=0; float shotAt=-10; Vec3 shotFrom, shotTo;
     int standKills=0, standSerial=0;
-    std::array<float,INFECTION_SIREN_SITES> siren{}; // repair progress 0..1
-    int sirenSerial=0; // nonzero: the siren has been spent this round
-    int alpha=-1, alphaSerial=0; float alphaUntil=0, lastConversion=0;
     float blackoutUntil=0, blackoutReady=0; int blackoutSerial=0;
-    int nestUses=0, nestSerial=0, nestBurns=0; float nestReady=0; Vec3 nest;
     bool on(int power) const { return (enabled>>power)&1; }
 };
 
-// ---- Swapper, Leash, Music Box and the camping rules ----
+// ---- Swapper, Music Box and the camping rules ----
 // Host switches (matchset::Config::infectionExtras). Paranoia holds two bits: off, 30 s, 1 minute, 2 minutes.
-enum InfectionExtra { IXR_MUSIC_BOX=1, IXR_CAMP_LIGHTS=2, IXR_LAST_BOOST=4, IXR_PARANOIA=8, IXR_HEART=32, IXR_BELL=64, IXR_HOUR=128 };
-constexpr int INFECTION_EXTRAS_MASK=255, INFECTION_EXTRAS_DEFAULT=IXR_MUSIC_BOX|IXR_CAMP_LIGHTS|IXR_LAST_BOOST|2*IXR_PARANOIA|IXR_HEART|IXR_BELL|IXR_HOUR;
+enum InfectionExtra { IXR_MUSIC_BOX=1, IXR_CAMP_LIGHTS=2, IXR_LAST_BOOST=4, IXR_PARANOIA=8, IXR_BELL=64, IXR_HOUR=128 };
+constexpr int INFECTION_EXTRAS_MASK=255, INFECTION_EXTRAS_DEFAULT=IXR_MUSIC_BOX|IXR_CAMP_LIGHTS|IXR_LAST_BOOST|2*IXR_PARANOIA|IXR_BELL|IXR_HOUR;
 inline float infectionParanoiaPeriod(int extras) {
     constexpr float seconds[]={0,30,60,120};
     return seconds[(extras/IXR_PARANOIA)&3];
@@ -295,21 +273,6 @@ struct InfectionSwap {
     Vec3 from,to;
 };
 
-constexpr int INFECTION_CHAIN_WEAPON=-26;
-constexpr float INFECTION_LEASH_RANGE=12.f, INFECTION_LEASH_WINDUP=.45f, INFECTION_LEASH_FLIGHT=20.f, INFECTION_LEASH_REUSE=20.f;
-constexpr float INFECTION_LEASH_HOLD=20.f, INFECTION_LEASH_HEALTH=1000.f;
-constexpr float INFECTION_LEASH_SOLO_LENGTH=3.f, INFECTION_LEASH_ANCHOR_REACH=8.f, INFECTION_LEASH_PAIR_LENGTH=5.f, INFECTION_LEASH_PAIR_REACH=5.f, INFECTION_LEASH_SNAP=9.f;
-constexpr float INFECTION_LEASH_STILL=1.5f, INFECTION_LEASH_BURN=6.f;
-enum InfectionLeashPhase { ILP_NONE, ILP_WINDUP, ILP_FLIGHT, ILP_HELD };
-enum InfectionLeashResult { ILR_READY, ILR_THROWN, ILR_CAUGHT, ILR_MISSED, ILR_RELEASED, ILR_BROKEN, ILR_RECHARGING, ILR_PROTECTED, ILR_UNAVAILABLE };
-struct InfectionLeash {
-    int request=0,result=ILR_READY,serial=0,life=0,phase=ILP_NONE,first=0,firstLife=0,second=0,secondLife=0;
-    float at=0,until=0,ready=0,health=0,reach=0;
-    Vec3 from,aim,anchor; // anchor: the wall, object or floor a lone human is chained to
-    // host only
-    float tip=0,strain=0,burnAt=0,shotAt=0; std::array<float,2> still{}; std::array<Vec3,2> last{};
-};
-
 constexpr float INFECTION_BOX_BEAT=8.f, INFECTION_BOX_REACH=2.2f, INFECTION_BOX_SPEED=.55f, INFECTION_BOX_RANGE=16.f;
 constexpr int INFECTION_BOX_FLASHES=3; // every BEAT seconds, 24 seconds in all
 struct InfectionMusicBox {
@@ -319,27 +282,7 @@ struct InfectionMusicBox {
     float landed() const { return path.born+path.flight; }
     float nextFlash() const { return landed()+INFECTION_BOX_BEAT*(flashes+1); }
 };
-// ---- What humans fight back with: the decoy heart, the Bell and Hunter's Hour (infection_survival.cpp) ----
-constexpr int INFECTION_HEARTS=2, INFECTION_HEART_ID=700000; // the fake human's body id is HEART_ID + its owner
-constexpr float INFECTION_HEART_RISE=.4f, INFECTION_HEART_SECONDS=10.f, INFECTION_HEART_SPEED=4.6f;
-constexpr float INFECTION_HEART_STUN=3.f, INFECTION_HEART_LIT=6.f, INFECTION_HEART_REACH=3.8f;
-constexpr float INFECTION_HEART_BEAT=2.4f, INFECTION_HEART_RUN=1.8f; // every beat it runs, then stands and fires three shots
-struct InfectionHeart {
-    int used=0, legs=0, hitBy=0; // legs: points of the route it runs up and down
-    float ends=0, hitAt=0, yaw=0;
-    InfectionFlare path; std::array<Vec3,5> route{};
-    float landed() const { return path.born+path.flight; }
-    float rises() const { return landed()+INFECTION_HEART_RISE; }
-    bool live(float now) const { return used>0&&now<ends; }
-    bool human(float now) const { return live(now)&&now>=rises(); }
-    bool standing(float now) const { return std::fmod(std::max(0.f,now-rises()),INFECTION_HEART_BEAT)>=INFECTION_HEART_RUN||legs<2; }
-    int shots(float now) const {
-        const float s=std::max(0.f,now-rises()),beat=std::floor(s/INFECTION_HEART_BEAT),left=s-beat*INFECTION_HEART_BEAT-INFECTION_HEART_RUN;
-        return int(beat)*3+(left<0?0:std::min(3,1+int(left/.16f)));
-    }
-    Vec3 spot(float now,float& heading) const; // same place on every screen; heading = the way it faces
-};
-
+// ---- What humans fight back with: the Bell and Hunter's Hour (infection_survival.cpp) ----
 constexpr int INFECTION_BELL_USES=2;
 constexpr float INFECTION_BELL_RING=4.f, INFECTION_BELL_SILENCE=12.f, INFECTION_BELL_REACH=2.4f;
 struct InfectionBell {
@@ -360,15 +303,10 @@ struct InfectionCastControl {
 struct InfectionPlayer {
     InfectionWarp warp;
     InfectionSwap swap;
-    InfectionLeash leash;
     InfectionMusicBox box;
-    InfectionHeart heart;
-    float litUntil=0;   // struck a decoy: everybody sees this infected through walls
     float bellAt=-10;   // host only: last ring message
     float campSince=-1; // when this survivor settled inside one 10 m circle; -1 = not tracked
-    float stunUntil=0, uvLeft=INFECTION_UV_SECONDS;
-    bool uvOn=false; Vec3 uvPos;
-    float workAt=-10, cureReady=0; // host only
+    float stunUntil=0;
     int flaresUsed = 0, visionUsed = 0, gearRequest = 0;
     float visionUntil = 0, gearReady = 0;
     std::array<InfectionFlare,INFECTION_FLARES> flares{};

@@ -232,7 +232,7 @@ void Game::infectionWorldInput() {
             infectionWorldSend('R',++infectionRadioSequence,danger?1:0,infectionNearestRoute(mapIndex,end));
         }
     }
-    if (!keys['E'] || !survivor || infectionSirenInReach()) {
+    if (!keys['E'] || !survivor || infectionBellOwnsE()) {
         if (survivor && infectionEHold>.25f && infectionField.bracer==local->id) infectionWorldSend('p');
         infectionEHold=0;
         return;

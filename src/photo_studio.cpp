@@ -134,7 +134,7 @@ static void read(Game& g, const char* path) {
             e.pos = base.pos; e.yaw = base.yaw; e.passive = true; e.targetId = -2; e.lastSeen = base.lastSeen; e.netId = 900 + (int)stage.cast.size();
             e.faceId = int(stage.cast.size() * 5 % 19); e.seed = 1.3f + stage.cast.size() * 2.1f; e.walkPhase = stage.cast.size() * 1.1f;
             e.screamForm = form == "scream"; e.teleportForm = form == "teleport"; e.mindForm = form == "mind"; e.shifterForm = form == "shifter";
-            e.knightmareForm = form == "knightmare"; e.stalkerForm = form == "stalker"; e.flightForm = form == "harpy"; e.swapperForm = form == "swapper"; e.leashForm = form == "leash";
+            e.knightmareForm = form == "knightmare"; e.stalkerForm = form == "stalker"; e.flightForm = form == "harpy"; e.swapperForm = form == "swapper";
             stage.cast.push_back(e);
         } else if (word == "pose") {                                   // WeaponPoseFlag bits and walking for the actor listed last
             int bits = 0; float speed = 0, phase = 0, hurl = 0; s >> bits >> speed >> phase >> hurl;

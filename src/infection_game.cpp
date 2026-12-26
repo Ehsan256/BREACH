@@ -17,10 +17,6 @@ static bool pistol(int weapon) {
     const auto* meta = armory::weaponMeta(weapon);
     return meta && meta->category == armory::PISTOL;
 }
-int Game::infectionSidearm() const {
-    for (int weapon : infectionGuns) if (pistol(weapon)) return weapon;
-    return infectionGuns[1];
-}
 int Game::infectionSpareAmmo() const {
     int mask = 0;
     for (int weapon : infectionGuns)
@@ -189,14 +185,12 @@ void Game::infectionDrawLighting() {
         glBlendFunc(GL_ONE, GL_ONE);
         glDepthMask(GL_FALSE);
         std::vector<NetPlayer> beams;
-        infectionHeartActors(beams); // a decoy carries its thrower's light
-        const size_t fakes = beams.size();
         for (const auto& peer : net.players()) if (!peer.local && peer.alive && (peer.presentation.flags & WP_FLASHLIGHT)) beams.push_back(peer);
         for (size_t i = 0; i < beams.size(); ++i) {
             const auto& peer = beams[i];
             if (!(peer.presentation.flags & WP_FLASHLIGHT)) continue;
-            const auto* role = pvpm.find(i < fakes ? peer.id - INFECTION_HEART_ID : peer.id);
-            if (i >= fakes) if (!role || !role->connected || !role->alive || role->team != INFECTION_SURVIVOR) continue;
+            const auto* role = pvpm.find(peer.id);
+            if (!role || !role->connected || !role->alive || role->team != INFECTION_SURVIVOR) continue;
             const Mat4 aim = Mat4::rotationY(peer.rYaw) *
                 Mat4::rotationX(peer.motion.pitch-std::atan(config.flashlightDownTilt));
             const Vec3 forward = aim.transformPoint({0,0,-1});
@@ -243,7 +237,7 @@ bool Game::infectionWeaponAllowed(int weapon) const {
 void Game::infectionSpawnLoadout() {
     infectionShapeRestoreWeapon();infectionShapeControl={};
     const bool infected = infectionInfected(pvpLocalId());
-    // Turning infected clears the held weapons: a cured player gets their own guns back.
+    // Turning infected clears the held weapons: a survivor gets their own guns back.
     if (infectionKitEpoch != pvpm.epoch || (!infected && (!infectionKitInfected || prt.spawnApplied))) {
         armory::Loadout kit;                    // without a class: the held guns, then the default ones
         if (prt.spawnApplied) kit = liveLoadout;
@@ -501,7 +495,7 @@ void Game::infectionHud() {
             std::string ability;
             if(device.kind==INFECTION_MIND_CONTROLLER)ability=pvpm.t<device.mind.ready?"MIND CONTROL RECHARGING / "+std::to_string(int(std::ceil(device.mind.ready-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / AIM AND LOCK HUMAN / "+std::to_string(int(INFECTION_MIND_SECONDS))+"s";
             else if(device.kind==INFECTION_SHAPE_SHIFTER)ability=keyName(g_set.key[ACT_GRENADE])+(infectionShapeHuman(pvpLocalId())?" / REVEAL MONSTER / DECOY CANNOT ATTACK":" / COPY LIVING HUMAN / UNLIMITED");
-            else if(device.kind==INFECTION_SWAPPER||device.kind==INFECTION_LEASH)ability=infectionCastLabel(*local);
+            else if(device.kind==INFECTION_SWAPPER)ability=infectionCastLabel(*local);
             else if(device.kind==INFECTION_SCREAMER)ability=device.screamUsed>=INFECTION_SCREAM_CHARGES?"SCREAMS SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / SCREAM / "+std::to_string(INFECTION_SCREAM_CHARGES-device.screamUsed)+" LEFT / REVEAL 3s";
             else if(device.kind==INFECTION_KNIGHTMARE)ability=device.grapple.clinging?"WALL CLING / RELEASE "+keyName(g_set.key[ACT_GRENADE])+" TO GRAPPLE":infectionGrappleActive(local->id)?(device.grapple.frame?"FRAME BREACH / AUTOMATIC / 4X SPEED":"SWING / HOLD "+keyName(g_set.key[ACT_GRENADE])+" AT WALL TO CLING"):pvpm.t<device.grapple.ready?"GRAPPLE RECHARGING / "+std::to_string(int(std::ceil(device.grapple.ready-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / GRAPPLE / DOUBLE TAP: FRAME BREACH 80m";
             else if(device.kind==INFECTION_TELEPORTER)ability=device.teleportUsed>=INFECTION_TELEPORT_CHARGES?"TELEPORTS SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / TELEPORT 8.125m / "+std::to_string(INFECTION_TELEPORT_CHARGES-device.teleportUsed)+" LEFT";

@@ -89,13 +89,10 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
             if(weapon==INFECTION_POUNCE_WEAPON) {
                 if(!infectionApplyingPounce||!infectionStalker(attacker)||shooter->infection.stalker.phase!=IS_POUNCE||shooter->infection.stalker.hit)return false;
                 damage=INFECTION_STALKER_POUNCE;head=false;
-            } else if(weapon==INFECTION_CHAIN_WEAPON) {
-                if(!infectionApplyingChain||shooter->team!=INFECTION_INFECTED)return false;
-                damage=std::min(damage,INFECTION_LEASH_BURN);head=false;
             } else if(weapon==INFECTION_POISON_WEAPON) {
                 if(!infectionApplyingPoison||shooter->team!=INFECTION_INFECTED)return false;
             } else if (shooter->team == INFECTION_INFECTED || weapon == -2) {
-                if(infectionStalkerActive(attacker))return false;
+                if(infectionStalkerActive(attacker)&&shooter->infection.stalker.phase!=IS_SURFACE)return false; // claws only while gripping
                 if (weapon != -2 || head || !meleePlayerContact(attacker,victim,0,0,false)) return false;
                 // Bound arrival jitter without allowing repeated early packets to speed up the cadence.
                 if (pvpm.t+.075f < shooter->infection.nextStrike) return false;
@@ -104,7 +101,6 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
                 if (shooter->team == INFECTION_INFECTED) {
                     ambushStrike=shooter->infection.kind==INFECTION_KNIGHTMARE&&shooter->infection.ambushUntil>pvpm.t&&shooter->infection.grapple.life==shooter->life;
                     damage=ambushStrike?INFECTION_AMBUSH_DAMAGE:infectionClassDef(shooter->infection.kind).damage;
-                    if(attacker==pvpm.infection.powers.alpha)damage*=INFECTION_ALPHA_DAMAGE;
                 }
             } else if (weapon < 0 || weapon >= WEAPON_COUNT || WEAPONS[weapon].kind != 0) return false;
             // Passive durability applies to every accepted human attack, including
@@ -156,7 +152,6 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     const float soaked=(weapon==AIR_WEAPON||weapon==GUNSHIP_WEAPON)?0.f:std::min(target->armor,damage*(huntOn()&&hunt.hunter(victim)?.75f:ARMOR_ABSORB));
     const float healthLost=std::min(target->health,damage-soaked);
     target->armor=std::max(0.f,target->armor-soaked);target->health=std::max(0.f,target->health-healthLost);
-    if(infectionOn()&&attacker>=0&&attacker!=victim&&target->team==INFECTION_INFECTED)infectionLeashDamage(victim,healthLost+soaked);
     if(ambushStrike&&healthLost+soaked>0){
         auto& field=pvpm.find(attacker)->infection;
         // Only the host-confirmed first connected claw spends this reward.

@@ -260,7 +260,6 @@ struct PvpMatch {
     bool infectionFormLocked(int kind) const;
     bool infectionBoosted(int id) const;           // the last survivor's protected light, endless stamina and flares
     const PvpPlayer* infectionCarriedBox(int id) const;   // owner of the Music Box this human carries
-    const PvpPlayer* infectionChainOn(int id) const;      // the Leash whose chain holds this human
     float infectionCampTime(int id) const;         // seconds spent inside one 10 m circle
     bool infectionParanoid(int id) const;
     float infectionHealth(int id) const;

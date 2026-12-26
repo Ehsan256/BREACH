@@ -1,4 +1,4 @@
-// --infection-extras-test: Swapper, Leash, Music Box, camping and last-survivor rules on a hosted match.
+// --infection-extras-test: Swapper, Music Box, camping and last-survivor rules on a hosted match.
 // The host functions are driven directly on a flat synthetic arena, so every distance and time is exact.
 #include <algorithm>
 #include <cmath>
@@ -67,7 +67,7 @@ int runInfectionExtrasTests(Game&) {
 
     // ---- Swapper ----
     const auto& swapper=infectionClassDef(INFECTION_SWAPPER);
-    check("there are twelve infected forms",INFECTION_CLASS_COUNT==12);
+    check("there are eleven infected forms",INFECTION_CLASS_COUNT==11);
     check("Swapper has 150 HP and kills an ordinary human with the third claw",swapper.health==150&&swapper.damage*3>=100&&swapper.damage*2<100);
     check("Swapper is faster than ordinary forms and slower than the Runner",swapper.speed>infectionClassDef(INFECTION_SPITTER).speed&&swapper.speed>1.2f&&swapper.speed<infectionClassDef(INFECTION_RUNNER).speed);
     int request=0;
@@ -102,66 +102,6 @@ int runInfectionExtrasTests(Game&) {
     wall({-.9f,1.25f,-.9f},{.9f,1.35f,.9f}); // nobody can stand where the Swapper is, sight lines pass overhead
     step(1.f);
     check("a landing without standing room is blocked and spends no charge",who(2)->infection.swap.result==ISW_BLOCKED&&who(2)->infection.swap.used==0&&length(at(2))<.05f&&length(at(3)-Vec3(0,0,-12))<.05f);
-
-    // ---- Leash ----
-    auto leashSetup=[&](Vec3 human){round(INFECTION_LEASH);place(3,human);request=0;};
-    auto hook=[&](){return g.infectionLeashAction(2,g.pvpm.epoch,life(2),0,-30,++request);};
-    auto held=[&](){return who(2)->infection.leash.phase==ILP_HELD;};
-    leashSetup({0,0,-11.5f});check("hook throw is accepted",hook());step(1.3f);
-    check("the hook catches a human within 12 m",held()&&who(2)->infection.leash.first==3&&g.pvpm.infectionChainOn(3)==who(2));
-    leashSetup({0,0,-13.5f});hook();step(1.4f);
-    check("the hook misses beyond 12 m",!held()&&!g.pvpm.infectionChainOn(3));
-    leashSetup({2,0,-8});hook();step(1.4f);
-    check("a sideways dodge avoids the straight hook",!held()&&!g.pvpm.infectionChainOn(3));
-    leashSetup({0,0,-8});place(4,{7,0,-8});hook();step(1.f);
-    check("a lone human is chained to the world, not to the Leash",held()&&who(2)->infection.leash.first==3&&who(2)->infection.leash.second==0&&length(who(2)->infection.leash.anchor-at(3))<=INFECTION_LEASH_ANCHOR_REACH+1.2f);
-    place(2,{0,0,8});step(.1f);check("the Leash walks away freely at full speed",held()&&g.pvpm.infectionSpeed(2)>=infectionClassDef(INFECTION_LEASH).speed);
-    step(2.5f);
-    {
-        const Vec3 anchor=who(2)->infection.leash.anchor;Vec3 pos=anchor+Vec3(0,0,-7),vel(0,0,-5);pos.y=at(3).y;
-        for(int i=0;i<100;++i)g.infectionLeashPull(3,pos,vel,.02f);
-        check("a solo chain keeps the human within its 3 m length",held()&&length(Vec3(pos.x-anchor.x,0,pos.z-anchor.z))<INFECTION_LEASH_SOLO_LENGTH+.3f);
-    }
-    check("a solo chain never burns",who(3)->health>=100);
-    leashSetup({0,0,-8});place(4,{3,0,-8});hook();step(1.f);
-    check("a neighbour within 5 m is chained to the first human",held()&&who(2)->infection.leash.first==3&&who(2)->infection.leash.second==4&&g.pvpm.infectionChainOn(4)==who(2));
-    {
-        Vec3 pos=at(4)+Vec3(9,0,0)-Vec3(2,0,0),vel(5,0,0);
-        for(int i=0;i<100;++i)g.infectionLeashPull(3,pos,vel,.02f);
-        check("a paired chain keeps the two humans within 5 m",length(pos-at(4))<INFECTION_LEASH_PAIR_LENGTH+.3f);
-    }
-    auto pairSetup=[&](){leashSetup({0,0,-4});place(4,{2,0,-4});hook();step(.85f);};
-    pairSetup();check("pair fixture is chained",held()&&who(2)->infection.leash.second==4);
-    step(.6f);check("standing still is safe for the first 1.5 seconds",who(3)->health==100&&who(4)->health==100);
-    step(3.f);
-    check("two chained humans who both stand still burn",who(3)->health<96&&who(3)->health>70&&who(4)->health<96&&who(4)->health>70);
-    pairSetup();
-    for(int i=0;i<80;++i){place(3,{0,0,i&1?-4.f:-4.4f});step(.05f);}
-    check("one of the pair moving stops the burn",held()&&who(3)->health==100&&who(4)->health==100);
-
-    leashSetup({0,0,-8});hook();const float thrown=g.pvpm.t;step(1.f);
-    g.infectionLeashDamage(2,900);step(.05f);check("the chain survives 900 damage",held());
-    g.infectionLeashDamage(2,110);step(.05f);
-    check("the chain breaks after 1000 damage",!held()&&!g.pvpm.infectionChainOn(3));
-    until(thrown+18);hook();step(1.3f);
-    check("the hook is still recharging after 18 seconds",!held()&&who(2)->infection.leash.phase==ILP_NONE);
-    g.pvpm.spawnNow(2,{});place(2,{0,0,0});who(2)->protectUntil=0;hook();step(.1f);
-    check("respawning does not reset the recharge",who(2)->infection.leash.phase==ILP_NONE);
-    until(thrown+21);check("the hook is ready 20 seconds after the throw",hook());
-    step(1.3f);check("the recharged hook catches again",held());
-    check("a human shooting the Leash is accepted",g.pvpDamage(3,2,40,false,at(3),W_M4));
-    check("a lethal hit on the Leash is accepted",g.pvpDamage(3,2,1000,false,at(3),W_M4));step(.1f);
-    check("the Leash dying releases the human",!held()&&!g.pvpm.infectionChainOn(3));
-    pairSetup();who(4)->alive=false;step(.1f);
-    check("a chained human dying releases the chain",!held()&&!g.pvpm.infectionChainOn(3));
-
-    leashSetup({0,0,-8});hook();step(1.f);
-    check("the infected cannot break their own chain by shooting it",!g.infectionChainHit(2,life(2),2,1,W_M4)&&held());
-    for(int shot=0;shot<60&&held();++shot){g.infectionChainHit(3,life(3),2,1,W_M4);step(.15f);}
-    check("shooting the chain itself breaks it",!held()&&who(2)->infection.leash.result==ILR_BROKEN);
-
-    leashSetup({0,0,-8});hook();step(18.f);check("the chain still holds after 17 seconds",held());
-    step(4.f);check("the chain lets go after 20 seconds",!held());
 
     // ---- Music Box ----
     auto boxSetup=[&](){round(INFECTION_RUNNER);};
@@ -267,7 +207,7 @@ int runInfectionExtrasTests(Game&) {
     check("two infected against several humans may use Mind Control",!g.pvpm.infectionFormLocked(INFECTION_MIND_CONTROLLER));
 
     // ---- snapshots ----
-    round(INFECTION_LEASH);
+    round(INFECTION_SWAPPER);
     auto base=g.pvpm.snapshot();base.map=g.mapIndex;base.seq=900;base.pl.clear();
     base.infection.playersAtStart=8;base.infection.first=base.infection.last=-1;
     base.infection.extras=IXR_MUSIC_BOX|IXR_LAST_BOOST|3*IXR_PARANOIA;
@@ -275,18 +215,14 @@ int runInfectionExtrasTests(Game&) {
     const float now=base.t;
     for(int id=1;id<=8;++id){
         PvpSnapshot::Pl p;p.id=id;p.life=2;p.alive=p.connected=true;p.team=id<=4?INFECTION_INFECTED:INFECTION_SURVIVOR;
-        auto& f=p.infection;f.kind=f.selected=id<=2?INFECTION_LEASH:id<=4?INFECTION_SWAPPER:INFECTION_RUNNER;
+        auto& f=p.infection;f.kind=f.selected=id<=4?INFECTION_SWAPPER:INFECTION_RUNNER;
         f.warp={3,2,now-1,{-123.45f,12.34f,432.1f}};
         if(id<=4){
             f.box.used=f.box.live=true;f.box.flashes=1;f.box.carrier=id==1?8:id==2?5:0;
             f.box.path.born=now-10;f.box.path.flight=.8f;f.box.path.start={-120,1.25f,430};f.box.path.end={-125,.09f,425};
             f.box.rest={-125,.09f,425};f.box.yaw=1.2f;
         }
-        if(id<=2){
-            auto& l=f.leash;l.request=7;l.serial=2;l.life=2;l.phase=ILP_HELD;l.result=ILR_CAUGHT;
-            l.first=id==1?5:7;l.firstLife=2;l.second=id==1?6:0;l.secondLife=id==1?2:0;
-            l.at=now-1;l.until=now+8;l.ready=now+18;l.health=110;l.reach=3;l.from={-123,1.5f,430};l.aim={0,0,-1};
-        }else if(id<=4){
+        if(id<=4){
             auto& s=f.swap;s.request=7;s.serial=2;s.life=2;s.used=1;s.result=ISW_WINDUP;s.target=id+4;s.targetLife=2;
             s.at=now-.5f;s.until=now+.5f;s.from={-123,0,430};s.to={120,0,-430};
         }else{
@@ -309,7 +245,6 @@ int runInfectionExtrasTests(Game&) {
         const auto& a=got.pl[0].infection;const auto& c=got.pl[2].infection;const auto& h=got.pl[4].infection;
         check("host options round trip",got.infection.extras==base.infection.extras);
         check("relocation order round trips",a.warp.serial==3&&a.warp.life==2&&close(a.warp.at,now-1)&&length(a.warp.pos-base.pl[0].infection.warp.pos)<.05f);
-        check("leash round trips",a.leash.phase==ILP_HELD&&a.leash.serial==2&&a.leash.first==5&&a.leash.second==6&&close(a.leash.until,now+8)&&close(a.leash.ready,now+18));
         check("swap round trips",c.swap.used==1&&c.swap.serial==2&&c.swap.target==7&&c.swap.life==2&&close(c.swap.until,now+.5f));
         check("music box round trips",a.box.used&&a.box.live&&a.box.carrier==8&&a.box.flashes==1&&close(a.box.landed(),now-9.2f));
         check("a resting box keeps its place",c.box.live&&c.box.carrier==0&&length(c.box.rest-Vec3(-125,.09f,425))<.1f);
@@ -323,8 +258,6 @@ int runInfectionExtrasTests(Game&) {
     check("unknown host option bits are rejected",section!=std::string::npos&&!pvpDecodeState(forged.c_str(),junk));
     check("impossible swap charges are rejected",rejected([](PvpSnapshot& s){s.pl[2].infection.swap.used=99;}));
     check("unknown swap result is rejected",rejected([](PvpSnapshot& s){s.pl[2].infection.swap.result=99;}));
-    check("unknown leash phase is rejected",rejected([](PvpSnapshot& s){s.pl[0].infection.leash.phase=99;}));
-    check("unknown leash result is rejected",rejected([](PvpSnapshot& s){s.pl[0].infection.leash.result=99;}));
     check("impossible flash count is rejected",rejected([](PvpSnapshot& s){s.pl[0].infection.box.flashes=99;}));
     check("negative box carrier is rejected",rejected([](PvpSnapshot& s){s.pl[0].infection.box.carrier=-5;}));
     check("relocation outside the world is rejected",rejected([](PvpSnapshot& s){s.pl[0].infection.warp.pos.x=1000000;}));

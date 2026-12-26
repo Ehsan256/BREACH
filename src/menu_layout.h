@@ -23,6 +23,7 @@ enum RowId {
     RID_HUDPRESET, RID_HUDMINIMAP, RID_MINISHAPE, RID_MINIROTATE, RID_HUDCOMPASS, RID_HUDFEED, RID_HUDNAMES, RID_HUDHITS, RID_HUDSTREAKS,
     RID_TEXTSIZE, RID_COLORBLIND, RID_TRAINING, RID_SINGLE_END,
     RID_KEY0 = 100, RID_MODE0 = 200, RID_MAP0 = 300,
+    RID_GUIDE0 = 600,   // INFECTION GUIDE entries (infection_guide.h)
     // 500 + PvpMode: competitive mode cards
     RID_OPERATOR0 = 800, RID_PADBTN0 = 840,
     // screen-only controls (menu_screens.cpp)
@@ -34,8 +35,8 @@ enum { PG_MAIN=0, PG_PLAY=1, PG_MULTI=2, PG_SETTINGS=3, PG_ARSENAL=4, PG_LOBBY=5
        PG_MODES=6, PG_PROFILE=7, PG_NETWORK=8, PG_MAPS=9, PG_OPERATORS=11, MENU_PAGE_COUNT=12 };   // 10 is unused: the numbers are fixed for MW4_MENUPAGE
 inline int menuPageFrom(int page) { page=std::max(0,std::min(page,MENU_PAGE_COUNT-1)); return page==10?PG_MAIN:page; }   // a number from outside to a page that exists
 enum { KIND_BUTTON=0, KIND_CHOICE=1, KIND_SLIDER=2, KIND_TOGGLE=3, KIND_KEY=4, KIND_TEXT=5 };
-enum { TAB_CONTROLS=0, TAB_MOUSE, TAB_AUDIO, TAB_VIDEO, TAB_GAMEPLAY, TAB_HUD, TAB_ACCESS, TAB_WEAPONVIEW, MENU_TAB_COUNT };
-static const char* const MENU_TABS[MENU_TAB_COUNT]={"CONTROLS","MOUSE & CONTROLLER","AUDIO","VIDEO","GAMEPLAY","HUD","ACCESSIBILITY","WEAPON VIEW"};
+enum { TAB_CONTROLS=0, TAB_MOUSE, TAB_AUDIO, TAB_VIDEO, TAB_GAMEPLAY, TAB_HUD, TAB_ACCESS, TAB_WEAPONVIEW, TAB_INFECTION, MENU_TAB_COUNT };
+static const char* const MENU_TABS[MENU_TAB_COUNT]={"CONTROLS","MOUSE & CONTROLLER","AUDIO","VIDEO","GAMEPLAY","HUD","ACCESSIBILITY","WEAPON VIEW","INFECTION GUIDE"};
 
 // Physical client coordinates shared by rendering, input and the layout tests.
 struct MenuRect {

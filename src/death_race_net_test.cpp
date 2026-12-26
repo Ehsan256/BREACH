@@ -61,8 +61,8 @@ int runDeathRaceNetTests(Game&){
     aim(b,W_M4,h.race.cars[0].pos+Vec3(0,.7f,0));const float aimYaw=b.player.yaw;const float roadYaw=h.race.cars[1].yaw;
     b.keys['W']=b.keys['D']=true;advance(.28f);targetHealth=h.race.cars[0].health;b.tryFire();drain(240);
     check("remote paired driver can drive steer and shoot without steering the weapon aim",h.race.cars[1].speed>1&&std::fabs(h.race.cars[1].yaw-roadYaw)>.01f&&std::fabs(b.player.yaw-aimYaw)<.001f&&h.race.cars[0].health<targetHealth&&std::fabs(c.race.cars[0].health-h.race.cars[0].health)<.1f);
-    b.keys['D']=false;b.weapons[W_M4].mag=0;const Vec3 reloadStart=h.race.cars[1].pos;advance(4);
-    check("an empty gun fills itself without a reload while accelerating",!b.weapons[W_M4].reloading&&b.weapons[W_M4].mag>0&&length(h.race.cars[1].pos-reloadStart)>10&&h.race.cars[1].acceleratorPedal>.9f);
+    b.keys['D']=false;b.weapons[W_M4].mag=0;const int spare=b.weapons[W_M4].reserve;const Vec3 reloadStart=h.race.cars[1].pos;advance(4);
+    check("an empty gun reloads from its reserve while accelerating",!b.weapons[W_M4].reloading&&b.weapons[W_M4].mag>0&&b.weapons[W_M4].reserve<spare&&length(h.race.cars[1].pos-reloadStart)>10&&h.race.cars[1].acceleratorPedal>.9f);
     b.keys['W']=false;b.keys[VK_SPACE]=true;advance(.3f);
     check("brake pedal input reaches every cockpit",h.race.cars[1].brakePedal>.95f&&a.raceRt.visual[1].brakePedal>.9f&&c.race.cars[1].brakePedal>.9f);
     b.keys[VK_SPACE]=false;h.race.cars=parked;advance(.1f);drain(200);

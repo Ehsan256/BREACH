@@ -136,24 +136,22 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 - The Train: twelve moving carriages, roofs and catwalks. Red arms the dead-end route; Blue reaches the locomotive and holds F to brake before ten minutes expire. Supports offline bots and LAN teams.
 - Skyfall: Flint-Knock ring-out on a railless platform, solo with bots or LAN. First to six.
 - Death Race: two combat cars on the Christmas Circuit or Sunscorch Canyon. Up to 4 people; bots take the empty seats, so it can be played alone.
-- Infection: survivors outlast the clock while every human the infected catch joins them. The infected pick one of twelve forms. Offline with bots or LAN.
+- Infection: survivors outlast the clock while every human the infected catch joins them. The infected pick one of eleven forms. Offline with bots or LAN.
   - **Swapper** (150 HP): **G** on a visible human within 100 m; after a one-second wind-up you trade places. Breaking line of sight cancels it. Two swaps per life.
-  - **Leash** (150 HP): **G** throws a 12 m chain, ready again 20 seconds later. A human with a neighbour within 5 m is chained to them, and both burn if they stand still; a lone human is chained to the nearest wall or object, so the Leash stays free. A chain holds for 20 seconds, has 1000 health and breaks early if the Leash dies.
   - **Music Box**: each infected may throw one per match with **M**. It flashes 8, 16 and 24 seconds after landing, then breaks. A human lifts it and puts it down with **E**, and cannot fight while carrying it. It cannot be used against a single survivor.
   - **Camping**: after 30 seconds inside a 10 m circle your flashlight fails more often and new flares burn half as long. Each full minute there also brings 10 seconds of paranoia, when teammates look infected.
   - **Last survivor**: 150 HP, endless stamina, a flashlight nobody can put out and recharging flares. No Mind Controller while two or more infected hunt them.
-  - A revealed **Shape Shifter** kills with one claw; a **Harpy** needs three (four on the last survivor).
-  - **Decoy heart**: two per human and match. **Y** selects it, **G** throws it. For 10 seconds the infected see a human there who runs, screams and shoots; whoever claws it or uses a power on it is stunned for 3 seconds and lit up through walls for 6 (a Teleporter only blinks to it). Humans see the heart glowing in its chest.
+  - A revealed **Shape Shifter** kills with one claw; a **Harpy** needs four (five on the last survivor). A **Ceiling Stalker** kills in three hits, claw or pounce.
   - **The Bell**: one church bell per map. A human who holds **E** on it for 4 seconds takes every infected power away for 12 seconds. Everyone hears and sees it being rung. Two rings per match.
   - **Hunter's Hour**: when no human is lost for 90 seconds, the infected glow through walls, move at 60% speed and lose two lives per death for 15 seconds. Both sides see the countdown for the last 30 seconds.
-  - The host can switch the decoy heart, the Bell and Hunter's Hour off, and change the Music Box, paranoia timing (off, 30 seconds, 1 or 2 minutes), camping lights and the last survivor boost in **Match Rules**.
+  - The host can switch the Bell and Hunter's Hour off, and change the Music Box, paranoia timing (off, 30 seconds, 1 or 2 minutes), camping lights and the last survivor boost in **Match Rules**.
 - Rocket Riot: launcher-only free-for-all on **BLAST FOUNDRY**, with replenishing ammunition, rocket jumps and destructible wooden cover. Most kills after five minutes wins, with overtime for ties. Ten shared arena events include blackout, low gravity and rocket rain; normal RPG blasts reach 9 metres with unchanged damage. Supports offline bots and LAN lobbies.
 - Air support: one purple-smoke marker per spawn, a four-second warning and a 10-metre bombardment zone. Available in supported PvP, WWII, Survival, Zombie, Practice and Extraction; excluded from Evolution and Rocket Riot.
 - Maps: Blackout Street, Dockyard, Desert Outpost, Night Depot, Breach Tower.
 - Pool Day - Classic: local import of Squall's original `fy_pool_day.bsp`, with original textures, pools and collision. Supports casual PvP, Evolution and practice. The build installs it on each PC; converted third-party map assets remain excluded from Git.
 - Difficulty: Recruit, Regular, Veteran, Elite. Ten weapons (M4A1, G22, M134, M24, katana, SPAS, M320, MP7, AK47, Deagle).
 - LAN co-op: host or join from the Multiplayer menu; both builds must have the same network protocol version.
-- LAN synchronization: buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need matching builds; the current protocol is **116**.
+- LAN synchronization: buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need matching builds; the current protocol is **119**.
   Allow UDP 25900 through the firewall (`allow-lan-firewall.ps1`, run once as admin).
 
 ## Controls (defaults, rebindable in Settings > Controls)
@@ -227,7 +225,7 @@ repair installer. Its locally converted files are excluded; each player runs
 
 ## Network protocol version
 
-Current `NET_PROTO` is 116 (`src/net.h`), adding the Swapper, Leash, Music Box and camping rules, the four newest guns and the Evolution extras to the 77-weapon arsenal and authenticated launcher identity with main's new modes. Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
+Current `NET_PROTO` is 119 (`src/net.h`): Infection no longer has the decoy heart, the Leash is removed, and Stalkers can claw while clinging to walls and ceilings. Protocol 118: Infection no longer has the Alpha. Protocol 117: Infection no longer has the antidote gun, siren, UV lamp or corpse nest. Protocol 116 added the Swapper, Leash, Music Box and camping rules, the four newest guns and the Evolution extras to the 77-weapon arsenal and authenticated launcher identity with main's new modes. Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
 
 PvP has two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.
 

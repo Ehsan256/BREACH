@@ -272,7 +272,7 @@ struct Enemy {
     bool mindForm=false; float mindAge=-10,mindRemaining=0;
     bool shifterForm=false; float shifterAge=-10;
     bool carriesBox=false; // arms hold the Music Box: the rifle pose without the rifle
-    bool swapperForm=false,leashForm=false,castHold=false; float castAge=-10; // upper-body ability clip; hold loops the channel
+    bool swapperForm=false,castHold=false; float castAge=-10; // upper-body ability clip; hold loops the channel
     bool stalkerForm=false; Vec3 stalkerNormal{0,1,0}; int stalkerPhase=0; float stalkerAge=0;
     bool teleportForm=false;
     bool flightForm=false; float flightPose=0,windowPose=0; // Harpy: blend authored airborne reach, never move its hitbox.
@@ -1281,15 +1281,11 @@ private:
     bool infectionGrappleAnchor(const InfectionGrapple& grapple,Vec3& anchor,bool rendered=false) const;
     bool infectionGrappleAction(int id,int epoch,int life,int yaw,int pitch,bool release=false,bool frame=false);
     void infectionGrappleInput(bool release=false);
-    Vec3 infectionGrappleEye(int id,const Vec3& feet) const;   // the owner's camera height: the hook goes where the crosshair is
+    Vec3 infectionGrappleEye(int id,const Vec3& feet) const;
     bool infectionGrapplePlan(int id,const Vec3& feet,const Vec3& dir,bool frame,InfectionGrapple& next) const;
     Vec3 infectionGrappleGoal(const InfectionGrapple& g,const Vec3& anchor,const InfectionRopeBody& body) const;
     int infectionGrappleStep(const InfectionGrapple& g,const Vec3& anchor,int pane,const Vec3& wish,float dt,InfectionRopeBody& body) const;
     bool infectionGrappleCut(const InfectionGrapple& g,const Vec3& at) const;
-    InfectionHookMark infectionHookMark(const InfectionGrapple& route) const;
-    void infectionHookPreviewUpdate();         // infection_hook_marker.cpp
-    void infectionHookPreviewHud();
-    InfectionHookPreview infectionHookPreview;
     float infectionGrappleRemaining() const;
     void infectionGrappleRequest(bool frame=false);
     void infectionGrappleArrive(const Vec3& wish);
@@ -1329,8 +1325,8 @@ private:
     std::unordered_map<int,int> infectionTeleportApplied,infectionTeleportSeen,infectionTeleportPending;
     bool infectionScream(int id,int epoch,int life);
     bool infectionScreamerWasLocked=false,infectionMindWasLocked=false;
-    // Swapper, Leash, Music Box, camping and last-survivor rules
-    // (infection_swapper.cpp, infection_leash.cpp, infection_music_box.cpp, infection_extras.cpp).
+    // Swapper, Music Box, camping and last-survivor rules
+    // (infection_swapper.cpp, infection_music_box.cpp, infection_extras.cpp).
     int infectionAimedHuman(int id,float yaw,float pitch,float range) const;
     void infectionExtrasUpdate(float dt);
     void infectionExtrasPresent();
@@ -1355,15 +1351,6 @@ private:
     std::string infectionCastLabel(const PvpPlayer& p) const;
     bool infectionSwapAction(int id,int epoch,int life,int yaw,int pitch,int request);
     void infectionSwapUpdate();
-    bool infectionLeashAction(int id,int epoch,int life,int yaw,int pitch,int request);
-    void infectionLeashUpdate(float dt);
-    void infectionLeashRelease(PvpPlayer& owner,int result);
-    void infectionLeashDamage(int owner,float damage);
-    bool infectionLeashPull(int id,Vec3& pos,Vec3& vel,float dt);
-    void infectionChainPull(float dt);
-    void infectionChainShot(const Vec3& ro,const Vec3& rd,float range);
-    bool infectionChainHit(int id,int life,int owner,int pellets,int weapon);
-    bool infectionChainEnds(const PvpPlayer& owner,Vec3& a,Vec3& b) const;
     bool infectionCarrying(int id) const { return infectionOn()&&pvpm.infectionCarriedBox(id)!=nullptr; }
     bool infectionBoxAllowed() const;
     bool infectionBoxThrow(int id,int life,int yaw,int pitch);
@@ -1376,24 +1363,11 @@ private:
     void infectionBoxFlash(const Vec3& pos);
     void infectionSwapPresent();
     void infectionSwapHud();
-    void infectionLeashPresent();
-    void infectionLeashDraw();
-    void infectionLeashHud();
     void infectionBoxPresent();
     void infectionBoxDraw();
     void infectionBoxHud();
     // What humans fight back with (infection_survival.cpp, infection_survival_view.cpp)
     void infectionSurvivalUpdate(float dt);    // host
-    void infectionHeartRoute(InfectionHeart& heart) const;
-    bool infectionHeartThrow(PvpPlayer& p,const Vec3& feet,const Vec3& aim);
-    bool infectionHeartStruck(int owner,int zombie,bool byHand=true); // byHand: has to stand beside it
-    int infectionAimedDecoy(const Vec3& eye,const Vec3& aim,float range,float score) const; // body id of a fake human under the crosshair
-    Vec3 infectionHeartFloor(Vec3 at) const;
-    Vec3 infectionHeartFeet(const InfectionHeart& heart,float& heading) const;
-    int infectionHeartContact(const Vec3& eye,const Vec3& forward,float reach,float halfCos,float& distance) const;
-    void infectionHeartBots();
-    void infectionHeartActors(std::vector<NetPlayer>& actors) const;
-    bool infectionHeartActor(int id) const;
     bool infectionBellPlace(Vec3& at) const;
     bool infectionBellReach(const Vec3& feet) const;
     bool infectionBellBot(const PvpPlayer& bot,const Vec3& feet,Vec3& goal) const;
@@ -1404,8 +1378,6 @@ private:
     void infectionSurvivalDraw();
     void infectionSurvivalHud();
     float infectionBellSendAt=0,infectionMutedAt=-10,infectionBannerY=0; // BannerY: where the text under the banners may start, 0 = no banner
-    struct InfectionHeartSeen { int used=0,scream=-1,beat=-1; bool human=false,live=false; float hitAt=0; };
-    std::unordered_map<int,InfectionHeartSeen> infectionHeartSeen;
     struct { int epoch=-1,serial=0,toll=0,knock=-1,ringer=0,hour=0,tick=0; bool silent=false,hunting=false,shown=false; } infectionSurvivalSeen;
     void infectionBotAbilities();              // host: when bots use the power of their form or their Music Box (infection_bots.cpp)
     bool infectionBotActor(int id) const;      // host: a bot of ours, which has no network peer
@@ -1413,14 +1385,12 @@ private:
     int infectionBotNextForm(const PvpPlayer& bot) const;
     bool infectionBotAir(Enemy& e,PvpPlayer& bot,const PvpPlayer* target,float dt);   // hook, leap and fall
     void infectionRelocateBody(int id,const Vec3& pos); // host: player record, network body and bot Enemy together
-    bool infectionApplyingChain=false;
     InfectionCastControl infectionCast;
-    int infectionExtrasEpoch=-1,infectionChainOwner=0,infectionChainPellets=0;
+    int infectionExtrasEpoch=-1;
     float infectionBoxSentAt=-10;
     std::unordered_map<int,int> infectionWarpApplied,infectionWarpPending;
     std::unordered_map<int,Vec3> infectionCampAnchor;
-    std::unordered_map<int,std::vector<Vec3>> infectionChainTrail;
-    struct InfectionExtrasSeen { int life=0,swap=0,leash=0,phase=0,flashes=0,note=-1; bool box=false,carried=false; };
+    struct InfectionExtrasSeen { int life=0,swap=0,flashes=0,note=-1; bool box=false,carried=false; };
     std::unordered_map<int,InfectionExtrasSeen> infectionExtrasSeen;
     int infectionCampNotice=0; bool infectionWasParanoid=false; float infectionPhantomUntil=0; // match time
     NightCityState nightCity;
@@ -1492,25 +1462,16 @@ private:
     // Comeback powers (infection_powers.cpp)
     void infectionPowersUpdate(float dt);
     bool infectionPowerAction(int id, char action, int a);
-    bool infectionPowerFireCure(int id, const Vec3& from, const Vec3& direction);
-    bool infectionPowerCure(int shooter, int victim);
-    bool infectionPowerAlpha(int id);
     bool infectionPowerBlackout(int id);
-    bool infectionPowerNest(int id);
-    bool infectionPowerUv(int id);
-    bool infectionSirenInReach() const;
+    bool infectionBellOwnsE() const;
     void infectionPowersInput();
     void infectionPowersPresent();
     void infectionPowersDraw();
     void infectionPowersHud();
-    bool infectionCureAvailable() const;
     bool infectionGearAvailable(int slot) const;
-    bool infectionCureEquipped() const;
-    void infectionFireCureInput();
-    float infectionCurePredict=0, infectionWorkAt=0;
-    int infectionKitEpoch=-1; bool infectionKitInfected=false;   // survivor weapons survive an infected spell
-    int infectionStandSynced=0; bool infectionCureDrawn=false, infectionCureHinted=false;
-    struct { int epoch=-1, cure=0, shot=0, stand=0, siren=0, alpha=0, blackout=0, nest=0, burns=0; float standAt=-10; Vec3 standPos; } infectionPowersSeen;
+        int infectionKitEpoch=-1; bool infectionKitInfected=false;   // survivor weapons survive an infected spell
+    int infectionStandSynced=0; 
+    struct { int epoch=-1, stand=0, blackout=0; float standAt=-10; Vec3 standPos; } infectionPowersSeen;
     void infectionFieldInput();
     void infectionFieldUpdate();
     void infectionFieldAudio();
@@ -1571,7 +1532,6 @@ private:
     int infectionSeenEvent = 0, infectionSeenLast = -1, infectionSeenSurvivors = -1, infectionSupplyEvent = 0;
     float infectionAttackAt = 0, infectionOutbreakAudioAt = 0;
     std::array<int, armory::GUN_SLOTS> infectionGuns{{W_M4, W_DEAGLE, W_SPAS, W_M24}};   // the survivor's class for this life
-    int infectionSidearm() const;       // the first pistol carried, else gun 2 (the antidote gun is drawn with it)
     int infectionSpareAmmo() const;     // bit 0: a long gun has a full spare magazine, bit 1: a pistol does
     float pvpMaxHealth(int id) const;
     float pvpMaxArmor(int id) const;

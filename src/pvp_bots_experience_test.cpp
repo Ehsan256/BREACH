@@ -212,9 +212,6 @@ int runPvpBotExperienceTests(Game&) {
             form(INFECTION_HARPY,16);float top=0;stand(spot,6,[&]{top=std::max(top,body->pos.y);return top>2&&!body->mind.air;});
             logLine("[pvp-bots-experience] leap %.1f m high, lands %.1f m away",top,apart());
             check(top>2&&!body->mind.air&&body->pos.y<.1f&&apart()<6,"a Harpy bot leaps at a person and lands near them");
-            form(INFECTION_LEASH,8);stand(spot,10,[&]{return f.leash.serial>0;});
-            check(f.leash.serial>0,"a Leash bot throws its chain");
-            stand(spot,2,[&]{return f.leash.phase==ILP_NONE;});h.infectionLeashRelease(*role,ILR_BROKEN);
             form(INFECTION_MIND_CONTROLLER,20);stand(spot,12,[&]{return h.infectionMindControlled(me);});
             check(h.infectionMindControlled(me),"a Mind Controller bot freezes a person");
             stand(spot,2.5f,[&]{return !h.infectionMindControlled(me);});
@@ -254,8 +251,8 @@ int runPvpBotExperienceTests(Game&) {
         for(int i=0;i<400&&h.pvpm.infection.phase!=INFECTION_ACTIVE;i++){h.gameTime+=.05f;h.pvpUpdate(.05f);}
         // A round in progress: six infected of different forms against the person and one bot.
         for(int i=0;i<6;i++)if(auto* p=h.pvpm.find(matchset::BOT_ID_BASE+i)){p->team=INFECTION_INFECTED;p->infection.kind=p->infection.selected=h.infectionBotFirstForm(i);p->health=h.pvpm.infectionHealth(p->id);}
-        int hooks=0,blinks=0,leaps=0,chains=0,swaps=0,minds=0,screams=0,spits=0,falls=0;float longest=0,lasted=0,nearest=999;
-        std::map<int,float> aloft;std::map<int,bool> flying;std::map<int,std::array<int,7>> seen;std::map<int,int> life;
+        int hooks=0,blinks=0,leaps=0,swaps=0,minds=0,screams=0,spits=0,falls=0;float longest=0,lasted=0,nearest=999;
+        std::map<int,float> aloft;std::map<int,bool> flying;std::map<int,std::array<int,6>> seen;std::map<int,int> life;
         std::vector<Vec3> spots{h.player.pos};for(const auto& e:h.enemies)if(e.pvpBotId)spots.push_back(e.pos);
         Vec3 spot=spots[0];const float dt=1/30.f;
         for(float t=0;t<60&&!h.pvpm.over;t+=dt) {
@@ -268,15 +265,15 @@ int runPvpBotExperienceTests(Game&) {
                 nearest=std::min(nearest,length(e.pos-spot));
                 const auto& f=p->infection;auto& n=seen[p->id];
                 if(life[p->id]!=p->life){life[p->id]=p->life;n[1]=0;}
-                const std::array<int,7> now{f.grapple.serial,f.teleportUsed,f.leash.serial,f.swap.serial,f.mind.serial,f.screamSerial,f.spitRequest};
-                hooks+=now[0]>n[0];blinks+=now[1]>n[1];chains+=now[2]>n[2];swaps+=now[3]>n[3];minds+=now[4]>n[4];screams+=now[5]>n[5];spits+=now[6]>n[6];n=now;
+                const std::array<int,6> now{f.grapple.serial,f.teleportUsed,f.swap.serial,f.mind.serial,f.screamSerial,f.spitRequest};
+                hooks+=now[0]>n[0];blinks+=now[1]>n[1];swaps+=now[2]>n[2];minds+=now[3]>n[3];screams+=now[4]>n[4];spits+=now[5]>n[5];n=now;
                 if(e.mind.air&&!flying[p->id]&&f.kind==INFECTION_HARPY)++leaps;
                 flying[p->id]=e.mind.air;aloft[p->id]=e.mind.air?aloft[p->id]+dt:0;longest=std::max(longest,aloft[p->id]);
                 falls+=e.pos.y<spot.y-60||!std::isfinite(e.pos.y);
             }
         }
-        const int used=hooks+blinks+leaps+chains+swaps+minds+screams+spits;
-        logLine("[pvp-bots-experience] infection on %s: %d hooks %d blinks %d leaps %d chains %d swaps %d minds %d screams %d spits, longest flight %.1f s; round %.0f s, nearest %.1f m, survivors %d",key,hooks,blinks,leaps,chains,swaps,minds,screams,spits,longest,lasted,nearest,int(std::count_if(h.pvpm.pl.begin(),h.pvpm.pl.end(),[](const PvpPlayer& p){return p.present&&p.team==INFECTION_SURVIVOR;})));
+        const int used=hooks+blinks+leaps+swaps+minds+screams+spits;
+        logLine("[pvp-bots-experience] infection on %s: %d hooks %d blinks %d leaps %d swaps %d minds %d screams %d spits, longest flight %.1f s; round %.0f s, nearest %.1f m, survivors %d",key,hooks,blinks,leaps,swaps,minds,screams,spits,longest,lasted,nearest,int(std::count_if(h.pvpm.pl.begin(),h.pvpm.pl.end(),[](const PvpPlayer& p){return p.present&&p.team==INFECTION_SURVIVOR;})));
         // Which chances a bot gets is luck, so one map only has to show some; the whole tour has to show plenty.
         usedEverywhere+=used;++mapsPlayed;check(used>=1,std::string("infected bots use their powers on ")+key);
         check(falls==0&&longest<8,std::string("no infected bot flies off or hangs in the air on ")+key);

@@ -274,7 +274,7 @@ int Game::runMenuTests() {
         for(auto& r:rows())if(r.id!=RID_BACK)tabs=tabs && ids.insert(r.id).second && !t.menuHelp(r.id).empty();
     }
     for(int a=0;a<ACT_COUNT;a++)tabs=tabs && ids.count(RID_KEY0+a);
-    check("Eight settings sections expose each option once and retain all bindings",tabs&&ids.count(RID_PADSENS)&&ids.count(RID_HUDPRESET));
+    check("Nine settings sections expose each option once and retain all bindings",tabs&&ids.count(RID_PADSENS)&&ids.count(RID_HUDPRESET));
     t.mu.tab=TAB_CONTROLS; select(RID_KEY0); key(VK_NEXT);
     check("Page Down moves down the bindings without switching sections",t.mu.tab==0 && t.mu.page==PG_SETTINGS && focused()!=RID_KEY0);
     select(RID_KEY0);

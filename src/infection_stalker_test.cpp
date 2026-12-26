@@ -51,7 +51,7 @@ int runInfectionStalkerTests(Game&){
     auto step=[&](float dt){h.gameTime+=dt;h.pvpm.t+=dt;h.frameTime=dt;h.updatePlayer(dt);h.netPushLocal();h.infectionStalkerUpdate();};
     auto attach=[&](float dt){aim(h,{0,1.2f,-12.2f});tap(h);for(int i=0;i<int(2.5f/dt)&&h.pvpm.find(hid)->infection.stalker.phase==IS_APPROACH;++i)step(dt);};
 
-    check("Stalker has 120 HP, 40 claws and 65 pounce",infectionClassDef(INFECTION_STALKER).health==120&&infectionClassDef(INFECTION_STALKER).damage==40&&INFECTION_STALKER_POUNCE==65);
+    check("Stalker has 120 HP, 40 claws and 40 pounce",infectionClassDef(INFECTION_STALKER).health==120&&infectionClassDef(INFECTION_STALKER).damage==40&&INFECTION_STALKER_POUNCE==40);
     for(float dt:{1.f/120,1.f/60,1.f/30,.10f}){
         arena();reset();attach(dt);auto& s=h.pvpm.find(hid)->infection.stalker;
         check("one G enters a defended doorway and reaches its real ceiling",s.phase==IS_SURFACE&&h.player.pos.z< -12.8f&&h.player.pos.y>2.7f&&h.player.pos.y<2.9f);
@@ -160,13 +160,13 @@ int runInfectionStalkerTests(Game&){
     for(int i=0;i<10;++i)step(.02f);
     check("inhaling warning does not damage or launch early",h.pvpm.find(cid)->health==100&&h.pvpm.find(hid)->infection.stalker.phase==IS_WINDUP);
     for(int i=0;i<35;++i)step(.02f);drain(350);
-    check("actual airborne pounce hits a human once for 65",h.pvpm.find(cid)->health==35);
-    check("host victim and observer receive the same health",c.player.health==35&&o.pvpm.find(cid)->health==35);
+    check("actual airborne pounce hits a human once for 40",h.pvpm.find(cid)->health==60);
+    check("host victim and observer receive the same health",c.player.health==60&&o.pvpm.find(cid)->health==60);
     const Vec3 separated=h.player.pos-c.player.pos;
     check("a downward pounce recovers beside the human rather than inside their body",separated.x*separated.x+separated.z*separated.z>.6f*.6f);
     check("pounce has a seven second recharge",h.pvpm.find(hid)->infection.stalker.ready>h.pvpm.t+5);
-    h.infectionStalkerContact(*h.pvpm.find(hid),c.player.pos);check("repeated collision cannot duplicate damage",h.pvpm.find(cid)->health==35);
-    place(h,{0,0,-15.7f});h.pvpm.find(hid)->infection.stalker.phase=IS_GROUND;aim(h,c.player.pos+Vec3(0,.8f,0));h.netPushLocal();drain(100);h.melee();advance(.65f);
+    h.infectionStalkerContact(*h.pvpm.find(hid),c.player.pos);check("repeated collision cannot duplicate damage",h.pvpm.find(cid)->health==60);
+    place(h,{0,0,-15.7f});h.pvpm.find(hid)->infection.stalker.phase=IS_GROUND;aim(h,c.player.pos+Vec3(0,.8f,0));h.pvpm.find(cid)->health=40;h.pvpSyncVitals(cid);h.netPushLocal();drain(100);h.melee();advance(.65f);
     check("animated 40 damage ground claw finishes the victim and converts them",h.pvpm.find(cid)->team==INFECTION_INFECTED&&!h.pvpm.find(cid)->alive);
     advance(2.3f);check("converted victim respawns through existing rules",h.pvpm.find(cid)->alive);
 
@@ -185,8 +185,8 @@ int runInfectionStalkerTests(Game&){
     check("observer receives remote surface and normal",o.pvpm.find(cid)->infection.stalker.phase==IS_SURFACE&&o.pvpm.find(cid)->infection.stalker.normal.y<-.5f);
     c.keys[g_set.key[ACT_FORWARD]]=true;advance(.35f);c.clearGameplayInput();
     place(h,{c.player.pos.x,0,c.player.pos.z});drain(180);aim(c,h.player.pos+Vec3(0,1,0));c.mousePressed[0]=true;c.infectionStalkerAttackInput();c.mousePressed[0]=false;advance(.85f);
-    check("remote pounce damages host victim for exactly 65",hh.health==35&&h.player.health==35);
-    check("remote owner and observer see host-confirmed damage",c.pvpm.find(hid)->health==35&&o.pvpm.find(hid)->health==35);
+    check("remote pounce damages host victim for exactly 40",hh.health==60&&h.player.health==60);
+    check("remote owner and observer see host-confirmed damage",c.pvpm.find(hid)->health==60&&o.pvpm.find(hid)->health==60);
 
     // Exercise new surface directions through actual owner packets, including
     // a stale normal at a corner and unreliable pose delivery.

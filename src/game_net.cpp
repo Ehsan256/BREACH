@@ -509,7 +509,7 @@ void Game::netMatchClient() {
     }
 }
 
-void infectionBotPose(Enemy& e,const PvpPlayer& role,bool alpha,float progress,float now,float dt);   // pvp_bots.cpp
+void infectionBotPose(Enemy& e,const PvpPlayer& role,float progress,float now,float dt);   // pvp_bots.cpp
 
 void Game::netSendBots() {
     if (!net.active() || !net.isHost()) { s_deadAnnounced.clear(); return; }
@@ -598,7 +598,7 @@ void Game::syncNetBots() {
         if(infectionRole) {
             e.zombie=infectedBot;
             if(infectedBot){const int creature=infectionClassDef(infectionRole->infection.kind).creature;e.creature=creature<0?XC_HUNTER:creature;e.operatorWeapon=-1;}
-            else {e.scale=1;e.flightPose=0;e.knightmareForm=e.flightForm=e.swapperForm=e.leashForm=e.teleportForm=e.screamForm=e.mindForm=false;}
+            else {e.scale=1;e.flightPose=0;e.knightmareForm=e.flightForm=e.swapperForm=e.teleportForm=e.screamForm=e.mindForm=false;}
         }
         if(b.hasLoco) {
             const uint32_t stamp=(uint32_t)(b.seen*1000.f);
@@ -642,8 +642,7 @@ void Game::syncNetBots() {
             if(infectionRole->infection.kind==INFECTION_HARPY) {   // in a leap: the wings show it
                 if(e.pos.y>groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,.1f)+.3f)e.presentation.flags|=WP_HARPY_AIR;else e.presentation.flags&=~WP_HARPY_AIR;
             }
-            infectionBotPose(e,*infectionRole,b.pvpId==pvpm.infection.powers.alpha,
-                b.tele>0?b.tele*form.windup/form.duration:-1,pvpm.t,std::min(frameTime,.1f));
+            infectionBotPose(e,*infectionRole,b.tele>0?b.tele*form.windup/form.duration:-1,pvpm.t,std::min(frameTime,.1f));
         }
         if(e.creature<0) {
             if (!e.zombie && e.type == ET_BOSS && b.tele >= 2.0f) { e.atkKind = b.tele >= 4.0f ? 4 : 3; e.tele = b.tele - (b.tele >= 4.0f ? 4.0f : 2.0f); }
@@ -695,7 +694,7 @@ void Game::drawNetPlayers() {
     sceneShader.set1i("uUseNormal", 0);
     sceneShader.set1i("uUseRough", 0);
     if(remoteGeneration!=net.generation){remoteAnimations.clear();remoteGeneration=net.generation;}
-    for(auto it=remoteAnimations.begin();it!=remoteAnimations.end();)if(!net.findById(it->first)&&!infectionHeartActor(it->first)&&!(gunshipActive()&&it->first==gunshipLocalId())&&!(deathRaceOn()&&pvpm.find(it->first)))it=remoteAnimations.erase(it);else ++it;
+    for(auto it=remoteAnimations.begin();it!=remoteAnimations.end();)if(!net.findById(it->first)&&!(gunshipActive()&&it->first==gunshipLocalId())&&!(deathRaceOn()&&pvpm.find(it->first)))it=remoteAnimations.erase(it);else ++it;
     std::vector<NetPlayer> actors=net.players();
     if(!net.active()&&gunshipActive()) {
         NetPlayer local;local.id=gunshipLocalId();local.local=true;local.skin=g_set.skin;local.weapon=curWeapon;
@@ -714,7 +713,6 @@ void Game::drawNetPlayers() {
         }
         deathRaceBotSeats(actors);
     }
-    infectionHeartActors(actors);
     for (auto& p : actors) {
         if(huntOn()&&!p.local&&(!p.huntVisible||(net.isHost()&&!huntCanObserve(pvpLocalId(),p.id))))continue;
         if (p.local&&!gunshipActive()&&!(deathRaceOn()&&deathRaceViewState().blend>.5f)) continue;
@@ -775,7 +773,7 @@ void Game::drawNetPlayers() {
             tmp.stowedWeapon=tmp.stowedBuild.weapon;
             tmp.stowedMelee=shownWeapon==W_KATANA?-1:worn.melee;
         }
-        if (infectionOn() && !infectionHeartActor(p.id) && (!infectionActor || !infectionActor->connected)) continue;
+        if (infectionOn() && (!infectionActor || !infectionActor->connected)) continue;
         const bool infected = (infectionInfected(p.id)&&!disguised)||phantom;
         InfectionPlayer borrowed;if(phantom)borrowed.kind=infectionPhantomKind(p.id,false); // the form only: no ability of its own
         const InfectionPlayer* role=phantom?&borrowed:infectionActor?&infectionActor->infection:nullptr;
@@ -783,7 +781,7 @@ void Game::drawNetPlayers() {
         if(tmp.carriesBox)tmp.operatorWeapon=W_M4; // both arms forward; the gun itself is not drawn
         tmp.shifterForm=infected&&role->kind==INFECTION_SHAPE_SHIFTER;
         tmp.shifterAge=tmp.shifterForm&&role->shape.serial?pvpm.t-role->shape.at:-10;
-        tmp.zombie = infected;tmp.creature=-1;tmp.scale=infectionOn()&&infected&&pvpm.infection.powers.alpha==p.id?INFECTION_ALPHA_SCALE:1;
+        tmp.zombie = infected;tmp.creature=-1;tmp.scale=1;
         if(pvpEvolutionOn()){tmp.scale=evoFunBodyScale(p.id);tmp.headScale=evoFunHeadScale(p.id);}else tmp.headScale=1;
         if(infected){tmp.creature=infectionClassDef(role->kind).creature;tmp.netId=100000+p.id;}
         if (infected) {
@@ -950,16 +948,8 @@ void Game::drawNetPlayers() {
             tmp.mindForm=role->kind==INFECTION_MIND_CONTROLLER;
             tmp.mindAge=pvpm.t-role->mind.at;tmp.mindRemaining=role->mind.until-pvpm.t;
             tmp.swapperForm=role->kind==INFECTION_SWAPPER;
-            tmp.leashForm=role->kind==INFECTION_LEASH;
             tmp.castAge=-10;tmp.castHold=false;
             if(tmp.swapperForm){tmp.scale=1;const auto& s=role->swap;if(s.until>pvpm.t)tmp.castAge=pvpm.t-s.at;}
-            if(tmp.leashForm){
-                const auto& l=role->leash;
-                if(l.life==infectionActor->life&&l.phase!=ILP_NONE){
-                    // The chain is bolted to the world or to two humans: the Leash's own hands are free.
-                    tmp.castAge=pvpm.t-l.at; // l.at stays at the start of the wind-up through flight and hold
-                }
-            }
             tmp.stalkerForm=role->kind==INFECTION_STALKER;
             if(tmp.stalkerForm){
                 const auto& s=role->stalker;tmp.scale=1;tmp.stalkerNormal=s.normal;tmp.stalkerPhase=s.phase;
@@ -986,7 +976,7 @@ void Game::drawNetPlayers() {
             if (striking && (tmp.presentation.flags & WP_CLAW_LUNGE))
                 tmp.animReach=std::max(tmp.animReach,smoothstepf(.3f,.62f,progress));
             sceneShader.set1f("uHeat",p.alive?1.f:0.f);
-            if(tmp.flightForm||tmp.knightmareForm||tmp.teleportForm||tmp.stalkerForm||tmp.mindForm||tmp.shifterForm||tmp.swapperForm||tmp.leashForm){
+            if(tmp.flightForm||tmp.knightmareForm||tmp.teleportForm||tmp.stalkerForm||tmp.mindForm||tmp.shifterForm||tmp.swapperForm){
                 infectionAnimateRemoteBody(tmp,frameTime);
             }else extractionAnimate(tmp,frameTime);
             if(demo){extern void infectionPreviewPose(Enemy&);infectionPreviewPose(tmp);}

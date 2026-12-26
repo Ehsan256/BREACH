@@ -36,7 +36,7 @@ struct DeathRaceBotMind {
     float lane=0,habit=0,wobble=0,mistakeIn=0,mistake=0,mistakeBias=0,nitroIn=0,nitro=0,actionIn=0,stuck=0,backwards=0,reverse=0,recoverHold=0,launchAt=.4f,guardIn=-1,progress=0,noProgress=0;
     int branch=-1,fork=-1,passed=-1;bool chosen=false;
     // shooting
-    BotMind aim;int request=0,car=-1,heat=0;float rest=0,cooldown=0,notice=0,repair=0,repairIn=3,swapIn=0;
+    BotMind aim;int mag=30,reserve=0,request=0,car=-1,heat=0;float reload=0,rest=0,cooldown=0,notice=0,repair=0,repairIn=3,swapIn=0;
     Vec3 mark;
 };
 struct DeathRaceBotCrew { std::map<int,DeathRaceBotMind> minds;int seats=0; };
@@ -184,28 +184,25 @@ struct DeathRaceBots {
         m.cooldown=std::max(0.f,m.cooldown-dt);m.rest=std::max(0.f,m.rest-dt);body.muzzleFlash=std::max(0.f,body.muzzleFlash-dt);
         aim.flinch=std::max(0.f,aim.flinch-dt);
         const auto* me=g.pvpm.find(id);if(me->impactSeq!=aim.impact){aim.impact=me->impactSeq;aim.flinch=.35f;}
+        if(m.reload>0&&(m.reload-=dt)<=0){const int take=std::min(def.magSize-m.mag,m.reserve);m.mag+=take;m.reserve-=take;}
         const Vec3 eye=g.deathRaceBody(id)+Vec3(0,deathRaceEyeOffset(race.roleOf(id)),0);
-        const bool potato=race.potato.carrier==team&&race.potato.fuse<24&&!driving;    // first notices the thing on the deck
         int target=-1;float best=95;
-        if(!potato)for(int u=0;u<race.carCount;++u) {
+        for(int u=0;u<race.carCount;++u) {
             const auto& foe=race.cars[u];if(u==team||foe.respawn>0||!foe.driver||foe.protect>0)continue;
             const Vec3 to=foe.pos-c.pos;const float d=length(to);if(d>best||(driving&&std::fabs(botWrap(botYawTo(c.pos,foe.pos)-c.yaw))>.75f))continue;
             if(!g.lineOfSight(eye,foe.pos+Vec3(0,1.1f,0)))continue;
             best=d;target=u;
         }
-        const bool have=potato||target>=0;const int seen=potato?-2:target;
+        const bool have=target>=0;
         if(!have){m.car=-1;m.heat=0;}
-        else if(seen!=m.car){m.car=seen;m.notice=skill.reaction*botRange(aim,id,1.f,1.8f);aim.settle=0;aim.trackedVel={};m.mark=potato?eye:race.cars[target].pos;}
+        else if(target!=m.car){m.car=target;m.notice=skill.reaction*botRange(aim,id,1.f,1.8f);aim.settle=0;aim.trackedVel={};m.mark=race.cars[target].pos;}
         m.notice=std::max(0.f,m.notice-dt);
         float wantedYaw=c.yaw+(driving?0.f:std::sin(g.gameTime*.5f+id)*.5f),wantedPitch=0,distance=1,relative=0;Vec3 at;
         if(have) {
-            if(potato){at=deathRaceTransform(c).transformPoint(deathRacePotatoLocal());m.mark=at;}
-            else {
-                const auto& foe=race.cars[target];relative=length(foe.vel-c.vel);
-                // The mark trails the rival's real movement and the own car's bumps.
-                m.mark=lerp(m.mark+c.vel*dt,foe.pos+(foe.vel-c.vel)*(skill.lag*.5f),1-std::exp(-dt/(skill.lag*1.2f)));
-                at=m.mark+Vec3(0,lerpf(.55f,1.05f,aim.height),0);              // bodywork and wheels, not faces
-            }
+            const auto& foe=race.cars[target];relative=length(foe.vel-c.vel);
+            // The mark trails the rival's real movement and the own car's bumps.
+            m.mark=lerp(m.mark+c.vel*dt,foe.pos+(foe.vel-c.vel)*(skill.lag*.5f),1-std::exp(-dt/(skill.lag*1.2f)));
+            at=m.mark+Vec3(0,lerpf(.55f,1.05f,aim.height),0);              // bodywork and wheels, not faces
             distance=length(at-eye);wantedYaw=botYawTo(eye,at);wantedPitch=std::atan2(at.y-eye.y,std::max(.3f,std::sqrt((at.x-eye.x)*(at.x-eye.x)+(at.z-eye.z)*(at.z-eye.z))));
         }
         botDrift(aim,id,dt);
@@ -213,12 +210,12 @@ struct DeathRaceBots {
         body.operatorPitch+=clampf(wantedPitch-body.operatorPitch,-step,step);
         const bool on=have&&off<botAimTolerance(distance)+.05f&&std::fabs(wantedPitch-body.operatorPitch)<.2f;if(on)aim.settle+=dt;
         aim.kick=m.heat;
-        const float error=botAimError(skill,aim,std::min(12.f,relative),std::min(6.f,std::fabs(c.speed)*.2f),distance)*(driving?1.7f:1.f)*(potato?.8f:1.f);
-        body.presentation.flags=(have?WP_AIM:0)|(m.cooldown>0?WP_FIRE:0);
-        if(on&&m.notice<=0&&m.rest<=0&&m.cooldown<=0&&g.deathRaceCanFire(id)) {
+        const float error=botAimError(skill,aim,std::min(12.f,relative),std::min(6.f,std::fabs(c.speed)*.2f),distance)*(driving?1.7f:1.f);
+        body.presentation.flags=(have?WP_AIM:0)|(m.reload>0?WP_RELOAD:0)|(m.cooldown>0?WP_FIRE:0);
+        if(on&&m.notice<=0&&m.rest<=0&&m.reload<=0&&m.mag>0&&m.cooldown<=0&&g.deathRaceCanFire(id)) {
             const float yaw=body.yaw+aim.errX*error,pitch=body.operatorPitch+aim.errY*error*.45f;
             const Vec3 dir(-std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));
-            g.pvpm.noteFire(id,false,false);m.cooldown=60/def.rpm;body.muzzleFlash=.075f;++body.presentation.shot;++m.heat;
+            g.pvpm.noteFire(id,false,false);--m.mag;m.cooldown=60/def.rpm;body.muzzleFlash=.075f;++body.presentation.shot;++m.heat;
             float reach=def.range,world,hit;Vec3 normal;int part=0;if(g.rayBallistic(eye,dir,reach,world,normal))reach=world;
             const int car=g.deathRaceRayCar(eye,dir,reach,hit,team,false,&part);if(car>=0)reach=hit;
             int crew=0;bool head=false;
@@ -227,9 +224,10 @@ struct DeathRaceBots {
             if(crew){if(g.pvpDamage(id,crew,def.damage*weaponFalloff(def,reach),false,eye,body.operatorWeapon))if(auto* q=g.pvpm.find(id))++q->hits;}
             else g.deathRaceShot(id,race.epoch,me->life,++m.request,body.operatorWeapon,0,eye,dir);
             g.addTracer(eye+dir*.9f-Vec3(0,.12f,0),eye+dir*reach,0,body.operatorWeapon);
-            {   // like the people's guns theirs never empty: only the rhythm of bursts paces them
+            if(m.mag<=0){if(m.reserve>0)m.reload=def.reloadTime*1.1f;m.heat=0;aim.burst=0;}
+            else {
                 if(aim.burst<=0)aim.burst=skill.burstMin+1+int(botRoll(aim,id)*(skill.burstMax-skill.burstMin+.99f));
-                if(--aim.burst<=0){m.rest=botRange(aim,id,skill.pauseMin,skill.pauseMax)*(potato?.4f:1.2f);m.heat=0;aim.height=botRoll(aim,id);}
+                if(--aim.burst<=0){m.rest=botRange(aim,id,skill.pauseMin,skill.pauseMax)*1.2f;m.heat=0;aim.height=botRoll(aim,id);}
             }
         }
     }
@@ -269,7 +267,7 @@ void Game::deathRaceBots(float dt) {
         if(m.life!=bot->life) {
             m=DeathRaceBotMind();m.life=bot->life;m.rolls=bot->life*977+race.epoch*131;m.aim.rolls=(unsigned)m.rolls;m.aim.impact=bot->impactSeq;
             e.pvpBotLife=bot->life;e.netId=99010+(bot->id-matchset::BOT_ID_BASE)+bot->life*100;e.deathTime=0;e.launch=rpg::Launch();e.presentation=WeaponPresentation();
-            e.operatorWeapon=GUNS[(bot->id+race.epoch)%4];
+            e.operatorWeapon=GUNS[(bot->id+race.epoch)%4];m.mag=WEAPONS[e.operatorWeapon].magSize;m.reserve=WEAPONS[e.operatorWeapon].startReserve;
         }
         e.alive=bot->alive;e.health=bot->health;e.vel={};e.launch.active=false;
         if(team<0)continue;

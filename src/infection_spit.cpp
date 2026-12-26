@@ -191,11 +191,6 @@ void Game::infectionSpitUpdate(float dt) {
                 if(lengthToBody>.001f&&rayBallistic(shot.pos,ray/lengthToBody,std::max(0.f,lengthToBody-.005f),wall,n))continue;
                 nearest=contact;victim=human.id;hit=true;
             }
-            for(const auto& p:pvpm.pl)if(p.infection.heart.human(pvpm.t)){ // it splashes on a fake human like on a real one
-                float heading,contact;const Vec3 feet=infectionHeartFeet(p.infection.heart,heading);
-                if(!sweep::capsule(shot.pos,direction,feet+Vec3(0,.36f,0),feet+Vec3(0,1.44f,0),.36f+INFECTION_SPIT_RADIUS,nearest,contact)||contact>=nearest)continue;
-                nearest=contact;victim=0;hit=true;
-            }
             shot.pos+=direction*nearest;shot.velocity.y-=INFECTION_SPIT_GRAVITY*sub;
             shot.simulated=std::max(shot.simulated,shot.born)+sub;
             if(hit){

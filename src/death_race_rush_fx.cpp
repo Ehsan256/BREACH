@@ -54,11 +54,9 @@ void Game::deathRaceRushHud(){
         hud.text(fontSmall,x+14*s,27*s,.56f*s,accent,"HOT POTATO");
         char digits[24];std::snprintf(digits,sizeof digits,"%04.1f",p.fuse);
         hud.centered(fontBig,x+232*s,22*s,.49f*s,p.fuse<3&&beat>0?red:white,digits);
-        const std::string action=p.lock>0?"TRANSFER LOCK  /  1 S":mine?"RAM A RIVAL OR SHOOT IT OFF":"KEEP CLEAR OF RIVAL";
+        const std::string action=p.lock>0?"TRANSFER LOCK  /  1 S":mine?"RAM A RIVAL TO PASS IT ON":"KEEP CLEAR OF RIVAL";
         hud.text(fontSmall,x+14*s,60*s,.47f*s,white,action);
         hud.rect(x+14*s,85*s,260*s*p.fuse/hotSeconds,4*s,accent);
-        hud.rect(x+14*s,91*s,260*s*clampf(p.health/DEATH_RACE_POTATO_HEALTH,0,1),3*s,white);
-        hud.text(fontSmall,x+118*s,27*s,.47f*s,white,std::to_string(int(std::ceil(p.health)))+" HP");
         if(mine&&!g_set.reduceMotion)for(int side:{0,1})
             hud.rect(side?width-6*s:0,0,6*s,float(height),{1,.18f,.03f,.4f+.3f*beat});
     }
@@ -119,7 +117,6 @@ void Game::deathRaceRushEffects(float dt){
     raceRt.finalBanner=std::max(0.f,raceRt.finalBanner-dt);
     raceRt.revengeBanner=std::max(0.f,raceRt.revengeBanner-dt);
     if(p.carrier!=raceRt.lastCarrier){
-        if(!first&&raceRt.lastCarrier>=0&&p.carrier<0&&p.health<=0){audio.play(SND_RACE_TIRE,.7f,0,1.3f);deathRaceNotice("HOT POTATO SHOT OFF");}
         raceRt.lastCarrier=p.carrier;raceRt.beep=0;
         if(p.carrier>=0)audio.play(SND_RACE_HOOK,.46f,0,.82f);
     }

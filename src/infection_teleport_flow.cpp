@@ -21,17 +21,11 @@ InfectionTeleportPlan Game::infectionTeleportPlan(int id,bool landing) const {
         const float d=length2(body(p)-origin);
         if(d<best-.00001f||(nearest&&std::fabs(d-best)<.00001f&&p.id<nearest->id)){best=d;nearest=&p;}
     }
-    PvpPlayer fake;float fakeYaw=0; // a decoy pulls the blink like a person
-    for(const auto& p:pvpm.pl)if(p.infection.heart.human(pvpm.t)){
-        float heading;const Vec3 at=infectionHeartFeet(p.infection.heart,heading);const float d=length2(at-origin);
-        if(d<best){best=d;fake.id=INFECTION_HEART_ID+p.id;fake.pos=at;fakeYaw=heading;nearest=&fake;}
-    }
     if(!nearest){plan.result=IT_OUT_OF_RANGE;return plan;}
     plan.target=nearest->id;plan.human=body(*nearest);plan.result=IT_READY;
     if(!landing)return plan; // HUD selection never runs the landing search every frame.
     float yaw=player.yaw;
-    if(nearest==&fake)yaw=fakeYaw;
-    else if(const auto* n=net.findById(nearest->id);n&&nearest->id!=pvpLocalId())yaw=n->yaw;
+    if(const auto* n=net.findById(nearest->id);n&&nearest->id!=pvpLocalId())yaw=n->yaw;
     else if(!n)for(const auto& e:enemies)if(e.pvpBotId==nearest->id&&e.alive)yaw=e.yaw;
     const float humanFloor=groundHeightAt(plan.human.x,plan.human.z,.36f,plan.human.y,.1f);
     auto unsafe=[&](const Vec3& at){
@@ -151,7 +145,7 @@ bool Game::infectionTeleportAttackInput(){
 int Game::infectionTeleportVisibleTarget() const {
     const auto plan=infectionTeleportPlan(pvpLocalId(),false);
     if(plan.result!=IT_READY||!plan.target)return 0;
-    if(!net.findById(plan.target)&&!infectionHeartActor(plan.target))return 0;
+    if(!net.findById(plan.target))return 0;
     const Vec3 at=infectionSeenBody(plan.target)+Vec3(0,1.05f,0);
     const Vec3 delta=at-cameraPos();const float distance=length(delta);float hit;Vec3 normal;
     if(distance<.01f||dot(normalize(delta),cameraForward(false))<.45f||

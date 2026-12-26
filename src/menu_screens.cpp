@@ -278,7 +278,7 @@ struct MenuScreen : uikit::Screen {
                 if (page == PG_MULTI) buildRoster(f, W);
                 break;
             case PG_SETTINGS: {
-                const float side = 310 * s, rh = 50 * s;
+                const float side = 310 * s, rh = std::min(50 * s, (bottom() - top()) / (MENU_TAB_COUNT + 1));
                 Control& find = f.add(uikit::TEXT_FIELD, SC_SEARCH, {m, top(), side, rh - 6 * s}, "SEARCH");
                 find.text = search; find.maxLength = 18;
                 for (int t = 0; t < MENU_TAB_COUNT; t++) {

@@ -1,6 +1,4 @@
 // What humans fight back with in Infection. The host decides all of it:
-//  - the decoy heart: thrown, it turns into a running, screaming, shooting human
-//    for ten seconds; an infected who claws it is stunned and lit up for everyone;
 //  - the Bell: four seconds on E take every infected power away for twelve;
 //  - Hunter's Hour: ninety seconds without a loss, and the infected are the prey.
 // Pictures, sounds and screen text are in infection_survival_view.cpp.
@@ -21,29 +19,6 @@ Vec3 level(Vec3 v) { v.y = 0; return v; }
 }
 
 // ---------------------------------------------------------------- rules shared by host and clients
-
-Vec3 InfectionHeart::spot(float now, float& heading) const {
-    const float s = std::max(0.f, now - rises());
-    heading = yaw;
-    if (legs < 2) {
-        heading = yaw + std::sin(s*1.3f)*1.1f;
-        return route[0];
-    }
-    std::array<float, 5> at{};
-    for (int i = 1; i < legs; ++i) at[i] = at[i-1] + length(route[i] - route[i-1]);
-    const float whole = at[legs-1];
-    if (whole < .01f) return route[0];
-    const float beat = std::floor(s/INFECTION_HEART_BEAT);
-    const float ran = INFECTION_HEART_SPEED*(beat*INFECTION_HEART_RUN + std::min(s - beat*INFECTION_HEART_BEAT, INFECTION_HEART_RUN));
-    const float turn = std::fmod(ran, 2*whole);
-    const bool back = turn > whole;
-    const float along = back ? 2*whole - turn : turn;
-    int leg = 1;
-    while (leg < legs-1 && along > at[leg]) ++leg;
-    const Vec3 way = level(route[leg] - route[leg-1])*(back ? -1.f : 1.f);
-    if (length2(way) > .0001f) heading = std::atan2(-way.x, -way.z);
-    return lerp(route[leg-1], route[leg], clampf((along - at[leg-1])/std::max(.01f, at[leg] - at[leg-1]), 0, 1));
-}
 
 bool PvpMatch::infectionBellOn() const {
     return mode == PVP_INFECTION && !over && infection.phase == INFECTION_ACTIVE && t < infection.bell.until;
@@ -67,186 +42,7 @@ float PvpMatch::infectionHourIn() const {
 bool PvpMatch::infectionLit(int id) const {
     const auto* p = mode == PVP_INFECTION && !over && infection.phase == INFECTION_ACTIVE ? find(id) : nullptr;
     return p && p->present && p->connected && p->alive && p->team == INFECTION_INFECTED &&
-        (t < p->infection.litUntil || infectionHourOn());
-}
-
-// ---------------------------------------------------------------- the decoy heart
-
-Vec3 Game::infectionHeartFloor(Vec3 at) const {
-    const float floor = groundHeightAt(at.x, at.z, .32f, at.y + .3f, .35f);
-    if (std::fabs(floor - at.y) < .8f) at.y = floor;
-    return at;
-}
-
-// Where the fake human's feet are: on the floor of its route.
-Vec3 Game::infectionHeartFeet(const InfectionHeart& heart, float& heading) const {
-    Vec3 at = heart.spot(pvpm.t, heading);
-    return infectionHeartFloor(at);
-}
-
-// Up to four straight, free, walkable legs from the landing spot. Planned once
-// and replicated, so every screen sees the same run.
-void Game::infectionHeartRoute(InfectionHeart& heart) const {
-    const auto free = [&](const Vec3& from, Vec3& to) {
-        const float floor = groundHeightAt(to.x, to.z, .32f, from.y, .4f);
-        if (std::fabs(floor - from.y) > .4f) return false;
-        to.y = floor;
-        Vec3 bounded = to;
-        clampToWorld(bounded);
-        if (length2(bounded - to) > .0001f || trav.deepAt(to.x, to.z, to.y)) return false;
-        for (const auto& kill : trav.kills) if (kill.box.contains(to + Vec3(0, .05f, 0))) return false;
-        return !circleBlocked(to.x, to.z, to.y, .36f, 1.8f, .4f) && ceilingHeightAt(to.x, to.z, .34f, to.y + .05f) - to.y >= 1.82f;
-    };
-    // The whole leg once more, exactly the way it will be drawn.
-    const auto clean = [&](const Vec3& a, const Vec3& b) {
-        const int n = std::max(1, int(length(b - a)/.05f));
-        for (int i = 0; i <= n; ++i) {
-            const Vec3 at = infectionHeartFloor(lerp(a, b, float(i)/n));
-            if (circleBlocked(at.x, at.z, at.y, .3f, 1.78f, .45f) || std::fabs(infectionHeartFloor(at).y - at.y) > .22f) return false;
-        }
-        return true;
-    };
-    heart.legs = 1;
-    Vec3 last;
-    while (heart.legs < int(heart.route.size())) {
-        const Vec3 from = heart.route[heart.legs-1];
-        Vec3 best;
-        float score = 0;
-        for (int i = 0; i < 16; ++i) {
-            const float angle = i*PI/8;
-            const Vec3 way(std::sin(angle), 0, std::cos(angle));
-            Vec3 at = from;
-            float reach = 0;
-            std::vector<Vec3> steps;
-            Vec3 end = from;
-            for (float d = .2f; d <= 7.f; d += .2f) {
-                Vec3 next = from + way*d;
-                next.y = at.y;
-                if (!free(at, next)) break;
-                at = next;
-                steps.push_back(at);
-                // A leg is a straight line: it may only end where the floor follows that line.
-                bool straight = true;
-                for (size_t k = 0; k < steps.size() && straight; ++k)
-                    straight = std::fabs(from.y + (at.y - from.y)*float(k + 1)/float(steps.size()) - steps[k].y) < .22f;
-                if (straight) { end = at; reach = d; }
-            }
-            at = end;
-            if (reach < 1.5f) continue;
-            float value = reach*rndRange(.6f, 1.f);
-            if (heart.legs > 1) value *= 1.15f + dot(way, last);   // go on rather than straight back
-            if (value > score && clean(from, at)) { score = value; best = at; }
-        }
-        if (score <= 0) break;
-        last = normalize(level(best - from));
-        heart.route[heart.legs++] = best;
-    }
-}
-
-bool Game::infectionHeartThrow(PvpPlayer& p, const Vec3& feet, const Vec3& aim) {
-    auto& heart = p.infection.heart;
-    if (!net.isHost() || !infectionOn() || pvpm.over || pvpm.infection.phase != INFECTION_ACTIVE || !living(&p, INFECTION_SURVIVOR) ||
-        !(pvpm.infection.extras & IXR_HEART) || heart.used >= INFECTION_HEARTS || heart.live(pvpm.t)) return false;
-    InfectionHeart next;
-    next.path = infectionThrowPath(feet, aim*10.f + Vec3(0, 3.f, 0));
-    const Vec3 end = next.path.end;
-    Vec3 at(end.x, groundHeightAt(end.x, end.z, .07f, end.y, .1f), end.z);
-    // Thrown off the world: keep the heart instead of wasting it.
-    if (!std::isfinite(at.y) || end.y - at.y > 25.f || at.y < -30.f) return false;
-    const bool room = infectionStandingRoom(feet, at);
-    next.path.end = at + Vec3(0, .09f, 0);
-    next.route[0] = at;
-    next.legs = 1;
-    next.yaw = std::atan2(-aim.x, -aim.z);
-    if (room) infectionHeartRoute(next);
-    next.used = heart.used + 1;
-    next.ends = next.rises() + INFECTION_HEART_SECONDS;
-    heart = next;
-    infectionBroadcastState();
-    return true;
-}
-
-int Game::infectionAimedDecoy(const Vec3& eye, const Vec3& aim, float range, float score) const {
-    int best = 0;
-    for (const auto& p : pvpm.pl) if (p.infection.heart.human(pvpm.t)) {
-        float heading;
-        const Vec3 feet = infectionHeartFeet(p.infection.heart, heading);
-        for (float y : {.45f, 1.05f, 1.65f}) {   // the same cone a power uses on real humans
-            const Vec3 delta = feet + Vec3(0, y, 0) - eye;
-            const float distance = length(delta), along = dot(delta, aim);
-            if (along <= .15f || distance < .01f || distance > range) continue;
-            const float miss = length(delta - aim*along), radius = .40f + along*.004f;
-            float hit = 0;
-            Vec3 normal;
-            if (miss > radius || rayBallistic(eye, delta/distance, std::max(0.f, distance - .12f), hit, normal)) continue;
-            const float candidate = miss/radius + distance*.00001f;
-            if (candidate < score) { score = candidate; best = INFECTION_HEART_ID + p.id; }
-        }
-    }
-    return best;
-}
-
-bool Game::infectionHeartStruck(int owner, int zombie, bool byHand) {
-    if (!net.isHost() || !infectionOn() || pvpm.over || pvpm.infection.phase != INFECTION_ACTIVE) return false;
-    auto* thrower = pvpm.find(owner);
-    auto* victim = pvpm.find(zombie);
-    if (!thrower || !living(victim, INFECTION_INFECTED) || pvpm.infectionStunned(zombie) || !thrower->infection.heart.human(pvpm.t)) return false;
-    auto& heart = thrower->infection.heart;
-    float heading;
-    const Vec3 feet = infectionHostBody(zombie), off = infectionHeartFeet(heart, heading) - feet;
-    if (byHand && (length2(level(off)) > INFECTION_HEART_REACH*INFECTION_HEART_REACH || std::fabs(off.y) > 2.4f)) return false;
-    heart.ends = heart.hitAt = pvpm.t;
-    heart.hitBy = zombie;
-    victim->infection.stunUntil = std::max(victim->infection.stunUntil, pvpm.t + INFECTION_HEART_STUN);
-    victim->infection.litUntil = pvpm.t + INFECTION_HEART_LIT;
-    if (infectionGrappleActive(zombie)) infectionGrappleEnd(*victim, false);
-    if (infectionStalkerActive(zombie)) infectionStalkerEnd(*victim);
-    if (thrower->team == INFECTION_SURVIVOR) pvpm.infectionAward(*thrower, 50);
-    infectionBroadcastState();
-    return true;
-}
-
-// The owner of the nearest fake human inside a claw swing, 0 = none.
-int Game::infectionHeartContact(const Vec3& eye, const Vec3& forward, float reach, float halfCos, float& distance) const {
-    int found = 0;
-    if (!infectionOn()) return 0;
-    for (const auto& p : pvpm.pl) {
-        if (!p.infection.heart.human(pvpm.t)) continue;
-        float heading, wall;
-        Vec3 contact, normal;
-        const Vec3 feet = infectionHeartFeet(p.infection.heart, heading);
-        if (!meleeCapsuleContact(eye, forward, feet, 1.8f, reach, halfCos, contact)) continue;
-        const Vec3 delta = contact - eye;
-        const float d = length(delta);
-        if (d >= reach || (d > .01f && rayBallistic(eye, delta/d, std::max(0.f, d - .04f), wall, normal))) continue;
-        reach = distance = d;
-        found = p.id;
-    }
-    return found;
-}
-
-// Survivor bots throw theirs when an infected closes in.
-void Game::infectionHeartBots() {
-    static std::unordered_map<int, float> thinkAt;
-    if (!(pvpm.infection.extras & IXR_HEART)) return;
-    for (const auto& e : enemies) {
-        auto* bot = e.alive && e.pvpBotId > 0 ? pvpm.find(e.pvpBotId) : nullptr;
-        if (!living(bot, INFECTION_SURVIVOR) || bot->infection.heart.used >= INFECTION_HEARTS || e.blindT > 0) continue;
-        float& next = thinkAt[bot->id];
-        if (pvpm.t < next && next - pvpm.t < 1.f) continue;
-        next = pvpm.t + .5f;
-        const Vec3 feet = infectionHostBody(bot->id), eye = feet + Vec3(0, 1.5f, 0);
-        for (const auto& q : pvpm.pl) {
-            if (!living(&q, INFECTION_INFECTED)) continue;
-            const Vec3 d = infectionHostBody(q.id) - feet;
-            const float distance = length(d);
-            if (distance < 4 || distance > 16 || rndRange(0, 1) > .2f || !lineOfSight(eye, eye + d)) continue;
-            // To one side, so the infected turns away from the thrower.
-            const float angle = std::atan2(d.x, d.z) + (rndRange(0, 1) < .5f ? -1.f : 1.f)*rndRange(.7f, 1.2f);
-            infectionHeartThrow(*bot, feet, Vec3(std::sin(angle), 0, std::cos(angle)));
-            break;
-        }
-    }
+        infectionHourOn();
 }
 
 // ---------------------------------------------------------------- the Bell
@@ -351,7 +147,6 @@ void Game::infectionBellToll() {
     --bell.uses;
     ++bell.serial;
     bell.until = pvpm.t + INFECTION_BELL_SILENCE;
-    round.powers.alphaUntil = std::min(round.powers.alphaUntil, pvpm.t);
     round.powers.blackoutUntil = std::min(round.powers.blackoutUntil, pvpm.t);
     for (auto& p : pvpm.pl) {
         if (p.team != INFECTION_INFECTED) continue;
@@ -391,13 +186,8 @@ void Game::infectionSurvivalUpdate(float dt) {
     if (!active) {
         bell.ringer = 0;
         bell.progress = 0;
-        for (auto& p : pvpm.pl) {
-            if (p.infection.heart.live(pvpm.t)) p.infection.heart.ends = pvpm.t;
-            p.infection.litUntil = 0;
-        }
         return;
     }
-    infectionHeartBots();
 
     // One ringer at a time; the first keeps the rope while they hold on.
     PvpPlayer* ringer = nullptr;
