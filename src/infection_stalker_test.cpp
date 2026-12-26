@@ -270,7 +270,7 @@ int runInfectionStalkerTests(Game&){
     }
 
     const auto* elm=mapDefByKey("nuketown");h.mapIndex=elm->id;h.buildLevel();int panes=0,accepted=0,arrivals=0;
-    for(const auto& box:h.colliders)if(box.mat==MAT_WHITE&&box.flags==CFP_GLASS_SHOOT){
+    for(const auto& box:h.colliders)if(box.mat==MAT_WHITE&&(box.flags&(CF_NO_VISION|CF_NO_BULLET))==(CF_NO_VISION|CF_NO_BULLET)){
         ++panes;const Vec3 mid=box.center(),size=box.size();Vec3 n;
         if(size.x<size.z)n.x=std::fabs(mid.x)>15?(mid.x>0?1.f:-1.f):(mid.x>0?-1.f:1.f);else n.z=mid.z>0?1.f:-1.f;
         Vec3 outside;

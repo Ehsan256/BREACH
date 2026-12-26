@@ -325,14 +325,9 @@ static void dressing(LevelKit& k, Game& g) {
     P(-9.6f, 5.6f, 0.0f, 0, 4.0f, 1.0f, V3(0.18f, 0.30f, 0.52f));
     // east end: chain-link fence (see-through, bullets pass, stops walkers and the nav)
     k.chainlink(V3(49.6f, 0, -35.0f), V3(49.6f, 0, 35.0f), 2.4f, {}, true);
-    // glass: the pane colliders carry the vision / bullet flags (the renderer has no alpha, so the pane is drawn as a tinted slab)
-    for (int s = -1; s <= 1; s += 2) for (const Pane& p : kPanes) {
-        float za = s < 0 ? p.z0 : -p.z1, zb = s < 0 ? p.z1 : -p.z0;
-        V3 c(-10.0f, (p.y0 + p.y1) * 0.5f, (za + zb) * 0.5f), sz(0.06f, p.y1 - p.y0, zb - za);
-        k.box(MAT_WHITE, c, sz, glassC, true, 1.0f);
-        k.col.back().mn = c - sz * 0.5f; k.col.back().mx = c + sz * 0.5f;
-        k.col.back().flags = p.kind == 0 ? CFP_GLASS_SOLID : CFP_GLASS_SHOOT;
-    }
+    // Facade glass: registered as transparent breakable panes by the
+    // LevelKit::wall opening sweep during buildManifest (no tinted slab).
+
 }
 
 void terminalBuild(Game& g) {

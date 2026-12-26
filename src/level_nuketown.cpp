@@ -66,17 +66,8 @@ void drawOpening(LevelKit& k, const Opn& o) {
     at(o.c, y1 + f * 0.5f, o.w + 2 * f, f);                                    // header
     if (o.glass) {
         at(o.c, o.y0 - f * 0.5f, o.w + 2 * f + 0.1f, f * 1.4f);              // sill board
-        // A single pane keeps the visible opening clear for a folded vault.
-        // The former deep centre trim blocked the grapple's real mesh ray.
-        float g = 0.04f;
-        V3 mn = o.alongX ? V3(o.c - o.w * 0.5f, o.y0, o.fixed - g) : V3(o.fixed - g, o.y0, o.c - o.w * 0.5f);
-        V3 mx = o.alongX ? V3(o.c + o.w * 0.5f, y1, o.fixed + g) : V3(o.fixed + g, y1, o.c + o.w * 0.5f);
-        AABB b{ mn, mx }; b.flags = CFP_GLASS_SHOOT; b.mat = MAT_WHITE;
-        k.col.push_back(b);
-        // faint glass tint (visual only, thin so the room behind stays readable)
-        V3 gc = o.alongX ? V3(o.c, o.y0 + o.h * 0.5f, o.fixed) : V3(o.fixed, o.y0 + o.h * 0.5f, o.c);
-        V3 gs = o.alongX ? V3(o.w, o.h, 0.01f) : V3(0.01f, o.h, o.w);
-        k.boxM(MAT_WHITE, Mat4::translation(gc), gs, V3(0.34f, 0.46f, 0.52f), 1.0f);
+        // Glass itself: registered as transparent breakable pane by
+        // LevelKit::wall opening sweep (no opaque tint slab / duplicate collider).
     }
 }
 

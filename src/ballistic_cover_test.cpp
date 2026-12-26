@@ -194,8 +194,8 @@ int runBallisticCoverTests(Game& g) {
             const float depth=window.dim.z*.5f+.08f;
             for(float side:{-.25f,0.f,.25f}) {
                 const Vec3 center=window.pos+Vec3(0,window.dim.y*.5f,0)+along*(side*window.dim.x);
-                probe(window.id.c_str(),center+normal*depth,-normal,2*depth,(window.flags&GF_BLOCK_BULLETS)!=0);
-                probe(window.id.c_str(),center-normal*depth,normal,2*depth,(window.flags&GF_BLOCK_BULLETS)!=0);
+                probe(window.id.c_str(),center+normal*depth,-normal,2*depth,false); // breakable glass: bullet cracks/breaks and continues
+                probe(window.id.c_str(),center-normal*depth,normal,2*depth,false);
             }
         }
         for(const auto& pane:g.colliders)if(pane.mat==MAT_WHITE&&(pane.flags&CF_NO_VISION)) {

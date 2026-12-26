@@ -1,6 +1,7 @@
 // Headless tests for interactive glass + doors (pure registry/state logic).
 #include "game.h"
 #include "interactive_world.h"
+#include "level_kit.h"
 #include <cmath>
 #include <cstdio>
 
@@ -40,6 +41,22 @@ int runInteractiveWorldTests(Game& g) {
     check(!d.open && d.angle < 0.01f, "door closes fully");
     check(iwNearestDoor(Vec3(4.2f, 0, 0), 2.6f) == 0, "nearest door found in interact range");
     check(iwNearestDoor(Vec3(20, 0, 20), 2.6f) == -1, "no door out of range");
+    // Wall-opening sweep: a plain LevelKit wall (desert-style building, no
+    // manifest GK_WINDOW/GK_DOOR) registers glass + door; wide arch stays open.
+    iwReset();
+    {
+        std::vector<AABB> cols; std::vector<Lamp> lamps; std::vector<Ramp> ramps;
+        LevelKit k(cols, lamps, ramps);
+        k.wall(MAT_CONCRETE, true, 10.0f, -10, 10, 0.6f, 0, 5.8f, Vec3(0.6f,0.5f,0.4f),
+               {{-8,-5.6f,0,2.5f},{-2,-0.5f,1.2f,2.3f},{3,7,0,3.0f}}, 2.4f, true, Vec3(0.7f));
+        check(iwDoors().size() == 1 && iwPanes().size() == 1, "wall sweep registers door + glass, arch stays open");
+        check(!iwDoors().empty() && iwDoors()[0].collider >= 0 && !iwPanes().empty() && iwPanes()[0].collider >= 0,
+              "sweep colliders registered");
+        // rebuilding the same wall dedupes instead of stacking panes/doors
+        k.wall(MAT_CONCRETE, true, 10.0f, -10, 10, 0.6f, 0, 5.8f, Vec3(0.6f,0.5f,0.4f),
+               {{-8,-5.6f,0,2.5f},{-2,-0.5f,1.2f,2.3f}}, 2.4f, true, Vec3(0.7f));
+        check(iwDoors().size() == 1 && iwPanes().size() == 1, "wall sweep dedupes existing pane/door");
+    }
     iwReset();
     check(iwPanes().empty() && iwDoors().empty(), "reset clears registry");
     logLine("[interactive-world] %d pass, %d fail", g_pass, g_fail);

@@ -127,7 +127,7 @@ int runInfectionFrameTests(Game&) {
     for(auto* game:{&h,&c,&o}){game->pvpStop();game->net.leave();}
     // Every actual Elm Court pane must also be usable by the new ability.
     h.mapIndex=elm->id;h.buildLevel();int panes=0,accepted=0;
-    for(const auto& b:h.colliders)if(b.mat==MAT_WHITE&&b.flags==CFP_GLASS_SHOOT){
+    for(const auto& b:h.colliders)if(b.mat==MAT_WHITE&&(b.flags&(CF_NO_VISION|CF_NO_BULLET))==(CF_NO_VISION|CF_NO_BULLET)){
         ++panes;const Vec3 mid=b.center(),size=b.size();Vec3 normal;
         if(size.x<size.z)normal.x=std::fabs(mid.x)>15?(mid.x>0?1.f:-1.f):(mid.x>0?-1.f:1.f);else normal.z=mid.z>0?1.f:-1.f;
         Vec3 outside=mid+normal*2;outside.y=h.groundHeightAt(outside.x,outside.z,.36f,0,.03f)+1.5f;

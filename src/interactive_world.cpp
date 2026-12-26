@@ -150,7 +150,7 @@ void Game::iwSyncColliderPane(int i) {
     AABB& b = colliders[p.collider];
     AABB box = iwPaneBox(p); b.mn = box.mn; b.mx = box.mx;
     // glass: blocks walker + bullets, see-through for AI vision, nav ignores it
-    b.flags = p.broken ? IW_PASS_ALL : (unsigned char)(CF_NO_VISION | CF_NO_NAV);
+    b.flags = p.broken ? IW_PASS_ALL : (unsigned char)(CF_NO_VISION | CF_NO_BULLET | CF_NO_NAV); // shoot-through glass: iw ray cracks/breaks it, bullet continues
     b.mat = MAT_WHITE;
 }
 void Game::iwSyncColliderDoor(int i) {

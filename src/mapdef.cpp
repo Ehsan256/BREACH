@@ -253,6 +253,7 @@ GeoBuildResult buildManifest(LevelKit& k, const std::vector<GeoItem>& items) {
     for (const GeoItem& it : items) {
         if(g_manifestAuditHook)g_manifestAuditHook(it);
         size_t before = k.col.size();
+        size_t panesBefore = iwPanes().size(), doorsBefore = iwDoors().size();
         const float yawR = it.yawDeg * DEG;
         const Vec3 d = dirOf(it.yawDeg);
         const int q = quarter(it.yawDeg);
@@ -314,7 +315,7 @@ GeoBuildResult buildManifest(LevelKit& k, const std::vector<GeoItem>& items) {
                     probe.w = std::max(0.3f, w); probe.h = std::max(0.3f, h);
                     AABB box = iwPaneBox(probe);
                     k.col.push_back(box); k.col.back().mat = MAT_WHITE;
-                    k.col.back().flags = (unsigned char)(CF_NO_VISION | CF_NO_NAV);
+                    k.col.back().flags = (unsigned char)(CF_NO_VISION | CF_NO_BULLET | CF_NO_NAV);
                     colIdx = (int)k.col.size() - 1;
                 }
                 iwAddWindow(it.pos, it.yawDeg, w, h, it.color, colIdx);
@@ -386,7 +387,14 @@ GeoBuildResult buildManifest(LevelKit& k, const std::vector<GeoItem>& items) {
         default: break;
         }
         (void)yawR;
-        if (!(it.flags & GF_COLLIDE) || (it.flags & GF_VISUAL_ONLY)) k.col.resize(before);       // visual-only items never leave colliders behind
+        if (!(it.flags & GF_COLLIDE) || (it.flags & GF_VISUAL_ONLY)) {
+            k.col.resize(before);       // visual-only items never leave colliders behind
+            // ...nor interactive panes/doors pointing at truncated colliders,
+            // except explicit GK_WINDOW/GK_DOOR (registered colliderless).
+            if (it.kind != GK_WINDOW && it.kind != GK_DOOR) {
+                iwPanes().resize(panesBefore); iwDoors().resize(doorsBefore);
+            }
+        }
         res.colAdded.push_back((int)(k.col.size() - before));
     }
     return res;

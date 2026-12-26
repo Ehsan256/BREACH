@@ -2,6 +2,7 @@
 #include "depth_mesh.h"
 #include "level_audit.h"
 #include "vegetation.h"
+#include "interactive_world.h"
 #include <cmath>
 #include <cstdlib>
 #include <algorithm>
@@ -486,6 +487,41 @@ void LevelKit::wall(int mat, bool alongX, float fixed, float from, float to, flo
         cur = o.b;
     }
     seg(cur, to, y0, y1);
+    // Interactive sweep: every wall opening on every map becomes real glass
+    // or a real door (previously only GK_WINDOW/GK_DOOR manifest items did,
+    // so LevelKit/GK_WALL/GK_HOUSE buildings had open holes). Doorway =
+    // floor-level, person-height, door-width; raised/tall glazing = window.
+    // Wide/tall passages (arches, garages, breaches, full-height gaps) stay
+    // open. Dedupe against manifest panes/doors already registered nearby.
+    for (auto& o : ops) {
+        float w = o.b - o.a, h = o.y1 - o.y0, sill = o.y0 - y0;
+        if (w < 0.4f || h < 0.4f) continue;
+        float ca = (o.a + o.b) * 0.5f;
+        Vec3 base = alongX ? Vec3(ca, o.y0, fixed) : Vec3(fixed, o.y0, ca);
+        float yaw = alongX ? 0.0f : 90.0f;
+        auto nearExisting = [&](const Vec3& b, float bw, float bh) {
+            return std::fabs(b.x - base.x) < 0.7f && std::fabs(b.z - base.z) < 0.7f &&
+                   std::fabs(b.y - base.y) < 0.7f && std::fabs(bw - w) < 1.2f && std::fabs(bh - h) < 1.2f;
+        };
+        bool dup = false;
+        for (auto& p : iwPanes()) if (nearExisting(p.base, p.w, p.h)) { dup = true; break; }
+        if (!dup) for (auto& d : iwDoors()) if (nearExisting(d.base, d.w, d.h)) { dup = true; break; }
+        if (dup) continue;
+        bool doorway = sill <= 0.15f && h >= 1.7f && h <= 3.2f && w >= 0.75f && w <= 2.6f;
+        bool glazing = !doorway && w <= 6.0f && h <= 5.0f && !(sill <= 0.15f && o.y1 >= y1 - 0.01f);
+        if (doorway) {
+            IwDoor probe; probe.base = base; probe.dir = alongX ? Vec3(1,0,0) : Vec3(0,0,1);
+            probe.nrm = Vec3(-probe.dir.z, 0, probe.dir.x); probe.w = w; probe.h = h;
+            col.push_back(iwDoorBox(probe)); col.back().mat = MAT_WOOD; col.back().flags = CF_NO_NAV;
+            iwAddDoor(base, yaw, w, h, color * 0.72f, MAT_WOOD, (int)col.size() - 1);
+        } else if (glazing) {
+            IwPane probe; probe.base = base; probe.dir = alongX ? Vec3(1,0,0) : Vec3(0,0,1);
+            probe.nrm = Vec3(-probe.dir.z, 0, probe.dir.x); probe.w = w; probe.h = h;
+            col.push_back(iwPaneBox(probe)); col.back().mat = MAT_WHITE;
+            col.back().flags = (unsigned char)(CF_NO_VISION | CF_NO_BULLET | CF_NO_NAV);
+            iwAddWindow(base, yaw, w, h, Vec3(0.75f, 0.85f, 0.9f), (int)col.size() - 1);
+        }
+    }
     if (!trim) return;
     float tt = thick + 0.10f, fw = 0.12f;
     for (auto& o : ops) {

@@ -82,7 +82,7 @@ int runInfectionGrappleFlowTests(Game&) {
     // Exercise every real blue pane, not a simplified test room. Ordinary
     // actors must still collide; only the selected grapple route can slip it.
     for(auto* g:{&h,&c,&o}){g->mapIndex=elm->id;g->buildLevel();g->enemies.clear();}
-    std::vector<int> panes;for(int i=0;i<int(h.colliders.size());++i){const auto& b=h.colliders[i];if(b.mat==MAT_WHITE&&b.flags==CFP_GLASS_SHOOT)panes.push_back(i);}
+    std::vector<int> panes;for(int i=0;i<int(h.colliders.size());++i){const auto& b=h.colliders[i];if(b.mat==MAT_WHITE&&(b.flags&(CF_NO_VISION|CF_NO_BULLET))==(CF_NO_VISION|CF_NO_BULLET))panes.push_back(i);}
     check("actual Elm Court contains twenty authored blue panes",panes.size()==20);
     InfectionGrapple example;Vec3 exampleStart,exampleAim;
     for(int index:panes){
