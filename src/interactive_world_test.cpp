@@ -56,6 +56,9 @@ int runInteractiveWorldTests(Game& g) {
         k.wall(MAT_CONCRETE, true, 10.0f, -10, 10, 0.6f, 0, 5.8f, Vec3(0.6f,0.5f,0.4f),
                {{-8,-5.6f,0,2.5f},{-2,-0.5f,1.2f,2.3f}}, 2.4f, true, Vec3(0.7f));
         check(iwDoors().size() == 1 && iwPanes().size() == 1, "wall sweep dedupes existing pane/door");
+        k.wall(MAT_CONCRETE, true, 20.0f, -10, 10, 0.6f, 0, 4.0f, Vec3(0.6f),
+               {{-1.5f,1.5f,0,2.8f},{4,9,0,3.0f}}, 2.4f, true, Vec3(0.7f));
+        check(iwDoors().size() == 3 && iwPanes().size() == 1, "wide doorway double leaf, bay mouth stays open not glazed");
     }
     iwReset();
     check(iwPanes().empty() && iwDoors().empty(), "reset clears registry");

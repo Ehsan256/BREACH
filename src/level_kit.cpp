@@ -507,13 +507,22 @@ void LevelKit::wall(int mat, bool alongX, float fixed, float from, float to, flo
         for (auto& p : iwPanes()) if (nearExisting(p.base, p.w, p.h)) { dup = true; break; }
         if (!dup) for (auto& d : iwDoors()) if (nearExisting(d.base, d.w, d.h)) { dup = true; break; }
         if (dup) continue;
-        bool doorway = sill <= 0.15f && h >= 1.7f && h <= 3.2f && w >= 0.75f && w <= 2.6f;
-        bool glazing = !doorway && w <= 6.0f && h <= 5.0f && !(sill <= 0.15f && o.y1 >= y1 - 0.01f);
+        bool doorway = sill <= 0.15f && h >= 1.7f && h <= 3.4f && w >= 0.75f && w <= 3.4f;
+        // floor-level wide/tall passages (bays, arches, cabin mouths) stay open;
+        // only raised openings or tall glass walls (terminal concourse) glaze.
+        bool glazing = !doorway && w <= 6.0f && h <= 5.0f && (sill > 0.15f || h > 3.4f) && !(sill <= 0.15f && o.y1 >= y1 - 0.01f);
         if (doorway) {
-            IwDoor probe; probe.base = base; probe.dir = alongX ? Vec3(1,0,0) : Vec3(0,0,1);
-            probe.nrm = Vec3(-probe.dir.z, 0, probe.dir.x); probe.w = w; probe.h = h;
-            col.push_back(iwDoorBox(probe)); col.back().mat = MAT_WOOD; col.back().flags = CF_NO_NAV;
-            iwAddDoor(base, yaw, w, h, color * 0.72f, MAT_WOOD, (int)col.size() - 1);
+            // wide doorways get two leaves; normal doors one
+            int leaves = w > 2.6f ? 2 : 1;
+            for (int li = 0; li < leaves; li++) {
+                Vec3 dirv = alongX ? Vec3(1,0,0) : Vec3(0,0,1);
+                Vec3 lb = base + dirv * (leaves == 2 ? (li ? w * 0.25f : -w * 0.25f) : 0.0f);
+                float lw = w / leaves;
+                IwDoor probe; probe.base = lb; probe.dir = dirv;
+                probe.nrm = Vec3(-dirv.z, 0, dirv.x); probe.w = lw; probe.h = h;
+                col.push_back(iwDoorBox(probe)); col.back().mat = MAT_WOOD; col.back().flags = CF_NO_NAV;
+                iwAddDoor(lb, yaw, lw, h, color * 0.72f, MAT_WOOD, (int)col.size() - 1);
+            }
         } else if (glazing) {
             IwPane probe; probe.base = base; probe.dir = alongX ? Vec3(1,0,0) : Vec3(0,0,1);
             probe.nrm = Vec3(-probe.dir.z, 0, probe.dir.x); probe.w = w; probe.h = h;

@@ -293,14 +293,17 @@ GeoBuildResult buildManifest(LevelKit& k, const std::vector<GeoItem>& items) {
             // hinged leaf: dynamic collider + registry (E opens/closes, see interactive_world.cpp).
             // Wide doorways get double leaves via two registry doors is overkill; one leaf spans it.
             int colIdx = -1;
-            if ((it.flags & GF_COLLIDE) && !(it.flags & GF_VISUAL_ONLY)) {
+            bool dupDoor = false;
+            for (auto& ed : iwDoors()) if (std::fabs(ed.base.x-it.pos.x)<0.9f && std::fabs(ed.base.z-it.pos.z)<0.9f && std::fabs(ed.base.y-it.pos.y)<0.9f) dupDoor = true;
+            if (dupDoor) { /* wall sweep already registered leaf+collider for this opening */ }
+            else if ((it.flags & GF_COLLIDE) && !(it.flags & GF_VISUAL_ONLY)) {
                 IwDoor probe; probe.base = it.pos; probe.dir = d; probe.nrm = Vec3(-d.z, 0, d.x);
                 probe.w = std::clamp(w, 0.7f, 3.2f); probe.h = std::clamp(h, 1.6f, 3.4f);
                 AABB box = iwDoorBox(probe);
                 k.col.push_back(box); k.col.back().mat = it.mat; k.col.back().flags = CF_NO_NAV;
                 colIdx = (int)k.col.size() - 1;
             }
-            iwAddDoor(it.pos, it.yawDeg, w, h, it.color, it.mat, colIdx);
+            if (!dupDoor) iwAddDoor(it.pos, it.yawDeg, w, h, it.color, it.mat, colIdx);
             break;
         }
         case GK_WINDOW: {
@@ -310,7 +313,10 @@ GeoBuildResult buildManifest(LevelKit& k, const std::vector<GeoItem>& items) {
             // transparent pass; no opaque pane in the level mesh any more).
             {
                 int colIdx = -1;
-                if ((it.flags & GF_COLLIDE) && !(it.flags & GF_VISUAL_ONLY)) {
+                bool dupPane = false;
+                for (auto& ep : iwPanes()) if (std::fabs(ep.base.x-it.pos.x)<0.9f && std::fabs(ep.base.z-it.pos.z)<0.9f && std::fabs(ep.base.y-it.pos.y)<0.9f) dupPane = true;
+                if (dupPane) { /* wall sweep already registered pane+collider */ }
+                else if ((it.flags & GF_COLLIDE) && !(it.flags & GF_VISUAL_ONLY)) {
                     IwPane probe; probe.base = it.pos; probe.dir = d; probe.nrm = Vec3(-d.z, 0, d.x);
                     probe.w = std::max(0.3f, w); probe.h = std::max(0.3f, h);
                     AABB box = iwPaneBox(probe);
@@ -318,7 +324,7 @@ GeoBuildResult buildManifest(LevelKit& k, const std::vector<GeoItem>& items) {
                     k.col.back().flags = (unsigned char)(CF_NO_VISION | CF_NO_BULLET | CF_NO_NAV);
                     colIdx = (int)k.col.size() - 1;
                 }
-                iwAddWindow(it.pos, it.yawDeg, w, h, it.color, colIdx);
+                if (!dupPane) iwAddWindow(it.pos, it.yawDeg, w, h, it.color, colIdx);
             }
             // exterior sill ledge with drip edge (visual detail)
             {
