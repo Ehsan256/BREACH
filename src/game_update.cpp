@@ -664,7 +664,7 @@ void Game::updatePlayerMotion(float dt) {
     if(wpnMenuOpen)ix=iz=0;
     if(gameMode==MODE_EXTRACTION)player.rootT=std::max(0.f,exLife.slots[extractionLocalId()].recovery);
     if(player.rootT>0){ix=iz=0;player.vel.x=player.vel.z=0;}
-    const bool harpy=infectionFlying(pvpLocalId());
+    const bool harpy=infectionFlying(pvpLocalId())&&!pvpm.infectionSilenced(pvpLocalId()); // the Bell grounds a Harpy
     // Modern controller (M2-M4). Riot / Knockout, infected bodies and MW4_LEGACY_MOTION keep the previous rules.
     const bool modern=modernMotion();
     const bool creature=infectionOn()&&infectionInfected(pvpLocalId())&&!infectionShapeHuman(pvpLocalId());
@@ -928,11 +928,11 @@ void Game::updatePlayerMotion(float dt) {
         return;
     }
 
-    const float GRAVITY = 20.0f*evoFunGravity(pvpLocalId())*rocketRiotGravityScale()*(harpy?INFECTION_HARPY_GRAVITY:1.f), JUMP_SPEED = harpy?INFECTION_HARPY_JUMP*(pvpm.infectionSilenced(pvpLocalId())?.42f:1.f):modern?tune.jumpSpeed:rocketRiotJumpSpeed();
+    const float GRAVITY = 20.0f*evoFunGravity(pvpLocalId())*rocketRiotGravityScale()*(harpy?INFECTION_HARPY_GRAVITY:1.f), JUMP_SPEED = harpy?INFECTION_HARPY_JUMP:modern?tune.jumpSpeed:rocketRiotJumpSpeed();
     const float grip = evoFunGrip(pvpLocalId());          // ice shoes, slippery floor
     const float GROUND_ACCEL = (modern?tune.accel:refined?10.0f:6.0f)*(grip<1?.28f:1.f), AIR_ACCEL = harpy?3.8f:12.0f, AIR_WISH_CAP = harpy?maxSpeed:0.76f;
     const auto* movementActor=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
-    const bool runner=movementActor&&movementActor->team==INFECTION_INFECTED&&movementActor->infection.kind==INFECTION_RUNNER;
+    const bool runner=movementActor&&movementActor->team==INFECTION_INFECTED&&movementActor->infection.kind==INFECTION_RUNNER&&!pvpm.infectionSilenced(pvpLocalId());
     const float FRICTION = (modern?tune.friction:refined?8.5f:6.0f)*grip, STOP_SPEED = modern?tune.stopSpeed:1.9f*riotSpeed, MAX_AIR_SPEED = (runner?16.1f:knockoutOn()?16.f:11.5f)*riotSpeed;
     // fall damage: fallDamage() in collision.h (C6)
 
@@ -1433,14 +1433,11 @@ void Game::updateWeapons(float dt) {
         else fireBufT = std::max(0.0f, fireBufT - dt);
         if (fireBufT > 0.0f && sprintOutT <= 0.0f && cw.cooldown <= 0.0f && cw.switchTimer <= 0.0f && !menus) { wantFire = true; fireBufT = 0.0f; }
         if (sprintOutT > 0.0f) wantFire = false;
-        // Charge guns: the trigger builds the shot and letting go fires it. Whatever makes the gun not ready drops the charge.
+        // Charge guns: left click is ordinary fire. In PvP, right click also charges; letting go of a full charge fires the kill shot.
         if (isChargeWeapon(curWeapon)) {
-            const bool ready = !menus && !player.sprinting && sprintOutT <= 0.0f && cw.cooldown <= 0.0f && cw.switchTimer <= 0.0f &&
+            const bool ready = pvpOn() && !deathRaceOn() && !menus && !player.sprinting && sprintOutT <= 0.0f && cw.switchTimer <= 0.0f &&
                                !cw.reloading && meleeTimer <= 0.0f && throwTimer <= 0.0f && !cooking && !knifeBusy() && state == ST_PLAY;
-            const bool pulled = mouseDown[0] || mousePressed[0] || wantFire;
-            const bool empty = cw.mag <= 0;                          // a dry gun still clicks and starts its reload
-            const bool release = weaponChargeStep(cw, pulled, ready, dt);
-            wantFire = empty ? wantFire : release;
+            if (weaponChargeStep(cw, mouseDown[1] && !mouseDown[0], ready, dt)) { wantFire = true; cw.charge = CHARGE_FULL_TIME; cw.cooldown = 0.0f; }
             chargeWeaponCues();
         }
     } else sprintOutT = 0.0f;
@@ -1573,8 +1570,10 @@ void Game::tryFire() {
         deathRaceNotice("NO ROCKETS / REFILL NEXT LAP");audio.play(SND_EMPTY,.5f);w.cooldown=.25f;return;}
     if (!mounted && isChargeWeapon(curWeapon)) {
         chargeFired = w.charge;
-        def.damage *= chargeDamageMul(chargeFired);
-        def.recoil *= lerpf(0.45f, 1.0f, chargeFired / CHARGE_FULL_TIME);
+        if (chargeFired >= CHARGE_FULL_TIME) {   // the kill shot: no armor, range or body part saves the target
+            def.damage = CHARGE_KILL_DAMAGE;
+            def.headMul = def.limbMul = def.minMul = 1.0f;
+        }
         w.charge = 0.0f;
     }
 
@@ -3725,13 +3724,6 @@ void Game::updatePointLights() {
             if(length2(at-eye)>16.f*16.f||!lineOfSight(eye,at))continue;
             add(at,Vec3(1.f,.55f,.22f)*(.2f+1.5f*infectionBoxGlow(p)),4.5f);
             if(++boxLights==2)break;
-        }
-        int litLights=0; // infected who are lit up shine on the walls around them
-        for(const auto& p:pvpm.pl)if(p.id!=pvpLocalId()&&pvpm.infectionLit(p.id)) {
-            const Vec3 at=infectionSeenBody(p.id)+Vec3(0,1.3f,0);
-            if(length2(at-eye)>24.f*24.f||!lineOfSight(eye,at))continue;
-            add(at,Vec3(2.6f,.75f,.12f),5.f);
-            if(++litLights==2)break;
         }
         int knightLights=0;
         for(const auto& p:pvpm.pl)if(p.alive&&p.connected&&p.team==INFECTION_INFECTED&&p.infection.kind==INFECTION_KNIGHTMARE&&p.id!=pvpLocalId()) {

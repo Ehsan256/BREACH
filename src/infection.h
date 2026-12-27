@@ -9,7 +9,7 @@
 
 constexpr int INFECTION_SURVIVOR = 0;
 constexpr int INFECTION_INFECTED = 1;
-enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_HARPY, INFECTION_TELEPORTER, INFECTION_KNIGHTMARE, INFECTION_STALKER, INFECTION_MIND_CONTROLLER, INFECTION_SHAPE_SHIFTER, INFECTION_SWAPPER, INFECTION_CLASS_COUNT };
+enum InfectionClass { INFECTION_RUNNER, INFECTION_SPITTER, INFECTION_BRUTE, INFECTION_SCREAMER, INFECTION_HARPY, INFECTION_TELEPORTER, INFECTION_KNIGHTMARE, INFECTION_STALKER, INFECTION_MIND_CONTROLLER, INFECTION_SHAPE_SHIFTER, INFECTION_SWAPPER, INFECTION_PUTRID, INFECTION_CLASS_COUNT };
 constexpr float INFECTION_MIND_SECONDS=2.f, INFECTION_MIND_RECHARGE=40.f;
 constexpr float INFECTION_SHAPE_TRANSITION=.35f, INFECTION_SHAPE_SPEED=1.2f, INFECTION_SHAPE_BREATH_RANGE=7.f;
 enum InfectionShapeResult { ISH_READY, ISH_CHANGED, ISH_NO_HUMAN, ISH_BUSY };
@@ -235,6 +235,11 @@ inline float infectionPoisonFade(float age) { return 1-smoothstepf(INFECTION_POI
 constexpr float INFECTION_SCREAM_SECONDS = 3.f;
 constexpr int INFECTION_SCREAM_CHARGES = 3;
 
+// PUTRID: no power in life. Killed, it bursts, and poison covers the open ground around the corpse; walls stop it.
+constexpr float INFECTION_BURST_RADIUS=40.f, INFECTION_BURST_SPREAD=1.2f, INFECTION_BURST_SECONDS=5.f, INFECTION_BURST_DPS=10.f, INFECTION_BURST_TICK=.5f;
+constexpr int INFECTION_BURSTS=4;
+struct InfectionBurst { int id=0; Vec3 pos; float at=0; };
+
 // Comeback powers. Each one has a host row in MATCH RULES (matchset::Config::infectionPowers).
 enum InfectionPower { IPW_LAST_STAND, IPW_BLACKOUT, IPW_COUNT };
 constexpr int INFECTION_STAND_KILLS=3;
@@ -252,8 +257,8 @@ struct InfectionPowers {
 
 // ---- Swapper, Music Box and the camping rules ----
 // Host switches (matchset::Config::infectionExtras). Paranoia holds two bits: off, 30 s, 1 minute, 2 minutes.
-enum InfectionExtra { IXR_MUSIC_BOX=1, IXR_CAMP_LIGHTS=2, IXR_LAST_BOOST=4, IXR_PARANOIA=8, IXR_BELL=64, IXR_HOUR=128 };
-constexpr int INFECTION_EXTRAS_MASK=255, INFECTION_EXTRAS_DEFAULT=IXR_MUSIC_BOX|IXR_CAMP_LIGHTS|IXR_LAST_BOOST|2*IXR_PARANOIA|IXR_BELL|IXR_HOUR;
+enum InfectionExtra { IXR_MUSIC_BOX=1, IXR_CAMP_LIGHTS=2, IXR_LAST_BOOST=4, IXR_PARANOIA=8, IXR_BELL=64 };
+constexpr int INFECTION_EXTRAS_MASK=255, INFECTION_EXTRAS_DEFAULT=IXR_MUSIC_BOX|IXR_CAMP_LIGHTS|IXR_LAST_BOOST|2*IXR_PARANOIA|IXR_BELL;
 inline float infectionParanoiaPeriod(int extras) {
     constexpr float seconds[]={0,30,60,120};
     return seconds[(extras/IXR_PARANOIA)&3];
@@ -264,17 +269,18 @@ constexpr float INFECTION_CAMP_DRAIN=2.5f, INFECTION_CAMP_FLARE=.5f, INFECTION_P
 // A host-ordered relocation of any body, acknowledged by its owner (infection_swapper.cpp).
 struct InfectionWarp { int serial=0,life=0; float at=0; Vec3 pos; };
 
-constexpr float INFECTION_SWAP_RANGE=100.f, INFECTION_SWAP_WINDUP=1.f, INFECTION_SWAP_SHIELD=1.f, INFECTION_SWAP_REUSE=3.f;
+constexpr float INFECTION_SWAP_GROUP=20.f; // a human is only taken with another one closer than this
+constexpr float INFECTION_SWAP_WINDUP=1.f, INFECTION_SWAP_SHIELD=1.f, INFECTION_SWAP_REUSE=3.f;
 constexpr int INFECTION_SWAP_CHARGES=2;
-enum InfectionSwapResult { ISW_READY, ISW_WINDUP, ISW_SWAPPED, ISW_NO_TARGET, ISW_LOST_SIGHT, ISW_BLOCKED, ISW_WAIT, ISW_SPENT, ISW_PROTECTED, ISW_UNAVAILABLE };
+enum InfectionSwapResult { ISW_READY, ISW_WINDUP, ISW_SWAPPED, ISW_NO_TARGET, ISW_TARGET_LOST, ISW_BLOCKED, ISW_WAIT, ISW_SPENT, ISW_PROTECTED, ISW_UNAVAILABLE };
 struct InfectionSwap {
     int request=0,result=ISW_READY,used=0,life=0,target=0,targetLife=0,serial=0;
     float at=0,until=0,ready=0,doneAt=0; // until > 0 only while the wind-up runs
     Vec3 from,to;
 };
 
-constexpr float INFECTION_BOX_BEAT=8.f, INFECTION_BOX_REACH=2.2f, INFECTION_BOX_SPEED=.55f, INFECTION_BOX_RANGE=16.f;
-constexpr int INFECTION_BOX_FLASHES=3; // every BEAT seconds, 24 seconds in all
+constexpr float INFECTION_BOX_BEAT=8.f, INFECTION_BOX_REACH=2.2f, INFECTION_BOX_SPEED=.55f, INFECTION_BOX_RANGE=20.f; // walls do not stop the flash
+constexpr int INFECTION_BOX_FLASHES=100000; // no real limit: it flashes every BEAT seconds until the round ends
 struct InfectionMusicBox {
     bool used=false,live=false; // used: this zombie's one box of the match is spent
     int carrier=0,flashes=0;
@@ -282,7 +288,7 @@ struct InfectionMusicBox {
     float landed() const { return path.born+path.flight; }
     float nextFlash() const { return landed()+INFECTION_BOX_BEAT*(flashes+1); }
 };
-// ---- What humans fight back with: the Bell and Hunter's Hour (infection_survival.cpp) ----
+// ---- What humans fight back with: the Bell (infection_survival.cpp) ----
 constexpr int INFECTION_BELL_USES=2;
 constexpr float INFECTION_BELL_RING=4.f, INFECTION_BELL_SILENCE=12.f, INFECTION_BELL_REACH=2.4f;
 struct InfectionBell {
@@ -291,13 +297,10 @@ struct InfectionBell {
     float progress=0, until=0; // until: the infected have no powers before this moment
 };
 
-constexpr float INFECTION_HOUR_CALM=90.f, INFECTION_HOUR_SECONDS=15.f, INFECTION_HOUR_SPEED=.6f, INFECTION_HOUR_WARNING=30.f;
-struct InfectionHour { float calm=0, until=0; int serial=0; }; // calm: round time since when no human was lost
-
 // Local request bookkeeping shared by the two G abilities.
 struct InfectionCastControl {
-    int epoch=-1,life=0,request=0,preview=0; bool waiting=false;
-    float sentAt=-10,feedbackUntil=0,scanAt=-10;
+    int epoch=-1,life=0,request=0; bool waiting=false;
+    float sentAt=-10,feedbackUntil=0;
 };
 
 struct InfectionPlayer {
@@ -356,7 +359,7 @@ struct InfectionRound {
     Vec3 reveal, firstClawPos;
     InfectionPowers powers;
     InfectionBell bell;
-    InfectionHour hour;
+    std::vector<InfectionBurst> bursts; int burstSerial=0;
     int extras = INFECTION_EXTRAS_DEFAULT; // InfectionExtra bits, published by the host
 };
 

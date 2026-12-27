@@ -16,7 +16,7 @@ const InfectionClassDef& Game::infectionLocalClass() const {
 }
 bool Game::infectionEndlessStamina() const {
     const auto* p=infectionOn()?pvpm.find(pvpLocalId()):nullptr;
-    return p&&((p->team==INFECTION_INFECTED&&(p->infection.kind==INFECTION_RUNNER||p->infection.kind==INFECTION_HARPY))||pvpm.infectionBoosted(p->id));
+    return p&&((p->team==INFECTION_INFECTED&&!pvpm.infectionSilenced(p->id)&&(p->infection.kind==INFECTION_RUNNER||p->infection.kind==INFECTION_HARPY))||pvpm.infectionBoosted(p->id));
 }
 bool Game::infectionChooseClass(int id,int epoch,int life,int kind){
     if(!net.isHost()||!infectionOn()||pvpm.over||epoch!=pvpm.epoch||kind<0||kind>=INFECTION_CLASS_COUNT)return false;
@@ -27,7 +27,7 @@ bool Game::infectionChooseClass(int id,int epoch,int life,int kind){
     // The host retires this life; spawnNow applies the new form and grants a
     // fresh life stamp. No kill, score, ticket or death statistic is generated.
     // An already dead/exhausted zombie cannot obtain a life by changing class.
-    if(p->alive && p->team==INFECTION_INFECTED && pvpm.infection.phase==INFECTION_ACTIVE && p->infection.kind!=kind && !pvpm.infectionStunned(id) && !pvpm.infectionLit(id)) { // no escaping a stun, the light or Hunter's Hour by changing form
+    if(p->alive && p->team==INFECTION_INFECTED && pvpm.infection.phase==INFECTION_ACTIVE && p->infection.kind!=kind && !pvpm.infectionStunned(id)) { // no escaping a stun by changing form
         p->infection.redeploy=true;infectionGrappleEnd(*p,false);infectionStalkerEnd(*p);p->infection.ambushUntil=0;
         p->infection.reinforcement=true;p->infection.entrance=0;
         p->alive=false;p->health=p->armor=0;p->protectUntil=0;

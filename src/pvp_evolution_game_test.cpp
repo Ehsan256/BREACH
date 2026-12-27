@@ -38,7 +38,7 @@ int runPvpEvolutionGameTests(Game&) {
     // Random baskets need not contain any particular firearm. Give isolated
     // mechanic fixtures a deterministic seed that assigns the requested gun.
     auto seedFirst=[&](int wi){
-        unsigned seed=1;while(pvpEvolutionWeapon(0,seed,g.pvpm.evolutionGunsPerRotation)!=wi)++seed;
+        unsigned seed=1;while(pvpEvolutionWeapon(0,seed,g.pvpm.evolutionGuns)!=wi)++seed;
         g.pvpm.evolutionSeed=seed;g.pvpm.find(id)->evolutionStage=0;g.pvpEvolutionSyncLoadout();
     };
     seedFirst(W_AK);const int rifleStage=0;
@@ -205,7 +205,7 @@ int runPvpEvolutionGameTests(Game&) {
     check("a completely dry Evolution firearm reloads one magazine through the normal timed reload",lastRound&&g.weapons[W_M24].mag==WEAPONS[W_M24].magSize&&g.weapons[W_M24].reserve==0);
     // Promotion raise: the click made while the new pistol comes up must not vanish.
     seedFirst(W_AK);g.clearGameplayInput();int pistolStage=1;
-    unsigned pistolSeed=1;while(pvpEvolutionWeapon(0,pistolSeed,g.pvpm.evolutionGunsPerRotation)!=W_AK||pvpEvolutionWeapon(1,pistolSeed,g.pvpm.evolutionGunsPerRotation)!=W_DEAGLE)++pistolSeed;
+    unsigned pistolSeed=1;while(pvpEvolutionWeapon(0,pistolSeed,g.pvpm.evolutionGuns)!=W_AK||pvpEvolutionWeapon(1,pistolSeed,g.pvpm.evolutionGuns)!=W_DEAGLE)++pistolSeed;
     g.pvpm.evolutionSeed=pistolSeed;g.pvpm.find(id)->evolutionStage=0;g.pvpEvolutionSyncLoadout();
     g.pvpm.find(id)->evolutionStage=pistolStage;g.pvpEvolutionSyncLoadout();
     const bool raising=g.curWeapon==W_DEAGLE&&g.weapons[W_DEAGLE].switchTimer>.2f;weaponTick(2);

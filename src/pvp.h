@@ -185,7 +185,7 @@ struct PvpSnapshot {                           // what the host broadcasts ("PV"
     InfectionRound infection;
     int map=-1;
     unsigned evolutionSeed=0;
-    int evolutionGunsPerRotation=20;
+    int evolutionGuns=40;
     int epoch = 0, seq = 0;
     int mode = 0; bool over = false; int winnerTeam = -1, winnerPlayer = -1;
     float t = 0, timeLeft = 0; int teamScore[2] = { 0, 0 };
@@ -205,7 +205,7 @@ struct PvpMatch {
     std::vector<int> infectionStarters;
     int epoch = 0;
     unsigned evolutionSeed=0;
-    int evolutionGunsPerRotation=20;
+    int evolutionGuns=40;
     int evolutionFun=0;                                    // EvoFunRule bits
     int evolutionShuffle=0;                                // serial of the running gun shuffle, 0 = none
     float evolutionShuffleFrom=0,evolutionShuffleUntil=0;
@@ -267,9 +267,6 @@ struct PvpMatch {
     bool infectionStunned(int id) const;
     bool infectionBellOn() const;                  // the Bell has tolled: no infected has a power
     bool infectionSilenced(int id) const;          // ... and this player is one of them
-    bool infectionHourOn() const;                  // Hunter's Hour: the infected glow, slow down and lose two lives a death
-    float infectionHourIn() const;                 // seconds until it starts if no human is lost; -1 = not coming
-    bool infectionLit(int id) const;               // an infected everybody sees through walls
     void infectionAward(PvpPlayer& player, int points) const;
     std::vector<PvpRespawn> tick(float dt, const PvpLosFn& los);   // time limit, domination, respawn queue
     void tickDomination(float dt);
@@ -289,7 +286,7 @@ struct PvpMatch {
     bool knockoutGoal(int team,int scorer);
     int riotParticipants() const;
     void riotTick(float dt, const PvpLosFn& los);
-    int evolutionStageCount() const { return pvpEvolutionStageCount(evolutionGunsPerRotation); }
+    int evolutionStageCount() const { return pvpEvolutionStageCount(evolutionGuns); }
     int evolutionWeapon(int stage) const;
     int evolutionGun(const PvpPlayer& p) const;           // what this player must hold now (shuffles included)
     bool evolutionSetStage(PvpPlayer& p,int stage);       // the only way to move somebody on the ladder outside a kill

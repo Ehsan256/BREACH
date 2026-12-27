@@ -62,10 +62,11 @@ void infectionExtrasEncode(std::ostream& out,const PvpSnapshot& snapshot){
         }
         if(mask&XT_CAMP)out<<' '<<milli(p.campSince);
     }
-    const auto& bell=snapshot.infection.bell;const auto& hour=snapshot.infection.hour;
+    const auto& bell=snapshot.infection.bell;
     out<<" SV "<<int(bell.placed)<<' '<<bell.uses<<' '<<bell.ringer<<' '<<bell.serial<<' '<<milli(clampf(bell.progress,0,1))<<' '<<milli(std::max(0.f,bell.until));
     writePos(out,bell.pos);
-    out<<' '<<milli(std::max(0.f,hour.calm))<<' '<<milli(std::max(0.f,hour.until))<<' '<<hour.serial;
+    out<<" BU "<<snapshot.infection.burstSerial<<' '<<snapshot.infection.bursts.size();
+    for(const auto& b:snapshot.infection.bursts){out<<' '<<b.id<<' '<<milli(std::max(0.f,b.at));writePos(out,b.pos);}
 }
 
 bool infectionExtrasDecode(std::istream& in,PvpSnapshot& snapshot){
@@ -97,11 +98,13 @@ bool infectionExtrasDecode(std::istream& in,PvpSnapshot& snapshot){
         }
         if((mask&XT_CAMP)&&!moment(in,p.campSince,now+.1f))return false;
     }
-    auto& bell=snapshot.infection.bell;auto& hour=snapshot.infection.hour;int placed=0,progress=0;bell={};hour={};
+    auto& bell=snapshot.infection.bell;int placed=0,progress=0;bell={};
     if(!(in>>tag)||tag!="SV"||!integer(in,placed,0,1)||!integer(in,bell.uses,0,INFECTION_BELL_USES)||!integer(in,bell.ringer,0,ids)||
        !integer(in,bell.serial,0,INFECTION_BELL_USES)||!integer(in,progress,0,1000)||!moment(in,bell.until,now+INFECTION_BELL_SILENCE+.2f)||
-       !readPos(in,bell.pos)||!moment(in,hour.calm,now+INFECTION_HOUR_SECONDS+1)||!moment(in,hour.until,now+INFECTION_HOUR_SECONDS+.2f)||
-       !integer(in,hour.serial,0,ids))return false;
+       !readPos(in,bell.pos))return false;
     bell.placed=placed!=0;bell.progress=progress*.001f;
+    int count=0;auto& round=snapshot.infection;round.bursts.clear();
+    if(!(in>>tag)||tag!="BU"||!integer(in,round.burstSerial,0,100000)||!integer(in,count,0,INFECTION_BURSTS))return false;
+    for(int i=0;i<count;++i){InfectionBurst b;if(!integer(in,b.id,1,100000)||!moment(in,b.at,now+.2f)||!readPos(in,b.pos))return false;round.bursts.push_back(b);}
     return true;
 }

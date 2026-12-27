@@ -29,11 +29,11 @@ struct Config {
     bool evolutionGold = true;
     bool evolutionBox = true;
     bool evolutionBoost = true;
-    int evolutionGunsPerRotation = 20; // host lobby choice: 20, 30 or 40; two rotations, then katana
+    int evolutionGuns = 40; // host lobby choice: guns to get through before the katana, 1..80
     int infectionPreset = 0;
     int infectionRespawns = 20;   // host choice: respawns each zombie gets per round (0..20)
     bool infectionRescue = false;
-    int infectionExtras = 215;    // InfectionExtra bits: music box, camping lights, last survivor boost, paranoia (0..3 << 3), Bell, Hunter's Hour
+    int infectionExtras = 87;     // InfectionExtra bits: music box, camping lights, last survivor boost, paranoia (0..3 << 3), Bell
     int infectionPowers = 3;      // comeback powers, one bit per InfectionPower (all on)
     int christmasStageSelection = -1; // All three stages or a single Christmas stage.
     bool infiniteWarmup = false;  // the match never ends (no clock, no score limit) so players can practise

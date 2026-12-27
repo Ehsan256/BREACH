@@ -501,6 +501,7 @@ void Game::infectionHud() {
             else if(device.kind==INFECTION_TELEPORTER)ability=device.teleportUsed>=INFECTION_TELEPORT_CHARGES?"TELEPORTS SPENT / REFILLS NEXT LIFE":keyName(g_set.key[ACT_GRENADE])+" / TELEPORT 8.125m / "+std::to_string(INFECTION_TELEPORT_CHARGES-device.teleportUsed)+" LEFT";
             else if(device.kind==INFECTION_HARPY)ability=keyName(g_set.key[ACT_JUMP])+" / SKY LEAP / NO FALL DAMAGE / LMB CLAW 42";
             else if(device.kind==INFECTION_STALKER)ability=keyName(g_set.key[ACT_GRENADE])+" / CEILING ENTRY / LMB POUNCE 65 / CLAW 40";
+            else if(device.kind==INFECTION_PUTRID)ability="NO ABILITY / FOUR CLAWS KILL / YOU BURST WHEN KILLED";
             else if(device.kind==INFECTION_SPITTER)ability=pvpm.t<device.nextSpit?"POISON READY IN "+std::to_string(int(std::ceil(device.nextSpit-pvpm.t)))+"s":keyName(g_set.key[ACT_GRENADE])+" / THROW POISON";
             else ability=cooldown>0?"HOWL READY IN "+std::to_string(cooldown)+"s":keyName(g_set.key[ACT_GRENADE])+" / RALLY HOWL";
             if(pvpm.infectionSilenced(local->id))ability="NO POWERS / THE BELL / "+std::to_string(int(std::ceil(round.bell.until-pvpm.t)))+"s";

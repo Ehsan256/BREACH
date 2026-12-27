@@ -1018,8 +1018,8 @@ void Game::menuDraw(bool pauseCtx) {
             }
             float scale=std::min(.62f, cards.w/(fontSmall.measure(name,1)+20));
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.69f:.81f),scale,Vec4(.94f,.96f,1,1),name);
-            const char* stats[]={"100 HP / FAST RUN SPEED / CLAWS 70","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 3 PER LIFE","125 HP / SKY LEAP / CLAWS 42","135 HP / TELEPORT 8.125m / 2 PER LIFE","160 HP / FAST ROPE 96m / CLAWS 55","120 HP / ALL-SURFACE RUN / POUNCE 65","140 HP / 2s MIND LOCK / 40s RECHARGE","125 HP / HUMAN DISGUISE / ONE-HIT CLAWS","150 HP / TRADES PLACES / 2 PER LIFE"};
-            const char* tactics[]={"Sprint, flank and lunge into close combat.","G spits glowing poison. Deny escape routes.","Absorb fire and land devastating melee hits.","G screams. Reveal all humans for 3 seconds.","Four claws to kill. Leap high. No fall damage.","G flanks a human. One short step to strike.","Double G breaches frames / 80m / 4x speed.","G enters ceilings. LMB pounces. Sense campers.","G locks a visible human at any range. Disable and hunt.","G copies a survivor. Reveal to attack. Breathing betrays you.","G swaps places with a human seen within 100m."};
+            const char* stats[]={"100 HP / FAST RUN SPEED / CLAWS 70","125 HP / RANGED POISON / 4s RECHARGE","450 HP / SLOW / ONE-HIT CLAWS","140 HP / TEAM REVEAL / 3 PER LIFE","125 HP / SKY LEAP / CLAWS 42","135 HP / TELEPORT 8.125m / 2 PER LIFE","160 HP / FAST ROPE 96m / CLAWS 55","120 HP / ALL-SURFACE RUN / POUNCE 65","140 HP / 2s MIND LOCK / 40s RECHARGE","125 HP / HUMAN DISGUISE / ONE-HIT CLAWS","150 HP / TRADES PLACES / 2 PER LIFE","150 HP / FAST / BURSTS 40m ON DEATH"};
+            const char* tactics[]={"Sprint, flank and lunge into close combat.","G spits glowing poison. Deny escape routes.","Absorb fire and land devastating melee hits.","G screams. Reveal all humans for 3 seconds.","Four claws to kill. Leap high. No fall damage.","G flanks a human. One short step to strike.","Double G breaches frames / 80m / 4x speed.","G enters ceilings. LMB pounces. Sense campers.","G locks a visible human at any range. Disable and hunt.","G copies a survivor. Reveal to attack. Breathing betrays you.","G swaps places with a human seen within 100m.","Four claws kill. Die among them: poison everywhere."};
             const char* detail=inf?stats[i]:details[i];
             float ds=std::min(.34f,cards.w/(fontSmall.measure(detail,1)+16));
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*(inf?.81f:.91f),ds,Vec4(.58f,.71f,.78f,1),detail);
@@ -1296,7 +1296,7 @@ static const char* WEAPON_DESC[] = {
     "FLINTLOCK PISTOL. ONE BLACK-POWDER BALL, A LONG RELOAD, AND A KICK THAT LAUNCHES THE SHOOTER BACKWARD. AIM DOWN TO FLY.",
     "VIPER 9 MACHINE PISTOL. TWENTY ROUNDS, INSTANT DRAW AND A VICIOUS RATE OF FIRE UP CLOSE.",
     "TRIAD BURST RIFLE. EVERY TRIGGER PULL SENDS THREE FAST 5.56 ROUNDS.",
-    "HELION CHARGE RIFLE. HOLD TO CHARGE, RELEASE TO FIRE. A FULL CHARGE HITS THREE TIMES AS HARD.",
+    "HELION RIFLE. IN PVP, HOLD RIGHT CLICK TO CHARGE AND RELEASE: A FULL CHARGE ALWAYS KILLS.",
     "SKIPJACK LAUNCHER. THREE 40 MM ROUNDS THAT BOUNCE AROUND CORNERS BEFORE THEY EXPLODE."
 };
 

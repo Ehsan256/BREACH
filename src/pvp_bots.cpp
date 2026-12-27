@@ -695,8 +695,7 @@ void Game::updatePvpBots(float dt) {
         const bool scopedIn=def.kind!=0||def.optic!=2||mind.settle>.45f+.35f*skill.settle;   // a sniper needs a moment on the scope
         if(aimed&&scopedIn&&(!ballObjective||ballShotReady)&&nearest<def.range&&e.reaction<=0&&w.cooldown<=0&&!w.reloading) {
             if(w.mag<=0){if(w.reserve>0)reloadStart(w,wi);audio.playAt(SND_MAG_OUT,e.pos,cameraPos(),cameraRight(),.25f);}
-            else if(!isChargeWeapon(wi)||(w.charge+=dt)>=CHARGE_FULL_TIME) {
-                w.charge=0;
+            else {
                 pvpm.noteFire(bot->id,false,false);if(!soldier||!matchApplied.infiniteAmmo)w.mag--;w.cooldown=weaponShotCooldown(w,wi,def.rpm);
                 if(rocketArenaOn()){w.cooldown=rocketRiotFireInterval();if(instantRiot)w.mag=1;}
                 if(!isBurstWeapon(wi))w.cooldown=std::max(.12f,w.cooldown);

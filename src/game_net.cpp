@@ -288,11 +288,11 @@ void Game::netHandleEvents() {
         if (idx >= 0 && enemies[idx].alive) {
             // Bots of a PvP match take the plain damage. Wave damage is scaled by upgrades, so there only the shortest charge is checked.
             const bool duel=enemies[idx].pvpBotId&&pvpOn();
-            if(!chargeHitAccept(hb.shooter,hb.life,hb.weapon,duel?hb.dmg/(WEAPONS[std::max(0,hb.weapon)].damage*(hb.head?WEAPONS[std::max(0,hb.weapon)].headMul:1.f)):0.f))continue;
+            if(!chargeHitAccept(hb.shooter,hb.life,hb.weapon,duel?hb.dmg:0.f))continue;
             if(!duel&&isBurstWeapon(hb.weapon)&&!burstGateAccept(burstGates[hb.shooter],hb.life,hb.weapon,gameTime))continue;
             if(duel) {
                 const auto def=armory::resolveWeapon(hb.armoryConfig);
-                const float cap=hb.cleave?220.f:hb.weapon<0?170.f:def.damage*std::max(1,def.pellets)*std::max(1.f,def.headMul);
+                const float cap=isChargeHit(hb.weapon,hb.dmg)?CHARGE_KILL_DAMAGE:hb.cleave?220.f:hb.weapon<0?170.f:def.damage*std::max(1,def.pellets)*std::max(1.f,def.headMul);
                 if(christmasOn())christmasRemoteHit(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,cap),hb.head,hb.weapon);
                 else pvpDamage(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,cap),hb.head,{source->x,source->y,source->z},hb.weapon);
                 if(const auto* bot=pvpm.find(enemies[idx].pvpBotId)){enemies[idx].health=bot->health;enemies[idx].alive=bot->alive;}

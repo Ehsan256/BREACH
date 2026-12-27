@@ -77,8 +77,8 @@ void Game::infectionSurvivalPresent() {
     const Vec3 eye = cameraPos(), right = cameraRight(), gold(1.f, .8f, .38f), blood(1.f, .38f, .3f), green(.45f, .95f, .62f);
     if (seen.epoch != pvpm.epoch) {   // joined late: do not replay what already happened
         seen = {};
-        seen.epoch = pvpm.epoch; seen.serial = bell.serial; seen.hour = round.hour.serial;
-        seen.silent = pvpm.infectionBellOn(); seen.hunting = pvpm.infectionHourOn(); seen.toll = 3;
+        seen.epoch = pvpm.epoch; seen.serial = bell.serial;
+        seen.silent = pvpm.infectionBellOn(); seen.toll = 3;
     }
     // The Bell is heard by everyone on the map; only its side and loudness tell the way.
     const auto ring = [&](float loud, float pitch) {
@@ -127,23 +127,6 @@ void Game::infectionSurvivalPresent() {
     }
     seen.silent = silent;
 
-    // ---- Hunter's Hour
-    const bool hunting = pvpm.infectionHourOn();
-    if (seen.hour != round.hour.serial) {
-        seen.hour = round.hour.serial;
-        addFeed(infected ? "HUNTER'S HOUR / HIDE" : "HUNTER'S HOUR / ATTACK", infected ? blood : gold);
-        audio.play(SND_WAVE_START, .9f, 0, .9f);
-        player.shake = std::max(player.shake, .12f);
-    }
-    if (seen.hunting && !hunting) {
-        addFeed(infected ? "THE HUNT IS OVER / YOU ARE THE HUNTER AGAIN" : "THE HUNT IS OVER / THEY ARE FAST AGAIN", infected ? green : blood);
-        audio.play(SND_WAVE_CLEAR, .7f, 0, .8f);
-    }
-    seen.hunting = hunting;
-    const float in = pvpm.infectionHourIn(), left = hunting ? round.hour.until - pvpm.t : in;
-    const int tick = left > 0 && left <= 5 ? int(std::ceil(left)) : 0;
-    if (tick && tick != seen.tick) audio.play(SND_UI_CLICK, .4f, 0, hunting ? .7f : 1.1f);
-    seen.tick = tick;
 }
 
 // ---------------------------------------------------------------- the world
@@ -204,12 +187,6 @@ void Game::infectionSurvivalDraw() {
         glEnable(GL_DEPTH_TEST);
         shells(.9f);
     };
-    for (const auto& p : pvpm.pl) {
-        if (p.id != pvpLocalId() && pvpm.infectionLit(p.id)) {
-            const float pulse = .75f + .25f*std::sin(pvpm.t*6 + p.id);
-            glow(infectionSeenBody(p.id) + Vec3(0, .95f, 0), {1.15f, 2.3f, 1.15f}, Vec3(.55f, .17f, .022f)*pulse);
-        }
-    }
     glDepthMask(GL_TRUE); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     if (!blending) glDisable(GL_BLEND);
     sceneShader.set1f("uRoughness", .88f);
@@ -250,13 +227,6 @@ void Game::infectionSurvivalHud() {
     const float relative = std::remainder(std::atan2(-toBell.x, -toBell.z) - player.yaw, 2*PI);
     const std::string way = std::to_string(int(std::lround(length(toBell)))) + "m " +
         (std::fabs(relative) < .4f ? "AHEAD" : std::fabs(relative) > 2.5f ? "BEHIND" : relative > 0 ? "LEFT" : "RIGHT");
-    if (pvpm.infectionHourOn()) {
-        const float left = round.hour.until - pvpm.t;
-        banner("HUNTER'S HOUR / " + seconds(left), infected ? "HIDE: YOU GLOW, YOU ARE SLOW, A DEATH COSTS TWO LIVES" :
-            "ATTACK: THEY GLOW, THEY ARE SLOW, EVERY KILL TAKES TWO LIVES", infected ? red : gold, left/INFECTION_HOUR_SECONDS);
-    } else if (const float in = pvpm.infectionHourIn(); in >= 0 && in <= INFECTION_HOUR_WARNING)
-        banner("HUNTER'S HOUR IN " + seconds(in), infected ? "CATCH A HUMAN TO STOP IT" : "LOSE NOBODY AND THE INFECTED BECOME THE PREY",
-            infected ? red : gold, 1 - in/INFECTION_HOUR_WARNING);
     if (pvpm.infectionBellOn()) {
         const float left = bell.until - pvpm.t;
         const bool tried = infected && gameTime - infectionMutedAt < .8f;
@@ -289,12 +259,6 @@ void Game::infectionSurvivalHud() {
         if (bell.ringer == local->id) {}   // the bar is on screen already
         else if (bell.ringer) mark(top, (infected ? "STOP THE BELL  " : "BELL  ") + metres(top), infected ? red : gold);
         else if (!infected && length(top - eye) > 6) mark(top, "BELL  " + metres(top), {gold.x, gold.y, gold.z, .75f});
-    }
-    for (const auto& p : pvpm.pl) {
-        if (p.id != local->id && pvpm.infectionLit(p.id)) {
-            const Vec3 top = infectionSeenBody(p.id) + Vec3(0, 2.25f, 0);
-            mark(top, metres(top), Vec4(1, .6f, .2f, .95f));
-        }
     }
     if (infected) return;
 

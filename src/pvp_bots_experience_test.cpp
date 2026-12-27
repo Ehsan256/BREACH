@@ -179,6 +179,7 @@ int runPvpBotExperienceTests(Game&) {
             h.colliders={{{-100,-2,-100},{100,0,100}}};h.ballisticWorld.clear();h.ramps.clear();h.trav.clear();h.bounds={-40,40,-40,40};h.buildCollisionGrid();h.buildNavGrid();
             for(auto& e:h.enemies)if(e.pvpBotId==id)body=&e;
         }
+        h.pvpm.pl.reserve(32); // a second human joins below; these pointers must stay good
         auto* role=h.pvpm.find(id);auto* human=h.pvpm.find(me);
         const bool cast=body&&role&&human&&role->alive&&role->team==INFECTION_INFECTED&&role->infection.kind==INFECTION_SPITTER&&human->team==INFECTION_SURVIVOR;
         check(cast,"one infected bot form is the Spitter");
@@ -217,6 +218,14 @@ int runPvpBotExperienceTests(Game&) {
             stand(spot,2.5f,[&]{return !h.infectionMindControlled(me);});
             form(INFECTION_SCREAMER,25);stand(spot,15,[&]{return f.screamSerial>0;});
             check(f.screamSerial>0&&h.infectionScreamRemaining()>0,"a Screamer bot screams near people");
+            // The swap only takes a human with company, so a second one stands beside the first.
+            {
+                NetPlayer mate;mate.id=9;mate.name="MATE";mate.lastHeard=netSnapshotAge(0);h.net.players().push_back(mate);h.pvpUpdate(.05f);
+                if(auto* p=h.pvpm.find(9)) {
+                    p->team=INFECTION_SURVIVOR;p->alive=p->present=p->connected=true;p->health=100;p->protectUntil=0;p->pos={1.5f,0,0};h.net.applyPvpTeam(9,INFECTION_SURVIVOR);
+                    if(auto* n=h.net.findById(9)){n->x=n->rx=1.5f;n->y=n->ry=0;n->z=n->rz=0;n->alive=true;n->ownerLife=n->pvpLife=p->life;}
+                }
+            }
             form(INFECTION_SWAPPER,30);stand(spot,10,[&]{return f.swap.serial>0;});
             check(f.swap.serial>0,"a Swapper bot starts a swap");
             check(f.selected!=f.kind||f.selected!=INFECTION_SPITTER,"the next life is another form");

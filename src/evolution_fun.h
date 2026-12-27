@@ -25,8 +25,9 @@ const EvoFxDef& evoFxDef(int fx);
 
 // ---- mystery box ----
 enum EvoItemId { EVI_GUN_SKIP, EVI_ARMOR, EVI_COFFEE, EVI_TRIPLE_JUMP, EVI_ENDLESS_AMMO, EVI_BUBBLE, EVI_SPY, EVI_SWAP, EVI_BIG_HEAD, EVI_TINY,
-                 EVI_ICE, EVI_MOON, EVI_JETPACK, EVI_HICCUPS, EVI_CHICKEN, EVI_CONFETTI, EVI_EMPTY,
-                 EVI_ALL_HEADS, EVI_SHUFFLE, EVI_DISCO, EVI_MOON_PARTY, EVI_SLIPPERY, EVI_ALL_TINY, EVI_FAMOUS, EVI_TAX, EVI_COUNT };
+                 EVI_ICE, EVI_MOON, EVI_HICCUPS, EVI_CHICKEN, EVI_CONFETTI, EVI_EMPTY,
+                 EVI_ALL_HEADS, EVI_SHUFFLE, EVI_DISCO, EVI_MOON_PARTY, EVI_SLIPPERY, EVI_ALL_TINY, EVI_FAMOUS, EVI_TAX,
+                 EVI_TURBO, EVI_TRACKER, EVI_BOGO, EVI_SPRING_PARTY, EVI_AMMO_PARTY, EVI_ESPRESSO_PARTY, EVI_HICCUP_PARTY, EVI_COUNT };
 enum EvoItemKind { EVK_GIFT, EVK_JOKE, EVK_TRAP, EVK_PARTY };   // helps the opener / harmless / against the opener / happens to everybody
 struct EvoItem { const char* name; const char* line; int icon, kind, weight, fx; float seconds; };
 const EvoItem& evoItem(int id);
@@ -92,6 +93,7 @@ bool evoFx(const EvoFunState& s,const PvpMatch& m,int id,int fx);
 float evoFxLeft(const EvoFunState& s,const PvpMatch& m,int id,int fx);
 void evoFxGive(EvoFunState& s,const PvpMatch& m,int id,int fx,float seconds);
 
+int evoChickenTarget(const PvpMatch& m,int owner);
 int evoBoxPick(EvoFunState& s,const PvpMatch& m,int opener);           // weighted, never one of the last three
 // One authority step. hop(from,away,out) finds a safe place next to a shy box. Returns the item that opened this step, or -1.
 using EvoHop=std::function<bool(const Vec3&,const Vec3&,Vec3&)>;

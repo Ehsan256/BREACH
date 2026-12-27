@@ -1,6 +1,5 @@
 // What humans fight back with in Infection. The host decides all of it:
-//  - the Bell: four seconds on E take every infected power away for twelve;
-//  - Hunter's Hour: ninety seconds without a loss, and the infected are the prey.
+//  - the Bell: four seconds on E take every infected power away for twelve.
 // Pictures, sounds and screen text are in infection_survival_view.cpp.
 #include "game.h"
 #include "melee_contact.h"
@@ -27,22 +26,6 @@ bool PvpMatch::infectionBellOn() const {
 bool PvpMatch::infectionSilenced(int id) const {
     const auto* p = infectionBellOn() ? find(id) : nullptr;
     return p && p->team == INFECTION_INFECTED;
-}
-
-bool PvpMatch::infectionHourOn() const {
-    return mode == PVP_INFECTION && !over && infection.phase == INFECTION_ACTIVE && t < infection.hour.until;
-}
-
-float PvpMatch::infectionHourIn() const {
-    if (mode != PVP_INFECTION || over || infection.phase != INFECTION_ACTIVE || !(infection.extras & IXR_HOUR) || infectionHourOn()) return -1;
-    const float left = std::max(0.f, INFECTION_HOUR_CALM - (infection.elapsed - infection.hour.calm));
-    return left + 1 > timeLeft ? -1 : left;
-}
-
-bool PvpMatch::infectionLit(int id) const {
-    const auto* p = mode == PVP_INFECTION && !over && infection.phase == INFECTION_ACTIVE ? find(id) : nullptr;
-    return p && p->present && p->connected && p->alive && p->team == INFECTION_INFECTED &&
-        infectionHourOn();
 }
 
 // ---------------------------------------------------------------- the Bell
@@ -161,10 +144,6 @@ void Game::infectionBellToll() {
             shape.request = std::max(shape.request, shape.serial);   // a serial ahead of its request is refused by every client
         }
         p.infection.ambushUntil = 0;
-        if (p.infection.box.live) {   // the Music Box breaks without a flash
-            p.infection.box.live = false;
-            p.infection.box.carrier = 0;
-        }
     }
     round.spit.clear();
     infectionPoisonExposure.clear();
@@ -215,11 +194,4 @@ void Game::infectionSurvivalUpdate(float dt) {
         pvpSyncT = std::min(pvpSyncT, .1f);
     }
 
-    auto& hour = round.hour;
-    if ((round.extras & IXR_HOUR) && pvpm.infectionHourIn() == 0 && pvpm.infectionCount(INFECTION_INFECTED) > 0) {
-        hour.until = pvpm.t + INFECTION_HOUR_SECONDS;
-        hour.calm = round.elapsed + INFECTION_HOUR_SECONDS;
-        ++hour.serial;
-        infectionBroadcastState();
-    }
 }

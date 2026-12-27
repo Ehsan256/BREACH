@@ -74,12 +74,11 @@ ModeGuide modeGuide(int game, int pvp) {
             "Snowballs blind Santa. Throw one before you leave cover."};
         case PVP_INFECTION: return {"Survivors: outlast the clock. Infected: catch everyone.",
             "One player starts infected, and everyone they catch joins them. Infected lives are limited. No explosives. "
-                "A Swapper trades places with you. Each infected has one Music Box (M) that flashes until a human carries it off with E. "
+                "A Swapper trades places with a random human who has company within 20 m, and kills with two claws. Each infected has one Music Box (M) that blinds humans within 20 m, through walls, for the rest of the round; a human can carry it off with E. "
                 "Staying within 10 m weakens your lights, then your nerves. A Shape Shifter kills with one claw, a Harpy with four. "
                 "The last survivor gets 150 HP, endless stamina and a light nobody can put out. "
-                "Humans strike back: hold E on the Bell for 4 seconds and no infected has a power for 12, twice per match. "
-                "Lose nobody for 90 seconds and Hunter's Hour makes the infected glow, slow down and lose two lives per death.",
-            "Keep moving and stay together. Break line of sight on a Swapper. The host sets these rules in Match Rules."};
+                "Humans strike back: hold E on the Bell for 4 seconds and no infected has a power for 12, twice per match.",
+            "Keep moving and stay together, but be ready to be swapped out of your group. The host sets these rules in Match Rules."};
         case PVP_DEATH_RACE: return {"Finish two laps first, or wreck the others.",
             "Four seats in two cars, a driver and a gunner in each. Bots take the seats people leave empty. With three racers everyone gets a car. "
                 + key(ACT_VEHICLE_SWAP) + " swaps seats, " + key(ACT_VEHICLE_OIL) + " drops oil and " + key(ACT_GRIP) + " hooks the car ahead. The gunner holds " + key(ACT_CROUCH) + " to repair.",
@@ -230,7 +229,7 @@ std::string matchLimits(int pvp, int map, const matchset::Config& rules) {
         case PVP_DOM: return first("POINTS");
         case PVP_HP: return first("POINTS") + " / ZONE MOVES EVERY " + std::to_string((int)r.hpRotate) + " S";
         case PVP_SND: return "FIRST TO " + std::to_string(score) + " ROUNDS / " + std::to_string((int)r.sndRound) + " S A ROUND";
-        case PVP_EVOLUTION: return std::to_string(rules.evolutionGunsPerRotation * 2) + " GUNS, THEN THE KATANA / NO TIME LIMIT";
+        case PVP_EVOLUTION: return std::to_string(rules.evolutionGuns) + " GUNS, THEN THE KATANA / NO TIME LIMIT";
         case PVP_CASTEL: return "ONE FLAG WINS / NO TIME LIMIT";
         case PVP_TRAIN: return time;
         case PVP_ROCKET_RIOT: return "MOST KILLS IN " + time;

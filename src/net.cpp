@@ -1,3 +1,4 @@
+#include "charge_weapon.h"
 #include "weapon_roster.h"
 #define WIN32_LEAN_AND_MEAN
 #include "net.h"
@@ -779,7 +780,7 @@ void Net::configureSession(int map,bool coop,int zombie,int mode,int pvp,int dif
     const int capacity=raceSession?4:rules.maxPlayers;
     if(raceSession)bots=0;
     setMaxPlayers(capacity);
-    int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0)|(rules.evolutionChaos?32:0)|(rules.evolutionDogs?256:0)|((pvpEvolutionGunCount(rules.evolutionGunsPerRotation)-20)/10<<6);
+    int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0)|(rules.evolutionChaos?32:0)|(rules.evolutionDogs?256:0)|(pvpEvolutionGunCount(rules.evolutionGuns)<<9);
     flags|=(std::clamp(rules.christmasStageSelection,-1,2)+1)<<9;
     flags|=(std::clamp(rules.infectionPreset,0,2)<<11)|(rules.infectionRescue?0x2000:0)|(std::clamp(rules.infectionRespawns,0,20)<<14)|((~rules.infectionPowers&3)<<19)|((~rules.evolutionFun()&15)<<26); // powers and Evolution fun rules travel as off-masks
     std::string body=std::to_string(map)+" "+std::to_string(coop)+" "+std::to_string(zombie)+" "+std::to_string(mode)+" "+std::to_string(pvp)+" "+std::to_string(difficulty)+" "+std::to_string(bots)+" "+std::to_string(started)+" "+std::to_string(capacity)+" "+std::to_string(rules.roundSeconds)+" "+std::to_string(rules.freezeSeconds)+" "+std::to_string(flags)+" "+std::to_string(std::max(matchset::STAMINA_NONE,std::min(matchset::STAMINA_INFINITE,rules.stamina)))+" "+std::to_string(rules.infectionExtras&31);
@@ -1517,7 +1518,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags,&stamina,&extras)!=15||extras<0||extras>255||stamina<matchset::STAMINA_NONE||stamina>matchset::STAMINA_INFINITE||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>3||mode<0||mode>5||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>0x3fffffff||((flags>>14)&31)>20||(flags&192)==192||((flags>>11)&3)==3)return;
         if(!requireMap(map))return;
         sessionRevision=rev;m_map=map;m_coop=coop;m_zombie=zombie;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=diff;sessionBots=bots;sessionStarted=started;
-        sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.evolutionChaos=flags&32;sessionRules.evolutionDogs=flags&256;sessionRules.evolutionGunsPerRotation=20+10*((flags>>6)&3);
+        sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.evolutionChaos=flags&32;sessionRules.evolutionDogs=flags&256;sessionRules.evolutionGuns=pvpEvolutionGunCount((flags>>9)&127);
         sessionRules.christmasStageSelection=((flags>>9)&3)-1;
         sessionRules.infectionPreset=(flags>>11)&3;
         sessionRules.infectionRescue=(flags&0x2000)!=0;
@@ -1855,7 +1856,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
                weapon==-1||!acceptArmory(shooter,config))return;
             // HP is a human firearm/knife report. Explosives and air support use host simulation.
             float ceiling=weapon==-2?(head?0.f:55.f):weapon==KNIFE_WEAPON?KNIFE_DAMAGE:netArmoryDamageCeiling(config,head!=0,cleave!=0);   // KNIFE_WEAPON = thrown knife (throwing_knife.h)
-            if(dmg>ceiling+.11f)return; // one-decimal wire rounding
+            if(dmg>ceiling+.11f&&!(isChargeHit(weapon,dmg)&&dmg<=CHARGE_KILL_DAMAGE))return; // one-decimal wire rounding
             if(weapon==KNIFE_WEAPON){const float dx=sender->rx-victim->rx,dz=sender->rz-victim->rz,reach=KNIFE_RANGE+8.f;if(dx*dx+dz*dz>reach*reach)return;}   // a blade cannot cross the map
         }
         if(!blastEligible(shooter,target) || shooter==target || (find(shooter)&&(find(shooter)->gunshipLocked||find(shooter)->antiAirEquipped)))return;

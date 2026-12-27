@@ -19,7 +19,7 @@ int runEvolutionDecoyTests(Game&) {
         g.pvpStart(PVP_EVOLUTION);g.player.pos={0,0,0};g.player.yaw=0;g.player.pitch=0;g.spawnShield=0;
         // Combat assertions below intentionally fire M4 rays; the first stage is
         // randomized now, so choose a reproducible M4 basket for this fixture.
-        unsigned seed=1;while(pvpEvolutionWeapon(0,seed,g.pvpm.evolutionGunsPerRotation)!=0)++seed;
+        unsigned seed=1;while(pvpEvolutionWeapon(0,seed,g.pvpm.evolutionGuns)!=0)++seed;
         g.pvpm.evolutionSeed=seed;g.pvpEvolutionSyncLoadout();
         auto* me=g.pvpm.find(g.pvpLocalId());me->pos={};me->protectUntil=0;me->armor=0;
         g.evoDecoyUpdate(0);g.throwTimer=g.meleeTimer=0;

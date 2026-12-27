@@ -51,7 +51,7 @@ int runEvolutionDogTests(Game&){
     // Normal damage is derived from each registered gun, never supplied by the shooter.
     ready();g.pvpm.find(90)->pos={12,0,-12};g.evoDogsActivate(90,1,1);auto& target=g.evoDogs.owners[90].dogs[0];
     target.pos=target.visual={0,0,-6};target.yaw=0;const Vec3 ro(0,1.5f,0),rd=normalize(Vec3(0,.5f,-6)-ro);
-    auto assign=[&](int weapon){unsigned seed=1;while(pvpEvolutionWeapon(0,seed,g.pvpm.evolutionGunsPerRotation)!=weapon)++seed;g.pvpm.evolutionSeed=seed;g.pvpm.find(local)->evolutionStage=0;g.pvpEvolutionSyncLoadout();g.pvpm.t+=1;};
+    auto assign=[&](int weapon){unsigned seed=1;while(pvpEvolutionWeapon(0,seed,g.pvpm.evolutionGuns)!=weapon)++seed;g.pvpm.evolutionSeed=seed;g.pvpm.find(local)->evolutionStage=0;g.pvpEvolutionSyncLoadout();g.pvpm.t+=1;};
     assign(W_DEAGLE);float distance;const bool intersects=evoDogRay(target,ro,rd,20,distance);const float pistol=WEAPONS[W_DEAGLE].damage*weaponFalloff(WEAPONS[W_DEAGLE],distance);
     check("pistol subtracts its actual weapon damage from 100 HP",intersects&&g.evoDogsHit(local,g.pvpAppliedLife,W_DEAGLE,10,0,ro,rd,20)&&std::fabs(target.health-(100-pistol))<.01f);
     const float health=target.health;check("duplicate pellet and invented weapon cannot damage again",!g.evoDogsHit(local,g.pvpAppliedLife,W_DEAGLE,10,0,ro,rd,20)&&!g.evoDogsHit(local,g.pvpAppliedLife,W_M24,11,0,ro,rd,20)&&target.health==health);
@@ -104,12 +104,12 @@ int runEvolutionDogNetTests(Game&){
     handshake(500);o.net.beginJoin(port,"127.0.0.1","DOG_OBSERVER");handshake(500);
     check("three peers join the actual UDP transport",c.net.status()==NET_READY&&o.net.status()==NET_READY&&h.net.peerCount()==3);
     if(c.net.status()!=NET_READY||o.net.status()!=NET_READY){cleanup();return failed;}
-    h.matchApplied.evolutionDogs=true;h.matchApplied.evolutionGunsPerRotation=30;h.matchApplied.evolutionChaos=false;h.net.configureSession(map->id,false,0,MODE_DEATHMATCH,PVP_EVOLUTION,1,0,true,h.matchApplied);h.pvpStart(PVP_EVOLUTION);
+    h.matchApplied.evolutionDogs=true;h.matchApplied.evolutionGuns=30;h.matchApplied.evolutionChaos=false;h.net.configureSession(map->id,false,0,MODE_DEATHMATCH,PVP_EVOLUTION,1,0,true,h.matchApplied);h.pvpStart(PVP_EVOLUTION);
     auto step=[&](float dt){for(auto* g:{&h,&c,&o}){g->frameTime=dt;g->update(dt);}Sleep(2);};
     auto drain=[&](int ms){DWORD end=GetTickCount()+ms;do{step(0);}while((int)(end-GetTickCount())>0);};
     auto advance=[&](float time){for(int i=0;i<(int)std::ceil(time/.02f);i++)step(.02f);drain(150);};
     advance(.3f);drain(900);
-    check("host recon rule and rotation size replicate without flag overlap",c.evoDogsOn()&&o.evoDogsOn()&&c.matchApplied.evolutionGunsPerRotation==30&&o.matchApplied.evolutionGunsPerRotation==30);
+    check("host recon rule and rotation size replicate without flag overlap",c.evoDogsOn()&&o.evoDogsOn()&&c.matchApplied.evolutionGuns==30&&o.matchApplied.evolutionGuns==30);
     check("all peers receive three dogs and a separate decoy",h.evoDogsCharges()==3&&c.evoDogsCharges()==3&&o.evoDogsCharges()==3&&c.evoDecoyCharges()==1);
     if(!c.evoDogsOn()||c.evoDogsCharges()!=3){cleanup();return failed;}
     const int hid=h.pvpLocalId(),cid=c.pvpLocalId(),oid=o.pvpLocalId();

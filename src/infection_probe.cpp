@@ -42,11 +42,11 @@ void infectionBotView(Game& g,bool air){
     }
 }
 
-// The Bell and Hunter's Hour, seen by a human and (views ending in "-zombie") by an infected.
+// The Bell, seen by a human and (views ending in "-zombie") by an infected.
 void infectionSurvivalView(Game& g,const std::string_view view,Vec3 origin){
-    const bool infected=view.find("-zombie")!=std::string_view::npos,bell=view.substr(0,4)=="bell",hour=view.substr(0,4)=="hour";
+    const bool infected=view.find("-zombie")!=std::string_view::npos,bell=view.substr(0,4)=="bell";
     auto& round=g.pvpm.infection;auto& local=*g.pvpm.find(g.pvpLocalId());
-    round.elapsed=40;g.pvpm.timeLeft=200;round.hour.calm=view=="hour-soon"?-32:40;
+    round.elapsed=40;g.pvpm.timeLeft=200;
     g.infectionPreference=INFECTION_KNIGHTMARE;g.gameTime=std::max(g.gameTime,20.f);
     static float base=0;static std::string shown;if(shown!=view){shown=view;base=g.pvpm.t;}
     if(bell&&round.bell.placed){
@@ -64,10 +64,6 @@ void infectionSurvivalView(Game& g,const std::string_view view,Vec3 origin){
         p.team=zombie?INFECTION_INFECTED:INFECTION_SURVIVOR;g.net.applyPvpTeam(id,p.team);p.infection.kind=p.infection.selected=kind;p.pos=at;p.protectUntil=0;
         n.x=n.rx=at.x;n.y=n.ry=at.y;n.z=n.rz=at.z;n.yaw=n.rYaw=yaw;n.ownerLife=n.pvpLife=p.life;n.skin=1;n.weapon=W_M4;};
     for(int id=2;id<=8;++id)put(id,id!=4&&id!=5,INFECTION_RUNNER,origin+Vec3(float(id),0,25),PI);
-    if(hour){
-        put(2,true,INFECTION_RUNNER,origin+Vec3(-1.3f,0,-4.2f),PI);put(3,true,INFECTION_HARPY,origin+Vec3(1.2f,0,-4.6f),PI);put(6,true,INFECTION_RUNNER,origin+Vec3(5,0,-26),PI);
-        if(view!="hour-soon"){round.hour.serial=1;round.hour.until=g.pvpm.t+11;}
-    }
     if(bell){
         if(view=="bell-ring"||view=="bell-ring-zombie"||view=="bell-ring-team"){
             const int who=view=="bell-ring"?local.id:4;if(who==4)put(4,false,0,round.bell.pos+Vec3(to.z,0,-to.x)*(1.3f/std::max(.1f,length(to))),g.player.yaw+PI*.5f);

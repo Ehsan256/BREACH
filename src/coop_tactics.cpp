@@ -39,7 +39,7 @@ bool Game::coopTacticsRequest(int id,const std::string& line) {
         auto it=std::find_if(s.builds.begin(),s.builds.end(),[&](const tactics::Build& b){return b.id==item&&b.kind==2;});
         if(it==s.builds.end())return false;
         s.rate[id]=s.clock+std::max(.08f,60.f/WEAPONS[weapon].rpm);
-        it->hp=std::max(0.f,it->hp-WEAPONS[weapon].damage*chargeShotMul(id,weapon)*std::max(1,WEAPONS[weapon].pellets)*(waveScaling?zbal::gunWaveScale(wave):1.f)*pveDamageMul());
+        it->hp=std::max(0.f,it->hp-WEAPONS[weapon].damage*std::max(1,WEAPONS[weapon].pellets)*(waveScaling?zbal::gunWaveScale(wave):1.f)*pveDamageMul());
         coopTacticsSync(true);return true;
     }
     if(s.clock<s.rate[id])return false;s.rate[id]=s.clock+.65f;

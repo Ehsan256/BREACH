@@ -112,8 +112,8 @@ extern constexpr WeaponDef WEAPONS[] = {
     { "VIPER 9", 20, 100, 200, 21.0f, 1000.0f, true, deg2rad(2.4f), deg2rad(0.45f), 1.42f, 0.62f, 110.0f, 66.0f, 0, 1, 0, 9.0f, 28.0f, 0.46f, 1.6f, 0.72f },
     // Three-round burst rifle: the first round of the second burst kills (~290 ms), two bursts always do.
     { "TRIAD 5.56", 30, 120, 240, 28.0f, 950.0f, true, deg2rad(2.0f), deg2rad(0.14f), 1.98f, 0.92f, 280.0f, 58.0f, 0, 1, 1, 38.0f, 140.0f, 0.68f, 2.0f, 0.72f },
-    // Charge rifle: this is the damage of a full 0.75 s charge, a tap does a third (charge_weapon.h).
-    { "HELION", 18, 72, 144, 78.0f, 333.0f, false, deg2rad(2.6f), deg2rad(0.10f), 1.98f, 1.55f, 420.0f, 54.0f, 0, 1, 1, 45.0f, 180.0f, 0.70f, 2.0f, 0.80f },
+    // Automatic rifle. In PvP a right-click charge fires a shot that always kills (charge_weapon.h).
+    { "HELION", 30, 120, 240, 30.0f, 600.0f, true, deg2rad(2.4f), deg2rad(0.12f), 1.98f, 1.0f, 420.0f, 54.0f, 0, 1, 1, 40.0f, 150.0f, 0.70f, 2.0f, 0.80f },
     // Bouncing 40 mm rounds on a short fuse (weaponLauncherProfile).
     { "SKIPJACK 40", 3, 15, 30, 330.0f, 85.0f, false, deg2rad(3.4f), deg2rad(0.70f), 2.12f, 2.10f, 180.0f, 60.0f, 2, 1, 1, 25.0f, 100.0f, 0.70f, 1.0f, 1.0f }
 };

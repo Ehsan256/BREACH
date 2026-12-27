@@ -18,20 +18,16 @@ static int playableEvolutionGuns() {
 int runPvpEvolutionTests(Game& testGame) {
     int passed=0,failed=0;
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[evolutiontest] %s %s",ok?"PASS":"FAIL",name);};
-    bool completeRemixes=true,freshSecond=true;std::set<int> available;
-    for(unsigned seed=1;seed<=128;seed++)for(int count:{20,30,40}) {
+    bool completeRemixes=true,fresh=true;std::set<int> available;
+    for(unsigned seed=1;seed<=128;seed++)for(int count:{1,20,40,80}) {
         std::set<int> match;
-        for(int round=0;round<PVP_EVOLUTION_ROTATIONS;round++){
-            std::set<int> rotation;
-            for(int i=0;i<count;i++){int w=pvpEvolutionWeapon(round*count+i,seed,count);
-                completeRemixes&=w>=0&&w<WEAPON_COUNT&&w!=W_KATANA&&rotation.insert(w).second;available.insert(w);match.insert(w);}
-        }
-        freshSecond&=(int)match.size()==std::min(playableEvolutionGuns(),PVP_EVOLUTION_ROTATIONS*count);
+        for(int i=0;i<count;i++){int w=pvpEvolutionWeapon(i,seed,count);
+            completeRemixes&=w>=0&&w<WEAPON_COUNT&&w!=W_KATANA;available.insert(w);match.insert(w);}
+        if(count<=40)fresh&=(int)match.size()==count;
         completeRemixes&=pvpEvolutionWeapon(pvpEvolutionStageCount(count)-1,seed,count)==W_KATANA;
     }
-    check("128 deterministic remixes preserve two unique gun rotations and final Katana",completeRemixes);
-    check("the second rotation repeats a gun only when the pool has run out, so the default match has forty different guns",
-          freshSecond&&PVP_EVOLUTION_ROTATIONS*20==40&&playableEvolutionGuns()>=40);
+    check("128 deterministic remixes of any length end on the Katana",completeRemixes);
+    check("the first forty guns are all different",fresh);
     bool trimmed=true;int eligible=0;
     for(int w=0;w<WEAPON_COUNT;w++){eligible+=pvpEvolutionGunEligible(w);trimmed&=pvpEvolutionGunEligible(w)==(available.count(w)!=0);}
     check("random baskets cover exactly the trimmed roster, enough for forty unique guns",trimmed&&eligible>=40&&(int)available.size()==eligible);

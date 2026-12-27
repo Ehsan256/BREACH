@@ -6,7 +6,7 @@
 #include <sstream>
 
 // Shared parts of the Swapper, Music Box, camping and last-survivor rules:
-// the per-tick driver, aiming, standing room, host relocation and the G input.
+// the per-tick driver, standing room, host relocation and the G input.
 namespace {
 bool living(const PvpPlayer* p){return p&&p->present&&p->connected&&p->alive&&p->health>0;}
 bool casts(const PvpPlayer* p){
@@ -39,6 +39,7 @@ void Game::infectionExtrasUpdate(float dt){
         infectionSwapUpdate();
         infectionBoxUpdate();
         infectionSurvivalUpdate(dt);
+        infectionBurstUpdate();
         if(active){
             infectionBotAbilities();
             // The last survivor's flares recharge: a burnt-out one gives its charge back.
@@ -57,12 +58,8 @@ void Game::infectionExtrasUpdate(float dt){
     auto& f=infectionCast;
     const int life=local?local->life:0;
     if(f.epoch!=pvpm.epoch||f.life!=life){f={};f.epoch=pvpm.epoch;f.life=life;}
-    if(!active||!casts(local)){f.waiting=false;f.preview=0;return;}
+    if(!active||!casts(local)){f.waiting=false;return;}
     if(f.waiting&&(local->infection.swap.request>=f.request||gameTime-f.sentAt>1.5f))f.waiting=false;
-    if(gameTime>=f.scanAt){
-        f.scanAt=gameTime+.08f;
-        f.preview=infectionAimedHuman(local->id,player.yaw,player.pitch,INFECTION_SWAP_RANGE);
-    }
 }
 
 void Game::infectionCampUpdate(){
@@ -110,7 +107,7 @@ int Game::infectionPhantomKind(int id,bool plain) const {
     int kinds[INFECTION_CLASS_COUNT],count=0;
     for(const auto& p:pvpm.pl)if(p.present&&p.connected&&p.team==INFECTION_INFECTED&&!infectionShapeHuman(p.id)){
         const int kind=p.infection.kind;
-        const bool simple=kind==INFECTION_RUNNER||kind==INFECTION_SPITTER||kind==INFECTION_BRUTE;
+        const bool simple=kind==INFECTION_RUNNER||kind==INFECTION_SPITTER||kind==INFECTION_BRUTE||kind==INFECTION_PUTRID;
         if((simple||(!plain&&(kind==INFECTION_SCREAMER||kind==INFECTION_TELEPORTER||kind==INFECTION_SWAPPER)))&&
            std::find(kinds,kinds+count,kind)==kinds+count)kinds[count++]=kind;
     }
@@ -166,47 +163,36 @@ Vec3 Game::infectionHostBody(int id) const {
     const auto* p=pvpm.find(id);return p?p->pos:Vec3();
 }
 
-int Game::infectionAimedHuman(int id,float yaw,float pitch,float range) const {
-    const auto* actor=pvpm.find(id);
-    if(!infectionOn()||!living(actor)||actor->team!=INFECTION_INFECTED)return 0;
-    // The host judges accepted positions; a client previews what it sees.
-    auto body=[&](int who){return net.isHost()?infectionHostBody(who):infectionSeenBody(who);};
-    const Vec3 eye=body(id)+Vec3(0,1.5f,0);
-    const Vec3 aim(-std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch));
-    int best=0;float score=1e10f;
-    for(const auto& p:pvpm.pl)if(living(&p)&&p.team==INFECTION_SURVIVOR){
-        const Vec3 feet=body(p.id);
-        const auto* owner=net.findById(p.id);
-        const bool low=p.id==pvpLocalId()?player.crouched:owner&&(owner->presentation.flags&WP_CROUCH);
-        const float top=low?1.15f:1.65f;
-        for(float y:{.45f,(top+.45f)*.5f,top}){
-            const Vec3 delta=feet+Vec3(0,y,0)-eye;
-            const float distance=length(delta),along=dot(delta,aim);
-            if(along<=.15f||distance<.01f||distance>range)continue;
-            const float miss=length(delta-aim*along),radius=.40f+along*.004f;
-            if(miss>radius)continue;
-            float hit=0;Vec3 normal;
-            if(rayBallistic(eye,delta/distance,std::max(0.f,distance-.12f),hit,normal))continue;
-            const float candidate=miss/radius+distance*.00001f;
-            if(candidate<score){score=candidate;best=p.id;}
-        }
-    }
-    return best;
-}
-
-bool Game::infectionStandingRoom(const Vec3& from,Vec3& at) const {
+// precise: `at` is where somebody stands right now (the Swapper). They may be pressed against a wall, so the
+// body is a touch slimmer, any nudge is a few centimetres, and nothing may lie between it and the old spot.
+bool Game::infectionStandingRoom(const Vec3& from,Vec3& at,bool precise) const {
+    const float hull=precise?.30f:.34f;
     auto fits=[&](Vec3& spot){
-        const float floor=groundHeightAt(spot.x,spot.z,.34f,spot.y+.05f,.45f);
+        const float floor=groundHeightAt(spot.x,spot.z,hull,spot.y+.05f,.45f);
         if(spot.y-floor>.65f)return false; // a jump or a fall in progress is not a place to arrive
         spot.y=floor;
         Vec3 bounded=spot;clampToWorld(bounded);
         if(length2(bounded-spot)>.0001f||trav.deepAt(spot.x,spot.z,spot.y))return false;
         for(const auto& kill:trav.kills)if(kill.box.contains(spot+Vec3(0,.05f,0)))return false;
         if(mapIndex==trainMapId()&&(spot.y<1.1f||std::fabs(spot.x)>7.6f||spot.z<TrainLayout::front||spot.z>TrainLayout::rear))return false;
-        return !circleBlocked(spot.x,spot.z,spot.y,.34f,1.8f,0)&&ceilingHeightAt(spot.x,spot.z,.34f,spot.y+.05f)-spot.y>=1.82f;
+        return !circleBlocked(spot.x,spot.z,spot.y,hull,1.8f,precise?.05f:0.f)&&ceilingHeightAt(spot.x,spot.z,hull,spot.y+.05f)-spot.y>=1.82f;
     };
     Vec3 exact=at;
     if(fits(exact)){at=exact;return true;}
+    if(precise){
+        for(float reach:{.08f,.16f,.24f,.32f,.40f})for(int i=0;i<16;++i){
+            const float angle=i*PI/8;
+            Vec3 spot=at+Vec3(std::sin(angle),0,std::cos(angle))*reach;
+            if(!fits(spot))continue;
+            bool clear=true;
+            for(float height:{.3f,1.f,1.6f}){ // checked both ways: a ray that starts inside a wall can miss it
+                const Vec3 a=at+Vec3(0,height,0),b=spot+Vec3(0,height,0);const float span=length(b-a);float hit=0;Vec3 normal;
+                if(span>.01f&&(rayBallistic(a,(b-a)/span,span,hit,normal)||rayBallistic(b,(a-b)/span,span,hit,normal)||!lineOfSight(a,b))){clear=false;break;}
+            }
+            if(clear){at=spot;return true;}
+        }
+        return false;
+    }
     // Small nudges off a wall or ledge, trying the side towards `from` first.
     const Vec3 toward(from.x-at.x,0,from.z-at.z);
     const float base=length2(toward)>.0001f?std::atan2(toward.x,toward.z):0.f;
@@ -292,12 +278,11 @@ void Game::infectionCastInput(){
     if((f.waiting&&gameTime-f.sentAt<1.2f)||gameTime-f.sentAt<.2f)return;
     f.request=std::max(f.request,p->infection.swap.request)+1;
     f.waiting=true;f.sentAt=gameTime;f.feedbackUntil=gameTime+1.8f;
-    const int yaw=int(std::lround(std::remainder(player.yaw,2*PI)*1000)),pitch=int(std::lround(clampf(player.pitch,-1.52f,1.52f)*1000));
     if(net.isHost()){
-        infectionSwapAction(p->id,pvpm.epoch,p->life,yaw,pitch,f.request);
+        infectionSwapAction(p->id,pvpm.epoch,p->life,f.request);
         f.waiting=false;
-    }else net.sendModeInput("MI IF "+std::to_string(pvpm.epoch)+" "+std::to_string(p->life)+" Y "+
-        std::to_string(yaw)+" "+std::to_string(pitch)+" "+std::to_string(f.request));
+    }else net.sendModeInput("MI IF "+std::to_string(pvpm.epoch)+" "+std::to_string(p->life)+" Y 0 0 "+
+        std::to_string(f.request));
 }
 
 std::string Game::infectionCastLabel(const PvpPlayer& p) const {
@@ -307,14 +292,14 @@ std::string Game::infectionCastLabel(const PvpPlayer& p) const {
     if(current&&s.until>pvpm.t)return "SWAPPING...";
     if(left<=0)return "SWAPS SPENT / REFILLS NEXT LIFE";
     if(s.ready>pvpm.t)return "SWAP READY IN "+std::to_string(int(std::ceil(s.ready-pvpm.t)))+"s";
-    return key+" SWAP / "+std::to_string(left)+" LEFT";
+    return key+" RANDOM SWAP / "+std::to_string(left)+" LEFT";
 }
 
 void Game::infectionExtrasPresent(){
     if(!infectionOn()||pvpm.over)return;
     infectionSwapPresent();
     infectionBoxPresent();
-    infectionSurvivalPresent();
+    infectionSurvivalPresent();infectionBurstPresent();
     const int me=pvpLocalId();
     const bool tooLong=pvpm.infectionCampTime(me)>=INFECTION_CAMP_START&&(pvpm.infection.extras&IXR_CAMP_LIGHTS);
     if(!tooLong)infectionCampNotice=0;
@@ -341,6 +326,7 @@ void Game::infectionExtrasDraw(){
     if(!infectionOn())return;
     infectionBoxDraw();
     infectionSurvivalDraw();
+    infectionBurstDraw();
 }
 
 void Game::infectionExtrasHud(){

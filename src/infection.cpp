@@ -20,7 +20,8 @@ const InfectionClassDef& infectionClassDef(int kind) {
         {"CEILING STALKER",120,1.18f,40,.85f,.28f,.55f,XC_HUNTER},
         {"MIND CONTROLLER",140,.96f,40,1.f,.38f,.64f,XC_CHOIR},
         {"SHAPE SHIFTER",125,1.08f,700,.9f,.32f,.58f,XC_CHOIR},
-        {"SWAPPER",150,1.25f,45,.95f,.34f,.60f,XC_CHOIR}
+        {"SWAPPER",150,1.25f,50,.95f,.34f,.60f,XC_CHOIR},
+        {"PUTRID",150,1.45f,25,.75f,.34f,.56f,XC_SPITTER}
     };
     return forms[clampInt(kind,0,INFECTION_CLASS_COUNT-1)];
 }
@@ -279,14 +280,14 @@ float PvpMatch::infectionSpeed(int id) const {
     if(infectionStunned(id))return 0;
     float power = 1;
     if(p&&p->team==INFECTION_INFECTED) {
-        if(infectionHourOn())power=INFECTION_HOUR_SPEED;
     }
     if(p&&p->alive&&p->team==INFECTION_INFECTED&&p->infection.kind==INFECTION_SHAPE_SHIFTER&&
         p->infection.shape.human&&p->infection.shape.life==p->life&&p->infection.shape.serial>0)return INFECTION_SHAPE_SPEED*power;
     const auto& config = infectionConfig();
     float speed = 1;
     if (p && p->team == INFECTION_INFECTED)
-        speed = infectionClassDef(p->infection.kind).speed * (id == infection.first ? config.openingSpeed/config.infectedSpeed : 1.f);
+        speed = infectionSilenced(id) && (p->infection.kind == INFECTION_RUNNER || p->infection.kind == INFECTION_HARPY || p->infection.kind == INFECTION_PUTRID) ? 1.f // the Bell: no quicker than a human
+            : infectionClassDef(p->infection.kind).speed * (id == infection.first ? config.openingSpeed/config.infectedSpeed : 1.f);
     else if (id == infection.last) speed = config.lastSpeed;
     if (p && p->team == INFECTION_SURVIVOR && infectionCarriedBox(id)) speed *= INFECTION_BOX_SPEED;
     return speed * power * (infection.event == INFECTION_HUNT_SURGE && p && p->team == INFECTION_INFECTED ? 1.12f : 1.f);
@@ -373,7 +374,6 @@ PvpKillResult PvpMatch::infectionKill(int killer, PvpPlayer& victim, int weapon)
             }
         }
         victim.team = INFECTION_INFECTED;
-        infection.hour.calm = std::max(infection.hour.calm, infection.elapsed);
         ++infection.conversion;
         infection.convertedId = victim.id;
     } else {
@@ -394,10 +394,6 @@ PvpKillResult PvpMatch::infectionKill(int killer, PvpPlayer& victim, int weapon)
         if (victim.infection.respawnsUsed < infection.respawnLimit) {
             ++victim.infection.respawnsUsed;
             ++infection.ticketsUsed;
-            if (infectionHourOn() && victim.infection.respawnsUsed < infection.respawnLimit) { // this death costs two lives
-                ++victim.infection.respawnsUsed;
-                ++infection.ticketsUsed;
-            }
             victim.infection.reinforcement = true;
             victim.infection.entrance = 0;
             deploy = true;

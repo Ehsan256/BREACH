@@ -15,27 +15,28 @@ bool pvpEvolutionGunEligible(int weapon) {
 }
 
 namespace {
-std::array<int,PVP_EVOLUTION_MAX_STAGES> evolutionOrder(unsigned seed,int count=20) {
+// Two shuffled baskets of 40: the first 40 guns are all different, a longer ladder brings some back.
+std::array<int,PVP_EVOLUTION_MAX_STAGES> evolutionOrder(unsigned seed,int count=PVP_EVOLUTION_DEFAULT_GUNS) {
     count=pvpEvolutionGunCount(count);
+    constexpr int BASKET=PVP_EVOLUTION_MAX_GUNS/2;
     std::array<int,PVP_EVOLUTION_MAX_STAGES> order;order.fill(W_KATANA);
     std::array<bool,WEAPON_COUNT> used{};
-    for(int rotation=0;rotation<PVP_EVOLUTION_ROTATIONS;rotation++) {
+    for(int basket=0;basket<2;basket++) {
         std::array<int,WEAPON_COUNT> pool{};int n=0;
         for(int weapon=0;weapon<WEAPON_COUNT;weapon++)if(pvpEvolutionGunEligible(weapon))pool[n++]=weapon;
         // Independent deterministic streams; never consume combat/bot RNG.
-        unsigned rng=(seed?seed:0x9e3779b9u)^(0x85ebca6bu*(rotation+1));
+        unsigned rng=(seed?seed:0x9e3779b9u)^(0x85ebca6bu*(basket+1));
         // Mix all seed bits before choosing a swap. Taking the low bits of
         // an LCG directly biased larger append-only IDs out of short baskets.
         auto draw=[&](){rng+=0x9e3779b9u;unsigned z=rng;
             z=(z^(z>>16))*0x21f0aaadu;z=(z^(z>>15))*0x735a2d97u;return z^(z>>15);};
         for(int i=n-1;i>0;i--)std::swap(pool[i],pool[draw()%unsigned(i+1)]);
-        // Guns the match has not seen yet come first, so two rotations of 20 are 40 different guns.
-        // A longer rotation runs out of them and fills up with repeats, mixed in among the new guns.
+        // Guns the match has not seen yet come first.
         std::stable_partition(pool.begin(),pool.begin()+n,[&](int weapon){return !used[weapon];});
         const int fresh=(int)std::count_if(pool.begin(),pool.begin()+n,[&](int weapon){return !used[weapon];});
-        if(fresh<count)for(int i=count-1;i>0;i--)std::swap(pool[i],pool[draw()%unsigned(i+1)]);
-        if(rotation&&pool[0]==order[rotation*count-1])std::swap(pool[0],pool[1]);
-        for(int i=0;i<count;i++){order[rotation*count+i]=pool[i];used[pool[i]]=true;}
+        if(fresh<BASKET)for(int i=BASKET-1;i>0;i--)std::swap(pool[i],pool[draw()%unsigned(i+1)]);
+        if(basket&&pool[0]==order[BASKET-1])std::swap(pool[0],pool[1]);
+        for(int i=0;i<BASKET;i++){const int at=basket*BASKET+i;if(at<count)order[at]=pool[i];used[pool[i]]=true;}
     }
     return order;
 }
@@ -45,7 +46,7 @@ int pvpEvolutionWeapon(int stage) {
     return pvpEvolutionWeapon(stage,0);
 }
 int pvpEvolutionWeapon(int stage,unsigned seed) {
-    return pvpEvolutionWeapon(stage,seed,20);
+    return pvpEvolutionWeapon(stage,seed,PVP_EVOLUTION_DEFAULT_GUNS);
 }
 int pvpEvolutionWeapon(int stage,unsigned seed,int count) {
     count=pvpEvolutionGunCount(count);

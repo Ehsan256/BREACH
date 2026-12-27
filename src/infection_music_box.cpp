@@ -294,7 +294,7 @@ void Game::infectionBoxUpdate() {
     for (auto& p : pvpm.pl) {
         auto& box = p.infection.box;
         if (!box.live) continue;
-        if (!running || !infectionBoxAllowed()) { // last survivor or round over: it breaks without flashing
+        if (!running) { // nothing else destroys it
             box.live = false;
             box.carrier = 0;
             infectionBroadcastState();
@@ -319,13 +319,12 @@ void Game::infectionBoxUpdate() {
             if (!e.alive || !living(bot) || bot->team != INFECTION_SURVIVOR) continue;
             const Vec3 head = e.pos + Vec3(0, 1.6f, 0);
             const float d = length(head - at);
-            if (d >= INFECTION_BOX_RANGE || !(bot->id == box.carrier || lineOfSight(at, head))) continue;
+            if (d >= INFECTION_BOX_RANGE) continue;
             const float blind = 1 + 2*(1 - d/INFECTION_BOX_RANGE);
             e.blindT = std::max(e.blindT, blind);
             e.reaction = std::max(e.reaction, blind);
         }
-        // The third flash breaks it; a broken box has no carrier.
-        if (++box.flashes >= INFECTION_BOX_FLASHES) { box.live = false; box.carrier = 0; }
+        if (box.flashes < INFECTION_BOX_FLASHES) ++box.flashes;
         infectionBroadcastState();
     }
 }
@@ -390,7 +389,7 @@ void Game::infectionBoxFlash(const Vec3& pos) {
     const float distance = held ? .5f : length(eye - pos);
     if (distance >= INFECTION_BOX_RANGE) return;
     const float facing = held ? 1.f : dot(normalize(pos - eye), cameraForward(false));
-    const bool sight = held || distance < .6f || lineOfSight(pos, eye);
+    const bool sight = true; // it blinds through walls
     // The frag flashbang's curve, stretched to this box's range.
     float blind = flashPlayerBlind(distance*FLASH_RADIUS/INFECTION_BOX_RANGE, facing, sight);
     if (blind <= 0) return;
@@ -402,6 +401,29 @@ void Game::infectionBoxFlash(const Vec3& pos) {
 void Game::infectionBoxPresent() {
     if (!infectionOn()) return;
     const Vec3 eye = cameraPos(), right = cameraRight();
+    // Nobody is there: footsteps circling closer and a growl, for a human near a playing box.
+    const auto* me = pvpm.find(pvpLocalId());
+    bool isNear = false;
+    if (living(me) && me->team == INFECTION_SURVIVOR && !pvpm.over && pvpm.infection.phase == INFECTION_ACTIVE)
+        for (const auto& p : pvpm.pl)
+            isNear |= p.infection.box.live && pvpm.t >= p.infection.box.landed() && length(infectionBoxPos(p) - eye) < INFECTION_BOX_RANGE;
+    if (isNear) {
+        static float stepAt = 0, growlAt = 0, angle = 0, dist = 0;
+        static int steps = 0;
+        if (stepAt > gameTime + 10) stepAt = growlAt = 0; // the clock restarted
+        if (gameTime >= stepAt) {
+            if (steps <= 0) { steps = 6; angle = rndRange(0, 2*PI); dist = 7; stepAt = gameTime + rndRange(.8f, 2.f); }
+            else {
+                audio.playAt(SND_ENEMY_STEP, eye + Vec3(std::sin(angle)*dist, -1.5f, std::cos(angle)*dist), eye, right, .9f, rndRange(.75f, .95f));
+                --steps; angle += .18f; dist -= .9f; stepAt = gameTime + .42f;
+            }
+        }
+        if (gameTime >= growlAt) {
+            growlAt = gameTime + rndRange(2.5f, 5.f);
+            const float a = rndRange(0, 2*PI);
+            audio.playAt(SND_ZOMBIE_GROWL, eye + Vec3(std::sin(a)*4, 0, std::cos(a)*4), eye, right, .85f, rndRange(.7f, 1.05f));
+        }
+    }
     for (const auto& p : pvpm.pl) {
         const auto& box = p.infection.box;
         auto& seen = infectionExtrasSeen[p.id];

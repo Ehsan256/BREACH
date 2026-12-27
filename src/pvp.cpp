@@ -234,7 +234,7 @@ PvpSpawnResult pvpPickSpawn(const PvpRules& r, int mode, int team, const std::ve
 // ---------------------------------------------------------------------------------------------------------------------
 bool PvpMatch::start(const PvpRules& r, int m) {
     if (!r.supports(m)) return false;
-    evolutionGunsPerRotation=pvpEvolutionGunCount(evolutionGunsPerRotation);
+    evolutionGuns=pvpEvolutionGunCount(evolutionGuns);
     evolutionSeed=m==PVP_EVOLUTION?pvpEvolutionNextSeed(evolutionSeed):0;
     evolutionShuffle=0;evolutionShuffleFrom=evolutionShuffleUntil=0;evolutionSlaps.clear();
     std::vector<PvpPlayer> keep;     // players survive a restart, stats do not
@@ -325,7 +325,7 @@ void PvpMatch::riotTick(float dt,const PvpLosFn& los) {
     if(!infiniteWarmup)timeLeft=std::max(0.f,timeLeft-dt);
     checkEnd();
 }
-int PvpMatch::evolutionWeapon(int stage) const { return pvpEvolutionWeapon(stage,evolutionSeed,evolutionGunsPerRotation); }
+int PvpMatch::evolutionWeapon(int stage) const { return pvpEvolutionWeapon(stage,evolutionSeed,evolutionGuns); }
 int PvpMatch::evolutionGun(const PvpPlayer& p) const {
     if(evolutionShuffle>0&&t>=evolutionShuffleFrom&&t<evolutionShuffleUntil&&p.evolutionStage<evolutionStageCount()-1)
         return pvpEvolutionShuffleGun(evolutionSeed,evolutionShuffle,p.id);
@@ -360,7 +360,7 @@ float PvpMatch::evolutionRushScale(int id) const {
     const auto* p=find(id);
     const float age=p?t-p->evolution.eventAt:99.f;
     return active&&!over&&mode==PVP_EVOLUTION&&p&&p->present&&p->alive&&p->health>0&&
-        p->evolution.combo>0&&p->evolution.event>0&&age>=0&&age<2.f?1.2f:1.f;
+        p->evolution.combo>=PVP_EVOLUTION_MOMENTUM&&p->evolution.event>0&&age>=0&&age<2.f?1.2f:1.f;
 }
 PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     PvpKillResult kr;
@@ -726,7 +726,7 @@ PvpSnapshot PvpMatch::snapshot() const {
     s.epoch=epoch;
     s.infection = infection;
     s.evolutionSeed=evolutionSeed;
-    s.evolutionGunsPerRotation=evolutionGunsPerRotation;
+    s.evolutionGuns=evolutionGuns;
     s.mode = mode; s.over = over; s.winnerTeam = winnerTeam; s.winnerPlayer = winnerPlayer; s.t = t; s.timeLeft = timeLeft;
     s.teamScore[0] = teamScore[0]; s.teamScore[1] = teamScore[1];
     s.castleCarrier[0]=castleCarrier[0]; s.castleCarrier[1]=castleCarrier[1];
@@ -753,11 +753,11 @@ void PvpMatch::apply(const PvpSnapshot& s) {
     // The host selects one ladder per epoch. A client with seed zero has not
     // adopted its first authoritative ladder yet (a spawn grant may arrive
     // first); established rounds never reinterpret earned stages as new guns.
-    if(sameEvolution&&evolutionSeed&&(s.evolutionSeed!=evolutionSeed||s.evolutionGunsPerRotation!=evolutionGunsPerRotation))return;
+    if(sameEvolution&&evolutionSeed&&(s.evolutionSeed!=evolutionSeed||s.evolutionGuns!=evolutionGuns))return;
     epoch=s.epoch;
     infection = s.infection;infection.snapshotClock=s.t;
     evolutionSeed=s.evolutionSeed;
-    evolutionGunsPerRotation=s.evolutionGunsPerRotation;
+    evolutionGuns=s.evolutionGuns;
     mode = clampInt(s.mode, 0, PVP_COUNT - 1);
     over = s.over; winnerTeam = s.winnerTeam; winnerPlayer = s.winnerPlayer; t = s.t; timeLeft = s.timeLeft;
     teamScore[0] = s.teamScore[0]; teamScore[1] = s.teamScore[1];
@@ -801,7 +801,7 @@ std::string pvpEncodeState(const PvpSnapshot& s) {
     for (auto& p : s.pl) o << ' ' << p.id << ' ' << p.team << ' ' << p.kills << ' ' << p.deaths << ' ' << p.score << ' ' << (p.alive ? 1 : 0) << ' ' << (int)std::lround(p.protect * 10.0f) << ' ' << (int)std::ceil(p.respawn*100.f) << ' ' << p.life << ' ' << p.evolutionStage;
     o << ' ' << s.castleCarrier[0] << ' ' << s.castleCarrier[1];
     if(s.mode==PVP_EVOLUTION) {
-        o << " EV " << s.evolutionSeed << ' ' << s.evolutionGunsPerRotation;
+        o << " EV " << s.evolutionSeed << ' ' << s.evolutionGuns;
         for(const auto& p:s.pl) {
             const auto& e=p.evolution;
             o << ' ' << e.deathsAtStage << ' ' << e.combo << ' ' << e.event << ' ' << e.flags
@@ -843,14 +843,14 @@ bool pvpDecodeState(const char* line, PvpSnapshot& out) {
     }
     if(s.mode==PVP_EVOLUTION) {
         std::string extension;unsigned long long seed=0;
-        if(!(in>>extension>>seed>>s.evolutionGunsPerRotation)||extension!="EV"||seed==0||seed>0x7fffffffu)return false;
-        if(s.evolutionGunsPerRotation!=20&&s.evolutionGunsPerRotation!=30&&s.evolutionGunsPerRotation!=40)return false;
-        for(const auto& p:s.pl)if(p.evolutionStage>=pvpEvolutionStageCount(s.evolutionGunsPerRotation)||p.score>pvpEvolutionStageCount(s.evolutionGunsPerRotation))return false;
+        if(!(in>>extension>>seed>>s.evolutionGuns)||extension!="EV"||seed==0||seed>0x7fffffffu)return false;
+        if(s.evolutionGuns<1||s.evolutionGuns>PVP_EVOLUTION_MAX_GUNS)return false;
+        for(const auto& p:s.pl)if(p.evolutionStage>=pvpEvolutionStageCount(s.evolutionGuns)||p.score>pvpEvolutionStageCount(s.evolutionGuns))return false;
         s.evolutionSeed=(unsigned)seed;
         for(auto& p:s.pl) {
             auto& e=p.evolution;int until10,at10,heal10;
             if(!(in>>e.deathsAtStage>>e.combo>>e.event>>e.flags>>until10>>at10>>heal10>>e.rev)||e.rev<0||e.rev>1000000)return false;
-            if(e.deathsAtStage<0||e.deathsAtStage>PVP_EVOLUTION_COMEBACK_DEATHS||e.combo<0||e.combo>pvpEvolutionStageCount(s.evolutionGunsPerRotation)||
+            if(e.deathsAtStage<0||e.deathsAtStage>PVP_EVOLUTION_COMEBACK_DEATHS||e.combo<0||e.combo>pvpEvolutionStageCount(s.evolutionGuns)||
                e.event<0||e.event>100000||e.combo>e.event||e.flags<0||e.flags>(PVP_EVO_BOUNTY|PVP_EVO_FINAL)||
                until10<0||at10<0||(long long)at10>(long long)t10+1||heal10<0||heal10>500)return false;
             if((e.combo==0&&until10!=0)||(e.combo>0&&((long long)until10<(long long)t10-1||(long long)until10>(long long)t10+101)))return false;
@@ -973,7 +973,7 @@ bool Game::pvpStart(int mode) {
     if (!r || !r->supports(mode)) return false;
     infectionWorldStop();
     pvpm.pl.clear();
-    pvpm.evolutionGunsPerRotation=pvpEvolutionGunCount(matchApplied.evolutionGunsPerRotation);
+    pvpm.evolutionGuns=pvpEvolutionGunCount(matchApplied.evolutionGuns);
     if(!pvpm.start(*msRulesFor(*r,mode),mode))return false;
     pvpm.evolutionFun=mode==PVP_EVOLUTION?matchApplied.evolutionFun():0;
     if (infectionOn()) { pvpm.infection.preset = matchApplied.infectionPreset; pvpm.infection.respawnLimit = matchApplied.infectionRespawns; pvpm.infection.extras = matchApplied.infectionExtras; }
@@ -1017,11 +1017,11 @@ bool Game::pvpStart(int mode) {
         net.setFfa(pvpIndividualMode(mode));
         net.pvpHealth=true; net.pvpEpoch=pvpm.epoch;
         for(auto& p:net.players()){p.pvpLife=p.ownerLife=0;}
-        chargeGates.clear();burstGates.clear();chargeClock.clear();
+        chargeGates.clear();burstGates.clear();
         net.hitGate = [this](int s, int t, float d, bool head, int weapon) {
-            if(isChargeWeapon(weapon)) {
+            if(isChargeHit(weapon,d)) {
                 const auto* from=pvpm.find(s);
-                if(!from||!chargeHitAccept(s,from->life,weapon,d/(WEAPONS[weapon].damage*(head?WEAPONS[weapon].headMul:1.f))))return false;
+                if(!from||!chargeHitAccept(s,from->life,weapon,d))return false;
             }
             if(christmasOn()){christmasRemoteHit(s,t,d,head,weapon);return false;}
             if(deathRaceOn()&&!deathRaceCanFire(s))return false;
@@ -1101,8 +1101,10 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if(christmasOn()&&!christmas.fatal(victim,killer))return;
     const auto* before = infectionOn() ? pvpm.find(victim) : nullptr;
     const bool converted = before && before->team == INFECTION_SURVIVOR;
+    const bool infectedDied = infectionOn() && before && before->team == INFECTION_INFECTED;
     PvpKillResult kr = pvpm.kill(killer, victim, head, weapon);
     if (!kr.valid) return;
+    if (infectedDied) infectionBurstSpawn(victim);
     const bool botVictim=std::any_of(botRoster.begin(),botRoster.end(),[&](const auto& bot){return bot.id==victim;});
     if (converted && !pvpm.over) infectionWorldConverted(victim,before->pos);
     if(!botVictim&&pvpm.mode!=PVP_SND&&!huntOn()&&!rocketArenaOn()&&!infectionOn()&&!deathRaceOn())if(auto* victimState=pvpm.find(victim))victimState->respawnRequested=false;

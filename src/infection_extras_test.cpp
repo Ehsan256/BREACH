@@ -68,21 +68,36 @@ int runInfectionExtrasTests(Game&) {
     // ---- Swapper ----
     const auto& swapper=infectionClassDef(INFECTION_SWAPPER);
     check("there are eleven infected forms",INFECTION_CLASS_COUNT==11);
-    check("Swapper has 150 HP and kills an ordinary human with the third claw",swapper.health==150&&swapper.damage*3>=100&&swapper.damage*2<100);
+    check("Swapper has 150 HP and kills an ordinary human with the second claw",swapper.health==150&&swapper.damage*2>=100&&swapper.damage<100&&swapper.damage*2<infectionConfig().lastHealth);
     check("Swapper is faster than ordinary forms and slower than the Runner",swapper.speed>infectionClassDef(INFECTION_SPITTER).speed&&swapper.speed>1.2f&&swapper.speed<infectionClassDef(INFECTION_RUNNER).speed);
     int request=0;
-    auto swap=[&](){return g.infectionSwapAction(2,g.pvpm.epoch,life(2),0,-4,++request);};
+    auto swap=[&](){return g.infectionSwapAction(2,g.pvpm.epoch,life(2),++request);};
+    // Human 3 has company (4). The companion is protected, so 3 is the only one who can be taken.
     auto swapSetup=[&](float distance){
-        round(INFECTION_SWAPPER);place(3,{0,0,-distance});request=0;
+        round(INFECTION_SWAPPER);place(3,{0,0,-distance});place(4,{3,0,-distance});who(4)->protectUntil=g.pvpm.t+1000;request=0;
     };
-    swapSetup(101.5f);swap();step(1.2f);
-    check("a human beyond 100 m is refused",who(2)->infection.swap.until==0&&who(2)->infection.swap.used==0&&length(at(3)-Vec3(0,0,-101.5f))<.05f);
-    swapSetup(98.5f);
-    check("a visible human inside 100 m starts the wind-up",swap()&&who(2)->infection.swap.until>g.pvpm.t&&who(2)->infection.swap.target==3);
-    swapSetup(20);wall({-3,0,-11},{3,5,-10});swap();step(1.2f);
-    check("a wall blocks the swap before it starts",who(2)->infection.swap.used==0&&length(at(2))<.05f&&length(at(3)-Vec3(0,0,-20))<.05f);
-    swapSetup(20);swap();step(.4f);wall({-3,0,-11},{3,5,-10});step(1.f);
-    check("breaking line of sight cancels without spending a charge",who(2)->infection.swap.until==0&&who(2)->infection.swap.used==0&&length(at(2))<.05f&&length(at(3)-Vec3(0,0,-20))<.05f);
+    round(INFECTION_SWAPPER);request=0;place(3,{0,0,-30});
+    check("humans exactly 20 m apart or alone are never taken",!swap()&&who(2)->infection.swap.result==ISW_NO_TARGET&&who(2)->infection.swap.used==0&&who(2)->infection.swap.until==0);
+    place(4,{20.5f,0,-30});
+    check("two humans more than 20 m apart are each alone",!swap()&&who(2)->infection.swap.result==ISW_NO_TARGET);
+    place(4,{19.5f,0,-30});
+    check("two humans less than 20 m apart can be taken",swap()&&(who(2)->infection.swap.target==3||who(2)->infection.swap.target==4));
+    bool three=false,four=false,other=false;
+    for(int i=0;i<60;++i){
+        round(INFECTION_SWAPPER);place(3,{0,0,-30});place(4,{3,0,-30});request=0;swap();
+        const int target=who(2)->infection.swap.target;three|=target==3;four|=target==4;other|=target!=3&&target!=4;
+    }
+    check("the human is picked at random among those with company",three&&four&&!other);
+    swapSetup(300);wall({-3,0,-11},{3,5,-10});
+    check("distance, walls and aim do not matter",swap()&&who(2)->infection.swap.target==3);
+    step(1.2f);check("the far swap completes",length(at(2)-Vec3(0,0,-300))<.3f&&length(at(3))<.3f);
+    swapSetup(20);swap();step(.4f);who(4)->alive=false;who(4)->health=0;step(1.f);
+    check("a human left alone during the wind-up is not taken",who(2)->infection.swap.until==0&&who(2)->infection.swap.used==0&&length(at(2))<.05f&&length(at(3)-Vec3(0,0,-20))<.05f);
+    swapSetup(1.4f);place(3,{0,0,-1.4f});
+    g.pvpDamage(2,3,1,false,{},-2);
+    check("the first claw leaves a healthy human standing",who(3)->alive&&who(3)->team==INFECTION_SURVIVOR&&who(3)->health<=50);
+    step(1.f);g.pvpDamage(2,3,1,false,{},-2);
+    check("the second claw kills",!who(3)->alive||who(3)->team==INFECTION_INFECTED);
     swapSetup(20);swap();step(.9f);
     check("nobody moves before the one second wind-up ends",length(at(2))<.05f&&length(at(3)-Vec3(0,0,-20))<.05f);
     step(.2f);
@@ -99,7 +114,7 @@ int runInfectionExtrasTests(Game&) {
     swapSetup(20);who(3)->protectUntil=g.pvpm.t+5;swap();step(1.2f);
     check("a protected human cannot be swapped",who(2)->infection.swap.used==0&&length(at(3)-Vec3(0,0,-20))<.05f);
     swapSetup(12);swap();step(.3f);
-    wall({-.9f,1.25f,-.9f},{.9f,1.35f,.9f}); // nobody can stand where the Swapper is, sight lines pass overhead
+    wall({-.9f,1.25f,-.9f},{.9f,1.35f,.9f}); // nobody can stand where the Swapper is
     step(1.f);
     check("a landing without standing room is blocked and spends no charge",who(2)->infection.swap.result==ISW_BLOCKED&&who(2)->infection.swap.used==0&&length(at(2))<.05f&&length(at(3)-Vec3(0,0,-12))<.05f);
 
@@ -116,7 +131,7 @@ int runInfectionExtrasTests(Game&) {
     until(landed+8.4f);check("first flash at eight seconds",box().flashes==1&&box().live);
     until(landed+15.6f);check("no early second flash",box().flashes==1);
     until(landed+16.4f);check("second flash at sixteen seconds",box().flashes==2&&box().live);
-    until(landed+24.4f);check("third flash at twenty-four seconds ends the box",box().flashes==INFECTION_BOX_FLASHES&&!box().live);
+    until(landed+24.4f);check("it is still playing after the third flash",box().flashes==3&&box().live);
     g.pvpm.spawnNow(2,{});place(2,{0,0,0});who(2)->protectUntil=0;
     check("the box is once per match, even after respawn",!toss()&&!box().live);
 
@@ -258,7 +273,7 @@ int runInfectionExtrasTests(Game&) {
     check("unknown host option bits are rejected",section!=std::string::npos&&!pvpDecodeState(forged.c_str(),junk));
     check("impossible swap charges are rejected",rejected([](PvpSnapshot& s){s.pl[2].infection.swap.used=99;}));
     check("unknown swap result is rejected",rejected([](PvpSnapshot& s){s.pl[2].infection.swap.result=99;}));
-    check("impossible flash count is rejected",rejected([](PvpSnapshot& s){s.pl[0].infection.box.flashes=99;}));
+    check("impossible flash count is rejected",rejected([](PvpSnapshot& s){s.pl[0].infection.box.flashes=INFECTION_BOX_FLASHES+1;}));
     check("negative box carrier is rejected",rejected([](PvpSnapshot& s){s.pl[0].infection.box.carrier=-5;}));
     check("relocation outside the world is rejected",rejected([](PvpSnapshot& s){s.pl[0].infection.warp.pos.x=1000000;}));
     check("camping that starts in the future is rejected",rejected([](PvpSnapshot& s){s.pl[4].infection.campSince=s.t+100;}));

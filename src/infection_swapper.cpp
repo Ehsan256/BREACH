@@ -4,16 +4,27 @@
 #include <cmath>
 #include <cstdio>
 
-// The Swapper trades places with a visible human after a one second wind-up the
-// victim can break. Host decides; both bodies move through infectionWarp.
+// The Swapper trades places with a random human, anywhere on the map, after a one
+// second wind-up. Only a human with company can be taken. Host decides; both
+// bodies move through infectionWarp.
 namespace {
 bool living(const PvpPlayer* p){return p&&p->present&&p->connected&&p->alive&&p->health>0;}
 constexpr float SWAPPED_SHOWN=1.2f;
 }
 
-bool Game::infectionSwapAction(int id,int epoch,int life,int yaw,int pitch,int request){
+bool Game::infectionSwapEligible(int id) const {
+    const auto* target=pvpm.find(id);
+    if(!living(target)||target->team!=INFECTION_SURVIVOR||pvpm.isProtected(id)||
+       infectionMindControlled(id)||!infectionWarpPoseAllowed(id))return false;
+    const Vec3 at=infectionHostBody(id);
+    for(const auto& p:pvpm.pl)if(p.id!=id&&living(&p)&&p.team==INFECTION_SURVIVOR&&
+        length2(infectionHostBody(p.id)-at)<INFECTION_SWAP_GROUP*INFECTION_SWAP_GROUP)return true;
+    return false;
+}
+
+bool Game::infectionSwapAction(int id,int epoch,int life,int request){
     if(!net.isHost()||!infectionOn()||pvpm.over||pvpm.infection.phase!=INFECTION_ACTIVE||
-       epoch!=pvpm.epoch||request<1||request>1000000||yaw< -3142||yaw>3142||pitch< -1520||pitch>1520)return false;
+       epoch!=pvpm.epoch||request<1||request>1000000)return false;
     auto* actor=pvpm.find(id); // bots have no network peer
     if(!living(actor)||actor->life!=life||actor->team!=INFECTION_INFECTED||actor->infection.kind!=INFECTION_SWAPPER||
        pvpm.infectionStunned(id))return false;
@@ -26,11 +37,11 @@ bool Game::infectionSwapAction(int id,int epoch,int life,int yaw,int pitch,int r
     if(s.used>=INFECTION_SWAP_CHARGES)return finish(ISW_SPENT);
     if(pvpm.t<s.ready)return finish(ISW_WAIT);
     if(pvpm.isProtected(id))return finish(ISW_PROTECTED);
-    const int targetId=infectionAimedHuman(id,yaw*.001f,pitch*.001f,INFECTION_SWAP_RANGE);
+    std::vector<int> open;
+    for(const auto& p:pvpm.pl)if(infectionSwapEligible(p.id))open.push_back(p.id);
+    if(open.empty())return finish(ISW_NO_TARGET);
+    const int targetId=open[std::min(open.size()-1,size_t(rndRange(0,1)*open.size()))];
     const auto* target=pvpm.find(targetId);
-    if(!living(target))return finish(ISW_NO_TARGET);
-    if(pvpm.isProtected(targetId))return finish(ISW_PROTECTED);
-    if(infectionMindControlled(targetId)||!infectionWarpPoseAllowed(targetId))return finish(ISW_UNAVAILABLE);
     ++s.serial;s.target=targetId;s.targetLife=target->life;s.result=ISW_WINDUP;
     s.at=pvpm.t;s.until=pvpm.t+INFECTION_SWAP_WINDUP;s.doneAt=0;
     s.from=infectionHostBody(id);s.to=infectionHostBody(targetId);
@@ -48,22 +59,16 @@ void Game::infectionSwapUpdate(){
         if(!active||!living(&actor)||actor.life!=s.life||actor.team!=INFECTION_INFECTED||actor.infection.kind!=INFECTION_SWAPPER||
            pvpm.infectionStunned(actor.id)||pvpm.infectionSilenced(actor.id)){cancel(ISW_UNAVAILABLE);continue;}
         auto* target=pvpm.find(s.target);
-        if(!living(target)||target->life!=s.targetLife||target->team!=INFECTION_SURVIVOR){cancel(ISW_LOST_SIGHT);continue;}
+        if(!living(target)||target->life!=s.targetLife||target->team!=INFECTION_SURVIVOR){cancel(ISW_TARGET_LOST);continue;}
         if(pvpm.isProtected(target->id)){cancel(ISW_PROTECTED);continue;}
         if(infectionMindControlled(target->id)||!infectionWarpPoseAllowed(target->id)){cancel(ISW_UNAVAILABLE);continue;}
+        if(!infectionSwapEligible(target->id)){cancel(ISW_NO_TARGET);continue;} // left alone during the wind-up
         const Vec3 a=infectionHostBody(actor.id),b=infectionHostBody(target->id);
-        const Vec3 eye=a+Vec3(0,1.5f,0);
-        bool seen=false;
-        if(length2(b-a)<=INFECTION_SWAP_RANGE*INFECTION_SWAP_RANGE)for(float y:{.45f,1.05f,1.6f}){
-            const Vec3 delta=b+Vec3(0,y,0)-eye;const float span=length(delta);float hit=0;Vec3 normal;
-            if(span<.2f||!rayBallistic(eye,delta/span,span-.12f,hit,normal)){seen=true;break;}
-        }
-        if(!seen){cancel(ISW_LOST_SIGHT);continue;}
         s.from=a;s.to=b;
         if(pvpm.t<s.until)continue;
         // Both ends must hold a standing body: never swap into a wall or a fall.
         Vec3 toHuman=b,toSwapper=a;
-        if(!infectionStandingRoom(a,toHuman)||!infectionStandingRoom(b,toSwapper)){cancel(ISW_BLOCKED);continue;}
+        if(!infectionStandingRoom(a,toHuman,true)||!infectionStandingRoom(b,toSwapper,true)){cancel(ISW_BLOCKED);continue;}
         if(infectionCarrying(target->id))infectionBoxCarry(target->id,target->life,0); // it stays where it was lifted to
         ++s.used;s.until=0;s.ready=pvpm.t+INFECTION_SWAP_REUSE;s.result=ISW_SWAPPED;s.doneAt=pvpm.t;
         infectionWarp(actor,toHuman);
@@ -131,7 +136,7 @@ void Game::infectionSwapHud(){
         const float left=clampf((s.until-pvpm.t)/INFECTION_SWAP_WINDUP,0,1);
         char count[16];std::snprintf(count,sizeof(count),"%.1fs",std::max(0.f,s.until-pvpm.t));
         hud.rect(x-190*u,height*.61f-14*u,380*u,62*u,{0,.07f,.07f,.85f});
-        hud.centered(fontSmall,x,height*.61f,.52f*u,{.45f,1,.9f,1},"SWAPPER / BREAK LINE OF SIGHT");
+        hud.centered(fontSmall,x,height*.61f,.52f*u,{.45f,1,.9f,1},"SWAPPER / YOU ARE BEING PULLED AWAY");
         hud.centered(fontSmall,x,height*.61f+24*u,.34f*u,{.8f,1,.96f,1},count);
         hud.rect(x-180*u,height*.61f+43*u,360*u*left,3*u,{.2f,1,.85f,1});
     }
@@ -140,25 +145,14 @@ void Game::infectionSwapHud(){
     const int used=s.life==local->life?s.used:0;
     const float wait=std::max(0.f,s.ready-pvpm.t);
     std::string label;
-    if(s.until>pvpm.t&&s.life==local->life)label="SWAPPING / KEEP THEM IN SIGHT";
+    if(s.until>pvpm.t&&s.life==local->life)label="SWAPPING WITH A RANDOM HUMAN";
     else if(f.waiting)label="SWAP...";
     else if(s.life==local->life&&s.doneAt>0&&pvpm.t<s.doneAt+1.6f&&s.result!=ISW_READY&&s.result!=ISW_WINDUP){
-        static const char* labels[]={"READY","SWAPPING","SWAPPED","AIM AT A VISIBLE HUMAN","SIGHT LOST / NO CHARGE SPENT",
+        static const char* labels[]={"READY","SWAPPING","SWAPPED","NO HUMANS TOGETHER WITHIN 20 M / NO CHARGE SPENT","TARGET LOST / NO CHARGE SPENT",
             "NO ROOM TO STAND / NO CHARGE SPENT","RECHARGING","SWAPS SPENT / REFILLS NEXT LIFE","SPAWN PROTECTED","TARGET UNAVAILABLE"};
         label=labels[clampInt(s.result,0,ISW_UNAVAILABLE)];
-    }else if(used<INFECTION_SWAP_CHARGES&&wait<=0&&f.preview)label=keyName(g_set.key[ACT_GRENADE])+" / SWAP PLACES / READY";
-    else label=infectionCastLabel(*local);
+    }else label=infectionCastLabel(*local);
     hud.centered(fontSmall,x,y,.36f*u,{.45f,1,.9f,1},label);
     const float progress=used<INFECTION_SWAP_CHARGES?1-clampf(wait/INFECTION_SWAP_REUSE,0,1):0;
     hud.rect(x-90*u,y-9*u,180*u,3*u,{.04f,.18f,.17f,.9f});hud.rect(x-90*u,y-9*u,180*u*progress,3*u,{.2f,1,.85f,1});
-    if(f.preview&&s.until<=pvpm.t&&used<INFECTION_SWAP_CHARGES&&wait<=0){
-        float sx,sy;bool visible;
-        projectToScreen(sceneFrame.vp,infectionSeenBody(f.preview)+Vec3(0,1.1f,0),sx,sy,visible);
-        if(visible)for(int sign:{-1,1}){
-            const float xx=sx+sign*14*u;const Vec4 teal(.25f,1,.85f,.9f);
-            hud.line(xx,sy-12*u,xx,sy+12*u,2*u,teal);
-            hud.line(xx,sy-12*u,xx-sign*6*u,sy-12*u,2*u,teal);
-            hud.line(xx,sy+12*u,xx-sign*6*u,sy+12*u,2*u,teal);
-        }
-    }
 }

@@ -1160,7 +1160,7 @@ void Game::drawHUD(const Mat4& vp) {
         if (def.kind == 0 && weaponOpticMask(curWeapon)) at += std::string(ON[opticNow()]);
         if (w.suppressor && weaponCanSuppress(curWeapon)) at += at.empty() ? "SUPP" : "  SUPP";
         if (w.grip && weaponCanGrip(curWeapon)) at += at.empty() ? "GRIP" : "  GRIP";
-        if (def.kind == 0) at += std::string(at.empty() ? "" : "  ") + (isBurstWeapon(curWeapon) ? "BURST" : isChargeWeapon(curWeapon) ? "CHARGE" : def.automatic ? "AUTO" : "SEMI");
+        if (def.kind == 0) at += std::string(at.empty() ? "" : "  ") + (isBurstWeapon(curWeapon) ? "BURST" : isChargeWeapon(curWeapon) && pvpOn() ? "AUTO / RMB CHARGE" : def.automatic ? "AUTO" : "SEMI");
         float nameS = hudFit(0.55f * ui, fontSmall.measure(upgWeaponName(curWeapon), 0.55f * ui), A.w * 0.55f);
         hud.text(fontSmall, ar - fontSmall.measure(upgWeaponName(curWeapon), nameS), A.y + 22 * ui, nameS, (gunsUpgraded || upgIsMax(curWeapon)) ? gold : C_WHITE, upgWeaponName(curWeapon));
         if (!at.empty()) hud.text(fontSmall, A.x + 10 * ui, A.y + 25 * ui, hudFit(0.38f * ui, fontSmall.measure(at, 0.38f * ui), A.w - 28 * ui - fontSmall.measure(upgWeaponName(curWeapon), nameS)),

@@ -50,11 +50,11 @@ int runInfectionSurvivalTests(Game&) {
         g.pvpm.infection.first=g.pvpm.infection.last=-1;
         for(int id=1;id<=6;++id){role(id,id==2||id==3,id==2?kind:second);place(id,{100.f+id*20,0,100});}
         place(2,{0,0,0});place(3,{0,0,200});
-        auto& r=g.pvpm.infection;r.bell=InfectionBell();r.bell.placed=true;r.bell.pos=bellAt;r.hour={};r.elapsed=20;r.hour.calm=20;g.pvpm.timeLeft=280;
+        auto& r=g.pvpm.infection;r.bell=InfectionBell();r.bell.placed=true;r.bell.pos=bellAt;r.elapsed=20;g.pvpm.timeLeft=280;
         g.infectionWarpPending.clear();step(.05f);
     };
     // ---- options
-    check("both are on by default and have their own switch",INFECTION_EXTRAS_DEFAULT==215&&(INFECTION_EXTRAS_DEFAULT&IXR_BELL)&&(INFECTION_EXTRAS_DEFAULT&IXR_HOUR));
+    check("the Bell is on by default",INFECTION_EXTRAS_DEFAULT==87&&(INFECTION_EXTRAS_DEFAULT&IXR_BELL));
 
     // ---- the Bell
     auto ringFor=[&](int id,float seconds){for(float t=0;t<seconds-.001f;t+=.1f){g.infectionFieldAction(id,g.pvpm.epoch,who(id)->life,'b');step(.1f);}};
@@ -85,8 +85,8 @@ int runInfectionSurvivalTests(Game&) {
     // Each power, asked for the way a key press asks.
     auto toll=[&](){bell.ringer=4;g.infectionBellToll();};
     auto ask=[&](char action,int a=0,int b=0,int c=0){return g.infectionFieldAction(2,g.pvpm.epoch,who(2)->life,action,a,b,c);};
-    round(INFECTION_SWAPPER);place(4,{0,0,-20});toll();ask('Y',0,-4,1);check("no swap",who(2)->infection.swap.until==0);
-    round(INFECTION_SWAPPER);place(4,{0,0,-20});ask('Y',0,-4,1);const bool winding=who(2)->infection.swap.until>0;toll();step(1.3f);
+    round(INFECTION_SWAPPER);place(4,{0,0,-20});place(5,{3,0,-20});toll();ask('Y',0,0,1);check("no swap",who(2)->infection.swap.until==0);
+    round(INFECTION_SWAPPER);place(4,{0,0,-20});place(5,{3,0,-20});ask('Y',0,0,1);const bool winding=who(2)->infection.swap.until>0;toll();step(1.3f);
     check("a swap being cast is cancelled",winding&&who(2)->infection.swap.used==0);
     round(INFECTION_MIND_CONTROLLER);place(4,{0,0,-10});toll();ask('Q',0,-4,1);check("no mind control",!g.infectionMindControlled(4));
     round(INFECTION_MIND_CONTROLLER);place(4,{0,0,-10});ask('Q',0,-4,1);const bool taken=g.infectionMindControlled(4);toll();step(.1f);
@@ -110,36 +110,17 @@ int runInfectionSurvivalTests(Game&) {
     round(INFECTION_RUNNER);role(me,true,INFECTION_KNIGHTMARE);toll();g.gameTime+=1;g.pressed[g_set.key[ACT_GRENADE]]=true;g.infectionFieldInput();g.clearGameplayInput();
     check("a silenced key press answers on screen instead of doing nothing",g.infectionMutedAt==g.gameTime);
 
-    // ---- Hunter's Hour
-    auto& hour=g.pvpm.infection.hour;
-    round(INFECTION_RUNNER);const float usual=g.pvpm.infectionSpeed(2);
-    step(60);check("the countdown is known to everybody",std::fabs(g.pvpm.infectionHourIn()-30)<.3f&&!g.pvpm.infectionHourOn());
-    step(29.5f);check("not a moment early",!g.pvpm.infectionHourOn());
-    step(1.f);check("ninety seconds without a loss start it",g.pvpm.infectionHourOn()&&hour.serial==1);
-    check("the infected glow and slow down",g.pvpm.infectionLit(2)&&g.pvpm.infectionLit(3)&&!g.pvpm.infectionLit(4)&&std::fabs(g.pvpm.infectionSpeed(2)-usual*INFECTION_HOUR_SPEED)<.01f);
-    {const int used=who(2)->infection.respawnsUsed,spent=g.pvpm.infection.ticketsUsed;g.pvpm.infectionKill(4,*who(2),W_M4);
-    check("a death costs two lives",who(2)->infection.respawnsUsed==used+2&&g.pvpm.infection.ticketsUsed==spent+2&&who(2)->respawnAt>g.pvpm.t);}
-    {auto* z=who(3);z->infection.respawnsUsed=g.pvpm.infection.respawnLimit-1;g.pvpm.infectionKill(4,*z,W_M4);
-    check("the last life still brings them back once",z->infection.respawnsUsed==g.pvpm.infection.respawnLimit&&z->respawnAt>g.pvpm.t);}
-    step(15.f);check("it ends after fifteen seconds",!g.pvpm.infectionHourOn()&&g.pvpm.infectionHourIn()>85);
-    round(INFECTION_RUNNER);{const int used=who(2)->infection.respawnsUsed;g.pvpm.infectionKill(4,*who(2),W_M4);check("an ordinary death costs one life",who(2)->infection.respawnsUsed==used+1);}
-    round(INFECTION_RUNNER);step(80);g.pvpm.infectionKill(2,*who(5),-2);
-    check("losing a human starts the count again",g.pvpm.infectionHourIn()>89);step(20);check("and no hunt comes",!g.pvpm.infectionHourOn());
-    round(INFECTION_RUNNER);g.pvpm.infection.extras&=~IXR_HOUR;step(100);check("the host switch removes it",!g.pvpm.infectionHourOn()&&g.pvpm.infectionHourIn()<0);
-
     // ---- the wire
     round(INFECTION_RUNNER);
     {
-        auto& r=g.pvpm.infection;r.bell.ringer=5;r.bell.progress=.625f;r.bell.uses=1;r.bell.serial=1;r.bell.until=g.pvpm.t+7;r.hour.serial=3;r.hour.until=g.pvpm.t+4;r.hour.calm=r.elapsed+4;
+        auto& r=g.pvpm.infection;r.bell.ringer=5;r.bell.progress=.625f;r.bell.uses=1;r.bell.serial=1;r.bell.until=g.pvpm.t+7;
         auto base=g.pvpm.snapshot();base.map=g.mapIndex;base.seq=900;const auto wire=pvpEncodeState(base);PvpSnapshot got;
         check("a snapshot with everything decodes",pvpDecodeState(wire.c_str(),got));
-        const auto& b=got.infection.bell;const auto& h=got.infection.hour;
+        const auto& b=got.infection.bell;
         check("the Bell round trips",b.placed&&b.uses==1&&b.ringer==5&&b.serial==1&&std::fabs(b.progress-.625f)<.002f&&std::fabs(b.until-r.bell.until)<.05f&&length(b.pos-bellAt)<.02f);
-        check("Hunter's Hour round trips",h.serial==3&&std::fabs(h.until-r.hour.until)<.05f&&std::fabs(h.calm-r.hour.calm)<.05f);
         auto rejected=[&](auto corrupt){auto bad=base;corrupt(bad);PvpSnapshot out;return !pvpDecodeState(pvpEncodeState(bad).c_str(),out);};
         check("endless silence is rejected",rejected([&](PvpSnapshot& s){s.infection.bell.until=s.t+100;}));
         check("extra rings are rejected",rejected([&](PvpSnapshot& s){s.infection.bell.uses=9;}));
-        check("an endless hunt is rejected",rejected([&](PvpSnapshot& s){s.infection.hour.until=s.t+100;}));
         auto crowd=base;while(crowd.pl.size()<8){auto p=crowd.pl[1];p.id=int(crowd.pl.size())+1;crowd.pl.push_back(p);}
         for(auto& p:crowd.pl){p.infection.flaresUsed=INFECTION_FLARES;for(auto& f:p.infection.flares){f.born=g.pvpm.t-1;f.flight=.7f;f.arc=1;f.start=f.end={-123.4f,12.3f,432.1f};}}
         const auto full=pvpEncodeState(crowd);logLine("[infection-survival] crowded snapshot is %d characters",int(full.size()));
@@ -175,14 +156,14 @@ int runInfectionSurvivalTests(Game&) {
                 if(id==human){h.player.pos=at;h.player.vel={};}else{auto& e=body(id);e.alive=true;e.health=p->health;e.pos=at;e.vel={};e.yaw=0;e.path.clear();e.mind=BotMind();}};
             const int z=matchset::BOT_ID_BASE;
             auto run=[&](float seconds,auto each,auto done){for(float t=0;t<seconds&&!done();t+=1/30.f){each();h.gameTime+=1/30.f;h.frameTime=1/30.f;h.pvpUpdate(1/30.f);}};
-            auto& r=h.pvpm.infection;auto quiet=[&]{r.elapsed=std::min(r.elapsed,30.f);r.hour.calm=r.elapsed;h.pvpm.timeLeft=200;};
+            auto& r=h.pvpm.infection;auto quiet=[&]{r.elapsed=std::min(r.elapsed,30.f);h.pvpm.timeLeft=200;};
             // With no person among the humans, a bot walks to the Bell and rings it.
             auto* me=h.pvpm.find(human);
             r.extras|=IXR_BELL;r.bell=InfectionBell();r.bell.placed=true;r.bell.pos={-40,0,-40};
             put(human,true,{60,0,60});put(z,true,{60,0,-60});put(z+1,false,{-25,0,-30});put(z+2,false,{-20,0,-45});put(z+3,false,{0,0,-30});
             run(6,[&]{h.player.pos=me->pos={60,0,60};auto* a=h.pvpm.find(z);a->infection.stunUntil=h.pvpm.t+1;quiet();},[&]{return r.bell.serial>0;});
             check("bots do not ring it early in a round they are safe in",r.bell.serial==0||r.elapsed>=25);
-            run(25,[&]{h.player.pos=me->pos={60,0,60};auto* a=h.pvpm.find(z);a->infection.stunUntil=h.pvpm.t+1;r.elapsed=40;r.hour.calm=40;h.pvpm.timeLeft=200;},[&]{return r.bell.serial>0;});
+            run(25,[&]{h.player.pos=me->pos={60,0,60};auto* a=h.pvpm.find(z);a->infection.stunUntil=h.pvpm.t+1;r.elapsed=40;h.pvpm.timeLeft=200;},[&]{return r.bell.serial>0;});
             for(const auto& e:h.enemies)if(e.pvpBotId)logLine("[infection-survival] bot %d at %.1f %.1f team %d target %d",e.pvpBotId,e.pos.x,e.pos.z,h.pvpm.find(e.pvpBotId)->team,e.mind.target);
             logLine("[infection-survival] bots: bell serial %d progress %.2f",r.bell.serial,r.bell.progress);
             check("a bot walks to the Bell and rings it",r.bell.serial==1);

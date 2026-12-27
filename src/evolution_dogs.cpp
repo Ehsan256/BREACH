@@ -143,7 +143,7 @@ bool Game::evoDogsHit(int id,int life,int weapon,int request,int pellet,Vec3 ro,
     EvoDogOwner* owner=nullptr;EvoDog* found=nullptr;
     for(auto& pair:evoDogs.owners)if(pair.first!=id)for(auto& d:pair.second.dogs){float hit;if(evoDogRay(d,ro,rd,distance,hit,id==pvpLocalId()?0:.09f)){distance=hit;owner=&pair.second;found=&d;}}
     if(!found)return false;
-    const float damage=(weapon==W_KATANA?85.f:def.damage*chargeShotMul(id,weapon)*weaponFalloff(def,distance))*pvpEvolutionDamageMultiplier(weapon,distance);
+    const float damage=(weapon==W_KATANA?85.f:def.damage*weaponFalloff(def,distance))*pvpEvolutionDamageMultiplier(weapon,distance);
     return EvolutionDogAccess::damage(*this,*owner,*found,damage);
 }
 bool Game::evoDogsShot(Vec3 ro,Vec3 rd,float range,int weapon,int request,int pellet,float& hit){

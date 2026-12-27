@@ -296,8 +296,7 @@ bool Game::deathRaceShot(int owner,int epoch,int life,int request,int weapon,int
     if(team<0)return false;
     for(const auto& actor:pvpm.pl)if(actor.id!=owner&&actor.alive&&race.teamOf(actor.id)!=race.teamOf(owner)){float distance;bool head;if(deathRaceRayPlayer(actor.id,origin,dir,hit,distance,head))return false;}
     if(!continued){lease.shot=request;lease.shotLife=life;lease.pellets=0;lease.shotBudget=budget-1;lease.shotAt=gameTime;}lease.pellets|=1u<<pellet;
-    const float charge=chargeShotMul(owner,weapon);
-    deathRaceDamageCar(team,charge*def.damage*weaponFalloff(def,hit),owner,part,DR_DMG_BULLET);return true;
+    deathRaceDamageCar(team,def.damage*weaponFalloff(def,hit),owner,part,DR_DMG_BULLET);return true;
 }
 int Game::deathRaceRayTrap(const Vec3& origin,const Vec3& dir,float maximum,float& hit)const{
     return deathRaceOn()?hazard::ray(race,origin,dir,maximum,hit):-1;

@@ -63,7 +63,7 @@ bool Game::infectionStalkerMove(float dt,const Vec3& wish){
         }return true;
     };
     if(s.phase==IS_APPROACH&&c.arrived!=s.serial){
-        float budget=INFECTION_STALKER_TRAVEL*(pvpm.infectionHourOn()?INFECTION_HOUR_SPEED:1.f)*dt;const int pane=infectionStalkerPane(s);
+        float budget=INFECTION_STALKER_TRAVEL*dt;const int pane=infectionStalkerPane(s);
         while(c.step<s.count&&budget>.0001f){
             const Vec3 delta=(c.step<0?s.from:s.route[c.step])-player.pos;const float distance=length(delta),step=std::min(distance,budget);
             if(!move(player.pos+normalize(delta)*step,c.step<=1?pane:-1)){infectionStalkerInput('D');break;}
@@ -89,7 +89,7 @@ bool Game::infectionStalkerMove(float dt,const Vec3& wish){
         const float look=std::remainder(player.yaw-c.surfaceYaw,2*PI)*handedness;c.surfaceYaw=player.yaw;
         c.surfaceForward=rotate(c.surfaceForward,n,look);c.surfaceRight=rotate(c.surfaceRight,n,look);
         const float f=dot(wish,forward),r=dot(wish,right);
-        float remaining=INFECTION_STALKER_CRAWL*(pvpm.infectionHourOn()?INFECTION_HOUR_SPEED:1.f)*std::min(dt,.15f)*std::min(1.f,length(wish));
+        float remaining=INFECTION_STALKER_CRAWL*std::min(dt,.15f)*std::min(1.f,length(wish));
         // Distance-based substeps keep 30/60/120 fps and short hitches on the
         // same route. Carry the input basis around each turn, not world-up:
         // holding W can climb, cross the roof, then descend the far side.

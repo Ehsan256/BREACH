@@ -222,7 +222,7 @@ int runPvpEvolutionNetTests(Game&) {
     // all three reliable hit reports must survive host cadence validation.
     advance(2.1f);lineUp(6);
     auto assignRemote=[&](int weapon){
-        unsigned seed=1;while(pvpEvolutionWeapon(0,seed,h.pvpm.evolutionGunsPerRotation)!=weapon)++seed;
+        unsigned seed=1;while(pvpEvolutionWeapon(0,seed,h.pvpm.evolutionGuns)!=weapon)++seed;
         h.pvpStart(PVP_EVOLUTION);h.pvpm.evolutionSeed=seed;h.pvpSyncT=0;
         drain(600);advance(2.1f);lineUp(6);
         h.pvpm.find(cid)->evolutionStage=0;h.pvpSyncT=0;drain(250);advance(.5f);

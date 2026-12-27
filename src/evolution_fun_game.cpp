@@ -128,7 +128,9 @@ void Game::evoFunSwap(int a){
 void Game::evoFunChickenTick(float dt){
     auto& c=evoFun.chicken;const auto* target=pvpm.find(c.target);
     if(c.until<=pvpm.t||!target)return;
-    c.at=pvpm.t;const Vec3 goal=c.target==pvpLocalId()?player.pos:target->pos;
+    c.at=pvpm.t;
+    if(!target->alive||target->health<=0)return;     // it waits for the leader to come back
+    const Vec3 goal=c.target==pvpLocalId()?player.pos:target->pos;
     if(pvpm.t-evoFun.routeAt>.6f||evoFun.routeAt>pvpm.t){
         evoFun.routeAt=pvpm.t;evoFun.route.clear();
         if(nav.ready())nav.findPath(c.pos,goal,evoFun.route);
@@ -143,7 +145,7 @@ void Game::evoFunChickenTick(float dt){
     // Pecks annoy, they never kill, and spawn protection holds.
     if(reach<1.3f&&std::fabs(goal.y-c.pos.y)<1.8f&&pvpm.t>=evoFun.peckAt&&!pvpm.isProtected(c.target)){
         evoFun.peckAt=pvpm.t+.5f;auto* v=pvpm.find(c.target);
-        if(v->health>25&&!evoFunFx(c.target,EFX_BUBBLE)){v->health=std::max(25.f,v->health-2);pvpSyncVitals(c.target,true,c.pos,2,false,false);}
+        if(v->health>25&&!evoFunFx(c.target,EFX_BUBBLE)){v->health=std::max(25.f,v->health-2.4f);pvpSyncVitals(c.target,true,c.pos,2.4f,false,false);}
     }
 }
 void Game::evoFunHost(float dt){

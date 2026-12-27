@@ -1,14 +1,16 @@
 #pragma once
 #include "weapon_roster.h"
 
-// Two independently shuffled gun rotations, followed by one final katana.
-// The host chooses 20, 30 or 40 guns per rotation before deploying.
-constexpr int PVP_EVOLUTION_ROTATIONS = 2;
-constexpr int PVP_EVOLUTION_STAGES = 41; // default: 20 guns twice, then katana
-constexpr int PVP_EVOLUTION_MAX_STAGES = 81;
-inline int pvpEvolutionGunCount(int count) { return count==30||count==40?count:20; }
-inline int pvpEvolutionStageCount(int count) { return PVP_EVOLUTION_ROTATIONS*pvpEvolutionGunCount(count)+1; }
+// Any number of different guns, then one final katana.
+// The host chooses how many (1..PVP_EVOLUTION_MAX_GUNS) before deploying.
+constexpr int PVP_EVOLUTION_MAX_GUNS = 80;
+constexpr int PVP_EVOLUTION_DEFAULT_GUNS = 40;
+constexpr int PVP_EVOLUTION_STAGES = PVP_EVOLUTION_DEFAULT_GUNS+1; // default ladder, katana included
+constexpr int PVP_EVOLUTION_MAX_STAGES = PVP_EVOLUTION_MAX_GUNS+1;
+inline int pvpEvolutionGunCount(int count) { return count<1?1:count>PVP_EVOLUTION_MAX_GUNS?PVP_EVOLUTION_MAX_GUNS:count; }
+inline int pvpEvolutionStageCount(int count) { return pvpEvolutionGunCount(count)+1; }
 constexpr float PVP_EVOLUTION_COMBO_SECONDS=10.f;
+constexpr int PVP_EVOLUTION_MOMENTUM=9;          // chained kills before momentum (speed and card) starts
 constexpr float PVP_EVOLUTION_PULSE_PERIOD=12.f;
 constexpr float PVP_EVOLUTION_PULSE_SECONDS=2.f;
 constexpr int PVP_EVOLUTION_COMEBACK_DEATHS=3;
@@ -39,7 +41,7 @@ struct PvpEvolutionRun {
 };
 int pvpEvolutionWeapon(int stage);
 int pvpEvolutionWeapon(int stage,unsigned seed);
-int pvpEvolutionWeapon(int stage,unsigned seed,int gunsPerRotation);
+int pvpEvolutionWeapon(int stage,unsigned seed,int guns);
 unsigned pvpEvolutionNextSeed(unsigned previous);
 bool pvpEvolutionValidStage(int stage);
 // Applied by the host after ordinary hit validation/falloff and before armor.

@@ -32,7 +32,7 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
     if(p->alive&&pvpm.infectionStunned(id))return false;
     if(p->alive&&pvpm.infectionSilenced(id)&&std::string("YmQSCVKZDEOIH").find(action)!=std::string::npos)return false; // the Bell took every power
     if(infectionCarrying(id)&&(action=='F'||action=='h'||action=='b'||action=='N'||action=='G'||action=='L'||action=='M'))return false; // no free hand
-    if(action=='Y')return infectionSwapAction(id,epoch,life,a,b,c);
+    if(action=='Y')return infectionSwapAction(id,epoch,life,c); // no aim: a and b are unused
     if(action=='m')return infectionBoxThrow(id,life,a,b);
     if(action=='k')return infectionBoxCarry(id,life,a);
     if(action=='b') { // hold-E on the Bell; infectionSurvivalUpdate judges place and progress
@@ -68,7 +68,7 @@ bool Game::infectionFieldAction(int id, int epoch, int life, char action, int a,
             (ally.id == id || (length2(ally.pos-feet) < 25 && lineOfSight(feet+Vec3(0,1,0),ally.pos+Vec3(0,1,0))))) ++ally.infection.ammoGrants;
         pvpm.infectionAward(*p,30);
     } else if (action == 'H') {
-        if(p->infection.kind==INFECTION_SPITTER || p->infection.kind==INFECTION_SCREAMER || p->infection.kind==INFECTION_TELEPORTER || p->infection.kind==INFECTION_KNIGHTMARE || p->infection.kind==INFECTION_STALKER || p->infection.kind==INFECTION_MIND_CONTROLLER || p->infection.kind==INFECTION_SHAPE_SHIFTER || p->infection.kind==INFECTION_SWAPPER)return false;
+        if(p->infection.kind==INFECTION_SPITTER || p->infection.kind==INFECTION_SCREAMER || p->infection.kind==INFECTION_TELEPORTER || p->infection.kind==INFECTION_KNIGHTMARE || p->infection.kind==INFECTION_STALKER || p->infection.kind==INFECTION_MIND_CONTROLLER || p->infection.kind==INFECTION_SHAPE_SHIFTER || p->infection.kind==INFECTION_SWAPPER || p->infection.kind==INFECTION_PUTRID)return false;
         auto& field = p->infection;
         if (field.device == INFECTION_DEVICE_FLARE && pvpm.t < field.deviceUntil) return false;
         if (field.device == INFECTION_DEVICE_HOWL && pvpm.t < field.deviceUntil + config.howlCooldown-config.howlDuration) return false;

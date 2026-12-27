@@ -319,7 +319,7 @@ bool Game::evoDecoyBot(Enemy& e,WeaponState& w,float dt) {
     w.cooldown=std::max(0.f,w.cooldown-dt);if(w.reloading)reloadAdvance(w,e.operatorWeapon,dt*std::min(1.5f,evolutionChaosReloadMul()/pvpm.evolutionReloadScale(bot->id)));
     if(w.mag<=0&&!w.reloading)reloadStart(w,e.operatorWeapon);
     if(aimed&&e.reaction<=0&&w.cooldown<=0&&!w.reloading&&w.mag>0&&nearest<def.range) {
-        --w.mag;w.cooldown=weaponShotCooldown(w,e.operatorWeapon,def.rpm)+(isChargeWeapon(e.operatorWeapon)?CHARGE_FULL_TIME:0.f);e.reaction=skill.pauseMin;
+        --w.mag;w.cooldown=weaponShotCooldown(w,e.operatorWeapon,def.rpm);e.reaction=skill.pauseMin;
         e.muzzleFlash=.075f;++e.presentation.shot;pvpm.noteFire(bot->id,false,false);
         addTracer(enemyMuzzleWorld(e,gameTime),aim,0,e.operatorWeapon);
         audio.playAt(def.pellets>1?SND_SHOTGUN:SND_RIFLE,eye,cameraPos(),cameraRight(),.4f);

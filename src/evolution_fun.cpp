@@ -40,7 +40,6 @@ const EvoItem& evoItem(int id) {
         {"POCKET SIZE","Washed too hot.",ICON_EVO_TINY,EVK_GIFT,7,EFX_TINY,15},
         {"ICE SHOES","Brakes sold separately.",ICON_EVO_SNOW,EVK_TRAP,6,EFX_ICE,10},
         {"MOON BOOTS","Gravity takes a coffee break.",ICON_EVO_MOON,EVK_JOKE,7,EFX_MOON,12},
-        {"JETPACK","Hold jump. Mind the ceiling.",ICON_EVO_JETPACK,EVK_GIFT,7,EFX_JETPACK,8},
         {"HICCUPS","Try a glass of water.",ICON_EVO_HIC,EVK_TRAP,6,EFX_HICCUP,10},
         {"RUBBER CHICKEN","It hunts the leader. It is angry.",ICON_EVO_CHICKEN,EVK_GIFT,8,-1,12},
         {"CONFETTI BOMB","Party of one.",ICON_EVO_PARTY,EVK_JOKE,5,-1,0},
@@ -52,7 +51,14 @@ const EvoItem& evoItem(int id) {
         {"SLIPPERY FLOOR","Somebody polished the map.",ICON_EVO_SNOW,EVK_PARTY,5,EFX_ICE,8},
         {"POCKET EDITION","Everybody shrinks.",ICON_EVO_TINY,EVK_PARTY,5,EFX_TINY,10},
         {"FAMOUS","Everybody can see you. Smile.",ICON_EVO_EYE,EVK_TRAP,5,EFX_FAMOUS,12},
-        {"TAX REFUND","It went to everybody else.",ICON_HEALTH,EVK_TRAP,4,-1,0}};
+        {"TAX REFUND","It went to everybody else.",ICON_HEALTH,EVK_TRAP,4,-1,0},
+        {"TURBO SHOES","Faster feet, faster hands.",ICON_PERK_SPRINT,EVK_GIFT,7,EFX_TURBO,12},
+        {"TREASURE MAP","X marks the leader.",ICON_PERK_TRACKER,EVK_GIFT,6,EFX_TRACK,15},
+        {"BUY ONE GET ONE","Your next kill is worth two guns.",ICON_MEDAL_MULTIKILL,EVK_GIFT,5,EFX_SKIP,15},
+        {"SPRING PARTY","Triple jumps all round.",ICON_EVO_SPRING,EVK_PARTY,4,EFX_JUMPS,10},
+        {"AMMO RAIN","Nobody reloads. Everybody regrets it.",ICON_AMMO,EVK_PARTY,4,EFX_AMMO,8},
+        {"COFFEE BREAK","Espresso for the whole lobby.",ICON_EVO_CUP,EVK_PARTY,4,EFX_SPEED,8},
+        {"HICCUP EPIDEMIC","It is catching.",ICON_EVO_HIC,EVK_PARTY,4,EFX_HICCUP,8}};
     return items[id<0||id>=EVI_COUNT?EVI_EMPTY:id];
 }
 Vec3 evoItemColor(int kind) { return kind==EVK_GIFT?GREEN:kind==EVK_TRAP?RED:kind==EVK_PARTY?PINK:GOLD; }
@@ -108,7 +114,10 @@ int evoBoxPick(EvoFunState& s,const PvpMatch& m,int opener) {
         if(std::find(s.recent.begin(),s.recent.end(),i)!=s.recent.end())return false;
         if(i==EVI_GUN_SKIP)return stage<last-1;                              // the katana is always earned with a kill
         if(i==EVI_ENDLESS_AMMO)return stage<last;
-        if(i==EVI_SWAP||i==EVI_CHICKEN||i==EVI_TAX||i==EVI_FAMOUS||i==EVI_SPY)return others>0;
+        if(i==EVI_CHICKEN)return evoChickenTarget(m,opener)!=0;
+        if(i==EVI_BOGO)return stage<last-2;
+        if(i==EVI_TRACKER)return others>0;
+        if(i==EVI_SWAP||i==EVI_TAX||i==EVI_FAMOUS||i==EVI_SPY)return others>0;
         return true;
     };
     int total=0;for(int i=0;i<EVI_COUNT;i++)if(allowed(i))total+=evoItem(i).weight;
@@ -160,8 +169,14 @@ static int evoFront(const PvpMatch& m,int except) {
     for(const auto& p:m.pl)if(p.id!=except&&living(p)&&(!best||p.evolutionStage>best->evolutionStage))best=&p;
     return best?best->id:0;
 }
+// The match leader, alive or not. 0 when the owner is out in front: the chicken never chases second place.
+int evoChickenTarget(const PvpMatch& m,int owner) {
+    const auto* own=m.find(owner);const PvpPlayer* best=nullptr;
+    for(const auto& p:m.pl)if(p.id!=owner&&p.present&&p.connected&&(!best||p.evolutionStage>best->evolutionStage||(p.evolutionStage==best->evolutionStage&&living(p)&&!living(*best))))best=&p;
+    return best&&own&&best->evolutionStage>=own->evolutionStage?best->id:0;
+}
 static bool evoChickenStart(EvoFunState& s,const PvpMatch& m,int owner,float seconds) {
-    const int target=evoFront(m,owner);const auto* from=m.find(owner);if(!target||!from)return false;
+    const int target=evoChickenTarget(m,owner);const auto* from=m.find(owner);if(!target||!from)return false;
     auto& c=s.chicken;++c.serial;c.owner=owner;c.target=target;c.at=m.t;c.until=m.t+seconds;
     c.pos=from->pos;s.route.clear();s.routeAt=-10;s.peckAt=m.t+1.f;s.chickenSent=-10;return true;
 }
@@ -175,6 +190,7 @@ EvoGive evoItemGive(EvoFunState& s,PvpMatch& m,int item,int opener) {
     }
     if(!p||!living(*p)||s.box.openerLife!=p->life)return out;
     if(def.fx>=0)evoFxGive(s,m,opener,def.fx,def.seconds);
+    if(item==EVI_BOGO)p->evolution.skipReady=true;
     if(item==EVI_GUN_SKIP) {
         if(p->evolutionStage<m.evolutionStageCount()-2)out.ladder=m.evolutionSetStage(*p,p->evolutionStage+1);
     } else if(item==EVI_ARMOR){p->armor+=EVO_ARMOR_GIFT;out.vitals.push_back(opener);}
@@ -204,7 +220,7 @@ std::vector<int> evoBoostTick(EvoFunState& s,PvpMatch& m) {
         const int last=m.evolutionStageCount()-1;
         int pick=(int)s.roll(EVU_COUNT);
         for(int n=0;n<EVU_COUNT;n++,pick=(pick+1)%EVU_COUNT) {
-            if(pick==s.lastBoost||(pick==EVU_SKIP&&p.evolutionStage>=last-2)||((pick==EVU_CHICKEN||pick==EVU_TRACK)&&!evoFront(m,p.id)))continue;
+            if(pick==s.lastBoost||(pick==EVU_SKIP&&p.evolutionStage>=last-2)||(pick==EVU_CHICKEN&&!evoChickenTarget(m,p.id))||(pick==EVU_TRACK&&!evoFront(m,p.id)))continue;
             break;
         }
         const auto& def=evoBoost(pick);const int id=p.id;
@@ -227,7 +243,7 @@ void evoFunPlayersTick(EvoFunState& s,PvpMatch& m) {
         }
     }
     auto& c=s.chicken;
-    if(c.until>m.t){const auto* target=m.find(c.target);if(!target||!living(*target)||m.over){c.until=m.t;c.at=m.t;s.chickenSent=-10;}}
+    if(c.until>m.t){const int leader=evoChickenTarget(m,c.owner);if(!leader||m.over){c.until=m.t;c.at=m.t;s.chickenSent=-10;}else if(leader!=c.target){c.target=leader;s.routeAt=-10;s.chickenSent=-10;}}
 }
 float evoBubbleAbsorb(EvoFunState& s,const PvpMatch& m,int victim,float damage) {
     auto* p=s.find(victim);if(!p||p->bubble<=0||!evoFx(s,m,victim,EFX_BUBBLE))return damage;

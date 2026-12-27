@@ -1233,6 +1233,11 @@ private:
     int infectionPoisonEpoch=-1;
     float infectionPoisonClock=-1;
     void infectionDrawSpit();
+    void infectionBurstSpawn(int victim);   // host: a PUTRID died (infection_burster.cpp)
+    void infectionBurstUpdate();            // host
+    void infectionBurstPresent();           // every screen
+    void infectionBurstDraw();
+    bool infectionBurstReaches(const Vec3& from,const Vec3& to) const; // walls and floors stop the poison
     bool infectionNightVisionActive() const;
     bool infectionVisionActive() const;
     const PvpPlayer* infectionMindSource(int human) const;
@@ -1327,7 +1332,7 @@ private:
     bool infectionScreamerWasLocked=false,infectionMindWasLocked=false;
     // Swapper, Music Box, camping and last-survivor rules
     // (infection_swapper.cpp, infection_music_box.cpp, infection_extras.cpp).
-    int infectionAimedHuman(int id,float yaw,float pitch,float range) const;
+    bool infectionSwapEligible(int id) const;  // a human the Swapper may take now
     void infectionExtrasUpdate(float dt);
     void infectionExtrasPresent();
     void infectionExtrasDraw();
@@ -1342,14 +1347,14 @@ private:
     Vec3 infectionSeenBody(int id) const;      // where this screen shows a player or bot
     Vec3 infectionHostBody(int id) const;      // the position the host has accepted
     InfectionFlare infectionThrowPath(const Vec3& feet,const Vec3& velocity) const;
-    bool infectionStandingRoom(const Vec3& from,Vec3& at) const;
+    bool infectionStandingRoom(const Vec3& from,Vec3& at,bool precise=false) const;
     void infectionWarp(PvpPlayer& p,const Vec3& pos);
     void infectionWarpUpdate();
     bool infectionWarpPoseAllowed(int id) const;
     bool infectionWarpAck(int id,int epoch,int life,int serial,uint32_t sequence);
     void infectionCastInput();
     std::string infectionCastLabel(const PvpPlayer& p) const;
-    bool infectionSwapAction(int id,int epoch,int life,int yaw,int pitch,int request);
+    bool infectionSwapAction(int id,int epoch,int life,int request);
     void infectionSwapUpdate();
     bool infectionCarrying(int id) const { return infectionOn()&&pvpm.infectionCarriedBox(id)!=nullptr; }
     bool infectionBoxAllowed() const;
@@ -1378,7 +1383,7 @@ private:
     void infectionSurvivalDraw();
     void infectionSurvivalHud();
     float infectionBellSendAt=0,infectionMutedAt=-10,infectionBannerY=0; // BannerY: where the text under the banners may start, 0 = no banner
-    struct { int epoch=-1,serial=0,toll=0,knock=-1,ringer=0,hour=0,tick=0; bool silent=false,hunting=false,shown=false; } infectionSurvivalSeen;
+    struct { int epoch=-1,serial=0,toll=0,knock=-1,ringer=0; bool silent=false,shown=false; } infectionSurvivalSeen;
     void infectionBotAbilities();              // host: when bots use the power of their form or their Music Box (infection_bots.cpp)
     bool infectionBotActor(int id) const;      // host: a bot of ours, which has no network peer
     int infectionBotFirstForm(int slot) const;
@@ -1827,9 +1832,7 @@ private:
     int chargeCue = 0;                                             // rising tones already played for this charge
     std::map<int, ChargeGate> chargeGates;                         // host: per client, see chargeHitAccept
     std::map<int, ChargeGate> burstGates;                          // host: the same for burst guns against wave enemies
-    std::map<int, float> chargeClock;                              // host: per client, last shot at a wall, car, turret ..
-    bool chargeHitAccept(int shooter, int life, int weapon, float damageShare);   // host: false = the client fired too early
-    float chargeShotMul(int shooter, int weapon);                  // damage share of a shot that the host resolves itself
+    bool chargeHitAccept(int shooter, int life, int weapon, float damage);   // host: false = the client fired too early
     void hudDrawCharge(float cx, float cy);                        // charge ring round the aim point
     void chargeWeaponCues();                                       // tone and muzzle glow while the trigger is held
     std::vector<int> streakChoices() const;          // the streaks this mode can award from the class, in slot order

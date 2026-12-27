@@ -43,9 +43,9 @@ float killMs(int w, float dist) {
     WeaponState s; s.mag = 999;
     float health = 100, t = 0;
     for (int shot = 0; shot < 200; shot++) {
-        health -= each * (shot > 0 && isChargeWeapon(w) ? chargeDamageMul(CHARGE_MIN_TIME) : 1.f);
+        health -= each;
         if (health <= .001f) return t * 1000;
-        t += weaponShotCooldown(s, w, d.rpm) + (isChargeWeapon(w) ? CHARGE_MIN_TIME : 0);   // a charged first shot, then quick taps
+        t += weaponShotCooldown(s, w, d.rpm);
     }
     return -1;
 }

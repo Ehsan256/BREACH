@@ -164,11 +164,10 @@ void Game::pvpEvolutionHud() {
     const int leaderId=pvpm.evolutionLeader();const auto* leader=pvpm.find(leaderId);
     const bool pulse=pvpm.evolutionPulseActive(),comeback=!final&&pvpm.evolutionReloadScale(p->id)<1;
     const float comboLeft=std::max(0.f,p->evolution.comboUntil-pvpm.t);
-    const bool combo=p->alive&&p->evolution.combo>1&&comboLeft>0;
+    const bool combo=p->alive&&p->evolution.combo>=PVP_EVOLUTION_MOMENTUM&&comboLeft>0;
     int best=0;for(const auto& racer:pvpm.pl)if(racer.present)best=std::max(best,racer.evolutionStage);
     hud.rect(x,y,w,80*ui,{.015f,.025f,.035f,.85f});hud.rect(x,y,3*ui,80*ui,accent);
-    const int rotation=std::min(2,p->evolutionStage/pvpm.evolutionGunsPerRotation+1);
-    const std::string title=(final?std::string("FINAL / "):"ROTATION "+std::to_string(rotation)+"/2  "+std::to_string(p->evolutionStage%pvpm.evolutionGunsPerRotation+1)+"/"+std::to_string(pvpm.evolutionGunsPerRotation)+"  ")+WEAPONS[pvpm.evolutionWeapon(p->evolutionStage)].name;
+    const std::string title=(final?std::string("FINAL / "):"GUN "+std::to_string(p->evolutionStage+1)+"/"+std::to_string(pvpm.evolutionGuns)+"  ")+WEAPONS[pvpm.evolutionWeapon(p->evolutionStage)].name;
     const std::string next=final?"KATANA KILL WINS THE MATCH":std::string("NEXT: ")+WEAPONS[pvpm.evolutionWeapon(p->evolutionStage+1)].name;
     std::string race=best==p->evolutionStage?"AT THE FRONT":std::to_string(best-p->evolutionStage)+" STAGES TO THE FRONT";
     if(leader)race=leaderId==p->id?"YOU LEAD / WATCH YOUR BACK":"LEADER: "+raceName(leader->name)+" / +"+std::to_string(best-p->evolutionStage);

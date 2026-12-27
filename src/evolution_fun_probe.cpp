@@ -59,7 +59,7 @@ void evolutionFunNativeProbe(Game& g,float) {
     // Every scene is held at a good moment, so the picture does not depend on the number of frames.
     if(kind=="box")s.box=EvoBox{1,EVB_LANDED,0,0,-1,0,false,t-6,-10,front,front};
     if(kind=="falling")s.box=EvoBox{1,EVB_FALLING,0,0,-1,0,false,t-EVB_FALL*.88f,-10,front,front};
-    if(kind=="roulette"){s.box=EvoBox{1,EVB_ROLL,me,1,EVI_JETPACK,0,false,t-EVB_ROLL_TIME*.72f,-10,front,front};}
+    if(kind=="roulette"){s.box=EvoBox{1,EVB_ROLL,me,1,EVI_MOON,0,false,t-EVB_ROLL_TIME*.72f,-10,front,front};}
     if(kind=="result"){const int item=std::max(0,std::min(number,(int)EVI_COUNT-1));s.box=EvoBox{1,EVB_RESULT,me,1,item,0,false,t-.5f,-10,front,front};}
     if(kind=="bighead"||kind=="swarm")for(int id:{81,82})forever(id,EFX_BIGHEAD);
     if(kind=="tiny")for(int id:{81,82})forever(id,EFX_TINY);

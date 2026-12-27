@@ -34,7 +34,7 @@ int Game::infectionBotFirstForm(int slot) const {
 // The Ceiling Stalker and the Shape Shifter are left to people: their powers live in the player's own movement and view.
 int Game::infectionBotNextForm(const PvpPlayer& bot) const {
     static const int forms[] = {INFECTION_KNIGHTMARE, INFECTION_TELEPORTER, INFECTION_SPITTER, INFECTION_HARPY,
-        INFECTION_SWAPPER, INFECTION_MIND_CONTROLLER, INFECTION_SCREAMER, INFECTION_BRUTE, INFECTION_RUNNER};
+        INFECTION_SWAPPER, INFECTION_MIND_CONTROLLER, INFECTION_SCREAMER, INFECTION_BRUTE, INFECTION_RUNNER, INFECTION_PUTRID};
     std::vector<int> open, fresh;
     for (int form : forms) {
         if (form == bot.infection.kind || pvpm.infectionFormLocked(form)) continue;
@@ -68,6 +68,18 @@ void Game::infectionBotAbilities() {
         const float eager = .6f + .25f*pvpBotSkill(bot->id);   // better bots see their chance sooner
         const Vec3 feet = infectionHostBody(bot->id), from = feet + Vec3(0, 1.5f, 0);
         const bool firm = !e.mind.air && mapIndex != trainMapId();  // a missed flight off the train is a death
+        // The swap takes no aim: any human with company will do, unless one is already close enough to claw.
+        const auto& swap = role.swap;
+        if (kind == INFECTION_SWAPPER && !swap.until && pvpm.t >= swap.ready &&
+            (swap.life != bot->life || swap.used < INFECTION_SWAP_CHARGES)) {
+            bool open = false, close = false;
+            for (const auto& human : pvpm.pl) if (living(&human) && human.team == INFECTION_SURVIVOR) {
+                open |= infectionSwapEligible(human.id);
+                close |= length(infectionHostBody(human.id) - feet) < 12;
+            }
+            if (open && !close && rndRange(0, 1) < .08f*eager)
+                infectionSwapAction(bot->id, pvpm.epoch, bot->life, swap.request + 1);
+        }
         for (const auto& human : pvpm.pl) {
             if (!living(&human) || human.team != INFECTION_SURVIVOR || pvpm.isProtected(human.id)) continue;
             const Vec3 chest = infectionHostBody(human.id) + Vec3(0, 1.1f, 0), d = chest - from;
@@ -82,20 +94,17 @@ void Game::infectionBotAbilities() {
                 if (infectionScream(bot->id, pvpm.epoch, bot->life)) break;
                 continue;
             }
-            const bool swap = kind == INFECTION_SWAPPER && distance > 12 && distance < 80 && !role.swap.until;
             const bool hook = kind == INFECTION_KNIGHTMARE && firm && distance > HOOK_NEAR && distance < HOOK_FAR && pvpm.t >= role.grapple.ready;
             const bool mind = kind == INFECTION_MIND_CONTROLLER && distance < 40 && human.id < matchset::BOT_ID_BASE && pvpm.t >= role.mind.ready;
             const bool box = !role.box.used && distance < 14 && distance > 3 &&
                 pvpm.infectionCampTime(human.id) > 40 && infectionBoxAllowed();
-            if (!(swap || hook || mind || box) || !lineOfSight(from, chest)) continue;
+            if (!(hook || mind || box) || !lineOfSight(from, chest)) continue;
             const int yaw = int(std::lround(std::atan2(-d.x, -d.z)*1000));
             const float pitch = std::atan2(d.y, std::sqrt(d.x*d.x + d.z*d.z));
             const int aim = int(std::lround(clampf(pitch, -1.52f, 1.52f)*1000));
             if (box && roll < .2f) {
                 // Lob it a little high so it lands near their feet rather than short.
                 infectionBoxThrow(bot->id, bot->life, yaw, int(std::lround(clampf(pitch + .2f, -1.52f, 1.52f)*1000)));
-            } else if (swap && roll < .16f*eager) {
-                infectionSwapAction(bot->id, pvpm.epoch, bot->life, yaw, aim, role.swap.request + 1);
             } else if (hook && roll < .12f*eager) {
                 if (infectionGrappleAction(bot->id, pvpm.epoch, bot->life, yaw, aim)) e.reaction = std::max(e.reaction, .35f);
             } else if (mind && roll < .25f*eager) {

@@ -268,7 +268,7 @@ void Game::msApplyDraft() {
     Config d = matchDraft; d.clamp();
     // Chaos is a pre-match choice. Applying another rule (or resetting the
     // draft) must never turn a live shared event on/off under clients' feet.
-    if(state!=ST_MENU){const bool box=d.evolutionBox;d.setEvolutionFun(matchApplied.evolutionFun());d.evolutionBox=box;d.evolutionDogs=matchApplied.evolutionDogs;d.evolutionChaos=matchApplied.evolutionChaos;d.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
+    if(state!=ST_MENU){const bool box=d.evolutionBox;d.setEvolutionFun(matchApplied.evolutionFun());d.evolutionBox=box;d.evolutionDogs=matchApplied.evolutionDogs;d.evolutionChaos=matchApplied.evolutionChaos;d.evolutionGuns=matchApplied.evolutionGuns;}
     if(net.active()){
         d.cheats=d.godMode=false;
         d.maxPlayers=std::max(d.maxPlayers,msHumanCount());
@@ -314,7 +314,7 @@ void Game::msApplyDraft() {
     if (d.friendlyFire != old.friendlyFire) note(d.friendlyFire ? "FRIENDLY FIRE ON" : "FRIENDLY FIRE OFF");
     if (d.infiniteAmmo != old.infiniteAmmo) note(d.infiniteAmmo ? "INFINITE AMMO ON" : "INFINITE AMMO OFF");
     if (d.stamina != old.stamina) note(d.stamina <= STAMINA_NONE ? "STAMINA OFF" : d.stamina >= STAMINA_INFINITE ? "INFINITE STAMINA" : ("STAMINA " + std::to_string(d.stamina) + "%").c_str());
-    if(d.evolutionGunsPerRotation!=old.evolutionGunsPerRotation)note("EVOLUTION ROTATION SIZE");
+    if(d.evolutionGuns!=old.evolutionGuns)note("EVOLUTION GUN COUNT");
     if(d.evolutionDogs!=old.evolutionDogs)note(d.evolutionDogs?"EVOLUTION TRACKER DOGS":"EVOLUTION RECON DRONES");
     if (d.evolutionChaos != old.evolutionChaos) note(d.evolutionChaos ? "ARENA CHAOS ON" : "ARENA CHAOS OFF");
     if (d.evolutionSlap != old.evolutionSlap) note(d.evolutionSlap ? "SLAP OF SHAME ON" : "SLAP OF SHAME OFF");
@@ -342,7 +342,7 @@ void Game::msApplyDraft() {
 }
 void Game::msResetDraft() {
     matchDraft = Config();
-    if(state!=ST_MENU){const bool box=matchDraft.evolutionBox;matchDraft.setEvolutionFun(matchApplied.evolutionFun());matchDraft.evolutionBox=box;matchDraft.evolutionDogs=matchApplied.evolutionDogs;matchDraft.evolutionChaos=matchApplied.evolutionChaos;matchDraft.evolutionGunsPerRotation=matchApplied.evolutionGunsPerRotation;}
+    if(state!=ST_MENU){const bool box=matchDraft.evolutionBox;matchDraft.setEvolutionFun(matchApplied.evolutionFun());matchDraft.evolutionBox=box;matchDraft.evolutionDogs=matchApplied.evolutionDogs;matchDraft.evolutionChaos=matchApplied.evolutionChaos;matchDraft.evolutionGuns=matchApplied.evolutionGuns;}
     msNotice(matchDraft == matchApplied ? "ALREADY AT DEFAULTS" : "DEFAULTS LOADED - PRESS APPLY TO USE THEM", true);
 }
 

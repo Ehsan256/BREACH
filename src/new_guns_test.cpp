@@ -52,24 +52,17 @@ int runNewGunsTests(Game&) {
         bool early = false; float t = 0;
         while (t < .6f) { early |= weaponChargeStep(s, true, true, .01f); t += .01f; }
         const float held = s.charge;
-        check(!early && std::fabs(held - .6f) < .011f && weaponChargeStep(s, false, true, .01f), "HELION charges while the trigger is held and fires on release");
+        check(!early && std::fabs(held - .6f) < .011f && !weaponChargeStep(s, false, true, .01f) && s.charge == 0, "letting go early drops the HELION charge");
+        for (int i = 0; i < 80; i++) weaponChargeStep(s, true, true, .01f);
+        check(weaponChargeStep(s, false, true, .01f), "a full charge fires on release");
         check(!weaponChargeStep(s, true, false, .01f) && s.charge == 0 && s.mag == 5, "a gun that is not ready drops the charge without using ammunition");
-        check(std::fabs(chargeDamageMul(0) - 1.f / 3) < 1e-4f && std::fabs(chargeDamageMul(CHARGE_FULL_TIME) - 1) < 1e-4f && chargeDamageMul(9) <= 1.0001f && chargeDamageMul(.3f) < chargeDamageMul(.5f),
-              "damage grows with the charge from a third to all of it");
-        s.charge = 0; int steps = 0; bool fired = weaponChargeStep(s, true, true, .01f);
-        while (!fired && steps++ < 60) fired = weaponChargeStep(s, false, true, .01f);
-        check(fired && s.charge >= CHARGE_MIN_TIME && s.charge < CHARGE_MIN_TIME + .02f, "a quick tap still fires after the shortest charge");
-        for (float share : {.2f, .5f, 1.f}) if (share > .4f) check(std::fabs(chargeDamageMul(chargeTimeForDamage(share)) - share) < .01f, "the host reads the charge time back from the damage");
 
         ChargeGate gate; float now = 100;
-        int full = 0; for (int i = 0; i < 40; i++) { full += chargeGateAccept(gate, 1, W_HELION, 1, now); now += .10f; }      // 4 seconds of full-damage hits, ten a second
-        check(full >= 4 && full <= 6, "a client that claims full charges ten times a second gets only the real rate");
+        int full = 0; for (int i = 0; i < 40; i++) { full += chargeGateAccept(gate, 1, W_HELION, now); now += .10f; }
+        check(full >= 4 && full <= 7, "a client that claims kill shots ten times a second gets only the real rate");
         gate = ChargeGate(); now = 100; bool honest = true;
-        for (int i = 0; i < 40; i++) { honest &= chargeGateAccept(gate, 1, W_HELION, 1, now); now += CHARGE_FULL_TIME + 60 / WEAPONS[W_HELION].rpm; }
+        for (int i = 0; i < 40; i++) { honest &= chargeGateAccept(gate, 1, W_HELION, now); now += CHARGE_FULL_TIME + 60 / WEAPONS[W_HELION].rpm; }
         check(honest, "an honest client never loses a full charge");
-        gate = ChargeGate(); now = 100; honest = true;
-        for (int i = 0; i < 40; i++) { honest &= chargeGateAccept(gate, 1, W_HELION, chargeDamageMul(CHARGE_MIN_TIME), now); now += CHARGE_MIN_TIME + 60 / WEAPONS[W_HELION].rpm; }
-        check(honest, "an honest client never loses a quick shot");
         gate = ChargeGate(); int burst = 0; for (int i = 0; i < 100; i++) burst += burstGateAccept(gate, 1, W_TRIAD, 50 + i * .01f);
         check(burst >= 10 && burst <= 17, "a client cannot skip the rest between bursts against wave enemies");
         PvpEvolutionRun run; int hits = 0; for (int i = 0; i < 100; i++) hits += pvpEvolutionAcceptBurst(run, 1, 50 + i * .01f, W_TRIAD);

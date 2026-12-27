@@ -13,20 +13,12 @@ float weaponBurstCadence(int weapon) {
     return 3.0f / (2.0f * interval + std::max(weaponBurstRest(weapon), interval));
 }
 
-float chargeDamageMul(float seconds) {
-    return lerpf(CHARGE_MIN_DAMAGE, 1.0f, clampf(seconds / CHARGE_FULL_TIME, 0.0f, 1.0f));
-}
-
-float chargeTimeForDamage(float mul) {
-    return std::max(CHARGE_MIN_TIME, CHARGE_FULL_TIME * clampf((mul - CHARGE_MIN_DAMAGE) / (1.0f - CHARGE_MIN_DAMAGE), 0.0f, 1.0f));
-}
-
 bool weaponChargeStep(WeaponState& w, bool held, bool ready, float dt) {
     if (!ready || w.mag <= 0) { w.charge = 0.0f; return false; }
-    if (!held && w.charge <= 0.0f) return false;
-    if (!held && w.charge >= CHARGE_MIN_TIME) return true;
-    w.charge = std::min(CHARGE_FULL_TIME, w.charge + std::max(0.0f, dt));
-    return false;
+    if (held) { w.charge = std::min(CHARGE_FULL_TIME, w.charge + std::max(0.0f, dt)); return false; }
+    const bool full = w.charge >= CHARGE_FULL_TIME;
+    w.charge = 0.0f;
+    return full;
 }
 
 bool burstGateAccept(ChargeGate& gate, int life, int weapon, float now) {
@@ -38,33 +30,21 @@ bool burstGateAccept(ChargeGate& gate, int life, int weapon, float now) {
     return true;
 }
 
-bool chargeGateAccept(ChargeGate& gate, int life, int weapon, float damageShare, float now) {
+bool chargeGateAccept(ChargeGate& gate, int life, int weapon, float now) {
     const float cooldown = 60.0f / std::max(1.0f, WEAPONS[weapon].rpm);
     const float most = CHARGE_FULL_TIME + cooldown + 0.35f;
     if (gate.at < 0.0f || gate.life != life || now < gate.at) gate = ChargeGate{life, most, now};
     gate.credit = std::min(most, gate.credit + now - gate.at);
     gate.at = now;
-    const float cost = (cooldown + chargeTimeForDamage(damageShare)) * 0.95f;     // timers step once per frame on the client
+    const float cost = CHARGE_FULL_TIME * 0.95f;     // timers step once per frame on the client
     if (gate.credit < cost) return false;
     gate.credit -= cost;
     return true;
 }
 
-bool Game::chargeHitAccept(int shooter, int life, int weapon, float damageShare) {
-    if (!isChargeWeapon(weapon) || shooter == pvpLocalId() || (net.active() && shooter == net.myId())) return true;
-    return chargeGateAccept(chargeGates[shooter], life, weapon, damageShare, gameTime);
-}
-
-// Shots at cars, turrets, walls and decoys carry no damage, so the host works the charge out from the time since the last one.
-float Game::chargeShotMul(int shooter, int weapon) {
-    if (!isChargeWeapon(weapon)) return 1.0f;
-    if (shooter == pvpLocalId() || (net.active() && shooter == net.myId())) return chargeDamageMul(chargeFired);
-    if (!net.active()) return 1.0f;                       // bots always wait for a full charge
-    const auto last = chargeClock.find(shooter);
-    const float waited = last == chargeClock.end() || gameTime < last->second ? CHARGE_FULL_TIME
-                                                                              : gameTime - last->second - 60.0f / WEAPONS[weapon].rpm;
-    chargeClock[shooter] = gameTime;
-    return chargeDamageMul(waited);
+bool Game::chargeHitAccept(int shooter, int life, int weapon, float damage) {
+    if (!isChargeHit(weapon, damage) || shooter == pvpLocalId() || (net.active() && shooter == net.myId())) return true;
+    return chargeGateAccept(chargeGates[shooter], life, weapon, gameTime);
 }
 
 // Rising tones every quarter, a clear ping when the charge is full, and a glow at the muzzle.

@@ -238,7 +238,7 @@ int Game::infectionGrappleStep(const InfectionGrapple& g,const Vec3& anchor,int 
     if(distance<(g.window?.16f:.25f)&&(!g.window||b.phase==2)&&(!g.ledge||crest))return IRS_ARRIVED;
     const Vec3 direction=delta/std::max(.001f,distance);
     const Vec3 tangent=wish-direction*dot(wish,direction);
-    const float boost=(g.frame?INFECTION_FRAME_SPEED:1.f)*(pvpm.infectionHourOn()?INFECTION_HOUR_SPEED:1.f);
+    const float boost=(g.frame?INFECTION_FRAME_SPEED:1.f);
     const float cruise=(g.frame?14.f:g.window?10.f:g.target?20.f:14.f)*INFECTION_GRAPPLE_SPEED*boost;
     // Damped pursuit removes inherited sideways orbiting. Steering tapers
     // near the destination so roofs, windows and moving prey converge.
