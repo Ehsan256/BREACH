@@ -549,7 +549,7 @@ int runNetTests() {
             bool ready=host.host(port,false,0,"MAP_HOST");
             if(ready){client.beginJoin(port,"127.0.0.1","MAP_CLIENT");pump(host,client,nullptr,.4f);ready=client.status()==NET_READY;}
             std::string packet,label;
-            if(route==0){packet="LCFG 1 "+std::to_string(unavailable)+" 0 0 2 0 0 0 0 8 600 0 0 "+std::to_string(matchset::STAMINA_DEFAULT)+" 23";label="LCFG";}
+            if(route==0){packet="LCFG 1 "+std::to_string(unavailable)+" 0 0 2 0 0 0 0 8 600 0 0 "+std::to_string(matchset::STAMINA_DEFAULT)+" 23 40";label="LCFG";}
             else if(route==1){packet="NM "+std::to_string(unavailable);label="NM";}
             else if(route==2){packet="PN 1 "+std::to_string(unavailable)+" 0 1 "+std::to_string(client.myId())+" 0";label="PN";}
             else {PvpSnapshot snapshot;snapshot.epoch=snapshot.seq=1;snapshot.mode=PVP_TDM;snapshot.map=unavailable;packet=pvpEncodeState(snapshot);label="PV";}
@@ -559,6 +559,27 @@ int runNetTests() {
                 client.evNextMap==-1&&client.evPvp.empty()&&!client.sessionFresh&&client.statusText()==reason);
             client.leave();host.leave();
         }
+    }
+
+    {   // a rule that spills into another one makes clients drop the line, and they wait for the host forever
+        Net host,client;const int port=25997;
+        bool ready=host.host(port,false,0,"RULE_HOST");
+        if(ready){client.beginJoin(port,"127.0.0.1","RULE_CLIENT");pump(host,client,nullptr,.4f);ready=client.status()==NET_READY;}
+        matchset::Config low,high;
+        low.evolutionGuns=1;low.infectionRespawns=0;low.infectionPowers=0;low.infectionExtras=0;low.setEvolutionFun(0);
+        high.evolutionGuns=80;high.infectionPreset=2;high.infectionRescue=true;high.christmasStageSelection=2;
+        high.friendlyFire=high.infiniteAmmo=high.infiniteWarmup=high.autoBalance=high.evolutionDogs=high.evolutionChaos=true;
+        const matchset::Config defaults,sets[3]={defaults,low,high};const char* names[3]={"default","lowest","highest"};
+        for(int i=0;i<3;i++)for(int started=0;started<2;started++){
+            if(ready){host.configureSession(0,false,0,2,PVP_TDM,1,0,started!=0,sets[i]);pump(host,client,nullptr,.3f);}
+            const auto& a=sets[i];const auto& b=client.sessionRules;
+            const bool same=a.evolutionGuns==b.evolutionGuns&&a.infectionPreset==b.infectionPreset&&a.infectionRespawns==b.infectionRespawns&&a.infectionRescue==b.infectionRescue&&
+                a.infectionPowers==b.infectionPowers&&a.infectionExtras==b.infectionExtras&&a.christmasStageSelection==b.christmasStageSelection&&a.evolutionFun()==b.evolutionFun()&&
+                a.evolutionDogs==b.evolutionDogs&&a.evolutionChaos==b.evolutionChaos&&a.friendlyFire==b.friendlyFire&&a.infiniteAmmo==b.infiniteAmmo&&a.infiniteWarmup==b.infiniteWarmup&&a.autoBalance==b.autoBalance;
+            report((std::string(names[i])+(started?" rules: the client sees the match start":" rules reach the lobby client unchanged")).c_str(),
+                ready&&client.sessionRevision==host.sessionRevision&&client.sessionStarted==(started!=0)&&same);
+        }
+        client.leave();host.leave();
     }
 
     logLine("[nettest] ---- %d pass, %d fail ----", s_pass, s_fail);
