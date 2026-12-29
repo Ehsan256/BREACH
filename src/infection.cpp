@@ -21,7 +21,7 @@ const InfectionClassDef& infectionClassDef(int kind) {
         {"MIND CONTROLLER",140,.96f,40,1.f,.38f,.64f,XC_CHOIR},
         {"SHAPE SHIFTER",125,1.08f,700,.9f,.32f,.58f,XC_CHOIR},
         {"SWAPPER",150,1.25f,50,.95f,.34f,.60f,XC_CHOIR},
-        {"PUTRID",150,1.45f,25,.75f,.34f,.56f,XC_SPITTER}
+        {"LISTENER",150,1.45f,25,.75f,.34f,.56f,XC_SPITTER}
     };
     return forms[clampInt(kind,0,INFECTION_CLASS_COUNT-1)];
 }

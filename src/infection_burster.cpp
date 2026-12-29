@@ -1,4 +1,4 @@
-// PUTRID: the infected with no power in life. It bursts when killed and poisons the open ground around it, up to 40 m.
+// PUTRID: the infected with no power in life. It bursts when killed and poisons the open ground around it, up to 20 m.
 // The host owns the damage; every screen draws the boils, the gurgling and the cloud from the snapshot.
 #include "game.h"
 #include <algorithm>
@@ -62,7 +62,7 @@ void Game::infectionBurstPresent() {
     for (const auto& b : pvpm.infection.bursts) {
         if (b.id <= seen) continue;
         seen = b.id;
-        addFeed("A PUTRID BURST / GET 40 M AWAY FROM IT", Vec3(.55f, 1.f, .2f));
+        addFeed("A LISTENER BURST / GET 20 M AWAY FROM IT", Vec3(.55f, 1.f, .2f));
         audio.play(SND_EX_TOXIC_SPLASH, 1.f, 0, .45f);
         audio.play(SND_EX_HEAVY_IMPACT, .8f, 0, .55f);
         audio.playAt(SND_EX_TOXIC_SPLASH, b.pos, ear, right, 1.f, .7f);
@@ -90,23 +90,6 @@ void Game::infectionBurstDraw() {
         sceneShader.setMat4("uModel", Mat4::translation(at)*Mat4::scaling(size));
         sphereMesh.draw();
     };
-    // Swollen boils, raw sores and slime dripping off the body.
-    for (const auto& p : pvpm.pl) {
-        if (p.id == pvpLocalId() || !p.alive || p.team != INFECTION_INFECTED || p.infection.kind != INFECTION_PUTRID) continue;
-        const Vec3 base = infectionSeenBody(p.id);
-        for (int i = 0; i < 18; ++i) {
-            const float angle = i*2.4f + p.id, height = .55f + std::fmod(i*.37f, 1.f)*1.05f;
-            const float swell = 1 + .28f*std::sin(pvpm.t*(3 + i%4) + i);
-            const Vec3 at = base + Vec3(std::sin(angle)*.23f, height, std::cos(angle)*.23f);
-            const float size = (.045f + .012f*(i%5))*swell;
-            ball(at, Vec3(size), i%4 == 0 ? Vec3(.42f, .07f, .05f) : Vec3(.45f, .5f, .08f), i%4 == 0 ? 0.f : .35f);
-        }
-        ball(base + Vec3(0, 1.0f, 0), Vec3(.27f, .24f, .27f)*(1 + .06f*std::sin(pvpm.t*4)), Vec3(.24f, .3f, .07f), .15f);   // bloated gut
-        for (int i = 0; i < 6; ++i) {
-            const float fall = std::fmod(pvpm.t*.9f + i*.29f, 1.f), angle = i*1.9f + p.id;
-            ball(base + Vec3(std::sin(angle)*.2f, 1.1f*(1 - fall), std::cos(angle)*.2f), {.022f, .06f, .022f}, {.4f, .7f, .06f}, .8f);
-        }
-    }
     // The burst: globs flying out, then puddles and bubbles over the open ground the poison can reach.
     static std::unordered_map<int, std::vector<char>> open;   // per burst, worked out once
     static int openEpoch = -1;

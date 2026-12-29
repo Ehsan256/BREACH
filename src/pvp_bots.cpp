@@ -64,6 +64,7 @@ void infectionBotPose(Enemy& e,const PvpPlayer& role,float progress,float now,fl
     e.scale=.92f;
     e.knightmareForm=kind==INFECTION_KNIGHTMARE;e.knightmareGlow=1;e.flightForm=kind==INFECTION_HARPY;
     e.swapperForm=kind==INFECTION_SWAPPER;e.castAge=-10;e.castHold=false;
+    e.listenerForm=kind==INFECTION_PUTRID;if(e.listenerForm)e.scale=1;
     e.teleportForm=kind==INFECTION_TELEPORTER;e.screamForm=kind==INFECTION_SCREAMER;e.mindForm=kind==INFECTION_MIND_CONTROLLER;
     e.mindAge=now-role.infection.mind.at;e.mindRemaining=role.infection.mind.until-now;
     const auto& rope=role.infection.grapple;
@@ -82,7 +83,7 @@ void infectionBotPose(Enemy& e,const PvpPlayer& role,float progress,float now,fl
     if(scream){contact=.6f;striking=true;progress=screamAge<.35f?.6f*screamAge/.35f:.6f+(screamAge-.35f)/.9f*.4f;}
     e.atkKind=scream?4:spit?3:striking?1:0;e.tele=striking&&progress<contact?progress/contact:0;e.atkT=e.tele>0?.1f:0;
     e.exRecover=striking&&progress>=contact?(1-progress)/std::max(.01f,1-contact)*.65f:0;e.exRecoverMax=.65f;
-    if(e.flightForm||e.knightmareForm||e.swapperForm||e.teleportForm||e.mindForm)infectionAnimateRemoteBody(e,dt);else extractionAnimate(e,dt);
+    if(e.flightForm||e.knightmareForm||e.swapperForm||e.teleportForm||e.mindForm||e.listenerForm)infectionAnimateRemoteBody(e,dt);else extractionAnimate(e,dt);
 }
 // Indexed by matchset::Skill: EASY, NORMAL, HARD, EXPERT. --botbalancetest measures what a change does to a fight.
 const BotSkillDef& botSkillDef(int skill) {
@@ -222,7 +223,7 @@ void Game::updatePvpBots(float dt) {
                 e.zKind=bot->id==pvpm.infection.first?ZK_SHAMBLER:ZK_RUNNER;
                 infectionBotPose(e,*bot,e.attackT>0?1-e.attackT/duration:-1,pvpm.t,dt);
             } else if(e.zombie||e.operatorWeapon<0) {   // cured
-                e.zombie=false;e.creature=-1;e.scale=1;e.knightmareForm=e.flightForm=e.swapperForm=e.teleportForm=e.screamForm=e.mindForm=e.castHold=false;e.flightPose=0;e.mind.air=false;e.castAge=-10;e.tele=e.atkT=e.exRecover=0;e.atkKind=0;
+                e.zombie=false;e.creature=-1;e.scale=1;e.knightmareForm=e.listenerForm=e.flightForm=e.swapperForm=e.teleportForm=e.screamForm=e.mindForm=e.castHold=false;e.flightPose=0;e.mind.air=false;e.castAge=-10;e.tele=e.atkT=e.exRecover=0;e.atkKind=0;
                 e.operatorWeapon=soldierBotWeapon(bot->id-matchset::BOT_ID_BASE);
                 w=WeaponState();w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
             }

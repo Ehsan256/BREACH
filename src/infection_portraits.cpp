@@ -51,6 +51,7 @@ frag=vec4(pow(clamp(lit,0.,1.),vec3(1./2.2)),1);}
         e.mindForm=kind==INFECTION_MIND_CONTROLLER;
         e.shifterForm=kind==INFECTION_SHAPE_SHIFTER;
         e.swapperForm=kind==INFECTION_SWAPPER;
+        e.listenerForm=kind==INFECTION_PUTRID;
         e.knightmareForm=kind==INFECTION_KNIGHTMARE;
         e.knightmareGlow=e.knightmareForm?1.f:0.f;
         e.teleportForm=kind==INFECTION_TELEPORTER;

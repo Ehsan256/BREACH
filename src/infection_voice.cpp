@@ -9,7 +9,7 @@
 // A new sound replaces the current one only if it matters more (see Priority); otherwise it is dropped.
 namespace {
 enum Clip { IDLE_GROWL, CHASE_GROWL, BREATH, RUNNER_ROAR, RUNNER_GROWL, SPITTER_ROAR, SPITTER_GROWL,
-            IRONHIDE_ROAR, IRONHIDE_GROWL, CLAW_BITE, LUNGE_ATTACK, SPIT, FAR_MOAN, SCREAMER_ROAR, SCREAMER_GROWL };
+            IRONHIDE_ROAR, IRONHIDE_GROWL, CLAW_BITE, LUNGE_ATTACK, SPIT, FAR_MOAN, SCREAMER_ROAR, SCREAMER_GROWL, LISTENER_ROAR, LISTENER_GROWL };
 #define ZOMBIE_CLIP(name) "assets/infection/audio/zombies/" name ".wav"
 const char* const CLIP_PATHS[] = {
     ZOMBIE_CLIP("idle_growl"), ZOMBIE_CLIP("chase_growl"), ZOMBIE_CLIP("breath"),
@@ -17,7 +17,8 @@ const char* const CLIP_PATHS[] = {
     ZOMBIE_CLIP("spitter_signature"), ZOMBIE_CLIP("spitter_growl"),
     ZOMBIE_CLIP("ironhide_signature"), ZOMBIE_CLIP("ironhide_growl"),
     ZOMBIE_CLIP("claw_bite"), ZOMBIE_CLIP("lunge_attack"), ZOMBIE_CLIP("spit"), ZOMBIE_CLIP("far_moan"),
-    ZOMBIE_CLIP("screamer_signature"), ZOMBIE_CLIP("screamer_growl")};
+    ZOMBIE_CLIP("screamer_signature"), ZOMBIE_CLIP("screamer_growl"),
+    ZOMBIE_CLIP("listener_signature"), ZOMBIE_CLIP("listener_growl")};
 enum Priority { AMBIENT, MURMUR, CHASE, ROAR, ATTACK };
 
 constexpr float DETECT_RANGE = 14, LOSE_AFTER = 4, ENCOUNTER_RESET = 15, ROAR_COOLDOWN = 30;
@@ -26,11 +27,11 @@ constexpr float SILENCE_GAP = 1.5f, ATTACK_REPEAT = 1.5f, ATTACK_HOLD = .9f;
 float between(float low, float high) { return low + (high-low) * (std::rand() / (float)RAND_MAX); }
 int roarOf(int kind) {
     return kind == INFECTION_SPITTER ? SPITTER_ROAR : kind == INFECTION_BRUTE ? IRONHIDE_ROAR :
-           kind == INFECTION_SCREAMER ? SCREAMER_ROAR : kind == INFECTION_PUTRID ? IRONHIDE_ROAR : RUNNER_ROAR;
+           kind == INFECTION_SCREAMER ? SCREAMER_ROAR : kind == INFECTION_PUTRID ? LISTENER_ROAR : RUNNER_ROAR;
 }
 int growlOf(int kind) {
     return kind == INFECTION_SPITTER ? SPITTER_GROWL : kind == INFECTION_BRUTE ? IRONHIDE_GROWL :
-           kind == INFECTION_SCREAMER ? SCREAMER_GROWL : kind == INFECTION_PUTRID ? SPITTER_GROWL : RUNNER_GROWL;
+           kind == INFECTION_SCREAMER ? SCREAMER_GROWL : kind == INFECTION_PUTRID ? LISTENER_GROWL : RUNNER_GROWL;
 }
 const Vec3 HEAD(0, 1.45f, 0);
 }
@@ -69,7 +70,7 @@ bool Game::infectionVoiceSpeak(int id, const Vec3& source, int clip, float range
     }
     const Vec3 ear = cameraPos();
     const float seconds = audio.playClip(clip, source, ear, cameraRight(), range, volume * between(.9f, 1.1f),
-        between(.95f, 1.05f)*(id >= 0 && pvpm.find(id) && pvpm.find(id)->infection.kind == INFECTION_PUTRID ? .66f : 1.f), id < 0 || lineOfSight(ear, source) ? 0.f : .65f);
+        between(.95f, 1.05f), id < 0 || lineOfSight(ear, source) ? 0.f : .65f);
     if (seconds <= 0) return false;   // out of hearing range
     infectionVoiceStarted = gameTime;
     infectionVoiceUntil = gameTime + seconds;

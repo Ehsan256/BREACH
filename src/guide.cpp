@@ -74,7 +74,7 @@ ModeGuide modeGuide(int game, int pvp) {
             "Snowballs blind Santa. Throw one before you leave cover."};
         case PVP_INFECTION: return {"Survivors: outlast the clock. Infected: catch everyone.",
             "One player starts infected, and everyone they catch joins them. Infected lives are limited. No explosives. "
-                "A Swapper trades places with a random human who has company within 20 m, and kills with two claws. Each infected has one Music Box (M) that blinds humans within 20 m, through walls, for the rest of the round; a human can carry it off with E. "
+                "A Swapper trades places with a random human, even one who is alone, and kills with two claws. Each infected has one Music Box (M) that blinds humans within 20 m, through walls, for the rest of the round; a human can carry it off with E. "
                 "Staying within 10 m weakens your lights, then your nerves. A Shape Shifter kills with one claw, a Harpy with four. "
                 "The last survivor gets 150 HP, endless stamina and a light nobody can put out. "
                 "Humans strike back: hold E on the Bell for 4 seconds and no infected has a power for 12, twice per match.",

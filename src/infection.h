@@ -236,7 +236,7 @@ constexpr float INFECTION_SCREAM_SECONDS = 3.f;
 constexpr int INFECTION_SCREAM_CHARGES = 3;
 
 // PUTRID: no power in life. Killed, it bursts, and poison covers the open ground around the corpse; walls stop it.
-constexpr float INFECTION_BURST_RADIUS=40.f, INFECTION_BURST_SPREAD=1.2f, INFECTION_BURST_SECONDS=5.f, INFECTION_BURST_DPS=10.f, INFECTION_BURST_TICK=.5f;
+constexpr float INFECTION_BURST_RADIUS=20.f, INFECTION_BURST_SPREAD=1.2f, INFECTION_BURST_SECONDS=5.f, INFECTION_BURST_DPS=5.f, INFECTION_BURST_TICK=.5f;
 constexpr int INFECTION_BURSTS=4;
 struct InfectionBurst { int id=0; Vec3 pos; float at=0; };
 
@@ -269,7 +269,6 @@ constexpr float INFECTION_CAMP_DRAIN=2.5f, INFECTION_CAMP_FLARE=.5f, INFECTION_P
 // A host-ordered relocation of any body, acknowledged by its owner (infection_swapper.cpp).
 struct InfectionWarp { int serial=0,life=0; float at=0; Vec3 pos; };
 
-constexpr float INFECTION_SWAP_GROUP=20.f; // a human is only taken with another one closer than this
 constexpr float INFECTION_SWAP_WINDUP=1.f, INFECTION_SWAP_SHIELD=1.f, INFECTION_SWAP_REUSE=3.f;
 constexpr int INFECTION_SWAP_CHARGES=2;
 enum InfectionSwapResult { ISW_READY, ISW_WINDUP, ISW_SWAPPED, ISW_NO_TARGET, ISW_TARGET_LOST, ISW_BLOCKED, ISW_WAIT, ISW_SPENT, ISW_PROTECTED, ISW_UNAVAILABLE };

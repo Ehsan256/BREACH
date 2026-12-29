@@ -1,0 +1,17 @@
+{
+  "file": "listener.bwm",
+  "vertices": 16210,
+  "triangles": 26968,
+  "clips": [
+    "idle",
+    "walk",
+    "run",
+    "attack",
+    "death"
+  ],
+  "bytes": 30604176,
+  "sha256": "2a4c0321a330a26761be3c31cb1a42d06d7c0a11f499ccc66e2b17f3ae713ee2",
+  "source": "CC0 MakeHuman anatomy and skin weights; original proportions, details, animation, texture and audio",
+  "texture": "textures/listener_body.png",
+  "authoring": "tools/infected_listener/build_listener.py"
+}

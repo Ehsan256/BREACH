@@ -273,6 +273,7 @@ struct Enemy {
     bool shifterForm=false; float shifterAge=-10;
     bool carriesBox=false; // arms hold the Music Box: the rifle pose without the rifle
     bool swapperForm=false,castHold=false; float castAge=-10; // upper-body ability clip; hold loops the channel
+    bool listenerForm=false; // Infection PUTRID slot: the Listener mesh
     bool stalkerForm=false; Vec3 stalkerNormal{0,1,0}; int stalkerPhase=0; float stalkerAge=0;
     bool teleportForm=false;
     bool flightForm=false; float flightPose=0,windowPose=0; // Harpy: blend authored airborne reach, never move its hitbox.

@@ -598,7 +598,7 @@ void Game::syncNetBots() {
         if(infectionRole) {
             e.zombie=infectedBot;
             if(infectedBot){const int creature=infectionClassDef(infectionRole->infection.kind).creature;e.creature=creature<0?XC_HUNTER:creature;e.operatorWeapon=-1;}
-            else {e.scale=1;e.flightPose=0;e.knightmareForm=e.flightForm=e.swapperForm=e.teleportForm=e.screamForm=e.mindForm=false;}
+            else {e.scale=1;e.flightPose=0;e.knightmareForm=e.listenerForm=e.flightForm=e.swapperForm=e.teleportForm=e.screamForm=e.mindForm=false;}
         }
         if(b.hasLoco) {
             const uint32_t stamp=(uint32_t)(b.seen*1000.f);
@@ -948,6 +948,8 @@ void Game::drawNetPlayers() {
             tmp.mindForm=role->kind==INFECTION_MIND_CONTROLLER;
             tmp.mindAge=pvpm.t-role->mind.at;tmp.mindRemaining=role->mind.until-pvpm.t;
             tmp.swapperForm=role->kind==INFECTION_SWAPPER;
+            tmp.listenerForm=role->kind==INFECTION_PUTRID;
+            if(tmp.listenerForm)tmp.scale=1;
             tmp.castAge=-10;tmp.castHold=false;
             if(tmp.swapperForm){tmp.scale=1;const auto& s=role->swap;if(s.until>pvpm.t)tmp.castAge=pvpm.t-s.at;}
             tmp.stalkerForm=role->kind==INFECTION_STALKER;
@@ -976,7 +978,7 @@ void Game::drawNetPlayers() {
             if (striking && (tmp.presentation.flags & WP_CLAW_LUNGE))
                 tmp.animReach=std::max(tmp.animReach,smoothstepf(.3f,.62f,progress));
             sceneShader.set1f("uHeat",p.alive?1.f:0.f);
-            if(tmp.flightForm||tmp.knightmareForm||tmp.teleportForm||tmp.stalkerForm||tmp.mindForm||tmp.shifterForm||tmp.swapperForm){
+            if(tmp.flightForm||tmp.knightmareForm||tmp.teleportForm||tmp.stalkerForm||tmp.mindForm||tmp.shifterForm||tmp.swapperForm||tmp.listenerForm){
                 infectionAnimateRemoteBody(tmp,frameTime);
             }else extractionAnimate(tmp,frameTime);
             if(demo){extern void infectionPreviewPose(Enemy&);infectionPreviewPose(tmp);}

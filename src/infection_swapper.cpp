@@ -5,7 +5,7 @@
 #include <cstdio>
 
 // The Swapper trades places with a random human, anywhere on the map, after a one
-// second wind-up. Only a human with company can be taken. Host decides; both
+// second wind-up. Any human can be taken, alone or not. Host decides; both
 // bodies move through infectionWarp.
 namespace {
 bool living(const PvpPlayer* p){return p&&p->present&&p->connected&&p->alive&&p->health>0;}
@@ -16,10 +16,7 @@ bool Game::infectionSwapEligible(int id) const {
     const auto* target=pvpm.find(id);
     if(!living(target)||target->team!=INFECTION_SURVIVOR||pvpm.isProtected(id)||
        infectionMindControlled(id)||!infectionWarpPoseAllowed(id))return false;
-    const Vec3 at=infectionHostBody(id);
-    for(const auto& p:pvpm.pl)if(p.id!=id&&living(&p)&&p.team==INFECTION_SURVIVOR&&
-        length2(infectionHostBody(p.id)-at)<INFECTION_SWAP_GROUP*INFECTION_SWAP_GROUP)return true;
-    return false;
+    return true;
 }
 
 bool Game::infectionSwapAction(int id,int epoch,int life,int request){
@@ -62,7 +59,7 @@ void Game::infectionSwapUpdate(){
         if(!living(target)||target->life!=s.targetLife||target->team!=INFECTION_SURVIVOR){cancel(ISW_TARGET_LOST);continue;}
         if(pvpm.isProtected(target->id)){cancel(ISW_PROTECTED);continue;}
         if(infectionMindControlled(target->id)||!infectionWarpPoseAllowed(target->id)){cancel(ISW_UNAVAILABLE);continue;}
-        if(!infectionSwapEligible(target->id)){cancel(ISW_NO_TARGET);continue;} // left alone during the wind-up
+        if(!infectionSwapEligible(target->id)){cancel(ISW_NO_TARGET);continue;}
         const Vec3 a=infectionHostBody(actor.id),b=infectionHostBody(target->id);
         s.from=a;s.to=b;
         if(pvpm.t<s.until)continue;
@@ -148,7 +145,7 @@ void Game::infectionSwapHud(){
     if(s.until>pvpm.t&&s.life==local->life)label="SWAPPING WITH A RANDOM HUMAN";
     else if(f.waiting)label="SWAP...";
     else if(s.life==local->life&&s.doneAt>0&&pvpm.t<s.doneAt+1.6f&&s.result!=ISW_READY&&s.result!=ISW_WINDUP){
-        static const char* labels[]={"READY","SWAPPING","SWAPPED","NO HUMANS TOGETHER WITHIN 20 M / NO CHARGE SPENT","TARGET LOST / NO CHARGE SPENT",
+        static const char* labels[]={"READY","SWAPPING","SWAPPED","NO HUMAN TO TAKE / NO CHARGE SPENT","TARGET LOST / NO CHARGE SPENT",
             "NO ROOM TO STAND / NO CHARGE SPENT","RECHARGING","SWAPS SPENT / REFILLS NEXT LIFE","SPAWN PROTECTED","TARGET UNAVAILABLE"};
         label=labels[clampInt(s.result,0,ISW_UNAVAILABLE)];
     }else label=infectionCastLabel(*local);
