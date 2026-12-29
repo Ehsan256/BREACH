@@ -274,7 +274,7 @@ constexpr float INFECTION_CAMP_DRAIN=2.5f, INFECTION_CAMP_FLARE=.5f, INFECTION_P
 struct InfectionWarp { int serial=0,life=0; float at=0; Vec3 pos; };
 
 constexpr float INFECTION_SWAP_WINDUP=1.f, INFECTION_SWAP_SHIELD=1.f, INFECTION_SWAP_REUSE=3.f;
-constexpr int INFECTION_SWAP_CHARGES=1; // per match, not per life
+constexpr int INFECTION_SWAP_CHARGES=2;
 enum InfectionSwapResult { ISW_READY, ISW_WINDUP, ISW_SWAPPED, ISW_NO_TARGET, ISW_TARGET_LOST, ISW_BLOCKED, ISW_WAIT, ISW_SPENT, ISW_PROTECTED, ISW_UNAVAILABLE };
 struct InfectionSwap {
     int request=0,result=ISW_READY,used=0,life=0,target=0,targetLife=0,serial=0;

@@ -14,7 +14,7 @@ static const InfectionGuideEntry INFECTION_GUIDE[] = {
     {"INFECTED FORMS", "CEILING STALKER", "120 health. Crawls on walls and ceilings, claws from them and pounces. Three hits kill."},
     {"INFECTED FORMS", "MIND CONTROLLER", "140 health. Takes control of a human for 2 seconds, then recharges for 40. Not available when one human is left."},
     {"INFECTED FORMS", "SHAPE SHIFTER", "125 health. Disguises itself as a living human. It cannot attack while disguised. One claw kills."},
-    {"INFECTED FORMS", "SWAPPER", "150 health, two claws kill. Once per match, swaps with a random human, even one who is alone."},
+    {"INFECTED FORMS", "SWAPPER", "150 health, two claws kill. Twice per life, swaps with a random human, even one who is alone."},
     {"INFECTED FORMS", "LISTENER", "150 health, fast, no ability. Four claws kill. Killed, it bursts and poisons the open area around it for 5 seconds, up to 20 m. Walls stop it. The poison deals 5 damage a second."},
     {"SURVIVOR TOOLS", "FLASHLIGHT AND FLARES", "Your flashlight can fail in the dark. Flares light an area for a short time."},
     {"SURVIVOR TOOLS", "LAST LIGHT", "10 seconds of night vision, then a 30 second recharge. Press Y to select it."},

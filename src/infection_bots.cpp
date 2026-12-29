@@ -71,7 +71,7 @@ void Game::infectionBotAbilities() {
         // The swap takes no aim: any human with company will do, unless one is already close enough to claw.
         const auto& swap = role.swap;
         if (kind == INFECTION_SWAPPER && !swap.until && pvpm.t >= swap.ready &&
-            swap.used < INFECTION_SWAP_CHARGES) {
+            (swap.life != bot->life || swap.used < INFECTION_SWAP_CHARGES)) {
             bool open = false, close = false;
             for (const auto& human : pvpm.pl) if (living(&human) && human.team == INFECTION_SURVIVOR) {
                 open |= infectionSwapEligible(human.id);

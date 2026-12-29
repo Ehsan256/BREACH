@@ -288,9 +288,9 @@ void Game::infectionCastInput(){
 std::string Game::infectionCastLabel(const PvpPlayer& p) const {
     const std::string key=keyName(g_set.key[ACT_GRENADE]);
     const auto& s=p.infection.swap;const bool current=s.life==p.life;
-    const int left=INFECTION_SWAP_CHARGES-s.used;
+    const int left=INFECTION_SWAP_CHARGES-(current?s.used:0);
     if(current&&s.until>pvpm.t)return "SWAPPING...";
-    if(left<=0)return "SWAP SPENT FOR THIS MATCH";
+    if(left<=0)return "SWAPS SPENT / REFILLS NEXT LIFE";
     if(s.ready>pvpm.t)return "SWAP READY IN "+std::to_string(int(std::ceil(s.ready-pvpm.t)))+"s";
     return key+" RANDOM SWAP / "+std::to_string(left)+" LEFT";
 }

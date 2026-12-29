@@ -28,7 +28,7 @@ bool Game::infectionSwapAction(int id,int epoch,int life,int request){
     auto& s=actor->infection.swap;
     if(request<=s.request)return false;
     s.request=request;
-    if(s.life!=life){s.life=life;s.until=0;} // the spent swap stays spent
+    if(s.life!=life){s.life=life;s.used=0;s.until=0;}
     if(s.until>0){infectionBroadcastState();return false;}
     auto finish=[&](int result){s.result=result;s.doneAt=pvpm.t;infectionBroadcastState();return false;};
     if(s.used>=INFECTION_SWAP_CHARGES)return finish(ISW_SPENT);
@@ -139,14 +139,14 @@ void Game::infectionSwapHud(){
     }
     if(local->team!=INFECTION_INFECTED||local->infection.kind!=INFECTION_SWAPPER)return;
     const auto& s=local->infection.swap;const auto& f=infectionCast;
-    const int used=s.used;
+    const int used=s.life==local->life?s.used:0;
     const float wait=std::max(0.f,s.ready-pvpm.t);
     std::string label;
     if(s.until>pvpm.t&&s.life==local->life)label="SWAPPING WITH A RANDOM HUMAN";
     else if(f.waiting)label="SWAP...";
     else if(s.life==local->life&&s.doneAt>0&&pvpm.t<s.doneAt+1.6f&&s.result!=ISW_READY&&s.result!=ISW_WINDUP){
         static const char* labels[]={"READY","SWAPPING","SWAPPED","NO HUMAN TO TAKE / NO CHARGE SPENT","TARGET LOST / NO CHARGE SPENT",
-            "NO ROOM TO STAND / NO CHARGE SPENT","RECHARGING","SWAP SPENT FOR THIS MATCH","SPAWN PROTECTED","TARGET UNAVAILABLE"};
+            "NO ROOM TO STAND / NO CHARGE SPENT","RECHARGING","SWAPS SPENT / REFILLS NEXT LIFE","SPAWN PROTECTED","TARGET UNAVAILABLE"};
         label=labels[clampInt(s.result,0,ISW_UNAVAILABLE)];
     }else label=infectionCastLabel(*local);
     hud.centered(fontSmall,x,y,.36f*u,{.45f,1,.9f,1},label);
