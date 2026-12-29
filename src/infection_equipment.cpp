@@ -128,7 +128,7 @@ void Game::infectionGearHud() {
         }
         hud.text(fontSmall,left+39*u,y+7*u,.33f*u,color,i?"LAST LIGHT":"FLARE");
         const bool active=i&&infectionNightVisionActive();
-        const std::string status=active?"ACTIVE / 3s":i?(count?"READY / 3s":"CHARGING / "+std::to_string(int(std::ceil(charge)))+"s"):"x"+std::to_string(count)+" / THROW";
+        const std::string status=active?"ACTIVE / "+std::to_string(int(INFECTION_VISION_SECONDS))+"s":i?(count?"READY / "+std::to_string(int(INFECTION_VISION_SECONDS))+"s":"CHARGING / "+std::to_string(int(std::ceil(charge)))+"s"):"x"+std::to_string(count)+" / THROW";
         hud.text(fontSmall,left+39*u,y+24*u,.27f*u,active?green:dim,status);
         if(i) {
             const float progress=clampf(1-charge/INFECTION_VISION_RECHARGE,0,1);
@@ -147,6 +147,6 @@ void Game::infectionGearHud() {
         for(float sy=0;sy<height;sy+=5*u)hud.rect(0,sy,float(width),u,{0,.04f,0,flicker});
         char timer[16];std::snprintf(timer,sizeof timer,"%.1fs",remaining);
         hud.centered(fontSmall,width*.5f,height*.78f,.38f*u,green,std::string("LAST LIGHT / ")+timer+" / SIGNAL FAILING");
-        hud.rect(width*.5f-85*u,height*.82f,170*u*clampf(remaining/3.f,0,1),2*u,green);
+        hud.rect(width*.5f-85*u,height*.82f,170*u*clampf(remaining/INFECTION_VISION_SECONDS,0,1),2*u,green);
     }
 }

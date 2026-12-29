@@ -12,7 +12,7 @@ const InfectionClassDef& infectionClassDef(int kind) {
     static const InfectionClassDef forms[]={
         {"RUNNER",100,1.82f,70,.8f,.36f,.58f,-1},
         {"BILEWEAVER",125,1.05f,45,1.f,.36f,.58f,XC_SPITTER},
-        {"IRONHIDE",450,.72f,700,1.35f,.55f,.82f,XC_BRUTE},
+        {"IRONHIDE",700,.85f,34,1.35f,.55f,.82f,XC_BRUTE},
         {"SCREAMER",140,1.12f,85,.95f,.38f,.64f,XC_SIREN},
         {"HARPY",125,1.16f,30,.90f,.28f,.56f,XC_HUNTER},
         {"TELEPORTER",135,1.08f,85,.95f,.36f,.60f,XC_CHOIR},
@@ -713,7 +713,7 @@ bool infectionDecode(std::istream& in, PvpSnapshot& snapshot) {
         if (!(in>>stats.respawnsUsed>>stats.flaresUsed>>stats.visionUsed>>visionUntil>>stats.gearRequest>>gearReady) ||
             stats.respawnsUsed<0 || stats.respawnsUsed>state.respawnLimit ||
             stats.flaresUsed<0 || stats.flaresUsed>INFECTION_FLARES || stats.visionUsed<0 || stats.visionUsed>1 ||
-            visionUntil<0 || visionUntil>int((snapshot.t+3.2f)*10) || (visionUntil>0 && !stats.visionUsed) ||
+            visionUntil<0 || visionUntil>int((snapshot.t+INFECTION_VISION_SECONDS+.2f)*10) || (visionUntil>0 && !stats.visionUsed) ||
             stats.gearRequest<0 || stats.gearRequest>1000000 || gearReady<0 || gearReady>int((snapshot.t+1)*10)) return false;
         stats.visionUntil=visionUntil*.1f;stats.gearReady=gearReady*.1f;
         for (int i=0;i<stats.flaresUsed;++i) {

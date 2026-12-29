@@ -101,12 +101,16 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
                 if (shooter->team == INFECTION_INFECTED) {
                     ambushStrike=shooter->infection.kind==INFECTION_KNIGHTMARE&&shooter->infection.ambushUntil>pvpm.t&&shooter->infection.grapple.life==shooter->life;
                     damage=ambushStrike?INFECTION_AMBUSH_DAMAGE:infectionClassDef(shooter->infection.kind).damage;
+                    // A share of the victim's ceiling, so the last survivor also takes three.
+                    if(shooter->infection.kind==INFECTION_BRUTE)damage=pvpm.infectionHealth(victim)/INFECTION_IRONHIDE_HITS+.01f;
                 }
             } else if (weapon < 0 || weapon >= WEAPON_COUNT || WEAPONS[weapon].kind != 0) return false;
             // Passive durability applies to every accepted human attack, including
             // melee. Moving-rope bullet armor remains an additional multiplier.
             if(shooter->team==INFECTION_SURVIVOR&&target->team==INFECTION_INFECTED&&target->infection.kind==INFECTION_KNIGHTMARE)
                 damage*=KNIGHTMARE_HUMAN_DAMAGE_SCALE;
+            if(head&&shooter->team==INFECTION_SURVIVOR&&target->team==INFECTION_INFECTED&&target->infection.kind==INFECTION_BRUTE)
+                damage*=INFECTION_IRONHIDE_HEAD_SCALE;
             if(shooter->team==INFECTION_SURVIVOR&&weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind==0&&infectionGrappleArmor(victim)){
                 damage*=INFECTION_SWING_DAMAGE_SCALE;swingArmor=true;
             }
@@ -269,17 +273,19 @@ void Game::pvpTickVitals(float dt) {
     for(auto& p:pvpm.pl)if(p.present) {
         const float previous=p.health;
         if(p.id==pvpLocalId()){p.regenPerk=hasPerk(PERK_REGEN)?PERK_REGEN:0;p.perkLife=p.life;pvpm.ms.setLoadout(p.id,perkMask(),liveLoadout.streaks.data());}
-        if(p.alive&&!pvpm.over&&!infectionOn()) {
-            // Only the part of this frame after the five-second delay heals.
+        const float ceiling=infectionOn()?pvpm.infectionHealth(p.id):100.f;
+        if(p.alive&&!pvpm.over) {
+            // Only the part of this frame after the delay heals.
+            const float delay=infectionOn()?INFECTION_REGEN_DELAY:5.f,rate=infectionOn()?INFECTION_REGEN_RATE:16.f;
             const float before=p.lastDamage;p.lastDamage=std::min(99.f,p.lastDamage+dt);
-            float healingTime=std::min(dt,std::max(0.f,p.lastDamage-5.f));
-            if(before>=5)healingTime=dt;
-            if(p.health>0&&p.health<100)p.health=std::min(100.f,p.health+16.f*healingTime*perkRegenScale(!pvpEvolutionOn()&&!rocketArenaOn()&&p.perkLife==p.life?p.regenPerk:0));
+            float healingTime=std::min(dt,std::max(0.f,p.lastDamage-delay));
+            if(before>=delay)healingTime=dt;
+            if(p.health>0&&p.health<ceiling)p.health=std::min(ceiling,p.health+rate*healingTime*perkRegenScale(!pvpEvolutionOn()&&!rocketArenaOn()&&p.perkLife==p.life?p.regenPerk:0));
         }
         if(auto* peer=net.findById(p.id)){peer->health=p.health;peer->alive=p.alive&&p.health>0;}
         if(p.id==pvpLocalId())pvpApplyVitals(p.health,p.armor,false,p.pos);
         p.vitalRefresh-=dt;
-        if(p.vitalRefresh<=0||(previous<100&&p.health>=100))pvpSyncVitals(p.id,false,Vec3(),0,false,!infectionOn());
+        if(p.vitalRefresh<=0||(previous<ceiling&&p.health>=ceiling))pvpSyncVitals(p.id,false,Vec3(),0,false,!infectionOn());
     }
 }
 

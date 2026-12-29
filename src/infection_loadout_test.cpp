@@ -19,7 +19,7 @@ int runInfectionLoadoutTests(Game&) {
     auto* human=g.pvpm.find(1);const int life=human->life,epoch=g.pvpm.epoch;
     for(auto& p:g.pvpm.pl){p.protectUntil=0;p.pos={float(p.id*4),0,0};if(auto* peer=g.net.findById(p.id)){peer->ownerLife=peer->pvpLife=p.life;peer->x=peer->rx=p.pos.x;peer->y=peer->ry=p.pos.y;peer->z=peer->rz=p.pos.z;}}human->pos={};
     check("human receives five flares and a ready night-vision charge",INFECTION_FLARES==5 && human->team==INFECTION_SURVIVOR && human->infection.flaresUsed==0 && human->infection.visionUsed==0);
-    check("runner and brute use the chosen health, speed and damage",infectionClassDef(INFECTION_RUNNER).health==100 && std::fabs(infectionClassDef(INFECTION_RUNNER).speed-1.82f)<.001f && infectionClassDef(INFECTION_BRUTE).health==450 && infectionClassDef(INFECTION_BRUTE).damage==700);
+    check("runner and brute use the chosen health, speed and damage",infectionClassDef(INFECTION_RUNNER).health==100 && std::fabs(infectionClassDef(INFECTION_RUNNER).speed-1.82f)<.001f && infectionClassDef(INFECTION_BRUTE).health==700 && infectionClassDef(INFECTION_BRUTE).damage==34);
     auto* spitter=g.pvpm.find(2);spitter->infection.kind=INFECTION_SPITTER;
     const bool launch=g.infectionLaunchSpit(2,epoch,spitter->life,1);
     g.pvpm.t+=3.99f;const bool early=g.infectionLaunchSpit(2,epoch,spitter->life,2);

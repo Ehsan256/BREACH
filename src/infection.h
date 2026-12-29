@@ -169,7 +169,7 @@ struct InfectionFlare {
 };
 constexpr int INFECTION_FLARES = 5;
 constexpr float INFECTION_FLARE_LIGHT_SCALE = 1.2f;
-constexpr float INFECTION_VISION_SECONDS = 3.f, INFECTION_VISION_RECHARGE = 30.f;
+constexpr float INFECTION_VISION_SECONDS = 10.f, INFECTION_VISION_RECHARGE = 30.f;
 constexpr int INFECTION_TELEPORT_CHARGES=2;
 constexpr float INFECTION_TELEPORT_RANGE=6.5f*1.25f, INFECTION_TELEPORT_REUSE=1.2f;
 // A 1.9m landing leaves roughly 5cm before the claws touch the human capsule.
@@ -234,6 +234,10 @@ struct InfectionPoisonExposure {
 inline float infectionPoisonFade(float age) { return 1-smoothstepf(INFECTION_POISON_SECONDS-.85f,INFECTION_POISON_SECONDS,age); }
 constexpr float INFECTION_SCREAM_SECONDS = 3.f;
 constexpr int INFECTION_SCREAM_CHARGES = 3;
+// Everyone heals after this long without damage: slower to start and slower than Evolution (5 s, 16 HP/s).
+constexpr float INFECTION_REGEN_DELAY = 15.f, INFECTION_REGEN_RATE = 10.f;
+// Ironhide: its claw takes three hits, and a headshot on it does half damage.
+constexpr float INFECTION_IRONHIDE_HITS = 3.f, INFECTION_IRONHIDE_HEAD_SCALE = .5f;
 
 // PUTRID: no power in life. Killed, it bursts, and poison covers the open ground around the corpse; walls stop it.
 constexpr float INFECTION_BURST_RADIUS=20.f, INFECTION_BURST_SPREAD=1.2f, INFECTION_BURST_SECONDS=5.f, INFECTION_BURST_DPS=5.f, INFECTION_BURST_TICK=.5f;
@@ -270,7 +274,7 @@ constexpr float INFECTION_CAMP_DRAIN=2.5f, INFECTION_CAMP_FLARE=.5f, INFECTION_P
 struct InfectionWarp { int serial=0,life=0; float at=0; Vec3 pos; };
 
 constexpr float INFECTION_SWAP_WINDUP=1.f, INFECTION_SWAP_SHIELD=1.f, INFECTION_SWAP_REUSE=3.f;
-constexpr int INFECTION_SWAP_CHARGES=2;
+constexpr int INFECTION_SWAP_CHARGES=1; // per match, not per life
 enum InfectionSwapResult { ISW_READY, ISW_WINDUP, ISW_SWAPPED, ISW_NO_TARGET, ISW_TARGET_LOST, ISW_BLOCKED, ISW_WAIT, ISW_SPENT, ISW_PROTECTED, ISW_UNAVAILABLE };
 struct InfectionSwap {
     int request=0,result=ISW_READY,used=0,life=0,target=0,targetLife=0,serial=0;
